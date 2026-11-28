@@ -20,6 +20,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
+import { SUBE_AYAR_GRUBU } from "../src/lib/asilpos/eski-adlar";
 import { addDays } from "../src/lib/reminders";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -81,7 +82,7 @@ describe("AsilPOS'a geçen şubede ModPOS yok: veritabanında", { skip: !SERVER_
     // Canlıdaki gibi: Tuzla ModPOS'ta (göç 0057'nin kaydı), Marina AsilPOS'ta ve geçiş günü 22 Kasım (şube ayarı)
     await db.insert(s.branches).values({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", sortOrder: 2 }).onConflictDoNothing();
     await db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, "marina"));
-    await db.execute(sql`INSERT INTO branch_settings (branch_id, grp, value) VALUES ('marina', 'pos.lafpos', '{"switchDay":"2026-11-22"}'::jsonb) ON CONFLICT DO NOTHING`);
+    await db.insert(s.branchSettings).values({ branchId: "marina", grp: SUBE_AYAR_GRUBU, value: { switchDay: "2026-11-22" } }).onConflictDoNothing();
     store = await import("../src/server/modpos/store");
     sync = await import("../src/server/modpos/sync");
     bell = await import("../src/server/bell/modpos");

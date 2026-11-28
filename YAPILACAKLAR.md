@@ -11,6 +11,19 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–28 Kasım 2026)
 
+- **AsilPOS'a geçen şubede ModPOS kartları ve uyarıları görünmez** (bu PR, 28 Kasım; L4; sahibin sözü: "Marina için
+  ModPOS artık yok, tamamen AsilPOS'a geçtik"): "Bu şubenin ModPOS'u var mı?" tek saf yardımcıdan
+  (`src/lib/modpos/kapsam.ts`; [docs/MODPOS-API.md › Hangi şubede görünür](docs/MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)).
+  Sabah işi ve "Bu günü çek"in koşucusu kasası ModPOS olmayan şube için anahtarı ortamda dursa da ModPOS'a istek
+  göndermez. Ayarlar › ModPOS API'nin açıklaması hangi şube için olduğunu adıyla söyler ("Tuzla için"), hiçbir açık
+  şube ModPOS'ta değilse kart ve gezinme satırı çıkar. Yöneticinin Yardım'ı ModPOS adımını ve cümlelerini yalnız
+  ModPOS'lu şube varken ve adıyla, Personelin Yardım'ı şubesinin kasasına göre gösterir (Marina'nın personeli ModPOS
+  yönergesi görmez). Asistanın kılavuzunda ModPOS ayrı konu ("… (Tuzla için)"), ModPOS'suz kurulumda yok. Kayıp
+  önleme'nin "ModPOS iptal göndermez" notu yalnız dönemde ModPOS günü varken; haftalık özetin kaynak adı "kasadaki
+  fiyatlar". Tuzla'nın çekimi, föyü, zili ve ekranları aynı; Marina'nın ModPOS dönemi (22 Kasım'dan önceki günler)
+  raporlarda aynen kalır. Göç yok, tablo ve ayar silinmedi. Marina'nın geçiş günü panelde girili: 22 Kasım 2026
+  (26 Kasım veri kopyası).
+
 - **Mutabakat bölümü kaldırıldı** (bu PR, 28 Kasım; sahibin isteği: "ladmin'deki Mutabakat kısmını kaldır"): Kâr &
   ödemeler › Mutabakat (banka ve tedarikçi ekstresi eşleştirmesi, POS hakediş karşılaştırması), ekranı, eylemleri, okuma
   yolu ve saf modülü gitti; menüden, ⌘K'dan, yetki tablosundan, Yardım'dan, Hesabım › Şube görünümü'nden (Mutabakat

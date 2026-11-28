@@ -35,7 +35,7 @@ Her birinin anahtarı ayrı ortam değişkenidir:
 | Şube | Değişken |
 |---|---|
 | Tuzla | `MODPOS_API_KEY` (eski ad, değişmedi) |
-| Marina | `MODPOS_API_KEY_MARINA` |
+| Marina (kasası 22 Kasım 2026'dan beri AsilPOS: anahtar tanımlı olsa da kullanılmaz, §1b) | `MODPOS_API_KEY_MARINA` |
 | Yeni şube (`laffogato-kadikoy`) | `MODPOS_API_KEY_LAFFOGATO_KADIKOY` (kimlik büyük harfle, tire alt çizgi) |
 
 - Şubenin anahtarı yoksa o şube için **hiç istek gitmez**; Tuzla'nın anahtarına düşülmez (düşülseydi Tuzla'nın föyü
@@ -78,6 +78,35 @@ ve `<foysuzGun>` kendi `<sube>`'siyle). Çekim her kasayı panelin şubesine ba�
   (`/panel/kasa?gun=…&sube=marina`).
 - Ay rakamına yedekte (§6) "rapor > AsilPOS > ModPOS" önceliği ve kesintisiz kısım şube içindedir: Tuzla'nın raporu
   Marina'nın aynı günkü föyünü düşürmez.
+
+## 1b. Hangi şubede görünür (28 Kasım 2026)
+
+Sahibin sözü: "Marina için ModPOS artık yok, tamamen AsilPOS'a geçtik." "Bu şubenin ModPOS'u var mı?" sorusu tek yerden
+sorulur: `src/lib/modpos/kapsam.ts` (saf; `tests/modpos-kapsam.test.ts`, `tests/modpos-asilpos-sube-db.test.ts`).
+Ekranlar, zil, e-posta, Yardım, asistanın kılavuzu ve sabah işi kendi başına `posSource`'a bakmaz.
+
+- **Şube düzeyi** (`hasModpos`): şubenin kasası bugün ModPOS mu: açık, fiziksel ve kasa programı ModPOS. Kasa programı
+  yalnız Yönetim konsolunda değişir ([SUBE.md › Şube işlemleri](SUBE.md#şube-işlemleri-yönetim-konsolu)).
+- **Gün düzeyi** (`isModposDay`): şubenin o günü ModPOS günü mü. ModPOS'lu şubede her gün; AsilPOS'a geçen şubede geçiş
+  gününden önceki günler. Marina'nın ModPOS dönemi (geçiş günü 22 Kasım 2026'dan önceki günler) raporlarda aynen kalır:
+  saklı föy, kasa raporu, satış listesi ve ay yedeği silinmez, tablo ve ayar değişmez.
+
+Nerede ne olur:
+
+| Yer | Kural |
+|---|---|
+| Sabah işi, **Bu günü çek** (`syncModposAll`, `syncModpos`) | Yalnız ModPOS'lu şubeler çekilir. Kasası ModPOS olmayan şube için anahtarı ortamda dursa da istek gitmez, föy ve durum satırı yazılmaz (koşucu `off` döner; eylem "Bu şubenin kasası ModPOS'tan çekilmiyor" der). Tuzla'nın föyünde görünen Marina kasası hiçbir şubeye yazılmaz |
+| Zil ve sabah e-postası | "ModPOS API'den veri çekilemiyor" yalnız ModPOS'lu şubenin anahtarı için; "Kasa raporu ModPOS API'den farklı" yalnız ModPOS günlerinde |
+| Ayarlar › ModPOS API | Firma geneli kart: açıklaması hangi şube için olduğunu adıyla söyler ("Tuzla için: …"). ModPOS'suz şube seçiliyken "Bu şubede kullanılmıyor" satırı (ModPOS'un hangi şubenin kasası olduğunu adıyla söyler). Hiçbir açık şubenin kasası ModPOS değilse kart ve Ayarlar'ın gezinmesindeki satırı hiç çizilmez |
+| Şube ayarları › ModPOS kartı | Yalnız kasası ModPOS olan şubede (ya da başka şube bu şubenin ay yedeğini kullanıyorsa) |
+| Yardım (yönetici) | ModPOS'a ait adım ve cümleler yalnız ModPOS'lu şube varken ve şubelerin adıyla ("Satış raporunu yükleyin (Tuzla)", "ModPOS'lu şubede (Tuzla) …") |
+| Yardım (personel) | Şubesine kilitli kişide kendi şubesinin kasasına göre: Marina'nın personeli ModPOS yönergesi görmez; Tuzla'nınki bugünkü metni görür |
+| Asistanın kılavuzu (`islem_rehberi`) | ModPOS rehberi ("ModPOS API: günü çek, ay rakamına yedek") yalnız ModPOS'lu şube varken bulunur, konusu "(Tuzla için)" der |
+| Kayıp önleme | "ModPOS iptal göndermez" notu yalnız dönemde bir şubenin ModPOS günü varken |
+| Haftalık özet | Okunamayan kaynak satırı "kasadaki fiyatlar" der (ModPOS'lu şubede madde yine "ModPOS'ta 5 fiyat değişecek") |
+
+Kasa raporu, Bugün, zil ve e-postanın günlük metinleri günün kasasıyla zaten ayrılır ([ASILPOS.md › Geçiş günü](ASILPOS.md)):
+Marina'nın geçiş gününden sonraki günlerinde ModPOS Z'si, föy bölümü ve "ModPOS'ta değişecek fiyatlar" çıkmaz.
 
 ## 2. Kota ve çekme sırası
 
@@ -212,7 +241,8 @@ alanları boştur. Kod: `src/lib/modpos/z.ts` (`foyZ`, `modposBucket`).
   "ModPOS API'den veri çekilemiyor". **Bugün**: dünün kasa satırı "ModPOS API'den farklı" işaretiyle "Sorun var" olur.
   Sabah e-postası ve kasa raporunun e-postası aynı metni kullanır (`MODPOS_MISMATCH_TITLE`, `modposDiffsLine`).
 - **Sabah işi** (Ayarlar › Günlük işler): adım "ModPOS kasa föyü" (alındı / çekilecek gün yok / hak doldu / hata).
-  Yalnız anahtar varken yazılır; hata "Sabah işinde bir adım hata verdi" uyarısına gider.
+  Yalnız anahtar varken ve en az bir şubenin kasası ModPOS'tayken yazılır (§1b); hata "Sabah işinde bir adım hata verdi"
+  uyarısına gider.
 
 Karşılaştırma kuralları (`src/lib/modpos/compare.ts`): Z alanları, açılış ve sayılan nakit 1 kuruş hassasiyetle
 "farklı yazılan"dır (personel bunları ModPOS'un Z'sinden yazar; fark yanlış yazım ya da kapanıştan sonraki düzeltmedir).
