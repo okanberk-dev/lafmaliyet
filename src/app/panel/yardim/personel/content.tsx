@@ -45,6 +45,7 @@ import { STAFF_APPROVAL_KINDS } from "@/lib/staff-requests";
 import { LATE_WINDOW_DAYS } from "@/lib/waste-requests";
 
 import type { FaqItem, PathText } from "../faq-build";
+import { ModposOnly } from "../kasa-metni";
 import { staffPathOf } from "../nav-paths";
 
 /**
@@ -117,9 +118,12 @@ export const STAFF_ROUTINE: { title: string; body: ReactNode; href: string; icon
     title: "Akşam kasa raporu",
     body: (
       <>
-        Kapanışta ModPOS&apos;tan ve banka POS&apos;tan (yazarkasa) Z raporunu alın, kasadaki nakdi sayın ve <StaffPath href="/panel/kasa" /> ekranına girin. Kasada
-        AsilPOS kullanılıyorsa AsilPOS&apos;ta <B>Günü kapat</B>&apos;a basın; rapor panele kendisi yazılır, siz Pavo&apos;dan gün sonu fişini (detaylı Z) alıp
-        fotoğrafını <B>Gün sonu fotoğrafı</B> kartına eklersiniz.{" "}
+        <ModposOnly>
+          Kapanışta ModPOS&apos;tan ve banka POS&apos;tan (yazarkasa) Z raporunu alın, kasadaki nakdi sayın ve <StaffPath href="/panel/kasa" /> ekranına girin.
+          Kasada AsilPOS kullanılıyorsa{" "}
+        </ModposOnly>
+        AsilPOS&apos;ta <B>Günü kapat</B>&apos;a basın; rapor panele kendisi yazılır, siz Pavo&apos;dan gün sonu fişini (detaylı Z) alıp fotoğrafını{" "}
+        <B>Gün sonu fotoğrafı</B> kartına eklersiniz.{" "}
         {clockSuffixTR(hour(CASH_EVENING_HOUR), "abl")} sonra (saati yönetici şubeye göre değiştirebilir)
         Bugün ekranı hatırlatır.
       </>
@@ -172,11 +176,13 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Akşam kasa raporunu nasıl girerim?",
         a: (
           <>
-            <StaffPath href="/panel/kasa" /> ekranında ModPOS Z raporunun ve banka POS Z raporunun (yazarkasa) fotoğrafını çekin; ModPOS&apos;un rakamları
-            forma dolar. Turuncu alanları fişle karşılaştırın; hiçbir şey kendiliğinden kaydedilmez, <B>Raporu gönder</B>&apos;e siz basarsınız. Sayılan nakdi,
-            teslim edileni ve kasayı kimin saydığını yazın; satış dışında kasaya konan parayı (bozuk para, tahsilat, nakit bahşiş) <B>Kasaya giren ekle</B> ile
-            girin. Kasa farkı varsa nedenini nota yazın. Kasada AsilPOS kullanılıyorsa bunların hiçbiri yok: AsilPOS&apos;ta <B>Günü kapat</B>&apos;a basın, rapor
-            panele kendisi yazılır ve salt okunurdur (düzeltme AsilPOS&apos;ta yapılır). Sizin tek işiniz Pavo&apos;dan gün sonu fişini (detaylı Z) alıp fotoğrafını{" "}
+            <ModposOnly>
+              <StaffPath href="/panel/kasa" /> ekranında ModPOS Z raporunun ve banka POS Z raporunun (yazarkasa) fotoğrafını çekin; ModPOS&apos;un rakamları
+              forma dolar. Turuncu alanları fişle karşılaştırın; hiçbir şey kendiliğinden kaydedilmez, <B>Raporu gönder</B>&apos;e siz basarsınız. Sayılan
+              nakdi, teslim edileni ve kasayı kimin saydığını yazın; satış dışında kasaya konan parayı (bozuk para, tahsilat, nakit bahşiş){" "}
+              <B>Kasaya giren ekle</B> ile girin. Kasa farkı varsa nedenini nota yazın. Kasada AsilPOS kullanılıyorsa bunların hiçbiri yok:{" "}
+            </ModposOnly>
+            AsilPOS&apos;ta <B>Günü kapat</B>&apos;a basın, rapor panele kendisi yazılır ve salt okunurdur (düzeltme AsilPOS&apos;ta yapılır). Sizin tek işiniz Pavo&apos;dan gün sonu fişini (detaylı Z) alıp fotoğrafını{" "}
             <B>Gün sonu fotoğrafı</B> kartına eklemek.
           </>
         ),
@@ -198,8 +204,11 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
                 basın, değilse fişteki rakamı yazın.
               </>
             )}{" "}
-            Elle yazarken <B>Günlük toplam</B> NET SATIŞ ya da TOPLAM satırıdır, <B>Z no</B> fiş no değildir, <B>Kredi kartı</B> K.KARTI satırıdır. Kartın altında
-            yazarkasanın kartı ModPOS&apos;taki kartla karşılaştırılır; farklıysa bir kart ödemesi başka türle girilmiş olabilir. Kasada AsilPOS kullanılıyorsa bu kart çıkmaz: Pavo&apos;nun gün sonu fişi{" "}
+            Elle yazarken <B>Günlük toplam</B> NET SATIŞ ya da TOPLAM satırıdır, <B>Z no</B> fiş no değildir, <B>Kredi kartı</B> K.KARTI satırıdır.{" "}
+            <ModposOnly>
+              Kartın altında yazarkasanın kartı ModPOS&apos;taki kartla karşılaştırılır; farklıysa bir kart ödemesi başka türle girilmiş olabilir.{" "}
+            </ModposOnly>
+            Kasada AsilPOS kullanılıyorsa bu kart çıkmaz: Pavo&apos;nun gün sonu fişi{" "}
             <B>Gün sonu fotoğrafı</B> kartına eklenir.
           </>
         ),
@@ -319,10 +328,13 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Kasadaki satış fiyatları",
         a: (
           <>
-            Kasada ModPOS kullanılıyorsa menüde satış fiyatı değişince ModPOS&apos;ta da elle değiştirilir. Bekleyenler <StaffPath href="/panel/kasa/fiyatlar" /> ekranında, kasadaki adlarıyla
-            durur; Bugün&apos;de satır olarak da çıkar. ModPOS&apos;ta değiştirdikçe ürüne tek tek dokunun: satır listeden düşer, bildirimde <B>Geri al</B> vardır.
-            Son işaretledikleriniz listenin üstünde {minutes(POS_UNDO_WINDOW_MS)} kalır, oradan da geri alırsınız; sonrasını yönetici geri alır. Her işaret adınızla
-            kaydedilir. Kasada AsilPOS kullanılıyorsa bu iş size düşmez: menüdeki ürünlerin satış fiyatını AsilPOS siteden kendisi alır, öbürlerini
+            <ModposOnly>
+              Kasada ModPOS kullanılıyorsa menüde satış fiyatı değişince ModPOS&apos;ta da elle değiştirilir. Bekleyenler{" "}
+              <StaffPath href="/panel/kasa/fiyatlar" /> ekranında, kasadaki adlarıyla durur; Bugün&apos;de satır olarak da çıkar. ModPOS&apos;ta değiştirdikçe
+              ürüne tek tek dokunun: satır listeden düşer, bildirimde <B>Geri al</B> vardır. Son işaretledikleriniz listenin üstünde{" "}
+              {minutes(POS_UNDO_WINDOW_MS)} kalır, oradan da geri alırsınız; sonrasını yönetici geri alır. Her işaret adınızla kaydedilir.{" "}
+            </ModposOnly>
+            Kasada AsilPOS kullanılıyorsa bu iş size düşmez: menüdeki ürünlerin satış fiyatını AsilPOS siteden kendisi alır, öbürlerini
             AsilPOS&apos;ta yönetici değiştirir. Kasada yanlış bir satış fiyatı görürseniz yöneticinize haber verin.
           </>
         ),

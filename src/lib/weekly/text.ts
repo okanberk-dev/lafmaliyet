@@ -27,7 +27,7 @@ export const SOURCE_LABELS: Record<WeeklySource, string> = {
   nakit: "nakit planı",
   kasa: "kasa raporları",
   komisyon: "komisyon ve hakediş",
-  "kasa-fiyat": "ModPOS fiyatları",
+  "kasa-fiyat": "kasadaki fiyatlar",
   zayi: "zayi ve ikram",
   stok: "stok sayımı",
   karaoke: "karaoke doluluğu",

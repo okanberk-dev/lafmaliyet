@@ -8,7 +8,7 @@ import { modposBranchIds } from "./modpos/sube";
  * kasası o sistem olmayan şube seçiliyken kart "Bu şubede kullanılmıyor" satırına iner ve sistemin kullanıldığı şubeyi
  * seçtiren bağlantıyı gösterir; "Tümü"de kartlar şube adıyla çizilir. Hangi şubenin kasasının ne olduğu kütükten:
  * AsilPOS kasaları `activePosTillIds` (kasa kaynağı AsilPOS olan açık şubeler, hiç yoksa Marina; çok şube), ModPOS'tan çekilenler `modposBranchIds`
- * (hiç yoksa Tuzla, kartın bugünkü kuralı).
+ * (hiçbiri yoksa ModPOS kartı hiç çizilmez: firma geneli kural, src/lib/modpos/kapsam.ts).
  *
  * Saf: veritabanına ve Next'e bağlı değil; `tests/asilpos-sube.test.ts` doğrudan çalıştırır.
  */
@@ -51,9 +51,14 @@ export function asilposCardView(scope: BranchScope, branches: readonly CardBranc
   return cardView(scope, branches, activePosTillIds(branches));
 }
 
-/** ModPOS kartı: ModPOS'tan çekilen şubeler (hiç yoksa Tuzla); tek şube seçiliyken yalnız onun bölümü */
-export function modposCardView(scope: BranchScope, branches: readonly CardBranch[]): PosCardView {
+/**
+ * ModPOS kartı: ModPOS'tan çekilen şubeler; tek şube seçiliyken yalnız onun bölümü. Hiçbir açık şubenin kasası ModPOS
+ * değilse kart ve Ayarlar'ın gezinmesindeki satırı hiç çizilmez (`none`; firma geneli kural, src/lib/modpos/kapsam.ts).
+ * Kütük okunamadıysa (boş liste) eski kural: Tuzla'nın bölümü
+ */
+export function modposCardView(scope: BranchScope, branches: readonly CardBranch[]): PosCardView | { kind: "none" } {
   const ids = modposBranchIds(branches);
+  if (!ids.length && branches.length) return { kind: "none" };
   return cardView(scope, branches, ids.length ? ids : [DEFAULT_BRANCH_ID]);
 }
 

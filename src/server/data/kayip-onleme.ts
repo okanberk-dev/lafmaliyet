@@ -7,6 +7,7 @@ import { businessDate } from "@/lib/cash-report";
 import { lossSummary, staffPersonKey, type LossCashReport, type LossCount, type LossDay, type LossPerson, type LossSummary, type LossWasteEntry } from "@/lib/kayip-onleme";
 import { isAsilposAutoBy } from "@/lib/asilpos/gun-sonu";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import { hasModposDaysFrom } from "@/lib/modpos/kapsam";
 import { switchDayFor } from "@/lib/pos/tills";
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { monthDays } from "@/lib/sube-karsilastirma";
@@ -22,6 +23,8 @@ export interface LossData {
   from: string;
   to: string;
   branches: { id: string; name: string; asilpos: boolean }[];
+  /** Dönemde en az bir şubenin ModPOS günü var (src/lib/modpos/kapsam.ts): ekranın "ModPOS iptal göndermez" notu yalnız o zaman */
+  modpos: boolean;
   summary: LossSummary;
 }
 
@@ -202,6 +205,7 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
     from,
     to,
     branches: branches.map((b) => ({ id: b.id, name: b.name, asilpos: switchDayFor(switchDay, b.id) !== null })),
+    modpos: hasModposDaysFrom(branches, switchDay, from),
     summary: lossSummary({
       cash: cashReports.filter((r) => ids.has(r.branchId)),
       counts: countRows.filter((c) => ids.has(c.branchId)),

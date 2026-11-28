@@ -6,6 +6,7 @@ import { CardContent } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import type { BranchRow } from "@/lib/branches";
 import { modposDayBadges, modposDayLine } from "@/lib/modpos/ayarlar";
+import { modposForText, modposNames } from "@/lib/modpos/kapsam";
 import { timeText } from "@/lib/modpos/status";
 import { modposCardView } from "@/lib/pos-cards";
 import { longDateTR } from "@/lib/reminders";
@@ -24,11 +25,14 @@ import { SectionCard } from "./section-card";
  *
  * Seçili şubeye göre (şube kapsamı C P2-2, src/lib/pos-cards.ts): tek şube seçiliyken yalnız o şubenin bölümü; kasası
  * ModPOS olmayan şube ya da online kanal seçiliyken kart "Bu şubede kullanılmıyor" satırına iner (durum okunmaz).
- * "Tümü"de birden çok kasa açıkken her bölüm şubenin adıyla.
+ * "Tümü"de birden çok kasa açıkken her bölüm şubenin adıyla. Firma geneli kart (src/lib/modpos/kapsam.ts): hiçbir açık
+ * şubenin kasası ModPOS değilse hiç çizilmez; açıklama hangi şube için olduğunu adıyla söyler ("Tuzla için").
  */
 export async function ModposCard({ scope, branches }: { scope: string; branches: BranchRow[] }) {
   const view = modposCardView(scope, branches);
+  if (view.kind === "none") return null;
   if (view.kind === "elsewhere") return <PosElsewhereCard id="modpos" icon={<ReceiptTurkishLira />} title="ModPOS API" system="ModPOS" users={view.users} />;
+  const forText = modposForText(modposNames(branches));
   const now = new Date();
   const data = await (async () => {
     // ModPOS'tan çekilen her şubenin kendi bölümü (anahtar, hak, günler; docs/MODPOS-API.md › Şubeler); hiç yoksa Tuzla.
@@ -63,8 +67,8 @@ export async function ModposCard({ scope, branches }: { scope: string; branches:
       summaryTone={red ? "bad" : warn ? "warn" : undefined}
       description={
         <>
-          ModPOS API&apos;den kasa verisi her sabah buraya gelir: ciro, ödeme yöntemleri, açılış ve sayım, giderler ve kasa farkı. Kasa ekranında yöneticinin
-          gördüğü raporla yan yana durur; personelin ekranı değişmez.{data.cards.length > 1 ? " Her şube kendi anahtarı ve günlük hakkıyla çekilir, verisi yalnız kendi şubesine yazılır." : ""}
+          {forText ? `${forText}: ` : ""}ModPOS API&apos;den kasa verisi her sabah buraya gelir: ciro, ödeme yöntemleri, açılış ve sayım, giderler ve kasa farkı.
+          Kasa ekranında yöneticinin gördüğü raporla yan yana durur; personelin ekranı değişmez.{data.cards.length > 1 ? " Her şube kendi anahtarı ve günlük hakkıyla çekilir, verisi yalnız kendi şubesine yazılır." : ""}
         </>
       }
     >

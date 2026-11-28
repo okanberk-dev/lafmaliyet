@@ -8,6 +8,7 @@
  */
 
 import { foldName } from "@/lib/mcp/answers/common";
+import { modposForText } from "@/lib/modpos/kapsam";
 
 /** `rehber`: riskli iş, asistan yol gösterir; `haric`: asistanın hiç önermediği iş (istenirse yalnız ekran ve adımlar) */
 export type GuideKind = "rehber" | "haric";
@@ -32,6 +33,11 @@ export interface OpGuide {
   instead?: string;
   /** Kapsanan eylemler (geliştirici izi; asistana gitmez) */
   actions?: readonly string[];
+  /**
+   * Yalnız ModPOS'lu şube varken (firma geneli kural, src/lib/modpos/kapsam.ts): hiçbir açık şubenin kasası ModPOS
+   * değilse rehber hiç bulunmaz, varsa konunun sonunda hangi şube için olduğu yazar (`guidesFor`)
+   */
+  kasa?: "modpos";
 }
 
 export const OP_GUIDES: readonly OpGuide[] = [
@@ -393,12 +399,23 @@ export const OP_GUIDES: readonly OpGuide[] = [
   {
     id: "ayarlar",
     kind: "rehber",
-    topic: "Ayarlar (oranlar, FIFO başlangıcı, ModPOS)",
-    keywords: ["ayar", "oran", "fifo", "modpos günü", "yemek kartı günlüğü"],
-    why: "Geçmiş aylar dahil bütün hesapları değiştirir; ModPOS çekimi geri alınamaz bir kota harcar.",
+    topic: "Ayarlar (oranlar, FIFO başlangıcı)",
+    keywords: ["ayar", "oran", "fifo", "yemek kartı günlüğü"],
+    why: "Geçmiş aylar dahil bütün hesapları değiştirir.",
     path: "/panel/ayarlar#oranlar",
-    steps: ["Ayarlar › ilgili bölüm (Oranlar, Stok, ModPOS).", "Alanı değiştirin › Kaydet."],
-    actions: ["saveSettings", "saveStockValuationStart", "fetchModposDay", "saveModposFallback"],
+    steps: ["Ayarlar › ilgili bölüm (Oranlar, Stok değerleme).", "Alanı değiştirin › Kaydet."],
+    actions: ["saveSettings", "saveStockValuationStart"],
+  },
+  {
+    id: "modpos-api",
+    kind: "rehber",
+    kasa: "modpos",
+    topic: "ModPOS API: günü çek, ay rakamına yedek",
+    keywords: ["modpos", "modpos günü", "föy çek", "kasa föyü", "ay yedeği"],
+    why: "Günü çekmek geri alınamaz bir hak harcar (günde 2); ay rakamına yedek geçmiş ayların rakamını değiştirir.",
+    path: "/panel/ayarlar#modpos",
+    steps: ["Ayarlar › ModPOS API › şubenin bölümü.", "Bu günü çek'te günü seçin ya da Ay rakamına yedek anahtarını değiştirip onaylayın."],
+    actions: ["fetchModposDay", "saveModposFallback"],
   },
   {
     id: "asilpos-gunu-sil",
@@ -730,6 +747,16 @@ export function searchGuides(query: string, limit = 3, guides: readonly OpGuide[
     .sort((a, b) => b.score - a.score || a.order - b.order)
     .slice(0, limit)
     .map((x) => x.g);
+}
+
+/**
+ * Kurulumun rehberleri (firma geneli kural, src/lib/modpos/kapsam.ts): ModPOS'a ait rehber hiçbir açık şube ModPOS'ta
+ * değilse çıkar, varsa konunun sonunda şubelerin adı ("… (Tuzla için)"). `names` null: kütük okunamadı, liste olduğu gibi
+ */
+export function guidesFor(names: readonly string[] | null, guides: readonly OpGuide[] = OP_GUIDES): OpGuide[] {
+  if (names === null) return [...guides];
+  const forText = modposForText(names);
+  return guides.flatMap((g) => (g.kasa !== "modpos" ? [g] : forText ? [{ ...g, topic: `${g.topic} (${forText})` }] : []));
 }
 
 /** Bir rehberin markdown bağlantısı: [Ekran adı](/panel/...) için yol; ad verilmezse konu */

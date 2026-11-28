@@ -20,6 +20,7 @@ import { dateTimeTR } from "@/lib/format";
 import { missedPingShown } from "@/lib/site-orders/follow";
 import { activityActionLabel } from "@/lib/import-labels";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
+import { modposCardView } from "@/lib/pos-cards";
 import { requireAdmin } from "@/server/auth/dal";
 import { appUrl } from "@/server/auth/tokens";
 import { areaScope, branchWhereWithShared, currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
@@ -485,7 +486,8 @@ async function SettingsContent() {
   const fifoOptions = fifoMonthOptions(company.countedMonths, company.fifoStart, company.ds.currentMonth ?? currentMonthTR());
 
   return (
-    <SettingsLayout nav={<SettingsNav />}>
+    // ModPOS API bölümü hiçbir şubenin kasası ModPOS değilken hiç çizilmez (kart null döner, gezinmede de yok)
+    <SettingsLayout nav={<SettingsNav hide={modposCardView(scope, branches).kind === "none" ? ["modpos"] : []} />}>
       <UsersLinkCard />
       <BranchSettingsLinkCard />
       <AppearanceCard />
