@@ -4,7 +4,8 @@ import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 
 import { channelNameResolver } from "@/app/panel/tedarikciler/logic";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, monthWriteLock, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, monthWriteLock, tillBranches, type BranchScope } from "@/lib/branches";
+import { TILL_RECENT_DAYS } from "@/lib/calc/ay-sonu";
 import { activeFromRange, createModel, currentMonthTR, type ModelOptions } from "@/lib/calc/engine";
 import { defaultMonthOf } from "@/lib/calc/insights";
 import type { Dataset, SalesLine, Settings } from "@/lib/calc/types";
@@ -17,7 +18,7 @@ import { COMMISSION_CATEGORY, settingsFromRows } from "@/lib/constants";
 import { modposZBetween, otherBranchLists, type OtherBranchList } from "@/lib/asilpos/sales";
 import type { AsilposWorked } from "@/lib/asilpos/personel";
 import { countedTillIds, earliestSwitchDay, scopeSwitchDay, scopeSwitchDays, type SwitchDays } from "@/lib/pos/tills";
-import { addDays } from "@/lib/reminders";
+import { addDays, monthEnd } from "@/lib/reminders";
 import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
 import type { SiteSalesMonth } from "@/lib/site-sales/schema";
 import { sharedCostsHidden } from "@/lib/branch-view";
@@ -350,6 +351,25 @@ async function readDataset(): Promise<Dataset> {
           return allBranchMonths(allMonths, allTill, closedFor(closedRows, allTill));
         });
 
+  // Ay sonu tahmininin girdileri (docs/planlar/ay-sonu-tahmini.md §14.2): yeni sorgu yok, zaten okunan kasa satırlarından
+  // (till), kapalı satırlardan (closedRows) ve şube kütüğünden (branches). Görünümün açık fiziksel şubeleri ("Tümü"de
+  // hepsi, şube seçiliyken o şube; online kanalda yok); kapalı günler şube şube, şubenin kendi ve işletme geneli satırıyla,
+  // raporu olan gün hariç (closedDays'in kuralı). Yalnız ay sonu tahmini okur: başka hiçbir hesabın girdisi değil
+  const recentFrom = addDays(`${currentMonth}-01`, -TILL_RECENT_DAYS);
+  const recentTo = monthEnd(`${currentMonth}-01`);
+  const viewBranches = tillBranches(branch === null ? branches : [branch]).map((b) => ({ id: b.id, name: b.name, openedOn: b.openedOn }));
+  const closedByBranch = Object.fromEntries(
+    viewBranches.map((b) => [
+      b.id,
+      closedDaysIn(
+        closedRows.filter((r) => closedRowApplies(r, b.id)),
+        recentFrom,
+        recentTo,
+        till.filter((r) => (r.branchId ?? DEFAULT_BRANCH_ID) === b.id && (isReportRow(r) || r.zTotal > 0 || (r.receipts ?? 0) > 0)).map((r) => r.date),
+      ),
+    ]),
+  );
+
   return {
     settings,
     posTills: posTills.ids,
@@ -419,6 +439,9 @@ async function readDataset(): Promise<Dataset> {
       "9999-12-31",
       till.filter((r) => isReportRow(r) || r.zTotal > 0 || (r.receipts ?? 0) > 0).map((r) => r.date),
     ),
+    tillRecent: till.filter((r) => r.date >= recentFrom && r.date <= recentTo),
+    viewBranches,
+    closedByBranch,
     invoices: invoices.map((i) => ({
       id: i.id,
       date: i.date,
