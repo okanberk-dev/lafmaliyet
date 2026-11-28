@@ -20,6 +20,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   silinmedi, yedek taşır; göç yok. Yüklenmiş ekstreler KVKK saklama süresiyle (yüklendiği gün + 90) günlük işte eskisi
   gibi silinir. Belge arşivde: [docs/arsiv/MUTABAKAT.md](docs/arsiv/MUTABAKAT.md).
 
+- **Ay sonu kâr tahmini ve başabaş: tasarım belgesi** (#196, 28 Kasım; L3 adım 1,
+  [docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md)): "Bugüne kadar" Gelir-gider'in bu ayki sütunu;
+  kalan günlerin cirosu haftanın gününe göre (temkinli / orta / iyimser); bu ayın başabaşı ve "kalan N günde günde en
+  az"; isteğe bağlı hedef kâr; zarar tahmininde zil ve Haftalık özet maddesi. Eski Genel bakış tahmini bu kartla
+  değişir. Göç yok. Uygulama aşağıda (Devam eden).
+
 - **Şube ve yönetici işleri yalnız Yönetim konsolunda; ladmin'de salt okunur** (#194, 28 Kasım; K-C,
   docs/planlar/yonetim-konsolu.md, docs/ROLLER.md › Asıl yönetici): `requireAnaAdmin` yalnız geçerli konsol oturumunu
   kabul eder; asıl yönetici ladmin'in oturumuyla gelirse "Bu iş Yönetim konsolunda yapılır", öteki yönetici bugünkü
@@ -267,6 +273,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 ## Devam eden (26 Kasım akşamı)
 
 Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Kod paketleri:
+- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla: motor ve saf modül, kart, hedef
+  kâr, uyarılar ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16).
 - P1 Roller (Müdür, salt okunur Muhasebeci) + vardiyanın şube ayarları (`wip/entegre3`): incelemenin doğruladığı 12
   bulgu düzeltilecek, ikinci inceleme, sonra PR.
 - P4 CI ve kod sağlığı (şema–göç denetimi, asistan bilgisinin derlemede üretilmesi, rol × ekran duman testi).

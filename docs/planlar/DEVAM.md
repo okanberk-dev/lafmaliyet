@@ -205,6 +205,17 @@ girdikten sonra).
   anahtar çözümü ve kasa açılışının e-posta ve parolalı uçları değişmedi.
 - Sıradaki: KALANLAR.md › §4 (taşıma paketi ve anahtarlar).
 
+## 28 Kasım: ay sonu kâr tahmini ve başabaş, tasarım (dal ay-sonu-tahmini-tasarim; L3 adım 1)
+
+- Belge: [ay-sonu-tahmini.md](ay-sonu-tahmini.md). Yalnız belge; kod değişmedi. Sahibin isteği: "böyle giderse ay sonu
+  kâr yazsın; zarar etmemek için minimum ne gerekiyor yazsın" (KALANLAR.md › §4 › L3).
+- Kararlar belgenin §18'inde (K1–K19). En önemlileri: kart Genel bakış'ın eski ay sonu tahmininin yerine geçer; başabaş
+  KPI'ı kalır, adı "Olağan bir ayda günlük başabaş" olur; "Bugüne kadar" Gelir-gider'in bu ayki sütunudur; kalan günler
+  haftanın aynı gününün son 4 gözleminin ortancasıyla; motora tek ekleme (`pnlMonth(ay, { monthEnd })`); hedef kâr
+  `settings` tablosunda (`aySonuHedef`); göç yok.
+- Uygulama dört PR (belgenin §16'sı): PR-1 motor ve saf modül, PR-2 kart (eski tahmin, dışa aktarım ve Claude'un ay özeti
+  yeni modüle döner), PR-3 hedef kâr, PR-4 zil ve Haftalık özet. Tasarım ana oturumda okunduktan sonra başlanır.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
