@@ -340,6 +340,9 @@ export interface AySonu {
   alert: { loss: number; perDay: number | null; recentPerDay: number | null; step: number } | null;
 }
 
+/** Oran karşılaştırmalarının kayan nokta payı */
+const EPS = 1e-9;
+
 /** q (§3.1): KDV hariç ÷ KDV dahil kasa cirosu; ikisi de > 0 değilse null */
 const netRatioOf = (kasa: number | null | undefined, net: number | null | undefined) => (kasa && net && kasa > 0 && net > 0 ? net / kasa : null);
 
@@ -385,6 +388,9 @@ export function aySonu(n: AySonuNumbers): AySonu {
     ratioNotes.push({ code: "ay-basi", data: {} });
   }
   const c = ratios?.contribution ?? null;
+  // Oranın sınırları kayan nokta payıyla: 1 − (0,88 + 0,02) 0,09999999999999998 çıkar, %10 sınırını geçmiş sayılmaz
+  const positive = c !== null && c > EPS;
+  const low = positive && c! < AY_SONU.LOW_CONTRIBUTION - EPS;
 
   // §4.5: tahmin var mı
   const outlook = n.outlook;
@@ -407,8 +413,8 @@ export function aySonu(n: AySonuNumbers): AySonu {
   // §8: başabaş (KDV dahil kasa cirosu)
   const Rk = t.revenueKasa ?? 0;
   let breakEven: AySonu["breakEven"] = null;
-  if (c !== null && c > 0) {
-    const k0 = (-A / c - s) / q;
+  if (positive) {
+    const k0 = (-A / c! - s) / q;
     const remaining = Math.max(0, k0);
     breakEven = { kasaMonth: Rk + k0, done: Rk, remaining, perDay: N > 0 ? remaining / N : null, covered: k0 <= 0 };
   }
@@ -417,8 +423,8 @@ export function aySonu(n: AySonuNumbers): AySonu {
   let target: AySonu["target"] = null;
   if (n.target !== null && n.target !== undefined) {
     const T = n.target;
-    if (c !== null && c > 0) {
-      const kT = ((T - A) / c - s) / q;
+    if (positive) {
+      const kT = ((T - A) / c! - s) / q;
       const remaining = Math.max(0, kT);
       target = { amount: T, remaining, perDay: N > 0 ? remaining / N : null, reached: profit ? profit.mid >= T : kT <= 0 };
     } else target = { amount: T, remaining: 0, perDay: null, reached: profit ? profit.mid >= T : false };
@@ -453,12 +459,12 @@ export function aySonu(n: AySonuNumbers): AySonu {
         days: N,
         ...(breakEven?.perDay !== null && breakEven?.perDay !== undefined ? { perDay: breakEven.perDay } : {}),
         ...(kasa && N > 0 ? { recent: kasa.mid / N } : {}),
-        ...(c !== null && c <= 0 ? { v: ratios!.variable } : {}),
+        ...(ratios && !positive ? { v: ratios.variable } : {}),
       },
     });
   }
-  if (ratios && c !== null && c <= 0) notes.push({ code: "katki-negatif", data: { v: ratios.variable } });
-  else if (ratios && c !== null && c < AY_SONU.LOW_CONTRIBUTION) notes.push({ code: "katki-dusuk", data: { c } });
+  if (ratios && !positive) notes.push({ code: "katki-negatif", data: { v: ratios.variable } });
+  else if (ratios && low) notes.push({ code: "katki-dusuk", data: { c: c! } });
   const missingDays = [...new Set(outlook.flatMap((o) => o.days.filter((d) => d.missing).map((d) => d.date)))].sort();
   if (missingDays.length) notes.push({ code: "eksik-gun", data: { n: missingDays.length, days: missingDays.join(","), first: missingDays[0] } });
   for (const m of n.manualMonths ?? []) notes.push({ code: "elle-ay", data: { n: m.typed, m: m.kasa, ...(m.name ? { name: m.name } : {}) } });

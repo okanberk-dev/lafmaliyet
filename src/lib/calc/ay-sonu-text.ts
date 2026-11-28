@@ -394,6 +394,9 @@ export function aySonuNotes(a: AySonu, opts: { openable?: (href: string) => stri
 
 // ---------------------------------------------------------------- Zil (§11.1)
 
+/** Katkı payı sıfır ya da eksi (not `katki-negatif`; hesabın kayan nokta payıyla aynı karar) */
+const negativeOf = (a: AySonu) => a.notes.some((n) => n.code === "katki-negatif");
+
 /** Zilin satırı (src/server/actions/notifications.ts › PanelNotification ile aynı alanlar) */
 export interface AySonuBell {
   id: string;
@@ -415,7 +418,7 @@ export function aySonuBell(a: AySonu): AySonuBell | null {
   if (!al) return null;
   const N = a.remaining.days;
   const body =
-    a.ratios && a.ratios.contribution <= 0
+    a.ratios && negativeOf(a)
       ? `Değişken maliyet cironun ${pctPossessive(a.ratios.variable)}: satış arttıkça zarar büyüyor. Fiyatlara ve reçete maliyetlerine bakın.`
       : N <= 0 || al.perDay === null
         ? "Ayın günleri bitti; kalan raporlar girilince Gelir-gider kesinleşir."
@@ -452,7 +455,7 @@ export function aySonuWeekly(a: AySonu): AySonuWeekly | null {
   const N = a.remaining.days;
   const loss = roundTl(al.loss);
   const detail =
-    a.ratios && a.ratios.contribution <= 0
+    a.ratios && negativeOf(a)
       ? `Değişken maliyet cironun ${pctPossessive(a.ratios.variable)}: satış arttıkça zarar büyüyor`
       : N <= 0 || al.perDay === null
         ? "Ayın günleri bitti; kalan raporlar girilince Gelir-gider kesinleşir"
