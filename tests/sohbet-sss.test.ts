@@ -101,7 +101,8 @@ test("Yardım: iki sayfanın listesi sohbet SSS'i; arama, grup başlığı, bağ
   // Cevabın altındaki bağlantılar cevap balonunun içinde
   assert.match(BUILD, /<GoLinks links=\{f\.links\} \/>/);
   for (const p of ["src/app/panel/yardim/page.tsx", "src/app/panel/yardim/personel/page.tsx"]) {
-    assert.match(read(p), /<Suspense fallback=\{<HelpFaqFallback groups=\{FAQ\} \/>\}>\s*<HelpFaq groups=\{FAQ\} \/>/, p);
+    // Liste okuyanın kasasına göre istekte kurulur (src/app/panel/yardim/kasa-metni.tsx): yerel `faq`
+    assert.match(read(p), /<Suspense fallback=\{<HelpFaqFallback groups=\{faq\} \/>\}>\s*<HelpFaq groups=\{faq\} \/>/, p);
   }
 });
 
