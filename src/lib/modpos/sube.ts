@@ -1,6 +1,7 @@
 import { DEFAULT_BRANCH_ID, type BranchRow } from "@/lib/branches";
 
 import type { FoyEkAlan, KasaFoyu } from "./foy";
+import { hasModpos } from "./kapsam";
 
 /**
  * ModPOS föyünün şube şube ayrılması (docs/MODPOS-API.md › Şubeler; sahibin kararı, 4 Kasım 2026: "Şube başına ayrı
@@ -163,9 +164,9 @@ export function splitNoticeText(s: Pick<FoySplit, "unmatched">): string | null {
   return `ModPOS'taki ${list} şubesi panelde bir şubeyle eşleşmedi, kasası hiçbir şubeye yazılmadı: Vercel'de ${MODPOS_SUBE_MAP_ENV}'e "ModPOS adı=şube kimliği" yazın`;
 }
 
-/** ModPOS'tan çekilen şubeler, sırayla: açık, fiziksel ve kasası ModPOS olanlar (Ayarlar › Şubeler) */
+/** ModPOS'tan çekilen şubeler, verilen sırayla: kasası ModPOS olan açık şubeler (kural tek yerde: ./kapsam.ts hasModpos) */
 export function modposBranchIds(branches: readonly Pick<BranchRow, "id" | "kind" | "posSource" | "active">[]): string[] {
-  return branches.filter((b) => b.active && b.kind === "fiziksel" && b.posSource === "modpos").map((b) => b.id);
+  return branches.filter(hasModpos).map((b) => b.id);
 }
 
 type SyncStatus = "off" | "preview" | "busy" | "nothing" | "ok" | "partial" | "kota" | "error";

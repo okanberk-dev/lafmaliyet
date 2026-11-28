@@ -240,7 +240,7 @@ test("ekran: Şube ayarları yeni kartları çizer; Komisyon ve ModPOS aynı bil
   // "X şubesinde düzenle" bağlantısı kartı olan sayfaya çıkar: başka şube bu şubenin ayarını kullanıyorsa kart çizilir
   assert.match(page, /\{modposHere \|\| modpos\.link\?\.sharedWith\.length \? \(/);
   assert.match(page, /\{hasFeature\(branch, "yemek_karti"\) \|\| commission\.link\?\.sharedWith\.length \? \(/);
-  assert.match(page, /const modposHere = modposBranchIds\(branches\)\.includes\(branch\.id\);/);
+  assert.match(page, /const modposHere = hasModpos\(branch\);/);
   // Komisyon ekranının kartı seçili şubenin, "Tümü"de varsayılan şubenin
   const komisyon = read("src/app/panel/komisyonlar/page.tsx");
   assert.match(komisyon, /const settingsBranch = tillBranches\(view\.branches\)\.find\(\(b\) => b\.id === view\.scope\)\?\.id \?\? DEFAULT_BRANCH_ID;/);

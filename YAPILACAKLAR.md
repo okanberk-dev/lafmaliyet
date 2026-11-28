@@ -21,13 +21,35 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `src/lib/calc/ay-sonu-text.ts`; belgenin yedi altın örneği kuruş duyarlığında. Ekran, zil, e-posta ve dışa aktarım
   değişmedi (PR-2..4). Göç yok.
 
-- **Ay sonu kâr tahmini ve başabaş: tasarım belgesi** (bu PR, 28 Kasım; L3 adım 1,
+- **AsilPOS'a geçen şubede ModPOS kartları ve uyarıları görünmez** (bu PR, 28 Kasım; L4; sahibin sözü: "Marina için
+  ModPOS artık yok, tamamen AsilPOS'a geçtik"): "Bu şubenin ModPOS'u var mı?" tek saf yardımcıdan
+  (`src/lib/modpos/kapsam.ts`; [docs/MODPOS-API.md › Hangi şubede görünür](docs/MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)).
+  Sabah işi ve "Bu günü çek"in koşucusu kasası ModPOS olmayan şube için anahtarı ortamda dursa da ModPOS'a istek
+  göndermez. Ayarlar › ModPOS API'nin açıklaması hangi şube için olduğunu adıyla söyler ("Tuzla için"), hiçbir açık
+  şube ModPOS'ta değilse kart ve gezinme satırı çıkar. Yöneticinin Yardım'ı ModPOS adımını ve cümlelerini yalnız
+  ModPOS'lu şube varken ve adıyla, Personelin Yardım'ı şubesinin kasasına göre gösterir (Marina'nın personeli ModPOS
+  yönergesi görmez). Asistanın kılavuzunda ModPOS ayrı konu ("… (Tuzla için)"), ModPOS'suz kurulumda yok. Kayıp
+  önleme'nin "ModPOS iptal göndermez" notu yalnız dönemde ModPOS günü varken; haftalık özetin kaynak adı "kasadaki
+  fiyatlar". Tuzla'nın çekimi, föyü, zili ve ekranları aynı; Marina'nın ModPOS dönemi (22 Kasım'dan önceki günler)
+  raporlarda aynen kalır. Göç yok, tablo ve ayar silinmedi. Marina'nın geçiş günü panelde girili: 22 Kasım 2026
+  (26 Kasım veri kopyası).
+
+- **Mutabakat bölümü kaldırıldı** (bu PR, 28 Kasım; sahibin isteği: "ladmin'deki Mutabakat kısmını kaldır"): Kâr &
+  ödemeler › Mutabakat (banka ve tedarikçi ekstresi eşleştirmesi, POS hakediş karşılaştırması), ekranı, eylemleri, okuma
+  yolu ve saf modülü gitti; menüden, ⌘K'dan, yetki tablosundan, Yardım'dan, Hesabım › Şube görünümü'nden (Mutabakat
+  alanı) ve asistanın bilgi tabanından çıktı. Eski adresler (`/panel/mutabakat`, `?sekme=pos` gibi sorgulular dahil)
+  Gelir-gider'e "Mutabakat bölümü kaldırıldı" notuyla yönlenir. **Nakit planı, Ödemeler ve Gelir-gider aynı**: Mutabakat
+  onlara rakam vermiyordu, testleri değişmedi. Tablolar (`recon_statements`, `recon_lines`) ve bloke günü ayarı
+  silinmedi, yedek taşır; göç yok. Yüklenmiş ekstreler KVKK saklama süresiyle (yüklendiği gün + 90) günlük işte eskisi
+  gibi silinir. Belge arşivde: [docs/arsiv/MUTABAKAT.md](docs/arsiv/MUTABAKAT.md).
+
+- **Ay sonu kâr tahmini ve başabaş: tasarım belgesi** (#196, 28 Kasım; L3 adım 1,
   [docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md)): "Bugüne kadar" Gelir-gider'in bu ayki sütunu;
   kalan günlerin cirosu haftanın gününe göre (temkinli / orta / iyimser); bu ayın başabaşı ve "kalan N günde günde en
   az"; isteğe bağlı hedef kâr; zarar tahmininde zil ve Haftalık özet maddesi. Eski Genel bakış tahmini bu kartla
   değişir. Göç yok. Uygulama aşağıda (Devam eden).
 
-- **Şube ve yönetici işleri yalnız Yönetim konsolunda; ladmin'de salt okunur** (bu PR, 28 Kasım; K-C,
+- **Şube ve yönetici işleri yalnız Yönetim konsolunda; ladmin'de salt okunur** (#194, 28 Kasım; K-C,
   docs/planlar/yonetim-konsolu.md, docs/ROLLER.md › Asıl yönetici): `requireAnaAdmin` yalnız geçerli konsol oturumunu
   kabul eder; asıl yönetici ladmin'in oturumuyla gelirse "Bu iş Yönetim konsolunda yapılır", öteki yönetici bugünkü
   "yalnız asıl yönetici" cümlesini alır (ret parola sorusundan önce, hiçbir şey yazılmadan). Şubenin adı, açılış günü,
@@ -342,8 +364,8 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
 - [x] [Ladmin] "Müdür" ve salt okunur "Muhasebeci" rolleri. (27 Kasım, #163; docs/ROLLER.md)
 - [x] [Ladmin] Marina ay sonu kaçak raporu: tahmini stokla sayım arasındaki fark TL olarak, en çok kaçan kalemlerle. (26 Kasım; Raporlar › Kaçak; ilk gerçek rapor Aralık sonu sayımıyla)
 - [ ] [İkisi] Kişi bazında kayıp önleme özeti: kasa farkı, iptal, ikram ve indirimin kişiye göre sapması. AsilPOS iptali yapanı ve ikram edeni göndermiyorsa AsilPOS'a da ekleme gerekir. (26 Kasım: panel tarafı bitti, Raporlar › Kayıp önleme; kasa farkı sayana, zayi / ikram girene göre. AsilPOS'un iptal ve ikramı kişiyle göndermesi sahibin onayını bekliyor)
-- [x] [Ladmin] Banka ve tedarikçi ekstresiyle mutabakat. (26 Kasım; Kâr & ödemeler › Mutabakat, docs/MUTABAKAT.md)
-- [x] [Ladmin] Banka POS hakediş mutabakatı: kart satışı ile bankaya gelen para karşılaştırılır. (26 Kasım; Mutabakat › POS hakediş)
+- [x] [Ladmin] Banka ve tedarikçi ekstresiyle mutabakat. (26 Kasım; Kâr & ödemeler › Mutabakat. 28 Kasım: sahibin isteğiyle bölüm kaldırıldı, docs/arsiv/MUTABAKAT.md)
+- [x] [Ladmin] Banka POS hakediş mutabakatı: kart satışı ile bankaya gelen para karşılaştırılır. (26 Kasım; Mutabakat › POS hakediş. 28 Kasım: bölümle kaldırıldı)
 - [x] [Ladmin] Muhasebeciye aylık tek paket ve ay kapanış e-postası. (26 Kasım; Ayarlar › Muhasebeci paketi, docs/MUHASEBE-PAKETI.md)
 - [x] [Ladmin] Kontrol listelerinin denetime hazır aylık PDF'i. (26 Kasım; Kontrol › Geçmiş › Aylık PDF)
 - [x] [Ladmin] Asistana fiş fotoğrafı: telefonda çekince kart hazırlanır. (26 Kasım; docs/ASISTAN-ISLEMLER.md › Fiş fotoğrafı)

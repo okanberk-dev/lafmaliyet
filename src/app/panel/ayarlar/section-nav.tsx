@@ -8,8 +8,8 @@ import { SegmentedLinks } from "@/components/ui/segmented";
 
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "./sections";
 
-const IDS: readonly string[] = SETTINGS_SECTIONS.map((s) => s.id);
-const isSection = (id: string): id is SettingsSectionId => IDS.includes(id);
+const ALL_IDS: readonly string[] = SETTINGS_SECTIONS.map((s) => s.id);
+const isSection = (id: string): id is SettingsSectionId => ALL_IDS.includes(id);
 
 /**
  * Ayar bölümleri arasında gezinme. Geniş ekranda (xl) solda yapışkan AkmanOS "Bounce Sidebar": seçili
@@ -17,10 +17,14 @@ const isSection = (id: string): id is SettingsSectionId => IDS.includes(id);
  * Telefonda şerit yok: bölümler kendi başlıklarıyla açılıp kapanan akordeon (section-card.tsx). Görünen bölüm IntersectionObserver ile izlenir; tıklanınca bölüme yumuşakça kayılır ve
  * kayma sürerken ara bölümler vurguyu oynatmasın diye izleme kısa süre bekletilir.
  *
- * Parça (fragment) döndürür: geniş ekranda ızgaranın ilk sütunu `aside`, şerit o boyutta gizlidir.
+ * Parça (fragment) döndürür: geniş ekranda ızgaranın ilk sütunu `aside`, şerit o boyutta gizlidir. `hide`: bu kurulumda
+ * çizilmeyen bölümler (ör. hiçbir şubenin kasası ModPOS değilken ModPOS API; src/lib/pos-cards.ts modposCardView).
  */
-export function SettingsNav() {
+export function SettingsNav({ hide = [] }: { hide?: readonly SettingsSectionId[] }) {
   const reduce = useCalmMotion();
+  const sections = SETTINGS_SECTIONS.filter((s) => !hide.includes(s.id));
+  // Gözlenen bölümler; dizi her çizimde yeni olduğundan etki metne bağlanır
+  const idsKey = sections.map((s) => s.id).join(" ");
   const [active, setActive] = useState<SettingsSectionId>(SETTINGS_SECTIONS[0].id);
   const locked = useRef(false);
   const lockToken = useRef(0);
@@ -31,6 +35,8 @@ export function SettingsNav() {
 
   // Görünen bölümü izle: üst çubuğun hemen altından ekranın ortasına kadarki bantta kalan ilk bölüm etkin
   useEffect(() => {
+    const IDS = idsKey.split(" ");
+    const last = IDS[IDS.length - 1];
     const els = IDS.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => el !== null);
     if (!els.length || typeof IntersectionObserver === "undefined") return;
     const inBand = new Set<string>();
@@ -39,7 +45,10 @@ export function SettingsNav() {
     const pick = () => {
       if (locked.current) return;
       // Sayfanın sonundaki kısa bölümler banda hiç girmeyebilir: en alta inilince sonuncusu seçilir
-      if (atBottom()) return setActive(SETTINGS_SECTIONS[SETTINGS_SECTIONS.length - 1].id);
+      if (atBottom()) {
+        if (isSection(last)) setActive(last);
+        return;
+      }
       const first = IDS.find((id) => inBand.has(id));
       if (first && isSection(first)) setActive(first);
     };
@@ -62,7 +71,7 @@ export function SettingsNav() {
       io.disconnect();
       window.removeEventListener("scroll", onScroll);
     };
-  }, []);
+  }, [idsKey]);
 
   // Dar ekranda etkin parçayı şeridin ortasına kaydır
   useEffect(() => {
@@ -109,7 +118,7 @@ export function SettingsNav() {
         <SegmentedLinks
           label="Ayar bölümleri"
           value={active}
-          options={SETTINGS_SECTIONS.map((s) => ({
+          options={sections.map((s) => ({
             value: s.id,
             href: `#${s.id}`,
             label: (
@@ -129,7 +138,7 @@ export function SettingsNav() {
             ariaLabel="Ayar bölümleri"
             value={active}
             onValueChange={(v) => isSection(v) && setActive(v)}
-            items={SETTINGS_SECTIONS.map((s) => ({
+            items={sections.map((s) => ({
               id: s.id,
               href: `#${s.id}`,
               label: s.label,
