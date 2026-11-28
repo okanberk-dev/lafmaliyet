@@ -254,6 +254,19 @@ girdikten sonra).
 - Sıradaki: PR-2 (kart; dal `ay-sonu-kart`). Kart `aySonuOf(model, { today: businessDate(), target: null })` ile kurulur;
   metinler `ay-sonu-text.ts`'ten. Genel bakış'ın eski tahmini (`dashboard().forecast`) PR-2'de kalkar.
 
+## 29 Kasım: menü ve fiyat yönetimi her yerden, tasarım (dal menu-yonetimi-tasarim)
+
+- Belge: [menu-yonetimi.md](menu-yonetimi.md). Yalnız belge; kod değişmedi. Sahibin 28 Kasım gece üç isteği: Uzaktan'dan
+  ürün ekle / çıkar / fiyat, "lafmaliyet" yerine "Asil yönetim paneli", panelden ürün ve fiyat ekle / çıkar, kasada
+  anlık ya da Yenile ile.
+- Kararlar belgenin §15'inde (K1–K24). En önemlileri: tek kaynak site; kasanın site anahtarı fiyat yazamaz kuralı kalır;
+  Uzaktan site ürününde paneli kullanır (önce derin bağlantı, sonra ayrı anahtarlı yeni panel ucu); kaldırmak "menüden
+  kaldır"dır (sitede yeni durum), silme değil; kasa herkese açık menüyü şubesiyle ve işarete bağlı adresle okur (yeni
+  ürün 15 dk beklemez; kural 6'ya istisna gerekmez).
+- Uygulama 12 PR (belgenin §12'si): A1 kasa ürünü Uzaktan'dan düzenle / kaldır (S, ilk), A2 kasada ad değişikliği,
+  A3 panelin adı ve derin bağlantı, A4 kasa yansıması ve bağlantılar, B1–B2 panelden ürün ekleme (site ucu), C1–C3
+  menüden kaldır, D1–D2 Uzaktan'da yerinde düzenleme, E1 sitedeki ad. Tasarım ana oturumda okunduktan sonra başlanır.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
