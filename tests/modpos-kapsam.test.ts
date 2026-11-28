@@ -103,7 +103,7 @@ test("ekran: Ayarlar › ModPOS API Tuzla'da bölümüyle, Marina'da 'Bu şubede
   const card = read("src/app/panel/ayarlar/modpos-card.tsx");
   assert.match(card, /if \(view\.kind === "none"\) return null;/);
   assert.match(card, /const forText = modposForText\(modposNames\(branches\)\);/);
-  assert.match(card, /\{forText \? `\$\{forText\}: ` : ""\}ModPOS API&apos;den kasa verisi/);
+  assert.match(card, /ModPOS API&apos;den \{forText \? `\$\{forText\} ` : ""\}kasa verisi her sabah/);
   const page = read("src/app/panel/ayarlar/page.tsx");
   assert.match(page, /<SettingsNav hide=\{modposCardView\(scope, branches\)\.kind === "none" \? \["modpos"\] : \[\]\} \/>/);
   const nav = read("src/app/panel/ayarlar/section-nav.tsx");

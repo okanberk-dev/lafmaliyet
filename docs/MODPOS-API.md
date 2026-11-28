@@ -97,7 +97,7 @@ Nerede ne olur:
 |---|---|
 | Sabah işi, **Bu günü çek** (`syncModposAll`, `syncModpos`) | Yalnız ModPOS'lu şubeler çekilir. Kasası ModPOS olmayan şube için anahtarı ortamda dursa da istek gitmez, föy ve durum satırı yazılmaz (koşucu `off` döner; eylem "Bu şubenin kasası ModPOS'tan çekilmiyor" der). Tuzla'nın föyünde görünen Marina kasası hiçbir şubeye yazılmaz |
 | Zil ve sabah e-postası | "ModPOS API'den veri çekilemiyor" yalnız ModPOS'lu şubenin anahtarı için; "Kasa raporu ModPOS API'den farklı" yalnız ModPOS günlerinde |
-| Ayarlar › ModPOS API | Firma geneli kart: açıklaması hangi şube için olduğunu adıyla söyler ("Tuzla için: …"). ModPOS'suz şube seçiliyken "Bu şubede kullanılmıyor" satırı (ModPOS'un hangi şubenin kasası olduğunu adıyla söyler). Hiçbir açık şubenin kasası ModPOS değilse kart ve Ayarlar'ın gezinmesindeki satırı hiç çizilmez |
+| Ayarlar › ModPOS API | Firma geneli kart: açıklaması hangi şube için olduğunu adıyla söyler ("ModPOS API'den Tuzla için kasa verisi …"). ModPOS'suz şube seçiliyken "Bu şubede kullanılmıyor" satırı (ModPOS'un hangi şubenin kasası olduğunu adıyla söyler). Hiçbir açık şubenin kasası ModPOS değilse kart ve Ayarlar'ın gezinmesindeki satırı hiç çizilmez |
 | Şube ayarları › ModPOS kartı | Yalnız kasası ModPOS olan şubede (ya da başka şube bu şubenin ay yedeğini kullanıyorsa) |
 | Yardım (yönetici) | ModPOS'a ait adım ve cümleler yalnız ModPOS'lu şube varken ve şubelerin adıyla ("Satış raporunu yükleyin (Tuzla)", "ModPOS'lu şubede (Tuzla) …") |
 | Yardım (personel) | Şubesine kilitli kişide kendi şubesinin kasasına göre: Marina'nın personeli ModPOS yönergesi görmez; Tuzla'nınki bugünkü metni görür |

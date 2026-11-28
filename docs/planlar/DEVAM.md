@@ -214,7 +214,7 @@ girdikten sonra).
   ModPOS olmayan şube için de `off` döner (anahtar ortamda dursa da istek yok). Tuzla'nın çekimi değişmedi
   (`tests/modpos-db`, `modpos-sube-db` aynen geçer).
 - Ayarlar › ModPOS API: `modposCardView` hiçbir şube ModPOS'ta değilken `none` (kart null, `SettingsNav hide`), açıklama
-  "Tuzla için: …". Kütük okunamazsa eski kural (Tuzla'nın bölümü).
+  "ModPOS API'den Tuzla için kasa verisi …". Kütük okunamazsa eski kural (Tuzla'nın bölümü).
 - Yardım: `src/app/panel/yardim/kasa-metni.tsx` (`ModposOnly`, `ModposNames`, `forKasa`); yöneticinin Yardım'ı firma
   geneli (kütükten ad), Personelin Yardım'ı şubesine kilitli kişide kendi şubesinin kasasıyla. Personel sayfasının kaynak
   yalıtımı testi şube kütüğüne (`@/server/branches`) izin verir.

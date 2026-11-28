@@ -67,8 +67,8 @@ export async function ModposCard({ scope, branches }: { scope: string; branches:
       summaryTone={red ? "bad" : warn ? "warn" : undefined}
       description={
         <>
-          {forText ? `${forText}: ` : ""}ModPOS API&apos;den kasa verisi her sabah buraya gelir: ciro, ödeme yöntemleri, açılış ve sayım, giderler ve kasa farkı.
-          Kasa ekranında yöneticinin gördüğü raporla yan yana durur; personelin ekranı değişmez.{data.cards.length > 1 ? " Her şube kendi anahtarı ve günlük hakkıyla çekilir, verisi yalnız kendi şubesine yazılır." : ""}
+          ModPOS API&apos;den {forText ? `${forText} ` : ""}kasa verisi her sabah buraya gelir: ciro, ödeme yöntemleri, açılış ve sayım, giderler ve kasa
+          farkı. Kasa ekranında yöneticinin gördüğü raporla yan yana durur; personelin ekranı değişmez.{data.cards.length > 1 ? " Her şube kendi anahtarı ve günlük hakkıyla çekilir, verisi yalnız kendi şubesine yazılır." : ""}
         </>
       }
     >
