@@ -413,7 +413,8 @@ test("kesim (§4.1): kasa raporlarından son raporun günü, elle yazılmış ay
   assert.equal(cutoffOf(kasa, MONTH), "2026-11-20");
   const elle: Month = { ...kasa, openDays: 15, sources: { ...kasa.sources!, openDays: "manual", posRevenue: "manual" } };
   assert.equal(cutoffOf(elle, MONTH), "2026-11-15", "elle 15 gün");
-  assert.equal(cutoffOf({ month: MONTH, openDays: 12, posRevenue: 1, discounts: 0, offRevenue: 0, note: null }, MONTH), "2026-11-12", "kaynaksız (eski kayıt)");
+  const old: Month = { month: MONTH, openDays: 12, posRevenue: 1, discounts: 0, offRevenue: 0, note: null };
+  assert.equal(cutoffOf(old, MONTH), "2026-11-12", "kaynaksız (eski kayıt)");
   assert.equal(cutoffOf(undefined, MONTH), "2026-10-31");
 });
 

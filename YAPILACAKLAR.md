@@ -11,6 +11,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–28 Kasım 2026)
 
+- **Ay sonu tahmini: hesap motoru ve testleri** (bu PR, 28 Kasım; L3 adım 2, PR-1,
+  [docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16 madde 1): Gelir-gider motoruna ayın ay sonu
+  görünümü (`pnlMonth(ay, { monthEnd })`: aylık kalemler, maaş ve stopaj ayın tamamıyla, günlük kalem tahmini açık günle,
+  part-time Vardiya planıyla; ayrı önbellek); `monthEnd`'siz her çağrı bugünkü sonucu birebir verir (biten ayda hücre hücre
+  özdeşlik testi; canlı verinin yerel kopyasında main'deki motorla salt okur karşılaştırma "aynı"). Veri kümesine üç alan
+  (`tillRecent`, `viewBranches`, `closedByBranch`), yeni sorgu yok. Saf hesap `src/lib/calc/ay-sonu.ts` (kalan günlerin
+  cirosu haftanın gününe göre, oranlar, ay sonu kârı ve aralığı, başabaş, hedef kâr, uyarı koşulu) ve metinleri
+  `src/lib/calc/ay-sonu-text.ts`; belgenin yedi altın örneği kuruş duyarlığında. Ekran, zil, e-posta ve dışa aktarım
+  değişmedi (PR-2..4). Göç yok.
+
 - **Ay sonu kâr tahmini ve başabaş: tasarım belgesi** (bu PR, 28 Kasım; L3 adım 1,
   [docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md)): "Bugüne kadar" Gelir-gider'in bu ayki sütunu;
   kalan günlerin cirosu haftanın gününe göre (temkinli / orta / iyimser); bu ayın başabaşı ve "kalan N günde günde en
@@ -264,8 +274,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 ## Devam eden (26 Kasım akşamı)
 
 Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Kod paketleri:
-- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla: motor ve saf modül, kart, hedef
-  kâr, uyarılar ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16).
+- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla. PR-1 motor ve saf modül bitti
+  (Bitenler'de); kalanlar PR-2 kart, PR-3 hedef kâr, PR-4 uyarılar
+  ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).
 - P1 Roller (Müdür, salt okunur Muhasebeci) + vardiyanın şube ayarları (`wip/entegre3`): incelemenin doğruladığı 12
   bulgu düzeltilecek, ikinci inceleme, sonra PR.
 - P4 CI ve kod sağlığı (şema–göç denetimi, asistan bilgisinin derlemede üretilmesi, rol × ekran duman testi).

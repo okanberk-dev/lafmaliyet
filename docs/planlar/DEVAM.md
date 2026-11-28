@@ -215,6 +215,22 @@ girdikten sonra).
 - Uygulama dört PR (belgenin §16'sı): PR-1 motor ve saf modül, PR-2 kart (eski tahmin, dışa aktarım ve Claude'un ay özeti
   yeni modüle döner), PR-3 hedef kâr, PR-4 zil ve Haftalık özet. Tasarım ana oturumda okunduktan sonra başlanır.
 
+## 28 Kasım: ay sonu tahmini, motor ve saf modül (dal ay-sonu-motor; L3 adım 2, PR-1)
+
+- Motor: `pnlMonth(ay, { monthEnd })` (`src/lib/calc/engine.ts` › `MonthEndDays`); `monthEnd` verilmeyen çağrı aynı kod
+  yolundan geçer ve aynı önbelleği kullanır. Ay sonu görünümü ayrı anahtarla önbellekte durur ve "aynı gider iki kez"
+  bulgularını yazmaz. Kanıt: `tests/ay-sonu-motor.test.ts` (biten ayda hücre hücre özdeşlik; önce ay sonu görünümü
+  çağrılan modelde Gelir-gider ve bulgular aynı), var olan testlerin hepsi değişmeden geçti; canlı verinin yerel
+  kopyasında main'deki motorla salt okur karşılaştırma (dört kapsam, iki rol) "aynı".
+- Veri kümesi: `tillRecent`, `viewBranches`, `closedByBranch` (`src/server/data/dataset.ts`), zaten okunan kasa
+  satırlarından, şube kütüğünden ve kapalı satırlardan; yeni sorgu yok; başka hiçbir hesap okumaz.
+- Saf modül: `src/lib/calc/ay-sonu.ts` (`AY_SONU`, `revenueOutlook`, `aySonu`, `aySonuOf`), metinler
+  `src/lib/calc/ay-sonu-text.ts` (kartın blokları ve uyarıları, gün gün liste, zil, haftalık özet, döküm, bilgi
+  metinleri); hiçbir ekrana bağlı değil. Altın örnekler `tests/ay-sonu.test.ts`.
+- Belgeden ayrılan ve belgeye eklenenler: [ay-sonu-tahmini.md](ay-sonu-tahmini.md) › §19 Uygulama notları.
+- Sıradaki: PR-2 (kart; dal `ay-sonu-kart`). Kart `aySonuOf(model, { today: businessDate(), target: null })` ile kurulur;
+  metinler `ay-sonu-text.ts`'ten. Genel bakış'ın eski tahmini (`dashboard().forecast`) PR-2'de kalkar.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
