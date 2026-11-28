@@ -1,4 +1,4 @@
-# Kalanlar ve devam (28 Kasım 2026, 20:00)
+# Kalanlar ve devam (28 Kasım 2026, 22:30)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve aşağıdaki sıradan devam et. Her oturum bitmeden
 (ya da kullanım limiti %98'e varmadan) bu dosyayı güncel duruma getirir: biten iş "Şu anki durum"dan çıkar, PR numarası
@@ -56,7 +56,7 @@ ve tam yetki verdi; yalnız gerçekten onun vereceği kararları sor, gerisini e
   kendi sunucusuna taşınabilir. Vercel'e özgü bir özellik eklenirken taşınabilir karşılığı düşünülür; ortam değişkenleri
   ve zamanlanmış işler belgelenir; şube, kasa ve sahip kavramları tek işletmeye gömülmez.
 
-## 3. Şu anki durum (28 Kasım 18:15)
+## 3. Şu anki durum (28 Kasım 22:30)
 
 **İstek ve tasarımlar:** `docs/planlar/istek-28-kasim.md`, `docs/planlar/yonetim-konsolu.md` (konsol; K-A ve K-B bitti, K-C
 kaldı), `docs/planlar/kasa-acilis-ve-asil-yonetici.md` (P-B1, P-B2 ve K5 bitti). Bu oturum Mac'te çalışıyor (`~/Downloads`
@@ -68,36 +68,44 @@ altında lafmaliyet ve `lafpos` klasörleri; çalışma ağaçları `~/Downloads
 - Kasa: #195 pencere kapatınca kapanır; #197 siteden kurulum çalışan kasada da tamamlanır; #196 eski kasa programı
   sorusu çıkmaz; #198 kurulum hiçbir şey sormaz, yeni sürümü de kendisi alır; #199 hızlı ve markalı açılış, günlük,
   çöken pencere geri gelir; #200 panel adresi yerine konsol adresi yazılamaz; #201 yeni kasa gerçek kullanıma geçerken
-  ladmin girişi ve şube seçimi ister (K5; ilk personel; sonraya bırakılan doğrulama şube bağlanana dek hatırlatılır).
+  ladmin girişi ve şube seçimi ister (K5; ilk personel; sonraya bırakılan doğrulama şube bağlanana dek hatırlatılır);
+  #202 Kasa bilgisayarı modu (Marina'da kapalı gelir, Yönetim › Ayarlar ve yedek'ten açılır); #203 "Kurulumu yap" fiş
+  yazıcısını da bulur, deneme fişi oradan basılır (K1; bekçi sürümü 9 kasa açıkken Windows'a eklenen yazıcıyı yarım
+  dakikada bildirir; kurulu yazıcıyı çıkarıp takmak listeyi değiştirmez).
 - Panel: #174, #175; #181 P-B1; #183 P-B2 (açılış uçları, ilk personel, kasayı serbest bırak); #185 CI süre sınırı;
   #187 yönetim konsolu (ayrı oturum ve giriş, alan adı kuralı, kabuk, Şubeler ve kasalar, Lisans ve güncelleme); #189
   şube işlemleri konsolda (kapatma, silme, tür ve kasa programı, geçiş günü, kasa anahtarı); #190 yönetici hesaplarını
-  yalnız asıl yönetici yönetir, konsolda Yöneticiler sekmesi, kurtarma betiği; belge PR'ları.
+  yalnız asıl yönetici yönetir, konsolda Yöneticiler sekmesi, kurtarma betiği; #194 şube ve yönetici işleri yalnız
+  Yönetim konsolunda, ladmin'de salt okunur (L1; 19:57'de canlıda, oturumsuz yoklamalar geçti); belge PR'ları.
 - **Canlı:** `yonetim.laffogato.net` Vercel'deki panel projesine eklendi; `YONETIM_URL` okunabilir türde tanımlı
   (ladmin'deki `/yonetim` konsola yönlenir). Oturumsuz denetimler geçti (konsolda yalnız izin listesi; `/api/*` 404
-  `yanlis_adres`; panel adresinde kasanın uçları değişmedi). **Sahibin konsola kendi hesabıyla girip denemesi bekleniyor.**
-- Marina Merkez'de "Otomatik"; 28 Kas 09:44'te #196 derlemesini kurdu. Sonrakiler (#198-#201) gün sonunda ya da 29 Kas
+  `yanlis_adres`; panel adresinde kasanın uçları değişmedi). Sahip konsola asıl yönetici hesabıyla girebildiğini doğruladı.
+- Marina Merkez'de "Otomatik"; 28 Kas 09:44'te #196 derlemesini kurdu. Sonrakiler (#198-#203) gün sonunda ya da 29 Kas
   sabah açılışta kurulur. Marina'da ModPOS artık yok (sahip); Tuzla ModPOS'ta.
 
-**Süren (28 Kas 20:00):** üç ajan: panel L1 (dal `ladminden-ayirma`) ve L2 (dal `mutabakat-kaldir`), kasa K1 (dal
-`kurulumda-fis-yazicisi`). 28 Kas akşamı main'e giren ek işler: kasa #202 Kasa bilgisayarı modu (Marina'da kapalı gelir,
-Yönetim › Ayarlar ve yedek'ten açılır). Görevlerin tamamı §4'te.
+**Süren (28 Kas 22:30):** panel #193 (L2, Mutabakat) incelendi, CI yeşil, baş `20321087`; gece yasağı yüzünden 29 Kas
+03:00'ten sonra birleşir. Dört ajan çalışıyor, hepsi PR açıp durur: panel L3'ün tasarım belgesi (dal
+`ay-sonu-tahmini-tasarim`), panel L4 (dal `modpos-kalintilari`, #193'ün ucundan açıldı), kasa K2a açılış ekranı (dal
+`acilis-ekrani`), kasa K3 gün sonunda gider (dal `gun-sonunda-gider`). Görevlerin tamamı §4'te.
 
 **Kararlar (sahip onayladı ya da "önerdiğin gibi al" dedi):** kasadan devralma yok; yeni açılış akışı yalnız yeni kasada;
 kurulum hiçbir şey sormaz; yönetici hesaplarını yalnız asıl yönetici yönetir; SGK işveren oranı konusu kapandı (P5
 dokunmaz); lisans ve güncelleme şimdilik Merkez'e bağlantı; `MODPOS_API_KEY_MARINA` Vercel'de zaten yok (silinecek bir
-şey çıkmadı; `MODPOS_API_KEY` Tuzla'nın); sonraya bırakılan kasa doğrulaması şube bağlanana dek hatırlatılır.
+şey çıkmadı; `MODPOS_API_KEY` Tuzla'nın); sonraya bırakılan kasa doğrulaması şube bağlanana dek hatırlatılır;
+kaldırılan Mutabakat'ın yüklenmiş ekstreleri 90 günlük saklama süresiyle silinmeye devam eder (KVKK; yükleyene verilen
+söz; süresiz saklansın denirse günlük işteki tek satır kalkar).
 
-**Limit ve süreklilik:** 5 saatlik limit %98'e kadar kullanılır, AMA haftalık limit asıl kısıt: 28 Kas 18:15'te haftalık
-(bütün modeller) %40 ve bir günde %39 arttı; 2 Aralık 05:00'te yenilenir. KARAR: haftalık limit %70'i geçince yeni iş
+**Limit ve süreklilik:** 5 saatlik limit %98'e kadar kullanılır, AMA haftalık limit asıl kısıt: 28 Kas 22:30'da haftalık
+(bütün modeller) %49 (bir günde %48 arttı); 2 Aralık 05:00'te yenilenir. KARAR: haftalık limit %70'i geçince yeni iş
 başlatılmaz (süren PR biter, canlıda acil hata varsa düzeltilir); kalan pay sonraki günlere ve Marina'da çıkabilecek
 bir soruna ayrılır. Sahip isterse kaldırır. Ajanlar her adımda push eder; yarım iş çalışma ağacında durur. Kalıcı
 zamanlanmış görevler: `asilpos-limit-sonrasi-devam`, `asilpos-bekci` (ana oturumu dürter).
 
-**Sahibe hatırlatılacak (karar beklenmez):** konsola girip denemek; Token denemesinin sonucu; 29 Kas sabah ilk fişte
-yazıcı; asıl yönetici hesabında iki adımlı doğrulamayı açmak; üç depo GitHub'da herkese açık ve main korumasız.
+**Sahibe hatırlatılacak (karar beklenmez):** Token denemesinin sonucu; 29 Kas sabah ilk fişte yazıcı; kasa güncellenince
+Yazarkasa POS › "Kurulumu yap"ın son adımı Fiş yazıcısı ve altındaki "Deneme fişi yazdır" (kâğıt çıkışı yalnız kafede
+görülür); asıl yönetici hesabında iki adımlı doğrulamayı açmak; üç depo GitHub'da herkese açık ve main korumasız.
 
-## 4. Görev listesi (28 Kasım 20:00; sahibin isteği: "hepsini görevlere ayır, kaybolmasın, kendin planla")
+## 4. Görev listesi (28 Kasım 22:30; sahibin isteği: "hepsini görevlere ayır, kaybolmasın, kendin planla")
 
 Kurallar: her görev ayrı dal ve ayrı PR; ajan PR'ı hazırlar ve CI yeşilde durur, inceleme ve birleştirme ana oturumda;
 birleştirme sırayla (önce origin/main alınır). Panelde kod içeren PR 22:00 ile 03:00 arasında birleşmez. Durumlar:
@@ -105,13 +113,11 @@ SÜRÜYOR, SIRADA, BEKLİYOR (neyi beklediği yazılı). Biten görev buradan si
 
 ### Panel (ladmin)
 
-- **L1 ladmin'den ayırma (K-C)**: SÜRÜYOR, dal `ladminden-ayirma`. Asıl yönetici işleri yalnız konsol oturumuyla; ladmin'de
-  düğmeler yerine "Bu iş Yönetim konsolunda yapılır"; `/panel/sube-ekleme` konsola yönlenir. Sahip konsola girebildiğini
-  doğruladı (28 Kas 19:00).
-- **L2 Mutabakat bölümünü kaldır**: SÜRÜYOR, dal `mutabakat-kaldir`. Yalnız Mutabakat; **Nakit planı KALIR** (sahip, 28 Kas
-  19:45). Veriler ve tablolar durur, göç yok; Nakit planı, Ödemeler ve Gelir-gider rakamları değişmez.
+- **L2 Mutabakat bölümünü kaldır**: HAZIR, PR #193 (dal `mutabakat-kaldir`), incelendi, CI yeşil; 29 Kas 03:00'ten sonra
+  birleşir. Yalnız Mutabakat; **Nakit planı KALIR** (sahip, 28 Kas 19:45). Veriler ve tablolar durur, göç yok; Nakit
+  planı, Ödemeler ve Gelir-gider rakamları değişmez; yüklenmiş ekstreler 90 günlük saklama süresiyle silinmeye devam eder.
 - **L3 Ay sonu kâr tahmini ve başabaş** (sahibin isteği, 28 Kas 20:00: "böyle giderse ay sonu kâr yazsın; zarar etmemek için
-  minimum ne gerekiyor yazsın; sen kurgula"): SIRADA, iki adım.
+  minimum ne gerekiyor yazsın; sen kurgula"): SÜRÜYOR (1. adım, dal `ay-sonu-tahmini-tasarim`), iki adım.
   1. Tasarım belgesi `docs/planlar/ay-sonu-tahmini.md` (koda bakarak: Gelir-gider motoru `src/lib/calc/engine.ts`, kasa
      raporu günleri, giderler, maaşlar, Nakit planı `src/lib/cash-plan.ts`, Bugün ve Haftalık özet). Çerçeve:
      - Kart "Ay sonu tahmini": Gelir-gider'in ay görünümünde ve Genel bakış'ta; şube şube ve Tümü; yalnız yönetici
@@ -127,7 +133,7 @@ SÜRÜYOR, SIRADA, BEKLİYOR (neyi beklediği yazılı). Biten görev buradan si
      - Tanımlar Gelir-gider tablosuyla birebir (aynı motor); saf modül ve altın testler; eksik veri (girilmemiş fatura,
        maaş) tahmini bozuyorsa kart bunu söyler.
   2. Uygulama PR'ı (tasarım ana oturumda okunduktan sonra).
-- **L4 Marina'da ModPOS kalıntıları**: SIRADA. ModPOS'u olmayan şubede ModPOS kartı ve yönergesi görünmez (Ayarlar › ModPOS
+- **L4 Marina'da ModPOS kalıntıları**: SÜRÜYOR, dal `modpos-kalintilari` (#193'ün ucundan açıldı). ModPOS'u olmayan şubede ModPOS kartı ve yönergesi görünmez (Ayarlar › ModPOS
   API, Şubeler › şube kartı, zil metinleri); Tuzla'nın çekimi aynen; Marina'nın geçiş günü panelde girilmiş mi bakılır.
 - **L5 Özel günler bölümünü kaldır**: SIRADA. Dikkat: ileri tarihli kapalı gün, kapalı işaretini kaldırma ve personelin
   "Kapalı gün bildirimlerim" listesi yalnız bu ekranda; önce Kasa raporu'na taşınır. Veriler silinmez, göç yok.
@@ -151,14 +157,14 @@ SÜRÜYOR, SIRADA, BEKLİYOR (neyi beklediği yazılı). Biten görev buradan si
 
 ### Kasa (AsilPOS)
 
-- **K1 "Kurulumu yap" fiş yazıcısını da bulsun**: SÜRÜYOR, dal `kurulumda-fis-yazicisi`.
 - **K2 Açılış ekranı, erişilebilirlik ve estetik turu** (sahibin isteği, 28 Kas 19:45: "lafpos.laffogato.net'e girerken
   'AsilPOS yükleniyor' diyor; orayı estetik ve yenilikçi aç; sitenin ve programın geneli estetik ve erişilebilir olsun,
-  denetimleri yapılarak"): SIRADA, küçük PR'larla. (a) açılış ekranı (Uzaktan ve kasa; hareket azaltma tercihine saygı);
+  denetimleri yapılarak"): küçük PR'larla. (a) SÜRÜYOR, dal `acilis-ekrani`: açılış ekranı (Uzaktan ve kasa; hareket
+  azaltma tercihine saygı);
   (b) erişilebilirlik denetimi ve düzeltmeler (kontrast, klavye ve odak, etiketler, pencere rolleri, dokunmatik hedef);
   (c) ekran ekran estetik (giriş, İndir sayfası, adisyon karoları, yönetim formları, rapor grafikleri). Depodaki
   `asilpos-design`, `impeccable` ve `web-interface-guidelines` becerileri izlenir; her PR'da tam e2e taraması.
-- **K3 Giderler gün sonu penceresinden de girilir**: SIRADA.
+- **K3 Giderler gün sonu penceresinden de girilir**: SÜRÜYOR, dal `gun-sonunda-gider`.
 - **K4 Kasaya hata kaydı** (panelin #168'i örnek; göç var): SIRADA.
 - **K5 Kurulum sırasında elektrik kesilirse açılışta kendini onaran görev**: SIRADA.
 - **K6 Ürün görselleri (kasa payı)**: L11'den sonra. Ad kalanları: BEKLİYOR (4 Aralık).
@@ -172,8 +178,8 @@ SÜRÜYOR, SIRADA, BEKLİYOR (neyi beklediği yazılı). Biten görev buradan si
   5 Aralık'a kadar başlanmadıysa sahibe hatırlat.
 - **O3** asil-platform (ayrı depo `okanberk-dev/posyazilim`) satışa hazırlık; son rapor `RAPOR-son.md`.
 
-**Sıra (aynı anda en çok bir panel ve bir kasa uygulayıcısı; hazırlık paralel olabilir, birleştirme sırayla):**
-panel L1 → L2 → L3 → L4 → L5 → L6 → L7 → L8 → L9 → L10 (gündüz) → L11; kasa K1 → K2a → K2b → K3 → K4 → K2c → K5.
+**Sıra (dosyaları çakışmayan işler paralel hazırlanır; inceleme ve birleştirme ana oturumda, sırayla):**
+panel L2 → L3 → L4 → L5 → L6 → L7 → L8 → L9 → L10 (gündüz) → L11; kasa K2a → K3 → K2b → K4 → K2c → K5.
 
 ## 5. Sahibin yapacakları (son raporda da hatırlat)
 
