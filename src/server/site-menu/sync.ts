@@ -21,6 +21,7 @@ import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { logActivity } from "@/server/actions/log";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
+import { syncSaleItems } from "@/server/menu/sale-items";
 import { recordPriceChange } from "@/server/prices/record";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
@@ -297,6 +298,8 @@ export async function applyPlan(tx: Tx, plan: MenuSyncPlan, now: Date): Promise<
   for (const u of plan.unlinked) {
     await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null, updatedAt: now }).where(same(u.productId, u.siteMenuId, u.slot));
   }
+  // Bağı kalkan satırın satış kalemi eşitlenir (docs/planlar/kasa-menu-panelden.md §2.3)
+  await syncSaleItems(tx, plan.unlinked.map((u) => u.productId), { by: SITE_ACTOR.name, now });
 }
 
 export interface AppliedList {

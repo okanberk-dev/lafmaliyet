@@ -15,6 +15,7 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
+import { syncSaleItems } from "@/server/menu/sale-items";
 import { rematchPosSalesBySite } from "@/server/asilpos/rematch";
 import { siteLinkSecret } from "@/server/site-link";
 
@@ -135,6 +136,8 @@ async function linkUnderLock(tx: Tx, list: SiteList, requests: readonly LinkRequ
   // Sitenin değeri geçerli: liste bütün bağlı satırlara (yeni bağlananlar dahil) uygulanır
   const applied = await applySiteList(tx, list, at);
   if (!applied) throw new UserError("Sitenin menüsü bu sırada değişti; bağlantı kurulmadı. Tekrar dene.");
+  // Satış kalemi bağla eşitlenir: sitedeki kalemin kalemine geçer ya da kalemi bağı alır (sitenin adı listeyle yazıldı)
+  await syncSaleItems(tx, linked.map((l) => l.productId), { now: at });
   // Bu kalemle gelmiş ürünsüz AsilPOS satırları yeniden gönderim olmadan ürüne bağlanır (denetim E-33)
   await rematchPosSalesBySite(
     tx,
@@ -318,6 +321,7 @@ export async function unlinkProduct(user: { name: string }, productId: number): 
     if (!p) throw new UserError("Ürün bulunamadı");
     if (!p.siteMenuId) throw new UserError("Bu ürün sitede bir kaleme bağlı değil");
     await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null, updatedAt: new Date() }).where(eq(s.products.id, p.id));
+    await syncSaleItems(tx, [p.id], { by: user.name });
     return p;
   });
   const item = (await readSiteSnapshot()).items.find((i) => i.id === removed.siteMenuId);

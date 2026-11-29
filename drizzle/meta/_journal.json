@@ -729,6 +729,20 @@
       "when": 1795958530764,
       "tag": "0103_paket_servis_anahtarlari",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1795980576823,
+      "tag": "0104_satis_kalemi",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1795980592237,
+      "tag": "0105_satis_kalemi_veri",
+      "breakpoints": true
     }
   ]
 }

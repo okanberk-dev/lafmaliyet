@@ -412,14 +412,123 @@ export const products = pgTable(
      */
     posStalePrice: doublePrecision("pos_stale_price"),
     posStaleSince: timestamp("pos_stale_since", { withTimezone: true }),
+    /**
+     * Satırın satış kalemi (`sale_items`; kasa menüsü tasarımı §2.2, migration 0104): kasada ve müşteri yüzünde tek ürün
+     * olan şeyin bu boyu. Bir kalemin en çok iki satırı olur (M ya da Tek satırı ve L satırı). Taban fiyat, reçete ve
+     * maliyet bu satırda kalır. Yeni satır kalemiyle doğar ve bağ değişince kalemi eşitlenir
+     * (src/server/menu/sale-items.ts › syncSaleItems). Boş olabilir: zorunlu yapan daraltma ayrı ve geç bir göçtür
+     */
+    saleItemId: integer("sale_item_id").references(() => saleItems.id, { onDelete: "set null" }),
     updatedAt: updatedAt(),
   },
   (t) => [
+    index("products_sale_item_idx").on(t.saleItemId),
     uniqueIndex("products_name_size_uq").on(t.name, t.size),
     // Bir site kaleminin bir fiyatına en çok bir panel satırı bağlanır (boş olanlar birbirini engellemez)
     uniqueIndex("products_site_menu_uq").on(t.siteMenuId, t.siteMenuSlot),
     check("products_site_menu_slot_ck", sql`${t.siteMenuSlot} is null or ${t.siteMenuSlot} in ('M', 'L')`),
     check("products_site_menu_pair_ck", sql`(${t.siteMenuId} is null) = (${t.siteMenuSlot} is null)`),
+  ],
+);
+
+/**
+ * Satış kalemi (docs/planlar/kasa-menu-panelden.md §2.2; migration 0104): kasada ve müşteri yüzünde tek ürün (M ve L
+ * birlikte). `id` kasaya giden kalıcı kimliktir, bir daha verilmez (kalem silinmez, `archived_at` alır). Boyların
+ * satırları `products.sale_item_id` ile bağlanır. Saf kurallar src/lib/menu/sale-items.ts'te, okuma ve kalemin
+ * eşitlenmesi src/server/menu/sale-items.ts'te. Bugün hiçbir ekran ve uç okumaz (kasanın menü ucu P2'de)
+ */
+export const saleItems = pgTable(
+  "sale_items",
+  {
+    id: serial("id").primaryKey(),
+    /** Kasada görünen ad: siteye bağlı kalemde sitedeki ad, değilse panelin adı */
+    name: text("name").notNull(),
+    /** Panelin kategorisi (bağlı olmayan kalemin kasadaki kategorisi); kategori silinirse boşalır */
+    categoryId: integer("category_id").references(() => categories.id, { onDelete: "set null" }),
+    /** KDV yüzdesi (0, 1, 10, 20). Boş: bağlı kalemde sitenin oranı, değilse 10 */
+    kdvRate: integer("kdv_rate"),
+    /** Hizmet (karaoke saati): reçetesiz, kasada `isService` */
+    isService: boolean("is_service").notNull().default(false),
+    /** Görsel deposundaki nesnenin adı (tasarım §6.3); gizli değer değil */
+    imageKey: text("image_key"),
+    /** laffogato.net kalemi (mnu-0123); `products.site_menu_id` ile aynı tutulur */
+    siteMenuId: text("site_menu_id"),
+    /** Nereden açıldı: panel, site, uzaktan, kasa */
+    origin: text("origin", { enum: ["panel", "site", "uzaktan", "kasa"] }).notNull(),
+    /** Kasadan geldiyse `<şube>:<kasadaki ürün kimliği>` (çift kayıt önleme, tasarım §7) */
+    originRef: text("origin_ref"),
+    /** Uzaktan'ın ya da kasanın isteğinin kimliği (yeniden gönderim güvenliği) */
+    requestId: text("request_id"),
+    /** Kasaya giden alanlardan biri değişince artar (çakışma denetimi, tasarım §4.4; P2'den itibaren) */
+    rev: integer("rev").notNull().default(1),
+    /** Menüden kaldırıldı (her şube) ya da satırı kalmadı */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    updatedBy: text("updated_by"),
+  },
+  (t) => [
+    uniqueIndex("sale_items_site_menu_uq").on(t.siteMenuId),
+    uniqueIndex("sale_items_origin_ref_uq").on(t.originRef),
+    uniqueIndex("sale_items_request_uq").on(t.requestId),
+    check("sale_items_origin_ck", sql`${t.origin} in ('panel', 'site', 'uzaktan', 'kasa')`),
+  ],
+);
+
+/**
+ * Kalemin şubeleri (tasarım §2.2): satırı olmayan şubede kalem yoktur. `on_menu = false` şubenin menüsünden kaldırıldı
+ * demektir (kalıcı; Tükendi değil); satır silinmez. Şube silinirse satırları da gider (durumdur, para kaydı değil)
+ */
+export const saleItemBranches = pgTable(
+  "sale_item_branches",
+  {
+    saleItemId: integer("sale_item_id")
+      .notNull()
+      .references(() => saleItems.id, { onDelete: "cascade" }),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    onMenu: boolean("on_menu").notNull().default(true),
+    /** Müşteri yüzünde de (uygulama, masa QR'ı; Tuzla'da web). Yalnız `site` özelliği açık şubede anlamlı */
+    customerMenu: boolean("customer_menu").notNull().default(false),
+    /** Şubedeki sıra (kasada yalnız ürün ilk gelirken uygulanır) */
+    sortOrder: integer("sort_order"),
+    addedBy: text("added_by"),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.saleItemId, t.branchId] }), index("sale_item_branches_branch_idx").on(t.branchId)],
+);
+
+/**
+ * Kalemin şube fiyatı (tasarım §2.2; sitenin `menu_item_branch_prices` kuralı, src/lib/prices/branch.ts): satır eklenir,
+ * silinmez; kendi anından sonrakinin anına dek geçerlidir; yalnız anı gelmemiş satır iptal edilir. Bağlı kalemde satırın
+ * sahibi sitedir (`source = 'site'`, sitenin satırlarının aynası); bağlı olmayan kalemde ve sitesiz şubede panel
+ */
+export const saleItemBranchPrices = pgTable(
+  "sale_item_branch_prices",
+  {
+    saleItemId: integer("sale_item_id")
+      .notNull()
+      .references(() => saleItems.id, { onDelete: "cascade" }),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    /** M ya da tek boy, kuruş (KDV dahil). Boş: o andan sonra yine taban */
+    priceMinor: integer("price_minor"),
+    /** L, kuruş; 0 = taban L */
+    priceMinorL: integer("price_minor_l").notNull().default(0),
+    effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(),
+    source: text("source", { enum: ["panel", "site"] }).notNull(),
+    createdBy: text("created_by"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // Ad elle: kendiliğinden ad 63 karakteri aşar, Postgres keser
+    primaryKey({ name: "sale_item_branch_prices_pk", columns: [t.saleItemId, t.branchId, t.effectiveFrom] }),
+    index("sale_item_branch_prices_branch_idx").on(t.branchId, t.effectiveFrom),
+    check("sale_item_branch_prices_price_ck", sql`${t.priceMinor} is null or ${t.priceMinor} > 0`),
+    check("sale_item_branch_prices_price_l_ck", sql`${t.priceMinorL} >= 0`),
   ],
 );
 

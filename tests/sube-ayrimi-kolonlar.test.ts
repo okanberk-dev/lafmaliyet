@@ -213,3 +213,19 @@ test("migration 0101: kayıtlar geri doldurulur, eski sürümün yazımı tetikl
   const e101 = journal.entries.find((e) => e.idx === 101);
   assert.deepEqual(e101, { ...e101, idx: 101, tag: "0101_sube_ayrimi" });
 });
+
+// ---------------------------------------------------------------- Satış kaleminin şube tabloları (migration 0104)
+
+test("satış kaleminin şubeleri ve şube fiyatı: şube sütunu yabancı anahtar, şube silinince satırlar gider (durum, para kaydı değil)", () => {
+  const sql = read("drizzle/0104_satis_kalemi.sql");
+  assert.match(sql, /"sale_item_branches_branch_id_branches_id_fk"[^;]*ON DELETE cascade/);
+  assert.match(sql, /"sale_item_branch_prices_branch_id_branches_id_fk"[^;]*ON DELETE cascade/);
+  // branchId() yardımcısı (varsayılan Tuzla) kullanılmaz: şubesiz satır anlamsız, silme sayımına (branchUsageCount) girmez
+  const schema = read("src/server/db/schema.ts");
+  for (const t of ["saleItemBranches", "saleItemBranchPrices"]) {
+    const part = schema.slice(schema.indexOf(`export const ${t} = pgTable(`)).split(/\nexport const /)[0];
+    assert.match(part, /branchId: text\("branch_id"\)\s*\.notNull\(\)\s*\.references\(\(\) => branches\.id, \{ onDelete: "cascade" \}\)/, t);
+    assert.doesNotMatch(part, /branchId(Nullable)?\(\)/, t);
+  }
+  assert.doesNotMatch(read("src/server/branches.ts"), /s\.saleItemBranch/);
+});
