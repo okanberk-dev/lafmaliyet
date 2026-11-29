@@ -622,12 +622,11 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: (
           <>
             <Path href="/panel" /> ve <Path href="/panel/gelir-gider" /> ekranlarındaki Ay sonu tahmini kartı yalnız süren ayı gösterir. Bugüne kadar: Gelir-gider&apos;in
-            bu ayki sütunu, aynı rakamlar. Böyle giderse ay sonu: kalan günlerin cirosu her şubenin son 4 haftasındaki aynı günlerin ortancasıyla (cumartesi
-            cumartesiyle), kapalı işaretli günler hariç; bu cironun ürün maliyeti ve komisyonu bu ayın oranıyla; kira, maaş ve öteki sabit giderler ayın
-            tamamıyla; henüz girilmemiş her ay giderleri geçen ayın tutarıyla. Temkinli ve iyimser rakamlar aynı günlerin düşük ve yüksek yarısından. Zarar
-            etmemek için: kalan günlerde kârı sıfırlayan kasa cirosu (KDV dahil, Z&apos;deki gibi) ve “kalan N günde günde en az”. 14 kasa gününden az veri
-            varsa kart “Henüz erken” der. Genel bakış&apos;taki “{BREAK_EVEN_STANDARD_LABEL}” ise başka bir rakamdır: standart bir ayın planlama
-            rakamı.
+            bu ayki sütunu. Böyle giderse ay sonu: kalan günlerin cirosu her şubenin son 4 haftasındaki aynı günlerin ortancasıyla (cumartesi cumartesiyle),
+            kapalı işaretli günler hariç; ürün maliyeti ve komisyon bu ayın oranıyla; kira, maaş ve öteki sabit giderler ayın tamamıyla; henüz girilmemiş her
+            ay giderleri geçen ayın tutarıyla. Temkinli ve iyimser rakam aynı günlerin düşük ve yüksek yarısından. Zarar etmemek için: kalan günlerde kârı
+            sıfırlayan kasa cirosu (KDV dahil) ve “kalan N günde günde en az”. 14 kasa gününden az veri varsa kart “Henüz erken” der. Genel bakış&apos;taki
+            “{BREAK_EVEN_STANDARD_LABEL}” ise standart bir ayın planlama rakamıdır.
           </>
         ),
         icon: CalendarClock,
