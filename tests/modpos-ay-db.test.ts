@@ -23,12 +23,13 @@ import postgres from "postgres";
 import { kasaMonthLine, resolveMonth, tillMonths } from "../src/lib/cash-month";
 import { parsePosDay } from "../src/lib/asilpos/day";
 import { parseKasaFoyu, type KasaFoyu } from "../src/lib/modpos/foy";
-import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/status";
+import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/gecmis";
 import { addDays } from "../src/lib/reminders";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
 import { ASILPOS_SUBE, MODPOS_SUBE, seedBranches } from "./helpers/subeler";
+import { storeFoy } from "./helpers/modpos-foy";
 
 const SERVER_URL = process.env.MODPOS_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_modpos_ay_${process.pid}`;
@@ -57,7 +58,6 @@ describe("ModPOS API ay rakamına yedek: veritabanında", { skip: !SERVER_URL &&
   let admin: postgres.Sql;
   let db: DB;
   let reports: typeof import("../src/server/data/cash-reports");
-  let store: typeof import("../src/server/modpos/store");
   let ingest: typeof import("../src/server/asilpos/ingest");
   let dataset: typeof import("../src/server/data/dataset");
 
@@ -67,7 +67,7 @@ describe("ModPOS API ay rakamına yedek: veritabanında", { skip: !SERVER_URL &&
   };
   const fallback = (v: unknown) => setting(MODPOS_FALLBACK_KEY, v);
   /** Föyü sabah işi gibi ertesi sabah 09:00'da çekilmiş saklar */
-  const save = (foy: KasaFoyu, branchId: string = MODPOS_SUBE) => store.storeFoy(db, foy, new Date(`${addDays(foy.kasaGunu, 1)}T09:00:00+03:00`), null, branchId);
+  const save = (foy: KasaFoyu, branchId: string = MODPOS_SUBE) => storeFoy(db, foy, new Date(`${addDays(foy.kasaGunu, 1)}T09:00:00+03:00`), null, branchId);
   const report = (date: string, zTotal = 10_000, branchId: string = MODPOS_SUBE) =>
     db.insert(s.cashReports).values({ date, branchId, zTotal, card: 6_000, mealCard: 1_000, cash: zTotal - 7_000, discounts: 0, offRevenue: 0, submittedByName: "Ayşe" });
   const days = (rows: { date: string; source?: string }[]) => rows.map((r) => [r.date, r.source ?? "rapor"]);
@@ -92,7 +92,6 @@ describe("ModPOS API ay rakamına yedek: veritabanında", { skip: !SERVER_URL &&
     await migrate(db, { migrationsFolder: "drizzle" });
     await seedBranches(db);
     reports = await import("../src/server/data/cash-reports");
-    store = await import("../src/server/modpos/store");
     ingest = await import("../src/server/asilpos/ingest");
     dataset = await import("../src/server/data/dataset");
   });

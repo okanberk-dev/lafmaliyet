@@ -9,9 +9,8 @@ import { test } from "node:test";
 
 import { ALL_FIELDS, isClean, parseField, problemOf, textsOf, toText } from "../src/app/panel/ayarlar/fields";
 import { changed, impactData, impactModel, settingsImpact } from "../src/app/panel/ayarlar/impact";
-import { waterSource } from "../src/app/panel/ayarlar/water-text";
 import { countUnitHint, groupForCategory, historyText, nearMatch, vatForGroup } from "../src/app/panel/hammaddeler/form-helpers";
-import { createModel, type WaterCost } from "../src/lib/calc/engine";
+import { createModel } from "../src/lib/calc/engine";
 import { parsePercentInput } from "../src/lib/calc/expr";
 import type { Settings } from "../src/lib/calc/types";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
@@ -36,13 +35,12 @@ test("önizleme verisi tam modelle aynı ürün maliyetini, durumunu ve Eylül b
   }
   const m = full.salesMonths.at(-1)!;
   assert.ok(Math.abs(base.monthSales(m).grossProfit - full.monthSales(m).grossProfit) < 1e-6);
-  assert.ok(Math.abs(base.water.perLiter - full.water.perLiter) < 1e-12);
   assert.ok(Math.abs(base.fixedStandardTotal - full.fixedStandardTotal) < 1e-6);
-  // İstemciye giden veri küçük: sayımlar ve SU GİDERİ dışındaki gelir-gider satırları yok; faturalardan yalnız her ay
+  // İstemciye giden veri küçük: sayımlar ve gelir-gider satırları yok (su fiyatı hesabı kaldırıldı); faturalardan yalnız her ay
   // girilen harcamaya bağlı kategoriler (başabaş, E-13), geçen aydan
   assert.ok(!("stockCounts" in slim));
   assert.deepEqual(slim.invoices, []);
-  assert.ok(slim.pnlEntries.every((e) => e.rowKey === "manual:su"));
+  assert.deepEqual(slim.pnlEntries, []);
 });
 
 test("değişiklik yoksa etki yok; '%10' kayıtlı %10 ile aynı sayılır", () => {
@@ -112,27 +110,6 @@ test("açık gün 30 → 26: standart sabit gider (günlük kalemler) ve başaba
   const i = withSettings({ acikGun: 26 });
   assert.ok(i.breakEvenDaily && i.breakEvenDaily.after > i.breakEvenDaily.before, "daha az gün → günlük başabaş artar");
   assert.equal(i.costChanged, 0);
-});
-
-test("elle su birim maliyeti: su ve buz kullanan ürünlerin maliyeti değişir", () => {
-  const i = withSettings({ suBirimLTOverride: 5 });
-  assert.ok(changed(i.waterPerLiter));
-  assert.equal(i.waterPerLiter.after, 5);
-  assert.ok(i.costChanged > 0);
-});
-
-test("su mesajı nedeni söyler: fatura girildi ama satış listesi yoksa 'girilmedi' denmez", () => {
-  const w = (p: Partial<WaterCost>): WaterCost => ({ perLiter: 0, month: null, bill: 0, liters: 0, onlineLiters: 0, reason: "no-bill", latestBillMonth: null, ...p });
-  const noUsage = waterSource(w({ reason: "no-usage", latestBillMonth: "2026-10" }));
-  assert.match(noUsage, /Ekim 2026 su faturası girildi ama Ekim 2026 ürün satış listesi yok; litre hesaplanamadı/);
-  assert.doesNotMatch(noUsage, /girilmedi/);
-  assert.equal(waterSource(w({ reason: "no-usage", latestBillMonth: "2026-10" }), true), "Ekim 2026 faturası var, satış listesi yok");
-  assert.match(waterSource(w({ reason: "no-bill" })), /SU GİDERİ girilmedi/);
-  assert.equal(waterSource(w({ reason: "ok", month: "2026-09", bill: 1500, liters: 600, perLiter: 2.5, latestBillMonth: "2026-09" }), true), "Eylül 2026 su faturasından");
-  const skipped = waterSource(w({ reason: "ok", month: "2026-09", bill: 1500, liters: 600, perLiter: 2.5, latestBillMonth: "2026-10" }));
-  assert.match(skipped, /Eylül 2026 su faturası 1\.500 ₺ ÷ 600 L/);
-  assert.match(skipped, /Ekim 2026 faturası o ayın satış listesi olmadığı için kullanılmadı/);
-  assert.equal(waterSource(w({ reason: "override", perLiter: 3 }), true), "Ayarlar'dan elle");
 });
 
 test("hammadde formu: yazım farkı yakalanır, kategori rafı ve KDV önerilir, silmeyi engelleyen geçmiş yazılır", () => {

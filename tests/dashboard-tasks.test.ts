@@ -103,21 +103,15 @@ test("Başlamamış ay: ödemeler dışında her şey sonra", () => {
   for (const x of t.filter((x) => x.key !== "odeme")) assert.equal(x.status, "later", x.key);
 });
 
-test("Su faturası: Eylül'e girilince reçetelere dağıtıldığı ve ikinci kez sayılmadığı yazılır", () => {
+test("Su faturası: girilince sabit gider olarak tamam; girilmezse yapılacak (su fiyatı hesabı yok)", () => {
   const m = withPnl([{ month: "2026-09", rowKey: "manual:su", amount: 3000 }]);
   const t = byKey(tasksFor(m, "2026-09"));
   assert.equal(t.su.status, "done");
-  assert.match(t.su.detail, /reçetelere dağıtıldı; sabit giderde ikinci kez sayılmaz/);
-  // Ekim faturası da girilirse: Ekim'in satış listesi yok, litre maliyeti Eylül faturasından
-  const m2 = withPnl([
-    { month: "2026-09", rowKey: "manual:su", amount: 3000 },
-    { month: "2026-10", rowKey: "manual:su", amount: 2500 },
-  ]);
-  assert.match(byKey(tasksFor(m2, "2026-10")).su.detail, /litre maliyeti Eylül 2026 faturasından/);
-  // Yalnızca Ekim faturası: litre hesaplanamaz (water.reason = "no-usage")
-  const m3 = withPnl([{ month: "2026-10", rowKey: "manual:su", amount: 2500 }]);
-  assert.equal(m3.water.reason, "no-usage");
-  assert.match(byKey(tasksFor(m3, "2026-10")).su.detail, /Ekim 2026 satış listesi yok; litre hesaplanamadı/);
+  assert.match(t.su.detail, /^3\.000.₺ girildi \(sabit gider\)\.$/);
+  assert.doesNotMatch(t.su.detail, /reçete|litre/);
+  const none = byKey(tasksFor(model, "2026-09")).su;
+  assert.equal(none.status, "todo");
+  assert.equal(none.detail, "Girilmedi. Gelir-gider'deki SU GİDERİ satırına KDV hariç yazın.");
 });
 
 test("Ay bilgileri: açık gün ayın gün sayısından fazlaysa sorun, POS cirosu yoksa yapılacak", () => {
@@ -200,7 +194,7 @@ test("Özet: hepsi tamamsa kart kapanır, sıradaki iş yok", () => {
     sales: { lines: 120, unmatched: 0, summaryRows: 0, refMonth: "2026-09" },
     info: { openDays: 30, posRevenue: 429698 },
     invoices: { count: 30, goods: 173983 },
-    water: { bill: 3000, usedInRecipes: true, perLiter: 2.5, costMonth: "2026-09", reason: "ok" },
+    water: { bill: 3000 },
     stock: { lines: 80, total: 52000, counted: 72, listed: 72 },
     payments: NO_PAYMENTS,
     parasut: null,
@@ -223,7 +217,7 @@ test("Ay sonu stok sayımı: tek satır kaydedilmiş ay 'Tamam' değil, yarım '
     sales: { lines: 120, unmatched: 0, summaryRows: 0, refMonth: "2026-10" },
     info: { openDays: 31, posRevenue: 429698 },
     invoices: { count: 30, goods: 173983 },
-    water: { bill: 3000, usedInRecipes: true, perLiter: 2.5, costMonth: "2026-10", reason: "ok" },
+    water: { bill: 3000 },
     stock: { lines: 1, total: 900, counted: 1, listed: 72 },
     payments: NO_PAYMENTS,
     parasut: null,
@@ -299,20 +293,21 @@ test("Sabit gider kutusu: standart, açık gün etkisi, bu aya özel gider ayrı
   });
   const d = dashboard(m, "2026-09");
   const f = d.fixedMonth;
-  assert.ok(f.waterInRecipes && f.waterExcluded === 3000);
+  // SU GİDERİ öteki elle satırlar gibi sabit gider (su fiyatı hesabı kaldırıldı): bu aya özel giderlere girer
+  assert.ok(f.manualRows.some((r) => r.key === "manual:su" && r.amount === 3000));
   const html = renderToStaticMarkup(createElement(FixedReconcile, { f })).replace(/ /g, " ");
   assert.match(html, /Standart aylık sabit gider</);
   assert.ok(!/Excel/.test(html), "kutuda Excel adı yok");
   assert.match(html, /Açık gün etkisi \(28 \/ 30 gün\)/);
   assert.match(html, /Bu aya özel giderler \(Gelir-gider\)/);
   assert.match(html, /DOĞALGAZ/);
-  assert.match(html, /\+5\.000 ₺/);
-  assert.match(html, /SU GİDERİ \(3\.000 ₺\) reçetelerde/);
+  assert.match(html, /\+8\.000 ₺/);
+  assert.doesNotMatch(html, /reçetelerde/);
   // Satırların toplamı düşülen tutara eşit; Net kâr ipucu aynı ayrımı söyler
   assert.ok(Math.abs(f.standard + f.proration + f.overrides + f.manual - f.total) < 1e-6);
   const tip = fixedBreakdownText(f).replace(/ /g, " ");
   assert.match(tip, /açık gün etkisi \(28 \/ 30 gün\) −/);
-  assert.match(tip, /bu aya özel giderler \(Gelir-gider\) \+5\.000 ₺/);
+  assert.match(tip, /bu aya özel giderler \(Gelir-gider\) \+8\.000 ₺/);
   assert.match(tip, /= bu ay düşülen [\d.]+ ₺\.$/);
   assert.ok(!/Excel/.test(tip), "ipucunda Excel adı yok");
   // Fark yoksa (tam açık Eylül) tek satırlık not
@@ -329,26 +324,6 @@ test("Yalnızca ödeme işi açıksa ay eksiksiz sayılır (ödemeler bugüne ba
   assert.equal(s.next?.key, "odeme");
   const t = taskSummary([task("satis", "todo"), task("odeme", "warn")]);
   assert.equal(t.monthOpen, 1);
-});
-
-test("Su faturası: seçili ayın satış listesi varsa 'satış listesi olmadığı için' denmez", () => {
-  const f = {
-    month: "2026-09",
-    state: "closed",
-    dim: 30,
-    sales: { lines: 120, unmatched: 0, summaryRows: 0, refMonth: "2026-09" },
-    info: { openDays: 30, posRevenue: 1000 },
-    invoices: { count: 1, goods: 1 },
-    water: { bill: 3000, usedInRecipes: true, perLiter: 2.5, costMonth: "2026-10", reason: "ok" },
-    stock: { lines: 1, total: 1, counted: 1, listed: 1 },
-    payments: null,
-    parasut: null,
-  } satisfies MonthTaskFacts;
-  const su = monthTasks(f).find((t) => t.key === "su")!;
-  assert.ok(!su.detail.includes("olmadığı için"), su.detail);
-  assert.match(su.detail, /Ekim 2026 faturasından/);
-  const noSales = monthTasks({ ...f, sales: { ...f.sales, lines: 0 } }).find((t) => t.key === "su")!;
-  assert.match(noSales.detail, /Eylül 2026 satış listesi olmadığı için/);
 });
 
 test("Net kâr ipucu: düzeltilen hücreler ve bu aya özel satırlar kutudaki adlarla ayrı yazılır", async () => {
@@ -370,7 +345,7 @@ test("Faturalar: kontrol bekleyenler (kafe dışı dahil) kafe faturası sayıs�
     info: { openDays: 30, posRevenue: 1000 },
     // 1 kafe faturası; kontrol bekleyen 3'ü karaoke box (sayıya girmez)
     invoices: { count: 1, goods: 1, review: 3 },
-    water: { bill: null, usedInRecipes: false, perLiter: 0, costMonth: null, reason: "no-bill" },
+    water: { bill: null },
     stock: { lines: 1, total: 1, counted: 1, listed: 1 },
     payments: null,
     parasut: null,
@@ -393,7 +368,7 @@ test("Faturalar: ayın kasadan faturalı alımları bekliyorsa ya da iki kez say
     sales: { lines: 120, unmatched: 0, summaryRows: 0, refMonth: "2026-09" },
     info: { openDays: 30, posRevenue: 1000 },
     invoices: { count: 4, goods: 10, review: 0 },
-    water: { bill: null, usedInRecipes: false, perLiter: 0, costMonth: null, reason: "no-bill" },
+    water: { bill: null },
     stock: { lines: 1, total: 1, counted: 1, listed: 1 },
     payments: null,
     parasut: null,
@@ -437,7 +412,7 @@ test("Açık gün ve POS cirosu kasa raporlarından: tamamsa kaynağı yazar; ka
       till: { missing: [], partialFrom: null },
     },
     invoices: { count: 1, goods: 1 },
-    water: { bill: 3000, usedInRecipes: true, perLiter: 2.5, costMonth: "2026-11", reason: "ok" },
+    water: { bill: 3000 },
     stock: { lines: 1, total: 1, counted: 1, listed: 1 },
     payments: null,
     parasut: null,

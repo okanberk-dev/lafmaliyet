@@ -136,11 +136,10 @@ export interface CashTill {
 }
 
 /**
- * Kasanın bütünlük uyarıları (kasa'nın carryChecks ve lateCorrections'ı; docs/KASA-RAPORU.md › Açılış ve devir) ve
- * ModPOS gününde raporun saklanan ModPOS kasa föyünden farklı olması (zil ile aynı kural, src/lib/modpos/zil.ts;
- * docs/MODPOS-API.md › Nerede görünür)
+ * Kasanın bütünlük uyarıları (kasa'nın carryChecks ve lateCorrections'ı; docs/KASA-RAPORU.md › Açılış ve devir). ("ModPOS
+ * API'den farklı" işareti canlı bağlantıyla birlikte kaldırıldı; docs/planlar/modpos-kaldirma.md.)
  */
-export const CASH_FLAGS = { carry: "Açılış devirle tutmuyor", late: "Ertesi gün düzeltildi", modpos: "ModPOS API'den farklı" } as const;
+export const CASH_FLAGS = { carry: "Açılış devirle tutmuyor", late: "Ertesi gün düzeltildi" } as const;
 
 /** Günün olguları. Yöneticiye ait alanlar personelin olgusunda hiç doldurulmaz; mantık da rolü ayrıca denetler */
 export interface DayFacts {
@@ -297,24 +296,21 @@ export type CashFlagReport = Parameters<typeof lateCorrections>[0] & { id: numbe
  * ertesi güne devriyle tutmuyor; zincir `before`'dan, listenin en eski raporundan önceki son raporun devrinden başlar
  * (previousCarryOver), dünün raporu yoksa bugünün açılışı ondan önceki raporla karşılaştırılır. "Ertesi gün
  * düzeltildi": rapor iş günü kapandıktan sonra kasa alanı değiştirilerek düzeltildi; bakan yöneticinin (`viewer`)
- * kendi düzeltmesi sayılmaz. `revisions`: raporların kayıtlı önceki sürümleri. "ModPOS föyünden farklı": `modpos`
- * föyünden farklı yazılan raporların günleri (önceden hesaplanır: src/lib/modpos/zil.ts modposMismatchDates; föy
- * okunamazsa boş). Listenin sırası önemsiz.
+ * kendi düzeltmesi sayılmaz. `revisions`: raporların kayıtlı önceki sürümleri. Listenin sırası önemsiz.
  */
 export function cashFlags(
   reports: CashFlagReport[],
   before: { date: string; amount: number } | null,
   revisions: (CashRevisionRow & { reportId: number })[],
   viewer: number,
-  modpos: ReadonlySet<string> = new Set(),
 ): Map<string, string[]> {
-  return flagsOf(reports, (r) => r.date, carryChecks(reports, before), revisions, viewer, modpos);
+  return flagsOf(reports, (r) => r.date, carryChecks(reports, before), revisions, viewer);
 }
 
 /**
  * "Tümü"de birden çok kasa: cashFlags'in şube şube olanı. Açılış ↔ devir zinciri her şubenin kendi raporlarıyla
  * (carryChecksByBranch; `beforeOf`: şubenin listedeki ilk raporundan önceki devri, previousCarryOverByBranch); anahtar
- * ve `modpos` (src/lib/modpos/zil.ts modposMismatchBranchDays) `branchDayKey(şube, gün)`. Marina'nın açılışı Tuzla'nın
+ * `branchDayKey(şube, gün)`. Marina'nın açılışı Tuzla'nın
  * deviriyle karşılaştırılmaz, aynı günün iki raporunun işaretleri birbirine karışmaz.
  */
 export function cashFlagsByBranch(
@@ -322,9 +318,8 @@ export function cashFlagsByBranch(
   beforeOf: (branchId: string) => { date: string; amount: number } | null,
   revisions: (CashRevisionRow & { reportId: number })[],
   viewer: number,
-  modpos: ReadonlySet<string> = new Set(),
 ): Map<string, string[]> {
-  return flagsOf(reports, (r) => branchDayKey(r.branchId, r.date), carryChecksByBranch(reports, beforeOf), revisions, viewer, modpos);
+  return flagsOf(reports, (r) => branchDayKey(r.branchId, r.date), carryChecksByBranch(reports, beforeOf), revisions, viewer);
 }
 
 function flagsOf<R extends CashFlagReport>(
@@ -333,13 +328,12 @@ function flagsOf<R extends CashFlagReport>(
   checks: ReadonlyMap<string, CarryCheck>,
   revisions: (CashRevisionRow & { reportId: number })[],
   viewer: number,
-  modpos: ReadonlySet<string>,
 ): Map<string, string[]> {
   return new Map(
     reports.map((r) => {
       const key = keyOf(r);
       const late = r.revision > 1 && lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer) !== null;
-      return [key, [...(checks.has(key) ? [CASH_FLAGS.carry] : []), ...(late ? [CASH_FLAGS.late] : []), ...(modpos.has(key) ? [CASH_FLAGS.modpos] : [])]];
+      return [key, [...(checks.has(key) ? [CASH_FLAGS.carry] : []), ...(late ? [CASH_FLAGS.late] : [])]];
     }),
   );
 }

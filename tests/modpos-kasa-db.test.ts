@@ -22,6 +22,7 @@ import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
 import { ASILPOS_SUBE, MODPOS_SUBE, seedBranches } from "./helpers/subeler";
+import { storeFoy } from "./helpers/modpos-foy";
 
 const SERVER_URL = process.env.MODPOS_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_modpos_kasa_${process.pid}`;
@@ -37,7 +38,6 @@ describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SE
   let admin: postgres.Sql;
   let db: DB;
   let day: typeof import("../src/server/data/modpos-day");
-  let store: typeof import("../src/server/modpos/store");
   const realFetch = globalThis.fetch;
   let fetches = 0;
 
@@ -61,7 +61,6 @@ describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SE
     await migrate(db, { migrationsFolder: "drizzle" });
     await seedBranches(db);
     day = await import("../src/server/data/modpos-day");
-    store = await import("../src/server/modpos/store");
     // Okuyucu ağa çıkmaz: her istek sayılır ve reddedilir
     globalThis.fetch = (async () => {
       fetches++;
@@ -82,9 +81,9 @@ describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SE
     fetches = 0;
   });
 
-  test("ModPOS günü: föy varsa Z özetiyle, yoksa 'henüz alınmadı' (sheet ve z boş)", async () => {
+  test("ModPOS günü: föy varsa Z özetiyle, yoksa sheet ve z boş", async () => {
     assert.deepEqual(await day.loadKasaModpos("2026-11-01", db), { modpos: true, sheet: null, z: null });
-    await store.storeFoy(db, foyOn("2026-11-01"), new Date("2026-11-02T08:02:00+03:00"));
+    await storeFoy(db, foyOn("2026-11-01"), new Date("2026-11-02T08:02:00+03:00"));
     const got = await day.loadKasaModpos("2026-11-01", db);
     assert.equal(got.modpos, true);
     assert.equal(got.sheet?.day, "2026-11-01");
@@ -96,17 +95,13 @@ describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SE
     assert.match(JSON.stringify(got.sheet), /Ayşe Yılmaz[\s\S]*Mehmet Kaya[\s\S]*Yıldız Lojistik/);
     assert.ok(got.sheet && "raw" in got.sheet, "günün görünümü ham föyü de okur");
     assert.equal(fetches, 0);
-    // Anahtar kurulu mu: föysüz günün satırı yalnız kuruluyken (biçimi bozuk anahtar kurulmamış sayılır)
-    assert.equal(day.modposKeySet({}), false);
-    assert.equal(day.modposKeySet({ MODPOS_API_KEY: "sk_0123456789abcdef0123" }), true);
-    assert.equal(day.modposKeySet({ MODPOS_API_KEY: "sk_0123 456789abcdef" }), false);
   });
 
   test("AsilPOS geçiş gününden itibaren gün AsilPOS: föy okunmaz; öncesi ModPOS", async () => {
     // İki şubenin de föyü var: AsilPOS'un şubesi (Marina; ModPOS'u yedek olarak çekilmeye devam eder) ve Tuzla
     for (const sube of [ASILPOS_SUBE, MODPOS_SUBE]) {
-      await store.storeFoy(db, foyOn("2026-11-01"), new Date("2026-11-02T08:02:00+03:00"), null, sube);
-      await store.storeFoy(db, foyOn("2026-11-05"), new Date("2026-11-06T08:02:00+03:00"), null, sube);
+      await storeFoy(db, foyOn("2026-11-01"), new Date("2026-11-02T08:02:00+03:00"), null, sube);
+      await storeFoy(db, foyOn("2026-11-05"), new Date("2026-11-06T08:02:00+03:00"), null, sube);
     }
     await setSwitch("2026-11-03");
     // AsilPOS'un şubesinin kasası: geçiş gününden itibaren AsilPOS, föy okunmaz
@@ -134,11 +129,11 @@ describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SE
   });
 
   test("ayın listesi gün görünümüyle aynı sonucu verir; aralık dışı föy listede yok", async () => {
-    await store.storeFoy(db, foyOn("2026-10-31"), new Date("2026-11-01T08:02:00+03:00"));
-    await store.storeFoy(db, foyOn("2026-11-01"), new Date("2026-11-02T08:02:00+03:00"));
+    await storeFoy(db, foyOn("2026-10-31"), new Date("2026-11-01T08:02:00+03:00"));
+    await storeFoy(db, foyOn("2026-11-01"), new Date("2026-11-02T08:02:00+03:00"));
     // Gün açıkken alınan föy (kesin değil)
     const open = foyOn("2026-11-02");
-    await store.storeFoy(db, { ...open, kasalar: open.kasalar.map((k) => ({ ...k, durum: "ACIK" as const })) }, new Date("2026-11-02T20:00:00+03:00"));
+    await storeFoy(db, { ...open, kasalar: open.kasalar.map((k) => ({ ...k, durum: "ACIK" as const })) }, new Date("2026-11-02T20:00:00+03:00"));
     const of = await day.loadKasaModposDays("2026-11-01", "2026-11-30", db);
     // Gün görünümü ham XML'i de okur (listede yok); gerisi aynı
     const noRaw = (k: Awaited<ReturnType<typeof day.loadKasaModpos>>) => {

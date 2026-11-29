@@ -177,14 +177,19 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
   const branchRow = async (id: string) => (await db.select().from(s.branches).where(eq(s.branches.id, id)))[0];
   const installsOf = (id: string) => db.select().from(s.asilposInstalls).where(eq(s.asilposInstalls.branchId, id));
   const rawOf = (link: string) => link.slice(link.lastIndexOf("/") + 1);
+  // Bodrum eski kayıt gibi ModPOS'ta: ModPOS artık seçilemez (docs/planlar/modpos-kaldirma.md), şube AsilPOS'la açılıp
+  // kaydı doğrudan çevrilir; düzenlemeler kayıtlı değeri gönderir (kasa programı değişmez)
   const bodrum = { id: "bodrum", name: "Bodrum", kind: "fiziksel" as const, posSource: "modpos" as const, openedOn: null };
+  const bodrumYeni = { ...bodrum, posSource: "asilpos" as const };
 
   test("şube açmak, kapatmak, kasa programı ve silmek yalnız asıl yöneticide; ad, oran ve e-posta her yöneticide", async () => {
-    await onlyAna(() => branches.createBranch(bodrum), "subeAcma", "şube açma");
+    await onlyAna(() => branches.createBranch(bodrumYeni), "subeAcma", "şube açma");
     assert.equal(await branchRow("bodrum"), undefined, "reddedilen eylem şube yazmadı");
     await konsol();
-    const created = await branches.createBranch(bodrum);
+    assert.deepEqual(await branches.createBranch(bodrum), { ok: false, error: "ModPOS artık seçilemez: şubenin kasa programı AsilPOS" });
+    const created = await branches.createBranch(bodrumYeni);
     assert.equal(created.ok, true, JSON.stringify(created));
+    await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, "bodrum"));
 
     const update = (o: Partial<{ name: string; posSource: "modpos" | "asilpos"; active: boolean; posRate: number; email: string }>) => () =>
       branches.updateBranch({ ...bodrum, active: true, ...o });
@@ -205,13 +210,14 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
     assert.deepEqual(await installsOf("bodrum"), []);
     assert.deepEqual(await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, "bodrum@ornek.com")), []);
 
-    // Asıl yönetici kasa programını konsoldan değiştirir ve geri alır
+    // Asıl yönetici kasa programını konsoldan AsilPOS'a çevirir; ModPOS'a geri dönülemez (eski kayda doğrudan döndürülür)
     await konsol();
     assert.equal((await update({ posSource: "asilpos" })()).ok, true);
-    assert.equal((await update({ posSource: "modpos" })()).ok, true);
+    assert.deepEqual(await update({ posSource: "modpos" })(), { ok: false, error: "ModPOS artık seçilemez: şubenin kasa programı AsilPOS" });
+    await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, "bodrum"));
 
     // Silme: boş şube
-    const kas = { id: "kas", name: "Kaş", kind: "fiziksel" as const, posSource: "modpos" as const, openedOn: null };
+    const kas = { id: "kas", name: "Kaş", kind: "fiziksel" as const, posSource: "asilpos" as const, openedOn: null };
     assert.equal((await branches.createBranch(kas)).ok, true);
     await onlyAna(() => branches.deleteBranch({ id: "kas" }), "subeSilme", "silme");
     assert.ok(await branchRow("kas"), "reddedilen silme şubeyi silmedi");

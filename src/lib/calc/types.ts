@@ -68,8 +68,6 @@ export interface Settings {
   alisKdvGida: number;
   /** true: fire payı ambalaj (bardak, kapak, peçete) hariç malzemelere uygulanır */
   fireExcludesPackaging: boolean;
-  /** Su + buz birim maliyeti (₺/litre). null = su faturasından otomatik hesapla */
-  suBirimLTOverride: number | null;
   /** Herkese açık QR menü yayında mı */
   publicMenu: boolean;
   /**
@@ -229,8 +227,8 @@ export interface TillMonth {
    */
   asilpos?: string[];
   /**
-   * Kasa raporu (ve AsilPOS gün sonu) olmayan ama rakamları kapanmış ModPOS kasa föyünden sayılan günler (Ayarlar › ModPOS
-   * › Ay rakamına yedek açıkken; yalnız AsilPOS'a geçiş gününden önce; docs/MODPOS-API.md › Ay rakamına yedek). İlk kasa
+   * Kasa raporu (ve AsilPOS gün sonu) olmayan ama rakamları kapanmış ModPOS kasa föyünden sayılan günler (ModPOS ay rakamına
+   * yedeği açıkken; yalnız AsilPOS'a geçiş gününden önce; docs/MODPOS-API.md › Ay rakamına yedek). İlk kasa
    * raporundan sonrakiler eksik günlerin içindedir ("ModPOS föyünden sayıldı"); öncekiler eksik aranmaz. O günlerin
    * indirimi bilinmez (föyde yok). Yoksa alan yok
    */
@@ -676,14 +674,6 @@ export interface Dataset {
   monthTotalsLocked?: boolean;
   /** Ay hücreleri yazılamıyorsa nedeni (src/lib/branches.ts monthWriteLock; online kanalda kanalın metni) */
   monthLockText?: string | null;
-  /**
-   * Su + buz litre fiyatının işletme geneli satışı (denetim 21 Kasım #4): tek şube seçiliyken SU GİDERİ girilmiş ayların
-   * bütün şubelerdeki satış satırları (AsilPOS dahil, "Tümü"deki gibi) ve laffogato.net online satışları. SU GİDERİ
-   * işletmenin faturasıdır (`manual:su` her şubede görünür); yalnız şubenin litresine bölünseydi su ve buz içeren her
-   * ürünün maliyeti seçili şubeye göre şişerdi. "Tümü"de yok: veri kümesinin kendi satışları zaten işletme genelidir
-   * (engine.ts waterUsage)
-   */
-  waterSales?: { salesLines: SalesLine[]; siteSales: SiteSalesMonth[] };
   /**
    * Süren ayda yüklenen satış listesinin son günü ve o güne kadarki kasa raporları (src/lib/sales-coverage.ts; yoksa
    * liste ayın tamamıdır). Listeye dayanan hesaplar listenin günleriyle yapılır (engine.ts listPeriod)

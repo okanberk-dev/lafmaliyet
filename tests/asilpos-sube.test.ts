@@ -13,7 +13,7 @@ import { test } from "node:test";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { panelWasteCounts } from "../src/lib/asilpos/ikram";
 import { asilposSalesCountFrom, mergeSalesSources, otherBranchLists, posCountFroms } from "../src/lib/asilpos/sales";
-import { asilposCardView, modposCardView, POS_ELSEWHERE, posElsewhereText } from "../src/lib/pos-cards";
+import { asilposCardView, POS_ELSEWHERE, posElsewhereText } from "../src/lib/pos-cards";
 import {
   activePosTillIds,
   countedTillIds,
@@ -114,16 +114,8 @@ test("kasa kartları: tek şubede o şubenin kasası, kullanmayan şubede 'Bu ş
   assert.deepEqual(asilposCardView("tuzla", today), { kind: "elsewhere", users: [{ id: "marina", name: "Marina" }] });
   assert.deepEqual(asilposCardView("online", today), { kind: "elsewhere", users: [{ id: "marina", name: "Marina" }] });
   assert.deepEqual(asilposCardView(ALL_BRANCHES, today), { kind: "show", ids: ["marina"], named: true });
-  // ModPOS: bugünkü veride Marina'nın kaynağı ModPOS olabilir (yedek çekim): iki şubede de bölüm; "Tümü"de adlarıyla
-  assert.deepEqual(modposCardView("tuzla", today), { kind: "show", ids: ["tuzla"], named: false });
-  assert.deepEqual(modposCardView("marina", today), { kind: "show", ids: ["marina"], named: false });
-  assert.deepEqual(modposCardView(ALL_BRANCHES, today), { kind: "show", ids: ["tuzla", "marina"], named: true });
-  // Marina AsilPOS'a geçince ModPOS kartı Marina'da satıra iner
-  const switched = [TUZLA, { ...MARINA, posSource: "asilpos" as const }, ONLINE];
-  assert.deepEqual(modposCardView("marina", switched), { kind: "elsewhere", users: [{ id: "tuzla", name: "Tuzla" }] });
-  assert.deepEqual(modposCardView(ALL_BRANCHES, switched), { kind: "show", ids: ["tuzla"], named: true });
-  assert.deepEqual(modposCardView("online", switched), { kind: "elsewhere", users: [{ id: "tuzla", name: "Tuzla" }] });
-  // İki AsilPOS kasası: her biri kendi şubesinde, "Tümü"de ikisi adlarıyla; ModPOS kartı yalnız ModPOS'taki şubede
+  // (ModPOS kartı canlı bağlantıyla birlikte kaldırıldı; docs/planlar/modpos-kaldirma.md)
+  // İki AsilPOS kasası: her biri kendi şubesinde, "Tümü"de ikisi adlarıyla
   const two = [{ ...TUZLA, posSource: "asilpos" as const }, { ...MARINA, posSource: "asilpos" as const }, ONLINE];
   assert.deepEqual(asilposCardView("tuzla", two), { kind: "show", ids: ["tuzla"], named: false });
   assert.deepEqual(asilposCardView("marina", two), { kind: "show", ids: ["marina"], named: false });
@@ -131,7 +123,6 @@ test("kasa kartları: tek şubede o şubenin kasası, kullanmayan şubede 'Bu ş
   // Tek şubeli kurulum: kartlar bugünkü gibi (AsilPOS'un geri düşüş şubesi kütükte yok, satıra inmez; ad yok)
   assert.deepEqual(asilposCardView("tuzla", [TUZLA]), { kind: "show", ids: ["marina"], named: false });
   assert.deepEqual(asilposCardView(ALL_BRANCHES, [TUZLA]), { kind: "show", ids: ["marina"], named: false });
-  assert.deepEqual(modposCardView(ALL_BRANCHES, [TUZLA]), { kind: "show", ids: ["tuzla"], named: false });
   // Tanınmayan seçim "Tümü" gibi
   assert.equal(asilposCardView("eski", today).kind, "show");
   // Metin
@@ -145,11 +136,10 @@ test("kasa kartları: tek şubede o şubenin kasası, kullanmayan şubede 'Bu ş
 
 test("kaynak: Ayarlar kasa kartlarına seçimi ve kütüğü verir; kullanılmayan kartta durum okunmaz", () => {
   const page = read("src/app/panel/ayarlar/page.tsx");
-  assert.match(page, /scope=\{scope\}\n\s+branches=\{branches\}\n\s+\/>\n\s+<ModposCard scope=\{scope\} branches=\{branches\} \/>/);
+  assert.match(page, /scope=\{scope\}\n\s+branches=\{branches\}\n\s+\/>\n\s+<ModposHistoryCard branches=\{branches\} \/>/);
+  assert.doesNotMatch(page, /<ModposCard\b|modposCardView/);
   const asilpos = read("src/app/panel/ayarlar/asilpos-card.tsx");
   assert.ok(asilpos.indexOf('if (view.kind === "elsewhere") return <PosElsewhereCard id="asilpos"') < asilpos.indexOf("loadAsilposCard("), "satıra inen kart AsilPOS'u okumaz");
-  const modpos = read("src/app/panel/ayarlar/modpos-card.tsx");
-  assert.ok(modpos.indexOf('if (view.kind === "elsewhere") return <PosElsewhereCard id="modpos"') < modpos.indexOf("loadModposCard("), "satıra inen kart ModPOS'u okumaz");
   const card = read("src/app/panel/ayarlar/pos-elsewhere.tsx");
   assert.match(card, /summary=\{POS_ELSEWHERE\}/);
   // O şubeyi seçtiren bağlantı (seçici ?sube='yi çereze benimsetir) ve bölümü açar; 44 px

@@ -1,4 +1,4 @@
-import { Bug, Building2, Database, Droplets, FileArchive, FileUp, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, ReceiptTurkishLira, Ruler, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { Bug, Building2, Database, FileArchive, FileUp, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -15,7 +15,6 @@ export const SETTINGS_SECTIONS = [
   { id: "olculer", label: "Reçete ölçüleri", icon: Ruler },
   // Personel yemek kartı: günlük tutar ve ayda gün (Maaşlar'da işaretli kişi; Faz 5)
   { id: "personel", label: "Personel yemek kartı", icon: Utensils },
-  { id: "su", label: "Su + buz", icon: Droplets },
   { id: "qr-menu", label: "QR menü", icon: QrCode },
   // Ay sonu stoğunun değerleme yöntemi: ilk giren ilk çıkar (FIFO) başlangıç ayı (docs/STOK-DEGERLEME.md)
   { id: "stok", label: "Stok değerleme", icon: Layers },
@@ -33,8 +32,6 @@ export const SETTINGS_SECTIONS = [
   { id: "site", label: "laffogato.net", icon: Globe },
   // Kafenin kasası AsilPOS: bağlantının durumu, son ret ve günü silme, AsilPOS'a geçiş günü (docs/ASILPOS.md)
   { id: "asilpos", label: "AsilPOS (kasa)", icon: Store },
-  // ModPOS'un kasa föyü (API, günde 2 çekim): durum, kalan hak, "Bu günü çek", son günler, ay rakamına yedek (docs/MODPOS-API.md)
-  { id: "modpos", label: "ModPOS API", icon: ReceiptTurkishLira },
   // ModPOS Patron'dan çıkarılan geçmiş günlerin içe aktarılması (kasanın ModPOS dönemi; docs/ASILPOS.md)
   { id: "modpos-gecmis", label: "ModPOS geçmişi", icon: FileUp },
   // Z raporu, POS fişi ve kasadan çıkan fişlerin fotoğraftan okunması (Claude): aç / kapat, günlük sınır, tutar

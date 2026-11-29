@@ -315,18 +315,16 @@ describe("şube ayarları 2. tur: veritabanında", { skip: !SERVER_URL && "SUBE_
     }
   });
 
-  test("ModPOS ay yedeği şube başına: Tuzla kapatınca 'aynı' Bodrum da kapanır; ayrılan Marina kendi değeriyle", async () => {
-    const { writeModposFallback } = await import("../src/server/modpos/admin");
+  test("ModPOS ay yedeği şube başına okunur: Tuzla kapalıyken 'aynı' Bodrum da kapalı; ayrılan Marina kendi değeriyle", async () => {
+    // Ekrandaki anahtar ve yazan eylem kaldırıldı (docs/planlar/modpos-kaldirma.md › C1): değer doğrudan yazılır, okuma kalır
+    const { putBranchSetting } = await import("../src/server/branch-settings");
     const { loadModposFallback, modposFallbackBranches } = await import("../src/server/modpos/fallback");
     const link = await import("../src/server/actions/branch-settings");
     assert.ok((await link.setBranchSettingLink({ branchId: "marina", group: "modpos", sameAs: null })).ok, "Marina ayrılır (açık kopyalanır)");
-    assert.match((await writeModposFallback(db, users.ali, false, "tuzla")) ?? "", /açık → kapalı/);
+    await db.transaction((tx) => putBranchSetting(tx, MODPOS_GROUP, "tuzla", { monthFallback: false }, "Test"));
     assert.equal(await loadModposFallback(db, "bodrum"), false);
     assert.equal(await loadModposFallback(db, "marina"), true);
     assert.deepEqual([...(await modposFallbackBranches(db))], ["marina"]);
-    await assert.rejects(writeModposFallback(db, users.ali, true, "bodrum"), /Tuzla ile aynı/);
-    await assert.rejects(writeModposFallback(db, users.ayse, true, "tuzla"), /yalnız yönetici/);
-    assert.equal(await writeModposFallback(db, users.ali, false, "tuzla"), null, "değişiklik yok");
   });
 
   test("çalışma takvimi: açık gün ve kasa raporu saati; 'aynı' Marina'da ve veri kümesinin varsayılanında", async () => {

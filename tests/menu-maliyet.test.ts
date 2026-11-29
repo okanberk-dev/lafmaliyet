@@ -1,5 +1,5 @@
-// Menü maliyeti (denetim 26 Eki 2026, parti B13): reçetesi boş satılan ürün sıfır maliyet sayılmaz (E-47) ve su + buz
-// litre maliyeti online siparişlerin suyunu da sayar (E-57). Excel verisi (Eylül 2026 satış listesi) üzerinde.
+// Menü maliyeti (denetim 26 Eki 2026, parti B13): reçetesi boş satılan ürün sıfır maliyet sayılmaz (E-47); su + buz
+// maliyetsiz (E-57'nin litre hesabı su fiyatı hesabıyla birlikte kaldırıldı). Excel verisi (Eylül 2026 satış listesi) üzerinde.
 // Çalıştırma: npx tsx --test tests/menu-maliyet.test.ts
 
 import assert from "node:assert/strict";
@@ -9,11 +9,8 @@ import { test } from "node:test";
 
 import type ExcelJS from "exceljs";
 
-import { waterSource } from "../src/app/panel/ayarlar/water-text";
-import { impactData, impactModel } from "../src/app/panel/ayarlar/impact";
-import { buildWorkbook, waterExplanation } from "../src/app/api/export/workbook";
+import { buildWorkbook } from "../src/app/api/export/workbook";
 import { monthTaskFacts, monthTasks } from "../src/app/panel/dashboard-tasks";
-import { waterBreakdown } from "../src/app/panel/hammaddeler/breakdowns";
 import { salesBreakdowns } from "../src/app/panel/satislar/breakdowns";
 import { inMarginScale } from "../src/app/panel/satislar/sales-logic";
 import { productBreakdowns, type BreakdownProduct } from "../src/app/panel/urunler/breakdowns";
@@ -384,93 +381,21 @@ test("E-47: Bu ayın işleri satılan reçetesiz ürünü söyler, 'hepsi eşle�
 
 // ---------------------------------------------------------------- E-57: su + buz
 
-/** Eylül'e 3.000 ₺ SU GİDERİ; Americano M siteye bağlı ve online satılmış (180 ml su) */
+// Su fiyatı hesabı 29 Kasım 2026'da kaldırıldı (docs/planlar/modpos-kaldirma.md): su ve buz maliyetsiz, SU GİDERİ ya da
+// online satılan su litreye bölünmez; ürün maliyeti ikisinden de bağımsız
 const americano = base.products.find((p) => p.name === "Americano" && p.size === "M")!;
-const waterIds = base.ingredients.filter((i) => i.priceSource === "water").map((i) => i.id);
-const withBill = (ds: Dataset, month = M): Dataset => ({ ...ds, pnlEntries: [...ds.pnlEntries, { month, rowKey: "manual:su", amount: 3000 }] });
-const withOnlineAmericano = (ds: Dataset, qty: number, month = M): Dataset => ({
-  ...ds,
-  products: ds.products.map((p) => (p.id === americano.id ? { ...p, siteMenuId: "mnu-0010", siteMenuSlot: "M" as const } : p)),
-  siteSales: [siteMonth(month, [{ menuItemId: "mnu-0010", size: "M", name: "Americano", qty, listMinor: qty * 15_000 }])],
-});
-const litersOf = (u: ReadonlyMap<number, number>) => waterIds.reduce((a, id) => a + (u.get(id) ?? 0), 0) / 1000;
 
-test("E-57: online satılan su kullanan ürün litreyi artırır, litre fiyatı orantılı düşer", () => {
-  const before = createModel(withBill(base));
-  const after = createModel(withOnlineAmericano(withBill(base), 100));
-  const listLiters = litersOf(before.ingredientUsage(M));
-  assert.equal(before.water.reason, "ok");
-  close(before.water.liters, listLiters, "satış listesinin litresi");
-  assert.equal(before.water.onlineLiters, 0);
-  // 100 Americano × 180 ml su = 18 L
-  close(after.water.onlineLiters, 18, "online litre", 1e-9);
-  close(after.water.liters, listLiters + 18, "toplam litre");
-  close(after.water.perLiter, 3000 / (listLiters + 18), "fatura ÷ (liste + online)");
-  close(after.water.perLiter, before.water.perLiter * (listLiters / (listLiters + 18)), "orantılı düşüş");
-  assert.ok(after.water.perLiter < before.water.perLiter);
-  // Su kullanan ürünün maliyeti düşer, kullanmayanınki değişmez
-  const cost = (m: Model, id: number) => m.products.find((p) => p.product.id === id)!.cost;
-  assert.ok(cost(after, americano.id) < cost(before, americano.id));
-  close(cost(after, latte.id), cost(before, latte.id), "suyu olmayan Latte aynı");
-  // AsilPOS'un satırları satış listesinin içinde (ingredientUsage): ayrıca eklenmez
-  close(litersOf(after.ingredientUsage(M)) + litersOf(after.onlineUsage(M)), after.water.liters, "iki kaynak");
-});
-
-test("E-57: satış listesi olmayan ayın faturası yalnız online litreye bölünmez", () => {
-  // Ekim'e fatura ve online satış var, Ekim'in satış listesi yok: litre fiyatı Eylül faturasından kalır
-  const both = createModel(withOnlineAmericano(withBill(withBill(base), "2026-10"), 100, "2026-10"));
-  assert.equal(both.water.month, M);
-  assert.equal(both.water.latestBillMonth, "2026-10");
-  assert.equal(both.water.onlineLiters, 0, "Eylül'ün online satışı yok");
-  // Yalnız Ekim faturası: hesaplanamaz (eskisi gibi no-usage), 2.500 ₺ ÷ 18 L olmaz
-  const only = createModel(withOnlineAmericano(withBill(base, "2026-10"), 100, "2026-10"));
-  assert.equal(only.water.reason, "no-usage");
-  assert.equal(only.water.perLiter, 0);
-  assert.equal(only.water.onlineLiters, 0);
-});
-
-test("E-57: Hammaddeler dökümü, Ayarlar ve Excel online litreyi ayrı söyler; önizleme aynı litre fiyatını bulur", () => {
-  const model = createModel(withOnlineAmericano(withBill(base), 100));
-  const w = model.water;
-  const d = waterBreakdown(w, model.ds.ingredients, model.ingredientUsage(M), model.onlineUsage(M));
-  const liters = d.groups.find((g) => g.key === "litre")!;
-  close(liters.rows.reduce((a, r) => a + r.amount, 0), w.liters, "satırlar toplam litreyi tutar");
-  const su = liters.rows.find((r) => /Su$/.test(r.label))!;
-  assert.match(su.sub ?? "", /^Satış listesi .+ L \+ laffogato\.net 18 L$/);
-  assert.match(d.description, /laffogato\.net online siparişleri/);
-  // Online yoksa eski alt yazı
-  const plainW = createModel(withBill(base));
-  const p = waterBreakdown(plainW.water, plainW.ds.ingredients, plainW.ingredientUsage(M), plainW.onlineUsage(M));
-  assert.ok(p.groups.find((g) => g.key === "litre")!.rows.every((r) => r.sub === "Satış adedi × reçetedeki miktar"));
-
-  assert.match(waterSource(w), /L su \+ buz \(18 L laffogato\.net dahil\)/);
-  assert.doesNotMatch(waterSource(plainW.water), /laffogato/);
-  assert.match(waterExplanation(w), /\(18 L laffogato\.net siparişlerinden\)\.$/);
-
-  // Ayarlar önizlemesi: su ayının online satışı veride, litre fiyatı modelinkiyle aynı
-  const data = impactData(model);
-  assert.equal(data.siteSales?.length, 1);
-  close(impactModel(data).water.perLiter, w.perLiter, "önizleme = model", 1e-12);
-  assert.equal(impactData(createModel(base)).siteSales?.length, 0, "su ayı yoksa online veri gitmez");
-});
-
-test("E-57: elle su fiyatı silinince önizleme online litreyi de sayar (kayıttan sonraki modelle aynı)", () => {
-  // Elle girilmiş fiyat varken water.month boş; önizlemede silinince fatura ayı son satış ayıdır (Eylül)
-  const ds = withOnlineAmericano(withBill(base), 2000);
-  const manual = { ...ds.settings, suBirimLTOverride: 0.5 };
-  const withOverride = createModel({ ...ds, settings: manual });
-  assert.equal(withOverride.water.reason, "override");
-  assert.equal(withOverride.water.month, null);
-  const data = impactData(withOverride);
-  assert.equal(data.siteSales?.length, 1, "son satış ayının online satışı veride");
-  const cleared = { ...manual, suBirimLTOverride: null };
-  const preview = impactModel(data, cleared);
-  const saved = createModel({ ...ds, settings: cleared });
-  assert.equal(saved.water.month, M);
-  close(saved.water.onlineLiters, 360, "2.000 Americano × 180 ml", 1e-9);
-  close(preview.water.onlineLiters, saved.water.onlineLiters, "online litre", 1e-9);
-  close(preview.water.liters, saved.water.liters, "toplam litre", 1e-9);
-  close(preview.water.perLiter, saved.water.perLiter, "litre fiyatı", 1e-12);
-  const cost = (m: Model, id: number) => m.products.find((p) => p.product.id === id)!.cost;
-  close(cost(preview, americano.id), cost(saved, americano.id), "Americano maliyeti", 1e-9);
+test("E-57: su ve buz maliyetsiz; SU GİDERİ ve online satış ürün maliyetini değiştirmez", () => {
+  const plain = createModel(base);
+  const ds: Dataset = {
+    ...base,
+    pnlEntries: [...base.pnlEntries, { month: M, rowKey: "manual:su", amount: 3000 }],
+    products: base.products.map((p) => (p.id === americano.id ? { ...p, siteMenuId: "mnu-0010", siteMenuSlot: "M" as const } : p)),
+    siteSales: [siteMonth(M, [{ menuItemId: "mnu-0010", size: "M", name: "Americano", qty: 100, listMinor: 100 * 15_000 }])],
+  };
+  const m = createModel(ds);
+  for (const i of base.ingredients.filter((x) => x.priceSource === "water")) assert.equal(m.unitCost.get(i.id), 0, i.name);
+  const cost = (x: Model, id: number) => x.products.find((p) => p.product.id === id)!.cost;
+  close(cost(m, americano.id), cost(plain, americano.id), "Americano maliyeti");
+  close(cost(m, latte.id), cost(plain, latte.id), "Latte maliyeti");
 });

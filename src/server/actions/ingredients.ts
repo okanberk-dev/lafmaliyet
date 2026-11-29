@@ -168,7 +168,7 @@ export async function updateIngredientPrice(id: number, packagePrice: number, cl
     const db = getDb();
     const [before] = await db.select().from(s.ingredients).where(eq(s.ingredients.id, id));
     if (!before) throw new UserError("Malzeme bulunamadı");
-    if (before.priceSource === "water") throw new UserError("Su ve buz fiyatı su faturasından hesaplanır");
+    if (before.priceSource === "water") throw new UserError("Su ve buz maliyetsiz sayılır; fiyat yazmak için fiyat kaynağını Fatura / elle yapın");
     if (Math.abs(before.packagePrice - price) < 0.0001) return { isEstimate: before.isEstimate };
     const written = await db.transaction(async (tx) => {
       await tx

@@ -42,7 +42,7 @@ export function fixedBreakdownText(f: FixedMonthBreakdown): string {
 /**
  * Bu ay düşülen sabit giderin kaynağı, ayrı satırlarda: standart aylık tutar (Sabit giderler + Maaşlar),
  * açık gün etkisi, Gelir-gider'de düzeltilen hücreler, bu aya özel satırlar ve aylık harcamalar. Standarttan fark yoksa
- * tek satırlık not; SU GİDERİ reçetelere dağıtıldıysa ikinci kez düşülmediği yazılır.
+ * tek satırlık not.
  */
 export function FixedReconcile({ f }: { f: FixedMonthBreakdown }) {
   const proration = differs(f.proration, 0);
@@ -50,7 +50,6 @@ export function FixedReconcile({ f }: { f: FixedMonthBreakdown }) {
   const manual = differs(f.manual, 0);
   const expenses = differs(f.expenses, 0);
   const listShare = f.listShare && differs(f.listShare.amount, 0) ? f.listShare : null;
-  const water = f.waterExcluded > 0;
   const names = (xs: { label: string }[]) =>
     xs
       .slice(0, 3)
@@ -63,7 +62,6 @@ export function FixedReconcile({ f }: { f: FixedMonthBreakdown }) {
     return (
       <p className="text-xs leading-5 text-ink-mute">
         Sabit giderler bu ay standart aylık tutarlarla düşüldü ({tl(f.standard)}).
-        {water ? ` SU GİDERİ (${tl(f.waterExcluded)}) reçetelerde su + buz maliyeti olarak sayıldığı için burada ikinci kez düşülmedi.` : ""}
         {f.basis === "standard" ? " Açık gün sayısı girilmedi; girilince sabit giderler açık gün oranıyla hesaplanır." : ""}
         {shared}
       </p>
@@ -96,11 +94,6 @@ export function FixedReconcile({ f }: { f: FixedMonthBreakdown }) {
         {listShare ? row(listShareLabel(listShare), listShare.amount, "Süren ayda yapıştırılan satış listesi ayın bugüne kadarki gününün bir kısmını kapsıyor") : null}
         {row("Bu ay düşülen", f.total, undefined, true)}
       </div>
-      {water ? (
-        <p className="pb-1 text-xs leading-5 text-ink-mute">
-          SU GİDERİ ({tl(f.waterExcluded)}) reçetelerde su + buz maliyeti olarak sayıldığı için burada ikinci kez düşülmedi.
-        </p>
-      ) : null}
       {shared ? <p className="pb-1 text-xs leading-5 text-ink-mute">{shared.trim()}</p> : null}
     </Well>
   );

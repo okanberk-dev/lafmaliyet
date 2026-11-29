@@ -94,21 +94,20 @@ test("notice.tsx: ekran okuyucu öneki, rol kuralı, kutunun mürekkebi bad-ink 
 
 // ---------------------------------------------------------------- alertTone
 
-test("alertTone: üç doğrudan eşleme ve üç düzeltme (hesap değişmez, görünüm katmanı)", () => {
+test("alertTone: üç doğrudan eşleme ve iki düzeltme (hesap değişmez, görünüm katmanı)", () => {
   assert.equal(alertTone({ level: "danger", title: "Kasa eksiği" }), "bad");
   assert.equal(alertTone({ level: "warning", title: "Fatura gecikti" }), "warn");
   assert.equal(alertTone({ level: "info", title: "Yeni ay başladı" }), "neutral");
   // Süresi olmayan öneri kırmızı değil
   assert.equal(alertTone({ level: "danger", title: "3 ürünün kârı düşük" }), "warn");
   // Ay sonu rakamını bozan eksik veri bilgi değil
-  assert.equal(alertTone({ level: "info", title: "Su ve buz maliyeti hesaplanmadı" }), "warn");
   assert.equal(alertTone({ level: "info", title: "Geçen ayın stok sayımı yok" }), "warn");
   // Benzeri ama aynı olmayan başlık düzeltilmez
   assert.equal(alertTone({ level: "info", title: "Bu ayın stok sayımı yok" }), "neutral");
   // insights.ts'in başlıkları bu düzeltmelerle eşleşir (metin değişirse düzeltme sessizce düşmesin)
   const insights = read("src/lib/calc/insights.ts");
   assert.match(insights, /ürünün kârı düşük`/);
-  assert.match(insights, /"Su ve buz maliyeti/);
+  assert.doesNotMatch(insights, /"Su ve buz maliyeti/, "su uyarısı su fiyatı hesabıyla birlikte kaldırıldı");
   assert.match(insights, /"Geçen ayın stok sayımı yok"/);
 });
 

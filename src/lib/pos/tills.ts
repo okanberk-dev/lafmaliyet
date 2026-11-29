@@ -120,13 +120,13 @@ export function tillDayKey(branchId: string | null | undefined, date: string): s
   return `${branchId ?? DEFAULT_BRANCH_ID}|${date}`;
 }
 
-/** Kasası AsilPOS olan şube ModPOS'a dönerken istenen onayın metninin başı (eylem bununla reddeder, ekran onay sorar) */
-export const POS_OFF_CONFIRM_PREFIX = "AsilPOS'tan ModPOS'a dönüş:";
+/** Kasası AsilPOS olan şube AsilPOS'tan çıkarken istenen onayın metninin başı (eylem bununla reddeder, ekran onay sorar) */
+export const POS_OFF_CONFIRM_PREFIX = "AsilPOS'tan çıkış:";
 
 /**
  * Onayın metni: şubenin geçiş günü ya da kayıtlı AsilPOS günü var (asilposInUse). Onaylanınca şubenin geçiş günü silinir
  * (AsilPOS günleri saklanır, deneme sayılır), föyü yeniden çekilir
  */
 export function posOffConfirmText(branchName: string): string {
-  return `${POS_OFF_CONFIRM_PREFIX} ${branchName} şubesinin AsilPOS günleri ya da geçiş günü var. Kaydedince şubenin geçiş günü silinir, AsilPOS'tan gelen günleri saklanır ama hiçbir hesaba girmez (deneme), kasa raporu ve föy yeniden ModPOS'a göre çalışır. Kapanmış ayların rakamı değişebilir.`;
+  return `${POS_OFF_CONFIRM_PREFIX} ${branchName} şubesinin AsilPOS günleri ya da geçiş günü var. Kaydedince şubenin geçiş günü silinir, AsilPOS'tan gelen günleri saklanır ama hiçbir hesaba girmez (deneme). Kapanmış ayların rakamı değişebilir.`;
 }

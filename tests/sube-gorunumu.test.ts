@@ -182,7 +182,7 @@ test("Hesabım: kartın başlığı, açıklaması, çapası ve hep firma geneli
     "Soldan bir şube seçtiğinizde bu ekranlar yalnız o şubeyi mi, firmanın tamamını mı göstersin? Tercih yalnız sizin hesabınızda saklanır.",
   );
   assert.equal(BRANCH_VIEW_HREF, "/panel/hesap#sube-gorunumu");
-  assert.ok(ALWAYS_COMPANY_WIDE.length >= 10);
+  assert.ok(ALWAYS_COMPANY_WIDE.length >= 9, String(ALWAYS_COMPANY_WIDE.length));
   for (const a of ALWAYS_COMPANY_WIDE) assert.ok(a.title && a.reason.endsWith("."), a.title);
   assert.ok(ALWAYS_COMPANY_WIDE.some((a) => a.title === "Tam yedek"));
   // Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026): listede gerekçesiyle; Vergi bölümü aynı gün kaldırıldı, satır

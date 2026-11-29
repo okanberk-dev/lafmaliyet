@@ -1,6 +1,6 @@
 // Menü maliyeti gerçek Postgres'te, oturum ve next/cache taklit edilerek (denetim 26 Eki 2026 B13): Ürünler › Yeni ürün
 // ile açılan, satış satırı eşleştirilen ama reçetesi henüz boş ürün sıfır maliyet sayılmaz (E-47); reçetesi girilince
-// kendi maliyetiyle sayılır. Su + buz litre maliyeti aynı ayın laffogato.net siparişlerinin suyunu da sayar (E-57).
+// kendi maliyetiyle sayılır. Su + buz maliyetsiz (E-57'nin litre hesabı su fiyatı hesabıyla birlikte kaldırıldı).
 //
 // MENU_TEST_DATABASE_URL (yoksa FIFO_TEST_DATABASE_URL) verilmezse atlanır. Bir Postgres sunucusunun adresi
 // (veritabanı oluşturabilen kullanıcı): test kendi geçici veritabanını açar, migration'ları uygular, sonunda siler.
@@ -176,37 +176,11 @@ describe("reçetesiz ürün ve su maliyeti: veritabanında", { skip: !SERVER_URL
     assert.ok(insights.menuEngineering(filled, M).items.some((i) => i.p.product.id === pumpkin), "artık sınıflanır");
   });
 
-  test("E-57: SU GİDERİ satış listesi ve aynı ayın online siparişlerinin su + buzuna bölünür", async () => {
+  test("E-57: su ve buz maliyetsiz; SU GİDERİ girilince ürün maliyeti değişmez (su fiyatı hesabı kaldırıldı)", async () => {
     await db.insert(s.pnlEntries).values({ month: M, rowKey: "manual:su", amount: 1_800 });
-    const listOnly = await loadModel();
-    assert.equal(listOnly.water.reason, "ok");
-    close(listOnly.water.liters, (100 * 180) / 1000, "100 Americano × 180 ml");
-    close(listOnly.water.perLiter, 1_800 / 18, "fatura ÷ litre");
-    assert.equal(listOnly.water.onlineLiters, 0);
-
-    // Panel Eylül'ün online satışını çeker: 50 Americano uygulamadan (Americano M sitenin mnu-0010'una bağlı)
-    const none = { orders: 0, grossMinor: 0, discountMinor: 0, deliveryMinor: 0, refundedMinor: 0, netMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 };
-    const record = {
-      month: M,
-      pulledAt: "2026-10-01T06:00:00.000Z",
-      now: "2026-10-01T06:00:00.000Z",
-      from: "2026-09-01",
-      to: "2026-09-30",
-      closed: true,
-      cafe: { ...none, orders: 50, grossMinor: 650_000, netMinor: 650_000, kdvMinor: 59_091, lines: [{ menuItemId: "mnu-0010", size: "M", name: "Americano", qty: 50, listMinor: 650_000 }] },
-      shop: { ...none },
-      karaoke: { bookings: 0, collectedMinor: 0, refundedMinor: 0, netMinor: 0, refundPendingMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 },
-      manual: { orders: 0, grossMinor: 0, netMinor: 0 },
-    };
-    await db.insert(s.integrationState).values({ key: `site_sales:${M}`, value: record });
-
     const model = await loadModel();
-    assert.equal(model.siteMonths.includes(M), true, "kayıt okundu");
-    close(model.water.onlineLiters, (50 * 180) / 1000, "50 Americano × 180 ml");
-    close(model.water.liters, 27, "18 L liste + 9 L online");
-    close(model.water.perLiter, 1_800 / 27, "fatura ÷ (liste + online)");
-    close(model.water.perLiter, listOnly.water.perLiter * (18 / 27), "orantılı düştü");
-    // Americano'nun maliyeti suyun yeni litre fiyatıyla
-    close(model.products.find((p) => p.product.id === americano)!.ingredientTotal, 18 * 1.2 + 0.18 * model.water.perLiter, "18 gr kahve + 180 ml × litre fiyatı");
+    assert.equal("water" in model, false, "motor su hesabı döndürmez");
+    // Americano'nun maliyeti yalnız kahve: 180 ml su maliyetsiz
+    close(model.products.find((p) => p.product.id === americano)!.ingredientTotal, 18 * 1.2, "18 gr kahve, su 0 ₺");
   });
 });

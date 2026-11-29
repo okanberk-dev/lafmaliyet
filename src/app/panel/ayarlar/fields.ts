@@ -92,7 +92,6 @@ export const ALL_FIELDS = [...RATE_FIELDS, ...MEASURE_FIELDS, ...PERSONNEL_FIELD
 
 export const toText = (v: number, kind: FieldDef["kind"]) => (kind === "pct" ? formatPercentInput(v, 2) : num(v, kind === "int" ? 0 : 2));
 export const textsOf = (settings: Settings) => Object.fromEntries(ALL_FIELDS.map((f) => [f.key, toText(Number(settings[f.key]), f.kind)])) as Record<NumericKey, string>;
-export const waterText = (v: number | null) => (v === null ? "" : num(v, 4));
 /** Yüzde alanı yüzde puanı okur: "10", "%10", "10%" → 0,1; "0,1" → 0,001 (parsePercentInput zaten 100'e böler) */
 export const parseField = (text: string, kind: FieldDef["kind"]) => (kind === "pct" ? parsePercentInput(text) : parseNumberTR(text));
 /** Alanın gösterim biçimi: "%10", "1.800", "30" */

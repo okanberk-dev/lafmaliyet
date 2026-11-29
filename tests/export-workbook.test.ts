@@ -13,7 +13,7 @@ import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
 
-import { buildWorkbook, excelDate, fixedRangeInYear, GUIDE_SHEET, investmentDate, invoiceCategories, pnlYearTotal, waterExplanation } from "../src/app/api/export/workbook";
+import { buildWorkbook, excelDate, fixedRangeInYear, GUIDE_SHEET, investmentDate, invoiceCategories, pnlYearTotal } from "../src/app/api/export/workbook";
 
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
@@ -382,13 +382,6 @@ test("Personel ve sabit giderler seçili ayın kayıtlarıyla; değişiklik geç
   assert.match(String(rowOf(sepWb.getWorksheet("Personel")!, "Başlangıç, bitiş ve maaş geçmişi").getCell(1).value), /maaş geçmişi/);
   // Değişiklik yoksa geçmiş bloğu yok (gürültü olmasın)
   assert.throws(() => rowOf(sheet("Sabit Giderler"), "Aralık ve tutar geçmişi"));
-});
-
-test("Su + buz açıklaması nedenini söyler", () => {
-  assert.match(waterExplanation({ perLiter: 0, month: null, bill: 0, liters: 0, onlineLiters: 0, reason: "no-usage", latestBillMonth: "2026-10" }), /^Ekim su faturası girildi ama Ekim satış listesi yok; litre hesaplanamadı/);
-  assert.match(waterExplanation({ perLiter: 2, month: null, bill: 0, liters: 0, onlineLiters: 0, reason: "override", latestBillMonth: null }), /elle girildi/);
-  assert.match(waterExplanation({ perLiter: 0.5, month: "2026-09", bill: 1000, liters: 2000, onlineLiters: 0, reason: "ok", latestBillMonth: "2026-09" }), /^Eylül 2026 SU GİDERİ/);
-  assert.match(waterExplanation(model.water), /SU GİDERİ girilmemiş/);
 });
 
 test("Dosya yazılıp geri okunabiliyor; notlar ve tarihler korunuyor", async () => {

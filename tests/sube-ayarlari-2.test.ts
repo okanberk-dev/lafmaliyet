@@ -227,9 +227,10 @@ test("kaynak: AsilPOS'un imzalı uçları anahtarı şube ayarından okur (panel
   assert.match(read("src/server/branch-settings-view.ts"), /filter\(\(\[k\]\) => !group\.secretFields\.includes\(k\)\)/);
 });
 
-test("ekran: Şube ayarları yeni kartları çizer; Komisyon ve ModPOS aynı bileşenler, şubeyle", () => {
+test("ekran: Şube ayarları yeni kartları çizer; Komisyon aynı bileşen, şubeyle; ModPOS kartı kaldırıldı", () => {
   const page = read("src/app/panel/subeler/[id]/page.tsx");
-  for (const re of [/<AsilposBranchCard/, /<ModposBranchCard/, /<TillDeviceCard view=\{device\} asilpos=\{tillHere\} \/>/, /<ChannelSettingsCard settings=\{effectiveSettings\(commission\.value\.channels\)\}/, /<CalendarCard view=\{calendar\} \/>/]) {
+  assert.doesNotMatch(page, /ModposBranchCard|MODPOS_GROUP/, "ModPOS kartı canlı bağlantıyla birlikte kaldırıldı (docs/planlar/modpos-kaldirma.md)");
+  for (const re of [/<AsilposBranchCard/, /<TillDeviceCard view=\{device\} asilpos=\{tillHere\} \/>/, /<ChannelSettingsCard settings=\{effectiveSettings\(commission\.value\.channels\)\}/, /<CalendarCard view=\{calendar\} \/>/]) {
     assert.match(page, re);
   }
   // AsilPOS kartı kasası AsilPOS olan ya da kurulumu yapılmış şubede (çok şube; sunucu aynı kurala bakar)
@@ -238,9 +239,7 @@ test("ekran: Şube ayarları yeni kartları çizer; Komisyon ve ModPOS aynı bil
   // Silmek Yönetim konsolunda (K-C): ladmin'de kart salt okunur, asıl yöneticiye konsola bağlantı
   assert.match(page, /<AsilposOldSecretCard branchId=\{branch\.id\} konsolUrl=\{konsolUrl\} \/>/, "öbür şubede kalan eski anahtar görünür");
   // "X şubesinde düzenle" bağlantısı kartı olan sayfaya çıkar: başka şube bu şubenin ayarını kullanıyorsa kart çizilir
-  assert.match(page, /\{modposHere \|\| modpos\.link\?\.sharedWith\.length \? \(/);
   assert.match(page, /\{hasFeature\(branch, "yemek_karti"\) \|\| commission\.link\?\.sharedWith\.length \? \(/);
-  assert.match(page, /const modposHere = hasModpos\(branch\);/);
   // Komisyon ekranının kartı seçili şubenin, "Tümü"de varsayılan şubenin
   const komisyon = read("src/app/panel/komisyonlar/page.tsx");
   assert.match(komisyon, /const settingsBranch = tillBranches\(view\.branches\)\.find\(\(b\) => b\.id === view\.scope\)\?\.id \?\? DEFAULT_BRANCH_ID;/);

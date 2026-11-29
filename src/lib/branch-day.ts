@@ -5,7 +5,7 @@
  * src/server/data/branch-day.ts yükler.
  *
  * Kaynak önceliği ay rakamınınkiyle aynı (src/server/data/cash-reports.ts tillRows): kasa raporu > AsilPOS gün sonu
- * (yalnız geçiş gününden itibaren) > kapanmış ModPOS föyü (yalnız Ayarlar › ModPOS › Ay rakamına yedek açıkken ve geçiş
+ * (yalnız geçiş gününden itibaren) > kapanmış ModPOS föyü (yalnız ModPOS ay rakamına yedeği açıkken ve geçiş
  * gününden önce). Föyden gelen gün Genel bakış'ın günlük grafiğinde de sayılır (denetim 13 Kasım HM-09). Ciro ödenmez /
  * ikram hariçtir (src/lib/cash-revenue.ts dayRevenue).
  */

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { businessDate } from "@/lib/cash-report";
-import { backupStep, countStep, dailyOutcome, digestStep, gunSonuStep, modposStep, packageStep, photosStep, quotaStep, reminderStep, requestsStep, vardiyaStep, type CoreStep, type JobOutcome, type OptionalStep, type StepResult } from "@/lib/job-health";
+import { backupStep, countStep, dailyOutcome, digestStep, gunSonuStep, packageStep, photosStep, quotaStep, reminderStep, requestsStep, vardiyaStep, type CoreStep, type JobOutcome, type OptionalStep, type StepResult } from "@/lib/job-health";
 import { todayTR } from "@/lib/reminders";
 import { weeklyStep, WEEKLY_DEADLINE_MS, type WeeklyRunResult } from "@/lib/weekly/core";
 import { capped, JOB_SEND_DEADLINE_MS, JOB_TAIL_DEADLINE_MS, tailStepDeadline } from "@/server/jobs/capped";
@@ -18,9 +18,7 @@ import { sinaAnahtarlar } from "@/server/asilpos/anahtar-uyumu";
 import { catchUpAsilposDayEnds } from "@/server/asilpos/gun-sonu";
 import { pruneMcp } from "@/server/mcp/store";
 import { purgeExpiredStatements } from "@/server/mutabakat/store";
-import { isModposConfigured } from "@/server/modpos/client";
 import { sendAccountingPackage } from "@/server/muhasebe/paket";
-import { syncModposAll, type ModposSyncResult } from "@/server/modpos/sync";
 import { pushMonthEndCount } from "@/server/notify/count-push";
 import { runReminderDigest } from "@/server/notify/digest";
 import { pushReminderSummaries } from "@/server/notify/reminder-push";
@@ -44,9 +42,8 @@ import { runWeeklyStep } from "@/server/weekly/send";
 // eski satırları (docs/HATA-KAYDI.md), ayın son günü ay sonu stok sayımı bildirimi (tamamlanmadıysa). Pazartesi (gönderilemezse salı, çarşamba) yöneticilere haftalık özet
 // (docs/HAFTALIK-OZET.md). Süresi dolan personel istekleri (kasadan
 // çıkan) kapanır ve tuttukları fotoğraflar bırakılır (docs/ONAYLAR.md). Cuma–Pazar gelecek haftanın vardiyası yazılmamış
-// şube için yöneticilere bildirim (docs/VARDIYA.md › Bildirimler). ModPOS'un kasa föyü (dün ve bir geçmiş gün,
-// günde 2 hak; docs/MODPOS-API.md) de Paraşüt'le aynı anda yalnız bir kez çekilir, sabah e-postasından önce beklenir.
-// Haftalık tam yedek (pazartesi; alınamazsa sonraki günler) özel depoya yazılır, son 8 hafta kalır (docs/YEDEK.md ›
+// şube için yöneticilere bildirim (docs/VARDIYA.md › Bildirimler). (ModPOS kasa föyünün çekimi 29 Kasım 2026'da
+// kaldırıldı; docs/planlar/modpos-kaldirma.md.) Haftalık tam yedek (pazartesi; alınamazsa sonraki günler) özel depoya yazılır, son 8 hafta kalır (docs/YEDEK.md ›
 // Otomatik haftalık yedek); veritabanının boyutu ölçülür, %70 ve %90 kota eşiği ilk geçildiğinde yöneticilere zil ve
 // e-posta gider (docs/YEDEK.md › Veritabanı kotası). AsilPOS Uzaktan ve site panelin kasalara dağıttığı anahtarı
 // kabul ediyor mu, sınanır (docs/ASILPOS.md › Anahtar değişimi; reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur).
@@ -55,17 +52,6 @@ import { runWeeklyStep } from "@/server/weekly/send";
 // geç 48 sn'de kesilir (takılan Resend işlevi bitirmesin), kuyruk en geç 55 sn'de biter (src/server/jobs/capped.ts).
 export const maxDuration = 60;
 
-
-/**
- * ModPOS kasa föyünün son anı (jobStart'tan sonra; src/server/modpos/sync.ts): istekler bu ana kadar biter, 5 sn'den
- * azı kaldıysa yeni istek başlamaz. Belge 60 sn'lik zaman aşımı önerir; Paraşüt'ün 35 sn'lik yeniden denemesiyle aynı
- * anda biter, sabah e-postasının 48 sn'lik sınırına pay kalır (docs/MODPOS-API.md › Kota ve çekme sırası)
- */
-const MODPOS_DEADLINE_MS = 30_000;
-/** ModPOS adımının beklenme sınırı (jobStart'tan sonra): son anın üstüne föyü ve çalışmayı yazma payı */
-const MODPOS_CAP_MS = 32_000;
-/** Anahtar yoksa çekme hiç başlamaz (veritabanına da gidilmez); adım yazılmaz (modposStep) */
-const MODPOS_OFF: ModposSyncResult = { status: "off", days: [], left: null };
 
 /**
  * Otomatik haftalık yedeğin son anı (jobStart'tan sonra): iş başlarken başlar, öteki adımlarla aynı anda sürer; bu ana
@@ -88,17 +74,6 @@ export async function GET(request: NextRequest) {
   const denied = await rejectUnlessCron(request);
   if (denied) return denied;
   const runId = await startJobRun("gunluk");
-  // ModPOS kasa föyü (docs/MODPOS-API.md): yalnız burada ve bir kez başlar; ModPOS'lu her şube kendi anahtarı ve hakkıyla,
-  // sırayla (docs/MODPOS-API.md › Şubeler) (extras() iki kez çalışabilir, günde 2 hak
-  // var). Paraşüt'le aynı anda sürer, e-postadan önce beklenir: e-posta, zil ve Bugün taze föyü görür. Hata fırlatmaz,
-  // en çok jobStart + 32 sn
-  const modposP = capped<ModposSyncResult>(
-    (isModposConfigured() ? syncModposAll("cron", { deadlineAt: jobStart + MODPOS_DEADLINE_MS }) : Promise.resolve(MODPOS_OFF)).catch(
-      (e: Error): ModposSyncResult => ({ status: "error", days: [], left: null, error: e.message }),
-    ),
-    jobStart + MODPOS_CAP_MS - Date.now(),
-    { status: "error", days: [], left: null, error: "süre doldu" },
-  );
   // Otomatik haftalık yedek (bu haftanın dosyası depoda yoksa) ve veritabanı kotası: yalnız burada ve bir kez başlar
   // (extras() iki kez çalışabilir), öteki adımları bekletmez; ikisi de hata fırlatmaz
   const backupP = capped<AutoBackupResult>(
@@ -295,21 +270,17 @@ export async function GET(request: NextRequest) {
     };
     return { body: { reminders, karaoke: karaoke.status, menu: menu.status, sales: sales.status, photos, mcp, requests, backup: backup.status, quota: quota.status === "ok" ? { pct: Math.floor(quota.pct), level: quota.level } : "error", hatalar, anahtar, mutabakat }, steps, weekly: weekly.status };
   };
-  // Paraşüt bitince çoğunlukla bitmiştir; adım yalnız anahtar varken yazılır
-  const modpos = await modposP;
-  const modposResult = modposStep(modpos);
-  const mpStep = modposResult ? { modpos: modposResult } : {};
   let outcome: JobOutcome = { status: "error", steps: {}, message: "İş yarıda kaldı" };
   try {
     // Sistem bölümü (bu sabahki Paraşüt işi) eşitlemenin bugün yapılıp yapılmadığını söyler
     const result = await runReminderDigest("cron", { syncedToday: alreadySynced || Boolean(sync?.ok), sendDeadlineAt: jobStart + JOB_SEND_DEADLINE_MS });
     const ex = await extras();
-    outcome = dailyOutcome({ sync: syncStep, digest: digestStep(result), ...ex.steps, ...mpStep });
-    return NextResponse.json({ ...result, sync, modpos: modpos.status, ...ex.body, weekly: ex.weekly }, { status: result.status === "error" ? 500 : 200 });
+    outcome = dailyOutcome({ sync: syncStep, digest: digestStep(result), ...ex.steps });
+    return NextResponse.json({ ...result, sync, ...ex.body, weekly: ex.weekly }, { status: result.status === "error" ? 500 : 200 });
   } catch (e) {
     const ex = await extras();
-    outcome = dailyOutcome({ sync: syncStep, digest: { code: "error", error: (e as Error).message }, ...ex.steps, ...mpStep });
-    return NextResponse.json({ status: "error", error: (e as Error).message, sync, modpos: modpos.status, ...ex.body, weekly: ex.weekly }, { status: 500 });
+    outcome = dailyOutcome({ sync: syncStep, digest: { code: "error", error: (e as Error).message }, ...ex.steps });
+    return NextResponse.json({ status: "error", error: (e as Error).message, sync, ...ex.body, weekly: ex.weekly }, { status: 500 });
   } finally {
     await finishJobRun(runId, outcome);
     // Başarıda da tek satır: Vercel günlüğünden işin çalıştığı görülür (job_runs'a bakmadan)

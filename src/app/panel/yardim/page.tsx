@@ -154,7 +154,7 @@ const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon;
     title: "Değişken giderleri yazın",
     body: (
       <>
-        Su faturasını <Path href="/panel/gelir-gider" /> tablosundaki SU GİDERİ satırına KDV hariç yazın (reçetelere su + buz maliyeti olarak dağılır). Reklam,
+        Su faturasını <Path href="/panel/gelir-gider" /> tablosundaki SU GİDERİ satırına KDV hariç yazın (sabit gider olarak sayılır). Reklam,
         influencer, nakit alım ve bakım gibi her ay değişen giderleri <Path href="/panel/harcamalar" /> ekranına girin. Elektrik gibi değişen bir sabit giderin
         gerçek tutarını hücrenin üzerine yazabilirsiniz.
       </>
@@ -821,7 +821,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             <Path href="/panel/gelir-gider" /> tutarlarını kullanır: kalemler gün oranıyla bölünür (açık günü kasa raporlarından gelen ayda takvim günüyle: kapalı bir
             gün kirayı ve maaşı düşürmez), elle düzeltilen hücreler ve yalnızca o aya yazılan giderler (doğalgaz, ciro kirası, harici…) eklenir. &quot;Para nereye
             gitti?&quot; kartındaki &quot;Bu ay düşülen sabit gider&quot; kutusu farkı satır satır gösterir; net kârın ipucu da aynı ayrımı yazar. SU GİDERİ
-            reçetelerde su + buz maliyeti olarak sayıldığı için sabit giderde ikinci kez düşülmez. Net kâr laffogato.net online satışının brüt kârını da içerir.
+            de sabit giderdir (su ve buz reçete maliyetine girmez). Net kâr laffogato.net online satışının brüt kârını da içerir.
           </>
         ),
         icon: Sigma,
@@ -1100,10 +1100,6 @@ const FORMULAS = [
   [
     "Aylık sabit gider (gelir-gider)",
     "Aylık tutar × gün ÷ ayın gün sayısı. Gün: açık gün elle yazıldıysa o; kasa raporlarından geliyorsa raporların kapsadığı takvim günü (kapalı bir gün kirayı ve maaşı düşürmez). Günlük giderler × açık gün",
-  ],
-  [
-    "Su + buz litre maliyeti",
-    "SU GİDERİ ÷ satış listesine ve aynı ayın laffogato.net siparişlerine göre su + buz litresi (fatura girilmiş ve satış listesi olan son ay)",
   ],
   ["Satılan malın maliyeti", "Önceki aydan devir + ay içinde alınan − sonraki aya devreden (sayım; sayım yoksa sayım aralığına dağıtılmış ya da reçeteye göre tahmini devir)"],
 ];

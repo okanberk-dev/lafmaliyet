@@ -7,12 +7,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { createModel, type WaterCost } from "../src/lib/calc/engine";
+import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { checklistFold, phoneChecklist, taskSummary, type MonthTask } from "../src/app/panel/dashboard-tasks";
 import { needsPin, pinTarget } from "../src/app/panel/ayarlar/pin-scroll";
-import { categoriesSummary, logSummary, measuresSummary, ratesSummary, waterSummary } from "../src/app/panel/ayarlar/summaries";
+import { categoriesSummary, logSummary, measuresSummary, ratesSummary } from "../src/app/panel/ayarlar/summaries";
 import { hasSizeColumns, menuPrice, menuPrices, type MenuItem } from "../src/app/menu/menu-rows";
 
 const root = join(__dirname, "..");
@@ -114,20 +114,6 @@ test("Reçete ölçüleri özeti: shot, şurup ve püre pompası ve ölçülmemi
   assert.ok(measuresSummary({ ...s, pompaPure: 25 }).includes(`· püre${NBSP}25${NBSP}ml ·`));
   // Ondalıklı ölçü Türkçe virgülle
   assert.match(measuresSummary({ ...s, shotTek: 8.5 }), /^Shot 8,5 \/ 18 gr/);
-});
-
-test("Su özeti: litre maliyeti 4 ondalık ve kaynağın kısa adı", () => {
-  const base: WaterCost = { perLiter: 0.1234, month: "2026-09", bill: 1000, liters: 8100, onlineLiters: 0, reason: "ok", latestBillMonth: "2026-09" };
-  assert.equal(waterSummary(base), `0,1234${NBSP}₺/L · Eylül 2026 su faturasından`);
-  assert.equal(waterSummary({ ...base, reason: "override" }), `0,1234${NBSP}₺/L · Ayarlar'dan elle`);
-  // Hesaplanamayan maliyet "0,0000 ₺/L" diye yazılmaz: yalnızca neden
-  assert.equal(waterSummary({ ...base, perLiter: 0, reason: "no-bill", month: null, latestBillMonth: null }), "Su faturası girilmedi");
-  assert.equal(waterSummary({ ...base, perLiter: 0, reason: "no-usage", month: null, latestBillMonth: "2026-10" }), "Ekim 2026 faturası var, satış listesi yok");
-  // Elle yazılmış 0 bilinçli bir değer: yazılır
-  assert.equal(waterSummary({ ...base, perLiter: 0, reason: "override" }), `0,0000${NBSP}₺/L · Ayarlar'dan elle`);
-  // Excel verisinin kendi su maliyeti de okunur bir özet verir (sıfır maliyet yazılmaz)
-  assert.ok(waterSummary(model.water).length > 0);
-  assert.doesNotMatch(waterSummary(model.water), /0,0000/);
 });
 
 test("Kategoriler ve işlem geçmişi özetleri", () => {

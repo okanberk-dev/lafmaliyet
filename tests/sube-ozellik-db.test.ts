@@ -254,12 +254,12 @@ describe("Şube özellikleri", { skip: !SERVER_URL && "SUBE_OZELLIK_TEST_DATABAS
     me = users.ali;
     assert.ok((await setFeature("tuzla", "karaoke", false)).ok);
     assert.ok((await setFeature("marina", "karaoke", true)).ok);
-    const closed = await branchActions.updateBranch({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "modpos", openedOn: null, active: false });
+    const closed = await branchActions.updateBranch({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", openedOn: null, active: false });
     assert.ok(closed.ok, closed.ok ? "" : closed.error);
     assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti", "site"], "karaoke düştü, öbürleri (site dahil) kaldı");
     assert.equal(await server.karaokeBranchId(), null);
     assert.ok((await setFeature("tuzla", "karaoke", true)).ok);
-    const reopened = await branchActions.updateBranch({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "modpos", openedOn: null, active: true });
+    const reopened = await branchActions.updateBranch({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", openedOn: null, active: true });
     assert.ok(reopened.ok, reopened.ok ? "" : reopened.error);
     assert.equal(await server.karaokeBranchId(), "tuzla");
     assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti", "site"]);

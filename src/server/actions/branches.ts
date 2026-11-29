@@ -337,7 +337,7 @@ const updateInput = z.object({
    * bağlantı göndermez: kurulum Yönetim konsolu › Şubeler ve kasalar › "Bilgisayara kur"da
    */
   email: branchEmail.optional(),
-  /** Kasası AsilPOS olan şube ModPOS'a dönerken onay (posOffConfirmText) */
+  /** Kasası AsilPOS olan şube AsilPOS'tan çıkarken onay (posOffConfirmText) */
   confirmPosOff: z.boolean().optional(),
 });
 
@@ -346,8 +346,7 @@ const updateInput = z.object({
  * değişmez). Verilmeyen alanın eskisi kalır. Açık / kapalı durumu ve kasa programı (tür değişikliği de kasa programını
  * değiştirir) yalnız asıl yöneticide ve yalnız konsol oturumuyla (requireAnaAdmin; konsol › Şube işlemleri bu eylemi
  * yalnız açık / kapalı, tür ve kasa programıyla çağırır); öteki alanlar (ad, açılış günü, POS oranı, e-posta) her
- * yöneticide, ladmin'in panel oturumuyla da konsol oturumuyla da. Kasa AsilPOS'tan ModPOS'a
- * dönerken şube AsilPOS'u kullanıyorsa (geçiş günü ya da kayıtlı gün) onay istenir; onaylanınca şubenin geçiş günü aynı
+ * yöneticide, ladmin'in panel oturumuyla da konsol oturumuyla da. Kasa AsilPOS'tan çıkarken şube AsilPOS'u kullanıyorsa (geçiş günü ya da kayıtlı gün) onay istenir; onaylanınca şubenin geçiş günü aynı
  * işlemde silinir (çok şube, 27 Kasım 2026). Şube kapatılınca bekleyen kurulum kodları aynı işlemde iptal olur (kasa kuramaz)
  */
 export async function updateBranch(input: z.input<typeof updateInput>) {
@@ -378,7 +377,7 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
       hepsi.filter((b) => b.id !== d.id),
     );
     if (hata) throw new UserError(hata);
-    // AsilPOS'tan ModPOS'a dönüş: şube AsilPOS'u kullanıyorsa onay; onaylanınca geçiş günü silinir (günleri deneme olur)
+    // AsilPOS'tan çıkış: şube AsilPOS'u kullanıyorsa onay; onaylanınca geçiş günü silinir (günleri deneme olur)
     const posOff = mevcut.posSource === "asilpos" && yeni.posSource !== "asilpos" && (await asilposInUse(d.id, db));
     if (posOff && !d.confirmPosOff) throw new UserError(posOffConfirmText(mevcut.name));
     // Başka şube bu şubenin ayarını kullanıyorsa ("Marina ile aynı") kapatılmaz: bağ tek adımlı, bağlı şube değersiz kalırdı

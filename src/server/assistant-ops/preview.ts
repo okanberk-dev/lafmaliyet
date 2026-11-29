@@ -568,7 +568,7 @@ const ingredientPriceChange: OpPreview<"hammadde_fiyati_degistir", z.output<type
   async preview(input, ctx) {
     const rows = await db().select().from(s.ingredients).where(eq(s.ingredients.active, true));
     const ing = pickByName(rows, input.hammadde, (r) => r.name, "Hammadde", "Adını ara ile bulun.");
-    if (ing.priceSource === "water") throw new ToolInputError("Su ve buz fiyatı su faturasından hesaplanır; elle değişmez.");
+    if (ing.priceSource === "water") throw new ToolInputError("Su ve buz maliyetsiz sayılır; fiyatı yazılmaz (Hammaddeler'de fiyat kaynağı Fatura / elle yapılırsa yazılır).");
     if (Math.abs(ing.packagePrice - input.paketFiyati) < 0.0001) throw NO_CHANGE(`${cleanName(ing.name)} paket fiyatı zaten ${tl(ing.packagePrice, 2)}`);
     const clear = input.tahminiKalksin ?? true;
     const used = (await activeProductsUsing(db(), [ing.id])).get(ing.id) ?? [];

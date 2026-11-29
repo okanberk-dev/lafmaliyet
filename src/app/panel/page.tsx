@@ -389,9 +389,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   const taskMonth = monthParam(sp.ay) ?? defaultTaskMonth(new Date(), (m) => taskSummary(tasksOf(m).tasks).monthOpen);
   const { state: taskState, tasks } = tasksOf(taskMonth);
   const paymentNotice = overdueNotice(payments);
-  // Bir ekranda bir gerçek bir kez: su işi ay listesinde açıkken "Su ve buz maliyeti …" uyarısı ikinci kez çizilmez
-  const suOpen = tasks.some((t) => t.key === "su" && (t.status === "todo" || t.status === "warn"));
-  const shownAlerts = suOpen ? alertItems.filter((a) => !a.title.startsWith("Su ve buz maliyeti")) : alertItems;
+  const shownAlerts = alertItems;
 
   // Reçeteye göre kârın düştüğü sabit gider (süren ayda kısa satış listesinde listenin günlerine düşen pay dahil)
   const fm = t?.fixedBreakdown ?? d.fixedMonth;

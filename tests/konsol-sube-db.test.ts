@@ -1,8 +1,8 @@
 // Yönetim konsolunda şube işlemleri, gerçek Postgres'te (docs/SUBE.md › Şube işlemleri; docs/planlar/yonetim-konsolu.md ›
 // K-A): konsolun sayfası var olan sunucu eylemlerini konsol oturumuyla çağırır (panel çerezi yok). Çerezler ve istek
 // başlıkları taklit edilir; oturum gerçek src/server/auth/dal.ts'le.
-// - Kapatma ve yeniden açma (updateBranch yalnız açık / kapalıyla), tür ve kasa programı (AsilPOS'tan ModPOS'a dönüşte
-//   mevcut onay), geçiş günü (kapalı dönem kuralı), silme (yalnız kaydı olmayan şube), kasa anahtarını döndürme ve silme,
+// - Kapatma ve yeniden açma (updateBranch yalnız açık / kapalıyla), tür ve kasa programı (AsilPOS'tan çıkışta mevcut
+//   onay; ModPOS seçilemez), geçiş günü (kapalı dönem kuralı), silme (yalnız kaydı olmayan şube), kasa anahtarını döndürme ve silme,
 //   eski anahtarı silme: hepsi konsol oturumuyla geçer; parola onayı (requireStepUp) konsol oturumuyla çalışır.
 // - updateBranch'te verilmeyen alanın eskisi kalır: ladmin'in ad düzenlemesi konsolda kapatılan şubeyi açmaz, kasa
 //   programını değiştirmez; öteki yönetici panelde eskisi gibi reddedilir.
@@ -153,7 +153,7 @@ describe("Yönetim konsolu: şube işlemleri veritabanında", { skip: !SERVER_UR
     await dal.startSession(await userRow(ids[k]));
   };
   const refused = (is: AsilYoneticiIsi) => ({ ok: false, error: yalnizAsilYonetici(is) });
-  const bodrum = { id: "bodrum", name: "Bodrum", kind: "fiziksel" as const, posSource: "modpos" as const, openedOn: "2026-11-01" };
+  const bodrum = { id: "bodrum", name: "Bodrum", kind: "fiziksel" as const, posSource: "asilpos" as const, openedOn: "2026-11-01" };
 
   test("kapatma ve yeniden açma konsol oturumuyla: yalnız açık / kapalı gider, öteki alanlar aynı kalır; kurallar aynen", async () => {
     await konsol();
@@ -178,7 +178,7 @@ describe("Yönetim konsolu: şube işlemleri veritabanında", { skip: !SERVER_UR
     assert.equal((await branchRow("tuzla")).active, true);
   });
 
-  test("tür ve kasa programı konsoldan: AsilPOS'tan ModPOS'a dönüşte mevcut onay; geçiş günü kapalı dönem kuralıyla", async () => {
+  test("tür ve kasa programı konsoldan: AsilPOS'tan çıkışta mevcut onay, ModPOS seçilemez; geçiş günü kapalı dönem kuralıyla", async () => {
     await konsol();
     assert.equal((await branches.updateBranch({ id: "bodrum", posSource: "asilpos" })).ok, true);
     assert.deepEqual([(await branchRow("bodrum")).kind, (await branchRow("bodrum")).posSource], ["fiziksel", "asilpos"]);
@@ -194,26 +194,27 @@ describe("Yönetim konsolu: şube işlemleri veritabanında", { skip: !SERVER_UR
     assert.ok(gun.ok && gun.data.change, JSON.stringify(gun));
     assert.equal(await switchDayOf("bodrum"), today);
 
-    // ModPOS'a dönüş: şube AsilPOS'u kullanıyor (geçiş günü var) → önce onay, onaysız hiçbir şey yazılmaz
-    const sor = await branches.updateBranch({ id: "bodrum", kind: "fiziksel", posSource: "modpos" });
+    // ModPOS yeniden seçilemez (canlı bağlantı kaldırıldı; docs/planlar/modpos-kaldirma.md)
+    assert.deepEqual(await branches.updateBranch({ id: "bodrum", kind: "fiziksel", posSource: "modpos" }), { ok: false, error: "ModPOS artık seçilemez: şubenin kasa programı AsilPOS" });
+
+    // AsilPOS'tan çıkış (online kanala): şube AsilPOS'u kullanıyor (geçiş günü var) → önce onay, onaysız hiçbir şey yazılmaz
+    assert.deepEqual(await branches.updateBranch({ id: "bodrum", kind: "online", posSource: "asilpos" }), { ok: false, error: "Online kanalın kasası olmaz; kasa kaynağını “Kasa yok” seçin" });
+    const sor = await branches.updateBranch({ id: "bodrum", kind: "online", posSource: "yok" });
     assert.ok(!sor.ok && sor.error.startsWith(POS_OFF_CONFIRM_PREFIX), JSON.stringify(sor));
     assert.equal((await branchRow("bodrum")).posSource, "asilpos");
     assert.equal(await switchDayOf("bodrum"), today);
-    assert.equal((await branches.updateBranch({ id: "bodrum", kind: "fiziksel", posSource: "modpos", confirmPosOff: true })).ok, true);
-    assert.equal((await branchRow("bodrum")).posSource, "modpos");
+    assert.equal((await branches.updateBranch({ id: "bodrum", kind: "online", posSource: "yok", confirmPosOff: true })).ok, true);
+    assert.deepEqual([(await branchRow("bodrum")).kind, (await branchRow("bodrum")).posSource], ["online", "yok"]);
     assert.equal(await switchDayOf("bodrum"), null, "onaylanınca geçiş günü silindi");
 
-    // Tür: online kanala ve geri (kasa programı birlikte); online kanalın kasası olmaz
-    assert.deepEqual(await branches.updateBranch({ id: "bodrum", kind: "online", posSource: "modpos" }), { ok: false, error: "Online kanalın kasası olmaz; kasa kaynağını “Kasa yok” seçin" });
-    assert.equal((await branches.updateBranch({ id: "bodrum", kind: "online", posSource: "yok" })).ok, true);
-    assert.deepEqual([(await branchRow("bodrum")).kind, (await branchRow("bodrum")).posSource], ["online", "yok"]);
-    assert.equal((await branches.updateBranch({ id: "bodrum", kind: "fiziksel", posSource: "modpos" })).ok, true);
-    assert.deepEqual([(await branchRow("bodrum")).kind, (await branchRow("bodrum")).posSource, (await branchRow("bodrum")).active], ["fiziksel", "modpos", true]);
+    // Geri şubeye (kasa programı birlikte)
+    assert.equal((await branches.updateBranch({ id: "bodrum", kind: "fiziksel", posSource: "asilpos" })).ok, true);
+    assert.deepEqual([(await branchRow("bodrum")).kind, (await branchRow("bodrum")).posSource, (await branchRow("bodrum")).active], ["fiziksel", "asilpos", true]);
   });
 
   test("silme konsoldan: yalnız hiç kaydı olmayan şube; Marina ve sabit kayıt silinmez; ekran aynı nedeni önceden söyler", async () => {
     await konsol();
-    assert.equal((await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "modpos", openedOn: null })).ok, true);
+    assert.equal((await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", openedOn: null })).ok, true);
     assert.equal((await islem.subeIslemVerisi("kas", db))?.silinemez, null);
     assert.equal((await branches.deleteBranch({ id: "kas" })).ok, true);
     assert.equal(await branchRow("kas"), undefined);
@@ -240,8 +241,10 @@ describe("Yönetim konsolu: şube işlemleri veritabanında", { skip: !SERVER_UR
     assert.equal(await keys.posKeyOf("bodrum", db), BODRUM_KEY);
     assert.ok(!(await lastLog()).detail?.includes(BODRUM_KEY), "anahtar günlüğe yazılmaz");
 
-    // Kasa ModPOS'a döner (AsilPOS kullanılmadı: onay sorulmaz); panelde eski anahtar kalır, yalnız silinir
-    assert.equal((await branches.updateBranch({ id: "bodrum", posSource: "modpos" })).ok, true);
+    // Kasası artık AsilPOS olmayan şube: eski kayıt gibi ModPOS (seçilemez, doğrudan yazılır; docs/planlar/modpos-kaldirma.md);
+    // panelde eski anahtar kalır, yalnız silinir
+    await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, "bodrum"));
+    (await import("../src/server/pos/tills")).forgetPosTills();
     const eski = await islem.subeIslemVerisi("bodrum", db);
     assert.deepEqual([eski?.asilpos, eski?.eskiAnahtar, eski?.gecis], [null, true, null]);
     assert.deepEqual(await branchSettings.saveAsilposSecret({ branchId: "bodrum", secret: null }, { password: PASSWORD }), { ok: true, data: { saved: false } });

@@ -17,7 +17,7 @@ import { modposThroughOf } from "./sales";
  *   ModPOS'a dönmez (sahip, 23 Kasım 2026): geçiş günü ve sonrasının föyü ya da raporu hiç gitmez.
  * - Kaynak (`kaynak`): günün kasa raporu (`kasa_raporu`); raporsuz günde kapanmış ModPOS föyü (`foy`, modposFoyInput);
  *   ikisi de yoksa yöneticinin ModPOS Patron'dan içe aktardığı gün (`ice_aktarim`, src/lib/asilpos/modpos-ice-aktarim.ts).
- *   Föy günü Ayarlar › ModPOS › Ay rakamına yedek'ten ve ay rakamının kesintisiz kısım kuralından BAĞIMSIZ gider
+ *   Föy günü ay rakamına yedekten ve ay rakamının kesintisiz kısım kuralından BAĞIMSIZ gider
  *   (CONTRACT §9: Uzaktan boş gün göstermesin); panelin kendi ay kuralı değişmez (src/server/data/cash-reports.ts
  *   tillRows). Yükleyici src/server/asilpos/modpos-gunler.ts.
  * - `ciro` ödemelerin toplamıdır (kart + nakit + yemek + online + diğer): indirimden sonra, ödenmez / ikram hariç; Z
@@ -234,7 +234,7 @@ export function modposDay(r: ModposDayInput): ModposDay | null {
 /**
  * Raporsuz günün föyden girdisi: yalnız KAPANMIŞ föy (bütün kasalar kapalı ya da kasası açılmadan yapılmış, kesinleşmiş
  * föysüz satış; src/lib/modpos/z.ts sheetZ). Açık kasalı ya da gün içinde alınmış föysüz föyün tutarları daha değişir,
- * satışsız gün yok: null. Föy indirim ve KDV dökümü vermez (`discounts`, `vat` null). Ayarlar › ModPOS › Ay rakamına
+ * satışsız gün yok: null. Föy indirim ve KDV dökümü vermez (`discounts`, `vat` null). ModPOS ay rakamına
  * yedek'e bakılmaz (CONTRACT §9)
  */
 export function modposFoyInput(sheet: ModposSheetInput): ModposDayInput | null {

@@ -11,6 +11,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **ModPOS'un canlı bağlantısı ve su fiyatı hesabı kaldırıldı** (bu PR, 29 Kasım; sahibin sözleri: "Dosyadaki her şeyi
+  aktardığında, hata yoksa, artık sistemden ModPOS ile ilgili şeyleri tamamen kaldırabilirsin ve su fiyatı hesaplamayı
+  da kaldırabilirsin"; plan ve envanter [docs/planlar/modpos-kaldirma.md](docs/planlar/modpos-kaldirma.md)): ModPOS API
+  istemcisi, sabah işinin çekim adımı, Ayarlar › ModPOS API ve Şube ayarları › ModPOS kartları, ModPOS zilleri ve
+  Bugün'ün "ModPOS API'den farklı" işareti, `npm run modpos:foy`, yeni şubede "ModPOS" seçeneği kaldırıldı. Geçmiş kalır
+  (`/api/panel/pos/modpos-gunler`, saklanan föyler, Ayarlar › ModPOS geçmişi, ay rakamına yedek okunur). Su + buz
+  maliyetsiz: Ayarlar › Su + buz kartı, litre hesabı ve "Su faturası girilmedi" uyarısı yok; SU GİDERİ sabit giderdir.
+  Birleştirme koşulu: Tuzla kasasının ModPOS dönemini ladmin'den aldığı doğrulanınca. Sonra **[Sahip]**: Vercel'den
+  `MODPOS_API_KEY`, `MODPOS_API_KEY_*`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL`, `MODPOS_SUBELER` silinsin. **Aşama 3**
+  (tablo / satır silme) yedekten sonra, sahibin ayrı onayıyla.
 - **KALANLAR.md gerçek durumla yeniden sıralandı** (bu PR, 30 Kasım 00:14; sahibin sözü: "geriye gerçekten kalanları
   kontrol et, göreve koyup sıraya koy"): §4 sabah doğrulaması → açık PR'lar → ana iş (§11.2 sırası) → öteki kalanlar →
   ModPOS tablo silme; kurallara eşik %95, otomatik devam, başka oturumlarla çakışma, makine yükü ve iz denetimi.

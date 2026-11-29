@@ -31,7 +31,7 @@ export const INGREDIENT_CSV_HEADER = [
   "Not",
 ];
 
-/** Malzeme satırı. Su + buzun paket fiyatı ve içeriği yok (litre maliyeti su faturasından) */
+/** Malzeme satırı. Su + buzun paket fiyatı ve içeriği yok (maliyetsiz) */
 export function ingredientCsvLine(r: IngredientCsvRow): string[] {
   const water = r.priceSource === "water";
   return [
@@ -44,7 +44,7 @@ export function ingredientCsvLine(r: IngredientCsvRow): string[] {
     r.unit,
     csvNumber(r.unitCost, 4),
     csvPercent(r.vatRate, 2),
-    water ? "Su faturası" : "Fatura / elle",
+    water ? "Maliyetsiz" : "Fatura / elle",
     csvNumber(activeUses(r), 0),
     csvNumber(r.monthUsage, 2),
     r.isEstimate ? "Evet" : "",

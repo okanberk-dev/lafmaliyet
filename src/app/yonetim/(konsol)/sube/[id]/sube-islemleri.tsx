@@ -15,7 +15,7 @@ import {
   BRANCH_KIND_LABEL,
   BRANCH_KINDS,
   BRANCH_POS_SOURCE_LABEL,
-  BRANCH_POS_SOURCES,
+  posSourceOptions,
   branchChangeError,
   FIXED_BRANCH_IDS,
   type BranchKind,
@@ -30,8 +30,8 @@ import { deleteBranch, updateBranch } from "@/server/actions/branches";
  * Yönetim konsolu › Şubeler ve kasalar › şube (docs/SUBE.md › Şube işlemleri): açık / kapalı durumu, tür ve kasa
  * programı, silme. Var olan sunucu eylemleri (updateBranch yalnız bu alanlarla, deleteBranch); kurallar saf dosyadan
  * (branchChangeError) okunur, ekran sunucuyla aynı şeyi önceden söyler, sunucu yine denetler. Her yıkıcı işlem onay
- * penceresiyle; canlı şubede (son günlerde kasadan gün sonu geldi) pencerede kırmızı uyarı. AsilPOS'tan ModPOS'a dönüşün
- * onayı sunucudan (posOffConfirmText), ladmin'dekiyle aynı.
+ * penceresiyle; canlı şubede (son günlerde kasadan gün sonu geldi) pencerede kırmızı uyarı. AsilPOS'tan çıkışın onayı
+ * sunucudan (posOffConfirmText), ladmin'dekiyle aynı. ModPOS yeniden seçilemez (posSourceOptions; kayıtlı eski değer görünür).
  */
 
 /** Canlı şubenin pencere uyarısı (başlık canliBaslik, sunucu sayfasında hesaplanır) */
@@ -96,8 +96,7 @@ export function DurumKarti({ branch, rows, canli }: { branch: BranchRow; rows: B
 /** Kasa programının değişince ne olacağı (onay penceresinde) */
 function programEtkisi(from: BranchPosSource, to: BranchPosSource): string | null {
   if (from === to) return null;
-  if (to === "asilpos") return "Bu şubenin ModPOS föyü artık çekilmez. AsilPOS'un gün sonları geçiş günü seçilince sayılır; o güne dek deneme sayılır.";
-  if (to === "modpos") return "ModPOS föyü yeniden çekilir; AsilPOS'un gün sonları hiçbir hesaba girmez. Şubenin AsilPOS günleri ya da geçiş günü varsa ayrıca onay istenir.";
+  if (to === "asilpos") return "AsilPOS'un gün sonları geçiş günü seçilince sayılır; o güne dek deneme sayılır.";
   return "Online kanalın kasası olmaz: gün sonu gelmez.";
 }
 
@@ -106,7 +105,7 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
   // Sayfa kartı şubenin tür ve kasa programıyla anahtarlar (key): kayıttan sonra sunucunun yeni değeriyle yeniden kurulur
   const [t, setT] = useState<{ kind: BranchKind; posSource: BranchPosSource }>({ kind: branch.kind, posSource: branch.posSource });
   const [soru, setSoru] = useState(false);
-  /** Sunucunun sorduğu AsilPOS'tan ModPOS'a dönüş onayı (posOffConfirmText) */
+  /** Sunucunun sorduğu AsilPOS'tan çıkış onayı (posOffConfirmText) */
   const [posOff, setPosOff] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
   const sabit = FIXED_BRANCH_IDS.includes(branch.id);
@@ -115,14 +114,14 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
 
   /** Tür değişince kasa programı kendiliğinden uyar: online kanalın kasası olmaz (ladmin'in penceresiyle aynı) */
   function turDegis(kind: BranchKind) {
-    setT((o) => ({ kind, posSource: kind === "online" ? "yok" : o.posSource === "yok" ? "modpos" : o.posSource }));
+    setT((o) => ({ kind, posSource: kind === "online" ? "yok" : o.posSource === "yok" ? "asilpos" : o.posSource }));
   }
 
   function kaydet(confirmPosOff = false) {
     basla(async () => {
       const r = await updateBranch({ id: branch.id, kind: t.kind, posSource: t.posSource, ...(confirmPosOff ? { confirmPosOff } : {}) });
       if (!r.ok) {
-        // Kasası AsilPOS olan şube ModPOS'a dönüyor ve AsilPOS'u kullanıyor: geçiş günü silinecek, sunucu onay ister
+        // Kasası AsilPOS olan şube AsilPOS'tan çıkıyor ve AsilPOS'u kullanıyor: geçiş günü silinecek, sunucu onay ister
         if (!confirmPosOff && r.error.startsWith(POS_OFF_CONFIRM_PREFIX)) {
           setSoru(false);
           return void setPosOff(r.error.slice(POS_OFF_CONFIRM_PREFIX.length).trim());
@@ -152,7 +151,7 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
           </Field>
           <Field label="Kasa programı" htmlFor="ks-kasa" error={hata}>
             <Select id="ks-kasa" value={t.posSource} disabled={t.kind === "online" || bekliyor} onChange={(e) => setT((o) => ({ ...o, posSource: e.target.value as BranchPosSource }))}>
-              {BRANCH_POS_SOURCES.map((p) => (
+              {posSourceOptions(branch.posSource).map((p) => (
                 <option key={p} value={p}>
                   {BRANCH_POS_SOURCE_LABEL[p]}
                 </option>
@@ -194,8 +193,8 @@ export function KasaProgramiKarti({ branch, rows, canli }: { branch: BranchRow; 
         onClose={() => setPosOff(null)}
         onConfirm={() => kaydet(true)}
         pending={bekliyor}
-        confirmLabel="ModPOS'a dön"
-        title="Kasa ModPOS'a dönsün mü?"
+        confirmLabel="AsilPOS'tan çık"
+        title="Kasa AsilPOS'tan çıksın mı?"
         description={posOff ?? ""}
       />
     </Card>

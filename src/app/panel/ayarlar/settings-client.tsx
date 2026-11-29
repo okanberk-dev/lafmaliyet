@@ -7,7 +7,6 @@ import {
   Bell,
   ClipboardList,
   Coffee,
-  Droplets,
   ExternalLink,
   FileText,
   History,
@@ -36,30 +35,27 @@ import { tryAction } from "@/components/ui/action-error";
 import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
-import { CardContent, Well } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { clearQuery, FilterBar, fold, matches, SearchField, useQueryState, useQueryText } from "@/components/ui/filters";
 import { FloatingBar } from "@/components/ui/floating-bar";
 import { Field, Input, NumberInput, Select } from "@/components/ui/form";
 import { type PastelTone } from "@/components/ui/icon-tile";
 import { EmptyState, InfoTip } from "@/components/ui/misc";
-import { Notice, NoticeLink } from "@/components/ui/notice";
+import { Notice } from "@/components/ui/notice";
 import { Pagination, usePaged } from "@/components/ui/pagination";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import type { WaterCost } from "@/lib/calc/engine";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
-import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings } from "@/lib/calc/types";
 import { monthLabel, num, pct, tl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategories } from "@/server/actions/products";
 import { saveSettings } from "@/server/actions/settings";
 
-import { ALL_FIELDS, isClean, MEASURE_FIELDS, parseField, PERSONNEL_FIELDS, problemOf, RATE_FIELDS, shown, textsOf, toText, waterText, type FieldDef, type NumericKey } from "./fields";
+import { ALL_FIELDS, isClean, MEASURE_FIELDS, parseField, PERSONNEL_FIELDS, problemOf, RATE_FIELDS, shown, textsOf, toText, type FieldDef, type NumericKey } from "./fields";
 import { changed, impactModel, settingsImpact, type Change, type ImpactData, type SettingsImpact } from "./impact";
 import { revealSettingsField, SectionCard } from "./section-card";
-import { categoriesSummary, logSummary, mealCardSummary, measuresSummary, ratesSummary, waterSummary } from "./summaries";
-import { waterSource } from "./water-text";
+import { categoriesSummary, logSummary, mealCardSummary, measuresSummary, ratesSummary } from "./summaries";
 
 /** Alanın bulunduğu bölüm (telefonda kapalı bölümdeki hatalı alana gitmek için) */
 const sectionOf = (key: NumericKey) => (RATE_FIELDS.some((f) => f.key === key) ? "oranlar" : PERSONNEL_FIELDS.some((f) => f.key === key) ? "personel" : "olculer");
@@ -83,11 +79,10 @@ const bareUrl = (u: string) => u.replace(/^https?:\/\//, "");
  * müşterinin tam menüsü (laffogato.net/menu: alerjenler, fiyat listesinin tarihi); panelin menüsü yayında değilken
  * laffogato.net'inkine yönlenir.
  */
-export function SettingsForm({ settings, water, data, menuUrls }: { settings: Settings; water: WaterCost; data: ImpactData; menuUrls: { panel: string; site: string } }) {
+export function SettingsForm({ settings, data, menuUrls }: { settings: Settings; data: ImpactData; menuUrls: { panel: string; site: string } }) {
   const [vals, setVals] = useState<Record<NumericKey, string>>(() => textsOf(settings));
   const [fireEx, setFireEx] = useState(settings.fireExcludesPackaging);
   const [publicMenu, setPublicMenu] = useState(settings.publicMenu);
-  const [waterOv, setWaterOv] = useState(waterText(settings.suBirimLTOverride));
   const [busy, setBusy] = useState(false);
   const [details, setDetails] = useState(false);
   // Kayıt, geri alma ya da başka bir sekmedeki değişiklikten sonra sunucudan yeni ayarlar gelir: el değmemiş alanlar
@@ -105,17 +100,13 @@ export function SettingsForm({ settings, water, data, menuUrls }: { settings: Se
     });
     if (fireEx === old.fireExcludesPackaging) setFireEx(settings.fireExcludesPackaging);
     if (publicMenu === old.publicMenu) setPublicMenu(settings.publicMenu);
-    if (isClean(waterOv, waterText(old.suBirimLTOverride), old.suBirimLTOverride)) setWaterOv(waterText(settings.suBirimLTOverride));
   }
 
   const base = textsOf(settings);
   const changedFields = ALL_FIELDS.filter((f) => !isClean(vals[f.key], base[f.key], Number(settings[f.key]), f.kind));
-  const waterChanged = !isClean(waterOv, waterText(settings.suBirimLTOverride), settings.suBirimLTOverride);
-  const dirty = changedFields.length > 0 || fireEx !== settings.fireExcludesPackaging || publicMenu !== settings.publicMenu || waterChanged;
+  const dirty = changedFields.length > 0 || fireEx !== settings.fireExcludesPackaging || publicMenu !== settings.publicMenu;
   // Okunamayan ya da sınır dışı alan anında işaretlensin (kaydetmeyi beklemeden)
   const problem = (f: FieldDef) => problemOf(f, vals[f.key]);
-  const waterValue = waterOv.trim() === "" ? null : parseNumberTR(waterOv);
-  const waterInvalid = waterOv.trim() !== "" && (waterValue === null || waterValue < 0);
 
   // Önizleme: kaydedilmemiş (geçerli) değerlerle hesaplama motoru tarayıcıda yeniden çalışır
   const draft: Settings = { ...settings, fireExcludesPackaging: fireEx };
@@ -123,7 +114,6 @@ export function SettingsForm({ settings, water, data, menuUrls }: { settings: Se
     const v = parseField(vals[f.key], f.kind);
     if (v !== null && !problem(f)) draft[f.key] = v;
   }
-  if (waterChanged && !waterInvalid) draft.suBirimLTOverride = waterValue;
   const draftKey = JSON.stringify(draft);
   const deferredKey = useDeferredValue(draftKey);
   const baseModel = useMemo(() => impactModel(data), [data]);
@@ -133,13 +123,12 @@ export function SettingsForm({ settings, water, data, menuUrls }: { settings: Se
     if (calcKeys(next) === calcKeys(data.settings)) return null;
     return settingsImpact(baseModel, impactModel(data, next));
   }, [deferredKey, baseModel, data]);
-  const invalidCount = changedFields.filter((f) => problem(f)).length + (waterChanged && waterInvalid ? 1 : 0);
+  const invalidCount = changedFields.filter((f) => problem(f)).length;
 
   function reset() {
     setVals(textsOf(settings));
     setFireEx(settings.fireExcludesPackaging);
     setPublicMenu(settings.publicMenu);
-    setWaterOv(waterText(settings.suBirimLTOverride));
     setDetails(false);
   }
 
@@ -158,14 +147,6 @@ export function SettingsForm({ settings, water, data, menuUrls }: { settings: Se
     }
     if (fireEx !== settings.fireExcludesPackaging) out.fireExcludesPackaging = fireEx;
     if (publicMenu !== settings.publicMenu) out.publicMenu = publicMenu;
-    if (waterChanged) {
-      // Boş = otomatik; yazılmış ama okunamayan değer sessizce "otomatik"e dönmesin
-      if (waterInvalid) {
-        revealSettingsField("su", "s-water");
-        return void toast.error("Elle birim maliyet: geçerli bir sayı girin ya da boş bırakın");
-      }
-      out.suBirimLTOverride = waterValue;
-    }
     // Geri al için kayıtlı (yuvarlanmamış) önceki değerler
     const previous: Out = {};
     for (const k of Object.keys(out) as FormKey[]) previous[k] = settings[k];
@@ -299,101 +280,48 @@ export function SettingsForm({ settings, water, data, menuUrls }: { settings: Se
         <CardContent className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{PERSONNEL_FIELDS.map(field)}</CardContent>
       </SectionCard>
 
-      <div className="grid gap-4 @3xl:grid-cols-2">
-        <SectionCard
-          id="su"
-          icon={<Droplets />}
-          title="Su + buz birim maliyeti"
-          description="Reçetelerdeki su ve buzun litre maliyeti."
-          summary={waterSummary(water)}
-          summaryTone={water.reason === "no-bill" ? "warn" : undefined}
-          dirty={waterChanged}
-        >
-          <CardContent className="space-y-4">
-            <Well className="ring-1 ring-line">
-              <p className="flex items-center gap-1.5 text-[13px] text-ink-mute">
-                Şu an
-                <InfoTip text="Gelir-gider tablosunda SU GİDERİ girilmiş ve ürün satış listesi olan en son ayın faturası ÷ o ay reçetelere göre harcanan su + buz litresi. Yeni ayın faturası ve satış listesi girilince o aya geçer." />
-              </p>
-              <p className="mt-0.5 text-2xl font-semibold tracking-tight text-ink tabular">
-                {tl(water.perLiter, 4)}
-                <span className="ml-0.5 text-sm font-medium text-ink-mute">/L</span>
-              </p>
-              {water.reason === "no-bill" ? null : <p className={cn("mt-1 text-xs", water.reason === "no-usage" ? "text-warn" : "text-ink-mute")}>{waterSource(water)}</p>}
-            </Well>
-            {water.reason === "no-bill" ? (
-              <Notice
-                tone="warn"
-                size="sm"
-                risk="para"
-                title="Su faturası girilmedi: su ve buz maliyetsiz"
-                action={<NoticeLink href="/panel/gelir-gider?ara=su+gideri">Gelir-gider&apos;de gir</NoticeLink>}
-              >
-                {waterSource(water)}.
-              </Notice>
-            ) : null}
-            <Field
-              label="Elle birim maliyet (₺/L)"
-              hint={waterChanged && !waterInvalid ? <span className="text-warn">{waterValue === null ? "Kaydedince faturadan otomatik hesaplanır" : `Yeni: ${tl(waterValue, 4)} /L`}</span> : "Boş bırakırsanız su faturasından otomatik hesaplanır"}
-              error={waterInvalid ? "Bir sayı girin ya da boş bırakın" : undefined}
-              htmlFor="s-water"
-            >
-              <NumberInput
-                id="s-water"
-                value={waterOv}
-                onChange={(e) => setWaterOv(e.target.value)}
-                placeholder="otomatik"
-                aria-invalid={waterInvalid || undefined}
-                data-warn={(waterChanged && !waterInvalid) || undefined}
-                className="cell-input"
-              />
-            </Field>
-          </CardContent>
-        </SectionCard>
-
-        <SectionCard
-          id="qr-menu"
-          icon={<QrCode />}
-          title="QR menü"
-          description={bareUrl(menuUrls.panel)}
-          summary={settings.publicMenu ? `Yayında · ${bareUrl(menuUrls.panel)}` : `Yayında değil · ${bareUrl(menuUrls.site)} açılır`}
-          dirty={publicMenu !== settings.publicMenu}
-          meta={
-            <Badge dot tone={settings.publicMenu ? "green" : "gray"}>
-              {settings.publicMenu ? "Yayında" : "Yayında değil"}
-            </Badge>
-          }
-          actionsClassName="max-sm:w-full"
-          actions={
-            <ButtonLink href="/menu?onizleme=1" variant="secondary" target="_blank" prefetch={false} className="max-sm:w-full">
-              <ExternalLink size={16} /> Önizle
-            </ButtonLink>
-          }
-        >
-          <CardContent className="space-y-4">
-            <p className="text-[13px] leading-5 text-ink-mute">
-              Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla
-              ürün bazında gizleyebilirsiniz.
-            </p>
-            <p className="text-[13px] leading-5 text-ink-mute">
-              Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle){" "}
-              <a href={menuUrls.site} target="_blank" rel="noopener noreferrer" className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">
-                {bareUrl(menuUrls.site)}
-              </a>
-              &apos;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir.
-            </p>
-            <ToggleRow
-              title="Menüyü yayınla"
-              description={publicMenu ? "Kaydedince menü herkese açık olur." : "Kaydedince menü sayfası kapanır."}
-              label="Menüyü yayınla"
-              onText="Yayında"
-              offText="Yayında değil"
-              checked={publicMenu}
-              onChange={setPublicMenu}
-            />
-          </CardContent>
-        </SectionCard>
-      </div>
+      <SectionCard
+        id="qr-menu"
+        icon={<QrCode />}
+        title="QR menü"
+        description={bareUrl(menuUrls.panel)}
+        summary={settings.publicMenu ? `Yayında · ${bareUrl(menuUrls.panel)}` : `Yayında değil · ${bareUrl(menuUrls.site)} açılır`}
+        dirty={publicMenu !== settings.publicMenu}
+        meta={
+          <Badge dot tone={settings.publicMenu ? "green" : "gray"}>
+            {settings.publicMenu ? "Yayında" : "Yayında değil"}
+          </Badge>
+        }
+        actionsClassName="max-sm:w-full"
+        actions={
+          <ButtonLink href="/menu?onizleme=1" variant="secondary" target="_blank" prefetch={false} className="max-sm:w-full">
+            <ExternalLink size={16} /> Önizle
+          </ButtonLink>
+        }
+      >
+        <CardContent className="space-y-4">
+          <p className="text-[13px] leading-5 text-ink-mute">
+            Ürün adları, boyları ve satış fiyatları herkese açık bir menü sayfasında yayınlanır. Maliyet ve kâr bilgisi asla gösterilmez. Ürün kartındaki &quot;QR menüde görünür / gizli&quot; anahtarıyla
+            ürün bazında gizleyebilirsiniz.
+          </p>
+          <p className="text-[13px] leading-5 text-ink-mute">
+            Müşterinin tam menüsü (alerjenler ve fiyat listesinin tarihiyle){" "}
+            <a href={menuUrls.site} target="_blank" rel="noopener noreferrer" className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">
+              {bareUrl(menuUrls.site)}
+            </a>
+            &apos;dedir; yeni QR basılacaksa oraya verin. Bu sayfa yayında değilken müşteriyi oraya yönlendirir, yayındayken de alerjen bilgisi için oraya bağlantı verir.
+          </p>
+          <ToggleRow
+            title="Menüyü yayınla"
+            description={publicMenu ? "Kaydedince menü herkese açık olur." : "Kaydedince menü sayfası kapanır."}
+            label="Menüyü yayınla"
+            onText="Yayında"
+            offText="Yayında değil"
+            checked={publicMenu}
+            onChange={setPublicMenu}
+          />
+        </CardContent>
+      </SectionCard>
 
       <FloatingBar open={dirty} className="max-w-3xl gap-y-2">
         {impact && details ? <ImpactDetails impact={impact} invalidCount={invalidCount} /> : null}
@@ -502,7 +430,6 @@ function ImpactDetails({ impact: i, invalidCount }: { impact: SettingsImpact; in
     });
   if (changed(i.fixedStandard, 0.5))
     rows.push({ label: "Aylık standart sabit gider", tip: "Günlük tanımlı giderler açık gün sayısıyla çarpılır.", value: <Delta c={i.fixedStandard} format={(v) => tl(v)} /> });
-  if (changed(i.waterPerLiter)) rows.push({ label: "Su + buz ₺/L", value: <Delta c={i.waterPerLiter} format={(v) => tl(v, 4)} /> });
 
   return (
     <div className="max-h-[45dvh] w-full min-w-0 basis-full overflow-x-hidden overflow-y-auto overscroll-contain border-b border-line pr-2 pb-3 scroll-thin" role="region" aria-label="Değişikliğin etkisi">

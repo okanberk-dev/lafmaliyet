@@ -46,7 +46,7 @@ export function holdsElsewhereText(n: number): string | null {
 export type PriceStep = "same" | "apply" | "hold";
 
 /**
- * Yeni birim fiyatın akıbeti. before: hammaddenin şimdiki birim fiyatı; exempt: su/buz (fiyatı su faturasından,
+ * Yeni birim fiyatın akıbeti. before: hammaddenin şimdiki birim fiyatı; exempt: su/buz (maliyetsiz,
  * model paket fiyatına bakmaz). Tam ±%40 uygulanır; yalnız daha büyük fark onaya düşer.
  *
  * İlk fiyat (şimdiki fiyat yok, 0: personelin sayımdan fiyatsız eklediği kalem): karşılaştırılacak fiyat olmadığı için

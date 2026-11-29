@@ -94,7 +94,7 @@ export interface SupplierPricesResponse extends SupplierPricesResult {
     unit: string;
     per: string;
     scale: number;
-    /** Reçetenin kullandığı birim fiyat (₺ / hammadde birimi); su ve buzda (su faturasından) null */
+    /** Reçetenin kullandığı birim fiyat (₺ / hammadde birimi); su ve buzda (maliyetsiz) null */
     current: number | null;
   };
   /** Hammaddeye bağlı Paraşüt ürünü sayısı ("Fiyatı güncelle" kapalı olanlar dahil) */

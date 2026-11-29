@@ -18,7 +18,7 @@ const isSection = (id: string): id is SettingsSectionId => ALL_IDS.includes(id);
  * kayma sürerken ara bölümler vurguyu oynatmasın diye izleme kısa süre bekletilir.
  *
  * Parça (fragment) döndürür: geniş ekranda ızgaranın ilk sütunu `aside`, şerit o boyutta gizlidir. `hide`: bu kurulumda
- * çizilmeyen bölümler (ör. hiçbir şubenin kasası ModPOS değilken ModPOS API; src/lib/pos-cards.ts modposCardView).
+ * çizilmeyen bölümler.
  */
 export function SettingsNav({ hide = [] }: { hide?: readonly SettingsSectionId[] }) {
   const reduce = useCalmMotion();

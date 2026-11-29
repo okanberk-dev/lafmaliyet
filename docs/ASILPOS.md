@@ -677,6 +677,11 @@ Aynı anahtar ve imza (gövdesiz GET); yanıt `Cache-Control: no-store`:
 
 ### ModPOS dönemi: `GET /api/panel/pos/modpos-gunler`
 
+> **ModPOS'un kaldırılması (29 Kasım 2026).** İki şube de AsilPOS'ta; ModPOS'la canlı bağlantı (föy çekimi, Ayarlar ›
+> ModPOS API, ModPOS zilleri) kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)). Bu uç, okuduğu
+> veri (kasa raporları, saklanan föyler, içe aktarılan günler, Satışlar'ın ModPOS listesi) ve yanıt biçimi **aynen kalır**:
+> kasanın Raporlar'ındaki ModPOS dönemi buna bağlı. Kasa tarafında değişiklik gerekmez.
+
 **Neden (sahibin 23 Kasım 2026 bildirimi):** AsilPOS Uzaktan › Raporlar › "Geçen hafta" (16–22 Kasım) yalnız 22
 Kasım'ı gösteriyordu; Marina'nın 16–21 Kasım ModPOS günleri hiç yoktu. O günler panelde (kasa raporları, föy, Satışlar'a
 yüklenen ModPOS listesi) duruyor. Kasa bu uçtan şubesinin ModPOS dönemini çeker, kendi Raporlar'ında "ModPOS" etiketiyle
@@ -1243,9 +1248,9 @@ Tek kasanın gününe bakan her yer geçiş gününü kasanın kendi şubesinden
 
 | Yer | Tuzla'da (ModPOS) |
 |---|---|
-| Sabah işi ve Ayarlar › ModPOS kartı (`sync.ts`, `status.ts`) | Föy geçiş gününden sonra da çekilir, eksik gün sayılır |
+| Sabah işi ve Ayarlar › ModPOS kartı | 29 Kasım 2026'dan beri yok: föy çekimi kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)) |
 | Kasa raporu, geç rapor, fotoğraf kaldırma (`loadKasaAsilpos`, `kasaEvidence`, `loadKasaAsilposDays`) | ModPOS'a göre: AsilPOS bandı yok, kanıt ModPOS Z fotoğrafı |
-| Föy ↔ rapor (`loadKasaModpos`, `loadKasaModposDays`, `modposMismatches`: Kasa, zil, Bugün, sabah e-postası) | Karşılaştırılmaya devam eder |
+| Föy ↔ rapor (`loadKasaModpos`, `loadKasaModposDays`: Kasa) | Saklanan föyü olan eski günde karşılaştırılır; zil, Bugün ve sabah e-postasındaki ModPOS satırları 29 Kasım 2026'da kaldırıldı |
 | Ay rakamına föy yedeği (`modposTillRows`) | Föyü geçiş gününden sonra da girer (Marina'nınki girmez) |
 | Zayi & ikram (`loadDayAsilposIkram`, zayi eylemleri, Onaylar'daki zayi kartı) | Ürün ikramı panele girilir ve sayılır |
 | Kasadaki fiyatlar (`loadTillScope`, kasanın şubesine göre) | ModPOS listesi, personel işaretler |

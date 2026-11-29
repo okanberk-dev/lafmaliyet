@@ -127,11 +127,7 @@ online satış ModPOS satışını şişirmez):
 - Bağlı olmayan satır varsa zilde uyarı: "N online satış satırı panel ürününe bağlı değil".
 - Ay çekilmediyse kart bunu söyler ve Gelir-gider'e (Siteden yenile) götürür; o ayın beklenen kullanımı yalnız
   ModPOS'tandır.
-- **Su + buz litre maliyeti** de online siparişleri sayar (denetim E-57): SU GİDERİ ÷ (satış listesine göre + aynı
-  ayın online siparişlerine göre harcanan su ve buz). Ay yine satış listesiyle seçilir (listesi yüklenmemiş ayın
-  faturası yalnız online litreye bölünmez); Hammaddeler'deki su kartının dökümü iki kaynağı ayrı yazar. Tek şube
-  seçiliyken de litre işletme genelidir: bütün şubelerin satış listesi ve online siparişler (docs/SUBE.md › Şube
-  görünümünde maliyet; denetim 21 Kasım #4).
+- **Su + buz litre maliyeti** online siparişleri de sayardı (denetim E-57) (29 Kasım 2026'da kaldırıldı: su ve buz maliyetsiz, SU GİDERİ sabit gider; [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)).
 - **Seçenekler** (v1'e eklenen, isteğe bağlı satır alanları; eski site göndermez): `extraShots` (satırdaki toplam
   ekstra shot, adet dahil), `syrups` ve `milks` (seçeneğin kimliğine göre adet; `normal` süt sayılmaz). Kasada bunlar
   ayrı satır olarak çalınır ("Extra Shot", "Syrup", "Alternatif Süt"): panel online seçenekleri de aynı ürünlere

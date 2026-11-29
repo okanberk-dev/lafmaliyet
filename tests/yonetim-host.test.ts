@@ -272,7 +272,7 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
   for (const [f, ad] of [["src/app/panel/subeler/[id]/page.tsx", "AsilposBranchCard"]] as const) {
     assert.match(read(f), new RegExp(`import \\{[^}]*${ad}[^}]*\\} from "@/components/sube-islemleri/`), `${f} ortak bileşeni kullanır`);
   }
-  assert.doesNotMatch(read("src/app/panel/subeler/[id]/pos-card.tsx"), /export function AsilposBranchCard/, "kopya yok");
+  assert.ok(!existsSync(join(process.cwd(), "src/app/panel/subeler/[id]/pos-card.tsx")), "kopya yok (ModPOS kartıyla birlikte dosya kaldırıldı)");
   assert.doesNotMatch(read("src/app/panel/ayarlar/asilpos-client.tsx"), /export function AsilposSwitchDayForm/, "kopya yok");
   // Canlı şubede sayfanın başında ve pencerelerde uyarı
   assert.match(sayfa, /const canli = v\.canli \? canliBaslik\(branch\.name\) : null;/);

@@ -117,10 +117,25 @@ export function posRateError(rate: number): string | null {
   return null;
 }
 
-/** Tip ile kasa kaynağı birbirine uymalı: online kanalın kasası olmaz, fiziksel şube kasasız kalmaz */
-export function branchSourceError(kind: BranchKind, posSource: BranchPosSource): string | null {
+/**
+ * Yeniden seçilebilen kasa kaynakları: ModPOS'la canlı bağlantı 29 Kasım 2026'da kaldırıldı (docs/planlar/modpos-kaldirma.md).
+ * Kayıtlı `modpos` değeri okunur ve gösterilir, yeni şubede ya da değişiklikte seçilemez
+ */
+export const SELECTABLE_POS_SOURCES: readonly BranchPosSource[] = ["asilpos", "yok"];
+
+/** Kasa programı seçicisinin seçenekleri: seçilebilenler ve (kayıtlıysa) şubenin bugünkü eski değeri */
+export function posSourceOptions(current?: BranchPosSource | null): BranchPosSource[] {
+  return current && !SELECTABLE_POS_SOURCES.includes(current) ? [current, ...SELECTABLE_POS_SOURCES] : [...SELECTABLE_POS_SOURCES];
+}
+
+/**
+ * Tip ile kasa kaynağı birbirine uymalı: online kanalın kasası olmaz, fiziksel şube kasasız kalmaz. ModPOS yalnız
+ * şubenin zaten kayıtlı değeriyse kalır (`current`), yeniden seçilemez
+ */
+export function branchSourceError(kind: BranchKind, posSource: BranchPosSource, current?: BranchPosSource | null): string | null {
   if (kind === "online" && posSource !== "yok") return "Online kanalın kasası olmaz; kasa kaynağını “Kasa yok” seçin";
-  if (kind === "fiziksel" && posSource === "yok") return "Şubenin kasa kaynağını seçin (ModPOS ya da AsilPOS)";
+  if (kind === "fiziksel" && posSource === "yok") return "Şubenin kasa kaynağını seçin (AsilPOS)";
+  if (posSource === "modpos" && current !== "modpos") return "ModPOS artık seçilemez: şubenin kasa programı AsilPOS";
   return null;
 }
 
@@ -136,7 +151,7 @@ export function branchChangeError(
   const sabit = FIXED_BRANCH_IDS.includes(current.id);
   if (sabit && next.kind !== current.kind) return `${current.name} kaydının türü değiştirilemez`;
   if (sabit && !next.active) return `${current.name} kapatılamaz: panelin ciroyu bölmesi buna bağlı`;
-  const uyumsuz = branchSourceError(next.kind, next.posSource);
+  const uyumsuz = branchSourceError(next.kind, next.posSource, current.posSource);
   if (uyumsuz) return uyumsuz;
   if (!next.active && current.active && next.kind === "fiziksel") {
     const kalan = others.filter((b) => b.kind === "fiziksel" && b.active);

@@ -265,37 +265,28 @@ test("kasa bütünlüğü (cashFlags): açılış önceki raporun devriyle (dün
   assert.deepEqual(flags([...reports].reverse(), off, revisions), expected);
 });
 
-test("kasa bütünlüğü (cashFlags): ModPOS API'den farklı günler önceden hesaplanır, işaret en sonda; verilmezse yok", () => {
+test("kasa bütünlüğü (cashFlags): ModPOS API'den farklı işareti yok (canlı bağlantı kaldırıldı)", () => {
   const Y = "2026-10-21";
-  const T = "2026-10-22";
   const before = { date: "2026-10-20", amount: 500 };
-  // Föyünden farklı günler (src/lib/modpos/zil.ts modposMismatchDates) verilir; rapor olmayan gün işaret almaz
-  const flags = (reports: CashFlagReport[], modpos?: ReadonlySet<string>) => Object.fromEntries(cashFlags(reports, before, [], 1, modpos));
-  assert.deepEqual(flags([fullReport(1, Y)], new Set([Y, "2026-10-19"])), { [Y]: [CASH_FLAGS.modpos] });
-  assert.deepEqual(flags([fullReport(2, T), fullReport(1, Y)], new Set([T])), { [T]: [CASH_FLAGS.modpos], [Y]: [] });
-  // Açılış da tutmuyorsa önce açılış (rozet ilk işareti yazar)
-  assert.deepEqual(flags([fullReport(2, T, { openingCash: 450 }), fullReport(1, Y)], new Set([T])), { [T]: [CASH_FLAGS.carry, CASH_FLAGS.modpos], [Y]: [] });
-  // Eski çağrı (föy okunamadı, küme boş ya da hiç verilmedi): işaret yok
-  assert.deepEqual(flags([fullReport(1, Y)]), { [Y]: [] });
-  assert.deepEqual(flags([fullReport(1, Y)], new Set()), { [Y]: [] });
-  assert.equal(CASH_FLAGS.modpos, "ModPOS API'den farklı");
+  assert.deepEqual(Object.fromEntries(cashFlags([fullReport(1, Y)], before, [], 1)), { [Y]: [] });
+  assert.deepEqual(Object.keys(CASH_FLAGS), ["carry", "late"]);
 });
 
-test("kasa bütünlüğü (yönetici): ModPOS API'den farklı dünkü rapor 'sorun var'; kasa tutuyorsa rozet işareti söyler, Rapora bak", () => {
+test("kasa bütünlüğü (yönetici): işaretli dünkü rapor 'sorun var'; kasa tutuyorsa rozet işareti söyler, Rapora bak", () => {
   const facts = (o: Partial<CashLite>) => admin(EVENING, { cash: { today: null, yesterday: report("2026-10-21", o), firstDate: "2026-10-01" } });
-  const row = byKey(dayTasks(facts({ flags: [CASH_FLAGS.modpos] })))["kasa-dun"];
+  const row = byKey(dayTasks(facts({ flags: [CASH_FLAGS.late] })))["kasa-dun"];
   assert.equal(row.status, "warn");
-  assert.equal(row.badge, "ModPOS API'den farklı");
-  assert.match(row.detail, / · Kasa tutuyor · ModPOS API'den farklı$/);
+  assert.equal(row.badge, "Ertesi gün düzeltildi");
+  assert.match(row.detail, / · Kasa tutuyor · Ertesi gün düzeltildi$/);
   assert.equal(row.href, "/panel/kasa?gun=2026-10-21");
   assert.equal(row.action, "Rapora bak");
   // Kasa eksikse rozet farkı söyler, işaret açıklamada
-  const short = byKey(dayTasks(facts({ cashDiff: -120, flags: [CASH_FLAGS.modpos] })))["kasa-dun"];
+  const short = byKey(dayTasks(facts({ cashDiff: -120, flags: [CASH_FLAGS.late] })))["kasa-dun"];
   assert.equal(short.status, "warn");
   assert.match(short.badge!, /^120\s₺ eksik$/);
-  assert.match(short.detail, / · ModPOS API'den farklı$/);
+  assert.match(short.detail, / · Ertesi gün düzeltildi$/);
   // Personelin olgusunda işaret hiç olmaz; olsa da personelin dünkü satırı yalnız rapor yokken çıkar
-  assert.equal(byKey(dayTasks(staff(EVENING, { cash: { today: null, yesterday: report("2026-10-21", { flags: [CASH_FLAGS.modpos] }), firstDate: "2026-10-01" } })))["kasa-dun"], undefined);
+  assert.equal(byKey(dayTasks(staff(EVENING, { cash: { today: null, yesterday: report("2026-10-21", { flags: [CASH_FLAGS.late] }), firstDate: "2026-10-01" } })))["kasa-dun"], undefined);
 });
 
 test("AsilPOS günü: yöneticiye 'personel girer' değil 'AsilPOS gün sonu gelince yazılır'; sayımsız gün 'Sayım yok' ve AsilPOS'ta nereden sayılacağı", () => {
@@ -1055,9 +1046,6 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
     "previousCarryOver(",
     "cashRevisionsFor(",
     "loadOverduePayouts(",
-    // ModPOS kasa föyü (yönetici: föyün tutarları personele gitmez; src/lib/modpos/zil.ts)
-    "loadModposSheets(",
-    "modposMismatchDates(",
     "needsReview",
   ];
   for (const name of ADMIN_ONLY) {
@@ -1081,13 +1069,10 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
   assert.match(admin, /previousCarryOver\(oldest, v\?\.till \?\? undefined\)/);
   // "Tümü"de birden çok kasa: zincir şube şube (her şubenin önceki devri), işaretler (şube, gün) anahtarıyla
   assert.match(admin, /previousCarryOverByBranch\(oldest, tills\.map\(\(b\) => b\.id\)\)/);
-  // ModPOS API'den farklı günler önceden hesaplanıp saf cashFlags'e verilir (föy okunamazsa boş küme)
-  assert.match(admin, /cashFlags\(reports, before, revisions, viewer, modpos\)/);
-  assert.match(admin, /cashFlagsByBranch\(reports, beforeOf, revisions, viewer, modpos\)/);
-  assert.match(
-    admin,
-    /\.then\(\(\[sheets, switchDays\]\) => \(tills \? modposMismatchBranchDays\(reports, sheets, switchDays\) : modposMismatchDates\(reports, sheets, switchDays\)\)\)\s+\.catch\(\(\) => new Set<string>\(\)\)/,
-  );
+  // Bütünlük işaretleri saf cashFlags'ten (ModPOS föyü karşılaştırması kaldırıldı)
+  assert.match(admin, /cashFlags\(reports, before, revisions, viewer\)/);
+  assert.match(admin, /cashFlagsByBranch\(reports, beforeOf, revisions, viewer\)/);
+  assert.doesNotMatch(admin, /modposMismatch|loadModposSheets/);
 });
 
 test("kaynak: bugünün ve dünün kontrol listeleri iki rolde tek okumada (personel yalnız kendininkiler); ekran liste saatlerinde yenilenir", () => {
@@ -1330,8 +1315,8 @@ test("cashFlagsByBranch: zincir şube şube (Marina'nın açılışı Tuzla'nın
   const tuzla = { ...fullReport(1, Y), branchId: "tuzla" };
   const marina = { ...fullReport(2, Y, { openingCash: 1000, countedCash: 4100, handedOver: 3100 }), branchId: "marina" };
   const beforeOf = (b: string) => (b === "tuzla" ? { date: "2026-10-20", amount: 500 } : { date: "2026-10-20", amount: 1000 });
-  const flags = cashFlagsByBranch([tuzla, marina], beforeOf, [], 1, new Set([`marina:${Y}`]));
-  assert.deepEqual(Object.fromEntries(flags), { [`tuzla:${Y}`]: [], [`marina:${Y}`]: [CASH_FLAGS.modpos] });
+  const flags = cashFlagsByBranch([tuzla, marina], beforeOf, [], 1);
+  assert.deepEqual(Object.fromEntries(flags), { [`tuzla:${Y}`]: [], [`marina:${Y}`]: [] });
   // Aynı liste güne göre tek zincirde: Marina'nın açılışı Tuzla'nın deviriyle karşılaştırılırdı
   assert.deepEqual(cashFlags([tuzla, marina], beforeOf("tuzla"), [], 1).get(Y), [CASH_FLAGS.carry]);
 });

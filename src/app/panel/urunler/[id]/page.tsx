@@ -28,7 +28,6 @@ import { loadRecipeVersions } from "@/server/data/recipe-versions";
 import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
-import { waterSource } from "../../ayarlar/water-text";
 import { RecipeEditor } from "./recipe-editor";
 
 export const metadata: Metadata = { title: "Reçete kartı" };
@@ -199,12 +198,6 @@ async function RecipeContent({
       history={history}
       deleteBlocker={deleteBlocker}
       siblings={siblings}
-      water={{
-        perLiter: model.water.perLiter,
-        costed: model.water.reason === "ok" || model.water.reason === "override",
-        text: waterSource(model.water),
-        short: waterSource(model.water, true),
-      }}
       site={{
         configured: siteLinks.configured,
         link: link ? { siteMenuId: link.siteMenuId, slot: link.slot } : null,

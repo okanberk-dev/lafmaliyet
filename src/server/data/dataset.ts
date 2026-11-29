@@ -20,7 +20,6 @@ import type { AsilposWorked } from "@/lib/asilpos/personel";
 import { countedTillIds, earliestSwitchDay, scopeSwitchDay, scopeSwitchDays, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, monthEnd } from "@/lib/reminders";
 import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
-import type { SiteSalesMonth } from "@/lib/site-sales/schema";
 import { sharedCostsHidden } from "@/lib/branch-view";
 import { areaScope, branchWhere, branchWhereWithShared, currentBranchScope, currentBranchView, currentWriteBranch, withBranchScope } from "@/server/branch-scope";
 import { invoiceAccountDates, loadClosedPeriods } from "@/server/closed-period";
@@ -254,8 +253,6 @@ async function readDataset(): Promise<Dataset> {
   const coverageOf = (branchId: string | null) => readCoverage(storedCoverage(SALES_COVERAGE_KEY), storedCoverage(SALES_COVERAGE_BRANCH_KEY), branchId);
   const coverage = coverageOf(scope === ALL_BRANCHES ? null : scope);
   const tillCoverage = (branchId: string) => coverageOf(branchId);
-  // SU GİDERİ girilmiş aylar: tek şube seçiliyken litre fiyatı bu ayların işletme geneli satışıyla (waterSales)
-  const billMonths = new Set(pnlEntries.filter((e) => e.rowKey === "manual:su" && e.amount > 0).map((e) => e.month));
   // Satış satırları AsilPOS'la birleşir (mergeSales). AsilPOS'un ikramları geçiş gününden itibaren kayıtlı tüketime
   // (src/lib/asilpos/ikram.ts); geçiş günü yoksa okunmaz
   // "Tümü"de ayın dönemi şubelerin en kısa listesiyle (bulgu 62): ModPOS'ta kalan şubelerin (Tuzla) listesi ve kasa
@@ -264,13 +261,9 @@ async function readDataset(): Promise<Dataset> {
     scope === ALL_BRANCHES
       ? otherBranchLists({ switchDays: viewSwitchDays, salesLines, reportDays: reportRows, coverageOf: (b) => coverageOf(b) })
       : [];
-  const [sales, asilposIkram, waterSales, asilposWorked] = await Promise.all([
+  const [sales, asilposIkram, asilposWorked] = await Promise.all([
     mergeSales(db, { switchDays: viewSwitchDays, salesLines: salesLines.map(salesLineOf), coverage, coverageOf: tillCoverage, today, till, others }),
     settings.asilposGecisGunu ? loadAsilposIkram(db, viewSwitchDays) : Promise.resolve(null),
-    branch && billMonths.size
-      ? // Su litresi "Tümü" kapsamında: bütün kasalar kendi geçiş günleriyle (her şubenin AsilPOS satışı da sayılsın)
-        companyWaterSales(db, { switchDays: allSwitchDays, coverage: coverageOf(null), coverageOf: tillCoverage, today, months: billMonths, siteSales: branch.kind === "online" ? siteSales : null })
-      : Promise.resolve(null),
     // Personel bağlantısı (LM-4b): görünümün kasalarının sayılan günlerinin çalışan kimlikleri (yemek kartının günü);
     // görünümde kasa yoksa okunmaz
     settings.asilposGecisGunu ? loadAsilposWorked(db, viewSwitchDays) : Promise.resolve(null),
@@ -380,7 +373,6 @@ async function readDataset(): Promise<Dataset> {
     // Ay hücreleri yazılmaz: "Tümü"de birden çok kasanın toplamı, online kanalda kasa satışı yok (monthWriteLock)
     monthTotalsLocked: monthWriteLock(scope, branches) !== null,
     monthLockText: monthWriteLock(scope, branches),
-    ...(waterSales ? { waterSales } : {}),
     salesCoverage,
     ...(Object.keys(sales.short).length
       ? {
@@ -647,48 +639,6 @@ function mergeSales(
     // Z ve indirim: ModPOS listesi indirimden öncedir, liste − indirim Z ile karşılaştırılır ("%8 fazla", 23 Kasım 2026)
     zOf: (from, upto) => modposZBetween(reportRows, from, upto),
     others: input.others,
-  });
-}
-
-/**
- * Su + buz litre fiyatının işletme geneli satışı (Dataset.waterSales; denetim 21 Kasım #4). Yalnız tek şube seçiliyken
- * okunur: SU GİDERİ işletmenin faturasıdır, bütün şubelerin ve laffogato.net'in litresine bölünür. "Tümü" kapsamında,
- * veri kümesinin yoluyla (satış satırları AsilPOS'la birleşir; kasa raporları yalnız geçiş günü varsa gerekir). Okunan
- * aylar faturalı aylar ve geçiş ayı (AsilPOS'un sayılmaya başladığı gün o ayın listesine bağlı); dönen yalnız faturalı
- * aylar. `siteSales`: online kanal seçiliyken zaten okunmuş online satışlar (yoksa okunur).
- */
-async function companyWaterSales(
-  db: DB,
-  input: {
-    switchDays: SwitchDays;
-    coverage: Record<string, string>;
-    coverageOf: (branchId: string) => Record<string, string>;
-    today: string;
-    months: ReadonlySet<string>;
-    siteSales: SiteSalesMonth[] | null;
-  },
-): Promise<NonNullable<Dataset["waterSales"]>> {
-  const switchMonths = Object.values(input.switchDays).flatMap((d) => (d ? [d.slice(0, 7)] : []));
-  const read = [...new Set([...input.months, ...switchMonths])];
-  // şube-ayrımı: dataset.companyWaterSales
-  return withBranchScope(ALL_BRANCHES, async () => {
-    const [lines, till, site] = await Promise.all([
-      db.select().from(s.salesLines).where(inArray(s.salesLines.month, read)).orderBy(asc(s.salesLines.sortOrder), asc(s.salesLines.id)),
-      switchMonths.length ? tillRows() : Promise.resolve([]),
-      input.siteSales ? Promise.resolve(input.siteSales) : loadSiteSales(),
-    ]);
-    const sales = await mergeSales(db, {
-      switchDays: input.switchDays,
-      salesLines: lines.map(salesLineOf),
-      coverage: input.coverage,
-      coverageOf: input.coverageOf,
-      today: input.today,
-      till,
-    });
-    return {
-      salesLines: sales.salesLines.filter((l) => input.months.has(l.month)),
-      siteSales: site.filter((r) => input.months.has(r.month)),
-    };
   });
 }
 

@@ -2,7 +2,7 @@
 // Seçili ay için her ay yapılan işlerin (Yardım › Her ay ne yapmalı?) durumu, bir satırlık açıklaması ve
 // ilgili ekranın tam adresi. dashboard-checklist.tsx yalnızca bunları çizer.
 
-import { uncountedCogsText, type CogsMethod, type Model, type WaterCost } from "@/lib/calc/engine";
+import { uncountedCogsText, type CogsMethod, type Model } from "@/lib/calc/engine";
 import type { MonthState } from "@/lib/calc/insights";
 import { isSummaryRow } from "@/lib/calc/pos-paste";
 import type { FieldSource } from "@/lib/calc/types";
@@ -106,7 +106,8 @@ export interface MonthTaskFacts {
    * eşitlemesi: kategori tahmini, tevkifat, e-faturaya göre değişen tutar); kafe dışı dahil, count'un alt kümesi değil
    */
   invoices: { count: number; goods: number; review?: number };
-  water: { bill: number | null; usedInRecipes: boolean; perLiter: number; costMonth: string | null; reason: WaterCost["reason"] };
+  /** Ayın SU GİDERİ (Gelir-gider; yoksa null) */
+  water: { bill: number | null };
   /**
    * lines: kayıtlı sayım satırı + ek kalem; total: ay sonu stoğu (KDV hariç); counted / listed: sayılan ve sayılacak
    * liste kalemi (sayim/logic.ts countStatus: Stok sayımı ekranı ve Bugün ile aynı kural)
@@ -208,7 +209,6 @@ export function monthTaskFacts(
   const monthInvoices = model.ds.invoices.filter((i) => i.date.startsWith(month));
   const invoices = monthInvoices.filter((i) => !SEPARATE_CATEGORIES.includes(i.category));
   const bill = pm.cells.get("manual:su")?.value ?? null;
-  const usedInRecipes = model.ds.ingredients.some((i) => i.priceSource === "water" && model.usedIn.has(i.id));
   // AsilPOS'a geçildiyse ayın kaynağı: Satışlar'ın bandındaki uyarı burada da (yalnız Satışlar'da kalırsa liste yeşil görünürdü)
   const lp = model.ds.asilposSales;
   const st = lp?.months.find((x) => x.month === month) ?? null;
@@ -238,7 +238,7 @@ export function monthTaskFacts(
       till: info?.kasa ? { missing: info.kasa.till.missing, partialFrom: info.kasa.till.partialFrom, pending: info.kasa.till.pending ?? [] } : null,
     },
     invoices: { count: invoices.length, goods: model.goodsPurchases(month), review: monthInvoices.filter((i) => i.needsReview).length },
-    water: { bill, usedInRecipes, perLiter: model.water.perLiter, costMonth: model.water.month, reason: model.water.reason },
+    water: { bill },
     stock: (() => {
       const st = countStatus(sheet);
       return {
@@ -517,32 +517,19 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
     }
   }
 
-  // 4. Su faturası (Gelir-gider › SU GİDERİ)
+  // 4. Su faturası (Gelir-gider › SU GİDERİ): sabit gider satırı (su + buz maliyeti reçetelere dağıtılmaz; su fiyatı
+  // hesabı 29 Kasım 2026'da kaldırıldı, docs/planlar/modpos-kaldirma.md)
   {
     const href = `/panel/gelir-gider?yil=${m.slice(0, 4)}&ara=su+gideri`;
-    const w = f.water;
     const title = "Su faturası";
-    if (w.bill !== null && w.bill > 0) {
-      const detail =
-        w.reason === "override"
-          ? `${tl(w.bill)} girildi. Su + buz litre maliyeti Ayarlar'da elle girilmiş (${tl(w.perLiter, 2)}/L); fatura sabit giderde ikinci kez sayılmaz.`
-          : w.reason === "ok" && w.costMonth === m
-            ? `${tl(w.bill)} · su + buz ${tl(w.perLiter, 2)}/L olarak reçetelere dağıtıldı; sabit giderde ikinci kez sayılmaz.`
-            : w.reason === "ok" && w.costMonth
-              ? f.sales.lines
-                ? // Bu ayın da satış listesi var; birim maliyet her zaman en son uygun aydan (Ayarlar › su + buz)
-                  `${tl(w.bill)} girildi. Su + buz litre maliyeti en son faturalı ve satış listeli ay olan ${monthLabel(w.costMonth)} faturasından (${tl(w.perLiter, 2)}/L); fatura sabit giderde ikinci kez sayılmaz.`
-                : `${tl(w.bill)} girildi. ${label} satış listesi olmadığı için litre maliyeti ${monthLabel(w.costMonth)} faturasından.`
-              : `${tl(w.bill)} girildi ama ${label} satış listesi yok; litre hesaplanamadı, fatura sabit gider sayılıyor.`;
-      out.push({ key: "su", title, status: "done", detail, href, action: "Gelir-gider" });
+    if (f.water.bill !== null && f.water.bill > 0) {
+      out.push({ key: "su", title, status: "done", detail: `${tl(f.water.bill)} girildi (sabit gider).`, href, action: "Gelir-gider" });
     } else {
       out.push({
         key: "su",
         title,
         status: later(f.state) ? "later" : "todo",
-        detail: later(f.state)
-          ? "Fatura gelince Gelir-gider'deki SU GİDERİ satırına KDV hariç yazın."
-          : `Girilmedi${w.usedInRecipes && w.perLiter === 0 ? ": su ve buz reçetelerde maliyetsiz sayılıyor" : ""}. Gelir-gider'deki SU GİDERİ satırına KDV hariç yazın.`,
+        detail: later(f.state) ? "Fatura gelince Gelir-gider'deki SU GİDERİ satırına KDV hariç yazın." : "Girilmedi. Gelir-gider'deki SU GİDERİ satırına KDV hariç yazın.",
         href,
         action: "Su faturasını gir",
       });

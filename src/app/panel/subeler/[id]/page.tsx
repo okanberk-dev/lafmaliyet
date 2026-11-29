@@ -12,13 +12,10 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { BRANCH_FEATURES, type BranchFeature, branchFeatures, featureBranches, hasFeature } from "@/lib/branch-features";
-import { BLIND_COUNT_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, MODPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
+import { BLIND_COUNT_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
 import { BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
 import { effectiveSettings } from "@/lib/commission/report";
 import { blindCountSettingOn } from "@/lib/kor-sayim";
-import { modposKeyProblem } from "@/lib/modpos/request";
-import { hasModpos } from "@/lib/modpos/kapsam";
-import { modposBranchIds, modposKeyEnv } from "@/lib/modpos/sube";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
@@ -41,7 +38,6 @@ import { CalendarCard } from "./calendar-card";
 import { BranchFeaturesCard } from "./features-card";
 import { PaketServisCard } from "./paket-servis-card";
 import { ParasutLinkCard } from "./parasut-card";
-import { ModposBranchCard } from "./pos-card";
 import { ShiftPresetsCard } from "./shift-presets-card";
 import { TillDeviceCard } from "./till-device-card";
 
@@ -96,8 +92,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     );
   }
   // Kasa bağlantısı (çok şube): kasası AsilPOS olan şubede ya da AsilPOS kurulumu yapılmış şubede (deneme günleri) AsilPOS
-  // kartı (şubenin kendi geçiş günü ve anahtarı), ModPOS'tan çekilen şubede ModPOS kartı. Sunucu (saveAsilposSecret) aynı
-  // kurala bakar
+  // kartı (şubenin kendi geçiş günü ve anahtarı). Sunucu (saveAsilposSecret) aynı kurala bakar. ModPOS kartı canlı
+  // bağlantıyla birlikte kaldırıldı (docs/planlar/modpos-kaldirma.md)
   // Kasa anahtarı Yönetim konsolunda değişir (K-C): asıl yöneticiye konsolun şube sayfasına bağlantı, öteki yöneticiye yalnız
   // cümle. Adres yonetim-host.ts kurucusundan (YONETIM_URL yoksa aynı adresteki /yonetim)
   const konsolUrl = isAnaAdmin(me) ? panelden(`${konsolSubeYolu(branch.id)}#asilpos`) : null;
@@ -107,18 +103,15 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   ]);
   const tillHere = tillIds.includes(branch.id);
   const asilposHere = tillHere || Boolean(installed);
-  // ModPOS kartı yalnız kasası ModPOS olan şubede (tek kural: src/lib/modpos/kapsam.ts)
-  const modposHere = hasModpos(branch);
   // Paket servis bağlantıları (Trendyol, Yemeksepeti) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
   // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
   const paketServisHere = tillHere && branch.posSource === "asilpos";
-  const [cash, parasut, commission, calendar, device, modpos, asilpos, secret, blindCount, shiftPresets, paketServis] = await Promise.all([
+  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
     branchSettingView(COMMISSION_GROUP, branch.id),
     branchSettingView(CALENDAR_GROUP, branch.id),
     branchSettingView(TILL_DEVICE_GROUP, branch.id),
-    branchSettingView(MODPOS_GROUP, branch.id),
     // Öbür şubede yalnız eski anahtarın durumu (kasa kaynağı başka şubeye geçtiyse silinebilsin)
     branchSettingView(ASILPOS_GROUP, branch.id),
     asilposHere ? posKeyState(branch.id) : Promise.resolve(null),
@@ -170,13 +163,6 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
           <AsilposOldSecretCard branchId={branch.id} konsolUrl={konsolUrl} />
         ) : null}
         {paketServis ? <PaketServisCard view={paketServis} /> : null}
-        {/* Kasası ModPOS olmayan şubede de, başka şube bu şubenin ay yedeğini kullanıyorsa ("X ile aynı"; oradaki "X şubesinde
-            düzenle" buraya gelir) */}
-        {modposHere || modpos.link?.sharedWith.length ? (
-          <ModposBranchCard
-            data={{ view: modpos, keyEnv: modposKeyEnv(branch.id), keyProblem: modposHere ? modposKeyProblem(process.env, branch.id, modposBranchIds(branches)) : null, ownTill: modposHere }}
-          />
-        ) : null}
         <TillDeviceCard view={device} asilpos={tillHere} />
         <BlindCountCard
           branchId={branch.id}

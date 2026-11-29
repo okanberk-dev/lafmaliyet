@@ -339,7 +339,7 @@ export function netProfitBreakdown(model: Model, d: DashboardData): CardBreakdow
     title: `${monthLabel(d.month)} net kâr / zarar`,
     description: `Brüt kâr${t.online ? " (laffogato.net online satışı dahil)" : ""} − indirimler − o ayın Gelir-gider sabit giderleri (gün oranı, düzeltmeler, bu aya özel satırlar, aylık harcamalar), KDV hariç, reçeteye göre.${
       t.listPeriod ? ` Satış listesi ${listDaysText(t.listPeriod)} günlerini kapsıyor (ayın ${t.listPeriod.of} gününün ${numPossessive(t.listPeriod.days)}): indirim o günlerin kasa raporlarından, sabit gider ve laffogato.net online satışı o günlere düşen payla.` : ""
-    }${f.waterExcluded > 0 ? ` SU GİDERİ (${tl(f.waterExcluded)}) reçetelerde sayıldığı için burada ikinci kez düşülmedi.` : ""}`,
+    }`,
     groups: [
       { key: "brut", label: "Brüt kâr", rows: grossRows(model, d) },
       {

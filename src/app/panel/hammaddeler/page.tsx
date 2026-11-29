@@ -1,5 +1,5 @@
 import { and, asc, count, gte, isNotNull } from "drizzle-orm";
-import { Droplets, Package, TriangleAlert, Unlink } from "lucide-react";
+import { Package, TriangleAlert, Unlink } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -37,9 +37,8 @@ import { loadHoldLines, loadPriceHolds } from "@/server/data/price-holds";
 import { getDb, schema as s } from "@/server/db";
 import { holdReadingState, loadInvoiceReadings, readingKey } from "@/server/invoice-reading/read";
 
-import { waterSource } from "../ayarlar/water-text";
 
-import { activeUses, ingredientBreakdowns, waterBreakdown } from "./breakdowns";
+import { activeUses, ingredientBreakdowns } from "./breakdowns";
 import { sortCategories } from "./categories";
 import { CountUp, IngredientsClient, NewIngredientButton, type IngredientRow } from "./ingredients-client";
 import { ListAnchor } from "./list-anchor";
@@ -221,17 +220,8 @@ async function IngredientsContent() {
   const categories = sortCategories(rows.map((r) => r.category));
   const estimates = active.filter((r) => r.isEstimate).length;
   const unused = active.filter((r) => !activeUses(r)).length;
-  // Kartların dökümü (karta dokununca açılan pencere): yüklenen satırlardan ve modelin su hesabından
+  // Kartların dökümü (karta dokununca açılan pencere): yüklenen satırlardan
   const breakdown = ingredientBreakdowns(rows);
-  // Litre satırları motorun su hesabıyla aynı kaynaktan: şube seçiliyken de işletme genelinin satışı (model.waterUsage).
-  // Litre fiyatı tek faturadan (firmanın); döküm şube seçiliyken şube şube (şube ayrımı parça 5): şubenin kendi litresi
-  // malzeme malzeme, öbür şubelerinki ve online tek satırda
-  const waterUse = model.water.month ? model.waterUsage(model.water.month) : null;
-  const branchWater =
-    model.ds.branchView && model.water.month
-      ? { name: model.ds.branchView.name, usage: model.ingredientUsage(model.water.month), online: model.onlineUsage(model.water.month) }
-      : null;
-  const waterDokum = waterBreakdown(model.water, rows, waterUse?.list ?? new Map<number, number>(), waterUse?.online, branchWater);
   const categoryCount = new Set(active.map((r) => r.category)).size;
   const estimateShare = active.length ? pct(estimates / active.length, 0) : null;
   // Yeni malzemeye önerilen Alış KDV'si: sayım grubunun olağan oranı (Ayarlar › Oranlar)
@@ -246,7 +236,7 @@ async function IngredientsContent() {
         more={MORE}
         actions={<NewIngredientButton categories={categories} rows={rows} groupVat={groupVat} />}
       />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatBreakdown
           title="Hammaddeler"
           description={`Aktif malzemeler, kategori kategori (${num(categoryCount)} kategori). Pasif malzemeler sayıya girmez, en altta ayrı. Kategoriye dokununca liste o kategoriye süzülür.`}
@@ -293,27 +283,6 @@ async function IngredientsContent() {
           empty="Bütün aktif malzemeler en az bir aktif ürünün reçetesinde."
         >
           <Stat icon={<Unlink />} label="Hiçbir reçetede yok" value={<CountUp value={unused} />} sub="Reçeteye eklenmesi gerekebilir" />
-        </StatBreakdown>
-        <StatBreakdown
-          title="Su + buz birim maliyeti"
-          description={waterDokum.description}
-          groups={waterDokum.groups}
-          order="given"
-          shares={false}
-          totalLabel={waterDokum.totalLabel}
-          totalDisplay={waterDokum.totalDisplay}
-          hideTotal={waterDokum.hideTotal}
-        >
-          <Stat
-            icon={<Droplets />}
-            label="Su + buz birim maliyeti"
-            value={<CountUp value={model.water.perLiter} digits={4} suffix=" ₺" />}
-            suffix="/L"
-            tone={model.water.reason === "no-usage" ? "warn" : "default"}
-            sub={<span title={waterSource(model.water)}>{waterSource(model.water, true)}</span>}
-            infoTone={model.water.reason === "no-bill" ? "warn" : undefined}
-            info={`${waterSource(model.water)}. Hesap: Gelir-gider tablosundaki SU GİDERİ ÷ reçetelere göre o ay harcanan su + buz (litre; satış listesi ve laffogato.net online siparişleri); ürün satış listesi olan en son ayın faturası kullanılır.`}
-          />
         </StatBreakdown>
       </div>
       {/* Paraşüt faturasında %40'tan fazla farklı gelen fiyatlar (#fiyat-onayi); son 3 günde karar varsa da görünür. Yoksa

@@ -1196,27 +1196,6 @@ export interface ListPeriod {
 
 export type Model = ReturnType<typeof createModel>;
 
-/**
- * Su + buz litre maliyeti ve neden o değer çıktığı (ekranlar doğru mesajı gösterebilsin):
- * - "override": Ayarlar'da elle girildi
- * - "ok": `month` ayının SU GİDERİ ÷ o ayın satışlarına göre su + buz litresi
- * - "no-bill": hiçbir ayda SU GİDERİ girilmedi
- * - "no-usage": SU GİDERİ girildi (`latestBillMonth`) ama o ay(lar)ın ürün satış listesi yok; litre hesaplanamadı
- * reason "ok" iken latestBillMonth ≠ month ise daha yeni ayın faturası satış listesi olmadığı için atlandı.
- */
-export interface WaterCost {
-  perLiter: number;
-  month: string | null;
-  bill: number;
-  /** Faturanın bölündüğü su + buz litresi: satış listesi (ModPOS / AsilPOS) ve laffogato.net online siparişleri */
-  liters: number;
-  /** liters'ın online siparişlerden gelen kısmı (reçeteye göre; denetim E-57) */
-  onlineLiters: number;
-  reason: "override" | "ok" | "no-bill" | "no-usage";
-  /** SU GİDERİ girilmiş en son ay (satış listesi olsun olmasın) */
-  latestBillMonth: string | null;
-}
-
 /** Sabit gider listesi satırı: tutar ve dönem bu aya (ya da kalemin son/ilk ayına) göre */
 export interface FixedItemView extends FixedExpense {
   /** İlk sürümden önceki (taban) değerler */
@@ -1638,66 +1617,11 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     return r ? { ...siteRevenue(r, st.kdv, st.kdvHizmet), pulledAt: r.pulledAt, closed: r.closed } : null;
   }
 
-  // --- Su + buz birim maliyeti (Ayarlar) ------------------------------------------
-  // SU GİDERİ girilmiş ve satış listesinden (reçeteye göre) su kullanımı çıkan en son ay: o ayın faturası ÷ o ayın
-  // su + buz litresi.
-  // Fatura kafede harcanan bütün suyu kapsar: litreye aynı ayın laffogato.net / uygulama siparişlerinin su ve buzu da
-  // girer (denetim E-57; AsilPOS'un satırları satış listesinin içinde). Ay yine satış listesiyle seçilir: listesi
-  // yüklenmemiş ayın faturası yalnız online litreye bölünürse litre fiyatı katlarca şişerdi.
-  // Fatura işletmenindir (manual:su her şubede): tek şube seçiliyken litre de bütün şubelerin ve laffogato.net'in
-  // satışından (ds.waterSales; denetim 21 Kasım #4). Şubenin litresine bölünseydi ürün maliyeti şubeye göre değişirdi.
-  const waterIngredients = ds.ingredients.filter((i) => i.priceSource === "water");
-  const waterLiters = (usage: ReadonlyMap<number, number>) => sum(waterIngredients.map((i) => usage.get(i.id) ?? 0)) / 1000;
-  const companyLines = new Map<string, SalesLine[]>();
-  for (const l of ds.waterSales?.salesLines ?? []) {
-    const list = companyLines.get(l.month);
-    if (list) list.push(l);
-    else companyLines.set(l.month, [l]);
-  }
-  const companySite = new Map((ds.waterSales?.siteSales ?? []).map((r) => [r.month, r]));
-  const waterUsageCache = new Map<string, { list: Map<number, number>; online: Map<number, number> }>();
-  /**
-   * Su faturasının bölündüğü ayın reçeteye göre tüketimi: `list` satış listesinin (ModPOS / AsilPOS), `online`
-   * laffogato.net siparişlerinin. "Tümü"de ingredientUsage / onlineUsage; tek şube seçiliyken işletme genelinin
-   * satışından (ds.waterSales). Hammaddeler'in su dökümü de bunu kullanır, kart ile döküm aynı litreyi gösterir.
-   */
-  function waterUsage(month: string): { list: Map<number, number>; online: Map<number, number> } {
-    if (!ds.waterSales) return { list: ingredientUsage(month), online: onlineUsage(month) };
-    let u = waterUsageCache.get(month);
-    if (!u) {
-      u = { list: usageOfSold(soldOfLines(companyLines.get(month) ?? [])), online: usageOfSold(soldOfSite(siteLinesOf(companySite.get(month)))) };
-      waterUsageCache.set(month, u);
-    }
-    return u;
-  }
-  function computeWater(): WaterCost {
-    if (st.suBirimLTOverride !== null && st.suBirimLTOverride !== undefined) {
-      return { perLiter: st.suBirimLTOverride, month: null, bill: 0, liters: 0, onlineLiters: 0, reason: "override", latestBillMonth: null };
-    }
-    const candidates = [...pnlByMonth.entries()]
-      .filter(([, rows]) => (rows.get("manual:su") ?? 0) > 0)
-      .map(([m]) => m)
-      .sort()
-      .reverse();
-    const latestBillMonth = candidates[0] ?? null;
-    for (const m of candidates) {
-      const usage = waterUsage(m);
-      const listLiters = waterLiters(usage.list);
-      if (listLiters > 0) {
-        const onlineLiters = waterLiters(usage.online);
-        const liters = listLiters + onlineLiters;
-        const bill = pnlByMonth.get(m)!.get("manual:su")!;
-        return { perLiter: bill / liters, month: m, bill, liters, onlineLiters, reason: "ok", latestBillMonth };
-      }
-    }
-    return { perLiter: 0, month: null, bill: 0, liters: 0, onlineLiters: 0, reason: latestBillMonth ? "no-usage" : "no-bill", latestBillMonth };
-  }
-  const water = computeWater();
-
   // --- Hammadde birim maliyeti --------------------------------------------------
   function unitCostOf(ing: Ingredient | undefined): number {
     if (!ing) return 0;
-    if (ing.priceSource === "water") return water.perLiter / 1000;
+    // Su ve buz maliyetsiz (su fiyatı hesabı 29 Kasım 2026'da kaldırıldı; docs/planlar/modpos-kaldirma.md › Su fiyatı hesabı)
+    if (ing.priceSource === "water") return 0;
     return ing.packageSize ? ing.packagePrice / ing.packageSize : 0;
   }
   const unitCost = new Map(ds.ingredients.map((i) => [i.id, unitCostOf(i)]));
@@ -1708,7 +1632,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   // bugünkü fiyat (aynısı). İlk kayıttan önceki ay (ilk aktarım ya da fiyatsız eklenen kalem, kayıt sonradan) bilinen
   // ilk fiyatla. Sayımdan fiyatıyla eklenen kalemin geçmişi eklendiği anki fiyatla başlar (count-item.ts
   // countItemPriceRow); kalem Tahmini iken yöneticinin düzeltmesi o satırın yerine geçer (correctsCountItemStart), yani
-  // eklendiği ay da düzeltilen fiyatla değerlenir. Su ve buz su faturasından gelir (geçmişi yok).
+  // eklendiği ay da düzeltilen fiyatla değerlenir. Su ve buz maliyetsiz (geçmişi yok).
   const priceHistory = new Map<number, { at: number; unit: number }[]>();
   for (const r of ds.ingredientPrices ?? []) {
     const at = Date.parse(r.changedAt);
@@ -3447,7 +3371,6 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   return {
     settings: st,
     ds,
-    water,
     unitCost,
     ingById,
     catById,
@@ -3496,8 +3419,6 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     siteSales: siteSalesOf,
     siteLines,
     onlineUsage,
-    /** Su faturası ayının su + buz tüketimi (satış listesi ve online); şube seçiliyken işletme genelinin satışından */
-    waterUsage,
     siteRevenue: siteRevenueOf,
     /** Online satışı çekilmiş aylar */
     siteMonths: [...siteByMonth.keys()].sort(),

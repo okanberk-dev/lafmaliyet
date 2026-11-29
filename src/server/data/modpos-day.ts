@@ -2,19 +2,18 @@ import "server-only";
 
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
-import { modposAnyKey, modposKeyProblem } from "@/lib/modpos/request";
 import { sheetZ, type ModposZ } from "@/lib/modpos/z";
-import { modposPairKey } from "@/lib/modpos/zil";
+import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { currentTillBranch } from "@/server/branch-scope";
 import { getDb, type DB } from "@/server/db";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { loadModposSheet, loadModposSheets, type ModposSheet } from "@/server/modpos/store";
 
 /**
- * Yöneticinin Kasa ekranının ModPOS kasa föyü (docs/MODPOS-API.md › Nerede görünür): günün kasası ModPOS mu ve o günün
- * saklanan föyü. Yalnız veritabanını okur, **API'ye hiçbir zaman istek göndermez** (günde 2 hak; çekme yalnız sabah işi
- * ve Ayarlar'daki "Bu günü çek"; docs/MODPOS-API.md › Kota ve çekme sırası). Yalnız yönetici dalında çağrılır: föyün
- * tutarları, giderleri ve notları personele gitmez (tests/modpos-kasa.test.ts).
+ * Yöneticinin Kasa ekranının ModPOS kasa föyü (geçmiş; docs/MODPOS-API.md › Nerede görünür): günün kasası ModPOS mu ve
+ * o günün saklanan föyü. Yalnız veritabanını okur; ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md),
+ * yeni föy gelmez. Yalnız yönetici dalında çağrılır: föyün tutarları, giderleri ve notları personele gitmez
+ * (tests/modpos-kasa.test.ts).
  *
  * `modpos`: gün ModPOS günü (AsilPOS geçiş günü boş ya da gün ondan önce; src/lib/asilpos/switch.ts). Geçiş gününden
  * itibaren AsilPOS'un şubesinin kasası AsilPOS'tur, föy karşılaştırılmaz: `sheet` ve `z` null (o güne yanlışlıkla çekilmiş
@@ -30,6 +29,11 @@ export interface KasaModpos {
 
 /** AsilPOS günü ya da föyü okunamayan gün: kart ve rozet çıkmaz */
 export const NO_MODPOS: KasaModpos = { modpos: false, sheet: null, z: null };
+
+/** Rapor ile föyün eşleşme anahtarı: (şube, gün). Şubesi verilmeyen kayıt Tuzla'nındır (şubeler öncesi) */
+function modposPairKey(branchId: string | null | undefined, day: string): string {
+  return `${branchId ?? DEFAULT_BRANCH_ID}|${day}`;
+}
 
 const withZ = (sheet: ModposSheet | null): KasaModpos => ({ modpos: true, sheet, z: sheet ? sheetZ(sheet) : null });
 
@@ -61,14 +65,4 @@ export async function loadKasaModposDays(from: string, to: string, db: DB = getD
   };
   for (const sheet of await loadModposSheets(from, to, db)) out.set(modposPairKey(sheet.branchId, sheet.day), withZ(sheet));
   return of;
-}
-
-/**
- * ModPOS anahtarı kurulu mu (biçimi doğru; docs/MODPOS-API.md › Kurulum): kurulmamışken föyü olmayan günde kart hiç
- * çıkmaz ("her sabah gelir" doğru olmazdı; durum Ayarlar › ModPOS kasa föyü kartında "Kurulmadı"). Saklanan föy
- * anahtar olmadan da görünür (önizleme canlının veritabanını okur). Şube verilirse o şubenin anahtarı (Marina'nın
- * anahtarı yokken Marina'nın günü "her sabah gelir" demesin), verilmezse herhangi bir şubeninki
- */
-export function modposKeySet(env: Record<string, string | undefined> = process.env, branchId?: string): boolean {
-  return branchId === undefined ? modposAnyKey(env) : modposKeyProblem(env, branchId) === null;
 }

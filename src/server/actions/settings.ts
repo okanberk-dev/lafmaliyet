@@ -76,12 +76,11 @@ const settingsSchema = z.object({
   alisKdvAmbalaj: numKey.min(0).max(1),
   alisKdvGida: numKey.min(0).max(1),
   fireExcludesPackaging: z.boolean(),
-  suBirimLTOverride: numKey.min(0).nullable(),
   publicMenu: z.boolean(),
 });
 
-/** İşlem geçmişinde okunur ad ve biçim ("Satış KDV: %10 → %20", "Su + buz ₺/L: otomatik → 0,05") */
-const SETTING_LOG: Record<string, [label: string, kind: "pct" | "num" | "bool" | "water"]> = {
+/** İşlem geçmişinde okunur ad ve biçim ("Satış KDV: %10 → %20") */
+const SETTING_LOG: Record<string, [label: string, kind: "pct" | "num" | "bool"]> = {
   kdv: ["Satış KDV", "pct"],
   kdvHizmet: ["Hizmet satışı KDV", "pct"],
   komisyon: ["POS komisyonu", "pct"],
@@ -101,7 +100,6 @@ const SETTING_LOG: Record<string, [label: string, kind: "pct" | "num" | "bool" |
   alisKdvAmbalaj: ["Ambalajın alış KDV'si", "pct"],
   alisKdvGida: ["Gıdanın alış KDV'si", "pct"],
   fireExcludesPackaging: ["Fire ambalaja uygulanmasın", "bool"],
-  suBirimLTOverride: ["Su + buz ₺/L", "water"],
   publicMenu: ["QR menü yayında", "bool"],
 };
 
@@ -111,7 +109,7 @@ function logValue(key: string, value: unknown) {
   if (value === null || value === undefined) return "otomatik";
   if (typeof value === "boolean") return value ? "evet" : "hayır";
   if (typeof value !== "number") return String(value);
-  return kind === "pct" ? `%${n(value * 100, 4)}` : n(value, kind === "water" ? 4 : 2);
+  return kind === "pct" ? `%${n(value * 100, 4)}` : n(value, 2);
 }
 
 /** Aynı değer yeniden gönderilince kayıt ve işlem geçmişi satırı oluşmaz */

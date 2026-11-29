@@ -24,7 +24,6 @@ import { priceAlert } from "@/lib/calc/price-impact";
 import { branchDayKey, businessDate } from "@/lib/cash-report";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
 import { switchDayFor } from "@/lib/pos/tills";
-import { modposMismatchBranchDays, modposMismatchDates } from "@/lib/modpos/zil";
 import { groupNewProposals } from "@/lib/recipe-change";
 import type { UpcomingItem } from "@/lib/reminders";
 import { dueGroup } from "@/lib/user-reminders";
@@ -55,7 +54,6 @@ import { lastParasutSyncOkAt } from "@/server/jobs/runs";
 import { loadSessions } from "@/server/karaoke/board";
 import { karaokeSecret } from "@/server/karaoke/sync";
 import { loadSwitchDays } from "@/server/pos/tills";
-import { loadModposSheets } from "@/server/modpos/store";
 import { loadUpcoming } from "@/server/notify/digest";
 import { countUnlinkedProducts } from "@/server/parasut/sync";
 import { readOrdersSnapshot, readOrdersState, type OrdersSnapshot, type OrdersSyncState } from "@/server/site-orders/sync";
@@ -274,8 +272,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
       })(),
     ),
     // Kasanın bütünlüğü (kasa'nın kuralları, zil ile aynı; bugun/logic.ts cashFlags): açılış önceki devirle tutmuyor;
-    // rapor iş günü kapandıktan sonra kasa alanı değiştirilerek düzeltildi; ModPOS gününde rapor saklanan ModPOS kasa
-    // föyünden farklı (src/lib/modpos/zil.ts; föy ya da geçiş günü okunamazsa bu işaret yok, ötekiler kalır). Zincir
+    // rapor iş günü kapandıktan sonra kasa alanı değiştirilerek düzeltildi. Zincir
     // listenin en eski gününden önceki son rapordan başlar (en eski gün sıraya güvenmeden bulunur). "Tümü"de birden çok
     // kasa açıkken zincir şube şube, işaretler (şube, gün) anahtarıyla: Marina'nın açılışı Tuzla'nın deviriyle
     // karşılaştırılmaz
@@ -285,16 +282,13 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         const oldest = reports.map((r) => r.date).sort()[0];
         const v = await view;
         const tills = v?.tills ?? null;
-        // Tek kasada devir ve föy de o kasanın (raporlar gibi; online kanalda Tuzla)
-        const [before, beforeOf, revisions, modpos] = await Promise.all([
+        // Tek kasada devir de o kasanın (raporlar gibi; online kanalda Tuzla)
+        const [before, beforeOf, revisions] = await Promise.all([
           tills ? null : previousCarryOver(oldest, v?.till ?? undefined),
           tills ? previousCarryOverByBranch(oldest, tills.map((b) => b.id)) : null,
           cashRevisionsFor(reports.filter((r) => r.revision > 1).map((r) => r.id)),
-          Promise.all([loadModposSheets(oldest, businessDate(now), undefined, v?.till ? { branchId: v.till } : {}), loadSwitchDays()])
-            .then(([sheets, switchDays]) => (tills ? modposMismatchBranchDays(reports, sheets, switchDays) : modposMismatchDates(reports, sheets, switchDays)))
-            .catch(() => new Set<string>()),
         ]);
-        return beforeOf ? cashFlagsByBranch(reports, beforeOf, revisions, viewer, modpos) : cashFlags(reports, before, revisions, viewer, modpos);
+        return beforeOf ? cashFlagsByBranch(reports, beforeOf, revisions, viewer) : cashFlags(reports, before, revisions, viewer);
       }),
     ),
     // Geciken hakedişler (hafif okuma: ekranın 13 ayının Komisyon faturaları ve işaretler; docs/KOMISYON.md). Yemek kartı

@@ -25,10 +25,11 @@ import { ALL_BRANCHES, DEFAULT_BRANCHES, MONTH_TOTALS_LOCKED_TEXT } from "../src
 import { dashboard } from "../src/lib/calc/insights";
 import { manualOf } from "../src/lib/cash-month";
 import { parseKasaFoyu } from "../src/lib/modpos/foy";
-import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/status";
+import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/gecmis";
 import { addDays } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
+import { storeFoy } from "./helpers/modpos-foy";
 
 const SERVER_URL = process.env.SUBE_TEST_DATABASE_URL ?? process.env.SAYIM_TEST_DATABASE_URL ?? process.env.EKLE_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_sube_kasa_ay_${process.pid}`;
@@ -50,7 +51,6 @@ describe("iki şubeli ay: veritabanında", { skip: !SERVER_URL && "SUBE_TEST_DAT
   let db: import("../src/server/db").DB;
   let dataset: typeof import("../src/server/data/dataset");
   let withBranchScope: typeof import("../src/server/branch-scope").withBranchScope;
-  let store: typeof import("../src/server/modpos/store");
   let branchDay: typeof import("../src/server/data/branch-day");
   let pnl: typeof import("../src/server/actions/pnl");
   let sales: typeof import("../src/server/actions/sales");
@@ -83,7 +83,6 @@ describe("iki şubeli ay: veritabanında", { skip: !SERVER_URL && "SUBE_TEST_DAT
     stub(require.resolve("../src/server/auth/dal"), { getCurrentUser: me, requireUser: me, requireAdmin: me, ...dalCapabilities(me) });
     dataset = await import("../src/server/data/dataset");
     withBranchScope = (await import("../src/server/branch-scope")).withBranchScope;
-    store = await import("../src/server/modpos/store");
     branchDay = await import("../src/server/data/branch-day");
     pnl = await import("../src/server/actions/pnl");
     sales = await import("../src/server/actions/sales");
@@ -179,7 +178,7 @@ describe("iki şubeli ay: veritabanında", { skip: !SERVER_URL && "SUBE_TEST_DAT
     await reports("tuzla", span("2026-09-01", "2026-09-12"));
     await reports("marina", span("2026-09-01", "2026-09-11"));
     // 12 Eylül: Marina'nın raporu yok, ModPOS föyü kapanmış; ay rakamına yedek açık
-    await store.storeFoy(db, { ...structuredClone(FOY), kasaGunu: "2026-09-12" }, new Date("2026-09-13T09:00:00+03:00"), null, "marina");
+    await storeFoy(db, { ...structuredClone(FOY), kasaGunu: "2026-09-12" }, new Date("2026-09-13T09:00:00+03:00"), null, "marina");
     await db.insert(s.settings).values({ key: MODPOS_FALLBACK_KEY, value: true });
     const [all, tuzla, marina] = await Promise.all([model(ALL_BRANCHES), model("tuzla"), model("marina")]);
     const pos = (m: Awaited<ReturnType<typeof model>>) => m.monthInfo.get("2026-09")!.posRevenue;

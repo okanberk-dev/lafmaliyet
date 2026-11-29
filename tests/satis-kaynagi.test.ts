@@ -99,8 +99,8 @@ test("bağlananlar: altı yönetici ekranının başlığında satır; yükleyin
   }
   // Gelir-gider bir yılın tablosu: satır yılın bu aya kadarki aylarından (yalnız bir ayın kaynağı değil)
   assert.match(read("src/app/panel/gelir-gider/page.tsx"), /periodSalesSource\(sourceMonths, model\.settings\.asilposGecisGunu, model\.ds\.asilposSales\)/);
-  // Kaynağı sormayan metinler "yükle" demez: satış verisi gelince (Genel bakış, Hammaddeler ve Ayarlar'ın su metni, Tutarlılık)
-  for (const f of ["src/app/panel/page.tsx", "src/app/panel/hammaddeler/breakdowns.ts", "src/app/panel/ayarlar/water-text.ts", "src/app/panel/tutarlilik/page.tsx"]) {
+  // Kaynağı sormayan metinler "yükle" demez: satış verisi gelince (Genel bakış, Hammaddeler, Tutarlılık)
+  for (const f of ["src/app/panel/page.tsx", "src/app/panel/hammaddeler/breakdowns.ts", "src/app/panel/tutarlilik/page.tsx"]) {
     assert.doesNotMatch(read(f), /[sS]atış raporu yüklenince|[sS]atış listesini yükleyin|Bu ay(?: için)? satış raporu yok/, f);
   }
   // "Satış verisi yok, yükleyin" diyen metinler `missing`'i kullanır; düğme yalnız elle yüklenen ayda "yükle"

@@ -5,14 +5,14 @@ import { isCountedPosDay, type SwitchDays } from "@/lib/pos/tills";
  * "Bu şubenin ModPOS'u var mı?" sorusunun tek yeri (docs/MODPOS-API.md › Hangi şubede görünür; sahibin sözü, 28 Kasım
  * 2026: "Marina için ModPOS artık yok, tamamen AsilPOS'a geçtik"). Ekranlar, zil, e-posta, Yardım, asistanın kılavuzu
  * ve sabah işi kendi başına `posSource`'a bakıp dallanmaz; buradan sorar. Saf: veritabanına ve Next'e bağlı değil
- * (tests/modpos-kapsam.test.ts).
+ * (ModPOS'la canlı bağlantı 29 Kasım 2026'da kaldırıldı; docs/planlar/modpos-kaldirma.md › C5: şube düzeyi yalnız
+ * kayıtlı eski değeri olan şubede doğru döner, ModPOS yeniden seçilemez.)
  *
  * İki düzey var:
  *
  * - **Şube düzeyi** (`hasModpos`, `modposBranches`): şubenin kasası bugün ModPOS mu. Kütükten okunur (açık, fiziksel,
  *   kasa programı ModPOS); şube türü ve kasa programı yalnız Yönetim konsolunda değişir. ModPOS'a ait kart, yönerge ve
- *   uyarı bu kurala göre görünür; sabah işi yalnız bu şubelerin föyünü çeker. Firma geneli yerler (Ayarlar › ModPOS API,
- *   Yardım, asistanın kılavuzu) hiçbir açık şube ModPOS'ta değilse ModPOS'u hiç anmaz, en az biri ModPOS'taysa hangi şube
+ *   uyarı bu kurala göre görünür. Firma geneli yerler (Yardım, asistanın kılavuzu) hiçbir açık şube ModPOS'ta değilse ModPOS'u hiç anmaz, en az biri ModPOS'taysa hangi şube
  *   için olduğunu adıyla söyler ("Tuzla için").
  * - **Gün düzeyi** (`isModposDay`): şubenin o günü ModPOS günü mü. AsilPOS'a geçen şubenin geçiş gününden önceki günleri
  *   ModPOS günüdür: o günlerin ModPOS verisi (föy, kasa raporu, satış listesi) raporlarda aynen kalır, hiçbir şey silinmez.

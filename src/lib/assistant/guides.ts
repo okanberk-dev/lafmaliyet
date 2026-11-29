@@ -412,17 +412,6 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["saveSettings", "saveStockValuationStart"],
   },
   {
-    id: "modpos-api",
-    kind: "rehber",
-    kasa: "modpos",
-    topic: "ModPOS API: günü çek, ay rakamına yedek",
-    keywords: ["modpos", "modpos günü", "föy çek", "kasa föyü", "ay yedeği"],
-    why: "Günü çekmek geri alınamaz bir hak harcar (günde 2); ay rakamına yedek geçmiş ayların rakamını değiştirir.",
-    path: "/panel/ayarlar#modpos",
-    steps: ["Ayarlar › ModPOS API › şubenin bölümü.", "Bu günü çek'te günü seçin ya da Ay rakamına yedek anahtarını değiştirip onaylayın."],
-    actions: ["fetchModposDay", "saveModposFallback"],
-  },
-  {
     id: "asilpos-gunu-sil",
     kind: "rehber",
     topic: "AsilPOS gününü silmek (409 / z_conflict onarımı)",

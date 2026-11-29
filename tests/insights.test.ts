@@ -92,7 +92,6 @@ test("Sabit gider ayrımı: Eylül tam ay, standart = Excel SabitGiderToplam", (
   assert.equal(f.proration, 0);
   assert.equal(f.overrides, 0);
   assert.equal(f.manual, 0);
-  assert.equal(f.waterExcluded, 0);
 });
 
 test("Açık gün ≠ ayın günü: ay temeli korunur, fark açık gün etkisi olarak ayrılır", () => {
@@ -144,32 +143,19 @@ test("Gelir-gider düzeltmesi ve o aya özel satır ayrı ayrı görünür", () 
   assert.ok(t.fixedFlow.find((l) => l.key === "diger")!.overridden);
 });
 
-test("SU GİDERİ reçetelerde sayılınca sabit giderde ikinci kez sayılmaz", () => {
+test("SU GİDERİ sabit giderdir: reçete maliyeti değişmez, reçeteye göre kârda bir kez sabit gider olarak düşülür", () => {
+  // Su fiyatı hesabı 29 Kasım 2026'da kaldırıldı (docs/planlar/modpos-kaldirma.md): su ve buz maliyetsiz
   const m = withPnl([{ month: "2026-09", rowKey: "manual:su", amount: 3000 }]);
-  assert.ok(m.water.perLiter > 0, "su litre maliyeti hesaplandı");
   const b = dashboard(model, "2026-09").theoretical!;
   const a = dashboard(m, "2026-09").theoretical!;
-  const dMaterial = a.material - b.material;
-  assert.ok(dMaterial > 0);
-  close(a.netProfit - b.netProfit, -dMaterial, "net kâr yalnızca malzeme artışı kadar düşer (Excel B13)");
-  close(a.fixed.faturalar, b.fixed.faturalar, "Faturalar bölümü değişmez");
-  close(a.fixedBreakdown.waterExcluded, 3000, "düşülen su faturası");
-  assert.equal(a.fixedBreakdown.waterInRecipes, true);
-  // Faturaya göre (Gelir-gider) hesapta su bir kez, gider olarak sayılır
+  close(a.material, b.material, "malzeme maliyeti değişmez");
+  close(a.netProfit - b.netProfit, -3000, "net kâr fatura kadar düşer");
+  close(a.fixed.faturalar - b.fixed.faturalar, 3000, "Faturalar bölümü");
+  close(a.fixedBreakdown.manual, 3000, "bu aya özel giderlerde");
+  // Faturaya göre (Gelir-gider) hesapta da bir kez
   const pa = dashboard(m, "2026-09").actual;
   const pb = dashboard(model, "2026-09").actual;
   close(pa.faturalar - pb.faturalar, 3000, "Gelir-gider faturalar");
-});
-
-test("Su için elle birim maliyet varken de SU GİDERİ ikinci kez sayılmaz; 0 ₺/L ise sabit giderde kalır", () => {
-  const ov = withPnl([{ month: "2026-09", rowKey: "manual:su", amount: 3000 }], { settings: { ...ds.settings, suBirimLTOverride: 10 } });
-  const f = dashboard(ov, "2026-09").theoretical!.fixedBreakdown;
-  close(f.waterExcluded, 3000, "elle birim maliyet");
-  const zero = withPnl([{ month: "2026-09", rowKey: "manual:su", amount: 3000 }], { settings: { ...ds.settings, suBirimLTOverride: 0 } });
-  const z = dashboard(zero, "2026-09").theoretical!.fixedBreakdown;
-  assert.equal(z.waterInRecipes, false);
-  assert.equal(z.waterExcluded, 0);
-  close(z.manual, 3000, "reçetelerde su maliyeti yoksa fatura sabit gider sayılır");
 });
 
 test("Açık gün sayısı girilmemiş ayda standart sabit gider kullanılır", () => {
@@ -350,17 +336,10 @@ test("Kâr oranı ayı: önce önceki satış ayı, yoksa sonraki ilk ay (bu ayd
   assert.equal(referenceSalesMonth(onlyFuture, "2026-06"), "2030-01", "başka satış ayı yoksa");
 });
 
-test("Su uyarısı: fatura girilmiş ama o ayın satış listesi yoksa 'SU GİDERİ girilmedi' denmez", () => {
+test("Su ve buz uyarısı yok (su fiyatı hesabı kaldırıldı)", () => {
   const withBill = createModel({ ...ds, pnlEntries: [...ds.pnlEntries, { month: "2026-10", rowKey: "manual:su", amount: 2500 }] });
-  assert.equal(withBill.water.reason, "no-usage");
-  const a = alerts(withBill, "2026-10").find((x) => x.title.startsWith("Su ve buz"));
-  assert.ok(a, "su uyarısı var");
-  assert.equal(a!.title, "Su ve buz maliyeti hesaplanamadı");
-  assert.match(a!.detail, /Ekim 2026 su faturası girildi ama Ekim 2026 ürün satış listesi yok/);
-  assert.ok(!a!.detail.includes("girilmediği için"), a!.detail);
-  assert.equal(a!.href, "/panel/satislar?ay=2026-10");
-  const none = alerts(model, "2026-09").find((x) => x.title.startsWith("Su ve buz"));
-  if (model.water.reason === "no-bill" && none) assert.match(none.detail, /SU GİDERİ girilmediği için/);
+  assert.equal(alerts(withBill, "2026-10").find((x) => x.title.startsWith("Su ve buz")), undefined);
+  assert.equal(alerts(model, "2026-09").find((x) => x.title.startsWith("Su ve buz")), undefined);
 });
 
 // ---------------------------------------------------------------- Yıl şeridi, kategori ortalamaları, ürün durumu, uyarı listeleri

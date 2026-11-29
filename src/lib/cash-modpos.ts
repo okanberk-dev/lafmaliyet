@@ -3,7 +3,7 @@ import { computeCash, diffKind, diffText, type CashReportFields } from "@/lib/ca
 import { money, num } from "@/lib/format";
 import { modposCompare, modposDiffs, type ModposCompareRow, type ModposDiff, type ModposSavedFields } from "@/lib/modpos/compare";
 import { MODPOS_UYARI, type FoyAraKasa, type FoyGider, type FoyKasa, type FoyOdeme, type FoyTahsilat, type KasaFoyu } from "@/lib/modpos/foy";
-import { timeText } from "@/lib/modpos/status";
+import { timeText } from "@/lib/modpos/gecmis";
 import { foysuzBucket, foyWarnings, modposBucket, type ModposSheetPrevious, type ModposZ } from "@/lib/modpos/z";
 
 /**
@@ -109,16 +109,6 @@ export function modposHeadline(sheet: Pick<ModposSheetView, "state" | "final" | 
   parts.push(modposStateText(sheet.state, z, sheet.final));
   parts.push(`${sheet.final ? "Kesin" : "Kesin değil"} (alındı: ${timeText(sheet.fetchedAt, now)})`);
   return parts.join(" · ");
-}
-
-/**
- * Föy olmayan günün satırı: bugün için yarın sabah; geçmiş gün için sabah işi (dün + bir geçmiş gün) ya da Ayarlar'dan
- * elle çekim (docs/MODPOS-API.md › Kota ve çekme sırası)
- */
-export function modposMissingText(date: string, today: string): string {
-  return date >= today
-    ? "Bugünün verisi yarın sabah 08:00'de ModPOS API'den gelir (Ayarlar › ModPOS API'den de çekilebilir)."
-    : "Her sabah 08:00'de dünün verisi ModPOS API'den gelir (Ayarlar › ModPOS API'den de çekilebilir).";
 }
 
 /** İşaretli tutar: "+120 ₺", "−20 ₺", "0 ₺" */

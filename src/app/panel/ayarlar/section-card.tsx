@@ -67,7 +67,7 @@ export function SectionCard({
   actionsClassName?: string;
   /** Telefonda kapalıyken başlığın altında: kayıtlı değerlerin kısa özeti */
   summary?: ReactNode;
-  /** Özet bir uyarı söylüyor (yedek yok, su faturası girilmedi): kapalı satır da önemi taşır (tonun mürekkebi + ikon) */
+  /** Özet bir uyarı söylüyor (yedek yok): kapalı satır da önemi taşır (tonun mürekkebi + ikon) */
   summaryTone?: "warn" | "bad";
   /** Bölümde kaydedilmemiş değişiklik var */
   dirty?: boolean;

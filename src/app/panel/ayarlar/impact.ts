@@ -36,23 +36,13 @@ export type ImpactData = Pick<
   | "expenseCategories"
   | "expenseEntries"
   | "invoices"
-  | "waterSales"
 >;
-
-/** Önizlemeye giden işletme geneli su satışı: litre fiyatının ayı; elle fiyat varken (ay boş) satışı olan son fatura ayı */
-function companyWaterSales(sales: NonNullable<Dataset["waterSales"]>, waterMonth: string | null): NonNullable<Dataset["waterSales"]> {
-  const month = waterMonth ?? sales.salesLines.reduce<string | null>((a, l) => (a === null || l.month > a ? l.month : a), null);
-  return {
-    salesLines: sales.salesLines.filter((l) => l.month === month).map((l) => ({ ...l, note: null })),
-    siteSales: sales.siteSales.filter((r) => r.month === month),
-  };
-}
 
 export function impactData(model: Model): ImpactData {
   const ds = model.ds;
   const cur = ds.currentMonth ?? model.currentMonth;
   const ref = referenceSalesMonth(model, cur);
-  const keep = new Set([latestSalesMonth(model), ref, model.water.month].filter((m): m is string => Boolean(m)));
+  const keep = new Set([latestSalesMonth(model), ref].filter((m): m is string => Boolean(m)));
   // Başabaşın düştüğü online brüt kâr (son kapanmış online ay, breakEvenOf): o ayın satışı da gelir
   const cover = onlineCoverFor(model, ref)?.month;
   // Başabaşın her ay girilen harcamaları (monthlyExpensePlan: geçen aydan bu aya) ve bağlı fatura kategorileri
@@ -70,15 +60,11 @@ export function impactData(model: Model): ImpactData {
     products: ds.products.map((p) => ({ ...p, note: null })),
     recipeItems: ds.recipeItems.map((r) => ({ ...r, note: null })),
     salesLines: ds.salesLines.filter((l) => keep.has(l.month)).map((l) => ({ ...l, note: null })),
-    // Su litresi online siparişleri de sayar: önizlemenin litre fiyatı Hammaddeler'dekiyle aynı kalsın. Elle girilmiş
-    // su fiyatı varken water.month boştur; fiyat önizlemede silinince fatura ayı son satış ayı olur, onun online
-    // satışı da gitsin (satış listesiyle aynı aylar)
+    // Başabaşın online brüt kârı için satış listesiyle aynı ayların online satışı
     siteSales: (ds.siteSales ?? []).filter((r) => keep.has(r.month) || r.month === cover),
     months: ds.months.filter((m) => keep.has(m.month)),
-    pnlEntries: ds.pnlEntries.filter((e) => e.rowKey === "manual:su").map((e) => ({ ...e, note: null })),
-    // Şube seçiliyken su litresi işletme genelinin satışından (denetim 21 Kasım #4): su ayının (elle fiyat varken
-    // faturası ve satışı olan son ayın) bütün şubelerdeki satışı da gider, önizlemenin litre fiyatı modelinkiyle aynı
-    ...(ds.waterSales ? { waterSales: companyWaterSales(ds.waterSales, model.water.month) } : {}),
+    // Önizleme Gelir-gider hücresi okumaz (su fiyatı hesabı kaldırıldı; SU GİDERİ yalnız bunun için gidiyordu)
+    pnlEntries: [],
     staff: ds.staff,
     staffVersions: ds.staffVersions,
     // Part-time'ın çağrıldığı günler (Faz 5): yemek kartı tutarı önizlemede de günle (geçen aydan bu aya)
@@ -148,7 +134,6 @@ export interface SettingsImpact {
   breakEvenDaily: Change | null;
   /** Bu ayın standart sabit gider toplamı (günlük giderler açık gün sayısıyla çarpılır) */
   fixedStandard: Change;
-  waterPerLiter: Change;
 }
 
 const RANK: Record<ProductStatus, number> = { İyi: 0, Dikkat: 1, "Düşük kâr": 2, "Reçete yok": -1 };
@@ -198,7 +183,6 @@ export function settingsImpact(before: Model, after: Model): SettingsImpact {
     salesCostRatio: salesB && salesA && salesB.matchedNet ? { before: salesB.avgCostRatio, after: salesA.avgCostRatio } : null,
     breakEvenDaily: beB !== null && beA !== null ? { before: beB, after: beA } : null,
     fixedStandard: { before: before.fixedStandardTotal, after: after.fixedStandardTotal },
-    waterPerLiter: { before: before.water.perLiter, after: after.water.perLiter },
   };
   impact.any =
     statusChanges.length > 0 ||
@@ -207,8 +191,7 @@ export function settingsImpact(before: Model, after: Model): SettingsImpact {
     changed(impact.avgCostRatio) ||
     changed(impact.grossProfit, 0.5) ||
     changed(impact.breakEvenDaily, 0.5) ||
-    changed(impact.fixedStandard, 0.5) ||
-    changed(impact.waterPerLiter);
+    changed(impact.fixedStandard, 0.5);
   return impact;
 }
 

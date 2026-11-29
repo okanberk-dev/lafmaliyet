@@ -183,8 +183,8 @@ function PackagePriceCell({ row, className }: { row: IngredientRow; className?: 
   const cancelled = useRef(false);
   if (row.priceSource === "water")
     return (
-      <Badge tone="blue" title="Fiyat su faturasından hesaplanır">
-        su faturasından
+      <Badge tone="blue" title="Su ve buz reçete maliyetine girmez">
+        maliyetsiz
       </Badge>
     );
   async function commit() {
@@ -1231,7 +1231,7 @@ function IngredientDialog({
     onClose();
   }
 
-  const sourceLabel = water ? "Su faturasından" : "Fatura / elle";
+  const sourceLabel = water ? "Maliyetsiz (su, buz)" : "Fatura / elle";
   const advancedSummary = [f.countGroup || "Sayım grubu yok", sourceLabel, f.active ? "Aktif" : "Pasif"].join(" · ");
 
   return (
@@ -1317,7 +1317,7 @@ function IngredientDialog({
             <Field
               label="Paket fiyatı"
               htmlFor="i-price"
-              hint={water ? "Su faturasından hesaplanır" : "KDV hariç, iskonto düşülmüş"}
+              hint={water ? "Su ve buz maliyetsiz sayılır" : "KDV hariç, iskonto düşülmüş"}
               error={show("price")}
             >
               <div className="relative">
@@ -1389,7 +1389,7 @@ function IngredientDialog({
             </span>
             <span className="shrink-0 whitespace-nowrap">
               <strong className="font-semibold text-ink tabular">
-                {water ? (row ? tlUnit(row.unitCost) : "su faturasından") : size && price !== null ? tlUnit(price / size) : "–"}
+                {water ? (row ? tlUnit(row.unitCost) : "maliyetsiz") : size && price !== null ? tlUnit(price / size) : "–"}
               </strong>{" "}
               / {f.unit}
             </span>
@@ -1488,10 +1488,10 @@ function IngredientDialog({
                       {f.countGroup && !COUNT_GROUPS.includes(f.countGroup) ? <option>{f.countGroup}</option> : null}
                     </Select>
                   </Field>
-                  <Field label="Fiyat kaynağı" htmlFor="i-src" hint={water ? "Litre maliyeti Gelir-gider'deki SU GİDERİ'nden" : undefined}>
+                  <Field label="Fiyat kaynağı" htmlFor="i-src" hint={water ? "Reçete maliyetine girmez; fiyat yazmak için Fatura / elle seçin" : undefined}>
                     <Select id="i-src" value={f.priceSource} onChange={(e) => set({ priceSource: e.target.value as "manual" })}>
                       <option value="manual">Fatura / elle</option>
-                      <option value="water">Su faturasından (su, buz)</option>
+                      <option value="water">Maliyetsiz (su, buz)</option>
                     </Select>
                   </Field>
                 </div>
@@ -1592,7 +1592,7 @@ function IngredientDialog({
                 </ul>
               </Well>
             ) : null}
-            {/* Su ve buzun fiyatı su faturasından: tedarikçi karşılaştırması yok */}
+            {/* Su ve buz maliyetsiz: tedarikçi karşılaştırması yok */}
             {row.priceSource !== "water" ? <SupplierPrices ingredientId={row.id} onNavigate={onClose} /> : null}
             <div>
               <p className="mb-2 text-sm font-semibold text-ink">
