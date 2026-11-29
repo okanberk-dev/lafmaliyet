@@ -256,7 +256,10 @@ describe("şube ayrımı doğrulaması: Marina seçiliyken Tuzla'nın verisi hi�
     assert.equal(res.status, 200, await res.clone().text().catch(() => ""));
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());
-    return workbookText(wb);
+    // Dosyanın hazırlandığı an veri değildir: iki bakış arasında dakika değişince fark sayılmasın (yalnız bu iki hücre;
+    // verinin kendi tarihleri karşılaştırmada kalır)
+    const stamp = /^(Oluşturulma|Dosyanın hazırlandığı an)\n\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/gm;
+    return Object.fromEntries(Object.entries(workbookText(wb)).map(([sheet, text]) => [sheet, text.replace(stamp, "$1\n<an>")]));
   };
 
   // ------------------------------------------------------------------ Ekranların okumaları (sayfanın verdiği kapsamla)
