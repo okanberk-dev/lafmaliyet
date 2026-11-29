@@ -2,13 +2,15 @@ import { cn } from "@/lib/utils";
 
 import { LAF_BEAN, LAF_LETTERS, LAF_VIEWBOX } from "./laf-paths";
 
-type Tone = "duo" | "ink" | "green" | "cream";
+type Tone = "duo" | "ink" | "green" | "cream" | "night";
 
 const TONES: Record<Tone, { letters: string; bean: string }> = {
   duo: { letters: "#211c18", bean: "#c9a24a" },
   ink: { letters: "currentColor", bean: "currentColor" },
   green: { letters: "#1d6d56", bean: "#c9a24a" },
   cream: { letters: "#fbf8f4", bean: "#e8c877" },
+  /** Gece karosunda (giriş): krem harf, AsilPOS turuncusu çekirdek */
+  night: { letters: "#fbf6f1", bean: "#ff5a1f" },
 };
 
 /** L'Af işareti: L + kahve çekirdeği kesme işareti + A + f (laffogato.net logosu) */

@@ -3,21 +3,25 @@ import type { ReactNode } from "react";
 import { LafMark } from "@/components/brand";
 
 /**
- * Giriş ve parola belirleme sayfalarının çerçevesi: sayfa baştan sona yeşil, üstte L'Af işareti, ortada beyaz kart,
- * altta kısa not. Süs yok; telefonda kart üstten başlar, büyük ekranda ortalanır. `subtitle`: işaretin altındaki ad
- * (Yönetim konsolunun girişi "Yönetim konsolu" der)
+ * Giriş ve parola belirleme sayfalarının çerçevesi (29 Kasım 2026, AsilPOS'un renkleri): sis zemin (koyuda sitenin gecesi),
+ * üstte çok hafif turuncu hale; gece karosunda L'Af işareti ve altında ad, ortada saç telli kart, altta kısa not. Telefonda
+ * kart üstten başlar, büyük ekranda ortalanır. `subtitle`: işaretin altındaki ad (Yönetim konsolunun girişi "Yönetim
+ * konsolu" der)
  */
 export function AuthShell({ children, subtitle = "Yönetim paneli" }: { children: ReactNode; subtitle?: string }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center bg-[#006241] dark:bg-canvas px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:justify-center sm:py-12">
-      <header className="mb-7 flex flex-col items-center gap-2.5">
-        <LafMark tone="cream" className="h-12 sm:h-14" title="L'Affogato" />
-        <p className="text-sm font-semibold text-white/85">{subtitle}</p>
+    <div className="relative isolate flex min-h-dvh flex-col items-center bg-canvas px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:justify-center sm:py-12">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[60vh] bg-[radial-gradient(60%_70%_at_50%_0%,rgb(255_90_31/0.10),transparent_72%)] dark:bg-[radial-gradient(60%_70%_at_50%_0%,rgb(255_90_31/0.14),transparent_72%)]" />
+      <header className="mb-7 flex flex-col items-center gap-3">
+        <span className="flex size-16 items-center justify-center rounded-[20px] bg-[radial-gradient(120%_120%_at_50%_18%,#2a2f33_0%,#0d1012_55%,#050607_100%)] shadow-[0_1px_2px_rgb(13_16_18/0.22),0_16px_32px_-14px_rgb(13_16_18/0.5),inset_0_0_0_1px_rgb(255_255_255/0.08)] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)]">
+          <LafMark tone="night" className="h-[54%] w-auto" title="L'Affogato" />
+        </span>
+        <p className="text-sm font-semibold text-ink-mute">{subtitle}</p>
       </header>
       <main className="w-full max-w-[460px]">{children}</main>
-      <footer className="mt-6 flex flex-col items-center gap-0.5 text-center text-[13px] text-white/75">
+      <footer className="mt-6 flex flex-col items-center gap-0.5 text-center text-[13px] text-ink-mute">
         <p>Ortak cihazda işiniz bitince çıkış yapın.</p>
-        <a href="https://laffogato.net" className="inline-flex min-h-11 items-center px-1 font-semibold text-white underline underline-offset-2">
+        <a href="https://laffogato.net" className="inline-flex min-h-11 items-center px-1 font-semibold text-ink underline underline-offset-2">
           laffogato.net
         </a>
       </footer>

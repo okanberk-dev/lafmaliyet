@@ -64,7 +64,7 @@ export function CodeStep({
       {/* Kod tutmazsa sunucunun metni kipe göre: kurtarma kodunda "uygulamadaki kodu girin" denmez */}
       <input type="hidden" name="mode" value={mode} />
       <p className="flex items-start gap-2.5 text-[15px] leading-6 text-black/70">
-        <ShieldCheck className="mt-1 size-4 shrink-0 text-[#00754A] dark:text-good" aria-hidden />
+        <ShieldCheck className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
         <span>
           {mode === "app" ? "Doğrulama uygulamanızdaki 6 haneli kodu girin." : "Kaydettiğiniz kurtarma kodlarından birini girin (her kod bir kez çalışır)."}
           {email ? <span className="block font-semibold text-black/90">{email}</span> : null}

@@ -147,7 +147,7 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
             </button>
           </div>
           <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] leading-6 text-black/80">
-            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-1 size-5 shrink-0 accent-[#00754A]" />
+            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-1 size-5 shrink-0 accent-[#f04e14]" />
             <span>Kodları güvenli bir yere kaydettim.</span>
           </label>
           {error ? <AuthError>{error}</AuthError> : null}
@@ -166,7 +166,7 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
         <AuthHeading title="İki adımlı doğrulama açık" subtitle={email} />
         <div className="flex flex-col gap-5">
           <p className="flex items-start gap-2.5 text-[15px] leading-6 text-black/70">
-            <CircleCheck className="mt-1 size-4 shrink-0 text-[#00754A] dark:text-good" aria-hidden />
+            <CircleCheck className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
             <span>Hesabınız iki adımlı doğrulamayla korunuyor. Kurtarma kodlarını Hesabım › İki adımlı doğrulama&apos;dan yenileyebilirsiniz.</span>
           </p>
           <button type="button" onClick={() => window.location.assign(next)} className={`${authButton} w-full`}>
@@ -230,7 +230,7 @@ export function TwoFactorSetup({ userId, email, enabled, next }: { userId: numbe
       <AuthHeading title="İki adımlı doğrulamayı kurun" subtitle={ADMIN_2FA_REQUIRED_TEXT} />
       <form onSubmit={begin} className="flex flex-col gap-5">
         <p className="flex items-start gap-2.5 text-[15px] leading-6 text-black/70">
-          <ShieldCheck className="mt-1 size-4 shrink-0 text-[#00754A] dark:text-good" aria-hidden />
+          <ShieldCheck className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
           <span>
             Birkaç dakika sürer: telefonunuza bir doğrulama uygulaması (Google Authenticator, Microsoft Authenticator ya da 1Password) kurun, parolanızı girin, QR kodu okutun. Bundan sonra
             girişte parolanın ardından uygulamadaki 6 haneli kod istenir. Açılınca diğer cihazlardaki oturumlarınız kapanır.

@@ -15,7 +15,7 @@ import { approveConnection, denyConnection } from "@/server/actions/mcp";
  */
 
 const secondaryButton =
-  "inline-flex h-12 min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#00754A] dark:border-good bg-white px-7 text-base font-semibold text-[#00754A] dark:text-good transition-[background-color,transform] hover:bg-[#00754A]/[0.06] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-12 min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#0d1012] dark:border-ink bg-white px-7 text-base font-semibold text-[#bf3908] dark:text-[#ff7a47] transition-[background-color,transform] hover:bg-[#00754A]/[0.06] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60";
 
 function Strong({ parts }: { parts: Rich }) {
   return (
@@ -30,7 +30,7 @@ function Strong({ parts }: { parts: Rich }) {
 function Leaving({ text }: { text: string }) {
   return (
     <p role="status" className="flex items-center gap-3 py-6 text-[17px] font-semibold text-black/80">
-      <Loader2 className="size-5 shrink-0 animate-spin text-[#00754A] dark:text-good" aria-hidden />
+      <Loader2 className="size-5 shrink-0 animate-spin text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
       {text}
     </p>
   );
@@ -127,7 +127,7 @@ export function ConsentForm({ istek, text }: { istek: string; text: ConsentText 
                 const Icon = [Eye, Ban, ShieldCheck][i];
                 return (
                   <li key={line} className="flex items-start gap-2.5">
-                    <Icon className="mt-1 size-4 shrink-0 text-[#00754A] dark:text-good" aria-hidden="true" />
+                    <Icon className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden="true" />
                     <span>{line}</span>
                   </li>
                 );

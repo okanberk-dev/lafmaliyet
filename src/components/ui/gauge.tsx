@@ -22,7 +22,7 @@ const GRADIENTS = {
  * kalır (açık tema aynı); koyu renk `--gd` değişkeninde, `dark:stroke-(--gd)` sınıfı özniteliği ezer.
  */
 const DARK_GRADIENTS = {
-  brand: ["#bce1ff", "#4a5562"],
+  brand: ["#ff5a1f", "#36403d"],
   warn: ["#f2b451", "#6b5330"],
   bad: ["#ff8278", "#6e3a35"],
 } as const;

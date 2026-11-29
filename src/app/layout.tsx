@@ -43,7 +43,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Tarayıcı çubuğu: koyu temada betik (THEME_SCRIPT) #050302 yapar
+  // Tarayıcı çubuğu: koyu temada betik (THEME_SCRIPT) #050607 yapar
   themeColor: "#ffffff",
   // Açık ve koyu tema (docs/KOYU-TEMA.md): seçim globals.css'teki color-scheme'i belirler; "light dark" ilk boyamadan
   // önceki boş sayfanın sistemin rengiyle gelmesi için (koyu seçende beyaz parlama olmasın)
