@@ -130,12 +130,12 @@ Z'deki gibi). **Günde en az** = kalan ÷ kalan gün. Örnek: kalan 133.900 ₺,
 - Satış listesi olmayan süren ayda KPI satırının üçüncü rakamı **"Ay sonu tahmini kâr/zarar"** kartın orta tahminidir;
   dökümü kartın dökümüyle aynı. Eski "bu tempoyla ciro × brüt kâr oranı − standart sabit gider" tahmini ve yıl grafiğinin
   yanındaki "{Ay} gidişatı" kartı kaldırıldı (29 Kasım 2026): aynı soruya iki rakam olmasın.
-- **"Olağan bir ayda günlük başabaş"** (eski adı "Zarar etmemek için günlük satış (başabaş)") başka bir rakamdır:
+- **"Olağan bir ayda günlük başabaş"** (29 Kasım 2026'ya kadar başka adla yazıyordu) başka bir rakamdır:
   **standart bir ayın** planlama rakamı (standart aylık sabit gider + her ay girilen harcamalar − online brüt kârı) ÷ brüt
-  kâr oranı ÷ ayda açık gün. Genel bakış, Analiz, Ayarlar önizlemesi, Sabit giderler, Yardım, Excel ve Claude aynı adı
+  kâr oranı ÷ ayda açık gün. Genel bakış, Analiz, Ayarlar önizlemesi, Sabit giderler, Yardım, dışa aktarım ve Claude aynı adı
   kullanır. Bu ayın kalan günleri için kartın "kalan N günde günde en az" satırına bakın.
 
-## Excel ve Claude
+## Dışa aktarım ve Claude
 
 - **Dışa aktarım** (Genel bakış › Dışa aktar): Özet sekmesinde "{AY} AY SONU TAHMİNİ" bölümü: bugüne kadar net, tahmini
   kâr / zarar (temkinli, iyimser), kalan günlerin cirosu, ay sonu ciro, başabaş cirosu, kalan günlerde günde en az,
@@ -152,7 +152,7 @@ Z'deki gibi). **Günde en az** = kalan ÷ kalan gün. Örnek: kalan 133.900 ₺,
 | Metinler (saf) | `src/lib/calc/ay-sonu-text.ts`; başabaş KPI'ının adı `src/lib/calc/break-even-label.ts` |
 | Sunucu | `src/server/data/ay-sonu.ts` › `loadAySonu` (sayfanın modelinden, ek sorgu yok) |
 | Kart | `src/app/panel/ay-sonu-card.tsx` (sunucu bileşeni) |
-| Excel, Claude | `src/app/api/export/workbook.ts` › `aySonuLines`; `src/lib/mcp/answers/month.ts` |
+| Dışa aktarım, Claude | `src/app/api/export/workbook.ts` › `aySonuLines`; `src/lib/mcp/answers/month.ts` |
 | Testler | `tests/ay-sonu.test.ts` (altın örnekler), `tests/ay-sonu-motor.test.ts`, `tests/ay-sonu-kart.test.ts`, `tests/ay-sonu-db.test.ts` (gerçek veritabanı ve sayfalar, roller) |
 
 Sırada: aylık **hedef kâr** ve onun için günde en az (PR-3), tahmin zarar gösterirken yöneticinin zili ve Haftalık özette

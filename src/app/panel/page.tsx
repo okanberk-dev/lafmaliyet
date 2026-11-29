@@ -1,7 +1,6 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import {
   ArrowRight,
-  CalendarClock,
   CalendarDays,
   ChartColumn,
   ChartNoAxesColumn,
@@ -1284,10 +1283,11 @@ function ProductRank({
 
 /** Kaç gider kalemi tek tek listelensin; kalanı tek satırda toplanır */
 /**
- * KPI ızgarasında rakamlar aynı satırdan başlar: en uzun etiket ("Olağan bir ayda günlük başabaş") telefonda
- * 3 satır (360-430 px), 640-767 px'te ve dört sütunda (1280-1680 px) 2 satır, aradaki iki sütunda tek satır (30 Eki
- * ölçümü); o satırdaki etiketlere aynı en az yükseklik. İki sütunda yalnız ikinci satır (başabaş ve komşusu): üst satır
- * uzamaz
+ * KPI ızgarasında rakamlar aynı satırdan başlar: en uzun etiket telefonda 3 satıra kadar (360-430 px), 640-767 px'te ve
+ * dört sütunda (1280-1680 px) 2 satır, aradaki iki sütunda tek satır (30 Eki ölçümü, eski adla "Zarar etmemek için…");
+ * o satırdaki etiketlere aynı en az yükseklik. 29 Kasım: yeni adlar ("Olağan bir ayda günlük başabaş", "Ay sonu tahmini
+ * kâr/zarar") 390 px'te 2 satır; 360 px'te 3 satıra inebildiği için sınıf değişmedi. İki sütunda yalnız ikinci satır
+ * (başabaş ve komşusu): üst satır uzamaz
  */
 const KPI_LABELS =
   "max-sm:[&>:nth-child(n+3)_[data-stat-label]]:min-h-[3lh] sm:max-md:[&>:nth-child(n+3)_[data-stat-label]]:min-h-[2lh] xl:[&_[data-stat-label]]:min-h-[2lh]";

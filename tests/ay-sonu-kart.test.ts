@@ -20,7 +20,7 @@ import { aySonuBlocks, roundTl } from "../src/lib/calc/ay-sonu-text";
 import { BREAK_EVEN_STANDARD_LABEL } from "../src/lib/calc/break-even-label";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset, ExpenseCategory, FixedExpense, Staff } from "../src/lib/calc/types";
-import { resolveMonths, tillMonths, type MonthEntry, type TillRow } from "../src/lib/cash-month";
+import { resolveMonths, tillMonths, type TillRow } from "../src/lib/cash-month";
 import { DEFAULT_SETTINGS } from "../src/lib/constants";
 import { tl } from "../src/lib/format";
 import { monthSummary } from "../src/lib/mcp/answers/month";
@@ -38,7 +38,6 @@ const span = (from: string, to: string): string[] => {
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
 };
-const entry = (month: string, o: Partial<MonthEntry> = {}): MonthEntry => ({ month, openDays: null, posRevenue: null, discounts: null, offRevenue: null, cardShare: null, note: null, ...o });
 
 const FIXED: FixedExpense[] = [
   { id: 1, name: "Kira", section: "kira", period: "aylik", amount: 90_000, branchId: "tuzla", note: null, active: true, sortOrder: 1 },
