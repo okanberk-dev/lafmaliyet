@@ -18,8 +18,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   yeni düzenli istek olmadan (sitenin sürüm sinyali, Uzaktan'ın yanıtı, 10 dakikalık bağlantı sorusu); kasada kaynak
   `'panel'` ve laffogato.net kimliği ayrı sütunda; üç kipli, şube şube ve geri alınır geçiş (`site` → `karma` → `panel`);
   Uzaktan'ın Menü sekmesi panele yazar; kasada eklenen ürün panele bildirilir; görsel S3 uyumlu depoda; sitede kalemin
-  şubeleri kalıcı bilgi; uygulama, Marina'da online sipariş ve sitesiz şube için ana hatlar. 21 karar (KM-1–KM-21),
-  sahibe kalan beş karar. Yalnız belge; kod değişmedi. Uygulama aşağıda (Devam eden).
+  şubeleri kalıcı bilgi; uygulama, Marina'da online sipariş ve sitesiz şube için ana hatlar. 22 karar (KM-1–KM-22),
+  sahibe kalan dört karar; eleştiri turu kodla doğruladı. Yalnız belge; kod değişmedi. Uygulama aşağıda (Devam eden).
 
 - **Yeni şube site ve uygulama olmadan doğar** (dal yeni-sube-sitesiz, 29 Kasım; [docs/planlar/sube-urunleri.md](docs/planlar/sube-urunleri.md)
   E1, P2): sahibin sözü "Başka şubelerde lafmobil uygulaması ve e-ticaret sitesi olmayacak". Şubeye yeni özellik `site`
