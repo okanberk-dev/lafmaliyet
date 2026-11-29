@@ -1,6 +1,6 @@
 # Devam notu (26 Kasım 2026 akşamı)
 
-> **Güncel durum, sıra ve devam istemi:** [KALANLAR.md](../../KALANLAR.md) (28 Kasım 2026). Kullanıcı "kalanlardan devam et"
+> **Güncel durum, sıra ve devam istemi:** [KALANLAR.md](../../KALANLAR.md) (30 Kasım 2026). Kullanıcı "kalanlardan devam et"
 > derse oradan başlanır; bu not tarihçe ve paketlerin ayrıntısı için kalır.
 
 Bu oturum (session_01Qdyb35Fked3nYaVSW3owcj) kullanım limitine yaklaştığı için kalan işleri, önerileri ve sırayı burada
@@ -413,6 +413,15 @@ girdikten sonra).
   `emin-olunmayanlar.csv`).
 - Sahibe kalan: iki PR birleşince Ürünler › Site menüsü › ModPOS adları: listeye bak, "Yazımı seç" ve "Emin değil"
   satırlarını düzelt ya da seçimi kaldır, Önizle ve uygula → Onayla.
+
+## 30 Kasım gece: KALANLAR.md gerçek durumla (dal kalanlar-30-kasim)
+
+- KALANLAR.md'nin §4'ü üç depodaki PR'lar ve kodla karşılaştırılıp yeniden sıralandı: (1) sabah doğrulaması (Tuzla
+  kasasının ModPOS dönemi) ve ModPOS / su fiyatı kaldırma (#226); (2) açık işler (Yemeksepeti #223, panel temasının
+  kalanı, Uzaktan açılış ekranı; sitede büyük İ site #309 ile bitti); (3) ana iş tasarımın §11.2 sırasıyla (P1 #221 bitti; K1, S2, P2, K2 …
+  Marina geçişi); (4) öteki kalanlar (Ş-E6, M-A2, Y1, U2, K8, W1, F1, PS2, L3, O1, L5–L12, Ş-E8/9, S2, G1, G2, B1, O3);
+  (5) ModPOS tablo silme. Kurallara eşik %95, otomatik devamın kurulması, başka oturumlarla çakışma, makine yükü ve iz
+  denetimi eklendi. Biten iş YAPILACAKLAR.md › Bitenler'de tek satırda.
 
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
