@@ -990,6 +990,27 @@ export interface PnlMonthCalc {
 }
 
 /**
+ * Ayın ay sonu görünümünün günleri (docs/planlar/ay-sonu-tahmini.md §6.1; `pnlMonth(ay, { monthEnd })`). Görünüm aylık
+ * kalemleri ve maaşı ay bitmiş gibi sayar; ciro, mal maliyeti, komisyon, harcama, fatura ve elle hücreler bugüne kadarki
+ * kalır. Biten bir ayda `openDays` ayın açık günü verilince görünüm `pnlMonth(ay)` ile hücre hücre aynıdır
+ */
+export interface MonthEndDays {
+  /** Ayın tahmini açık günü: bugüne kadarki açık gün + kalan ve eksik günler (kapalı işaretliler hariç) */
+  openDays: number;
+  /** "Tümü"de şube şube aynısı (info.byBranch); verilmeyen şube kendi bilgisiyle */
+  byBranch?: Readonly<Record<string, number>>;
+}
+
+/** Ay sonu görünümünün önbellek anahtarı: ayrı (`${ay}|son`), günleriyle (farklı günle çağrı eski sonucu almasın) */
+function monthEndCacheKey(month: string, end: MonthEndDays): string {
+  const byBranch = Object.entries(end.byBranch ?? {})
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([id, d]) => `${id}=${d}`)
+    .join(",");
+  return `${month}|son|${end.openDays}|${byBranch}`;
+}
+
+/**
  * Mal maliyetinin yöntemi (Gelir-gider'in ay sütununda): "sayim" açılış + alınan − ay sonu sayımı; "dagitim" sayım
  * aralığına reçeteye göre tüketim oranında dağıtıldı (tahmini); "tahmin" kapanışı henüz bilinmeyen ay, reçeteye göre;
  * "sube" tek şube seçili: faturalar ve stok devri işletme geneli olduğundan şubenin satışından reçeteye göre
@@ -2768,25 +2789,57 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
 
   /** Ayın "aynı gider iki kez" bulguları (pnlMonth hesaplar; duplicateExpenses okur) */
   const duplicateCache = new Map<string, DuplicateExpense[]>();
-  function pnlMonth(month: string): PnlMonthCalc {
-    let pm = pnlCache.get(month);
+  /**
+   * Ay sonu görünümünün personeli (docs/planlar/ay-sonu-tahmini.md §6.1, §6.3): part-time Vardiya planındaki ayın bütün
+   * günleriyle (`planned`); yemek kartının günü Gelir-gider'deki gibi. Biten ayda personnelFor(ay) ile aynı tutarlar
+   */
+  function personnelEndFor(month: string): PersonnelSummary {
+    return personnelSummary(
+      ds.staff,
+      st,
+      month,
+      ds.staffVersions,
+      (x) => calledDaysOf(x, month, { planned: true }),
+      (x) => asilposMealDaysOf(x, month),
+    );
+  }
+  /**
+   * Ayın Gelir-gider hesabı. `monthEnd` verilince ayın ay sonu görünümü (docs/planlar/ay-sonu-tahmini.md §6.1): aylık
+   * kalemler, maaş ve stopaj ay bitmiş gibi (kasa kaynaklı ayda ilk raporun gününden ay sonuna, elle ayda tahmini açık
+   * günle), günlük kalem tahmini açık günle, part-time Vardiya planının bütün günleriyle; ciro, mal maliyeti, komisyon,
+   * harcama, fatura ve elle hücreler bugüne kadarki. Ayrı önbellekte durur; "aynı gider iki kez" bulgularını yazmaz.
+   * `monthEnd` verilmeyen çağrı bugünkü hesabın aynısıdır
+   */
+  function pnlMonth(month: string, opts?: { monthEnd?: MonthEndDays }): PnlMonthCalc {
+    const monthEnd = opts?.monthEnd;
+    const cacheKey = monthEnd ? monthEndCacheKey(month, monthEnd) : month;
+    let pm = pnlCache.get(cacheKey);
     if (pm) return pm;
     const info = monthInfo.get(month);
     const overrides = pnlByMonth.get(month) ?? new Map<string, number>();
     const notes = pnlNotes.get(month);
     const noteOf = (key: string) => notes?.get(key) ?? null;
     const dim = daysInMonth(month);
-    const openDays = info?.openDays ?? 0;
+    const openDays = monthEnd ? monthEnd.openDays : (info?.openDays ?? 0);
     // Aylık kalemler ve personel bu günle (kasa raporlarından gelen ayda takvim günü; biten ayda ayın sonuna kadar;
-    // prorationDays)
-    const closedMonth = month < currentMonth;
-    const days = prorationDays(info, closedMonth);
+    // prorationDays). Ay sonu görünümü ayı bitmiş sayar, oranlamanın açık günü tahminidir (ay bilgisi yoksa yalnız o)
+    const closedMonth = monthEnd ? true : month < currentMonth;
+    const prorationInfo: Month | undefined = monthEnd
+      ? info
+        ? { ...info, openDays: monthEnd.openDays }
+        : { month, openDays: monthEnd.openDays, posRevenue: null, discounts: 0, offRevenue: 0, note: null }
+      : info;
+    const days = prorationDays(prorationInfo, closedMonth);
     const ratio = days / dim;
     // "Tümü": şubeye bağlı kişi ve kalem kendi şubesinin günüyle (şubenin açılış ayında açılış gününden; şube görünümüyle
-    // aynı, Tümü şubelerin toplamı). İşletme geneli kalem ve o ay bilgisi olmayan şube işletmenin günüyle
+    // aynı, Tümü şubelerin toplamı). İşletme geneli kalem ve o ay bilgisi olmayan şube işletmenin günüyle. Ay sonu
+    // görünümünde şubenin tahmini açık günüyle (verilmişse)
     const branchDays = (branchId: string | null | undefined): { days: number; open: number } => {
       const own = !ds.branchView && branchId ? info?.byBranch?.[branchId] : undefined;
-      return own ? { days: prorationDays(own, closedMonth), open: own.openDays ?? 0 } : { days, open: openDays };
+      if (!own) return { days, open: openDays };
+      const endOpen = monthEnd && branchId ? monthEnd.byBranch?.[branchId] : undefined;
+      const b = endOpen === undefined ? own : { ...own, openDays: endOpen };
+      return { days: prorationDays(b, closedMonth), open: b.openDays ?? 0 };
     };
     // İşletme geneli kalemin günü (Faz 5): "Tümü"de işletmenin günü; şube seçiliyken de işletmenin (Dataset.companyMonths,
     // "Tümü"nün ay bilgisi): bilgi satırı Tümü'nün saydığı tutarı gösterir. Verilmemişse (test, eski çağıran) şubenin günü
@@ -2866,8 +2919,9 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
 
     // Personel, faturalar, kira, genel
     const sections: Record<FixedSection | "komisyon", number> = { personel: 0, faturalar: 0, kira: 0, genel: 0, komisyon: 0 };
-    // Personel: o ay çalışanlar, o ayın maaşıyla (elle girilen bordro tutarı her zaman geçerli)
-    const pers = personnelFor(month);
+    // Personel: o ay çalışanlar, o ayın maaşıyla (elle girilen bordro tutarı her zaman geçerli). Ay sonu görünümünde
+    // part-time Vardiya planının bütün günleriyle (personnelEndFor)
+    const pers = monthEnd ? personnelEndFor(month) : personnelFor(month);
     // Tam zamanlı kişinin oranı şubesinin günüyle; şubelerin günü farklıysa (bir şubenin açılış ayı) parçalar kişi kişi
     // oranlanır. Part-time (Faz 5) oranlanmaz: çağrıldığı gün zaten o ayın (bugüne kadarki) günüdür
     const fullRows = pers.rows.filter((r) => !isPartTime(r.staff));
@@ -2928,10 +2982,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // "Açık güne göre oranla" kapalı kalem (kira varsayılanı) biten ayda tam ay; süren ayda bugüne kadarki pay (ciroyla
     // aynı dönem). Resmi kirası olan kalemin stopajı ayrı satır: resmi brüt × kira stopajı oranı, kiranın gün payıyla
     // Tam ay yalnız kafenin verisi olan aylarda (ilk veri ayından önce, başlangıç ayı yazılmamış kalem 0 kalır)
-    const fullDays = month < currentMonth && firstDataMonth !== null && month >= firstDataMonth ? dim : days;
+    const fullDays = closedMonth && firstDataMonth !== null && month >= firstDataMonth ? dim : days;
     // İşletme geneli tam ay kalem (Faz 5): şube seçiliyken de işletmenin günüyle ve ilk veri ayıyla (bilgi satırı Tümü'nün
     // saydığı tutar; süren ayda işletmenin günü, şubenin verisinden önceki kapanmış ayda tam ay)
-    const sharedFullDays = month < currentMonth && companyFirstDataMonth !== null && month >= companyFirstDataMonth ? dim : companyDays().days;
+    const sharedFullDays = closedMonth && companyFirstDataMonth !== null && month >= companyFirstDataMonth ? dim : companyDays().days;
     const rentRate = rentWithholdingRate(month);
     const officialRent: PnlMonthCalc["officialRent"] = [];
     // İşletme geneli (Faz 5, sahibin kararı 4): şubesi boş sabit gider ve stopajı, silinmiş kalemin elle girişi, elle
@@ -3038,7 +3092,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       const cell = cells.get(`fixed:${d.fixedId}`);
       if (cell) cell.warn = duplicateCellWarn(d);
     }
-    duplicateCache.set(month, duplicates);
+    // Ay sonu görünümünün tutarları ayın bulgularını değiştirmez (duplicateExpenses Gelir-gider'in hesabını okur)
+    if (!monthEnd) duplicateCache.set(month, duplicates);
 
     // Komisyonlar. Banka POS komisyonu yalnız banka kartı payıyla (yemek kartınınki aşağıda kendi faturalarıyla; E-43)
     const revenue = info?.posRevenue ?? null;
@@ -3109,7 +3164,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       revenueTotalNet,
       profit: (revenueTotalNet ?? 0) - expenses,
     };
-    pnlCache.set(month, pm);
+    pnlCache.set(cacheKey, pm);
     return pm;
   }
 
@@ -3146,7 +3201,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
 
   /** Gelir-gider yıllık tablo satır tanımları (aylardan bağımsız sabit sıra) */
   function pnlRowDefs(months: string[]): PnlRowDef[] {
-    const monthsCalc = months.map(pnlMonth);
+    const monthsCalc = months.map((m) => pnlMonth(m));
     const suppliers = new Set<string>();
     const commSuppliers = new Set<string>();
     const fixedKeysWithValue = new Set<string>();

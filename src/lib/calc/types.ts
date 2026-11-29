@@ -7,6 +7,7 @@ import type { SiteSalesMonth } from "../site-sales/schema";
 import type { AsilposIkramData } from "../asilpos/ikram";
 import type { AsilposWorked } from "../asilpos/personel";
 import type { PosFroms, SwitchDays } from "../pos/tills";
+import type { TillRow } from "../cash-month";
 
 import type { PurchaseLot } from "./fifo";
 
@@ -740,6 +741,20 @@ export interface Dataset {
    * YYYY-MM-DD, sıralı). Süren ayın ay sonu öngörüsü bu günleri açık saymaz (denetim E-41). Yoksa boş
    */
   closedDays?: string[];
+  /**
+   * Ay sonu tahmininin günlük kasa satırları (docs/planlar/ay-sonu-tahmini.md §4): görünümün tillRows'u, (bu ayın 1'i − 70
+   * gün) ile ay sonu arası. Ciro src/lib/kiyas.ts › cellReader ile okunur (Kıyas'la aynı kural). Yalnız ay sonu tahmini
+   * okur; yoksa boş
+   */
+  tillRecent?: readonly TillRow[];
+  /** Görünümün açık fiziksel şubeleri: kimlik, ad, açılış günü (cellReader'ın KiyasBranch'i). Yalnız ay sonu tahmini okur */
+  viewBranches?: readonly { id: string; name: string; openedOn: string | null }[];
+  /**
+   * Kapalı işaretli günler şube şube, aynı aralıkta (ileri tarihliler dahil; raporu olan gün hariç): closedDaysIn +
+   * closedRowApplies(row, şube). Özel günler ekranından bağımsız: kaynak special_days'in `kapali` satırları. Yalnız ay sonu
+   * tahmini okur ("Tümü"nün `closedDays`'i bütün şubelerin birleşimidir)
+   */
+  closedByBranch?: Readonly<Record<string, readonly string[]>>;
   /**
    * Şubelerin banka POS oranı (Şubeler › POS oranı, branches.pos_rate; sahibin kararı 23 Kasım 2026: iki şube %2):
    * banka POS komisyonu = Σ şube (kart × şubenin oranı) (engine.ts posCommission). Kütükte olmayan şube (testler,

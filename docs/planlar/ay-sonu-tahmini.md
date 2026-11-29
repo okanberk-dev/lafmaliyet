@@ -937,3 +937,49 @@ docs/planlar/DEVAM.md ve `npm run asistan:bilgi`.
 | K17 | CİRO KİRASI değişken mi? | Sabit (elle, geçen ayın tutarı) | Ciroya oranı panelde tanımlı değil, elle yazılıyor | Sabit giderlere "ciro payı" türü gelirse değişkene alınır |
 | K18 | Yeni şubenin açılış günü? | Geçmişe girmez | Yarım gün; gerçek veride belirgin düşük | `AY_SONU` kuralı |
 | K19 | "Gelir-gider'in ay görünümü" nerede? | Yıl kartlarının altında, süren ay için, her genişlikte | Masaüstünde sunucuda tek ay görünümü yok; telefonun ay seçimi istemcide | Kart `?ay=` süren aysa telefon ay görünümünün içine alınabilir |
+
+## 19. Uygulama notları
+
+### PR-1 · Motor ve saf modül (28 Kasım 2026, dal `ay-sonu-motor`)
+
+Belgenin yedi altın örneği (§15.1) kodda kuruş duyarlığında aynen çıktı; belgede düzeltilecek sayı bulunmadı. Belgenin
+açık bıraktığı ya da kendi içinde iki türlü okunabilen yerlerde en güvenli seçenek uygulandı:
+
+- **Önbellek anahtarı** (§6.1): `${ay}|son`'un arkasına günler de eklendi (`${ay}|son|<açık gün>|<şube=gün,…>`): aynı ay
+  başka günlerle çağrılırsa eski sonuç dönmesin.
+- **"Aynı gider iki kez" bulguları:** ay sonu görünümü ayın bulgularını yazmaz (Genel bakış uyarısı ve Gelir-gider
+  hücresi Gelir-gider'in kendi tutarlarıyla kalır). Testle denetlenir: önce ay sonu görünümü çağrılan modelde Gelir-gider
+  ve bulgular aynı.
+- **Ay bilgisi yokken ay sonu görünümü** (ayın ilk sabahı): oranlamanın ay bilgisi yalnız tahmini açık günle kurulur
+  (kaynaksız: elle ay gibi). `aySonuOf` bu durumda bugüne kadarki 0 + kalan günleri verir.
+- **Açılış günü** (§4.3, K18): `tillOpenedOn`'un kuralıyla. Açılış günü yazılıysa o günden sonraki ilk satış; boşsa
+  (Tuzla dışında) şubenin ilk satırı açılıştır, ama yalnız satırlar veri kümesinin penceresinin (bu ayın 1'i − 70 gün,
+  `TILL_RECENT_DAYS`) başından sonra başlıyorsa; Tuzla'nın eski verisinde açılış günü bilinmez. Pencerenin başı ile
+  geçmişin başı arasındaki iki hafta bunu ayırır.
+- **"Genel" tahmin** (§4.4 madde 3): son 28 günde hiç gözlem yoksa (şube uzun süre kapalıydı) geçmişin bütün gözlemleri.
+  **Kaba** (§4.5) belgedeki gibi bütün gözlemlerle.
+- **Verisi olmayan şubenin günleri** ("yok"): gün gün listede 0 değerle ve "veri yok" yazısıyla durur; kalan cirosu 0.
+  Kalite "Tümü"de "az veri" olur (veri eksik).
+- **Kalan gün hiç yoksa** (son raporun günü ayın son günü): geçmiş gerekmez, tahmin `A`'dır (§3.3 madde 3, §7); şube
+  "henüz erken" eşiğinin altında olsa da durum `tahmin`.
+- **Katkı payı sınırları** kayan nokta payıyla (1e-9): `1 − (0,88 + 0,02)` 0,0999… çıkar, tam %10 "çok düşük" sayılmaz.
+- **Hedef kâr** katkı payı sıfır ya da eksiyken: satır kalır, günde en az yok (`perDay: null`; kart "hesaplanamaz" der).
+- **"Tümü"nün ay sonu açık günü**: Tümü'nün bugüne kadarki açık günü + N + Tümü'nün eksik günleri; şube şube aynısı
+  `byBranch`'te (her şubenin kalan ve eksik günleri). N belgedeki gibi yalnız kalan günler (eksik günler `K`'nin içinde,
+  `N`'de değil; "günde en az" `Kalan ÷ N`).
+- **Elle Gelir-gider satırları** (§6.2 b): `model.pnlValue` yerine veri kümesinin elle girişlerinden (`pnlEntries`)
+  okunur: "yazılmış" = o ayın satırı var.
+- **Not `oran-yok`**: başlık §12.3'teki gibi ("Henüz erken: maliyet oranı için veri az"); §5 madde 2'deki cümle
+  ("… en az 7 açık gün gerekiyor") metnin ikinci satırında. Not `erken` hiç gözlem yokken "Henüz erken: bu şubede kasa
+  verisi yok" ("Tümü"de "kasa verisi yok").
+
+İmzalara eklenenler (belgenin §14.3'ündekilerin hepsi aynen var):
+
+- `DayEstimate.samples` (tahmine giren gözlem sayısı; kalite ve "veri yok" yazısı bundan), `AySonu.dim`, `AySonu.scope`,
+  `AySonu.sections` (döküm bölüm bölüm), `AySonu.remaining.closed` (gün gün listedeki kapalı günler).
+- `AySonuNumbers`'a isteğe bağlı `sections`, `manualMonths` (not `elle-ay`), `partTimeUnplanned` (not `parttime-plan`;
+  kişi adı yok).
+- Dışa açılan yardımcılar: `halves` (§4.4), `cutoffOf` (§4.1), `missingOf` (§4.2), `TILL_RECENT_DAYS`.
+- `ay-sonu-text.ts`: `aySonuNotes`, `aySonuBell`, `aySonuBreakdown` yanında `aySonuHeader`, `aySonuBlocks` (§12.3'ün
+  üç bloğu), `aySonuDayList`, `aySonuWeekly` (§11.2; kaynağı PR-4'te `WeeklyItem`'a eklenir), `ratiosText` ve §12.6'nın
+  metinleri (`AY_SONU_INFO`, `AY_SONU_STAT_INFO`, `BREAK_EVEN_STANDARD_NOTE`, `BREAK_EVEN_STANDARD_LABEL`).
