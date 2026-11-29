@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **Var olan ürünü sitede açıp bağlama: "Sitede aç ve bağla"** (bu PR, 29 Kasım; kullanıcı belgesi
+  [docs/SITE-MENU.md › Var olan ürünü sitede açmak](docs/SITE-MENU.md)): sahip ürünü "Sitede de satılsın" görünmeden
+  önce ekledi; ürün yalnız panelde kaldı, kasada ve Uzaktan'da görünmedi. Ürün kartının Site menüsü kartında, ürün bağlı
+  değilken ve koşullar tutarken "Sitede aç ve bağla": kalem sitede açılır, var olan satır(lar) bağlanır (M ve L
+  birlikte), yeni panel ürünü açılmaz. İlk açılış hatası da düzeldi: panelin kopyasında `writesCreate` yokken Ürünler ve
+  ürün kartı sayfası eşitlemeyi bekler (en çok 8 sn). Göç yok.
+
 - **Yeni ürün sitede de açılır: "Sitede de satılsın"** (bu PR, 29 Kasım; B2,
   [docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §4.3; kullanıcı belgesi
   [docs/SITE-MENU.md › Sitede de satılsın](docs/SITE-MENU.md)): sahibin sözü "ladmin'den ürün ekleyince yansımadı AsilPOS'a".

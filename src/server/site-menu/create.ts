@@ -9,26 +9,31 @@ import {
   createFailureMessage,
   createRows,
   duplicateMessage,
+  existingSiteRows,
   isUnknownOutcome,
+  OPEN_EXISTING_LINKED,
   otherBranchMessage,
   SITE_CREATE_PATH,
   SITE_CREATE_UNSUPPORTED,
   siteAdminHref,
   siteNameTaken,
+  siteOnlyLinkMessage,
   siteOnlyMessage,
   siteScopeAllowed,
   type SiteCreateBody,
 } from "@/lib/site-menu/create";
 import type { PanelSize } from "@/lib/site-menu/new-product";
+import type { SaleValues } from "@/lib/site-menu/plan";
 import type { PushFailure } from "@/lib/site-menu/push";
 import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
+import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 
-import { assertNewFromSite, createLinkedProducts, LINK_OFF_ERROR, type NewFromSiteResult } from "./link";
+import { assertNewFromSite, createLinkedProducts, LINK_OFF_ERROR, linkAllOrNothing, type LinkedProduct, type NewFromSiteResult } from "./link";
 import { callSite, readMenuSyncState, readSiteSnapshot, SiteRequestError } from "./sync";
 
 /**
@@ -172,7 +177,12 @@ export type SiteProductResult =
  * sitenin `writes.create` ve `homeBranch` duyurusu, şube seçimi ("Tümü" ya da ana şube; bu adımda yalnız ana şube)
  * ve kategori burada yeniden denetlenir. Ret durumunda siteye istek gitmez.
  */
-export async function createSiteProduct(user: { id?: number; name: string }, input: SiteProductInput): Promise<SiteProductResult> {
+/**
+ * Sitede kalem açmanın ortak koşulları ("Sitede de satılsın" ve "Sitede aç ve bağla"): site bağı, sitenin
+ * `writes.create` ve `homeBranch` duyurusu, şube seçimi ("Tümü" ya da ana şube) ve sitenin kategorisi. Değilse
+ * UserError; siteye istek gitmez.
+ */
+async function siteCreateContext(categoryKey: string) {
   if (!siteLinkSecret()) throw new UserError(LINK_OFF_ERROR);
   const state = await readMenuSyncState();
   if (!state.writesCreate || !state.homeBranch) throw new UserError(SITE_CREATE_UNSUPPORTED);
@@ -181,7 +191,12 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
   if (!home) throw new UserError(SITE_CREATE_UNSUPPORTED);
   // Bu adımda yalnız ana şube için (K28): başka şube seçiliyken siteye istek gitmez, ürün kasadan ya da Uzaktan'dan eklenir
   if (!siteScopeAllowed(scope, home.id)) throw new UserError(otherBranchMessage(home.name));
-  if (!state.siteCategories.some((c) => c.key === input.categoryKey)) throw new UserError("Sitenin kategorisi bulunamadı; sayfayı yenileyin");
+  if (!state.siteCategories.some((c) => c.key === categoryKey)) throw new UserError("Sitenin kategorisi bulunamadı; sayfayı yenileyin");
+  return { scope, home };
+}
+
+export async function createSiteProduct(user: { id?: number; name: string }, input: SiteProductInput): Promise<SiteProductResult> {
+  const { scope, home } = await siteCreateContext(input.categoryKey);
   const name = cleanName(input.name);
   const siteName = cleanSiteName(input.siteName);
   const rows = createRows(input.priceMinorL, input.size);
@@ -247,5 +262,112 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
     recovered,
     created: linked.created,
     first: linked.first,
+  };
+}
+
+export interface ExistingOnSiteInput {
+  /** Pencere açıkken sabit UUID */
+  requestId: string;
+  /** Kartı açık panel ürünü; aynı adın M ve L satırları birlikte (existingSiteRows) */
+  productId: number;
+  siteName: string;
+  categoryKey: string;
+  /** M ya da tek fiyat (kuruş) */
+  priceMinor: number;
+  /** L fiyatı (kuruş): iki satırda zorunlu, tek satırda 0 */
+  priceMinorL: number;
+  taxRatePct: number | null;
+  onMenu: boolean;
+}
+
+export type ExistingOnSiteResult =
+  | {
+      status: "linked";
+      siteMenuId: string;
+      siteName: string;
+      homeName: string;
+      adminUrl: string;
+      onMenu: boolean;
+      recovered: boolean;
+      /** Bağlanan satırlar ve bağlandıktan sonraki (sitenin) değerleri */
+      linked: { productId: number; label: string; slot: SiteMenuSlot; after: SaleValues }[];
+    }
+  | Extract<SiteProductResult, { status: "retry" | "duplicate" | "site-only" }>;
+
+/**
+ * Ürün kartı › Site menüsü › "Sitede aç ve bağla" (docs/SITE-MENU.md › Var olan ürünü sitede açmak): seçenek
+ * görünmeden önce yalnız panelde açılmış ürünü sitede açar (createOnSite; üç yanıt ve deneme izi "Sitede de
+ * satılsın"daki gibi) ve var olan satır(lar)ı kaleme bağlar (M → M yuvası, L → L yuvası). Yeni panel ürünü açılmaz;
+ * reçete, fiyat geçmişi ve satışlar yerinde kalır. Çağıran yöneticiyi denetlemiştir (requireAdmin); koşullar
+ * siteCreateContext'te, ek olarak satırların hiçbiri bağlı olmamalı. Ret durumunda siteye istek gitmez.
+ */
+export async function openExistingSiteProduct(user: { id?: number; name: string }, input: ExistingOnSiteInput): Promise<ExistingOnSiteResult> {
+  const { home } = await siteCreateContext(input.categoryKey);
+  const all = await getDb()
+    .select({ id: s.products.id, name: s.products.name, size: s.products.size, price: s.products.price, siteMenuId: s.products.siteMenuId })
+    .from(s.products);
+  const product = all.find((p) => p.id === input.productId);
+  if (!product) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+  const rows = existingSiteRows(product, all);
+  if (rows.some((r) => all.find((p) => p.id === r.productId)?.siteMenuId)) throw new UserError(OPEN_EXISTING_LINKED);
+  if (rows.length === 2 && input.priceMinorL <= 0) throw new UserError("L fiyatını girin: ürünün M ve L boyu var");
+  if (rows.length === 1 && input.priceMinorL !== 0) throw new UserError("Bu ürün tek fiyatlı; L fiyatı girilmez. Sayfayı yenileyin");
+  const siteName = cleanSiteName(input.siteName);
+
+  const prior = await priorAttempt(input.requestId);
+  let siteMenuId: string;
+  let recovered = false;
+  if (prior?.siteMenuId) {
+    // Önceki denemede sitede açıldı, bağlanamadı: siteye yeniden gidilmez, yalnız bağlanır
+    siteMenuId = prior.siteMenuId;
+    recovered = true;
+  } else {
+    if (!prior) {
+      const same = siteNameTaken(siteName, (await readSiteSnapshot()).items);
+      if (same) return { status: "duplicate", message: duplicateMessage(same.name), siteMenuId: same.id };
+    }
+    const outcome = await createOnSite(
+      buildCreateBody({
+        requestId: input.requestId,
+        actor: user.name,
+        name: siteName,
+        categoryKey: input.categoryKey,
+        priceMinor: input.priceMinor,
+        priceMinorL: input.priceMinorL,
+        taxRatePct: input.taxRatePct,
+        onMenu: input.onMenu,
+      }),
+    );
+    if (outcome.kind === "unknown") return { status: "retry", message: outcome.message };
+    if (outcome.kind === "duplicate") return { status: "duplicate", message: duplicateMessage(outcome.item?.name ?? siteName), siteMenuId: outcome.item?.id ?? null };
+    if (!outcome.item) {
+      await noteAttempt(input.requestId, null);
+      return { status: "site-only", message: siteOnlyLinkMessage("sitenin yanıtı okunamadı"), siteMenuId: null };
+    }
+    siteMenuId = outcome.item.id;
+    recovered = outcome.recovered || !outcome.created;
+  }
+
+  let linked: LinkedProduct[];
+  try {
+    linked = await linkAllOrNothing(
+      user,
+      rows.map((r) => ({ productId: r.productId, siteMenuId, slot: r.slot })),
+      { action: "Ürün sitede açıldı ve bağlandı", note: recovered ? "kalem ilk denemede sitede açılmıştı" : undefined },
+    );
+  } catch (e) {
+    if (!(e instanceof UserError)) console.error("[menu] sitede açılan ürün bağlanamadı", e);
+    await noteAttempt(input.requestId, siteMenuId);
+    return { status: "site-only", message: siteOnlyLinkMessage(e instanceof UserError ? e.message : "panelde beklenmeyen bir hata oluştu"), siteMenuId };
+  }
+  return {
+    status: "linked",
+    siteMenuId,
+    siteName: linked[0]?.siteName ?? siteName,
+    homeName: home.name,
+    adminUrl: siteAdminHref(siteUrl(), siteMenuId),
+    onMenu: linked.some((l) => l.after.showOnMenu),
+    recovered,
+    linked: linked.map((l) => ({ productId: l.productId, label: l.label, slot: l.slot, after: l.after })),
   };
 }

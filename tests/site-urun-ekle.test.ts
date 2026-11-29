@@ -11,7 +11,11 @@ import {
   createdNotice,
   createFailureMessage,
   createRows,
+  existingSiteRows,
   isUnknownOutcome,
+  openedNotice,
+  openExistingDescription,
+  openExistingHint,
   otherBranchMessage,
   SITE_CREATE_TIMEOUT,
   SITE_CREATE_UNREACHABLE,
@@ -22,6 +26,7 @@ import {
   siteNameKey,
   siteScopeAllowed,
   siteNameTaken,
+  siteOnlyLinkMessage,
   siteOnlyMessage,
   validSitePrice,
 } from "../src/lib/site-menu/create";
@@ -184,4 +189,49 @@ test("pencere: seçenek kapalıyken bugünkü createProduct, açıkken createPro
   // Eylem yöneticinin ve sunucu yeniden denetler
   const action = readFileSync("src/server/actions/site-menu.ts", "utf8");
   assert.match(action, /export async function createProductOnSite[\s\S]*?await requireAdmin\(\)/);
+});
+
+test("var olan ürün: Tek tek satır; M ve L birlikte (M → M, L → L); yalnız biri varsa tek fiyat M yuvasına; fiyat kuruşa", () => {
+  const all = [
+    { id: 1, name: "Java Chip", size: "M", price: 185.5 },
+    { id: 2, name: "Java Chip", size: "L", price: 205 },
+    { id: 3, name: "Çay", size: "Tek", price: 60 },
+    { id: 4, name: "Mocha", size: "L", price: 210 },
+  ];
+  const two = [
+    { productId: 1, size: "M", slot: "M", priceMinor: 18_550 },
+    { productId: 2, size: "L", slot: "L", priceMinor: 20_500 },
+  ];
+  assert.deepEqual(existingSiteRows(all[0], all), two);
+  assert.deepEqual(existingSiteRows(all[1], all), two, "L kartından da iki satır");
+  assert.deepEqual(existingSiteRows(all[2], all), [{ productId: 3, size: "Tek", slot: "M", priceMinor: 6_000 }]);
+  assert.deepEqual(existingSiteRows(all[3], all), [{ productId: 4, size: "L", slot: "M", priceMinor: 21_000 }]);
+  assert.deepEqual(existingSiteRows({ id: 9, name: "Yok", size: "M" }, all), []);
+});
+
+test("var olan ürün metinleri: ana şubeyi söyler; bildirim webde hemen, uygulamada ve kasada gün açıkken birkaç dakika", () => {
+  assert.equal(openExistingHint("Ana Köşk"), `Ürün sitede yoksa buradan açın (Ana Köşk: web ve uygulama). ${siteCreateKasaNote("Ana Köşk")}`);
+  assert.match(openExistingDescription("Ana Köşk"), /\(Ana Köşk: web ve uygulama\).*Ana Köşk kasasına da gelir.*Reçete ve geçmiş yerinde kalır\.$/);
+  const n = openedNotice("Java Chip", { onMenu: true, recovered: false, homeName: "Ana Köşk" });
+  assert.equal(n.title, "Java Chip sitede açıldı ve bu ürüne bağlandı");
+  assert.match(n.description, /webde hemen, uygulamada birkaç dakika içinde görünür\. .*Ana Köşk kasasına da gelir, gün açıkken birkaç dakika içinde\./);
+  assert.equal(n.description, createdNotice("Java Chip", { onMenu: true, recovered: false, homeName: "Ana Köşk" }).description, "yansıma cümlesi Yeni ürün'ünkiyle aynı");
+  assert.match(openedNotice("Java Chip", { onMenu: false, recovered: false, homeName: "Ana Köşk" }).title, /\(menüde gizli\)$/);
+  assert.match(openedNotice("Java Chip", { onMenu: true, recovered: true, homeName: "Ana Köşk" }).title, /ilk denemede sitede açılmıştı; şimdi bu ürüne bağlandı/);
+  assert.match(siteOnlyLinkMessage("liste alınamadı."), /^Ürün sitede açıldı ama bu ürüne bağlanamadı: liste alınamadı\. Burada Tekrar dene ya da “Siteye bağla”/);
+});
+
+test("kart: Sitede aç ve bağla yalnız seçenek açıkken; koşul tutmuyorsa Yeni ürün'ün tek cümleleri; eylem yöneticinin", () => {
+  const card = readFileSync("src/app/panel/urunler/[id]/site-menu-card.tsx", "utf8");
+  assert.match(card, /open\?\.option\.kind === "available"[\s\S]*?Sitede aç ve bağla/);
+  assert.match(card, /SITE_CREATE_UNSUPPORTED/);
+  assert.match(card, /otherBranchMessage\(open\.option\.homeName\)/);
+  const dialog = readFileSync("src/app/panel/urunler/[id]/open-on-site-dialog.tsx", "utf8");
+  assert.match(dialog, /const \[requestId\] = useState\(\(\) => crypto\.randomUUID\(\)\)/);
+  const action = readFileSync("src/server/actions/site-menu.ts", "utf8");
+  assert.match(action, /export async function openExistingOnSite[\s\S]*?await requireAdmin\(\)/);
+  // İlk açılış: Ürünler ve ürün kartı sayfası bayrak yokken eşitlemeyi bekler (syncSiteMenuForPage)
+  for (const page of ["src/app/panel/urunler/page.tsx", "src/app/panel/urunler/[id]/page.tsx"]) {
+    assert.match(readFileSync(page, "utf8"), /await syncSiteMenuForPage\(after\)/, page);
+  }
 });
