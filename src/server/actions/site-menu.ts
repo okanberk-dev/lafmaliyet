@@ -13,6 +13,7 @@ import { getDb } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 import { createSiteProduct, openExistingSiteProduct } from "@/server/site-menu/create";
 import { createLinkedProducts, LINK_OFF_ERROR, linkProducts, unlinkProduct } from "@/server/site-menu/link";
+import { renameSiteItems, RENAME_MAX, undoRenameBatch } from "@/server/site-menu/rename";
 import { fetchSiteMenu, loadLinkedRows, SiteRequestError, syncSiteMenu } from "@/server/site-menu/sync";
 
 import { attempt, UserError } from "./util";
@@ -195,6 +196,63 @@ export async function openExistingOnSite(input: z.input<typeof zExistingOnSite>)
     const data = zExistingOnSite.parse(input);
     const r = await openExistingSiteProduct(me, data);
     if (r.status === "linked") refresh();
+    return r;
+  });
+}
+
+const zSiteName = z
+  .string({ message: "Sitedeki adı yazın" })
+  .trim()
+  .min(1, "Sitedeki adı yazın")
+  .max(SITE_ITEM_NAME_MAX, "Sitedeki ad çok uzun (en çok 120 karakter)");
+
+const zRename = z.object({
+  siteMenuId: z.string().regex(SITE_MENU_ID, "Geçersiz kalem"),
+  name: zSiteName,
+  /** Kartın gördüğü ad (sitede bu arada değiştiyse site yazmaz) */
+  expectName: z.string().max(500).optional(),
+});
+
+/**
+ * Ürün kartı › Site menüsü › "Sitedeki adı" (docs/SITE-MENU.md › Sitedeki ad): laffogato.net'teki kalemin adı. Panel
+ * ürününün adı değişmez; M ve L aynı kalemin boyları olduğundan ikisinin kartı da aynı adı gösterir. Kasa adı siteden alır.
+ */
+export async function renameSiteItem(input: z.input<typeof zRename>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = zRename.parse(input);
+    const r = await renameSiteItems(me, [{ id: data.siteMenuId, name: data.name, expectName: data.expectName }], { batch: false });
+    if (r.failed[0]) throw new UserError(r.failed[0].error);
+    if (r.done.length) refresh();
+    return r;
+  });
+}
+
+const zRenameRows = z
+  .array(z.object({ id: z.string().regex(SITE_MENU_ID, "Geçersiz kalem"), name: zSiteName, expectName: z.string().max(500) }))
+  .min(1, "Değiştirilecek ad seçin")
+  .max(RENAME_MAX, `Bir seferde en çok ${RENAME_MAX} kalem`);
+
+/**
+ * Site menüsü › "ModPOS adları" › Onayla: önizlemede seçilen (ve düzeltilen) adlar siteye yazılır; her satır önizlemedeki
+ * şimdiki adla koşullu (`expect`). Eski adlar geri alma için saklanır.
+ */
+export async function applySiteNames(rows: z.input<typeof zRenameRows>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = zRenameRows.parse(rows);
+    const r = await renameSiteItems(me, data, { batch: true });
+    if (r.done.length) refresh();
+    return r;
+  });
+}
+
+/** "Geri al": bir toplu uygulamanın adlarını eskisine döndürür (sitede sonradan değişen kalemler atlanır) */
+export async function undoSiteNames(at: string) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const r = await undoRenameBatch(me, z.string().max(40).parse(at));
+    if (r.done.length) refresh();
     return r;
   });
 }

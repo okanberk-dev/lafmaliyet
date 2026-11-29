@@ -85,6 +85,11 @@ export interface MenuSyncState {
    * gösterir (src/server/site-menu/create.ts). Eski sitede false: seçenek yok, eylem de reddeder
    */
   writesCreate: boolean;
+  /**
+   * Son başarılı çekmede site yazma ucunda kalemin adını duyurdu (`writes.name`, 29 Kas 2026): ürün kartı "Sitedeki
+   * adı"nı ve Site menüsü "ModPOS adları"nı gösterir (src/server/site-menu/rename.ts). Eski sitede false
+   */
+  writesName: boolean;
   /** Uygulamanın ve webin şubesi (sitenin `homeBranch`'i); eski sitede null */
   homeBranch: string | null;
   /** Sitenin kategorileri (`categories`), menü sırasıyla: Yeni ürün'ün "Sitenin kategorisi" listesi; eski sitede boş */
@@ -104,6 +109,7 @@ const EMPTY: MenuSyncState = {
   unlinked: [],
   itemCount: null,
   writesCreate: false,
+  writesName: false,
   homeBranch: null,
   siteCategories: [],
   writesBranchPrice: false,
@@ -112,11 +118,12 @@ const EMPTY: MenuSyncState = {
 };
 
 /** Listenin yetenek bayrakları ve sitenin kategorileri: her başarılı çekmede (liste uygulanmasa da) yazılır */
-function listFlags(list: SiteMenuList): Pick<MenuSyncState, "writesExpect" | "writesBranchPrice" | "writesCreate" | "homeBranch" | "siteCategories"> {
+function listFlags(list: SiteMenuList): Pick<MenuSyncState, "writesExpect" | "writesBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories"> {
   return {
     writesExpect: list.writesExpect,
     writesBranchPrice: list.writesBranchPrice,
     writesCreate: list.writesCreate,
+    writesName: list.writesName,
     homeBranch: list.homeBranch,
     siteCategories: list.categories,
   };
