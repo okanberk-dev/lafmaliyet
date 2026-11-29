@@ -164,7 +164,7 @@ describe("Yönetim konsolu: şube işlemleri veritabanında", { skip: !SERVER_UR
     const kapat = await branches.updateBranch({ id: "bodrum", active: false });
     assert.equal(kapat.ok, true, JSON.stringify(kapat));
     let row = await branchRow("bodrum");
-    assert.deepEqual([row.active, row.name, row.kind, row.posSource, row.openedOn], [false, "Bodrum", "fiziksel", "modpos", "2026-11-01"], "ad, tür, kasa programı ve açılış günü değişmedi");
+    assert.deepEqual([row.active, row.name, row.kind, row.posSource, row.openedOn], [false, "Bodrum", "fiziksel", "asilpos", "2026-11-01"], "ad, tür, kasa programı ve açılış günü değişmedi");
     const log = await lastLog();
     assert.deepEqual([log.userId, log.action, log.detail], [ids.ana, "Şube güncellendi", "Bodrum · kapatıldı"]);
 
