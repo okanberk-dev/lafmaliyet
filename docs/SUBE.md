@@ -681,8 +681,11 @@ P2-2): tek şube seçiliyken yalnız o şubenin kasası çizilir (ModPOS kartın
 kasası; ayarları Marina seçiliyken ya da Tümü'nde görünür." ve o şubeyi seçtiren düğme (`?sube=`, bölüm açık gelir).
 Satıra inen kart durumu hiç okumaz. "Tümü"de birden çok kasa açıkken iki kart da şube adıyla (özet "Marina: …", bölüm
 başlığı şubenin adı). Hangi şubenin kasasının ne olduğu kütükten: AsilPOS'un şubesi (yukarıda), ModPOS'tan çekilenler
-kaynağı ModPOS olan şubeler (hiç yoksa Tuzla). Bugünkü veride Marina'nın kaynağı ModPOS'sa ModPOS kartı Marina'da da
-bölümüyle görünür (föyün yedek çekimi); kaynak AsilPOS yapılınca satıra iner. Tek şubeli kurulumda kartlar bugünkü gibi.
+kaynağı ModPOS olan açık şubeler (`src/lib/modpos/kapsam.ts`; [MODPOS-API.md › Hangi şubede görünür](MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)).
+ModPOS kartı firma genelidir: açıklaması hangi şube için olduğunu adıyla söyler ("Tuzla için"); hiçbir açık şubenin kasası
+ModPOS değilse kart ve gezinmedeki satırı hiç çizilmez (eskiden Tuzla'ya geri düşülürdü). Marina'nın kasası AsilPOS'ta
+(28 Kasım 2026): Marina seçiliyken ModPOS kartı satıra iner, Şube ayarları'nda Marina'nın ModPOS kartı yoktur. Tek şubeli
+kurulumda kartlar bugünkü gibi.
 
 ## AsilPOS'a geçiş günü şubenin kasasınındır (21 Kasım 2026; çok şube 27 Kasım 2026)
 

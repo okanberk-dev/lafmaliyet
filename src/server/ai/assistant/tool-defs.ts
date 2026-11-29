@@ -13,7 +13,7 @@ import { cleanName, panelUrl, r2 } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
 import type { ToolDef } from "@/server/mcp/tools";
 
-import { islemRehberi, opTools, type OpToolDeps } from "./op-tools";
+import { islemRehberiFor, opTools, type OpToolDeps } from "./op-tools";
 import { readTools, type ReadToolDeps } from "./read-tools";
 import type { AssistantTool } from "./tool-adapter";
 
@@ -128,5 +128,5 @@ export function assistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps)
  * sınırına sığan önek strict gider (toolParams): okuma araçları önce.
  */
 export function allAssistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps & OpToolDeps & ReadToolDeps): AssistantTool[] {
-  return [...assistantTools(mcp, deps), ...readTools(deps), islemRehberi as unknown as AssistantTool, ...opTools(deps)];
+  return [...assistantTools(mcp, deps), ...readTools(deps), islemRehberiFor(deps) as unknown as AssistantTool, ...opTools(deps)];
 }

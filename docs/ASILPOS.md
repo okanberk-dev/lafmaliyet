@@ -1182,7 +1182,10 @@ adı, seçili şubeye göre.
 yaptı (geçiş günü varsa); föyü çekilmez, ModPOS kartı ve anahtar uyarıları Marina'yı saymaz, föy şubelere ayrılırken
 kasası ModPOS olmayan şubeye föy yazılmaz. Saklanan föy satırları kalır: Marina'nın ModPOS dönemi 13–21 Kasım 2026, bu
 günler ay yedeğinde sayılmaya devam eder, 22 Kasım'dan sonrası şubenin geçiş günüyle düşer. Marina'nın ModPOS farkı zili,
-Kasa'nın ModPOS istemleri ve föy karşılaştırması geçiş gününden itibaren yok. Tuzla ModPOS'ta kalır.
+Kasa'nın ModPOS istemleri ve föy karşılaştırması geçiş gününden itibaren yok. Tuzla ModPOS'ta kalır. Kalan ModPOS izleri
+de (28 Kasım 2026) tek kuraldan kalktı ([MODPOS-API.md › Hangi şubede görünür](MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)):
+Marina'nın anahtarı ortamda dursa da föyü çekilmez; Yardım, Personelin Yardım'ı, asistanın kılavuzu ve Ayarlar › ModPOS
+API ModPOS'u yalnız ModPOS'lu şube için ve adıyla anar ("Tuzla için").
 
 **Kaynağı değiştirmek:** Şubeler'de bir şubenin kasası AsilPOS yapılabilir (tek şube engeli kalktı); anahtarı ve kurulumu
 aşağıda "Şube kurulumu". Kasası AsilPOS olan şube ModPOS'a dönerken şube AsilPOS'u kullanıyorsa (geçiş günü ya da

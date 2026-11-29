@@ -205,6 +205,28 @@ girdikten sonra).
   anahtar çözümü ve kasa açılışının e-posta ve parolalı uçları değişmedi.
 - Sıradaki: KALANLAR.md › §4 (taşıma paketi ve anahtarlar).
 
+## 28 Kasım: AsilPOS'a geçen şubede ModPOS kalıntıları (dal modpos-kalintilari; L4)
+
+- Tek kural: `src/lib/modpos/kapsam.ts` (`hasModpos`, `modposBranches`, `modposNames`, `modposForText`, `modposInScope`,
+  `isModposDay`, `hasModposDaysFrom`). `modposBranchIds` (sube.ts) ve föy karşılaştırmasının gün süzgeci
+  (`modposMismatches`) ondan okur; Şube ayarları'nın ModPOS kartı `hasModpos(branch)` ile.
+- Sabah işi zaten yalnız ModPOS'lu şubeleri çekiyordu (`syncModposAll` › `modposBranchIds`); `syncModpos` artık kasası
+  ModPOS olmayan şube için de `off` döner (anahtar ortamda dursa da istek yok). Tuzla'nın çekimi değişmedi
+  (`tests/modpos-db`, `modpos-sube-db` aynen geçer).
+- Ayarlar › ModPOS API: `modposCardView` hiçbir şube ModPOS'ta değilken `none` (kart null, `SettingsNav hide`), açıklama
+  "ModPOS API'den Tuzla için kasa verisi …". Kütük okunamazsa eski kural (Tuzla'nın bölümü).
+- Yardım: `src/app/panel/yardim/kasa-metni.tsx` (`ModposOnly`, `ModposNames`, `forKasa`); yöneticinin Yardım'ı firma
+  geneli (kütükten ad), Personelin Yardım'ı şubesine kilitli kişide kendi şubesinin kasasıyla. Personel sayfasının kaynak
+  yalıtımı testi şube kütüğüne (`@/server/branches`) izin verir.
+- Asistanın kılavuzu: `guides.ts` yeni `modpos-api` konusu (`kasa: "modpos"`), `guidesFor`; `islemRehberiFor(deps)`
+  kütüğü okuma araçlarının `branches` okuyucusundan alır (`islemRehberi` testler için kütüksüz).
+- Kayıp önleme `LossData.modpos`; haftalık özetin kaynak adı "kasadaki fiyatlar".
+- Testler: `tests/modpos-kapsam.test.ts` (saf), `tests/modpos-asilpos-sube-db.test.ts` (`MODPOS_TEST_DATABASE_URL`);
+  bilerek güncellenenler `sube-ayarlari-2`, `yardim-personel`. Göç yok; ModPOS istemcisi, `MODPOS_API_KEY`, kasanın
+  uçları ve konsol kuralları değişmedi.
+- Bakılmadı / sonraya: Genel bakış ve Kıyas'ın ⓘ metinleri ("AsilPOS gün sonu ya da ModPOS föyü") genel; "Tümü"nün ay
+  satırı Aralık'tan itibaren en erken geçiş gününe göre "AsilPOS" diyebilir (Tuzla ModPOS'ta) — ayrı iş.
+
 ## 28 Kasım: ay sonu kâr tahmini ve başabaş, tasarım (dal ay-sonu-tahmini-tasarim; L3 adım 1)
 
 - Belge: [ay-sonu-tahmini.md](ay-sonu-tahmini.md). Yalnız belge; kod değişmedi. Sahibin isteği: "böyle giderse ay sonu

@@ -85,6 +85,9 @@ export async function syncModpos(trigger: ModposTrigger, o: SyncOptions): Promis
   const db = o.db ?? getDb();
   const branches = o.branches ?? (await listBranches(db));
   const peers = modposBranchIds(branches);
+  // Kasası ModPOS olmayan şube (AsilPOS'a geçen Marina, kapalı şube, online kanal) için ModPOS'a istek gitmez; anahtarı
+  // ortamda dursa da (src/lib/modpos/kapsam.ts hasModpos). Sabah işi bu şubeleri zaten sormaz, "Bu günü çek" de reddeder
+  if (!peers.includes(branchId)) return { status: "off", days: [], left: null };
   // Başka şubenin anahtarıyla aynı anahtar: o şubenin föyü bu şubenin günü diye yazılırdı (src/lib/modpos/sube.ts)
   if (modposKeyProblem(env, branchId, peers) === "shared") {
     return { status: "error", days: [], left: null, error: sharedKeyText(branchId, branches) };

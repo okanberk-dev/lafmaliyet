@@ -101,7 +101,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
         {dateTR(data.from)} – {dateTR(data.to)} · {data.branches.map((b) => b.name).join(", ")}
       </p>
       <Notice tone="neutral" size="sm" className="mb-6" title="AsilPOS'tan gelmeyenler: kişiye yazılamaz">
-        AsilPOS şunları göndermiyor: {NOT_FROM_ASILPOS.join("; ")}. ModPOS (föy ve kasa raporu) iptal göndermez. Bu yüzden iptal, ikram ve indirim aşağıda kişinin
+        AsilPOS şunları göndermiyor: {NOT_FROM_ASILPOS.join("; ")}.{data.modpos ? " ModPOS (föy ve kasa raporu) iptal göndermez." : ""} Bu yüzden iptal, ikram ve indirim aşağıda kişinin
         çalıştığı günlerle karşılaştırılır; kasa farkı, kör sayımın değişmesi ve panelde girilen zayi / ikram doğrudan kişinindir.
       </Notice>
       <div className="space-y-6">

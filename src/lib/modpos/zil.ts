@@ -1,11 +1,11 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { branchDayKey } from "@/lib/cash-report";
-import { isAsilposDay } from "@/lib/asilpos/switch";
-import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
+import type { SwitchDays } from "@/lib/pos/tills";
 import { dayMonthTR, longDateTR } from "@/lib/reminders";
 
 import { modposDiffs, modposDiffText, type ModposDiff, type ModposSavedFields } from "./compare";
 import type { KasaFoyu } from "./foy";
+import { isModposDay } from "./kapsam";
 import type { ModposState } from "./status";
 import { sheetZ } from "./z";
 
@@ -67,7 +67,8 @@ export function modposMismatches<R extends ModposSavedFields & { date: string; b
   const byDay = new Map(sheets.map((x) => [modposPairKey(x.branchId, x.day), x]));
   const out: ModposMismatch<R>[] = [];
   for (const report of reports) {
-    if (isAsilposDay(report.date, switchDayFor(switchDays, report.branchId))) continue;
+    // Yalnız şubenin ModPOS günleri (tek kural: ./kapsam.ts isModposDay; AsilPOS'a geçen şubenin geçiş gününden önceki günleri dahil)
+    if (!isModposDay(switchDays, report.branchId, report.date)) continue;
     const sheet = byDay.get(modposPairKey(report.branchId, report.date));
     const z = sheet ? sheetZ(sheet) : null;
     if (!sheet || !z || z.durum === "ACIK") continue;

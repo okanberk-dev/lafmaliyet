@@ -56,11 +56,14 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, Well } from "@/components/ui/card";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { PageSkeleton } from "@/components/ui/misc";
+import { modposNames, namesText } from "@/lib/modpos/kapsam";
 import { OKC_PREFILL_ENABLED } from "@/lib/okc-z";
 import { requireAdmin } from "@/server/auth/dal";
+import { listBranches } from "@/server/branches";
 
 import { buildFaq, type FaqItem, type PathText } from "./faq-build";
 import { HelpFaq, HelpFaqFallback, type FaqGroup } from "./faq-search";
+import { forKasa, KASA_HELP_UNKNOWN, ModposNames, ModposOnly, type KasaHelp } from "./kasa-metni";
 import { pathOf, tabsOf } from "./nav-paths";
 import { RoutineSteps } from "./routine-steps";
 
@@ -90,7 +93,11 @@ function Kbd({ children }: { children: string }) {
   return <kbd className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink-soft ring-1 ring-line-strong">{children}</kbd>;
 }
 
-const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon }[] = [
+/**
+ * Her ayın adımları. `modpos`: yalnız ModPOS'lu şube varken (firma geneli kural, src/lib/modpos/kapsam.ts); başlığın
+ * sonuna şubelerin adı eklenir ("Satış raporunu yükleyin (Tuzla)")
+ */
+const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon; modpos?: true }[] = [
   {
     title: "Ay sonu stok sayımı",
     body: (
@@ -105,7 +112,7 @@ const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon 
     icon: ClipboardList,
   },
   {
-    title: "Satış raporunu yükleyin (ModPOS'lu şube)",
+    title: "Satış raporunu yükleyin",
     body: (
       <>
         ModPOS Patron › Raporlar › Satış ekranındaki ürün listesini <Path href="/panel/satislar" /> ekranındaki İçe aktar kartına yapıştırın ya da dosyasını
@@ -115,6 +122,7 @@ const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon 
     ),
     href: "/panel/satislar",
     icon: Receipt,
+    modpos: true,
   },
   {
     title: "Ay bilgilerini girin",
@@ -194,8 +202,13 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: (
           <>
             Panelde, toplu ya da laffogato.net&apos;te değişen satış fiyatı <Path href="/panel/urunler" /> › Fiyatlar › Kasaya işle listesine kasadaki adı, eski
-            ve yeni fiyatıyla girer; zil de söyler. ModPOS&apos;lu şubede fiyatı ModPOS&apos;ta elle değiştirip işaretleyin (personel de Bugün&apos;den işaretler,
-            bildirimdeki Geri al geri getirir); Metni kopyala listeyi WhatsApp&apos;a hazırlar. AsilPOS&apos;lu şubede siteye bağlı ürünlerin fiyatını AsilPOS
+            ve yeni fiyatıyla girer; zil de söyler.{" "}
+            <ModposOnly>
+              ModPOS&apos;lu şubede
+              <ModposNames /> fiyatı ModPOS&apos;ta elle değiştirip işaretleyin (personel de Bugün&apos;den işaretler, bildirimdeki Geri al geri getirir);
+              Metni kopyala listeyi WhatsApp&apos;a hazırlar.{" "}
+            </ModposOnly>
+            AsilPOS&apos;lu şubede siteye bağlı ürünlerin fiyatını AsilPOS
             siteden kendisi alır: listede yalnız siteye bağlı olmayanlar kalır, onları Ürünler › Site menüsü&apos;nde bağlayın ya da AsilPOS&apos;ta elle
             değiştirip işaretleyin. AsilPOS&apos;ta fiyatı kasiyer değiştiremez.
           </>
@@ -426,12 +439,16 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Fiş ve Z raporunu fotoğraftan doldurmak",
         a: (
           <>
-            ModPOS&apos;lu şubede <Path href="/panel/kasa" /> ekranında ModPOS Z&apos;nin ve banka POS Z raporunun (yazarkasa) fotoğrafı çekilir; ModPOS
-            Z&apos;nin rakamları forma dolar.{" "}
-            {OKC_PREFILL_ENABLED
-              ? "Banka POS Z'sinde yalnız birbirini tutan ve net okunan rakamlar dolar."
-              : "Banka POS Z'sinin rakamları şimdilik forma yazılmaz, her alanın altında öneri olarak çıkar."}{" "}
-            Turuncu alanları fişle karşılaştırıp gönderin; hiçbir şey kendiliğinden kaydedilmez. AsilPOS&apos;lu şubede rapor AsilPOS&apos;un gün sonundan
+            <ModposOnly>
+              ModPOS&apos;lu şubede
+              <ModposNames /> <Path href="/panel/kasa" /> ekranında ModPOS Z&apos;nin ve banka POS Z raporunun (yazarkasa) fotoğrafı çekilir; ModPOS
+              Z&apos;nin rakamları forma dolar.{" "}
+              {OKC_PREFILL_ENABLED
+                ? "Banka POS Z'sinde yalnız birbirini tutan ve net okunan rakamlar dolar."
+                : "Banka POS Z'sinin rakamları şimdilik forma yazılmaz, her alanın altında öneri olarak çıkar."}{" "}
+              Turuncu alanları fişle karşılaştırıp gönderin; hiçbir şey kendiliğinden kaydedilmez.{" "}
+            </ModposOnly>
+            AsilPOS&apos;lu şubede rapor AsilPOS&apos;un gün sonundan
             kendisi yazılır; personel yalnız Pavo&apos;nun gün sonu fişinin (detaylı Z) fotoğrafını Gün sonu fotoğrafı kartına ekler. Kasadan çıkan paranın fişini aynı ekranda Fiş ekle ile çekin;
             kaydedince Harcamalar&apos;a da yazılır. Okuma Claude ile yapılır (fotoğraf başına birkaç sent); aç / kapat ve bu ayın tutarı Ayarlar › Fotoğraftan
             okuma&apos;da.
@@ -459,13 +476,18 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
       },
       {
         id: "yazarkasa-z",
-        q: "ModPOS Z ve banka POS Z raporu (yazarkasa)",
+        q: "Kasanın Z'si ve banka POS Z raporu (yazarkasa)",
         a: (
           <>
-            İki ayrı sayaçtır: kasanın Z&apos;si (ModPOS ya da AsilPOS gün sonu) satış programınındır, banka POS Z raporu yazarkasanın mali Z&apos;sidir
-            (üstünde Z RAPORU ve KDV dökümü yazar; banka gün sonu fişi değil). ModPOS&apos;lu şubede banka POS Z&apos;si isteğe bağlıdır; raporda
-            yazarkasa kasayla karşılaştırılır: kart, nakit, toplam, yemek kartı ve yazarkasanın kendi içindeki denetimleri. Toplam ve nakit farkı
-            kendiliğinden hata değildir (online satış, faturalı satış, Z&apos;nin saati); personel yalnız kart satırını görür. AsilPOS&apos;lu şubede
+            İki ayrı sayaçtır: kasanın Z&apos;si (<ModposOnly>ModPOS ya da </ModposOnly>AsilPOS gün sonu) satış programınındır, banka POS Z raporu
+            yazarkasanın mali Z&apos;sidir (üstünde Z RAPORU ve KDV dökümü yazar; banka gün sonu fişi değil).{" "}
+            <ModposOnly>
+              ModPOS&apos;lu şubede
+              <ModposNames /> banka POS Z&apos;si isteğe bağlıdır; raporda yazarkasa kasayla karşılaştırılır: kart, nakit, toplam, yemek kartı ve yazarkasanın
+              kendi içindeki denetimleri. Toplam ve nakit farkı kendiliğinden hata değildir (online satış, faturalı satış, Z&apos;nin saati); personel yalnız
+              kart satırını görür.{" "}
+            </ModposOnly>
+            AsilPOS&apos;lu şubede
             Pavo&apos;nun gün sonu fişi istenir ve AsilPOS&apos;la batch batch karşılaştırılır; fark yalnız size görünür (Gün sonu fotoğrafı kartı ve
             zil). Günden güne&apos;de Yazarkasa tutmuyor ve Yazarkasa Z yok rozetleri çıkar. Yanlış saklanan kümülatifi gün
             ayrıntısındaki Kümülatifi temizle siler.
@@ -805,9 +827,13 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Ay bitmeden satış listesi yüklemek",
         a: (
           <>
-            Ay sürerken ModPOS&apos;un satış raporunu <Path href="/panel/satislar" /> ekranına yüklerken Liste hangi güne kadar? alanına raporun son gününü yazın
-            (varsayılan dün); Genel bakış günlük ortalamayı, indirimi ve sabit gideri listenin günleriyle hesaplar. Ay bitince ayın tamamının listesini Yenisiyle
-            değiştir ile yükleyin. AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan gelir; geçiş ayında ModPOS listesi yalnız geçiş gününden
+            <ModposOnly>
+              Ay sürerken ModPOS&apos;un satış raporunu
+              <ModposNames /> <Path href="/panel/satislar" /> ekranına yüklerken Liste hangi güne kadar? alanına raporun son gününü yazın (varsayılan dün); Genel
+              bakış günlük ortalamayı, indirimi ve sabit gideri listenin günleriyle hesaplar. Ay bitince ayın tamamının listesini Yenisiyle değiştir ile
+              yükleyin.{" "}
+            </ModposOnly>
+            AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan gelir; geçiş ayında ModPOS listesi yalnız geçiş gününden
             önceki günleri sayar (fazlası iki kez sayılırdı).
           </>
         ),
@@ -1070,10 +1096,22 @@ const FORMULAS = [
 /** Yöneticinin cevaplarındaki <Path>'in arama metni: kenar çubuğundaki adlarla */
 const adminPathText: PathText = (el) => (el.type === Path && el.props.href ? pathOf(el.props.href).join(" ") : undefined);
 
-const FAQ: FaqGroup[] = buildFaq(FAQ_GROUPS, adminPathText);
+/**
+ * Sık soruların listesi okuyanın kasasına göre (src/app/panel/yardim/kasa-metni.tsx): yöneticinin Yardım'ı firma
+ * genelidir, ModPOS parçaları yalnız ModPOS'lu şube varken ve şubelerin adıyla
+ */
+const faqFor = (k: KasaHelp): FaqGroup[] => buildFaq(FAQ_GROUPS.map((g) => ({ ...g, items: g.items.map((f) => ({ ...f, a: forKasa(f.a, k) })) })), adminPathText);
+
+/** Firma geneli kasa bağlamı: açık şubelerden ModPOS'lu olanlar (kütük okunamazsa metin bugünkü gibi) */
+async function companyKasa(): Promise<KasaHelp> {
+  const branches = await listBranches().catch(() => null);
+  if (!branches) return KASA_HELP_UNKNOWN;
+  const names = modposNames(branches);
+  return { modpos: names.length > 0, names };
+}
 
 /**
- * Yöneticinin Yardım'ı. Başlık hemen çizilir; içerik (FAQ, FAQ_GROUPS, ROUTINE, FORMULAS, MENU_LAYOUT) yalnız iç
+ * Yöneticinin Yardım'ı. Başlık hemen çizilir; içerik (FAQ_GROUPS, ROUTINE, FORMULAS, MENU_LAYOUT) yalnız iç
  * bileşende, yönetici denetiminden sonra: personel bu adrese gelse de (proxy zaten Bugün'e döndürür) yöneticinin
  * bölümleri sayfa verisine hiç girmez. Personelin kendi Yardım'ı /panel/yardim/personel (plan personel-yetki.md §2.10).
  */
@@ -1099,6 +1137,10 @@ export default function HelpPage() {
 
 async function HelpContent() {
   await requireAdmin();
+  // ModPOS'a ait adımlar ve cevaplar yalnız ModPOS'lu şube varken, adlarıyla (docs/MODPOS-API.md › Hangi şubede görünür)
+  const kasa = await companyKasa();
+  const faq = faqFor(kasa);
+  const routine = ROUTINE.filter((r) => !r.modpos || kasa.modpos);
   // Profil menüsündeki Hesabım da bir ekran; kenar çubuğu ağacından sonra listelenir
   const account = NAV_FOOTER.find((i) => i.href === "/panel/hesap");
   return (
@@ -1120,10 +1162,10 @@ async function HelpContent() {
           />
           <CardContent>
             <RoutineSteps
-              steps={ROUTINE.map((r) => ({
-                title: r.title,
+              steps={routine.map((r) => ({
+                title: r.modpos && kasa.names.length ? `${r.title} (${namesText(kasa.names)})` : r.title,
                 href: r.href,
-                body: r.body,
+                body: forKasa(r.body, kasa),
                 icon: (
                   <IconTile size="sm" tone={toneFor(r.href)}>
                     <r.icon />
@@ -1138,8 +1180,8 @@ async function HelpContent() {
           <Card>
             <CardHeader icon={<Info />} title="Nasıl yapılır?" description="Sık yapılan değişiklikler ve bilinmesi gerekenler" />
             <CardContent>
-              <Suspense fallback={<HelpFaqFallback groups={FAQ} />}>
-                <HelpFaq groups={FAQ} />
+              <Suspense fallback={<HelpFaqFallback groups={faq} />}>
+                <HelpFaq groups={faq} />
               </Suspense>
             </CardContent>
           </Card>

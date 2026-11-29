@@ -17,6 +17,7 @@ import { BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
 import { effectiveSettings } from "@/lib/commission/report";
 import { blindCountSettingOn } from "@/lib/kor-sayim";
 import { modposKeyProblem } from "@/lib/modpos/request";
+import { hasModpos } from "@/lib/modpos/kapsam";
 import { modposBranchIds, modposKeyEnv } from "@/lib/modpos/sube";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
@@ -104,7 +105,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   ]);
   const tillHere = tillIds.includes(branch.id);
   const asilposHere = tillHere || Boolean(installed);
-  const modposHere = modposBranchIds(branches).includes(branch.id);
+  // ModPOS kartı yalnız kasası ModPOS olan şubede (tek kural: src/lib/modpos/kapsam.ts)
+  const modposHere = hasModpos(branch);
   const [cash, parasut, commission, calendar, device, modpos, asilpos, secret, blindCount, shiftPresets] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
