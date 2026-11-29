@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Temanın kalanı** (30 Kasım; panel #229, dal `panel-tema-kalani`; TM1): OAuth hata sayfası (`src/server/mcp/http.ts`)
+  yeşil zemin yerine giriş ekranının sis zemini ve "Asil yönetim paneli"; giriş ve davet ekranlarının "kaydedildi"
+  kutuları tema belirteçleriyle (`bg-good-soft`, `text-good-ink`); `docs/KOYU-TEMA.md` › Belirteçler güncel değerlerle.
+  Aynı gece kasada ve Uzaktan'da görünen "lafmaliyet" ve "ladmin" metinleri "Asil yönetim paneli" oldu (kasa #225).
+
 - **Yemeksepeti çok restoranlı yapı** (29 Kasım gece; dal `yemeksepeti-plugin`, kasa deposunda da;
   [docs/ASILPOS.md › Yemeksepeti: çok restoranlı yapı](docs/ASILPOS.md)): entegratörün (NextGen Yazılım) kullanıcı adı,
   parolası ve Secret'ı AsilPOS Uzaktan'da; şubede yalnız POS kimliği (üretilir) ve restoran kodu; tek plugin adresi
