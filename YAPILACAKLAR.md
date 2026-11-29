@@ -24,6 +24,19 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   almadı" der. **Dikkat:** değerler `AUTH_SECRET`'tan türeyen anahtarla şifreli; `AUTH_SECRET` değişirse yeniden girilir
   (L8'de aynı değerle taşınır). Getir ve Migros sonra (PS2; kasada bulut listesi ve sürücü yok).
 
+- **Kasa menüyü panelden alır: tasarım belgesi** (bu PR, 29 Kasım; sahibin 29 Kasım kararı, plan
+  [docs/planlar/sube-urunleri.md](docs/planlar/sube-urunleri.md) §8 adım 1; belge
+  [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md)): panele satış kalemi (M ve L tek ürün),
+  kalemin şubeleri ve şube fiyatı; kasanın menü ucu `GET /api/panel/pos/menu` (imzalı, koşullu, tek yanıt); menü işareti
+  yeni düzenli istek olmadan (sitenin sürüm sinyali, Uzaktan'ın yanıtı, 10 dakikalık bağlantı sorusu); kasada kaynak
+  `'panel'` ve laffogato.net kimliği ayrı sütunda; üç kipli, şube şube ve geri alınır geçiş (`site` → `karma` → `panel`);
+  Uzaktan'ın Menü sekmesi panele yazar; kasada eklenen ürün panele bildirilir; görsel S3 uyumlu depoda; sitede kalemin
+  şubeleri kalıcı bilgi; uygulama, Marina'da online sipariş ve sitesiz şube için ana hatlar. 22 karar (KM-1–KM-22),
+  sahibe kalan dört karar; eleştiri turu kodla doğruladı. Yalnız belge; kod değişmedi. Uygulama aşağıda (Devam eden).
+- **PR incelemesi geçersiz anahtarla kırmızı olmaz** (dal inceleme-anahtar-uyarisi, 29 Kasım): "Claude ile PR incelemesi"
+  `ANTHROPIC_API_KEY` sırrı geçersiz olduğu için her PR'da 0,6 saniyede düşüyordu (hiç çalışmadı). İnceleme adımı artık
+  öneridir (`continue-on-error`): düşerse iş yeşil biter, PR'ın denetimlerinde ve işin özetinde "İnceleme çalışmadı"
+  uyarısı görünür. Sırrı yenilemek sahipte (docs/planlar/DEVAM.md § 0 madde 3).
 - **Yeni şube site ve uygulama olmadan doğar** (dal yeni-sube-sitesiz, 29 Kasım; [docs/planlar/sube-urunleri.md](docs/planlar/sube-urunleri.md)
   E1, P2): sahibin sözü "Başka şubelerde lafmobil uygulaması ve e-ticaret sitesi olmayacak". Şubeye yeni özellik `site`
   (ekranda yok, formdan değiştirilemez; göç 0102 yalnız Tuzla ve Marina'ya ekler). Kurulum kodu, kasa açılışı ve
@@ -37,6 +50,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   değilken ve koşullar tutarken "Sitede aç ve bağla": kalem sitede açılır, var olan satır(lar) bağlanır (M ve L
   birlikte), yeni panel ürünü açılmaz. İlk açılış hatası da düzeldi: panelin kopyasında `writesCreate` yokken Ürünler ve
   ürün kartı sayfası eşitlemeyi bekler (en çok 8 sn). Göç yok.
+
 - **Yeni ürün sitede de açılır: "Sitede de satılsın"** (bu PR, 29 Kasım; B2,
   [docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §4.3; kullanıcı belgesi
   [docs/SITE-MENU.md › Sitede de satılsın](docs/SITE-MENU.md)): sahibin sözü "ladmin'den ürün ekleyince yansımadı AsilPOS'a".
@@ -364,6 +378,12 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
   "Sitede de satılsın", C2 menüden kaldır / geri koy, D1 Uzaktan'ın menü ucu, E1 sitedeki ad. İlk adım kasada (A1).
   **Ön adım S1 (panel, küçük, öne alınır):** site bağı şube başına ve varsayılan kapalı; kurulum ve bağlantı yanıtı site
   adresini ve anahtarını yalnız `tuzla` ve `marina`'ya verir (bugün her kasaya veriyor; belgenin §16'sı).
+- **[İkisi] Kasa menüyü panelden alır, uygulama** (sahibin 29 Kasım kararı; ana iş): 25 PR, üç depoda
+  ([docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §11). Panelin payı: P1 satış kalemi ve
+  şubeleri (veri modeli, göç), P2 menü ucu ve işaret, P3 "hangi şubede satılacak", P4 işaret taşıyıcıları, P5 siteyle
+  şube üyeliği, P6 geçiş ekranı, P7 Uzaktan'ın menü ucu, P8 görsel deposu, P9 kasa bildirimi ucu, P10 menüden kaldır ve
+  müşteriye görünen ad. İlk üç PR birbirinden bağımsız ve hemen başlanır: P1 (panel), K1 (kasa: `site_menu_id` sütunu),
+  S1 (site: menü işareti). Menü yönetimi planının B2, C2, D1 ve E1 adımları bu plana taşındı (P5, P10, P7).
 - P1 Roller (Müdür, salt okunur Muhasebeci) + vardiyanın şube ayarları (`wip/entegre3`): incelemenin doğruladığı 12
   bulgu düzeltilecek, ikinci inceleme, sonra PR.
 - P4 CI ve kod sağlığı (şema–göç denetimi, asistan bilgisinin derlemede üretilmesi, rol × ekran duman testi).

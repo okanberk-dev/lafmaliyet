@@ -354,6 +354,26 @@ girdikten sonra).
 - Sonra: PS2 Getir (kasada `CLOUD_KEY_GROUPS`'a girmesi ve sürücünün `platformVars`'tan okuması), Migros (sürücü yok);
   PS1'in telefon kolu (Uzaktan'dan girme). Yetkiyi asıl yöneticiye sınırlamak ayrı karar.
 
+## 29 Kasım: kasa menüyü panelden alır, tasarım (dal kasa-menu-panelden-tasarim)
+
+- Belge: [kasa-menu-panelden.md](kasa-menu-panelden.md). Yalnız belge; kod değişmedi. Sahibin kararı (29 Kasım 14:00,
+  onay 14:25): "tek kayıt panelde, iki ekran (panel ve AsilPOS Uzaktan), kasa panelden alır"; plan
+  [sube-urunleri.md](sube-urunleri.md) §8'in 1. adımı. Ş-E3, Ş-E4, Ş-E5, Ş-E7–Ş-E12, M-C1–M-C3 ve M-E1 aynı modelde.
+- Kararlar belgenin §12.1'inde (KM-1–KM-22). En önemlileri: panele satış kalemi (`sale_items`; `products` satırları boy
+  olarak kalır), şubeler ve şube fiyatı ayrı tabloda; bağlı olmayan var olan ürün hiçbir şubeye kendiliğinden üye
+  yapılmaz; bağlı kalemde yazım sırası değişmez (önce site); menü işareti var olan yoklamalara biner, ayrı yoklama yok;
+  kasada üç kip (`site`, `karma`, `panel`) ve geçiş yalnız etiket değiştirir; Tükendi ve Gizle kasada kalır; kasa
+  müşteri yüzündeki ürünün fiyatını değiştiremez ve yalnız kendi şubesini değiştirir (KM-22); kasada eklenen ürün
+  sitesi olan şubede müşteri yüzüne de çıkar (sahibin 4. sözü, KM-13); görsel S3 uyumlu depoda.
+- Uygulama 25 PR (belgenin §11'i). Hemen ve paralel: **P1** panelde veri modeli ve göç (ekran değişmez; göç önce
+  `lm_yedek_prova`'da), **K1** kasada `site_menu_id` sütunu (davranış aynı), **S1** sitede menü işareti. Sonra P2 (menü
+  ucu) → K2 (kasada `karma` kipi) → P3 (panelde şube seçimi): bu noktada Marina'ya ürün panelden eklenir.
+- Menü yönetimi planından ([menu-yonetimi.md](menu-yonetimi.md) §12) bu plana taşınanlar: B2'nin şubeli hâli (P3,
+  P5), C1 (S4), C2 ve E1 (P10), D1 (P7), D2 (K5), C3 ve A4'ün "Menüyü yenile"si (K8). O belgenin K1, K21, K26 ve K27
+  kararları 29 Kasım'da değişmişti; yerlerine geçen tasarım bu belgededir, geri kalanı geçerli.
+- Sahibe kalanlar (belgenin §12.3'ü): geçiş günü ve ilk şube (öneri Marina), görsel deposu ve Uzaktan ↔ panel
+  anahtarı, uygulamanın mağaza sürümü, Marina'da online siparişin ayrıntıları.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
@@ -429,7 +449,8 @@ AsilPOS deposu gerektirenler (sahip onayı): kayıp önleme için iptal / ikram�
 1. **Depoyu gizli yap** (yukarıda, acil) ve açığa düşmüş anahtarları yenile.
 2. GitHub › Settings › Branches: main için "Require status checks" ("Tip · Lint · Test · Derleme") — #157 kırmızı CI'yla
    birleşti, main saatlerce kırmızı kaldı.
-3. GitHub sırrı `ANTHROPIC_API_KEY` (ve Anthropic Console bakiyesi): PR incelemesi bir kez bile çalışmadı.
+3. GitHub sırrı `ANTHROPIC_API_KEY` (ve Anthropic Console bakiyesi): PR incelemesi bir kez bile çalışmadı. 29 Kasım'dan
+   beri düşen inceleme PR'ı kırmızı göstermez, "İnceleme çalışmadı" uyarısı verir; sır yenilenince PR'a "@claude" yazılır.
 4. Vercel planı: Hobby ticari kullanıma izin vermiyor ve günlükler 1 saat; Pro kararı (docs/DEPLOY.md § 8). Neon:
    laffogato.net veritabanının kotası dolu (online sipariş / karaoke / menü eşitlemesi duruyor), panelinki ücretsiz planda.
 5. Vercel: iki adımlı doğrulama zorunlu olsun → `ADMIN_2FA_REQUIRED=1`; Ayarlar › Hata kaydı CSP'yi "uygulanabilir"
