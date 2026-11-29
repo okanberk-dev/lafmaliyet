@@ -426,7 +426,8 @@ AsilPOS deposu gerektirenler (sahip onayı): kayıp önleme için iptal / ikram�
 1. **Depoyu gizli yap** (yukarıda, acil) ve açığa düşmüş anahtarları yenile.
 2. GitHub › Settings › Branches: main için "Require status checks" ("Tip · Lint · Test · Derleme") — #157 kırmızı CI'yla
    birleşti, main saatlerce kırmızı kaldı.
-3. GitHub sırrı `ANTHROPIC_API_KEY` (ve Anthropic Console bakiyesi): PR incelemesi bir kez bile çalışmadı.
+3. GitHub sırrı `ANTHROPIC_API_KEY` (ve Anthropic Console bakiyesi): PR incelemesi bir kez bile çalışmadı. 29 Kasım'dan
+   beri düşen inceleme PR'ı kırmızı göstermez, "İnceleme çalışmadı" uyarısı verir; sır yenilenince PR'a "@claude" yazılır.
 4. Vercel planı: Hobby ticari kullanıma izin vermiyor ve günlükler 1 saat; Pro kararı (docs/DEPLOY.md § 8). Neon:
    laffogato.net veritabanının kotası dolu (online sipariş / karaoke / menü eşitlemesi duruyor), panelinki ücretsiz planda.
 5. Vercel: iki adımlı doğrulama zorunlu olsun → `ADMIN_2FA_REQUIRED=1`; Ayarlar › Hata kaydı CSP'yi "uygulanabilir"
