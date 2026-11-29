@@ -436,6 +436,14 @@ girdikten sonra).
   (5) ModPOS tablo silme. Kurallara eşik %95, otomatik devamın kurulması, başka oturumlarla çakışma, makine yükü ve iz
   denetimi eklendi. Biten iş YAPILACAKLAR.md › Bitenler'de tek satırda.
 
+## 30 Kasım gece: temanın kalanı ve KALANLAR.md'nin çalışma düzeni (dallar panel-tema-kalani, kalanlar-30-kasim-0230)
+
+- Panel #229 (TM1): sabit yeşiller tema belirteçlerine geçti (OAuth hata sayfası, giriş ve davet kutuları, bağlan onay
+  düğmesi); `docs/KOYU-TEMA.md` › Belirteçler `globals.css`'in bugünkü koyu değerleriyle. Davranış aynı, göç yok.
+- KALANLAR.md: 00:14 sonrası birleşenler işlendi; §4'e "Çalışma düzeni" tablosu (üç hat, dalgalar, kritik yol, boş hat
+  işleri); ana işin PR kimlikleriyle karışan eski kimlikler yeniden adlandırıldı (GS1, KS1, E1, E2, HK1, KK1, UG1); §2'ye
+  görev iş akışı (uygula → bağımsız inceleme → düzeltme).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
