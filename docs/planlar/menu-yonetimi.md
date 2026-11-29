@@ -12,6 +12,11 @@ Sahibin istekleri (28 Kasım 2026 gece, Tuzla şubesine AsilPOS kurarken; kelime
 ladmin.laffogato.net) ve **kasa** (`okanberk-dev/lafpos`: AsilPOS kasa programı ve AsilPOS Uzaktan, lafpos.laffogato.net).
 Bu belge yalnız tasarımdır; kod değişmedi. Uygulama küçük PR'larla yapılır (§12).
 
+> **29 Kasım 14:00, sahibin kararı:** kasa menüyü panelden alacak; laffogato.net menünün kaynağı olmaktan çıkıp panelin
+> beslediği yüz olacak ([sube-urunleri.md](sube-urunleri.md) §8). Bu belgedeki "tek kaynak site" (K1) geçiş bitene dek
+> bugünkü durumu anlatır; §12'nin adımlarından kasanın laffogato.net'ten menü çekmesine dayananlar (A4'ün kalanı, C3) o
+> plana göre yeniden değerlendirilir.
+
 Belge koda bakılarak yazıldı: panel `ay-sonu-motor` dalının ucu (main'in 28 Kasım hâli ve birleşmeyi bekleyen dallar),
 kasa main `2a7960d` (#204), site main `ba38bdd` (#303). Belgedeki fiyatlar ve adlar uydurmadır. Sahibe soru sorulmadı:
 her açık noktada önerilen seçenek **KARAR** olarak yazıldı; gerekçesi ve sonradan nasıl çevrileceği §15'te.

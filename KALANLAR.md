@@ -144,6 +144,11 @@ sabah açılışta) kurar.
   kapalı; online sipariş ve karaoke yalnız Tuzla; satılan şubelerde site ve uygulama yok, yalnız panel ve kasa. Sahibin
   son sözünde Marina için "site hariç" geçer: Marina'nın ürünü uygulamada ve masa QR menüsünde görünür, web sitesinde
   satışa çıkmaz diye okundu (plan §1).
+- **Kasa menüyü panelden alacak** (sahip, 29 Kas 14:00: "kasa menüyü her zaman ladmin'den alsın … buraya [Uzaktan]
+  eklenen ürün ladmin'de de gözüksün"): menünün kaynağı panel olur, laffogato.net panelin beslediği yüz; plan
+  `docs/planlar/sube-urunleri.md` §8. Geçişe dek köprü: "Sitede de satılsın" ve T1.
+- Sahibe yazarken adlar açık yazılır: laffogato.net (web sitesi ve uygulama), lafpos.laffogato.net (AsilPOS Uzaktan),
+  ladmin (panel), AsilPOS (kasa). "Site" denince sahip laffogato.net'i anlar (29 Kas).
 - Ürün nereden eklenirse eklensin (panel, telefon, kasa) şubenin bağlı olduğu her yere gitmeli: her şubede panele;
   Tuzla'da siteye ve uygulamaya da; Marina'da uygulamaya ve QR menüye; satılan şubede yalnız panele (29 Kas).
 - Yemek kartları iki şubede telefondan alınıyor; POS'a geçiş Yönetim › Ödeme türleri'nde tek alan.
@@ -164,7 +169,9 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
 
 ### Sıra 1: hemen (küçük ya da tarihli)
 
-1. **T1 Var olan panel ürününü sitede aç ve bağla** (panel, küçük). Sahibin 29 Kasım'da panelde açtığı ürün yalnız
+1. **T1 Var olan panel ürününü sitede aç ve bağla** (panel, küçük; 29 Kas 13:45'te ajan başlatıldı: dal
+   `var-olan-urunu-sitede-ac`; PR'ı açıksa incele ve birleştir, yarımsa daldan sürdür; ilk kullanım hatasının düzeltmesi
+   de bu PR'da). Sahibin 29 Kasım'da panelde açtığı ürün yalnız
    panelde kaldı; "Sitede de satılsın" yalnız yeni üründe var. Ürün kartının Site menüsü kartına (bağlı değilken, şube
    seçimi Tümü ya da ana şube, site `writes.create` duyurmuşken) "Sitede aç ve bağla": sitedeki ad, sitenin
    kategorisi, fiyat(lar) panelin fiyatından, KDV, "Menüde hemen görünsün"; `createOnSite` (src/server/site-menu/create.ts)
@@ -196,8 +203,9 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
 
 ### Sıra 2: şubenin menüsü ve müşteri yüzü (`docs/planlar/sube-urunleri.md`)
 
-6. **Tasarım:** Ş-E3, Ş-E4, Ş-E5, Ş-E10 ve Ş-E11'in ortak tasarımı (site, panel, kasa, Uzaktan ve uygulama birlikte;
-   koda bakarak, kısa belge).
+6. **Ana iş: kasa menüyü panelden alır** (`docs/planlar/sube-urunleri.md` §8, adım 1–7; sahibin 29 Kas kararı). Önce
+   tasarım (adım 1; Ş-E3, Ş-E4, Ş-E5, Ş-E10 ve Ş-E11 ile birlikte, koda bakarak, kısa belge), sonra panelin menü ucu,
+   kasanın panelden eşitlemesi ve şube şube geçiş. Aşağıdaki 7–11 bu işin parçalarıdır.
 7. **Ş-E3 Sitede şubenin menüsü:** kalemin hangi şubelerde satıldığı kalıcı bilgi (bugün yalnız geçici "Tükendi" var);
    uygulama, web, masa QR'ı, kasa ve panel onu okur.
 8. **Ş-E4 Panelde "hangi şubede satılacak":** Yeni üründe şube seçimi (Tuzla, Marina ya da ikisi); Marina'nın ürünü
