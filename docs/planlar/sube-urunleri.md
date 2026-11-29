@@ -16,6 +16,9 @@ Sahibin sözleri (29 Kasım 2026, sırasıyla; kelimesi kelimesine):
    Tuzla ise site ve uygulama ile de bağlantılı olsun, Marina da aynı şekilde (site hariç); sattığımız şubeler de sadece
    ladmin ile bağlantılı olacak."
 
+5. "Kasa menüyü her zaman ladmin'den alsın, veya lafpos.laffogato.net kısmına da ekleyince oradan alsın; ama buraya eklenen
+   ürün ladmin'de de gözüksün."
+
 Bu belge o sözlerin planıdır. Kod değişmedi; her adım ayrı PR. [menu-yonetimi.md](menu-yonetimi.md) menü akışını anlatır
 ve geçerlidir. Belgenin ilk sürümü (29 Kasım 13:10) 2. sözü "Marina siteden ayrılır" diye okumuştu; 3. söz bunu
 düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Marina'da hiçbir şey kesilmedi.
@@ -92,7 +95,7 @@ ekle): kasada satılır, masa QR menüsünde henüz görünmez.
 **Aşama 1 (haftalık limit yenilenince): temel.** Önce tarihli iş (sitenin e-Arşiv'i, 10 Aralık; KALANLAR.md O2). Sonra
 E6 (garson çağırma) ve E1; ardından E3, E4 ve E5'in ortak tasarımı (site, panel, kasa ve uygulama birlikte).
 
-**Aşama 2: şubenin menüsü.** E3 → E4 → E11 → E10. Bitti ölçütü: panelde Marina için eklenen ürün Marina kasasında bir iki dakikada
+**Aşama 2: kasa menüyü panelden alır (§8) ve şubenin menüsü.** §8'in adımları 1–4, içinde E3 ve E4; sonra E11 ve E10. Bitti ölçütü: panelde Marina için eklenen ürün Marina kasasında bir iki dakikada
 ve Marina'nın masa QR menüsünde görünür; Tuzla'da, webde ve uygulamanın Tuzla menüsünde görünmez.
 
 **Aşama 3: müşteri yüzü.** E5 (önce web menüsü, sonra uygulama sürümü) ve E7 (Marina'da masa QR siparişi).
@@ -111,6 +114,7 @@ sitesiz standart yolla doğar.
 | P5 | Online sipariş ve karaoke yalnız Tuzla; masa QR siparişi iki şubede; garson çağırma kapalı | 1. ve 3. söz |
 | P6 | Canlı şubede kesinti yok; her adım tek başına yayına çıkar ve geri alınabilir | "Bir sorun olmasın" |
 | P7 | Sitesiz şubede ürünün işleyen kopyası kasadadır; panel uzaktan yazar, kasa uygular ve listesini bildirir | Kasa internetsiz de satar |
+| P8 | Her şubenin kasası menüyü ve fiyatı panelden alır; Uzaktan'dan ve kasadan eklenen ürün panelde de görünür; laffogato.net panelin beslediği yüzdür (§8). P6'yı kasa için değiştirir | Sahibin 5. sözü; satılan ürün panel ve kasa olduğu için tek yol |
 
 ## 6. Bugün ürün nasıl eklenir
 
@@ -122,6 +126,47 @@ sitesiz standart yolla doğar.
   telefondan eklenir (Tuzla için açılan kalem Marina kasasında hiç oluşmaz).
 - **Panelde daha önce açılmış, siteye bağlı olmayan ürün:** KALANLAR.md T1 bitene dek sitenin panelinden aynı adla
   açılıp panelde Site menüsü'nden bağlanır.
+
+## 8. Kasa menüyü panelden alır (sahibin kararı, 29 Kasım 14:00; 5. söz)
+
+**Karar (P8):** her şubenin kasası (AsilPOS) menüsünü ve fiyatını Asil yönetim panelinden (ladmin) alır. AsilPOS Uzaktan'dan
+(lafpos.laffogato.net) ya da kasadan eklenen ürün de panelde görünür. laffogato.net (web sitesi ve uygulama) menünün
+kaynağı olmaktan çıkar, panelin beslediği bir yüz olur: Tuzla'nın web ve uygulama menüsü, iki şubenin masa QR menüsü.
+Bu, §5'teki P6'yı ("Tuzla'da tek kaynak site") ve [menu-yonetimi.md](menu-yonetimi.md) K1'i kasa için değiştirir; satılan
+şubenin yolu (E8) ile L'Affogato'nun yolu tek yola iner.
+
+**Bugün:** kasa menüyü laffogato.net'ten çeker (kasa deposu `server/sync/laffogato-menu.ts`); panelde açılan ürün ancak
+laffogato.net'te de açılırsa kasaya gider (29 Kasım'da sahibin "Java" ürünü bu yüzden kasada görünmedi). Panelin kasaya
+menü veren bir ucu yok; panelde ürün şubeye ait değil.
+
+**Hedef akış:**
+
+| Nereden | Nereye yazar | Kasa nasıl alır |
+| --- | --- | --- |
+| Panel (ladmin) | Panelin kendi kaydına; Tuzla ve Marina için laffogato.net'e de (web, uygulama, QR) | Panelden: şubenin menü ucu ve değişiklik işareti |
+| AsilPOS Uzaktan | Panele (panel ucu; ürün panelde görünür) | Panelden, aynı yolla |
+| Kasa (Yönetim › Ürünler) | Kasaya hemen; panele bildirilir (internet yoksa sıraya girer) | Zaten kasada |
+
+**Adımlar (sırayla; her biri ayrı PR, canlı şubede kesinti yok):**
+
+1. **Tasarım** (koda bakarak, kısa belge): panelde şubenin ürünü ve fiyatı (E3, E4 ile aynı model); kasanın menü ucu
+   (`GET`, şubenin kasa anahtarıyla imzalı; ürün kimliği, ad, kategori, KDV, M ve L fiyatı, satılıyor mu, sıra, görsel
+   adresi; laffogato.net'e bağlı üründe sitenin kalem kimliği de, online siparişi eşlemek için); değişiklik işareti ve
+   hızı (hedef bir dakika; panelin ve bulutun istek bütçesi ölçülerek: kasa bugün panele 10 dakikada bir, Uzaktan'a 5
+   dakikada bir soruyor); kasada ürünün kaynağı ve kimliği (`extSource`, `extId`; laffogato.net kimliği ayrı sütuna);
+   çakışma kuralı (kasa çevrimdışıyken iki yerde değişen fiyat).
+2. **Panel:** şubenin menü ucu ve işareti; ürünün şubesi ve şube fiyatı panelde.
+3. **Kasa:** panelden menü eşitlemesi (yeni kaynak); önce yalnız panelden gelen yeni ürünler için, laffogato.net eşitlemesi
+   yanında çalışır (iki kaynak çakışmaz: ürün hangi kaynaktansa ondan güncellenir).
+4. **Geçiş, şube şube:** kasadaki laffogato.net kaynaklı ürünler panel ürünlerine eşlenir (panelde bağ zaten var:
+   `siteMenuId`); kasa o şubede menüyü yalnız panelden alır; laffogato.net ile kasa arasında menü çekimi kapanır, sipariş,
+   masa QR'ı ve Tükendi bağlantısı kalır. Önce Tuzla ya da Marina'dan biri, gün kapalıyken, yedekle.
+5. **Uzaktan:** Menü sekmesinin ekle, düzenle, kaldır işlemleri panele yazar (panel ucu); fotoğraf (E10) aynı adımda.
+6. **Kasa → panel:** kasada eklenen ürün panele bildirilir (E11).
+7. **laffogato.net:** panelin beslediği yüz: kalem açma ucu var (site #304); kaldırma ve ad (menu-yonetimi.md C1, E1).
+
+**Geçişe dek (bugünkü köprü):** panelde Yeni ürün › "Sitede de satılsın" ve ürün kartında "Sitede aç ve bağla"
+(KALANLAR.md T1): ürün laffogato.net'e açılır ve Tuzla kasasına oradan gider.
 
 ## 7. Onaylananlar ve öneriyle ilerleyenler
 
