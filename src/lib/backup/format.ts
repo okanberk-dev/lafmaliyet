@@ -110,6 +110,9 @@ export const TABLE_RULES: Record<string, TableRule> = {
   karaoke_reminders: { skip: "karaoke hatırlatmasını bekleyen misafir adresleri (geçici; e-posta gidince silinir)" },
   // Paket servis bağlantıları (docs/ASILPOS.md › Paket servis bağlantıları): yalnız mühürlü değer taşır, başka AUTH_SECRET'la açılmaz
   pos_platform_keys: { skip: "paket servis bağlantıları (Trendyol, Yemeksepeti; şifreli); geri yüklemeden sonra Şube ayarları'ndan yeniden girilir" },
+  // Aynı ekranın şube başına durumu: "kendiliğinden aç" işareti dosyada kalır; kasanın son raporu (değerlerin özeti ve
+  // sabit kodlar) geçicidir, kasa bir sonraki bağlantı sorusunda yeniden bildirir
+  pos_platform_state: { dropColumns: ["reported_surum", "reported_status", "reported_at"] },
   users: { dropColumns: USER_CREDENTIAL_COLUMNS },
   // Şube başına ayarlar (docs/SUBE.md › Şube başına ayarlar): değerler ve "aynı" bağı yedeğe girer, şifreli alanlar
   // girmez (başka AUTH_SECRET'la açılmaz); geri yüklemeden sonra Şube ayarları'ndan yeniden girilir

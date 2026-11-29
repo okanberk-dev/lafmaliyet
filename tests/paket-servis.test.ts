@@ -1,13 +1,34 @@
 // Paket servis bağlantıları (docs/ASILPOS.md › Şube kurulumu › Paket servis bağlantıları), saf kurallar ve kaynak
 // denetimi: alan listesi kasadakiyle aynı, değer kuralı kasanınkiyle aynı ve hata iletisi değeri taşımaz, eylemler yalnız
-// yönetici, uç yalnız imzadaki kasanın şubesinin değerini verir, tablo yedeğe girmez. Veritabanında: paket-servis-db.test.ts.
+// yönetici, uç yalnız imzadaki kasanın şubesinin değerini verir, tablo yedeğe girmez. Kendiliğinden etkinleşme: kasanın
+// raporu (`psurum`, `pdurum`) katı desenle çözülür, kartın satırı sade Türkçedir, eski kasa ve eski panel etkilenmez.
+// Veritabanında: paket-servis-db.test.ts.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { PAKET_SERVIS_ANAHTARLARI, PAKET_SERVIS_PLATFORMLARI, alanEtiketi, paketServisDegeri, paketServisPlatformu } from "../src/lib/asilpos/paket-servis";
+import {
+  KASA_ALMADI_METNI,
+  OTOMATIK_AC_BASLIGI,
+  PAKET_SERVIS_ANAHTARLARI,
+  PAKET_SERVIS_PLATFORMLARI,
+  PDURUM_MAX,
+  PDURUM_OGESI,
+  PSURUM_DESENI,
+  alanEtiketi,
+  durumlariOku,
+  kasaRaporuSatiri,
+  paketServisDegeri,
+  paketServisPlatformu,
+  pdurumCoz,
+  pdurumYaz,
+  psurumCoz,
+  raporZamani,
+} from "../src/lib/asilpos/paket-servis";
+import { checkAsilposRequest } from "../src/lib/asilpos/request";
 import { TABLE_RULES } from "../src/lib/backup/format";
+import { SIGNATURE_HEADER, TIMESTAMP_HEADER, signedHeaders } from "../src/lib/karaoke/signature";
 
 const read = (f: string) => readFileSync(f, "utf8");
 
@@ -40,6 +61,9 @@ test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (AsilP
   );
   assert.match(t.note ?? "", /Entegrasyon Referans Kodu ve Token gerekmez/);
   assert.equal(paketServisPlatformu("getir"), null);
+  // Sahibin "Uber" dediği Trendyol Go Yemek; doğrulanmamış "Uber Eats siparişleri de buradan" cümlesi ekranda yok
+  assert.equal(t.desc, "Trendyol Go Yemek satıcı panelinden");
+  assert.doesNotMatch(JSON.stringify(PAKET_SERVIS_PLATFORMLARI), /Uber/);
 });
 
 test("değer kuralı kasanınkiyle aynı; boş değer değiştirmez; hata iletisi değeri taşımaz", () => {
@@ -62,7 +86,8 @@ test("değer kuralı kasanınkiyle aynı; boş değer değiştirmez; hata iletis
 test("eylemler önce yönetici oturumunu ister; ekran yalnız kasası AsilPOS olan şubede", () => {
   const actions = read("src/server/actions/paket-servis.ts");
   const bodies = actions.split("export async function ").slice(1);
-  assert.equal(bodies.length, 2);
+  // Kaydet, sil ve "kendiliğinden aç" işareti
+  assert.deepEqual(bodies.map((b) => b.slice(0, b.indexOf("("))), ["savePaketServisBaglantisi", "deletePaketServisBaglantisi", "savePaketServisOtomatik"]);
   for (const b of bodies) assert.match(b, /^\w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireAdmin\(\);/, b.slice(0, 40));
   const page = read("src/app/panel/subeler/[id]/page.tsx");
   assert.ok(page.indexOf("await requireAdmin();") > 0);
@@ -71,18 +96,163 @@ test("eylemler önce yönetici oturumunu ister; ekran yalnız kasası AsilPOS ol
   // Kart değeri hiç almaz: görünümde değer alanı yok
   const server = read("src/server/asilpos/paket-servis.ts");
   assert.match(server, /export interface PaketServisAlanGorunumu \{\s*key: string;[^}]*state: PaketServisDurumu;\s*updatedAt: string \| null;\s*updatedBy: string \| null;\s*\}/);
+  // Görünümün üst düzeyi: şube, işaret ve platformlar (alan durumları ve hazır rapor satırı); değerlerin özeti (surum) yok
+  const view = /export interface PaketServisGorunumu \{([\s\S]*?)\n\}/.exec(server)?.[1] ?? "";
+  assert.deepEqual([...view.matchAll(/^  (\w+)[?]?:/gm)].map((m) => m[1]), ["branchId", "branchName", "otomatik", "platforms"]);
+  assert.doesNotMatch(view, /surum|anahtarlar|sealed/);
 });
 
 test("uç: platform yalnız imzadaki kasanın şubesinin, sorgudaki şubenin değil; önbelleğe girmez; değer günlüğe yazılmaz", () => {
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
-  assert.match(route, /const branchId = caller\.branchId;[\s\S]*paketServisDagitimi\(getDb\(\), branchId\)/);
-  assert.match(route, /\.\.\.\(platform \? \{ platform \} : \{\}\)/);
+  assert.match(route, /const branchId = caller\.branchId;[\s\S]*const dagitim = await paketServisDagitimi\(db, branchId\);/);
+  assert.match(route, /\.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\)/);
   assert.match(route, /"Cache-Control": "no-store"/);
   const logs = route.match(/console\.\w+\([^;]*\);/g) ?? [];
   assert.ok(logs.length >= 1);
-  for (const l of logs) assert.doesNotMatch(l, /platform|anahtarlar/, l);
+  // Günlük satırına yalnız kısa metinler girer: dağıtımın kendisi (değerler, özet) ve ham sorgu alanı girmez
+  for (const l of logs) {
+    assert.doesNotMatch(l, /dagitim|anahtarlar|kasaRaporu\.psurum|searchParams/, l);
+    const vars = [...l.matchAll(/\$\{([^}]+)\}/g)].map((m) => m[1]);
+    assert.deepEqual(vars, ["branchId", "sube", 'site ? "1" : "0"', 'uygulanan || "-"', 'out.surum || "-"', "psurum", 'pdurumYaz(kasaRaporu.durum) || "-"'], l);
+  }
+  // Günlükteki `psurum` özet değil, üç sabit sözcükten biri
+  assert.match(route, /const psurum = kasaRaporu\.psurum === null \? "-" : kasaRaporu\.psurum === dagitim\?\.surum \? "guncel" : "eski";/);
 });
 
-test("yedek: paket servis tablosu dosyaya yazılmaz (şifreli, başka AUTH_SECRET'la açılmaz)", () => {
+test("uç: kasanın raporu katı desenle çözülür, yanıttan sonra ve yalnız imzadaki şubeye yazılır", () => {
+  const route = read("src/app/api/panel/pos/baglanti/route.ts");
+  assert.match(route, /const kasaRaporu = \{ psurum: psurumCoz\(url\.searchParams\.get\("psurum"\)\), durum: pdurumCoz\(url\.searchParams\.get\("pdurum"\)\) \};/);
+  // Yazım yanıtı bekletmez (after) ve şube sorgudan değil imzadan (branchId = caller.branchId)
+  assert.match(route, /if \(paketServisRaporuVar\(kasaRaporu\)\) after\(\(\) => notePaketServisRaporu\(db, branchId, kasaRaporu\)\);/);
+  assert.doesNotMatch(route, /await notePaketServisRaporu/);
+  // Sorgudan okunan alanlar: var olanlar ve iki yeni alan; başka alan okunmaz
+  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["pdurum", "psurum", "sube", "uygulanan"]);
+  // Yazan işlev hata fırlatmaz; günlüğe hatanın iletisi değil kodu düşer (sürücünün iletisi sorgunun değerlerini taşır)
+  const server = read("src/server/asilpos/paket-servis.ts");
+  const note = server.slice(server.indexOf("export async function notePaketServisRaporu"), server.indexOf("/** Kasaya giden bölüm"));
+  assert.match(note, /try \{[\s\S]*\} catch \(e\) \{[\s\S]*console\.error\([^;]*\);\s*return false;/);
+  assert.doesNotMatch(note, /e\.message|rapor\.psurum\b[^,]*`/);
+  assert.doesNotMatch(note, /autoEnable/, "rapor \"kendiliğinden aç\" işaretine dokunmaz");
+});
+
+test("sözleşme: psurum ve pdurum desenleri (kasanın PR'ı aynı adlarla)", () => {
+  assert.equal(PSURUM_DESENI.source, "^[0-9a-f]{16}$");
+  assert.equal(PDURUM_OGESI.source, "^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|elle)$");
+  assert.equal(PDURUM_MAX, 200);
+  assert.equal(OTOMATIK_AC_BASLIGI, "Anahtar gelince platformu kendiliğinden aç");
+});
+
+test("psurum: yalnız 16 onaltılık; bozuk, kısa, büyük harfli ya da boş alan yok sayılır", () => {
+  assert.equal(psurumCoz("0123456789abcdef"), "0123456789abcdef");
+  for (const bad of [null, undefined, "", "0123456789abcde", "0123456789abcdef0", "0123456789ABCDEF", "0123456789abcdeg", " 0123456789abcdef", "0123456789abcdef\n", "gizli-deger-uydurma"]) {
+    assert.equal(psurumCoz(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("pdurum: desene uyan öğeler alınır; bozuk ve bilinmeyen öğe yok sayılır, hata fırlatılmaz", () => {
+  assert.deepEqual(pdurumCoz("trendyol:canli:ok,yemeksepeti:kapali:yetki"), { trendyol: { mod: "canli", sonuc: "ok" }, yemeksepeti: { mod: "kapali", sonuc: "yetki" } });
+  // Her mod ve her sonuç tanınır
+  for (const mod of ["kapali", "deneme", "canli"]) {
+    for (const sonuc of ["ok", "bekliyor", "yetki", "ag", "eksik", "hata", "elle"]) {
+      assert.deepEqual(pdurumCoz(`trendyol:${mod}:${sonuc}`), { trendyol: { mod, sonuc } });
+    }
+  }
+  // Bozuk öğe atılır, yanındaki geçerli öğe kalır
+  assert.deepEqual(pdurumCoz("trendyol:canli:ok,getir:canli:ok,yemeksepeti:acik:ok,yemeksepeti:kapali:bilinmiyor,,x"), { trendyol: { mod: "canli", sonuc: "ok" } });
+  // Aynı platform iki kez: ilki
+  assert.deepEqual(pdurumCoz("trendyol:kapali:ag,trendyol:canli:ok"), { trendyol: { mod: "kapali", sonuc: "ag" } });
+  // Serbest metin, değer, boşluk, büyük harf, fazladan parça: hiçbiri geçmez
+  for (const bad of [null, undefined, "", "trendyol", "trendyol:canli", "trendyol:canli:ok:fazla", "Trendyol:canli:ok", "trendyol:canli:OK", " trendyol:canli:ok", "trendyol:canli:ok ", "trendyol:canli:401 Unauthorized", "trendyol:canli:gizli-deger-uydurma", "trendyol;canli;ok", "{}", "__proto__:canli:ok", "constructor:canli:ok"]) {
+    assert.deepEqual(pdurumCoz(bad), {}, JSON.stringify(bad));
+  }
+  // 200 karakterden uzun alan tümüyle yok sayılır (kesilmez)
+  const uzun = `trendyol:canli:ok,${"x".repeat(PDURUM_MAX)}`;
+  assert.ok(uzun.length > PDURUM_MAX);
+  assert.deepEqual(pdurumCoz(uzun), {});
+  assert.deepEqual(pdurumCoz(`trendyol:canli:ok,${"x".repeat(PDURUM_MAX - 18)}`), { trendyol: { mod: "canli", sonuc: "ok" } }, "tam 200 karakter okunur");
+  // Yazım: platform sırasıyla, yalnız sabit kodlar
+  assert.equal(pdurumYaz(pdurumCoz("yemeksepeti:kapali:yetki,trendyol:canli:ok,getir:canli:ok")), "trendyol:canli:ok,yemeksepeti:kapali:yetki");
+  assert.equal(pdurumYaz({}), "");
+  // Saklanan kaydın okunuşu da aynı süzgeçten geçer
+  assert.deepEqual(durumlariOku({ trendyol: { mod: "canli", sonuc: "ok" }, getir: { mod: "canli", sonuc: "ok" }, yemeksepeti: { mod: "x", sonuc: "ok" } }), { trendyol: { mod: "canli", sonuc: "ok" } });
+  for (const bad of [null, undefined, "trendyol:canli:ok", 7, [], [{ mod: "canli", sonuc: "ok" }], { trendyol: null }, { trendyol: "canli:ok" }]) assert.deepEqual(durumlariOku(bad), {}, JSON.stringify(bad));
+});
+
+test("kartın satırı: kasa aldı mı, mod ve sınama sonucu, zamanı; sade Türkçe", () => {
+  const now = new Date("2026-11-29T13:00:00Z"); // İstanbul 16:00
+  const at = new Date("2026-11-29T12:42:00Z"); // İstanbul 15:42
+  const satir = (durum: { mod: string; sonuc: string } | null, o: { guncel?: boolean; otomatik?: boolean; kayitli?: boolean } = {}) =>
+    kasaRaporuSatiri({ kayitli: o.kayitli ?? true, rapor: { at, guncel: o.guncel ?? true, durum: durum as never }, otomatik: o.otomatik ?? true, now });
+  // Panelde bu platformun kasaya giden değeri yoksa satır yok
+  assert.equal(satir({ mod: "canli", sonuc: "ok" }, { kayitli: false }), null);
+  // Rapor yok ya da önceki değerlerle: kasa henüz almadı
+  assert.deepEqual(kasaRaporuSatiri({ kayitli: true, rapor: null, otomatik: true, now }), { metin: KASA_ALMADI_METNI, ton: "gray" });
+  assert.deepEqual(satir({ mod: "canli", sonuc: "ok" }, { guncel: false }), { metin: KASA_ALMADI_METNI, ton: "gray" });
+  assert.match(KASA_ALMADI_METNI, /^Kasa henüz almadı: en geç 10 dakikada alır/);
+  assert.match(KASA_ALMADI_METNI, /kasa programı güncel değilse güncellemeden sonra$/);
+  // Sözleşmedeki örnekler
+  assert.deepEqual(satir({ mod: "canli", sonuc: "ok" }), { metin: "Kasa aldı · bağlantı kuruldu, platform açık (15:42)", ton: "green" });
+  assert.deepEqual(satir({ mod: "kapali", sonuc: "yetki" }), { metin: "Kasa aldı · platform bilgileri kabul etmedi; değerleri kontrol edin (15:42)", ton: "red" });
+  // Bağlantı kuruldu ama platform açık değil: nedeni söylenir
+  assert.deepEqual(satir({ mod: "kapali", sonuc: "ok" }, { otomatik: false }), {
+    metin: "Kasa aldı · bağlantı kuruldu, platform kapalı: kendiliğinden açma kapalı; kasada Yönetim › Paket platformları'ndan açılır (15:42)",
+    ton: "amber",
+  });
+  assert.equal(satir({ mod: "kapali", sonuc: "ok" })?.metin, "Kasa aldı · bağlantı kuruldu, platform kapalı: kasada Yönetim › Paket platformları'ndan açılır (15:42)");
+  assert.equal(satir({ mod: "deneme", sonuc: "ok" })?.metin, "Kasa aldı · bağlantı kuruldu, platform deneme modunda: deneme modundaki platform kendiliğinden açılmaz (15:42)");
+  // Öbür sonuçlar
+  assert.deepEqual(satir({ mod: "kapali", sonuc: "bekliyor" }), { metin: "Kasa aldı · bağlantı henüz sınanmadı (15:42)", ton: "gray" });
+  assert.deepEqual(satir({ mod: "kapali", sonuc: "ag" }), { metin: "Kasa aldı · platforma ulaşılamadı; kasa 10 dakikada bir yeniden dener (15:42)", ton: "amber" });
+  assert.deepEqual(satir({ mod: "kapali", sonuc: "eksik" }), { metin: "Kasa aldı · zorunlu alan eksik; bütün alanları doldurun (15:42)", ton: "red" });
+  assert.deepEqual(satir({ mod: "kapali", sonuc: "hata" }), { metin: "Kasa aldı · bağlantı sınanırken hata oldu; değerleri kontrol edin (15:42)", ton: "red" });
+  assert.deepEqual(satir({ mod: "kapali", sonuc: "elle" }), { metin: "Kasa aldı · platform kasada elle kapatıldı; kendiliğinden yeniden açılmaz (kasada açın) (15:42)", ton: "amber" });
+  // Sınama geçmedi ama platform zaten açık (önceki değerlerle açılmıştı): mod da söylenir
+  assert.equal(satir({ mod: "canli", sonuc: "yetki" })?.metin, "Kasa aldı · platform bilgileri kabul etmedi; değerleri kontrol edin; platform açık (15:42)");
+  assert.equal(satir({ mod: "deneme", sonuc: "ag" })?.metin, "Kasa aldı · platforma ulaşılamadı; kasa 10 dakikada bir yeniden dener; platform deneme modunda (15:42)");
+  // Kasa değerleri aldı ama bu platformu listelemedi
+  assert.deepEqual(satir(null), { metin: "Kasa aldı · bu platformun durumunu henüz bildirmedi (15:42)", ton: "gray" });
+  // Zaman: bugünse saat, değilse günüyle (İstanbul saati; gece yarısından sonraki rapor ertesi günün)
+  assert.equal(raporZamani(at, now), "15:42");
+  assert.equal(raporZamani(new Date("2026-11-28T20:10:00Z"), now), "28.11.2026 23:10");
+  assert.equal(raporZamani(new Date("2026-11-28T21:30:00Z"), now), "00:30", "İstanbul'da 29 Kasım 00:30: bugün");
+});
+
+test("eski sürümler: imza sorgunun tamamını kapsar (eski panel yeni alanlı isteği doğrular); eski kasa yeni alanı okumaz", () => {
+  // Kasa imzayı gönderdiği adresle atar: yeni sorgu alanları imzaya girer, panel aynı adresten doğrular. Eski panel
+  // (yalnız `sube` ve `uygulanan` okuyan) alanları yok sayar, imza yine tutar
+  const key = "uydurma-kasa-anahtari-0123456789-abcdefghijkl";
+  const url = new URL("https://ladmin.ornek.invalid/api/panel/pos/baglanti?sube=marina&uygulanan=0123456789abcdef&psurum=fedcba9876543210&pdurum=trendyol:canli:ok,yemeksepeti:kapali:yetki");
+  const now = Date.UTC(2026, 10, 29, 12, 0, 0);
+  const h = signedHeaders(key, "GET", url, "", now) as Record<string, string>;
+  const check = (u: URL) => checkAsilposRequest({ secret: key, method: "GET", url: u, body: "", timestamp: h[TIMESTAMP_HEADER], signature: h[SIGNATURE_HEADER], maxBytes: 0, now });
+  assert.deepEqual(check(url), { ok: true });
+  // Yüzde kodlu yazım (":" ve ",") aynı imzayı verir: iki taraf sorguyu çözülmüş hâliyle imzalar
+  assert.deepEqual(check(new URL(url.href.replace(/:(?=canli|kapali|ok|yetki)/g, "%3A").replace(",yemeksepeti", "%2Cyemeksepeti"))), { ok: true });
+  // Alan yolda değişirse imza tutmaz (rapor başkasınca değiştirilemez)
+  const tampered = new URL(url.href.replace("kapali:yetki", "canli:ok"));
+  assert.deepEqual(check(tampered), { ok: false, status: 401, error: "unauthorized" });
+  // Yanıt: `platform` ve `otomatik` var olan alanların yanına eklenir; adları değişmedi (eski kasa yalnız ok, surum,
+  // baglanti okur: AsilPOS deposu server/sync/baglanti-dagitim.ts › dagitimFarki)
+  const route = read("src/app/api/panel/pos/baglanti/route.ts");
+  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  const server = read("src/server/asilpos/paket-servis.ts");
+  assert.match(server, /return \{ sube: branchId, surum: giden\.surum, anahtarlar: giden\.anahtarlar, otomatik \};/);
+  // `otomatik` özete girmez: özet yalnız değerlerden
+  assert.match(server, /return \{ surum: createHash\("sha256"\)\.update\(JSON\.stringify\(sorted\)\)\.digest\("hex"\)\.slice\(0, 16\), anahtarlar: sorted \};/);
+});
+
+test("yedek: paket servis tablosu dosyaya yazılmaz (şifreli, başka AUTH_SECRET'la açılmaz); işaret girer, kasanın raporu girmez", () => {
   assert.ok(TABLE_RULES.pos_platform_keys?.skip);
+  assert.deepEqual(TABLE_RULES.pos_platform_state, { dropColumns: ["reported_surum", "reported_status", "reported_at"] });
+});
+
+test("göç 0103: iki tablo tek göçte, main'in 0102'sinin ardında; işaretin varsayılanı açık", () => {
+  const sql = read("drizzle/0103_paket_servis_anahtarlari.sql");
+  assert.match(sql, /CREATE TABLE "pos_platform_keys" \(/);
+  assert.match(sql, /CREATE TABLE "pos_platform_state" \(\s*"branch_id" text PRIMARY KEY NOT NULL,\s*"auto_enable" boolean DEFAULT true NOT NULL,\s*"reported_surum" text,\s*"reported_status" jsonb,\s*"reported_at" timestamp with time zone\s*\);/);
+  // Şube silinince ikisi de gider; var olan tabloya dokunulmaz (eski sürümün kodu etkilenmez)
+  assert.equal([...sql.matchAll(/REFERENCES "public"\."branches"\("id"\) ON DELETE cascade/g)].length, 2);
+  assert.doesNotMatch(sql, /ALTER TABLE "(?!pos_platform_(keys|state)")|DROP |^(UPDATE|DELETE|INSERT) /m);
+  const journal = JSON.parse(read("drizzle/meta/_journal.json")) as { entries: { idx: number; tag: string }[] };
+  assert.deepEqual(journal.entries.filter((e) => e.idx >= 102).map((e) => [e.idx, e.tag]), [[102, "0102_yeni_sube_sitesiz"], [103, "0103_paket_servis_anahtarlari"]]);
 });

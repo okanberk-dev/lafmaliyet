@@ -11,13 +11,28 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/form";
 import { PasswordInput } from "@/components/ui/password-input";
-import { PAKET_SERVIS_PLATFORMLARI, alanEtiketi, paketServisDegeri, type PaketServisAlan, type PaketServisPlatform, type PaketServisPlatformId } from "@/lib/asilpos/paket-servis";
+import { ToggleRow } from "@/components/ui/toggle-row";
+import {
+  OTOMATIK_AC_BASLIGI,
+  PAKET_SERVIS_PLATFORMLARI,
+  alanEtiketi,
+  paketServisDegeri,
+  type KasaRaporuSatiri,
+  type KasaRaporuTonu,
+  type PaketServisAlan,
+  type PaketServisPlatform,
+  type PaketServisPlatformId,
+} from "@/lib/asilpos/paket-servis";
 import { dateTimeTR } from "@/lib/format";
-import { deletePaketServisBaglantisi, savePaketServisBaglantisi } from "@/server/actions/paket-servis";
+import { cn } from "@/lib/utils";
+import { deletePaketServisBaglantisi, savePaketServisBaglantisi, savePaketServisOtomatik } from "@/server/actions/paket-servis";
 import type { PaketServisAlanGorunumu, PaketServisGorunumu } from "@/server/asilpos/paket-servis";
 
 /** Kaydedince ne olur: kasa bağlantı sorusunu 10 dakikada bir sorar */
 export const KASA_ALIR_METNI = "Kasa en geç 10 dakikada alır";
+
+const RAPOR_NOKTASI: Record<KasaRaporuTonu, string> = { green: "bg-good", amber: "bg-brass-500", red: "bg-bad", gray: "bg-ink-quiet" };
+const RAPOR_YAZISI: Record<KasaRaporuTonu, string> = { green: "text-ink-soft", amber: "text-ink-soft", red: "text-bad", gray: "text-ink-mute" };
 
 /** Alanın durum satırı: "Kayıtlı · son değişiklik 29.11.2026 14:05, Ali"; değer hiç gösterilmez */
 function stateLine(f: PaketServisAlanGorunumu | undefined): string {
@@ -32,6 +47,10 @@ function stateLine(f: PaketServisAlanGorunumu | undefined): string {
  * Trendyol ve Yemeksepeti bilgileri. Alanlar kasadaki adlarla (src/lib/asilpos/paket-servis.ts). Kayıtlı değer geri
  * gösterilmez; boş bırakılan alan değişmez; "Sil" platformun bütün bilgilerini onayla siler. Yalnız kasası AsilPOS olan
  * şubede çıkar (sunucu da denetler).
+ *
+ * Kendiliğinden etkinleşme: üstteki anahtar (şube başına, varsayılan açık) açıkken kasa bilgileri alınca bağlantıyı
+ * sınar ve sınama geçerse kapalı platformu açar. Her platformun altında kasanın son raporu tek satırdır (metin sunucuda
+ * hazırlanır: src/lib/asilpos/paket-servis.ts kasaRaporuSatiri); karta değer de değerlerin özeti de gelmez.
  */
 export function PaketServisCard({ view }: { view: PaketServisGorunumu }) {
   return (
@@ -39,18 +58,72 @@ export function PaketServisCard({ view }: { view: PaketServisGorunumu }) {
       <CardHeader
         icon={<Bike />}
         title="Paket servis bağlantıları"
-        description={`${view.branchName} kasasının Trendyol ve Yemeksepeti bilgileri. Kayıtlı değerler gösterilmez; boş bıraktığınız alan değişmez. ${KASA_ALIR_METNI}.`}
+        description={`${view.branchName} kasasının Trendyol ve Yemeksepeti bilgileri. Kayıtlı değerler gösterilmez; boş bıraktığınız alan değişmez. ${KASA_ALIR_METNI} ve platformla bağlantıyı sınar.`}
       />
-      <div className="divide-y divide-line px-5 pb-5">
-        {PAKET_SERVIS_PLATFORMLARI.map((p) => (
-          <PlatformForm key={p.id} branchId={view.branchId} platform={p} fields={view.platforms.find((x) => x.id === p.id)?.fields ?? []} />
-        ))}
+      <div className="space-y-4 px-5 pb-5">
+        <OtomatikAc branchId={view.branchId} branchName={view.branchName} on={view.otomatik} />
+        <div className="divide-y divide-line">
+          {PAKET_SERVIS_PLATFORMLARI.map((p) => {
+            const v = view.platforms.find((x) => x.id === p.id);
+            return <PlatformForm key={p.id} branchId={view.branchId} platform={p} fields={v?.fields ?? []} rapor={v?.rapor ?? null} />;
+          })}
+        </div>
       </div>
     </Card>
   );
 }
 
-function PlatformForm({ branchId, platform, fields }: { branchId: string; platform: PaketServisPlatform & { id: PaketServisPlatformId }; fields: PaketServisAlanGorunumu[] }) {
+/** "Anahtar gelince platformu kendiliğinden aç": her dokunuş hemen kaydedilir (tek işlem, işlem geçmişine yazılır) */
+function OtomatikAc({ branchId, branchName, on }: { branchId: string; branchName: string; on: boolean }) {
+  const [pending, start] = useActionTransition();
+  const [checked, setChecked] = useState(on);
+
+  function change(next: boolean) {
+    const before = checked;
+    setChecked(next);
+    start(async () => {
+      const res = await savePaketServisOtomatik({ branchId, otomatik: next });
+      if (!res.ok) {
+        setChecked(before);
+        return void toast.error(res.error);
+      }
+      toast.success(next ? `Kendiliğinden açma ${branchName} şubesinde açıldı. ${KASA_ALIR_METNI}` : `Kendiliğinden açma ${branchName} şubesinde kapatıldı. ${KASA_ALIR_METNI}`);
+    });
+  }
+
+  return (
+    <ToggleRow
+      title={OTOMATIK_AC_BASLIGI}
+      description="Açıkken kasa yeni bilgileri alınca platformla bağlantıyı sınar; sınama geçerse kapalı platformu açar ve sipariş almaya başlar. Kapalıyken yalnız sınar. Açık platformu kapatmak her zaman kasada: Yönetim › Paket platformları."
+      label={`${branchName}: ${OTOMATIK_AC_BASLIGI.toLocaleLowerCase("tr-TR")}`}
+      checked={checked}
+      disabled={pending}
+      onChange={change}
+    />
+  );
+}
+
+/** Kasanın son raporu: renkli nokta ve tek cümle ("Kasa aldı · bağlantı kuruldu, platform açık (15:42)") */
+function KasaRaporu({ rapor }: { rapor: KasaRaporuSatiri }) {
+  return (
+    <p className={cn("flex items-start gap-2 text-xs leading-5", RAPOR_YAZISI[rapor.ton])} data-kasa-raporu={rapor.ton}>
+      <span className={cn("mt-[7px] size-1.5 shrink-0 rounded-full", RAPOR_NOKTASI[rapor.ton])} aria-hidden="true" />
+      <span className="min-w-0">{rapor.metin}</span>
+    </p>
+  );
+}
+
+function PlatformForm({
+  branchId,
+  platform,
+  fields,
+  rapor,
+}: {
+  branchId: string;
+  platform: PaketServisPlatform & { id: PaketServisPlatformId };
+  fields: PaketServisAlanGorunumu[];
+  rapor: KasaRaporuSatiri | null;
+}) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -80,7 +153,7 @@ function PlatformForm({ branchId, platform, fields }: { branchId: string; platfo
       if (!res.ok) return void toast.error(res.error);
       // Yazılan değer alanda kalmaz (kayıttan sonra yalnız "Kayıtlı" görünür)
       setDraft({});
-      toast.success(res.data.saved.length ? `${platform.label} kaydedildi. ${KASA_ALIR_METNI}` : "Değişiklik yok");
+      toast.success(res.data.saved.length ? `${platform.label} kaydedildi. ${KASA_ALIR_METNI} ve bağlantıyı sınar` : "Değişiklik yok");
     });
   }
 
@@ -107,6 +180,7 @@ function PlatformForm({ branchId, platform, fields }: { branchId: string; platfo
           {complete ? "Tanımlı" : savedCount ? "Eksik" : "Boş"}
         </Badge>
       </div>
+      {rapor ? <KasaRaporu rapor={rapor} /> : null}
       {platform.note ? <p className="text-xs text-ink-mute">{platform.note}</p> : null}
       <form
         className="space-y-3"
@@ -159,7 +233,7 @@ function PlatformForm({ branchId, platform, fields }: { branchId: string; platfo
         onClose={() => setConfirmDelete(false)}
         confirmLabel={`${platform.label} bilgilerini sil`}
         title={`${platform.label} bilgileri silinsin mi?`}
-        description={`Paneldeki ${platform.label} bilgileri silinir. ${KASA_ALIR_METNI}; o zamandan sonra kasa bu bilgileri panelden almaz (AsilPOS Uzaktan'da tanımlıysa oradakini kullanır). Platformun açık ya da kapalı olması değişmez.`}
+        description={`Paneldeki ${platform.label} bilgileri silinir. ${KASA_ALIR_METNI}; o zamandan sonra kasa bu bilgileri panelden almaz (AsilPOS Uzaktan'da tanımlıysa oradakini kullanır). Kasada başka bilgi yoksa ${platform.label} kasada kapanır ve sipariş gelmez.`}
         pending={deleting}
         onConfirm={remove}
       />

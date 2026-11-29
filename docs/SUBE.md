@@ -522,6 +522,11 @@ yazma `src/server/branch-settings.ts`.
   en çok 16 saat); 01:00–09:00 arasına uzanan vardiyada kart uyarı seslerinin o saatlerde çalmadığını söyler. Okuyan
   `loadShiftPresets(şube)` (`src/server/vardiya/presets.ts`): Vardiya ızgarası, PDF, yazarak doldurma ve asistanın
   vardiya kartı. Ayrıntı [VARDIYA.md › Şube ayarı](VARDIYA.md#şube-ayarı-26-kasım-2026).
+- **Paket servis bağlantıları (29 Kasım 2026)**: Şube ayarları ekranında, yalnız kasası AsilPOS olan şubede
+  (`src/app/panel/subeler/[id]/paket-servis-card.tsx`): şubenin Trendyol Go Yemek ve Yemeksepeti bilgileri (şifreli, geri
+  gösterilmez), "Anahtar gelince platformu kendiliğinden aç" anahtarı (varsayılan açık) ve platform başına kasanın son
+  raporu. Bu grup "Diğer şubeyle aynı" sunmaz: platform bilgileri şubenindir. Ayrıntı ve kasayla sözleşme
+  [ASILPOS.md › Paket servis bağlantıları](ASILPOS.md).
 - **Şimdilik ortak** (ekran adıyla söyler): uyarı sesi saatleri (09:00–01:00, alt sınır en erken açılan şubenin,
   Tuzla'nın açılışı; tarayıcıda ve bildirim işçisinde, `public/sw.js`, sabit), kontrol listesi hatırlatma saatleri (tek
   dilim takvimi). Şube başına olmayacaklar: KDV, reçete parametreleri, fire, hedef maliyet, FIFO başlangıcı,

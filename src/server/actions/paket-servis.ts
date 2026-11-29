@@ -6,7 +6,7 @@ import { z } from "zod";
 import { PAKET_SERVIS_PLATFORM_IDS } from "@/lib/asilpos/paket-servis";
 import { BRANCH_ID_MAX } from "@/lib/branches";
 import { requireAdmin } from "@/server/auth/dal";
-import { deletePaketServis, savePaketServis } from "@/server/asilpos/paket-servis";
+import { deletePaketServis, savePaketServis, setPaketServisOtomatik } from "@/server/asilpos/paket-servis";
 import { getDb } from "@/server/db";
 
 import { attempt } from "./util";
@@ -46,6 +46,22 @@ export async function deletePaketServisBaglantisi(input: z.input<typeof deleteIn
     const d = deleteInput.parse(input);
     const out = await getDb().transaction((tx) => deletePaketServis(tx, d, me));
     if (out.removed.length) refresh();
+    return out;
+  });
+}
+
+const otomatikInput = z.object({ branchId: zBranch, otomatik: z.boolean() });
+
+/**
+ * Şubenin "Anahtar gelince platformu kendiliğinden aç" işareti (varsayılan açık). Kasa en geç 10 dakikada alır; açık
+ * platformu kapatmaz
+ */
+export async function savePaketServisOtomatik(input: z.input<typeof otomatikInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = otomatikInput.parse(input);
+    const out = await getDb().transaction((tx) => setPaketServisOtomatik(tx, d, me));
+    if (out.changed) refresh();
     return out;
   });
 }

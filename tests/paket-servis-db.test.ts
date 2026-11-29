@@ -4,7 +4,10 @@
 // - boş bırakılan alan değişmez; silme platformun bütün kayıtlarını kaldırır;
 // - kasası AsilPOS olmayan şubeye yazılmaz;
 // - GET /api/panel/pos/baglanti: kasa yalnız kendi şubesinin değerlerini alır (Marina'nın kasası Tuzla'nınkini almaz,
-//   sorguda başka şube yazsa da); şubede değer yoksa `platform` gitmez; imzasız istek 401.
+//   sorguda başka şube yazsa da); şubede değer yoksa `platform` gitmez; imzasız istek 401;
+// - kendiliğinden etkinleşme: yanıtta `platform.otomatik` (varsayılan açık, yalnız yönetici değiştirir, özete girmez);
+//   kasanın raporu (`psurum`, `pdurum`) yanıttan sonra yalnız imzadaki şubenin satırına yazılır, bozuk rapor isteği
+//   düşürmez; kartta kasanın son raporu sade Türkçe görünür.
 //
 // PAKET_SERVIS_TEST_DATABASE_URL verilmezse atlanır (ör. postgres://localhost:5432/postgres). Test o sunucuda kendi
 // geçici veritabanını (lm_paket_servis_<pid>) açar, sonunda siler.
@@ -14,11 +17,15 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { NextRequest } from "next/server";
 import postgres from "postgres";
 
+import { KASA_ALMADI_METNI, OTOMATIK_AC_BASLIGI } from "../src/lib/asilpos/paket-servis";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
@@ -53,14 +60,36 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
   const remove = (branchId: string, platform: string) => db.transaction((tx) => ps.deletePaketServis(tx, { branchId, platform }, asAdmin));
   const rows = () => db.select().from(s.posPlatformKeys);
   const logs = () => db.select().from(s.activityLog).where(eq(s.activityLog.action, "Paket servis bağlantısı"));
-  /** Kasanın imzalı sorusu (sorgu imzaya girer) */
-  const ask = async (key: string | null, sube: string) => {
-    const url = `${URL_}?sube=${encodeURIComponent(sube)}`;
-    const headers = key ? signedHeaders(key, "GET", new URL(url), "", Date.now()) : {};
-    const res = await route.GET(new Request(url, { headers }) as unknown as NextRequest);
-    return { status: res.status, cache: res.headers.get("cache-control"), body: (await res.json()) as Record<string, unknown> & { platform?: { sube: string; surum: string; anahtarlar: Record<string, string> } } };
+  const states = () => db.select().from(s.posPlatformState);
+  const stateOf = async (branchId: string) => (await states()).find((r) => r.branchId === branchId) ?? null;
+  /** Yanıttan sonraya bırakılan işler (`after`): uç döndükten sonra sırayla koşulur */
+  const afters: (() => unknown)[] = [];
+  /** Uçtaki günlük satırları (console.info) */
+  const infoLines: string[] = [];
+  /**
+   * Kasanın imzalı sorusu (sorgu imzaya girer). `extra`: kasanın raporu (`psurum`, `pdurum`) ya da başka sorgu alanı.
+   * Yanıt alındıktan sonra `after` işleri koşulur (gerçekte de yanıttan sonra)
+   */
+  const ask = async (key: string | null, sube: string, extra: Record<string, string> = {}) => {
+    const u = new URL(URL_);
+    u.searchParams.set("sube", sube);
+    for (const [k, v] of Object.entries(extra)) u.searchParams.set(k, v);
+    const headers = key ? signedHeaders(key, "GET", u, "", Date.now()) : {};
+    const info = console.info;
+    console.info = (...a: unknown[]) => void infoLines.push(a.map(String).join(" "));
+    let res: Response;
+    try {
+      res = await route.GET(new Request(u.href, { headers }) as unknown as NextRequest);
+    } finally {
+      console.info = info;
+    }
+    const body = (await res.json()) as Record<string, unknown> & { platform?: { sube: string; surum: string; anahtarlar: Record<string, string>; otomatik: boolean } };
+    const pending = afters.splice(0);
+    for (const fn of pending) await fn();
+    return { status: res.status, cache: res.headers.get("cache-control"), body, afters: pending.length };
   };
   const ALL_VALUES = [M_API_KEY, M_API_SECRET, T_API_KEY, T_API_SECRET, YS_PASSWORD];
+  const TRENDYOL_M = { TRENDYOL_SUPPLIER_ID: M_SUPPLIER, TRENDYOL_API_KEY: M_API_KEY, TRENDYOL_API_SECRET: M_API_SECRET };
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -76,7 +105,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     };
     stub("server-only", {});
     stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
-    stub("next/server", { ...require("next/server"), connection: async () => {}, after: () => {} });
+    stub("next/server", { ...require("next/server"), connection: async () => {}, after: (fn: () => unknown) => void afters.push(fn) });
     stub(require.resolve("../src/server/auth/dal"), {
       requireAdmin: async () => {
         if (me.role !== "admin") throw new Error("NEXT_REDIRECT yönetici değil");
@@ -113,8 +142,11 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
 
   beforeEach(async () => {
     await db.execute(sql`DELETE FROM pos_platform_keys`);
+    await db.execute(sql`DELETE FROM pos_platform_state`);
     await db.execute(sql`DELETE FROM activity_log`);
     me = { ...me, role: "admin" };
+    afters.length = 0;
+    infoLines.length = 0;
   });
 
   test("kayıt şifreli: tabloda, görünümde ve işlem geçmişinde değer yok; kim ve ne zaman görünür", async () => {
@@ -257,5 +289,287 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
       assert.ok(!("platform" in bad.body));
       assert.equal(bad.cache, "no-store");
     }
+  });
+  test("kendiliğinden aç: varsayılan açık, yanıtta `otomatik`; yalnız yönetici değiştirir; özet değişmez; işlem geçmişine yazılır", async () => {
+    await save("marina", "trendyol", TRENDYOL_M);
+    assert.equal((await logs()).length, 1);
+    // Satır yokken de açık
+    assert.equal(await stateOf("marina"), null);
+    const first = await ask(KEY_M, "marina");
+    assert.equal(first.body.platform?.otomatik, true);
+    assert.deepEqual(Object.keys(first.body.platform ?? {}).sort(), ["anahtarlar", "otomatik", "sube", "surum"]);
+    assert.equal((await ps.paketServisGorunumu("marina", db)).otomatik, true);
+
+    // Yönetici olmayan değiştiremez
+    me = { ...me, role: "staff" };
+    const no = await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
+    assert.equal(no.ok, false);
+    assert.equal(await stateOf("marina"), null);
+    assert.equal((await ask(KEY_M, "marina")).body.platform?.otomatik, true);
+
+    // Yönetici kapatır: kasaya false gider, özet (surum) aynı kalır, işlem geçmişine değersiz satır
+    me = { ...me, role: "admin" };
+    const off = await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
+    assert.ok(off.ok && off.data.changed && off.data.otomatik === false, "kapatıldı");
+    const second = await ask(KEY_M, "marina");
+    assert.equal(second.body.platform?.otomatik, false);
+    assert.equal(second.body.platform?.surum, first.body.platform?.surum, "otomatik özete girmez");
+    assert.deepEqual(second.body.platform?.anahtarlar, first.body.platform?.anahtarlar);
+    assert.equal((await ps.paketServisGorunumu("marina", db)).otomatik, false);
+    const log = await logs();
+    assert.equal(log.length, 2);
+    assert.equal(log.at(-1)?.branchId, "marina");
+    assert.equal(log.at(-1)?.detail, `Marina · "${OTOMATIK_AC_BASLIGI}" kapatıldı (kasa en geç 10 dakikada alır)`);
+    assert.equal(log.at(-1)?.userName, "Ali");
+
+    // Aynı değer yeniden: hiçbir şey yazılmaz
+    const same = await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
+    assert.ok(same.ok && !same.data.changed, "değişmedi");
+    assert.equal((await logs()).length, 2);
+
+    // Şube başına: Tuzla hâlâ açık
+    await save("tuzla", "trendyol", { TRENDYOL_API_KEY: T_API_KEY });
+    assert.equal((await ask(KEY_T, "tuzla")).body.platform?.otomatik, true);
+
+    // Yeniden açılır
+    const on = await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: true });
+    assert.ok(on.ok && on.data.changed, "açıldı");
+    assert.equal((await ask(KEY_M, "marina")).body.platform?.otomatik, true);
+    assert.match((await logs()).at(-1)?.detail ?? "", /açıldı/);
+
+    // Kasası AsilPOS olmayan şubede işaret de yazılmaz; bozuk girdi reddedilir
+    await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, "tuzla"));
+    try {
+      const r = await actions.savePaketServisOtomatik({ branchId: "tuzla", otomatik: false });
+      assert.ok(!r.ok && /kasası AsilPOS değil/.test(r.error), "ModPOS'lu şubede reddedilir");
+    } finally {
+      await db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, "tuzla"));
+    }
+    const bad = await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: "hayir" as unknown as boolean });
+    assert.equal(bad.ok, false);
+    assert.equal((await stateOf("marina"))?.autoEnable, true);
+  });
+
+  test("kasanın raporu: psurum ve pdurum yanıttan sonra şubenin satırına yazılır; kartta sade Türkçe görünür", async () => {
+    await save("marina", "trendyol", TRENDYOL_M);
+    await save("marina", "yemeksepeti", { YEMEKSEPETI_PASSWORD: YS_PASSWORD });
+    // İlk soru: kasa henüz değer almadı, rapor göndermez; satır yazılmaz, kart "henüz almadı" der
+    const first = await ask(KEY_M, "marina");
+    assert.equal(first.afters, 0, "rapor yokken yanıttan sonra iş yok");
+    assert.equal(await stateOf("marina"), null);
+    let view = await ps.paketServisGorunumu("marina", db);
+    assert.deepEqual(view.platforms.map((p) => p.rapor), [
+      { metin: KASA_ALMADI_METNI, ton: "gray" },
+      { metin: KASA_ALMADI_METNI, ton: "gray" },
+    ]);
+
+    // Sonraki soru: kasa uyguladığı özeti ve platform başına durumu söyler
+    const surum = first.body.platform!.surum;
+    const before = Date.now();
+    const second = await ask(KEY_M, "marina", { psurum: surum, pdurum: "trendyol:canli:ok,yemeksepeti:kapali:yetki" });
+    assert.equal(second.status, 200);
+    assert.equal(second.afters, 1, "rapor yanıttan sonra yazılır");
+    const row = await stateOf("marina");
+    assert.equal(row?.reportedSurum, surum);
+    assert.deepEqual(row?.reportedStatus, { trendyol: { mod: "canli", sonuc: "ok" }, yemeksepeti: { mod: "kapali", sonuc: "yetki" } });
+    assert.ok(row?.reportedAt && row.reportedAt.getTime() >= before - 1000 && row.reportedAt.getTime() <= Date.now() + 1000, "raporun zamanı");
+    assert.equal(row?.autoEnable, true, "rapor işareti değiştirmez");
+    view = await ps.paketServisGorunumu("marina", db);
+    const [ty, ys] = view.platforms.map((p) => p.rapor);
+    assert.match(ty?.metin ?? "", /^Kasa aldı · bağlantı kuruldu, platform açık \(\d{2}:\d{2}\)$/);
+    assert.equal(ty?.ton, "green");
+    assert.match(ys?.metin ?? "", /^Kasa aldı · platform bilgileri kabul etmedi; değerleri kontrol edin \(\d{2}:\d{2}\)$/);
+    assert.equal(ys?.ton, "red");
+    // Görünüm (karta giden veri) değer de özet de taşımaz
+    const viewText = JSON.stringify(view);
+    for (const v of [...ALL_VALUES, M_SUPPLIER, surum]) assert.ok(!viewText.includes(v), "görünümde değer ve özet yok");
+
+    // Değer değişince panelin özeti değişir: kasanın eski raporu "henüz almadı" olur
+    await save("marina", "trendyol", { TRENDYOL_API_SECRET: "marina-yeni-uydurma-secret" });
+    view = await ps.paketServisGorunumu("marina", db);
+    assert.deepEqual(view.platforms.map((p) => p.rapor?.metin), [KASA_ALMADI_METNI, KASA_ALMADI_METNI]);
+    // Kasa eski özetle sormayı sürdürürse de öyle kalır; yenisini bildirince güncellenir
+    await ask(KEY_M, "marina", { psurum: surum, pdurum: "trendyol:canli:ok" });
+    assert.equal((await ps.paketServisGorunumu("marina", db)).platforms[0].rapor?.metin, KASA_ALMADI_METNI);
+    const yeni = (await ask(KEY_M, "marina")).body.platform!.surum;
+    assert.notEqual(yeni, surum);
+    await ask(KEY_M, "marina", { psurum: yeni, pdurum: "trendyol:kapali:elle" });
+    view = await ps.paketServisGorunumu("marina", db);
+    assert.match(view.platforms[0].rapor?.metin ?? "", /^Kasa aldı · platform kasada elle kapatıldı; kendiliğinden yeniden açılmaz \(kasada açın\) \(/);
+    // Kasa Yemeksepeti'ni bu kez listelemedi: son rapor odur (öncekinin üstüne yazılır)
+    assert.match(view.platforms[1].rapor?.metin ?? "", /^Kasa aldı · bu platformun durumunu henüz bildirmedi \(/);
+    assert.deepEqual((await stateOf("marina"))?.reportedStatus, { trendyol: { mod: "kapali", sonuc: "elle" } });
+
+    // Bir platformun değerleri silinince o platformun satırı kalkar; hepsi silinince kasanın raporu da silinir
+    await remove("marina", "yemeksepeti");
+    view = await ps.paketServisGorunumu("marina", db);
+    assert.equal(view.platforms[1].rapor, null, "değeri olmayan platformda rapor satırı yok");
+    assert.ok((await stateOf("marina"))?.reportedAt, "öbür platformun değeri dururken rapor durur");
+    await remove("marina", "trendyol");
+    const cleared = await stateOf("marina");
+    assert.deepEqual([cleared?.reportedSurum, cleared?.reportedStatus, cleared?.reportedAt], [null, null, null]);
+    // Aynı değerler yeniden girilince özet aynı çıkar ama ekran kasa bildirmeden "aldı" demez
+    await save("marina", "trendyol", { ...TRENDYOL_M, TRENDYOL_API_SECRET: "marina-yeni-uydurma-secret" });
+    assert.equal((await ask(KEY_M, "marina")).body.platform?.surum, (await ps.paketServisDagitimi(db, "marina"))?.surum);
+    assert.equal((await ps.paketServisGorunumu("marina", db)).platforms[0].rapor?.metin, KASA_ALMADI_METNI);
+  });
+
+  test("bozuk rapor: istek yine 200 döner, bozuk ya da bilinmeyen öğe yok sayılır; geçerli alan yoksa hiçbir şey yazılmaz", async () => {
+    await save("marina", "trendyol", TRENDYOL_M);
+    const surum = (await ask(KEY_M, "marina")).body.platform!.surum;
+    const expected = (await ask(KEY_M, "marina")).body;
+    // Hiç geçerli alan yok: yanıt aynı, satır yok, yanıttan sonra iş yok
+    for (const extra of [
+      { psurum: "bozuk", pdurum: "trendyol:acik:ok" },
+      { psurum: surum.toUpperCase(), pdurum: "getir:canli:ok" },
+      { psurum: `${surum}0`, pdurum: "trendyol:canli:401 Unauthorized" },
+      { psurum: "", pdurum: "" },
+      { pdurum: `trendyol:canli:ok,${"x".repeat(200)}` },
+      { pdurum: "trendyol:canli:" + M_API_SECRET },
+    ] as Record<string, string>[]) {
+      const r = await ask(KEY_M, "marina", extra);
+      assert.equal(r.status, 200, JSON.stringify(extra));
+      assert.deepEqual(r.body, expected, "yanıt rapordan etkilenmez");
+      assert.equal(r.afters, 0);
+      assert.equal(await stateOf("marina"), null, `yazılmaz: ${JSON.stringify(Object.keys(extra))}`);
+    }
+    // Karışık: geçerli öğe yazılır, bozuk öğe ve bozuk özet atılır
+    const mixed = await ask(KEY_M, "marina", { psurum: "bozuk-ozet", pdurum: "getir:canli:ok,trendyol:kapali:ag,yemeksepeti:kapali:" + YS_PASSWORD });
+    assert.equal(mixed.status, 200);
+    const row = await stateOf("marina");
+    assert.equal(row?.reportedSurum, null);
+    assert.deepEqual(row?.reportedStatus, { trendyol: { mod: "kapali", sonuc: "ag" } });
+    // Saklanan satırda ve günlükte değer yok (bozuk öğenin içindeki metin de yazılmadı)
+    const stored = JSON.stringify(await states());
+    for (const v of [...ALL_VALUES, "Unauthorized", "bozuk-ozet"]) assert.ok(!stored.includes(v), "satırda serbest metin yok");
+    // Özet bozukken kart "aldı" demez (psurum panelin özetine eşit değil)
+    assert.equal((await ps.paketServisGorunumu("marina", db)).platforms[0].rapor?.metin, KASA_ALMADI_METNI);
+    // Yalnız geçerli özet: o da yazılır (durum boş)
+    await ask(KEY_M, "marina", { psurum: surum });
+    assert.deepEqual([(await stateOf("marina"))?.reportedSurum, (await stateOf("marina"))?.reportedStatus], [surum, {}]);
+    // İmzasız ya da yanlış anahtarlı istek rapor yazamaz
+    await db.execute(sql`DELETE FROM pos_platform_state`);
+    for (const key of [null, "baska-bir-uydurma-anahtar-0123456789-abcdefghij"]) {
+      const bad = await ask(key, "marina", { psurum: surum, pdurum: "trendyol:canli:ok" });
+      assert.equal(bad.status, 401);
+      assert.equal(bad.afters, 0);
+    }
+    assert.deepEqual(await states(), []);
+  });
+
+  test("başka şubenin raporu yazılamaz: rapor imzadaki kasa anahtarının şubesine yazılır, sorgudaki şubeye değil", async () => {
+    await save("marina", "trendyol", TRENDYOL_M);
+    await save("tuzla", "trendyol", { TRENDYOL_SUPPLIER_ID: T_SUPPLIER, TRENDYOL_API_KEY: T_API_KEY, TRENDYOL_API_SECRET: T_API_SECRET });
+    const mSurum = (await ask(KEY_M, "marina")).body.platform!.surum;
+    const tSurum = (await ask(KEY_T, "tuzla")).body.platform!.surum;
+    await ask(KEY_M, "marina", { psurum: mSurum, pdurum: "trendyol:kapali:yetki" });
+    // Tuzla'nın kasası sorguda "marina" yazıp Marina'nın özetiyle rapor verse de Marina'nın satırı değişmez
+    const r = await ask(KEY_T, "marina", { psurum: mSurum, pdurum: "trendyol:canli:ok" });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.platform?.sube, "tuzla");
+    const m = await stateOf("marina");
+    assert.equal(m?.reportedSurum, mSurum);
+    assert.deepEqual(m?.reportedStatus, { trendyol: { mod: "kapali", sonuc: "yetki" } });
+    const t = await stateOf("tuzla");
+    assert.equal(t?.reportedSurum, mSurum, "Tuzla'nın satırına yazıldı");
+    // Tuzla'nın kartı: bildirilen özet Tuzla'nın güncel özeti değil, "aldı" denmez; Marina'nınki olduğu gibi
+    assert.equal((await ps.paketServisGorunumu("tuzla", db)).platforms[0].rapor?.metin, KASA_ALMADI_METNI);
+    assert.match((await ps.paketServisGorunumu("marina", db)).platforms[0].rapor?.metin ?? "", /^Kasa aldı · platform bilgileri kabul etmedi/);
+    await ask(KEY_T, "tuzla", { psurum: tSurum, pdurum: "trendyol:canli:ok" });
+    assert.match((await ps.paketServisGorunumu("tuzla", db)).platforms[0].rapor?.metin ?? "", /^Kasa aldı · bağlantı kuruldu, platform açık/);
+    assert.equal((await states()).length, 2);
+  });
+
+  test("rapor işarete, işaret rapora dokunmaz; rapor yazımı hata fırlatmaz", async () => {
+    await save("marina", "trendyol", TRENDYOL_M);
+    const surum = (await ask(KEY_M, "marina")).body.platform!.surum;
+    await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
+    await ask(KEY_M, "marina", { psurum: surum, pdurum: "trendyol:kapali:ok" });
+    let row = await stateOf("marina");
+    assert.equal(row?.autoEnable, false, "rapor işareti açmaz");
+    assert.equal(row?.reportedSurum, surum);
+    // Bağlantı kuruldu ama işaret kapalı: kart nedenini söyler
+    assert.match((await ps.paketServisGorunumu("marina", db)).platforms[0].rapor?.metin ?? "", /bağlantı kuruldu, platform kapalı: kendiliğinden açma kapalı; kasada Yönetim › Paket platformları'ndan açılır/);
+    await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: true });
+    row = await stateOf("marina");
+    assert.equal(row?.autoEnable, true);
+    assert.equal(row?.reportedSurum, surum, "işaret raporu silmez");
+    assert.deepEqual(row?.reportedStatus, { trendyol: { mod: "kapali", sonuc: "ok" } });
+
+    // Boş rapor yazılmaz; yazılamayan rapor (olmayan şube: yabancı anahtar) hata fırlatmaz, günlüğe yalnız ileti düşer
+    assert.equal(await ps.notePaketServisRaporu(db, "marina", { psurum: null, durum: {} }), false);
+    const errors: string[] = [];
+    const err = console.error;
+    console.error = (...a: unknown[]) => void errors.push(a.map(String).join(" "));
+    try {
+      assert.equal(await ps.notePaketServisRaporu(db, "yok-boyle-sube", { psurum: surum, durum: { trendyol: { mod: "canli", sonuc: "ok" } } }), false);
+    } finally {
+      console.error = err;
+    }
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0], "[asilpos paket servis] kasa raporu yazılamadı (yok-boyle-sube, trendyol:canli:ok): 23503");
+    for (const v of [...ALL_VALUES, surum]) assert.ok(!errors[0].includes(v), "hata satırında değer ve özet yok");
+    // Tanınmayan kod çağıran çözmeden gelse de yazılmaz
+    await ps.notePaketServisRaporu(db, "marina", { psurum: surum, durum: { trendyol: { mod: "canli", sonuc: M_API_SECRET }, getir: { mod: "canli", sonuc: "ok" } } as never });
+    assert.deepEqual((await stateOf("marina"))?.reportedStatus, {});
+  });
+
+  test("günlük satırı: değer ve özet yok; yalnız şube, güncel/eski ve sabit kodlar", async () => {
+    await save("marina", "trendyol", TRENDYOL_M);
+    const surum = (await ask(KEY_M, "marina")).body.platform!.surum;
+    infoLines.length = 0;
+    await ask(KEY_M, "marina", { psurum: surum, pdurum: "yemeksepeti:kapali:yetki,trendyol:canli:ok,trendyol:canli:" + M_API_SECRET });
+    await ask(KEY_M, "marina", { psurum: "0123456789abcdef", pdurum: "bozuk" });
+    await ask(KEY_M, "marina");
+    assert.equal(infoLines.length, 3);
+    assert.match(infoLines[0], /^\[asilpos baglanti\] anahtar=marina sube=marina site=[01] uygulanan=- guncel=\S+ psurum=guncel pdurum=trendyol:canli:ok,yemeksepeti:kapali:yetki$/);
+    assert.match(infoLines[1], / psurum=eski pdurum=-$/);
+    assert.match(infoLines[2], / psurum=- pdurum=-$/);
+    const all = infoLines.join("\n");
+    for (const v of [...ALL_VALUES, M_SUPPLIER, surum, "0123456789abcdef", "bozuk"]) assert.ok(!all.includes(v), "günlükte değer, özet ve ham sorgu metni yok");
+  });
+
+  test("eski kasa: rapor alanı göndermez, yanıtın öbür alanları aynı kalır; değer yokken platform ve otomatik gitmez", async () => {
+    // Değer yok: yanıt 0103'ten önceki gibi (platform yok, dolayısıyla otomatik de yok); işaret kapalı olsa da
+    await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
+    const empty = await ask(KEY_M, "marina", { uygulanan: "0123456789abcdef" });
+    assert.equal(empty.status, 200);
+    assert.deepEqual(Object.keys(empty.body).sort(), ["baglanti", "ok", "surum"]);
+    assert.equal(empty.afters, 0);
+    assert.equal((await stateOf("marina"))?.reportedAt, null, "rapor alanı olmayan istek rapor yazmaz");
+    // Değer varken: var olan alanlar aynı, yanına platform eklenir
+    await save("marina", "trendyol", TRENDYOL_M);
+    const full = await ask(KEY_M, "marina", { uygulanan: "0123456789abcdef" });
+    assert.deepEqual(Object.keys(full.body).sort(), ["baglanti", "ok", "platform", "surum"]);
+    assert.deepEqual([full.body.ok, full.body.surum, full.body.baglanti], [empty.body.ok, empty.body.surum, empty.body.baglanti]);
+    assert.equal(full.body.platform?.otomatik, false);
+    assert.equal((await stateOf("marina"))?.reportedAt, null);
+  });
+
+  test("kartın görünümü: işaretin anahtarı, platform başına kasanın raporu; sayfada değer ve özet yok", async () => {
+    const { PaketServisCard } = await import("../src/app/panel/subeler/[id]/paket-servis-card");
+    const html = async () => renderToStaticMarkup(createElement(PaketServisCard, { view: await ps.paketServisGorunumu("marina", db) })).replace(/&#x27;/g, "'");
+    await save("marina", "trendyol", TRENDYOL_M);
+    const surum = (await ask(KEY_M, "marina")).body.platform!.surum;
+    let page = await html();
+    // Anahtar: adıyla, açık
+    assert.ok(page.includes(OTOMATIK_AC_BASLIGI), "anahtarın başlığı");
+    assert.match(page, /role="switch"[^>]*aria-checked="true"|aria-checked="true"[^>]*role="switch"/);
+    assert.ok(page.includes("Açık platformu kapatmak her zaman kasada: Yönetim › Paket platformları."), "kapatma yolu yazılı");
+    // Kasa henüz bildirmedi: Trendyol'da tek satır; değeri olmayan Yemeksepeti'nde satır yok
+    assert.equal(page.split(KASA_ALMADI_METNI).length - 1, 1);
+    assert.equal((page.match(/data-kasa-raporu="/g) ?? []).length, 1);
+    assert.doesNotMatch(page, /Uber/);
+    // Kasa bildirince: sade cümle ve tonu
+    await save("marina", "yemeksepeti", { YEMEKSEPETI_PASSWORD: YS_PASSWORD });
+    const surum2 = (await ask(KEY_M, "marina")).body.platform!.surum;
+    await ask(KEY_M, "marina", { psurum: surum2, pdurum: "trendyol:canli:ok,yemeksepeti:kapali:yetki" });
+    await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
+    page = await html();
+    assert.match(page, /data-kasa-raporu="green"[\s\S]*?Kasa aldı · bağlantı kuruldu, platform açık \(\d{2}:\d{2}\)/);
+    assert.match(page, /data-kasa-raporu="red"[\s\S]*?Kasa aldı · platform bilgileri kabul etmedi; değerleri kontrol edin \(\d{2}:\d{2}\)/);
+    assert.match(page, /role="switch"[^>]*aria-checked="false"|aria-checked="false"[^>]*role="switch"/);
+    // Karta giden hiçbir şey değer ya da değerlerin özeti değil
+    for (const v of [...ALL_VALUES, M_SUPPLIER, surum, surum2]) assert.ok(!page.includes(v), "sayfada değer ve özet yok");
   });
 });

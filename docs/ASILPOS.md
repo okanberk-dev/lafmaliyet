@@ -1413,37 +1413,6 @@ Kurallar `src/lib/asilpos/kurulum.ts` ve `kurulum-mail.ts` (saf, `tests/asilpos-
 günlüğe yazar (`[asilpos baglanti] anahtar=<anahtarın şubesi> sube=… uygulanan=… guncel=…`) ve yanıttan sonra şubenin
 satırına yazar (`integration_state` › `asilpos-anahtar-uyumu` › `kasalar`; değişmediyse saatte bir).
 
-**Paket servis bağlantıları (29 Kasım 2026):** sahibin sözü "Yemeksepeti, Uber ve Migros gibi API key, client secret
-vs. yazabileceklerimizi ladmin üzerinden yazalım ve bağlantı kursun, otomatik yansısın". Şube ayarları › **Paket servis
-bağlantıları** (yalnız yönetici; yalnız kasası AsilPOS olan fiziksel şubede, ModPOS'lu şubede kart yok, eylem de reddeder)
-şubenin Trendyol (Uber Eats Türkiye siparişleri de buradan) ve Yemeksepeti bilgilerini alır. Alanlar kasanın
-`shared/baglanti.ts` › `CLOUD_KEY_GROUPS` adları ve etiketleriyle (`src/lib/asilpos/paket-servis.ts`; Trendyol'un kendi
-ekranındaki etiket parantez içinde); Trendyol ekranındaki Entegrasyon Referans Kodu ve Token kasada kullanılmaz, formda yok.
-Getir bugün kasanın bulut listesinde yok, Migros'un sürücüsü yok.
-
-- Saklama: `pos_platform_keys` (şube × platform × alan; göç `0103_paket_servis_anahtarlari`), değer `secret-box` ile
-  AES-256-GCM (amaç `paket-servis`, anahtar `AUTH_SECRET`'tan türetilir; yeni ortam değişkeni yok). Yedeğe girmez.
-  Ekran değeri geri göstermez: "Kayıtlı · son değişiklik <tarih>, <kim>". Boş bırakılan alan değişmez; **Sil** platformun
-  bütün bilgilerini onayla siler. İşlem geçmişine yalnız alan etiketleri ("Marina · Trendyol: API anahtarı kaydedildi").
-  `AUTH_SECRET` değişirse değer okunamaz ("Kayıtlı ama okunamıyor"), kasaya gitmez; yeniden yazılır.
-- Dağıtım: aynı uç, yeni istek yok. Şubede en az bir değer varsa yanıta eklenir:
-
-  ```json
-  { "ok": true, "surum": "…", "baglanti": { … },
-    "platform": { "sube": "marina", "surum": "<16 onaltılık>", "anahtarlar": { "TRENDYOL_API_KEY": "…", "TRENDYOL_API_SECRET": "…" } } }
-  ```
-
-  `sube` imzadaki kasa anahtarının şubesidir (sorgudaki `sube` değil): Marina'nın kasası Tuzla'nın değerini hiçbir zaman
-  almaz. `surum` değerlerin özeti (sıralı JSON'un SHA-256'sının ilk 16 hanesi); kasa değişimi bundan anlar. `anahtarlar`
-  yalnız kayıtlı ve açılabilen alanlar, kasadaki adlarla. Şubede hiç değer yoksa `platform` gitmez: kasa bugünkü gibi
-  AsilPOS Uzaktan'dan çeker. Eski kasa bilinmeyen alanı okumaz (`server/sync/baglanti-dagitim.ts` › `dagitimFarki` yalnız
-  `ok`, `surum`, `baglanti`'ya bakar). Değer günlüğe yazılmaz, yanıt `Cache-Control: no-store`.
-- Kasada (AsilPOS deposu, dal `platform-anahtari-panelden`): panelin değeri platform başına Uzaktan'ınkinden önce gelir, hemen uygulanır
-  (gün sonunu beklemez), denetim kaydına değersiz satır; platformun modu (açık, kapalı, deneme) değişmez. Kaydedince ekran
-  "Kasa en geç 10 dakikada alır" der.
-- Dosyalar: `src/server/asilpos/paket-servis.ts`, `src/server/actions/paket-servis.ts`,
-  `src/app/panel/subeler/[id]/paket-servis-card.tsx`; testler `tests/paket-servis.test.ts`, `tests/paket-servis-db.test.ts`.
-
 **Site bağı (29 Kasım 2026; docs/planlar/sube-urunleri.md E1, P2).** laffogato.net ve mobil uygulama yalnız L'Affogato'nun
 iki şubesinde (Tuzla, Marina); satılan yeni şube yalnız panel, kasa ve AsilPOS Uzaktan'la gelir. Site adresi ve anahtarı
 (`LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET`) yalnız şube özelliklerinde `site` olan şubenin kasasına gider: kurulum kodu,
@@ -1453,6 +1422,90 @@ ayarları'nın listesinde görünmez, formdan açılıp kapatılamaz; Tuzla ve M
 ayarlarını yeniden yazmaz; `tests/asilpos-kurulum.test.ts` özeti main'in eski hesabıyla sabitler). Site bağı olmayan
 şubenin yanıtında yalnız Uzaktan çifti ve onun özeti vardır; anahtar sınamasının sürümü (Uzaktan ve site birlikte)
 değişmez, böyle bir kasa kendi özetini uyguladıysa güncel değerleri uygulamış sayılır (`baglantiRaporu`).
+
+**Paket servis bağlantıları (29 Kasım 2026; PS1).** Sahibin sözleri: "Yemeksepeti, Uber ve Migros gibi API key, client
+secret vs. yazabileceklerimizi ladmin üzerinden yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez
+aktifleştir". Sahibin "Uber" dediği Trendyol Go Yemek'tir. Şube ayarları › **Paket servis bağlantıları** (yalnız yönetici;
+yalnız kasası AsilPOS olan fiziksel şubede, ModPOS'lu şubede kart yok, eylem de reddeder) şubenin Trendyol Go Yemek ve
+Yemeksepeti bilgilerini alır; kasa onları var olan 10 dakikalık bağlantı sorusuyla alır, bağlantıyı sınar ve sınama geçerse
+platformu kendiliğinden açar. Alanlar kasanın `shared/baglanti.ts` › `CLOUD_KEY_GROUPS` adları ve etiketleriyle
+(`src/lib/asilpos/paket-servis.ts`; Trendyol'un kendi ekranındaki etiket parantez içinde); Trendyol ekranındaki Entegrasyon
+Referans Kodu ve Token kasada kullanılmaz, formda yok. Getir bugün kasanın bulut listesinde yok, Migros'un sürücüsü yok
+(PS2, ayrı iş).
+
+> **Açık uyarı: `AUTH_SECRET` değişirse kayıtlı paket servis bilgileri açılamaz.** Değerler `AUTH_SECRET`'tan türeyen
+> anahtarla şifrelidir. `AUTH_SECRET` değişirse ekran "Kayıtlı ama okunamıyor" der, değerler kasaya gitmez ve Şube
+> ayarları'ndan yeniden girilir. Kasa bunu "panelden silindi" diye görür: Uzaktan'daki ya da kendi ayarlarındaki bilgiye
+> döner, o da yoksa açık platformu kapatır (sipariş gelmez). Bu yüzden taşıma ve anahtar yenileme işinde (L8)
+> `AUTH_SECRET` **aynı değerle** taşınır; değişmesi gerekiyorsa aynı gün paket servis bilgileri yeniden girilir.
+
+- **Saklama.** `pos_platform_keys` (şube × platform × alan), değer `secret-box` ile AES-256-GCM (amaç `paket-servis`;
+  yeni ortam değişkeni yok). Yedeğe girmez (bilerek, öteki şifreli alanlar gibi: başka `AUTH_SECRET`'la açılmaz; geri
+  yüklemeden sonra yeniden girilir). Ekran değeri geri göstermez: "Kayıtlı · son değişiklik <tarih>, <kim>". Boş bırakılan
+  alan değişmez; **Sil** platformun bütün bilgilerini onayla siler. İşlem geçmişine yalnız alan etiketleri ("Marina ·
+  Trendyol: API anahtarı kaydedildi"). Şubenin işareti ve kasanın son raporu `pos_platform_state`'te (şube başına tek
+  satır; işaret yedeğe girer, rapor girmez). İki tablo tek göçte: `0103_paket_servis_anahtarlari`.
+- **Yanıt (panel → kasa).** Aynı uç, yeni düzenli istek yok. Şubede en az bir değer varsa yanıta eklenir:
+
+  ```json
+  { "ok": true, "surum": "…", "baglanti": { … },
+    "platform": { "sube": "marina", "surum": "<16 onaltılık>",
+                  "anahtarlar": { "TRENDYOL_API_KEY": "…", "TRENDYOL_API_SECRET": "…" }, "otomatik": true } }
+  ```
+
+  `sube` imzadaki kasa anahtarının şubesidir (sorgudaki `sube` değil): Marina'nın kasası Tuzla'nın değerini hiçbir zaman
+  almaz. `surum` yalnız değerlerin özeti (sıralı JSON'un SHA-256'sının ilk 16 hanesi); kasa değişimi bundan anlar.
+  `anahtarlar` yalnız kayıtlı ve açılabilen alanlar, kasadaki adlarla. `otomatik` şubenin "Anahtar gelince platformu
+  kendiliğinden aç" işaretidir (varsayılan `true`; özete girmez). Şubede hiç değer yoksa `platform` gitmez: kasa bugünkü
+  gibi AsilPOS Uzaktan'dan çeker. Yanıt `Cache-Control: no-store`. Veritabanı okunamadıysa uç 500 döner (kasa elindekini
+  tutar): hatayı "değer yok" diye yanıtlamak kasaya "panelden silindi" demek olurdu.
+- **Kasanın raporu (kasa → panel).** Kasa aynı soruya iki sorgu alanı ekler (var olan `sube` ve `uygulanan` yanında):
+  - `psurum`: uyguladığı `platform.surum`. Panelden değer almadıysa alan gönderilmez.
+  - `pdurum`: platform başına durum, virgülle ayrılmış `<platform>:<mod>:<sonuc>`. Örnek:
+    `pdurum=trendyol:canli:ok,yemeksepeti:kapali:yetki`. Yalnız değerleri panelden gelen platformlar listelenir.
+
+  | Parça | Değerler |
+  |-------|----------|
+  | platform | `trendyol`, `yemeksepeti` |
+  | mod (kasadaki) | `kapali`, `deneme`, `canli` |
+  | sonuc | `ok` bağlantı sınandı, platform kabul etti · `bekliyor` henüz sınanmadı · `yetki` platform bilgileri reddetti (401/403) · `ag` platforma ulaşılamadı (kasa sonraki soruda yeniden dener) · `eksik` zorunlu alan eksik · `hata` başka hata · `elle` sınama geçmişti ama platform kasada elle kapatıldı (kendiliğinden yeniden açılmaz) |
+
+  Sorguya değer, anahtar ya da serbest hata metni girmez; yalnız bu sabit kodlar. Panel katı desenle doğrular (`psurum`
+  `^[0-9a-f]{16}$`; `pdurum` en çok 200 karakter, öğe
+  `^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|elle)$`). Bozuk ya da bilinmeyen öğe yok
+  sayılır, istek yine 200 döner. Rapor yanıttan sonra (`after`) yazılır: isteği yavaşlatmaz, yazılamazsa isteği düşürmez.
+  Şube başına son rapor saklanır (`psurum`, çözülmüş `pdurum`, zaman); yalnız imzadaki kasanın şubesine yazılır, bir kasa
+  başka şubenin raporunu yazamaz. Günlük satırına özet değil "güncel / eski" ve sabit kodlar düşer
+  (`… psurum=guncel pdurum=trendyol:canli:ok`).
+- **Kendiliğinden etkinleşme (kasada).** Bir platformun değerleri ilk kez gelince ya da değişince kasa bağlantıyı sınar
+  (platforma tek, yan etkisiz istek). Sınama geçti, `otomatik` açık ve platform kapalıysa platform kendiliğinden açılır
+  (canlı mod) ve yeni sipariş zili çalışır. Sınama geçmezse platform kapalı kalır; nedeni kasada Yönetim › Paket
+  platformları'nda ve panelde bu kartta görünür. Aynı değerlerle platform yalnız bir kez kendiliğinden açılır: kasada elle
+  kapatılırsa yeniden açılmaz (`elle`); açmak için kasada açılır ya da panelde değerler değiştirilerek yeniden kaydedilir.
+  Deneme modundaki ya da zaten açık platformun modu değişmez (yalnız sınanır ve bildirilir). Panelde bilgiler silinince
+  kasa Uzaktan'daki ya da kendi bilgisine döner; hiç bilgi kalmadıysa açık platform kapanır. Daha hızlısı için kasada
+  Yönetim › Bağlantı bilgileri'nde "Panelden şimdi al" düğmesi soruyu bir kez hemen yapar (yeni düzenli istek yok).
+- **Kartta.** (a) **Anahtar gelince platformu kendiliğinden aç**: şube başına, varsayılan açık, yalnız yönetici;
+  değişiklik işlem geçmişine yazılır ("Marina · "Anahtar gelince platformu kendiliğinden aç" kapatıldı"). Kapalıyken kasa
+  yalnız sınar ve bildirir. Bu anahtar açık platformu kapatmaz: kapatmak her zaman kasada, Yönetim › Paket platformları.
+  (b) Platform başına kasanın son raporu, tek satır: kasa güncel değerleri aldı mı (bildirdiği `psurum` panelin güncel
+  `surum`'una eşit mi), kasadaki mod, sınamanın sonucu ve raporun zamanı. Örnekler: "Kasa aldı · bağlantı kuruldu, platform
+  açık (15:42)", "Kasa aldı · platform bilgileri kabul etmedi; değerleri kontrol edin (15:42)", "Kasa henüz almadı: en geç
+  10 dakikada alır, sonucu bir sonraki sorusunda bildirir; kasa programı güncel değilse güncellemeden sonra". Karta değer
+  de değerlerin özeti de gitmez: cümle sunucuda hazırlanır (`kasaRaporuSatiri`).
+- **Kasa programı güncellenince alır.** Kasa tarafı ayrı PR'dır (AsilPOS deposu, dal `platform-anahtari-panelden`). O
+  sürüm kasaya kurulana dek kasa `platform` bölümünü okumaz, rapor göndermez ve bilgileri bugünkü gibi AsilPOS Uzaktan'dan
+  çeker; kart o sürede "Kasa henüz almadı" der. Bilgiler panele önceden girilebilir: kasa güncellenince ilk sorusunda alır.
+- **Eski sürümlerle uyum.** Eski kasa (bugün canlıdaki) yanıtın yalnız `ok`, `surum`, `baglanti` alanlarını okur
+  (`server/sync/baglanti-dagitim.ts` › `dagitimFarki`): `platform` ve `otomatik` onu etkilemez; rapor göndermediği için
+  hiçbir şey yazılmaz. Eski panel bilinmeyen sorgu alanlarını okumaz (yalnız `sube` ve `uygulanan`); imza sorgunun tamamını
+  kapsar ve kasa imzayı gönderdiği adresle attığı için yeni alanlı istek eski panelde de doğrulanır. `otomatik` alanını
+  göremeyen kasa (eski panel) modu değiştirmez.
+- **Güvenlik.** Değer yalnız kasanın kendi şubesinin yanıtında (`platform.anahtarlar`) geçer; günlüğe, işlem geçmişine,
+  hata iletisine ve tarayıcıya giden sayfa verisine girmez. Yetki `requireAdmin` (asıl yöneticiye sınırlamak ayrı iş).
+- **Dosyalar.** `src/lib/asilpos/paket-servis.ts` (alanlar, desenler, kartın cümleleri), `src/server/asilpos/paket-servis.ts`,
+  `src/server/actions/paket-servis.ts`, `src/app/panel/subeler/[id]/paket-servis-card.tsx`; testler
+  `tests/paket-servis.test.ts`, `tests/paket-servis-db.test.ts`.
 
 26 Kasım 2026'da iki anahtar yalnız panelde değişti: kasa gece yenisine geçti, Uzaktan ve site eskisini tuttuğu için
 kasanın her isteği reddedildi, Uzaktan perşembe bütün gün dondu (değerler elle kopyalanınca düzeldi). Sahibin kuralı:

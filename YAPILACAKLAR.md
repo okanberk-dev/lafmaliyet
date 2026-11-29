@@ -11,12 +11,18 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
-- **Paket servis bağlantıları panelden** (bu PR, 29 Kasım; [docs/ASILPOS.md › Paket servis bağlantıları](docs/ASILPOS.md)):
-  sahibin sözü "API key, client secret vs. ladmin üzerinden yazalım, otomatik yansısın". Şube ayarları › Paket servis
-  bağlantıları (yalnız yönetici, yalnız AsilPOS kasalı şube): Trendyol ve Yemeksepeti alanları kasadaki adlarla, şifreli
-  (`pos_platform_keys`, göç 0103), değer geri gösterilmez. Kasa bağlantı sorusunun yanıtında yalnız kendi şubesininkini
-  alır (`platform: { sube, surum, anahtarlar }`). Kasa tarafı ayrı PR (AsilPOS deposu, dal `platform-anahtari-panelden`); o birleşmeden
-  kasa bu alanı okumaz, Uzaktan'dan çekmeyi sürdürür. Getir ve Migros sonra (kasada bulut listesi ve sürücü yok).
+- **Paket servis bağlantıları panelden, girilince platform kendiliğinden açılır** (PS1'in panel payı; panel #209, 29 Kasım;
+  [docs/ASILPOS.md › Paket servis bağlantıları](docs/ASILPOS.md)): sahibin sözleri "API key, client secret vs. ladmin
+  üzerinden yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez aktifleştir". Şube ayarları › Paket
+  servis bağlantıları (yalnız yönetici, yalnız AsilPOS kasalı şube): Trendyol Go Yemek ve Yemeksepeti alanları kasadaki
+  adlarla, şifreli (`pos_platform_keys`), değer geri gösterilmez. Kasa bağlantı sorusunun yanıtında yalnız kendi
+  şubesininkini alır (`platform: { sube, surum, anahtarlar, otomatik }`). Kartta "Anahtar gelince platformu kendiliğinden
+  aç" anahtarı (şube başına, varsayılan açık) ve platform başına kasanın son raporu ("Kasa aldı · bağlantı kuruldu,
+  platform açık (15:42)"); kasa raporu aynı sorunun sorgusunda verir (`psurum`, `pdurum`; `pos_platform_state`). Göç
+  `0103_paket_servis_anahtarlari` (iki tablo). **Kasa payı ayrı PR** (AsilPOS deposu, dal `platform-anahtari-panelden`):
+  kasa programı güncellenene dek kasa bu bölümü okumaz, bilgileri Uzaktan'dan çekmeyi sürdürür ve kart "Kasa henüz
+  almadı" der. **Dikkat:** değerler `AUTH_SECRET`'tan türeyen anahtarla şifreli; `AUTH_SECRET` değişirse yeniden girilir
+  (L8'de aynı değerle taşınır). Getir ve Migros sonra (PS2; kasada bulut listesi ve sürücü yok).
 
 - **Yeni şube site ve uygulama olmadan doğar** (dal yeni-sube-sitesiz, 29 Kasım; [docs/planlar/sube-urunleri.md](docs/planlar/sube-urunleri.md)
   E1, P2): sahibin sözü "Başka şubelerde lafmobil uygulaması ve e-ticaret sitesi olmayacak". Şubeye yeni özellik `site`
@@ -31,7 +37,6 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   değilken ve koşullar tutarken "Sitede aç ve bağla": kalem sitede açılır, var olan satır(lar) bağlanır (M ve L
   birlikte), yeni panel ürünü açılmaz. İlk açılış hatası da düzeldi: panelin kopyasında `writesCreate` yokken Ürünler ve
   ürün kartı sayfası eşitlemeyi bekler (en çok 8 sn). Göç yok.
-
 - **Yeni ürün sitede de açılır: "Sitede de satılsın"** (bu PR, 29 Kasım; B2,
   [docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §4.3; kullanıcı belgesi
   [docs/SITE-MENU.md › Sitede de satılsın](docs/SITE-MENU.md)): sahibin sözü "ladmin'den ürün ekleyince yansımadı AsilPOS'a".

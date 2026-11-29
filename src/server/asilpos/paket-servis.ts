@@ -4,7 +4,18 @@ import { createHash } from "node:crypto";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { PAKET_SERVIS_PLATFORMLARI, paketServisDegeri, paketServisPlatformu, type PaketServisPlatformId } from "@/lib/asilpos/paket-servis";
+import {
+  OTOMATIK_AC_BASLIGI,
+  PAKET_SERVIS_PLATFORMLARI,
+  durumlariOku,
+  kasaRaporuSatiri,
+  paketServisDegeri,
+  paketServisPlatformu,
+  pdurumYaz,
+  type KasaRaporuSatiri,
+  type PaketServisDurumlari,
+  type PaketServisPlatformId,
+} from "@/lib/asilpos/paket-servis";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
@@ -18,6 +29,11 @@ import { UserError } from "@/server/user-error";
  * Değer hiçbir yanıta (yalnız kasanın kendi şubesinin yanıtı hariç), günlüğe, işlem geçmişine ve hata iletisine girmez:
  * ekran yalnız "kayıtlı", kim ve ne zaman görür; işlem geçmişi alanların etiketini. Boş bırakılan alan değişmez; silme
  * ayrı eylemdir. Yetki çağıranda (yalnız yönetici; src/server/actions/paket-servis.ts).
+ *
+ * Kendiliğinden etkinleşme: şubenin "Anahtar gelince platformu kendiliğinden aç" işareti (`pos_platform_state`,
+ * varsayılan açık) kasaya `platform.otomatik` olarak gider; kasa değerleri alınca bağlantıyı sınar, geçerse kapalı
+ * platformu açar ve sonucu sonraki bağlantı sorusunda söyler (`psurum`, `pdurum`). Rapor aynı satıra yazılır
+ * (notePaketServisRaporu), ekranda platform başına tek satır olur. Rapor yalnız sabit kodlardır, değer taşımaz.
  */
 
 type Reader = Pick<DB, "select">;
@@ -39,7 +55,10 @@ export interface PaketServisAlanGorunumu {
 export interface PaketServisGorunumu {
   branchId: string;
   branchName: string;
-  platforms: { id: PaketServisPlatformId; fields: PaketServisAlanGorunumu[] }[];
+  /** "Anahtar gelince platformu kendiliğinden aç" (satır yokken de açık) */
+  otomatik: boolean;
+  /** `rapor`: kasanın son raporunun satırı (hazır metin ve ton); platformun kasaya giden değeri yoksa null */
+  platforms: { id: PaketServisPlatformId; fields: PaketServisAlanGorunumu[]; rapor: KasaRaporuSatiri | null }[];
 }
 
 /** Şube var, fiziksel ve kasası AsilPOS mu (ekran da yalnız orada çıkar); değilse kullanıcıya gidecek neden */
@@ -55,19 +74,58 @@ async function rowsOf(db: Reader, branchId: string) {
   return db.select().from(s.posPlatformKeys).where(eq(s.posPlatformKeys.branchId, branchId));
 }
 
-/** Ekranın görünümü: alan başına durum, son değiştiren ve zamanı; değer yok */
-export async function paketServisGorunumu(branchId: string, db: Reader = getDb()): Promise<PaketServisGorunumu> {
+/** Şubenin durum satırı (işaret ve kasanın son raporu); yoksa null */
+async function stateOf(db: Reader, branchId: string) {
+  const [row] = await db.select().from(s.posPlatformState).where(eq(s.posPlatformState.branchId, branchId)).limit(1);
+  return row ?? null;
+}
+
+type KeyRow = Awaited<ReturnType<typeof rowsOf>>[number];
+
+/** Kasaya giden değerler (kasadaki adla, sıralı; yalnız kayıtlı ve açılabilen alanlar) ve özeti; hiç yoksa null */
+function acilanDegerler(rows: KeyRow[]): { surum: string; anahtarlar: Record<string, string> } | null {
+  const anahtarlar: Record<string, string> = {};
+  for (const p of PAKET_SERVIS_PLATFORMLARI) {
+    for (const f of p.fields) {
+      const r = rows.find((x) => x.platform === p.id && x.field === f.key);
+      const v = r ? open(r.sealed, "paket-servis") : null;
+      if (v) anahtarlar[f.key] = v;
+    }
+  }
+  const keys = Object.keys(anahtarlar).sort();
+  if (!keys.length) return null;
+  const sorted = Object.fromEntries(keys.map((k) => [k, anahtarlar[k]]));
+  return { surum: createHash("sha256").update(JSON.stringify(sorted)).digest("hex").slice(0, 16), anahtarlar: sorted };
+}
+
+/**
+ * Ekranın görünümü: alan başına durum, son değiştiren ve zamanı, şubenin "kendiliğinden aç" işareti ve platform başına
+ * kasanın son raporunun satırı. Değer de değerlerin özeti (`surum`) de görünüme girmez: özet burada karşılaştırılır,
+ * ekrana yalnız hazır cümle gider
+ */
+export async function paketServisGorunumu(branchId: string, db: Reader = getDb(), now: Date = new Date()): Promise<PaketServisGorunumu> {
   const { name } = await asilposSubesi(db, branchId);
-  const rows = await rowsOf(db, branchId);
+  const [rows, satir] = await Promise.all([rowsOf(db, branchId), stateOf(db, branchId)]);
+  const giden = acilanDegerler(rows);
+  const otomatik = satir?.autoEnable ?? true;
+  const durumlar = durumlariOku(satir?.reportedStatus);
+  const guncel = Boolean(giden && satir?.reportedSurum && satir.reportedSurum === giden.surum);
   return {
     branchId,
     branchName: name,
+    otomatik,
     platforms: PAKET_SERVIS_PLATFORMLARI.map((p) => ({
       id: p.id,
       fields: p.fields.map((f) => {
         const r = rows.find((x) => x.platform === p.id && x.field === f.key);
-        const state: PaketServisDurumu = !r ? "none" : open(r.sealed, "paket-servis") === null ? "unreadable" : "saved";
+        const state: PaketServisDurumu = !r ? "none" : giden && f.key in giden.anahtarlar ? "saved" : "unreadable";
         return { key: f.key, state, updatedAt: r ? r.updatedAt.toISOString() : null, updatedBy: r?.updatedBy ?? null };
+      }),
+      rapor: kasaRaporuSatiri({
+        kayitli: p.fields.some((f) => giden !== null && f.key in giden.anahtarlar),
+        rapor: satir?.reportedAt ? { at: satir.reportedAt, guncel, durum: durumlar[p.id] ?? null } : null,
+        otomatik,
+        now,
       }),
     })),
   };
@@ -136,37 +194,86 @@ export async function deletePaketServis(
   if (!gone.length) return { removed: [] };
   const labels = platform.fields.filter((f) => gone.some((g) => g.field === f.key)).map((f) => f.label);
   await log(tx, me, `${b.name} · ${platform.label}: ${input.fields ? labels.join(", ") : "bütün bilgiler"} silindi`, input.branchId);
+  // Şubede hiç değer kalmadıysa kasanın eski raporu da kalmaz: aynı değerler yeniden girilirse özet aynı çıkar, ekran
+  // kasa yeniden bildirmeden "Kasa aldı" demesin
+  const [left] = await tx.select({ field: s.posPlatformKeys.field }).from(s.posPlatformKeys).where(eq(s.posPlatformKeys.branchId, input.branchId)).limit(1);
+  if (!left) await tx.update(s.posPlatformState).set({ reportedSurum: null, reportedStatus: null, reportedAt: null }).where(eq(s.posPlatformState.branchId, input.branchId));
   return { removed: gone.map((g) => g.field) };
 }
 
-/** Kasaya giden bölüm (`platform`): şube kimliği, değerlerin özeti ve kasadaki adlarla değerler */
+/**
+ * Şubenin "Anahtar gelince platformu kendiliğinden aç" işaretini yazar (kasaya `platform.otomatik` olarak gider; kasa en
+ * geç 10 dakikada alır). Açık platformu kapatmaz: kapatmak kasada Yönetim › Paket platformları'ndan. Tek işlem, işlem
+ * geçmişine kayıt; değişmediyse hiçbir şey yazılmaz
+ */
+export async function setPaketServisOtomatik(tx: Tx, input: { branchId: string; otomatik: boolean }, me: { id?: number; name: string }): Promise<{ otomatik: boolean; changed: boolean }> {
+  const { name } = await asilposSubesi(tx, input.branchId);
+  const before = (await stateOf(tx, input.branchId))?.autoEnable ?? true;
+  if (before === input.otomatik) return { otomatik: before, changed: false };
+  await tx
+    .insert(s.posPlatformState)
+    .values({ branchId: input.branchId, autoEnable: input.otomatik })
+    .onConflictDoUpdate({ target: s.posPlatformState.branchId, set: { autoEnable: input.otomatik } });
+  await log(tx, me, `${name} · "${OTOMATIK_AC_BASLIGI}" ${input.otomatik ? "açıldı" : "kapatıldı"} (kasa en geç 10 dakikada alır)`, input.branchId);
+  return { otomatik: input.otomatik, changed: true };
+}
+
+/** Kasanın bağlantı sorusundaki raporu: çözülmüş `psurum` ve `pdurum` (src/lib/asilpos/paket-servis.ts) */
+export interface PaketServisRaporu {
+  psurum: string | null;
+  durum: PaketServisDurumlari;
+}
+
+/** Raporda yazılacak bir şey var mı (eski kasa ve panelden değer almamış kasa hiçbirini göndermez) */
+export const paketServisRaporuVar = (r: PaketServisRaporu) => r.psurum !== null || Object.keys(r.durum).length > 0;
+
+/**
+ * Kasanın raporunu şubenin satırına yazar (son rapor; öncekinin üstüne). Şube imzadaki kasa anahtarının şubesidir: bir
+ * kasa başka şubenin raporunu yazamaz. "Kendiliğinden aç" işaretine dokunmaz. Uçtan `after()` ile çağrılır: yanıtı
+ * bekletmez; hata fırlatmaz. Günlüğe hatanın iletisi değil yalnız kodu düşer: sürücünün iletisi sorgunun değerlerini
+ * (değerlerin özeti `psurum` dahil) taşır
+ */
+export async function notePaketServisRaporu(db: Pick<DB, "insert">, branchId: string, rapor: PaketServisRaporu, now: Date = new Date()): Promise<boolean> {
+  if (!paketServisRaporuVar(rapor)) return false;
+  try {
+    // Yalnız tanınan kodlar yazılır (çağıran çözmüş olsa da)
+    const row = { reportedSurum: rapor.psurum, reportedStatus: durumlariOku(rapor.durum), reportedAt: now };
+    await db
+      .insert(s.posPlatformState)
+      .values({ branchId, ...row })
+      .onConflictDoUpdate({ target: s.posPlatformState.branchId, set: row });
+    return true;
+  } catch (e) {
+    const code = (e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code;
+    console.error(`[asilpos paket servis] kasa raporu yazılamadı (${branchId}, ${pdurumYaz(rapor.durum) || "-"}): ${code ?? (e instanceof Error ? e.name : "hata")}`);
+    return false;
+  }
+}
+
+/** Kasaya giden bölüm (`platform`): şube kimliği, değerlerin özeti, kasadaki adlarla değerler ve "kendiliğinden aç" işareti */
 export interface PaketServisDagitimi {
   /** Değerlerin hangi şubenin olduğu (kasa kendi şubesiyle karşılaştırır, uyuşmazsa uygulamaz) */
   sube: string;
-  /** Değerlerin kısa özeti (16 onaltılık); kasa değişimi bundan anlar */
+  /** Değerlerin kısa özeti (16 onaltılık); kasa değişimi bundan anlar. `otomatik` özete girmez */
   surum: string;
   /** Kasadaki ayar adı → değer (yalnız kayıtlı ve açılabilen alanlar) */
   anahtarlar: Record<string, string>;
+  /**
+   * Şubenin "Anahtar gelince platformu kendiliğinden aç" işareti (varsayılan açık). Açıkken kasa bağlantı sınaması geçen
+   * kapalı platformu kendiliğinden açar; kapalıyken yalnız sınar ve bildirir. Alanı okumayan (eski) kasa modu değiştirmez
+   */
+  otomatik: boolean;
 }
 
 /**
  * Kasanın şubesinin paket servis değerleri; hiç yoksa null (yanıtta `platform` gitmez, kasa bugünkü yola, AsilPOS
  * Uzaktan'a döner). Açılamayan değer (AUTH_SECRET değişti) gitmez. Şube imzadaki kasa anahtarından bulunur: başka
- * şubenin değeri hiçbir zaman eklenmez
+ * şubenin değeri hiçbir zaman eklenmez. Okuma hatası fırlatılır (uç 500 döner, kasa elindekini tutar): hatayı "değer yok"
+ * diye yanıtlamak kasaya "panelden silindi" demek olurdu
  */
 export async function paketServisDagitimi(db: Reader, branchId: string): Promise<PaketServisDagitimi | null> {
-  const rows = await rowsOf(db, branchId);
-  const anahtarlar: Record<string, string> = {};
-  for (const p of PAKET_SERVIS_PLATFORMLARI) {
-    for (const f of p.fields) {
-      const r = rows.find((x) => x.platform === p.id && x.field === f.key);
-      const v = r ? open(r.sealed, "paket-servis") : null;
-      if (v) anahtarlar[f.key] = v;
-    }
-  }
-  const keys = Object.keys(anahtarlar).sort();
-  if (!keys.length) return null;
-  const sorted = Object.fromEntries(keys.map((k) => [k, anahtarlar[k]]));
-  const surum = createHash("sha256").update(JSON.stringify(sorted)).digest("hex").slice(0, 16);
-  return { sube: branchId, surum, anahtarlar: sorted };
+  const giden = acilanDegerler(await rowsOf(db, branchId));
+  if (!giden) return null;
+  const otomatik = (await stateOf(db, branchId))?.autoEnable ?? true;
+  return { sube: branchId, surum: giden.surum, anahtarlar: giden.anahtarlar, otomatik };
 }
