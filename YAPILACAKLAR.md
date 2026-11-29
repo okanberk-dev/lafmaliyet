@@ -20,6 +20,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   ürün, bağlama, bağ kaldırma, ad / boy / kategori değişikliği ve silme kalemi eşitler (`syncSaleItems`). Saf okuyucu
   `loadBranchMenu(şube, an)` hiçbir ekran ve uçta kullanılmıyor (P2). Kullanıcının göreceği: hiçbir şey. Canlı veri
   kopyasında prova: denetim sorguları tuttu, var olan tablolarda hiçbir değer değişmedi.
+- **ModPOS adları sitede, uygulamada ve kasada** (bu PR, 29 Kasım; site #307 önce birleşir; sahibin sözleri:
+  "laffogato.net ve mobil uygulamada da değişebilir, böylelikle uyumlu olur", "Iced Americano Medium yerine Iced Americano
+  görünsün"; belge [docs/SITE-MENU.md › Sitedeki ad](docs/SITE-MENU.md)): ürün kartı › Site menüsü › "Sitedeki adı" ve
+  Site menüsü › ModPOS adları (51 kalem; önizleme, satır satır düzeltme, onay, işlem geçmişi, geri al). Panel ürünlerinin
+  adı değişmez; kasa adı siteden alır; gün sonu ve online sipariş kimlikle eşleştiği için kopmaz.
+
 - **Tuzla'nın ModPOS geçmişi kasaya: içe aktarma** (bu PR, 29 Kasım; sahibin sözleri: "Tuzla şube için ModPOS'tan
   verileri, ürünleri vs. detaylı olarak çek ve işle", "her ürün, satış modeli, tüm verileri POS sistemimizle bağlantılı
   olarak ekle"; belge [docs/ASILPOS.md › ModPOS geçmişini içe aktarma](docs/ASILPOS.md)): Ayarlar › ModPOS geçmişi'nde

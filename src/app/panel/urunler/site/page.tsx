@@ -9,20 +9,24 @@ import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { siteGaps, suggestLinks } from "@/lib/site-menu/names";
 import { newFromSiteDraft } from "@/lib/site-menu/new-product";
+import { planRenames } from "@/lib/site-menu/rename";
 import { requireAdmin } from "@/server/auth/dal";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { loadTillScope } from "@/server/data/till-scope";
 import { currentBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
 import { siteUrl } from "@/server/site-link";
+import { readRenameBatches } from "@/server/site-menu/rename";
 import { syncSiteMenu } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { SiteMenuMatching, type MatchProduct } from "./site-menu-matching";
+import { SiteNames } from "./site-names";
 
 export const metadata: Metadata = { title: "Site menüsü" };
-// "Siteyle eşitle" ve "Önerileri bağla" bu sayfanın sunucu eylemleriyle siteye gider (en çok 8 saniye)
-export const maxDuration = 30;
+// "Siteyle eşitle" ve "Önerileri bağla" bu sayfanın sunucu eylemleriyle siteye gider (en çok 8 saniye); "ModPOS
+// adları" 40-50 kalemi dörder dörder yazar
+export const maxDuration = 60;
 
 const TITLE = "Site menüsü";
 
@@ -73,7 +77,7 @@ async function SiteMenuContent() {
       console.error("[menu] sayfa eşitlemesi", e);
     }
   });
-  const [site, till, rows, categories, pendingNew] = await Promise.all([
+  const [site, till, rows, categories, pendingNew, renameBatches] = await Promise.all([
     loadSiteLinks(),
     // Bugünün kasası (bilgi metni: AsilPOS fiyatı siteden alır; denetim E-39)
     loadTillScope().catch(() => null),
@@ -97,6 +101,8 @@ async function SiteMenuContent() {
     // Bekleyen yeni ürün önerileri: aynı ad + boyda öneri varken "Panelde aç ve bağla" açmaz (önce öneri onaylanır).
     // Önerenin şubesine göre (şube ayrımı doğrulaması); öbür şubede bekleyen aynı ad + boyu eylem adsız reddeder
     currentBranchScope().then((scope) => pendingNewProposalRows(getDb(), scope)),
+    // "ModPOS adları"nın son uygulamaları (geri al); okunamazsa liste boş
+    readRenameBatches().catch(() => []),
   ]);
   const items = site.snapshot.at ? site.snapshot.items : [];
   const products: MatchProduct[] = rows.map((r) => ({
@@ -118,6 +124,8 @@ async function SiteMenuContent() {
   const gaps = siteGaps(items, site.links);
   // "Panelde aç ve bağla" penceresinin ön dolumu: ad, kategori tahmini, boylar ve sitenin fiyatları (denetim E-48)
   const drafts = gaps.map((g) => newFromSiteDraft(g, items, products, categories));
+  // ModPOS adları (docs/SITE-MENU.md › Sitedeki ad): eşleme listesinin sitede adı henüz değişmemiş kalemleri
+  const renames = planRenames(items);
 
   return (
     <>
@@ -135,6 +143,18 @@ async function SiteMenuContent() {
         pendingNew={pendingNew}
         kasa={till?.kasa ?? "ModPOS"}
       />
+      {items.length ? (
+        <div className="mt-6">
+          <SiteNames
+            configured={site.configured}
+            renameOk={site.configured && site.state.writesName}
+            rows={renames.rows}
+            done={renames.done}
+            items={items.map((i) => ({ id: i.id, name: i.name }))}
+            batches={renameBatches}
+          />
+        </div>
+      ) : null}
     </>
   );
 }

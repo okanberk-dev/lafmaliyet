@@ -211,6 +211,8 @@ async function RecipeContent({
         item: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
         snapshotAt: siteLinks.snapshot.at,
         lastError: siteLinks.state.lastError,
+        // "Sitedeki adı" (docs/SITE-MENU.md › Sitedeki ad): site yazma ucunda adı duyurduysa
+        renameOk: siteLinks.configured && siteLinks.state.writesName,
         open: openOnSite,
         // Bağlı değilse ada göre öneri (yalnız gösterilir; bağlamak yöneticinin)
         suggestion:

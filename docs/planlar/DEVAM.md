@@ -399,6 +399,21 @@ girdikten sonra).
 - Sahibe kalan: Ayarlar › ModPOS geçmişi'nde Tuzla + modpos-gecmis.json → Önizle → İçe aktar; önizlemedeki bağlanmayan
   adları Satışlar'da bağlamak; kasada "ModPOS dönemini çek". "ModPOS'u kaldırma" ayrı iş (henüz hiçbir şey silinmedi).
 
+## 29 Kasım: ModPOS adları sitede, uygulamada ve kasada (dal sitedeki-ad; site #307 önce)
+
+- Sahibin sözleri: "laffogato.net'ten çektiğin için ürün isimleri Türkçe olmuş; ModPOS'ta eskiden İngilizce idi",
+  "laffogato.net ve mobil uygulamada da değişebilir, böylelikle uyumlu olur", "Iced Americano Medium yerine Iced
+  Americano görünsün". Ad kaynakta (sitede) değişir; kasa adı siteden aldığı için kendiliğinden gelir. Kasa deposunda
+  kod değişmedi.
+- Site #307 (`POST /api/panel/menu` `name`, `expect.name`, yalnız panelin anahtarı, aynı ad 409, `writes.name`) önce
+  birleşir. Panel: ürün kartı › Site menüsü › "Sitedeki adı" ve Site menüsü › **ModPOS adları** (51 kalemlik liste;
+  önizleme, satır satır düzeltme, onay, işlem geçmişi, geri al). Göç yok (geri alma kaydı `integration_state`'te).
+  Belge: [docs/SITE-MENU.md › Sitedeki ad](../SITE-MENU.md).
+- Eşleme listesi ve kaynakları (depoya girmez): `lafmaliyet-ekler/urun-adlari/` (`urun-adlari.csv` 103 kalem,
+  `emin-olunmayanlar.csv`).
+- Sahibe kalan: iki PR birleşince Ürünler › Site menüsü › ModPOS adları: listeye bak, "Yazımı seç" ve "Emin değil"
+  satırlarını düzelt ya da seçimi kaldır, Önizle ve uygula → Onayla.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

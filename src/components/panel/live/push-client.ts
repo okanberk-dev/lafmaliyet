@@ -106,6 +106,7 @@ async function subscribeOnce(
   if (permission !== "granted") return { ok: false, error: permission === "denied" ? "Bildirim izni kapalı: tarayıcının site ayarlarından izin verin" : "Bildirim izni verilmedi" };
   const reg = await registerServiceWorker();
   if (!reg) return { ok: false, error: "Bildirim servisi başlatılamadı" };
+  if (!reg.pushManager) return { ok: false, error: "Bu tarayıcı bildirim desteklemiyor (iPhone'da önce Ana Ekrana Ekle)" };
   try {
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
@@ -126,13 +127,14 @@ async function subscribeOnce(
 
 export async function currentEndpoint(): Promise<string | null> {
   const reg = await registerServiceWorker();
-  return (await reg?.pushManager.getSubscription())?.endpoint ?? null;
+  // iPhone Safari'de (ana ekrana eklenmeden) kayıt var ama pushManager yok: hata değil, "abonelik yok"
+  return (await reg?.pushManager?.getSubscription())?.endpoint ?? null;
 }
 
 /** Bu cihazda bildirimleri kapatır (sunucudan siler, aboneliği bırakır) */
 export async function unsubscribeDevice(): Promise<void> {
   const reg = await registerServiceWorker();
-  const sub = await reg?.pushManager.getSubscription();
+  const sub = await reg?.pushManager?.getSubscription();
   noteDeviceTopics(null);
   if (!sub) return;
   await deletePushSubscription(sub.endpoint).catch(() => null);
