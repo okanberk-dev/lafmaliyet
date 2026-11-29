@@ -54,6 +54,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   silinmedi, yedek taşır; göç yok. Yüklenmiş ekstreler KVKK saklama süresiyle (yüklendiği gün + 90) günlük işte eskisi
   gibi silinir. Belge arşivde: [docs/arsiv/MUTABAKAT.md](docs/arsiv/MUTABAKAT.md).
 
+- **Menü ve fiyat yönetimi her yerden: tasarım belgesi** (bu PR, 29 Kasım; sahibin 28 Kasım gece istekleri,
+  [docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md)): tek kaynak site; panel arka ofis (ürün ekle, menüden
+  kaldır, fiyat, şube fiyatı); Uzaktan site ürününde panel üzerinden (önce bağlantı, sonra ayrı anahtarlı panel ucu),
+  kasa ürününde kasaya komut; kaldırmak sitede yeni "menüden kaldırılmış" durumu, silme değil; kasa yeni ürünü ve
+  fiyatı gün açıkken bir buçuk dakikada alır, "Menüyü yenile"; arayüzde "lafmaliyet" yerine "Asil yönetim paneli".
+  Sitesi olmayan işletme (yeni müşteriler) §16'da: site bağı yalnız iki şubemizde, başka her kurulumda kapalı.
+  Uygulama aşağıda (Devam eden).
+
 - **Ay sonu kâr tahmini ve başabaş: tasarım belgesi** (#196, 28 Kasım; L3 adım 1,
   [docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md)): "Bugüne kadar" Gelir-gider'in bu ayki sütunu;
   kalan günlerin cirosu haftanın gününe göre (temkinli / orta / iyimser); bu ayın başabaşı ve "kalan N günde günde en
@@ -310,6 +318,11 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
 - **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla. PR-1 motor ve saf modül bitti
   (Bitenler'de); kalanlar PR-2 kart, PR-3 hedef kâr, PR-4 uyarılar
   ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).
+- **[İkisi] Menü ve fiyat yönetimi her yerden, uygulama** (sahibin 28 Kasım gece istekleri): 12 PR, üç depoda, sırayla
+  ([docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §12). Panelin payı: A3 adı ve derin bağlantı, B2
+  "Sitede de satılsın", C2 menüden kaldır / geri koy, D1 Uzaktan'ın menü ucu, E1 sitedeki ad. İlk adım kasada (A1).
+  **Ön adım S1 (panel, küçük, öne alınır):** site bağı şube başına ve varsayılan kapalı; kurulum ve bağlantı yanıtı site
+  adresini ve anahtarını yalnız `tuzla` ve `marina`'ya verir (bugün her kasaya veriyor; belgenin §16'sı).
 - P1 Roller (Müdür, salt okunur Muhasebeci) + vardiyanın şube ayarları (`wip/entegre3`): incelemenin doğruladığı 12
   bulgu düzeltilecek, ikinci inceleme, sonra PR.
 - P4 CI ve kod sağlığı (şema–göç denetimi, asistan bilgisinin derlemede üretilmesi, rol × ekran duman testi).
