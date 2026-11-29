@@ -11,6 +11,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **Yemeksepeti çok restoranlı yapı** (29 Kasım gece; dal `yemeksepeti-plugin`, kasa deposunda da;
+  [docs/ASILPOS.md › Yemeksepeti: çok restoranlı yapı](docs/ASILPOS.md)): entegratörün (NextGen Yazılım) kullanıcı adı,
+  parolası ve Secret'ı AsilPOS Uzaktan'da; şubede yalnız POS kimliği (üretilir) ve restoran kodu; tek plugin adresi
+  `https://lafpos.laffogato.net/api/yemeksepeti`; Delivery Hero talep metni kartta. Kalan: Delivery Hero bilgileri gelince
+  Vercel'e girilmesi, Delivery Hero'nun test ortamında bir tur, açık/kapalının kasa arayüzüne bağlanması (zincir kodu),
+  menü gönderimi.
 - **Paket servis bağlantıları panelden, girilince platform kendiliğinden açılır** (PS1'in panel payı; panel #209, 29 Kasım;
   [docs/ASILPOS.md › Paket servis bağlantıları](docs/ASILPOS.md)): sahibin sözleri "API key, client secret vs. ladmin
   üzerinden yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez aktifleştir". Şube ayarları › Paket

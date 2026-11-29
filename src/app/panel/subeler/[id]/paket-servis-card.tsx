@@ -9,14 +9,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { PasswordInput } from "@/components/ui/password-input";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import {
   OTOMATIK_AC_BASLIGI,
   PAKET_SERVIS_PLATFORMLARI,
+  YEMEKSEPETI_PLUGIN_ADRESI,
   alanEtiketi,
   paketServisDegeri,
+  yemeksepetiTalebi,
   type KasaRaporuSatiri,
   type KasaRaporuTonu,
   type PaketServisAlan,
@@ -25,7 +27,7 @@ import {
 } from "@/lib/asilpos/paket-servis";
 import { dateTimeTR } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { deletePaketServisBaglantisi, savePaketServisBaglantisi, savePaketServisOtomatik } from "@/server/actions/paket-servis";
+import { deletePaketServisBaglantisi, savePaketServisBaglantisi, savePaketServisOtomatik, uretYemeksepetiKimligiAction } from "@/server/actions/paket-servis";
 import type { PaketServisAlanGorunumu, PaketServisGorunumu } from "@/server/asilpos/paket-servis";
 
 /** Kaydedince ne olur: kasa bağlantı sorusunu 10 dakikada bir sorar */
@@ -37,6 +39,7 @@ const RAPOR_YAZISI: Record<KasaRaporuTonu, string> = { green: "text-ink-soft", a
 /** Alanın durum satırı: "Kayıtlı · son değişiklik 29.11.2026 14:05, Ali"; değer hiç gösterilmez */
 function stateLine(f: PaketServisAlanGorunumu | undefined): string {
   if (!f || f.state === "none") return "Kayıtlı değil";
+  if (f.value) return `Kayıtlı: ${f.value} · son değişiklik ${dateTimeTR(f.updatedAt)}${f.updatedBy ? `, ${f.updatedBy}` : ""}`;
   const by = f.updatedBy ? `, ${f.updatedBy}` : "";
   if (f.state === "unreadable") return `Kayıtlı ama okunamıyor (panelin anahtarı değişti); yeniden yazın · son değişiklik ${dateTimeTR(f.updatedAt)}${by}`;
   return `Kayıtlı · son değişiklik ${dateTimeTR(f.updatedAt)}${by}`;
@@ -58,14 +61,14 @@ export function PaketServisCard({ view }: { view: PaketServisGorunumu }) {
       <CardHeader
         icon={<Bike />}
         title="Paket servis bağlantıları"
-        description={`${view.branchName} kasasının Trendyol ve Yemeksepeti bilgileri. Kayıtlı değerler gösterilmez; boş bıraktığınız alan değişmez. ${KASA_ALIR_METNI} ve platformla bağlantıyı sınar.`}
+        description={`${view.branchName} kasasının Trendyol ve Yemeksepeti bilgileri. Kayıtlı gizli değerler gösterilmez; boş bıraktığınız alan değişmez. ${KASA_ALIR_METNI} ve platformla bağlantıyı sınar.`}
       />
       <div className="space-y-4 px-5 pb-5">
         <OtomatikAc branchId={view.branchId} branchName={view.branchName} on={view.otomatik} />
         <div className="divide-y divide-line">
           {PAKET_SERVIS_PLATFORMLARI.map((p) => {
             const v = view.platforms.find((x) => x.id === p.id);
-            return <PlatformForm key={p.id} branchId={view.branchId} platform={p} fields={v?.fields ?? []} rapor={v?.rapor ?? null} />;
+            return <PlatformForm key={p.id} branchId={view.branchId} branchName={view.branchName} platform={p} fields={v?.fields ?? []} rapor={v?.rapor ?? null} />;
           })}
         </div>
       </div>
@@ -115,11 +118,13 @@ function KasaRaporu({ rapor }: { rapor: KasaRaporuSatiri }) {
 
 function PlatformForm({
   branchId,
+  branchName,
   platform,
   fields,
   rapor,
 }: {
   branchId: string;
+  branchName: string;
   platform: PaketServisPlatform & { id: PaketServisPlatformId };
   fields: PaketServisAlanGorunumu[];
   rapor: KasaRaporuSatiri | null;
@@ -182,6 +187,9 @@ function PlatformForm({
       </div>
       {rapor ? <KasaRaporu rapor={rapor} /> : null}
       {platform.note ? <p className="text-xs text-ink-mute">{platform.note}</p> : null}
+      {platform.id === "yemeksepeti" ? (
+        <YemeksepetiBolumu branchId={branchId} branchName={branchName} remoteId={of("YEMEKSEPETI_REMOTE_ID")?.value ?? null} kod={of("YEMEKSEPETI_RESTORAN_KODU")?.value ?? null} taslakKod={draft.YEMEKSEPETI_RESTORAN_KODU ?? ""} />
+      ) : null}
       <form
         className="space-y-3"
         autoComplete="off"
@@ -201,7 +209,7 @@ function PlatformForm({
               onChange: (e: ChangeEvent<HTMLInputElement>) => setDraft((d) => ({ ...d, [f.key]: e.target.value })),
               autoComplete: "off",
               spellCheck: false,
-              placeholder: saved ? "•••••••• (kayıtlı; değiştirmek için yazın)" : f.kind === "url" ? "https://…" : undefined,
+              placeholder: saved ? (st?.value ? `${st.value} (değiştirmek için yazın)` : "•••••••• (kayıtlı; değiştirmek için yazın)") : f.kind === "url" ? "https://…" : undefined,
               "aria-invalid": errors[f.key] ? true : undefined,
               "aria-describedby": errors[f.key] ? `${idOf(f)}-hata` : undefined,
               className: "pointer-coarse:h-12",
@@ -238,5 +246,104 @@ function PlatformForm({
         onConfirm={remove}
       />
     </section>
+  );
+}
+
+/** Panoya kopyalar; olmazsa kullanıcıya söyler */
+async function kopyala(metin: string, ne: string) {
+  try {
+    await navigator.clipboard.writeText(metin);
+    toast.success(`${ne} kopyalandı`);
+  } catch {
+    toast.error(`${ne} kopyalanamadı; seçip elle kopyalayın`);
+  }
+}
+
+/**
+ * Yemeksepeti: Delivery Hero'ya verilecek tek plugin adresi, şubenin POS kimliği (remoteId; "POS kimliği üret") ve yeni
+ * restoranın pos-tr-support@deliveryhero.com'a gönderilecek talep metni. Kullanıcı adı, parola ve Secret burada yok:
+ * entegratörün (NextGen Yazılım) bilgileri AsilPOS Uzaktan'da durur. E-posta panelden gönderilmez; metin kopyalanır ya da
+ * e-posta programında açılır
+ */
+function YemeksepetiBolumu({ branchId, branchName, remoteId, kod, taslakKod }: { branchId: string; branchName: string; remoteId: string | null; kod: string | null; taslakKod: string }) {
+  const [pending, start] = useActionTransition();
+  const [confirm, setConfirm] = useState(false);
+  const [adres, setAdres] = useState("");
+  const [restoran, setRestoran] = useState(branchName);
+
+  function uret(yenile: boolean) {
+    start(async () => {
+      const res = await uretYemeksepetiKimligiAction({ branchId, kod: taslakKod.trim() || undefined, yenile });
+      setConfirm(false);
+      if (!res.ok) return void toast.error(res.error);
+      toast.success(`POS kimliği üretildi: ${res.data.remoteId}. ${KASA_ALIR_METNI}; Delivery Hero'ya bildirin`);
+    });
+  }
+
+  const talep = remoteId ? yemeksepetiTalebi({ restoran, kod: taslakKod.trim() || kod, adres, remoteId }) : null;
+  const mailto = talep ? `mailto:${talep.alici}?subject=${encodeURIComponent(talep.konu)}&body=${encodeURIComponent(talep.metin)}` : null;
+
+  return (
+    <div className="space-y-3 rounded-lg border border-line p-3" data-yemeksepeti>
+      <div className="space-y-1">
+        <p className="text-xs font-medium text-ink-soft">Delivery Hero&apos;ya verilecek plugin adresi (bütün şubeler için aynı)</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="min-w-0 break-all rounded bg-surface px-2 py-1 text-xs text-ink">{YEMEKSEPETI_PLUGIN_ADRESI}</code>
+          <Button type="button" variant="ghost" size="sm" onClick={() => void kopyala(YEMEKSEPETI_PLUGIN_ADRESI, "Plugin adresi")}>
+            Kopyala
+          </Button>
+        </div>
+      </div>
+      <div className="space-y-1">
+        <p className="text-xs font-medium text-ink-soft">Bu şubenin POS kimliği (remoteId)</p>
+        {remoteId ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="rounded bg-surface px-2 py-1 text-xs text-ink">{remoteId}</code>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void kopyala(remoteId, "POS kimliği")}>
+              Kopyala
+            </Button>
+            <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setConfirm(true)}>
+              Yeniden üret
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs text-ink-mute">Henüz yok. Yemeksepeti restoran kodunu aşağıya yazıp (isteğe bağlı) kimliği üretin.</p>
+            <Button type="button" size="sm" disabled={pending} onClick={() => uret(false)}>
+              {pending ? "Üretiliyor…" : "POS kimliği üret"}
+            </Button>
+          </div>
+        )}
+      </div>
+      {talep && mailto ? (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-ink-soft">Delivery Hero&apos;ya gönderilecek talep ({talep.alici})</p>
+          <Field label="Restoranın Yemeksepeti'ndeki adı (talep için; kaydedilmez)" htmlFor={`ys-ad-${branchId}`}>
+            <Input id={`ys-ad-${branchId}`} value={restoran} onChange={(e) => setRestoran(e.target.value)} autoComplete="off" />
+          </Field>
+          <Field label="Restoranın adresi (talep için; kaydedilmez)" htmlFor={`ys-adres-${branchId}`}>
+            <Input id={`ys-adres-${branchId}`} value={adres} onChange={(e) => setAdres(e.target.value)} autoComplete="off" placeholder="Mahalle, cadde, no, ilçe, il" />
+          </Field>
+          <Textarea readOnly value={`Konu: ${talep.konu}\n\n${talep.metin}`} rows={10} className="font-mono text-xs" aria-label="Talep metni" />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => void kopyala(`Konu: ${talep.konu}\n\n${talep.metin}`, "Talep metni")}>
+              Metni kopyala
+            </Button>
+            <a href={mailto} className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-ink underline underline-offset-2">
+              E-posta programında aç
+            </a>
+          </div>
+        </div>
+      ) : null}
+      <ConfirmDialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        confirmLabel="Yeni POS kimliği üret"
+        title="POS kimliği yeniden üretilsin mi?"
+        description={`Eski kimlik (${remoteId ?? ""}) bırakılır. Delivery Hero yeni kimliği eşleyene dek bu şubenin Yemeksepeti siparişleri kasaya gelmez; yeni kimliği Delivery Hero'ya bildirin.`}
+        pending={pending}
+        onConfirm={() => uret(true)}
+      />
+    </div>
   );
 }

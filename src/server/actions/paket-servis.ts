@@ -6,7 +6,7 @@ import { z } from "zod";
 import { PAKET_SERVIS_PLATFORM_IDS } from "@/lib/asilpos/paket-servis";
 import { BRANCH_ID_MAX } from "@/lib/branches";
 import { requireAdmin } from "@/server/auth/dal";
-import { deletePaketServis, savePaketServis, setPaketServisOtomatik } from "@/server/asilpos/paket-servis";
+import { deletePaketServis, savePaketServis, setPaketServisOtomatik, uretYemeksepetiKimligi } from "@/server/asilpos/paket-servis";
 import { getDb } from "@/server/db";
 
 import { attempt } from "./util";
@@ -62,6 +62,22 @@ export async function savePaketServisOtomatik(input: z.input<typeof otomatikInpu
     const d = otomatikInput.parse(input);
     const out = await getDb().transaction((tx) => setPaketServisOtomatik(tx, d, me));
     if (out.changed) refresh();
+    return out;
+  });
+}
+
+const kimlikInput = z.object({ branchId: zBranch, kod: z.string().trim().max(32).optional(), yenile: z.boolean().optional() });
+
+/**
+ * Yemeksepeti POS kimliği (remoteId) üretir ve kaydeder; isteğe bağlı Yemeksepeti restoran kodu birlikte. Var olan kimlik
+ * yalnız `yenile` ile değişir (ekranda onaylı). Kasa en geç 10 dakikada alır ve AsilPOS Uzaktan'a kaydeder
+ */
+export async function uretYemeksepetiKimligiAction(input: z.input<typeof kimlikInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = kimlikInput.parse(input);
+    const out = await getDb().transaction((tx) => uretYemeksepetiKimligi(tx, d, me));
+    refresh();
     return out;
   });
 }
