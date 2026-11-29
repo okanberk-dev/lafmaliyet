@@ -11,7 +11,7 @@ import { TABLE_RULES } from "../src/lib/backup/format";
 
 const read = (f: string) => readFileSync(f, "utf8");
 
-test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (lafpos shared/baglanti.ts)", () => {
+test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (AsilPOS deposu, shared/baglanti.ts)", () => {
   // Kasadaki liste (CLOUD_KEY_GROUPS) ve etiketler (CONN_GROUPS); kasa yalnız bu adları tanır, değişirse ikisi birlikte
   assert.deepEqual(
     PAKET_SERVIS_PLATFORMLARI.map((p) => [p.id, p.label, p.fields.map((f) => f.key)]),

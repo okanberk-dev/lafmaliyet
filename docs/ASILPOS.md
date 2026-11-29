@@ -1412,6 +1412,37 @@ Kurallar `src/lib/asilpos/kurulum.ts` ve `kurulum-mail.ts` (saf, `tests/asilpos-
 günlüğe yazar (`[asilpos baglanti] anahtar=<anahtarın şubesi> sube=… uygulanan=… guncel=…`) ve yanıttan sonra şubenin
 satırına yazar (`integration_state` › `asilpos-anahtar-uyumu` › `kasalar`; değişmediyse saatte bir).
 
+**Paket servis bağlantıları (29 Kasım 2026):** sahibin sözü "Yemeksepeti, Uber ve Migros gibi API key, client secret
+vs. yazabileceklerimizi ladmin üzerinden yazalım ve bağlantı kursun, otomatik yansısın". Şube ayarları › **Paket servis
+bağlantıları** (yalnız yönetici; yalnız kasası AsilPOS olan fiziksel şubede, ModPOS'lu şubede kart yok, eylem de reddeder)
+şubenin Trendyol (Uber Eats Türkiye siparişleri de buradan) ve Yemeksepeti bilgilerini alır. Alanlar kasanın
+`shared/baglanti.ts` › `CLOUD_KEY_GROUPS` adları ve etiketleriyle (`src/lib/asilpos/paket-servis.ts`; Trendyol'un kendi
+ekranındaki etiket parantez içinde); Trendyol ekranındaki Entegrasyon Referans Kodu ve Token kasada kullanılmaz, formda yok.
+Getir bugün kasanın bulut listesinde yok, Migros'un sürücüsü yok.
+
+- Saklama: `pos_platform_keys` (şube × platform × alan; göç `0102_paket_servis_anahtarlari`), değer `secret-box` ile
+  AES-256-GCM (amaç `paket-servis`, anahtar `AUTH_SECRET`'tan türetilir; yeni ortam değişkeni yok). Yedeğe girmez.
+  Ekran değeri geri göstermez: "Kayıtlı · son değişiklik <tarih>, <kim>". Boş bırakılan alan değişmez; **Sil** platformun
+  bütün bilgilerini onayla siler. İşlem geçmişine yalnız alan etiketleri ("Marina · Trendyol: API anahtarı kaydedildi").
+  `AUTH_SECRET` değişirse değer okunamaz ("Kayıtlı ama okunamıyor"), kasaya gitmez; yeniden yazılır.
+- Dağıtım: aynı uç, yeni istek yok. Şubede en az bir değer varsa yanıta eklenir:
+
+  ```json
+  { "ok": true, "surum": "…", "baglanti": { … },
+    "platform": { "sube": "marina", "surum": "<16 onaltılık>", "anahtarlar": { "TRENDYOL_API_KEY": "…", "TRENDYOL_API_SECRET": "…" } } }
+  ```
+
+  `sube` imzadaki kasa anahtarının şubesidir (sorgudaki `sube` değil): Marina'nın kasası Tuzla'nın değerini hiçbir zaman
+  almaz. `surum` değerlerin özeti (sıralı JSON'un SHA-256'sının ilk 16 hanesi); kasa değişimi bundan anlar. `anahtarlar`
+  yalnız kayıtlı ve açılabilen alanlar, kasadaki adlarla. Şubede hiç değer yoksa `platform` gitmez: kasa bugünkü gibi
+  AsilPOS Uzaktan'dan çeker. Eski kasa bilinmeyen alanı okumaz (`server/sync/baglanti-dagitim.ts` › `dagitimFarki` yalnız
+  `ok`, `surum`, `baglanti`'ya bakar). Değer günlüğe yazılmaz, yanıt `Cache-Control: no-store`.
+- Kasada (AsilPOS deposu, dal `platform-anahtari-panelden`): panelin değeri platform başına Uzaktan'ınkinden önce gelir, hemen uygulanır
+  (gün sonunu beklemez), denetim kaydına değersiz satır; platformun modu (açık, kapalı, deneme) değişmez. Kaydedince ekran
+  "Kasa en geç 10 dakikada alır" der.
+- Dosyalar: `src/server/asilpos/paket-servis.ts`, `src/server/actions/paket-servis.ts`,
+  `src/app/panel/subeler/[id]/paket-servis-card.tsx`; testler `tests/paket-servis.test.ts`, `tests/paket-servis-db.test.ts`.
+
 26 Kasım 2026'da iki anahtar yalnız panelde değişti: kasa gece yenisine geçti, Uzaktan ve site eskisini tuttuğu için
 kasanın her isteği reddedildi, Uzaktan perşembe bütün gün dondu (değerler elle kopyalanınca düzeldi). Sahibin kuralı:
 "Uyumluluk çok önemli"; anahtar değişimi canlı sistemi hiçbir zaman bozmaz. Bu yüzden **iki anahtarlı sıra**: geçişte

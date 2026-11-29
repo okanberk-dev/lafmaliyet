@@ -209,5 +209,7 @@ test("migration 0101: kayıtlar geri doldurulur, eski sürümün yazımı tetikl
   assert.match(sql, /"notification_log_branch_id_branches_id_fk"[^;]*ON DELETE set null/);
   assert.match(sql, /"investments_branch_id_branches_id_fk"[^;]*ON DELETE no action/);
   const journal = JSON.parse(read("drizzle/meta/_journal.json")) as { entries: { idx: number; tag: string }[] };
-  assert.deepEqual(journal.entries.at(-1), { ...journal.entries.at(-1), idx: 101, tag: "0101_sube_ayrimi" });
+  // Göç günlükte 101. sırada (sonrakiler eklenebilir: 0102_paket_servis_anahtarlari)
+  const entry = journal.entries.find((e) => e.idx === 101);
+  assert.deepEqual(entry, { ...entry, idx: 101, tag: "0101_sube_ayrimi" });
 });

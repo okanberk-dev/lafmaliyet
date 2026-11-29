@@ -306,6 +306,18 @@ girdikten sonra).
 - Sıra: sitenin ucu (B1, laffogato) yayına çıkmadan bu PR birleşmez; çıkınca site `writes.create` duyurur, panel ilk
   çekmede seçeneği gösterir. Sonra C2 (Menüden kaldır), E1 (sitedeki ad ve kategori).
 
+## 29 Kasım: paket servis bağlantıları panelden (dal paket-servis-baglantilari)
+
+- Sahibin sözü: "Yemeksepeti, Uber ve Migros gibi API key, client secret vs. yazabileceklerimizi ladmin üzerinden yazalım
+  ve bağlantı kursun, otomatik yansısın." Ayrıntı [ASILPOS.md › Paket servis bağlantıları](../ASILPOS.md).
+- Panel: `pos_platform_keys` (göç `0102_paket_servis_anahtarlari`), `secret-box` amaç `paket-servis`; Şube ayarları kartı;
+  `GET /api/panel/pos/baglanti` yanıtına `platform: { sube, surum, anahtarlar }` (yalnız imzadaki kasanın şubesi, değer
+  yoksa alan yok). Testler `tests/paket-servis.test.ts`, `tests/paket-servis-db.test.ts`.
+- Kasa: AsilPOS deposunun dalı `platform-anahtari-panelden` (panelin değeri platform başına Uzaktan'dan önce; hemen uygulanır).
+- Sıra: önce bu PR, sonra kasa PR'ı; ikisi de birleşince sahip Marina'nın Trendyol bilgilerini panelden girer, Vercel'deki
+  `TRENDYOL_MARINA_*` değişkenleri kasanın ekranında "Kaynak: Asil yönetim paneli" görüldükten sonra silinebilir.
+- Sonra: Getir (kasada `CLOUD_KEY_GROUPS`'a girmesi ve sürücünün `platformVars`'tan okuması), Migros (sürücü yok).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

@@ -11,6 +11,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **Paket servis bağlantıları panelden** (bu PR, 29 Kasım; [docs/ASILPOS.md › Paket servis bağlantıları](docs/ASILPOS.md)):
+  sahibin sözü "API key, client secret vs. ladmin üzerinden yazalım, otomatik yansısın". Şube ayarları › Paket servis
+  bağlantıları (yalnız yönetici, yalnız AsilPOS kasalı şube): Trendyol ve Yemeksepeti alanları kasadaki adlarla, şifreli
+  (`pos_platform_keys`, göç 0102), değer geri gösterilmez. Kasa bağlantı sorusunun yanıtında yalnız kendi şubesininkini
+  alır (`platform: { sube, surum, anahtarlar }`). Kasa tarafı ayrı PR (AsilPOS deposu, dal `platform-anahtari-panelden`); o birleşmeden
+  kasa bu alanı okumaz, Uzaktan'dan çekmeyi sürdürür. Getir ve Migros sonra (kasada bulut listesi ve sürücü yok).
 - **Yeni ürün sitede de açılır: "Sitede de satılsın"** (bu PR, 29 Kasım; B2,
   [docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §4.3; kullanıcı belgesi
   [docs/SITE-MENU.md › Sitede de satılsın](docs/SITE-MENU.md)): sahibin sözü "ladmin'den ürün ekleyince yansımadı AsilPOS'a".
