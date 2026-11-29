@@ -133,10 +133,11 @@ test("Özet = Excel Panel: para nereye gitti, Kira/Personel/Reklam/Diğer, net k
   close(val(rowOf(ws, "Faturaya göre maliyet oranı").getCell(2)), g.invoiceCostRatio, "fatura oranı (B23)");
   assert.equal(val(rowOf(ws, "Eylül ayında en çok kâr getiren ürün").getCell(2)), "L'Affogato (L)");
   assert.equal(val(rowOf(ws, "Fiyatı gözden geçirilmesi").getCell(2)), g.lowProfitCount);
-  // Excel B18 / B19: süren ayın (Ekim, 16 gün) tahmini, Eylül dosyasında da
-  const sep = model.monthSales("2026-09");
+  // Excel B18: süren ayın (Ekim, 16 gün) günlük ortalaması, Eylül dosyasında da. Excel B19'un "ciro ÷ gün × ayın günü ×
+  // brüt kâr oranı − standart sabit gider" tahmini kaldırıldı: süren ayın tahmini Ay sonu tahmini kartıyla aynı hesaptan
+  // (aySonuLines; tests/ay-sonu-kart.test.ts)
   close(val(rowOf(ws, "Ekim günlük ortalama ciro (1–16 Ekim").getCell(2)), 293909 / 16, "Ekim günlük ortalama");
-  close(val(rowOf(ws, "Ekim tahmini net kâr / zarar").getCell(2)), (293909 / 16) * 31 * (sep.grossProfit / sep.revenue) - golden.fixedTotal, "Ekim tahmini");
+  assert.throws(() => rowOf(ws, "Ekim tahmini net kâr / zarar"), "eski tahmin satırı yok");
   // Excel D4:H17 kategori tablosu sağda
   const cats = Object.entries(golden.categories as Record<string, { count: number; avgMargin: number; avgUnitProfit: number; avgCostRatio: number }>);
   assert.equal(ws.getCell("D1").value, "Kategori");
@@ -530,7 +531,7 @@ test("Verisi olmayan ay da dosya üretir; sekmeler boş olduğunu söyler", asyn
   assert.ok(buf.byteLength > 10_000);
 });
 
-test("Özet: seçili ay süren aysa günlük ortalama bir kez yazılır, tahmin satırları kalır", () => {
+test("Özet: seçili ay süren aysa günlük ortalama bir kez yazılır; eski tahmin satırları yok", () => {
   const ws = buildWorkbook(model, "2026-10", extras).getWorksheet("Özet")!;
   const daily: string[] = [];
   ws.eachRow((r) => {
@@ -539,8 +540,8 @@ test("Özet: seçili ay süren aysa günlük ortalama bir kez yazılır, tahmin 
   });
   assert.equal(daily.length, 1, daily.join(" | "));
   close(val(rowOf(ws, "Ekim günlük ortalama").getCell(2)), 293909 / 16, "Ekim günlük ortalama");
-  rowOf(ws, "Ekim ay sonu ciro tahmini");
-  rowOf(ws, "Ekim tahmini net kâr / zarar");
+  assert.throws(() => rowOf(ws, "Ekim ay sonu ciro tahmini"));
+  assert.throws(() => rowOf(ws, "Ekim tahmini net kâr / zarar"));
 });
 
 test("Satış listesi olmayan ayda TOPLAM satırı boş; hiç verisi olmayan ayda faturaya göre kâr 0 yazılmaz", () => {

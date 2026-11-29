@@ -14,7 +14,7 @@ import { layerText } from "../../../lib/calc/fifo";
 import { aySonuOf, type AySonu } from "../../../lib/calc/ay-sonu";
 import { AY_SONU_STAT_INFO, aySonuHeader, aySonuNotes, roundTl } from "../../../lib/calc/ay-sonu-text";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "../../../lib/calc/break-even-label";
-import { consistency, dashboard, missingRevenueText, openBalance, soldWithOnline, stockVatSummary, yearTotals } from "../../../lib/calc/insights";
+import { consistency, dashboard, missingRevenueText, openBalance, resolveCurrentMonth, soldWithOnline, stockVatSummary, yearTotals } from "../../../lib/calc/insights";
 import type { FixedPeriod, MonthField, MonthRange } from "../../../lib/calc/types";
 import { MONTH_FIELDS } from "../../../lib/cash-month";
 import { businessDate } from "../../../lib/cash-report";
@@ -904,6 +904,15 @@ function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: Retur
     }) ÷ (brüt kâr ÷ ciro) ÷ ayda açık gün. ${BREAK_EVEN_STANDARD_NOTE}`,
   });
   lines.push({ k: `${name} günlük ortalama ciro (KDV dahil)`, v: d.dailyAvg });
+  // Süren ayın şimdiye kadarki günlük ortalaması (POS cirosu ÷ açık gün; seçili ay hangisi olursa olsun). Seçili ay süren
+  // aysa üstteki günlük ortalama aynı rakamdır; ikinci kez yazılmaz
+  const cur = resolveCurrentMonth(model);
+  const cd = cur ? (cur === month ? d : dashboard(model, cur)) : null;
+  if (cur && cd && cd.dailyPosAvg !== null && cd.info?.openDays) {
+    const cn = monthName(cur);
+    const sameAsAbove = cur === month && d.dailyAvg !== null && Math.abs(d.dailyAvg - cd.dailyPosAvg) < 1;
+    if (!sameAsAbove) lines.push({ k: `${cn} günlük ortalama ciro (1–${cd.info.openDays} ${cn}, POS)`, v: cd.dailyPosAvg });
+  }
   // Süren ayın ay sonu tahmini (seçili ay hangisi olursa olsun): Genel bakış ve Gelir-gider'deki Ay sonu tahmini kartıyla
   // aynı hesap (aySonuOf, docs/AY-SONU-TAHMINI.md); tahminler kartta olduğu gibi 100 ₺'ye yuvarlı
   lines.push(...aySonuLines(aySonuOf(model, { today: businessDate(now), target: null })));

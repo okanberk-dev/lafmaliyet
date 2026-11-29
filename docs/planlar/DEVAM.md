@@ -254,6 +254,21 @@ girdikten sonra).
 - Sıradaki: PR-2 (kart; dal `ay-sonu-kart`). Kart `aySonuOf(model, { today: businessDate(), target: null })` ile kurulur;
   metinler `ay-sonu-text.ts`'ten. Genel bakış'ın eski tahmini (`dashboard().forecast`) PR-2'de kalkar.
 
+## 29 Kasım: ay sonu tahmini, kart (dal ay-sonu-kart; L3 adım 2, PR-2)
+
+- Sunucu: `src/server/data/ay-sonu.ts` › `loadAySonu(model)` (sayfanın modelinden, hedefsiz; ek sorgu yok). Kart
+  `src/app/panel/ay-sonu-card.tsx` (sunucu bileşeni; metinler `ay-sonu-text.ts`'ten, bağlantılar `openableHref` ile).
+- Genel bakış: kart KPI ızgarasının altında (`#ay-sonu-tahmini`); "Ay sonu tahmini kâr/zarar" KPI'ı kartın orta
+  tahmini, dökümü `aySonuBreakdown`. Silinen: `dashboard().forecast`, `forecastMonthOf`, `ForecastCard`,
+  `forecastBreakdown`; yıl grafiği tam genişlik. Gelir-gider: seçili yıl süren ayı içeriyorsa yıl kartlarının altında.
+- Excel Özet (`aySonuLines`) ve Claude `ay_ozeti` › `tahmin` aynı hesaptan; başabaş KPI'ının adı
+  `src/lib/calc/break-even-label.ts`'ten ("Olağan bir ayda günlük başabaş"), bütün ekranlarda.
+- Kullanıcı belgesi [AY-SONU-TAHMINI.md](../AY-SONU-TAHMINI.md); Yardım'da "Ay sonu tahmini nasıl hesaplanıyor?".
+- Testler: `tests/ay-sonu-kart.test.ts` (kart, Excel, Claude, eski adlar), `tests/ay-sonu-db.test.ts` (gerçek veritabanı:
+  iki sayfa, "Bugüne kadar net" = Gelir-gider hücresi, roller).
+- Sıradaki: PR-3 hedef kâr (dal `hedef-kar`; `loadAySonu`'ya `loadProfitTarget` eklenir, kartın başlığına düğme), PR-4
+  uyarılar (dal `ay-sonu-uyari`).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
