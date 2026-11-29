@@ -169,7 +169,7 @@ export type SiteProductResult =
 
 /**
  * Yeni ürünü sitede de açar ve panelde bağlı açar. Çağıran yöneticiyi denetlemiştir (requireAdmin); site bağı,
- * sitenin `writes.create` ve `homeBranch` duyurusu, şube seçimi ("Tümü" ya da ana şube; sitede satış yalnız ana şubenin)
+ * sitenin `writes.create` ve `homeBranch` duyurusu, şube seçimi ("Tümü" ya da ana şube; bu adımda yalnız ana şube)
  * ve kategori burada yeniden denetlenir. Ret durumunda siteye istek gitmez.
  */
 export async function createSiteProduct(user: { id?: number; name: string }, input: SiteProductInput): Promise<SiteProductResult> {
@@ -179,7 +179,7 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
   const scope = await currentBranchScope();
   const home = (await listBranches()).find((b) => b.id === state.homeBranch);
   if (!home) throw new UserError(SITE_CREATE_UNSUPPORTED);
-  // Site ve uygulama yalnız ana şubenin (sahibin sözü, 29 Kasım 2026): başka şube seçiliyken ürün yalnız panelde açılır
+  // Bu adımda yalnız ana şube için (K28): başka şube seçiliyken siteye istek gitmez, ürün kasadan ya da Uzaktan'dan eklenir
   if (!siteScopeAllowed(scope, home.id)) throw new UserError(otherBranchMessage(home.name));
   if (!state.siteCategories.some((c) => c.key === input.categoryKey)) throw new UserError("Sitenin kategorisi bulunamadı; sayfayı yenileyin");
   const name = cleanName(input.name);

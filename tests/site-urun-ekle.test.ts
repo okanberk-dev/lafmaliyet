@@ -16,6 +16,7 @@ import {
   SITE_CREATE_TIMEOUT,
   SITE_CREATE_UNREACHABLE,
   siteAdminHref,
+  siteCreateKasaNote,
   siteCreateLabel,
   siteCreateOption,
   siteNameKey,
@@ -84,13 +85,14 @@ test("seçenek: site bağı yoksa hiç yok, eski sitede tek cümle, duyurulunca 
   assert.deepEqual(siteCreateOption({ ...view, scope: "marina" }), { kind: "other-branch", homeName: "Ana Köşk" });
 });
 
-test("sitede satış yalnız ana şubenin: Tümü ya da ana şube; başka şubede tek cümle", () => {
+test("seçenek bu adımda yalnız ana şube için: Tümü ya da ana şube; başka şubede tek cümle", () => {
   assert.equal(siteScopeAllowed("hepsi", "tuzla"), true);
   assert.equal(siteScopeAllowed("tuzla", "tuzla"), true);
   assert.equal(siteScopeAllowed("marina", "tuzla"), false);
   assert.equal(siteScopeAllowed("online", "tuzla"), false);
   assert.equal(siteScopeAllowed("hepsi", null), false);
-  assert.equal(otherBranchMessage("Ana Köşk"), "Site ve uygulama yalnız Ana Köşk şubesinindir; bu ürün yalnız panelde açılır.");
+  assert.equal(otherBranchMessage("Ana Köşk"), "Bu seçenek şimdilik yalnız Ana Köşk için. Bu şubenin ürününü kasadan ya da telefondan (AsilPOS Uzaktan) ekleyin.");
+  assert.equal(siteCreateKasaNote("Ana Köşk"), "AsilPOS kasaları menüyü siteden aldığı için ürün Ana Köşk kasasına da gelir.");
   assert.equal(siteCreateLabel("Ana Köşk"), "Sitede de satılsın (Ana Köşk: web ve uygulama)");
 });
 
@@ -161,12 +163,12 @@ test("başarı bildirimi yansıma süresini söyler, kesin süre vermez; sitenin
   const n = createdNotice("Fıstıklı Latte", { onMenu: true, recovered: false, homeName: "Ana Köşk" });
   assert.match(n.title, /^Fıstıklı Latte sitede de açıldı/);
   assert.match(n.description, /^Web ve uygulama \(Ana Köşk\): webde hemen, uygulamada birkaç dakika içinde görünür\./);
-  assert.match(n.description, /AsilPOS kasaları menüyü siteden aldığı için ürün kasalara da gelir, gün açıkken birkaç dakika içinde\./);
+  assert.match(n.description, /AsilPOS kasaları menüyü siteden aldığı için ürün Ana Köşk kasasına da gelir, gün açıkken birkaç dakika içinde\./);
   assert.match(n.description, /sitenin panelini/);
   assert.doesNotMatch(n.description, /\d/);
   const hidden = createdNotice("Fıstıklı Latte", { onMenu: false, recovered: false, homeName: "Ana Köşk" });
   assert.match(hidden.title, /menüde gizli/);
-  assert.match(hidden.description, /AsilPOS kasaları menüyü siteden aldığı için ürün kasalara da gelir\./);
+  assert.match(hidden.description, /AsilPOS kasaları menüyü siteden aldığı için ürün Ana Köşk kasasına da gelir\./);
   assert.match(createdNotice("Fıstıklı Latte", { onMenu: true, recovered: true, homeName: "Ana Köşk" }).title, /ilk denemede/);
   assert.equal(siteAdminHref("https://site.test/", "mnu-0100"), "https://site.test/admin/menu/mnu-0100/duzenle");
 });
@@ -178,7 +180,7 @@ test("pencere: seçenek kapalıyken bugünkü createProduct, açıkken createPro
   assert.match(src, /const \[requestId\] = useState\(\(\) => crypto\.randomUUID\(\)\)/);
   assert.match(src, /title=\{siteCreateLabel\(site\.option\.homeName\)\}/);
   assert.match(src, /otherBranchMessage\(site\.option\.homeName\)/);
-  assert.match(src, /\$\{SITE_CREATE_KASA_NOTE\}/);
+  assert.match(src, /\$\{siteCreateKasaNote\(site\.option\.homeName\)\}/);
   // Eylem yöneticinin ve sunucu yeniden denetler
   const action = readFileSync("src/server/actions/site-menu.ts", "utf8");
   assert.match(action, /export async function createProductOnSite[\s\S]*?await requireAdmin\(\)/);

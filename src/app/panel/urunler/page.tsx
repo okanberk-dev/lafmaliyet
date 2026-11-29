@@ -135,7 +135,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   });
   const siteProblems = rows.filter((r) => r.site?.kind === "broken" || r.site?.kind === "missing").length;
   // Yeni ürün › "Sitede de satılsın": site bağı yoksa hiç yok; site kalem açma ucunu duyurmadıysa tek cümle (B2). Sitede
-  // satış yalnız ana şubenin (sahibin sözü, 29 Kasım): başka şube seçiliyken anahtar yok, yerinde tek cümle
+  // seçeneği bu adımda yalnız ana şube için ürün açar: başka şube seçiliyken anahtar yok, yerinde tek cümle
   const [scope, branchList] = await Promise.all([currentBranchScope(), listBranches()]);
   const siteOption = siteCreateOption({
     configured: site.configured,

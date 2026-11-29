@@ -102,13 +102,13 @@ kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
   varsayılan açık. Site bağı yoksa (sitesi olmayan işletme) hiç görünmez; bağ var ama site eskiyse yerinde tek cümle
   ("sitenin bu sürümü panelden ürün açmayı desteklemiyor"). Saf koşul `src/lib/site-menu/create.ts` ›
   `siteCreateOption`. Anahtar kapalıyken pencere bugünkü gibidir (`createProduct`, yalnız panel ürünü).
-- **Yalnız ana şube** (sahibin sözü, 29 Kasım 2026: _"sitede satılsın sadece tuzla için olacak başka hiçbir şubede
-  olmayacak"_; [planlar/menu-yonetimi.md](planlar/menu-yonetimi.md) K28): site ve uygulama yalnız sitenin ana şubesinin.
-  Seçenek yalnız şube seçimi "Tümü" ya da ana şubeyken görünür; etiketi "Sitede de satılsın (<ana şube>: web ve
-  uygulama)", açıklaması "AsilPOS kasaları menüyü siteden aldığı için ürün kasalara da gelir.". Başka şube seçiliyken
-  anahtar yok, yerinde "Site ve uygulama yalnız <ana şube> şubesinindir; bu ürün yalnız panelde açılır." (ad panelin
-  şube listesinden). Eylem de şube seçimini yeniden denetler, siteye istek gitmez. Marina kasası bugün menüyü siteden
-  alıyor; siteden ayrılması planlı ayrı iştir (`docs/planlar/sube-urunleri.md`).
+- **Bu adımda yalnız ana şube için** (sahibin sözü, 29 Kasım 2026: _"Marina ayrı ürün ekleyeceğim, Tuzla ayrı"_;
+  [planlar/menu-yonetimi.md](planlar/menu-yonetimi.md) K28): seçenek sitenin ana şubesi (`homeBranch`) için ürün açar
+  ve yalnız şube seçimi "Tümü" ya da ana şubeyken görünür; etiketi "Sitede de satılsın (<ana şube>: web ve uygulama)",
+  açıklaması "AsilPOS kasaları menüyü siteden aldığı için ürün <ana şube> kasasına da gelir.". Başka şube seçiliyken
+  anahtar yok, yerinde "Bu seçenek şimdilik yalnız <ana şube> için. Bu şubenin ürününü kasadan ya da telefondan (AsilPOS
+  Uzaktan) ekleyin." (ad panelin şube listesinden). Eylem de şube seçimini yeniden denetler, siteye istek gitmez. Öteki
+  şubenin kendi ürününü panelden açmak sonraki adımdır (`docs/planlar/sube-urunleri.md`).
 - **Alanlar** (anahtar açıkken): sitedeki ad (panelin adı varsayılan), sitenin kategorisi (sitenin listesi), fiyat (M ya
   da tek), isteğe bağlı L fiyatı, KDV ("Menünün varsayılanı" ya da %20, %10, %1), "Menüde hemen görünsün" (varsayılan
   açık). L yazılırsa panelde M ve L iki boy açılır; yazılmazsa tek fiyat paneldeki seçilen boyda. Reçete kopyalama
@@ -135,8 +135,8 @@ kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
   uygulama onu satar), Tekrar dene siteye yeniden yazmadan yalnız panel ürününü açar. Bağlantı
   `/panel/urunler/site?sekme=site` Yalnız sitede sekmesini açar.
 - **Bildirim:** "… sitede de açıldı; şimdi reçetesini girin. Web ve uygulama (<ana şube>): webde hemen, uygulamada
-  birkaç dakika içinde görünür. AsilPOS kasaları menüyü siteden aldığı için ürün kasalara da gelir, gün açıkken birkaç
-  dakika içinde." ve "Sitenin paneli" düğmesi (`{site}/admin/menu/<id>/duzenle`; görsel ve açıklama orada).
+  birkaç dakika içinde görünür. AsilPOS kasaları menüyü siteden aldığı için ürün <ana şube> kasasına da gelir, gün
+  açıkken birkaç dakika içinde." ve "Sitenin paneli" düğmesi (`{site}/admin/menu/<id>/duzenle`; görsel ve açıklama orada).
 - **Okumanın yeni alanları** (`src/lib/site-menu/schema.ts`, isteğe bağlı; bozuksa yok sayılır, liste yine kabul
   edilir): `homeBranch`, `categories: [{key, label}]`, `writes.create`. Her başarılı çekmede `menu_sync`'e yazılır
   (`writesCreate`, `homeBranch`, `siteCategories`); göç yok.

@@ -19,8 +19,8 @@ import {
   createdNotice,
   duplicateMessage,
   otherBranchMessage,
-  SITE_CREATE_KASA_NOTE,
   SITE_CREATE_UNSUPPORTED,
+  siteCreateKasaNote,
   siteCreateLabel,
   SITE_ITEM_NAME_MAX,
   SITE_ONLY_HREF,
@@ -52,7 +52,7 @@ export interface ProductOption {
 /**
  * "Sitede de satılsın" seçeneği (B2; docs/SITE-MENU.md › Sitede de satılsın). Site bağı yoksa verilmez (seçenek hiç
  * görünmez); bağ var ama site kalem açma ucunu duyurmadıysa yerinde tek cümle (`unsupported`); şube seçimi "Tümü" ya da
- * sitenin ana şubesi değilse anahtar yok, yerinde "yalnız ana şubenin" cümlesi (`other-branch`).
+ * sitenin ana şubesi değilse anahtar yok, yerinde "şimdilik yalnız ana şube için" cümlesi (`other-branch`).
  */
 export interface NewProductSite {
   option: Exclude<SiteCreateOption, { kind: "hidden" }>;
@@ -404,7 +404,7 @@ export function NewProductDialog({
         {site?.option.kind === "available" ? (
           <ToggleRow
             title={siteCreateLabel(site.option.homeName)}
-            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${SITE_CREATE_KASA_NOTE}`}
+            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${siteCreateKasaNote(site.option.homeName)}`}
             checked={onSite}
             onChange={(v) => {
               setOnSite(v);

@@ -3,9 +3,9 @@
 // siteye yönlenir. Kalem sitede açılır, panel ürün(ler)i aynı istekte açılıp bağlanır. Sitenin üç yanıtı (201
 // `created:true`, 200 `created:false`, 409 `duplicate_name`) site ile sözleşme notundaki gibi işlenir: sonucu bilinmeyen
 // denemeden (zaman aşımı) sonra gelen 409 "ilk denemede açılmış" sayılır. Zaman aşımında ve 5xx'te panelde hiçbir
-// ürün yazılmaz; sitenin `writes.create` duyurusu yokken, site bağı yokken ve yönetici olmayanda eylem reddeder. Sitede
-// satış yalnız ana şubenin (sitenin `homeBranch`'ı; sahibin sözü, 29 Kasım 2026): şube seçimi Tümü ya da ana şubeyken
-// açılır, başka şube seçiliyken eylem reddeder ve siteye istek gitmez.
+// ürün yazılmaz; sitenin `writes.create` duyurusu yokken, site bağı yokken ve yönetici olmayanda eylem reddeder. Bu
+// adımda seçenek yalnız ana şube (sitenin `homeBranch`'ı) için ürün açar: şube seçimi Tümü ya da ana şubeyken açılır,
+// başka şube seçiliyken eylem reddeder ve siteye istek gitmez.
 //
 // SITE_EKLE_TEST_DATABASE_URL (yoksa FIFO_TEST_DATABASE_URL) verilmezse atlanır. Bir Postgres sunucusunun adresi
 // (veritabanı oluşturabilen kullanıcı): test kendi geçici veritabanını açar, migration'ları uygular, sonunda siler.
@@ -371,11 +371,11 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
     assert.equal(posts.length, 0);
   });
 
-  test("sitede satış yalnız ana şubenin: başka şube seçiliyken reddeder, istek gitmez; ana şubede ve Tümü'de açılır", async () => {
+  test("yalnız ana şube için: başka şube seçiliyken reddeder, istek gitmez; ana şubede ve Tümü'de açılır", async () => {
     const before = await productCount();
     const other = await withBranchScope("marina", () => actions.createProductOnSite(input({ name: "Yan Şube Latte", siteName: "Yan Şube Latte" })));
     assert.equal(other.ok, false, JSON.stringify(other));
-    assert.equal(other.ok ? "" : other.error, "Site ve uygulama yalnız Ana Köşk şubesinindir; bu ürün yalnız panelde açılır.");
+    assert.equal(other.ok ? "" : other.error, "Bu seçenek şimdilik yalnız Ana Köşk için. Bu şubenin ürününü kasadan ya da telefondan (AsilPOS Uzaktan) ekleyin.");
     assert.equal(posts.length, 0);
     assert.equal(await productCount(), before);
     // Başka şubede bugünkü Yeni ürün (yalnız panel) çalışır

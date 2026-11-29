@@ -20,9 +20,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `requestId` pencere açıkken sabit), aynı istekte panel ürün(ler)i açılıp bağlanır; uygulamaya, webe ve kasalara
   kendiliğinden gider. Sitenin 201, 200 `created:false` ve 409 `duplicate_name` yanıtları site ile sözleşme notundaki gibi;
   zaman aşımı ve 5xx'te panelde hiçbir şey yazılmaz. Site bağı yoksa seçenek hiç görünmez, eski sitede tek cümle.
-  Sitede satış yalnız ana şubenin (sahibin sözü, 29 Kasım: "sitede satılsın sadece tuzla için"): seçenek yalnız Tümü ya
-  da ana şube seçiliyken, etiketi "Sitede de satılsın (<ana şube>: web ve uygulama)"; başka şubede yerinde tek cümle,
-  eylem de reddeder. Marina kasası bugün menüyü siteden alıyor; siteden ayrılması planlı ayrı iştir.
+  Bu adımda yalnız ana şube için ürün açar (sahibin sözü, 29 Kasım: "Marina ayrı ürün ekleyeceğim, Tuzla ayrı"):
+  seçenek yalnız Tümü ya da ana şube seçiliyken, etiketi "Sitede de satılsın (<ana şube>: web ve uygulama)"; başka
+  şubede yerinde tek cümle ("şimdilik yalnız <ana şube> için"; ürün kasadan ya da Uzaktan'dan), eylem de reddeder.
+  Öteki şubenin ürününü panelden açmak sonraki adım (`docs/planlar/sube-urunleri.md`).
   Kapalıyken bugünkü Yeni ürün aynen. Göç yok. Sitedeki uç (B1) ayrı PR'da (laffogato); bu PR ondan sonra birleşir.
 
 - **Ay sonu tahmini: kart** (bu PR, 29 Kasım; L3 adım 2, PR-2,
