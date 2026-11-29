@@ -546,6 +546,39 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     assert.equal((await stateOf("marina"))?.reportedAt, null);
   });
 
+  test("bağlantı özeti (`surum`) platform bölümünden bağımsız: canlı kasaların özeti değişmez", async () => {
+    // Canlıdaki iki kasanın bağlantı özeti (29 Kasım 2026: 50a31bc12c8a6efc) yalnız ortamdaki Uzaktan ve site değerlerinden
+    // hesaplanır. Uydurma değerlerle: platform bölümü, işaret ve kasanın raporu bu özete hiçbir durumda girmez
+    const { dagitilanBaglantilar } = await import("../src/lib/asilpos/baglanti-dagitim");
+    const env = { ASILPOS_CLOUD_URL: "https://uzaktan.ornek.invalid", ASILPOS_CLOUD_SECRET: "c".repeat(40), ASILPOS_SITE_URL: "https://site.ornek.invalid", ASILPOS_SITE_SECRET: "s".repeat(40) };
+    const saved = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, env);
+    try {
+      const beklenen = dagitilanBaglantilar(env, { site: true });
+      assert.equal(beklenen.surum.length, 16);
+      const once = await ask(KEY_M, "marina");
+      assert.ok(!("platform" in once.body));
+      assert.deepEqual([once.body.surum, once.body.baglanti], [beklenen.surum, beklenen.baglanti], "Marina'nın yanıtı ortamdaki değerlerin özeti");
+      await save("marina", "trendyol", TRENDYOL_M);
+      await save("marina", "yemeksepeti", { YEMEKSEPETI_PASSWORD: YS_PASSWORD });
+      const ile = await ask(KEY_M, "marina");
+      const psurum = ile.body.platform!.surum;
+      await ask(KEY_M, "marina", { uygulanan: beklenen.surum, psurum, pdurum: "trendyol:canli:ok" });
+      await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
+      const kapali = await ask(KEY_M, "marina", { uygulanan: beklenen.surum, psurum });
+      for (const r of [ile, kapali]) {
+        assert.deepEqual([r.body.ok, r.body.surum, r.body.baglanti], [true, beklenen.surum, beklenen.baglanti], "özet ve bağlantı değerleri aynı");
+        for (const k of Object.keys(r.body.platform!.anahtarlar)) assert.ok(!(k in (r.body.baglanti as Record<string, string>)), "platform değerleri bağlantı bölümüne girmez");
+      }
+      assert.equal(kapali.body.platform?.surum, psurum, "işaret platform özetine de girmez");
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+
   test("kartın görünümü: işaretin anahtarı, platform başına kasanın raporu; sayfada değer ve özet yok", async () => {
     const { PaketServisCard } = await import("../src/app/panel/subeler/[id]/paket-servis-card");
     const html = async () => renderToStaticMarkup(createElement(PaketServisCard, { view: await ps.paketServisGorunumu("marina", db) })).replace(/&#x27;/g, "'");
