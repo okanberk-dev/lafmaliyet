@@ -1,4 +1,4 @@
-# Kalanlar ve devam (29 Kasım 2026, 14:30)
+# Kalanlar ve devam (29 Kasım 2026, 14:45)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım limiti %98'e varmadan) bu dosyayı güncel duruma getirir: biten iş "Şu anki durum"a geçer, PR numarası
@@ -104,23 +104,23 @@ Türkçe yaz: ne değişti, ne yapmam gerekiyor.
   kendi sunucusuna taşınabilir. Vercel'e özgü bir özellik eklenirken taşınabilir karşılığı düşünülür; ortam değişkenleri
   ve zamanlanmış işler belgelenir; şube, kasa ve sahip kavramları tek işletmeye gömülmez.
 
-## 3. Şu anki durum (29 Kasım 14:00)
+## 3. Şu anki durum (29 Kasım 14:45)
 
-**Son durum (14:30; önce buna bak):** sahip ana işi onayladı ("tek kayıt panelde, iki ekran, kasa panelden alır"; plan
-`docs/planlar/sube-urunleri.md` §8). Açık işler ve dalları:
-- **Panel #210** (dal `var-olan-urunu-sitede-ac`): ürün kartında "Sitede aç ve bağla" ve ilk açılışta seçeneğin
-  görünmemesi düzeltmesi. Fark okundu (baş `5c19163a`); CI yeşilse birleşmiş olmalı, değilse birleştir ve sahibe "Java
-  ürününü ürün kartından laffogato.net'e açabilirsiniz" de.
-- **Panel #209** (dal `paket-servis-baglantilari`, göç 0102) ve **kasa dalı `platform-anahtari-panelden`** (yarım, ara
-  kayıt; PR yok): paket servis anahtarları panelden. Önce kasa payını bitir (testler, belgeler, PR), sonra ikisini
-  incele ve sırayla birleştir (panel, kasa). #209 tek başına birleşmez: ekran "kasa alır" der ama kasa payı yoktur.
-- **Panel dalı `yeni-sube-sitesiz`** (ajan 14:25'te başladı; göçü de 0102: ikinci birleşen yeniden üretir): yeni şube
-  site bağı, uygulama siparişi ve masa çağrısı olmadan doğar; `tuzla` ve `marina` için davranış aynı kalmalı. PR'ı
-  açıksa incele ve birleştir.
+**Son durum (14:45; önce buna bak):** sahip ana işi onayladı ("tek kayıt panelde, iki ekran, kasa panelden alır"; plan
+`docs/planlar/sube-urunleri.md` §8). Sahibin bütün istekleri ve karşılıkları §6'daki çizelgede. Açık işler ve dalları:
+- **Panel #210 birleşti ve yayında** (14:27): ürün kartı › Site menüsü › "Sitede aç ve bağla" ve ilk açılışta seçeneğin
+  görünmemesi düzeltmesi. Gerçek ürünle denenmedi: sahip "Java" ürününü kartından laffogato.net'e açacak; sonucu sor.
+- **Panel #212** (dal `yeni-sube-sitesiz`, baş `dac1c81d`; göç `0102_yeni_sube_sitesiz`): yeni şube site bağı, uygulama
+  siparişi ve masa çağrısı olmadan doğar; `tuzla` ve `marina` için yanıt aynı (testle sabit). Fark okundu, göç canlı veri
+  kopyasında prova edildi. CI yeşilse birleşmiş olmalı; değilse birleştir (`panel-birlestir.sh`), yayını yokla.
+- **Paket servis anahtarları panelden (§4 madde 1):** panel #209 (dal `paket-servis-baglantilari`; CI yeşil ama main ile
+  çakışıyor ve göçü de 0102: #212'den sonra main alınır, göç 0103 olarak yeniden üretilir) ve kasa dalı
+  `platform-anahtari-panelden` (yarım, ara kayıt `671d115`; PR yok). Sahibin ek isteği (14:30): **anahtar girilir
+  girilmez platform kendiliğinden etkinleşsin.** #209 tek başına birleşmez (ekran "kasa alır" der, kasa payı yoktur).
 - Kasalar #207–#211'i bu gece kurar; lafpos.laffogato.net'te kasa ürününün "Düzenle" düğmesi kasa güncellenince açılır
-  (sahip sordu; hata değil).
-- Sahip Trendyol Go Yemek anahtarlarını ekran görüntüsüyle gönderdi: hiçbir yere yazılmadı, yazılmaz; #209 ve kasa payı
-  birleşince sahip panele kendisi girer.
+  (sahip sordu; hata değil: kasa işlemi `turler`'de duyurunca düğme açılır).
+- Sahip Trendyol Go Yemek anahtarlarını ekran görüntüsüyle gönderdi: hiçbir yere yazılmadı, yazılmaz; ekran birleşince
+  sahip panele kendisi girer.
 
 **Tasarım ve planlar:** `docs/planlar/sube-urunleri.md` (şubeler, site ve uygulama: sahibin onayladığı düzen; eksikler
 E1–E11 ve sıra), `docs/planlar/menu-yonetimi.md` (menü ve fiyat her yerden; §12 adımlar), `docs/planlar/ay-sonu-tahmini.md`
@@ -150,7 +150,7 @@ sabah açılışta) kurar.
 | Yeni ürün | Var: Yeni ürün › "Sitede de satılsın" (şube seçimi Tümü ya da Tuzla); siteye, uygulamaya ve Tuzla kasasına gider | Yok (kasadan ya da telefondan eklenir); §4 Ş-E3, Ş-E4 | Yok; §4 Ş-E8 |
 | Fiyat | Var (siteye bağlı ürün): kasaya yaklaşık bir dakikada | Var: Fiyatlar › Şube fiyatı | Yok |
 | Tükendi / Satışa aç | Var (Siparişler › Tükenenler) | Kasadan ve telefondan | Kasadan ve telefondan |
-| Var olan (siteye bağlı olmayan) panel ürününü sitede açmak | **Yok**: §4 T1 (ilk iş) | Yok | Yok |
+| Var olan (siteye bağlı olmayan) panel ürününü sitede açmak | Var: ürün kartı › Site menüsü › "Sitede aç ve bağla" (#210) | Yok | Yok |
 | Sitedeki ad ve kategori | Yok: §4 M-E1 | Yok | Yok |
 | Menüden kaldır | Yok: §4 M-C1, M-C2 | Yok | Yok |
 
@@ -181,7 +181,7 @@ sabah açılışta) kurar.
 **Limit:** önceki hesapta haftalık limit 29 Kas 14:00'te yaklaşık %91; 2 Aralık 05:00'te yenilenir. Uygulama ajanı
 pahalıdır: küçük işi ana oturum yapar, ajan PR açıp durur, birleştirmeyi ana oturum yapar.
 
-## 4. Görev listesi (29 Kasım 14:00; sıralı)
+## 4. Görev listesi (29 Kasım 14:45; sıralı)
 
 Kurallar: her görev ayrı dal ve ayrı PR; ajan PR'ı hazırlar ve CI yeşilde durur, BİRLEŞTİRMEZ; fark okunmadan birleştirme
 yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:00 arası birleşmez. Kimlikler: `Ş-…`
@@ -189,14 +189,7 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
 
 ### Sıra 1: hemen (küçük ya da tarihli)
 
-1. **T1 Var olan panel ürününü sitede aç ve bağla** (panel, küçük; 29 Kas 13:45'te ajan başlatıldı: dal
-   `var-olan-urunu-sitede-ac`; PR'ı açıksa incele ve birleştir, yarımsa daldan sürdür; ilk kullanım hatasının düzeltmesi
-   de bu PR'da). Sahibin 29 Kasım'da panelde açtığı ürün yalnız
-   panelde kaldı; "Sitede de satılsın" yalnız yeni üründe var. Ürün kartının Site menüsü kartına (bağlı değilken, şube
-   seçimi Tümü ya da ana şube, site `writes.create` duyurmuşken) "Sitede aç ve bağla": sitedeki ad, sitenin
-   kategorisi, fiyat(lar) panelin fiyatından, KDV, "Menüde hemen görünsün"; `createOnSite` (src/server/site-menu/create.ts)
-   ve var olan `linkProducts` ile. Aynı hata ve yeniden deneme kuralları.
-2. **P1 Paket servis bağlantıları panelden girilir** (sahip, 29 Kas 13:35: "Yemeksepeti, Uber ve Migros gibi API key,
+1. **P1 Paket servis bağlantıları panelden girilir ve girilince kendiliğinden etkinleşir** (sahip, 29 Kas 13:35: "Yemeksepeti, Uber ve Migros gibi API key,
    client secret vs. yazabileceklerimizi ladmin üzerinden yazalım, bağlantı kursun, otomatik yansısın"). Bugün: kasada
    Yemeksepeti, Trendyol (sahibin "Uber" dediği büyük olasılıkla Trendyol Go) ve Getir sürücüleri var
    (kasa deposu `server/delivery/`), Migros'un kimliği listede ama sürücüsü yok; anahtarlar Vercel'de AsilPOS Uzaktan
@@ -210,16 +203,22 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
    panel `paket-servis-baglantilari`, kasa `platform-anahtari-panelden` (29 Kas 13:45'te ajan başlatıldı; PR'ları
    açıksa incele, yarımsa daldan sürdür). **P2** Migros Yemek ve Uber Eats sürücüleri ayrı iş (API erişimi sahibin
    başvurusu).
-3. **O2 Sitenin e-Arşiv'i Paraşüt OAuth'a geçmeli; son tarih 10 Aralık** (eski şifreli giriş o gün duruyor). Bağlantı
+   **Kendiliğinden etkinleşme (sahip, 29 Kas 14:30: "API'sini girer girmez aktifleştir"):** anahtarlar kasaya ulaşınca
+   kasa platformla bağlantıyı sınar; sınama geçerse platformun modu kendiliğinden canlıya geçer ve yeni sipariş zili
+   çalışır; geçmezse kapalı kalır, nedeni kasanın platform ekranında ve panelde (kasanın bağlantı raporuyla) görünür.
+   Bugünkü kural ("modu açmak sahibin kararı", kasa `server/sync/platform-anahtar.ts`) bu istekle değişir; panelde
+   şube başına "kendiliğinden aç" işareti varsayılan açık olabilir, kapatmak kasada ve panelde mümkün kalmalı. Sıra:
+   #212 girdikten sonra #209'a main alınır, göçü yeniden üretilir; kasa dalı bitirilir (etkinleşme, testler, belgeler,
+   PR); ikisi incelenir ve panel, sonra kasa birleşir; sahip anahtarları panele girer.
+2. **O2 Sitenin e-Arşiv'i Paraşüt OAuth'a geçmeli; son tarih 10 Aralık** (eski şifreli giriş o gün duruyor). Bağlantı
    şube başına. Taslak `docs/planlar/site-earsiv-oauth.md`. 5 Aralık'a kadar başlanmadıysa sahibe hatırlat.
-4. **İlk gerçek ürün denemesinin doğrulanması:** sahip panelden ilk ürünü ekleyince sitede kalemin açıldığı, panele
+3. **İlk gerçek ürün denemesinin doğrulanması** ("Sitede de satılsın" ve "Sitede aç ve bağla"): sahip panelden ilk ürünü ekleyince sitede kalemin açıldığı, panele
    ping'in geldiği, Tuzla kasasında (güncellemeden sonra) bir iki dakikada göründüğü ve Marina'da görünmediği sorulur;
    sorun varsa sitenin ve panelin günlüklerinden bakılır.
-5. **Ş-E6 Garson çağırma kapatılır:** sitede tek anahtar (sitenin paneli › Mobil › Ayarlar › "Masadan garson çağırma
+4. **Ş-E6 Garson çağırma kapatılır:** sitede tek anahtar (sitenin paneli › Mobil › Ayarlar › "Masadan garson çağırma
    açık"; sahip tek dokunuşla kapatabilir, oturum kapatamaz); panelde iki şubenin "Garson çağır" özelliği; kasada çağrı
    zili görünmesin.
-6. **Ş-E1 Kurulum site bağını yalnız `tuzla` ve `marina`'ya verir** (panel, küçük; `src/lib/asilpos/kurulum.ts` ›
-   `kurulumBaglantilari` bugün her kasaya veriyor; bağlantı yanıtı da; arayüzde anahtar yok).
+5. **Ş-E1 Yeni şube site ve uygulama olmadan doğar:** panel #212 (yukarıda "Son durum"); birleşince bu madde biter.
 
 ### Sıra 2: şubenin menüsü ve müşteri yüzü (`docs/planlar/sube-urunleri.md`)
 
@@ -288,9 +287,13 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
 26. **S2 Yeni şube kurulumu konsoldan, yazılıma dokunmadan** (sihirbaz, "saha satış" rolü, saha rehberi). **G1** hız
     ölçümü ve en yavaş üç yer. **G2** güvenlik turu (paylaşılan kasa anahtarı, şube başına bulut anahtarı, iki adımlı
     doğrulama, herkese açık depolar). **B1** bağlantısız kısımların envanteri. **O3** asil-platform (`okanberk-dev/posyazilim`).
+    **D0** belgeler: her PR kendi belgesini günceller; bu dosya, YAPILACAKLAR.md, kasada `docs/KALANLAR.md`.
 
 ## 5. Sahibin yapacakları (son raporda da hatırlat)
 
+- **"Java" ürünü (ve önceden eklenmiş ürünler):** panelde şube seçimi Tümü ya da Tuzla iken ürünün kartı › Site menüsü ›
+  "Sitede aç ve bağla". Düğme çıkmazsa yerinde yazan cümleyi iletmek.
+- **Paket servis anahtarları:** ekran birleşince (§4 madde 1) panelde şube ayarlarından girmek; o güne dek bugünkü yerinde.
 - **Panelden ürün ekleme:** panelde Ürünler sayfasını bir kez açıp (ya da Site menüsü › "Siteyle eşitle") şube seçimini
   Tümü ya da Tuzla yapın; Yeni ürün'de "Sitede de satılsın" görünür. İlk ürünü ekleyince sonucu yazın (sitede, kasada).
 - **Garson çağırma:** laffogato.net/admin › Mobil › Ayarlar › "Masadan garson çağırma açık" anahtarını kapatmak.
@@ -304,3 +307,46 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
 - Migros Yemek ve eklenecek öteki platformlar için API başvurusu.
 - GitHub'da depoları gizli yapmak ve main için koruma kuralları; asıl yönetici hesabında iki adımlı doğrulama;
   `ANTHROPIC_API_KEY` depo sırrını yenilemek; panelde kullanılmayan `PARASUT_USERNAME/PASSWORD` (sitedekiler SİLİNMEZ).
+
+## 6. Sahibin istekleri ve karşılıkları (27–29 Kasım; hiçbiri kaybolmasın)
+
+Durum: BİTTİ (main'de), SÜRÜYOR (PR ya da dal açık), SIRADA (§4'teki madde). Yeni istek gelince buraya satır eklenir.
+
+| # | İstek (sahibin sözünün özü) | Durum | Nerede |
+| --- | --- | --- | --- |
+| 1 | Tuzla kasası siteyle eşitlenmiyor (403) | BİTTİ | Sitenin kasa şubeleri ayarı `marina,tuzla` |
+| 2 | Seçili menü satırı üstüne gelince kayboluyor | BİTTİ | kasa #206 |
+| 3 | Yemek kartları telefondan alınıyor; sonradan POS'a kolay geçiş | BİTTİ; kalanları SIRADA | kasa #210; §4 Y1 |
+| 4 | Gün sonunda "açık adisyon var": hepsini kapat, emin misin | BİTTİ | kasa #207 |
+| 5 | Gün sonu penceresinden harcama ve teslim | BİTTİ | kasa #204 |
+| 6 | lafpos.laffogato.net açılış ekranı estetik olsun | BİTTİ | kasa #205 |
+| 7 | lafpos.laffogato.net'te şube seçimi ve "Tümü" | BİTTİ; kalanları SIRADA | kasa #209; §4 U2 |
+| 8 | Telefondan (lafpos.laffogato.net) ürün ekle, çıkar, fiyat; kasayla hemen eşitlensin | Kasa ürünü BİTTİ; gerisi SIRADA | kasa #208; §4 madde 6 (plan §8 adım 5) |
+| 9 | Panelden (ladmin) ürün ve fiyat ekle, çıkar; kasada anlık ya da yenile ile | Ekleme ve fiyat BİTTİ (Tuzla); gerisi SIRADA | site #304, #305; panel #204, #210; kasa #211; §4 madde 6, M-C1, M-C2, M-E1, M-A4 |
+| 10 | "lafmaliyet" yazan yerler "Asil yönetim paneli" olsun | SIRADA | §4 M-A2, M-A3 |
+| 11 | Patron geçmiş (deneme) günü silebilsin, kayıtlarda görünsün | SIRADA | §4 K8 |
+| 12 | Uyarı sesleri yalnız bilgisayarın hoparlöründen | SIRADA | §4 W1 |
+| 13 | Windows duvar kâğıdı değişmiyor | Sahipte (modu açacak); gerekirse SIRADA | §4 W2, §5 |
+| 14 | Fiş yazısı daha kalın ve güzel | SIRADA | §4 F1 |
+| 15 | Tuzla Köşk 29 Kasım'da gerçek kullanıma geçsin, deneme verisi silinsin | BİTTİ (sahip "Denemeyi bitir"i yaptı); konsol geçişi sahipte | §5 |
+| 16 | Paket servis anahtarları uzaktan girilsin; ladmin'den girilsin, kasaya kendiliğinden gitsin, girilince etkinleşsin | SÜRÜYOR | panel #209, kasa dalı `platform-anahtari-panelden`; §4 madde 1 |
+| 17 | Migros Yemek ve yaygın bir iki platform daha | SIRADA | §4 P2 |
+| 18 | Paket servis siparişinde sesli uyarı | BİTTİ (kasada var) | kasa `src/components/PlatformInbox.tsx` |
+| 19 | Sistem hızlı ve güvenli olsun; yavaşsa hızlandır | SIRADA | §4 G1, G2 |
+| 20 | Bağlantılı olmayan kısımları hallet | Plan BİTTİ; uygulama SIRADA | `docs/planlar/sube-urunleri.md` §2, §3; §4 B1 |
+| 21 | Yeni şube kurulumu yazılıma dokunmadan, saha satış elemanı yapabilsin | SIRADA | §4 S2 |
+| 22 | Satılan şubelerde site ve uygulama yok; yeni şubede kendiliğinden kapalı, asla açılmaz | SÜRÜYOR | panel #212; §4 Ş-E1 |
+| 23 | Güncellemeler Yönetim konsolundan gönderilsin; konsolun tasarımı AsilPOS'la birebir | SIRADA | §4 O1a, O1b |
+| 24 | Ay sonu kâr tahmini ve başabaş | Motor ve kart BİTTİ; hedef kâr ve uyarılar SIRADA | panel #198, #200; §4 L3 |
+| 25 | Mutabakat bölümü kalksın; ModPOS kalıntıları görünmesin | BİTTİ | panel #193, #197 |
+| 26 | Marina ayrı ürün, Tuzla ayrı ürün; müşteri bulunduğu şubenin menüsünü ve fiyatını görsün (konum ve şube seçimi, uygulamada ve sitede); masa QR siparişi Marina'ya da | SIRADA | §4 Ş-E3, Ş-E4, Ş-E5, Ş-E7; plan §1 |
+| 27 | Garson çağırma iki şubede kapansın | Sahipte (tek anahtar); panel payı SIRADA | §5; §4 Ş-E6 |
+| 28 | Telefondan eklenen ürüne fotoğraf | SIRADA | §4 Ş-E10 |
+| 29 | Telefondan ve kasadan eklenen ürün ladmin'de de görünsün; Tuzla'da site ve uygulamaya, Marina'da uygulama ve QR'a, satılan şubede yalnız ladmin'e | SIRADA | §4 Ş-E11; plan §8 adım 5, 6 |
+| 30 | Kasa menüyü her zaman ladmin'den alsın (tek kayıt, iki ekran; onaylandı) | SIRADA (ana iş) | §4 madde 6; plan §8 |
+| 31 | laffogato.net'in web menüsü olduğu gibi kalabilir; mobil uygulamanın menüsü ladmin'de güncellenince kendiliğinden güncellensin | Fiyat ve yeni ürün BİTTİ; ad, kaldırma, şube SIRADA | plan §8 (P9); §4 M-E1, M-C1, M-C2 |
+| 32 | ladmin'de önceden eklenmiş ürün ("Java") kasada görünmüyor | BİTTİ (düğme); sahibin denemesi bekleniyor | panel #210; §5 |
+| 33 | lafpos.laffogato.net'te "Düzenle" düğmesi kapalı | Kasa güncellenince açılır (hata değil) | "Son durum" |
+| 34 | Sitenin e-Arşiv'i (10 Aralık) | SIRADA (tarihli) | §4 O2 |
+| 35 | Başka oturumda ve hesapta devam için altyapı ve başlangıç metni | BİTTİ | §0 |
+| 36 | Sahibe yazarken adlar açık yazılsın (laffogato.net, lafpos.laffogato.net, ladmin, AsilPOS) | Kural | §3 Kararlar |
