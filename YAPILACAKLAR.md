@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **PR incelemesi geçersiz anahtarla kırmızı olmaz** (dal inceleme-anahtar-uyarisi, 29 Kasım): "Claude ile PR incelemesi"
+  `ANTHROPIC_API_KEY` sırrı geçersiz olduğu için her PR'da 0,6 saniyede düşüyordu (hiç çalışmadı). İnceleme adımı artık
+  öneridir (`continue-on-error`): düşerse iş yeşil biter, PR'ın denetimlerinde ve işin özetinde "İnceleme çalışmadı"
+  uyarısı görünür. Sırrı yenilemek sahipte (docs/planlar/DEVAM.md § 0 madde 3).
 - **Yeni şube site ve uygulama olmadan doğar** (dal yeni-sube-sitesiz, 29 Kasım; [docs/planlar/sube-urunleri.md](docs/planlar/sube-urunleri.md)
   E1, P2): sahibin sözü "Başka şubelerde lafmobil uygulaması ve e-ticaret sitesi olmayacak". Şubeye yeni özellik `site`
   (ekranda yok, formdan değiştirilemez; göç 0102 yalnız Tuzla ve Marina'ya ekler). Kurulum kodu, kasa açılışı ve
