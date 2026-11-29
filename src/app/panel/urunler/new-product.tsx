@@ -9,11 +9,29 @@ import { tryAction } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { fold, useQueryState } from "@/components/ui/filters";
-import { Field, Input, NumberInput, Select } from "@/components/ui/form";
+import { Checkbox, Field, Input, NumberInput, Select } from "@/components/ui/form";
+import { Notice, NoticeLink } from "@/components/ui/notice";
+import { ToggleRow } from "@/components/ui/toggle-row";
 import { parseNumberTR } from "@/lib/calc/expr";
 import type { Size } from "@/lib/calc/types";
 import { SIZE_LABELS, SIZES } from "@/lib/constants";
+import {
+  createdNotice,
+  duplicateMessage,
+  otherBranchMessage,
+  SITE_CREATE_UNSUPPORTED,
+  siteCreateKasaNote,
+  siteCreateLabel,
+  SITE_ITEM_NAME_MAX,
+  SITE_ONLY_HREF,
+  SITE_TAX_CHOICES,
+  siteNameTaken,
+  validSitePrice,
+  type SiteCreateOption,
+} from "@/lib/site-menu/create";
+import { toMinor } from "@/lib/site-menu/slot";
 import { createProduct } from "@/server/actions/products";
+import { createProductOnSite } from "@/server/actions/site-menu";
 
 import { categoryFireDefault, copiedSummary, firePct, newProductFireHint, productHref } from "./logic";
 import { priceText } from "./price-text";
@@ -32,10 +50,21 @@ export interface ProductOption {
 }
 
 /**
+ * "Sitede de satılsın" seçeneği (B2; docs/SITE-MENU.md › Sitede de satılsın). Site bağı yoksa verilmez (seçenek hiç
+ * görünmez); bağ var ama site kalem açma ucunu duyurmadıysa yerinde tek cümle (`unsupported`); şube seçimi "Tümü" ya da
+ * sitenin ana şubesi değilse anahtar yok, yerinde "şimdilik yalnız ana şube için" cümlesi (`other-branch`).
+ */
+export interface NewProductSite {
+  option: Exclude<SiteCreateOption, { kind: "hidden" }>;
+  /** Sitenin son listesindeki kalemler: aynı adlı kalem istek gitmeden uyarılır */
+  items: { id: string; name: string }[];
+}
+
+/**
  * Sayfa başlığındaki "Yeni ürün" düğmesi; kategori süzgeci açıksa o kategori seçili gelir. `/panel/urunler?yeni=1`
  * pencereyi açık getirir (Reçete defterinin "Yeni ürün"ü; denetim E-48); kapanınca adres temizlenir.
  */
-export function NewProductButton({ categories, products }: { categories: { id: number; name: string }[]; products: ProductOption[] }) {
+export function NewProductButton({ categories, products, site = null }: { categories: { id: number; name: string }[]; products: ProductOption[]; site?: NewProductSite | null }) {
   const [open, setOpen] = useState(false);
   const [yeni, setYeni] = useQueryState<string>("yeni", "");
   const [kategori] = useQueryState<string>("kategori", "");
@@ -50,14 +79,28 @@ export function NewProductButton({ categories, products }: { categories: { id: n
       <Button onClick={() => setOpen(true)}>
         <Plus size={16} /> Yeni ürün
       </Button>
-      {shown ? <NewProductDialog categories={categories} products={products} initialCategory={initialCategory} onClose={close} /> : null}
+      {shown ? <NewProductDialog categories={categories} products={products} initialCategory={initialCategory} site={site} onClose={close} /> : null}
     </>
   );
+}
+
+/** Siteye giden istek sonucu belirsiz kaldı ya da kalem sitede açıldı: pencerede kalan açıklama */
+interface SiteProblem {
+  tone: "bad" | "warn";
+  title: string;
+  message: string;
+  /** Site menüsü › Yalnız sitede bağlantısı gösterilsin */
+  recover: boolean;
 }
 
 /**
  * Yeni ürün penceresi. Her açılışta temiz başlar (açılınca bağlanır). Enter oluşturur, Esc kapatır.
  * Aynı ad + boyda ürün varsa daha göndermeden uyarır; kopyalanan ürünün fiyatı ve kategorisi öneri olarak gelir.
+ *
+ * "Sitede de satılsın" (site bağı kuruluysa ve site kalem açma ucunu duyurduysa; varsayılan açık): ürün laffogato.net
+ * menüsünde de açılır ve bu ürüne bağlanır (createProductOnSite). Fiyat sitenin alanlarında (M ya da tek, isteğe bağlı
+ * L); L yazılırsa panelde M ve L iki boy açılır. İstek kimliği pencere açıkken sabittir: sonucu bilinmeyen denemeden
+ * sonra sitenin alanları kilitlenir, Tekrar dene aynı kalemi ikinci kez açmaz. Kapalıyken bugünkü createProduct.
  */
 export function NewProductDialog({
   categories,
@@ -65,12 +108,14 @@ export function NewProductDialog({
   onClose,
   initialName = "",
   initialCategory,
+  site = null,
 }: {
   categories: { id: number; name: string }[];
   products: ProductOption[];
   onClose: () => void;
   initialName?: string;
   initialCategory?: number;
+  site?: NewProductSite | null;
 }) {
   const router = useRouter();
   const formId = useId();
@@ -85,6 +130,28 @@ export function NewProductDialog({
   // Listede seçili ay yeni ürünün kartına da taşınır
   const [ay] = useQueryState<string>("ay", "");
 
+  // Sitede de satılsın: seçenek varsa varsayılan açık (pencere açıkken şube seçimi değişirse dokunulmadıkça onu izler)
+  const siteCategories = site?.option.kind === "available" ? site.option.categories : null;
+  const [onSiteChoice, setOnSite] = useState<boolean | null>(null);
+  const onSite = onSiteChoice ?? siteCategories !== null;
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [siteName, setSiteName] = useState("");
+  const [siteNameTouched, setSiteNameTouched] = useState(false);
+  const [categoryKey, setCategoryKey] = useState("");
+  const [priceL, setPriceL] = useState("");
+  const [priceLError, setPriceLError] = useState<string | null>(null);
+  const [tax, setTax] = useState<string>("");
+  const [onMenu, setOnMenu] = useState(true);
+  const [siteError, setSiteError] = useState<{ field: "name" | "category"; text: string } | null>(null);
+  // Sonucu bilinmeyen deneme ya da sitede açılıp panelde açılamayan kalem: sitenin alanları değişmez (aynı istek)
+  const [locked, setLocked] = useState(false);
+  const [problem, setProblem] = useState<SiteProblem | null>(null);
+  const siteMode = onSite && siteCategories !== null;
+  const effectiveSiteName = siteNameTouched ? siteName : name;
+  const lParsed = priceL.trim() ? parseNumberTR(priceL) : 0;
+  const twoSizes = siteMode && lParsed !== null && lParsed > 0;
+  const sizes: string[] = twoSizes ? ["M", "L"] : [size];
+
   // Kopyalama listesi kategori sırasıyla gruplanır; kategorisi bilinmeyenler en sona
   const known = new Set(categories.map((c) => c.id));
   const groups = [
@@ -92,7 +159,9 @@ export function NewProductDialog({
     { key: "other", label: "Diğer", items: products.filter((p) => p.categoryId === undefined || !known.has(p.categoryId)) },
   ].filter((g) => g.items.length);
 
-  const duplicate = name.trim() ? products.find((p) => p.size === size && fold(p.name.trim()) === fold(name.trim())) : undefined;
+  const duplicate = name.trim() ? products.find((p) => sizes.includes(p.size) && fold(p.name.trim()) === fold(name.trim())) : undefined;
+  // Sitenin son listesinde aynı adlı kalem: istek gitmez (sonucu bilinmeyen denemeden sonra kalem bu pencerenin olabilir)
+  const siteDuplicate = siteMode && !locked && site ? siteNameTaken(effectiveSiteName, site.items) : null;
   // Kopyasız yeni ürünün zayi oranı: kategorideki en sık oran (sunucu da aynı kuralla yazar)
   const categoryFire = categoryFireDefault(products.filter((p) => p.categoryId === categoryId));
 
@@ -104,9 +173,81 @@ export function NewProductDialog({
     if (!categoryTouched && src.categoryId !== undefined && known.has(src.categoryId)) setCategoryId(src.categoryId);
   }
 
+  async function submitSite() {
+    const p = parseNumberTR(price);
+    if (p === null || !validSitePrice(toMinor(p))) {
+      setPriceError("Geçerli bir fiyat girin (ör. 185 ya da 185,50)");
+      document.getElementById("np-price")?.focus();
+      return;
+    }
+    if (lParsed === null || (lParsed > 0 && !validSitePrice(toMinor(lParsed)))) {
+      setPriceLError("Geçerli bir L fiyatı girin ya da boş bırakın");
+      document.getElementById("np-price-l")?.focus();
+      return;
+    }
+    if (!effectiveSiteName.trim()) {
+      setSiteError({ field: "name", text: "Sitedeki adı yazın" });
+      document.getElementById("np-site-name")?.focus();
+      return;
+    }
+    if (!categoryKey) {
+      setSiteError({ field: "category", text: "Sitenin kategorisini seçin" });
+      document.getElementById("np-site-cat")?.focus();
+      return;
+    }
+    if (duplicate || siteDuplicate) return;
+    setBusy(true);
+    const res = await tryAction(() =>
+      createProductOnSite({
+        requestId,
+        name,
+        categoryId,
+        size,
+        copyFromId: copyFrom ? Number(copyFrom) : null,
+        siteName: effectiveSiteName,
+        categoryKey,
+        priceMinor: toMinor(p),
+        priceMinorL: lParsed > 0 ? toMinor(lParsed) : 0,
+        taxRatePct: tax ? Number(tax) : null,
+        onMenu,
+      }),
+    );
+    setBusy(false);
+    // Atılan eylem (E-51): bildirim çıktı, pencere ve yazılanlar yerinde
+    if (!res) return;
+    if (!res.ok) return void toast.error(res.error);
+    const r = res.data;
+    if (r.status === "created") {
+      const notice = createdNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered, homeName: r.homeName });
+      toast.success(notice.title, {
+        description: copyFrom ? `${notice.description} ${copiedSummary(r.first)}` : notice.description,
+        duration: 12_000,
+        action: { label: "Sitenin paneli", onClick: () => void window.open(r.adminUrl, "_blank", "noopener,noreferrer") },
+      });
+      onClose();
+      router.push(productHref(r.created[0].productId, /^\d{4}-\d{2}$/.test(ay) ? ay : null));
+      return;
+    }
+    toast.error(r.message);
+    if (r.status === "duplicate") {
+      setProblem({ tone: "bad", title: "Sitede aynı adla bir ürün var", message: r.message, recover: true });
+      return;
+    }
+    // Sonucu bilinmeyen ya da sitede açılmış: ad sabitlenir, sitenin alanları kilitlenir, Tekrar dene aynı isteği gönderir
+    setSiteName(effectiveSiteName);
+    setSiteNameTouched(true);
+    setLocked(true);
+    setProblem(
+      r.status === "site-only"
+        ? { tone: "bad", title: "Ürün sitede açıldı, panelde açılamadı", message: r.message, recover: true }
+        : { tone: "warn", title: "Ürün sitede açılmış olabilir", message: r.message, recover: false },
+    );
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
+    if (siteMode) return submitSite();
     const p = parseNumberTR(price);
     if (p === null || p < 0) {
       setPriceError("Geçerli bir fiyat girin (ör. 185 ya da 185,50)");
@@ -130,19 +271,67 @@ export function NewProductDialog({
     router.push(productHref(res.data.id, /^\d{4}-\d{2}$/.test(ay) ? ay : null));
   }
 
+  // Sitede açarken (site en çok 8 sn) pencere kapanmaz: kapanırsa ürün yine açılır ve sayfa karta geçerdi
+  const close = () => {
+    if (!(busy && siteMode)) onClose();
+  };
+  const priceField = (
+    <Field
+      label={siteMode ? "Fiyat: M ya da tek (KDV dahil)" : "Satış fiyatı (KDV dahil)"}
+      htmlFor="np-price"
+      error={priceError}
+      hint={siteMode ? "Sitede ve panelde aynı; virgüllü yazabilirsiniz" : "Menüdeki fiyat; virgüllü yazabilirsiniz"}
+    >
+      <div className="relative">
+        <NumberInput
+          id="np-price"
+          value={price}
+          onChange={(e) => {
+            setPrice(e.target.value);
+            setPriceError(null);
+          }}
+          placeholder="ör. 185"
+          required
+          disabled={siteMode && locked}
+          aria-invalid={priceError ? true : undefined}
+          className="cell-input pr-7"
+        />
+        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-ink-mute">₺</span>
+      </div>
+    </Field>
+  );
+  const sizeField = (
+    <Field label={siteMode ? "Paneldeki boy" : "Boy"} htmlFor="np-size" hint={twoSizes ? "L fiyatı yazıldı: panelde M ve L iki boy açılır" : undefined}>
+      {twoSizes ? (
+        <Select id="np-size" value="ML" disabled>
+          <option value="ML">M ve L — iki boy</option>
+        </Select>
+      ) : (
+        <Select id="np-size" value={size} onChange={(e) => setSize(e.target.value as Size)}>
+          {SIZES.map((s) => (
+            <option key={s} value={s}>
+              {s} — {SIZE_LABELS[s]}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
+  );
+  const submitText = busy ? (siteMode ? "Açılıyor…" : "Oluşturuluyor…") : siteMode ? (locked ? "Tekrar dene" : "Sitede de aç ve reçeteye geç") : "Oluştur ve reçeteye geç";
+
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={close}
       title="Yeni ürün"
       description="Ürünü oluşturduktan sonra reçete kartına malzemeleri eklersiniz."
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={close} disabled={busy && siteMode}>
             Vazgeç
           </Button>
-          <Button type="submit" form={formId} disabled={busy || !!duplicate}>
-            {busy ? "Oluşturuluyor…" : "Oluştur ve reçeteye geç"}
+          <Button type="submit" form={formId} disabled={busy || !!duplicate || !!siteDuplicate}>
+            {submitText}
           </Button>
         </>
       }
@@ -164,34 +353,12 @@ export function NewProductDialog({
             data-autofocus="always"
           />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Boy" htmlFor="np-size">
-            <Select id="np-size" value={size} onChange={(e) => setSize(e.target.value as Size)}>
-              {SIZES.map((s) => (
-                <option key={s} value={s}>
-                  {s} — {SIZE_LABELS[s]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Satış fiyatı (KDV dahil)" htmlFor="np-price" error={priceError} hint="Menüdeki fiyat; virgüllü yazabilirsiniz">
-            <div className="relative">
-              <NumberInput
-                id="np-price"
-                value={price}
-                onChange={(e) => {
-                  setPrice(e.target.value);
-                  setPriceError(null);
-                }}
-                placeholder="ör. 185"
-                required
-                aria-invalid={priceError ? true : undefined}
-                className="cell-input pr-7"
-              />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-ink-mute">₺</span>
-            </div>
-          </Field>
-        </div>
+        {siteMode ? null : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {sizeField}
+            {priceField}
+          </div>
+        )}
         <Field label="Kategori" htmlFor="np-cat" hint={copyFrom ? undefined : newProductFireHint(categoryFire)}>
           <Select
             id="np-cat"
@@ -210,7 +377,11 @@ export function NewProductDialog({
         </Field>
         <Field
           label="Reçeteyi şu üründen kopyala (isteğe bağlı)"
-          hint="Benzer bir ürünün malzemeleri, özel fire oranı ve notu hazır gelir; sonra değiştirirsiniz. Fiyat boşsa o ürünün fiyatı yazılır."
+          hint={
+            twoSizes
+              ? "Seçilen ürünün malzemeleri iki boya da kopyalanır; L'yi kartında ayarlarsınız."
+              : "Benzer bir ürünün malzemeleri, özel fire oranı ve notu hazır gelir; sonra değiştirirsiniz. Fiyat boşsa o ürünün fiyatı yazılır."
+          }
           htmlFor="np-copy"
         >
           <Select id="np-copy" value={copyFrom} onChange={(e) => pickCopy(e.target.value)}>
@@ -227,6 +398,120 @@ export function NewProductDialog({
             ))}
           </Select>
         </Field>
+
+        {site?.option.kind === "unsupported" ? <p className="text-xs leading-5 text-ink-mute">{SITE_CREATE_UNSUPPORTED}</p> : null}
+        {site?.option.kind === "other-branch" ? <p className="text-xs leading-5 text-ink-mute">{otherBranchMessage(site.option.homeName)}</p> : null}
+        {site?.option.kind === "available" ? (
+          <ToggleRow
+            title={siteCreateLabel(site.option.homeName)}
+            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${siteCreateKasaNote(site.option.homeName)}`}
+            checked={onSite}
+            onChange={(v) => {
+              setOnSite(v);
+              setPriceError(null);
+            }}
+            label="Sitede de satılsın"
+            onText="Açık"
+            offText="Kapalı"
+            disabled={busy || locked}
+          />
+        ) : null}
+        {siteMode && siteCategories ? (
+          <fieldset className="space-y-4 rounded-2xl bg-surface p-4 ring-1 ring-line" disabled={busy}>
+            <legend className="sr-only">Sitedeki bilgiler</legend>
+            <Field
+              label="Sitedeki ad"
+              htmlFor="np-site-name"
+              error={
+                siteDuplicate ? (
+                  <>
+                    {duplicateMessage(siteDuplicate.name)} <NoticeLink href={SITE_ONLY_HREF}>Site menüsü</NoticeLink>
+                  </>
+                ) : siteError?.field === "name" ? (
+                  siteError.text
+                ) : undefined
+              }
+              hint={locked ? "İlk istekle aynı kalır (aynı ürün ikinci kez açılmasın)" : "Uygulamada, webde ve kasalarda görünen ad; panelin adı varsayılan"}
+            >
+              <Input
+                id="np-site-name"
+                value={effectiveSiteName}
+                onChange={(e) => {
+                  setSiteName(e.target.value);
+                  setSiteNameTouched(true);
+                  setSiteError(null);
+                  setProblem(null);
+                }}
+                required
+                maxLength={SITE_ITEM_NAME_MAX}
+                disabled={locked}
+                aria-invalid={siteDuplicate || siteError?.field === "name" ? true : undefined}
+              />
+            </Field>
+            <Field label="Sitenin kategorisi" htmlFor="np-site-cat" error={siteError?.field === "category" ? siteError.text : undefined}>
+              <Select
+                id="np-site-cat"
+                value={categoryKey}
+                onChange={(e) => {
+                  setCategoryKey(e.target.value);
+                  setSiteError(null);
+                }}
+                disabled={locked}
+                aria-invalid={siteError?.field === "category" ? true : undefined}
+              >
+                {categoryKey ? null : <option value="">Kategori seçin</option>}
+                {siteCategories.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {priceField}
+              <Field label="L fiyatı (isteğe bağlı)" htmlFor="np-price-l" error={priceLError} hint="Boşsa ürün tek fiyatlı">
+                <div className="relative">
+                  <NumberInput
+                    id="np-price-l"
+                    value={priceL}
+                    onChange={(e) => {
+                      setPriceL(e.target.value);
+                      setPriceLError(null);
+                    }}
+                    placeholder="ör. 205"
+                    disabled={locked}
+                    aria-invalid={priceLError ? true : undefined}
+                    className="cell-input pr-7"
+                  />
+                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-ink-mute">₺</span>
+                </div>
+              </Field>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {sizeField}
+              <Field label="KDV" htmlFor="np-tax">
+                <Select id="np-tax" value={tax} onChange={(e) => setTax(e.target.value)} disabled={locked}>
+                  {SITE_TAX_CHOICES.map((v) => (
+                    <option key={v ?? "varsayilan"} value={v === null ? "" : String(v)}>
+                      {v === null ? "Menünün varsayılanı" : `%${v}`}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <Checkbox label="Menüde hemen görünsün" checked={onMenu} onChange={(e) => setOnMenu(e.target.checked)} disabled={locked} />
+          </fieldset>
+        ) : null}
+        {problem ? (
+          <Notice
+            tone={problem.tone}
+            size="sm"
+            live="assertive"
+            title={problem.title}
+            text={problem.message}
+            action={problem.recover ? <NoticeLink href={SITE_ONLY_HREF}>Site menüsü › Yalnız sitede</NoticeLink> : undefined}
+          />
+        ) : null}
       </form>
     </Dialog>
   );

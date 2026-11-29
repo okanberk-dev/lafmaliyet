@@ -16,7 +16,7 @@ import {
   type UnlinkedRow,
 } from "@/lib/site-menu/plan";
 import { pullFailureMessage, type PushFailure } from "@/lib/site-menu/push";
-import { parseSiteMenuList, SiteMenuFormatError, type SiteBranchPrice, type SiteMenuItem, type SiteMenuList } from "@/lib/site-menu/schema";
+import { parseSiteMenuList, SiteMenuFormatError, type SiteBranchPrice, type SiteCategory, type SiteMenuItem, type SiteMenuList } from "@/lib/site-menu/schema";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { logActivity } from "@/server/actions/log";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
@@ -80,6 +80,15 @@ export interface MenuSyncState {
    * önerir (src/server/prices/branch-write.ts). Eski sitede false: Şube seçimi ve yazımı yok
    */
   writesBranchPrice: boolean;
+  /**
+   * Son başarılı çekmede site kalem açma ucunu duyurdu (`writes.create`): Ürünler › Yeni ürün "Sitede de satılsın"ı
+   * gösterir (src/server/site-menu/create.ts). Eski sitede false: seçenek yok, eylem de reddeder
+   */
+  writesCreate: boolean;
+  /** Uygulamanın ve webin şubesi (sitenin `homeBranch`'i); eski sitede null */
+  homeBranch: string | null;
+  /** Sitenin kategorileri (`categories`), menü sırasıyla: Yeni ürün'ün "Sitenin kategorisi" listesi; eski sitede boş */
+  siteCategories: SiteCategory[];
 }
 
 const EMPTY: MenuSyncState = {
@@ -94,10 +103,24 @@ const EMPTY: MenuSyncState = {
   broken: [],
   unlinked: [],
   itemCount: null,
+  writesCreate: false,
+  homeBranch: null,
+  siteCategories: [],
   writesBranchPrice: false,
   pushed: {},
   writesExpect: false,
 };
+
+/** Listenin yetenek bayrakları ve sitenin kategorileri: her başarılı çekmede (liste uygulanmasa da) yazılır */
+function listFlags(list: SiteMenuList): Pick<MenuSyncState, "writesExpect" | "writesBranchPrice" | "writesCreate" | "homeBranch" | "siteCategories"> {
+  return {
+    writesExpect: list.writesExpect,
+    writesBranchPrice: list.writesBranchPrice,
+    writesCreate: list.writesCreate,
+    homeBranch: list.homeBranch,
+    siteCategories: list.categories,
+  };
+}
 
 export interface SiteItemsSnapshot {
   /** Listenin site saati */
@@ -317,8 +340,7 @@ export async function applySiteList(tx: Tx, list: SiteMenuList, at: Date, tryAt:
       unlinked: [...plan.unlinked.map((u) => ({ ...u, at: iso })), ...cur.unlinked].slice(0, UNLINKED_KEEP),
       itemCount: list.items.length,
       pushed,
-      writesExpect: list.writesExpect,
-      writesBranchPrice: list.writesBranchPrice,
+      ...listFlags(list),
       ...(changed
         ? {
             lastChangedAt: iso,
@@ -394,7 +416,7 @@ export async function syncSiteMenu(trigger: "ping" | "page" | "manual" | "cron")
   const applied = await getDb().transaction((tx) => applySiteList(tx, list, at, tryAt));
   if (!applied) {
     // Arada daha yeni bir liste ya da panel yazımı uygulandı: panel zaten güncel (sitenin yetenek bayrağı yine yazılır)
-    await patchMenuState({ lastPullAt: tryAt, lastOkAt: at.toISOString(), lastError: null, writesExpect: list.writesExpect, writesBranchPrice: list.writesBranchPrice });
+    await patchMenuState({ lastPullAt: tryAt, lastOkAt: at.toISOString(), lastError: null, ...listFlags(list) });
     return { status: "fresh" };
   }
   await logApplied(applied);

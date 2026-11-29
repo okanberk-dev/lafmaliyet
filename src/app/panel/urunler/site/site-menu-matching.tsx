@@ -2,6 +2,7 @@
 
 import { ArrowRight, Globe, Link2, ListChecks, Plug, Plus, RefreshCw, Store, Unlink } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -103,7 +104,9 @@ export function SiteMenuMatching({
   const linked = products.filter((p) => p.link);
   const unlinkedNoSuggestion = products.filter((p) => !p.link && !suggestionOf.has(p.id));
   const problems = linked.filter((p) => snapshotAt && linkStatus(itemById.get(p.link!.siteMenuId), p.link!.slot) !== "ok");
-  const [tab, setTab] = useState<Tab>(suggestions.length ? "oneriler" : "bagli");
+  // ?sekme=site: Yalnız sitede ile açılır (Yeni ürün'ün "sitede açıldı ama panelde açılamadı" kurtarma bağlantısı)
+  const sekme = useSearchParams().get("sekme");
+  const [tab, setTab] = useState<Tab>(sekme === "site" ? "site" : suggestions.length ? "oneriler" : "bagli");
   // Aynı ad ve eski ad önerileri seçili gelir (aktif ürünlerde); benzer adlar elle seçilir. Bağlamak yine düğmeyle
   const [chosen, setChosen] = useState<ReadonlySet<number>>(
     () => new Set(suggestions.filter((s) => s.confidence !== "similar" && productById.get(s.productId)?.active).map((s) => s.productId)),

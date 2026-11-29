@@ -4,12 +4,15 @@ import { z } from "zod";
  * laffogato.net menüsünün panele görünen biçimi (sitedeki karşılığı src/lib/panel/menu-link-core.ts, sözleşme
  * sitenin docs/PANEL-MENU.md'si; panel tarafı docs/SITE-MENU.md). Saf modül: sunucu ve testler paylaşır.
  *
- * Okuma (GET /api/panel/menu): { version: 1, now, items: [...], writes?, branchPrices? }, bütün kalemler, satışta
+ * Okuma (GET /api/panel/menu): { version: 1, now, items: [...], writes?, branchPrices?, homeBranch?, categories? }, bütün kalemler, satışta
  * olmayanlar da. `branchPrices` (23 Kas 2026, sitenin "Şube fiyatı"): bütün şubelerin kendi fiyat satırları, eskiden
  * yeniye; panelin okumasında gelir (taban okumada da), kalemlerin fiyatı tabandır (Tuzla). Bozuksa yok sayılır.
  * `writes` sitenin yazma ucunun yeni isteğe bağlı alanları kabul ettiğinin duyurusudur (`{ expect: true }`;
  * docs/planlar/senkron.md §3.1 › Yetenek bayrağı): panel `expect`'i yalnız son çekmede bunu gördüyse gönderir.
  * Yazma (POST /api/panel/menu) yanıtı: { item } aynı biçimde; 409 `stale` yanıtı da güncel kalemi taşır.
+ * `homeBranch` (uygulamanın ve webin şubesi), `categories` (sitenin kategorileri, menü sırasıyla) ve `writes.create`
+ * (kalem açma ucu POST /api/panel/menu/items var; Ürünler › Yeni ürün › "Sitede de satılsın") isteğe bağlıdır; yoksa
+ * ya da bozuksa yok sayılır, liste yine kabul edilir (docs/planlar/menu-yonetimi.md §6.1).
  *
  * Fiyat ve durum alanları (id, priceMinor, priceMinorL, isActive) katıdır: biri bozuksa liste bütünüyle reddedilir
  * (bozuk satırı atlamak onu "sitede silinmiş" gösterip bağlantıyı kaldırırdı). Ad, kategori, sıra ve zaman gösterim
@@ -101,8 +104,42 @@ const branchPricesSchema = z.array(siteBranchPriceSchema).max(SITE_BRANCH_PRICES
 
 /** Yetenek bayrağı: yoksa ya da bozuksa hiçbir yeni alan duyurulmamış sayılır (eski site) */
 const writesSchema = z
-  .object({ expect: z.boolean().catch(false), branchPrice: z.boolean().catch(false) })
+  .object({ expect: z.boolean().catch(false), branchPrice: z.boolean().catch(false), create: z.boolean().catch(false) })
   .partial()
+  .optional()
+  .catch(undefined);
+
+/** Sitenin bir kategorisi (`MENU_CATEGORY_KEYS`): anahtar yazımda gider, etiket ekranda görünür */
+export interface SiteCategory {
+  key: string;
+  label: string;
+}
+
+/** Sitenin kategori anahtarı (espresso, soguk…): yazımda gönderilen değer */
+export const SITE_CATEGORY_KEY = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+/** Kategori listesi en çok bu kadar (fazlası bozuk sayılır, liste yok sayılır) */
+export const SITE_CATEGORIES_MAX = 100;
+
+const siteCategorySchema = z.object({
+  key: z.string().regex(SITE_CATEGORY_KEY),
+  label: z
+    .string()
+    .transform((v) => v.trim().slice(0, 60))
+    .pipe(z.string().min(1)),
+});
+
+/** Kategoriler: biri bozuksa ya da bir anahtar iki kez geçiyorsa liste bütünüyle yok sayılır (yanlış kategori seçilmesin) */
+const categoriesSchema = z
+  .array(siteCategorySchema)
+  .max(SITE_CATEGORIES_MAX)
+  .refine((list) => new Set(list.map((c) => c.key)).size === list.length)
+  .optional()
+  .catch(undefined);
+
+/** Uygulamanın ve webin şubesi ("tuzla"); bozuksa yok sayılır */
+const homeBranchSchema = z
+  .string()
+  .regex(/^[a-z][a-z0-9-]{1,23}$/)
   .optional()
   .catch(undefined);
 
@@ -112,6 +149,8 @@ const listSchema = z.object({
   items: z.array(siteMenuItemSchema).max(SITE_MENU_MAX_ITEMS),
   writes: writesSchema,
   branchPrices: branchPricesSchema,
+  homeBranch: homeBranchSchema,
+  categories: categoriesSchema,
 });
 
 /** Sitenin yanıtı beklenen biçimde değil: yöneticiye gösterilecek açıklamayla */
@@ -133,6 +172,12 @@ export interface SiteMenuList {
   writesBranchPrice: boolean;
   /** Bütün şubelerin fiyat satırları; site göndermediyse (eski site) ya da bozuksa null */
   branchPrices: SiteBranchPrice[] | null;
+  /** Site kalem açma ucunu duyurdu (`writes.create`; POST /api/panel/menu/items); yoksa false: "Sitede de satılsın" yok */
+  writesCreate: boolean;
+  /** Uygulamanın ve webin şubesi (`homeBranch`); eski sitede ya da bozuksa null */
+  homeBranch: string | null;
+  /** Sitenin kategorileri, menü sırasıyla; eski sitede ya da bozuksa boş */
+  categories: SiteCategory[];
 }
 
 /** Okuma ucunun yanıtı. Tanınmayan sürüm, bozuk fiyat / durum alanı ya da iki kez geçen kimlik: hata */
@@ -156,6 +201,9 @@ export function parseSiteMenuList(json: unknown): SiteMenuList {
     writesExpect: parsed.data.writes?.expect === true,
     writesBranchPrice: parsed.data.writes?.branchPrice === true,
     branchPrices: parsed.data.branchPrices ?? null,
+    writesCreate: parsed.data.writes?.create === true,
+    homeBranch: parsed.data.homeBranch ?? null,
+    categories: parsed.data.categories ?? [],
   };
 }
 

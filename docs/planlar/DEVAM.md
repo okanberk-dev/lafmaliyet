@@ -286,6 +286,26 @@ girdikten sonra).
   açık şubeye verir (bugün her kasaya veriyor), bağlantı yanıtı da; arayüzde anahtarı yok. Sitesiz işletmede menünün
   kaynağı kasa, Uzaktan komutla yönetir; panelden kasaya yazım çok işletmeli panelle.
 
+## 29 Kasım: Yeni ürün sitede de açılır (dal sitede-de-satilsin; B2)
+
+- Sahibin sözü: "ladmin'den ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı olmadan." Tasarım
+  [menu-yonetimi.md](menu-yonetimi.md) §4.3, §6.2; site ile sözleşme: sitede göç yok, 409 `duplicate_name` sonucu
+  bilinmeyen denemeden sonra "ilk denemede açılmış" sayılır.
+- Okuma: `src/lib/site-menu/schema.ts` `homeBranch`, `categories`, `writes.create` (isteğe bağlı); `menu_sync`'te
+  `writesCreate`, `homeBranch`, `siteCategories`. Göç yok.
+- Sunucu: `src/server/site-menu/create.ts` › `createOnSite` (sitenin üç yanıtı, deneme izi `menu_create_attempts`) ve
+  `createSiteProduct` (panelin denetimleri → site → `createLinkedProducts`); eylem `createProductOnSite`
+  (`src/server/actions/site-menu.ts`, `requireAdmin`). `createLinkedProducts` işlem adı, not ve reçete kopyalamayı alır.
+- Ekran: `src/app/panel/urunler/new-product.tsx` (anahtar, sitenin alanları, kilit ve Tekrar dene); Site menüsü
+  `?sekme=site` ile Yalnız sitede açılır.
+- Sahibin sözü (29 Kasım): "Marina ayrı ürün ekleyeceğim, Tuzla ayrı". Bu adımda seçenek yalnız ana şube için ürün
+  açar: şube seçimi Tümü ya da sitenin `homeBranch`'ıyken görünür; başka şubede yerinde tek cümle ("şimdilik yalnız
+  <ana şube> için"), eylem de reddeder (`siteScopeAllowed`). Tasarım belgesine K28 ve §16'ya sahibin sözü. Öteki
+  şubenin ürününü panelden açmak sonraki adım ([sube-urunleri.md](sube-urunleri.md)).
+- Testler: `tests/site-urun-ekle.test.ts`, `tests/site-urun-ekle-db.test.ts` (sahte siteyle).
+- Sıra: sitenin ucu (B1, laffogato) yayına çıkmadan bu PR birleşmez; çıkınca site `writes.create` duyurur, panel ilk
+  çekmede seçeneği gösterir. Sonra C2 (Menüden kaldır), E1 (sitedeki ad ve kategori).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
