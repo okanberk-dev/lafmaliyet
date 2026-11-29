@@ -1,0 +1,178 @@
+import type { PanelSize } from "./new-product";
+import { pushActor, SITE_UNREACHABLE, type PushFailure } from "./push";
+import { SITE_MONEY_MAX_MINOR, type SiteCategory, type SiteMenuItem } from "./schema";
+import type { SiteMenuSlot } from "./slot";
+
+/**
+ * Ürünler › Yeni ürün › "Sitede de satılsın" (saf kısım; tasarım docs/planlar/menu-yonetimi.md §4.3, B2). Panel kalemi
+ * önce sitede açar (POST /api/panel/menu/items, imzalı, panelin anahtarıyla), site 2xx verince aynı istekte panel
+ * ürün(ler)ini açar ve kaleme bağlar (src/server/site-menu/create.ts). Kalem sitede açılınca uygulamaya, webe ve
+ * AsilPOS kasalarına kendiliğinden gider.
+ *
+ * Tekrar güvenliği (site ile sözleşme, 29 Kasım 2026): gövdedeki `requestId` pencere açıkken sabittir. Site aynı
+ * `requestId`'yi tanırsa 200 `{item, created:false}` döner; tanıyamazsa aynı adlı kalem için 409 `duplicate_name`.
+ * Sonucu bilinmeyen bir denemeden (zaman aşımı, ağ hatası, 5xx) sonra gelen 409 "ürün ilk denemede açılmış" sayılır.
+ */
+
+/** Sitenin kalem açma ucu */
+export const SITE_CREATE_PATH = "/api/panel/menu/items";
+/** Sitedeki ad en çok bu kadar karakter (sitenin kuralı) */
+export const SITE_ITEM_NAME_MAX = 120;
+/** KDV seçenekleri: null = menünün varsayılanı (sitenin ayarı), ötekiler yüzde */
+export const SITE_TAX_CHOICES: readonly (number | null)[] = [null, 20, 10, 1];
+
+export interface SiteCreateBody {
+  requestId: string;
+  actor: string;
+  name: string;
+  categoryKey: string;
+  /** Kuruş, KDV dahil: M ya da tek fiyat */
+  priceMinor: number;
+  /** Kuruş, KDV dahil: L; 0 = tek boy */
+  priceMinorL: number;
+  /** null = menünün varsayılanı */
+  taxRatePct: number | null;
+  /** Menüde hemen görünsün */
+  onMenu: boolean;
+}
+
+/** Sitedeki ad: boşluklar teke iner, baştaki ve sondaki boşluk atılır */
+export function cleanSiteName(name: string): string {
+  return name.normalize("NFC").replace(/\s+/g, " ").trim();
+}
+
+/** Gövde, sözleşmedeki sırayla (requestId, actor, name, categoryKey, fiyatlar, KDV, onMenu) */
+export function buildCreateBody(input: Omit<SiteCreateBody, "actor"> & { actor: string | null | undefined }): SiteCreateBody {
+  return {
+    requestId: input.requestId,
+    actor: pushActor(input.actor),
+    name: cleanSiteName(input.name),
+    categoryKey: input.categoryKey,
+    priceMinor: input.priceMinor,
+    priceMinorL: input.priceMinorL,
+    taxRatePct: input.taxRatePct,
+    onMenu: input.onMenu,
+  };
+}
+
+/** Sitenin aynı ad kuralı: Türkçe büyük / küçük harf ve boşluk farkı gözetilmez ("Fıstıklı  latte" = "FISTIKLI LATTE") */
+export function siteNameKey(name: string): string {
+  return cleanSiteName(name).toLocaleLowerCase("tr-TR");
+}
+
+/** Sitenin son listesinde aynı adlı kalem (istek gitmeden uyarı); yoksa null */
+export function siteNameTaken(name: string, items: readonly Pick<SiteMenuItem, "id" | "name">[]): Pick<SiteMenuItem, "id" | "name"> | null {
+  const key = siteNameKey(name);
+  if (!key) return null;
+  return items.find((i) => siteNameKey(i.name) === key) ?? null;
+}
+
+/**
+ * Seçeneğin durumu: site bağı yoksa hiç görünmez (sitesi olmayan işletme, §16); bağ var ama site kalem açma ucunu
+ * duyurmadıysa (eski site, §6.5) yerinde tek cümle; duyurduysa ve kategorileri geldiyse anahtar (varsayılan açık).
+ */
+export type SiteCreateOption = { kind: "hidden" } | { kind: "unsupported" } | { kind: "available"; categories: SiteCategory[] };
+
+export function siteCreateOption(view: { configured: boolean; writesCreate: boolean; categories: readonly SiteCategory[] }): SiteCreateOption {
+  if (!view.configured) return { kind: "hidden" };
+  if (!view.writesCreate || !view.categories.length) return { kind: "unsupported" };
+  return { kind: "available", categories: [...view.categories] };
+}
+
+/** Eski sitede seçeneğin yerindeki cümle; eylem de aynı metinle reddeder */
+export const SITE_CREATE_UNSUPPORTED = "Sitede de satmak için sitenin güncel olması gerekiyor: sitenin bu sürümü panelden ürün açmayı desteklemiyor.";
+
+/**
+ * Paneldeki boy satırları: L fiyatı varsa iki boy (M yuvası Medium, L yuvası Large), yoksa tek fiyat seçilen boyda
+ * (yuva M; docs/SITE-MENU.md › yuva boydan bağımsızdır)
+ */
+export function createRows(priceMinorL: number, singleSize: PanelSize): { slot: SiteMenuSlot; size: PanelSize }[] {
+  return priceMinorL > 0
+    ? [
+        { slot: "M", size: "M" },
+        { slot: "L", size: "L" },
+      ]
+    : [{ slot: "M", size: singleSize }];
+}
+
+/** Fiyat (kuruş) sitenin kuralına uyuyor mu: tam sayı, 0'dan büyük, sitenin tavanının altında */
+export function validSitePrice(minor: number): boolean {
+  return Number.isInteger(minor) && minor > 0 && minor <= SITE_MONEY_MAX_MINOR;
+}
+
+/** Sonucu bilinmeyen deneme: istek siteye varmış, kalem açılmış olabilir (aynı `requestId` ile yeniden denemek güvenli) */
+export function isUnknownOutcome(failure: PushFailure): boolean {
+  return failure.kind === "timeout" || failure.kind === "network" || (failure.kind === "http" && failure.status >= 500);
+}
+
+export const SITE_CREATE_TIMEOUT = "Site geç yanıt verdi; ürün sitede açılmış olabilir. Tekrar dene güvenlidir (aynı ürün ikinci kez açılmaz).";
+export const SITE_CREATE_UNREACHABLE = `${SITE_UNREACHABLE}; ürün eklenmedi. Tekrar dene.`;
+
+const CREATE_FIELD_LABEL: Record<string, string> = {
+  requestId: "istek kimliği",
+  actor: "kullanıcı adı",
+  name: "sitedeki ad (1–120 karakter)",
+  categoryKey: "sitenin kategorisi",
+  priceMinor: "fiyat 0'dan büyük, kuruşu tam ve sitenin üst sınırının altında olmalı",
+  priceMinorL: "L fiyatı kuruşu tam ve sitenin üst sınırının altında olmalı",
+  taxRatePct: "KDV oranı",
+  onMenu: "menüde görünme",
+  desc: "açıklama",
+  body: "istek gövdesi",
+};
+
+/** Kalem açılmayınca gösterilen metin (409 `duplicate_name` ayrı: duplicateMessage) */
+export function createFailureMessage(failure: PushFailure): string {
+  if (failure.kind === "timeout") return SITE_CREATE_TIMEOUT;
+  if (failure.kind === "network" || failure.kind === "off") return SITE_CREATE_UNREACHABLE;
+  switch (failure.status) {
+    case 400:
+      return `Site değeri kabul etmedi (${CREATE_FIELD_LABEL[failure.field ?? ""] ?? failure.field ?? "geçersiz alan"}); ürün eklenmedi.`;
+    case 401:
+      return "Site isteği reddetti (imza: iki projedeki KARAOKE_SYNC_SECRET aynı mı, sunucu saatleri doğru mu?); ürün eklenmedi.";
+    case 403:
+      return "Site bu anahtarla ürün açmaya izin vermiyor (yalnız panelin anahtarı açabilir); ürün eklenmedi.";
+    case 404:
+      return "Sitede ürün açma ucu yok (laffogato.net güncel değil); ürün eklenmedi.";
+    case 409:
+      return `Site ürünü açmadı (${failure.error ?? "çakışma"}); ürün eklenmedi.`;
+    case 413:
+      return "Site isteği çok büyük buldu; ürün eklenmedi.";
+    default:
+      return failure.status >= 500 ? SITE_CREATE_UNREACHABLE : `${SITE_UNREACHABLE} (HTTP ${failure.status}); ürün eklenmedi. Tekrar dene.`;
+  }
+}
+
+/** Sitede aynı adlı kalem var (panelin kopyasında ya da sitenin 409 `duplicate_name`'i) */
+export function duplicateMessage(name: string): string {
+  return `Sitede aynı adla bir ürün var: ${name}. Onu bağlayın ya da başka ad yazın.`;
+}
+
+/** Kalem sitede açıldı, panel ürünü açılamadı: kalem sitede kalır (kasa ve uygulama onu satar), kurtarma yolu */
+export function siteOnlyMessage(reason: string): string {
+  const why = reason.trim().replace(/[.;:\s]+$/, "");
+  return `Ürün sitede açıldı ama panelde açılamadı: ${why}. Ürünler › Site menüsü › Yalnız sitede'den “Panelde aç ve bağla” ile tamamlayın ya da burada Tekrar dene.`;
+}
+
+/** Kurtarma yolunun adresi: Site menüsü, Yalnız sitede sekmesi */
+export const SITE_ONLY_HREF = "/panel/urunler/site?sekme=site";
+
+/** Sitenin kendi panelinde kalemin düzenleme sayfası (görsel, açıklama, etiket) */
+export function siteAdminHref(base: string, id: string): string {
+  return `${base.replace(/\/+$/, "")}/admin/menu/${encodeURIComponent(id)}/duzenle`;
+}
+
+/**
+ * Başarı bildirimi: yansıma süresi (webde hemen; uygulamada ve gün açıkken AsilPOS kasalarında birkaç dakika içinde;
+ * kesin süre verilmez) ve görsel / açıklama için sitenin paneli. `onMenu`: kalem sitede Satışta açıldı.
+ * `recovered`: ürün ilk (sonucu bilinmeyen) denemede sitede açılmıştı.
+ */
+export function createdNotice(name: string, opts: { onMenu: boolean; recovered: boolean }): { title: string; description: string } {
+  const title = opts.recovered
+    ? `${name} ilk denemede sitede açılmıştı; panelde de açıldı, şimdi reçetesini girin`
+    : `${name} sitede de açıldı${opts.onMenu ? "" : " (menüde gizli)"}; şimdi reçetesini girin`;
+  const when = opts.onMenu
+    ? "Webde hemen, uygulamada ve gün açıkken AsilPOS kasalarında birkaç dakika içinde görünür."
+    : "Sitede menüye konunca webde hemen, uygulamada ve gün açıkken AsilPOS kasalarında birkaç dakika içinde görünür.";
+  return { title, description: `${when} Görsel ve açıklama için sitenin panelini açın.` };
+}

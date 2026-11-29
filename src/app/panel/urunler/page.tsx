@@ -17,6 +17,7 @@ import { monthKasa } from "@/lib/asilpos/kasa";
 import { economicsAtPrice, productBranchPrice } from "@/lib/prices/branch-view";
 import { combineTillPos } from "@/lib/prices/pos";
 import { salesSourceOf } from "@/lib/sales-source";
+import { siteCreateOption } from "@/lib/site-menu/create";
 import { siteMarker } from "@/lib/site-menu/view";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -29,7 +30,7 @@ import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { productBreakdowns } from "./breakdowns";
 import { menuAverages, soldProfit } from "./logic";
-import { NewProductButton } from "./new-product";
+import { NewProductButton, type NewProductSite } from "./new-product";
 import { PriceImpactPanel } from "./price-impact-panel";
 import { CountUp, ProductsTable, StatusShare, type ProductRow } from "./products-table";
 
@@ -132,6 +133,9 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
     };
   });
   const siteProblems = rows.filter((r) => r.site?.kind === "broken" || r.site?.kind === "missing").length;
+  // Yeni ürün › "Sitede de satılsın": site bağı yoksa hiç yok; site kalem açma ucunu duyurmadıysa tek cümle (B2)
+  const siteOption = siteCreateOption({ configured: site.configured, writesCreate: site.state.writesCreate, categories: site.state.siteCategories });
+  const newSite: NewProductSite | null = siteOption.kind === "hidden" ? null : { option: siteOption, items: site.snapshot.items.map((i) => ({ id: i.id, name: i.name })) };
 
   const active = rows.filter((r) => r.active);
   const soldRows = active.filter((r) => r.soldQty > 0);
@@ -200,6 +204,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
                 price: r.price,
                 fireOverride: r.fireOverridden ? r.fireRate : null,
               }))}
+              site={newSite}
             />
           </>
         }
@@ -304,7 +309,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       )}
       {/* Süzgeçler (?ara, ?kategori, ?boy, ?durum, ?pasif, ?sirala, ?goster) tablonun içinde adresten okunur; ⌘K
           paleti ve genel bakış bağlantıları aynı adları kullanır. Sunucuya yeniden gidilmez. */}
-      <ProductsTable rows={rows} categories={categories} month={month} monthLabel={ml} target={st.hedefMaliyet} siteConfigured={site.configured} kasa={mk.both} />
+      <ProductsTable rows={rows} categories={categories} month={month} monthLabel={ml} target={st.hedefMaliyet} siteConfigured={site.configured} kasa={mk.both} newSite={newSite} />
     </>
   );
 }

@@ -4,12 +4,14 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { cleanName } from "@/lib/count-item";
+import { SITE_ITEM_NAME_MAX, SITE_TAX_CHOICES, validSitePrice } from "@/lib/site-menu/create";
 import { rowLabel } from "@/lib/site-menu/plan";
-import { SITE_MENU_ID, type SiteMenuItem } from "@/lib/site-menu/schema";
+import { SITE_CATEGORY_KEY, SITE_MENU_ID, type SiteMenuItem } from "@/lib/site-menu/schema";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
+import { createSiteProduct } from "@/server/site-menu/create";
 import { createLinkedProducts, LINK_OFF_ERROR, linkProducts, unlinkProduct } from "@/server/site-menu/link";
 import { fetchSiteMenu, loadLinkedRows, SiteRequestError, syncSiteMenu } from "@/server/site-menu/sync";
 
@@ -121,5 +123,52 @@ export async function unlinkProductFromSite(productId: number) {
     await unlinkProduct(me, z.number().int().positive().parse(productId));
     refresh();
     return null;
+  });
+}
+
+const zSitePrice = (label: string) =>
+  z
+    .number({ message: `${label} girin` })
+    .int(`${label} kuruşu tam olmalı`)
+    .refine(validSitePrice, `${label} 0'dan büyük ve sitenin üst sınırının altında olmalı`);
+
+const zSiteProduct = z.object({
+  requestId: z.uuid({ message: "Pencereyi kapatıp yeniden açın" }),
+  name: z
+    .string({ message: "Ürün adını yazın" })
+    .transform(cleanName)
+    .pipe(z.string().min(2, "Ürün adı en az 2 harf olmalı").max(120, "Ürün adı çok uzun")),
+  categoryId: z.number({ message: "Kategori seçin" }).int().positive("Kategori seçin"),
+  size: z.enum(["M", "L", "Tek"], { message: "Boy seçin" }),
+  copyFromId: z.number().int().positive().nullable(),
+  siteName: z
+    .string({ message: "Sitedeki adı yazın" })
+    .trim()
+    .min(1, "Sitedeki adı yazın")
+    .max(SITE_ITEM_NAME_MAX, "Sitedeki ad çok uzun (en çok 120 karakter)"),
+  categoryKey: z.string({ message: "Sitenin kategorisini seçin" }).regex(SITE_CATEGORY_KEY, "Sitenin kategorisini seçin"),
+  priceMinor: zSitePrice("Fiyat"),
+  priceMinorL: z.union([z.literal(0), zSitePrice("L fiyatı")]),
+  taxRatePct: z
+    .number()
+    .int()
+    .nullable()
+    .refine((v) => SITE_TAX_CHOICES.includes(v), "KDV seçin"),
+  onMenu: z.boolean(),
+});
+
+/**
+ * Ürünler › Yeni ürün › "Sitede de satılsın" (B2; docs/SITE-MENU.md): kalem önce laffogato.net'te açılır, sonra aynı
+ * istekte panel ürün(ler)i açılır ve kaleme bağlanır; uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider.
+ * Seçenek kapalıyken pencere bugünkü createProduct'ı çağırır. Site bağı ve sitenin `writes.create` duyurusu sunucuda
+ * yeniden denetlenir (istemcideki gizleme yalnız kolaylık).
+ */
+export async function createProductOnSite(input: z.input<typeof zSiteProduct>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = zSiteProduct.parse(input);
+    const r = await createSiteProduct(me, data);
+    if (r.status === "created") refresh();
+    return r;
   });
 }

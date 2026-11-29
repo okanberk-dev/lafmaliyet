@@ -59,7 +59,7 @@ import { compareBy, LIST_QUERY_KEY, menuAverages, NO_RECIPE_LAST_KEYS, productHr
 import { FilterSheet, FilterSheetButton, FilterSummaryLine, SHEET_CHIP, SheetSection, SheetToggle } from "./filter-sheet";
 import { filterSummary } from "./filter-text";
 import { bulkHref, productSearchText } from "./fiyatlar/logic";
-import { NewProductDialog } from "./new-product";
+import { NewProductDialog, type NewProductSite } from "./new-product";
 import { priceText } from "./price-text";
 import { productCsv } from "./csv";
 
@@ -436,6 +436,7 @@ export function ProductsTable({
   target,
   siteConfigured = false,
   kasa = "ModPOS",
+  newSite = null,
 }: {
   rows: ProductRow[];
   categories: { id: number; name: string }[];
@@ -447,6 +448,8 @@ export function ProductsTable({
   siteConfigured?: boolean;
   /** Ayın kasası, parantez içinde (src/lib/asilpos/kasa.ts monthKasa: "ModPOS", "AsilPOS", "ModPOS / AsilPOS"; E-39) */
   kasa?: MonthKasa["both"];
+  /** Yeni ürün › "Sitede de satılsın" (B2); site bağı yoksa null */
+  newSite?: NewProductSite | null;
 }) {
   const reduce = useCalmMotion();
   // Süzgeçler adreste: ?ara=latte&kategori=3&boy=L&durum=Dikkat,Düşük kâr&pasif=1&sirala=unitProfit.desc&goster=tumu
@@ -1210,6 +1213,7 @@ export function ProductsTable({
           }))}
           initialName={creating}
           initialCategory={category ?? undefined}
+          site={newSite}
           onClose={() => setCreating(null)}
         />
       ) : null}

@@ -177,12 +177,32 @@ export interface NewFromSiteInput {
   name: string;
   categoryId: number;
   rows: { slot: SiteMenuSlot; size: "M" | "L" | "Tek" }[];
+  /** Reçetesi (malzemeler, özel fire oranı, not) her boya kopyalanacak panel ürünü (Yeni ürün'ün kopyalaması); yoksa boş reçete */
+  copyFromId?: number | null;
 }
 
 export interface NewFromSiteResult {
   siteName: string;
   /** Açılan ürünler, isteğin sırasıyla; fiyat ve menü durumu bağlandıktan sonraki (sitenin) */
   created: { productId: number; size: "M" | "L" | "Tek"; slot: SiteMenuSlot; price: number; showOnMenu: boolean }[];
+  /** İlk açılan ürüne ne geldi (kopyalanan satır sayısı, zayi oranı, not): bildirimde söylenir */
+  first: { lines: number; fireOverride: number | null; noteCopied: boolean };
+}
+
+type Reader = Pick<Tx, "select">;
+
+/**
+ * Yeni ürün açılabilir mi: kategori var, aynı ad + boyda panel ürünü ya da bekleyen yeni ürün önerisi yok. Değilse
+ * UserError. createLinkedProducts menü ve öneri kilidi altında; "Sitede de satılsın" (src/server/site-menu/create.ts)
+ * siteye gitmeden önce kilitsiz de sorar (site kalemi açılıp panel ürünü açılamasın diye).
+ */
+export async function assertNewFromSite(db: Reader, input: { name: string; sizes: readonly ("M" | "L" | "Tek")[]; categoryId: number }, scope: Awaited<ReturnType<typeof currentBranchScope>>): Promise<void> {
+  const [category] = await db.select({ id: s.categories.id }).from(s.categories).where(eq(s.categories.id, input.categoryId)).limit(1);
+  if (!category) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
+  const taken =
+    newFromSiteTaken(input.name, input.sizes, await db.select({ name: s.products.name, size: s.products.size }).from(s.products)) ??
+    pendingProposalIssue(input.name, input.sizes, await pendingNewProposalRows(db, scope, "adsiz"), NEW_FROM_SITE_PENDING_THEN);
+  if (taken) throw new UserError(taken);
 }
 
 /**
@@ -192,8 +212,15 @@ export interface NewFromSiteResult {
  * dolduysa, kalem sitede yoksa ya da liste bu sırada değiştiyse hiçbir ürün açılmaz. Aynı ad + boyda panel ürünü varsa
  * açılmaz (o ürün bağlanmalı); aynı ad + boyda bekleyen yeni ürün önerisi varsa da (önce öneri onaylanır, ürün
  * reçetesiyle açılır, sonra Öneriler'den bağlanır).
+ *
+ * "Sitede de satılsın" (Ürünler › Yeni ürün; src/server/site-menu/create.ts) kalemi sitede açtıktan sonra aynı
+ * çekirdekle bağlar: `opts.action` işlem geçmişindeki ad ("Yeni ürün (sitede de açıldı)"), `opts.note` ayrıntının sonu.
  */
-export async function createLinkedProducts(user: { name: string }, input: NewFromSiteInput): Promise<NewFromSiteResult> {
+export async function createLinkedProducts(
+  user: { name: string; id?: number },
+  input: NewFromSiteInput,
+  opts: { action?: string; note?: string } = {},
+): Promise<NewFromSiteResult> {
   const name = cleanName(input.name);
   const list = await fetchListOrFail("ürün açılmadı");
   const item = list.items.find((i) => i.id === input.siteMenuId);
@@ -211,16 +238,16 @@ export async function createLinkedProducts(user: { name: string }, input: NewFro
     // Yeni ürün önerisinin kilidi menü kilidinden sonra (öneri ve onay menü kilidini almaz): aynı ad + boyda bekleyen
     // öneri varsa ürün açılmaz, yoksa öneri onayda "zaten var"a takılır ve reçetesi bu ürüne ulaşmaz (denetim B14)
     await lockNewProducts(tx);
-    const [category] = await tx.select({ id: s.categories.id }).from(s.categories).where(eq(s.categories.id, input.categoryId)).limit(1);
-    if (!category) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
-    const sizes = rows.map((r) => r.size);
-    const taken =
-      newFromSiteTaken(name, sizes, await tx.select({ name: s.products.name, size: s.products.size }).from(s.products)) ??
-      pendingProposalIssue(name, sizes, await pendingNewProposalRows(tx, scope, "adsiz"), NEW_FROM_SITE_PENDING_THEN);
-    if (taken) throw new UserError(taken);
+    await assertNewFromSite(tx, { name, sizes: rows.map((r) => r.size), categoryId: input.categoryId }, scope);
     const created: { productId: number; size: "M" | "L" | "Tek"; slot: SiteMenuSlot }[] = [];
+    let first: NewFromSiteResult["first"] | null = null;
     for (const r of rows) {
-      const p = await insertProduct(tx, { name, size: r.size, categoryId: input.categoryId, price: r.price }, { changedBy: user.name });
+      const p = await insertProduct(
+        tx,
+        { name, size: r.size, categoryId: input.categoryId, price: r.price },
+        { changedBy: user.name, changedById: user.id ?? null, copyFromId: input.copyFromId ?? null },
+      );
+      first ??= { lines: p.lines, fireOverride: p.fireOverride, noteCopied: p.noteCopied };
       created.push({ productId: p.id, size: r.size, slot: r.slot });
     }
     const linked = await linkUnderLock(
@@ -231,7 +258,7 @@ export async function createLinkedProducts(user: { name: string }, input: NewFro
     );
     // Yuva bu arada başka ürüne bağlandıysa ürün de açılmaz (işlem geri alınır)
     if (linked.skipped.length || !linked.applied) throw new UserError(`${linked.skipped[0]?.reason ?? "Bağlantı kurulamadı"}; ürün açılmadı. Sayfayı yenileyin`);
-    return { created, linked: linked.linked, applied: linked.applied };
+    return { created, first: first!, linked: linked.linked, applied: linked.applied };
   });
   const created = result.created.map((c) => {
     const after = result.linked.find((l) => l.productId === c.productId)?.after;
@@ -239,9 +266,9 @@ export async function createLinkedProducts(user: { name: string }, input: NewFro
   });
   // "Matcha Latte M, L → Matcha Latte (mnu-0100): M 185 ₺, L 205 ₺"; Tükendi kalemde QR menüde gizli açıldığı da
   const hidden = created.some((c) => !c.showOnMenu) ? " · QR menüde gizli (sitede Tükendi)" : "";
-  const detail = `${name} ${created.map((c) => c.size).join(", ")} → ${item.name} (${item.id}): ${created.map((c) => `${c.size} ${money(c.price)}`).join(", ")}${hidden}`;
-  await logLinked(user, result.linked, result.applied, "Yeni ürün (siteden)", detail);
-  return { siteName: item.name, created };
+  const detail = `${name} ${created.map((c) => c.size).join(", ")} → ${item.name} (${item.id}): ${created.map((c) => `${c.size} ${money(c.price)}`).join(", ")}${hidden}${opts.note ? ` · ${opts.note}` : ""}`;
+  await logLinked(user, result.linked, result.applied, opts.action ?? "Yeni ürün (siteden)", detail);
+  return { siteName: item.name, created, first: result.first };
 }
 
 /** Bağlantıyı kaldırır: ürünün fiyatı ve menü durumu olduğu gibi kalır, bundan sonra yalnız panelde değişir */
