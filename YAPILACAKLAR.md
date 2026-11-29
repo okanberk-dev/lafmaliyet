@@ -11,6 +11,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **Kasa menüyü panelden alır: tasarım belgesi** (bu PR, 29 Kasım; sahibin 29 Kasım kararı, plan
+  [docs/planlar/sube-urunleri.md](docs/planlar/sube-urunleri.md) §8 adım 1; belge
+  [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md)): panele satış kalemi (M ve L tek ürün),
+  kalemin şubeleri ve şube fiyatı; kasanın menü ucu `GET /api/panel/pos/menu` (imzalı, koşullu, tek yanıt); menü işareti
+  yeni düzenli istek olmadan (sitenin sürüm sinyali, Uzaktan'ın yanıtı, 10 dakikalık bağlantı sorusu); kasada kaynak
+  `'panel'` ve laffogato.net kimliği ayrı sütunda; üç kipli, şube şube ve geri alınır geçiş (`site` → `karma` → `panel`);
+  Uzaktan'ın Menü sekmesi panele yazar; kasada eklenen ürün panele bildirilir; görsel S3 uyumlu depoda; sitede kalemin
+  şubeleri kalıcı bilgi; uygulama, Marina'da online sipariş ve sitesiz şube için ana hatlar. 22 karar (KM-1–KM-22),
+  sahibe kalan dört karar; eleştiri turu kodla doğruladı. Yalnız belge; kod değişmedi. Uygulama aşağıda (Devam eden).
 - **PR incelemesi geçersiz anahtarla kırmızı olmaz** (dal inceleme-anahtar-uyarisi, 29 Kasım): "Claude ile PR incelemesi"
   `ANTHROPIC_API_KEY` sırrı geçersiz olduğu için her PR'da 0,6 saniyede düşüyordu (hiç çalışmadı). İnceleme adımı artık
   öneridir (`continue-on-error`): düşerse iş yeşil biter, PR'ın denetimlerinde ve işin özetinde "İnceleme çalışmadı"
@@ -356,6 +365,12 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
   "Sitede de satılsın", C2 menüden kaldır / geri koy, D1 Uzaktan'ın menü ucu, E1 sitedeki ad. İlk adım kasada (A1).
   **Ön adım S1 (panel, küçük, öne alınır):** site bağı şube başına ve varsayılan kapalı; kurulum ve bağlantı yanıtı site
   adresini ve anahtarını yalnız `tuzla` ve `marina`'ya verir (bugün her kasaya veriyor; belgenin §16'sı).
+- **[İkisi] Kasa menüyü panelden alır, uygulama** (sahibin 29 Kasım kararı; ana iş): 25 PR, üç depoda
+  ([docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §11). Panelin payı: P1 satış kalemi ve
+  şubeleri (veri modeli, göç), P2 menü ucu ve işaret, P3 "hangi şubede satılacak", P4 işaret taşıyıcıları, P5 siteyle
+  şube üyeliği, P6 geçiş ekranı, P7 Uzaktan'ın menü ucu, P8 görsel deposu, P9 kasa bildirimi ucu, P10 menüden kaldır ve
+  müşteriye görünen ad. İlk üç PR birbirinden bağımsız ve hemen başlanır: P1 (panel), K1 (kasa: `site_menu_id` sütunu),
+  S1 (site: menü işareti). Menü yönetimi planının B2, C2, D1 ve E1 adımları bu plana taşındı (P5, P10, P7).
 - P1 Roller (Müdür, salt okunur Muhasebeci) + vardiyanın şube ayarları (`wip/entegre3`): incelemenin doğruladığı 12
   bulgu düzeltilecek, ikinci inceleme, sonra PR.
 - P4 CI ve kod sağlığı (şema–göç denetimi, asistan bilgisinin derlemede üretilmesi, rol × ekran duman testi).
