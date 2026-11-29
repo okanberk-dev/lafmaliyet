@@ -343,7 +343,10 @@ test("bağlantılar: kasanın sorgusu yanıttan sonra yazılır (raporu değişm
   const server = read("src/server/asilpos/anahtar-uyumu.ts");
   assert.doesNotMatch(server, /!degisti/, "yalnız kasanın raporu değişince sınanmaz (inceleme 27 Kasım, 2. sorun)");
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
-  assert.match(route, /after\(\(\) => noteBaglantiRaporu\(getDb\(\), branchId, \{ uygulanan, guncel: out\.surum \}\)\)/);
+  // Rapor anahtar sınamasının sürümüyle (Uzaktan ve site birlikte): site bağı olmayan şube kendi özetini uyguladıysa
+  // güncel sayılır (src/lib/asilpos/baglanti-dagitim.ts baglantiRaporu)
+  assert.match(route, /baglantiRaporu\(\{ uygulanan, sube: out\.surum, guncel: site \? out\.surum : dagitilanBaglantilar\(process\.env\)\.surum \}\)/);
+  assert.match(route, /after\(\(\) => noteBaglantiRaporu\(db, branchId, rapor\)\)/);
   assert.match(read("src/app/api/cron/gunluk/route.ts"), /sinaAnahtarlar\(getDb\(\), \{ tetik: "cron" \}\)/);
   assert.match(read("src/server/actions/notifications.ts"), /safe\("asilpos", asilposAnahtarBell\(\)\)/);
   const card = read("src/app/panel/ayarlar/asilpos-card.tsx");

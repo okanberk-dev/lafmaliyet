@@ -20,7 +20,7 @@ import { eq, like } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { parseFeatures } from "../src/lib/branch-features";
+import { type BranchFeature, parseFeatures } from "../src/lib/branch-features";
 import { BRANCH_COOKIE, DEFAULT_BRANCHES, KARAOKE_ELSEWHERE } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
@@ -51,7 +51,7 @@ describe("Şube özellikleri", { skip: !SERVER_URL && "SUBE_OZELLIK_TEST_DATABAS
     const [row] = await db.select({ f: s.branches.features }).from(s.branches).where(eq(s.branches.id, id));
     return parseFeatures(row?.f);
   };
-  const setFeature = (branchId: string, feature: "karaoke" | "siparis" | "garson" | "yemek_karti", on: boolean) =>
+  const setFeature = (branchId: string, feature: BranchFeature, on: boolean) =>
     settings.setBranchFeature({ branchId, feature, on });
 
   before(async () => {
@@ -93,8 +93,8 @@ describe("Şube özellikleri", { skip: !SERVER_URL && "SUBE_OZELLIK_TEST_DATABAS
     const dbModule = await import("../src/server/db");
     db = dbModule.getDb();
     await migrate(db, { migrationsFolder: "drizzle" });
-    // Göç: 0057'nin Tuzla'sı veri adımında karaokeyi aldı (tohumdan önce)
-    assert.deepEqual(await features("tuzla"), ["karaoke", "siparis", "garson", "yemek_karti"], "göç Tuzla'ya karaoke ekledi");
+    // Göç: 0057'nin Tuzla'sı veri adımında karaokeyi (0085) ve site bağını (0102) aldı (tohumdan önce)
+    assert.deepEqual(await features("tuzla"), ["karaoke", "siparis", "garson", "yemek_karti", "site"], "göç Tuzla'ya karaoke ve site ekledi");
     await db.insert(s.branches).values(DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }))).onConflictDoNothing();
     for (const k of Object.keys(users) as (keyof typeof users)[]) {
       const u = users[k];
@@ -114,13 +114,22 @@ describe("Şube özellikleri", { skip: !SERVER_URL && "SUBE_OZELLIK_TEST_DATABAS
     await admin?.end();
   });
 
-  test("varsayılanlar: karaoke Tuzla'da; Marina sipariş, garson ve yemek kartıyla; online kanal boş", async () => {
-    assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti"]);
+  test("varsayılanlar: karaoke Tuzla'da; Marina sipariş, garson, yemek kartı ve siteyle; online kanal boş; yeni şube yalnız yemek kartıyla", async () => {
+    assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti", "site"]);
     assert.deepEqual(await features("online"), []);
     assert.equal(await server.karaokeBranchId(), "tuzla");
-    // Yeni şube sütunun varsayılanıyla: karaokesiz
+    // Yeni şube sütunun varsayılanıyla (0102): karaoke, uygulama siparişi, garson çağır ve site bağı yok
     await db.insert(s.branches).values({ id: "kadikoy", name: "Kadıköy", kind: "fiziksel", posSource: "modpos", sortOrder: 4 });
-    assert.deepEqual(await features("kadikoy"), ["siparis", "garson", "yemek_karti"]);
+    assert.deepEqual(await features("kadikoy"), ["yemek_karti"]);
+    // Site bağı formdan açılamaz (işlem geçmişine de düşmez)
+    me = users.ali;
+    const site = await setFeature("kadikoy", "site", true);
+    assert.equal(site.ok ? "geçti" : site.error, "Bu özellik panelden değiştirilemez");
+    assert.deepEqual(await features("kadikoy"), ["yemek_karti"]);
+    // Tuzla ve Marina'da formdan kapatılamaz
+    const kapat = await setFeature("marina", "site", false);
+    assert.equal(kapat.ok ? "geçti" : kapat.error, "Bu özellik panelden değiştirilemez");
+    assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti", "site"]);
     await db.delete(s.branches).where(eq(s.branches.id, "kadikoy"));
   });
 
@@ -138,7 +147,7 @@ describe("Şube özellikleri", { skip: !SERVER_URL && "SUBE_OZELLIK_TEST_DATABAS
     assert.equal(await server.karaokeBranchId(), null, "arada hiçbir şubede yok");
     const moved = await setFeature("marina", "karaoke", true);
     assert.ok(moved.ok, moved.ok ? "" : moved.error);
-    assert.deepEqual(moved.ok ? moved.data.features : [], ["karaoke", "siparis", "garson", "yemek_karti"]);
+    assert.deepEqual(moved.ok ? moved.data.features : [], ["karaoke", "siparis", "garson", "yemek_karti", "site"]);
     assert.equal(await server.karaokeBranchId(), "marina");
     // Değişmeyen istek yazmaz
     const same = await setFeature("marina", "karaoke", true);
@@ -247,12 +256,12 @@ describe("Şube özellikleri", { skip: !SERVER_URL && "SUBE_OZELLIK_TEST_DATABAS
     assert.ok((await setFeature("marina", "karaoke", true)).ok);
     const closed = await branchActions.updateBranch({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "modpos", openedOn: null, active: false });
     assert.ok(closed.ok, closed.ok ? "" : closed.error);
-    assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti"], "karaoke düştü, öbürleri kaldı");
+    assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti", "site"], "karaoke düştü, öbürleri (site dahil) kaldı");
     assert.equal(await server.karaokeBranchId(), null);
     assert.ok((await setFeature("tuzla", "karaoke", true)).ok);
     const reopened = await branchActions.updateBranch({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "modpos", openedOn: null, active: true });
     assert.ok(reopened.ok, reopened.ok ? "" : reopened.error);
     assert.equal(await server.karaokeBranchId(), "tuzla");
-    assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti"]);
+    assert.deepEqual(await features("marina"), ["siparis", "garson", "yemek_karti", "site"]);
   });
 });

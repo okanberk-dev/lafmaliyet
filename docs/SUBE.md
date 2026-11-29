@@ -382,6 +382,7 @@ veri). Kurallar saf dosyada (`src/lib/branch-features.ts`), okuma `src/server/br
 | `siparis` Uygulama siparişleri | Canlı uç siparişleri göndermez (zil yok); Siparişler kartı "Uygulama siparişleri bu şubede kullanılmıyor"; Bugün'ün sipariş satırı yok | her şube |
 | `garson` Garson çağır | Canlı uç masa çağrılarını göndermez (kapı zili yok) | her şube |
 | `yemek_karti` Yemek kartı ve platformlar | Menüde Komisyon & hakediş yok, sayfa "bu şubede kullanılmıyor"; zilin ve Bugün'ün komisyon satırları, şubeye bağlı alıcının sabah e-postasındaki komisyon kutusu yok. Hiçbir şubede açık değilse haftalık özette de yok | her şube |
+| `site` laffogato.net ve mobil uygulama bağlantısı | Kasaya site adresi ve anahtarı gitmez (kurulum kodu, kasa açılışı, `GET /api/panel/pos/baglanti`; docs/ASILPOS.md › Site bağı). **Ekranda yok, formdan açılıp kapatılamaz** (`LOCKED_FEATURES`; sunucu "Bu özellik panelden değiştirilemez" der); yalnız göçle | Tuzla, Marina (0102) |
 
 - **Siparişler** sipariş ya da garson çağırdan biri açıkken görünür; ikisi de kapalıysa menüde yoktur, sayfa "Siparişler
   bu şubede kullanılmıyor" der (Tükenenler kartı kalır: Tükendi sitenin menüsünde, bütün şubelerde).
@@ -405,8 +406,13 @@ veri). Kurallar saf dosyada (`src/lib/branch-features.ts`), okuma `src/server/br
 - **Kapanan şube** tek şubelik özelliğini (karaoke) bırakır: başka şubede açılabilir, şube yeniden açılınca iki şubede
   birden açık kalmaz.
 - **Geçiş**: sütun eklenince her şube sipariş, garson ve yemek kartıyla başlar; veri adımı Tuzla'ya karaoke ekler (başka
-  şubede karaoke yoksa), online kanalı boşaltır. Yeni şube karaokesiz başlar. Özelliği okunmamış satır (eski okuyucu)
-  bugünkü davranışı alır (`branchFeatures`). `KARAOKE_BRANCH_ID` sabiti kalktı (`tests/sube-ozellik.test.ts`).
+  şubede karaoke yoksa), online kanalı boşaltır. Özelliği okunmamış satır (eski okuyucu) 0102'den önceki varsayılanı
+  alır, site bağı hariç (`branchFeatures`, `UNREAD_BRANCH_FEATURES`). `KARAOKE_BRANCH_ID` sabiti kalktı
+  (`tests/sube-ozellik.test.ts`).
+- **Yeni şube site ve uygulama olmadan doğar** (sahibin sözü, 29 Kasım 2026; migration 0102): laffogato.net ve mobil
+  uygulama yalnız Tuzla ve Marina'da. Sütunun varsayılanı ve `NEW_BRANCH_FEATURES` yalnız yemek kartı: yeni şube uygulama
+  siparişi, garson çağır, karaoke ve site bağı olmadan başlar (siparişi ve garsonu yönetici sonra açabilir; site bağını
+  açamaz). Var olan şubelerin kayıtlı özelliklerine dokunulmadı; göç yalnız Tuzla ve Marina'ya `site` ekler.
 - **Henüz özellik değil**: tahmini stok AsilPOS'un şubesine bağlı kalır (`STOCK_ESTIMATE_BRANCH`; AsilPOS şubesinin
   türetilmesiyle birlikte taşınacak). Komisyon kanallarının ödeme süreleri 25 Kasım 2026'dan beri şube başına (aşağıda,
   Şube başına ayarlar; varsayılan "Tuzla ile aynı").
