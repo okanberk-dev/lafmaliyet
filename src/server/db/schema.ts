@@ -2941,6 +2941,44 @@ export const modposCashSheets = pgTable(
   ],
 );
 
+/**
+ * ModPOS geçmişinin içe aktarılan günleri (docs/ASILPOS.md › ModPOS geçmişini içe aktarma; Ayarlar › ModPOS geçmişi):
+ * yönetici ModPOS Patron'un raporlarından çıkarılmış gün dosyasını (gunler.json) yükler, önizlemeden sonra tek işlemde
+ * yazılır. Yalnız AsilPOS'un ModPOS dönemi ucu okur (src/server/asilpos/modpos-gunler.ts) ve en düşük önceliktir: aynı
+ * günün kasa raporu ya da kapanmış föyü varsa o geçer, içe aktarılan gün kasaya gitmez. Panelin ay rakamına, Kasa'ya
+ * ve Gelir-gider'e girmez. `batch` içe aktarmanın kimliğidir: "Geri al" o içe aktarmanın satırlarını siler. Aynı (şube,
+ * gün) yeniden içe aktarılınca satır yeni içe aktarmanınki olur. Tutarlar TL, KDV dahil; kişi adı yok.
+ */
+export const modposImportDays = pgTable(
+  "modpos_import_days",
+  {
+    id: serial("id").primaryKey(),
+    branchId: branchId(),
+    /** İş günü (YYYY-MM-DD) */
+    date: text("date").notNull(),
+    batch: text("batch").notNull(),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+    /** İçe aktaran yöneticinin adı */
+    importedBy: text("imported_by").notNull(),
+    /** Dosyanın adı (en çok 120) */
+    fileName: text("file_name"),
+    zNo: text("z_no"),
+    receipts: integer("receipts"),
+    cash: doublePrecision("cash").notNull().default(0),
+    card: doublePrecision("card").notNull().default(0),
+    mealCard: doublePrecision("meal_card").notNull().default(0),
+    online: doublePrecision("online").notNull().default(0),
+    other: doublePrecision("other").notNull().default(0),
+    /** Bilinmiyorsa null */
+    discounts: doublePrecision("discounts"),
+    /** Ödenmez + ikram (ciro dışı) */
+    offRevenue: doublePrecision("off_revenue").notNull().default(0),
+    /** Oran oran KDV dökümü {rate, total, vat}[] (dosyada yoksa null: uç %10 sayar) */
+    vat: jsonb("vat").$type<OkcVatLine[]>(),
+  },
+  (t) => [uniqueIndex("modpos_import_days_branch_date_uq").on(t.branchId, t.date), index("modpos_import_days_batch_idx").on(t.batch)],
+);
+
 // ---------------------------------------------------------------- Vergi (docs/arsiv/VERGI.md)
 // Kullanılmıyor: Vergi bölümü 27 Kasım 2026'da kaldırıldı (vergiyi muhasebeci yürütüyor). Tablolar ve kayıtlar bilerek
 // silinmedi (sahibin isteği "veriler silinmesin"); yedek onları da alır. Tanımlar burada durur ki drizzle-kit DROP üretmesin

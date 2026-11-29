@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **Tuzla'nın ModPOS geçmişi kasaya: içe aktarma** (bu PR, 29 Kasım; sahibin sözü: "Tuzla şube için ModPOS'tan
+  verileri, ürünleri vs. detaylı olarak çek ve işle"; belge [docs/ASILPOS.md › ModPOS geçmişini içe aktarma](docs/ASILPOS.md)):
+  Ayarlar › ModPOS geçmişi'nde gün dosyası önizlenir ve içe aktarılır (göç 0103, `modpos_import_days`), her içe aktarma
+  geri alınır. AsilPOS'un ModPOS dönemi ucu içe aktarılan günü en düşük öncelikle verir (kasa raporu > föy > içe
+  aktarılan, `kaynak: "ice_aktarim"`); var olan rapor ve föy değişmez; panelin ay rakamı değişmez. Ürünler Satışlar'ın
+  dosya yüklemesiyle. **[Sahip]** Tuzla'nın gunler.json'ını içe aktarmak, Satışlar'a ay ay listeleri yüklemek, kasada
+  "ModPOS dönemini çek".
 - **Paket servis bağlantıları panelden, girilince platform kendiliğinden açılır** (PS1'in panel payı; panel #209, 29 Kasım;
   [docs/ASILPOS.md › Paket servis bağlantıları](docs/ASILPOS.md)): sahibin sözleri "API key, client secret vs. ladmin
   üzerinden yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez aktifleştir". Şube ayarları › Paket

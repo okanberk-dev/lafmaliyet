@@ -716,6 +716,9 @@ ve ürünler elle yüklenmez, buradan gelir. Uç yalnız okur.
   - `"foy"`: raporsuz günde **kapanmış ModPOS föyü**. Kapanmış föy: bütün kasaları kapalı ya da kasası açılmadan
     satış yapılmış ve kesinleşmiş gün (`modposFoyInput`). Kasası açık föy ve gün içinde alınmış föysüz föy gitmez,
     satışsız gün de gitmez.
+  - `"ice_aktarim"`: raporu ve kapanmış föyü olmayan günde yöneticinin **ModPOS Patron'dan içe aktardığı** gün
+    (aşağıda "ModPOS geçmişini içe aktarma"). İndirimi bilinir (dosyada yoksa `null`), KDV dökümü dosyanınkidir (ciroyu
+    tutmuyorsa %10). AsilPOS bilmediği `kaynak`'ı yok sayar, günü yine alır (kasa `kaynak`'ı isteğe bağlı okur).
   - Föy günü Ayarlar › ModPOS › **Ay rakamına yedek**'ten bağımsız gider. Raporların başına kesintisiz uzanma kuralı
     da burada aranmaz. Karar 23 Kasım 2026, CONTRACT §9: AsilPOS Uzaktan boş gün göstermesin.
 - `ciro` = ödemelerin toplamı (`kart + nakit + yemek + online + diger`): indirimden sonra, ödenmez / ikram hariç (Z
@@ -765,10 +768,40 @@ dönem için tek blok (aylık liste gün gün bölünemez):
 **Bütçe:** AsilPOS kendiliğinden **iş günü başına en çok bir kez** çeker (gün açıldıktan sonraki ilk turda ya da
 05:00'ten sonra); Yönetim › Entegrasyon'daki "ModPOS dönemini çek" elle, **5 dakikada bir**den sık değil. AsilPOS'ta
 `LAFMALIYET_URL` yoksa hiç istek gitmez; hata olursa kasa son iyi veriyi tutar. Panel hiçbir şey itmez ve saklamaz:
-her istek o anki kasa raporlarını, föyleri ve listeyi okur (düzeltilen rapor ertesi çekimde gider).
+her istek o anki kasa raporlarını, föyleri, içe aktarılan günleri ve listeyi okur (düzeltilen rapor ertesi çekimde gider).
 
 **KVKK:** kişi adı (raporu gönderen, sayan, föydeki personel, cari müşteri), kasa ve sayım rakamı, açılış, gider
 gitmez; yalnız yukarıdaki alanlar.
+
+### ModPOS geçmişini içe aktarma (29 Kasım 2026)
+
+**Neden (sahibin 29 Kasım 2026 isteği):** Tuzla 29 Kasım 2026'da AsilPOS'a geçti; kasanın ModPOS dönemi (9 Temmuz – 28
+Kasım 2026) gelmiyordu. Panel ModPOS föyünü 1 Kasım 2026'dan beri çekiyor (docs/MODPOS-API.md › Kurulum,
+`MODPOS_SYNC_FROM`); föy API'si günde 2 çekim hakkıyla geriye doğru aylarca gün çekemez ve ürün satırı vermez. Geçmiş
+ModPOS Patron'un rapor ekranlarından (Ciro › Günlük, İndirim, Kasa Föyü, KDV; Satış › ürün bazlı) çıkarılır ve iki
+yoldan girer:
+
+- **Günler:** Ayarlar › **ModPOS geçmişi** (yalnız yönetici). Şube ve gün dosyası (`gunler.json`) seçilir, **Önizle**
+  hiçbir şey yazmadan sayar: eklenecek (panelde o gün yok, kasaya bu gider), önceki içe aktarmanın yerine geçecek,
+  kasa raporu olan, kapanmış föyü olan (ikisi de saklanır ama kasaya rapor / föy gider), geçiş günü ve sonrası (alınmaz),
+  400 günden eski (alınmaz); kasaya gidecek günlerin cirosu, ödenmezi ve indirimi. **İçe aktar** aynı dosyayı yeniden
+  okur, önizlemenin parmak izi tutmazsa yazmaz; yazılacak günleri tek işlemde `modpos_import_days`'e yazar (aynı şube ve
+  gün yeniden içe aktarılınca satır yenilenir) ve işlem geçmişine "ModPOS geçmişi içe aktarıldı" düşer. Listedeki her
+  içe aktarma **Geri al** ile silinir (yalnız o içe aktarmanın şu an onda kalan satırları; "ModPOS içe aktarması geri
+  alındı"). Kasa raporu ve föy satırlarına hiç yazılmaz.
+- **Ürünler:** Satışlar'ın var olan dosya yüklemesi (`Ürün Adı;Adet;Ciro`, ay ay, şube seçili; liste indirim öncesi).
+  Bu yol değişmedi; ürün bloğu yine Satışlar'ın listesinden kurulur.
+
+Dosyanın biçimi (`src/lib/asilpos/modpos-ice-aktarim.ts`): `{ "sube": "tuzla", "days": [{ "date", "kart", "nakit",
+"yemek", "online", "diger", "ciro"?, "indirim"?, "odenmez"?, "ikram"?, "fis"?, "zNo"?, "kdv"?: [{ "rate", "base", "vat"
+}] }] }`; bu ucun gün biçimi, bilinmeyen alanlar yok sayılır. Kurallar: en çok 500 gün, 1 MB; aynı gün iki kez yok;
+`ciro` verilmişse ödemelerin toplamına kuruşu kuruşuna eşit; tutarlar sıfırdan küçük değil; dosyanın `sube`'si seçilen
+şubeden başkaysa reddedilir. Ödenmez ve ikram tek tutarda saklanır (bu ucun kuralı: hepsi `odenmez`'e).
+
+İçe aktarılan gün **yalnız bu uca** gider ve en düşük önceliktir (kasa raporu > kapanmış föy > içe aktarılan). Panelin
+ay rakamına, Kasa'ya, Gelir-gider'e, zile ve e-postalara girmez. Geçiş günü girilmemiş şubeye de yazılabilir; uç geçiş
+günü girilene kadar o şube için gün vermez. Kasa günleri bir sonraki çekimde alır (iş günü başına bir kez ya da Yönetim
+› Site ve lafmaliyet › "ModPOS dönemini çek").
 
 ## Gün sonu otomasyonu (22 Kasım 2026)
 

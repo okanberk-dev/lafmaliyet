@@ -44,6 +44,7 @@ import { impactData } from "./impact";
 import { JobsCard } from "./jobs-card";
 import { AsilposCard } from "./asilpos-card";
 import { ModposCard } from "./modpos-card";
+import { ModposHistoryCard } from "./modpos-gecmis-card";
 import { PackageCard } from "./package-card";
 import { ClosedPeriodCard } from "./period-card";
 import { PhotoReadingCard } from "./photo-card";
@@ -540,6 +541,7 @@ async function SettingsContent() {
         branches={branches}
       />
       <ModposCard scope={scope} branches={branches} />
+      <ModposHistoryCard branches={branches} />
       <PhotoReadingCard />
       <DatabaseCard />
       <BackupCard />
