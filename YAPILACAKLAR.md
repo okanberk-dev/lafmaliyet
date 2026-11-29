@@ -1,6 +1,6 @@
 # Yapılacaklar (ladmin)
 
-Son güncelleme: 29 Kasım 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
+Son güncelleme: 30 Kasım 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
 - **[Ladmin]**: yalnız panelde değişiklik.
@@ -9,8 +9,18 @@ Etiketler:
 
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
-## Bitenler (25–29 Kasım 2026)
+## Bitenler (25–30 Kasım 2026)
 
+- **KALANLAR.md gerçek durumla yeniden sıralandı** (bu PR, 30 Kasım 00:14; sahibin sözü: "geriye gerçekten kalanları
+  kontrol et, göreve koyup sıraya koy"): §4 sabah doğrulaması → açık PR'lar → ana iş (§11.2 sırası) → öteki kalanlar →
+  ModPOS tablo silme; kurallara eşik %95, otomatik devam, başka oturumlarla çakışma, makine yükü ve iz denetimi.
+- **29 Kasım gecesi KALANLAR §4'ten çıkanlar (tek satır):** PS1 paket servis (panel #209, kasa #219); kasa main'in
+  kırmızısı (kasa #213); inceleme işi uyarıya döndü (panel #218); kasa menüyü panelden alır tasarımı (panel #217); Tuzla
+  %20 KDV kısmı (kasa #214); sahibin arayüz PR'ları (panel #219 renk ve giriş ekranları; kasa #216, #218); kart, açık
+  menü, AsilPOS logosu, demo şeridi (kasa #220); sol menüde seçili öğe yalnız ikon (kasa #223); ModPOS geçmişi içe
+  aktarma (panel #220; 143 gün içe aktarıldı); iPhone Safari bildirim hatası (panel #222; Hata kaydı temiz); ürün adları
+  İngilizce ve boysuz (site #307, panel #224; 50 kalem uygulandı); S1 panelin menü işareti (site #306); iz denetimi CI
+  (panel #225, kasa #224, site #308); Ş-E1 yeni şube sitesiz (panel #212). O2 sitenin e-Arşiv'i sahibin kararıyla iptal.
 - **ModPOS adları sitede, uygulamada ve kasada** (bu PR, 29 Kasım; site #307 önce birleşir; sahibin sözleri:
   "laffogato.net ve mobil uygulamada da değişebilir, böylelikle uyumlu olur", "Iced Americano Medium yerine Iced Americano
   görünsün"; belge [docs/SITE-MENU.md › Sitedeki ad](docs/SITE-MENU.md)): ürün kartı › Site menüsü › "Sitedeki adı" ve
