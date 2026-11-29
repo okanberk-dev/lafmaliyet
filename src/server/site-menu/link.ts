@@ -193,8 +193,8 @@ type Reader = Pick<Tx, "select">;
 
 /**
  * Yeni ürün açılabilir mi: kategori var, aynı ad + boyda panel ürünü ya da bekleyen yeni ürün önerisi yok. Değilse
- * UserError. createLinkedProducts menü ve öneri kilidi altında; "Sitede de satılsın" (src/server/site-menu/create.ts)
- * siteye gitmeden önce kilitsiz de sorar (site kalemi açılıp panel ürünü açılamasın diye).
+ * UserError. "Sitede de satılsın" (src/server/site-menu/create.ts) siteye gitmeden önce kilitsiz sorar (site kalemi
+ * açılıp panel ürünü aynı adla takılmasın); createLinkedProducts aynı denetimi kilit altında yeniden yapar.
  */
 export async function assertNewFromSite(db: Reader, input: { name: string; sizes: readonly ("M" | "L" | "Tek")[]; categoryId: number }, scope: Awaited<ReturnType<typeof currentBranchScope>>): Promise<void> {
   const [category] = await db.select({ id: s.categories.id }).from(s.categories).where(eq(s.categories.id, input.categoryId)).limit(1);
@@ -238,15 +238,18 @@ export async function createLinkedProducts(
     // Yeni ürün önerisinin kilidi menü kilidinden sonra (öneri ve onay menü kilidini almaz): aynı ad + boyda bekleyen
     // öneri varsa ürün açılmaz, yoksa öneri onayda "zaten var"a takılır ve reçetesi bu ürüne ulaşmaz (denetim B14)
     await lockNewProducts(tx);
-    await assertNewFromSite(tx, { name, sizes: rows.map((r) => r.size), categoryId: input.categoryId }, scope);
+    const [category] = await tx.select({ id: s.categories.id }).from(s.categories).where(eq(s.categories.id, input.categoryId)).limit(1);
+    if (!category) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
+    const sizes = rows.map((r) => r.size);
+    const taken =
+      newFromSiteTaken(name, sizes, await tx.select({ name: s.products.name, size: s.products.size }).from(s.products)) ??
+      pendingProposalIssue(name, sizes, await pendingNewProposalRows(tx, scope, "adsiz"), NEW_FROM_SITE_PENDING_THEN);
+    if (taken) throw new UserError(taken);
     const created: { productId: number; size: "M" | "L" | "Tek"; slot: SiteMenuSlot }[] = [];
     let first: NewFromSiteResult["first"] | null = null;
     for (const r of rows) {
-      const p = await insertProduct(
-        tx,
-        { name, size: r.size, categoryId: input.categoryId, price: r.price },
-        { changedBy: user.name, changedById: user.id ?? null, copyFromId: input.copyFromId ?? null },
-      );
+      // Reçete kopyası (Yeni ürün › Sitede de satılsın) her boya; "Panelde aç ve bağla" boş reçeteyle açar
+      const p = await insertProduct(tx, { name, size: r.size, categoryId: input.categoryId, price: r.price }, { changedBy: user.name, changedById: user.id ?? null, copyFromId: input.copyFromId ?? null });
       first ??= { lines: p.lines, fireOverride: p.fireOverride, noteCopied: p.noteCopied };
       created.push({ productId: p.id, size: r.size, slot: r.slot });
     }

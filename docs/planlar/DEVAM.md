@@ -269,6 +269,22 @@ girdikten sonra).
 - Sıradaki: PR-3 hedef kâr (dal `hedef-kar`; `loadAySonu`'ya `loadProfitTarget` eklenir, kartın başlığına düğme), PR-4
   uyarılar (dal `ay-sonu-uyari`).
 
+## 29 Kasım: Yeni ürün sitede de açılır (dal sitede-de-satilsin; B2)
+
+- Sahibin sözü: "ladmin'den ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı olmadan." Tasarım
+  [menu-yonetimi.md](menu-yonetimi.md) §4.3, §6.2; site ile sözleşme: sitede göç yok, 409 `duplicate_name` sonucu
+  bilinmeyen denemeden sonra "ilk denemede açılmış" sayılır.
+- Okuma: `src/lib/site-menu/schema.ts` `homeBranch`, `categories`, `writes.create` (isteğe bağlı); `menu_sync`'te
+  `writesCreate`, `homeBranch`, `siteCategories`. Göç yok.
+- Sunucu: `src/server/site-menu/create.ts` › `createOnSite` (sitenin üç yanıtı, deneme izi `menu_create_attempts`) ve
+  `createSiteProduct` (panelin denetimleri → site → `createLinkedProducts`); eylem `createProductOnSite`
+  (`src/server/actions/site-menu.ts`, `requireAdmin`). `createLinkedProducts` işlem adı, not ve reçete kopyalamayı alır.
+- Ekran: `src/app/panel/urunler/new-product.tsx` (anahtar, sitenin alanları, kilit ve Tekrar dene); Site menüsü
+  `?sekme=site` ile Yalnız sitede açılır.
+- Testler: `tests/site-urun-ekle.test.ts`, `tests/site-urun-ekle-db.test.ts` (sahte siteyle).
+- Sıra: sitenin ucu (B1, laffogato) yayına çıkmadan bu PR birleşmez; çıkınca site `writes.create` duyurur, panel ilk
+  çekmede seçeneği gösterir. Sonra C2 (Menüden kaldır), E1 (sitedeki ad ve kategori).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

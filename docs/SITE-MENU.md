@@ -89,6 +89,54 @@ sonra Öneriler'den bağlanır; Ürünler › Yeni ürün de aynı kuralla), yuv
 siteye ulaşılamıyorsa hiçbir ürün açılmaz. İstek sürerken pencere kapanmaz. İşlem geçmişinde "Yeni ürün (siteden)". Ön dolum `src/lib/site-menu/new-product.ts`;
 testler `tests/site-urun-acma.test.ts` ve `tests/site-urun-acma-db.test.ts` (sahte siteyle).
 
+### Sitede de satılsın (Yeni ürün'den sitede kalem açma; B2, 29 Kasım 2026)
+
+Sahibin sözü (29 Kasım 2026): _"ladmin'den ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı
+olmadan."_ Kasa menüyü siteden aldığı için yalnız panelde açılan ürün kasaya gitmez. **Ürünler › Yeni ürün**'deki
+**"Sitede de satılsın (uygulama, web ve AsilPOS kasaları)"** anahtarı ürünü sitede de açar ve panel ürününe bağlar;
+kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
+[planlar/menu-yonetimi.md](planlar/menu-yonetimi.md) §4.3 (bu PR'da yalnız panel tarafı).
+
+- **Ne zaman görünür:** site bağı kuruluysa (anahtar var) ve site son çekmede kalem açma ucunu duyurduysa
+  (`writes.create: true`) ve kategorilerini gönderdiyse (`categories`); varsayılan açık. Site bağı yoksa (sitesi
+  olmayan işletme) hiç görünmez; bağ var ama site eskiyse yerinde tek cümle ("sitenin bu sürümü panelden ürün açmayı
+  desteklemiyor"). Saf koşul `src/lib/site-menu/create.ts` › `siteCreateOption`. Anahtar kapalıyken pencere bugünkü
+  gibidir (`createProduct`, yalnız panel ürünü).
+- **Alanlar** (anahtar açıkken): sitedeki ad (panelin adı varsayılan), sitenin kategorisi (sitenin listesi), fiyat (M ya
+  da tek), isteğe bağlı L fiyatı, KDV ("Menünün varsayılanı" ya da %20, %10, %1), "Menüde hemen görünsün" (varsayılan
+  açık). L yazılırsa panelde M ve L iki boy açılır; yazılmazsa tek fiyat paneldeki seçilen boyda. Reçete kopyalama
+  bugünkü gibi (iki boyda ikisine de).
+- **Sıra:** panelin kendi denetimleri (aynı ad + boy, bekleyen öneri; sitenin kopyasında aynı adlı kalem: Türkçe büyük
+  / küçük harf ve boşluk farkı gözetmeden, istek gitmeden uyarı) → `POST {site}/api/panel/menu/items` (panelin
+  anahtarıyla imzalı, en çok 8 sn; `src/server/site-menu/create.ts` › `createOnSite`) → aynı istekte
+  `createLinkedProducts` ile panel ürün(ler)i açılır ve kaleme bağlanır (yukarıdaki "Panelde aç ve bağla" çekirdeği) →
+  reçete kartı. İşlem geçmişinde **"Yeni ürün (sitede de açıldı)"**. Yalnız yönetici (`requireAdmin`); site bağı,
+  `writes.create` ve kategori sunucuda yeniden denetlenir.
+- **Gövde:** `{requestId, actor, name, categoryKey, priceMinor, priceMinorL, taxRatePct, onMenu}`; `requestId` pencere
+  açıkken sabit UUID.
+- **Sitenin yanıtları** (site ile sözleşme, 29 Kasım; sitede göç yok): 201 `{item, created: true}` ve 200 `{item,
+  created: false}` (site aynı `requestId`'yi tanıdı) kalem açık sayılır, panel ürünü bağlanır. 409 `{error:
+  "duplicate_name", item}`: aynı `requestId`'nin sonucu bilinmeyen bir denemesi (zaman aşımı, ağ hatası, 5xx) varsa "ilk
+  denemede açılmış" sayılır ve dönen kaleme bağlanır; yoksa "Sitede aynı adla bir ürün var: … Onu bağlayın ya da başka
+  ad yazın" (Site menüsü bağlantısıyla). Sonucu bilinmeyen denemeler ve sitede açılıp panelde açılamayan kalemler
+  `integration_state` › `menu_create_attempts`'te `requestId` ile altı saat tutulur (en çok 50); panel ürünü değildir.
+- **Hatalar:** siteye ulaşılamadı ya da 5xx: "Siteye ulaşılamadı; ürün eklenmedi. Tekrar dene." Zaman aşımı: "Site geç
+  yanıt verdi; ürün sitede açılmış olabilir. Tekrar dene güvenlidir (aynı ürün ikinci kez açılmaz)." İkisinde de
+  panelde hiçbir ürün yazılmaz, pencere açık kalır, sitenin alanları kilitlenir (Tekrar dene aynı isteği gönderir).
+  Kalem sitede açılıp panel ürünü açılamazsa: "Ürün sitede açıldı ama panelde açılamadı: … Ürünler › Site menüsü ›
+  Yalnız sitede'den "Panelde aç ve bağla" ile tamamlayın ya da burada Tekrar dene"; kalem sitede kalır (kasa ve
+  uygulama onu satar), Tekrar dene siteye yeniden yazmadan yalnız panel ürününü açar. Bağlantı
+  `/panel/urunler/site?sekme=site` Yalnız sitede sekmesini açar.
+- **Bildirim:** "… sitede de açıldı; şimdi reçetesini girin. Webde hemen, uygulamada ve gün açıkken AsilPOS
+  kasalarında birkaç dakika içinde görünür." ve "Sitenin paneli" düğmesi (`{site}/admin/menu/<id>/duzenle`; görsel ve
+  açıklama orada).
+- **Okumanın yeni alanları** (`src/lib/site-menu/schema.ts`, isteğe bağlı; bozuksa yok sayılır, liste yine kabul
+  edilir): `homeBranch`, `categories: [{key, label}]`, `writes.create`. Her başarılı çekmede `menu_sync`'e yazılır
+  (`writesCreate`, `homeBranch`, `siteCategories`); göç yok.
+- Testler: `tests/site-urun-ekle.test.ts` (saf) ve `tests/site-urun-ekle-db.test.ts` (sahte siteyle: kapalıyken
+  bugünkü davranış; 201, 200 `created:false`, 409 ilk denemede ve zaman aşımından sonra; zaman aşımı ve 5xx'te hiçbir
+  şey yazılmaz; sitede açıldı panelde açılamadı; `writes.create` yokken, site bağı yokken ve yönetici olmayanda ret).
+
 ### Değerlerin karşılığı
 
 - **Fiyat:** site kuruş tamsayı, panel TL (ikisi de KDV dahil). Panel → site `Math.round(TL * 100)`, site → panel
@@ -311,7 +359,8 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/server/site-menu/sync.ts` | Çekme, uygulama, durum, son listenin kopyası |
 | `src/server/site-menu/push.ts` | Panel → site yazımı ve sitenin yanıtının uygulanması |
 | `src/server/site-menu/link.ts`, `view.ts` | Bağlama / kaldırma; ekranlar için bağlantılar |
-| `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır |
+| `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`) |
+| `src/lib/site-menu/create.ts`, `src/server/site-menu/create.ts` | "Sitede de satılsın": seçeneğin koşulu, gövde, aynı ad kuralı, metinler (saf); `createOnSite` ve `createSiteProduct` (sitede aç, panelde aç ve bağla) |
 | `src/server/actions/products.ts` | `updateProductPrice`, `saveRecipe`: bağlı üründe önce site; görülen değerler |
 | `src/lib/prices/seen.ts` | Açık kalmış kartın fiyatı: dokunulmadı / yazılır / çakışma (`seenPriceDecision`) ve metinleri (saf) |
 | `src/lib/site-menu/sold-out.ts` | Tükenenler: tahta, kaydın geçerliliği, açma kuralı, tavan, hız sınırı, Bugün / zil / e-posta metinleri (saf) |
@@ -321,7 +370,8 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/app/panel/siparisler/sold-out-card.tsx`, `sold-out-search.ts` | Siparişler ekranının Tükenenler kartı ve "Tükendi işaretle" penceresi; pencerenin araması |
 | `src/server/prices/*` | Satış fiyatı geçmişi ve kasanın (ModPOS) durumu (`recordPriceChange`; `applyPlan` da çağırır), toplu değişikliğin kalem kalem site yazımı ([FIYATLAR.md](FIYATLAR.md)) |
 | `src/app/api/menu/ping/route.ts` | Sitenin pingi |
-| `src/app/panel/urunler/site/` | Eşleştirme ekranı |
+| `src/app/panel/urunler/site/` | Eşleştirme ekranı (`?sekme=site`: Yalnız sitede) |
+| `src/app/panel/urunler/new-product.tsx` | Yeni ürün penceresi ve "Sitede de satılsın" anahtarı |
 | `src/app/panel/urunler/site-link-dialog.tsx`, `[id]/site-menu-card.tsx` | Bağlama penceresi, ürün kartındaki Site menüsü |
 | `tests/site-menusu.test.ts` | Şemalar, yuvalar, plan, öneriler (sitenin tohumu × panelin tohumu), yazma gövdesi ve `expect`, `writes` bayrağı, hata metinleri, imza vektörleri, ping |
 | `tests/fiyat-cakisma.test.ts`, `tests/tukendi-db.test.ts` | Görülen fiyat kuralı; sahte siteyle ve gerçek Postgres'le kart, hücre, `expect`, 409 `stale`, 400 `body` (katı şemalı eski site), zaman aşımı, 404 |

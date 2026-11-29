@@ -11,6 +11,17 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **Yeni ürün sitede de açılır: "Sitede de satılsın"** (bu PR, 29 Kasım; B2,
+  [docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §4.3; kullanıcı belgesi
+  [docs/SITE-MENU.md › Sitede de satılsın](docs/SITE-MENU.md)): sahibin sözü "ladmin'den ürün ekleyince yansımadı AsilPOS'a".
+  Ürünler › Yeni ürün'de site bağı kuruluyken ve site kalem açma ucunu duyurduysa (`writes.create`) "Sitede de satılsın
+  (uygulama, web ve AsilPOS kasaları)" anahtarı (varsayılan açık): sitedeki ad, sitenin kategorisi, M ya da tek fiyat,
+  isteğe bağlı L, KDV, "Menüde hemen görünsün". Kalem önce sitede açılır (`POST /api/panel/menu/items`, imzalı,
+  `requestId` pencere açıkken sabit), aynı istekte panel ürün(ler)i açılıp bağlanır; uygulamaya, webe ve kasalara
+  kendiliğinden gider. Sitenin 201, 200 `created:false` ve 409 `duplicate_name` yanıtları site ile sözleşme notundaki gibi;
+  zaman aşımı ve 5xx'te panelde hiçbir şey yazılmaz. Site bağı yoksa seçenek hiç görünmez, eski sitede tek cümle.
+  Kapalıyken bugünkü Yeni ürün aynen. Göç yok. Sitedeki uç (B1) ayrı PR'da (laffogato); bu PR ondan sonra birleşir.
+
 - **Ay sonu tahmini: kart** (bu PR, 29 Kasım; L3 adım 2, PR-2,
   [docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16 madde 2; kullanıcı belgesi
   [docs/AY-SONU-TAHMINI.md](docs/AY-SONU-TAHMINI.md)): Genel bakış'ta KPI satırının altında ve Gelir-gider'de (seçili yıl

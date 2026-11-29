@@ -103,12 +103,12 @@ const EMPTY: MenuSyncState = {
   broken: [],
   unlinked: [],
   itemCount: null,
-  writesBranchPrice: false,
-  pushed: {},
-  writesExpect: false,
   writesCreate: false,
   homeBranch: null,
   siteCategories: [],
+  writesBranchPrice: false,
+  pushed: {},
+  writesExpect: false,
 };
 
 /** Listenin yetenek bayrakları ve sitenin kategorileri: her başarılı çekmede (liste uygulanmasa da) yazılır */

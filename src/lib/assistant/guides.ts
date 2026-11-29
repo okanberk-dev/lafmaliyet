@@ -233,12 +233,17 @@ export const OP_GUIDES: readonly OpGuide[] = [
   {
     id: "site-bagla",
     kind: "rehber",
-    topic: "Ürünü siteye bağlamak, siteden ürün açmak, site menüsünü eşitlemek",
-    keywords: ["siteye bağla", "site menüsü", "siteyle eşitle", "site bağlantısı", "siteden ürün"],
-    why: "Panel fiyatının üzerine sitenin fiyatı yazılır; bağlantı Tükendi'yi ve AsilPOS eşleşmesini değiştirir.",
+    topic: "Ürünü siteye bağlamak, siteden ürün açmak, yeni ürünü sitede de açmak, site menüsünü eşitlemek",
+    keywords: ["siteye bağla", "site menüsü", "siteyle eşitle", "site bağlantısı", "siteden ürün", "sitede de satılsın", "kasaya yansımadı"],
+    why: "Panel fiyatının üzerine sitenin fiyatı yazılır; bağlantı Tükendi'yi ve AsilPOS eşleşmesini değiştirir. Sitede açılan ürün uygulamaya, webe ve kasalara gider.",
     path: "/panel/urunler/site",
-    steps: ["Ürünler › Site menüsü'nü açın.", "Bağla › kalemi ve boyu seçin › fiyat farkını kontrol edin.", "Toplu eşitleme için Siteyle eşitle / Öneriler."],
-    actions: ["linkProductToSite", "createProductsFromSite", "syncSiteMenuNow", "linkSuggestedProducts", "unlinkProductFromSite", "testSiteLinks"],
+    steps: [
+      "Ürünler › Site menüsü'nü açın.",
+      "Bağla › kalemi ve boyu seçin › fiyat farkını kontrol edin.",
+      "Toplu eşitleme için Siteyle eşitle / Öneriler.",
+      "Yeni ürünü kasaya da göndermek için Ürünler › Yeni ürün'de “Sitede de satılsın”ı açık bırakın.",
+    ],
+    actions: ["linkProductToSite", "createProductsFromSite", "createProductOnSite", "syncSiteMenuNow", "linkSuggestedProducts", "unlinkProductFromSite", "testSiteLinks"],
   },
   {
     id: "satis-eslestir",
