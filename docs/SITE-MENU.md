@@ -145,6 +145,31 @@ kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
   şey yazılmaz; sitede açıldı panelde açılamadı; başka şube seçiliyken, ana şube okunamadığında, `writes.create`
   yokken, site bağı yokken ve yönetici olmayanda ret; ana şubede ve Tümü'de açılır).
 
+### Var olan ürünü sitede açmak ("Sitede aç ve bağla", 29 Kasım 2026)
+
+Sahibin sözü (29 Kasım 2026): _"ladminden … ürünü ekledim Tuzla şubeye ama lafpos.laffogato.net'te gözükmüyor."_ Ürün
+"Sitede de satılsın" görünmeden önce eklenmişti: yalnız panelde kaldı, sitede, kasada ve Uzaktan'da yoktu.
+
+- **Nerede:** ürün kartı › **Site menüsü** kartı, ürün bağlı değilken (Siteye bağla'nın altında) **"Sitede aç ve
+  bağla"**. Koşullar "Sitede de satılsın"ınkiyle aynı (`siteCreateOption`: site bağı, `writes.create`, `homeBranch`,
+  şube seçimi Tümü ya da ana şube); ek olarak aynı adın satırlarından hiçbiri bağlı olmamalı. Koşul tutmuyorsa yerinde
+  aynı tek cümleler (eski site; başka şube). Ürün kartı yalnız yöneticinin.
+- **Pencere:** sitedeki ad (panelin adı), sitenin kategorisi, fiyat (panelin satış fiyatı; ürünün M ve L boyu varsa
+  ikisi birlikte, M → `priceMinor`, L → `priceMinorL`), KDV, "Menüde hemen görünsün" (ürün menüdeyse açık).
+- **Sıra:** `createOnSite` (üç yanıt, `requestId`, deneme izi "Sitede de satılsın"daki gibi) → var olan satırlar
+  kaleme bağlanır (`linkAllOrNothing`: bağlama çekirdeği, ya hepsi ya hiçbiri) → işlem geçmişinde **"Ürün sitede açıldı
+  ve bağlandı"**. Yeni panel ürünü açılmaz; reçete, fiyat geçmişi ve satışlar yerinde kalır; panelin fiyatı sitedeki
+  fiyatla aynı olur. Kalem sitede açılıp bağlanamazsa kalem sitede kalır: Tekrar dene siteye yeniden gitmeden bağlar,
+  ya da Siteye bağla / Site menüsü › Yalnız sitede. Eylem `openExistingOnSite` (`requireAdmin`,
+  `src/server/site-menu/create.ts` › `openExistingSiteProduct`).
+- **İlk açılış:** Ürünler ve ürün kartı sayfası eşitlemeyi yanıttan sonraya bırakıyordu; güncellemeden sonraki ilk
+  açılışta panelin kopyasında `writesCreate` olmadığı için seçenek görünmedi. Şimdi site bağı kuruluyken ve kopyada
+  `writesCreate` yokken (son deneme beş dakikadan eskiyse) sayfa eşitlemeyi bekler (siteye en çok 8 sn; hata sayfayı
+  düşürmez), sonra durumu okur (`syncSiteMenuForPage`, `pageSyncMustWait`). Bayrak bir kez yazılınca beklemez.
+- Testler: `tests/site-urun-ekle.test.ts` (satırlar, metinler) ve `tests/site-urun-ekle-db.test.ts` (sahte siteyle:
+  M ve L bağlanır, yeni ürün açılmaz; tek fiyat; bağlı ürün, başka şube ve yönetici olmayan reddedilir; 409 ilk
+  denemede ve zaman aşımından sonra; zaman aşımı ve 5xx'te bağlanmaz; sitede açılıp bağlanamaz; sayfa eşitlemesi).
+
 ### Değerlerin karşılığı
 
 - **Fiyat:** site kuruş tamsayı, panel TL (ikisi de KDV dahil). Panel → site `Math.round(TL * 100)`, site → panel
@@ -367,7 +392,7 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/server/site-menu/sync.ts` | Çekme, uygulama, durum, son listenin kopyası |
 | `src/server/site-menu/push.ts` | Panel → site yazımı ve sitenin yanıtının uygulanması |
 | `src/server/site-menu/link.ts`, `view.ts` | Bağlama / kaldırma; ekranlar için bağlantılar |
-| `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`) |
+| `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`), ürün kartının "Sitede aç ve bağla"sı (`openExistingOnSite`) |
 | `src/lib/site-menu/create.ts`, `src/server/site-menu/create.ts` | "Sitede de satılsın": seçeneğin koşulu, gövde, aynı ad kuralı, metinler (saf); `createOnSite` ve `createSiteProduct` (sitede aç, panelde aç ve bağla) |
 | `src/server/actions/products.ts` | `updateProductPrice`, `saveRecipe`: bağlı üründe önce site; görülen değerler |
 | `src/lib/prices/seen.ts` | Açık kalmış kartın fiyatı: dokunulmadı / yazılır / çakışma (`seenPriceDecision`) ve metinleri (saf) |
@@ -380,6 +405,7 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/app/api/menu/ping/route.ts` | Sitenin pingi |
 | `src/app/panel/urunler/site/` | Eşleştirme ekranı (`?sekme=site`: Yalnız sitede) |
 | `src/app/panel/urunler/new-product.tsx` | Yeni ürün penceresi ve "Sitede de satılsın" anahtarı |
+| `src/app/panel/urunler/[id]/site-menu-card.tsx`, `open-on-site-dialog.tsx` | Ürün kartının Site menüsü kartı; "Sitede aç ve bağla" penceresi |
 | `src/app/panel/urunler/site-link-dialog.tsx`, `[id]/site-menu-card.tsx` | Bağlama penceresi, ürün kartındaki Site menüsü |
 | `tests/site-menusu.test.ts` | Şemalar, yuvalar, plan, öneriler (sitenin tohumu × panelin tohumu), yazma gövdesi ve `expect`, `writes` bayrağı, hata metinleri, imza vektörleri, ping |
 | `tests/fiyat-cakisma.test.ts`, `tests/tukendi-db.test.ts` | Görülen fiyat kuralı; sahte siteyle ve gerçek Postgres'le kart, hücre, `expect`, 409 `stale`, 400 `body` (katı şemalı eski site), zaman aşımı, 404 |

@@ -11,7 +11,7 @@ import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
-import { createSiteProduct } from "@/server/site-menu/create";
+import { createSiteProduct, openExistingSiteProduct } from "@/server/site-menu/create";
 import { createLinkedProducts, LINK_OFF_ERROR, linkProducts, unlinkProduct } from "@/server/site-menu/link";
 import { fetchSiteMenu, loadLinkedRows, SiteRequestError, syncSiteMenu } from "@/server/site-menu/sync";
 
@@ -169,6 +169,32 @@ export async function createProductOnSite(input: z.input<typeof zSiteProduct>) {
     const data = zSiteProduct.parse(input);
     const r = await createSiteProduct(me, data);
     if (r.status === "created") refresh();
+    return r;
+  });
+}
+
+const zExistingOnSite = z.object({
+  requestId: z.uuid({ message: "Pencereyi kapatıp yeniden açın" }),
+  productId: z.number().int().positive(),
+  siteName: zSiteProduct.shape.siteName,
+  categoryKey: zSiteProduct.shape.categoryKey,
+  priceMinor: zSitePrice("Fiyat"),
+  priceMinorL: z.union([z.literal(0), zSitePrice("L fiyatı")]),
+  taxRatePct: zSiteProduct.shape.taxRatePct,
+  onMenu: z.boolean(),
+});
+
+/**
+ * Ürün kartı › Site menüsü › "Sitede aç ve bağla" (docs/SITE-MENU.md › Var olan ürünü sitede açmak): yalnız panelde
+ * açılmış ürünü laffogato.net'te açar ve var olan satır(lar)ı kaleme bağlar; yeni panel ürünü açılmaz. Koşullar
+ * "Sitede de satılsın"ınkiyle aynı, sunucuda yeniden denetlenir.
+ */
+export async function openExistingOnSite(input: z.input<typeof zExistingOnSite>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = zExistingOnSite.parse(input);
+    const r = await openExistingSiteProduct(me, data);
+    if (r.status === "linked") refresh();
     return r;
   });
 }

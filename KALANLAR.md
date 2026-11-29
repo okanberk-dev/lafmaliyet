@@ -1,4 +1,4 @@
-# Kalanlar ve devam (29 Kasım 2026, 14:00)
+# Kalanlar ve devam (29 Kasım 2026, 14:30)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım limiti %98'e varmadan) bu dosyayı güncel duruma getirir: biten iş "Şu anki durum"a geçer, PR numarası
@@ -105,6 +105,22 @@ Türkçe yaz: ne değişti, ne yapmam gerekiyor.
   ve zamanlanmış işler belgelenir; şube, kasa ve sahip kavramları tek işletmeye gömülmez.
 
 ## 3. Şu anki durum (29 Kasım 14:00)
+
+**Son durum (14:30; önce buna bak):** sahip ana işi onayladı ("tek kayıt panelde, iki ekran, kasa panelden alır"; plan
+`docs/planlar/sube-urunleri.md` §8). Açık işler ve dalları:
+- **Panel #210** (dal `var-olan-urunu-sitede-ac`): ürün kartında "Sitede aç ve bağla" ve ilk açılışta seçeneğin
+  görünmemesi düzeltmesi. Fark okundu (baş `5c19163a`); CI yeşilse birleşmiş olmalı, değilse birleştir ve sahibe "Java
+  ürününü ürün kartından laffogato.net'e açabilirsiniz" de.
+- **Panel #209** (dal `paket-servis-baglantilari`, göç 0102) ve **kasa dalı `platform-anahtari-panelden`** (yarım, ara
+  kayıt; PR yok): paket servis anahtarları panelden. Önce kasa payını bitir (testler, belgeler, PR), sonra ikisini
+  incele ve sırayla birleştir (panel, kasa). #209 tek başına birleşmez: ekran "kasa alır" der ama kasa payı yoktur.
+- **Panel dalı `yeni-sube-sitesiz`** (ajan 14:25'te başladı; göçü de 0102: ikinci birleşen yeniden üretir): yeni şube
+  site bağı, uygulama siparişi ve masa çağrısı olmadan doğar; `tuzla` ve `marina` için davranış aynı kalmalı. PR'ı
+  açıksa incele ve birleştir.
+- Kasalar #207–#211'i bu gece kurar; lafpos.laffogato.net'te kasa ürününün "Düzenle" düğmesi kasa güncellenince açılır
+  (sahip sordu; hata değil).
+- Sahip Trendyol Go Yemek anahtarlarını ekran görüntüsüyle gönderdi: hiçbir yere yazılmadı, yazılmaz; #209 ve kasa payı
+  birleşince sahip panele kendisi girer.
 
 **Tasarım ve planlar:** `docs/planlar/sube-urunleri.md` (şubeler, site ve uygulama: sahibin onayladığı düzen; eksikler
 E1–E11 ve sıra), `docs/planlar/menu-yonetimi.md` (menü ve fiyat her yerden; §12 adımlar), `docs/planlar/ay-sonu-tahmini.md`

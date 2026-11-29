@@ -319,6 +319,18 @@ girdikten sonra).
 - Sıra: sitenin ucu (B1, laffogato) yayına çıkmadan bu PR birleşmez; çıkınca site `writes.create` duyurur, panel ilk
   çekmede seçeneği gösterir. Sonra C2 (Menüden kaldır), E1 (sitedeki ad ve kategori).
 
+## 29 Kasım: var olan ürünü sitede açıp bağlama (dal var-olan-urunu-sitede-ac)
+
+- Sahibin sözü: "ladminden … ürünü ekledim Tuzla şubeye ama lafpos.laffogato.net'te gözükmüyor … lütfen bu tarz
+  hataları kontrol et düzelt." Ürün seçenek görünmeden önce eklenmişti.
+- Sunucu: `src/server/site-menu/create.ts` › `openExistingSiteProduct` (ortak koşullar `siteCreateContext`'te;
+  `createOnSite` → `linkAllOrNothing`, `src/server/site-menu/link.ts`); eylem `openExistingOnSite`. Satırlar
+  `src/lib/site-menu/create.ts` › `existingSiteRows`.
+- Ekran: `src/app/panel/urunler/[id]/site-menu-card.tsx` ve `open-on-site-dialog.tsx`; sayfa
+  `src/app/panel/urunler/[id]/page.tsx` seçeneği `siteCreateOption` ile hesaplar.
+- İlk açılış: `src/server/site-menu/sync.ts` › `syncSiteMenuForPage` (bayrak yokken bekler) iki sayfada `after` yerine.
+- Göç yok. Sonra: Site menüsü sayfası (`/panel/urunler/site`) hâlâ `after` ile eşitler (bayrağa bakmaz).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

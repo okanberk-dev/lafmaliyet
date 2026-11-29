@@ -26,7 +26,7 @@ import { loadBranchPrices } from "@/server/data/branch-prices";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { posPendingSummaries } from "@/server/data/prices";
-import { syncSiteMenu } from "@/server/site-menu/sync";
+import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { productBreakdowns } from "./breakdowns";
@@ -59,14 +59,9 @@ export default function ProductsPage({ searchParams }: PageProps<"/panel/urunler
 async function ProductsContent({ searchParams }: { searchParams: PageProps<"/panel/urunler">["searchParams"] }) {
   await requireAdmin();
   // laffogato.net menüsü: ping kaçtıysa diye site en çok beş dakikada bir sorulur; sayfa beklemez, değişen fiyat
-  // ve menü durumu sonraki açılışta görünür (docs/SITE-MENU.md)
-  after(async () => {
-    try {
-      await syncSiteMenu("page");
-    } catch (e) {
-      console.error("[menu] sayfa eşitlemesi", e);
-    }
-  });
+  // ve menü durumu sonraki açılışta görünür (docs/SITE-MENU.md). Panelin kopyasında sitenin kalem açma duyurusu
+  // yokken (güncellemeden sonraki ilk açılış) sayfa eşitlemeyi bekler: "Sitede de satılsın" ilk açılışta da görünür
+  await syncSiteMenuForPage(after);
   const sp = await searchParams;
   // Kasada (ModPOS) değişecek fiyatlar: Fiyatlar düğmesinin rozeti (okunamazsa rozet yok); seçimin kasalarının toplamı
   // (şube kapsamı A3: "Tümü"de birden çok kasa açıkken hepsi)

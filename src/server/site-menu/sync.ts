@@ -383,6 +383,39 @@ export type MenuSyncResult =
   | { status: "error"; error: string };
 
 /**
+ * Sayfa açılışı eşitlemeyi beklemeli mi: site bağı kurulu, panelin kopyasında sitenin kalem açma duyurusu
+ * (`writesCreate`) yok ve son deneme beş dakikadan eski (ya da hiç yok). Güncellemeden sonraki ilk açılışta bayrak
+ * henüz yazılmamıştır; beklenmezse "Sitede de satılsın" ve "Sitede aç ve bağla" görünmez (sahip ürünü seçeneksiz
+ * ekledi, 29 Kasım 2026). Bayrak bir kez yazılınca bekleme olmaz.
+ */
+export function pageSyncMustWait(state: Pick<MenuSyncState, "writesCreate" | "lastPullAt">, configured: boolean, now = Date.now()): boolean {
+  if (!configured || state.writesCreate) return false;
+  return !state.lastPullAt || now - Date.parse(state.lastPullAt) >= PAGE_SYNC_INTERVAL_MS;
+}
+
+/**
+ * Ürünler ve ürün kartı sayfasının eşitlemesi: bayrak yokken (pageSyncMustWait) sayfa eşitlemeyi bekler (siteye en
+ * çok SITE_TIMEOUT_MS; hata sayfayı düşürmez, durum son hata olarak yazılır) ve true döner, çağıran durumu sonra okur.
+ * Öteki durumda eşitleme yanıt gittikten sonraya bırakılır (`schedule`: Next'in `after`'ı) ve false döner.
+ */
+export async function syncSiteMenuForPage(schedule: (task: () => Promise<void>) => void): Promise<boolean> {
+  const run = async () => {
+    try {
+      await syncSiteMenu("page");
+    } catch (e) {
+      console.error("[menu] sayfa eşitlemesi", e);
+    }
+  };
+  const configured = Boolean(siteLinkSecret());
+  if (configured && pageSyncMustWait(await readMenuSyncState().catch(() => EMPTY), configured)) {
+    await run();
+    return true;
+  }
+  schedule(run);
+  return false;
+}
+
+/**
  * Sitenin menüsünü çeker ve uygular. `page`: son denemeden beş dakika geçmediyse sormaz. Ağ ya da site hatasında
  * yalnız durum yazılır (son hata), panelde hiçbir satır değişmez.
  */
