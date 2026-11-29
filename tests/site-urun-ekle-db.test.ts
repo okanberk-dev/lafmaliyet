@@ -3,7 +3,9 @@
 // siteye yönlenir. Kalem sitede açılır, panel ürün(ler)i aynı istekte açılıp bağlanır. Sitenin üç yanıtı (201
 // `created:true`, 200 `created:false`, 409 `duplicate_name`) site ile sözleşme notundaki gibi işlenir: sonucu bilinmeyen
 // denemeden (zaman aşımı) sonra gelen 409 "ilk denemede açılmış" sayılır. Zaman aşımında ve 5xx'te panelde hiçbir
-// ürün yazılmaz; sitenin `writes.create` duyurusu yokken, site bağı yokken ve yönetici olmayanda eylem reddeder.
+// ürün yazılmaz; sitenin `writes.create` duyurusu yokken, site bağı yokken ve yönetici olmayanda eylem reddeder. Sitede
+// satış yalnız ana şubenin (sitenin `homeBranch`'ı; sahibin sözü, 29 Kasım 2026): şube seçimi Tümü ya da ana şubeyken
+// açılır, başka şube seçiliyken eylem reddeder ve siteye istek gitmez.
 //
 // SITE_EKLE_TEST_DATABASE_URL (yoksa FIFO_TEST_DATABASE_URL) verilmezse atlanır. Bir Postgres sunucusunun adresi
 // (veritabanı oluşturabilen kullanıcı): test kendi geçici veritabanını açar, migration'ları uygular, sonunda siler.
@@ -13,7 +15,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -36,6 +38,7 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
   let actions: typeof import("../src/server/actions/site-menu");
   let productActions: typeof import("../src/server/actions/products");
   let UserError: typeof import("../src/server/user-error").UserError;
+  let withBranchScope: typeof import("../src/server/branch-scope").withBranchScope;
   let category = 0;
   const realFetch = globalThis.fetch;
   const me = { id: 0, name: "Deneme Yönetici", role: "admin" as "admin" | "staff" };
@@ -45,6 +48,8 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
   let seq = 900;
   /** writes.create duyurusu */
   let announce = true;
+  /** homeBranch duyurusu (eski site göndermez) */
+  let sendHome = true;
   /** Site aynı requestId'yi tanır mı (200 created:false); tanımazsa aynı ad 409 (sözleşme notu) */
   let remembers = true;
   /** POST'un davranışı: normal, açıp yanıtı kaybetme (zaman aşımı), açmadan zaman aşımı, 500 */
@@ -86,7 +91,7 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
         version: 1,
         now: new Date().toISOString(),
         items: [...site.values()],
-        homeBranch: "tuzla",
+        ...(sendHome ? { homeBranch: "tuzla" } : {}),
         categories: CATEGORIES,
         writes: { expect: true, ...(announce ? { create: true } : {}) },
       });
@@ -153,6 +158,15 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
     stub(require.resolve("../src/server/auth/dal"), { requireUser: async () => me, requireAdmin });
     actions = await import("../src/server/actions/site-menu");
     productActions = await import("../src/server/actions/products");
+    withBranchScope = (await import("../src/server/branch-scope")).withBranchScope;
+    // Şube kütüğü: ana şube ve öteki şube (adlar uydurma: ad panelin listesinden okunur, koda gömülü değil)
+    await db
+      .insert(s.branches)
+      .values([
+        { id: "tuzla", name: "Ana Köşk", kind: "fiziksel", posSource: "modpos", sortOrder: 1 },
+        { id: "marina", name: "Yan Şube", kind: "fiziksel", posSource: "asilpos", sortOrder: 2 },
+      ])
+      .onConflictDoUpdate({ target: s.branches.id, set: { name: sql`excluded.name` } });
     const [c] = await db.insert(s.categories).values({ name: "Kahveler", sortOrder: 1 }).returning({ id: s.categories.id });
     category = c.id;
     await db.insert(s.products).values([{ categoryId: category, name: "Latte", size: "M", price: 170, sortOrder: 1 }]);
@@ -168,6 +182,7 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
 
   beforeEach(async () => {
     announce = true;
+    sendHome = true;
     remembers = true;
     postMode = "normal";
     getDown = false;
@@ -351,6 +366,35 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
     const r = await actions.syncSiteMenuNow();
     assert.equal(r.ok, true, JSON.stringify(r));
     const res = await actions.createProductOnSite(input({ name: "Eski Site Latte", siteName: "Eski Site Latte" }));
+    assert.equal(res.ok, false);
+    assert.match(res.ok ? "" : res.error, /sitenin bu sürümü panelden ürün açmayı desteklemiyor/);
+    assert.equal(posts.length, 0);
+  });
+
+  test("sitede satış yalnız ana şubenin: başka şube seçiliyken reddeder, istek gitmez; ana şubede ve Tümü'de açılır", async () => {
+    const before = await productCount();
+    const other = await withBranchScope("marina", () => actions.createProductOnSite(input({ name: "Yan Şube Latte", siteName: "Yan Şube Latte" })));
+    assert.equal(other.ok, false, JSON.stringify(other));
+    assert.equal(other.ok ? "" : other.error, "Site ve uygulama yalnız Ana Köşk şubesinindir; bu ürün yalnız panelde açılır.");
+    assert.equal(posts.length, 0);
+    assert.equal(await productCount(), before);
+    // Başka şubede bugünkü Yeni ürün (yalnız panel) çalışır
+    const local = await withBranchScope("marina", () => productActions.createProduct({ name: "Yan Şube Latte", size: "M", categoryId: category, price: 150 }));
+    assert.equal(local.ok, true, JSON.stringify(local));
+    assert.equal(posts.length, 0);
+    const home = await withBranchScope("tuzla", () => actions.createProductOnSite(input({ name: "Ana Köşk Latte", siteName: "Ana Köşk Latte" })));
+    assert.equal(home.ok && home.data.status, "created", JSON.stringify(home));
+    assert.equal(home.ok && home.data.status === "created" ? home.data.homeName : "", "Ana Köşk");
+    const all = await withBranchScope("hepsi", () => actions.createProductOnSite(input({ name: "Tümü Latte", siteName: "Tümü Latte", priceMinorL: 0 })));
+    assert.equal(all.ok && all.data.status, "created", JSON.stringify(all));
+    assert.equal(posts.length, 2);
+  });
+
+  test("sitenin ana şubesi okunamadıysa (eski site) eylem reddeder, istek gitmez", async () => {
+    sendHome = false;
+    const r = await actions.syncSiteMenuNow();
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const res = await actions.createProductOnSite(input({ name: "Şubesiz Latte", siteName: "Şubesiz Latte" }));
     assert.equal(res.ok, false);
     assert.match(res.ok ? "" : res.error, /sitenin bu sürümü panelden ürün açmayı desteklemiyor/);
     assert.equal(posts.length, 0);

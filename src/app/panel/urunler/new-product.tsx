@@ -18,7 +18,10 @@ import { SIZE_LABELS, SIZES } from "@/lib/constants";
 import {
   createdNotice,
   duplicateMessage,
+  otherBranchMessage,
+  SITE_CREATE_KASA_NOTE,
   SITE_CREATE_UNSUPPORTED,
+  siteCreateLabel,
   SITE_ITEM_NAME_MAX,
   SITE_ONLY_HREF,
   SITE_TAX_CHOICES,
@@ -48,7 +51,8 @@ export interface ProductOption {
 
 /**
  * "Sitede de satılsın" seçeneği (B2; docs/SITE-MENU.md › Sitede de satılsın). Site bağı yoksa verilmez (seçenek hiç
- * görünmez); bağ var ama site kalem açma ucunu duyurmadıysa yerinde tek cümle (`unsupported`).
+ * görünmez); bağ var ama site kalem açma ucunu duyurmadıysa yerinde tek cümle (`unsupported`); şube seçimi "Tümü" ya da
+ * sitenin ana şubesi değilse anahtar yok, yerinde "yalnız ana şubenin" cümlesi (`other-branch`).
  */
 export interface NewProductSite {
   option: Exclude<SiteCreateOption, { kind: "hidden" }>;
@@ -213,7 +217,7 @@ export function NewProductDialog({
     if (!res.ok) return void toast.error(res.error);
     const r = res.data;
     if (r.status === "created") {
-      const notice = createdNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered });
+      const notice = createdNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered, homeName: r.homeName });
       toast.success(notice.title, {
         description: copyFrom ? `${notice.description} ${copiedSummary(r.first)}` : notice.description,
         duration: 12_000,
@@ -395,10 +399,11 @@ export function NewProductDialog({
         </Field>
 
         {site?.option.kind === "unsupported" ? <p className="text-xs leading-5 text-ink-mute">{SITE_CREATE_UNSUPPORTED}</p> : null}
-        {siteCategories ? (
+        {site?.option.kind === "other-branch" ? <p className="text-xs leading-5 text-ink-mute">{otherBranchMessage(site.option.homeName)}</p> : null}
+        {site?.option.kind === "available" ? (
           <ToggleRow
-            title="Sitede de satılsın (uygulama, web ve AsilPOS kasaları)"
-            description="laffogato.net menüsünde de açılır ve bu ürüne bağlanır; fiyatı ve menü durumu iki yerde aynı kalır."
+            title={siteCreateLabel(site.option.homeName)}
+            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${SITE_CREATE_KASA_NOTE}`}
             checked={onSite}
             onChange={(v) => {
               setOnSite(v);

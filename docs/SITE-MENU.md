@@ -97,11 +97,18 @@ olmadan."_ Kasa menüyü siteden aldığı için yalnız panelde açılan ürün
 kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
 [planlar/menu-yonetimi.md](planlar/menu-yonetimi.md) §4.3 (bu PR'da yalnız panel tarafı).
 
-- **Ne zaman görünür:** site bağı kuruluysa (anahtar var) ve site son çekmede kalem açma ucunu duyurduysa
-  (`writes.create: true`) ve kategorilerini gönderdiyse (`categories`); varsayılan açık. Site bağı yoksa (sitesi
-  olmayan işletme) hiç görünmez; bağ var ama site eskiyse yerinde tek cümle ("sitenin bu sürümü panelden ürün açmayı
-  desteklemiyor"). Saf koşul `src/lib/site-menu/create.ts` › `siteCreateOption`. Anahtar kapalıyken pencere bugünkü
-  gibidir (`createProduct`, yalnız panel ürünü).
+- **Ne zaman görünür:** site bağı kuruluysa (anahtar var) ve site son çekmede kalem açma ucunu (`writes.create:
+  true`), kategorilerini (`categories`) ve ana şubesini (`homeBranch`; panelin şube listesinde de olmalı) duyurduysa;
+  varsayılan açık. Site bağı yoksa (sitesi olmayan işletme) hiç görünmez; bağ var ama site eskiyse yerinde tek cümle
+  ("sitenin bu sürümü panelden ürün açmayı desteklemiyor"). Saf koşul `src/lib/site-menu/create.ts` ›
+  `siteCreateOption`. Anahtar kapalıyken pencere bugünkü gibidir (`createProduct`, yalnız panel ürünü).
+- **Yalnız ana şube** (sahibin sözü, 29 Kasım 2026: _"sitede satılsın sadece tuzla için olacak başka hiçbir şubede
+  olmayacak"_; [planlar/menu-yonetimi.md](planlar/menu-yonetimi.md) K28): site ve uygulama yalnız sitenin ana şubesinin.
+  Seçenek yalnız şube seçimi "Tümü" ya da ana şubeyken görünür; etiketi "Sitede de satılsın (<ana şube>: web ve
+  uygulama)", açıklaması "AsilPOS kasaları menüyü siteden aldığı için ürün kasalara da gelir.". Başka şube seçiliyken
+  anahtar yok, yerinde "Site ve uygulama yalnız <ana şube> şubesinindir; bu ürün yalnız panelde açılır." (ad panelin
+  şube listesinden). Eylem de şube seçimini yeniden denetler, siteye istek gitmez. Öteki şubelerin kasaları menüyü ve
+  fiyatı siteden almayı sürdürür (eşitleme değişmez; o şubelerde sitede satış yok).
 - **Alanlar** (anahtar açıkken): sitedeki ad (panelin adı varsayılan), sitenin kategorisi (sitenin listesi), fiyat (M ya
   da tek), isteğe bağlı L fiyatı, KDV ("Menünün varsayılanı" ya da %20, %10, %1), "Menüde hemen görünsün" (varsayılan
   açık). L yazılırsa panelde M ve L iki boy açılır; yazılmazsa tek fiyat paneldeki seçilen boyda. Reçete kopyalama
@@ -127,15 +134,16 @@ kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
   Yalnız sitede'den "Panelde aç ve bağla" ile tamamlayın ya da burada Tekrar dene"; kalem sitede kalır (kasa ve
   uygulama onu satar), Tekrar dene siteye yeniden yazmadan yalnız panel ürününü açar. Bağlantı
   `/panel/urunler/site?sekme=site` Yalnız sitede sekmesini açar.
-- **Bildirim:** "… sitede de açıldı; şimdi reçetesini girin. Webde hemen, uygulamada ve gün açıkken AsilPOS
-  kasalarında birkaç dakika içinde görünür." ve "Sitenin paneli" düğmesi (`{site}/admin/menu/<id>/duzenle`; görsel ve
-  açıklama orada).
+- **Bildirim:** "… sitede de açıldı; şimdi reçetesini girin. Web ve uygulama (<ana şube>): webde hemen, uygulamada
+  birkaç dakika içinde görünür. AsilPOS kasaları menüyü siteden aldığı için ürün kasalara da gelir, gün açıkken birkaç
+  dakika içinde." ve "Sitenin paneli" düğmesi (`{site}/admin/menu/<id>/duzenle`; görsel ve açıklama orada).
 - **Okumanın yeni alanları** (`src/lib/site-menu/schema.ts`, isteğe bağlı; bozuksa yok sayılır, liste yine kabul
   edilir): `homeBranch`, `categories: [{key, label}]`, `writes.create`. Her başarılı çekmede `menu_sync`'e yazılır
   (`writesCreate`, `homeBranch`, `siteCategories`); göç yok.
 - Testler: `tests/site-urun-ekle.test.ts` (saf) ve `tests/site-urun-ekle-db.test.ts` (sahte siteyle: kapalıyken
   bugünkü davranış; 201, 200 `created:false`, 409 ilk denemede ve zaman aşımından sonra; zaman aşımı ve 5xx'te hiçbir
-  şey yazılmaz; sitede açıldı panelde açılamadı; `writes.create` yokken, site bağı yokken ve yönetici olmayanda ret).
+  şey yazılmaz; sitede açıldı panelde açılamadı; başka şube seçiliyken, ana şube okunamadığında, `writes.create`
+  yokken, site bağı yokken ve yönetici olmayanda ret; ana şubede ve Tümü'de açılır).
 
 ### Değerlerin karşılığı
 

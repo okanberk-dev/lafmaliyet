@@ -298,6 +298,9 @@ girdikten sonra).
   (`src/server/actions/site-menu.ts`, `requireAdmin`). `createLinkedProducts` işlem adı, not ve reçete kopyalamayı alır.
 - Ekran: `src/app/panel/urunler/new-product.tsx` (anahtar, sitenin alanları, kilit ve Tekrar dene); Site menüsü
   `?sekme=site` ile Yalnız sitede açılır.
+- Sahibin sözü (29 Kasım 13:00): "sitede satılsın sadece tuzla için olacak başka hiçbir şubede olmayacak". Seçenek
+  yalnız şube seçimi Tümü ya da sitenin `homeBranch`'ıyken; başka şubede yerinde tek cümle, eylem de reddeder
+  (`siteScopeAllowed`). Tasarım belgesine K28 ve §16'ya not; `KALANLAR.md` Kararlar. Marina kasasının eşitlemesi sürer.
 - Testler: `tests/site-urun-ekle.test.ts`, `tests/site-urun-ekle-db.test.ts` (sahte siteyle).
 - Sıra: sitenin ucu (B1, laffogato) yayına çıkmadan bu PR birleşmez; çıkınca site `writes.create` duyurur, panel ilk
   çekmede seçeneği gösterir. Sonra C2 (Menüden kaldır), E1 (sitedeki ad ve kategori).

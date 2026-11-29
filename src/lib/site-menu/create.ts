@@ -1,3 +1,5 @@
+import { ALL_BRANCHES } from "@/lib/branches";
+
 import type { PanelSize } from "./new-product";
 import { pushActor, SITE_UNREACHABLE, type PushFailure } from "./push";
 import { SITE_MONEY_MAX_MINOR, type SiteCategory, type SiteMenuItem } from "./schema";
@@ -8,6 +10,11 @@ import type { SiteMenuSlot } from "./slot";
  * önce sitede açar (POST /api/panel/menu/items, imzalı, panelin anahtarıyla), site 2xx verince aynı istekte panel
  * ürün(ler)ini açar ve kaleme bağlar (src/server/site-menu/create.ts). Kalem sitede açılınca uygulamaya, webe ve
  * AsilPOS kasalarına kendiliğinden gider.
+ *
+ * Site ve uygulama yalnız ana şubenindir (sitenin `homeBranch`'ı; sahibin sözü, 29 Kasım 2026: "sitede satılsın sadece
+ * tuzla için olacak başka hiçbir şubede olmayacak"): seçenek yalnız panelin şube seçimi "Tümü" ya da ana şubeyken
+ * görünür, eylem de aynı kuralla reddeder. Öteki şubelerin kasaları menüyü ve fiyatı yine siteden alır (eşitleme sürer;
+ * o şubelerde sitede satış yok).
  *
  * Tekrar güvenliği (site ile sözleşme, 29 Kasım 2026): gövdedeki `requestId` pencere açıkken sabittir. Site aynı
  * `requestId`'yi tanırsa 200 `{item, created:false}` döner; tanıyamazsa aynı adlı kalem için 409 `duplicate_name`.
@@ -68,16 +75,49 @@ export function siteNameTaken(name: string, items: readonly Pick<SiteMenuItem, "
 }
 
 /**
- * Seçeneğin durumu: site bağı yoksa hiç görünmez (sitesi olmayan işletme, §16); bağ var ama site kalem açma ucunu
- * duyurmadıysa (eski site, §6.5) yerinde tek cümle; duyurduysa ve kategorileri geldiyse anahtar (varsayılan açık).
+ * Seçeneğin durumu: site bağı yoksa hiç görünmez (sitesi olmayan işletme, §16); bağ var ama site kalem açma ucunu,
+ * kategorilerini ya da ana şubesini (`homeBranch`) duyurmadıysa (eski site, §6.5; ana şube panelin şube listesinde de
+ * olmalı) yerinde tek cümle. Şube seçimi "Tümü" ya da ana şube değilse anahtar yok, yerinde "yalnız ana şubenin"
+ * cümlesi; öyleyse anahtar (varsayılan açık). `homeName` panelin şube listesindeki ad.
  */
-export type SiteCreateOption = { kind: "hidden" } | { kind: "unsupported" } | { kind: "available"; categories: SiteCategory[] };
+export type SiteCreateOption =
+  | { kind: "hidden" }
+  | { kind: "unsupported" }
+  | { kind: "other-branch"; homeName: string }
+  | { kind: "available"; categories: SiteCategory[]; homeName: string };
 
-export function siteCreateOption(view: { configured: boolean; writesCreate: boolean; categories: readonly SiteCategory[] }): SiteCreateOption {
-  if (!view.configured) return { kind: "hidden" };
-  if (!view.writesCreate || !view.categories.length) return { kind: "unsupported" };
-  return { kind: "available", categories: [...view.categories] };
+/** Şube seçimi sitede satışa izin veriyor mu: "Tümü" ya da sitenin ana şubesi */
+export function siteScopeAllowed(scope: string, homeBranch: string | null): boolean {
+  return homeBranch !== null && (scope === ALL_BRANCHES || scope === homeBranch);
 }
+
+export function siteCreateOption(view: {
+  configured: boolean;
+  writesCreate: boolean;
+  categories: readonly SiteCategory[];
+  homeBranch: string | null;
+  scope: string;
+  branches: readonly { id: string; name: string }[];
+}): SiteCreateOption {
+  if (!view.configured) return { kind: "hidden" };
+  const home = view.homeBranch ? view.branches.find((b) => b.id === view.homeBranch) : undefined;
+  if (!view.writesCreate || !view.categories.length || !home) return { kind: "unsupported" };
+  if (!siteScopeAllowed(view.scope, home.id)) return { kind: "other-branch", homeName: home.name };
+  return { kind: "available", categories: [...view.categories], homeName: home.name };
+}
+
+/** Başka şube seçiliyken seçeneğin yerindeki cümle; eylem de aynı metinle reddeder */
+export function otherBranchMessage(homeName: string): string {
+  return `Site ve uygulama yalnız ${homeName} şubesinindir; bu ürün yalnız panelde açılır.`;
+}
+
+/** Anahtarın etiketi: sitede satışın hangi şubenin olduğunu söyler */
+export function siteCreateLabel(homeName: string): string {
+  return `Sitede de satılsın (${homeName}: web ve uygulama)`;
+}
+
+/** Anahtarın ve başarı bildiriminin kasalar cümlesi (öteki şubelerin kasaları da menüyü siteden alır) */
+export const SITE_CREATE_KASA_NOTE = "AsilPOS kasaları menüyü siteden aldığı için ürün kasalara da gelir.";
 
 /** Eski sitede seçeneğin yerindeki cümle; eylem de aynı metinle reddeder */
 export const SITE_CREATE_UNSUPPORTED = "Sitede de satmak için sitenin güncel olması gerekiyor: sitenin bu sürümü panelden ürün açmayı desteklemiyor.";
@@ -163,16 +203,16 @@ export function siteAdminHref(base: string, id: string): string {
 }
 
 /**
- * Başarı bildirimi: yansıma süresi (webde hemen; uygulamada ve gün açıkken AsilPOS kasalarında birkaç dakika içinde;
- * kesin süre verilmez) ve görsel / açıklama için sitenin paneli. `onMenu`: kalem sitede Satışta açıldı.
- * `recovered`: ürün ilk (sonucu bilinmeyen) denemede sitede açılmıştı.
+ * Başarı bildirimi: hangi şubenin web ve uygulaması, yansıma süresi (webde hemen; uygulamada ve gün açıkken AsilPOS
+ * kasalarında birkaç dakika içinde; kesin süre verilmez) ve görsel / açıklama için sitenin paneli. `onMenu`: kalem
+ * sitede Satışta açıldı. `recovered`: ürün ilk (sonucu bilinmeyen) denemede sitede açılmıştı.
  */
-export function createdNotice(name: string, opts: { onMenu: boolean; recovered: boolean }): { title: string; description: string } {
+export function createdNotice(name: string, opts: { onMenu: boolean; recovered: boolean; homeName: string }): { title: string; description: string } {
   const title = opts.recovered
     ? `${name} ilk denemede sitede açılmıştı; panelde de açıldı, şimdi reçetesini girin`
     : `${name} sitede de açıldı${opts.onMenu ? "" : " (menüde gizli)"}; şimdi reçetesini girin`;
   const when = opts.onMenu
-    ? "Webde hemen, uygulamada ve gün açıkken AsilPOS kasalarında birkaç dakika içinde görünür."
-    : "Sitede menüye konunca webde hemen, uygulamada ve gün açıkken AsilPOS kasalarında birkaç dakika içinde görünür.";
+    ? `Web ve uygulama (${opts.homeName}): webde hemen, uygulamada birkaç dakika içinde görünür. ${SITE_CREATE_KASA_NOTE.replace(".", "")}, gün açıkken birkaç dakika içinde.`
+    : `Sitede menüye konunca web ve uygulamada (${opts.homeName}) görünür. ${SITE_CREATE_KASA_NOTE}`;
   return { title, description: `${when} Görsel ve açıklama için sitenin panelini açın.` };
 }

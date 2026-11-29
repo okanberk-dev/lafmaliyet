@@ -94,6 +94,9 @@ main alındı, CI bekleniyor; panel #199 (menü tasarım belgesi) CI bekleniyor.
 - Site bağı yalnız L'Affogato'nun iki şubesinde (`tuzla`, `marina`). Yeni satılacak işletmelerde yalnız Asil yönetim paneli,
   AsilPOS Uzaktan ve kasa var; site ve uygulama yok, bağ kapalı doğar ve açılmaz (sahibin sözü: "yenilerinde otomatik
   kapatırsın ve açmazsın asla").
+- Sitede satış (web ve uygulama) yalnız ana şubenin, Tuzla'nın; Marina dahil başka hiçbir şubede yok ve açılmaz (sahibin
+  sözü, 29 Kas 13:00). Panelin "Sitede de satılsın"ı yalnız Tümü ya da Tuzla seçiliyken görünür; Marina kasasının menüyü ve
+  fiyatı siteden alması sürer (`menu-yonetimi.md` K28).
 - Yemek kartları iki şubede de telefondaki uygulamadan alınıyor, POS cihazından değil; sonradan POS'a kolayca geçilebilmeli.
 - Paket servis: Yemeksepeti ve Uber Eats kurulu; Migros Yemek kurulu değil.
 - Menüde tek kaynak site; kasanın site anahtarı fiyat yazamaz; kaldırmak silmek değildir (ayrıntı `menu-yonetimi.md` §15).

@@ -21,6 +21,7 @@ import { siteCreateOption } from "@/lib/site-menu/create";
 import { siteMarker } from "@/lib/site-menu/view";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { loadBranchPrices } from "@/server/data/branch-prices";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
@@ -133,8 +134,17 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
     };
   });
   const siteProblems = rows.filter((r) => r.site?.kind === "broken" || r.site?.kind === "missing").length;
-  // Yeni ürün › "Sitede de satılsın": site bağı yoksa hiç yok; site kalem açma ucunu duyurmadıysa tek cümle (B2)
-  const siteOption = siteCreateOption({ configured: site.configured, writesCreate: site.state.writesCreate, categories: site.state.siteCategories });
+  // Yeni ürün › "Sitede de satılsın": site bağı yoksa hiç yok; site kalem açma ucunu duyurmadıysa tek cümle (B2). Sitede
+  // satış yalnız ana şubenin (sahibin sözü, 29 Kasım): başka şube seçiliyken anahtar yok, yerinde tek cümle
+  const [scope, branchList] = await Promise.all([currentBranchScope(), listBranches()]);
+  const siteOption = siteCreateOption({
+    configured: site.configured,
+    writesCreate: site.state.writesCreate,
+    categories: site.state.siteCategories,
+    homeBranch: site.state.homeBranch,
+    scope,
+    branches: branchList,
+  });
   const newSite: NewProductSite | null = siteOption.kind === "hidden" ? null : { option: siteOption, items: site.snapshot.items.map((i) => ({ id: i.id, name: i.name })) };
 
   const active = rows.filter((r) => r.active);

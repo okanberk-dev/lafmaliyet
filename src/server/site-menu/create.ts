@@ -10,11 +10,13 @@ import {
   createRows,
   duplicateMessage,
   isUnknownOutcome,
+  otherBranchMessage,
   SITE_CREATE_PATH,
   SITE_CREATE_UNSUPPORTED,
   siteAdminHref,
   siteNameTaken,
   siteOnlyMessage,
+  siteScopeAllowed,
   type SiteCreateBody,
 } from "@/lib/site-menu/create";
 import type { PanelSize } from "@/lib/site-menu/new-product";
@@ -22,6 +24,7 @@ import type { PushFailure } from "@/lib/site-menu/push";
 import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { UserError } from "@/server/actions/util";
 import { currentBranchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 
@@ -146,6 +149,8 @@ export type SiteProductResult =
       status: "created";
       siteMenuId: string;
       siteName: string;
+      /** Sitenin ana şubesinin paneldeki adı (web ve uygulama onun) */
+      homeName: string;
       /** Sitenin panelinde kalemin düzenleme sayfası (görsel, açıklama) */
       adminUrl: string;
       /** Kalem sitede Satışta açıldı */
@@ -164,18 +169,24 @@ export type SiteProductResult =
 
 /**
  * Yeni ürünü sitede de açar ve panelde bağlı açar. Çağıran yöneticiyi denetlemiştir (requireAdmin); site bağı,
- * sitenin `writes.create` duyurusu ve kategori burada yeniden denetlenir.
+ * sitenin `writes.create` ve `homeBranch` duyurusu, şube seçimi ("Tümü" ya da ana şube; sitede satış yalnız ana şubenin)
+ * ve kategori burada yeniden denetlenir. Ret durumunda siteye istek gitmez.
  */
 export async function createSiteProduct(user: { id?: number; name: string }, input: SiteProductInput): Promise<SiteProductResult> {
   if (!siteLinkSecret()) throw new UserError(LINK_OFF_ERROR);
   const state = await readMenuSyncState();
-  if (!state.writesCreate) throw new UserError(SITE_CREATE_UNSUPPORTED);
+  if (!state.writesCreate || !state.homeBranch) throw new UserError(SITE_CREATE_UNSUPPORTED);
+  const scope = await currentBranchScope();
+  const home = (await listBranches()).find((b) => b.id === state.homeBranch);
+  if (!home) throw new UserError(SITE_CREATE_UNSUPPORTED);
+  // Site ve uygulama yalnız ana şubenin (sahibin sözü, 29 Kasım 2026): başka şube seçiliyken ürün yalnız panelde açılır
+  if (!siteScopeAllowed(scope, home.id)) throw new UserError(otherBranchMessage(home.name));
   if (!state.siteCategories.some((c) => c.key === input.categoryKey)) throw new UserError("Sitenin kategorisi bulunamadı; sayfayı yenileyin");
   const name = cleanName(input.name);
   const siteName = cleanSiteName(input.siteName);
   const rows = createRows(input.priceMinorL, input.size);
   // Panelin kendi denetimleri siteye gitmeden: kalem sitede açılıp panel ürünü aynı adla takılmasın
-  await assertNewFromSite(getDb(), { name, sizes: rows.map((r) => r.size), categoryId: input.categoryId }, await currentBranchScope());
+  await assertNewFromSite(getDb(), { name, sizes: rows.map((r) => r.size), categoryId: input.categoryId }, scope);
 
   const prior = await priorAttempt(input.requestId);
   let siteMenuId: string;
@@ -230,6 +241,7 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
     status: "created",
     siteMenuId,
     siteName: linked.siteName,
+    homeName: home.name,
     adminUrl: siteAdminHref(siteUrl(), siteMenuId),
     onMenu,
     recovered,

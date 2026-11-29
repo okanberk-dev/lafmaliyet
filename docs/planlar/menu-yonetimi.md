@@ -901,12 +901,17 @@ Her karar sonradan çevrilebilir; çevirmenin yolu yanında.
 | K25 | Site bağı yalnız L'Affogato'nun iki şubesinde (`tuzla`, `marina`); başka her şube ve işletmede kapalı doğar, kurulum ve dağıtım site adresini ve anahtarını vermez, arayüzde açma anahtarı yok | Sahibin notu (29 Kasım): yeni müşterilerde site ve uygulama yok, "açmazsın asla"; yanlış bağ başka işletmenin kasasına L'Affogato'nun menüsünü getirir | Bilerek yazılmış göçle şube eklenir |
 | K26 | Sitesi olmayan işletmede menünün kaynağı kasadır; Uzaktan kasa ürünü komutlarıyla yönetir | Site yok; A1 yolu hazır, kasanın kendi kurallarıyla (yetki, denetim kaydı) uygulanır | Çok işletmeli panelde kaynak panele alınabilir (§16.2 F kolu) |
 | K27 | Sitesiz işletmede panelden kasaya yazım (F kolu) çok işletmeli panelle birlikte tasarlanır; bu işin adımlarına girmez | Panel bugün tek işletmeli; önce işletme ayrımı | O tasarımda öne alınabilir |
+| K28 | Sitede satış (web ve uygulama) yalnız ana şubenin (Tuzla); Marina dahil başka hiçbir şubede yok ve açılmaz. Panelin 'Sitede de satılsın'ı yalnız Tümü ya da ana şube kapsamında görünür | Sahibin sözü (29 Kasım) | — |
 
 ## 16. Sitesi olmayan işletme (yeni müşteriler)
 
 Sahibin notu (29 Kasım 2026): "Şu anda Tuzla Marina ve Tuzla Köşk sitelerle eşitlensin; diğer yeni satacaklarımız sadece
 Asil yönetim paneli, uzaktan yönetim paneli (lafpos.laffogato.net) ve kasa olacak; e-ticaret sitesi, uygulama yok. Şu an
 aktif iki şube bizim olduğundan onların olması önemli; yenilerinde otomatik kapatırsın ve açmazsın asla."
+
+Sahibin sözü (29 Kasım 2026, 13:00): "sitede satılsın sadece tuzla için olacak başka hiçbir şubede olmayacak bilgin olsun".
+Sitede satış (web ve uygulama) yalnız ana şubenindir (sitenin `homeBranch`'ı: Tuzla; K28). Marina kasasının menüyü ve
+fiyatı siteden alması değişmez: eşitleme sürer; Marina için sitede satış yok.
 
 §1–§15 sitesi olan işletmeyi (L'Affogato'nun iki şubesi) anlatır. Sitesi olmayan işletmede "tek kaynak site" (K1) yoktur;
 bu bölüm o kolu ekler. Site bağı yalnız `tuzla` ve `marina` şubelerinindir (K25).
