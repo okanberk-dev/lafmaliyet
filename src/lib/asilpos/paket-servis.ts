@@ -134,7 +134,8 @@ export function yemeksepetiKimligiUret(subeId: string, rastgele: (n: number) => 
       .toUpperCase()
       .replace(/[^A-Z0-9]/g, "")
       .slice(0, 16) || "SUBE";
-  const ek = [...rastgele(6)].map((b) => KIMLIK_HARFLERI[b % KIMLIK_HARFLERI.length]).join("");
+  // 32 harf: her bayttan tam 5 bit (maske; sapma yok)
+  const ek = [...rastgele(6)].map((b) => KIMLIK_HARFLERI[b & 31]).join("");
   return `ASILPOS-${sube}-${ek}`;
 }
 
