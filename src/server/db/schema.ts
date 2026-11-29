@@ -506,9 +506,15 @@ export const salesLines = pgTable(
     isService: boolean("is_service").notNull().default(false),
     note: text("note"),
     sortOrder: integer("sort_order").notNull().default(0),
+    /**
+     * ModPOS geçmişinin içe aktarmasıyla yazıldıysa içe aktarmanın kimliği (modpos_import_days.batch ile aynı; docs/ASILPOS.md
+     * › ModPOS geçmişini içe aktarma): "Geri al" bu satırları siler. Satışlar'dan yüklenen ve elle yazılan satırda boş
+     */
+    importBatch: text("import_batch"),
   },
   (t) => [
     index("sales_lines_month_idx").on(t.month, t.branchId),
+    index("sales_lines_import_batch_idx").on(t.importBatch),
     // Ay artık şubeyle birlikte anahtar: satır ayın O ŞUBEDEKİ kaydına bağlı
     foreignKey({
       columns: [t.month, t.branchId],
@@ -2946,8 +2952,8 @@ export const modposCashSheets = pgTable(
  * yönetici ModPOS Patron'un raporlarından çıkarılmış gün dosyasını (gunler.json) yükler, önizlemeden sonra tek işlemde
  * yazılır. Yalnız AsilPOS'un ModPOS dönemi ucu okur (src/server/asilpos/modpos-gunler.ts) ve en düşük önceliktir: aynı
  * günün kasa raporu ya da kapanmış föyü varsa o geçer, içe aktarılan gün kasaya gitmez. Panelin ay rakamına, Kasa'ya
- * ve Gelir-gider'e girmez. `batch` içe aktarmanın kimliğidir: "Geri al" o içe aktarmanın satırlarını siler. Aynı (şube,
- * gün) yeniden içe aktarılınca satır yeni içe aktarmanınki olur. Tutarlar TL, KDV dahil; kişi adı yok.
+ * ve Gelir-gider'e girmez. `batch` içe aktarmanın kimliğidir (modpos_imports): "Geri al" o içe aktarmanın satırlarını
+ * siler. Aynı (şube, gün) yeniden içe aktarılınca satır yeni içe aktarmanınki olur. Tutarlar TL, KDV dahil; kişi adı yok.
  */
 export const modposImportDays = pgTable(
   "modpos_import_days",
@@ -2957,11 +2963,6 @@ export const modposImportDays = pgTable(
     /** İş günü (YYYY-MM-DD) */
     date: text("date").notNull(),
     batch: text("batch").notNull(),
-    importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
-    /** İçe aktaran yöneticinin adı */
-    importedBy: text("imported_by").notNull(),
-    /** Dosyanın adı (en çok 120) */
-    fileName: text("file_name"),
     zNo: text("z_no"),
     receipts: integer("receipts"),
     cash: doublePrecision("cash").notNull().default(0),
@@ -2978,6 +2979,24 @@ export const modposImportDays = pgTable(
   },
   (t) => [uniqueIndex("modpos_import_days_branch_date_uq").on(t.branchId, t.date), index("modpos_import_days_batch_idx").on(t.batch)],
 );
+
+/**
+ * ModPOS geçmişinin içe aktarmaları (Ayarlar › ModPOS geçmişi'nin listesi): kim, ne zaman, hangi dosya, önizlemenin
+ * özeti. Günler modpos_import_days'te, ürün satırları sales_lines'ta (`import_batch`). Geri alınınca satırlar silinir,
+ * kayıt `undone_at` ile kalır.
+ */
+export const modposImports = pgTable("modpos_imports", {
+  batch: text("batch").primaryKey(),
+  branchId: branchId(),
+  importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+  /** İçe aktaran yöneticinin adı */
+  importedBy: text("imported_by").notNull(),
+  /** Dosyanın adı (en çok 120) */
+  fileName: text("file_name"),
+  /** Yazılan gün, ay ve ürün satırı sayısı; günlerin aralığı */
+  summary: jsonb("summary").$type<{ days: number; months: string[]; lines: number; from: string | null; to: string | null }>().notNull(),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+});
 
 // ---------------------------------------------------------------- Vergi (docs/arsiv/VERGI.md)
 // Kullanılmıyor: Vergi bölümü 27 Kasım 2026'da kaldırıldı (vergiyi muhasebeci yürütüyor). Tablolar ve kayıtlar bilerek

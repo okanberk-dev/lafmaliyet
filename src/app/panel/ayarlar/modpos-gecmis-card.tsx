@@ -4,7 +4,7 @@ import { CardContent } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import type { BranchRow } from "@/lib/branches";
 import { dateTimeTR, dateTR } from "@/lib/format";
-import { listModposImports } from "@/server/asilpos/modpos-gecmis";
+import { listModposImports, type ModposImportBatch } from "@/server/asilpos/modpos-gecmis";
 import { getDb } from "@/server/db";
 
 import { ModposHistoryForm, ModposHistoryUndo } from "./modpos-gecmis-client";
@@ -15,8 +15,17 @@ import { SectionCard } from "./section-card";
  * gün dosyası (gunler.json) yüklenir, önizlenir, onaylanınca yazılır; yapılan içe aktarmalar listede, her biri geri
  * alınabilir. İçe aktarılan gün yalnız AsilPOS'un ModPOS dönemine gider ve en düşük önceliktir (kasa raporu > föy >
  * içe aktarılan); panelin ay rakamına, Kasa'ya ve Gelir-gider'e girmez. Yalnız yönetici (Ayarlar sayfası requireAdmin).
- * Ürün listesi buradan değil Satışlar'dan yüklenir (aylık liste).
+ * Ürün listesi Satışlar'a yazılır (listesi olan ay değişmez), ürünler POS adı hafızasıyla ya da ad ve boyla bağlanır.
  */
+/** "Tuzla · 09.07.2026 – 28.11.2026 · 143 gün · 5 ay ürün listesi (513 satır)" */
+function batchText(name: string, b: ModposImportBatch): string {
+  const parts = [name];
+  if (b.days) parts.push(`${dateTR(b.from)} – ${dateTR(b.to)} · ${b.days} gün`);
+  if (b.months) parts.push(`${b.months} ay ürün listesi (${b.lines} satır)`);
+  if (!b.days && !b.months) parts.push("satırı kalmadı");
+  return parts.join(" · ");
+}
+
 export async function ModposHistoryCard({ branches }: { branches: readonly BranchRow[] }) {
   const physical = branches.filter((b) => b.kind === "fiziksel");
   const batches = await listModposImports(getDb()).catch((e) => {
@@ -32,8 +41,8 @@ export async function ModposHistoryCard({ branches }: { branches: readonly Branc
       summary={batches?.length ? `${batches.length} içe aktarma` : "İçe aktarma yok"}
       description={
         <>
-          ModPOS Patron&apos;dan çıkarılan günler (ciro, ödeme türleri, indirim, ödenmez, fiş, Z no, KDV) kasanın ModPOS dönemine buradan eklenir. Kasa
-          raporu ya da ModPOS föyü olan günde onlar geçer; var olan kayıt değişmez. Ürün listesi aylık olarak Satışlar&apos;dan yüklenir.
+          ModPOS Patron&apos;dan çıkarılan günler (ciro, ödeme türleri, indirim, ödenmez, fiş, Z no, KDV) ve aylık ürün listeleri kasanın ModPOS dönemine
+          buradan eklenir. Kasa raporu ya da ModPOS föyü olan günde onlar geçer; listesi olan ay değişmez; ürünler panelin ürünlerine bağlanır.
         </>
       }
     >
@@ -48,15 +57,13 @@ export async function ModposHistoryCard({ branches }: { branches: readonly Branc
               {batches.map((b) => (
                 <li key={b.batch} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-ink">
-                      {nameOf(b.branchId)} · {dateTR(b.from)} – {dateTR(b.to)} · {b.days} gün
-                    </p>
+                    <p className="font-medium text-ink">{batchText(nameOf(b.branchId), b)}</p>
                     <p className="mt-0.5 text-[13px] text-ink-mute">
                       {dateTimeTR(b.at)} · {b.by}
                       {b.fileName ? ` · ${b.fileName}` : ""}
                     </p>
                   </div>
-                  <ModposHistoryUndo batch={b.batch} label={`${nameOf(b.branchId)} · ${dateTR(b.from)} – ${dateTR(b.to)} · ${b.days} gün`} />
+                  <ModposHistoryUndo batch={b.batch} label={batchText(nameOf(b.branchId), b)} />
                 </li>
               ))}
             </ul>

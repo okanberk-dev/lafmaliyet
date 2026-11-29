@@ -13,9 +13,10 @@ import { importModposHistory, previewModposHistory, undoModposHistory } from "@/
 type Preview = Extract<Awaited<ReturnType<typeof previewModposHistory>>, { ok: true }>["data"];
 
 /**
- * Ayarlar › ModPOS geçmişi › dosya (docs/ASILPOS.md › ModPOS geçmişini içe aktarma): şube ve gunler.json seçilir,
- * "Önizle" hiçbir şey yazmadan kaç günün ekleneceğini, kaçında kasa raporu ya da föy olduğu için kasaya onların
- * gideceğini ve kaçının alınmayacağını söyler; "İçe aktar" aynı dosyayı önizlemenin parmak iziyle yazar.
+ * Ayarlar › ModPOS geçmişi › dosya (docs/ASILPOS.md › ModPOS geçmişini içe aktarma): şube ve dosya seçilir, "Önizle"
+ * hiçbir şey yazmadan kaç günün ekleneceğini, kaçında kasa raporu ya da föy olduğu için kasaya onların gideceğini, kaçının
+ * alınmayacağını; ürün listesinin hangi aylarının yazılacağını, kaçının ürüne bağlandığını ve bağlanmayan adları
+ * söyler; "İçe aktar" aynı dosyayı önizlemenin parmak iziyle yazar.
  */
 export function ModposHistoryForm({ branches }: { branches: { id: string; name: string }[] }) {
   const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
@@ -43,7 +44,12 @@ export function ModposHistoryForm({ branches }: { branches: { id: string; name: 
         if (!preview) return;
         const res = await importModposHistory(form(preview.fingerprint));
         if (!res.ok) return void toast.error(res.error);
-        toast.success(`${res.data.written} gün içe aktarıldı`, { description: "Kasa bir sonraki çekimde alır (Yönetim › Site ve lafmaliyet › ModPOS dönemini çek)." });
+        const what = [res.data.written ? `${res.data.written} gün` : "", res.data.months ? `${res.data.months} ayın ürün listesi` : ""]
+          .filter(Boolean)
+          .join(" ve ");
+        toast.success(`${what} içe aktarıldı`, {
+          description: "Kasa bir sonraki çekimde alır (Yönetim › Site ve lafmaliyet › ModPOS dönemini çek).",
+        });
         setPreview(null);
         setFile(null);
       },
@@ -72,7 +78,7 @@ export function ModposHistoryForm({ branches }: { branches: { id: string; name: 
             ))}
           </Select>
         </Field>
-        <Field label="Gün dosyası (gunler.json)" htmlFor="modpos-gecmis-dosya" className="max-sm:w-full">
+        <Field label="Dosya (modpos-gecmis.json)" htmlFor="modpos-gecmis-dosya" className="max-sm:w-full">
           <Input
             id="modpos-gecmis-dosya"
             type="file"
@@ -93,22 +99,55 @@ export function ModposHistoryForm({ branches }: { branches: { id: string; name: 
       {preview && c ? (
         <div className="space-y-2 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="font-medium text-ink">
-            {preview.branchName} · {preview.total} gün{preview.from && preview.to ? ` (${dateTR(preview.from)} – ${dateTR(preview.to)})` : ""}
+            {preview.branchName} · {preview.total} gün
+            {preview.from && preview.to ? ` (${dateTR(preview.from)} – ${dateTR(preview.to)})` : ""}
+            {preview.months.length ? ` · ${preview.months.length} ayın ürün listesi` : ""}
           </p>
-          <ul className="space-y-0.5 text-[13px] leading-5 text-ink-mute">
-            <li>Eklenecek (panelde o gün yok, kasaya bu gider): {c.yeni}</li>
-            {c.guncel ? <li>Önceki içe aktarmanın yerine geçecek: {c.guncel}</li> : null}
-            {c.rapor ? <li>Kasa raporu var (saklanır, kasaya rapor gider): {c.rapor}</li> : null}
-            {c.foy ? <li>ModPOS föyü var (saklanır, kasaya föy gider): {c.foy}</li> : null}
-            {c.gecis ? <li>Geçiş günü ve sonrası, alınmaz: {c.gecis}</li> : null}
-            {c.eski ? <li>Geçiş gününden 400 günden eski, alınmaz: {c.eski}</li> : null}
-            <li>
-              Kasaya gidecek günlerin cirosu {money(preview.ciro)} · ödenmez {money(preview.odenmez)} · indirim {money(preview.indirim)}
-            </li>
-            {preview.switchDay ? null : <li>Bu şubenin AsilPOS&apos;a geçiş günü yok: kasa geçiş günü girilene kadar bu günleri okumaz.</li>}
-          </ul>
-          <Button onClick={runImport} disabled={pending || !preview.writeCount}>
-            {preview.writeCount} günü içe aktar
+          {preview.total ? (
+            <ul className="space-y-0.5 text-[13px] leading-5 text-ink-mute">
+              <li>Eklenecek (panelde o gün yok, kasaya bu gider): {c.yeni}</li>
+              {c.guncel ? <li>Önceki içe aktarmanın yerine geçecek: {c.guncel}</li> : null}
+              {c.rapor ? <li>Kasa raporu var (saklanır, kasaya rapor gider): {c.rapor}</li> : null}
+              {c.foy ? <li>ModPOS föyü var (saklanır, kasaya föy gider): {c.foy}</li> : null}
+              {c.gecis ? <li>Geçiş günü ve sonrası, alınmaz: {c.gecis}</li> : null}
+              {c.eski ? <li>Geçiş gününden 400 günden eski, alınmaz: {c.eski}</li> : null}
+              <li>
+                Kasaya gidecek günlerin cirosu {money(preview.ciro)} · ödenmez {money(preview.odenmez)} · indirim {money(preview.indirim)}
+              </li>
+              {preview.switchDay ? null : <li>Bu şubenin AsilPOS&apos;a geçiş günü yok: kasa geçiş günü girilene kadar bu günleri okumaz.</li>}
+            </ul>
+          ) : null}
+          {preview.months.length ? (
+            <div className="space-y-1">
+              <p className="text-[13px] font-medium text-ink-soft">Ürün listesi (Satışlar&apos;a, ay ay)</p>
+              <ul className="space-y-0.5 text-[13px] leading-5 text-ink-mute">
+                {preview.months.map((m) => (
+                  <li key={m.month}>
+                    {m.month}: {m.lines} satır, {money(m.revenue)} ·{" "}
+                    {m.status === "yeni" ? `yazılır (${m.matched} ürüne bağlı${m.service ? `, ${m.service} hizmet` : ""}, ${m.unmatched} bağlanmadı)` : m.note}
+                  </li>
+                ))}
+              </ul>
+              {preview.unmatched.length ? (
+                <details className="text-[13px] leading-5 text-ink-mute">
+                  <summary className="cursor-pointer text-ink-soft">
+                    Ürüne bağlanmayan adlar (en çok {preview.unmatched.length}; Satışlar&apos;da bağlanır)
+                  </summary>
+                  <ul className="mt-1 space-y-0.5">
+                    {preview.unmatched.map((u) => (
+                      <li key={u.posName}>
+                        {u.posName} · {money(u.revenue)}
+                        {u.suggestions.length ? ` · öneri: ${u.suggestions.join(", ")}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </div>
+          ) : null}
+          <Button onClick={runImport} disabled={pending || (!preview.writeCount && !preview.monthCount)}>
+            İçe aktar{preview.writeCount ? ` · ${preview.writeCount} gün` : ""}
+            {preview.monthCount ? ` · ${preview.monthCount} ay ürün listesi` : ""}
           </Button>
         </div>
       ) : null}
@@ -125,7 +164,9 @@ export function ModposHistoryUndo({ batch, label }: { batch: string; label: stri
       try {
         const res = await undoModposHistory(batch);
         if (!res.ok) return void toast.error(res.error);
-        toast.success(`${res.data.deleted} gün silindi`);
+        toast.success(
+          [res.data.deleted ? `${res.data.deleted} gün` : "", res.data.lines ? `${res.data.lines} ürün satırı` : ""].filter(Boolean).join(" ve ") + " silindi",
+        );
       } finally {
         setOpen(false);
       }
@@ -141,7 +182,7 @@ export function ModposHistoryUndo({ batch, label }: { batch: string; label: stri
         onConfirm={run}
         pending={pending}
         title="İçe aktarma geri alınsın mı?"
-        description={`${label}. Bu içe aktarmanın günleri silinir; kasa raporu ve föy değişmez. Kasa bir sonraki çekimde bu günleri bırakır.`}
+        description={`${label}. Bu içe aktarmanın günleri ve ürün satırları silinir; kasa raporu, föy ve Satışlar'dan yüklenen listeler değişmez. Kasa bir sonraki çekimde bu günleri bırakır.`}
         confirmLabel="Geri al"
       />
     </>

@@ -96,6 +96,7 @@ export async function branchUsageCount(db: DB, id: string): Promise<number> {
     s.modposCashSheets,
     // ModPOS geçmişinin içe aktarılan günleri (docs/ASILPOS.md › ModPOS geçmişini içe aktarma)
     s.modposImportDays,
+    s.modposImports,
     s.months,
     s.salesLines,
     s.stockCounts,

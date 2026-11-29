@@ -781,20 +781,31 @@ Kasım 2026) gelmiyordu. Panel ModPOS föyünü 1 Kasım 2026'dan beri çekiyor 
 ModPOS Patron'un rapor ekranlarından (Ciro › Günlük, İndirim, Kasa Föyü, KDV; Satış › ürün bazlı) çıkarılır ve iki
 yoldan girer:
 
-- **Günler:** Ayarlar › **ModPOS geçmişi** (yalnız yönetici). Şube ve gün dosyası (`gunler.json`) seçilir, **Önizle**
+Ayarlar › **ModPOS geçmişi** (yalnız yönetici) tek dosyayla (`modpos-gecmis.json`) ikisini birden alır:
+
+- **Günler:** şube ve dosya seçilir, **Önizle**
   hiçbir şey yazmadan sayar: eklenecek (panelde o gün yok, kasaya bu gider), önceki içe aktarmanın yerine geçecek,
   kasa raporu olan, kapanmış föyü olan (ikisi de saklanır ama kasaya rapor / föy gider), geçiş günü ve sonrası (alınmaz),
   400 günden eski (alınmaz); kasaya gidecek günlerin cirosu, ödenmezi ve indirimi. **İçe aktar** aynı dosyayı yeniden
   okur, önizlemenin parmak izi tutmazsa yazmaz; yazılacak günleri tek işlemde `modpos_import_days`'e yazar (aynı şube ve
-  gün yeniden içe aktarılınca satır yenilenir) ve işlem geçmişine "ModPOS geçmişi içe aktarıldı" düşer. Listedeki her
-  içe aktarma **Geri al** ile silinir (yalnız o içe aktarmanın şu an onda kalan satırları; "ModPOS içe aktarması geri
-  alındı"). Kasa raporu ve föy satırlarına hiç yazılmaz.
-- **Ürünler:** Satışlar'ın var olan dosya yüklemesi (`Ürün Adı;Adet;Ciro`, ay ay, şube seçili; liste indirim öncesi).
-  Bu yol değişmedi; ürün bloğu yine Satışlar'ın listesinden kurulur.
+  gün yeniden içe aktarılınca satır yenilenir). Kasa raporu ve föy satırlarına hiç yazılmaz.
+- **Ürünler (aylık liste):** dosyanın `urunler`'i ay ay Satışlar'ın listesine (`sales_lines`, `import_batch` işaretli)
+  yazılır, Satışlar'ın kuralıyla: AsilPOS'un ayı alınmaz (`modposImportRule`), geçiş ayında liste geçiş gününden önceki
+  güne kadardır, listenin son günü şubenin kendi kapsam kaydına yazılır. **Listesi olan ay hiç değişmez** (önizlemede
+  "Satışlar'da bu ayın N satırı var: dokunulmaz"; yazarken işlemin içinde yeniden bakılır). Satır panelin ürününe
+  bağlanır (`matchModposProduct`): önce Satışlar'ın POS adı hafızası (`pos_mappings`; ürün ya da HİZMET), sonra ad
+  (büyük / küçük harf ve I/İ farkı yok) ve boy panelin tek ürünüyle tutuyorsa o. Bağlanmayan satır ürünsüz yazılır,
+  önizleme bu adları tutarıyla ve öneriyle listeler; Satışlar'da bağlanır (bağlanınca hafızaya geçer). Satışlar'ın dosya
+  yüklemesi de aynı listeyi yazabilir; ikisi aynı ayı ezmez.
+- İşlem geçmişine "ModPOS geçmişi içe aktarıldı" düşer; içe aktarma `modpos_imports`'a kaydedilir (kim, ne zaman, dosya,
+  özet). Listedeki her içe aktarma **Geri al** ile silinir: o içe aktarmanın şu an onda kalan günleri ve yazdığı ürün
+  satırları ("ModPOS içe aktarması geri alındı"); Satışlar'dan yüklenen satırlar, rapor ve föy değişmez.
 
 Dosyanın biçimi (`src/lib/asilpos/modpos-ice-aktarim.ts`): `{ "sube": "tuzla", "days": [{ "date", "kart", "nakit",
 "yemek", "online", "diger", "ciro"?, "indirim"?, "odenmez"?, "ikram"?, "fis"?, "zNo"?, "kdv"?: [{ "rate", "base", "vat"
-}] }] }`; bu ucun gün biçimi, bilinmeyen alanlar yok sayılır. Kurallar: en çok 500 gün, 1 MB; aynı gün iki kez yok;
+}] }], "urunler"?: { "2026-07": { "to"?, "satirlar": [{ "ad", "boy"?: "M" | "L" | null, "adet", "tutar", "posAd"? }] } }
+}`; günler bu ucun gün biçimidir, bilinmeyen alanlar yok sayılır, gün ya da ürün listesinden biri yeter. Satırın
+Satışlar'daki adı `posAd`, yoksa ad + " MEDIUM" / " LARGE", yoksa ad. Kurallar: en çok 500 gün, 1 MB; aynı gün iki kez yok;
 `ciro` verilmişse ödemelerin toplamına kuruşu kuruşuna eşit; tutarlar sıfırdan küçük değil; dosyanın `sube`'si seçilen
 şubeden başkaysa reddedilir. Ödenmez ve ikram tek tutarda saklanır (bu ucun kuralı: hepsi `odenmez`'e).
 

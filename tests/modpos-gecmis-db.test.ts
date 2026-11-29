@@ -41,7 +41,16 @@ const SAMPLE = parsed.foy;
 function foy(day: string, o: { kart: number; nakit: number; fis: number; zNo: string; open?: boolean }): KasaFoyu {
   const f = structuredClone(SAMPLE);
   const k = f.kasalar[0];
-  const pay = (i: number, kod: string, satis: number) => ({ ...k.odemeler[i], kod, satis, cariTahsilat: 0, sistem: satis, defter: satis, fark: 0, kirilim: [] });
+  const pay = (i: number, kod: string, satis: number) => ({
+    ...k.odemeler[i],
+    kod,
+    satis,
+    cariTahsilat: 0,
+    sistem: satis,
+    defter: satis,
+    fark: 0,
+    kirilim: [],
+  });
   f.kasaGunu = day;
   f.kasalar = [
     {
@@ -81,9 +90,9 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
   let actions: typeof import("../src/server/actions/modpos-gecmis");
   let core: typeof import("../src/server/asilpos/modpos-gecmis");
 
-  const form = (days: unknown[], o: { branchId?: string; fingerprint?: string; sube?: string | null } = {}) => {
+  const form = (days: unknown[], o: { branchId?: string; fingerprint?: string; sube?: string | null; urunler?: unknown } = {}) => {
     const fd = new FormData();
-    const body = { ...(o.sube === null ? {} : { sube: o.sube ?? ASILPOS_SUBE }), days };
+    const body = { ...(o.sube === null ? {} : { sube: o.sube ?? ASILPOS_SUBE }), days, ...(o.urunler ? { urunler: o.urunler } : {}) };
     fd.set("file", new File([JSON.stringify(body)], "gunler.json", { type: "application/json" }));
     fd.set("branchId", o.branchId ?? ASILPOS_SUBE);
     if (o.fingerprint) fd.set("fingerprint", o.fingerprint);
@@ -105,13 +114,23 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
       require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
     };
     stub("server-only", {});
-    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
+    stub("next/cache", {
+      ...require("next/cache"),
+      refresh: () => {},
+      revalidatePath: () => {},
+      revalidateTag: () => {},
+      cacheTag: () => {},
+      cacheLife: () => {},
+    });
     const dbModule = await import("../src/server/db");
     db = dbModule.getDb();
     await migrate(db, { migrationsFolder: "drizzle" });
     await seedBranches(db);
     const [u] = await db.insert(s.users).values({ email: "yonetici@laffogato.net", name: "Yönetici", passwordHash: "x", role: "admin" }).returning();
-    stub(require.resolve("../src/server/auth/dal"), { requireAdmin: async () => ({ ...u, role: "admin" }), requireUser: async () => ({ ...u, role: "admin" }) });
+    stub(require.resolve("../src/server/auth/dal"), {
+      requireAdmin: async () => ({ ...u, role: "admin" }),
+      requireUser: async () => ({ ...u, role: "admin" }),
+    });
     modpos = await import("../src/server/asilpos/modpos-gunler");
     store = await import("../src/server/modpos/store");
     core = await import("../src/server/asilpos/modpos-gecmis");
@@ -125,11 +144,25 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
   });
 
   beforeEach(async () => {
-    await db.execute(sql`TRUNCATE modpos_import_days, modpos_cash_sheets, cash_reports, activity_log RESTART IDENTITY CASCADE`);
+    await db.execute(sql`TRUNCATE modpos_imports, modpos_import_days, modpos_cash_sheets, cash_reports, activity_log, sales_lines, months, integration_state, pos_mappings RESTART IDENTITY CASCADE`);
+    await db.execute(sql`DELETE FROM products`);
+    await db.execute(sql`DELETE FROM categories`);
     await db.delete(s.settings).where(eq(s.settings.key, "asilposGecisGunu"));
     await db.insert(s.settings).values({ key: "asilposGecisGunu", value: SWITCH });
     // 18 Kasım: kasa raporu; 19 Kasım: kapanmış föy; 20 Kasım: açık föy (içe aktarılan geçer)
-    await db.insert(s.cashReports).values({ date: "2026-11-18", branchId: ASILPOS_SUBE, zNo: "RAPOR", receipts: 3, zTotal: 500, cash: 200, card: 300, discounts: 0, submittedByName: "Ayşe" });
+    await db
+      .insert(s.cashReports)
+      .values({
+        date: "2026-11-18",
+        branchId: ASILPOS_SUBE,
+        zNo: "RAPOR",
+        receipts: 3,
+        zTotal: 500,
+        cash: 200,
+        card: 300,
+        discounts: 0,
+        submittedByName: "Ayşe",
+      });
     await saveFoy(foy("2026-11-19", { kart: 700, nakit: 0, fis: 4, zNo: "FOY-19" }));
     await saveFoy(foy("2026-11-20", { kart: 9_999, nakit: 0, fis: 1, zNo: "ACIK", open: true }));
   });
@@ -243,5 +276,97 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
     assert.deepEqual((await modpos.loadModposDays(db, MODPOS_SUBE)).days, []);
     // Marina'nın ucu Tuzla'nın içe aktarılan gününü görmez
     assert.equal((await daysOf()).filter((d) => d.kaynak === "ice_aktarim").length, 0);
+  });
+
+  test("ürün listesi: listesi olmayan ay Satışlar'a yazılır, ürünler hafızayla ya da ad ve boyla bağlanır; listesi olan ay ve AsilPOS'un ayı alınmaz; uçta ürün bloğu; geri alma satırları siler", async () => {
+    const [cat] = await db.insert(s.categories).values({ name: "Kahveler", sortOrder: 1 }).returning();
+    const [latteM, latteL] = await db
+      .insert(s.products)
+      .values([
+        { categoryId: cat.id, name: "Latte", size: "M", price: 200 },
+        { categoryId: cat.id, name: "Latte", size: "L", price: 220 },
+      ])
+      .returning({ id: s.products.id });
+    await db.insert(s.posMappings).values({ posName: "KARAOKE TOPLU", productId: null, isService: true });
+    // Ekim'in listesi Satışlar'dan zaten yüklenmiş: dokunulmaz
+    await db.insert(s.months).values({ month: "2026-10", branchId: ASILPOS_SUBE });
+    await db.insert(s.salesLines).values({ month: "2026-10", branchId: ASILPOS_SUBE, posName: "ELLE", qty: 1, revenue: 100, sortOrder: 1 });
+    const urunler = {
+      "2026-10": { satirlar: [{ ad: "LATTE", boy: "M", adet: 5, tutar: 1_000 }] },
+      "2026-11": {
+        to: "2026-11-21",
+        satirlar: [
+          { ad: "LATTE", boy: "M", adet: 10, tutar: 2_000 },
+          { ad: "LATTE", boy: "L", adet: 4, tutar: 880, posAd: "LATTE LARGE" },
+          { ad: "Karaoke Toplu", adet: 1, tutar: 1_000 },
+          { ad: "SAN SEBASTIAN", adet: 3, tutar: 990 },
+        ],
+      },
+      "2026-12": { satirlar: [{ ad: "LATTE", boy: "M", adet: 1, tutar: 200 }] },
+    };
+    const pre = await actions.previewModposHistory(form(FILE.slice(0, 2), { urunler }));
+    assert.ok(pre.ok, pre.ok ? "" : pre.error);
+    assert.deepEqual(
+      pre.data.months.map((m) => [m.month, m.status, m.lines, m.matched, m.service, m.unmatched]),
+      [
+        ["2026-10", "var", 1, 0, 0, 0],
+        ["2026-11", "yeni", 4, 2, 1, 1],
+        ["2026-12", "gecis", 1, 0, 0, 0],
+      ],
+    );
+    assert.deepEqual(pre.data.unmatched, [{ posName: "SAN SEBASTIAN", qty: 3, revenue: 990, suggestions: [] }]);
+    assert.equal(pre.data.monthCount, 1);
+    assert.equal((await db.select().from(s.salesLines)).length, 1, "önizleme yazmaz");
+
+    const ok = await actions.importModposHistory(form(FILE.slice(0, 2), { urunler, fingerprint: pre.data.fingerprint }));
+    assert.ok(ok.ok, ok.ok ? "" : ok.error);
+    assert.deepEqual([ok.data.written, ok.data.months, ok.data.lines], [2, 1, 4]);
+    const nov = await db.select().from(s.salesLines).where(eq(s.salesLines.month, "2026-11"));
+    assert.deepEqual(
+      nov.map((l) => [l.posName, l.productId, l.isService, l.qty, l.revenue, l.importBatch === ok.data.batch]),
+      [
+        ["LATTE MEDIUM", latteM.id, false, 10, 2_000, true],
+        ["LATTE LARGE", latteL.id, false, 4, 880, true],
+        ["Karaoke Toplu", null, true, 1, 1_000, true],
+        ["SAN SEBASTIAN", null, false, 3, 990, true],
+      ],
+    );
+    const oct = await db.select().from(s.salesLines).where(eq(s.salesLines.month, "2026-10"));
+    assert.deepEqual(
+      oct.map((l) => [l.posName, l.importBatch]),
+      [["ELLE", null]],
+      "Ekim'in var olan listesi değişmedi",
+    );
+    // Listenin son günü şubenin kendi kaydına yazıldı; uç ürün bloğunu verir (bağlı satır panelin adı ve boyuyla)
+    const [cov] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "sales.coverage.sube"));
+    assert.deepEqual((cov.value as Record<string, Record<string, string>>)[ASILPOS_SUBE], { "2026-11": "2026-11-21" });
+    const block = (await modpos.loadModposDays(db, ASILPOS_SUBE)).urunler;
+    assert.ok(block, "ürün bloğu var");
+    assert.equal(block.to, "2026-11-21");
+    assert.deepEqual(
+      block.rows.map((r) => [r.ad, r.boy, r.adet, r.tutar]),
+      [
+        ["Latte", "M", 10, 2_000],
+        ["Karaoke Toplu", null, 1, 1_000],
+        ["SAN SEBASTIAN", null, 3, 990],
+        ["Latte", "L", 4, 880],
+        ["ELLE", null, 1, 100],
+      ],
+      "Ekim'in Satışlar listesi de blokta (listesi olan aylar kesintisiz)",
+    );
+    const list = await core.listModposImports(db);
+    assert.deepEqual(
+      list.map((b) => [b.days, b.months, b.lines, b.by, b.fileName]),
+      [[2, 1, 4, "Yönetici", "gunler.json"]],
+    );
+    const log = await db.select().from(s.activityLog);
+    assert.match(log[0].detail ?? "", /ürün listesi 1 ay, 4 satır \(3 eşleşti\) · 2 ayın listesi alınmadı/);
+
+    const undo = await actions.undoModposHistory(ok.data.batch);
+    assert.ok(undo.ok);
+    assert.deepEqual([undo.data.deleted, undo.data.lines], [2, 4]);
+    assert.equal((await db.select().from(s.salesLines).where(eq(s.salesLines.month, "2026-11"))).length, 0);
+    assert.equal((await db.select().from(s.salesLines)).length, 1, "Ekim'in satırı kalır");
+    assert.deepEqual(await core.listModposImports(db), [], "geri alınan içe aktarma listeden çıkar");
   });
 });

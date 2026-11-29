@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { modposDay } from "../src/lib/asilpos/modpos-gunler";
-import { MODPOS_IMPORT_MAX, parseModposImport, previewModposImport, type ModposImportDay } from "../src/lib/asilpos/modpos-ice-aktarim";
+import { matchModposProduct, MODPOS_IMPORT_MAX, parseModposImport, previewModposImport, type ModposImportDay } from "../src/lib/asilpos/modpos-ice-aktarim";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
@@ -88,7 +88,7 @@ test("dosya: bozuk olan reddedilir, ilk hatanın günü ve alanıyla", () => {
     return r.ok ? "" : r.error;
   };
   assert.match(bad("{"), /JSON değil/);
-  assert.match(bad(JSON.stringify({ days: [] })), /gün yok/);
+  assert.match(bad(JSON.stringify({ days: [] })), /gün de ürün listesi de yok/);
   assert.match(bad(file([gun("2026-02-30")])), /Geçersiz tarih/);
   assert.match(bad(file([gun("2026-07-09", { kart: -1, ciro: -1 + 150 })])), /^2026-07-09: kart · Tutar eksi olamaz$/);
   assert.match(bad(file([gun("2026-07-09", { ciro: 1_150.01 })])), /^2026-07-09: ciro \(1150\.01\) ödemelerin toplamını \(1150\) tutmuyor$/);
@@ -103,7 +103,19 @@ test("dosya: bozuk olan reddedilir, ilk hatanın günü ve alanıyla", () => {
 });
 
 test("önizleme: her gün tek sınıfta; geçiş günü ve sonrası ile 400 günden eski yazılmaz; kasaya gidenlerin toplamı", () => {
-  const day = (date: string, card = 100): ModposImportDay => ({ date, zNo: null, receipts: 1, cash: 0, card, mealCard: 0, online: 0, other: 0, discounts: 5, offRevenue: 10, vat: null });
+  const day = (date: string, card = 100): ModposImportDay => ({
+    date,
+    zNo: null,
+    receipts: 1,
+    cash: 0,
+    card,
+    mealCard: 0,
+    online: 0,
+    other: 0,
+    discounts: 5,
+    offRevenue: 10,
+    vat: null,
+  });
   const days = ["2025-10-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"].map((d) => day(d));
   const p = previewModposImport(days, "2026-11-29", {
     reports: new Set(["2026-11-25"]),
@@ -140,4 +152,83 @@ test("tel: uç içe aktarılanı en sona koyar; eylem önizlemenin parmak izini 
   const server = read("src/server/asilpos/modpos-gecmis.ts");
   assert.doesNotMatch(server, /\.(insert|update|delete)\(s\.(cashReports|modposCashSheets)\)/);
   assert.match(read("src/app/panel/ayarlar/page.tsx"), /<ModposCard scope=\{scope\} branches=\{branches\} \/>\s*<ModposHistoryCard branches=\{branches\} \/>/);
+});
+
+test("ürün listesi: ay ay, Satışlar adı posAd ya da ad + boy; boş satır düşer; bozuk ay ve satır reddedilir", () => {
+  const r = parseModposImport(
+    JSON.stringify({
+      sube: "tuzla",
+      urunler: {
+        "2026-11": {
+          to: "2026-11-28",
+          satirlar: [
+            { ad: "LATTE", boy: "M", adet: 189, tutar: 41_355.09 },
+            { ad: "LATTE", boy: "L", adet: 65, tutar: 15_644.91, posAd: "LATTE  LARGE" },
+            { ad: "ICED AMERICANO", boy: "M", adet: 99, tutar: 16_335, posAd: "ICED AMERICANO MEDİUM" },
+            { ad: "SU (CAM)", boy: null, adet: 152, tutar: 9_120 },
+            { ad: "BOŞ", adet: 0, tutar: 0 },
+          ],
+        },
+        "2026-07": { satirlar: [{ ad: "TEA", adet: 1, tutar: 80 }] },
+      },
+    }),
+  );
+  assert.ok(r.ok, r.ok ? "" : r.error);
+  assert.deepEqual(r.days, []);
+  assert.deepEqual(
+    r.months.map((m) => [m.month, m.through, m.lines.length]),
+    [
+      ["2026-07", null, 1],
+      ["2026-11", "2026-11-28", 4],
+    ],
+  );
+  assert.deepEqual(
+    r.months[1].lines.map((l) => [l.posName, l.ad, l.boy, l.qty, l.revenue]),
+    [
+      ["LATTE MEDIUM", "LATTE", "M", 189, 41_355.09],
+      ["LATTE LARGE", "LATTE", "L", 65, 15_644.91],
+      ["ICED AMERICANO MEDİUM", "ICED AMERICANO", "M", 99, 16_335],
+      ["SU (CAM)", "SU (CAM)", null, 152, 9_120],
+    ],
+  );
+  const bad = (urunler: unknown) => {
+    const x = parseModposImport(JSON.stringify({ urunler }));
+    return x.ok ? "" : x.error;
+  };
+  assert.match(bad({ "2026-13": { satirlar: [] } }), /ayı geçersiz/);
+  assert.match(bad({ "2026-11": { to: "2026-10-31", satirlar: [{ ad: "A", adet: 1, tutar: 1 }] } }), /ayın içinde değil/);
+  assert.match(bad({ "2026-11": { satirlar: [{ ad: "", adet: 1, tutar: 1 }] } }), /^2026-11 1\. ürün: ad · Ürün adı boş$/);
+  assert.match(bad({ "2026-11": { satirlar: [{ ad: "A", boy: "XL", adet: 1, tutar: 1 }] } }), /boy/);
+});
+
+test("ürün eşleme: önce POS adı hafızası (ürün ya da hizmet), sonra ad ve boyla tek ürün; birden çok aday ya da yoksa öneri", () => {
+  const products = [
+    { id: 1, name: "Latte", size: "M" as const },
+    { id: 2, name: "Latte", size: "L" as const },
+    { id: 3, name: "Su (Cam)", size: "Tek" as const },
+    { id: 4, name: "Iced Americano", size: "M" as const },
+    { id: 5, name: "Iced Americano", size: "L" as const },
+    { id: 6, name: "Çay", size: "Tek" as const },
+    { id: 7, name: "Çay", size: "M" as const },
+  ];
+  const memory = (posName: string) =>
+    ({ "KARAOKE TOPLU": { productId: null, isService: true }, "ICE CARAMEL LATTE M": { productId: 1, isService: false } })[posName];
+  const m = (posName: string, ad: string, boy: "M" | "L" | null) => matchModposProduct({ posName, ad, boy }, memory, products);
+  assert.deepEqual(m("KARAOKE TOPLU", "KARAOKE TOPLU", null), { kind: "hafiza", productId: null, isService: true });
+  assert.deepEqual(m("ICE CARAMEL LATTE M", "ICE CARAMEL LATTE", "M"), { kind: "hafiza", productId: 1, isService: false });
+  assert.deepEqual(m("LATTE LARGE", "LATTE", "L"), { kind: "ad", productId: 2, isService: false });
+  // I / İ ve büyük / küçük harf farkı yok
+  assert.deepEqual(m("ICED AMERICANO MEDİUM", "İCED AMERİCANO", "M"), { kind: "ad", productId: 4, isService: false });
+  assert.deepEqual(m("SU (CAM)", "SU (CAM)", null), { kind: "ad", productId: 3, isService: false });
+  // Boysuz satır: adın tek boylu ürünü
+  assert.deepEqual(m("ÇAY", "ÇAY", null), { kind: "ad", productId: 6, isService: false });
+  // Boysuz ve adın tek boylusu yok, iki boy var: bağlanmaz, öneri o adın ürünleri
+  const latte = m("LATTE", "LATTE", null);
+  assert.equal(latte.kind, "yok");
+  assert.deepEqual(latte.kind === "yok" ? latte.suggestions : [], ["Latte (M)", "Latte (L)"]);
+  // Ad hiç tutmuyor: içeren / içinde geçen ürün önerisi
+  const iced = m("ICED AMERICANO XL", "ICED AMERICANO XL", null);
+  assert.deepEqual(iced.kind === "yok" ? iced.suggestions : null, ["Iced Americano (M)", "Iced Americano (L)"]);
+  const none = m("SAN SEBASTIAN", "SAN SEBASTIAN", null);
+  assert.deepEqual(none, { kind: "yok", productId: null, isService: false, suggestions: [] });
 });
