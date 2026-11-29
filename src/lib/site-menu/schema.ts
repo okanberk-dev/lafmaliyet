@@ -12,7 +12,8 @@ import { z } from "zod";
  * Yazma (POST /api/panel/menu) yanıtı: { item } aynı biçimde; 409 `stale` yanıtı da güncel kalemi taşır.
  * `homeBranch` (uygulamanın ve webin şubesi), `categories` (sitenin kategorileri, menü sırasıyla) ve `writes.create`
  * (kalem açma ucu POST /api/panel/menu/items var; Ürünler › Yeni ürün › "Sitede de satılsın") isteğe bağlıdır; yoksa
- * ya da bozuksa yok sayılır, liste yine kabul edilir (docs/planlar/menu-yonetimi.md §6.1).
+ * ya da bozuksa yok sayılır, liste yine kabul edilir (docs/planlar/menu-yonetimi.md §6.1). `writes.name` (29 Kas 2026):
+ * yazma ucu kalemin adını da alır (`name`, `expect.name`; ürün kartı › "Sitedeki adı", Site menüsü › "ModPOS adları").
  *
  * Fiyat ve durum alanları (id, priceMinor, priceMinorL, isActive) katıdır: biri bozuksa liste bütünüyle reddedilir
  * (bozuk satırı atlamak onu "sitede silinmiş" gösterip bağlantıyı kaldırırdı). Ad, kategori, sıra ve zaman gösterim
@@ -104,7 +105,7 @@ const branchPricesSchema = z.array(siteBranchPriceSchema).max(SITE_BRANCH_PRICES
 
 /** Yetenek bayrağı: yoksa ya da bozuksa hiçbir yeni alan duyurulmamış sayılır (eski site) */
 const writesSchema = z
-  .object({ expect: z.boolean().catch(false), branchPrice: z.boolean().catch(false), create: z.boolean().catch(false) })
+  .object({ expect: z.boolean().catch(false), branchPrice: z.boolean().catch(false), create: z.boolean().catch(false), name: z.boolean().catch(false) })
   .partial()
   .optional()
   .catch(undefined);
@@ -174,6 +175,8 @@ export interface SiteMenuList {
   branchPrices: SiteBranchPrice[] | null;
   /** Site kalem açma ucunu duyurdu (`writes.create`; POST /api/panel/menu/items); yoksa false: "Sitede de satılsın" yok */
   writesCreate: boolean;
+  /** Site yazma ucunda kalemin adını kabul ediyor (`writes.name`); yoksa false: panel ad değiştirmeyi önermez */
+  writesName: boolean;
   /** Uygulamanın ve webin şubesi (`homeBranch`); eski sitede ya da bozuksa null */
   homeBranch: string | null;
   /** Sitenin kategorileri, menü sırasıyla; eski sitede ya da bozuksa boş */
@@ -202,6 +205,7 @@ export function parseSiteMenuList(json: unknown): SiteMenuList {
     writesBranchPrice: parsed.data.writes?.branchPrice === true,
     branchPrices: parsed.data.branchPrices ?? null,
     writesCreate: parsed.data.writes?.create === true,
+    writesName: parsed.data.writes?.name === true,
     homeBranch: parsed.data.homeBranch ?? null,
     categories: parsed.data.categories ?? [],
   };

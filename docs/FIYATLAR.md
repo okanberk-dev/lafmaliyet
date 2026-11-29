@@ -361,6 +361,8 @@ yazılmaz. Bir şubenin kendi fiyatını asistan yazmaz; Şube fiyatı sekmesini
 | `products.pos_stale_price`, `pos_stale_since` | ESKİ (göç 0079'a kadar kasanın durumu); okunmaz, yazılmaz, sonraki göçle kalkar |
 | `integration_state.menu_site_branch_prices` | Sitenin şube fiyatı satırları (`now`, `at`, `rows`), menü çekmesinde ve şube fiyatı yazımının yanıtıyla ([SITE-MENU.md](SITE-MENU.md)) |
 | `pos_daily_sales.list_prices` | AsilPOS gün sonu satırının liste fiyatları (`[{price, qty}]`, eski AsilPOS'ta null); migration `0077_sube_fiyati` |
+| `sale_items`, `products.sale_item_id` | Satış kalemi (kasada tek ürün, M ve L birlikte; [kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) §2.2). Taban fiyat `products.price`'ta kalır; migration `0105_satis_kalemi`, geri doldurma `0106_satis_kalemi_veri`. P1'de hiçbir ekran okumaz |
+| `sale_item_branch_prices` | Kalemin şube fiyatı (kuruş; satır eklenir, silinmez; `branchPriceAt` kuralı). Bağlı kalemde sitenin satırlarının aynası (`source = 'site'`; göç `integration_state.menu_site_branch_prices`'ı kopyaladı, her çekmede yenilenmesi P2'de), bağlı olmayan kalemde ve sitesiz şubede panel (`source = 'panel'`, P3) |
 
 Ayrı bir toplu değişiklik tablosu yok: başlık satırlardan türer. Migration `fiyat_gecmisi` (numarası birleştirmede
 verilir). `npm run db:reset` ürünlerle birlikte geçmişi de siler; tam yedek yeni tabloyu ve sütunları kendiliğinden

@@ -17,6 +17,21 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `https://lafpos.laffogato.net/api/yemeksepeti`; Delivery Hero talep metni kartta. Kalan: Delivery Hero bilgileri gelince
   Vercel'e girilmesi, Delivery Hero'nun test ortamında bir tur, açık/kapalının kasa arayüzüne bağlanması (zincir kodu),
   menü gönderimi.
+- **Kasa menüsü P1: satış kalemi veri modeli** (dal satis-kalemi-veri-modeli, 29 Kasım;
+  [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §2.2–2.3, §11.3): yeni tablolar `sale_items`
+  (kasada tek ürün: M ve L birlikte, kalıcı kimlik), `sale_item_branches` (kalemin şubeleri), `sale_item_branch_prices`
+  (şube fiyatı) ve `products.sale_item_id`. Göç `0105_satis_kalemi` (yalnız ekleme) ve `0106_satis_kalemi_veri` (geri
+  doldurma, tekrar güvenli): bağlı her site kalemi bir kalem (sitenin adıyla), bağsız satırlar ada göre (Tek ayrı); bağlı
+  kalem `site` özelliği açık şubelerde, bağsız kalem hiçbir şubede; sitenin şube fiyatı kopyası `source = 'site'`. Yeni
+  ürün, bağlama, bağ kaldırma, ad / boy / kategori değişikliği ve silme kalemi eşitler (`syncSaleItems`). Saf okuyucu
+  `loadBranchMenu(şube, an)` hiçbir ekran ve uçta kullanılmıyor (P2). Kullanıcının göreceği: hiçbir şey. Canlı veri
+  kopyasında prova: denetim sorguları tuttu, var olan tablolarda hiçbir değer değişmedi.
+- **ModPOS adları sitede, uygulamada ve kasada** (bu PR, 29 Kasım; site #307 önce birleşir; sahibin sözleri:
+  "laffogato.net ve mobil uygulamada da değişebilir, böylelikle uyumlu olur", "Iced Americano Medium yerine Iced Americano
+  görünsün"; belge [docs/SITE-MENU.md › Sitedeki ad](docs/SITE-MENU.md)): ürün kartı › Site menüsü › "Sitedeki adı" ve
+  Site menüsü › ModPOS adları (51 kalem; önizleme, satır satır düzeltme, onay, işlem geçmişi, geri al). Panel ürünlerinin
+  adı değişmez; kasa adı siteden alır; gün sonu ve online sipariş kimlikle eşleştiği için kopmaz.
+
 - **Tuzla'nın ModPOS geçmişi kasaya: içe aktarma** (bu PR, 29 Kasım; sahibin sözleri: "Tuzla şube için ModPOS'tan
   verileri, ürünleri vs. detaylı olarak çek ve işle", "her ürün, satış modeli, tüm verileri POS sistemimizle bağlantılı
   olarak ekle"; belge [docs/ASILPOS.md › ModPOS geçmişini içe aktarma](docs/ASILPOS.md)): Ayarlar › ModPOS geçmişi'nde
@@ -395,7 +410,7 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
   adresini ve anahtarını yalnız `tuzla` ve `marina`'ya verir (bugün her kasaya veriyor; belgenin §16'sı).
 - **[İkisi] Kasa menüyü panelden alır, uygulama** (sahibin 29 Kasım kararı; ana iş): 25 PR, üç depoda
   ([docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §11). Panelin payı: P1 satış kalemi ve
-  şubeleri (veri modeli, göç), P2 menü ucu ve işaret, P3 "hangi şubede satılacak", P4 işaret taşıyıcıları, P5 siteyle
+  şubeleri (veri modeli, göç; PR açık, Bitenler'de), P2 menü ucu ve işaret, P3 "hangi şubede satılacak", P4 işaret taşıyıcıları, P5 siteyle
   şube üyeliği, P6 geçiş ekranı, P7 Uzaktan'ın menü ucu, P8 görsel deposu, P9 kasa bildirimi ucu, P10 menüden kaldır ve
   müşteriye görünen ad. İlk üç PR birbirinden bağımsız ve hemen başlanır: P1 (panel), K1 (kasa: `site_menu_id` sütunu),
   S1 (site: menü işareti). Menü yönetimi planının B2, C2, D1 ve E1 adımları bu plana taşındı (P5, P10, P7).

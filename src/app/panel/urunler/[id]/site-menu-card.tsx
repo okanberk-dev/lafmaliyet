@@ -1,6 +1,6 @@
 "use client";
 
-import { Globe, Link2, Unlink } from "lucide-react";
+import { Globe, Link2, Pencil, Unlink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +10,8 @@ import { tryAction } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog } from "@/components/ui/dialog";
+import { Field, Input } from "@/components/ui/form";
 import { KeyValue } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { dateTimeTR, tl } from "@/lib/format";
@@ -17,7 +19,8 @@ import { openExistingHint, otherBranchMessage, SITE_CREATE_UNSUPPORTED, type Exi
 import { CONFIDENCE_LABEL, type LinkSuggestion } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, linkStatus, slotLabel, slotPriceMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
-import { linkProductToSite, unlinkProductFromSite } from "@/server/actions/site-menu";
+import { nameProblem } from "@/lib/site-menu/rename";
+import { linkProductToSite, renameSiteItem, unlinkProductFromSite } from "@/server/actions/site-menu";
 
 import { SiteLinkDialog, type LinkedValues, type SiteLinkProduct } from "../site-link-dialog";
 import { OpenOnSiteDialog } from "./open-on-site-dialog";
@@ -34,6 +37,8 @@ export interface ProductSiteInfo {
   lastError: string | null;
   /** Bağlı değilse ada göre öneri */
   suggestion: LinkSuggestion | null;
+  /** Site yazma ucunda kalemin adını duyurdu (`writes.name`): "Sitedeki adı" değiştirilebilir */
+  renameOk?: boolean;
   /**
    * "Sitede aç ve bağla" (bağlı değilken, site bağı kuruluyken ve aynı adın satırlarından hiçbiri bağlı değilken):
    * seçeneğin durumu Yeni ürün'ünkiyle aynı (siteCreateOption); yoksa null
@@ -69,6 +74,7 @@ export function SiteMenuCard({
   const [dialog, setDialog] = useState(false);
   const [openDialog, setOpenDialog] = useState(false);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [busy, setBusy] = useState(false);
   const { link, item, open } = site;
   const status = link ? (site.snapshotAt ? linkStatus(item, link.slot) : "pending") : null;
@@ -151,7 +157,24 @@ export function SiteMenuCard({
         {link ? (
           <>
             <div className="divide-y divide-line rounded-2xl bg-surface px-4 ring-1 ring-line">
-              <KeyValue className="py-2.5" label="Sitedeki kalem" value={item ? item.name : <span className="text-ink-mute">{link.siteMenuId}</span>} />
+              <KeyValue
+                className="py-2.5"
+                label="Sitedeki adı"
+                value={
+                  item ? (
+                    <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                      {item.name}
+                      {site.renameOk ? (
+                        <Button variant="ghost" size="sm" onClick={() => setRenaming(true)} disabled={busy} aria-label={`Sitedeki adı değiştir: ${item.name}`}>
+                          <Pencil size={14} aria-hidden="true" /> Değiştir
+                        </Button>
+                      ) : null}
+                    </span>
+                  ) : (
+                    <span className="text-ink-mute">{link.siteMenuId}</span>
+                  )
+                }
+              />
               <KeyValue
                 className="py-2.5"
                 label={`Sitedeki ${slotLabel(link.slot, item)}`}
@@ -236,6 +259,8 @@ export function SiteMenuCard({
 
       {dialog ? <SiteLinkDialog open onClose={() => setDialog(false)} product={product} current={link} onLinked={onAdopted} /> : null}
 
+      {renaming && link && item ? <SiteNameDialog siteMenuId={link.siteMenuId} current={item.name} onClose={() => setRenaming(false)} /> : null}
+
       <ConfirmDialog
         open={confirmUnlink}
         onClose={() => setConfirmUnlink(false)}
@@ -246,5 +271,51 @@ export function SiteMenuCard({
         description={`${product.name} · ${product.size} ile ${item?.name ?? link?.siteMenuId ?? ""} arasındaki bağlantı kalkar. Fiyat ve menü durumu olduğu gibi kalır; bundan sonra panelde değişince siteye gitmez, sitede değişince panele gelmez.`}
       />
     </Card>
+  );
+}
+
+/**
+ * "Sitedeki adı" (docs/SITE-MENU.md › Sitedeki ad): laffogato.net'teki kalemin adı; sitede, uygulamada ve kasada
+ * (AsilPOS adı siteden alır) görünür. Panel ürününün adı değişmez. Boy adın parçası değildir.
+ */
+function SiteNameDialog({ siteMenuId, current, onClose }: { siteMenuId: string; current: string; onClose: () => void }) {
+  const [name, setName] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const problem = nameProblem(name);
+  const same = name.replace(/\s+/g, " ").trim() === current;
+
+  async function save() {
+    if (problem || same) return;
+    setBusy(true);
+    const res = await tryAction(() => renameSiteItem({ siteMenuId, name, expectName: current }));
+    setBusy(false);
+    if (!res) return;
+    if (!res.ok) return void toast.error(res.error);
+    toast.success(`Sitedeki ad: ${current} → ${res.data.done[0]?.to ?? name}`, { description: "Site, uygulama ve kasalar yeni adı birkaç dakikada gösterir." });
+    onClose();
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="sm"
+      title="Sitedeki adı"
+      description="laffogato.net'te, uygulamada ve kasada (AsilPOS) görünen ad. Paneldeki ürün adı değişmez; boy (M / L) adda yazılmaz."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Vazgeç
+          </Button>
+          <Button onClick={() => void save()} disabled={busy || !!problem || same}>
+            Kaydet
+          </Button>
+        </>
+      }
+    >
+      <Field label="Yeni ad" htmlFor="site-adi" error={name && problem ? problem : undefined} hint={`Şimdiki: ${current}`}>
+        <Input id="site-adi" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} data-autofocus autoComplete="off" />
+      </Field>
+    </Dialog>
   );
 }

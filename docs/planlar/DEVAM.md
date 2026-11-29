@@ -386,6 +386,15 @@ girdikten sonra).
   kararları 29 Kasım'da değişmişti; yerlerine geçen tasarım bu belgededir, geri kalanı geçerli.
 - Sahibe kalanlar (belgenin §12.3'ü): geçiş günü ve ilk şube (öneri Marina), görsel deposu ve Uzaktan ↔ panel
   anahtarı, uygulamanın mağaza sürümü, Marina'da online siparişin ayrıntıları.
+- **P1 (dal satis-kalemi-veri-modeli, 29 Kasım):** üç tablo ve `products.sale_item_id`; göç `0105_satis_kalemi` +
+  `0106_satis_kalemi_veri` (geri doldurma, tekrar güvenli); `src/lib/menu/sale-items.ts` (saf), `src/server/menu/sale-items.ts`
+  (`loadBranchMenu`, `syncSaleItems`, `retireEmptySaleItems`). Prova iki yerel kopyada (`lm_a1_canli`, `lm_yedek_prova`'nın
+  kopyaları): her satırın kalemi var, bağlı kalem = farklı site kimliği, ikiden çok satırlı kalem yok, var olan tablolarda
+  değişen değer yok, maliyet ucunun gövdesi aynı. **P2'ye kalanlar (P1'de bilerek yok):** `touchBranchMenu` ve `rev`'in
+  artması (§11.1'de P2); sitenin şube fiyatı ve adının her çekmede aynaya yazılması (P1 yalnız göçte kopyaladı; okuyucu
+  P2'de kullanılmadan önce); P1'in derlemesiyle yayına girmesi arasında eski sürümün açtığı ürünün kalemi (0106'in veri
+  adımı tekrar güvenli: P2'nin göçünde yeniden koşar ya da ürün ilk düzenlemede eşitlenir); seed'in ürünleri kalemsizdir
+  (yalnız geliştirme verisi).
 
 ## 29 Kasım: Tuzla'nın ModPOS geçmişi, içe aktarma (dal modpos-gecmis-ice-aktar)
 
@@ -402,6 +411,21 @@ girdikten sonra).
   urunler-aylik.json, satislar-csv/, arsiv/, kaynak-notu.md, arsiv-dizini.md).
 - Sahibe kalan: Ayarlar › ModPOS geçmişi'nde Tuzla + modpos-gecmis.json → Önizle → İçe aktar; önizlemedeki bağlanmayan
   adları Satışlar'da bağlamak; kasada "ModPOS dönemini çek". "ModPOS'u kaldırma" ayrı iş (henüz hiçbir şey silinmedi).
+
+## 29 Kasım: ModPOS adları sitede, uygulamada ve kasada (dal sitedeki-ad; site #307 önce)
+
+- Sahibin sözleri: "laffogato.net'ten çektiğin için ürün isimleri Türkçe olmuş; ModPOS'ta eskiden İngilizce idi",
+  "laffogato.net ve mobil uygulamada da değişebilir, böylelikle uyumlu olur", "Iced Americano Medium yerine Iced
+  Americano görünsün". Ad kaynakta (sitede) değişir; kasa adı siteden aldığı için kendiliğinden gelir. Kasa deposunda
+  kod değişmedi.
+- Site #307 (`POST /api/panel/menu` `name`, `expect.name`, yalnız panelin anahtarı, aynı ad 409, `writes.name`) önce
+  birleşir. Panel: ürün kartı › Site menüsü › "Sitedeki adı" ve Site menüsü › **ModPOS adları** (51 kalemlik liste;
+  önizleme, satır satır düzeltme, onay, işlem geçmişi, geri al). Göç yok (geri alma kaydı `integration_state`'te).
+  Belge: [docs/SITE-MENU.md › Sitedeki ad](../SITE-MENU.md).
+- Eşleme listesi ve kaynakları (depoya girmez): `lafmaliyet-ekler/urun-adlari/` (`urun-adlari.csv` 103 kalem,
+  `emin-olunmayanlar.csv`).
+- Sahibe kalan: iki PR birleşince Ürünler › Site menüsü › ModPOS adları: listeye bak, "Yazımı seç" ve "Emin değil"
+  satırlarını düzelt ya da seçimi kaldır, Önizle ve uygula → Onayla.
 
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
