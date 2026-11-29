@@ -14,12 +14,21 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 - **Kasa menüsü P1: satış kalemi veri modeli** (dal satis-kalemi-veri-modeli, 29 Kasım;
   [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §2.2–2.3, §11.3): yeni tablolar `sale_items`
   (kasada tek ürün: M ve L birlikte, kalıcı kimlik), `sale_item_branches` (kalemin şubeleri), `sale_item_branch_prices`
-  (şube fiyatı) ve `products.sale_item_id`. Göç `0104_satis_kalemi` (yalnız ekleme) ve `0105_satis_kalemi_veri` (geri
+  (şube fiyatı) ve `products.sale_item_id`. Göç `0105_satis_kalemi` (yalnız ekleme) ve `0106_satis_kalemi_veri` (geri
   doldurma, tekrar güvenli): bağlı her site kalemi bir kalem (sitenin adıyla), bağsız satırlar ada göre (Tek ayrı); bağlı
   kalem `site` özelliği açık şubelerde, bağsız kalem hiçbir şubede; sitenin şube fiyatı kopyası `source = 'site'`. Yeni
   ürün, bağlama, bağ kaldırma, ad / boy / kategori değişikliği ve silme kalemi eşitler (`syncSaleItems`). Saf okuyucu
   `loadBranchMenu(şube, an)` hiçbir ekran ve uçta kullanılmıyor (P2). Kullanıcının göreceği: hiçbir şey. Canlı veri
   kopyasında prova: denetim sorguları tuttu, var olan tablolarda hiçbir değer değişmedi.
+- **Tuzla'nın ModPOS geçmişi kasaya: içe aktarma** (bu PR, 29 Kasım; sahibin sözleri: "Tuzla şube için ModPOS'tan
+  verileri, ürünleri vs. detaylı olarak çek ve işle", "her ürün, satış modeli, tüm verileri POS sistemimizle bağlantılı
+  olarak ekle"; belge [docs/ASILPOS.md › ModPOS geçmişini içe aktarma](docs/ASILPOS.md)): Ayarlar › ModPOS geçmişi'nde
+  tek dosya önizlenir ve içe aktarılır (göç 0104: `modpos_import_days`, `modpos_imports`, `sales_lines.import_batch`):
+  günler AsilPOS'un ModPOS dönemi ucuna en düşük öncelikle gider (kasa raporu > föy > içe aktarılan, `kaynak:
+  "ice_aktarim"`), aylık ürün listeleri Satışlar'a yazılır ve panelin ürünlerine bağlanır (POS adı hafızası, sonra ad ve
+  boy). Var olan rapor, föy ve listesi olan ay değişmez; her içe aktarma geri alınır; panelin ay rakamı değişmez.
+  Satışlar'ın kapsam yazımı `src/server/sales-coverage.ts`'e taşındı (davranış aynı). **[Sahip]** Tuzla'nın
+  `modpos-gecmis.json`'ını içe aktarmak, bağlanmayan adları Satışlar'da bağlamak, kasada "ModPOS dönemini çek".
 - **Paket servis bağlantıları panelden, girilince platform kendiliğinden açılır** (PS1'in panel payı; panel #209, 29 Kasım;
   [docs/ASILPOS.md › Paket servis bağlantıları](docs/ASILPOS.md)): sahibin sözleri "API key, client secret vs. ladmin
   üzerinden yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez aktifleştir". Şube ayarları › Paket

@@ -31,7 +31,7 @@ const row = (id: number, name: string, size: SaleRow["size"], siteMenuId: string
   siteMenuSlot: siteMenuSlot ?? (siteMenuId ? (size === "L" ? "L" : "M") : null),
 });
 
-// ---------------------------------------------------------------- Gruplama (göç 0105 ile aynı kural)
+// ---------------------------------------------------------------- Gruplama (göç 0106 ile aynı kural)
 
 test("gruplama: bağlı satırlar site kimliğiyle, bağsız satırlar adla; Tek aynı adın M ve L'sinden ayrı", () => {
   const rows = [
@@ -178,8 +178,8 @@ test("şubenin listesi: yalnız şubede satırı olan kalemler; fiyat yürürlü
 
 // ---------------------------------------------------------------- Göç ve kaynak
 
-test("göç 0104 yalnız ekler; 0105 geri doldurur, tekrar güvenli; okuyucuyu hiçbir ekran ve uç kullanmaz", () => {
-  const schemaSql = read("drizzle/0104_satis_kalemi.sql");
+test("göç 0105 yalnız ekler; 0106 geri doldurur, tekrar güvenli; okuyucuyu hiçbir ekran ve uç kullanmaz", () => {
+  const schemaSql = read("drizzle/0105_satis_kalemi.sql");
   assert.doesNotMatch(schemaSql, /\b(DROP|RENAME|ALTER COLUMN|SET NOT NULL|TRUNCATE|DELETE FROM)\b|UPDATE "/, "var olan tabloya yıkıcı dokunuş yok");
   assert.ok((schemaSql.match(/ALTER TABLE "products"/g) ?? []).length === 2, "products'a yalnız sütun ve yabancı anahtar");
   assert.match(schemaSql, /ALTER TABLE "products" ADD COLUMN "sale_item_id" integer;/);
@@ -187,7 +187,7 @@ test("göç 0104 yalnız ekler; 0105 geri doldurur, tekrar güvenli; okuyucuyu h
   assert.match(schemaSql, /"price_minor" is null or "sale_item_branch_prices"\."price_minor" > 0/);
   assert.match(schemaSql, /"price_minor_l" >= 0/);
   assert.match(schemaSql, /CREATE UNIQUE INDEX "sale_items_site_menu_uq"/);
-  const data = read("drizzle/0105_satis_kalemi_veri.sql");
+  const data = read("drizzle/0106_satis_kalemi_veri.sql");
   assert.doesNotMatch(data, /\b(DELETE FROM|TRUNCATE|DROP|ALTER)\b/);
   // products'ta yalnız boş sale_item_id dolar
   const updates = data.match(/UPDATE "products" SET [^;]*;/g) ?? [];
@@ -197,7 +197,7 @@ test("göç 0104 yalnız ekler; 0105 geri doldurur, tekrar güvenli; okuyucuyu h
   assert.match(data, /'site' = ANY \(b\."features"\)/);
   const journal = JSON.parse(read("drizzle/meta/_journal.json")) as { entries: { tag: string }[] };
   const tags = journal.entries.map((e) => e.tag);
-  assert.equal(tags.indexOf("0105_satis_kalemi_veri"), tags.indexOf("0104_satis_kalemi") + 1);
+  assert.equal(tags.indexOf("0106_satis_kalemi_veri"), tags.indexOf("0105_satis_kalemi") + 1);
   // P1'de okuyucu yalnız tanımlı: src/app'te çağrılmaz (P2'nin menü ucu kullanacak)
   const users = execSync("grep -rl loadBranchMenu src || true", { encoding: "utf8" }).trim().split("\n").filter(Boolean).sort();
   assert.deepEqual(users, ["src/server/menu/sale-items.ts"]);

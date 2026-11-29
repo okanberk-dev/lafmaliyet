@@ -1,4 +1,4 @@
--- Satış kalemlerinin geri doldurulması (docs/planlar/kasa-menu-panelden.md §2.3; şema 0104). Yalnız ekler: var olan
+-- Satış kalemlerinin geri doldurulması (docs/planlar/kasa-menu-panelden.md §2.3; şema 0105). Yalnız ekler: var olan
 -- satırların hiçbir değeri değişmez, products'ta yalnız boş sale_item_id dolar (updated_at dokunulmaz). Tekrar
 -- koşarsa yalnız kalemi olmayan satırları ele alır, var olan kalem ve satırlara dokunmaz (ON CONFLICT DO NOTHING).
 -- Kural src/server/menu/sale-items.ts › syncSaleItems ve src/lib/menu/sale-items.ts › saleGroupKey ile aynı:

@@ -1,5 +1,5 @@
 {
-  "id": "12530888-ed22-4a4d-83fa-66abc317421c",
+  "id": "50a49c5c-145b-406a-8565-ea7eb65486d7",
   "prevId": "1768f339-2d67-45a0-8ce0-98e027550d72",
   "version": "7",
   "dialect": "postgresql",
@@ -5867,6 +5867,232 @@
       },
       "isRLSEnabled": false
     },
+    "public.modpos_import_days": {
+      "name": "modpos_import_days",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tuzla'"
+        },
+        "date": {
+          "name": "date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batch": {
+          "name": "batch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "z_no": {
+          "name": "z_no",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipts": {
+          "name": "receipts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cash": {
+          "name": "cash",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "card": {
+          "name": "card",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "meal_card": {
+          "name": "meal_card",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "online": {
+          "name": "online",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "other": {
+          "name": "other",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "discounts": {
+          "name": "discounts",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "off_revenue": {
+          "name": "off_revenue",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "vat": {
+          "name": "vat",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "modpos_import_days_branch_date_uq": {
+          "name": "modpos_import_days_branch_date_uq",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "modpos_import_days_batch_idx": {
+          "name": "modpos_import_days_batch_idx",
+          "columns": [
+            {
+              "expression": "batch",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "modpos_import_days_branch_id_branches_id_fk": {
+          "name": "modpos_import_days_branch_id_branches_id_fk",
+          "tableFrom": "modpos_import_days",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.modpos_imports": {
+      "name": "modpos_imports",
+      "schema": "",
+      "columns": {
+        "batch": {
+          "name": "batch",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tuzla'"
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "imported_by": {
+          "name": "imported_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "undone_at": {
+          "name": "undone_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "modpos_imports_branch_id_branches_id_fk": {
+          "name": "modpos_imports_branch_id_branches_id_fk",
+          "tableFrom": "modpos_imports",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.months": {
       "name": "months",
       "schema": "",
@@ -7901,12 +8127,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sale_item_id": {
-          "name": "sale_item_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -7916,21 +8136,6 @@
         }
       },
       "indexes": {
-        "products_sale_item_idx": {
-          "name": "products_sale_item_idx",
-          "columns": [
-            {
-              "expression": "sale_item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "products_name_size_uq": {
           "name": "products_name_size_uq",
           "columns": [
@@ -7986,19 +8191,6 @@
             "id"
           ],
           "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "products_sale_item_id_sale_items_id_fk": {
-          "name": "products_sale_item_id_sale_items_id_fk",
-          "tableFrom": "products",
-          "tableTo": "sale_items",
-          "columnsFrom": [
-            "sale_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -9421,424 +9613,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.sale_item_branch_prices": {
-      "name": "sale_item_branch_prices",
-      "schema": "",
-      "columns": {
-        "sale_item_id": {
-          "name": "sale_item_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "price_minor": {
-          "name": "price_minor",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "price_minor_l": {
-          "name": "price_minor_l",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "effective_from": {
-          "name": "effective_from",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sale_item_branch_prices_branch_idx": {
-          "name": "sale_item_branch_prices_branch_idx",
-          "columns": [
-            {
-              "expression": "branch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "effective_from",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sale_item_branch_prices_sale_item_id_sale_items_id_fk": {
-          "name": "sale_item_branch_prices_sale_item_id_sale_items_id_fk",
-          "tableFrom": "sale_item_branch_prices",
-          "tableTo": "sale_items",
-          "columnsFrom": [
-            "sale_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sale_item_branch_prices_branch_id_branches_id_fk": {
-          "name": "sale_item_branch_prices_branch_id_branches_id_fk",
-          "tableFrom": "sale_item_branch_prices",
-          "tableTo": "branches",
-          "columnsFrom": [
-            "branch_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "sale_item_branch_prices_pk": {
-          "name": "sale_item_branch_prices_pk",
-          "columns": [
-            "sale_item_id",
-            "branch_id",
-            "effective_from"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "sale_item_branch_prices_price_ck": {
-          "name": "sale_item_branch_prices_price_ck",
-          "value": "\"sale_item_branch_prices\".\"price_minor\" is null or \"sale_item_branch_prices\".\"price_minor\" > 0"
-        },
-        "sale_item_branch_prices_price_l_ck": {
-          "name": "sale_item_branch_prices_price_l_ck",
-          "value": "\"sale_item_branch_prices\".\"price_minor_l\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.sale_item_branches": {
-      "name": "sale_item_branches",
-      "schema": "",
-      "columns": {
-        "sale_item_id": {
-          "name": "sale_item_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "on_menu": {
-          "name": "on_menu",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "customer_menu": {
-          "name": "customer_menu",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "sort_order": {
-          "name": "sort_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "added_by": {
-          "name": "added_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "added_at": {
-          "name": "added_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "sale_item_branches_branch_idx": {
-          "name": "sale_item_branches_branch_idx",
-          "columns": [
-            {
-              "expression": "branch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sale_item_branches_sale_item_id_sale_items_id_fk": {
-          "name": "sale_item_branches_sale_item_id_sale_items_id_fk",
-          "tableFrom": "sale_item_branches",
-          "tableTo": "sale_items",
-          "columnsFrom": [
-            "sale_item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sale_item_branches_branch_id_branches_id_fk": {
-          "name": "sale_item_branches_branch_id_branches_id_fk",
-          "tableFrom": "sale_item_branches",
-          "tableTo": "branches",
-          "columnsFrom": [
-            "branch_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "sale_item_branches_sale_item_id_branch_id_pk": {
-          "name": "sale_item_branches_sale_item_id_branch_id_pk",
-          "columns": [
-            "sale_item_id",
-            "branch_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.sale_items": {
-      "name": "sale_items",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category_id": {
-          "name": "category_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kdv_rate": {
-          "name": "kdv_rate",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "is_service": {
-          "name": "is_service",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "image_key": {
-          "name": "image_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "site_menu_id": {
-          "name": "site_menu_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin_ref": {
-          "name": "origin_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "request_id": {
-          "name": "request_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rev": {
-          "name": "rev",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "sale_items_site_menu_uq": {
-          "name": "sale_items_site_menu_uq",
-          "columns": [
-            {
-              "expression": "site_menu_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sale_items_origin_ref_uq": {
-          "name": "sale_items_origin_ref_uq",
-          "columns": [
-            {
-              "expression": "origin_ref",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sale_items_request_uq": {
-          "name": "sale_items_request_uq",
-          "columns": [
-            {
-              "expression": "request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "sale_items_category_id_categories_id_fk": {
-          "name": "sale_items_category_id_categories_id_fk",
-          "tableFrom": "sale_items",
-          "tableTo": "categories",
-          "columnsFrom": [
-            "category_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "sale_items_origin_ck": {
-          "name": "sale_items_origin_ck",
-          "value": "\"sale_items\".\"origin\" in ('panel', 'site', 'uzaktan', 'kasa')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.sales_lines": {
       "name": "sales_lines",
       "schema": "",
@@ -9907,6 +9681,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "import_batch": {
+          "name": "import_batch",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -9921,6 +9701,21 @@
             },
             {
               "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_lines_import_batch_idx": {
+          "name": "sales_lines_import_batch_idx",
+          "columns": [
+            {
+              "expression": "import_batch",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

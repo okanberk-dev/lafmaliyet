@@ -15,6 +15,7 @@ import {
 import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadBranchSwitchDay } from "./branch";
+import { loadImportedDays } from "./modpos-gecmis";
 import { loadModposSheets } from "@/server/modpos/store";
 
 import type { EndpointResult } from "./ingest";
@@ -27,7 +28,8 @@ import type { EndpointResult } from "./ingest";
 
 /**
  * Şubenin ModPOS dönemi, hep şubenin kendi satırlarından (seçili şube okunmaz). Günün kaynağı önce kasa raporu
- * (`kasa_raporu`); raporsuz günde kapanmış föy (`foy`). Föy günü Ayarlar › ModPOS › Ay rakamına yedek'ten ve ay
+ * (`kasa_raporu`); raporsuz günde kapanmış föy (`foy`); ikisi de yoksa ModPOS Patron'dan içe aktarılan gün
+ * (`ice_aktarim`, Ayarlar › ModPOS geçmişi; src/server/asilpos/modpos-gecmis.ts). Föy günü Ayarlar › ModPOS › Ay rakamına yedek'ten ve ay
  * rakamının kesintisiz kısım kuralından bağımsız gider (CONTRACT §9: Uzaktan boş gün göstermesin); panelin ay rakamı
  * (tillRows) bundan etkilenmez. Ayrıntılar (Z no, ödeme türleri, yazarkasa KDV dökümü) raporun ve föyün kendisinden.
  * Geçiş günü boşsa gün ve liste yok; geçiş günü ve sonrası hiç okunmaz (Marina ModPOS'a dönmez). Ürün listesinin son
@@ -37,7 +39,7 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
   const switchDay = await loadBranchSwitchDay(sube, db);
   if (switchDay === null) return { switchDay: null, days: [], urunler: null };
   const window = modposWindow(switchDay);
-  const [reports, sheets, lines, coverage] = await Promise.all([
+  const [reports, sheets, imported, lines, coverage] = await Promise.all([
     db
       .select({
         date: s.cashReports.date,
@@ -56,6 +58,7 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
       .where(and(eq(s.cashReports.branchId, sube), gte(s.cashReports.date, window.from), lte(s.cashReports.date, window.to)))
       .orderBy(asc(s.cashReports.date)),
     loadModposSheets(window.from, window.to, db, { branchId: sube }),
+    loadImportedDays(db, sube, window.from, window.to),
     db
       .select({
         month: s.salesLines.month,
@@ -74,10 +77,11 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
       .from(s.integrationState)
       .where(inArray(s.integrationState.key, [SALES_COVERAGE_KEY, SALES_COVERAGE_BRANCH_KEY])),
   ]);
-  // Rapor föyden önce: modposDays aynı günün ilkini alır (rapor kazanır, boş rapor da)
+  // Rapor föyden, föy içe aktarılandan önce: modposDays aynı günün ilkini alır (rapor kazanır, boş rapor da)
   const inputs: ModposDayInput[] = [
     ...reports.map((r): ModposDayInput => ({ kaynak: "kasa_raporu", ...r })),
     ...sheets.flatMap((sh) => (sh.branchId === sube ? (modposFoyInput(sh) ?? []) : [])),
+    ...imported.map((d): ModposDayInput => ({ kaynak: "ice_aktarim", ...d })),
   ];
   const days = modposDays(inputs, window);
   // Listenin son günü şubenin kendi kaydından (öteki şubenin aynı aya yüklediği liste ortak kaydı ezer); kaydı olmayan

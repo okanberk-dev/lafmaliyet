@@ -214,10 +214,10 @@ test("migration 0101: kayıtlar geri doldurulur, eski sürümün yazımı tetikl
   assert.deepEqual(e101, { ...e101, idx: 101, tag: "0101_sube_ayrimi" });
 });
 
-// ---------------------------------------------------------------- Satış kaleminin şube tabloları (migration 0104)
+// ---------------------------------------------------------------- Satış kaleminin şube tabloları (migration 0105)
 
 test("satış kaleminin şubeleri ve şube fiyatı: şube sütunu yabancı anahtar, şube silinince satırlar gider (durum, para kaydı değil)", () => {
-  const sql = read("drizzle/0104_satis_kalemi.sql");
+  const sql = read("drizzle/0105_satis_kalemi.sql");
   assert.match(sql, /"sale_item_branches_branch_id_branches_id_fk"[^;]*ON DELETE cascade/);
   assert.match(sql, /"sale_item_branch_prices_branch_id_branches_id_fk"[^;]*ON DELETE cascade/);
   // branchId() yardımcısı (varsayılan Tuzla) kullanılmaz: şubesiz satır anlamsız, silme sayımına (branchUsageCount) girmez

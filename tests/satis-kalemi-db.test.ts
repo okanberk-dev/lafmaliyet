@@ -1,5 +1,5 @@
 // Satış kalemi (docs/planlar/kasa-menu-panelden.md §2.3, P1), gerçek Postgres'te:
-// - göç 0105: eski kurulumun (0103) ürünleri kaleme geri doldurulur: bağlı M ve L tek kalem (sitenin adıyla), bağlı tek
+// - göç 0106: eski kurulumun (0104) ürünleri kaleme geri doldurulur: bağlı M ve L tek kalem (sitenin adıyla), bağlı tek
 //   boy, bağsız M ve L tek kalem, aynı adın Tek'i ayrı, bağı kopuk L ayrı; bağlı kalem `site` özelliği açık şubelerde,
 //   bağsız kalem hiçbir şubede; sitenin şube fiyatı kopyası `source = 'site'` ile; satırların değeri değişmez; ikinci
 //   koşu aynı sonuç; saf gruplama (src/lib/menu/sale-items.ts) aynı bölüşümü verir;
@@ -63,13 +63,13 @@ describe("satış kalemi: veritabanında", { skip: !SERVER_URL && "SATIS_KALEMI_
     stub("server-only", {});
     stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {} });
     db = (await import("../src/server/db")).getDb();
-    // Göçün öncesi: main'in son göçüne (0103) kadar
+    // Göçün öncesi: main'in son göçüne (0104) kadar
     tmp = mkdtempSync(join(tmpdir(), "satis-kalemi-goc-"));
     cpSync("drizzle", join(tmp, "drizzle"), { recursive: true });
     const journalPath = join(tmp, "drizzle", "meta", "_journal.json");
     const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: { tag: string }[] };
-    const cut = journal.entries.findIndex((e) => e.tag === "0104_satis_kalemi");
-    assert.ok(cut > 0, "0104_satis_kalemi günlükte yok");
+    const cut = journal.entries.findIndex((e) => e.tag === "0105_satis_kalemi");
+    assert.ok(cut > 0, "0105_satis_kalemi günlükte yok");
     journal.entries = journal.entries.slice(0, cut);
     writeFileSync(journalPath, JSON.stringify(journal));
     await migrate(db, { migrationsFolder: join(tmp, "drizzle") });
@@ -175,7 +175,7 @@ describe("satış kalemi: veritabanında", { skip: !SERVER_URL && "SATIS_KALEMI_
     // İkinci koşu: aynı sonuç
     const snap = async () => JSON.stringify([await items(), await db.execute(sql`SELECT * FROM sale_item_branches ORDER BY 1, 2`), await db.execute(sql`SELECT * FROM sale_item_branch_prices ORDER BY 1, 2, 5`)]);
     const once = await snap();
-    await db.execute(sql.raw(readFileSync("drizzle/0105_satis_kalemi_veri.sql", "utf8").replaceAll("--> statement-breakpoint", "")));
+    await db.execute(sql.raw(readFileSync("drizzle/0106_satis_kalemi_veri.sql", "utf8").replaceAll("--> statement-breakpoint", "")));
     assert.equal(await snap(), once, "göçün veri adımı ikinci kez koşsa da aynı sonuç");
     // Eşitleme geri doldurmayla aynı kuralı uygular: bütün satırlarda koşunca hiçbir şey değişmez
     await db.transaction(async (tx) => sale.syncSaleItems(tx, rows.map((r) => r.id)));

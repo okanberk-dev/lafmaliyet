@@ -1,4 +1,4 @@
-import { Bug, Building2, Database, Droplets, FileArchive, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, ReceiptTurkishLira, Ruler, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { Bug, Building2, Database, Droplets, FileArchive, FileUp, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, ReceiptTurkishLira, Ruler, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -35,6 +35,8 @@ export const SETTINGS_SECTIONS = [
   { id: "asilpos", label: "AsilPOS (kasa)", icon: Store },
   // ModPOS'un kasa föyü (API, günde 2 çekim): durum, kalan hak, "Bu günü çek", son günler, ay rakamına yedek (docs/MODPOS-API.md)
   { id: "modpos", label: "ModPOS API", icon: ReceiptTurkishLira },
+  // ModPOS Patron'dan çıkarılan geçmiş günlerin içe aktarılması (kasanın ModPOS dönemi; docs/ASILPOS.md)
+  { id: "modpos-gecmis", label: "ModPOS geçmişi", icon: FileUp },
   // Z raporu, POS fişi ve kasadan çıkan fişlerin fotoğraftan okunması (Claude): aç / kapat, günlük sınır, tutar
   { id: "foto", label: "Fotoğraftan okuma", icon: ScanText },
   // Veritabanının boyutu ve kotası (Neon; %70 ve %90'da zil ve e-posta, docs/YEDEK.md › Veritabanı kotası)

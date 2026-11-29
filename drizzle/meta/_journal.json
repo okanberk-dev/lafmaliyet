@@ -733,15 +733,22 @@
     {
       "idx": 104,
       "version": "7",
-      "when": 1795980576823,
-      "tag": "0104_satis_kalemi",
+      "when": 1795978112694,
+      "tag": "0104_modpos_ice_aktarim",
       "breakpoints": true
     },
     {
       "idx": 105,
       "version": "7",
-      "when": 1795980592237,
-      "tag": "0105_satis_kalemi_veri",
+      "when": 1795983542452,
+      "tag": "0105_satis_kalemi",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1795983568209,
+      "tag": "0106_satis_kalemi_veri",
       "breakpoints": true
     }
   ]

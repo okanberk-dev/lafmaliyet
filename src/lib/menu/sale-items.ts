@@ -4,7 +4,7 @@ import { toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 /**
  * Satış kalemi (docs/planlar/kasa-menu-panelden.md §2.2): kasada ve müşteri yüzünde tek ürün olan şey (M ve L birlikte).
  * Panelde boylar `products` satırıdır; kalem onları `products.sale_item_id` ile toplar. Saf modül: satırları kaleme
- * gruplama (geri doldurma göçü 0105 ile aynı kural), yuva (M / L) kuralı, satırın kalemini seçme (eşitleme,
+ * gruplama (geri doldurma göçü 0106 ile aynı kural), yuva (M / L) kuralı, satırın kalemini seçme (eşitleme,
  * src/server/menu/sale-items.ts › syncSaleItems) ve şubenin listesi ile şubedeki fiyat (src/lib/prices/branch.ts ›
  * branchPriceAt). Bugün hiçbir ekran ve uç kullanmaz; kasanın menü ucu (P2) okuyacak.
  */
@@ -26,7 +26,7 @@ export interface SaleRow {
 }
 
 /**
- * Satırın grubu (göç 0105'in `GROUP BY`'ı): bağlı satır sitedeki kalemin kimliğiyle; bağsız satır adıyla, Tek satırı
+ * Satırın grubu (göç 0106'in `GROUP BY`'ı): bağlı satır sitedeki kalemin kimliğiyle; bağsız satır adıyla, Tek satırı
  * aynı adın M ve L'sinden ayrı.
  */
 export function saleGroupKey(row: SaleRow): string {

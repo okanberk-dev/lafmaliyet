@@ -19,7 +19,7 @@ import { getDb, schema as s } from "@/server/db";
  * - `loadBranchMenu(şube, an)`: şubenin kalemleri ve o andaki fiyatları. Yalnız okur; bugün hiçbir ekran ve uç
  *   çağırmaz (kasanın menü ucu P2'de).
  * - `syncSaleItems(tx, ürünler)`: ürün satırı açılınca, bağlanınca, bağı kalkınca, adı / boyu / kategorisi değişince
- *   satırın kalemini geri doldurmanın kuralıyla eşitler (göç 0105). Yazımın işleminde çağrılır; ekranın gördüğü hiçbir
+ *   satırın kalemini geri doldurmanın kuralıyla eşitler (göç 0106). Yazımın işleminde çağrılır; ekranın gördüğü hiçbir
  *   değeri değiştirmez. Kalem silinmez: satırı kalmayan kalem `archived_at` alır, site bağı boşalır.
  */
 
@@ -61,7 +61,7 @@ async function itemStates(tx: Tx, ids: number[]): Promise<SaleItemState<Row>[]> 
   return items.map((i) => ({ id: i.id, siteMenuId: i.siteMenuId, archived: i.archivedAt !== null, rows: rows.filter((r) => r.saleItemId === i.id) }));
 }
 
-/** Bağlı kalem `site` özelliği açık her şubenin menüsünde ve müşteri yüzünde (göç 0105 madde 3) */
+/** Bağlı kalem `site` özelliği açık her şubenin menüsünde ve müşteri yüzünde (göç 0106 madde 3) */
 async function addSiteBranches(tx: Tx, saleItemId: number): Promise<void> {
   await tx.execute(sql`
     insert into sale_item_branches (sale_item_id, branch_id, on_menu, customer_menu)
@@ -97,7 +97,7 @@ export async function retireEmptySaleItems(tx: Tx, ids: readonly (number | null)
 }
 
 /**
- * Ürün satırlarının kalemini eşitler (yazımın işleminde, satır yazıldıktan sonra). Kural göç 0105 ile aynı
+ * Ürün satırlarının kalemini eşitler (yazımın işleminde, satır yazıldıktan sonra). Kural göç 0106 ile aynı
  * (src/lib/menu/sale-items.ts › chooseSaleItem): bağlı satır sitedeki kalemin kalemine, bağsız satır aynı adın kalemine.
  */
 export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts: { by?: string | null; now?: Date } = {}): Promise<void> {
