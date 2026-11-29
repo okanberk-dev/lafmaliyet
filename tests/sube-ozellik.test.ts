@@ -24,8 +24,10 @@ import {
   featureInScope,
   karaokeBranchOf,
   NEW_BRANCH_FEATURES,
+  LOCKED_FEATURES,
   offFeatureLabels,
   parseFeatures,
+  siteBagli,
   staffFeatureError,
   withFeature,
 } from "../src/lib/branch-features";
@@ -38,15 +40,19 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 const BRANCHES: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
 const withRow = (id: string, patch: Partial<BranchRow>): BranchRow[] => BRANCHES.map((b) => (b.id === id ? { ...b, ...patch } : b));
 
-test("varsayılanlar: karaoke Tuzla'da, sipariş, garson ve yemek kartı her şubede; online kanalın özelliği yok", () => {
-  assert.deepEqual(branchFeatures(BRANCHES[0]), ["karaoke", "siparis", "garson", "yemek_karti"]);
-  assert.deepEqual(branchFeatures(BRANCHES[1]), ["siparis", "garson", "yemek_karti"]);
+test("varsayılanlar: karaoke Tuzla'da, sipariş, garson, yemek kartı ve site Tuzla ile Marina'da; online kanalın özelliği yok", () => {
+  // Site bağı (0102) yalnız L'Affogato'nun iki şubesinde
+  assert.deepEqual(branchFeatures(BRANCHES[0]), ["karaoke", "siparis", "garson", "yemek_karti", "site"]);
+  assert.deepEqual(branchFeatures(BRANCHES[1]), ["siparis", "garson", "yemek_karti", "site"]);
   assert.deepEqual(branchFeatures(BRANCHES[2]), []);
   assert.equal(karaokeBranchOf(BRANCHES), "tuzla");
-  // Özelliği okunmamış satır (eski okuyucu, test verisi) bugünkü davranış
+  // Özelliği okunmamış satır (eski okuyucu, test verisi) 0102'den önceki varsayılan, site bağı yok (varsayılan kapalı)
   const bare = BRANCHES.map((b) => ({ ...b, features: undefined }));
   assert.deepEqual(branchFeatures(bare[0]), [...DEFAULT_BRANCH_FEATURES]);
-  assert.deepEqual(branchFeatures(bare[1]), [...NEW_BRANCH_FEATURES]);
+  assert.deepEqual(branchFeatures(bare[1]), ["siparis", "garson", "yemek_karti"]);
+  assert.ok(!siteBagli(bare[0]) && !siteBagli(bare[1]));
+  // Yeni şube (sütunun varsayılanı, 0102) yalnız yemek kartıyla: uygulama siparişi, garson çağır ve site yok
+  assert.deepEqual([...NEW_BRANCH_FEATURES], ["yemek_karti"]);
   assert.equal(karaokeBranchOf(bare), "tuzla");
   // Tanınmayan değer atılır, sıra ekranın sırası
   assert.deepEqual(parseFeatures(["garson", "uydurma", "karaoke", "garson"]), ["karaoke", "garson"]);
@@ -202,4 +208,22 @@ test("göç: sütun db:generate ile, veri adımı Tuzla'ya karaoke ekler ve onli
   assert.match(data, /SET "features" = array_append\("features", 'karaoke'\)\nWHERE "id" = 'tuzla'/);
   assert.match(data, /AND NOT EXISTS \(SELECT 1 FROM "branches" b WHERE b\."id" <> 'tuzla' AND 'karaoke' = ANY \(b\."features"\)\)/);
   assert.match(data, /UPDATE "branches" SET "features" = '\{\}'::text\[\] WHERE "kind" = 'online'/);
+});
+
+test("site bağı: ekranın listesinde yok, formdan açılıp kapatılamaz, başka özellik değişince ve şube kapanınca korunur", () => {
+  assert.ok(!BRANCH_FEATURES.some((f) => f.id === "site"), "Şube ayarları'nın listesinde görünmez");
+  assert.deepEqual([...LOCKED_FEATURES], ["site"]);
+  const kadikoy = { id: "kadikoy", name: "Kadıköy", kind: "fiziksel" as const, active: true, features: ["yemek_karti"] };
+  assert.equal(featureChangeError(kadikoy, "site", true, [...BRANCHES, kadikoy]), "Bu özellik panelden değiştirilemez");
+  assert.equal(featureChangeError(BRANCHES[1] as typeof kadikoy, "site", false, BRANCHES as (typeof kadikoy)[]), "Bu özellik panelden değiştirilemez");
+  // Öbür özellik açılıp kapanınca site kalır (dizi ekranın sırası, site sonda)
+  assert.deepEqual(withFeature(BRANCHES[1].features, "garson", false), ["siparis", "yemek_karti", "site"]);
+  assert.deepEqual(withFeature(BRANCHES[1].features, "karaoke", true), ["karaoke", "siparis", "garson", "yemek_karti", "site"]);
+  // Şube kapanınca yalnız tek şubelik özellik düşer (src/server/actions/branches.ts updateBranch)
+  const kept = BRANCH_FEATURES.filter((f) => f.single).reduce((acc, f) => withFeature(acc, f.id, false), branchFeatures(BRANCHES[0]));
+  assert.ok(kept.includes("site"));
+  // Kapalı özellik çipi site bağını saymaz (yeni şubede kapalı olması olağan)
+  assert.deepEqual(offFeatureLabels(kadikoy), ["Uygulama siparişleri", "Garson çağır"]);
+  // Sunucu formdan geleni kuralla reddeder (setBranchFeatureTx featureChangeError'ı çağırır)
+  assert.ok(read("src/server/branch-features.ts").includes("const error = featureChangeError(branch, d.feature, d.on, rows);"));
 });
