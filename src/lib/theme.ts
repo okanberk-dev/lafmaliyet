@@ -12,7 +12,7 @@ export type ThemePref = "sistem" | "acik" | "koyu";
 export const THEME_KEY = "ladmin-tema";
 
 /** Tarayıcı çubuğunun rengi (meta theme-color): sayfa zeminiyle aynı */
-export const THEME_COLOR = { light: "#ffffff", dark: "#050302" } as const;
+export const THEME_COLOR = { light: "#fcfcfa", dark: "#050607" } as const;
 
 export const THEME_OPTIONS: readonly { value: ThemePref; label: string }[] = [
   { value: "sistem", label: "Sistem" },

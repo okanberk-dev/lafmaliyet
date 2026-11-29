@@ -46,7 +46,7 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
           <AuthHeading title="Yönetim konsolu" subtitle="Şubeler, kasalar ve lisans" />
           <div className="mb-5 flex flex-col gap-1.5 rounded-lg bg-black/[0.04] px-4 py-3 text-[15px] leading-6 text-black/75">
             <p className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-1 size-4 shrink-0 text-[#00754A] dark:text-good" aria-hidden />
+              <ShieldCheck className="mt-1 size-4 shrink-0 text-[#bf3908] dark:text-[#ff7a47]" aria-hidden />
               <span>Bu adres yalnız asıl yöneticinin.</span>
             </p>
             <p className="pl-6.5">İlk girişte yeni cihaz e-postası gelebilir.</p>

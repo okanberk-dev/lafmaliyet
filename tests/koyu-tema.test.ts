@@ -77,13 +77,13 @@ const color = (name: string): RGBA => {
 
 const SURFACES = { "zemin (canvas)": "--color-canvas", "kart (panel)": "--color-panel", "yükseltilmiş (surface)": "--color-surface" } as const;
 
-test("koyu temanın zeminleri nottaki değerler: sayfa #050302, kart #1E1C1B, yükseltilmiş #2B2928", () => {
-  assert.equal(dark.get("--color-canvas"), "#050302");
-  assert.equal(dark.get("--background"), "#050302");
-  assert.equal(dark.get("--color-panel"), "#1e1c1b");
-  assert.equal(dark.get("--chart-card-bg"), "#1e1c1b");
-  assert.equal(dark.get("--color-surface"), "#2b2928");
-  assert.equal(dark.get("--color-ink"), "#ffffff");
+test("koyu temanın zeminleri AsilPOS'un gecesi (29 Kasım 2026): sayfa #050607, kart #0D1012, yükseltilmiş #181B1D", () => {
+  assert.equal(dark.get("--color-canvas"), "#050607");
+  assert.equal(dark.get("--background"), "#050607");
+  assert.equal(dark.get("--color-panel"), "#0d1012");
+  assert.equal(dark.get("--chart-card-bg"), "#0d1012");
+  assert.equal(dark.get("--color-surface"), "#181b1d");
+  assert.equal(dark.get("--color-ink"), "#eef0ec");
   assert.match(block(darkSection, "html.dark"), /color-scheme:\s*dark;/);
 });
 
@@ -187,14 +187,14 @@ test("koyu belirteçlerde mor / bordo yok: ton 280-355° arasında doygun renk t
   assert.ok(checked > 60, `yalnız ${checked} renk denetlendi`);
 });
 
-test("açık tema değişmedi: anlamsal belirteçlerin açık değerleri eskisiyle aynı", () => {
+test("açık tema: anlamsal belirteçlerin açık değerleri (29 Kasım 2026: sis zemin ve mürekkep, AsilPOS)", () => {
   const light = vars(block(css, "@theme"));
   const expected: Record<string, string> = {
-    "--color-canvas": "#ffffff",
+    "--color-canvas": "#fcfcfa",
     "--color-surface": "#ffffff",
     "--color-panel": "#f4f4f5",
     "--color-panel-deep": "#e4e4e7",
-    "--color-ink": "#171717",
+    "--color-ink": "#0d1012",
     "--color-ink-soft": "#3f3f46",
     "--color-ink-mute": "#6b6b74",
     "--color-ink-quiet": "#a1a1aa",
@@ -206,16 +206,16 @@ test("açık tema değişmedi: anlamsal belirteçlerin açık değerleri eskisiy
     "--color-warn": "#c2410c",
     "--color-info": "#2563eb",
     // Koyu temayla gelen adlar açıkta eski sınıfların değeri: bg-primary = bg-ink, text-on-solid = text-white
-    "--color-primary": "#171717",
+    "--color-primary": "#0d1012",
     "--color-on-primary": "#ffffff",
     "--color-on-solid": "#ffffff",
   };
   for (const [k, v] of Object.entries(expected)) assert.equal(light.get(k), v, k);
   const root = vars(block(css, ":root"));
-  assert.equal(root.get("--background"), "#ffffff");
-  assert.equal(root.get("--foreground"), "#171717");
+  assert.equal(root.get("--background"), "#fcfcfa");
+  assert.equal(root.get("--foreground"), "#0d1012");
   assert.match(css, /:root \{\n {2}color-scheme: light;/);
-  // Grafiklerin açık renkleri eski sabitlerle aynı (charts.tsx SERIES, GRID, AXIS, MUTED)
+  // Grafiklerin açık renkleri eski sabitlerle aynı (charts.tsx SERIES, GRID, AXIS, MUTED; renk körlüğü düzeni)
   const viz = vars(css.slice(css.indexOf("--viz-1"), css.indexOf("--viz-target") + 40));
   assert.equal(viz.get("--viz-1"), "#2563eb");
   assert.equal(viz.get("--viz-2"), "#e8590c");
@@ -285,7 +285,7 @@ test("tema betiği: seçim ve sistem tercihinden <html class=dark> ve data-theme
   assert.equal(boot({ stored: "koyu", systemDark: true, path: "/menuler" }).dark, true);
   assert.equal(boot({ storageThrows: true, systemDark: true }).dark, true, "depolama kapalıysa sistem");
   const d = boot({ stored: "koyu", systemDark: false });
-  assert.equal(d.meta, "#050302");
+  assert.equal(d.meta, "#050607");
   assert.equal(typeof d.apply, "function");
   // Sistem tercihi değişince yeniden hesaplanır
   assert.equal(boot({ stored: null, systemDark: false }).listeners.change?.length, 1);

@@ -5,31 +5,32 @@ import { PasswordInput, type PasswordInputProps } from "@/components/ui/password
 import { cn } from "@/lib/utils";
 
 /*
- * Giriş, parola sıfırlama ve davet ekranlarının ortak parçaları: yeşil zemin üstünde beyaz kart, çerçeveli alan
- * (etiketi alanın içinde, yazınca yukarı kayar), hap biçimli yeşil düğme, altı çizili yeşil bağlantı. Renkler
- * kahve dükkânı yeşilleri: zemin #006241, düğme ve bağlantı #00754A.
+ * Giriş, parola sıfırlama ve davet ekranlarının ortak parçaları (29 Kasım 2026, AsilPOS'un renkleri; sahibin isteği: "daha
+ * hoş bir giriş"): sis zeminde saç telli beyaz kart, çerçeveli alan (etiketi alanın içinde, yazınca yukarı kayar), hap
+ * biçimli mürekkep düğme (koyuda beyaz), turuncu odak ve bağlantı. Turuncu yazı koyu tonda (#bf3908, beyazda 5,5:1);
+ * parlak turuncu yalnız süs ve odak çizgisi.
  */
 
-/** Beyaz kart (yeşil zeminde). Koyu temada `auth-card` kapsamında siyah ↔ beyaz yer değiştirir (globals.css): kart #1E1C1B */
-export const authCard = "auth-card w-full rounded-2xl bg-white p-6 text-black/90 shadow-[0_14px_40px_-14px_rgb(0_0_0/0.45)] sm:p-9 dark:shadow-none";
+/** Beyaz kart (sis zeminde, saç telli). Koyu temada `auth-card` kapsamında siyah ↔ beyaz yer değiştirir (globals.css): kart #0D1012 */
+export const authCard = "auth-card w-full rounded-3xl border border-black/[0.08] bg-white p-6 text-black/90 shadow-[0_1px_2px_rgb(13_16_18/0.04),0_24px_48px_-28px_rgb(13_16_18/0.35)] sm:p-9 dark:shadow-none";
 
 /** Çerçeveli alan; telefonda 16px yazı (iOS odaklanınca yakınlaştırmaz) */
 export const authInput =
-  "h-14 w-full rounded-lg border border-black/35 bg-white px-4 text-base text-black/90 outline-none transition-[border-color,box-shadow] hover:border-black/60 focus:border-[#00754A] dark:focus:border-good focus:shadow-[inset_0_0_0_1px_#00754A] dark:focus:shadow-[inset_0_0_0_1px_var(--color-good)] aria-invalid:border-[#d62b1f] dark:aria-invalid:border-bad";
+  "h-14 w-full rounded-lg border border-black/35 bg-white px-4 text-base text-black/90 outline-none transition-[border-color,box-shadow] hover:border-black/60 focus:border-[#f04e14] dark:focus:border-[#ff5a1f] focus:shadow-[inset_0_0_0_1px_#f04e14] dark:focus:shadow-[inset_0_0_0_1px_#ff5a1f] aria-invalid:border-[#d62b1f] dark:aria-invalid:border-bad";
 
 /** Hap biçimli birincil düğme */
 export const authButton =
-  "inline-flex h-12 min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#00754A] dark:bg-primary dark:text-on-primary dark:shadow-none px-7 text-base font-semibold text-white shadow-[0_0_6px_rgb(0_0_0/0.24),0_8px_12px_rgb(0_0_0/0.14)] transition-[background-color,box-shadow,transform] hover:bg-[#006241] dark:hover:bg-primary/85 active:scale-[0.97] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-12 min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0d1012] dark:bg-primary dark:text-on-primary dark:shadow-none px-7 text-base font-semibold text-white shadow-[0_0_6px_rgb(0_0_0/0.24),0_8px_12px_rgb(0_0_0/0.14)] transition-[background-color,box-shadow,transform] hover:bg-[#262b2e] dark:hover:bg-primary/85 active:scale-[0.97] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60";
 
-/** Altı çizili yeşil bağlantı ya da bağlantı gibi düğme */
-export const authLink = "cursor-pointer font-semibold text-[#00754A] dark:text-good underline underline-offset-2 hover:text-[#006241] dark:hover:text-good/85";
+/** Altı çizili turuncu bağlantı ya da bağlantı gibi düğme */
+export const authLink = "cursor-pointer font-semibold text-[#bf3908] dark:text-[#ff7a47] underline underline-offset-2 hover:text-[#9a2e06] dark:hover:text-[#ff9a70]";
 
 /** Alanın içindeki etiket: boşken ortada, odaklanınca ya da doluyken yukarı kayar (alanın `peer` kardeşi) */
 const floatingLabel =
-  "pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-base text-black/60 transition-all duration-150 peer-focus:top-[1.05rem] peer-focus:text-xs peer-focus:font-semibold peer-focus:text-[#00754A] dark:peer-focus:text-good peer-[:not(:placeholder-shown)]:top-[1.05rem] peer-[:not(:placeholder-shown)]:text-xs peer-[:not(:placeholder-shown)]:font-semibold";
+  "pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-base text-black/60 transition-all duration-150 peer-focus:top-[1.05rem] peer-focus:text-xs peer-focus:font-semibold peer-focus:text-[#bf3908] dark:peer-focus:text-[#ff7a47] peer-[:not(:placeholder-shown)]:top-[1.05rem] peer-[:not(:placeholder-shown)]:text-xs peer-[:not(:placeholder-shown)]:font-semibold";
 
 /** Parola kutusunun göz düğmesi kartta: yuvarlak, 44 px, alanın sağ iç kenarında */
-export const authToggle = "right-1 size-11 rounded-full text-black/60 hover:bg-black/[0.04] hover:text-black focus-visible:ring-[#00754A]/50 dark:focus-visible:ring-good/50";
+export const authToggle = "right-1 size-11 rounded-full text-black/60 hover:bg-black/[0.04] hover:text-black focus-visible:ring-[#f04e14]/50 dark:focus-visible:ring-[#ff5a1f]/50";
 
 /**
  * Etiketi alanın içinde duran çerçeveli alan: boşken etiket ortada, odaklanınca ya da doluyken yukarı kayar

@@ -23,8 +23,8 @@
 /* AkmanOS belirteçleri (Copy markdown'daki "Global CSS"; yalnızca açık tema) */
 :root {
   color-scheme: light;
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #fcfcfa;
+  --foreground: #0d1012;
   --muted: #71717a;
   --border: #e4e4e7;
   --chart-bg: #f4f4f5;
@@ -52,14 +52,14 @@
 /* Panelin anlamsal adları: sayfalar bunları kullanır, değerler AkmanOS'un açık temasıdır */
 @theme {
   /* Zeminler */
-  --color-canvas: #ffffff; /* sayfanın arkası */
+  --color-canvas: #fcfcfa; /* sayfanın arkası: sis beyazı (AsilPOS; kartlar beyaz ve gri panel) */
   --color-surface: #ffffff; /* kontroller, kuyular, menüler (AkmanOS chart-metric-bg) */
   --color-panel: #f4f4f5; /* kart / panel zemini (AkmanOS chart-card-bg) */
   --color-panel-deep: #e4e4e7; /* panel içinde iz, vurgulu şerit */
   --color-cream: #fafafa;
 
   /* Mürekkep */
-  --color-ink: #171717;
+  --color-ink: #0d1012;
   --color-ink-soft: #3f3f46;
   --color-ink-mute: #6b6b74; /* kart zemininde (#f4f4f5) 4,8:1, beyazda 5,3:1: küçük ipucu metni de AA'yı geçer */
   --color-ink-quiet: #a1a1aa; /* yalnızca ikon ve çizgi */
@@ -113,7 +113,7 @@
 
   /* Koyu temayla gelen adlar (docs/KOYU-TEMA.md). Açık temadaki değerleri eskisiyle aynı: bg-primary = bg-ink,
      text-on-solid = text-white; görünüm değişmez. */
-  --color-primary: #171717; /* sayfanın ana eylemi (Button primary, Fab); koyuda L'Affogato yeşili */
+  --color-primary: #0d1012; /* sayfanın ana eylemi (Button primary, Fab); koyuda L'Affogato yeşili */
   --color-on-primary: #ffffff;
   --color-on-solid: #ffffff; /* dolu zemin (bg-ink, bg-bad, bg-warn, bg-good) üstündeki yazı; koyuda zemin açılır, yazı kararır */
   --color-ink-faint: #a1a1aa; /* yalnız koyuda: büyük rakamın kuruşu (Figure); açıkta kullanılmaz */
@@ -153,33 +153,33 @@
     color-scheme: dark;
 
     /* AkmanOS adları */
-    --background: #050302;
-    --foreground: #ffffff;
-    --muted: #a8a5a2;
-    --border: #2e2c2b;
-    --chart-bg: #383533; /* açılır menüde üzerine gelinen satır (menü #2B2928) */
-    --chart-metric-bg: #2b2928;
-    --chart-card-bg: #1e1c1b;
-    --chart-muted: #a8a5a2;
+    --background: #050607;
+    --foreground: #eef0ec;
+    --muted: #9aa59f;
+    --border: #212828;
+    --chart-bg: #26292a; /* açılır menüde üzerine gelinen satır (menü #181b1d) */
+    --chart-metric-bg: #181b1d;
+    --chart-card-bg: #0d1012;
+    --chart-muted: #9aa59f;
 
     /* Zeminler */
-    --color-canvas: #050302;
-    --color-surface: #2b2928;
-    --color-panel: #1e1c1b;
-    --color-panel-deep: #3a3735;
-    --color-cream: #141211;
+    --color-canvas: #050607;
+    --color-surface: #181b1d;
+    --color-panel: #0d1012;
+    --color-panel-deep: #212426;
+    --color-cream: #0a0c0d;
 
     /* Mürekkep */
-    --color-ink: #ffffff;
-    --color-ink-soft: #d6d3d0;
-    --color-ink-mute: #a8a5a2;
-    --color-ink-quiet: #94918e; /* koyuda gövde metni olarak da kullanıldığı için 4,5:1 */
-    --color-ink-faint: #7a7774; /* yalnız kuruş / ek: büyük rakamın yanında, en az 3:1 */
+    --color-ink: #eef0ec;
+    --color-ink-soft: #bcbfbc;
+    --color-ink-mute: #9aa59f;
+    --color-ink-quiet: #8f9a94; /* koyuda gövde metni olarak da kullanıldığı için 4,5:1 */
+    --color-ink-faint: #6b756f; /* yalnız kuruş / ek: büyük rakamın yanında, en az 3:1 */
     --color-line: rgb(255 255 255 / 0.08);
-    --color-line-strong: #3a3836;
-    --color-on-solid: #0b0a09;
-    --color-primary: #5fcf98;
-    --color-on-primary: #04140c;
+    --color-line-strong: #2a3130;
+    --color-on-solid: #0d1012;
+    --color-primary: #ffffff;
+    --color-on-primary: #0d1012;
 
     /* Marka yeşili: koyuda ölçek ters döner (50 en koyu) */
     --color-brand-50: #10241a;
@@ -217,8 +217,8 @@
     --color-warn-soft: #33260f;
     --color-bad: #ff8278;
     --color-bad-soft: #3a1b18;
-    --color-info: #bce1ff;
-    --color-info-soft: #1b2836;
+    --color-info: #2fd6ff;
+    --color-info-soft: #122c33;
     --color-bad-ink: #ffbcb5;
     --color-warn-ink: #ffd796;
     --color-note: rgb(255 255 255 / 0.05);
@@ -229,53 +229,53 @@
     --shadow-float: 0 12px 40px rgb(0 0 0 / 0.6);
 
     /* Grafikler: ızgara çok soluk, eksen küçük gri, ilk seri buz mavisi */
-    --viz-1: #bce1ff;
+    --viz-1: #2fd6ff; /* ciro: sitenin camgöbeği (açıktaki mavinin gecesi; turuncu-yeşil renk körlüğünde karışırdı) */
     --viz-2: #7e8fa3;
     --viz-3: #72d6a3;
     --viz-4: #58616b;
-    --viz-grid: #2a2827;
-    --viz-axis: #3a3836;
-    --viz-muted: #94918e;
-    --viz-ink: #d6d3d0;
-    --viz-dot: #1e1c1b;
+    --viz-grid: #212828;
+    --viz-axis: #2a3130;
+    --viz-muted: #8f9a94;
+    --viz-ink: #bcbfbc;
+    --viz-dot: #0d1012;
     --viz-cursor: rgb(255 255 255 / 0.05);
     --viz-target: #f2b451;
   }
 
   /* AkmanOS bileşen kapsamları kendi değişkenlerini yeniden yazıyor (aşağıda): koyuda onların karşılığı */
   html.dark [data-component] {
-    --chart-muted: #a8a5a2;
+    --chart-muted: #9aa59f;
   }
 
   html.dark [data-component="recent-activity"] {
-    --activity-link: #bce1ff;
-    --chart-card-bg: #2b2928;
-    --foreground: #ffffff;
+    --activity-link: #ff7a47;
+    --chart-card-bg: #181b1d;
+    --foreground: #eef0ec;
   }
 
   html.dark [data-component="gauge"] {
-    --gauge-gradient-start: #bce1ff;
-    --gauge-gradient-end: #3c4045;
-    --gauge-track: #3a3735;
+    --gauge-gradient-start: #ff5a1f;
+    --gauge-gradient-end: #36403d;
+    --gauge-track: #212426;
   }
 
   /* Giriş, parola ve davet kartı (src/app/giris/auth-ui.tsx › authCard): kart siyah / beyaz sınıflarla yazılı
      (text-black/70, border-black/35, bg-white); koyuda kartın içinde siyah ile beyaz yer değiştirir. Yeşil ve kırmızı
-     sınıfların koyu karşılığı dosyada (dark:). Sayfa zemini #050302. */
+     sınıfların koyu karşılığı dosyada (dark:). Sayfa zemini #050607. */
   html.dark .auth-card {
     --color-black: #ffffff;
-    --color-white: #1e1c1b;
+    --color-white: #0d1012;
   }
 
   /* Bildirim balonları (sonner açık temada çalışır): koyuda yükseltilmiş yüzey */
   html.dark [data-sonner-toaster][data-sonner-theme="light"] {
-    --normal-bg: #2b2928;
-    --normal-border: #3a3836;
+    --normal-bg: #181b1d;
+    --normal-border: #2a3130;
     --normal-text: #ffffff;
-    --gray1: #2b2928;
-    --gray2: #343130;
-    --gray4: #3a3836;
-    --gray5: #45423f;
+    --gray1: #181b1d;
+    --gray2: #26292a;
+    --gray4: #2a3130;
+    --gray5: #36403d;
     --gray12: #ffffff;
   }
 

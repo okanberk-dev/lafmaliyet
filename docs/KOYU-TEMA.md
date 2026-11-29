@@ -1,5 +1,12 @@
 # Koyu tema: finans paneli görsel dili
 
+> **29 Kasım 2026, AsilPOS'un renkleri** (sahibin isteği: "yonetim.laffogato.net de aynı dark ve light mode'da çalışsın"):
+> koyu zeminler sitenin gecesi (sayfa `#050607`, kart `#0D1012`, yükseltilmiş `#181B1D`, iz `#212426`), metin kâğıt
+> beyazı `#EEF0EC`, ikincil adaçayı `#BCBFBC` / `#9AA59F`; ana eylem beyaz dolgu üstünde mürekkep; bilgi ve ciro serisi
+> sitenin camgöbeği `#2FD6FF`; gösterge turuncu `#FF5A1F`. Açık temada sayfa sis beyazı `#FCFCFA`, mürekkep `#0D1012`.
+> Olumlu değerler yeşil kalır. Giriş ekranları yeşil zemin yerine sis zemin, gece karosunda L'Af ve saç telli kart
+> (src/app/giris/auth-shell.tsx, auth-ui.tsx). Aşağıdaki sıcak gri değerler tarihçedir.
+
 Kaynak: Dribbble "Finance Dashboard - Fintech Web App" (Ronas IT). Yalnız görsel dil alındı: renk, düzen, bileşen
 biçimi, grafik gösterimi. Marka adı, logo, illüstrasyon, kişi fotoğrafları ve örnek metinler alınmadı; veri ve metin
 bizim (Türkçe, TL). İncelenen: dört görsel (ana panel düz, eğik görünüm, tipografi + palet sayfası, kapanış).
