@@ -286,7 +286,20 @@ girdikten sonra).
   açık şubeye verir (bugün her kasaya veriyor), bağlantı yanıtı da; arayüzde anahtarı yok. Sitesiz işletmede menünün
   kaynağı kasa, Uzaktan komutla yönetir; panelden kasaya yazım çok işletmeli panelle.
 
-## 29 Kasım: Yeni ürün sitede de açılır (dal sitede-de-satilsin; B2)
+## 29 Kasım: Yeni şube site ve uygulama olmadan doğar (dal yeni-sube-sitesiz; E1, P2)
+
+- Sahibin sözü: "Başka şubelerde lafmobil uygulaması ve e-ticaret sitesi olmayacak; yeni eklenen şubelerde bu davranışa
+  göre değiştirmen gereken bir şey varsa değiştir." Plan [sube-urunleri.md](sube-urunleri.md) E1, P2 (menu-yonetimi.md
+  S1, K25).
+- Şube özelliği `site` (`src/lib/branch-features.ts`: `LOCKED_FEATURES`, `siteBagli`): Şube ayarları'nın listesinde yok,
+  `featureChangeError` açmayı ve kapatmayı reddeder; göç `drizzle/0102_yeni_sube_sitesiz.sql` yalnız `tuzla` ve
+  `marina`'ya ekler ve sütunun varsayılanını `{yemek_karti}` yapar (`NEW_BRANCH_FEATURES`).
+- `kurulumBaglantilari` `site` alır; kurulum kodu ve kasa açılışı şubeyi özellikleriyle okuyup `siteBagli` geçirir.
+  `/api/panel/pos/baglanti` şubeyi okur, `dagitilanBaglantilar(env, { site })`; anahtar sınamasının sürümü değişmez,
+  site bağı olmayan kasanın raporu `baglantiRaporu` ile eşlenir.
+- Tuzla ve Marina'nın özeti main'in eski hesabıyla sabit (`tests/asilpos-kurulum.test.ts` `SITE_SUBESI_SURUMU`).
+- Göç numarası: açık PR #209 da `0102_…` taşıyor; ikinci birleşen kendi göçünü yeniden üretir.
+
 
 - Sahibin sözü: "ladmin'den ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı olmadan." Tasarım
   [menu-yonetimi.md](menu-yonetimi.md) §4.3, §6.2; site ile sözleşme: sitede göç yok, 409 `duplicate_name` sonucu
@@ -310,13 +323,25 @@ girdikten sonra).
 
 - Sahibin sözü: "Yemeksepeti, Uber ve Migros gibi API key, client secret vs. yazabileceklerimizi ladmin üzerinden yazalım
   ve bağlantı kursun, otomatik yansısın." Ayrıntı [ASILPOS.md › Paket servis bağlantıları](../ASILPOS.md).
-- Panel: `pos_platform_keys` (göç `0102_paket_servis_anahtarlari`), `secret-box` amaç `paket-servis`; Şube ayarları kartı;
+- Panel: `pos_platform_keys` (göç `0103_paket_servis_anahtarlari`), `secret-box` amaç `paket-servis`; Şube ayarları kartı;
   `GET /api/panel/pos/baglanti` yanıtına `platform: { sube, surum, anahtarlar }` (yalnız imzadaki kasanın şubesi, değer
   yoksa alan yok). Testler `tests/paket-servis.test.ts`, `tests/paket-servis-db.test.ts`.
 - Kasa: AsilPOS deposunun dalı `platform-anahtari-panelden` (panelin değeri platform başına Uzaktan'dan önce; hemen uygulanır).
 - Sıra: önce bu PR, sonra kasa PR'ı; ikisi de birleşince sahip Marina'nın Trendyol bilgilerini panelden girer, Vercel'deki
   `TRENDYOL_MARINA_*` değişkenleri kasanın ekranında "Kaynak: Asil yönetim paneli" görüldükten sonra silinebilir.
 - Sonra: Getir (kasada `CLOUD_KEY_GROUPS`'a girmesi ve sürücünün `platformVars`'tan okuması), Migros (sürücü yok).
+
+## 29 Kasım: var olan ürünü sitede açıp bağlama (dal var-olan-urunu-sitede-ac)
+
+- Sahibin sözü: "ladminden … ürünü ekledim Tuzla şubeye ama lafpos.laffogato.net'te gözükmüyor … lütfen bu tarz
+  hataları kontrol et düzelt." Ürün seçenek görünmeden önce eklenmişti.
+- Sunucu: `src/server/site-menu/create.ts` › `openExistingSiteProduct` (ortak koşullar `siteCreateContext`'te;
+  `createOnSite` → `linkAllOrNothing`, `src/server/site-menu/link.ts`); eylem `openExistingOnSite`. Satırlar
+  `src/lib/site-menu/create.ts` › `existingSiteRows`.
+- Ekran: `src/app/panel/urunler/[id]/site-menu-card.tsx` ve `open-on-site-dialog.tsx`; sayfa
+  `src/app/panel/urunler/[id]/page.tsx` seçeneği `siteCreateOption` ile hesaplar.
+- İlk açılış: `src/server/site-menu/sync.ts` › `syncSiteMenuForPage` (bayrak yokken bekler) iki sayfada `after` yerine.
+- Göç yok. Sonra: Site menüsü sayfası (`/panel/urunler/site`) hâlâ `after` ile eşitler (bayrağa bakmaz).
 
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 

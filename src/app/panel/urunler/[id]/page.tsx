@@ -12,10 +12,12 @@ import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
 import { productBranchPrice } from "@/lib/prices/branch-view";
 import { productDeleteBlocker } from "@/lib/product-delete";
+import { existingSiteRows, siteCreateOption } from "@/lib/site-menu/create";
 import { suggestLinks } from "@/lib/site-menu/names";
 import { soldOutWhen } from "@/lib/site-menu/sold-out";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadBranchPrices } from "@/server/data/branch-prices";
 import { soldOutNoteFor } from "@/server/data/menu-status";
@@ -23,7 +25,7 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadProductPriceHistory } from "@/server/data/prices";
 import { productHistoryCounts } from "@/server/data/product-history";
 import { loadRecipeVersions } from "@/server/data/recipe-versions";
-import { syncSiteMenu } from "@/server/site-menu/sync";
+import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { waterSource } from "../../ayarlar/water-text";
@@ -95,14 +97,9 @@ async function RecipeContent({
   searchParams: PageProps<"/panel/urunler/[id]">["searchParams"];
 }) {
   await requireAdmin();
-  // laffogato.net menüsü en çok beş dakikada bir (Ürünler sayfasıyla aynı kural; sayfa beklemez)
-  after(async () => {
-    try {
-      await syncSiteMenu("page");
-    } catch (e) {
-      console.error("[menu] sayfa eşitlemesi", e);
-    }
-  });
+  // laffogato.net menüsü en çok beş dakikada bir (Ürünler sayfasıyla aynı kural; sayfa beklemez, yalnız sitenin kalem
+  // açma duyurusu panelin kopyasında yokken bekler: "Sitede aç ve bağla" ilk açılışta da görünür)
+  await syncSiteMenuForPage(after);
   const { id } = await params;
   const sp = await searchParams;
   const [model, siteLinks, scope] = await Promise.all([loadModel(), loadSiteLinks(), currentBranchScope()]);
@@ -138,6 +135,24 @@ async function RecipeContent({
   const siblings = model.products
     .filter((p) => p.product.name === product.name)
     .map((p) => ({ id: p.product.id, size: p.product.size }));
+  // "Sitede aç ve bağla" (docs/SITE-MENU.md › Var olan ürünü sitede açmak): bağlı değilken ve site bağı kuruluyken;
+  // koşullar Yeni ürün'ün "Sitede de satılsın"ıyla aynı (siteCreateOption), ek olarak aynı adın satırlarından hiçbiri
+  // bağlı olmamalı. Eylem hepsini yeniden denetler
+  const openRows = !link && siteLinks.configured ? existingSiteRows(product, model.products.map((p) => p.product)) : [];
+  const linkedIds = new Set(siteLinks.links.map((l) => l.productId));
+  const openOption =
+    openRows.length && !openRows.some((r) => linkedIds.has(r.productId))
+      ? siteCreateOption({
+          configured: true,
+          writesCreate: siteLinks.state.writesCreate,
+          categories: siteLinks.state.siteCategories,
+          homeBranch: siteLinks.state.homeBranch,
+          scope,
+          branches: await listBranches(),
+        })
+      : null;
+  const openOnSite =
+    openOption && openOption.kind !== "hidden" ? { option: openOption, rows: openRows, items: siteItems.map((i) => ({ id: i.id, name: i.name })) } : null;
   const usedIds = new Set(pc.lines.map((l) => l.item.ingredientId));
   const ingredients = model.ds.ingredients
     .filter((i) => i.active || usedIds.has(i.id))
@@ -196,6 +211,7 @@ async function RecipeContent({
         item: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
         snapshotAt: siteLinks.snapshot.at,
         lastError: siteLinks.state.lastError,
+        open: openOnSite,
         // Bağlı değilse ada göre öneri (yalnız gösterilir; bağlamak yöneticinin)
         suggestion:
           !link && siteLinks.configured

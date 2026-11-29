@@ -1,11 +1,13 @@
 import { after, connection, type NextRequest } from "next/server";
 
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
-import { dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
+import { baglantiRaporu, dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
+import { siteBagli } from "@/lib/branch-features";
 import { noteBaglantiRaporu } from "@/server/asilpos/anahtar-uyumu";
 import { posRequestCaller } from "@/server/asilpos/ingest";
 import { paketServisDagitimi } from "@/server/asilpos/paket-servis";
+import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -16,8 +18,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * Kasa 10 dakikada bir sorar; değer değiştiyse saklar ve gün kapanınca ayarlar dosyasına yazar. Yanıt
  * `{ ok: true, surum, baglanti }`. Yalnız AsilPOS'un imzasıyla (ASILPOS_SYNC_SECRET; sorgu imzaya girer): anahtar yoksa
  * 503, imza tutmazsa 401. Günlüğe anahtarın şubesi (çok şube: kasa imzasının tuttuğu anahtardan), sorgudaki `sube` ve
- * `uygulanan` (kasanın yazdığı sürüm) düşer: anahtar değişiminden önce kasanın yenisini aldığı buradan görülür. Bağlantılar
- * şubeye göre değişmez. Yanıttan sonra (`after`) kasanın uyguladığı ve güncel sürüm şubenin satırına yazılır; bu değerler
+ * `uygulanan` (kasanın yazdığı sürüm) düşer: anahtar değişiminden önce kasanın yenisini aldığı buradan görülür. Site
+ * adresi ve anahtarı yalnız site bağı olan şubeye (`site` özelliği, yalnız göçle; Tuzla ve Marina): öbür şubenin yanıtında
+ * yalnız Uzaktan çifti ve onun özeti var. Yanıttan sonra (`after`) kasanın uyguladığı ve güncel sürüm şubenin satırına
+ * yazılır (güncel: anahtar sınamasının sürümü, Uzaktan ve site birlikte; site bağı olmayan kasa kendi özetini uyguladıysa
+ * güncel değerleri uygulamış sayılır); bu değerler
  * son bir saatte sınanmadıysa (kasanın raporu değişmese de) Uzaktan ve site panelin anahtarıyla sınanır
  * (src/server/asilpos/anahtar-uyumu.ts noteBaglantiRaporu): reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur.
  *
@@ -40,12 +45,16 @@ export async function GET(request: NextRequest) {
     maxBytes: 0,
   });
   if (!check.ok || caller.branchId === null) return Response.json({ error: check.ok ? "unauthorized" : check.error }, { status: check.ok ? 401 : check.status, headers: NO_STORE });
-  const out = dagitilanBaglantilar();
+  const branchId = caller.branchId;
+  const db = getDb();
+  const branch = await getBranch(db, branchId);
+  const site = branch !== null && siteBagli(branch);
+  const out = dagitilanBaglantilar(process.env, { site });
   const sube = (url.searchParams.get("sube") ?? "?").slice(0, 24);
   const uygulanan = (url.searchParams.get("uygulanan") ?? "").slice(0, 16);
-  console.info(`[asilpos baglanti] anahtar=${caller.branchId} sube=${sube} uygulanan=${uygulanan || "-"} guncel=${out.surum || "-"}`);
-  const branchId = caller.branchId;
-  if (out.surum) after(() => noteBaglantiRaporu(getDb(), branchId, { uygulanan, guncel: out.surum }));
-  const platform = await paketServisDagitimi(getDb(), branchId);
+  console.info(`[asilpos baglanti] anahtar=${branchId} sube=${sube} site=${site ? "1" : "0"} uygulanan=${uygulanan || "-"} guncel=${out.surum || "-"}`);
+  const rapor = baglantiRaporu({ uygulanan, sube: out.surum, guncel: site ? out.surum : dagitilanBaglantilar(process.env).surum });
+  if (rapor.guncel) after(() => noteBaglantiRaporu(db, branchId, rapor));
+  const platform = await paketServisDagitimi(db, branchId);
   return Response.json({ ok: true, ...out, ...(platform ? { platform } : {}) }, { headers: NO_STORE });
 }

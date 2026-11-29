@@ -659,7 +659,9 @@ test("çekme: tek işlemde ve danışma kilidiyle; eski yanıt yenisinin üstün
   assert.match(sync, /PAGE_SYNC_INTERVAL_MS = 5 \* 60_000/);
   assert.match(read("src/server/site-link.ts"), /SITE_TIMEOUT_MS = 8000/);
   // Tetikleyiciler: ping, Ürünler sayfası, günlük iş, "Siteyle eşitle"
-  assert.match(read("src/app/panel/urunler/page.tsx"), /syncSiteMenu\("page"\)/);
+  // Ürünler sayfası syncSiteMenuForPage ile: bayrak yokken bekler, yoksa yanıttan sonra (after)
+  assert.match(read("src/app/panel/urunler/page.tsx"), /await syncSiteMenuForPage\(after\)/);
+  assert.match(sync, /await syncSiteMenu\("page"\)/);
   assert.match(read("src/app/api/cron/gunluk/route.ts"), /syncSiteMenu\("cron"\)/);
   assert.match(read("src/server/actions/site-menu.ts"), /syncSiteMenu\("manual"\)/);
 });

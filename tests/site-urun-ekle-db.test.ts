@@ -57,6 +57,8 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
   /** GET 503 döner (sitede açıldı, panel listeyi alamadı) */
   let getDown = false;
   const posts: { body: Record<string, unknown>; signed: boolean }[] = [];
+  /** Sitenin menüsünü okuma sayısı (sayfanın eşitlemesi) */
+  let gets = 0;
   const byRequest = new Map<string, string>();
 
   const item = (id: string, name: string, o: Partial<SiteMenuItem> = {}): SiteMenuItem => ({
@@ -86,6 +88,7 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
     const signed = verifySignature(SECRET, { method, url, body, timestamp: headers[TIMESTAMP_HEADER] ?? null, signature: headers[SIGNATURE_HEADER] ?? null });
     if (url.pathname === "/api/panel/menu" && method === "GET") {
       if (!signed) return json(401, { error: "unauthorized" });
+      gets++;
       if (getDown) return json(503, { error: "unavailable" });
       return json(200, {
         version: 1,
@@ -421,5 +424,166 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
     assert.equal(res.ok, false);
     assert.equal(posts.length, 0);
     assert.equal(await productCount(), before);
+  });
+  // Ürün kartı › Site menüsü › "Sitede aç ve bağla" (docs/SITE-MENU.md › Var olan ürünü sitede açmak): seçenek
+  // görünmeden önce yalnız panelde açılmış ürün sitede açılır ve var olan satırları bağlanır; yeni ürün açılmaz
+  const panelOnly = async (name: string, sizes: { size: "M" | "L" | "Tek"; price: number }[]) =>
+    (
+      await db
+        .insert(s.products)
+        .values(sizes.map((x, i) => ({ categoryId: category, name, size: x.size, price: x.price, sortOrder: 50 + i })))
+        .returning({ id: s.products.id, size: s.products.size })
+    ).sort((a, b) => a.size.localeCompare(b.size));
+  const openInput = (productId: number, o: Partial<Parameters<typeof actions.openExistingOnSite>[0]> = {}): Parameters<typeof actions.openExistingOnSite>[0] => ({
+    requestId: crypto.randomUUID(),
+    productId,
+    siteName: "Java Chip",
+    categoryKey: "soguk",
+    priceMinor: 18_000,
+    priceMinorL: 20_000,
+    taxRatePct: null,
+    onMenu: true,
+    ...o,
+  });
+
+  test("var olan ürün: sitede açılır, M ve L satırları kaleme bağlanır, yeni panel ürünü açılmaz", async () => {
+    const [l, m] = await panelOnly("Java Chip", [
+      { size: "M", price: 180 },
+      { size: "L", price: 200 },
+    ]);
+    const before = await productCount();
+    const req = openInput(m.id);
+    const res = await actions.openExistingOnSite(req);
+    assert.equal(res.ok && res.data.status, "linked", JSON.stringify(res));
+    assert.equal(posts.length, 1);
+    assert.equal(posts[0].signed, true);
+    assert.deepEqual(posts[0].body, { requestId: req.requestId, actor: "Deneme Yönetici", name: "Java Chip", categoryKey: "soguk", priceMinor: 18_000, priceMinorL: 20_000, taxRatePct: null, onMenu: true });
+    const r = res.ok && res.data.status === "linked" ? res.data : null;
+    assert.equal(r?.homeName, "Ana Köşk");
+    assert.equal(r?.recovered, false);
+    assert.equal(await productCount(), before, "yeni panel ürünü açılmaz");
+    assert.deepEqual(
+      (await rows("Java Chip")).map((p) => [p.id, p.size, p.price, p.siteMenuId, p.slot]),
+      [
+        [l.id, "L", 200, r?.siteMenuId, "L"],
+        [m.id, "M", 180, r?.siteMenuId, "M"],
+      ],
+    );
+    const [log] = await logs("Ürün sitede açıldı ve bağlandı");
+    assert.match(log ?? "", /^Java Chip [ML] → Java Chip \(mnu-\d+, [ML]\); Java Chip [ML] → /);
+    // Aynı ürün ikinci kez: satırlar bağlı, istek gitmez
+    const again = await actions.openExistingOnSite(openInput(l.id, { siteName: "Java Chip 2" }));
+    assert.equal(again.ok, false);
+    assert.equal(again.ok ? "" : again.error, "Bu ürün sitede zaten bir kaleme bağlı; Site menüsü kartından değiştirin.");
+    assert.equal(posts.length, 1);
+  });
+
+  test("var olan ürün: tek fiyat, panelin fiyatı sitedeki fiyatla aynı kalır; bağlı satırı olan ürün reddedilir", async () => {
+    const [tek] = await panelOnly("Ev Çayı", [{ size: "Tek", price: 60 }]);
+    const res = await actions.openExistingOnSite(openInput(tek.id, { siteName: "Ev Çayı", priceMinor: 6_550, priceMinorL: 0 }));
+    assert.equal(res.ok && res.data.status, "linked", JSON.stringify(res));
+    const [p] = await rows("Ev Çayı");
+    assert.deepEqual([p.id, p.price, p.slot], [tek.id, 65.5, "M"]);
+    // L fiyatı tek fiyatlı üründe reddedilir; M'si bağlı ürünün L'si de
+    const [solo] = await panelOnly("Tek Mocha", [{ size: "M", price: 150 }]);
+    const wrong = await actions.openExistingOnSite(openInput(solo.id, { siteName: "Tek Mocha", priceMinorL: 17_000 }));
+    assert.equal(wrong.ok, false);
+    const [latteM] = await rows("Latte");
+    const link = await actions.linkProductToSite({ productId: latteM.id, siteMenuId: "mnu-0100", slot: "M" });
+    assert.equal(link.ok, true, JSON.stringify(link));
+    const [latteL] = await panelOnly("Latte", [{ size: "L", price: 200 }]);
+    const linked = await actions.openExistingOnSite(openInput(latteL.id, { siteName: "Latte Büyük" }));
+    assert.equal(linked.ok ? "" : linked.error, "Bu ürün sitede zaten bir kaleme bağlı; Site menüsü kartından değiştirin.");
+    assert.equal(posts.length, 1);
+  });
+
+  test("var olan ürün: başka şube seçiliyken reddeder, istek gitmez; yönetici olmayan reddedilir", async () => {
+    const [m] = await panelOnly("Şube Mocha", [{ size: "M", price: 150 }]);
+    const other = await withBranchScope("marina", () => actions.openExistingOnSite(openInput(m.id, { siteName: "Şube Mocha", priceMinorL: 0 })));
+    assert.equal(other.ok ? "" : other.error, "Bu seçenek şimdilik yalnız Ana Köşk için. Bu şubenin ürününü kasadan ya da telefondan (AsilPOS Uzaktan) ekleyin.");
+    me.role = "staff";
+    const staff = await actions.openExistingOnSite(openInput(m.id, { siteName: "Şube Mocha", priceMinorL: 0 }));
+    assert.equal(staff.ok, false);
+    assert.equal(posts.length, 0);
+    assert.deepEqual((await rows("Şube Mocha")).map((p) => p.siteMenuId), [null]);
+  });
+
+  test("var olan ürün: 409 ilk denemede hata, hiçbir şey bağlanmaz; zaman aşımından sonra yeniden denemede bağlanır", async () => {
+    const [m] = await panelOnly("Fındıklı Mocha", [{ size: "M", price: 160 }]);
+    site.set("mnu-0710", item("mnu-0710", "Fındıklı Mocha"));
+    const dup = await actions.openExistingOnSite(openInput(m.id, { siteName: "FINDIKLI  mocha", priceMinorL: 0 }));
+    assert.equal(dup.ok && dup.data.status, "duplicate", JSON.stringify(dup));
+    assert.equal(dup.ok && dup.data.status === "duplicate" ? dup.data.siteMenuId : "", "mnu-0710");
+    assert.deepEqual((await rows("Fındıklı Mocha")).map((p) => p.siteMenuId), [null]);
+
+    remembers = false;
+    const req = openInput(m.id, { siteName: "Fındıklı Mocha Sıcak", priceMinorL: 0 });
+    postMode = "timeout-after";
+    const first = await actions.openExistingOnSite(req);
+    assert.equal(first.ok && first.data.status, "retry", JSON.stringify(first));
+    assert.deepEqual((await rows("Fındıklı Mocha")).map((p) => p.siteMenuId), [null], "zaman aşımında bağlanmaz");
+    postMode = "normal";
+    const again = await actions.openExistingOnSite(req);
+    assert.equal(again.ok && again.data.status, "linked", JSON.stringify(again));
+    assert.equal(again.ok && again.data.status === "linked" && again.data.recovered, true);
+    const id = siteNamed("Fındıklı Mocha Sıcak")[0]?.id;
+    assert.ok(id);
+    assert.equal(siteNamed("Fındıklı Mocha Sıcak").length, 1, "sitede tek kalem");
+    assert.deepEqual((await rows("Fındıklı Mocha")).map((p) => [p.id, p.siteMenuId]), [[m.id, id]]);
+    assert.ok((await logs("Ürün sitede açıldı ve bağlandı")).some((d) => d?.includes("kalem ilk denemede sitede açılmıştı")));
+  });
+
+  test("var olan ürün: zaman aşımında ve 5xx'te hiçbir şey bağlanmaz; sitede açılıp bağlanamazsa Tekrar dene siteye gitmeden bağlar", async () => {
+    const [m] = await panelOnly("Ballı Mocha", [{ size: "M", price: 160 }]);
+    postMode = "timeout-before";
+    const slow = await actions.openExistingOnSite(openInput(m.id, { siteName: "Ballı Mocha", priceMinorL: 0 }));
+    assert.equal(slow.ok && slow.data.status, "retry", JSON.stringify(slow));
+    postMode = "500";
+    const broken = await actions.openExistingOnSite(openInput(m.id, { siteName: "Ballı Mocha", priceMinorL: 0 }));
+    assert.equal(broken.ok && broken.data.status, "retry", JSON.stringify(broken));
+    assert.deepEqual((await rows("Ballı Mocha")).map((p) => p.siteMenuId), [null]);
+    assert.deepEqual(siteNamed("Ballı Mocha"), []);
+
+    postMode = "normal";
+    getDown = true;
+    posts.length = 0;
+    const req = openInput(m.id, { siteName: "Ballı Mocha", priceMinorL: 0 });
+    const first = await actions.openExistingOnSite(req);
+    assert.equal(first.ok && first.data.status, "site-only", JSON.stringify(first));
+    assert.match(first.ok && first.data.status === "site-only" ? first.data.message : "", /^Ürün sitede açıldı ama bu ürüne bağlanamadı: .*Tekrar dene.*Yalnız sitede/);
+    assert.deepEqual((await rows("Ballı Mocha")).map((p) => p.siteMenuId), [null]);
+    getDown = false;
+    const again = await actions.openExistingOnSite(req);
+    assert.equal(again.ok && again.data.status, "linked", JSON.stringify(again));
+    assert.equal(posts.length, 1, "Tekrar dene siteye yeniden yazmaz");
+    assert.deepEqual((await rows("Ballı Mocha")).map((p) => [p.id, p.siteMenuId]), [[m.id, siteNamed("Ballı Mocha")[0]?.id]]);
+  });
+
+  test("sayfa: panelin kopyasında writes.create yokken eşitlemeyi bekler ve bayrak yazılır; bayrak varken beklemez", async () => {
+    const sync = await import("../src/server/site-menu/sync");
+    // Güncellemeden önceki durum: bayraksız, son deneme beş dakikadan eski
+    await db.execute(sql`update integration_state set value = value - 'writesCreate' || jsonb_build_object('lastPullAt', ${new Date(Date.now() - 6 * 60_000).toISOString()}::text) where key = 'menu_sync'`);
+    assert.equal((await sync.readMenuSyncState()).writesCreate, false);
+    let scheduled = 0;
+    const schedule = () => void scheduled++;
+    gets = 0;
+    assert.equal(await sync.syncSiteMenuForPage(schedule), true, "beklendi");
+    assert.equal(gets, 1);
+    assert.equal(scheduled, 0);
+    assert.equal((await sync.readMenuSyncState()).writesCreate, true, "bayrak yazıldı");
+    // Bayrak bir kez yazılınca: eşitleme yanıttan sonraya bırakılır
+    gets = 0;
+    assert.equal(await sync.syncSiteMenuForPage(schedule), false);
+    assert.equal(scheduled, 1);
+    assert.equal(gets, 0);
+    // Saf kural: bağ yokken ve son deneme yeniyken de beklemez
+    assert.equal(sync.pageSyncMustWait({ writesCreate: false, lastPullAt: null }, false), false);
+    assert.equal(sync.pageSyncMustWait({ writesCreate: false, lastPullAt: new Date().toISOString() }, true), false);
+    assert.equal(sync.pageSyncMustWait({ writesCreate: false, lastPullAt: null }, true), true);
+    // Site ulaşılamazken bekler ama sayfayı düşürmez
+    await db.execute(sql`update integration_state set value = value - 'writesCreate' - 'lastPullAt' where key = 'menu_sync'`);
+    getDown = true;
+    assert.equal(await sync.syncSiteMenuForPage(schedule), true);
+    assert.match((await sync.readMenuSyncState()).lastError ?? "", /./);
   });
 });

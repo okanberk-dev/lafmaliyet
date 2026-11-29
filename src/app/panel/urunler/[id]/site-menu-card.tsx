@@ -13,12 +13,14 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { KeyValue } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { dateTimeTR, tl } from "@/lib/format";
+import { openExistingHint, otherBranchMessage, SITE_CREATE_UNSUPPORTED, type ExistingSiteRow, type SiteCreateOption } from "@/lib/site-menu/create";
 import { CONFIDENCE_LABEL, type LinkSuggestion } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, linkStatus, slotLabel, slotPriceMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { linkProductToSite, unlinkProductFromSite } from "@/server/actions/site-menu";
 
 import { SiteLinkDialog, type LinkedValues, type SiteLinkProduct } from "../site-link-dialog";
+import { OpenOnSiteDialog } from "./open-on-site-dialog";
 
 /** Kartın sunucudan aldığı site bilgisi (son çekmedeki listeden; siteye gitmeden) */
 export interface ProductSiteInfo {
@@ -32,6 +34,16 @@ export interface ProductSiteInfo {
   lastError: string | null;
   /** Bağlı değilse ada göre öneri */
   suggestion: LinkSuggestion | null;
+  /**
+   * "Sitede aç ve bağla" (bağlı değilken, site bağı kuruluyken ve aynı adın satırlarından hiçbiri bağlı değilken):
+   * seçeneğin durumu Yeni ürün'ünkiyle aynı (siteCreateOption); yoksa null
+   */
+  open?: {
+    option: Exclude<SiteCreateOption, { kind: "hidden" }>;
+    rows: ExistingSiteRow[];
+    /** Sitenin son listesi: aynı adlı kalem istek gitmeden uyarılır */
+    items: { id: string; name: string }[];
+  } | null;
 }
 
 const money = (minor: number) => tl(fromMinor(minor), minor % 100 ? 2 : 0);
@@ -55,9 +67,10 @@ export function SiteMenuCard({
   onAdopted: (values: LinkedValues) => void;
 }) {
   const [dialog, setDialog] = useState(false);
+  const [openDialog, setOpenDialog] = useState(false);
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { link, item } = site;
+  const { link, item, open } = site;
   const status = link ? (site.snapshotAt ? linkStatus(item, link.slot) : "pending") : null;
   const priceMinor = link && item ? slotPriceMinor(item, link.slot) : null;
 
@@ -189,6 +202,18 @@ export function SiteMenuCard({
                 </Button>
               </div>
             ) : null}
+            {open?.option.kind === "available" ? (
+              <div className="space-y-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+                <p className="text-[13px] leading-5 text-ink-soft">{openExistingHint(open.option.homeName)}</p>
+                <Button size="sm" onClick={() => setOpenDialog(true)} disabled={busy || dirty}>
+                  <Globe size={15} aria-hidden="true" /> Sitede aç ve bağla
+                </Button>
+              </div>
+            ) : open?.option.kind === "unsupported" ? (
+              <p className="text-xs leading-5 text-ink-mute">{SITE_CREATE_UNSUPPORTED}</p>
+            ) : open?.option.kind === "other-branch" ? (
+              <p className="text-xs leading-5 text-ink-mute">{otherBranchMessage(open.option.homeName)}</p>
+            ) : null}
             {dirtyHint}
             <Link href="/panel/urunler/site" className="text-[13px] font-medium text-info hover:underline">
               Eşleştirme ekranı →
@@ -196,6 +221,18 @@ export function SiteMenuCard({
           </>
         ) : null}
       </CardContent>
+
+      {openDialog && open?.option.kind === "available" ? (
+        <OpenOnSiteDialog
+          product={product}
+          rows={open.rows}
+          categories={open.option.categories}
+          homeName={open.option.homeName}
+          items={open.items}
+          onClose={() => setOpenDialog(false)}
+          onAdopted={onAdopted}
+        />
+      ) : null}
 
       {dialog ? <SiteLinkDialog open onClose={() => setDialog(false)} product={product} current={link} onLinked={onAdopted} /> : null}
 

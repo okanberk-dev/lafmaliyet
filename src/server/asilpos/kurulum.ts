@@ -8,6 +8,7 @@ import { accessLink, formatExpiry } from "@/app/panel/kullanicilar/access";
 import { KURULUM_SIFRE_AMACI } from "@/lib/asilpos/eski-adlar";
 import { isBranchAccount, kurulumBaglantilari, kurulumDurumu, kurulumLink, KURULUM_GUN, type KurulumDurumu } from "@/lib/asilpos/kurulum";
 import { kurulumMail } from "@/lib/asilpos/kurulum-mail";
+import { siteBagli } from "@/lib/branch-features";
 import { appUrl } from "@/server/auth/tokens";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
@@ -172,13 +173,18 @@ export async function redeemInstallCode(
     if (d !== "kuruldu" && known.active !== true) return { status: 410, body: { ok: false, error: KURULUM_SUBE_KAPALI } };
     return { status: 410, body: { ok: false, error: d === "kuruldu" ? "Bu kurulum bağlantısı kullanılmış" : d === "iptal" ? "Bu kurulum bağlantısı yenisiyle değiştirildi" : "Kurulum bağlantısının süresi dolmuş" } };
   }
-  const [branch] = await db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches).where(eq(s.branches.id, row.branchId)).limit(1);
+  const [branch] = await db
+    .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features })
+    .from(s.branches)
+    .where(eq(s.branches.id, row.branchId))
+    .limit(1);
   if (!branch) return { status: 404, body: { ok: false, error: "Şube bulunamadı" } };
   // Anahtar işlemin içinden (grubun kilidinin altında okunan ya da üretilen): aynı anda üretilen kod onu ezemez, kasaya
   // panelin sakladığı anahtar gider
   const { key, created } = await db.transaction((tx) => ensurePosKey(tx, branch.id, "kurulum kodu"));
   if (created) forgetPosKeys();
-  const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key });
+  // Site adresi ve anahtarı yalnız site bağı olan şubenin kasasına (Tuzla, Marina; src/lib/branch-features.ts siteBagli)
+  const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) });
   // Kod harcandı: kayıt ya da personel yazılamazsa da kasa yanıtını alır (kod ikinci kez geçmez). Kayıt yoksa durum
   // eski ölçütle (kullanılmış kod ve anahtar) yine "kurulu" çıkar
   let personel: KasaPersoneli | null = null;

@@ -31,7 +31,7 @@ import postgres from "postgres";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { KONSOLDA_YAPILIR, yalnizAsilYonetici } from "../src/lib/asil-yonetici";
 import { ENV_ONEKI } from "../src/lib/asilpos/env";
-import { ESKI_ENV_ONEKI } from "../src/lib/asilpos/eski-adlar";
+import { ESKI_ENV_ONEKI, TEL_UZAK_ADRES_ENV, TEL_UZAK_ANAHTAR_ENV } from "../src/lib/asilpos/eski-adlar";
 import { KURULU_NEDEN, OTURUM_DOLDU, YALNIZ_ASIL_ACAR } from "../src/lib/asilpos/kasa-acilis";
 import { TABLE_RULES } from "../src/lib/backup/format";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
@@ -40,6 +40,22 @@ import { STEP_UP_REQUIRED } from "../src/lib/step-up";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.KASA_ACILIS_TEST_DATABASE_URL;
+
+/** Panelin ortamında Uzaktan ve site tanımlıyken (sahte değerler) çalıştırır, sonra siler */
+const SITE_ENV = {
+  ASILPOS_CLOUD_URL: "https://uzaktan.ornek.test",
+  ASILPOS_CLOUD_SECRET: "u".repeat(40),
+  ASILPOS_SITE_URL: "https://site.ornek.test",
+  ASILPOS_SITE_SECRET: "w".repeat(40),
+};
+async function withSiteEnv<T>(fn: () => Promise<T>): Promise<T> {
+  Object.assign(process.env, SITE_ENV);
+  try {
+    return await fn();
+  } finally {
+    for (const k of Object.keys(SITE_ENV)) delete process.env[k];
+  }
+}
 const DB_NAME = `laffogato_kasa_acilis_${process.pid}`;
 const SECRET = "kasa-acilis-testi-icin-en-az-otuz-iki-karakterlik-anahtar";
 const ASIL = "asil@ornek.com";
@@ -334,6 +350,10 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     assert.deepEqual(Object.keys(r.body).sort(), ["baglanti", "ok", "sube"], "personel ayarlı değil: alan yok");
     assert.deepEqual(r.body.sube, { id: "tuzla", ad: "Tuzla" });
     assert.deepEqual(r.body.baglanti, { LAFMALIYET_URL: BASE, LAFMALIYET_SYNC_SECRET: TUZLA_KEY }, "şubenin anahtarı aynen");
+    // Site bağı (0102): Tuzla'nın kasasına site adresi ve anahtarı da gider (Uzaktan çifti her kasaya)
+    const siteli = await withSiteEnv(() => call("bagla", { belirtec: g.body.belirtec, sube: "tuzla", kasa: { ...KASA_A, surum: "1.2.3" } }));
+    assert.equal(siteli.status, 200, JSON.stringify(siteli.body));
+    assert.deepEqual(Object.keys(siteli.body.baglanti as object).sort(), ["LAFFOGATO_SYNC_SECRET", "LAFFOGATO_URL", "LAFMALIYET_SYNC_SECRET", "LAFMALIYET_URL", TEL_UZAK_ANAHTAR_ENV, TEL_UZAK_ADRES_ENV].sort());
     const kayit = await stateOf("asilpos.kasa:tuzla");
     assert.equal(kayit?.durum, "kurulu");
     assert.deepEqual([kayit?.kimlik, kayit?.surum, kayit?.yol, kayit?.by], [KASA_A.kimlik, "1.2.3", "acilis", "Asıl"]);
@@ -400,6 +420,10 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     const r2 = await call("bagla", { belirtec: g.body.belirtec, sube: "fethiye", kasa: { ...KASA_C, acikAnahtar: k.pub } });
     assert.equal(r2.status, 200, JSON.stringify(r2.body));
     assert.equal((r2.body.baglanti as Record<string, string>).LAFMALIYET_SYNC_SECRET, fethiyeKey);
+    // Yeni şube (sütunun varsayılanı, 0102) site bağı olmadan: açılış yanıtında site çifti yok, Uzaktan çifti var
+    const sitesiz = await withSiteEnv(() => call("bagla", { belirtec: g.body.belirtec, sube: "fethiye", kasa: KASA_C }));
+    assert.equal(sitesiz.status, 200, JSON.stringify(sitesiz.body));
+    assert.deepEqual(Object.keys(sitesiz.body.baglanti as object).sort(), ["LAFMALIYET_SYNC_SECRET", "LAFMALIYET_URL", TEL_UZAK_ANAHTAR_ENV, TEL_UZAK_ADRES_ENV].sort());
     const personel = r2.body.personel as { rol: string; ad: string; pin: string }[];
     assert.deepEqual(
       personel.map((p) => [p.rol, p.ad]),

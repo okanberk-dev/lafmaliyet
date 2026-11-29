@@ -1381,7 +1381,8 @@ Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsu
    (kurulu ve eski kasalar `/api/lafpos/kurulum`'u çağırır; aynı işleyici ve aynı IP sınırı)
    `{ "kod": "…" }` → 200 `{ ok: true, sube: { id, ad }, baglanti: { LAFMALIYET_URL, LAFMALIYET_SYNC_SECRET,
    LAFPOS_CLOUD_URL?, LAFPOS_CLOUD_SECRET?, LAFFOGATO_URL?, LAFFOGATO_SYNC_SECRET? } }` (Uzaktan anahtarları kasanın
-   ayarlar dosyasının adlarıyla, eski adla gider: kurulu kasanın beyaz listesi onları tanır); 404 kod yok, 410 kullanılmış /
+   ayarlar dosyasının adlarıyla, eski adla gider: kurulu kasanın beyaz listesi onları tanır; site çifti `LAFFOGATO_*`
+   yalnız şubede site bağı açıksa, aşağıda "Site bağı"); 404 kod yok, 410 kullanılmış /
    iptal / süresi dolmuş / şubesi kapalı (28 Kasım 2026: "Şube kapatıldı; bu kurulum bağlantısı geçersiz", aynı
    `{ ok: false, error }` biçimi; kasa 404 ve 410'u kalıcı sayar), 400 biçim, 429 çok deneme (IP başına 15 dk'da 20).
    Kod koşullu güncellemeyle bir kez geçer ve yalnız şube açıkken.
@@ -1420,7 +1421,7 @@ bağlantıları** (yalnız yönetici; yalnız kasası AsilPOS olan fiziksel şub
 ekranındaki etiket parantez içinde); Trendyol ekranındaki Entegrasyon Referans Kodu ve Token kasada kullanılmaz, formda yok.
 Getir bugün kasanın bulut listesinde yok, Migros'un sürücüsü yok.
 
-- Saklama: `pos_platform_keys` (şube × platform × alan; göç `0102_paket_servis_anahtarlari`), değer `secret-box` ile
+- Saklama: `pos_platform_keys` (şube × platform × alan; göç `0103_paket_servis_anahtarlari`), değer `secret-box` ile
   AES-256-GCM (amaç `paket-servis`, anahtar `AUTH_SECRET`'tan türetilir; yeni ortam değişkeni yok). Yedeğe girmez.
   Ekran değeri geri göstermez: "Kayıtlı · son değişiklik <tarih>, <kim>". Boş bırakılan alan değişmez; **Sil** platformun
   bütün bilgilerini onayla siler. İşlem geçmişine yalnız alan etiketleri ("Marina · Trendyol: API anahtarı kaydedildi").
@@ -1442,6 +1443,16 @@ Getir bugün kasanın bulut listesinde yok, Migros'un sürücüsü yok.
   "Kasa en geç 10 dakikada alır" der.
 - Dosyalar: `src/server/asilpos/paket-servis.ts`, `src/server/actions/paket-servis.ts`,
   `src/app/panel/subeler/[id]/paket-servis-card.tsx`; testler `tests/paket-servis.test.ts`, `tests/paket-servis-db.test.ts`.
+
+**Site bağı (29 Kasım 2026; docs/planlar/sube-urunleri.md E1, P2).** laffogato.net ve mobil uygulama yalnız L'Affogato'nun
+iki şubesinde (Tuzla, Marina); satılan yeni şube yalnız panel, kasa ve AsilPOS Uzaktan'la gelir. Site adresi ve anahtarı
+(`LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET`) yalnız şube özelliklerinde `site` olan şubenin kasasına gider: kurulum kodu,
+kasa açılışı (`kurulumBaglantilari({ …, site: siteBagli(branch) })`) ve bu uç aynı kurala bakar. `site` Şube
+ayarları'nın listesinde görünmez, formdan açılıp kapatılamaz; Tuzla ve Marina'ya göç 0102'de eklendi (docs/SUBE.md ›
+Şube özellikleri). Uzaktan çifti her kasaya gider. Tuzla ve Marina'nın yanıtı ve özeti (`surum`) değişmedi (canlı kasalar
+ayarlarını yeniden yazmaz; `tests/asilpos-kurulum.test.ts` özeti main'in eski hesabıyla sabitler). Site bağı olmayan
+şubenin yanıtında yalnız Uzaktan çifti ve onun özeti vardır; anahtar sınamasının sürümü (Uzaktan ve site birlikte)
+değişmez, böyle bir kasa kendi özetini uyguladıysa güncel değerleri uygulamış sayılır (`baglantiRaporu`).
 
 26 Kasım 2026'da iki anahtar yalnız panelde değişti: kasa gece yenisine geçti, Uzaktan ve site eskisini tuttuğu için
 kasanın her isteği reddedildi, Uzaktan perşembe bütün gün dondu (değerler elle kopyalanınca düzeldi). Sahibin kuralı:
@@ -1622,8 +1633,8 @@ Belirteç ve kişi yeniden doğrulanır: etkin, hâlâ asıl yönetici, oturum s
 
 - **200 yanıtı kurulum kodunun yanıtıyla aynı biçimdedir**: kasa var olan `readRedeemAnswer` ve `apply` ile işler
   (`server/sync/kurulum-kodu.ts`). `baglanti`: `LAFMALIYET_URL`, `LAFMALIYET_SYNC_SECRET` (şubenin kendi anahtarı) ve
-  panelin ortamında tanımlıysa `LAFPOS_CLOUD_URL`, `LAFPOS_CLOUD_SECRET`, `LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET`
-  (`kurulumBaglantilari`; Uzaktan anahtarları eski adla). Şubenin kullanılabilen anahtarı yoksa burada üretilir, varsa
+  panelin ortamında tanımlıysa `LAFPOS_CLOUD_URL`, `LAFPOS_CLOUD_SECRET` ve (yalnız site bağı olan şubede)
+  `LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET` (`kurulumBaglantilari`; Uzaktan anahtarları eski adla). Şubenin kullanılabilen anahtarı yoksa burada üretilir, varsa
   aynen verilir (`ensurePosKey`); başka şubenin anahtarı hiçbir zaman verilmez.
 - **Kurulu şube her zaman 409 `zaten_kurulu`**: bu uç hiçbir koşulda başka kasanın anahtarını vermez, anahtarı
   döndürmez, kaydı değiştirmez. `devral` alanı yok sayılır. Kasa listeyi yeniler, satır gri kalır.

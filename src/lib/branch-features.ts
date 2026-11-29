@@ -8,6 +8,11 @@
  * ve kapatır. Sahibin varsayılanları (25 Kasım 2026): karaoke Tuzla'da (varsayılan şube); uygulama siparişi, garson
  * çağır ve yemek kartı bugünkü gibi her şubede açık. Online kanalın (laffogato.net) özelliği yoktur.
  *
+ * Site bağı (`site`, 29 Kasım 2026; docs/planlar/sube-urunleri.md E1): laffogato.net ve mobil uygulama yalnız L'Affogato'nun
+ * iki şubesinde (Tuzla, Marina). Satılan yeni şube yalnız panel, kasa ve AsilPOS Uzaktan'la doğar: kasasına site adresi
+ * ve anahtarı gitmez, uygulama siparişi ve masa çağrısı kapalı başlar. `site` ekranın listesinde yoktur, formdan açılıp
+ * kapatılamaz (LOCKED_FEATURES); açmak ancak bilerek yazılmış göçle olur (0102).
+ *
  * Saf: veritabanına ve Next'e bağlı değil; `tests/sube-ozellik.test.ts` doğrudan çalıştırır.
  */
 
@@ -15,7 +20,14 @@ import type { Role } from "./constants";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID } from "./branches";
 
 export type BranchFeature = (typeof BRANCH_FEATURE_IDS)[number];
-export const BRANCH_FEATURE_IDS = ["karaoke", "siparis", "garson", "yemek_karti"] as const;
+export const BRANCH_FEATURE_IDS = ["karaoke", "siparis", "garson", "yemek_karti", "site"] as const;
+
+/**
+ * Formdan değiştirilemeyen özellikler: Şube ayarları'nın listesinde (BRANCH_FEATURES) görünmez, sunucu açma ve kapatmayı
+ * reddeder (featureChangeError), şube kapatılırken de korunur. `site`: laffogato.net ve mobil uygulama bağlantısı (kasaya
+ * site adresi ve anahtarı); yalnız göçle açılır
+ */
+export const LOCKED_FEATURES: readonly BranchFeature[] = ["site"];
 
 export interface BranchFeatureInfo {
   id: BranchFeature;
@@ -39,12 +51,18 @@ export const BRANCH_FEATURES: readonly BranchFeatureInfo[] = [
 ];
 
 /**
- * Yeni şubenin özellikleri (sütunun varsayılanı, migration 0084): bugünkü davranış, karaoke hariç. Karaoke tek şubede
- * açık olabileceği için yeni şubeye kendiliğinden gelmez
+ * Yeni şubenin özellikleri (sütunun varsayılanı, migration 0102; sahibin sözü 29 Kasım 2026): yalnız yemek kartı. Site ve
+ * uygulama yalnız L'Affogato'nun iki şubesinde: yeni şube uygulama siparişi (`siparis`), masa çağrısı (`garson`) ve site
+ * bağı (`site`) olmadan doğar; karaoke tek şubede olabileceği için kendiliğinden gelmez
  */
-export const NEW_BRANCH_FEATURES: readonly BranchFeature[] = ["siparis", "garson", "yemek_karti"];
-/** Varsayılan şubenin (Tuzla) özellikleri: yenilerinkine karaoke eklenir */
-export const DEFAULT_BRANCH_FEATURES: readonly BranchFeature[] = ["karaoke", ...NEW_BRANCH_FEATURES];
+export const NEW_BRANCH_FEATURES: readonly BranchFeature[] = ["yemek_karti"];
+/**
+ * Özelliği okunmamış satırın (eski okuyucu, test verisi) özellikleri: 0102'den önceki varsayılan (uygulama siparişi, garson
+ * çağır, yemek kartı). Site bağı yok: okunmamış satıra site anahtarı gitmez (varsayılan kapalı)
+ */
+export const UNREAD_BRANCH_FEATURES: readonly BranchFeature[] = ["siparis", "garson", "yemek_karti"];
+/** Varsayılan şubenin (Tuzla) okunmamış satırdaki özellikleri: karaoke eklenir */
+export const DEFAULT_BRANCH_FEATURES: readonly BranchFeature[] = ["karaoke", ...UNREAD_BRANCH_FEATURES];
 
 /** Özelliği kapalı şubede ekran ve eylemin metni */
 export const FEATURE_ELSEWHERE = "Bu şubede kullanılmıyor";
@@ -66,17 +84,25 @@ export function parseFeatures(raw: unknown): BranchFeature[] {
 type FeatureBranch = Pick<BranchRow, "id" | "kind" | "active"> & { features?: readonly string[] | null };
 
 /**
- * Şubenin açık özellikleri. Online kanalın özelliği yoktur. Özelliği okunmamış satır (eski okuyucu, test verisi) bugünkü
- * davranışı alır: varsayılan şubede karaoke dahil hepsi, öbür şubede karaoke dışında hepsi
+ * Şubenin açık özellikleri. Online kanalın özelliği yoktur. Özelliği okunmamış satır (eski okuyucu, test verisi) 0102'den
+ * önceki varsayılanı alır, site bağı hariç: varsayılan şubede karaoke dahil, öbür şubede karaokesiz (UNREAD_BRANCH_FEATURES)
  */
 export function branchFeatures(b: FeatureBranch): BranchFeature[] {
   if (b.kind !== "fiziksel") return [];
-  if (b.features == null) return [...(b.id === DEFAULT_BRANCH_ID ? DEFAULT_BRANCH_FEATURES : NEW_BRANCH_FEATURES)];
+  if (b.features == null) return [...(b.id === DEFAULT_BRANCH_ID ? DEFAULT_BRANCH_FEATURES : UNREAD_BRANCH_FEATURES)];
   return parseFeatures(b.features);
 }
 
 export function hasFeature(b: FeatureBranch, feature: BranchFeature): boolean {
   return branchFeatures(b).includes(feature);
+}
+
+/**
+ * Şubenin kasasına site (laffogato.net ve mobil uygulama) adresi ve anahtarı gider mi: şubede `site` açık mı (yalnız
+ * göçle; Tuzla ve Marina). Kurulum, kasa açılışı ve bağlantı yanıtı buna bakar (src/lib/asilpos/kurulum.ts)
+ */
+export function siteBagli(b: FeatureBranch): boolean {
+  return hasFeature(b, "site");
 }
 
 /** Özelliğin açık olduğu etkin şubeler (kütüğün sırasıyla) */
@@ -170,6 +196,7 @@ export function featureChangeError(
   others: readonly (FeatureBranch & { name: string })[],
 ): string | null {
   if (branch.kind !== "fiziksel") return "Online kanalın şube özelliği yok";
+  if (LOCKED_FEATURES.includes(feature)) return "Bu özellik panelden değiştirilemez";
   if (!on) return null;
   const info = BRANCH_FEATURES.find((f) => f.id === feature);
   if (info?.single) {
