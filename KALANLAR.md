@@ -188,7 +188,7 @@ gecenin güncellemelerini kurması (Tuzla'da gün açıksa "Şimdi güncelle"), 
 (kasa #219 kurulunca), kasada İngilizce adlar, lafpos.laffogato.net'te "Düzenle" düğmesi.
 
 **Açık PR'lar ve dallar (00:14):** panel #226 (ModPOS ve su kaldırma; birleştirme koşulu
-sabah doğrulaması), panel #223 (Yemeksepeti panel payı; başka oturum; main ile çakışıyor, CodeQL kırmızı), site dalı
+sabah doğrulaması), site dalı
 `earsiv-oauth` (O2 iptal; duruyor), site #297 (eski,
 ilgisiz: dokunma). Boş açılmış ağaçlar (iş yok): kasa `fis-yazisi-okunakli`, `uzaktan-sube-kalanlari`,
 `yemek-karti-kalanlari`; panel `hedef-kar`, `panel-adi`.
@@ -248,10 +248,10 @@ Her madde: **kimlik**, depo(lar), ne bitince biter (kabul), bağımlılık, kim.
 
 ### Sıra 2: açık PR'ların bitirilmesi
 
-3. **YS1 Yemeksepeti çok restoranlı, panel payı** (panel #223, dal `yemeksepeti-plugin`; kasa payı #221 birleşti).
-   Başka oturumun işi: o oturum sürüyorsa dokunulmaz. Kabul: main alınmış, CodeQL kırmızısı okunmuş ve giderilmiş, CI
-   yeşil, birleşti. Sonra sahip: entegratör bilgileri gelince Vercel `lafpos`'a `YEMEKSEPETI_*` ve Delivery Hero talebi
-   (§5). Kim: o oturum; yoksa ana oturum.
+3. **YS1 Yemeksepeti çok restoranlı: BİTTİ** (kasa #221 ve panel #223 birleşti, 30 Kasım 00:46; canlıda yoklandı: Uzaktan'ın
+   `/api/yemeksepeti/kayit` ve `mw/sina` imzasız 401, plugin uçları entegratör bilgileri girilene dek 503). Kalan sahipte
+   (§5 "Yemeksepeti"); kod tarafında sonra: Delivery Hero test ortamında bir tur, açık/kapalının kasa ekranına bağlanması
+   (zincir kodu gerekir), menü gönderimi.
 4. **TM1 Panel temasının kalanı** (panel; sahibin #219'unun devamı). Kabul: `src/server/mcp/http.ts` sayfasındaki sabit
    yeşil (`#006241`) ve öteki sabit yeşiller AsilPOS renk değişkenlerine geçti; `docs/KOYU-TEMA.md`'nin eski değerleri
    güncel. Kim: ana oturum (küçük).
