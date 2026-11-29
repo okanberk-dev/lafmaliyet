@@ -16,7 +16,8 @@ işleri yapmaz; ilgili ekranın bağlantısını ve kısa, numaralı adımları 
 - "Bugün kim çalışıyor?" → vardiya
 - "Ne bitmek üzere?", "Süt kaç gün yeter?" → Marina'nın tahmini stoğu, kritik malzemeler, kaç gün yeteceği
 - "AsilPOS bağlantısı çalışıyor mu?", "Ne tükendi?", "Bekleyen ne var?", "Bugün ne yapmam lazım?"
-- "Bu ay nasıl gidiyor?" → ayın cirosu, gideri, kârı, ay sonu tahmini
+- "Bu ay nasıl gidiyor?" → ayın cirosu, gideri, kârı, ay sonu tahmini (Ay sonu tahmini kartıyla aynı: temkinli / orta /
+  iyimser kâr, zarar etmemek için kalan günlerde günde en az)
 - "En çok kime borcumuz var?" → tedarikçilerin kalan borcu, büyükten küçüğe
 - "Hangi ürünler hammaddeye bağlanmayı bekliyor?" → Paraşüt'ten gelip bağlanmamış ürünler ve **Ürün → hammadde
   bağlantıları** ekranına bağlantı (`/panel/parasut#urun-baglantilari`)
@@ -201,7 +202,7 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 
 | Araç | Ne okur |
 |---|---|
-| Ay özeti | Ayın ya da yılın cirosu, giderleri, kârı, brüt kâr, ay sonu tahmini, başabaş |
+| Ay özeti | Ayın ya da yılın cirosu, giderleri, kârı, brüt kâr, süren ayın ay sonu tahmini ve bu ayın başabaşı (kartla aynı hesap), olağan bir ayda günlük başabaş |
 | Ürün kârlılığı | Ürünlerin maliyeti, kârı, marjı, satış adedi, menü sınıfı |
 | Zam etkisi | Fiyatı artan hammaddeler, ayda götürdükleri kâr, önerilen fiyatlar |
 | Tedarikçi özeti | Tedarikçinin faturaları, ödemeleri, kalan borcu, gecikenler |

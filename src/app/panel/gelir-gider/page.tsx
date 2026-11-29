@@ -27,11 +27,13 @@ import { salesMonthsToPull, siteGross } from "@/lib/site-sales/calc";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { loadAySonu } from "@/server/data/ay-sonu";
 import { loadExpectedDebtsInYear } from "@/server/data/cari";
 import { loadModel } from "@/server/data/dataset";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 import { readSalesState, SITE_SALES_FIRST_MONTH } from "@/server/site-sales/sync";
 
+import { AySonuCard } from "../ay-sonu-card";
 import { pnlRowLabel, revenueBreakdown, yearBreakdowns } from "./breakdowns";
 import { CountUp, PnlGrid, YearPicker, type GridSection, type StripMonth } from "./pnl-grid";
 import { SiteSalesCard, type SiteSalesCardData } from "./site-sales-card";
@@ -161,6 +163,14 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       });
   // Tutar herkese; tedarikçinin sayfasına bağlantı yalnız orayı açabilene (Tedarikçiler muhasebeciye kapalı)
   const expectedShown = Object.fromEntries(Object.entries(expected).map(([m, e]) => [m, { ...e, href: e.href ? openableHref(viewer.role, e.href) : null }]));
+  // Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili yıl bu ayı içeriyorsa yıl kartlarının altında; online
+  // kanalda yok. Model rolün kişi seçeneğiyle (muhasebeciye kişisiz); hesaplanamazsa kart çizilmez, sayfa açılır
+  const aySonu = months.includes(current)
+    ? await loadAySonu(model).catch((e: unknown) => {
+        console.error("[gelir-gider] ay sonu tahmini", e);
+        return null;
+      })
+    : null;
   const defs = model.pnlRowDefs(months);
   const years = [...new Set([...known.map((k) => Number(k.slice(0, 4))), year])].sort();
 
@@ -401,6 +411,8 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
           />
         </StatBreakdown>
       </div>
+      {/* Süren ayın ay sonu tahmini: "Bugüne kadar net" bu tablonun aynı ayki KÂR / ZARAR hücresidir (aynı model) */}
+      {aySonu ? <AySonuCard data={aySonu} role={viewer.role} place="gelir-gider" className="mb-6" /> : null}
       {/* "Tümü": şube kırılımı, işletme geneli ayrı sütunda bir kez (Faz 5) */}
       {branchSplit ? <BranchSplitCard year={year} months={yt.counted.length} split={branchSplit} /> : null}
       {/* Şube seçili (soldaki seçici): neyin şubenin, neyin işletme genelinin olduğu (docs/SUBE.md) */}

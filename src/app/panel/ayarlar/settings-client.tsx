@@ -47,6 +47,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Pagination, usePaged } from "@/components/ui/pagination";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import type { WaterCost } from "@/lib/calc/engine";
+import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings } from "@/lib/calc/types";
 import { monthLabel, num, pct, tl } from "@/lib/format";
@@ -495,8 +496,8 @@ function ImpactDetails({ impact: i, invalidCount }: { impact: SettingsImpact; in
     });
   if (i.breakEvenDaily)
     rows.push({
-      label: "Başabaş günlük ciro (bu ay)",
-      tip: "Bu ayın standart sabit giderini karşılamak için gereken günlük KDV dahil ciro (son satış ayının brüt kâr oranıyla).",
+      label: BREAK_EVEN_STANDARD_LABEL,
+      tip: `Bu ayın standart sabit giderini karşılamak için gereken günlük KDV dahil ciro (son satış ayının brüt kâr oranıyla). ${BREAK_EVEN_STANDARD_NOTE}`,
       value: <Delta c={i.breakEvenDaily} format={(v) => tl(v)} />,
     });
   if (changed(i.fixedStandard, 0.5))

@@ -97,14 +97,6 @@ test("Panel: Eylül kâr/zarar, başabaş ve oranlar aynı", () => {
   }
 });
 
-test("Ekim tahmini Excel formülüyle hesaplanıyor", () => {
-  const d = dashboard(model, "2026-10");
-  assert.ok(d.forecast);
-  const sep = model.monthSales("2026-09");
-  const expected = (293909 / 16) * 31 * (sep.grossProfit / sep.revenue) - golden.fixedTotal;
-  close(d.forecast!.projectedProfit, expected, "Ekim tahmini");
-});
-
 test("Genel Maliyet: Temmuz–Ekim gelir-gider tablosu aynı", () => {
   for (const month of ["2026-07", "2026-08", "2026-09", "2026-10"]) {
     const g = golden.pnl[month];

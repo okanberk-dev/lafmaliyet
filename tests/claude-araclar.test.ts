@@ -117,8 +117,9 @@ test("ay özeti, Ekim 2026: Gelir-gider ve Genel bakış'la aynı rakamlar; hesa
   assert.equal(m.gerceklesen?.toplamCiroKdvHaric, 267190);
   close(m.gerceklesen?.toplamGider, pm.expenses, "gider = pnlMonth");
   assert.equal(m.teorik, null);
-  close(m.tahmin?.aySonuCiroKdvDahil, d.forecast!.projectedRevenue, "tahmin = dashboard");
-  close(m.tahmin?.aySonuCiroKdvDahil, 569448.69, "Excel seed tahmini");
+  // Ay sonu tahmini kartla aynı hesaptan (aySonuOf): seed'de şube ve kasa günleri yok, tahmin yok. Dolu hâli
+  // tests/ay-sonu-kart.test.ts'te
+  assert.equal(m.tahmin, null);
   close(m.basaBas.gunlukCiroKdvDahil, d.breakEvenDaily!, "başabaş = dashboard");
   assert.ok(m.uyarilar.includes("Ekim 2026 için ürün satış listesi yok: reçeteye göre kâr hesaplanamadı."));
   assert.ok(m.uyarilar.includes("Ekim 2026 sayımı girilmedi: kapanış stoğu 0 sayıldı, alınan malın tamamı maliyet."));

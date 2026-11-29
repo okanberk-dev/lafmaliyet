@@ -8,7 +8,7 @@ import {
 import { coveredByAllocations, isPartiallyPaid, openBalance, type BalanceInvoice } from "../cari/balance";
 import { isUnpriced } from "../count-item";
 import { DUPLICATE_ALERT_TITLE, duplicateAlertDetail } from "./duplicate-expense";
-import { currentMonthTR, daysInMonth, fixedMonthly, MEAL_CARD_KEY, PART_TIME_KEY, RENT_STOPAJ_TWIN_TITLE, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
+import { currentMonthTR, fixedMonthly, MEAL_CARD_KEY, PART_TIME_KEY, RENT_STOPAJ_TWIN_TITLE, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
 import { monthLabel, num, tl } from "../format";
 import { OPTION_PRODUCTS } from "../site-sales/calc";
 import { isSummaryRow } from "./pos-paste";
@@ -469,7 +469,7 @@ export const listShareFactor = (f: Pick<FixedMonthBreakdown, "listShare">) => (f
 export interface DashboardOptions {
   /**
    * Bugünün tarihi. Date verilirse ay Europe/Istanbul saatine göre bulunur; "YYYY-MM-DD" ya da "YYYY-MM"
-   * metni de olur. Ay sonu tahmini yalnızca bu tarihin ayı (devam eden ay) için yapılır.
+   * metni de olur. Ayın durumu (süren, biten, gelecek) bu tarihe göre.
    */
   today?: Date | string;
   /** Doğrudan devam eden ay ("YYYY-MM"); today'den önceliklidir */
@@ -504,18 +504,6 @@ export function resolveCurrentMonth(model: Model, opts?: DashboardOptions): stri
 }
 
 export type MonthState = "running" | "closed" | "future";
-
-/**
- * Ay sonu tahmini yapılacak ay: devam eden ay, açık gün sayısı ayın gün sayısından az ve POS cirosu
- * girilmişse o ay; değilse null. Ay sonu tahmini yalnızca süren ay içindir.
- */
-export function forecastMonthOf(model: Model, opts?: DashboardOptions): string | null {
-  const cur = resolveCurrentMonth(model, opts);
-  if (!cur) return null;
-  const info = model.monthInfo.get(cur);
-  const open = info?.openDays ?? 0;
-  return info && open > 0 && open < daysInMonth(cur) && (info.posRevenue ?? 0) > 0 ? cur : null;
-}
 
 // ---------------------------------------------------------------------------- Genel bakış
 
@@ -574,7 +562,7 @@ export function onlineCoverFor(model: Model, refMonth: string | null): { month: 
   return null;
 }
 
-/** Başabaş günlük ciro ve girdileri: Genel bakış, Sabit giderler, Analiz, Ayarlar ve Claude aynı rakamı söyler */
+/** Olağan bir ayda günlük başabaş ve girdileri (BREAK_EVEN_STANDARD_LABEL): Genel bakış, Sabit giderler, Analiz, Ayarlar ve Claude aynı rakamı aynı adla söyler */
 export interface BreakEven {
   month: string;
   /** Brüt kâr oranının ayı (referenceSalesMonth); satış yoksa null */
@@ -599,15 +587,15 @@ export interface BreakEven {
   shared: number;
   /** İşletme geneli giderler "Yalnız not" kipinde (şube ayrımı parça 6): tutar yerine yalnız not */
   sharedHidden: boolean;
-  /** Başabaş aylık ciro (KDV dahil); brüt kâr oranı sıfır ya da eksiyse null */
+  /** Olağan bir ayda başabaş, aylık (KDV dahil); brüt kâr oranı sıfır ya da eksiyse null */
   monthly: number | null;
-  /** Başabaş günlük ciro (KDV dahil): aylık ÷ Ayarlar'daki ayda açık gün */
+  /** Olağan bir ayda günlük başabaş (KDV dahil): aylık ÷ Ayarlar'daki ayda açık gün */
   daily: number | null;
   acikGun: number;
 }
 
 /**
- * Başabaş günlük ciro, tek kuraldan (denetim E-59): (standart aylık sabit gider + her ay girilen harcamalar − son
+ * Olağan bir ayda günlük başabaş, tek kuraldan (denetim E-59): (standart aylık sabit gider + her ay girilen harcamalar − son
  * kapanmış online ayın brüt kârı) ÷ referans satış ayının brüt kâr oranı ÷ ayda açık gün.
  */
 export function breakEvenOf(model: Model, month: string): BreakEven {
@@ -680,8 +668,9 @@ export function profitBasisOf(branchView: { name: string } | null | undefined): 
 
 /**
  * Genel bakış verileri.
- * Ay sonu tahmini yalnızca devam eden ay için yapılır (bkz. resolveCurrentMonth). Sunucuda loadModel()
- * "bu ay"ı zaten doldurduğu için seçenek gerekmez; başka bir gün için `{ today }` ya da `{ currentMonth }` verin.
+ * Ayın durumu devam eden aya göre (bkz. resolveCurrentMonth). Sunucuda loadModel() "bu ay"ı zaten doldurduğu için seçenek
+ * gerekmez; başka bir gün için `{ today }` ya da `{ currentMonth }` verin. Süren ayın ay sonu tahmini burada değil:
+ * src/lib/calc/ay-sonu.ts › aySonuOf (docs/AY-SONU-TAHMINI.md)
  */
 export function dashboard(model: Model, month: string, opts?: DashboardOptions) {
   const st = model.settings;
@@ -690,7 +679,6 @@ export function dashboard(model: Model, month: string, opts?: DashboardOptions) 
   const hasSales = sales.lines.length > 0;
   const pm = model.pnlMonth(month);
   const profitBasis = profitBasisOf(model.ds.branchView);
-  const dim = daysInMonth(month);
   const openDays = info?.openDays ?? 0;
 
   const fixedMonth = fixedCostsForMonth(model, month);
@@ -777,34 +765,6 @@ export function dashboard(model: Model, month: string, opts?: DashboardOptions) 
 
   const currentMonth = resolveCurrentMonth(model, opts);
   const monthState: MonthState = !currentMonth || month < currentMonth ? "closed" : month === currentMonth ? "running" : "future";
-  // Açık gün sayısı, devam eden ay için "geçen gün" olarak da kullanılır (ör. 16 gün geçtiyse ciro ÷ 16 × 31)
-  const partial = monthState === "running" && forecastMonthOf(model, { currentMonth: currentMonth! }) === month;
-  const forecast = partial
-    ? (() => {
-        // Kafe kapalı işaretli günler (geçmiş ve ileri tarihli) açık sayılmaz (E-41): ay sonuna ayın açık günüyle
-        const closedDays = model.closedDaysOf(month).length;
-        const monthDays = Math.max(openDays, dim - closedDays);
-        const projectedRevenue = ((info!.posRevenue as number) / openDays) * monthDays;
-        // Online satışın bugüne kadarki brüt kârı aynı tempoyla (çekilmediyse yok)
-        const onlineSoFar = model.onlineMonth(month)?.grossProfit ?? null;
-        const projectedOnline = onlineSoFar === null ? null : (onlineSoFar / openDays) * monthDays;
-        return {
-          daysElapsed: openDays,
-          dim,
-          /** Ayın kapalı işaretli günleri (ay sonu öngörüsüne açık gün olarak girmez) */
-          closedDays,
-          /** Öngörünün gün sayısı: ayın günü − kapalı işaretli günler (geçen günden az olmaz) */
-          monthDays,
-          projectedRevenue,
-          /** Online satışın ay sonu brüt kârı (bugüne kadarki ÷ geçen gün × ayın açık günü); çekilmediyse null */
-          projectedOnline,
-          /** Ay sonu kârı: öngörülen ciro × brüt kâr oranı + online − başabaşın sabit gideri (standart + aylık harcamalar) */
-          projectedProfit: projectedRevenue * grossRatio + (projectedOnline ?? 0) - breakEven.fixed,
-          refMonth,
-        };
-      })()
-    : null;
-
   // En kârlı / en çok satan / en az kârlı: online satılanlar da sayılır (listenin dönemine oranla)
   const sold = hasSales ? soldWithOnline(model, month) : sales.soldByProduct;
   const withProfit = model.activeProducts
@@ -852,7 +812,6 @@ export function dashboard(model: Model, month: string, opts?: DashboardOptions) 
     /** Seçili ay devam ediyor mu, bitti mi (bugüne göre) */
     monthState,
     currentMonth,
-    forecast,
     // Malzeme ve alınan mal online satışı da karşılar: oranlar ModPOS + online net satışa göre (kartta yazan tutarla aynı)
     recipeCostRatio: theoretical ? safeDiv(theoretical.material, theoretical.netSales) : null,
     // Şube seçiliyken yok: faturalar işletme genelinde, şubenin satışına bölünmez (profitBasisOf; bulgu 64)

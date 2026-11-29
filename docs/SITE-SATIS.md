@@ -156,13 +156,14 @@ Gelir-gider gibi ModPOS + online'dır (`dashboard().theoretical`, `model.onlineM
   Gelir-gider'de komisyon olarak.
 - **Brüt kâr** = ModPOS brüt kârı + online (gelir − malzeme); **net kâr** = brüt kâr − indirimler − sabit giderler.
   Kategoriler kutusunda online ayrı satır.
-- **Başabaş günlük ciro** = (standart aylık sabit gider + her ay girilen harcamalar − online brüt kârı) ÷ brüt kâr
+- **Olağan bir ayda günlük başabaş** = (standart aylık sabit gider + her ay girilen harcamalar − online brüt kârı) ÷ brüt kâr
   oranı ÷ ayda açık gün; tek kural `breakEvenOf` (Genel bakış, Sabit giderler, Analiz, Ayarlar ve Claude; denetim
   E-59, E-13). Online
   brüt kârı referans satış ayının, ay kapanmadıysa ondan önceki son kapanmış online ayın (süren ayın yarım online
   satışı bir ayı karşılamaz); yoksa düşülmez.
-- **Ay sonu tahmini** online satışın bugüne kadarki brüt kârını aynı tempoyla ekler (÷ geçen gün × ayın açık günü:
-  Özel günler'de kafe kapalı işaretli günler düşülür, denetim E-41).
+- **Ay sonu tahmini** ([AY-SONU-TAHMINI.md](AY-SONU-TAHMINI.md)) yalnız "Tümü"de online satışı sayar: bugüne kadarki
+  online satış Gelir-gider'deki gibi, kalan günlerin payı düz tempoyla (online kaydın ayın kaçıncı gününe kadar
+  çekildiğine göre).
 - **Adetler:** kategoriler, menü mühendisliği, en kârlı / en çok satan ürünler ve zam etkisinin "ayda …" adetleri
   online satılanı da sayar (`soldWithOnline`, `salesBasis`); zam etkisinin "brüt kârın %X'i" paydası online brüt kârı
   içerir. Online adet ayın açık günüyle standart aya çevrilir. Ürünler sayfası (adet, brüt kâr), ürün kartı (ayın adedi
@@ -303,4 +304,4 @@ bilgidir; yokluğu raporu etkilemez.
 | `src/app/panel/tutarlilik/` | Online tüketim kartı, "ModPOS · online" ayrımı |
 | `src/app/panel/kasa/page.tsx`, `src/server/actions/cash-report.ts`, `src/server/notify/cash-report-template.ts` | Kasa raporu satırı, gönderim, e-posta |
 | `tests/site-satis.test.ts` | Şema, KDV hariç formül, aylar, eşleme, kasa satırının zaman sınırı, motor satırları, kasada ödenen siparişler, seçenekler, okumanın imza vektörü (site aynısını tutar, laffogato #270) |
-| `tests/genel-bakis-online.test.ts` | Genel bakış: online satışın reçeteye göre kârı, başabaş, ay sonu tahmini, kategoriler, zam etkisi |
+| `tests/genel-bakis-online.test.ts` | Genel bakış: online satışın reçeteye göre kârı, başabaş, kategoriler, zam etkisi |

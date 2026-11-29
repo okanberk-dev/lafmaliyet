@@ -56,6 +56,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, Well } from "@/components/ui/card";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { PageSkeleton } from "@/components/ui/misc";
+import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import { modposNames, namesText } from "@/lib/modpos/kapsam";
 import { OKC_PREFILL_ENABLED } from "@/lib/okc-z";
 import { requireAdmin } from "@/server/auth/dal";
@@ -616,6 +617,22 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         links: [{ href: "/panel/hatirlaticilar/nakit", label: "Nakit planı" }],
       },
       {
+        id: "ay-sonu-tahmini",
+        q: "Ay sonu tahmini nasıl hesaplanıyor?",
+        a: (
+          <>
+            <Path href="/panel" /> ve <Path href="/panel/gelir-gider" /> ekranlarındaki Ay sonu tahmini kartı yalnız süren ayı gösterir. Bugüne kadar: Gelir-gider&apos;in
+            bu ayki sütunu. Böyle giderse ay sonu: kalan günlerin cirosu her şubenin son 4 haftasındaki aynı günlerin ortancasıyla (cumartesi cumartesiyle),
+            kapalı işaretli günler hariç; ürün maliyeti ve komisyon bu ayın oranıyla; kira, maaş ve öteki sabit giderler ayın tamamıyla; henüz girilmemiş her
+            ay giderleri geçen ayın tutarıyla. Temkinli ve iyimser rakam aynı günlerin düşük ve yüksek yarısından. Zarar etmemek için: kalan günlerde kârı
+            sıfırlayan kasa cirosu (KDV dahil) ve “kalan N günde günde en az”. 14 kasa gününden az veri varsa kart “Henüz erken” der. Genel bakış&apos;taki
+            “{BREAK_EVEN_STANDARD_LABEL}” ise standart bir ayın planlama rakamıdır.
+          </>
+        ),
+        icon: CalendarClock,
+        links: [{ href: "/panel#ay-sonu-tahmini", label: "Ay sonu tahmini" }],
+      },
+      {
         // Vergi bölümü 27 Kasım 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor)
         id: "vergi",
         q: "Vergi ve KDV hesabı nerede?",
@@ -1069,12 +1086,12 @@ const FORMULAS = [
   ["Faturaya göre maliyet oranı", "Faturayla alınan mal (KDV hariç) ÷ net satış (laffogato.net online dahil). Yalnız Tümü'de: faturalar işletme genelinde, şubeye bölünmez"],
   ["Günlük ortalama ciro", "Satış listesi toplamı (yoksa POS cirosu) ÷ açık gün; liste ayın bir kısmını kapsıyorsa listenin kendi açık günü"],
   [
-    "Başabaş günlük ciro",
-    "(Standart aylık sabit gider + Aylık harcamalar'da her ay girilenler − kapanmış son ayın laffogato.net online brüt kârı) ÷ (brüt kâr ÷ ciro) ÷ ayda açık gün. Genel bakış, Sabit giderler ve Analiz aynı rakamı gösterir",
+    BREAK_EVEN_STANDARD_LABEL,
+    `(Standart aylık sabit gider + Aylık harcamalar'da her ay girilenler − kapanmış son ayın laffogato.net online brüt kârı) ÷ (brüt kâr ÷ ciro) ÷ ayda açık gün. Genel bakış, Sabit giderler, Analiz ve Ayarlar aynı rakamı gösterir. ${BREAK_EVEN_STANDARD_NOTE}`,
   ],
   [
     "Ay sonu tahmini (yalnızca devam eden ay)",
-    "POS cirosu ÷ açık gün × ayın açık günü (ayın gün sayısı − kafe kapalı işaretli günler) × son satış ayının brüt kâr oranı + laffogato.net online brüt kârı (aynı tempoyla) − standart aylık sabit gider − her ay girilen harcamalar",
+    "Bugüne kadarki Gelir-gider kârı + kalan günlerin kasa cirosu (son 4 haftanın aynı günlerinin ortancası, kapalı işaretli günler hariç) × katkı payı − ayın kalan sabit gideri (kira, maaş ve öteki sabit giderler ayın tamamıyla) − henüz girilmemiş her ay giderlerinin tahmini. Başabaş: kalan günlerde kârı sıfırlayan kasa cirosu (KDV dahil)",
   ],
   [
     "Her ay girilen harcama (başabaş, tahmin, nakit planı)",

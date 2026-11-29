@@ -80,7 +80,7 @@ export function CalendarCard({ view }: { view: BranchSettingView<CalendarSetting
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Ayda kaç gün açık" htmlFor="takvim-gun" hint="Başabaş günlük cirosu ve günlük giderler" error={problem ?? undefined}>
+              <Field label="Ayda kaç gün açık" htmlFor="takvim-gun" hint="Olağan bir ayın günlük başabaşı ve günlük giderler" error={problem ?? undefined}>
                 <NumberInput
                   id="takvim-gun"
                   inputMode="numeric"

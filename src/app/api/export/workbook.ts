@@ -11,9 +11,13 @@ import ExcelJS from "exceljs";
 
 import { fixedMonthly, inRange, isPartTime, monthOfDate, shiftMonth, yearMonths, type Model, type PnlMonthCalc } from "../../../lib/calc/engine";
 import { layerText } from "../../../lib/calc/fifo";
-import { consistency, dashboard, forecastMonthOf, missingRevenueText, openBalance, soldWithOnline, stockVatSummary, yearTotals } from "../../../lib/calc/insights";
+import { aySonuOf, type AySonu } from "../../../lib/calc/ay-sonu";
+import { AY_SONU_STAT_INFO, aySonuHeader, aySonuNotes, roundTl } from "../../../lib/calc/ay-sonu-text";
+import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "../../../lib/calc/break-even-label";
+import { consistency, dashboard, missingRevenueText, openBalance, resolveCurrentMonth, soldWithOnline, stockVatSummary, yearTotals } from "../../../lib/calc/insights";
 import type { FixedPeriod, MonthField, MonthRange } from "../../../lib/calc/types";
 import { MONTH_FIELDS } from "../../../lib/cash-month";
+import { businessDate } from "../../../lib/cash-report";
 import { FIXED_PERIODS, FIXED_SECTIONS, GOODS_CATEGORIES, INVOICE_CATEGORIES, MONTH_NAMES, SEPARATE_CATEGORIES } from "../../../lib/constants";
 import { dateTimeTR, dateTR, monthLabel, num, pct, tl } from "../../../lib/format";
 import { purchaseVat, purchaseWithheld } from "../../../lib/kdv";
@@ -631,7 +635,7 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
     ["Filtre kahve: tam pottan çıkan (ml)", st.potMl, null, "Reçetelerdeki PotMl formülü."],
     ["1 top dondurma (ml)", st.dondurmaTop, null, "Reçetelerdeki DondurmaTop formülü."],
     ["Türk kahvesi 1 fincan (gr)", st.tkGr, null, "Reçetelerdeki TKGr formülü."],
-    ["Ayda kaç gün açıksınız", st.acikGun, null, "Başabaş günlük cirosu ve günlük sabit giderlerin standart ayı için."],
+    ["Ayda kaç gün açıksınız", st.acikGun, null, "Olağan bir ayın günlük başabaşı ve günlük sabit giderlerin standart ayı için."],
     ["İşçi SGK primi payı", st.isciSgk, RATE, "Brüt maaştan kesilir (Personel sekmesi)."],
     ["İşçi işsizlik sigortası payı", st.isciIssizlik, RATE, "Brüt maaştan kesilir."],
     ["İşveren SGK primi", st.isverenSgk, RATE, "Brüt maaşın üstüne işverence ödenir."],
@@ -753,6 +757,51 @@ function fillGuide(ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook, model: Model, mo
   }
 }
 
+// ---------------------------------------------------------------------------- Ay sonu tahmini
+
+/** Özet sekmesinin satırı */
+type OverviewLine = { k: string; v?: ExcelJS.CellValue; fmt?: string; strong?: boolean; section?: boolean; note?: string };
+
+/**
+ * Özet'in ay sonu tahmini satırları (docs/planlar/ay-sonu-tahmini.md §16 PR-2): kartın rakamları, yeniden hesap yok.
+ * Tahmin yoksa (online kanal, kasası olan şube yok) satır yok; "henüz erken"de nedeni tek satırda
+ */
+export function aySonuLines(a: AySonu | null): OverviewLine[] {
+  if (!a) return [];
+  const fn = monthName(a.month);
+  const lines: OverviewLine[] = [{ k: `${fn.toLocaleUpperCase("tr-TR")} AY SONU TAHMİNİ`, section: true }];
+  const head = aySonuHeader(a);
+  lines.push({ k: `${fn} bugüne kadar net (Gelir-gider, KDV hariç)`, v: a.todate.profit, note: `Gelir-gider'in bu ayki KÂR / ZARAR'ı; ${head.description}.` });
+  const r = (v: number) => roundTl(v);
+  const N = a.remaining.days;
+  if (a.profit && a.remaining.kasa && a.revenueEnd) {
+    lines.push({ k: `${fn} tahmini kâr / zarar`, v: r(a.profit.mid), strong: true, note: `${AY_SONU_STAT_INFO} 100 ₺'ye yuvarlı.` });
+    lines.push({ k: "… temkinli", v: r(a.profit.low), note: "Kalan günler son 4 haftanın aynı günlerinin düşük yarısıyla." });
+    lines.push({ k: "… iyimser", v: r(a.profit.high), note: "Kalan günler son 4 haftanın aynı günlerinin yüksek yarısıyla." });
+    lines.push({ k: `Kalan ${N} günün cirosu (KDV dahil, tahmin)`, v: r(a.remaining.kasa.mid), note: "Her şubenin son 4 haftasındaki aynı günlerin ortancası; kapalı işaretli günler hariç." });
+    lines.push({ k: `${fn} ay sonu ciro (KDV hariç, tahmin)`, v: r(a.revenueEnd.mid) });
+  } else {
+    const early = aySonuNotes(a).find((n) => n.code === "erken" || n.code === "oran-yok");
+    lines.push({ k: `${fn} tahmini kâr / zarar · ${early?.title.toLocaleLowerCase("tr-TR") ?? "hesaplanamadı"}`, v: null, note: early?.text });
+  }
+  const be = a.breakEven;
+  if (be) {
+    lines.push({ k: `${fn} başabaş cirosu (KDV dahil, tahmin)`, v: r(be.kasaMonth), note: "Kalan günlerde kârı sıfırlayan kasa cirosu + bugüne kadar yapılan (Z'deki gibi, KDV dahil)." });
+    lines.push(
+      be.covered
+        ? { k: `Kalan ${N} günde günde en az (KDV dahil)`, v: 0, note: "Bu ayın sabit giderleri karşılandı; kalan her satış kâra yazar." }
+        : { k: `Kalan ${N} günde günde en az (KDV dahil)`, v: be.perDay === null ? null : r(be.perDay), note: be.perDay === null ? "Ayın günleri bitti; kalan raporlar girilince Gelir-gider kesinleşir." : undefined },
+    );
+  }
+  lines.push({
+    k: "Tahminin dayanağı (kasa günü)",
+    v: a.basis.observed,
+    fmt: "#,##0",
+    note: `Son 8 haftanın satışlı kasa günleri (açılış günü hariç)${a.quality === "az-veri" ? "; veri az" : ""}.`,
+  });
+  return lines;
+}
+
 // ---------------------------------------------------------------------------- Özet
 
 function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: ReturnType<typeof dashboard>, now: Date) {
@@ -782,8 +831,7 @@ function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: Retur
   headerRow(ws, colHeaders(ws));
 
   const t = d.theoretical;
-  type Line = { k: string; v?: ExcelJS.CellValue; fmt?: string; strong?: boolean; section?: boolean; note?: string };
-  const lines: Line[] = [{ k: `${label.toLocaleUpperCase("tr-TR")} – PARA NEREYE GİTTİ? (KDV hariç)`, section: true }];
+  const lines: OverviewLine[] = [{ k: `${label.toLocaleUpperCase("tr-TR")} – PARA NEREYE GİTTİ? (KDV hariç)`, section: true }];
   if (!t) {
     lines.push({ k: "Bu ayın satış listesi yüklenmemiş: reçeteye göre satırlar boş. Faturaya göre kâr yine aşağıda.", v: null });
   }
@@ -849,36 +897,25 @@ function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: Retur
 
   lines.push({ k: "HEDEF", section: true });
   lines.push({
-    k: "Zarar etmemek için GÜNLÜK ciro (KDV dahil)",
+    k: `${BREAK_EVEN_STANDARD_LABEL} (KDV dahil)`,
     v: d.breakEvenDaily,
     note: `(Standart sabit gider${d.breakEven.expensesTotal ? ` + her ay girilen harcamalar ${tl(d.breakEven.expensesTotal)}` : ""}${
       d.onlineCover ? ` − laffogato.net online brüt kârı ${tl(d.onlineCover.grossProfit)}` : ""
-    }) ÷ (brüt kâr ÷ ciro) ÷ ayda açık gün.`,
+    }) ÷ (brüt kâr ÷ ciro) ÷ ayda açık gün. ${BREAK_EVEN_STANDARD_NOTE}`,
   });
   lines.push({ k: `${name} günlük ortalama ciro (KDV dahil)`, v: d.dailyAvg });
-  // Süren ayın ilk günlerine göre ay sonu tahmini (seçili ay hangisi olursa olsun)
-  const fm = forecastMonthOf(model);
-  const fd = fm ? (fm === month ? d : dashboard(model, fm)) : null;
-  if (fm && fd?.forecast) {
-    const f = fd.forecast;
-    const fn = monthName(fm);
-    // Seçili ay süren aysa üstteki günlük ortalama aynı rakamdır; ikinci kez yazılmaz
-    const sameAsAbove = fm === month && d.dailyAvg !== null && fd.dailyPosAvg !== null && Math.abs(d.dailyAvg - fd.dailyPosAvg) < 1;
-    if (!sameAsAbove) lines.push({ k: `${fn} günlük ortalama ciro (1–${f.daysElapsed} ${fn}, POS)`, v: fd.dailyPosAvg });
-    lines.push({
-      k: `${fn} ay sonu ciro tahmini (KDV dahil)`,
-      v: f.projectedRevenue,
-      note: `Günlük ortalama × ${f.monthDays} gün${f.closedDays ? ` (kapalı işaretli ${f.closedDays} gün hariç)` : ""}.`,
-    });
-    lines.push({
-      k: `${fn} tahmini net kâr / zarar`,
-      v: f.projectedProfit,
-      strong: true,
-      note: `Ay sonu ciro tahmini × ${f.refMonth ? monthLabel(f.refMonth) : "son satış ayı"} brüt kâr oranı${f.projectedOnline !== null ? " + online brüt kâr" : ""} − standart sabit gider${
-        fd.breakEven.expensesTotal ? " − her ay girilen harcamalar" : ""
-      }.`,
-    });
+  // Süren ayın şimdiye kadarki günlük ortalaması (POS cirosu ÷ açık gün; seçili ay hangisi olursa olsun). Seçili ay süren
+  // aysa üstteki günlük ortalama aynı rakamdır; ikinci kez yazılmaz
+  const cur = resolveCurrentMonth(model);
+  const cd = cur ? (cur === month ? d : dashboard(model, cur)) : null;
+  if (cur && cd && cd.dailyPosAvg !== null && cd.info?.openDays) {
+    const cn = monthName(cur);
+    const sameAsAbove = cur === month && d.dailyAvg !== null && Math.abs(d.dailyAvg - cd.dailyPosAvg) < 1;
+    if (!sameAsAbove) lines.push({ k: `${cn} günlük ortalama ciro (1–${cd.info.openDays} ${cn}, POS)`, v: cd.dailyPosAvg });
   }
+  // Süren ayın ay sonu tahmini (seçili ay hangisi olursa olsun): Genel bakış ve Gelir-gider'deki Ay sonu tahmini kartıyla
+  // aynı hesap (aySonuOf, docs/AY-SONU-TAHMINI.md); tahminler kartta olduğu gibi 100 ₺'ye yuvarlı
+  lines.push(...aySonuLines(aySonuOf(model, { today: businessDate(now), target: null })));
 
   lines.push({ k: "MALİYET ORANI (düşük = iyi)", section: true });
   lines.push({ k: "Reçeteye göre maliyet oranı", v: d.recipeCostRatio, fmt: PCT });
