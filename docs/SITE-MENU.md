@@ -107,8 +107,8 @@ kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
   Seçenek yalnız şube seçimi "Tümü" ya da ana şubeyken görünür; etiketi "Sitede de satılsın (<ana şube>: web ve
   uygulama)", açıklaması "AsilPOS kasaları menüyü siteden aldığı için ürün kasalara da gelir.". Başka şube seçiliyken
   anahtar yok, yerinde "Site ve uygulama yalnız <ana şube> şubesinindir; bu ürün yalnız panelde açılır." (ad panelin
-  şube listesinden). Eylem de şube seçimini yeniden denetler, siteye istek gitmez. Öteki şubelerin kasaları menüyü ve
-  fiyatı siteden almayı sürdürür (eşitleme değişmez; o şubelerde sitede satış yok).
+  şube listesinden). Eylem de şube seçimini yeniden denetler, siteye istek gitmez. Marina kasası bugün menüyü siteden
+  alıyor; siteden ayrılması planlı ayrı iştir (`docs/planlar/sube-urunleri.md`).
 - **Alanlar** (anahtar açıkken): sitedeki ad (panelin adı varsayılan), sitenin kategorisi (sitenin listesi), fiyat (M ya
   da tek), isteğe bağlı L fiyatı, KDV ("Menünün varsayılanı" ya da %20, %10, %1), "Menüde hemen görünsün" (varsayılan
   açık). L yazılırsa panelde M ve L iki boy açılır; yazılmazsa tek fiyat paneldeki seçilen boyda. Reçete kopyalama

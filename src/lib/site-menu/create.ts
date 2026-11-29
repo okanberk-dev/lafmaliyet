@@ -13,8 +13,7 @@ import type { SiteMenuSlot } from "./slot";
  *
  * Site ve uygulama yalnız ana şubenindir (sitenin `homeBranch`'ı; sahibin sözü, 29 Kasım 2026: "sitede satılsın sadece
  * tuzla için olacak başka hiçbir şubede olmayacak"): seçenek yalnız panelin şube seçimi "Tümü" ya da ana şubeyken
- * görünür, eylem de aynı kuralla reddeder. Öteki şubelerin kasaları menüyü ve fiyatı yine siteden alır (eşitleme sürer;
- * o şubelerde sitede satış yok).
+ * görünür, eylem de aynı kuralla reddeder (docs/planlar/menu-yonetimi.md K28).
  *
  * Tekrar güvenliği (site ile sözleşme, 29 Kasım 2026): gövdedeki `requestId` pencere açıkken sabittir. Site aynı
  * `requestId`'yi tanırsa 200 `{item, created:false}` döner; tanıyamazsa aynı adlı kalem için 409 `duplicate_name`.

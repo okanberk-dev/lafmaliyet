@@ -300,7 +300,8 @@ girdikten sonra).
   `?sekme=site` ile Yalnız sitede açılır.
 - Sahibin sözü (29 Kasım 13:00): "sitede satılsın sadece tuzla için olacak başka hiçbir şubede olmayacak". Seçenek
   yalnız şube seçimi Tümü ya da sitenin `homeBranch`'ıyken; başka şubede yerinde tek cümle, eylem de reddeder
-  (`siteScopeAllowed`). Tasarım belgesine K28 ve §16'ya not; `KALANLAR.md` Kararlar. Marina kasasının eşitlemesi sürer.
+  (`siteScopeAllowed`). Tasarım belgesine K28 ve §16'ya not. Marina kasası bugün menüyü siteden alıyor; siteden
+  ayrılması planlı ayrı iştir (`sube-urunleri.md`).
 - Testler: `tests/site-urun-ekle.test.ts`, `tests/site-urun-ekle-db.test.ts` (sahte siteyle).
 - Sıra: sitenin ucu (B1, laffogato) yayına çıkmadan bu PR birleşmez; çıkınca site `writes.create` duyurur, panel ilk
   çekmede seçeneği gösterir. Sonra C2 (Menüden kaldır), E1 (sitedeki ad ve kategori).

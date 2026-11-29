@@ -130,9 +130,10 @@ export function NewProductDialog({
   // Listede seçili ay yeni ürünün kartına da taşınır
   const [ay] = useQueryState<string>("ay", "");
 
-  // Sitede de satılsın: seçenek varsa varsayılan açık
+  // Sitede de satılsın: seçenek varsa varsayılan açık (pencere açıkken şube seçimi değişirse dokunulmadıkça onu izler)
   const siteCategories = site?.option.kind === "available" ? site.option.categories : null;
-  const [onSite, setOnSite] = useState(siteCategories !== null);
+  const [onSiteChoice, setOnSite] = useState<boolean | null>(null);
+  const onSite = onSiteChoice ?? siteCategories !== null;
   const [requestId] = useState(() => crypto.randomUUID());
   const [siteName, setSiteName] = useState("");
   const [siteNameTouched, setSiteNameTouched] = useState(false);

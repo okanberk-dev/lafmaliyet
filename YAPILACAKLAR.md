@@ -22,7 +22,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   zaman aşımı ve 5xx'te panelde hiçbir şey yazılmaz. Site bağı yoksa seçenek hiç görünmez, eski sitede tek cümle.
   Sitede satış yalnız ana şubenin (sahibin sözü, 29 Kasım: "sitede satılsın sadece tuzla için"): seçenek yalnız Tümü ya
   da ana şube seçiliyken, etiketi "Sitede de satılsın (<ana şube>: web ve uygulama)"; başka şubede yerinde tek cümle,
-  eylem de reddeder. Marina kasasının menüyü siteden alması sürer.
+  eylem de reddeder. Marina kasası bugün menüyü siteden alıyor; siteden ayrılması planlı ayrı iştir.
   Kapalıyken bugünkü Yeni ürün aynen. Göç yok. Sitedeki uç (B1) ayrı PR'da (laffogato); bu PR ondan sonra birleşir.
 
 - **Ay sonu tahmini: kart** (bu PR, 29 Kasım; L3 adım 2, PR-2,
