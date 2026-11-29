@@ -33,10 +33,11 @@ düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Mar
 
 ## 1. Anlaşılan düzen (sahip 29 Kasım'da onayladı: "Evet, doğru")
 
-- L'Affogato'nun iki şubesi de sitede ve uygulamadadır ama **ayrı menü ve ayrı fiyatla**: Tuzla'nın ürünü Marina'da,
+- L'Affogato'nun iki şubesi de mobil uygulamadadır, **ayrı menü ve ayrı fiyatla**; laffogato.net web sitesi Tuzla'nındır
+  (7. söz): Tuzla'nın ürünü Marina'da,
   Marina'nın ürünü Tuzla'da kendiliğinden görünmez (2. sözdeki "Marina için uyumlu olmayacak": Tuzla'nın sitedeki
   menüsü Marina'ya uygulanmaz).
-- Müşteri bulunduğu şubenin menüsünü ve fiyatını görür: konuma göre kendiliğinden; uygulamada ve sitede menüye girerken
+- Müşteri bulunduğu şubenin menüsünü ve fiyatını görür: konuma göre kendiliğinden; uygulamada menüye girerken
   şube seçimi de gösterilir ve değiştirilebilir.
 - Masadaki QR ile sipariş iki şubede; garson çağırma ikisinde de kapalı.
 - Online sipariş (gel-al, kurye, kargo) iki şubede (7. söz; ilk öneri "yalnız Tuzla" idi); Marina'nın menüsü ve siparişi
@@ -63,7 +64,7 @@ düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Mar
 | Kasa → panel | Gün sonu paketi (satış, ödeme, Z, kasa raporu), kurulum kodu, açılış akışı | Her şubede var |
 | Konsol → kasa | Şube, kasa anahtarı, kurulum, kasa programı ve geçiş günü | Her şubede var |
 | Kasa ↔ Uzaktan | Özet, komutlar (personel, rol, Tükendi, kasa ürünü ekle / düzenle / kaldır, servis, gün sonu), güncelleme | Her şubede var |
-| Kasa ↔ site | Menü ve fiyat (çeker), Tükendi (yazar), masa QR siparişi ve çağrısı; online sipariş ve karaoke yalnız Tuzla | Tuzla ve Marina'da var; kurulum bağı her yeni kasaya da veriyor (kapatılacak) |
+| Kasa ↔ site | Menü ve fiyat (çeker), Tükendi (yazar), masa QR siparişi ve çağrısı; bugün online sipariş ve karaoke yalnız Tuzla (online sipariş Marina'ya da gelecek) | Tuzla ve Marina'da var; kurulum bağı her yeni kasaya da veriyor (kapatılacak) |
 | Panel ↔ site | Menü okuma, fiyat ve şube fiyatı yazma, Tükendi (Tuzla), online satış, 29 Kasım'dan beri kalem açma | Var |
 | Panel → kasa | Ürün ve fiyat | Yalnız site üzerinden; sitesiz şube için yol yok |
 
@@ -86,7 +87,7 @@ Koddaki dayanaklar:
 | E2 | Panelin sitede açtığı kalem yalnız kendi şubesinde açık doğmalı (bugün: ana şube; site #305 ile yapıldı) | site | bitti |
 | E3 | Sitede şubenin menüsü: kalemin hangi şubelerde satıldığı kalıcı bir bilgi olmalı (bugün yalnız geçici "Tükendi" var). Uygulama, web, masa QR'ı, kasa ve panel onu okur; kasada "Tükenenler" listesi öteki şubenin ürünüyle dolmaz | site (göç), kasa, panel | orta |
 | E4 | Panelde "hangi şubede satılacak": Yeni üründe şube seçimi (Tuzla, Marina ya da ikisi); Marina'nın ürünü panelden siteye Marina için açılır ve Marina kasasına gider; ürün listesi ve fiyat şube kapsamıyla | panel, site | orta |
-| E5 | Müşteri yüzünde şube: konumdan öneri ve menüye girerken şube seçimi, seçilen şubenin menüsü ve fiyatı. Önce web menüsü, sonra uygulama (ayrı depo, mağaza sürümü gerekir) | site, uygulama | orta |
+| E5 | Müşteri yüzünde şube (yalnız uygulama; 7. söz): konumdan kendiliğinden ve elle şube seçimi, seçilen şubenin menüsü ve fiyatı; web menüsü Tuzla'nın kalır (uygulama ayrı depo, mağaza sürümü gerekir) | site, uygulama | orta |
 | E6 | Garson çağırma iki şubede kapatılır: sitede tek anahtar (sahip tek dokunuşla kapatabilir); panelde iki şubenin "Garson çağır" özelliği; kasada çağrı zili görünmez | site ayarı, panel | küçük |
 | E7 | Marina'da masa QR siparişi: masa kartlarını Marina kasası basar, sipariş Marina kasasına düşer (21 Kasım'dan beri var); müşteriye Marina'nın menüsü ve fiyatı (E3) | site, kasa | E3'e bağlı |
 | E8 | Satılan (sitesiz) şube için panelden kasaya ürün ve fiyat: panel → Uzaktan bulutu → kasa, var olan komutlarla; panelde her şube yalnız kendi ürününü görür | panel, Uzaktan bulutu, kasa | büyük |
@@ -108,7 +109,8 @@ E6 (garson çağırma) ve E1; ardından E3, E4 ve E5'in ortak tasarımı (site, 
 **Aşama 2: kasa menüyü panelden alır (§8) ve şubenin menüsü.** §8'in adımları 1–4, içinde E3 ve E4; sonra E11 ve E10. Bitti ölçütü: panelde Marina için eklenen ürün Marina kasasında bir iki dakikada
 ve Marina'nın masa QR menüsünde görünür; Tuzla'da, webde ve uygulamanın Tuzla menüsünde görünmez.
 
-**Aşama 3: müşteri yüzü.** E5 (önce web menüsü, sonra uygulama sürümü) ve E7 (Marina'da masa QR siparişi).
+**Aşama 3: müşteri yüzü.** E5 (uygulama sürümü; web menüsü Tuzla'nın kalır), E7 (Marina'da masa QR siparişi) ve Marina'da online sipariş
+(KALANLAR.md Ş-E12).
 
 **Aşama 4: satış.** E8 ve yeni şube kurulumu konsoldan, yazılıma dokunmadan (sihirbaz, saha rolü, rehber); satılan şube
 sitesiz standart yolla doğar.
