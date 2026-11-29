@@ -122,8 +122,10 @@ describe("şube ayrımı parça 2: sızıntılar veritabanında", { skip: !SERVE
 
     // Paraşüt eşitlemesi: Tuzla'nın hesabı hatalı; Marina'nın hesabının çalışması başarılı. Bu veritabanında Marina'nın kendi
     // Paraşüt ayarı yok: Tuzla'nın hesabını kullanır (ortak hesap, zilde "hesap geneli")
-    await db.insert(s.parasutSyncRuns).values({ trigger: "cron", account: "tuzla", status: "error", message: "Hesap hatası", startedAt: new Date("2026-11-27T05:00:00Z") });
-    await db.insert(s.parasutSyncRuns).values({ trigger: "cron", account: "marina", status: "ok", startedAt: new Date("2026-11-27T04:00:00Z") });
+    // Saatler şimdiye göre: zil hatalı çalışmayı yalnız son 48 saatteyse gösterir (sabit tarih 29 Kasım'da pencerenin dışına düşmüştü)
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000);
+    await db.insert(s.parasutSyncRuns).values({ trigger: "cron", account: "tuzla", status: "error", message: "Hesap hatası", startedAt: hoursAgo(2) });
+    await db.insert(s.parasutSyncRuns).values({ trigger: "cron", account: "marina", status: "ok", startedAt: hoursAgo(3) });
 
     dal = await import("../src/server/auth/dal");
     scope = await import("../src/server/branch-scope");
