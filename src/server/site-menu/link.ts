@@ -150,13 +150,36 @@ async function logLinked(user: { name: string }, linked: LinkedProduct[], applie
     plan: { ...plan, changes: plan.changes.filter((c) => !fresh.has(c.productId)) },
     newlyBroken: applied.newlyBroken,
   });
-  const lines = linked
+  await logActivity(user, action, detail ?? linkLines(linked, applied));
+}
+
+/** "Latte M → Latte (mnu-0100, M): fiyat …"; satırlar "; " ile */
+function linkLines(linked: readonly LinkedProduct[], applied: AppliedList): string {
+  return linked
     .map((l) => {
-      const change = plan.changes.find((c) => c.productId === l.productId);
+      const change = applied.plan.changes.find((c) => c.productId === l.productId);
       return `${l.label} → ${l.siteName} (${l.siteMenuId}, ${l.slot})${change ? `: ${changeText(change)}` : ""}`;
     })
     .join("; ");
-  await logActivity(user, action, detail ?? lines);
+}
+
+/**
+ * Ürün kartı › "Sitede aç ve bağla" (src/server/site-menu/create.ts › openExistingSiteProduct): kalem sitede açıldıktan
+ * sonra var olan satırlar bağlama çekirdeğiyle bağlanır, ya hepsi ya hiçbiri (biri atlanırsa işlem geri alınır,
+ * UserError). İşlem geçmişinde `action` adıyla; `note` ayrıntının sonuna.
+ */
+export async function linkAllOrNothing(user: { name: string }, requests: readonly LinkRequest[], opts: { action: string; note?: string }): Promise<LinkedProduct[]> {
+  const list = await fetchListOrFail("bağlantı kurulmadı");
+  const at = new Date();
+  const result = await getDb().transaction(async (tx) => {
+    await lockMenu(tx);
+    const r = await linkUnderLock(tx, list, requests, at);
+    if (r.skipped.length || !r.applied || r.linked.length !== requests.length) throw new UserError(r.skipped[0]?.reason ?? "Bağlantı kurulamadı");
+    return { linked: r.linked, applied: r.applied };
+  });
+  const lines = linkLines(result.linked, result.applied);
+  await logLinked(user, result.linked, result.applied, opts.action, opts.note ? `${lines} · ${opts.note}` : lines);
+  return result.linked;
 }
 
 export async function linkProducts(user: { name: string }, requests: readonly LinkRequest[]): Promise<LinkResult> {

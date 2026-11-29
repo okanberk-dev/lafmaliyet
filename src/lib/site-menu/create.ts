@@ -212,8 +212,64 @@ export function createdNotice(name: string, opts: { onMenu: boolean; recovered: 
   const title = opts.recovered
     ? `${name} ilk denemede sitede açılmıştı; panelde de açıldı, şimdi reçetesini girin`
     : `${name} sitede de açıldı${opts.onMenu ? "" : " (menüde gizli)"}; şimdi reçetesini girin`;
-  const when = opts.onMenu
-    ? `Web ve uygulama (${opts.homeName}): webde hemen, uygulamada birkaç dakika içinde görünür. ${siteCreateKasaNote(opts.homeName).replace(/\.$/, "")}, gün açıkken birkaç dakika içinde.`
-    : `Sitede menüye konunca web ve uygulamada (${opts.homeName}) görünür. ${siteCreateKasaNote(opts.homeName)}`;
-  return { title, description: `${when} Görsel ve açıklama için sitenin panelini açın.` };
+  return { title, description: `${siteVisibilityText(opts.onMenu, opts.homeName)} Görsel ve açıklama için sitenin panelini açın.` };
+}
+
+/** Bildirimin yansıma cümlesi: webde hemen; uygulamada ve gün açıkken ana şubenin kasasında birkaç dakika içinde */
+function siteVisibilityText(onMenu: boolean, homeName: string): string {
+  return onMenu
+    ? `Web ve uygulama (${homeName}): webde hemen, uygulamada birkaç dakika içinde görünür. ${siteCreateKasaNote(homeName).replace(/\.$/, "")}, gün açıkken birkaç dakika içinde.`
+    : `Sitede menüye konunca web ve uygulamada (${homeName}) görünür. ${siteCreateKasaNote(homeName)}`;
+}
+
+/*
+ * Ürün kartı › Site menüsü › "Sitede aç ve bağla" (docs/SITE-MENU.md › Var olan ürünü sitede açmak): seçenek
+ * görünmeden önce yalnız panelde açılmış ürünü sitede açar ve var olan satır(lar)ı kaleme bağlar; yeni panel ürünü
+ * açılmaz, reçete ve geçmiş yerinde kalır. Koşullar "Sitede de satılsın"ınkiyle aynı (siteCreateOption); ek olarak
+ * satırların hiçbiri siteye bağlı olmamalı.
+ */
+
+/** Sitede açılacak var olan panel satırı: hangi yuvaya bağlanacağı ve panelin bugünkü fiyatı (kuruş) */
+export interface ExistingSiteRow {
+  productId: number;
+  size: PanelSize;
+  slot: SiteMenuSlot;
+  priceMinor: number;
+}
+
+/**
+ * Var olan ürünün sitede açılacak satırları: "Tek" yalnız kendisi (yuva M); M ya da L ise aynı adın M ve L satırları
+ * birlikte (M → M yuvası, L → L yuvası), yalnız biri varsa o tek fiyat olarak M yuvasına. Fiyat panelin satış fiyatı.
+ */
+export function existingSiteRows(
+  product: { id: number; name: string; size: string },
+  products: readonly { id: number; name: string; size: string; price: number }[],
+): ExistingSiteRow[] {
+  const self = products.find((p) => p.id === product.id);
+  const row = (p: { id: number; size: string; price: number }, slot: SiteMenuSlot): ExistingSiteRow => ({ productId: p.id, size: p.size as PanelSize, slot, priceMinor: Math.round(p.price * 100) });
+  if (!self) return [];
+  if (self.size !== "M" && self.size !== "L") return [row(self, "M")];
+  const m = products.find((p) => p.name === self.name && p.size === "M");
+  const l = products.find((p) => p.name === self.name && p.size === "L");
+  return m && l ? [row(m, "M"), row(l, "L")] : [row(self, "M")];
+}
+
+/** Satırlardan biri zaten bağlıyken eylemin reddi */
+export const OPEN_EXISTING_LINKED = "Bu ürün sitede zaten bir kaleme bağlı; Site menüsü kartından değiştirin.";
+
+/** Pencerenin açıklaması: sitede satışın hangi şubenin olduğunu ve kasaya geleceğini söyler */
+export function openExistingDescription(homeName: string): string {
+  return `Ürün laffogato.net menüsünde açılır ve bu ürüne bağlanır (${homeName}: web ve uygulama). ${siteCreateKasaNote(homeName)} Reçete ve geçmiş yerinde kalır.`;
+}
+
+/** Başarı bildirimi (var olan ürün): yansıma cümlesi "Sitede de satılsın"ınkiyle aynı */
+export function openedNotice(name: string, opts: { onMenu: boolean; recovered: boolean; homeName: string }): { title: string; description: string } {
+  const title = opts.recovered ? `${name} ilk denemede sitede açılmıştı; şimdi bu ürüne bağlandı` : `${name} sitede açıldı ve bu ürüne bağlandı${opts.onMenu ? "" : " (menüde gizli)"}`;
+  return { title, description: `${siteVisibilityText(opts.onMenu, opts.homeName)} Görsel ve açıklama için sitenin panelini açın.` };
+}
+
+/** Kalem sitede açıldı, var olan ürüne bağlanamadı: kalem sitede kalır; Tekrar dene siteye yeniden gitmez */
+export function siteOnlyLinkMessage(reason: string): string {
+  const why = reason.trim().replace(/[.;:\s]+$/, "");
+  return `Ürün sitede açıldı ama bu ürüne bağlanamadı: ${why}. Burada Tekrar dene ya da “Siteye bağla” ile sitedeki kaleme bağlayın (Ürünler › Site menüsü › Yalnız sitede'de de görünür).`;
 }
