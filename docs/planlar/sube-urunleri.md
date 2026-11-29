@@ -23,6 +23,10 @@ Sahibin sözleri (29 Kasım 2026, sırasıyla; kelimesi kelimesine):
    daha iyi olursa böyle yap ve şu andaki gibi laffogato.net e-ticaret sitesini bırakabilirsin menü olarak. Ama lafmobil
    uygulaması için olan menüyü de ladmin'de güncelleyince güncellensin otomatik, unutma."
 
+7. (Sorulara yanıt, 14:50) "Marina'nın ürünleri sadece uygulamada görünsün; ayrım yapılabilsin, Tuzla ya da Marina olarak;
+   konuma göre otomatik doğru menü açılsın. Gel-al, kurye, kargo Marina'da da olsun. Şubeye göre fiyatlandırma önemli.
+   'Uber' Trendyol Go Yemek. Fiş: fiş yazıcısı. Trendyol anahtarları Tuzla'nın."
+
 Bu belge o sözlerin planıdır. Kod değişmedi; her adım ayrı PR. [menu-yonetimi.md](menu-yonetimi.md) menü akışını anlatır
 ve geçerlidir. Belgenin ilk sürümü (29 Kasım 13:10) 2. sözü "Marina siteden ayrılır" diye okumuştu; 3. söz bunu
 düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Marina'da hiçbir şey kesilmedi.
@@ -35,7 +39,8 @@ düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Mar
 - Müşteri bulunduğu şubenin menüsünü ve fiyatını görür: konuma göre kendiliğinden; uygulamada ve sitede menüye girerken
   şube seçimi de gösterilir ve değiştirilebilir.
 - Masadaki QR ile sipariş iki şubede; garson çağırma ikisinde de kapalı.
-- Online sipariş (gel-al, kurye, kargo) ve karaoke rezervasyonu yalnız Tuzla'da (1. söz).
+- Online sipariş (gel-al, kurye, kargo) iki şubede (7. söz; ilk öneri "yalnız Tuzla" idi); Marina'nın menüsü ve siparişi
+  yalnız uygulamada, web sitesi Tuzla'nın kalır. Karaoke rezervasyonu yalnız Tuzla'da.
 - Satılan şubeler (başka işletmeler): yalnız panel ve kasa (telefonda Uzaktan), konsoldan kurulur; site ve uygulama
   yok, açılmaz.
 - Ürün nereden eklenirse eklensin (panel, telefon, kasa) şubenin bağlı olduğu her yere gider (4. söz): her şubede
@@ -47,7 +52,8 @@ düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Mar
 | Asil yönetim paneli, AsilPOS kasa, Uzaktan, Yönetim konsolu | var | var | var |
 | Site ve uygulamada menü ve fiyat | kendi | kendi | yok, açılmaz |
 | Masadaki QR ile sipariş | var | gelecek | yok |
-| Online sipariş, karaoke rezervasyonu | var | yok | yok |
+| Online sipariş (gel-al, kurye, kargo) | var (web ve uygulama) | gelecek (yalnız uygulama) | yok |
+| Karaoke rezervasyonu | var | yok | yok |
 | Garson çağırma | kapalı | kapalı | yok |
 
 ## 2. Bugün ne neye bağlı (29 Kasım, koddan)
@@ -115,7 +121,7 @@ sitesiz standart yolla doğar.
 | P2 | Site bağı yalnız `tuzla` ve `marina`; başka her kurulumda kapalı doğar, arayüzde anahtarı yok (menu-yonetimi.md K25) | 2. ve 3. söz |
 | P3 | Her şubenin menüsü ve fiyatı kendi; sitede ve panelde ürün şubeye bağlanır. İki şubede de satılan ürün tek kayıt, şubeye göre fiyatla kalır | "Marina ayrı ürün, Tuzla ayrı"; "farklı ürünler olabilecek" |
 | P4 | Müşteri yüzünde şube konumdan önerilir, elle her zaman seçilebilir; seçilmemişse ve konum yoksa Tuzla | 3. söz |
-| P5 | Online sipariş ve karaoke yalnız Tuzla; masa QR siparişi iki şubede; garson çağırma kapalı | 1. ve 3. söz |
+| P5 | Online sipariş iki şubede (Marina'da yalnız uygulamadan); karaoke yalnız Tuzla; masa QR siparişi iki şubede; garson çağırma kapalı; web menüsü Tuzla'nın | 3. ve 7. söz |
 | P6 | Canlı şubede kesinti yok; her adım tek başına yayına çıkar ve geri alınabilir | "Bir sorun olmasın" |
 | P7 | Sitesiz şubede ürünün işleyen kopyası kasadadır; kaynağı paneldir (§8 ile netleşti: kasa menüyü panelin ucundan alır, ayrı Uzaktan yolu kurulmaz) | Kasa internetsiz de satar |
 | P8 | Her şubenin kasası menüyü ve fiyatı panelden alır; Uzaktan'dan ve kasadan eklenen ürün panelde de görünür; laffogato.net panelin beslediği yüzdür (§8). menu-yonetimi.md K1'i kasa için değiştirir; P6 aynen geçerli | Sahibin 5. sözü; satılan ürün panel ve kasa olduğu için tek yol |
@@ -193,8 +199,7 @@ değişir.
 ## 7. Onaylananlar ve öneriyle ilerleyenler
 
 1. İki şube de sitede ve uygulamada, ayrı menü ve ayrı fiyatla (§1): **onaylandı** (sahip, 29 Kasım: "Evet, doğru").
-2. Gel-al, kurye ve kargo siparişi yalnız Tuzla'da kalır: öneri; sahip itiraz etmedi, açık onay da vermedi.
-3. İki şubede de satılan ürün tek kayıt ve şubeye göre fiyat olarak kalır: öneri; aynı durumda. Tasarımda (E3, E4)
-   yeniden sorulur.
-4. Marina'nın ürünü web sitesinde satışa çıkmaz, uygulamada ve masa QR menüsünde görünür (4. sözdeki "site hariç"):
-   yorum; E5'in tasarımında sahibe gösterilir.
+2. Gel-al, kurye ve kargo siparişi Marina'da da olacak: **sahibin yanıtı** (7. söz); KALANLAR.md Ş-E12.
+3. İki şubede de satılan ürün tek kayıt, fiyatı şubeye göre: **sahibin yanıtı** ("şubeye göre fiyatlandırma önemli").
+4. Marina'nın ürünü yalnız uygulamada görünür; uygulamada şube ayrımı ve konuma göre menü; web menüsü Tuzla'nın:
+   **sahibin yanıtı** (7. söz).

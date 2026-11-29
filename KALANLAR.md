@@ -1,4 +1,4 @@
-# Kalanlar ve devam (29 Kasım 2026, 15:00)
+# Kalanlar ve devam (29 Kasım 2026, 15:10)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım limiti %98'e varmadan) bu dosyayı güncel duruma getirir: biten iş "Şu anki durum"a geçer, PR numarası
@@ -164,12 +164,17 @@ sabah açılışta) kurar.
   bulunduğu şubeninkini görür (konum ve elle seçim); masa QR siparişi Marina'ya da gelecek; garson çağırma iki şubede
   kapalı; online sipariş ve karaoke yalnız Tuzla; satılan şubelerde site ve uygulama yok, yalnız panel ve kasa. Sahibin
   son sözünde Marina için "site hariç" geçer: Marina'nın ürünü uygulamada ve masa QR menüsünde görünür, web sitesinde
-  satışa çıkmaz diye okundu (plan §1): bu bir YORUMDUR, Ş-E5'in tasarımında sahibe sorulur (§5).
+  satışa çıkmaz diye okundu (plan §1); sahip 14:50'de doğruladı: Marina'nın ürünleri yalnız uygulamada.
 - **Kasa menüyü panelden alacak** (sahip, 29 Kas 14:00: "kasa menüyü her zaman ladmin'den alsın … buraya [Uzaktan]
   eklenen ürün ladmin'de de gözüksün"): menünün kaynağı panel olur, laffogato.net panelin beslediği yüz; plan
   `docs/planlar/sube-urunleri.md` §8. Bu karar yalnız eski "tek kaynak site" kararını (menu-yonetimi.md K1) değiştirir;
   "canlı şubede kesinti yok" (plan P6) aynen geçerlidir. Geçişe dek köprü: "Sitede de satılsın" (panel #204) ve "Sitede
   aç ve bağla" (panel #210).
+- **Sahibin altı yanıtı (29 Kas 14:50):** (1) Marina'nın ürünleri yalnız uygulamada görünür; uygulamada Tuzla / Marina
+  ayrımı yapılır ve konuma göre doğru menü kendiliğinden açılır; laffogato.net'in web menüsü Tuzla'nın kalır. (2) Gel-al,
+  kurye ve kargo siparişi Marina'da da olacak (önceki "yalnız Tuzla" önerisi değişti). (3) Şubeye göre fiyat önemli:
+  iki şubede satılan ürün tek kayıt, fiyatı şubeye göre. (4) "Uber" = Trendyol Go Yemek. (5) "Yazarkasadan çıkan fiş"
+  = fiş yazıcısının kâğıdı. (6) Gönderilen Trendyol Go Yemek anahtarları Tuzla'nın.
 - **Paket servis anahtarı girilince platform kendiliğinden etkinleşir** (sahip, 29 Kas 14:30); kapatmak kasada ve
   panelde her zaman mümkün.
 - **Uygulamanın (lafmobil) menüsü panelde güncellenince kendiliğinden güncellenir** (sahip, 29 Kas 14:05); web sitesinin
@@ -220,7 +225,8 @@ Madde 5 (panel #212) birleşti; madde 1'in panel PR'ı main'i alır ve göçün�
    şube başına "kendiliğinden aç" işareti VARSAYILAN AÇIK; kapatmak kasada ve panelde mümkün kalmalı. Kabul ölçütü:
    anahtar panelde kaydedildikten sonra kasa en geç 10 dakikada (var olan bağlantı sorusu) sınar ve platformu açar;
    daha hızlısı gerekiyorsa yeni düzenli istek eklemeden nasıl tetikleneceği tasarımda yazılır. İlk deneme Trendyol Go
-   Yemek ile: sahip anahtarları panele kendisi girer (hangi şube: sahibe sorulur), kasada sınama ve etkinleşme doğrulanır. Sıra:
+   Yemek ile, Tuzla şubesinde (sahip: anahtarlar Tuzla'nın): sahip anahtarları panele kendisi girer, kasada sınama ve
+   etkinleşme doğrulanır. Sıra:
    #212 girdikten sonra #209'a main alınır, göçü yeniden üretilir; kasa dalı bitirilir (etkinleşme, testler, belgeler,
    PR); ikisi incelenir ve panel, sonra kasa birleşir; sahip anahtarları panele girer.
 2. **O2 Sitenin e-Arşiv'i Paraşüt OAuth'a geçmeli; son tarih 10 Aralık** (eski şifreli giriş o gün duruyor). Bağlantı
@@ -251,8 +257,12 @@ Madde 5 (panel #212) birleşti; madde 1'in panel PR'ı main'i alır ve göçün�
 10. **Ş-E10 Uzaktan'dan eklenen ürüne fotoğraf** (sahip, 29 Kas): Uzaktan › Menü › Ürün ekle ve Düzenle'de fotoğraf.
     Kasada `urun.gorsel` komutu var ama düğmesi yok ve yalnız sitenin adresini kabul ediyor; görselin nerede duracağı
     (siteden bağımsız, satılan şubede de çalışacak depo) tasarımda kararlaştırılır.
-11. **Ş-E5 Müşteri yüzünde şube:** konumdan öneri ve menüye girerken şube seçimi; önce web menüsü, sonra uygulama
-    (`RiosenBeq/lafmobil`; mağaza sürümü gerekir). **Ş-E7** Marina'da masa QR siparişi (Ş-E3'e bağlı).
+11. **Ş-E5 Müşteri yüzünde şube (yalnız uygulama):** mobil uygulamada (`RiosenBeq/lafmobil`; mağaza sürümü gerekir) Tuzla /
+    Marina ayrımı, konumdan kendiliğinden doğru şubenin menüsü ve fiyatı, elle şube seçimi. laffogato.net'in web menüsü
+    Tuzla'nın kalır (sahip, 29 Kas 14:50: "sadece uygulamada görünsün"). **Ş-E7** Marina'da masa QR siparişi (Ş-E3'e
+    bağlı; masa QR menüsü masanın şubesininkini gösterir). **Ş-E12 Marina'da online sipariş** (sahip, 29 Kas 14:50):
+    gel-al, kurye ve kargo Marina'da da; uygulamadan verilen sipariş seçili şubeye düşer, Marina kasası alır (sitede
+    siparişin şubesi var; ödeme, teslimat bölgesi, çalışma saati ve kurye ayarları şube başına tasarlanır).
 
 ### Sıra 3: menü yönetiminin kalan adımları (`docs/planlar/menu-yonetimi.md` §12)
 
@@ -279,10 +289,10 @@ Madde 5 (panel #212) birleşti; madde 1'in panel PR'ı main'i alır ve göçün�
     Windows'un varsayılan çıkışını bilgisayarın kendi hoparlörüne alır ve dakikada bir denetler; geri alınabilir.
     **W2 Duvar kâğıdı:** mod var olan kasada kapalı başlar; sahip açar (§5); "Uygulanamadı" derse nedeni düzeltilir.
 19. **F1 Fiş yazıcısından çıkan kâğıtlar daha kalın ve okunaklı** (müşteri ve işyeri nüshası, adisyon, gün sonu). Sahibin
-    sözü "yazarkasadan çıkan fiş": yazarkasa cihazının bastığı mali fiş mi, fiş yazıcısının kâğıdı mı sahibe sorulur (§5).
+    sözündeki "yazarkasadan çıkan fiş" fiş yazıcısının kâğıdıdır (sahip, 29 Kas 14:50); yazarkasa cihazının mali fişi kapsam dışı.
 20. **PS1'in telefon kolu:** paket servis bağlantıları Uzaktan'dan da girilebilsin (panel ekranı bittikten sonra; aynı
     depo). **PS2** Migros Yemek sürücüsü ve envanterle seçilecek bir iki yaygın sipariş ya da kurye programı;
-    "Uber Eats" yalnız sahip Trendyol Go Yemek'ten ayrı olduğunu söylerse (API başvurusu sahibin).
+    sahibin "Uber" dediği Trendyol Go Yemek'tir (29 Kas 14:50): ayrı Uber Eats sürücüsü yazılmaz (API başvurusu sahibin).
 21. **K2b** erişilebilirlik denetimi, **K2c** ekran ekran estetik, **K4** kasaya hata kaydı, **K5** kurulumda elektrik
     kesilirse kendini onaran görev, **K6** ürün görselleri (Ş-E10 ile birlikte). Uzaktan'ın gün sonu açık adisyon
     varken reddeder: #207'nin toplu kapatması Uzaktan'a taşınabilir.
@@ -324,11 +334,6 @@ Madde 5 (panel #212) birleşti; madde 1'in panel PR'ı main'i alır ve göçün�
   kartı satışında cihazda kart ekranı açılmamalı. "AsilPOS'a yazılır" diyen kartta mali fiş cihazdan elle kesilir.
 - **Kasa bilgisayarı modu:** Tuzla'da Yönetim › Ayarlar ve yedek › Kasa bilgisayarı modu'nu açmak (duvar kâğıdı, güç
   ayarları); bir öğe "Uygulanamadı" derse nedenini iletmek.
-- **Onayınız ya da yanıtınız gereken sorular:** (1) Marina'nın ürünleri laffogato.net web menüsünde de (şube Marina
-  seçilince) görünsün mü, yoksa yalnız uygulamada ve masa QR menüsünde mi? (2) Gel-al, kurye ve kargo siparişi yalnız
-  Tuzla'da mı kalsın? (3) İki şubede de satılan ürün tek kayıt, şubeye göre fiyatla mı dursun? (4) "Uber" derken
-  Trendyol Go Yemek'i mi kastediyorsunuz? (5) "Yazarkasadan çıkan fiş": yazarkasa cihazının fişi mi, fiş yazıcısının
-  kâğıdı mı? (6) Trendyol Go Yemek anahtarları hangi şubenin?
 - **lafpos.laffogato.net'te "Düzenle":** kasa güncellenince açılır; güncellemeden sonra hâlâ kapalıysa altındaki cümleyi
   iletmek.
 - **Telefonda (Uzaktan):** işlem göndermeden önce şube seçilir; "Tümü"de işlem gönderilmez.
@@ -383,3 +388,5 @@ Durum: BİTTİ (main'de), SÜRÜYOR (PR ya da dal açık), SIRADA (§4'teki madd
 | 39 | Limit yenilenince iş kendiliğinden sürsün | Önceki hesapta kurulu; yeni hesapta sahibe sorulup kurulur | §0 |
 | 40 | Önce: ladmin'de düzenlenen ürün AsilPOS'a yansısın | Fiyat BİTTİ (laffogato.net'e bağlı ürün); ad, kategori ve menüden kaldırma SIRADA | §4 M-E1, M-C1, M-C2 |
 | 41 | Yemek platformunun anahtarı girilir girilmez etkinleşsin | SIRADA (PS1'in kasa payı) | §4 madde 1 |
+| 42 | Gel-al, kurye ve kargo siparişi Marina'da da olsun | SIRADA | §4 Ş-E12 |
+| 43 | Marina'nın ürünleri yalnız uygulamada görünsün; uygulamada şube ayrımı ve konuma göre doğru menü | SIRADA | §4 Ş-E5 |
