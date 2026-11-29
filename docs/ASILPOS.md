@@ -1477,6 +1477,29 @@ platformu kendiliğinden açar. Alanlar kasanın `shared/baglanti.ts` › `CLOUD
 Referans Kodu ve Token kasada kullanılmaz, formda yok. Getir bugün kasanın bulut listesinde yok, Migros'un sürücüsü yok
 (PS2, ayrı iş).
 
+**Yemeksepeti: çok restoranlı yapı (29 Kasım 2026).** Delivery Hero kullanıcı adını, parolayı ve plugin anahtarını (Secret)
+restorana değil entegratöre (NextGen Yazılım) verir; sistem başka restoranlara da satılacak. Bu yüzden üçü (ve middleware
+adresi) şube ayarlarında değil, AsilPOS Uzaktan'ın Vercel ortamında durur: `YEMEKSEPETI_MW_URL`, `YEMEKSEPETI_USERNAME`,
+`YEMEKSEPETI_PASSWORD`, `YEMEKSEPETI_PLUGIN_SECRET` (isteğe bağlı `YEMEKSEPETI_CHAIN_CODE`); panel ve kasa onları hiç
+görmez (kasa deposu `docs/PAKET-PLATFORMLARI.md` › Yemeksepeti). Şubenin Yemeksepeti bölümünde yalnız iki alan kalır:
+**POS kimliği** (remoteId; sır değil, değeriyle görünür) ve isteğe bağlı **Yemeksepeti restoran kodu** (ör. Tuzla `a83x`).
+Trendyol bilgileri şube başına kalır (her restoranın kendi anahtarı).
+- **Tek plugin adresi:** `https://lafpos.laffogato.net/api/yemeksepeti` (bütün restoranlar; kartta "Kopyala"). Delivery
+  Hero sonuna `/order/{remoteId}` gibi yolları ekler; AsilPOS Uzaktan remoteId'den şubeyi bulur, siparişi o şubenin kasasına
+  yönlendirir; bilinmeyen remoteId 400 (`MENU_ACCOUNT_SETTINGS`) ve günlük.
+- **POS kimliği üret:** kartta "POS kimliği üret" `ASILPOS-<ŞUBE>-<6 karakter>` üretir ve kaydeder (ör.
+  `ASILPOS-TUZLA-K7M3QX`; rastgele kısım başka işletmeyle çakışmasın diye). Yazılmışsa restoran kodu birlikte kaydedilir.
+  Varken "Yeniden üret" onay ister (eski kimlikle sipariş gelmez, yenisi Delivery Hero'ya bildirilmeli). Kasa kimliği en
+  geç 10 dakikada alır ve AsilPOS Uzaktan'a kaydeder; başka şubeye kayıtlı kimlik kasada `kayit` sonucunu verir.
+- **Delivery Hero talebi:** kimlik varken kart pos-tr-support@deliveryhero.com'a gidecek metni hazırlar (restoranın
+  Yemeksepeti'ndeki adı, restoran kodu, adres, POS kimliği, entegratör NextGen Yazılım, plugin adresi; ad ve adres ekranda
+  yazılır, kaydedilmez). Panel e-posta göndermez: "Metni kopyala" ya da "E-posta programında aç".
+- **Kasanın raporu:** iki yeni sonuç: `merkez` (entegratör bilgileri AsilPOS Uzaktan'da henüz yok; kasa her soruda yeniden
+  sınar, girilince sahip bir şey yapmadan açılır) ve `kayit` (POS kimliği başka şubede). Yemeksepeti'nde `yetki` entegratörün
+  merkezdeki bilgilerinin reddidir; cümle buna göre.
+- **Eski alanlar:** panel #209'un Yemeksepeti alanları (middleware adresi, kullanıcı adı, parola) kalktı. Kayıtlı satır
+  varsa kasaya gitmez; Yemeksepeti'nde "Sil" onları da siler.
+
 > **Açık uyarı: `AUTH_SECRET` değişirse kayıtlı paket servis bilgileri açılamaz.** Değerler `AUTH_SECRET`'tan türeyen
 > anahtarla şifrelidir. `AUTH_SECRET` değişirse ekran "Kayıtlı ama okunamıyor" der, değerler kasaya gitmez ve Şube
 > ayarları'ndan yeniden girilir. Kasa bunu "panelden silindi" diye görür: Uzaktan'daki ya da kendi ayarlarındaki bilgiye
@@ -1512,11 +1535,11 @@ Referans Kodu ve Token kasada kullanılmaz, formda yok. Getir bugün kasanın bu
   |-------|----------|
   | platform | `trendyol`, `yemeksepeti` |
   | mod (kasadaki) | `kapali`, `deneme`, `canli` |
-  | sonuc | `ok` bağlantı sınandı, platform kabul etti · `bekliyor` henüz sınanmadı · `yetki` platform bilgileri reddetti (401/403) · `ag` platforma ulaşılamadı (kasa sonraki soruda yeniden dener) · `eksik` zorunlu alan eksik · `hata` başka hata · `elle` sınama geçmişti ama platform kasada elle kapatıldı (kendiliğinden yeniden açılmaz) |
+  | sonuc | `ok` bağlantı sınandı, platform kabul etti · `bekliyor` henüz sınanmadı · `yetki` platform bilgileri reddetti (401/403) · `ag` platforma ulaşılamadı (kasa sonraki soruda yeniden dener) · `eksik` zorunlu alan eksik · `hata` başka hata · `merkez` (Yemeksepeti) entegratör bilgileri AsilPOS Uzaktan'da yok · `kayit` (Yemeksepeti) POS kimliği başka şubeye kayıtlı · `elle` sınama geçmişti ama platform kasada elle kapatıldı (kendiliğinden yeniden açılmaz) |
 
   Sorguya değer, anahtar ya da serbest hata metni girmez; yalnız bu sabit kodlar. Panel katı desenle doğrular (`psurum`
   `^[0-9a-f]{16}$`; `pdurum` en çok 200 karakter, öğe
-  `^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|elle)$`). Bozuk ya da bilinmeyen öğe yok
+  `^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|merkez|kayit|elle)$`). Bozuk ya da bilinmeyen öğe yok
   sayılır, istek yine 200 döner. Rapor yanıttan sonra (`after`) yazılır: isteği yavaşlatmaz, yazılamazsa isteği düşürmez.
   Şube başına son rapor saklanır (`psurum`, çözülmüş `pdurum`, zaman); yalnız imzadaki kasanın şubesine yazılır, bir kasa
   başka şubenin raporunu yazamaz. Günlük satırına özet değil "güncel / eski" ve sabit kodlar düşer

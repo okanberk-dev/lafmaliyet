@@ -331,6 +331,19 @@ girdikten sonra).
 - İlk açılış: `src/server/site-menu/sync.ts` › `syncSiteMenuForPage` (bayrak yokken bekler) iki sayfada `after` yerine.
 - Göç yok. Sonra: Site menüsü sayfası (`/panel/urunler/site`) hâlâ `after` ile eşitler (bayrağa bakmaz).
 
+## 29 Kasım gece: Yemeksepeti çok restoranlı yapı (dal yemeksepeti-plugin; kasa deposunda aynı adlı dal)
+
+- Sahibin istekleri: Yemeksepeti POS entegrasyonu (Indirect Flow, ilk şube Tuzla, Yemeksepeti kodu a83x, entegratör NextGen
+  Yazılım) ve "kullanıcı adı, parola ve Secret restorana değil NextGen'e verilir: merkezde tut, şubede yalnız remoteId".
+- Panel (bu PR): Yemeksepeti alanları POS kimliği (remoteId, görünür) ve restoran kodu; "POS kimliği üret"
+  (`ASILPOS-<ŞUBE>-<6>`), tek plugin adresi, Delivery Hero talep metni (pos-tr-support@deliveryhero.com); `merkez` ve
+  `kayit` sonuçları. Göç yok. Ayrıntı [ASILPOS.md › Yemeksepeti: çok restoranlı yapı](../ASILPOS.md).
+- Kasa ve AsilPOS Uzaktan (kasa deposu, ayrı PR): plugin uçları Uzaktan'da (`/api/yemeksepeti/*`; remoteId kaydı, tekrar
+  koruması, açık/kapalı, menü, katalog, maskeli günlük); kabul/ret/hazır/alındı kasadan Uzaktan üzerinden entegratörün
+  jetonuyla; kasada eski middleware alanları kalktı.
+- Önce kasa PR'ı birleşir (panelin yeni alanını eski kasa yok sayar, zarar yok); sonra panel. Entegratör bilgileri gelince
+  Vercel'de `lafpos` projesine girilir ve yeniden yayınlanır.
+
 ## 29 Kasım: paket servis bağlantıları panelden, girilince kendiliğinden açılır (PS1; dal paket-servis-baglantilari, panel #209)
 
 - Sahibin sözleri: "Yemeksepeti, Uber ve Migros gibi API key, client secret vs. yazabileceklerimizi ladmin üzerinden

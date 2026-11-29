@@ -12,6 +12,7 @@ import {
   paketServisDegeri,
   paketServisPlatformu,
   pdurumYaz,
+  yemeksepetiKimligiUret,
   type KasaRaporuSatiri,
   type PaketServisDurumlari,
   type PaketServisPlatformId,
@@ -50,6 +51,8 @@ export interface PaketServisAlanGorunumu {
   state: PaketServisDurumu;
   updatedAt: string | null;
   updatedBy: string | null;
+  /** Yalnız sır olmayan alanlarda (`gorunur`: Yemeksepeti POS kimliği ve restoran kodu) kayıtlı değer; ötekilerde null */
+  value: string | null;
 }
 
 export interface PaketServisGorunumu {
@@ -119,9 +122,11 @@ export async function paketServisGorunumu(branchId: string, db: Reader = getDb()
       fields: p.fields.map((f) => {
         const r = rows.find((x) => x.platform === p.id && x.field === f.key);
         const state: PaketServisDurumu = !r ? "none" : giden && f.key in giden.anahtarlar ? "saved" : "unreadable";
-        return { key: f.key, state, updatedAt: r ? r.updatedAt.toISOString() : null, updatedBy: r?.updatedBy ?? null };
+        const value = "gorunur" in f && f.gorunur && giden && f.key in giden.anahtarlar ? giden.anahtarlar[f.key]! : null;
+        return { key: f.key, state, updatedAt: r ? r.updatedAt.toISOString() : null, updatedBy: r?.updatedBy ?? null, value };
       }),
       rapor: kasaRaporuSatiri({
+        platform: p.id,
         kayitli: p.fields.some((f) => giden !== null && f.key in giden.anahtarlar),
         rapor: satir?.reportedAt ? { at: satir.reportedAt, guncel, durum: durumlar[p.id] ?? null } : null,
         otomatik,
@@ -187,9 +192,11 @@ export async function deletePaketServis(
   const bad = keys.filter((k) => !platform.fields.some((f) => f.key === k));
   if (bad.length) throw new UserError(`${platform.label} için bilinmeyen alan: ${bad.join(", ").slice(0, 120)}`);
   if (!keys.length) return { removed: [] };
+  // Bütün bilgiler silinirken artık tanınmayan eski alanlar da gider (Yemeksepeti'nin merkeze taşınan kullanıcı adı,
+  // parola ve middleware adresi; 29 Kasım 2026)
   const gone = await tx
     .delete(s.posPlatformKeys)
-    .where(and(eq(s.posPlatformKeys.branchId, input.branchId), eq(s.posPlatformKeys.platform, platform.id), inArray(s.posPlatformKeys.field, keys)))
+    .where(and(eq(s.posPlatformKeys.branchId, input.branchId), eq(s.posPlatformKeys.platform, platform.id), ...(input.fields ? [inArray(s.posPlatformKeys.field, keys)] : [])))
     .returning({ field: s.posPlatformKeys.field });
   if (!gone.length) return { removed: [] };
   const labels = platform.fields.filter((f) => gone.some((g) => g.field === f.key)).map((f) => f.label);
@@ -276,4 +283,35 @@ export async function paketServisDagitimi(db: Reader, branchId: string): Promise
   if (!giden) return null;
   const otomatik = (await stateOf(db, branchId))?.autoEnable ?? true;
   return { sube: branchId, surum: giden.surum, anahtarlar: giden.anahtarlar, otomatik };
+}
+
+/**
+ * Şubenin Yemeksepeti POS kimliğini (remoteId) üretir ve kaydeder (Şube ayarları › Paket servis bağlantıları ›
+ * Yemeksepeti › "POS kimliği üret"). Kimlik varsa yalnız `yenile` ile değişir (eski kimlikle Delivery Hero'ya bildirilmiş
+ * restoranın siparişleri yeni kimlik bildirilene dek gelmez; ekran onay ister). Paneldeki başka şubenin kimliğiyle
+ * çakışmaz; başka işletmeyle çakışmayı AsilPOS Uzaktan'ın kaydı reddeder (kasa "başka şubeye kayıtlı" bildirir).
+ * `kod` (Yemeksepeti restoran kodu) verilirse birlikte yazılır. Tek işlem; işlem geçmişine değersiz satır
+ */
+export async function uretYemeksepetiKimligi(
+  tx: Tx,
+  input: { branchId: string; kod?: string | null; yenile?: boolean },
+  me: { id?: number; name: string },
+  now: Date = new Date(),
+  uret: (subeId: string) => string = yemeksepetiKimligiUret,
+): Promise<{ remoteId: string }> {
+  await asilposSubesi(tx, input.branchId);
+  const rows = await tx
+    .select({ branchId: s.posPlatformKeys.branchId, sealed: s.posPlatformKeys.sealed })
+    .from(s.posPlatformKeys)
+    .where(and(eq(s.posPlatformKeys.platform, "yemeksepeti"), eq(s.posPlatformKeys.field, "YEMEKSEPETI_REMOTE_ID")));
+  const own = rows.find((r) => r.branchId === input.branchId);
+  if (own && !input.yenile) throw new UserError("Bu şubenin POS kimliği zaten var; değiştirmek için yeniden üretin");
+  const taken = new Set(rows.map((r) => open(r.sealed, "paket-servis")).filter((v): v is string => !!v));
+  let remoteId = uret(input.branchId);
+  for (let i = 0; i < 5 && taken.has(remoteId); i++) remoteId = uret(input.branchId);
+  if (taken.has(remoteId)) throw new UserError("POS kimliği üretilemedi; yeniden deneyin");
+  const values: Record<string, string> = { YEMEKSEPETI_REMOTE_ID: remoteId };
+  if (input.kod?.trim()) values.YEMEKSEPETI_RESTORAN_KODU = input.kod.trim();
+  await savePaketServis(tx, { branchId: input.branchId, platform: "yemeksepeti", values }, me, now);
+  return { remoteId };
 }
