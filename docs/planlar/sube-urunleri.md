@@ -90,7 +90,7 @@ Koddaki dayanaklar:
 
 ## 4. Sıra
 
-**Aşama 0 (29 Kasım, sürüyor): Tuzla'nın yolu.** Sitede kalem açma ucu (site #304) ve yeni kalemin öteki şubede kapalı
+**Aşama 0 (29 Kasım, bitti: site #304 ve #305, panel #204 ve #210, kasa #211): Tuzla'nın yolu.** Sitede kalem açma ucu (site #304) ve yeni kalemin öteki şubede kapalı
 doğması (site #305): canlıda. Panelde "Sitede de satılsın" (şube seçimi Tümü ya da Tuzla iken) ve kasada yeni ürünün
 bir iki dakikada gelmesi (kasa #211): sürüyor. Bitince Tuzla'ya ürün panelden eklenir; siteye, uygulamaya ve Tuzla
 kasasına gider, Marina'ya gitmez. Marina'ya ürün bu aşamada kasadan ya da telefondan eklenir (Uzaktan › Menü › Ürün
@@ -117,20 +117,18 @@ sitesiz standart yolla doğar.
 | P4 | Müşteri yüzünde şube konumdan önerilir, elle her zaman seçilebilir; seçilmemişse ve konum yoksa Tuzla | 3. söz |
 | P5 | Online sipariş ve karaoke yalnız Tuzla; masa QR siparişi iki şubede; garson çağırma kapalı | 1. ve 3. söz |
 | P6 | Canlı şubede kesinti yok; her adım tek başına yayına çıkar ve geri alınabilir | "Bir sorun olmasın" |
-| P7 | Sitesiz şubede ürünün işleyen kopyası kasadadır; panel uzaktan yazar, kasa uygular ve listesini bildirir | Kasa internetsiz de satar |
-| P8 | Her şubenin kasası menüyü ve fiyatı panelden alır; Uzaktan'dan ve kasadan eklenen ürün panelde de görünür; laffogato.net panelin beslediği yüzdür (§8). P6'yı kasa için değiştirir | Sahibin 5. sözü; satılan ürün panel ve kasa olduğu için tek yol |
+| P7 | Sitesiz şubede ürünün işleyen kopyası kasadadır; kaynağı paneldir (§8 ile netleşti: kasa menüyü panelin ucundan alır, ayrı Uzaktan yolu kurulmaz) | Kasa internetsiz de satar |
+| P8 | Her şubenin kasası menüyü ve fiyatı panelden alır; Uzaktan'dan ve kasadan eklenen ürün panelde de görünür; laffogato.net panelin beslediği yüzdür (§8). menu-yonetimi.md K1'i kasa için değiştirir; P6 aynen geçerli | Sahibin 5. sözü; satılan ürün panel ve kasa olduğu için tek yol |
 | P9 | laffogato.net'in web menüsü ile uygulamanın menüsü tek kayıt olarak kalır ve panel onu besler; sitenin paneli elle giriş için açık kalır; uygulamaya ayrı menü açılmaz | Sahibin 6. sözü: uygulama panelle kendiliğinden güncellenmeli, web sitesi olduğu gibi kalabilir; iki ayrı menü ayrışırdı |
 
 ## 6. Bugün ürün nasıl eklenir
 
-- **Tuzla:** panelin payı birleşene dek sitenin panelinden (Kafe menüsü › Yeni); birleşince Asil yönetim paneli ›
-  Ürünler › Yeni ürün › "Sitede de satılsın".
+- **Tuzla:** Asil yönetim paneli › Ürünler › Yeni ürün › "Sitede de satılsın" (şube seçimi Tümü ya da Tuzla).
 - **Marina:** kasadan ya da telefondan (Uzaktan › Menü › Ürün ekle; düzenle ve kaldır kasa #208 ile). Panelden Marina'ya
   ürün Aşama 2'de.
 - **İki şubede de satılacak yeni ürün:** Tuzla için panelden açılır; Marina'ya Aşama 2'ye dek ayrıca kasadan ya da
   telefondan eklenir (Tuzla için açılan kalem Marina kasasında hiç oluşmaz).
-- **Panelde daha önce açılmış, siteye bağlı olmayan ürün:** KALANLAR.md T1 bitene dek sitenin panelinden aynı adla
-  açılıp panelde Site menüsü'nden bağlanır.
+- **Panelde daha önce açılmış, siteye bağlı olmayan ürün:** ürün kartı › Site menüsü › "Sitede aç ve bağla" (panel #210).
 
 ## 8. Kasa menüyü panelden alır (sahibin kararı, 29 Kasım 14:00; 5. söz)
 
@@ -143,7 +141,8 @@ eklenen şubede site ve uygulama yok: kurulum site bağını vermez, şube uygul
 **Karar (P8):** her şubenin kasası (AsilPOS) menüsünü ve fiyatını Asil yönetim panelinden (ladmin) alır. AsilPOS Uzaktan'dan
 (lafpos.laffogato.net) ya da kasadan eklenen ürün de panelde görünür. laffogato.net (web sitesi ve uygulama) menünün
 kaynağı olmaktan çıkar, panelin beslediği bir yüz olur: Tuzla'nın web ve uygulama menüsü, iki şubenin masa QR menüsü.
-Bu, §5'teki P6'yı ("Tuzla'da tek kaynak site") ve [menu-yonetimi.md](menu-yonetimi.md) K1'i kasa için değiştirir; satılan
+Bu, [menu-yonetimi.md](menu-yonetimi.md) K1'i ("tek kaynak site") kasa için değiştirir; §5'teki P6 (canlı şubede
+kesinti yok) aynen geçerlidir; satılan
 şubenin yolu (E8) ile L'Affogato'nun yolu tek yola iner.
 
 **Bugün:** kasa menüyü laffogato.net'ten çeker (kasa deposu `server/sync/laffogato-menu.ts`); panelde açılan ürün ancak
@@ -189,7 +188,7 @@ menü (E3, E4). Kabul ölçütü: panelde fiyatı, adı ya da menüde olup olmad
 değişir.
 
 **Geçişe dek (bugünkü köprü):** panelde Yeni ürün › "Sitede de satılsın" ve ürün kartında "Sitede aç ve bağla"
-(KALANLAR.md T1): ürün laffogato.net'e açılır ve Tuzla kasasına oradan gider.
+(panel #210): ürün laffogato.net'e açılır ve Tuzla kasasına oradan gider.
 
 ## 7. Onaylananlar ve öneriyle ilerleyenler
 
