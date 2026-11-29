@@ -147,6 +147,10 @@ sabah açılışta) kurar.
 - **Kasa menüyü panelden alacak** (sahip, 29 Kas 14:00: "kasa menüyü her zaman ladmin'den alsın … buraya [Uzaktan]
   eklenen ürün ladmin'de de gözüksün"): menünün kaynağı panel olur, laffogato.net panelin beslediği yüz; plan
   `docs/planlar/sube-urunleri.md` §8. Geçişe dek köprü: "Sitede de satılsın" ve T1.
+- **Uygulamanın (lafmobil) menüsü panelde güncellenince kendiliğinden güncellenir** (sahip, 29 Kas 14:05); web sitesinin
+  menüsü olduğu gibi kalabilir ve laffogato.net/admin'den elle de girilir. Karar: web ve uygulama menüsü tek kayıt
+  kalır, panel onu besler (plan §8, P9). Eksikler: ad ve kategori (M-E1), menüden kaldırma (M-C1, M-C2), şubeye göre
+  menü (Ş-E3, Ş-E4): bunlar bitince panelde yapılan her menü değişikliği uygulamaya kendiliğinden gider.
 - Sahibe yazarken adlar açık yazılır: laffogato.net (web sitesi ve uygulama), lafpos.laffogato.net (AsilPOS Uzaktan),
   ladmin (panel), AsilPOS (kasa). "Site" denince sahip laffogato.net'i anlar (29 Kas).
 - Ürün nereden eklenirse eklensin (panel, telefon, kasa) şubenin bağlı olduğu her yere gitmeli: her şubede panele;
@@ -224,7 +228,8 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
 
 12. **M-C1** sitede "menüden kaldır" ve Kaldırılanlar; **M-C2** panelde menüden kaldır / geri koy; **M-C3** kasada
     kaldırılan ürün satış ekranından çıkar, Tuzla'da Tükendi notu.
-13. **M-E1** sitedeki ad ve kategori panelden.
+13. **M-E1** sitedeki ad ve kategori panelden (uygulamanın menüsü de bununla güncellenir; sahibin 29 Kas isteği:
+    öne alınır, M-C1 ve M-C2 ile birlikte ana işin 7. adımı).
 14. **M-A2** kasada ve Uzaktan'da "lafmaliyet" ve "ladmin" yerine "Asil yönetim paneli" (koruma kuralıyla); **M-A3**
     panelin adı ve derin bağlantı (dal `panel-adi` açık, boş); **M-A4'ün kalanı:** "Menüyü yenile" düğmesi, panele derin
     bağlantılar, açılış verisinde şube kimliği (çekirdeği kasa #211 ile yapıldı).

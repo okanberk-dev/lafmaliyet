@@ -19,6 +19,10 @@ Sahibin sözleri (29 Kasım 2026, sırasıyla; kelimesi kelimesine):
 5. "Kasa menüyü her zaman ladmin'den alsın, veya lafpos.laffogato.net kısmına da ekleyince oradan alsın; ama buraya eklenen
    ürün ladmin'de de gözüksün."
 
+6. "laffogato.net e-ticaret sitesi için de ben ayrıca onun menüsüne ulaşayım, köprü yapmana gerek yok, menüyü girebileyim;
+   daha iyi olursa böyle yap ve şu andaki gibi laffogato.net e-ticaret sitesini bırakabilirsin menü olarak. Ama lafmobil
+   uygulaması için olan menüyü de ladmin'de güncelleyince güncellensin otomatik, unutma."
+
 Bu belge o sözlerin planıdır. Kod değişmedi; her adım ayrı PR. [menu-yonetimi.md](menu-yonetimi.md) menü akışını anlatır
 ve geçerlidir. Belgenin ilk sürümü (29 Kasım 13:10) 2. sözü "Marina siteden ayrılır" diye okumuştu; 3. söz bunu
 düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Marina'da hiçbir şey kesilmedi.
@@ -115,6 +119,7 @@ sitesiz standart yolla doğar.
 | P6 | Canlı şubede kesinti yok; her adım tek başına yayına çıkar ve geri alınabilir | "Bir sorun olmasın" |
 | P7 | Sitesiz şubede ürünün işleyen kopyası kasadadır; panel uzaktan yazar, kasa uygular ve listesini bildirir | Kasa internetsiz de satar |
 | P8 | Her şubenin kasası menüyü ve fiyatı panelden alır; Uzaktan'dan ve kasadan eklenen ürün panelde de görünür; laffogato.net panelin beslediği yüzdür (§8). P6'yı kasa için değiştirir | Sahibin 5. sözü; satılan ürün panel ve kasa olduğu için tek yol |
+| P9 | laffogato.net'in web menüsü ile uygulamanın menüsü tek kayıt olarak kalır ve panel onu besler; sitenin paneli elle giriş için açık kalır; uygulamaya ayrı menü açılmaz | Sahibin 6. sözü: uygulama panelle kendiliğinden güncellenmeli, web sitesi olduğu gibi kalabilir; iki ayrı menü ayrışırdı |
 
 ## 6. Bugün ürün nasıl eklenir
 
@@ -164,6 +169,18 @@ menü veren bir ucu yok; panelde ürün şubeye ait değil.
 5. **Uzaktan:** Menü sekmesinin ekle, düzenle, kaldır işlemleri panele yazar (panel ucu); fotoğraf (E10) aynı adımda.
 6. **Kasa → panel:** kasada eklenen ürün panele bildirilir (E11).
 7. **laffogato.net:** panelin beslediği yüz: kalem açma ucu var (site #304); kaldırma ve ad (menu-yonetimi.md C1, E1).
+
+**Web sitesinin menüsü ve uygulamanın menüsü (sahibin 6. sözü; karar P9):** laffogato.net'in web menüsü, mobil
+uygulamanın (lafmobil) menüsü ve masa QR menüsü bugün aynı kayıttan okunur (sitenin `menu_items` tablosu; uygulama
+`/api/mobile/v1/menu`). Sahip web sitesinin menüsünün olduğu gibi kalabileceğini ve sitenin kendi panelinden
+(laffogato.net/admin) elle girebileceğini, ama uygulamanın menüsünün panelde güncellenince kendiliğinden güncellenmesi
+gerektiğini söyledi. Karar: **tek kayıt korunur ve panel onu besler**. Böylece panelde değişen ürün uygulamada
+kendiliğinden değişir (uygulama sürümü gerekmez; birkaç dakika), web sitesi de aynı kaydı gösterir; sitenin paneli elle
+giriş için açık kalır ve oradaki değişiklik panele haber olarak döner (var olan ping). Uygulamaya ayrı bir menü kaydı
+açılmaz: iki menü zamanla ayrışırdı. Bugün panelden siteye giden: fiyat, şube fiyatı, Tuzla'nın Tükendi'si ve (29
+Kasım'dan beri) yeni kalem. Eksikler: ad ve kategori (menu-yonetimi.md E1), menüden kaldırma (C1, C2), şubeye göre
+menü (E3, E4). Kabul ölçütü: panelde fiyatı, adı ya da menüde olup olmadığı değişen ürün uygulamada birkaç dakika içinde
+değişir.
 
 **Geçişe dek (bugünkü köprü):** panelde Yeni ürün › "Sitede de satılsın" ve ürün kartında "Sitede aç ve bağla"
 (KALANLAR.md T1): ürün laffogato.net'e açılır ve Tuzla kasasına oradan gider.
