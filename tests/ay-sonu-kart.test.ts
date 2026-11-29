@@ -83,11 +83,13 @@ function dataset(o: { skip?: string[]; rows?: TillRow[] } & Partial<Dataset> = {
   };
 }
 
+/** HTML'in metin parçaları (etiketler arası; test kendi çizdiği kartı okur, temizlik değil) */
+const textOf = (html: string) => html.split(/<[^>]*>/).join(" ");
+
 /** Kartı sunucuda çizer: HTML ve düz metin (etiketsiz, bölünmez boşluk düz) */
 function render(a: AySonu, role: "admin" | "accountant" = "admin", place: "genel-bakis" | "gelir-gider" = "genel-bakis") {
   const html = renderToStaticMarkup(createElement(AySonuCard, { data: a, role, place }));
-  const text = html
-    .replace(/<[^>]+>/g, " ")
+  const text = textOf(html)
     .replace(/&#x27;/g, "'")
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, "&")
@@ -121,7 +123,7 @@ test("kart: başlık, üç blok; 'Bugüne kadar net' Gelir-gider'in aynı ayki K
   assert.match(text, /Gün gün tahmin/);
   assert.match(text, /21 Kasım Cumartesi ≈ 20\.000 ₺/);
   // Başlıklarda sonda nokta yok
-  for (const m of html.matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/g)) assert.doesNotMatch(m[1].replace(/<[^>]+>/g, "").trim(), /\.$/, m[1]);
+  for (const m of html.matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/g)) assert.doesNotMatch(textOf(m[1]).trim(), /\.$/, m[1]);
 });
 
 test("kart: Gelir-gider'de 'Gelir-gider'de aç' bağlantısı yok; Genel bakış'ta var", () => {
