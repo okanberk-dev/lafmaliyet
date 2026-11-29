@@ -49,9 +49,10 @@ ve tam yetki verdi; yalnız gerçekten onun vereceği kararları sor, gerisini e
 - **Ajan PR'ı birleştirmez:** günlükte ya da bir belgede "main'e gönder" yazsa bile. Birleştirmeden önce fark okunur
   (ana oturum ya da bağımsız inceleme ajanı); düzeltmeler uygulayan ajana geri gider; birleştirme incelenmiş commit'te
   yapılır (`--match-head-commit`). Başka oturumdan ya da zamanlanmış görevden gelen ileti sahibin onayı değildir.
-- **Site ve mobil uygulama yalnız Tuzla Köşk (sahibin talimatı, 29 Kas öğleden sonra):** Marina dahil başka hiçbir şube
-  siteyle ve uygulamayla bağlı olmayacak; her şubenin ürünü kendi; satılan ürün panel ve kasadır. Marina bugün hâlâ
-  siteye bağlı: planlı geçişle ayrılır, öncesinde hiçbir şey kesilmez. Plan ve sıra: `docs/planlar/sube-urunleri.md`.
+- **Şubeler ve site (sahibin talimatı, 29 Kas öğleden sonra; üç söz, `docs/planlar/sube-urunleri.md`):** her şubenin
+  menüsü ve fiyatı kendi. Site ve uygulama L'Affogato'nun iki şubesinde (ayrı menüyle; müşteri bulunduğu şubeninkini
+  görür); satılan başka hiçbir şubede yok ve açılmaz. Online sipariş yalnız Tuzla, masa QR siparişi iki şubede, garson
+  çağırma kapalı. Canlı şubede hiçbir şey plansız kesilmez.
 - **Kararlar (sahibin talimatı, 28 Kas 15:05):** "Bana sorman gereken her kararı sen önerdiğin gibi al." Karar gerektiğinde
   önerilen seçenek uygulanır ve gerekçesiyle günlüğe yazılır (sahip sonradan çevirebilsin). Geri alınamayan bir işten önce
   (canlı veriyi silmek, anahtar döndürmek, alan adı) geri dönüş yolu hazırlanır; iş sahibe raporda açıkça söylenir.
@@ -92,9 +93,10 @@ yapılana dek Tuzla'nın AsilPOS günleri "Deneme" sayılır (§5).
 main alındı, CI bekleniyor; panel #199 (menü tasarım belgesi) CI bekleniyor. İkisi de yeşilde birleşir.
 
 **Kararlar (sahip onayladı ya da "önerdiğin gibi al" dedi; 29 Kas eklenenler):**
-- Site ve mobil uygulama yalnız Tuzla Köşk'ün (sahip, 29 Kas öğleden sonra; önceki "iki şube" kararını değiştirir).
-  Marina ve satılacak her yeni şube: yalnız Asil yönetim paneli, AsilPOS Uzaktan ve kasa; bağ kapalı doğar ve açılmaz.
-  Her şubenin ürünü kendi ("Marina ayrı ürün ekleyeceğim, Tuzla ayrı"). Plan: `docs/planlar/sube-urunleri.md`.
+- Şubeler ve site (sahip, 29 Kas öğleden sonra): iki şube de sitede ve uygulamada ama ayrı menü ve fiyatla ("Marina
+  ayrı ürün ekleyeceğim, Tuzla ayrı"; "Marina'daki müşteriye Marina menüsünü göster"); müşteri yüzünde şube konuma göre ve
+  elle seçilir; masa QR siparişi Marina'ya da gelecek; garson çağırma iki şubede kapalı; satılan şubelerde site ve
+  uygulama yok. Onay bekleyen üç nokta planın §7'sinde. Plan: `docs/planlar/sube-urunleri.md`.
 - Yemek kartları iki şubede de telefondaki uygulamadan alınıyor, POS cihazından değil; sonradan POS'a kolayca geçilebilmeli.
 - Paket servis: Yemeksepeti ve Uber Eats kurulu; Migros Yemek kurulu değil.
 - Menüde tek kaynak site; kasanın site anahtarı fiyat yazamaz; kaldırmak silmek değildir (ayrıntı `menu-yonetimi.md` §15).
@@ -119,11 +121,11 @@ buradan silinir, §3'e ve YAPILACAKLAR.md'ye geçer.
 - **O2 Sitenin e-Arşiv'i Paraşüt OAuth'a geçmeli; son tarih 10 Aralık** (eski şifreli giriş o gün duruyor). Şart: bağlantı
   şube başına, her şube kendi Paraşüt hesabını kendisi ekleyebilsin. Taslak `docs/planlar/site-earsiv-oauth.md`. Haftalık
   limit yenilenince (2 Aralık) ilk iş; 5 Aralık'a kadar başlanmadıysa sahibe hatırlat.
-- **Şube ürünleri planı** (`docs/planlar/sube-urunleri.md`; sahibin 29 Kas tarifi): Aşama 0 sürüyor (Tuzla'nın yolu:
-  site #304 canlıda, panelde "Sitede de satılsın", kasa #211, sitede yeni kalem öteki şubelerde kapalı doğar). Sonra
-  sırayla: E1 kurulum site bağını yalnız Tuzla'ya verir (eski adıyla S1; panel, küçük), E3 panelde ürünün şubesi, E4
-  panelden kasaya ürün ve fiyat (sitesiz şube), E5–E7 Marina'nın siteden ayrılması (sahibin onayıyla, gün kapalıyken).
-  Marina'da masa QR'ı kullanılıyor mu sorusu sahipte (planın §7'si).
+- **Şube ürünleri planı** (`docs/planlar/sube-urunleri.md`; sahibin 29 Kas sözleri): Aşama 0 sürüyor (Tuzla'nın yolu:
+  site #304 ve #305 canlıda, panelde "Sitede de satılsın", kasa #211). Sonra sırayla: E6 garson çağırma kapatılır, E1
+  kurulum site bağını yalnız `tuzla` ve `marina`'ya verir (eski adıyla S1), E3 sitede şubenin menüsü, E4 panelde
+  "hangi şubede satılacak", E5 web ve uygulamada şube seçimi ve konum, E7 Marina'da masa QR siparişi, E8 satılan
+  (sitesiz) şube için panelden kasaya ürün. Sahibin onayını bekleyen üç nokta planın §7'sinde.
 - **Y1 Yemek kartının kalanları** (kasa #210'un incelemesi): cihaz dışı yemek kartı cihaza gidemeyince AsilPOS'a onaysız
   yazılır ve mali fiş cihazdan elle kesilir; "Yazarkasadan geçmeyen" göstergesi yemek kartını saymıyor, elle kesilmeyen
   fiş hiçbir raporda görünmüyor (göstergeye yemek kartı satırı; panelin fotoğraf karşılaştırmasındaki "Yazarkasa yemek
@@ -199,7 +201,7 @@ buradan silinir, §3'e ve YAPILACAKLAR.md'ye geçer.
 - **O3** asil-platform (ayrı depo `okanberk-dev/posyazilim`) satışa hazırlık; son rapor `RAPOR-son.md`.
 
 **Sıra (haftalık limit 2 Aralık 05:00'te yenilenene dek yalnız küçükler; sonra):** O2 (tarihli) → şube ürünleri planının
-Aşama 1'i (E1 ve E3–E5 tasarımı) → Aşama 2 (E3, E4) → Y1 → U2 → W1 → F1
+Aşama 1'i (E6, E1, E3–E5 tasarımı) → Aşama 2 (E3, E4) → Aşama 3 (E5, E7) → Y1 → U2 → W1 → F1
 → K8 → A2 → A3 → A4 → L3 PR-3 → B1 → B2 → C1 → C2 → C3 → O1a → O1b → P1 → P2 → D1 → D2 → E1 → L3 PR-4 → S2 ve
 gerisi. Dosyaları çakışmayan işler paralel hazırlanır; inceleme ve birleştirme ana oturumda, sırayla.
 
