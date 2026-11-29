@@ -1,10 +1,11 @@
 import "server-only";
 
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { cleanName } from "@/lib/count-item";
 import { money } from "@/lib/format";
 import { pendingProposalIssue } from "@/lib/recipe-change";
+import { OPEN_EXISTING_LINKED } from "@/lib/site-menu/create";
 import { NEW_FROM_SITE_PENDING_THEN, newFromSiteTaken } from "@/lib/site-menu/new-product";
 import { changeText, rowLabel, type MenuSyncPlan, type SaleValues } from "@/lib/site-menu/plan";
 import { fromMinor, isSingleSize, slotLabel, slotPriceMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -173,6 +174,14 @@ export async function linkAllOrNothing(user: { name: string }, requests: readonl
   const at = new Date();
   const result = await getDb().transaction(async (tx) => {
     await lockMenu(tx);
+    // Var olan ürün bu arada başka bir kaleme bağlandıysa taşınmaz (bağlama çekirdeği bağlı ürünü yeni yuvaya taşırdı)
+    const ids = requests.map((r) => r.productId);
+    const already = await tx
+      .select({ id: s.products.id })
+      .from(s.products)
+      .where(and(inArray(s.products.id, ids.length ? ids : [-1]), isNotNull(s.products.siteMenuId)))
+      .limit(1);
+    if (already.length) throw new UserError(OPEN_EXISTING_LINKED);
     const r = await linkUnderLock(tx, list, requests, at);
     if (r.skipped.length || !r.applied || r.linked.length !== requests.length) throw new UserError(r.skipped[0]?.reason ?? "Bağlantı kurulamadı");
     return { linked: r.linked, applied: r.applied };
