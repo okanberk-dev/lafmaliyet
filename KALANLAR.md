@@ -213,6 +213,15 @@ pahalıdır: küçük işi ana oturum yapar, ajan PR açıp durur, birleştirmey
 
 ## 4. Görev listesi (29 Kasım 14:45; sıralı)
 
+- **Tuzla'nın ModPOS geçmişi AsilPOS kasasına gitmiyor** (sahip, 29 Kasım akşam: "Marina'da geçmişi aldık, yalnız Tuzla
+  için almak lazım"). `GET /api/panel/pos/modpos-gunler` geçiş günü olmayan şubeye `days: []` döner
+  (`src/server/asilpos/modpos-gunler.ts` `loadModposDays`, `switchDayOf` kasası AsilPOS olmayan şubede null). Tuzla
+  hâlâ ModPOS şubesi. Seçenekler: Tuzla AsilPOS'a geçtiyse Yönetim konsolunda kasa programı ve geçiş günü (kod yok); ya
+  da ModPOS'ta kalan şubede uç dünden geriye 400 günü versin (`tests/asilpos-modpos-db.test.ts` "geçiş günü boşken"
+  testi ve `docs/ASILPOS.md` sözleşme satırı değişir). Sahibe soruldu.
+- **Panel teması:** #219 koyu temayı sitenin gecesine, girişleri AsilPOS renklerine çekti. Kalan: iç sayfalarda sabit
+  yeşil kullanan yerler (`src/server/mcp/http.ts` sayfası `#006241`) ve `docs/KOYU-TEMA.md`'nin aşağısındaki eski değerler.
+
 Kurallar: her görev ayrı dal ve ayrı PR; ajan PR'ı hazırlar ve CI yeşilde durur, BİRLEŞTİRMEZ; fark okunmadan birleştirme
 yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:00 arası birleşmez. Kimlikler: `Ş-…`
 `docs/planlar/sube-urunleri.md`'nin eksikleri, `M-…` `docs/planlar/menu-yonetimi.md` §12'nin adımları.
