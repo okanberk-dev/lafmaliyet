@@ -134,6 +134,12 @@ sitesiz standart yolla doğar.
 
 ## 8. Kasa menüyü panelden alır (sahibin kararı, 29 Kasım 14:00; 5. söz)
 
+**Onay (29 Kasım 14:25):** sahip "tek kayıt panelde, iki ekran (panel ve AsilPOS Uzaktan), kasa panelden alır" önerisini
+onayladı: "bence bu şekilde önerdiğin gibi yap". Aynı ürünü iki yerden değiştirince son yazan geçerlidir; kimin ne zaman
+değiştirdiği geçmişte görünür. Kasa çevrimdışıyken iki yerde değişen fiyatta panelinki geçer (tasarımda netleşir). Yeni
+eklenen şubede site ve uygulama yok: kurulum site bağını vermez, şube uygulama siparişi ve masa çağrısı olmadan doğar
+(E1; panel dalı `yeni-sube-sitesiz`).
+
 **Karar (P8):** her şubenin kasası (AsilPOS) menüsünü ve fiyatını Asil yönetim panelinden (ladmin) alır. AsilPOS Uzaktan'dan
 (lafpos.laffogato.net) ya da kasadan eklenen ürün de panelde görünür. laffogato.net (web sitesi ve uygulama) menünün
 kaynağı olmaktan çıkar, panelin beslediği bir yüz olur: Tuzla'nın web ve uygulama menüsü, iki şubenin masa QR menüsü.
