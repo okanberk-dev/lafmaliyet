@@ -8,6 +8,7 @@ import { EMPTY_SNAPSHOT } from "@/lib/recipe-change";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { recordRecipeVersion } from "@/server/data/recipe-versions";
 import { getDb, schema as s } from "@/server/db";
+import { syncSaleItems } from "@/server/menu/sale-items";
 import { recordPriceChange } from "@/server/prices/record";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -82,6 +83,8 @@ export async function insertProduct(
       return row;
     },
   );
+  // Yeni satır satış kalemiyle doğar (aynı adın öbür boyu varsa onun kalemine; docs/planlar/kasa-menu-panelden.md §2.3)
+  await syncSaleItems(tx, [created.id], { by: opts.changedBy });
   if (data.price > 0) await recordPriceChange(tx, { productId: created.id, before: null, after: data.price, source: "create", changedBy: opts.changedBy }, new Date(), { pos: false });
   // Reçete geçmişinin ilk satırı: ürün reçetesiyle (ya da notuyla) açıldıysa (docs/DONEM-KAPANISI.md › Reçete geçmişi)
   await recordRecipeVersion(tx, { productId: created.id, before: EMPTY_SNAPSHOT, source: "create", by: { id: opts.changedById ?? null, name: opts.changedBy }, requestedByName: opts.requestedByName ?? null });

@@ -959,6 +959,14 @@ Testler: `tests/sube-ayrimi-kolonlar.test.ts` (saf kurallar, kaynağın biçimi,
 reddi, tetikleyici, geri doldurma, işlem geçmişi ve gönderim günlüğünün şubesi, yatırımlar; Tuzla'nın "IZ-TUZLA"
 işaretli kayıtları Marina seçiliyken görünmez).
 
+### Satış kaleminin şubeleri (29 Kasım 2026)
+
+Kasa menüsü tasarımının P1'i ([planlar/kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) §2.2): `sale_item_branches`
+(kalem bu şubenin menüsünde; `on_menu`, `customer_menu`) ve `sale_item_branch_prices` (şube fiyatı). Şube sütunu
+`branches`'a yabancı anahtar, **şube silinince satırları gider** (durumdur, para kaydı değil; silme sayımına girmez).
+Göç `0106_satis_kalemi_veri` yalnız siteye bağlı kalemleri `site` özelliği açık şubelere (Tuzla, Marina) yazar; bağlı
+olmayan ürün hiçbir şubeye üye yapılmaz (KM-2). P1'de hiçbir ekran okumaz; şube seçimi P3'te.
+
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 
 Dört alan kişinin şube görünümüyle okur (`areaScope`); ekranlarında görünüm çipi var, "bu ekran firma geneli" notu kalktı.
