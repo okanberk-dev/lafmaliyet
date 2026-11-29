@@ -35,7 +35,11 @@ her açık noktada önerilen seçenek **KARAR** olarak yazıldı; gerekçesi ve 
   `AGENTS.md` kural 6) yeni istisna gerekmez.
 - **Ad:** kasa ve Uzaktan arayüzünde "lafmaliyet" ve "ladmin" yerine "Asil yönetim paneli"; panelin kendi başlığı da.
   İç adlar, ortam değişkenleri ve sözleşme alanları değişmez.
-- Uygulama 12 PR (§12). İlki kasada yalnız kasa ürününün Uzaktan'dan düzenlenmesi ve kaldırılması (S).
+- **Sitesi olmayan işletme (yeni müşteriler; §16):** site bağı yalnız L'Affogato'nun iki şubesindedir; başka her
+  kurulumda kapalı doğar, kurulum ve dağıtım onu vermez, arayüzde açma anahtarı yoktur (S1). Orada menünün kaynağı
+  kasadır: Uzaktan kasa ürünü komutlarıyla yönetir; panelden kasaya yazım çok işletmeli panelle gelir.
+- Uygulama 12 PR ve bir ön adım (S1; §12, §16). İlki kasada yalnız kasa ürününün Uzaktan'dan düzenlenmesi ve
+  kaldırılması (S).
 
 ## 1. Amaç, kapsam, sözlük
 
@@ -788,6 +792,7 @@ Farklı depolardaki adımlar bağımlılık izin verdikçe paralel hazırlanır;
 
 | # | Depo | İş | Bağımlı | Bitti ölçütü | Kullanıcının göreceği | Boyut |
 | --- | --- | --- | --- | --- | --- | --- |
+| S1 | panel | Site bağı şube başına ve varsayılan kapalı: kurulum ve bağlantı yanıtı site adresini ve anahtarını yalnız `tuzla` ve `marina`'ya verir; arayüzde anahtarı yok (§16) | — | §16.3'ün testleri | Görünmez: yeni şubenin ve yeni işletmenin kasası siteye bağlanmaz | S |
 | A1 | kasa | Kasa ürünü Uzaktan'dan düzenlenir ve kaldırılır (`urun.duzenle`, `urun.kaldir`); kasada fiyat değişikliğinin denetim kaydı eski → yeni, tek işlemde | — | §11.3'ün komut testleri; e2e'de Menü düzeni pencereleri | Uzaktan › Menü düzeni'nde kasa ürününde "Düzenle" ve "Kaldır"; Yönetim › Denetim'de eski → yeni fiyat | S |
 | A2 | kasa | Ad değişikliği: kasa, Uzaktan, SSS, bildirimler "Asil yönetim paneli"; "sitenin paneli"; testler ve koruma kuralı | A1 (aynı Uzaktan dosyaları) | §9.4 testleri yeşil; e2e koruma | Her yerde "Asil yönetim paneli" | M |
 | A3 | panel | Panelin adı (başlık, ana ekran, "ladmin" metinleri), `/panel/urunler/site-kalemi/[id]`, fiyat bildirimlerinde yansıma süresi, Tükenenler kartında Tuzla notu | — | Yönlendirme testleri; belge testleri | Sekmede "Asil yönetim paneli"; bildirim "kasada yaklaşık bir dakikada" der | S |
@@ -801,7 +806,8 @@ Farklı depolardaki adımlar bağımlılık izin verdikçe paralel hazırlanır;
 | D2 | kasa (Uzaktan) | `GET/POST /api/kontrol/menu` vekili, Menü sekmesinde yerinde fiyat (şubeye göre), ekle, kaldır, "kasada henüz" satırı, Geçmiş | D1, A4 | §11.3 bulut testleri; e2e telefon | Uzaktan'dan site ürününde fiyat, ekle, kaldır, panele gitmeden. **1. isteğin son hâli** | L |
 | E1 | site + panel | Sitedeki ad ve kategori panelden (`name`, `categoryKey`, `expect`) | B2 | Site ve panel testleri | Ürün kartında "Sitedeki adı" | S |
 
-**Sıra:** A1 → A2 → A3 → A4 → B1 → B2 → C1 → C2 → C3 → D1 → D2 → E1. A1, A3 ve B1 farklı depolarda olduğu için paralel
+**Sıra:** S1 bağımsızdır ve öne alınır (yeni bir işletmeye kasa kurulmadan önce bitmiş olmalı); sonra A1 → A2 → A3 → A4 →
+B1 → B2 → C1 → C2 → C3 → D1 → D2 → E1. A1, A3 ve B1 farklı depolarda olduğu için paralel
 hazırlanabilir. İlk adım A1: tek depoda, var olan uçları kullanır, yalnız kasa ürününe dokunur (siteye ve uygulamaya
 etkisi yok), Uzaktan'da sahibin hemen kullanacağı bir şey verir. A4'ten sonra sahip site ürününün fiyatını telefondan
 (panelde) değiştirebilir; B2 ve C2 panelden ekleme ve çıkarmayı, D2 Uzaktan'da yerinde yapmayı getirir.
@@ -892,3 +898,66 @@ Her karar sonradan çevrilebilir; çevirmenin yolu yanında.
 | K22 | Müdür fiyat değiştirmez | Fiyat işletme genelidir; bugünkü kural | Q6 |
 | K23 | Panelin yazımı sitede "Asil yönetim paneli · Ad"; Uzaktan'dan geleni "Ad (Uzaktan)" | Kimin, nereden yazdığı görünsün | — |
 | K24 | Uzaktan'ın Tükendi'si bugünkü kasa yolundan kalır | Çalışıyor; şube kasada belli; çevrimdışında giden kutusu | Q4 |
+| K25 | Site bağı yalnız L'Affogato'nun iki şubesinde (`tuzla`, `marina`); başka her şube ve işletmede kapalı doğar, kurulum ve dağıtım site adresini ve anahtarını vermez, arayüzde açma anahtarı yok | Sahibin notu (29 Kasım): yeni müşterilerde site ve uygulama yok, "açmazsın asla"; yanlış bağ başka işletmenin kasasına L'Affogato'nun menüsünü getirir | Bilerek yazılmış göçle şube eklenir |
+| K26 | Sitesi olmayan işletmede menünün kaynağı kasadır; Uzaktan kasa ürünü komutlarıyla yönetir | Site yok; A1 yolu hazır, kasanın kendi kurallarıyla (yetki, denetim kaydı) uygulanır | Çok işletmeli panelde kaynak panele alınabilir (§16.2 F kolu) |
+| K27 | Sitesiz işletmede panelden kasaya yazım (F kolu) çok işletmeli panelle birlikte tasarlanır; bu işin adımlarına girmez | Panel bugün tek işletmeli; önce işletme ayrımı | O tasarımda öne alınabilir |
+
+## 16. Sitesi olmayan işletme (yeni müşteriler)
+
+Sahibin notu (29 Kasım 2026): "Şu anda Tuzla Marina ve Tuzla Köşk sitelerle eşitlensin; diğer yeni satacaklarımız sadece
+Asil yönetim paneli, uzaktan yönetim paneli (lafpos.laffogato.net) ve kasa olacak; e-ticaret sitesi, uygulama yok. Şu an
+aktif iki şube bizim olduğundan onların olması önemli; yenilerinde otomatik kapatırsın ve açmazsın asla."
+
+§1–§15 sitesi olan işletmeyi (L'Affogato'nun iki şubesi) anlatır. Sitesi olmayan işletmede "tek kaynak site" (K1) yoktur;
+bu bölüm o kolu ekler. Site bağı yalnız `tuzla` ve `marina` şubelerinindir (K25).
+
+### 16.1 Bugünkü durum (kod, 29 Kasım)
+
+- **Kasa:** site bağı kasa bilgisayarının ayar dosyasındaki `LAFFOGATO_URL`'dir (`server/sync/laffogato-link.ts` ›
+  `siteLinked`); yoksa siteye hiçbir istek gitmez (kasa `AGENTS.md` kural 6) ve her ürün yalnız kasa ürünüdür. Arayüzde
+  açma anahtarı yoktur.
+- **Kurulum bağı dağıtıyor:** panel, kurulum koduyla kurulan **her** kasaya site adresini ve sitenin kasa anahtarını
+  verir (`src/lib/asilpos/kurulum.ts` › `kurulumBaglantilari`: panelin ortamında site çifti tanımlıysa; çağıranlar
+  `src/server/asilpos/kurulum.ts` ve `src/server/asilpos/acilis.ts`). Tuzla kasası bağını böyle aldı. Aynı yol yeni bir
+  işletmenin kasasına da L'Affogato'nun site adresini verirdi: imzalı uçlar 403 döner (sitenin kasa şubeleri ayarı yalnız
+  iki şube) ama herkese açık menü anahtarsız okunur ve kasa L'Affogato'nun menüsünü kendi ürünleri gibi açar.
+  **Kapatılmalı (S1).**
+- **Süren dağıtım** (kasa `server/sync/baglanti-dagitim.ts`, 10 dakikada bir) yalnız kasada zaten tanımlı bağı günceller,
+  kapalı bağı açmaz. Yani tek giriş kapısı kurulum kodudur.
+- **Panel tek işletmelidir:** `siteUrl()` adres boşken de laffogato.net'e düşer; Site menüsü, şube fiyatı ve siteye yazım
+  yolları işletme ayrımı yapmaz. Çok işletmeli panel ayrı tasarımdır.
+
+### 16.2 Hedef
+
+| Yüzey | Sitesi olan şube (Tuzla, Marina) | Sitesi olmayan işletme |
+| --- | --- | --- |
+| Menünün kaynağı | Site (K1) | Kasa (K26): her ürün kasa ürünü |
+| Kasa | §3'teki gibi | Site ekranları ve bağlantıları hiç görünmez (Siteyle eşitle, "Sitede ürün ekle", site kartı, online sipariş, Tuzla notu). Ürün ekle, düzenle, kaldır, fiyat kasada |
+| Uzaktan | Site ürününde panel yolu (A4, D2), kasa ürününde komut (A1) | Yalnız komut yolu: `urun.ekle`, `urun.duzenle`, `urun.kaldir`, `urun.satis`, `urun.gorunum` (A1 ile tamam). Panel bağlantısı ve D2 ekranı çıkmaz |
+| Asil yönetim paneli | §3'teki gibi | "Sitede de satılsın", Site menüsü, şube fiyatı ve menüden kaldır yok. Ürün ve fiyat panelin kendi verisidir (reçete, maliyet); kasayla adla eşleşir. Panelden kasaya yazım F kolunda |
+| Yansıma | §5 | Kasada hemen; Uzaktan komutu en geç 5 dk (komuttan sonra 10 dk boyunca dakikada bir) |
+
+**F kolu (panelden kasaya, sitesiz):** sahibin üçüncü isteği ("panelden ürün, fiyat ekle çıkar; kasada anlık ya da yenile
+ile") sitesi olmayan işletmede site üzerinden karşılanamaz. Yol: panel → Uzaktan bulutu → kasa, var olan komutlarla
+(`urun.ekle`, `urun.duzenle`, `urun.kaldir`); D1'in ayrı anahtarı ters yönde de kullanılır, kasa komutu kendi yönetim
+ucuyla uygular ve sonucu Geçmiş'e yazar. Kasanın site anahtarıyla ilgisi yoktur, K2 bozulmaz. Çok işletmeli panelle
+birlikte tasarlanır (K27); o güne dek sitesiz işletme menüsünü kasada ve Uzaktan'da yönetir (bugün eksiksiz).
+
+### 16.3 Adımlara etkisi
+
+- **S1 (panel, S; öne alınır):** şubenin site bağı şube başına ve varsayılan kapalı. `kurulumBaglantilari` site çiftini
+  yalnız bağı açık şubeye verir; açık olanlar göçle `tuzla` ve `marina`. Arayüzde anahtarı yoktur: yeni şube ve yeni
+  işletme kapalı doğar, açmak ancak bilerek yazılmış bir göçle olur. Panelin `GET /api/panel/pos/baglanti` yanıtı da
+  bağı kapalı şubeye site çiftini göndermez. Testler: bağı kapalı şubenin kurulum yanıtında, açılış yanıtında ve
+  bağlantı yanıtında site çifti yok; iki şubede var; şube ekranında bağı açan bir alan yok.
+- **A1:** sitesiz işletmenin Uzaktan'daki bütün menü yönetimidir (kasa #208).
+- **A2, A3 (ad):** etkilenmez.
+- **A4, B2, C2, C3, D2, E1:** siteye bağlı her yeni ekran ve bağlantı "site bağlı mı"ya bakar (kasada `siteLinked`,
+  Uzaktan'da kasanın özeti, panelde şubenin site bağı). Kabul ölçütü: e2e'de site bağı yokken ekranda site, uygulama ve
+  web sözü, panel bağlantısı geçmez.
+
+### 16.4 Sitesi olmayan işletmede sahibin üç isteği
+
+1. **Uzaktan'dan ekle, çıkar, fiyat:** A1 komutlarıyla, kasaya en geç 5 dakikada. Site, uygulama ve web yoktur.
+2. **Ad:** aynı ("Asil yönetim paneli").
+3. **Panelden ekle, çıkar, fiyat:** F kolu, çok işletmeli panelle. O güne dek kasada ve Uzaktan'da.

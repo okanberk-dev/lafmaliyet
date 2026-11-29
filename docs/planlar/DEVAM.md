@@ -274,13 +274,17 @@ girdikten sonra).
 - Belge: [menu-yonetimi.md](menu-yonetimi.md). Yalnız belge; kod değişmedi. Sahibin 28 Kasım gece üç isteği: Uzaktan'dan
   ürün ekle / çıkar / fiyat, "lafmaliyet" yerine "Asil yönetim paneli", panelden ürün ve fiyat ekle / çıkar, kasada
   anlık ya da Yenile ile.
-- Kararlar belgenin §15'inde (K1–K24). En önemlileri: tek kaynak site; kasanın site anahtarı fiyat yazamaz kuralı kalır;
+- Kararlar belgenin §15'inde (K1–K27). En önemlileri: tek kaynak site; kasanın site anahtarı fiyat yazamaz kuralı kalır;
   Uzaktan site ürününde paneli kullanır (önce derin bağlantı, sonra ayrı anahtarlı yeni panel ucu); kaldırmak "menüden
   kaldır"dır (sitede yeni durum), silme değil; kasa herkese açık menüyü şubesiyle ve işarete bağlı adresle okur (yeni
   ürün 15 dk beklemez; kural 6'ya istisna gerekmez).
 - Uygulama 12 PR (belgenin §12'si): A1 kasa ürünü Uzaktan'dan düzenle / kaldır (S, ilk), A2 kasada ad değişikliği,
   A3 panelin adı ve derin bağlantı, A4 kasa yansıması ve bağlantılar, B1–B2 panelden ürün ekleme (site ucu), C1–C3
-  menüden kaldır, D1–D2 Uzaktan'da yerinde düzenleme, E1 sitedeki ad. Tasarım ana oturumda okunduktan sonra başlanır.
+  menüden kaldır, D1–D2 Uzaktan'da yerinde düzenleme, E1 sitedeki ad. A1 kasada yapıldı (kasa #208).
+- Sitesi olmayan işletme (yeni müşteriler; sahibin 29 Kasım notu, belgenin §16'sı): site bağı yalnız `tuzla` ve
+  `marina`'da; başka her kurulumda kapalı doğar. Panelin ön adımı **S1**: `kurulumBaglantilari` site çiftini yalnız bağı
+  açık şubeye verir (bugün her kasaya veriyor), bağlantı yanıtı da; arayüzde anahtarı yok. Sitesiz işletmede menünün
+  kaynağı kasa, Uzaktan komutla yönetir; panelden kasaya yazım çok işletmeli panelle.
 
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
