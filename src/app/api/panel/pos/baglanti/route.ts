@@ -2,10 +2,12 @@ import { after, connection, type NextRequest } from "next/server";
 
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { baglantiRaporu, dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
+import { pdurumCoz, pdurumYaz, psurumCoz } from "@/lib/asilpos/paket-servis";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { siteBagli } from "@/lib/branch-features";
 import { noteBaglantiRaporu } from "@/server/asilpos/anahtar-uyumu";
 import { posRequestCaller } from "@/server/asilpos/ingest";
+import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
 
@@ -23,7 +25,16 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * yazılır (güncel: anahtar sınamasının sürümü, Uzaktan ve site birlikte; site bağı olmayan kasa kendi özetini uyguladıysa
  * güncel değerleri uygulamış sayılır); bu değerler
  * son bir saatte sınanmadıysa (kasanın raporu değişmese de) Uzaktan ve site panelin anahtarıyla sınanır
- * (src/server/asilpos/anahtar-uyumu.ts noteBaglantiRaporu): reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur
+ * (src/server/asilpos/anahtar-uyumu.ts noteBaglantiRaporu): reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur.
+ *
+ * Paket servis bağlantıları (docs/ASILPOS.md › Paket servis bağlantıları): şubenin panelde kayıtlı Trendyol ve
+ * Yemeksepeti değerleri `platform: { sube, surum, anahtarlar, otomatik }` olarak eklenir; yalnız imzadaki kasa anahtarının
+ * şubesinin (sorgudaki `sube` değil). `otomatik` şubenin "Anahtar gelince platformu kendiliğinden aç" işaretidir (varsayılan
+ * açık; özete girmez). Şubede hiç değer yoksa `platform` gitmez (kasa AsilPOS Uzaktan'dan çekmeyi sürdürür). Eski kasa
+ * bilinmeyen alanı okumaz. Kasanın raporu sorguda gelir: `psurum` (uyguladığı `platform.surum`) ve `pdurum`
+ * (`<platform>:<mod>:<sonuc>` öğeleri; yalnız sabit kodlar). Katı desenle çözülür (src/lib/asilpos/paket-servis.ts), bozuk
+ * ya da bilinmeyen öğe yok sayılır, istek yine 200 döner; rapor yanıttan sonra (`after`) şubenin satırına yazılır. Eski
+ * kasa bu alanları göndermez (rapor yazılmaz). Değerler ve özetleri günlüğe yazılmaz: yalnız "güncel / eski" ve sabit kodlar
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -46,8 +57,15 @@ export async function GET(request: NextRequest) {
   const out = dagitilanBaglantilar(process.env, { site });
   const sube = (url.searchParams.get("sube") ?? "?").slice(0, 24);
   const uygulanan = (url.searchParams.get("uygulanan") ?? "").slice(0, 16);
-  console.info(`[asilpos baglanti] anahtar=${branchId} sube=${sube} site=${site ? "1" : "0"} uygulanan=${uygulanan || "-"} guncel=${out.surum || "-"}`);
+  const dagitim = await paketServisDagitimi(db, branchId);
+  // Kasanın paket servis raporu: yalnız sabit kodlar; günlüğe özet değil, güncel mi eski mi yazılır
+  const kasaRaporu = { psurum: psurumCoz(url.searchParams.get("psurum")), durum: pdurumCoz(url.searchParams.get("pdurum")) };
+  const psurum = kasaRaporu.psurum === null ? "-" : kasaRaporu.psurum === dagitim?.surum ? "guncel" : "eski";
+  console.info(
+    `[asilpos baglanti] anahtar=${branchId} sube=${sube} site=${site ? "1" : "0"} uygulanan=${uygulanan || "-"} guncel=${out.surum || "-"} psurum=${psurum} pdurum=${pdurumYaz(kasaRaporu.durum) || "-"}`,
+  );
   const rapor = baglantiRaporu({ uygulanan, sube: out.surum, guncel: site ? out.surum : dagitilanBaglantilar(process.env).surum });
   if (rapor.guncel) after(() => noteBaglantiRaporu(db, branchId, rapor));
-  return Response.json({ ok: true, ...out }, { headers: NO_STORE });
+  if (paketServisRaporuVar(kasaRaporu)) after(() => notePaketServisRaporu(db, branchId, kasaRaporu));
+  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}) }, { headers: NO_STORE });
 }

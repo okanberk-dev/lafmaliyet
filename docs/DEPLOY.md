@@ -102,7 +102,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 
 | Değişken | Değer |
 |----------|-------|
-| `AUTH_SECRET` | En az 32 karakterlik rastgele değer: `openssl rand -base64 48` |
+| `AUTH_SECRET` | En az 32 karakterlik rastgele değer: `openssl rand -base64 48`. Sonradan değişirse veritabanındaki şifreli değerler açılamaz ve yeniden girilir (şubelerin paket servis bilgileri dahil: [ASILPOS.md](ASILPOS.md) › Paket servis bağlantıları); taşımada aynı değer kullanılır |
 | `ADMIN_EMAIL` | İlk yönetici hesabının e-postası |
 | `ADMIN_PASSWORD` | İlk yönetici parolası (en az 8 karakter; ilk girişten sonra **Hesabım** sayfasından değiştirin) |
 | `ADMIN_NAME` | Görünecek ad (ör. Okan) |

@@ -28,6 +28,7 @@ import { branchSettingView } from "@/server/branch-settings-view";
 import { listBranches } from "@/server/branches";
 import { cashSettingsCardData } from "@/server/cash/settings-card";
 import { posKeyState } from "@/server/asilpos/branch";
+import { paketServisGorunumu } from "@/server/asilpos/paket-servis";
 import { getDb, schema as dbs } from "@/server/db";
 import { loadPosTillIds } from "@/server/pos/tills";
 import { isEmailConfigured } from "@/server/notify/resend";
@@ -38,6 +39,7 @@ import { ChannelSettingsCard } from "../../komisyonlar/channel-settings";
 import { BlindCountCard } from "./blind-count-card";
 import { CalendarCard } from "./calendar-card";
 import { BranchFeaturesCard } from "./features-card";
+import { PaketServisCard } from "./paket-servis-card";
 import { ParasutLinkCard } from "./parasut-card";
 import { ModposBranchCard } from "./pos-card";
 import { ShiftPresetsCard } from "./shift-presets-card";
@@ -107,7 +109,10 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   const asilposHere = tillHere || Boolean(installed);
   // ModPOS kartı yalnız kasası ModPOS olan şubede (tek kural: src/lib/modpos/kapsam.ts)
   const modposHere = hasModpos(branch);
-  const [cash, parasut, commission, calendar, device, modpos, asilpos, secret, blindCount, shiftPresets] = await Promise.all([
+  // Paket servis bağlantıları (Trendyol, Yemeksepeti) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
+  // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
+  const paketServisHere = tillHere && branch.posSource === "asilpos";
+  const [cash, parasut, commission, calendar, device, modpos, asilpos, secret, blindCount, shiftPresets, paketServis] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
     branchSettingView(COMMISSION_GROUP, branch.id),
@@ -119,6 +124,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     asilposHere ? posKeyState(branch.id) : Promise.resolve(null),
     branchSettingView(BLIND_COUNT_GROUP, branch.id),
     branchSettingView(SHIFT_PRESET_GROUP, branch.id),
+    paketServisHere ? paketServisGorunumu(branch.id) : Promise.resolve(null),
   ]);
   // Tek şubelik özelliğin (karaoke) öbür şubedeki sahibi: kartta anahtar kapalı, "Marina şubesinde açık"
   const heldBy: Partial<Record<BranchFeature, string>> = {};
@@ -163,6 +169,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         ) : (asilpos.secrets.secret ?? "none") !== "none" ? (
           <AsilposOldSecretCard branchId={branch.id} konsolUrl={konsolUrl} />
         ) : null}
+        {paketServis ? <PaketServisCard view={paketServis} /> : null}
         {/* Kasası ModPOS olmayan şubede de, başka şube bu şubenin ay yedeğini kullanıyorsa ("X ile aynı"; oradaki "X şubesinde
             düzenle" buraya gelir) */}
         {modposHere || modpos.link?.sharedWith.length ? (

@@ -21,6 +21,7 @@ import {
 import type { AdoptPrev, LinkPrev } from "../../lib/cari/account";
 import { DEFAULT_BRANCH_ID, type BranchKind, type BranchPosSource } from "../../lib/branches";
 import { ESKI_KASA_KAYNAGI, KASA_YAZARI, OTOMATIK_YAZAR } from "../../lib/asilpos/eski-adlar";
+import type { PaketServisDurumlari } from "../../lib/asilpos/paket-servis";
 import type { CashRevisionData } from "../../lib/cash-report";
 import type { ChecklistAnswerVersion, ChecklistItemSnap } from "../../lib/checklists";
 import type { InvoiceReading } from "../../lib/invoice-reading";
@@ -287,6 +288,49 @@ export const asilposInstalls = pgTable(
   },
   (t) => [index("asilpos_installs_branch_idx").on(t.branchId, t.createdAt)],
 );
+
+/**
+ * Paket servis bağlantıları (docs/ASILPOS.md › Şube kurulumu › Paket servis bağlantıları): şube × platform × alan başına
+ * şifreli değer (secret-box, amaç "paket-servis"; anahtar AUTH_SECRET'tan). Kasa bağlantı sorusunun yanıtında yalnız
+ * kendi şubesininkileri alır. Değer hiçbir yanıtta, günlükte ve işlem geçmişinde geçmez; ekranda yalnız "kayıtlı",
+ * kim ve ne zaman. Yedeğe girmez (başka AUTH_SECRET'la açılmaz; src/lib/backup/format.ts)
+ */
+export const posPlatformKeys = pgTable(
+  "pos_platform_keys",
+  {
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    /** "trendyol", "yemeksepeti" (src/lib/asilpos/paket-servis.ts) */
+    platform: text("platform").notNull(),
+    /** Kasadaki ayar adı ("TRENDYOL_API_KEY") */
+    field: text("field").notNull(),
+    /** Mühürlü değer */
+    sealed: text("sealed").notNull(),
+    updatedBy: text("updated_by"),
+    updatedById: integer("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.branchId, t.platform, t.field] })],
+);
+
+/**
+ * Paket servis bağlantılarının şube başına durumu (docs/ASILPOS.md › Paket servis bağlantıları): "Anahtar gelince
+ * platformu kendiliğinden aç" işareti (kasaya `platform.otomatik` olarak gider; satır yokken de açık) ve kasanın son
+ * raporu (bağlantı sorusundaki `psurum` ve `pdurum`; yalnız sabit kodlar, değer taşımaz). Satır ilk değişiklikte ya da
+ * ilk raporda açılır. Rapor geçicidir, yedeğe girmez (src/lib/backup/format.ts); işaret girer
+ */
+export const posPlatformState = pgTable("pos_platform_state", {
+  branchId: text("branch_id")
+    .primaryKey()
+    .references(() => branches.id, { onDelete: "cascade" }),
+  autoEnable: boolean("auto_enable").notNull().default(true),
+  /** Kasanın uyguladığını söylediği `platform.surum` (16 onaltılık); söylemediyse null */
+  reportedSurum: text("reported_surum"),
+  /** Çözülmüş `pdurum`: platform → kasadaki mod ve sınamanın sonucu */
+  reportedStatus: jsonb("reported_status").$type<PaketServisDurumlari>(),
+  reportedAt: timestamp("reported_at", { withTimezone: true }),
+});
 
 // ---------------------------------------------------------------- Hammaddeler
 export const ingredients = pgTable("ingredients", {

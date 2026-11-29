@@ -11,6 +11,19 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **Paket servis bağlantıları panelden, girilince platform kendiliğinden açılır** (PS1'in panel payı; panel #209, 29 Kasım;
+  [docs/ASILPOS.md › Paket servis bağlantıları](docs/ASILPOS.md)): sahibin sözleri "API key, client secret vs. ladmin
+  üzerinden yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez aktifleştir". Şube ayarları › Paket
+  servis bağlantıları (yalnız yönetici, yalnız AsilPOS kasalı şube): Trendyol Go Yemek ve Yemeksepeti alanları kasadaki
+  adlarla, şifreli (`pos_platform_keys`), değer geri gösterilmez. Kasa bağlantı sorusunun yanıtında yalnız kendi
+  şubesininkini alır (`platform: { sube, surum, anahtarlar, otomatik }`). Kartta "Anahtar gelince platformu kendiliğinden
+  aç" anahtarı (şube başına, varsayılan açık) ve platform başına kasanın son raporu ("Kasa aldı · bağlantı kuruldu,
+  platform açık (15:42)"); kasa raporu aynı sorunun sorgusunda verir (`psurum`, `pdurum`; `pos_platform_state`). Göç
+  `0103_paket_servis_anahtarlari` (iki tablo). **Kasa payı ayrı PR** (AsilPOS deposu, dal `platform-anahtari-panelden`):
+  kasa programı güncellenene dek kasa bu bölümü okumaz, bilgileri Uzaktan'dan çekmeyi sürdürür ve kart "Kasa henüz
+  almadı" der. **Dikkat:** değerler `AUTH_SECRET`'tan türeyen anahtarla şifreli; `AUTH_SECRET` değişirse yeniden girilir
+  (L8'de aynı değerle taşınır). Getir ve Migros sonra (PS2; kasada bulut listesi ve sürücü yok).
+
 - **Kasa menüyü panelden alır: tasarım belgesi** (bu PR, 29 Kasım; sahibin 29 Kasım kararı, plan
   [docs/planlar/sube-urunleri.md](docs/planlar/sube-urunleri.md) §8 adım 1; belge
   [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md)): panele satış kalemi (M ve L tek ürün),

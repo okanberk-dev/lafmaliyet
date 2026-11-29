@@ -331,6 +331,29 @@ girdikten sonra).
 - İlk açılış: `src/server/site-menu/sync.ts` › `syncSiteMenuForPage` (bayrak yokken bekler) iki sayfada `after` yerine.
 - Göç yok. Sonra: Site menüsü sayfası (`/panel/urunler/site`) hâlâ `after` ile eşitler (bayrağa bakmaz).
 
+## 29 Kasım: paket servis bağlantıları panelden, girilince kendiliğinden açılır (PS1; dal paket-servis-baglantilari, panel #209)
+
+- Sahibin sözleri: "Yemeksepeti, Uber ve Migros gibi API key, client secret vs. yazabileceklerimizi ladmin üzerinden
+  yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez aktifleştir" ("Uber" = Trendyol Go Yemek).
+  Ayrıntı ve sözleşme [ASILPOS.md › Paket servis bağlantıları](../ASILPOS.md).
+- Panel (bu PR): `pos_platform_keys` (şifreli değerler; `secret-box` amaç `paket-servis`) ve `pos_platform_state` (şubenin
+  "kendiliğinden aç" işareti, kasanın son raporu), tek göç `0103_paket_servis_anahtarlari`. Şube ayarları kartı: alanlar,
+  "Anahtar gelince platformu kendiliğinden aç" anahtarı (varsayılan açık), platform başına kasanın raporu.
+  `GET /api/panel/pos/baglanti` yanıtına `platform: { sube, surum, anahtarlar, otomatik }` (yalnız imzadaki kasanın şubesi;
+  değer yoksa alan yok); sorgudaki `psurum` ve `pdurum` katı desenle çözülür, yanıttan sonra şubenin satırına yazılır.
+  Testler `tests/paket-servis.test.ts`, `tests/paket-servis-db.test.ts`.
+- Kasa (ayrı PR, AsilPOS deposunun dalı `platform-anahtari-panelden`): panelin değeri platform başına Uzaktan'dan önce,
+  hemen uygulanır; bağlantı sınanır, geçerse ve `otomatik` açıksa kapalı platform açılır; sonuç `pdurum` ile panele gider;
+  "Panelden şimdi al" düğmesi. Sözleşme iki PR'da aynı adlarla.
+- Sıra: önce bu PR, sonra kasa PR'ı birleşir; kasa programı güncellenir; sahip Tuzla'nın Trendyol Go Yemek bilgilerini
+  Şube ayarları'ndan girer; kasa en geç 10 dakikada alır, sınar ve platformu açar; kartta "Kasa aldı · bağlantı kuruldu,
+  platform açık" görülür. Vercel'deki `TRENDYOL_<ŞUBE>_*` değişkenleri kasanın ekranında "Kaynak: Asil yönetim paneli"
+  görüldükten sonra silinebilir.
+- Dikkat (L8): değerler `AUTH_SECRET`'tan türeyen anahtarla şifreli. `AUTH_SECRET` değişirse okunamaz, kasaya gitmez
+  (kasa "panelden silindi" sayar) ve yeniden girilir; taşımada `AUTH_SECRET` aynı değerle taşınır.
+- Sonra: PS2 Getir (kasada `CLOUD_KEY_GROUPS`'a girmesi ve sürücünün `platformVars`'tan okuması), Migros (sürücü yok);
+  PS1'in telefon kolu (Uzaktan'dan girme). Yetkiyi asıl yöneticiye sınırlamak ayrı karar.
+
 ## 29 Kasım: kasa menüyü panelden alır, tasarım (dal kasa-menu-panelden-tasarim)
 
 - Belge: [kasa-menu-panelden.md](kasa-menu-panelden.md). Yalnız belge; kod değişmedi. Sahibin kararı (29 Kasım 14:00,
