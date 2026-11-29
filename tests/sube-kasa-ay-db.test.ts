@@ -140,15 +140,15 @@ describe("iki şubeli ay: veritabanında", { skip: !SERVER_URL && "SUBE_TEST_DAT
     assert.equal(dashboard(all, "2026-10").dailyAvg, 26_000);
   });
 
-  test("süren ayın ay sonu öngörüsü farklı günle: 12 günde 312.000 → ay sonu 780.000 (HM-01)", async () => {
+  // Süren ayın ay sonu tahmini şube şube kesim ve açık günle: tests/ay-sonu-motor.test.ts, tests/ay-sonu-db.test.ts
+  test("süren ayın günlük ortalaması farklı günle: 12 günde 312.000 → günde 26.000 (HM-01)", async () => {
     await reports("tuzla", span("2026-09-01", "2026-09-12"));
     await reports("marina", span("2026-09-01", "2026-09-12"));
     const all = await model(ALL_BRANCHES);
     const d = dashboard(all, "2026-09", { currentMonth: "2026-09" });
     assert.equal(all.monthInfo.get("2026-09")!.openDays, 12);
+    assert.equal(d.monthState, "running");
     assert.equal(d.dailyAvg, 26_000);
-    assert.equal(d.forecast?.daysElapsed, 12);
-    assert.equal(d.forecast?.projectedRevenue, (312_000 / 12) * 30);
   });
 
   test("bir şubenin elle yazdığı ay bilgisi öteki şubenin kasa cirosunu ezmez (HM-02); ay yazımı seçili şubeye", async () => {

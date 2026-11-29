@@ -1,6 +1,6 @@
 # Yapılacaklar (ladmin)
 
-Son güncelleme: 28 Kasım 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
+Son güncelleme: 29 Kasım 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
 - **[Ladmin]**: yalnız panelde değişiklik.
@@ -9,7 +9,18 @@ Etiketler:
 
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
-## Bitenler (25–28 Kasım 2026)
+## Bitenler (25–29 Kasım 2026)
+
+- **Ay sonu tahmini: kart** (bu PR, 29 Kasım; L3 adım 2, PR-2,
+  [docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16 madde 2; kullanıcı belgesi
+  [docs/AY-SONU-TAHMINI.md](docs/AY-SONU-TAHMINI.md)): Genel bakış'ta KPI satırının altında ve Gelir-gider'de (seçili yıl
+  süren ayı içeriyorsa) yıl kartlarının altında "{Ay} ay sonu tahmini" kartı: Bugüne kadar (Gelir-gider'in bu ayki sütunu;
+  "Net" aynı ayın KÂR / ZARAR hücresi, testli), Böyle giderse ay sonu (temkinli / orta / iyimser, dökümüyle), Zarar
+  etmemek için (bu ayın başabaşı, kalan N günde günde en az), tahmin edilen kalemler, gün gün tahmin, uyarılar. Online
+  kanalda yok; müdür ve personel görmez; muhasebeci Gelir-gider'de kişisiz ve açamadığı ekrana bağlantısız görür. Genel
+  bakış'ın eski tahmini (`dashboard().forecast`, "{Ay} gidişatı" kartı, eski döküm) kalktı; "Ay sonu tahmini kâr/zarar"
+  KPI'ı kartın orta tahmini. Excel'in Özet'i ve Claude'un `ay_ozeti` › `tahmin`'i aynı hesaptan. Standart ayın başabaşının
+  adı her yerde "Olağan bir ayda günlük başabaş". Hedef kâr (PR-3) ve uyarılar (PR-4) sırada. Göç yok.
 
 - **Ay sonu tahmini: hesap motoru ve testleri** (bu PR, 28 Kasım; L3 adım 2, PR-1,
   [docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16 madde 1): Gelir-gider motoruna ayın ay sonu

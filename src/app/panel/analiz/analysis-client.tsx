@@ -40,6 +40,7 @@ import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import type { BreakdownRow } from "@/lib/breakdown";
 import { parseNumberTR } from "@/lib/calc/expr";
+import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import { applyScenario, type MenuClass, type ScenarioBase } from "@/lib/calc/insights";
 import { num, pct, tl } from "@/lib/format";
 import type { MonthKasa } from "@/lib/asilpos/kasa";
@@ -1021,11 +1022,11 @@ export function ScenarioSimulator({
           <Reveal index={1}>
             <StatBreakdown
               className="h-full"
-              title="Başabaş günlük ciro"
+              title={BREAK_EVEN_STANDARD_LABEL}
               description={`Genel bakış'taki başabaşla aynı: (standart aylık sabit gider + her ay girilen harcamalar${b.onlineCover ? " − laffogato.net online brüt kârı" : ""}) ÷ brüt kâr oranı ÷ ${num(acikGun)} açık gün. Ciro KDV dahil; indirimler bu hesaba girmez.${scope}`}
               groups={breakEvenGroups({ ...sides, acikGun, breakEvenItems })}
               total={s.breakEvenDaily ?? 0}
-              totalLabel="Başabaş günlük ciro"
+              totalLabel={BREAK_EVEN_STANDARD_LABEL}
               totalDisplay={tl(s.breakEvenDaily)}
               order="given"
               shares={false}
@@ -1033,8 +1034,8 @@ export function ScenarioSimulator({
               <Stat
                 className="h-full"
                 icon={<Scale />}
-                label="Başabaş günlük ciro"
-                info={`Sabit giderleri karşılamak için gereken günlük ciro, ${acikGun} açık güne göre.`}
+                label={BREAK_EVEN_STANDARD_LABEL}
+                info={`Sabit giderleri karşılamak için gereken günlük ciro, ${acikGun} açık güne göre. ${BREAK_EVEN_STANDARD_NOTE}`}
                 value={<CountUp value={s.breakEvenDaily} />}
                 badge={dirty && s.breakEvenDaily !== null && b.breakEvenDaily !== null ? <DiffPill diff={s.breakEvenDaily - b.breakEvenDaily} lowerIsBetter /> : null}
                 sub={`Şu an ${tl(b.breakEvenDaily)}`}

@@ -41,8 +41,9 @@ Onay ekranında "Bu isteği siz başlatmadıysanız Reddet'e dokunun" uyarısı 
 
 ## 2. Claude ne görür, ne görmez
 
-**Görür** (ekranlardaki gibi): ayın cirosu, giderleri ve kârı, reçeteye göre brüt ve net kâr, ay sonu tahmini,
-başabaş; ürünlerin maliyeti, kârı, satış adedi, menü sınıfı; hammadde zamlarının aylık etkisi ve önerilen fiyatlar;
+**Görür** (ekranlardaki gibi): ayın cirosu, giderleri ve kârı, reçeteye göre brüt ve net kâr, süren ayın ay sonu
+tahmini (Ay sonu tahmini kartıyla aynı hesap: temkinli / orta / iyimser kâr, bu ayın başabaşı, kalan günlerde günde en
+az; [AY-SONU-TAHMINI.md](AY-SONU-TAHMINI.md)), olağan bir ayda günlük başabaş; ürünlerin maliyeti, kârı, satış adedi, menü sınıfı; hammadde zamlarının aylık etkisi ve önerilen fiyatlar;
 tedarikçilerin fatura toplamları, ödendi / kalan borç, vadeler, fatura numaraları; ödenmemiş ve yaklaşan ödemeler,
 hatırlatıcıların başlıkları ve tutarları, 6 haftalık nakit planının haftalık toplamları; gün sonu kasa raporlarının
 tutarları ve kasa farkları; ürün, hammadde ve tedarikçi adları.
@@ -59,7 +60,7 @@ Bu sürümde karaoke, zayi / ikram ve hammadde fiyat geçmişi araçları **yok*
 
 | Araç (Tool permissions'taki adı) | Ne verir | Örnek soru | Panelde |
 |---|---|---|---|
-| `ay_ozeti` (Ay özeti: ciro, gider, kâr) | Bir ayın gelir-gideri ve kârı, reçeteye göre kâr, süren ayın ay sonu tahmini, başabaş; `yil` ile yılın ayları | "Ekim nasıl gidiyor?", "Bu yıl hangi ay zarar ettik?" | Genel bakış, Gelir-gider |
+| `ay_ozeti` (Ay özeti: ciro, gider, kâr) | Bir ayın gelir-gideri ve kârı, reçeteye göre kâr, süren ayın ay sonu tahmini (`tahmin`: durum, temkinli / orta / iyimser kâr, başabaş KDV dahil, günde en az, dayanak gün sayısı; kartla aynı hesap), olağan bir ayda günlük başabaş (`basaBas`); `yil` ile yılın ayları | "Ekim nasıl gidiyor?", "Bu yıl hangi ay zarar ettik?" | Genel bakış, Gelir-gider |
 | `urun_karliligi` (Ürün kârlılığı ve menü sınıfı) | Birim maliyet, kâr, marj, adet, toplam kâr, Yıldız / Beygir / Bilmece / Zayıf; sıralama `zarar` en az kâr bırakanlar | "En az kazandıran 5 ürün?", "Latte M'nin maliyeti ne?" | Ürünler, Analiz |
 | `zam_etkisi` (Hammadde zamlarının etkisi) | Bir tarihten bu yana artan hammaddeler, ayda kaç lira kâr götürdükleri, etkilenen ürünler ve önerilen fiyat | "Ekimde en çok kâr kaybettiren 5 ürün?", "Süt zammı ayda ne kadara patlıyor?" | Ürünler › Hammadde zamları |
 | `tedarikci_ozeti` (Tedarikçi: faturalar ve ödemeler) | Dönemin faturaları, ödendi işaretli tutar, kalan borç, geciken, vadesi yaklaşan; ya da bütün tedarikçiler (fatura ya da borç sırasıyla) | "Bu yıl Kaldi'ye ne ödedik?", "En çok kime borcumuz var?" | Tedarikçiler |

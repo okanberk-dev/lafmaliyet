@@ -210,6 +210,12 @@ export function Progress({
   );
 }
 
+/**
+ * Başabaşa göre ilerlemenin rengi: ≥ %100 yeşil, %85 üstü turuncu, altı kırmızı (Genel bakış'ın başabaş KPI'ı ve Ay sonu
+ * tahmini kartı aynı kuralla)
+ */
+export const progressTone = (p: number): "green" | "amber" | "red" => (p >= 1 ? "green" : p > 0.85 ? "amber" : "red");
+
 /** Negatif değerleri kırmızı gösteren tutar */
 export function Signed({ value, children, className }: { value: number | null | undefined; children: ReactNode; className?: string }) {
   return <span className={cn("tabular", className, value !== null && value !== undefined && value < 0 && "text-bad")}>{children}</span>;

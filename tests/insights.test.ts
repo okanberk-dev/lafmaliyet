@@ -16,7 +16,6 @@ import {
   dashboard,
   defaultMonthOf,
   fixedCostsForMonth,
-  forecastMonthOf,
   isPartiallyPaid,
   latestSalesMonth,
   nameList,
@@ -181,32 +180,25 @@ test("Açık gün sayısı girilmemiş ayda standart sabit gider kullanılır", 
   close(t.netProfit, golden.panel.netProfit, "Excel B13");
 });
 
-// ---------------------------------------------------------------- Ay sonu tahmini
+// ---------------------------------------------------------------- Ayın durumu (süren, biten)
+// Süren ayın ay sonu tahmini Genel bakış'ın dashboard()'ında değil: tests/ay-sonu.test.ts, tests/ay-sonu-motor.test.ts
 
-test("Ay sonu tahmini yalnızca devam eden ay için", () => {
+test("Ayın durumu bugüne göre: süren ay, biten ay, Türkiye saati", () => {
   const today = "2026-10-20";
-  const jul = dashboard(model, "2026-07", { today });
-  assert.equal(jul.monthState, "closed");
-  assert.equal(jul.forecast, null, "Temmuz bitti (23 açık gün olsa da)");
-  const oct = dashboard(model, "2026-10", { today });
-  assert.equal(oct.monthState, "running");
-  assert.ok(oct.forecast);
-  const sep = model.monthSales("2026-09");
-  close(oct.forecast!.projectedProfit, (293909 / 16) * 31 * (sep.grossProfit / sep.revenue) - golden.fixedTotal, "Excel B19");
-  assert.equal(dashboard(model, "2026-10", { today: "2026-11-02" }).forecast, null, "Kasım'da Ekim tamamlanmış sayılır");
-  assert.equal(dashboard(model, "2026-10", { today: new Date("2026-10-31T21:30:00Z") }).forecast, null, "Türkiye saatiyle 1 Kasım");
+  assert.equal(dashboard(model, "2026-07", { today }).monthState, "closed");
+  assert.equal(dashboard(model, "2026-10", { today }).monthState, "running");
+  assert.equal(dashboard(model, "2026-10", { today: "2026-11-02" }).monthState, "closed", "Kasım'da Ekim tamamlanmış sayılır");
+  assert.equal(dashboard(model, "2026-10", { today: new Date("2026-10-31T21:30:00Z") }).monthState, "closed", "Türkiye saatiyle 1 Kasım");
   assert.equal(runningMonth(new Date("2026-10-31T20:30:00Z")), "2026-10");
-  assert.equal(forecastMonthOf(model, { today }), "2026-10");
-  assert.equal(forecastMonthOf(model, { today: "2026-07-15" }), "2026-07", "Temmuz sürerken Temmuz tahmin edilir");
+  assert.equal(dashboard(model, "2026-07", { today: "2026-07-15" }).monthState, "running", "Temmuz sürerken Temmuz süren ay");
 });
 
 test("Tarih verilmezse veri kümesinin ayı, o da yoksa en son veri ayı devam eden ay sayılır", () => {
   assert.equal(resolveCurrentMonth(model), "2026-10");
-  assert.equal(dashboard(model, "2026-07").forecast, null);
-  assert.ok(dashboard(model, "2026-10").forecast);
+  assert.equal(dashboard(model, "2026-07").monthState, "closed");
+  assert.equal(dashboard(model, "2026-10").monthState, "running");
   const m = createModel({ ...ds, currentMonth: "2026-11" });
   assert.equal(resolveCurrentMonth(m), "2026-11");
-  assert.equal(dashboard(m, "2026-10").forecast, null);
   assert.equal(dashboard(m, "2026-10").monthState, "closed");
 });
 

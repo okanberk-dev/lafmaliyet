@@ -1,4 +1,5 @@
 import { withRemainder, type BreakdownGroup, type BreakdownRow } from "@/lib/breakdown";
+import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_MONTHLY_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import type { Model, SalesPosCommission } from "@/lib/calc/engine";
 import { expensePlanSub, listDaysText, listShareFactor, type DashboardData, type FixedLine, type FixedMonthBreakdown } from "@/lib/calc/insights";
 import { money, monthLabel, num, numPossessive, pct, tl } from "@/lib/format";
@@ -302,7 +303,7 @@ function standardRows(d: DashboardData, sign: 1 | -1): BreakdownRow[] {
 }
 
 /**
- * Başabaşa ve ay sonu tahminine standart sabit giderle birlikte giren, her ay girilen harcamalar (Aylık harcamalar,
+ * Olağan bir ayın başabaşına standart sabit giderle birlikte giren, her ay girilen harcamalar (Aylık harcamalar,
  * denetim E-13): kategori kategori, tutarın ayıyla. Yoksa grup yok
  */
 function expensePlanGroup(d: DashboardData, sign: 1 | -1): BreakdownGroup[] {
@@ -572,79 +573,9 @@ export function actualProfitBreakdown(model: Model, d: DashboardData): CardBreak
 }
 
 /**
- * Süren ayın ay sonu tahmini: bu tempoyla ay sonu ciro × brüt kâr oranı − standart aylık sabit gider. Girdiler üstte
- * bilgi satırı, sabit gider grupları satır satır.
- */
-export function forecastBreakdown(d: DashboardData): CardBreakdown {
-  const fc = d.forecast;
-  const title = `${monthLabel(d.month)} ay sonu tahmini`;
-  if (!fc) {
-    return {
-      title,
-      description: "Tahmin yalnızca süren ay için yapılır: POS cirosu ÷ açık gün × ayın gün sayısı × brüt kâr oranı − standart aylık sabit gider.",
-      groups: [],
-      empty: d.monthState === "future" ? "Ay başlamadı." : "Açık gün ve POS cirosu girilince hesaplanır.",
-    };
-  }
-  const gross = fc.projectedRevenue * d.grossRatio;
-  const days = fc.closedDays ? "ayın açık günü" : "ayın gün sayısı";
-  return {
-    title,
-    description: `Bu tempo sürerse: POS cirosu ÷ açık gün × ${days}${fc.closedDays ? ` (kapalı işaretli ${num(fc.closedDays)} gün hariç)` : ""} × ${
-      fc.refMonth ? `${monthLabel(fc.refMonth)} ` : "son satış ayının "
-    }brüt kâr oranı${fc.projectedOnline !== null ? " + laffogato.net online satışın brüt kârı (aynı tempoyla)" : ""} − standart aylık sabit gider${
-      d.breakEven.expensesTotal ? " − her ay girilen harcamalar" : ""
-    }. Açık gün bugüne kadar geçen gün sayılır.`,
-    groups: [
-      {
-        key: "ciro",
-        label: "Tahmini ciro",
-        noSubtotal: true,
-        rows: [
-          { key: "pos", label: "POS cirosu (bugüne kadar, KDV dahil)", display: tl(d.info?.posRevenue ?? 0), amount: 0, href: salesHref(d.month) },
-          { key: "gun", label: "Geçen gün", display: `${num(fc.daysElapsed)} / ${num(fc.dim)} gün`, amount: 0 },
-          ...(fc.closedDays
-            ? [{ key: "kapali", label: "Kafe kapalı işaretli", sub: "Özel günler; ay sonu öngörüsüne açık gün olarak girmez", display: `${num(fc.closedDays)} gün`, amount: 0, href: "/panel/ozel-gunler" }]
-            : []),
-          { key: "ciro", label: "Bu tempoyla ay sonu ciro", sub: `POS cirosu ÷ geçen gün × ${days}`, display: tl(fc.projectedRevenue), amount: 0 },
-        ],
-      },
-      {
-        key: "brut",
-        label: "Tahmini brüt kâr",
-        rows: [
-          {
-            key: "brut",
-            label: `Ay sonu ciro × brüt kâr oranı ${pct(d.grossRatio)}`,
-            sub: fc.refMonth ? `${monthLabel(fc.refMonth)} brüt kâr ÷ ciro (KDV dahil)` : undefined,
-            amount: gross,
-          },
-          ...(fc.projectedOnline !== null
-            ? [
-                {
-                  key: "online",
-                  label: "laffogato.net online brüt kârı",
-                  sub: `Bugüne kadarki ÷ geçen gün × ${days}, reçeteye göre`,
-                  amount: fc.projectedOnline,
-                  href: pnlHref(d.month),
-                },
-              ]
-            : []),
-        ],
-      },
-      { key: "sabit", label: "Standart aylık sabit gider", rows: standardRows(d, -1) },
-      ...expensePlanGroup(d, -1),
-    ],
-    total: fc.projectedProfit,
-    totalLabel: "Tahmini kâr / zarar",
-    order: "given",
-    shares: false,
-  };
-}
-
-/**
- * Başabaş günlük ciro = standart aylık sabit gider ÷ brüt kâr oranı ÷ ayda açık gün. Girdiler bilgi satırı,
- * sabit gider grupları satır satır; seçili ayın temposu (günlük ortalama, başabaşa göre) toplamın altında.
+ * Olağan bir ayda günlük başabaş = standart aylık sabit gider ÷ brüt kâr oranı ÷ ayda açık gün (adı
+ * BREAK_EVEN_STANDARD_LABEL; bu ayın kalan günlerinin başabaşı Ay sonu tahmini kartında). Girdiler bilgi satırı, sabit
+ * gider grupları satır satır; seçili ayın temposu (günlük ortalama, başabaşa göre) toplamın altında.
  */
 export function breakEvenBreakdown(model: Model, d: DashboardData): CardBreakdown {
   const st = model.settings;
@@ -668,8 +599,8 @@ export function breakEvenBreakdown(model: Model, d: DashboardData): CardBreakdow
         ]
       : [];
   return {
-    title: "Başabaş günlük ciro",
-    description: `Zarar etmemek için gereken günlük ciro (KDV dahil): ${exp || cover ? "(" : ""}standart aylık sabit gider${exp ? " + her ay girilen harcamalar" : ""}${cover ? " − laffogato.net online satışın brüt kârı" : ""}${exp || cover ? ")" : ""} ÷ brüt kâr oranı ÷ ayda açık gün.${
+    title: BREAK_EVEN_STANDARD_LABEL,
+    description: `Olağan bir ayda zarar etmemek için gereken günlük ciro (KDV dahil): ${exp || cover ? "(" : ""}standart aylık sabit gider${exp ? " + her ay girilen harcamalar" : ""}${cover ? " − laffogato.net online satışın brüt kârı" : ""}${exp || cover ? ")" : ""} ÷ brüt kâr oranı ÷ ayda açık gün.${
       d.refMonth ? ` Brüt kâr oranı ${monthLabel(d.refMonth)} satışlarından.` : ""
     }${cover ? ` Online satış (laffogato.net) sabit giderin bir kısmını karşılar: ${monthLabel(cover.month)} brüt kârı düşülür, kalanı kasanın cirosu karşılar.` : ""}${
       d.breakEven.sharedHidden
@@ -677,7 +608,7 @@ export function breakEvenBreakdown(model: Model, d: DashboardData): CardBreakdow
         : d.breakEven.shared > 0
           ? ` Şube seçili: işletme geneli sabit giderler (${tl(d.breakEven.shared)}, bilgi) şubenin başabaşına girmez; Tümü'de bir kez sayılır.`
           : ""
-    }`,
+    } ${BREAK_EVEN_STANDARD_NOTE}`,
     groups: [
       { key: "sabit", label: "Standart aylık sabit gider", rows: standardRows(d, 1) },
       ...expensePlanGroup(d, 1),
@@ -708,7 +639,7 @@ export function breakEvenBreakdown(model: Model, d: DashboardData): CardBreakdow
             : []),
           {
             key: "aylik",
-            label: "Başabaş aylık ciro",
+            label: BREAK_EVEN_STANDARD_MONTHLY_LABEL,
             sub: `${exp || cover ? "(" : ""}${exp ? "Sabit gider + aylık harcamalar" : "Sabit gider"}${cover ? " − laffogato.net brüt kârı" : ""}${exp || cover ? ")" : ""} ÷ brüt kâr oranı`,
             display: tl(monthly),
             amount: 0,
@@ -718,7 +649,7 @@ export function breakEvenBreakdown(model: Model, d: DashboardData): CardBreakdow
       },
       { key: "tempo", label: `${monthLabel(d.month)} temposu`, apart: true, noSubtotal: true, rows: tempo },
     ],
-    totalLabel: "Başabaş günlük ciro",
+    totalLabel: BREAK_EVEN_STANDARD_LABEL,
     totalDisplay: tl(d.breakEvenDaily),
     order: "given",
     shares: false,

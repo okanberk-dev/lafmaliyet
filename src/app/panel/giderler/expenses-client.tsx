@@ -24,6 +24,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { SHARED_COSTS_NOTE } from "@/lib/branch-view";
 import { shiftMonth, type FixedHistoryEntry, type RangeStatus } from "@/lib/calc/engine";
+import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { isForeignWithholding, paidWithholdingRate, WITHHOLDING_OPTIONS } from "@/lib/bordro/stopaj";
 import type { FixedPeriod, FixedSection, LandlordType, Withholding } from "@/lib/calc/types";
@@ -340,8 +341,10 @@ export function FixedSummary({
             </span>
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-[13px] text-ink-mute">
-                Başabaş için günlük ciro
-                <InfoTip text="Bu giderleri karşılamak için günde ortalama gereken ciro (KDV dahil). Genel bakış ve Analiz'deki başabaşla aynı hesap: sabit giderler ve her ay girilen harcamalar, varsa laffogato.net online satışın brüt kârı düşülerek." />
+                {BREAK_EVEN_STANDARD_LABEL}
+                <InfoTip
+                  text={`Bu giderleri karşılamak için günde ortalama gereken ciro (KDV dahil). Genel bakış ve Analiz'deki başabaşla aynı hesap: sabit giderler ve her ay girilen harcamalar, varsa laffogato.net online satışın brüt kârı düşülerek. ${BREAK_EVEN_STANDARD_NOTE}`}
+                />
               </p>
               <p className="text-lg font-semibold text-ink tabular">{tl(breakEvenDaily)}</p>
               <p className="text-xs leading-5 text-ink-mute">

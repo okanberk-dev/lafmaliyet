@@ -983,3 +983,36 @@ açık bıraktığı ya da kendi içinde iki türlü okunabilen yerlerde en güv
 - `ay-sonu-text.ts`: `aySonuNotes`, `aySonuBell`, `aySonuBreakdown` yanında `aySonuHeader`, `aySonuBlocks` (§12.3'ün
   üç bloğu), `aySonuDayList`, `aySonuWeekly` (§11.2; kaynağı PR-4'te `WeeklyItem`'a eklenir), `ratiosText` ve §12.6'nın
   metinleri (`AY_SONU_INFO`, `AY_SONU_STAT_INFO`, `BREAK_EVEN_STANDARD_NOTE`, `BREAK_EVEN_STANDARD_LABEL`).
+
+### PR-2 · Kart (29 Kasım 2026, dal `ay-sonu-kart`)
+
+Uygulama notları (belgenin açık bıraktığı ya da iki türlü okunabilen yerlerde en güvenli seçenek):
+
+- **Sunucu:** `loadAySonu(model, { now })` zaman uyumsuz (hedefsiz; PR-3 hedefi aynı imzayla okur). Sayfalar hatada kartı
+  çizmez, sayfa açılır (`[ay-sonu]` günlüğü).
+- **Kartın "Ayrıntı"sı** (§12.5) ayrı bir düğme değil: "Böyle giderse ay sonu" bloğunun tamamı `StatBreakdown` (sağ üstte
+  "Döküm ›"); döküm Genel bakış'taki "Ay sonu tahmini kâr/zarar" rakamınınkiyle aynı (`aySonuBreakdown`). "Tahmin edilen
+  kalemler" ve "Gün gün tahmin" blokların altında iki açılır liste (bloğun içinde olsalar döküm düğmesinin altında
+  kalırlardı). "Gün gün tahmin" yalnız durum `tahmin`ken (henüz erkende kaba rakamlar kartın "tahmin yok" cümlesiyle
+  çelişirdi).
+- **Uyarıların yeri:** `zarar` blokların üstünde (§12.7), `erken` / `oran-yok` blok 2'nin, `katki-negatif` blok 3'ün yerinde
+  (§12.3); ötekiler blokların altında `NoticeGroup` (en çok 2 açık).
+- **Gelir-gider'de** "Net" satırının "Gelir-gider'de aç" bağlantısı çizilmez (zaten oradayız).
+- **Genel bakış'ın üçüncü rakamı** kartın orta tahmini, "≈" ile ve 100 ₺'ye yuvarlı (kartla aynı yazı); alt satırı temkinli
+  ve iyimser; tahmin yoksa "henüz erken" notunun başlığı.
+- **Başabaş KPI'ının adı** bağımlılıksız `src/lib/calc/break-even-label.ts`'te (istemci bileşenleri motoru paketlemesin);
+  `ay-sonu-text.ts` yeniden dışa açar. "Başabaş aylık ciro" ara satırları "Olağan bir ayda başabaş (aylık)" (Genel bakış
+  dökümü, Analiz); Şube takvim kartının ipucu ve dışa aktarımın Ayarlar satırı da yeni adla. Tarihçe belgesi
+  `docs/PROMPT-VE-PLAN.md` ilk kurulumu anlattığı için eski adla kaldı.
+- **Dışa aktarım:** eski Excel'in B19'u (tahmini net kâr) ve "ay sonu ciro tahmini" kalktı; B18 (süren ayın günlük
+  ortalaması, POS) kaldı. Yeni bölüm "{AY} AY SONU TAHMİNİ" (`aySonuLines`): bugüne kadar net, tahmini kâr / zarar,
+  temkinli, iyimser, kalan günlerin cirosu, ay sonu ciro, başabaş, günde en az, dayanak; tahminler 100 ₺'ye yuvarlı.
+- **Claude `ay_ozeti` › `tahmin`:** eski alanlar (`aySonuCiroKdvDahil`, `aySonuKar`, `dayanakAy`) kalktı; yenileri `durum`,
+  `kalite`, `kesimGunu`, `kalanGun`, `buguneKadarKar`, `aySonuKar { temkinli, orta, iyimser }`, `aySonuCiroKdvHaric`,
+  `kalanCiroKdvDahil`, `basaBasKdvDahil`, `gundeEnAzKdvDahil`, `dayanakGun`, `notlar`. Yalnız süren ay; metinlerde bölünmez
+  boşluk düz boşluk.
+- **Testler:** eski tahmini sınayan testler (Excel B19, E-41'in Genel bakış kısmı, `forecastBreakdown`, `forecastMonthOf`)
+  kaldırıldı ya da ayın durumuna çevrildi; E-13'ün "tahmin değişmez" iddiası kartın bu ayki başabaşıyla sürüyor.
+- **Gözlem (değiştirilmedi):** "Kalan {N} günün cirosu" raporu eksik geçmiş günlerin tahminini de içerir (§4.2: `K` = kalan
+  ∪ eksik, `N` yalnız kalan); eksik gün varken gün gün listede N'den fazla satır görünür. İleride etiket "Kalan {N} gün ve
+  raporu eksik {M} günün cirosu" yapılabilir.

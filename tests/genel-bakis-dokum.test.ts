@@ -11,7 +11,6 @@ import {
   actualProfitBreakdown,
   breakEvenBreakdown,
   dailyAvgBreakdown,
-  forecastBreakdown,
   grossProfitBreakdown,
   netProfitBreakdown,
   netSalesBreakdown,
@@ -177,24 +176,15 @@ test("Kâr / zarar faturaya göre (Ağustos): Gelir-gider satırları bölüm b�
   assert.equal(label("commission:pos"), "Banka POS komisyonu (%2,5)");
 });
 
-test("Ay sonu tahmini (Ekim): tahmini brüt kâr − standart sabit gider = kartın rakamı; ay başlamadıysa boş", () => {
-  const d = dashboard(model, "2026-10");
-  const fc = d.forecast!;
-  const b = forecastBreakdown(d);
-  close(mainSum(b), fc.projectedProfit);
-  assert.equal(b.total, fc.projectedProfit);
-  close(groupSum(group(b, "sabit")), -d.fixedStandardTotal);
-  close(groupSum(group(b, "brut")), fc.projectedRevenue * d.grossRatio);
-  assert.equal(group(b, "ciro").rows.find((r) => r.key === "gun")?.display, "16 / 31 gün");
-  const future = forecastBreakdown(dashboard(model, "2026-11"));
-  assert.equal(future.groups.length, 0);
-  assert.equal(future.empty, "Ay başlamadı.");
-});
-
 test("Başabaş: sabit gider ÷ brüt kâr oranı ÷ açık gün; girdiler kartın bilgi notuyla aynı", () => {
   const d = dashboard(model, "2026-10");
   const b = breakEvenBreakdown(model, d);
   assert.equal(b.totalDisplay, tl(d.breakEvenDaily));
+  // Aynı rakam, aynı ad (docs/planlar/ay-sonu-tahmini.md §12.1): kartın etiketi, dökümün başlığı ve toplam satırı
+  assert.equal(b.title, "Olağan bir ayda günlük başabaş");
+  assert.equal(b.totalLabel, "Olağan bir ayda günlük başabaş");
+  assert.equal(group(b, "hesap").rows.find((r) => r.key === "aylik")?.label, "Olağan bir ayda başabaş (aylık)");
+  assert.ok(b.description.endsWith("Bu, standart bir ayın günlük başabaşıdır. Bu ayın kalan günleri için Ay sonu tahmini kartına bakın."));
   close(groupSum(group(b, "sabit")), d.fixedStandardTotal);
   const hesap = group(b, "hesap").rows;
   assert.equal(hesap.find((r) => r.key === "aylik")?.display, tl(d.fixedStandardTotal / d.grossRatio));
