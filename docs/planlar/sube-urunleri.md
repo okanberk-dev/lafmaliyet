@@ -173,6 +173,7 @@ menü veren bir ucu yok; panelde ürün şubeye ait değil.
    hızı (hedef bir dakika; panelin ve bulutun istek bütçesi ölçülerek: kasa bugün panele 10 dakikada bir, Uzaktan'a 5
    dakikada bir soruyor); kasada ürünün kaynağı ve kimliği (`extSource`, `extId`; laffogato.net kimliği ayrı sütuna);
    çakışma kuralı (kasa çevrimdışıyken iki yerde değişen fiyat).
+   **Yazıldı:** [kasa-menu-panelden.md](kasa-menu-panelden.md) (29 Kasım 2026; sonraki adımların PR listesi §11'de).
 2. **Panel:** şubenin menü ucu ve işareti; ürünün şubesi ve şube fiyatı panelde.
 3. **Kasa:** panelden menü eşitlemesi (yeni kaynak); önce yalnız panelden gelen yeni ürünler için, laffogato.net eşitlemesi
    yanında çalışır (iki kaynak çakışmaz: ürün hangi kaynaktansa ondan güncellenir).

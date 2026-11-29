@@ -331,6 +331,26 @@ girdikten sonra).
 - İlk açılış: `src/server/site-menu/sync.ts` › `syncSiteMenuForPage` (bayrak yokken bekler) iki sayfada `after` yerine.
 - Göç yok. Sonra: Site menüsü sayfası (`/panel/urunler/site`) hâlâ `after` ile eşitler (bayrağa bakmaz).
 
+## 29 Kasım: kasa menüyü panelden alır, tasarım (dal kasa-menu-panelden-tasarim)
+
+- Belge: [kasa-menu-panelden.md](kasa-menu-panelden.md). Yalnız belge; kod değişmedi. Sahibin kararı (29 Kasım 14:00,
+  onay 14:25): "tek kayıt panelde, iki ekran (panel ve AsilPOS Uzaktan), kasa panelden alır"; plan
+  [sube-urunleri.md](sube-urunleri.md) §8'in 1. adımı. Ş-E3, Ş-E4, Ş-E5, Ş-E7–Ş-E12, M-C1–M-C3 ve M-E1 aynı modelde.
+- Kararlar belgenin §12.1'inde (KM-1–KM-21). En önemlileri: panele satış kalemi (`sale_items`; `products` satırları boy
+  olarak kalır), şubeler ve şube fiyatı ayrı tabloda; bağlı olmayan var olan ürün hiçbir şubeye kendiliğinden üye
+  yapılmaz; bağlı kalemde yazım sırası değişmez (önce site); menü işareti var olan yoklamalara biner, ayrı yoklama yok;
+  kasada üç kip (`site`, `karma`, `panel`) ve geçiş yalnız etiket değiştirir; Tükendi ve Gizle kasada kalır; kasa
+  müşteri yüzündeki ürünün fiyatını değiştiremez; görsel S3 uyumlu depoda.
+- Uygulama 25 PR (belgenin §11'i). Hemen ve paralel: **P1** panelde veri modeli ve göç (ekran değişmez; göç önce
+  `lm_yedek_prova`'da), **K1** kasada `site_menu_id` sütunu (davranış aynı), **S1** sitede menü işareti. Sonra P2 (menü
+  ucu) → K2 (kasada `karma` kipi) → P3 (panelde şube seçimi): bu noktada Marina'ya ürün panelden eklenir.
+- Menü yönetimi planından ([menu-yonetimi.md](menu-yonetimi.md) §12) bu plana taşınanlar: B2'nin şubeli hâli (P3,
+  P5), C1 (S4), C2 ve E1 (P10), D1 (P7), D2 (K5), C3 ve A4'ün "Menüyü yenile"si (K8). O belgenin K1, K21, K26 ve K27
+  kararları 29 Kasım'da değişmişti; yerlerine geçen tasarım bu belgededir, geri kalanı geçerli.
+- Sahibe kalanlar (belgenin §12.3'ü): geçiş günü ve ilk şube (öneri Marina), kasada eklenen ürün uygulamaya kendiliğinden
+  çıksın mı (öneri hayır), görsel deposu ve Uzaktan ↔ panel anahtarı, uygulamanın mağaza sürümü, Marina'da online
+  siparişin ayrıntıları.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
