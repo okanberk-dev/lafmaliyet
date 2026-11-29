@@ -11,20 +11,106 @@ import {
   type SaleItemState,
   type SaleRow,
 } from "@/lib/menu/sale-items";
+import { posMenuStateKey } from "@/lib/menu/pos-menu";
 import { getDb, schema as s } from "@/server/db";
 
 /**
  * Satış kalemi, sunucu tarafı (docs/planlar/kasa-menu-panelden.md §2.2–2.3; saf kurallar src/lib/menu/sale-items.ts).
  *
- * - `loadBranchMenu(şube, an)`: şubenin kalemleri ve o andaki fiyatları. Yalnız okur; bugün hiçbir ekran ve uç
- *   çağırmaz (kasanın menü ucu P2'de).
+ * - `loadBranchMenu(şube, an)`: şubenin kalemleri ve o andaki fiyatları. Yalnız okur; kasanın menü ucu çağırır
+ *   (`GET /api/panel/pos/menu`, src/server/asilpos/menu.ts).
  * - `syncSaleItems(tx, ürünler)`: ürün satırı açılınca, bağlanınca, bağı kalkınca, adı / boyu / kategorisi değişince
  *   satırın kalemini geri doldurmanın kuralıyla eşitler (göç 0106). Yazımın işleminde çağrılır; ekranın gördüğü hiçbir
  *   değeri değiştirmez. Kalem silinmez: satırı kalmayan kalem `archived_at` alır, site bağı boşalır.
+ * - **Menü işareti** (tasarım §2.2, §3.3): kasaya giden bir alanı değiştiren her yazım, yazımla aynı işlemde kalemin
+ *   `rev`'ini ve şubelerinin sayacını artırır. Tek kapı `touchBranchMenu` (şubenin sayacı; integration_state ›
+ *   `pos_menu:<şube>`); `touchSaleItems` ve `touchProductMenus` kalemden ve ürün satırından ona varır. Çağıranlar:
+ *   `syncSaleItems` (ad, kategori, site bağı, boylar, şube üyeliği, arşiv; yalnız gerçekten değişen kalemde),
+ *   satış fiyatı yazımı (`recordPriceChange`, src/server/prices/record.ts), ürün silme (`deleteProduct`) ve kip yazımı
+ *   (`writeMenuKaynagi`, src/server/asilpos/menu.ts). Unutulan yol olmasın diye tests/kasa-menu-ucu.test.ts kaynağı tarar;
+ *   kaçan değişikliği uç kendisi de yakalar (içerik özeti).
  */
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 type ReadDb = Pick<ReturnType<typeof getDb>, "select">;
+type Exec = Pick<ReturnType<typeof getDb>, "execute">;
+
+// ---------------------------------------------------------------- Menü işareti
+
+/**
+ * Şubelerin menü sayacını artırır (integration_state › `pos_menu:<şube>` = `{ n, at, digest, p }`). Kasaya giden bir
+ * alanı, şubenin üyeliğini ya da kipini değiştiren yazım bunu **yazımla aynı işlemde** çağırır. Saklanan içerik özeti
+ * boşalır: sonraki 200 yanıtı yenisini yazar (özet yalnız "sayaç artmadan içerik değişti"yi yakalamak içindir).
+ * Şubeler kimlik sırasıyla yazılır (iki yazım aynı şubeleri ters sırada kilitlemesin)
+ */
+export async function touchBranchMenu(tx: Exec, branchIds: readonly string[], now: Date = new Date()): Promise<void> {
+  const at = now.toISOString();
+  for (const id of [...new Set(branchIds)].sort()) {
+    await tx.execute(sql`
+      insert into integration_state (key, value) values (${posMenuStateKey(id)}, jsonb_build_object('n', 1, 'at', ${at}::text))
+      on conflict (key) do update
+        set value = jsonb_build_object(
+              'n', case when jsonb_typeof(integration_state.value -> 'n') = 'number' then (integration_state.value ->> 'n')::numeric::int else 0 end + 1,
+              'at', ${at}::text),
+            updated_at = now()`);
+  }
+}
+
+const idList = (ids: readonly number[]) => sql.join(ids.map((i) => sql`${i}`), sql`, `);
+
+async function saleItemBranchIds(tx: Pick<Tx, "selectDistinct">, ids: readonly number[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const rows = await tx.selectDistinct({ branchId: s.saleItemBranches.branchId }).from(s.saleItemBranches).where(inArray(s.saleItemBranches.saleItemId, [...ids]));
+  return rows.map((r) => r.branchId);
+}
+
+/**
+ * Kalemlerin kasaya giden bir alanı değişti: `rev` artar (çakışma denetimi, tasarım §4.4), `updated_at` yenilenir ve
+ * kalemin üyesi olduğu şubelerin sayacı artar. Yazımın işleminde çağrılır
+ */
+export async function touchSaleItems(tx: Tx, saleItemIds: readonly (number | null)[], now: Date = new Date()): Promise<void> {
+  const ids = [...new Set(saleItemIds.filter((i): i is number => i !== null))].sort((a, b) => a - b);
+  if (!ids.length) return;
+  await tx.execute(sql`update sale_items set rev = rev + 1, updated_at = ${now.toISOString()}::timestamptz where id in (${idList(ids)})`);
+  await touchBranchMenu(tx, await saleItemBranchIds(tx, ids), now);
+}
+
+/** Ürün satırlarının (boyların) kalemleri: satış fiyatı yazımı (`recordPriceChange`) böyle çağırır. Kalemsiz satır atlanır */
+export async function touchProductMenus(tx: Tx, productIds: readonly number[], now: Date = new Date()): Promise<void> {
+  const ids = [...new Set(productIds)];
+  if (!ids.length) return;
+  const rows = await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.id, ids));
+  await touchSaleItems(tx, rows.map((r) => r.saleItemId), now);
+}
+
+/**
+ * Kalemlerin kasaya giden hâlinin imzası (eşitlemeden önce ve sonra karşılaştırılır): ad, kategori, site bağı, arşiv,
+ * satırları (boy ve yuva) ve şubeleri. Fiyat burada yok: fiyat yazımı kendi yolundan işaretler (recordPriceChange)
+ */
+async function menuSignatures(tx: Tx, ids: readonly number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (!ids.length) return out;
+  const list = [...ids];
+  // Sırayla: aynı işlemin bağlantısı
+  const items = await tx
+    .select({ id: s.saleItems.id, name: s.saleItems.name, categoryId: s.saleItems.categoryId, siteMenuId: s.saleItems.siteMenuId, archivedAt: s.saleItems.archivedAt })
+    .from(s.saleItems)
+    .where(inArray(s.saleItems.id, list));
+  const rows = await tx
+    .select({ id: s.products.id, saleItemId: s.products.saleItemId, size: s.products.size, slot: s.products.siteMenuSlot, siteMenuId: s.products.siteMenuId })
+    .from(s.products)
+    .where(inArray(s.products.saleItemId, list));
+  const branches = await tx
+    .select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu })
+    .from(s.saleItemBranches)
+    .where(inArray(s.saleItemBranches.saleItemId, list));
+  for (const i of items) {
+    const r = rows.filter((x) => x.saleItemId === i.id).sort((a, b) => a.id - b.id).map((x) => [x.id, x.size, x.slot, x.siteMenuId]);
+    const b = branches.filter((x) => x.saleItemId === i.id).sort((a, c) => a.branchId.localeCompare(c.branchId)).map((x) => [x.branchId, x.onMenu]);
+    out.set(i.id, JSON.stringify([i.name, i.categoryId, i.siteMenuId, i.archivedAt !== null, r, b]));
+  }
+  return out;
+}
 
 /** Kalem eşitlemesinin kilidi: iki yazım aynı adın iki boyunu aynı anda ayrı kaleme koymasın */
 const SALE_ITEMS_LOCK = sql`select pg_advisory_xact_lock(hashtext('sale-items'))`;
@@ -105,6 +191,13 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
   if (!ids.length) return;
   const now = opts.now ?? new Date();
   await tx.execute(SALE_ITEMS_LOCK);
+  // Menü işareti: eşitlemenin dokunduğu kalemlerin önceki ve sonraki hâli karşılaştırılır; yalnız değişen işaretlenir
+  // (reçete kaydı gibi kalemi değiştirmeyen yazım kasaya haber vermez)
+  const involved = new Set<number>();
+  for (const r of await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.id, ids))) {
+    if (r.saleItemId !== null) involved.add(r.saleItemId);
+  }
+  const before = await menuSignatures(tx, [...involved]);
   for (const id of ids) {
     const [row] = await tx.select(rowColumns).from(s.products).where(eq(s.products.id, id)).limit(1);
     if (!row) continue;
@@ -149,12 +242,18 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       if (row.saleItemId !== null) await refreshItem(tx, row.saleItemId, now);
     }
     await refreshItem(tx, target, now);
+    involved.add(target);
   }
+  const after = await menuSignatures(tx, [...involved]);
+  const changed = [...after.keys()].filter((id) => after.get(id) !== before.get(id));
+  // Yeni açılan kalemin `rev`'i 1 kalır; şubeleri (bağlı kalem site şubelerine girer) yine işaretlenir
+  await touchSaleItems(tx, changed.filter((id) => before.has(id)), now);
+  await touchBranchMenu(tx, await saleItemBranchIds(tx, changed.filter((id) => !before.has(id))), now);
 }
 
 /**
  * Şubenin satış kalemleri ve `at` anındaki fiyatları (saf okuyucu; src/lib/menu/sale-items.ts › branchMenu). Yalnız
- * okur. Kasanın menü ucu (P2) ve Ürünler / Fiyatlar (P3) kullanacak.
+ * okur. Kasanın menü ucu okur (src/server/asilpos/menu.ts); Ürünler ve Fiyatlar P3'te.
  */
 export async function loadBranchMenu(branchId: string, at: Date = new Date(), db: ReadDb = getDb()): Promise<BranchMenu> {
   const branchRows = await db
@@ -180,6 +279,7 @@ export async function loadBranchMenu(branchId: string, at: Date = new Date(), db
         siteMenuId: s.saleItems.siteMenuId,
         rev: s.saleItems.rev,
         archivedAt: s.saleItems.archivedAt,
+        updatedAt: s.saleItems.updatedAt,
       })
       .from(s.saleItems)
       .where(inArray(s.saleItems.id, ids)),

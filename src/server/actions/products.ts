@@ -28,7 +28,7 @@ import { getDb, schema as s } from "@/server/db";
 import { recordPriceChange } from "@/server/prices/record";
 import { PriceChangedError, writeSalePrice } from "@/server/prices/write";
 import { applyPushed, pushSaleChange } from "@/server/site-menu/push";
-import { retireEmptySaleItems, syncSaleItems } from "@/server/menu/sale-items";
+import { retireEmptySaleItems, syncSaleItems, touchSaleItems } from "@/server/menu/sale-items";
 import { SITE_ACTOR } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
@@ -384,6 +384,8 @@ export async function deleteProduct(id: number) {
       await tx.delete(s.products).where(eq(s.products.id, p.id));
       // Satırı kalmayan satış kalemi arşivlenir (kimliği bir daha verilmez)
       await retireEmptySaleItems(tx, [p.saleItemId]);
+      // Kasanın menü işareti: kalem arşivlendi ya da bir boyu gitti (L'siz kaldı)
+      await touchSaleItems(tx, [p.saleItemId]);
     });
     // Sitedeki kalem kalır; yalnız panelin bağlantısı ürünle birlikte gider
     await logActivity(me, "Ürün silindi", `${p.name} ${p.size}${p.siteMenuId ? ` (site bağlantısı da kaldırıldı: ${p.siteMenuId} ${p.siteMenuSlot})` : ""}`);

@@ -52,6 +52,11 @@ export interface AsilposBranchData {
    * kullanılır (src/server/asilpos/branch.ts readKeys). Öbür şubede anahtar silinirse kasa bağlantısız kalır
    */
   legacy: boolean;
+  /**
+   * Menünün kaynağı (şubenin kipi; docs/ASILPOS.md › Kasanın menü ucu), hazır metin. Yalnız gösterilir: bu ekranda
+   * değiştirilemez. Verilmezse satır çizilmez (konsol)
+   */
+  menuKaynagi?: string | null;
 }
 
 const PROBLEM_TEXT = {
@@ -144,6 +149,12 @@ export function AsilposBranchCard({
               Ayarlar › AsilPOS
             </ButtonLink>
           </div>
+        ) : null}
+        {/* Menünün kaynağı (kip): yalnız okunur satır; değiştirme geçiş ekranıyla gelecek */}
+        {yer === "ladmin" && data.menuKaynagi ? (
+          <p className="rounded-2xl bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line">
+            <span className="text-ink-mute">Menünün kaynağı:</span> {data.menuKaynagi}
+          </p>
         ) : null}
         {data.sourceModpos ? (
           <Notice

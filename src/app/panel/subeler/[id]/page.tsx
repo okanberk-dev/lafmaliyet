@@ -23,7 +23,10 @@ import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { shiftPresetsOf } from "@/lib/vardiya";
+import { POS_MENU_GROUP } from "@/lib/branch-settings/groups";
+import { menuKaynagiMetni } from "@/lib/menu/pos-menu";
 import { requireAdmin } from "@/server/auth/dal";
+import { resolveBranchSetting } from "@/server/branch-settings";
 import { branchSettingView } from "@/server/branch-settings-view";
 import { listBranches } from "@/server/branches";
 import { cashSettingsCardData } from "@/server/cash/settings-card";
@@ -126,6 +129,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     branchSettingView(SHIFT_PRESET_GROUP, branch.id),
     paketServisHere ? paketServisGorunumu(branch.id) : Promise.resolve(null),
   ]);
+  // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu): AsilPOS kartında yalnız okunur satır
+  const menuKaynagi = asilposHere ? menuKaynagiMetni((await resolveBranchSetting(POS_MENU_GROUP, branch.id)).value.kaynak, hasFeature(branch, "site")) : null;
   // Tek şubelik özelliğin (karaoke) öbür şubedeki sahibi: kartta anahtar kapalı, "Marina şubesinde açık"
   const heldBy: Partial<Record<BranchFeature, string>> = {};
   for (const f of BRANCH_FEATURES.filter((x) => x.single)) {
@@ -162,6 +167,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
               sourceModpos: branch.posSource !== "asilpos",
               till: tillHere,
               legacy: branch.id === LEGACY_POS_BRANCH_ID,
+              menuKaynagi,
             }}
             // Burada salt okunur: döndürmek ve silmek Yönetim konsolunda (saveAsilposSecret yalnız konsol oturumunu kabul eder)
             konsolUrl={konsolUrl}

@@ -9,12 +9,14 @@ import { toMinor } from "@/lib/site-menu/slot";
 import { asilposSwitchDaysOf } from "@/server/data/asilpos-ikram";
 import { branchTill } from "@/server/data/till-scope";
 import { getDb, schema as s } from "@/server/db";
+import { touchProductMenus } from "@/server/menu/sale-items";
 
 /**
  * Satış fiyatı geçmişi ve kasanın (ModPOS) durumu (docs/FIYATLAR.md). Satış fiyatını yazan her yol bunu fiyatla aynı
  * işlemde çağırır: updateProductPrice, saveRecipe, yeni ürün (insertProduct), toplu değişiklik ve geri alması
  * (src/server/prices/*) ve sitenin yazdıkları (applyPlan: çekme, bağlama, aynı kalemin öteki boyu). Kaynağı unutulan
- * bir yol olmasın diye tests/fiyatlar.test.ts dosyaları tek tek arar.
+ * bir yol olmasın diye tests/fiyatlar.test.ts dosyaları tek tek arar. Aynı çağrı fiyatı değişen satırın satış kalemini
+ * ve şubelerinin menü işaretini de oynatır (touchProductMenus; kasanın menü ucu, docs/ASILPOS.md › Kasanın menü ucu).
  */
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -77,5 +79,9 @@ export async function recordPriceChange(tx: Tx, c: PriceChange, at: Date, opts: 
     changedBy: c.changedBy,
     changedAt: at,
   });
+  // Kasanın menü işareti (docs/ASILPOS.md › Kasanın menü ucu): fiyatı değişen satırın satış kalemi ve şubeleri, aynı
+  // işlemde. Yeni satırın ilk fiyatı (`before` yok) burada işaretlenmez: satırı açan yol kalemi eşitler (syncSaleItems),
+  // işareti o oynatır
+  if (c.before !== null) await touchProductMenus(tx, [c.productId], at);
   return { posPending };
 }

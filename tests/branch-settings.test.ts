@@ -115,6 +115,8 @@ test("gruplar: alıcılar 'aynı' sunulur ve Tuzla'nın, çalışan listesi şub
       ["kasa.kor", false, "tuzla", null],
       // Hazır vardiyalar (26 Kasım 2026): saatler şubenin açılışına bağlı, "aynı" yok; seçilmemişken bugünkü sabit saatler
       ["vardiya.hazir", false, "tuzla", null],
+      // Menünün kaynağı (kip; kasanın menü ucu, 30 Kasım 2026): şubenin kendisinin, "aynı" yok; satırı yokken `site`
+      ["pos.menu", false, "tuzla", null],
     ],
   );
   assert.equal(branchSettingGroup("kasa.rapor"), CASH_REPORT_GROUP);

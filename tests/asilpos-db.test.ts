@@ -336,7 +336,8 @@ describe("AsilPOS bağlantısı: veritabanında", { skip: !URL_ && "ASILPOS_TEST
     ]);
     // Bağlı olmayan ürün (Mocha) listede yok
     assert.doesNotMatch(JSON.stringify(r.body), new RegExp(`AsilPOS Mocha ${tag}`));
-    // Hiçbir satırda fiyat, kâr ya da reçete yok
-    for (const i of r.body.items as Record<string, unknown>[]) assert.deepEqual(Object.keys(i), ["siteMenuId", "slot", "name", "size", "costMinor", "active"]);
+    // Hiçbir satırda fiyat, kâr ya da reçete yok. İsteğe bağlı `id` (panelin satış kalemi kimliği; yalnız kalemi olan
+    // satırda, tests/kasa-menu-ucu-db.test.ts) bu altı alanın yanına eklenir
+    for (const i of r.body.items as Record<string, unknown>[]) assert.deepEqual(Object.keys(i).filter((k) => k !== "id"), ["siteMenuId", "slot", "name", "size", "costMinor", "active"]);
   });
 });
