@@ -101,10 +101,10 @@ test("#26 Bugün: yönetici 'Tümü'de birden çok kasa açık değilse tek kasa
   assert.match(fn, /const \[scope, branches, till\] = await Promise\.all\(\[currentBranchScope\(\), listBranches\(\), currentTillBranch\(\)\]\);/);
   assert.match(fn, /const many = scope === ALL_BRANCHES && tills\.length > 1;/);
   assert.match(fn, /return \{ till: many \? null : till, tills: many \? tills\.map\(\(\{ id, name \}\) => \(\{ id, name \}\)\) : null \};/);
-  // Yöneticide de kasa okumaları bu kasanın kapsamında (tillScoped), devir ve föy de
+  // Yöneticide de kasa okumaları bu kasanın kapsamında (tillScoped), devir de (ModPOS föyü karşılaştırması kaldırıldı)
   assert.match(src, /const tillScoped = <T>\(fn: \(\) => Promise<T>\) => viewP\.then\(\(v\) => \(v\?\.till \? withBranchScope\(v\.till, fn\) : fn\(\)\)\);/);
   assert.match(src, /tills \? null : previousCarryOver\(oldest, v\?\.till \?\? undefined\)/);
-  assert.match(src, /loadModposSheets\(oldest, businessDate\(now\), undefined, v\?\.till \? \{ branchId: v\.till \} : \{\}\)/);
+  assert.doesNotMatch(src, /loadModposSheets/);
   // Zil aynı kuralı kullanır
   const bell = read("src/server/bell/kasa.ts");
   assert.match(bell, /const till = tills \? \(tills\.many \? null : tills\.till\) : await currentTillBranch\(\);/);
