@@ -287,6 +287,31 @@ export const asilposInstalls = pgTable(
   (t) => [index("asilpos_installs_branch_idx").on(t.branchId, t.createdAt)],
 );
 
+/**
+ * Paket servis bağlantıları (docs/ASILPOS.md › Şube kurulumu › Paket servis bağlantıları): şube × platform × alan başına
+ * şifreli değer (secret-box, amaç "paket-servis"; anahtar AUTH_SECRET'tan). Kasa bağlantı sorusunun yanıtında yalnız
+ * kendi şubesininkileri alır. Değer hiçbir yanıtta, günlükte ve işlem geçmişinde geçmez; ekranda yalnız "kayıtlı",
+ * kim ve ne zaman. Yedeğe girmez (başka AUTH_SECRET'la açılmaz; src/lib/backup/format.ts)
+ */
+export const posPlatformKeys = pgTable(
+  "pos_platform_keys",
+  {
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    /** "trendyol", "yemeksepeti" (src/lib/asilpos/paket-servis.ts) */
+    platform: text("platform").notNull(),
+    /** Kasadaki ayar adı ("TRENDYOL_API_KEY") */
+    field: text("field").notNull(),
+    /** Mühürlü değer */
+    sealed: text("sealed").notNull(),
+    updatedBy: text("updated_by"),
+    updatedById: integer("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.branchId, t.platform, t.field] })],
+);
+
 // ---------------------------------------------------------------- Hammaddeler
 export const ingredients = pgTable("ingredients", {
   id: serial("id").primaryKey(),

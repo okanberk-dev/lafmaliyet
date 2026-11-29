@@ -5,6 +5,7 @@ import { dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { noteBaglantiRaporu } from "@/server/asilpos/anahtar-uyumu";
 import { posRequestCaller } from "@/server/asilpos/ingest";
+import { paketServisDagitimi } from "@/server/asilpos/paket-servis";
 import { getDb } from "@/server/db";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -18,7 +19,12 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * `uygulanan` (kasanın yazdığı sürüm) düşer: anahtar değişiminden önce kasanın yenisini aldığı buradan görülür. Bağlantılar
  * şubeye göre değişmez. Yanıttan sonra (`after`) kasanın uyguladığı ve güncel sürüm şubenin satırına yazılır; bu değerler
  * son bir saatte sınanmadıysa (kasanın raporu değişmese de) Uzaktan ve site panelin anahtarıyla sınanır
- * (src/server/asilpos/anahtar-uyumu.ts noteBaglantiRaporu): reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur
+ * (src/server/asilpos/anahtar-uyumu.ts noteBaglantiRaporu): reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur.
+ *
+ * Paket servis bağlantıları (docs/ASILPOS.md › Paket servis bağlantıları): şubenin panelde kayıtlı Trendyol ve
+ * Yemeksepeti değerleri `platform: { sube, surum, anahtarlar }` olarak eklenir; yalnız imzadaki kasa anahtarının şubesinin
+ * (sorgudaki `sube` değil). Şubede hiç değer yoksa `platform` gitmez (kasa AsilPOS Uzaktan'dan çekmeyi sürdürür). Eski kasa
+ * bilinmeyen alanı okumaz. Değerler günlüğe yazılmaz
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -40,5 +46,6 @@ export async function GET(request: NextRequest) {
   console.info(`[asilpos baglanti] anahtar=${caller.branchId} sube=${sube} uygulanan=${uygulanan || "-"} guncel=${out.surum || "-"}`);
   const branchId = caller.branchId;
   if (out.surum) after(() => noteBaglantiRaporu(getDb(), branchId, { uygulanan, guncel: out.surum }));
-  return Response.json({ ok: true, ...out }, { headers: NO_STORE });
+  const platform = await paketServisDagitimi(getDb(), branchId);
+  return Response.json({ ok: true, ...out, ...(platform ? { platform } : {}) }, { headers: NO_STORE });
 }
