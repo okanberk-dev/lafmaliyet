@@ -286,7 +286,20 @@ girdikten sonra).
   açık şubeye verir (bugün her kasaya veriyor), bağlantı yanıtı da; arayüzde anahtarı yok. Sitesiz işletmede menünün
   kaynağı kasa, Uzaktan komutla yönetir; panelden kasaya yazım çok işletmeli panelle.
 
-## 29 Kasım: Yeni ürün sitede de açılır (dal sitede-de-satilsin; B2)
+## 29 Kasım: Yeni şube site ve uygulama olmadan doğar (dal yeni-sube-sitesiz; E1, P2)
+
+- Sahibin sözü: "Başka şubelerde lafmobil uygulaması ve e-ticaret sitesi olmayacak; yeni eklenen şubelerde bu davranışa
+  göre değiştirmen gereken bir şey varsa değiştir." Plan [sube-urunleri.md](sube-urunleri.md) E1, P2 (menu-yonetimi.md
+  S1, K25).
+- Şube özelliği `site` (`src/lib/branch-features.ts`: `LOCKED_FEATURES`, `siteBagli`): Şube ayarları'nın listesinde yok,
+  `featureChangeError` açmayı ve kapatmayı reddeder; göç `drizzle/0102_yeni_sube_sitesiz.sql` yalnız `tuzla` ve
+  `marina`'ya ekler ve sütunun varsayılanını `{yemek_karti}` yapar (`NEW_BRANCH_FEATURES`).
+- `kurulumBaglantilari` `site` alır; kurulum kodu ve kasa açılışı şubeyi özellikleriyle okuyup `siteBagli` geçirir.
+  `/api/panel/pos/baglanti` şubeyi okur, `dagitilanBaglantilar(env, { site })`; anahtar sınamasının sürümü değişmez,
+  site bağı olmayan kasanın raporu `baglantiRaporu` ile eşlenir.
+- Tuzla ve Marina'nın özeti main'in eski hesabıyla sabit (`tests/asilpos-kurulum.test.ts` `SITE_SUBESI_SURUMU`).
+- Göç numarası: açık PR #209 da `0102_…` taşıyor; ikinci birleşen kendi göçünü yeniden üretir.
+
 
 - Sahibin sözü: "ladmin'den ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı olmadan." Tasarım
   [menu-yonetimi.md](menu-yonetimi.md) §4.3, §6.2; site ile sözleşme: sitede göç yok, 409 `duplicate_name` sonucu

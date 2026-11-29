@@ -219,7 +219,7 @@ test("kaynak: bağla kurulu şubede anahtara dokunmadan 409 döner; devral okunm
   const ret = bagla.indexOf('"zaten_kurulu"');
   assert.ok(ret > 0 && ret < bagla.indexOf("ensurePosKey("), "409 anahtardan önce");
   assert.ok(!read("src/server/asilpos/acilis.ts").includes("b?.devral") && !bagla.includes(".devral"), "devral alanı okunmaz");
-  assert.ok(bagla.includes("kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key })"), "yanıt kurulum koduyla aynı yardımcıdan");
+  assert.ok(bagla.includes("kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) })"), "yanıt kurulum koduyla aynı yardımcıdan");
   // Var olan uçlar: kurulum kodu aynı işleyici, yanıt türü aynı (ek alan yalnız isteğe bağlı personel)
   const kurulum = read("src/server/asilpos/kurulum.ts");
   assert.match(kurulum, /\| \{ status: 404 \| 410; body: \{ ok: false; error: string \} \};/);

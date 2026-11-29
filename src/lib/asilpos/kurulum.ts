@@ -105,10 +105,16 @@ export const KURULUM_DURUM_ETIKET: Record<KurulumDurumu, string> = {
   iptal: "İptal edildi",
 };
 
-/** Kasaya verilecek bağlantılar (AsilPOS'un ayarlar dosyasındaki adlarıyla); yalnız tanımlı ve yeterince uzun olanlar */
+/**
+ * Kasaya verilecek bağlantılar (AsilPOS'un ayarlar dosyasındaki adlarıyla); yalnız tanımlı ve yeterince uzun olanlar. Site
+ * çifti (`LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET`) yalnız `site` doğruysa: şubede site bağı açık mı
+ * (src/lib/branch-features.ts siteBagli; yalnız Tuzla ve Marina). Uzaktan çifti her kasaya
+ */
 export function kurulumBaglantilari(o: {
   panelUrl: string;
   syncSecret: string | null;
+  /** Şubenin kasasına site (laffogato.net, mobil uygulama) adresi ve anahtarı gider mi (siteBagli) */
+  site: boolean;
   env?: Record<string, string | undefined>;
 }): Record<string, string> {
   const env = o.env ?? process.env;
@@ -126,7 +132,7 @@ export function kurulumBaglantilari(o: {
   // giden anahtar adları kasanın ayarlar dosyasınınkiler: Uzaktan'ınki eski adla gider (kurulu kasanın beyaz listesi;
   // `surum` özeti adları da kapsar, ad değişirse her kasa ayarını yeniden yazıp yeniden başlar)
   pair("CLOUD_URL", "CLOUD_SECRET", TEL_UZAK_ADRES_ENV, TEL_UZAK_ANAHTAR_ENV);
-  pair("SITE_URL", "SITE_SECRET", "LAFFOGATO_URL", "LAFFOGATO_SYNC_SECRET");
+  if (o.site) pair("SITE_URL", "SITE_SECRET", "LAFFOGATO_URL", "LAFFOGATO_SYNC_SECRET");
   return out;
 }
 

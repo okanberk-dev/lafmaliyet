@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–29 Kasım 2026)
 
+- **Yeni şube site ve uygulama olmadan doğar** (dal yeni-sube-sitesiz, 29 Kasım; [docs/planlar/sube-urunleri.md](docs/planlar/sube-urunleri.md)
+  E1, P2): sahibin sözü "Başka şubelerde lafmobil uygulaması ve e-ticaret sitesi olmayacak". Şubeye yeni özellik `site`
+  (ekranda yok, formdan değiştirilemez; göç 0102 yalnız Tuzla ve Marina'ya ekler). Kurulum kodu, kasa açılışı ve
+  `GET /api/panel/pos/baglanti` site adresi ve anahtarını yalnız `site`'ı olan şubeye verir; Uzaktan çifti herkese.
+  Yeni şubenin varsayılanı yalnız yemek kartı (uygulama siparişi ve garson çağır yok). Tuzla ve Marina'nın yanıtı ve
+  özeti değişmedi (testle sabit). Belgeler: [docs/ASILPOS.md › Site bağı](docs/ASILPOS.md), [docs/SUBE.md › Şube özellikleri](docs/SUBE.md).
+
 - **Var olan ürünü sitede açıp bağlama: "Sitede aç ve bağla"** (bu PR, 29 Kasım; kullanıcı belgesi
   [docs/SITE-MENU.md › Var olan ürünü sitede açmak](docs/SITE-MENU.md)): sahip ürünü "Sitede de satılsın" görünmeden
   önce ekledi; ürün yalnız panelde kaldı, kasada ve Uzaktan'da görünmedi. Ürün kartının Site menüsü kartında, ürün bağlı

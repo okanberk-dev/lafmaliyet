@@ -233,10 +233,11 @@ export const branches = pgTable(
     posRate: doublePrecision("pos_rate").notNull().default(0.02),
     /**
      * Şubenin açık özellikleri (şube kapsamı B6; src/lib/branch-features.ts): "karaoke", "siparis" (uygulama siparişi),
-     * "garson" (masa çağrısı), "yemek_karti" (komisyon & hakediş). Yeni şube bugünkü davranışla, karaokesiz başlar
-     * (karaoke tek şubede); Tuzla'ya karaoke migration 0085'te. Online kanalda anlamı yok (boş)
+     * "garson" (masa çağrısı), "yemek_karti" (komisyon & hakediş), "site" (laffogato.net ve mobil uygulama bağlantısı;
+     * yalnız göçle). Yeni şube yalnız yemek kartıyla doğar (migration 0102; site ve uygulama yalnız Tuzla ve Marina'da);
+     * Tuzla'ya karaoke migration 0085'te, Tuzla ve Marina'ya site 0102'de. Online kanalda anlamı yok (boş)
      */
-    features: text("features").array().notNull().default(sql`'{siparis,garson,yemek_karti}'::text[]`),
+    features: text("features").array().notNull().default(sql`'{yemek_karti}'::text[]`),
     /**
      * Şubenin e-postası (şube kurulumu, docs/ASILPOS.md › Şube kurulumu): şubenin panel hesabı bu adresle açılır, AsilPOS
      * kurulum bağlantısı buraya gider. Boşsa kurulum bağlantısı gönderilmez (eski şubeler)
