@@ -262,6 +262,11 @@ export function openExistingDescription(homeName: string): string {
   return `Ürün laffogato.net menüsünde açılır ve bu ürüne bağlanır (${homeName}: web ve uygulama). ${siteCreateKasaNote(homeName)} Reçete ve geçmiş yerinde kalır.`;
 }
 
+/** Kartın cümlesi (düğmenin üstünde): sitede satışın hangi şubenin olduğunu ve kasaya geleceğini söyler */
+export function openExistingHint(homeName: string): string {
+  return `Ürün sitede yoksa buradan açın (${homeName}: web ve uygulama). ${siteCreateKasaNote(homeName)}`;
+}
+
 /** Başarı bildirimi (var olan ürün): yansıma cümlesi "Sitede de satılsın"ınkiyle aynı */
 export function openedNotice(name: string, opts: { onMenu: boolean; recovered: boolean; homeName: string }): { title: string; description: string } {
   const title = opts.recovered ? `${name} ilk denemede sitede açılmıştı; şimdi bu ürüne bağlandı` : `${name} sitede açıldı ve bu ürüne bağlandı${opts.onMenu ? "" : " (menüde gizli)"}`;
