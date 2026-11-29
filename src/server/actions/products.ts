@@ -28,6 +28,7 @@ import { getDb, schema as s } from "@/server/db";
 import { recordPriceChange } from "@/server/prices/record";
 import { PriceChangedError, writeSalePrice } from "@/server/prices/write";
 import { applyPushed, pushSaleChange } from "@/server/site-menu/push";
+import { retireEmptySaleItems, syncSaleItems } from "@/server/menu/sale-items";
 import { SITE_ACTOR } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
@@ -328,6 +329,8 @@ export async function saveRecipe(input: z.input<typeof recipeSchema>) {
         return row;
       });
       await recordRecipeVersion(tx, { productId: data.productId, before: recipeBefore, source: "edit", by: me });
+      // Ad, boy ya da kategori değiştiyse satış kalemi eşitlenir (ekranda görünmez; docs/planlar/kasa-menu-panelden.md §2.3)
+      await syncSaleItems(tx, [data.productId], { by: me.name, now });
       // Fiyat yazıldıysa ve değiştiyse geçmişe ve kasanın (ModPOS) listesine (kuruşu aynıysa yazılmaz). Dokunulmayan
       // fiyat yerelde yazılmadı: okumadan sonra başka yerde değişmişse o değişiklik kendi kaydını zaten yazdı. Yalnız
       // menü durumu siteye gittiyse ve sitenin yanıtı başka bir fiyat taşıdıysa o fiyat sitenindir ("laffogato.net")
@@ -377,7 +380,11 @@ export async function deleteProduct(id: number) {
     // değişirdi (eşleşmesiz satır ortalama maliyet oranıyla hesaplanır), fiyat geçmişi kaybolurdu. Pasif yapılır.
     const blocker = productDeleteBlocker(await productHistoryCounts(p));
     if (blocker) throw new UserError(blocker);
-    await db.delete(s.products).where(eq(s.products.id, p.id));
+    await db.transaction(async (tx) => {
+      await tx.delete(s.products).where(eq(s.products.id, p.id));
+      // Satırı kalmayan satış kalemi arşivlenir (kimliği bir daha verilmez)
+      await retireEmptySaleItems(tx, [p.saleItemId]);
+    });
     // Sitedeki kalem kalır; yalnız panelin bağlantısı ürünle birlikte gider
     await logActivity(me, "Ürün silindi", `${p.name} ${p.size}${p.siteMenuId ? ` (site bağlantısı da kaldırıldı: ${p.siteMenuId} ${p.siteMenuSlot})` : ""}`);
     refresh();

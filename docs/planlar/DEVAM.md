@@ -373,6 +373,15 @@ girdikten sonra).
   kararları 29 Kasım'da değişmişti; yerlerine geçen tasarım bu belgededir, geri kalanı geçerli.
 - Sahibe kalanlar (belgenin §12.3'ü): geçiş günü ve ilk şube (öneri Marina), görsel deposu ve Uzaktan ↔ panel
   anahtarı, uygulamanın mağaza sürümü, Marina'da online siparişin ayrıntıları.
+- **P1 (dal satis-kalemi-veri-modeli, 29 Kasım):** üç tablo ve `products.sale_item_id`; göç `0105_satis_kalemi` +
+  `0106_satis_kalemi_veri` (geri doldurma, tekrar güvenli); `src/lib/menu/sale-items.ts` (saf), `src/server/menu/sale-items.ts`
+  (`loadBranchMenu`, `syncSaleItems`, `retireEmptySaleItems`). Prova iki yerel kopyada (`lm_a1_canli`, `lm_yedek_prova`'nın
+  kopyaları): her satırın kalemi var, bağlı kalem = farklı site kimliği, ikiden çok satırlı kalem yok, var olan tablolarda
+  değişen değer yok, maliyet ucunun gövdesi aynı. **P2'ye kalanlar (P1'de bilerek yok):** `touchBranchMenu` ve `rev`'in
+  artması (§11.1'de P2); sitenin şube fiyatı ve adının her çekmede aynaya yazılması (P1 yalnız göçte kopyaladı; okuyucu
+  P2'de kullanılmadan önce); P1'in derlemesiyle yayına girmesi arasında eski sürümün açtığı ürünün kalemi (0106'in veri
+  adımı tekrar güvenli: P2'nin göçünde yeniden koşar ya da ürün ilk düzenlemede eşitlenir); seed'in ürünleri kalemsizdir
+  (yalnız geliştirme verisi).
 
 ## 29 Kasım: Tuzla'nın ModPOS geçmişi, içe aktarma (dal modpos-gecmis-ice-aktar)
 
@@ -408,8 +417,8 @@ girdikten sonra).
 ## 30 Kasım gece: KALANLAR.md gerçek durumla (dal kalanlar-30-kasim)
 
 - KALANLAR.md'nin §4'ü üç depodaki PR'lar ve kodla karşılaştırılıp yeniden sıralandı: (1) sabah doğrulaması (Tuzla
-  kasasının ModPOS dönemi) ve ModPOS / su fiyatı kaldırma (#226); (2) açık PR'lar (P1 #221, Yemeksepeti #223, sitede
-  büyük İ, panel temasının kalanı, Uzaktan açılış ekranı); (3) ana iş tasarımın §11.2 sırasıyla (K1, S2, P2, K2, P3 …
+  kasasının ModPOS dönemi) ve ModPOS / su fiyatı kaldırma (#226); (2) açık işler (Yemeksepeti #223, sitede büyük İ,
+  panel temasının kalanı, Uzaktan açılış ekranı); (3) ana iş tasarımın §11.2 sırasıyla (P1 #221 bitti; K1, S2, P2, K2 …
   Marina geçişi); (4) öteki kalanlar (Ş-E6, M-A2, Y1, U2, K8, W1, F1, PS2, L3, O1, L5–L12, Ş-E8/9, S2, G1, G2, B1, O3);
   (5) ModPOS tablo silme. Kurallara eşik %95, otomatik devamın kurulması, başka oturumlarla çakışma, makine yükü ve iz
   denetimi eklendi. Biten iş YAPILACAKLAR.md › Bitenler'de tek satırda.
