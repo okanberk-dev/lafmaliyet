@@ -15,7 +15,8 @@ import { modposThroughOf } from "./sales";
  * Kurallar:
  * - Günler geçiş gününden ÖNCE, en çok MODPOS_DAYS_MAX gün geriye; geçiş günü boşsa gün yok. Marina geçişten sonra
  *   ModPOS'a dönmez (sahip, 23 Kasım 2026): geçiş günü ve sonrasının föyü ya da raporu hiç gitmez.
- * - Kaynak (`kaynak`): günün kasa raporu (`kasa_raporu`); raporsuz günde kapanmış ModPOS föyü (`foy`, modposFoyInput).
+ * - Kaynak (`kaynak`): günün kasa raporu (`kasa_raporu`); raporsuz günde kapanmış ModPOS föyü (`foy`, modposFoyInput);
+ *   ikisi de yoksa yöneticinin ModPOS Patron'dan içe aktardığı gün (`ice_aktarim`, src/lib/asilpos/modpos-ice-aktarim.ts).
  *   Föy günü Ayarlar › ModPOS › Ay rakamına yedek'ten ve ay rakamının kesintisiz kısım kuralından BAĞIMSIZ gider
  *   (CONTRACT §9: Uzaktan boş gün göstermesin); panelin kendi ay kuralı değişmez (src/server/data/cash-reports.ts
  *   tillRows). Yükleyici src/server/asilpos/modpos-gunler.ts.
@@ -56,8 +57,11 @@ export interface ModposKdv {
   vat: number;
 }
 
-/** Günün paneldeki kaynağı: kasa raporu ya da (raporsuz günde) kapanmış ModPOS föyü */
-export type ModposDayKaynak = "kasa_raporu" | "foy";
+/**
+ * Günün paneldeki kaynağı: kasa raporu, (raporsuz günde) kapanmış ModPOS föyü ya da (ikisi de yoksa) ModPOS Patron'dan
+ * içe aktarılan gün. AsilPOS bilmediği değeri yok sayar (gün yine alınır; `kaynak` isteğe bağlı)
+ */
+export type ModposDayKaynak = "kasa_raporu" | "foy" | "ice_aktarim";
 
 /** Yanıtın bir günü (sözleşmenin alan sırası; `kaynak` CONTRACT §9 ile sona eklendi) */
 export interface ModposDay {
@@ -115,7 +119,7 @@ export interface ModposDayInput {
   discounts: number | null;
   /** Ödenmez / ikram (ciro dışı) */
   offRevenue: number | null;
-  /** Günün saklanan KDV dökümü: kasa raporunun yazarkasa dökümü; föyde yok */
+  /** Günün saklanan KDV dökümü: kasa raporunun yazarkasa dökümü ya da içe aktarılan dosyanınki; föyde yok */
   vat?: readonly OkcVatLine[] | null;
 }
 
@@ -253,7 +257,7 @@ export function modposFoyInput(sheet: ModposSheetInput): ModposDayInput | null {
   };
 }
 
-/** Pencere içindeki günler, güne göre sıralı; aynı gün iki kez verilirse ilki (yükleyici raporu föyden önce verir) */
+/** Pencere içindeki günler, güne göre sıralı; aynı gün iki kez verilirse ilki (yükleyici rapor, föy, içe aktarılan sırasıyla verir) */
 export function modposDays(inputs: readonly ModposDayInput[], window: { from: string; to: string }): ModposDay[] {
   const seen = new Set<string>();
   const out: ModposDay[] = [];

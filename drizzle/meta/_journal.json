@@ -729,6 +729,13 @@
       "when": 1795958530764,
       "tag": "0103_paket_servis_anahtarlari",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1795978112694,
+      "tag": "0104_modpos_ice_aktarim",
+      "breakpoints": true
     }
   ]
 }
