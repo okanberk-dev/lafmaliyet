@@ -56,10 +56,8 @@ export const AY_SONU_INFO =
 /** Genel bakış'taki "Ay sonu tahmini kâr/zarar" rakamının bilgi ipucu */
 export const AY_SONU_STAT_INFO =
   "Böyle giderse: bugüne kadarki Gelir-gider kârı + kalan günlerin cirosu × katkı payı − ayın kalan sabit gideri. Ayrıntısı Ay sonu tahmini kartında.";
-/** Standart ayın başabaş KPI'ının ipucunun sonuna eklenen cümle */
-export const BREAK_EVEN_STANDARD_NOTE = "Bu, standart bir ayın günlük başabaşıdır. Bu ayın kalan günleri için Ay sonu tahmini kartına bakın.";
-/** Standart ayın başabaş KPI'ının yeni adı (§12.1; PR-2'de ekranlara bağlanır) */
-export const BREAK_EVEN_STANDARD_LABEL = "Olağan bir ayda günlük başabaş";
+/** Standart ayın başabaş KPI'ının adı ve ipucu cümlesi (§12.1, §12.6): bağımlılıksız modülde, istemci bileşenleri için */
+export { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_MONTHLY_LABEL, BREAK_EVEN_STANDARD_NOTE } from "./break-even-label";
 
 // ---------------------------------------------------------------- Kartın başlığı ve blokları (§12.2, §12.3)
 

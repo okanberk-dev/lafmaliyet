@@ -10,6 +10,7 @@ import { test } from "node:test";
 
 import { breakEvenNeeds, profitGroups, scenarioBreakEvenItems, scenarioFixedItems } from "../src/app/panel/analiz/breakdowns";
 import { impactData, impactModel, settingsImpact } from "../src/app/panel/ayarlar/impact";
+import { aySonuOf } from "../src/lib/calc/ay-sonu";
 import { createModel } from "../src/lib/calc/engine";
 import { applyScenario, breakEvenOf, dashboard, expensePlanSub, requiredDailyRevenue, scenarioBase } from "../src/lib/calc/insights";
 import type { Dataset, ExpenseCategory, ExpenseEntry, Invoice, SalesLine } from "../src/lib/calc/types";
@@ -58,7 +59,7 @@ function converted(entries: ExpenseEntry[] = [entry(1, 1, "2026-10-01", 50_000)]
 
 // ---------------------------------------------------------------- E-13: aylık girişe çevrilen gider
 
-test("E-13: sabit gideri aynı tutarlı aylık girişe çevirmek başabaşı ve ay sonu tahminini değiştirmez", () => {
+test("E-13: sabit gideri aynı tutarlı aylık girişe çevirmek başabaşı ve ay sonu tahmininin başabaşını değiştirmez", () => {
   const before = dashboard(createModel(base), "2026-10");
   const model = createModel(converted());
   const after = dashboard(model, "2026-10");
@@ -66,7 +67,12 @@ test("E-13: sabit gideri aynı tutarlı aylık girişe çevirmek başabaşı ve 
   close(before.fixedStandardTotal - after.fixedStandardTotal, 50_000, "Excel temeli 50.000 düştü");
   close(after.breakEven.fixed, before.breakEven.fixed, "başabaşın sabit gideri aynı", 1);
   close(after.breakEvenDaily, before.breakEvenDaily, "başabaş günlük ciro (±1 ₺)", 1);
-  close(after.forecast!.projectedProfit, before.forecast!.projectedProfit, "ay sonu tahmini (±1 ₺)", 1);
+  // Ay sonu tahmini kartının bu ayki başabaşı (aySonuOf; kasa geçmişi olmadan "henüz erken", başabaş yine var)
+  const ay = { viewBranches: [{ id: "tuzla", name: "Tuzla", openedOn: null }], tillRecent: [], closedByBranch: { tuzla: [] } };
+  const aBefore = aySonuOf(createModel({ ...base, ...ay }), { today: "2026-10-20", target: null });
+  const aAfter = aySonuOf(createModel({ ...converted(), ...ay }), { today: "2026-10-20", target: null });
+  assert.ok(aBefore?.breakEven && aAfter?.breakEven, "bu ayın başabaşı hesaplandı");
+  close(aAfter.breakEven.kasaMonth, aBefore.breakEven.kasaMonth, "bu ayın başabaşı (±1 ₺)", 1);
   assert.deepEqual(
     after.breakEven.expenses.map((x) => ({ name: x.cat.name, amount: x.amount, source: x.source, from: x.from })),
     [{ name: "Influencer", amount: 50_000, source: "entered", from: "2026-10" }],
@@ -277,20 +283,8 @@ test("E-12: online brüt kâr senaryoda ayrı satır; kaydırıcılar değiştir
   close(n.fixedNet, b.fixed - b.online, "satışın karşılayacağı sabit gider");
 });
 
-// ---------------------------------------------------------------- E-41: kapalı günler
-
-test("E-41: süren ayda kapalı işaretli gün ay sonu öngörüsünü orantılı düşürür (Genel bakış)", () => {
-  const plain = dashboard(createModel(base), "2026-10");
-  // Ekim 2026: 16 açık gün girildi (Excel); 30 ve 31 Ekim kapalı işaretli (ileri tarihli)
-  const closedModel = createModel({ ...base, closedDays: ["2026-10-30", "2026-10-31", "2026-11-02"] });
-  const d = dashboard(closedModel, "2026-10");
-  const f = d.forecast!;
-  assert.equal(f.closedDays, 2, "yalnız ayın günleri");
-  assert.equal(f.monthDays, 29);
-  close(f.projectedRevenue, (293_909 / 16) * 29, "29 açık gün");
-  close(plain.forecast!.projectedRevenue, (293_909 / 16) * 31, "kapalı gün yokken 31");
-  close(f.projectedProfit, f.projectedRevenue * d.grossRatio - d.breakEven.fixed, "tahmini kâr aynı tabanla");
-});
+// E-41 (süren ayda kapalı işaretli gün): ay sonu tahmini kapalı günü kalan günden düşer (tests/ay-sonu.test.ts örnek 3,
+// tests/ay-sonu-motor.test.ts); Genel bakış'ın eski "ciro ÷ açık gün × ayın açık günü" tahmini kaldırıldı
 
 // ---------------------------------------------------------------- Nakit planı (E-13, E-41, E-46)
 

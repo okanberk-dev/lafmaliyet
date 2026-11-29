@@ -127,7 +127,7 @@ test("Özet = Excel Panel: para nereye gitti, Kira/Personel/Reklam/Diğer, net k
   close(val(rowOf(ws, "– Reklam").getCell(2)), g.advertising, "reklam (B11)");
   close(val(rowOf(ws, "– Diğer sabit giderler").getCell(2)), g.otherFixed, "diğer (B12)");
   close(val(rowOf(ws, "EYLÜL NET KÂR / ZARAR").getCell(2)), g.netProfit, "net kâr (B13)");
-  close(val(rowOf(ws, "Zarar etmemek için GÜNLÜK ciro").getCell(2)), g.breakEvenDaily, "başabaş (B16)");
+  close(val(rowOf(ws, "Olağan bir ayda günlük başabaş").getCell(2)), g.breakEvenDaily, "başabaş (B16)");
   close(val(rowOf(ws, "Eylül günlük ortalama ciro").getCell(2)), g.dailyAvg, "günlük ortalama (B17)");
   close(val(rowOf(ws, "Reçeteye göre maliyet oranı").getCell(2)), g.recipeCostRatio, "reçete oranı (B22)");
   close(val(rowOf(ws, "Faturaya göre maliyet oranı").getCell(2)), g.invoiceCostRatio, "fatura oranı (B23)");

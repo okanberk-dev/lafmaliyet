@@ -6,6 +6,7 @@
 import { withRemainder, type BreakdownGroup, type BreakdownRow } from "@/lib/breakdown";
 import { fixedMonthly, type Model } from "@/lib/calc/engine";
 import { breakEvenOf, dashboard, expensePlanSub, listDaysText, listShareFactor, type applyScenario, type ScenarioBase } from "@/lib/calc/insights";
+import { BREAK_EVEN_STANDARD_MONTHLY_LABEL } from "@/lib/calc/break-even-label";
 import type { FixedExpense } from "@/lib/calc/types";
 import { money, num, pct, tl } from "@/lib/format";
 
@@ -256,7 +257,7 @@ export function profitGroups(o: Sides & { fixedItems: BreakdownRow[]; month: str
   ];
 }
 
-/** Başabaş günlük ciro: sabit giderler ÷ brüt kâr oranı ÷ açık gün (girdiler ve ara sonuç) */
+/** Olağan bir ayda günlük başabaş: sabit giderler ÷ brüt kâr oranı ÷ açık gün (girdiler ve ara sonuç) */
 export function breakEvenGroups(o: Sides & { acikGun: number; breakEvenItems?: BreakdownRow[] }): BreakdownGroup[] {
   const { s } = o;
   const monthly = s.grossRatio > 0 ? s.toCover / s.grossRatio : null;
@@ -278,7 +279,7 @@ export function breakEvenGroups(o: Sides & { acikGun: number; breakEvenItems?: B
       rows: [
         ...fixedRows(o),
         ratioRow(o),
-        info("monthly", "Başabaş aylık ciro", monthly, tl(monthly), monthly === null ? NO_RATIO : s.onlineCover ? "Kasanın karşılayacağı ÷ brüt kâr oranı" : "Sabit giderler ÷ brüt kâr oranı"),
+        info("monthly", BREAK_EVEN_STANDARD_MONTHLY_LABEL, monthly, tl(monthly), monthly === null ? NO_RATIO : s.onlineCover ? "Kasanın karşılayacağı ÷ brüt kâr oranı" : "Sabit giderler ÷ brüt kâr oranı"),
         daysRow(o.acikGun),
       ],
     },

@@ -5,7 +5,11 @@
  */
 
 import { daysInMonth, uncountedCogsSummary, uncountedCogsText, yearMonths, type Model } from "../../calc/engine";
+import { aySonuOf, type AySonu } from "../../calc/ay-sonu";
+import { aySonuBreakdown, aySonuHeader, aySonuNotes, cutoffDate, roundTl } from "../../calc/ay-sonu-text";
+import { BREAK_EVEN_STANDARD_LABEL } from "../../calc/break-even-label";
 import { alerts, dashboard, missingRevenueText, yearTotals, yearTrend } from "../../calc/insights";
+import { businessDate } from "../../cash-report";
 import { kasaMonthLine, missingSentence } from "../../cash-month";
 import { monthKasa, periodKasa } from "../../asilpos/kasa";
 import { cleanName, monthLabel, num, panelUrl, pct, pctNum, r2, r2n, tl } from "./common";
@@ -51,8 +55,29 @@ export interface MonthSummary {
     sabitGider: number;
     netKar: number;
   } | null;
-  /** Yalnız süren ay */
-  tahmin: { aySonuCiroKdvDahil: number; aySonuKar: number; dayanakAy: string | null } | null;
+  /**
+   * Yalnız süren ay: Genel bakış ve Gelir-gider'deki Ay sonu tahmini kartıyla aynı hesap (aySonuOf; docs/AY-SONU-TAHMINI.md).
+   * Tahminler 100 ₺'ye yuvarlı; "erken"de kâr ve kalan ciro null (başabaş yine olabilir)
+   */
+  tahmin: {
+    durum: "tahmin" | "erken";
+    kalite: "iyi" | "az-veri" | null;
+    /** Gelir-gider'de sayılan son gün (YYYY-MM-DD) */
+    kesimGunu: string;
+    kalanGun: number;
+    /** Gelir-gider'in bu ayki KÂR / ZARAR'ı (KDV hariç) */
+    buguneKadarKar: number;
+    aySonuKar: { temkinli: number; orta: number; iyimser: number } | null;
+    aySonuCiroKdvHaric: number | null;
+    kalanCiroKdvDahil: number | null;
+    /** Bu ayın başabaş kasa cirosu (KDV dahil): bugüne kadar yapılan + kalan günlerde kârı sıfırlayan ciro */
+    basaBasKdvDahil: number | null;
+    /** Kalan günlerde günde en az (KDV dahil); başabaş karşılandıysa 0, gün kalmadıysa ya da hesaplanamazsa null */
+    gundeEnAzKdvDahil: number | null;
+    /** Tahmine giren kasa günü (son 8 hafta, açılış günü hariç) */
+    dayanakGun: number;
+    notlar: string[];
+  } | null;
   basaBas: { gunlukCiroKdvDahil: number | null; gunlukOrtalama: number | null; ilerlemeYuzde: number | null };
   enCokKazandiran: { ad: string; boy: string; adet: number; kar: number }[];
   uyarilar: string[];
@@ -76,7 +101,55 @@ export function dataMonths(model: Model): string[] {
 /** KDV böleni, iki ondalıkla ("1,10") */
 const kdvText = (rate: number) => num(1 + rate, 2, 2);
 
-export function monthSummary(model: Model, month: string, ctx: { base: string }): MonthSummary {
+/** JSON okunaklı kalsın: bölünmez boşluk düz boşluk (tarihler "20 Kasım") */
+const plainSpace = (text: string) => text.replace(/\u00a0/g, " ");
+
+/** `tahmin` alanı: kartın rakamları, tahminler 100 ₺'ye yuvarlı */
+function aySonuSummary(a: AySonu): NonNullable<MonthSummary["tahmin"]> {
+  const be = a.breakEven;
+  return {
+    durum: a.state,
+    kalite: a.quality,
+    kesimGunu: cutoffDate(a),
+    kalanGun: a.remaining.days,
+    buguneKadarKar: r2(a.todate.profit),
+    aySonuKar: a.profit ? { temkinli: roundTl(a.profit.low), orta: roundTl(a.profit.mid), iyimser: roundTl(a.profit.high) } : null,
+    aySonuCiroKdvHaric: a.revenueEnd ? roundTl(a.revenueEnd.mid) : null,
+    kalanCiroKdvDahil: a.profit && a.remaining.kasa ? roundTl(a.remaining.kasa.mid) : null,
+    basaBasKdvDahil: be ? roundTl(be.kasaMonth) : null,
+    gundeEnAzKdvDahil: be ? (be.covered ? 0 : be.perDay === null ? null : roundTl(be.perDay)) : null,
+    dayanakGun: a.basis.observed,
+    notlar: aySonuNotes(a).map((n) => plainSpace(n.title)),
+  };
+}
+
+/** Ay sonu tahmininin hesap satırları: kartın dökümünün bölümleri (aySonuBreakdown) ve başabaş */
+function aySonuHesap(a: AySonu): string[] {
+  const out: string[] = [];
+  const b = aySonuBreakdown(a);
+  if (a.profit && b.groups.length) {
+    const parts = b.groups.map((g) => {
+      const v = g.rows.reduce((x, row) => x + row.amount, 0);
+      return `${g.label} ${v < 0 ? "−" : "+"} ${tl(Math.abs(v))}`;
+    });
+    out.push(
+      `Ay sonu tahmini (${aySonuHeader(a).description}) = ${parts.join(", ")} ≈ ${tl(roundTl(a.profit.mid))} (KDV hariç; temkinli ≈ ${tl(roundTl(a.profit.low))}, iyimser ≈ ${tl(roundTl(a.profit.high))}). Kalan günlerin cirosu her şubenin son 4 haftasındaki aynı günlerin ortancası`,
+    );
+  }
+  const be = a.breakEven;
+  if (be) {
+    out.push(
+      be.covered
+        ? `Bu ayın başabaş kasa cirosu ≈ ${tl(roundTl(be.kasaMonth))} (KDV dahil): bugüne kadar ${tl(be.done)} yapıldı, sabit giderler karşılandı`
+        : `Bu ayın başabaş kasa cirosu ≈ ${tl(roundTl(be.kasaMonth))} (KDV dahil): bugüne kadar ${tl(be.done)}, kalan ≈ ${tl(roundTl(be.remaining))}${
+            be.perDay !== null ? `; kalan ${num(a.remaining.days)} günde günde en az ≈ ${tl(roundTl(be.perDay))}` : ""
+          }`,
+    );
+  }
+  return out.map(plainSpace);
+}
+
+export function monthSummary(model: Model, month: string, ctx: { base: string; now?: Date }): MonthSummary {
   const st = model.settings;
   // Ayın kasası (metinler; geçiş günü boşken ve öncesinde ModPOS, sonra AsilPOS; denetim E-39)
   const mk = monthKasa(month, st.asilposGecisGunu);
@@ -175,25 +248,17 @@ export function monthSummary(model: Model, month: string, ctx: { base: string })
     uyarilar.push(`${label} için ürün satış listesi yok: reçeteye göre kâr hesaplanamadı.`);
   }
 
-  const f = d.forecast;
-  const tahmin = f ? { aySonuCiroKdvDahil: r2(f.projectedRevenue), aySonuKar: r2(f.projectedProfit), dayanakAy: f.refMonth } : null;
-  if (f && info?.posRevenue) {
-    hesap.push(
-      `Ay sonu tahmini = ${tl(info.posRevenue)} ÷ ${num(f.daysElapsed)} gün × ${num(f.monthDays)} gün${f.closedDays ? ` (${num(f.dim)} günden ${num(f.closedDays)} kapalı işaretli gün düşüldü)` : ""} = ${tl(f.projectedRevenue)} ciro (KDV dahil)`,
-    );
-    hesap.push(
-      `Ay sonu kârı ≈ ${tl(f.projectedRevenue)} × ${pct(d.grossRatio)} brüt kâr oranı${f.refMonth ? ` (${monthLabel(f.refMonth)})` : ""}${
-        f.projectedOnline !== null ? ` + ${tl(f.projectedOnline)} laffogato.net online brüt kârı` : ""
-      } − ${tl(d.fixedStandardTotal)} standart aylık sabit gider${d.breakEven.expensesTotal ? ` − ${tl(d.breakEven.expensesTotal)} her ay girilen harcamalar` : ""} = ${tl(f.projectedProfit)}`,
-    );
-  }
+  // Ay sonu tahmini yalnız süren ay için (kartla aynı hesap); online kanalda ya da kasası olan şube yokken yok
+  const a = month === model.currentMonth ? aySonuOf(model, { today: businessDate(ctx.now ?? new Date()), target: null }) : null;
+  const tahmin = a ? aySonuSummary(a) : null;
+  if (a) hesap.push(...aySonuHesap(a));
   if (d.breakEvenDaily !== null) {
     const be = d.breakEven;
     const parts = [`${tl(be.standard)} standart aylık sabit gider`];
     if (be.expensesTotal) parts.push(`+ ${tl(be.expensesTotal)} her ay girilen harcamalar`);
     if (be.onlineCover) parts.push(`− ${tl(be.onlineCover.grossProfit)} laffogato.net online brüt kârı (${monthLabel(be.onlineCover.month)})`);
     hesap.push(
-      `Başabaş günlük ciro = ${parts.length > 1 ? `(${parts.join(" ")})` : parts[0]} ÷ ${pct(d.grossRatio)} brüt kâr oranı ÷ ayda ${num(st.acikGun)} açık gün = ${tl(d.breakEvenDaily)} (KDV dahil)`,
+      `${BREAK_EVEN_STANDARD_LABEL} = ${parts.length > 1 ? `(${parts.join(" ")})` : parts[0]} ÷ ${pct(d.grossRatio)} brüt kâr oranı ÷ ayda ${num(st.acikGun)} açık gün = ${tl(d.breakEvenDaily)} (KDV dahil; standart bir ayın planlama rakamı, bu ayın kalan günleri için tahmin.gundeEnAzKdvDahil)`,
     );
   }
 

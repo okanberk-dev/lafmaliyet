@@ -30,17 +30,18 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, Well } from "@/components/ui/card";
 import { Gauge } from "@/components/ui/gauge";
-import { EmptyState, GrowthPill, InfoTip, KeyValue, PageSkeleton, Progress, SegmentStrip, Signed, Stat } from "@/components/ui/misc";
+import { EmptyState, GrowthPill, InfoTip, KeyValue, PageSkeleton, Progress, progressTone, SegmentStrip, Signed, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { ALL_BRANCHES, BRANCH_PARAM, branchViewNote, type BranchScope } from "@/lib/branches";
+import type { AySonu } from "@/lib/calc/ay-sonu";
+import { approx, AY_SONU_STAT_INFO, aySonuBreakdown, aySonuNotes, aySonuTitle, BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE, roundTl } from "@/lib/calc/ay-sonu-text";
 import { posCommissionNote, shiftMonth, type ProductStatus } from "@/lib/calc/engine";
 import {
   alerts,
   dailyChange,
   dashboard,
-  forecastMonthOf,
   listDaysText,
   missingRevenueText,
   unpaidSummary,
@@ -64,6 +65,7 @@ import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/dal";
 import { areaScope, currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { loadAySonu } from "@/server/data/ay-sonu";
 import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/data/dataset";
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
@@ -77,13 +79,13 @@ import { loadUpcoming } from "@/server/notify/digest";
 import { parasutAccountForScope } from "@/server/parasut/accounts";
 import { isParasutConfigured } from "@/server/parasut/config";
 
+import { AySonuCard } from "./ay-sonu-card";
 import { DashboardAlerts } from "./dashboard-alerts";
 import { DashboardCashPlan } from "./dashboard-cash-plan";
 import {
   actualProfitBreakdown,
   breakEvenBreakdown,
   dailyAvgBreakdown,
-  forecastBreakdown,
   grossProfitBreakdown,
   netProfitBreakdown,
   netSalesBreakdown,
@@ -123,11 +125,7 @@ export default function DashboardPage({ searchParams }: PageProps<"/panel">) {
 }
 
 type Theoretical = NonNullable<DashboardData["theoretical"]>;
-type Forecast = NonNullable<DashboardData["forecast"]>;
 type YearMonth = ReturnType<typeof yearTrend>[number];
-
-/** Başabaşa göre ilerleme: ≥ %100 yeşil, %85 üstü turuncu, altı kırmızı */
-const progressTone = (p: number) => (p >= 1 ? "green" : p > 0.85 ? "amber" : "red");
 
 /** Önceki aya göre değişim oranı; karşılaştırılacak değer yoksa ya da 0 ise null */
 function growthOf(cur: number | null | undefined, before: number | null | undefined): number | null {
@@ -234,7 +232,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // (bildirimlerde alerts() olduğu gibi kalır)
   // Hammadde zammı yüzünden fiyatı hedefin altına düşen ürünler (Ürünler sayfasındaki zam bölümüne götürür) ve 6
   // haftalık nakit planı (model ve ödemeler paylaşılır; yüklenemezse kart görünmez, sayfa açılır)
-  const [priceAlerts, cashPlan, stockAlert] = await Promise.all([
+  const [priceAlerts, cashPlan, stockAlert, aySonu] = await Promise.all([
     loadPriceAlerts(model).catch(() => null),
     // Nakit planı alanı (şube ayrımı parça 4; Nakit planı sayfası gibi): firma kipinde ve "Tümü"de firmanın planı (bütün
     // şubelerin modeli ve ödemeleri; ikinci kez okunmaz), şube kipinde şubenin nakit akışı
@@ -251,6 +249,12 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     // Kritik stok (Marina, tahmini; docs/STOK-TAHMINI.md): yalnız Marina ya da "Tümü" seçiliyken okunur, okunamazsa çizilmez
     loadStockAlert().catch((e: unknown) => {
       console.error("[tahmini-stok]", e);
+      return null;
+    }),
+    // Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili ay ne olursa olsun bu ayın; online kanalda yok.
+    // Hesaplanamazsa kart çizilmez, sayfa açılır
+    loadAySonu(model).catch((e: unknown) => {
+      console.error("[ay-sonu]", e);
       return null;
     }),
   ]);
@@ -272,11 +276,6 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // Ayın kasası (ürün satışlarının metinleri; geçiş günü boşken ve öncesinde "ModPOS", sonra "AsilPOS", geçiş ayında
   // modelin saydığı bölünmeyle; denetim E-39)
   const mk = salesMonthKasa(month, st.asilposGecisGunu, model.ds.asilposSales);
-
-  // Süren ayın gidişatı (ay sonu tahmini): yalnızca bugünün ayı için, bitmiş aylar için asla
-  const forecastMonth = forecastMonthOf(model);
-  const current = forecastMonth && forecastMonth !== month ? dashboard(model, forecastMonth) : d;
-  const forecast = forecastMonth ? current.forecast : null;
 
   const t = d.theoretical;
   const purchases = model.goodsPurchases(month);
@@ -332,8 +331,6 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     : [];
 
   const showBreakEven = !!d.dailyAvg && d.breakEvenProgress !== null;
-  const showForecast = !!t && !!forecast;
-  const projected = d.forecast?.projectedProfit ?? 0;
 
   // Önceki ayla karşılaştırma (aynı metrik, aynı hesap). Süren ayın toplamları tam bir ayla kıyaslanmaz;
   // günlük ortalama iki ayda da aynı temelde (POS ÷ açık gün ya da liste ÷ açık gün) kıyaslanır.
@@ -638,18 +635,18 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   sub="KDV dahil"
                 />
               </StatBreakdown>
-              <ThirdStat d={d} projected={projected} breakdown={d.monthState === "closed" ? actualProfitBreakdown(model, d) : forecastBreakdown(d)} />
+              <ThirdStat d={d} aySonu={aySonu} breakdown={d.monthState === "closed" ? actualProfitBreakdown(model, d) : aySonuStatBreakdown(d, aySonu)} />
             </>
           )}
           <StatBreakdown {...breakEvenBreakdown(model, d)}>
             <Stat
               compact
               icon={<Target />}
-              label="Zarar etmemek için günlük satış (başabaş)"
+              label={BREAK_EVEN_STANDARD_LABEL}
               // Toplam paranteze alınır: (A + B − C) ÷ oran ÷ gün (dökümle aynı)
               info={`Zarar etmemek için gereken günlük ciro (KDV dahil): ${d.breakEven.expensesTotal || d.onlineCover ? "(" : ""}standart aylık sabit gider ${tl(d.fixedStandardTotal)}${
                 d.breakEven.expensesTotal ? ` + her ay girilen harcamalar ${tl(d.breakEven.expensesTotal)}` : ""
-              }${d.onlineCover ? ` − ${monthLabel(d.onlineCover.month)} laffogato.net online satışının brüt kârı ${tl(d.onlineCover.grossProfit)}` : ""}${d.breakEven.expensesTotal || d.onlineCover ? ")" : ""} ÷ ${d.refMonth ? `${monthLabel(d.refMonth)} ` : ""}brüt kâr oranı (brüt kâr ÷ ciro, ${pct(d.grossRatio)}) ÷ ayda açık gün (${st.acikGun}, Şube ayarları).${d.breakEven.sharedHidden ? " İşletme geneli sabit giderler şubenin başabaşına girmez (Tümü'de sayılır)." : d.breakEven.shared > 0 ? ` İşletme geneli sabit giderler (${tl(d.breakEven.shared)}) şubenin başabaşına girmez; Tümü'de bir kez sayılır.` : ""}`}
+              }${d.onlineCover ? ` − ${monthLabel(d.onlineCover.month)} laffogato.net online satışının brüt kârı ${tl(d.onlineCover.grossProfit)}` : ""}${d.breakEven.expensesTotal || d.onlineCover ? ")" : ""} ÷ ${d.refMonth ? `${monthLabel(d.refMonth)} ` : ""}brüt kâr oranı (brüt kâr ÷ ciro, ${pct(d.grossRatio)}) ÷ ayda açık gün (${st.acikGun}, Şube ayarları).${d.breakEven.sharedHidden ? " İşletme geneli sabit giderler şubenin başabaşına girmez (Tümü'de sayılır)." : d.breakEven.shared > 0 ? ` İşletme geneli sabit giderler (${tl(d.breakEven.shared)}) şubenin başabaşına girmez; Tümü'de bir kez sayılır.` : ""} ${BREAK_EVEN_STANDARD_NOTE}`}
               value={<CountUp value={d.breakEvenDaily} />}
               sub={
                 showBreakEven ? (
@@ -664,6 +661,10 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             </Stat>
           </StatBreakdown>
         </div>
+
+        {/* 1b. Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili ay ne olursa olsun bu ayın, tam genişlik; online
+            kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
+        {aySonu ? <AySonuCard data={aySonu} role="admin" place="genel-bakis" /> : null}
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px
             kalır, 5/12'lik maliyet kartı 270 px'e iner ve "ürün “Düşük kâr”" kutuları sözcük sözcük kırılırdı */}
@@ -796,11 +797,11 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           </div>
         ) : null}
 
-        {/* 4. Yıl grafiği + ay gidişatı */}
-        {trend.length || showForecast ? (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        {/* 4. Yıl grafiği (ay sonu tahmini yukarıdaki kartta) */}
+        {trend.length ? (
+          <div className="grid grid-cols-1 gap-4">
             {trend.length ? (
-              <Card className={showForecast ? "xl:col-span-8" : "xl:col-span-12"}>
+              <Card>
                 <CardHeader
                   icon={<ChartColumn />}
                   title={`${year} aylık gelir-gider`}
@@ -834,18 +835,6 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   </Well>
                 </CardContent>
               </Card>
-            ) : null}
-            {showForecast && forecast && forecastMonth ? (
-              <ForecastCard
-                className={trend.length ? "xl:col-span-4" : "xl:col-span-12"}
-                month={forecastMonth}
-                forecast={forecast}
-                dailyAvg={current.dailyAvg}
-                progress={current.breakEvenProgress}
-                grossRatio={current.grossRatio}
-                fixedStandard={current.fixedStandardTotal}
-                monthlyExpenses={current.breakEven.expensesTotal}
-              />
             ) : null}
           </div>
         ) : null}
@@ -897,11 +886,11 @@ function DailyRevenueCard({ month, days }: { month: string; days: { date: string
 }
 
 /**
- * Satış listesi olmayan ayın üçüncü rakamı: süren ayda ay sonu tahmini, bitmiş ayda
- * Gelir-gider'deki gerçek (faturaya göre) sonuç; tahmin yalnızca süren ay için yapılır. Dökümü sayfa kurar
- * (bitmiş ayda Gelir-gider satırları, süren ayda tahminin girdileri).
+ * Satış listesi olmayan ayın üçüncü rakamı: süren ayda Ay sonu tahmini kartının orta tahmini (aynı rakam, aynı döküm;
+ * docs/planlar/ay-sonu-tahmini.md §12.1, §12.5), bitmiş ayda Gelir-gider'deki gerçek (faturaya göre) sonuç. Dökümü sayfa
+ * kurar (bitmiş ayda Gelir-gider satırları, süren ayda tahminin dökümü).
  */
-function ThirdStat({ d, projected, breakdown }: { d: DashboardData; projected: number; breakdown: CardBreakdown }) {
+function ThirdStat({ d, aySonu, breakdown }: { d: DashboardData; aySonu: AySonu | null; breakdown: CardBreakdown }) {
   if (d.monthState === "closed") {
     const has = d.actual.hasRevenue || d.actual.expenses > 0;
     return (
@@ -928,29 +917,31 @@ function ThirdStat({ d, projected, breakdown }: { d: DashboardData; projected: n
       </StatBreakdown>
     );
   }
+  // Kartla aynı rakam: orta tahmin, 100 ₺'ye yuvarlı ("≈")
+  const own = aySonu && aySonu.month === d.month ? aySonu : null;
+  const mid = own?.profit ? roundTl(own.profit.mid) : null;
+  const early = own && !own.profit ? aySonuNotes(own).find((n) => n.code === "erken" || n.code === "oran-yok") : undefined;
   return (
     <StatBreakdown {...breakdown}>
       <Stat
         compact
-        icon={projected < 0 ? <TrendingDown /> : <TrendingUp />}
+        icon={mid !== null && mid < 0 ? <TrendingDown /> : <TrendingUp />}
         label="Ay sonu tahmini kâr/zarar"
-        info={`Bu tempo sürerse: POS cirosu ÷ açık gün × ayın gün sayısı${d.forecast?.closedDays ? ` (kapalı işaretli ${d.forecast.closedDays} gün hariç)` : ""} × ${
-          d.refMonth ? `${monthLabel(d.refMonth)} ` : "son satış ayının "
-        }brüt kâr oranı${d.forecast?.projectedOnline != null ? " + laffogato.net online satışın brüt kârı (aynı tempoyla)" : ""} − standart aylık sabit gider${
-          d.breakEven.expensesTotal ? " − her ay girilen harcamalar" : ""
-        }. Açık gün sayısı bugüne kadar geçen gün olarak kullanılır.`}
-        value={<CountUp value={d.forecast?.projectedProfit ?? null} />}
-        tone={!d.forecast ? "default" : projected < 0 ? "bad" : "good"}
+        info={AY_SONU_STAT_INFO}
+        value={mid === null ? <CountUp value={null} /> : <>≈ <CountUp value={mid} /></>}
+        tone={mid === null ? "default" : mid < 0 ? "bad" : "good"}
         sub={
-          d.forecast ? (
+          own?.profit ? (
+            // Dar kartta iki satıra iner: "·"dan kırılır
             <>
-              Tahmini ciro <span className="whitespace-nowrap">{tl(d.forecast.projectedRevenue)}</span> · {d.forecast.daysElapsed} / {d.forecast.dim} gün
-              {d.forecast.closedDays ? <span className="whitespace-nowrap"> · {d.forecast.closedDays} gün kapalı</span> : null}
+              <span className="whitespace-nowrap">Temkinli {approx(own.profit.low)}</span> · <span className="whitespace-nowrap">İyimser {approx(own.profit.high)}</span>
             </>
           ) : d.monthState === "future" ? (
             "Ay başlamadı"
+          ) : early ? (
+            early.title
           ) : (
-            "Açık gün ve POS cirosu girilince hesaplanır"
+            "Kasası olan şubede hesaplanır"
           )
         }
       />
@@ -958,6 +949,16 @@ function ThirdStat({ d, projected, breakdown }: { d: DashboardData; projected: n
   );
 }
 
+/** Süren ayın "Ay sonu tahmini kâr/zarar" rakamının dökümü: kartın dökümüyle aynı (aySonuBreakdown, §12.5) */
+function aySonuStatBreakdown(d: DashboardData, aySonu: AySonu | null): CardBreakdown {
+  if (aySonu && aySonu.month === d.month) return { ...aySonuBreakdown(aySonu), order: "given", shares: false };
+  return {
+    title: aySonuTitle(d.month),
+    description: AY_SONU_STAT_INFO,
+    groups: [],
+    empty: d.monthState === "future" ? "Ay başlamadı." : "Tahmin yalnız süren ay için ve kasası olan şubede yapılır.",
+  };
+}
 
 function CostCard({
   className,
@@ -1130,80 +1131,6 @@ function WaterfallCard({ month, t, rows }: { month: string; t: Theoretical; rows
   );
 }
 
-function ForecastCard({
-  className,
-  month,
-  forecast,
-  dailyAvg,
-  progress,
-  grossRatio,
-  fixedStandard,
-  monthlyExpenses,
-}: {
-  className?: string;
-  month: string;
-  forecast: Forecast;
-  dailyAvg: number | null;
-  progress: number | null;
-  grossRatio: number;
-  fixedStandard: number;
-  /** Her ay girilen harcamalar (Aylık harcamalar; tahmine sabit giderle birlikte girer, E-13) */
-  monthlyExpenses: number;
-}) {
-  return (
-    <Card className={className}>
-      <CardHeader
-        icon={<CalendarClock />}
-        title={
-          <span className="inline-flex items-center gap-1.5">
-            {monthLabel(month)} gidişatı
-            <InfoTip
-              text={`Bu tempo sürerse: POS cirosu ÷ açık gün × ayın gün sayısı${forecast.closedDays ? ` (kapalı işaretli ${forecast.closedDays} gün hariç)` : ""} × ${
-                forecast.refMonth ? `${monthLabel(forecast.refMonth)} ` : "son satış ayının "
-              }brüt kâr oranı${forecast.projectedOnline !== null ? " + laffogato.net online satışın brüt kârı (aynı tempoyla)" : ""} − standart aylık sabit gider${monthlyExpenses ? " − her ay girilen harcamalar" : ""}. Açık gün sayısı bugüne kadar geçen gün olarak kullanılır; ay bitince gerçek açık gün sayısını yazın.`}
-            />
-          </span>
-        }
-        description={`${forecast.daysElapsed} / ${forecast.dim} gün geçti${forecast.closedDays ? ` · ${forecast.closedDays} gün kapalı` : ""}`}
-      />
-      <CardContent className="flex-1">
-        <Well className="py-2">
-          <KeyValue label="Günlük ortalama ciro" value={<span className="font-semibold whitespace-nowrap">{tl(dailyAvg)}</span>} />
-          {progress !== null ? (
-            <div className="pb-2">
-              <Progress value={progress} tone={progressTone(progress)} />
-              <p className="mt-1 text-xs text-ink-mute tabular">Başabaşa göre {pct(progress, 0)}</p>
-            </div>
-          ) : null}
-          <div className="divide-y divide-line border-t border-line">
-            <KeyValue label="Bu tempoyla ay sonu ciro" value={<span className="whitespace-nowrap">{tl(forecast.projectedRevenue)}</span>} />
-            <KeyValue
-              label={forecast.refMonth ? `Brüt kâr oranı · ${monthLabel(forecast.refMonth)}` : "Brüt kâr oranı"}
-              value={<span className="whitespace-nowrap">{pct(grossRatio)}</span>}
-            />
-            {forecast.projectedOnline !== null ? (
-              <KeyValue label="laffogato.net online brüt kârı (ay sonu)" value={<span className="whitespace-nowrap">{tl(forecast.projectedOnline)}</span>} />
-            ) : null}
-            <KeyValue label="Standart aylık sabit gider" value={<span className="whitespace-nowrap">{tl(fixedStandard)}</span>} />
-            {monthlyExpenses ? (
-              <KeyValue label="Her ay girilen harcamalar" value={<span className="whitespace-nowrap">{tl(monthlyExpenses)}</span>} />
-            ) : null}
-            <KeyValue
-              label="Tahmini net kâr / zarar"
-              strong
-              value={
-                <Signed value={forecast.projectedProfit} className="whitespace-nowrap">
-                  {tl(forecast.projectedProfit)}
-                </Signed>
-              }
-            />
-          </div>
-        </Well>
-      </CardContent>
-    </Card>
-  );
-}
-
 /**
  * "Bütün menü" alt satırının ortalamaları: basit ortalama (her ürün bir oy),
  * reçetesi olmayan ürün katılmaz (Ürünler listesinin alt satırıyla aynı kural: menuAverages).
@@ -1357,7 +1284,7 @@ function ProductRank({
 
 /** Kaç gider kalemi tek tek listelensin; kalanı tek satırda toplanır */
 /**
- * KPI ızgarasında rakamlar aynı satırdan başlar: en uzun etiket ("Zarar etmemek için günlük satış (başabaş)") telefonda
+ * KPI ızgarasında rakamlar aynı satırdan başlar: en uzun etiket ("Olağan bir ayda günlük başabaş") telefonda
  * 3 satır (360-430 px), 640-767 px'te ve dört sütunda (1280-1680 px) 2 satır, aradaki iki sütunda tek satır (30 Eki
  * ölçümü); o satırdaki etiketlere aynı en az yükseklik. İki sütunda yalnız ikinci satır (başabaş ve komşusu): üst satır
  * uzamaz

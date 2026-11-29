@@ -116,18 +116,12 @@ test("başabaş: kapanmış ayın online brüt kârı sabit giderden düşer; s�
   close(dashboard(open, "2026-09").breakEvenDaily, plain.breakEvenDaily!, "eskisi gibi");
 });
 
-test("ay sonu tahmini: online satışın bugüne kadarki brüt kârı aynı tempoyla eklenir", () => {
-  // Ekim süren ay (POS cirosu ve açık gün girilmiş, ay bitmedi); Ekim'in online satışı çekilmiş
+test("satış listesi olmayan süren ayda online malzemenin tahmini son satış ayının oranıyla", () => {
+  // Ekim süren ay (POS cirosu ve açık gün girilmiş, ay bitmedi); Ekim'in online satışı çekilmiş. Süren ayın ay sonu
+  // tahmini (online satışın kalan payı dahil) tests/ay-sonu.test.ts'te
   const months = base.months.map((m) => (m.month === "2026-10" ? { ...m, openDays: 16, posRevenue: 240_000 } : m));
-  const plain = createModel({ ...base, months });
   const model = createModel({ ...withOnline({ month: "2026-10", closed: false }), months });
-  const f0 = dashboard(plain, "2026-10", { currentMonth: "2026-10" }).forecast!;
-  const f = dashboard(model, "2026-10", { currentMonth: "2026-10" }).forecast!;
-  assert.equal(f0.projectedOnline, null);
   const o = model.onlineMonth("2026-10")!;
-  close(f.projectedOnline, (o.grossProfit / 16) * 31, "online ay sonu");
-  close(f.projectedProfit, f0.projectedProfit + f.projectedOnline!, "tahmini kâr");
-  // Ekim'in satış listesi yok: online malzemenin tahmini Eylül'ün oranıyla
   close(o.avgCostRatio, model.monthSales("2026-09").avgCostRatio, "son satış ayının oranı");
 });
 
