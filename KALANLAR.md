@@ -1,4 +1,4 @@
-# Kalanlar ve devam (29 Kasım 2026, 14:45)
+# Kalanlar ve devam (29 Kasım 2026, 15:00)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım limiti %98'e varmadan) bu dosyayı güncel duruma getirir: biten iş "Şu anki durum"a geçer, PR numarası
@@ -32,7 +32,7 @@ okanberk-dev/lafmaliyet (panel, "ladmin"), okanberk-dev/lafpos (kasa "AsilPOS" v
 okanberk-dev/laffogato (site ve mobil uygulamanın arka ucu) depolarında kaldığımız yerden devam et.
 
 Önce ~/Downloads altındaki lafmaliyet ve `lafpos` klasörlerinde main'e geç ve `git pull` yap; KALANLAR.md'nin
-başlığındaki tarih 29 Kasım 14:45'ten eskiyse dur ve bana yaz. Sonra oku ve işe başla:
+başlığındaki tarih 29 Kasım 15:00'ten eskiyse dur ve bana yaz. Sonra oku ve işe başla:
 1. ~/Downloads/lafmaliyet/KALANLAR.md (kurallar, durum, sıralı görev listesi; baştan sona)
 2. ~/Downloads/lafmaliyet/docs/planlar/sube-urunleri.md (şubeler, site ve uygulama: onaylı düzen ve tasarım; güncel
    durum ve iş sırası için KALANLAR.md §3 ve §4 geçerli)
@@ -110,15 +110,16 @@ Türkçe yaz: ne değişti, ne yapmam gerekiyor.
 
 ## 3. Şu anki durum (29 Kasım 14:45)
 
-**Son durum (14:45; önce buna bak):** sahip ana işi onayladı ("tek kayıt panelde, iki ekran, kasa panelden alır"; plan
+**Son durum (15:00; önce buna bak):** sahip ana işi onayladı ("tek kayıt panelde, iki ekran, kasa panelden alır"; plan
 `docs/planlar/sube-urunleri.md` §8). Sahibin bütün istekleri ve karşılıkları §6'daki çizelgede. Açık işler ve dalları:
 - **Panel #210 birleşti ve yayında** (14:27): ürün kartı › Site menüsü › "Sitede aç ve bağla" ve ilk açılışta seçeneğin
   görünmemesi düzeltmesi. Gerçek ürünle denenmedi: sahip "Java" ürününü kartından laffogato.net'e açacak; sonucu sor.
-- **Panel #212** (dal `yeni-sube-sitesiz`, baş `dac1c81d`; göç `0102_yeni_sube_sitesiz`): yeni şube site bağı, uygulama
-  siparişi ve masa çağrısı olmadan doğar; `tuzla` ve `marina` için yanıt aynı (testle sabit). Fark okundu, göç canlı veri
-  kopyasında prova edildi. CI yeşilse birleşmiş olmalı; değilse birleştir (`panel-birlestir.sh`), yayını yokla.
+- **Panel #212 birleşti** (15:00 dolayı; göç `0102_yeni_sube_sitesiz`): yeni şube site bağı, uygulama siparişi ve masa
+  çağrısı olmadan doğar; kurulum ve bağlantı yanıtı laffogato.net çiftini yalnız `tuzla` ve `marina`'ya verir (özellik
+  `site`, formda yok). Yayın yoklaması günlükte; panel günlüğünde `[asilpos baglanti] … site=1` satırı iki şubede de
+  görülmeli (0 görülürse göç uygulanmamıştır: hemen bak).
 - **Paket servis anahtarları panelden (§4 madde 1):** panel #209 (dal `paket-servis-baglantilari`; CI yeşil ama main ile
-  çakışıyor ve göçü de 0102: #212'den sonra main alınır, göç 0103 olarak yeniden üretilir) ve kasa dalı
+  çakışıyor ve göçü de 0102: main alınır, göç 0103 olarak yeniden üretilir) ve kasa dalı
   `platform-anahtari-panelden` (yarım, ara kayıt `671d115`; PR yok). Sahibin ek isteği (14:30): **anahtar girilir
   girilmez platform kendiliğinden etkinleşsin.** #209 tek başına birleşmez (ekran "kasa alır" der, kasa payı yoktur).
 - Kasalar #207–#211'i bu gece kurar; lafpos.laffogato.net'te kasa ürününün "Düzenle" düğmesi kasa güncellenince açılır
@@ -198,7 +199,7 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
 
 ### Sıra 1: hemen (küçük ya da tarihli)
 
-Önce madde 5 (panel #212) birleşir; madde 1'in panel PR'ı ondan sonra main'i alır.
+Madde 5 (panel #212) birleşti; madde 1'in panel PR'ı main'i alır ve göçünü 0103 olarak yeniden üretir.
 
 1. **PS1 Paket servis bağlantıları panelden girilir ve girilince kendiliğinden etkinleşir** (sahip, 29 Kas 13:35: "Yemeksepeti, Uber ve Migros gibi API key,
    client secret vs. yazabileceklerimizi ladmin üzerinden yazalım, bağlantı kursun, otomatik yansısın"). Bugün: kasada
@@ -232,7 +233,7 @@ yok; birleştirme sırayla (önce origin/main alınır); panelde kod 22:00–03:
 4. **Ş-E6 Garson çağırma kapatılır:** sitede tek anahtar (sitenin paneli › Mobil › Ayarlar › "Masadan garson çağırma
    açık"; sahip tek dokunuşla kapatabilir, oturum kapatamaz); panelde iki şubenin "Garson çağır" özelliği; kasada çağrı
    zili görünmesin.
-5. **Ş-E1 Yeni şube site ve uygulama olmadan doğar:** panel #212 (yukarıda "Son durum"); birleşince bu madde biter.
+5. **Ş-E1 Yeni şube site ve uygulama olmadan doğar:** BİTTİ (panel #212); kalan yalnız yayının doğrulanması ("Son durum").
 
 ### Sıra 2: şubenin menüsü ve müşteri yüzü (`docs/planlar/sube-urunleri.md`)
 
@@ -362,7 +363,7 @@ Durum: BİTTİ (main'de), SÜRÜYOR (PR ya da dal açık), SIRADA (§4'teki madd
 | 19 | Sistem hızlı ve güvenli olsun; yavaşsa hızlandır | SIRADA | §4 G1, G2 |
 | 20 | Bağlantılı olmayan kısımları hallet | Plan BİTTİ; uygulama SIRADA | `docs/planlar/sube-urunleri.md` §2, §3; §4 B1 |
 | 21 | Yeni şube kurulumu yazılıma dokunmadan, saha satış elemanı yapabilsin | SIRADA | §4 S2 |
-| 22 | Satılan şubelerde site ve uygulama yok; yeni şubede kendiliğinden kapalı, asla açılmaz | Kurulum SÜRÜYOR (panel #212); ekranlar SIRADA | §4 Ş-E1, Ş-E9 |
+| 22 | Satılan şubelerde site ve uygulama yok; yeni şubede kendiliğinden kapalı, asla açılmaz | Kurulum BİTTİ (panel #212); ekranlar SIRADA | §4 Ş-E9 |
 | 23 | Güncellemeler Yönetim konsolundan gönderilsin; konsolun tasarımı AsilPOS'la birebir | SIRADA | §4 O1a, O1b |
 | 24 | Ay sonu kâr tahmini ve başabaş | Motor ve kart BİTTİ; hedef kâr ve uyarılar SIRADA | panel #198, #200; §4 L3 |
 | 25 | Mutabakat bölümü kalksın; ModPOS kalıntıları görünmesin | BİTTİ | panel #193, #197 |
