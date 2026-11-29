@@ -170,6 +170,39 @@ Sahibin sözü (29 Kasım 2026): _"ladminden … ürünü ekledim Tuzla şubeye 
   M ve L bağlanır, yeni ürün açılmaz; tek fiyat; bağlı ürün, başka şube ve yönetici olmayan reddedilir; 409 ilk
   denemede ve zaman aşımından sonra; zaman aşımı ve 5xx'te bağlanmaz; sitede açılıp bağlanamaz; sayfa eşitlemesi).
 
+### Sitedeki ad: ModPOS adları (29 Kasım 2026)
+
+Sahibin sözü (29 Kasım 2026): _"laffogato.net ve mobil uygulamada da değişebilir, böylelikle uyumlu olur"_ ve _"Iced
+Americano Medium yerine Iced Americano görünsün; içeriğine tıklayınca zaten varyasyondan (boy) göreceğiz."_ ModPOS'taki
+(çoğu İngilizce) adlar sitede ve uygulamada da olur; AsilPOS adı siteden aldığı için kasada da aynı ad görünür. Boy
+adın parçası değildir; ModPOS'taki iki ürün ("ICED AMERICANO MEDIUM", "ICED AMERICANO LARGE") sitenin tek kalemidir
+(M ve L fiyatlı). menu-yonetimi.md M-E1'in ad kısmıdır; kategori yine elle.
+
+- **Ad yalnız sitede değişir.** Panel ürününün adı (tedarik ve reçete adı) değişmez (K15: iki taraf adları bilerek ayrı
+  tutar). Site yazma ucunda adı duyurmadıysa (`writes.name`, sitenin docs/PANEL-MENU.md › "Kalemin adı") iki yol da
+  görünmez ya da yerinde "sitenin bu sürümü desteklemiyor" der; eylemler de reddeder.
+- **Ürün kartı › Site menüsü › "Sitedeki adı" › Değiştir:** bağlı ürünün kalemi (M ve L aynı kalem: iki kartta aynı
+  ad). Pencere yeni adı alır (1–120 karakter), `renameSiteItem` siteye `{"id","name","actor","expect":{"name"}}`
+  yazar; site kabul edince kopyadaki kalem yenilenir, işlem geçmişine **"Sitedeki ad değişti"** düşer.
+- **Site menüsü › "ModPOS adları":** eşleme listesi (`src/lib/site-menu/rename.ts` › `MODPOS_NAME_LIST`; 51 kalem; tam
+  liste, kaynaklar ve emin olunmayanlar `lafmaliyet-ekler/urun-adlari/`). Kaynaklar: ModPOS arşivi (Tuzla, Temmuz–Kasım
+  ürün listesi), sitenin 22 Eylül Türkçeleştirme göçlerindeki eski adlar (kalem kimliğiyle) ve sitenin menüsü (ad, kategori,
+  fiyat). Önizlemede yalnız sitede adı henüz önerilen olmayan kalemler görünür; her satırda şimdiki ad, ModPOS'taki
+  yazım (büyük harf), yeni ad (düzeltilebilir) ve güven ("Kesin", "Yazımı seç", "Emin değil"; sonuncusu seçili gelmez).
+  Yeni adlar kendi aralarında ya da sitenin başka kalemiyle aynıysa (büyük / küçük harf ve boşluk farkı gözetmeden)
+  uygulanmaz. "Önizle ve uygula" → şimdiki → yeni listesi → **Onayla**: `applySiteNames` her satırı önizlemedeki şimdiki
+  adla koşullu yazar (dörder dörder; sayfanın süresi 60 sn). Sitede bu arada adı değişen (409 `stale`) ya da başka
+  kalemin adını taşıyan (409 `duplicate_name`) kalem yazılmaz, nedeniyle listelenir; ötekiler yazılır. İşlem geçmişinde
+  **"Sitedeki adlar değişti"** (eski → yeni, kalem kalem).
+- **Geri al:** her toplu uygulamanın eski adları `integration_state` › `menu_site_renames`'te saklanır (son 10). "Geri
+  al" adı sitede hâlâ uygulanan olan kalemleri eski adına döndürür (`expect` uygulanan ad); sonradan başka biçimde
+  değişen kalem atlanır. İşlem geçmişinde **"Sitedeki adlar geri alındı"**.
+- **Kasa ve gün sonu:** kasa yeni adı menü eşitlemesiyle alır (AsilPOS'ta siteden gelen ürünün adı). Gün sonu satırı ve
+  online sipariş kalem kimliğiyle (`siteMenuId` + boy) eşleşir; ad değişince eşleşme kopmaz. Satış listesindeki POS adı
+  (`lines[].posName`) yeni adın büyük harfi olur ("ICED AMERICANO MEDIUM"); panel onu kimlikle bağladığı için reçete
+  eşleşmesi değişmez.
+- Testler: `tests/site-adi.test.ts` (bayrak, listenin kuralları, önizleme, aynı ad, gövde, hata metinleri, geri alma).
+
 ### Değerlerin karşılığı
 
 - **Fiyat:** site kuruş tamsayı, panel TL (ikisi de KDV dahil). Panel → site `Math.round(TL * 100)`, site → panel
@@ -392,7 +425,9 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/server/site-menu/sync.ts` | Çekme, uygulama, durum, son listenin kopyası |
 | `src/server/site-menu/push.ts` | Panel → site yazımı ve sitenin yanıtının uygulanması |
 | `src/server/site-menu/link.ts`, `view.ts` | Bağlama / kaldırma; ekranlar için bağlantılar |
-| `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`), ürün kartının "Sitede aç ve bağla"sı (`openExistingOnSite`) |
+| `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`), ürün kartının "Sitede aç ve bağla"sı (`openExistingOnSite`), sitedeki ad (`renameSiteItem`, `applySiteNames`, `undoSiteNames`) |
+| `src/lib/site-menu/rename.ts`, `src/server/site-menu/rename.ts` | Sitedeki ad: ModPOS ad listesi, önizleme planı, aynı ad denetimi, gövde, metinler, geri alma planı (saf); siteye yazım, kopya, işlem geçmişi ve geri alma kayıtları (`menu_site_renames`) |
+| `src/app/panel/urunler/site/site-names.tsx` | Site menüsü › "ModPOS adları" önizlemesi ve geri alma |
 | `src/lib/site-menu/create.ts`, `src/server/site-menu/create.ts` | "Sitede de satılsın": seçeneğin koşulu, gövde, aynı ad kuralı, metinler (saf); `createOnSite` ve `createSiteProduct` (sitede aç, panelde aç ve bağla) |
 | `src/server/actions/products.ts` | `updateProductPrice`, `saveRecipe`: bağlı üründe önce site; görülen değerler |
 | `src/lib/prices/seen.ts` | Açık kalmış kartın fiyatı: dokunulmadı / yazılır / çakışma (`seenPriceDecision`) ve metinleri (saf) |
