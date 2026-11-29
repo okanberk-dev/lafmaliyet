@@ -24,6 +24,7 @@ import {
   type KasaBilgisi,
 } from "@/lib/asilpos/kasa-acilis";
 import { kurulumBaglantilari } from "@/lib/asilpos/kurulum";
+import { siteBagli } from "@/lib/branch-features";
 import { BRANCH_ID_PATTERN } from "@/lib/branches";
 import { logActivity } from "@/server/actions/log";
 import { charge, ghostAttempt, lockedMessage, logLock, loginIp, padTo, refund, secondFactorOk, slow, TOO_MANY, WRONG } from "@/server/auth/giris-korumalari";
@@ -196,7 +197,11 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   if ("yanit" in who) return who.yanit;
   const { user } = who;
 
-  const [branch] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, posSource: s.branches.posSource }).from(s.branches).where(eq(s.branches.id, subeId)).limit(1);
+  const [branch] = await db
+    .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, posSource: s.branches.posSource, features: s.branches.features })
+    .from(s.branches)
+    .where(eq(s.branches.id, subeId))
+    .limit(1);
   if (!branch) return hata(404, "sube_yok", "Şube bulunamadı");
   if (!branch.active) return hata(409, "sube_kapali", `${branch.name} şubesi kapalı; kasa bağlanamaz`);
   if (branch.kind !== "fiziksel") return hata(409, "sube_fiziksel_degil", `${branch.name} fiziksel bir şube değil; kasası olmaz`);
@@ -226,7 +231,8 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
     await logActivity(user, "Kasa şubeye bağlandı", `${branch.name} · kasa ${kasa.kimlik}${kasa.surum ? ` · sürüm ${kasa.surum}` : ""}`, { branchId: branch.id });
     await mailAsil(user.email, baglandiMail({ sube: branch.name, kim: user.email, zaman: formatExpiry(at), kasa: kasa.kimlik }));
   }
-  const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key });
+  // Site adresi ve anahtarı yalnız site bağı olan şubenin kasasına (Tuzla, Marina; src/lib/branch-features.ts siteBagli)
+  const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) });
   return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}) } };
 }
 
