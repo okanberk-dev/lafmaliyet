@@ -387,6 +387,22 @@ girdikten sonra).
 - Sahibe kalanlar (belgenin §12.3'ü): geçiş günü ve ilk şube (öneri Marina), görsel deposu ve Uzaktan ↔ panel
   anahtarı, uygulamanın mağaza sürümü, Marina'da online siparişin ayrıntıları.
 
+## 29 Kasım: Tuzla'nın ModPOS geçmişi, içe aktarma (dal modpos-gecmis-ice-aktar)
+
+- Sahibin istekleri: Tuzla (29 Kasım'da AsilPOS'a geçti) için ModPOS'taki geçmiş (ciro, ödeme türleri, KDV, fiş,
+  ödenmez, indirim, ürün bazlı satış) kasaya gelsin; ürünler POS sistemimizle bağlantılı olsun; ModPOS ileride
+  kapatılacağı için bütün veri arşivlensin. Panelin föyü 1 Kasım'dan beri çekiliyor; 9 Temmuz – 31 Ekim panelde yoktu.
+- Ayarlar › **ModPOS geçmişi** (yalnız yönetici): tek dosya (`modpos-gecmis.json`) önizlenir, onaylanınca günler
+  `modpos_import_days`'e, aylık ürün listeleri Satışlar'a (`sales_lines.import_batch`) yazılır (göç 0104), içe aktarma
+  `modpos_imports`'ta, geri alınabilir, işlem geçmişine düşer. AsilPOS'un ModPOS dönemi ucu içe aktarılan günü en düşük
+  öncelikle verir (kasa raporu > kapanmış föy > içe aktarılan, `kaynak: "ice_aktarim"`); kasa sürümü gerekmez (kasa
+  bilmediği `kaynak`'ı yok sayar). Ürünler POS adı hafızası ya da ad ve boyla panelin ürününe bağlanır; listesi olan ay
+  değişmez. Belge: [docs/ASILPOS.md › ModPOS geçmişini içe aktarma](../ASILPOS.md).
+- Veri ve arşiv (depoya girmez): `lafmaliyet-ekler/modpos-tuzla/` (`modpos-gecmis.json`, gunler.json,
+  urunler-aylik.json, satislar-csv/, arsiv/, kaynak-notu.md, arsiv-dizini.md).
+- Sahibe kalan: Ayarlar › ModPOS geçmişi'nde Tuzla + modpos-gecmis.json → Önizle → İçe aktar; önizlemedeki bağlanmayan
+  adları Satışlar'da bağlamak; kasada "ModPOS dönemini çek". "ModPOS'u kaldırma" ayrı iş (henüz hiçbir şey silinmedi).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

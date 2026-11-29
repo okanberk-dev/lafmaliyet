@@ -262,7 +262,7 @@ test("göç 0103: iki tablo tek göçte, main'in 0102'sinin ardında; işaretin 
   assert.equal([...sql.matchAll(/REFERENCES "public"\."branches"\("id"\) ON DELETE cascade/g)].length, 2);
   assert.doesNotMatch(sql, /ALTER TABLE "(?!pos_platform_(keys|state)")|DROP |^(UPDATE|DELETE|INSERT) /m);
   const journal = JSON.parse(read("drizzle/meta/_journal.json")) as { entries: { idx: number; tag: string }[] };
-  assert.deepEqual(journal.entries.filter((e) => e.idx >= 102).map((e) => [e.idx, e.tag]), [[102, "0102_yeni_sube_sitesiz"], [103, "0103_paket_servis_anahtarlari"]]);
+  assert.deepEqual(journal.entries.filter((e) => e.idx >= 102 && e.idx <= 103).map((e) => [e.idx, e.tag]), [[102, "0102_yeni_sube_sitesiz"], [103, "0103_paket_servis_anahtarlari"]]);
 });
 
 test("Yemeksepeti: tek plugin adresi, POS kimliği üretimi, Delivery Hero talebi ve merkez sonuçları", () => {
