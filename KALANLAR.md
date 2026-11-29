@@ -169,7 +169,8 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   açılır); #220 kartlar, açık menü, AsilPOS logosu, demo şeridi, Merkez başlığı; #223 sol menüde seçili öğe yalnız ikon
   rengi; #224 iz denetimi. Başka oturumlardan: #215 müşteri ekranı, #221 Yemeksepeti çok restoranlı, #222 telefonda
   uyarı şeridi üst boşluğu.
-- Site: #306 S1 panelin menü işareti; #307 panel kalemin adını değiştirir; #308 iz denetimi.
+- Site: #306 S1 panelin menü işareti; #307 panel kalemin adını değiştirir; #308 iz denetimi; #309 ürün adlarına kendi
+  `lang`'ı (İngilizce adlar büyük harfte "AMERİCANO" değil "AMERICANO"; squash 1ef05f27, canlı /menu'de `lang="en"`).
 
 **Canlıda yapılan ve doğrulananlar:**
 - #209 sonrası iki kasanın bağlantı sorusunda `uygulanan=guncel=50a31bc12c8a6efc` (Tuzla 18:40Z ve 18:50Z, Marina 18:42Z
@@ -188,7 +189,7 @@ gecenin güncellemelerini kurması (Tuzla'da gün açıksa "Şimdi güncelle"), 
 
 **Açık PR'lar ve dallar (00:14):** panel #226 (ModPOS ve su kaldırma; birleştirme koşulu
 sabah doğrulaması), panel #223 (Yemeksepeti panel payı; başka oturum; main ile çakışıyor, CodeQL kırmızı), site dalı
-`menu-name-lang` (yalnız yerelde, büyük İ düzeltmesi), site dalı `earsiv-oauth` (O2 iptal; duruyor), site #297 (eski,
+`earsiv-oauth` (O2 iptal; duruyor), site #297 (eski,
 ilgisiz: dokunma). Boş açılmış ağaçlar (iş yok): kasa `fis-yazisi-okunakli`, `uzaktan-sube-kalanlari`,
 `yemek-karti-kalanlari`; panel `hedef-kar`, `panel-adi`.
 
@@ -251,14 +252,10 @@ Her madde: **kimlik**, depo(lar), ne bitince biter (kabul), bağımlılık, kim.
    Başka oturumun işi: o oturum sürüyorsa dokunulmaz. Kabul: main alınmış, CodeQL kırmızısı okunmuş ve giderilmiş, CI
    yeşil, birleşti. Sonra sahip: entegratör bilgileri gelince Vercel `lafpos`'a `YEMEKSEPETI_*` ve Delivery Hero talebi
    (§5). Kim: o oturum; yoksa ana oturum.
-4. **AD1 Sitede İngilizce adlarda büyük İ** (site, dal `menu-name-lang`; yalnız yerelde, izlenmeyen
-   `src/components/laffogato/name-lang.ts`; PR yok). Sayfa `lang="tr"` ve adlar CSS ile büyük harf olduğu için
-   "Americano" "AMERİCANO" görünüyor. Kabul: ad öğesine `lang` (Türkçe harf yoksa `en`) verilir; "AMERICANO" doğru,
-   "TÜRK KAHVESİ" bozulmaz; test; site PR'ı CI yeşil, birleşti ve yoklandı. Kim: ajan ya da ana oturum.
-5. **TM1 Panel temasının kalanı** (panel; sahibin #219'unun devamı). Kabul: `src/server/mcp/http.ts` sayfasındaki sabit
+4. **TM1 Panel temasının kalanı** (panel; sahibin #219'unun devamı). Kabul: `src/server/mcp/http.ts` sayfasındaki sabit
    yeşil (`#006241`) ve öteki sabit yeşiller AsilPOS renk değişkenlerine geçti; `docs/KOYU-TEMA.md`'nin eski değerleri
    güncel. Kim: ana oturum (küçük).
-6. **AY1 Açılış ekranı ve uygulama simgesi** (kasa). Kasa ve Uzaktan aynı `index.html`'i kullandığı için ikisinde de
+5. **AY1 Açılış ekranı ve uygulama simgesi** (kasa). Kasa ve Uzaktan aynı `index.html`'i kullandığı için ikisinde de
    LAf; Uzaktan'da AsilPOS olmalı. Kabul: ayrı derleme modu (ya da ayrı giriş sayfası) ile Uzaktan'ın açılış ekranı,
    simgesi ve manifest'i AsilPOS, kasanınki değişmez; e2e yeşil. Kim: ajan.
 
@@ -267,86 +264,86 @@ Her madde: **kimlik**, depo(lar), ne bitince biter (kabul), bağımlılık, kim.
 Biten: S1 (site #306), P1 (panel #221). S5'in ad payı site #307 ile, P10'un ad payı panel #224 ile bitti.
 Kabul ölçütleri ve geri alma §11.1 tablosunda; her biri ayrı PR, aynı anda en çok iki ajan.
 
-7. **K1** kasa: `products.site_menu_id`, `ext_rev`, `ext_removed_at`; siteyle eşleşme `site_menu_id` ile (§11.3).
+6. **K1** kasa: `products.site_menu_id`, `ext_rev`, `ext_removed_at`; siteyle eşleşme `site_menu_id` ile (§11.3).
    Bağımlılık: yok. Kim: ajan.
-8. **S2** site: panel okumasına `taxRatePct`, `image`, `desc`, `allergens`, `tags`. Bağımlılık: yok.
-9. **P2** panel: menü ucu `GET /api/panel/pos/menu`, işaret, kip ayarı, bağlantı yanıtında `menu`. Bağımlılık: P1.
-10. **K2** kasa: panel menü eşitlemesi, `karma` kipi, durum kartı. Bağımlılık: K1, P2.
-11. **P3** panel: "Hangi şubede satılacak" (Ş-E4); `karma` seçilebilir. Bağımlılık: P2. Bundan sonra Marina'ya ürün
+7. **S2** site: panel okumasına `taxRatePct`, `image`, `desc`, `allergens`, `tags`. Bağımlılık: yok.
+8. **P2** panel: menü ucu `GET /api/panel/pos/menu`, işaret, kip ayarı, bağlantı yanıtında `menu`. Bağımlılık: P1.
+9. **K2** kasa: panel menü eşitlemesi, `karma` kipi, durum kartı. Bağımlılık: K1, P2.
+10. **P3** panel: "Hangi şubede satılacak" (Ş-E4); `karma` seçilebilir. Bağımlılık: P2. Bundan sonra Marina'ya ürün
     panelden eklenir.
-12. **P4** panel: işaret taşıyıcıları (siteye ve Uzaktan'a). Bağımlılık: P2, S1.
-13. **K3** kasa (+ `api/`): tetik A ve B. Bağımlılık: K2, S1.
-14. **S3** site: Ş-E3 `listed` (kalemin şubeleri kalıcı). Bağımlılık: yok (sırası burada).
-15. **P5** panel: siteyle şube üyeliği, Marina için müşteri menüsü. Bağımlılık: P3, S3.
-16. **K4** kasa: geçiş kuru çalıştırma raporu, yeniden etiketleme, yedek, geri dönüş. Bağımlılık: K2.
-17. **P6** panel: geçiş ekranı (Şube ayarları › Menünün kaynağı), rapor ucu. Bağımlılık: K4, S2, S3, P5.
-18. **GEÇİŞ Marina, sonra Tuzla** (kod değil; tasarım §5). Kabul: bir hafta fiyat ve ürün farkı sıfır, online sipariş
+11. **P4** panel: işaret taşıyıcıları (siteye ve Uzaktan'a). Bağımlılık: P2, S1.
+12. **K3** kasa (+ `api/`): tetik A ve B. Bağımlılık: K2, S1.
+13. **S3** site: Ş-E3 `listed` (kalemin şubeleri kalıcı). Bağımlılık: yok (sırası burada).
+14. **P5** panel: siteyle şube üyeliği, Marina için müşteri menüsü. Bağımlılık: P3, S3.
+15. **K4** kasa: geçiş kuru çalıştırma raporu, yeniden etiketleme, yedek, geri dönüş. Bağımlılık: K2.
+16. **P6** panel: geçiş ekranı (Şube ayarları › Menünün kaynağı), rapor ucu. Bağımlılık: K4, S2, S3, P5.
+17. **GEÇİŞ Marina, sonra Tuzla** (kod değil; tasarım §5). Kabul: bir hafta fiyat ve ürün farkı sıfır, online sipariş
     ve Tükendi çalışıyor. Bağımlılık: P6, K4 kurulu. Kim: ana oturum; gün kapalıyken, yedekle, öncesinde sahibe saat.
-19. **P7** panel: Uzaktan ucu `POST /api/asilpos/uzaktan/menu` (yeni anahtar; sahip iki Vercel projesine girer).
+18. **P7** panel: Uzaktan ucu `POST /api/asilpos/uzaktan/menu` (yeni anahtar; sahip iki Vercel projesine girer).
     Bağımlılık: P3.
-20. **K5** kasa (Uzaktan): Menü sekmesi panele yazar (Ş-E11'in telefon kolu; M-D1, M-D2; açılış verisinde şube kimliği).
+19. **K5** kasa (Uzaktan): Menü sekmesi panele yazar (Ş-E11'in telefon kolu; M-D1, M-D2; açılış verisinde şube kimliği).
     Bağımlılık: P7, K3.
-21. **P8** panel: görsel deposu (R2), ürün kartında fotoğraf. **Bu adım gelince sahibe Claude in Chrome metni verilir**
+20. **P8** panel: görsel deposu (R2), ürün kartında fotoğraf. **Bu adım gelince sahibe Claude in Chrome metni verilir**
     (Cloudflare'de kova, yalnız o kovaya yazan anahtar, Vercel'e ad listesiyle). Bağımlılık: P2.
-22. **K6** kasa (+ Uzaktan): görselin küçük kopyası, Uzaktan'da Ürün ekle ve Düzenle'de fotoğraf (Ş-E10; tasarım R7).
+21. **K6** kasa (+ Uzaktan): görselin küçük kopyası, Uzaktan'da Ürün ekle ve Düzenle'de fotoğraf (Ş-E10; tasarım R7).
     Bağımlılık: P8, K5.
-23. **P9** panel: kasa bildirimi ucu, "Kasadan gelen ürünler". Bağımlılık: P3, P5.
-24. **K7** kasa: kasada eklenen ürün panele (Ş-E11'in kasa kolu). Bağımlılık: K2, P9.
-25. **Araya (geçişi beklemez):** **S4** site M-C1 (`archivedAt`, Kaldırılanlar); **S5'in kalanı** site yazımında
+22. **P9** panel: kasa bildirimi ucu, "Kasadan gelen ürünler". Bağımlılık: P3, P5.
+23. **K7** kasa: kasada eklenen ürün panele (Ş-E11'in kasa kolu). Bağımlılık: K2, P9.
+24. **Araya (geçişi beklemez):** **S4** site M-C1 (`archivedAt`, Kaldırılanlar); **S5'in kalanı** site yazımında
     `categoryKey`; **P10'un kalanı** panel M-C2 menüden kaldır / geri koy ve M-E1 kategori (P1, S4 sonrası; tek şubeden
     kaldırma P5 sonrası); **K8 (tasarım)** kasa M-C3 (kaldırılan ürün satış ekranından çıkar, Tuzla'da Tükendi notu),
     "Menüyü yenile", ürün satırından panel kartına derin bağlantı (M-A4'ün kalanı; K2 sonrası).
-26. **En son:** **S6** site `bootstrap.branches`, `tables/{code}.branch`; **Ş-E5** uygulamada şube ayrımı ve konum
+25. **En son:** **S6** site `bootstrap.branches`, `tables/{code}.branch`; **Ş-E5** uygulamada şube ayrımı ve konum
     (RiosenBeq/lafmobil; konum izni metni hazırlanır, mağaza sürümü sahibin hesabından); **Ş-E7** Marina masa QR
     siparişi (S3 ile); **S7 / Ş-E12** Marina'da online sipariş (önerilen ayrıntılarla).
 
 ### Sıra 4: ana işin dışındaki kalanlar (doğrulandı: main'de yok)
 
-27. **Ş-E6 Garson çağırma kapalı** (panel, kasa). Panelde Tuzla ve Marina'nın "Garson çağır" özelliği kapalı (Şube
+26. **Ş-E6 Garson çağırma kapalı** (panel, kasa). Panelde Tuzla ve Marina'nın "Garson çağır" özelliği kapalı (Şube
     ayarları; veri, kod değil); kasada özellik kapalıyken masa çağrısı zili ve şeridi görünmez (`src/components/SiteInbox.tsx`).
     Sitedeki anahtar sahipte (§5). Kim: ana oturum (panel ayarı), ajan (kasa).
-28. **M-A2** kasada ve Uzaktan'da kullanıcıya görünen "lafmaliyet"/"ladmin" yerine "Asil yönetim paneli" (ör.
+27. **M-A2** kasada ve Uzaktan'da kullanıcıya görünen "lafmaliyet"/"ladmin" yerine "Asil yönetim paneli" (ör.
     `src/components/admin/sections.ts`, `src/pages/admin/IntegrationAdmin.tsx`, `src/lib/faq.ts`; ortam değişkeni adları
     değişmez); **M-A3** panelin adı ve derin bağlantı (dal `panel-adi` boş). Kim: ajan.
-29. **Y1 Yemek kartının kalanları** (kasa; #210 ve #214'ün incelemesi): "Yazarkasadan geçmeyen" göstergesine yemek
+28. **Y1 Yemek kartının kalanları** (kasa; #210 ve #214'ün incelemesi): "Yazarkasadan geçmeyen" göstergesine yemek
     kartı satırı; ödeme türü kimliği olmadan gelen isteğe 400; eski metinler (`src/lib/faq.ts`, `docs/04-YAZARKASA.md`
     §9.3, bahşiş metni, "Başka yoldan aldım"); bölünmüş ödeme testi; operatör nosu bilinmeyen POS yemek kartının
     operatörsüz gitmesi (#214'te canlı davranış değiştirilmedi). Ağaç `kasa-yemek-karti-kalan` boş.
-30. **U2 Uzaktan şube seçiminin kalanları** (kasa; #209'un incelemesi): özet düşünce ekran kilitlenmesin, "Tümü"nün
+29. **U2 Uzaktan şube seçiminin kalanları** (kasa; #209'un incelemesi): özet düşünce ekran kilitlenmesin, "Tümü"nün
     açılış verisi, hedefsiz komutun iletisi, sorgu anahtarı şube başına, hızlı geçişte yarış, yeniden kurulan kasanın
     çift sayılması, Upstash komut sayısı. Ağaç `kasa-uzaktan-sube-kalan` boş.
-31. **K8 (gün silme) Patron geçmiş (deneme) günü siler** (kasa + panel): işaretle, fiziksel silme yok; yalnız patron;
+30. **K8 (gün silme) Patron geçmiş (deneme) günü siler** (kasa + panel): işaretle, fiziksel silme yok; yalnız patron;
     denetim kaydı; mali fişli gün silinmez; panelde karşılığı.
-32. **W1 Uyarı sesleri yalnız bilgisayarın hoparlöründen** (kasa): Kasa bilgisayarı modu'na öğe; bekçi varsayılan
+31. **W1 Uyarı sesleri yalnız bilgisayarın hoparlöründen** (kasa): Kasa bilgisayarı modu'na öğe; bekçi varsayılan
     çıkışı dakikada bir denetler; geri alınabilir. **W2** duvar kâğıdı: sahip modu açar (§5), "Uygulanamadı" derse düzeltilir.
-33. **F1 Fiş yazıcısı kâğıtları daha kalın ve okunaklı** (kasa `server/lib/escpos.ts`; müşteri ve işyeri nüshası,
+32. **F1 Fiş yazıcısı kâğıtları daha kalın ve okunaklı** (kasa `server/lib/escpos.ts`; müşteri ve işyeri nüshası,
     adisyon, gün sonu; yazarkasanın mali fişi kapsam dışı). Ağaç `kasa-fis-yazisi` boş.
-34. **PS1'in telefon kolu** (kasa): paket servis bağlantıları Uzaktan'dan da girilebilsin. **PS2** Migros Yemek sürücüsü
+33. **PS1'in telefon kolu** (kasa): paket servis bağlantıları Uzaktan'dan da girilebilsin. **PS2** Migros Yemek sürücüsü
     ve bir iki yaygın platform (API başvurusu sahibin); ayrı Uber Eats yazılmaz.
-35. **Uzaktan'da gün sonu toplu kapatma** (kasa): Uzaktan açık adisyon varken gün sonunu reddediyor; #207'nin "Hepsini
+34. **Uzaktan'da gün sonu toplu kapatma** (kasa): Uzaktan açık adisyon varken gün sonunu reddediyor; #207'nin "Hepsini
     kapat"ı Uzaktan'a taşınır.
-36. **L3 Ay sonu tahmini kalanı** (panel): PR-3 hedef kâr (dal `hedef-kar` boş), PR-4 uyarılar (dal `ay-sonu-uyari`);
+35. **L3 Ay sonu tahmini kalanı** (panel): PR-3 hedef kâr (dal `hedef-kar` boş), PR-4 uyarılar (dal `ay-sonu-uyari`);
     "Kalan N günün cirosu" etiketi düzeltilir.
-37. **O1a** güncelleme Yönetim konsolundan gönderilir; **O1b** konsolun tasarımı AsilPOS'la birebir (kasa `DESIGN.md`);
+36. **O1a** güncelleme Yönetim konsolundan gönderilir; **O1b** konsolun tasarımı AsilPOS'la birebir (kasa `DESIGN.md`);
     yeni cihaz e-postasında adresin adı; "Oturumlar" (panel).
-38. **L5** Özel günler bölümünü kaldır (önce Kasa raporu'na taşı); **L6** CI ve kod sağlığı (saate bağlı test kalmasın);
+37. **L5** Özel günler bölümünü kaldır (önce Kasa raporu'na taşı); **L6** CI ve kod sağlığı (saate bağlı test kalmasın);
     **L7** dönem kapanışı; **L8** taşıma paketi ve anahtarlar (`AUTH_SECRET` aynı değerle taşınır, yoksa platform
     anahtarları yeniden girilir); **L9** basitleştirme; **L10** ay bazlı ayarlar (gündüz, canlı kopyada prova); **L11**
     ürün görselleri (P8 ile birleşir); **L12** eski adları kaldıran daraltma göçü (en erken 4 Aralık).
-39. **Ş-E8** satılan (sitesiz) şube: her şube yalnız kendi ürününü görür, kurulum (ana işin yolu; tasarım §10, KM-21);
+38. **Ş-E8** satılan (sitesiz) şube: her şube yalnız kendi ürününü görür, kurulum (ana işin yolu; tasarım §10, KM-21);
     **Ş-E9** satılan şubede "site" ve "uygulama" öğeleri görünmez (panel, kasa, Uzaktan, belgeler).
-40. **S2 (sihirbaz)** yeni şube kurulumu konsoldan, yazılıma dokunmadan ("saha satış" rolü, saha rehberi); **G1** hız
+39. **S2 (sihirbaz)** yeni şube kurulumu konsoldan, yazılıma dokunmadan ("saha satış" rolü, saha rehberi); **G1** hız
     ölçümü ve en yavaş üç yer; **G2** güvenlik turu (paylaşılan kasa anahtarı, şube başına bulut anahtarı, iki adımlı
     doğrulama, herkese açık depolar); **B1** bağlantısız kısımların envanteri; **O3** asil-platform
     (`okanberk-dev/posyazilim`).
-41. **Kasanın eski işleri:** **K2b** erişilebilirlik denetimi (açık temada turuncu ikon 3,1:1 sınırda), **K2c** ekran
+40. **Kasanın eski işleri:** **K2b** erişilebilirlik denetimi (açık temada turuncu ikon 3,1:1 sınırda), **K2c** ekran
     ekran estetik, **K4 (hata kaydı)** kasaya hata kaydı, **K5 (kurulum)** elektrik kesilirse kendini onaran kurulum.
     Eski "K6 ürün görselleri" ana işin P8/K6'sına katıldı.
-42. **D0 Belgeler:** her PR kendi belgesini günceller; bu dosya, YAPILACAKLAR.md, kasada `docs/KALANLAR.md`.
+41. **D0 Belgeler:** her PR kendi belgesini günceller; bu dosya, YAPILACAKLAR.md, kasada `docs/KALANLAR.md`.
 
 ### Sıra 5: ModPOS'un son adımı
 
-43. **MK3 ModPOS tablo ve ayar silme (Aşama 3)** (panel; ayrı PR, göçlü). Aday: `integration_state`'in `modpos*` ve
+42. **MK3 ModPOS tablo ve ayar silme (Aşama 3)** (panel; ayrı PR, göçlü). Aday: `integration_state`'in `modpos*` ve
     `modpos.kira*` satırları, `settings` › `suBirimLTOverride`. `modpos_cash_sheets`, `modpos_import_days`,
     `modpos_imports` kasanın ModPOS dönemi ve eski aylar okudukça KALIR. Kabul: tam yedek alındı, sahip onayladı, göç
     canlı kopyada denendi. Bağımlılık: MK1 birleşmiş ve bir süre sorunsuz. Kim: ana oturum, sahibin onayıyla.
@@ -395,7 +392,7 @@ buraya satır eklenir.
 | 1 | Tuzla kasası siteyle eşitlenmiyor (403) | BİTTİ | Sitenin kasa şubeleri ayarı `marina,tuzla` |
 | 2 | Seçili menü satırı üstüne gelince kayboluyor | BİTTİ | kasa #206 |
 | 3 | Yemek kartları telefondan; sonradan POS'a kolay geçiş | BİTTİ; kalanları SIRADA | kasa #210; §4 Y1 |
-| 4 | Gün sonunda "açık adisyon var": hepsini kapat | BİTTİ; Uzaktan'a taşınması SIRADA | kasa #207; §4 madde 35 |
+| 4 | Gün sonunda "açık adisyon var": hepsini kapat | BİTTİ; Uzaktan'a taşınması SIRADA | kasa #207; §4 madde 34 |
 | 5 | Gün sonu penceresinden harcama ve teslim | BİTTİ | kasa #204 |
 | 6 | lafpos.laffogato.net açılış ekranı estetik olsun | BİTTİ; uygulama simgesi SIRADA | kasa #205, #218; §4 AY1 |
 | 7 | lafpos.laffogato.net'te şube seçimi ve "Tümü" | BİTTİ; kalanları SIRADA | kasa #209; §4 U2 |
@@ -407,7 +404,7 @@ buraya satır eklenir.
 | 13 | Windows duvar kâğıdı değişmiyor | Sahipte (modu açacak) | §4 W2, §5 |
 | 14 | Fiş yazısı daha kalın ve güzel | SIRADA | §4 F1 |
 | 15 | Tuzla 29 Kasım'da gerçek kullanıma geçsin | BİTTİ (kasada "Denemeyi bitir", konsolda geçiş günü 29.11) | §3 |
-| 16 | Paket servis anahtarları ladmin'den girilsin, kasaya kendiliğinden gitsin, girilince etkinleşsin | BİTTİ; telefon kolu SIRADA | panel #209, kasa #219; §5; §4 madde 34 |
+| 16 | Paket servis anahtarları ladmin'den girilsin, kasaya kendiliğinden gitsin, girilince etkinleşsin | BİTTİ; telefon kolu SIRADA | panel #209, kasa #219; §5; §4 madde 33 |
 | 17 | Migros Yemek ve yaygın bir iki platform daha | SIRADA | §4 PS2 |
 | 18 | Paket servis siparişinde sesli uyarı | BİTTİ (kasada var) | kasa `src/components/PlatformInbox.tsx` |
 | 19 | Sistem hızlı ve güvenli olsun | SIRADA | §4 G1, G2 |
@@ -431,7 +428,7 @@ buraya satır eklenir.
 | 37 | Trendyol anahtarlarını ekran görüntüsüyle verdi, "otomatik gir" | Girilmedi (oturum sır girmez); ekran yayında, sahip girer | §5 |
 | 38 | Depolardaki belgeler güncellensin | Her PR'da | §4 D0 |
 | 39 | Limit yenilenince iş kendiliğinden sürsün | Kural; nasıl kurulur §2 | §0, §2 |
-| 40 | ladmin'de düzenlenen ürün AsilPOS'a yansısın | Fiyat ve ad BİTTİ; kategori ve kaldırma SIRADA | panel #224; §4 madde 25 |
+| 40 | ladmin'de düzenlenen ürün AsilPOS'a yansısın | Fiyat ve ad BİTTİ; kategori ve kaldırma SIRADA | panel #224; §4 madde 24 |
 | 41 | Platform anahtarı girilir girilmez etkinleşsin | BİTTİ | kasa #219 |
 | 42 | Gel-al, kurye ve kargo Marina'da da | SIRADA | §4 S7 / Ş-E12 |
 | 43 | Marina'nın ürünleri yalnız uygulamada; uygulamada şube ayrımı ve konuma göre menü | SIRADA | §4 Ş-E5 |
@@ -445,7 +442,7 @@ buraya satır eklenir.
 | 51 | Aktarılan geçmiş ladmin'e, kasaya ve Uzaktan'a yansısın (Tuzla geçmişi Uzaktan'da da görünsün) | Doğrulanacak (sabah) | §4 D1 |
 | 52 | Aktarımdan sonra ModPOS'u sistemden kaldır | SÜRÜYOR (canlı bağlantı); tablo silme SIRADA | panel #226; §4 MK1, MK3 |
 | 53 | Su fiyatı hesabını kaldır | SÜRÜYOR | panel #226 |
-| 54 | Ürün adları İngilizce (ModPOS'taki gibi), boysuz; sitede ve uygulamada da | BİTTİ (50 kalem); büyük İ SÜRÜYOR; "Cookie Aşkı" sahipte | site #307, panel #224; §4 AD1; §5 |
+| 54 | Ürün adları İngilizce (ModPOS'taki gibi), boysuz; sitede ve uygulamada da | BİTTİ (50 kalem, büyük İ dahil); "Cookie Aşkı" sahipte | site #307, #309, panel #224; §5 |
 | 55 | Uzaktan'da kart tasarımı Raporlar'daki gibi; açık temada açık sol menü | BİTTİ | kasa #220 |
 | 56 | Demo şeridi ve Merkez başlığı estetik; logo AsilPOS | BİTTİ; açılış ekranı ve simge SIRADA | kasa #220; §4 AY1 |
 | 57 | Sol menüde seçili öğe yalnız ikon rengiyle | BİTTİ | kasa #223 |
