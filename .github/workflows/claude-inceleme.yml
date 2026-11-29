@@ -1,7 +1,9 @@
 # Claude ile PR incelemesi (anthropics/claude-code-action). Codex'in kullanım sınırı dolunca yerine kuruldu.
 # Gerekenler: depo sırrı ANTHROPIC_API_KEY (ya da Claude Pro/Max için `claude setup-token` ile
 # CLAUDE_CODE_OAUTH_TOKEN) ve depoda kurulu Claude GitHub uygulaması (https://github.com/apps/claude).
-# Sır yoksa adımlar atlanır, iş yeşil biter (PR'da kırmızı görünmez).
+# Sır yoksa adımlar atlanır, iş yeşil biter (PR'da kırmızı görünmez). Sır var ama geçersizse (süresi dolmuş anahtar,
+# bakiye bitmiş) inceleme adımı düşer ama iş kırmızı olmaz: inceleme öneridir, birleştirmeyi engellemez; işin özetinde
+# ve PR'ın denetimlerinde "İnceleme çalışmadı" uyarısı görünür, sır GitHub › Settings › Secrets'tan yenilenir.
 # Maliyet: inceleme her push'ta değil, PR açılınca / taslaktan çıkınca / yeniden açılınca çalışır; yeniden
 # inceleme için PR'a "@claude" yazın. Tavanlar: inceleme başına en çok 5 $, yanıt başına 2 $ (Claude Code'un
 # tahmini; --max-budget-usd), 30 dakika. Aylık toplam sınır Anthropic Console › Limits'te, Actions dakikalarının
@@ -40,6 +42,8 @@ jobs:
           fetch-depth: 1
 
       - if: env.ANAHTAR_VAR == 'true'
+        id: inceleme
+        continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -73,6 +77,12 @@ jobs:
             --max-budget-usd 5
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
 
+      - if: env.ANAHTAR_VAR == 'true' && steps.inceleme.outcome == 'failure'
+        run: |
+          echo "::warning title=İnceleme çalışmadı::Claude ile PR incelemesi çalışmadı. Çoğunlukla ANTHROPIC_API_KEY sırrı geçersiz ya da bakiyesi bitmiş: GitHub › Settings › Secrets and variables › Actions'tan yenileyin. Birleştirmeyi engellemez."
+          echo "### İnceleme çalışmadı" >> "$GITHUB_STEP_SUMMARY"
+          echo "Claude ile PR incelemesi çalışmadı (sır geçersiz ya da bakiye bitmiş olabilir). Birleştirmeyi engellemez; sırrı yenileyince PR'a \"@claude\" yazarak yeniden başlatılır." >> "$GITHUB_STEP_SUMMARY"
+
   # PR'daki "@claude …" yorumlarına yanıt (yeniden inceleme ya da soru). Yalnız yazma yetkisi olanlar tetikler
   # (eylemin varsayılanı); kod değiştirmez. Her yorum kendi eşzamanlılık grubunda (yorum kimliği) çalışır: yanıtlar
   # aynı anda sürebilir, hiçbiri iptal edilmez. Grup PR numarası olsaydı GitHub grupta en çok bir bekleyen iş tuttuğu
@@ -100,6 +110,8 @@ jobs:
           fetch-depth: 1
 
       - if: env.ANAHTAR_VAR == 'true'
+        id: yanit
+        continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -108,3 +120,9 @@ jobs:
             --model claude-opus-5-5
             --max-turns 30
             --max-budget-usd 2
+
+      - if: env.ANAHTAR_VAR == 'true' && steps.yanit.outcome == 'failure'
+        run: |
+          echo "::warning title=İnceleme çalışmadı::@claude yanıtı çalışmadı. Çoğunlukla ANTHROPIC_API_KEY sırrı geçersiz ya da bakiyesi bitmiş: GitHub › Settings › Secrets and variables › Actions'tan yenileyin. Birleştirmeyi engellemez."
+          echo "### İnceleme çalışmadı" >> "$GITHUB_STEP_SUMMARY"
+          echo "@claude yanıtı çalışmadı (sır geçersiz ya da bakiye bitmiş olabilir). Birleştirmeyi engellemez; sırrı yenileyince PR'a \"@claude\" yazarak yeniden başlatılır." >> "$GITHUB_STEP_SUMMARY"
