@@ -5,7 +5,8 @@
 > beyazı `#EEF0EC`, ikincil adaçayı `#BCBFBC` / `#9AA59F`; ana eylem beyaz dolgu üstünde mürekkep; bilgi ve ciro serisi
 > sitenin camgöbeği `#2FD6FF`; gösterge turuncu `#FF5A1F`. Açık temada sayfa sis beyazı `#FCFCFA`, mürekkep `#0D1012`.
 > Olumlu değerler yeşil kalır. Giriş ekranları yeşil zemin yerine sis zemin, gece karosunda L'Af ve saç telli kart
-> (src/app/giris/auth-shell.tsx, auth-ui.tsx). Aşağıdaki sıcak gri değerler tarihçedir.
+> (src/app/giris/auth-shell.tsx, auth-ui.tsx). "Renkler" bölümündeki sıcak gri değerler tarihçedir; "Belirteçler"
+> tablosu güncel değerleri gösterir (30 Kasım 2026).
 
 Kaynak: Dribbble "Finance Dashboard - Fintech Web App" (Ronas IT). Yalnız görsel dil alındı: renk, düzen, bileşen
 biçimi, grafik gösterimi. Marka adı, logo, illüstrasyon, kişi fotoğrafları ve örnek metinler alınmadı; veri ve metin
@@ -94,17 +95,17 @@ Yukarıdaki not görsel dilin kaynağıdır (AsilPOS için yazıldı). ladmin'de
 
 | Rol | Sınıf | Koyu değer |
 |---|---|---|
-| Sayfa | `bg-canvas`, `bg-background` | `#050302` |
-| Kart / panel | `bg-panel`, `bg-chart-card-bg` | `#1E1C1B` |
-| Yükseltilmiş: kontrol, kuyu, ikon kutusu, menü | `bg-surface`, `bg-chart-metric-bg` | `#2B2928` |
-| İz / şerit | `bg-panel-deep` | `#3A3735` |
-| Ayraç | `border-line` | beyaz %8 (kartta ≈ `#2F2D2C`) |
-| Metin | `text-ink` · `text-ink-soft` · `text-ink-mute` · `text-ink-quiet` | `#FFFFFF` · `#D6D3D0` · `#A8A5A2` · `#94918E` |
-| Kuruş / ek (yalnız büyük rakamda) | `text-ink-faint` | `#7A7774` |
-| Ana eylem (Button primary, Fab) | `bg-primary text-on-primary` | `#5FCF98` / `#04140C` |
-| Dolu zeminde yazı (`bg-ink`, `bg-bad`, `bg-warn`, `bg-good`) | `text-on-solid` | `#0B0A09` |
-| Olumlu · düşüş · uyarı · bilgi | `text-good` · `text-bad` · `text-warn` · `text-info` | `#72D6A3` · `#FF8278` · `#F2B451` · `#BCE1FF` |
-| Grafik serileri | `SERIES` (`charts.tsx`), Arc `--series-*` | buz mavisi `#BCE1FF`, mavi-gri `#7E8FA3`, yeşil `#72D6A3` |
+| Sayfa | `bg-canvas`, `bg-background` | `#050607` |
+| Kart / panel | `bg-panel`, `bg-chart-card-bg` | `#0D1012` |
+| Yükseltilmiş: kontrol, kuyu, ikon kutusu, menü | `bg-surface`, `bg-chart-metric-bg` | `#181B1D` |
+| İz / şerit | `bg-panel-deep` | `#212426` |
+| Ayraç | `border-line` | beyaz %8 (kartta ≈ `#202325`) |
+| Metin | `text-ink` · `text-ink-soft` · `text-ink-mute` · `text-ink-quiet` | `#EEF0EC` · `#BCBFBC` · `#9AA59F` · `#8F9A94` |
+| Kuruş / ek (yalnız büyük rakamda) | `text-ink-faint` | `#6B756F` |
+| Ana eylem (Button primary, Fab) | `bg-primary text-on-primary` | `#FFFFFF` / `#0D1012` |
+| Dolu zeminde yazı (`bg-ink`, `bg-bad`, `bg-warn`, `bg-good`) | `text-on-solid` | `#0D1012` |
+| Olumlu · düşüş · uyarı · bilgi | `text-good` · `text-bad` · `text-warn` · `text-info` | `#72D6A3` · `#FF8278` · `#F2B451` · `#2FD6FF` |
+| Grafik serileri | `SERIES` (`charts.tsx`), Arc `--series-*` | `--viz-1..3`: camgöbeği `#2FD6FF` (ciro), mavi-gri `#7E8FA3`, yeşil `#72D6A3` |
 | Eski "bordo" (açıkta mor) | `bordo-*` | mavi-gri aile (`#1C232B` / `#7E8FA3` / `#C4D0DC`) |
 
 Gövde metni olan her belirteç üç zeminde (sayfa, kart, yükseltilmiş) en az 4,5:1, arayüz öğeleri (ana eylem, grafik

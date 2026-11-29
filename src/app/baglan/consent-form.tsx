@@ -15,7 +15,7 @@ import { approveConnection, denyConnection } from "@/server/actions/mcp";
  */
 
 const secondaryButton =
-  "inline-flex h-12 min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#0d1012] dark:border-ink bg-white px-7 text-base font-semibold text-[#bf3908] dark:text-[#ff7a47] transition-[background-color,transform] hover:bg-[#00754A]/[0.06] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-12 min-w-36 cursor-pointer items-center justify-center gap-2 rounded-full border-2 border-[#0d1012] dark:border-ink bg-white px-7 text-base font-semibold text-[#bf3908] dark:text-[#ff7a47] transition-[background-color,transform] hover:bg-[#0d1012]/[0.05] dark:hover:bg-white/[0.06] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60";
 
 function Strong({ parts }: { parts: Rich }) {
   return (
