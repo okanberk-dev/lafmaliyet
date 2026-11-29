@@ -12,11 +12,15 @@ Sahibin sözleri (29 Kasım 2026, sırasıyla; kelimesi kelimesine):
    müşteriye Marina fiyatlarını, Marina menüsünü göstermen lazım; farklı ürünler olabilecek iki yerde. Bunu konuma göre
    otomatik yap ama yine şube seçimi de fiyatlara girince uygulamada gösterilsin, seçilsin; sitede de aynı şekilde."
 
+4. "lafpos.laffogato.net menü'den eklediğim ürüne foto ekleme de ekle ve buradakileri de ladmin ile bağlantılı yap; eğer
+   Tuzla ise site ve uygulama ile de bağlantılı olsun, Marina da aynı şekilde (site hariç); sattığımız şubeler de sadece
+   ladmin ile bağlantılı olacak."
+
 Bu belge o sözlerin planıdır. Kod değişmedi; her adım ayrı PR. [menu-yonetimi.md](menu-yonetimi.md) menü akışını anlatır
 ve geçerlidir. Belgenin ilk sürümü (29 Kasım 13:10) 2. sözü "Marina siteden ayrılır" diye okumuştu; 3. söz bunu
 düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Marina'da hiçbir şey kesilmedi.
 
-## 1. Anlaşılan düzen (sahibin onayını bekliyor, §7)
+## 1. Anlaşılan düzen (sahip 29 Kasım'da onayladı: "Evet, doğru")
 
 - L'Affogato'nun iki şubesi de sitede ve uygulamadadır ama **ayrı menü ve ayrı fiyatla**: Tuzla'nın ürünü Marina'da,
   Marina'nın ürünü Tuzla'da kendiliğinden görünmez (2. sözdeki "Marina için uyumlu olmayacak": Tuzla'nın sitedeki
@@ -27,6 +31,9 @@ düzeltti: Marina sitede ve uygulamada kalır, kendi menüsü ve fiyatıyla. Mar
 - Online sipariş (gel-al, kurye, kargo) ve karaoke rezervasyonu yalnız Tuzla'da (1. söz).
 - Satılan şubeler (başka işletmeler): yalnız panel ve kasa (telefonda Uzaktan), konsoldan kurulur; site ve uygulama
   yok, açılmaz.
+- Ürün nereden eklenirse eklensin (panel, telefon, kasa) şubenin bağlı olduğu her yere gider (4. söz): her şubede
+  panele; Tuzla'da siteye ve uygulamaya da; Marina'da uygulamaya ve masa QR menüsüne (4. sözdeki "site hariç": web
+  sitesinde satışa çıkmaz diye okundu); satılan şubede yalnız panele.
 
 | | Tuzla Köşk | Marina | Satılan her yeni şube |
 | --- | --- | --- | --- |
@@ -71,6 +78,8 @@ Koddaki dayanaklar:
 | E7 | Marina'da masa QR siparişi: masa kartlarını Marina kasası basar, sipariş Marina kasasına düşer (21 Kasım'dan beri var); müşteriye Marina'nın menüsü ve fiyatı (E3) | site, kasa | E3'e bağlı |
 | E8 | Satılan (sitesiz) şube için panelden kasaya ürün ve fiyat: panel → Uzaktan bulutu → kasa, var olan komutlarla; panelde her şube yalnız kendi ürününü görür | panel, Uzaktan bulutu, kasa | büyük |
 | E9 | Ekranlarda ve belgelerde "site" ve "uygulama" yalnız L'Affogato'nun şubelerinde görünür | üç depo | küçük, her adımda |
+| E10 | Telefondan (Uzaktan › Menü) eklenen ürüne fotoğraf: Ürün ekle ve Düzenle'de fotoğraf alanı. Kasada `urun.gorsel` komutu var, düğmesi yok ve yalnız sitenin adresini kabul ediyor; görselin siteden bağımsız duracağı yer (satılan şubede de çalışmalı) tasarımda | kasa, Uzaktan bulutu, panel | orta |
+| E11 | Telefondan ve kasadan eklenen ürün her yere bağlı: panelde de açılır (kimlikle eşleşir, adla değil); Tuzla'da siteye ve uygulamaya da; Marina'da uygulamaya ve QR menüye; satılan şubede yalnız panele | kasa, Uzaktan bulutu, panel, site | büyük |
 
 ## 4. Sıra
 
@@ -83,7 +92,7 @@ ekle): kasada satılır, masa QR menüsünde henüz görünmez.
 **Aşama 1 (haftalık limit yenilenince): temel.** Önce tarihli iş (sitenin e-Arşiv'i, 10 Aralık; KALANLAR.md O2). Sonra
 E6 (garson çağırma) ve E1; ardından E3, E4 ve E5'in ortak tasarımı (site, panel, kasa ve uygulama birlikte).
 
-**Aşama 2: şubenin menüsü.** E3 → E4. Bitti ölçütü: panelde Marina için eklenen ürün Marina kasasında bir iki dakikada
+**Aşama 2: şubenin menüsü.** E3 → E4 → E11 → E10. Bitti ölçütü: panelde Marina için eklenen ürün Marina kasasında bir iki dakikada
 ve Marina'nın masa QR menüsünde görünür; Tuzla'da, webde ve uygulamanın Tuzla menüsünde görünmez.
 
 **Aşama 3: müşteri yüzü.** E5 (önce web menüsü, sonra uygulama sürümü) ve E7 (Marina'da masa QR siparişi).
@@ -109,11 +118,16 @@ sitesiz standart yolla doğar.
   Ürünler › Yeni ürün › "Sitede de satılsın".
 - **Marina:** kasadan ya da telefondan (Uzaktan › Menü › Ürün ekle; düzenle ve kaldır kasa #208 ile). Panelden Marina'ya
   ürün Aşama 2'de.
-- **İki şubede de satılacak ürün:** Tuzla için açılır, Marina kasasında "Satışa aç" ile açılır (Aşama 2'ye dek).
+- **İki şubede de satılacak yeni ürün:** Tuzla için panelden açılır; Marina'ya Aşama 2'ye dek ayrıca kasadan ya da
+  telefondan eklenir (Tuzla için açılan kalem Marina kasasında hiç oluşmaz).
+- **Panelde daha önce açılmış, siteye bağlı olmayan ürün:** KALANLAR.md T1 bitene dek sitenin panelinden aynı adla
+  açılıp panelde Site menüsü'nden bağlanır.
 
-## 7. Onay bekleyen noktalar
+## 7. Onaylananlar ve öneriyle ilerleyenler
 
-1. İki şube de sitede ve uygulamada, ayrı menü ve ayrı fiyatla (§1): doğru mu?
-2. Gel-al, kurye ve kargo siparişi yalnız Tuzla'da mı kalacak, Marina da alacak mı?
-3. İki şubede de satılan ürün (aynı kahve) tek kayıt ve şubeye göre fiyat olarak kalsın mı, yoksa her şube kendi
-   kaydını mı tutsun?
+1. İki şube de sitede ve uygulamada, ayrı menü ve ayrı fiyatla (§1): **onaylandı** (sahip, 29 Kasım: "Evet, doğru").
+2. Gel-al, kurye ve kargo siparişi yalnız Tuzla'da kalır: öneri; sahip itiraz etmedi, açık onay da vermedi.
+3. İki şubede de satılan ürün tek kayıt ve şubeye göre fiyat olarak kalır: öneri; aynı durumda. Tasarımda (E3, E4)
+   yeniden sorulur.
+4. Marina'nın ürünü web sitesinde satışa çıkmaz, uygulamada ve masa QR menüsünde görünür (4. sözdeki "site hariç"):
+   yorum; E5'in tasarımında sahibe gösterilir.
