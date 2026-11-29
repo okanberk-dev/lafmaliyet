@@ -122,6 +122,15 @@ Türkçe yaz: ne değişti, ne yapmam gerekiyor.
   çakışıyor ve göçü de 0102: main alınır, göç 0103 olarak yeniden üretilir) ve kasa dalı
   `platform-anahtari-panelden` (yarım, ara kayıt `671d115`; PR yok). Sahibin ek isteği (14:30): **anahtar girilir
   girilmez platform kendiliğinden etkinleşsin.** #209 tek başına birleşmez (ekran "kasa alır" der, kasa payı yoktur).
+- **Bu oturumda bilerek PR olarak bırakılan:** yalnız panel #209 (yukarıda; kasa payı olmadan birleşmez). Üç depoda başka
+  açık iş yok (sitedeki #297 eski ve bu işlerle ilgisiz: dokunma). Biten dalların çalışma ağaçları
+  `~/Downloads/asilpos-worktrees/` altında durur; yeni iş için main'den yeni ağaç aç.
+- **Kasa main'inde başka bir oturumun işi var:** 29 Kasım 13:55'te "Renk sistemi: sitenin turuncusu ve gecesi…" girdi
+  (bu oturumun işi değil; kanalda yayımlandı). Kasa dalı `platform-anahtari-panelden` main'i alırken ve arayüze
+  dokunan her kasa işinde güncel `DESIGN.md` okunur; kasa deposunda başka oturum çalışıyor olabilir, önce açık PR'lara bak.
+- **İlk yarım saatte yapılacaklar (sırayla):** (1) panel günlüğünde `[asilpos baglanti] … site=1` satırını `tuzla` ve
+  `marina` için gör (#212'nin canlı doğrulaması; özet `50a31bc12c8a6efc` kalmalı); (2) sahibe "Java" ürününün sonucunu
+  sor; (3) §4 madde 1'e başla (panel #209'a main'i al, göçü 0103 olarak yeniden üret; kasa dalını bitir).
 - Kasalar #207–#211'i bu gece kurar; lafpos.laffogato.net'te kasa ürününün "Düzenle" düğmesi kasa güncellenince açılır
   (sahip sordu; hata değil: kasa işlemi `turler`'de duyurunca düğme açılır).
 - Sahip Trendyol Go Yemek anahtarlarını ekran görüntüsüyle gönderdi: hiçbir yere yazılmadı, yazılmaz; ekran birleşince
