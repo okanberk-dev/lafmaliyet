@@ -50,8 +50,16 @@ const toVersion = (r: typeof s.settingVersions.$inferSelect): SettingVersion => 
 });
 
 /** Bütün sürümler (ayarlar ve şubelerin POS oranı), anahtar ve aya göre sıralı */
-export async function loadSettingVersions(db: Reader = getDb()): Promise<SettingVersion[]> {
-  const rows = await db.select().from(s.settingVersions).orderBy(asc(s.settingVersions.key), asc(s.settingVersions.branchId), asc(s.settingVersions.fromMonth));
+/**
+ * Sürümler. `branchId` verilirse (tek şube görünümü) genel ayarların sürümleri ile yalnız o şubenin sürümleri gelir:
+ * öbür şubenin POS oranı geçmişi o şubenin görünümüne girmez (şube ayrımı, tests/sube-ayrimi-db.test.ts).
+ */
+export async function loadSettingVersions(db: Reader = getDb(), branchId?: string): Promise<SettingVersion[]> {
+  const rows = await db
+    .select()
+    .from(s.settingVersions)
+    .where(branchId === undefined ? undefined : inArray(s.settingVersions.branchId, ["", branchId]))
+    .orderBy(asc(s.settingVersions.key), asc(s.settingVersions.branchId), asc(s.settingVersions.fromMonth));
   return rows.map(toVersion);
 }
 
@@ -77,6 +85,18 @@ export interface SettingChange {
   note?: string | null;
 }
 
+/**
+ * Değişiklikten önceki ve sonraki sürüm listesi ("Geri al"): geri alma sürümleri tam önceki hâline döndürür (seçilen
+ * ayın eski değeri, ertesi aya yazılan "yalnız bu ay" sürümü ve silinen gereksiz sürümler dahil)
+ */
+export interface VersionSnapshot {
+  key: VersionKey;
+  branchId: string;
+  before: { fromMonth: string; value: number }[];
+  after: { fromMonth: string; value: number }[];
+  affected: { from: string; through: string | null };
+}
+
 export interface AppliedChange {
   key: VersionKey;
   branchId: string;
@@ -85,6 +105,19 @@ export interface AppliedChange {
   affected: { from: string; through: string | null };
   /** İşlem geçmişinin satırı */
   text: string;
+  undo: VersionSnapshot;
+}
+
+const listOf = (rows: readonly { fromMonth: string; value: number }[]) =>
+  [...rows].sort((a, b) => a.fromMonth.localeCompare(b.fromMonth)).map((r) => ({ fromMonth: r.fromMonth, value: r.value }));
+
+/** Anahtarın sürümleri satır kilidiyle (işlemin içinde) */
+async function lockedVersions(tx: Reader, key: VersionKey, branchId: string) {
+  return tx
+    .select()
+    .from(s.settingVersions)
+    .where(and(eq(s.settingVersions.key, key), eq(s.settingVersions.branchId, branchId)))
+    .for("update");
 }
 
 /**
@@ -96,12 +129,9 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
   if (c.key === POS_RATE_KEY && !branchId) throw new UserError("Şube seçilmedi");
   if (!isMonth(c.month)) throw new UserError("Geçerli bir ay seçin");
   if (!versionValueValid(c.key, c.value)) throw new UserError(`${VERSION_KEY_INFO[c.key].label}: geçersiz değer`);
-  const rows = await tx
-    .select()
-    .from(s.settingVersions)
-    .where(and(eq(s.settingVersions.key, c.key), eq(s.settingVersions.branchId, branchId)))
-    .for("update");
+  const rows = await lockedVersions(tx, c.key, branchId);
   let sorted = versionsOf(rows.map(toVersion), c.key, branchId);
+  const beforeList = listOf(sorted);
   const base = await baseValue(tx, c.key, branchId);
   const plan = planChange(sorted, base, c.value, c.month, c.mode);
   if (!plan) return null;
@@ -131,7 +161,44 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
       .delete(s.settingVersions)
       .where(and(eq(s.settingVersions.key, c.key), eq(s.settingVersions.branchId, branchId), inArray(s.settingVersions.fromMonth, plan.deletes)));
   }
-  return { key: c.key, branchId, before: plan.before, after: c.value, affected: plan.affected, text: changeLogText(c.key, plan.before, c.value, plan.affected, branchName) };
+  const afterList = listOf(await lockedVersions(tx, c.key, branchId));
+  return {
+    key: c.key,
+    branchId,
+    before: plan.before,
+    after: c.value,
+    affected: plan.affected,
+    text: changeLogText(c.key, plan.before, c.value, plan.affected, branchName),
+    undo: { key: c.key, branchId, before: beforeList, after: afterList, affected: plan.affected },
+  };
+}
+
+/**
+ * "Geri al": anahtarın sürümlerini değişiklikten önceki hâline döndürür. Sürümler bu arada başka bir kayıtla değiştiyse
+ * (liste değişiklikten sonraki hâli değil) ya da değişikliğin aylarından biri kapandıysa reddedilir. İşlemin içinde
+ */
+export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, by: string, branchName?: string | null): Promise<string> {
+  const branchId = snap.key === POS_RATE_KEY ? snap.branchId : "";
+  if (snap.key === POS_RATE_KEY && !branchId) throw new UserError("Şube seçilmedi");
+  for (const v of [...snap.before, ...snap.after]) {
+    if (!isMonth(v.fromMonth) || !versionValueValid(snap.key, v.value)) throw new UserError("Geri alınamadı: geçersiz kayıt (sayfayı yenileyin)");
+  }
+  const label = VERSION_KEY_INFO[snap.key].label;
+  const now = listOf(await lockedVersions(tx, snap.key, branchId));
+  if (JSON.stringify(now) !== JSON.stringify(listOf(snap.after))) {
+    throw new UserError(`${label} bu arada yeniden değişti; geri alınamadı. Değeri Ayarlar'dan yeniden girin.`);
+  }
+  const closed = closedMonthIn(snap.affected, Object.keys((await loadClosedPeriods(tx)).months));
+  if (closed) throw new UserError(`${fromMonthText(closed)} kapalı: geri almak kapalı ayın rakamını değiştirirdi. Önce dönemi açın (Ayarlar › Dönem kapanışı).`);
+  const base = await baseValue(tx, snap.key, branchId);
+  const asVersions = (l: readonly { fromMonth: string; value: number }[]) => l.map((v) => ({ key: snap.key, branchId, ...v }));
+  const from = valueAt(asVersions(snap.after), base, snap.affected.from);
+  const back = valueAt(asVersions(snap.before), base, snap.affected.from);
+  await tx.delete(s.settingVersions).where(and(eq(s.settingVersions.key, snap.key), eq(s.settingVersions.branchId, branchId)));
+  if (snap.before.length) {
+    await tx.insert(s.settingVersions).values(snap.before.map((v) => ({ key: snap.key, branchId, fromMonth: v.fromMonth, value: v.value, note: "Geri alındı", createdBy: by })));
+  }
+  return `Geri alındı: ${changeLogText(snap.key, from, back, snap.affected, branchName)}`;
 }
 
 /** Anahtarın ayda geçerli değeri (işlemin içinde, yazılan sürümlerle) */

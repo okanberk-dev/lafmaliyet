@@ -78,6 +78,13 @@ async function StaffContent() {
   const closed = closedDataMonths(model.ds, cur);
   // Ay bazlı SGK oranlarının seçicisi; yasal işveren oranı (bordro kuralı, nakit planı) açıklama satırında
   const effectiveMonths = await loadEffectiveMonths(model.firstDataMonth ?? null);
+  // Seçilebilir ayların kayıtlı SGK oranları (form seçilen ayın oranıyla karşılaştırır)
+  const ratesByMonth = Object.fromEntries(
+    effectiveMonths.months.map((m) => {
+      const x = model.settingsAt(m);
+      return [m, { isciSgk: x.isciSgk, isciIssizlik: x.isciIssizlik, isverenSgk: x.isverenSgk, isverenIssizlik: x.isverenIssizlik }];
+    }),
+  );
   const legal = rulesFor(Number(cur.slice(0, 4))).rules.sgk.isverenOran;
   // Silinemeyecek kişiler ve nedeni sunucudaki kuraldan (saveStaff aynı kuralla reddeder); okunamazsa aynı kuralın istemci kopyası
   const blockersRes = await staffDeleteBlockers(model.staffList.map((x) => x.id));
@@ -120,6 +127,7 @@ async function StaffContent() {
         links={links}
         warnings={staffWarnings(model, cur)}
         effectiveMonths={effectiveMonths}
+        ratesByMonth={ratesByMonth}
         sgkLegal={{ year: Number(cur.slice(0, 4)), rate: legal.value, full: legal.overrideMax ?? legal.value }}
         payrollNotices={pendingRulesNotices([cur, shiftMonth(cur, 2)])}
       />

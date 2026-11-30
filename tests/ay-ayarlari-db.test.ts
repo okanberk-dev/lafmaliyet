@@ -1,7 +1,8 @@
 // Ay bazlı ayarlar, gerçek Postgres'te (göç 0108, src/server/setting-versions.ts, eylemler saveStaffRates / saveSettings /
-// updateBranch, src/server/data/dataset.ts): göç bugünkü değerleri ilk aydan geçerli ilk sürüm olarak yazar (hiçbir ayın
-// rakamı değişmez); "şu aydan itibaren" değişiklik geçmiş ayı değiştirmez; kapalı aya dokunan değişiklik reddedilir; şubenin
-// POS oranı değişince sütun bu ayın oranını gösterir, önceki aylar eski oranla kalır.
+// restoreSettingChanges / removeSettingChange / updateBranch, src/server/data/dataset.ts): göç bugünkü değerleri ilk aydan
+// geçerli ilk sürüm olarak yazar (hiçbir ayın rakamı değişmez); "şu aydan itibaren" değişiklik geçmiş ayı değiştirmez;
+// kapalı aya dokunan değişiklik reddedilir; şubenin POS oranı değişince sütun bu ayın oranını gösterir, önceki aylar eski
+// oranla kalır; "Geri al" sürümleri tam önceki hâline döndürür; tek şube görünümü öbür şubenin POS oranı geçmişini almaz.
 //
 // AY_AYARLARI_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test kendi geçici
 // veritabanını açar, migration'ları uygular, sonunda siler.
@@ -16,7 +17,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { currentMonthTR, shiftMonth } from "../src/lib/calc/engine";
 import { CLOSED_PERIODS_KEY } from "../src/lib/closed-period";
 import * as s from "../src/server/db/schema";
@@ -35,6 +36,7 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
   let settings: typeof import("../src/server/actions/settings");
   let branches: typeof import("../src/server/actions/branches");
   let dataset: typeof import("../src/server/data/dataset");
+  let view: typeof import("../src/server/month-settings-view");
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -70,6 +72,7 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
     settings = await import("../src/server/actions/settings");
     branches = await import("../src/server/actions/branches");
     dataset = await import("../src/server/data/dataset");
+    view = await import("../src/server/month-settings-view");
   });
 
   after(async () => {
@@ -189,5 +192,75 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
       ["posRate", "tuzla", "2000-01", 0.02],
       ["posRate", "tuzla", NOW, 0.03],
     ]);
+  });
+
+  test("Geri al seçilen ayın eski değerini geri getirir (bu ayınkini değil); sürümler tam önceki hâline döner", async () => {
+    // İlk aydan 330, bu aydan 350; geçen aydan itibaren 340 yazılıp geri alınır (inceleme bulgusu 3)
+    const first = await settings.saveSettings({ mealCardDaily: 350 }, { mode: "from", month: NOW });
+    assert.ok(first.ok);
+    const before = await versions();
+    const res = await settings.saveSettings({ mealCardDaily: 340 }, { mode: "from", month: PREV });
+    assert.ok(res.ok, res.ok ? "" : res.error);
+    assert.equal((await figures(PREV)).st.mealCardDaily, 340);
+    const back = await settings.restoreSettingChanges(res.data.undo);
+    assert.ok(back.ok, back.ok ? "" : back.error);
+    assert.deepEqual(await versions(), before, "sürümler değişiklikten önceki hâlinde");
+    assert.equal((await figures(PREV2)).st.mealCardDaily, 330);
+    assert.equal((await figures(PREV)).st.mealCardDaily, 330, "geçen ay eski değerinde (bu ayın 350'si değil)");
+    assert.equal((await figures(NOW)).st.mealCardDaily, 350);
+    // "Yalnız bu ay" da: ertesi aya yazılan sürüm geri alınınca kalkar
+    const only = await settings.saveSettings({ mealCardDaily: 500 }, { mode: "only", month: PREV2 });
+    assert.ok(only.ok);
+    const b2 = await settings.restoreSettingChanges(only.data.undo);
+    assert.ok(b2.ok, b2.ok ? "" : b2.error);
+    assert.deepEqual(await versions(), before);
+  });
+
+  test("Geri al: anahtar bu arada yeniden değiştiyse ya da ay kapandıysa reddedilir, hiçbir sürüm yazılmaz", async () => {
+    const res = await settings.saveSettings({ mealCardDaily: 340 }, { mode: "from", month: PREV });
+    assert.ok(res.ok);
+    const again = await settings.saveSettings({ mealCardDaily: 360 }, { mode: "from", month: NOW });
+    assert.ok(again.ok);
+    const mid = await versions();
+    const back = await settings.restoreSettingChanges(res.data.undo);
+    assert.equal(back.ok, false);
+    assert.match(back.ok ? "" : back.error, /bu arada yeniden değişti/);
+    assert.deepEqual(await versions(), mid);
+    // Ay kapanınca: son değişikliğin geri alınması kapalı aya dokunur
+    await db.insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { [NOW]: { at: new Date().toISOString(), by: "Yönetici" } } } });
+    const closedBack = await settings.restoreSettingChanges(again.data.undo);
+    assert.equal(closedBack.ok, false);
+    assert.match(closedBack.ok ? "" : closedBack.error, /kapalı/);
+    assert.deepEqual(await versions(), mid);
+  });
+
+  test("Ay bazlı değişiklikler listesi: başlangıç sürümü yok, kaldırılınca önceki değer geçer; ayarın ayı seçilen ayın değeri", async () => {
+    const res = await costs.saveStaffRates({ isciSgk: 0.14, isciIssizlik: 0.01, isverenSgk: 0.1975, isverenIssizlik: 0.02 }, { mode: "from", month: PREV });
+    assert.ok(res.ok);
+    const model = await dataset.loadModel({ scope: ALL_BRANCHES });
+    const rows = view.monthChangeRows(model.ds.settingVersions, model.ds.settingsBase ?? model.settings, new Map([["marina", "Marina"]]), []);
+    assert.deepEqual(
+      rows.map((r) => [r.label, r.fromMonth, r.valueText, r.backText, r.locked]),
+      [["İşveren SGK", PREV, "%19,75", "%15,75", false]],
+    );
+    // Ayarlar formu seçilen ayın değeriyle karşılaştırır: geçen ay %19,75, iki ay önce %15,75
+    const values = view.monthValuesOf(model.settingsAt, [PREV2, PREV, NOW]);
+    assert.equal(values[PREV2].isverenSgk, 0.1575);
+    assert.equal(values[PREV].isverenSgk, 0.1975);
+    // Kapalı aya dokunan kaldırılamaz (satır kilitli, sunucu da reddeder)
+    const locked = view.monthChangeRows(model.ds.settingVersions, model.ds.settingsBase ?? model.settings, new Map(), [NOW]);
+    assert.equal(locked[0].locked, true);
+    const removed = await settings.removeSettingChange(rows[0].id);
+    assert.ok(removed.ok, removed.ok ? "" : removed.error);
+    assert.equal((await figures(PREV)).st.isverenSgk, 0.1575);
+  });
+
+  test("tek şube görünümü yalnız kendi POS oranı sürümünü alır (genel ayarlar herkese; şube ayrımı)", async () => {
+    const marina = await dataset.loadModel({ scope: "marina" });
+    const keys = new Set(marina.ds.settingVersions!.filter((v) => v.key === "posRate").map((v) => v.branchId));
+    assert.deepEqual([...keys], ["marina"]);
+    assert.ok(marina.ds.settingVersions!.some((v) => v.key === "isverenSgk" && v.branchId === ""));
+    const all = await dataset.loadModel({ scope: ALL_BRANCHES });
+    assert.ok(all.ds.settingVersions!.filter((v) => v.key === "posRate").length > 1);
   });
 });

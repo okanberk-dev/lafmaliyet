@@ -269,7 +269,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   const trend = yearMonths.filter((x) => x.active);
   // Yıl toplamı Gelir-gider kartlarıyla ve Claude'la aynı kuraldan (bu aya kadar, cirosu girilmiş aylar)
   const yearSum = yearTotals(model, year);
-  const st = model.settings;
+  // Ayın ayarı (docs/AYARLAR.md): KDV, komisyon ve fire sonradan değişse de geçmiş ay kendi değeriyle
+  const st = model.settingsAt(month);
   // Ayın günlük cirosu (Arc çubuk grafiği): yalnız ayın POS cirosu kasa raporlarından geliyorsa; günlerin toplamı o ciro
   const days = till && d.info?.sources?.posRevenue === "kasa" ? monthDays(till, month) : [];
   // Ayın kasası (ürün satışlarının metinleri; geçiş günü boşken ve öncesinde "ModPOS", sonra "AsilPOS", geçiş ayında

@@ -149,7 +149,9 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
 
   const sheet = model.stockSheet(month);
   const prev = model.stockSheet(prevMonth);
-  const vat = stockVatSummary(sheet, model.settings);
+  // Ayın alış KDV'leri (docs/AYARLAR.md): sayfanın toplamı (stockSheet) da ayın oranıyla
+  const sm = model.settingsAt(month);
+  const vat = stockVatSummary(sheet, sm);
   const prevById = new Map(prev.groups.flatMap((g) => g.lines.filter((l) => l.qty !== null).map((l) => [l.ingredient.id, { qty: l.qty as number, unit: l.countUnit }])));
   const ml = monthLabel(month);
   // Sayım düzeni: seçili ay dahil son 6 ayın sayımı tamam mı, yarım mı (countStatus: tek kural); personelin açamadığı
@@ -231,7 +233,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
         prevMonthLabel={monthLabel(prevMonth)}
         isAdmin={isAdmin}
         groups={groups}
-        extrasVatRate={model.settings.alisKdvGida}
+        extrasVatRate={sm.alisKdvGida}
         valuation={
           isAdmin
             ? {

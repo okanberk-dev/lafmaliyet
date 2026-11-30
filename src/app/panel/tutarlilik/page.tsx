@@ -107,7 +107,8 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
   const basisNote = branchMode ? branchPurchaseNote(outside) : null;
   const c = consistency(model, month);
   const autos = alerts(model, month);
-  const st = model.settings;
+  // Ayın ayarı (docs/AYARLAR.md): KDV, komisyon ve fire sonradan değişse de geçmiş ay kendi değeriyle
+  const st = model.settingsAt(month);
   // Ayın kasası (metinler; geçiş günü boşken ve öncesinde "ModPOS", sonra "AsilPOS"; denetim E-39)
   const mk = monthKasa(month, st.asilposGecisGunu);
   const ml = monthLabel(month);

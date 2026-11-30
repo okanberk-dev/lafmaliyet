@@ -1699,6 +1699,12 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     return pc;
   }
 
+  /**
+   * Ürünün birim maliyeti ayın fire oranıyla (docs/AYARLAR.md): fire "şu aydan itibaren" değişince geçmiş ayın satış
+   * maliyeti ve brüt kârı kendi oranıyla kalır. Ürüne özel fire (fireOverride) ay ayarından bağımsızdır
+   */
+  const costInMonth = (pc: ProductCalc, sm: Settings): number => (pc.fireOverridden ? pc.cost : pc.ingredientTotal + pc.fireBase * sm.fire);
+
   const sortedCategories = [...ds.categories].sort((a, b) => a.sortOrder - b.sortOrder);
   const catOrder = new Map(sortedCategories.map((c, i) => [c.id, i]));
   const products: ProductCalc[] = [...ds.products]
@@ -1805,19 +1811,20 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // düşük oran da eşleşmeyen ve online satırlara uygulanırdı (denetim E-47)
     const costed = base.filter((b) => b.pc && !b.line.isService && b.pc.cost > 0);
     const matchedNet = sum(costed.map((b) => b.net));
-    const matchedCost = sum(costed.map((b) => b.line.qty * b.pc!.cost));
+    const matchedCost = sum(costed.map((b) => b.line.qty * costInMonth(b.pc!, sm)));
     const avgCostRatio = safeDiv(matchedCost, matchedNet);
     const lines: SalesLineCalc[] = base.map(({ line, pc, net, commission }) => {
       const isMatched = !!pc && !line.isService;
       const noRecipe = isMatched && !(pc!.cost > 0);
-      const cost = line.isService ? 0 : isMatched && !noRecipe ? line.qty * pc!.cost : net * avgCostRatio;
+      const unit = isMatched && !noRecipe ? costInMonth(pc!, sm) : null;
+      const cost = line.isService ? 0 : unit !== null ? line.qty * unit : net * avgCostRatio;
       const grossProfit = net - cost - commission;
       return {
         line,
         product: pc,
         matched: isMatched,
         noRecipe,
-        unitCost: isMatched && !noRecipe ? pc!.cost : null,
+        unitCost: unit,
         net,
         cost,
         commission,
@@ -1874,7 +1881,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         const product = productById.get(productId);
         if (!product) continue;
         const pc = computeProduct(product);
-        if (pc.cost > 0) mappedCost += qty * pc.cost;
+        if (pc.cost > 0) mappedCost += qty * costInMonth(pc, sm);
         else noRecipeBase.set(productId, 0);
         mappedQty += qty;
       }
@@ -1883,7 +1890,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         if (noRecipeBase.has(product.id)) noRecipeBase.set(product.id, noRecipeBase.get(product.id)! + line.listMinor / 100 / (1 + sm.kdv));
       }
       for (const o of lines.options) {
-        if (o.product && noRecipeBase.has(o.product.id)) noRecipeBase.set(o.product.id, noRecipeBase.get(o.product.id)! + o.qty * computeProduct(o.product).net);
+        if (o.product && noRecipeBase.has(o.product.id)) noRecipeBase.set(o.product.id, noRecipeBase.get(o.product.id)! + o.qty * (o.product.price / (1 + sm.kdv)));
       }
       const noRecipe = [...noRecipeBase].map(([productId, base]) => ({ productId, qty: soldBy.get(productId) ?? 0, base }));
       // Eşlenmeyen kafe satırları liste fiyatıyla, mağaza kolileri kargo ücreti (taşıma hizmeti, hizmet KDV'si) düşülerek
@@ -2568,7 +2575,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     for (const l of ref?.lines ?? []) {
       if (!l.product || l.noRecipe || !l.matched || !(l.product.cost > 0)) continue;
       ing += l.line.qty * l.product.ingredientTotal;
-      cost += l.line.qty * l.product.cost;
+      // Satırın birim maliyeti kendi ayının fire'ıyla (costInMonth): oran malzemeyle aynı tabanda
+      cost += l.line.qty * (l.unitCost ?? l.product.cost);
     }
     // Ayın fire ve KDV oranı (docs/AYARLAR.md): oran sonradan değişse de geçmiş ayın tüketimi kendi değeriyle
     const sm = stOf(month);
@@ -3287,6 +3295,11 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
 
     const sonuc = sec("sonuc");
     const pctOf = (r: number) => `%${(r * 100).toLocaleString("tr-TR")}`;
+    // Gösterilen ayların oranı (docs/AYARLAR.md): hepsinde aynıysa tek oran, değilse ay ay (ilk ay → son ay)
+    const ratesOf = (key: "kdv" | "kdvHizmet") => {
+      const vals = [...new Set(months.map((m) => stOf(m)[key]))];
+      return vals.length <= 1 ? pctOf(vals[0] ?? st[key]) : `ay ay ${vals.map(pctOf).join(" / ")}`;
+    };
     sonuc({
       key: "revenue",
       label: "AYLIK CİRO (KDV dahil – POS)",
@@ -3300,17 +3313,17 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       label: "AYLIK CİRO (KDV hariç)",
       kind: "total",
       editable: false,
-      hint: `AYLIK CİRO'dan ${pctOf(st.kdv)} KDV düşülür; Satışlar'da HİZMET işaretli satırların (karaoke odası) cirosu ${pctOf(st.kdvHizmet)} ile ayrılır (Ayarlar › Oranlar). Ciro kasa raporlarından geliyorsa AsilPOS'un şubesinin günleri gün gün: AsilPOS gününün KDV'si kendi dökümünden, öteki günler günün oranıyla; ay günlerin toplamı.`,
+      hint: `AYLIK CİRO'dan ${ratesOf("kdv")} KDV düşülür; Satışlar'da HİZMET işaretli satırların (karaoke odası) cirosu ${ratesOf("kdvHizmet")} ile ayrılır (Ayarlar › Oranlar). Ciro kasa raporlarından geliyorsa AsilPOS'un şubesinin günleri gün gün: AsilPOS gününün KDV'si kendi dökümünden, öteki günler günün oranıyla; ay günlerin toplamı.`,
     });
     // laffogato.net online satışları: yalnız bu aylardan en az biri siteden çekildiyse (çekilmemiş ay boş kalır, 0 değil)
     if (months.some((m) => siteByMonth.has(m))) {
       // Yılın kasası (metinler; geçiş günü boşken "ModPOS", sonra "AsilPOS", iki kasalı yılda ikisi; denetim E-39)
       const yk = periodKasa(months, st.asilposGecisGunu);
       const from = "laffogato.net'ten çekilir (Gelir-gider › laffogato.net online satışları, her sabah ve Siteden yenile).";
-      const vat = (what: string, r: number) => `KDV hariç: net − KDV − oranı bilinmeyen ${what} ${pctOf(r)} KDV'si. Kasadan (${yk.both}) geçmez; AYLIK CİRO'ya eklenmez.`;
-      sonuc({ key: "site:cafe", label: "KAFE ONLİNE (SİTE + UYGULAMA)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Uygulama ve web kafe siparişleri (masa, gel-al, kurye), iadeler düşülmüş. Panelden elle girilen siparişler ${yk.short === "Kasa" ? "kasada" : `${yk.short}'ta`} olduğu için girmez. ${vat("siparişlerin", st.kdv)} ${from}` });
-      sonuc({ key: "site:shop", label: "MAĞAZA (ONLİNE)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Sitenin mağaza kolileri (kargo ücreti dahil), iadeler düşülmüş. ${vat("siparişlerin", st.kdv)} ${from}` });
-      sonuc({ key: "site:karaoke", label: "KARAOKE (ÖN ÖDEMELİ)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Sitede ödenen karaoke rezervasyonlarının köşkte kalan tutarı, parasının alındığı ayda. ${vat("rezervasyonların", st.kdvHizmet)} ${from}` });
+      const vat = (what: string, r: string) => `KDV hariç: net − KDV − oranı bilinmeyen ${what} ${r} KDV'si. Kasadan (${yk.both}) geçmez; AYLIK CİRO'ya eklenmez.`;
+      sonuc({ key: "site:cafe", label: "KAFE ONLİNE (SİTE + UYGULAMA)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Uygulama ve web kafe siparişleri (masa, gel-al, kurye), iadeler düşülmüş. Panelden elle girilen siparişler ${yk.short === "Kasa" ? "kasada" : `${yk.short}'ta`} olduğu için girmez. ${vat("siparişlerin", ratesOf("kdv"))} ${from}` });
+      sonuc({ key: "site:shop", label: "MAĞAZA (ONLİNE)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Sitenin mağaza kolileri (kargo ücreti dahil), iadeler düşülmüş. ${vat("siparişlerin", ratesOf("kdv"))} ${from}` });
+      sonuc({ key: "site:karaoke", label: "KARAOKE (ÖN ÖDEMELİ)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Sitede ödenen karaoke rezervasyonlarının köşkte kalan tutarı, parasının alındığı ayda. ${vat("rezervasyonların", ratesOf("kdvHizmet"))} ${from}` });
       sonuc({ key: "revenue:total", label: "TOPLAM CİRO (KDV hariç)", kind: "total", editable: false, hint: `${yk.short} cirosu + online satışlar (KDV hariç). Kâr / zarar ve oranlar bununla hesaplanır.` });
     }
     sonuc({ key: "total:expenses", label: "MAL MALİYETİ VE GİDER TOPLAMLARI", kind: "total", editable: false });
@@ -3391,6 +3404,12 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   }
 
   return {
+    /**
+     * Bu ayın ayarları. Yalnız bugüne ait şeyler bununla okunur: ürün kartı, reçete maliyeti, önerilen fiyat, fiyat
+     * onayları, yeni malzemeye önerilen alış KDV'si, kasa fiyat listesi, Ayarlar formu ve ileriye dönük nakit planı.
+     * Bir ayın rakamı ve metni (Gelir-gider, Genel bakış, Satışlar, Sayım, Maaşlar, Tutarlılık, Excel) `settingsAt(ay)`
+     * ile okunur (docs/AYARLAR.md §2)
+     */
     settings: st,
     /** Ayın ayarları (ay bazlı anahtarlar o ayda geçerli sürümden; docs/AYARLAR.md) */
     settingsAt: stOf,

@@ -582,6 +582,7 @@ export function planInputFromModel(
   today: string,
   payroll: Pick<PayrollSettings, "periodStart" | "minWageSupport" | "overrides"> = DEFAULT_PAYROLL_SETTINGS,
 ): Pick<CashPlanInput, "settings" | "posMonth" | "online" | "months" | "fixedNames" | "closedDays" | "sgkRates"> {
+  // Bu ayın ayarı: plan bugünden ileriye (komisyon ve kartlı oran gelecek ayların tahmini; docs/AYARLAR.md §2)
   const st = model.settings;
   const cur = today.slice(0, 7);
   // Yılın bordrosu (yıl başına bir kez; ufuk yıl sonunu geçebilir)

@@ -1,0 +1,146 @@
+// Ay bazlı ayarlar ekranlarda (docs/AYARLAR.md §2): KDV, fire, komisyon, alış KDV'si, SGK oranı ve yemek kartı "bu aydan
+// itibaren" değişince geçen ayın HİÇBİR rakamı ve metni değişmez. Gelir-gider motorunun dışındaki okuyucular: Genel bakış
+// (dashboard, kırılımlar), Tutarlılık, Satışlar maliyeti ve brüt kârı, online satış maliyeti, Sayım'ın KDV özeti, asistanın
+// ay özeti, Gelir-gider ipuçları ve Excel dosyasının sayfaları. Bu ay yeni oranla.
+// Çalıştırma: npx tsx --test tests/ay-ayarlari-ekranlar.test.ts
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import type ExcelJS from "exceljs";
+
+import { buildWorkbook } from "../src/app/api/export/workbook";
+import { grossProfitBreakdown, netSalesBreakdown, posRevenueBreakdown } from "../src/app/panel/dashboard-breakdowns";
+import { createModel, type Model } from "../src/lib/calc/engine";
+import { consistency, dashboard, stockVatSummary } from "../src/lib/calc/insights";
+import type { Dataset, Settings } from "../src/lib/calc/types";
+import { monthSummary } from "../src/lib/mcp/answers/month";
+import { settingsAt, type SettingVersion } from "../src/lib/month-settings";
+import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+
+const root = join(__dirname, "..");
+const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
+const NOW = "2026-10";
+const PREV = "2026-09";
+const seed = datasetFromSeed(data);
+const base: Dataset = { ...seed, currentMonth: NOW, staff: seed.staff.map((x) => ({ ...x, mealCard: true })) };
+
+/** Ekim'den itibaren değişen oranlar (bugün Ekim): veri kümesi dataset.ts gibi bu ayın ayarını ve sürümleri taşır */
+const CHANGES: [keyof Settings, number][] = [
+  ["kdv", 0.2],
+  ["kdvHizmet", 0.1],
+  ["fire", 0.1],
+  ["komisyon", 0.03],
+  ["kartOrani", 0.9],
+  ["alisKdvGida", 0.1],
+  ["alisKdvAmbalaj", 0.1],
+  ["isverenSgk", 0.1975],
+  ["mealCardDaily", 400],
+];
+const versions: SettingVersion[] = CHANGES.flatMap(([key, value]) => [
+  { key, branchId: "", fromMonth: "2000-01", value: base.settings[key] as number },
+  { key, branchId: "", fromMonth: NOW, value },
+]);
+const changed: Dataset = { ...base, settings: settingsAt(base.settings, versions, NOW), settingsBase: base.settings, settingVersions: versions };
+
+const before = createModel(base);
+const after = createModel(changed);
+
+/** Sayfanın hücre değerleri (formüllerin sonucu dahil) */
+function sheetValues(wb: ExcelJS.Workbook, name: string): unknown[][] {
+  const ws = wb.getWorksheet(name);
+  assert.ok(ws, `${name} sayfası yok`);
+  const out: unknown[][] = [];
+  ws.eachRow((row) => out.push((row.values as unknown[]).map((v) => (v && typeof v === "object" && "result" in v ? (v as { result: unknown }).result : v))));
+  return out;
+}
+
+/**
+ * Bugünün ürün kartından gelen alanlar (docs/AYARLAR.md §2): ürün sıralamaları ve kategori tablosu ürünün BUGÜNKÜ fiyatı,
+ * reçetesi ve ayarıyla hesaplanır (geçmiş ayın yalnız adedi), satış satırına iliştirilen ürün kartı da öyle. Bunlar ayın
+ * rakamı değil; karşılaştırmadan çıkar
+ */
+const TODAY_CARD = new Set(["product", "bestSellers", "weakest", "topProducts", "bestProduct", "categories", "lowProfitCount", "attentionCount"]);
+const monthOnly = (x: unknown) => JSON.parse(JSON.stringify(x, (k, v) => (TODAY_CARD.has(k) ? undefined : v instanceof Map ? [...v] : v instanceof Set ? [...v] : v)));
+
+const plain = (x: unknown) => JSON.parse(JSON.stringify(x, (_k, v) => (v instanceof Map ? [...v] : v instanceof Set ? [...v] : v)));
+
+test("bu ay yeni oranla, geçen ay eski oranla (ön koşul)", () => {
+  assert.equal(after.settings.kdv, 0.2);
+  assert.equal(after.settingsAt(PREV).kdv, base.settings.kdv);
+  assert.equal(after.settingsAt(NOW).fire, 0.1);
+  assert.notEqual(after.personnelFor(NOW).total, before.personnelFor(NOW).total, "bu ayın personeli yeni SGK ve yemek kartıyla");
+});
+
+test("Satışlar: geçen ayın maliyeti, brüt kârı ve satır birim maliyeti aynı (fire bu aydan değişti)", () => {
+  const a = after.monthSales(PREV);
+  const b = before.monthSales(PREV);
+  assert.equal(a.cost, b.cost);
+  assert.equal(a.grossProfit, b.grossProfit);
+  assert.equal(a.avgCostRatio, b.avgCostRatio);
+  assert.deepEqual(
+    a.lines.map((l) => [l.unitCost, l.cost, l.net, l.commission]),
+    b.lines.map((l) => [l.unitCost, l.cost, l.net, l.commission]),
+  );
+  // Bu ayın ürün kartı yeni fire'la: ürün maliyeti değişti (yalnız geçmiş ay korunur)
+  const p = after.products.find((x) => x.cost > 0 && !x.fireOverridden)!;
+  assert.notEqual(p.cost, before.products.find((x) => x.product.id === p.product.id)!.cost);
+});
+
+test("online satışın malzemesi ve Gelir-gider geçen ay aynı", () => {
+  assert.deepEqual(plain(after.onlineMonth(PREV)), plain(before.onlineMonth(PREV)));
+  const pa = after.pnlMonth(PREV);
+  const pb = before.pnlMonth(PREV);
+  assert.equal(pa.profit, pb.profit);
+  assert.equal(pa.cogs, pb.cogs);
+  assert.equal(pa.revenueNet, pb.revenueNet);
+});
+
+test("Genel bakış (dashboard), Tutarlılık ve kırılımlar geçen ay aynı", () => {
+  const da = dashboard(after, PREV);
+  const db = dashboard(before, PREV);
+  assert.deepEqual(monthOnly(da), monthOnly(db));
+  // Teorik net kâr ve ayın kartları açıkça
+  assert.equal(da.theoretical?.netProfit, db.theoretical?.netProfit);
+  assert.deepEqual(plain(consistency(after, PREV)), plain(consistency(before, PREV)));
+  for (const f of [netSalesBreakdown, grossProfitBreakdown, posRevenueBreakdown]) {
+    assert.deepEqual(monthOnly(f(after, da)), monthOnly(f(before, db)), f.name);
+  }
+});
+
+test("Sayım: geçen ayın KDV özeti ve listede olmayanların oranı ayın alış KDV'siyle", () => {
+  const va = stockVatSummary(after.stockSheet(PREV), after.settingsAt(PREV));
+  const vb = stockVatSummary(before.stockSheet(PREV), before.settingsAt(PREV));
+  assert.deepEqual(plain(va), plain(vb));
+  assert.equal(after.settingsAt(PREV).alisKdvGida, base.settings.alisKdvGida);
+});
+
+test("asistanın ay özeti geçen ay aynı (KDV metni ayın oranıyla)", () => {
+  const ctx = { base: "https://ornek.test", now: new Date("2026-10-20T10:00:00Z") };
+  // En çok kazandıranlar ve "N ürünün kârı düşük" uyarısı bugünün ürün kartından (TODAY_CARD gibi)
+  const month = (m: Model) => {
+    const x = monthSummary(m, PREV, ctx);
+    return { ...plain(x), enCokKazandiran: undefined, uyarilar: x.uyarilar.filter((u) => !/ürünün kârı/.test(u)) };
+  };
+  assert.deepEqual(month(after), month(before));
+  assert.ok(monthSummary(after, PREV, ctx).hesap.some((h) => h.includes("÷ 1,1") || h.includes("%10")), "hesap metni Eylül'ün KDV'siyle");
+});
+
+test("Gelir-gider ipucu: gösterilen aylarda KDV farklıysa ay ay yazılır", () => {
+  const hint = (m: Model) => m.pnlRowDefs([PREV, NOW]).find((r) => r.key === "revenueNet")?.hint ?? "";
+  assert.match(hint(after), /ay ay %10 \/ %20 KDV düşülür/);
+  assert.match(hint(before), /AYLIK CİRO'dan %10 KDV düşülür/);
+});
+
+test("Excel: geçen ayın dosyasında Personel, Sayım ve Ayarlar sayfaları aynı (oranlar ayın değeri)", () => {
+  const extras = { investments: [], findings: [], now: new Date("2026-10-20T10:00:00Z") };
+  const wa = buildWorkbook(after, PREV, extras);
+  const wb = buildWorkbook(before, PREV, extras);
+  for (const name of ["Personel", "Sayım Eylül 2026", "Ayarlar"]) assert.deepEqual(sheetValues(wa, name), sheetValues(wb, name), name);
+  // Bu ayın dosyasında Ayarlar sayfası yeni KDV'yi gösterir ve başlığı ayı söyler
+  const now = sheetValues(buildWorkbook(after, NOW, extras), "Ayarlar");
+  assert.ok(now.some((r) => r.includes("Satış KDV oranı") && r.includes(0.2)));
+  assert.ok(now.some((r) => r.some((c) => typeof c === "string" && c.includes("Ekim 2026 ayında geçerli"))));
+});

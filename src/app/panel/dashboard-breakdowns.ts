@@ -50,18 +50,18 @@ export function salesPosSub(spc: SalesPosCommission | null): string | null {
 
 /** Satış listesinin KDV hariç hesabı: ürünler satış KDV'siyle, HİZMET satırları (karaoke) hizmet KDV'siyle */
 const salesNetSub = (model: Model, d: DashboardData) =>
-  `KDV dahil ${tl(d.sales.revenue)} ÷ (1 + KDV ${rate(model.settings.kdv)})${d.sales.serviceRevenue ? `; hizmet (karaoke) ${tl(d.sales.serviceRevenue)} ÷ (1 + ${rate(model.settings.kdvHizmet)})` : ""}`;
+  `KDV dahil ${tl(d.sales.revenue)} ÷ (1 + KDV ${rate(model.settingsAt(d.month).kdv)})${d.sales.serviceRevenue ? `; hizmet (karaoke) ${tl(d.sales.serviceRevenue)} ÷ (1 + ${rate(model.settingsAt(d.month).kdvHizmet)})` : ""}`;
 
 /**
  * POS cirosunun KDV hariç hesabı (gelir-gider tablosuyla aynı, engine.ts posNet): hizmet payı varsa kendi oranıyla;
  * AsilPOS'un şubesinin ayında gün gün (AsilPOS günü kendi KDV dökümüyle, öteki günler günün oranıyla, ay günlerin toplamı)
  */
 const posNetSub = (model: Model, pm: { month: string; revenue: number | null; serviceRevenue: number }) => {
-  const service = pm.serviceRevenue ? `, hizmet (karaoke) ÷ (1 + ${rate(model.settings.kdvHizmet)})` : "";
-  if (model.posNet(pm.month)?.byDay) return `POS cirosu ${tl(pm.revenue ?? 0)} gün gün: AsilPOS günü kendi KDV dökümüyle, öteki günler ÷ (1 + KDV ${rate(model.settings.kdv)})${service}; ay günlerin toplamı`;
+  const service = pm.serviceRevenue ? `, hizmet (karaoke) ÷ (1 + ${rate(model.settingsAt(pm.month).kdvHizmet)})` : "";
+  if (model.posNet(pm.month)?.byDay) return `POS cirosu ${tl(pm.revenue ?? 0)} gün gün: AsilPOS günü kendi KDV dökümüyle, öteki günler ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})${service}; ay günlerin toplamı`;
   return pm.serviceRevenue
-    ? `POS cirosu ${tl(pm.revenue ?? 0)}: hizmet (karaoke) ${tl(pm.serviceRevenue)} ÷ (1 + ${rate(model.settings.kdvHizmet)}), kalanı ÷ (1 + KDV ${rate(model.settings.kdv)})`
-    : `POS cirosu ${tl(pm.revenue ?? 0)} ÷ (1 + KDV ${rate(model.settings.kdv)})`;
+    ? `POS cirosu ${tl(pm.revenue ?? 0)}: hizmet (karaoke) ${tl(pm.serviceRevenue)} ÷ (1 + ${rate(model.settingsAt(pm.month).kdvHizmet)}), kalanı ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})`
+    : `POS cirosu ${tl(pm.revenue ?? 0)} ÷ (1 + KDV ${rate(model.settingsAt(pm.month).kdv)})`;
 };
 /** Önce en büyük gider (eksi tutarlar) / önce en büyük tutar */
 const costFirst = (rows: BreakdownRow[]) => [...rows].sort((a, b) => a.amount - b.amount);
@@ -157,7 +157,7 @@ export function netSalesBreakdown(model: Model, d: DashboardData): CardBreakdown
   const mk = salesKasaOf(model, d.month);
   return {
     title: `${monthLabel(d.month)} net satış`,
-    description: `${mk.report} ürün satışları ÷ (1 + KDV ${rate(model.settings.kdv)})${d.sales.serviceRevenue ? `, hizmet satırları (karaoke) ÷ (1 + ${rate(model.settings.kdvHizmet)})` : ""}, kategori kategori, ürün ürün. KDV dahil ${tl(d.sales.revenue)}; ürüne dokununca ürün kartı açılır.${
+    description: `${mk.report} ürün satışları ÷ (1 + KDV ${rate(model.settingsAt(d.month).kdv)})${d.sales.serviceRevenue ? `, hizmet satırları (karaoke) ÷ (1 + ${rate(model.settingsAt(d.month).kdvHizmet)})` : ""}, kategori kategori, ürün ürün. KDV dahil ${tl(d.sales.revenue)}; ürüne dokununca ürün kartı açılır.${
       t?.online ? " laffogato.net online satışı (kafe, mağaza, karaoke) Gelir-gider'deki gibi KDV hariç, ayrı bölümde." : ""
     }`,
     groups: t
@@ -180,7 +180,8 @@ export function netSalesBreakdown(model: Model, d: DashboardData): CardBreakdown
 /** Brüt kârın üç kalemi: net satış − malzeme / ambalaj − kart / POS komisyonu */
 function grossRows(model: Model, d: DashboardData): BreakdownRow[] {
   const t = d.theoretical!;
-  const st = model.settings;
+  // Ayın ayarı (komisyon): oran sonradan değişse de geçmiş ay kendi değeriyle (docs/AYARLAR.md)
+  const st = model.settingsAt(d.month);
   const o = t.online;
   return [
     { key: "net", label: o ? `Net satış (${salesKasaOf(model, d.month).short})` : "Net satış", sub: salesNetSub(model, d), amount: t.posNetSales, href: salesHref(d.month) },
@@ -391,14 +392,14 @@ function posRevenueText(mk: MonthKasa): string {
 function onlineGroups(model: Model, month: string): BreakdownGroup[] {
   const rec = model.siteSales(month);
   if (!rec) return [];
-  const g = siteGross(rec, model.settings.kdv, model.settings.kdvHizmet);
+  const g = siteGross(rec, model.settingsAt(month).kdv, model.settingsAt(month).kdvHizmet);
   const rows: BreakdownRow[] = [
     { key: "kafe", label: "Kafe online (site + uygulama)", sub: `${num(rec.cafe.orders)} sipariş`, amount: rec.cafe.netMinor / 100 },
     { key: "magaza", label: "Mağaza (online)", sub: `${num(rec.shop.orders)} sipariş · kargo dahil`, amount: rec.shop.netMinor / 100 },
     { key: "karaoke", label: "Karaoke (ön ödemeli)", sub: `${num(rec.karaoke.bookings)} rezervasyon`, amount: rec.karaoke.netMinor / 100 },
   ];
   const info: BreakdownRow[] = [
-    { key: "online-kdv", label: "Bunun KDV'si", sub: `kafe ve mağaza ${rate(model.settings.kdv)}, karaoke ${rate(model.settings.kdvHizmet)}`, display: tl(g.vat), amount: 0 },
+    { key: "online-kdv", label: "Bunun KDV'si", sub: `kafe ve mağaza ${rate(model.settingsAt(month).kdv)}, karaoke ${rate(model.settingsAt(month).kdvHizmet)}`, display: tl(g.vat), amount: 0 },
     ...(g.refunded ? [{ key: "online-iade", label: "İade edilen", sub: "tutardan düşülmüş", display: tl(g.refunded), amount: 0 }] : []),
     ...(rec.counter?.orders
       ? [{ key: "online-kasa", label: "Kasada ödenen uygulama siparişi", sub: "POS cirosunda var: eklenmedi", display: tl(rec.counter.netMinor / 100), amount: 0 }]
@@ -444,7 +445,7 @@ export function posRevenueBreakdown(model: Model, d: DashboardData): CardBreakdo
               { key: "net", label: "Ciro (KDV hariç)", sub: posNetSub(model, pm), amount: net, href: salesHref(d.month) },
               {
                 key: "kdv",
-                label: `KDV (${pm.serviceRevenue ? `${rate(model.settings.kdv)} ve ${rate(model.settings.kdvHizmet)}` : rate(model.settings.kdv)})`,
+                label: `KDV (${pm.serviceRevenue ? `${rate(model.settingsAt(d.month).kdv)} ve ${rate(model.settingsAt(d.month).kdvHizmet)}` : rate(model.settingsAt(d.month).kdv)})`,
                 amount: pos - net,
               },
             ],

@@ -400,7 +400,8 @@ export function pnlYearTotal(model: Pick<Model, "pnlValue">, calcs: PnlMonthCalc
 // ---------------------------------------------------------------------------- Çalışma kitabı
 
 export function buildWorkbook(model: Model, month: string, extras: ExportExtras): ExcelJS.Workbook {
-  const st = model.settings;
+  // Ayarlar sayfası dosyanın ayında geçerli ayarı gösterir (docs/AYARLAR.md): tutarlar da o ayın ayarıyla hesaplı
+  const st = model.settingsAt(month);
   const now = extras.now ?? new Date();
   const wb = new ExcelJS.Workbook();
   // Dosya özellikleri (Dosya › Bilgi): rapor adı, dönem, kapsam
@@ -591,7 +592,7 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
     wb,
     "Ayarlar",
     [
-      { key: "k", header: "Ayar", width: 40 },
+      { key: "k", header: `Ayar (${monthLabel(month)} ayında geçerli)`, width: 40 },
       { key: "v", header: "Değer", width: 14 },
       { key: "x", header: "Açıklama", width: 90 },
     ],
@@ -719,7 +720,7 @@ function fillGuide(ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook, model: Model, mo
     ["Formüller", "Faturalar'daki Net, Ay ve Tedarikçiye ödenen KDV sütunları ile Aylık Alımlar tablosu formüldür; Faturalar'da bir tutarı düzeltirseniz özet de güncellenir. KDV sütunu KDV toplamı bilinen (Paraşüt'ten gelen) faturada tutardır, tevkifatı ayrı sütunda. Diğer sekmelerdeki rakamlar panelin hesapladığı değerlerdir."],
     [
       "KDV",
-      `Menü fiyatları KDV dahil (%${num(model.settings.kdv * 100, 1)}; karaoke gibi hizmet satışları %${num(model.settings.kdvHizmet * 100, 1)}); malzeme ve gider tutarları KDV hariçtir (alışta ödenen KDV indirilebildiği için).`,
+      `Menü fiyatları KDV dahil (${monthLabel(month)}: %${num(model.settingsAt(month).kdv * 100, 1)}; karaoke gibi hizmet satışları %${num(model.settingsAt(month).kdvHizmet * 100, 1)}); malzeme ve gider tutarları KDV hariçtir (alışta ödenen KDV indirilebildiği için).`,
     ],
   ]);
   // Sayfa listesi: başlıklı tablo, adına tıklayınca sayfa açılır
@@ -1030,7 +1031,8 @@ function addPnl(wb: ExcelJS.Workbook, model: Model, month: string) {
 function addStock(wb: ExcelJS.Workbook, model: Model, month: string) {
   const label = monthLabel(month);
   const sheet = model.stockSheet(month);
-  const vat = stockVatSummary(sheet, model.settings);
+  // Ayın alış KDV'leri: sayfanın toplamı (stockSheet) da ayın oranıyla
+  const vat = stockVatSummary(sheet, model.settingsAt(month));
   const ws = addSheet(
     wb,
     `Sayım ${label}`,
@@ -1571,7 +1573,8 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
  * (bilgi)" ve ayrı satırda toplanır (şube ayrımı)
  */
 function addPeople(wb: ExcelJS.Workbook, model: Model, month: string, investments: ExportExtras["investments"], branchFile = false) {
-  const st = model.settings;
+  // Ayın oranları ve yemek kartı tutarı: tutarlar (personnelFor) da bununla hesaplı
+  const st = model.settingsAt(month);
   const label = monthLabel(month);
 
   // ---------------------------------------------------------------- Personel

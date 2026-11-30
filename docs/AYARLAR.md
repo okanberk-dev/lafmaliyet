@@ -14,9 +14,14 @@ etkileyen ayarlar **"şu aydan itibaren"** saklanır ve her ay kendi ayarıyla h
 - Maaşlar › SGK oranları: işçi SGK, işçi işsizlik, işveren SGK, işveren işsizlik.
 - Şubeler: şubenin banka POS oranı (şube başına).
 
-Kaydederken "Şu aydan itibaren" ya da "Yalnız bu ay" ve ay seçilir; varsayılan bu aydan itibaren (geçmiş aylar
-değişmez). Geçmiş bir ay seçilirse o ay ve sonrası yeniden hesaplanır. Kapalı aya dokunan değişiklik reddedilir
-(DONEM-KAPANISI.md). Şubeler ekranı şubenin bu ayki oranını gösterir.
+Ayarlar'ın üstünde ve Maaşlar › SGK oranları'nda "Şu aydan itibaren" ya da "Yalnız bu ay" ve ay seçilir; varsayılan bu
+aydan itibaren (geçmiş aylar değişmez). Alanlar seçilen ayın kayıtlı değerini gösterir ve yeni değer onunla karşılaştırılır
+(ör. Aralık'ta zaten %19,75 iken Kasım seçilip %19,75 yazılabilir). Geçmiş bir ay seçilirse o ay ve sonrası yeniden
+hesaplanır. Kapalı aya dokunan değişiklik reddedilir (DONEM-KAPANISI.md). Şubeler ekranı şubenin bu ayki oranını gösterir.
+
+Kayıttan sonraki "Geri al" sürümleri kayıttan önceki hâline döndürür (seçilen ayın eski değeri geri gelir); anahtar bu
+arada yeniden değiştiyse ya da ay kapandıysa reddedilir. Ayarlar › Ay bazlı değişiklikler kayıtlı her değişikliği listeler
+(başlangıç değeri hariç); yanlış aya yazılan değişiklik oradan kaldırılır, o aylar önceki değere döner.
 
 ## 2. Kurallar (kod: `src/lib/month-settings.ts`, `src/server/setting-versions.ts`; testler `tests/ay-ayarlari.test.ts`, `tests/ay-ayarlari-db.test.ts`)
 
@@ -26,12 +31,22 @@ değişmez). Geçmiş bir ay seçilirse o ay ve sonrası yeniden hesaplanır. Ka
   olmayan anahtar varsayılanı okur; ilk değişikliği başlangıç değerini de sürüm olarak yazar.
 - "Yalnız bu ay": ertesi aya eski değer yazılır. Önceki sürümle aynı değeri taşıyan gereksiz sürüm silinir.
 - Değişiklik işlem geçmişine "İşveren SGK %15,75 → %19,75 (Ocak 2027'den itibaren)" biçiminde yazılır.
+- Bir ayın her rakamı ve metni o ayın ayarıyla okunur (motorda `settingsAt(ay)`): Gelir-gider, Genel bakış ve
+  kırılımları, Satışlar'ın maliyeti ve brüt kârı (ürünün maliyeti ayın fire'ıyla; ürüne özel fire korunur), online
+  satışın malzemesi, Sayım'ın KDV özeti, Maaşlar, Tutarlılık, asistanın ay özeti ve dışa aktarılan ay dosyasının Personel, Sayım ve
+  Ayarlar sayfaları (Ayarlar sayfası "<ay> ayında geçerli" der). Gösterilen aylarda oran farklıysa açıklama "ay ay %10 /
+  %20" yazar.
+- Bu ayın ayarı yalnız bugüne ait şeylerde: ürün kartı, reçete maliyeti, önerilen fiyat, fiyat onayları ve ürün
+  sıralamaları (en çok satanlar, kategori marjı: ürünün bugünkü fiyatı ve ayarıyla, geçmiş ayın yalnız adedi), yeni
+  malzemeye önerilen alış KDV'si, kasa fiyat listesi, Ayarlar formu ve ileriye dönük nakit planı.
+- Tek şube görünümü genel ayarların sürümlerini ve yalnız o şubenin POS oranı geçmişini alır (şube ayrımı).
 
 ## 3. SGK işveren oranı (sahibin kararı, 30 Kasım 2026)
 
-Maaşlar'daki işveren SGK oranı %15,75 kalır (eski tablodan; Gelir-gider ve Maaşlar bununla hesaplar). Yasal oran %19,75'tir
-(%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi); nakit planının SGK satırı yasal bordroyla bu oranı kullanır.
-Fark Ayarlar'da ve Maaşlar'da açıklama satırı olarak görünür; **muhasebeciyle doğrulanacak** (ek teşvik olabilir).
+Ek teşvik yok: işveren SGK oranı yasal **%19,75**'tir (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi). Eski
+tablodan gelen oran %15,75'ti. Kodun varsayılanı değişmez; bu bir veri adımıdır: birleşmeden sonra Maaşlar › SGK
+oranları'nda açık en eski ay seçilip "şu aydan itibaren" %19,75 girilir. Kapalı aylar %15,75 ile kalır. Nakit planının SGK
+satırı yasal bordroyla zaten %19,75'i kullanır. Bu ayın oranı yasal orandan farklıysa Ayarlar ve Maaşlar bunu yazar.
 
 ## 4. Bordro ve stopaj kuralları (kod: `src/lib/bordro/rules-2026.ts`, `rules-2027.ts`; testler `tests/bordro.test.ts`, `tests/bordro-2027.test.ts`)
 
@@ -48,5 +63,5 @@ planı "2027 değeri henüz girilmedi (2026 ile hesaplanıyor)" uyarısını gö
 - SGK prime esas kazanç alt ve üst sınırı (alt sınır asgari ücret, üst sınır 9 katı),
 - asgari ücret desteği (2027 için kanun ya da karar gerekir).
 
-Değer açıklanınca yalnız `src/lib/bordro/rules-2027.ts` › `ACIKLANAN_2027`'ye girilir (tek yer); PEK sınırları ve istisna
-oradan türer, uyarı kendiliğinden kalkar. Tablosu olmayan yıl en son yılın değerleriyle hesaplanır ve aynı biçimde uyarır.
+Değer açıklanınca yalnız bir yere girilir: 2027 bordro kuralları dosyasındaki ACIKLANAN_2027 tablosuna (asgari ücret, gelir
+vergisi tarifesi, asgari ücret desteği). PEK sınırları ve istisna oradan türer, uyarı kendiliğinden kalkar. Tablosu olmayan yıl en son yılın değerleriyle hesaplanır ve aynı biçimde uyarır.

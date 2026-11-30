@@ -124,7 +124,7 @@ async function readDataset(): Promise<Dataset> {
   ] = await Promise.all([
     loadBaseSettings(db),
     // Ay bazlı ayarların sürümleri (docs/AYARLAR.md): motor her ayı kendi ayarıyla hesaplar
-    loadSettingVersions(db),
+    loadSettingVersions(db, scope === ALL_BRANCHES ? undefined : scope),
     db.select().from(s.ingredients).orderBy(asc(s.ingredients.sortOrder), asc(s.ingredients.id)),
     db.select().from(s.categories).orderBy(asc(s.categories.sortOrder)),
     db.select().from(s.products).orderBy(asc(s.products.sortOrder), asc(s.products.id)),

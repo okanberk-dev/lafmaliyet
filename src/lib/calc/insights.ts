@@ -267,7 +267,8 @@ export interface FixedMonthBreakdown {
  * 29 Kasım 2026'da kaldırıldı, docs/planlar/modpos-kaldirma.md).
  */
 export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreakdown {
-  const st = model.settings;
+  // Ayın ayarı (docs/AYARLAR.md): KDV ve fire sonradan değişse de geçmiş ay kendi değeriyle
+  const st = model.settingsAt(month);
   const pm = model.pnlMonth(month);
   const openDays = pm.openDays;
   const dim = pm.dim;
@@ -663,7 +664,8 @@ export function profitBasisOf(branchView: { name: string } | null | undefined): 
  * src/lib/calc/ay-sonu.ts › aySonuOf (docs/AY-SONU-TAHMINI.md)
  */
 export function dashboard(model: Model, month: string, opts?: DashboardOptions) {
-  const st = model.settings;
+  // Ayın ayarı (docs/AYARLAR.md): KDV ve fire sonradan değişse de geçmiş ay kendi değeriyle
+  const st = model.settingsAt(month);
   const info = model.monthInfo.get(month);
   const sales = model.monthSales(month);
   const hasSales = sales.lines.length > 0;
@@ -1201,7 +1203,8 @@ export interface ConsistencyRow {
 }
 
 export function consistency(model: Model, month: string) {
-  const st = model.settings;
+  // Ayın ayarı (docs/AYARLAR.md): KDV ve fire sonradan değişse de geçmiş ay kendi değeriyle
+  const st = model.settingsAt(month);
   const sales = model.monthSales(month);
   const info = model.monthInfo.get(month);
   const listTotal = sales.revenue;

@@ -9,7 +9,7 @@ import { asilAdresRet, asilHesapRet, yoneticiDuzenlemeIsi, yoneticiHesabi } from
 import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "@/lib/constants";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
-import { isMonthSettingKey } from "@/lib/month-settings";
+import { isMonthSettingKey, isVersionKey } from "@/lib/month-settings";
 import { blockReasonOf, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
 import { BRANCH_REQUIRED_ROLES, BRANCH_ROLES } from "@/lib/roles";
 import { linkedDeleteText } from "@/lib/staff-link";
@@ -24,7 +24,7 @@ import { listBranches } from "@/server/branches";
 import { lockStaffLinks, staffLinkedTo } from "@/server/data/staff-links";
 import { getDb, schema as s } from "@/server/db";
 import { listsWithEmail } from "@/server/notify/recipients";
-import { applySettingChange, removeSettingVersion } from "@/server/setting-versions";
+import { applySettingChange, removeSettingVersion, restoreSettingVersions, type VersionSnapshot } from "@/server/setting-versions";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zSettingEffective, zText } from "./util";
@@ -145,6 +145,7 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
       }
     }
     const db = getDb();
+    const undo: VersionSnapshot[] = [];
     const changes = await db.transaction(async (tx) => {
       const rows = await tx.select().from(s.settings);
       const prev: Record<string, unknown> = { ...DEFAULT_SETTINGS };
@@ -154,7 +155,10 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
         if (isMonthSettingKey(key)) {
           if (typeof value !== "number") continue;
           const done = await applySettingChange(tx, { key, value, month: eff.month, mode: eff.mode, by: me.name });
-          if (done) out.push(done.text);
+          if (done) {
+            out.push(done.text);
+            undo.push(done.undo);
+          }
           continue;
         }
         if (!(key in DEFAULT_SETTINGS) || value === undefined || sameValue(prev[key], value)) continue;
@@ -168,7 +172,36 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
       await logActivity(me, "Ayarlar", changes.join(", "));
       refresh();
     }
-    return { changes };
+    // "Geri al" ay bazlı ayarların sürümlerini tam önceki hâline döndürür (restoreSettingChanges)
+    return { changes, undo };
+  });
+}
+
+const zSnapshotList = z.array(z.object({ fromMonth: z.string(), value: z.number().finite() })).max(400);
+const zSnapshot = z.object({
+  key: z.string().refine(isVersionKey, "Geçersiz ayar"),
+  branchId: z.string().max(64),
+  before: zSnapshotList,
+  after: zSnapshotList,
+  affected: z.object({ from: z.string(), through: z.string().nullable() }),
+});
+
+/**
+ * "Geri al" (Ayarlar): saveSettings'in yazdığı ay bazlı sürümleri değişiklikten önceki hâline döndürür. Seçilen ayın
+ * eski değeri geri gelir; bu arada yeniden değişen ya da kapanan aya dokunan anahtar reddedilir (hiçbiri yazılmaz)
+ */
+export async function restoreSettingChanges(snapshots: VersionSnapshot[]) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const list = z.array(zSnapshot).min(1).max(20).parse(snapshots) as VersionSnapshot[];
+    const texts = await getDb().transaction(async (tx) => {
+      const out: string[] = [];
+      for (const snap of list) out.push(await restoreSettingVersions(tx, snap, me.name));
+      return out;
+    });
+    await logActivity(me, "Ayarlar", texts.join(", "));
+    refresh();
+    return { changes: texts };
   });
 }
 

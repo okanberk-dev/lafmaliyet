@@ -184,6 +184,7 @@ export function StaffEditor({
   links,
   warnings,
   effectiveMonths,
+  ratesByMonth = {},
   sgkLegal,
   payrollNotices = [],
 }: {
@@ -203,6 +204,11 @@ export function StaffEditor({
   warnings: StaffWarning[];
   /** SGK oranlarının "hangi aydan" seçicisinin ayları (ay bazlı ayarlar, docs/AYARLAR.md) */
   effectiveMonths: EffectiveMonths;
+  /**
+   * Seçilebilir ayların kayıtlı SGK oranları: alanlar seçilen ayın oranını gösterir ve yeni oran onunla karşılaştırılır
+   * (ör. Aralık %19,75 iken Kasım'a %19,75 yazılabilsin; docs/AYARLAR.md)
+   */
+  ratesByMonth?: Record<string, Rates>;
   /** Yılın yasal işveren SGK oranı (bordro kuralı, indirimli) ve indirimsiz oranı: açıklama satırı */
   sgkLegal: { year: number; rate: number; full: number };
   /** Bordro kurallarının "henüz girilmedi" uyarıları (src/lib/bordro/rules.ts pendingRulesNotice) */
@@ -212,7 +218,8 @@ export function StaffEditor({
   const reduce = useCalmMotion();
   const ratesId = useId();
   const [ratesOpen, setRatesOpen] = useState(false);
-  const [r, setR] = useState<RateTexts>(() => toRateTexts(rates));
+  const savedRates = ratesByMonth[eff.month] ?? rates;
+  const [r, setR] = useState<RateTexts>(() => toRateTexts(savedRates));
   const [ratesBusy, setRatesBusy] = useState(false);
   const [editing, setEditing] = useState<StaffRow | "new" | null>(null);
   const [stopping, setStopping] = useState<StaffRow | null>(null);
@@ -223,15 +230,16 @@ export function StaffEditor({
   const [flash, setFlash] = useFlash();
   const [q, setQ] = useQueryText("ara");
 
-  // Kayıtlı oranlar değişince (kayıttan sonra) alanlar onlardan yeniden kurulur
-  const ratesKey = RATE_KEYS.map((k) => rates[k]).join("|");
-  const [syncedRates, setSyncedRates] = useState(ratesKey);
-  if (syncedRates !== ratesKey) {
-    setSyncedRates(ratesKey);
-    setR(toRateTexts(rates));
+  // Kayıtlı oranlar değişince (kayıttan sonra ya da başka ay seçilince) el değmemiş alanlar yeni ayın oranını alır
+  const ratesKey = RATE_KEYS.map((k) => savedRates[k]).join("|");
+  const [syncedRates, setSyncedRates] = useState({ key: ratesKey, texts: toRateTexts(savedRates) });
+  if (syncedRates.key !== ratesKey) {
+    const next = toRateTexts(savedRates);
+    setSyncedRates({ key: ratesKey, texts: next });
+    setR((cur) => Object.fromEntries(RATE_KEYS.map((k) => [k, cur[k] === syncedRates.texts[k] ? next[k] : cur[k]])) as RateTexts);
   }
   const check = checkRates(r);
-  const ratesDirty = ratesChanged(r, rates);
+  const ratesDirty = ratesChanged(r, savedRates);
 
   // ⌘K "SGK oranı" (/panel/personel#sgk-oranlari) bölümü açık getirir; aynı sayfada çapaya gelince de açılır (palet
   // aynı sayfada tarayıcının çapa gezinmesini kullanır, nav.ts samePageHash). Ayarlar'ın bölüm deseni
@@ -376,7 +384,7 @@ export function StaffEditor({
   }
 
   function discardRates() {
-    setR(toRateTexts(rates));
+    setR(toRateTexts(savedRates));
     toast("Oran değişiklikleri geri alındı");
   }
 
@@ -902,13 +910,13 @@ export function StaffEditor({
                   Yüzde olarak yazın: 14 ya da %14. Oranlar seçilen aydan geçer; önceki aylar kendi oranıyla kalır
                   {closed.length ? ` (kapalı aylar: ${spanText(closed)})` : ""}.
                 </p>
-                {/* Sahibin kararı (30 Kasım 2026): Gelir-gider ve Maaşlar Ayarlar'daki oranla kalır; yasal oranla fark yazılır */}
+                {/* Sahibin kararı (30 Kasım 2026): teşvik yok, işveren SGK yasal oran; açık en eski aydan itibaren girilir */}
                 <p className="mt-1.5 text-xs leading-5 text-ink-mute">
-                  İşveren SGK burada {pct(rates.isverenSgk, 2)}: Gelir-gider ve Maaşlar bu oranla hesaplar. {sgkLegal.year} yasal oranı{" "}
-                  {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı işyerinde 2 puan Hazine indirimi); nakit planının SGK satırı yasal
-                  bordroyla bu oranı kullanır.
+                  Alanlar {fromMonthText(eff.month)} ayının kayıtlı oranını gösterir. İşveren SGK bu ay {pct(rates.isverenSgk, 2)}; Gelir-gider ve
+                  Maaşlar her ayı kendi oranıyla hesaplar. {sgkLegal.year} yasal oranı {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı
+                  işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı).
                   {Math.abs(rates.isverenSgk - sgkLegal.rate) > 1e-9
-                    ? ` Fark ${pct(sgkLegal.rate - rates.isverenSgk, 2)} puan (ek teşvik olabilir): muhasebeciyle doğrulanacak.`
+                    ? ` Bu ayın oranı yasal orandan farklı: açık en eski ayı seçip "şu aydan itibaren" ${pct(sgkLegal.rate, 2)} girin (kapalı aylar eski oranla kalır).`
                     : ""}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-2">

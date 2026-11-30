@@ -596,10 +596,13 @@ takılan koşu yarıda iptal oluyordu). Aşağıdaki maddeler duruyor.
 oranları, yemek kartı, Maaşlar › SGK oranları ve şubenin POS oranı `setting_versions`'ta "şu aydan itibaren" (göç 0108;
 bugünkü değerler ilk sürüm, rakam değişmez); kaydederken ay seçilir, geçmiş aylar değişmez, kapalı ay reddedilir.
 `src/lib/bordro/rules-2027.ts`: kanundan süren oranlar kaynaklı; açıklanmamış asgari ücret, GV tarifesi, istisna, PEK
-sınırları ve asgari ücret desteği 2026 ile ve panelde uyarıyla; açıklanınca `ACIKLANAN_2027`'ye girilir. SGK işveren
-Ayarlar'da %15,75 kalır, yasal %19,75 ile farkı açıklanır (muhasebeciyle doğrulanacak). Belge: docs/AYARLAR.md.
-**Kalan:** Aralık sonunda 2027 asgari ücreti ve GV tarifesi açıklanınca `ACIKLANAN_2027`; Şubeler › POS oranı formunda
-ay seçicisi yok (bu aydan itibaren yazar).
+sınırları ve asgari ücret desteği 2026 ile ve panelde uyarıyla; açıklanınca `ACIKLANAN_2027`'ye girilir. Bir ayın her
+rakamı ve metni o ayın ayarıyla (Genel bakış, Satışlar, Sayım, Excel dahil); "Geri al" sürümleri tam önceki hâline döndürür;
+Ayarlar › Ay bazlı değişiklikler listeler ve kaldırır. SGK işveren: sahip "teşvik yok" dedi (30 Kasım), yasal %19,75.
+Belge: docs/AYARLAR.md.
+**Kalan:** birleşince Maaşlar › SGK oranları'ndan açık en eski aydan itibaren %19,75 (veri adımı; kapalı aylar %15,75);
+Aralık sonunda 2027 asgari ücreti ve GV tarifesi açıklanınca `ACIKLANAN_2027`; Şubeler › POS oranı formunda ay seçicisi
+yok (bu aydan itibaren yazar; yanlış ay Ayarlar › Ay bazlı değişiklikler'den kaldırılır).
 
 ### P6. Excel'den kalan sabit listeler ekrandan düzenlenebilsin (orta)
 Fatura kategorileri (mal / kafe dışı / demirbaş… rolüyle), hammadde kategorileri ve sayım grupları `src/lib/constants.ts`'te

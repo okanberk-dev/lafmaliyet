@@ -29,7 +29,7 @@ import { loadAutoBackupInfo, type AutoBackupInfo } from "@/server/backup/auto";
 import { loadBackupInfo } from "@/server/backup/state";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
-import { loadEffectiveMonths } from "@/server/month-settings-view";
+import { loadEffectiveMonths, monthChangeRows, monthValuesOf } from "@/server/month-settings-view";
 import { readSyncState, syncKaraoke } from "@/server/karaoke/sync";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 import { readMenuSyncState, syncSiteMenu } from "@/server/site-menu/sync";
@@ -52,6 +52,7 @@ import { SectionCard } from "./section-card";
 import { SettingsNav } from "./section-nav";
 import { SiteLinksTest } from "./site-links-test";
 import { SETTINGS_SECTIONS } from "./sections";
+import { MonthChangesCard } from "./month-history";
 import { ActivityLog, CategoriesEditor, SettingsForm } from "./settings-client";
 import { StockValuationCard, type ValuationRow } from "./stock-valuation";
 
@@ -500,12 +501,17 @@ async function SettingsContent() {
         data={impactData(model)}
         menuUrls={{ panel: `${appUrl()}/menu`, site: `${siteUrl()}/menu` }}
         effectiveMonths={effectiveMonths}
+        monthValues={monthValuesOf(model.settingsAt, effectiveMonths.months)}
         payroll={{
           notices: pendingRulesNotices([nowMonth, shiftMonth(nowMonth, 2)]),
           year: Number(nowMonth.slice(0, 4)),
           legalEmployer: legalSgk.value,
           fullEmployer: legalSgk.overrideMax ?? legalSgk.value,
         }}
+      />
+      <MonthChangesCard
+        rows={monthChangeRows(model.ds.settingVersions, model.ds.settingsBase ?? model.settings, branchNames, effectiveMonths.closed)}
+        current={effectiveMonths.current}
       />
       <StockValuationCard
         start={company.fifoStart}

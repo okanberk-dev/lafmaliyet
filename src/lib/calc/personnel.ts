@@ -65,7 +65,7 @@ const names = (xs: readonly { name: string }[]) => [...new Set(xs.map((x) => x.n
  *   vardiyaları okunur).
  */
 export function staffWarnings(
-  model: Pick<Model, "personnelFor" | "fixedInMonth" | "settings"> & Partial<Pick<Model, "strayPartTimeShifts" | "asilposUnseenOf">>,
+  model: Pick<Model, "personnelFor" | "fixedInMonth" | "settings"> & Partial<Pick<Model, "strayPartTimeShifts" | "asilposUnseenOf" | "settingsAt">>,
   month: string,
 ): StaffWarning[] {
   const out: StaffWarning[] = [];
@@ -85,7 +85,7 @@ export function staffWarnings(
         href: "/panel/personel",
       });
     }
-    const extras = flagged.filter((s) => extrasLookLikeMealCard(s.extras, model.settings));
+    const extras = flagged.filter((s) => extrasLookLikeMealCard(s.extras, model.settingsAt?.(month) ?? model.settings));
     if (extras.length) {
       out.push({
         kind: "meal-extras",

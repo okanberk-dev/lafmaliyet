@@ -224,7 +224,7 @@ async function IngredientsContent() {
   const breakdown = ingredientBreakdowns(rows);
   const categoryCount = new Set(active.map((r) => r.category)).size;
   const estimateShare = active.length ? pct(estimates / active.length, 0) : null;
-  // Yeni malzemeye önerilen Alış KDV'si: sayım grubunun olağan oranı (Ayarlar › Oranlar)
+  // Yeni malzemeye önerilen Alış KDV'si: sayım grubunun olağan oranı (Ayarlar › Oranlar; bu ayın değeri, bugünkü öneri)
   const groupVat = { alisKdvAmbalaj: model.settings.alisKdvAmbalaj, alisKdvGida: model.settings.alisKdvGida };
 
   return (

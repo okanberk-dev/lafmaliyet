@@ -51,7 +51,7 @@ import { monthLabel, num, pct, tl } from "@/lib/format";
 import { isMonthSettingKey } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategories } from "@/server/actions/products";
-import { saveSettings } from "@/server/actions/settings";
+import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
 
 import { ALL_FIELDS, isClean, MEASURE_FIELDS, parseField, PERSONNEL_FIELDS, problemOf, RATE_FIELDS, shown, textsOf, toText, type FieldDef, type NumericKey } from "./fields";
 import { defaultEffective, EffectivePicker, type Effective, type EffectiveMonths } from "./effective-picker";
@@ -86,6 +86,7 @@ export function SettingsForm({
   data,
   menuUrls,
   effectiveMonths,
+  monthValues,
   payroll,
 }: {
   settings: Settings;
@@ -94,36 +95,43 @@ export function SettingsForm({
   /** Ay bazlı ayarların "hangi aydan" seçicisinin ayları (docs/AYARLAR.md) */
   effectiveMonths: EffectiveMonths;
   /**
+   * Ay bazlı anahtarların seçilebilir aylardaki kayıtlı değeri: form seçilen ayın değerini gösterir ve yeni değeri onunla
+   * karşılaştırır (bu ayın değeriyle değil; ör. Aralık %19,75 iken Kasım'a %19,75 yazılabilsin)
+   */
+  monthValues: Record<string, Partial<Record<string, number>>>;
+  /**
    * Bordro kuralları: "henüz girilmedi" uyarıları (src/lib/bordro/rules.ts pendingRulesNotice) ve yılın yasal işveren
    * SGK oranı (Maaşlar'daki oranla farkın açıklaması)
    */
   payroll: { notices: string[]; year: number; legalEmployer: number; fullEmployer: number };
 }) {
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
-  const [vals, setVals] = useState<Record<NumericKey, string>>(() => textsOf(settings));
+  // Seçilen ayın kayıtlı ayarları: ay bazlı anahtarlar o ayın değeri, öbürleri bugünkü (docs/AYARLAR.md)
+  const saved = useMemo<Settings>(() => ({ ...settings, ...(monthValues[eff.month] ?? {}) }), [settings, monthValues, eff.month]);
+  const [vals, setVals] = useState<Record<NumericKey, string>>(() => textsOf(saved));
   const [fireEx, setFireEx] = useState(settings.fireExcludesPackaging);
   const [publicMenu, setPublicMenu] = useState(settings.publicMenu);
   const [busy, setBusy] = useState(false);
   const [details, setDetails] = useState(false);
-  // Kayıt, geri alma ya da başka bir sekmedeki değişiklikten sonra sunucudan yeni ayarlar gelir: el değmemiş alanlar
-  // yeni değeri alır, yazılmakta olanlar korunur
-  const [synced, setSynced] = useState(settings);
-  if (synced !== settings) {
+  // Kayıt, geri alma, başka bir sekmedeki değişiklik ya da başka bir ay seçilince kayıtlı değerler değişir: el değmemiş
+  // alanlar yeni değeri alır, yazılmakta olanlar korunur
+  const [synced, setSynced] = useState(saved);
+  if (synced !== saved) {
     const old = synced;
-    setSynced(settings);
+    setSynced(saved);
     setVals((v) => {
       const next = { ...v };
       for (const f of ALL_FIELDS) {
-        if (isClean(v[f.key], toText(Number(old[f.key]), f.kind), Number(old[f.key]), f.kind)) next[f.key] = toText(Number(settings[f.key]), f.kind);
+        if (isClean(v[f.key], toText(Number(old[f.key]), f.kind), Number(old[f.key]), f.kind)) next[f.key] = toText(Number(saved[f.key]), f.kind);
       }
       return next;
     });
-    if (fireEx === old.fireExcludesPackaging) setFireEx(settings.fireExcludesPackaging);
-    if (publicMenu === old.publicMenu) setPublicMenu(settings.publicMenu);
+    if (fireEx === old.fireExcludesPackaging) setFireEx(saved.fireExcludesPackaging);
+    if (publicMenu === old.publicMenu) setPublicMenu(saved.publicMenu);
   }
 
-  const base = textsOf(settings);
-  const changedFields = ALL_FIELDS.filter((f) => !isClean(vals[f.key], base[f.key], Number(settings[f.key]), f.kind));
+  const base = textsOf(saved);
+  const changedFields = ALL_FIELDS.filter((f) => !isClean(vals[f.key], base[f.key], Number(saved[f.key]), f.kind));
   const dirty = changedFields.length > 0 || fireEx !== settings.fireExcludesPackaging || publicMenu !== settings.publicMenu;
   // Ay bazlı alan değiştiyse (KDV, komisyon, kartlı oran, fire, yemek kartı, alış KDV'leri) "hangi aydan" sorulur
   const monthly = changedFields.some((f) => isMonthSettingKey(f.key));
@@ -148,7 +156,7 @@ export function SettingsForm({
   const invalidCount = changedFields.filter((f) => problem(f)).length;
 
   function reset() {
-    setVals(textsOf(settings));
+    setVals(textsOf(saved));
     setFireEx(settings.fireExcludesPackaging);
     setPublicMenu(settings.publicMenu);
     setDetails(false);
@@ -169,9 +177,10 @@ export function SettingsForm({
     }
     if (fireEx !== settings.fireExcludesPackaging) out.fireExcludesPackaging = fireEx;
     if (publicMenu !== settings.publicMenu) out.publicMenu = publicMenu;
-    // Geri al için kayıtlı (yuvarlanmamış) önceki değerler
+    // Geri al: ay bazlı anahtarlar sunucunun döndürdüğü sürüm listesiyle (seçilen ayın eski değeri, "yalnız bu ay"ın
+    // ertesi ay sürümü dahil tam önceki hâl), öbürleri kayıtlı (yuvarlanmamış) önceki değerle
     const previous: Out = {};
-    for (const k of Object.keys(out) as FormKey[]) previous[k] = settings[k];
+    for (const k of Object.keys(out) as FormKey[]) if (!isMonthSettingKey(k)) previous[k] = settings[k];
     setBusy(true);
     const res = await tryAction(() => saveSettings(out as SettingsInput, eff));
     setBusy(false);
@@ -186,10 +195,21 @@ export function SettingsForm({
       action: {
         label: "Geri al",
         onClick: async () => {
-          const back = await tryAction(() => saveSettings(previous as SettingsInput, eff));
-          if (!back) return;
-          if (back.ok) toast.success("Önceki değerler geri yüklendi", { description: back.data.changes.join(" · ") || undefined });
-          else toast.error(back.error);
+          const texts: string[] = [];
+          const undo = res.data.undo;
+          if (undo.length) {
+            const r = await tryAction(() => restoreSettingChanges(undo));
+            if (!r) return;
+            if (!r.ok) return void toast.error(r.error);
+            texts.push(...r.data.changes);
+          }
+          if (Object.keys(previous).length) {
+            const back = await tryAction(() => saveSettings(previous as SettingsInput));
+            if (!back) return;
+            if (!back.ok) return void toast.error(back.error);
+            texts.push(...back.data.changes);
+          }
+          toast.success("Önceki değerler geri yüklendi", { description: texts.join(" · ") || undefined });
         },
       },
     });
@@ -207,7 +227,7 @@ export function SettingsForm({
         hint={
           changed && v !== null ? (
             <span className="text-warn">
-              Yeni: <strong className="font-semibold tabular">{shown(v, f)}</strong> · kayıtlı {shown(Number(settings[f.key]), f)}
+              Yeni: <strong className="font-semibold tabular">{shown(v, f)}</strong> · kayıtlı {shown(Number(saved[f.key]), f)}
             </span>
           ) : f.assumption ? (
             // Ölçülmemiş, tahmini değer
@@ -262,6 +282,14 @@ export function SettingsForm({
           {n} Nakit planının maaş ve SGK satırı bu yıl için tahminidir; değer açıklanınca girilir.
         </Notice>
       ))}
+      {/* Ay bazlı değerlerin ayı: alanlar seçilen ayın kayıtlı değerini gösterir, kayıt seçime göre geçer (docs/AYARLAR.md) */}
+      <div className="space-y-1.5 rounded-xl border border-line bg-panel px-4 py-3">
+        <p className="text-sm font-medium">Oranların ve yemek kartının ayı</p>
+        <EffectivePicker value={eff} onChange={setEff} months={effectiveMonths} idPrefix="ayar-ay" />
+        {eff.month !== effectiveMonths.current ? (
+          <p className="text-xs text-ink-mute">Alanlar {monthLabel(eff.month)} ayının kayıtlı değerini gösteriyor; değiştirilen değer bu seçimle kaydedilir.</p>
+        ) : null}
+      </div>
       <SectionCard
         id="oranlar"
         icon={<Percent />}
@@ -306,13 +334,13 @@ export function SettingsForm({
       >
         <CardContent className="space-y-3">
           <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{PERSONNEL_FIELDS.map(field)}</div>
-          {/* Sahibin kararı (30 Kasım 2026): işveren SGK Maaşlar'daki oranla kalır; yasal oranla fark açıklanır */}
+          {/* Sahibin kararı (30 Kasım 2026): teşvik yok, işveren SGK yasal oran; Maaşlar › SGK oranları'ndan açık en eski aydan girilir */}
           <p className="text-xs leading-5 text-ink-mute">
-            SGK oranları Maaşlar › SGK oranları&apos;nda, ay bazlı. İşveren SGK orada {pct(settings.isverenSgk, 2)}: Gelir-gider ve Maaşlar bu oranla
-            hesaplar. {payroll.year} yasal oranı {pct(payroll.legalEmployer, 2)} ({pct(payroll.fullEmployer, 2)} − imalat dışı işyerinde 2 puan
-            Hazine indirimi); nakit planının SGK satırı yasal bordroyla bu oranı kullanır.
+            SGK oranları Maaşlar › SGK oranları&apos;nda, ay bazlı; Gelir-gider ve Maaşlar o oranla hesaplar. İşveren SGK bu ay {pct(settings.isverenSgk, 2)}.{" "}
+            {payroll.year} yasal oranı {pct(payroll.legalEmployer, 2)} ({pct(payroll.fullEmployer, 2)} − imalat dışı işyerinde 2 puan Hazine indirimi); ek
+            teşvik yok (sahibin kararı).
             {Math.abs(settings.isverenSgk - payroll.legalEmployer) > 1e-9
-              ? ` Fark ${pct(payroll.legalEmployer - settings.isverenSgk, 2)} puan (ek teşvik olabilir): muhasebeciyle doğrulanacak.`
+              ? ` Bu ayın oranı yasal orandan ${pct(Math.abs(payroll.legalEmployer - settings.isverenSgk), 2)} puan farklı: Maaşlar › SGK oranları'ndan açık en eski aydan itibaren ${pct(payroll.legalEmployer, 2)} girin (kapalı aylar eski oranla kalır).`
               : ""}
           </p>
         </CardContent>
