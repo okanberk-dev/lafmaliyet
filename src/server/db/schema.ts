@@ -3023,8 +3023,8 @@ export const asilposDayEnds = pgTable(
 
 // ---------------------------------------------------------------- ModPOS kasa föyü (docs/MODPOS-API.md)
 /**
- * ModPOS'un (Gafdigi) kasa föyü, kasa günü başına bir satır: panel her sabah dünün föyünü API'den çeker (günde 2 hak;
- * src/server/modpos/sync.ts). `sheet` föyün okunmuş hâlidir (src/lib/modpos/foy.ts KasaFoyu): kişi adları (personel,
+ * ModPOS'un (Gafdigi) kasa föyü, kasa günü başına bir satır (geçmiş): panel 3–29 Kasım 2026 arasında her sabah dünün
+ * föyünü API'den çekti; canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md), satırlar yalnız okunur. `sheet` föyün okunmuş hâlidir (src/lib/modpos/foy.ts KasaFoyu): kişi adları (personel,
  * müşteri; sahibin kararı, 3 Kasım 2026) ve kitapçıkta olmayan alanlar dahil, `raw` ham XML'i. Aynı gün yeniden çekilince içerik aynıysa yalnız `fetched_at` (ve kesinleştiyse `final`) değişir;
  * farklıysa `revision` artar, önceki özet `previous`'a yazılır. Yalnız yöneticinin ekranlarına gider.
  */

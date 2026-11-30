@@ -1,14 +1,13 @@
 import { FEATURE_ELSEWHERE } from "./branch-features";
-import { ALL_BRANCHES, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID, tillBranches } from "./branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, tillBranches } from "./branches";
 import { activePosTillIds } from "./pos/tills";
-import { modposBranchIds } from "./modpos/sube";
 
 /**
- * Ayarlar'ın AsilPOS ve ModPOS kartları seçili şubeye göre (şube kapsamı C P2-2; docs/SUBE.md › Ayarlar'da kasa kartları):
+ * Ayarlar'ın AsilPOS kartı seçili şubeye göre (şube kapsamı C P2-2; docs/SUBE.md › Ayarlar'da kasa kartları):
  * kasası o sistem olmayan şube seçiliyken kart "Bu şubede kullanılmıyor" satırına iner ve sistemin kullanıldığı şubeyi
  * seçtiren bağlantıyı gösterir; "Tümü"de kartlar şube adıyla çizilir. Hangi şubenin kasasının ne olduğu kütükten:
- * AsilPOS kasaları `activePosTillIds` (kasa kaynağı AsilPOS olan açık şubeler, hiç yoksa Marina; çok şube), ModPOS'tan çekilenler `modposBranchIds`
- * (hiçbiri yoksa ModPOS kartı hiç çizilmez: firma geneli kural, src/lib/modpos/kapsam.ts).
+ * AsilPOS kasaları `activePosTillIds` (kasa kaynağı AsilPOS olan açık şubeler, hiç yoksa Marina; çok şube). ModPOS kartı
+ * canlı bağlantıyla birlikte kaldırıldı (docs/planlar/modpos-kaldirma.md).
  *
  * Saf: veritabanına ve Next'e bağlı değil; `tests/asilpos-sube.test.ts` doğrudan çalıştırır.
  */
@@ -49,17 +48,6 @@ function cardView(scope: BranchScope, branches: readonly CardBranch[], used: rea
  */
 export function asilposCardView(scope: BranchScope, branches: readonly CardBranch[]): PosCardView {
   return cardView(scope, branches, activePosTillIds(branches));
-}
-
-/**
- * ModPOS kartı: ModPOS'tan çekilen şubeler; tek şube seçiliyken yalnız onun bölümü. Hiçbir açık şubenin kasası ModPOS
- * değilse kart ve Ayarlar'ın gezinmesindeki satırı hiç çizilmez (`none`; firma geneli kural, src/lib/modpos/kapsam.ts).
- * Kütük okunamadıysa (boş liste) eski kural: Tuzla'nın bölümü
- */
-export function modposCardView(scope: BranchScope, branches: readonly CardBranch[]): PosCardView | { kind: "none" } {
-  const ids = modposBranchIds(branches);
-  if (!ids.length && branches.length) return { kind: "none" };
-  return cardView(scope, branches, ids.length ? ids : [DEFAULT_BRANCH_ID]);
 }
 
 /** "Kullanılmıyor" kartının açıklaması: "AsilPOS Marina şubesinin kasası; ayarları Marina seçiliyken ya da Tümü'nde görünür." */

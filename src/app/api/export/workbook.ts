@@ -397,25 +397,6 @@ export function pnlYearTotal(model: Pick<Model, "pnlValue">, calcs: PnlMonthCalc
   return sum(vals.map((v) => v ?? 0));
 }
 
-/** Su + buz birim maliyetinin nereden geldiği (Ayarlar sekmesindeki açıklama) */
-export function waterExplanation(water: Model["water"]): string {
-  switch (water.reason) {
-    case "override":
-      return "Ayarlar'da elle girildi; su faturasından hesaplanmıyor.";
-    case "ok": {
-      const web = water.onlineLiters > 0 ? ` (${num(water.onlineLiters, 1)} L laffogato.net siparişlerinden)` : "";
-      const base = `${monthLabel(water.month!)} SU GİDERİ (${tl(water.bill)}) ÷ reçetelere göre ${num(water.liters, 1)} L su + buz${web}.`;
-      return water.latestBillMonth && water.latestBillMonth !== water.month
-        ? `${base} ${monthName(water.latestBillMonth)} su faturası da girildi ama ${monthName(water.latestBillMonth)} satış listesi yok; o ay litre hesaplanamadı.`
-        : base;
-    }
-    case "no-usage":
-      return `${monthName(water.latestBillMonth!)} su faturası girildi ama ${monthName(water.latestBillMonth!)} satış listesi yok; litre hesaplanamadı. Su ve buz reçetelerde 0 ₺ sayılıyor.`;
-    default:
-      return "Gelir-gider tablosuna SU GİDERİ girilmemiş; su ve buz reçetelerde 0 ₺ sayılıyor.";
-  }
-}
-
 // ---------------------------------------------------------------------------- Çalışma kitabı
 
 export function buildWorkbook(model: Model, month: string, extras: ExportExtras): ExcelJS.Workbook {
@@ -596,7 +577,7 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
       cu: i.countUnit ?? "Sayılmaz",
       cg: i.countUnit ? i.countGroup : null,
       a: i.active ? "Aktif" : "Pasif",
-      note: i.priceSource === "water" ? [`Su + buz: ${waterExplanation(model.water)}`, i.note].filter(Boolean).join(" · ") : i.note,
+      note: i.priceSource === "water" ? ["Su + buz: maliyetsiz (reçete maliyetine girmez)", i.note].filter(Boolean).join(" · ") : i.note,
     });
   }
   filterRows(hm, 1, hm.rowCount);
@@ -640,7 +621,6 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
     ["İşçi işsizlik sigortası payı", st.isciIssizlik, RATE, "Brüt maaştan kesilir."],
     ["İşveren SGK primi", st.isverenSgk, RATE, "Brüt maaşın üstüne işverence ödenir."],
     ["İşveren işsizlik sigortası payı", st.isverenIssizlik, RATE, "Brüt maaşın üstüne işverence ödenir."],
-    ["Su + buz birim maliyeti (₺/litre)", model.water.perLiter, UNIT_COST, waterExplanation(model.water)],
   ];
   for (const [k, v, fmt, x] of settingRows) {
     const r = ay.addRow({ k, v, x });

@@ -676,7 +676,6 @@ test("kaynak: tek kasanın gününe bakan okuyucular geçiş gününü kasanın 
   assert.match(read("src/server/photo-read/read.ts"), /const switchDay = await switchDayOf\(b\);/);
   assert.match(read("src/server/data/today.ts"), /\.then\(\(\[d, b\]\) => switchDayFor\(d, b\)\)/);
   assert.match(read("src/server/bell/kasa.ts"), /kasaName\(day, switchDayFor\(/);
-  assert.match(read("src/server/modpos/status.ts"), /loadBranchSwitchDay\(branchId, db\),/);
   // Onaylar'ın zayi kartı isteğin şubesiyle
   assert.match(read("src/server/data/waste-requests.ts"), /productIkramRefusal\(p, switchDayFor\(switchDays, p\.branchId\)/);
 });
@@ -713,6 +712,9 @@ test("geçiş günü: kaynağı değişen günlerin ayları (onay penceresi), bu
   // 21 Kasım kararı: geçiş günü yalnız Marina'nın kasasınındır, Tuzla ModPOS'ta kalır
   assert.match(ASILPOS_SWITCH_EFFECTS[11], /yalnız Marina'nın kasası içindir/);
   assert.match(ASILPOS_SWITCH_EFFECTS[11], /Tuzla'nın kasası ModPOS'ta kalır/);
+  // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föy çekilmez, saklanan eski föyler okunur
+  assert.match(ASILPOS_SWITCH_EFFECTS[11], /ModPOS föyü artık çekilmez \(canlı bağlantı kaldırıldı\), saklanan eski föyler Kasa'da okunur/);
+  assert.doesNotMatch(ASILPOS_SWITCH_EFFECTS[11], /çekilmeye/);
 });
 
 test("anahtar: sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı ASILPOS_SYNC_SECRET bağlantıyı açmaz; nedeni söylenir", () => {
@@ -921,7 +923,7 @@ test("kaynak: AsilPOS retlerinin zil satırı yalnız yönetici dalında, Sistem
   const staffReturn = load.indexOf('if (user.role !== "admin") return');
   assert.ok(staffReturn > 0);
   assert.ok(load.indexOf('safe("asilpos", asilposRejectionBell())') > staffReturn, "personel dalında yok");
-  assert.match(load, /\.\.\.modpos, \.\.\.asilpos, /);
+  assert.match(load, /\.\.\.recipients, \.\.\.asilpos, /);
   const srv = read("src/server/bell/asilpos.ts");
   assert.match(srv, /href: asilposSettingsHref\(branchId\),\s+group: "sistem",/);
   assert.match(read("src/lib/bell-failed.ts"), /asilpos: \{ group: "sistem",/);

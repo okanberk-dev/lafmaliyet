@@ -135,6 +135,6 @@ test("Hammaddeler CSV'si: Türkçe sütun adları, sayılar tek biçimde; su + b
   assert.equal(col("Not"), "");
   const [, water] = ingredientCsv([{ ...ingredient, priceSource: "water" }]);
   assert.equal(water[head.indexOf("Paket fiyatı (KDV hariç, ₺)")], "");
-  assert.equal(water[head.indexOf("Fiyat kaynağı")], "Su faturası");
+  assert.equal(water[head.indexOf("Fiyat kaynağı")], "Maliyetsiz");
   for (const h of head) assert.doesNotMatch(h, /excel/i);
 });

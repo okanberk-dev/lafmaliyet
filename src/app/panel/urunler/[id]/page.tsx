@@ -32,7 +32,6 @@ import { karmaSiteBlock, loadItemBranchesForProduct } from "@/server/menu/sale-i
 import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
-import { waterSource } from "../../ayarlar/water-text";
 import type { ProductBranchesInfo } from "./branches-card";
 import { RecipeEditor } from "./recipe-editor";
 
@@ -212,12 +211,6 @@ async function RecipeContent({
       history={history}
       deleteBlocker={deleteBlocker}
       siblings={siblings}
-      water={{
-        perLiter: model.water.perLiter,
-        costed: model.water.reason === "ok" || model.water.reason === "override",
-        text: waterSource(model.water),
-        short: waterSource(model.water, true),
-      }}
       site={{
         configured: siteLinks.configured,
         link: link ? { siteMenuId: link.siteMenuId, slot: link.slot } : null,

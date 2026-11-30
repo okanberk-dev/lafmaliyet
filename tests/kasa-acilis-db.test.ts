@@ -476,7 +476,7 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
       id: "kalkan",
       name: "Kalkan",
       kind: "fiziksel",
-      posSource: "modpos",
+      posSource: "asilpos",
       openedOn: null,
       email: "kalkan@ornek.com",
       personel: [{ rol: "patron", ad: "Kalkan Patron", pin: "640273" }],

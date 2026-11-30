@@ -1,5 +1,15 @@
 # ModPOS kasa föyü (API)
 
+> **Kaldırıldı (29 Kasım 2026).** Marina 22 Kasım'da, Tuzla 29 Kasım'da AsilPOS'a geçti; ModPOS'la canlı bağlantı
+> kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)): API istemcisi, sabah işinin çekim adımı,
+> Ayarlar › ModPOS API kartı ("Bu günü çek", kalan hak), Şube ayarları › ModPOS kartı, anahtar ve "rapor föyden farklı"
+> zilleri, Bugün'ün "ModPOS API'den farklı" işareti, `npm run modpos:foy` ve `MODPOS_*` ortam değişkenleri yok.
+> **Kalan (geçmiş):** saklanan föyler (`modpos_cash_sheets`) eski günlerde Kasa'da raporla yan yana görünür; ay rakamına
+> yedek ayarı olduğu gibi okunur (ekrandaki anahtarı kaldırıldı); kasanın ModPOS dönemi `GET /api/panel/pos/modpos-gunler`
+> ([ASILPOS.md](ASILPOS.md) › ModPOS dönemi) ve Ayarlar › ModPOS geçmişi (içe aktarma) aynen. Aşağısı tarihçedir: kurulum,
+> çekme ve zil bölümleri artık çalışmaz.
+
+
 Panel, kafenin bugünkü kasası ModPOS'un (Gafdigi) **kasa föyünü** API'den kendisi çeker: her kasa gününün cirosu,
 ödeme yöntemleri (banka kırılımıyla), açılış ve sayım, giderler, cari tahsilatlar, ara kasalar, kasa farkı ve ModPOS'un
 uyarıları. Yönetici her günün kasa raporunu föyle yan yana görür; personelin yazdığı ModPOS Z rakamı föyden farklıysa

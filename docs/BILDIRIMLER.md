@@ -60,12 +60,8 @@ fotoğrafı eklenene kadar "Gün sonu fotoğrafı bekliyor" durur ([ASILPOS.md](
 kasa başlığında son 7 günün AsilPOS'un gün sonundan farklı yazılan raporları da durur: "Kasa raporu AsilPOS'tan farklı ·
 11 Kasım · Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)"; AsilPOS günü rapordan sonra farklı rakamla yeniden gönderdiyse
 "AsilPOS rapordan sonra farklı rakamla geldi" (yeniden gönderim ya da düzeltme satırı yeniden okunmamış yapar;
-[ASILPOS.md](ASILPOS.md) › Kasa raporu). ModPOS günlerinde (geçiş günü boşken ya da ondan önce) aynı başlıkta son 7
-günün saklanan ModPOS kasa föyünden farklı yazılan raporları durur, "Kasa raporu ModPOS API'den farklı · 2 Kasım
-Pazartesi · Nakit 8.190 ₺ (ModPOS API'de 8.210 ₺)" (kasası açıkken çekilen föy karşılaştırılmaz; rapor ya da föy
-değişince yeniden okunmamış olur), ModPOS anahtarı tanımlı ama çalışmıyorsa da **Sistem** başlığında "ModPOS kasa föyü
-çekilemiyor" ve hatanın metni, Ayarlar › ModPOS (kasa föyü)'ne götürür ([MODPOS-API.md](MODPOS-API.md) › Nerede
-görünür); AsilPOS'un sayılan günü reddedilince (Z çakışması, sözleşmeye uymayan gövde, başka şubeye
+[ASILPOS.md](ASILPOS.md) › Kasa raporu). (ModPOS'un "Kasa raporu ModPOS API'den farklı" ve "ModPOS kasa föyü
+çekilemiyor" satırları canlı bağlantıyla birlikte 29 Kasım 2026'da kaldırıldı; [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)) AsilPOS'un sayılan günü reddedilince (Z çakışması, sözleşmeye uymayan gövde, başka şubeye
 ayarlı kasa) aynı başlıkta "Marina gün sonu alınamadı: <neden>", gün ve ne yapılacağıyla, Ayarlar › AsilPOS'a götürür
 (gün ve neden başına bir satır, son 7 gün; [ASILPOS.md](ASILPOS.md) › Durum ve onarım). AsilPOS Uzaktan ya da site
 panelin kasalara dağıttığı anahtarı reddediyorsa (ya da anahtarı yoksa) aynı başlıkta "Uzaktan'daki anahtar eski" (kasa
@@ -194,10 +190,8 @@ e-postası**, bildirim adreslerine gider. İçinde:
   listelenir. Kutunun sonunda operasyonun bilgi satırı: "Personelin tükendi yaptığı ürünler: Tiramisu (Selin, 2 gündür)"
   (yalnız ad, kişi ve süre); ilk 10 günde geçen ayın stok sayımı yarımsa ya da yoksa onun satırı. Bekleyen istek yokken
   bu satırlar kutuyu tek başına açar: yalnız tükendi satırı "Personelden", yalnız sayım satırı "Stok sayımı" (o ayın
-  sayımına götürür), ikisi birden "Operasyon" başlığıyla. ModPOS kasa föyünün satırları da bu kutudadır: anahtar
-  çalışmıyorsa "ModPOS API'den veri çekilemiyor. …", dünün raporu föyden farklıysa "Kasa raporu ModPOS API'den farklı.
-  2 Kasım · Nakit 8.190 ₺ (ModPOS API'de 8.210 ₺)"; yalnız bunlar varsa başlık "ModPOS kasa föyü" (o güne ya da Ayarlar'a
-  götürür). Konuya "2 istek onay bekliyor" eklenir ([ONAYLAR.md](ONAYLAR.md));
+  sayımına götürür), ikisi birden "Operasyon" başlığıyla (ModPOS kasa föyünün satırları 29 Kasım 2026'da kaldırıldı).
+  Konuya "2 istek onay bekliyor" eklenir ([ONAYLAR.md](ONAYLAR.md));
 - en üstte **Sistem uyarıları**: dünkü sabah işi çalışmadıysa ya da hata verdiyse, bu sabahki Paraşüt işi
   çalışmadıysa (aşağıda "Sistem uyarıları"; yalnız canlıda).
 
@@ -350,8 +344,8 @@ Haftalık özet zaten yalnız etkin yöneticilerin giriş e-postalarına gider.
 satırında "Bütün şubeler" ya da "Yalnız Marina" seçilir (`notification_recipients.branch_ids`, migration 0080; bütün
 kasalar seçilince boş yazılır). Şubeye bağlı adres sabah e-postasını ayrı alır: konu şubenin adıyla başlar ("Marina:
 Ödeme hatırlatması: …"), kartın üstü kapsamı söyler; ödemeler şubenin ve işletme genelinin; onay bekleyen istekler,
-dünkü kontrol listeleri, geçen ayın yarım sayımı, ModPOS föy farkı ve anahtar uyarısı, kasadan çıkan faturalı alımlar
-yalnız şubenin; faturalar, zam, komisyon ve Tükendi firma geneli. Şubesi seçilmemiş adreslerin e-postası bugünküyle
+dünkü kontrol listeleri, geçen ayın yarım sayımı, kasadan çıkan faturalı alımlar yalnız şubenin (ModPOS föy farkı ve
+anahtar uyarısı 29 Kasım 2026'da kaldırıldı); faturalar, zam, komisyon ve Tükendi firma geneli. Şubesi seçilmemiş adreslerin e-postası bugünküyle
 aynıdır. Seçili şubesi kapanan adres hiçbir e-postayı almaz (bütün şubelerinkine genişlemez; Hatırlatıcılar'daki satırı
 "Seçili şubesi kapalı" der). Bütün grupların içeriği gönderimden önce kurulur (bir grubun günlüğe yazdığı
 "kontrol:<gün>" öbür grubun kutusunu düşürmez). Bir grubun gönderimi düşerse öbürleri gider, ama birden çok grubun

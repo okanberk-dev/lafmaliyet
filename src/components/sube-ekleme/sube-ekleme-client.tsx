@@ -518,7 +518,6 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
               {fiziksel ? (
                 <>
                   <option value="asilpos">{BRANCH_POS_SOURCE_LABEL.asilpos}</option>
-                  <option value="modpos">{BRANCH_POS_SOURCE_LABEL.modpos}</option>
                 </>
               ) : (
                 <option value="yok">{BRANCH_POS_SOURCE_LABEL.yok}</option>

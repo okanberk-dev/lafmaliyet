@@ -424,34 +424,14 @@ test("Sayım birimi malzeme birimine uymalı", () => {
 
 // ---------------------------------------------------------------- Su + buz
 
-test("Su maliyeti nedeni: fatura yok / satış listesi yok / tamam / elle", () => {
-  assert.equal(createModel({ ...base, pnlEntries: [] }).water.reason, "no-bill");
-
-  const onlyOct = createModel({ ...base, pnlEntries: [{ month: "2026-10", rowKey: "manual:su", amount: 1500 }] }).water;
-  assert.equal(onlyOct.reason, "no-usage");
-  assert.equal(onlyOct.latestBillMonth, "2026-10");
-  assert.equal(onlyOct.perLiter, 0);
-
-  const sep = createModel({ ...base, pnlEntries: [{ month: "2026-09", rowKey: "manual:su", amount: 1500 }] }).water;
-  assert.equal(sep.reason, "ok");
-  assert.equal(sep.month, "2026-09");
-  close(sep.perLiter, 1500 / 314.89, "Eylül ₺/L (Excel Ayarlar!B17)", 1e-4);
-
-  // Ekim faturası satış listesi olmadığı için atlanır, Eylül kullanılır
-  const both = createModel({
-    ...base,
-    pnlEntries: [
-      { month: "2026-09", rowKey: "manual:su", amount: 1500 },
-      { month: "2026-10", rowKey: "manual:su", amount: 1200 },
-    ],
-  }).water;
-  assert.equal(both.reason, "ok");
-  assert.equal(both.month, "2026-09");
-  assert.equal(both.latestBillMonth, "2026-10");
-
-  const ov = createModel({ ...base, settings: { ...base.settings, suBirimLTOverride: 5 } }).water;
-  assert.equal(ov.reason, "override");
-  assert.equal(ov.perLiter, 5);
+test("Su ve buz maliyetsiz: SU GİDERİ ya da eski elle ₺/L ayarı birim maliyeti değiştirmez", () => {
+  const water = base.ingredients.filter((i) => i.priceSource === "water");
+  assert.ok(water.length > 0);
+  const m = createModel({ ...base, pnlEntries: [{ month: "2026-09", rowKey: "manual:su", amount: 1500 }] });
+  for (const i of water) assert.equal(m.unitCost.get(i.id), 0, i.name);
+  // Veritabanında kalan eski ayar (suBirimLTOverride) okunmaz
+  const old = createModel({ ...base, settings: { ...base.settings, suBirimLTOverride: 5 } as typeof base.settings });
+  for (const i of water) assert.equal(old.unitCost.get(i.id), 0, i.name);
 });
 
 // ---------------------------------------------------------------- Excel aktarımı düzeltmeleri

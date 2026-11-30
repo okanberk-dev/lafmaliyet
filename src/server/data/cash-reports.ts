@@ -367,7 +367,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * Bütün raporların ay bilgisine giden altı sütunu (src/lib/cash-month.ts tillMonths): günde bir rapor, yılda ~365 satır.
  * Geçiş gününden sonra kasa raporu girilmemiş AsilPOS günü AsilPOS'un Z'sinden yedek satırla gelir (`source: "asilpos"`,
  * G6; docs/ASILPOS.md › Kasa raporu): rakamı aya girer, gün yine "rapor yok" sayılır; raporu olan günde rapor kazanır.
- * Ayarlar › ModPOS › Ay rakamına yedek açıkken geçiş gününden önceki raporsuz gün kapanmış ModPOS föyünden gelir
+ * ModPOS ay rakamına yedeği açıkken geçiş gününden önceki raporsuz gün kapanmış ModPOS föyünden gelir
  * (`source: "modpos"`, modposTillRows; docs/MODPOS-API.md › Ay rakamına yedek). Öncelik rapor > AsilPOS > ModPOS.
  * Geçiş günü boş ve yedek kapalıyken yalnız kasa raporları (bugünkü gibi). Ay bilgisini okuyan her yer (veri kümesi,
  * sabit gider sürümü, Kasa'nın ay satırı) bu yükleyiciden geçer: rakam her ekranda aynı. İşlem içinden de okunur.

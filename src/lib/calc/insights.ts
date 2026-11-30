@@ -23,7 +23,6 @@ const safeDiv = (a: number, b: number) => (b ? a / b : 0);
 const nonZero = (v: number) => Math.abs(v) >= 0.005;
 
 const FIXED_SECTION_KEYS: FixedSection[] = ["personel", "faturalar", "kira", "genel"];
-const WATER_ROW = "manual:su";
 
 // ============================================================================
 // Panel
@@ -234,9 +233,6 @@ export interface FixedMonthBreakdown {
   extras: number;
   /** Aylık harcamalar (Harcamalar sayfası + bağlı fatura kategorisi): `standard`a girmez */
   expenses: number;
-  /** Reçetelerde su + buz maliyeti olarak sayıldığı için sabit giderden çıkarılan SU GİDERİ */
-  waterExcluded: number;
-  waterInRecipes: boolean;
   /**
    * Süren ayda yapıştırılan satış listesi kasa raporlarından kısa bir dönemi kapsıyorsa (fixedForListPeriod): reçeteye
    * göre kâr o dönemin sabit gideriyle hesaplanır, ayın bugüne kadarki tutarı × liste günü ÷ ayın geçen günü (`flow`
@@ -267,8 +263,8 @@ export interface FixedMonthBreakdown {
  * Kural: net kâr her ay standart aylık sabit gideri değil, o ayın Gelir-gider tutarlarını düşer (açık gün oranı, elle
  * düzeltmeler, o aya özel satırlar); böylece eksik açık aylar ve gerçek faturalar doğru yansır ve faturaya göre kârla
  * aynı temel kullanılır. Fark `proration`, `overrides` ve `manual` olarak ayrı ayrı verilir.
- * SU GİDERİ reçetelerde su + buz maliyeti olarak sayılıyorsa (model.water.perLiter > 0) burada
- * ikinci kez sayılmaz.
+ * SU GİDERİ öteki elle satırlar gibi sabit giderdir (su + buz maliyeti reçetelere dağıtılmaz; su fiyatı hesabı
+ * 29 Kasım 2026'da kaldırıldı, docs/planlar/modpos-kaldirma.md).
  */
 export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreakdown {
   const st = model.settings;
@@ -341,7 +337,6 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
     return { ...d, computed, value: overridden ? (cell!.value as number) : computed, overridden };
   });
 
-  const waterInRecipes = model.water.perLiter > 0;
   // Elle hücreler işletme genelidir: şube seçiliyken yok (Faz 5)
   const known = MANUAL_PNL_ROWS.filter((r) => r.section !== "mal" && own(r.key)).map((r) => ({
     key: r.key,
@@ -349,9 +344,7 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
     section: r.section as FixedSection,
     amount: (pm.cells.get(r.key)?.value as number | null) ?? 0,
   }));
-  const water = known.find((r) => r.key === WATER_ROW);
-  const waterExcluded = waterInRecipes && water ? water.amount : 0;
-  const manualRows = known.filter((r) => nonZero(r.amount) && !(r.key === WATER_ROW && waterInRecipes));
+  const manualRows = known.filter((r) => nonZero(r.amount));
 
   // Bölümler: "month" temelinde motorun Gelir-gider toplamları esas alınır (bilinmeyen yeni satırlar da dahil)
   const sections = { personel: 0, faturalar: 0, kira: 0, genel: 0 } as Record<FixedSection, number>;
@@ -361,7 +354,6 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
     for (const l of lines) sections[l.section] += l.value;
     for (const r of known) sections[r.section] += r.amount;
   }
-  if (waterExcluded && water) sections[water.section] -= waterExcluded;
 
   const lineValues = sum(lines.map((l) => l.value));
   const sectionsTotal = sum(FIXED_SECTION_KEYS.map((k) => sections[k]));
@@ -426,8 +418,6 @@ export function fixedCostsForMonth(model: Model, month: string): FixedMonthBreak
     manual,
     extras: overrides + manual,
     expenses,
-    waterExcluded,
-    waterInRecipes,
     listShare: null,
     total: lineValues + manual,
     sections,
@@ -1113,26 +1103,6 @@ export function alerts(model: Model, month: string): Alert[] {
       detail: `${nameList(unused.map((i) => i.name), 4, "hammadde")}. Hangi üründe kullanılıyorsa reçeteye ekleyin.`,
       href: "/panel/hammaddeler?durum=kullanilmayan",
     });
-  }
-  const waterUsed = model.ds.ingredients.some((i) => i.priceSource === "water" && model.usedIn.has(i.id));
-  if (waterUsed && model.water.perLiter === 0) {
-    const billMonth = model.water.reason === "no-usage" ? model.water.latestBillMonth : null;
-    out.push(
-      billMonth
-        ? {
-            level: "info",
-            title: "Su ve buz maliyeti hesaplanamadı",
-            detail: `${monthLabel(billMonth)} su faturası girildi ama ${monthLabel(billMonth)} ürün satış listesi yok; litre hesaplanamadığı için su ve buz şimdilik 0 ₺ sayılıyor. O ayın satış listesini yükleyin ya da birim maliyeti Ayarlar'da elle yazın.`,
-            href: `/panel/satislar?ay=${billMonth}`,
-          }
-        : {
-            level: "info",
-            title: "Su ve buz maliyeti 0 ₺",
-            detail:
-              "Gelir-Gider tablosunda SU GİDERİ girilmediği için su ve buz maliyetsiz sayılıyor. Girince (o ayın satış listesi de varsa) reçetelere dağıtılır; reçeteye göre kârda sabit gider olarak ikinci kez sayılmaz.",
-            href: "/panel/gelir-gider?ara=su+gideri",
-          },
-    );
   }
   const prev = shiftMonth(month, -1);
   if (model.monthInfo.has(prev) && !model.stockSheet(prev).hasData) {

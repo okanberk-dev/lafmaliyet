@@ -1300,7 +1300,7 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
 
         // Yeni şube: adres reddedilince şube kaydı da kurulum bağlantısı da yazılmaz
         for (const k of ["zeynep", "mehmet", "ali"] as const) {
-          const r = await branches.createBranch({ id: "bodrum", name: "Bodrum", kind: "fiziksel", posSource: "modpos", openedOn: null, email: BASE[k].email });
+          const r = await branches.createBranch({ id: "bodrum", name: "Bodrum", kind: "fiziksel", posSource: "asilpos", openedOn: null, email: BASE[k].email });
           assert.deepEqual(r, refused, `${BASE[k].role} adresiyle şube açılmaz`);
         }
         assert.deepEqual(await db.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, "bodrum")), [], "şube kaydı yok");

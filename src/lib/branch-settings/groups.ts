@@ -196,8 +196,8 @@ export interface ModposSetting extends Record<string, unknown> {
 }
 
 /**
- * ModPOS (docs/MODPOS-API.md › Şubeler). Anahtar zaten şube başına ortamda (MODPOS_API_KEY, MODPOS_API_KEY_<ŞUBE>);
- * burada ay rakamına yedek. Eski kayıt (settings › modposAyYedegi) Tuzla'nın, öbür şubeler örtük olarak "aynı" başlar
+ * ModPOS ay rakamına yedeği (geçmiş; docs/MODPOS-API.md › Ay rakamına yedek): saklanan föyler eski ayların cirosuna
+ * girsin mi. Canlı bağlantı ve ekrandaki anahtar kaldırıldı (docs/planlar/modpos-kaldirma.md › C1), değer okunur. Eski kayıt (settings › modposAyYedegi) Tuzla'nın, öbür şubeler örtük olarak "aynı" başlar
  * (bugünkü tek anahtar bütün föylere uygulanıyordu)
  */
 export const MODPOS_GROUP: BranchSettingGroup<ModposSetting> = {

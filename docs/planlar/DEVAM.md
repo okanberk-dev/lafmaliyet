@@ -559,6 +559,12 @@ başına tutulması; karaoke "Gelmedi"; senkron Faz 2'nin panel tarafı; tedarik
 AsilPOS deposu gerektirenler (sahip onayı): kayıp önleme için iptal / ikramı yapan kişi; çok şubeli kasanın kasa tarafı
 (#188, ikinci kasa açılmadan önce); `bankPosPending` değişikliğinin AsilPOS'ta birleşmesi.
 
+## 29 Kasım: ModPOS'un canlı bağlantısı ve su fiyatı hesabı kaldırıldı (dal modpos-kaldir)
+
+Plan ve envanter: [modpos-kaldirma.md](modpos-kaldirma.md). Geçmiş (kasanın ModPOS dönemi ucu, saklanan föyler, içe
+aktarılan günler) kalır; veritabanı göçü yok. Birleştirme koşulu: Tuzla kasasının ModPOS dönemini ladmin'den aldığı
+doğrulanınca. Sonra Vercel'den `MODPOS_*` değişkenleri silinir; Aşama 3 (tablo silme) yedekten sonra, sahibin onayıyla.
+
 ## Sahibin tarafında (kod değil)
 
 1. **Depoyu gizli yap** (yukarıda, acil) ve açığa düşmüş anahtarları yenile.
@@ -577,3 +583,5 @@ AsilPOS deposu gerektirenler (sahip onayı): kayıp önleme için iptal / ikram�
 8. Muhasebeciyle: SGK işveren oranı (%15,75 mi %19,75 mi).
 9. Yedekten geri yükleme provası (docs/YEDEK.md § 9) ve dış sağlık izleyicisi (`/api/health?isler=1`, ör. UptimeRobot).
 10. Gerçek Z / fiş fotoğrafları (adları gizlenmiş) — tarayıcı ve okuma regresyon seti için.
+11. ModPOS kaldırıldıktan sonra Vercel'den `MODPOS_API_KEY`, `MODPOS_API_KEY_*`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL`,
+    `MODPOS_SUBELER` silinsin ([modpos-kaldirma.md](modpos-kaldirma.md) › Sahibin yapacakları).

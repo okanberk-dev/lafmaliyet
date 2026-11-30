@@ -11,11 +11,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { waterBreakdown } from "../src/app/panel/hammaddeler/breakdowns";
 import { branchPurchaseNote } from "../src/app/panel/tutarlilik/branch-note";
 import { COMPANY_WIDE_READS } from "../src/lib/branch-view";
 import { ALL_BRANCHES } from "../src/lib/branches";
-import { priceProduct, type WaterCost } from "../src/lib/calc/engine";
+import { priceProduct } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import { holdInScope, holdsElsewhereText } from "../src/lib/price-hold";
 import { economicsAtPrice, productBranchPrice, type BranchPriceRef } from "../src/lib/prices/branch-view";
@@ -74,33 +73,6 @@ test("Fiyat önerisi: öbür şubenin faturasından gelen şube seçiliyken say�
   assert.equal(holdInScope("tuzla", ALL_BRANCHES), true);
   assert.equal(holdsElsewhereText(2), "Öbür şubelerde 2 öneri daha: Tümü'de görünür.");
   assert.equal(holdsElsewhereText(0), null);
-});
-
-test("Su + buz dökümü şube seçiliyken: litre fiyatı firmanın, şubenin litresi malzeme malzeme, öbürü tek satır", () => {
-  const water: WaterCost = { perLiter: 0.5, month: "2026-11", bill: 500, liters: 1_000, onlineLiters: 0, reason: "ok", latestBillMonth: "2026-11" };
-  const items = [
-    { id: 1, name: "Su", priceSource: "water" as const },
-    { id: 2, name: "Buz", priceSource: "water" as const },
-  ];
-  const all = new Map([
-    [1, 700_000],
-    [2, 300_000],
-  ]);
-  const own = new Map([
-    [1, 300_000],
-    [2, 100_000],
-  ]);
-  const d = waterBreakdown(water, items, all, new Map(), { name: "Marina", usage: own, online: new Map() });
-  const liters = d.groups.find((g) => g.key === "litre")!;
-  assert.deepEqual(
-    liters.rows.map((r) => [r.label, r.amount]),
-    [
-      ["Su · Marina", 300],
-      ["Buz · Marina", 100],
-      ["Öbür şubeler ve online", 600],
-    ],
-  );
-  assert.equal(d.totalDisplay, waterBreakdown(water, items, all).totalDisplay, "litre fiyatı aynı (firmanın faturası)");
 });
 
 test("Ürünün şube fiyatı: şubenin kendi satırı varsa o fiyat, kâr ve oran onunla; yoksa taban", () => {

@@ -27,6 +27,7 @@ import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
 import { ASILPOS_SUBE, MODPOS_SUBE, seedBranches } from "./helpers/subeler";
+import { storeFoy } from "./helpers/modpos-foy";
 
 const SERVER_URL = process.env.MODPOS_GECMIS_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_modpos_gecmis_${process.pid}`;
@@ -99,7 +100,7 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
     return fd;
   };
   const daysOf = async () => (await modpos.loadModposDays(db, ASILPOS_SUBE)).days as ModposDay[];
-  const saveFoy = (f: KasaFoyu) => store.storeFoy(db, f, new Date(`${addDays(f.kasaGunu, 1)}T09:00:00+03:00`), null, ASILPOS_SUBE);
+  const saveFoy = (f: KasaFoyu) => storeFoy(db, f, new Date(`${addDays(f.kasaGunu, 1)}T09:00:00+03:00`), null, ASILPOS_SUBE);
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });

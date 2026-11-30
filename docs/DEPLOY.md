@@ -90,7 +90,7 @@ tutar).
 
 Proje → **Settings → Environment Variables**. Önizlemeler canlının veritabanını kullandığı sürece (§ 3) gizli değerler
 **yalnız Production**'a eklenir: `AUTH_SECRET`, `ADMIN_PASSWORD`, `CRON_SECRET`, `KARAOKE_SYNC_SECRET`,
-`ASILPOS_SYNC_SECRET` (eski adı `LAFPOS_SYNC_SECRET`; ASILPOS_SYNC_SECRET önce), `MODPOS_API_KEY`, `PARASUT_*`, `RESEND_API_KEY`, `ANTHROPIC_API_KEY`, `BLOB_READ_WRITE_TOKEN`, `APP_URL`,
+`ASILPOS_SYNC_SECRET` (eski adı `LAFPOS_SYNC_SECRET`; ASILPOS_SYNC_SECRET önce), `PARASUT_*`, `RESEND_API_KEY`, `ANTHROPIC_API_KEY`, `BLOB_READ_WRITE_TOKEN`, `APP_URL`,
 `CASH_REPORT_RECIPIENTS`. Önizlemeye giriş yapılamaz (`AUTH_SECRET` yok); bu bilerek böyle:
 
 - Aynı `AUTH_SECRET` önizlemede olsaydı incelenmemiş dal kodu canlının verisiyle gerçek oturum açardı.
@@ -116,11 +116,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `ASILPOS_CLOUD_URL`, `ASILPOS_CLOUD_SECRET` | (isteğe bağlı; eski adları `LAFPOS_CLOUD_URL`, `LAFPOS_CLOUD_SECRET` da okunur, ASILPOS_CLOUD_* önce) AsilPOS Uzaktan'ın (Merkez, uzaktan yönetim) adresi ve anahtarı (en az 32 karakter): kurulumda ve `GET /api/panel/pos/baglanti` ile kasalara gider ([ASILPOS.md](ASILPOS.md) › Şube kurulumu). Değiştirirken önce Uzaktan (`_ONCEKI` ile; Ayarlar › AsilPOS'ta Uzaktan "önceki anahtarı da tanır" demeli), sonra panel: [ASILPOS.md](ASILPOS.md) › Anahtar değişimi |
 | `ASILPOS_SITE_URL`, `ASILPOS_SITE_SECRET` | (isteğe bağlı; eski adları `LAFPOS_SITE_URL`, `LAFPOS_SITE_SECRET` da okunur, ASILPOS_SITE_* önce) Kasanın site bağlantısı (kasaya `LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET` olarak gider; anahtar en az 32 karakter). Değiştirirken önce site (`_ONCEKI` ile; Ayarlar › AsilPOS'ta laffogato.net "önceki anahtarı da tanır" demeli), sonra panel: [ASILPOS.md](ASILPOS.md) › Anahtar değişimi |
 | `ASILPOS_KURUCU_URL` | (isteğe bağlı; eski adı `LAFPOS_KURUCU_URL` da okunur, ASILPOS_KURUCU_URL önce) Şube kurulumunun indirdiği genel kurucunun adresi; yoksa kanaldaki `AsilPOS-Kur.cmd`, kanal yayımlamıyorsa `LafPOS-Kur.cmd` |
-| `MODPOS_API_KEY` | (isteğe bağlı, **yalnız Production**) ModPOS'un (Gafdigi) Kasa Föyü API anahtarı (`sk_…`): panel her sabah dünün kasa föyünü çeker, yönetici Kasa'da raporla yan yana görür. Günde 2 istek hakkı var; anahtara IP kısıtı konmamalı (Vercel'in sabit IP'si yok). Yoksa bağlantı kapalı, hiçbir istek gitmez ([MODPOS-API.md](MODPOS-API.md)) |
-| `MODPOS_API_KEY_<ŞUBE>` | (isteğe bağlı, **yalnız Production**) Tuzla'dan başka ModPOS şubesinin anahtarı: `MODPOS_API_KEY_MARINA`. Şubenin anahtarı yoksa o şube çekilmez (Tuzla'nınkine düşülmez); başka şubeninkiyle aynı anahtar kullanılmaz ([MODPOS-API.md › Şubeler](MODPOS-API.md#1a-şubeler-16-kasım-2026)) |
-| `MODPOS_SUBELER` | (isteğe bağlı) ModPOS'taki şube adını panelin şubesine bağlar (`Sahil Şube=marina; Merkez=tuzla`): tek anahtar birden çok şubenin kasasını verir ve ad panelin şube adını içermezse |
-| `MODPOS_SYNC_FROM` | (isteğe bağlı) Geçmişin ilk günü (`YYYY-MM-DD`): geçmiş föyler dünden bu güne doğru, yeniden eskiye çekilir, öncesi çekilmez; yoksa `2026-07-01`. Canlıda `2026-11-01` |
-| `MODPOS_API_URL` | (isteğe bağlı) Kasa föyü ucunun adresi; yoksa belgedeki `https://api.gafdigi.com/api/v2/external/raporlar/kasa-foyu` |
+| `MODPOS_API_KEY`, `MODPOS_API_KEY_<ŞUBE>`, `MODPOS_SUBELER`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL` | **Kullanılmıyor (29 Kasım 2026):** ModPOS'la canlı bağlantı kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)); Vercel'den silinebilir |
 | `CASH_REPORT_RECIPIENTS` | (isteğe bağlı, yalnız Production) Kasa raporunun alıcıları, yönetici panelden hiç kaydetmediyse: virgülle ayrılmış e-postalar. Panelde kaydedilen liste her zaman önce gelir ([KASA-RAPORU.md](KASA-RAPORU.md)) |
 | `MIGRATE_ON_PREVIEW` | (yalnız Preview, isteğe bağlı) `1`: önizlemelerin **kendi** veritabanı varsa (Neon önizleme dalları) önizleme derlemesi de migration uygular. Önizleme canlının veritabanını kullanıyorsa tanımlamayın (§ 3) |
 | `ALLOW_BRANCH_PRODUCTION` | (yalnız acil durumda, tek derleme için) `1`: `main` dışındaki bir dalın Production derlemesine bilerek izin verir; derleme günlüğüne uyarı yazılır. Proje ayarlarına **eklemeyin**: `vercel deploy --prod --build-env ALLOW_BRANCH_PRODUCTION=1` ile yalnız o derlemeye verilir (§ 7, "Production yalnız main'den") |
@@ -141,8 +137,8 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 bilgileri ve firma numarası panelden de girilebilir) için [PARASUT.md](PARASUT.md) § 1.
 
 İki günlük iş `vercel.json`'da tanımlı (Vercel Cron, Türkiye saatiyle): `/api/cron/parasut` 07:00–08:00 arasında
-Paraşüt'ü eşitler, `/api/cron/gunluk` 08:00–09:00 arasında sabah e-postasını gönderir (anahtar varsa önce dünün ModPOS kasa föyünü çeker;
-[MODPOS-API.md](MODPOS-API.md)). Vercel → Settings → Cron Jobs
+Paraşüt'ü eşitler, `/api/cron/gunluk` 08:00–09:00 arasında sabah e-postasını gönderir (ModPOS föy çekimi 29 Kasım 2026'da
+kaldırıldı; [MODPOS-API.md](MODPOS-API.md)). Vercel → Settings → Cron Jobs
 ekranında görünür, **Run** ile elle çalıştırılır. Her çalışma panelde **Ayarlar › Günlük işler**'de görünür; çalışmayan
 ya da hata veren iş zilde, Genel bakış'ta ve e-postayla bildirilir ([BILDIRIMLER.md](BILDIRIMLER.md) › Sistem
 uyarıları; iki iş birden durursa diye isteğe bağlı dış izleme: `/api/health?isler=1`).

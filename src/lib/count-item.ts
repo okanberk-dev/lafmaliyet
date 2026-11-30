@@ -347,7 +347,7 @@ export function countItemLogDetail(item: {
 }
 
 /**
- * Fiyatı girilmemiş hammadde: aktif, fiyatı elle girilen (su ve buz su faturasından gelir) ve paket fiyatı 0.
+ * Fiyatı girilmemiş hammadde: aktif, fiyatı elle girilen (su ve buz maliyetsiz) ve paket fiyatı 0.
  * Zil ve Hammaddeler'deki "Fiyat yok" süzgeci bu kuralı kullanır (zilin SQL'i: src/server/data/unpriced.ts).
  */
 export function isUnpriced(i: { active: boolean; priceSource: string; packagePrice: number }): boolean {

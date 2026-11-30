@@ -52,8 +52,8 @@ test("AsilPOS retleri okunamazsa Sistem grubunda, Ayarlar › AsilPOS'a götür�
 });
 
 test("sistem kaynakları tek Sistem satırında", () => {
-  const rows = failedBellRows(["sistem", "modpos", "alici"], "admin", DAY);
+  const rows = failedBellRows(["sistem", "guvenlik", "alici"], "admin", DAY);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].title, "Sistem uyarıları yüklenemedi");
-  assert.equal(rows[0].body, "Günlük işlerin durumu, ModPOS anahtarı ve bildirim alıcıları şu an okunamadı; zili birazdan yeniden açın.");
+  assert.equal(rows[0].body, "Günlük işlerin durumu, yeni cihazdan girişler ve bildirim alıcıları şu an okunamadı; zili birazdan yeniden açın.");
 });

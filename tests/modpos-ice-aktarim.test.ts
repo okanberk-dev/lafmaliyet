@@ -151,7 +151,9 @@ test("tel: uç içe aktarılanı en sona koyar; eylem önizlemenin parmak izini 
   // Kasa raporu ve föy tablosuna yazılmaz
   const server = read("src/server/asilpos/modpos-gecmis.ts");
   assert.doesNotMatch(server, /\.(insert|update|delete)\(s\.(cashReports|modposCashSheets)\)/);
-  assert.match(read("src/app/panel/ayarlar/page.tsx"), /<ModposCard scope=\{scope\} branches=\{branches\} \/>\s*<ModposHistoryCard branches=\{branches\} \/>/);
+  // ModPOS API kartı kaldırıldı (docs/planlar/modpos-kaldirma.md); geçmiş kartı kalır
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /<AsilposCard[\s\S]*?\/>\s*<ModposHistoryCard branches=\{branches\} \/>/);
+  assert.doesNotMatch(read("src/app/panel/ayarlar/page.tsx"), /<ModposCard\b/);
 });
 
 test("ürün listesi: ay ay, Satışlar adı posAd ya da ad + boy; boş satır düşer; bozuk ay ve satır reddedilir", () => {

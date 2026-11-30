@@ -16,13 +16,6 @@ const code = (p: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
 
-test("Ayarlar › ModPOS API: kurulum talimatı her zaman görünen ⓘ'de değil (anahtar yokken durum satırı söyler)", () => {
-  const card = code("src/app/panel/ayarlar/modpos-card.tsx");
-  assert.doesNotMatch(card, /SETUP_TIP|Environment Variables|docs\/MODPOS-API\.md/);
-  // Anahtar yokken talimat durum satırında kalır
-  assert.match(read("src/lib/modpos/status.ts"), /Environment Variables/);
-});
-
 test("Ayarlar › AsilPOS (kasa): anahtar talimatı yok; geçiş günü seçildikten sonra 'ModPOS sayılır' cümlesi yok", () => {
   const card = code("src/app/panel/ayarlar/asilpos-card.tsx");
   assert.doesNotMatch(card, /LAFMALIYET_SYNC_SECRET|Açılış sırası|docs\/ASILPOS\.md/);

@@ -83,7 +83,7 @@ const unitOf = (r: { packagePrice: number; packageSize: number }) => (r.packageS
 
 /**
  * Pencerede (since'den bugüne) fiyatı değişen hammaddeler; `minPct`ten küçük değişiklik yok sayılır. Su ve buz
- * (fiyatı su faturasından hesaplanır) ve pasif hammaddeler dahil değildir. Artış önce, büyükten küçüğe.
+ * (maliyetsiz) ve pasif hammaddeler dahil değildir. Artış önce, büyükten küçüğe.
  */
 export function ingredientChanges(
   ingredients: { id: number; name: string; unit: string; packagePrice: number; packageSize: number; priceSource: string; active: boolean }[],

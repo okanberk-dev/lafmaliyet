@@ -321,7 +321,6 @@ export const ALWAYS_COMPANY_WIDE: readonly { title: string; reason: string }[] =
   { title: "Nakit açılış bakiyesi", reason: "Firmanın hesabı ve parasıdır." },
   { title: "Paraşüt eşitlemesi", reason: "Hesap başınadır; ortak hesap “hesap geneli” yazar." },
   { title: "Hammadde fiyatı, menü, reçete, tedarikçi kütüğü", reason: "Şubelerin ortak verisi." },
-  { title: "Su + buz litre fiyatı", reason: "Tek faturadan gelir; şube şube döküm yine görünür." },
   { title: "Silme engelleri", reason: "Bütünlük denetimidir, hiçbir ekranda veri olarak görünmez." },
   { title: "Tükendi, uygulama siparişleri, masa çağrıları", reason: "Site şubeyi göndermiyor; site değişene kadar “Bütün şubeler” yazar." },
   {
@@ -385,7 +384,6 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
   // Bütünlük ve ortak veri
   { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
   { id: "dataset.companyMonths", where: "src/server/data/dataset.ts#loadDataset", kind: "ortak-veri", reason: "İşletmenin günü: işletme geneli giderler Tümü'nün açık günüyle oranlanır" },
-  { id: "dataset.companyWaterSales", where: "src/server/data/dataset.ts#companyWaterSales", kind: "ortak-veri", reason: "Su + buz litre fiyatı tek faturadan, bütün şubelerin litresine bölünür" },
   { id: "asistan.isletme-geneli", where: "src/server/assistant-ops/resolve.ts#expenseBranch", kind: "yazim", reason: "Okuma değil: asistanın yazdığı gider ve hatırlatıcının işletme geneli hedefi" },
   // Alanlar (kişinin tercihi; areaScope): parça 4 Ödemeler, Nakit planı, Tedarikçiler, Komisyon
   {

@@ -29,7 +29,7 @@ import type { EndpointResult } from "./ingest";
 /**
  * Şubenin ModPOS dönemi, hep şubenin kendi satırlarından (seçili şube okunmaz). Günün kaynağı önce kasa raporu
  * (`kasa_raporu`); raporsuz günde kapanmış föy (`foy`); ikisi de yoksa ModPOS Patron'dan içe aktarılan gün
- * (`ice_aktarim`, Ayarlar › ModPOS geçmişi; src/server/asilpos/modpos-gecmis.ts). Föy günü Ayarlar › ModPOS › Ay rakamına yedek'ten ve ay
+ * (`ice_aktarim`, Ayarlar › ModPOS geçmişi; src/server/asilpos/modpos-gecmis.ts). Föy günü ay rakamına yedekten ve ay
  * rakamının kesintisiz kısım kuralından bağımsız gider (CONTRACT §9: Uzaktan boş gün göstermesin); panelin ay rakamı
  * (tillRows) bundan etkilenmez. Ayrıntılar (Z no, ödeme türleri, yazarkasa KDV dökümü) raporun ve föyün kendisinden.
  * Geçiş günü boşsa gün ve liste yok; geçiş günü ve sonrası hiç okunmaz (Marina ModPOS'a dönmez). Ürün listesinin son

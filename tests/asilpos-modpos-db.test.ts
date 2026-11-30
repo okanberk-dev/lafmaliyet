@@ -26,12 +26,13 @@ import postgres from "postgres";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import type { ModposDay, ModposProducts } from "../src/lib/asilpos/modpos-gunler";
 import { parseKasaFoyu, type KasaFoyu } from "../src/lib/modpos/foy";
-import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/status";
+import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/gecmis";
 import { addDays } from "../src/lib/reminders";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
 import { ASILPOS_SUBE, MODPOS_SUBE, seedBranches } from "./helpers/subeler";
+import { storeFoy } from "./helpers/modpos-foy";
 
 const SERVER_URL = process.env.ASILPOS_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_asilpos_modpos_${process.pid}`;
@@ -85,7 +86,6 @@ describe("AsilPOS ModPOS dönemi ucu: veritabanında", { skip: !SERVER_URL && "A
   let admin: postgres.Sql;
   let db: DB;
   let modpos: typeof import("../src/server/asilpos/modpos-gunler");
-  let store: typeof import("../src/server/modpos/store");
   let cash: typeof import("../src/server/data/cash-reports");
   let withBranchScope: typeof import("../src/server/branch-scope").withBranchScope;
   let sales: typeof import("../src/server/actions/sales");
@@ -95,7 +95,7 @@ describe("AsilPOS ModPOS dönemi ucu: veritabanında", { skip: !SERVER_URL && "A
     if (value !== undefined) await db.insert(s.settings).values({ key, value });
   };
   /** Föyü sabah işi gibi ertesi sabah 09:00'da çekilmiş (kesin) saklar */
-  const saveFoy = (f: KasaFoyu, branchId: string) => store.storeFoy(db, f, new Date(`${addDays(f.kasaGunu, 1)}T09:00:00+03:00`), null, branchId);
+  const saveFoy = (f: KasaFoyu, branchId: string) => storeFoy(db, f, new Date(`${addDays(f.kasaGunu, 1)}T09:00:00+03:00`), null, branchId);
   /** İmzalı istek (sorgu imzanın içinde) */
   const get = (query: string, o: { signed?: boolean; secret?: string | null } = {}) => {
     const url = new URL(`${ENDPOINT}${query}`);
@@ -130,7 +130,6 @@ describe("AsilPOS ModPOS dönemi ucu: veritabanında", { skip: !SERVER_URL && "A
     await migrate(db, { migrationsFolder: "drizzle" });
     await seedBranches(db);
     modpos = await import("../src/server/asilpos/modpos-gunler");
-    store = await import("../src/server/modpos/store");
     cash = await import("../src/server/data/cash-reports");
     withBranchScope = (await import("../src/server/branch-scope")).withBranchScope;
     // Satışlar'ın içe aktarması (kapsam kaydı) yönetici oturumuyla

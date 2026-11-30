@@ -101,7 +101,7 @@ import { loadKasaAsilpos, loadKasaAsilposDays, loadAsilposBankPos, loadAsilposDa
 import { staffBlindOn } from "@/server/asilpos/branch";
 import { loadPosTillIds } from "@/server/pos/tills";
 import { asilposAutoReport, asilposPhotoBadges, asilposPhotoState, type AsilposPhotoState } from "@/server/asilpos/foto";
-import { loadKasaModpos, loadKasaModposDays, modposKeySet, NO_MODPOS } from "@/server/data/modpos-day";
+import { loadKasaModpos, loadKasaModposDays, NO_MODPOS } from "@/server/data/modpos-day";
 import { dayWaste } from "@/server/data/waste";
 import { getDb } from "@/server/db";
 import { isEmailConfigured } from "@/server/notify/resend";
@@ -867,7 +867,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           {photoCard}
           {countCard}
           {form}
-          {modposDay?.modpos ? <ModposSections date={date} today={today} sheet={modposDay.sheet} z={modposDay.z} report={report} ladmin={ladmin} keySet={modposKeySet(process.env, modposDay.sheet?.branchId ?? report?.branchId)} now={new Date()} /> : null}
+          {modposDay?.modpos ? <ModposSections date={date} sheet={modposDay.sheet} z={modposDay.z} report={report} ladmin={ladmin} now={new Date()} /> : null}
           {wasteCard}
           {siteRow}
           {bankPos || asilposDetail ? (

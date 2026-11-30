@@ -207,7 +207,7 @@ describe("ladmin'den ayırma: veritabanında", { skip: !SERVER_URL && "LADMIN_AY
 
   /** Asıl yöneticinin bütün işleri: ne, hangi iş (öteki yöneticinin ret cümlesi), çağrı (parola onayıyla ya da onaysız) */
   const ISLER: [string, AsilYoneticiIsi, (confirm?: { password: string }) => Promise<unknown>][] = [
-    ["şube açmak", "subeAcma", () => branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "modpos", openedOn: null, email: "kalkan@ornek.com" })],
+    ["şube açmak", "subeAcma", () => branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "asilpos", openedOn: null, email: "kalkan@ornek.com" })],
     ["kasa kurmak", "kasaKurma", () => branches.sendBranchInstall({ id: "bodrum", email: "bodrum@ornek.com" })],
     ["ilk personel", "ilkPersonel", () => branches.saveBranchStaff({ id: "bodrum", personel: STAFF })],
     ["kasayı serbest bırakmak", "kasaSerbest", (c) => branches.releaseBranchTill({ id: "marina", ad: "Marina" }, c)],
@@ -258,7 +258,7 @@ describe("ladmin'den ayırma: veritabanında", { skip: !SERVER_URL && "LADMIN_AY
     jar = new Jar();
     await dal.startYonetimSession(await row("ali"));
     reqHeaders = new Headers({ "next-action": "test" });
-    await assert.rejects(branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "modpos", openedOn: null }), (e: { to?: string }) => e.to === "/giris");
+    await assert.rejects(branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "asilpos", openedOn: null }), (e: { to?: string }) => e.to === "/giris");
     // Oturumsuz istek girişe yönlenir
     jar = new Jar();
     await assert.rejects(branches.deleteBranch({ id: "kas" }), (e: { to?: string }) => e.to === "/giris");
@@ -274,7 +274,7 @@ describe("ladmin'den ayırma: veritabanında", { skip: !SERVER_URL && "LADMIN_AY
     await konsol();
     const startLog = (await logs()).length;
     // Şube açmak (e-postayla: şube hesabı ve kurulum bağlantısı), kasa kurmak, ilk personel
-    const kalkan = await branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "modpos", openedOn: null, email: "kalkan@ornek.com", personel: STAFF });
+    const kalkan = await branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "asilpos", openedOn: null, email: "kalkan@ornek.com", personel: STAFF });
     assert.ok(kalkan.ok && kalkan.data.kurulum?.girisHesabi === ASIL, JSON.stringify(kalkan));
     assert.equal((await branches.sendBranchInstall({ id: "bodrum", email: "bodrum@ornek.com" })).ok, true);
     assert.deepEqual(await branches.saveBranchStaff({ id: "bodrum", personel: STAFF }), { ok: true, data: { saved: true } });

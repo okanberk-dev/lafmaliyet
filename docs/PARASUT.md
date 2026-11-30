@@ -545,7 +545,8 @@ Bağlı ürünün en yeni faturasındaki birim fiyat hammaddenin **şimdiki** bi
   ya da elle geldiyse ilk fiyat da onaya düşer (denetim 26 Eki, E-06: "KARTON BARDAK 8 OZ 50'Lİ X 20" 1 Koli = 50 adet
   bağlanmıştı, adet 8 ₺ onaysız yazılıyordu). Kart "İlk fiyat" der. İlk aktarımdan gelen tahmini ("Tahmini") fiyat da
   şimdiki fiyattır: ilk Paraşüt fiyatı ondan %40'tan fazla farklıysa onaya düşer.
-- Su ve buz (fiyatı su faturasından) hiç onaya düşmez.
+- Su ve buz hiç onaya düşmez: 29 Kasım 2026'dan beri maliyetsizdir (fiyatı eskiden su faturasından gelirdi;
+  [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)).
 
 **Nerede görünür** (yalnız yönetici): Hammaddeler › **Onay bekleyen fiyatlar** (`#fiyat-onayi`), listede "Fiyat
 onayda" rozeti ve hammadde penceresinde not (**Onaya git**), zilde Onaylar başlığı, Genel bakış › Dikkat edilmesi

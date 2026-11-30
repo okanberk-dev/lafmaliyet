@@ -1,6 +1,6 @@
 // Yöneticinin Kasa ekranındaki ModPOS kasa föyü (docs/MODPOS-API.md › Nerede görünür): gün görünümünün üç bölümü
 // (ModPOS: föyün ayrıntısı; ladmin: panelde yazılan raporun ayrıntısı; Karşılaştırma: alan alan tablo, farklı
-// yazılanların uyarısı), föy yoksa ne zaman geleceği, günden güne listesinin "ModPOS API'den farklı" rozeti ve raporsuz
+// yazılanların uyarısı), föy yoksa yalnız ladmin bölümü, günden güne listesinin "ModPOS API'den farklı" rozeti ve raporsuz
 // günün cirosu. Kaynak bekçileri: föy yalnız yönetici dalında okunur, personelin dalı ve personele giden yollar
 // (WhatsApp, extras) föyü bilmez, ladmin bölümü föyü bilmez, okuyucu sunucuya özeldir ve ModPOS'a istek göndermez. Saf
 // yardımcılar kitapçığın örnek föyüyle (tests/fixtures/modpos/belge-ornegi.xml), bölümler de sunucuda çizilerek sınanır.
@@ -33,7 +33,6 @@ import {
   modposFoysuzText,
   modposGapTitle,
   modposHeadline,
-  modposMissingText,
   modposNoCountText,
   modposOffLines,
   modposOpenFor,
@@ -169,8 +168,8 @@ test("okuyucu: sunucuya özel, yalnız saklanan föyü okur; ModPOS'a istek gön
   const src = read("src/server/data/modpos-day.ts");
   assert.match(src, /^import "server-only";/);
   assert.doesNotMatch(src, /@\/server\/modpos\/(client|sync)|\bfetch\(/);
-  // İstek modülünden yalnız anahtarın denetimi (saf; istek göndermez)
-  assert.match(src, /import \{ modposAnyKey, modposKeyProblem \} from "@\/lib\/modpos\/request";/);
+  // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): anahtar denetimi de yok
+  assert.doesNotMatch(src, /@\/lib\/modpos\/request|modposKeySet/);
   assert.match(src, /import \{ loadModposSheet, loadModposSheets, type ModposSheet \} from "@\/server\/modpos\/store";/);
   // Kasa ekranının hiçbir dosyası çekme yoluna bağlı değil (sayfa açılışı hak harcamaz)
   for (const f of ["page.tsx", "modpos-sheet.tsx", "modpos-diffs.tsx", "cash-history.tsx", "ladmin-report.tsx", "day-parts.tsx"]) {
@@ -265,8 +264,6 @@ test("başlık satırı ve durum: Z no, kapalı / açık / kasa açılmamış, k
   // Birden çok kasada Z no yok, kasa sayısı yazılır
   assert.equal(modposHeadline(sheetOf(foy), { ...z, zNo: null, kasaSayisi: 2 }, NOW), "2 kasa · Kapalı · Kesin (alındı: dün 08:02)");
   assert.equal(modposHeadline(sheetOf(foy, { state: "BOS" }), null, NOW), "Kasa açılmamış · Kesin (alındı: dün 08:02)");
-  assert.match(modposMissingText("2026-11-03", "2026-11-03"), /^Bugünün verisi yarın sabah 08:00'de ModPOS API'den gelir/);
-  assert.equal(modposMissingText("2026-11-01", "2026-11-03"), "Her sabah 08:00'de dünün verisi ModPOS API'den gelir (Ayarlar › ModPOS API'den de çekilebilir).");
 });
 
 test("ödemeler, giderler, cari tahsilat ve ara kasa satırları (cari tahsilatın müşterisi ve ara kasayı yapanla)", () => {
@@ -561,19 +558,20 @@ const NO_LADMIN = { outs: [], photos: 0, revisions: [], prev: null, next: null }
 type SectionProps = Parameters<typeof ModposSections>[0];
 const render = (props: Omit<SectionProps, "ladmin"> & { ladmin?: SectionProps["ladmin"] }) => plain(renderToStaticMarkup(createElement(ModposSections, { ladmin: NO_LADMIN, ...props })));
 
-test("bölümler: föy yoksa ne zaman geleceği; varsa sırayla ModPOS, ladmin, Karşılaştırma; kişi adları, ham föy, tanınmayan alanlar, zayi / ikram", () => {
-  const none = render({ date: "2026-11-01", today: "2026-11-03", sheet: null, z: null, report: null, keySet: true, now: NOW });
-  assert.match(none, /ModPOS API verisi henüz alınmadı/);
-  assert.match(none, /Her sabah 08:00&#x27;de dünün verisi ModPOS API&#x27;den gelir \(Ayarlar › ModPOS API&#x27;den de çekilebilir\)\./);
+test("bölümler: föy yoksa yalnız ladmin; varsa sırayla ModPOS, ladmin, Karşılaştırma; kişi adları, ham föy, tanınmayan alanlar, zayi / ikram", () => {
+  // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föyü olmayan günde "henüz alınmadı" kartı ve
+  // karşılaştırma yok, yöneticinin rapor kartı (ladmin) yine görünür
+  const none = render({ date: "2026-11-01", sheet: null, z: null, report: null, now: NOW });
+  assert.match(none, /aria-label="ladmin kasa raporu"/);
   assert.match(none, /Bu gün için ladmin&#x27;de kasa raporu girilmedi\./);
-  assert.match(none, /ModPOS API verisi gelince ladmin&#x27;deki raporla alan alan karşılaştırılır\./);
-  // Anahtar kurulmamışken föysüz günde hiçbir şey ("her sabah gelir" doğru olmazdı); saklanan föy yine görünür
-  assert.equal(render({ date: "2026-11-01", today: "2026-11-03", sheet: null, z: null, report: null, keySet: false, now: NOW }), "");
-  assert.match(render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(sample()), z: zOf(sample()), report: null, keySet: false, now: NOW }), /aria-label="ModPOS API"/);
+  assert.doesNotMatch(none, /aria-label="ModPOS API"|henüz alınmadı|Her sabah|Karşılaştırma|ModPOS API verisi gelince/);
+  const noneReport = render({ date: "2026-11-01", sheet: null, z: null, report: saved(), now: NOW });
+  assert.ok(noneReport.includes("Panelde yazılan kasa raporu KR-20261101"), noneReport.slice(0, 400));
+  assert.match(render({ date: "2026-11-01", sheet: sheetOf(sample()), z: zOf(sample()), report: null, now: NOW }), /aria-label="ModPOS API"/);
 
   const foy = sample();
   const outs = [{ kind: "harcama" as const, amount: 870, store: "Migros", description: "Temizlik malzemesi", categoryName: "Market", createdByName: "Ece Panel" }];
-  const html = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(foy), z: zOf(foy), report: saved(), ladmin: { ...NO_LADMIN, outs, photos: 2 }, keySet: true, now: NOW });
+  const html = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: saved(), ladmin: { ...NO_LADMIN, outs, photos: 2 }, now: NOW });
   // Sıra: ModPOS, ladmin, Karşılaştırma
   const at = ["aria-label=\"ModPOS API\"", "aria-label=\"ladmin kasa raporu\"", "aria-label=\"ModPOS API ve ladmin karşılaştırması\""].map((t) => html.indexOf(t));
   assert.ok(at[0] >= 0 && at[0] < at[1] && at[1] < at[2], JSON.stringify(at));
@@ -640,24 +638,24 @@ test("bölümler: föy yoksa ne zaman geleceği; varsa sırayla ModPOS, ladmin, 
   assert.ok(compare.includes("ModPOS&#x27;ta kasayı kapatan Mehmet Kaya · ladmin&#x27;de kasayı sayan Ece Panel"));
   // Ham veri kapalı kutuda, saklanan yoksa hiç yok
   assert.doesNotMatch(html, /Ham veri/);
-  const withRaw = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(foy, { raw: "<kasaFoyu><kasaGunu>2026-11-01</kasaGunu></kasaFoyu>" }), z: zOf(foy), report: null, keySet: true, now: NOW });
+  const withRaw = render({ date: "2026-11-01", sheet: sheetOf(foy, { raw: "<kasaFoyu><kasaGunu>2026-11-01</kasaGunu></kasaFoyu>" }), z: zOf(foy), report: null, now: NOW });
   assert.match(withRaw, /<details[^>]*><summary[^>]*>Ham veri \(ModPOS API&#x27;nin gönderdiği XML\)<\/summary><pre[^>]*>&lt;kasaFoyu&gt;&lt;kasaGunu&gt;2026-11-01/);
   // Kitapçıkta olmayan alanlar uyarıda
-  const extra = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf({ ...foy, ekAlanlar: [{ yol: "kasa.0.satis.yeniAlan", deger: "42" }] }), z: zOf(foy), report: null, keySet: true, now: NOW });
+  const extra = render({ date: "2026-11-01", sheet: sheetOf({ ...foy, ekAlanlar: [{ yol: "kasa.0.satis.yeniAlan", deger: "42" }] }), z: zOf(foy), report: null, now: NOW });
   assert.ok(extra.includes("ModPOS API&#x27;nin belgede olmayan 1 alanı"));
   assert.ok(extra.includes("kasa.0.satis.yeniAlan: 42"));
   // ladmin: panelde girilen zayi / ikram
-  const waste = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(foy), z: zOf(foy), report: saved(), ladmin: { ...NO_LADMIN, waste: { ikram: "2 latte (doğum günü)", zayi: null } }, keySet: true, now: NOW });
+  const waste = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: saved(), ladmin: { ...NO_LADMIN, waste: { ikram: "2 latte (doğum günü)", zayi: null } }, now: NOW });
   assert.ok(waste.includes("Zayi / ikram (panelde girilen)"));
   assert.ok(waste.includes("2 latte (doğum günü)"));
-  assert.ok(render({ date: "2026-11-01", today: "2026-11-03", sheet: null, z: null, report: null, ladmin: { ...NO_LADMIN, waste: { ikram: null, zayi: null } }, keySet: true, now: NOW }).includes("Bu gün zayi ya da ikram girilmedi."));
+  assert.ok(render({ date: "2026-11-01", sheet: null, z: null, report: null, ladmin: { ...NO_LADMIN, waste: { ikram: null, zayi: null } }, now: NOW }).includes("Bu gün zayi ya da ikram girilmedi."));
   // Para uyarıları katlanmaz (risk="para")
   assert.match(modpos, /data-notice="warn" data-risk="para"/);
 });
 
 test("bölümler: farklı yazılan alan karşılaştırmada turuncu ve uyarıda; gün açıkken uyarı yok; rapor yoksa rozet; kasa açılmamış gün", () => {
   const foy = sample();
-  const wrong = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(foy), z: zOf(foy), report: saved({ ...matching, cash: 8_190 }), keySet: true, now: NOW });
+  const wrong = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: saved({ ...matching, cash: 8_190 }), now: NOW });
   const compare = wrong.slice(wrong.indexOf("aria-label=\"ModPOS API ve ladmin karşılaştırması\""));
   assert.match(compare, /ModPOS API&#x27;den farklı yazılan 1 alan/);
   assert.ok(compare.includes("Nakit 8.190 ₺ (ModPOS API&#x27;de 8.210 ₺)"));
@@ -666,41 +664,41 @@ test("bölümler: farklı yazılan alan karşılaştırmada turuncu ve uyarıda;
   assert.ok(compare.includes("+20 ₺"), "fark föy − rapor");
 
   const of = open(foy);
-  const live = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(of, { state: "ACIK", final: false }), z: zOf(of), report: saved({ ...matching, cash: 8_190 }), keySet: true, now: NOW });
+  const live = render({ date: "2026-11-01", sheet: sheetOf(of, { state: "ACIK", final: false }), z: zOf(of), report: saved({ ...matching, cash: 8_190 }), now: NOW });
   assert.match(live, /ModPOS API verisi gün açıkken alındı/);
   assert.match(live, /Gün açıkken alındı/);
   assert.match(live, /farklar bilgi olarak görünür/);
   assert.doesNotMatch(live, /farklı yazılan 1/);
   assert.match(live, /Kesin değil/);
 
-  const noReport = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(foy), z: zOf(foy), report: null, keySet: true, now: NOW });
+  const noReport = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: null, now: NOW });
   assert.equal(noReport.match(/Rapor yok/g)?.length, 2, "ladmin ve karşılaştırmanın rozeti");
   assert.match(noReport, /Bu gün için kasa raporu girilmedi: rapor girilince alan alan karşılaştırılır\./);
 
   // Satışsız, kasası açılmamış gün; ladmin'de satış yazılıysa uyarı
   const empty: KasaFoyu = { ...foy, kasalar: [], foysuzGunler: [] };
-  const bos = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(empty, { state: "BOS" }), z: foyZ(empty), report: null, keySet: true, now: NOW });
+  const bos = render({ date: "2026-11-01", sheet: sheetOf(empty, { state: "BOS" }), z: foyZ(empty), report: null, now: NOW });
   assert.match(bos, /Bu gün ModPOS&#x27;ta kasa açılmamış, satış yok\./);
   assert.match(bos, /Kasa verisi · Kasa açılmamış · Kesin/);
   assert.match(bos, /İkisinde de satış yok\./);
   // Kesinleşmeden (kasa açılmadan, gün içinde) alınan boş föy: "kasa açılmamış" kesin değil, akşamki raporla uyarı yok
-  const early = render({ date: "2026-11-03", today: "2026-11-03", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), keySet: true, now: NOW });
+  const early = render({ date: "2026-11-03", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), now: NOW });
   assert.match(early, /Veri alındığında ModPOS&#x27;ta kasa henüz açılmamıştı, satış yoktu; kesin veri ertesi sabah gelir\./);
   assert.match(early, /ModPOS API verisi kasa açılmadan alındı: ertesi sabahki kesin veriyle karşılaştırılır\./);
   assert.doesNotMatch(early, /data-risk="para"/);
   assert.doesNotMatch(early, />Kasa açılmamış</);
   assert.match(early, /Kasa verisi · Kasa açılmadan alındı · Kesin değil/);
   // Dünün föyü: beklenen sabah (09:00) geçti ve hâlâ kesin değilse o sabah alınamamıştır → para uyarısı
-  const yday = render({ date: "2026-11-02", today: "2026-11-03", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), keySet: true, now: NOW });
+  const yday = render({ date: "2026-11-02", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), now: NOW });
   assert.match(yday, /data-notice="warn" data-risk="para"/);
-  const ydayEarly = render({ date: "2026-11-02", today: "2026-11-03", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), keySet: true, now: new Date("2026-11-03T08:30:00+03:00") });
+  const ydayEarly = render({ date: "2026-11-02", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), now: new Date("2026-11-03T08:30:00+03:00") });
   assert.doesNotMatch(ydayEarly, /data-risk="para"/, "sabah işi bitmeden (08:30) bekleniyor");
   // Kesin föy beklenen sabahtan sonra da gelmediyse (iki gün önce): beklenmez, para uyarısı yine çıkar
-  const stale = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), keySet: true, now: NOW });
-  assert.match(stale, /kesin veri henüz alınamadı \(sabah işi yeniden dener\)/);
+  const stale = render({ date: "2026-11-01", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), now: NOW });
+  assert.match(stale, /kasa henüz açılmamıştı; kesin veri alınamadı\./);
   assert.match(stale, /data-notice="warn" data-risk="para"/);
   assert.match(stale, /Veri kasa açılmadan alınmıştı ve kesin veri henüz alınamadı/);
-  const bosReport = render({ date: "2026-11-01", today: "2026-11-03", sheet: sheetOf(empty, { state: "BOS" }), z: foyZ(empty), report: saved(), keySet: true, now: NOW });
+  const bosReport = render({ date: "2026-11-01", sheet: sheetOf(empty, { state: "BOS" }), z: foyZ(empty), report: saved(), now: NOW });
   assert.ok(bosReport.includes("ModPOS&#x27;ta bu gün kasa açılmamış, ladmin&#x27;de 28.450,50 ₺ satış yazılı"));
   assert.match(bosReport, /data-notice="warn" data-risk="para"/);
 });

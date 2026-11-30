@@ -768,7 +768,7 @@ silinen rapor ayın rakamını hemen değiştirir.
   3 Kasım. Ciro ve açık gün bu günlerde AsilPOS'un gün sonundan sayıldı." Rapor girilince rapor kazanır. Tek yükleyici
   (`tillRows`, `src/server/data/cash-reports.ts`): Gelir-gider, Satışlar, sabit gider sürümü ve Kasa'nın ay satırı aynı
   rakamı görür. Geçiş günü boşken AsilPOS günleri ay bilgisine girmez.
-- **ModPOS kasa föyü yedeği** (isteğe bağlı, varsayılan kapalı; Ayarlar › ModPOS (kasa föyü) › Ay rakamına yedek):
+- **ModPOS kasa föyü yedeği** (isteğe bağlı, varsayılan kapalı; şube ayarı `modpos`; ekrandaki anahtarı 29 Kasım 2026'da kaldırıldı, değer okunur):
   açıkken raporu ve AsilPOS gün sonu olmayan günün kapanmış ModPOS föyü aynı kuralla aya girer (ciro, kart, yemek
   kartı, ödenmez; indirim föyde yok). Raporlar başlamadan önceki föy günleri "rapor yok" sayılmaz. Ayrıntı:
   [MODPOS-API.md](MODPOS-API.md) › Ay rakamına yedek.
@@ -993,8 +993,8 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   uyarıları), **ladmin** (panelde yazılan raporun ayrıntısı: Z, ödemeler, nakit kasa ve devir zinciri, kart ve
   yazarkasa, kasadan çıkanlar, künye) ve **Karşılaştırma** (alan alan tablo; Z alanları, açılış ve sayılan farklı
   yazılan, gider, giren, olması gereken, kasa farkı, ödemelerin toplamı ve banka POS bilgi olarak). Personelin yazdığı
-  Z rakamı föyden farklıysa günden güne listede **ModPOS'tan farklı** rozeti, zilde "Kasa raporu ModPOS API'den
-  farklı". Föy her sabah 08:00'de gelir; personelin ekranı değişmez.
+  Z rakamı föyden farklıysa günden güne listede **ModPOS'tan farklı** rozeti. Föy çekimi ve zil satırı 29 Kasım 2026'da
+  kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)): bölümler yalnız föyü saklanmış eski günlerde görünür.
 - **Rapor alıcıları:** e-posta adresleri (en çok 10), e-posta açık / kapalı, WhatsApp numarası ve "Deneme e-postası".
   E-posta için Vercel'de `RESEND_API_KEY` gerekir (`docs/BILDIRIMLER.md`). E-posta kapalıysa, gönderim kurulmamışsa
   ya da adreslerin hepsi personel / pasif hesabınsa formun Sonuç kartı "gönderince yöneticiye e-posta gider" yerine

@@ -228,8 +228,8 @@ const cut = (v: string, n: number) => (v.length > n ? `${v.slice(0, n - 1)}…` 
 /** Sabah işinin her gün yazılan adımları */
 export type CoreStep = "sync" | "digest" | "reminders" | "karaoke" | "menu" | "sales";
 /**
- * Yalnız çalıştığı gün yazılan adımlar (yoksa hiçbir şey yazılmaz): satış tahmini, ModPOS kasa föyü (yalnız anahtar
- * varken), fotoğraf temizliği, ay sonu sayım bildirimi, haftalık özet, süresi dolan personel istekleri, AsilPOS gün sonu,
+ * Yalnız çalıştığı gün yazılan adımlar (yoksa hiçbir şey yazılmaz): satış tahmini, ModPOS kasa föyü (29 Kasım 2026'da
+ * kaldırıldı; adı ve metinleri eski çalışmalar okunsun diye kalır), fotoğraf temizliği, ay sonu sayım bildirimi, haftalık özet, süresi dolan personel istekleri, AsilPOS gün sonu,
  * otomatik haftalık yedek (alındığı ya da alınamadığı gün), veritabanı kotası (eşik geçildiği gün), muhasebeci paketi
  * (gönderildiği ya da gönderilemediği gün)
  */
@@ -304,20 +304,6 @@ export function forecastStep(r: { status: "ok" | "skipped" | "error"; weather: s
   if (r.status === "error") return { code: "error", error: r.error ?? null };
   if (r.status === "skipped") return { code: "nodata" };
   return { code: r.weather === "error" ? "noweather" : "ok" };
-}
-
-/**
- * ModPOS kasa föyünün adımı (src/server/modpos/sync.ts syncModpos; sabah işinde bir kez, docs/MODPOS-API.md › Nerede
- * görünür ve › Kota ve çekme sırası). Yalnız anahtar varken yazılır: kurulmamışsa (`off`) ve önizlemede (`preview`,
- * canlının hakkını harcamaz) adım yok. Hak dolması (`kota`) ve bir kısmının alınamaması (`partial`) sorun sayılmaz:
- * hak gece yarısı yenilenir, alınamayan gün ertesi sabah yeniden denenir. Yalnız hiçbir gün alınamadıysa (anahtar
- * çalışmıyor, servis yanıt vermiyor, süre doldu) hata: iş "kısmen" olur, hata metniyle ("Sabah işinde bir adım hata
- * verdi"). Girdi ModposSyncResult'ın yapısıdır (saf modül sunucuya uzanmaz; tests/modpos-sabah.test.ts).
- */
-export function modposStep(r: { status: "off" | "preview" | "busy" | "nothing" | "ok" | "partial" | "kota" | "error"; error?: string }): StepResult | undefined {
-  if (r.status === "off" || r.status === "preview") return undefined;
-  if (r.status === "error") return { code: "error", error: r.error || null };
-  return { code: r.status };
 }
 
 /**

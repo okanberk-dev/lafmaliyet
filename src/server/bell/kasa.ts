@@ -30,7 +30,6 @@ import { ASILPOS_NO_COUNT_ADMIN_TEXT, STAFF_NO_COUNT_TEXT } from "@/lib/asilpos/
 import { asilposMovesPending, unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { kasaName } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
-import { modposMismatchBell, modposMismatches } from "@/lib/modpos/zil";
 import { addDays, longDateTR, todayTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
 import type { PanelNotification } from "@/server/actions/notifications";
@@ -47,7 +46,6 @@ import { asilposPhotoMarks } from "@/server/asilpos/foto";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
-import { loadModposSheets } from "@/server/modpos/store";
 import { myCashRequests, pendingCashBellRows, proposedByForReports } from "@/server/data/cash-requests";
 
 /*
@@ -255,21 +253,18 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
  * raporu iş günü kapandıktan sonra kasa alanı değiştirilerek düzeltildiyse (src/lib/cash-report.ts lateCorrections:
  * bütün geç düzeltmeler, bakan yöneticinin kendileri hariç; kimlik en yeni geç düzeltmeden). AsilPOS gününde (geçiş
  * gününden sonra) rapor AsilPOS'un gün sonundan farklıysa da satır (E-09): rapordan sonra gelen AsilPOS yeniden gönderimi
- * de görünür (kimlik raporun sürümü ve AsilPOS'un geliş anından). ModPOS gününde (geçiş günü boşken ya da gün ondan
- * önceyken) rapor saklanan ModPOS kasa föyünden farklıysa da satır (docs/MODPOS-API.md › Nerede görünür; kural
- * src/lib/modpos/zil.ts: kasası açık föy karşılaştırılmaz; kimlik raporun ve föyün sürümünden). Küçük sorgular; AsilPOS
- * ve ModPOS okunamazsa yalnız kendi satırları düşer.
+ * de görünür (kimlik raporun sürümü ve AsilPOS'un geliş anından). (ModPOS föyünden farklı rapor satırı canlı bağlantıyla
+ * birlikte kaldırıldı; docs/planlar/modpos-kaldirma.md.) Küçük sorgular; AsilPOS okunamazsa yalnız kendi satırları düşer.
  */
 async function cashIntegrityNotifications(reports: CashReportDTO[], day: string, viewer: number, tills: BellTills): Promise<PanelNotification[]> {
   if (!reports.length) return [];
   const oldest = reports[reports.length - 1];
   const revised = reports.filter((r) => r.revision > 1).map((r) => r.id);
-  const [checks, revisions, proposed, asilposOf, modpos] = await Promise.all([
+  const [checks, revisions, proposed, asilposOf] = await Promise.all([
     carryOf(reports, oldest.date, tills),
     cashRevisionsFor(revised),
     proposedByForReports(revised),
     loadKasaAsilposDays(oldest.date, day).catch(() => null),
-    Promise.all([loadModposSheets(oldest.date, day), loadSwitchDays()]).catch(() => null),
   ]);
   const yesterday = addDays(day, -1);
   const timeLabel = (date: string) => (date === day ? "Bugün" : date === yesterday ? "Dün" : dateTR(date));
@@ -358,12 +353,6 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
       href: kasaHref(r.date, t),
       group: "kasa",
     });
-  }
-  // ModPOS föyünden farklı yazılan (yalnız ModPOS günlerinde, kasası kapanmış föyle; föy hiç çekilmediyse satır yok).
-  // Rapor kendi şubesinin föyüyle; birden çok kasa açıkken gövdede şubenin adı
-  for (const m of modpos ? modposMismatches(reports, modpos[0], modpos[1]) : []) {
-    const t = tills.of(m.report.branchId);
-    out.push({ ...modposMismatchBell(m, t.named ? t.name : undefined), kind: "warning", timeLabel: timeLabel(m.report.date), unread: true, group: "kasa" });
   }
   // Gün sonu tam (24 Kasım 2026): AsilPOS gününün gün sonu fotoğrafı AsilPOS'un rakamlarından farklı ya da kodla okunup güvenle seçilmedi (yalnız yönetici, son 7
   // gün; src/lib/asilpos/foto.ts). Kimlik karşılaştırmanın anından: yeni fotoğraf ya da AsilPOS'un yeniden gönderimi yeniden okunmamış

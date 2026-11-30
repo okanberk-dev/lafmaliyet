@@ -28,7 +28,6 @@ export const DEFAULT_SETTINGS: Settings = {
   alisKdvAmbalaj: 0.2,
   alisKdvGida: 0.01,
   fireExcludesPackaging: false,
-  suBirimLTOverride: null,
   publicMenu: false,
   // FIFO Ekim 2026'dan: önceki kapanmış ayların stok değeri ve kârı değişmez (docs/STOK-DEGERLEME.md)
   stokFifoBaslangic: "2026-10",
@@ -225,7 +224,7 @@ export const FIXED_PERIODS: { key: FixedPeriod; label: string; hint: string }[] 
 export const MANUAL_PNL_ROWS: { key: string; section: FixedSection | "mal"; label: string; hint?: string }[] = [
   { key: "manual:diger_mal", section: "mal", label: "DİĞER (market / nakit alımlar)", hint: "Faturasız, nakit veya marketten alınan malzemeler." },
   { key: "manual:personel_extra", section: "personel", label: "PERSONEL EXTRA (prim, mesai)" },
-  { key: "manual:su", section: "faturalar", label: "SU GİDERİ", hint: "Su faturasını (KDV hariç) yazın. Su + buzun litre maliyeti buradan otomatik hesaplanır; bunun için o ayın ürün satış listesi de yüklenmiş olmalı (litre satışlardan bulunur)." },
+  { key: "manual:su", section: "faturalar", label: "SU GİDERİ", hint: "Su faturasını (KDV hariç) yazın. Sabit gider olarak sayılır (su ve buz reçete maliyetine girmez)." },
   { key: "manual:dogalgaz", section: "faturalar", label: "DOĞALGAZ" },
   { key: "manual:ciro_kirasi", section: "kira", label: "CİRO KİRASI" },
   { key: "manual:sigorta", section: "genel", label: "İŞYERİ SİGORTASI" },

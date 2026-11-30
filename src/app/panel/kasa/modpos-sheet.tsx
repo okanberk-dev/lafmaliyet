@@ -20,7 +20,6 @@ import {
   modposFoysuzText,
   modposGapTitle,
   modposHeadline,
-  modposMissingText,
   modposNoCountText,
   modposOffLines,
   modposOpenFor,
@@ -53,37 +52,39 @@ import { ModposDiffList } from "./modpos-diffs";
 /**
  * Yöneticinin gün görünümündeki üç bölüm (docs/MODPOS-API.md › Nerede görünür; yalnız yönetici dalında, kasa raporu
  * formunun altında): **ModPOS** (kasa föyünün ayrıntısı), **ladmin** (panelde yazılan raporun ayrıntısı) ve
- * **Karşılaştırma** (alan alan, farklı yazılanların uyarısıyla). Föy yoksa ve anahtar kurulmamışsa hiçbir şey (Ayarlar'daki
- * kart "Kurulmadı" der); föy henüz gelmediyse ModPOS bölümü ne zaman geleceğini söyler, ladmin yine görünür. Sunucu
- * bileşenidir: föyün kendisi tarayıcıya veri olarak gitmez, yalnız çizilen metin. Sayfa açılışı ModPOS'a istek
- * göndermez (saklanan föy; src/server/data/modpos-day.ts).
+ * **Karşılaştırma** (alan alan, farklı yazılanların uyarısıyla). ModPOS'la canlı bağlantı kaldırıldı
+ * (docs/planlar/modpos-kaldirma.md): ModPOS ve Karşılaştırma bölümleri yalnız föyü saklanmış eski günde (geçmiş) çizilir;
+ * föyü olmayan ModPOS gününde yalnız ladmin bölümü kalır (föy artık hiç gelmeyeceği için "veri henüz alınmadı" kartı ve
+ * föysüz karşılaştırma çizilmez: karşılaştırılacak bir şey yok). Sunucu bileşenidir: föyün kendisi tarayıcıya veri olarak
+ * gitmez, yalnız çizilen metin (saklanan föy; src/server/data/modpos-day.ts).
  */
 export function ModposSections({
   date,
-  today,
   sheet,
   z,
   report,
   ladmin,
-  keySet,
   now,
 }: {
   date: string;
-  today: string;
   sheet: ModposSheetView | null;
   z: ModposZ | null;
   /** Günün kayıtlı raporu (yoksa null: ladmin "Rapor yok", karşılaştırmanın ladmin sütunu boş) */
   report: (ModposReportFields & LadminReport) | null;
   /** ladmin bölümünün öteki girdileri: günün kasadan çıkanları, fotoğraf sayısı, sürümler, devir zinciri */
   ladmin: Omit<Parameters<typeof LadminReportCard>[0], "report">;
-  /** ModPOS anahtarı kurulu mu (modposKeySet) */
-  keySet: boolean;
   now: Date;
 }) {
-  if (!sheet && !keySet) return null;
+  if (!sheet) {
+    return (
+      <div className="space-y-4" aria-label="ModPOS, ladmin ve karşılaştırma" role="group">
+        <LadminReportCard report={report} {...ladmin} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-4" aria-label="ModPOS, ladmin ve karşılaştırma" role="group">
-      <ModposSheetCard date={date} today={today} sheet={sheet} z={z} now={now} />
+      <ModposSheetCard date={date} sheet={sheet} z={z} now={now} />
       <LadminReportCard report={report} {...ladmin} />
       <ModposCompareCard sheet={sheet} z={z} report={report} awaiting={awaitingFinal(sheet, date, now)} />
     </div>
@@ -104,17 +105,7 @@ function awaitingFinal(sheet: ModposSheetView | null, date: string, now: Date): 
  * ModPOS'un uyarıları ve notları, her kasanın ayrıntısı (açılış / kapanış ve açık kalma süresi, ödeme yöntemleri ve banka
  * kırılımı, giderler, cari tahsilatlar, ara kasalar, notlar), föysüz satış ve föy değiştiyse önceki sürüm
  */
-export function ModposSheetCard({ date, today, sheet, z, now }: { date: string; today: string; sheet: ModposSheetView | null; z: ModposZ | null; now: Date }) {
-  if (!sheet) {
-    return (
-      <Card aria-label="ModPOS API">
-        <CardHeader icon={<ClipboardList />} title="ModPOS API" description="Kasa verisi" actions={<Badge tone="gray">Veri yok</Badge>} />
-        <CardContent>
-          <Notice tone="neutral" size="sm" title="ModPOS API verisi henüz alınmadı" text={modposMissingText(date, today)} />
-        </CardContent>
-      </Card>
-    );
-  }
+export function ModposSheetCard({ date, sheet, z, now }: { date: string; sheet: ModposSheetView; z: ModposZ | null; now: Date }) {
   const gap = z ? modposGapTitle(z) : null;
   const warnings = modposWarningTexts(sheet.foy);
   const multi = sheet.foy.kasalar.length > 1;
@@ -132,7 +123,7 @@ export function ModposSheetCard({ date, today, sheet, z, now }: { date: string; 
               ? "Bu gün ModPOS'ta kasa açılmamış, satış yok."
               : awaitingFinal(sheet, date, now)
                 ? "Veri alındığında ModPOS'ta kasa henüz açılmamıştı, satış yoktu; kesin veri ertesi sabah gelir."
-                : "Veri alındığında ModPOS'ta kasa henüz açılmamıştı; kesin veri henüz alınamadı (sabah işi yeniden dener)."}
+                : "Veri alındığında ModPOS'ta kasa henüz açılmamıştı; kesin veri alınamadı."}
           </p>
         )}
         {gap ? <Notice tone="warn" risk="para" size="sm" title={gap} text="ModPOS'ta ödemeleri kontrol edin; karşılaştırmadaki ödeme alanları bu yüzden farklı görünebilir." /> : null}

@@ -160,7 +160,7 @@ yanlış sonuç verdiği durumlarda devreye girer. Hesaplar `src/lib/calc/insigh
    kullanılır. Başabaş günlük ciro ve ay sonu tahmini Excel'deki gibi standart tutarla kalır (o ayda geçerli
    kalemler ve tutarlarla); Aylık harcamalar'da her ay girilen kategoriler (reklam, influencer) buna eklenir: sabit
    gider aylık girişe çevrilince başabaştan düşmesin (denetim E-13, `breakEvenOf`).
-2. **SU GİDERİ iki kez sayılmaz.** Excel su faturasını reçetelerdeki su + buz litre maliyetine dağıtır; Sabit
+2. **SU GİDERİ iki kez sayılmaz** (29 Kasım 2026'da kaldırıldı: su ve buz maliyetsiz, SU GİDERİ sabit gider; [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)). Excel su faturasını reçetelerdeki su + buz litre maliyetine dağıtır; Sabit
    Giderler'de su satırı yoktur. Panelde su faturası Gelir-gider'in Faturalar bölümündedir. Reçetelerde su maliyeti
    varken (su faturasından ya da Ayarlar'daki elle birim maliyetten) reçeteye göre net kârda sabit gider olarak
    tekrar düşülmez. Faturaya göre kârda (Gelir-gider) bir kez, gider olarak sayılır.
@@ -198,7 +198,7 @@ yanlış sonuç verdiği durumlarda devreye girer. Hesaplar `src/lib/calc/insigh
 11. **Ödenmemiş fatura toplamı kalan borçtur:** Paraşüt'ten kısmen ödenmiş gelen faturada kalan tutar, yoksa
     Ödenecek'in tamamı (Hatırlatıcılar ile aynı kural, `openBalance`). Kalan tutar çekirdek veride
     `Invoice.outstanding` olarak gelir; Genel bakış, Faturalar, Hatırlatıcılar ve Excel'e aktar aynı rakamı gösterir.
-12. **Su + buz birim maliyeti:** Excel sabit Eylül faturasını kullanır; panel SU GİDERİ girilmiş ve ürün satış
+12. **Su + buz birim maliyeti** (29 Kasım 2026'da kaldırıldı: su ve buz maliyetsiz, SU GİDERİ sabit gider; [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)): Excel sabit Eylül faturasını kullanır; panel SU GİDERİ girilmiş ve ürün satış
     listesi olan en son ayı kullanır (litre satışlardan bulunur; aynı ayın laffogato.net online siparişlerinin su ve
     buzu da litreye girer, denetim E-57). Fatura işletmenindir: tek şube seçiliyken de litre bütün şubelerin
     satışından (denetim 21 Kasım #4). Elle fiyatlanan buz litreye katılmaz. Fatura

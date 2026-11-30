@@ -1,12 +1,10 @@
 // Ayarlar · telefonda kapalı bölümlerin başlık altındaki tek satırlık özeti (saf; istemci ve testler kullanır).
 // Bölümü açmadan şu anki (kayıtlı) değerler okunur: "KDV %10 / hizmet %20 · POS %2,5 · Kartlı %85,6 · Hedef %30 · Fire %5".
 
-import type { WaterCost } from "@/lib/calc/engine";
 import type { Settings } from "@/lib/calc/types";
 import { num, tl } from "@/lib/format";
 
 import { MEASURE_FIELDS, PERSONNEL_FIELDS, RATE_FIELDS, shown, type FieldDef, type NumericKey } from "./fields";
-import { waterSource } from "./water-text";
 
 const field = (key: NumericKey): FieldDef => [...RATE_FIELDS, ...MEASURE_FIELDS, ...PERSONNEL_FIELDS].find((f) => f.key === key)!;
 /** Bölünmez boşluk: dar ekranda "püre 30" bir satırda, "ml" alt satırda kalmasın */
@@ -37,16 +35,6 @@ export function measuresSummary(s: Settings): string {
 /** Personel yemek kartı: "330 ₺ × 26 gün = 8.580 ₺ / kişi" */
 export function mealCardSummary(s: Settings): string {
   return `${tl(Number(s.mealCardDaily))} × ${num(Number(s.mealCardDays))} gün = ${tl(Number(s.mealCardDaily) * Number(s.mealCardDays))} / kişi`;
-}
-
-/**
- * Su + buz: litre maliyeti ve kaynağı ("Eylül 2026 su faturasından", "Ayarlar'dan elle"). Hesaplanamıyorsa (fatura
- * yok, satış listesi yok) "0,0000 ₺/L" gürültüsü yerine yalnızca neden yazılır.
- */
-export function waterSummary(water: WaterCost): string {
-  const source = waterSource(water, true);
-  if (water.reason === "no-bill" || water.reason === "no-usage") return source;
-  return `${tl(water.perLiter, 4)}/L · ${source}`;
 }
 
 /** Kategoriler: kaç kategori, kaç ürün */

@@ -206,7 +206,6 @@ export function RecipeEditor({
   history,
   deleteBlocker = null,
   siblings,
-  water,
   priceImpact = null,
   site = null,
   priceHistory = null,
@@ -239,8 +238,6 @@ export function RecipeEditor({
   /** Satışı, zayi kaydı, fiyat geçmişi ya da online satışı varsa silinemez (src/lib/product-delete.ts); kart pasif yapmayı önerir */
   deleteBlocker?: string | null;
   siblings: { id: number; size: string }[];
-  /** Su + buz litre maliyeti ve nereden geldiği (water.reason metni) */
-  water: { perLiter: number; costed: boolean; text: string; short: string };
   /** Son 30 günün hammadde zamları bu ürünün maliyetini artırdıysa (price-impact.ts) */
   priceImpact?: {
     costBefore: number;
@@ -847,18 +844,9 @@ export function RecipeEditor({
                                       </Badge>
                                     ) : null}
                                     {l.ing.priceSource === "water" ? (
-                                      water.costed ? (
-                                        <Badge tone="blue" title={water.text}>
-                                          Su faturası ({tl(water.perLiter, 2)}/L)
-                                        </Badge>
-                                      ) : (
-                                        <span className="inline-flex items-center gap-1">
-                                          <Badge tone="amber" dot>
-                                            {water.short}
-                                          </Badge>
-                                          <InfoTip text={`${water.text}.`} />
-                                        </span>
-                                      )
+                                      <Badge tone="blue" title="Su ve buz reçete maliyetine girmez">
+                                        Maliyetsiz
+                                      </Badge>
                                     ) : null}
                                     {l.isPackaging ? <Badge tone="gray">Ambalaj</Badge> : null}
                                     <span className="tabular" title="Birim maliyet (KDV hariç) ve alış KDV oranı">

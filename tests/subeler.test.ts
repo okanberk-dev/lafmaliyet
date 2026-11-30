@@ -23,6 +23,7 @@ import {
   branchScopeIds,
   branchScopeLabel,
   branchSourceError,
+  posSourceOptions,
   DEFAULT_BRANCH_ID,
   DEFAULT_BRANCHES,
   FIXED_BRANCH_IDS,
@@ -61,7 +62,8 @@ test("tohum: Tuzla, Marina ve laffogato.net; sabitler listede", () => {
   // Her tohum kaydı kendi kurallarını geçmeli
   for (const b of DEFAULT_BRANCHES) {
     assert.equal(branchIdError(b.id), null, b.id);
-    assert.equal(branchSourceError(b.kind, b.posSource), null, b.id);
+    // Tohumdaki Tuzla eski kayıt gibi ModPOS'ta (testlerin geçmiş verisi; docs/planlar/modpos-kaldirma.md › C4)
+    assert.equal(branchSourceError(b.kind, b.posSource, b.posSource), null, b.id);
   }
   assert.deepEqual([...FIXED_BRANCH_IDS], [DEFAULT_BRANCH_ID, ONLINE_BRANCH_ID]);
 });
@@ -86,8 +88,13 @@ test("kimlik önerisi: Türkçe harfler sadeleşir, boşluk tireye döner", () =
   assert.equal(branchIdError(suggestBranchId("34 Kadıköy")), null);
 });
 
-test("tür ↔ kasa kaynağı: online kanalın kasası olmaz, şube kasasız kalmaz", () => {
-  assert.equal(branchSourceError("fiziksel", "modpos"), null);
+test("tür ↔ kasa kaynağı: online kanalın kasası olmaz, şube kasasız kalmaz; ModPOS yeniden seçilemez", () => {
+  // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): yalnız kayıtlı değer kalır
+  assert.notEqual(branchSourceError("fiziksel", "modpos"), null);
+  assert.notEqual(branchSourceError("fiziksel", "modpos", "asilpos"), null);
+  assert.equal(branchSourceError("fiziksel", "modpos", "modpos"), null);
+  assert.deepEqual(posSourceOptions("asilpos"), ["asilpos", "yok"]);
+  assert.deepEqual(posSourceOptions("modpos"), ["modpos", "asilpos", "yok"]);
   assert.equal(branchSourceError("fiziksel", "asilpos"), null);
   assert.equal(branchSourceError("online", "yok"), null);
   assert.notEqual(branchSourceError("online", "modpos"), null);
