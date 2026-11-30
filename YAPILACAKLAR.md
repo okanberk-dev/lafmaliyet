@@ -11,7 +11,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
-- **Kasa menüsü P5: siteyle şube üyeliği** (30 Kasım; dal `p5-siteyle-sube-uyeligi`; site #311 S3 ve #314 S3b sonrası;
+- **Kasa menüsü P5: siteyle şube üyeliği** (30 Kasım; panel #243, dal `p5-siteyle-sube-uyeligi`; site #311 S3 ve #314 S3b sonrası;
   [docs/SITE-MENU.md › Kalemin şubeleri](docs/SITE-MENU.md), tasarım
   [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §8.1): okumada kalemin `branches`, `listed`,
   `onMenu` ve `writes.listed` / `writes.createBranches`; bağlı kalemin şube satırları sitenin `branches`'ını izler; ürün
