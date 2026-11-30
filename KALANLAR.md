@@ -207,7 +207,7 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   (Ürünler › Site menüsü › ModPOS adları) yeniden İngilizce yapıldı; canlı menüde doğrulandı. Panelde iki "Geri al"
   var: **15:34 (24 kalem) ve 00:04 (50 kalem); ikisine de BASILMAZ** (adları yeniden Türkçeye çevirir). Cookie Aşkı
   sahibin kararında, seçilmedi.
-- **Franchise başvuruları (sahibe soruldu):** aynı korumasız paket yeniden koşusu 22 Kas'tan beri göçlü her site
+- **Franchise başvuruları (KAPANDI: sahip 17:05 "22 Kas sonrası başvuru e-postası gelmedi"; kayıp yok):** aynı korumasız paket yeniden koşusu 22 Kas'tan beri göçlü her site
   yayınında `franchise_applications` tablosunu düşürüp boş kurmuş olabilir; laffogato.net/admin/franchise şu an "Henüz
   başvuru yok". Her başvuru ekibe e-posta da gönderir; sahip 22 Kas sonrası başvuru e-postası aldıysa kayıtlar Neon
   geçmişinden (30 Kas 14:53 öncesine dal) kurtarılabilir. #312 ile bir daha olmaz.
@@ -347,6 +347,7 @@ Bu plan aşağıdaki çizelgenin üstündedir. Aynı anda en çok iki yazan gör
    - **MP4** Marina'nın ModPOS geçmişi var mı.
    - **EF1** e-Fatura.
    - **KT2** Beko'ya otomatik Z gönderilebilir mi.
+   - **UZ1** (sahip 17:05: "hayır gelmedi"): lafpos.laffogato.net › Raporlar'da Tuzla'nın Temmuz–Kasım gün gün cirosu görünmüyor; Menü'de "Düzenle" düğmesi yok. Neden bulunur (kasanın içe aktardığı ModPOS günleri Uzaktan'a gidiyor mu, Raporlar bunları okuyor mu, Düzenle hangi ayar ya da yetkiye bağlı); düzeltme kasa hattında ayrı PR (MP3-kasa #230 ile çakışmasın).
 
 **Tur 2:**
 1. SITE-OPT1 birleşince **P5** (panel) başlar.
@@ -377,9 +378,7 @@ Bu plan aşağıdaki çizelgenin üstündedir. Aynı anda en çok iki yazan gör
 
 **Sahipte:**
 - GitHub depolarını gizli yapmak (ACİL).
-- Franchise başvuru e-postası sorusu.
-- Tuzla %20 KDV kısmı.
-- Uzaktan › Raporlar ve "Düzenle" kontrolü.
+- Tuzla %20 KDV kısmı: TANIMLI DEĞİL (sahip 17:05). Beko yetkili servisine %20 kısmı tanımlatılmalı; tanımlanınca AsilPOS kendiliğinden eşler (server/okc/kisim.ts koruması değişmez).
 - Kasa bilgisayarı modu.
 - Garson çağırma anahtarı.
 
