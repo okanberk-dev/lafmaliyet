@@ -18,7 +18,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `integration_state` › `pos_menu_rapor:<şube>`'de. Şube ayarları › AsilPOS › "Menünün kaynağı": panelin istediği ve
   kasanın uyguladığı kip, kasanın son raporu (sayılar, engelleyen satırlar, genel engeller, anı), "Karma'ya al", "Panel'e
   al", "Siteye geri al". "Panel'e al" yalnız şube `karma`da ve rapor engelsiz, 24 saatten taze iken; eylem de menü kilidinin
-  altında aynı kuralla reddeder. Geri alma "Karma'ya al". Göç yok; **hiçbir şubenin kipi kendiliğinden değişmez**.
+  altında aynı kuralla reddeder. Geri alma "Karma'ya al". Göç yok; **hiçbir şubenin kipi kendiliğinden değişmez**. İkiz engeli
+  ("Sitede aç ve bağla", "Müşteri menüsünde de göster") şube `panel`'e alınınca kalkmaz; kasa `panel`'e geçtiğini bildirene dek
+  sürer (kasa "Panele geç"e dek `karma`da, siteyi tam eşitler).
 - **Tuzla'nın Beko yazarkasası (`tokenkablo`) gün sonunda tanınır** (30 Kasım; panel #245, dal `tk1-beko-tokenkablo`, TK1; keşif KT2):
   panel `okc.provider` olarak yalnız `pavo` ve `tokenx` kabul ediyordu, Tuzla'nın gövdesindeki `tokenkablo` yüzünden
   yazarkasa alanının tamamı sessizce düşüyordu (rakamlar, Z no, Z fotoğrafı isteği). Şema artık `tokenkablo`'yu kabul eder,

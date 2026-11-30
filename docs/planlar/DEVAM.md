@@ -15,7 +15,8 @@ Uç `POST /api/panel/pos/menu/rapor` (kasa K4'ün "Panele geçişi dene" özeti;
 raporu `pos_menu_rapor:<şube>`), Şube ayarları › AsilPOS › "Menünün kaynağı" kartı (istenen ve uygulanan kip, rapor,
 "Karma'ya al" / "Panel'e al" / "Siteye geri al"). "Panel'e al" şartı `panelKipiEngeli` (`src/lib/menu/gecis-raporu.ts`):
 kip `karma`, rapor var, 24 saatten taze, engelsiz; eylem menü kilidinin altında yeniden denetler. Göç yok; kip kendiliğinden
-değişmez. **GEÇİŞ Marina'dan önce kalanlar** (bu PR'ın dışında): K4, K8 ve K3 Marina kasasında kurulu; sitenin şube
+değişmez. Tasarım §4.2 madde 4'ün ikiz engeli kasa `panel`'i bildirene dek sürer
+(`sale-items.ts` › `KASA_SITEYI_DE_ESITLER`). **GEÇİŞ Marina'dan önce kalanlar** (bu PR'ın dışında): K4, K8 ve K3 Marina kasasında kurulu; sitenin şube
 fiyatı aynasının her çekmede yazılması (yoksa kasanın raporu fiyat farkını engel sayar); sitenin kopyasını yazan
 yolların işareti oynatması; sitesiz şubenin `panel` geçişi (tasarım §10).
 

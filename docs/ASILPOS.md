@@ -2219,7 +2219,10 @@ kısa ad, renk, gizli), kişi adları.
 - **`karma`'da kasaya ne gider:** şubenin menüsüne üye her kalem menü ucunun yanıtında (yanıtın biçimi aynı); kasa
   (K2) yalnız `siteMenuId`'si boş kalemleri uygular. Bağsız kalemin şubesi ürün kartından ya da Yeni ürün'den seçilir
   ([SUBE.md](SUBE.md) › Hangi şubede satılacak). `karma` şubesinin menüsündeki bağsız ürün siteye bağlanmaz (kasada
-  ikizi açılırdı; bağlama çekirdeği `karmaMemberBranches` ile reddeder, tasarım §4.2 madde 4).
+  ikizi açılırdı; bağlama çekirdeği `karmaMemberBranches` ile reddeder, tasarım §4.2 madde 4). Şube `panel`'e alınsa da
+  engel, kasa `panel`'e geçtiğini bildirene dek sürer (menü ucunun sorgusundaki `kip`, `pos_menu_kasa:<şube>`): kasa
+  "Panele geç"e basılana dek `karma`da kalır ve siteyi tam eşitler (`src/server/menu/sale-items.ts` ›
+  `KASA_SITEYI_DE_ESITLER`).
 - Kasa kipi iki yerden öğrenir: bağlantı sorusunun yanıtındaki `menu.kaynak` (10 dakikada bir) ve bu ucun `kaynak` alanı.
   Alanın ya da ucun olmaması kipi değiştirmez.
 - **Kasanın raporu:** sorgudaki `uygulanan` (son uyguladığı işaret) ve `kip` katı desenle okunur ve yanıttan sonra
@@ -2320,6 +2323,9 @@ aldığı an, panelin saati); sonraki rapor üzerine yazar. Göç yok. Bozuk sat
   yönetim paneli (geçiş dönemi) → Asil yönetim paneli (kasanın raporu engelsiz: 131 eşleşen, 2 açılacak; <an>)".
 - **Geri alma:** "Karma'ya al" (rapor şartı yok). Kasa `panel`'den `karma`'ya gün kapanınca döner (ters etiketleme,
   adlı yedekle); acil durumda kasada "Menüyü yeniden siteden al" hemen döner. "Siteye geri al" kasayı hemen `site`'ye alır.
+- **"Panel'e al" ikiz engelini kaldırmaz:** şubenin menüsündeki bağsız ürün ("Sitede aç ve bağla", "Müşteri menüsünde de
+  göster") kasa `panel`'e geçtiğini menü ucunda bildirene dek siteye bağlanmaz (tasarım §4.2 madde 4). Kasa "Panele geç"
+  bekleniyorken `karma`dadır ve siteyi tam eşitler; o arada açılan site kalemi kasada ikiz ürün olurdu.
 - Bilinen sınır: siteye bağlı kalemin şube fiyatı aynası (yukarıda "Bilinen eksik") sitenin çekmelerinde yenilenmez; panelin
   listesindeki fiyat kasadakinden farklıysa kasanın raporu bunu **alan farkı (fiyat)** olarak engelleyen satır yapar, şube
   `panel`'e alınamaz.
@@ -2331,7 +2337,7 @@ aldığı an, panelin saati); sonraki rapor üzerine yazar. Göç yok. Bozuk sat
 (eylem), `src/app/panel/subeler/[id]/menu-kaynagi-card.tsx` (kart). Testler: `tests/menu-gecis-raporu.test.ts` (saf ve
 kaynaktan) ve `tests/menu-gecis-raporu-db.test.ts` (gerçek Postgres'te uçla ve eylemle: imzasız ve yanlış imza 401, başka
 şubenin anahtarı 409, bozuk gövde 400, 413, 429, saklama; raporsuz, engelli, eski raporda ve `karma` değilken "Panel'e al"
-reddedilir, engelsiz ve taze raporda kabul; geri alma; kartın verisi).
+reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'i bildirene dek sürer; kartın verisi).
 
 ## Güvenlik ve KVKK
 

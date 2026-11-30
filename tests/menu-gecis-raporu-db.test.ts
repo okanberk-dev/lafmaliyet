@@ -8,6 +8,8 @@
 //   işaret aynı); engelsiz ve taze raporda kabul edilir (İşlem geçmişi, işaret, menü ucunun `kaynak`ı); geri alma `karma`;
 //   yalnız yönetici;
 // - kartın verisi: panelin istediği ve kasanın bildirdiği kip, rapor ve panelin şartı.
+// - ikiz engeli (tasarım §4.2 madde 4): panel `panel` istese de kasa `panel`'i bildirene dek şubenin menüsündeki bağsız
+//   kalem siteye bağlanmaz (K4: kasa "Panele geç"e dek `karma`da kalır, site eşitlemesi tam çalışır); bildirince serbest.
 //
 // MENU_GECIS_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_menu_gecis_<pid>) açar,
 // sonunda siler.
@@ -285,6 +287,53 @@ describe("kasanın geçiş raporu ve panel kipi: veritabanında", { skip: !SERVE
     assert.equal((await askMenu(KEY_M)).body.kaynak, "karma");
     // Siteye geri al
     assert.deepEqual(await kip.setMenuKaynagi({ branchId: "marina", kaynak: "site" }), { ok: true, data: { changed: true, kaynak: "site" } });
+  });
+
+  test("ikiz engeli: panel `panel` istese de kasa `panel`'i bildirene dek bağsız kalem siteye bağlanmaz; bildirince serbest", async () => {
+    const { karmaMemberBranches, karmaSiteBlock } = await import("../src/server/menu/sale-items");
+    const [cat] = await db.insert(s.categories).values({ name: "İkiz Engeli Kategorisi" }).returning({ id: s.categories.id });
+    const [item] = await db.insert(s.saleItems).values({ name: "İkiz Kurabiye", categoryId: cat.id, origin: "panel" }).returning({ id: s.saleItems.id });
+    const [p] = await db.insert(s.products).values({ categoryId: cat.id, name: "İkiz Kurabiye", size: "Tek", price: 90, saleItemId: item.id }).returning({ id: s.products.id });
+    await db.insert(s.saleItemBranches).values({ saleItemId: item.id, branchId: "marina", onMenu: true });
+    const setKip = (k: "site" | "karma" | "panel") => db.transaction((tx) => menu.writeMenuKaynagi(tx, "marina", k, "test"));
+    /** Bağlama çekirdeğinin ve "Sitede aç ve bağla" / "Müşteri menüsünde de göster" denetiminin gördüğü engel */
+    const engel = async () => ({
+      uye: [...(await karmaMemberBranches(db, [p.id])).values()].flat(),
+      bagla: await karmaSiteBlock(db, { productIds: [p.id] }),
+      yeni: await karmaSiteBlock(db, { name: "İkiz Kurabiye" }),
+    });
+    const engelli = { uye: ["Marina"], bagla: ["Marina"], yeni: ["Marina"] };
+    const serbest = { uye: [], bagla: [], yeni: [] };
+    /** Kasanın menü sorusu: uyguladığı işaret ve kip (panel `pos_menu_kasa:<şube>`'ye yazar) */
+    const kasaBildirir = async (key: string, k: "karma" | "panel") => {
+      const isaret = String((await askMenu(key)).body.isaret);
+      assert.equal((await askMenu(key, { uygulanan: isaret, kip: k })).status, 200);
+    };
+    assert.deepEqual(await engel(), serbest, "kip site: engel yok");
+    await setKip("karma");
+    assert.deepEqual(await engel(), engelli, "karma");
+    // Panel'e alındı, kasa henüz hiç bildirmedi: engel sürer
+    await setKip("panel");
+    assert.deepEqual(await engel(), engelli, "panel istendi, kasanın bildirimi yok");
+    // Kasa hâlâ karma'da ("Panele geç" bekleniyor): engel sürer
+    await kasaBildirir(KEY_M, "karma");
+    assert.equal((await state("pos_menu_kasa:marina"))!.kip, "karma");
+    assert.deepEqual(await engel(), engelli, "kasa karma'da");
+    // Başka şubenin kasasının panel bildirimi Marina'yı serbest bırakmaz
+    await db.transaction((tx) => menu.writeMenuKaynagi(tx, "tuzla", "panel", "test"));
+    await kasaBildirir(KEY_T, "panel");
+    assert.deepEqual(await engel(), engelli, "Tuzla'nın bildirimi Marina'nın değil");
+    // Kasa panel'e geçtiğini bildirdi: serbest (site eşitlemesi kasada daraldı, ürün açmaz)
+    await kasaBildirir(KEY_M, "panel");
+    assert.deepEqual(await engel(), serbest, "kasa panel'de");
+    // Panel karma'ya geri alındı (kasa gün kapanınca döner): kasanın eski panel bildirimine bakılmaz, engel geri gelir
+    await setKip("karma");
+    assert.deepEqual(await engel(), engelli, "panel karma'ya döndü");
+    // Kasa menüsünden çıkarılmış kalem engellemez
+    await setKip("panel");
+    await kasaBildirir(KEY_M, "karma");
+    await db.update(s.saleItemBranches).set({ onMenu: false }).where(eq(s.saleItemBranches.saleItemId, item.id));
+    assert.deepEqual(await engel(), serbest, "şubenin menüsünde değil");
   });
 
   test("kartın verisi: panelin istediği ve kasanın bildirdiği kip, rapor ve panelin şartı", async () => {
