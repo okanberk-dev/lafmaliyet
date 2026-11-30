@@ -11,7 +11,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
-- **Kasa menüsü P6: geçiş ekranı ve kasanın geçiş raporu** (30 Kasım; panel #PR, dal `p6-gecis-ekrani`; kasa K4 sözleşmesi;
+- **Kasa menüsü P6: geçiş ekranı ve kasanın geçiş raporu** (30 Kasım; panel #246, dal `p6-gecis-ekrani`; kasa K4 sözleşmesi;
   [docs/ASILPOS.md › Kasanın geçiş raporu](docs/ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026), tasarım
   [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §5.3): imzalı `POST /api/panel/pos/menu/rapor`
   (şubenin kasa anahtarı; başka şube 409, bozuk gövde 400, 64 KB, dakikada 12); şubenin son raporu

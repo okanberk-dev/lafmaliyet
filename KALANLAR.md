@@ -474,7 +474,7 @@ sırasından çıktı, bu oturum onlara dokunmaz.
 12. **K3 Kasa tetik A ve B** (kasa + `api/`); K2 notu (a): kasa AGENTS.md kural 6'yı "bugün yalnız bağlantı sorusu"
     diye daralt (karma'dan önce kapanmalı). Bağımlılık: K2, S1 (bitti). Durum: SIRADA.
 13. **P6 Panel geçiş ekranı** (panel): Şube ayarları › Menünün kaynağı ve rapor ucu. Bağımlılık: K4, S2 (bitti), S3,
-    P5. Durum: **PR AÇIK** (#PR, dal `p6-gecis-ekrani`): imzalı `POST /api/panel/pos/menu/rapor` (kasa K4'ün özeti; şubenin
+    P5. Durum: **PR AÇIK** (#246, dal `p6-gecis-ekrani`): imzalı `POST /api/panel/pos/menu/rapor` (kasa K4'ün özeti; şubenin
     son raporu `pos_menu_rapor:<şube>`), kartta istenen ve uygulanan kip, rapor, "Karma'ya al" / "Panel'e al" / "Siteye
     geri al"; "Panel'e al" yalnız `karma`da, rapor engelsiz ve 24 saatten tazeyken (eylem de reddeder). Göç yok; kip
     kendiliğinden değişmez. Kasa K4 birleşmeden uç yalnız bekler (kasa 404'ü yutuyordu, artık 200).
