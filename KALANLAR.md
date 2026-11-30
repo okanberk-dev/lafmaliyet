@@ -355,7 +355,7 @@ yedek, yeniden etiketleme, geri dönüş; kendiliğinden geçiş yok).
 
 **Sıra (hat boşaldıkça):**
 1. Panel: **TK1** (Beko `tokenkablo` yazarkasa alanı: panel artık tanıyor, uyarı satırı ve Beko metinleri; dal
-   `tk1-beko-tokenkablo`, PR açık, birleşince Bitenler'e; **geçmiş Tuzla günlerinin yazarkasa alanı için kasadan yeniden
+   `tk1-beko-tokenkablo`, panel #245 açık, birleşince Bitenler'e; **geçmiş Tuzla günlerinin yazarkasa alanı için kasadan yeniden
    gönderim gerekir**, aşağıda Sahipte) →
    **P6** (geçiş ekranı; K4 ve P5'ten sonra) → **P4** → **ÜE1** (14 eşleşmeyen ModPOS ürünü, veri) → **L10** (2027
    bordrosu; en geç 10 Aralık başlar).
