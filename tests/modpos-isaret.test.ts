@@ -194,22 +194,24 @@ test("uç: her istekte tek günlük satırı (200, 400, 401, 409, 503, 500); sı
   const dus = await ask("?sube=tuzla", { load: async () => Promise.reject(new Error("okunamadı")) });
   assert.ok("thrown" in dus.r, "okuma hatası fırlar");
   assert.deepEqual(dus.lines, ["[asilpos modpos] anahtar=tuzla sube=tuzla durum=500 gun=0 kaynak=kasa_raporu:0,foy:0,ice_aktarim:0 gecis=- urun=0"]);
-  // Kasanın anahtarları okunamazsa (route: posRequestCaller) serveModposDays çağrılmaz; satır modposCaller'da
-  const { modposCaller } = await import("../src/server/asilpos/modpos-gunler");
-  const callerLines: string[] = [];
+  // Kasanın anahtarları okunamazsa (route: posRequestCaller düşer) serveModposDays çağrılmaz; satırı route'un catch'i
+  // modposHataGunlugu ile yazar. serveModposDays'in yazdığı 500 (okuma düştü) yinelenmez
+  const { modposHataGunlugu } = await import("../src/server/asilpos/modpos-gunler");
+  const hataLines: string[] = [];
   const savedInfo = console.info;
-  console.info = (...a: unknown[]) => void callerLines.push(a.map(String).join(" "));
+  console.info = (...a: unknown[]) => void hataLines.push(a.map(String).join(" "));
   try {
-    await assert.rejects(modposCaller(new URL(`${ENDPOINT}?sube=tuzla`), async () => Promise.reject(new Error("anahtarlar okunamadı"))), /anahtarlar okunamadı/);
-    await assert.rejects(modposCaller(new URL(`${ENDPOINT}?sube=Tuzla%20x`), async () => Promise.reject(new Error("x"))));
-    assert.deepEqual(await modposCaller(new URL(`${ENDPOINT}?sube=tuzla`), async () => ({ secret: SECRET, branchId: "tuzla" })), { secret: SECRET, branchId: "tuzla" });
+    modposHataGunlugu(new URL(`${ENDPOINT}?sube=tuzla`), new Error("anahtarlar okunamadı"));
+    modposHataGunlugu(new URL(`${ENDPOINT}?sube=Tuzla%20x`), "x");
+    assert.ok("thrown" in dus.r);
+    if ("thrown" in dus.r) modposHataGunlugu(new URL(`${ENDPOINT}?sube=tuzla`), dus.r.thrown);
   } finally {
     console.info = savedInfo;
   }
-  assert.deepEqual(callerLines, [
+  assert.deepEqual(hataLines, [
     "[asilpos modpos] anahtar=- sube=tuzla durum=500 gun=0 kaynak=kasa_raporu:0,foy:0,ice_aktarim:0 gecis=- urun=0",
     "[asilpos modpos] anahtar=- sube=- durum=500 gun=0 kaynak=kasa_raporu:0,foy:0,ice_aktarim:0 gecis=- urun=0",
-  ], "düşen okuma tek satır, başarılı okuma satır yazmaz");
+  ], "anahtar okuması düşen istek tek satır; serveModposDays'in yazdığı 500 yinelenmez");
   // Hiçbir satırda anahtar ya da imza yok
   for (const r of [ok, isaretsiz, dus]) for (const l of r.lines) assert.ok(!l.includes(SECRET) && !l.includes("signature"), l);
 });
@@ -218,8 +220,8 @@ test("uçlar: kasanın son çekimi 200'den sonra (after); bağlantı yanıtına 
   const route = read("src/app/api/panel/pos/modpos-gunler/route.ts");
   assert.match(route, /if \(kasa\) after\(\(\) => noteModposKasa\(getDb\(\), kasa\.sube, kasa\)\);/);
   assert.doesNotMatch(route, /await noteModposKasa/, "yazım yanıtı bekletmez");
-  // Anahtar okuma düşerse de günlük satırı (durum=500)
-  assert.match(route, /\.\.\.\(await modposCaller\(url, \(\) => posRequestCaller\(request\)\)\),/);
+  // Anahtar okuma düşerse de günlük satırı (durum=500): route'un catch'i
+  assert.match(route, /\} catch \(e\) \{\s*(?:\/\/[^\n]*\n\s*)?modposHataGunlugu\(url, e\);/);
   // Yanıtın gövdesi ucun gövdesi (işaret gövdeye girmez)
   assert.match(route, /return Response\.json\(r\.body, \{ status: r\.status, headers: NO_STORE \}\);/);
   const serve = read("src/server/asilpos/modpos-gunler.ts");

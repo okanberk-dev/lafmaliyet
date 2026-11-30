@@ -95,18 +95,17 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
   return { switchDay, days, urunler: modposProducts({ lines, coverage: listCoverage, window, days }) };
 }
 
+/** serveModposDays'in günlüğe `durum=500` satırını yazdığı hatalar (route'un catch'i aynı satırı yinelemesin) */
+const gunlugeYazilan = new WeakSet<object>();
+
 /**
- * Kasanın şubesini ve anahtarını okur (route: posRequestCaller); okuma düşerse (anahtarlar veritabanından okunamadı)
- * günlüğe `durum=500` satırı yazılıp hata çağırana gider (uç 500 döner). serveModposDays hiç çağrılmadığından satır
- * yalnız burada düşer: her istek yine tek satır
+ * Ucun 500'ünün günlük satırı (route'un catch'i): serveModposDays yazmadıysa (kasa anahtarları okunamadı:
+ * posRequestCaller düştü, serveModposDays hiç çağrılmadı) `anahtar=- durum=500`; yazdıysa hiçbir şey. Her istek yine
+ * tek satır
  */
-export async function modposCaller<T>(url: URL, read: () => Promise<T>): Promise<T> {
-  try {
-    return await read();
-  } catch (e) {
-    console.info(modposGunlukSatiri({ anahtar: null, sube: modposSube(url), durum: 500 }));
-    throw e;
-  }
+export function modposHataGunlugu(url: URL, e: unknown): void {
+  if (e !== null && typeof e === "object" && gunlugeYazilan.has(e)) return;
+  console.info(modposGunlukSatiri({ anahtar: null, sube: modposSube(url), durum: 500 }));
 }
 
 /**
@@ -156,6 +155,7 @@ export async function serveModposDays(
     data = await load(check.sube);
   } catch (e) {
     log(500);
+    if (e !== null && typeof e === "object") gunlugeYazilan.add(e);
     throw e;
   }
   log(200, data);

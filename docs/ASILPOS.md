@@ -820,7 +820,7 @@ değişmedi.
 
 **Günlük.** ModPOS dönemi ucu her istekte (200, 400, 401, 409, 503; okuma düşerse 500) tek satır yazar
 (`src/server/asilpos/modpos-gunler.ts` `serveModposDays`, biçim `modposGunlukSatiri`; kasa anahtarları okunamazsa
-`modposCaller` `anahtar=- durum=500` yazar):
+route'un catch'i `modposHataGunlugu` ile `anahtar=- durum=500` yazar, satır yinelenmez):
 
 ```
 [asilpos modpos] anahtar=<anahtarın şubesi|-> sube=<sorgudaki şube|-> durum=<status> gun=<n> kaynak=kasa_raporu:<n>,foy:<n>,ice_aktarim:<n> gecis=<geçiş günü|-> urun=<ürün satırı>

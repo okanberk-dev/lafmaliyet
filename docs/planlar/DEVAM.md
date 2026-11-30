@@ -500,7 +500,7 @@ girdikten sonra).
   Göç yok. **Kararlar:** işaretin rapor girdisi güncellenme anına ek olarak ucun okuduğu sütunların özetini de taşır
   (rapor yazımlarının hepsi `updated_at`'i yazmıyor); dönemin Satışlar satırları, bağlı ürünlerin adı ve boyu ve
   şubenin kendi kapsamının yalnız dönem ayları da girer (ürün bloğu onlardan; öteki şubenin yüklemesi işareti oynatmaz).
-  Anahtar okuma düşerse de günlükte `durum=500` satırı (`modposCaller`). **Kalan:** kasa tarafı (işareti okuyup çekmek) ayrı PR'da; birleşince kart "en geç 10 dakika" der.
+  Anahtar okuma düşerse de günlükte `durum=500` satırı (route'un catch'i, `modposHataGunlugu`). **Kalan:** kasa tarafı (işareti okuyup çekmek) ayrı PR'da; birleşince kart "en geç 10 dakika" der.
 
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 

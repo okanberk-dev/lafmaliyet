@@ -2,7 +2,7 @@ import { after, connection, type NextRequest } from "next/server";
 
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { posRequestCaller } from "@/server/asilpos/ingest";
-import { modposCaller, serveModposDays } from "@/server/asilpos/modpos-gunler";
+import { modposHataGunlugu, serveModposDays } from "@/server/asilpos/modpos-gunler";
 import { noteModposKasa } from "@/server/asilpos/modpos-isaret";
 import { getDb } from "@/server/db";
 
@@ -22,9 +22,8 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   try {
     const r = await serveModposDays({
-      // Kasanın şubesi ve anahtarı (resolvePosCaller): imza önbellekteki anahtarla tutarsa anahtarlar yeniden okunur.
-      // Okuma düşerse günlük satırı (durum=500) burada yazılır
-      ...(await modposCaller(url, () => posRequestCaller(request))),
+      // Kasanın şubesi ve anahtarı (resolvePosCaller): imza önbellekteki anahtarla tutarsa anahtarlar yeniden okunur
+      ...(await posRequestCaller(request)),
       url,
       timestamp: request.headers.get(TIMESTAMP_HEADER),
       signature: request.headers.get(SIGNATURE_HEADER),
@@ -33,6 +32,8 @@ export async function GET(request: NextRequest) {
     if (kasa) after(() => noteModposKasa(getDb(), kasa.sube, kasa));
     return Response.json(r.body, { status: r.status, headers: NO_STORE });
   } catch (e) {
+    // Anahtarlar okunamadıysa serveModposDays hiç çağrılmadı: günlük satırı (durum=500) burada; yazdıysa yinelenmez
+    modposHataGunlugu(url, e);
     console.error("[asilpos] ModPOS dönemi okunamadı:", e);
     return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
