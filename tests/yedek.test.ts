@@ -150,6 +150,7 @@ const SECRET_NAME = /password|secret|token|hash|totp|recovery|vapid|key|p256dh|^
 /** Adı benziyor ama gizli değil: neden. Yeni bir şey buraya ancak gizli olmadığı gerçekten bilinince eklenir */
 const NOT_SECRET: Record<string, string> = {
   "settings.key": "ayarın adı",
+  "setting_versions.key": "ay bazlı sürümü tutulan ayarın adı",
   "integration_state.key": "durum anahtarının adı (gizli değerli anahtarlar EXCLUDED_STATE_KEYS'te)",
   "suppliers.key": "tedarikçi adının eşleşme anahtarı",
   "notification_log.key": "aynı bildirimin iki kez gitmemesi için anahtar",

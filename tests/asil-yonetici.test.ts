@@ -163,7 +163,7 @@ test("korunan eylemler requireAnaAdmin(iş) ile; updateBranch yalnız açık / k
   assert.match(update, /if \(mevcut\.active !== yeni\.active\) await requireAnaAdmin\("subeKapatma"\);/);
   assert.match(update, /if \(mevcut\.posSource !== yeni\.posSource \|\| mevcut\.kind !== yeni\.kind\) await requireAnaAdmin\("kasaProgrami"\);/);
   // Kapanan şubenin bekleyen kodları aynı işlemde iptal
-  assert.match(update, /return closing \? revokePendingInstalls\(tx, d\.id\) : 0;/);
+  assert.match(update, /return \{ iptal: closing \? await revokePendingInstalls\(tx, d\.id\) : 0, posChange: rate \};/);
   // Kapı tek tanımdan: dal.ts. Yalnız Yönetim konsolunun oturumu (getYonetimUser) geçer (K-C); panel oturumu hiçbir zaman:
   // asıl yönetici KONSOLDA_YAPILIR, öteki yönetici yalnizAsilYonetici alır (önce yönetici kapısı: başka rol ana ekranına)
   const dal = read("src/server/auth/dal.ts");
