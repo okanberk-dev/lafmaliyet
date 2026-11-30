@@ -1,6 +1,6 @@
 // Yöneticinin Kasa ekranındaki ModPOS kasa föyü (docs/MODPOS-API.md › Nerede görünür): gün görünümünün üç bölümü
 // (ModPOS: föyün ayrıntısı; ladmin: panelde yazılan raporun ayrıntısı; Karşılaştırma: alan alan tablo, farklı
-// yazılanların uyarısı), föy yoksa ne zaman geleceği, günden güne listesinin "ModPOS API'den farklı" rozeti ve raporsuz
+// yazılanların uyarısı), föy yoksa yalnız ladmin bölümü, günden güne listesinin "ModPOS API'den farklı" rozeti ve raporsuz
 // günün cirosu. Kaynak bekçileri: föy yalnız yönetici dalında okunur, personelin dalı ve personele giden yollar
 // (WhatsApp, extras) föyü bilmez, ladmin bölümü föyü bilmez, okuyucu sunucuya özeldir ve ModPOS'a istek göndermez. Saf
 // yardımcılar kitapçığın örnek föyüyle (tests/fixtures/modpos/belge-ornegi.xml), bölümler de sunucuda çizilerek sınanır.
@@ -558,9 +558,15 @@ const NO_LADMIN = { outs: [], photos: 0, revisions: [], prev: null, next: null }
 type SectionProps = Parameters<typeof ModposSections>[0];
 const render = (props: Omit<SectionProps, "ladmin"> & { ladmin?: SectionProps["ladmin"] }) => plain(renderToStaticMarkup(createElement(ModposSections, { ladmin: NO_LADMIN, ...props })));
 
-test("bölümler: föy yoksa hiçbir şey; varsa sırayla ModPOS, ladmin, Karşılaştırma; kişi adları, ham föy, tanınmayan alanlar, zayi / ikram", () => {
-  // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föyü olmayan gün için bölüm çizilmez
-  assert.equal(render({ date: "2026-11-01", sheet: null, z: null, report: null, now: NOW }), "");
+test("bölümler: föy yoksa yalnız ladmin; varsa sırayla ModPOS, ladmin, Karşılaştırma; kişi adları, ham föy, tanınmayan alanlar, zayi / ikram", () => {
+  // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föyü olmayan günde "henüz alınmadı" kartı ve
+  // karşılaştırma yok, yöneticinin rapor kartı (ladmin) yine görünür
+  const none = render({ date: "2026-11-01", sheet: null, z: null, report: null, now: NOW });
+  assert.match(none, /aria-label="ladmin kasa raporu"/);
+  assert.match(none, /Bu gün için ladmin&#x27;de kasa raporu girilmedi\./);
+  assert.doesNotMatch(none, /aria-label="ModPOS API"|henüz alınmadı|Her sabah|Karşılaştırma|ModPOS API verisi gelince/);
+  const noneReport = render({ date: "2026-11-01", sheet: null, z: null, report: saved(), now: NOW });
+  assert.ok(noneReport.includes("Panelde yazılan kasa raporu KR-20261101"), noneReport.slice(0, 400));
   assert.match(render({ date: "2026-11-01", sheet: sheetOf(sample()), z: zOf(sample()), report: null, now: NOW }), /aria-label="ModPOS API"/);
 
   const foy = sample();
@@ -642,7 +648,7 @@ test("bölümler: föy yoksa hiçbir şey; varsa sırayla ModPOS, ladmin, Karş�
   const waste = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: saved(), ladmin: { ...NO_LADMIN, waste: { ikram: "2 latte (doğum günü)", zayi: null } }, now: NOW });
   assert.ok(waste.includes("Zayi / ikram (panelde girilen)"));
   assert.ok(waste.includes("2 latte (doğum günü)"));
-  assert.ok(render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: null, ladmin: { ...NO_LADMIN, waste: { ikram: null, zayi: null } }, now: NOW }).includes("Bu gün zayi ya da ikram girilmedi."));
+  assert.ok(render({ date: "2026-11-01", sheet: null, z: null, report: null, ladmin: { ...NO_LADMIN, waste: { ikram: null, zayi: null } }, now: NOW }).includes("Bu gün zayi ya da ikram girilmedi."));
   // Para uyarıları katlanmaz (risk="para")
   assert.match(modpos, /data-notice="warn" data-risk="para"/);
 });

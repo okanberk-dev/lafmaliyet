@@ -712,6 +712,9 @@ test("geçiş günü: kaynağı değişen günlerin ayları (onay penceresi), bu
   // 21 Kasım kararı: geçiş günü yalnız Marina'nın kasasınındır, Tuzla ModPOS'ta kalır
   assert.match(ASILPOS_SWITCH_EFFECTS[11], /yalnız Marina'nın kasası içindir/);
   assert.match(ASILPOS_SWITCH_EFFECTS[11], /Tuzla'nın kasası ModPOS'ta kalır/);
+  // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föy çekilmez, saklanan eski föyler okunur
+  assert.match(ASILPOS_SWITCH_EFFECTS[11], /ModPOS föyü artık çekilmez \(canlı bağlantı kaldırıldı\), saklanan eski föyler Kasa'da okunur/);
+  assert.doesNotMatch(ASILPOS_SWITCH_EFFECTS[11], /çekilmeye/);
 });
 
 test("anahtar: sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı ASILPOS_SYNC_SECRET bağlantıyı açmaz; nedeni söylenir", () => {

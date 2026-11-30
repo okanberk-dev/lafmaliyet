@@ -132,7 +132,7 @@ export function daysUntilText(day: string, today: string): string | null {
 export function switchEffects(o: { branchName: string; modposNames: readonly string[]; stockEstimate: boolean }): string[] {
   const own = genitive(o.branchName);
   const others = o.modposNames.length
-    ? `${o.modposNames.map(genitive).join(" ve ")} kasası ModPOS'ta kalır; ModPOS föyü çekilmeye ve Kasa raporuyla karşılaştırılmaya devam eder, Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon & hakediş o kasaların raporlarını kasa raporu kuralıyla ekler.`
+    ? `${o.modposNames.map(genitive).join(" ve ")} kasası ModPOS'ta kalır; ModPOS föyü artık çekilmez (canlı bağlantı kaldırıldı), saklanan eski föyler Kasa'da okunur ve o günün raporuyla karşılaştırılır; Kasa raporu, geç rapor, ürün satış listesi, ürün ikramı ve kasadaki fiyatlar orada bugünkü gibidir; Komisyon & hakediş o kasaların raporlarını kasa raporu kuralıyla ekler.`
     : "Başka şubenin kasası bundan etkilenmez: her AsilPOS kasasının kendi geçiş günü vardır.";
   return [
     ...ASILPOS_SWITCH_COMMON,

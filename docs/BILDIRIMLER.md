@@ -344,8 +344,8 @@ Haftalık özet zaten yalnız etkin yöneticilerin giriş e-postalarına gider.
 satırında "Bütün şubeler" ya da "Yalnız Marina" seçilir (`notification_recipients.branch_ids`, migration 0080; bütün
 kasalar seçilince boş yazılır). Şubeye bağlı adres sabah e-postasını ayrı alır: konu şubenin adıyla başlar ("Marina:
 Ödeme hatırlatması: …"), kartın üstü kapsamı söyler; ödemeler şubenin ve işletme genelinin; onay bekleyen istekler,
-dünkü kontrol listeleri, geçen ayın yarım sayımı, ModPOS föy farkı ve anahtar uyarısı, kasadan çıkan faturalı alımlar
-yalnız şubenin; faturalar, zam, komisyon ve Tükendi firma geneli. Şubesi seçilmemiş adreslerin e-postası bugünküyle
+dünkü kontrol listeleri, geçen ayın yarım sayımı, kasadan çıkan faturalı alımlar yalnız şubenin (ModPOS föy farkı ve
+anahtar uyarısı 29 Kasım 2026'da kaldırıldı); faturalar, zam, komisyon ve Tükendi firma geneli. Şubesi seçilmemiş adreslerin e-postası bugünküyle
 aynıdır. Seçili şubesi kapanan adres hiçbir e-postayı almaz (bütün şubelerinkine genişlemez; Hatırlatıcılar'daki satırı
 "Seçili şubesi kapalı" der). Bütün grupların içeriği gönderimden önce kurulur (bir grubun günlüğe yazdığı
 "kontrol:<gün>" öbür grubun kutusunu düşürmez). Bir grubun gönderimi düşerse öbürleri gider, ama birden çok grubun

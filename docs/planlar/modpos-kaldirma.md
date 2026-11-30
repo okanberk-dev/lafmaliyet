@@ -77,6 +77,10 @@ dökümü, ürün kartının su notu, Excel çıktısının su satırı. SU GİD
 göre kârda artık sabit gider olarak sayılır (önceden reçeteye dağıtıldığı için orada düşülmüyordu). Ayarın veritabanındaki
 değeri kalır (zararsız), kod okumaz.
 
+Kasaya giden ürün maliyetleri de değişir: `GET /api/panel/pos/urunler` `costMinor`'u aynı ortak modelden alır
+(`src/server/asilpos/products.ts`), su ve buz artık maliyetsiz olduğu için reçetesinde su ya da buz olan ürünlerin
+AsilPOS'taki maliyeti su / buz payı kadar düşer (uç ve yanıt biçimi aynı; kasa yeni değeri bir sonraki okumasında alır).
+
 ## Aşama 2: uygulama (bu PR)
 
 (A) kaldırılır, (B)'ye dokunulmaz. **Veritabanı göçü yok**: tablo, sütun ya da satır silinmez.
@@ -88,6 +92,12 @@ satırları (bağlantının durumu ve kirası; artık okunmuyor), `settings` ›
 `modpos_import_days` / `modpos_imports` kasanın ModPOS dönemi ve eski ayların cirosu okudukça **kalır**; silinmeleri
 ancak bu okumalar kaldırılınca düşünülür.
 
+Denetim listesi (silmeden önce):
+
+- `branch_settings`'te `grp=modpos` ve `same_as` dolu satır var mı bakılır; varsa bağ tek seferlik çözülür (değer bağlı
+  şubeye kopyalanır). Neden: `branchSettingsCloseError` (`src/server/branch-settings.ts`) bütün grupları tarar; Şube
+  ayarları'nda ModPOS kartı kalmadığı için böyle bir bağ şube kapatmayı reddettirir ve onu ayıracak ekran yoktur.
+
 ## Sahibin yapacakları
 
 1. Birleştirmeden önce: Tuzla kasasının ModPOS dönemini ladmin'den aldığını doğrulayın (AsilPOS › Entegrasyon ›
@@ -97,4 +107,8 @@ ancak bu okumalar kaldırılınca düşünülür.
 3. Birleştirdikten sonra Vercel › Environment Variables'tan silin: `MODPOS_API_KEY`, `MODPOS_API_KEY_MARINA` (ve varsa
    başka `MODPOS_API_KEY_*`), `MODPOS_SYNC_FROM`, `MODPOS_API_URL`, `MODPOS_SUBELER`. Gafdigi'deki API anahtarını da
    iptal ettirebilirsiniz.
-4. Aşama 3 için onay (yedekten sonra).
+4. Birleştirdikten sonra: Hammaddeler'de Su ve Buz notları düzeltilir. Kayıtlı not ("FORMÜL: Su faturasından hesaplanır
+   (Ayarlar > Su + buz birim maliyeti)…") artık olmayan ekranı anlatıyor ve Excel çıktısında "Su + buz: maliyetsiz"
+   cümlesiyle yan yana çıkıyor. Not veridir (koddaki bir varsayılan metin değil; yalnız test fikstüründe geçer), bu
+   yüzden PR değiştirmez.
+5. Aşama 3 için onay (yedekten sonra).

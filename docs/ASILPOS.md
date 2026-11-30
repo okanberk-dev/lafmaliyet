@@ -728,7 +728,7 @@ ve ürünler elle yüklenmez, buradan gelir. Uç yalnız okur.
   - `"ice_aktarim"`: raporu ve kapanmış föyü olmayan günde yöneticinin **ModPOS Patron'dan içe aktardığı** gün
     (aşağıda "ModPOS geçmişini içe aktarma"). İndirimi bilinir (dosyada yoksa `null`), KDV dökümü dosyanınkidir (ciroyu
     tutmuyorsa %10). AsilPOS bilmediği `kaynak`'ı yok sayar, günü yine alır (kasa `kaynak`'ı isteğe bağlı okur).
-  - Föy günü Ayarlar › ModPOS › **Ay rakamına yedek**'ten bağımsız gider. Raporların başına kesintisiz uzanma kuralı
+  - Föy günü **ay rakamına yedek** ayarından bağımsız gider (ayarın Ayarlar › ModPOS'taki anahtarı 29 Kasım 2026'da kaldırıldı). Raporların başına kesintisiz uzanma kuralı
     da burada aranmaz. Karar 23 Kasım 2026, CONTRACT §9: AsilPOS Uzaktan boş gün göstermesin.
 - `ciro` = ödemelerin toplamı (`kart + nakit + yemek + online + diger`): indirimden sonra, ödenmez / ikram hariç (Z
   toplamı ödenmezi içerse de; Kasa raporu › Ciro ve ödenmez). Panel ödenmezle ikramı tek tutar tutar: hepsi `odenmez`'de,
@@ -1232,20 +1232,22 @@ her bölümde görünür. Ret zili kasa başına, başlıkta şubenin
 adı, seçili şubeye göre.
 
 **Marina AsilPOS'ta, ModPOS'u tamamen bitti** (sahip, 23 ve 27 Kasım 2026): göç 0099 Marina'nın kasa kaynağını AsilPOS
-yaptı (geçiş günü varsa); föyü çekilmez, ModPOS kartı ve anahtar uyarıları Marina'yı saymaz, föy şubelere ayrılırken
+yaptı (geçiş günü varsa); föyü çekilmez, ModPOS kartı ve anahtar uyarıları Marina'yı saymazdı (ikisi de 29 Kasım 2026'da
+kaldırıldı), föy şubelere ayrılırken
 kasası ModPOS olmayan şubeye föy yazılmaz. Saklanan föy satırları kalır: Marina'nın ModPOS dönemi 13–21 Kasım 2026, bu
 günler ay yedeğinde sayılmaya devam eder, 22 Kasım'dan sonrası şubenin geçiş günüyle düşer. Marina'nın ModPOS farkı zili,
 Kasa'nın ModPOS istemleri ve föy karşılaştırması geçiş gününden itibaren yok. Tuzla ModPOS'ta kalır. Kalan ModPOS izleri
 de (28 Kasım 2026) tek kuraldan kalktı ([MODPOS-API.md › Hangi şubede görünür](MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)):
 Marina'nın anahtarı ortamda dursa da föyü çekilmez; Yardım, Personelin Yardım'ı, asistanın kılavuzu ve Ayarlar › ModPOS
-API ModPOS'u yalnız ModPOS'lu şube için ve adıyla anar ("Tuzla için").
+API ModPOS'u yalnız ModPOS'lu şube için ve adıyla anardı ("Tuzla için"). 29 Kasım 2026'da föy çekimi, Ayarlar › ModPOS API
+kartı ve anahtar uyarıları bütün şubeler için kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)).
 
 **Kaynağı değiştirmek:** Şubeler'de bir şubenin kasası AsilPOS yapılabilir (tek şube engeli kalktı); anahtarı ve kurulumu
 aşağıda "Şube kurulumu". Kasası AsilPOS olan şube ModPOS'a dönerken şube AsilPOS'u kullanıyorsa (geçiş günü ya da
 kayıtlı gün; `asilposInUse`) onay istenir, onaylanınca şubenin geçiş günü aynı işlemde silinir (günleri deneme olur,
-föyü yeniden çekilir). Kasa listesi önbellekli (60 sn, bağlantı başına; şube eylemi hemen düşürür), geçiş günleri
+föyü 29 Kasım 2026'dan beri çekilmez). Kasa listesi önbellekli (60 sn, bağlantı başına; şube eylemi hemen düşürür), geçiş günleri
 önbelleksiz okunur. Saf yardımcılar geçiş günlerini harita olarak alır (`SwitchDays`: `switchDayFor`, `scopeSwitchDays`,
-`posCountFroms`, `panelWasteCounts`, `listDiscountOf`, `tillMonths`, `modposMismatches`, `mergeSalesSources`,
+`posCountFroms`, `panelWasteCounts`, `listDiscountOf`, `tillMonths`, `mergeSalesSources`,
 `commissionScopeDays`). Şube kapsamından önceki eski genel kaydın sahibi (çalışan listesi, `legacyOwnerId`) tarihseldir.
 
 Tek kasanın gününe bakan her yer geçiş gününü kasanın kendi şubesinden alır (`switchDayFor`, `loadBranchSwitchDay`):

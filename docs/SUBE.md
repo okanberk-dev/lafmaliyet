@@ -488,7 +488,8 @@ yazma `src/server/branch-settings.ts`.
     özet aynı son günü görür, kısa süreli şubenin gecikmesi kaçmaz. Şubeler "aynı"yken (sahibin varsayılanı) bugünkü
     gibi. Kanallar kartı iki ekranda aynı bileşen (`ChannelSettingsCard`), seçili şubenin kendi sürelerini düzenler;
     kartın kaydı kartın şubesine, bağlı şubeye yazılmaz. Kart yemek kartı özelliği açık şubede (ya da başka şube bu
-    şubenin sürelerini kullanıyorsa: "X şubesinde düzenle" boş sayfaya çıkmasın; ModPOS kartı da öyle).
+    şubenin sürelerini kullanıyorsa: "X şubesinde düzenle" boş sayfaya çıkmasın; Şube ayarları'nın ModPOS kartı da öyleydi,
+    29 Kasım 2026'da kaldırıldı).
   - **AsilPOS**: her kasanın (şubenin) kendi geçiş günü ve anahtarı (çok şube, 27 Kasım 2026; okuyucu
     `src/server/pos/tills.ts` `loadPosTills` / `switchDayOf`, eski kayıt doğrudan okunmaz: `tests/sube-ayarlari-2.test.ts`).
     Geçiş günü bu satıra yazılır (Yönetim konsolu › şube › Şube işlemleri; ladmin'in Ayarlar › AsilPOS'u yalnız
@@ -691,13 +692,12 @@ Ayarlar'daki **AsilPOS (kasa)** kartı seçili şubeye göre (`src/lib/pos-cards
 kartı 29 Kasım 2026'da kaldırıldı, [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)): tek şube seçiliyken yalnız o şubenin kasası çizilir; kasası o sistem olmayan
 şube ya da laffogato.net seçiliyken kart tek satıra iner: "Bu şubede kullanılmıyor", açılınca "AsilPOS Marina şubesinin
 kasası; ayarları Marina seçiliyken ya da Tümü'nde görünür." ve o şubeyi seçtiren düğme (`?sube=`, bölüm açık gelir).
-Satıra inen kart durumu hiç okumaz. "Tümü"de birden çok kasa açıkken iki kart da şube adıyla (özet "Marina: …", bölüm
-başlığı şubenin adı). Hangi şubenin kasasının ne olduğu kütükten: AsilPOS'un şubesi (yukarıda), ModPOS'tan çekilenler
-kaynağı ModPOS olan açık şubeler (`src/lib/modpos/kapsam.ts`; [MODPOS-API.md › Hangi şubede görünür](MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)).
-ModPOS kartı firma genelidir: açıklaması hangi şube için olduğunu adıyla söyler ("Tuzla için"); hiçbir açık şubenin kasası
-ModPOS değilse kart ve gezinmedeki satırı hiç çizilmez (eskiden Tuzla'ya geri düşülürdü). Marina'nın kasası AsilPOS'ta
-(28 Kasım 2026): Marina seçiliyken ModPOS kartı satıra iner, Şube ayarları'nda Marina'nın ModPOS kartı yoktur. Tek şubeli
-kurulumda kartlar bugünkü gibi.
+Satıra inen kart durumu hiç okumaz. "Tümü"de birden çok kasa açıkken kart şube adıyla (özet "Marina: …", bölüm
+başlığı şubenin adı). Hangi şubenin kasasının ne olduğu kütükten: AsilPOS'un şubesi (yukarıda). ModPOS kartı (firma
+geneli, "Tuzla için"; Marina seçiliyken satıra inerdi) ve Şube ayarları'nın ModPOS kartı 29 Kasım 2026'da kaldırıldı;
+kaynağı ModPOS olan şubeleri bulan `src/lib/modpos/kapsam.ts` yalnız saklanan föylerin okunmasında kalır
+([MODPOS-API.md › Hangi şubede görünür](MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026) tarihçedir). Tek şubeli
+kurulumda kart bugünkü gibi.
 
 ## AsilPOS'a geçiş günü şubenin kasasınındır (21 Kasım 2026; çok şube 27 Kasım 2026)
 
@@ -705,8 +705,9 @@ Her AsilPOS kasasının kendi geçiş günü vardır (`switchDayFor`, `src/lib/p
 kasası AsilPOS ise ve gün o şubenin geçiş gününden önce değilse sayılır; kasası ModPOS olan şubenin AsilPOS'tan gelen
 günü (deneme) hiçbir hesaba girmez. Marina 22 Kasım 2026'dan beri AsilPOS'ta (göç 0099 kasa kaynağını AsilPOS yaptı;
 Marina'nın ModPOS dönemi 13–21 Kasım 2026, saklı föyü o günler için sayılmaya devam eder, föyü artık çekilmez). Tuzla'nın
-kasası ModPOS'ta kalır: föyü çekilir, Kasa raporu, föy karşılaştırması, ürün listesi, ürün ikramı ve kasadaki fiyatlar
-Tuzla'da bugünkü gibidir. Ay ekranları kasası ModPOS olan şube seçiliyken AsilPOS'u okumaz, "Tümü"de her kasayı kendi
+kasası ModPOS'ta kalır: Kasa raporu, ürün listesi, ürün ikramı ve kasadaki fiyatlar Tuzla'da bugünkü gibidir; föyü
+29 Kasım 2026'dan beri çekilmez (canlı bağlantı kaldırıldı), saklanan eski föyler okunur ve o günün raporuyla
+karşılaştırılır. Ay ekranları kasası ModPOS olan şube seçiliyken AsilPOS'u okumaz, "Tümü"de her kasayı kendi
 geçiş gününden okur ve şubelerin satırlarını şube şube ayırır (iki kasanın aynı günü çift sayılmaz). Her kasanın gün sonu
 Kasa raporuna kendiliğinden yazılır ve e-postası gider ([ASILPOS.md › Gün sonu otomasyonu](ASILPOS.md#gün-sonu-otomasyonu-22-kasım-2026)).
 Ayrıntı: [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026).
@@ -894,7 +895,7 @@ seçimle okur ("Tümü"de değişen bir şey yok). Kural: şubesi bilinen kayıt
 |---|---|
 | **Bugün** ve **zil**: kontrol bekleyen fatura, mal alışı sayılmayan fatura, Paraşüt'ten son 24 saatte gelen fatura, bağlanacak ürün | Bütün faturalar → şubenin ve işletme genelinin faturaları (`invoiceScopeWhere`; `countStockOnlyReview(db, kapsam)`, `countUnlinkedProducts(kapsam)`). Şubesi seçilmemiş fatura yalnız "Tümü"de sayılır (Faturalar'ın kuralı) |
 | **Zil**: "Paraşüt eşitlemesi başarısız" | Bütün hesapların son çalışması → şubenin Paraşüt hesabının (`latestParasutRun(db, [hesap])`); hesap başka şubeyle ortaksa başlık "(hesap geneli)" der |
-| **Zil**: ModPOS anahtarının uyarısı | Bütün şubelerin anahtarı → şubeninki (`modposKeyBell(kapsam)`) |
+| **Zil**: ModPOS anahtarının uyarısı | Bütün şubelerin anahtarı → şubeninki (`modposKeyBell(kapsam)`). 29 Kasım 2026'da canlı bağlantıyla birlikte kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)) |
 | **Bugün** › Onaylar, **zil**, **Onaylar**, **Reçete defteri**: reçete önerileri | İşletme geneli → önerenin hesabının şubesi (`proposerScopeWhere`): o şubenin personelinin ve şubesiz hesapların önerileri. Onaylar'ın "öbür şubelerde N istek daha" sayısı öbür şubelerin önerilerini de sayar |
 | **Bugün** › Onaylar: personel istekleri | Bütün şubelerinki sayılıyordu (Onaylar'ın kartları zaten şubenindi) → şubenin (`pendingByKindInScope`) |
 | **Onaylar** › Son kararlar | Bütün şubeler → şubenin istekleri (`requestsInScope`) |
@@ -1043,7 +1044,7 @@ Son iki alan ekranlarına bağlandı; dışa aktarım, muhasebeci paketi ve e-po
 **Şubenin kârı iki kipte aynıdır**: işletme geneli zaten şubenin kârına girmiyordu (sahibin kararı 4); kip yalnız bilgi
 tutarını gösterir ya da gizler. Bu yüzden İşletme geneli giderler okumayı değiştirmez, kaydında `areaScope` yoktur:
 `readDataset` `currentBranchView("ortak_gider")` okur ve "Yalnız not"ta işletme geneli sabit gider kalemini görünüme
-almaz; elle yazılan hücreler (su faturası litre fiyatına girer) ve işletme geneli faturalar (mal alımı bilgisi, vergi)
+almaz; elle yazılan hücreler ve işletme geneli faturalar (mal alımı bilgisi, vergi)
 okunmaya devam eder, motor yalnız tutarlarını yazmaz (`sharedHidden`). Muhasebecinin varsayılanı "Tutarla göster".
 
 **Dışa aktarım** (Genel bakış'ın ve Ayarlar'ın **Dışa aktar** düğmesi; şube seçiliyken `?sube=`, Ayarlar'da yanında

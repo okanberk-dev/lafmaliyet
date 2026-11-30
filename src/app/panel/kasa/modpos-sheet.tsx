@@ -52,9 +52,11 @@ import { ModposDiffList } from "./modpos-diffs";
 /**
  * Yöneticinin gün görünümündeki üç bölüm (docs/MODPOS-API.md › Nerede görünür; yalnız yönetici dalında, kasa raporu
  * formunun altında): **ModPOS** (kasa föyünün ayrıntısı), **ladmin** (panelde yazılan raporun ayrıntısı) ve
- * **Karşılaştırma** (alan alan, farklı yazılanların uyarısıyla). Yalnız föyü saklanmış eski günde (geçmiş): ModPOS'la canlı
- * bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md), föyü olmayan gün için hiçbir şey çizilmez. Sunucu bileşenidir:
- * föyün kendisi tarayıcıya veri olarak gitmez, yalnız çizilen metin (saklanan föy; src/server/data/modpos-day.ts).
+ * **Karşılaştırma** (alan alan, farklı yazılanların uyarısıyla). ModPOS'la canlı bağlantı kaldırıldı
+ * (docs/planlar/modpos-kaldirma.md): ModPOS ve Karşılaştırma bölümleri yalnız föyü saklanmış eski günde (geçmiş) çizilir;
+ * föyü olmayan ModPOS gününde yalnız ladmin bölümü kalır (föy artık hiç gelmeyeceği için "veri henüz alınmadı" kartı ve
+ * föysüz karşılaştırma çizilmez: karşılaştırılacak bir şey yok). Sunucu bileşenidir: föyün kendisi tarayıcıya veri olarak
+ * gitmez, yalnız çizilen metin (saklanan föy; src/server/data/modpos-day.ts).
  */
 export function ModposSections({
   date,
@@ -73,7 +75,13 @@ export function ModposSections({
   ladmin: Omit<Parameters<typeof LadminReportCard>[0], "report">;
   now: Date;
 }) {
-  if (!sheet) return null;
+  if (!sheet) {
+    return (
+      <div className="space-y-4" aria-label="ModPOS, ladmin ve karşılaştırma" role="group">
+        <LadminReportCard report={report} {...ladmin} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-4" aria-label="ModPOS, ladmin ve karşılaştırma" role="group">
       <ModposSheetCard date={date} sheet={sheet} z={z} now={now} />

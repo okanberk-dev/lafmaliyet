@@ -20,7 +20,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   maliyetsiz: Ayarlar › Su + buz kartı, litre hesabı ve "Su faturası girilmedi" uyarısı yok; SU GİDERİ sabit giderdir.
   Birleştirme koşulu: Tuzla kasasının ModPOS dönemini ladmin'den aldığı doğrulanınca. Sonra **[Sahip]**: Vercel'den
   `MODPOS_API_KEY`, `MODPOS_API_KEY_*`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL`, `MODPOS_SUBELER` silinsin. **Aşama 3**
-  (tablo / satır silme) yedekten sonra, sahibin ayrı onayıyla.
+  (tablo / satır silme) yedekten sonra, sahibin ayrı onayıyla. İnceleme bulguları kapandı: föysüz eski ModPOS gününde
+  yöneticinin rapor kartı geri geldi, geçiş günü penceresinin ModPOS metni düzeltildi, belgelerdeki kalıntılar (kasaya
+  giden ürün maliyetinin düşmesi, Aşama 3 denetimi, Su / Buz notu dahil) güncellendi.
 - **Temanın kalanı** (30 Kasım; panel #229, dal `panel-tema-kalani`; TM1): OAuth hata sayfası (`src/server/mcp/http.ts`)
   yeşil zemin yerine giriş ekranının sis zemini ve "Asil yönetim paneli"; giriş ve davet ekranlarının "kaydedildi"
   kutuları tema belirteçleriyle (`bg-good-soft`, `text-good-ink`); `docs/KOYU-TEMA.md` › Belirteçler güncel değerlerle.

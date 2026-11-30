@@ -22,7 +22,7 @@ Dosyalar: `src/lib/kiyas.ts` (saf hesap), `src/server/data/kiyas.ts` (yükleyici
 ## Kaynak
 
 Ay bilgisinin okuduğu kasa satırları (`src/server/data/cash-reports.ts` `tillRows`), şube başına günde bir satır:
-**kasa raporu > AsilPOS gün sonu > ModPOS föyü** (föy yalnız Ayarlar › ModPOS › Ay rakamına yedek açıkken). Fiş sayısı
+**kasa raporu > AsilPOS gün sonu > ModPOS föyü** (föy yalnız ay rakamına yedek ayarı açıkken; Ayarlar'daki anahtarı 29 Kasım 2026'da kaldırıldı, kayıtlı değer okunur). Fiş sayısı
 kasa raporundan (rapor satırı), AsilPOS gün sonundan ya da föyden. Satış varken fiş sayısı 0 ise "bilinmiyor" sayılır
 (girilmemiştir): "Fiş 40 → 0" ve şişkin ortalama yazılmaz. Genel bakış zaten okuduğu satırları verir (yeniden
 okunmaz); Bugün'de yükleyici kendisi okur (`tillRows`'un tarih aralığı yok, geçmişin tamamı gelir) ve son 70 güne
