@@ -34,6 +34,7 @@ import { closedDaysBetween } from "@/server/closed-days";
 import { requestBranches } from "@/server/staff-requests/branch";
 import { cashOutsOn, staffCategoryIds } from "@/server/data/cash-outs";
 import { photoReadingOf, type CashPhotoDTO } from "@/server/data/cash-photos";
+import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
 import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
 import { switchDayOf } from "@/server/pos/tills";
@@ -278,7 +279,7 @@ async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number;
   const db = getDb();
   const [[photo], [report], [{ n: sameKind }]] = await Promise.all([
     db
-      .select({ id: s.photos.id, kind: s.photos.kind, createdAt: s.photos.createdAt, byName: s.photos.createdByName })
+      .select({ id: s.photos.id, kind: s.photos.kind, createdAt: s.photos.createdAt, byName: s.photos.createdByName, storageKey: s.photos.storageKey })
       .from(s.cashReportPhotos)
       .innerJoin(s.photos, eq(s.photos.id, s.cashReportPhotos.photoId))
       .where(and(eq(s.cashReportPhotos.photoId, p.photoId), eq(s.cashReportPhotos.reportId, p.reportId)))
@@ -302,7 +303,7 @@ async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number;
     branchId: report?.branchId ?? null,
     kind: "foto-kaldir",
     photoKind: p.photoKind,
-    photo: photo && (photo.kind === "kasa-z" || photo.kind === "kasa-pos" || photo.kind === "kasa-okc") ? { id: photo.id, kind: photo.kind, createdAt: photo.createdAt.toISOString(), byName: photo.byName } : null,
+    photo: photo && (photo.kind === "kasa-z" || photo.kind === "kasa-pos" || photo.kind === "kasa-okc") ? { id: photo.id, kind: photo.kind, createdAt: photo.createdAt.toISOString(), byName: photo.byName, ...(isPosFotoKey(photo.storageKey) ? { from: "asilpos" as const } : {}) } : null,
     diffs: diffs.map((d) => photoDiffText(d)),
     refusal,
   };

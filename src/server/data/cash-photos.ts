@@ -8,6 +8,7 @@ import { normalizePos, normalizeZ, savedFields, suspiciousDiffs, type CashPhotoK
 import { normalizeOkc, okcReadFigures, toStaffReading, type OkcReadFigures } from "@/lib/photo-read/okc";
 import { KasaOkcRaw, KasaPosRaw, KasaZRaw } from "@/lib/photo-read/schemas";
 import { asilposDiffs } from "@/lib/asilpos/diffs";
+import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
 import { blindAsilposDay } from "@/lib/asilpos/kor-kasa";
 import { asilposMovesPending, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { cashOutsOn, cashOutsShownTo, type CashOutDTO } from "@/server/data/cash-outs";
@@ -20,7 +21,12 @@ export interface CashPhotoDTO {
   kind: CashPhotoKind;
   createdAt: string;
   byName: string | null;
+  /** Kasanın imzalı ucundan geldi (GF1; yolundan tanınır, src/lib/asilpos/gun-fotografi.ts): etiket "AsilPOS'tan · Ayşe · 23:52" */
+  from?: "asilpos";
 }
+
+/** Fotoğrafın kaynağı (yalnız kasadan gelende alan var) */
+const fromOf = (storageKey: string): Pick<CashPhotoDTO, "from"> => (isPosFotoKey(storageKey) ? { from: "asilpos" } : {});
 
 export interface CashPhotoInfo {
   photos: CashPhotoDTO[];
@@ -44,7 +50,7 @@ export async function cashReportPhotoInfo(reports: { id: number; date: string }[
   if (!reports.length) return out;
   const db = getDb();
   const links = await db
-    .select({ reportId: s.cashReportPhotos.reportId, id: s.photos.id, kind: s.photos.kind, createdAt: s.photos.createdAt, byName: s.photos.createdByName })
+    .select({ reportId: s.cashReportPhotos.reportId, id: s.photos.id, kind: s.photos.kind, createdAt: s.photos.createdAt, byName: s.photos.createdByName, storageKey: s.photos.storageKey })
     .from(s.cashReportPhotos)
     .innerJoin(s.photos, eq(s.photos.id, s.cashReportPhotos.photoId))
     .where(inArray(s.cashReportPhotos.reportId, reports.map((r) => r.id)))
@@ -59,7 +65,7 @@ export async function cashReportPhotoInfo(reports: { id: number; date: string }[
   for (const l of links) {
     if (l.kind !== "kasa-z" && l.kind !== "kasa-pos" && l.kind !== "kasa-okc") continue;
     const info = out.get(l.reportId) ?? { photos: [], readings: [] };
-    info.photos.push({ id: l.id, kind: l.kind, createdAt: l.createdAt.toISOString(), byName: l.byName });
+    info.photos.push({ id: l.id, kind: l.kind, createdAt: l.createdAt.toISOString(), byName: l.byName, ...fromOf(l.storageKey) });
     // Fotoğrafın şimdiki türüyle yapılmış son başarılı okuma (öteki bölüme okutulduysa tür değişmiştir)
     const call = calls.find((c) => c.photoId === l.id && c.feature === l.kind);
     const reading = call ? readingOf(l.kind, call.result, dayOf.get(l.reportId)!) : null;
@@ -78,7 +84,7 @@ export async function heldPhotoInfo(photoIds: readonly number[], day: string, au
   const db = getDb();
   const now = new Date();
   const rows = await db
-    .select({ id: s.photos.id, kind: s.photos.kind, createdAt: s.photos.createdAt, byName: s.photos.createdByName, expiresAt: s.photos.expiresAt })
+    .select({ id: s.photos.id, kind: s.photos.kind, createdAt: s.photos.createdAt, byName: s.photos.createdByName, expiresAt: s.photos.expiresAt, storageKey: s.photos.storageKey })
     .from(s.photos)
     .where(inArray(s.photos.id, [...photoIds]));
   const calls = rows.length
@@ -92,7 +98,7 @@ export async function heldPhotoInfo(photoIds: readonly number[], day: string, au
   for (const id of photoIds) {
     const p = rows.find((r) => r.id === id);
     if (!p || (p.kind !== "kasa-z" && p.kind !== "kasa-pos" && p.kind !== "kasa-okc") || (p.expiresAt && p.expiresAt.getTime() <= now.getTime())) continue;
-    info.photos.push({ id: p.id, kind: p.kind, createdAt: p.createdAt.toISOString(), byName: p.byName });
+    info.photos.push({ id: p.id, kind: p.kind, createdAt: p.createdAt.toISOString(), byName: p.byName, ...fromOf(p.storageKey) });
     const call = calls.find((c) => c.photoId === p.id && c.feature === p.kind);
     const reading = call ? readingOf(p.kind, call.result, day) : null;
     if (reading) info.readings.push(forAudience(reading, audience));

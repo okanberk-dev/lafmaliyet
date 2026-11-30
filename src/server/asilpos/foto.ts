@@ -272,6 +272,21 @@ export async function asilposPhotoDayOpen(db: Reader, date: string, branchId: st
   return Boolean(day);
 }
 
+/**
+ * Kasanın imzalı ucundan gelen fotoğrafın ekleyeni (GF1; src/server/asilpos/gun-fotografi.ts): kişi yok, kasiyerin
+ * bildirdiği ad (`sender`) yalnız İşlem geçmişine ve fotoğrafın etiketine yazılır
+ */
+export interface KasaPhotoActor {
+  kasa: true;
+  sender: string | null;
+}
+
+/** Kasadan gelen gün sonu fotoğrafının İşlem geçmişindeki adı (günlük sınır bu satırları sayar) */
+export const KASA_PHOTO_ACTION = "Gün sonu fotoğrafı AsilPOS'tan (AsilPOS günü)";
+
+/** İşlem geçmişinde ekleyen: "AsilPOS · Ayşe" (ad yoksa "AsilPOS") */
+export const kasaPhotoBy = (sender: string | null): string => (sender ? `AsilPOS · ${sender}` : "AsilPOS");
+
 export interface AttachResult {
   /** "linked" rapora bağlandı; "pending" rapor yok (AsilPOS'ta sayım yok), yazılınca bağlanır */
   status: "linked" | "pending";
@@ -287,10 +302,14 @@ export interface AttachResult {
  * kendi yüklediği fotoğrafı, günden 14 gün içinde ekler. Rapor elle girildiyse bu yol kapalıdır (formun Düzenle'si).
  * Rapor yoksa (sayım yok) fotoğraf günün kaydında bekler. İşlem geçmişine yazılır; eksikler ve karşılaştırma yenilenir.
  */
-export async function attachAsilposDayPhotoCore(db: DB, me: CashActor, input: { date: string; branchId: string; photoId: number }, now = new Date()): Promise<AttachResult> {
+export async function attachAsilposDayPhotoCore(db: DB, actor: CashActor | KasaPhotoActor, input: { date: string; branchId: string; photoId: number }, now = new Date()): Promise<AttachResult> {
   const { date, branchId, photoId } = input;
-  if (!(await asilposPhotoDayOpen(db, date, branchId, me.role, now))) {
-    throw new UserError(me.role === "admin" ? "Bu gün AsilPOS'un gün sonu gelmiş bir AsilPOS günü değil" : "Bu güne gün sonu fotoğrafı eklenemez (AsilPOS'un gün sonu yok ya da 14 günden eski)");
+  // Kasanın imzalı ucu (GF1): personelin kuralıyla (günden 14 gün içinde), yalnız kendi yüklediği (yükleyeni boş) fotoğraf
+  const kasa = "kasa" in actor ? actor : null;
+  const me = kasa ? null : (actor as CashActor);
+  const role = me ? me.role : "staff";
+  if (!(await asilposPhotoDayOpen(db, date, branchId, role, now))) {
+    throw new UserError(role === "admin" ? "Bu gün AsilPOS'un gün sonu gelmiş bir AsilPOS günü değil" : "Bu güne gün sonu fotoğrafı eklenemez (AsilPOS'un gün sonu yok ya da 14 günden eski)");
   }
   return db.transaction(async (tx) => {
     await lockLateDay(tx, date, branchId);
@@ -305,7 +324,8 @@ export async function attachAsilposDayPhotoCore(db: DB, me: CashActor, input: { 
       .limit(1);
     const p = await getPhoto(photoId, tx);
     // Başkasının fotoğrafı yalnız yöneticide ("admin" düzeyindeki müdür de yalnız kendi yüklediğini; linksAnyPhoto)
-    if (!p || (p.kind !== "kasa-okc" && p.kind !== "kasa-pos") || (!linksAnyPhoto(me) && p.createdBy !== me.id)) throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
+    const mine = me ? linksAnyPhoto(me) || p?.createdBy === me.id : p?.createdBy === null;
+    if (!p || (p.kind !== "kasa-okc" && p.kind !== "kasa-pos") || !mine) throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
     const report = await lockCashReport(tx, date, branchId);
     if (report && (state.reportId !== report.id || !state.autoValues)) throw new UserError("Bu günün raporu elle girildi; fotoğrafı raporun Düzenle'sinden ekleyin");
     const already = report ? (await dayPhotoIds(tx, report.id)).includes(photoId) : state.pendingPhotos.includes(photoId);
@@ -340,9 +360,9 @@ export async function attachAsilposDayPhotoCore(db: DB, me: CashActor, input: { 
       .where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId)));
     if (!already) {
       await tx.insert(s.activityLog).values({
-        userName: me.name,
-        userId: me.id,
-        action: "Gün sonu fotoğrafı (AsilPOS günü)",
+        userName: me ? me.name : kasaPhotoBy(kasa!.sender),
+        userId: me ? me.id : null,
+        action: me ? "Gün sonu fotoğrafı (AsilPOS günü)" : KASA_PHOTO_ACTION,
         detail: `${longDateTR(date)}: ${report ? "rapora bağlandı" : "rapor yazılınca bağlanacak (AsilPOS'ta sayım yok)"}`,
         branchId,
       });

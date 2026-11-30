@@ -11,7 +11,7 @@ import { daysFrom, imageSize, isPhotoKind, MAX_PHOTO_BYTES, photoExt, RELEASED_D
 import { isScanKind, type ScanInfo } from "@/lib/photo-scan";
 import { getDb, schema as s } from "@/server/db";
 
-import { blobDriver, fsDriver, photoKey, type PhotoDriver } from "./drivers";
+import { blobDriver, fsDriver, PHOTO_KEY_RE, photoKey, type PhotoDriver } from "./drivers";
 
 /*
  * Fotoğraf deposu (sözleşme: docs/planlar/CRITIQUE2.md R9; kontrol listeleri de kullanır). Satır veritabanında, dosya
@@ -131,7 +131,12 @@ export async function savePhoto(input: {
   kind: PhotoKind;
   bytes: Uint8Array;
   contentType: PhotoMime;
-  userId: number;
+  /** Yükleyen kişi; null: kasanın imzalı ucu (kişi yok, ad `byName`'den) */
+  userId: number | null;
+  /** Yükleyenin adı (yalnız `userId` null iken; kasada kasiyerin bildirdiği ad) */
+  byName?: string | null;
+  /** Depodaki yol (verilmezse rastgele): yalnız kasanın ucu verir, tekrar güvenliği için (src/lib/asilpos/gun-fotografi.ts) */
+  storageKey?: string;
   expiresAt?: Date | null;
   original?: { bytes: Uint8Array; contentType: PhotoMime } | null;
   scan?: ScanInfo | null;
@@ -145,9 +150,13 @@ export async function savePhoto(input: {
   const size = imageSize(input.bytes);
   const db = getDb();
   const now = new Date();
-  const key = photoKey(input.kind, now, randomUUID(), photoExt(mime));
+  if (input.storageKey !== undefined && (!PHOTO_KEY_RE.test(input.storageKey) || !input.storageKey.startsWith(`${input.kind}/`) || !input.storageKey.endsWith(`.${photoExt(mime)}`))) {
+    throw new PhotoError("Geçersiz fotoğraf yolu.", 400);
+  }
+  const key = input.storageKey ?? photoKey(input.kind, now, randomUUID(), photoExt(mime));
   const originalKey = original ? photoKey(input.kind, now, randomUUID(), photoExt(original.mime)) : null;
-  const [user] = await db.select({ name: s.users.name }).from(s.users).where(eq(s.users.id, input.userId)).limit(1);
+  const userId = input.userId;
+  const [user] = userId === null ? [{ name: input.byName ?? null }] : await db.select({ name: s.users.name }).from(s.users).where(eq(s.users.id, userId)).limit(1);
   const written: string[] = [];
   try {
     await driver.put(key, input.bytes, mime);
@@ -165,7 +174,7 @@ export async function savePhoto(input: {
         sizeBytes: input.bytes.length,
         width: size?.width ?? null,
         height: size?.height ?? null,
-        createdBy: input.userId,
+        createdBy: userId,
         createdByName: user?.name ?? null,
         expiresAt: input.expiresAt === undefined ? daysFrom(now, UNLINKED_DAYS) : input.expiresAt,
         originalKey,

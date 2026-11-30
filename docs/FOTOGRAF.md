@@ -191,6 +191,14 @@ Kayıtlı raporda bütün farklar ayrıca listelenir.
 
 - **Canlıda:** özel (private) Vercel Blob deposu, bölge Frankfurt (fra1). Okumak için anahtar gerekir; Blob adresi
   hiçbir yere çıkmaz. Anahtar `kasa-z/2026/10/<rastgele>.jpg` biçiminde, bir kez yazılır, üzerine yazılmaz.
+- **Kasadan gelen gün sonu fotoğrafı** (GF1, 1 Aralık 2026; [ASILPOS.md](ASILPOS.md) › Kasanın gün sonu fotoğrafı):
+  kasa bilgisayarı imzalı uçla (`POST /api/panel/pos/gun/fotograf`) yazarkasanın gün sonu fişini (`kasa-okc`) gönderir.
+  Aynı depo, aynı satır, aynı bağlama ve aynı okuma; yükleyen kişi yok (`created_by` boş, `created_by_name` kasiyerin
+  adı), yol iş gününden, şubeden ve kasanın `requestId`'sinden türetilir (`kasa-okc/YYYY/AA/<YYYYAAGG>-xxxx-axxx-…`:
+  aynı istek ikinci kayıt açmaz; üçüncü öbeğin `a`'sı kaynağın işaretidir, panelin rastgele kimliği orada `4` taşır).
+  Kasa sayfasında "Pavo gün sonu fişi · AsilPOS'tan · Ayşe · 23:52" etiketiyle görünür; okuma yanıttan sonra
+  (`readUnreadDayPhotos`; `ai_calls.user_id` boş). Boyut ve tür kuralı panelinkiyle aynı (2 MB, JPEG / PNG / WebP,
+  200–4096 px).
 - **Önizlemede** (depo bağlı değilse) fotoğraf düğmeleri hiç görünmez; her şey elle yazılır.
 - **Yerelde:** `.data/photos` (`.gitignore`'da; `PHOTO_DIR` ile değişir).
 - Fotoğrafın paneldeki tek adresi `/api/foto/{id}`: giriş, sonra kural, sonra baytlar (Blob'a yönlendirme yok).

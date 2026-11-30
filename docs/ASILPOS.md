@@ -106,6 +106,9 @@ GET /api/panel/pos/gider-kategorileri (imzalı) ▶  personelin seçebildiği gi
      ◀── {version: 1, now, items: [{id, name, section}]}
 GET /api/panel/pos/personel?sube=marina ──────▶  şubenin bu ay / geçen ay maaş satırları (LM-4b; bağlantı ekranı isteyince)
      ◀── {version: 1, now, sube, items: [{ref, name, active, account}]} · 400 {error, field} · 409 {error: "wrong_branch", sube, expected} · 401 · 503
+POST /api/panel/pos/gun/fotograf (imzalı) ────▶  gün sonundan sonra yazarkasa fişinin fotoğrafı (GF1; aşağıda "Kasanın gün sonu fotoğrafı")
+     ◀── {ok, date, photoId, yeni, durum, var, okuma} · 400 · 401 · 403 · 409 · 413 · 429 · 503
+GET /api/panel/pos/gun/fotograf?date= (imzalı) ▶ günün fotoğraf durumu {version: 1, date, tur, durum, istenir, var, etiket, beko, sinir}
 ```
 
 ### Gün sonu: `POST /api/pos/gun`
@@ -2243,6 +2246,173 @@ kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat an
 değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın
 raporu, maliyet ucunda `id`).
 
+## Kasanın gün sonu fotoğrafı (1 Aralık 2026)
+
+**Neden.** Sahibin isteği (30 Kasım 2026, 23:00; GF1): "Gün sonu alınınca bilgisayardan da Pavo'nun fişinin fotosunu
+ekleme olsun; ipucu olarak: WhatsApp Web'den masaüstüne alıp ekleyebilirsiniz veya Asil yönetim panelinden
+telefonunuzdan ekleyebilirsiniz diye çıkabilir." Bugüne dek fotoğraf yalnız panelin Kasa sayfasından (oturum açmış
+kişi, çoğunlukla telefondan) ekleniyordu. Bu uçla kasa bilgisayarı da gönderir. Bu bölüm sözleşmedir: kasa payı yalnız
+bunu okuyarak yazılır. **Panelden ekleme yolu aynen kalır.** **Fotoğraf isteğe bağlıdır, gün sonunu engellemez:** gün
+sonu (`POST /api/pos/gun`) ve bağlantı yanıtı değişmedi, fotoğraf gün sonundan **sonra** gönderilir.
+
+Sahibin adına kararlar (ana oturum, 30 Kasım 2026): tür yalnız yazarkasanın gün sonu fişi (`kasa-okc`); şube ve gün
+başına kasadan en çok 6 fotoğraf; telefondan ekleme yolu aynen kalır.
+
+### Ne olur
+
+```
+Kasa bilgisayarı (gün sonu panele ulaştı)           Asil yönetim paneli
+───────────────────────────────────────────        ─────────────────────────────────────────────
+GET /api/panel/pos/gun/fotograf?date=G  ────────▶  günün durumu (istenir mi, kaç fotoğraf var)
+POST /api/panel/pos/gun/fotograf        ────────▶  imza → şube (anahtardan) → gövde → hız → gün → sınırlar
+  {version, date, tur, requestId,                    ├─ photos: panelin Kasa sayfasıyla aynı depo ve satır
+   gonderen?, sube?, gorsel}                         ├─ günün otomatik raporuna bağlanır (rapor yoksa günün kaydında bekler)
+                                                     └─ yanıttan sonra (after): okuma (ucuz → güçlü → kod), karşılaştırma,
+     ◀── 200 {ok, date, photoId, yeni, durum,            yöneticinin fotoğraf e-postası
+              var, okuma}
+```
+
+Fotoğraf panelin Kasa sayfasından eklenenle **aynı yolu** izler: aynı depo ve satır (`photos`; `savePhoto`), aynı bağlama
+(`attachAsilposDayPhotoCore`: otomatik rapora bağlanır, kayıt, sürüm, sayan ve onay yok; rapor yokken
+`asilpos_day_ends.pending_photos`'ta bekler, rapor yazılınca bağlanır), aynı okuma (`readUnreadDayPhotos` →
+`readAsilposDayPhoto`: ucuz model, gerekirse güçlü, yapay zekâ yoksa kod; [FOTOGRAF.md](FOTOGRAF.md) › AsilPOS gününün
+fotoğrafı), aynı karşılaştırma ve e-posta (`refreshDayPhotoCheck`, `sendPhotoEmail`). Panelde Kasa sayfasında öbür
+fotoğraflarla aynı yerde "Pavo gün sonu fişi · AsilPOS'tan · Ayşe · 23:52" etiketiyle görünür (ad kasiyerin
+bildirdiği). Yanlış fotoğraf bugünkü kuralla kalkar: yönetici siler, personel kaldırılmasını ister.
+
+### İstek: `POST /api/panel/pos/gun/fotograf`
+
+```
+POST /api/panel/pos/gun/fotograf
+content-type: application/json
+x-laf-timestamp: 1796461203
+x-laf-signature: v1=<hex>
+
+{"version":1,"date":"2026-12-01","tur":"kasa-okc","requestId":"01JF6Z4W5B3N8Q2R7T9V1X3Y5A","gonderen":"Ayşe","gorsel":"/9j/4AAQSkZJRgABAQ…"}
+```
+
+- **İmza** öteki kasa uçlarıyla aynı: şubenin kendi kasa anahtarı, `x-laf-timestamp` (unix saniye) ve
+  `x-laf-signature: v1=<hex>`, HMAC-SHA256(zaman \n `POST` \n `/api/panel/pos/gun/fotograf` \n sıralı sorgu \n
+  sha256(gövdenin UTF-8 baytları)); ±5 dakika (tekrar koruması: eski imza geçmez; 5 dakika içinde aynı istek yeniden
+  gelirse `requestId` aynı kaydı döndürür). İmzalanan metin gönderilen gövdenin kendisidir. **Şube anahtardan
+  tanınır**: başka şubenin gününe yazılamaz.
+- **Gövde** JSON, en çok **3 MB** (`POS_FOTO_MAX_BYTES`; 2 MB'lık görselin base64'ü ~2,67 MB). Bilinmeyen alan atılır.
+
+| Alan | İçerik |
+| --- | --- |
+| `version` | `1`; başka değer 400 |
+| `date` | İş günü `YYYY-AA-GG` (gün 05:00'te döner; gün sonunun `date`'i). Bugünden ileri ya da 14 günden eski gün 409 `gun_disi` |
+| `tur` | Yalnız `"kasa-okc"` (yazarkasanın gün sonu fişi: Marina'da Pavo'nun detaylı Z'si, Tuzla'da Beko'nun Z raporu). Başka tür 400 |
+| `requestId` | Kasanın bu fotoğraf için ürettiği kimlik, 8–64 karakter (`A-Z a-z 0-9 _ -`; ULID önerilir). Aynı şube ve gün içinde aynı `requestId` ikinci kez gelirse yeni fotoğraf yazılmaz: 200 ve aynı kayıt (`yeni: false`). Yeniden denemede **aynı** `requestId` gönderilir; yeni fotoğrafta yenisi |
+| `gonderen` | İsteğe bağlı: kasiyerin adı, en çok 80 karakter (fazlası 400); kontrol karakterleri boşluk olur. Fotoğrafın etiketine ve İşlem geçmişine ("AsilPOS · Ayşe") yazılır; günlüğe yazılmaz. Yoksa ya da `null`'sa etiket "AsilPOS'tan · 23:52" |
+| `sube` | İsteğe bağlı: kasanın şube kimliği (pos/gun'daki kural). Anahtarın şubesi değilse 403 `wrong_branch` (sorgudaki `?sube=` de aynı) |
+| `gorsel` | Görselin baytları, base64 (standart ya da URL alfabesi; `data:` öneki yok). Tür **içerikten** (sihirli baytlar): yalnız JPEG, PNG, WebP; başka içerik (PDF, HEIC, GIF, metin) 400. En çok **2 MB** (panelin yüklemesiyle aynı, `MAX_PHOTO_BYTES`; fazlası 413). Ölçü 200–4096 piksel (kısa kenar ≥ 200, uzun kenar ≤ 4096; panelin kuralı, dışı 400) |
+
+**Kasa göndermeden önce küçültür:** uzun kenar en çok 2576 px, en çok ~3,7 megapiksel, JPEG kalite 0,7 (sığmazsa 0,6,
+0,5), dosya en çok ~1,8 MB (panelin telefondaki küçültmesiyle aynı, `src/lib/photo-compress.ts` › `PHOTO_COMPRESS`);
+termal fişin rakamları bu çözünürlükte okunur. WhatsApp Web'den indirilen fotoğraf
+çoğunlukla 1600 px'tir, küçültme gerekmez.
+
+### Yanıt (200)
+
+```json
+{ "ok": true, "date": "2026-12-01", "photoId": 1842, "yeni": true, "durum": "bagli", "var": 1, "okuma": "sirada" }
+```
+
+| Alan | Anlamı |
+| --- | --- |
+| `photoId` | Paneldeki fotoğrafın kimliği (kasa saklayabilir; başka uçta kullanılmaz) |
+| `yeni` | `false`: aynı `requestId` daha önce kabul edilmişti, yeni kayıt yok |
+| `durum` | `bagli` (günün otomatik raporuna bağlandı) ya da `bekliyor` (gün sonu geldi ama rapor yok, AsilPOS'ta sayım yok; rapor yazılınca kendiliğinden bağlanır) |
+| `var` | Günün yazarkasa bölümündeki fotoğraf sayısı (telefondan eklenenler dahil) |
+| `okuma` | `sirada` (yeni fotoğraf: yanıttan sonra okunur), tekrar istekte `okundu` ya da `okunamadi`. Okuma düşse de fotoğraf saklıdır; kasa okuma sonucunu beklemez, karşılaştırma yöneticinin işidir |
+
+Kasa 200'ü yalnız gövdede `ok: true` ve gönderdiği `date` varsa gönderildi sayar (pos/gun'daki kural).
+
+### Durum: `GET /api/panel/pos/gun/fotograf?date=YYYY-AA-GG`
+
+Kasa "Fotoğraf ekle"yi ne zaman göstereceğini buradan öğrenir (gün sonu 200 aldıktan sonra; ekran açıkken en sık dakikada
+bir). İmza aynı (`GET`, boş gövde, sorgu imzada). Sorgu: `date` (zorunlu), `sube` (isteğe bağlı). Başka sorgu 400.
+
+```json
+{ "version": 1, "date": "2026-12-01", "tur": "kasa-okc", "durum": "acik", "istenir": true, "var": 0,
+  "etiket": "Pavo gün sonu fişi", "beko": false, "sinir": { "gunluk": 6, "kalan": 6, "bolum": 3 } }
+```
+
+| Alan | Anlamı |
+| --- | --- |
+| `durum` | `acik` (gönderilebilir), `gun_yok` (günün gün sonu panelde yok ya da gün AsilPOS günü değil), `gun_disi` (ileri gün ya da 14 günden eski), `rapor_elle` (günün raporu panelde elle girildi: fotoğraf panelden raporun Düzenle'siyle) |
+| `istenir` | Gün açık ve fotoğraf tamam değil (Kasa sayfasının "Gün sonu fotoğrafı" satırıyla aynı kural, `asilposPhotoDone`): istenen fotoğraf eklenmedi ya da okunamadı. `false` ise kasa düğmeyi yine gösterebilir (isteğe bağlı) |
+| `var` | Günün yazarkasa bölümündeki fotoğraf sayısı |
+| `etiket` | Panelin fotoğrafa verdiği ad ("Pavo gün sonu fişi", "Beko yazarkasa Z raporu", "Yazarkasa Z"); gün yoksa `null` |
+| `beko` | Şubenin yazarkasası Tuzla'nın Beko'su (`tokenkablo`): kasa metni "Beko yazarkasadan alınan Z raporunun fotoğrafı" der |
+| `sinir` | `gunluk` (6), `kalan` (bugün kasadan daha kaç fotoğraf kabul edilir), `bolum` (yazarkasa bölümünün sınırı, 3) |
+
+**Neden ayrı GET, gün sonu yanıtına alan değil:** gün sonunun 200'ü gönderim anını söyler, fotoğraf durumu ise sonra
+değişir (Pavo'nun sonucu ikinci gönderimle gelir, personel telefondan ekler, yönetici siler). Pos/gun'un ve bağlantının
+gövdesine dokunulmadı (eski kasa ve testleri aynı); ayrıca GET'in 404'ü eski paneli tanıtır.
+
+### Hata kodları
+
+Sıra: anahtar → boyut → imza → gövde → şube → hız → aynı `requestId` → gün → sınırlar. Bütün yanıtlar
+`Cache-Control: no-store`; 400, 403, 409, 413 ve 429'da `message` (Türkçe, kasada gösterilebilir) var.
+
+| Durum | Gövde | Ne zaman | Kasa ne yapar |
+| --- | --- | --- | --- |
+| 200 | yukarıda | Kaydedildi ya da aynı `requestId` daha önce kaydedilmişti (`yeni: false`) | Tamam |
+| 400 | `{"error":"invalid","field","message"}` | `field`: `body` (JSON değil), `version`, `date`, `tur`, `requestId`, `gonderen`, `sube`, `gorsel` (base64 değil, görsel değil, ölçü dışı); GET'te `date` ya da bilinmeyen sorgu | Yeniden denemez; `message`'ı gösterir |
+| 401 | `{"error":"unauthorized"}` | İmza yok, yanlış, 5 dakikadan eski / ileri; anahtar hiçbir şubenin değil | Var olan anahtar uyarısı |
+| 403 | `{"error":"wrong_branch","sube","expected"}` | Gövdedeki ya da sorgudaki şube anahtarın şubesi değil | Göndermez (kurulum hatası) |
+| 409 | `{"error":"gun_yok","message"}` | Günün gün sonu panelde yok ya da gün AsilPOS günü değil | Gün sonunu gönderir, sonra yeniden dener |
+| 409 | `{"error":"gun_disi","message"}` | İleri gün ya da 14 günden eski | Yeniden denemez |
+| 409 | `{"error":"rapor_elle","message"}` | Günün raporu panelde elle girildi | "Fotoğrafı panelden ekleyin" |
+| 409 | `{"error":"rejected","message"}` | Bağlama başka bir nedenle reddedildi (nadir); fotoğraf saklanmadı | `message`'ı gösterir |
+| 413 | `{"error":"too_large","message"}` | `Content-Length` 3 MB'ı aşıyor (gövde **okunmadan**; başlıksız gövde okunurken kesilir) ya da görsel 2 MB'tan büyük | Küçültüp yeni `requestId` ile gönderir |
+| 429 | `{"error":"bolum_dolu","message"}` | Günün yazarkasa bölümünde 3 fotoğraf var (panelin kuralı, telefondan eklenenler dahil; rapor başına en çok 6); fotoğraf saklanmadı | Yeniden denemez; yanlışsa yönetici panelden siler |
+| 429 | `{"error":"gunluk_sinir","message"}` | Şube ve gün başına kasadan 6 fotoğraf kabul edildi (sonradan silinenler de sayılır; İşlem geçmişinden) | Yeniden denemez; "panelden ekleyin" |
+| 429 | `{"error":"rate_limited","message"}` + `Retry-After: 600` | Şube başına 10 dakikada 10'dan çok istek (imzası tutan; sunucu örneği başına) | Süre kadar bekler |
+| 503 | `{"error":"not_configured"}` | Hiçbir kasanın anahtarı yok | Düğmeyi gizler |
+| 503 | `{"error":"no_storage","message"}` | Fotoğraf deposu bu ortamda kurulu değil | Düğmeyi gizler |
+| 500 | `{"error":"server_error"}` | Beklenmeyen hata | Aynı `requestId` ile yeniden dener |
+| 404 (JSON'suz) | — | **Eski panel ya da panel geri alındı: uç yok** | Fotoğraf düğmesini gizler, ipucu metnini ("WhatsApp Web'den masaüstüne alıp … ya da Asil yönetim panelinden telefonunuzdan ekleyin") gösterir; gün sonunu etkilemez |
+
+### Sınırlar ve günlük
+
+- **Boyut:** gövde 3 MB, görsel 2 MB, ölçü 200–4096 px. Vercel işlevinin gövde sınırı 4,5 MB; uç proxy'ye girmez
+  (`src/proxy.ts` eşleştiricisi `/api/panel/pos/*`'u kapsamaz).
+- **Sayı:** yazarkasa bölümü 3 (panelin kuralı, telefonla ortak), rapor 6; kasadan şube ve gün başına 6 kabul.
+- **Hız:** şube başına 10 dakikada 10 istek (bellekte, sunucu örneği başına; imzasız istek sayılmaz).
+- **Tekrar güvenliği, göçsüz:** fotoğrafın depodaki yolu panelin biçimindedir (`kasa-okc/YYYY/AA/<36 karakter>.jpg`) ama
+  kimlik iş gününden, şubeden ve `requestId`'den türetilir (`src/lib/asilpos/gun-fotografi.ts` › `posFotoKey`):
+  `<YYYYAAGG>-<şube özeti>-a<şube özeti>-<istek özeti>`. Yolun benzersiz indeksi ikinci kaydı engeller; günün (şube, gün)
+  danışma kilidi aynı anda gelen iki kopyayı sıraya koyar. Üçüncü öbeğin `a`'sı kaynağın işaretidir (panelin rastgele
+  kimliği orada her zaman `4` taşır): Kasa sayfası "AsilPOS'tan" etiketini buradan koyar. Yükleyen kişi yoktur
+  (`photos.created_by` boş, `created_by_name` kasiyerin bildirdiği ad); okumanın `ai_calls.user_id`'si de boş.
+- **Saklama:** panelin kuralı: bağlanınca 400 gün (yazarkasa Z'si), bağlanamayan fotoğraf hemen silinir (silinemezse 2
+  günde).
+- **Okuma ve maliyet:** yanıttan sonra, panelin günlük okuma sınırına sayılır (Ayarlar › Fotoğraftan okuma), fotoğraf
+  başına en çok 3 yapay zekâ okuması; ucuz model (Haiku 5.5, ~0,001 $), gerekirse bir kez güçlü (Opus 5.5, ~0,03 $),
+  yapay zekâ yoksa ya da düşerse kod (OCR, ücretsiz). Okuma düşerse günlük iş yeniden dener.
+- **Günlük:** her istekte tek satır `[asilpos foto] POST anahtar=<şube> gun=<gün> durum=<kod> sonuc=<ok|same|gun_yok|…> kb=<boyut>`;
+  görsel, ad ve `requestId` yazılmaz.
+
+### Sürüm uyumu ve geri alma
+
+- **Yeni panel, kurulu kasa:** kasa bu uca istek atmaz; hiçbir şey değişmez. `pos/gun` ve bağlantı yanıtı aynı.
+- **Kasa önce, panel eski:** GET ve POST 404 döner (JSON'suz): kasa düğmeyi gizler, ipucunu gösterir.
+- **Geri alma:** kod geri alınır (göç yok). Kasadan gelmiş fotoğraflar panelde kalır (etiketi geri alınan kodda
+  "Yazarkasa Z · 23:52 · Ayşe" olur), okunmuş ve bağlı kalır.
+
+### Dosyalar ve testler
+
+`src/lib/asilpos/gun-fotografi.ts` (saf: gövde, yol, işaret, sınırlar), `src/server/asilpos/gun-fotografi.ts` (çekirdek:
+POST, GET, yanıttan sonraki okuma), `src/app/api/panel/pos/gun/fotograf/route.ts` (uç: boyut, sınırlı okuma, günlük),
+`src/server/asilpos/foto.ts` (`attachAsilposDayPhotoCore`'un kasa ekleyeni, `KASA_PHOTO_ACTION`),
+`src/server/storage/photos.ts` (`savePhoto`: yükleyensiz kayıt ve verilen yol), `src/server/data/cash-photos.ts` ve
+`src/lib/photo-rules.ts` (`from: "asilpos"`, etiket). Testler: `tests/kasa-gun-fotografi.test.ts` (saf) ve
+`tests/kasa-gun-fotografi-db.test.ts` (gerçek Postgres'te uçla: PNG / JPEG / WebP, rapora bağlama ve etiket, aynı
+`requestId`, 401, 403, 400 alan adıyla, 413, 409, sınırlar ve 429, GET, okuma hattı ve düşen okuma, bağlantı yanıtı aynı).
+
 ## Güvenlik ve KVKK
 
 - İmza laffogato.net bağlantısınınkiyle aynı kural ve aynı kod (`src/lib/karaoke/signature.ts`): `x-laf-timestamp`
@@ -2267,6 +2437,10 @@ raporu, maliyet ucunda `id`).
 - ModPOS dönemi ucu yalnız imzayla ve yalnız AsilPOS'un şubesi için açılır; kişi adı, kasa ve sayım rakamı taşımaz.
 - Personel ucu yalnız imzayla ve yalnız AsilPOS'un şubesi için açılır; maaş satırının adı ve bağlı hesabın görünen adı
   gider, maaş, e-posta ve ay gitmez.
+- Gün sonu fotoğrafı ucu (GF1) yalnız imzayla açılır, şube anahtardan; gövdede kişi olarak yalnız kasiyerin adı
+  (`gonderen`, isteğe bağlı, en çok 80 karakter) gelir ve fotoğrafın etiketine yazılır. Fişin görseli panelin öbür
+  fotoğraflarıyla aynı özel depoda, aynı erişim ve saklama kurallarıyla durur ([FOTOGRAF.md](FOTOGRAF.md) › Gizlilik).
+  Günlüğe görsel, ad ve istek kimliği yazılmaz.
 - Yedeğe üç tablo (`pos_daily_sales`, `pos_day_reports`, `pos_day_revisions`) kendiliğinden girer (gizli sütun yok). `db:reset` ürünleri baştan yüklediği için günlük satırlar da
   silinir (ürün kimliklerine bağlı); gün sonu özetleri kalır.
 
@@ -2331,6 +2505,8 @@ raporu, maliyet ucunda `id`).
 | `src/lib/asilpos/foto.ts`, `src/server/asilpos/foto.ts`, `src/app/panel/kasa/asilpos-photo.tsx` | Gün sonu tam: personelin gün sonu fotoğrafı (istenen fotoğraflar, rapora bağlama, rapor yokken bekleme, Bugün'ün ve ay satırının durumu), fotoğraf ↔ AsilPOS karşılaştırması ve yöneticinin "Banka POS'a yaz"ı |
 | `tests/asilpos-gun-sonu-tam.test.ts`, `tests/asilpos-gun-sonu-tam-db.test.ts` | Gün sonu tam: alanların okunması, Banka POS ve yazarkasanın otomatik değerleri ve eksiklerin metni, birleştirme, Pavo kartı, kart karşılaştırması, fotoğraf ↔ AsilPOS, Bugün, gün görünümü, e-posta; veritabanında 22.11 kabul günü, personelin fotoğrafı (sürüm ve sayan değişmez), Pavo'nun sonradan gelişi ve elle yazılan alanın korunması, "Banka POS'a yaz", sayımsız günün bekleyen fotoğrafı |
 | `src/server/data/asilpos-day.ts` | Kasa raporunun okuyucusu (yalnız Z; `loadKasaAsilpos` ve ay görünümünün `loadKasaAsilposDays` yalnız geçiş gününden sonra), günün kanıtı (`kasaEvidence`) |
+| `src/lib/asilpos/gun-fotografi.ts`, `src/server/asilpos/gun-fotografi.ts`, `src/app/api/panel/pos/gun/fotograf/route.ts` | Kasanın gün sonu fotoğrafı (GF1): gövde, tekrar güvenli yol ve kaynak işareti (saf); çekirdek (POST, GET, yanıttan sonraki okuma); uç |
+| `tests/kasa-gun-fotografi.test.ts`, `tests/kasa-gun-fotografi-db.test.ts` | Kasanın gün sonu fotoğrafı: gövde, yol, etiket; veritabanında uçla yükleme, bağlama, güvenlik, sınırlar, okuma hattı |
 | `src/app/api/pos/gun/route.ts`, `src/app/api/panel/pos/urunler/route.ts`, `src/app/api/panel/pos/modpos-gunler/route.ts`, `src/app/api/panel/pos/devir/route.ts`, `src/app/api/panel/pos/gider-kategorileri/route.ts`, `src/app/api/panel/pos/personel/route.ts` | Uçlar |
 | `src/lib/asilpos/devir.ts`, `src/server/asilpos/devir.ts` | Kasa zinciri (Faz 3): bir günün devri (`nextOpening`; 200 yanıtı ve devir ucu) |
 | `src/server/asilpos/categories.ts` | Gider kategorileri ucunun çekirdeği (personelin kategorileri; Faz 3) |
