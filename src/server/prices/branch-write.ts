@@ -14,9 +14,11 @@ import {
   type SlotPrices,
 } from "@/lib/prices/branch";
 import type { PushFailure } from "@/lib/site-menu/push";
+import { singleBranchPriceRefusal } from "@/lib/site-menu/listed";
 import { errorCode, errorField, parseBranchPriceAnswer, type SiteBranchPrice } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 import { callSite, lockMenu, readBranchPrices, readMenuSyncState, readSiteSnapshot, replaceBranchRows, SiteRequestError } from "@/server/site-menu/sync";
@@ -101,6 +103,12 @@ export async function writeBranchPrice(user: { name: string }, input: BranchWrit
   const [snapshot, prices] = await Promise.all([readSiteSnapshot(), readBranchPrices()]);
   const item = snapshot.items.find((i) => i.id === input.siteMenuId);
   if (!item) throw new UserError(`Kalem sitenin son listesinde yok; ${consequence}. Siteyle eşitleyip tekrar deneyin.`);
+  // Tek şubeli bağlı kalem (P5, tasarım §8.1): Marina'ya özel kalemin fiyatı tabandır, şube satırı açılmaz
+  if (item.branches?.length === 1 && item.branches[0] === input.branch) {
+    const [state, branches] = await Promise.all([readMenuSyncState(), listBranches()]);
+    const refusal = singleBranchPriceRefusal(item, input.branch, state.homeBranch, branches.find((b) => b.id === input.branch)?.name ?? input.branch);
+    if (refusal) throw new UserError(refusal);
+  }
   const rows = rowsOf(prices.rows, item.id, input.branch);
   const now = branchPriceAt(item, rows, Date.parse(input.effectiveFrom));
   const seen = { M: fromMinor(now.priceMinor), L: fromMinor(now.priceMinorL) };

@@ -4,7 +4,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { after as afterResponse } from "next/server";
 
 import { freshStamps, planMenuSync, targetValues, type SaleValues } from "@/lib/site-menu/plan";
-import { planPush, pushFailureMessage, staleMessage, withoutExpect, type PushBody, type PushFailure } from "@/lib/site-menu/push";
+import { planPush, pushFailureMessage, siteStateMessage, staleMessage, withoutExpect, type PushBody, type PushFailure } from "@/lib/site-menu/push";
 import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, slotPriceMinor, visibilityFromSite, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
@@ -59,7 +59,7 @@ let pullQueuedAt = 0;
  * (`inTx`) havuzdan ikinci bir bağlantı açılmaz, çekme atlanır (sonraki çekme düzeltir). Çekmenin hatası yalnız
  * günlüğe: kullanıcının hatası zaten gösteriliyor.
  */
-async function pullSoon(inTx: boolean): Promise<void> {
+export async function pullSoon(inTx: boolean): Promise<void> {
   const run = async () => {
     try {
       await syncSiteMenu("manual");
@@ -181,6 +181,12 @@ export async function pushSaleChange(
       const current = parseSiteMenuAnswer(res.json);
       const reloaded = await reloadAfterStale(db !== undefined);
       throw new UserError(staleMessage(consequence, { reloaded, sitePrice: plan.price && current ? slotPriceMinor(current, link.slot) : null }), { cause: failure });
+    }
+    if (res.status === 409 && (failure.error === "not_listed" || failure.error === "site_closed")) {
+      // Kalemin sitedeki durumu kopyadakinden farklı (P5: ana şubede listesiz; ya da menüden kalkmış): yazılmadı.
+      // Bağlantı kopuk değil; panel bütün menüyü yeniden okur, eylem sayfayı yeniler (isStaleFailure)
+      const reloaded = await reloadAfterStale(db !== undefined);
+      throw new UserError(siteStateMessage(failure.error, consequence, reloaded), { cause: failure });
     }
     throw new UserError(pushFailureMessage(failure, consequence), { cause: failure });
   }

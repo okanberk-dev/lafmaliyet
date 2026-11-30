@@ -187,15 +187,117 @@ async function itemStates(tx: Tx, ids: number[]): Promise<SaleItemState<Row>[]> 
  * Bağlı kalem `site` özelliği açık her şubenin menüsünde ve müşteri yüzünde (göç 0106 madde 3). Var olan satır (bağ
  * kalkınca `dropBranchesOnUnlink`'in kapattığı) ürün yeniden bağlanınca açılır: yoksa kalem bağlı ama hiçbir şubenin
  * menüsünde olmazdı ve bağlı kalemin şube kartı salt okunur olduğundan yönetici düzeltemezdi. Zaten açık satıra
- * dokunulmaz (`updated_at` ve işaret oynamaz)
+ * dokunulmaz (`updated_at` ve işaret oynamaz).
+ *
+ * P5 (tasarım §8.1): sitenin son listesi kalemin şubelerini (`branches`) taşıyorsa satırlar onu izler: yalnız kalemi
+ * listeleyen site şubeleri açık, öbürleri kapalı (Marina'ya özel kalem Tuzla'nın menüsünde değil). Eski site alanı
+ * göndermez: bugünkü kural. İşaret ve `rev` eşitlemenin sonundaki imza karşılaştırmasıyla oynar (syncSaleItems)
  */
-async function addSiteBranches(tx: Tx, saleItemId: number): Promise<void> {
+async function addSiteBranches(tx: Tx, saleItemId: number, siteMenuId: string, at: Date): Promise<void> {
+  const listed = await siteItemBranches(tx, siteMenuId);
+  if (listed) {
+    await writeSiteBranchRows(tx, saleItemId, listed, await siteBranchIds(tx), at);
+    return;
+  }
   await tx.execute(sql`
     insert into sale_item_branches (sale_item_id, branch_id, on_menu, customer_menu)
     select ${saleItemId}, b.id, true, true from branches b where 'site' = any (b.features)
     on conflict (sale_item_id, branch_id) do update
       set on_menu = true, customer_menu = true, updated_at = now()
       where not (sale_item_branches.on_menu and sale_item_branches.customer_menu)`);
+}
+
+// ---------------------------------------------------------------- Bağlı kalemin şubeleri sitenin (P5)
+
+/** Sitenin son listesinin kopyasında kalemin şubeleri (`branches`); eski sitede ya da kalem kopyada yoksa null */
+async function siteItemBranches(tx: Exec, siteMenuId: string): Promise<string[] | null> {
+  const rows = (await tx.execute(sql`
+    select e -> 'branches' as branches
+    from integration_state st,
+      jsonb_array_elements(case when jsonb_typeof(st.value -> 'items') = 'array' then st.value -> 'items' else '[]'::jsonb end) e
+    where st.key = 'menu_site_items' and e ->> 'id' = ${siteMenuId}
+    limit 1`)) as unknown as { branches: unknown }[];
+  const v = rows[0]?.branches;
+  return Array.isArray(v) && v.every((b) => typeof b === "string") ? (v as string[]) : null;
+}
+
+/** `site` özelliği açık şubeler, kimlik sırasıyla (bağlı kalemin satırları yalnız bunlarda sitenin durumunu izler) */
+async function siteBranchIds(tx: Pick<Tx, "select">): Promise<string[]> {
+  const rows = await tx.select({ id: s.branches.id }).from(s.branches).where(sql`'site' = any (${s.branches.features})`);
+  return rows.map((r) => r.id).sort();
+}
+
+/**
+ * Bağlı kalemin site şubelerindeki satırları sitenin listesine çeker: listelenen şubede `on_menu` ve `customer_menu`
+ * açık (satır yoksa açılır), listelenmeyende kapalı (satır silinmez; satırı yoksa açılmaz). Döner: açılan ve dönen
+ * satırların şubeleri. İşaret oynatmaz (çağıran oynatır)
+ */
+async function writeSiteBranchRows(
+  tx: Tx,
+  saleItemId: number,
+  listed: readonly string[],
+  siteBranches: readonly string[],
+  at: Date,
+  known?: readonly { branchId: string; onMenu: boolean; customerMenu: boolean }[],
+): Promise<{ added: string[]; flipped: string[] }> {
+  const current =
+    known ??
+    (await tx
+      .select({ branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu, customerMenu: s.saleItemBranches.customerMenu })
+      .from(s.saleItemBranches)
+      .where(eq(s.saleItemBranches.saleItemId, saleItemId)));
+  const added: string[] = [];
+  const flipped: string[] = [];
+  for (const branchId of siteBranches) {
+    const want = listed.includes(branchId);
+    const row = current.find((r) => r.branchId === branchId);
+    if (!row) {
+      if (!want) continue;
+      await tx.insert(s.saleItemBranches).values({ saleItemId, branchId, onMenu: true, customerMenu: true, addedAt: at, updatedAt: at });
+      added.push(branchId);
+    } else if (row.onMenu !== want || row.customerMenu !== want) {
+      await tx
+        .update(s.saleItemBranches)
+        .set({ onMenu: want, customerMenu: want, updatedAt: at })
+        .where(and(eq(s.saleItemBranches.saleItemId, saleItemId), eq(s.saleItemBranches.branchId, branchId)));
+      flipped.push(branchId);
+    }
+  }
+  return { added, flipped };
+}
+
+/**
+ * Sitenin kalem şubeleri (`branches`, P5; tasarım §8.1 "sale_item_branches.on_menu ve customer_menu sitenin
+ * branches'ıyla eşit tutulur") bağlı kalemlerin şube satırlarına: çekmede (applySiteList) ve panelin `listed` yazımından
+ * sonra (src/server/site-menu/listed.ts). `branches`'ı olmayan kalem (eski site) atlanır: bugünkü davranış. Yalnız
+ * değişen şubenin işareti oynar (şubeye özgü yazım: satırın `rev`'i, şubenin sayacı; açılan satır yeni kalem gibi
+ * gelir). Çağıranın işleminde, menü kilidi altında
+ */
+export async function mirrorSiteBranches(tx: Tx, items: readonly { id: string; branches?: readonly string[] }[], at: Date = new Date()): Promise<string[]> {
+  const byId = new Map(items.filter((i) => Array.isArray(i.branches)).map((i) => [i.id, i.branches!]));
+  if (!byId.size) return [];
+  const bound = await tx
+    .select({ id: s.saleItems.id, siteMenuId: s.saleItems.siteMenuId })
+    .from(s.saleItems)
+    .where(and(inArray(s.saleItems.siteMenuId, [...byId.keys()]), isNull(s.saleItems.archivedAt)));
+  if (!bound.length) return [];
+  const siteBranches = await siteBranchIds(tx);
+  if (!siteBranches.length) return [];
+  // Bütün satırlar tek sorguda: çekme her pingde koşar, değişmeyen kalem hiçbir şey yazmaz
+  const rows = await tx
+    .select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu, customerMenu: s.saleItemBranches.customerMenu })
+    .from(s.saleItemBranches)
+    .where(inArray(s.saleItemBranches.saleItemId, bound.map((b) => b.id)));
+  const touched = new Set<string>();
+  for (const item of bound.sort((a, b) => a.id - b.id)) {
+    const listed = byId.get(item.siteMenuId!);
+    if (!listed) continue;
+    const r = await writeSiteBranchRows(tx, item.id, listed, siteBranches, at, rows.filter((x) => x.saleItemId === item.id));
+    await bumpBranchRevs(tx, item.id, r.flipped, at);
+    await touchBranchMenu(tx, r.added, at);
+    for (const b of [...r.added, ...r.flipped]) touched.add(b);
+  }
+  return [...touched].sort();
 }
 
 /**
@@ -315,7 +417,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       const name = choice.siteMenuId ? ((await siteItemName(tx, choice.siteMenuId)) ?? row.name) : row.name;
       await tx.update(s.saleItems).set({ siteMenuId: choice.siteMenuId, name, updatedAt: now, updatedBy: opts.by ?? null }).where(eq(s.saleItems.id, target));
       if (choice.siteMenuId) {
-        await addSiteBranches(tx, target);
+        await addSiteBranches(tx, target, choice.siteMenuId, now);
         await dropFuturePanelPrices(tx, target, now);
       } else {
         await dropBranchesOnUnlink(tx, target, now);
@@ -329,7 +431,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
         .returning({ id: s.saleItems.id });
       target = opened.id;
       created.add(target);
-      if (row.siteMenuId) await addSiteBranches(tx, target);
+      if (row.siteMenuId) await addSiteBranches(tx, target, row.siteMenuId, now);
     }
     if (row.saleItemId !== target) {
       await tx.update(s.products).set({ saleItemId: target }).where(eq(s.products.id, row.id));

@@ -21,7 +21,7 @@ import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { logActivity } from "@/server/actions/log";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
-import { syncSaleItems } from "@/server/menu/sale-items";
+import { mirrorSiteBranches, syncSaleItems } from "@/server/menu/sale-items";
 import { recordPriceChange } from "@/server/prices/record";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
@@ -95,6 +95,16 @@ export interface MenuSyncState {
   homeBranch: string | null;
   /** Sitenin kategorileri (`categories`), menü sırasıyla: Yeni ürün'ün "Sitenin kategorisi" listesi; eski sitede boş */
   siteCategories: SiteCategory[];
+  /**
+   * Son başarılı çekmede site yazma ucunda kalemin şubesini duyurdu (`writes.listed`, P5): ürün kartı "Müşteri menüsünde
+   * de göster"i ana şube dışındaki site şubesi için gösterir (src/server/site-menu/listed.ts). Eski sitede false
+   */
+  writesListed: boolean;
+  /**
+   * Son başarılı çekmede site kalem açma ucunda `branches`'ı duyurdu (`writes.createBranches`, P5): Yeni ürün Marina'ya
+   * özel ürünü sitede yalnız Marina'da açar. Eski sitede false: seçenek yalnız ana şube seçiliyken
+   */
+  writesCreateBranches: boolean;
 }
 
 const EMPTY: MenuSyncState = {
@@ -113,14 +123,20 @@ const EMPTY: MenuSyncState = {
   writesName: false,
   homeBranch: null,
   siteCategories: [],
+  writesListed: false,
+  writesCreateBranches: false,
   writesBranchPrice: false,
   pushed: {},
   writesExpect: false,
 };
 
 /** Listenin yetenek bayrakları ve sitenin kategorileri: her başarılı çekmede (liste uygulanmasa da) yazılır */
-function listFlags(list: SiteMenuList): Pick<MenuSyncState, "writesExpect" | "writesBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories"> {
+function listFlags(
+  list: SiteMenuList,
+): Pick<MenuSyncState, "writesExpect" | "writesBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories" | "writesListed" | "writesCreateBranches"> {
   return {
+    writesListed: list.writesListed,
+    writesCreateBranches: list.writesCreateBranches,
     writesExpect: list.writesExpect,
     writesBranchPrice: list.writesBranchPrice,
     writesCreate: list.writesCreate,
@@ -194,6 +210,16 @@ async function writeSnapshot(snapshot: SiteItemsSnapshot, db: Exec): Promise<voi
   await db.execute(sql`
     insert into integration_state (key, value) values (${ITEMS_KEY}, ${JSON.stringify(snapshot)}::jsonb)
     on conflict (key) do update set value = ${JSON.stringify(snapshot)}::jsonb, updated_at = now()`);
+}
+
+/**
+ * Kalemin şube listesi değişti (panelin `listed` yazımı, P5): kopyada yalnız kalemin `branches`'ı yenilenir. Yanıttaki
+ * kalem yazılan şubenin görünümüdür (fiyatı ve durumu o şubenin); ana şubenin kopyasına yalnız şube listesi geçer
+ */
+export async function replaceSnapshotBranches(tx: Tx, id: string, branches: readonly string[]): Promise<void> {
+  const snapshot = await readSiteSnapshot(tx);
+  if (!snapshot.at || !snapshot.items.some((i) => i.id === id)) return;
+  await writeSnapshot({ ...snapshot, items: snapshot.items.map((i) => (i.id === id ? { ...i, branches: [...branches] } : i)) }, tx);
 }
 
 /** Panelin yazımından sonra son listenin kopyasında tek kalemi yeniler (liste hiç alınmadıysa dokunmaz) */
@@ -333,6 +359,8 @@ export async function applySiteList(tx: Tx, list: SiteMenuList, at: Date, tryAt:
   const kept = stale.size ? new Map((await readSiteSnapshot(tx)).items.map((i) => [i.id, i])) : null;
   const items = kept ? list.items.map((i) => (stale.has(i.id) ? (kept.get(i.id) ?? i) : i)) : list.items;
   await writeSnapshot({ now: list.now, at: at.toISOString(), items }, tx);
+  // Kalemin şubeleri (P5): sitenin `branches`'ı bağlı kalemlerin şube satırlarına yansır (eski site göndermez: dokunulmaz)
+  await mirrorSiteBranches(tx, items, at);
   // Şube fiyatı satırları: site gönderdiyse (eski site göndermez; kopya olduğu gibi kalır)
   if (list.branchPrices) await writeBranchPrices({ now: list.now, at: at.toISOString(), rows: list.branchPrices }, tx);
   const iso = at.toISOString();

@@ -36,9 +36,17 @@ export interface ItemMembership {
 /** Hiçbir şubenin menüsünde olmayan kalemin etiketi ve süzgecinin adı */
 export const UNASSIGNED_LABEL = "Şubesiz";
 
-/** Bağlı kalemin şubeleri neden değişmez (kartta ve eylemin hatasında aynı metin) */
+/** Bağlı kalemin şubeleri neden değişmez (kartta ve eylemin hatasında aynı metin; eski site) */
 export const BOUND_BRANCHES_TEXT =
   "Bu ürün laffogato.net menüsüne bağlı: şubeleri sitenin durumunu izler. Sitede ürünün şubesi kalıcı bilgi olunca (tasarım §8.1) buradan değiştirilecek; o güne dek değişmez.";
+
+/**
+ * Bağlı kalemin şubeleri, site şube şube yazımı duyurduysa (P5): ana şubenin yeri bugünkü gibi sitenin; öbür site
+ * şubelerinde "Müşteri menüsünde de göster" (uygulama, masa QR'ı ve kasası; kasalar menüyü siteden alır)
+ */
+export function boundBranchesListedText(homeName: string, others: string): string {
+  return `Bu ürün laffogato.net menüsüne bağlı. ${homeName}'daki yeri (web ve uygulama) sitenin durumunu izler, buradan değişmez. ${others} için "Müşteri menüsünde de göster": uygulamada (şube ${others}) ve ${others} masa QR'ında görünür, kasası menüyü siteden aldığı için ${others} kasasına da gider.`;
+}
 
 /**
  * Menüsünü panelden de alan (`karma`) bir şubenin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4, R5):
@@ -120,13 +128,15 @@ export function resolveNewProductBranches(
 
 /**
  * "Müşteri menüsünde de göster" (bugünkü "Sitede de satılsın"ın yeni adı): ürün laffogato.net'te de açılır (uygulama,
- * masa QR'ı, Tuzla'da web) ve sitenin ana şubesinin kasasına gider. Yalnız seçilen şubelerden biri `site` özelliği açık
- * şubeyse görünür; sitenin ana şubesi seçiliyse açılabilir. Ana şube dışındaki site şubesi (Marina) için siteye yazım
- * sitede kalıcı şube bilgisine bağlı (tasarım §8.1, P5): o güne dek kapalı, nedeni yazılı.
+ * masa QR'ı, Tuzla'da web) ve seçilen site şubelerinin kasasına gider. Yalnız seçilen şubelerden biri `site` özelliği
+ * açık şubeyse görünür. Site kalemi şubesiyle açmayı duyurduysa (`createBranches`, P5; tasarım §8.1) her site şubesi
+ * için açılır: yalnız Marina seçiliyse kalem sitede yalnız Marina'da listelenir (web menüsünde ve şubesiz uygulamada
+ * görünmez). Duyurmadıysa (eski site) yalnız sitenin ana şubesi seçiliyken açılır; ana şube dışındaki site şubesi için
+ * kapalı, nedeni yazılı. `siteBranches`: kalemin sitede listeleneceği şubeler (seçim sırasıyla); `face`: adlarıyla
  */
 export type CustomerMenuChoice =
   | { kind: "hidden" }
-  | { kind: "available" }
+  | { kind: "available"; siteBranches: string[]; face: { home: string | null; others: string[] } }
   | { kind: "blocked"; reason: string };
 
 export function customerMenuChoice(input: {
@@ -135,17 +145,27 @@ export function customerMenuChoice(input: {
   branches: readonly { id: string; name: string; site: boolean }[];
   /** Sitenin ana şubesi (siteye yazım yalnız onun için); bilinmiyorsa null */
   homeBranch: string | null;
+  /** Site kalem açmada `branches` alıyor (`writes.createBranches`); verilmezse false (eski site) */
+  createBranches?: boolean;
 }): CustomerMenuChoice {
   const siteSelected = input.branches.filter((b) => b.site && input.selected.includes(b.id));
   if (!siteSelected.length) return { kind: "hidden" };
-  if (input.homeBranch && input.selected.includes(input.homeBranch)) return { kind: "available" };
+  const home = input.homeBranch ? siteSelected.find((b) => b.id === input.homeBranch) : undefined;
+  if (input.createBranches && input.homeBranch) {
+    return {
+      kind: "available",
+      siteBranches: siteSelected.map((b) => b.id),
+      face: { home: home?.name ?? null, others: siteSelected.filter((b) => b.id !== input.homeBranch).map((b) => b.name) },
+    };
+  }
+  if (home) return { kind: "available", siteBranches: [home.id], face: { home: home.name, others: [] } };
   const names = siteSelected.map((b) => b.name).join(" ve ");
   return { kind: "blocked", reason: customerMenuBlockedText(names) };
 }
 
-/** Ana şube dışındaki site şubesinde seçeneğin yerindeki cümle */
+/** Ana şube dışındaki site şubesinde seçeneğin yerindeki cümle (eski site: kalem açmada `branches` yok) */
 export function customerMenuBlockedText(names: string): string {
-  return `${names} için müşteri menüsüne (uygulama, masa QR'ı) yazım henüz yok: laffogato.net'te ürünün şubesi kalıcı bilgi olunca açılacak. Ürün yalnız seçilen şubelerin kasasına gider.`;
+  return `${names} için müşteri menüsüne (uygulama, masa QR'ı) yazım için laffogato.net'in güncel olması gerekiyor. Ürün yalnız seçilen şubelerin kasasına gider.`;
 }
 
 // ---------------------------------------------------------------- Bağsız kalemin şube fiyatı

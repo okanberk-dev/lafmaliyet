@@ -10,10 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
-import { BOUND_BRANCHES_TEXT } from "@/lib/menu/branches";
+import { BOUND_BRANCHES_TEXT, boundBranchesListedText } from "@/lib/menu/branches";
 import { effectiveFromText, effectiveText, type BranchPriceRule, type SlotPrices } from "@/lib/prices/branch";
 import { fromMinor } from "@/lib/site-menu/slot";
-import { cancelPanelBranchPriceRow, setProductBranch } from "@/server/actions/sale-item-branches";
+import { cancelPanelBranchPriceRow, setProductBranch, setProductCustomerMenu } from "@/server/actions/sale-item-branches";
 
 import { PanelBranchPriceDialog, pricePair } from "../fiyatlar/panel-branch-price-dialog";
 
@@ -24,6 +24,13 @@ export interface ProductBranchesInfo {
   name: string;
   /** Kalem laffogato.net'e bağlı: şubeleri ve şube fiyatı buradan değişmez (tasarım §8.1) */
   bound: boolean;
+  /**
+   * P5: bağlı kalemde ana şube dışındaki site şubesinin müşteri menüsü buradan yazılır (site `writes.listed` duyurdu;
+   * eski sitede false: kart bugünkü gibi salt okunur)
+   */
+  customerSwitch?: boolean;
+  /** Sitenin ana şubesinin adı (web ve şubesiz uygulama onun); bilinmiyorsa null */
+  homeName?: string | null;
   /** Taban (panelin fiyatı), TL; L yoksa 0 */
   base: SlotPrices;
   /** Varsayılan Geçerlilik: sonraki iş günü 05:00 İstanbul */
@@ -37,6 +44,11 @@ export interface ProductBranchesInfo {
     member: boolean;
     onMenu: boolean;
     customerMenu: boolean;
+    /**
+     * P5 "Müşteri menüsünde de göster": bu şubede anahtar var (ana şube dışındaki site şubesi, bağlı kalem) ve kalem
+     * sitede bu şubede listeli mi; anahtar yoksa null
+     */
+    customerListed?: boolean | null;
     /** Şubede şu an geçerli fiyat, TL; `from` şubenin kendi satırının anı (taban geçerliyse null); bilinmiyorsa null */
     price: (SlotPrices & { from: string | null }) | null;
     /** Bağsız kalemde panelin bu şubedeki satırları (pencere ve planlananlar); bağlı kalemde boş */
@@ -64,6 +76,21 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
     });
   }
 
+  /** Müşteri menüsü (P5): önce sitede, site kabul edince panelde; siteye ulaşılamazsa hiçbir şey değişmez */
+  function toggleCustomer(b: ProductBranchesInfo["branches"][number], listed: boolean) {
+    start(async () => {
+      const res = await setProductCustomerMenu({ productId: info.productId, branchId: b.id, listed });
+      if (!res.ok) return void toast.error(res.error);
+      if (res.data.changed) {
+        toast.success(listed ? `${info.name} ${b.name} müşteri menüsüne eklendi` : `${info.name} ${b.name} müşteri menüsünden çıkarıldı`, {
+          description: listed
+            ? `Uygulamada (şube ${b.name}) ve ${b.name} masa QR'ında birkaç dakika içinde görünür; ${b.name} kasasına da gelir.`
+            : `Uygulamadan ve ${b.name} masa QR'ından birkaç dakika içinde kalkar; ${b.name} kasasında satılmaz.`,
+        });
+      }
+    });
+  }
+
   function cancel(b: ProductBranchesInfo["branches"][number], r: BranchPriceRule) {
     start(async () => {
       const res = await cancelPanelBranchPriceRow({ saleItemId: info.saleItemId, branchId: b.id, effectiveFrom: r.effectiveFrom });
@@ -79,13 +106,30 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
         title="Satıldığı şubeler"
         description={
           info.bound
-            ? "laffogato.net'e bağlı ürün: şubeleri sitenin durumunu izler."
+            ? info.customerSwitch
+              ? "laffogato.net'e bağlı ürün: şubeleri sitenin durumunu izler; öbür şubenin müşteri menüsü buradan."
+              : "laffogato.net'e bağlı ürün: şubeleri sitenin durumunu izler."
             : "Ürün işaretli şubelerin menüsünde; menünün kaynağı geçiş dönemindeki şubenin kasası onu panelden alır."
         }
         meta={<span className="tabular">{menuCount ? `${menuCount} şubede menüde` : "Hiçbir şubede değil"}</span>}
       />
       <CardContent className="space-y-3">
-        {info.bound ? <Notice tone="neutral" size="sm" title="Şubeler burada değişmez" text={BOUND_BRANCHES_TEXT} /> : null}
+        {info.bound && info.customerSwitch ? (
+          <Notice
+            tone="neutral"
+            size="sm"
+            title="Müşteri menüsü şube şube"
+            text={boundBranchesListedText(
+              info.homeName ?? "Ana şube",
+              info.branches
+                .filter((b) => b.customerListed !== null && b.customerListed !== undefined)
+                .map((b) => b.name)
+                .join(" ve ") || "Öbür şube",
+            )}
+          />
+        ) : info.bound ? (
+          <Notice tone="neutral" size="sm" title="Şubeler burada değişmez" text={BOUND_BRANCHES_TEXT} />
+        ) : null}
         <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
           {info.branches.map((b) => {
             const planned = b.rows.filter((r) => Date.parse(r.effectiveFrom) > nowMs);
@@ -94,9 +138,13 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
               <li key={b.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="font-medium text-ink">{b.name}</p>
-                  <p className="text-[13px] text-ink-mute">
-                    Müşteri menüsünde: {b.member && b.customerMenu ? "evet" : info.bound ? "hayır" : "hayır (siteye bağlı değil)"}
-                  </p>
+                  {b.customerListed === null || b.customerListed === undefined ? (
+                    <p className="text-[13px] text-ink-mute">
+                      Müşteri menüsünde: {b.member && b.customerMenu ? "evet" : info.bound ? "hayır" : "hayır (siteye bağlı değil)"}
+                    </p>
+                  ) : (
+                    <p className="text-[13px] text-ink-mute">{`Uygulama (şube ${b.name}), masa QR'ı ve kasası`}</p>
+                  )}
                 </div>
                 <div className="min-w-0 basis-36 text-sm">
                   {b.price ? (
@@ -131,15 +179,27 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
                       Şube fiyatı
                     </Button>
                   ) : null}
-                  <Switch
-                    checked={b.member && b.onMenu}
-                    onChange={(v) => toggle(b, v)}
-                    disabled={info.bound || pending}
-                    label={`${info.name} ${b.name} menüsünde`}
-                    showText
-                    onText="Menüde"
-                    offText="Menüde değil"
-                  />
+                  {b.customerListed === null || b.customerListed === undefined ? (
+                    <Switch
+                      checked={b.member && b.onMenu}
+                      onChange={(v) => toggle(b, v)}
+                      disabled={info.bound || pending}
+                      label={`${info.name} ${b.name} menüsünde`}
+                      showText
+                      onText="Menüde"
+                      offText="Menüde değil"
+                    />
+                  ) : (
+                    <Switch
+                      checked={b.customerListed}
+                      onChange={(v) => toggleCustomer(b, v)}
+                      disabled={pending}
+                      label={`${info.name} ${b.name} müşteri menüsünde de göster`}
+                      showText
+                      onText="Müşteri menüsünde de göster"
+                      offText="Müşteri menüsünde değil"
+                    />
+                  )}
                 </div>
               </li>
             );

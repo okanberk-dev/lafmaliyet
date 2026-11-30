@@ -419,6 +419,17 @@ girdikten sonra).
   adımının yeniden koşması (yapılmadı: kalemsiz ürün ilk düzenlemede eşitlenir), kipin ekranı ve `writeMenuKaynagi`'nin
   eyleme bağlanması (P3 `karma`, P6 `panel`), kasanın raporunun ekranı (P6), işaret taşıyıcıları (P4).
 
+## 30 Kasım: P5 siteyle şube üyeliği (dal p5-siteyle-sube-uyeligi)
+
+- Site tarafı canlıda: S3 (#311, kalemin şubeleri okumada) ve S3b (#314, `POST /api/panel/menu {id, branch, listed}`,
+  kalem açmada `branches`, `writes.listed` / `writes.createBranches`). Panel: okuma, şube satırlarının sitenin
+  `branches`'ını izlemesi, ürün kartında Marina için "Müşteri menüsünde de göster", Yeni ürün ve Sitede aç ve bağla'da
+  Marina'ya özel açılış, tek şubeli kalemde fiyat tabanda, ana şubede listesiz kalemin panelde Tükendi sayılmaması.
+  Belge: [docs/SITE-MENU.md › Kalemin şubeleri](../SITE-MENU.md). Göç yok; kasa kipi `site` kalır.
+- Bilerek sonraya: ana şube dışındaki tek şubenin kalemini başka şubeye eklerken fiyatın şube satırına taşınması (bugün
+  çıkmaz: Tuzla panelden değişmez; panel reddeder); Marina'ya özel kalemde Marina'nın Tükendi'sinin panelde görünmesi
+  (panelin okuması Tuzla'nın; Tükendi Marina kasasından).
+
 ## 29 Kasım: Tuzla'nın ModPOS geçmişi, içe aktarma (dal modpos-gecmis-ice-aktar)
 
 - Sahibin istekleri: Tuzla (29 Kasım'da AsilPOS'a geçti) için ModPOS'taki geçmiş (ciro, ödeme türleri, KDV, fiş,

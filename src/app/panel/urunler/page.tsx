@@ -166,6 +166,8 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
     branches: selling.map((b) => ({ id: b.id, name: b.name, site: hasFeature(b, "site") })),
     defaults: defaultNewProductBranches(scope, selling),
     homeBranch: site.state.homeBranch,
+    // P5: site kalem açmada şubeyi duyurduysa Marina'ya özel ürün sitede yalnız Marina'da açılır
+    createBranches: site.configured && site.state.writesCreateBranches,
   };
   // Yeni ürünün aynı ad + boy denetimi ve kopyalama listesi bütün ürünlerden (şube kapsamı değil)
   const productOptions = allRows.map((r) => ({

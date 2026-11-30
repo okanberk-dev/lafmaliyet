@@ -11,6 +11,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Kasa menüsü P5: siteyle şube üyeliği** (30 Kasım; panel #243, dal `p5-siteyle-sube-uyeligi`; site #311 S3 ve #314 S3b sonrası;
+  [docs/SITE-MENU.md › Kalemin şubeleri](docs/SITE-MENU.md), tasarım
+  [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §8.1): okumada kalemin `branches`, `listed`,
+  `onMenu` ve `writes.listed` / `writes.createBranches`; bağlı kalemin şube satırları sitenin `branches`'ını izler; ürün
+  kartında Marina için "Müşteri menüsünde de göster" (önce site `{id, branch, listed}`, sonra panel; yalnız Marina'nın
+  işareti); Yeni ürün'de yalnız Marina seçiliyken de açılır (`branches: ["marina"]`; `otherBranchesClosed: false`
+  düzeltilmeden panelde ürün açılmaz); Sitede aç ve bağla ürünün şubeleriyle; tek şubeli bağlı kalemde şube fiyatı
+  yazılmaz; ana şubede listesiz kalem panelde Tükendi sayılmaz. Göç yok; eski sitede bugünkü davranış. Kasa kipi `site`.
 - **Site Paraşüt erişimini panelden alır, panel tarafı** (30 Kasım; dal `pt1-parasut-anahtar-araci`, PT1): imzalı `POST
   /api/panel/parasut/anahtar` (panel ↔ site imzası, `KARAOKE_SYNC_SECRET`) gövde `{companyId}` → 200 `{ accessToken,
   expiresAt, companyId }`; 409 `company_mismatch`, 503 `not_connected` / `refresh_failed`, 401, 429 (dakikada 30).

@@ -160,7 +160,8 @@ async function context(tx: Tx, id: string): Promise<Context> {
   const snapshot = await readSiteSnapshot(tx);
   const snap = snapshot.items.find((i) => i.id === id);
   const rows = await itemRows(tx, id, snap);
-  if (!snap || !rows.length) throw new UserError(SOLD_OUT_TEXT.missing);
+  // Ana şubede listesiz kalem (P5) bu kartta yok (kart ana şubenin satırını yazar)
+  if (!snap || snap.listed === false || !rows.length) throw new UserError(SOLD_OUT_TEXT.missing);
   const name = rows.find((r) => r.active)?.name ?? rows[0].name;
   return { id, name, rows, snap, snapshotItems: snapshot.items, record };
 }

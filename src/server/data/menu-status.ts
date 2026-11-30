@@ -44,7 +44,8 @@ async function boardInputs(): Promise<{ rows: SoldOutRow[]; items: SoldOutItem[]
     const slot: SiteMenuSlot = r.siteMenuSlot;
     return [{ id: r.id, name: r.name, size: r.size, siteMenuId: r.siteMenuId, siteMenuSlot: slot, link: linkStatus(byId.get(r.siteMenuId), slot), active: r.active }];
   });
-  return { rows, items: snapshot.items.map(toSoldOutItem) };
+  // Ana şubede listesiz kalem (P5: yalnız öbür şubede satılan) Tükenenler'de yok: kart ana şubenin satırını yazar
+  return { rows, items: snapshot.items.filter((i) => i.listed !== false).map(toSoldOutItem) };
 }
 
 export interface SoldOutView {

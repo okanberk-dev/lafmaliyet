@@ -40,6 +40,11 @@ export interface SiteCreateBody {
   taxRatePct: number | null;
   /** Menüde hemen görünsün */
   onMenu: boolean;
+  /**
+   * Kalemin menüsünde olacağı şubeler (P5; sitenin `writes.createBranches`'ı): yalnız ana şube dışındaki site şubesi
+   * seçildiyse ya da birden çok site şubesi seçildiyse gönderilir. Yoksa bugünkü gibi ana şube
+   */
+  branches?: string[];
 }
 
 /** Sitedeki ad: boşluklar teke iner, baştaki ve sondaki boşluk atılır */
@@ -47,9 +52,9 @@ export function cleanSiteName(name: string): string {
   return name.normalize("NFC").replace(/\s+/g, " ").trim();
 }
 
-/** Gövde, sözleşmedeki sırayla (requestId, actor, name, categoryKey, fiyatlar, KDV, onMenu) */
+/** Gövde, sözleşmedeki sırayla (requestId, actor, name, categoryKey, fiyatlar, KDV, onMenu, branches); `branches` yoksa alan hiç yok */
 export function buildCreateBody(input: Omit<SiteCreateBody, "actor"> & { actor: string | null | undefined }): SiteCreateBody {
-  return {
+  const body: SiteCreateBody = {
     requestId: input.requestId,
     actor: pushActor(input.actor),
     name: cleanSiteName(input.name),
@@ -59,6 +64,47 @@ export function buildCreateBody(input: Omit<SiteCreateBody, "actor"> & { actor: 
     taxRatePct: input.taxRatePct,
     onMenu: input.onMenu,
   };
+  if (input.branches?.length) body.branches = [...new Set(input.branches)];
+  return body;
+}
+
+/**
+ * Müşteri yüzü (P5): ürünün hangi şubelerin müşteri menüsünde olduğu. Ana şube (`home`, Tuzla): web ve uygulama; öbür
+ * site şubeleri (`others`, Marina): uygulama (şube seçilince) ve o şubenin masa QR'ı; web menüsü ana şubenindir.
+ * Düz metin (eski çağıranlar) yalnız ana şubedir.
+ */
+export interface SiteFace {
+  home: string | null;
+  others: string[];
+}
+
+const asFace = (f: string | SiteFace): SiteFace => (typeof f === "string" ? { home: f, others: [] } : f);
+const joinNames = (names: readonly string[]) => names.join(" ve ");
+
+/** "Tuzla: web ve uygulama", "Marina: uygulama ve masa QR'ı; web menüsünde görünmez" ya da ikisi */
+export function faceText(face: string | SiteFace): string {
+  const f = asFace(face);
+  const others = f.others.length ? `${joinNames(f.others)}: uygulama ve masa QR'ı` : "";
+  if (f.home && others) return `${f.home}: web ve uygulama; ${others}`;
+  if (f.home) return `${f.home}: web ve uygulama`;
+  return `${others}; web menüsünde görünmez`;
+}
+
+/** Ürünün geleceği kasalar: "Tuzla kasasına", "Marina kasasına", "Tuzla ve Marina kasalarına" */
+function faceKasa(face: string | SiteFace): string {
+  const f = asFace(face);
+  const names = [...(f.home ? [f.home] : []), ...f.others];
+  return names.length > 1 ? `${joinNames(names)} kasalarına` : `${names[0] ?? ""} kasasına`;
+}
+
+/**
+ * Seçilen şubelerin müşteri yüzü: `ids` site şubeleri (seçim sırasıyla), `homeBranch` sitenin ana şubesi. Ad
+ * bilinmeyen şube atılır; hiçbiri yoksa null
+ */
+export function siteFaceFor(ids: readonly string[], branches: readonly { id: string; name: string }[], homeBranch: string | null): SiteFace | null {
+  const known = branches.filter((b) => ids.includes(b.id));
+  if (!known.length) return null;
+  return { home: known.find((b) => b.id === homeBranch)?.name ?? null, others: known.filter((b) => b.id !== homeBranch).map((b) => b.name) };
 }
 
 /** Sitenin aynı ad kuralı: Türkçe büyük / küçük harf ve boşluk farkı gözetilmez ("Fıstıklı  latte" = "FISTIKLI LATTE") */
@@ -83,7 +129,13 @@ export type SiteCreateOption =
   | { kind: "hidden" }
   | { kind: "unsupported" }
   | { kind: "other-branch"; homeName: string }
-  | { kind: "available"; categories: SiteCategory[]; homeName: string };
+  | {
+      kind: "available";
+      categories: SiteCategory[];
+      homeName: string;
+      /** Müşteri yüzü ana şubeden başkaysa (P5: ürün Marina'nın menüsünde açılır); yoksa ana şube */
+      face?: SiteFace;
+    };
 
 /** Şube seçimi sitede satışa izin veriyor mu: "Tümü" ya da sitenin ana şubesi */
 export function siteScopeAllowed(scope: string, homeBranch: string | null): boolean {
@@ -122,13 +174,13 @@ export function otherBranchMessage(homeName: string): string {
  * Anahtarın etiketi (Ş-E4'ten beri "Müşteri menüsünde de göster"; eski adı "Sitede de satılsın"): müşteri yüzünün hangi
  * şubenin olduğunu söyler
  */
-export function siteCreateLabel(homeName: string): string {
-  return `Müşteri menüsünde de göster (${homeName}: web ve uygulama)`;
+export function siteCreateLabel(homeName: string | SiteFace): string {
+  return `Müşteri menüsünde de göster (${faceText(homeName)})`;
 }
 
-/** Anahtarın ve başarı bildiriminin kasa cümlesi: ürün ana şubenin kasasına da gelir */
-export function siteCreateKasaNote(homeName: string): string {
-  return `AsilPOS kasaları menüyü siteden aldığı için ürün ${homeName} kasasına da gelir.`;
+/** Anahtarın ve başarı bildiriminin kasa cümlesi: ürün müşteri yüzünün şubelerinin kasasına da gelir */
+export function siteCreateKasaNote(homeName: string | SiteFace): string {
+  return `AsilPOS kasaları menüyü siteden aldığı için ürün ${faceKasa(homeName)} da gelir.`;
 }
 
 /** Eski sitede seçeneğin yerindeki cümle; eylem de aynı metinle reddeder */
@@ -219,7 +271,7 @@ export function siteAdminHref(base: string, id: string): string {
  * kasalarında birkaç dakika içinde; kesin süre verilmez) ve görsel / açıklama için sitenin paneli. `onMenu`: kalem
  * sitede Satışta açıldı. `recovered`: ürün ilk (sonucu bilinmeyen) denemede sitede açılmıştı.
  */
-export function createdNotice(name: string, opts: { onMenu: boolean; recovered: boolean; homeName: string }): { title: string; description: string } {
+export function createdNotice(name: string, opts: { onMenu: boolean; recovered: boolean; homeName: string | SiteFace }): { title: string; description: string } {
   const title = opts.recovered
     ? `${name} ilk denemede sitede açılmıştı; panelde de açıldı, şimdi reçetesini girin`
     : `${name} sitede de açıldı${opts.onMenu ? "" : " (menüde gizli)"}; şimdi reçetesini girin`;
@@ -227,7 +279,14 @@ export function createdNotice(name: string, opts: { onMenu: boolean; recovered: 
 }
 
 /** Bildirimin yansıma cümlesi: webde hemen; uygulamada ve gün açıkken ana şubenin kasasında birkaç dakika içinde */
-function siteVisibilityText(onMenu: boolean, homeName: string): string {
+function siteVisibilityText(onMenu: boolean, homeName: string | SiteFace): string {
+  if (typeof homeName !== "string") {
+    // P5: müşteri yüzü ana şubeden başka şubeyi de (ya da yalnız onu) kapsıyor; ana şube yoksa web menüsünde görünmez
+    const when = homeName.home ? "webde hemen, uygulamada birkaç dakika içinde" : "uygulamada ve masa QR'ında birkaç dakika içinde";
+    return onMenu
+      ? `Müşteri menüsü (${faceText(homeName)}): ${when} görünür. ${siteCreateKasaNote(homeName).replace(/\.$/, "")}, gün açıkken birkaç dakika içinde.`
+      : `Sitede menüye konunca müşteri menüsünde (${faceText(homeName)}) görünür. ${siteCreateKasaNote(homeName)}`;
+  }
   return onMenu
     ? `Web ve uygulama (${homeName}): webde hemen, uygulamada birkaç dakika içinde görünür. ${siteCreateKasaNote(homeName).replace(/\.$/, "")}, gün açıkken birkaç dakika içinde.`
     : `Sitede menüye konunca web ve uygulamada (${homeName}) görünür. ${siteCreateKasaNote(homeName)}`;
@@ -269,17 +328,17 @@ export function existingSiteRows(
 export const OPEN_EXISTING_LINKED = "Bu ürün sitede zaten bir kaleme bağlı; Site menüsü kartından değiştirin.";
 
 /** Pencerenin açıklaması: sitede satışın hangi şubenin olduğunu ve kasaya geleceğini söyler */
-export function openExistingDescription(homeName: string): string {
-  return `Ürün laffogato.net menüsünde açılır ve bu ürüne bağlanır (${homeName}: web ve uygulama). ${siteCreateKasaNote(homeName)} Reçete ve geçmiş yerinde kalır.`;
+export function openExistingDescription(homeName: string | SiteFace): string {
+  return `Ürün laffogato.net menüsünde açılır ve bu ürüne bağlanır (${faceText(homeName)}). ${siteCreateKasaNote(homeName)} Reçete ve geçmiş yerinde kalır.`;
 }
 
 /** Kartın cümlesi (düğmenin üstünde): sitede satışın hangi şubenin olduğunu ve kasaya geleceğini söyler */
-export function openExistingHint(homeName: string): string {
-  return `Ürün sitede yoksa buradan açın (${homeName}: web ve uygulama). ${siteCreateKasaNote(homeName)}`;
+export function openExistingHint(homeName: string | SiteFace): string {
+  return `Ürün sitede yoksa buradan açın (${faceText(homeName)}). ${siteCreateKasaNote(homeName)}`;
 }
 
 /** Başarı bildirimi (var olan ürün): yansıma cümlesi "Sitede de satılsın"ınkiyle aynı */
-export function openedNotice(name: string, opts: { onMenu: boolean; recovered: boolean; homeName: string }): { title: string; description: string } {
+export function openedNotice(name: string, opts: { onMenu: boolean; recovered: boolean; homeName: string | SiteFace }): { title: string; description: string } {
   const title = opts.recovered ? `${name} ilk denemede sitede açılmıştı; şimdi bu ürüne bağlandı` : `${name} sitede açıldı ve bu ürüne bağlandı${opts.onMenu ? "" : " (menüde gizli)"}`;
   return { title, description: `${siteVisibilityText(opts.onMenu, opts.homeName)} Görsel ve açıklama için sitenin panelini açın.` };
 }

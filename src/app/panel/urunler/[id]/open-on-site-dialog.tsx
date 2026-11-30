@@ -19,6 +19,7 @@ import {
   siteNameTaken,
   validSitePrice,
   type ExistingSiteRow,
+  type SiteFace,
 } from "@/lib/site-menu/create";
 import type { SiteCategory } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
@@ -54,7 +55,8 @@ export function OpenOnSiteDialog({
   product: { id: number; name: string; active: boolean; showOnMenu: boolean };
   rows: ExistingSiteRow[];
   categories: SiteCategory[];
-  homeName: string;
+  /** Müşteri yüzü: ana şubenin adı ya da (P5) ürünün site şubeleri */
+  homeName: string | SiteFace;
   /** Sitenin son listesi: aynı adlı kalem istek gitmeden uyarılır */
   items: { id: string; name: string }[];
   onClose: () => void;
@@ -110,7 +112,7 @@ export function OpenOnSiteDialog({
     if (!res.ok) return void toast.error(res.error);
     const r = res.data;
     if (r.status === "linked") {
-      const notice = openedNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered, homeName: r.homeName });
+      const notice = openedNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered, homeName: r.face.home && !r.face.others.length ? r.homeName : r.face });
       toast.success(notice.title, {
         description: notice.description,
         duration: 12_000,

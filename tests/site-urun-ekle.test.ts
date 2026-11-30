@@ -184,9 +184,9 @@ test("pencere: seçenek kapalıyken bugünkü createProduct, açıkken createPro
   assert.match(src, /createProduct\(\{ name, size, categoryId, price: p, copyFromId/);
   assert.match(src, /createProductOnSite\(/);
   assert.match(src, /const \[requestId\] = useState\(\(\) => crypto\.randomUUID\(\)\)/);
-  assert.match(src, /title=\{siteCreateLabel\(site\.option\.homeName\)\}/);
+  assert.match(src, /title=\{siteCreateLabel\(face \?\? site\.option\.homeName\)\}/);
   assert.match(src, /otherBranchMessage\(site\.option\.homeName\)/);
-  assert.match(src, /\$\{siteCreateKasaNote\(site\.option\.homeName\)\}/);
+  assert.match(src, /\$\{siteCreateKasaNote\(face \?\? site\.option\.homeName\)\}/);
   // Eylem yöneticinin ve sunucu yeniden denetler
   const action = readFileSync("src/server/actions/site-menu.ts", "utf8");
   assert.match(action, /export async function createProductOnSite[\s\S]*?await requireAdmin\(\)/);

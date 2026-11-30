@@ -15,6 +15,14 @@ import { z } from "zod";
  * ya da bozuksa yok sayılır, liste yine kabul edilir (docs/planlar/menu-yonetimi.md §6.1). `writes.name` (29 Kas 2026):
  * yazma ucu kalemin adını da alır (`name`, `expect.name`; ürün kartı › "Sitedeki adı", Site menüsü › "ModPOS adları").
  *
+ * Kalemin şubeleri (P5, 30 Kas 2026; sitenin docs/PANEL-MENU.md › Kalemin şubeleri, tasarım
+ * docs/planlar/kasa-menu-panelden.md §8.1): kalemde `branches` (kalemi listeleyen şubeler, sitenin sırasıyla), `listed`
+ * (okumanın şubesi, panelde ana şube, kalemi listeliyor mu) ve `onMenu` (sitenin menü bayrağı, her şube). Üçü de isteğe
+ * bağlıdır: eski sitede yoksa ya da bozuksa yok sayılır, kalem bugünkü gibi okunur. `writes.listed` (yazma ucu
+ * `{id, branch, listed}` alır) ve `writes.createBranches` (kalem açma ucu `branches` alır) yeni bayraklardır.
+ * Ana şubede listesiz kalem (yalnız öbür şubede satılan, ör. Marina'ya özel) okumada `isActive: false` gelir; panel onu
+ * "Tükendi" saymaz: durumu `onMenu`'dur (normalizeListed).
+ *
  * Fiyat ve durum alanları (id, priceMinor, priceMinorL, isActive) katıdır: biri bozuksa liste bütünüyle reddedilir
  * (bozuk satırı atlamak onu "sitede silinmiş" gösterip bağlantıyı kaldırırdı). Ad, kategori, sıra ve zaman gösterim
  * içindir; bozuksa boş ya da 0 sayılır, metinler kısaltılır. Bilinmeyen yeni alanlar atılır (site v1'e alan ekleyebilir).
@@ -44,7 +52,21 @@ export interface SiteMenuItem {
   isActive: boolean;
   sortOrder: number;
   updatedAt: string;
+  /**
+   * Okumanın şubesi (panelde ana şube) kalemi listeliyor mu (P5); eski sitede yok. false: kalem ana şubenin menüsünde
+   * değil (web ve şubesiz uygulamada görünmez), yalnız `branches`'taki şubelerde satılır
+   */
+  listed?: boolean;
+  /** Kalemi listeleyen şubeler, sitenin sırasıyla (P5); eski sitede yok: bugünkü davranış (her site şubesi) */
+  branches?: string[];
+  /** Sitenin menü bayrağı (her şube; taslak ya da sitede menüden kaldırılmış: false); eski sitede yok */
+  onMenu?: boolean;
 }
+
+/** Şube anahtarı (tuzla, marina): sitenin `SITE_BRANCHES`'ı, panelin şube kimliğiyle aynı */
+export const SITE_BRANCH_KEY = /^[a-z][a-z0-9-]{1,23}$/;
+/** Kalemin şube listesi en çok bu kadar (fazlası bozuk sayılır, alan yok sayılır) */
+export const SITE_ITEM_BRANCHES_MAX = 20;
 
 const isoTime = z
   .string()
@@ -70,7 +92,47 @@ export const siteMenuItemSchema = z.object({
     .string()
     .catch("")
     .transform((v) => (Number.isFinite(Date.parse(v)) ? v.slice(0, 40) : "")),
+  // P5: isteğe bağlı; bozuksa yok sayılır (kalem bugünkü gibi okunur)
+  listed: z.boolean().optional().catch(undefined),
+  branches: z
+    .array(z.string().regex(SITE_BRANCH_KEY))
+    .max(SITE_ITEM_BRANCHES_MAX)
+    .transform((v) => [...new Set(v)])
+    .optional()
+    .catch(undefined),
+  onMenu: z.boolean().optional().catch(undefined),
 });
+
+type ParsedItem = z.output<typeof siteMenuItemSchema>;
+
+/**
+ * Ayrıştırılan kalem panelin biçiminde: gelmeyen isteğe bağlı alan nesnede hiç yer almaz (kopyada ve testlerde eski
+ * biçim aynı kalır). Ana şubede listesiz kalemin durumu sitenin menü bayrağıdır (`onMenu`): kalem öbür şubede satılır,
+ * panelin "Tükendi"si ana şubenin satırıdır ve ona yazılmaz (src/lib/site-menu/push.ts › planPush). Böylece Marina'ya
+ * özel ürün panelde QR menüden kalkmış görünmez, Tükenenler'e düşmez.
+ */
+export function normalizeListed(item: ParsedItem): SiteMenuItem {
+  const out: SiteMenuItem = {
+    id: item.id,
+    name: item.name,
+    categoryKey: item.categoryKey,
+    categoryLabel: item.categoryLabel,
+    priceMinor: item.priceMinor,
+    priceMinorL: item.priceMinorL,
+    isActive: item.listed === false ? (item.onMenu ?? item.isActive) : item.isActive,
+    sortOrder: item.sortOrder,
+    updatedAt: item.updatedAt,
+  };
+  if (item.listed !== undefined) out.listed = item.listed;
+  if (item.branches !== undefined) out.branches = item.branches;
+  if (item.onMenu !== undefined) out.onMenu = item.onMenu;
+  return out;
+}
+
+/** Kalem ana şubede listesiz mi (yalnız öbür şubede satılıyor); eski sitede hiçbir kalem değil */
+export function notListedAtHome(item: Pick<SiteMenuItem, "listed"> | null | undefined): boolean {
+  return item?.listed === false;
+}
 
 /**
  * Şubenin kendi fiyat satırı (sitenin `menu_item_branch_prices`'ı; src/lib/prices/branch.ts): `priceMinor` M ya da tek
@@ -105,7 +167,14 @@ const branchPricesSchema = z.array(siteBranchPriceSchema).max(SITE_BRANCH_PRICES
 
 /** Yetenek bayrağı: yoksa ya da bozuksa hiçbir yeni alan duyurulmamış sayılır (eski site) */
 const writesSchema = z
-  .object({ expect: z.boolean().catch(false), branchPrice: z.boolean().catch(false), create: z.boolean().catch(false), name: z.boolean().catch(false) })
+  .object({
+    expect: z.boolean().catch(false),
+    branchPrice: z.boolean().catch(false),
+    create: z.boolean().catch(false),
+    name: z.boolean().catch(false),
+    listed: z.boolean().catch(false),
+    createBranches: z.boolean().catch(false),
+  })
   .partial()
   .optional()
   .catch(undefined);
@@ -181,6 +250,10 @@ export interface SiteMenuList {
   homeBranch: string | null;
   /** Sitenin kategorileri, menü sırasıyla; eski sitede ya da bozuksa boş */
   categories: SiteCategory[];
+  /** Site yazma ucunda `{id, branch, listed}`'i kabul ediyor (`writes.listed`, P5); yoksa false: "Müşteri menüsünde de göster" yok */
+  writesListed: boolean;
+  /** Site kalem açma ucunda `branches`'ı kabul ediyor (`writes.createBranches`, P5); yoksa false: yalnız ana şube için açılır */
+  writesCreateBranches: boolean;
 }
 
 /** Okuma ucunun yanıtı. Tanınmayan sürüm, bozuk fiyat / durum alanı ya da iki kez geçen kimlik: hata */
@@ -200,7 +273,7 @@ export function parseSiteMenuList(json: unknown): SiteMenuList {
   }
   return {
     now: parsed.data.now,
-    items: parsed.data.items,
+    items: parsed.data.items.map(normalizeListed),
     writesExpect: parsed.data.writes?.expect === true,
     writesBranchPrice: parsed.data.writes?.branchPrice === true,
     branchPrices: parsed.data.branchPrices ?? null,
@@ -208,13 +281,15 @@ export function parseSiteMenuList(json: unknown): SiteMenuList {
     writesName: parsed.data.writes?.name === true,
     homeBranch: parsed.data.homeBranch ?? null,
     categories: parsed.data.categories ?? [],
+    writesListed: parsed.data.writes?.listed === true,
+    writesCreateBranches: parsed.data.writes?.createBranches === true,
   };
 }
 
 /** Yazma ucunun yanıtındaki kalem ({ item }); okunamazsa null (site yine de kabul etmiştir) */
 export function parseSiteMenuAnswer(json: unknown): SiteMenuItem | null {
   const parsed = z.object({ item: siteMenuItemSchema }).safeParse(json);
-  return parsed.success ? parsed.data.item : null;
+  return parsed.success ? normalizeListed(parsed.data.item) : null;
 }
 
 /**

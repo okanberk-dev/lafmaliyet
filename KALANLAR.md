@@ -457,7 +457,10 @@ sırasından çıktı, bu oturum onlara dokunmaz.
    hattı MP1-kasa ve MP3-kasa'dan sonra. Kasa güncellemesi gün kapalıyken kurulur. Durum: SIRADA.
 10. **P5 siteyle şube üyeliği** (panel): Marina için "Müşteri menüsünde de göster". Kabul: panelden Marina'ya eklenen
     ürün uygulamada ve QR'da görünür (Marina müşteri menüsü). Bağımlılık: P3 (bitti), S3; panel hattında MP2 ve
-    MP3'ten sonra. Durum: SIRADA.
+    MP3'ten sonra. Durum: **PR AÇIK** (#243, dal `p5-siteyle-sube-uyeligi`; site S3b #314 canlıda; okumada `branches` /
+    `listed`, ürün kartında Marina için "Müşteri menüsünde de göster", Yeni ürün ve Sitede aç ve bağla Marina'ya özel
+    açar; göç yok, kasa kipi `site`). Birleşince canlıda: bir ürünü Marina müşteri menüsüne ekleyip
+    `/api/mobile/v1/menu?branch=marina`'da görmek, webde ve şubesiz yanıtta görmemek.
 11. **K8 Kasa M-C3** (kasa): `ext_removed_at` süzgeçleri (kaldırılan ürün satış ekranından çıkar), Kaldırılanlar,
     "Menüyü yenile", Tuzla Tükendi notu, ürün satırından panel kartına derin bağlantı; K2 notu (c) (değişmeyen ya da
     menüden kalkan panel ürününde kategori açılmasın) aynı PR'da. **Karma açılmadan ÖNCE şart** (K2 incelemesi, not
