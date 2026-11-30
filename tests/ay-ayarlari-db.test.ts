@@ -1,0 +1,193 @@
+// Ay bazlı ayarlar, gerçek Postgres'te (göç 0108, src/server/setting-versions.ts, eylemler saveStaffRates / saveSettings /
+// updateBranch, src/server/data/dataset.ts): göç bugünkü değerleri ilk aydan geçerli ilk sürüm olarak yazar (hiçbir ayın
+// rakamı değişmez); "şu aydan itibaren" değişiklik geçmiş ayı değiştirmez; kapalı aya dokunan değişiklik reddedilir; şubenin
+// POS oranı değişince sütun bu ayın oranını gösterir, önceki aylar eski oranla kalır.
+//
+// AY_AYARLARI_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test kendi geçici
+// veritabanını açar, migration'ları uygular, sonunda siler.
+// Çalıştırma: AY_AYARLARI_TEST_DATABASE_URL=postgres://localhost/postgres npx tsx --test tests/ay-ayarlari-db.test.ts
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { after, before, beforeEach, describe, test } from "node:test";
+
+import { asc, eq, sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import postgres from "postgres";
+
+import { DEFAULT_BRANCHES } from "../src/lib/branches";
+import { currentMonthTR, shiftMonth } from "../src/lib/calc/engine";
+import { CLOSED_PERIODS_KEY } from "../src/lib/closed-period";
+import * as s from "../src/server/db/schema";
+
+const SERVER_URL = process.env.AY_AYARLARI_TEST_DATABASE_URL;
+const DB_NAME = `laffogato_ay_ayarlari_${process.pid}`;
+const NOW = currentMonthTR();
+const PREV = shiftMonth(NOW, -1);
+const PREV2 = shiftMonth(NOW, -2);
+const NEXT = shiftMonth(NOW, 1);
+
+describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLARI_TEST_DATABASE_URL yok" }, () => {
+  let admin: postgres.Sql;
+  let db: import("../src/server/db").DB;
+  let costs: typeof import("../src/server/actions/costs");
+  let settings: typeof import("../src/server/actions/settings");
+  let branches: typeof import("../src/server/actions/branches");
+  let dataset: typeof import("../src/server/data/dataset");
+
+  before(async () => {
+    admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
+    await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin.unsafe(`CREATE DATABASE ${DB_NAME}`);
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: "ay-ayarlari-testi-icin-en-az-otuz-iki-karakterlik-anahtar" });
+    const require = createRequire(import.meta.url);
+    const stub = (id: string, exports: unknown) => {
+      const p = require.resolve(id);
+      require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+    };
+    stub("server-only", {});
+    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
+    const dbModule = await import("../src/server/db");
+    db = dbModule.getDb();
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await db
+      .insert(s.branches)
+      .values(DEFAULT_BRANCHES.map((b) => ({ ...b, active: true })))
+      .onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
+    const [a] = await db.insert(s.users).values({ email: "yonetici@laffogato.net", name: "Yönetici", passwordHash: "x", role: "admin" }).returning();
+    const me = async () => ({ ...a, role: "admin" as const });
+    stub(require.resolve("../src/server/auth/dal"), {
+      getCurrentUser: me,
+      requireUser: me,
+      requireAdmin: me,
+      requireAnaAdmin: me,
+      getYonetimUser: async () => null,
+    });
+    costs = await import("../src/server/actions/costs");
+    settings = await import("../src/server/actions/settings");
+    branches = await import("../src/server/actions/branches");
+    dataset = await import("../src/server/data/dataset");
+  });
+
+  after(async () => {
+    await db?.$client.end();
+    await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin?.end();
+  });
+
+  /** Göçün tohumlama cümleleri (0108'in INSERT'leri): boş tabloya yeniden uygulanır */
+  const seedStatements = readFileSync("drizzle/0108_ay_ayarlari.sql", "utf8")
+    .split("--> statement-breakpoint")
+    .map((x) => x.replace(/^\s*--.*$/gm, "").trim())
+    .filter((x) => x.startsWith("INSERT"));
+
+  beforeEach(async () => {
+    await db.execute(sql`TRUNCATE setting_versions, settings, staff, staff_versions, months, activity_log RESTART IDENTITY CASCADE`);
+    await db.execute(sql`DELETE FROM integration_state WHERE key = ${CLOSED_PERIODS_KEY}`);
+    await db.update(s.branches).set({ posRate: 0.02 });
+    // Bugünkü değerler (Excel'den): işveren SGK %15,75, yemek kartı 330 ₺; Marina'nın POS oranı %2,5
+    await db.insert(s.settings).values([
+      { key: "isverenSgk", value: 0.1575 },
+      { key: "mealCardDaily", value: 330 },
+      { key: "publicMenu", value: true },
+    ]);
+    await db.update(s.branches).set({ posRate: 0.025 }).where(eq(s.branches.id, "marina"));
+    for (const q of seedStatements) await db.execute(sql.raw(q));
+    await db.insert(s.staff).values({ name: "Ayşe", netSalary: 30_000, extras: 0, mealCard: true, branchId: "marina", startMonth: PREV2 });
+  });
+
+  const versions = async () =>
+    (await db.select().from(s.settingVersions).orderBy(asc(s.settingVersions.key), asc(s.settingVersions.branchId), asc(s.settingVersions.fromMonth))).map((v) => [
+      v.key,
+      v.branchId,
+      v.fromMonth,
+      v.value,
+    ]);
+
+  const figures = async (month: string) => {
+    const model = await dataset.loadModel({ scope: "marina" });
+    const p = model.personnelFor(month);
+    return { employer: p.rows.reduce((a, r) => a + r.employerSgk, 0), meal: p.mealCard, st: model.settingsAt(month) };
+  };
+
+  test("göç: sayı olan ayar ve fiziksel şubenin POS oranı ilk aydan (2000-01) ilk sürüm; sayı olmayan ve kaydı olmayan anahtar yok", async () => {
+    const v = await versions();
+    assert.deepEqual(
+      v.filter((x) => x[0] !== "posRate"),
+      [
+        ["isverenSgk", "", "2000-01", 0.1575],
+        ["mealCardDaily", "", "2000-01", 330],
+      ],
+    );
+    const pos = v.filter((x) => x[0] === "posRate");
+    assert.ok(pos.some((x) => x[1] === "marina" && x[2] === "2000-01" && x[3] === 0.025));
+    const fiziksel = DEFAULT_BRANCHES.filter((b) => b.kind === "fiziksel").length;
+    assert.equal(pos.length, fiziksel);
+  });
+
+  test("göçten sonra rakamlar aynı: her ay bugünkü ayarla (sürümsüz hesapla eşit)", async () => {
+    const withVersions = await figures(PREV);
+    await db.execute(sql`TRUNCATE setting_versions`);
+    const without = await figures(PREV);
+    assert.equal(withVersions.employer, without.employer);
+    assert.equal(withVersions.meal, without.meal);
+    assert.equal(withVersions.st.isverenSgk, 0.1575);
+    assert.equal(withVersions.st.mealCardDaily, 330);
+  });
+
+  test("SGK oranı bu aydan itibaren değişince geçen ay eski oranla kalır, bu ay ve sonrası yeni oranla", async () => {
+    const before = await figures(PREV);
+    const res = await costs.saveStaffRates({ isciSgk: 0.14, isciIssizlik: 0.01, isverenSgk: 0.1975, isverenIssizlik: 0.02 }, { mode: "from", month: NOW });
+    assert.ok(res.ok, res.ok ? "" : res.error);
+    assert.equal(res.data.changes.length, 1, "yalnız değişen oran yazılır");
+    const prev = await figures(PREV);
+    assert.equal(prev.st.isverenSgk, 0.1575);
+    assert.equal(prev.employer, before.employer, "geçen ayın rakamı değişmedi");
+    assert.equal((await figures(NOW)).st.isverenSgk, 0.1975);
+    assert.equal((await figures(NEXT)).st.isverenSgk, 0.1975);
+  });
+
+  test("yemek kartı 'yalnız bu ay': önceki ve sonraki ay eski tutarla", async () => {
+    const res = await settings.saveSettings({ mealCardDaily: 400 }, { mode: "only", month: NOW });
+    assert.ok(res.ok, res.ok ? "" : res.error);
+    assert.equal((await figures(PREV)).st.mealCardDaily, 330);
+    assert.equal((await figures(NOW)).st.mealCardDaily, 400);
+    assert.equal((await figures(NEXT)).st.mealCardDaily, 330);
+    // settings tablosundaki taban değişmez (geçmiş ayların sürümsüz değeri)
+    const [row] = await db.select().from(s.settings).where(eq(s.settings.key, "mealCardDaily"));
+    assert.equal(row.value, 330);
+  });
+
+  test("kapalı aya dokunan değişiklik reddedilir; hiçbir sürüm yazılmaz", async () => {
+    await db.insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { [PREV]: { at: new Date().toISOString(), by: "Yönetici" } } } });
+    const before = await versions();
+    const res = await costs.saveStaffRates({ isciSgk: 0.14, isciIssizlik: 0.01, isverenSgk: 0.1975, isverenIssizlik: 0.02 }, { mode: "from", month: PREV2 });
+    assert.equal(res.ok, false);
+    assert.match(res.ok ? "" : res.error, /kapalı/);
+    assert.deepEqual(await versions(), before);
+  });
+
+  test("şubenin POS oranı bu aydan: sütun bu ayın oranı, geçen ay eski oranla; sürümsüz şubenin ilk değişikliği başlangıcı da yazar", async () => {
+    const res = await branches.updateBranch({ id: "marina", posRate: 0.03 });
+    assert.ok(res.ok, res.ok ? "" : res.error);
+    const [b] = await db.select({ posRate: s.branches.posRate }).from(s.branches).where(eq(s.branches.id, "marina"));
+    assert.equal(b.posRate, 0.03);
+    const v = (await versions()).filter((x) => x[0] === "posRate" && x[1] === "marina");
+    assert.deepEqual(v, [
+      ["posRate", "marina", "2000-01", 0.025],
+      ["posRate", "marina", NOW, 0.03],
+    ]);
+    // Sürümü olmayan şube (göçten sonra açılmış gibi): ilk değişiklik tabanı başlangıç sürümü olarak yazar
+    await db.delete(s.settingVersions).where(eq(s.settingVersions.branchId, "tuzla"));
+    const t = await branches.updateBranch({ id: "tuzla", posRate: 0.03 });
+    assert.ok(t.ok, t.ok ? "" : t.error);
+    const tv = (await versions()).filter((x) => x[0] === "posRate" && x[1] === "tuzla");
+    assert.deepEqual(tv, [
+      ["posRate", "tuzla", "2000-01", 0.02],
+      ["posRate", "tuzla", NOW, 0.03],
+    ]);
+  });
+});

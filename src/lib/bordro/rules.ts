@@ -176,3 +176,9 @@ export function r2(x: number): number {
   const r = Math.round(x * 100 + 1e-6 * Math.sign(x)) / 100;
   return r === 0 ? 0 : r;
 }
+
+/** Aylar (YYYY-MM) arasındaki yılların uyarıları, sırayla ve tekrarsız (Maaşlar, Ayarlar, Nakit planı ufku) */
+export function pendingRulesNotices(months: readonly string[]): string[] {
+  const years = [...new Set(months.map((m) => Number(m.slice(0, 4))))].sort((a, b) => a - b);
+  return years.map(pendingRulesNotice).filter((n): n is string => n !== null);
+}

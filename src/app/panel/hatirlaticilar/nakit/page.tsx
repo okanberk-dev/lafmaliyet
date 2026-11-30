@@ -5,6 +5,8 @@ import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { PageSkeleton } from "@/components/ui/misc";
+import { pendingRulesNotices } from "@/lib/bordro/rules";
+import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
 import { planNotes } from "@/lib/cash-plan";
 import { branchFlowNote } from "@/lib/cash-plan-branch";
 import { requireAdmin } from "@/server/auth/dal";
@@ -44,7 +46,10 @@ async function CashPlanContent() {
   const area = await areaScope("nakit");
   const { model, view, flow } = await loadAreaCashPlan(area);
   const { plan, state, carry, invoiceTermDays } = view;
-  const notes = planNotes(plan, { komisyon: model.settings.komisyon, acikGun: model.settings.acikGun, invoiceTermDays });
+  // Ufuktaki yılın bordro kuralı açıklanmadıysa (2027 asgari ücreti …) maaş ve SGK satırı önceki yılın değeriyle: not düşer
+  const cur = currentMonthTR();
+  const payrollNotes = pendingRulesNotices([cur, shiftMonth(cur, 2)]).map((text, i) => ({ key: `bordro-kurali-${i}`, title: "Bordro kuralı eksik", text }));
+  const notes = [...payrollNotes, ...planNotes(plan, { komisyon: model.settings.komisyon, acikGun: model.settings.acikGun, invoiceTermDays })];
   return (
     <CashPlanClient
       title={TITLE}

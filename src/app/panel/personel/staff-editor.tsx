@@ -26,9 +26,11 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings, Staff, StaffKind } from "@/lib/calc/types";
 import { linkValue, parseLinkValue, type StaffLinkOptions } from "@/lib/staff-link";
 import { monthLabel, num, pct, tl } from "@/lib/format";
+import { fromMonthText } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteStaffVersion, endStaff, saveStaff, saveStaffRates } from "@/server/actions/costs";
 
+import { defaultEffective, EffectivePicker, type Effective, type EffectiveMonths } from "../ayarlar/effective-picker";
 import { pinSection } from "../ayarlar/pin-scroll";
 import { CountUp, HeadIcon, ShareBreakdown } from "../giderler/expenses-client";
 import { amountChangeText, choiceValue, entryAt, rangeText, spanText, startText, type EffectText, type MonthChoice } from "../giderler/history-text";
@@ -83,7 +85,7 @@ type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 const RATE_FIELDS: { key: RateKey; label: string; hint?: string }[] = [
   { key: "isciSgk", label: "İşçi SGK primi (%)", hint: "Brütten kesilir" },
   { key: "isciIssizlik", label: "İşçi işsizlik (%)" },
-  { key: "isverenSgk", label: "İşveren SGK (%)", hint: "5 puan teşvikli: 15,75" },
+  { key: "isverenSgk", label: "İşveren SGK (%)", hint: "Gelir-gider ve Maaşlar bununla; yasal oran aşağıda" },
   { key: "isverenIssizlik", label: "İşveren işsizlik (%)" },
 ];
 
@@ -181,6 +183,9 @@ export function StaffEditor({
   branches,
   links,
   warnings,
+  effectiveMonths,
+  sgkLegal,
+  payrollNotices = [],
 }: {
   staff: StaffRow[];
   rates: Rates;
@@ -196,7 +201,14 @@ export function StaffEditor({
   links: StaffLinkOptions;
   /** Bu ayın personel uyarıları (çift sayım, bağlantısız part-time; src/lib/calc/personnel.ts) */
   warnings: StaffWarning[];
+  /** SGK oranlarının "hangi aydan" seçicisinin ayları (ay bazlı ayarlar, docs/AYARLAR.md) */
+  effectiveMonths: EffectiveMonths;
+  /** Yılın yasal işveren SGK oranı (bordro kuralı, indirimli) ve indirimsiz oranı: açıklama satırı */
+  sgkLegal: { year: number; rate: number; full: number };
+  /** Bordro kurallarının "henüz girilmedi" uyarıları (src/lib/bordro/rules.ts pendingRulesNotice) */
+  payrollNotices?: string[];
 }) {
+  const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   const reduce = useCalmMotion();
   const ratesId = useId();
   const [ratesOpen, setRatesOpen] = useState(false);
@@ -375,17 +387,21 @@ export function StaffEditor({
     }
     setRatesBusy(true);
     const res = await tryAction(() =>
-      saveStaffRates({
-        isciSgk: check.values.isciSgk!,
-        isciIssizlik: check.values.isciIssizlik!,
-        isverenSgk: check.values.isverenSgk!,
-        isverenIssizlik: check.values.isverenIssizlik!,
-      }),
+      saveStaffRates(
+        {
+          isciSgk: check.values.isciSgk!,
+          isciIssizlik: check.values.isciIssizlik!,
+          isverenSgk: check.values.isverenSgk!,
+          isverenIssizlik: check.values.isverenIssizlik!,
+        },
+        eff,
+      ),
     );
     setRatesBusy(false);
     if (!res) return;
     if (!res.ok) return toast.error(res.error);
-    toast.success("SGK oranları kaydedildi", { description: `Bütün ayların SGK tutarı yeniden hesaplandı. Bu ay işveren maliyeti ${tl(sums.total)}.` });
+    if (!res.data.changes.length) return void toast("Değişiklik yok", { description: `Oranlar ${fromMonthText(eff.month)} için zaten bu değerlerde.` });
+    toast.success("SGK oranları kaydedildi", { description: res.data.changes.join(" · ") });
   }
 
   const rateSummary = `İşçi ${pct(rates.isciSgk, 2)} + ${pct(rates.isciIssizlik, 2)} · İşveren ${pct(rates.isverenSgk, 2)} + ${pct(rates.isverenIssizlik, 2)}`;
@@ -424,6 +440,11 @@ export function StaffEditor({
     <div className={cn("space-y-6", ratesDirty && "pb-4")}>
       {/* Bu ayın personel uyarıları (Faz 5): yemek kartı + Personel yemeği, ekte yemek kartı, part-time çift sayım ve Vardiya
           bağlantısı. Tutarlar kendiliğinden değişmez */}
+      {payrollNotices.map((n) => (
+        <Notice key={n} tone="warn" size="sm" title="Bordro kuralı eksik">
+          {n} Nakit planının maaş ve SGK satırı bu yıl için tahminidir; değer açıklanınca girilir.
+        </Notice>
+      ))}
       {warnings.length ? (
         <div className="space-y-2">
           {warnings.map((w) => (
@@ -876,9 +897,19 @@ export function StaffEditor({
                 {check.formError ? (
                   <Notice tone="bad" size="line" className="mt-2.5" title={check.formError} />
                 ) : null}
+                <EffectivePicker className="mt-3" value={eff} onChange={setEff} months={effectiveMonths} idPrefix="sgk-oran" />
                 <p className="mt-2.5 text-xs leading-5 text-ink-mute">
-                  Yüzde olarak yazın: 14 ya da %14. Teşvikten yararlanmıyorsanız işveren SGK primini 20,75 yazın. Oranlar bütün aylar için geçerlidir
-                  {closed.length ? `: ${spanText(closed)} personel SGK tutarı da yeniden hesaplanır` : ""}.
+                  Yüzde olarak yazın: 14 ya da %14. Oranlar seçilen aydan geçer; önceki aylar kendi oranıyla kalır
+                  {closed.length ? ` (kapalı aylar: ${spanText(closed)})` : ""}.
+                </p>
+                {/* Sahibin kararı (30 Kasım 2026): Gelir-gider ve Maaşlar Ayarlar'daki oranla kalır; yasal oranla fark yazılır */}
+                <p className="mt-1.5 text-xs leading-5 text-ink-mute">
+                  İşveren SGK burada {pct(rates.isverenSgk, 2)}: Gelir-gider ve Maaşlar bu oranla hesaplar. {sgkLegal.year} yasal oranı{" "}
+                  {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı işyerinde 2 puan Hazine indirimi); nakit planının SGK satırı yasal
+                  bordroyla bu oranı kullanır.
+                  {Math.abs(rates.isverenSgk - sgkLegal.rate) > 1e-9
+                    ? ` Fark ${pct(sgkLegal.rate - rates.isverenSgk, 2)} puan (ek teşvik olabilir): muhasebeciyle doğrulanacak.`
+                    : ""}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                   {ratesDirty ? (

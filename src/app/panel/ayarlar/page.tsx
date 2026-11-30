@@ -15,6 +15,7 @@ import { logPerson } from "@/lib/activity-person";
 import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
+import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
 import { currentMonthTR, shiftMonth, type Model } from "@/lib/calc/engine";
 import { dateTimeTR } from "@/lib/format";
 import { missedPingShown } from "@/lib/site-orders/follow";
@@ -28,6 +29,7 @@ import { loadAutoBackupInfo, type AutoBackupInfo } from "@/server/backup/auto";
 import { loadBackupInfo } from "@/server/backup/state";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
+import { loadEffectiveMonths } from "@/server/month-settings-view";
 import { readSyncState, syncKaraoke } from "@/server/karaoke/sync";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 import { readMenuSyncState, syncSiteMenu } from "@/server/site-menu/sync";
@@ -482,6 +484,10 @@ async function SettingsContent() {
   const valuationScope = model.ds.branchView ? await areaScope("stok_degeri") : ALL_BRANCHES;
   const company = model.ds.branchView && valuationScope === ALL_BRANCHES ? await loadModel({ scope: valuationScope }) : model;
   const valuationBranch = valuationScope === ALL_BRANCHES ? null : (model.ds.branchView?.name ?? null);
+  // Ay bazlı ayarların seçicisi ve bordro kurallarının uyarısı (docs/AYARLAR.md, src/lib/bordro/rules.ts)
+  const nowMonth = model.ds.currentMonth ?? currentMonthTR();
+  const effectiveMonths = await loadEffectiveMonths(model.firstDataMonth ?? null);
+  const legalSgk = rulesFor(Number(nowMonth.slice(0, 4))).rules.sgk.isverenOran;
   const fifoOptions = fifoMonthOptions(company.countedMonths, company.fifoStart, company.ds.currentMonth ?? currentMonthTR());
 
   return (
@@ -489,7 +495,18 @@ async function SettingsContent() {
       <UsersLinkCard />
       <BranchSettingsLinkCard />
       <AppearanceCard />
-      <SettingsForm settings={model.settings} data={impactData(model)} menuUrls={{ panel: `${appUrl()}/menu`, site: `${siteUrl()}/menu` }} />
+      <SettingsForm
+        settings={model.settings}
+        data={impactData(model)}
+        menuUrls={{ panel: `${appUrl()}/menu`, site: `${siteUrl()}/menu` }}
+        effectiveMonths={effectiveMonths}
+        payroll={{
+          notices: pendingRulesNotices([nowMonth, shiftMonth(nowMonth, 2)]),
+          year: Number(nowMonth.slice(0, 4)),
+          legalEmployer: legalSgk.value,
+          fullEmployer: legalSgk.overrideMax ?? legalSgk.value,
+        }}
+      />
       <StockValuationCard
         start={company.fifoStart}
         rows={valuationRows(company, fifoOptions)}

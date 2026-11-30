@@ -95,7 +95,7 @@ test("2027 Ocak: açıklanmamış değerler 2026'nınkiyle (tahmini işaretli), 
   assert.equal(jan27.rates.minGross, 33030);
   assert.equal(jan27.rates.pekUst, 297270);
   const jan26 = payrollByMonth(
-    jan27.people.map((p) => ({ id: p.id, name: p.name, months: [{ month: "2026-01", net: p.net, extras: p.extras }] })),
+    jan27.people.map((p) => ({ id: p.staffId, name: p.name, months: [{ month: "2026-01", net: p.net, extras: p.extras }] })),
     2026,
     RULES_2026,
     { minWageSupport: false, from: "2026-01" },

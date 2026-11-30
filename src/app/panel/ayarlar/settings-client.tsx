@@ -48,11 +48,13 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import type { Settings } from "@/lib/calc/types";
 import { monthLabel, num, pct, tl } from "@/lib/format";
+import { isMonthSettingKey } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategories } from "@/server/actions/products";
 import { saveSettings } from "@/server/actions/settings";
 
 import { ALL_FIELDS, isClean, MEASURE_FIELDS, parseField, PERSONNEL_FIELDS, problemOf, RATE_FIELDS, shown, textsOf, toText, type FieldDef, type NumericKey } from "./fields";
+import { defaultEffective, EffectivePicker, type Effective, type EffectiveMonths } from "./effective-picker";
 import { changed, impactModel, settingsImpact, type Change, type ImpactData, type SettingsImpact } from "./impact";
 import { revealSettingsField, SectionCard } from "./section-card";
 import { categoriesSummary, logSummary, mealCardSummary, measuresSummary, ratesSummary } from "./summaries";
@@ -79,7 +81,25 @@ const bareUrl = (u: string) => u.replace(/^https?:\/\//, "");
  * müşterinin tam menüsü (laffogato.net/menu: alerjenler, fiyat listesinin tarihi); panelin menüsü yayında değilken
  * laffogato.net'inkine yönlenir.
  */
-export function SettingsForm({ settings, data, menuUrls }: { settings: Settings; data: ImpactData; menuUrls: { panel: string; site: string } }) {
+export function SettingsForm({
+  settings,
+  data,
+  menuUrls,
+  effectiveMonths,
+  payroll,
+}: {
+  settings: Settings;
+  data: ImpactData;
+  menuUrls: { panel: string; site: string };
+  /** Ay bazlı ayarların "hangi aydan" seçicisinin ayları (docs/AYARLAR.md) */
+  effectiveMonths: EffectiveMonths;
+  /**
+   * Bordro kuralları: "henüz girilmedi" uyarıları (src/lib/bordro/rules.ts pendingRulesNotice) ve yılın yasal işveren
+   * SGK oranı (Maaşlar'daki oranla farkın açıklaması)
+   */
+  payroll: { notices: string[]; year: number; legalEmployer: number; fullEmployer: number };
+}) {
+  const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   const [vals, setVals] = useState<Record<NumericKey, string>>(() => textsOf(settings));
   const [fireEx, setFireEx] = useState(settings.fireExcludesPackaging);
   const [publicMenu, setPublicMenu] = useState(settings.publicMenu);
@@ -105,6 +125,8 @@ export function SettingsForm({ settings, data, menuUrls }: { settings: Settings;
   const base = textsOf(settings);
   const changedFields = ALL_FIELDS.filter((f) => !isClean(vals[f.key], base[f.key], Number(settings[f.key]), f.kind));
   const dirty = changedFields.length > 0 || fireEx !== settings.fireExcludesPackaging || publicMenu !== settings.publicMenu;
+  // Ay bazlı alan değiştiyse (KDV, komisyon, kartlı oran, fire, yemek kartı, alış KDV'leri) "hangi aydan" sorulur
+  const monthly = changedFields.some((f) => isMonthSettingKey(f.key));
   // Okunamayan ya da sınır dışı alan anında işaretlensin (kaydetmeyi beklemeden)
   const problem = (f: FieldDef) => problemOf(f, vals[f.key]);
 
@@ -151,7 +173,7 @@ export function SettingsForm({ settings, data, menuUrls }: { settings: Settings;
     const previous: Out = {};
     for (const k of Object.keys(out) as FormKey[]) previous[k] = settings[k];
     setBusy(true);
-    const res = await tryAction(() => saveSettings(out as SettingsInput));
+    const res = await tryAction(() => saveSettings(out as SettingsInput, eff));
     setBusy(false);
     // Atılan eylem (E-51): bildirim çıktı, yazılanlar yerinde
     if (!res) return;
@@ -164,7 +186,7 @@ export function SettingsForm({ settings, data, menuUrls }: { settings: Settings;
       action: {
         label: "Geri al",
         onClick: async () => {
-          const back = await tryAction(() => saveSettings(previous as SettingsInput));
+          const back = await tryAction(() => saveSettings(previous as SettingsInput, eff));
           if (!back) return;
           if (back.ok) toast.success("Önceki değerler geri yüklendi", { description: back.data.changes.join(" · ") || undefined });
           else toast.error(back.error);
@@ -235,6 +257,11 @@ export function SettingsForm({ settings, data, menuUrls }: { settings: Settings;
 
   return (
     <form id="settings-form" onSubmit={save} data-dirty={dirty || undefined} className="space-y-4">
+      {payroll.notices.map((n) => (
+        <Notice key={n} tone="warn" size="sm" title="Bordro kuralı eksik">
+          {n} Nakit planının maaş ve SGK satırı bu yıl için tahminidir; değer açıklanınca girilir.
+        </Notice>
+      ))}
       <SectionCard
         id="oranlar"
         icon={<Percent />}
@@ -277,7 +304,18 @@ export function SettingsForm({ settings, data, menuUrls }: { settings: Settings;
         summary={mealCardSummary(settings)}
         dirty={dirtyIn(PERSONNEL_FIELDS)}
       >
-        <CardContent className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{PERSONNEL_FIELDS.map(field)}</CardContent>
+        <CardContent className="space-y-3">
+          <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{PERSONNEL_FIELDS.map(field)}</div>
+          {/* Sahibin kararı (30 Kasım 2026): işveren SGK Maaşlar'daki oranla kalır; yasal oranla fark açıklanır */}
+          <p className="text-xs leading-5 text-ink-mute">
+            SGK oranları Maaşlar › SGK oranları&apos;nda, ay bazlı. İşveren SGK orada {pct(settings.isverenSgk, 2)}: Gelir-gider ve Maaşlar bu oranla
+            hesaplar. {payroll.year} yasal oranı {pct(payroll.legalEmployer, 2)} ({pct(payroll.fullEmployer, 2)} − imalat dışı işyerinde 2 puan
+            Hazine indirimi); nakit planının SGK satırı yasal bordroyla bu oranı kullanır.
+            {Math.abs(settings.isverenSgk - payroll.legalEmployer) > 1e-9
+              ? ` Fark ${pct(payroll.legalEmployer - settings.isverenSgk, 2)} puan (ek teşvik olabilir): muhasebeciyle doğrulanacak.`
+              : ""}
+          </p>
+        </CardContent>
       </SectionCard>
 
       <SectionCard
@@ -325,6 +363,7 @@ export function SettingsForm({ settings, data, menuUrls }: { settings: Settings;
 
       <FloatingBar open={dirty} className="max-w-3xl gap-y-2">
         {impact && details ? <ImpactDetails impact={impact} invalidCount={invalidCount} /> : null}
+        {monthly ? <EffectivePicker className="w-full" value={eff} onChange={setEff} months={effectiveMonths} idPrefix="ayar-gecerlilik" /> : null}
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-2 text-[13px] text-ink-mute" aria-live="polite">
           <span className="size-2 shrink-0 rounded-full bg-warn" aria-hidden="true" />
           <span className="min-w-0">

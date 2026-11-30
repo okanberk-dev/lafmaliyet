@@ -15,8 +15,3 @@ export async function loadEffectiveMonths(firstDataMonth: string | null): Promis
   const first = [firstDataMonth, closed[0]].filter((m): m is string => Boolean(m)).sort()[0] ?? null;
   return { months: changeMonthOptions(first, current), current, closed };
 }
-
-/** Modelin ilk ayı: ay bilgisi ya da satış listesi olan en eski ay */
-export function firstModelMonth(model: { monthInfo: ReadonlyMap<string, unknown>; salesMonths: readonly string[] }): string | null {
-  return [...model.monthInfo.keys(), ...model.salesMonths].sort()[0] ?? null;
-}

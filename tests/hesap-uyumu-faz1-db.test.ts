@@ -153,24 +153,32 @@ describe("hesap uyumu Faz 1: veritabanında", { skip: !SERVER_URL && "HESAP_UYUM
     assert.equal(round2(all.monthSales("2026-11").commission), 495.49);
   });
 
-  test("şubenin POS oranı Şubeler'den (yalnız yönetici, %0–%10): değişince iki sayfa birlikte değişir", async () => {
+  test("şubenin POS oranı Şubeler'den (yalnız yönetici, %0–%10), ay bazlı: değişince iki sayfa birlikte değişir, önceki ay kendi oranıyla", async () => {
     const [marina] = await db.select().from(s.branches).where(eq(s.branches.id, ASILPOS_SUBE));
     const base = { id: marina.id, name: marina.name, kind: marina.kind, posSource: marina.posSource, openedOn: marina.openedOn, active: marina.active };
     assert.equal(marina.posRate, 0.02, "migration'ın varsayılanı %2");
     const bad = await branches.updateBranch({ ...base, posRate: 0.2 });
     assert.deepEqual(bad, { ok: false, error: "POS oranı en çok %10 olabilir" });
-    const ok = await branches.updateBranch({ ...base, posRate: 0.015 });
+    // Varsayılan "bu aydan itibaren" (saat Aralık 2026): Kasım'ın komisyonu değişmez (ay bazlı ayarlar, docs/AYARLAR.md)
+    const dec = await branches.updateBranch({ ...base, posRate: 0.015 });
+    assert.ok(dec.ok, JSON.stringify(dec));
+    const kept = await inMarina(() => dataset.loadModel());
+    assert.equal(kept.pnlMonth("2026-11").cells.get("commission:pos")?.value, 495.49, "geçmiş ay eski oranla");
+    const [shown] = await db.select({ posRate: s.branches.posRate }).from(s.branches).where(eq(s.branches.id, ASILPOS_SUBE));
+    assert.equal(shown.posRate, 0.015, "Şubeler bu ayın oranını gösterir");
+    // Kasım'dan itibaren seçilince Kasım da değişir
+    const ok = await branches.updateBranch({ ...base, posRate: 0.015, posRateFrom: { mode: "from", month: "2026-11" } });
     assert.ok(ok.ok, JSON.stringify(ok));
     const model = await inMarina(() => dataset.loadModel());
     assert.equal(model.pnlMonth("2026-11").cells.get("commission:pos")?.value, round2(24_774.25 * 0.015));
     assert.equal(round2(model.monthSales("2026-11").commission), round2(24_774.25 * 0.015));
     const [log] = await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Şube güncellendi"));
-    assert.match(log?.detail ?? "", /POS oranı: %2 → %1,5/);
+    assert.match(log?.detail ?? "", /POS oranı %2 → %1,5 \(Aralık 2026'dan itibaren\)/);
     // Oranı göndermeyen düzenleme eskisini korur
     assert.ok((await branches.updateBranch(base)).ok);
     const [after] = await db.select({ posRate: s.branches.posRate }).from(s.branches).where(eq(s.branches.id, ASILPOS_SUBE));
     assert.equal(after.posRate, 0.015);
-    await db.update(s.branches).set({ posRate: 0.02 }).where(eq(s.branches.id, ASILPOS_SUBE));
+    assert.ok((await branches.updateBranch({ ...base, posRate: 0.02, posRateFrom: { mode: "from", month: "2026-11" } })).ok);
     // Tuzla'nın oranı Marina'nın komisyonunu değiştirmez
     await db.update(s.branches).set({ posRate: 0.05 }).where(eq(s.branches.id, MODPOS_SUBE));
     const again = await inMarina(() => dataset.loadModel());
