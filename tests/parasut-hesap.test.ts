@@ -173,7 +173,7 @@ test("kaynak: bağlanma isteği hesabı mühürlü taşır, dönüşte belirteç
   // Oturum hesap adıyla; kilit hesap başına
   const client = read("src/server/parasut/client.ts");
   assert.match(client, /parasutKey\(TOKEN_KEY, account\)/);
-  assert.match(client, /tx\.execute\(tokenLock\(this\.cfg\.account\)\)/);
+  assert.match(client, /tx\.execute\(tokenLock\(cfg\.account\)\)/);
   // Ortam değişkenleri yalnız varsayılan hesabın yedeği
   assert.match(read("src/server/parasut/config.ts"), /envOf = \(account: string\)[^\n]*account === DEFAULT_PARASUT_ACCOUNT \? process\.env : \{\}/);
 });

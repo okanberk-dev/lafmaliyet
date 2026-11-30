@@ -252,6 +252,79 @@ export async function parasutConnection(now = Date.now(), config?: ParasutConfig
   return { connected: true, refreshedAt: refreshedAt?.toISOString() ?? null, stale: ageDays > REFRESH_MAX_DAYS - 7 };
 }
 
+type LockedOutcome = { kind: "ok"; token: StoredToken } | { kind: "none" } | { kind: "revoked" };
+
+/**
+ * Hesabın oturumunu danışma kilidi altında yeniden okur; `fresh` kayıtlıyı yeterli bulursa onu, bulmazsa refresh_token
+ * ile yeniler ve yenisini aynı işlemde yazar. Eşitleme istemcisi (ParasutClient) ve sitenin aracı ucu
+ * (`brokerAccessToken`, docs/PARASUT.md › Site erişimi panelden alır) aynı kilidi ve aynı yolu kullanır: aynı
+ * refresh_token iki kez harcanmaz, bu arada başka bir çağrı yenilediyse onunki kullanılır. Silme ve hata işlemin
+ * **dışında** (çağıranda): içeriden atılan hata yenilemenin yazdığını da geri alırdı, iptal edilen belirteç de silinmiş
+ * sayılmazdı.
+ */
+async function refreshUnderLock(cfg: ParasutConfig, fresh: (current: StoredToken) => boolean, fallbackRefresh: string | null): Promise<LockedOutcome> {
+  return getDb().transaction(async (tx) => {
+    await tx.execute(tokenLock(cfg.account));
+    const t = await readToken(cfg.account, tx);
+    const current = isSessionOf(t, cfg) ? t : null;
+    if (current && fresh(current)) return { kind: "ok" as const, token: current };
+    const refresh = current?.refresh ?? fallbackRefresh;
+    if (!refresh) return { kind: "none" as const };
+    try {
+      const saved = await saveParasutToken(cfg, await postParasutToken(cfg, { grant_type: "refresh_token", refresh_token: refresh }), tx);
+      return { kind: "ok" as const, token: saved };
+    } catch (e) {
+      // Paraşüt yenilemeyi kalıcı olarak reddetti (izin kaldırıldı, 30 gün doldu, secret yenilendi): kayıtlı
+      // oturum işe yaramaz. Geçici ağ/5xx hatasında belirteç korunur, hata yukarı çıkar.
+      if (e instanceof ParasutRevokedError) return { kind: "revoked" as const };
+      throw e;
+    }
+  });
+}
+
+/** Yenilenemeyen oturum: hiç yoksa "bağlı değil", Paraşüt reddettiyse kayıtlı oturum silinir ve "sona ermiş" */
+async function throwNotConnected(cfg: ParasutConfig, outcome: Exclude<LockedOutcome, { kind: "ok" }>): Promise<never> {
+  if (outcome.kind === "none") throw new ParasutNotConnectedError();
+  await forgetParasutToken(cfg.account);
+  throw new ParasutNotConnectedError(
+    "Paraşüt erişimi sona ermiş (izin kaldırılmış, client_secret yenilenmiş ya da 30 günlük yenileme süresi dolmuş). Ayarlar › Paraşüt entegrasyonu ekranından yeniden bağlayın.",
+  );
+}
+
+/** Aracı ucunun verdiği erişim belirteci (refresh_token hiçbir zaman dışarı verilmez) */
+export interface ParasutAccessGrant {
+  access: string;
+  /** epoch ms */
+  expiresAt: number;
+  /** Bu çağrı Paraşüt'ten yeniledi mi */
+  refreshed: boolean;
+}
+
+/**
+ * Sitenin aracı ucu için hesabın erişim belirteci (docs/PARASUT.md › Site (laffogato.net) erişimi panelden alır):
+ * kayıtlı belirtecin bitişine en az `minValidMs` varsa o döner; yoksa eşitlemeyle aynı kilit ve yenileme yoluyla
+ * (refreshUnderLock) yenilenir. Eşzamanlı iki çağrıda yalnız biri yeniler, öbürü kilitten sonra yenisini okur. Oturum
+ * yoksa ya da Paraşüt yenilemeyi reddettiyse ParasutNotConnectedError; geçici hatada belirteç korunur, hata yukarı
+ * çıkar. Yenileme yalnız panelde yapılır: refresh_token dışarı verilmez.
+ */
+export async function brokerAccessToken(cfg: ParasutConfig, minValidMs: number): Promise<ParasutAccessGrant> {
+  const valid = (t: StoredToken) => t.expiresAt - Date.now() >= minValidMs;
+  const stored = await readToken(cfg.account, getDb());
+  if (isSessionOf(stored, cfg) && valid(stored)) return { access: stored.access, expiresAt: stored.expiresAt, refreshed: false };
+  let refreshed = false;
+  const outcome = await refreshUnderLock(
+    cfg,
+    (current) => {
+      const ok = valid(current);
+      refreshed = !ok;
+      return ok;
+    },
+    null,
+  );
+  if (outcome.kind !== "ok") return throwNotConnected(cfg, outcome);
+  return { access: outcome.token.access, expiresAt: outcome.token.expiresAt, refreshed };
+}
+
 export class ParasutClient {
   private lastCall = 0;
   private token: StoredToken | null = null;
@@ -298,36 +371,13 @@ export class ParasutClient {
       if (this.token && this.token.expiresAt - Date.now() > 120_000) return this.token.access;
     }
     const stale = this.token?.access ?? null;
-    // Her yenileme yeni bir refresh_token döndürür; kilit altında yeniden okunur, bu arada başka bir çağrı
-    // yenilediyse onunki kullanılır. Silme ve hata işlemin **dışında**: içeriden atılan hata yenilemenin yazdığını
-    // da geri alırdı, iptal edilen belirteç de silinmiş sayılmazdı.
-    const outcome = await getDb().transaction(async (tx) => {
-      await tx.execute(tokenLock(this.cfg.account));
-      const current = await this.loadStored(tx);
-      if (current && current.access !== stale && current.expiresAt - Date.now() > 120_000) {
-        this.token = current;
-        return { kind: "ok" as const, access: current.access };
-      }
-      const refresh = current?.refresh ?? this.token?.refresh ?? null;
-      if (!refresh) return { kind: "none" as const };
-      try {
-        const t = await saveParasutToken(this.cfg, await postParasutToken(this.cfg, { grant_type: "refresh_token", refresh_token: refresh }), tx);
-        this.token = t;
-        return { kind: "ok" as const, access: t.access };
-      } catch (e) {
-        // Paraşüt yenilemeyi kalıcı olarak reddetti (izin kaldırıldı, 30 gün doldu, secret yenilendi): kayıtlı
-        // oturum işe yaramaz. Geçici ağ/5xx hatasında belirteç korunur, hata yukarı çıkar.
-        if (e instanceof ParasutRevokedError) return { kind: "revoked" as const };
-        throw e;
-      }
-    });
-    if (outcome.kind === "ok") return outcome.access;
-    if (outcome.kind === "none") throw new ParasutNotConnectedError();
-    await forgetParasutToken(this.cfg.account);
-    this.token = null;
-    throw new ParasutNotConnectedError(
-      "Paraşüt erişimi sona ermiş (izin kaldırılmış, client_secret yenilenmiş ya da 30 günlük yenileme süresi dolmuş). Ayarlar › Paraşüt entegrasyonu ekranından yeniden bağlayın.",
-    );
+    const outcome = await refreshUnderLock(this.cfg, (current) => current.access !== stale && current.expiresAt - Date.now() > 120_000, this.token?.refresh ?? null);
+    if (outcome.kind === "ok") {
+      this.token = outcome.token;
+      return outcome.token.access;
+    }
+    if (outcome.kind === "revoked") this.token = null;
+    return throwNotConnected(this.cfg, outcome);
   }
 
   // ------------------------------------------------------------ istek
