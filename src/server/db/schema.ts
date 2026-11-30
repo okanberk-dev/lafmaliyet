@@ -435,7 +435,7 @@ export const products = pgTable(
  * Satış kalemi (docs/planlar/kasa-menu-panelden.md §2.2; migration 0105): kasada ve müşteri yüzünde tek ürün (M ve L
  * birlikte). `id` kasaya giden kalıcı kimliktir, bir daha verilmez (kalem silinmez, `archived_at` alır). Boyların
  * satırları `products.sale_item_id` ile bağlanır. Saf kurallar src/lib/menu/sale-items.ts'te, okuma ve kalemin
- * eşitlenmesi src/server/menu/sale-items.ts'te. Bugün hiçbir ekran ve uç okumaz (kasanın menü ucu P2'de)
+ * eşitlenmesi src/server/menu/sale-items.ts'te. Kasanın menü ucu okur (GET /api/panel/pos/menu, docs/ASILPOS.md)
  */
 export const saleItems = pgTable(
   "sale_items",
@@ -459,7 +459,7 @@ export const saleItems = pgTable(
     originRef: text("origin_ref"),
     /** Uzaktan'ın ya da kasanın isteğinin kimliği (yeniden gönderim güvenliği) */
     requestId: text("request_id"),
-    /** Kasaya giden alanlardan biri değişince artar (çakışma denetimi, tasarım §4.4; P2'den itibaren) */
+    /** Kasaya giden alanlardan biri değişince artar (çakışma denetimi, tasarım §4.4; touchSaleItems) */
     rev: integer("rev").notNull().default(1),
     /** Menüden kaldırıldı (her şube) ya da satırı kalmadı */
     archivedAt: timestamp("archived_at", { withTimezone: true }),

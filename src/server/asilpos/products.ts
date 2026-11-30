@@ -1,9 +1,12 @@
 import "server-only";
 
+import { isNotNull } from "drizzle-orm";
+
 import { posCostItems, type PosCostItem } from "@/lib/asilpos/costs";
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
 import { loadModel } from "@/server/data/dataset";
+import { getDb, schema as s } from "@/server/db";
 
 import type { EndpointResult } from "./ingest";
 
@@ -12,9 +15,18 @@ import type { EndpointResult } from "./ingest";
  * ucu; oturumla açılmaz, personel ekranlarında yok). Maliyet panelin modelinden (ürün kartındaki "Maliyet").
  */
 
-/** Siteye bağlı ürünlerin maliyetleri (src/lib/asilpos/costs.ts beyaz listesi) */
+/**
+ * Siteye bağlı ürünlerin maliyetleri (src/lib/asilpos/costs.ts beyaz listesi). Satıra panelin satış kalemi kimliği (`id`)
+ * eklenir: sitenin kalemine bağlı satış kalemi (sale_items.site_menu_id benzersizdir; arşivlenen kalemin bağı boşalır)
+ */
 export async function loadPosCostItems(): Promise<PosCostItem[]> {
-  return posCostItems((await loadModel()).products);
+  const [model, items] = await Promise.all([
+    loadModel(),
+    getDb().select({ id: s.saleItems.id, siteMenuId: s.saleItems.siteMenuId }).from(s.saleItems).where(isNotNull(s.saleItems.siteMenuId)),
+  ]);
+  const ids = new Map<string, number>();
+  for (const i of items) if (i.siteMenuId) ids.set(i.siteMenuId, i.id);
+  return posCostItems(model.products, ids);
 }
 
 /**

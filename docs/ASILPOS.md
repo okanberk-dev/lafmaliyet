@@ -674,6 +674,10 @@ Aynı anahtar ve imza (gövdesiz GET); yanıt `Cache-Control: no-store`:
 - `active`: ürün panelde "Menüde aktif" mi.
 - Başka alan gitmez: fiyat, kâr, marj, reçete ve hammadde yok (`src/lib/asilpos/costs.ts`). Makine ucudur: oturumla
   açılmaz, panel ekranlarında yoktur; AsilPOS bu rakamı yalnız `rapor.maliyet` yetkisi olanlara gösterir.
+- `id` (isteğe bağlı, 30 Kasım 2026): ürünün paneldeki satış kaleminin kimliği, metin (`"184"`; [menü ucunun](#kasanın-menü-ucu-30-kasım-2026)
+  `items[].id`'si). Kasa ürünü panelden aldığında maliyeti bu kimlikle de eşleştirir. Yalnız eklemedir: kurulu kasa
+  bilinmeyen alanı atar. Satış kalemi olmayan satırda alan yoktur. Bağlı olmayan ürün listeye bugün de girmez: satırı
+  `siteMenuId`siz olurdu ve kurulu kasaların ayrıştırıcısı listeyi bütünüyle reddederdi (kasanın yeni sözleşmesiyle eklenecek).
 
 ### ModPOS dönemi: `GET /api/panel/pos/modpos-gunler`
 
@@ -1462,6 +1466,12 @@ Kurallar `src/lib/asilpos/kurulum.ts` ve `kurulum-mail.ts` (saf, `tests/asilpos-
 günlüğe yazar (`[asilpos baglanti] anahtar=<anahtarın şubesi> sube=… uygulanan=… guncel=…`) ve yanıttan sonra şubenin
 satırına yazar (`integration_state` › `asilpos-anahtar-uyumu` › `kasalar`; değişmediyse saatte bir).
 
+**Menü işareti (30 Kasım 2026).** Aynı yanıta `menu: { isaret, kaynak }` eklenir: imzadaki kasa anahtarının şubesinin
+menü işareti ve kipi ([Kasanın menü ucu](#kasanın-menü-ucu-30-kasım-2026)). Yalnız eklemedir: bağlantı özeti (`surum`)
+yalnız `baglanti` nesnesinin değerlerinden hesaplanır, `menu` ve `platform` ona girmez; kurulu kasalar yalnız `ok`, `surum`,
+`baglanti` ve `platform` okur, `uygulanan = guncel` raporları değişmez (`tests/kasa-menu-ucu.test.ts`,
+`tests/kasa-menu-ucu-db.test.ts`). Alan okunamazsa gitmez, yanıtın gerisi aynen döner.
+
 **Site bağı (29 Kasım 2026; docs/planlar/sube-urunleri.md E1, P2).** laffogato.net ve mobil uygulama yalnız L'Affogato'nun
 iki şubesinde (Tuzla, Marina); satılan yeni şube yalnız panel, kasa ve AsilPOS Uzaktan'la gelir. Site adresi ve anahtarı
 (`LAFFOGATO_URL`, `LAFFOGATO_SYNC_SECRET`) yalnız şube özelliklerinde `site` olan şubenin kasasına gider: kurulum kodu,
@@ -1481,6 +1491,29 @@ platformu kendiliğinden açar. Alanlar kasanın `shared/baglanti.ts` › `CLOUD
 (`src/lib/asilpos/paket-servis.ts`; Trendyol'un kendi ekranındaki etiket parantez içinde); Trendyol ekranındaki Entegrasyon
 Referans Kodu ve Token kasada kullanılmaz, formda yok. Getir bugün kasanın bulut listesinde yok, Migros'un sürücüsü yok
 (PS2, ayrı iş).
+
+**Yemeksepeti: çok restoranlı yapı (29 Kasım 2026).** Delivery Hero kullanıcı adını, parolayı ve plugin anahtarını (Secret)
+restorana değil entegratöre (NextGen Yazılım) verir; sistem başka restoranlara da satılacak. Bu yüzden üçü (ve middleware
+adresi) şube ayarlarında değil, AsilPOS Uzaktan'ın Vercel ortamında durur: `YEMEKSEPETI_MW_URL`, `YEMEKSEPETI_USERNAME`,
+`YEMEKSEPETI_PASSWORD`, `YEMEKSEPETI_PLUGIN_SECRET` (isteğe bağlı `YEMEKSEPETI_CHAIN_CODE`); panel ve kasa onları hiç
+görmez (kasa deposu `docs/PAKET-PLATFORMLARI.md` › Yemeksepeti). Şubenin Yemeksepeti bölümünde yalnız iki alan kalır:
+**POS kimliği** (remoteId; sır değil, değeriyle görünür) ve isteğe bağlı **Yemeksepeti restoran kodu** (ör. Tuzla `a83x`).
+Trendyol bilgileri şube başına kalır (her restoranın kendi anahtarı).
+- **Tek plugin adresi:** `https://lafpos.laffogato.net/api/yemeksepeti` (bütün restoranlar; kartta "Kopyala"). Delivery
+  Hero sonuna `/order/{remoteId}` gibi yolları ekler; AsilPOS Uzaktan remoteId'den şubeyi bulur, siparişi o şubenin kasasına
+  yönlendirir; bilinmeyen remoteId 400 (`MENU_ACCOUNT_SETTINGS`) ve günlük.
+- **POS kimliği üret:** kartta "POS kimliği üret" `ASILPOS-<ŞUBE>-<6 karakter>` üretir ve kaydeder (ör.
+  `ASILPOS-TUZLA-K7M3QX`; rastgele kısım başka işletmeyle çakışmasın diye). Yazılmışsa restoran kodu birlikte kaydedilir.
+  Varken "Yeniden üret" onay ister (eski kimlikle sipariş gelmez, yenisi Delivery Hero'ya bildirilmeli). Kasa kimliği en
+  geç 10 dakikada alır ve AsilPOS Uzaktan'a kaydeder; başka şubeye kayıtlı kimlik kasada `kayit` sonucunu verir.
+- **Delivery Hero talebi:** kimlik varken kart pos-tr-support@deliveryhero.com'a gidecek metni hazırlar (restoranın
+  Yemeksepeti'ndeki adı, restoran kodu, adres, POS kimliği, entegratör NextGen Yazılım, plugin adresi; ad ve adres ekranda
+  yazılır, kaydedilmez). Panel e-posta göndermez: "Metni kopyala" ya da "E-posta programında aç".
+- **Kasanın raporu:** iki yeni sonuç: `merkez` (entegratör bilgileri AsilPOS Uzaktan'da henüz yok; kasa her soruda yeniden
+  sınar, girilince sahip bir şey yapmadan açılır) ve `kayit` (POS kimliği başka şubede). Yemeksepeti'nde `yetki` entegratörün
+  merkezdeki bilgilerinin reddidir; cümle buna göre.
+- **Eski alanlar:** panel #209'un Yemeksepeti alanları (middleware adresi, kullanıcı adı, parola) kalktı. Kayıtlı satır
+  varsa kasaya gitmez; Yemeksepeti'nde "Sil" onları da siler.
 
 > **Açık uyarı: `AUTH_SECRET` değişirse kayıtlı paket servis bilgileri açılamaz.** Değerler `AUTH_SECRET`'tan türeyen
 > anahtarla şifrelidir. `AUTH_SECRET` değişirse ekran "Kayıtlı ama okunamıyor" der, değerler kasaya gitmez ve Şube
@@ -1517,11 +1550,11 @@ Referans Kodu ve Token kasada kullanılmaz, formda yok. Getir bugün kasanın bu
   |-------|----------|
   | platform | `trendyol`, `yemeksepeti` |
   | mod (kasadaki) | `kapali`, `deneme`, `canli` |
-  | sonuc | `ok` bağlantı sınandı, platform kabul etti · `bekliyor` henüz sınanmadı · `yetki` platform bilgileri reddetti (401/403) · `ag` platforma ulaşılamadı (kasa sonraki soruda yeniden dener) · `eksik` zorunlu alan eksik · `hata` başka hata · `elle` sınama geçmişti ama platform kasada elle kapatıldı (kendiliğinden yeniden açılmaz) |
+  | sonuc | `ok` bağlantı sınandı, platform kabul etti · `bekliyor` henüz sınanmadı · `yetki` platform bilgileri reddetti (401/403) · `ag` platforma ulaşılamadı (kasa sonraki soruda yeniden dener) · `eksik` zorunlu alan eksik · `hata` başka hata · `merkez` (Yemeksepeti) entegratör bilgileri AsilPOS Uzaktan'da yok · `kayit` (Yemeksepeti) POS kimliği başka şubeye kayıtlı · `elle` sınama geçmişti ama platform kasada elle kapatıldı (kendiliğinden yeniden açılmaz) |
 
   Sorguya değer, anahtar ya da serbest hata metni girmez; yalnız bu sabit kodlar. Panel katı desenle doğrular (`psurum`
   `^[0-9a-f]{16}$`; `pdurum` en çok 200 karakter, öğe
-  `^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|elle)$`). Bozuk ya da bilinmeyen öğe yok
+  `^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|merkez|kayit|elle)$`). Bozuk ya da bilinmeyen öğe yok
   sayılır, istek yine 200 döner. Rapor yanıttan sonra (`after`) yazılır: isteği yavaşlatmaz, yazılamazsa isteği düşürmez.
   Şube başına son rapor saklanır (`psurum`, çözülmüş `pdurum`, zaman); yalnız imzadaki kasanın şubesine yazılır, bir kasa
   başka şubenin raporunu yazamaz. Günlük satırına özet değil "güncel / eski" ve sabit kodlar düşer
@@ -1924,6 +1957,150 @@ Personel'de iki tarafı gösteren onayla, elle bağlanır; hiçbir şey kendili�
 
 Anahtar yokken altı uç da `503` döner; panelin geri kalanı ve Kasa raporu eskisi gibi çalışır.
 
+## Kasanın menü ucu (30 Kasım 2026)
+
+**Neden.** Sahibin kararı (29 Kasım 2026): "Kasa menüyü her zaman panelden alsın." Tasarım
+[planlar/kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) (§3 uç, §5.1 kip, §11.1 P2). Bu bölüm o işin paneldeki
+ikinci adımıdır: uç, menü işareti ve kip **var**, ama her şubenin kipi `site`tir ve hiçbir ekrandan değiştirilemez.
+**Canlıda hiçbir şey değişmez:** `site` kipindeki kasa bu uca istek atmaz, ürünü ve fiyatı bugünkü yoldan alır.
+
+### İstek
+
+```
+GET /api/panel/pos/menu?sube=marina
+x-laf-timestamp: 1796461203
+x-laf-signature: v1=<hex>
+If-None-Match: "41.1796436000"
+```
+
+- **İmza** öteki kasa uçlarıyla aynı (şubenin kendi kasa anahtarı; yol ve sıralı sorgu imzada, ±5 dakika). **Şube
+  anahtardan tanınır**; sorgudaki `sube` yalnız denetimdir.
+- **Sorgu:** `sube` (isteğe bağlı), `after` (yalnız `complete: false` yanıtının `nextAfter`'ı), `uygulanan` ve `kip`
+  (kasanın son uyguladığı işaret ve kip). Başka alan 400.
+- Makine ucudur: oturumla açılmaz, `Cache-Control: no-store`. Yalnız `GET`; uç kasaya hiçbir şey yazdırmaz.
+
+### Yanıt (200)
+
+```json
+{
+  "version": 1,
+  "now": "2026-12-05T09:00:03.000Z",
+  "sube": "marina",
+  "kaynak": "karma",
+  "isaret": "41.1796436000",
+  "nextPriceAt": "2026-12-06T02:00:00.000Z",
+  "complete": true,
+  "imageBase": null,
+  "categories": [
+    { "key": "espresso", "name": "Espresso", "sort": 2, "siteKey": "espresso" },
+    { "key": "pc-14", "name": "Etkinlik", "sort": 40 }
+  ],
+  "items": [
+    { "id": "184", "rev": 12, "name": "Fıstıklı Latte", "category": "espresso", "kdv": 10, "priceMinor": 19500,
+      "priceMinorL": 21500, "onMenu": true, "sort": 40, "image": null, "siteMenuId": "mnu-0123",
+      "updatedAt": "2026-12-05T08:59:41.000Z" },
+    { "id": "207", "rev": 3, "name": "Karaoke saati", "category": "pc-14", "kdv": 20, "priceMinor": 45000,
+      "priceMinorL": 0, "onMenu": true, "sort": 5, "image": null, "siteMenuId": null, "service": true,
+      "updatedAt": "2026-12-02T11:20:00.000Z" }
+  ]
+}
+```
+
+| Alan | Anlamı |
+| --- | --- |
+| `kaynak` | Şubenin kipi: `site`, `karma`, `panel`. **`site`'de `items` ve `categories` boştur**: kasa hiçbir ürünü yazmaz, kaldırmaz; yalnız kipi öğrenir |
+| `isaret` | Menünün işareti `"<n>.<p>"`; `ETag` aynı değerin tırnaklı hâlidir |
+| `nextPriceAt` | Şubenin sıradaki fiyat anı (yoksa `null`). O an gelince hiçbir şey yazılmaz; kasa o anda bir kez çeker |
+| `complete`, `nextAfter` | Liste tam mı. Sayfalama yok: tek yanıt. Emniyet sınırı 2.000 kalem; aşan şubede `complete: false` ve `nextAfter` (son kalemin kimliği) gelir, kasa `?after=<nextAfter>` ile sürdürür ve liste tamamlanmadan hiçbir ürünü kaldırmaz |
+| `imageBase`, `items[].image` | Görselin kökü ve adresi; görsel deposu gelene dek `null` (tasarım P8) |
+| `categories[]` | `key`, `name`, `sort`. Siteye bağlı kalemin kategorisi sitenin kategorisidir (`siteKey`; sitenin son listesinin kopyasından), öbür kalemde panelin kategorisi (`pc-<kimlik>`) |
+| `items[].id`, `rev` | Panelin satış kalemi kimliği (metin; bir daha verilmez) ve sürümü: kasaya giden bir alanı değişince artar |
+| `kdv` | Yüzde, tam sayı; kalemde boşsa 10 |
+| `priceMinor`, `priceMinorL` | Bu şubede **şu an** geçerli fiyat, kuruş, KDV dahil (şube fiyatı satırı, yoksa taban; `src/lib/prices/branch.ts` › `branchPriceAt`); L 0 = tek boy |
+| `onMenu` | Bu şubenin menüsünde mi (kalıcı; Tükendi değil). `false`: kaldırıldı; satır listede kalır |
+| `sort` | Şubedeki sıra; boşsa bağlı kalemde sitedeki sıra, o da yoksa 0 |
+| `siteMenuId` | laffogato.net kalemi; yoksa `null` |
+| `service` | Hizmet ürünü; yalnız doğruysa gelir |
+
+Kalemler **kimlik sırasıyla** gelir (sıra `sort` alanındadır; `after` bir kimliktir, liste değişse de kalem atlanmaz).
+Listeye yalnız şubeye üye kalemler girer (`sale_item_branches`); bağlı olmayan var olan ürünler hiçbir şubeye üye
+değildir. **Bilerek gitmeyenler:** maliyet, reçete, kâr (maliyet ayrı uçta), Tükendi, kasanın kendi alanları (istasyon,
+kısa ad, renk, gizli), kişi adları.
+
+### Koşullu istek, işaret ve kendini onarma
+
+- **İşaret** `"<n>.<p>"`: `n` şubenin yazım sayacı (`integration_state` › `pos_menu:<şube>`), `p` şubenin geçmiş son
+  fiyat anı (saniye; hiç yoksa 0). Yazım olmadan gelen fiyat anı da işareti değiştirir. `If-None-Match` tutuyorsa 304,
+  gövde yok.
+- **Sayacı kim artırır** (`src/server/menu/sale-items.ts` › `touchBranchMenu`; hep yazımla **aynı işlemde**): satış fiyatı
+  yazımı (`recordPriceChange`: her fiyat yazımı buradan geçer), satış kalemini değiştiren eşitleme (`syncSaleItems`: ad,
+  kategori, site bağı, boylar, şube üyeliği, arşiv; **yalnız gerçekten değişen kalemde**), ürün silme, panelin
+  kategorisinin adı, sırası ve silinmesi (`touchCategoryMenus`: o kategorideki kalemlerin şubeleri) ve kip yazımı.
+  Kalemin `rev`'i kalemin kendi alanı değişince aynı yerde artar (`touchSaleItems`): var olan kaleme boy eklenmesi (M'nin
+  yanına L, ikinci yuvanın bağlanması) da böyledir; yalnız yeni açılan kalem `rev` 1 ile doğar, kategori adı `rev`'i
+  artırmaz. Kalemi değiştirmeyen eşitleme (her reçete kaydı eşitler) kalemin hiçbir sütununu yazmaz: `updatedAt` da aynı
+  kalır, koşullu istek 304 döner. Satış kalemi tablolarına ya da kategorilere yazan yeni bir dosya çıkarsa
+  `tests/kasa-menu-ucu.test.ts` düşer.
+- **Kilit sırası:** işareti oynatan panel yazımı işleminin başında, hiçbir satıra dokunmadan önce menü kilidini alır
+  (`lockMenu`: toplu değişiklik, sitenin çekmesi, bağlama ve siteye giden yazım zaten alıyordu; bağsız ürünün fiyatı,
+  reçete kaydı, ürün silme ve kategoriler de alır). Fiyat yazımı ürün satırını, satış kalemini ve şubelerin sayaç
+  satırlarını kilitler; kilit olmasa tek ürünlü yazımla çok ürünlü yazım bu satırları ters sırada isteyip kilitlenebilirdi
+  (Postgres birini düşürür, kullanıcı "İşlem tamamlanamadı" görürdü). Yeni ürün açan yollar (Yeni ürün, öneri onayı)
+  kilidi almaz: yeni satırı kimse beklemez, bağsız kalemin şubesi yoktur; şube üyeliği gelince (P3) yeniden bakılır.
+- **Kendini onarma:** her istekte içeriğin özeti (kip, kategoriler, bütün kalemler) saklananla karşılaştırılır. Sayaç ve
+  fiyat anı aynıyken özet farklıysa bir yazım yolu işareti unutmuştur: sayaç o anda artar, günlüğe
+  `[asilpos menu] sube=… içerik işaret oynamadan değişmiş` uyarısı düşer. Yazım saklanan özeti boşaltır, fiyat anı geçince
+  özet yenilenir: ikisi uyarı değildir. Sayaç içerikten önce okunur: yanıtın içeriği taşıdığı işaretten eski olamaz.
+- **Hız sınırı:** şube başına dakikada 12 istek (sunucu örneği başına sayılır); fazlası 429. İmzası tutmayan istek sayılmaz.
+- **Günlük:** `[asilpos menu] anahtar=<şube> kaynak=… isaret=… durum=200|304 kalem=… uygulanan=… kip=…`.
+
+### Hata kodları
+
+| Durum | Gövde | Ne zaman | Kasa ne yapar |
+| --- | --- | --- | --- |
+| 304 | — | İşaret aynı | Hiçbir şey |
+| 400 | `{"error":"invalid","field"}` | Bozuk `after`, bilinmeyen sorgu | Yeniden denemez |
+| 401 | `{"error":"unauthorized"}` | İmza yok, yanlış, 5 dakikadan eski | Var olan anahtar uyarısı |
+| 409 | `{"error":"wrong_branch","sube","expected"}` | Sorgudaki şube anahtarın şubesi değil | Uygulamaz |
+| 429 | `{"error":"rate_limited"}` + `Retry-After: 60` | Şube başına dakikada 12'den çok istek | Süre kadar bekler |
+| 503 | `{"error":"not_configured"}` | Kasa anahtarı yok | Son listeyle sürer |
+| 500 | `{"error":"server_error"}` | Beklenmeyen hata | Son listeyle sürer |
+| 404 (JSON'suz) | — | Eski panel ya da panel geri alındı | Son listeyle sürer; **kipi değiştirmez** |
+
+### Kip (menünün kaynağı)
+
+Şubenin ayarı: `branch_settings` › grup `pos.menu`, alan `kaynak` (`src/lib/branch-settings/groups.ts` ›
+`POS_MENU_GROUP`): `site` (varsayılan; satırı olmayan şube), `karma`, `panel`. "Diğer şubeyle aynı" yoktur.
+
+- **Bugün yalnız okunur.** Şube ayarları › AsilPOS bağlantısı kartında tek satır: "Menünün kaynağı: laffogato.net
+  (bugünkü gibi)" (site bağı olmayan şubede "Kasa (bugünkü gibi)"). Hiçbir ekran, eylem ve uç kipi yazmaz
+  (`tests/kasa-menu-ucu.test.ts` kaynağı tarar). Yazım tek işlevdedir (`src/server/asilpos/menu.ts` › `writeMenuKaynagi`:
+  kip ve şubenin işareti aynı işlemde); geçiş ekranı (tasarım P3 `karma`, P6 `panel`) onunla bağlanacak.
+- Kasa kipi iki yerden öğrenir: bağlantı sorusunun yanıtındaki `menu.kaynak` (10 dakikada bir) ve bu ucun `kaynak` alanı.
+  Alanın ya da ucun olmaması kipi değiştirmez.
+- **Kasanın raporu:** sorgudaki `uygulanan` (son uyguladığı işaret) ve `kip` katı desenle okunur ve yanıttan sonra
+  `integration_state` › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, at }` olarak yazılır; bozuk değer yazılmaz, istek yine
+  yanıtlanır. Ekranı yok (tasarım P6).
+
+### Sürüm uyumu ve geri alma
+
+- **Yeni panel, kurulu kasa:** kasa bu ucu çağırmaz, bağlantı yanıtındaki `menu`'yü okumaz. Hiçbir şey değişmez.
+- **Geri alma:** kod geri alınır (göç yok; `branch_settings` ve `integration_state` satırları zararsız durur). Uç 404
+  dönerse kasa son listeyle sürer ve kipini değiştirmez.
+- **Bilinen eksik (kip `site` dışına çıkmadan önce kapanmalı):** siteye bağlı kalemin şube fiyatı ve adı panelin
+  aynasına (`sale_item_branch_prices` `source = 'site'`, `sale_items.name`) yalnız göç 0106'da kopyalandı; sitenin sonraki
+  çekmeleri aynayı yenilemiyor. `karma` kipinde kasa bağlı kalemi siteden aldığı için etkilenmez; `panel` kipinden önce
+  ayna her çekmede yazılmalı.
+
+### Dosyalar ve testler
+
+`src/lib/menu/pos-menu.ts` (saf: kip, işaret, sorgu, içerik, sayfa), `src/server/asilpos/menu.ts` (çekirdek),
+`src/app/api/panel/pos/menu/route.ts` (uç), `src/server/menu/sale-items.ts` (işaret ve okuyucu). Testler:
+`tests/kasa-menu-ucu.test.ts` (saf ve kaynaktan) ve `tests/kasa-menu-ucu-db.test.ts` (gerçek Postgres'te uçların
+kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat anı, kendini onarma, yazım yolları, kalemi
+değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın
+raporu, maliyet ucunda `id`).
+
 ## Güvenlik ve KVKK
 
 - İmza laffogato.net bağlantısınınkiyle aynı kural ve aynı kod (`src/lib/karaoke/signature.ts`): `x-laf-timestamp`
@@ -1997,6 +2174,7 @@ Anahtar yokken altı uç da `503` döner; panelin geri kalanı ve Kasa raporu es
 | `src/components/sube-islemleri/gecis-gunu.tsx`, `kasa-anahtari.tsx` | Geçiş günü formu ve şubenin kasa anahtarı kartı: ladmin (Ayarlar › AsilPOS, Şube ayarları) ve Yönetim konsolu (Şube işlemleri) aynı bileşeni kullanır |
 | `src/server/asilpos/ingest.ts` | Gün sonunun denetimi ve tek işlemde yazımı |
 | `src/server/asilpos/products.ts` | Maliyet ucunun çekirdeği (maliyet modeli) |
+| `src/lib/menu/pos-menu.ts`, `src/server/asilpos/menu.ts`, `src/app/api/panel/pos/menu/route.ts` | Kasanın menü ucu: kip, menü işareti, sorgu, içerik (saf); çekirdek ve kendini onarma; bağlantı yanıtının `menu` alanı |
 | `src/lib/asilpos/modpos-gunler.ts`, `src/server/asilpos/modpos-gunler.ts` | ModPOS dönemi ucu: isteğin denetimi, günün ve ürün bloğunun biçimi (saf); kasa raporu, föy ve ModPOS listesinin okunması |
 | `src/lib/asilpos/personel.ts`, `src/lib/asilpos/personel-istek.ts`, `src/server/asilpos/personel.ts` | Personel bağlantısı (LM-4b): listenin biçimi ve hesap başına tek öğe, kimliklerin sınıfı, AsilPOS'ta çalıştığı gün ve görünmeyen kişi (saf; motor okur, node modülü yok); uç isteğinin denetimi (imza: motorun ağacı dışında); maaş satırlarının ve hesap adlarının okunması |
 | `src/server/data/daily-sales.ts` | `loadDailyProductSales` (gün gün; bugün okuyan yok) |

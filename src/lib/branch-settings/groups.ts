@@ -18,6 +18,7 @@ import { CASH_EVENING_HOUR, defaultCashRecipients } from "@/lib/cash-report";
 import type { ChannelKey } from "@/lib/commission/channels";
 import { effectiveSettings, parseCommissionSettings, type ChannelSettings } from "@/lib/commission/report";
 import { DEFAULT_SETTINGS, readAsilposSwitchDay } from "@/lib/constants";
+import { menuKaynagiOku, type MenuKaynagi } from "@/lib/menu/pos-menu";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU } from "@/lib/asilpos/eski-adlar";
 import { clockSuffixTR } from "@/lib/reminders";
@@ -368,6 +369,30 @@ export const SHIFT_PRESET_GROUP: BranchSettingGroup<ShiftPresetSetting> = {
     v.presets === null ? "varsayılan saatler" : v.presets.length ? v.presets.map((p) => `${PRESET_LABELS[p.key]} ${presetText(p)}`).join(" · ") : "hazır vardiya yok",
 };
 
+/** Şubenin menü kaynağı (kip): kasa ürünü ve fiyatı nereden alır */
+export interface PosMenuSetting extends Record<string, unknown> {
+  kaynak: MenuKaynagi;
+}
+
+/**
+ * Menünün kaynağı (docs/ASILPOS.md › Kasanın menü ucu; tasarım docs/planlar/kasa-menu-panelden.md §5.1): `site`
+ * (varsayılan; kasa bugünkü gibi çalışır), `karma`, `panel`. "Diğer şubeyle aynı" sunulmaz: bir şubenin kipi öbürünü
+ * izlemez. Eski kayıt yok: satırı olmayan şube `site`. **Bugün yalnız okunur:** hiçbir ekran ve eylem yazmaz (Şube
+ * ayarları › AsilPOS'ta bir satır); yazım tek işlevdedir (src/server/asilpos/menu.ts › writeMenuKaynagi: kip ve şubenin
+ * menü işareti aynı işlemde) ve geçiş ekranıyla (P3, P6) bağlanacak
+ */
+export const POS_MENU_GROUP: BranchSettingGroup<PosMenuSetting> = {
+  id: "pos.menu",
+  label: "Menünün kaynağı",
+  description: "Kasanın ürünleri ve fiyatları nereden aldığı.",
+  linkable: false,
+  legacy: "default",
+  legacyKey: null,
+  secretFields: [],
+  read: (raw) => ({ kaynak: menuKaynagiOku(raw.kaynak) }),
+  summary: (v) => v.kaynak,
+};
+
 /** Şube başına tutulan gruplar (sıra Şube ayarları ekranının sırası) */
 export const BRANCH_SETTING_GROUPS = [
   CASH_REPORT_GROUP,
@@ -380,6 +405,7 @@ export const BRANCH_SETTING_GROUPS = [
   TILL_DEVICE_GROUP,
   BLIND_COUNT_GROUP,
   SHIFT_PRESET_GROUP,
+  POS_MENU_GROUP,
 ] as const;
 
 export type BranchSettingGroupId = (typeof BRANCH_SETTING_GROUPS)[number]["id"];

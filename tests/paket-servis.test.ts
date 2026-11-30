@@ -25,7 +25,12 @@ import {
   pdurumYaz,
   psurumCoz,
   raporZamani,
+  YEMEKSEPETI_PLUGIN_ADRESI,
+  YS_REMOTE_ID,
+  yemeksepetiKimligiUret,
+  yemeksepetiTalebi,
 } from "../src/lib/asilpos/paket-servis";
+import { KANAL_ALANI } from "../src/lib/asilpos/eski-adlar";
 import { checkAsilposRequest } from "../src/lib/asilpos/request";
 import { TABLE_RULES } from "../src/lib/backup/format";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, signedHeaders } from "../src/lib/karaoke/signature";
@@ -38,7 +43,7 @@ test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (AsilP
     PAKET_SERVIS_PLATFORMLARI.map((p) => [p.id, p.label, p.fields.map((f) => f.key)]),
     [
       ["trendyol", "Trendyol", ["TRENDYOL_SUPPLIER_ID", "TRENDYOL_API_KEY", "TRENDYOL_API_SECRET", "TRENDYOL_EXECUTOR_EMAIL"]],
-      ["yemeksepeti", "Yemeksepeti", ["YEMEKSEPETI_MW_URL", "YEMEKSEPETI_USERNAME", "YEMEKSEPETI_PASSWORD", "YEMEKSEPETI_REMOTE_ID"]],
+      ["yemeksepeti", "Yemeksepeti", ["YEMEKSEPETI_REMOTE_ID", "YEMEKSEPETI_RESTORAN_KODU"]],
     ],
   );
   const labels = Object.fromEntries(PAKET_SERVIS_PLATFORMLARI.flatMap((p) => p.fields.map((f) => [f.key, f.label])));
@@ -47,12 +52,14 @@ test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (AsilP
     TRENDYOL_API_KEY: "API anahtarı",
     TRENDYOL_API_SECRET: "Gizli anahtar",
     TRENDYOL_EXECUTOR_EMAIL: "İşlemi yapan e-posta",
-    YEMEKSEPETI_MW_URL: "Middleware adresi",
-    YEMEKSEPETI_USERNAME: "Kullanıcı adı",
-    YEMEKSEPETI_PASSWORD: "Parola",
-    YEMEKSEPETI_REMOTE_ID: "Restoranın POS kimliği",
+    YEMEKSEPETI_REMOTE_ID: "POS kimliği",
+    YEMEKSEPETI_RESTORAN_KODU: "Yemeksepeti restoran kodu",
   });
-  assert.equal(PAKET_SERVIS_ANAHTARLARI.length, 8);
+  assert.equal(PAKET_SERVIS_ANAHTARLARI.length, 6);
+  // Çok restoranlı yapı: Yemeksepeti'nin kullanıcı adı, parolası ve Secret'ı entegratörün, şubede alanı yok
+  const ys = paketServisPlatformu("yemeksepeti")!;
+  assert.ok(ys.fields.every((f) => f.kind !== "secret" && "gorunur" in f && f.gorunur));
+  assert.match(ys.note ?? "", /entegratöre \(NextGen Yazılım\)/);
   // Trendyol'un kendi ekranındaki etiket parantez içinde (sahip oradan kopyalar)
   const t = paketServisPlatformu("trendyol")!;
   assert.deepEqual(
@@ -68,7 +75,7 @@ test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (AsilP
 
 test("değer kuralı kasanınkiyle aynı; boş değer değiştirmez; hata iletisi değeri taşımaz", () => {
   const key = paketServisPlatformu("trendyol")!.fields[1];
-  const url = paketServisPlatformu("yemeksepeti")!.fields[0];
+  const url = { key: "X_URL", label: "Adres", kind: "url" } as const;
   assert.deepEqual(paketServisDegeri(key, "   "), { value: null });
   assert.deepEqual(paketServisDegeri(key, "  uydurma-anahtar-123  "), { value: "uydurma-anahtar-123" });
   const secret = "gizli deger-uydurma";
@@ -87,15 +94,16 @@ test("eylemler önce yönetici oturumunu ister; ekran yalnız kasası AsilPOS ol
   const actions = read("src/server/actions/paket-servis.ts");
   const bodies = actions.split("export async function ").slice(1);
   // Kaydet, sil ve "kendiliğinden aç" işareti
-  assert.deepEqual(bodies.map((b) => b.slice(0, b.indexOf("("))), ["savePaketServisBaglantisi", "deletePaketServisBaglantisi", "savePaketServisOtomatik"]);
+  assert.deepEqual(bodies.map((b) => b.slice(0, b.indexOf("("))), ["savePaketServisBaglantisi", "deletePaketServisBaglantisi", "savePaketServisOtomatik", "uretYemeksepetiKimligiAction"]);
   for (const b of bodies) assert.match(b, /^\w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireAdmin\(\);/, b.slice(0, 40));
   const page = read("src/app/panel/subeler/[id]/page.tsx");
   assert.ok(page.indexOf("await requireAdmin();") > 0);
   assert.match(page, /const paketServisHere = tillHere && branch\.posSource === "asilpos";/);
   assert.match(page, /\{paketServis \? <PaketServisCard view=\{paketServis\} \/> : null\}/);
-  // Kart değeri hiç almaz: görünümde değer alanı yok
+  // Kart sır değerini hiç almaz: görünümdeki tek değer alanı yalnız sır olmayan (`gorunur`) alanlarda dolar
   const server = read("src/server/asilpos/paket-servis.ts");
-  assert.match(server, /export interface PaketServisAlanGorunumu \{\s*key: string;[^}]*state: PaketServisDurumu;\s*updatedAt: string \| null;\s*updatedBy: string \| null;\s*\}/);
+  assert.match(server, /export interface PaketServisAlanGorunumu \{\s*key: string;[^}]*state: PaketServisDurumu;\s*updatedAt: string \| null;\s*updatedBy: string \| null;[^}]*value: string \| null;\s*\}/);
+  assert.match(server, /const value = "gorunur" in f && f\.gorunur && giden && f\.key in giden\.anahtarlar \? giden\.anahtarlar\[f\.key\]! : null;/);
   // Görünümün üst düzeyi: şube, işaret ve platformlar (alan durumları ve hazır rapor satırı); değerlerin özeti (surum) yok
   const view = /export interface PaketServisGorunumu \{([\s\S]*?)\n\}/.exec(server)?.[1] ?? "";
   assert.deepEqual([...view.matchAll(/^  (\w+)[?]?:/gm)].map((m) => m[1]), ["branchId", "branchName", "otomatik", "platforms"]);
@@ -137,7 +145,7 @@ test("uç: kasanın raporu katı desenle çözülür, yanıttan sonra ve yalnız
 
 test("sözleşme: psurum ve pdurum desenleri (kasanın PR'ı aynı adlarla)", () => {
   assert.equal(PSURUM_DESENI.source, "^[0-9a-f]{16}$");
-  assert.equal(PDURUM_OGESI.source, "^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|elle)$");
+  assert.equal(PDURUM_OGESI.source, "^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|merkez|kayit|elle)$");
   assert.equal(PDURUM_MAX, 200);
   assert.equal(OTOMATIK_AC_BASLIGI, "Anahtar gelince platformu kendiliğinden aç");
 });
@@ -153,7 +161,7 @@ test("pdurum: desene uyan öğeler alınır; bozuk ve bilinmeyen öğe yok sayı
   assert.deepEqual(pdurumCoz("trendyol:canli:ok,yemeksepeti:kapali:yetki"), { trendyol: { mod: "canli", sonuc: "ok" }, yemeksepeti: { mod: "kapali", sonuc: "yetki" } });
   // Her mod ve her sonuç tanınır
   for (const mod of ["kapali", "deneme", "canli"]) {
-    for (const sonuc of ["ok", "bekliyor", "yetki", "ag", "eksik", "hata", "elle"]) {
+    for (const sonuc of ["ok", "bekliyor", "yetki", "ag", "eksik", "hata", "merkez", "kayit", "elle"]) {
       assert.deepEqual(pdurumCoz(`trendyol:${mod}:${sonuc}`), { trendyol: { mod, sonuc } });
     }
   }
@@ -234,7 +242,8 @@ test("eski sürümler: imza sorgunun tamamını kapsar (eski panel yeni alanlı 
   // Yanıt: `platform` ve `otomatik` var olan alanların yanına eklenir; adları değişmedi (eski kasa yalnız ok, surum,
   // baglanti okur: AsilPOS deposu server/sync/baglanti-dagitim.ts › dagitimFarki)
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
-  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  // (30 Kasım 2026: `menu` de aynı kuralla eklendi, tests/kasa-menu-ucu.test.ts; eski alanlar yerinde ve aynı sırada)
+  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   const server = read("src/server/asilpos/paket-servis.ts");
   assert.match(server, /return \{ sube: branchId, surum: giden\.surum, anahtarlar: giden\.anahtarlar, otomatik \};/);
   // `otomatik` özete girmez: özet yalnız değerlerden
@@ -255,4 +264,34 @@ test("göç 0103: iki tablo tek göçte, main'in 0102'sinin ardında; işaretin 
   assert.doesNotMatch(sql, /ALTER TABLE "(?!pos_platform_(keys|state)")|DROP |^(UPDATE|DELETE|INSERT) /m);
   const journal = JSON.parse(read("drizzle/meta/_journal.json")) as { entries: { idx: number; tag: string }[] };
   assert.deepEqual(journal.entries.filter((e) => e.idx >= 102 && e.idx <= 103).map((e) => [e.idx, e.tag]), [[102, "0102_yeni_sube_sitesiz"], [103, "0103_paket_servis_anahtarlari"]]);
+});
+
+test("Yemeksepeti: tek plugin adresi, POS kimliği üretimi, Delivery Hero talebi ve merkez sonuçları", () => {
+  assert.equal(YEMEKSEPETI_PLUGIN_ADRESI, `https://${KANAL_ALANI}/api/yemeksepeti`);
+  const sifir = (n: number) => new Uint8Array(n);
+  assert.equal(yemeksepetiKimligiUret("tuzla", sifir), "ASILPOS-TUZLA-AAAAAA");
+  assert.equal(yemeksepetiKimligiUret("Kadıköy-2", (n) => new Uint8Array(n).fill(33)), "ASILPOS-KADIKOY2-BBBBBB");
+  const id = yemeksepetiKimligiUret("marina");
+  assert.match(id, /^ASILPOS-MARINA-[A-HJ-NP-Z2-9]{6}$/);
+  assert.match(id, YS_REMOTE_ID);
+  assert.notEqual(yemeksepetiKimligiUret("marina"), id);
+  // Desen: geçersiz kimlik ve kod reddedilir, ileti değeri taşımaz
+  const [kimlik, kod] = paketServisPlatformu("yemeksepeti")!.fields;
+  assert.deepEqual(paketServisDegeri(kimlik, "ASILPOS-TUZLA-K7M3QX"), { value: "ASILPOS-TUZLA-K7M3QX" });
+  for (const bad of ["ab", "a/b-uydurma", "x".repeat(65)]) assert.ok("error" in paketServisDegeri(kimlik, bad));
+  assert.deepEqual(paketServisDegeri(kod, "a83x"), { value: "a83x" });
+  assert.ok("error" in paketServisDegeri(kod, "a83x_uydurma"));
+  const t = yemeksepetiTalebi({ restoran: "L'Affogato Tuzla", kod: "a83x", adres: "Örnek Mah. 1", remoteId: "ASILPOS-TUZLA-K7M3QX" });
+  assert.equal(t.alici, "pos-tr-support@deliveryhero.com");
+  assert.equal(t.konu, "POS entegrasyonu talebi: L'Affogato Tuzla (a83x)");
+  for (const parca of ["Restoran adı: L'Affogato Tuzla", "Yemeksepeti restoran kodu: a83x", "Adres: Örnek Mah. 1", "POS kimliği (remoteId): ASILPOS-TUZLA-K7M3QX", "Entegratör: NextGen Yazılım", `Plugin adresi: https://${KANAL_ALANI}/api/yemeksepeti`, "Indirect Flow"]) assert.ok(t.metin.includes(parca), parca);
+  assert.match(yemeksepetiTalebi({ restoran: " ", kod: null, adres: " ", remoteId: "X-1" }).metin, /\[restoranın Yemeksepeti'ndeki adı\][\s\S]*\[Yemeksepeti restoran kodu\][\s\S]*\[restoranın açık adresi\]/);
+  // Yemeksepeti'nde reddeden entegratörün merkezdeki bilgileri; merkez eksikse sarı, başka şubeye kayıtlı kırmızı
+  const now = new Date("2026-11-29T12:42:00Z");
+  const ys = (sonuc: "yetki" | "eksik" | "merkez" | "kayit") => kasaRaporuSatiri({ platform: "yemeksepeti", kayitli: true, rapor: { at: now, guncel: true, durum: { mod: "kapali", sonuc } }, otomatik: true, now });
+  assert.match(ys("yetki")!.metin, /entegratör bilgilerini kabul etmedi; AsilPOS Uzaktan/);
+  assert.match(ys("eksik")!.metin, /POS kimliği eksik/);
+  assert.deepEqual([ys("merkez")!.ton, ys("kayit")!.ton], ["amber", "red"]);
+  assert.match(ys("merkez")!.metin, /AsilPOS Uzaktan'da henüz tanımlı değil/);
+  assert.match(ys("kayit")!.metin, /başka bir şubeye kayıtlı/);
 });

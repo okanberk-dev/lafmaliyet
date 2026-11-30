@@ -331,6 +331,19 @@ girdikten sonra).
 - İlk açılış: `src/server/site-menu/sync.ts` › `syncSiteMenuForPage` (bayrak yokken bekler) iki sayfada `after` yerine.
 - Göç yok. Sonra: Site menüsü sayfası (`/panel/urunler/site`) hâlâ `after` ile eşitler (bayrağa bakmaz).
 
+## 29 Kasım gece: Yemeksepeti çok restoranlı yapı (dal yemeksepeti-plugin; kasa deposunda aynı adlı dal)
+
+- Sahibin istekleri: Yemeksepeti POS entegrasyonu (Indirect Flow, ilk şube Tuzla, Yemeksepeti kodu a83x, entegratör NextGen
+  Yazılım) ve "kullanıcı adı, parola ve Secret restorana değil NextGen'e verilir: merkezde tut, şubede yalnız remoteId".
+- Panel (bu PR): Yemeksepeti alanları POS kimliği (remoteId, görünür) ve restoran kodu; "POS kimliği üret"
+  (`ASILPOS-<ŞUBE>-<6>`), tek plugin adresi, Delivery Hero talep metni (pos-tr-support@deliveryhero.com); `merkez` ve
+  `kayit` sonuçları. Göç yok. Ayrıntı [ASILPOS.md › Yemeksepeti: çok restoranlı yapı](../ASILPOS.md).
+- Kasa ve AsilPOS Uzaktan (kasa deposu, ayrı PR): plugin uçları Uzaktan'da (`/api/yemeksepeti/*`; remoteId kaydı, tekrar
+  koruması, açık/kapalı, menü, katalog, maskeli günlük); kabul/ret/hazır/alındı kasadan Uzaktan üzerinden entegratörün
+  jetonuyla; kasada eski middleware alanları kalktı.
+- Önce kasa PR'ı birleşir (panelin yeni alanını eski kasa yok sayar, zarar yok); sonra panel. Entegratör bilgileri gelince
+  Vercel'de `lafpos` projesine girilir ve yeniden yayınlanır.
+
 ## 29 Kasım: paket servis bağlantıları panelden, girilince kendiliğinden açılır (PS1; dal paket-servis-baglantilari, panel #209)
 
 - Sahibin sözleri: "Yemeksepeti, Uber ve Migros gibi API key, client secret vs. yazabileceklerimizi ladmin üzerinden
@@ -382,6 +395,29 @@ girdikten sonra).
   P2'de kullanılmadan önce); P1'in derlemesiyle yayına girmesi arasında eski sürümün açtığı ürünün kalemi (0106'in veri
   adımı tekrar güvenli: P2'nin göçünde yeniden koşar ya da ürün ilk düzenlemede eşitlenir); seed'in ürünleri kalemsizdir
   (yalnız geliştirme verisi).
+- **P2 (dal kasa-menu-ucu, 30 Kasım):** kasanın menü ucu `GET /api/panel/pos/menu` (`src/lib/menu/pos-menu.ts` saf,
+  `src/server/asilpos/menu.ts` çekirdek), menü işareti (`touchBranchMenu`, `touchSaleItems`, `touchProductMenus`,
+  `touchCategoryMenus`; `integration_state` › `pos_menu:<şube>`), kip `pos.menu` (varsayılan `site`, salt okunur satır),
+  bağlantı yanıtında `menu`, maliyet ucunda `id`; belge [docs/ASILPOS.md › Kasanın menü ucu](../ASILPOS.md#kasanın-menü-ucu-30-kasım-2026).
+  Göç yok. **Tasarımdan ayrılan kararlar:** özet her istekte denetlenir (304'ten önce de; tasarım "200 üretilirken"
+  diyordu: koşullu istek de kaçan yazımı yakalasın); kalemler telde kimlik sırasıyla, `after` kalem kimliği; `site`
+  kipinde `categories` de boş; `imageBase` ve `image` görsel deposuna (P8) dek `null`; maliyet ucunda `id` yalnız bağlı
+  satırlara eklendi, **bağsız ürünün satırı eklenmedi** (kurulu kasanın ayrıştırıcısı `siteMenuId`'siz satırda listeyi
+  reddeder; K2 sözleşmesiyle); kasanın raporu ayrı satırda (`pos_menu_kasa:<şube>`). **İncelemeden sonra (30 Kasım):**
+  kalemi değiştirmeyen eşitleme (her reçete kaydı) kalemi artık yazmıyor (`updated_at` yenilenince uç bunu kaçan yazım
+  sanıp sayacı artırıyor, 304 yerine 200 dönüyordu); var olan kaleme boy eklenince `rev` de artıyor; panelin kategori
+  adı, sırası ve silinmesi işareti oynatıyor; işareti oynatan yazım (bağsız fiyat, reçete kaydı, ürün silme,
+  kategoriler) önce menü kilidini alıyor (fiyat yazımı kalemi ve sayaç satırlarını kilitlediği için toplu yazımla ters
+  sırada kilitlenme penceresi açılmıştı; bu, kipten bağımsız, canlıda da geçerliydi). **P3'e ve sonrasına kalanlar:**
+  sitenin kopyasını yazan yollar (çekme, ad ve fiyat yazımının yanıtı: `menu_site_items`, `menu_sync.siteCategories`)
+  bağlı kalemin kategorisini ve sırasını değiştirince işareti oynatmıyor (bağlı kalem kasaya yalnız `panel` kipinde
+  panelden gider: P5/P6'dan önce şart; o güne dek uç kendini onarır ama kasa değişikliği bağlantı sorusundan
+  öğrenemez); yeni ürün açan yollar (`insertProduct`: Yeni ürün, öneri onayı) menü kilidini almıyor (bugün döngü yok:
+  bağsız kalemin şubesi yok; P3'te şube üyeliği gelince kilit sırası yeniden kurulur, öneri onayının "menü kilidini
+  almaz" kuralıyla birlikte); kilitlenme eşzamanlı testle denenmedi (kaynaktan sabit);
+  sitenin şube fiyatı ve adının aynaya her çekmede yazılması (P1'den devreden; `panel` kipinden önce şart), 0106'nın veri
+  adımının yeniden koşması (yapılmadı: kalemsiz ürün ilk düzenlemede eşitlenir), kipin ekranı ve `writeMenuKaynagi`'nin
+  eyleme bağlanması (P3 `karma`, P6 `panel`), kasanın raporunun ekranı (P6), işaret taşıyıcıları (P4).
 
 ## 29 Kasım: Tuzla'nın ModPOS geçmişi, içe aktarma (dal modpos-gecmis-ice-aktar)
 
@@ -422,6 +458,14 @@ girdikten sonra).
   Marina geçişi); (4) öteki kalanlar (Ş-E6, M-A2, Y1, U2, K8, W1, F1, PS2, L3, O1, L5–L12, Ş-E8/9, S2, G1, G2, B1, O3);
   (5) ModPOS tablo silme. Kurallara eşik %95, otomatik devamın kurulması, başka oturumlarla çakışma, makine yükü ve iz
   denetimi eklendi. Biten iş YAPILACAKLAR.md › Bitenler'de tek satırda.
+
+## 30 Kasım gece: temanın kalanı ve KALANLAR.md'nin çalışma düzeni (dallar panel-tema-kalani, kalanlar-30-kasim-0230)
+
+- Panel #229 (TM1): sabit yeşiller tema belirteçlerine geçti (OAuth hata sayfası, giriş ve davet kutuları, bağlan onay
+  düğmesi); `docs/KOYU-TEMA.md` › Belirteçler `globals.css`'in bugünkü koyu değerleriyle. Davranış aynı, göç yok.
+- KALANLAR.md: 00:14 sonrası birleşenler işlendi; §4'e "Çalışma düzeni" tablosu (üç hat, dalgalar, kritik yol, boş hat
+  işleri); ana işin PR kimlikleriyle karışan eski kimlikler yeniden adlandırıldı (GS1, KS1, E1, E2, HK1, KK1, UG1); §2'ye
+  görev iş akışı (uygula → bağımsız inceleme → düzeltme).
 
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 

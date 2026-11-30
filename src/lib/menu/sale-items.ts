@@ -6,7 +6,7 @@ import { toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
  * Panelde boylar `products` satırıdır; kalem onları `products.sale_item_id` ile toplar. Saf modül: satırları kaleme
  * gruplama (geri doldurma göçü 0106 ile aynı kural), yuva (M / L) kuralı, satırın kalemini seçme (eşitleme,
  * src/server/menu/sale-items.ts › syncSaleItems) ve şubenin listesi ile şubedeki fiyat (src/lib/prices/branch.ts ›
- * branchPriceAt). Bugün hiçbir ekran ve uç kullanmaz; kasanın menü ucu (P2) okuyacak.
+ * branchPriceAt). Şubenin listesini kasanın menü ucu okur (`GET /api/panel/pos/menu`, src/server/asilpos/menu.ts).
  */
 
 export const SALE_ITEM_ORIGINS = ["panel", "site", "uzaktan", "kasa"] as const;
@@ -135,6 +135,8 @@ export interface SaleItemRecord {
   siteMenuId: string | null;
   rev: number;
   archivedAt: Date | string | null;
+  /** Kalemin son değiştiği an (kasaya giden alanlar; touchSaleItems da yazar) */
+  updatedAt?: Date | string | null;
 }
 
 export interface SaleItemBranchRecord {
@@ -179,6 +181,8 @@ export interface BranchMenuItem {
   priceMinorL: number;
   /** Geçerli şube fiyatı satırının anı; taban geçerliyse null */
   priceFrom: string | null;
+  /** Kalemin son değiştiği an (ISO); bilinmiyorsa null */
+  updatedAt: string | null;
 }
 
 export interface BranchMenu {
@@ -240,6 +244,7 @@ export function branchMenu(input: {
       priceMinor: price.priceMinor,
       priceMinorL: price.priceMinorL,
       priceFrom: price.from,
+      updatedAt: item.updatedAt ? iso(item.updatedAt) : null,
     });
   }
   out.items.sort(

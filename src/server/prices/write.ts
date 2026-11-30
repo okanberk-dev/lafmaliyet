@@ -9,6 +9,7 @@ import { UserError } from "@/server/actions/util";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
 import { applyPushed, pushSaleChange } from "@/server/site-menu/push";
+import { lockMenu } from "@/server/site-menu/sync";
 
 import { recordPriceChange } from "./record";
 
@@ -56,6 +57,9 @@ export async function writeSalePrice(
       const written = final;
       await withPassiveRelist(tx, [before.id], [], () => tx.update(s.products).set({ ...written, updatedAt: now }).where(eq(s.products.id, before.id)));
     } else {
+      // Önce menü kilidi (bağlı üründe applyPushed alır): fiyat yazımı satırın satış kalemini ve şubelerin menü işaretini
+      // de kilitler; toplu değişiklikle ters sırada kilitlenmesin (src/server/menu/sale-items.ts › Kilit sırası)
+      await lockMenu(tx);
       // Okumadan sonra fiyat değiştiyse (eşitleme, toplu değişiklik, başka sekme) ya da ürün siteye bağlandıysa yazılmaz
       const [hit] = await tx
         .update(s.products)

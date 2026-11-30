@@ -1,4 +1,4 @@
-# Kalanlar ve devam (30 Kasım 2026, 00:14)
+# Kalanlar ve devam (30 Kasım 2026, 02:30)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım limiti %95'e varmadan) bu dosyayı güncel duruma getirir: biten iş §4'ten çıkar ve PR numarasıyla
@@ -36,7 +36,7 @@ okanberk-dev/lafmaliyet (panel, "ladmin"), okanberk-dev/lafpos (kasa "AsilPOS" v
 okanberk-dev/laffogato (site ve mobil uygulamanın arka ucu) depolarında kaldığımız yerden devam et.
 
 Önce ~/Downloads altındaki lafmaliyet ve `lafpos` klasörlerinde main'e geç ve `git pull` yap; KALANLAR.md'nin
-başlığındaki tarih 30 Kasım 00:14'ten eskiyse dur ve bana yaz. Sonra oku ve işe başla:
+başlığındaki tarih 30 Kasım 02:30'dan eskiyse dur ve bana yaz. Sonra oku ve işe başla:
 1. ~/Downloads/lafmaliyet/KALANLAR.md (kurallar, durum, sıralı görev listesi; baştan sona)
 2. ~/Downloads/lafmaliyet/docs/planlar/kasa-menu-panelden.md (ana işin tasarımı; §11.1 PR listesi, §11.2 birleştirme
    sırası; iş sırası için KALANLAR.md §4 geçerli)
@@ -130,7 +130,7 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   takım `okans-projects-fcf7250e`; sorgu ör. "asilpos baglanti", "modpos-gunler") kullanılır.
 
 **Limit, ajanlar, makine**
-- **Eşik %95 (sahibin 29 Kas gece talimatı; önceki %99'un yerine):** 5 saatlik ve haftalık kullanım %93'e gelince yeni
+- **Eşik %95 (sahibin 30 Kas 01:57 talimatı; aynı gece %97 ve %98 de denendi, son söz %95):** 5 saatlik ve haftalık kullanım %93'e gelince yeni
   iş başlatılmaz; yarım iş "ARA KAYIT (yarım)" diye commit'lenir ve push'lanır, günlüğe ve bu dosyaya yazılır; %95'te durulur.
 - **Otomatik devam (nasıl kurulur):** (1) durmadan önce limitin yenilenme saatini oku; (2) o saatten birkaç dakika sonraya
   tek seferlik zamanlanmış görev kur (uygulamanın zamanlanmış görevleri; ad ör. `asilpos-limit-sonrasi-devam-3`; metin:
@@ -141,6 +141,11 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
 - **Ajanlar:** düzey "high"; aynı anda **en çok iki ajan** (29 Kas: dört ajan 25 dakikada 5 saatlik limitin %75'ini
   yedi); ayrı inceleme ajanı yalnız canlıya dokunan büyük işte; küçük PR'ı ana oturum yazar ve okur; gereksiz token
   harcayan iş yapılmaz.
+- **Görev iş akışı (30 Kas 02:10):** ajanla yapılan her görev `asil-gorev` betiğiyle koşar (kopyası
+  `~/Downloads/lafmaliyet-ekler/asil-gorev.js`; girdi: kimlik, depo, ağaç, dal, görev metni, kabul ölçütleri): **uygula**
+  (dal, PR, CI yeşil) → **bağımsız inceleme** (salt okur, PR'ı reddetmeye çalışır; canlıya dokunan işte) → **düzeltme**.
+  Aynı anda en çok iki görev, bir depoda aynı anda tek yazan görev. Betik birleştirmez; ana oturum farkı okur,
+  birleştirir, canlıda yoklar.
 - **Makine yükü (29 Kas 23:41, yük 88, 8 GB):** aynı anda en çok iki ajan yerel derleme ya da test koşar; yerelde yalnız
   değişen dosyaların testleri ve tip denetimi (`NODE_OPTIONS=--max-old-space-size=8192` gerekebilir); tam test, build ve
   e2e CI'da. Yerleşik tarayıcı paylaşılıyor: aynı anda iki ajan tarayıcı kullanmaz.
@@ -157,7 +162,7 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
 - **Ürün adları (29 Kas 23:04):** ModPOS'taki İngilizce adlar kaynakta (laffogato.net) kullanılır; ad boysuz ("Iced
   Americano"), boy varyasyonda; düzgün yazım (büyük harf değil); ModPOS'ta Türkçe olan Türkçe kalır.
 
-## 3. Şu anki durum (30 Kasım 00:14)
+## 3. Şu anki durum (30 Kasım 02:30)
 
 **29 Kasım gecesi main'e girenler (ayrıntı YAPILACAKLAR.md › Bitenler ve DURUM.md):**
 - Panel: #209 paket servis bağlantıları (PS1, göç 0103); #217 ana işin tasarımı; #218 inceleme uyarısı; #219 renkler
@@ -171,6 +176,10 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   uyarı şeridi üst boşluğu.
 - Site: #306 S1 panelin menü işareti; #307 panel kalemin adını değiştirir; #308 iz denetimi; #309 ürün adlarına kendi
   `lang`'ı (İngilizce adlar büyük harfte "AMERİCANO" değil "AMERICANO"; squash 1ef05f27, canlı /menu'de `lang="en"`).
+- **30 Kasım 00:14 sonrası:** panel #223 ve kasa #221 Yemeksepeti çok restoranlı, panel #228 kalanlar (başka oturum);
+  kasa #225 ekranlarda "lafmaliyet" ve "ladmin" yerine Asil yönetim paneli (M-A2: Raporlar'da "Asil paneline aktarım",
+  menüde "Site ve Asil paneli"; Uzaktan'ın canlı paketinde doğrulandı); panel #229 temanın kalanı (TM1: OAuth hata
+  sayfası sis zemin ve "Asil yönetim paneli", giriş kutuları tema belirteçleriyle, `docs/KOYU-TEMA.md` güncel).
 
 **Canlıda yapılan ve doğrulananlar:**
 - #209 sonrası iki kasanın bağlantı sorusunda `uygulanan=guncel=50a31bc12c8a6efc` (Tuzla 18:40Z ve 18:50Z, Marina 18:42Z
@@ -187,11 +196,12 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
 gecenin güncellemelerini kurması (Tuzla'da gün açıksa "Şimdi güncelle"), Tuzla Trendyol kartının "Kasa aldı" demesi
 (kasa #219 kurulunca), kasada İngilizce adlar, lafpos.laffogato.net'te "Düzenle" düğmesi.
 
-**Açık PR'lar ve dallar (00:14):** panel #226 (ModPOS ve su kaldırma; birleştirme koşulu
-sabah doğrulaması), panel #223 (Yemeksepeti panel payı; başka oturum; main ile çakışıyor, CodeQL kırmızı), site dalı
-`earsiv-oauth` (O2 iptal; duruyor), site #297 (eski,
-ilgisiz: dokunma). Boş açılmış ağaçlar (iş yok): kasa `fis-yazisi-okunakli`, `uzaktan-sube-kalanlari`,
-`yemek-karti-kalanlari`; panel `hedef-kar`, `panel-adi`.
+**Açık PR'lar ve dallar (02:30):** panel #226 (ModPOS ve su kaldırma; birleştirme koşulu sabah doğrulaması; main'le
+çakışıyor, birleştirmeden önce main alınır); koşan görevler K1 (kasa, dal `urun-site-kimligi`) ve P2 (panel, dal
+`kasa-menu-ucu`); site dalı `earsiv-oauth` (O2 iptal; duruyor), site #297 (eski, ilgisiz: dokunma). Boş açılmış ağaçlar
+(iş yok): kasa `fis-yazisi-okunakli`, `uzaktan-sube-kalanlari`, `yemek-karti-kalanlari`; panel `hedef-kar`, `panel-adi`.
+Birleşmiş işlerin ağaçları 30 Kas 02:20'de kaldırıldı (disk %93 doluydu); sitenin bağımlılıkları `site-main`'de, yeni
+site ağacı oraya sembolik bağ kurar.
 
 **Kararlar (sahip onayladı ya da "önerdiğin gibi al" dedi):**
 - **Kasa menüyü panelden alacak** (29 Kas 14:00): tek kayıt panelde, laffogato.net panelin beslediği yüz; tasarım
@@ -225,36 +235,52 @@ ilgisiz: dokunma). Boş açılmış ağaçlar (iş yok): kasa `fis-yazisi-okunak
 | Kategori, menüden kaldır | Yok: S4, S5'in kategori payı, P10 | Yok | Yok |
 | Var olan ürünü sitede açmak | Ürün kartı › "Sitede aç ve bağla" (#210) | Yok | Yok |
 
-## 4. Görev listesi (30 Kasım 00:14; sıralı)
+## 4. Görev listesi (30 Kasım 02:30; sıralı)
 
 Her madde: **kimlik**, depo(lar), ne bitince biter (kabul), bağımlılık, kim. Kimlikler: `P…/K…/S…` ana işin PR'ları
 (`docs/planlar/kasa-menu-panelden.md` §11.1); `Ş-…` `docs/planlar/sube-urunleri.md`'nin eksikleri; `M-…`
-`docs/planlar/menu-yonetimi.md` §12. Eski kasa iş kimlikleri ana işin K-PR'larıyla karışmasın diye parantezle yazılır
-("K8 (gün silme)"). Kurallar §2: ajan PR'ı hazırlar ve CI yeşilde durur, BİRLEŞTİRMEZ; birleştirme sırayla.
+`docs/planlar/menu-yonetimi.md` §12. Ana işin PR kimlikleriyle karışan eski kimlikler 30 Kas'ta
+yeniden adlandırıldı: **GS1** (eski "K8 gün silme"), **KS1** (eski "S2 sihirbaz"), **E1**, **E2**, **HK1**, **KK1** (eski
+K2b, K2c, "K4 hata kaydı", "K5 kurulum"), **UG1** (Uzaktan'da gün sonu). Bundan böyle K1–K8, P1–P10, S1–S7 yalnız ana
+işin PR'larıdır. Kurallar §2: ajan PR'ı hazırlar ve CI yeşilde durur, BİRLEŞTİRMEZ; birleştirme sırayla.
+
+### Çalışma düzeni (30 Kas 02:30)
+
+Üç hat var (depo başına bir hat; bir depoda aynı anda tek yazan görev), aynı anda en çok iki görev koşar. Kritik yol:
+**K1 + P2 → K2 → P3** (Marina'ya panelden ürün) **→ S3, P5** (müşteri yüzü) **→ K4, P6 → GEÇİŞ**. Bir hat ana işte
+beklerken (bağımlılık birleşmemiş, panelde 22:00–03:00) o hatta "boş hat işi" koşar.
+
+| Dalga | Kasa hattı | Panel hattı | Site hattı | Ne zaman |
+| --- | --- | --- | --- | --- |
+| 1 | K1 | P2 | S2 | 30 Kas 02:10'da başladı |
+| 2 | K2 | P3, P4 | S3 | K1 ve P2 birleşince |
+| 3 | K3, K4 | P5, P6 | S4, S5'in kalanı | dalga 2 birleşince |
+| Geçiş | Marina, sonra Tuzla | | | P6 ve K4 kasalarda kurulunca; saat sahibe bildirilir |
+| 4 | K5, K6, K7, K8 | P7, P8, P9, P10'un kalanı | S6, S7 | geçişten sonra (S4, S5, P10, K8 geçişi beklemez) |
+| Boş hat işleri | AY1, Ş-E6 (kasa payı), Y1, U2, F1, W1, GS1, UG1 | M-A3, L3, MK1 (D1 sonrası) | | hat beklerken, bu sırayla |
 
 ### Sıra 1: sabah doğrulaması ve ModPOS kaldırma
 
 1. **D1 Sabah doğrulaması** (panel, kasa; salt okur). Kabul: Vercel MCP `get_runtime_logs` (lafmaliyet, sorgu
-   "modpos-gunler") 05:00 sonrası Tuzla isteği 200 ve günlerle döner; kasada Yönetim › Site ve lafmaliyet (Entegrasyon) ›
+   "modpos-gunler") 05:00 sonrası Tuzla isteği 200 ve günlerle döner; kasada Yönetim › Site ve Asil paneli (Entegrasyon) ›
    ModPOS dönemi 143 gün; Uzaktan Raporlar'da Tuzla için Temmuz–Kasım görünür (sahibin isteği); ladmin ay rakamları
-   değişmedi (içe aktarılan günler ciro hesabına girmez). Aynı turda: kasalar #213–#224'ü kurdu mu (kanal derleme
+   değişmedi (içe aktarılan günler ciro hesabına girmez). Aynı turda: kasalar #213–#225'i kurdu mu (kanal derleme
    numarası, kasanın sürümü); Tuzla Trendyol kartı "Kasa aldı" (kurulmadıysa kasada "Şimdi güncelle"); bağlantı özeti
    hâlâ `50a31bc12c8a6efc`; kasada adlar İngilizce; lafpos.laffogato.net › Menü'de "Düzenle" açık. Bağımlılık: yok.
    Kim: ana oturum (05:41 oturum içi görev; çalışmadıysa ilk iş), kasada bakılacakları sahip.
-2. **MK1 ModPOS canlı bağlantısı ve su fiyatı hesabının kaldırılması** (panel #226, dal `modpos-kaldir`, baş 3b7f6421;
+2. **MK1 ModPOS canlı bağlantısı ve su fiyatı hesabının kaldırılması** (panel #226, dal `modpos-kaldir`; 30 Kas 02:30'da baş da0eeae6, main'le çakışıyor: önce main alınır;
    göç yok; plan `docs/planlar/modpos-kaldirma.md`). Kabul: D1 temiz; CI yeşil; fark okundu (geçmiş ve `modpos-gunler`
    dokunulmadı); P1 (#221) girdiği için main alınmış; birleşti, yoklama temiz, "Su faturası girilmedi" uyarısı kalktı. Sonra sahip Vercel'den `MODPOS_*`
    değişkenlerini siler (§5). Bağımlılık: D1. Kim: ana oturum birleştirir.
 
 ### Sıra 2: açık PR'ların bitirilmesi
 
-3. **YS1 Yemeksepeti çok restoranlı, panel payı** (panel #223, dal `yemeksepeti-plugin`; kasa payı #221 birleşti).
-   Başka oturumun işi: o oturum sürüyorsa dokunulmaz. Kabul: main alınmış, CodeQL kırmızısı okunmuş ve giderilmiş, CI
-   yeşil, birleşti. Sonra sahip: entegratör bilgileri gelince Vercel `lafpos`'a `YEMEKSEPETI_*` ve Delivery Hero talebi
-   (§5). Kim: o oturum; yoksa ana oturum.
-4. **TM1 Panel temasının kalanı** (panel; sahibin #219'unun devamı). Kabul: `src/server/mcp/http.ts` sayfasındaki sabit
-   yeşil (`#006241`) ve öteki sabit yeşiller AsilPOS renk değişkenlerine geçti; `docs/KOYU-TEMA.md`'nin eski değerleri
-   güncel. Kim: ana oturum (küçük).
+3. **YS1 Yemeksepeti çok restoranlı: BİTTİ** (kasa #221 ve panel #223 birleşti, 30 Kasım 00:46; canlıda yoklandı: Uzaktan'ın
+   `/api/yemeksepeti/kayit` ve `mw/sina` imzasız 401, plugin uçları entegratör bilgileri girilene dek 503). Kalan sahipte
+   (§5 "Yemeksepeti"); kod tarafında sonra: Delivery Hero test ortamında bir tur, açık/kapalının kasa ekranına bağlanması
+   (zincir kodu gerekir), menü gönderimi.
+4. **TM1 Panel temasının kalanı: BİTTİ** (panel #229, 30 Kasım 01:44; canlıda yoklandı: OAuth hata sayfası sis zemin ve
+   "Asil yönetim paneli", giriş 200).
 5. **AY1 Açılış ekranı ve uygulama simgesi** (kasa). Kasa ve Uzaktan aynı `index.html`'i kullandığı için ikisinde de
    LAf; Uzaktan'da AsilPOS olmalı. Kabul: ayrı derleme modu (ya da ayrı giriş sayfası) ile Uzaktan'ın açılış ekranı,
    simgesi ve manifest'i AsilPOS, kasanınki değişmez; e2e yeşil. Kim: ajan.
@@ -302,9 +328,9 @@ Kabul ölçütleri ve geri alma §11.1 tablosunda; her biri ayrı PR, aynı anda
 26. **Ş-E6 Garson çağırma kapalı** (panel, kasa). Panelde Tuzla ve Marina'nın "Garson çağır" özelliği kapalı (Şube
     ayarları; veri, kod değil); kasada özellik kapalıyken masa çağrısı zili ve şeridi görünmez (`src/components/SiteInbox.tsx`).
     Sitedeki anahtar sahipte (§5). Kim: ana oturum (panel ayarı), ajan (kasa).
-27. **M-A2** kasada ve Uzaktan'da kullanıcıya görünen "lafmaliyet"/"ladmin" yerine "Asil yönetim paneli" (ör.
-    `src/components/admin/sections.ts`, `src/pages/admin/IntegrationAdmin.tsx`, `src/lib/faq.ts`; ortam değişkeni adları
-    değişmez); **M-A3** panelin adı ve derin bağlantı (dal `panel-adi` boş). Kim: ajan.
+27. **M-A2: BİTTİ** (kasa #225, 30 Kasım 01:44: kasada ve Uzaktan'da görünen "lafmaliyet"/"ladmin" yerine "Asil yönetim
+    paneli", dar yerde "Asil paneli"; ortam değişkeni adları aynı; e2e eski adı görünen metinde hata sayar). **M-A3**
+    panelin kendi adı ve derin bağlantı (`docs/planlar/menu-yonetimi.md` §9, §12 A3; dal `panel-adi` boş). Kim: ajan.
 28. **Y1 Yemek kartının kalanları** (kasa; #210 ve #214'ün incelemesi): "Yazarkasadan geçmeyen" göstergesine yemek
     kartı satırı; ödeme türü kimliği olmadan gelen isteğe 400; eski metinler (`src/lib/faq.ts`, `docs/04-YAZARKASA.md`
     §9.3, bahşiş metni, "Başka yoldan aldım"); bölünmüş ödeme testi; operatör nosu bilinmeyen POS yemek kartının
@@ -312,7 +338,7 @@ Kabul ölçütleri ve geri alma §11.1 tablosunda; her biri ayrı PR, aynı anda
 29. **U2 Uzaktan şube seçiminin kalanları** (kasa; #209'un incelemesi): özet düşünce ekran kilitlenmesin, "Tümü"nün
     açılış verisi, hedefsiz komutun iletisi, sorgu anahtarı şube başına, hızlı geçişte yarış, yeniden kurulan kasanın
     çift sayılması, Upstash komut sayısı. Ağaç `kasa-uzaktan-sube-kalan` boş.
-30. **K8 (gün silme) Patron geçmiş (deneme) günü siler** (kasa + panel): işaretle, fiziksel silme yok; yalnız patron;
+30. **GS1 Gün silme: patron geçmiş (deneme) günü siler** (kasa + panel; eski adı "K8 gün silme"): işaretle, fiziksel silme yok; yalnız patron;
     denetim kaydı; mali fişli gün silinmez; panelde karşılığı.
 31. **W1 Uyarı sesleri yalnız bilgisayarın hoparlöründen** (kasa): Kasa bilgisayarı modu'na öğe; bekçi varsayılan
     çıkışı dakikada bir denetler; geri alınabilir. **W2** duvar kâğıdı: sahip modu açar (§5), "Uygulanamadı" derse düzeltilir.
@@ -320,7 +346,7 @@ Kabul ölçütleri ve geri alma §11.1 tablosunda; her biri ayrı PR, aynı anda
     adisyon, gün sonu; yazarkasanın mali fişi kapsam dışı). Ağaç `kasa-fis-yazisi` boş.
 33. **PS1'in telefon kolu** (kasa): paket servis bağlantıları Uzaktan'dan da girilebilsin. **PS2** Migros Yemek sürücüsü
     ve bir iki yaygın platform (API başvurusu sahibin); ayrı Uber Eats yazılmaz.
-34. **Uzaktan'da gün sonu toplu kapatma** (kasa): Uzaktan açık adisyon varken gün sonunu reddediyor; #207'nin "Hepsini
+34. **UG1 Uzaktan'da gün sonu toplu kapatma** (kasa): Uzaktan açık adisyon varken gün sonunu reddediyor; #207'nin "Hepsini
     kapat"ı Uzaktan'a taşınır.
 35. **L3 Ay sonu tahmini kalanı** (panel): PR-3 hedef kâr (dal `hedef-kar` boş), PR-4 uyarılar (dal `ay-sonu-uyari`);
     "Kalan N günün cirosu" etiketi düzeltilir.
@@ -332,12 +358,13 @@ Kabul ölçütleri ve geri alma §11.1 tablosunda; her biri ayrı PR, aynı anda
     ürün görselleri (P8 ile birleşir); **L12** eski adları kaldıran daraltma göçü (en erken 4 Aralık).
 38. **Ş-E8** satılan (sitesiz) şube: her şube yalnız kendi ürününü görür, kurulum (ana işin yolu; tasarım §10, KM-21);
     **Ş-E9** satılan şubede "site" ve "uygulama" öğeleri görünmez (panel, kasa, Uzaktan, belgeler).
-39. **S2 (sihirbaz)** yeni şube kurulumu konsoldan, yazılıma dokunmadan ("saha satış" rolü, saha rehberi); **G1** hız
+39. **KS1 Kurulum sihirbazı** (eski adı "S2 sihirbaz"): yeni şube kurulumu konsoldan, yazılıma dokunmadan ("saha satış" rolü, saha rehberi); **G1** hız
     ölçümü ve en yavaş üç yer; **G2** güvenlik turu (paylaşılan kasa anahtarı, şube başına bulut anahtarı, iki adımlı
     doğrulama, herkese açık depolar); **B1** bağlantısız kısımların envanteri; **O3** asil-platform
     (`okanberk-dev/posyazilim`).
-40. **Kasanın eski işleri:** **K2b** erişilebilirlik denetimi (açık temada turuncu ikon 3,1:1 sınırda), **K2c** ekran
-    ekran estetik, **K4 (hata kaydı)** kasaya hata kaydı, **K5 (kurulum)** elektrik kesilirse kendini onaran kurulum.
+40. **Kasanın eski işleri:** **E1** (eski K2b) erişilebilirlik denetimi (açık temada turuncu ikon 3,1:1 sınırda), **E2**
+    (eski K2c) ekran ekran estetik, **HK1** (eski "K4 hata kaydı") kasaya hata kaydı, **KK1** (eski "K5 kurulum") elektrik
+    kesilirse kendini onaran kurulum.
     Eski "K6 ürün görselleri" ana işin P8/K6'sına katıldı.
 41. **D0 Belgeler:** her PR kendi belgesini günceller; bu dosya, YAPILACAKLAR.md, kasada `docs/KALANLAR.md`.
 
@@ -392,14 +419,14 @@ buraya satır eklenir.
 | 1 | Tuzla kasası siteyle eşitlenmiyor (403) | BİTTİ | Sitenin kasa şubeleri ayarı `marina,tuzla` |
 | 2 | Seçili menü satırı üstüne gelince kayboluyor | BİTTİ | kasa #206 |
 | 3 | Yemek kartları telefondan; sonradan POS'a kolay geçiş | BİTTİ; kalanları SIRADA | kasa #210; §4 Y1 |
-| 4 | Gün sonunda "açık adisyon var": hepsini kapat | BİTTİ; Uzaktan'a taşınması SIRADA | kasa #207; §4 madde 34 |
+| 4 | Gün sonunda "açık adisyon var": hepsini kapat | BİTTİ; Uzaktan'a taşınması SIRADA | kasa #207; §4 UG1 |
 | 5 | Gün sonu penceresinden harcama ve teslim | BİTTİ | kasa #204 |
 | 6 | lafpos.laffogato.net açılış ekranı estetik olsun | BİTTİ; uygulama simgesi SIRADA | kasa #205, #218; §4 AY1 |
 | 7 | lafpos.laffogato.net'te şube seçimi ve "Tümü" | BİTTİ; kalanları SIRADA | kasa #209; §4 U2 |
 | 8 | Telefondan ürün ekle, çıkar, fiyat; kasayla hemen eşitlensin | Kasa ürünü BİTTİ; panele yazma SIRADA | kasa #208; §4 P7, K5 |
 | 9 | Panelden ürün ve fiyat ekle, çıkar; kasada anlık | Ekleme, fiyat ve ad BİTTİ (Tuzla); kaldırma, kategori, Marina SIRADA | site #304, #305, #307; panel #204, #210, #224; kasa #211; §4 P3, S4, P10 |
-| 10 | "lafmaliyet" yazan yerler "Asil yönetim paneli" olsun | SIRADA | §4 M-A2, M-A3 |
-| 11 | Patron geçmiş (deneme) günü silebilsin | SIRADA | §4 K8 (gün silme) |
+| 10 | "lafmaliyet" yazan yerler "Asil yönetim paneli" olsun | Kasa ve Uzaktan BİTTİ; panelin kendi adı SIRADA | kasa #225; §4 M-A3 |
+| 11 | Patron geçmiş (deneme) günü silebilsin | SIRADA | §4 GS1 |
 | 12 | Uyarı sesleri yalnız bilgisayarın hoparlöründen | SIRADA | §4 W1 |
 | 13 | Windows duvar kâğıdı değişmiyor | Sahipte (modu açacak) | §4 W2, §5 |
 | 14 | Fiş yazısı daha kalın ve güzel | SIRADA | §4 F1 |
@@ -409,7 +436,7 @@ buraya satır eklenir.
 | 18 | Paket servis siparişinde sesli uyarı | BİTTİ (kasada var) | kasa `src/components/PlatformInbox.tsx` |
 | 19 | Sistem hızlı ve güvenli olsun | SIRADA | §4 G1, G2 |
 | 20 | Bağlantılı olmayan kısımları hallet | Plan BİTTİ; uygulama SIRADA | §4 B1 ve ana iş |
-| 21 | Yeni şube kurulumu yazılıma dokunmadan, saha satış elemanı yapabilsin | SIRADA | §4 S2 (sihirbaz) |
+| 21 | Yeni şube kurulumu yazılıma dokunmadan, saha satış elemanı yapabilsin | SIRADA | §4 KS1 |
 | 22 | Satılan şubelerde site ve uygulama yok | Kurulum BİTTİ (panel #212); ekranlar SIRADA | §4 Ş-E9 |
 | 23 | Güncellemeler Yönetim konsolundan; konsol AsilPOS'la birebir | SIRADA | §4 O1a, O1b |
 | 24 | Ay sonu kâr tahmini ve başabaş | Motor ve kart BİTTİ; hedef kâr ve uyarılar SIRADA | panel #198, #200; §4 L3 |
@@ -432,7 +459,7 @@ buraya satır eklenir.
 | 41 | Platform anahtarı girilir girilmez etkinleşsin | BİTTİ | kasa #219 |
 | 42 | Gel-al, kurye ve kargo Marina'da da | SIRADA | §4 S7 / Ş-E12 |
 | 43 | Marina'nın ürünleri yalnız uygulamada; uygulamada şube ayrımı ve konuma göre menü | SIRADA | §4 Ş-E5 |
-| 44 | Limit eşiği | Kural: %95 (29 Kas gece; önce %98, sonra %99) | §2 |
+| 44 | Limit eşiği | Kural: %95 (30 Kas 01:57; gece içinde %97 ve %98 de denendi) | §2 |
 | 45 | Oturumu analiz et, bu dosyayı düzenle, devam metni ver (29 Kas 15:30) | BİTTİ | panel #216 |
 | 46 | Kırmızıları düzelt, yeşil yap, main'e gönder; başka hata görürsen onu da çöz | BİTTİ | kasa #213, panel #218 |
 | 47 | Tuzla'da "%20 KDV kısmı eşlenmemiş" hatası | BİTTİ; cihazdaki kısma sahip bakacak | kasa #214; §5 |
@@ -455,3 +482,7 @@ buraya satır eklenir.
 | 64 | Cloudflare adımı gelince Claude in Chrome metni | SIRADA | §4 P8; §5 |
 | 65 | Ajanlar "high"; gereksiz token harcama, işi en iyi şekilde yap | Kural | §2 |
 | 66 | Geri kalanları kontrol et, limit bitince göreve koy, sıraya koy; düzgün ve planlı git | BİTTİ (bu dosya, 30 Kas 00:14) | §4 |
+| 67 | Raporlar'daki "lafmaliyet aktarımı" gereksizse kaldır ya da adlandır; program başka firmalara da satılacak | BİTTİ ("Asil paneline aktarım"; görünen metinde lafmaliyet ve ladmin yok, e2e denetler) | kasa #225 |
+| 68 | Panel temasının kalan sabit renkleri | BİTTİ | panel #229 |
+| 69 | Kalanları ve bu dosyayı baştan oku, karışıklıkları temizle, en iyi şekilde planla ve başla (30 Kas 02:00) | BİTTİ (çalışma düzeni tablosu; karışan kimlikler ayrıldı) | §4 |
+| 70 | Bütün kalanları bitir, main'e gönder; eşik %95, yenilemede otomatik devam (30 Kas 01:57) | SÜRÜYOR | §4 |

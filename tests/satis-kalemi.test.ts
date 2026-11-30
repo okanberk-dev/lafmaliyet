@@ -178,7 +178,7 @@ test("şubenin listesi: yalnız şubede satırı olan kalemler; fiyat yürürlü
 
 // ---------------------------------------------------------------- Göç ve kaynak
 
-test("göç 0105 yalnız ekler; 0106 geri doldurur, tekrar güvenli; okuyucuyu hiçbir ekran ve uç kullanmaz", () => {
+test("göç 0105 yalnız ekler; 0106 geri doldurur, tekrar güvenli; okuyucuyu yalnız kasanın menü ucu kullanır", () => {
   const schemaSql = read("drizzle/0105_satis_kalemi.sql");
   assert.doesNotMatch(schemaSql, /\b(DROP|RENAME|ALTER COLUMN|SET NOT NULL|TRUNCATE|DELETE FROM)\b|UPDATE "/, "var olan tabloya yıkıcı dokunuş yok");
   assert.ok((schemaSql.match(/ALTER TABLE "products"/g) ?? []).length === 2, "products'a yalnız sütun ve yabancı anahtar");
@@ -198,9 +198,9 @@ test("göç 0105 yalnız ekler; 0106 geri doldurur, tekrar güvenli; okuyucuyu h
   const journal = JSON.parse(read("drizzle/meta/_journal.json")) as { entries: { tag: string }[] };
   const tags = journal.entries.map((e) => e.tag);
   assert.equal(tags.indexOf("0106_satis_kalemi_veri"), tags.indexOf("0105_satis_kalemi") + 1);
-  // P1'de okuyucu yalnız tanımlı: src/app'te çağrılmaz (P2'nin menü ucu kullanacak)
-  const users = execSync("grep -rl loadBranchMenu src || true", { encoding: "utf8" }).trim().split("\n").filter(Boolean).sort();
-  assert.deepEqual(users, ["src/server/menu/sale-items.ts"]);
+  // Okuyucuyu yalnız kasanın menü ucu çağırır (P2; src/server/asilpos/menu.ts): hiçbir ekran okumaz
+  const users = execSync("grep -rl 'loadBranchMenu(' src || true", { encoding: "utf8" }).trim().split("\n").filter(Boolean).sort();
+  assert.deepEqual(users, ["src/server/asilpos/menu.ts", "src/server/menu/sale-items.ts"]);
 });
 
 test("satır yazan her yol satış kalemini eşitler: yeni ürün, bağlama, bağ kaldırma, eşitlemenin bağ kaldırması, düzenleme, silme", () => {

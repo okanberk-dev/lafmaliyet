@@ -2,6 +2,13 @@
 // Yemeksepeti bilgileri panelden girilir, kasa onları 10 dakikalık bağlantı sorusunun yanıtında alır
 // (GET /api/panel/pos/baglanti › `platform`). Saf; tarayıcıda da (Şube ayarları kartı) kullanılır.
 
+import { KANAL_ALANI } from "./eski-adlar";
+
+/** POS kimliğinin (remoteId) yazımı: kasanın ve AsilPOS Uzaktan'ın kuralıyla aynı (kasa deposu shared/yemeksepeti-mw.ts) */
+export const YS_REMOTE_ID = /^[A-Za-z0-9._-]{3,64}$/;
+/** Yemeksepeti restoran kodu (ör. a83x) */
+export const YS_RESTORAN_KODU = /^[A-Za-z0-9-]{2,32}$/;
+
 /**
  * Platformlar ve alanları: kasanın `shared/baglanti.ts` › `CLOUD_KEY_GROUPS` (gruplar, anahtar adları) ve `CONN_GROUPS`
  * (alan etiketleri, türleri, isteğe bağlı olanlar) ile AYNI. Kasa yalnız bu adları tanır (`cleanCloudKeys`); bir alan
@@ -24,13 +31,11 @@ export const PAKET_SERVIS_PLATFORMLARI = [
   {
     id: "yemeksepeti",
     label: "Yemeksepeti",
-    desc: "Delivery Hero'nun verdiği bilgiler",
-    note: null,
+    desc: "Restoranın POS kimliği ve Yemeksepeti restoran kodu",
+    note: "Kullanıcı adı, parola ve Secret restorana değil entegratöre (NextGen Yazılım) verilir: merkezde (AsilPOS Uzaktan) durur, burada girilmez. Şube için yalnız POS kimliği gerekir; aşağıdan üretin ve Delivery Hero'ya bildirin.",
     fields: [
-      { key: "YEMEKSEPETI_MW_URL", label: "Middleware adresi", kind: "url" },
-      { key: "YEMEKSEPETI_USERNAME", label: "Kullanıcı adı", kind: "text" },
-      { key: "YEMEKSEPETI_PASSWORD", label: "Parola", kind: "secret" },
-      { key: "YEMEKSEPETI_REMOTE_ID", label: "Restoranın POS kimliği", kind: "text" },
+      { key: "YEMEKSEPETI_REMOTE_ID", label: "POS kimliği", platformLabel: "remoteId", kind: "text", gorunur: true, desen: YS_REMOTE_ID, desenIletisi: "harf, rakam, tire, alt çizgi ve nokta; 3–64 karakter" },
+      { key: "YEMEKSEPETI_RESTORAN_KODU", label: "Yemeksepeti restoran kodu", kind: "text", optional: true, hint: "Ör. a83x; Yemeksepeti'ndeki restoran kodu", gorunur: true, desen: YS_RESTORAN_KODU, desenIletisi: "harf ve rakam; 2–32 karakter" },
     ],
   },
 ] as const satisfies readonly PaketServisPlatform[];
@@ -45,6 +50,11 @@ export interface PaketServisAlan {
   kind: "url" | "text" | "secret";
   optional?: boolean;
   hint?: string;
+  /** Sır değil, panelde değeriyle görünür (Yemeksepeti POS kimliği ve restoran kodu) */
+  gorunur?: boolean;
+  /** Değerin deseni ve uymazsa iletisi (değeri taşımaz) */
+  desen?: RegExp;
+  desenIletisi?: string;
 }
 
 export interface PaketServisPlatform {
@@ -92,7 +102,67 @@ export function paketServisDegeri(field: PaketServisAlan, raw: string): { value:
     if (u.protocol !== "https:" && u.protocol !== "http:") return { error: `${field.label}: adres https:// ile başlamalı` };
     return { value: value.replace(/\/+$/, "") };
   }
+  if (field.desen && !field.desen.test(value)) return { error: `${field.label}: ${field.desenIletisi ?? "biçim geçersiz"}` };
   return { value };
+}
+
+// ---------------------------------------------------------------- Yemeksepeti: tek plugin adresi, POS kimliği, talep
+
+/**
+ * Delivery Hero'ya verilecek plugin adresi: bütün restoranlar için tek (AsilPOS Uzaktan; kasa deposu api/uzaktan.ts
+ * `yemeksepeti/*`). Delivery Hero sonuna `/order/{remoteId}` gibi yolları ekler
+ */
+export const YEMEKSEPETI_PLUGIN_ADRESI = `https://${KANAL_ALANI}/api/yemeksepeti`;
+/** Delivery Hero Türkiye POS desteği: yeni restoranın talep e-postası buraya */
+export const DH_DESTEK_EPOSTA = "pos-tr-support@deliveryhero.com";
+/** Entegratör (Delivery Hero'nun kullanıcı adı, parola ve Secret'ı verdiği firma) */
+export const YS_ENTEGRATOR = "NextGen Yazılım";
+
+/** Karışmayan harf ve rakamlar (0/O, 1/I yok) */
+const KIMLIK_HARFLERI = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const TR_ASCII: Record<string, string> = { ç: "c", Ç: "C", ğ: "g", Ğ: "G", ı: "i", İ: "I", ö: "o", Ö: "O", ş: "s", Ş: "S", ü: "u", Ü: "U" };
+
+/**
+ * Yeni POS kimliği: `ASILPOS-<ŞUBE>-<6 karakter>` (ör. ASILPOS-TUZLA-K7M3QX). Şube adı büyük harf ve Türkçe karaktersiz
+ * (en çok 16); son kısım rastgele (32⁶ ≈ 1 milyar): başka işletmenin şubesiyle çakışmaz, çakışırsa AsilPOS Uzaktan kaydı
+ * reddeder (409) ve yenisi üretilir. `rastgele` testte sabitlenir
+ */
+export function yemeksepetiKimligiUret(subeId: string, rastgele: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
+  const sube =
+    subeId
+      .replace(/[çÇğĞıİöÖşŞüÜ]/g, (c) => TR_ASCII[c] ?? c)
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 16) || "SUBE";
+  // 32 harf: her bayttan tam 5 bit (maske; sapma yok)
+  const ek = [...rastgele(6)].map((b) => KIMLIK_HARFLERI[b & 31]).join("");
+  return `ASILPOS-${sube}-${ek}`;
+}
+
+/**
+ * Delivery Hero'ya gönderilecek talep (yeni restoranın POS entegrasyonu): konu ve metin. Adres panelde kayıtlı değil:
+ * ekrandan yazılır, boşsa yer tutucu kalır
+ */
+export function yemeksepetiTalebi(o: { restoran: string; kod: string | null; adres: string; remoteId: string }): { alici: string; konu: string; metin: string } {
+  const kod = o.kod?.trim() || "[Yemeksepeti restoran kodu]";
+  const adres = o.adres.trim() || "[restoranın açık adresi]";
+  const restoran = o.restoran.trim() || "[restoranın Yemeksepeti'ndeki adı]";
+  const konu = `POS entegrasyonu talebi: ${restoran} (${kod})`;
+  const metin = [
+    "Merhaba,",
+    "",
+    `Aşağıdaki restoranın siparişlerinin ${YS_ENTEGRATOR} entegrasyonu üzerinden POS'a iletilmesini rica ederiz (Indirect Flow: siparişler restorandaki Yemeksepeti tabletinde kabul edilir).`,
+    "",
+    `Restoran adı: ${restoran}`,
+    `Yemeksepeti restoran kodu: ${kod}`,
+    `Adres: ${adres}`,
+    `POS kimliği (remoteId): ${o.remoteId}`,
+    `Entegratör: ${YS_ENTEGRATOR}`,
+    `Plugin adresi: ${YEMEKSEPETI_PLUGIN_ADRESI}`,
+    "",
+    "Teşekkürler.",
+  ].join("\n");
+  return { alici: DH_DESTEK_EPOSTA, konu, metin };
 }
 
 // ---------------------------------------------------------------- Kendiliğinden etkinleşme ve kasanın raporu
@@ -109,9 +179,11 @@ export type PaketServisModu = (typeof PAKET_SERVIS_MODLARI)[number];
 /**
  * Kasanın bağlantı sınamasının sonucu: `ok` platform kabul etti, `bekliyor` henüz sınanmadı, `yetki` platform bilgileri
  * reddetti (401/403), `ag` platforma ulaşılamadı (kasa sonraki soruda yeniden dener), `eksik` zorunlu alan eksik, `hata`
- * başka hata, `elle` sınama geçmişti ama platform kasada elle kapatıldı (kendiliğinden yeniden açılmaz)
+ * başka hata, `merkez` (Yemeksepeti) entegratörün bilgileri AsilPOS Uzaktan'da tanımlı değil (kasa her soruda yeniden
+ * dener), `kayit` (Yemeksepeti) POS kimliği başka şubeye kayıtlı, `elle` sınama geçmişti ama platform kasada elle
+ * kapatıldı (kendiliğinden yeniden açılmaz)
  */
-export const PAKET_SERVIS_SONUCLARI = ["ok", "bekliyor", "yetki", "ag", "eksik", "hata", "elle"] as const;
+export const PAKET_SERVIS_SONUCLARI = ["ok", "bekliyor", "yetki", "ag", "eksik", "hata", "merkez", "kayit", "elle"] as const;
 export type PaketServisSonucu = (typeof PAKET_SERVIS_SONUCLARI)[number];
 
 export interface KasadakiDurum {
@@ -178,6 +250,8 @@ const SONUC_METNI: Record<Exclude<PaketServisSonucu, "ok">, string> = {
   ag: "platforma ulaşılamadı; kasa 10 dakikada bir yeniden dener",
   eksik: "zorunlu alan eksik; bütün alanları doldurun",
   hata: "bağlantı sınanırken hata oldu; değerleri kontrol edin",
+  merkez: "Yemeksepeti entegratör bilgileri AsilPOS Uzaktan'da henüz tanımlı değil (sistemi kuranın işi); tanımlanınca kasa kendiliğinden sınar",
+  kayit: "bu POS kimliği başka bir şubeye kayıtlı; yeni kimlik üretin",
   elle: "platform kasada elle kapatıldı; kendiliğinden yeniden açılmaz (kasada açın)",
 };
 
@@ -202,9 +276,11 @@ export function raporZamani(at: Date, now: Date): string {
  * Platformun kartındaki "kasa ne dedi" satırı, sade Türkçe. `kayitli`: panelde bu platformun kasaya giden değeri var mı
  * (yoksa satır yok). `rapor`: kasanın son raporu; `guncel` rapor edilen `psurum` panelin güncel `surum`'una eşit mi.
  * Rapor yoksa ya da önceki değerlerle ise kasa henüz almamıştır. `otomatik`: şubenin "kendiliğinden aç" işareti (bağlantı
- * kurulduğu hâlde platform kapalıysa nedeni söylenir)
+ * kurulduğu hâlde platform kapalıysa nedeni söylenir). `platform`: Yemeksepeti'nde bilgileri reddeden entegratörün merkezdeki
+ * bilgileridir, eksik olan POS kimliğidir (cümle ona göre)
  */
 export function kasaRaporuSatiri(o: {
+  platform?: PaketServisPlatformId;
   kayitli: boolean;
   rapor: { at: Date; guncel: boolean; durum: KasadakiDurum | null } | null;
   otomatik: boolean;
@@ -222,6 +298,13 @@ export function kasaRaporuSatiri(o: {
   }
   // Sınama geçmedi: mod değişmez. Kapalı platformda modu yazmaya gerek yok; açık ya da denemedeyse söylenir
   const mod = d.sonuc !== "elle" && d.mod !== "kapali" ? `; ${MOD_METNI[d.mod]}` : "";
-  const ton: KasaRaporuTonu = d.sonuc === "bekliyor" ? "gray" : d.sonuc === "ag" || d.sonuc === "elle" ? "amber" : "red";
-  return { metin: `Kasa aldı · ${SONUC_METNI[d.sonuc]}${mod} ${zaman}`, ton };
+  const ton: KasaRaporuTonu = d.sonuc === "bekliyor" ? "gray" : d.sonuc === "ag" || d.sonuc === "elle" || d.sonuc === "merkez" ? "amber" : "red";
+  const metin = o.platform === "yemeksepeti" && (d.sonuc === "yetki" || d.sonuc === "eksik") ? YS_SONUC_METNI[d.sonuc] : SONUC_METNI[d.sonuc];
+  return { metin: `Kasa aldı · ${metin}${mod} ${zaman}`, ton };
 }
+
+/** Yemeksepeti'nde iki sonucun anlamı farklı: kullanıcı adı ve parola şubenin değil, entegratörün (merkezde) */
+const YS_SONUC_METNI = {
+  yetki: "Delivery Hero entegratör bilgilerini kabul etmedi; AsilPOS Uzaktan'daki Yemeksepeti bilgileri kontrol edilmeli (sistemi kuranın işi)",
+  eksik: "POS kimliği eksik ya da AsilPOS Uzaktan kurulu değil",
+} as const;

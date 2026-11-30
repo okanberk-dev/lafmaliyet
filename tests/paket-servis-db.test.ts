@@ -44,7 +44,8 @@ const M_SUPPLIER = "100200";
 const T_API_KEY = "tuzla-uydurma-api-key-55d0";
 const T_API_SECRET = "tuzla-uydurma-api-secret-a3e9";
 const T_SUPPLIER = "300400";
-const YS_PASSWORD = "tuzla-uydurma-parola-6b1e";
+/** Yemeksepeti POS kimliği (sır değil; şubeler ayrımını sınamak için uydurma) */
+const YS_REMOTE = "ASILPOS-UYDURMA-6B1E";
 
 describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && "PAKET_SERVIS_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
@@ -88,7 +89,8 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     for (const fn of pending) await fn();
     return { status: res.status, cache: res.headers.get("cache-control"), body, afters: pending.length };
   };
-  const ALL_VALUES = [M_API_KEY, M_API_SECRET, T_API_KEY, T_API_SECRET, YS_PASSWORD];
+  // Gizli değerler; Yemeksepeti POS kimliği sır değil (panelde görünür), burada yok
+  const ALL_VALUES = [M_API_KEY, M_API_SECRET, T_API_KEY, T_API_SECRET];
   const TRENDYOL_M = { TRENDYOL_SUPPLIER_ID: M_SUPPLIER, TRENDYOL_API_KEY: M_API_KEY, TRENDYOL_API_SECRET: M_API_SECRET };
 
   before(async () => {
@@ -236,13 +238,38 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     }
   });
 
+  test("Yemeksepeti: POS kimliği üretilir ve görünür; varken yalnız yeniden üretmeyle değişir; kasaya gider; eski alanlar bütün silmede gider", async () => {
+    const tx = <T>(fn: (t: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<T>) => db.transaction(fn);
+    const ali = { id: me.id, name: "Ali" };
+    const out = await tx((t) => ps.uretYemeksepetiKimligi(t, { branchId: "tuzla", kod: "a83x" }, ali));
+    assert.match(out.remoteId, /^ASILPOS-TUZLA-[A-HJ-NP-Z2-9]{6}$/);
+    const ys = (await ps.paketServisGorunumu("tuzla", db)).platforms.find((p) => p.id === "yemeksepeti")!;
+    assert.deepEqual(ys.fields.map((f) => [f.key, f.state, f.value]), [["YEMEKSEPETI_REMOTE_ID", "saved", out.remoteId], ["YEMEKSEPETI_RESTORAN_KODU", "saved", "a83x"]]);
+    assert.match((await logs()).at(-1)?.detail ?? "", /Tuzla · Yemeksepeti: POS kimliği, Yemeksepeti restoran kodu kaydedildi/);
+    await assert.rejects(tx((t) => ps.uretYemeksepetiKimligi(t, { branchId: "tuzla" }, ali)), /zaten var/);
+    // Paneldeki başka şubenin kimliği yeniden üretilmez (çakışmada yenisi)
+    let n = 0;
+    const m = await tx((t) => ps.uretYemeksepetiKimligi(t, { branchId: "marina" }, ali, new Date(), () => (n++ === 0 ? out.remoteId : "ASILPOS-MARINA-ZZZZZZ")));
+    assert.equal(m.remoteId, "ASILPOS-MARINA-ZZZZZZ");
+    const yeni = await tx((t) => ps.uretYemeksepetiKimligi(t, { branchId: "tuzla", yenile: true }, ali));
+    assert.notEqual(yeni.remoteId, out.remoteId);
+    const d = await ps.paketServisDagitimi(db, "tuzla");
+    assert.deepEqual(d?.anahtarlar, { YEMEKSEPETI_REMOTE_ID: yeni.remoteId, YEMEKSEPETI_RESTORAN_KODU: "a83x" });
+    // Merkeze taşınan eski alanın satırı (paket servis #209'dan kalmış olabilir): kasaya gitmez, bütün silmede gider
+    const { seal } = await import("../src/server/secret-box");
+    await db.insert(s.posPlatformKeys).values({ branchId: "tuzla", platform: "yemeksepeti", field: "YEMEKSEPETI_PASSWORD", sealed: seal("eski-parola-uydurma", "paket-servis"), updatedBy: "Ali", updatedAt: new Date() });
+    assert.ok(!JSON.stringify(await ps.paketServisDagitimi(db, "tuzla")).includes("eski-parola"), "eski alan kasaya gitmez");
+    const gone = await remove("tuzla", "yemeksepeti");
+    assert.deepEqual(gone.removed.sort(), ["YEMEKSEPETI_PASSWORD", "YEMEKSEPETI_REMOTE_ID", "YEMEKSEPETI_RESTORAN_KODU"]);
+  });
+
   test("silme platformun bütün kayıtlarını kaldırır, öbür platform ve öbür şube kalır; işlem geçmişine yazılır", async () => {
     await save("marina", "trendyol", { TRENDYOL_SUPPLIER_ID: M_SUPPLIER, TRENDYOL_API_KEY: M_API_KEY, TRENDYOL_API_SECRET: M_API_SECRET });
-    await save("marina", "yemeksepeti", { YEMEKSEPETI_USERNAME: "uydurma-kullanici" });
+    await save("marina", "yemeksepeti", { YEMEKSEPETI_RESTORAN_KODU: "a83x" });
     await save("tuzla", "trendyol", { TRENDYOL_API_KEY: T_API_KEY });
     const out = await remove("marina", "trendyol");
     assert.deepEqual(out.removed.sort(), ["TRENDYOL_API_KEY", "TRENDYOL_API_SECRET", "TRENDYOL_SUPPLIER_ID"]);
-    assert.deepEqual((await rows()).map((r) => `${r.branchId}:${r.field}`).sort(), ["marina:YEMEKSEPETI_USERNAME", "tuzla:TRENDYOL_API_KEY"]);
+    assert.deepEqual((await rows()).map((r) => `${r.branchId}:${r.field}`).sort(), ["marina:YEMEKSEPETI_RESTORAN_KODU", "tuzla:TRENDYOL_API_KEY"]);
     assert.match((await logs()).at(-1)?.detail ?? "", /Marina · Trendyol: bütün bilgiler silindi/);
     assert.deepEqual((await remove("marina", "trendyol")).removed, [], "ikinci silme bir şey yapmaz");
     await remove("marina", "yemeksepeti");
@@ -259,7 +286,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
 
     await save("marina", "trendyol", { TRENDYOL_SUPPLIER_ID: M_SUPPLIER, TRENDYOL_API_KEY: M_API_KEY, TRENDYOL_API_SECRET: M_API_SECRET });
     await save("tuzla", "trendyol", { TRENDYOL_SUPPLIER_ID: T_SUPPLIER, TRENDYOL_API_KEY: T_API_KEY, TRENDYOL_API_SECRET: T_API_SECRET });
-    await save("tuzla", "yemeksepeti", { YEMEKSEPETI_PASSWORD: YS_PASSWORD });
+    await save("tuzla", "yemeksepeti", { YEMEKSEPETI_REMOTE_ID: YS_REMOTE });
 
     const m = await ask(KEY_M, "marina");
     assert.equal(m.status, 200);
@@ -268,12 +295,12 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     assert.match(m.body.platform?.surum ?? "", /^[0-9a-f]{16}$/);
     assert.deepEqual(m.body.platform?.anahtarlar, { TRENDYOL_API_KEY: M_API_KEY, TRENDYOL_API_SECRET: M_API_SECRET, TRENDYOL_SUPPLIER_ID: M_SUPPLIER });
     const mText = JSON.stringify(m.body);
-    for (const v of [T_API_KEY, T_API_SECRET, T_SUPPLIER, YS_PASSWORD]) assert.ok(!mText.includes(v), "Marina'nın kasası Tuzla'nın değerini almaz");
+    for (const v of [T_API_KEY, T_API_SECRET, T_SUPPLIER, YS_REMOTE]) assert.ok(!mText.includes(v), "Marina'nın kasası Tuzla'nın değerini almaz");
 
     // Tuzla'nın kasası sorguda "marina" yazsa da kendi şubesininkini alır (şube imzadaki anahtardan)
     const t = await ask(KEY_T, "marina");
     assert.equal(t.body.platform?.sube, "tuzla");
-    assert.deepEqual(t.body.platform?.anahtarlar, { TRENDYOL_API_KEY: T_API_KEY, TRENDYOL_API_SECRET: T_API_SECRET, TRENDYOL_SUPPLIER_ID: T_SUPPLIER, YEMEKSEPETI_PASSWORD: YS_PASSWORD });
+    assert.deepEqual(t.body.platform?.anahtarlar, { TRENDYOL_API_KEY: T_API_KEY, TRENDYOL_API_SECRET: T_API_SECRET, TRENDYOL_SUPPLIER_ID: T_SUPPLIER, YEMEKSEPETI_REMOTE_ID: YS_REMOTE });
     for (const v of [M_API_KEY, M_API_SECRET]) assert.ok(!JSON.stringify(t.body).includes(v), "Tuzla'nın kasası Marina'nınkini almaz");
     assert.notEqual(t.body.platform?.surum, m.body.platform?.surum);
 
@@ -352,7 +379,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
 
   test("kasanın raporu: psurum ve pdurum yanıttan sonra şubenin satırına yazılır; kartta sade Türkçe görünür", async () => {
     await save("marina", "trendyol", TRENDYOL_M);
-    await save("marina", "yemeksepeti", { YEMEKSEPETI_PASSWORD: YS_PASSWORD });
+    await save("marina", "yemeksepeti", { YEMEKSEPETI_REMOTE_ID: YS_REMOTE });
     // İlk soru: kasa henüz değer almadı, rapor göndermez; satır yazılmaz, kart "henüz almadı" der
     const first = await ask(KEY_M, "marina");
     assert.equal(first.afters, 0, "rapor yokken yanıttan sonra iş yok");
@@ -378,7 +405,8 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     const [ty, ys] = view.platforms.map((p) => p.rapor);
     assert.match(ty?.metin ?? "", /^Kasa aldı · bağlantı kuruldu, platform açık \(\d{2}:\d{2}\)$/);
     assert.equal(ty?.ton, "green");
-    assert.match(ys?.metin ?? "", /^Kasa aldı · platform bilgileri kabul etmedi; değerleri kontrol edin \(\d{2}:\d{2}\)$/);
+    // Yemeksepeti'nde bilgileri reddeden entegratörün merkezdeki bilgileridir (şubede kullanıcı adı ve parola yok)
+    assert.match(ys?.metin ?? "", /^Kasa aldı · Delivery Hero entegratör bilgilerini kabul etmedi; AsilPOS Uzaktan'daki Yemeksepeti bilgileri kontrol edilmeli \(sistemi kuranın işi\) \(\d{2}:\d{2}\)$/);
     assert.equal(ys?.ton, "red");
     // Görünüm (karta giden veri) değer de özet de taşımaz
     const viewText = JSON.stringify(view);
@@ -434,7 +462,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
       assert.equal(await stateOf("marina"), null, `yazılmaz: ${JSON.stringify(Object.keys(extra))}`);
     }
     // Karışık: geçerli öğe yazılır, bozuk öğe ve bozuk özet atılır
-    const mixed = await ask(KEY_M, "marina", { psurum: "bozuk-ozet", pdurum: "getir:canli:ok,trendyol:kapali:ag,yemeksepeti:kapali:" + YS_PASSWORD });
+    const mixed = await ask(KEY_M, "marina", { psurum: "bozuk-ozet", pdurum: "getir:canli:ok,trendyol:kapali:ag,yemeksepeti:kapali:" + YS_REMOTE });
     assert.equal(mixed.status, 200);
     const row = await stateOf("marina");
     assert.equal(row?.reportedSurum, null);
@@ -534,13 +562,14 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
     const empty = await ask(KEY_M, "marina", { uygulanan: "0123456789abcdef" });
     assert.equal(empty.status, 200);
-    assert.deepEqual(Object.keys(empty.body).sort(), ["baglanti", "ok", "surum"]);
+    // `menu` (kasanın menü işareti ve kipi; tests/kasa-menu-ucu-db.test.ts) yalnız eklemedir, platformdan bağımsız
+    assert.deepEqual(Object.keys(empty.body).sort(), ["baglanti", "menu", "ok", "surum"]);
     assert.equal(empty.afters, 0);
     assert.equal((await stateOf("marina"))?.reportedAt, null, "rapor alanı olmayan istek rapor yazmaz");
     // Değer varken: var olan alanlar aynı, yanına platform eklenir
     await save("marina", "trendyol", TRENDYOL_M);
     const full = await ask(KEY_M, "marina", { uygulanan: "0123456789abcdef" });
-    assert.deepEqual(Object.keys(full.body).sort(), ["baglanti", "ok", "platform", "surum"]);
+    assert.deepEqual(Object.keys(full.body).sort(), ["baglanti", "menu", "ok", "platform", "surum"]);
     assert.deepEqual([full.body.ok, full.body.surum, full.body.baglanti], [empty.body.ok, empty.body.surum, empty.body.baglanti]);
     assert.equal(full.body.platform?.otomatik, false);
     assert.equal((await stateOf("marina"))?.reportedAt, null);
@@ -560,7 +589,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
       assert.ok(!("platform" in once.body));
       assert.deepEqual([once.body.surum, once.body.baglanti], [beklenen.surum, beklenen.baglanti], "Marina'nın yanıtı ortamdaki değerlerin özeti");
       await save("marina", "trendyol", TRENDYOL_M);
-      await save("marina", "yemeksepeti", { YEMEKSEPETI_PASSWORD: YS_PASSWORD });
+      await save("marina", "yemeksepeti", { YEMEKSEPETI_REMOTE_ID: YS_REMOTE });
       const ile = await ask(KEY_M, "marina");
       const psurum = ile.body.platform!.surum;
       await ask(KEY_M, "marina", { uygulanan: beklenen.surum, psurum, pdurum: "trendyol:canli:ok" });
@@ -594,13 +623,13 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     assert.equal((page.match(/data-kasa-raporu="/g) ?? []).length, 1);
     assert.doesNotMatch(page, /Uber/);
     // Kasa bildirince: sade cümle ve tonu
-    await save("marina", "yemeksepeti", { YEMEKSEPETI_PASSWORD: YS_PASSWORD });
+    await save("marina", "yemeksepeti", { YEMEKSEPETI_REMOTE_ID: YS_REMOTE });
     const surum2 = (await ask(KEY_M, "marina")).body.platform!.surum;
     await ask(KEY_M, "marina", { psurum: surum2, pdurum: "trendyol:canli:ok,yemeksepeti:kapali:yetki" });
     await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
     page = await html();
     assert.match(page, /data-kasa-raporu="green"[\s\S]*?Kasa aldı · bağlantı kuruldu, platform açık \(\d{2}:\d{2}\)/);
-    assert.match(page, /data-kasa-raporu="red"[\s\S]*?Kasa aldı · platform bilgileri kabul etmedi; değerleri kontrol edin \(\d{2}:\d{2}\)/);
+    assert.match(page, /data-kasa-raporu="red"[\s\S]*?Kasa aldı · Delivery Hero entegratör bilgilerini kabul etmedi/);
     assert.match(page, /role="switch"[^>]*aria-checked="false"|aria-checked="false"[^>]*role="switch"/);
     // Karta giden hiçbir şey değer ya da değerlerin özeti değil
     for (const v of [...ALL_VALUES, M_SUPPLIER, surum, surum2]) assert.ok(!page.includes(v), "sayfada değer ve özet yok");

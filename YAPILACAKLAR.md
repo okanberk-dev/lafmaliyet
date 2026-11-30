@@ -21,6 +21,17 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   Birleştirme koşulu: Tuzla kasasının ModPOS dönemini ladmin'den aldığı doğrulanınca. Sonra **[Sahip]**: Vercel'den
   `MODPOS_API_KEY`, `MODPOS_API_KEY_*`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL`, `MODPOS_SUBELER` silinsin. **Aşama 3**
   (tablo / satır silme) yedekten sonra, sahibin ayrı onayıyla.
+- **Temanın kalanı** (30 Kasım; panel #229, dal `panel-tema-kalani`; TM1): OAuth hata sayfası (`src/server/mcp/http.ts`)
+  yeşil zemin yerine giriş ekranının sis zemini ve "Asil yönetim paneli"; giriş ve davet ekranlarının "kaydedildi"
+  kutuları tema belirteçleriyle (`bg-good-soft`, `text-good-ink`); `docs/KOYU-TEMA.md` › Belirteçler güncel değerlerle.
+  Aynı gece kasada ve Uzaktan'da görünen "lafmaliyet" ve "ladmin" metinleri "Asil yönetim paneli" oldu (kasa #225).
+
+- **Yemeksepeti çok restoranlı yapı** (29 Kasım gece; dal `yemeksepeti-plugin`, kasa deposunda da;
+  [docs/ASILPOS.md › Yemeksepeti: çok restoranlı yapı](docs/ASILPOS.md)): entegratörün (NextGen Yazılım) kullanıcı adı,
+  parolası ve Secret'ı AsilPOS Uzaktan'da; şubede yalnız POS kimliği (üretilir) ve restoran kodu; tek plugin adresi
+  `https://lafpos.laffogato.net/api/yemeksepeti`; Delivery Hero talep metni kartta. Kalan: Delivery Hero bilgileri gelince
+  Vercel'e girilmesi, Delivery Hero'nun test ortamında bir tur, açık/kapalının kasa arayüzüne bağlanması (zincir kodu),
+  menü gönderimi.
 - **KALANLAR.md gerçek durumla yeniden sıralandı** (bu PR, 30 Kasım 00:14; sahibin sözü: "geriye gerçekten kalanları
   kontrol et, göreve koyup sıraya koy"): §4 sabah doğrulaması → açık PR'lar → ana iş (§11.2 sırası) → öteki kalanlar →
   ModPOS tablo silme; kurallara eşik %95, otomatik devam, başka oturumlarla çakışma, makine yükü ve iz denetimi.
@@ -31,6 +42,17 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   aktarma (panel #220; 143 gün içe aktarıldı); iPhone Safari bildirim hatası (panel #222; Hata kaydı temiz); ürün adları
   İngilizce ve boysuz (site #307, panel #224; 50 kalem uygulandı; büyük İ düzeltmesi site #309); S1 panelin menü işareti (site #306); iz denetimi CI
   (panel #225, kasa #224, site #308); Ş-E1 yeni şube sitesiz (panel #212); ana işin P1'i (panel #221, aşağıda). O2 sitenin e-Arşiv'i sahibin kararıyla iptal.
+- **Kasa menüsü P2: kasanın menü ucu, menü işareti ve kip** (dal kasa-menu-ucu, 30 Kasım;
+  [docs/ASILPOS.md › Kasanın menü ucu](docs/ASILPOS.md#kasanın-menü-ucu-30-kasım-2026), tasarım
+  [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §3, §5.1): `GET /api/panel/pos/menu` (şubenin
+  kasa anahtarıyla imzalı, koşullu; 304, 400, 401, 409, 429, 503), menü işareti `"<n>.<p>"` (`touchBranchMenu`: fiyat
+  yazımı, kalemi değiştiren eşitleme, ürün silme, kategori adı ve kip yazımı, hep aynı işlemde ve menü kilidi altında;
+  kalemi değiştirmeyen reçete kaydı işareti oynatmaz; uç kaçan değişikliği kendisi onarır),
+  kip ayarı `pos.menu` (varsayılan `site`; Şube ayarları › AsilPOS'ta **yalnız okunur** satır, hiçbir ekran yazmaz),
+  bağlantı yanıtında `menu: { isaret, kaynak }` (özet `surum` ve eski alanlar aynı), maliyet ucunda isteğe bağlı `id`.
+  Göç yok. Kullanıcının göreceği: Şube ayarları'nda bir satır; kasa için hiçbir şey değişmez (kip `site`). Kalan: sitenin
+  şube fiyatı ve adının aynaya her çekmede yazılması ve sitenin kopyasındaki kategori ve sıra değişince işaret (`panel`
+  kipinden önce), bağsız ürünün maliyet satırı (kasanın yeni sözleşmesiyle), kipin ekranı (P3, P6).
 - **Kasa menüsü P1: satış kalemi veri modeli** (dal satis-kalemi-veri-modeli, 29 Kasım;
   [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §2.2–2.3, §11.3): yeni tablolar `sale_items`
   (kasada tek ürün: M ve L birlikte, kalıcı kimlik), `sale_item_branches` (kalemin şubeleri), `sale_item_branch_prices`

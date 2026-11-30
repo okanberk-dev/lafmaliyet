@@ -51,7 +51,7 @@ export function SetPasswordForm({ token, name, email, kind, until }: { token: st
   if (state.done) {
     return (
       <div className="flex flex-col gap-4" role="status">
-        <div className="flex items-start gap-3 rounded-lg bg-[#d4e9e2] dark:bg-good-soft px-4 py-3.5 text-[#1e3932] dark:text-good-ink">
+        <div className="flex items-start gap-3 rounded-lg bg-good-soft px-4 py-3.5 text-good-ink">
           <CircleCheck className="mt-0.5 size-5 shrink-0" aria-hidden />
           <div className="min-w-0">
             <h2 className="text-base font-bold">Parolanız kaydedildi</h2>
