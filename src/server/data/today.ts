@@ -48,7 +48,7 @@ import { asilposNoCountDays } from "@/server/data/asilpos-day";
 import { dayWaste } from "@/server/data/waste";
 import { countProgress } from "@/server/data/count-progress";
 import { getDb, schema as s } from "@/server/db";
-import { asilposPhotoMarks } from "@/server/asilpos/foto";
+import { asilposBekoPhotoTexts, asilposPhotoMarks } from "@/server/asilpos/foto";
 import { isProductionRuntime, loadJobsOverview } from "@/server/jobs/alerts";
 import { lastParasutSyncOkAt } from "@/server/jobs/runs";
 import { loadSessions } from "@/server/karaoke/board";
@@ -364,13 +364,17 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
 
   // Personel: AsilPOS'un otomatik raporunda tek iş gün sonu fotoğrafı (gün sonu tam; src/server/asilpos/foto.ts)
   const photoMarks = !admin && reports?.length ? await safe(asilposPhotoMarks(getDb(), reports.map((r) => r.id))) : null;
+  // Tuzla'nın Beko'sunda bekleyen fotoğrafın metni Beko'dan alınan Z raporu (öbür cihazda alan yok: eski Pavo metni)
+  const pendingIds = photoMarks && reports ? reports.filter((r) => photoMarks.get(r.id) === "pending").map((r) => r.id) : [];
+  const bekoTexts = pendingIds.length ? await safe(asilposBekoPhotoTexts(getDb(), pendingIds)) : null;
   // Günün raporu; şube verilince o şubenin (işaretler de branchDayKey'le)
   const lite = (date: string, branchId?: string): CashLite | null => {
     const r = reports?.find((x) => x.date === date && (branchId === undefined || x.branchId === branchId));
     if (!r) return null;
     const flags = own.cashFlags?.get(branchId === undefined ? date : branchDayKey(branchId, date));
     const mark = photoMarks?.get(r.id);
-    const base = mark ? { ...toLite(r), asilposPhoto: mark } : toLite(r);
+    const text = bekoTexts?.get(r.id);
+    const base = mark ? { ...toLite(r), asilposPhoto: mark, ...(text ? { asilposPhotoText: text } : {}) } : toLite(r);
     return flags?.length ? { ...base, flags } : base;
   };
   const tillHours = await tillHoursP;

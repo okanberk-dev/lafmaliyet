@@ -105,6 +105,8 @@ export interface CashLite {
    * fotoğrafı. "pending" istenen fotoğraf eklenmedi (ya da okunamadı); "done" eklendi. Elle girilen raporda yok
    */
   asilposPhoto?: "pending" | "done";
+  /** Bekleyen fotoğrafın personel metni, yalnız Tuzla'nın Beko'sunda (Beko'dan alınan Z raporu); yoksa eski Pavo metni */
+  asilposPhotoText?: string;
   /** Kör kasa (bulgu 0; personelin AsilPOS günü): fark sıfırlanmış gelir, satır farkı yazmaz */
   blind?: true;
 }
@@ -415,7 +417,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null): Day
   if (!till) return admin ? { key: "kasa-dun", title, status: "later", badge: "Okunamadı", detail: "Kasa raporları şu an okunamadı.", href: "/panel/kasa", action: "Kasa raporu" } : null;
   const r = till.yesterday;
   // AsilPOS gününün otomatik raporu: personele yalnız gün sonu fotoğrafı (sayılar AsilPOS'tan)
-  if (r && !admin && r.asilposPhoto === "pending") return { key: "kasa-dun", title: "Dünkü gün sonu fotoğrafı", status: "todo", detail: ASILPOS_PHOTO_TEXT.slip, href, action: "Fotoğraf ekle" };
+  if (r && !admin && r.asilposPhoto === "pending") return { key: "kasa-dun", title: "Dünkü gün sonu fotoğrafı", status: "todo", detail: r.asilposPhotoText ?? ASILPOS_PHOTO_TEXT.slip, href, action: "Fotoğraf ekle" };
   if (r) return admin ? { key: "kasa-dun", title, status: cashStatus(r), badge: cashBadge(r), detail: dated(c, r.date, cashDetail(r, true)), href, action: "Rapora bak" } : null;
   // AsilPOS gün sonu geldi, çekmece sayılmadı: rapor sayım gelince kendiliğinden yazılır; iş AsilPOS'ta saymak
   if (till.noCount?.includes(c.yesterday)) {
@@ -529,7 +531,7 @@ function cashTodayOf(f: DayFacts, c: DayContext, till: TillDays | null): DayTask
   if (!till) return { key: "kasa", title, status: "later", badge: "Okunamadı", detail: "Kasa raporları şu an okunamadı.", href: "/panel/kasa", action: "Kasa raporu" };
   const r = till.today;
   // AsilPOS gününün otomatik raporu: rakamlar AsilPOS'tan, personelin tek işi gün sonu fotoğrafı; "Raporu gönder" yok
-  if (r?.asilposPhoto === "pending") return { key: "kasa", title: "Gün sonu fotoğrafı", status: "todo", detail: ASILPOS_PHOTO_TEXT.slip, href, action: "Fotoğraf ekle" };
+  if (r?.asilposPhoto === "pending") return { key: "kasa", title: "Gün sonu fotoğrafı", status: "todo", detail: r.asilposPhotoText ?? ASILPOS_PHOTO_TEXT.slip, href, action: "Fotoğraf ekle" };
   // Kör kasa (bulgu 0): AsilPOS gününde fark personele yazılmaz
   const diff = r?.blind ? "" : ` · ${diffText(r?.cashDiff ?? 0)}`;
   if (r?.asilposPhoto === "done") return { key: "kasa", title, status: "done", badge: "Tamam", detail: dated(c, r.date, `AsilPOS gün sonu · ${ASILPOS_PHOTO_TEXT.done}${diff}`), href, action: "Raporu aç" };

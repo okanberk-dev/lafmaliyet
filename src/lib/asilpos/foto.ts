@@ -6,7 +6,7 @@ import { okcPaperView } from "@/lib/photo-read/okc";
 import type { AmountRaw, KasaOkc } from "@/lib/photo-read/schemas";
 import { addDays } from "@/lib/reminders";
 
-import type { BankPos, PosOkc } from "./day";
+import { isBekoOkc, okcPrintsOwnZ, type BankPos, type PosOkc } from "./day";
 
 /**
  * AsilPOS gününün gün sonu fotoğrafı (sahibin isteği, 24 Kasım 2026: "sadece gün sonu ladmine personel foto atsın";
@@ -24,6 +24,8 @@ import type { BankPos, PosOkc } from "./day";
 export const ASILPOS_PHOTO_TEXT = {
   slip: "Pavo'dan gün sonu fişini (detaylı Z) alın ve fotoğrafını ekleyin",
   z: "Yazarkasa Z raporunun fotoğrafını ekleyin",
+  /** Tuzla'nın Beko'su (tokenkablo): Z ve gün sonu komutu yok, personel Z'yi cihazdan elle alır */
+  zBeko: "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin",
   done: "Fotoğraf alındı",
   /**
    * Pavo'nun sonucu AsilPOS'a henüz gelmedi (Banka POS yok): fotoğraf yokken "alındı" denmez. Personel için iş aynı (fişi
@@ -37,6 +39,9 @@ export const ASILPOS_PHOTO_TEXT = {
 export const ASILPOS_STAFF_DESCRIPTION = "Rakamlar AsilPOS'tan geldi; Pavo'dan gün sonu fişini (detaylı Z) alıp fotoğrafını ekleyin.";
 /** Sayım bekleyen AsilPOS günü (gün sonu geldi, rapor yok): rakam henüz yok, rapor AsilPOS'tan gelecek */
 export const ASILPOS_STAFF_WAITING_DESCRIPTION = "Kasa raporu AsilPOS'tan gelecek; Pavo'dan gün sonu fişini (detaylı Z) alıp fotoğrafını ekleyin.";
+/** Aynı iki alt başlık Tuzla'nın Beko'sunda (tokenkablo): Pavo yok, Z raporu Beko yazarkasadan elle alınır */
+export const ASILPOS_STAFF_DESCRIPTION_BEKO = "Rakamlar AsilPOS'tan geldi; Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin.";
+export const ASILPOS_STAFF_WAITING_DESCRIPTION_BEKO = "Kasa raporu AsilPOS'tan gelecek; Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin.";
 
 /**
  * AsilPOS gününde gün sonundan önce (AsilPOS'un şubesi, geçiş gününden itibaren, AsilPOS'un gün sonu gelmedi, rapor yok)
@@ -76,8 +81,9 @@ export const ASILPOS_STAFF_WRITE_TEXT = {
 } as const;
 
 /** Personelin alt başlığı: AsilPOS günü değilse null (eski metin); otomatik raporlu gün ya da sayım bekleyen gün */
-export function staffAsilposDescriptionOf(state: { auto: boolean } | null): string | null {
+export function staffAsilposDescriptionOf(state: { auto: boolean; need?: Pick<AsilposPhotoNeed, "beko"> } | null): string | null {
   if (!state) return null;
+  if (state.need?.beko) return state.auto ? ASILPOS_STAFF_DESCRIPTION_BEKO : ASILPOS_STAFF_WAITING_DESCRIPTION_BEKO;
   return state.auto ? ASILPOS_STAFF_DESCRIPTION : ASILPOS_STAFF_WAITING_DESCRIPTION;
 }
 
@@ -91,9 +97,13 @@ export function staffAsilposAutoOf(o: { admin: boolean; hasReport: boolean; phot
   return o.photoAuto === true || o.reportAuto !== false;
 }
 
-/** Rapora bağlı gün sonu fotoğrafının adı (AsilPOS günü): Pavo'nun fişi; ayrı mali Z basan cihazda "Yazarkasa Z" */
-export function asilposPhotoLabel(need: Pick<AsilposPhotoNeed, "z">): string {
-  return need.z ? "Yazarkasa Z" : "Pavo gün sonu fişi";
+/** İstenen yazarkasa Z fotoğrafının personel metni: Beko'da (tokenkablo) cihazın adıyla, öbür cihazda eski metin */
+const zPhotoText = (need: Pick<AsilposPhotoNeed, "beko">): string => (need.beko ? ASILPOS_PHOTO_TEXT.zBeko : ASILPOS_PHOTO_TEXT.z);
+
+/** Rapora bağlı gün sonu fotoğrafının adı (AsilPOS günü): Pavo'nun fişi; ayrı mali Z basan cihazda "Yazarkasa Z" (Beko: "Beko yazarkasa Z raporu") */
+export function asilposPhotoLabel(need: Pick<AsilposPhotoNeed, "z" | "beko">): string {
+  if (!need.z) return "Pavo gün sonu fişi";
+  return need.beko ? "Beko yazarkasa Z raporu" : "Yazarkasa Z";
 }
 
 /**
@@ -125,18 +135,21 @@ export function staffAutoNote(note: string | null, r: { bankPos: number | null; 
 
 /**
  * İstenen fotoğraflar: Pavo'nun gün sonu fişi (detaylı Z; tek fotoğraf, banka gün sonu da Z de üstünde); yalnız ayrı mali
- * Z basan cihazda (TokenX) yazarkasa Z'si de. Pavo'nun sonucu henüz gelmediyse istenen 0 (fotoğraf yine alınır)
+ * Z basan cihazda (TokenX, Tuzla'nın Beko'su) yazarkasa Z'si de (Beko'da Pavo olmadığı için yalnız Z). Pavo'nun sonucu henüz
+ * gelmediyse istenen 0 (fotoğraf yine alınır)
  */
 export interface AsilposPhotoNeed {
   slip: boolean;
   z: boolean;
   count: number;
+  /** Cihaz Tuzla'nın Beko'su (tokenkablo): metinler cihazın adını söyler; öbür cihazlarda alan yok */
+  beko?: true;
 }
 
 export function asilposPhotoNeed(d: { bankPos: BankPos | null | undefined; okc: PosOkc | null | undefined }): AsilposPhotoNeed {
   const slip = Boolean(d.bankPos);
-  const z = d.okc?.zReport === true && d.okc.provider === "tokenx";
-  return { slip, z, count: (slip ? 1 : 0) + (z ? 1 : 0) };
+  const z = okcPrintsOwnZ(d.okc);
+  return { slip, z, count: (slip ? 1 : 0) + (z ? 1 : 0), ...(isBekoOkc(d.okc) ? { beko: true as const } : {}) };
 }
 
 /**
@@ -367,7 +380,7 @@ export function asilposPhotoCheck(
   // Okunduysa her cihazda karşılaştırılır (AsilPOS'un `zReport`'u Pavo için false gelir, ölçü değil); TokenX'te Z yoksa "yok"
   // Birden çok Z okunduysa (aynı fişin iki fotoğrafı) her biri karşılaştırılır: satır hepsi AsilPOS'u tutunca tamam
   const zs = usable.filter((r) => r.raw!.documentType === "z_report").map((r) => r.raw!);
-  const separateZ = i.okc?.zReport === true && i.okc.provider === "tokenx";
+  const separateZ = okcPrintsOwnZ(i.okc);
   // Z'nin günü (fişin günüyle aynı kural): fişin günü satırı aynı kâğıttan (detaylı Z) geldiyse o; ayrı Z'nin kendi tarihi.
   // Fotoğraftan Z no yalnız günü doğrulanmış Z'den yazılır (günü okunmayan ya da başka günün Z'si rapora girmez)
   let zDayOk = zs.length > 0;
@@ -523,8 +536,8 @@ export function photoUnsureText(check: Pick<AsilposPhotoCheck, "rows">): string 
 export function staffPhotoLine(need: AsilposPhotoNeed, attached: number, check: Pick<AsilposPhotoCheck, "state"> | null): string {
   if (need.count === 0 && attached === 0) return ASILPOS_PHOTO_TEXT.waiting;
   if (attached < need.count) {
-    if (need.slip && need.z && attached === 0) return `${ASILPOS_PHOTO_TEXT.slip}. ${ASILPOS_PHOTO_TEXT.z}`;
-    return need.slip && attached === 0 ? ASILPOS_PHOTO_TEXT.slip : ASILPOS_PHOTO_TEXT.z;
+    if (need.slip && need.z && attached === 0) return `${ASILPOS_PHOTO_TEXT.slip}. ${zPhotoText(need)}`;
+    return need.slip && attached === 0 ? ASILPOS_PHOTO_TEXT.slip : zPhotoText(need);
   }
   if (check?.state === "okunamadi") return ASILPOS_PHOTO_TEXT.retry;
   return ASILPOS_PHOTO_TEXT.done;
@@ -542,7 +555,7 @@ export function asilposPhotoDone(need: AsilposPhotoNeed, attached: number, check
 /** Yöneticinin kısa satırı (ay satırının rozeti, e-posta): "Fotoğraf ↔ AsilPOS: farklı (2)" */
 export function photoCheckText(check: AsilposPhotoCheck | null, need: AsilposPhotoNeed, attached: number): string {
   if (need.count === 0 && attached === 0) return "bekleniyor (Pavo gün sonu henüz gelmedi)";
-  if (attached < need.count) return `bekleniyor (${[need.slip && attached === 0 ? "Pavo gün sonu fişi" : null, need.z ? "yazarkasa Z" : null].filter(Boolean).join(", ") || "fotoğraf"})`;
+  if (attached < need.count) return `bekleniyor (${[need.slip && attached === 0 ? "Pavo gün sonu fişi" : null, need.z ? (need.beko ? "Beko yazarkasadan alınan Z raporu" : "yazarkasa Z") : null].filter(Boolean).join(", ") || "fotoğraf"})`;
   if (!check) return "alındı";
   switch (check.state) {
     case "uyumlu":

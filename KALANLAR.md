@@ -354,7 +354,9 @@ Aynı anda en çok iki yazan görev ve depo başına tek yazan çalışır; salt
 yedek, yeniden etiketleme, geri dönüş; kendiliğinden geçiş yok).
 
 **Sıra (hat boşaldıkça):**
-1. Panel: **TK1** (Beko `tokenkablo` yazarkasa alanı panelde sessizce düşüyor; ağaç `panel-tk1-beko`, P5'ten sonra) →
+1. Panel: **TK1** (Beko `tokenkablo` yazarkasa alanı: panel artık tanıyor, uyarı satırı ve Beko metinleri; dal
+   `tk1-beko-tokenkablo`, PR açık, birleşince Bitenler'e; **geçmiş Tuzla günlerinin yazarkasa alanı için kasadan yeniden
+   gönderim gerekir**, aşağıda Sahipte) →
    **P6** (geçiş ekranı; K4 ve P5'ten sonra) → **P4** → **ÜE1** (14 eşleşmeyen ModPOS ürünü, veri) → **L10** (2027
    bordrosu; en geç 10 Aralık başlar).
 2. Kasa: **UZ1** metin düzeltmesi (Uzaktan Menü kartının alt yazısı ve kasanın 409 metni; "Düzenle" bilerek yok) →
@@ -378,6 +380,10 @@ otomatik Z yok; uyarı ve fotoğraf kalıcı çözüm); franchise başvuruları 
   Merkez'de Marina'nın güncelleme kipi. Marina güncellenmeden 13–21 Kasım AsilPOS'a inmez, KT1 ve öteki düzeltmeler
   Marina'ya gelmez.
 - UZ1: lafpos.laffogato.net › Raporlar ekran görüntüsü (seçili dükkân ve dönem).
+- TK1 birleşince: Tuzla'nın geçmiş günlerinde (TK1'den önce gelenler) yazarkasa alanı yok ve sürüm geçmişinde de yok; panel
+  bunları kendiliğinden geri getiremez. İstenirse kasada Kasa › Geçmiş günler › o günün Z raporu › Gönder ile yeniden
+  gönderilir (günün yazarkasa alanları dolar; yeniden göndermenin rapora ve e-postaya etkisi canlıda denenmedi, önce tek
+  günle). Yeni günler kendiliğinden tam gelir.
 - Tuzla %20 KDV kısmı TANIMLI DEĞİL: Beko yetkili servisine tanımlatılmalı (tanımlanınca AsilPOS kendiliğinden eşler).
 - Basılı gün sonu rehberini kasaların yanına asmak; teslim fişinin yazıcıda nasıl çıktığına bakmak.
 - Kasa bilgisayarı modu; garson çağırma anahtarı.

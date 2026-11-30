@@ -4,7 +4,7 @@ import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate, LATE_REPORT_DAYS, revisionDataOf } from "@/lib/cash-report";
-import { bankPosSchema, okcSchema, posZSchema, type BankPos, type PosDayZ, type PosOkc } from "@/lib/asilpos/day";
+import { bankPosSchema, okcSchema, posZSchema, type BankPos, type OkcProvider, type PosDayZ, type PosOkc } from "@/lib/asilpos/day";
 import { asilposPhotoCheck, asilposPhotoDone, asilposPhotoNeed, staffPhotoLine, type AsilposPhotoCheck, type AsilposPhotoNeed, type AsilposPhotoRead } from "@/lib/asilpos/foto";
 import { ASILPOS_AUTO_BY, autoMissing, deviceCompareReport } from "@/lib/asilpos/gun-sonu";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -51,11 +51,11 @@ export async function asilposDayDevice(db: Reader, date: string, branchId: strin
 
 /**
  * Şubenin yazarkasa cihazı (AsilPOS'un son gönderdiği `okc`'den: sağlayıcı ve ayrı mali Z basıyor mu); gün sonu henüz
- * gelmediyse fotoğrafın metni için (Pavo ayrı mali Z basmaz). AsilPOS hiç göndermediyse Şube ayarları › Banka POS ve
- * yazarkasa'daki cihaz (şube ayarı kasa.cihaz; TokenX ayrı mali Z basar, Pavo basmaz); o da yoksa ya da "başka bir
- * cihaz"sa null
+ * gelmediyse fotoğrafın metni için (Pavo ayrı mali Z basmaz; Tuzla'nın Beko'su `tokenkablo` basar, personel elle alır).
+ * AsilPOS hiç göndermediyse Şube ayarları › Banka POS ve yazarkasa'daki cihaz (şube ayarı kasa.cihaz; TokenX ayrı mali Z
+ * basar, Pavo basmaz); o da yoksa ya da "başka bir cihaz"sa null
  */
-export async function asilposOkcDeviceOf(db: Reader, branchId: string): Promise<{ provider: "pavo" | "tokenx"; zReport: boolean } | null> {
+export async function asilposOkcDeviceOf(db: Reader, branchId: string): Promise<{ provider: OkcProvider; zReport: boolean } | null> {
   const [rows, setting] = await Promise.all([
     db
       .select({ okc: s.posDayReports.okc })
@@ -474,6 +474,26 @@ export async function asilposPhotoMarks(db: DB, reportIds: readonly number[]): P
     .from(s.asilposDayEnds)
     .where(inArray(s.asilposDayEnds.reportId, [...reportIds]));
   for (const r of rows) if (r.reportId !== null && r.autoValues) out.set(r.reportId, r.missing.includes("photo") ? "pending" : "done");
+  return out;
+}
+
+/**
+ * Bugün satırı ve zil (personel): bekleyen gün sonu fotoğrafının metni YALNIZ Tuzla'nın Beko'su (tokenkablo) günlerinde;
+ * öbür cihazın günü listede yok ve oradaki eski Pavo metni değişmez. Rapor kimliğine göre; günün `okc`'si gövdeden
+ */
+export async function asilposBekoPhotoTexts(db: DB, reportIds: readonly number[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  if (!reportIds.length) return out;
+  const rows = await db
+    .select({ reportId: s.asilposDayEnds.reportId, okc: s.posDayReports.okc })
+    .from(s.asilposDayEnds)
+    .innerJoin(s.posDayReports, and(eq(s.posDayReports.date, s.asilposDayEnds.date), eq(s.posDayReports.branchId, s.asilposDayEnds.branchId)))
+    .where(inArray(s.asilposDayEnds.reportId, [...reportIds]));
+  for (const r of rows) {
+    const okc = r.reportId !== null && r.okc ? okcSchema.safeParse(r.okc) : null;
+    if (r.reportId === null || !okc?.success || okc.data.provider !== "tokenkablo") continue;
+    out.set(r.reportId, staffPhotoLine(asilposPhotoNeed({ bankPos: null, okc: okc.data }), 0, null));
+  }
   return out;
 }
 

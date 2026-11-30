@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Tuzla'nın Beko yazarkasası (`tokenkablo`) gün sonunda tanınır** (30 Kasım; dal `tk1-beko-tokenkablo`, TK1; keşif KT2):
+  panel `okc.provider` olarak yalnız `pavo` ve `tokenx` kabul ediyordu, Tuzla'nın gövdesindeki `tokenkablo` yüzünden
+  yazarkasa alanının tamamı sessizce düşüyordu (rakamlar, Z no, Z fotoğrafı isteği). Şema artık `tokenkablo`'yu kabul eder,
+  tanınmayan gelecek sağlayıcıyı `diger` sayıp ham adı `providerRaw`'da saklar; düşen alan günlüğe alan adı ve nedenle
+  yazılır (değer değil). Beko'ya özel metinler: "Beko yazarkasadan alınan Z raporunun fotoğrafı" (Kasa sayfası, Bugün,
+  zil, e-posta, gün sonu notu); Pavo ve TokenX metinleri değişmedi. Göç yok. **Geçmiş Tuzla günlerinin yazarkasa alanı
+  için kasadan yeniden gönderim gerekir.** [docs/ASILPOS.md](docs/ASILPOS.md) › Gün sonu tam alanları, Sorun giderme.
 - **Kasa menüsü P5: siteyle şube üyeliği** (30 Kasım; panel #243, dal `p5-siteyle-sube-uyeligi`; site #311 S3 ve #314 S3b sonrası;
   [docs/SITE-MENU.md › Kalemin şubeleri](docs/SITE-MENU.md), tasarım
   [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §8.1): okumada kalemin `branches`, `listed`,

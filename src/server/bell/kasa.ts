@@ -42,7 +42,7 @@ import { closedInfoRows, closedYesterday, pendingClosedRows } from "@/server/clo
 import { cashOutBellRow } from "@/server/data/cash-out-requests";
 import { cashOutsBetween } from "@/server/data/cash-outs";
 import { asilposNoCountDays, loadKasaAsilposDays } from "@/server/data/asilpos-day";
-import { asilposPhotoMarks } from "@/server/asilpos/foto";
+import { asilposBekoPhotoTexts, asilposPhotoMarks } from "@/server/asilpos/foto";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
@@ -205,6 +205,9 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
     recent.length ? asilposPhotoMarks(getDb(), recent.map((r) => r.id)).catch(() => null) : null,
     asilposNoCountDays([yesterday, day], till).catch(() => new Set<string>()),
   ]);
+  // Tuzla'nın Beko'sunda bekleyen fotoğraf Pavo'nun fişi değil, Beko'dan alınan Z raporu (yalnız bekleyen gün varsa sorulur)
+  const pendingIds = recent.filter((r) => marks?.get(r.id) === "pending").map((r) => r.id);
+  const bekoTexts = pendingIds.length ? await asilposBekoPhotoTexts(getDb(), pendingIds).catch(() => new Map<number, string>()) : new Map<number, string>();
   const out: PanelNotification[] = [];
   for (const r of recent) {
     if (marks?.get(r.id) !== "pending") continue;
@@ -212,7 +215,7 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
       id: `${ZIL_ONEKI}-foto-${r.date}`,
       kind: "warning",
       title: "Gün sonu fotoğrafı bekliyor",
-      body: ASILPOS_PHOTO_TEXT.slip,
+      body: bekoTexts.get(r.id) ?? ASILPOS_PHOTO_TEXT.slip,
       timeLabel: label(r.date),
       unread: true,
       href: `/panel/kasa?gun=${r.date}`,
