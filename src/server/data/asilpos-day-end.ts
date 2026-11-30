@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { bankPosSchema, posDaySchema, posZSchema, type BankPos, type PosDayZ, type PosPayment } from "@/lib/asilpos/day";
+import { bankPosSchema, okcSchema, posDaySchema, posZSchema, type BankPos, type PosDayZ, type PosOkc, type PosPayment } from "@/lib/asilpos/day";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /*
@@ -28,6 +28,8 @@ export interface AsilposDayEndRead {
   z: PosDayZ;
   payments: PosPayment[];
   bankPos: BankPos | null;
+  /** Günün yazarkasa sağlayıcısı (gövdedeki okc'den; yoksa null): eksik adları cihaza göre (Beko'da Pavo anılmaz) */
+  okc: Pick<PosOkc, "provider"> | null;
   /** Otomatik kasa raporu: yazılan raporun kimliği (elle girilmişse ya da silindiyse null) ve eksikler; satır yoksa null */
   auto: { reportId: number | null; missing: string[] } | null;
 }
@@ -36,7 +38,7 @@ export async function loadAsilposDayEnd(date: string, branchId: string, db: Read
   const where = and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, branchId));
   const [[row], [auto]] = await Promise.all([
     db
-      .select({ z: s.posDayReports.z, payments: s.posDayReports.payments, bankPos: s.posDayReports.bankPos, revision: s.posDayReports.revision, receivedAt: s.posDayReports.receivedAt })
+      .select({ z: s.posDayReports.z, payments: s.posDayReports.payments, bankPos: s.posDayReports.bankPos, okc: s.posDayReports.okc, revision: s.posDayReports.revision, receivedAt: s.posDayReports.receivedAt })
       .from(s.posDayReports)
       .where(where)
       .limit(1),
@@ -51,12 +53,14 @@ export async function loadAsilposDayEnd(date: string, branchId: string, db: Read
   if (!z.success) return null;
   const payments = posDaySchema.shape.payments.safeParse(row.payments);
   const bank = row.bankPos ? bankPosSchema.safeParse(row.bankPos) : null;
+  const okc = row.okc ? okcSchema.safeParse(row.okc) : null;
   return {
     receivedAt: row.receivedAt.toISOString(),
     revision: row.revision ?? null,
     z: z.data,
     payments: payments.success ? payments.data : [],
     bankPos: bank?.success ? bank.data : null,
+    okc: okc?.success ? { provider: okc.data.provider } : null,
     auto: auto ? { reportId: auto.reportId ?? null, missing: Array.isArray(auto.missing) ? auto.missing.filter((m): m is string => typeof m === "string") : [] } : null,
   };
 }

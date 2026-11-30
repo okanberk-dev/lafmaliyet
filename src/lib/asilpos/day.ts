@@ -42,7 +42,7 @@ const slot = z.enum(["M", "L"]).nullable();
 
 /**
  * Faz 2 alanı (23 Kasım 2026; docs/ASILPOS.md › Faz 2 alanları): isteğe bağlı, eski AsilPOS ve saklanmış eski gün
- * göndermez. Bozuk gelirse yok sayılır (alan yazılmaz, parsePosDay günlüğe yazar), gün reddedilmez: 400 AsilPOS'ta
+ * göndermez. Bozuk gelirse yok sayılır (alan yazılmaz, parsePosDay günlüğe alan adı ve nedenle yazar: değer değil), gün reddedilmez: 400 AsilPOS'ta
  * kalıcıdır. Saklanan jsonb aynı şemayla yeniden okunur; zorunlu bir alan eski günleri sessizce düşürürdü
  */
 const soft = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
@@ -302,14 +302,21 @@ const discountLineSchema = z.object({
 });
 
 /**
- * Gün sonu tam (24 Kasım 2026): yazarkasanın (mali cihaz: Pavo e-Arşiv ya da TokenX ÖKC) günün belgelerinden rakamları.
- * `zReport`: cihaz mali Z basıyor mu (TokenX evet, Pavo hayır: VUK 507, e-Arşiv). `docs` tamamlanan belge sayısı; tutarlar
- * o belgelerle kaydedilen, iade edilmemiş ödemeler (online ve diğer "other"da); `voided` cihazda iptal edilen belgeler
- * (yukarıdakilere girmez); `vat` tamamlanan belgelerin sepetinden (hesaplanamazsa null). Değişmezler: cash = z.cash −
- * offDevice.cash − voided.cash; card = z.card − offDevice.card − voided.card. Cihaz yoksa ya da eski AsilPOS'ta alan yok
+ * Yazarkasa sağlayıcıları: kasanın `okc.provider`'ı (AsilPOS deposunda gün sonu gövdesini kuran buildDayPayload). `pavo` Marina
+ * (e-Arşiv, mali Z basmaz), `tokenx` Token'ın bulut ya da yerel ÖKC'si, `tokenkablo` Tuzla'nın Beko'su (Token altyapılı,
+ * kablolu; Z ve gün sonu komutunu desteklemez: personel Z'yi elle alır, fotoğrafı Kasa raporu'na gider). Gelecekte kasa
+ * yeni bir ad gönderirse gün düşmez ve `okc` alanının tamamı atılmaz: `diger` sayılır, ham ad `providerRaw`'da kalır
  */
-export const okcSchema = z.object({
-  provider: z.enum(["pavo", "tokenx"]),
+export const OKC_PROVIDERS = ["pavo", "tokenx", "tokenkablo"] as const;
+export type OkcProvider = (typeof OKC_PROVIDERS)[number] | "diger";
+const isKnownOkcProvider = (v: string): v is (typeof OKC_PROVIDERS)[number] => (OKC_PROVIDERS as readonly string[]).includes(v);
+/** Ham sağlayıcı adı yalnız bu karakterlerle saklanır (kişisel ya da serbest metin sızmasın) */
+const OKC_PROVIDER_RAW = /^[A-Za-z0-9_.-]{1,40}$/;
+
+const okcBaseSchema = z.object({
+  /** Okunurken `provider` ham metin; aşağıdaki dönüşüm bilinmeyeni `diger` yapar (saklanan jsonb aynı şemayla yeniden okunur) */
+  provider: z.string().trim().min(1).max(40),
+  providerRaw: z.string().max(40).optional(),
   zReport: z.boolean(),
   docs: count,
   cash: tl,
@@ -320,7 +327,27 @@ export const okcSchema = z.object({
   voided: z.object({ count, cash: tl, card: tl }),
   vat: z.array(z.object({ rate: z.number().finite().min(0).max(100), total: tl, vat: tl })).max(10).nullable(),
 });
-export type PosOkc = z.output<typeof okcSchema>;
+
+/**
+ * Gün sonu tam (24 Kasım 2026): yazarkasanın (mali cihaz: Pavo e-Arşiv, TokenX ÖKC ya da Tuzla'nın kablolu Beko'su
+ * `tokenkablo`) günün belgelerinden rakamları. `zReport`: cihaz mali Z basıyor mu (TokenX ve Beko evet, Pavo hayır: VUK 507,
+ * e-Arşiv). `docs` tamamlanan belge sayısı; tutarlar
+ * o belgelerle kaydedilen, iade edilmemiş ödemeler (online ve diğer "other"da); `voided` cihazda iptal edilen belgeler
+ * (yukarıdakilere girmez); `vat` tamamlanan belgelerin sepetinden (hesaplanamazsa null). Değişmezler: cash = z.cash −
+ * offDevice.cash − voided.cash; card = z.card − offDevice.card − voided.card. Cihaz yoksa ya da eski AsilPOS'ta alan yok.
+ * Tanınmayan sağlayıcı (kasa ileride yeni ad gönderirse): `provider` "diger", ham ad `providerRaw`
+ */
+export const okcSchema = okcBaseSchema.transform(({ provider, providerRaw, ...rest }): PosOkc => {
+  if (isKnownOkcProvider(provider)) return { provider, ...rest };
+  const raw = provider === "diger" ? providerRaw : provider;
+  return { provider: "diger", ...(raw && OKC_PROVIDER_RAW.test(raw) ? { providerRaw: raw } : {}), ...rest };
+});
+export type PosOkc = Omit<z.output<typeof okcBaseSchema>, "provider" | "providerRaw"> & { provider: OkcProvider; providerRaw?: string };
+
+/** Cihaz ayrı mali Z basıyor mu (kasa `zReport: true` dedi ve Pavo değil): personelden yazarkasa Z'si de istenir */
+export const okcPrintsOwnZ = (okc: Pick<PosOkc, "provider" | "zReport"> | null | undefined): boolean => okc?.zReport === true && okc.provider !== "pavo";
+/** Tuzla'nın Beko'su (tokenkablo): Z'yi personel elle alır, fotoğrafı yüklenir (Beko'ya özel metinler) */
+export const isBekoOkc = (okc: Pick<PosOkc, "provider"> | null | undefined): boolean => okc?.provider === "tokenkablo";
 
 /**
  * Gün sonu tam: Pavo'nun bu AsilPOS gününe ait başarılı gün sonları (batch), eskiden yeniye (gün ortasında elle alınan da).
@@ -514,7 +541,9 @@ export function parsePosDay(body: string, now: Date = new Date()): PosDayParse {
   }
   // Okunamayan Faz 2 ve Faz 3 alanları: gün yazılır, alan yazılmaz; günlükte görünür (AsilPOS'un sürümü ile panelin şeması ayrıştı)
   const dropped = droppedSoftFields(json, r.data);
-  if (dropped.length) console.warn("[asilpos] okunamayan alanlar yazılmadı:", r.data.date, dropped.join(", "));
+  if (dropped.length) console.warn("[asilpos] okunamayan alanlar yazılmadı:", r.data.date, dropped.map((k) => softDropReason(json, k)).join(", "));
+  // Tanınmayan yazarkasa sağlayıcısı günü ve `okc`'yi düşürmez, `diger` sayılır; sessiz kalmaz (değer değil, alan adı ve neden)
+  if (r.data.okc?.provider === "diger") console.warn("[asilpos] okc.provider tanınmıyor, diger sayıldı (ham ad providerRaw'da saklandı):", r.data.date);
   const seen = new Set<string>();
   for (const [i, l] of r.data.lines.entries()) {
     if (seen.has(l.posName)) return { ok: false, field: `lines.${i}.posName` };
@@ -540,6 +569,16 @@ const Z_SOFT = [
   "closeNote",
   "methodCounts",
 ] as const;
+
+/**
+ * Düşen alanın günlük satırı: alan adı ve nedeni (zod hata yolu ve kodu); DEĞER yazılmaz (kişisel veri gelebilir). Nedeni
+ * yalnız `okc` için çıkarılır (sağlayıcı ya da rakam şeması tutmadı: "okc (provider: invalid_type)"); öbür alanlar adıyla
+ */
+function softDropReason(json: unknown, field: string): string {
+  if (field !== "okc") return field;
+  const issue = okcSchema.safeParse((json as { okc?: unknown }).okc).error?.issues[0];
+  return issue ? `okc (${issue.path.map(String).join(".") || "okc"}: ${issue.code})` : "okc";
+}
 
 /**
  * Gönderilip okunamayan Faz 2, Faz 3, gün sonu tam ve şube fiyatı alanlarının yolları ("z.vat", "lines.3.gross", "lines.3.listPrices", "bankPos.errorCode",

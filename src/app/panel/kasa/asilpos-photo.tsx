@@ -46,7 +46,8 @@ export function AsilposPhotoCard({
   // Personelden rakam istenmez (formun "rakamları elle yazın"ı burada yok); yöneticiye okumanın yolu
   const offLine = storage && admin && reading !== "on" ? "Yapay zekâ ile okuma şu an kullanılamıyor: fotoğraf kodla okunur (OCR), AsilPOS'la karşılaştırılır." : null;
   // Pavo istenince detaylı Z basar: tek fiş (banka gün sonu da Z de üstünde); ayrı mali Z basan cihazda Z de
-  const what = state.need.z ? "Pavo gün sonu fişi ve yazarkasa Z raporu" : "Pavo gün sonu fişi (detaylı Z)";
+  // Tuzla'nın Beko'sunda (tokenkablo) Pavo yok: yalnız Beko yazarkasadan elle alınan Z raporu
+  const what = state.need.beko ? "Beko yazarkasadan alınan Z raporu" : state.need.z ? "Pavo gün sonu fişi ve yazarkasa Z raporu" : "Pavo gün sonu fişi (detaylı Z)";
 
   async function pick(file: File) {
     // Fotoğraf her zaman okunur: yapay zekâ kapalı / kurulu değil / sınırda ise sunucu kodla okur (OCR; src/server/photo-read/asilpos.ts)

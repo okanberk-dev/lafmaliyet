@@ -42,7 +42,7 @@ import { photoDiffs, savedFields, suspiciousDiffs, type CashReading } from "@/li
 import { okcReadFigures } from "@/lib/photo-read/okc";
 import {
   ASILPOS_STAFF_BEFORE_DAY_END_DESCRIPTION,
-  ASILPOS_STAFF_BEFORE_DAY_END_TEXT,
+  staffBeforeDayEndTextOf,
   ASILPOS_STAFF_NO_COUNT,
   asilposPhotoLabel,
   staffAutoNote,
@@ -101,7 +101,7 @@ import { loadKasaAsilpos, loadKasaAsilposDays, loadAsilposBankPos, loadAsilposDa
 import { staffBlindOn } from "@/server/asilpos/branch";
 import { loadKasaFirstDay, loadKasaImportedDays } from "@/server/asilpos/modpos-gunler";
 import { loadPosTillIds } from "@/server/pos/tills";
-import { asilposAutoReport, asilposPhotoBadges, asilposPhotoState, type AsilposPhotoState } from "@/server/asilpos/foto";
+import { asilposAutoReport, asilposIsBeko, asilposPhotoBadges, asilposPhotoState, type AsilposPhotoState } from "@/server/asilpos/foto";
 import { loadKasaModpos, loadKasaModposDays, NO_MODPOS } from "@/server/data/modpos-day";
 import { dayWaste } from "@/server/data/waste";
 import { getDb } from "@/server/db";
@@ -655,6 +655,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // AsilPOS gününde gün sonu henüz gelmedi (son denetim, 24 Kasım 2026): personel rakam girmez, rapor AsilPOS'tan gelir.
   // Yönetici formu görür (AsilPOS göndermezse yedek); sunucu da personelin yazımını reddeder (saveCashReport)
   const beforeDayEnd = staffBeforeAsilposDayEnd({ admin, asilposDay: asilposState.asilpos, dayEnd: asilposState.day !== null, hasReport: Boolean(report) });
+  // Gün sonundan önceki metin cihaza göre (Tuzla'nın Beko'sunda Pavo anılmaz); yalnız o notice için okunur
+  const beforeDayEndBeko = !admin && beforeDayEnd ? await asilposIsBeko(getDb(), view.till).catch(() => false) : false;
   if (!admin) {
     return (
       <div className="space-y-4">
@@ -668,7 +670,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             {waitingAsilpos ? (
               <Notice tone="warn" title={ASILPOS_STAFF_NO_COUNT.title} text={ASILPOS_STAFF_NO_COUNT.text} />
             ) : beforeDayEnd ? (
-              <Notice tone="neutral" title="Kasa raporu AsilPOS'tan gelecek" text={ASILPOS_STAFF_BEFORE_DAY_END_TEXT} />
+              <Notice tone="neutral" title="Kasa raporu AsilPOS'tan gelecek" text={staffBeforeDayEndTextOf(beforeDayEndBeko)} />
             ) : (
               form
             )}

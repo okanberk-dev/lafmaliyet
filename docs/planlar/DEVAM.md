@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## TK1 (30 Kasım 2026): Tuzla'nın Beko'su panelde tanınır
+
+Dal `tk1-beko-tokenkablo`: `okc.provider` şeması `tokenkablo`'yu kabul eder (bilinmeyen sağlayıcı `diger` + `providerRaw`),
+Beko'ya özel Z fotoğrafı ve gün sonu notu metinleri, düşen `okc` için neden satırı, gün sonundan önceki akşam metni (Bugün, Kasa, zil) ve asistanın eksik adı. Geçmiş Tuzla günlerinin yazarkasa alanı
+panelde yok: kasadan yeniden gönderim gerekir (docs/ASILPOS.md › Sorun giderme). Sıradaki panel işi P6.
+
 ## 0. ACİL — sahibin yapması gereken
 
 **Depo herkese açık (public).** `tests/fixtures/baslangic/` (eski adıyla `src/server/db/seed/excel-data.json`) maaş, kira,

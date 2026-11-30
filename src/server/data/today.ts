@@ -48,7 +48,7 @@ import { asilposNoCountDays } from "@/server/data/asilpos-day";
 import { dayWaste } from "@/server/data/waste";
 import { countProgress } from "@/server/data/count-progress";
 import { getDb, schema as s } from "@/server/db";
-import { asilposPhotoMarks } from "@/server/asilpos/foto";
+import { asilposBekoPhotoTexts, asilposIsBeko, asilposPhotoMarks } from "@/server/asilpos/foto";
 import { isProductionRuntime, loadJobsOverview } from "@/server/jobs/alerts";
 import { lastParasutSyncOkAt } from "@/server/jobs/runs";
 import { loadSessions } from "@/server/karaoke/board";
@@ -364,16 +364,26 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
 
   // Personel: AsilPOS'un otomatik raporunda tek iş gün sonu fotoğrafı (gün sonu tam; src/server/asilpos/foto.ts)
   const photoMarks = !admin && reports?.length ? await safe(asilposPhotoMarks(getDb(), reports.map((r) => r.id))) : null;
+  // Tuzla'nın Beko'sunda bekleyen fotoğrafın metni Beko'dan alınan Z raporu (öbür cihazda alan yok: eski Pavo metni)
+  const pendingIds = photoMarks && reports ? reports.filter((r) => photoMarks.get(r.id) === "pending").map((r) => r.id) : [];
+  const bekoTexts = pendingIds.length ? await safe(asilposBekoPhotoTexts(getDb(), pendingIds)) : null;
   // Günün raporu; şube verilince o şubenin (işaretler de branchDayKey'le)
   const lite = (date: string, branchId?: string): CashLite | null => {
     const r = reports?.find((x) => x.date === date && (branchId === undefined || x.branchId === branchId));
     if (!r) return null;
     const flags = own.cashFlags?.get(branchId === undefined ? date : branchDayKey(branchId, date));
     const mark = photoMarks?.get(r.id);
-    const base = mark ? { ...toLite(r), asilposPhoto: mark } : toLite(r);
+    const text = bekoTexts?.get(r.id);
+    const base = mark ? { ...toLite(r), asilposPhoto: mark, ...(text ? { asilposPhotoText: text } : {}) } : toLite(r);
     return flags?.length ? { ...base, flags } : base;
   };
   const tillHours = await tillHoursP;
+  // Gün sonundan önceki akşam metni için şubenin cihazı (Beko'da Pavo anılmaz); okunamazsa eski metin
+  const bekoOf = new Map<string, boolean>();
+  if (!admin) {
+    const ids = view?.tills ? view.tills.map((b) => b.id) : view?.till ? [view.till] : [];
+    await Promise.all(ids.map(async (id) => bekoOf.set(id, (await safe(asilposIsBeko(getDb(), id))) === true)));
+  }
   const tills = view?.tills
     ? view.tills.map((b, i) => ({
         ...b,
@@ -382,6 +392,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
         firstDate: tillFirsts ? (tillFirsts[i] ?? null) : firstDate,
         ...(tillClosed ? { closed: tillClosed[i]?.yesterday ?? null } : {}),
         ...(noCounts ? { noCount: noCounts[i] ?? [] } : {}),
+        ...(bekoOf.get(b.id) ? { beko: true } : {}),
         ...(switchRaw !== null ? { asilposSwitch: switchDayFor(switchRaw, b.id) } : {}),
         ...(tillHours?.get(b.id) ? { eveningHour: tillHours.get(b.id)!.value.eveningHour } : {}),
       }))
@@ -402,6 +413,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
           firstDate,
           ...(tills ? { tills } : {}),
           ...(!tills && noCounts?.[0]?.length ? { noCount: noCounts[0] } : {}),
+          ...(!tills && view?.till && bekoOf.get(view.till) ? { beko: true } : {}),
         }
       : null,
     stock,

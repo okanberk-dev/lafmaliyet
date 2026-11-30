@@ -7,6 +7,7 @@
  * `toStaffReading` ile çıkar (D17). Banka gün sonu fişi bu bölümde yedektir: yalnız `bankPos`'u doldurur.
  */
 
+import type { OkcProvider } from "@/lib/asilpos/day";
 import { money } from "@/lib/format";
 import { normalizeVat, OKC_PREFILL_ENABLED, OKC_SUGGEST_TEXT, okcChecks, SUM_TOL, zNoNumber, type OkcContext, type OkcField, type OkcFigures, type OkcVatGroup } from "@/lib/okc-z";
 import { addDays, dayMonthTR } from "@/lib/reminders";
@@ -50,6 +51,8 @@ function wrongOkcDocument(documentType: KasaOkc["documentType"]): CashReading {
  * (AsilPOS'ta `zReport: false`), orada Pavo'nun gün sonu fişi (detaylı Z) istenir
  */
 export const OKC_SOFTWARE_Z_ASILPOS_TEXT = "Bu kasanın (AsilPOS) gün sonu gibi görünüyor; onun rakamları panele kendiliğinden gelir. Banka POS'un (yazarkasa) Z raporunu çekin.";
+/** Aynısı Tuzla'nın Beko'sunda (tokenkablo): Z'yi personel cihazdan elle alır */
+export const OKC_SOFTWARE_Z_BEKO_TEXT = "Bu kasanın (AsilPOS) gün sonu gibi görünüyor; onun rakamları panele kendiliğinden gelir. Beko yazarkasadan alınan Z raporunun fotoğrafını çekin.";
 /** Aynısı Pavo gününde (24 Kasım 2026, Marina): Pavo ayrı mali Z basmaz, gün sonu fişi istenir */
 export const OKC_SOFTWARE_Z_PAVO_TEXT = "Bu AsilPOS'un kendi raporu (mali Z değil); rakamları panele kendiliğinden gelir. Pavo'nun gün sonu fişinin (detaylı Z) fotoğrafını çekin.";
 
@@ -64,12 +67,12 @@ export const OKC_BATCH_SLIP_ASILPOS_TEXT = "Banka gün sonu okundu; yazarkasa ra
 
 /** Günün yazarkasa cihazı (AsilPOS'un `okc`'si): sağlayıcı ve ayrı mali Z basıyor mu */
 export interface AsilposOkcDevice {
-  provider: "pavo" | "tokenx";
+  provider: OkcProvider;
   zReport: boolean;
 }
 
-/** Cihaz ayrı mali Z basıyor mu (TokenX); bilinmiyorsa basar sayılır (eski metin, yazarkasanın Z'si istenir) */
-const separateZ = (device: AsilposOkcDevice | null | undefined) => !device || (device.provider === "tokenx" && device.zReport);
+/** Cihaz ayrı mali Z basıyor mu (TokenX, Tuzla'nın Beko'su; Pavo basmaz); bilinmiyorsa basar sayılır (eski metin, yazarkasanın Z'si istenir) */
+const separateZ = (device: AsilposOkcDevice | null | undefined) => !device || (device.zReport && device.provider !== "pavo");
 
 /**
  * Yazarkasa okumasını AsilPOS gününe uyarlar: ModPOS bölümüne okutma önerisi kalkar; ayrı mali Z basmayan cihazda (Pavo)
@@ -77,7 +80,7 @@ const separateZ = (device: AsilposOkcDevice | null | undefined) => !device || (d
  */
 export function okcReadingOnAsilposDay(r: CashReading, device?: AsilposOkcDevice | null): CashReading {
   if (r.kind !== "kasa-okc") return r;
-  if (!r.ok) return r.switchTo === "kasa-z" ? { ...r, error: separateZ(device) ? OKC_SOFTWARE_Z_ASILPOS_TEXT : OKC_SOFTWARE_Z_PAVO_TEXT, switchTo: null } : r;
+  if (!r.ok) return r.switchTo === "kasa-z" ? { ...r, error: device?.provider === "tokenkablo" ? OKC_SOFTWARE_Z_BEKO_TEXT : separateZ(device) ? OKC_SOFTWARE_Z_ASILPOS_TEXT : OKC_SOFTWARE_Z_PAVO_TEXT, switchTo: null } : r;
   if (separateZ(device) || !r.checks.some((c) => c.text === OKC_BATCH_SLIP_TEXT)) return r;
   return { ...r, checks: r.checks.map((c) => (c.text === OKC_BATCH_SLIP_TEXT ? { ...c, text: OKC_BATCH_SLIP_ASILPOS_TEXT } : c)) };
 }

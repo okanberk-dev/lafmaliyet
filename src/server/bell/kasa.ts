@@ -42,7 +42,7 @@ import { closedInfoRows, closedYesterday, pendingClosedRows } from "@/server/clo
 import { cashOutBellRow } from "@/server/data/cash-out-requests";
 import { cashOutsBetween } from "@/server/data/cash-outs";
 import { asilposNoCountDays, loadKasaAsilposDays } from "@/server/data/asilpos-day";
-import { asilposPhotoMarks } from "@/server/asilpos/foto";
+import { asilposBekoPhotoTexts, asilposIsBeko, asilposPhotoMarks } from "@/server/asilpos/foto";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
@@ -176,8 +176,10 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
  * Akşam hatırlatmasının gövdesi: günün kasası AsilPOS'taysa "Günü kapat" ve banka POS'unun fişi (şubenin cihazı, şube
  * ayarı kasa.cihaz; belirtilmediyse Pavo), değilse ModPOS'un Z'si
  */
-const eveningText = (asilpos: boolean, device: TillDevice | null = null) =>
-  asilpos
+const eveningText = (asilpos: boolean, device: TillDevice | null = null, beko = false) =>
+  asilpos && beko
+    ? "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"
+    : asilpos
     ? `Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra ${tillDeviceGenitive(device)} gün sonu fişinin fotoğrafını ekleyin`
     : "Kapanışta ModPOS'un Z raporunu ve kasayı girin";
 
@@ -205,6 +207,9 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
     recent.length ? asilposPhotoMarks(getDb(), recent.map((r) => r.id)).catch(() => null) : null,
     asilposNoCountDays([yesterday, day], till).catch(() => new Set<string>()),
   ]);
+  // Tuzla'nın Beko'sunda bekleyen fotoğraf Pavo'nun fişi değil, Beko'dan alınan Z raporu (yalnız bekleyen gün varsa sorulur)
+  const pendingIds = recent.filter((r) => marks?.get(r.id) === "pending").map((r) => r.id);
+  const bekoTexts = pendingIds.length ? await asilposBekoPhotoTexts(getDb(), pendingIds).catch(() => new Map<number, string>()) : new Map<number, string>();
   const out: PanelNotification[] = [];
   for (const r of recent) {
     if (marks?.get(r.id) !== "pending") continue;
@@ -212,7 +217,7 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
       id: `${ZIL_ONEKI}-foto-${r.date}`,
       kind: "warning",
       title: "Gün sonu fotoğrafı bekliyor",
-      body: ASILPOS_PHOTO_TEXT.slip,
+      body: bekoTexts.get(r.id) ?? ASILPOS_PHOTO_TEXT.slip,
       timeLabel: label(r.date),
       unread: true,
       href: `/panel/kasa?gun=${r.date}`,
@@ -234,11 +239,13 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
   // Günün kasası (denetim E-39): geçiş gününden itibaren AsilPOS'ta "Günü kapat"; okunamazsa bugünkü gibi ModPOS. Geçiş
   // günü şubenin kendi kasasınındır (çok şube): ModPOS'ta kalan şubenin personeli ModPOS'u okur
   const asilpos = kasaName(day, await loadBranchSwitchDay(till).catch(() => null)) === "AsilPOS";
+  // Cihaz önce kasanın son okc'sinden (Beko: tokenkablo), şube ayarı yalnız onun yedeği
+  const beko = asilpos && (await asilposIsBeko(getDb(), till).catch(() => false));
   out.push({
     id: `kasa-bekliyor-${day}`,
     kind: "warning",
     title: "Bugünün kasa raporu bekliyor",
-    body: eveningText(asilpos, evening.deviceOf(till)),
+    body: eveningText(asilpos, evening.deviceOf(till), beko),
     timeLabel: "Bugün",
     unread: true,
     href: "/panel/kasa",
@@ -506,16 +513,20 @@ async function staffTillsWaiting(day: string, now: Date, evening: Awaited<Return
   if (scope !== ALL_BRANCHES || tills.length < 2) return null;
   // Seçim "Tümü": okuma süzülmez, her kasanın raporu gelir
   const [reports, switchDays] = await Promise.all([cashReportsBetween(day, day), loadSwitchDays().catch(() => ({}))]);
-  return tills
+  const waiting = tills
     // Kasanın kendi saatinden sonra (şube ayarı isletme.takvim)
-    .filter((b) => isCashEvening(now, evening.hourOf(b.id)) && !reports.some((r) => r.branchId === b.id && r.date === day))
+    .filter((b) => isCashEvening(now, evening.hourOf(b.id)) && !reports.some((r) => r.branchId === b.id && r.date === day));
+  const bekos = new Set(
+    (await Promise.all(waiting.map(async (b) => ((await asilposIsBeko(getDb(), b.id).catch(() => false)) ? b.id : null)))).filter((id): id is string => id !== null),
+  );
+  return waiting
     .map((b) => {
       const asilpos = kasaName(day, switchDayFor(switchDays, b.id)) === "AsilPOS";
       return {
         id: `kasa-bekliyor-${day}-${b.id}`,
         kind: "warning" as const,
         title: `${b.name}: Bugünün kasa raporu bekliyor`,
-        body: eveningText(asilpos, evening.deviceOf(b.id)),
+        body: eveningText(asilpos, evening.deviceOf(b.id), asilpos && bekos.has(b.id)),
         timeLabel: "Bugün",
         unread: true,
         href: `/panel/kasa?sube=${encodeURIComponent(b.id)}`,

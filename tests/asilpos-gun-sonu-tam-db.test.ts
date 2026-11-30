@@ -200,6 +200,46 @@ describe("Gün sonu tam: veritabanında", { skip: !SERVER_URL && "ASILPOS_TEST_D
     assert.deepEqual([st.auto, st.need.count, st.attached, st.done, st.line, st.check], [true, 1, 0, false, "Pavo'dan gün sonu fişini (detaylı Z) alın ve fotoğrafını ekleyin", null]);
   });
 
+  test("Tuzla'nın Beko'su (tokenkablo, TK1): okc yazılır, zReport sürüm geçmişine de girer; fotoğraf isteği ve not Beko'nun adıyla", async () => {
+    const BEKO = { ...OKC, provider: "tokenkablo", zReport: true };
+    // Tuzla'da Pavo yok: bankPos hiç gelmez
+    assert.ok((await push({ bankPos: undefined, okc: BEKO })).ok);
+    const [stored] = await db.select({ okc: s.posDayReports.okc }).from(s.posDayReports).where(and(eq(s.posDayReports.date, DAY), eq(s.posDayReports.branchId, ASILPOS_SUBE)));
+    assert.deepEqual([stored.okc?.provider, stored.okc?.zReport, stored.okc?.total], ["tokenkablo", true, 5_215], "yazarkasa alanı düşmedi");
+    const [rev] = await db.select({ body: s.posDayRevisions.body }).from(s.posDayRevisions).where(and(eq(s.posDayRevisions.date, DAY), eq(s.posDayRevisions.branchId, ASILPOS_SUBE)));
+    assert.deepEqual([rev.body.okc?.provider, rev.body.okc?.zReport], ["tokenkablo", true], "sürüm geçmişi okc'yi saklıyor");
+    assert.deepEqual(await foto.asilposOkcDeviceOf(db, ASILPOS_SUBE), { provider: "tokenkablo", zReport: true });
+
+    assert.equal(await gun.writeAutoReport(db, DAY, "marina", NOW), "written");
+    const rep = (await report())!;
+    assert.equal(rep.okcTotal, 5_215, "yazarkasa rakamları rapora girdi (okc düşseydi boş kalırdı)");
+    assert.doesNotMatch(rep.note ?? "", /cihaz belgesi yok/, "okc eksiği notta yok");
+    assert.match(rep.note ?? "", /Banka POS: Beko yazarkasada AsilPOS'a banka gün sonu gelmez/);
+    assert.doesNotMatch(rep.note ?? "", /Pavo/, "Beko notu Pavo'yu anmaz");
+    const missing = (await state())?.missing ?? [];
+    assert.ok(missing.includes("photo") && !missing.includes("okc"), `eksikler: ${missing.join(",")}`);
+
+    // Personelin tek işi Beko'dan alınan Z raporunun fotoğrafı (Pavo fişi değil); Z istenmeye devam eder
+    const st = (await foto.asilposPhotoState(db, DAY, ASILPOS_SUBE, "staff"))!;
+    assert.deepEqual([st.auto, st.need, st.done, st.line], [true, { slip: false, z: true, count: 1, beko: true }, false, "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"]);
+    assert.deepEqual([...(await foto.asilposBekoPhotoTexts(db, [rep.id]))], [[rep.id, "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"]]);
+    // Gün sonundan önceki metinler (Bugün, Kasa sayfası, zil) şubenin son okc'sinden: Beko'lu şube Beko metnini görür
+    assert.equal(await foto.asilposIsBeko(db, ASILPOS_SUBE), true);
+  });
+
+  test("Pavo günü Beko metinlerini görmez (asilposBekoPhotoTexts boş), bilinmeyen sağlayıcı diger olarak ham adıyla saklanır", async () => {
+    assert.ok((await push()).ok);
+    assert.equal(await gun.writeAutoReport(db, DAY, "marina", NOW), "written");
+    assert.equal((await foto.asilposBekoPhotoTexts(db, [(await report())!.id])).size, 0);
+    assert.equal(await foto.asilposIsBeko(db, ASILPOS_SUBE), false, "Pavo'lu şube Beko sayılmaz");
+    const [{ okc }] = await db.select({ okc: s.posDayReports.okc }).from(s.posDayReports).where(and(eq(s.posDayReports.date, DAY), eq(s.posDayReports.branchId, ASILPOS_SUBE)));
+    assert.equal(okc?.provider, "pavo");
+    assert.ok((await push({ okc: { ...OKC, provider: "yenicihaz", zReport: true } })).ok);
+    const [again] = await db.select({ okc: s.posDayReports.okc }).from(s.posDayReports).where(and(eq(s.posDayReports.date, DAY), eq(s.posDayReports.branchId, ASILPOS_SUBE)));
+    assert.deepEqual([again.okc?.provider, again.okc?.providerRaw, again.okc?.zReport], ["diger", "yenicihaz", true]);
+    assert.deepEqual(await foto.asilposOkcDeviceOf(db, ASILPOS_SUBE), { provider: "diger", zReport: true });
+  });
+
   test("Personel yalnız fotoğraf ekler: kayıt, sürüm, sayan ve onay yok; okunuş AsilPOS'la karşılaştırılır (fark yöneticinin)", async () => {
     assert.ok((await push()).ok);
     await gun.writeAutoReport(db, DAY, "marina", NOW);

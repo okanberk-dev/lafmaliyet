@@ -6,7 +6,7 @@ import { addDays, longDateTR } from "@/lib/reminders";
 
 import { pavoSectionHtml, pavoSectionText, pavoState } from "./bank-pos";
 import { BILDIRIM_ONEKI, ESKI_KASA_KAYNAGI, OTOMATIK_YAZAR } from "./eski-adlar";
-import type { BankPos, PosDayZ, PosIkram, PosOffDevice, PosOkc, PosPayment } from "./day";
+import { isBekoOkc, type BankPos, type OkcProvider, type PosDayZ, type PosIkram, type PosOffDevice, type PosOkc, type PosPayment } from "./day";
 import { asilposPhotoDone, asilposPhotoNeed, photoCheckText, photoSourceText, photoUnsureText, type AsilposPhotoCheck, type AsilposPhotoNeed, type AsilposPhotoReport } from "./foto";
 import type { AsilposDayDetail } from "./gun-ayrinti";
 
@@ -96,6 +96,15 @@ export const MISSING_LABEL: Record<string, string> = {
   photo: "gün sonu fotoğrafı (personel ekler)",
 };
 
+/**
+ * Eksiğin kısa adı, cihaza göre: Tuzla'nın Beko'sunda (tokenkablo) AsilPOS'a Pavo gün sonu gelmez, banka POS satırı
+ * "Pavo gün sonu" demez. Başka cihazda MISSING_LABEL
+ */
+export function missingLabelOf(key: string, okc?: Pick<PosOkc, "provider"> | null): string {
+  if (key === "bankPos" && isBekoOkc(okc)) return "Banka POS (Beko: AsilPOS'a gelmez)";
+  return MISSING_LABEL[key] ?? key;
+}
+
 /** Cihaz boşluklarının tam metinleri (raporun notu ve e-posta söyler; personel bunları değil fotoğrafı görür) */
 export const GAP_TEXT = {
   bankMissing: "Banka POS: AsilPOS'tan Pavo gün sonu gelmedi",
@@ -104,6 +113,9 @@ export const GAP_TEXT = {
   bankNotClosed: "Banka POS: Pavo'nun kapanış gün sonu gelmedi (yalnız gün içinde alınan var); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al",
   okcMissing: "Yazarkasa: AsilPOS'ta cihaz belgesi yok",
   okcZNo: "Yazarkasa: Z no AsilPOS'ta yok",
+  /** Tuzla'nın Beko'su (tokenkablo): Z ve banka gün sonu komutu yok, rakamlar AsilPOS'ta; Z raporu fotoğrafla gelir */
+  bankMissingBeko: "Banka POS: Beko yazarkasada AsilPOS'a banka gün sonu gelmez; Beko yazarkasadan alınan Z raporunun fotoğrafına bakılır",
+  okcZNoBeko: "Yazarkasa: Z no AsilPOS'ta yok; Beko yazarkasadan alınan Z raporunun fotoğrafından okunur",
 } as const;
 
 /** "Banka POS: Pavo gün sonu alınamadı (hata 5085: Günsonu alınamadı (kod 5085)); AsilPOS'ta Yönetim › …" */
@@ -137,10 +149,11 @@ export function deviceCompareReport(d: { bankPos: BankPos | null; okc: PosOkc | 
  * Σ batches.total). Son sonuç başarılı değilse (alınamadı ya da belirsiz) alan boş kalır: kapanıştan sonraki kart
  * henüz hiçbir batch'te değil, öncekilerin toplamı günün bankası değildir. Aynı nedenle başarılı sonuç yalnız gün içinde
  * alınmışsa (hiçbir batch `dayClosed` değil: kapanışta gün ortasındaki elle gün sonu son sonuçtur) alan boş kalır. Batch
- * listesi olmayan eski gövdede son sonucun Pavo kartı. Değer yoksa `gap` tam olarak nedenini söyler
+ * listesi olmayan eski gövdede son sonucun Pavo kartı. Değer yoksa `gap` tam olarak nedenini söyler. `provider`: günün
+ * yazarkasası (Beko'da Pavo gün sonu hiç gelmez, gap "Pavo" demez)
  */
-export function bankPosAuto(b: BankPos | null | undefined): { value: number | null; gap: string | null } {
-  if (!b) return { value: null, gap: GAP_TEXT.bankMissing };
+export function bankPosAuto(b: BankPos | null | undefined, provider?: OkcProvider | null): { value: number | null; gap: string | null } {
+  if (!b) return { value: null, gap: provider === "tokenkablo" ? GAP_TEXT.bankMissingBeko : GAP_TEXT.bankMissing };
   if (b.status === "failed") return { value: null, gap: bankFailedText(b) };
   if (b.status !== "ok") return { value: null, gap: GAP_TEXT.bankUnknown };
   if (b.batches && b.batches.length) {
@@ -173,10 +186,10 @@ export function okcAuto(okc: PosOkc | null | undefined): Pick<AutoValues, "okcRe
  */
 export function autoGaps(z: Pick<PosDayZ, "countedCash" | "okcZNo">, device: AutoDevice = {}): { key: string; text: string }[] {
   const out: { key: string; text: string }[] = [];
-  const bank = bankPosAuto(device.bankPos);
+  const bank = bankPosAuto(device.bankPos, device.okc?.provider);
   if (bank.gap) out.push({ key: "bankPos", text: bank.gap });
   if (!device.okc) out.push({ key: "okc", text: GAP_TEXT.okcMissing });
-  else if (device.okc.zReport && !z.okcZNo) out.push({ key: "okcZNo", text: GAP_TEXT.okcZNo });
+  else if (device.okc.zReport && !z.okcZNo) out.push({ key: "okcZNo", text: isBekoOkc(device.okc) ? GAP_TEXT.okcZNoBeko : GAP_TEXT.okcZNo });
   if (z.countedCash === null) out.push({ key: "countedCash", text: MISSING_LABEL.countedCash });
   return out;
 }
@@ -696,7 +709,7 @@ ${button(m.link, "Panelde aç")}`,
 /** "Banka POS: 995 ₺ (000278 240 ₺ + 000279 755 ₺)", ya da "boş · <tam neden>"; yazarkasanın kaynağı; fotoğraf */
 function deviceRows(m: DayEndMail): [string, string][] {
   const rows: [string, string][] = [];
-  const bank = bankPosAuto(m.bankPos);
+  const bank = bankPosAuto(m.bankPos, m.okc?.provider);
   if (bank.value === null) rows.push(["Banka POS", `boş · ${bank.gap}`]);
   else {
     const batches = m.bankPos?.batches?.length ? m.bankPos.batches : null;
@@ -741,7 +754,7 @@ export function dayEndNotes(m: DayEndMail): string[] {
   if (m.recount) out.push("Önceki e-postada sayım yoktu; AsilPOS günü sayımla yeniden gönderdi.");
   else if (m.corrected) out.push(`Düzeltildi: ${why ? `${why}; ` : "AsilPOS bu günü yeniden gönderdi; "}bu e-postadaki rakamlar öncekinin yerine geçer.`);
   out.push(REPORT_TEXT[m.report]);
-  const missing = m.report === "human" ? [] : m.missing.map((f) => MISSING_LABEL[f] ?? f);
+  const missing = m.report === "human" ? [] : m.missing.map((f) => missingLabelOf(f, m.okc));
   if (missing.length) out.push(`Eksik: ${missing.join(", ")}.`);
   return out;
 }

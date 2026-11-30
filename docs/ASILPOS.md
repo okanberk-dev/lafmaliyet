@@ -1010,6 +1010,20 @@ atsın"; `src/server/asilpos/foto.ts`, kurallar `src/lib/asilpos/foto.ts`):
   Pavo için hâlâ false gönderir: panel buna bakmaz. Personelden **tek fotoğraf** istenir: "Pavo'dan gün sonu fişini
   (detaylı Z) alın ve fotoğrafını ekleyin" (birden çok fotoğraf da alınır, iki ayrı fotoğraf istenmez). Yalnız ayrı mali Z
   basan cihazda (TokenX, `zReport`) yazarkasa Z'si ayrıca istenir.
+- **Tuzla'nın Beko'su (`okc.provider: "tokenkablo"`, TK1)**: Beko Token altyapılı ve kablolu; Z ve gün sonu komutunu
+  desteklemez, personel Z'yi cihazdan elle alır. AsilPOS `zReport: true` gönderir; Pavo olmadığı için `bankPos` hiç gelmez.
+  Personelden **tek fotoğraf** istenir ve metin Pavo'yu anmaz: "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"
+  (Kasa sayfasının alt başlığı, kart satırı, Bugün satırı ve zil aynı metni söyler; rapora bağlı fotoğrafın adı "Beko
+  yazarkasa Z raporu"; fotoğraf yazılım Z'si gibi okunursa uyarı da Beko'yu söyler). Gün sonu notunda Banka POS eksiği
+  "Banka POS: Beko yazarkasada AsilPOS'a banka gün sonu gelmez; Beko yazarkasadan alınan Z raporunun fotoğrafına bakılır",
+  Z no eksiği "Z no AsilPOS'ta yok; … fotoğrafından okunur" der (Z no fotoğraftan yazılır: `applyPhotoZNo`). Pavo ve
+  TokenX metinleri değişmedi. Metni cihaza göre seçen kural `asilposPhotoNeed`'in `beko` işaretidir (yalnız Beko'da var).
+  Beko'da mali Z'yi AsilPOS'tan otomatik almak bugün mümkün değil (Token bunu desteklemiyor); kalıcı çözüm bu uyarı ve
+  fotoğraftır. Gün sonundan önce (bugünün `okc`'si henüz gelmedi) personelin gördüğü cümle şubenin son gönderdiği `okc`'den
+  (`asilposIsBeko`) seçilir: Tuzla'da "… sonra Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz" (Bugün'ün akşam
+  satırı, Kasa sayfasının bilgi kutusu, akşam zili); öbür şubede Pavo cümlesi aynen. Personelin raporundaki kısa satır Beko'da
+  "Banka POS henüz gelmedi" demez (banka gün sonu hiç gelmez); yönetici asistanı Beko gününde eksiği "Banka POS (Beko:
+  AsilPOS'a gelmez)" diye adlandırır.
 - Otomatik raporlu AsilPOS gününde personelin Kasa sayfası raporu salt okunur gösterir (Düzenle, Silinmesini iste ve
   Düzeltme öner yok; altında "Rakamlar AsilPOS'tan geldi; kasayı yönetici kontrol eder.", farkı ima eden "AsilPOS'ta
   düzeltin" değil; sayım personele kör, aşağıda "Kör kasa"; WhatsApp ile gönder ve Metni kopyala sayımsız metinle) ve tek bir
@@ -1239,7 +1253,7 @@ yollamaz.
 |------|----|-------------------|
 | `bankPos.batches[]` | `{ batchNo, at, total, trigger: "otomatik"\|"elle", dayClosed }`: günün başarılı Pavo gün sonları, eskiden yeniye (en çok 20) | Banka POS = Σ total; Pavo kartı her batch'i listeler |
 | `bankPos.dayCard` | AsilPOS'un bütün gün kıyas tabanı (Z kartı + kart bahşişi + kart tahsilatı − yazarkasadan geçmeyen − cihazda iptal) | Pavo kartı: Pavo'nun günü (Σ batch) ↔ bu; son batch satırı ayrıntı |
-| `okc` | `{ provider, zReport, docs, cash, card, mealCard, other, total, voided{count, cash, card}, vat[]\|null }` | Raporun yazarkasa alanları; cihazda iptal karşılaştırmalardan düşer |
+| `okc` | `{ provider, zReport, docs, cash, card, mealCard, other, total, voided{count, cash, card}, vat[]\|null }`. `provider`: `pavo` (Marina), `tokenx`, `tokenkablo` (Tuzla'nın kablolu Beko'su; bu düzeltmeye dek panel bunu tanımıyordu, `okc` düşüyordu), başka ad gelirse `diger` (ham ad `providerRaw`'da, sürüm geçmişinde kalır) | Raporun yazarkasa alanları; cihazda iptal karşılaştırmalardan düşer |
 | `offDevice.cardTips` | Yazarkasadan geçmeyen kart ödemelerinin bahşişi | Kart karşılaştırmasında kartla bahşişten düşer (yanlış bahşiş farkı yok) |
 | `z.cashTips` | Nakit bahşiş (`z.cashIn`'in içinde) | Gün görünümü: kasaya giren nakdin parçası |
 | `collections[]` | Siparişsiz tahsilat (cari), ödeme türü başına `{ name, zField, channel, kind, count, amount }` | Gün görünümü: nakit / kartla tahsilat |
@@ -2266,6 +2280,9 @@ raporu, maliyet ucunda `id`).
 | `400 invalid` + `field` | Gövde sözleşmeye uymuyor; `field` ilk sorunlu alanın yolu (`date`: ileri ya da bozuk gün, `lines.5.posName`: aynı ad iki kez). AsilPOS kendisi yeniden denemez: düzeltilince AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder. Kart o günün reddini alanıyla, gün yeniden gelene kadar gösterir |
 | `409 z_conflict` + `date`, `zNo` | O güne panelde başka bir Z no ile (`zNo`) yazılmış gün sonu var; hiçbir şey yazılmadı, yeniden deneme de 409 alır. Bir tarihte bir Z olur: paneldeki doğruysa AsilPOS'taki fazla günü düzeltin; AsilPOS'taki doğruysa yönetici Ayarlar › AsilPOS (kasa)'da **Bu günün AsilPOS kaydını sil**'e basar (parolayla; o günün özeti ve satırları tek işlemde silinir), **sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basılır** (AsilPOS reddedilen günü kendisi yeniden denemez). Kart reddi gününe göre iki Z'siyle, silindikten sonra "AsilPOS'tan Gönder bekleniyor" diye gösterir |
 | `500 server_error` | Panel yazamadı (veritabanı); AsilPOS yeniden dener. Sürüyorsa Vercel günlüğünde `[asilpos]` |
+| Günlükte `[asilpos] okunamayan alanlar yazılmadı: <gün> okc (provider: invalid_type)` | Gün yazıldı ama `okc` alanı sözleşmeye uymadığı için yazılmadı (satır alan adını ve zod hata yolu ile kodunu söyler, DEĞER yazmaz). `okc` yoksa raporda yazarkasa rakamları ve Z no eksik görünür; AsilPOS düzeltilince günü yeniden gönderin |
+| Günlükte `[asilpos] okc.provider tanınmıyor, diger sayıldı` | AsilPOS panelin tanımadığı bir yazarkasa adı gönderdi: gün ve `okc` yazıldı, sağlayıcı `diger`, ham ad `providerRaw`'da. Ayrı mali Z basan cihazsa (`zReport: true`) Z fotoğrafı istenir; ada özel metin için sağlayıcı `OKC_PROVIDERS`'a eklenir |
+| Tuzla'nın geçmiş günlerinde yazarkasa alanı ve "Yazarkasa: AsilPOS'ta cihaz belgesi yok" notu | TK1 düzeltmesinden önce gelen Tuzla günlerinde `provider: "tokenkablo"` panelce tanınmıyor, `okc` yazılmadı ve sürüm geçmişine de girmedi. Panel bunu kendiliğinden geri getiremez: o günler için **kasadan yeniden gönderim gerekir** (AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder). Bundan sonraki günler kendiliğinden tam gelir |
 | Kasa raporunda bant yok | Geçiş günü seçilmedi ya da gün ondan önce (bilerek: deneme günü Kasa'ya girmez); o günün gönderimi gelmedi (AsilPOS'un giden kutusu; kart gelmeyen günleri listeler) ya da gün başka (05:00 kuralı) |
 | Satışlar'da AsilPOS satırı yok | Geçiş günü seçilmedi ya da ay ondan önce (deneme satırları yalnız Ayarlar kartında); geçiş ayında liste ayın sonuna kadarsa AsilPOS o ay sayılmaz (Satışlar'ın uyarısı: yalnız geçiş gününden önceki günlerin listesini yükleyin) |
 | Satışlar "ModPOS listesi sayılmıyor" | Ayın tamamı geçiş gününden sonra: o aya eskiden yüklenmiş liste hesaba girmez; "Ayı temizle" ile silinir |
