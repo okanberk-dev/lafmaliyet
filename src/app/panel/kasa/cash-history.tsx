@@ -1,10 +1,10 @@
 "use client";
 
 import { Camera, CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Pencil, RotateCw, Trash2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { MonthPicker } from "@/components/panel/month-picker";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
@@ -33,7 +33,7 @@ import { cardDiffLabel, reportFlags } from "@/lib/cash-attention";
 import type { SheetCashOutRow } from "@/lib/cash-outs";
 import { okcHasFigures } from "@/lib/okc-z";
 import { IMPORTED_LABEL, type CashMonthTotals, type ImportedDayView } from "@/lib/kasa-gunden-gune";
-import { longDateTR, monthTitleTR } from "@/lib/reminders";
+import { longDateTR } from "@/lib/reminders";
 import { deleteCashReport, resendCashReportEmail } from "@/server/actions/cash-report";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
 import type { CashPhotoDTO } from "@/server/data/cash-photos";
@@ -96,7 +96,10 @@ export function CashHistory({
   imported = {},
   importedLine = null,
 }: {
-  /** Açık ay (YYYY-MM) ve ay seçicinin ayları (en yeni önce; şubenin en eski verisinden bu aya): seçici `?ay=` ile gider */
+  /**
+   * Açık ay (YYYY-MM) ve ay seçicinin ayları (en yeni önce; şubenin en eski verisinden bu aya): seçici `?ay=` ile gider.
+   * Birden azsa (ya da şubenin en eski günü okunamadıysa boş) seçici yok, önceki / sonraki ay okları prevHref / nextHref
+   */
   month?: string | null;
   months?: readonly string[];
   /**
@@ -149,7 +152,6 @@ export function CashHistory({
   const [open, setOpen] = useState<CashReportDTO | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useActionTransition();
-  const router = useRouter();
   const net = Math.round((totals.over - totals.short) * 100) / 100;
   const checks = Object.values(carry);
   /** İş günü kapandıktan sonra kasa alanı değiştirilerek düzeltilen rapor */
@@ -206,34 +208,25 @@ export function CashHistory({
         title={branch ? `Günden güne · ${branch.name}` : "Günden güne"}
         description="Her akşam personelin girdiği kasa raporu; dokununca ayrıntısı"
         actions={
+          month && months.length > 1 ? (
+            // Panelin ortak ay seçicisi (docs/TASARIM.md: telefonda 16px yazı, dokunmatikte 44px; öbür parametreler
+            // korunur). Liste eskiden yeniye; oklar listenin başında ve sonunda durur
+            <MonthPicker months={[...months].reverse()} value={month} />
+          ) : (
           <div className="flex items-center gap-1">
             {prevHref ? (
               <ButtonLink href={prevHref} variant="ghost" size="icon-sm" aria-label="Önceki ay" scroll={false}>
                 <ChevronLeft size={16} />
               </ButtonLink>
             ) : null}
-            {month && months.length > 1 ? (
-              <select
-                value={month}
-                onChange={(e) => router.push(`/panel/kasa?ay=${e.target.value}`, { scroll: false })}
-                aria-label="Ay seçin"
-                className="h-8 min-w-[7.5rem] cursor-pointer rounded-lg border-0 bg-surface px-2 text-center text-sm font-medium text-ink ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-ink/25 focus:outline-none"
-              >
-                {months.map((m) => (
-                  <option key={m} value={m}>
-                    {monthTitleTR(m)}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="min-w-[7.5rem] text-center text-sm font-medium text-ink">{monthLabel}</span>
-            )}
+            <span className="min-w-[7.5rem] text-center text-sm font-medium text-ink">{monthLabel}</span>
             {nextHref ? (
               <ButtonLink href={nextHref} variant="ghost" size="icon-sm" aria-label="Sonraki ay" scroll={false}>
                 <ChevronRight size={16} />
               </ButtonLink>
             ) : null}
           </div>
+          )
         }
       />
       {/* Kart geniş ekranda sayfanın üçte ikisi: dört kutu orada sığmaz, rakamlar satır kırar (2xl'de dört sütun) */}

@@ -513,7 +513,10 @@ girdikten sonra).
   yalnız raporlardan, `tillRows` içe aktarılanı okumaz; testle). Belge [KASA-RAPORU.md › Yönetici](../KASA-RAPORU.md#yönetici).
   Göç yok. **Kararlar:** geçiş günü olmayan şubede (ModPOS'ta kalan) her gün ModPOS günü sayılır (uç o şubeye gün
   vermese de Kasa'da görünür); bekleyen geç rapor olan günde o satır önce gelir; ödenmez ile ikram tek tutar
-  ("ödenmez / ikram"). **Kalan:** yok (MP3: Uzaktan'da ay ay ürünler ayrı iş).
+  ("ödenmez / ikram"). İnceleme düzeltmeleri: ay seçici panelin ortak `MonthPicker`'ı (telefon kuralları); KDV dökümü
+  yoksa ya da ciroyu tutmuyorsa satır %10 varsayımını söyler (`kdvVarsayim`); en eski gün okunamazsa önceki ay oku
+  sınırsız (`kasaPrevMonth`); başlığın sayısı bekleyen geç raporlu günü saymaz (`shownImportedDays`). **Kalan:** yok
+  (MP3: Uzaktan'da ay ay ürünler ayrı iş).
 
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 

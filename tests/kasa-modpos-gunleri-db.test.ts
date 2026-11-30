@@ -152,7 +152,11 @@ describe("Kasa raporu › Günden güne: içe aktarılan ModPOS günleri, verita
     assert.ok(days.every((d) => d.kaynak === "ice_aktarim"));
     // Ucun içe aktarılan günleriyle birebir (tek kaynak)
     const endpoint = (await modpos.loadModposDays(db, ASILPOS_SUBE)).days.filter((d) => d.kaynak === "ice_aktarim");
-    assert.deepEqual(days, endpoint);
+    // Kasa'nın satırına yalnız kdvVarsayim eklenir (testin içe aktarılan günlerinde döküm yok: %10 varsayımı söylenir)
+    assert.deepEqual(
+      days,
+      endpoint.map((d) => ({ ...d, kdvVarsayim: "yok" })),
+    );
     // Ayrıntı: ödeme türleri, indirim, ödenmez, fiş, Z no, KDV
     const d16 = days[0];
     assert.deepEqual(

@@ -8,9 +8,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { importedOnly, kasaImportWindow, modposDay, modposDays, modposFoyInput, type ModposDay, type ModposDayInput, type ModposSheetInput } from "../src/lib/asilpos/modpos-gunler";
+import { importedOnly, kasaImportedDays, kasaImportWindow, modposDay, modposDays, modposFoyInput, modposKdvVarsayim, type ModposDay, type ModposDayInput, type ModposSheetInput } from "../src/lib/asilpos/modpos-gunler";
 import { money } from "../src/lib/format";
-import { IMPORTED_LABEL, importedDayView, importedMonthLine, kasaMonthOptions, monthDays, monthTotals } from "../src/lib/kasa-gunden-gune";
+import { IMPORTED_LABEL, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "../src/lib/kasa-gunden-gune";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -126,15 +126,15 @@ test("ay rakamı ve öbür ekranlar içe aktarılan günü okumaz: yalnız ModPO
 test("tek kaynak: Kasa'nın yükleyicisi ucun girdilerini ve önceliğini kullanır; şube verilen kasanın", () => {
   const serve = read("src/server/asilpos/modpos-gunler.ts");
   const kasa = serve.slice(serve.indexOf("export async function loadKasaImportedDays"), serve.indexOf("export async function loadKasaFirstDay"));
-  assert.match(kasa, /importedOnly\(modposDays\(await loadModposDayInputs\(db, sube, window\), window\)\)/);
+  assert.match(kasa, /kasaImportedDays\(await loadModposDayInputs\(db, sube, window\), window\)/);
   assert.match(serve.slice(serve.indexOf("export async function loadModposDays")), /loadModposDayInputs\(db, sube, window\)/);
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /loadKasaImportedDays\(getDb\(\), view\.till, `\$\{month\}-01`, monthEnd\)\.catch\(\(\) => \[\]\)/);
-  assert.match(page, /loadKasaFirstDay\(getDb\(\), view\.till\)\.catch\(\(\) => null\)/);
+  assert.match(page, /loadKasaFirstDay\(getDb\(\), view\.till\)\.catch\(\(\) => undefined\)/);
   // Yalnız yöneticinin görünümünde (personelin dalı bunları hiç okumaz)
   assert.ok(page.indexOf("loadKasaImportedDays(") > page.indexOf("if (!admin) {"), "personel dalından sonra");
-  // Aynı gün iki kez çizilmez: yalnız raporsuz günler
-  assert.match(page, /const listed = new Set\(days\.flatMap\(\(d\) => \(d\.report \? \[\] : \[d\.date\]\)\)\);/);
+  // Aynı gün iki kez çizilmez: yalnız raporu ve onay bekleyen geç raporu olmayan günler
+  assert.match(page, /const importedDays = shownImportedDays\(days, latePending, monthImported\);/);
 });
 
 test("salt okunur satır: düzenleme, Gir ve tıklama yok; bekleyen geç rapor satırı önce gelir", () => {
@@ -153,11 +153,84 @@ test("ay seçici: şubenin en eski verisinden bu aya; veri yoksa bu ay; eski ba�
   assert.deepEqual(kasaMonthOptions("2026-11-03", "2026-11", "2026-11-30"), ["2026-11"]);
   assert.deepEqual(kasaMonthOptions("2026-10-20", "2026-08", "2026-11-30"), ["2026-11", "2026-10", "2026-09", "2026-08"]);
   assert.deepEqual(kasaMonthOptions("2025-12-31", "2026-02", "2026-02-10"), ["2026-02", "2026-01", "2025-12"], "yıl geçişi");
+  // Önceki ay oku listenin başında durur; şubenin en eski günü okunamadıysa sınırsız (önceki aylara yine gidilir)
+  const months = kasaMonthOptions("2026-07-09", "2026-11", "2026-11-30");
+  assert.equal(kasaPrevMonth(months, "2026-11", false), "2026-10");
+  assert.equal(kasaPrevMonth(months, "2026-07", false), null);
+  assert.equal(kasaPrevMonth([], "2026-11", true), "2026-10", "okunamadı: ok kaybolmaz");
+  assert.equal(kasaPrevMonth([], "2026-07", true), "2026-06");
+  const page = read("src/app/panel/kasa/page.tsx");
+  assert.match(page, /const firstDayUnknown = firstDay === undefined;/);
+  assert.match(page, /const months = firstDayUnknown \? \[\] : kasaMonthOptions\(firstDay, month, today\);/);
+  assert.match(page, /const prevMonth = kasaPrevMonth\(months, month, firstDayUnknown\);/);
+  assert.match(page, /prevHref=\{prevMonth \? `\/panel\/kasa\?ay=\$\{prevMonth\}` : null\}/);
+});
+
+test("ay seçici telefon kurallarına uyar: panelin ortak seçicisi (16px yazı, dokunmatikte 44px), kendi <select>'i yok", () => {
   const ui = read("src/app/panel/kasa/cash-history.tsx");
-  assert.match(ui, /router\.push\(`\/panel\/kasa\?ay=\$\{e\.target\.value\}`, \{ scroll: false \}\)/);
-  assert.match(ui, /aria-label="Ay seçin"/);
-  // Önceki ay oku listenin başında durur
-  assert.match(read("src/app/panel/kasa/page.tsx"), /prevHref=\{months\.includes\(shiftMonth\(month, -1\)\) \? `\/panel\/kasa\?ay=\$\{shiftMonth\(month, -1\)\}` : null\}/);
+  assert.match(ui, /import \{ MonthPicker \} from "@\/components\/panel\/month-picker";/);
+  // Seçicinin listesi eskiden yeniye (oklar sırayla gider); kartın ayları en yeni önce
+  assert.match(ui, /<MonthPicker months=\{\[\.\.\.months\]\.reverse\(\)\} value=\{month\} \/>/);
+  assert.doesNotMatch(ui, /<select/);
+  const picker = read("src/components/panel/month-picker.tsx");
+  assert.match(picker, /text-base[^"]*sm:text-sm/, "telefonda 16px (iOS yakınlaştırmasın)");
+  assert.match(picker, /pointer-coarse:h-11/, "dokunmatikte 44px");
+});
+
+test("başlıktaki sayı listedeki etiketli satırlarla tutar: onay bekleyen geç raporu olan gün sayılmaz", () => {
+  const days = [
+    { date: "2026-07-12", report: null },
+    { date: "2026-07-11", report: { id: 1 } },
+    { date: "2026-07-10", report: null },
+    { date: "2026-07-09", report: null },
+  ];
+  const imported = ["2026-07-09", "2026-07-10", "2026-07-11", "2026-07-12", "2026-08-01"].map((date) => ({ date, ciro: 100 }));
+  const shown = shownImportedDays(days, { "2026-07-10": [{ id: 5, requestedByName: "Ayşe" }], "2026-07-12": [] }, imported);
+  assert.deepEqual(
+    shown.map((d) => d.date),
+    ["2026-07-09", "2026-07-12"],
+    "10 Temmuz bekleyen geç rapor ('Onay bekliyor' satırı), 11 Temmuz rapor; 1 Ağustos ayın listesinde yok",
+  );
+  assert.equal(importedMonthLine(shown), `ModPOS'tan içe aktarılan: 2 gün, ${money(200)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
+  // Satırın koşulu da aynı: bekleyen geç rapor satırı önce gelir
+  assert.match(read("src/app/panel/kasa/cash-history.tsx"), /if \(!report && !latePending\[date\]\?\.\[0\] && imported\[date\]\)/);
+});
+
+test("KDV: saklanan döküm yoksa ya da ciroyu tutmuyorsa satır %10 varsayımını söyler (ModPOS'un dökümü sanılmasın)", () => {
+  const window = { from: "2026-07-01", to: "2026-07-31" };
+  // Ciro 1.175 TL: 100 + 1.000 + 50 + 20 + 5
+  const days = kasaImportedDays(
+    [
+      input("ice_aktarim", "2026-07-09", 1_000, { vat: [{ rate: 10, total: 975, vat: 88.64 }, { rate: 20, total: 200, vat: 33.33 }] }),
+      input("ice_aktarim", "2026-07-10", 1_000, { vat: null }),
+      input("ice_aktarim", "2026-07-11", 1_000, { vat: [{ rate: 10, total: 975, vat: 88.64 }, { rate: 20, total: 200.01, vat: 33.34 }] }),
+      input("kasa_raporu", "2026-07-12", 1_000),
+      input("ice_aktarim", "2026-07-12", 1_000, { vat: null }),
+      input("ice_aktarim", "2026-07-13", 0, { cash: 0, mealCard: 0, online: 0, other: 0, vat: null }),
+    ],
+    window,
+  );
+  assert.deepEqual(
+    days.map((d) => [d.date, d.kdvVarsayim]),
+    [
+      ["2026-07-09", null],
+      ["2026-07-10", "yok"],
+      ["2026-07-11", "tutmuyor"],
+      ["2026-07-13", null],
+    ],
+    "12 Temmuz'un raporu kazanır; cirosuz günde KDV satırı yok",
+  );
+  const [ok, none, off, zero] = days.map((d) => importedDayView(d));
+  assert.equal(ok.kdv, `KDV: %10 matrah ${money(886.36)} · KDV ${money(88.64)} · %20 matrah ${money(166.67)} · KDV ${money(33.33)}`);
+  assert.equal(none.kdv, `KDV dökümü yok (%10 sayıldı): matrah ${money(1_068.18)} · KDV ${money(106.82)}`);
+  assert.equal(off.kdv, `KDV dökümü ciroyu tutmuyor (%10 sayıldı): matrah ${money(1_068.18)} · KDV ${money(106.82)}`);
+  assert.equal(zero.kdv, null);
+  // Ucun günü değişmez: kdvVarsayim yalnız Kasa'nın satırına eklenir
+  const endpoint = modposDays([input("ice_aktarim", "2026-07-10", 1_000, { vat: null })], window);
+  const { kdvVarsayim, ...rest } = days[1];
+  assert.equal(kdvVarsayim, "yok");
+  assert.deepEqual(rest, endpoint[0]);
+  assert.equal(modposKdvVarsayim(0, null), null);
 });
 
 test("görünen metin: 'lafmaliyet' ve 'ladmin' yok", () => {

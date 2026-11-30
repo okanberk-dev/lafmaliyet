@@ -1,4 +1,4 @@
-import type { ModposDay } from "@/lib/asilpos/modpos-gunler";
+import type { ModposDay, ModposKdvVarsayim } from "@/lib/asilpos/modpos-gunler";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { money } from "@/lib/format";
 import { addDays, shiftMonth } from "@/lib/reminders";
@@ -71,6 +71,29 @@ export function kasaMonthOptions(firstDay: string | null, month: string, today: 
   return out;
 }
 
+/**
+ * Ay seçici okunamadığında (şubenin en eski günü okunamadı: `firstDayUnknown`) önceki ay oku sınırsız kalır (seçici
+ * gizlenir; önceki aylara yine gidilir). Okunduysa ok listenin başında durur. Önceki ayın YYYY-MM'i ya da null
+ */
+export function kasaPrevMonth(months: readonly string[], month: string, firstDayUnknown: boolean): string | null {
+  const prev = shiftMonth(month, -1);
+  return firstDayUnknown || months.includes(prev) ? prev : null;
+}
+
+/**
+ * Listede içe aktarılan satırı çizilen günler: raporu ve onay bekleyen geç raporu olmayan gün (o gün "Onay bekliyor"
+ * satırı çizilir). Ay başlığının satırı (importedMonthLine) da yalnız bunları sayar: sayı listedeki etiketli satırlarla
+ * tutar. Aynı gün iki kez çizilmez
+ */
+export function shownImportedDays<D extends { date: string }>(
+  days: readonly { date: string; report: unknown }[],
+  latePending: Readonly<Record<string, readonly unknown[] | undefined>>,
+  imported: readonly D[],
+): D[] {
+  const listed = new Set(days.flatMap((d) => (d.report || latePending[d.date]?.length ? [] : [d.date])));
+  return imported.filter((d) => listed.has(d.date));
+}
+
 /** Ay başlığının ayrı satırı; içe aktarılan gün yoksa null */
 export function importedMonthLine(days: readonly Pick<ModposDay, "ciro">[]): string | null {
   if (!days.length) return null;
@@ -88,11 +111,20 @@ export interface ImportedDayView {
   others: string;
   /** İndirim, ödenmez / ikram, fiş, Z no */
   figures: string;
-  /** KDV dökümü, oran oran ("%10 matrah … · KDV …"); ciro yoksa null */
+  /**
+   * KDV dökümü, oran oran ("KDV: %10 matrah … · KDV …"); ciro yoksa null. Saklanan döküm yoksa ya da ciroyu
+   * tutmuyorsa satır varsayımı söyler ("KDV dökümü yok (%10 sayıldı): matrah … · KDV …"): ModPOS'un dökümü sanılmasın
+   */
   kdv: string | null;
 }
 
-export function importedDayView(d: ModposDay): ImportedDayView {
+/** Varsayılan KDV satırının başı */
+const KDV_VARSAYIM: Record<Exclude<ModposKdvVarsayim, null>, string> = {
+  yok: "KDV dökümü yok",
+  tutmuyor: "KDV dökümü ciroyu tutmuyor",
+};
+
+export function importedDayView(d: ModposDay & { kdvVarsayim?: ModposKdvVarsayim }): ImportedDayView {
   // Panel ödenmezle ikramı tek tutar tutar (ucun kuralı: hepsi `odenmez`'e, `ikram` 0)
   const off = d.ikram > 0 ? `ödenmez ${money(d.odenmez)} · ikram ${money(d.ikram)}` : `ödenmez / ikram ${money(d.odenmez)}`;
   return {
@@ -101,6 +133,10 @@ export function importedDayView(d: ModposDay): ImportedDayView {
     payments: `nakit ${money(d.nakit)} · kart ${money(d.kart)}`,
     others: `yemek kartı ${money(d.yemek)} · online ${money(d.online)} · diğer ${money(d.diger)}`,
     figures: [`indirim ${d.indirim === null ? "bilinmiyor" : money(d.indirim)}`, off, `${d.fis} fiş`, `Z no ${d.zNo ?? "yok"}`].join(" · "),
-    kdv: d.kdv.length ? `KDV: ${d.kdv.map((k) => `%${k.rate} matrah ${money(k.base)} · KDV ${money(k.vat)}`).join(" · ")}` : null,
+    kdv: !d.kdv.length
+      ? null
+      : d.kdvVarsayim
+        ? `${KDV_VARSAYIM[d.kdvVarsayim]} (${d.kdv.map((k) => `%${k.rate}`).join(", ")} sayıldı): ${d.kdv.map((k) => `matrah ${money(k.base)} · KDV ${money(k.vat)}`).join(" · ")}`
+        : `KDV: ${d.kdv.map((k) => `%${k.rate} matrah ${money(k.base)} · KDV ${money(k.vat)}`).join(" · ")}`,
   };
 }

@@ -177,18 +177,35 @@ export function checkModposDaysRequest(input: { secret: string | null; url: URL;
   return { ok: true, sube };
 }
 
-/** KDV satırları, ciro kuruşla: döküm ciroyu tutuyorsa o, yoksa tek satır %10 (%20 hiç varsayılmaz) */
-function kdvOf(ciro: number, vat: readonly OkcVatLine[] | null | undefined): ModposKdv[] {
-  if (ciro === 0) return [];
+/** Saklanan dökümün geçerli satırları (ciro kuruşla); döküm ciroyu tutmuyorsa ya da bozuksa null */
+function storedKdv(ciro: number, vat: readonly OkcVatLine[] | null | undefined): ModposKdv[] | null {
   const lines = (vat ?? []).filter((l) => kurus(l.total) > 0);
   const valid =
     lines.length > 0 &&
     lines.every((l) => Number.isInteger(l.rate) && l.rate >= 0 && l.rate <= 100 && kurus(l.vat) <= kurus(l.total)) &&
     new Set(lines.map((l) => l.rate)).size === lines.length &&
     lines.reduce((a, l) => a + kurus(l.total), 0) === ciro;
-  if (valid) {
-    return [...lines].sort((a, b) => a.rate - b.rate).map((l) => ({ rate: l.rate, base: tl(kurus(l.total) - kurus(l.vat)), vat: tl(kurus(l.vat)) }));
-  }
+  return valid ? [...lines].sort((a, b) => a.rate - b.rate).map((l) => ({ rate: l.rate, base: tl(kurus(l.total) - kurus(l.vat)), vat: tl(kurus(l.vat)) })) : null;
+}
+
+/**
+ * Günün KDV satırları varsayımla mı geldi (ciro TL): null değil (döküm saklı ve ciroyu tutuyor; ya da ciro yok); "yok"
+ * saklanan döküm boş; "tutmuyor" döküm var ama ciroyu kuruşu kuruşuna tutmuyor (ya da bozuk). İkisinde de satır tek
+ * %10'dur (kdvOf): Kasa raporu › Günden güne bunu satırda söyler (varsayım ModPOS'un dökümü sanılmasın)
+ */
+export type ModposKdvVarsayim = "yok" | "tutmuyor" | null;
+
+export function modposKdvVarsayim(ciro: number, vat: readonly OkcVatLine[] | null | undefined): ModposKdvVarsayim {
+  const k = kurus(ciro);
+  if (k === 0 || storedKdv(k, vat)) return null;
+  return (vat ?? []).some((l) => kurus(l.total) > 0) ? "tutmuyor" : "yok";
+}
+
+/** KDV satırları, ciro kuruşla: döküm ciroyu tutuyorsa o, yoksa tek satır %10 (%20 hiç varsayılmaz) */
+function kdvOf(ciro: number, vat: readonly OkcVatLine[] | null | undefined): ModposKdv[] {
+  if (ciro === 0) return [];
+  const stored = storedKdv(ciro, vat);
+  if (stored) return stored;
   // 10 × ciro / 11 hiçbir kuruşta tam yarım olmaz: Math.round yarım-yukarı ile aynı
   const base = Math.round((ciro * 100) / (100 + MODPOS_KDV_RATE));
   return [{ rate: MODPOS_KDV_RATE, base: tl(base), vat: tl(ciro - base) }];
@@ -283,6 +300,20 @@ export function kasaImportWindow(from: string, to: string, switchDay: string | n
 /** modposDays'in sonucundan yalnız içe aktarılandan gelen günler (rapor ya da kapanmış föy kazanan gün düşer) */
 export function importedOnly(days: readonly ModposDay[]): ModposDay[] {
   return days.filter((d) => d.kaynak === "ice_aktarim");
+}
+
+/** Kasa raporu › Günden güne'nin içe aktarılan günü: ucun günü aynen, ve KDV satırının varsayım olup olmadığı */
+export type KasaImportedDay = ModposDay & { kdvVarsayim: ModposKdvVarsayim };
+
+/**
+ * Kasa raporu › Günden güne'nin içe aktarılan günleri (src/server/asilpos/modpos-gunler.ts loadKasaImportedDays): ucun
+ * önceliğiyle (modposDays) kalan içe aktarılan günler, her biri günün saklanan dökümünden `kdvVarsayim` ile. Günü veren
+ * girdi o tarihin ilk içe aktarılan girdisidir (modposDays aynı günün ilkini alır)
+ */
+export function kasaImportedDays(inputs: readonly ModposDayInput[], window: { from: string; to: string }): KasaImportedDay[] {
+  const vat = new Map<string, ModposDayInput["vat"]>();
+  for (const r of inputs) if (r.kaynak === "ice_aktarim" && !vat.has(r.date)) vat.set(r.date, r.vat);
+  return importedOnly(modposDays(inputs, window)).map((d) => ({ ...d, kdvVarsayim: modposKdvVarsayim(d.ciro, vat.get(d.date)) }));
 }
 
 /** Satırın adı ve boyu: bağlı ürünün adı ve boyu (M / L; tek boy null), bağlı değilse ModPOS'taki adı */

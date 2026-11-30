@@ -35,7 +35,7 @@ import { sheetCashOutsByDate, staffCashOutRow } from "@/lib/cash-outs";
 import { money } from "@/lib/format";
 import { shortDayTR } from "@/lib/cash-requests";
 import type { KasaName, MonthKasa } from "@/lib/asilpos/kasa";
-import { importedDayView, importedMonthLine, kasaMonthOptions, monthDays, monthTotals } from "@/lib/kasa-gunden-gune";
+import { importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
 import { genitive } from "@/lib/recipe-change";
 import { cumulativeRejectedText, okcCumulativeToStore, okcHasFigures, okcMonth, type OkcPrev } from "@/lib/okc-z";
 import { photoDiffs, savedFields, suspiciousDiffs, type CashReading } from "@/lib/photo-read/kasa";
@@ -782,8 +782,9 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     // ucun önceliğiyle (kasa raporu > kapanmış föy > içe aktarılan). Salt okunur bilgi satırı; ay özetine (totals), ay
     // rakamına (monthLine) ve tillRows'a girmez. Okunamazsa satır yok, sayfa bozulmaz. Gün açıkken liste çizilmez: okunmaz
     showForm ? Promise.resolve([]) : loadKasaImportedDays(getDb(), view.till, `${month}-01`, monthEnd).catch(() => []),
-    // Ay seçicinin başı: şubenin en eski verisi (kasa raporu, föy, içe aktarılan gün)
-    showForm ? Promise.resolve(null) : loadKasaFirstDay(getDb(), view.till).catch(() => null),
+    // Ay seçicinin başı: şubenin en eski verisi (kasa raporu, föy, içe aktarılan gün). Okunamazsa undefined (veri yok
+    // demek değil): seçici gizlenir, önceki ay oku eskisi gibi sınırsız kalır (kasaPrevMonth)
+    showForm ? Promise.resolve(null) : loadKasaFirstDay(getDb(), view.till).catch(() => undefined),
   ]);
   const firstRow = firstModpos !== null && (firstEver === null || firstModpos < firstEver) ? firstModpos : firstEver;
   const opened = tillOpenedOn(branchList.find((b) => b.id === tillScope));
@@ -836,10 +837,12 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     const m = modposOf(d.date, d.report?.branchId);
     if (m.z) modposDays[d.date] = modposDayView(d.report, m.z);
   }
-  // Listenin içe aktarılan günleri (raporsuz günde; aynı gün iki kez çizilmez) ve ay başlığının ayrı satırı
-  const listed = new Set(days.flatMap((d) => (d.report ? [] : [d.date])));
-  const importedDays = monthImported.filter((d) => listed.has(d.date));
-  const months = kasaMonthOptions(firstDay, month, today);
+  // Listenin içe aktarılan günleri (raporu ve onay bekleyen geç raporu olmayan günde; aynı gün iki kez çizilmez) ve ay
+  // başlığının ayrı satırı (aynı günler: sayı listedeki etiketli satırlarla tutar)
+  const importedDays = shownImportedDays(days, latePending, monthImported);
+  const firstDayUnknown = firstDay === undefined;
+  const months = firstDayUnknown ? [] : kasaMonthOptions(firstDay, month, today);
+  const prevMonth = kasaPrevMonth(months, month, firstDayUnknown);
   return (
     <div className="space-y-4">
       {showForm ? (
@@ -869,7 +872,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         <div className="min-w-0">
           <CashHistory
             monthLabel={monthTitleTR(month)}
-            prevHref={months.includes(shiftMonth(month, -1)) ? `/panel/kasa?ay=${shiftMonth(month, -1)}` : null}
+            prevHref={prevMonth ? `/panel/kasa?ay=${prevMonth}` : null}
             nextHref={month < today.slice(0, 7) ? `/panel/kasa?ay=${shiftMonth(month, 1)}` : null}
             days={days}
             totals={monthTotals(days)}

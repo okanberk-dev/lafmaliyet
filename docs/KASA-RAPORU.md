@@ -984,15 +984,20 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   gönder, sil. Silinen raporun fotoğrafları 30 gün saklanır.
 - **Ay seçici (30 Kasım 2026):** kartın başlığında ay listesi, şubenin en eski verisinden (kasa raporu, saklanan föy ya
   da ModPOS'tan içe aktarılan gün; Tuzla'da Temmuz 2026) bu aya; seçilen ay `?ay=YYYY-MM` ile açılır, oklar da listenin
-  içinde kalır (`kasaMonthOptions`). "Tümü"de her şubenin bölümü kendi listesiyle; ay ikisinde de aynı `?ay=`.
+  içinde kalır (`kasaMonthOptions`). Seçici panelin ortak ay seçicisidir (`MonthPicker`: telefonda 16px yazı, dokunmatikte
+  44px; öbür parametreler korunur). Şubenin en eski günü okunamazsa seçici gizlenir, önceki ay oku eskisi gibi sınırsız
+  kalır (`kasaPrevMonth`). "Tümü"de her şubenin bölümü kendi listesiyle; ay ikisinde de aynı `?ay=`.
 - **ModPOS'tan içe aktarılan günler (30 Kasım 2026; sahibin isteği: "detaylı içerikleri görünsün"):** Ayarlar › ModPOS
   geçmişi ile içe aktarılan gün ([ASILPOS.md › ModPOS geçmişini içe aktarma](ASILPOS.md#modpos-geçmişini-içe-aktarma-29-kasım-2026)),
   kasa raporu ve kapanmış föyü olmayan günde "Rapor girilmedi" yerine **salt okunur** satır olarak çizilir: ciro, nakit,
   kart, yemek kartı, online, diğer, indirim (bilinmiyorsa "bilinmiyor"), ödenmez / ikram, fiş sayısı, Z no ve KDV dökümü
-  (oran, matrah, KDV), **ModPOS'tan içe aktarıldı** etiketiyle. Kaynak önceliği `modpos-gunler` ucuyla aynı ve aynı
+  (oran, matrah, KDV), **ModPOS'tan içe aktarıldı** etiketiyle. Saklanan KDV dökümü yoksa ya da ciroyu kuruşu kuruşuna
+  tutmuyorsa satır %10 varsayımını söyler ("KDV dökümü yok (%10 sayıldı): …" ya da "KDV dökümü ciroyu tutmuyor (%10
+  sayıldı): …"; `kdvVarsayim`; ucun yanıtı aynı kalır). Kaynak önceliği `modpos-gunler` ucuyla aynı ve aynı
   yükleyiciden (`loadKasaImportedDays`: kasa raporu > kapanmış föy > içe aktarılan; aynı gün iki kez çizilmez); yalnız
   sayfanın kasasının şubesi (Tuzla ile Marina ayrı) ve yalnız ModPOS günleri (şubenin geçiş gününden önce). Satırda
-  düğme yok (Gir, Düzenle, sil), tıklanmaz; onay bekleyen geç rapor varsa o satır önce gelir. Yalnız rakam gören rolün
+  düğme yok (Gir, Düzenle, sil), tıklanmaz; onay bekleyen geç rapor varsa o satır önce gelir ve o gün ay başlığının
+  satırında da sayılmaz (`shownImportedDays`: sayı listedeki etiketli satırlarla tutar). Yalnız rakam gören rolün
   görünümünde (yönetici, müdür, muhasebeci); personelin sayfası okumaz. **Hiçbir hesaba girmez:** ay özeti (Z toplamı,
   kasa farkı, eksik / fazla, rapor girilen gün) yalnız kasa raporlarından, ay rakamı (Gelir-gider, Satışlar, Genel bakış,
   kartın ay satırı) `tillRows`'tan; ay başlığında ayrı tek satır: "ModPOS'tan içe aktarılan: N gün, X ₺ (ay rakamına

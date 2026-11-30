@@ -5,14 +5,14 @@ import { and, asc, eq, gte, inArray, lte, min } from "drizzle-orm";
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import {
   checkModposDaysRequest,
-  importedOnly,
+  kasaImportedDays,
   kasaImportWindow,
   modposDays,
   modposFoyInput,
   modposProducts,
   modposSube,
   modposWindow,
-  type ModposDay,
+  type KasaImportedDay,
   type ModposDayInput,
   type ModposDaysData,
 } from "@/lib/asilpos/modpos-gunler";
@@ -114,13 +114,14 @@ async function loadModposDayInputs(db: DB, sube: string, window: { from: string;
  * geçmişini içe aktarma): şubenin [from, to] içinde kasa raporu ve kapanmış föyü OLMAYAN, ModPOS Patron'dan içe
  * aktarılan günleri, ucun gün biçimi ve önceliğiyle (loadModposDayInputs, modposDays; aynı gün iki kez gelmez). Yalnız
  * ModPOS günleri: şubenin geçiş günü varsa ondan önceki günler (ucun penceresi gibi; geçiş günü ve sonrası AsilPOS'un).
- * Salt okunur bilgidir: ayın Z toplamına, kasa farkına, rapor girilen güne ve ay rakamına (tillRows) girmez
+ * Salt okunur bilgidir: ayın Z toplamına, kasa farkına, rapor girilen güne ve ay rakamına (tillRows) girmez. Her gün
+ * ucun günü aynen, artı `kdvVarsayim` (saklanan KDV dökümü yok ya da ciroyu tutmuyorsa satır %10 varsayımını söyler)
  */
-export async function loadKasaImportedDays(db: DB, sube: string, from: string, to: string): Promise<ModposDay[]> {
+export async function loadKasaImportedDays(db: DB, sube: string, from: string, to: string): Promise<KasaImportedDay[]> {
   const switchDay = await loadBranchSwitchDay(sube, db);
   const window = kasaImportWindow(from, to, switchDay);
   if (!window) return [];
-  return importedOnly(modposDays(await loadModposDayInputs(db, sube, window), window));
+  return kasaImportedDays(await loadModposDayInputs(db, sube, window), window);
 }
 
 /**
