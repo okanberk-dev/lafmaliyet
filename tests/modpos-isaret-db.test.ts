@@ -219,6 +219,58 @@ describe("ModPOS dönemi işareti ve kasanın son çekimi: veritabanında", { sk
     assert.equal(await isaret(), k1, "öteki şubenin ve pencere dışının Satışlar yüklemesi");
   });
 
+  test("ay ay ürün listeleri: ürün satırı (adet, tutar, ad, silme; önceki ayda da) ve ayın kapsamı değişince işaret ve urunlerAylik değişir; Tuzla'nın satırı ikisini de oynatmaz", async () => {
+    type Ay = { ay: string; from: string; to: string; tam: boolean; rows: { ad: string; boy: string | null; adet: number; tutar: number }[] };
+    const aylik = async () => {
+      const r = await askModpos(KEY_M, { sube: "marina" });
+      assert.equal(r.status, 200);
+      return (r.body as unknown as { urunlerAylik: Ay[] }).urunlerAylik;
+    };
+    await db.insert(s.months).values([
+      { month: "2026-08", branchId: "marina" },
+      { month: "2026-11", branchId: "marina" },
+      { month: "2026-11", branchId: "tuzla" },
+    ]).onConflictDoNothing();
+    const [agu] = await db.insert(s.salesLines).values({ month: "2026-08", branchId: "marina", posName: "ESPRESSO", qty: 10, revenue: 900 }).returning({ id: s.salesLines.id });
+    await db.insert(s.salesLines).values({ month: "2026-11", branchId: "marina", posName: "LATTE", qty: 3, revenue: 300 });
+    const i0 = await isaret();
+    assert.deepEqual(
+      (await aylik()).map((m) => [m.ay, m.rows]),
+      [
+        ["2026-08", [{ ad: "ESPRESSO", boy: null, adet: 10, tutar: 900 }]],
+        ["2026-11", [{ ad: "LATTE", boy: null, adet: 3, tutar: 300 }]],
+      ],
+    );
+    assert.equal(await isaret(), i0, "okumak işareti oynatmaz");
+
+    const adim = async (neden: string, degistir: () => Promise<unknown>, beklenen: Ay["rows"] | null) => {
+      const once = await isaret();
+      await degistir();
+      const sonra = await isaret();
+      assert.notEqual(sonra, once, neden);
+      assert.equal(await isaret(), sonra, `${neden}: kararlı`);
+      const a = (await aylik()).find((m) => m.ay === "2026-08");
+      assert.deepEqual(a?.rows ?? null, beklenen, `${neden}: Ağustos bloğu`);
+    };
+    await adim("Ağustos satırının adedi", () => db.update(s.salesLines).set({ qty: 12 }).where(eq(s.salesLines.id, agu.id)), [{ ad: "ESPRESSO", boy: null, adet: 12, tutar: 900 }]);
+    await adim("Ağustos satırının tutarı", () => db.update(s.salesLines).set({ revenue: 1_080 }).where(eq(s.salesLines.id, agu.id)), [{ ad: "ESPRESSO", boy: null, adet: 12, tutar: 1_080 }]);
+    await adim("Ağustos satırının adı", () => db.update(s.salesLines).set({ posName: "DOUBLE ESPRESSO" }).where(eq(s.salesLines.id, agu.id)), [{ ad: "DOUBLE ESPRESSO", boy: null, adet: 12, tutar: 1_080 }]);
+    await adim("Ağustos satırı silindi", () => db.delete(s.salesLines).where(eq(s.salesLines.id, agu.id)), null);
+
+    // Tuzla'nın aynı aya satırı Marina'nın işaretini ve bloklarını oynatmaz
+    const i1 = await isaret();
+    const a1 = await aylik();
+    await db.insert(s.salesLines).values({ month: "2026-11", branchId: "tuzla", posName: "TUZLA LATTE", qty: 500, revenue: 100_000 });
+    assert.equal(await isaret(), i1, "Tuzla'nın satırı");
+    assert.deepEqual(await aylik(), a1, "Tuzla'nın satırı Marina'nın ay bloklarına girmez");
+
+    // Ayın kapsamı (Marina'nın kendi kaydı): işaret ve ayın `to`'su birlikte değişir
+    await db.insert(s.integrationState).values({ key: "sales.coverage.sube", value: { marina: { "2026-11": "2026-11-15" } } });
+    const i2 = await isaret();
+    assert.notEqual(i2, i1, "Marina'nın kapsamı");
+    assert.deepEqual((await aylik()).map((m) => [m.ay, m.to]), [["2026-11", "2026-11-15"]]);
+  });
+
   test("işaret okunamazsa bağlantı alanı null (yanıtın gerisi döner); geçiş günü yoksa null", async () => {
     const bozuk = {
       select: db.select.bind(db),
@@ -261,7 +313,7 @@ describe("ModPOS dönemi işareti ve kasanın son çekimi: veritabanında", { sk
     const ok = await askModpos(KEY_M, { sube: "marina" });
     assert.deepEqual([ok.status, ok.afters], [200, 1]);
     // Yanıtın biçimi aynı
-    assert.deepEqual(Object.keys(ok.body!).sort(), ["days", "now", "sube", "switchDay", "urunler", "version"]);
+    assert.deepEqual(Object.keys(ok.body!).sort(), ["days", "now", "sube", "switchDay", "urunler", "urunlerAylik", "version"]);
     assert.deepEqual(ok.body!.days!.map((d) => d.kaynak), ["ice_aktarim", "ice_aktarim", "kasa_raporu"]);
     assert.deepEqual(infos, ["[asilpos modpos] anahtar=marina sube=marina durum=200 gun=3 kaynak=kasa_raporu:1,foy:0,ice_aktarim:2 gecis=2026-11-22 urun=0"]);
     for (const l of infos) assert.ok(!l.includes(KEY_M) && !l.includes("Ayşe") && !l.includes("Yönetici"), "sır ve kişi adı yok");

@@ -10,6 +10,7 @@ import {
   modposDays,
   modposFoyInput,
   modposProducts,
+  modposProductsMonthly,
   modposSube,
   modposWindow,
   type KasaImportedDay,
@@ -28,7 +29,7 @@ import type { EndpointResult } from "./ingest";
 
 /**
  * `GET /api/panel/pos/modpos-gunler`'in çekirdeği (docs/ASILPOS.md › ModPOS dönemi): AsilPOS'un şubesinin geçiş gününden
- * önceki ModPOS günleri ve dönemin ModPOS ürün listesi. Yalnız AsilPOS'un imzasıyla (makine ucu; oturumla açılmaz).
+ * önceki ModPOS günleri, dönemin ModPOS ürün listesi ve aynı liste ay ay. Yalnız AsilPOS'un imzasıyla (makine ucu; oturumla açılmaz).
  * Biçim ve kurallar saf dosyada (src/lib/asilpos/modpos-gunler.ts); burada yalnız okuma. Dönemin verisine hiçbir şey
  * yazılmaz; yalnız 200'den sonra kasanın son çekimi (`pos_modpos_kasa:<şube>`, uç `after` ile; modpos-isaret.ts).
  */
@@ -40,11 +41,12 @@ import type { EndpointResult } from "./ingest";
  * rakamının kesintisiz kısım kuralından bağımsız gider (CONTRACT §9: Uzaktan boş gün göstermesin); panelin ay rakamı
  * (tillRows) bundan etkilenmez. Ayrıntılar (Z no, ödeme türleri, yazarkasa KDV dökümü) raporun ve föyün kendisinden.
  * Geçiş günü boşsa gün ve liste yok; geçiş günü ve sonrası hiç okunmaz (Marina ModPOS'a dönmez). Ürün listesinin son
- * günü şubenin kendi kapsam kaydından (`sales.coverage.sube`), yoksa ortak kayıttan (src/lib/sales-coverage.ts).
+ * günü şubenin kendi kapsam kaydından (`sales.coverage.sube`), yoksa ortak kayıttan (src/lib/sales-coverage.ts). Ay ay
+ * listeler (`urunlerAylik`) aynı satırlardan ve aynı kapsamdan; geçiş günü boşken boş dizi.
  */
 export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysData> {
   const switchDay = await loadBranchSwitchDay(sube, db);
-  if (switchDay === null) return { switchDay: null, days: [], urunler: null };
+  if (switchDay === null) return { switchDay: null, days: [], urunler: null, urunlerAylik: [] };
   const window = modposWindow(switchDay);
   const [inputs, lines, coverage] = await Promise.all([
     loadModposDayInputs(db, sube, window),
@@ -71,7 +73,9 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
   // ayda (şube kaydından önce yüklenen liste) ortak kayıt
   const stored = (key: string) => coverage.find((c) => c.key === key)?.value;
   const listCoverage = readCoverage(stored(SALES_COVERAGE_KEY), stored(SALES_COVERAGE_BRANCH_KEY), sube);
-  return { switchDay, days, urunler: modposProducts({ lines, coverage: listCoverage, window, days }) };
+  const list = { lines, coverage: listCoverage, window, days };
+  // `urunlerAylik` sona eklenir (yalnız ekleme): önceki alanlar ve sıraları aynı, eski kasa yeni alanı okumaz
+  return { switchDay, days, urunler: modposProducts(list), urunlerAylik: modposProductsMonthly(list) };
 }
 
 /**
@@ -159,8 +163,8 @@ export interface ModposDaysResult extends EndpointResult {
 }
 
 /**
- * İmza ve şube denetimi, sonra okuma: 200 `{ version: 1, now, sube, switchDay, days, urunler }` (`now` okumadan
- * sonra), 400 `{ error: "invalid", field: "sube" }`, 401, 409 `{ error: "wrong_branch", sube, expected }`, 503.
+ * İmza ve şube denetimi, sonra okuma: 200 `{ version: 1, now, sube, switchDay, days, urunler, urunlerAylik }`
+ * (`now` okumadan sonra), 400 `{ error: "invalid", field: "sube" }`, 401, 409 `{ error: "wrong_branch", sube, expected }`, 503.
  * Her istekte tek günlük satırı (`[asilpos modpos] …`, src/lib/asilpos/modpos-isaret.ts modposGunlukSatiri; okuma
  * düşerse `durum=500`). 200'de işaret içerikten ÖNCE okunur (kayıttaki işaret kasanın aldığından yeni olmasın);
  * okunamazsa null, yanıt yine döner. Yanıtın biçimi işaretten bağımsız: işaret yalnız `kasa`'da

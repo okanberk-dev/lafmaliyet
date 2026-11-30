@@ -518,6 +518,20 @@ girdikten sonra).
   sınırsız (`kasaPrevMonth`); başlığın sayısı bekleyen geç raporlu günü saymaz (`shownImportedDays`). **Kalan:** yok
   (MP3: Uzaktan'da ay ay ürünler ayrı iş).
 
+## 30 Kasım: ModPOS dönemi ucunda ürünler ay ay (dal modpos-urunleri-ay-ay; MP3, panel tarafı)
+
+- Sorun (sahip, 30 Kas): "ModPOS'tan alınan verileri AsilPOS'a ürün ürün detaylı döküm şeklinde mutlaka gir". Uç
+  ürünleri tek dönem bloğu (`urunler`) veriyordu; kasa bloğu yalnız seçilen aralık bloğun tamamını kapsayınca gösterdiği
+  için Uzaktan › Raporlar › Ürünler'de Tuzla "Bu ay" / "Geçen ay" boş kalıyordu.
+- Yapılan: yanıtın sonuna `urunlerAylik: [{ ay, from, to, tam, rows }]` (`modposProductsMonthly`; satır kuralı dönem
+  bloğuyla ortak `productRows`, ay başına en çok 500 satır). `to` = min(ayın kapsamı, geçişten önceki gün); `from` ayın
+  ilk ModPOS günü; `tam` ayın bütün ModPOS günleri [from, to] içinde mi. `urunler`, `days`, `switchDay`, `sube`,
+  `version` ve günlük satırı aynı. Belge [ASILPOS.md › ModPOS dönemi](../ASILPOS.md). Göç yok.
+  **Kararlar:** dönem bloğundan farklı olarak boşluklu aylar da ayrı ayrı gelir; geçiş günü boşken boş dizi (alan hep
+  var); tipte isteğe bağlı (`ModposDaysData.urunlerAylik?`; yükleyici hep verir). Gövdenin anahtar kümesini sabitleyen
+  üç eski iddiaya yalnız yeni anahtar eklendi. Boyut: en kötü durum (13 ay × 500 satır) ~610 KB, gerçekçi ~47 KB.
+  **Kalan:** kasa ve Uzaktan tarafı (ay seçilince o ayın bloğu, "kismi" aralıkta ay bloklarını toplamak) ayrı PR'da.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

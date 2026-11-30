@@ -24,7 +24,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { signedHeaders } from "../src/lib/karaoke/signature";
-import type { ModposDay, ModposProducts } from "../src/lib/asilpos/modpos-gunler";
+import type { ModposDay, ModposProducts, ModposProductsMonth } from "../src/lib/asilpos/modpos-gunler";
 import { parseKasaFoyu, type KasaFoyu } from "../src/lib/modpos/foy";
 import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/gecmis";
 import { addDays } from "../src/lib/reminders";
@@ -210,7 +210,7 @@ describe("AsilPOS ModPOS dönemi ucu: veritabanında", { skip: !SERVER_URL && "A
   test("Marina 13–21 Kasım: günler kasa raporundan, raporsuz günde föyden; toplamlar ve KDV sözleşmenin rakamları; ürün listesi bloğu", async () => {
     const r = await get("?sube=marina");
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual(Object.keys(r.body), ["version", "now", "sube", "switchDay", "days", "urunler"]);
+    assert.deepEqual(Object.keys(r.body), ["version", "now", "sube", "switchDay", "days", "urunler", "urunlerAylik"]);
     assert.equal(r.body.version, 1);
     assert.equal(r.body.now, NOW.toISOString());
     assert.equal(r.body.sube, "marina");
@@ -378,11 +378,116 @@ describe("AsilPOS ModPOS dönemi ucu: veritabanında", { skip: !SERVER_URL && "A
     }
   });
 
+  test("ay ay ürün listeleri (urunlerAylik): Tuzla Tem–Kas ve Marina Kasım ayrı; her ay Satışlar'daki ayın satırları; geçiş ayında to geçişten önce; urunler aynı", async () => {
+    // Tuzla 29 Kasım'da AsilPOS'a geçti (testin geri kalanında ModPOS'ta kalan şube: sonunda geri alınır)
+    const TUZLA_SWITCH = "2026-11-29";
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { forgetPosTills } = await import("../src/server/pos/tills");
+    await db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, MODPOS_SUBE));
+    await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, MODPOS_SUBE, { switchDay: TUZLA_SWITCH }, "test"));
+    forgetPosTills();
+    mock.timers.enable({ apis: ["Date"], now: new Date("2026-11-30T10:00:00+03:00") });
+    try {
+      // Tuzla'nın ilk ModPOS günü 9 Temmuz (kasa raporu); Satışlar'a Tem–Kas listeleri, Kasım 28'ine kadar
+      await db.insert(s.cashReports).values({ date: "2026-07-09", branchId: MODPOS_SUBE, zNo: "TUZLA", receipts: 5, zTotal: 1_000, cash: 1_000, submittedByName: "Ayşe" });
+      const tuzlaLists: Record<string, { posName: string; qty: number; revenue: number }[]> = {
+        "2026-07": [
+          { posName: "ICED AMERICANO", qty: 40, revenue: 4_800 },
+          { posName: "LATTE", qty: 30, revenue: 3_600 },
+        ],
+        "2026-08": [
+          { posName: "LATTE", qty: 90, revenue: 10_800 },
+          { posName: "TIRAMISU DİLİM", qty: 15, revenue: 2_250.5 },
+        ],
+        "2026-09": [{ posName: "AFFOGATO", qty: 60, revenue: 9_000 }],
+        "2026-10": [
+          { posName: "AFFOGATO", qty: 70, revenue: 10_500 },
+          { posName: "COOKIE", qty: 12, revenue: 600 },
+        ],
+        "2026-11": [
+          { posName: "AFFOGATO", qty: 55, revenue: 8_250 },
+          { posName: "TUZLA LATTE", qty: 80, revenue: 9_600 },
+        ],
+      };
+      for (const [month, lines] of Object.entries(tuzlaLists)) {
+        const r = await withBranchScope(MODPOS_SUBE, () => sales.importSales({ month, lines, mode: "replace", through: month === "2026-11" ? "2026-11-28" : null }));
+        assert.ok(r.ok, `${month}: ${JSON.stringify(r)}`);
+      }
+
+      /** Satışlar'daki şubenin ayının satırları, ucun adlandırmasıyla (bağlı ürünün adı ve boyu, yoksa ModPOS adı), (ad, boy) başına */
+      const salesRows = async (branchId: string, month: string) => {
+        const rows = await db
+          .select({ posName: s.salesLines.posName, qty: s.salesLines.qty, revenue: s.salesLines.revenue, name: s.products.name, size: s.products.size })
+          .from(s.salesLines)
+          .leftJoin(s.products, eq(s.salesLines.productId, s.products.id))
+          .where(and(eq(s.salesLines.branchId, branchId), eq(s.salesLines.month, month)));
+        const m = new Map<string, { ad: string; boy: string | null; adet: number; tutar: number }>();
+        for (const r of rows) {
+          const ad = r.name ?? r.posName;
+          const boy = r.name && (r.size === "M" || r.size === "L") ? r.size : null;
+          const x = m.get(`${ad}|${boy}`) ?? { ad, boy, adet: 0, tutar: 0 };
+          x.adet += r.qty;
+          x.tutar = Math.round((x.tutar + r.revenue) * 100) / 100;
+          m.set(`${ad}|${boy}`, x);
+        }
+        return [...m.values()].sort((a, b) => `${a.ad}|${a.boy}`.localeCompare(`${b.ad}|${b.boy}`));
+      };
+      const byName = <T extends { ad: string; boy: string | null }>(rows: readonly T[]) => [...rows].sort((a, b) => `${a.ad}|${a.boy}`.localeCompare(`${b.ad}|${b.boy}`));
+
+      const tuzla = await modpos.loadModposDays(db, MODPOS_SUBE);
+      assert.equal(tuzla.switchDay, TUZLA_SWITCH);
+      const aylik = tuzla.urunlerAylik!;
+      const kasimIlk = tuzla.days.find((d) => d.date.startsWith("2026-11"))!.date;
+      assert.deepEqual(
+        aylik.map((m) => [m.ay, m.from, m.to, m.tam]),
+        [
+          ["2026-07", "2026-07-09", "2026-07-31", true],
+          ["2026-08", "2026-08-01", "2026-08-31", true],
+          ["2026-09", "2026-09-01", "2026-09-30", true],
+          ["2026-10", "2026-10-01", "2026-10-31", true],
+          ["2026-11", kasimIlk, "2026-11-28", true],
+        ],
+        "Tem–Kas; Kasım listenin son gününe (28 Kasım), geçiş gününden (29 Kasım) önce biter",
+      );
+      for (const m of aylik) {
+        assert.deepEqual(byName(m.rows), await salesRows(MODPOS_SUBE, m.ay), `Tuzla ${m.ay}: Satışlar'daki ayın satırları`);
+        assert.ok(!m.rows.some((r) => r.ad.startsWith("ÜRÜN ")), `Tuzla ${m.ay}: Marina'nın satırı yok`);
+      }
+      // Tuzla'nın dönem bloğu: Tem–Kas kesintisiz, ay blokları toplamı bloğun toplamı
+      assert.deepEqual([tuzla.urunler!.from, tuzla.urunler!.to], ["2026-07-09", "2026-11-28"]);
+      assert.equal(sumK(aylik.flatMap((m) => m.rows.map((r) => r.tutar))), sumK(tuzla.urunler!.rows.map((r) => r.tutar)));
+
+      // Marina: yalnız Kasım, yalnız kendi 31 satırı; ortak kayıt Tuzla'nın yüklemesiyle 28 Kasım olsa da to geçişten
+      // önceki gün (21 Kasım). Dönem bloğu (urunler) eskisi gibi
+      const r = await get("?sube=marina");
+      assert.equal(r.status, 200);
+      const m = r.body.urunlerAylik as ModposProductsMonth[];
+      const p = r.body.urunler as ModposProducts;
+      assert.deepEqual(
+        m.map((x) => [x.ay, x.from, x.to, x.tam]),
+        [["2026-11", "2026-11-13", "2026-11-21", true]],
+      );
+      assert.ok(m[0].to < SWITCH, "geçiş ayında to geçiş gününden önce");
+      assert.equal(m[0].rows.length, 31);
+      assert.deepEqual(byName(m[0].rows), await salesRows(ASILPOS_SUBE, "2026-11"), "Marina Kasım: Satışlar'daki satırlar");
+      assert.ok(!m[0].rows.some((x) => /TUZLA|AFFOGATO/.test(x.ad)), "Tuzla'nın satırı yok");
+      assert.deepEqual([p.from, p.to, p.rows.length], ["2026-11-13", "2026-11-21", 31], "dönem bloğu değişmedi");
+      assert.deepEqual(m[0].rows, p.rows, "tek aylık dönemde ayın satırları bloğun satırları");
+      assert.deepEqual(Object.keys(r.body).slice(0, 6), ["version", "now", "sube", "switchDay", "days", "urunler"], "eski alanlar ve sıraları aynı");
+    } finally {
+      mock.timers.reset();
+      await db.delete(s.branchSettings).where(and(eq(s.branchSettings.branchId, MODPOS_SUBE), eq(s.branchSettings.grp, ASILPOS_GROUP.id)));
+      await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, MODPOS_SUBE));
+      forgetPosTills();
+    }
+  });
+
   test("geçiş günü boşken: gün yok, ürün listesi yok (her gün ModPOS; AsilPOS'un çekeceği dönem yok)", async () => {
     await setting("asilposGecisGunu", undefined);
     const r = await get("?sube=marina");
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { version: 1, now: NOW.toISOString(), sube: "marina", switchDay: null, days: [], urunler: null });
+    assert.deepEqual(r.body, { version: 1, now: NOW.toISOString(), sube: "marina", switchDay: null, days: [], urunler: null, urunlerAylik: [] });
   });
 
   test("imzasız 401, anahtarsız 503, şubesiz 400, başka şube 409: hiçbir rakam gitmez", async () => {

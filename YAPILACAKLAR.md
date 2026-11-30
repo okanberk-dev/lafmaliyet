@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **ModPOS dönemi ucunda ürünler ay ay** (30 Kasım; dal `modpos-urunleri-ay-ay`, MP3 panel tarafı): `GET
+  /api/panel/pos/modpos-gunler` yanıtının sonuna `urunlerAylik` (ay başına `{ ay, from, to, tam, rows }`; satırlar
+  Satışlar'daki ayın satırları, `urunler.rows` biçiminde, ay başına en çok 500). `urunler` ve öbür alanlar aynen; işaret
+  ürün satırı değişince zaten değişir (testle). Belge [docs/ASILPOS.md › ModPOS dönemi](docs/ASILPOS.md). **[İkisi]**
+  Kasa ve Uzaktan'da ay seçilince o ayın bloğu ayrı PR'da.
 - **Kasa raporunda içe aktarılan ModPOS günleri gün gün, önceki aylar seçilebilir** (30 Kasım; dal
   `kasa-sayfasinda-modpos-gunleri`, MP2): Kasa raporu › Günden güne'de ay seçici (şubenin en eski verisinden bu aya;
   Tuzla'da Temmuz 2026'dan); raporu ve kapanmış föyü olmayan günde ModPOS'tan içe aktarılan gün salt okunur satır
