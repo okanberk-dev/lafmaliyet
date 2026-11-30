@@ -324,8 +324,8 @@ export async function attachAsilposDayPhotoCore(db: DB, actor: CashActor | KasaP
       .limit(1);
     const p = await getPhoto(photoId, tx);
     // Başkasının fotoğrafı yalnız yöneticide ("admin" düzeyindeki müdür de yalnız kendi yüklediğini; linksAnyPhoto)
-    const mine = me ? linksAnyPhoto(me) || p?.createdBy === me.id : p?.createdBy === null;
-    if (!p || (p.kind !== "kasa-okc" && p.kind !== "kasa-pos") || !mine) throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
+    // Kasanın ekleyeni yalnız yükleyeni boş olan fotoğrafı (kasanın kendi yüklediği) bağlar
+    if (!p || (p.kind !== "kasa-okc" && p.kind !== "kasa-pos") || (me ? (!linksAnyPhoto(me) && p.createdBy !== me.id) : p.createdBy !== null)) throw new UserError("Fotoğraf bulunamadı ya da süresi doldu; yeniden çekin");
     const report = await lockCashReport(tx, date, branchId);
     if (report && (state.reportId !== report.id || !state.autoValues)) throw new UserError("Bu günün raporu elle girildi; fotoğrafı raporun Düzenle'sinden ekleyin");
     const already = report ? (await dayPhotoIds(tx, report.id)).includes(photoId) : state.pendingPhotos.includes(photoId);

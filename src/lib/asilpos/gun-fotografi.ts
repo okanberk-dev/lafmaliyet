@@ -6,7 +6,7 @@ import { MAX_PHOTO_BYTES, photoExt, type PhotoMime } from "@/lib/photo-rules";
 
 /*
  * Kasanın gün sonu fotoğrafı ucunun saf kuralları (GF1; sözleşme docs/ASILPOS.md › Kasanın gün sonu fotoğrafı, uç
- * src/app/api/panel/pos/gun/fotograf/route.ts, çekirdek src/server/asilpos/gun-fotografi.ts). Kasa bilgisayarı gün sonu
+ * src/app/api/panel/pos/gun-fotografi/route.ts, çekirdek src/server/asilpos/gun-fotografi.ts). Kasa bilgisayarı gün sonu
  * alındıktan sonra yazarkasanın gün sonu fişinin (Marina: Pavo'nun detaylı Z'si; Tuzla: Beko'nun Z raporu) fotoğrafını
  * gönderir; fotoğraf panelin Kasa sayfasından eklenenle aynı depoya, aynı biçimde ve aynı okuma hattına (kasa-okc) girer.
  *

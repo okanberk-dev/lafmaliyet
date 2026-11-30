@@ -106,9 +106,9 @@ GET /api/panel/pos/gider-kategorileri (imzalı) ▶  personelin seçebildiği gi
      ◀── {version: 1, now, items: [{id, name, section}]}
 GET /api/panel/pos/personel?sube=marina ──────▶  şubenin bu ay / geçen ay maaş satırları (LM-4b; bağlantı ekranı isteyince)
      ◀── {version: 1, now, sube, items: [{ref, name, active, account}]} · 400 {error, field} · 409 {error: "wrong_branch", sube, expected} · 401 · 503
-POST /api/panel/pos/gun/fotograf (imzalı) ────▶  gün sonundan sonra yazarkasa fişinin fotoğrafı (GF1; aşağıda "Kasanın gün sonu fotoğrafı")
+POST /api/panel/pos/gun-fotografi (imzalı) ────▶  gün sonundan sonra yazarkasa fişinin fotoğrafı (GF1; aşağıda "Kasanın gün sonu fotoğrafı")
      ◀── {ok, date, photoId, yeni, durum, var, okuma} · 400 · 401 · 403 · 409 · 413 · 429 · 503
-GET /api/panel/pos/gun/fotograf?date= (imzalı) ▶ günün fotoğraf durumu {version: 1, date, tur, durum, istenir, var, etiket, beko, sinir}
+GET /api/panel/pos/gun-fotografi?date= (imzalı) ▶ günün fotoğraf durumu {version: 1, date, tur, durum, istenir, var, etiket, beko, sinir}
 ```
 
 ### Gün sonu: `POST /api/pos/gun`
@@ -2263,8 +2263,8 @@ başına kasadan en çok 6 fotoğraf; telefondan ekleme yolu aynen kalır.
 ```
 Kasa bilgisayarı (gün sonu panele ulaştı)           Asil yönetim paneli
 ───────────────────────────────────────────        ─────────────────────────────────────────────
-GET /api/panel/pos/gun/fotograf?date=G  ────────▶  günün durumu (istenir mi, kaç fotoğraf var)
-POST /api/panel/pos/gun/fotograf        ────────▶  imza → şube (anahtardan) → gövde → hız → gün → sınırlar
+GET /api/panel/pos/gun-fotografi?date=G  ────────▶  günün durumu (istenir mi, kaç fotoğraf var)
+POST /api/panel/pos/gun-fotografi        ────────▶  imza → şube (anahtardan) → gövde → hız → gün → sınırlar
   {version, date, tur, requestId,                    ├─ photos: panelin Kasa sayfasıyla aynı depo ve satır
    gonderen?, sube?, gorsel}                         ├─ günün otomatik raporuna bağlanır (rapor yoksa günün kaydında bekler)
                                                      └─ yanıttan sonra (after): okuma (ucuz → güçlü → kod), karşılaştırma,
@@ -2280,10 +2280,10 @@ fotoğrafı), aynı karşılaştırma ve e-posta (`refreshDayPhotoCheck`, `sendP
 fotoğraflarla aynı yerde "Pavo gün sonu fişi · AsilPOS'tan · Ayşe · 23:52" etiketiyle görünür (ad kasiyerin
 bildirdiği). Yanlış fotoğraf bugünkü kuralla kalkar: yönetici siler, personel kaldırılmasını ister.
 
-### İstek: `POST /api/panel/pos/gun/fotograf`
+### İstek: `POST /api/panel/pos/gun-fotografi`
 
 ```
-POST /api/panel/pos/gun/fotograf
+POST /api/panel/pos/gun-fotografi
 content-type: application/json
 x-laf-timestamp: 1796461203
 x-laf-signature: v1=<hex>
@@ -2292,7 +2292,7 @@ x-laf-signature: v1=<hex>
 ```
 
 - **İmza** öteki kasa uçlarıyla aynı: şubenin kendi kasa anahtarı, `x-laf-timestamp` (unix saniye) ve
-  `x-laf-signature: v1=<hex>`, HMAC-SHA256(zaman \n `POST` \n `/api/panel/pos/gun/fotograf` \n sıralı sorgu \n
+  `x-laf-signature: v1=<hex>`, HMAC-SHA256(zaman \n `POST` \n `/api/panel/pos/gun-fotografi` \n sıralı sorgu \n
   sha256(gövdenin UTF-8 baytları)); ±5 dakika (tekrar koruması: eski imza geçmez; 5 dakika içinde aynı istek yeniden
   gelirse `requestId` aynı kaydı döndürür). İmzalanan metin gönderilen gövdenin kendisidir. **Şube anahtardan
   tanınır**: başka şubenin gününe yazılamaz.
@@ -2329,7 +2329,7 @@ termal fişin rakamları bu çözünürlükte okunur. WhatsApp Web'den indirilen
 
 Kasa 200'ü yalnız gövdede `ok: true` ve gönderdiği `date` varsa gönderildi sayar (pos/gun'daki kural).
 
-### Durum: `GET /api/panel/pos/gun/fotograf?date=YYYY-AA-GG`
+### Durum: `GET /api/panel/pos/gun-fotografi?date=YYYY-AA-GG`
 
 Kasa "Fotoğraf ekle"yi ne zaman göstereceğini buradan öğrenir (gün sonu 200 aldıktan sonra; ekran açıkken en sık dakikada
 bir). İmza aynı (`GET`, boş gövde, sorgu imzada). Sorgu: `date` (zorunlu), `sube` (isteğe bağlı). Başka sorgu 400.
@@ -2406,7 +2406,7 @@ Sıra: anahtar → boyut → imza → gövde → şube → hız → aynı `reque
 ### Dosyalar ve testler
 
 `src/lib/asilpos/gun-fotografi.ts` (saf: gövde, yol, işaret, sınırlar), `src/server/asilpos/gun-fotografi.ts` (çekirdek:
-POST, GET, yanıttan sonraki okuma), `src/app/api/panel/pos/gun/fotograf/route.ts` (uç: boyut, sınırlı okuma, günlük),
+POST, GET, yanıttan sonraki okuma), `src/app/api/panel/pos/gun-fotografi/route.ts` (uç: boyut, sınırlı okuma, günlük),
 `src/server/asilpos/foto.ts` (`attachAsilposDayPhotoCore`'un kasa ekleyeni, `KASA_PHOTO_ACTION`),
 `src/server/storage/photos.ts` (`savePhoto`: yükleyensiz kayıt ve verilen yol), `src/server/data/cash-photos.ts` ve
 `src/lib/photo-rules.ts` (`from: "asilpos"`, etiket). Testler: `tests/kasa-gun-fotografi.test.ts` (saf) ve
@@ -2505,7 +2505,7 @@ POST, GET, yanıttan sonraki okuma), `src/app/api/panel/pos/gun/fotograf/route.t
 | `src/lib/asilpos/foto.ts`, `src/server/asilpos/foto.ts`, `src/app/panel/kasa/asilpos-photo.tsx` | Gün sonu tam: personelin gün sonu fotoğrafı (istenen fotoğraflar, rapora bağlama, rapor yokken bekleme, Bugün'ün ve ay satırının durumu), fotoğraf ↔ AsilPOS karşılaştırması ve yöneticinin "Banka POS'a yaz"ı |
 | `tests/asilpos-gun-sonu-tam.test.ts`, `tests/asilpos-gun-sonu-tam-db.test.ts` | Gün sonu tam: alanların okunması, Banka POS ve yazarkasanın otomatik değerleri ve eksiklerin metni, birleştirme, Pavo kartı, kart karşılaştırması, fotoğraf ↔ AsilPOS, Bugün, gün görünümü, e-posta; veritabanında 22.11 kabul günü, personelin fotoğrafı (sürüm ve sayan değişmez), Pavo'nun sonradan gelişi ve elle yazılan alanın korunması, "Banka POS'a yaz", sayımsız günün bekleyen fotoğrafı |
 | `src/server/data/asilpos-day.ts` | Kasa raporunun okuyucusu (yalnız Z; `loadKasaAsilpos` ve ay görünümünün `loadKasaAsilposDays` yalnız geçiş gününden sonra), günün kanıtı (`kasaEvidence`) |
-| `src/lib/asilpos/gun-fotografi.ts`, `src/server/asilpos/gun-fotografi.ts`, `src/app/api/panel/pos/gun/fotograf/route.ts` | Kasanın gün sonu fotoğrafı (GF1): gövde, tekrar güvenli yol ve kaynak işareti (saf); çekirdek (POST, GET, yanıttan sonraki okuma); uç |
+| `src/lib/asilpos/gun-fotografi.ts`, `src/server/asilpos/gun-fotografi.ts`, `src/app/api/panel/pos/gun-fotografi/route.ts` | Kasanın gün sonu fotoğrafı (GF1): gövde, tekrar güvenli yol ve kaynak işareti (saf); çekirdek (POST, GET, yanıttan sonraki okuma); uç |
 | `tests/kasa-gun-fotografi.test.ts`, `tests/kasa-gun-fotografi-db.test.ts` | Kasanın gün sonu fotoğrafı: gövde, yol, etiket; veritabanında uçla yükleme, bağlama, güvenlik, sınırlar, okuma hattı |
 | `src/app/api/pos/gun/route.ts`, `src/app/api/panel/pos/urunler/route.ts`, `src/app/api/panel/pos/modpos-gunler/route.ts`, `src/app/api/panel/pos/devir/route.ts`, `src/app/api/panel/pos/gider-kategorileri/route.ts`, `src/app/api/panel/pos/personel/route.ts` | Uçlar |
 | `src/lib/asilpos/devir.ts`, `src/server/asilpos/devir.ts` | Kasa zinciri (Faz 3): bir günün devri (`nextOpening`; 200 yanıtı ve devir ucu) |

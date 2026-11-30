@@ -486,7 +486,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Kod paketleri:
 - **[İkisi] Kasa bilgisayarından gün sonu fotoğrafı** (GF1; sahibin 30 Kasım 23:00 isteği): panel payı PR #251 açık
-  (dal `gf1-gun-sonu-fotografi`): imzalı `POST` / `GET /api/panel/pos/gun/fotograf`, fotoğraf panelden eklenenle aynı
+  (dal `gf1-gun-sonu-fotografi`): imzalı `POST` / `GET /api/panel/pos/gun-fotografi`, fotoğraf panelden eklenenle aynı
   depo, rapor ve okuma; göç yok. Kalan: kasa payı (AsilPOS deposu), yalnız
   [docs/ASILPOS.md › Kasanın gün sonu fotoğrafı](docs/ASILPOS.md#kasanın-gün-sonu-fotoğrafı-1-aralık-2026) ile; eski
   panelde 404 = düğme gizli, ipucu metni.

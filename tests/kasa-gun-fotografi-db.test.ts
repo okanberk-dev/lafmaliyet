@@ -42,7 +42,7 @@ const DB_NAME = `lm_kasa_foto_${process.pid}`;
 const KEY_M = "marina-kasasi-foto-uydurma-anahtar-0123456789-abcdef";
 const KEY_T = "tuzla-kasasi-foto-uydurma-anahtar-0123456789-abcdefgh";
 const KEY_X = "hicbir-kasanin-olmayan-foto-anahtari-0123456789-abcd";
-const URL_FOTO = "https://ladmin.ornek.invalid/api/panel/pos/gun/fotograf";
+const URL_FOTO = "https://ladmin.ornek.invalid/api/panel/pos/gun-fotografi";
 const URL_BAGLANTI = "https://ladmin.ornek.invalid/api/panel/pos/baglanti";
 /** Dün (iş günü): kasa gün sonunu göndermiş, fotoğrafı gönderiyor */
 const DAY = addDays(businessDate(new Date()), -1);
@@ -76,7 +76,7 @@ type Body = Record<string, unknown>;
 describe("kasanın gün sonu fotoğrafı ucu: veritabanında", { skip: !SERVER_URL && "KASA_FOTO_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
   let db: DB;
-  let route: typeof import("../src/app/api/panel/pos/gun/fotograf/route");
+  let route: typeof import("../src/app/api/panel/pos/gun-fotografi/route");
   let baglanti: typeof import("../src/app/api/panel/pos/baglanti/route");
   let core: typeof import("../src/server/asilpos/gun-fotografi");
   let ingest: typeof import("../src/server/asilpos/ingest");
@@ -149,7 +149,7 @@ describe("kasanın gün sonu fotoğrafı ucu: veritabanında", { skip: !SERVER_U
     db = (await import("../src/server/db")).getDb();
     await migrate(db, { migrationsFolder: "drizzle" });
     await seedBranches(db);
-    route = await import("../src/app/api/panel/pos/gun/fotograf/route");
+    route = await import("../src/app/api/panel/pos/gun-fotografi/route");
     baglanti = await import("../src/app/api/panel/pos/baglanti/route");
     core = await import("../src/server/asilpos/gun-fotografi");
     ingest = await import("../src/server/asilpos/ingest");

@@ -91,7 +91,7 @@ describe("kasanın gün sonu fotoğrafı: depodaki yol", () => {
 
 describe("kasanın gün sonu fotoğrafı: kaynak", () => {
   test("uç pos/gun ve bağlantı ucuna dokunmaz; günlüğe görsel ve ad yazmaz", () => {
-    const route = readFileSync("src/app/api/panel/pos/gun/fotograf/route.ts", "utf8");
+    const route = readFileSync("src/app/api/panel/pos/gun-fotografi/route.ts", "utf8");
     assert.match(route, /posRequestCaller/);
     assert.doesNotMatch(route, /gonderen|requestId\}/);
     const gun = readFileSync("src/app/api/pos/gun/route.ts", "utf8");
