@@ -59,7 +59,7 @@ let pullQueuedAt = 0;
  * (`inTx`) havuzdan ikinci bir bağlantı açılmaz, çekme atlanır (sonraki çekme düzeltir). Çekmenin hatası yalnız
  * günlüğe: kullanıcının hatası zaten gösteriliyor.
  */
-async function pullSoon(inTx: boolean): Promise<void> {
+export async function pullSoon(inTx: boolean): Promise<void> {
   const run = async () => {
     try {
       await syncSiteMenu("manual");

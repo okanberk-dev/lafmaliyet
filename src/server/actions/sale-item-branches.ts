@@ -11,6 +11,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { cancelPanelBranchPrice, setSaleItemBranches, writePanelBranchPrice } from "@/server/menu/sale-items";
+import { writeSiteListed } from "@/server/site-menu/listed";
 import { lockMenu } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
@@ -64,6 +65,32 @@ export async function setProductBranch(input: z.input<typeof branchInput>) {
       refresh();
     }
     return { changed: r.changed.length > 0, branch: name };
+  });
+}
+
+const customerInput = z.object({ productId: zId, branchId: zBranch, listed: z.boolean() });
+
+/**
+ * "Müşteri menüsünde de göster" (P5; tasarım §8.1): bağlı ürünün kalemi ana şube dışındaki site şubesinin (Marina)
+ * menüsüne konur ya da çıkarılır. Önce sitede (`{id, branch, listed}`); site kabul edince panelde kopya ve şube satırı,
+ * yalnız o şubenin kasaya giden işareti. Siteye ulaşılamazsa ya da site reddederse panelde hiçbir şey yazılmaz.
+ * Yalnız yönetici; İşlem geçmişine şubesiyle
+ */
+export async function setProductCustomerMenu(input: z.input<typeof customerInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = customerInput.parse(input);
+    const r = await writeSiteListed(me, { productId: d.productId, branch: d.branchId, listed: d.listed });
+    if (r.changed) {
+      await logActivity(
+        me,
+        d.listed ? "Ürün şubenin müşteri menüsüne eklendi" : "Ürün şubenin müşteri menüsünden çıkarıldı",
+        `${r.name} · ${r.branchName} (laffogato.net: uygulama, masa QR'ı ve kasa)`,
+        { branchId: d.branchId },
+      );
+    }
+    refresh();
+    return { changed: r.changed, branch: r.branchName };
   });
 }
 

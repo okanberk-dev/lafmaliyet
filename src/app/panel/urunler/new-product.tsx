@@ -59,6 +59,8 @@ export interface NewProductBranches {
   branches: { id: string; name: string; site: boolean }[];
   defaults: string[];
   homeBranch: string | null;
+  /** Site kalem açmada `branches` alıyor (`writes.createBranches`, P5): Marina'ya özel ürün yalnız Marina'da açılır */
+  createBranches?: boolean;
 }
 
 /**
@@ -126,9 +128,10 @@ interface SiteProblem {
  *
  * "Hangi şubede satılacak" (`branches` verildiyse; Ş-E4): çoklu seçim, varsayılan seçili şube, "Tümü"de boş ve zorunlu.
  * Ürün seçilen şubelerin menüsüne girer (o şubelerin kasasına; menünün kaynağı geçiş dönemindeyse). "Müşteri menüsünde de
- * göster" yalnız sitenin ana şubesi seçiliyken açılır (bugünkü davranış: siteye, uygulamaya ve o şubenin kasasına);
- * ana şube dışındaki site şubesinde kapalı ve nedeni yazılı (tasarım §8.1). Açıkken ürünün şubeleri sitenin kuralıyla
- * yazılır: öbür seçilen şubeler eklenmez (pencere söyler)
+ * göster": site kalem açmada şubeyi duyurduysa (P5) seçilen her site şubesi için (yalnız Marina seçiliyse kalem sitede
+ * yalnız Marina'da: uygulamada şube Marina ve Marina masa QR'ında; web menüsünde ve Tuzla'da görünmez); eski sitede
+ * yalnız ana şube seçiliyken, ana şube dışındaki site şubesinde kapalı ve nedeni yazılı (tasarım §8.1). Açıkken
+ * ürünün şubeleri sitenin kuralıyla yazılır: site şubesi olmayan seçilen şubeler eklenmez (pencere söyler)
  */
 export function NewProductDialog({
   categories,
@@ -163,7 +166,9 @@ export function NewProductDialog({
   // Hangi şubede satılacak: varsayılan seçili şube ("Tümü"de boş)
   const [selected, setSelected] = useState<string[]>(() => branches?.defaults ?? []);
   const [branchError, setBranchError] = useState<string | null>(null);
-  const choice = branches ? customerMenuChoice({ selected, branches: branches.branches, homeBranch: branches.homeBranch }) : null;
+  const choice = branches ? customerMenuChoice({ selected, branches: branches.branches, homeBranch: branches.homeBranch, createBranches: branches.createBranches }) : null;
+  // Müşteri yüzü: hangi şubenin menüsü (yalnız Marina seçiliyse web menüsünde görünmez)
+  const face = choice?.kind === "available" ? choice.face : null;
   // Müşteri menüsünde de göster: seçenek varsa varsayılan açık (pencere açıkken şube seçimi değişirse dokunulmadıkça onu
   // izler); şube seçimi verildiyse yalnız sitenin ana şubesi seçiliyken
   const siteCategories = site?.option.kind === "available" && (choice === null || choice.kind === "available") ? site.option.categories : null;
@@ -254,7 +259,7 @@ export function NewProductDialog({
     if (!res.ok) return void toast.error(res.error);
     const r = res.data;
     if (r.status === "created") {
-      const notice = createdNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered, homeName: r.homeName });
+      const notice = createdNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered, homeName: r.face.home && !r.face.others.length ? r.homeName : r.face });
       toast.success(notice.title, {
         description: copyFrom ? `${notice.description} ${copiedSummary(r.first)}` : notice.description,
         duration: 12_000,
@@ -469,9 +474,11 @@ export function NewProductDialog({
         {site?.option.kind === "other-branch" ? <p className="text-xs leading-5 text-ink-mute">{otherBranchMessage(site.option.homeName)}</p> : null}
         {site?.option.kind === "available" && (choice === null || choice.kind === "available") ? (
           <ToggleRow
-            title={siteCreateLabel(site.option.homeName)}
-            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${siteCreateKasaNote(site.option.homeName)}${
-              branches && onSite && selected.some((id) => id !== branches.homeBranch) ? " Siteye bağlı ürünün şubeleri sitenin durumunu izler: öbür seçilen şubeler eklenmez." : ""
+            title={siteCreateLabel(face ?? site.option.homeName)}
+            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${siteCreateKasaNote(face ?? site.option.homeName)}${
+              branches && onSite && choice?.kind === "available" && selected.some((id) => !choice.siteBranches.includes(id))
+                ? " Siteye bağlı ürünün şubeleri sitenin durumunu izler: öbür seçilen şubeler eklenmez."
+                : ""
             }`}
             checked={onSite}
             onChange={(v) => {

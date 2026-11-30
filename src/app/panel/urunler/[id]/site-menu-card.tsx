@@ -235,7 +235,7 @@ export function SiteMenuCard({
               <p className="text-xs leading-5 text-ink-mute">{karmaLinkBlockedText(open.karma)}</p>
             ) : open?.option.kind === "available" ? (
               <div className="space-y-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
-                <p className="text-[13px] leading-5 text-ink-soft">{openExistingHint(open.option.homeName)}</p>
+                <p className="text-[13px] leading-5 text-ink-soft">{openExistingHint(open.option.face ?? open.option.homeName)}</p>
                 <Button size="sm" onClick={() => setOpenDialog(true)} disabled={busy || dirty}>
                   <Globe size={15} aria-hidden="true" /> Sitede aç ve bağla
                 </Button>
@@ -258,7 +258,7 @@ export function SiteMenuCard({
           product={product}
           rows={open.rows}
           categories={open.option.categories}
-          homeName={open.option.homeName}
+          homeName={open.option.face ?? open.option.homeName}
           items={open.items}
           onClose={() => setOpenDialog(false)}
           onAdopted={onAdopted}

@@ -103,20 +103,22 @@ test("Ürünler listesi şube kapsamlı: şubenin menüsü ve Şubesiz ürünler
   assert.match(table, /\(!onlyUnassigned \|\| r\.branches\?\.unassigned === true\)/);
 });
 
-test("Müşteri menüsünde de göster: ana şube seçiliyse açılır; yalnız Marina seçiliyse kapalı ve nedeni yazılı; site şubesi yoksa yok", () => {
+test("Müşteri menüsünde de göster (eski site): ana şube seçiliyse açılır; yalnız Marina seçiliyse kapalı ve nedeni yazılı; site şubesi yoksa yok", () => {
   const branches = [
     { id: "tuzla", name: "Tuzla", site: true },
     { id: "marina", name: "Marina", site: true },
     { id: "kadikoy", name: "Kadıköy", site: false },
   ];
   const choice = (selected: string[], homeBranch: string | null = "tuzla") => customerMenuChoice({ selected, branches, homeBranch });
-  assert.deepEqual(choice(["tuzla"]), { kind: "available" });
-  assert.deepEqual(choice(["tuzla", "marina"]), { kind: "available" });
+  const tuzlaOnly = { kind: "available", siteBranches: ["tuzla"], face: { home: "Tuzla", others: [] } };
+  assert.deepEqual(choice(["tuzla"]), tuzlaOnly);
+  // Eski site kalemi yalnız ana şubede açar: Marina seçilse de sitede yalnız Tuzla
+  assert.deepEqual(choice(["tuzla", "marina"]), tuzlaOnly);
   assert.deepEqual(choice(["kadikoy"]), { kind: "hidden" });
   assert.deepEqual(choice([]), { kind: "hidden" });
   const blocked = choice(["marina", "kadikoy"]);
   assert.equal(blocked.kind, "blocked");
-  assert.match(blocked.kind === "blocked" ? blocked.reason : "", /^Marina için müşteri menüsüne .* yazım henüz yok/);
+  assert.match(blocked.kind === "blocked" ? blocked.reason : "", /^Marina için müşteri menüsüne .* laffogato\.net'in güncel olması gerekiyor/);
   assert.equal(choice(["tuzla"], null).kind, "blocked", "ana şubeyi duyurmayan site");
   // Pencere: seçim zorunlu, seçenek yalnız açılabiliyorken; sunucu ana şube seçilmediyse reddeder
   const dialog = read("src/app/panel/urunler/new-product.tsx");
@@ -124,7 +126,7 @@ test("Müşteri menüsünde de göster: ana şube seçiliyse açılır; yalnız 
   assert.match(dialog, /label="Müşteri menüsünde de göster"/);
   assert.match(dialog, /\{choice\?\.kind === "blocked" \? <p className="text-xs leading-5 text-ink-mute">\{choice\.reason\}<\/p> : null\}/);
   const create = read("src/server/site-menu/create.ts");
-  assert.match(create, /if \(branches \? !branches\.includes\(home\.id\) : !siteScopeAllowed\(scope, home\.id\)\) throw new UserError\(otherBranchMessage\(home\.name\)\);/);
+  assert.match(create, /\} else if \(branches \? !branches\.includes\(home\.id\) : !siteScopeAllowed\(scope, home\.id\)\) \{\s*throw new UserError\(otherBranchMessage\(home\.name\)\);/);
 });
 
 test("bağsız kalemin şube fiyatı: 0 ve eksi reddedilir; Tuzla dahil her şube; değişmeyen boy kendi değerinde; an aralığı", () => {
@@ -221,7 +223,7 @@ test("kilit sırası: yeni ürün açan her yol önce menü kilidini, sonra yeni
 test("site bağı: kalkınca kalem Şubesiz olur (karma kasası ikizini açmasın); bağlanınca panelin anı gelmemiş şube fiyatı silinir, yürürlüktekiler okunmaz", () => {
   const sale = read("src/server/menu/sale-items.ts");
   const sync = sale.slice(sale.indexOf("export async function syncSaleItems"), sale.indexOf("export async function loadBranchMenu"));
-  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target\);\s*await dropFuturePanelPrices\(tx, target, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*\}/);
+  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target, choice\.siteMenuId, now\);\s*await dropFuturePanelPrices\(tx, target, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*\}/);
   const drop = sale.slice(sale.indexOf("async function dropBranchesOnUnlink"), sale.indexOf("async function dropFuturePanelPrices"));
   assert.match(drop, /\.set\(\{ onMenu: false, customerMenu: false, updatedAt: at \}\)/);
   const future = sale.slice(sale.indexOf("async function dropFuturePanelPrices"));

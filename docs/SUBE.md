@@ -983,6 +983,9 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   özelliği açık bir şube seçiliyken görünür, sitenin ana şubesi (Tuzla) seçiliyken açılır. Davranış bugünkü gibi: siteye,
   uygulamaya ve Tuzla kasasına gider; siteye bağlı ürünün şubeleri sitenin kuralıyla yazılır (öbür seçilen şubeler
   eklenmez, pencere söyler). Yalnız Marina seçiliyse kapalı, nedeni yazılı (sitede şube kalıcı bilgisi gelene dek, §8.1).
+  **P5'ten beri** (30 Kas 2026; site `writes.createBranches` duyurduysa) yalnız Marina seçiliyken de açılır: ürün sitede
+  yalnız Marina'da listelenir (uygulamada şube Marina, Marina masa QR'ı ve Marina kasası; web menüsünde ve Tuzla'da yok),
+  Tuzla ve Marina birlikte seçilince ikisinde ([SITE-MENU.md](SITE-MENU.md) › Kalemin şubeleri).
   Kipi `karma` olan şubenin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4: kasada ikizi açılırdı): ürün
   kartının "Sitede aç ve bağla"sı kapalı ve nedeni yazılı; aynı adlı bağsız kalemi karma şubesinde olan yeni ürün de
   sitede açılmaz. İkisi de siteye istek gitmeden reddeder (önce açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz
@@ -991,6 +994,10 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   şubenin menüsüne alma ya da çıkarma (satır silinmez, `on_menu = false`: kasa "kaldırıldı"yı okur) ve **şube fiyatı**
   buradan, yalnız panelde (`sale_item_branch_prices`, `source = 'panel'`; Tuzla dahil her şube). **Bağlı** üründe salt
   okunur, nedeni yazılı: şubeleri sitenin durumunu izler (§8.1); şube fiyatı Fiyatlar › Şube fiyatı'ndan önce siteye.
+  **P5'ten beri** bağlı üründe Marina satırında **"Müşteri menüsünde de göster"**: açınca kalem sitede Marina'da
+  listelenir (uygulama, Marina masa QR'ı ve kasası), kapatınca çıkarılır; önce site, sonra panelin satırı. Tuzla satırı
+  salt okunur kalır. Şube satırları her çekmede sitenin `branches`'ını izler ([SITE-MENU.md](SITE-MENU.md) › Kalemin
+  şubeleri).
   **Site bağı kalkınca** (bağlantı kaldırıldı ya da kalem sitede silindi) ürün **Şubesiz** olur: şube satırları kapanır
   (`on_menu` ve `customer_menu` false; satır silinmez), geri doldurmanın bağsız ürün kuralındaki gibi. Kendiliğinden
   kasaya gitmez (karma kasası onu yeni panel ürünü olarak açar, siteden gelenin ikizi ya da silinen ürünün geri gelmesi

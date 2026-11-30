@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq, sql } from "drizzle-orm";
 
+import { siteBagli } from "@/lib/branch-features";
 import { cleanName } from "@/lib/count-item";
 import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import {
@@ -22,7 +23,9 @@ import {
   siteOnlyMessage,
   siteScopeAllowed,
   type SiteCreateBody,
+  type SiteFace,
 } from "@/lib/site-menu/create";
+import { createBranchesUnsettledMessage, extraCreateBranches } from "@/lib/site-menu/listed";
 import type { PanelSize } from "@/lib/site-menu/new-product";
 import type { SaleValues } from "@/lib/site-menu/plan";
 import type { PushFailure } from "@/lib/site-menu/push";
@@ -36,6 +39,7 @@ import { karmaSiteBlock } from "@/server/menu/sale-items";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 
 import { assertNewFromSite, createLinkedProducts, LINK_OFF_ERROR, linkAllOrNothing, type LinkedProduct, type NewFromSiteResult } from "./link";
+import { closeExtraBranch } from "./listed";
 import { callSite, readMenuSyncState, readSiteSnapshot, SiteRequestError } from "./sync";
 
 /**
@@ -91,7 +95,14 @@ async function priorAttempt(requestId: string): Promise<Attempt | null> {
 
 export type CreateOnSiteOutcome =
   /** Kalem açık: 201 `created:true`, 200 `created:false` ya da sonucu bilinmeyen denemeden sonra 409 (`recovered`) */
-  | { kind: "created"; item: SiteMenuItem | null; created: boolean; recovered: boolean }
+  | {
+      kind: "created";
+      item: SiteMenuItem | null;
+      created: boolean;
+      recovered: boolean;
+      /** Sitenin `otherBranchesClosed`'u (öbür şubelerin satırı yazıldı mı); yanıtta yoksa null */
+      closed: boolean | null;
+    }
   /** Sonucu bilinmeyen deneme (zaman aşımı, ağ, 5xx): aynı `requestId` ile yeniden denemek güvenli */
   | { kind: "unknown"; failure: PushFailure; message: string }
   /** İlk denemede 409 `duplicate_name`: sitede aynı adlı kalem var */
@@ -115,14 +126,16 @@ export async function createOnSite(body: SiteCreateBody): Promise<CreateOnSiteOu
     return { kind: "unknown", failure: e.failure, message: createFailureMessage(e.failure) };
   }
   if (res.ok) {
-    const created = res.status === 201 || (res.json as { created?: unknown } | null)?.created === true;
-    return { kind: "created", item: parseSiteMenuAnswer(res.json), created, recovered: false };
+    const answer = res.json as { created?: unknown; otherBranchesClosed?: unknown } | null;
+    const created = res.status === 201 || answer?.created === true;
+    const closed = typeof answer?.otherBranchesClosed === "boolean" ? answer.otherBranchesClosed : null;
+    return { kind: "created", item: parseSiteMenuAnswer(res.json), created, recovered: false, closed };
   }
   const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json) };
   if (res.status === 409 && failure.error === "duplicate_name") {
     const item = parseSiteMenuAnswer(res.json);
     // Aynı `requestId`'nin sonucu bilinmeyen denemesinden sonra: kalem o denemede açılmış (site requestId'yi bulamadı)
-    if (prior) return { kind: "created", item, created: false, recovered: true };
+    if (prior) return { kind: "created", item, created: false, recovered: true, closed: null };
     return { kind: "duplicate", item };
   }
   if (isUnknownOutcome(failure)) {
@@ -164,6 +177,8 @@ export type SiteProductResult =
       siteName: string;
       /** Sitenin ana şubesinin paneldeki adı (web ve uygulama onun) */
       homeName: string;
+      /** Ürünün müşteri yüzü (P5: yalnız Marina'da ya da iki şubede); bildirim bunu söyler */
+      face: SiteFace;
       /** Sitenin panelinde kalemin düzenleme sayfası (görsel, açıklama) */
       adminUrl: string;
       /** Kalem sitede Satışta açıldı */
@@ -195,14 +210,94 @@ async function siteCreateContext(categoryKey: string, branches?: readonly string
   const state = await readMenuSyncState();
   if (!state.writesCreate || !state.homeBranch) throw new UserError(SITE_CREATE_UNSUPPORTED);
   const scope = await currentBranchScope();
-  const home = (await listBranches()).find((b) => b.id === state.homeBranch);
+  const all = await listBranches();
+  const home = all.find((b) => b.id === state.homeBranch);
   if (!home) throw new UserError(SITE_CREATE_UNSUPPORTED);
-  // Bu adımda yalnız ana şube için (K28): başka şube seçiliyken siteye istek gitmez, ürün kasadan ya da Uzaktan'dan eklenir.
-  // Yeni ürün penceresi "Hangi şubede satılacak"ı gönderir (Ş-E4): ana şube seçildiyse açılır (şube seçiciden bağımsız);
-  // göndermeyen eski istemcide bugünkü kural (şube seçici "Tümü" ya da ana şube)
-  if (branches ? !branches.includes(home.id) : !siteScopeAllowed(scope, home.id)) throw new UserError(otherBranchMessage(home.name));
+  // Müşteri yüzü (P5): site `writes.createBranches` duyurduysa seçilen site şubeleri (ana şube dışındaki de, ör. yalnız
+  // Marina) gövdenin `branches`'ı olur; yalnız ana şube seçiliyse alan gönderilmez (bugünkü istek bayt bayt aynı).
+  // Duyurmadıysa bugünkü kural (K28): yalnız ana şube için; başka şube seçiliyken siteye istek gitmez, ürün kasadan ya
+  // da Uzaktan'dan eklenir. Yeni ürün penceresi "Hangi şubede satılacak"ı gönderir (Ş-E4: şube seçiciden bağımsız);
+  // göndermeyen eski istemcide şube seçici ("Tümü" ya da ana şube)
+  let siteBranches: string[] | null = null;
+  let face: SiteFace = { home: home.name, others: [] };
+  const chosen = branches ? all.filter((b) => branches.includes(b.id) && b.kind === "fiziksel" && b.active && siteBagli(b)) : [];
+  if (branches && state.writesCreateBranches && chosen.length) {
+    const ids = chosen.map((b) => b.id);
+    if (!(ids.length === 1 && ids[0] === home.id)) siteBranches = ids;
+    face = { home: ids.includes(home.id) ? home.name : null, others: chosen.filter((b) => b.id !== home.id).map((b) => b.name) };
+  } else if (branches ? !branches.includes(home.id) : !siteScopeAllowed(scope, home.id)) {
+    throw new UserError(otherBranchMessage(home.name));
+  }
   if (!state.siteCategories.some((c) => c.key === categoryKey)) throw new UserError("Sitenin kategorisi bulunamadı; sayfayı yenileyin");
-  return { scope, home };
+  return { scope, home, siteBranches, face, names: new Map(all.map((b) => [b.id, b.name])) };
+}
+
+/**
+ * `branches` ile açılan kalemin şubeleri istenen gibi mi (sitenin "P5 için" maddesi): yanıtta `otherBranchesClosed:
+ * false` ya da `item.branches` istenenlerden fazlaysa önce aynı `requestId`'yle açılış bir kez yeniden denenir (site
+ * eksik listesiz satırı yazar), olmazsa fazla şubeye `{id, branch, listed: false}` yazılır. Düzelmezse null: çağıran
+ * panelde ürün açmaz, "Tekrar dene" aynı isteği gönderir (kalem sitede kalır; bir sonraki deneme yine düzeltir).
+ * İstenen şube ana şubeyi içermiyorsa ve kalem bu yüzden taslak kaldıysa, düzeldikten sonra menüye konur (şubesiz
+ * "menüye geri koy" listesiz ana şube satırını açmaz; sitenin docs/PANEL-MENU.md'si)
+ */
+async function settleCreateBranches(
+  body: SiteCreateBody,
+  first: { item: SiteMenuItem | null; closed: boolean | null },
+  names: ReadonlyMap<string, string>,
+): Promise<{ ok: true; item: SiteMenuItem | null } | { ok: false; message: string }> {
+  const requested = body.branches;
+  if (!requested?.length) return { ok: true, item: first.item };
+  let item = first.item;
+  let extra = extraCreateBranches(requested, item, first.closed);
+  if (extra && !extra.length) return { ok: true, item };
+  const secret = siteLinkSecret();
+  const nameOf = (ids: readonly string[] | null) => (ids?.length ? ids.map((b) => names.get(b) ?? b).join(" ve ") : "öbür şube");
+  if (!secret) return { ok: false, message: createBranchesUnsettledMessage(nameOf(extra)) };
+  // 1) Aynı requestId: site ilk açılışın yazamadığı listesiz satırı şimdi yazar (fillNotListed)
+  try {
+    const again = await createOnSite(body);
+    if (again.kind === "created" && again.item) item = again.item;
+  } catch (e) {
+    if (!(e instanceof UserError)) throw e;
+  }
+  extra = extraCreateBranches(requested, item, null);
+  // 2) Fazla şubeye listed:false
+  if (item && extra?.length) {
+    for (const branch of extra) {
+      try {
+        item = await closeExtraBranch(secret, item, branch, body.actor, names.get(branch) ?? branch);
+      } catch (e) {
+        if (!(e instanceof UserError)) throw e;
+        return { ok: false, message: createBranchesUnsettledMessage(nameOf(extra)) };
+      }
+    }
+    extra = extraCreateBranches(requested, item, null);
+  }
+  if (!item || extra === null || extra.length) return { ok: false, message: createBranchesUnsettledMessage(nameOf(extra)) };
+  // Ana şubenin satırı ilk açılışta yazılamadıysa kalem taslak kaldı: istenen menüdeyse şimdi menüye konur
+  if (body.onMenu && item.onMenu === false) {
+    try {
+      const res = await callSite(secret, "/api/panel/menu", { method: "POST", body: JSON.stringify({ id: item.id, isActive: true, actor: body.actor }) });
+      const answer = res.ok ? parseSiteMenuAnswer(res.json) : null;
+      if (answer) item = { ...answer, branches: answer.branches ?? item.branches };
+    } catch (e) {
+      // Kalem taslak kalır (bildirim "menüde gizli" der); ürün kartından QR menüde göster ile açılır
+      if (!(e instanceof SiteRequestError)) throw e;
+    }
+  }
+  return { ok: true, item };
+}
+
+/** Ürünün kaleminin menüsünde (`on_menu`) olduğu, `site` özelliği açık şubeler (P5: "Sitede aç ve bağla"nın şubeleri) */
+export async function productSiteBranches(productId: number): Promise<string[]> {
+  const rows = (await getDb().execute(sql`
+    select b.branch_id
+    from products p
+    join sale_item_branches b on b.sale_item_id = p.sale_item_id and b.on_menu
+    join branches br on br.id = b.branch_id and br.active and br.kind = 'fiziksel' and 'site' = any (br.features)
+    where p.id = ${productId}
+    order by br.sort_order, br.name`)) as unknown as { branch_id: string }[];
+  return rows.map((r) => r.branch_id);
 }
 
 /** Karma engeli varsa UserError (siteye istek gitmez); src/server/menu/sale-items.ts › karmaSiteBlock */
@@ -212,7 +307,7 @@ async function assertNoKarmaBlock(input: { productIds?: readonly number[]; name?
 }
 
 export async function createSiteProduct(user: { id?: number; name: string }, input: SiteProductInput): Promise<SiteProductResult> {
-  const { scope, home } = await siteCreateContext(input.categoryKey, input.branches);
+  const { scope, home, siteBranches, face, names } = await siteCreateContext(input.categoryKey, input.branches);
   const name = cleanName(input.name);
   const siteName = cleanSiteName(input.siteName);
   const rows = createRows(input.priceMinorL, input.size);
@@ -235,24 +330,30 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
       const same = siteNameTaken(siteName, (await readSiteSnapshot()).items);
       if (same) return { status: "duplicate", message: duplicateMessage(same.name), siteMenuId: same.id };
     }
-    const outcome = await createOnSite(
-      buildCreateBody({
-        requestId: input.requestId,
-        actor: user.name,
-        name: siteName,
-        categoryKey: input.categoryKey,
-        priceMinor: input.priceMinor,
-        priceMinorL: input.priceMinorL,
-        taxRatePct: input.taxRatePct,
-        onMenu: input.onMenu,
-      }),
-    );
+    const body = buildCreateBody({
+      requestId: input.requestId,
+      actor: user.name,
+      name: siteName,
+      categoryKey: input.categoryKey,
+      priceMinor: input.priceMinor,
+      priceMinorL: input.priceMinorL,
+      taxRatePct: input.taxRatePct,
+      onMenu: input.onMenu,
+      ...(siteBranches ? { branches: siteBranches } : {}),
+    });
+    const outcome = await createOnSite(body);
     if (outcome.kind === "unknown") return { status: "retry", message: outcome.message };
     if (outcome.kind === "duplicate") return { status: "duplicate", message: duplicateMessage(outcome.item?.name ?? siteName), siteMenuId: outcome.item?.id ?? null };
     if (!outcome.item) {
       // Site açtı ama yanıtındaki kalem okunamadı: Tekrar dene aynı requestId'yi gönderir (site aynı kalemi döner)
       await noteAttempt(input.requestId, null);
       return { status: "site-only", message: siteOnlyMessage("sitenin yanıtı okunamadı"), siteMenuId: null };
+    }
+    // Kalem istenen şubelerin dışında listelenmiş olabilir (bir satır yazılamadı): düzelmeden panelde ürün açılmaz
+    const settled = await settleCreateBranches(body, { item: outcome.item, closed: outcome.closed }, names);
+    if (!settled.ok) {
+      await noteAttempt(input.requestId, null);
+      return { status: "retry", message: settled.message };
     }
     siteMenuId = outcome.item.id;
     recovered = outcome.recovered || !outcome.created;
@@ -276,6 +377,7 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
     siteMenuId,
     siteName: linked.siteName,
     homeName: home.name,
+    face,
     adminUrl: siteAdminHref(siteUrl(), siteMenuId),
     onMenu,
     recovered,
@@ -305,6 +407,8 @@ export type ExistingOnSiteResult =
       siteMenuId: string;
       siteName: string;
       homeName: string;
+      /** Ürünün müşteri yüzü (P5) */
+      face: SiteFace;
       adminUrl: string;
       onMenu: boolean;
       recovered: boolean;
@@ -321,7 +425,10 @@ export type ExistingOnSiteResult =
  * siteCreateContext'te, ek olarak satırların hiçbiri bağlı olmamalı. Ret durumunda siteye istek gitmez.
  */
 export async function openExistingSiteProduct(user: { id?: number; name: string }, input: ExistingOnSiteInput): Promise<ExistingOnSiteResult> {
-  const { home } = await siteCreateContext(input.categoryKey);
+  // P5: site `branches` ile açmayı duyurduysa ürün, kaleminin menüsünde olduğu site şubelerinde açılır (Marina'ya özel
+  // ürün yalnız Marina'da); şubesiz ürün ya da eski site bugünkü kural (ana şube, şube seçici)
+  const membership = (await readMenuSyncState()).writesCreateBranches ? await productSiteBranches(input.productId) : [];
+  const { home, siteBranches, face, names } = await siteCreateContext(input.categoryKey, membership.length ? membership : undefined);
   const all = await getDb()
     .select({ id: s.products.id, name: s.products.name, size: s.products.size, price: s.products.price, siteMenuId: s.products.siteMenuId })
     .from(s.products);
@@ -348,23 +455,28 @@ export async function openExistingSiteProduct(user: { id?: number; name: string 
       const same = siteNameTaken(siteName, (await readSiteSnapshot()).items);
       if (same) return { status: "duplicate", message: duplicateMessage(same.name), siteMenuId: same.id };
     }
-    const outcome = await createOnSite(
-      buildCreateBody({
-        requestId: input.requestId,
-        actor: user.name,
-        name: siteName,
-        categoryKey: input.categoryKey,
-        priceMinor: input.priceMinor,
-        priceMinorL: input.priceMinorL,
-        taxRatePct: input.taxRatePct,
-        onMenu: input.onMenu,
-      }),
-    );
+    const body = buildCreateBody({
+      requestId: input.requestId,
+      actor: user.name,
+      name: siteName,
+      categoryKey: input.categoryKey,
+      priceMinor: input.priceMinor,
+      priceMinorL: input.priceMinorL,
+      taxRatePct: input.taxRatePct,
+      onMenu: input.onMenu,
+      ...(siteBranches ? { branches: siteBranches } : {}),
+    });
+    const outcome = await createOnSite(body);
     if (outcome.kind === "unknown") return { status: "retry", message: outcome.message };
     if (outcome.kind === "duplicate") return { status: "duplicate", message: duplicateMessage(outcome.item?.name ?? siteName), siteMenuId: outcome.item?.id ?? null };
     if (!outcome.item) {
       await noteAttempt(input.requestId, null);
       return { status: "site-only", message: siteOnlyLinkMessage("sitenin yanıtı okunamadı"), siteMenuId: null };
+    }
+    const settled = await settleCreateBranches(body, { item: outcome.item, closed: outcome.closed }, names);
+    if (!settled.ok) {
+      await noteAttempt(input.requestId, null);
+      return { status: "retry", message: settled.message };
     }
     siteMenuId = outcome.item.id;
     recovered = outcome.recovered || !outcome.created;
@@ -387,6 +499,7 @@ export async function openExistingSiteProduct(user: { id?: number; name: string 
     siteMenuId,
     siteName: linked[0]?.siteName ?? siteName,
     homeName: home.name,
+    face,
     adminUrl: siteAdminHref(siteUrl(), siteMenuId),
     onMenu: linked.some((l) => l.after.showOnMenu),
     recovered,

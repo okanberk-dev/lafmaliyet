@@ -1,6 +1,6 @@
 import { money, tl } from "@/lib/format";
 
-import { SITE_ACTOR_MAX, SITE_MONEY_MAX_MINOR, type SiteMenuItem } from "./schema";
+import { notListedAtHome, SITE_ACTOR_MAX, SITE_MONEY_MAX_MINOR, type SiteMenuItem } from "./schema";
 import { fromMinor, panelIsActive, slotField, slotPriceMinor, toMinor, type SiteMenuSlot, type Visibility } from "./slot";
 
 /**
@@ -71,6 +71,15 @@ export function withoutExpect(body: PushBody): PushBody {
   return rest;
 }
 
+/**
+ * Ana şubede listesiz kalem (P5: yalnız öbür şubede satılan, ör. Marina'ya özel): panelin "Menüde aktif" ve "QR menüde
+ * göster"i şubesiz yazar, yani ana şubenin satırını; orada kalem satılmıyor. Satışta / Tükendi o şubenin kasasındandır,
+ * müşteri menüsünden çıkarmak Satıldığı şubeler kartından. Yalnız sitede taslak kalmış kalemi menüye koymak (şubesiz
+ * "menüye geri koy": listesiz ana şube satırını açmaz) yazılır
+ */
+export const NOT_LISTED_VISIBILITY_ERROR =
+  "Bu ürün ana şubenin (web) menüsünde değil, yalnız öbür şubenin müşteri menüsünde: satışta / tükendi o şubenin kasasından değişir. Müşteri menüsünden çıkarmak için Satıldığı şubeler kartını kullanın; değişiklikler kaydedilmedi.";
+
 export const BROKEN_LINK_ERROR =
   "Bu ürünün site bağlantısı kopuk: kalemin sitede L fiyatı yok. Önce bağlantıyı kaldır ya da ürünü kalemin M (tek) fiyatına bağla.";
 
@@ -85,7 +94,7 @@ export function planPush(input: {
   before: SaleState;
   after: SaleState;
   actor: string;
-  siteItem?: Pick<SiteMenuItem, "priceMinor" | "priceMinorL" | "isActive"> | null;
+  siteItem?: (Pick<SiteMenuItem, "priceMinor" | "priceMinorL" | "isActive"> & Partial<Pick<SiteMenuItem, "listed" | "onMenu">>) | null;
   expect?: boolean;
 }): PushPlan {
   const { link, before, after } = input;
@@ -95,6 +104,9 @@ export function planPush(input: {
   const visibilityChanged = panelIsActive(before) !== panelIsActive(after);
   if (!priceChanged && !visibilityChanged) return { kind: "none" };
   if (link.slot === "L" && input.siteItem && !(input.siteItem.priceMinorL > 0)) return { kind: "refuse", error: BROKEN_LINK_ERROR };
+  if (visibilityChanged && notListedAtHome(input.siteItem) && !(panelIsActive(after) && input.siteItem?.onMenu === false)) {
+    return { kind: "refuse", error: NOT_LISTED_VISIBILITY_ERROR };
+  }
   if (priceChanged) {
     if (priceMinor < 1) {
       return {

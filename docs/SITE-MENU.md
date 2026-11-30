@@ -96,6 +96,8 @@ testler `tests/site-urun-acma.test.ts` ve `tests/site-urun-acma-db.test.ts` (sah
 > seçiliyse kapalı ve nedeni yazılı. Davranış aşağıdaki gibi ([SUBE.md](SUBE.md) › Hangi şubede satılacak). Kipi
 > `karma` olan şubenin menüsündeki bağsız ürün (ya da aynı adlı bağsız kalemi orada olan yeni ürün) sitede açılmaz:
 > "Sitede aç ve bağla" ve bu anahtar siteye istek göndermeden reddeder, kartta seçenek kapalı ve nedeni yazılı.
+> **P5 (30 Kasım 2026):** site `writes.createBranches` duyurduysa yalnız Marina seçiliyken de açılır ve kalem sitede
+> yalnız Marina'da listelenir (aşağıda "Kalemin şubeleri").
 
 Sahibin sözü (29 Kasım 2026): _"ladmin'den ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı
 olmadan."_ Kasa menüyü siteden aldığı için yalnız panelde açılan ürün kasaya gitmez. **Ürünler › Yeni ürün**'deki
@@ -208,6 +210,63 @@ adın parçası değildir; ModPOS'taki iki ürün ("ICED AMERICANO MEDIUM", "ICE
   (`lines[].posName`) yeni adın büyük harfi olur ("ICED AMERICANO MEDIUM"); panel onu kimlikle bağladığı için reçete
   eşleşmesi değişmez.
 - Testler: `tests/site-adi.test.ts` (bayrak, listenin kuralları, önizleme, aynı ad, gövde, hata metinleri, geri alma).
+
+### Kalemin şubeleri: Marina için "Müşteri menüsünde de göster" (P5, 30 Kasım 2026)
+
+Sahibin isteği: panelden Marina'ya eklenen ürün uygulamada ve QR'da görünsün. Tasarım
+[planlar/kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) §8.1–§8.2; site tarafı sitenin docs/PANEL-MENU.md ›
+"Kalemin şubeleri" (S3, S3b; laffogato.net'te canlı). Kural tek cümle: **web ve şubesiz uygulama Tuzla'nın (ana şube)
+listesidir**; Marina'ya özel kalem Tuzla'da listesizdir, uygulamada şube Marina seçilince ve Marina masa QR'ında görünür,
+Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `site` kalır (karma açılmadı).
+
+- **Okuma** (`src/lib/site-menu/schema.ts`, isteğe bağlı alanlar; bozuksa yok sayılır, liste yine kabul edilir):
+  kalemde `branches` (kalemi listeleyen şubeler), `listed` (ana şube listeliyor mu) ve `onMenu` (sitenin menü bayrağı);
+  okumada `writes.listed` ve `writes.createBranches`. Her başarılı çekmede `menu_sync`'e yazılır (`writesListed`,
+  `writesCreateBranches`). Eski site alanları göndermez: her şey bugünkü gibi.
+- **Ana şubede listesiz kalem Tükendi sayılmaz** (`normalizeListed`): panelin okuması Tuzla'nındır, orada listesiz kalem
+  `isActive: false` gelir; panel onun durumunu sitenin menü bayrağından (`onMenu`) okur. Marina'ya özel ürün panelde QR
+  menüden kalkmış görünmez, Tükenenler kartına düşmez (kart Tuzla'nın satırını yazar). Böyle bir üründe ürün kartının
+  "Menüde aktif" ve "QR menüde göster"i siteye gitmez, reddedilir ("satışta / tükendi o şubenin kasasından değişir");
+  yalnız sitede taslak kalmış kalemi menüye koymak (şubesiz "menüye geri koy", listesiz Tuzla satırını açmaz) yazılır
+  (`planPush`). Fiyat bugünkü gibi siteye gider (taban).
+- **Panelin şube satırları sitenin dediğini izler** (tasarım §8.1: bağlı kalemde `on_menu` ve `customer_menu` sitenin
+  `branches`'ına eşit): her çekmede (`applySiteList` › `mirrorSiteBranches`) ve bağlanınca (`syncSaleItems` ›
+  `addSiteBranches`). Yalnız `site` özelliği açık şubelerde; listelenen şubede satır açık (yoksa açılır), listelenmeyende
+  kapalı (silinmez). Değişen şubenin satırının `rev`'i ve yalnız o şubenin kasaya giden işareti oynar. Alan gelmezse
+  satırlara dokunulmaz (eski kural: bağlı kalem her site şubesinde).
+- **Ürün kartı › Satıldığı şubeler:** bağlı üründe, site `writes.listed` duyurduysa, ana şube dışındaki site şubesinin
+  satırında **"Müşteri menüsünde de göster"** anahtarı (işaret kopyadaki `branches`'tan). Açınca
+  `POST /api/panel/menu {"id","branch":"marina","listed":true,"actor","expect":{"listed":false}}`, kapatınca
+  `listed: false` (`src/server/site-menu/listed.ts` › `writeSiteListed`; eylem `setProductCustomerMenu`, yalnız
+  yönetici). Site kabul edince tek işlemde kopyadaki kalemin `branches`'ı ve kalemin şube satırı yazılır; işlem
+  geçmişinde "Ürün şubenin müşteri menüsüne eklendi / çıkarıldı" (şubesiyle). Tuzla satırı bugünkü gibi salt okunur
+  (web ve uygulama onun; eylem de reddeder). Eski sitede kart bugünkü gibi salt okunur.
+- **Hata ve eşzamanlılık:** istek imzalı, en çok 8 sn (`callSite`). Site yazmadan panel hiçbir şey yazmaz. 409 `stale`
+  (sitede bu arada değişti): yanıttaki kalemin şubeleri panele yazılır, "… menüsündeki yeri sitede bu arada değişti;
+  güncel durum panele yüklendi" denir. Zaman aşımı: "değişiklik sitede yapılmış olabilir", panel yanıttan sonra siteyi
+  yeniden okur (`pullSoon`). Ağ hatası, 4xx ve 5xx: "Marina müşteri menüsü değişmedi". Kopyaya göre zaten öyleyse istek
+  gitmez. Tek kalemlik yazım olduğundan toplu değişikliğin devre kesicisi burada yok.
+- **Tek şubeli bağlı kalem** (§8.1): fiyatı sitede tabandadır (Marina'ya özel kalemde taban Marina'nın fiyatı); Fiyatlar
+  › Şube fiyatı o şube için yazmaz ("yalnız Marina'da satılıyor: … fiyatı taban"). Ana şube dışındaki tek şubenin
+  kalemi başka bir şubeye eklenmez (ilk şubenin fiyatını o şubenin satırına taşıma adımı henüz yok; bugün iki şubede bu
+  durum çıkmaz: Tuzla buradan değişmez).
+- **Yeni ürün › "Müşteri menüsünde de göster":** site `writes.createBranches` duyurduysa seçilen her site şubesi için
+  açılır; yalnız Marina seçiliyse gövde `"branches":["marina"]` taşır (etiket "Marina: uygulama ve masa QR'ı; web
+  menüsünde görünmez"), Tuzla ve Marina birlikte `["tuzla","marina"]`, yalnız Tuzla seçiliyse gövde bugünkü gibi
+  `branches`'sız. Site yanıtta `otherBranchesClosed: false` derse ya da `item.branches` istenenlerden fazlaysa önce aynı
+  `requestId`'yle bir kez yeniden denenir (site eksik satırı yazar), olmazsa fazla şubeye `listed: false` yazılır; o da
+  olmazsa **panelde ürün açılmaz** ("Ürün sitede açıldı ama Tuzla menüsünden çıkarılamadı … Tekrar dene") ve Tekrar dene
+  aynı isteği gönderir. Tuzla satırı yazılamadığı için sitede taslak kalan kalem düzelince şubesiz "menüye geri koy"
+  ile menüye konur. Eski sitede seçenek yalnız ana şube seçiliyken (bugünkü kural).
+- **Sitede aç ve bağla:** site `writes.createBranches` duyurduysa ürün, kaleminin menüsünde olduğu site şubelerinde
+  açılır (Marina'daki bağsız ürün sitede yalnız Marina'da); şubesiz ürün ve eski site bugünkü kural.
+- **Geri alma:** seçeneği kapatmak (anahtar kapalı: `listed: false`). Kodu geri almak panel tarafında güvenlidir (alanlar
+  isteğe bağlı, göç yok); sitenin S3b geri alma cümlesi sitenin belgesinde.
+- Testler: `tests/sube-uyeligi.test.ts` (okuma, normalleştirme, gövde, plan, metinler, `planPush` reddi, tek şubeli
+  kalem) ve `tests/sube-uyeligi-db.test.ts` (sahte siteyle gerçek Postgres: Marina'ya özel yeni ürün yalnız Marina'da;
+  Tuzla seçiminde gövde değişmez; `otherBranchesClosed: false` ve kapatılamayan fazla şube; kartta ekle / çıkar ve yalnız
+  Marina'nın işareti; ağ, 500, zaman aşımı ve 409 `stale`; Tuzla, bağsız ürün ve yönetici olmayan reddedilir; eski site;
+  Sitede aç ve bağla).
 
 ### Değerlerin karşılığı
 
@@ -434,6 +493,7 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`), ürün kartının "Sitede aç ve bağla"sı (`openExistingOnSite`), sitedeki ad (`renameSiteItem`, `applySiteNames`, `undoSiteNames`) |
 | `src/lib/site-menu/rename.ts`, `src/server/site-menu/rename.ts` | Sitedeki ad: ModPOS ad listesi, önizleme planı, aynı ad denetimi, gövde, metinler, geri alma planı (saf); siteye yazım, kopya, işlem geçmişi ve geri alma kayıtları (`menu_site_renames`) |
 | `src/app/panel/urunler/site/site-names.tsx` | Site menüsü › "ModPOS adları" önizlemesi ve geri alma |
+| `src/lib/site-menu/listed.ts`, `src/server/site-menu/listed.ts` | Kalemin şubeleri (P5): `listed` gövdesi, planı ve metinleri, kalem açmada fazla şube (saf); siteye yazım, kopya ve şube satırları (`writeSiteListed`, `closeExtraBranch`) |
 | `src/lib/site-menu/create.ts`, `src/server/site-menu/create.ts` | "Sitede de satılsın": seçeneğin koşulu, gövde, aynı ad kuralı, metinler (saf); `createOnSite` ve `createSiteProduct` (sitede aç, panelde aç ve bağla) |
 | `src/server/actions/products.ts` | `updateProductPrice`, `saveRecipe`: bağlı üründe önce site; görülen değerler |
 | `src/lib/prices/seen.ts` | Açık kalmış kartın fiyatı: dokunulmadı / yazılır / çakışma (`seenPriceDecision`) ve metinleri (saf) |
