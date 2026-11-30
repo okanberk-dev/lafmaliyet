@@ -144,6 +144,8 @@ export interface SaleItemBranchRecord {
   onMenu: boolean;
   customerMenu: boolean;
   sortOrder: number | null;
+  /** Yalnız bu şubeyi değiştiren yazımların sayacı (göç 0107; yoksa 0): kasaya giden `rev` kalemin rev'i + bu */
+  rev?: number;
 }
 
 export interface SaleItemPriceRecord {
@@ -168,6 +170,7 @@ export interface BranchMenuItem {
   isService: boolean;
   imageKey: string | null;
   siteMenuId: string | null;
+  /** Bu şubenin kasasına giden sürüm: kalemin `rev`'i + şubenin satırının `rev`'i (yalnız o şubeyi değiştiren yazımlar) */
   rev: number;
   /** Şubenin menüsünde (kalem arşivliyse false) */
   onMenu: boolean;
@@ -235,7 +238,7 @@ export function branchMenu(input: {
       isService: item.isService,
       imageKey: item.imageKey,
       siteMenuId: item.siteMenuId,
-      rev: item.rev,
+      rev: item.rev + (b.rev ?? 0),
       onMenu: b.onMenu && item.archivedAt === null,
       customerMenu: b.customerMenu,
       sortOrder: b.sortOrder,

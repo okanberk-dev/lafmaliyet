@@ -1,6 +1,6 @@
 // Kasanın menü ucu (docs/ASILPOS.md › Kasanın menü ucu; tasarım docs/planlar/kasa-menu-panelden.md §3, §5.1, P2): saf
 // kurallar (src/lib/menu/pos-menu.ts) ve kaynaktan sabitlenen kurallar:
-// - kip: `site` varsayılan, "diğer şubeyle aynı" yok, **hiçbir ekran, eylem ve uç yazamaz**;
+// - kip: `site` varsayılan, "diğer şubeyle aynı" yok; yalnız Şube ayarları'ndaki eylem yazar (P3: yönetici, site ↔ karma, panel kapalı);
 // - işaret `"<n>.<p>"`, ETag karşılaştırması, sorgunun okunuşu (bilinmeyen alan ve bozuk `after` 400);
 // - içerik: kategoriler, kalemler (kimlik sırası), sayfalama (2.000 sınırı); maliyet ve reçete gitmez;
 // - uç: bağlantı, imza, önbelleksiz, oturumsuz; hız sınırı imzadan sonra; önce sayaç sonra içerik;
@@ -24,11 +24,15 @@ import type { Product } from "../src/lib/calc/types";
 import {
   etagTutuyor,
   MENU_ISARET_DESENI,
+  MENU_KAYNAGI_PANEL_KAPALI,
+  MENU_KAYNAGI_SITESIZ,
   MENU_KAYNAKLARI,
   menuEtag,
   menuIsaret,
   menuKaynagiMetni,
   menuKaynagiOku,
+  menuKaynagiSecenekleri,
+  menuKaynagiYazimHatasi,
   parsePosMenuQuery,
   POS_MENU_MAX_ITEMS,
   POS_MENU_RATE,
@@ -73,13 +77,15 @@ test("kip: varsayılan site; tanınmayan değer site; grup şubenin kendisinin, 
   for (const k of MENU_KAYNAKLARI) for (const site of [true, false]) assert.doesNotMatch(menuKaynagiMetni(k, site), /lafmaliyet|ladmin/i);
 });
 
-test("kip yalnız okunur: hiçbir ekran, eylem ve uç yazmaz; tek yazım işlevi işareti aynı işlemde oynatır", () => {
+test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici, site ↔ karma, panel kapalı); tek yazım işlevi işareti aynı işlemde oynatır", () => {
+  // P3'e dek kip salt okunurdu (bu test "hiçbir eylem yazmaz" diyordu). P3 (tasarım §5.1, §11.1): Şube ayarları › AsilPOS ›
+  // "Menünün kaynağı" yönetici için site ↔ karma seçilebilir; panel seçilemez (P6). Yazım yine tek işlevden geçer
   const files = walk("src");
-  // Kipi yazan tek işlev çekirdekte; onu çağıran başka dosya yok
-  const callers = files.filter((f) => read(f).includes("writeMenuKaynagi"));
-  assert.deepEqual(callers.filter((f) => /writeMenuKaynagi\(/.test(read(f))).sort(), ["src/server/asilpos/menu.ts"]);
-  for (const f of callers) if (f !== "src/server/asilpos/menu.ts") assert.doesNotMatch(read(f), /import[^;]*writeMenuKaynagi/, `${f}: kip yazımını içe aktarıyor`);
-  // Grubu yazan (putBranchSetting, link, unlink) başka dosya da yok
+  const ACTION = "src/server/actions/menu-kaynagi.ts";
+  // Kipi yazan tek işlev çekirdekte; onu yalnız kip eylemi çağırır
+  const callers = files.filter((f) => /writeMenuKaynagi\(/.test(read(f)));
+  assert.deepEqual(callers.sort(), [ACTION, "src/server/asilpos/menu.ts"]);
+  // Grubu yazan (putBranchSetting, link, unlink) başka dosya yok
   for (const f of files) {
     const src = read(f);
     if (!src.includes("POS_MENU_GROUP")) continue;
@@ -91,16 +97,34 @@ test("kip yalnız okunur: hiçbir ekran, eylem ve uç yazmaz; tek yazım işlevi
   const server = read("src/server/branch-settings.ts");
   assert.match(server, /const err = settingLinkError\(group, branchId, target, rows, branches\);\s*if \(err\) throw new UserError\(err\);/);
   assert.match(server, /if \(settingMode\(group, branchId, rows\)\.kind === "own"\) throw new UserError\("Bu şubenin zaten kendi ayarı var"\);/);
-  // Eylem dosyalarında ve uçlarda `pos.menu` ya da kip alanı geçmez
-  for (const f of files.filter((x) => x.startsWith("src/server/actions/") || x.startsWith("src/app/api/"))) {
+  // Öbür eylem dosyalarında ve uçlarda kip yazımı geçmez
+  for (const f of files.filter((x) => (x.startsWith("src/server/actions/") || x.startsWith("src/app/api/")) && x !== ACTION)) {
     assert.doesNotMatch(read(f), /POS_MENU_GROUP|pos\.menu|writeMenuKaynagi/, `${f}: kipe dokunuyor`);
   }
-  // Ekran yalnız okur: Şube ayarları kipi çözer ve metnini karta verir
+  // Eylem: yönetici, seçilemeyen kip (panel; sitesiz şubede karma) reddedilir, önce menü kilidi, sonra yazım ve İşlem
+  // geçmişi aynı işlemde
+  const action = read(ACTION);
+  assert.match(action, /^"use server";/);
+  const steps = ["await requireAdmin()", "const refused = menuKaynagiYazimHatasi(d.kaynak, site);", "if (refused) throw new UserError(refused);", "await lockMenu(tx);", "await writeMenuKaynagi(tx, branch.id, d.kaynak, me.name)", "await logSetting(tx, me, \"Menünün kaynağı\""];
+  const pos = steps.map((x) => action.indexOf(x));
+  assert.ok(pos.every((i, k) => i > 0 && (k === 0 || i > pos[k - 1])), `sıra: ${steps.join(" → ")} (${pos.join(", ")})`);
+  // Seçenekler: site ve karma seçilebilir, panel kapalı ve nedeni yazılı; sitesiz şubede karma da kapalı
+  assert.deepEqual(menuKaynagiSecenekleri(true).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", true], ["panel", false]]);
+  assert.deepEqual(menuKaynagiSecenekleri(false).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", false], ["panel", false]]);
+  assert.equal(menuKaynagiYazimHatasi("panel", true), MENU_KAYNAGI_PANEL_KAPALI);
+  assert.equal(menuKaynagiYazimHatasi("karma", false), MENU_KAYNAGI_SITESIZ);
+  assert.equal(menuKaynagiYazimHatasi("karma", true), null);
+  assert.equal(menuKaynagiYazimHatasi("site", false), null);
+  assert.match(menuKaynagiSecenekleri(true)[1].text, /Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir/);
+  for (const site of [true, false]) for (const o of menuKaynagiSecenekleri(site)) assert.doesNotMatch(`${o.label} ${o.text} ${o.disabled ?? ""}`, /lafmaliyet|ladmin/i);
+  // Ekran: Şube ayarları kipi çözer ve ayrı karta verir (AsilPOS kartının salt okunur satırı artık kullanılmıyor)
   const page = read("src/app/panel/subeler/[id]/page.tsx");
-  assert.match(page, /menuKaynagiMetni\(\(await resolveBranchSetting\(POS_MENU_GROUP, branch\.id\)\)\.value\.kaynak, hasFeature\(branch, "site"\)\)/);
-  const card = read("src/components/sube-islemleri/kasa-anahtari.tsx");
-  assert.match(card, /Menünün kaynağı:<\/span> \{data\.menuKaynagi\}/);
-  assert.doesNotMatch(card, /writeMenuKaynagi|POS_MENU_GROUP|kaynak:/);
+  assert.match(page, /const menuKaynagi = asilposHere \? \(await resolveBranchSetting\(POS_MENU_GROUP, branch\.id\)\)\.value\.kaynak : null;/);
+  assert.match(page, /<MenuKaynagiCard branchId=\{branch\.id\} branchName=\{branch\.name\} kaynak=\{menuKaynagi\} site=\{hasFeature\(branch, "site"\)\} \/>/);
+  const card = read("src/app/panel/subeler/[id]/menu-kaynagi-card.tsx");
+  assert.match(card, /setMenuKaynagi\(\{ branchId, kaynak: choice \}\)/);
+  assert.match(card, /disabled=\{o\.disabled !== null\}/);
+  assert.doesNotMatch(card, /writeMenuKaynagi|POS_MENU_GROUP/);
   // Yazım işlevi: grubun kilidi, aynı kipse hiçbir şey, sonra ayar ve işaret aynı işlemde
   const menu = read("src/server/asilpos/menu.ts");
   const write = menu.slice(menu.indexOf("export async function writeMenuKaynagi"), menu.indexOf("export async function loadPosMenuContent"));
@@ -343,8 +367,8 @@ test("kilit sırası: işareti oynatan panel yazımı ürün satırına dokunmad
   assert.match(push, /export async function applyPushed\([^)]*\): Promise<SaleValues> \{\s*await lockMenu\(tx\);/);
   const sync = read("src/server/site-menu/sync.ts");
   assert.match(sync, /export async function applySiteList\(.*\): Promise<AppliedList \| null> \{\s*await lockMenu\(tx\);/);
-  // İşareti oynatan işlevleri çağıran dosyalar belli: yeni bir çağıran kilit sırasını da düşünmeli. Yeni ürün açan yol
-  // (insertProduct) menü kilidini almaz: yeni satırı kimse beklemez, bağsız kalemin şubesi yoktur (P3'te yeniden bakılır)
+  // İşareti oynatan işlevleri çağıran dosyalar belli: yeni bir çağıran kilit sırasını da düşünmeli. Yeni ürün açan yollar
+  // (insertProduct) P3'ten beri çağıranın işleminde önce menü kilidini alır (tests/hangi-subede.test.ts)
   const files = walk("src").filter((f) => f !== "src/server/menu/sale-items.ts");
   const callers = files.filter((f) => /\b(recordPriceChange|syncSaleItems|touchSaleItems|touchProductMenus|touchCategoryMenus|touchBranchMenu)\(/.test(read(f)));
   assert.deepEqual(callers.sort(), [

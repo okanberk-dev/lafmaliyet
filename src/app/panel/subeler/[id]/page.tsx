@@ -24,7 +24,6 @@ import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { shiftPresetsOf } from "@/lib/vardiya";
 import { POS_MENU_GROUP } from "@/lib/branch-settings/groups";
-import { menuKaynagiMetni } from "@/lib/menu/pos-menu";
 import { requireAdmin } from "@/server/auth/dal";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { branchSettingView } from "@/server/branch-settings-view";
@@ -42,6 +41,7 @@ import { ChannelSettingsCard } from "../../komisyonlar/channel-settings";
 import { BlindCountCard } from "./blind-count-card";
 import { CalendarCard } from "./calendar-card";
 import { BranchFeaturesCard } from "./features-card";
+import { MenuKaynagiCard } from "./menu-kaynagi-card";
 import { PaketServisCard } from "./paket-servis-card";
 import { ParasutLinkCard } from "./parasut-card";
 import { ModposBranchCard } from "./pos-card";
@@ -129,8 +129,9 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     branchSettingView(SHIFT_PRESET_GROUP, branch.id),
     paketServisHere ? paketServisGorunumu(branch.id) : Promise.resolve(null),
   ]);
-  // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu): AsilPOS kartında yalnız okunur satır
-  const menuKaynagi = asilposHere ? menuKaynagiMetni((await resolveBranchSetting(POS_MENU_GROUP, branch.id)).value.kaynak, hasFeature(branch, "site")) : null;
+  // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu): AsilPOS kartının altında ayrı kart, yönetici site ↔ karma
+  // seçer (P3; panel kapalı, nedeni yazılı)
+  const menuKaynagi = asilposHere ? (await resolveBranchSetting(POS_MENU_GROUP, branch.id)).value.kaynak : null;
   // Tek şubelik özelliğin (karaoke) öbür şubedeki sahibi: kartta anahtar kapalı, "Marina şubesinde açık"
   const heldBy: Partial<Record<BranchFeature, string>> = {};
   for (const f of BRANCH_FEATURES.filter((x) => x.single)) {
@@ -167,7 +168,6 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
               sourceModpos: branch.posSource !== "asilpos",
               till: tillHere,
               legacy: branch.id === LEGACY_POS_BRANCH_ID,
-              menuKaynagi,
             }}
             // Burada salt okunur: döndürmek ve silmek Yönetim konsolunda (saveAsilposSecret yalnız konsol oturumunu kabul eder)
             konsolUrl={konsolUrl}
@@ -175,6 +175,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         ) : (asilpos.secrets.secret ?? "none") !== "none" ? (
           <AsilposOldSecretCard branchId={branch.id} konsolUrl={konsolUrl} />
         ) : null}
+        {menuKaynagi && secret ? <MenuKaynagiCard branchId={branch.id} branchName={branch.name} kaynak={menuKaynagi} site={hasFeature(branch, "site")} /> : null}
         {paketServis ? <PaketServisCard view={paketServis} /> : null}
         {/* Kasası ModPOS olmayan şubede de, başka şube bu şubenin ay yedeğini kullanıyorsa ("X ile aynı"; oradaki "X şubesinde
             düzenle" buraya gelir) */}

@@ -1,0 +1,113 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { refresh } from "next/cache";
+import { z } from "zod";
+
+import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
+import { money } from "@/lib/format";
+import { effectiveFromText, effectiveText, type SlotPrices } from "@/lib/prices/branch";
+import { requireAdmin } from "@/server/auth/dal";
+import { listBranches } from "@/server/branches";
+import { getDb, schema as s } from "@/server/db";
+import { cancelPanelBranchPrice, setSaleItemBranches, writePanelBranchPrice } from "@/server/menu/sale-items";
+import { lockMenu } from "@/server/site-menu/sync";
+
+import { logActivity } from "./log";
+import { attempt, UserError, zMoney } from "./util";
+
+/**
+ * Ürün kartı › "Satıldığı şubeler" ve Fiyatlar › Şube fiyatı'nın bağsız kalemleri (Ş-E4; tasarım
+ * docs/planlar/kasa-menu-panelden.md §2.4, §2.5): bağsız kalemin şube üyeliği ve şube fiyatı yalnız panelde yazılır;
+ * bağlı kalemde (laffogato.net'te de olan) şubeler ve şube fiyatı buradan değişmez (§8.1; şube fiyatı bugünkü yoldan önce
+ * siteye: src/server/actions/prices.ts › setBranchPrice). Yalnız yönetici. Her yazım tek işlemde: önce menü kilidi (kilit
+ * sırası, src/server/menu/sale-items.ts), sonra yazım, şubenin satırının `rev`'i ve yalnız o şubenin kasaya giden menü
+ * işareti. İşlem geçmişine şubesiyle yazılır.
+ */
+
+const zId = z.number().int().positive();
+const zBranch = z.string().trim().min(1).max(BRANCH_ID_MAX);
+/** Satırın anı: saat dilimiyle (+03:00 ya da Z); aralık sunucuda denetlenir (src/lib/menu/branches.ts) */
+const zEffective = z
+  .string()
+  .max(40)
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/, "Geçerlilik tarihini ve saatini seçin")
+  .refine((v) => Number.isFinite(Date.parse(v)), "Geçerlilik tarihini ve saatini seçin");
+
+async function branchName(id: string): Promise<string> {
+  return (await listBranches()).find((b) => b.id === id)?.name ?? id;
+}
+
+const pair = (p: SlotPrices) => `${money(p.M)}${p.L > 0 ? ` / ${money(p.L)}` : ""}`;
+
+const branchInput = z.object({ productId: zId, branchId: zBranch, onMenu: z.boolean() });
+
+/**
+ * Ürünün (satış kaleminin) bir şubenin menüsünde olup olmadığı. `onMenu: true` şubenin menüsüne alır, `false`
+ * çıkarır (satır kalır; kasa "kaldırıldı"yı okur). Bağlı kalemde reddedilir (şubeleri sitenin durumunu izler)
+ */
+export async function setProductBranch(input: z.input<typeof branchInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = branchInput.parse(input);
+    if (!tillBranches(await listBranches()).some((b) => b.id === d.branchId)) throw new UserError("Bu şube açık bir şube değil; sayfayı yenileyin");
+    const r = await getDb().transaction(async (tx) => {
+      await lockMenu(tx);
+      const [p] = await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, d.productId)).limit(1);
+      if (!p) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+      if (p.saleItemId === null) throw new UserError("Ürünün satış kalemi yok; sayfayı yenileyin");
+      return setSaleItemBranches(tx, { saleItemId: p.saleItemId, changes: [{ branchId: d.branchId, onMenu: d.onMenu }], by: me.name });
+    });
+    const name = await branchName(d.branchId);
+    if (r.changed.length) {
+      await logActivity(me, d.onMenu ? "Ürün şubenin menüsüne eklendi" : "Ürün şubenin menüsünden çıkarıldı", `${r.item.name} · ${name}`, { branchId: d.branchId });
+      refresh();
+    }
+    return { changed: r.changed.length > 0, branch: name };
+  });
+}
+
+const priceInput = z.object({
+  saleItemId: zId,
+  branchId: zBranch,
+  effectiveFrom: zEffective,
+  /** Boy boy yeni fiyat (verilmeyen boy değişmez) ya da tabana dön */
+  M: zMoney.positive("Fiyat 0'dan büyük olmalı").optional(),
+  L: zMoney.positive("Fiyat 0'dan büyük olmalı").optional(),
+  base: z.boolean().optional(),
+});
+
+/** Bağsız kalemin şube fiyatı: bir andan itibaren, panelde (`source = 'panel'`) */
+export async function setPanelBranchPrice(input: z.input<typeof priceInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = priceInput.parse(input);
+    const set = d.base ? ({ base: true } as const) : { ...(d.M !== undefined ? { M: d.M } : {}), ...(d.L !== undefined ? { L: d.L } : {}) };
+    const w = await getDb().transaction(async (tx) => {
+      await lockMenu(tx);
+      return writePanelBranchPrice(tx, { saleItemId: d.saleItemId, branchId: d.branchId, effectiveFrom: d.effectiveFrom, set, by: me.name });
+    });
+    if (w.kind === "none") throw new UserError("Şubenin o andaki fiyatı zaten bu");
+    const name = await branchName(d.branchId);
+    await logActivity(me, "Şube fiyatı", `${name} · ${w.name} · ${effectiveFromText(w.effectiveFrom)} ${pair(w.before)} → ${pair(w.after)} (panel)`, { branchId: d.branchId });
+    refresh();
+    return { before: w.before, after: w.after };
+  });
+}
+
+const cancelInput = z.object({ saleItemId: zId, branchId: zBranch, effectiveFrom: zEffective });
+
+/** Bağsız kalemin anı gelmemiş şube fiyatını geri alır (iptal) */
+export async function cancelPanelBranchPriceRow(input: z.input<typeof cancelInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = cancelInput.parse(input);
+    const r = await getDb().transaction(async (tx) => {
+      await lockMenu(tx);
+      return cancelPanelBranchPrice(tx, { saleItemId: d.saleItemId, branchId: d.branchId, effectiveFrom: d.effectiveFrom });
+    });
+    await logActivity(me, "Şube fiyatı iptal edildi", `${await branchName(d.branchId)} · ${r.name} · ${effectiveText(d.effectiveFrom)} (panel)`, { branchId: d.branchId });
+    refresh();
+    return null;
+  });
+}

@@ -27,6 +27,53 @@ export function menuKaynagiMetni(kaynak: MenuKaynagi, site: boolean): string {
   return site ? "laffogato.net (bugünkü gibi)" : "Kasa (bugünkü gibi)";
 }
 
+/** Şube ayarları › AsilPOS › "Menünün kaynağı"nın bir seçeneği: ekrandaki ad, ne olacağı ve seçilemiyorsa nedeni */
+export interface MenuKaynagiSecenegi {
+  kaynak: MenuKaynagi;
+  label: string;
+  text: string;
+  /** Seçilemiyorsa nedeni (seçenek görünür, kapalı); seçilebiliyorsa null */
+  disabled: string | null;
+}
+
+/** `panel` kipi bu ekrandan seçilmez: geçiş ekranı ve kasanın karşılaştırma raporu şartıyla gelir (tasarım P6, §5.3) */
+export const MENU_KAYNAGI_PANEL_KAPALI = "Bu geçiş ayrı ekranla gelecek: önce kasanın karşılaştırma raporu temiz olmalı (tasarım §5.3).";
+/** Sitesi olmayan şube `karma` alamaz: yalnız `panel` (tasarım §5.1) */
+export const MENU_KAYNAGI_SITESIZ = "Sitesi olmayan şube yalnız Asil yönetim paneli kipine geçer; o geçiş ayrı ekranla gelecek.";
+
+/**
+ * Kip seçenekleri (tasarım §5.1; P3): `site` ↔ `karma` yalnız yöneticiye seçilebilir, `panel` görünür ama kapalı (P6'nın
+ * işi, rapor şartı). Sitesi olmayan şubede `karma` da kapalı (yalnız `panel` alabilir). Metinler sade Türkçe: kasanın ne
+ * yapacağını söyler
+ */
+export function menuKaynagiSecenekleri(site: boolean): MenuKaynagiSecenegi[] {
+  return [
+    {
+      kaynak: "site",
+      label: menuKaynagiMetni("site", site),
+      text: site ? "Kasa ürünleri ve fiyatları bugünkü gibi laffogato.net'ten alır." : "Ürünler ve fiyatlar bugünkü gibi kasada tutulur.",
+      disabled: null,
+    },
+    {
+      kaynak: "karma",
+      label: menuKaynagiMetni("karma", site),
+      text: "Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular.",
+      disabled: site ? null : MENU_KAYNAGI_SITESIZ,
+    },
+    {
+      kaynak: "panel",
+      label: menuKaynagiMetni("panel", site),
+      text: "Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır.",
+      disabled: MENU_KAYNAGI_PANEL_KAPALI,
+    },
+  ];
+}
+
+/** Kip yazımının reddi (eylem ve ekran aynı kural): seçilemeyen seçenekse nedeni, değilse null */
+export function menuKaynagiYazimHatasi(kaynak: MenuKaynagi, site: boolean): string | null {
+  return menuKaynagiSecenekleri(site).find((o) => o.kaynak === kaynak)?.disabled ?? null;
+}
+
 /** Tek yanıtta en çok bu kadar kalem (emniyet sınırı; aşan şubede `complete: false` ve `nextAfter`) */
 export const POS_MENU_MAX_ITEMS = 2000;
 /** Şube başına dakikada en çok bu kadar istek; fazlası 429 */

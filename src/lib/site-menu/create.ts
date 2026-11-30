@@ -105,14 +105,25 @@ export function siteCreateOption(view: {
   return { kind: "available", categories: [...view.categories], homeName: home.name };
 }
 
+/**
+ * Yeni ürün penceresinin seçeneği (Ş-E4): şube seçiciden bağımsız; pencere "Hangi şubede satılacak"ta seçilen şubelere
+ * göre açar ya da nedenini yazar (src/lib/menu/branches.ts › customerMenuChoice). Okuma değil, yalnız seçeneğin koşulu
+ */
+export function siteCreateOptionForDialog(view: Omit<Parameters<typeof siteCreateOption>[0], "scope">): SiteCreateOption {
+  return siteCreateOption({ ...view, scope: ALL_BRANCHES });
+}
+
 /** Başka şube seçiliyken seçeneğin yerindeki cümle; eylem de aynı metinle reddeder */
 export function otherBranchMessage(homeName: string): string {
   return `Bu seçenek şimdilik yalnız ${homeName} için. Bu şubenin ürününü kasadan ya da telefondan (AsilPOS Uzaktan) ekleyin.`;
 }
 
-/** Anahtarın etiketi: sitede satışın hangi şubenin olduğunu söyler */
+/**
+ * Anahtarın etiketi (Ş-E4'ten beri "Müşteri menüsünde de göster"; eski adı "Sitede de satılsın"): müşteri yüzünün hangi
+ * şubenin olduğunu söyler
+ */
 export function siteCreateLabel(homeName: string): string {
-  return `Sitede de satılsın (${homeName}: web ve uygulama)`;
+  return `Müşteri menüsünde de göster (${homeName}: web ve uygulama)`;
 }
 
 /** Anahtarın ve başarı bildiriminin kasa cümlesi: ürün ana şubenin kasasına da gelir */

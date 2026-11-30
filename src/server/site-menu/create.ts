@@ -3,6 +3,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 
 import { cleanName } from "@/lib/count-item";
+import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import {
   buildCreateBody,
   cleanSiteName,
@@ -31,6 +32,7 @@ import { UserError } from "@/server/actions/util";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { karmaSiteBlock } from "@/server/menu/sale-items";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 
 import { assertNewFromSite, createLinkedProducts, LINK_OFF_ERROR, linkAllOrNothing, type LinkedProduct, type NewFromSiteResult } from "./link";
@@ -147,6 +149,12 @@ export interface SiteProductInput {
   priceMinorL: number;
   taxRatePct: number | null;
   onMenu: boolean;
+  /**
+   * Yeni ürün › "Hangi şubede satılacak" (Ş-E4): sitede açmak için sitenin ana şubesi seçilmiş olmalı. Siteye bağlı ürünün
+   * şubeleri sitenin kuralıyla yazılır (site özelliği açık şubeler; tasarım §2.3, §8.1): öbür seçilen şubeler eklenmez.
+   * Verilmezse bugünkü kural (şube seçici)
+   */
+  branches?: string[];
 }
 
 export type SiteProductResult =
@@ -182,26 +190,37 @@ export type SiteProductResult =
  * `writes.create` ve `homeBranch` duyurusu, şube seçimi ("Tümü" ya da ana şube) ve sitenin kategorisi. Değilse
  * UserError; siteye istek gitmez.
  */
-async function siteCreateContext(categoryKey: string) {
+async function siteCreateContext(categoryKey: string, branches?: readonly string[]) {
   if (!siteLinkSecret()) throw new UserError(LINK_OFF_ERROR);
   const state = await readMenuSyncState();
   if (!state.writesCreate || !state.homeBranch) throw new UserError(SITE_CREATE_UNSUPPORTED);
   const scope = await currentBranchScope();
   const home = (await listBranches()).find((b) => b.id === state.homeBranch);
   if (!home) throw new UserError(SITE_CREATE_UNSUPPORTED);
-  // Bu adımda yalnız ana şube için (K28): başka şube seçiliyken siteye istek gitmez, ürün kasadan ya da Uzaktan'dan eklenir
-  if (!siteScopeAllowed(scope, home.id)) throw new UserError(otherBranchMessage(home.name));
+  // Bu adımda yalnız ana şube için (K28): başka şube seçiliyken siteye istek gitmez, ürün kasadan ya da Uzaktan'dan eklenir.
+  // Yeni ürün penceresi "Hangi şubede satılacak"ı gönderir (Ş-E4): ana şube seçildiyse açılır (şube seçiciden bağımsız);
+  // göndermeyen eski istemcide bugünkü kural (şube seçici "Tümü" ya da ana şube)
+  if (branches ? !branches.includes(home.id) : !siteScopeAllowed(scope, home.id)) throw new UserError(otherBranchMessage(home.name));
   if (!state.siteCategories.some((c) => c.key === categoryKey)) throw new UserError("Sitenin kategorisi bulunamadı; sayfayı yenileyin");
   return { scope, home };
 }
 
+/** Karma engeli varsa UserError (siteye istek gitmez); src/server/menu/sale-items.ts › karmaSiteBlock */
+async function assertNoKarmaBlock(input: { productIds?: readonly number[]; name?: string }): Promise<void> {
+  const blocked = await karmaSiteBlock(getDb(), input);
+  if (blocked.length) throw new UserError(karmaLinkBlockedText(blocked.join(" ve ")));
+}
+
 export async function createSiteProduct(user: { id?: number; name: string }, input: SiteProductInput): Promise<SiteProductResult> {
-  const { scope, home } = await siteCreateContext(input.categoryKey);
+  const { scope, home } = await siteCreateContext(input.categoryKey, input.branches);
   const name = cleanName(input.name);
   const siteName = cleanSiteName(input.siteName);
   const rows = createRows(input.priceMinorL, input.size);
   // Panelin kendi denetimleri siteye gitmeden: kalem sitede açılıp panel ürünü aynı adla takılmasın
   await assertNewFromSite(getDb(), { name, sizes: rows.map((r) => r.size), categoryId: input.categoryId }, scope);
+  // Karma şubesinin menüsündeki aynı adlı bağsız kaleme girecek satır bağlanamaz (tasarım §4.2 madde 4): siteye istek
+  // gitmeden reddedilir, kalem sitede sahipsiz kalmasın
+  await assertNoKarmaBlock({ name });
 
   const prior = await priorAttempt(input.requestId);
   let siteMenuId: string;
@@ -312,6 +331,9 @@ export async function openExistingSiteProduct(user: { id?: number; name: string 
   if (rows.some((r) => all.find((p) => p.id === r.productId)?.siteMenuId)) throw new UserError(OPEN_EXISTING_LINKED);
   if (rows.length === 2 && input.priceMinorL <= 0) throw new UserError("L fiyatını girin: ürünün M ve L boyu var");
   if (rows.length === 1 && input.priceMinorL !== 0) throw new UserError("Bu ürün tek fiyatlı; L fiyatı girilmez. Sayfayı yenileyin");
+  // Karma şubesinin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4): siteye istek gitmeden reddedilir
+  // (önce açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz bırakır, site eşitlemesi kasada ikizini açardı)
+  await assertNoKarmaBlock({ productIds: rows.map((r) => r.productId) });
   const siteName = cleanSiteName(input.siteName);
 
   const prior = await priorAttempt(input.requestId);

@@ -156,6 +156,8 @@ const zSiteProduct = z.object({
     .nullable()
     .refine((v) => SITE_TAX_CHOICES.includes(v), "KDV seçin"),
   onMenu: z.boolean(),
+  /** Yeni ürün › Hangi şubede satılacak (Ş-E4); eski istemci göndermez (bugünkü kural: şube seçici) */
+  branches: z.array(z.string().max(24)).max(20).optional(),
 });
 
 /**
