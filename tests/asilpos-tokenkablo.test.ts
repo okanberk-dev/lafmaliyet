@@ -4,11 +4,12 @@
 // Bu dosya saf kuralları sınar; veritabanıyla uçtan uca tests/asilpos-gun-sonu-tam-db.test.ts › Tuzla'nın Beko'su.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { dayTasks, type CashLite, type DayFacts } from "../src/app/panel/bugun/logic";
+import { dayTasks, eveningCashText, type CashLite, type DayFacts } from "../src/app/panel/bugun/logic";
 import { isBekoOkc, OKC_PROVIDERS, okcPrintsOwnZ, okcSchema, parsePosDay, type BankPos, type PosDayZ, type PosOkc } from "../src/lib/asilpos/day";
-import { ASILPOS_PHOTO_TEXT, asilposPhotoLabel, asilposPhotoNeed, photoCheckText, staffAsilposDescriptionOf, staffPhotoLine } from "../src/lib/asilpos/foto";
+import { ASILPOS_PHOTO_TEXT, ASILPOS_STAFF_BEFORE_DAY_END_TEXT, ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO, asilposPhotoLabel, asilposPhotoNeed, photoCheckText, staffAsilposDescriptionOf, staffAutoNote, staffBeforeDayEndTextOf, staffPhotoLine } from "../src/lib/asilpos/foto";
 import { autoGaps, autoMissing, autoNote, bankPosAuto, GAP_TEXT, missingLabelOf, MISSING_LABEL } from "../src/lib/asilpos/gun-sonu";
 import { OKC_SOFTWARE_Z_ASILPOS_TEXT, OKC_SOFTWARE_Z_BEKO_TEXT, OKC_SOFTWARE_Z_PAVO_TEXT, okcReadingOnAsilposDay } from "../src/lib/photo-read/okc";
 import type { CashReading } from "../src/lib/photo-read/kasa";
@@ -260,4 +261,46 @@ test("Bugün satırı: bekleyen fotoğrafın metni Beko günlerinde Beko'dan al�
   // Metin yoksa (Marina ve öteki cihazlar) eski Pavo metni aynen
   const pavo = dayTasks(facts(r({ asilposPhoto: "pending" }))).find((t) => t.key === "kasa")!;
   assert.equal(pavo.detail, ASILPOS_PHOTO_TEXT.slip);
+});
+
+test("Gün sonundan önceki personel metni: Beko'lu şubede Pavo anılmaz, öbür şubede eski metin aynen (Bugün, Kasa sayfası, zil)", () => {
+  assert.equal(staffBeforeDayEndTextOf(true), ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO);
+  assert.equal(staffBeforeDayEndTextOf(false), ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
+  assert.equal(staffBeforeDayEndTextOf(undefined), ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
+  assert.doesNotMatch(ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO, /Pavo/);
+  assert.match(ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO, /Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz/);
+  assert.equal(eveningCashText("AsilPOS", true), ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO);
+  assert.equal(eveningCashText("AsilPOS"), ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
+  assert.equal(eveningCashText("ModPOS", true), "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.", "ModPOS Beko'dan etkilenmez");
+  // Bugün'ün akşam satırı: kasanın beko olgusu (CashTill / cash.beko) metni seçer
+  const evening = new Date("2026-11-24T21:00:00+03:00");
+  const base = { role: "staff", now: evening, waste: { count: 0, zayi: null, ikram: null }, asilposSwitch: "2026-11-23", stock: { month: "2026-11", counted: 40, total: 40, prevMonth: "2026-10", prevHasData: true, prevCounted: 40, prevTotal: 40 } } as const;
+  const detail = (beko: boolean | undefined) => dayTasks({ ...base, cash: { today: null, yesterday: null, firstDate: "2026-11-01", ...(beko ? { beko } : {}) } } as DayFacts).find((t) => t.key === "kasa")!.detail;
+  assert.match(detail(true), /Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz/);
+  assert.doesNotMatch(detail(true), /Pavo/);
+  assert.match(detail(false), /Pavo'nun gün sonu fişinin/);
+});
+
+test("Zil: akşam gövdesi cihazı önce kasanın okc'sinden (asilposIsBeko), şube ayarı yalnız yedek; Pavo ve TokenX metni aynen", () => {
+  const bell = readFileSync(new URL("../src/server/bell/kasa.ts", import.meta.url), "utf8");
+  assert.match(bell, /const beko = asilpos && \(await asilposIsBeko\(getDb\(\), till\)/);
+  assert.match(bell, /asilpos && beko\n\s+\? "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"/);
+  assert.match(bell, /sonra \$\{tillDeviceGenitive\(device\)\} gün sonu fişinin fotoğrafını ekleyin/);
+});
+
+test("Personelin raporundaki kısa satır: Beko'da banka POS hiç gelmeyeceği için 'henüz gelmedi' denmez; Pavo'da denir", () => {
+  const beko = autoNote({ gaps: [GAP_TEXT.bankMissingBeko], carry: null });
+  assert.equal(staffAutoNote(beko, { bankPos: null, okcTotal: 1_190 }), "AsilPOS gün sonundan otomatik yazıldı.");
+  const pavo = autoNote({ gaps: [GAP_TEXT.bankMissing], carry: null });
+  assert.match(staffAutoNote(pavo, { bankPos: null, okcTotal: 1_190 }) ?? "", /Banka POS henüz gelmedi; yönetici ilgileniyor\./);
+  // Beko'da yazarkasa alanları boşsa o satır yine söylenir
+  assert.match(staffAutoNote(autoNote({ gaps: [GAP_TEXT.bankMissingBeko, "Yazarkasa: x"], carry: null }), { bankPos: null, okcTotal: null }) ?? "", /Yazarkasa belgeleri henüz gelmedi/);
+});
+
+test("Asistan: Beko gününde eksik adı 'Banka POS (Beko: AsilPOS'a gelmez)', Pavo'da eski ad (okc günün gövdesinden)", () => {
+  const src = readFileSync(new URL("../src/server/ai/assistant/read-tools.ts", import.meta.url), "utf8");
+  assert.match(src, /end\.auto\.missing\.map\(\(m\) => missingLabelOf\(m, end\.okc\)\)/);
+  assert.equal(missingLabelOf("bankPos", { provider: "tokenkablo" }), "Banka POS (Beko: AsilPOS'a gelmez)");
+  assert.equal(missingLabelOf("bankPos", { provider: "pavo" }), MISSING_LABEL.bankPos);
+  assert.equal(missingLabelOf("bankPos", null), MISSING_LABEL.bankPos);
 });

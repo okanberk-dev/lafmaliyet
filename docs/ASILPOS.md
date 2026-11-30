@@ -1019,7 +1019,11 @@ atsın"; `src/server/asilpos/foto.ts`, kurallar `src/lib/asilpos/foto.ts`):
   Z no eksiği "Z no AsilPOS'ta yok; … fotoğrafından okunur" der (Z no fotoğraftan yazılır: `applyPhotoZNo`). Pavo ve
   TokenX metinleri değişmedi. Metni cihaza göre seçen kural `asilposPhotoNeed`'in `beko` işaretidir (yalnız Beko'da var).
   Beko'da mali Z'yi AsilPOS'tan otomatik almak bugün mümkün değil (Token bunu desteklemiyor); kalıcı çözüm bu uyarı ve
-  fotoğraftır. Gün sonundan önce (`okc` henüz gelmedi) personelin gördüğü cümle cihazı bilmediği için eskisi gibidir.
+  fotoğraftır. Gün sonundan önce (bugünün `okc`'si henüz gelmedi) personelin gördüğü cümle şubenin son gönderdiği `okc`'den
+  (`asilposIsBeko`) seçilir: Tuzla'da "… sonra Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz" (Bugün'ün akşam
+  satırı, Kasa sayfasının bilgi kutusu, akşam zili); öbür şubede Pavo cümlesi aynen. Personelin raporundaki kısa satır Beko'da
+  "Banka POS henüz gelmedi" demez (banka gün sonu hiç gelmez); yönetici asistanı Beko gününde eksiği "Banka POS (Beko:
+  AsilPOS'a gelmez)" diye adlandırır.
 - Otomatik raporlu AsilPOS gününde personelin Kasa sayfası raporu salt okunur gösterir (Düzenle, Silinmesini iste ve
   Düzeltme öner yok; altında "Rakamlar AsilPOS'tan geldi; kasayı yönetici kontrol eder.", farkı ima eden "AsilPOS'ta
   düzeltin" değil; sayım personele kör, aşağıda "Kör kasa"; WhatsApp ile gönder ve Metni kopyala sayımsız metinle) ve tek bir

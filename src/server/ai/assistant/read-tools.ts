@@ -17,8 +17,8 @@ import { ALL_BRANCHES, selectedChannel, sortBranches, type BranchRow } from "@/l
 import { businessDate } from "@/lib/cash-report";
 import { dateTimeTR } from "@/lib/format";
 import { pavoView } from "@/lib/asilpos/bank-pos";
-import type { BankPos, PosDayZ, PosPayment } from "@/lib/asilpos/day";
-import { compareDays, MISSING_LABEL } from "@/lib/asilpos/gun-sonu";
+import type { BankPos, PosDayZ, PosOkc, PosPayment } from "@/lib/asilpos/day";
+import { compareDays, missingLabelOf } from "@/lib/asilpos/gun-sonu";
 import { clearedText, isUnverifiedAfterOk, ASILPOS_RESEND_HINT, asilposCardSummary, rejectionText, unverifiedText, type AsilposCardInput } from "@/lib/asilpos/status";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { earliestSwitchDay, switchDayFor, type SwitchDays } from "@/lib/pos/tills";
@@ -47,6 +47,7 @@ export interface DayEndRead {
   z: PosDayZ;
   payments: PosPayment[];
   bankPos: BankPos | null;
+  okc?: Pick<PosOkc, "provider"> | null;
   auto: { reportId: number | null; missing: string[] } | null;
 }
 
@@ -272,7 +273,7 @@ function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkra
     ikram: ikramSummary(z, ik),
     pavo: pavo ? { durum: pavo.state, ozet: clip(pavo.headline, 300) } : { durum: "yok", ozet: "Pavo (banka POS) sonucu bu günle gelmedi." },
     otomatikRapor: end.auto
-      ? { kasaRaporu: end.auto.reportId !== null ? "AsilPOS'tan kendiliğinden yazıldı" : "elle girildi ya da yazılmadı", eksikler: end.auto.missing.map((m) => MISSING_LABEL[m] ?? m) }
+      ? { kasaRaporu: end.auto.reportId !== null ? "AsilPOS'tan kendiliğinden yazıldı" : "elle girildi ya da yazılmadı", eksikler: end.auto.missing.map((m) => missingLabelOf(m, end.okc)) }
       : { kasaRaporu: "otomatik rapor kaydı yok", eksikler: [] },
     kiyas: {
       dun: cmp(yesterday),

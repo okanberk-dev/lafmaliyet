@@ -223,12 +223,15 @@ describe("Gün sonu tam: veritabanında", { skip: !SERVER_URL && "ASILPOS_TEST_D
     const st = (await foto.asilposPhotoState(db, DAY, ASILPOS_SUBE, "staff"))!;
     assert.deepEqual([st.auto, st.need, st.done, st.line], [true, { slip: false, z: true, count: 1, beko: true }, false, "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"]);
     assert.deepEqual([...(await foto.asilposBekoPhotoTexts(db, [rep.id]))], [[rep.id, "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"]]);
+    // Gün sonundan önceki metinler (Bugün, Kasa sayfası, zil) şubenin son okc'sinden: Beko'lu şube Beko metnini görür
+    assert.equal(await foto.asilposIsBeko(db, ASILPOS_SUBE), true);
   });
 
   test("Pavo günü Beko metinlerini görmez (asilposBekoPhotoTexts boş), bilinmeyen sağlayıcı diger olarak ham adıyla saklanır", async () => {
     assert.ok((await push()).ok);
     assert.equal(await gun.writeAutoReport(db, DAY, "marina", NOW), "written");
     assert.equal((await foto.asilposBekoPhotoTexts(db, [(await report())!.id])).size, 0);
+    assert.equal(await foto.asilposIsBeko(db, ASILPOS_SUBE), false, "Pavo'lu şube Beko sayılmaz");
     const [{ okc }] = await db.select({ okc: s.posDayReports.okc }).from(s.posDayReports).where(and(eq(s.posDayReports.date, DAY), eq(s.posDayReports.branchId, ASILPOS_SUBE)));
     assert.equal(okc?.provider, "pavo");
     assert.ok((await push({ okc: { ...OKC, provider: "yenicihaz", zReport: true } })).ok);

@@ -48,7 +48,7 @@ import { asilposNoCountDays } from "@/server/data/asilpos-day";
 import { dayWaste } from "@/server/data/waste";
 import { countProgress } from "@/server/data/count-progress";
 import { getDb, schema as s } from "@/server/db";
-import { asilposBekoPhotoTexts, asilposPhotoMarks } from "@/server/asilpos/foto";
+import { asilposBekoPhotoTexts, asilposIsBeko, asilposPhotoMarks } from "@/server/asilpos/foto";
 import { isProductionRuntime, loadJobsOverview } from "@/server/jobs/alerts";
 import { lastParasutSyncOkAt } from "@/server/jobs/runs";
 import { loadSessions } from "@/server/karaoke/board";
@@ -378,6 +378,12 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
     return flags?.length ? { ...base, flags } : base;
   };
   const tillHours = await tillHoursP;
+  // Gün sonundan önceki akşam metni için şubenin cihazı (Beko'da Pavo anılmaz); okunamazsa eski metin
+  const bekoOf = new Map<string, boolean>();
+  if (!admin) {
+    const ids = view?.tills ? view.tills.map((b) => b.id) : view?.till ? [view.till] : [];
+    await Promise.all(ids.map(async (id) => bekoOf.set(id, (await safe(asilposIsBeko(getDb(), id))) === true)));
+  }
   const tills = view?.tills
     ? view.tills.map((b, i) => ({
         ...b,
@@ -386,6 +392,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
         firstDate: tillFirsts ? (tillFirsts[i] ?? null) : firstDate,
         ...(tillClosed ? { closed: tillClosed[i]?.yesterday ?? null } : {}),
         ...(noCounts ? { noCount: noCounts[i] ?? [] } : {}),
+        ...(bekoOf.get(b.id) ? { beko: true } : {}),
         ...(switchRaw !== null ? { asilposSwitch: switchDayFor(switchRaw, b.id) } : {}),
         ...(tillHours?.get(b.id) ? { eveningHour: tillHours.get(b.id)!.value.eveningHour } : {}),
       }))
@@ -406,6 +413,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
           firstDate,
           ...(tills ? { tills } : {}),
           ...(!tills && noCounts?.[0]?.length ? { noCount: noCounts[0] } : {}),
+          ...(!tills && view?.till && bekoOf.get(view.till) ? { beko: true } : {}),
         }
       : null,
     stock,

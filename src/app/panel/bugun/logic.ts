@@ -25,7 +25,7 @@ import { unpricedNotice } from "@/lib/count-item";
 import { money, monthLabel, num } from "@/lib/format";
 import { JOBS_HREF, systemAlerts, type JobHealth, type JobKey } from "@/lib/job-health";
 import { isPlayable, phase, sessionEnd, sessionStart, trClock, type KaraokeSessionDTO } from "@/lib/karaoke/session";
-import { ASILPOS_PHOTO_TEXT, ASILPOS_STAFF_BEFORE_DAY_END_TEXT } from "@/lib/asilpos/foto";
+import { ASILPOS_PHOTO_TEXT, staffBeforeDayEndTextOf } from "@/lib/asilpos/foto";
 import { ASILPOS_NO_COUNT_ADMIN_TEXT, STAFF_NO_COUNT_TEXT } from "@/lib/asilpos/gun-sonu";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { kasaName } from "@/lib/asilpos/switch";
@@ -128,6 +128,8 @@ export interface CashTill {
    * yerine "Sayım yok" ve AsilPOS'ta nereden sayılacağı
    */
   noCount?: string[];
+  /** Şubenin yazarkasası Tuzla'nın Beko'su (AsilPOS'un son gönderdiği okc tokenkablo): gün sonundan önceki metin Beko'yu söyler */
+  beko?: boolean;
   /** Şubenin AsilPOS'a geçiş günü (yalnız metinler); verilmezse DayFacts.asilposSwitch */
   asilposSwitch?: string | null;
   /**
@@ -162,7 +164,7 @@ export interface DayFacts {
    * şube). `tills`: yalnız yönetici, "Tümü"de birden çok kasa açıkken her şubenin kasası; verilince kasa satırları şube
    * başına çıkar (tek şubede yok, satırlar bugünkü gibi)
    */
-  cash: { today: CashLite | null; yesterday: CashLite | null; firstDate: string | null; tills?: CashTill[]; noCount?: string[] } | null;
+  cash: { today: CashLite | null; yesterday: CashLite | null; firstDate: string | null; tills?: CashTill[]; noCount?: string[]; beko?: boolean } | null;
   /**
    * Yalnız personel: iş gününün zayi / ikram kayıtları (src/lib/waste.ts summarize özeti); `asilpos`: iş günü AsilPOS
    * günü (ürün ikramı AsilPOS'ta işaretlenir; yoksa ya da false bugünkü gibi)
@@ -366,7 +368,7 @@ function cashDetail(r: CashLite, full: boolean): string {
 }
 
 /** Bir kasanın günleri (DayFacts.cash ya da "Tümü"de şubenin kasası CashTill) */
-type TillDays = Pick<CashTill, "today" | "yesterday" | "firstDate" | "closed" | "noCount" | "asilposSwitch">;
+type TillDays = Pick<CashTill, "today" | "yesterday" | "firstDate" | "closed" | "noCount" | "asilposSwitch" | "beko">;
 
 /** Kasanın günü AsilPOS günü mü (şubenin geçiş günü; verilmezse işletmenin olgusu) */
 const tillKasa = (f: DayFacts, till: TillDays | null, day: string) => kasaName(day, till?.asilposSwitch !== undefined ? till.asilposSwitch : (f.asilposSwitch ?? null));
@@ -489,9 +491,9 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null): Day
  * Personelin akşam kasa satırı ve zili (src/server/bell/kasa.ts): ModPOS gününde Z raporu ModPOS'tan alınır; AsilPOS
  * gününde (geçiş gününden itibaren) AsilPOS'ta "Günü kapat" gün sonunu panele gönderir, form ondan dolar
  */
-export function eveningCashText(kasa: KasaName): string {
+export function eveningCashText(kasa: KasaName, beko?: boolean): string {
   // AsilPOS gününde rapor AsilPOS'un gün sonundan kendiliğinden yazılır; personel rakam girmez (son denetim, 24 Kasım 2026)
-  return kasa === "AsilPOS" ? ASILPOS_STAFF_BEFORE_DAY_END_TEXT : "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.";
+  return kasa === "AsilPOS" ? staffBeforeDayEndTextOf(beko) : "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.";
 }
 
 /**
@@ -539,7 +541,7 @@ function cashTodayOf(f: DayFacts, c: DayContext, till: TillDays | null): DayTask
   // Gün sonu geldi ama çekmece sayılmadı: "Günü kapat"a yeniden değil, AsilPOS'ta sayıma
   if (till.noCount?.includes(c.day)) return { key: "kasa", title, status: "todo", badge: "Sayım yok", detail: dated(c, c.day, STAFF_NO_COUNT_TEXT), href, action: "Kasa raporu" };
   const kasa = tillKasa(f, till, c.day);
-  if (c.evening) return { key: "kasa", title, status: "todo", detail: dated(c, c.day, eveningCashText(kasa)), href: "/panel/kasa", action: kasa === "AsilPOS" ? "Kasa raporu" : "Raporu gir" };
+  if (c.evening) return { key: "kasa", title, status: "todo", detail: dated(c, c.day, eveningCashText(kasa, till.beko)), href: "/panel/kasa", action: kasa === "AsilPOS" ? "Kasa raporu" : "Raporu gir" };
   const later = kasa === "AsilPOS" ? "Kapanışta AsilPOS'ta Günü kapat'a basılır; rapor AsilPOS'tan gelir." : "Kapanışta girilir: Z raporu ve kasa sayımı.";
   return { key: "kasa", title, status: "later", badge: "Akşam", detail: later, href: "/panel/kasa", action: "Kasa raporu" };
 }

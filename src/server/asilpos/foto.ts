@@ -71,6 +71,11 @@ export async function asilposOkcDeviceOf(db: Reader, branchId: string): Promise<
   return device === "pavo" || device === "tokenx" ? { provider: device, zReport: device === "tokenx" } : null;
 }
 
+/** Şubenin yazarkasası Tuzla'nın Beko'su mu (tokenkablo; gün sonundan önceki metinler için, asilposOkcDeviceOf'tan) */
+export async function asilposIsBeko(db: Reader, branchId: string): Promise<boolean> {
+  return (await asilposOkcDeviceOf(db, branchId))?.provider === "tokenkablo";
+}
+
 /** Rapora bağlı gün sonu fotoğrafları (yazarkasa bölümü: kasa-okc, eski kasa-pos), eklenme sırasıyla */
 export async function dayPhotoIds(db: Reader, reportId: number): Promise<number[]> {
   const rows = await db

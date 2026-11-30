@@ -12,7 +12,7 @@ Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: e
 ## TK1 (30 Kasım 2026): Tuzla'nın Beko'su panelde tanınır
 
 Dal `tk1-beko-tokenkablo`: `okc.provider` şeması `tokenkablo`'yu kabul eder (bilinmeyen sağlayıcı `diger` + `providerRaw`),
-Beko'ya özel Z fotoğrafı ve gün sonu notu metinleri, düşen `okc` için neden satırı. Geçmiş Tuzla günlerinin yazarkasa alanı
+Beko'ya özel Z fotoğrafı ve gün sonu notu metinleri, düşen `okc` için neden satırı, gün sonundan önceki akşam metni (Bugün, Kasa, zil) ve asistanın eksik adı. Geçmiş Tuzla günlerinin yazarkasa alanı
 panelde yok: kasadan yeniden gönderim gerekir (docs/ASILPOS.md › Sorun giderme). Sıradaki panel işi P6.
 
 ## 0. ACİL — sahibin yapması gereken

@@ -48,6 +48,10 @@ export const ASILPOS_STAFF_WAITING_DESCRIPTION_BEKO = "Kasa raporu AsilPOS'tan g
  * personelin gördüğü (son denetim, 24 Kasım 2026): form yok, rapor AsilPOS'tan gelir. Bugün'ün akşam satırı da bunu söyler
  */
 export const ASILPOS_STAFF_BEFORE_DAY_END_TEXT = "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Pavo'nun gün sonu fişinin (detaylı Z) fotoğrafını eklersiniz.";
+/** Aynı metin Tuzla'nın Beko'sunda (tokenkablo): Pavo yok, Z raporu Beko yazarkasadan elle alınır */
+export const ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO = "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz.";
+/** Gün sonundan önceki personel metni: Beko'lu şubede (son gönderdiği okc tokenkablo) Beko'nunki, öbür şubede eski Pavo metni */
+export const staffBeforeDayEndTextOf = (beko: boolean | undefined): string => (beko ? ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO : ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
 /**
  * Gün sonu geldi ama AsilPOS'ta sayım yok (rapor bekleniyor): personelin Kasa sayfasındaki tek uyarı. Alt başlık "Kasa
  * raporu AsilPOS'tan gelecek" dediği için başlık onu tekrarlamaz; yalnız ne yapılacağı (aynı mesaj dört yerde
@@ -128,7 +132,9 @@ export function staffAutoNote(note: string | null, r: { bankPos: number | null; 
   const head = at < 0 ? "" : note.slice(0, at);
   const gaps = note.slice(at < 0 ? 0 : at + 1);
   const lines: string[] = [];
-  if (/Banka POS/.test(gaps) && r.bankPos === null) lines.push("Banka POS henüz gelmedi; yönetici ilgileniyor.");
+  // Beko'da (tokenkablo) banka gün sonu hiç gelmez (GAP_TEXT.bankMissingBeko): "henüz gelmedi" bekleme izlenimi verilmez
+  const bekoBank = /Banka POS: Beko yazarkasada/.test(gaps);
+  if (/Banka POS/.test(gaps) && !bekoBank && r.bankPos === null) lines.push("Banka POS henüz gelmedi; yönetici ilgileniyor.");
   if (/Yazarkasa/.test(gaps) && (r.okcTotal ?? null) === null) lines.push("Yazarkasa belgeleri henüz gelmedi; yönetici ilgileniyor.");
   return [head, ...lines].filter(Boolean).join(" ") || null;
 }

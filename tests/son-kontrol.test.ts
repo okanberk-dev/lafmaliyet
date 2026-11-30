@@ -43,7 +43,7 @@ test("personel: AsilPOS'un şubesinde, AsilPOS gününde, gün sonu gelmeden ve 
 test("Kasa sayfası: personelin bugünü / dünü gün sonundan önce form değil bilgi; alt başlık da aynı işi söyler", () => {
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /staffBeforeAsilposDayEnd\(\{/);
-  assert.match(page, /\) : beforeDayEnd \? \(\n\s+<Notice tone="neutral" title="Kasa raporu AsilPOS'tan gelecek" text=\{ASILPOS_STAFF_BEFORE_DAY_END_TEXT\} \/>\n\s+\) : \(\n\s+form\n/);
+  assert.match(page, /\) : beforeDayEnd \? \(\n\s+<Notice tone="neutral" title="Kasa raporu AsilPOS'tan gelecek" text=\{staffBeforeDayEndTextOf\(beforeDayEndBeko\)\} \/>\n\s+\) : \(\n\s+form\n/);
   // AsilPOS gününde personelin tek işi en üstte: gün sonu fotoğrafı kartı, sonra bilgi ya da rapor (inceleme: aynı mesaj dört kez)
   assert.match(page, /\{asilposState\.asilpos \? \(\n\s+<>\n\s+\{photoCard\}\n\s+\{waitingAsilpos \? \(\n\s+<Notice tone="warn" title=\{ASILPOS_STAFF_NO_COUNT\.title\} text=\{ASILPOS_STAFF_NO_COUNT\.text\} \/>/);
   assert.match(page, /ASILPOS_STAFF_BEFORE_DAY_END_DESCRIPTION/);

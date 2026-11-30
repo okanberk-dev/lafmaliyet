@@ -15,7 +15,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   panel `okc.provider` olarak yalnız `pavo` ve `tokenx` kabul ediyordu, Tuzla'nın gövdesindeki `tokenkablo` yüzünden
   yazarkasa alanının tamamı sessizce düşüyordu (rakamlar, Z no, Z fotoğrafı isteği). Şema artık `tokenkablo`'yu kabul eder,
   tanınmayan gelecek sağlayıcıyı `diger` sayıp ham adı `providerRaw`'da saklar; düşen alan günlüğe alan adı ve nedenle
-  yazılır (değer değil). Beko'ya özel metinler: "Beko yazarkasadan alınan Z raporunun fotoğrafı" (Kasa sayfası, Bugün,
+  yazılır (değer değil). Gün sonundan önceki akşam metni (Bugün, Kasa sayfası, zil) de şubenin son `okc`'sine göre Beko'yu söyler. Beko'ya özel metinler: "Beko yazarkasadan alınan Z raporunun fotoğrafı" (Kasa sayfası, Bugün,
   zil, e-posta, gün sonu notu); Pavo ve TokenX metinleri değişmedi. Göç yok. **Geçmiş Tuzla günlerinin yazarkasa alanı
   için kasadan yeniden gönderim gerekir.** [docs/ASILPOS.md](docs/ASILPOS.md) › Gün sonu tam alanları, Sorun giderme.
 - **Kasa menüsü P5: siteyle şube üyeliği** (30 Kasım; panel #243, dal `p5-siteyle-sube-uyeligi`; site #311 S3 ve #314 S3b sonrası;
