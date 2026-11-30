@@ -132,7 +132,7 @@ describe("ModPOS dönemi işareti ve kasanın son çekimi: veritabanında", { sk
 
   beforeEach(async () => {
     await db.execute(sql`TRUNCATE modpos_imports, modpos_import_days, modpos_cash_sheets, cash_reports, sales_lines RESTART IDENTITY CASCADE`);
-    await db.execute(sql`DELETE FROM integration_state WHERE key LIKE 'pos_modpos_kasa:%'`);
+    await db.execute(sql`DELETE FROM integration_state WHERE key LIKE 'pos_modpos_kasa:%' OR key IN ('sales.coverage', 'sales.coverage.sube')`);
     afters.length = 0;
     infos.length = 0;
   });
@@ -186,7 +186,37 @@ describe("ModPOS dönemi işareti ve kasanın son çekimi: veritabanında", { sk
     const i5 = await isaret();
     assert.notEqual(i5, i4, "saklanan föy");
     await db.update(s.modposCashSheets).set({ fingerprint: "f2", revision: 2 }).where(eq(s.modposCashSheets.day, "2026-11-15"));
-    assert.notEqual(await isaret(), i5, "föyün içeriği değişti");
+    const i6 = await isaret();
+    assert.notEqual(i6, i5, "föyün içeriği değişti");
+
+    // Dönemin listesi: bağlı ürünün adı ya da boyu değişince (ucun ürün bloğu değişir) işaret de değişir
+    const [kategori] = await db.insert(s.categories).values({ name: "İşaret testi" }).returning({ id: s.categories.id });
+    const [urun] = await db.insert(s.products).values({ categoryId: kategori.id, name: "Latte", size: "M" }).returning({ id: s.products.id, name: s.products.name, size: s.products.size });
+    await db.insert(s.months).values({ month: "2026-11", branchId: "marina" }).onConflictDoNothing();
+    await db.insert(s.salesLines).values({ month: "2026-11", branchId: "marina", posName: "LATTE M", qty: 3, revenue: 300, productId: urun.id });
+    const i7 = await isaret();
+    assert.notEqual(i7, i6, "yeni liste satırı");
+    await db.update(s.products).set({ name: `${urun.name} (yeni ad)` }).where(eq(s.products.id, urun.id));
+    const i8 = await isaret();
+    assert.notEqual(i8, i7, "bağlı ürünün adı");
+    await db.update(s.products).set({ size: urun.size === "L" ? "M" : "L" }).where(eq(s.products.id, urun.id));
+    const i9 = await isaret();
+    assert.notEqual(i9, i8, "bağlı ürünün boyu");
+    await db.update(s.products).set({ name: urun.name, size: urun.size }).where(eq(s.products.id, urun.id));
+
+    // Listenin son günü: yalnız Marina'nın kendi kapsamı ve dönemin ayları
+    const kapsam = (key: string, value: unknown) =>
+      db.insert(s.integrationState).values({ key, value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+    await kapsam("sales.coverage.sube", { marina: { "2026-11": "2026-11-20" } });
+    const k1 = await isaret();
+    await kapsam("sales.coverage.sube", { marina: { "2026-11": "2026-11-21" } });
+    assert.notEqual(await isaret(), k1, "Marina'nın kendi kapsamı");
+    await kapsam("sales.coverage.sube", { marina: { "2026-11": "2026-11-20" } });
+    assert.equal(await isaret(), k1);
+    // Tuzla'nın kaydı, ortak kaydın Aralık'ı (pencere dışı) ve Marina'nın kendi kaydı olan ayda ortak kayıt oynatmaz
+    await kapsam("sales.coverage.sube", { marina: { "2026-11": "2026-11-20" }, tuzla: { "2026-11": "2026-11-25", "2026-12": "2026-12-05" } });
+    await kapsam("sales.coverage", { "2026-11": "2026-11-25", "2026-12": "2026-12-05" });
+    assert.equal(await isaret(), k1, "öteki şubenin ve pencere dışının Satışlar yüklemesi");
   });
 
   test("işaret okunamazsa bağlantı alanı null (yanıtın gerisi döner); geçiş günü yoksa null", async () => {

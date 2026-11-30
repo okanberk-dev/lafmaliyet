@@ -2,7 +2,7 @@ import { after, connection, type NextRequest } from "next/server";
 
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { posRequestCaller } from "@/server/asilpos/ingest";
-import { serveModposDays } from "@/server/asilpos/modpos-gunler";
+import { modposCaller, serveModposDays } from "@/server/asilpos/modpos-gunler";
 import { noteModposKasa } from "@/server/asilpos/modpos-isaret";
 import { getDb } from "@/server/db";
 
@@ -19,11 +19,13 @@ const NO_STORE = { "Cache-Control": "no-store" };
  */
 export async function GET(request: NextRequest) {
   await connection();
+  const url = new URL(request.url);
   try {
     const r = await serveModposDays({
-      // Kasanın şubesi ve anahtarı (resolvePosCaller): imza önbellekteki anahtarla tutarsa anahtarlar yeniden okunur
-      ...(await posRequestCaller(request)),
-      url: new URL(request.url),
+      // Kasanın şubesi ve anahtarı (resolvePosCaller): imza önbellekteki anahtarla tutarsa anahtarlar yeniden okunur.
+      // Okuma düşerse günlük satırı (durum=500) burada yazılır
+      ...(await modposCaller(url, () => posRequestCaller(request))),
+      url,
       timestamp: request.headers.get(TIMESTAMP_HEADER),
       signature: request.headers.get(SIGNATURE_HEADER),
     });

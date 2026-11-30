@@ -96,6 +96,20 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
 }
 
 /**
+ * Kasanın şubesini ve anahtarını okur (route: posRequestCaller); okuma düşerse (anahtarlar veritabanından okunamadı)
+ * günlüğe `durum=500` satırı yazılıp hata çağırana gider (uç 500 döner). serveModposDays hiç çağrılmadığından satır
+ * yalnız burada düşer: her istek yine tek satır
+ */
+export async function modposCaller<T>(url: URL, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (e) {
+    console.info(modposGunlukSatiri({ anahtar: null, sube: modposSube(url), durum: 500 }));
+    throw e;
+  }
+}
+
+/**
  * Ucun sonucu; yalnız 200'de kasanın son çekimi (`kasa`; yanıttan sonra yazılır: src/server/asilpos/modpos-isaret.ts
  * noteModposKasa). Hata sonucunda alan hiç yok (`{ status, body }` aynen)
  */

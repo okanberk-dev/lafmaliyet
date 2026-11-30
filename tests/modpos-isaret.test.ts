@@ -19,6 +19,7 @@ import {
   MODPOS_ISARET_DESENI,
   modposGunlukSatiri,
   modposIsaret,
+  modposKapsamOzeti,
   modposKasaKey,
   modposKasaSatiri,
   readModposKasa,
@@ -35,7 +36,7 @@ const SECRET = "modpos-isaret-uydurma-anahtar-0123456789-abcdef";
 const NOW = new Date("2026-11-30T10:00:00+03:00");
 const ENDPOINT = "https://ladmin.ornek.invalid/api/panel/pos/modpos-gunler";
 
-const G: ModposIsaretGirdisi = { switchDay: "2026-11-29", iceAktarim: "1|0|2026-11-29 20:15:00+00|", rapor: "0||", foy: "3|x|y", liste: "513|9|z|w" };
+const G: ModposIsaretGirdisi = { switchDay: "2026-11-29", iceAktarim: "1|0|2026-11-29 20:15:00+00|", rapor: "0||", foy: "3|x|y", liste: "513|9|z|w", kapsam: '[["2026-11","2026-11-21"]]' };
 
 test("işaret: kısa, kararlı, sözleşmenin desenine uyar; girdilerden biri değişince değişir", () => {
   const a = modposIsaret(G);
@@ -46,6 +47,29 @@ test("işaret: kısa, kararlı, sözleşmenin desenine uyar; girdilerden biri de
   // Sözleşme: 1–64 karakter, [A-Za-z0-9._:-]
   for (const ok of ["a", "0123456789abcdef", "a.b:c-d_e", "x".repeat(64)]) assert.match(ok, MODPOS_ISARET_DESENI, ok);
   for (const bad of ["", "x".repeat(65), "a b", "a/b", "ç"]) assert.doesNotMatch(bad, MODPOS_ISARET_DESENI, bad);
+});
+
+test("kapsam girdisi: yalnız şubenin kendi kapsamı ve dönemin ayları; öteki şube ve pencere dışı ay oynatmaz", () => {
+  // Tuzla'nın penceresi: 2025-10-25 … 2026-11-28
+  const w = { from: "2025-10-25", to: "2026-11-28" };
+  const shared = { "2026-11": "2026-11-21" };
+  const per = { tuzla: { "2026-11": "2026-11-20" }, marina: { "2026-11": "2026-11-27" } };
+  const a = modposKapsamOzeti(shared, per, "tuzla", w);
+  assert.equal(a, '[["2026-11","2026-11-20"]]', "şubenin kendi kaydı ortak kaydı ezer");
+  // Marina'nın Aralık listesi: ortak kayıtta ve Marina'nın kaydında Aralık (pencere dışı) ve Marina'nın Kasım'ı değişir
+  assert.equal(modposKapsamOzeti({ ...shared, "2026-12": "2026-12-05" }, { ...per, marina: { "2026-11": null, "2026-12": "2026-12-05" } }, "tuzla", w), a);
+  // Ortak kaydın Kasım'ı değişse de Tuzla'nın kendi Kasım kaydı var: aynı
+  assert.equal(modposKapsamOzeti({ "2026-11": "2026-11-27" }, per, "tuzla", w), a);
+  // Tuzla'nın kendi kaydı değişince değişir (null: ayın tamamı)
+  assert.notEqual(modposKapsamOzeti(shared, { ...per, tuzla: { "2026-11": "2026-11-25" } }, "tuzla", w), a);
+  assert.equal(modposKapsamOzeti(shared, { ...per, tuzla: { "2026-11": null } }, "tuzla", w), "[]");
+  // Kendi kaydı olmayan ayda ortak kayıt (ucun okuduğu gibi): ortak değişince değişir
+  const eski = modposKapsamOzeti({ "2026-10": "2026-10-15" }, per, "tuzla", w);
+  assert.equal(eski, '[["2026-10","2026-10-15"],["2026-11","2026-11-20"]]');
+  assert.notEqual(modposKapsamOzeti({ "2026-10": "2026-10-20" }, per, "tuzla", w), eski);
+  // Bozuk ya da boş kayıt
+  assert.equal(modposKapsamOzeti(null, null, "tuzla", w), "[]");
+  assert.equal(modposKapsamOzeti("x", { tuzla: "y" }, "tuzla", w), "[]");
 });
 
 test("kasanın son çekiminin kaydı: anahtar ve okunuş; bozuk değer null", () => {
@@ -170,6 +194,22 @@ test("uç: her istekte tek günlük satırı (200, 400, 401, 409, 503, 500); sı
   const dus = await ask("?sube=tuzla", { load: async () => Promise.reject(new Error("okunamadı")) });
   assert.ok("thrown" in dus.r, "okuma hatası fırlar");
   assert.deepEqual(dus.lines, ["[asilpos modpos] anahtar=tuzla sube=tuzla durum=500 gun=0 kaynak=kasa_raporu:0,foy:0,ice_aktarim:0 gecis=- urun=0"]);
+  // Kasanın anahtarları okunamazsa (route: posRequestCaller) serveModposDays çağrılmaz; satır modposCaller'da
+  const { modposCaller } = await import("../src/server/asilpos/modpos-gunler");
+  const callerLines: string[] = [];
+  const savedInfo = console.info;
+  console.info = (...a: unknown[]) => void callerLines.push(a.map(String).join(" "));
+  try {
+    await assert.rejects(modposCaller(new URL(`${ENDPOINT}?sube=tuzla`), async () => Promise.reject(new Error("anahtarlar okunamadı"))), /anahtarlar okunamadı/);
+    await assert.rejects(modposCaller(new URL(`${ENDPOINT}?sube=Tuzla%20x`), async () => Promise.reject(new Error("x"))));
+    assert.deepEqual(await modposCaller(new URL(`${ENDPOINT}?sube=tuzla`), async () => ({ secret: SECRET, branchId: "tuzla" })), { secret: SECRET, branchId: "tuzla" });
+  } finally {
+    console.info = savedInfo;
+  }
+  assert.deepEqual(callerLines, [
+    "[asilpos modpos] anahtar=- sube=tuzla durum=500 gun=0 kaynak=kasa_raporu:0,foy:0,ice_aktarim:0 gecis=- urun=0",
+    "[asilpos modpos] anahtar=- sube=- durum=500 gun=0 kaynak=kasa_raporu:0,foy:0,ice_aktarim:0 gecis=- urun=0",
+  ], "düşen okuma tek satır, başarılı okuma satır yazmaz");
   // Hiçbir satırda anahtar ya da imza yok
   for (const r of [ok, isaretsiz, dus]) for (const l of r.lines) assert.ok(!l.includes(SECRET) && !l.includes("signature"), l);
 });
@@ -178,6 +218,8 @@ test("uçlar: kasanın son çekimi 200'den sonra (after); bağlantı yanıtına 
   const route = read("src/app/api/panel/pos/modpos-gunler/route.ts");
   assert.match(route, /if \(kasa\) after\(\(\) => noteModposKasa\(getDb\(\), kasa\.sube, kasa\)\);/);
   assert.doesNotMatch(route, /await noteModposKasa/, "yazım yanıtı bekletmez");
+  // Anahtar okuma düşerse de günlük satırı (durum=500)
+  assert.match(route, /\.\.\.\(await modposCaller\(url, \(\) => posRequestCaller\(request\)\)\),/);
   // Yanıtın gövdesi ucun gövdesi (işaret gövdeye girmez)
   assert.match(route, /return Response\.json\(r\.body, \{ status: r\.status, headers: NO_STORE \}\);/);
   const serve = read("src/server/asilpos/modpos-gunler.ts");

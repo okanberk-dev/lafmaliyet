@@ -3,7 +3,7 @@ import "server-only";
 import { inArray, sql } from "drizzle-orm";
 
 import { modposWindow } from "@/lib/asilpos/modpos-gunler";
-import { modposIsaret, modposKasaKey, readModposKasa, type ModposKasaKaydi } from "@/lib/asilpos/modpos-isaret";
+import { modposIsaret, modposKapsamOzeti, modposKasaKey, readModposKasa, type ModposKasaKaydi } from "@/lib/asilpos/modpos-isaret";
 import { SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
 import { schema as s, type DB } from "@/server/db";
 
@@ -21,13 +21,14 @@ type Reader = Pick<DB, "select" | "execute">;
  * Şubenin ModPOS dönemi işareti; geçiş günü yoksa null. Girdiler (tek sorgu, hepsi şubenin kendi satırları): içe
  * aktarmalar (sayı, geri alınan, son içe aktarma ve son Geri al anı), dönem penceresindeki kasa raporlarının uçun
  * okuduğu sütunları ve son güncellenme anı, saklanan föylerin durumu, parmak izi ve son değişikliği, dönemin aylarındaki
- * Satışlar satırları ve listenin son günü kaydı. Okuma hatası fırlatılır (çağıran yutar)
+ * Satışlar satırları ve bağlı ürünlerin adı ve boyu, listenin son günü (şubenin kendi kapsamı, yalnız dönemin ayları).
+ * Okuma hatası fırlatılır (çağıran yutar)
  */
 export async function loadModposIsaret(db: Reader, branchId: string): Promise<string | null> {
   const switchDay = await loadBranchSwitchDay(branchId, db);
   if (switchDay === null) return null;
   const { from, to } = modposWindow(switchDay);
-  const rows = await db.execute<{ ice: string; rapor: string; foy: string; liste: string }>(sql`
+  const rows = await db.execute<{ ice: string; rapor: string; foy: string; liste: string; kapsam_ortak: string | null; kapsam_sube: string | null }>(sql`
     select
       (select concat_ws('|', count(*), count(undone_at), max(imported_at), max(undone_at))
          from modpos_imports where branch_id = ${branchId}) as ice,
@@ -37,14 +38,27 @@ export async function loadModposIsaret(db: Reader, branchId: string): Promise<st
       (select concat_ws('|', count(*), max(changed_at),
               md5(coalesce(string_agg(row(day, state, final, fingerprint, revision)::text, ';' order by day), '')))
          from modpos_cash_sheets where branch_id = ${branchId} and day >= ${from} and day <= ${to}) as foy,
-      (select concat_ws('|', count(*), max(id),
-              md5(coalesce(string_agg(row(id, month, pos_name, qty, revenue, product_id, is_service)::text, ';' order by id), '')),
-              (select md5(coalesce(string_agg(key || '=' || value::text, ';' order by key), ''))
-                 from integration_state where key in (${SALES_COVERAGE_KEY}, ${SALES_COVERAGE_BRANCH_KEY})))
-         from sales_lines where branch_id = ${branchId} and month >= ${from.slice(0, 7)} and month <= ${to.slice(0, 7)}) as liste`);
+      (select concat_ws('|', count(*), max(sl.id),
+              md5(coalesce(string_agg(row(sl.id, sl.month, sl.pos_name, sl.qty, sl.revenue, sl.product_id, sl.is_service, p.name, p.size)::text, ';' order by sl.id), '')))
+         from sales_lines sl left join products p on p.id = sl.product_id
+         where sl.branch_id = ${branchId} and sl.month >= ${from.slice(0, 7)} and sl.month <= ${to.slice(0, 7)}) as liste,
+      (select value::text from integration_state where key = ${SALES_COVERAGE_KEY}) as kapsam_ortak,
+      (select (value -> ${branchId})::text from integration_state where key = ${SALES_COVERAGE_BRANCH_KEY}) as kapsam_sube`);
   const r = rows[0];
   if (!r) throw new Error("işaret okunamadı");
-  return modposIsaret({ switchDay, iceAktarim: r.ice ?? "", rapor: r.rapor ?? "", foy: r.foy ?? "", liste: r.liste ?? "" });
+  // Kapsam ucun okuduğu gibi süzülür: yalnız şubenin kendi kaydı (yoksa ortak kayıt) ve dönemin ayları
+  const kapsam = modposKapsamOzeti(json(r.kapsam_ortak), { [branchId]: json(r.kapsam_sube) }, branchId, { from, to });
+  return modposIsaret({ switchDay, iceAktarim: r.ice ?? "", rapor: r.rapor ?? "", foy: r.foy ?? "", liste: r.liste ?? "", kapsam });
+}
+
+/** Veritabanının jsonb metni; yoksa ya da bozuksa null */
+function json(v: string | null | undefined): unknown {
+  if (!v) return null;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return null;
+  }
 }
 
 /**

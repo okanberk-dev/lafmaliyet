@@ -498,8 +498,9 @@ girdikten sonra).
   gitmez); 200'den sonra `pos_modpos_kasa:<şube>` = `{ at, gun, isaret }`; Ayarlar › ModPOS geçmişi kartında şube başına
   kasanın son alımı. Belge [ASILPOS.md › Kasanın son çekimi](../ASILPOS.md#kasanın-son-çekimi-işaret-ve-günlük-30-kasım-2026).
   Göç yok. **Kararlar:** işaretin rapor girdisi güncellenme anına ek olarak ucun okuduğu sütunların özetini de taşır
-  (rapor yazımlarının hepsi `updated_at`'i yazmıyor); dönemin Satışlar satırları ve listenin son günü kaydı da girer (ürün
-  bloğu onlardan). **Kalan:** kasa tarafı (işareti okuyup çekmek) ayrı PR'da; birleşince kart "en geç 10 dakika" der.
+  (rapor yazımlarının hepsi `updated_at`'i yazmıyor); dönemin Satışlar satırları, bağlı ürünlerin adı ve boyu ve
+  şubenin kendi kapsamının yalnız dönem ayları da girer (ürün bloğu onlardan; öteki şubenin yüklemesi işareti oynatmaz).
+  Anahtar okuma düşerse de günlükte `durum=500` satırı (`modposCaller`). **Kalan:** kasa tarafı (işareti okuyup çekmek) ayrı PR'da; birleşince kart "en geç 10 dakika" der.
 
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 

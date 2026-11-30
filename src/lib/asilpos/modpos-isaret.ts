@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { readCoverage } from "../sales-coverage";
+
 import type { ModposDay } from "./modpos-gunler";
 
 /**
@@ -29,16 +31,33 @@ export interface ModposIsaretGirdisi {
   rapor: string;
   /** Dönem penceresindeki saklanan föyler: sayı, durum ve parmak izlerinin özeti, son değişiklik anı */
   foy: string;
-  /** Dönemin ürün listesi (Satışlar'ın satırları ve listenin son günü kaydı) */
+  /** Dönemin ürün listesi: Satışlar'ın satırları ve bağlı ürünlerin adı ve boyu (ucun ürün bloğunda kullandığı) */
   liste: string;
+  /** Listenin son günü: yalnız şubenin dönem aylarındaki kapsamı (modposKapsamOzeti) */
+  kapsam: string;
 }
 
 /** Kısa ve kararlı işaret: girdilerin sha256'sının ilk 16 hanesi (yalnız 0-9a-f; sözleşmenin desenine uyar) */
 export function modposIsaret(g: ModposIsaretGirdisi): string {
   return createHash("sha256")
-    .update(JSON.stringify([1, g.switchDay, g.iceAktarim, g.rapor, g.foy, g.liste]))
+    .update(JSON.stringify([1, g.switchDay, g.iceAktarim, g.rapor, g.foy, g.liste, g.kapsam]))
     .digest("hex")
     .slice(0, 16);
+}
+
+/**
+ * İşaretin kapsam girdisi: ucun okuduğu kapsamın (readCoverage: şubenin kendi kaydı, kaydı olmayan ayda ortak kayıt)
+ * yalnız dönem penceresinin aylarındaki kısmı, ay sırasıyla. Öteki şubenin kendi kaydı ya da pencere dışındaki bir ay
+ * işareti oynatmaz (Marina'nın Aralık listesi Tuzla'nın kasasına "yeni içe aktarma" dedirtmez). `shared`:
+ * `sales.coverage`, `perBranch`: `sales.coverage.sube` (saklandığı gibi; bozuk alanlar atılır)
+ */
+export function modposKapsamOzeti(shared: unknown, perBranch: unknown, branchId: string, window: { from: string; to: string }): string {
+  const from = window.from.slice(0, 7);
+  const to = window.to.slice(0, 7);
+  const own = Object.entries(readCoverage(shared, perBranch, branchId))
+    .filter(([m]) => m >= from && m <= to)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify(own);
 }
 
 /** Kasanın son çekiminin kaydı */

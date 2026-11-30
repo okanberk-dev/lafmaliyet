@@ -807,8 +807,11 @@ değişmedi.
   - penceredeki kasa raporları: sayı, son güncellenme anı, sürüm toplamı ve ucun okuduğu sütunların özeti (md5;
     güncellenme anı yazılmadan düzeltilen rapor da yakalanır);
   - penceredeki saklanan föyler: sayı, son değişiklik anı, gün, durum, kesinlik, parmak izi ve sürümün özeti;
-  - dönemin aylarındaki Satışlar satırları ve listenin son günü kaydı (`sales.coverage`, `sales.coverage.sube`): ürün
-    bloğu bunlardan gelir.
+  - dönemin aylarındaki Satışlar satırları ve bağlı ürünlerin adı ve boyu (ürün bloğunun satırları bunlardan gelir;
+    ürünün adı ya da boyu değişince işaret de değişir);
+  - listenin son günü: ucun okuduğu kapsam (`readCoverage`: şubenin kendi `sales.coverage.sube` kaydı, kaydı olmayan
+    ayda ortak `sales.coverage`), yalnız dönem penceresinin ayları (`modposKapsamOzeti`). Öteki şubenin ya da pencere
+    dışındaki bir ayın Satışlar yüklemesi işareti oynatmaz.
 - Okuma ucuzdur: geçiş günü (önbellekli ayar) ve tek toplu sorgu (`src/server/asilpos/modpos-isaret.ts`
   `loadModposIsaret`); bağlantı ucu kasa başına 10 dakikada bir sorar.
 - Geçiş günü olmayan şubede alan gitmez. İşaret okunamazsa alan gitmez, bağlantı yanıtı yine 200 döner (hata yalnız
@@ -816,7 +819,8 @@ değişmedi.
   bilinmeyen alanı okumaz.
 
 **Günlük.** ModPOS dönemi ucu her istekte (200, 400, 401, 409, 503; okuma düşerse 500) tek satır yazar
-(`src/server/asilpos/modpos-gunler.ts` `serveModposDays`, biçim `modposGunlukSatiri`):
+(`src/server/asilpos/modpos-gunler.ts` `serveModposDays`, biçim `modposGunlukSatiri`; kasa anahtarları okunamazsa
+`modposCaller` `anahtar=- durum=500` yazar):
 
 ```
 [asilpos modpos] anahtar=<anahtarın şubesi|-> sube=<sorgudaki şube|-> durum=<status> gun=<n> kaynak=kasa_raporu:<n>,foy:<n>,ice_aktarim:<n> gecis=<geçiş günü|-> urun=<ürün satırı>
