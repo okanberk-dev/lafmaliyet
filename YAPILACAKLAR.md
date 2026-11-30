@@ -41,7 +41,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   süzgeci, yalnız yönetici; geçişteki hiçbir ürün listeden düşmez); Fiyatlar › Şube fiyatı'nda bağsız ürünler; Şube
   ayarları › AsilPOS › "Menünün kaynağı" yönetici için site ↔ karma (panel kapalı). Şubeye özgü yazım yalnız o şubenin
   menü işaretini ve şubenin satırının `rev`'ini oynatır (göç `0107_sube_kalem_rev`, yalnız ekleme); yeni ürün yolları
-  önce menü kilidini alır. Varsayılan kip `site`: birleşince hiçbir şubede değişiklik yok. Kalan: siteye bağlı kalemin
+  önce menü kilidini alır; site bağı kalkan kalem Şubesiz olur, yeniden bağlanınca şube satırları açılır. Varsayılan kip `site`: birleşince hiçbir şubede değişiklik yok. Kalan: siteye bağlı kalemin
   şubeleri ve "Müşteri menüsü" Marina için (P5, S3'ten sonra), bağsız ürünün maliyet satırı (kasanın yeni sözleşmesiyle).
 - **Kasa menüsü P2: kasanın menü ucu, menü işareti ve kip** (dal kasa-menu-ucu, 30 Kasım;
   [docs/ASILPOS.md › Kasanın menü ucu](docs/ASILPOS.md#kasanın-menü-ucu-30-kasım-2026), tasarım

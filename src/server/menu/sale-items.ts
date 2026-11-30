@@ -183,12 +183,19 @@ async function itemStates(tx: Tx, ids: number[]): Promise<SaleItemState<Row>[]> 
   return items.map((i) => ({ id: i.id, siteMenuId: i.siteMenuId, archived: i.archivedAt !== null, rows: rows.filter((r) => r.saleItemId === i.id) }));
 }
 
-/** Bağlı kalem `site` özelliği açık her şubenin menüsünde ve müşteri yüzünde (göç 0106 madde 3) */
+/**
+ * Bağlı kalem `site` özelliği açık her şubenin menüsünde ve müşteri yüzünde (göç 0106 madde 3). Var olan satır (bağ
+ * kalkınca `dropBranchesOnUnlink`'in kapattığı) ürün yeniden bağlanınca açılır: yoksa kalem bağlı ama hiçbir şubenin
+ * menüsünde olmazdı ve bağlı kalemin şube kartı salt okunur olduğundan yönetici düzeltemezdi. Zaten açık satıra
+ * dokunulmaz (`updated_at` ve işaret oynamaz)
+ */
 async function addSiteBranches(tx: Tx, saleItemId: number): Promise<void> {
   await tx.execute(sql`
     insert into sale_item_branches (sale_item_id, branch_id, on_menu, customer_menu)
     select ${saleItemId}, b.id, true, true from branches b where 'site' = any (b.features)
-    on conflict do nothing`);
+    on conflict (sale_item_id, branch_id) do update
+      set on_menu = true, customer_menu = true, updated_at = now()
+      where not (sale_item_branches.on_menu and sale_item_branches.customer_menu)`);
 }
 
 /**

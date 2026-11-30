@@ -386,6 +386,34 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
     assert.deepEqual(warns, []);
   });
 
+  test("bağı kaldır, sonra yeniden bağla: site şubelerinde on_menu ve customer_menu yeniden açık, ürün Şubesiz değil", async () => {
+    const { m, l, item } = await latte();
+    const siteBranches = [
+      { branchId: "marina", onMenu: true, customerMenu: true, rev: 0 },
+      { branchId: "tuzla", onMenu: true, customerMenu: true, rev: 0 },
+    ];
+    assert.deepEqual(await memberRows(item), siteBranches);
+    const setLink = async (siteMenuId: string | null) => {
+      await db.transaction(async (tx) => {
+        await (await import("../src/server/site-menu/sync")).lockMenu(tx);
+        for (const [id, slot] of [[m, "M"], [l, "L"]] as const) {
+          await tx.update(s.products).set({ siteMenuId, siteMenuSlot: siteMenuId ? slot : null }).where(eq(s.products.id, id));
+        }
+        await sale.syncSaleItems(tx, [m, l]);
+      });
+    };
+    await setLink(null);
+    assert.deepEqual(await memberRows(item), siteBranches.map((b) => ({ ...b, onMenu: false, customerMenu: false })), "bağ kalkınca kapanır");
+    assert.deepEqual((await sale.loadProductMemberships()).get(m)?.branches.filter((b) => b.onMenu), [], "Şubesiz");
+    const c = await counters();
+    await setLink("mnu-0001");
+    assert.equal(await itemOf(m), item, "kalem kimliği korunur");
+    assert.deepEqual(await memberRows(item), siteBranches, "yeniden bağlanınca site şubeleri yeniden açık");
+    assert.deepEqual((await sale.loadProductMemberships()).get(m)?.branches.filter((b) => b.onMenu).map((b) => b.branchId).sort(), ["marina", "tuzla"], "ürün Şubesiz değil");
+    assert.deepEqual(await counters(), { ...c, tuzla: c.tuzla + 1, marina: c.marina + 1 }, "açılan şubelerin işareti ilerler");
+    assert.deepEqual(warns, []);
+  });
+
   test("bağsız kalem siteye bağlanınca: panelin anı gelmemiş şube fiyatı silinir; yürürlükteki satır bağlı kalemin fiyatına karışmaz", async () => {
     await newProduct({ name: "Kurabiye", size: "Tek", price: 90, branches: ["marina"] });
     const id = (await productId("Kurabiye", "Tek"))!;

@@ -276,7 +276,7 @@ export function SiteMenuCard({
         pending={busy}
         title="Site bağlantısı kaldırılsın mı?"
         confirmLabel="Bağlantıyı kaldır"
-        description={`${product.name} · ${product.size} ile ${item?.name ?? link?.siteMenuId ?? ""} arasındaki bağlantı kalkar. Fiyat ve menü durumu olduğu gibi kalır; bundan sonra panelde değişince siteye gitmez, sitede değişince panele gelmez.`}
+        description={`${product.name} · ${product.size} ile ${item?.name ?? link?.siteMenuId ?? ""} arasındaki bağlantı kalkar. Ürün şubelerin menüsünden çıkar (Şubesiz); şubesini ürün kartından yeniden seçin. Bundan sonra panelde değişince siteye gitmez, sitede değişince panele gelmez.`}
       />
     </Card>
   );
