@@ -16,7 +16,7 @@ import type { OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
-import { SITE_MENU_ID } from "@/lib/site-menu/schema";
+import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
 import {
   dayLong,
   expandShiftAbbr,
@@ -90,6 +90,10 @@ const productLabel = (p: { name: string; size?: string | null }) => (!p.size || 
 
 // ---------------------------------------------------------------- Tükendi / satışa aç
 
+/** Ana şubede listesiz kalem (P5) asistanın Tükendi / Satışa aç'ıyla değişmez */
+export const NOT_LISTED_SOLD_OUT =
+  "Bu ürün yalnız öbür şubenin müşteri menüsünde, ana şubenin ortak menüsünde değil: satışta / tükendi o şubenin kasasından değişir, buradan değiştirilmez. Kart açılmadı.";
+
 const soldOutArgs = z.object({ siteMenuId: z.string().regex(SITE_MENU_ID), soldOut: z.boolean(), name: z.string() });
 const soldOutBefore = z.object({ isActive: z.boolean() });
 
@@ -110,6 +114,9 @@ function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_
       const siteMenuId = hit.siteMenuId!;
       const item = (await readSiteSnapshot()).items.find((i) => i.id === siteMenuId);
       if (!item) throw new ToolInputError("Ürünün site kalemi panelin kopyasında yok; önce Site menüsü'nden eşitleyin (/panel/urunler/site).");
+      // P5: ana şubede listesiz kalem (yalnız öbür şubenin müşteri menüsünde, ör. Marina'ya özel): ortak menünün
+      // Tükendi / Satışa aç'ı ona dokunmaz (sold-out-core da reddeder); kart açılmaz
+      if (notListedAtHome(item)) throw new ToolInputError(NOT_LISTED_SOLD_OUT);
       if (soldOut && !item.isActive) throw NO_CHANGE(`${cleanName(hit.name)} zaten Tükendi`);
       if (!soldOut && item.isActive) throw NO_CHANGE(`${cleanName(hit.name)} zaten satışta`);
       const sizes = linked.filter((r) => r.siteMenuId === siteMenuId).map((r) => r.size);
@@ -145,6 +152,7 @@ function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_
     async stale(args, before) {
       const item = (await readSiteSnapshot()).items.find((i) => i.id === args.siteMenuId);
       if (!item) return "Ürünün site kalemi artık yok; Site menüsü'ne bakın.";
+      if (notListedAtHome(item)) return NOT_LISTED_SOLD_OUT;
       return item.isActive === before.isActive ? null : `Ürünün durumu bu arada değişti (şimdi ${item.isActive ? "satışta" : "Tükendi"}).`;
     },
   };

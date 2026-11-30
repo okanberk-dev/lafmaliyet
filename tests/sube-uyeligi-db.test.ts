@@ -69,6 +69,8 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
   /** `listed` yazımının davranışı */
   let listedMode: "ok" | "500" | "timeout" | "network" = "ok";
   const posts: { path: string; body: Record<string, unknown>; signed: boolean }[] = [];
+  /** Eylemlerin refresh() çağrıları (kart yeniden çizilir) */
+  let refreshes = 0;
 
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const timeout = () => {
@@ -212,7 +214,7 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
       require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
     };
     stub("server-only", {});
-    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
+    stub("next/cache", { ...require("next/cache"), refresh: () => void refreshes++, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
     const dbModule = await import("../src/server/db");
     db = dbModule.getDb();
     await migrate(db, { migrationsFolder: "drizzle" });
@@ -463,9 +465,11 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
     }) as typeof fetch;
     try {
       const marksBefore = await marks();
+      const refreshed = refreshes;
       const res = await branchActions.setProductCustomerMenu({ productId: b.id, branchId: "marina", listed: true });
       assert.equal(res.ok, false);
       assert.match(res.ok ? "" : res.error, /Yan Şube menüsündeki yeri sitede bu arada değişti; güncel durum panele yüklendi/);
+      assert.ok(refreshes > refreshed, "kart yenilenir: anahtar sitenin dediğini gösterir");
       assert.deepEqual(await memberRows(b.saleItemId), { tuzla: false, marina: true }, "sitenin dediği");
       const m = await marks();
       assert.ok((m["pos_menu:marina"] ?? 0) > (marksBefore["pos_menu:marina"] ?? 0), "değişen şubelerin işareti");
@@ -473,6 +477,45 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
       globalThis.fetch = realFetchSite;
       it.notListed.delete("tuzla");
     }
+  });
+
+  test("409 not_listed: Marina'ya özel taslak kalem sitede bu arada menüye konmuşsa panel bağlantıyı kaldır demez, siteyi yeniden okur", async () => {
+    const b = await boundProduct("Taslak Marina Keki", ["tuzla"]);
+    const it = site.get(b.siteMenuId)!;
+    // Sitede taslak (menüde değil), panelin kopyası bunu görür
+    it.onMenu = false;
+    assert.equal((await actions.syncSiteMenuNow()).ok, true);
+    // Başka bir sekme kalemi sitede menüye koydu; panel henüz çekmedi
+    it.onMenu = true;
+    posts.length = 0;
+    const { pushSaleChange } = await import("../src/server/site-menu/push");
+    const { isStaleFailure } = await import("../src/lib/site-menu/push");
+    const row = { id: b.id, name: "Taslak Marina Keki", size: "Tek", siteMenuId: b.siteMenuId, siteMenuSlot: "M" as const, price: 185, active: true, showOnMenu: false };
+    const err = await pushSaleChange(me, row, { price: 185, active: true, showOnMenu: true }, "değişiklikler kaydedilmedi").then(
+      () => null,
+      (e: unknown) => e,
+    );
+    assert.ok(err instanceof UserError, String(err));
+    assert.deepEqual(posts.map((p) => p.body), [{ id: b.siteMenuId, isActive: true, actor: "Deneme Yönetici", expect: { isActive: false } }], "taslağı menüye koyma isteği");
+    assert.match(err.message, /ana şubenin \(web\) menüsünde değil/);
+    assert.match(err.message, /Sitenin güncel durumu panele yüklendi/);
+    assert.doesNotMatch(err.message, /Bağlantıyı kaldır|L fiyatı/);
+    assert.ok(isStaleFailure(err), "eylem sayfayı yeniler");
+    assert.equal(listedAt(it, "tuzla"), false, "Tuzla değişmez");
+  });
+
+  test("asistan: Marina'ya özel kalemde Tükendi yap / Satışa aç kartı açılmaz", async () => {
+    await boundProduct("Asistan Marina Keki", ["tuzla"]);
+    assert.equal((await actions.syncSiteMenuNow()).ok, true);
+    const { PREVIEWS, NOT_LISTED_SOLD_OUT } = await import("../src/server/assistant-ops/preview");
+    const ctx = { userId: me.id, scope: "all", branches: [], now: new Date() };
+    for (const op of ["urun_tukendi_yap", "urun_satisa_ac"] as const) {
+      await assert.rejects(PREVIEWS[op].preview({ urun: "Asistan Marina Keki" }, ctx), (e: Error) => e.message === NOT_LISTED_SOLD_OUT, op);
+    }
+    // Ana şubede listeli kalemde kart bugünkü gibi açılır
+    await boundProduct("Asistan Köşk Keki");
+    const plan = await PREVIEWS.urun_tukendi_yap.preview({ urun: "Asistan Köşk Keki" }, ctx);
+    assert.match(plan.card.title, /Tükendi yapılacak/);
   });
 
   test("reddedilenler siteye gitmez: ana şube (Tuzla), bağsız ürün, yönetici olmayan", async () => {

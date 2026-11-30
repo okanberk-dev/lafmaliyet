@@ -228,7 +228,11 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
   menüden kalkmış görünmez, Tükenenler kartına düşmez (kart Tuzla'nın satırını yazar). Böyle bir üründe ürün kartının
   "Menüde aktif" ve "QR menüde göster"i siteye gitmez, reddedilir ("satışta / tükendi o şubenin kasasından değişir");
   yalnız sitede taslak kalmış kalemi menüye koymak (şubesiz "menüye geri koy", listesiz Tuzla satırını açmaz) yazılır
-  (`planPush`). Fiyat bugünkü gibi siteye gider (taban).
+  (`planPush`). Fiyat bugünkü gibi siteye gider (taban). Kopya eskiyken site menüye koymayı 409 `not_listed` (kalem
+  sitede bu arada menüye konmuş, Tuzla'da listesiz) ya da `site_closed` ile reddederse "bağlantıyı kaldır" denmez: hiçbir
+  şey yazılmaz, panel siteyi hemen yeniden okur, kart yenilenir ve kendi metni gösterilir (`siteStateMessage`;
+  `isStaleFailure` üçünü de tanır). Asistanın "Tükendi yap / Satışa aç"ı böyle kalemde kart açmaz (`NOT_LISTED_SOLD_OUT`,
+  `src/server/assistant-ops/preview.ts`).
 - **Panelin şube satırları sitenin dediğini izler** (tasarım §8.1: bağlı kalemde `on_menu` ve `customer_menu` sitenin
   `branches`'ına eşit): her çekmede (`applySiteList` › `mirrorSiteBranches`) ve bağlanınca (`syncSaleItems` ›
   `addSiteBranches`). Yalnız `site` özelliği açık şubelerde; listelenen şubede satır açık (yoksa açılır), listelenmeyende
@@ -242,8 +246,8 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
   geçmişinde "Ürün şubenin müşteri menüsüne eklendi / çıkarıldı" (şubesiyle). Tuzla satırı bugünkü gibi salt okunur
   (web ve uygulama onun; eylem de reddeder). Eski sitede kart bugünkü gibi salt okunur.
 - **Hata ve eşzamanlılık:** istek imzalı, en çok 8 sn (`callSite`). Site yazmadan panel hiçbir şey yazmaz. 409 `stale`
-  (sitede bu arada değişti): yanıttaki kalemin şubeleri panele yazılır, "… menüsündeki yeri sitede bu arada değişti;
-  güncel durum panele yüklendi" denir. Zaman aşımı: "değişiklik sitede yapılmış olabilir", panel yanıttan sonra siteyi
+  (sitede bu arada değişti): yanıttaki kalemin şubeleri panele yazılır, kart yenilenir (anahtar sitenin dediğini
+  gösterir), "… menüsündeki yeri sitede bu arada değişti; güncel durum panele yüklendi" denir. Zaman aşımı: "değişiklik sitede yapılmış olabilir", panel yanıttan sonra siteyi
   yeniden okur (`pullSoon`). Ağ hatası, 4xx ve 5xx: "Marina müşteri menüsü değişmedi". Kopyaya göre zaten öyleyse istek
   gitmez. Tek kalemlik yazım olduğundan toplu değişikliğin devre kesicisi burada yok.
 - **Tek şubeli bağlı kalem** (§8.1): fiyatı sitede tabandadır (Marina'ya özel kalemde taban Marina'nın fiyatı); Fiyatlar
@@ -265,8 +269,8 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
 - Testler: `tests/sube-uyeligi.test.ts` (okuma, normalleştirme, gövde, plan, metinler, `planPush` reddi, tek şubeli
   kalem) ve `tests/sube-uyeligi-db.test.ts` (sahte siteyle gerçek Postgres: Marina'ya özel yeni ürün yalnız Marina'da;
   Tuzla seçiminde gövde değişmez; `otherBranchesClosed: false` ve kapatılamayan fazla şube; kartta ekle / çıkar ve yalnız
-  Marina'nın işareti; ağ, 500, zaman aşımı ve 409 `stale`; Tuzla, bağsız ürün ve yönetici olmayan reddedilir; eski site;
-  Sitede aç ve bağla).
+  Marina'nın işareti; ağ, 500, zaman aşımı ve 409 `stale` (kart yenilenir); 409 `not_listed`; asistanın Tükendi kartı;
+  Tuzla, bağsız ürün ve yönetici olmayan reddedilir; eski site; Sitede aç ve bağla).
 
 ### Değerlerin karşılığı
 

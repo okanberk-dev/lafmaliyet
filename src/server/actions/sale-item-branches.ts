@@ -7,6 +7,7 @@ import { z } from "zod";
 import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
 import { money } from "@/lib/format";
 import { effectiveFromText, effectiveText, type SlotPrices } from "@/lib/prices/branch";
+import { isStaleFailure } from "@/lib/site-menu/push";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -80,7 +81,11 @@ export async function setProductCustomerMenu(input: z.input<typeof customerInput
   return attempt(async () => {
     const me = await requireAdmin();
     const d = customerInput.parse(input);
-    const r = await writeSiteListed(me, { productId: d.productId, branch: d.branchId, listed: d.listed });
+    const r = await writeSiteListed(me, { productId: d.productId, branch: d.branchId, listed: d.listed }).catch((e: unknown) => {
+      // Site "bu arada değişti" dedi ve panel kopyayı ve satırı sitenin dediğine çekti: kart güncel anahtarı görsün
+      if (isStaleFailure(e)) refresh();
+      throw e;
+    });
     if (r.changed) {
       await logActivity(
         me,

@@ -16,7 +16,7 @@ import {
   planListed,
   singleBranchPriceRefusal,
 } from "../src/lib/site-menu/listed";
-import { NOT_LISTED_VISIBILITY_ERROR, planPush } from "../src/lib/site-menu/push";
+import { isStaleFailure, NOT_LISTED_VISIBILITY_ERROR, planPush, pushFailureMessage } from "../src/lib/site-menu/push";
 import { parseSiteMenuAnswer, parseSiteMenuList } from "../src/lib/site-menu/schema";
 
 const read = (p: string) => readFileSync(p, "utf8");
@@ -99,6 +99,22 @@ test("listed hataları: stale, zaman aşımı, kalem yok, eski uç", () => {
   assert.match(listedFailureMessage({ kind: "http", status: 404, error: "not_found" }, "Marina"), /kalem sitede yok/);
   assert.match(listedFailureMessage({ kind: "http", status: 404, error: null }, "Marina"), /laffogato\.net güncel değil/);
   assert.match(listedFailureMessage({ kind: "network" }, "Marina"), /Marina müşteri menüsü değişmedi/);
+});
+
+test("409 not_listed ve site_closed: kendi metni (bağlantıyı kaldır denmez), eylem sayfayı yeniler", () => {
+  const consequence = "değişiklikler kaydedilmedi";
+  const notListed = pushFailureMessage({ kind: "http", status: 409, error: "not_listed" }, consequence);
+  assert.match(notListed, /ana şubenin \(web\) menüsünde değil/);
+  assert.match(notListed, /değişiklikler kaydedilmedi\. Panel siteyi yeniden okuyor/);
+  assert.doesNotMatch(notListed, /Bağlantıyı kaldır|L fiyatı/);
+  const closed = pushFailureMessage({ kind: "http", status: 409, error: "site_closed" }, consequence);
+  assert.match(closed, /menüden kaldırılmış/);
+  assert.doesNotMatch(closed, /Bağlantıyı kaldır|L fiyatı/);
+  // single_size bugünkü metniyle
+  assert.match(pushFailureMessage({ kind: "http", status: 409, error: "single_size" }, consequence), /L fiyatı yok/);
+  for (const error of ["stale", "not_listed", "site_closed"]) assert.ok(isStaleFailure(new Error("x", { cause: { kind: "http", status: 409, error } })), error);
+  assert.equal(isStaleFailure(new Error("x", { cause: { kind: "http", status: 409, error: "single_size" } })), false);
+  assert.equal(isStaleFailure(new Error("x", { cause: { kind: "http", status: 400, error: "not_listed" } })), false);
 });
 
 test("kalem açma: branches yalnız verilince gövdede; fazla şube ve otherBranchesClosed", () => {
