@@ -58,7 +58,7 @@ test("A1: her kuralda başlık, dayanak, https kaynak (kısa adlı), güven ve b
     assert.ok(!keys.has(r.key), `${r.key} tekrar`);
     keys.add(r.key);
   }
-  assert.equal(RULES_COMPILED_AT, "2026-10-24");
+  assert.equal(RULES_COMPILED_AT, "2026-11-30");
   // Yalnız SGK işveren payı elle değişir (saklı ayardan); üst sınırı indirimsiz yasal oran
   assert.deepEqual(
     rules.filter((r) => r.overridable).map((r) => r.key),
@@ -80,14 +80,17 @@ test("A2: 2026 değerleri ve türetilen kontroller", () => {
   assert.equal(R.sgk.asgariUcretDestegi.value, 42.33);
 });
 
-test("A3: 2027 tablosu yok → 2026 değerleri, tahmini; tablo kopyalanır", () => {
+test("A3: 2027 tablosu var, açıklanmamış değerleri 2026'nınki (tahmini); tablosu olmayan yıl en son yılla; tablo kopyalanır", () => {
   const r = rulesFor(2027);
-  assert.equal(r.estimated, true);
-  assert.equal(r.fromYear, 2026);
+  assert.equal(r.estimated, true, "açıklanmamış değer var (tests/bordro-2027.test.ts)");
+  assert.equal(r.fromYear, 2027);
   assert.equal(r.year, 2027);
+  // 30 Kasım 2026: 2027'nin açıklanan hiçbir değeri 2026'dan farklı değil; rakamlar 2026 ile aynı
   assert.deepEqual(allRules(r.rules).map((x) => [x.key, x.value]), allRules(R).map((x) => [x.key, x.value]));
   assert.equal(rulesFor(2026).estimated, false);
-  assert.equal(rulesFor(2029).fromYear, 2026);
+  assert.deepEqual(rulesFor(2026).pending, []);
+  assert.equal(rulesFor(2029).fromYear, 2027);
+  assert.equal(rulesFor(2029).estimated, true);
   assert.equal(rulesFor(2020).fromYear, 2026, "bilinen ilk yıldan önce: ilk yıl");
   rulesFor(2026, { "sgk.isverenOran": 0.1475 });
   assert.equal(PAYROLL_RULES[2026].sgk.isverenOran.value, 0.1975, "elle değer başka çağrıya sızmaz");
@@ -147,7 +150,7 @@ test("stopaj: profilin oranı; ödemeden kesilen yalnız Türkiye'de şahsa; yur
   assert.equal(paidWithholdingRate("internet_reklam_yurtdisi", 2026), 0, "yurt dışına ödenende ödemeden kesilmez");
   assert.equal(paidWithholdingRate("yurt_disi_hizmet", 2026), 0);
   assert.equal(paidWithholdingRate(null, 2027), 0);
-  assert.equal(paidWithholdingRate("kira", 2027), 0.2, "2027 tablosu yok: 2026 oranı");
+  assert.equal(paidWithholdingRate("kira", 2027), 0.2, "2027: kanundan, değişmedi");
   assert.equal(isForeignWithholding("yurt_disi_hizmet"), true);
   assert.equal(isForeignWithholding("kira"), false);
   assert.deepEqual(paidFixedRates({ taxWithholding: "kira", vatRate: 0 }, 2026), { taxWithholding: "kira", vatRate: 0, withholdingRate: 0.2 });
@@ -322,7 +325,7 @@ test("B9: modelden bordro Ayarlar'dan bağımsız (yasal %19,75); Gelir-gider'in
   const ov = payrollFromModel(model, 2026, { ...DEFAULT_PAYROLL_SETTINGS, minWageSupport: true }, { "sgk.isverenOran": 0.1475 }).get("2026-09")!;
   assert.equal(ov.totals.isverenSgk, r2(2 * r2(35314.52 * 0.1475)));
   assert.equal(ov.totals.support, 2539.8);
-  // 2027: tablo yok, 2026 kurallarıyla (tahmini) ve kümülatif sıfırdan
+  // 2027: açıklanmamış değerler 2026 kurallarıyla (tahmini) ve kümülatif sıfırdan
   const next = payrollFromModel(model, 2027, DEFAULT_PAYROLL_SETTINGS);
   assert.equal(next.get("2027-01")!.estimated, true);
   const jan = next.get("2027-01")!.people[0];
