@@ -36,7 +36,7 @@ okanberk-dev/lafmaliyet (panel, "ladmin"), okanberk-dev/lafpos (kasa "AsilPOS" v
 okanberk-dev/laffogato (site ve mobil uygulamanın arka ucu) depolarında kaldığımız yerden devam et.
 
 Önce ~/Downloads altındaki lafmaliyet ve `lafpos` klasörlerinde main'e geç ve `git pull` yap; KALANLAR.md'nin
-başlığındaki tarih 30 Kasım 14:05'ten eskiyse dur ve bana yaz. Sonra oku ve işe başla:
+başlığındaki tarih 30 Kasım 15:55'ten eskiyse dur ve bana yaz. Sonra oku ve işe başla:
 1. ~/Downloads/lafmaliyet/KALANLAR.md (kurallar, durum, sıralı görev listesi; baştan sona)
 2. ~/Downloads/lafmaliyet/docs/planlar/kasa-menu-panelden.md (ana işin tasarımı; §11.1 PR listesi, §11.2 birleştirme
    sırası; iş sırası için KALANLAR.md §4 geçerli)
@@ -194,7 +194,27 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   ladmin'de de bağlantılı paralel devam etsin": ModPOS dönemi kasada, Uzaktan'da ve ladmin'de aynı ayrıntıyla (gün gün
   ödeme türleri, ay ay ürünler) görünür; çift sayım olmaz (§4 MP1–MP3).
 
-## 3. Şu anki durum (30 Kasım 2026, 13:00)
+## 3. Şu anki durum (30 Kasım 2026, 13:00; 15:55 eki aşağıda)
+
+**15:55 EKİ (limit dolmadan ara kayıt; ayrıntı DURUM.md 14:10–15:55):**
+- Main'e girenler: kasa #229 **CV1** (internetsiz çalışma, "İnternet yok" şeridi, Patron kıyasında "o saate kadar"
+  metni, POS yönlendirme ipucu); site #311 **S3** (`menu_item_availability.listed`; panel okumasında `listed` ve
+  `branches`; geri alma sırası DURUM.md 14:10 satırında); site #312 **SITE-GÖÇ1** (15:32; squash 4c947b5b).
+- **Olay ve kapanışı:** site #311'in yayını (14:54) sitenin önyüklemesinde `db/schema.sql` paketinin TAMAMINI yeniden
+  koşturdu; 22 Eylül'ün korumasız iki Türkçeleştirme göçü, 00:04'te İngilizce yapılan 24 menü adını yeniden Türkçeye
+  çevirdi. Kimse "Geri al"a basmadı. #312: veri değiştiren 12 eski göç kendi `_migrations` korumasını taşıyor, önyükleme
+  artık yalnız eksik göç dosyalarını koşar (tests/goc). Yayın 15:33; hiçbir göç koşmadı. 24 ad 15:34'te panelden
+  (Ürünler › Site menüsü › ModPOS adları) yeniden İngilizce yapıldı; canlı menüde doğrulandı. Panelde iki "Geri al"
+  var: **15:34 (24 kalem) ve 00:04 (50 kalem); ikisine de BASILMAZ** (adları yeniden Türkçeye çevirir). Cookie Aşkı
+  sahibin kararında, seçilmedi.
+- **Franchise başvuruları (sahibe soruldu):** aynı korumasız paket yeniden koşusu 22 Kas'tan beri göçlü her site
+  yayınında `franchise_applications` tablosunu düşürüp boş kurmuş olabilir; laffogato.net/admin/franchise şu an "Henüz
+  başvuru yok". Her başvuru ekibe e-posta da gönderir; sahip 22 Kas sonrası başvuru e-postası aldıysa kayıtlar Neon
+  geçmişinden (30 Kas 14:53 öncesine dal) kurtarılabilir. #312 ile bir daha olmaz.
+- Panel › Site menüsü "Siteye ulaşılamadı" uyarısı #311 yayını sırasındaki geçici kesintiydi; 14:59'dan beri "Bağlı".
+- **Canlıda bilinen yeni yanlış:** sitede seçenek grupları Türkçe ada bağlı (`customization.ts` `ITEM_OPTION_GROUPS`);
+  İngilizce adla Tea süt, Iced Americano süt, Iced Chai Tea Latte kavrum ve shot gösteriyor. Düzeltme site #313'te
+  (**SITE-OPT1**, aşağıda).
 
 **Bugün (30 Kasım) main'e girenler:**
 - Panel (ladmin, Asil yönetim paneli): #229 TM1 temanın kalanı (01:44); #230, #232, #234, #235 bu dosyanın önceki
@@ -255,10 +275,15 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
 açık mı; Uzaktan › Raporlar'da Tuzla için Temmuz–Kasım gün gün ciro görünüyor mu. Ajan tarafında: Marina kasasının
 sürümü (Merkez), K1'in açılış günlüğündeki "Ürünlerin site kimliği ayrı sütuna yazıldı" satırı.
 
-**Açık PR'lar ve koşan işler (14:05):**
-- **CV1** (ana oturumun görevi): internetsiz çalışma iyileştirmeleri, MR1'in yanıltıcı metni, OK2 POS
-  yönlendirmesi. Koşuyor.
-- **S3** (site): Ş-E3 `listed`. Koşuyor.
+**Açık PR'lar ve yarım işler (15:55; limit dolmadan durduruldu, iş kaybı yok, dallar push'lu, ağaçlar temiz):**
+- **Kasa #230 MP3-kasa** (dal `modpos-urunleri-ay-ay`, ağaç `kasa-mp3-urun-aylari`): uygulama ve bağımsız inceleme
+  bitti, düzeltme commit'i 1985d11 push'lu ("aralık hiçbir ayla kesişmiyorsa dönem bloğunun notu"); düzeltme aşaması
+  bitmeden durduruldu. Devam: ya iş akışı `wf_f3a11380-4ee` `resumeFromRunId` ile sürdürülür ya da farkı oku,
+  incelemenin bulgularının kapandığına bak, CI (`denetim`, `windows`, `iz denetimi`) yeşilse squash.
+- **Site #313 SITE-OPT1** (dal `option-groups-english-names`, ağaç `site-opt1-ingilizce`): uygulama commit'i c9cb5b2f
+  push'lu; bağımsız inceleme YAPILMADI. Devam: `wf_2c77be29-c20` `resumeFromRunId` ile (inceleme ve düzeltme koşar) ya
+  da dar inceleme; temizse squash, canlıda `/api/mobile/v1/menu`'de mnu-0042 Tea `[sugar]`, mnu-0022 Iced Americano
+  `[roast, sugar, syrup, extraShot]`, mnu-0021 Iced Chai Tea Latte `[milk, sugar]` yoklanır.
 - **Bulut oturumunda (başka hesap; kasa deposu):** AY1 (dal `uzaktan-acilis-asilpos`), F1 (dal `fis-yazisi-kalin`), W1
   (dal `uyari-sesi-hoparlor`). PR numaralarını sahip yazar; dokunulmayacak dosyalar §2'de.
 - Eski ve ilgisiz: site #297 (taslak; dokunma); site dalı `earsiv-oauth` (O2 iptal; duruyor). Boş ağaçlar: kasa
@@ -320,9 +345,9 @@ sırasından çıktı, bu oturum onlara dokunmaz.
 | Adım | Kasa hattı | Panel hattı | Site hattı | Ne zaman |
 | --- | --- | --- | --- | --- |
 | 1 | MP1-kasa (kasa #228) BİTTİ | MP1-panel (panel #236) BİTTİ | (boş) | bitti (30 Kas) |
-| 2 | CV1 | MP2 (panel #238) BİTTİ | S3 | CV1 ve S3 koşuyor (14:05) |
-| 3 | MP3-kasa | MP3-panel (panel #239) BİTTİ | S3 sürer ya da S4 öne çekilir | kasa payı CV1'den sonra |
-| 4 | K4 | P5 | S4 | S3 birleşince |
+| 2 | CV1 (kasa #229) BİTTİ | MP2 (panel #238) BİTTİ | S3 (site #311) BİTTİ; SITE-GÖÇ1 (site #312) BİTTİ | bitti (30 Kas 15:32) |
+| 3 | MP3-kasa (kasa #230, yarım: düzeltme commit'i push'lu) | MP3-panel (panel #239) BİTTİ | SITE-OPT1 (site #313, inceleme bekliyor) | limit yenilenince ilk iş (15:55) |
+| 4 | K4 | P5 | S4 | MP3-kasa ve SITE-OPT1 birleşince |
 | 5 | K8 (karma açılmadan ÖNCE şart) | P6 | | K4, P5 birleşince |
 | 6 | K3 | P4 | | |
 | GEÇİŞ Marina | | | | P6 birleşmiş; K4, K8, K3 Marina kasasında kurulu; K2 notları kapalı; Marina sürümü doğrulandı; saat sahibe önceden |
@@ -361,7 +386,7 @@ sırasından çıktı, bu oturum onlara dokunmaz.
    ay seçici ve içe aktarılan ModPOS günleri).
 6. **S3 Ş-E3 `listed`** (site): kalemin şubeleri kalıcı, panel okumasında `branches`. Kabul: Marina kasasının Tükenenler
    listesinde yalnız Marina ürünleri; `/api/mobile/v1` sözleşmesi aynı. Bağımlılık: yok (kritik yolun başı). Durum:
-   koşuyor (14:05).
+   **BİTTİ** (site #311, 30 Kas 14:10; yayını ad olayına yol açtı, SITE-GÖÇ1 #312 ile kapandı, §3 15:55 eki).
 7. **MP3 ModPOS ürünleri ay ay** (panel + kasa + Uzaktan). Panel ModPOS ürün satırlarını ay ay gönderir; kasa ve
    Uzaktan ay bloklarını saklar; "Geçen ay", "Bu ay" ve tam ay içeren her aralıkta ModPOS ürünleri ürün ürün görünür;
    karışık ayda (Kasım: ModPOS 1–28 + AsilPOS 29) iki kaynak ayrı başlıkla; eski kasa tek bloğu okumaya devam eder
