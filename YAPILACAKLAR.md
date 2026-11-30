@@ -44,6 +44,17 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   aktarma (panel #220; 143 gün içe aktarıldı); iPhone Safari bildirim hatası (panel #222; Hata kaydı temiz); ürün adları
   İngilizce ve boysuz (site #307, panel #224; 50 kalem uygulandı; büyük İ düzeltmesi site #309); S1 panelin menü işareti (site #306); iz denetimi CI
   (panel #225, kasa #224, site #308); Ş-E1 yeni şube sitesiz (panel #212); ana işin P1'i (panel #221, aşağıda). O2 sitenin e-Arşiv'i sahibin kararıyla iptal.
+- **Kasa menüsü P3: hangi şubede satılacak (Ş-E4)** (dal hangi-subede-satilacak, 30 Kasım;
+  [docs/SUBE.md › Hangi şubede satılacak](docs/SUBE.md#hangi-şubede-satılacak-ş-e4-30-kasım-2026), tasarım
+  [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §2.4, §2.5, §5.1): Yeni ürün'de "Hangi şubede
+  satılacak" (çoklu, varsayılan seçili şube, "Tümü"de zorunlu) ve "Müşteri menüsünde de göster" (eski "Sitede de
+  satılsın"; yalnız Tuzla seçiliyken, Marina'da kapalı ve nedeni yazılı); ürün kartında "Satıldığı şubeler" (bağsız üründe
+  şubenin menüsü ve şube fiyatı panelde, bağlıda salt okunur); Ürünler listesi şube kapsamlı ("Şubesiz" etiketi ve
+  süzgeci, yalnız yönetici; geçişteki hiçbir ürün listeden düşmez); Fiyatlar › Şube fiyatı'nda bağsız ürünler; Şube
+  ayarları › AsilPOS › "Menünün kaynağı" yönetici için site ↔ karma (panel kapalı). Şubeye özgü yazım yalnız o şubenin
+  menü işaretini ve şubenin satırının `rev`'ini oynatır (göç `0107_sube_kalem_rev`, yalnız ekleme); yeni ürün yolları
+  önce menü kilidini alır; site bağı kalkan kalem Şubesiz olur, yeniden bağlanınca şube satırları açılır. Varsayılan kip `site`: birleşince hiçbir şubede değişiklik yok. Kalan: siteye bağlı kalemin
+  şubeleri ve "Müşteri menüsü" Marina için (P5, S3'ten sonra), bağsız ürünün maliyet satırı (kasanın yeni sözleşmesiyle).
 - **Kasa menüsü P2: kasanın menü ucu, menü işareti ve kip** (dal kasa-menu-ucu, 30 Kasım;
   [docs/ASILPOS.md › Kasanın menü ucu](docs/ASILPOS.md#kasanın-menü-ucu-30-kasım-2026), tasarım
   [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §3, §5.1): `GET /api/panel/pos/menu` (şubenin

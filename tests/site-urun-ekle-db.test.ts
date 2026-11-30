@@ -374,6 +374,26 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
     assert.equal(posts.length, 0);
   });
 
+  test("Hangi şubede satılacak (Ş-E4): ana şube seçildiyse bugünkü gibi sitede açılır (şube seçici ne olursa olsun); seçilmediyse reddeder, istek gitmez", async () => {
+    const before = await productCount();
+    const marina = await withBranchScope("hepsi", () => actions.createProductOnSite(input({ name: "Yalnız Yan Latte", siteName: "Yalnız Yan Latte", branches: ["marina"] })));
+    assert.equal(marina.ok, false, JSON.stringify(marina));
+    assert.equal(marina.ok ? "" : marina.error, "Bu seçenek şimdilik yalnız Ana Köşk için. Bu şubenin ürününü kasadan ya da telefondan (AsilPOS Uzaktan) ekleyin.");
+    assert.equal(posts.length, 0);
+    assert.equal(await productCount(), before);
+    // Ana şube seçili: bugünkü davranış (siteye gider, M ve L bağlı açılır); şube seçici Yan Şube olsa da
+    const home = await withBranchScope("marina", () => actions.createProductOnSite(input({ name: "Şubeli Latte", siteName: "Şubeli Latte", branches: ["tuzla", "marina"] })));
+    assert.equal(home.ok && home.data.status, "created", JSON.stringify(home));
+    assert.equal(posts.length, 1);
+    const created = await rows("Şubeli Latte");
+    assert.deepEqual(created.map((r) => [r.size, Boolean(r.siteMenuId)]).sort(), [["L", true], ["M", true]]);
+    // Bağlı ürünün şubeleri sitenin kuralıyla: site özelliği açık şubeler (bugünkü gibi; seçim onları değiştirmez)
+    const [p] = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.name, "Şubeli Latte")).limit(1);
+    const branchesOf = await db.select({ b: s.saleItemBranches.branchId }).from(s.saleItemBranches).where(eq(s.saleItemBranches.saleItemId, p.saleItemId!));
+    const siteBranches = (await db.execute(sql`SELECT id FROM branches WHERE 'site' = ANY (features) ORDER BY id`)).map((r) => String(r.id));
+    assert.deepEqual(branchesOf.map((x) => x.b).sort(), siteBranches);
+  });
+
   test("yalnız ana şube için: başka şube seçiliyken reddeder, istek gitmez; ana şubede ve Tümü'de açılır", async () => {
     const before = await productCount();
     const other = await withBranchScope("marina", () => actions.createProductOnSite(input({ name: "Yan Şube Latte", siteName: "Yan Şube Latte" })));
@@ -506,6 +526,39 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
     assert.equal(staff.ok, false);
     assert.equal(posts.length, 0);
     assert.deepEqual((await rows("Şube Mocha")).map((p) => p.siteMenuId), [null]);
+  });
+
+  test("karma şubesinin menüsündeki bağsız ürün (tasarım §4.2 madde 4): Sitede aç ve bağla ve öbür boyun sitede açılması siteye istek göndermeden reddedilir", async () => {
+    const { karmaLinkBlockedText } = await import("../src/lib/menu/branches");
+    const menu = await import("../src/server/asilpos/menu");
+    await db.transaction((tx) => menu.writeMenuKaynagi(tx, "marina", "karma", "test"));
+    try {
+      const made = await productActions.createProduct({ name: "Karma Kurabiye", size: "Tek", categoryId: category, price: 90, branches: ["marina"] });
+      assert.equal(made.ok, true, JSON.stringify(made));
+      const [k] = await rows("Karma Kurabiye");
+      const items = site.size;
+      const open = await actions.openExistingOnSite(openInput(k.id, { siteName: "Karma Kurabiye", priceMinorL: 0 }));
+      assert.deepEqual(open, { ok: false, error: karmaLinkBlockedText("Yan Şube") });
+      assert.equal(posts.length, 0, "siteye istek gitmedi");
+      assert.equal(site.size, items, "sitede kalem açılmadı");
+      assert.deepEqual((await rows("Karma Kurabiye")).map((p) => p.siteMenuId), [null]);
+      // Yeni ürün › Müşteri menüsünde de göster: yeni M, karma şubesindeki bağsız L'nin kalemine girerdi
+      const l = await productActions.createProduct({ name: "Karma Latte", size: "L", categoryId: category, price: 120, branches: ["marina"] });
+      assert.equal(l.ok, true, JSON.stringify(l));
+      const before = await productCount();
+      const fresh = await actions.createProductOnSite(input({ name: "Karma Latte", siteName: "Karma Latte", size: "M", priceMinorL: 0, branches: ["tuzla", "marina"] }));
+      assert.deepEqual(fresh, { ok: false, error: karmaLinkBlockedText("Yan Şube") });
+      assert.equal(posts.length, 0, "siteye istek gitmedi");
+      assert.equal(siteNamed("Karma Latte").length, 0);
+      assert.equal(await productCount(), before);
+      // Kip site iken engel yok (karma'dan dönülünce bağlanabilir): denetim istek göndermeden geçer
+      await db.transaction((tx) => menu.writeMenuKaynagi(tx, "marina", "site", "test"));
+      const ok = await actions.openExistingOnSite(openInput(k.id, { siteName: "Karma Kurabiye", priceMinorL: 0 }));
+      assert.equal(ok.ok && ok.data.status, "linked", JSON.stringify(ok));
+      assert.equal(posts.length, 1);
+    } finally {
+      await db.transaction((tx) => menu.writeMenuKaynagi(tx, "marina", "site", "test"));
+    }
   });
 
   test("var olan ürün: 409 ilk denemede hata, hiçbir şey bağlanmaz; zaman aşımından sonra yeniden denemede bağlanır", async () => {

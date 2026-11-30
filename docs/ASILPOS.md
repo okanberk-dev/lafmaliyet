@@ -2074,10 +2074,21 @@ kısa ad, renk, gizli), kişi adları.
 Şubenin ayarı: `branch_settings` › grup `pos.menu`, alan `kaynak` (`src/lib/branch-settings/groups.ts` ›
 `POS_MENU_GROUP`): `site` (varsayılan; satırı olmayan şube), `karma`, `panel`. "Diğer şubeyle aynı" yoktur.
 
-- **Bugün yalnız okunur.** Şube ayarları › AsilPOS bağlantısı kartında tek satır: "Menünün kaynağı: laffogato.net
-  (bugünkü gibi)" (site bağı olmayan şubede "Kasa (bugünkü gibi)"). Hiçbir ekran, eylem ve uç kipi yazmaz
-  (`tests/kasa-menu-ucu.test.ts` kaynağı tarar). Yazım tek işlevdedir (`src/server/asilpos/menu.ts` › `writeMenuKaynagi`:
-  kip ve şubenin işareti aynı işlemde); geçiş ekranı (tasarım P3 `karma`, P6 `panel`) onunla bağlanacak.
+- **Seçim (30 Kasım 2026, tasarım P3):** Şube ayarları › AsilPOS bağlantısının altında **"Menünün kaynağı"** kartı
+  (kasası AsilPOS olan ya da kurulumu yapılmış şubede). Yalnız yönetici **site ↔ karma** seçer; **panel** görünür ama
+  kapalı, nedeni yazılı ("Bu geçiş ayrı ekranla gelecek: önce kasanın karşılaştırma raporu temiz olmalı"; tasarım P6,
+  §5.3). Sitesi olmayan şubede **karma** da kapalı (yalnız `panel` alabilir, §5.1). `karma`'nın metni: "Kasa, panelden
+  eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken
+  uygular." Eylem `setMenuKaynagi` (`src/server/actions/menu-kaynagi.ts`): önce menü kilidi, sonra tek yazım işlevi
+  (`src/server/asilpos/menu.ts` › `writeMenuKaynagi`: kip ve **yalnız o şubenin** işareti aynı işlemde), İşlem geçmişine
+  "Menünün kaynağı · Marina: laffogato.net (bugünkü gibi) → laffogato.net ve Asil yönetim paneli (geçiş dönemi)"
+  şubesiyle. Aynı kip yeniden seçilirse hiçbir şey yazılmaz. Kipi başka hiçbir eylem ve uç yazmaz
+  (`tests/kasa-menu-ucu.test.ts` kaynağı tarar). **Varsayılan `site` kalır:** P3 birleşince hiçbir şubenin kipi
+  kendiliğinden değişmez; kip yönetici seçene dek `site`.
+- **`karma`'da kasaya ne gider:** şubenin menüsüne üye her kalem menü ucunun yanıtında (yanıtın biçimi aynı); kasa
+  (K2) yalnız `siteMenuId`'si boş kalemleri uygular. Bağsız kalemin şubesi ürün kartından ya da Yeni ürün'den seçilir
+  ([SUBE.md](SUBE.md) › Hangi şubede satılacak). `karma` şubesinin menüsündeki bağsız ürün siteye bağlanmaz (kasada
+  ikizi açılırdı; bağlama çekirdeği `karmaMemberBranches` ile reddeder, tasarım §4.2 madde 4).
 - Kasa kipi iki yerden öğrenir: bağlantı sorusunun yanıtındaki `menu.kaynak` (10 dakikada bir) ve bu ucun `kaynak` alanı.
   Alanın ya da ucun olmaması kipi değiştirmez.
 - **Kasanın raporu:** sorgudaki `uygulanan` (son uyguladığı işaret) ve `kip` katı desenle okunur ve yanıttan sonra
@@ -2177,6 +2188,8 @@ raporu, maliyet ucunda `id`).
 | `src/server/asilpos/ingest.ts` | Gün sonunun denetimi ve tek işlemde yazımı |
 | `src/server/asilpos/products.ts` | Maliyet ucunun çekirdeği (maliyet modeli) |
 | `src/lib/menu/pos-menu.ts`, `src/server/asilpos/menu.ts`, `src/app/api/panel/pos/menu/route.ts` | Kasanın menü ucu: kip, menü işareti, sorgu, içerik (saf); çekirdek ve kendini onarma; bağlantı yanıtının `menu` alanı |
+| `src/server/actions/menu-kaynagi.ts`, `src/app/panel/subeler/[id]/menu-kaynagi-card.tsx` | Kipin seçimi (yönetici, site ↔ karma; panel kapalı): eylem ve Şube ayarları'ndaki kart |
+| `src/lib/menu/branches.ts`, `src/server/actions/sale-item-branches.ts` | Hangi şubede satılacak: şube üyeliği, Şubesiz, müşteri menüsü seçeneği, bağsız kalemin şube fiyatı (saf); eylemler ([SUBE.md](SUBE.md#hangi-şubede-satılacak-ş-e4-30-kasım-2026)) |
 | `src/lib/asilpos/modpos-gunler.ts`, `src/server/asilpos/modpos-gunler.ts` | ModPOS dönemi ucu: isteğin denetimi, günün ve ürün bloğunun biçimi (saf); kasa raporu, föy ve ModPOS listesinin okunması |
 | `src/lib/asilpos/personel.ts`, `src/lib/asilpos/personel-istek.ts`, `src/server/asilpos/personel.ts` | Personel bağlantısı (LM-4b): listenin biçimi ve hesap başına tek öğe, kimliklerin sınıfı, AsilPOS'ta çalıştığı gün ve görünmeyen kişi (saf; motor okur, node modülü yok); uç isteğinin denetimi (imza: motorun ağacı dışında); maaş satırlarının ve hesap adlarının okunması |
 | `src/server/data/daily-sales.ts` | `loadDailyProductSales` (gün gün; bugün okuyan yok) |

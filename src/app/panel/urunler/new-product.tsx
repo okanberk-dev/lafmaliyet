@@ -15,6 +15,7 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { parseNumberTR } from "@/lib/calc/expr";
 import type { Size } from "@/lib/calc/types";
 import { SIZE_LABELS, SIZES } from "@/lib/constants";
+import { customerMenuChoice, NEW_PRODUCT_BRANCHES_REQUIRED } from "@/lib/menu/branches";
 import {
   createdNotice,
   duplicateMessage,
@@ -50,7 +51,18 @@ export interface ProductOption {
 }
 
 /**
- * "Sitede de satılsın" seçeneği (B2; docs/SITE-MENU.md › Sitede de satılsın). Site bağı yoksa verilmez (seçenek hiç
+ * "Hangi şubede satılacak" (Ş-E4; docs/planlar/kasa-menu-panelden.md §2.5): satılabilen şubeler (açık, fiziksel) ve
+ * `site` özellikleri, varsayılan seçim (seçili şube; "Tümü"de boş, seçim zorunlu) ve sitenin ana şubesi ("Müşteri
+ * menüsünde de göster" yalnız o seçiliyken açılır; src/lib/menu/branches.ts › customerMenuChoice)
+ */
+export interface NewProductBranches {
+  branches: { id: string; name: string; site: boolean }[];
+  defaults: string[];
+  homeBranch: string | null;
+}
+
+/**
+ * "Müşteri menüsünde de göster" seçeneği (eski adı "Sitede de satılsın"; B2; docs/SITE-MENU.md). Site bağı yoksa verilmez (seçenek hiç
  * görünmez); bağ var ama site kalem açma ucunu duyurmadıysa yerinde tek cümle (`unsupported`); şube seçimi "Tümü" ya da
  * sitenin ana şubesi değilse anahtar yok, yerinde "şimdilik yalnız ana şube için" cümlesi (`other-branch`).
  */
@@ -64,7 +76,17 @@ export interface NewProductSite {
  * Sayfa başlığındaki "Yeni ürün" düğmesi; kategori süzgeci açıksa o kategori seçili gelir. `/panel/urunler?yeni=1`
  * pencereyi açık getirir (Reçete defterinin "Yeni ürün"ü; denetim E-48); kapanınca adres temizlenir.
  */
-export function NewProductButton({ categories, products, site = null }: { categories: { id: number; name: string }[]; products: ProductOption[]; site?: NewProductSite | null }) {
+export function NewProductButton({
+  categories,
+  products,
+  site = null,
+  branches = null,
+}: {
+  categories: { id: number; name: string }[];
+  products: ProductOption[];
+  site?: NewProductSite | null;
+  branches?: NewProductBranches | null;
+}) {
   const [open, setOpen] = useState(false);
   const [yeni, setYeni] = useQueryState<string>("yeni", "");
   const [kategori] = useQueryState<string>("kategori", "");
@@ -79,7 +101,7 @@ export function NewProductButton({ categories, products, site = null }: { catego
       <Button onClick={() => setOpen(true)}>
         <Plus size={16} /> Yeni ürün
       </Button>
-      {shown ? <NewProductDialog categories={categories} products={products} initialCategory={initialCategory} site={site} onClose={close} /> : null}
+      {shown ? <NewProductDialog categories={categories} products={products} initialCategory={initialCategory} site={site} branches={branches} onClose={close} /> : null}
     </>
   );
 }
@@ -101,6 +123,12 @@ interface SiteProblem {
  * menüsünde de açılır ve bu ürüne bağlanır (createProductOnSite). Fiyat sitenin alanlarında (M ya da tek, isteğe bağlı
  * L); L yazılırsa panelde M ve L iki boy açılır. İstek kimliği pencere açıkken sabittir: sonucu bilinmeyen denemeden
  * sonra sitenin alanları kilitlenir, Tekrar dene aynı kalemi ikinci kez açmaz. Kapalıyken bugünkü createProduct.
+ *
+ * "Hangi şubede satılacak" (`branches` verildiyse; Ş-E4): çoklu seçim, varsayılan seçili şube, "Tümü"de boş ve zorunlu.
+ * Ürün seçilen şubelerin menüsüne girer (o şubelerin kasasına; menünün kaynağı geçiş dönemindeyse). "Müşteri menüsünde de
+ * göster" yalnız sitenin ana şubesi seçiliyken açılır (bugünkü davranış: siteye, uygulamaya ve o şubenin kasasına);
+ * ana şube dışındaki site şubesinde kapalı ve nedeni yazılı (tasarım §8.1). Açıkken ürünün şubeleri sitenin kuralıyla
+ * yazılır: öbür seçilen şubeler eklenmez (pencere söyler)
  */
 export function NewProductDialog({
   categories,
@@ -109,6 +137,7 @@ export function NewProductDialog({
   initialName = "",
   initialCategory,
   site = null,
+  branches = null,
 }: {
   categories: { id: number; name: string }[];
   products: ProductOption[];
@@ -116,6 +145,7 @@ export function NewProductDialog({
   initialName?: string;
   initialCategory?: number;
   site?: NewProductSite | null;
+  branches?: NewProductBranches | null;
 }) {
   const router = useRouter();
   const formId = useId();
@@ -130,8 +160,13 @@ export function NewProductDialog({
   // Listede seçili ay yeni ürünün kartına da taşınır
   const [ay] = useQueryState<string>("ay", "");
 
-  // Sitede de satılsın: seçenek varsa varsayılan açık (pencere açıkken şube seçimi değişirse dokunulmadıkça onu izler)
-  const siteCategories = site?.option.kind === "available" ? site.option.categories : null;
+  // Hangi şubede satılacak: varsayılan seçili şube ("Tümü"de boş)
+  const [selected, setSelected] = useState<string[]>(() => branches?.defaults ?? []);
+  const [branchError, setBranchError] = useState<string | null>(null);
+  const choice = branches ? customerMenuChoice({ selected, branches: branches.branches, homeBranch: branches.homeBranch }) : null;
+  // Müşteri menüsünde de göster: seçenek varsa varsayılan açık (pencere açıkken şube seçimi değişirse dokunulmadıkça onu
+  // izler); şube seçimi verildiyse yalnız sitenin ana şubesi seçiliyken
+  const siteCategories = site?.option.kind === "available" && (choice === null || choice.kind === "available") ? site.option.categories : null;
   const [onSiteChoice, setOnSite] = useState<boolean | null>(null);
   const onSite = onSiteChoice ?? siteCategories !== null;
   const [requestId] = useState(() => crypto.randomUUID());
@@ -199,6 +234,7 @@ export function NewProductDialog({
     setBusy(true);
     const res = await tryAction(() =>
       createProductOnSite({
+        ...(branches ? { branches: selected } : {}),
         requestId,
         name,
         categoryId,
@@ -247,6 +283,11 @@ export function NewProductDialog({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
+    if (branches && !selected.length) {
+      setBranchError(NEW_PRODUCT_BRANCHES_REQUIRED);
+      document.getElementById(`np-branch-${branches.branches[0]?.id ?? ""}`)?.focus();
+      return;
+    }
     if (siteMode) return submitSite();
     const p = parseNumberTR(price);
     if (p === null || p < 0) {
@@ -256,7 +297,7 @@ export function NewProductDialog({
     }
     if (duplicate) return;
     setBusy(true);
-    const res = await tryAction(() => createProduct({ name, size, categoryId, price: p, copyFromId: copyFrom ? Number(copyFrom) : null }));
+    const res = await tryAction(() => createProduct({ name, size, categoryId, price: p, copyFromId: copyFrom ? Number(copyFrom) : null, ...(branches ? { branches: selected } : {}) }));
     setBusy(false);
     // Atılan eylem (E-51): bildirim çıktı, pencere ve yazılanlar yerinde
     if (!res) return;
@@ -399,18 +440,45 @@ export function NewProductDialog({
           </Select>
         </Field>
 
-        {site?.option.kind === "unsupported" ? <p className="text-xs leading-5 text-ink-mute">{SITE_CREATE_UNSUPPORTED}</p> : null}
+        {branches ? (
+          <Field
+            label="Hangi şubede satılacak"
+            error={branchError}
+            hint={selected.length ? "Ürün seçilen şubelerin menüsüne girer; şubeleri sonra ürün kartından değiştirirsiniz." : "En az bir şube seçin."}
+          >
+            <div className="flex flex-wrap gap-x-5 gap-y-1" role="group" aria-label="Hangi şubede satılacak">
+              {branches.branches.map((b) => (
+                <Checkbox
+                  key={b.id}
+                  id={`np-branch-${b.id}`}
+                  label={b.name}
+                  checked={selected.includes(b.id)}
+                  disabled={busy || locked}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    setSelected((cur) => (on ? branches.branches.filter((x) => x.id === b.id || cur.includes(x.id)).map((x) => x.id) : cur.filter((x) => x !== b.id)));
+                    setBranchError(null);
+                  }}
+                />
+              ))}
+            </div>
+          </Field>
+        ) : null}
+        {choice?.kind === "blocked" ? <p className="text-xs leading-5 text-ink-mute">{choice.reason}</p> : null}
+        {site?.option.kind === "unsupported" && choice?.kind !== "hidden" ? <p className="text-xs leading-5 text-ink-mute">{SITE_CREATE_UNSUPPORTED}</p> : null}
         {site?.option.kind === "other-branch" ? <p className="text-xs leading-5 text-ink-mute">{otherBranchMessage(site.option.homeName)}</p> : null}
-        {site?.option.kind === "available" ? (
+        {site?.option.kind === "available" && (choice === null || choice.kind === "available") ? (
           <ToggleRow
             title={siteCreateLabel(site.option.homeName)}
-            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${siteCreateKasaNote(site.option.homeName)}`}
+            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${siteCreateKasaNote(site.option.homeName)}${
+              branches && onSite && selected.some((id) => id !== branches.homeBranch) ? " Siteye bağlı ürünün şubeleri sitenin durumunu izler: öbür seçilen şubeler eklenmez." : ""
+            }`}
             checked={onSite}
             onChange={(v) => {
               setOnSite(v);
               setPriceError(null);
             }}
-            label="Sitede de satılsın"
+            label="Müşteri menüsünde de göster"
             onText="Açık"
             offText="Kapalı"
             disabled={busy || locked}

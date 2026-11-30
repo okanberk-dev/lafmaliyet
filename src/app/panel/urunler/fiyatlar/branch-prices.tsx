@@ -20,15 +20,18 @@ import { branchDialogSeed, branchDialogSet, effectiveFromText, effectiveLocalVal
 import type { SiteBranchPrice } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
 import { cancelBranchPriceRow, setBranchPrice } from "@/server/actions/prices";
-import type { BranchPriceContext, BranchPriceItem, BranchTarget } from "@/server/data/branch-prices";
+import { cancelPanelBranchPriceRow } from "@/server/actions/sale-item-branches";
+import type { BranchPriceContext, BranchPriceItem, BranchTarget, PanelBranchPriceItem } from "@/server/data/branch-prices";
+
+import { PanelBranchPriceDialog } from "./panel-branch-price-dialog";
 
 import { priceText } from "../price-text";
 
 /** "205 ₺ / 225 ₺"; tek boyda yalnız M */
 const pair = (p: { M: number; L: number }) => `${money(p.M)}${p.L > 0 ? ` / ${money(p.L)}` : ""}`;
 
-/** Satırın fiyatı: "205 ₺ / 225 ₺", "taban L" ya da "tabana döner" */
-function rowText(r: SiteBranchPrice, hasL: boolean): string {
+/** Satırın fiyatı: "205 ₺ / 225 ₺", "taban L" ya da "tabana döner" (sitenin ve panelin satırı aynı biçimde) */
+function rowText(r: Pick<SiteBranchPrice, "priceMinor" | "priceMinorL">, hasL: boolean): string {
   if (r.priceMinor === null) return "tabana döner";
   return `${money(fromMinor(r.priceMinor))}${hasL ? ` / ${r.priceMinorL > 0 ? money(fromMinor(r.priceMinorL)) : "taban L"}` : ""}`;
 }
@@ -39,7 +42,20 @@ function rowText(r: SiteBranchPrice, hasL: boolean): string {
  * yazar (varsayılan sonraki iş günü 05:00); anı gelmemiş satır "İptal" ile geri alınır. Site şube fiyatını
  * duyurmadıysa yalnız okunur.
  */
-export function BranchPrices({ ctx, branch, items, now }: { ctx: BranchPriceContext; branch: BranchTarget; items: BranchPriceItem[]; now: string }) {
+export function BranchPrices({
+  ctx,
+  branch,
+  items,
+  panelItems = null,
+  now,
+}: {
+  ctx: BranchPriceContext;
+  branch: BranchTarget;
+  items: BranchPriceItem[];
+  /** Şubenin menüsündeki bağsız kalemler (Ş-E4); okunamazsa null */
+  panelItems?: PanelBranchPriceItem[] | null;
+  now: string;
+}) {
   const [q, setQ] = useQueryText("ara");
   const [editing, setEditing] = useState<BranchPriceItem | null>(null);
   const [pending, start] = useActionTransition();
@@ -144,7 +160,113 @@ export function BranchPrices({ ctx, branch, items, now }: { ctx: BranchPriceCont
         )}
       </Card>
       {editing ? <EditDialog key={editing.id} item={editing} branch={branch} defaultEffective={ctx.defaultEffective} onClose={() => setEditing(null)} /> : null}
+      {panelItems ? <PanelBranchPrices branch={branch} items={panelItems} q={q} now={now} defaultEffective={ctx.defaultEffective} /> : null}
     </div>
+  );
+}
+
+/**
+ * Şubenin menüsündeki bağsız kalemler (Ş-E4; tasarım docs/planlar/kasa-menu-panelden.md §2.2, §2.5): taban panelin
+ * fiyatıdır, şube fiyatı panelde yazılır (siteye gitmez; site bağlantısından bağımsız). Kasaya menünün kaynağı geçiş
+ * dönemindeki şubede gider; kasanın menü işareti yalnız bu şubede oynar. Ürünü şubenin menüsüne almak ürün kartında
+ */
+function PanelBranchPrices({ branch, items, q, now, defaultEffective }: { branch: BranchTarget; items: PanelBranchPriceItem[]; q: string; now: string; defaultEffective: string }) {
+  const [editing, setEditing] = useState<PanelBranchPriceItem | null>(null);
+  const [pending, start] = useActionTransition();
+  const nowMs = Date.parse(now);
+  const shown = items.filter((i) => matches(`${i.name} ${i.category}`, q));
+
+  function cancel(i: PanelBranchPriceItem, effectiveFrom: string) {
+    start(async () => {
+      const res = await cancelPanelBranchPriceRow({ saleItemId: i.saleItemId, branchId: branch.id, effectiveFrom });
+      if (!res.ok) return void toast.error(res.error);
+      toast.success(`${i.name}: ${effectiveText(effectiveFrom)} fiyatı iptal edildi`);
+    });
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        icon={<Store />}
+        title={`${branch.name}: yalnız panelde olan ürünler`}
+        description="laffogato.net'e bağlı olmayan, bu şubenin menüsündeki ürünler. Taban panelin fiyatıdır; şube fiyatı burada yazılır, siteye gitmez. Ürünü şubenin menüsüne almak reçete kartındaki Satıldığı şubeler'den."
+        meta={<span className="tabular">{num(items.length)} ürün</span>}
+      />
+      {shown.length ? (
+        <TableWrap>
+          <Table>
+            <THead>
+              <tr>
+                <TH>Ürün</TH>
+                <TH numeric>Taban</TH>
+                <TH numeric>{branch.name} (şimdi)</TH>
+                <TH>Planlanan</TH>
+                <TH className="w-0" />
+              </tr>
+            </THead>
+            <tbody>
+              {shown.map((i) => {
+                const future = i.rows.filter((r) => Date.parse(r.effectiveFrom) > nowMs);
+                return (
+                  <TR key={i.saleItemId}>
+                    <TD>
+                      <span className="block font-medium break-words">{i.name}</span>
+                      <span className="block text-xs text-ink-mute">
+                        {i.category}
+                        {i.onMenu ? "" : " · şubenin menüsünden çıkarılmış"}
+                      </span>
+                    </TD>
+                    <TD numeric className="text-ink-soft">
+                      {pair(i.base)}
+                    </TD>
+                    <TD numeric>
+                      <span className="font-semibold">{pair(i.current)}</span>
+                      <span className="block text-xs text-ink-mute">{i.current.from ? effectiveFromText(i.current.from) : "taban"}</span>
+                    </TD>
+                    <TD>
+                      {future.length ? (
+                        <ul className="space-y-1">
+                          {future.map((r) => (
+                            <li key={r.effectiveFrom} className="flex flex-wrap items-center gap-2 text-sm">
+                              <Badge tone="blue">{effectiveText(r.effectiveFrom)}</Badge>
+                              <span className="tabular">{rowText(r, i.base.L > 0)}</span>
+                              <Button size="sm" variant="ghost" onClick={() => cancel(i, r.effectiveFrom)} disabled={pending} aria-label={`${i.name} ${effectiveText(r.effectiveFrom)} fiyatını iptal et`}>
+                                İptal
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="text-xs text-ink-mute">—</span>
+                      )}
+                    </TD>
+                    <TD className="text-right">
+                      <Button size="sm" variant="secondary" onClick={() => setEditing(i)} className="pointer-coarse:h-11">
+                        Değiştir
+                      </Button>
+                    </TD>
+                  </TR>
+                );
+              })}
+            </tbody>
+          </Table>
+        </TableWrap>
+      ) : (
+        <EmptyState
+          title="Ürün yok"
+          description={items.length ? "Aramayı kısaltın." : `${branch.name} menüsünde laffogato.net'e bağlı olmayan ürün yok. Ürünü reçete kartındaki Satıldığı şubeler'den şubeye ekleyin.`}
+        />
+      )}
+      {editing ? (
+        <PanelBranchPriceDialog
+          key={editing.saleItemId}
+          item={{ saleItemId: editing.saleItemId, name: editing.name, base: editing.base, current: editing.current, rows: editing.rows }}
+          branch={branch}
+          defaultEffective={defaultEffective}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
+    </Card>
   );
 }
 

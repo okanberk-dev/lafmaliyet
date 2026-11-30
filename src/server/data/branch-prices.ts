@@ -23,6 +23,7 @@ import { fromMinor } from "@/lib/site-menu/slot";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
+import { loadPanelBranchItems, loadPanelBranchPriceHistory } from "@/server/menu/sale-items";
 import { readBranchPrices, readMenuSyncState, readSiteSnapshot } from "@/server/site-menu/sync";
 
 /**
@@ -118,6 +119,57 @@ export async function loadBranchPrices(wanted: string | string[] | undefined, no
       };
     });
   return { ctx, branch, items: list };
+}
+
+/**
+ * Fiyatlar › Şube fiyatı'nın bağsız kalemi (Ş-E4; satırın sahibi panel, tasarım §2.2): şubenin menüsünde satırı olan ve
+ * siteye bağlı olmayan ürünler, tabanı (panelin fiyatı), şubede şu anki fiyatı ve satırları. Site bağlantısından bağımsız
+ */
+export interface PanelBranchPriceItem {
+  saleItemId: number;
+  name: string;
+  category: string;
+  /** Şubenin menüsünde mi (kaldırılmışsa false; fiyatı yine yazılır) */
+  onMenu: boolean;
+  /** Taban (panelin fiyatı), TL; L yoksa 0 */
+  base: { M: number; L: number };
+  current: { M: number; L: number; from: string | null };
+  rows: { priceMinor: number | null; priceMinorL: number; effectiveFrom: string }[];
+}
+
+/** Şubenin bağsız kalemleri (Fiyatlar › Şube fiyatı'nın ikinci kartı) */
+export async function loadPanelBranchPrices(branchId: string, now: Date = new Date()): Promise<PanelBranchPriceItem[]> {
+  const t = now.getTime();
+  return (await loadPanelBranchItems(branchId))
+    .map((i) => {
+      const p = branchPriceAt(i.base, i.rows, t);
+      return {
+        saleItemId: i.saleItemId,
+        name: i.name,
+        category: i.category,
+        onMenu: i.onMenu,
+        base: { M: fromMinor(i.base.priceMinor), L: fromMinor(i.base.priceMinorL) },
+        current: { M: fromMinor(p.priceMinor), L: fromMinor(p.priceMinorL), from: p.from },
+        rows: i.rows,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+}
+
+/**
+ * Ürünler listesinin şube görünümü: bağsız ürünün (boyun) şubede geçerli kendi fiyatı (panelin satırı), TL. Şubenin
+ * kendi satırı yoksa (taban geçerli) ürün haritada yok
+ */
+export async function loadPanelBranchProductPrices(branchId: string, now: Date = new Date()): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  const t = now.getTime();
+  for (const it of await loadPanelBranchItems(branchId)) {
+    const p = branchPriceAt(it.base, it.rows, t);
+    if (p.from === null) continue;
+    out.set(it.productId, fromMinor(p.priceMinor));
+    if (it.productIdL !== null && p.priceMinorL > 0) out.set(it.productIdL, fromMinor(p.priceMinorL));
+  }
+  return out;
 }
 
 /** Eski fiyattan satılanlar en çok bu kadar gün geriye bakar */
@@ -224,14 +276,25 @@ export interface BranchPriceHistoryRow {
  */
 export async function loadBranchPriceHistory(wanted: string, limit = 100, now: Date = new Date()): Promise<BranchPriceHistoryRow[]> {
   const { ctx, items, rows } = await context(now);
-  if (!ctx.configured || !rows.length) return [];
+  const branchList = await listBranches();
+  const branchName = new Map(branchList.map((b) => [b.id, b.name]));
+  // Bağsız kalemin şube fiyatı panelde (Ş-E4): seçili şube açık bir şubeyse yalnız onunkiler (Tuzla dahil: bağsız kalemde
+  // her şube satır alır), değilse hepsi. Okunamazsa yalnız sitenin satırları
+  const panelOnly = branchList.some((b) => b.id === wanted && b.kind === "fiziksel") ? wanted : null;
+  const panel = (await loadPanelBranchPriceHistory(panelOnly, limit).catch(() => [])).map((r) => ({
+    key: `panel|${r.branchId}|${r.saleItemId}|${r.effectiveFrom}|${r.createdAt}`,
+    branch: branchName.get(r.branchId) ?? r.branchId,
+    name: r.name,
+    price: r.priceMinor === null ? null : fromMinor(r.priceMinor),
+    priceL: fromMinor(r.priceMinorL),
+    effectiveFrom: r.effectiveFrom,
+    createdAt: r.createdAt,
+  }));
+  if (!ctx.configured || !rows.length) return panel;
   const only = ctx.branches.some((b) => b.id === wanted) ? wanted : null;
   const nameOf = new Map(items.map((i) => [i.id, i.name]));
-  const branchName = new Map((await listBranches()).map((b) => [b.id, b.name]));
-  return rows
+  const site = rows
     .filter((r) => only === null || r.branch === only)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.effectiveFrom.localeCompare(a.effectiveFrom))
-    .slice(0, limit)
     .map((r) => ({
       key: `${r.branch}|${r.id}|${r.effectiveFrom}|${r.createdAt}`,
       branch: branchName.get(r.branch) ?? r.branch,
@@ -241,4 +304,5 @@ export async function loadBranchPriceHistory(wanted: string, limit = 100, now: D
       effectiveFrom: r.effectiveFrom,
       createdAt: r.createdAt,
     }));
+  return [...site, ...panel].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.effectiveFrom.localeCompare(a.effectiveFrom)).slice(0, limit);
 }

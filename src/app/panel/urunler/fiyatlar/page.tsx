@@ -20,7 +20,7 @@ import { siteMarker } from "@/lib/site-menu/view";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { loadModel } from "@/server/data/dataset";
-import { loadBranchBulk, loadBranchPriceHistory, loadBranchPrices, loadOldPriceReport, pickBranch, type BranchPriceHistoryRow } from "@/server/data/branch-prices";
+import { loadBranchBulk, loadBranchPriceHistory, loadBranchPrices, loadOldPriceReport, loadPanelBranchPrices, pickBranch, type BranchPriceHistoryRow } from "@/server/data/branch-prices";
 import { loadPosChecklist, loadPriceHistory, loadRecentPosMarks, posPendingSummary } from "@/server/data/prices";
 import { loadTillScopes } from "@/server/data/till-scope";
 import { loadSiteLinks } from "@/server/site-menu/view";
@@ -132,6 +132,8 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     // değilse ("Tümü", Tuzla) ilki
     const chosen = await currentBranchScope();
     const data = tab === "sube" ? await loadBranchPrices(chosen, now) : null;
+    // Bağsız kalemler (Ş-E4; satırın sahibi panel): şubenin menüsündeki siteye bağlı olmayan ürünler; okunamazsa kart yok
+    const panelItems = data?.branch ? await loadPanelBranchPrices(data.branch.id, now).catch(() => null) : null;
     const report = tab === "eski" ? await loadOldPriceReport(chosen, now) : null;
     const ctx = data?.ctx ?? report!.ctx;
     const branch = pickBranch(ctx.branches, chosen);
@@ -147,7 +149,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
           {picker}
           {data ? (
             data.branch ? (
-              <BranchPrices ctx={data.ctx} branch={data.branch} items={data.items} now={now.toISOString()} />
+              <BranchPrices ctx={data.ctx} branch={data.branch} items={data.items} panelItems={panelItems} now={now.toISOString()} />
             ) : (
               <EmptyState title="Şube yok" description="Şube fiyatı Tuzla dışındaki açık bir şubede yazılır (Ayarlar › Şubeler)." />
             )

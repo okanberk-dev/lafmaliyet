@@ -84,6 +84,7 @@ import {
 import { priceText } from "../price-text";
 import { PriceHistoryCard, type ProductPriceHistoryInfo } from "./price-history-card";
 import { RecipeHistoryCard, type RecipeHistoryRow } from "./recipe-history-card";
+import { ProductBranchesCard, type ProductBranchesInfo } from "./branches-card";
 import { SiteMenuCard, type ProductSiteInfo } from "./site-menu-card";
 
 interface IngredientOption {
@@ -211,6 +212,7 @@ export function RecipeEditor({
   recipeHistory = null,
   soldOutNote = null,
   branchPrice = null,
+  branches = null,
 }: {
   product: {
     id: number;
@@ -266,6 +268,8 @@ export function RecipeEditor({
    * fiyat", şubenin fiyatı ve o fiyatla birim kâr altında. Şubenin satırı yoksa null
    */
   branchPrice?: { value: number; label: string } | null;
+  /** Satıldığı şubeler (Ş-E4): şube şube menüde mi, müşteri menüsünde mi, şubedeki fiyat; okunamazsa null */
+  branches?: ProductBranchesInfo | null;
 }) {
   const router = useRouter();
   const reduce = useCalmMotion();
@@ -1134,6 +1138,13 @@ export function RecipeEditor({
                 dirty={dirty}
                 onAdopted={adopt}
               />
+            </motion.div>
+          ) : null}
+
+          {/* Satıldığı şubeler (Ş-E4): bağsız üründe şubenin menüsü ve şube fiyatı buradan; bağlı üründe salt okunur */}
+          {branches ? (
+            <motion.div {...rise(3, reduce)}>
+              <ProductBranchesCard info={branches} />
             </motion.div>
           ) : null}
 

@@ -5,6 +5,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { cleanName } from "@/lib/count-item";
 import { money } from "@/lib/format";
 import { pendingProposalIssue } from "@/lib/recipe-change";
+import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import { OPEN_EXISTING_LINKED } from "@/lib/site-menu/create";
 import { NEW_FROM_SITE_PENDING_THEN, newFromSiteTaken } from "@/lib/site-menu/new-product";
 import { changeText, rowLabel, type MenuSyncPlan, type SaleValues } from "@/lib/site-menu/plan";
@@ -15,7 +16,7 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
-import { syncSaleItems } from "@/server/menu/sale-items";
+import { karmaMemberBranches, syncSaleItems } from "@/server/menu/sale-items";
 import { rematchPosSalesBySite } from "@/server/asilpos/rematch";
 import { siteLinkSecret } from "@/server/site-link";
 
@@ -89,6 +90,8 @@ async function linkUnderLock(tx: Tx, list: SiteList, requests: readonly LinkRequ
     ).map((p) => [p.id, p]),
   );
   const taken = new Map((await loadLinkedRows(tx)).map((r) => [`${r.siteMenuId}:${r.siteMenuSlot}`, r]));
+  // Menüsünü panelden de alan (karma) şubenin menüsündeki bağsız ürün bağlanmaz (kasada ikizi açılırdı; tasarım §4.2)
+  const karma = await karmaMemberBranches(tx, ids);
   const linked: Omit<LinkedProduct, "after">[] = [];
   const skipped: LinkResult["skipped"] = [];
   const done = new Set<number>();
@@ -100,6 +103,11 @@ async function linkUnderLock(tx: Tx, list: SiteList, requests: readonly LinkRequ
       continue;
     }
     if (done.has(p.id)) continue;
+    const karmaBranches = p.siteMenuId ? undefined : karma.get(p.id);
+    if (karmaBranches?.length) {
+      skipped.push({ productId: p.id, label, reason: karmaLinkBlockedText(karmaBranches.join(" ve ")) });
+      continue;
+    }
     const item = items.get(req.siteMenuId);
     if (!item) {
       skipped.push({ productId: p.id, label, reason: `${req.siteMenuId} sitede yok (silinmiş olabilir); listeyi yenile` });

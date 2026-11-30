@@ -98,7 +98,8 @@ test("seçenek bu adımda yalnız ana şube için: Tümü ya da ana şube; başk
   assert.equal(siteScopeAllowed("hepsi", null), false);
   assert.equal(otherBranchMessage("Ana Köşk"), "Bu seçenek şimdilik yalnız Ana Köşk için. Bu şubenin ürününü kasadan ya da telefondan (AsilPOS Uzaktan) ekleyin.");
   assert.equal(siteCreateKasaNote("Ana Köşk"), "AsilPOS kasaları menüyü siteden aldığı için ürün Ana Köşk kasasına da gelir.");
-  assert.equal(siteCreateLabel("Ana Köşk"), "Sitede de satılsın (Ana Köşk: web ve uygulama)");
+  // P3 (Ş-E4): seçeneğin yeni adı "Müşteri menüsünde de göster" (eski adı "Sitede de satılsın")
+  assert.equal(siteCreateLabel("Ana Köşk"), "Müşteri menüsünde de göster (Ana Köşk: web ve uygulama)");
 });
 
 test("gövde sözleşmedeki sırayla; ad ve kullanıcı adı temizlenir", () => {
