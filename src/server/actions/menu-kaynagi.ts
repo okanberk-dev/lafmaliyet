@@ -6,9 +6,12 @@ import { z } from "zod";
 import { hasFeature } from "@/lib/branch-features";
 import { POS_MENU_GROUP } from "@/lib/branch-settings/groups";
 import { BRANCH_ID_MAX } from "@/lib/branches";
+import { dateTimeTR } from "@/lib/format";
+import { panelKipiEngeli } from "@/lib/menu/gecis-raporu";
 import { MENU_KAYNAKLARI, menuKaynagiMetni, menuKaynagiYazimHatasi } from "@/lib/menu/pos-menu";
 import { requireAdmin } from "@/server/auth/dal";
 import { writeMenuKaynagi } from "@/server/asilpos/menu";
+import { readGecisRaporu } from "@/server/asilpos/menu-rapor";
 import { logSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
@@ -19,11 +22,13 @@ import { attempt, UserError } from "./util";
 const input = z.object({ branchId: z.string().trim().min(1).max(BRANCH_ID_MAX), kaynak: z.enum(MENU_KAYNAKLARI) });
 
 /**
- * Şube ayarları › AsilPOS › "Menünün kaynağı" (tasarım docs/planlar/kasa-menu-panelden.md §5.1; P3): yalnız yönetici,
- * `site` ↔ `karma`. `panel` bu ekrandan seçilmez (geçiş ekranı ve kasanın raporu şartı, P6); sitesi olmayan şube `karma`
- * alamaz (yalnız `panel`). Tek işlem: önce menü kilidi (kilit sırası, src/server/menu/sale-items.ts), sonra kip ve
- * şubenin menü işareti (writeMenuKaynagi), İşlem geçmişi şubesiyle. Kip aynıysa hiçbir şey yazılmaz. Kasa yeni kipi
- * bağlantı sorusundan ya da menü ucundan öğrenir, güncel sürümdeyse gün kapalıyken uygular
+ * Şube ayarları › AsilPOS › "Menünün kaynağı" (tasarım docs/planlar/kasa-menu-panelden.md §5.1, §5.3; P3, P6): yalnız
+ * yönetici. "Karma'ya al", "Panel'e al", "Siteye geri al". `site` ↔ `karma` serbest (geri alma yolu: `panel` → `karma`);
+ * **`panel`'e almak kasanın raporu şartıyla**: şube `karma`da, kasanın son raporu var, 24 saatten eski değil ve engelsiz
+ * (panelKipiEngeli; rapor ve kip menü kilidinin altında okunur: ekranda temiz görünen rapor bu arada değiştiyse eylem
+ * yine reddeder). Sitesi olmayan şube `karma` ve `panel` alamaz. Tek işlem: önce menü kilidi, sonra kip ve şubenin menü
+ * işareti (writeMenuKaynagi), İşlem geçmişi şubesiyle. Kip aynıysa hiçbir şey yazılmaz. Kasa yeni kipi bağlantı sorusundan
+ * ya da menü ucundan öğrenir; `karma`yı gün kapalıyken uygular, `panel`'e kendiliğinden geçmez (kasada "Panele geç")
  */
 export async function setMenuKaynagi(raw: z.input<typeof input>) {
   return attempt(async () => {
@@ -38,8 +43,16 @@ export async function setMenuKaynagi(raw: z.input<typeof input>) {
       await lockMenu(tx);
       // Kip yalnız bu eylemden yazılır ve o da menü kilidi altında: okunan eski değer yazıma dek değişmez
       const before = (await resolveBranchSetting(POS_MENU_GROUP, branch.id, tx)).value.kaynak;
+      // `panel`: kasanın raporu şartı (tasarım §5.3: engelleyen satır varken eylem reddeder)
+      let not = "";
+      if (d.kaynak === "panel") {
+        const rapor = await readGecisRaporu(tx, branch.id);
+        const engel = panelKipiEngeli({ mevcut: before, rapor, now: new Date() });
+        if (engel) throw new UserError(engel);
+        if (rapor && before !== "panel") not = ` (kasanın raporu engelsiz: ${rapor.sayilar.eslesen} eşleşen, ${rapor.sayilar.paneldeVar} açılacak; ${dateTimeTR(rapor.alindi)})`;
+      }
       const w = await writeMenuKaynagi(tx, branch.id, d.kaynak, me.name);
-      if (w.changed) await logSetting(tx, me, "Menünün kaynağı", `${branch.name}: ${menuKaynagiMetni(before, site)} → ${menuKaynagiMetni(d.kaynak, site)}`, branch.id);
+      if (w.changed) await logSetting(tx, me, "Menünün kaynağı", `${branch.name}: ${menuKaynagiMetni(before, site)} → ${menuKaynagiMetni(d.kaynak, site)}${not}`, branch.id);
       return w;
     });
     if (r.changed) refresh();

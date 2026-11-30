@@ -11,6 +11,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Kasa menüsü P6: geçiş ekranı ve kasanın geçiş raporu** (30 Kasım; panel #PR, dal `p6-gecis-ekrani`; kasa K4 sözleşmesi;
+  [docs/ASILPOS.md › Kasanın geçiş raporu](docs/ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026), tasarım
+  [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §5.3): imzalı `POST /api/panel/pos/menu/rapor`
+  (şubenin kasa anahtarı; başka şube 409, bozuk gövde 400, 64 KB, dakikada 12); şubenin son raporu
+  `integration_state` › `pos_menu_rapor:<şube>`'de. Şube ayarları › AsilPOS › "Menünün kaynağı": panelin istediği ve
+  kasanın uyguladığı kip, kasanın son raporu (sayılar, engelleyen satırlar, genel engeller, anı), "Karma'ya al", "Panel'e
+  al", "Siteye geri al". "Panel'e al" yalnız şube `karma`da ve rapor engelsiz, 24 saatten taze iken; eylem de menü kilidinin
+  altında aynı kuralla reddeder. Geri alma "Karma'ya al". Göç yok; **hiçbir şubenin kipi kendiliğinden değişmez**.
 - **Tuzla'nın Beko yazarkasası (`tokenkablo`) gün sonunda tanınır** (30 Kasım; panel #245, dal `tk1-beko-tokenkablo`, TK1; keşif KT2):
   panel `okc.provider` olarak yalnız `pavo` ve `tokenx` kabul ediyordu, Tuzla'nın gövdesindeki `tokenkablo` yüzünden
   yazarkasa alanının tamamı sessizce düşüyordu (rakamlar, Z no, Z fotoğrafı isteği). Şema artık `tokenkablo`'yu kabul eder,
