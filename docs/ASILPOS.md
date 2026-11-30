@@ -98,8 +98,8 @@ GET /api/panel/pos/urunler (imzalı)  ─────────▶  maliyet mo
      ◀── {version: 1, now, items: [{siteMenuId, slot, name, size, costMinor, active}]}
 
 GET /api/panel/pos/modpos-gunler?sube=marina  ─▶  geçiş gününden önceki ModPOS günleri (kasa raporu, föy) ve
-    (imzalı; günde en çok bir kez)                 dönemin ModPOS ürün listesi; hiçbir şey yazılmaz
-     ◀── {version: 1, now, sube, switchDay, days, urunler} · 400 {error, field} · 409 {error: "wrong_branch", sube, expected} · 401 · 503
+    (imzalı; günde en çok bir kez)                 dönemin ModPOS ürün listesi (tek blok ve ay ay); hiçbir şey yazılmaz
+     ◀── {version: 1, now, sube, switchDay, days, urunler, urunlerAylik} · 400 {error, field} · 409 {error: "wrong_branch", sube, expected} · 401 · 503
 GET /api/panel/pos/devir?date= (imzalı) ──────▶  günün Kasa raporu ya da AsilPOS'un sayımı (Faz 3)
      ◀── {version: 1, date, nextOpening: {amount, source} | null}
 GET /api/panel/pos/gider-kategorileri (imzalı) ▶  personelin seçebildiği gider kategorileri (Faz 3)
@@ -706,12 +706,16 @@ ve ürünler elle yüklenmez, buradan gelir. Uç yalnız okur.
       "kdv": [{ "rate": 10, "base": 3010, "vat": 301 }], "kaynak": "kasa_raporu" }
   ],
   "urunler": { "from": "2026-11-13", "to": "2026-11-21",
-               "rows": [{ "ad": "Latte", "boy": "M", "adet": 8, "tutar": 950 }] } }
+               "rows": [{ "ad": "Latte", "boy": "M", "adet": 8, "tutar": 950 }] },
+  "urunlerAylik": [
+    { "ay": "2026-11", "from": "2026-11-13", "to": "2026-11-21", "tam": true,
+      "rows": [{ "ad": "Latte", "boy": "M", "adet": 8, "tutar": 950 }] }
+  ] }
 ```
 
 | Yanıt | Ne zaman |
 |-------|----------|
-| `200` | Yukarıdaki gövde; geçiş günü boşken `switchDay: null`, `days: []`, `urunler: null` |
+| `200` | Yukarıdaki gövde; geçiş günü boşken `switchDay: null`, `days: []`, `urunler: null`, `urunlerAylik: []` |
 | `400 {error: "invalid", field: "sube"}` | `sube` yok, birden çok ya da biçimi bozuk (gün sonunun `sube` kuralı) |
 | `401` / `503` | İmza tutmuyor / anahtar yok (öteki uçlar gibi); imzasız istek şubenin doğru olup olmadığını öğrenmez |
 | `409 {error: "wrong_branch", sube, expected}` | `sube` AsilPOS'un şubesi (Marina) değil: başka şubeye ayarlı kasa başka şubenin rakamını almaz |
@@ -774,6 +778,48 @@ dönem için tek blok (aylık liste gün gün bölünemez):
   ürününe bağlanır.
 - Listesi yoksa ya da toplamı eksiyse `null`. Marina 13–21 Kasım 2026: 31 satır, 240 adet, 29.415,00.
 
+**Ay ay ürün listeleri** (`urunlerAylik`, 30 Kasım 2026; yalnız ekleme). **Neden (sahibin 30 Kasım 2026 isteği):**
+"ModPOS'tan alınan verileri AsilPOS'a ürün ürün detaylı döküm şeklinde mutlaka gir". Dönem bloğu (`urunler`) tek
+parçadır; kasa onu yalnız seçilen aralık bloğun tamamını kapsayınca gösterir. Uzaktan › Raporlar › Ürünler'de Tuzla için
+"Bu ay" ya da "Geçen ay" seçilince ModPOS ürünleri bu yüzden görünmüyordu. Panelde liste zaten ay aydır (Satışlar,
+`sales_lines.month`, şube başına); uç aynı satırları ay ay da verir. `urunler` ve öbür alanlar **aynen** kalır (eski kasa
+onları okur, yeni alanı okumaz); alan gövdenin sonuna eklenir.
+
+```ts
+urunlerAylik: Array<{ ay: "YYYY-MM"; from: "YYYY-MM-DD"; to: "YYYY-MM-DD"; tam: boolean; rows: ModposProductRow[] }>
+```
+
+- **Aylar:** pencerenin içinde başlayan (dönem bloğunun kuralı), listesi olan **her** ay, aya göre sıralı. Dönem
+  bloğundan farkı: arada listesi olmayan ay olsa da önceki aylar gelir (her blok yalnız kendi ayını söyler). Listesi boş
+  ya da toplamı eksi olan ay gelmez. Geçiş günü boşken boş dizi.
+- **`rows`:** `urunler.rows` ile aynı biçim ve kural, ay başına: Satışlar'daki o ayın satırları (bağlı ürünün adı ve
+  boyu, yoksa ModPOS adı), aynı (ad, boy) toplanır, tutara göre sıralı, eksi satır yok ("Diğer ürünler ve iadeler"),
+  **ay başına** en çok 500 satır ("Diğer ürünler"). Tutar ve adet toplamı ayın listesininkidir, indirim öncesi.
+- **`to`:** ayın listesinin son günü (şubenin kendi kapsam kaydı, yoksa ortak kayıt, yoksa ayın sonu) ile geçiş
+  gününden önceki günden küçüğü. Geçiş ayında liste "ayın tamamı" diye yüklense de `to` geçiş gününden önce biter
+  (Marina Kasım 2026: 21 Kasım; Tuzla Kasım 2026: 28 Kasım).
+- **`from`:** ayın `to`'ya kadarki ilk ModPOS günü (`days`'teki ilk gün), yoksa ayın 1'i (Tuzla Temmuz 2026: 9 Temmuz).
+- **`tam`:** ayın bütün ModPOS günleri (`days`) [from, to] içinde mi. Liste ay içinde bir güne kadar yüklenmiş ve
+  sonrasında ModPOS günü varsa `false` (örnek: Kasım listesi 20 Kasım'a kadar, ModPOS günleri 28 Kasım'a kadar).
+- **Şube ayrımı:** yalnız istenen şubenin satırları ve kapsamı; Tuzla'nın listesi Marina'nın ay bloklarına girmez,
+  Marina'nınki Tuzla'nınkine (testler aşağıda).
+
+**Kasa nasıl kullanır** (kasa ve Uzaktan tarafı ayrı PR'da, bu sözleşmeyle): alan yoksa eski paneldir, kasa
+`urunler`'le eskisi gibi davranır. Varsa:
+- Bir ay seçildiğinde ("Bu ay", "Geçen ay") o ayın bloğu gösterilir; `tam: false` ise "liste <to>'ya kadar" diye
+  söylenir (bloğun günleri ayın ModPOS günlerinin hepsi değil).
+- Seçilen aralık dönem bloğunu kısmen kapsıyorsa ("kismi") aralığın içine tümüyle düşen ay blokları toplanabilir:
+  aynı (ad, boy) satırlar adet ve tutarla birleşir, aralık ayın bir kısmını kesiyorsa o ay eklenmez (ay listesi gün gün
+  bölünemez). Ay blokları kesintisiz aylarda toplanınca dönem bloğunun toplamını verir.
+- Çift sayım olmaz: ay blokları ModPOS dönemidir (geçiş gününden önce); AsilPOS'un kendi satışları geçiş gününden.
+
+**Boyut:** gerçekçi bir dönem (5 ay × 150 satır) yaklaşık 47 KB; en kötü durum (pencerenin 13 ayı, her ay 500 satır, uzun
+adlar) yaklaşık 610 KB (`tests/modpos-urunler-aylik.test.ts` ölçer, 1 MB'ı aşmaz). **İşaret:** ay ay listeler dönem
+bloğuyla aynı girdilerden (Satışlar satırları, bağlı ürünlerin adı ve boyu, kapsam) gelir; işaret bunları zaten içerir
+(aşağıda), ürün satırı ya da ayın kapsamı değişince işaret de değişir ve kasa yeniden çeker. Kod:
+`src/lib/asilpos/modpos-gunler.ts` `modposProductsMonthly`; testler `tests/modpos-urunler-aylik.test.ts`,
+`tests/asilpos-modpos-db.test.ts`, `tests/modpos-isaret-db.test.ts`.
+
 **Bütçe:** AsilPOS kendiliğinden **iş günü başına en çok bir kez** çeker (gün açıldıktan sonraki ilk turda ya da
 05:00'ten sonra); Yönetim › Entegrasyon'daki "ModPOS dönemini çek" elle, **5 dakikada bir**den sık değil. AsilPOS'ta
 `LAFMALIYET_URL` yoksa hiç istek gitmez; hata olursa kasa son iyi veriyi tutar. Panel hiçbir şey itmez ve dönemin
@@ -807,8 +853,8 @@ değişmedi.
   - penceredeki kasa raporları: sayı, son güncellenme anı, sürüm toplamı ve ucun okuduğu sütunların özeti (md5;
     güncellenme anı yazılmadan düzeltilen rapor da yakalanır);
   - penceredeki saklanan föyler: sayı, son değişiklik anı, gün, durum, kesinlik, parmak izi ve sürümün özeti;
-  - dönemin aylarındaki Satışlar satırları ve bağlı ürünlerin adı ve boyu (ürün bloğunun satırları bunlardan gelir;
-    ürünün adı ya da boyu değişince işaret de değişir);
+  - dönemin aylarındaki Satışlar satırları ve bağlı ürünlerin adı ve boyu (ürün bloğunun ve ay ay listelerin satırları
+    bunlardan gelir; satırın adedi, tutarı, adı ya da ürünün adı veya boyu değişince işaret de değişir);
   - listenin son günü: ucun okuduğu kapsam (`readCoverage`: şubenin kendi `sales.coverage.sube` kaydı, kaydı olmayan
     ayda ortak `sales.coverage`), yalnız dönem penceresinin ayları (`modposKapsamOzeti`). Öteki şubenin ya da pencere
     dışındaki bir ayın Satışlar yüklemesi işareti oynatmaz.

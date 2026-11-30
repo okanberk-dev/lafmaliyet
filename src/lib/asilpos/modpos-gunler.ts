@@ -30,8 +30,9 @@ import { modposThroughOf } from "./sales";
  *   tek satır %10, matrah = round(ciro × 100 / 110) (kafenin satışı; AsilPOS'un `splitKdv`'si ile aynı yuvarlama). %20
  *   (Marina'da yalnız karaoke) hiç varsayılmaz: yalnız döküm söylerse gelir.
  * - Tutarlar TL, iki ondalık (hesap kuruşla), sıfırdan küçük değil. Satışı, indirimi, ödenmezi ve fişi olmayan gün gitmez.
- * - Ürün listesi: şubenin Satışlar'a yüklenen ModPOS listesi (sales_lines), indirim öncesi; dönem bloğu (aşağıda,
- *   modposProducts). Kişi adı, kasa ve sayım rakamı gitmez.
+ * - Ürün listesi: şubenin Satışlar'a yüklenen ModPOS listesi (sales_lines), indirim öncesi; dönem bloğu (`urunler`,
+ *   modposProducts) ve ay ay listeler (`urunlerAylik`, modposProductsMonthly; yalnız ekleme, eski kasa `urunler`'i okur).
+ *   Kişi adı, kasa ve sayım rakamı gitmez.
  */
 
 /** Geçiş gününden geriye en çok bu kadar gün */
@@ -97,11 +98,27 @@ export interface ModposProducts {
   rows: ModposProductRow[];
 }
 
-/** Ucun okuduğu (geçiş günü, günler, ürün bloğu) */
+/**
+ * Bir ayın ModPOS ürün listesi (`urunlerAylik`'in bir öğesi; modposProductsMonthly): `ay` YYYY-MM, [from, to] listenin
+ * kapsadığı günler (iki uç dahil), `tam` ayın bütün ModPOS günleri [from, to] içinde mi. `rows` `urunler.rows` biçiminde
+ */
+export interface ModposProductsMonth {
+  ay: string;
+  from: string;
+  to: string;
+  tam: boolean;
+  rows: ModposProductRow[];
+}
+
+/**
+ * Ucun okuduğu (geçiş günü, günler, ürün bloğu, ay ay ürün listeleri). `urunlerAylik` yanıta sonradan eklendi (30 Kasım
+ * 2026, yalnız ekleme): yükleyici (loadModposDays) hep verir, eski kasa okumaz; tipte isteğe bağlı
+ */
 export interface ModposDaysData {
   switchDay: string | null;
   days: ModposDay[];
   urunler: ModposProducts | null;
+  urunlerAylik?: ModposProductsMonth[];
 }
 
 /** Günün kaynağı (kasa raporu ya da föyün Z'si), TL */
@@ -323,6 +340,17 @@ function productKey(l: ModposListLine): { ad: string; boy: "M" | "L" | null } {
   return { ad: l.posName.trim().replace(/\s+/g, " "), boy: null };
 }
 
+/** Pencerenin içinde başlayan aylardaki boş olmayan liste satırları (ürün bloğunun ve ay ay listelerin girdisi) */
+function listedLines(lines: readonly ModposListLine[], window: { from: string; to: string }): ModposListLine[] {
+  return lines.filter((l) => `${l.month}-01` >= window.from && `${l.month}-01` <= window.to && (kurus(Math.abs(l.qty)) > 0 || kurus(Math.abs(l.revenue)) > 0));
+}
+
+/** Ayın listesinin son günü: şubenin kapsam kaydı (yoksa ayın sonu), pencerenin sonunu (geçiş gününden önceki gün) geçmez */
+function listThrough(month: string, coverage: Readonly<Record<string, string>>, window: { from: string; to: string }): string {
+  const through = modposThroughOf(month, coverage);
+  return through < window.to ? through : window.to;
+}
+
 /**
  * Dönemin ModPOS ürün listesi (indirim öncesi; liste ↔ ciro + indirim). Satışlar'a ay ay yüklenen listeler gün gün
  * bölünemez; dönem bloğu şöyle kurulur:
@@ -332,10 +360,7 @@ function productKey(l: ModposListLine): { ad: string; boy: "M" | "L" | null } {
  *   yükleme kuralı geçiş ayında listeyi zaten oraya kırpar). Kapsam şubenin kendi kaydıdır (yükleyici branchCoverage
  *   ile verir; öteki şubenin aynı aya yüklediği liste kaydırmaz).
  * - `from`: ilk ayın 1'i; o aydan itibaren ModPOS günü varsa ilki (ay ortasında açılan şube: Marina 13 Kasım).
- * - Satırlar (ad, boy) başına toplanır, tutara göre sıralı; boş satır gitmez; MODPOS_PRODUCTS_MAX'ı aşan kısım tek satırda.
- * - Hiçbir satırın adedi ya da tutarı eksi değildir (AsilPOS eksi satırı düşürür): ürüne bağlı iade satırı ürünün satırında
- *   düşülür; bağlanmamış eksi satır toplanan satıra girer, eksiyi kapatacak kadar en küçük satırla birlikte ("Diğer
- *   ürünler ve iadeler"). Tutar ve adet toplamı listeninkidir (liste ↔ ciro + indirim denetimi bozulmaz).
+ * - Satırlar productRows ile (aşağıda).
  * Listesi yoksa ya da toplamı eksiyse null.
  */
 export function modposProducts(input: {
@@ -345,22 +370,66 @@ export function modposProducts(input: {
   days: readonly { date: string }[];
 }): ModposProducts | null {
   const { window } = input;
-  const inWindow = input.lines.filter((l) => `${l.month}-01` >= window.from && `${l.month}-01` <= window.to && (kurus(Math.abs(l.qty)) > 0 || kurus(Math.abs(l.revenue)) > 0));
+  const inWindow = listedLines(input.lines, window);
   const listed = new Set(inWindow.map((l) => l.month));
   if (!listed.size) return null;
   const last = [...listed].sort().at(-1)!;
   let first = last;
   while (listed.has(shiftMonth(first, -1))) first = shiftMonth(first, -1);
-  const through = modposThroughOf(last, input.coverage);
-  const to = through < window.to ? through : window.to;
+  const to = listThrough(last, input.coverage, window);
   const start = `${first}-01`;
   const firstDay = input.days.map((d) => d.date).find((d) => d >= start && d <= to);
   const from = firstDay ?? start;
   if (from > to) return null;
+  const rows = productRows(inWindow.filter((l) => l.month >= first));
+  return rows ? { from, to, rows } : null;
+}
 
+/**
+ * Ay ay ModPOS ürün listeleri (`urunlerAylik`; docs/ASILPOS.md › ModPOS dönemi › Ay ay ürün listeleri): pencerenin
+ * içinde başlayan, listesi olan HER ay için bir blok, aya göre sıralı (dönem bloğunun aksine boşluklu aylar da gelir:
+ * her blok yalnız kendi ayını söyler). Satırlar Satışlar'daki o ayın satırlarıdır, dönem bloğunun kuralıyla
+ * (productRows: (ad, boy) başına toplanır, eksi satır yok, en çok MODPOS_PRODUCTS_MAX satır).
+ * - `to`: ayın listesinin son günü (şubenin kapsam kaydı, yoksa ayın sonu), geçiş gününden önceki günü geçmez.
+ * - `from`: ayın ilk ModPOS günü ([ayın 1'i, to] içinde), yoksa ayın 1'i.
+ * - `tam`: ayın bütün ModPOS günleri [from, to] içinde (liste ay içinde bir güne kadar yüklendiyse ve sonrasında ModPOS
+ *   günü varsa false: kasa o ayın bloğunu ayın tamamı diye göstermez).
+ * Listesi boş ya da toplamı eksi olan ay gelmez.
+ */
+export function modposProductsMonthly(input: {
+  lines: readonly ModposListLine[];
+  coverage: Readonly<Record<string, string>>;
+  window: { from: string; to: string };
+  days: readonly { date: string }[];
+}): ModposProductsMonth[] {
+  const { window } = input;
+  const byMonth = new Map<string, ModposListLine[]>();
+  for (const l of listedLines(input.lines, window)) (byMonth.get(l.month) ?? byMonth.set(l.month, []).get(l.month)!).push(l);
+  const out: ModposProductsMonth[] = [];
+  for (const ay of [...byMonth.keys()].sort()) {
+    const to = listThrough(ay, input.coverage, window);
+    const start = `${ay}-01`;
+    const monthDays = input.days.map((d) => d.date).filter((d) => d.slice(0, 7) === ay);
+    const from = monthDays.find((d) => d >= start && d <= to) ?? start;
+    if (from > to) continue;
+    const rows = productRows(byMonth.get(ay)!);
+    if (!rows) continue;
+    out.push({ ay, from, to, tam: monthDays.every((d) => d >= from && d <= to), rows });
+  }
+  return out;
+}
+
+/**
+ * Liste satırlarından ürün satırları (dönem bloğu ve ay ay listeler aynı kuralla):
+ * - Satırlar (ad, boy) başına toplanır, tutara göre sıralı; boş satır gitmez; MODPOS_PRODUCTS_MAX'ı aşan kısım tek satırda.
+ * - Hiçbir satırın adedi ya da tutarı eksi değildir (AsilPOS eksi satırı düşürür): ürüne bağlı iade satırı ürünün satırında
+ *   düşülür; bağlanmamış eksi satır toplanan satıra girer, eksiyi kapatacak kadar en küçük satırla birlikte ("Diğer
+ *   ürünler ve iadeler"). Tutar ve adet toplamı listeninkidir (liste ↔ ciro + indirim denetimi bozulmaz).
+ * Satır yoksa ya da toplamı eksiyse null.
+ */
+function productRows(lines: readonly ModposListLine[]): ModposProductRow[] | null {
   const rows = new Map<string, { ad: string; boy: "M" | "L" | null; adet: number; tutar: number }>();
-  for (const l of inWindow) {
-    if (l.month < first) continue;
+  for (const l of lines) {
     const key = productKey(l);
     const id = `${key.ad}\u0000${key.boy ?? ""}`;
     const row = rows.get(id) ?? rows.set(id, { ...key, adet: 0, tutar: 0 }).get(id)!;
@@ -386,5 +455,5 @@ export function modposProducts(input: {
   if (rest.adet < 0 || rest.tutar < 0 || (!kept.length && !restShown())) return null;
   const out = kept.map((r) => ({ ad: r.ad, boy: r.boy, adet: r.adet / 100, tutar: tl(r.tutar) }));
   if (restShown()) out.push({ ad: negative.length ? MODPOS_PRODUCTS_REST_RETURNS : MODPOS_PRODUCTS_REST, boy: null, adet: rest.adet / 100, tutar: tl(rest.tutar) });
-  return { from, to, rows: out };
+  return out;
 }
