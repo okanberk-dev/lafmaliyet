@@ -8,6 +8,7 @@ import { siteBagli } from "@/lib/branch-features";
 import { noteBaglantiRaporu } from "@/server/asilpos/anahtar-uyumu";
 import { posRequestCaller } from "@/server/asilpos/ingest";
 import { baglantiMenu } from "@/server/asilpos/menu";
+import { baglantiModpos } from "@/server/asilpos/modpos-isaret";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
@@ -41,6 +42,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * şubesinin menü işareti ve kipi (`site` varsayılan). Kasa menünün ya da kipin değiştiğini en geç bu sorudan öğrenir ve
  * menüyü ayrı uçtan çeker (`GET /api/panel/pos/menu`). Yalnız eklemedir: bağlantı özetine (`surum`) ve `platform`'a girmez,
  * eski kasa bilinmeyen alanı okumaz. Okunamazsa alan gitmez (kasa kipini değiştirmez), yanıtın gerisi aynen döner
+ *
+ * ModPOS dönemi (docs/ASILPOS.md › ModPOS dönemi › Kasanın son çekimi: işaret ve günlük): yanıta `modpos: { isaret }`
+ * eklenir; yalnız imzadaki kasa anahtarının şubesinin ve yalnız geçiş günü olan şubede. İşaret dönemin içeriği değişince
+ * (yeni içe aktarma, Geri al, penceredeki kasa raporu ya da föy, dönemin listesi) değişir; kasa son çektiğinden farklıysa
+ * ModPOS dönemini çeker. Yalnız eklemedir: özete (`surum`) girmez; okunamazsa alan gitmez, yanıtın gerisi aynen döner
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -75,5 +81,7 @@ export async function GET(request: NextRequest) {
   if (paketServisRaporuVar(kasaRaporu)) after(() => notePaketServisRaporu(db, branchId, kasaRaporu));
   // Menü işareti ve kip: yardımcı alan; okunamazsa null (alan gitmez, kasa kipini değiştirmez), bağlantı yanıtı yine döner
   const menu = await baglantiMenu(db, branchId);
-  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}) }, { headers: NO_STORE });
+  // ModPOS dönemi işareti: yardımcı alan; geçiş günü yoksa ya da okunamazsa null (alan gitmez)
+  const modpos = await baglantiModpos(db, branchId);
+  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}) }, { headers: NO_STORE });
 }

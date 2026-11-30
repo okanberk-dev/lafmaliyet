@@ -8,14 +8,17 @@ import {
   modposDays,
   modposFoyInput,
   modposProducts,
+  modposSube,
   modposWindow,
   type ModposDayInput,
   type ModposDaysData,
 } from "@/lib/asilpos/modpos-gunler";
+import { modposGunlukSatiri } from "@/lib/asilpos/modpos-isaret";
 import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadBranchSwitchDay } from "./branch";
 import { loadImportedDays } from "./modpos-gecmis";
+import { loadModposIsaret } from "./modpos-isaret";
 import { loadModposSheets } from "@/server/modpos/store";
 
 import type { EndpointResult } from "./ingest";
@@ -23,7 +26,8 @@ import type { EndpointResult } from "./ingest";
 /**
  * `GET /api/panel/pos/modpos-gunler`'in çekirdeği (docs/ASILPOS.md › ModPOS dönemi): AsilPOS'un şubesinin geçiş gününden
  * önceki ModPOS günleri ve dönemin ModPOS ürün listesi. Yalnız AsilPOS'un imzasıyla (makine ucu; oturumla açılmaz).
- * Biçim ve kurallar saf dosyada (src/lib/asilpos/modpos-gunler.ts); burada yalnız okuma. Hiçbir şey yazılmaz.
+ * Biçim ve kurallar saf dosyada (src/lib/asilpos/modpos-gunler.ts); burada yalnız okuma. Dönemin verisine hiçbir şey
+ * yazılmaz; yalnız 200'den sonra kasanın son çekimi (`pos_modpos_kasa:<şube>`, uç `after` ile; modpos-isaret.ts).
  */
 
 /**
@@ -91,17 +95,73 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
   return { switchDay, days, urunler: modposProducts({ lines, coverage: listCoverage, window, days }) };
 }
 
+/** serveModposDays'in günlüğe `durum=500` satırını yazdığı hatalar (route'un catch'i aynı satırı yinelemesin) */
+const gunlugeYazilan = new WeakSet<object>();
+
+/**
+ * Ucun 500'ünün günlük satırı (route'un catch'i): serveModposDays yazmadıysa (kasa anahtarları okunamadı:
+ * posRequestCaller düştü, serveModposDays hiç çağrılmadı) `anahtar=- durum=500`; yazdıysa hiçbir şey. Her istek yine
+ * tek satır
+ */
+export function modposHataGunlugu(url: URL, e: unknown): void {
+  if (e !== null && typeof e === "object" && gunlugeYazilan.has(e)) return;
+  console.info(modposGunlukSatiri({ anahtar: null, sube: modposSube(url), durum: 500 }));
+}
+
+/**
+ * Ucun sonucu; yalnız 200'de kasanın son çekimi (`kasa`; yanıttan sonra yazılır: src/server/asilpos/modpos-isaret.ts
+ * noteModposKasa). Hata sonucunda alan hiç yok (`{ status, body }` aynen)
+ */
+export interface ModposDaysResult extends EndpointResult {
+  kasa?: { sube: string; gun: number; isaret: string | null };
+}
+
 /**
  * İmza ve şube denetimi, sonra okuma: 200 `{ version: 1, now, sube, switchDay, days, urunler }` (`now` okumadan
  * sonra), 400 `{ error: "invalid", field: "sube" }`, 401, 409 `{ error: "wrong_branch", sube, expected }`, 503.
+ * Her istekte tek günlük satırı (`[asilpos modpos] …`, src/lib/asilpos/modpos-isaret.ts modposGunlukSatiri; okuma
+ * düşerse `durum=500`). 200'de işaret içerikten ÖNCE okunur (kayıttaki işaret kasanın aldığından yeni olmasın);
+ * okunamazsa null, yanıt yine döner. Yanıtın biçimi işaretten bağımsız: işaret yalnız `kasa`'da
  */
 export async function serveModposDays(
   input: { secret: string | null; branchId: string | null; url: URL; timestamp: string | null; signature: string | null; now?: Date },
   load: (sube: string) => Promise<ModposDaysData> = (sube) => loadModposDays(getDb(), sube),
-): Promise<EndpointResult> {
+  mark: (sube: string) => Promise<string | null> = (sube) => loadModposIsaret(getDb(), sube),
+): Promise<ModposDaysResult> {
   // Beklenen şube anahtarın şubesi (çok şube; imzanın tuttuğu anahtar)
   const check = checkModposDaysRequest({ ...input, now: (input.now ?? new Date()).getTime(), expected: input.branchId });
-  if (!check.ok) return { status: check.status, body: check.body };
-  const data = await load(check.sube);
-  return { status: 200, body: { version: ASILPOS_VERSION, now: (input.now ?? new Date()).toISOString(), sube: check.sube, ...data } };
+  // Günlükteki şube yalnız desene uyuyorsa (ham sorgu yazılmaz)
+  const log = (durum: number, data?: ModposDaysData) =>
+    console.info(
+      modposGunlukSatiri({
+        anahtar: input.branchId,
+        sube: check.ok ? check.sube : modposSube(input.url),
+        durum,
+        days: data?.days,
+        switchDay: data?.switchDay,
+        urun: data?.urunler?.rows.length,
+      }),
+    );
+  if (!check.ok) {
+    log(check.status);
+    return { status: check.status, body: check.body };
+  }
+  const isaret = await mark(check.sube).catch((e) => {
+    console.error("[asilpos modpos] işaret okunamadı:", e instanceof Error ? e.message : e);
+    return null;
+  });
+  let data: ModposDaysData;
+  try {
+    data = await load(check.sube);
+  } catch (e) {
+    log(500);
+    if (e !== null && typeof e === "object") gunlugeYazilan.add(e);
+    throw e;
+  }
+  log(200, data);
+  return {
+    status: 200,
+    body: { version: ASILPOS_VERSION, now: (input.now ?? new Date()).toISOString(), sube: check.sube, ...data },
+    kasa: { sube: check.sube, gun: data.days.length, isaret },
+  };
 }

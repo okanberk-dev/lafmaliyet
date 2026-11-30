@@ -243,7 +243,7 @@ test("eski sürümler: imza sorgunun tamamını kapsar (eski panel yeni alanlı 
   // baglanti okur: AsilPOS deposu server/sync/baglanti-dagitim.ts › dagitimFarki)
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
   // (30 Kasım 2026: `menu` de aynı kuralla eklendi, tests/kasa-menu-ucu.test.ts; eski alanlar yerinde ve aynı sırada)
-  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   const server = read("src/server/asilpos/paket-servis.ts");
   assert.match(server, /return \{ sube: branchId, surum: giden\.surum, anahtarlar: giden\.anahtarlar, otomatik \};/);
   // `otomatik` özete girmez: özet yalnız değerlerden

@@ -776,11 +776,68 @@ dönem için tek blok (aylık liste gün gün bölünemez):
 
 **Bütçe:** AsilPOS kendiliğinden **iş günü başına en çok bir kez** çeker (gün açıldıktan sonraki ilk turda ya da
 05:00'ten sonra); Yönetim › Entegrasyon'daki "ModPOS dönemini çek" elle, **5 dakikada bir**den sık değil. AsilPOS'ta
-`LAFMALIYET_URL` yoksa hiç istek gitmez; hata olursa kasa son iyi veriyi tutar. Panel hiçbir şey itmez ve saklamaz:
-her istek o anki kasa raporlarını, föyleri, içe aktarılan günleri ve listeyi okur (düzeltilen rapor ertesi çekimde gider).
+`LAFMALIYET_URL` yoksa hiç istek gitmez; hata olursa kasa son iyi veriyi tutar. Panel hiçbir şey itmez ve dönemin
+verisini saklamaz: her istek o anki kasa raporlarını, föyleri, içe aktarılan günleri ve listeyi okur (düzeltilen rapor
+ertesi çekimde gider). 30 Kasım 2026'dan beri bağlantı yanıtındaki işaret değişince de çekilir (kasanın bu sözleşmeyi
+okuyan sürümüyle) ve panel kasanın son çekimini saklar (aşağıda "Kasanın son çekimi: işaret ve günlük").
 
 **KVKK:** kişi adı (raporu gönderen, sayan, föydeki personel, cari müşteri), kasa ve sayım rakamı, açılış, gider
 gitmez; yalnız yukarıdaki alanlar.
+
+#### Kasanın son çekimi: işaret ve günlük (30 Kasım 2026)
+
+**Neden (sahibin 30 Kasım 2026 bildirimi):** Tuzla kasası Ayarlar › ModPOS geçmişi ile 29 Kasım 23:15'te içe aktarılan
+143 günü kendiliğinden almadı; kasadaki "ModPOS dönemini çek" düğmesi kasiyer oturumunda pasifti, patron girişiyle
+basınca geçmiş indi. Panelden kasanın alıp almadığı görülemiyordu: uç başarıda ve 4xx'te günlüğe satır yazmıyordu. Bu
+bölüm panel tarafıdır; kasa aynı sözleşmeyi ayrı PR'da okur. Uçların yanıt biçimi, imza ve bağlantı özeti (`surum`)
+değişmedi.
+
+**Bağlantı yanıtında işaret.** `GET /api/panel/pos/baglanti` yanıtına isteğe bağlı `modpos: { isaret }` eklenir
+(menü işaretinin kalıbıyla; yalnız imzadaki kasa anahtarının şubesinin). Kasa sözleşmesi, aynen:
+
+> Bağlantı yanıtı `modpos?: { isaret: string }` (1–64 karakter, `[A-Za-z0-9._:-]`); yoksa eski panel ya da geçiş günü
+> yok. Kasa işareti son çektiği işaretten farklı görünce ModPOS dönemini (`GET /api/panel/pos/modpos-gunler`) çeker.
+
+- **İşaret** şubenin ModPOS döneminin içeriği değişince değişen kısa, kararlı bir değerdir: aşağıdaki girdilerin
+  sha256'sının ilk 16 hanesi (`src/lib/asilpos/modpos-isaret.ts` `modposIsaret`). Girdiler, hepsi şubenin kendi
+  satırlarından ve dönem penceresinden (geçiş gününden önceki 400 gün):
+  - şubenin geçiş günü;
+  - içe aktarmaları (`modpos_imports`): sayı, geri alınan sayı, son içe aktarma ve son Geri al anı (yeni içe aktarma
+    ve Geri al işareti oynatır);
+  - penceredeki kasa raporları: sayı, son güncellenme anı, sürüm toplamı ve ucun okuduğu sütunların özeti (md5;
+    güncellenme anı yazılmadan düzeltilen rapor da yakalanır);
+  - penceredeki saklanan föyler: sayı, son değişiklik anı, gün, durum, kesinlik, parmak izi ve sürümün özeti;
+  - dönemin aylarındaki Satışlar satırları ve bağlı ürünlerin adı ve boyu (ürün bloğunun satırları bunlardan gelir;
+    ürünün adı ya da boyu değişince işaret de değişir);
+  - listenin son günü: ucun okuduğu kapsam (`readCoverage`: şubenin kendi `sales.coverage.sube` kaydı, kaydı olmayan
+    ayda ortak `sales.coverage`), yalnız dönem penceresinin ayları (`modposKapsamOzeti`). Öteki şubenin ya da pencere
+    dışındaki bir ayın Satışlar yüklemesi işareti oynatmaz.
+- Okuma ucuzdur: geçiş günü (önbellekli ayar) ve tek toplu sorgu (`src/server/asilpos/modpos-isaret.ts`
+  `loadModposIsaret`); bağlantı ucu kasa başına 10 dakikada bir sorar.
+- Geçiş günü olmayan şubede alan gitmez. İşaret okunamazsa alan gitmez, bağlantı yanıtı yine 200 döner (hata yalnız
+  günlüğe: "[asilpos baglanti] ModPOS işareti okunamadı"). Alan özete (`surum`) ve öbür alanlara girmez; eski kasa
+  bilinmeyen alanı okumaz.
+
+**Günlük.** ModPOS dönemi ucu her istekte (200, 400, 401, 409, 503; okuma düşerse 500) tek satır yazar
+(`src/server/asilpos/modpos-gunler.ts` `serveModposDays`, biçim `modposGunlukSatiri`; kasa anahtarları okunamazsa
+route'un catch'i `modposHataGunlugu` ile `anahtar=- durum=500` yazar, satır yinelenmez):
+
+```
+[asilpos modpos] anahtar=<anahtarın şubesi|-> sube=<sorgudaki şube|-> durum=<status> gun=<n> kaynak=kasa_raporu:<n>,foy:<n>,ice_aktarim:<n> gecis=<geçiş günü|-> urun=<ürün satırı>
+```
+
+`anahtar` imzanın tuttuğu anahtarın şubesi (imza tutmazsa `-`), `sube` sorgudaki şube yalnız şube desenine uyuyorsa
+(değilse `-`; ham sorgu yazılmaz). Sır (anahtar, imza) ve kişi adı yazılmaz. Canlıda Vercel'in çalışma günlüğünde
+"asilpos modpos" diye aranır.
+
+**Kasanın son çekimi.** Uç 200 döndükten sonra (`after`, yanıtı bekletmez; hata yanıtı bozmaz)
+`integration_state` › `pos_modpos_kasa:<şube>` = `{ at, gun, isaret }` yazılır (`noteModposKasa`): yanıtın anı, gün
+sayısı ve içerikten **önce** okunan işaret (kayıttaki işaret kasanın aldığından yeni olmasın; okunamadıysa `null`).
+Hata yanıtında yazılmaz. Ayarlar › **ModPOS geçmişi** kartında geçiş günü olan her şube için tek satır:
+"<Şube> kasası bu geçmişi <tarih saat>'te aldı (<n> gün)", hiç almadıysa "<Şube>: Kasa henüz almadı"; şubenin bugünkü
+işareti kasanın son aldığından farklıysa sonuna "Kasa yeni içe aktarmayı henüz almadı; en geç 10 dakika içinde alır"
+(kasanın bu sözleşmeyi okuyan sürümüyle; eski kasa iş günü başına bir kez çeker). İşaretlerden biri okunamadıysa son
+alım olduğu gibi söylenir. Testler: `tests/modpos-isaret.test.ts`, `tests/modpos-isaret-db.test.ts`.
 
 ### ModPOS geçmişini içe aktarma (29 Kasım 2026)
 
@@ -1473,6 +1530,11 @@ menü işareti ve kipi ([Kasanın menü ucu](#kasanın-menü-ucu-30-kasım-2026)
 yalnız `baglanti` nesnesinin değerlerinden hesaplanır, `menu` ve `platform` ona girmez; kurulu kasalar yalnız `ok`, `surum`,
 `baglanti` ve `platform` okur, `uygulanan = guncel` raporları değişmez (`tests/kasa-menu-ucu.test.ts`,
 `tests/kasa-menu-ucu-db.test.ts`). Alan okunamazsa gitmez, yanıtın gerisi aynen döner.
+
+**ModPOS dönemi işareti (30 Kasım 2026).** Aynı yanıta `modpos: { isaret }` eklenir: yalnız imzadaki kasa anahtarının
+şubesinin ve yalnız geçiş günü olan şubede ([Kasanın son çekimi: işaret ve günlük](#kasanın-son-çekimi-işaret-ve-günlük-30-kasım-2026)).
+Sözleşme: `modpos?: { isaret: string }` (1–64 karakter, `[A-Za-z0-9._:-]`); yoksa eski panel ya da geçiş günü yok.
+Yalnız eklemedir: özete (`surum`) girmez; okunamazsa alan gitmez, yanıtın gerisi aynen döner.
 
 **Site bağı (29 Kasım 2026; docs/planlar/sube-urunleri.md E1, P2).** laffogato.net ve mobil uygulama yalnız L'Affogato'nun
 iki şubesinde (Tuzla, Marina); satılan yeni şube yalnız panel, kasa ve AsilPOS Uzaktan'la gelir. Site adresi ve anahtarı
@@ -2190,7 +2252,8 @@ raporu, maliyet ucunda `id`).
 | `src/lib/menu/pos-menu.ts`, `src/server/asilpos/menu.ts`, `src/app/api/panel/pos/menu/route.ts` | Kasanın menü ucu: kip, menü işareti, sorgu, içerik (saf); çekirdek ve kendini onarma; bağlantı yanıtının `menu` alanı |
 | `src/server/actions/menu-kaynagi.ts`, `src/app/panel/subeler/[id]/menu-kaynagi-card.tsx` | Kipin seçimi (yönetici, site ↔ karma; panel kapalı): eylem ve Şube ayarları'ndaki kart |
 | `src/lib/menu/branches.ts`, `src/server/actions/sale-item-branches.ts` | Hangi şubede satılacak: şube üyeliği, Şubesiz, müşteri menüsü seçeneği, bağsız kalemin şube fiyatı (saf); eylemler ([SUBE.md](SUBE.md#hangi-şubede-satılacak-ş-e4-30-kasım-2026)) |
-| `src/lib/asilpos/modpos-gunler.ts`, `src/server/asilpos/modpos-gunler.ts` | ModPOS dönemi ucu: isteğin denetimi, günün ve ürün bloğunun biçimi (saf); kasa raporu, föy ve ModPOS listesinin okunması |
+| `src/lib/asilpos/modpos-gunler.ts`, `src/server/asilpos/modpos-gunler.ts` | ModPOS dönemi ucu: isteğin denetimi, günün ve ürün bloğunun biçimi (saf); kasa raporu, föy ve ModPOS listesinin okunması; her isteğin günlük satırı |
+| `src/lib/asilpos/modpos-isaret.ts`, `src/server/asilpos/modpos-isaret.ts` | ModPOS dönemi işareti (bağlantı yanıtının `modpos` alanı), günlük satırının biçimi, kasanın son çekimi (`pos_modpos_kasa:<şube>`) ve Ayarlar › ModPOS geçmişi kartının şube satırı |
 | `src/lib/asilpos/personel.ts`, `src/lib/asilpos/personel-istek.ts`, `src/server/asilpos/personel.ts` | Personel bağlantısı (LM-4b): listenin biçimi ve hesap başına tek öğe, kimliklerin sınıfı, AsilPOS'ta çalıştığı gün ve görünmeyen kişi (saf; motor okur, node modülü yok); uç isteğinin denetimi (imza: motorun ağacı dışında); maaş satırlarının ve hesap adlarının okunması |
 | `src/server/data/daily-sales.ts` | `loadDailyProductSales` (gün gün; bugün okuyan yok) |
 | `src/app/panel/satislar/page.tsx`, `sales-client.tsx`, `product-picker.tsx` | Satışlar'ın bandı, AsilPOS satırları ve eşleştirmesi, geçiş ayının yüklemesi |

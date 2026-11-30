@@ -489,6 +489,19 @@ girdikten sonra).
   sitenin şube fiyatı aynasının her çekmede yazılması (P1'den devreden, `panel` kipinden önce); bağsız ürünün maliyet
   satırı (kasanın yeni sözleşmesiyle); öneri onayında şube seçimi (onaylanan ürün şubesiz açılır, kartından seçilir).
 
+## 30 Kasım: ModPOS dönemi kasaya kendiliğinden (dal modpos-donemi-isaret; MP1, panel tarafı)
+
+- Sorun (sahip, 30 Kas): Tuzla kasası 29 Kas 23:15'te içe aktarılan 143 günü kendiliğinden almadı; kasiyer oturumunda
+  "ModPOS dönemini çek" pasifti; `modpos-gunler` başarıda ve 4xx'te günlüğe yazmadığı için alıp almadığı görülemedi.
+  Panel tarafı: `modpos-gunler` her istekte tek satır (`[asilpos modpos] anahtar=… sube=… durum=… gun=… kaynak=…
+  gecis=… urun=…`); bağlantı yanıtına isteğe bağlı `modpos: { isaret }` (geçiş günü olan şubede; özete girmez, okunamazsa
+  gitmez); 200'den sonra `pos_modpos_kasa:<şube>` = `{ at, gun, isaret }`; Ayarlar › ModPOS geçmişi kartında şube başına
+  kasanın son alımı. Belge [ASILPOS.md › Kasanın son çekimi](../ASILPOS.md#kasanın-son-çekimi-işaret-ve-günlük-30-kasım-2026).
+  Göç yok. **Kararlar:** işaretin rapor girdisi güncellenme anına ek olarak ucun okuduğu sütunların özetini de taşır
+  (rapor yazımlarının hepsi `updated_at`'i yazmıyor); dönemin Satışlar satırları, bağlı ürünlerin adı ve boyu ve
+  şubenin kendi kapsamının yalnız dönem ayları da girer (ürün bloğu onlardan; öteki şubenin yüklemesi işareti oynatmaz).
+  Anahtar okuma düşerse de günlükte `durum=500` satırı (route'un catch'i, `modposHataGunlugu`). **Kalan:** kasa tarafı (işareti okuyup çekmek) ayrı PR'da; birleşince kart "en geç 10 dakika" der.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)
