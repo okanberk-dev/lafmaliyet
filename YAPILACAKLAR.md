@@ -11,6 +11,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Site Paraşüt erişimini panelden alır, panel tarafı** (30 Kasım; dal `pt1-parasut-anahtar-araci`, PT1): imzalı `POST
+  /api/panel/parasut/anahtar` (panel ↔ site imzası, `KARAOKE_SYNC_SECRET`) gövde `{companyId}` → 200 `{ accessToken,
+  expiresAt, companyId }`; 409 `company_mismatch`, 503 `not_connected` / `refresh_failed`, 401, 429 (dakikada 30).
+  Belirteç bitişine 5 dakikadan az kaldıysa eşitlemeyle aynı kilitte yenilenir (tek yenileme); belirteç günlüğe
+  yazılmaz, yanıt `no-store`. Sözleşme [docs/PARASUT.md › 2b](docs/PARASUT.md). **[İkisi]** Sitenin parola yolunu bu
+  uçla değiştirmesi ayrı PR'da (10 Aralık 2026'dan önce).
 - **ModPOS dönemi ucunda ürünler ay ay** (30 Kasım; dal `modpos-urunleri-ay-ay`, MP3 panel tarafı): `GET
   /api/panel/pos/modpos-gunler` yanıtının sonuna `urunlerAylik` (ay başına `{ ay, from, to, tam, rows }`; satırlar
   Satışlar'daki ayın satırları, `urunler.rows` biçiminde, ay başına en çok 500). `urunler` ve öbür alanlar aynen; işaret

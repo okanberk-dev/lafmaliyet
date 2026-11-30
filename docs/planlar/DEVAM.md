@@ -532,6 +532,21 @@ girdikten sonra).
   üç eski iddiaya yalnız yeni anahtar eklendi. Boyut: en kötü durum (13 ay × 500 satır) ~610 KB, gerçekçi ~47 KB.
   **Kalan:** kasa ve Uzaktan tarafı (ay seçilince o ayın bloğu, "kismi" aralıkta ay bloklarını toplamak) ayrı PR'da.
 
+## 30 Kasım: site Paraşüt erişimini panelden alır (dal pt1-parasut-anahtar-araci; PT1, panel tarafı)
+
+- Sorun: Paraşüt 10 Aralık 2026'da kullanıcı adı ve parolayla belirteç almayı kapatıyor; laffogato.net e-Arşiv ve
+  e-Fatura'yı bu yolla kesiyor. Panelin DevHub uygulamasının dönüş adresi panele sabit; site kendi OAuth'unu yapamaz.
+  İki projenin firma numarası aynı.
+- Yapılan: imzalı `POST /api/panel/parasut/anahtar` (`src/app/api/panel/parasut/anahtar/route.ts`, çekirdek
+  `src/server/parasut/araci.ts`, saf `src/lib/parasut/araci.ts`). İmza pinglerin denetimi (`checkSitePing`). Belirteç
+  `brokerAccessToken` ile: bitişe ≥ 5 dk ise olduğu gibi, değilse eşitleme istemcisiyle ortak `refreshUnderLock`
+  (aynı danışma kilidi). Hız sınırı dakikada 30, imzadan sonra. Günlükte tek satır, belirteç ve firma numarası yok.
+  Göç yok. Sözleşme [PARASUT.md › 2b](../PARASUT.md).
+  **Kararlar:** uç adı görevdeki gibi (`/api/panel/pos/*` kasanınki; çakışmaz). `expiresAt` ISO 8601. Günlük satırına
+  hatada `neden=<kod>` eklendi. Eşitleme istemcisinin kilitli yenilemesi ortak fonksiyona taşındı (davranış aynı);
+  `tests/parasut-hesap.test.ts`'teki kaynak iddiası yeni yere göre güncellendi.
+  **Kalan:** site tarafı (laffogato deposu) ayrı PR; birleşince sitede parola yolu kalkar.
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

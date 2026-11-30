@@ -492,6 +492,12 @@ sırasından çıktı, bu oturum onlara dokunmaz.
     sorgusu (`e_invoice_boxes`) ve `e_invoices` ucu kullanılıyor mu, şirketin Paraşüt hesabında e-Fatura açık mı.
     Sonra öneri sahibe: "kurumsal fatura istenirse VKN sorgulanır, e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv".
     Bağımlılık: yok. Durum: SIRADA (keşif limit yenilenince).
+18c. **PT1 site Paraşüt erişimini panelden alır** (panel + site; son tarih **10 Aralık 2026**: Paraşüt parola yolunu
+    kapatıyor, site e-Arşiv / e-Fatura'yı bu yolla kesiyor). Karar: site erişim belirtecini panelin imzalı
+    `POST /api/panel/parasut/anahtar` ucundan alır; yenilemeyi yalnız panel yapar (sözleşme `docs/PARASUT.md` › 2b).
+    **PT1-panel:** dal `pt1-parasut-anahtar-araci`, PR açık, CI bekleniyor (birleştirmeyi ana oturum yapar; kodlu PR
+    22:00–03:00 arası birleşmez). **PT1-site:** SIRADA (laffogato deposu; `src/lib/invoice/parasut-client.ts` parola
+    yolu yerine bu uç), PT1-panel birleşip canlıda yoklanınca.
 19. **S5'in kalanı + P10'un kalanı** (site + panel): site yazımında `categoryKey`; panel M-C2 menüden kaldır / geri koy,
     M-E1 kategori, tek şubeden kaldırma (P5 sonrası). Bağımlılık: S4, P5. Durum: SIRADA (§6 #9, #31, #40).
 20. **Geçiş sonrası** (tasarımın birleştirme sırası): **P7 → K5** (Uzaktan ucu `POST /api/asilpos/uzaktan/menu`, yeni

@@ -297,6 +297,64 @@ iki yol da panelin okuduğu listelere değer:
   kez görülenleri söyler: "N satış iadesi gider sayılmadı", "N tedarikçiye iade panele girmedi (Paraşüt sayfasında)".
   Paraşüt sayfasında satış iadeleri bilgi olarak sayıyla görünür.
 
+## 2b. Site (laffogato.net) erişimi panelden alır
+
+laffogato.net e-Arşiv ve e-Fatura satış faturalarını aynı Paraşüt firmasında keser (iki projenin `PARASUT_COMPANY_ID`'si
+aynı). Site bugün Paraşüt'e kullanıcı adı ve parolayla giriyor; Paraşüt bu yolu **10 Aralık 2026**'da kapatıyor
+([parasut-api-spec.md](parasut-api-spec.md)). Panelin DevHub uygulamasının dönüş adresi panele sabit olduğu için site
+kendi OAuth'unu yapamaz ve yeni DevHub uygulaması açılmıyor. **Karar (PT1):** site Paraşüt erişim belirtecini panelden
+alır; refresh_token panelde kalır, **yenilemeyi yalnız panel yapar** (§ 2 › Kimlik). Site belirteci aldıktan sonra
+Paraşüt'e kendisi gider (`https://api.parasut.com/v4/{firma}/…`, `Authorization: Bearer <accessToken>`).
+
+**Sözleşme** (panel tarafı `src/app/api/panel/parasut/anahtar/route.ts`, çekirdek `src/server/parasut/araci.ts`, saf
+kurallar `src/lib/parasut/araci.ts`):
+
+- **Uç:** `POST {PANEL_URL}/api/panel/parasut/anahtar` (sitede `PANEL_URL`, boşsa panelin canlı adresi). Yalnız POST;
+  öbür yöntemler 405. Oturumla açılmaz, makine ucudur.
+- **İmza:** panel ↔ site bağlantısının imzası, pinglerle aynı (`KARAOKE_SYNC_SECRET`; panelde
+  `src/lib/karaoke/signature.ts`, sitede `src/lib/panel/karaoke-sync-core.ts` › `signedHeaders`):
+  `kanonik = zaman (unix sn) \n POST \n /api/panel/parasut/anahtar \n sıralı sorgu (boş) \n sha256(gövde)`, imza
+  `hex(HMAC-SHA256(KARAOKE_SYNC_SECRET, kanonik))`; başlıklar `x-laf-timestamp: <sn>`, `x-laf-signature: v1=<imza>`,
+  `content-type: application/json`. İmzalanan metin gönderilen gövdenin kendisidir. Zaman ±5 dakikadan farklıysa ret
+  (tekrar penceresi); karşılaştırma sabit sürelidir. İmza yolu da kapsar: başka bir ucun imzası burada geçmez.
+- **Gövde:** `{"companyId":"<firma numarası>"}` (dize; pozitif tam sayı da kabul), en çok 4 KB. Başka alan yok sayılır.
+- **Başarı 200:** `{"accessToken":"…","expiresAt":"2026-12-01T11:00:00.000Z","companyId":"<firma>"}`. `expiresAt` ISO
+  8601 (UTC). Panel kayıtlı belirteci bitişine **en az 5 dakika** varsa olduğu gibi verir; yoksa eşitlemeyle **aynı
+  danışma kilidi ve aynı yenileme yoluyla** yeniler (`brokerAccessToken`, `src/server/parasut/client.ts`), dönen yeni
+  refresh_token'ı veritabanına yazar ve yeni erişim belirtecini verir. Eşzamanlı iki istekte Paraşüt'e tek yenileme
+  gider; öbürü kilitten sonra yenisini okur. refresh_token hiçbir zaman dışarı verilmez.
+- **Hatalar** (gövde yalnız `{"error":"<kod>"}`; sır taşımaz):
+
+  | Durum | `error` | Anlamı | Sitenin yapacağı |
+  |-------|---------|--------|------------------|
+  | 400 | `invalid` | Gövde JSON değil ya da `companyId` yok / sayısal değil | Hata (yazılım hatası) |
+  | 401 | `unauthorized` | İmza yok, yanlış ya da zaman ±5 dk dışında | Saati ve anahtarı denetle; yeniden deneme yok |
+  | 409 | `company_mismatch` | Firma panelin bağlı Paraşüt hesaplarından birinin firması değil | Faturayı kesme; `PARASUT_COMPANY_ID`'yi denetle |
+  | 413 | `too_large` | Gövde 4 KB'tan büyük | Hata |
+  | 429 | `rate_limited` | Dakikada 30'dan çok istek (`Retry-After: 60`) | `Retry-After` kadar bekle |
+  | 503 | `not_configured` | Panelde `KARAOKE_SYNC_SECRET` yok | Sonra yeniden dene |
+  | 503 | `not_connected` | Hesap bağlı değil (hiç bağlanmadı, oturum sıfırlandı ya da Paraşüt izni / 30 günlük süre bitti) | Faturayı beklet; panelde "Paraşüt hesabını bağla" |
+  | 503 | `refresh_failed` | Paraşüt'e yenileme geçici bir hatayla düştü (ağ, 5xx); kayıtlı oturum korunur | Biraz sonra yeniden dene |
+  | 500 | `server_error` | Panelde beklenmeyen hata | Biraz sonra yeniden dene |
+
+- **Firma eşleşmesi:** gövdedeki firma numarası açık şubelerin kullandığı Paraşüt hesaplarından birinin firmasıyla
+  karşılaştırılır ("Diğer şubeyle aynı" bağları çözülmüş; § 1 › Şube başına Paraşüt hesabı). Eşleşen hesabın oturumu
+  kullanılır; iki hesap aynı firmayı alamadığı için eşleşme tektir.
+- **Sitenin önbelleği (öneri):** site belirteci `expiresAt − 5 dk`'ya kadar bellekte tutabilir; Paraşüt 401 verirse bir
+  kez yeniden ister. Panel kendi belirteci hâlâ geçerliyse aynı belirteci döner: ikinci 401'de döngüye girmeden hata
+  verilir.
+- **Hız sınırı:** dakikada 30 istek (sunucu örneği başına; `src/server/auth/rate-limit.ts`), imzadan sonra sayılır:
+  imzasız istek hakkı tüketmez.
+- **Güvenlik:** her yanıt `Cache-Control: no-store`. Belirteç günlüğe, hata iletisine ve işlem geçmişine yazılmaz;
+  günlükte her istek için tek satır: `[parasut araci] durum=<HTTP durumu> firma=<eşleşti|eşleşmedi|-> kalan=<dk|->`
+  (hatada sonuna `neden=<kod>`). Firma numarası da günlüğe yazılmaz. Beklenmeyen hatada yalnız hatanın türü yazılır.
+- **Panelin kendi eşitlemesi:** değişmez. Aracı yenilediğinde eşitleme istemcisi kilit altında veritabanındaki yeni
+  belirteci okur (bellekteki eski refresh_token'ı harcamaz); eski erişim belirteci süresi bitene dek geçerlidir.
+- **Deneme:** `tests/parasut-araci.test.ts` (imzasız / yanlış / eski imza 401, 409, 503, 400, 429, günlükte belirteç
+  yok, kaynak), `tests/parasut-araci-db.test.ts` (gerçek Postgres: geçerli belirteç yenilenmez, bitişe yakında eşzamanlı
+  iki istek tek yenileme, eşitleme istemcisi yenisini kullanır, ret ve geçici hata).
+- **Site payı ayrı PR'da** (laffogato deposu): `src/lib/invoice/parasut-client.ts` parola yolunun yerine bu ucu çağırır.
+
 ## 3. Çift sayım olmaz
 
 Panelde elle girilmiş ya da içe aktarılmış (ilk kurulumdaki aktarım; ekranda "İçe aktarılmış (eski)") aynı fatura bulunursa yenisi açılmaz, mevcut kayıt Paraşüt'e bağlanır:
