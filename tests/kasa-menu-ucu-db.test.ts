@@ -8,6 +8,8 @@
 // - fiyat anı: an geçince işaret (p) ve fiyat değişir, sayaç artmaz, uyarı düşmez; `nextPriceAt`;
 // - kendini onarma: işaret oynamadan değişen içerik sayacı artırır ve uyarı düşürür;
 // - işaret yazım yolları: fiyat (recordPriceChange), eşitleme (yalnız değişen kalem), silme; şube ayrımı;
+// - kalemi değiştirmeyen eşitleme (reçete kaydı) uçtan uca: kalem yazılmaz, koşullu istek 304, uyarı yok;
+// - var olan kaleme boy eklenince (M'nin yanına L) rev ve işaret artar; kategori adı ve silinmesi işareti oynatır;
 // - bağlantı yanıtı: eski alanlar ve özet (`surum`) aynı, `menu` yalnız eklenir;
 // - kasanın raporu (`uygulanan`, `kip`) yanıttan sonra yazılır; maliyet ucunda `id`.
 //
@@ -20,7 +22,7 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { NextRequest } from "next/server";
 import postgres from "postgres";
@@ -433,6 +435,136 @@ describe("kasanın menü ucu: veritabanında", { skip: !SERVER_URL && "KASA_MENU
     await setLink(m, null, null);
     await moved("bağ kalktı", 1);
     assert.equal((await state("pos_menu:marina"))!.digest ?? null, null);
+  });
+
+  test("kalemi değiştirmeyen eşitleme (reçete kaydı): kalem yazılmaz, koşullu istek 304 kalır, kaçan yazım uyarısı düşmez", async () => {
+    const { m, l, item } = await latte();
+    await setKip("marina", "karma");
+    const ilk = await askMenu(KEY_M);
+    assert.equal(ilk.status, 200);
+    assert.equal((await askMenu(KEY_M, {}, { etag: ilk.etag! })).status, 304);
+    const row = async () => (await db.select({ rev: s.saleItems.rev, updatedAt: s.saleItems.updatedAt, name: s.saleItems.name, categoryId: s.saleItems.categoryId }).from(s.saleItems).where(eq(s.saleItems.id, item)))[0];
+    const once = await row();
+    const n = await counter("marina");
+    // saveRecipe her kayıtta eşitler (ad, boy, kategori aynı kalsa da); saat ilerlemiş olsun
+    const sonra = new Date(Date.now() + 60_000);
+    await db.transaction((tx) => sale.syncSaleItems(tx, [m, l], { by: "Ali", now: sonra }));
+    await db.transaction((tx) => sale.syncSaleItems(tx, [l], { by: "Ali", now: sonra }));
+    assert.deepEqual(await row(), once, "kalemin hiçbir sütunu (updated_at dahil) yazılmadı");
+    assert.equal(await counter("marina"), n);
+    const kosullu = await askMenu(KEY_M, {}, { etag: ilk.etag! });
+    assert.deepEqual([kosullu.status, kosullu.etag], [304, ilk.etag], "içerik aynı: kasa yeniden çekmez");
+    assert.equal(await counter("marina"), n, "uç sayacı kendisi artırmadı");
+    assert.deepEqual(warns, [], "yanlış 'kaçan yazım' uyarısı yok");
+    const tam = await askMenu(KEY_M);
+    assert.deepEqual([tam.body!.isaret, tam.body!.items], [ilk.body!.isaret, ilk.body!.items], "updatedAt dahil bayt bayt aynı liste");
+    // Gerçek değişiklik (kategori) yine yazılır, işareti ve rev'i oynatır; uç uyarısız yeni listeyi verir
+    const [c2] = await db.insert(s.categories).values({ name: "Soğuk", sortOrder: 6 }).returning({ id: s.categories.id });
+    await db.transaction(async (tx) => {
+      await tx.update(s.products).set({ categoryId: c2.id }).where(eq(s.products.id, m));
+      await sale.syncSaleItems(tx, [m], { now: sonra });
+    });
+    const degisti = await row();
+    assert.deepEqual([degisti.rev, degisti.categoryId, degisti.updatedAt.getTime()], [once.rev + 1, c2.id, sonra.getTime()]);
+    assert.equal(await counter("marina"), n + 1);
+    const yeni = await askMenu(KEY_M, {}, { etag: ilk.etag! });
+    assert.deepEqual([yeni.status, yeni.body!.isaret, yeni.body!.items![0].rev], [200, `${n + 1}.0`, once.rev + 1]);
+    assert.deepEqual(warns, []);
+  });
+
+  test("var olan kaleme boy eklenir (M'nin yanına L): rev ve şubenin işareti artar; aynı eşitlemede açılan kalemin rev'i 1 kalır", async () => {
+    // Bağsız Mocha M, Marina'ya üye (P3'ün ekranı yapacak)
+    const m = await add("Mocha", "M", 210);
+    const item = await itemOf(m);
+    await db.transaction(async (tx) => {
+      await tx.insert(s.saleItemBranches).values({ saleItemId: item, branchId: "marina", onMenu: true, customerMenu: false });
+      await sale.touchBranchMenu(tx, ["marina"]);
+    });
+    await setKip("marina", "karma");
+    const ilk = await askMenu(KEY_M);
+    assert.deepEqual(ilk.body!.items!.map((i) => [i.id, i.rev, i.priceMinor, i.priceMinorL]), [[String(item), 1, 21000, 0]]);
+    const n = await counter("marina");
+    // L eklenir: satır var olan kaleme taşınır. Kasaya giden alan (priceMinorL) değişti: rev de artmalı (kasanın
+    // bildirimi gördüğü rev'le çakışma denetler, tasarım §4.4)
+    const l = await add("Mocha", "L", 230);
+    assert.equal(await itemOf(l), item, "L aynı kalemde");
+    assert.equal(await rev(item), 2, "var olan kalem 'yeni açıldı' sayılmaz");
+    assert.equal(await counter("marina"), n + 1);
+    assert.equal(await counter("tuzla"), 0, "üyesi olmadığı şube oynamaz");
+    const sonra = await askMenu(KEY_M, {}, { etag: ilk.etag! });
+    assert.deepEqual([sonra.status, sonra.body!.isaret], [200, `${n + 1}.0`]);
+    assert.deepEqual(sonra.body!.items!.map((i) => [i.id, i.rev, i.priceMinor, i.priceMinorL]), [[String(item), 2, 21000, 23000]]);
+    assert.deepEqual(warns, []);
+    // İkinci yuvanın bağlanması da var olan kaleme taşımadır: bağlı Latte'nin L'si bağlanınca kalemin rev'i artar
+    const lm = await add("Latte", "M", 200);
+    const ll = await add("Latte", "L", 220);
+    await setLink(lm, "mnu-0001", "M");
+    const bagli = await itemOf(lm);
+    const once = await rev(bagli);
+    await setLink(ll, "mnu-0001", "L");
+    assert.equal(await itemOf(ll), bagli);
+    assert.equal(await rev(bagli), once + 1);
+    // Tek eşitlemede iki satırla açılan kalem yenidir: ikinci satır ona taşınsa da rev 1 kalır
+    const cm = await add("Chai", "M", 150);
+    const cl = await add("Chai", "L", 170);
+    const yeni = await db.transaction(async (tx) => {
+      await tx.update(s.products).set({ saleItemId: null }).where(inArray(s.products.id, [cm, cl]));
+      await sale.syncSaleItems(tx, [cm, cl]);
+      return (await tx.select({ id: s.products.saleItemId }).from(s.products).where(inArray(s.products.id, [cm, cl]))).map((r) => r.id!);
+    });
+    assert.equal(yeni[0], yeni[1], "iki satır tek yeni kalemde");
+    assert.equal(await rev(yeni[0]), 1);
+  });
+
+  test("kategori: adı değişince o kategorideki kalemlerin şubelerinin işareti oynar (rev değil); silinirken de", async () => {
+    const { item } = await latte();
+    // Bağsız kalem Kadıköy'e üye, başka kategoride
+    const [etkinlik] = await db.insert(s.categories).values({ name: "Etkinlik", sortOrder: 9 }).returning({ id: s.categories.id });
+    const karaoke = await itemOf(await db.transaction(async (tx) => (await create.insertProduct(tx, { name: "Karaoke saati", size: "Tek", categoryId: etkinlik.id, price: 450 }, { changedBy: "Ali" })).id));
+    await db.transaction(async (tx) => {
+      await tx.insert(s.saleItemBranches).values({ saleItemId: karaoke, branchId: "kadikoy", onMenu: true, customerMenu: false });
+      await sale.touchBranchMenu(tx, ["kadikoy"]);
+    });
+    await setKip("marina", "karma");
+    await setKip("kadikoy", "panel");
+    const ilk = await askMenu(KEY_M);
+    const ilkK = await askMenu(KEY_K);
+    assert.deepEqual(ilk.body!.categories, [{ key: `pc-${categoryId}`, name: "Kahve", sort: 5 }]);
+    assert.deepEqual(ilkK.body!.categories, [{ key: `pc-${etkinlik.id}`, name: "Etkinlik", sort: 9 }]);
+    const snap = async () => ({ marina: await counter("marina"), tuzla: await counter("tuzla"), kadikoy: await counter("kadikoy"), rev: await rev(item), revK: await rev(karaoke) });
+    const once = await snap();
+    // saveCategories'in işlemi: ad değişti, işaret aynı işlemde
+    await db.transaction(async (tx) => {
+      await tx.update(s.categories).set({ name: "Sıcak kahve" }).where(eq(s.categories.id, categoryId));
+      await sale.touchCategoryMenus(tx, [categoryId]);
+    });
+    assert.deepEqual(await snap(), { ...once, marina: once.marina + 1, tuzla: once.tuzla + 1 }, "yalnız o kategorideki kalemlerin şubeleri; rev aynı");
+    // Kasa değişikliği 10 dakikalık bağlantı sorusundan öğrenir
+    assert.deepEqual((await askBaglanti(KEY_M, { sube: "marina" })).body!.menu, { isaret: `${once.marina + 1}.0`, kaynak: "karma" });
+    const sonra = await askMenu(KEY_M, {}, { etag: ilk.etag! });
+    assert.deepEqual([sonra.status, sonra.body!.categories], [200, [{ key: `pc-${categoryId}`, name: "Sıcak kahve", sort: 5 }]]);
+    assert.equal((await askMenu(KEY_K, {}, { etag: ilkK.etag! })).status, 304, "öbür kategorinin şubesi etkilenmez");
+    assert.deepEqual(warns, [], "işaretli yazım: kaçan yazım uyarısı yok");
+    // Hiç kalemi olmayan kategori ve boş liste hiçbir şubeyi oynatmaz
+    const [bos] = await db.insert(s.categories).values({ name: "Boş", sortOrder: 10 }).returning({ id: s.categories.id });
+    await db.transaction(async (tx) => {
+      await sale.touchCategoryMenus(tx, [bos.id]);
+      await sale.touchCategoryMenus(tx, []);
+    });
+    assert.deepEqual(await snap(), { ...once, marina: once.marina + 1, tuzla: once.tuzla + 1 });
+    // deleteCategory'nin işlemi (emniyet): kalemin kategorisi ana satırınınkinden ayrışmışsa ve silinirse kalemde
+    // boşalır, kasada "Diğer"e düşer; işaret silmeden önce aynı işlemde oynar
+    await db.execute(sql`UPDATE products SET category_id = ${categoryId} WHERE sale_item_id = ${karaoke}`);
+    const nK = await counter("kadikoy");
+    await db.transaction(async (tx) => {
+      await sale.touchCategoryMenus(tx, [etkinlik.id]);
+      await tx.delete(s.categories).where(eq(s.categories.id, etkinlik.id));
+    });
+    assert.equal(await counter("kadikoy"), nK + 1);
+    const silindi = await askMenu(KEY_K, {}, { etag: ilkK.etag! });
+    assert.deepEqual([silindi.status, silindi.body!.categories, silindi.body!.items!.map((i) => i.category)], [200, [{ key: "pc-0", name: "Diğer", sort: 9999 }], ["pc-0"]]);
+    assert.equal(await rev(karaoke), once.revK, "kategori kalemin rev'ini artırmaz");
+    assert.deepEqual(warns, []);
   });
 
   test("sayfalama: 2.000 kalemi aşan liste complete false ve nextAfter ile gelir; after sürdürür", async () => {

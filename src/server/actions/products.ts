@@ -28,8 +28,8 @@ import { getDb, schema as s } from "@/server/db";
 import { recordPriceChange } from "@/server/prices/record";
 import { PriceChangedError, writeSalePrice } from "@/server/prices/write";
 import { applyPushed, pushSaleChange } from "@/server/site-menu/push";
-import { retireEmptySaleItems, syncSaleItems, touchSaleItems } from "@/server/menu/sale-items";
-import { SITE_ACTOR } from "@/server/site-menu/sync";
+import { retireEmptySaleItems, syncSaleItems, touchCategoryMenus, touchSaleItems } from "@/server/menu/sale-items";
+import { lockMenu, SITE_ACTOR } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMoney, zOptText, zText } from "./util";
@@ -264,6 +264,10 @@ export async function saveRecipe(input: z.input<typeof recipeSchema>) {
     });
     const now = new Date();
     const sale = await db.transaction(async (tx) => {
+      // Menü kilidi ürün satırına dokunmadan önce (siteye giden yol zaten applyPushed'de alır): kayıt satış kalemini ve
+      // şubelerin menü işaretini de kilitleyebilir; çok ürünlü yazımlarla (toplu değişiklik, sitenin çekmesi) ters sırada
+      // kilitlenmesin (src/server/menu/sale-items.ts › Kilit sırası)
+      await lockMenu(tx);
       await checkRecipe(tx, data);
       // Reçete geçmişi (docs/DONEM-KAPANISI.md › Reçete geçmişi): yazımdan önceki reçete, yazımdan sonra farkıyla
       const recipeBefore = (await currentSnapshot(data.productId, tx)) ?? EMPTY_SNAPSHOT;
@@ -381,6 +385,8 @@ export async function deleteProduct(id: number) {
     const blocker = productDeleteBlocker(await productHistoryCounts(p));
     if (blocker) throw new UserError(blocker);
     await db.transaction(async (tx) => {
+      // Önce menü kilidi: silme kalemi ve şubelerin menü işaretini kilitler (src/server/menu/sale-items.ts › Kilit sırası)
+      await lockMenu(tx);
       await tx.delete(s.products).where(eq(s.products.id, p.id));
       // Satırı kalmayan satış kalemi arşivlenir (kimliği bir daha verilmez)
       await retireEmptySaleItems(tx, [p.saleItemId]);
@@ -400,10 +406,19 @@ export async function saveCategories(rows: { id: number | null; name: string }[]
     const data = z.array(z.object({ id: z.number().int().nullable(), name: zText("Kategori adı", 60) })).parse(rows);
     const db = getDb();
     await db.transaction(async (tx) => {
+      await lockMenu(tx);
+      // Adı ya da sırası gerçekten değişen kategori kasaya da gider (`categories[]`): o kategorideki kalemlerin
+      // şubelerinin menü işareti aynı işlemde oynar (docs/ASILPOS.md › Kasanın menü ucu). Yeni kategorinin kalemi yoktur
+      const before = new Map((await tx.select().from(s.categories)).map((c) => [c.id, c]));
+      const changed: number[] = [];
       for (const [i, r] of data.entries()) {
-        if (r.id) await tx.update(s.categories).set({ name: r.name, sortOrder: i + 1 }).where(eq(s.categories.id, r.id));
-        else await tx.insert(s.categories).values({ name: r.name, sortOrder: i + 1 });
+        if (r.id) {
+          await tx.update(s.categories).set({ name: r.name, sortOrder: i + 1 }).where(eq(s.categories.id, r.id));
+          const was = before.get(r.id);
+          if (was && (was.name !== r.name || was.sortOrder !== i + 1)) changed.push(r.id);
+        } else await tx.insert(s.categories).values({ name: r.name, sortOrder: i + 1 });
       }
+      await touchCategoryMenus(tx, changed);
     });
     await logActivity(me, "Kategoriler güncellendi", data.map((r) => r.name).join(", "));
     refresh();
@@ -419,7 +434,13 @@ export async function deleteCategory(id: number) {
     if (used.length) throw new UserError("Bu kategoride ürün var; önce ürünleri başka kategoriye taşıyın");
     // İşlem geçmişinde numara değil ad görünsün
     const [cat] = await db.select({ name: s.categories.name }).from(s.categories).where(eq(s.categories.id, id)).limit(1);
-    await db.delete(s.categories).where(eq(s.categories.id, id));
+    await db.transaction(async (tx) => {
+      await lockMenu(tx);
+      // Emniyet: ürünü olan kategori silinemez, kalemin kategorisi de ana satırınınkidir; yine de bir kalem bu
+      // kategoride kaldıysa silinince kategorisi boşalır ve kasada "Diğer"e düşer. İşaret silmeden önce, aynı işlemde
+      await touchCategoryMenus(tx, [id]);
+      await tx.delete(s.categories).where(eq(s.categories.id, id));
+    });
     await logActivity(me, "Kategori silindi", cat?.name ?? String(id));
     refresh();
     return null;

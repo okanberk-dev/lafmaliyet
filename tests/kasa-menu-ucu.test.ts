@@ -4,7 +4,8 @@
 // - işaret `"<n>.<p>"`, ETag karşılaştırması, sorgunun okunuşu (bilinmeyen alan ve bozuk `after` 400);
 // - içerik: kategoriler, kalemler (kimlik sırası), sayfalama (2.000 sınırı); maliyet ve reçete gitmez;
 // - uç: bağlantı, imza, önbelleksiz, oturumsuz; hız sınırı imzadan sonra; önce sayaç sonra içerik;
-// - menü işaretini oynatması gereken her yazım yolu oynatır (satış kalemi tablolarına yazan dosyalar tek tek);
+// - menü işaretini oynatması gereken her yazım yolu oynatır (satış kalemi tablolarına ve kategorilere yazan dosyalar tek
+//   tek); kalemi değiştirmeyen eşitleme kalemi yazmaz; işareti oynatan yazım önce menü kilidini alır;
 // - bağlantı yanıtı: `menu` yalnız eklenir; özet (`surum`) yalnız bağlantı değerlerinden hesaplanır.
 // Veritabanındaki davranış (uçların kendisiyle): tests/kasa-menu-ucu-db.test.ts.
 // Çalıştırma: npx tsx --test tests/kasa-menu-ucu.test.ts
@@ -274,11 +275,20 @@ test("menü işareti: kasaya giden alanı yazan her yol işareti aynı işlemde 
   const items = sale.slice(sale.indexOf("export async function touchSaleItems"), sale.indexOf("export async function touchProductMenus"));
   assert.match(items, /update sale_items set rev = rev \+ 1, updated_at = /);
   assert.match(items, /await touchBranchMenu\(tx, await saleItemBranchIds\(tx, ids\), now\);/);
-  // Eşitleme: önce ve sonra imza; yalnız değişen kalem; yeni kalemin rev'i 1 kalır ama şubeleri işaretlenir
+  // Eşitleme: önce ve sonra imza; yalnız değişen kalem; bu eşitlemenin açtığı kalemin rev'i 1 kalır ama şubeleri
+  // işaretlenir; var olan kaleme satır taşınırken hedefin önceki hâli ona dokunmadan alınır (rev'i de artsın)
   const sync = sale.slice(sale.indexOf("export async function syncSaleItems"), sale.indexOf("export async function loadBranchMenu"));
   assert.ok(sync.indexOf("const before = await menuSignatures(") > 0 && sync.indexOf("const before = await menuSignatures(") < sync.indexOf("const after = await menuSignatures("));
-  assert.match(sync, /await touchSaleItems\(tx, changed\.filter\(\(id\) => before\.has\(id\)\), now\);/);
-  assert.match(sync, /await touchBranchMenu\(tx, await saleItemBranchIds\(tx, changed\.filter\(\(id\) => !before\.has\(id\)\)\), now\);/);
+  assert.match(sync, /target = choice\.to;\s*(?:\/\/[^\n]*\n\s*)*if \(!before\.has\(target\) && !created\.has\(target\)\) for \(const \[k, v\] of await menuSignatures\(tx, \[target\]\)\) before\.set\(k, v\);/);
+  assert.ok(sync.indexOf("before.set(k, v)") < sync.indexOf("await tx.update(s.products).set({ saleItemId: target })"), "hedefin önceki hâli satır taşınmadan önce");
+  assert.match(sync, /target = opened\.id;\s*created\.add\(target\);/);
+  assert.match(sync, /await touchSaleItems\(tx, changed\.filter\(\(id\) => !created\.has\(id\)\), now\);/);
+  assert.match(sync, /await touchBranchMenu\(tx, await saleItemBranchIds\(tx, changed\.filter\(\(id\) => created\.has\(id\)\)\), now\);/);
+  // Kalemi değiştirmeyen eşitleme (her reçete kaydı) kalemin hiçbir sütununu yazmaz: `updated_at` kasaya gider, işaret
+  // oynamadan yenilenirse uç "kaçan yazım" sanır (uçtan uca: tests/kasa-menu-ucu-db.test.ts)
+  const refresh = sale.slice(sale.indexOf("async function refreshItem"), sale.indexOf("export async function retireEmptySaleItems"));
+  assert.match(refresh, /or\(sql`\$\{s\.saleItems\.categoryId\} is distinct from \$\{lead\.categoryId\}`, item\.siteMenuId \? undefined : ne\(s\.saleItems\.name, lead\.name\)\)/);
+  assert.equal([...sale.matchAll(/updatedAt: now/g)].length, 4, "satış kalemine updated_at yazan dört yer: değişen ad ya da kategori, arşiv, yeni bağ, yeni kalem");
   // Satış fiyatı: her yazım yolu recordPriceChange'ten geçer (tests/fiyatlar.test.ts); o da kalemi işaretler
   const record = read("src/server/prices/record.ts");
   assert.match(record, /if \(c\.before !== null\) await touchProductMenus\(tx, \[c\.productId\], at\);/);
@@ -286,9 +296,69 @@ test("menü işareti: kasaya giden alanı yazan her yol işareti aynı işlemde 
   // Ürün silme: kalem arşivlenir ya da bir boyu gider
   const products = read("src/server/actions/products.ts");
   assert.match(products, /await retireEmptySaleItems\(tx, \[p\.saleItemId\]\);\s*(?:\/\/[^\n]*\n\s*)*await touchSaleItems\(tx, \[p\.saleItemId\]\);/);
+  // Kategori (kasaya `categories[]` ile gider): adı ya da sırası gerçekten değişen kategorinin ve silinen kategorinin
+  // kalemlerinin şubeleri aynı işlemde işaretlenir; kategorilere başka dosya yazmaz
+  const categoryWriters = files.filter((f) => /\.(insert|update|delete)\(s\.categories\)/.test(read(f)) || /\b(insert into|update|delete from)\s+"?categories\b/i.test(read(f)));
+  assert.deepEqual(categoryWriters.sort(), ["src/server/actions/products.ts"], "kategoriye yazan yeni yol işareti de oynatmalı (touchCategoryMenus)");
+  const saveCats = products.slice(products.indexOf("export async function saveCategories"), products.indexOf("export async function deleteCategory"));
+  assert.match(saveCats, /if \(was && \(was\.name !== r\.name \|\| was\.sortOrder !== i \+ 1\)\) changed\.push\(r\.id\);/);
+  assert.match(saveCats, /await touchCategoryMenus\(tx, changed\);\s*\}\);/, "kategori yazımıyla aynı işlemde");
+  const delCat = products.slice(products.indexOf("export async function deleteCategory"));
+  assert.ok(delCat.indexOf("await touchCategoryMenus(tx, [id]);") > 0 && delCat.indexOf("await touchCategoryMenus(tx, [id]);") < delCat.indexOf("await tx.delete(s.categories)"), "silmeden önce (silinince kalemin kategorisi boşalır)");
+  const touchCat = sale.slice(sale.indexOf("export async function touchCategoryMenus"), sale.indexOf("async function menuSignatures"));
+  assert.match(touchCat, /\.where\(inArray\(s\.saleItems\.categoryId, ids\)\);\s*await touchBranchMenu\(tx, rows\.map\(\(r\) => r\.branchId\), now\);/);
+  assert.doesNotMatch(touchCat, /rev/, "kategori kalemin rev'ini artırmaz");
   // Satır açan ve bağını değiştiren her yol eşitlemeden geçer (tests/satis-kalemi.test.ts): işareti o oynatır
   for (const f of ["src/server/data/product-create.ts", "src/server/site-menu/link.ts", "src/server/site-menu/sync.ts", "src/server/actions/products.ts"]) {
     assert.match(read(f), /await syncSaleItems\(tx, /, f);
+  }
+});
+
+test("kilit sırası: işareti oynatan panel yazımı ürün satırına dokunmadan önce menü kilidini alır", () => {
+  // Fiyat yazımı ürün satırını, satış kalemini (rev) ve şubelerin sayaç satırlarını kilitler. Çok ürünlü yazımlar
+  // (toplu değişiklik, sitenin çekmesi, bağlama) menü kilidi altındadır; tek ürünlü yazım kilidi almazsa aynı satırları
+  // ters sırada isteyip kilitlenebilir (kendi satırı elinde, kalemi bekler; öbürü kalemi tutar, satırı bekler)
+  const before = (src: string, lock: string, write: string, label: string) => {
+    const at = [src.indexOf(lock), src.indexOf(write)];
+    assert.ok(at[0] > 0 && at[1] > at[0], `${label}: önce menü kilidi (${at.join(", ")})`);
+  };
+  const write = read("src/server/prices/write.ts");
+  const local = write.slice(write.indexOf("} else {"), write.indexOf("const pos = await recordPriceChange("));
+  before(local, "await lockMenu(tx);", ".update(s.products)", "bağsız ürünün fiyatı");
+  const products = read("src/server/actions/products.ts");
+  const recipe = products.slice(products.indexOf("export async function saveRecipe"), products.indexOf("export async function deleteProduct"));
+  const recipeTx = recipe.slice(recipe.indexOf("db.transaction(async (tx) => {"));
+  before(recipeTx, "await lockMenu(tx);", "await checkRecipe(tx, data);", "reçete kaydı");
+  assert.ok(recipeTx.indexOf("await lockMenu(tx);") < recipeTx.indexOf("applyPushed(tx"), "siteye giden yolda da ilk kilit");
+  const del = products.slice(products.indexOf("export async function deleteProduct"), products.indexOf("export async function saveCategories"));
+  before(del, "await lockMenu(tx);", "await tx.delete(s.products)", "ürün silme");
+  const cats = products.slice(products.indexOf("export async function saveCategories"), products.indexOf("export async function deleteCategory"));
+  before(cats, "await lockMenu(tx);", "tx.update(s.categories)", "kategoriler");
+  const delCat = products.slice(products.indexOf("export async function deleteCategory"));
+  before(delCat, "await lockMenu(tx);", "await touchCategoryMenus(tx, [id]);", "kategori silme");
+  // Çok ürünlü yazımlar ve siteye giden yol kilidi zaten ilk iş alır
+  const batch = read("src/server/prices/batch.ts");
+  before(batch.slice(batch.indexOf("db.transaction(async (tx) => {")), "await lockMenu(tx);", ".update(s.products)", "toplu değişiklik");
+  const push = read("src/server/site-menu/push.ts");
+  assert.match(push, /export async function applyPushed\([^)]*\): Promise<SaleValues> \{\s*await lockMenu\(tx\);/);
+  const sync = read("src/server/site-menu/sync.ts");
+  assert.match(sync, /export async function applySiteList\(.*\): Promise<AppliedList \| null> \{\s*await lockMenu\(tx\);/);
+  // İşareti oynatan işlevleri çağıran dosyalar belli: yeni bir çağıran kilit sırasını da düşünmeli. Yeni ürün açan yol
+  // (insertProduct) menü kilidini almaz: yeni satırı kimse beklemez, bağsız kalemin şubesi yoktur (P3'te yeniden bakılır)
+  const files = walk("src").filter((f) => f !== "src/server/menu/sale-items.ts");
+  const callers = files.filter((f) => /\b(recordPriceChange|syncSaleItems|touchSaleItems|touchProductMenus|touchCategoryMenus|touchBranchMenu)\(/.test(read(f)));
+  assert.deepEqual(callers.sort(), [
+    "src/server/actions/products.ts",
+    "src/server/asilpos/menu.ts",
+    "src/server/data/product-create.ts",
+    "src/server/prices/batch.ts",
+    "src/server/prices/record.ts",
+    "src/server/prices/write.ts",
+    "src/server/site-menu/link.ts",
+    "src/server/site-menu/sync.ts",
+  ]);
+  for (const f of ["src/server/actions/products.ts", "src/server/prices/batch.ts", "src/server/prices/write.ts", "src/server/site-menu/link.ts", "src/server/site-menu/sync.ts"]) {
+    assert.match(read(f), /await lockMenu\(tx\);/, f);
   }
 });
 

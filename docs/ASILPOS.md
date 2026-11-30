@@ -2029,9 +2029,19 @@ kısa ad, renk, gizli), kişi adları.
   gövde yok.
 - **Sayacı kim artırır** (`src/server/menu/sale-items.ts` › `touchBranchMenu`; hep yazımla **aynı işlemde**): satış fiyatı
   yazımı (`recordPriceChange`: her fiyat yazımı buradan geçer), satış kalemini değiştiren eşitleme (`syncSaleItems`: ad,
-  kategori, site bağı, boylar, şube üyeliği, arşiv; **yalnız gerçekten değişen kalemde**, reçete kaydı sayacı oynatmaz),
-  ürün silme ve kip yazımı. Kalemin `rev`'i aynı yerde artar (`touchSaleItems`). Satış kalemi tablolarına yazan yeni bir
-  dosya çıkarsa `tests/kasa-menu-ucu.test.ts` düşer.
+  kategori, site bağı, boylar, şube üyeliği, arşiv; **yalnız gerçekten değişen kalemde**), ürün silme, panelin
+  kategorisinin adı, sırası ve silinmesi (`touchCategoryMenus`: o kategorideki kalemlerin şubeleri) ve kip yazımı.
+  Kalemin `rev`'i kalemin kendi alanı değişince aynı yerde artar (`touchSaleItems`): var olan kaleme boy eklenmesi (M'nin
+  yanına L, ikinci yuvanın bağlanması) da böyledir; yalnız yeni açılan kalem `rev` 1 ile doğar, kategori adı `rev`'i
+  artırmaz. Kalemi değiştirmeyen eşitleme (her reçete kaydı eşitler) kalemin hiçbir sütununu yazmaz: `updatedAt` da aynı
+  kalır, koşullu istek 304 döner. Satış kalemi tablolarına ya da kategorilere yazan yeni bir dosya çıkarsa
+  `tests/kasa-menu-ucu.test.ts` düşer.
+- **Kilit sırası:** işareti oynatan panel yazımı işleminin başında, hiçbir satıra dokunmadan önce menü kilidini alır
+  (`lockMenu`: toplu değişiklik, sitenin çekmesi, bağlama ve siteye giden yazım zaten alıyordu; bağsız ürünün fiyatı,
+  reçete kaydı, ürün silme ve kategoriler de alır). Fiyat yazımı ürün satırını, satış kalemini ve şubelerin sayaç
+  satırlarını kilitler; kilit olmasa tek ürünlü yazımla çok ürünlü yazım bu satırları ters sırada isteyip kilitlenebilirdi
+  (Postgres birini düşürür, kullanıcı "İşlem tamamlanamadı" görürdü). Yeni ürün açan yollar (Yeni ürün, öneri onayı)
+  kilidi almaz: yeni satırı kimse beklemez, bağsız kalemin şubesi yoktur; şube üyeliği gelince (P3) yeniden bakılır.
 - **Kendini onarma:** her istekte içeriğin özeti (kip, kategoriler, bütün kalemler) saklananla karşılaştırılır. Sayaç ve
   fiyat anı aynıyken özet farklıysa bir yazım yolu işareti unutmuştur: sayaç o anda artar, günlüğe
   `[asilpos menu] sube=… içerik işaret oynamadan değişmiş` uyarısı düşer. Yazım saklanan özeti boşaltır, fiyat anı geçince
@@ -2082,8 +2092,9 @@ kısa ad, renk, gizli), kişi adları.
 `src/lib/menu/pos-menu.ts` (saf: kip, işaret, sorgu, içerik, sayfa), `src/server/asilpos/menu.ts` (çekirdek),
 `src/app/api/panel/pos/menu/route.ts` (uç), `src/server/menu/sale-items.ts` (işaret ve okuyucu). Testler:
 `tests/kasa-menu-ucu.test.ts` (saf ve kaynaktan) ve `tests/kasa-menu-ucu-db.test.ts` (gerçek Postgres'te uçların
-kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat anı, kendini onarma, yazım yolları, sayfalama,
-bağlantı yanıtı, kasanın raporu, maliyet ucunda `id`).
+kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat anı, kendini onarma, yazım yolları, kalemi
+değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın
+raporu, maliyet ucunda `id`).
 
 ## Güvenlik ve KVKK
 
