@@ -2354,12 +2354,12 @@ gövdesine dokunulmadı (eski kasa ve testleri aynı); ayrıca GET'in 404'ü esk
 
 ### Hata kodları
 
-Sıra: anahtar → boyut → imza → gövde → şube → hız → aynı `requestId` → gün → sınırlar. Bütün yanıtlar
-`Cache-Control: no-store`; 400, 403, 409, 413 ve 429'da `message` (Türkçe, kasada gösterilebilir) var.
+Sıra: anahtar → boyut → imza → gövde → şube → hız → günün kilidi (`mesgul`) → aynı `requestId` → gün → sınırlar.
+Bütün yanıtlar `Cache-Control: no-store`; 400, 403, 409, 413 ve 429'da `message` (Türkçe, kasada gösterilebilir) var.
 
 | Durum | Gövde | Ne zaman | Kasa ne yapar |
 | --- | --- | --- | --- |
-| 200 | yukarıda | Kaydedildi ya da aynı `requestId` daha önce kaydedilmişti (`yeni: false`) | Tamam |
+| 200 | yukarıda | Kaydedildi ya da aynı `requestId` daha önce kaydedilmişti (`yeni: false`; önceki deneme yarıda kaldıysa bağlama burada tamamlanır) | Tamam |
 | 400 | `{"error":"invalid","field","message"}` | `field`: `body` (JSON değil), `version`, `date`, `tur`, `requestId`, `gonderen`, `sube`, `gorsel` (base64 değil, görsel değil, ölçü dışı); GET'te `date` ya da bilinmeyen sorgu | Yeniden denemez; `message`'ı gösterir |
 | 401 | `{"error":"unauthorized"}` | İmza yok, yanlış, 5 dakikadan eski / ileri; anahtar hiçbir şubenin değil | Var olan anahtar uyarısı |
 | 403 | `{"error":"wrong_branch","sube","expected"}` | Gövdedeki ya da sorgudaki şube anahtarın şubesi değil | Göndermez (kurulum hatası) |
@@ -2367,8 +2367,9 @@ Sıra: anahtar → boyut → imza → gövde → şube → hız → aynı `reque
 | 409 | `{"error":"gun_disi","message"}` | İleri gün ya da 14 günden eski | Yeniden denemez |
 | 409 | `{"error":"rapor_elle","message"}` | Günün raporu panelde elle girildi | "Fotoğrafı panelden ekleyin" |
 | 409 | `{"error":"rejected","message"}` | Bağlama başka bir nedenle reddedildi (nadir); fotoğraf saklanmadı | `message`'ı gösterir |
+| 409 | `{"error":"mesgul","message"}` + `Retry-After: 5` | Aynı günün fotoğrafı şu an kaydediliyor (aynı `requestId`'nin önceki denemesi sürüyor ya da aynı güne başka fotoğraf); hiçbir şey yazılmadı | `Retry-After` kadar bekler, **aynı** `requestId` ile yeniden dener |
 | 413 | `{"error":"too_large","message"}` | `Content-Length` 3 MB'ı aşıyor (gövde **okunmadan**; başlıksız gövde okunurken kesilir) ya da görsel 2 MB'tan büyük | Küçültüp yeni `requestId` ile gönderir |
-| 429 | `{"error":"bolum_dolu","message"}` | Günün yazarkasa bölümünde 3 fotoğraf var (panelin kuralı, telefondan eklenenler dahil; rapor başına en çok 6); fotoğraf saklanmadı | Yeniden denemez; yanlışsa yönetici panelden siler |
+| 429 | `{"error":"bolum_dolu","message"}` | Günün yazarkasa bölümünde 3 fotoğraf var (panelin kuralı, telefondan eklenenler dahil; rapor başına en çok 6); fotoğraf saklanmadı (yarıda kalmış önceki denemenin fotoğrafı bağlanmamış kalır, 2 günde silinir) | Yeniden denemez; yanlışsa yönetici panelden siler |
 | 429 | `{"error":"gunluk_sinir","message"}` | Şube ve gün başına kasadan 6 fotoğraf kabul edildi (sonradan silinenler de sayılır; İşlem geçmişinden) | Yeniden denemez; "panelden ekleyin" |
 | 429 | `{"error":"rate_limited","message"}` + `Retry-After: 600` | Şube başına 10 dakikada 10'dan çok istek (imzası tutan; sunucu örneği başına) | Süre kadar bekler |
 | 503 | `{"error":"not_configured"}` | Hiçbir kasanın anahtarı yok | Düğmeyi gizler |
@@ -2380,12 +2381,23 @@ Sıra: anahtar → boyut → imza → gövde → şube → hız → aynı `reque
 
 - **Boyut:** gövde 3 MB, görsel 2 MB, ölçü 200–4096 px. Vercel işlevinin gövde sınırı 4,5 MB; uç proxy'ye girmez
   (`src/proxy.ts` eşleştiricisi `/api/panel/pos/*`'u kapsamaz).
-- **Sayı:** yazarkasa bölümü 3 (panelin kuralı, telefonla ortak), rapor 6; kasadan şube ve gün başına 6 kabul.
+- **Sayı:** yazarkasa bölümü 3 (panelin kuralı, telefonla ortak), rapor 6; kasadan şube ve gün başına 6 kabul (İşlem
+  geçmişindeki kasa satırlarından; satır günün gönderilebildiği aralıkta yazılmış olmalı: başka yılın aynı günü
+  sayılmaz).
 - **Hız:** şube başına 10 dakikada 10 istek (bellekte, sunucu örneği başına; imzasız istek sayılmaz).
 - **Tekrar güvenliği, göçsüz:** fotoğrafın depodaki yolu panelin biçimindedir (`kasa-okc/YYYY/AA/<36 karakter>.jpg`) ama
   kimlik iş gününden, şubeden ve `requestId`'den türetilir (`src/lib/asilpos/gun-fotografi.ts` › `posFotoKey`):
-  `<YYYYAAGG>-<şube özeti>-a<şube özeti>-<istek özeti>`. Yolun benzersiz indeksi ikinci kaydı engeller; günün (şube, gün)
-  danışma kilidi aynı anda gelen iki kopyayı sıraya koyar. Üçüncü öbeğin `a`'sı kaynağın işaretidir (panelin rastgele
+  `<YYYYAAGG>-<şube özeti>-a<şube özeti>-<istek özeti>`. Yolun benzersiz indeksi ikinci kaydı engeller. İstek tek
+  veritabanı işleminde ve onun tek bağlantısında işlenir (kayıt, bağlama ve sayımlar dahil; görsel de bu işlem içinde
+  depoya yazılır): günün (şube, gün) danışma kilidi `pg_try_advisory_xact_lock` ile **beklenmeden** alınır, tutuluyorsa
+  409 `mesgul`. Kilit içinde beklenen öbür kilitler (günün geç rapor kilidi, raporun satır kilidi) en çok 10 saniye
+  (`lock_timeout`), aşımı da `mesgul`. Böylece kilidi tutan istek havuzdan ikinci bir bağlantı beklemez (havuz 5
+  bağlantı; beklemek eşzamanlı isteklerde kalıcı kilitlenme olurdu). Bağlama reddedilirse işlem geri alınır (satır yok)
+  ve dosya silinir; dosya yazılıp satır yazılamadıysa (işlev kesildi) aynı `requestId`'nin yeniden denemesi o yoldaki
+  satırsız dosyanın **üzerine yazar** (yalnız bu yolda; panelin rastgele yolları üzerine yazılmaz). Aynı `requestId`
+  yeniden geldiğinde fotoğraf kayıtlıysa ama rapora bağlı da değil, günün bekleyenlerinde de değilse (önceki deneme
+  bağlamadan önce kesildi) bağlama yeniden denenir; okunmamışsa ve önceki okuma süresi (90 saniye) geçtiyse ya da bağlama
+  şimdi yapıldıysa yanıttan sonraki okuma yeniden kurulur. `bekliyor` yalnız fotoğraf günün bekleyenlerindeyse döner. Üçüncü öbeğin `a`'sı kaynağın işaretidir (panelin rastgele
   kimliği orada her zaman `4` taşır): Kasa sayfası "AsilPOS'tan" etiketini buradan koyar. Yükleyen kişi yoktur
   (`photos.created_by` boş, `created_by_name` kasiyerin bildirdiği ad); okumanın `ai_calls.user_id`'si de boş.
 - **Saklama:** panelin kuralı: bağlanınca 400 gün (yazarkasa Z'si), bağlanamayan fotoğraf hemen silinir (silinemezse 2
@@ -2408,10 +2420,13 @@ Sıra: anahtar → boyut → imza → gövde → şube → hız → aynı `reque
 `src/lib/asilpos/gun-fotografi.ts` (saf: gövde, yol, işaret, sınırlar), `src/server/asilpos/gun-fotografi.ts` (çekirdek:
 POST, GET, yanıttan sonraki okuma), `src/app/api/panel/pos/gun-fotografi/route.ts` (uç: boyut, sınırlı okuma, günlük),
 `src/server/asilpos/foto.ts` (`attachAsilposDayPhotoCore`'un kasa ekleyeni, `KASA_PHOTO_ACTION`),
-`src/server/storage/photos.ts` (`savePhoto`: yükleyensiz kayıt ve verilen yol), `src/server/data/cash-photos.ts` ve
+`src/server/storage/photos.ts` (`savePhoto`: yükleyensiz kayıt, verilen yol, işlem içinde yazım; `discardPhotoFiles`),
+`src/server/storage/drivers.ts` (`put`'un `overwrite`'ı), `src/server/data/cash-photos.ts` ve
 `src/lib/photo-rules.ts` (`from: "asilpos"`, etiket). Testler: `tests/kasa-gun-fotografi.test.ts` (saf) ve
 `tests/kasa-gun-fotografi-db.test.ts` (gerçek Postgres'te uçla: PNG / JPEG / WebP, rapora bağlama ve etiket, aynı
-`requestId`, 401, 403, 400 alan adıyla, 413, 409, sınırlar ve 429, GET, okuma hattı ve düşen okuma, bağlantı yanıtı aynı).
+`requestId`, 401, 403, 400 alan adıyla, 413, 409, sınırlar ve 429, GET, okuma hattı ve düşen okuma, bağlantı yanıtı aynı;
+5 bağlantılı havuzda eşzamanlı istekler takılmaz, kilit tutuluyken `mesgul`, satırsız dosyanın üzerine yazılması,
+bağlanamamış fotoğrafın yeniden bağlanması, başka yılın aynı günü günlük sınıra sayılmaz).
 
 ## Güvenlik ve KVKK
 

@@ -135,8 +135,14 @@ export async function savePhoto(input: {
   userId: number | null;
   /** Yükleyenin adı (yalnız `userId` null iken; kasada kasiyerin bildirdiği ad) */
   byName?: string | null;
-  /** Depodaki yol (verilmezse rastgele): yalnız kasanın ucu verir, tekrar güvenliği için (src/lib/asilpos/gun-fotografi.ts) */
+  /**
+   * Depodaki yol (verilmezse rastgele): yalnız kasanın ucu verir, tekrar güvenliği için (src/lib/asilpos/gun-fotografi.ts).
+   * Bu yolda dosya varsa üzerine yazılır: önceki deneme dosyayı yazıp satırı yazamadıysa yeniden deneme takılmaz. Çağıran,
+   * yolun satırı olmadığını günün kilidi altında denetler (satırı olan dosyanın üzerine yazılmaz)
+   */
   storageKey?: string;
+  /** Satır bu işlemde yazılır (kasanın ucu: kilidi tutan işlem havuzdan ikinci bağlantı istemez) */
+  tx?: Tx;
   expiresAt?: Date | null;
   original?: { bytes: Uint8Array; contentType: PhotoMime } | null;
   scan?: ScanInfo | null;
@@ -148,7 +154,7 @@ export async function savePhoto(input: {
   const mime = checkImage(input.bytes, input.contentType, "Fotoğraf");
   const original = input.original ? { bytes: input.original.bytes, mime: checkImage(input.original.bytes, input.original.contentType, "Asıl fotoğraf") } : null;
   const size = imageSize(input.bytes);
-  const db = getDb();
+  const db = input.tx ?? getDb();
   const now = new Date();
   if (input.storageKey !== undefined && (!PHOTO_KEY_RE.test(input.storageKey) || !input.storageKey.startsWith(`${input.kind}/`) || !input.storageKey.endsWith(`.${photoExt(mime)}`))) {
     throw new PhotoError("Geçersiz fotoğraf yolu.", 400);
@@ -159,7 +165,7 @@ export async function savePhoto(input: {
   const [user] = userId === null ? [{ name: input.byName ?? null }] : await db.select({ name: s.users.name }).from(s.users).where(eq(s.users.id, userId)).limit(1);
   const written: string[] = [];
   try {
-    await driver.put(key, input.bytes, mime);
+    await driver.put(key, input.bytes, mime, { overwrite: input.storageKey !== undefined });
     written.push(key);
     if (original && originalKey) {
       await driver.put(originalKey, original.bytes, original.mime);
@@ -187,6 +193,15 @@ export async function savePhoto(input: {
     if (written.length) await driver.del(written).catch(() => {});
     throw e;
   }
+}
+
+/**
+ * Satırı yazılmamış (ya da işlemi geri alınmış) fotoğrafın dosyalarını siler; olmayan yol hata değildir. Satırı olan
+ * fotoğraf deletePhoto ile silinir
+ */
+export async function discardPhotoFiles(keys: string[]): Promise<void> {
+  const driver = selectDriver();
+  if (driver && keys.length) await driver.del(keys);
 }
 
 /** Fotoğrafın satırı (dosyası değil); yoksa null */

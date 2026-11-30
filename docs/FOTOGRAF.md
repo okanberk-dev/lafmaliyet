@@ -190,7 +190,8 @@ Kayıtlı raporda bütün farklar ayrıca listelenir.
 ## 3. Depo ve erişim
 
 - **Canlıda:** özel (private) Vercel Blob deposu, bölge Frankfurt (fra1). Okumak için anahtar gerekir; Blob adresi
-  hiçbir yere çıkmaz. Anahtar `kasa-z/2026/10/<rastgele>.jpg` biçiminde, bir kez yazılır, üzerine yazılmaz.
+  hiçbir yere çıkmaz. Anahtar `kasa-z/2026/10/<rastgele>.jpg` biçiminde, bir kez yazılır, üzerine yazılmaz (tek ayrık:
+  kasadan gelen fotoğrafın `requestId`'den türeyen yolu, satırı yazılamamış yarım dosyanın üzerine yazar).
 - **Kasadan gelen gün sonu fotoğrafı** (GF1, 1 Aralık 2026; [ASILPOS.md](ASILPOS.md) › Kasanın gün sonu fotoğrafı):
   kasa bilgisayarı imzalı uçla (`POST /api/panel/pos/gun-fotografi`) yazarkasanın gün sonu fişini (`kasa-okc`) gönderir.
   Aynı depo, aynı satır, aynı bağlama ve aynı okuma; yükleyen kişi yok (`created_by` boş, `created_by_name` kasiyerin

@@ -301,8 +301,9 @@ export interface AttachResult {
  * kullanılmaz: raporun sürümü, gönderen ve sayan değişmez, kapı (staffCashGate) yoktur (rakam değişmiyor). Personel yalnız
  * kendi yüklediği fotoğrafı, günden 14 gün içinde ekler. Rapor elle girildiyse bu yol kapalıdır (formun Düzenle'si).
  * Rapor yoksa (sayım yok) fotoğraf günün kaydında bekler. İşlem geçmişine yazılır; eksikler ve karşılaştırma yenilenir.
+ * `db` bir işlem de olabilir (kasanın ucu, kilidi tutan işlem): bağlama o işlemin içinde (savepoint) yapılır.
  */
-export async function attachAsilposDayPhotoCore(db: DB, actor: CashActor | KasaPhotoActor, input: { date: string; branchId: string; photoId: number }, now = new Date()): Promise<AttachResult> {
+export async function attachAsilposDayPhotoCore(db: Reader, actor: CashActor | KasaPhotoActor, input: { date: string; branchId: string; photoId: number }, now = new Date()): Promise<AttachResult> {
   const { date, branchId, photoId } = input;
   // Kasanın imzalı ucu (GF1): personelin kuralıyla (günden 14 gün içinde), yalnız kendi yüklediği (yükleyeni boş) fotoğraf
   const kasa = "kasa" in actor ? actor : null;

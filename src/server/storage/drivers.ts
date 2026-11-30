@@ -1,7 +1,8 @@
 /**
  * Fotoğraf deposunun sürücüleri (veritabanı ve "server-only" yok; tests/foto-altyapi.test.ts sınar): canlıda özel
  * Vercel Blob, yerelde dosya sistemi (.data/photos), testte bellek. Hangisinin seçildiği src/server/storage/photos.ts'te.
- * Anahtarlar rastgele ve bir kez yazılır ("kasa-z/2026/10/<uuid>.jpg"); Blob adresi hiçbir yere çıkmaz, dosya yalnız
+ * Anahtarlar rastgele ve bir kez yazılır ("kasa-z/2026/10/<uuid>.jpg"; tek ayrık: kasanın tekrar güvenli yolu satırsız
+ * kalmış dosyanın üzerine yazar); Blob adresi hiçbir yere çıkmaz, dosya yalnız
  * /api/foto/[id]'den verilir.
  */
 
@@ -12,7 +13,11 @@ import type { PhotoKind } from "@/lib/photo-rules";
 
 export interface PhotoDriver {
   name: "blob" | "fs" | "memory";
-  put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  /**
+   * Dosyayı yazar; yol varsa hata (`overwrite` verilmezse). `overwrite`: yalnız kasanın tekrar güvenli yolu
+   * (src/server/asilpos/gun-fotografi.ts): yol requestId'den türer, satırı olmayan yarım kalmış dosyanın üzerine yazılır
+   */
+  put(key: string, bytes: Uint8Array, contentType: string, opts?: { overwrite?: boolean }): Promise<void>;
   /** Yoksa null */
   get(key: string): Promise<Uint8Array | null>;
   /** Olmayan anahtar hata değildir */
@@ -49,7 +54,7 @@ export interface BlobApi {
   put(
     pathname: string,
     body: Buffer,
-    options: { access: "private"; contentType: string; addRandomSuffix: false; allowOverwrite: false; cacheControlMaxAge: number; token?: string },
+    options: { access: "private"; contentType: string; addRandomSuffix: false; allowOverwrite: boolean; cacheControlMaxAge: number; token?: string },
   ): Promise<unknown>;
   get(pathname: string, options: { access: "private"; token?: string }): Promise<BlobGetResult>;
   del(pathnames: string[], options?: { token?: string }): Promise<void>;
@@ -63,8 +68,8 @@ export function blobDriver(api: BlobApi, token?: string): PhotoDriver {
   const auth = token ? { token } : {};
   return {
     name: "blob",
-    async put(key, bytes, contentType) {
-      await api.put(key, Buffer.from(bytes), { access: "private", contentType, addRandomSuffix: false, allowOverwrite: false, cacheControlMaxAge: 3600, ...auth });
+    async put(key, bytes, contentType, opts) {
+      await api.put(key, Buffer.from(bytes), { access: "private", contentType, addRandomSuffix: false, allowOverwrite: opts?.overwrite === true, cacheControlMaxAge: 3600, ...auth });
     },
     async get(key) {
       const res = await api.get(key, { access: "private", ...auth });
@@ -86,10 +91,10 @@ function safePath(dir: string, key: string): string {
 export function fsDriver(dir: string): PhotoDriver {
   return {
     name: "fs",
-    async put(key, bytes) {
+    async put(key, bytes, _contentType, opts) {
       const path = safePath(dir, key);
       await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, bytes, { flag: "wx" });
+      await writeFile(path, bytes, { flag: opts?.overwrite ? "w" : "wx" });
     },
     async get(key) {
       try {
@@ -110,8 +115,8 @@ export function memoryDriver(): PhotoDriver & { keys(): string[] } {
   const files = new Map<string, Uint8Array>();
   return {
     name: "memory",
-    async put(key, bytes) {
-      if (files.has(key)) throw new Error("Anahtar zaten var");
+    async put(key, bytes, _contentType, opts) {
+      if (files.has(key) && !opts?.overwrite) throw new Error("Anahtar zaten var");
       files.set(key, new Uint8Array(bytes));
     },
     async get(key) {
