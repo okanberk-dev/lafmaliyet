@@ -335,6 +335,54 @@ işin PR'larıdır. Kurallar §2: ajan PR'ı hazırlar ve CI yeşilde durur, Bİ
 Önem ölçütü (30 Kas 12:50 önem sırası incelemesi): (a) canlıda yanlış para ya da veri, (b) sahibin bugünkü açık
 isteği, (c) ana işin kritik yolu (geçiş), (d) son tarihli iş, (e) küçük yanlışlar ve eski istekler.
 
+### GÜNCEL PLAN (30 Kas 17:00; sahip: "kalanları, yarıda kalanları da planla, bu işlerle birlikte devam et")
+
+Bu plan aşağıdaki çizelgenin üstündedir. Aynı anda en çok iki yazan görev çalışır; salt okur keşifler ayrı sayılır.
+
+**Tur 1 (17:03, sıfırlamadan sonra):**
+1. Panel #241 (bu dosya) birleşir.
+2. Kasa #230 MP3-kasa: fark okunur, CI yeşilse squash.
+3. **KT1** Gün sonu üç adım (kasa; sahip onayladı): tasarım `~/Downloads/lafmaliyet-ekler/kt1-teslim-devir-tasarim.md`, EK ve EK 2 dahil. Birlikte koşan yazan görev: site #313 **SITE-OPT1** sürdürülür.
+4. Salt okur keşifler:
+   - **MP4** Marina'nın ModPOS geçmişi var mı.
+   - **EF1** e-Fatura.
+   - **KT2** Beko'ya otomatik Z gönderilebilir mi.
+
+**Tur 2:**
+1. SITE-OPT1 birleşince **P5** (panel) başlar.
+2. KT1 birleşince **K4** (kasa) başlar.
+3. MP4 varsa aktarılır (veri; Marina'nın doğru rakamları ezilmez).
+4. EF1 önerisi sahibe gider.
+
+**Tur 3:**
+- **K8** (karma öncesi şart).
+- **P6** ve **K3**.
+- **KT1-PR2**: sayımsız günün sayımını kasiyer de girer; "Kasayı devret".
+- **KT2** mümkünse: mali cihaz, sahibe sorulur.
+- **ÜE1**: 14 eşleşmeyen ürün.
+
+**Tur 4:**
+- **P4** ve **S4**.
+- **GEÇİŞ Marina**: karma bir hafta; saat sahibe önceden söylenir.
+- Ardından **GEÇİŞ Tuzla**.
+
+**Son tarihli:** **L10** 2027 bordrosu en geç 10 Aralık'ta başlar.
+
+**Sonra:**
+- S5/P10 kalanı.
+- P7→K5, P8→K6 (Cloudflare için sahibe Chrome metni), P9→K7.
+- MK3: yedek ve onayla.
+- S6, Ş-E7, Ş-E5, S7.
+- Boş hat: Y1, U2, UG1, GS1, M-A3, L3, Ş-E6.
+
+**Sahipte:**
+- GitHub depolarını gizli yapmak (ACİL).
+- Franchise başvuru e-postası sorusu.
+- Tuzla %20 KDV kısmı.
+- Uzaktan › Raporlar ve "Düzenle" kontrolü.
+- Kasa bilgisayarı modu.
+- Garson çağırma anahtarı.
+
 ### Çalışma düzeni (30 Kas 14:05)
 
 Üç hat var (depo başına bir hat; bir depoda aynı anda tek yazan görev), aynı anda en çok iki yazan görev koşar; salt
