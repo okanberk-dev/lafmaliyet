@@ -4,6 +4,7 @@ import { Camera, CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Pencil,
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { MonthPicker } from "@/components/panel/month-picker";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
@@ -31,6 +32,7 @@ import { money } from "@/lib/format";
 import { cardDiffLabel, reportFlags } from "@/lib/cash-attention";
 import type { SheetCashOutRow } from "@/lib/cash-outs";
 import { okcHasFigures } from "@/lib/okc-z";
+import { IMPORTED_LABEL, type CashMonthTotals, type ImportedDayView } from "@/lib/kasa-gunden-gune";
 import { longDateTR } from "@/lib/reminders";
 import { deleteCashReport, resendCashReportEmail } from "@/server/actions/cash-report";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
@@ -56,16 +58,8 @@ export type CashHistoryPhotos = Record<
   }
 >;
 
-export interface CashMonthTotals {
-  zTotal: number;
-  cash: number;
-  card: number;
-  /** Eksiklerin toplamı (pozitif) ve fazlaların toplamı */
-  short: number;
-  over: number;
-  reported: number;
-  days: number;
-}
+/** Ay özetinin rakamları: hesap src/lib/kasa-gunden-gune.ts monthTotals (yalnız kasa raporları) */
+export type { CashMonthTotals };
 
 const shortDay = (date: string) => longDateTR(date).replace(/ (\S+) (\S+)$/, (_, m: string, d: string) => ` ${m.slice(0, 3)} ${d}`);
 
@@ -97,7 +91,24 @@ export function CashHistory({
   okcLine = null,
   branch = null,
   readOnly = false,
+  month = null,
+  months = [],
+  imported = {},
+  importedLine = null,
 }: {
+  /**
+   * Açık ay (YYYY-MM) ve ay seçicinin ayları (en yeni önce; şubenin en eski verisinden bu aya): seçici `?ay=` ile gider.
+   * Birden azsa (ya da şubenin en eski günü okunamadıysa boş) seçici yok, önceki / sonraki ay okları prevHref / nextHref
+   */
+  month?: string | null;
+  months?: readonly string[];
+  /**
+   * ModPOS'tan içe aktarılan günler (tarihe göre; raporu ve kapanmış föyü olmayan gün): salt okunur satır, düzenleme ve
+   * "Gir" yok. Ay özetine girmez (totals yalnız raporlardan)
+   */
+  imported?: Record<string, ImportedDayView>;
+  /** Ay başlığının ayrı satırı: "ModPOS'tan içe aktarılan: N gün, X ₺ (ay rakamına ayrıca girmez; …)" */
+  importedLine?: string | null;
   /** Salt okunur (muhasebeci, docs/ROLLER.md): Sil, Düzenle ve e-postayı yeniden gönder yok */
   readOnly?: boolean;
   monthLabel: string;
@@ -197,6 +208,11 @@ export function CashHistory({
         title={branch ? `Günden güne · ${branch.name}` : "Günden güne"}
         description="Her akşam personelin girdiği kasa raporu; dokununca ayrıntısı"
         actions={
+          month && months.length > 1 ? (
+            // Panelin ortak ay seçicisi (docs/TASARIM.md: telefonda 16px yazı, dokunmatikte 44px; öbür parametreler
+            // korunur). Liste eskiden yeniye; oklar listenin başında ve sonunda durur
+            <MonthPicker months={[...months].reverse()} value={month} />
+          ) : (
           <div className="flex items-center gap-1">
             {prevHref ? (
               <ButtonLink href={prevHref} variant="ghost" size="icon-sm" aria-label="Önceki ay" scroll={false}>
@@ -210,6 +226,7 @@ export function CashHistory({
               </ButtonLink>
             ) : null}
           </div>
+          )
         }
       />
       {/* Kart geniş ekranda sayfanın üçte ikisi: dört kutu orada sığmaz, rakamlar satır kırar (2xl'de dört sütun) */}
@@ -233,6 +250,7 @@ export function CashHistory({
         />
       </div>
       {monthLine ? <p className="-mt-1 px-5 pb-4 text-[13px] leading-5 text-ink-mute">{monthLine}</p> : null}
+      {importedLine ? <p className="-mt-2 px-5 pb-4 text-[13px] leading-5 text-ink-mute">{importedLine}</p> : null}
       {okcLine?.length ? (
         <div className="-mt-2 px-5 pb-4 text-[13px] leading-5 text-ink-mute">
           {okcLine.map((t) => (
@@ -243,6 +261,25 @@ export function CashHistory({
       {days.length ? (
         <ul className="divide-y divide-line border-t border-line">
           {days.map(({ date, report }) => {
+            if (!report && !latePending[date]?.[0] && imported[date]) {
+              // ModPOS'tan içe aktarılan gün: salt okunur bilgi (düğme yok; ay özetine girmez)
+              const d = imported[date];
+              return (
+                <li key={date} className="flex flex-wrap items-start gap-x-3 gap-y-1 px-5 py-3 text-sm">
+                  <span className="w-[7.5rem] shrink-0 font-semibold text-ink tabular">{shortDay(date)}</span>
+                  <span className="min-w-[10rem] flex-1">
+                    <span className="font-medium text-ink tabular">{d.ciro}</span>
+                    <span className="text-ink-mute"> · {d.payments}</span>
+                    <span className="block text-xs text-ink-mute tabular">{d.others}</span>
+                    <span className="block text-xs text-ink-mute tabular">{d.figures}</span>
+                    {d.kdv ? <span className="block text-xs text-ink-mute tabular">{d.kdv}</span> : null}
+                  </span>
+                  <Badge tone="gray" className="shrink-0">
+                    {IMPORTED_LABEL}
+                  </Badge>
+                </li>
+              );
+            }
             if (!report) {
               const waiting = latePending[date]?.[0];
               const sheet = modposDays[date];

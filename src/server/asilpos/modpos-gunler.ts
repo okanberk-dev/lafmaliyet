@@ -1,15 +1,18 @@
 import "server-only";
 
-import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, min } from "drizzle-orm";
 
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import {
   checkModposDaysRequest,
+  kasaImportedDays,
+  kasaImportWindow,
   modposDays,
   modposFoyInput,
   modposProducts,
   modposSube,
   modposWindow,
+  type KasaImportedDay,
   type ModposDayInput,
   type ModposDaysData,
 } from "@/lib/asilpos/modpos-gunler";
@@ -43,7 +46,41 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
   const switchDay = await loadBranchSwitchDay(sube, db);
   if (switchDay === null) return { switchDay: null, days: [], urunler: null };
   const window = modposWindow(switchDay);
-  const [reports, sheets, imported, lines, coverage] = await Promise.all([
+  const [inputs, lines, coverage] = await Promise.all([
+    loadModposDayInputs(db, sube, window),
+    db
+      .select({
+        month: s.salesLines.month,
+        posName: s.salesLines.posName,
+        qty: s.salesLines.qty,
+        revenue: s.salesLines.revenue,
+        productName: s.products.name,
+        productSize: s.products.size,
+      })
+      .from(s.salesLines)
+      .leftJoin(s.products, eq(s.salesLines.productId, s.products.id))
+      .where(and(eq(s.salesLines.branchId, sube), gte(s.salesLines.month, window.from.slice(0, 7)), lte(s.salesLines.month, window.to.slice(0, 7))))
+      .orderBy(asc(s.salesLines.month), asc(s.salesLines.sortOrder), asc(s.salesLines.id)),
+    db
+      .select({ key: s.integrationState.key, value: s.integrationState.value })
+      .from(s.integrationState)
+      .where(inArray(s.integrationState.key, [SALES_COVERAGE_KEY, SALES_COVERAGE_BRANCH_KEY])),
+  ]);
+  const days = modposDays(inputs, window);
+  // Listenin son günü şubenin kendi kaydından (öteki şubenin aynı aya yüklediği liste ortak kaydı ezer); kaydı olmayan
+  // ayda (şube kaydından önce yüklenen liste) ortak kayıt
+  const stored = (key: string) => coverage.find((c) => c.key === key)?.value;
+  const listCoverage = readCoverage(stored(SALES_COVERAGE_KEY), stored(SALES_COVERAGE_BRANCH_KEY), sube);
+  return { switchDay, days, urunler: modposProducts({ lines, coverage: listCoverage, window, days }) };
+}
+
+/**
+ * Şubenin [from, to] içindeki günlerinin kaynakları, öncelik sırasıyla (ucun ve Kasa raporu › Günden güne'nin tek
+ * kaynağı): kasa raporu, (raporsuz günde) kapanmış föy, (ikisi de yoksa) içe aktarılan gün. modposDays aynı günün
+ * ilkini alır: rapor kazanır, boş rapor da. Hep verilen şubenin satırları (seçili şube okunmaz)
+ */
+async function loadModposDayInputs(db: DB, sube: string, window: { from: string; to: string }): Promise<ModposDayInput[]> {
+  const [reports, sheets, imported] = await Promise.all([
     db
       .select({
         date: s.cashReports.date,
@@ -63,36 +100,41 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
       .orderBy(asc(s.cashReports.date)),
     loadModposSheets(window.from, window.to, db, { branchId: sube }),
     loadImportedDays(db, sube, window.from, window.to),
-    db
-      .select({
-        month: s.salesLines.month,
-        posName: s.salesLines.posName,
-        qty: s.salesLines.qty,
-        revenue: s.salesLines.revenue,
-        productName: s.products.name,
-        productSize: s.products.size,
-      })
-      .from(s.salesLines)
-      .leftJoin(s.products, eq(s.salesLines.productId, s.products.id))
-      .where(and(eq(s.salesLines.branchId, sube), gte(s.salesLines.month, window.from.slice(0, 7)), lte(s.salesLines.month, window.to.slice(0, 7))))
-      .orderBy(asc(s.salesLines.month), asc(s.salesLines.sortOrder), asc(s.salesLines.id)),
-    db
-      .select({ key: s.integrationState.key, value: s.integrationState.value })
-      .from(s.integrationState)
-      .where(inArray(s.integrationState.key, [SALES_COVERAGE_KEY, SALES_COVERAGE_BRANCH_KEY])),
   ]);
   // Rapor föyden, föy içe aktarılandan önce: modposDays aynı günün ilkini alır (rapor kazanır, boş rapor da)
-  const inputs: ModposDayInput[] = [
+  return [
     ...reports.map((r): ModposDayInput => ({ kaynak: "kasa_raporu", ...r })),
     ...sheets.flatMap((sh) => (sh.branchId === sube ? (modposFoyInput(sh) ?? []) : [])),
     ...imported.map((d): ModposDayInput => ({ kaynak: "ice_aktarim", ...d })),
   ];
-  const days = modposDays(inputs, window);
-  // Listenin son günü şubenin kendi kaydından (öteki şubenin aynı aya yüklediği liste ortak kaydı ezer); kaydı olmayan
-  // ayda (şube kaydından önce yüklenen liste) ortak kayıt
-  const stored = (key: string) => coverage.find((c) => c.key === key)?.value;
-  const listCoverage = readCoverage(stored(SALES_COVERAGE_KEY), stored(SALES_COVERAGE_BRANCH_KEY), sube);
-  return { switchDay, days, urunler: modposProducts({ lines, coverage: listCoverage, window, days }) };
+}
+
+/**
+ * Kasa raporu › Günden güne'nin içe aktarılan ModPOS günleri (docs/KASA-RAPORU.md › Yönetici; docs/ASILPOS.md › ModPOS
+ * geçmişini içe aktarma): şubenin [from, to] içinde kasa raporu ve kapanmış föyü OLMAYAN, ModPOS Patron'dan içe
+ * aktarılan günleri, ucun gün biçimi ve önceliğiyle (loadModposDayInputs, modposDays; aynı gün iki kez gelmez). Yalnız
+ * ModPOS günleri: şubenin geçiş günü varsa ondan önceki günler (ucun penceresi gibi; geçiş günü ve sonrası AsilPOS'un).
+ * Salt okunur bilgidir: ayın Z toplamına, kasa farkına, rapor girilen güne ve ay rakamına (tillRows) girmez. Her gün
+ * ucun günü aynen, artı `kdvVarsayim` (saklanan KDV dökümü yok ya da ciroyu tutmuyorsa satır %10 varsayımını söyler)
+ */
+export async function loadKasaImportedDays(db: DB, sube: string, from: string, to: string): Promise<KasaImportedDay[]> {
+  const switchDay = await loadBranchSwitchDay(sube, db);
+  const window = kasaImportWindow(from, to, switchDay);
+  if (!window) return [];
+  return kasaImportedDays(await loadModposDayInputs(db, sube, window), window);
+}
+
+/**
+ * Kasa raporu › Günden güne'nin ay seçicisinin başı: şubenin en eski günü (kasa raporu, saklanan föy ya da içe aktarılan
+ * ModPOS günü); hiçbiri yoksa null. Hep verilen şubenin satırları
+ */
+export async function loadKasaFirstDay(db: DB, sube: string): Promise<string | null> {
+  const [report, sheet, imported] = await Promise.all([
+    db.select({ d: min(s.cashReports.date) }).from(s.cashReports).where(eq(s.cashReports.branchId, sube)),
+    db.select({ d: min(s.modposCashSheets.day) }).from(s.modposCashSheets).where(eq(s.modposCashSheets.branchId, sube)),
+    db.select({ d: min(s.modposImportDays.date) }).from(s.modposImportDays).where(eq(s.modposImportDays.branchId, sube)),
+  ]);
+  return [report[0]?.d, sheet[0]?.d, imported[0]?.d].reduce<string | null>((a, d) => (d && (a === null || d < a) ? d : a), null);
 }
 
 /** serveModposDays'in günlüğe `durum=500` satırını yazdığı hatalar (route'un catch'i aynı satırı yinelemesin) */

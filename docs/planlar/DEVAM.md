@@ -502,6 +502,22 @@ girdikten sonra).
   şubenin kendi kapsamının yalnız dönem ayları da girer (ürün bloğu onlardan; öteki şubenin yüklemesi işareti oynatmaz).
   Anahtar okuma düşerse de günlükte `durum=500` satırı (route'un catch'i, `modposHataGunlugu`). **Kalan:** kasa tarafı (işareti okuyup çekmek) ayrı PR'da; birleşince kart "en geç 10 dakika" der.
 
+## 30 Kasım: Kasa raporunda içe aktarılan ModPOS günleri (dal kasa-sayfasinda-modpos-gunleri; MP2)
+
+- Sorun (sahip, 30 Kas): "ladmin'de önceki aylar görünmüyor" ve "ladmin'de de detaylı içerikleri görünsün". Tuzla'nın
+  içe aktarılan 143 ModPOS gününden raporu ve kapanmış föyü olmayan 104'ü (çoğu 9 Temmuz – Ekim) Kasa raporu › Günden
+  güne'de hiç görünmüyordu (sayfa içe aktarılan günleri okumuyordu; önceki aya yalnız okla gidiliyordu).
+- Yapılan: kartın başlığında ay seçici (`kasaMonthOptions`, şubenin en eski verisi `loadKasaFirstDay`); raporsuz ve
+  kapanmış föysüz günde salt okunur içe aktarılan satırı (`loadKasaImportedDays`: ucun girdileri `loadModposDayInputs` ve
+  önceliği `modposDays`, yalnız `ice_aktarim`); ay başlığında ayrı satır. Ay özeti ve ay rakamı değişmez (`monthTotals`
+  yalnız raporlardan, `tillRows` içe aktarılanı okumaz; testle). Belge [KASA-RAPORU.md › Yönetici](../KASA-RAPORU.md#yönetici).
+  Göç yok. **Kararlar:** geçiş günü olmayan şubede (ModPOS'ta kalan) her gün ModPOS günü sayılır (uç o şubeye gün
+  vermese de Kasa'da görünür); bekleyen geç rapor olan günde o satır önce gelir; ödenmez ile ikram tek tutar
+  ("ödenmez / ikram"). İnceleme düzeltmeleri: ay seçici panelin ortak `MonthPicker`'ı (telefon kuralları); KDV dökümü
+  yoksa ya da ciroyu tutmuyorsa satır %10 varsayımını söyler (`kdvVarsayim`); en eski gün okunamazsa önceki ay oku
+  sınırsız (`kasaPrevMonth`); başlığın sayısı bekleyen geç raporlu günü saymaz (`shownImportedDays`). **Kalan:** yok
+  (MP3: Uzaktan'da ay ay ürünler ayrı iş).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

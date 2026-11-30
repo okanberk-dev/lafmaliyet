@@ -19,7 +19,6 @@ import {
   businessDate,
   carryCheck,
   carryChecks,
-  CASH_TOLERANCE,
   computeCash,
   diffKind,
   diffText,
@@ -36,6 +35,7 @@ import { sheetCashOutsByDate, staffCashOutRow } from "@/lib/cash-outs";
 import { money } from "@/lib/format";
 import { shortDayTR } from "@/lib/cash-requests";
 import type { KasaName, MonthKasa } from "@/lib/asilpos/kasa";
+import { importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
 import { genitive } from "@/lib/recipe-change";
 import { cumulativeRejectedText, okcCumulativeToStore, okcHasFigures, okcMonth, type OkcPrev } from "@/lib/okc-z";
 import { photoDiffs, savedFields, suspiciousDiffs, type CashReading } from "@/lib/photo-read/kasa";
@@ -99,6 +99,7 @@ import {
 } from "@/server/data/cash-reports";
 import { loadKasaAsilpos, loadKasaAsilposDays, loadAsilposBankPos, loadAsilposDayDetail } from "@/server/data/asilpos-day";
 import { staffBlindOn } from "@/server/asilpos/branch";
+import { loadKasaFirstDay, loadKasaImportedDays } from "@/server/asilpos/modpos-gunler";
 import { loadPosTillIds } from "@/server/pos/tills";
 import { asilposAutoReport, asilposPhotoBadges, asilposPhotoState, type AsilposPhotoState } from "@/server/asilpos/foto";
 import { loadKasaModpos, loadKasaModposDays, NO_MODPOS } from "@/server/data/modpos-day";
@@ -111,7 +112,7 @@ import { photoStorage } from "@/server/storage/photos";
 
 import { CashForm } from "./cash-form";
 import { ClosedDayBar } from "./closed-day";
-import { CashHistory, type CashHistoryPhotos, type CashMonthTotals } from "./cash-history";
+import { CashHistory, type CashHistoryPhotos } from "./cash-history";
 import { CashOutsCard } from "./cash-outs";
 import { MyCashRequests } from "./cash-requests";
 import { LateDaysCard, LateReport } from "./late-report";
@@ -215,31 +216,6 @@ async function staffAsilposDescription(searchParams: PageProps<"/panel/kasa">["s
 const NO_ASILPOS = { asilpos: false, day: null } as const;
 /** Takvimde olan gün (KP-09: ?gun=2026-02-30 formu açmaz, ?gun=2026-00-10 sayfayı çökertmez; bugüne düşer) */
 const isDay = (v: string | undefined): v is string => v !== undefined && isCalendarDate(v);
-
-/** Ayın günleri (en yeni önce): bugünün raporu yoksa bugün listede yok (akşam girilecek) */
-function monthDays(month: string, today: string, reports: CashReportDTO[]): { date: string; report: CashReportDTO | null }[] {
-  const byDate = new Map(reports.map((r) => [r.date, r]));
-  const start = `${month}-01`;
-  const last = addDays(`${shiftMonth(month, 1)}-01`, -1);
-  const end = last < today ? last : byDate.has(today) ? today : addDays(today, -1);
-  const days: { date: string; report: CashReportDTO | null }[] = [];
-  for (let d = end; d >= start; d = addDays(d, -1)) days.push({ date: d, report: byDate.get(d) ?? null });
-  return days;
-}
-
-function totalsOf(days: { report: CashReportDTO | null }[]): CashMonthTotals {
-  const reports = days.flatMap((d) => (d.report ? [d.report] : []));
-  const sum = (f: (r: CashReportDTO) => number) => Math.round(reports.reduce((a, r) => a + f(r), 0) * 100) / 100;
-  return {
-    zTotal: sum((r) => r.zTotal),
-    cash: sum((r) => r.cash),
-    card: sum((r) => r.card),
-    short: sum((r) => (r.cashDiff <= -CASH_TOLERANCE ? -r.cashDiff : 0)),
-    over: sum((r) => (r.cashDiff >= CASH_TOLERANCE ? r.cashDiff : 0)),
-    reported: reports.length,
-    days: days.length,
-  };
-}
 
 /** Sayfanın gösterdiği kasa (docs/SUBE.md › Kasa raporu) */
 interface KasaView {
@@ -797,11 +773,18 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // raporsuz günün kapanmış ModPOS föyü de (docs/MODPOS-API.md › Ay rakamına yedek; kapalıyken föy okunmaz): Gelir-gider'deki
   // ay rakamıyla aynı. Ay ortasında başlayan ilk ay ilk satırla (rapor ya da föy), eksik gün ilk kasa raporundan.
   // Sonradan açılan şubenin açılış ayı yarım sayılmaz (tillOpenedOn; Gelir-gider'deki şube görünümüyle aynı)
-  const [monthModpos, firstModpos, tillScope, branchList] = await Promise.all([
+  const [monthModpos, firstModpos, tillScope, branchList, monthImported, firstDay] = await Promise.all([
     modposTillRows(getDb(), `${month}-01`, monthEnd),
     firstModposTillDay(getDb()),
     currentBranchScope(),
     listBranches(),
+    // ModPOS'tan içe aktarılan günler (Ayarlar › ModPOS geçmişi), kasanın şubesinin: raporu ve kapanmış föyü olmayan gün,
+    // ucun önceliğiyle (kasa raporu > kapanmış föy > içe aktarılan). Salt okunur bilgi satırı; ay özetine (totals), ay
+    // rakamına (monthLine) ve tillRows'a girmez. Okunamazsa satır yok, sayfa bozulmaz. Gün açıkken liste çizilmez: okunmaz
+    showForm ? Promise.resolve([]) : loadKasaImportedDays(getDb(), view.till, `${month}-01`, monthEnd).catch(() => []),
+    // Ay seçicinin başı: şubenin en eski verisi (kasa raporu, föy, içe aktarılan gün). Okunamazsa undefined (veri yok
+    // demek değil): seçici gizlenir, önceki ay oku eskisi gibi sınırsız kalır (kasaPrevMonth)
+    showForm ? Promise.resolve(null) : loadKasaFirstDay(getDb(), view.till).catch(() => undefined),
   ]);
   const firstRow = firstModpos !== null && (firstEver === null || firstModpos < firstEver) ? firstModpos : firstEver;
   const opened = tillOpenedOn(branchList.find((b) => b.id === tillScope));
@@ -854,6 +837,12 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     const m = modposOf(d.date, d.report?.branchId);
     if (m.z) modposDays[d.date] = modposDayView(d.report, m.z);
   }
+  // Listenin içe aktarılan günleri (raporu ve onay bekleyen geç raporu olmayan günde; aynı gün iki kez çizilmez) ve ay
+  // başlığının ayrı satırı (aynı günler: sayı listedeki etiketli satırlarla tutar)
+  const importedDays = shownImportedDays(days, latePending, monthImported);
+  const firstDayUnknown = firstDay === undefined;
+  const months = firstDayUnknown ? [] : kasaMonthOptions(firstDay, month, today);
+  const prevMonth = kasaPrevMonth(months, month, firstDayUnknown);
   return (
     <div className="space-y-4">
       {showForm ? (
@@ -883,10 +872,14 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         <div className="min-w-0">
           <CashHistory
             monthLabel={monthTitleTR(month)}
-            prevHref={`/panel/kasa?ay=${shiftMonth(month, -1)}`}
+            prevHref={prevMonth ? `/panel/kasa?ay=${prevMonth}` : null}
             nextHref={month < today.slice(0, 7) ? `/panel/kasa?ay=${shiftMonth(month, 1)}` : null}
             days={days}
-            totals={totalsOf(days)}
+            totals={monthTotals(days)}
+            month={month}
+            months={months}
+            imported={Object.fromEntries(importedDays.map((d) => [d.date, importedDayView(d)]))}
+            importedLine={importedMonthLine(importedDays)}
             whatsappPhone={settings.whatsapp}
             photos={historyPhotos}
             // Pencereye yalnız satırın adı, tutarı ve fişi (beyaz liste): müdüre maaş, kira gibi kategorideki satırın yalnız tutarı
