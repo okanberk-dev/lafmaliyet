@@ -27,7 +27,8 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadProductPriceHistory } from "@/server/data/prices";
 import { productHistoryCounts } from "@/server/data/product-history";
 import { loadRecipeVersions } from "@/server/data/recipe-versions";
-import { loadItemBranchesForProduct } from "@/server/menu/sale-items";
+import { getDb } from "@/server/db";
+import { karmaSiteBlock, loadItemBranchesForProduct } from "@/server/menu/sale-items";
 import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
@@ -158,8 +159,13 @@ async function RecipeContent({
           branches: await listBranches(),
         })
       : null;
+  // Karma şubesinin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4): seçenek kapalı, nedeni yazılı;
+  // eylem siteye istek göndermeden aynı denetimi yapar. Okunamazsa seçenek açık kalır, eylem yine reddeder
+  const karma = openOption && openOption.kind === "available" ? await karmaSiteBlock(getDb(), { productIds: openRows.map((r) => r.productId) }).catch(() => []) : [];
   const openOnSite =
-    openOption && openOption.kind !== "hidden" ? { option: openOption, rows: openRows, items: siteItems.map((i) => ({ id: i.id, name: i.name })) } : null;
+    openOption && openOption.kind !== "hidden"
+      ? { option: openOption, rows: openRows, items: siteItems.map((i) => ({ id: i.id, name: i.name })), karma: karma.length ? karma.join(" ve ") : null }
+      : null;
   const usedIds = new Set(pc.lines.map((l) => l.item.ingredientId));
   const ingredients = model.ds.ingredients
     .filter((i) => i.active || usedIds.has(i.id))

@@ -163,19 +163,22 @@ export async function createProduct(input: z.input<typeof productSchema> & { cop
       await lockNewProducts(tx);
       const pending = pendingProposalIssue(data.name, [data.size], await pendingNewProposalRows(tx, scope, "adsiz"), "önce Onaylar'da onaylayın ya da reddedin");
       if (pending) throw new UserError(pending);
-      return insertProduct(tx, data, { copyFromId, changedBy: me.name, changedById: me.id, branches: chosen.branches });
+      // Alanı göndermeyen istemcide (Ürünü kopyala, eski sürüm) var olan kaleme giren boy kalemin üyeliğini devralır
+      const legacy = input.branches === undefined || input.branches === null;
+      return insertProduct(tx, data, { copyFromId, changedBy: me.name, changedById: me.id, branches: chosen.branches, inheritIfJoined: legacy });
     });
-    const names = chosen.branches.map((id) => selling.find((b) => b.id === id)?.name ?? id);
+    const applied = result.branches;
+    const names = applied.map((id) => selling.find((b) => b.id === id)?.name ?? id);
     await logActivity(
       me,
       "Yeni ürün",
       `${data.name} ${data.size}${copyFromId ? ` (${result.lines} malzemelik reçete kopyalandı)` : ""}${names.length ? ` · satıldığı şube: ${names.join(", ")}` : ""}`,
       // Tek şubeyse kaydın şubesi o; birden çoksa işletme geneli (şubeler ayrıntıda)
-      chosen.branches.length === 1 ? { branchId: chosen.branches[0] } : chosen.branches.length > 1 ? { branchId: null } : {},
+      applied.length === 1 ? { branchId: applied[0] } : applied.length > 1 ? { branchId: null } : {},
     );
     refresh();
     /** Kopyalamada neyin geldiği, kopyasızda kategoriden gelen zayi oranı: bildirimde söylenir (sessizce taşınmasın) */
-    return { ...result, branches: chosen.branches };
+    return result;
   });
 }
 

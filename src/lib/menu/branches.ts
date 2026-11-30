@@ -14,7 +14,8 @@ import { fromMinor, toMinor } from "@/lib/site-menu/slot";
  *   (§8.1) panelde değiştirilmez. Bağsız kalemin şubesi ve şube fiyatı yalnız panelde yazılır.
  * - **Şubesiz** kalem: hiçbir şubenin menüsünde değil (geçişten önce açılmış bağsız ürünler; tasarım §2.3 madde 4).
  *   Ürünler listesinde şube seçiliyken de "Şubesiz" etiketiyle görünür: geçişte listede görünen hiçbir ürün kaybolmasın
- *   (P3 kararı; yönetici şubesini seçince yalnız o şubenin listesinde kalır).
+ *   (P3 kararı; yönetici şubesini seçince yalnız o şubenin listesinde kalır). Liste yalnız satılabilen (açık, fiziksel)
+ *   şube seçiliyken süzülür; online kanalda bugünkü gibi hepsi, sitesiz şubede siteye bağlı ürünler de (`inBranchList`).
  */
 
 /** Kalemin şubedeki satırı (ekranların okuduğu kısmı) */
@@ -61,12 +62,31 @@ export function isUnassigned(m: Pick<ItemMembership, "branches">): boolean {
 }
 
 /**
- * Ürünler listesinde görünür mü: "Tümü"de her ürün; şube seçiliyken o şubenin menüsündeki ürünler ve Şubesiz ürünler
- * (etiketiyle). Öbür şubenin menüsündeki ürün görünmez
+ * Ürünler listesinin kapsamı: yalnız satılabilen (açık, fiziksel) bir şube seçiliyken liste süzülür. "Tümü", online kanal
+ * (laffogato.net: kasası ve menüsü yok, satışı siteye bağlı ürünlerin kendisi) ve bilinmeyen kimlik listeyi süzmez
+ * (bugünkü gibi hepsi, sütunda şubeler). `site`: şubenin `site` özelliği açık mı
  */
-export function inBranchList(m: Pick<ItemMembership, "branches">, scope: BranchScope): boolean {
-  if (scope === ALL_BRANCHES) return true;
-  return isUnassigned(m) || menuBranchIds(m).includes(scope);
+export type ProductListScope = { kind: "all" } | { kind: "branch"; id: string; site: boolean };
+
+export function productListScope(
+  scope: BranchScope,
+  branches: readonly { id: string; kind: string; active: boolean; site: boolean }[],
+): ProductListScope {
+  if (scope === ALL_BRANCHES) return { kind: "all" };
+  const b = branches.find((x) => x.id === scope && x.kind === "fiziksel" && x.active);
+  return b ? { kind: "branch", id: b.id, site: b.site } : { kind: "all" };
+}
+
+/**
+ * Ürünler listesinde görünür mü: süzülmeyen kapsamda her ürün; şube seçiliyken o şubenin menüsündeki ürünler ve Şubesiz
+ * ürünler (etiketiyle). Öbür şubenin menüsündeki ürün görünmez. `site` özelliği olmayan şubede siteye bağlı ürünler de
+ * görünür: bağlı kalemin şubeleri sitenin durumunu izler ve sitede kalıcı şube bilgisi yok (tasarım §8.1); geri doldurma
+ * onları yalnız site şubelerine üye yaptı (göç 0106 madde 3), geçişte listede görünen hiçbir ürün kaybolmasın
+ */
+export function inBranchList(m: Pick<ItemMembership, "branches"> & { bound?: boolean }, scope: ProductListScope): boolean {
+  if (scope.kind === "all") return true;
+  if (isUnassigned(m) || menuBranchIds(m).includes(scope.id)) return true;
+  return !scope.site && m.bound === true;
 }
 
 /** "Şubesiz" süzgeci yalnız yöneticiye (Ürünler zaten yalnız yöneticinin; başka ekran listeyi açarsa aynı kural) */
@@ -81,7 +101,9 @@ export function defaultNewProductBranches(scope: BranchScope, branches: readonly
 
 /**
  * Yeni ürünün şubeleri (sunucu): verilen liste tekilleşir, satılabilen şubelerde olmalı ve en az biri seçilmeli.
- * Eski istemci (alan yok) şube seçimiyle açar: seçili şube satılabilen bir şubeyse o, "Tümü"de şubesiz (bugünkü davranış)
+ * Eski istemci (alan yok; ürün kartının "Ürünü kopyala"sı da) şube seçimiyle açar: seçili şube satılabilen bir şubeyse
+ * o, "Tümü"de şubesiz (bugünkü davranış). Alan yokken yeni satır var olan bir kaleme (aynı adın öbür boyu) girerse
+ * kalemin üyeliği devralınır, hiçbir şube eklenmez (src/server/data/product-create.ts › insertProduct `inheritIfJoined`)
  */
 export function resolveNewProductBranches(
   given: readonly string[] | null | undefined,

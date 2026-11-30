@@ -481,7 +481,11 @@ girdikten sonra).
   "Müşteri menüsünde de göster" açıkken ürünün şubeleri sitenin kuralıyla (öbür seçilen şubeler eklenmez); `karma`
   şubesinin menüsündeki bağsız ürün siteye bağlanmaz (§4.2 madde 4). Yeni ürün yolları (Yeni ürün, öneri onayı, sitede de
   aç) önce menü kilidini, sonra öneri kilidini alır (P2'den devreden not kapandı; eşzamanlı test
-  `tests/hangi-subede-db.test.ts`). **Kalan:** bağlı kalemin şubeleri ve Marina'nın müşteri menüsü (P5, S3'ten sonra);
+  `tests/hangi-subede-db.test.ts`). **İnceleme düzeltmeleri:** Ürünler listesi yalnız açık fiziksel şubede süzer (online
+  kanalda hepsi; sitesiz şubede siteye bağlılar da); karma denetimi siteye istek gitmeden ("Sitede aç ve bağla", "Müşteri
+  menüsünde de göster"; kartta seçenek kapalı, nedeni yazılı); site bağı kalkınca kalem Şubesiz (karma kasasında ikiz
+  açılmasın); bağlanınca panelin anı gelmemiş şube fiyatı silinir, yürürlükteki bağlı kalemde okunmaz; "Ürünü kopyala"
+  var olan kalemin şubelerini devralır. **Kalan:** bağlı kalemin şubeleri ve Marina'nın müşteri menüsü (P5, S3'ten sonra);
   sitenin şube fiyatı aynasının her çekmede yazılması (P1'den devreden, `panel` kipinden önce); bağsız ürünün maliyet
   satırı (kasanın yeni sözleşmesiyle); öneri onayında şube seçimi (onaylanan ürün şubesiz açılır, kartından seçilir).
 

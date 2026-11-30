@@ -93,7 +93,9 @@ testler `tests/site-urun-acma.test.ts` ve `tests/site-urun-acma-db.test.ts` (sah
 
 > **30 Kasım 2026 (Ş-E4):** anahtarın adı **"Müşteri menüsünde de göster"** oldu ve Yeni ürün'deki "Hangi şubede
 > satılacak" seçimine bağlandı: sitenin ana şubesi seçiliyken açılır (şube seçiciden bağımsız), yalnız öbür site şubesi
-> seçiliyse kapalı ve nedeni yazılı. Davranış aşağıdaki gibi ([SUBE.md](SUBE.md) › Hangi şubede satılacak).
+> seçiliyse kapalı ve nedeni yazılı. Davranış aşağıdaki gibi ([SUBE.md](SUBE.md) › Hangi şubede satılacak). Kipi
+> `karma` olan şubenin menüsündeki bağsız ürün (ya da aynı adlı bağsız kalemi orada olan yeni ürün) sitede açılmaz:
+> "Sitede aç ve bağla" ve bu anahtar siteye istek göndermeden reddeder, kartta seçenek kapalı ve nedeni yazılı.
 
 Sahibin sözü (29 Kasım 2026): _"ladmin'den ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı
 olmadan."_ Kasa menüyü siteden aldığı için yalnız panelde açılan ürün kasaya gitmez. **Ürünler › Yeni ürün**'deki

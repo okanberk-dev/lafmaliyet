@@ -977,21 +977,34 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   zorunlu ("Hangi şubede satılacağını seçin"). Ürün seçilen şubelerin menüsüne girer (`sale_item_branches`, `on_menu`);
   o şubelerin kasaya giden menü işareti aynı işlemde oynar. İşlem geçmişi "Yeni ürün · … · satıldığı şube: Marina"
   (tek şubede kaydın şubesi o, birden çokta işletme geneli). Alanı göndermeyen eski sekme seçili şubeyle açar ("Tümü"de
-  şubesiz, bugünkü gibi).
+  şubesiz, bugünkü gibi). Ürün kartının **"Ürünü kopyala"**sı şube göstermez: kopya var olan kaleme (aynı adın öbür boyu)
+  girerse kalemin şubelerini devralır, hiçbir şube eklenmez; yeni adda seçili şube (bugünkü kural).
 - **"Müşteri menüsünde de göster"** (eski adı "Sitede de satılsın"; [SITE-MENU.md](SITE-MENU.md)): yalnız `site`
   özelliği açık bir şube seçiliyken görünür, sitenin ana şubesi (Tuzla) seçiliyken açılır. Davranış bugünkü gibi: siteye,
   uygulamaya ve Tuzla kasasına gider; siteye bağlı ürünün şubeleri sitenin kuralıyla yazılır (öbür seçilen şubeler
   eklenmez, pencere söyler). Yalnız Marina seçiliyse kapalı, nedeni yazılı (sitede şube kalıcı bilgisi gelene dek, §8.1).
+  Kipi `karma` olan şubenin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4: kasada ikizi açılırdı): ürün
+  kartının "Sitede aç ve bağla"sı kapalı ve nedeni yazılı; aynı adlı bağsız kalemi karma şubesinde olan yeni ürün de
+  sitede açılmaz. İkisi de siteye istek gitmeden reddeder (önce açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz
+  bırakır, site eşitlemesi onu karma kasasına da getirirdi).
 - **Ürün kartı › Satıldığı şubeler:** şube şube menüde mi, müşteri menüsünde mi, şubedeki fiyat. **Bağsız** üründe
   şubenin menüsüne alma ya da çıkarma (satır silinmez, `on_menu = false`: kasa "kaldırıldı"yı okur) ve **şube fiyatı**
   buradan, yalnız panelde (`sale_item_branch_prices`, `source = 'panel'`; Tuzla dahil her şube). **Bağlı** üründe salt
   okunur, nedeni yazılı: şubeleri sitenin durumunu izler (§8.1); şube fiyatı Fiyatlar › Şube fiyatı'ndan önce siteye.
+  **Site bağı kalkınca** (bağlantı kaldırıldı ya da kalem sitede silindi) ürün **Şubesiz** olur: şube satırları kapanır
+  (`on_menu` ve `customer_menu` false; satır silinmez), geri doldurmanın bağsız ürün kuralındaki gibi. Kendiliğinden
+  kasaya gitmez (karma kasası onu yeni panel ürünü olarak açar, siteden gelenin ikizi ya da silinen ürünün geri gelmesi
+  olurdu); yönetici şubesini kartından seçer. **Bağsız ürün siteye bağlanınca** panelin anı gelmemiş şube fiyatı
+  satırları silinir; yürürlüktekiler geçmiş olarak kalır, bağlı ürünün menü ucundaki fiyatına karışmaz.
 - **Ürünler listesi şube kapsamlı:** şube seçiliyken yalnız o şubenin menüsündeki ürünler ve **Şubesiz** ürünler
   (hiçbir şubenin menüsünde olmayan; satırda "Şubesiz" etiketi); "Tümü"de hepsi, satırın ikinci satırında şubeler.
   **"Şubesiz" süzgeci** (`?subesiz=1`) yalnız yöneticiye. *Karar:* tasarım §2.5 Şubesiz ürünü yalnız "Tümü"de ve
   süzgeçte gösterir; geri doldurma (0106) geçişten önceki bağsız ürünleri hiçbir şubeye üye yapmadığı için bu, şube
   seçiliyken bugün görünen ürünleri listeden düşürürdü. Şubesiz ürün şube seçiliyken de etiketiyle görünür; şubesi
-  seçilince yalnız o şubede kalır. Canlı veri değişmez.
+  seçilince yalnız o şubede kalır. Liste yalnız açık bir fiziksel şube seçiliyken süzülür: **online kanal**
+  (laffogato.net; kasası ve menüsü yok) seçiliyken bugünkü gibi hepsi ve sütunda şubeler; `site` özelliği olmayan
+  şubede siteye bağlı ürünler de görünür (şubeleri sitenin durumunu izler, sitede şube bilgisi yok; 0106 onları yalnız
+  site şubelerine üye yaptı). Canlı veri değişmez.
 - **Fiyatlar › Şube fiyatı:** sitenin kalemlerinin altında **"<şube>: yalnız panelde olan ürünler"** kartı: şubenin
   menüsündeki bağsız ürünler, taban (panelin fiyatı), şubedeki fiyat, planlananlar (İptal), Değiştir. Site bağlantısından
   bağımsız. Fiyatlar › Geçmiş'in şube fiyatı kartı panelin satırlarını da gösterir.

@@ -7,7 +7,11 @@
 //   şube fiyatı satırı panelin (`source = 'panel'`), satış fiyatı geçmişi (taban) değişmez; 0 fiyat reddedilir; iptal;
 // - bağlı kalemde şube üyeliği ve panelin şube fiyatı reddedilir;
 // - kip site ↔ karma yalnız yönetici; panel ve sitesiz şubede karma reddedilir; İşlem geçmişi ve işaret;
-// - liste kapsamı: geçişteki ürünlerin hiçbiri listeden kaybolmaz (Şubesiz her şubede);
+// - liste kapsamı: geçişteki ürünlerin hiçbiri listeden kaybolmaz (Şubesiz her şubede; online kanal ve sitesiz şube
+//   siteye bağlıları da gösterir);
+// - site bağı kalkınca kalem Şubesiz olur (karma kasasına yeni panel ürünü olarak gitmez); bağlanınca panelin anı
+//   gelmemiş şube fiyatı silinir, yürürlüktekiler bağlı kalemin fiyatına karışmaz;
+// - alanı göndermeyen istemcide (Ürünü kopyala) var olan kaleme giren boy kalemin üyeliğini devralır;
 // - kilit sırası: yeni ürün menü kilidini bekler; yeni ürün, reçete kaydı ve fiyat yazımı eşzamanlı: kilitlenme yok.
 //
 // SUBE_SECIMI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_sube_secimi_<pid>)
@@ -26,7 +30,7 @@ import postgres from "postgres";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
-import { BOUND_BRANCHES_TEXT, inBranchList, NEW_PRODUCT_BRANCHES_REQUIRED } from "../src/lib/menu/branches";
+import { BOUND_BRANCHES_TEXT, inBranchList, NEW_PRODUCT_BRANCHES_REQUIRED, productListScope } from "../src/lib/menu/branches";
 import { MENU_KAYNAGI_PANEL_KAPALI, MENU_KAYNAGI_SITESIZ, type PosMenuItem } from "../src/lib/menu/pos-menu";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -336,13 +340,91 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
     const marinaOnly = (await productId("Fıstıklı Kurabiye", "Tek"))!;
     const memberships = await sale.loadProductMemberships();
     const all = (await db.select({ id: s.products.id }).from(s.products)).map((r) => r.id).sort((a, b) => a - b);
-    const visible = (scope: string) => all.filter((id) => inBranchList(memberships.get(id) ?? { branches: [] }, scope));
+    // Sayfanın kapsamı: şube kütüğünden (online kanal ve sitesiz Kadıköy dahil)
+    const { listBranches } = await import("../src/server/branches");
+    const { hasFeature } = await import("../src/lib/branch-features");
+    const known = (await listBranches()).map((b) => ({ id: b.id, kind: b.kind, active: b.active, site: hasFeature(b, "site") }));
+    assert.ok(known.some((b) => b.id === "online" && b.kind === "online"), "online kanal kütükte");
+    const visible = (scope: string) => all.filter((id) => inBranchList(memberships.get(id) ?? { branches: [] }, productListScope(scope, known)));
     assert.deepEqual(visible("hepsi"), all);
-    for (const scope of ["tuzla", "marina", "kadikoy"]) for (const id of existing.filter((x) => x !== m && x !== l)) assert.ok(visible(scope).includes(id), `${scope}: geçişteki bağsız ürün görünür`);
-    for (const scope of ["tuzla", "marina"]) for (const id of existing) assert.ok(visible(scope).includes(id), `${scope}: geçişteki ürün kaybolmaz (${id})`);
+    // Geçişteki hiçbir ürün hiçbir kapsamda kaybolmaz (bağlı ve bağsız; online kanal ve sitesiz şube dahil)
+    for (const scope of ["tuzla", "marina", "kadikoy", "online"]) for (const id of existing) assert.ok(visible(scope).includes(id), `${scope}: geçişteki ürün kaybolmaz (${id})`);
+    assert.deepEqual(visible("online"), all, "online kanal süzmez (kasası ve menüsü yok)");
     assert.ok(visible("marina").includes(marinaOnly));
     assert.ok(!visible("tuzla").includes(marinaOnly), "Marina'nın ürünü Tuzla'da görünmez");
+    assert.ok(!visible("kadikoy").includes(marinaOnly), "Marina'nın ürünü sitesiz şubede de görünmez");
     assert.deepEqual(memberships.get(cay)?.branches, [], "Şubesiz");
+  });
+
+  test("site bağı kalkınca kalem Şubesiz olur: karma şubesinin menü ucunda yeni onMenu:true bağsız kalem çıkmaz; işaret ve rev", async () => {
+    const { m, l, item } = await latte();
+    await setKip("marina", "karma");
+    const m0 = await askMenu(KEY_M);
+    assert.deepEqual(m0.body!.items!.map((i) => [i.id, i.onMenu, i.siteMenuId]), [[String(item), true, "mnu-0001"]]);
+    const c = await counters();
+    // Kalem sitede silindi (sitenin çekmesi iki satırı birlikte çözer) ya da bağlantı kaldırıldı: kalem kimliği kalır
+    await db.transaction(async (tx) => {
+      await (await import("../src/server/site-menu/sync")).lockMenu(tx);
+      await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null }).where(inArray(s.products.id, [m, l]));
+      await sale.syncSaleItems(tx, [m, l]);
+    });
+    assert.equal(await itemOf(m), item, "kalem kimliği korunur");
+    assert.deepEqual(await memberRows(item), [
+      { branchId: "marina", onMenu: false, customerMenu: false, rev: 0 },
+      { branchId: "tuzla", onMenu: false, customerMenu: false, rev: 0 },
+    ]);
+    assert.deepEqual(await counters(), { ...c, tuzla: c.tuzla + 1, marina: c.marina + 1 }, "kalemin şubelerinin işareti");
+    const m1 = await askMenu(KEY_M, m0.etag!);
+    assert.equal(m1.status, 200);
+    // Aynı kalem kaldırıldı olarak gelir (kasa siteden geleni kaldırır, panelden yenisini açmaz); başka kalem yok
+    assert.deepEqual(m1.body!.items!.map((i) => [i.id, i.onMenu, i.siteMenuId]), [[String(item), false, null]]);
+    assert.ok(m1.body!.items![0].rev > m0.body!.items![0].rev, "rev artar");
+    // Ürünler listesinde Şubesiz (kaybolmaz); ürün kartından şubesi seçilince yeniden gider
+    assert.deepEqual((await sale.loadProductMemberships()).get(m)?.branches.filter((b) => b.onMenu), []);
+    assert.equal((await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: true })).ok, true);
+    assert.deepEqual((await askMenu(KEY_M)).body!.items!.map((i) => [i.id, i.onMenu]), [[String(item), true]]);
+    assert.deepEqual(warns, []);
+  });
+
+  test("bağsız kalem siteye bağlanınca: panelin anı gelmemiş şube fiyatı silinir; yürürlükteki satır bağlı kalemin fiyatına karışmaz", async () => {
+    await newProduct({ name: "Kurabiye", size: "Tek", price: 90, branches: ["marina"] });
+    const id = (await productId("Kurabiye", "Tek"))!;
+    const item = await itemOf(id);
+    assert.equal((await branchActions.setPanelBranchPrice({ saleItemId: item, branchId: "marina", effectiveFrom: inMinute(-60_000), M: 95 })).ok, true);
+    const ahead = new Date(Date.now() + 86_400_000);
+    ahead.setUTCSeconds(0, 0);
+    assert.equal((await branchActions.setPanelBranchPrice({ saleItemId: item, branchId: "marina", effectiveFrom: ahead.toISOString(), M: 99 })).ok, true);
+    const before = (await sale.loadBranchMenu("marina")).items[0];
+    assert.equal(before.priceMinor, 9500, "bağsızken panelin satırı");
+    // Kip site: karma engeli yok, bağlanır (tek satır: kalem bağı alır)
+    await db.transaction(async (tx) => {
+      await (await import("../src/server/site-menu/sync")).lockMenu(tx);
+      await tx.update(s.products).set({ siteMenuId: "mnu-0300", siteMenuSlot: "M" }).where(eq(s.products.id, id));
+      await sale.syncSaleItems(tx, [id]);
+    });
+    assert.equal(await itemOf(id), item);
+    const rows = await db.select({ effectiveFrom: s.saleItemBranchPrices.effectiveFrom, source: s.saleItemBranchPrices.source }).from(s.saleItemBranchPrices).where(eq(s.saleItemBranchPrices.saleItemId, item));
+    assert.deepEqual(rows.map((r) => [r.source, r.effectiveFrom.getTime() > Date.now()]), [["panel", false]], "anı gelmemiş satır silindi, yürürlükteki geçmiş olarak kaldı");
+    const after = (await sale.loadBranchMenu("marina")).items.find((i) => i.id === item)!;
+    assert.deepEqual([after.priceMinor, after.priceFrom], [9000, null], "bağlı kalemde panelin satırı okunmaz (sitenin şube fiyatı ya da taban)");
+    assert.equal((await menu.readMenuDurumu(db, "marina")).nextPriceAt, null, "sıradaki an kalmadı");
+  });
+
+  test("alanı göndermeyen istemci (Ürünü kopyala): var olan kaleme giren boy kalemin üyeliğini devralır, şube eklemez", async () => {
+    await newProduct({ name: "Latte", size: "M", price: 200, branches: ["tuzla"] });
+    const m = (await productId("Latte", "M"))!;
+    const item = await itemOf(m);
+    const c = await counters();
+    // Kopyalama penceresi şube göndermez; seçici Marina'dayken L boyu açılır
+    const copy = await withBranchScope("marina", () => products.createProduct({ name: "Latte", size: "L", categoryId, price: 220, copyFromId: m }));
+    assert.equal(copy.ok, true, JSON.stringify(copy));
+    assert.equal(await itemOf((await productId("Latte", "L"))!), item, "L aynı kalemde");
+    assert.deepEqual((await memberRows(item)).map((r) => [r.branchId, r.onMenu]), [["tuzla", true]], "Marina eklenmedi");
+    assert.equal(await counter("marina"), c.marina, "Marina'nın işareti oynamaz");
+    assert.equal((await logs("Yeni ürün")).find((x) => x.detail?.startsWith("Latte L"))?.detail?.includes("satıldığı şube"), false);
+    // Yeni adda bugünkü kural: seçili şube
+    await withBranchScope("marina", () => products.createProduct({ name: "Kopya Mocha", size: "M", categoryId, price: 150, copyFromId: m }));
+    assert.deepEqual((await memberRows(await itemOf((await productId("Kopya Mocha", "M"))!))).map((r) => r.branchId), ["marina"]);
   });
 
   test("kilit sırası: yeni ürün menü kilidini bekler; yeni ürün, reçete kaydı ve fiyat yazımı eşzamanlı: kilitlenme yok", async () => {

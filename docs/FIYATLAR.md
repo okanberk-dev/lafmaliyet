@@ -320,7 +320,8 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   olmayan ürünler. Taban panelin fiyatıdır; şube fiyatı panelde yazılır (`sale_item_branch_prices`, `source = 'panel'`),
   siteye gitmez, site bağlantısından bağımsızdır; kural aynı (satır, Geçerlilik, tabana dön, İptal). Yalnız o şubenin
   kasaya giden menü işareti oynar. Ürün kartının "Satıldığı şubeler" kartı aynı pencereyi açar ve Tuzla'nın satırını da
-  yazar (bağsız üründe taban sitenin fiyatı değildir). [SUBE.md](SUBE.md) › Hangi şubede satılacak.
+  yazar (bağsız üründe taban sitenin fiyatı değildir). Ürün sonradan siteye bağlanırsa anı gelmemiş satırları silinir,
+  yürürlüktekiler geçmişte kalır ve bağlı ürünün fiyatına karışmaz. [SUBE.md](SUBE.md) › Hangi şubede satılacak.
 - **Eski fiyattan satılanlar** (`?sekme=eski`): şubenin fiyat değişiklikleri, boy boy (yalnız değişen boy), durumuyla;
   altında son 90 günde o gün geçerli fiyattan farklı liste fiyatıyla satılanlar (gün, kalem, satılan, olması gereken,
   adet, fark).

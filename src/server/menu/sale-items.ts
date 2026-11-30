@@ -121,7 +121,7 @@ export async function touchCategoryMenus(tx: Tx, categoryIds: readonly number[],
 
 /**
  * Kalemlerin kasaya giden hâlinin imzası (eşitlemeden önce ve sonra karşılaştırılır): ad, kategori, site bağı, arşiv,
- * satırları (boy ve yuva) ve şubeleri. Fiyat burada yok: fiyat yazımı kendi yolundan işaretler (recordPriceChange)
+ * satırları (boy ve yuva) ve şubeleri (menüde, müşteri menüsünde). Fiyat burada yok: fiyat yazımı kendi yolundan işaretler (recordPriceChange)
  */
 async function menuSignatures(tx: Tx, ids: readonly number[]): Promise<Map<number, string>> {
   const out = new Map<number, string>();
@@ -137,12 +137,12 @@ async function menuSignatures(tx: Tx, ids: readonly number[]): Promise<Map<numbe
     .from(s.products)
     .where(inArray(s.products.saleItemId, list));
   const branches = await tx
-    .select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu })
+    .select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu, customerMenu: s.saleItemBranches.customerMenu })
     .from(s.saleItemBranches)
     .where(inArray(s.saleItemBranches.saleItemId, list));
   for (const i of items) {
     const r = rows.filter((x) => x.saleItemId === i.id).sort((a, b) => a.id - b.id).map((x) => [x.id, x.size, x.slot, x.siteMenuId]);
-    const b = branches.filter((x) => x.saleItemId === i.id).sort((a, c) => a.branchId.localeCompare(c.branchId)).map((x) => [x.branchId, x.onMenu]);
+    const b = branches.filter((x) => x.saleItemId === i.id).sort((a, c) => a.branchId.localeCompare(c.branchId)).map((x) => [x.branchId, x.onMenu, x.customerMenu]);
     out.set(i.id, JSON.stringify([i.name, i.categoryId, i.siteMenuId, i.archivedAt !== null, r, b]));
   }
   return out;
@@ -189,6 +189,38 @@ async function addSiteBranches(tx: Tx, saleItemId: number): Promise<void> {
     insert into sale_item_branches (sale_item_id, branch_id, on_menu, customer_menu)
     select ${saleItemId}, b.id, true, true from branches b where 'site' = any (b.features)
     on conflict do nothing`);
+}
+
+/**
+ * Kalemin site bağı kalktı (bağlantı kaldırıldı ya da kalem sitede silindi; `retarget` → bağsız): sitenin kuralıyla
+ * açılmış şube satırları kapanır (`on_menu = false`, `customer_menu = false`; satır silinmez, kasa "kaldırıldı"yı okur).
+ * Kalem bağsız var olan ürünlerin geri doldurma kuralındaki gibi Şubesiz olur (tasarım §2.3 madde 4): kendiliğinden
+ * kasaya gitmesin (karma şubesinin kasası bağsız ve menüdeki kalemi yeni panel ürünü olarak açar, siteden gelenin ikizi
+ * ya da sitede silinmiş ürünün geri gelmesi olurdu). Yönetici ürün kartından şubesini seçince gider. Kalemin imzası
+ * değiştiği için eşitlemenin sonunda `rev` ve şubelerin işareti artar
+ */
+async function dropBranchesOnUnlink(tx: Tx, saleItemId: number, at: Date): Promise<void> {
+  await tx
+    .update(s.saleItemBranches)
+    .set({ onMenu: false, customerMenu: false, updatedAt: at })
+    .where(and(eq(s.saleItemBranches.saleItemId, saleItemId), or(eq(s.saleItemBranches.onMenu, true), eq(s.saleItemBranches.customerMenu, true))));
+}
+
+/**
+ * Bağsız kalem siteye bağlandı (`retarget` → bağlı): panelin anı gelmemiş şube fiyatı satırları silinir (bağlı kalemin
+ * şube fiyatı sitenin, tasarım §2.4; o satırlar artık hiçbir yoldan iptal edilemezdi). Yürürlüğe girmiş panel satırları
+ * geçmiş olarak kalır; bağlı kalemde okunmaz (`loadBranchMenu`)
+ */
+async function dropFuturePanelPrices(tx: Tx, saleItemId: number, now: Date): Promise<void> {
+  await tx
+    .delete(s.saleItemBranchPrices)
+    .where(
+      and(
+        eq(s.saleItemBranchPrices.saleItemId, saleItemId),
+        eq(s.saleItemBranchPrices.source, "panel"),
+        sql`${s.saleItemBranchPrices.effectiveFrom} > ${now.toISOString()}::timestamptz`,
+      ),
+    );
 }
 
 /**
@@ -275,7 +307,12 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       target = current!.id;
       const name = choice.siteMenuId ? ((await siteItemName(tx, choice.siteMenuId)) ?? row.name) : row.name;
       await tx.update(s.saleItems).set({ siteMenuId: choice.siteMenuId, name, updatedAt: now, updatedBy: opts.by ?? null }).where(eq(s.saleItems.id, target));
-      if (choice.siteMenuId) await addSiteBranches(tx, target);
+      if (choice.siteMenuId) {
+        await addSiteBranches(tx, target);
+        await dropFuturePanelPrices(tx, target, now);
+      } else {
+        await dropBranchesOnUnlink(tx, target, now);
+      }
     } else {
       const origin: SaleItemOrigin = row.siteMenuId ? "site" : "panel";
       const name = row.siteMenuId ? ((await siteItemName(tx, row.siteMenuId)) ?? row.name) : row.name;
@@ -346,11 +383,18 @@ export async function loadBranchMenu(branchId: string, at: Date = new Date(), db
         priceMinor: s.saleItemBranchPrices.priceMinor,
         priceMinorL: s.saleItemBranchPrices.priceMinorL,
         effectiveFrom: s.saleItemBranchPrices.effectiveFrom,
+        source: s.saleItemBranchPrices.source,
       })
       .from(s.saleItemBranchPrices)
       .where(and(eq(s.saleItemBranchPrices.branchId, branchId), inArray(s.saleItemBranchPrices.saleItemId, ids))),
   ]);
-  return branchMenu({ items, branchRows, prices, products, at });
+  // Bağlı kalemin şube fiyatı sitenin (tasarım §2.4): kalem bağsızken panelin yazdığı satırlar (bağlanınca kalan geçmiş)
+  // okunmaz. Bağsız kalem bütün satırlarını okur (bağı kalkınca sitenin son fiyatı panelin başlangıcı olur)
+  const bound = new Set(items.filter((i) => i.siteMenuId !== null).map((i) => i.id));
+  const live = prices
+    .filter((p) => !(p.source === "panel" && bound.has(p.saleItemId)))
+    .map((p) => ({ saleItemId: p.saleItemId, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom }));
+  return branchMenu({ items, branchRows, prices: live, products, at });
 }
 
 // ---------------------------------------------------------------- Şube üyeliği ve bağsız kalemin şube fiyatı (P3)
@@ -540,6 +584,36 @@ export async function karmaMemberBranches(tx: Exec, productIds: readonly number[
     order by br.sort_order, br.name`)) as unknown as { product_id: number; branch_name: string }[];
   for (const r of rows) out.set(Number(r.product_id), [...(out.get(Number(r.product_id)) ?? []), r.branch_name]);
   return out;
+}
+
+/**
+ * Siteye istek gitmeden önceki karma denetimi (tasarım §4.2 madde 4): sitede kalem açılıp panelde bağlama reddedilirse
+ * kalem sitede sahipsiz kalır ve site eşitlemesiyle karma şubesinin kasasına da gelir (engellenmek istenen ikiz). Döner:
+ * engelleyen şubelerin adları, sırayla (boşsa engel yok).
+ * - `productIds`: bağlanacak var olan satırlar ("Sitede aç ve bağla").
+ * - `name`: yeni açılacak satırın adı ("Müşteri menüsünde de göster"): yeni satır aynı adın bağsız kalemine girebilir
+ *   (öbür boy); o adın bağsız satırlarından biri karma şubesinin menüsündeyse engel. Bilerek geniş: yeni satır o kaleme
+ *   giremese de (ör. Tek) engellenir, güvenli taraf.
+ * Kilit almaz; bağlama çekirdeği (src/server/site-menu/link.ts › linkUnderLock) kilit altında yeniden denetler
+ */
+export async function karmaSiteBlock(tx: Exec, input: { productIds?: readonly number[]; name?: string }): Promise<string[]> {
+  const names: string[] = [];
+  for (const list of (await karmaMemberBranches(tx, input.productIds ?? [])).values()) names.push(...list);
+  if (input.name) {
+    const rows = (await tx.execute(sql`
+      select br.name as branch_name
+      from branches br
+      where br.id in (
+        select b.branch_id
+        from products p
+        join sale_items si on si.id = p.sale_item_id and si.site_menu_id is null
+        join sale_item_branches b on b.sale_item_id = p.sale_item_id and b.on_menu
+        join branch_settings bs on bs.branch_id = b.branch_id and bs.grp = 'pos.menu' and bs.same_as is null and bs.value ->> 'kaynak' = 'karma'
+        where p.name = ${input.name} and p.site_menu_id is null)
+      order by br.sort_order, br.name`)) as unknown as { branch_name: string }[];
+    names.push(...rows.map((r) => r.branch_name));
+  }
+  return [...new Set(names)];
 }
 
 // ---------------------------------------------------------------- Ekranların okuması (P3)

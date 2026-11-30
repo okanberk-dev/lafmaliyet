@@ -28,6 +28,7 @@ import {
   menuBranchIds,
   NEW_PRODUCT_BRANCHES_REQUIRED,
   planPanelBranchPrice,
+  productListScope,
   resolveNewProductBranches,
   UNASSIGNED_LABEL,
 } from "../src/lib/menu/branches";
@@ -55,25 +56,47 @@ test("yeni ürünün şubeleri: Tümü'de seçim zorunlu; varsayılan seçili ş
 });
 
 test("Ürünler listesi şube kapsamlı: şubenin menüsü ve Şubesiz ürünler; Tümü'de hepsi; Şubesiz süzgeci yalnız yöneticiye", () => {
-  const tuzlaMarina = { branches: [{ branchId: "tuzla", onMenu: true, customerMenu: true }, { branchId: "marina", onMenu: true, customerMenu: true }] };
-  const marinaOnly = { branches: [{ branchId: "marina", onMenu: true, customerMenu: false }] };
-  const removed = { branches: [{ branchId: "marina", onMenu: false, customerMenu: false }] };
-  const none = { branches: [] };
+  // Bağlı kalem (geri doldurma iki site şubesine üye yaptı)
+  const tuzlaMarina = { bound: true, branches: [{ branchId: "tuzla", onMenu: true, customerMenu: true }, { branchId: "marina", onMenu: true, customerMenu: true }] };
+  const marinaOnly = { bound: false, branches: [{ branchId: "marina", onMenu: true, customerMenu: false }] };
+  const removed = { bound: false, branches: [{ branchId: "marina", onMenu: false, customerMenu: false }] };
+  const none = { bound: false, branches: [] };
+  const BRANCHES = [
+    { id: "tuzla", kind: "fiziksel", active: true, site: true },
+    { id: "marina", kind: "fiziksel", active: true, site: true },
+    { id: "online", kind: "online", active: true, site: false },
+    { id: "kadikoy", kind: "fiziksel", active: true, site: false },
+    { id: "eski", kind: "fiziksel", active: false, site: false },
+  ];
+  const scope = (id: string) => productListScope(id, BRANCHES);
   assert.deepEqual(menuBranchIds(tuzlaMarina), ["tuzla", "marina"]);
   assert.deepEqual([isUnassigned(none), isUnassigned(removed), isUnassigned(marinaOnly)], [true, true, false], "menüden kaldırılan satır şube sayılmaz");
-  for (const m of [tuzlaMarina, marinaOnly, removed, none]) assert.equal(inBranchList(m, "hepsi"), true, "Tümü'de hepsi");
-  assert.equal(inBranchList(marinaOnly, "tuzla"), false, "öbür şubenin ürünü görünmez");
-  assert.equal(inBranchList(marinaOnly, "marina"), true);
+  for (const m of [tuzlaMarina, marinaOnly, removed, none]) assert.equal(inBranchList(m, scope("hepsi")), true, "Tümü'de hepsi");
+  assert.equal(inBranchList(marinaOnly, scope("tuzla")), false, "öbür şubenin ürünü görünmez");
+  assert.equal(inBranchList(marinaOnly, scope("marina")), true);
   // Geçişte hiçbir ürün kaybolmaz: hiçbir şubeye üye olmayan (geri doldurmanın bağsız ürünü) her şubede Şubesiz etiketiyle
-  assert.equal(inBranchList(none, "tuzla"), true);
-  assert.equal(inBranchList(none, "marina"), true);
-  assert.equal(inBranchList(removed, "tuzla"), true, "her şubeden kaldırılan da Şubesiz");
+  assert.equal(inBranchList(none, scope("tuzla")), true);
+  assert.equal(inBranchList(none, scope("marina")), true);
+  assert.equal(inBranchList(removed, scope("tuzla")), true, "her şubeden kaldırılan da Şubesiz");
+  // Online kanal (kasası ve menüsü yok; satışı siteye bağlı ürünlerin kendisi) ve bilinmeyen / kapalı şube süzmez
+  for (const id of ["online", "yok", "eski"]) {
+    assert.deepEqual(scope(id), { kind: "all" }, id);
+    for (const m of [tuzlaMarina, marinaOnly, removed, none]) assert.equal(inBranchList(m, scope(id)), true, `${id}: hepsi`);
+  }
+  // Sitesiz fiziksel şube: siteye bağlı ürünler de görünür (şubeleri sitenin durumunu izler, sitede şube bilgisi yok);
+  // öbür şubenin bağsız ürünü görünmez
+  assert.deepEqual(scope("kadikoy"), { kind: "branch", id: "kadikoy", site: false });
+  assert.equal(inBranchList(tuzlaMarina, scope("kadikoy")), true);
+  assert.equal(inBranchList(marinaOnly, scope("kadikoy")), false);
+  assert.equal(inBranchList(none, scope("kadikoy")), true);
   assert.equal(UNASSIGNED_LABEL, "Şubesiz");
   assert.equal(canFilterUnassigned("admin"), true);
   for (const role of ["manager", "staff", "accountant", null, undefined]) assert.equal(canFilterUnassigned(role), false, String(role));
-  // Liste sayfası kuralı aynı işlevle uygular, süzgeci yalnız yöneticiye verir
+  // Liste sayfası kuralı aynı işlevle uygular, süzgeci yalnız yöneticiye verir; şube sütunu süzülmeyen kapsamda
   const page = read("src/app/panel/urunler/page.tsx");
-  assert.match(page, /const rows = allRows\.filter\(\(r\) => inBranchList\(memberships\.get\(r\.id\) \?\? NO_ITEM, scope\)\);/);
+  assert.match(page, /const listScope = productListScope\(scope, branchList\.map\(\(b\) => \(\{ id: b\.id, kind: b\.kind, active: b\.active, site: hasFeature\(b, "site"\) \}\)\)\);/);
+  assert.match(page, /const rows = allRows\.filter\(\(r\) => inBranchList\(memberships\.get\(r\.id\) \?\? NO_ITEM, listScope\)\);/);
+  assert.match(page, /branchColumn=\{listScope\.kind === "all"\}/);
   assert.match(page, /unassignedFilter=\{canFilterUnassigned\(me\.role\)\}/);
   const table = read("src/app/panel/urunler/products-table.tsx");
   assert.match(table, /const onlyUnassigned = unassignedFilter && subesiz === "1";/);
@@ -180,6 +203,43 @@ test("kilit sırası: yeni ürün açan her yol önce menü kilidini, sonra yeni
   assert.match(link, /const karma = await karmaMemberBranches\(tx, ids\);/);
   assert.match(link, /skipped\.push\(\{ productId: p\.id, label, reason: karmaLinkBlockedText\(karmaBranches\.join\(" ve "\)\) \}\);/);
   assert.match(karmaLinkBlockedText("Marina"), /^Bu ürün Marina kasasına Asil yönetim panelinden gidiyor/);
+  // Karma denetimi siteye istek gitmeden: "Sitede aç ve bağla" ve "Müşteri menüsünde de göster" createOnSite'tan önce
+  // reddeder (açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz bırakırdı); ürün kartında seçenek kapalı, nedeni yazılı
+  const siteCreate = read("src/server/site-menu/create.ts");
+  for (const [fn, check] of [
+    ["export async function createSiteProduct", "await assertNoKarmaBlock({ name });"],
+    ["export async function openExistingSiteProduct", "await assertNoKarmaBlock({ productIds: rows.map((r) => r.productId) });"],
+  ] as const) {
+    const body = siteCreate.slice(siteCreate.indexOf(fn));
+    assert.ok(body.indexOf(check) > 0 && body.indexOf(check) < body.indexOf("await createOnSite("), `${fn}: karma denetimi siteye istekten önce`);
+  }
+  const card = read("src/app/panel/urunler/[id]/site-menu-card.tsx");
+  assert.match(card, /\{open\?\.option\.kind === "available" && open\.karma \? \(\s*<p className="text-xs leading-5 text-ink-mute">\{karmaLinkBlockedText\(open\.karma\)\}<\/p>/);
+  assert.match(read("src/app/panel/urunler/[id]/page.tsx"), /karmaSiteBlock\(getDb\(\), \{ productIds: openRows\.map\(\(r\) => r\.productId\) \}\)/);
+});
+
+test("site bağı: kalkınca kalem Şubesiz olur (karma kasası ikizini açmasın); bağlanınca panelin anı gelmemiş şube fiyatı silinir, yürürlüktekiler okunmaz", () => {
+  const sale = read("src/server/menu/sale-items.ts");
+  const sync = sale.slice(sale.indexOf("export async function syncSaleItems"), sale.indexOf("export async function loadBranchMenu"));
+  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target\);\s*await dropFuturePanelPrices\(tx, target, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*\}/);
+  const drop = sale.slice(sale.indexOf("async function dropBranchesOnUnlink"), sale.indexOf("async function dropFuturePanelPrices"));
+  assert.match(drop, /\.set\(\{ onMenu: false, customerMenu: false, updatedAt: at \}\)/);
+  const future = sale.slice(sale.indexOf("async function dropFuturePanelPrices"));
+  assert.match(future.slice(0, 600), /eq\(s\.saleItemBranchPrices\.source, "panel"\)/);
+  // İmza müşteri menüsünü de taşır (kasaya gider: customerMenu)
+  assert.match(sale, /\.map\(\(x\) => \[x\.branchId, x\.onMenu, x\.customerMenu\]\)/);
+  const reader = sale.slice(sale.indexOf("export async function loadBranchMenu"), sale.indexOf("// ---------------------------------------------------------------- Şube üyeliği"));
+  assert.match(reader, /\.filter\(\(p\) => !\(p\.source === "panel" && bound\.has\(p\.saleItemId\)\)\)/);
+});
+
+test("yeni ürün: alanı göndermeyen istemcide (Ürünü kopyala) var olan kaleme giren boy kalemin üyeliğini devralır", () => {
+  const products = read("src/server/actions/products.ts");
+  assert.match(products, /const legacy = input\.branches === undefined \|\| input\.branches === null;/);
+  assert.match(products, /branches: chosen\.branches, inheritIfJoined: legacy \}\)/);
+  const create = read("src/server/data/product-create.ts");
+  assert.match(create, /if \(row\?\.saleItemId && !joined\) \{/);
+  // Kopyalama penceresi alanı göndermez (şube göstermez): devralma kuralına düşer
+  assert.match(read("src/app/panel/urunler/[id]/recipe-editor.tsx"), /createProduct\(\{ name, size, categoryId: product\.categoryId, price: p, copyFromId: product\.id \}\)/);
 });
 
 test("göç 0107 yalnız ekler (şubenin satırına rev, varsayılan 0); görünen metinde eski adlar yok", () => {

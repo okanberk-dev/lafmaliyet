@@ -15,6 +15,7 @@ import { Field, Input } from "@/components/ui/form";
 import { KeyValue } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { dateTimeTR, tl } from "@/lib/format";
+import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import { openExistingHint, otherBranchMessage, SITE_CREATE_UNSUPPORTED, type ExistingSiteRow, type SiteCreateOption } from "@/lib/site-menu/create";
 import { CONFIDENCE_LABEL, type LinkSuggestion } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
@@ -48,6 +49,11 @@ export interface ProductSiteInfo {
     rows: ExistingSiteRow[];
     /** Sitenin son listesi: aynı adlı kalem istek gitmeden uyarılır */
     items: { id: string; name: string }[];
+    /**
+     * Ürün menüsünü panelden de alan (karma) şubelerin menüsünde: siteye bağlanmaz (tasarım §4.2 madde 4), seçenek
+     * kapalı ve nedeni yazılı. Şubelerin adları ("Marina"); engel yoksa null
+     */
+    karma?: string | null;
   } | null;
 }
 
@@ -225,7 +231,9 @@ export function SiteMenuCard({
                 </Button>
               </div>
             ) : null}
-            {open?.option.kind === "available" ? (
+            {open?.option.kind === "available" && open.karma ? (
+              <p className="text-xs leading-5 text-ink-mute">{karmaLinkBlockedText(open.karma)}</p>
+            ) : open?.option.kind === "available" ? (
               <div className="space-y-2 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
                 <p className="text-[13px] leading-5 text-ink-soft">{openExistingHint(open.option.homeName)}</p>
                 <Button size="sm" onClick={() => setOpenDialog(true)} disabled={busy || dirty}>
@@ -245,7 +253,7 @@ export function SiteMenuCard({
         ) : null}
       </CardContent>
 
-      {openDialog && open?.option.kind === "available" ? (
+      {openDialog && open?.option.kind === "available" && !open.karma ? (
         <OpenOnSiteDialog
           product={product}
           rows={open.rows}

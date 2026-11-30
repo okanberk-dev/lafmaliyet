@@ -274,8 +274,9 @@ test("ürün açma kuralı tek yerde: Yeni ürün ve öneri onayı aynı yardım
   assert.match(helper, /categoryFireDefault\(peers\)/);
   assert.match(helper, /sortOrder: \(m \?\? 0\) \+ 1/);
   const products = read("src/server/actions/products.ts");
-  // P3: Yeni ürün seçilen şubeleri de verir (Hangi şubede satılacak)
-  assert.match(products, /return insertProduct\(tx, data, \{ copyFromId, changedBy: me\.name, changedById: me\.id, branches: chosen\.branches \}\);/);
+  // P3: Yeni ürün seçilen şubeleri de verir (Hangi şubede satılacak); alanı göndermeyen istemcide (Ürünü kopyala) var
+  // olan kaleme giren boy kalemin üyeliğini devralır
+  assert.match(products, /return insertProduct\(tx, data, \{ copyFromId, changedBy: me\.name, changedById: me\.id, branches: chosen\.branches, inheritIfJoined: legacy \}\);/);
   // Ürün tablosuna yazan başka ekleme yok (kopya kod kalmadı)
   assert.doesNotMatch(products, /\.insert\(s\.products\)/);
   assert.doesNotMatch(actions, /\.insert\(s\.products\)/);

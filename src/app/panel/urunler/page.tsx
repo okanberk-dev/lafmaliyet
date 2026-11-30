@@ -12,7 +12,7 @@ import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { hasFeature } from "@/lib/branch-features";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
-import { canFilterUnassigned, defaultNewProductBranches, inBranchList, isUnassigned, menuBranchIds, type ItemMembership } from "@/lib/menu/branches";
+import { canFilterUnassigned, defaultNewProductBranches, inBranchList, isUnassigned, menuBranchIds, productListScope, type ItemMembership } from "@/lib/menu/branches";
 import { soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel, num, pct } from "@/lib/format";
 import { monthKasa } from "@/lib/asilpos/kasa";
@@ -146,8 +146,10 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
     };
   });
   // Şube seçiliyken yalnız o şubenin menüsündeki ürünler ve Şubesiz ürünler (etiketiyle; geçişte hiçbir ürün listeden
-  // kaybolmasın: src/lib/menu/branches.ts › inBranchList). Kartlar ve tablo aynı satırlardan
-  const rows = allRows.filter((r) => inBranchList(memberships.get(r.id) ?? NO_ITEM, scope));
+  // kaybolmasın: src/lib/menu/branches.ts › inBranchList). Yalnız satılabilen şube süzer: online kanalda bugünkü gibi
+  // hepsi, sitesiz şubede siteye bağlılar da. Kartlar ve tablo aynı satırlardan
+  const listScope = productListScope(scope, branchList.map((b) => ({ id: b.id, kind: b.kind, active: b.active, site: hasFeature(b, "site") })));
+  const rows = allRows.filter((r) => inBranchList(memberships.get(r.id) ?? NO_ITEM, listScope));
   const siteProblems = rows.filter((r) => r.site?.kind === "broken" || r.site?.kind === "missing").length;
   // Yeni ürün › "Sitede de satılsın": site bağı yoksa hiç yok; site kalem açma ucunu duyurmadıysa tek cümle (B2). Sitede
   // seçeneği bu adımda yalnız ana şube için ürün açar: başka şube seçiliyken anahtar yok, yerinde tek cümle
@@ -348,7 +350,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         newSite={newSite}
         newBranches={newBranches}
         allProducts={productOptions}
-        branchColumn={scope === ALL_BRANCHES}
+        branchColumn={listScope.kind === "all"}
         unassignedFilter={canFilterUnassigned(me.role)}
       />
     </>

@@ -3,6 +3,7 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 
 import { cleanName } from "@/lib/count-item";
+import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import {
   buildCreateBody,
   cleanSiteName,
@@ -31,6 +32,7 @@ import { UserError } from "@/server/actions/util";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { karmaSiteBlock } from "@/server/menu/sale-items";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 
 import { assertNewFromSite, createLinkedProducts, LINK_OFF_ERROR, linkAllOrNothing, type LinkedProduct, type NewFromSiteResult } from "./link";
@@ -203,6 +205,12 @@ async function siteCreateContext(categoryKey: string, branches?: readonly string
   return { scope, home };
 }
 
+/** Karma engeli varsa UserError (siteye istek gitmez); src/server/menu/sale-items.ts › karmaSiteBlock */
+async function assertNoKarmaBlock(input: { productIds?: readonly number[]; name?: string }): Promise<void> {
+  const blocked = await karmaSiteBlock(getDb(), input);
+  if (blocked.length) throw new UserError(karmaLinkBlockedText(blocked.join(" ve ")));
+}
+
 export async function createSiteProduct(user: { id?: number; name: string }, input: SiteProductInput): Promise<SiteProductResult> {
   const { scope, home } = await siteCreateContext(input.categoryKey, input.branches);
   const name = cleanName(input.name);
@@ -210,6 +218,9 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
   const rows = createRows(input.priceMinorL, input.size);
   // Panelin kendi denetimleri siteye gitmeden: kalem sitede açılıp panel ürünü aynı adla takılmasın
   await assertNewFromSite(getDb(), { name, sizes: rows.map((r) => r.size), categoryId: input.categoryId }, scope);
+  // Karma şubesinin menüsündeki aynı adlı bağsız kaleme girecek satır bağlanamaz (tasarım §4.2 madde 4): siteye istek
+  // gitmeden reddedilir, kalem sitede sahipsiz kalmasın
+  await assertNoKarmaBlock({ name });
 
   const prior = await priorAttempt(input.requestId);
   let siteMenuId: string;
@@ -320,6 +331,9 @@ export async function openExistingSiteProduct(user: { id?: number; name: string 
   if (rows.some((r) => all.find((p) => p.id === r.productId)?.siteMenuId)) throw new UserError(OPEN_EXISTING_LINKED);
   if (rows.length === 2 && input.priceMinorL <= 0) throw new UserError("L fiyatını girin: ürünün M ve L boyu var");
   if (rows.length === 1 && input.priceMinorL !== 0) throw new UserError("Bu ürün tek fiyatlı; L fiyatı girilmez. Sayfayı yenileyin");
+  // Karma şubesinin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4): siteye istek gitmeden reddedilir
+  // (önce açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz bırakır, site eşitlemesi kasada ikizini açardı)
+  await assertNoKarmaBlock({ productIds: rows.map((r) => r.productId) });
   const siteName = cleanSiteName(input.siteName);
 
   const prior = await priorAttempt(input.requestId);

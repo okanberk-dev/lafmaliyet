@@ -57,6 +57,12 @@ export async function insertProduct(
     requestedByName?: string | null;
     /** Satılacağı şubeler (yalnız bağsız ürün; boş ya da verilmezse şubesiz) */
     branches?: readonly string[];
+    /**
+     * Şubeler kullanıcının seçimi değil, şube seçiciden geldi (alanı göndermeyen istemci; ürün kartının "Ürünü
+     * kopyala"sı): yeni satır var olan bir kaleme (aynı adın öbür boyu) girdiyse kalemin üyeliği devralınır, şube
+     * eklenmez (pencere şube göstermedi; kalemin var olan boyu sessizce başka şubenin menüsüne girmesin)
+     */
+    inheritIfJoined?: boolean;
   },
 ) {
   const copyFromId = opts.copyFromId ?? null;
@@ -101,12 +107,18 @@ export async function insertProduct(
   );
   // Yeni satır satış kalemiyle doğar (aynı adın öbür boyu varsa onun kalemine; docs/planlar/kasa-menu-panelden.md §2.3)
   await syncSaleItems(tx, [created.id], { by: opts.changedBy });
+  /** Bu açılışın üye yaptığı şubeler (kalem devralındıysa boş) */
+  let branches: string[] = [];
   if (opts.branches?.length) {
     const [row] = await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, created.id));
-    if (row?.saleItemId) await setSaleItemBranches(tx, { saleItemId: row.saleItemId, changes: opts.branches.map((branchId) => ({ branchId, onMenu: true })), by: opts.changedBy });
+    const joined = row?.saleItemId && opts.inheritIfJoined ? (await tx.select({ id: s.products.id }).from(s.products).where(eq(s.products.saleItemId, row.saleItemId))).length > 1 : false;
+    if (row?.saleItemId && !joined) {
+      await setSaleItemBranches(tx, { saleItemId: row.saleItemId, changes: opts.branches.map((branchId) => ({ branchId, onMenu: true })), by: opts.changedBy });
+      branches = [...opts.branches];
+    }
   }
   if (data.price > 0) await recordPriceChange(tx, { productId: created.id, before: null, after: data.price, source: "create", changedBy: opts.changedBy }, new Date(), { pos: false });
   // Reçete geçmişinin ilk satırı: ürün reçetesiyle (ya da notuyla) açıldıysa (docs/DONEM-KAPANISI.md › Reçete geçmişi)
   await recordRecipeVersion(tx, { productId: created.id, before: EMPTY_SNAPSHOT, source: "create", by: { id: opts.changedById ?? null, name: opts.changedBy }, requestedByName: opts.requestedByName ?? null });
-  return { id: created.id, lines: lines.length, fireOverride: initial.fireOverride, noteCopied: !!(copyFromId && initial.note) };
+  return { id: created.id, lines: lines.length, fireOverride: initial.fireOverride, noteCopied: !!(copyFromId && initial.note), branches };
 }
