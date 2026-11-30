@@ -1,4 +1,4 @@
-# Kalanlar ve devam (30 Kasım 2026, 07:15)
+# Kalanlar ve devam (30 Kasım 2026, 09:00)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım limiti %95'e varmadan) bu dosyayı güncel duruma getirir: biten iş §4'ten çıkar ve PR numarasıyla
@@ -127,11 +127,25 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   (CI'ı ve başı denetler, merge commit, yayını bekler, yoklar, günlüğe yazar). Beklenen yoklama: sağlık 200, `pos/gun`
   GET 405, `baglanti` 401, `kurulum` ve `acilis/giris` POST 400, giriş 200, panel sayfaları 307, konsol girişi 200.
 - **Canlı günlük:** `vercel logs <url>` kasa satırlarını göstermiyor; Vercel MCP `get_runtime_logs` (proje lafmaliyet,
-  takım `okans-projects-fcf7250e`; sorgu ör. "asilpos baglanti", "modpos-gunler") kullanılır.
+  takım `okans-projects-fcf7250e`; sorgu ör. "asilpos baglanti", "modpos-gunler") kullanılır. Hobby planı yalnız son
+  bir saati tutar. Panelin `modpos-gunler` ucu başarıda günlüğe satır YAZMAZ (yalnız hata: "[asilpos] ModPOS dönemi
+  okunamadı"); kasanın isteği `group_by: requestPath` ile görülür. Kasanın açık olup olmadığı: requestPath'te
+  `/api/panel/pos/baglanti` ve satırdaki `anahtar=<şube>` (her açık kasa 10 dakikada bir sorar, panel her başarılı
+  soruyu şubesiyle yazar). lafpos.laffogato.net giriş sayfasındaki "Kafeden son veri" saati şubeye özgü DEĞİLDİR (en
+  son veri gönderen dükkânın saati; kasa değişmeyen özeti göndermez): bir şubenin kanıtı sayılmaz. Tuzla ile Marina
+  her zaman ayrı yazılır (sahibin 30 Kas 08:36 uyarısı).
+- **Kasanın güncellemesi:** kanal `https://lafpos.laffogato.net/guncelleme/surum.json` (her kasa main derlemesinde
+  Vercel yazar; `build` commit zamanı). Kasa açılıştan 2 dk sonra, sonra 3 dakikada bir bakar; Merkez'in modu "otomatik"
+  ise kanalın son derlemesini, "ben gönderince" ise gönderileni, YALNIZ gün kapalıyken kurar (yeniden başlama ~1 dk,
+  60 sn'de açılmazsa eski sürüme döner). Hemen kurmak: kasada Yönetim › Ayarlar ve yedek › "Şimdi güncelle" ya da
+  lafpos.laffogato.net › Merkez › "Şimdi güncelle" (sahibin oturumu gerekir; ajan parola girmez). ModPOS dönemini
+  çekmek güncelleme istemez: kasa iş günü başına bir kez (05:00'ten ya da açılıştan 25 sn sonraki ilk turda) çeker; elle
+  Yönetim › Site ve Asil paneli › "ModPOS dönemini çek".
 
 **Limit, ajanlar, makine**
-- **Eşik %95 (sahibin 30 Kas 01:57 talimatı; aynı gece %97 ve %98 de denendi, son söz %95):** 5 saatlik ve haftalık kullanım %93'e gelince yeni
-  iş başlatılmaz; yarım iş "ARA KAYIT (yarım)" diye commit'lenir ve push'lanır, günlüğe ve bu dosyaya yazılır; %95'te durulur.
+- **Eşik %98 (sahibin 30 Kas 08:40 talimatı; önce %95):** 5 saatlik sayaç %98'e gelince durulur; yarım iş "ARA KAYIT
+  (yarım)" diye commit'lenir ve push'lanır, günlüğe ve bu dosyaya yazılır. Haftalık sayaçlardan biri %93'te yeni iş
+  başlatılmaz. İş koşarken 5 dakikada bir ölçülür; koşan iş yokken ölçüm kurulmaz (ölçümün kendisi de sayaçtan yer).
 - **Otomatik devam (nasıl kurulur):** (1) durmadan önce limitin yenilenme saatini oku; (2) o saatten birkaç dakika sonraya
   tek seferlik zamanlanmış görev kur (uygulamanın zamanlanmış görevleri; ad ör. `asilpos-limit-sonrasi-devam-3`; metin:
   "KALANLAR.md'yi ve DURUM.md'nin son DURUM ÖZETİ'ni oku, §4'ten devam et; DURUM.md'de bu saatten sonra 'DEVAM (aynı
@@ -169,7 +183,7 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
 - **Ürün adları (29 Kas 23:04):** ModPOS'taki İngilizce adlar kaynakta (laffogato.net) kullanılır; ad boysuz ("Iced
   Americano"), boy varyasyonda; düzgün yazım (büyük harf değil); ModPOS'ta Türkçe olan Türkçe kalır.
 
-## 3. Şu anki durum (30 Kasım 07:15)
+## 3. Şu anki durum (30 Kasım 09:00)
 
 **29 Kasım gecesi main'e girenler (ayrıntı YAPILACAKLAR.md › Bitenler ve DURUM.md):**
 - Panel: #209 paket servis bağlantıları (PS1, göç 0103); #217 ana işin tasarımı; #218 inceleme uyarısı; #219 renkler
@@ -192,6 +206,9 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   canlıda: imzasız istek 401, Tuzla'nın bağlantı sorusu yeni yayında sorunsuz, bağlantı özeti aynı); kasa #226 **K1**
   ürünlerin site kimliği (`site_menu_id`, `ext_rev`, `ext_removed_at`; göç 0028, açılışta tek seferlik doldurma; 03:25;
   Uzaktan yayını hazır).
+- **30 Kasım 07:15 sonrası:** panel #232 bu dosyanın 07:15 hâli; site #310 **S2** panelin menü okumasına içerik alanları
+  (`taxRatePct`, `image` adres olarak, `desc`, `allergens`, `tags`; sürüm 1'de; menünün KDV oranı değişince panele
+  haber; 07:20; canlıda: uygulamanın menüsü bayt bayt aynı, panel "Siteyle eşitle" yeni yanıtı sorunsuz okudu).
 
 **Canlıda yapılan ve doğrulananlar:**
 - #209 sonrası iki kasanın bağlantı sorusunda `uygulanan=guncel=50a31bc12c8a6efc` (Tuzla 18:40Z ve 18:50Z, Marina 18:42Z
@@ -202,18 +219,25 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
 - Ürün adları uygulandı (30 Kas 00:04): 50 kalem İngilizce ve boysuz; "Cookie Aşkı → Cookie Pie" (düşük güven)
   uygulanmadı; Geri al 30.11.2026 00:04.
 - ladmin Hata kaydı "Açık hata yok" (#222 sonrası satır Çözüldü); kalan uyarı "Su faturası girilmedi" (#226 ile gider).
+- Tuzla Trendyol kartı "Kasa aldı · bağlantı kuruldu, platform açık" (30 Kas 03:39): kasa #219 Tuzla'da kurulu. Tuzla
+  kasası 03:30'da gün sonundan sonra güncelleme kurup yeniden başladı; panele son soruları 03:28 ve 03:30, 03:39'dan
+  sonra panele hiç ulaşmadı (09:00'a dek; kapalı ya da internetsiz). Kanalda son derleme hazır (kasa #227 K2, derleme
+  1796017256).
 - Tuzla'nın geçişi Yönetim konsolunda 29 Kasım sabahı girilmiş (kasa programı AsilPOS, geçiş günü 29.11; sahip söyledi).
 
-**Bekleyen doğrulamalar (§4 madde 1):** Tuzla kasasının ModPOS dönemini çekmesi (30 Kas 05:41'de kasa kapalıydı:
-03:30'dan sonra panele hiç istek gelmedi; açılınca ilk turda çeker, 08:12–13:12 arası saatte bir bakılır), kasaların
-gecenin güncellemelerini kurması (Tuzla'da gün açıksa "Şimdi güncelle"; K1 kurulunca ilk açılış günlüğünde "Ürünlerin
-site kimliği ayrı sütuna yazıldı"), Tuzla Trendyol kartının "Kasa aldı" demesi (kasa #219 kurulunca), kasada İngilizce
-adlar, lafpos.laffogato.net'te "Düzenle" düğmesi.
+**Bekleyen doğrulamalar (§4 madde 1):** hepsi Tuzla kasası açılınca: ModPOS dönemini çekmesi (açılıştan 25 sn sonra
+kendiliğinden; 08:42–14:42 arası saatte bir bakılır) ve Uzaktan Raporlar'da Temmuz–Kasım; son derlemeyi kurması (gün
+kapalıyken 2–5 dk içinde; K1 kurulunca ilk açılış günlüğünde "Ürünlerin site kimliği ayrı sütuna yazıldı"); kasada
+İngilizce adlar; lafpos.laffogato.net'te "Düzenle" düğmesi.
 
-**Açık PR'lar ve dallar (07:15):** panel #226 (ModPOS ve su kaldırma; 30 Kas 05:50'de main alındı, baş 81e860de, CI
-yeşil, fark okundu; birleştirme koşulu D1: Tuzla kasasının `modpos-gunler` isteği 200); site #310 (S2; bağımsız
-inceleme temiz, iki küçük bulgunun düzeltmesi koşuyor); koşan görev K2 (kasa, dal `panel-menu-esitleme`); sırada P3
-(panel; #226 Şube sayfasındaki ModPOS kartlarını kaldırıyor, P3 o dosyalarda küçük ve yerel değişir); site dalı `earsiv-oauth` (O2 iptal; duruyor), site #297 (eski, ilgisiz: dokunma). Boş açılmış ağaçlar
+**Marina (ayrı):** Marina kasasının da son derlemeyi kurduğu, Marina açılınca Merkez'den ya da kasanın sürümünden
+bakılır. Marina'nın ModPOS geçmişi aktarımı yok (aktarılan 143 gün Tuzla'nın).
+
+**Açık PR'lar ve dallar (08:30):** panel #226 (ModPOS ve su kaldırma; bağımsız inceleme temiz, 6 küçük bulgu düzeltildi,
+baş ec41667f, CI yeşil; birleştirme koşulu D1); kasa #227 K2 BİRLEŞTİ (30 Kas 08:50); panel #233 (P3; dal
+`hangi-subede-satilacak`, baş bdee4f61; inceleme 3 önemli + 2 küçük bulgu verdi, düzeltme kaydı itildi, düzeltme
+ajanı raporlamadan durduruldu: bulguların kapandığı doğrulanacak; göç 0107 yalnız ekleme). Durdurulan iş akışları
+aynı girdilerle `resumeFromRunId` verilerek sürer: K2 `wf_01ad3417-53e`, P3 `wf_9f74b04b-e4e`. Site dalı `earsiv-oauth` (O2 iptal; duruyor), site #297 (eski, ilgisiz: dokunma). Boş açılmış ağaçlar
 (iş yok): kasa `fis-yazisi-okunakli`, `uzaktan-sube-kalanlari`, `yemek-karti-kalanlari`; panel `hedef-kar`, `panel-adi`.
 Birleşmiş işlerin ağaçları 30 Kas 02:20'de kaldırıldı (disk %93 doluydu); sitenin bağımlılıkları `site-main`'de, yeni
 site ağacı oraya sembolik bağ kurar.
@@ -250,7 +274,7 @@ site ağacı oraya sembolik bağ kurar.
 | Kategori, menüden kaldır | Yok: S4, S5'in kategori payı, P10 | Yok | Yok |
 | Var olan ürünü sitede açmak | Ürün kartı › "Sitede aç ve bağla" (#210) | Yok | Yok |
 
-## 4. Görev listesi (30 Kasım 07:15; sıralı)
+## 4. Görev listesi (30 Kasım 09:00; sıralı)
 
 Her madde: **kimlik**, depo(lar), ne bitince biter (kabul), bağımlılık, kim. Kimlikler: `P…/K…/S…` ana işin PR'ları
 (`docs/planlar/kasa-menu-panelden.md` §11.1); `Ş-…` `docs/planlar/sube-urunleri.md`'nin eksikleri; `M-…`
@@ -267,8 +291,8 @@ beklerken (bağımlılık birleşmemiş, panelde 22:00–03:00) o hatta "boş ha
 
 | Dalga | Kasa hattı | Panel hattı | Site hattı | Ne zaman |
 | --- | --- | --- | --- | --- |
-| 1 | K1 (bitti) | P2 (bitti) | S2 (PR #310) | K1 ve P2 30 Kas 03:25'te main'de |
-| 2 | K2 (koşuyor) | P3, P4 | S3 | 30 Kas 07:10'da başladı |
+| 1 | K1 (bitti) | P2 (bitti) | S2 (bitti, site #310) | bitti, 30 Kas 07:20 |
+| 2 | K2 (bitti, kasa #227) | P3 (PR #233), P4 | S3 | 30 Kas 07:10'da başladı |
 | 3 | K3, K4 | P5, P6 | S4, S5'in kalanı | dalga 2 birleşince |
 | Geçiş | Marina, sonra Tuzla | | | P6 ve K4 kasalarda kurulunca; saat sahibe bildirilir |
 | 4 | K5, K6, K7, K8 | P7, P8, P9, P10'un kalanı | S6, S7 | geçişten sonra (S4, S5, P10, K8 geçişi beklemez) |
@@ -282,10 +306,13 @@ beklerken (bağımlılık birleşmemiş, panelde 22:00–03:00) o hatta "boş ha
    değişmedi (içe aktarılan günler ciro hesabına girmez). Aynı turda: kasalar #213–#225'i kurdu mu (kanal derleme
    numarası, kasanın sürümü); Tuzla Trendyol kartı "Kasa aldı" (kurulmadıysa kasada "Şimdi güncelle"); bağlantı özeti
    hâlâ `50a31bc12c8a6efc`; kasada adlar İngilizce; lafpos.laffogato.net › Menü'de "Düzenle" açık. Bağımlılık: yok.
-   Kim: ana oturum (05:41 oturum içi görev; çalışmadıysa ilk iş), kasada bakılacakları sahip. **Durum (30 Kas 05:41):**
-   kasa kapalıydı (Vercel günlüğü yalnız son bir saati tutar; o saatte hiç istek yok), panelde Ayarlar › ModPOS geçmişi
-   yerinde (1 içe aktarma, 29.11 23:15). 08:12–13:12 arası saatte bir bakılır; istek 200 ise D1 temiz sayılır.
-2. **MK1 ModPOS canlı bağlantısı ve su fiyatı hesabının kaldırılması** (panel #226, dal `modpos-kaldir`; 30 Kas 05:50'de main alındı, baş 81e860de, CI yeşil, fark okundu: `modpos-gunler` ucu ve geçmiş tabloları yalnız yorumda değişiyor;
+   Kim: ana oturum (05:41 oturum içi görev; çalışmadıysa ilk iş), kasada bakılacakları sahip. **Durum (30 Kas 08:30):**
+   Tuzla kasası 03:39'dan beri kapalı ya da internetsiz; panelde Ayarlar › ModPOS geçmişi yerinde (1 içe aktarma, 29.11
+   23:15); Trendyol "Kasa aldı" tamam (03:39). Sahip 08:25'te "Tuzla güncellenmedi, Uzaktan'da veriler görünmüyor" dedi:
+   ikisi de kasanın açılmasını bekliyor (güncelleme kanalda hazır; çekim güncelleme istemez; §2 "Kasanın güncellemesi").
+   Denetim 08:42–14:42 arası saatte bir `group_by: requestPath` ile; `modpos-gunler` isteği görünür ve hata satırı
+   yoksa ya da sahip kasada "143 gün" görürse D1 temiz.
+2. **MK1 ModPOS canlı bağlantısı ve su fiyatı hesabının kaldırılması** (panel #226, dal `modpos-kaldir`; 30 Kas 07:50'de baş ec41667f, CI yeşil; bağımsız inceleme temiz: `modpos-gunler` ucu ve bağlandığı modüller yalnız yorumda değişiyor, kasaların öbür uçları ve zamanlanmış işler sağlam; 6 küçük bulgu düzeltildi: Kasa'da föysüz eski ModPOS gününde yöneticinin rapor kartı geri geldi, geçiş metni, altı belge, kasaya giden maliyetin de su payı kadar düştüğü yazıldı, Aşama 3 denetimine ModPOS grubundaki "ile aynı" bağı, birleştirme sonrasına Su ve Buz hammadde notlarının düzeltilmesi;
    göç yok; plan `docs/planlar/modpos-kaldirma.md`). Kabul: D1 temiz; CI yeşil; fark okundu (geçmiş ve `modpos-gunler`
    dokunulmadı); P1 (#221) girdiği için main alınmış; birleşti, yoklama temiz, "Su faturası girilmedi" uyarısı kalktı. Sonra sahip Vercel'den `MODPOS_*`
    değişkenlerini siler (§5). Bağımlılık: D1. Kim: ana oturum birleştirir.
@@ -304,21 +331,33 @@ beklerken (bağımlılık birleşmemiş, panelde 22:00–03:00) o hatta "boş ha
 
 ### Sıra 3: ana iş, kasa menüyü panelden alır (`docs/planlar/kasa-menu-panelden.md` §11.2 sırasıyla)
 
-Biten: S1 (site #306), P1 (panel #221), K1 (kasa #226), P2 (panel #231). S5'in ad payı site #307 ile, P10'un ad payı panel #224 ile bitti.
+Biten: S1 (site #306), P1 (panel #221), K1 (kasa #226), P2 (panel #231), S2 (site #310), K2 (kasa #227). S5'in ad payı site #307 ile, P10'un ad payı panel #224 ile bitti.
 Kabul ölçütleri ve geri alma §11.1 tablosunda; her biri ayrı PR, aynı anda en çok iki ajan.
 
 6. **K1: BİTTİ** (kasa #226, 30 Kas 03:25): `products.site_menu_id`, `ext_rev`, `ext_removed_at`; siteyle eşleşme
    `site_menu_id` ile (§11.3); göç 0028 yalnız ekleme, açılışta tek seferlik doldurma (kasalarda D1 turunda bakılır).
-7. **S2** site: panel okumasına `taxRatePct`, `image`, `desc`, `allergens`, `tags`. Bağımlılık: yok. PR #310 açık
-   (30 Kas 06:10; sürüm 1'de kaldı, eski panel ve kasa fazla alanı atıyor; inceleme temiz, iki küçük düzeltme koşuyor:
-   menü KDV oranı değişince panele haber, görsel süzgecinde harfe duyarlı karşılaştırma).
+7. **S2: BİTTİ** (site #310, 30 Kas 07:20): panel okumasına `taxRatePct`, `image` (adres; veri asla), `desc`,
+   `allergens` (yoksa boş dizi: "girilmedi" ile "yok" ayrılmaz), `tags`; sürüm 1'de (eski panel ve kasa fazla alanı
+   atıyor); menünün KDV oranı değişince panele `menu.changed`; görsel süzgeçleri harfe duyarlı LIKE. Canlı menüde 25
+   görsel hâlâ veritabanında veri olarak duruyor (P8 R2 taşıması); panel tarafında bu alanları saklayan kod yok (P5, P6).
 8. **P2: BİTTİ** (panel #231, 30 Kas 03:19): menü ucu `GET /api/panel/pos/menu`, işaret, kip ayarı (`site`, salt
    okunur), bağlantı yanıtında `menu`. Sonraki işlere not: yeni ürün yolları menü kilidini almıyor (P3'te bağsız kalem
    şube üyeliği kazanınca kilit sırasına yeniden bakılır); sitenin kopyasına yazımlar işareti oynatmıyor (P5, P6).
-9. **K2** kasa: panel menü eşitlemesi, `karma` kipi, durum kartı. Bağımlılık: K1, P2. Koşuyor (30 Kas 07:10; dal
-   `panel-menu-esitleme`; kip `site` iken sıfır istek, canlıda değişiklik yok).
+9. **K2: BİTTİ** (kasa #227, 30 Kas 08:50, squash debb5e0f): panel menü eşitlemesi (`server/sync/panel-menu.ts`),
+   `karma` kipi, tetik C, durum kartı; kip `site` iken panel menü ucuna sıfır istek (canlıda değişiklik yok). Bağımsız
+   inceleme temiz. **Karma açılmadan önce yapılacaklar** (incelemenin 4 küçük bulgusu; bugün etkisiz): (a) kasa
+   AGENTS.md kural 6 henüz olmayan iki tetiği sayıyor, K3'e dek "yalnız bağlantı sorusu" diye daralt; (b) kip `site`ye
+   dönünce panel ürünlerinin kasadaki düzenleme kilidi sürüyor (yanlış fiyat kasada düzeltilemez): kilidi yalnız
+   karma'da uygula ya da K4'te "Menüyü yeniden siteden al"; (c) değişmeyen ya da menüden kalkan panel ürününde kategori
+   yine açılıyor (kozmetik); (d) `ext_removed_at` alan ürün satış ekranında kalıyor: K8 karma'dan önce birleşir.
 10. **P3** panel: "Hangi şubede satılacak" (Ş-E4); `karma` seçilebilir. Bağımlılık: P2. Bundan sonra Marina'ya ürün
-    panelden eklenir.
+    panelden eklenir. PR #233 (dal `hangi-subede-satilacak`, baş bdee4f61; göç 0107 yalnız ekleme: şube satırının
+    `rev`'i). Kararlar: şubesiz ürün şube seçiliyken de listede ("Şubesiz" etiketiyle; 0106 eski bağsız ürünleri şubeye
+    üye yapmadığı için), şube fiyatının geçmişi `sale_item_branch_prices` satırlarında (product_prices'a şube sütunu
+    yok), `panel` kipi görünür ama kapalı, maliyet ucuna dokunulmadı (bağsız ürün satırı kasanın yeni sözleşmesini
+    ister). İnceleme 3 önemli bulgu: online kanal seçiliyken bağlı ürünler listeden düşüyordu; karma denetimi siteye
+    yazımdan sonraydı; site bağı kalkan kalem şube üyeliğini koruyordu; 2 küçük. Düzeltme kaydı bdee4f61 itildi,
+    raporu alınmadı (`resumeFromRunId wf_9f74b04b-e4e`: düzeltme aşaması yeniden koşar, bulguların kapandığını doğrular).
 11. **P4** panel: işaret taşıyıcıları (siteye ve Uzaktan'a). Bağımlılık: P2, S1.
 12. **K3** kasa (+ `api/`): tetik A ve B. Bağımlılık: K2, S1.
 13. **S3** site: Ş-E3 `listed` (kalemin şubeleri kalıcı). Bağımlılık: yok (sırası burada).
@@ -488,7 +527,7 @@ buraya satır eklenir.
 | 48 | Sahibin PR'larını kurala (kimlik, iz yok) uydurup birleştir | BİTTİ | panel #219; kasa #216, #218 (#217 içinde) |
 | 49 | ModPOS'tan bütün verileri, ürünleri detaylı çek ve işle; panel.gafdigi.com'dan da al | BİTTİ (arşiv ve içe aktarma; 143 gün) | panel #220; `lafmaliyet-ekler/modpos-tuzla/` |
 | 50 | Her ürün, satış ve veri POS sistemimize bağlı olsun | BİTTİ (ürün ayları ladmin ürünlerine bağlı) | panel #220 |
-| 51 | Aktarılan geçmiş ladmin'e, kasaya ve Uzaktan'a yansısın (Tuzla geçmişi Uzaktan'da da görünsün) | Doğrulanacak (sabah) | §4 D1 |
+| 51 | Aktarılan geçmiş ladmin'e, kasaya ve Uzaktan'a yansısın (Tuzla geçmişi Uzaktan'da da görünsün) | ladmin'de tamam; kasa ve Uzaktan Tuzla kasası açılınca (03:39'dan beri kapalı) | §4 D1 |
 | 52 | Aktarımdan sonra ModPOS'u sistemden kaldır | SÜRÜYOR (canlı bağlantı); tablo silme SIRADA | panel #226; §4 MK1, MK3 |
 | 53 | Su fiyatı hesabını kaldır | SÜRÜYOR | panel #226 |
 | 54 | Ürün adları İngilizce (ModPOS'taki gibi), boysuz; sitede ve uygulamada da | BİTTİ (50 kalem, büyük İ dahil); "Cookie Aşkı" sahipte | site #307, #309, panel #224; §5 |
@@ -508,3 +547,5 @@ buraya satır eklenir.
 | 68 | Panel temasının kalan sabit renkleri | BİTTİ | panel #229 |
 | 69 | Kalanları ve bu dosyayı baştan oku, karışıklıkları temizle, en iyi şekilde planla ve başla (30 Kas 02:00) | BİTTİ (çalışma düzeni tablosu; karışan kimlikler ayrıldı) | §4 |
 | 70 | Bütün kalanları bitir, main'e gönder; eşik %95, yenilemede otomatik devam (30 Kas 01:57) | SÜRÜYOR | §4 |
+| 71 | Tuzla'ya güncellemeyi gönder ve kur; lafpos.laffogato.net'te Tuzla verileri görünmüyor (30 Kas 08:25) | Kasa kapalı: açılınca güncelleme ve ModPOS dönemi kendiliğinden; Merkez'den "Şimdi güncelle" sahibin girişiyle | §2, §4 D1 |
+| 72 | Kalan maddeleri yap, KALANLAR'ı yaptıklarına göre güncelle (30 Kas 08:30) | Kural (her oturumda) | §4 |
