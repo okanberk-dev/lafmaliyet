@@ -432,7 +432,19 @@ sırasından çıktı, bu oturum onlara dokunmaz.
     prova. Gerekirse geçişlerin arasına girer. Durum: SIRADA.
 18. **MP4 Marina'nın ModPOS geçmişi** (panel): ModPOS Patron'dan salt okuma çıkarım ve ladmin'e içe aktarma. Önce
     gereği sahibe sorulur (11:12'de "Marina verisi doğru" dedi; §5); ModPOS erişimi sahibin hesabını gerektirebilir.
-    Bağımlılık: MP2, MP3 (aynı yollar). Durum: sahibin yanıtı bekleniyor.
+    Bağımlılık: MP2, MP3 (aynı yollar). Durum: **ONAYLANDI** (sahip 30 Kas 16:14: "marinanın modpos geçmişi varsa sen
+    aktarabilirsin"). Önce salt okur keşif: Marina'nın ModPOS dönemi var mı (ModPOS Patron / panel.gafdigi.com'da Marina
+    şubesi, tarih aralığı), tarayıcıda sahibin açık oturumu var mı; parola girilmez. Varsa Tuzla'nın yolu (arşiv
+    `lafmaliyet-ekler/modpos-marina/`, ladmin › Ayarlar › ModPOS geçmişi içe aktarma, Satışlar ay kayıtlarıyla
+    karşılaştırma; Marina'nın elle girilmiş doğru rakamları ezilmez, fark sahibe yazılır). Yoksa sahibe "Marina'nın
+    ModPOS geçmişi yok" yazılır.
+18b. **EF1 e-Fatura** (site, gerekirse panel): sahip 30 Kas 16:14: "zaten e-Arşiv kesiyor, ben e-Fatura kesmesini
+    istiyorum mümkünse". Kural: e-Fatura yalnız alıcı GİB'de e-Fatura mükellefiyse (şirket) kesilir; bireysel müşteriye
+    yasal olarak e-Arşiv kesilir. Önce salt okur keşif: site faturayı nerede ve nasıl kesiyor (Paraşüt; parola mı
+    OAuth mu), ödeme ve sipariş akışında vergi numarası (VKN/TCKN) ve unvan alınıyor mu, Paraşüt'ün e-Fatura kutusu
+    sorgusu (`e_invoice_boxes`) ve `e_invoices` ucu kullanılıyor mu, şirketin Paraşüt hesabında e-Fatura açık mı.
+    Sonra öneri sahibe: "kurumsal fatura istenirse VKN sorgulanır, e-Fatura mükellefiyse e-Fatura, değilse e-Arşiv".
+    Bağımlılık: yok. Durum: SIRADA (keşif limit yenilenince).
 19. **S5'in kalanı + P10'un kalanı** (site + panel): site yazımında `categoryKey`; panel M-C2 menüden kaldır / geri koy,
     M-E1 kategori, tek şubeden kaldırma (P5 sonrası). Bağımlılık: S4, P5. Durum: SIRADA (§6 #9, #31, #40).
 20. **Geçiş sonrası** (tasarımın birleştirme sırası): **P7 → K5** (Uzaktan ucu `POST /api/asilpos/uzaktan/menu`, yeni
@@ -498,22 +510,23 @@ sırasından çıktı, bu oturum onlara dokunmaz.
 
 - **ACİL · GitHub depolarını gizli yapmak:** depolar herkese açık. Ayrıca main için koruma kuralları ve asıl yönetici
   hesabında iki adımlı doğrulama. Gizli yaptınız mı?
-- **Sitenin e-Arşiv'i (son tarih 10 Aralık):** laffogato.net'ten bir fatura kesip e-Arşiv'in yeni Paraşüt'e gerçekten
-  gittiğini görmek (site kodunda OAuth görünmüyor; gitmiyorsa O2 dal `earsiv-oauth`'tan sürer). Gördünüz mü?
+- **Sitenin e-Arşiv'i (son tarih 10 Aralık):** sahip 30 Kas 16:14: "zaten e-Arşiv kesiyor". Yanıtlandı; yeni istek
+  e-Fatura (§4 EF1). Ajan EF1 keşfinde sitenin Paraşüt'e parolayla mı OAuth ile mi bağlandığına da bakar (10 Aralık riski).
 - **Tuzla'da KDV kısmı:** AsilPOS › Yönetim › Yazarkasa POS › "Cihazın bildirdiği kısımlar"da %20'li kısım var mı?
   Yoksa Token yetkili servisine tanımlatmak (tanımlanınca kendiliğinden eşlenir).
 - **Uzaktan ve kasa:** lafpos.laffogato.net › Raporlar'da Tuzla için Temmuz–Kasım gün gün ciro görünüyor mu, Menü'de
   "Düzenle" düğmesi açık mı, kasada ürün adları İngilizce mi?
 - **Kasa bilgisayarı modu:** Tuzla'da Yönetim › Ayarlar ve yedek › Kasa bilgisayarı modu'nu açtınız mı, duvar kâğıdı
   değişti mi? "Uygulanamadı" derse nedenini iletmek.
-- **Marina'nın ModPOS geçmişi (MP4):** Marina'nın ModPOS dönemindeki geçmişi (yaklaşık 22 Kasım öncesi) ladmin'e
-  aktarılsın mı? Aktarılacaksa ModPOS Patron'a sizin hesabınızla giriş gerekebilir.
+- **Marina'nın ModPOS geçmişi (MP4):** yanıtlandı (30 Kas 16:14: "varsa sen aktarabilirsin"; §4 MP4). ModPOS'ta
+  oturum kapalıysa sahipten tarayıcıda giriş istenir (ajan parola girmez).
 - **Garson çağırma:** laffogato.net/admin › Mobil › Ayarlar › "Masadan garson çağırma açık" anahtarını kapattınız mı?
   (Paneldeki iki şube ayarını ana oturum kapatır; §4 madde 23.)
 - **Yemeksepeti:** entegratör (NextGen) bilgileri gelince Vercel `lafpos` › Production'a `YEMEKSEPETI_MW_URL`,
   `YEMEKSEPETI_USERNAME`, `YEMEKSEPETI_PASSWORD`, `YEMEKSEPETI_PLUGIN_SECRET`; sonra ladmin › Şube ayarları › Paket
   servis bağlantıları'nda POS kimliği üretip Delivery Hero talebini göndermek.
-- **"Cookie Aşkı" adı:** "Cookie Pie" mı, başka bir ad mı (ladmin › Ürünler › Site menüsü › ModPOS adları'ndan tek satır).
+- **"Cookie Aşkı" adı:** yanıtlandı (30 Kas 16:14: "aynı kalsın"). Ad "Cookie Aşkı (Dondurmalı)" kalır; ModPOS adları
+  listesinde seçilmeden durur, uygulanmaz.
 - **Cloudflare görsel deposu:** ana işin P8 adımı gelince size Claude in Chrome'a yapıştıracağınız metin verilecek; kova
   ve anahtarı siz açar, değerleri Vercel'e siz girersiniz.
 - **`ANTHROPIC_API_KEY` depo sırrı:** panelde "Claude ile PR incelemesi" çalışmıyor (anahtar geçersiz ya da bakiyesiz):
@@ -626,3 +639,6 @@ buraya satır eklenir.
 | 88 | Görevleri, kalanları, söylediklerimi tek tek oku, önem sırasını ayarla, devam et (30 Kas 12:10) | BİTTİ (önem sırası incelemesi 12:50; bu dosya) | §4 |
 | 89 | 584 bin doğru görünüyor ama ladmin'de önceki aylar görünmüyor, hallet (30 Kas 12:30) | SIRADA | §4 MP2 |
 | 90 | Üçünü düzelt; tam yetki, tamamen düzelt; ModPOS'tan alınan verileri AsilPOS'a ürün ürün detaylı döküm şeklinde mutlaka gir, ladmin'de de bağlantılı paralel devam etsin (30 Kas 12:50) | Üç düzeltme BİTTİ (ciro, açık gün, ürün listesi 1–28 Kas); AsilPOS'ta ve Uzaktan'da ürün ürün ay ay gösterim SIRADA; ladmin'de gün gün SIRADA; 27 yeni adın eşleştirilmesi SIRADA | §2 Ürün kararları; §4 madde 1, MP2, MP3 |
+| 91 | "Limit bitmek üzere; şimdiye kadar olanları PR aç, gönder, hiçbir işi kaybetme" (30 Kas 15:50) | BİTTİ (15:55): iş akışları durduruldu, dallar push'lu (kasa #230, site #313), bu dosya panel #241; devam 17:03 | §3 15:55 eki |
+| 92 | Cookie Aşkı adı aynı kalsın; Marina'nın ModPOS geçmişi varsa aktar (30 Kas 16:14) | Cookie Aşkı: karar, değişiklik yok. MP4: ONAYLANDI, SIRADA (keşifle başlar) | §4 MP4; §5 |
+| 93 | "Zaten e-Arşiv kesiyor, ben e-Fatura kesmesini istiyorum mümkünse" (30 Kas 16:14) | SIRADA (EF1: keşif, sonra öneri; e-Fatura yalnız e-Fatura mükellefi alıcıya) | §4 EF1 |
