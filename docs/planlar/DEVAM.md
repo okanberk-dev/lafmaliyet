@@ -467,6 +467,24 @@ girdikten sonra).
   işleri); ana işin PR kimlikleriyle karışan eski kimlikler yeniden adlandırıldı (GS1, KS1, E1, E2, HK1, KK1, UG1); §2'ye
   görev iş akışı (uygula → bağımsız inceleme → düzeltme).
 
+## 30 Kasım: kasa menüsü P3, hangi şubede satılacak (dal hangi-subede-satilacak; Ş-E4)
+
+- Yeni ürün'de şube seçimi, ürün kartında "Satıldığı şubeler", Ürünler listesinin şube kapsamı ("Şubesiz"), Fiyatlar ›
+  Şube fiyatı'nda bağsız ürünler, Şube ayarları'nda kip site ↔ karma; belge [SUBE.md › Hangi şubede
+  satılacak](../SUBE.md#hangi-şubede-satılacak-ş-e4-30-kasım-2026), [ASILPOS.md › Kip](../ASILPOS.md#kip-menünün-kaynağı).
+  Göç `0107_sube_kalem_rev` (yalnız ekleme: `sale_item_branches.rev`). **Tasarımdan ayrılan kararlar:** Şubesiz ürün
+  şube seçiliyken de etiketiyle listede (tasarım yalnız "Tümü" ve süzgeç diyordu; 0106 bağsız ürünleri şubesiz bıraktığı
+  için şube seçiliyken bugünkü ürünler düşerdi); şubeye özgü yazım kalemin `rev`'ini değil şubenin satırının `rev`'ini
+  artırır (kasaya giden rev toplamdır; kalemin rev'i bütün şubelerin yanıtına girdiği için Tuzla'nın yanıtı değişir ve uç
+  kendini onarırken Tuzla'nın işaretini de oynatırdı); şube fiyatının geçmişi `sale_item_branch_prices` satırlarıdır,
+  `product_prices`'a yazılmaz (orası taban fiyatın çizgisi: Kasaya işle, Eski fiyattan satılanlar ve geri alma okur);
+  "Müşteri menüsünde de göster" açıkken ürünün şubeleri sitenin kuralıyla (öbür seçilen şubeler eklenmez); `karma`
+  şubesinin menüsündeki bağsız ürün siteye bağlanmaz (§4.2 madde 4). Yeni ürün yolları (Yeni ürün, öneri onayı, sitede de
+  aç) önce menü kilidini, sonra öneri kilidini alır (P2'den devreden not kapandı; eşzamanlı test
+  `tests/hangi-subede-db.test.ts`). **Kalan:** bağlı kalemin şubeleri ve Marina'nın müşteri menüsü (P5, S3'ten sonra);
+  sitenin şube fiyatı aynasının her çekmede yazılması (P1'den devreden, `panel` kipinden önce); bağsız ürünün maliyet
+  satırı (kasanın yeni sözleşmesiyle); öneri onayında şube seçimi (onaylanan ürün şubesiz açılır, kartından seçilir).
+
 ## Kod paketleri (sırayla; her biri ayrı dal ve PR)
 
 ### P1. Roller + vardiya şube ayarları — BİTTİ (#163)

@@ -10,28 +10,31 @@ import { SalesSourceLine } from "@/components/panel/sales-source-line";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { hasFeature } from "@/lib/branch-features";
+import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { canFilterUnassigned, defaultNewProductBranches, inBranchList, isUnassigned, menuBranchIds, type ItemMembership } from "@/lib/menu/branches";
 import { soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel, num, pct } from "@/lib/format";
 import { monthKasa } from "@/lib/asilpos/kasa";
 import { economicsAtPrice, productBranchPrice } from "@/lib/prices/branch-view";
 import { combineTillPos } from "@/lib/prices/pos";
 import { salesSourceOf } from "@/lib/sales-source";
-import { siteCreateOption } from "@/lib/site-menu/create";
+import { siteCreateOptionForDialog } from "@/lib/site-menu/create";
 import { siteMarker } from "@/lib/site-menu/view";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { loadBranchPrices } from "@/server/data/branch-prices";
+import { loadBranchPrices, loadPanelBranchProductPrices } from "@/server/data/branch-prices";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { posPendingSummaries } from "@/server/data/prices";
+import { loadProductMemberships } from "@/server/menu/sale-items";
 import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { productBreakdowns } from "./breakdowns";
 import { menuAverages, soldProfit } from "./logic";
-import { NewProductButton, type NewProductSite } from "./new-product";
+import { NewProductButton, type NewProductBranches, type NewProductSite } from "./new-product";
 import { PriceImpactPanel } from "./price-impact-panel";
 import { CountUp, ProductsTable, StatusShare, type ProductRow } from "./products-table";
 
@@ -57,7 +60,7 @@ export default function ProductsPage({ searchParams }: PageProps<"/panel/urunler
 }
 
 async function ProductsContent({ searchParams }: { searchParams: PageProps<"/panel/urunler">["searchParams"] }) {
-  await requireAdmin();
+  const me = await requireAdmin();
   // laffogato.net menüsü: ping kaçtıysa diye site en çok beş dakikada bir sorulur; sayfa beklemez, değişen fiyat
   // ve menü durumu sonraki açılışta görünür (docs/SITE-MENU.md). Panelin kopyasında sitenin kalem açma duyurusu
   // yokken (güncellemeden sonraki ilk açılış) sayfa eşitlemeyi bekler: "Sitede de satılsın" ilk açılışta da görünür
@@ -65,7 +68,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   const sp = await searchParams;
   // Kasada (ModPOS) değişecek fiyatlar: Fiyatlar düğmesinin rozeti (okunamazsa rozet yok); seçimin kasalarının toplamı
   // (şube kapsamı A3: "Tümü"de birden çok kasa açıkken hepsi)
-  const [model, site, pos, branchPrices] = await Promise.all([
+  const [model, site, pos, branchPrices, memberships] = await Promise.all([
     loadModel(),
     loadSiteLinks(),
     posPendingSummaries()
@@ -80,7 +83,12 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
             .then((r) => (r.branch?.id === scope ? { name: r.branch.name, items: r.items } : null))
             .catch(() => null),
     ),
+    // Hangi şubede satılıyor (Ş-E4; satış kaleminin şubeleri): liste şube kapsamlı, "Tümü"de şubeler satırda
+    loadProductMemberships(),
   ]);
+  // Bağsız ürünün şubedeki fiyatı (panelin satırı; Ş-E4): şube seçiliyken kâr ve oran onunla, siteye bağlıdaki gibi
+  const [scope, branchList] = await Promise.all([currentBranchScope(), listBranches()]);
+  const panelPrices = scope === ALL_BRANCHES ? new Map<number, number>() : await loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>());
   const month = resolveMonth(sp.ay, model);
   // Hammadde zamları (son 30 gün) ve kârı düşen ürünler; genel bakış, zil ve sabah e-postası buraya getirir
   const prices = await loadPriceAlerts(model).catch(() => null);
@@ -92,10 +100,15 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   const linkOf = new Map(site.links.map((l) => [l.productId, l]));
   const siteItems = site.snapshot.at ? site.snapshot.items : null;
 
-  const rows: ProductRow[] = model.products.map((pc) => {
+  const selling = tillBranches(branchList);
+  const branchName = new Map(branchList.map((b) => [b.id, b.name]));
+  const NO_ITEM: ItemMembership = { saleItemId: null, bound: false, branches: [] };
+  const allRows: ProductRow[] = model.products.map((pc) => {
     const qty = sold.get(pc.product.id) ?? 0;
     const link = linkOf.get(pc.product.id) ?? null;
-    const branchPrice = branchPrices ? productBranchPrice(link, branchPrices.items, pc.price) : null;
+    // Siteye bağlıda sitenin şube satırı; bağsızda panelin satırı (tabanla aynıysa ayrı gösterilmez)
+    const own = link ? undefined : panelPrices.get(pc.product.id);
+    const branchPrice = link ? (branchPrices ? productBranchPrice(link, branchPrices.items, pc.price) : null) : own !== undefined && Math.abs(own - pc.price) >= 0.005 ? own : null;
     const p = branchPrice !== null ? economicsAtPrice(pc, branchPrice, st) : pc;
     return {
       id: p.product.id,
@@ -107,7 +120,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       active: p.product.active,
       // Düzenlenen fiyat panelin (taban) fiyatı; şubenin fiyatı ayrıca (kâr ve oran onunla)
       price: pc.price,
-      branchPrice: branchPrice !== null && branchPrices ? { value: branchPrice, label: branchPrices.name } : null,
+      branchPrice: branchPrice !== null && scope !== ALL_BRANCHES ? { value: branchPrice, label: branchPrices?.name ?? branchName.get(scope) ?? scope } : null,
       net: p.net,
       commission: p.commission,
       cost: p.cost,
@@ -126,20 +139,43 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       hasEstimate: p.lines.some((l) => l.ingredient?.isEstimate),
       // Bağlantı kapalıysa (anahtar yok) işaret yok; bağlı kalmış ürün yine gösterilir
       site: site.configured || link ? { ...siteMarker(link, siteItems), ref: link ? `${link.siteMenuId} ${link.slot}` : null } : null,
+      branches: (() => {
+        const m = memberships.get(pc.product.id) ?? NO_ITEM;
+        return { names: menuBranchIds(m).map((id) => branchName.get(id) ?? id), unassigned: isUnassigned(m) };
+      })(),
     };
   });
+  // Şube seçiliyken yalnız o şubenin menüsündeki ürünler ve Şubesiz ürünler (etiketiyle; geçişte hiçbir ürün listeden
+  // kaybolmasın: src/lib/menu/branches.ts › inBranchList). Kartlar ve tablo aynı satırlardan
+  const rows = allRows.filter((r) => inBranchList(memberships.get(r.id) ?? NO_ITEM, scope));
   const siteProblems = rows.filter((r) => r.site?.kind === "broken" || r.site?.kind === "missing").length;
   // Yeni ürün › "Sitede de satılsın": site bağı yoksa hiç yok; site kalem açma ucunu duyurmadıysa tek cümle (B2). Sitede
   // seçeneği bu adımda yalnız ana şube için ürün açar: başka şube seçiliyken anahtar yok, yerinde tek cümle
-  const [scope, branchList] = await Promise.all([currentBranchScope(), listBranches()]);
-  const siteOption = siteCreateOption({
+  // Şube seçimi artık pencerede (Hangi şubede satılacak): seçenek şube seçiciden bağımsız hesaplanır, pencere seçilen
+  // şubelere göre açar ya da nedenini yazar
+  const siteOption = siteCreateOptionForDialog({
     configured: site.configured,
     writesCreate: site.state.writesCreate,
     categories: site.state.siteCategories,
     homeBranch: site.state.homeBranch,
-    scope,
     branches: branchList,
   });
+  const newBranches: NewProductBranches = {
+    branches: selling.map((b) => ({ id: b.id, name: b.name, site: hasFeature(b, "site") })),
+    defaults: defaultNewProductBranches(scope, selling),
+    homeBranch: site.state.homeBranch,
+  };
+  // Yeni ürünün aynı ad + boy denetimi ve kopyalama listesi bütün ürünlerden (şube kapsamı değil)
+  const productOptions = allRows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    size: r.size,
+    label: `${r.name} · ${r.size}`,
+    categoryId: r.categoryId,
+    active: r.active,
+    price: r.price,
+    fireOverride: r.fireOverridden ? r.fireRate : null,
+  }));
   const newSite: NewProductSite | null = siteOption.kind === "hidden" ? null : { option: siteOption, items: site.snapshot.items.map((i) => ({ id: i.id, name: i.name })) };
 
   const active = rows.filter((r) => r.active);
@@ -197,20 +233,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
                 <span className="-mr-1 rounded-full bg-warn-soft px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-warn tabular">Kasa {num(pos.count)}</span>
               ) : null}
             </ButtonLink>
-            <NewProductButton
-              categories={categories}
-              products={rows.map((r) => ({
-                id: r.id,
-                name: r.name,
-                size: r.size,
-                label: `${r.name} · ${r.size}`,
-                categoryId: r.categoryId,
-                active: r.active,
-                price: r.price,
-                fireOverride: r.fireOverridden ? r.fireRate : null,
-              }))}
-              site={newSite}
-            />
+            <NewProductButton categories={categories} products={productOptions} site={newSite} branches={newBranches} />
           </>
         }
       />
@@ -314,7 +337,20 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       )}
       {/* Süzgeçler (?ara, ?kategori, ?boy, ?durum, ?pasif, ?sirala, ?goster) tablonun içinde adresten okunur; ⌘K
           paleti ve genel bakış bağlantıları aynı adları kullanır. Sunucuya yeniden gidilmez. */}
-      <ProductsTable rows={rows} categories={categories} month={month} monthLabel={ml} target={st.hedefMaliyet} siteConfigured={site.configured} kasa={mk.both} newSite={newSite} />
+      <ProductsTable
+        rows={rows}
+        categories={categories}
+        month={month}
+        monthLabel={ml}
+        target={st.hedefMaliyet}
+        siteConfigured={site.configured}
+        kasa={mk.both}
+        newSite={newSite}
+        newBranches={newBranches}
+        allProducts={productOptions}
+        branchColumn={scope === ALL_BRANCHES}
+        unassignedFilter={canFilterUnassigned(me.role)}
+      />
     </>
   );
 }

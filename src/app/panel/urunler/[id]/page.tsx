@@ -7,13 +7,15 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
+import { branchPriceAt, defaultEffectiveFrom, HOME_BRANCH_ID } from "@/lib/prices/branch";
 import { productBranchPrice } from "@/lib/prices/branch-view";
 import { productDeleteBlocker } from "@/lib/product-delete";
 import { existingSiteRows, siteCreateOption } from "@/lib/site-menu/create";
 import { suggestLinks } from "@/lib/site-menu/names";
+import { fromMinor } from "@/lib/site-menu/slot";
 import { soldOutWhen } from "@/lib/site-menu/sold-out";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -25,10 +27,12 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadProductPriceHistory } from "@/server/data/prices";
 import { productHistoryCounts } from "@/server/data/product-history";
 import { loadRecipeVersions } from "@/server/data/recipe-versions";
+import { loadItemBranchesForProduct } from "@/server/menu/sale-items";
 import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { waterSource } from "../../ayarlar/water-text";
+import type { ProductBranchesInfo } from "./branches-card";
 import { RecipeEditor } from "./recipe-editor";
 
 export const metadata: Metadata = { title: "Reçete kartı" };
@@ -126,6 +130,9 @@ async function RecipeContent({
     loadRecipeVersions(product.id).catch(() => null),
   ]);
   const impact = prices?.impacts.find((i) => i.productId === product.id) ?? null;
+  // Satıldığı şubeler (Ş-E4): satış kaleminin şubeleri ve şubedeki fiyat. Bağsız kalemde panelin şube satırları; bağlı
+  // kalemde sitenin şube fiyatı kopyası (ana şubede taban). Okunamazsa kart görünmez
+  const branchesInfo = await productBranchesInfo(product.id, link?.siteMenuId ?? null).catch(() => null);
 
   // Satılan adet ModPOS + laffogato.net online: Ürünler, Genel bakış ve Claude aracının (panelAdresi) sayısıyla aynı
   const history = productSalesHistory(model, product.id).map((h) => ({ ...h, label: monthLabel(h.month) }));
@@ -221,6 +228,7 @@ async function RecipeContent({
             : null,
       }}
       priceHistory={priceHistory}
+      branches={branchesInfo}
       branchPrice={branchPriceValue !== null && branchPrices?.branch ? { value: branchPriceValue, label: branchPrices.branch.name } : null}
       recipeHistory={recipeHistory}
       soldOutNote={soldOut ? `${soldOut.staff ? "Personel tükendi yaptı" : "Siparişler ekranında tükendi yapıldı"} · ${soldOut.by} ${soldOutWhen(soldOut.at, new Date())}` : null}
@@ -245,4 +253,42 @@ async function RecipeContent({
       }
     />
   );
+}
+
+/** Ürün kartının "Satıldığı şubeler" kartının verisi; kalemi yoksa ya da satırı okunamazsa null */
+async function productBranchesInfo(productId: number, siteMenuId: string | null): Promise<ProductBranchesInfo | null> {
+  const [item, branchList] = await Promise.all([loadItemBranchesForProduct(productId), listBranches()]);
+  if (!item || !item.base || item.archived) return null;
+  const now = new Date();
+  const t = now.getTime();
+  const base = { M: fromMinor(item.base.priceMinor), L: fromMinor(item.base.priceMinorL) };
+  const selling = tillBranches(branchList);
+  // Bağlı kalemde şube fiyatı sitenin satırıdır (Fiyatlar › Şube fiyatı'nın kopyası); ana şubede taban
+  const siteRows = item.bound && siteMenuId ? await Promise.all(selling.filter((b) => b.id !== HOME_BRANCH_ID).map((b) => loadBranchPrices(b.id, now).catch(() => null))) : [];
+  return {
+    productId,
+    saleItemId: item.id,
+    name: item.name,
+    bound: item.bound,
+    base,
+    defaultEffective: defaultEffectiveFrom(now),
+    now: now.toISOString(),
+    branches: selling.map((b) => {
+      const row = item.branches.find((r) => r.branchId === b.id) ?? null;
+      let price: ProductBranchesInfo["branches"][number]["price"] = null;
+      let rows: ProductBranchesInfo["branches"][number]["rows"] = [];
+      if (item.bound) {
+        if (b.id === HOME_BRANCH_ID) price = { ...base, from: null };
+        else {
+          const site = siteRows.find((r) => r?.branch?.id === b.id)?.items.find((i) => i.id === siteMenuId);
+          price = site ? { M: site.current.M, L: site.current.L, from: site.current.from } : null;
+        }
+      } else {
+        rows = item.prices.filter((p) => p.branchId === b.id).map((p) => ({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom }));
+        const p = branchPriceAt(item.base!, rows, t);
+        price = row ? { M: fromMinor(p.priceMinor), L: fromMinor(p.priceMinorL), from: p.from } : null;
+      }
+      return { id: b.id, name: b.name, member: row !== null, onMenu: row?.onMenu ?? false, customerMenu: row?.customerMenu ?? false, price, rows };
+    }),
+  };
 }

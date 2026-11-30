@@ -187,7 +187,7 @@ test("bekleyen öneri aynı ad + boyu tutar (inceleme B14-D1): metin önerenle; 
   assert.equal(pendingProposalIssue(" ", ["Tek"], pending, then), null);
 });
 
-test("bekleyen öneri: Ürünler › Yeni ürün ve Panelde aç ve bağla yeni ürün kilidi altında okur; öneri kilidi menü kilidinden sonra", () => {
+test("bekleyen öneri: Ürünler › Yeni ürün, öneri onayı ve Panelde aç ve bağla yeni ürün kilidi altında okur; öneri kilidi menü kilidinden sonra", () => {
   const data = read("src/server/data/recipe-requests.ts");
   assert.match(data, /export const lockNewProducts = \(tx: \{ execute: \(query: SQL\) => Promise<unknown> \}\) => tx\.execute\(sql`select pg_advisory_xact_lock\(hashtext\('yeni-urun-onerisi'\)\)`\);/);
   // Tek kilit tanımı: eylem dosyası yerel kopya tutmaz ("use server" dosyası yardımcı dışa açamaz)
@@ -195,15 +195,20 @@ test("bekleyen öneri: Ürünler › Yeni ürün ve Panelde aç ve bağla yeni �
   assert.doesNotMatch(requestActions, /pg_advisory_xact_lock/);
   const products = read("src/server/actions/products.ts");
   const create = products.slice(products.indexOf("export async function createProduct"), products.indexOf("const recipeSchema"));
-  const order = ["await lockNewProducts(tx);", "pendingProposalIssue(data.name, [data.size], await pendingNewProposalRows(tx, scope, \"adsiz\"),", "return insertProduct(tx, data,"];
+  // P3 (Ş-E4): yeni ürün şubenin menüsüne girer, kasanın menü işaretini kilitler: önce menü kilidi (kilit sırası tek yönlü)
+  const order = ["await lockMenu(tx);", "await lockNewProducts(tx);", "pendingProposalIssue(data.name, [data.size], await pendingNewProposalRows(tx, scope, \"adsiz\"),", "return insertProduct(tx, data,"];
   for (let i = 1; i < order.length; i++) assert.ok(create.indexOf(order[i - 1]) >= 0 && create.indexOf(order[i - 1]) < create.indexOf(order[i]), `${order[i - 1]} → ${order[i]}`);
   const link = read("src/server/site-menu/link.ts");
   const fromSite = link.slice(link.indexOf("export async function createLinkedProducts"));
   const siteOrder = ["await lockMenu(tx);", "await lockNewProducts(tx);", "pendingProposalIssue(name, sizes, await pendingNewProposalRows(tx, scope, \"adsiz\"), NEW_FROM_SITE_PENDING_THEN)", "insertProduct(tx,"];
   for (let i = 1; i < siteOrder.length; i++)
     assert.ok(fromSite.indexOf(siteOrder[i - 1]) >= 0 && fromSite.indexOf(siteOrder[i - 1]) < fromSite.indexOf(siteOrder[i]), `${siteOrder[i - 1]} → ${siteOrder[i]}`);
-  // Öneri ve onay menü kilidini almaz (kilit sırası tek yönlü: menü → öneri)
-  assert.doesNotMatch(requestActions, /lockMenu/);
+  // Öneri menü kilidini almaz (menüye yazmaz); onay ürün açar, P3'ten beri menü kilidini öneri kilidinden ÖNCE alır
+  // (kilit sırası tek yönlü: menü → öneri; yeni satır var olan kaleme girip şubelerin menü işaretini kilitleyebilir)
+  const proposeBody = requestActions.slice(requestActions.indexOf("export async function proposeNewProduct"), requestActions.indexOf("export async function", requestActions.indexOf("export async function proposeNewProduct") + 10));
+  assert.doesNotMatch(proposeBody, /lockMenu/);
+  const approveBody = requestActions.slice(requestActions.indexOf("export async function approveNewProduct"));
+  assert.ok(approveBody.indexOf("await lockMenu(tx);") > 0 && approveBody.indexOf("await lockMenu(tx);") < approveBody.indexOf("await lockNewProducts(tx);"), "onayda önce menü kilidi");
   // Pencere de göndermeden söyler; Onaylar kartı aynı ad + boyda ürün varken onayı kapatır, o ürünün kartına bağlantı verir
   const dialog = read("src/app/panel/urunler/site/site-new-product.tsx");
   assert.match(dialog, /const proposal = taken \? null : pendingProposalIssue\(clean, sizes, pendingNew, NEW_FROM_SITE_PENDING_THEN\);/);
@@ -269,7 +274,8 @@ test("ürün açma kuralı tek yerde: Yeni ürün ve öneri onayı aynı yardım
   assert.match(helper, /categoryFireDefault\(peers\)/);
   assert.match(helper, /sortOrder: \(m \?\? 0\) \+ 1/);
   const products = read("src/server/actions/products.ts");
-  assert.match(products, /return insertProduct\(tx, data, \{ copyFromId, changedBy: me\.name, changedById: me\.id \}\);/);
+  // P3: Yeni ürün seçilen şubeleri de verir (Hangi şubede satılacak)
+  assert.match(products, /return insertProduct\(tx, data, \{ copyFromId, changedBy: me\.name, changedById: me\.id, branches: chosen\.branches \}\);/);
   // Ürün tablosuna yazan başka ekleme yok (kopya kod kalmadı)
   assert.doesNotMatch(products, /\.insert\(s\.products\)/);
   assert.doesNotMatch(actions, /\.insert\(s\.products\)/);

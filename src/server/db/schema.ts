@@ -493,6 +493,12 @@ export const saleItemBranches = pgTable(
     customerMenu: boolean("customer_menu").notNull().default(false),
     /** Şubedeki sıra (kasada yalnız ürün ilk gelirken uygulanır) */
     sortOrder: integer("sort_order"),
+    /**
+     * Yalnız bu şubeyi değiştiren yazımların sayacı (şube fiyatı, şubenin menüsüne alma ya da çıkarma; göç 0107). Kasaya
+     * giden `rev` = `sale_items.rev` + bu: Marina'nın fiyatı değişince Marina kasasının gördüğü sürüm artar, Tuzla'nın
+     * yanıtı bayt bayt aynı kalır (src/server/menu/sale-items.ts › bumpBranchRevs)
+     */
+    rev: integer("rev").notNull().default(0),
     addedBy: text("added_by"),
     addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: updatedAt(),

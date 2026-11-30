@@ -49,6 +49,7 @@ import type { Size } from "@/lib/calc/types";
 import { RECIPE_COST_NOTE, SIZE_LABELS, SIZES } from "@/lib/constants";
 import { num, pct, tl } from "@/lib/format";
 import type { MonthKasa } from "@/lib/asilpos/kasa";
+import { UNASSIGNED_LABEL } from "@/lib/menu/branches";
 import { priceReminder } from "@/lib/prices/pos";
 import type { SiteMarker } from "@/lib/site-menu/view";
 import { cn, slugify } from "@/lib/utils";
@@ -59,7 +60,7 @@ import { compareBy, LIST_QUERY_KEY, menuAverages, NO_RECIPE_LAST_KEYS, productHr
 import { FilterSheet, FilterSheetButton, FilterSummaryLine, SHEET_CHIP, SheetSection, SheetToggle } from "./filter-sheet";
 import { filterSummary } from "./filter-text";
 import { bulkHref, productSearchText } from "./fiyatlar/logic";
-import { NewProductDialog, type NewProductSite } from "./new-product";
+import { NewProductDialog, type NewProductBranches, type NewProductSite, type ProductOption } from "./new-product";
 import { priceText } from "./price-text";
 import { productCsv } from "./csv";
 
@@ -95,6 +96,11 @@ export interface ProductRow {
    * `price` düzenlenen taban fiyat. Şubenin satırı yoksa null
    */
   branchPrice?: { value: number; label: string } | null;
+  /**
+   * Hangi şubede satılıyor (Ş-E4; satış kaleminin menüsünde olduğu şubeler): "Tümü"de satırda şubeler, şube seçiliyken
+   * yalnız Şubesiz etiketi. `unassigned`: hiçbir şubenin menüsünde değil
+   */
+  branches?: { names: string[]; unassigned: boolean } | null;
 }
 
 /** Kâr ve oranın fiyatı: şubenin fiyatı varsa o, yoksa taban */
@@ -375,7 +381,7 @@ function Metric({ label, children, className }: { label: ReactNode; children: Re
  * Ürün adı hücresi (tablo ve telefon kartı); telefonda durum rozetleri adın altında. Ad, seçili ayla reçete
  * kartını açar. Ürün notu adın yanında ⓘ: bağlantının dışında, tıklamak kartı açmaz.
  */
-function ProductName({ r, compact, month }: { r: ProductRow; compact?: boolean; month: string }) {
+function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compact?: boolean; month: string; branchColumn?: boolean }) {
   const href = productHref(r.id, month);
   return (
     <div className={cn("flex min-w-0 gap-3", compact ? "items-start" : "items-center")}>
@@ -411,7 +417,16 @@ function ProductName({ r, compact, month }: { r: ProductRow; compact?: boolean; 
         {/* Kesilmez, sarılır: uzun kategori adı ürün sütununu genişletip tabloyu kaydırmasın */}
         <span className="block text-[13px] leading-5 text-pretty text-ink-mute">
           {sizeLabel(r.size)} · {r.category}
+          {/* Hangi şubede satılıyor: "Tümü"de şubeler; şube seçiliyken yalnız Şubesiz (Ş-E4) */}
+          {r.branches && branchColumn && !r.branches.unassigned ? <> · {r.branches.names.join(", ")}</> : null}
         </span>
+        {r.branches?.unassigned ? (
+          <span className="mt-0.5 flex">
+            <Badge tone="gray" title="Hiçbir şubenin menüsünde değil: reçete kartında Satıldığı şubeler'den seçin">
+              {UNASSIGNED_LABEL}
+            </Badge>
+          </span>
+        ) : null}
         {compact ? (
           <span className="mt-1 flex flex-wrap gap-1">
             <StatusBadge status={r.status} />
@@ -437,6 +452,10 @@ export function ProductsTable({
   siteConfigured = false,
   kasa = "ModPOS",
   newSite = null,
+  newBranches = null,
+  allProducts = null,
+  branchColumn = false,
+  unassignedFilter = false,
 }: {
   rows: ProductRow[];
   categories: { id: number; name: string }[];
@@ -448,8 +467,16 @@ export function ProductsTable({
   siteConfigured?: boolean;
   /** Ayın kasası, parantez içinde (src/lib/asilpos/kasa.ts monthKasa: "ModPOS", "AsilPOS", "ModPOS / AsilPOS"; E-39) */
   kasa?: MonthKasa["both"];
-  /** Yeni ürün › "Sitede de satılsın" (B2); site bağı yoksa null */
+  /** Yeni ürün › "Müşteri menüsünde de göster" (eski adı "Sitede de satılsın"; B2); site bağı yoksa null */
   newSite?: NewProductSite | null;
+  /** Yeni ürün › "Hangi şubede satılacak" (Ş-E4) */
+  newBranches?: NewProductBranches | null;
+  /** Yeni ürünün aynı ad + boy denetimi ve kopyalama listesi: bütün ürünler (liste şube kapsamlıyken de) */
+  allProducts?: ProductOption[] | null;
+  /** "Tümü" seçili: satırda ürünün şubeleri */
+  branchColumn?: boolean;
+  /** "Şubesiz" süzgeci (yalnız yönetici; src/lib/menu/branches.ts › canFilterUnassigned) */
+  unassignedFilter?: boolean;
 }) {
   const reduce = useCalmMotion();
   // Süzgeçler adreste: ?ara=latte&kategori=3&boy=L&durum=Dikkat,Düşük kâr&pasif=1&sirala=unitProfit.desc&goster=tumu
@@ -461,6 +488,8 @@ export function ProductsTable({
   const [pasif, setPasif] = useQueryState<string>("pasif", "");
   const [sira, setSira] = useQueryState<string>("sirala", "");
   const [goster, setGoster] = useQueryState<string>("goster", "");
+  // Şubesiz süzgeci (?subesiz=1; Ş-E4): yalnız hiçbir şubenin menüsünde olmayan ürünler, yalnız yöneticiye
+  const [subesiz, setSubesiz] = useQueryState<string>("subesiz", "");
   const pageSize = (PAGE_SIZES.find((p) => p.value === goster) ?? PAGE_SIZES[0]).size;
 
   // Karttaki "← Ürünler" bu süzgeçlere dönsün: listenin adres sorgusu oturumda saklanır (yalnızca bu tarayıcıda)
@@ -484,6 +513,8 @@ export function ProductsTable({
   const size = SIZES.includes(boy as Size) ? (boy as Size) : null;
   const statuses = useMemo(() => durum.split(",").filter((s): s is ProductStatus => STATUSES.includes(s as ProductStatus)), [durum]);
   const showInactive = pasif === "1";
+  const unassignedCount = unassignedFilter ? rows.filter((r) => r.branches?.unassigned).length : 0;
+  const onlyUnassigned = unassignedFilter && subesiz === "1";
   const sort = useMemo(() => parseSort(sira), [sira]);
   // Sade görünümde gizli bir sütuna göre sıralanınca o sütun da görünür (sıra açıklamasız kalmasın)
   const col = (k: SortKey) => details || sort?.key === k;
@@ -504,9 +535,10 @@ export function ProductsTable({
           (includeInactive || r.active) &&
           (category === null || r.categoryId === category) &&
           (size === null || r.size === size) &&
+          (!onlyUnassigned || r.branches?.unassigned === true) &&
           matches(searchText(r), q),
       ),
-    [rows, q, category, size, includeInactive],
+    [rows, q, category, size, includeInactive, onlyUnassigned],
   );
 
   // Çipler süzgeçle kaybolmaz (sayı 0 olabilir): telefondaki pencerede satırlar kaymasın
@@ -546,7 +578,7 @@ export function ProductsTable({
     return list;
   }, [base, statuses, sort]);
 
-  const paged = useUrlPaged(filtered, pageSize, `${q}|${category}|${size}|${durum}|${includeInactive}|${sira}|${pageSize}`);
+  const paged = useUrlPaged(filtered, pageSize, `${q}|${category}|${size}|${durum}|${includeInactive}|${onlyUnassigned}|${sira}|${pageSize}`);
 
   // Görünen ürünlerin bu ayki toplamları ve menü ortalaması (tablonun alt satırı ve telefon özeti)
   // Brüt kâr reçeteli satılanlardan (kartla aynı kural); net ciro görünen bütün satılanlardan
@@ -597,10 +629,10 @@ export function ProductsTable({
     </TH>
   );
 
-  const anyFilter = q.trim() !== "" || category !== null || size !== null || statuses.length > 0 || showInactive;
+  const anyFilter = q.trim() !== "" || category !== null || size !== null || statuses.length > 0 || showInactive || onlyUnassigned;
   const clearFilters = () => {
     setQ("");
-    clearQuery(["ara", "kategori", "boy", "durum", "pasif"]);
+    clearQuery(["ara", "kategori", "boy", "durum", "pasif", "subesiz"]);
   };
   // Telefondaki "Süzgeç" düğmesinin rozeti ve özeti (arama kutusu ayrı, hep görünür)
   const summary = filterSummary([
@@ -608,8 +640,9 @@ export function ProductsTable({
     categories.find((c) => c.id === category)?.name,
     size ? SIZE_LABELS[size] : null,
     showInactive && "Pasifler dahil",
+    onlyUnassigned && UNASSIGNED_LABEL,
   ]);
-  const clearSheet = () => clearQuery(["kategori", "boy", "durum", "pasif"]);
+  const clearSheet = () => clearQuery(["kategori", "boy", "durum", "pasif", "subesiz"]);
   // Görünen ürünlerle Fiyatlar › Toplu değiştir (kategori, boy, arama, pasifler; durum süzgeci orada yok). Arama yalnız
   // pasiflerle eşleştiği için gösterilen pasifler de gider
   const bulk = bulkHref({ categoryId: category, size, q, includeInactive });
@@ -754,6 +787,11 @@ export function ProductsTable({
             Pasifleri de göster
           </FilterChip>
         ) : null}
+        {unassignedCount || onlyUnassigned ? (
+          <FilterChip active={onlyUnassigned} onToggle={() => setSubesiz(onlyUnassigned ? "" : "1")} count={unassignedCount}>
+            {UNASSIGNED_LABEL}
+          </FilterChip>
+        ) : null}
         </div>
       </FilterBar>
 
@@ -818,6 +856,15 @@ export function ProductsTable({
             ))}
           </div>
         </SheetSection>
+        {unassignedCount || onlyUnassigned ? (
+          <SheetToggle
+            title="Yalnız Şubesiz ürünler"
+            description={`${num(unassignedCount)} ürün hiçbir şubenin menüsünde değil`}
+            checked={onlyUnassigned}
+            onChange={(v) => setSubesiz(v ? "1" : "")}
+            label="Yalnız Şubesiz ürünleri göster"
+          />
+        ) : null}
         {inactiveCount ? (
           <SheetToggle
             title="Pasif ürünleri de göster"
@@ -927,7 +974,7 @@ export function ProductsTable({
                   return (
                     <TR key={r.id}>
                       <TD sticky className="max-w-[15rem] min-w-48">
-                        <ProductName r={r} month={month} />
+                        <ProductName r={r} month={month} branchColumn={branchColumn} />
                       </TD>
                       <TD numeric>
                         <PriceCell key={`${r.id}:${r.price}`} row={r} />
@@ -1048,7 +1095,7 @@ export function ProductsTable({
                 className="relative rounded-2xl px-3 py-3.5 transition-colors has-[[data-card-link]:active]:bg-surface/70 [@media(hover:hover)]:has-[[data-card-link]:hover]:bg-surface/50"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <ProductName r={r} compact month={month} />
+                  <ProductName r={r} compact month={month} branchColumn={branchColumn} />
                   <PriceCell key={`${r.id}:${r.price}`} row={r} className="z-10 shrink-0" />
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2">
@@ -1201,7 +1248,8 @@ export function ProductsTable({
       {creating !== null ? (
         <NewProductDialog
           categories={categories}
-          products={rows.map((r) => ({
+          branches={newBranches}
+          products={allProducts ?? rows.map((r) => ({
             id: r.id,
             name: r.name,
             size: r.size,

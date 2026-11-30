@@ -34,6 +34,7 @@ import { recordRecipeVersion } from "@/server/data/recipe-versions";
 import { approvedNewPairs, lockNewProducts } from "@/server/data/recipe-requests";
 import { currentSnapshot } from "@/server/data/recipe-snapshot";
 import { getDb, schema as s } from "@/server/db";
+import { lockMenu } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMoney, zOptText } from "./util";
@@ -431,6 +432,9 @@ export async function approveNewProduct(input: z.input<typeof approveNewSchema>)
     const settings = await loadSettings();
     const db = getDb();
     const outcome = await db.transaction(async (tx) => {
+      // Kilit sırası (src/server/menu/sale-items.ts): önce menü kilidi, sonra yeni ürün önerisinin kilidi. Yeni satır
+      // aynı adın var olan kalemine girerse o kalemin şubelerinin menü işaretini de kilitler
+      await lockMenu(tx);
       await lockNewProducts(tx);
       const [req] = await tx.select().from(s.recipeChangeRequests).where(eq(s.recipeChangeRequests.id, data.id)).for("update");
       if (!req) throw new UserError("Öneri bulunamadı");

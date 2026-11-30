@@ -316,6 +316,11 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   fiyat ve anı, planlanan değişiklikler (İptal). **Değiştir**: M, L (kalem iki boyluysa), Geçerlilik, "Taban fiyata
   dön". Alanlar şubenin Geçerlilik anındaki fiyatını gösterir (arada planlı satır olabilir); yalnız kullanıcının yazdığı
   boy gönderilir, dokunulmayan boy yukarıdaki kuralla kalır (taban L'yi izleyen L sabitlenmez, planlı L ezilmez).
+- **Şube fiyatı › "<şube>: yalnız panelde olan ürünler"** (Ş-E4, 30 Kasım 2026): şubenin menüsündeki siteye bağlı
+  olmayan ürünler. Taban panelin fiyatıdır; şube fiyatı panelde yazılır (`sale_item_branch_prices`, `source = 'panel'`),
+  siteye gitmez, site bağlantısından bağımsızdır; kural aynı (satır, Geçerlilik, tabana dön, İptal). Yalnız o şubenin
+  kasaya giden menü işareti oynar. Ürün kartının "Satıldığı şubeler" kartı aynı pencereyi açar ve Tuzla'nın satırını da
+  yazar (bağsız üründe taban sitenin fiyatı değildir). [SUBE.md](SUBE.md) › Hangi şubede satılacak.
 - **Eski fiyattan satılanlar** (`?sekme=eski`): şubenin fiyat değişiklikleri, boy boy (yalnız değişen boy), durumuyla;
   altında son 90 günde o gün geçerli fiyattan farklı liste fiyatıyla satılanlar (gün, kalem, satılan, olması gereken,
   adet, fark).

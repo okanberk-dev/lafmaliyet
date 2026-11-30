@@ -147,6 +147,12 @@ export interface SiteProductInput {
   priceMinorL: number;
   taxRatePct: number | null;
   onMenu: boolean;
+  /**
+   * Yeni ürün › "Hangi şubede satılacak" (Ş-E4): sitede açmak için sitenin ana şubesi seçilmiş olmalı. Siteye bağlı ürünün
+   * şubeleri sitenin kuralıyla yazılır (site özelliği açık şubeler; tasarım §2.3, §8.1): öbür seçilen şubeler eklenmez.
+   * Verilmezse bugünkü kural (şube seçici)
+   */
+  branches?: string[];
 }
 
 export type SiteProductResult =
@@ -182,21 +188,23 @@ export type SiteProductResult =
  * `writes.create` ve `homeBranch` duyurusu, şube seçimi ("Tümü" ya da ana şube) ve sitenin kategorisi. Değilse
  * UserError; siteye istek gitmez.
  */
-async function siteCreateContext(categoryKey: string) {
+async function siteCreateContext(categoryKey: string, branches?: readonly string[]) {
   if (!siteLinkSecret()) throw new UserError(LINK_OFF_ERROR);
   const state = await readMenuSyncState();
   if (!state.writesCreate || !state.homeBranch) throw new UserError(SITE_CREATE_UNSUPPORTED);
   const scope = await currentBranchScope();
   const home = (await listBranches()).find((b) => b.id === state.homeBranch);
   if (!home) throw new UserError(SITE_CREATE_UNSUPPORTED);
-  // Bu adımda yalnız ana şube için (K28): başka şube seçiliyken siteye istek gitmez, ürün kasadan ya da Uzaktan'dan eklenir
-  if (!siteScopeAllowed(scope, home.id)) throw new UserError(otherBranchMessage(home.name));
+  // Bu adımda yalnız ana şube için (K28): başka şube seçiliyken siteye istek gitmez, ürün kasadan ya da Uzaktan'dan eklenir.
+  // Yeni ürün penceresi "Hangi şubede satılacak"ı gönderir (Ş-E4): ana şube seçildiyse açılır (şube seçiciden bağımsız);
+  // göndermeyen eski istemcide bugünkü kural (şube seçici "Tümü" ya da ana şube)
+  if (branches ? !branches.includes(home.id) : !siteScopeAllowed(scope, home.id)) throw new UserError(otherBranchMessage(home.name));
   if (!state.siteCategories.some((c) => c.key === categoryKey)) throw new UserError("Sitenin kategorisi bulunamadı; sayfayı yenileyin");
   return { scope, home };
 }
 
 export async function createSiteProduct(user: { id?: number; name: string }, input: SiteProductInput): Promise<SiteProductResult> {
-  const { scope, home } = await siteCreateContext(input.categoryKey);
+  const { scope, home } = await siteCreateContext(input.categoryKey, input.branches);
   const name = cleanName(input.name);
   const siteName = cleanSiteName(input.siteName);
   const rows = createRows(input.priceMinorL, input.size);

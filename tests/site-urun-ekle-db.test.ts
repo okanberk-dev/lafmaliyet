@@ -374,6 +374,26 @@ describe("Yeni ürün sitede de açılır: sahte siteyle", { skip: !SERVER_URL &
     assert.equal(posts.length, 0);
   });
 
+  test("Hangi şubede satılacak (Ş-E4): ana şube seçildiyse bugünkü gibi sitede açılır (şube seçici ne olursa olsun); seçilmediyse reddeder, istek gitmez", async () => {
+    const before = await productCount();
+    const marina = await withBranchScope("hepsi", () => actions.createProductOnSite(input({ name: "Yalnız Yan Latte", siteName: "Yalnız Yan Latte", branches: ["marina"] })));
+    assert.equal(marina.ok, false, JSON.stringify(marina));
+    assert.equal(marina.ok ? "" : marina.error, "Bu seçenek şimdilik yalnız Ana Köşk için. Bu şubenin ürününü kasadan ya da telefondan (AsilPOS Uzaktan) ekleyin.");
+    assert.equal(posts.length, 0);
+    assert.equal(await productCount(), before);
+    // Ana şube seçili: bugünkü davranış (siteye gider, M ve L bağlı açılır); şube seçici Yan Şube olsa da
+    const home = await withBranchScope("marina", () => actions.createProductOnSite(input({ name: "Şubeli Latte", siteName: "Şubeli Latte", branches: ["tuzla", "marina"] })));
+    assert.equal(home.ok && home.data.status, "created", JSON.stringify(home));
+    assert.equal(posts.length, 1);
+    const created = await rows("Şubeli Latte");
+    assert.deepEqual(created.map((r) => [r.size, Boolean(r.siteMenuId)]).sort(), [["L", true], ["M", true]]);
+    // Bağlı ürünün şubeleri sitenin kuralıyla: site özelliği açık şubeler (bugünkü gibi; seçim onları değiştirmez)
+    const [p] = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.name, "Şubeli Latte")).limit(1);
+    const branchesOf = await db.select({ b: s.saleItemBranches.branchId }).from(s.saleItemBranches).where(eq(s.saleItemBranches.saleItemId, p.saleItemId!));
+    const siteBranches = (await db.execute(sql`SELECT id FROM branches WHERE 'site' = ANY (features) ORDER BY id`)).map((r) => String(r.id));
+    assert.deepEqual(branchesOf.map((x) => x.b).sort(), siteBranches);
+  });
+
   test("yalnız ana şube için: başka şube seçiliyken reddeder, istek gitmez; ana şubede ve Tümü'de açılır", async () => {
     const before = await productCount();
     const other = await withBranchScope("marina", () => actions.createProductOnSite(input({ name: "Yan Şube Latte", siteName: "Yan Şube Latte" })));

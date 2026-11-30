@@ -1,0 +1,188 @@
+import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { branchPriceAt, BRANCH_PRICE_MAX_AHEAD_MS, BRANCH_PRICE_PAST_SLACK_MS, type BranchPriceRule, type BranchPriceSet, type SlotPrices } from "@/lib/prices/branch";
+import { SITE_MONEY_MAX_MINOR } from "@/lib/site-menu/schema";
+import { fromMinor, toMinor } from "@/lib/site-menu/slot";
+
+/**
+ * "Hangi şubede satılacak" (Ş-E4; tasarım docs/planlar/kasa-menu-panelden.md §2.4, §2.5, §8.1; P3). Saf modül: Yeni ürün,
+ * ürün kartının "Satıldığı şubeler" kartı, Ürünler listesinin şube kapsamı, Fiyatlar › Şube fiyatı ve sunucu yazımı
+ * (src/server/menu/sale-items.ts) aynı kuralları okur.
+ *
+ * - **Üyelik** satış kaleminindir (`sale_item_branches`): satırı olan ve `on_menu` açık şubede kalem menüdedir. Satır
+ *   silinmez; şubeden çıkarmak `on_menu = false`'tur (kasa "kaldırıldı"yı satırdan okur).
+ * - **Bağlı kalem** (laffogato.net'te de olan): şubeleri sitenin durumunu izler; sitede kalıcı şube bilgisi gelene dek
+ *   (§8.1) panelde değiştirilmez. Bağsız kalemin şubesi ve şube fiyatı yalnız panelde yazılır.
+ * - **Şubesiz** kalem: hiçbir şubenin menüsünde değil (geçişten önce açılmış bağsız ürünler; tasarım §2.3 madde 4).
+ *   Ürünler listesinde şube seçiliyken de "Şubesiz" etiketiyle görünür: geçişte listede görünen hiçbir ürün kaybolmasın
+ *   (P3 kararı; yönetici şubesini seçince yalnız o şubenin listesinde kalır).
+ */
+
+/** Kalemin şubedeki satırı (ekranların okuduğu kısmı) */
+export interface MembershipRow {
+  branchId: string;
+  onMenu: boolean;
+  customerMenu: boolean;
+}
+
+/** Bir ürün satırının (boyun) kalemi ve kalemin şubeleri */
+export interface ItemMembership {
+  saleItemId: number | null;
+  /** Kalem laffogato.net'e bağlı (şubeleri sitenin durumunu izler) */
+  bound: boolean;
+  branches: MembershipRow[];
+}
+
+/** Hiçbir şubenin menüsünde olmayan kalemin etiketi ve süzgecinin adı */
+export const UNASSIGNED_LABEL = "Şubesiz";
+
+/** Bağlı kalemin şubeleri neden değişmez (kartta ve eylemin hatasında aynı metin) */
+export const BOUND_BRANCHES_TEXT =
+  "Bu ürün laffogato.net menüsüne bağlı: şubeleri sitenin durumunu izler. Sitede ürünün şubesi kalıcı bilgi olunca (tasarım §8.1) buradan değiştirilecek; o güne dek değişmez.";
+
+/**
+ * Menüsünü panelden de alan (`karma`) bir şubenin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4, R5):
+ * kasada panelden gelmiş ürünün sitedeki ikizi açılırdı. Şube `panel` kipine geçince serbest
+ */
+export function karmaLinkBlockedText(branchNames: string): string {
+  return `Bu ürün ${branchNames} kasasına Asil yönetim panelinden gidiyor (menünün kaynağı geçiş dönemi): siteye bağlanırsa kasada ikizi açılır. Önce o şubenin menüsünden çıkarın.`;
+}
+
+/** "Tümü"de şube seçilmeden yeni ürün açılmaz */
+export const NEW_PRODUCT_BRANCHES_REQUIRED = "Hangi şubede satılacağını seçin";
+
+/** Kalemin menüsünde olduğu şubeler (on_menu açık), verilen sırayla */
+export function menuBranchIds(m: Pick<ItemMembership, "branches">): string[] {
+  return m.branches.filter((b) => b.onMenu).map((b) => b.branchId);
+}
+
+/** Hiçbir şubenin menüsünde değil (satırı yok ya da hepsi kaldırılmış) */
+export function isUnassigned(m: Pick<ItemMembership, "branches">): boolean {
+  return menuBranchIds(m).length === 0;
+}
+
+/**
+ * Ürünler listesinde görünür mü: "Tümü"de her ürün; şube seçiliyken o şubenin menüsündeki ürünler ve Şubesiz ürünler
+ * (etiketiyle). Öbür şubenin menüsündeki ürün görünmez
+ */
+export function inBranchList(m: Pick<ItemMembership, "branches">, scope: BranchScope): boolean {
+  if (scope === ALL_BRANCHES) return true;
+  return isUnassigned(m) || menuBranchIds(m).includes(scope);
+}
+
+/** "Şubesiz" süzgeci yalnız yöneticiye (Ürünler zaten yalnız yöneticinin; başka ekran listeyi açarsa aynı kural) */
+export function canFilterUnassigned(role: string | null | undefined): boolean {
+  return role === "admin";
+}
+
+/** Yeni ürün penceresinin varsayılan seçimi: seçili şube satılabilen şubelerdense o, değilse ("Tümü") boş */
+export function defaultNewProductBranches(scope: BranchScope, branches: readonly { id: string }[]): string[] {
+  return scope !== ALL_BRANCHES && branches.some((b) => b.id === scope) ? [scope] : [];
+}
+
+/**
+ * Yeni ürünün şubeleri (sunucu): verilen liste tekilleşir, satılabilen şubelerde olmalı ve en az biri seçilmeli.
+ * Eski istemci (alan yok) şube seçimiyle açar: seçili şube satılabilen bir şubeyse o, "Tümü"de şubesiz (bugünkü davranış)
+ */
+export function resolveNewProductBranches(
+  given: readonly string[] | null | undefined,
+  scope: BranchScope,
+  branches: readonly { id: string }[],
+): { ok: true; branches: string[] } | { ok: false; error: string } {
+  if (given === undefined || given === null) return { ok: true, branches: defaultNewProductBranches(scope, branches) };
+  const ids = [...new Set(given)];
+  if (!ids.length) return { ok: false, error: NEW_PRODUCT_BRANCHES_REQUIRED };
+  const unknown = ids.find((id) => !branches.some((b) => b.id === id));
+  if (unknown) return { ok: false, error: "Seçilen şubelerden biri açık bir şube değil; sayfayı yenileyin" };
+  return { ok: true, branches: branches.filter((b) => ids.includes(b.id)).map((b) => b.id) };
+}
+
+/**
+ * "Müşteri menüsünde de göster" (bugünkü "Sitede de satılsın"ın yeni adı): ürün laffogato.net'te de açılır (uygulama,
+ * masa QR'ı, Tuzla'da web) ve sitenin ana şubesinin kasasına gider. Yalnız seçilen şubelerden biri `site` özelliği açık
+ * şubeyse görünür; sitenin ana şubesi seçiliyse açılabilir. Ana şube dışındaki site şubesi (Marina) için siteye yazım
+ * sitede kalıcı şube bilgisine bağlı (tasarım §8.1, P5): o güne dek kapalı, nedeni yazılı.
+ */
+export type CustomerMenuChoice =
+  | { kind: "hidden" }
+  | { kind: "available" }
+  | { kind: "blocked"; reason: string };
+
+export function customerMenuChoice(input: {
+  selected: readonly string[];
+  /** Satılabilen şubeler, `site` özelliğiyle */
+  branches: readonly { id: string; name: string; site: boolean }[];
+  /** Sitenin ana şubesi (siteye yazım yalnız onun için); bilinmiyorsa null */
+  homeBranch: string | null;
+}): CustomerMenuChoice {
+  const siteSelected = input.branches.filter((b) => b.site && input.selected.includes(b.id));
+  if (!siteSelected.length) return { kind: "hidden" };
+  if (input.homeBranch && input.selected.includes(input.homeBranch)) return { kind: "available" };
+  const names = siteSelected.map((b) => b.name).join(" ve ");
+  return { kind: "blocked", reason: customerMenuBlockedText(names) };
+}
+
+/** Ana şube dışındaki site şubesinde seçeneğin yerindeki cümle */
+export function customerMenuBlockedText(names: string): string {
+  return `${names} için müşteri menüsüne (uygulama, masa QR'ı) yazım henüz yok: laffogato.net'te ürünün şubesi kalıcı bilgi olunca açılacak. Ürün yalnız seçilen şubelerin kasasına gider.`;
+}
+
+// ---------------------------------------------------------------- Bağsız kalemin şube fiyatı
+
+export type PanelBranchPricePlan =
+  | { kind: "write"; row: { priceMinor: number | null; priceMinorL: number; effectiveFrom: string }; before: SlotPrices; after: SlotPrices }
+  /** Şubenin o andaki fiyatı zaten bu */
+  | { kind: "none" }
+  | { kind: "refuse"; error: string };
+
+const at = (iso: string) => {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : Number.NaN;
+};
+const slots = (p: { priceMinor: number; priceMinorL: number }): SlotPrices => ({ M: fromMinor(p.priceMinor), L: fromMinor(p.priceMinorL) });
+
+/**
+ * Bağsız kalemin bir şubedeki fiyatı (satırın sahibi panel; tasarım §2.2). Sitenin şube fiyatıyla aynı kural
+ * (src/lib/prices/branch.ts › branchPriceAt): satır bir andan sonrakinin anına dek geçerli, `priceMinor` null "tabana
+ * dön", `priceMinorL` 0 "taban L". Her şube satır alabilir (Tuzla dahil: bağsız kalemde taban sitenin fiyatı değil,
+ * panelin fiyatıdır). Değişmeyen boy şubenin o andaki kendi değerini taşır. Reddedilir: 0 ya da eksi fiyat, tavan üstü,
+ * tek boylu kaleme L, geçmişte (5 dakikadan eski) ya da 90 günden ileri an.
+ */
+export function planPanelBranchPrice(input: {
+  /** Kalemin tabanı, kuruş (M ya da tek satırı; L yoksa 0) */
+  base: { priceMinor: number; priceMinorL: number };
+  /** Kalemin bu şubedeki satırları */
+  rows: readonly BranchPriceRule[];
+  effectiveFrom: string;
+  set: BranchPriceSet;
+  now: Date;
+}): PanelBranchPricePlan {
+  const { base, rows, effectiveFrom, set } = input;
+  const t = at(effectiveFrom);
+  if (!Number.isFinite(t)) return { kind: "refuse", error: "Geçerlilik tarihini ve saatini seçin" };
+  if (t < input.now.getTime() - BRANCH_PRICE_PAST_SLACK_MS) return { kind: "refuse", error: "Geçerlilik geçmişte olamaz: satılmış ürünün fiyatı değişmez" };
+  if (t > input.now.getTime() + BRANCH_PRICE_MAX_AHEAD_MS) return { kind: "refuse", error: "Geçerlilik en çok 90 gün ileride olabilir" };
+  const current = branchPriceAt(base, rows, t);
+  let own: BranchPriceRule | null = null;
+  for (const r of rows) if (at(r.effectiveFrom) <= t && (!own || at(r.effectiveFrom) > at(own.effectiveFrom))) own = r;
+  const ownRow = own && own.priceMinor !== null ? own : null;
+  let priceMinor: number | null;
+  let priceMinorL: number;
+  if ("base" in set) {
+    priceMinor = null;
+    priceMinorL = 0;
+  } else {
+    if (set.M === undefined && set.L === undefined) return { kind: "none" };
+    if (set.L !== undefined && !(base.priceMinorL > 0)) return { kind: "refuse", error: "Ürün tek boy: L fiyatı yok" };
+    for (const v of [set.M, set.L]) {
+      if (v === undefined) continue;
+      if (!(Number.isFinite(v) && toMinor(v) >= 1)) return { kind: "refuse", error: "Şube fiyatı 0 ya da eksi olamaz" };
+      if (toMinor(v) > SITE_MONEY_MAX_MINOR) return { kind: "refuse", error: "Fiyat üst sınırı aşıyor" };
+    }
+    priceMinor = set.M !== undefined ? toMinor(set.M) : (ownRow?.priceMinor ?? current.priceMinor);
+    priceMinorL = set.L !== undefined ? toMinor(set.L) : ownRow ? ownRow.priceMinorL : 0;
+  }
+  const before = slots(current);
+  const after = slots(branchPriceAt(base, [{ priceMinor, priceMinorL, effectiveFrom }], t));
+  if (toMinor(after.M) === toMinor(before.M) && toMinor(after.L) === toMinor(before.L)) return { kind: "none" };
+  return { kind: "write", row: { priceMinor, priceMinorL, effectiveFrom: new Date(t).toISOString() }, before, after };
+}

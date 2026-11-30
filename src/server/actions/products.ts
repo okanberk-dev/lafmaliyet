@@ -13,7 +13,10 @@ import { LINK_CHANGED_TEXT, priceMovedText, priceRefusedText, seenPriceDecision 
 import { isStaleFailure } from "@/lib/site-menu/push";
 import { panelIsActive } from "@/lib/site-menu/slot";
 import { keepSeen } from "@/lib/site-menu/sold-out";
+import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
+import { resolveNewProductBranches } from "@/lib/menu/branches";
 import { requireAdmin } from "@/server/auth/dal";
+import { listBranches } from "@/server/branches";
 import { currentBranchScope } from "@/server/branch-scope";
 import { loadModel, loadSettings } from "@/server/data/dataset";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
@@ -137,26 +140,42 @@ const productSchema = z.object({
   price: zMoney.min(0),
 });
 
-export async function createProduct(input: z.input<typeof productSchema> & { copyFromId?: number | null }) {
+export async function createProduct(input: z.input<typeof productSchema> & { copyFromId?: number | null; branches?: string[] | null }) {
   return attempt(async () => {
     const me = await requireAdmin();
     const data = productSchema.parse(input);
     const copyFromId = z.number().int().positive().nullish().parse(input.copyFromId) ?? null;
     // Denetim bütün şubelerin önerisine bakar (menü ortak); öbür şubenin önerisi önerenin adı olmadan (şube ayrımı)
     const scope = await currentBranchScope();
+    // Hangi şubede satılacak (Ş-E4; docs/planlar/kasa-menu-panelden.md §2.5): seçilen şubelerin menüsüne girer, o
+    // şubelerin kasaya giden menü işareti aynı işlemde oynar. "Tümü"de seçim zorunlu; eski istemci (alan yok) seçili
+    // şubeyle açar, "Tümü"de şubesiz (src/lib/menu/branches.ts › resolveNewProductBranches)
+    const selling = tillBranches(await listBranches());
+    const chosen = resolveNewProductBranches(z.array(z.string().max(BRANCH_ID_MAX)).max(20).nullish().parse(input.branches), scope, selling);
+    if (!chosen.ok) throw new UserError(chosen.error);
     // Aynı ad + boy denetimi, kopyalama, kategoriden zayi oranı, sıra ve fiyat geçmişinin ilk satırı: personelin yeni
     // ürün önerisinin onayıyla ortak yardımcıda (src/server/data/product-create.ts). Aynı ad + boyda bekleyen öneri
     // varsa ürün açılmaz: öneri onayda "zaten var"a takılır, reçetesi ürüne ulaşmazdı (denetim B14)
     const result = await getDb().transaction(async (tx) => {
+      // Kilit sırası (src/server/menu/sale-items.ts): önce menü kilidi, sonra yeni ürün önerisinin kilidi; yeni satır
+      // şubenin menüsüne girer ya da var olan kaleme katılır (kalemi ve şubelerin sayacını kilitler)
+      await lockMenu(tx);
       await lockNewProducts(tx);
       const pending = pendingProposalIssue(data.name, [data.size], await pendingNewProposalRows(tx, scope, "adsiz"), "önce Onaylar'da onaylayın ya da reddedin");
       if (pending) throw new UserError(pending);
-      return insertProduct(tx, data, { copyFromId, changedBy: me.name, changedById: me.id });
+      return insertProduct(tx, data, { copyFromId, changedBy: me.name, changedById: me.id, branches: chosen.branches });
     });
-    await logActivity(me, "Yeni ürün", `${data.name} ${data.size}${copyFromId ? ` (${result.lines} malzemelik reçete kopyalandı)` : ""}`);
+    const names = chosen.branches.map((id) => selling.find((b) => b.id === id)?.name ?? id);
+    await logActivity(
+      me,
+      "Yeni ürün",
+      `${data.name} ${data.size}${copyFromId ? ` (${result.lines} malzemelik reçete kopyalandı)` : ""}${names.length ? ` · satıldığı şube: ${names.join(", ")}` : ""}`,
+      // Tek şubeyse kaydın şubesi o; birden çoksa işletme geneli (şubeler ayrıntıda)
+      chosen.branches.length === 1 ? { branchId: chosen.branches[0] } : chosen.branches.length > 1 ? { branchId: null } : {},
+    );
     refresh();
     /** Kopyalamada neyin geldiği, kopyasızda kategoriden gelen zayi oranı: bildirimde söylenir (sessizce taşınmasın) */
-    return result;
+    return { ...result, branches: chosen.branches };
   });
 }
 

@@ -968,6 +968,46 @@ Kasa menüsü tasarımının P1'i ([planlar/kasa-menu-panelden.md](planlar/kasa-
 Göç `0106_satis_kalemi_veri` yalnız siteye bağlı kalemleri `site` özelliği açık şubelere (Tuzla, Marina) yazar; bağlı
 olmayan ürün hiçbir şubeye üye yapılmaz (KM-2). P1'de hiçbir ekran okumaz; şube seçimi P3'te.
 
+### Hangi şubede satılacak (Ş-E4, 30 Kasım 2026)
+
+Kasa menüsü tasarımının P3'ü ([planlar/kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) §2.4, §2.5, §8.1). Kural
+saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.ts`'te.
+
+- **Yeni ürün:** "Hangi şubede satılacak" (çoklu; açık fiziksel şubeler). Varsayılan seçili şube; "Tümü"de boş ve
+  zorunlu ("Hangi şubede satılacağını seçin"). Ürün seçilen şubelerin menüsüne girer (`sale_item_branches`, `on_menu`);
+  o şubelerin kasaya giden menü işareti aynı işlemde oynar. İşlem geçmişi "Yeni ürün · … · satıldığı şube: Marina"
+  (tek şubede kaydın şubesi o, birden çokta işletme geneli). Alanı göndermeyen eski sekme seçili şubeyle açar ("Tümü"de
+  şubesiz, bugünkü gibi).
+- **"Müşteri menüsünde de göster"** (eski adı "Sitede de satılsın"; [SITE-MENU.md](SITE-MENU.md)): yalnız `site`
+  özelliği açık bir şube seçiliyken görünür, sitenin ana şubesi (Tuzla) seçiliyken açılır. Davranış bugünkü gibi: siteye,
+  uygulamaya ve Tuzla kasasına gider; siteye bağlı ürünün şubeleri sitenin kuralıyla yazılır (öbür seçilen şubeler
+  eklenmez, pencere söyler). Yalnız Marina seçiliyse kapalı, nedeni yazılı (sitede şube kalıcı bilgisi gelene dek, §8.1).
+- **Ürün kartı › Satıldığı şubeler:** şube şube menüde mi, müşteri menüsünde mi, şubedeki fiyat. **Bağsız** üründe
+  şubenin menüsüne alma ya da çıkarma (satır silinmez, `on_menu = false`: kasa "kaldırıldı"yı okur) ve **şube fiyatı**
+  buradan, yalnız panelde (`sale_item_branch_prices`, `source = 'panel'`; Tuzla dahil her şube). **Bağlı** üründe salt
+  okunur, nedeni yazılı: şubeleri sitenin durumunu izler (§8.1); şube fiyatı Fiyatlar › Şube fiyatı'ndan önce siteye.
+- **Ürünler listesi şube kapsamlı:** şube seçiliyken yalnız o şubenin menüsündeki ürünler ve **Şubesiz** ürünler
+  (hiçbir şubenin menüsünde olmayan; satırda "Şubesiz" etiketi); "Tümü"de hepsi, satırın ikinci satırında şubeler.
+  **"Şubesiz" süzgeci** (`?subesiz=1`) yalnız yöneticiye. *Karar:* tasarım §2.5 Şubesiz ürünü yalnız "Tümü"de ve
+  süzgeçte gösterir; geri doldurma (0106) geçişten önceki bağsız ürünleri hiçbir şubeye üye yapmadığı için bu, şube
+  seçiliyken bugün görünen ürünleri listeden düşürürdü. Şubesiz ürün şube seçiliyken de etiketiyle görünür; şubesi
+  seçilince yalnız o şubede kalır. Canlı veri değişmez.
+- **Fiyatlar › Şube fiyatı:** sitenin kalemlerinin altında **"<şube>: yalnız panelde olan ürünler"** kartı: şubenin
+  menüsündeki bağsız ürünler, taban (panelin fiyatı), şubedeki fiyat, planlananlar (İptal), Değiştir. Site bağlantısından
+  bağımsız. Fiyatlar › Geçmiş'in şube fiyatı kartı panelin satırlarını da gösterir.
+- **Yazım kuralları (§2.4):** şubeye özgü her yazım (üyelik, şube fiyatı) yalnız o şubenin menü işaretini ve şubenin
+  satırının `rev`'ini artırır (göç `0107_sube_kalem_rev`, yalnız ekleme); kasaya giden `rev` = kalemin `rev`'i + şubenin
+  satırınınki. Böylece Marina'nın fiyatı değişince Tuzla'nın yanıtı ve ETag'i bayt bayt aynı kalır. Şube fiyatının
+  geçmişi satırların kendisidir (kim, ne zaman); ürünün satış fiyatı geçmişi (`product_prices`) taban fiyatın çizgisi
+  olarak kalır. İşlem geçmişi şubesiyle. Fiyat kuruş tam sayı; 0 ya da eksi reddedilir.
+- **Kilit sırası:** yeni ürün açan her yol (Yeni ürün, öneri onayı, sitede de aç) önce menü kilidini, sonra yeni ürün
+  önerisinin kilidini alır; şube üyeliği ve şube fiyatı da menü kilidi altında (`tests/hangi-subede-db.test.ts`
+  eşzamanlı yazımlarla kilitlenme olmadığını gösterir).
+- **Kasaya:** şubenin kipi `karma` iken o şubeye üye bağsız kalem kasaya gider ([ASILPOS.md](ASILPOS.md) › Kip). Maliyet
+  ucu (`GET /api/panel/pos/urunler`) değişmedi: bağsız ürünün satırı `siteMenuId`siz olurdu ve kurulu kasaların
+  ayrıştırıcısı listeyi bütünüyle reddederdi (kasanın yeni sözleşmesiyle).
+- **Geri alma:** kip `site`; ekran PR'ı geri alınır (göç yalnız ekleme, eski sürüm sütunu okumaz).
+
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 
 Dört alan kişinin şube görünümüyle okur (`areaScope`); ekranlarında görünüm çipi var, "bu ekran firma geneli" notu kalktı.
