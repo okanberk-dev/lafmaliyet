@@ -1,0 +1,230 @@
+import type { BranchMenuItem } from "./sale-items";
+
+/**
+ * Kasanın menü ucu, saf kurallar (docs/planlar/kasa-menu-panelden.md §3, §5.1; docs/ASILPOS.md › Kasanın menü ucu). Uç
+ * `GET /api/panel/pos/menu` (src/server/asilpos/menu.ts), bağlantı yanıtının `menu` alanı ve testler paylaşır:
+ * şubenin kipi (menünün kaynağı), menü işaretinin biçimi, sorgunun okunuşu ve yanıtın gövdesi. Tarayıcıda da okunur
+ * (Şube ayarları'ndaki salt okunur satır): sunucuya özgü hiçbir şey içe aktarmaz.
+ */
+
+/** Şubenin kipi: kasa menüyü nereden alır (tasarım §5.1). `site` bugünkü davranış ve varsayılan */
+export const MENU_KAYNAKLARI = ["site", "karma", "panel"] as const;
+export type MenuKaynagi = (typeof MENU_KAYNAKLARI)[number];
+export const MENU_KAYNAGI_VARSAYILAN: MenuKaynagi = "site";
+
+/** Kayıttaki kip; tanınmayan ya da boş değer varsayılana (`site`) düşer */
+export function menuKaynagiOku(v: unknown): MenuKaynagi {
+  return (MENU_KAYNAKLARI as readonly unknown[]).includes(v) ? (v as MenuKaynagi) : MENU_KAYNAGI_VARSAYILAN;
+}
+
+/**
+ * Şube ayarları'ndaki satırın metni. `site` kipinde kasa bugünkü gibi çalışır: sitesi olan şubede ürünler
+ * laffogato.net'ten gelir, sitesi olmayan şubede kasada tutulur
+ */
+export function menuKaynagiMetni(kaynak: MenuKaynagi, site: boolean): string {
+  if (kaynak === "panel") return "Asil yönetim paneli";
+  if (kaynak === "karma") return site ? "laffogato.net ve Asil yönetim paneli (geçiş dönemi)" : "Kasa ve Asil yönetim paneli (geçiş dönemi)";
+  return site ? "laffogato.net (bugünkü gibi)" : "Kasa (bugünkü gibi)";
+}
+
+/** Tek yanıtta en çok bu kadar kalem (emniyet sınırı; aşan şubede `complete: false` ve `nextAfter`) */
+export const POS_MENU_MAX_ITEMS = 2000;
+/** Şube başına dakikada en çok bu kadar istek; fazlası 429 */
+export const POS_MENU_RATE = { limit: 12, windowMs: 60_000 } as const;
+/** 429 yanıtının `Retry-After`'ı (saniye): sayacın penceresi */
+export const POS_MENU_RETRY_AFTER_S = POS_MENU_RATE.windowMs / 1000;
+/** Kabul edilen sorgu alanları; başkası 400 */
+export const POS_MENU_QUERY = ["sube", "after", "uygulanan", "kip"] as const;
+
+/** Şubenin menü işaretinin durumu: integration_state › `pos_menu:<şube>` */
+export const posMenuStateKey = (branchId: string) => `pos_menu:${branchId}`;
+/** Kasanın son bildirdiği (uyguladığı işaret ve kip): integration_state › `pos_menu_kasa:<şube>` */
+export const posMenuKasaKey = (branchId: string) => `pos_menu_kasa:${branchId}`;
+
+/**
+ * İşaretin saklanan durumu. `n`: şubenin yazım sayacı (touchBranchMenu artırır). `digest`: son 200 yanıtının içerik
+ * özeti; yazım onu boşaltır (sonraki yanıt yeniden yazar). `p`: özetin alındığı fiyat anı (saniye)
+ */
+export interface PosMenuMark {
+  n: number;
+  at: string | null;
+  digest: string | null;
+  p: number | null;
+}
+
+/** Kayıttaki durum; satır yoksa ya da bozuksa sıfırdan */
+export function readPosMenuMark(v: unknown): PosMenuMark {
+  const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const int = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x >= 0 ? x : null);
+  return {
+    n: int(o.n) ?? 0,
+    at: typeof o.at === "string" ? o.at : null,
+    digest: typeof o.digest === "string" && o.digest ? o.digest : null,
+    p: int(o.p),
+  };
+}
+
+/** Fiyat anı, saniye: şubenin geçmiş son fiyat anı; hiç yoksa 0 */
+export function priceEpoch(last: Date | string | null | undefined): number {
+  if (!last) return 0;
+  const ms = last instanceof Date ? last.getTime() : Date.parse(last);
+  return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+}
+
+/** İşaretin değeri `"<n>.<p>"`: yazım sayacı ve fiyat anı. Yazım olmadan gelen fiyat anı da işareti değiştirir */
+export function menuIsaret(n: number, p: number): string {
+  return `${n}.${p}`;
+}
+
+/** İşaretin biçimi (kasanın `uygulanan` sorgusu bununla denetlenir) */
+export const MENU_ISARET_DESENI = /^\d{1,10}\.\d{1,12}$/;
+
+/** `ETag` başlığı: işaretin tırnaklı hâli */
+export function menuEtag(isaret: string): string {
+  return `"${isaret}"`;
+}
+
+/** `If-None-Match` bu işareti taşıyor mu (tırnaklı, zayıf ya da liste; `*` tutmaz: kasa işaretini söyler) */
+export function etagTutuyor(header: string | null | undefined, isaret: string): boolean {
+  if (!header) return false;
+  return header
+    .split(",")
+    .map((t) => t.trim().replace(/^W\//, "").replace(/^"(.*)"$/, "$1"))
+    .includes(isaret);
+}
+
+export type PosMenuQuery =
+  | { ok: true; after: number | null; uygulanan: string | null; kip: MenuKaynagi | null }
+  | { ok: false; field: string };
+
+/**
+ * Sorgunun okunuşu (tasarım §3.1): `sube` (şube denetimi ayrı, wrongBranchBody), `after` (yalnız `complete: false`
+ * yanıtının `nextAfter`'ı: kalem kimliği), `uygulanan` ve `kip` (kasanın raporu). Bilinmeyen alan ve bozuk `after` 400
+ * (`field`: alanın adı). Kasanın raporu katı desenle okunur; bozuksa yok sayılır, istek yine yanıtlanır (bağlantı
+ * sorusunun `psurum` kuralı)
+ */
+export function parsePosMenuQuery(url: URL): PosMenuQuery {
+  for (const key of url.searchParams.keys()) {
+    if (!(POS_MENU_QUERY as readonly string[]).includes(key)) return { ok: false, field: key.slice(0, 40) };
+  }
+  const rawAfter = url.searchParams.get("after");
+  let after: number | null = null;
+  if (rawAfter !== null) {
+    if (!/^[1-9]\d{0,9}$/.test(rawAfter) || Number(rawAfter) > 2_147_483_647) return { ok: false, field: "after" };
+    after = Number(rawAfter);
+  }
+  const rawMark = url.searchParams.get("uygulanan");
+  const rawKip = url.searchParams.get("kip");
+  return {
+    ok: true,
+    after,
+    uygulanan: rawMark !== null && MENU_ISARET_DESENI.test(rawMark) ? rawMark : null,
+    kip: (MENU_KAYNAKLARI as readonly unknown[]).includes(rawKip) ? (rawKip as MenuKaynagi) : null,
+  };
+}
+
+export interface PosMenuCategory {
+  key: string;
+  name: string;
+  sort: number;
+  /** Siteye bağlı kategoride sitenin kategori anahtarı (kasa var olan site kategorisini yeniden kullanır) */
+  siteKey?: string;
+}
+
+export interface PosMenuItem {
+  /** Panelin kalem kimliği, metin */
+  id: string;
+  rev: number;
+  name: string;
+  /** `categories[].key` */
+  category: string;
+  /** KDV yüzdesi, tam sayı */
+  kdv: number;
+  /** Bu şubede şu an geçerli fiyat, kuruş, KDV dahil; L 0 = tek boy */
+  priceMinor: number;
+  priceMinorL: number;
+  /** Şubenin menüsünde mi (kalıcı; Tükendi değil) */
+  onMenu: boolean;
+  sort: number;
+  /** Herkese açık https adresi; görsel deposu gelene dek null (tasarım P8) */
+  image: string | null;
+  siteMenuId: string | null;
+  /** Hizmet ürünü; yalnız doğruysa gider */
+  service?: true;
+  updatedAt: string | null;
+}
+
+export interface PosMenuContent {
+  categories: PosMenuCategory[];
+  items: PosMenuItem[];
+}
+
+/** KDV'si boş kalemin oranı (tasarım §2.2: bağlı kalemde sitenin oranı panele gelene dek de bu) */
+export const POS_MENU_KDV_VARSAYILAN = 10;
+/** Kategorisi kalmamış kalemin kategorisi (kategori silinince kalemde boşalır) */
+const KATEGORISIZ: PosMenuCategory = { key: "pc-0", name: "Diğer", sort: 9999 };
+const SITE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+
+/**
+ * Şubenin kalemlerinden yanıtın içeriği (kategoriler ve kalemler). Kalemler kimlik sırasıyla: sıra `sort` alanındadır,
+ * tel sırası sayfalama içindir (`after` bir kalem kimliğidir; liste değişse de kalem atlanmaz).
+ *
+ * - Kategori: siteye bağlı kalemde sitenin kategorisi (`siteKey`; sitenin son listesinin kopyasından), değilse panelin
+ *   kategorisi (`pc-<kimlik>`). Bağlı kalemin sitedeki kategorisi bilinmiyorsa panelin kategorisi.
+ * - `sort`: şubedeki sıra; boşsa bağlı kalemde sitedeki sıra, o da yoksa 0.
+ * - Maliyet, reçete, kâr, Tükendi ve kasanın kendi alanları gitmez (tasarım §3.2 › Bilerek gitmeyenler).
+ */
+export function posMenuContent(input: {
+  items: readonly BranchMenuItem[];
+  /** Panelin kategorileri */
+  categories: readonly { id: number; name: string; sortOrder: number }[];
+  /** Sitenin son listesinin kopyası: kalem kimliği → kategorisi ve sırası */
+  siteItems: ReadonlyMap<string, { categoryKey: string; categoryLabel: string; sortOrder: number }>;
+  /** Sitenin kategorileri, menü sırasıyla */
+  siteCategories: readonly { key: string; label: string }[];
+}): PosMenuContent {
+  const panelCats = new Map(input.categories.map((c) => [c.id, c]));
+  const used = new Map<string, PosMenuCategory>();
+  const items: PosMenuItem[] = [];
+  for (const it of [...input.items].sort((a, b) => a.id - b.id)) {
+    const site = it.siteMenuId ? input.siteItems.get(it.siteMenuId) : undefined;
+    let cat: PosMenuCategory;
+    if (site && SITE_KEY.test(site.categoryKey)) {
+      const at = input.siteCategories.findIndex((c) => c.key === site.categoryKey);
+      const name = (at >= 0 ? input.siteCategories[at].label : "") || site.categoryLabel || site.categoryKey;
+      cat = { key: site.categoryKey, name: name.slice(0, 60), sort: at >= 0 ? at + 1 : 0, siteKey: site.categoryKey };
+    } else {
+      const c = it.categoryId !== null ? panelCats.get(it.categoryId) : undefined;
+      cat = c ? { key: `pc-${c.id}`, name: c.name.slice(0, 60), sort: c.sortOrder } : KATEGORISIZ;
+    }
+    if (!used.has(cat.key)) used.set(cat.key, cat);
+    items.push({
+      id: String(it.id),
+      rev: it.rev,
+      name: it.name.trim().slice(0, 120),
+      category: cat.key,
+      kdv: it.kdvRate ?? POS_MENU_KDV_VARSAYILAN,
+      priceMinor: it.priceMinor,
+      priceMinorL: it.priceMinorL,
+      onMenu: it.onMenu,
+      sort: it.sortOrder ?? site?.sortOrder ?? 0,
+      image: null,
+      siteMenuId: it.siteMenuId,
+      ...(it.isService ? { service: true as const } : {}),
+      updatedAt: it.updatedAt,
+    });
+  }
+  const categories = [...used.values()].sort((a, b) => a.sort - b.sort || a.key.localeCompare(b.key));
+  return { categories, items };
+}
+
+/**
+ * Yanıtın sayfası: `after`'dan (kalem kimliği) sonraki en çok `max` kalem. Liste tamamlanmadıysa `complete: false` ve
+ * `nextAfter` (son kalemin kimliği); kasa liste tamamlanmadan hiçbir ürünü kaldırmaz
+ */
+export function posMenuPage(items: readonly PosMenuItem[], after: number | null, max: number = POS_MENU_MAX_ITEMS): { items: PosMenuItem[]; complete: boolean; nextAfter: string | null } {
+  const rest = after === null ? [...items] : items.filter((i) => Number(i.id) > after);
+  const page = rest.slice(0, max);
+  const complete = rest.length <= max;
+  return { items: page, complete, nextAfter: complete ? null : (page[page.length - 1]?.id ?? null) };
+}

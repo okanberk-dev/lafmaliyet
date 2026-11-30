@@ -395,6 +395,29 @@ girdikten sonra).
   P2'de kullanılmadan önce); P1'in derlemesiyle yayına girmesi arasında eski sürümün açtığı ürünün kalemi (0106'in veri
   adımı tekrar güvenli: P2'nin göçünde yeniden koşar ya da ürün ilk düzenlemede eşitlenir); seed'in ürünleri kalemsizdir
   (yalnız geliştirme verisi).
+- **P2 (dal kasa-menu-ucu, 30 Kasım):** kasanın menü ucu `GET /api/panel/pos/menu` (`src/lib/menu/pos-menu.ts` saf,
+  `src/server/asilpos/menu.ts` çekirdek), menü işareti (`touchBranchMenu`, `touchSaleItems`, `touchProductMenus`,
+  `touchCategoryMenus`; `integration_state` › `pos_menu:<şube>`), kip `pos.menu` (varsayılan `site`, salt okunur satır),
+  bağlantı yanıtında `menu`, maliyet ucunda `id`; belge [docs/ASILPOS.md › Kasanın menü ucu](../ASILPOS.md#kasanın-menü-ucu-30-kasım-2026).
+  Göç yok. **Tasarımdan ayrılan kararlar:** özet her istekte denetlenir (304'ten önce de; tasarım "200 üretilirken"
+  diyordu: koşullu istek de kaçan yazımı yakalasın); kalemler telde kimlik sırasıyla, `after` kalem kimliği; `site`
+  kipinde `categories` de boş; `imageBase` ve `image` görsel deposuna (P8) dek `null`; maliyet ucunda `id` yalnız bağlı
+  satırlara eklendi, **bağsız ürünün satırı eklenmedi** (kurulu kasanın ayrıştırıcısı `siteMenuId`'siz satırda listeyi
+  reddeder; K2 sözleşmesiyle); kasanın raporu ayrı satırda (`pos_menu_kasa:<şube>`). **İncelemeden sonra (30 Kasım):**
+  kalemi değiştirmeyen eşitleme (her reçete kaydı) kalemi artık yazmıyor (`updated_at` yenilenince uç bunu kaçan yazım
+  sanıp sayacı artırıyor, 304 yerine 200 dönüyordu); var olan kaleme boy eklenince `rev` de artıyor; panelin kategori
+  adı, sırası ve silinmesi işareti oynatıyor; işareti oynatan yazım (bağsız fiyat, reçete kaydı, ürün silme,
+  kategoriler) önce menü kilidini alıyor (fiyat yazımı kalemi ve sayaç satırlarını kilitlediği için toplu yazımla ters
+  sırada kilitlenme penceresi açılmıştı; bu, kipten bağımsız, canlıda da geçerliydi). **P3'e ve sonrasına kalanlar:**
+  sitenin kopyasını yazan yollar (çekme, ad ve fiyat yazımının yanıtı: `menu_site_items`, `menu_sync.siteCategories`)
+  bağlı kalemin kategorisini ve sırasını değiştirince işareti oynatmıyor (bağlı kalem kasaya yalnız `panel` kipinde
+  panelden gider: P5/P6'dan önce şart; o güne dek uç kendini onarır ama kasa değişikliği bağlantı sorusundan
+  öğrenemez); yeni ürün açan yollar (`insertProduct`: Yeni ürün, öneri onayı) menü kilidini almıyor (bugün döngü yok:
+  bağsız kalemin şubesi yok; P3'te şube üyeliği gelince kilit sırası yeniden kurulur, öneri onayının "menü kilidini
+  almaz" kuralıyla birlikte); kilitlenme eşzamanlı testle denenmedi (kaynaktan sabit);
+  sitenin şube fiyatı ve adının aynaya her çekmede yazılması (P1'den devreden; `panel` kipinden önce şart), 0106'nın veri
+  adımının yeniden koşması (yapılmadı: kalemsiz ürün ilk düzenlemede eşitlenir), kipin ekranı ve `writeMenuKaynagi`'nin
+  eyleme bağlanması (P3 `karma`, P6 `panel`), kasanın raporunun ekranı (P6), işaret taşıyıcıları (P4).
 
 ## 29 Kasım: Tuzla'nın ModPOS geçmişi, içe aktarma (dal modpos-gecmis-ice-aktar)
 

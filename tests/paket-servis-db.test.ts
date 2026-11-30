@@ -562,13 +562,14 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     await actions.savePaketServisOtomatik({ branchId: "marina", otomatik: false });
     const empty = await ask(KEY_M, "marina", { uygulanan: "0123456789abcdef" });
     assert.equal(empty.status, 200);
-    assert.deepEqual(Object.keys(empty.body).sort(), ["baglanti", "ok", "surum"]);
+    // `menu` (kasanın menü işareti ve kipi; tests/kasa-menu-ucu-db.test.ts) yalnız eklemedir, platformdan bağımsız
+    assert.deepEqual(Object.keys(empty.body).sort(), ["baglanti", "menu", "ok", "surum"]);
     assert.equal(empty.afters, 0);
     assert.equal((await stateOf("marina"))?.reportedAt, null, "rapor alanı olmayan istek rapor yazmaz");
     // Değer varken: var olan alanlar aynı, yanına platform eklenir
     await save("marina", "trendyol", TRENDYOL_M);
     const full = await ask(KEY_M, "marina", { uygulanan: "0123456789abcdef" });
-    assert.deepEqual(Object.keys(full.body).sort(), ["baglanti", "ok", "platform", "surum"]);
+    assert.deepEqual(Object.keys(full.body).sort(), ["baglanti", "menu", "ok", "platform", "surum"]);
     assert.deepEqual([full.body.ok, full.body.surum, full.body.baglanti], [empty.body.ok, empty.body.surum, empty.body.baglanti]);
     assert.equal(full.body.platform?.otomatik, false);
     assert.equal((await stateOf("marina"))?.reportedAt, null);

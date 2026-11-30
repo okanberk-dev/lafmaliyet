@@ -1,0 +1,276 @@
+import "server-only";
+
+import { createHash } from "node:crypto";
+
+import { inArray, sql } from "drizzle-orm";
+
+import { ASILPOS_VERSION } from "@/lib/asilpos/day";
+import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
+import { POS_MENU_GROUP } from "@/lib/branch-settings/groups";
+import {
+  etagTutuyor,
+  menuEtag,
+  menuIsaret,
+  menuKaynagiOku,
+  parsePosMenuQuery,
+  POS_MENU_RATE,
+  POS_MENU_RETRY_AFTER_S,
+  posMenuContent,
+  posMenuKasaKey,
+  posMenuPage,
+  posMenuStateKey,
+  priceEpoch,
+  readPosMenuMark,
+  type MenuKaynagi,
+  type PosMenuContent,
+  type PosMenuMark,
+} from "@/lib/menu/pos-menu";
+import { createLimiter } from "@/server/auth/rate-limit";
+import { lockGroup, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
+import { getDb, schema as s, type DB } from "@/server/db";
+import { loadBranchMenu, touchBranchMenu } from "@/server/menu/sale-items";
+
+/**
+ * Kasanın menü ucu `GET /api/panel/pos/menu`'nün çekirdeği (docs/ASILPOS.md › Kasanın menü ucu; tasarım
+ * docs/planlar/kasa-menu-panelden.md §3, §5.1). Makine ucu: yalnız şubenin kasa anahtarıyla imzalı istek, oturumla
+ * açılmaz. Şube anahtardan tanınır; sorgudaki `sube` yalnız denetimdir.
+ *
+ * - **Kip** (`kaynak`): şubenin ayarı (branch_settings › `pos.menu`), varsayılan `site`. `site` kipinde yanıtın
+ *   `items`'ı ve `categories`'i boştur: kasa hiçbir ürünü yazmaz, kaldırmaz; yalnız kipi öğrenir (o kipteki kasa zaten
+ *   istek atmaz).
+ * - **İşaret** `"<n>.<p>"`: `n` şubenin yazım sayacı (touchBranchMenu), `p` şubenin geçmiş son fiyat anı (saniye).
+ *   `ETag` aynı değerdir; `If-None-Match` tutuyorsa 304.
+ * - **Kendini onarma:** her istekte içeriğin özeti saklananla karşılaştırılır. Sayaç ve fiyat anı aynıyken özet
+ *   farklıysa bir yazım yolu işareti unutmuştur: sayaç o anda artar, günlüğe uyarı düşer. Yazım özeti boşaltır, fiyat anı
+ *   geçince özet yenilenir: ikisi de uyarı değildir. Sayaç içerikten ÖNCE okunur: yanıtın içeriği taşıdığı işaretten
+ *   eski olamaz (yarışta kasa en kötü aynı içeriği bir kez daha çeker).
+ * - Maliyet, reçete, kâr ve Tükendi gitmez (maliyet ayrı uçta: `GET /api/panel/pos/urunler`).
+ */
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+type Exec = Pick<DB, "execute">;
+
+/** Şubenin menü durumu: kip, sayaç ve fiyat anları */
+export interface MenuDurumu {
+  kaynak: MenuKaynagi;
+  mark: PosMenuMark;
+  /** Şubenin geçmiş son fiyat anı, saniye (hiç yoksa 0) */
+  p: number;
+  /** Şubenin sıradaki fiyat anı (ISO); yoksa null */
+  nextPriceAt: string | null;
+}
+
+/** Kip, sayaç ve fiyat anları tek sorguda (bağlantı sorusu da bunu okur: yanıta küçük bir okuma eklenir) */
+export async function readMenuDurumu(db: Exec, branchId: string, now: Date = new Date()): Promise<MenuDurumu> {
+  const at = now.toISOString();
+  const rows = (await db.execute(sql`
+    select
+      (select value ->> 'kaynak' from branch_settings where branch_id = ${branchId} and grp = ${POS_MENU_GROUP.id} and same_as is null) as kaynak,
+      (select value from integration_state where key = ${posMenuStateKey(branchId)}) as mark,
+      (select extract(epoch from max(effective_from))::float8 from sale_item_branch_prices where branch_id = ${branchId} and effective_from <= ${at}::timestamptz) as last_s,
+      (select extract(epoch from min(effective_from))::float8 from sale_item_branch_prices where branch_id = ${branchId} and effective_from > ${at}::timestamptz) as next_s`)) as unknown as {
+    kaynak: string | null;
+    mark: unknown;
+    last_s: number | null;
+    next_s: number | null;
+  }[];
+  const r = rows[0];
+  const last = typeof r?.last_s === "number" ? new Date(r.last_s * 1000) : null;
+  const next = typeof r?.next_s === "number" ? new Date(r.next_s * 1000) : null;
+  return { kaynak: menuKaynagiOku(r?.kaynak), mark: readPosMenuMark(r?.mark), p: priceEpoch(last), nextPriceAt: next ? next.toISOString() : null };
+}
+
+/**
+ * Bağlantı yanıtının (`GET /api/panel/pos/baglanti`) `menu` alanı: şubenin işareti ve kipi. Kasa menü değişikliğini
+ * ve kip değişikliğini en geç bu 10 dakikalık sorudan öğrenir (tasarım §3.5 C). Bağlantı özetine (`surum`) girmez.
+ * Yardımcı alandır: okunamazsa null döner (alan gitmez; alan yokken kasa kipini değiştirmez, tasarım §3.4), bağlantı
+ * yanıtının gerisi bundan etkilenmez
+ */
+export async function baglantiMenu(db: Exec, branchId: string, now: Date = new Date()): Promise<{ isaret: string; kaynak: MenuKaynagi } | null> {
+  try {
+    const d = await readMenuDurumu(db, branchId, now);
+    return { isaret: menuIsaret(d.mark.n, d.p), kaynak: d.kaynak };
+  } catch (e) {
+    console.error("[asilpos baglanti] menü işareti okunamadı:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+/**
+ * Şubenin kipini yazar ve **aynı işlemde** şubenin menü işaretini oynatır (tasarım §2.2: kipi değiştiren yazım şubenin
+ * sayacını artırır). Kip aynıysa hiçbir şey yazılmaz. **Bugün hiçbir ekran, eylem ve uç çağırmaz** (kip salt okunur;
+ * tests/kasa-menu-ucu.test.ts kaynağı tarar): geçiş ekranı (P3 `karma`, P6 `panel`) bu işlevle bağlanacak. Yetki ve
+ * işlem geçmişi çağıranındır
+ */
+export async function writeMenuKaynagi(tx: Tx, branchId: string, kaynak: MenuKaynagi, by: string, now: Date = new Date()): Promise<{ changed: boolean }> {
+  await lockGroup(tx, POS_MENU_GROUP.id);
+  const before = (await resolveBranchSetting(POS_MENU_GROUP, branchId, tx)).value.kaynak;
+  if (before === kaynak) return { changed: false };
+  await putBranchSetting(tx, POS_MENU_GROUP, branchId, { kaynak }, by);
+  await touchBranchMenu(tx, [branchId], now);
+  return { changed: true };
+}
+
+/**
+ * Şubenin içeriği: kalemler ve kategoriler (saf kural src/lib/menu/pos-menu.ts › posMenuContent). Sitenin kategorisi ve
+ * sırası sitenin son listesinin kopyasından (integration_state › `menu_site_items` ve `menu_sync.siteCategories`;
+ * src/server/site-menu/sync.ts yazar). Listeye giremeyen kalem (satırsız) günlüğe düşer
+ */
+export async function loadPosMenuContent(db: DB, branchId: string, now: Date): Promise<PosMenuContent> {
+  const menu = await loadBranchMenu(branchId, now, db);
+  if (menu.skipped.length) console.warn(`[asilpos menu] sube=${branchId} listeye giremeyen kalem: ${menu.skipped.map((x) => `${x.id}:${x.reason}`).slice(0, 20).join(",")}`);
+  if (!menu.items.length) return { categories: [], items: [] };
+  const [categories, state] = await Promise.all([
+    db.select({ id: s.categories.id, name: s.categories.name, sortOrder: s.categories.sortOrder }).from(s.categories),
+    db
+      .select({ key: s.integrationState.key, value: s.integrationState.value })
+      .from(s.integrationState)
+      .where(inArray(s.integrationState.key, ["menu_site_items", "menu_sync"])),
+  ]);
+  const value = (key: string) => (state.find((r) => r.key === key)?.value ?? {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const siteItems = new Map<string, { categoryKey: string; categoryLabel: string; sortOrder: number }>();
+  const rawItems = value("menu_site_items").items;
+  for (const it of Array.isArray(rawItems) ? (rawItems as Record<string, unknown>[]) : []) {
+    if (!it || typeof it.id !== "string") continue;
+    siteItems.set(it.id, { categoryKey: text(it.categoryKey), categoryLabel: text(it.categoryLabel), sortOrder: typeof it.sortOrder === "number" && Number.isInteger(it.sortOrder) ? it.sortOrder : 0 });
+  }
+  const rawCats = value("menu_sync").siteCategories;
+  const siteCategories = (Array.isArray(rawCats) ? (rawCats as Record<string, unknown>[]) : []).flatMap((c) => (c && typeof c.key === "string" ? [{ key: c.key, label: text(c.label) }] : []));
+  return posMenuContent({ items: menu.items, categories, siteItems, siteCategories });
+}
+
+/** İçeriğin özeti: kip, kategoriler ve bütün kalemler (sayfa değil). `now`, işaret ve fiyat anı girmez */
+export function posMenuDigest(kaynak: MenuKaynagi, content: PosMenuContent): string {
+  return createHash("sha256").update(JSON.stringify([kaynak, content.categories, content.items])).digest("hex").slice(0, 32);
+}
+
+/**
+ * Özeti (ve gerekiyorsa artmış sayacı) saklar; yalnız okunan sayaç ve özet hâlâ aynıysa (arada bir yazım işareti
+ * oynattıysa dokunulmaz: o yazımın boşalttığı özet eski içeriğin özetiyle dolmasın). Yazıldı mı döner
+ */
+async function storeDigest(db: Exec, branchId: string, read: PosMenuMark, next: { n: number; digest: string; p: number }, now: Date): Promise<boolean> {
+  const rows = (await db.execute(sql`
+    insert into integration_state (key, value)
+    values (${posMenuStateKey(branchId)}, jsonb_build_object('n', ${next.n}::int, 'at', ${read.at}::text, 'digest', ${next.digest}::text, 'p', ${next.p}::bigint))
+    on conflict (key) do update
+      set value = integration_state.value || jsonb_build_object('n', ${next.n}::int, 'digest', ${next.digest}::text, 'p', ${next.p}::bigint${
+        next.n !== read.n ? sql`, 'at', ${now.toISOString()}::text` : sql``
+      }),
+          updated_at = now()
+      where case when jsonb_typeof(integration_state.value -> 'n') = 'number' then (integration_state.value ->> 'n')::numeric::int else 0 end = ${read.n}::int
+        and coalesce(integration_state.value ->> 'digest', '') = ${read.digest ?? ""}
+    returning 1 as ok`)) as unknown as unknown[];
+  return rows.length > 0;
+}
+
+/**
+ * Kendini onarma (tasarım §3.3): okunan sayaç ve özetle içeriğin özetini uzlaştırır, yanıtın taşıyacağı sayacı döner.
+ * - özet ve fiyat anı aynı: hiçbir şey yazılmaz;
+ * - saklanan özet yok (ilk yanıt ya da bir yazım boşalttı) ya da fiyat anı geçti: özet saklanır, sayaç aynı;
+ * - sayaç ve fiyat anı aynıyken özet farklı: bir yazım yolu işareti unutmuş. Sayaç artar, uyarı düşer.
+ */
+export async function reconcileMenuMark(db: Exec, branchId: string, durum: MenuDurumu, digest: string, now: Date): Promise<number> {
+  const { mark, p } = durum;
+  if (mark.digest === digest && mark.p === p) return mark.n;
+  const missed = mark.digest !== null && mark.digest !== digest && mark.p === p;
+  const n = missed ? mark.n + 1 : mark.n;
+  const stored = await storeDigest(db, branchId, mark, { n, digest, p }, now);
+  if (missed && stored) console.warn(`[asilpos menu] sube=${branchId} içerik işaret oynamadan değişmiş: sayaç ${mark.n} → ${n} (bir yazım yolu touchBranchMenu çağırmıyor)`);
+  return stored ? n : mark.n;
+}
+
+/** Şube başına dakikada 12 istek (sunucu örneği başına sayılır; src/server/auth/rate-limit.ts) */
+export const posMenuLimiter = createLimiter(POS_MENU_RATE);
+
+/** Kasanın sorguda bildirdiği: son uyguladığı işaret ve kip (yoksa null) */
+export interface MenuRaporu {
+  uygulanan: string | null;
+  kip: MenuKaynagi | null;
+}
+
+export interface PosMenuResult {
+  status: number;
+  /** 304'te gövde yok */
+  body: Record<string, unknown> | null;
+  headers: Record<string, string>;
+  /** İmzası tutan istekte anahtarın şubesi ve kasanın raporu (yanıttan sonra yazılır); yoksa null */
+  rapor: { branchId: string; rapor: MenuRaporu } | null;
+}
+
+const fail = (status: number, body: Record<string, unknown>, headers: Record<string, string> = {}): PosMenuResult => ({ status, body, headers, rapor: null });
+
+/**
+ * İmza, sorgu, şube ve hız denetimi; sonra yanıt (tasarım §3.4). Sıra: anahtar yok 503, imza 401, bilinmeyen sorgu ya da
+ * bozuk `after` 400 `{ error: "invalid", field }`, sorgudaki şube anahtarın şubesi değilse 409 `{ error: "wrong_branch",
+ * sube, expected }`, şube başına dakikada 12'den çok istek 429 `{ error: "rate_limited" }` + `Retry-After`. Hız sınırı
+ * imzadan sonra sayılır: imzasız istek şubenin hakkını tüketemez. 200: `{ version, now, sube, kaynak, isaret, nextPriceAt,
+ * complete, imageBase, categories, items }` (+ `nextAfter`, liste tamamlanmadıysa); 304: gövdesiz. İkisi de `ETag` taşır
+ */
+export async function servePosMenu(
+  input: { secret: string | null; branchId: string | null; url: URL; timestamp: string | null; signature: string | null; ifNoneMatch?: string | null; now?: Date },
+  deps: { db?: DB; limiter?: { hit(key: string, now?: number): boolean }; load?: (db: DB, branchId: string, now: Date) => Promise<PosMenuContent> } = {},
+): Promise<PosMenuResult> {
+  const now = input.now ?? new Date();
+  const check = checkAsilposRequest({ ...input, method: "GET", body: "", maxBytes: 0, now: now.getTime() });
+  if (!check.ok) return fail(check.status, { error: check.error });
+  if (input.branchId === null) return fail(401, { error: "unauthorized" });
+  const branchId = input.branchId;
+  const q = parsePosMenuQuery(input.url);
+  if (!q.ok) return fail(400, { error: "invalid", field: q.field });
+  const wrong = wrongBranchBody(input.url, branchId);
+  if (wrong) return fail(409, wrong);
+  if (!(deps.limiter ?? posMenuLimiter).hit(branchId, now.getTime())) return fail(429, { error: "rate_limited" }, { "Retry-After": String(POS_MENU_RETRY_AFTER_S) });
+  const db = deps.db ?? getDb();
+  // Önce sayaç, sonra içerik (yanıtın içeriği işaretinden eski olmasın)
+  const durum = await readMenuDurumu(db, branchId, now);
+  const content: PosMenuContent = durum.kaynak === "site" ? { categories: [], items: [] } : await (deps.load ?? loadPosMenuContent)(db, branchId, now);
+  const n = await reconcileMenuMark(db, branchId, durum, posMenuDigest(durum.kaynak, content), now);
+  const isaret = menuIsaret(n, durum.p);
+  const headers = { ETag: menuEtag(isaret) };
+  const rapor = q.uygulanan !== null || q.kip !== null ? { branchId, rapor: { uygulanan: q.uygulanan, kip: q.kip } } : null;
+  const log = (status: number, kalem: number) =>
+    console.info(`[asilpos menu] anahtar=${branchId} kaynak=${durum.kaynak} isaret=${isaret} durum=${status} kalem=${kalem} uygulanan=${q.uygulanan ?? "-"} kip=${q.kip ?? "-"}`);
+  if (etagTutuyor(input.ifNoneMatch, isaret)) {
+    log(304, 0);
+    return { status: 304, body: null, headers, rapor };
+  }
+  const page = posMenuPage(content.items, q.after);
+  log(200, page.items.length);
+  return {
+    status: 200,
+    headers,
+    rapor,
+    body: {
+      version: ASILPOS_VERSION,
+      now: now.toISOString(),
+      sube: branchId,
+      kaynak: durum.kaynak,
+      isaret,
+      nextPriceAt: durum.nextPriceAt,
+      complete: page.complete,
+      ...(page.nextAfter !== null ? { nextAfter: page.nextAfter } : {}),
+      // Görsellerin kabul edilen kökü: görsel deposu gelene dek yok (tasarım P8)
+      imageBase: null,
+      categories: content.categories,
+      items: page.items,
+    },
+  };
+}
+
+/**
+ * Kasanın raporunu şubenin satırına yazar (integration_state › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, at }`):
+ * panel "kasa güncel mi"yi buradan söyleyecek (tasarım §11.4; ekranı P6). Yanıttan sonra çağrılır; hata yanıtı bozmaz
+ */
+export async function noteMenuRaporu(db: Exec, branchId: string, rapor: MenuRaporu, now: Date = new Date()): Promise<boolean> {
+  try {
+    const value = JSON.stringify({ uygulanan: rapor.uygulanan, kip: rapor.kip, at: now.toISOString() });
+    await db.execute(sql`
+      insert into integration_state (key, value) values (${posMenuKasaKey(branchId)}, ${value}::jsonb)
+      on conflict (key) do update set value = excluded.value, updated_at = now()`);
+    return true;
+  } catch (e) {
+    console.error("[asilpos menu] kasa raporu yazılamadı:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}

@@ -7,6 +7,7 @@ import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { siteBagli } from "@/lib/branch-features";
 import { noteBaglantiRaporu } from "@/server/asilpos/anahtar-uyumu";
 import { posRequestCaller } from "@/server/asilpos/ingest";
+import { baglantiMenu } from "@/server/asilpos/menu";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
@@ -35,6 +36,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * (`<platform>:<mod>:<sonuc>` öğeleri; yalnız sabit kodlar). Katı desenle çözülür (src/lib/asilpos/paket-servis.ts), bozuk
  * ya da bilinmeyen öğe yok sayılır, istek yine 200 döner; rapor yanıttan sonra (`after`) şubenin satırına yazılır. Eski
  * kasa bu alanları göndermez (rapor yazılmaz). Değerler ve özetleri günlüğe yazılmaz: yalnız "güncel / eski" ve sabit kodlar
+ *
+ * Menü (docs/ASILPOS.md › Kasanın menü ucu): yanıta `menu: { isaret, kaynak }` eklenir; yalnız imzadaki kasa anahtarının
+ * şubesinin menü işareti ve kipi (`site` varsayılan). Kasa menünün ya da kipin değiştiğini en geç bu sorudan öğrenir ve
+ * menüyü ayrı uçtan çeker (`GET /api/panel/pos/menu`). Yalnız eklemedir: bağlantı özetine (`surum`) ve `platform`'a girmez,
+ * eski kasa bilinmeyen alanı okumaz. Okunamazsa alan gitmez (kasa kipini değiştirmez), yanıtın gerisi aynen döner
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -67,5 +73,7 @@ export async function GET(request: NextRequest) {
   const rapor = baglantiRaporu({ uygulanan, sube: out.surum, guncel: site ? out.surum : dagitilanBaglantilar(process.env).surum });
   if (rapor.guncel) after(() => noteBaglantiRaporu(db, branchId, rapor));
   if (paketServisRaporuVar(kasaRaporu)) after(() => notePaketServisRaporu(db, branchId, kasaRaporu));
-  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}) }, { headers: NO_STORE });
+  // Menü işareti ve kip: yardımcı alan; okunamazsa null (alan gitmez, kasa kipini değiştirmez), bağlantı yanıtı yine döner
+  const menu = await baglantiMenu(db, branchId);
+  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}) }, { headers: NO_STORE });
 }
