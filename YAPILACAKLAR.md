@@ -503,9 +503,8 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
   bulgu düzeltilecek, ikinci inceleme, sonra PR.
 - P4 CI ve kod sağlığı (şema–göç denetimi, asistan bilgisinin derlemede üretilmesi, rol × ekran duman testi).
   CI süre sınırı 25 dakikaya çıktı (28 Kasım, dal ci-sure-siniri).
-- P5 Ayarlar ay bazlı + 2027 bordro ve stopaj değerleri (`src/lib/bordro/rules-2026.ts`'in 2027'si: asgari ücret, gelir
-  vergisi tarifesi, SGK oranları ve PEK sınırları, kira stopajı; Ocak'tan önce, yoksa 2027 2026 değerleriyle hesaplanır;
-  vergi kuralları Vergi bölümüyle kalktı); P6 Excel'den kalan sabit listeler (fatura / hammadde
+- P5 Ayarlar ay bazlı + 2027 bordro ve stopaj değerleri: PR açık (dal `l10-bordro-2027`, docs/AYARLAR.md); 2027 asgari
+  ücreti ve GV tarifesi açıklanınca `src/lib/bordro/rules-2027.ts` › `ACIKLANAN_2027`'ye girilecek; P6 Excel'den kalan sabit listeler (fatura / hammadde
   kategorileri, sayım grupları) ekrandan; P7 dönem kapanışı sayım / ciro / kasaya da; P8 fotoğraf okuma doğruluğu;
   P9 temizlik.
 
