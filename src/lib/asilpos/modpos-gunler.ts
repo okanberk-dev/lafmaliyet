@@ -270,6 +270,21 @@ export function modposDays(inputs: readonly ModposDayInput[], window: { from: st
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/**
+ * Kasa raporu › Günden güne'nin penceresi (src/server/asilpos/modpos-gunler.ts loadKasaImportedDays): [from, to] ile
+ * ModPOS günlerinin kesişimi. Geçiş günü varsa ondan önceki günler (geçiş günü ve sonrası AsilPOS'un; ucun penceresinin
+ * sonu gibi); yoksa şubenin her günü ModPOS günüdür. Kesişim boşsa null
+ */
+export function kasaImportWindow(from: string, to: string, switchDay: string | null): { from: string; to: string } | null {
+  const last = switchDay !== null && addDays(switchDay, -1) < to ? addDays(switchDay, -1) : to;
+  return from <= last ? { from, to: last } : null;
+}
+
+/** modposDays'in sonucundan yalnız içe aktarılandan gelen günler (rapor ya da kapanmış föy kazanan gün düşer) */
+export function importedOnly(days: readonly ModposDay[]): ModposDay[] {
+  return days.filter((d) => d.kaynak === "ice_aktarim");
+}
+
 /** Satırın adı ve boyu: bağlı ürünün adı ve boyu (M / L; tek boy null), bağlı değilse ModPOS'taki adı */
 function productKey(l: ModposListLine): { ad: string; boy: "M" | "L" | null } {
   const name = l.productName?.trim();

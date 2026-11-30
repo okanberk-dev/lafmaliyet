@@ -875,8 +875,15 @@ Satışlar'daki adı `posAd`, yoksa ad + " MEDIUM" / " LARGE", yoksa ad. Kuralla
 `ciro` verilmişse ödemelerin toplamına kuruşu kuruşuna eşit; tutarlar sıfırdan küçük değil; dosyanın `sube`'si seçilen
 şubeden başkaysa reddedilir. Ödenmez ve ikram tek tutarda saklanır (bu ucun kuralı: hepsi `odenmez`'e).
 
-İçe aktarılan gün **yalnız bu uca** gider ve en düşük önceliktir (kasa raporu > kapanmış föy > içe aktarılan). Panelin
-ay rakamına, Kasa'ya, Gelir-gider'e, zile ve e-postalara girmez. Geçiş günü girilmemiş şubeye de yazılabilir; uç geçiş
+İçe aktarılan gün kasaya **yalnız bu uçtan** gider ve en düşük önceliktir (kasa raporu > kapanmış föy > içe aktarılan).
+Panelin ay rakamına, Gelir-gider'e, Satışlar'a, Genel bakış'a, zile ve e-postalara girmez.
+
+**Asil yönetim panelinde nerede görünür (30 Kasım 2026):** Kasa raporu › Günden güne'de, kasa raporu ve kapanmış föyü
+olmayan günde salt okunur satır ("ModPOS'tan içe aktarıldı": ciro, ödeme türleri, indirim, ödenmez / ikram, fiş, Z no,
+KDV dökümü); önceki aylar kartın ay seçicisinden (şubenin en eski verisinden bu aya). Satırlar bu ucun yükleyicisinden ve
+önceliğinden (`loadKasaImportedDays`, `loadModposDayInputs`; geçiş günü ve sonrası yok, yalnız sayfanın şubesi). Ayın
+özetine ve ay rakamına girmez; ay başlığında ayrı satır "ModPOS'tan içe aktarılan: N gün, X ₺". Ayrıntı
+[KASA-RAPORU.md › Yönetici](KASA-RAPORU.md#yönetici). Geçiş günü girilmemiş şubeye de yazılabilir; uç geçiş
 günü girilene kadar o şube için gün vermez. Kasa günleri bir sonraki çekimde alır (iş günü başına bir kez ya da Yönetim
 › Site ve lafmaliyet › "ModPOS dönemini çek").
 

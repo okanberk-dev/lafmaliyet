@@ -1,0 +1,106 @@
+import type { ModposDay } from "@/lib/asilpos/modpos-gunler";
+import { CASH_TOLERANCE } from "@/lib/cash-report";
+import { money } from "@/lib/format";
+import { addDays, shiftMonth } from "@/lib/reminders";
+
+/**
+ * Yöneticinin Kasa raporu › Günden güne kartının ay kuralları (saf; docs/KASA-RAPORU.md › Yönetici;
+ * tests/kasa-modpos-gunleri.test.ts): ayın günleri, ay özeti, ay seçicinin ayları ve ModPOS'tan içe aktarılan günlerin
+ * metinleri.
+ *
+ * İçe aktarılan ModPOS günü (Ayarlar › ModPOS geçmişi; docs/ASILPOS.md › ModPOS geçmişini içe aktarma) yalnız kasa raporu
+ * ve kapanmış föyü olmayan günde, salt okunur bilgi satırı olarak çizilir. Ay özetine (Z toplamı, kasa farkı, eksik /
+ * fazla, rapor girilen gün) ve ay rakamına GİRMEZ: özet yalnız ayın kasa raporlarından (monthTotals), ay rakamı
+ * Satışlar'dan (tillRows; ModPOS'un ay rakamı). İçe aktarılanlar ay başlığında ayrı tek satırdır (importedMonthLine).
+ */
+
+/** Günden güne satırının etiketi */
+export const IMPORTED_LABEL = "ModPOS'tan içe aktarıldı";
+
+/** Ay özetinin rakamları (yalnız kasa raporlarından) */
+export interface CashMonthTotals {
+  zTotal: number;
+  cash: number;
+  card: number;
+  /** Eksiklerin toplamı (pozitif) ve fazlaların toplamı */
+  short: number;
+  over: number;
+  reported: number;
+  days: number;
+}
+
+/** Özetin okuduğu rapor alanları */
+type TotalsFields = { zTotal: number; cash: number; card: number; cashDiff: number };
+
+/** Ayın günleri (en yeni önce): bugünün raporu yoksa bugün listede yok (akşam girilecek) */
+export function monthDays<R extends { date: string }>(month: string, today: string, reports: readonly R[]): { date: string; report: R | null }[] {
+  const byDate = new Map(reports.map((r) => [r.date, r]));
+  const start = `${month}-01`;
+  const last = addDays(`${shiftMonth(month, 1)}-01`, -1);
+  const end = last < today ? last : byDate.has(today) ? today : addDays(today, -1);
+  const days: { date: string; report: R | null }[] = [];
+  for (let d = end; d >= start; d = addDays(d, -1)) days.push({ date: d, report: byDate.get(d) ?? null });
+  return days;
+}
+
+/** Ay özeti: yalnız günlerin kasa raporları (içe aktarılan ModPOS günü buraya hiç gelmez) */
+export function monthTotals(days: readonly { report: TotalsFields | null }[]): CashMonthTotals {
+  const reports = days.flatMap((d) => (d.report ? [d.report] : []));
+  const sum = (f: (r: TotalsFields) => number) => Math.round(reports.reduce((a, r) => a + f(r), 0) * 100) / 100;
+  return {
+    zTotal: sum((r) => r.zTotal),
+    cash: sum((r) => r.cash),
+    card: sum((r) => r.card),
+    short: sum((r) => (r.cashDiff <= -CASH_TOLERANCE ? -r.cashDiff : 0)),
+    over: sum((r) => (r.cashDiff >= CASH_TOLERANCE ? r.cashDiff : 0)),
+    reported: reports.length,
+    days: days.length,
+  };
+}
+
+/**
+ * Ay seçicinin ayları, en yeni önce: bu aydan şubenin en eski verisinin ayına (kasa raporu, föy ya da içe aktarılan gün;
+ * Tuzla'da Temmuz 2026). Veri yoksa yalnız bu ay; açık ay listenin dışındaysa (eski bağlantı) o da eklenir
+ */
+export function kasaMonthOptions(firstDay: string | null, month: string, today: string): string[] {
+  const current = today.slice(0, 7);
+  const firstMonth = firstDay && firstDay.slice(0, 7) < current ? firstDay.slice(0, 7) : current;
+  const oldest = month < firstMonth ? month : firstMonth;
+  const out: string[] = [];
+  for (let m = current; m >= oldest; m = shiftMonth(m, -1)) out.push(m);
+  return out;
+}
+
+/** Ay başlığının ayrı satırı; içe aktarılan gün yoksa null */
+export function importedMonthLine(days: readonly Pick<ModposDay, "ciro">[]): string | null {
+  if (!days.length) return null;
+  const ciro = Math.round(days.reduce((a, d) => a + Math.round(d.ciro * 100), 0)) / 100;
+  return `ModPOS'tan içe aktarılan: ${days.length} gün, ${money(ciro)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`;
+}
+
+/** İçe aktarılan günün satırı: ciro, ödeme türleri, indirim, ödenmez / ikram, fiş, Z no ve KDV dökümü */
+export interface ImportedDayView {
+  date: string;
+  ciro: string;
+  /** "nakit … · kart …" */
+  payments: string;
+  /** Yemek kartı, online, diğer (sıfır olanlar da: döküm eksiksiz) */
+  others: string;
+  /** İndirim, ödenmez / ikram, fiş, Z no */
+  figures: string;
+  /** KDV dökümü, oran oran ("%10 matrah … · KDV …"); ciro yoksa null */
+  kdv: string | null;
+}
+
+export function importedDayView(d: ModposDay): ImportedDayView {
+  // Panel ödenmezle ikramı tek tutar tutar (ucun kuralı: hepsi `odenmez`'e, `ikram` 0)
+  const off = d.ikram > 0 ? `ödenmez ${money(d.odenmez)} · ikram ${money(d.ikram)}` : `ödenmez / ikram ${money(d.odenmez)}`;
+  return {
+    date: d.date,
+    ciro: money(d.ciro),
+    payments: `nakit ${money(d.nakit)} · kart ${money(d.kart)}`,
+    others: `yemek kartı ${money(d.yemek)} · online ${money(d.online)} · diğer ${money(d.diger)}`,
+    figures: [`indirim ${d.indirim === null ? "bilinmiyor" : money(d.indirim)}`, off, `${d.fis} fiş`, `Z no ${d.zNo ?? "yok"}`].join(" · "),
+    kdv: d.kdv.length ? `KDV: ${d.kdv.map((k) => `%${k.rate} matrah ${money(k.base)} · KDV ${money(k.vat)}`).join(" · ")}` : null,
+  };
+}

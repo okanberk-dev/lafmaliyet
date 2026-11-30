@@ -982,6 +982,22 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   sonu, bütün karşılaştırma satırları, kümülatif ve **Kümülatifi temizle**; [Yazarkasa Z
   raporu](#yazarkasa-z-raporu)), kasadan çıkan satırlar, değişiklikler, WhatsApp, düzenle, e-postayı yeniden
   gönder, sil. Silinen raporun fotoğrafları 30 gün saklanır.
+- **Ay seçici (30 Kasım 2026):** kartın başlığında ay listesi, şubenin en eski verisinden (kasa raporu, saklanan föy ya
+  da ModPOS'tan içe aktarılan gün; Tuzla'da Temmuz 2026) bu aya; seçilen ay `?ay=YYYY-MM` ile açılır, oklar da listenin
+  içinde kalır (`kasaMonthOptions`). "Tümü"de her şubenin bölümü kendi listesiyle; ay ikisinde de aynı `?ay=`.
+- **ModPOS'tan içe aktarılan günler (30 Kasım 2026; sahibin isteği: "detaylı içerikleri görünsün"):** Ayarlar › ModPOS
+  geçmişi ile içe aktarılan gün ([ASILPOS.md › ModPOS geçmişini içe aktarma](ASILPOS.md#modpos-geçmişini-içe-aktarma-29-kasım-2026)),
+  kasa raporu ve kapanmış föyü olmayan günde "Rapor girilmedi" yerine **salt okunur** satır olarak çizilir: ciro, nakit,
+  kart, yemek kartı, online, diğer, indirim (bilinmiyorsa "bilinmiyor"), ödenmez / ikram, fiş sayısı, Z no ve KDV dökümü
+  (oran, matrah, KDV), **ModPOS'tan içe aktarıldı** etiketiyle. Kaynak önceliği `modpos-gunler` ucuyla aynı ve aynı
+  yükleyiciden (`loadKasaImportedDays`: kasa raporu > kapanmış föy > içe aktarılan; aynı gün iki kez çizilmez); yalnız
+  sayfanın kasasının şubesi (Tuzla ile Marina ayrı) ve yalnız ModPOS günleri (şubenin geçiş gününden önce). Satırda
+  düğme yok (Gir, Düzenle, sil), tıklanmaz; onay bekleyen geç rapor varsa o satır önce gelir. Yalnız rakam gören rolün
+  görünümünde (yönetici, müdür, muhasebeci); personelin sayfası okumaz. **Hiçbir hesaba girmez:** ay özeti (Z toplamı,
+  kasa farkı, eksik / fazla, rapor girilen gün) yalnız kasa raporlarından, ay rakamı (Gelir-gider, Satışlar, Genel bakış,
+  kartın ay satırı) `tillRows`'tan; ay başlığında ayrı tek satır: "ModPOS'tan içe aktarılan: N gün, X ₺ (ay rakamına
+  ayrıca girmez; ay rakamı Satışlar'dan)". Kurallar `src/lib/kasa-gunden-gune.ts`; testler `tests/kasa-modpos-gunleri.test.ts`
+  ve `tests/kasa-modpos-gunleri-db.test.ts` (`KASA_MODPOS_GUNLERI_TEST_DATABASE_URL`).
 - **Ay özeti:** Z toplamı, net kasa farkı, eksik ve fazlaların toplamı, rapor girilen gün sayısı; altında ayın açık
   gün ve cirosunun nereden geldiği ve Satışlar'a bağlantı. Yazarkasa Z'si girilen ayda iki bilgi satırı: "Yazarkasa
   (mali) toplamı: 381.809 ₺ · 28 / 30 gün · ModPOS toplamından %11 az" ve "KDV: %10 34.710 ₺ · %20 0 ₺" (KDV dökümü

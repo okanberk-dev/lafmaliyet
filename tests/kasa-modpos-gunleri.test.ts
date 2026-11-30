@@ -1,0 +1,171 @@
+// Kasa raporu › Günden güne: ModPOS'tan içe aktarılan günler ve ay seçici (docs/KASA-RAPORU.md › Yönetici; docs/ASILPOS.md
+// › ModPOS geçmişini içe aktarma). Sahibin isteği (30 Kasım 2026): Tuzla'nın içe aktarılan ModPOS günleri (9 Temmuz – 28
+// Kasım) Asil yönetim panelinde gün gün, ayrıntılı görünsün; önceki aylar seçilebilsin; ay rakamı değişmesin.
+// Veritabanında: tests/kasa-modpos-gunleri-db.test.ts.
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { importedOnly, kasaImportWindow, modposDay, modposDays, modposFoyInput, type ModposDay, type ModposDayInput, type ModposSheetInput } from "../src/lib/asilpos/modpos-gunler";
+import { money } from "../src/lib/format";
+import { IMPORTED_LABEL, importedDayView, importedMonthLine, kasaMonthOptions, monthDays, monthTotals } from "../src/lib/kasa-gunden-gune";
+
+const ROOT = join(__dirname, "..");
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+function walk(dir: string): string[] {
+  return readdirSync(join(ROOT, dir)).flatMap((n) => {
+    const p = `${dir}/${n}`;
+    return statSync(join(ROOT, p)).isDirectory() ? walk(p) : /\.tsx?$/.test(n) ? [p] : [];
+  });
+}
+
+const input = (kaynak: ModposDayInput["kaynak"], date: string, card: number, o: Partial<ModposDayInput> = {}): ModposDayInput => ({
+  kaynak,
+  date,
+  zNo: `Z-${date.slice(8)}`,
+  receipts: 7,
+  cash: 100,
+  card,
+  mealCard: 50,
+  online: 20,
+  other: 5,
+  discounts: 12.5,
+  offRevenue: 30,
+  vat: null,
+  ...o,
+});
+
+test("pencere: ay ile ModPOS günlerinin kesişimi; geçiş günü ve sonrası AsilPOS'un", () => {
+  assert.deepEqual(kasaImportWindow("2026-07-01", "2026-07-31", null), { from: "2026-07-01", to: "2026-07-31" }, "geçiş günü yok: her gün ModPOS günü");
+  assert.deepEqual(kasaImportWindow("2026-07-01", "2026-07-31", "2026-11-29"), { from: "2026-07-01", to: "2026-07-31" });
+  assert.deepEqual(kasaImportWindow("2026-11-01", "2026-11-30", "2026-11-29"), { from: "2026-11-01", to: "2026-11-28" });
+  assert.equal(kasaImportWindow("2026-12-01", "2026-12-31", "2026-11-29"), null);
+  assert.equal(kasaImportWindow("2026-11-01", "2026-11-30", "2026-11-01"), null, "geçiş günü ayın 1'i");
+});
+
+test("öncelik ucunkiyle aynı: kasa raporu (boş da) > kapanmış föy > içe aktarılan; açık föyün günü içe aktarılanla; gün bir kez", () => {
+  const window = { from: "2026-07-01", to: "2026-07-31" };
+  const open: ModposSheetInput = { day: "2026-07-14", state: "ACIK", final: false, foy: {} as ModposSheetInput["foy"] };
+  assert.equal(modposFoyInput(open), null, "açık föy kaynak sayılmaz");
+  const days = modposDays(
+    [
+      input("kasa_raporu", "2026-07-10", 0, { cash: 0, mealCard: 0, online: 0, other: 0, receipts: 0, discounts: null, offRevenue: 0 }),
+      input("kasa_raporu", "2026-07-11", 600),
+      input("foy", "2026-07-12", 700, { discounts: null }),
+      ...["2026-07-09", "2026-07-10", "2026-07-11", "2026-07-12", "2026-07-13", "2026-07-14", "2026-07-13"].map((d, i) => input("ice_aktarim", d, 1_000 + i)),
+    ],
+    window,
+  );
+  const shown = importedOnly(days);
+  assert.deepEqual(
+    shown.map((d) => [d.date, d.kart]),
+    [
+      ["2026-07-09", 1_000],
+      ["2026-07-13", 1_004],
+      ["2026-07-14", 1_005],
+    ],
+    "10 Temmuz'un boş raporu, 11'in raporu ve 12'nin föyü kazanır; 13 Temmuz bir kez",
+  );
+  assert.equal(new Set(shown.map((d) => d.date)).size, shown.length);
+});
+
+test("satır: ciro, nakit, kart, yemek kartı, online, diğer, indirim, ödenmez / ikram, fiş, Z no, KDV dökümü; etiket", () => {
+  assert.equal(IMPORTED_LABEL, "ModPOS'tan içe aktarıldı");
+  const d = modposDay(input("ice_aktarim", "2026-07-09", 1_000, { vat: [{ rate: 10, total: 1_175, vat: 106.82 }] }))!;
+  const v = importedDayView(d);
+  assert.equal(v.date, "2026-07-09");
+  assert.equal(v.ciro, money(1_175));
+  assert.equal(v.payments, `nakit ${money(100)} · kart ${money(1_000)}`);
+  assert.equal(v.others, `yemek kartı ${money(50)} · online ${money(20)} · diğer ${money(5)}`);
+  assert.equal(v.figures, `indirim ${money(12.5)} · ödenmez / ikram ${money(30)} · 7 fiş · Z no Z-09`);
+  assert.equal(v.kdv, `KDV: %10 matrah ${money(1_068.18)} · KDV ${money(106.82)}`);
+  // Bilinmeyen indirim "bilinmiyor" (0 değil); Z no yoksa "yok"; dökümsüz gün %10
+  const bare = importedDayView(modposDay(input("ice_aktarim", "2026-07-10", 1_000, { discounts: null, zNo: null }))!);
+  assert.match(bare.figures, /^indirim bilinmiyor · .* · Z no yok$/);
+  assert.match(bare.kdv ?? "", /^KDV: %10 matrah /);
+  // İkram ayrı gelirse ayrı yazılır
+  const split: ModposDay = { ...d, odenmez: 20, ikram: 10 };
+  assert.match(importedDayView(split).figures, new RegExp(`ödenmez ${money(20)} · ikram ${money(10)}`));
+});
+
+test("ay başlığı: içe aktarılanlar ayrı tek satır; yoksa satır yok", () => {
+  assert.equal(importedMonthLine([]), null);
+  assert.equal(importedMonthLine([{ ciro: 1_175.1 }, { ciro: 2_000.2 }]), `ModPOS'tan içe aktarılan: 2 gün, ${money(3_175.3)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
+});
+
+test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarılan gün günlerin listesine rapor olarak girmez", () => {
+  const reports = [
+    { date: "2026-07-11", zTotal: 1_000, cash: 400, card: 600, cashDiff: -50 },
+    { date: "2026-07-20", zTotal: 2_000, cash: 900, card: 1_100, cashDiff: 25 },
+  ];
+  const days = monthDays("2026-07", "2026-11-30", reports);
+  assert.equal(days.length, 31);
+  assert.equal(days[0].date, "2026-07-31", "en yeni önce");
+  const totals = monthTotals(days);
+  assert.deepEqual(totals, { zTotal: 3_000, cash: 1_300, card: 1_700, short: 50, over: 25, reported: 2, days: 31 });
+  // Sayfa içe aktarılanları ayrı verir: özet aynı günlerden, içe aktarılanların hiçbiri rapor sayılmaz
+  const page = read("src/app/panel/kasa/page.tsx");
+  assert.match(page, /totals=\{monthTotals\(days\)\}/);
+  assert.match(page, /const days = monthDays\(month, today, monthReports\);/);
+  assert.match(page, /imported=\{Object\.fromEntries\(importedDays\.map\(\(d\) => \[d\.date, importedDayView\(d\)\]\)\)\}/);
+  assert.match(page, /importedLine=\{importedMonthLine\(importedDays\)\}/);
+  assert.doesNotMatch(page, /monthImported[^\n]*(monthReports|tillMonths|resolveMonth)/);
+  // Ay rakamı (tillMonths) içe aktarılanı bilmez
+  const month = page.slice(page.indexOf("const monthLine = kasaMonthLine("), page.indexOf("const todays ="));
+  assert.doesNotMatch(month, /monthImported|importedDays/);
+});
+
+test("ay rakamı ve öbür ekranlar içe aktarılan günü okumaz: yalnız ModPOS dönemi ucu, Kasa'nın listesi, içe aktarma ve şube silme", () => {
+  const readers = walk("src").filter((f) => /\bs\.modposImportDays\b|\bloadImportedDays\(|\bloadKasaImportedDays\(/.test(read(f)));
+  assert.deepEqual(readers.sort(), ["src/app/panel/kasa/page.tsx", "src/server/asilpos/modpos-gecmis.ts", "src/server/asilpos/modpos-gunler.ts", "src/server/branches.ts"]);
+  for (const f of ["src/server/data/cash-reports.ts", "src/lib/cash-month.ts"]) assert.doesNotMatch(read(f), /modposImportDays|modpos_import_days|loadKasaImportedDays/, f);
+});
+
+test("tek kaynak: Kasa'nın yükleyicisi ucun girdilerini ve önceliğini kullanır; şube verilen kasanın", () => {
+  const serve = read("src/server/asilpos/modpos-gunler.ts");
+  const kasa = serve.slice(serve.indexOf("export async function loadKasaImportedDays"), serve.indexOf("export async function loadKasaFirstDay"));
+  assert.match(kasa, /importedOnly\(modposDays\(await loadModposDayInputs\(db, sube, window\), window\)\)/);
+  assert.match(serve.slice(serve.indexOf("export async function loadModposDays")), /loadModposDayInputs\(db, sube, window\)/);
+  const page = read("src/app/panel/kasa/page.tsx");
+  assert.match(page, /loadKasaImportedDays\(getDb\(\), view\.till, `\$\{month\}-01`, monthEnd\)\.catch\(\(\) => \[\]\)/);
+  assert.match(page, /loadKasaFirstDay\(getDb\(\), view\.till\)\.catch\(\(\) => null\)/);
+  // Yalnız yöneticinin görünümünde (personelin dalı bunları hiç okumaz)
+  assert.ok(page.indexOf("loadKasaImportedDays(") > page.indexOf("if (!admin) {"), "personel dalından sonra");
+  // Aynı gün iki kez çizilmez: yalnız raporsuz günler
+  assert.match(page, /const listed = new Set\(days\.flatMap\(\(d\) => \(d\.report \? \[\] : \[d\.date\]\)\)\);/);
+});
+
+test("salt okunur satır: düzenleme, Gir ve tıklama yok; bekleyen geç rapor satırı önce gelir", () => {
+  const ui = read("src/app/panel/kasa/cash-history.tsx");
+  const row = ui.slice(ui.indexOf("if (!report && !latePending[date]?.[0] && imported[date])"), ui.indexOf("const waiting = latePending[date]?.[0];"));
+  assert.ok(row.length > 100, "satır bulundu");
+  assert.match(row, /\{IMPORTED_LABEL\}/);
+  assert.doesNotMatch(row, /ButtonLink|onClick|<button|href=/);
+  for (const field of ["d.ciro", "d.payments", "d.others", "d.figures", "d.kdv"]) assert.ok(row.includes(field), field);
+  assert.match(ui, /\{importedLine \? <p className="-mt-2 px-5 pb-4 text-\[13px\] leading-5 text-ink-mute">\{importedLine\}<\/p> : null\}/);
+});
+
+test("ay seçici: şubenin en eski verisinden bu aya; veri yoksa bu ay; eski bağlantının ayı da listede", () => {
+  assert.deepEqual(kasaMonthOptions("2026-07-09", "2026-11", "2026-11-30"), ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07"]);
+  assert.deepEqual(kasaMonthOptions(null, "2026-11", "2026-11-30"), ["2026-11"]);
+  assert.deepEqual(kasaMonthOptions("2026-11-03", "2026-11", "2026-11-30"), ["2026-11"]);
+  assert.deepEqual(kasaMonthOptions("2026-10-20", "2026-08", "2026-11-30"), ["2026-11", "2026-10", "2026-09", "2026-08"]);
+  assert.deepEqual(kasaMonthOptions("2025-12-31", "2026-02", "2026-02-10"), ["2026-02", "2026-01", "2025-12"], "yıl geçişi");
+  const ui = read("src/app/panel/kasa/cash-history.tsx");
+  assert.match(ui, /router\.push\(`\/panel\/kasa\?ay=\$\{e\.target\.value\}`, \{ scroll: false \}\)/);
+  assert.match(ui, /aria-label="Ay seçin"/);
+  // Önceki ay oku listenin başında durur
+  assert.match(read("src/app/panel/kasa/page.tsx"), /prevHref=\{months\.includes\(shiftMonth\(month, -1\)\) \? `\/panel\/kasa\?ay=\$\{shiftMonth\(month, -1\)\}` : null\}/);
+});
+
+test("görünen metin: 'lafmaliyet' ve 'ladmin' yok", () => {
+  const lib = read("src/lib/kasa-gunden-gune.ts");
+  const strings = [...lib.matchAll(/(["`])((?:(?!\1).)*)\1/g)].map((m) => m[2]);
+  assert.ok(strings.some((x) => x.includes("içe aktar")), "metinler bulundu");
+  for (const x of strings) assert.doesNotMatch(x, /lafmaliyet|ladmin/i, x);
+  const ui = read("src/app/panel/kasa/cash-history.tsx");
+  const row = ui.slice(ui.indexOf("if (!report && !latePending[date]?.[0] && imported[date])"), ui.indexOf("const waiting = latePending[date]?.[0];"));
+  assert.doesNotMatch(row, /lafmaliyet|ladmin/i);
+});

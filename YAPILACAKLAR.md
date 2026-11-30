@@ -11,6 +11,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Kasa raporunda içe aktarılan ModPOS günleri gün gün, önceki aylar seçilebilir** (30 Kasım; dal
+  `kasa-sayfasinda-modpos-gunleri`, MP2): Kasa raporu › Günden güne'de ay seçici (şubenin en eski verisinden bu aya;
+  Tuzla'da Temmuz 2026'dan); raporu ve kapanmış föyü olmayan günde ModPOS'tan içe aktarılan gün salt okunur satır
+  ("ModPOS'tan içe aktarıldı": ciro, ödeme türleri, indirim, ödenmez / ikram, fiş, Z no, KDV dökümü), kaynak önceliği
+  `modpos-gunler` ucunun yükleyicisinden. Ayın özetine ve ay rakamına girmez; ay başlığında ayrı satır
+  ([docs/KASA-RAPORU.md › Yönetici](docs/KASA-RAPORU.md#yönetici)).
 - **ModPOS dönemi kasaya kendiliğinden iner, panel tarafı** (30 Kasım; dal `modpos-donemi-isaret`, MP1): bağlantı
   yanıtında `modpos: { isaret }` (içe aktarma, Geri al ya da dönemdeki rapor değişince değişir), `modpos-gunler` her
   istekte günlüğe tek satır, Ayarlar › ModPOS geçmişi'nde şube başına kasanın son alımı ya da "Kasa henüz almadı".
