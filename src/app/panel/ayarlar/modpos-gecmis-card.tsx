@@ -2,9 +2,11 @@ import { FileUp } from "lucide-react";
 
 import { CardContent } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { modposKasaSatiri } from "@/lib/asilpos/modpos-isaret";
 import type { BranchRow } from "@/lib/branches";
 import { dateTimeTR, dateTR } from "@/lib/format";
 import { listModposImports, type ModposImportBatch } from "@/server/asilpos/modpos-gecmis";
+import { loadModposKasaDurumlari } from "@/server/asilpos/modpos-isaret";
 import { getDb } from "@/server/db";
 
 import { ModposHistoryForm, ModposHistoryUndo } from "./modpos-gecmis-client";
@@ -16,6 +18,8 @@ import { SectionCard } from "./section-card";
  * alınabilir. İçe aktarılan gün yalnız AsilPOS'un ModPOS dönemine gider ve en düşük önceliktir (kasa raporu > föy >
  * içe aktarılan); panelin ay rakamına, Kasa'ya ve Gelir-gider'e girmez. Yalnız yönetici (Ayarlar sayfası requireAdmin).
  * Ürün listesi Satışlar'a yazılır (listesi olan ay değişmez), ürünler POS adı hafızasıyla ya da ad ve boyla bağlanır.
+ * Geçiş günü olan her şube için kasanın son çekimi tek satırda (src/lib/asilpos/modpos-isaret.ts modposKasaSatiri):
+ * kasa ne zaman kaç gün aldı, hiç almadı ya da yeni içe aktarmayı henüz almadı.
  */
 /** "Tuzla · 09.07.2026 – 28.11.2026 · 143 gün · 5 ay ürün listesi (513 satır)" */
 function batchText(name: string, b: ModposImportBatch): string {
@@ -32,7 +36,17 @@ export async function ModposHistoryCard({ branches }: { branches: readonly Branc
     console.error("ModPOS içe aktarmaları okunamadı", e);
     return null;
   });
+  const kasalar = await loadModposKasaDurumlari(
+    getDb(),
+    physical.map((b) => b.id),
+  ).catch((e) => {
+    console.error("Kasaların ModPOS dönemi çekimi okunamadı", e);
+    return null;
+  });
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+  const kasaSatirlari = (kasalar ?? [])
+    .filter((k) => k.switchDay !== null)
+    .map((k) => ({ branchId: k.branchId, ...modposKasaSatiri({ name: nameOf(k.branchId), kayit: k.kayit, isaret: k.isaret, zaman: k.kayit ? dateTimeTR(k.kayit.at) : "" }) }));
   return (
     <SectionCard
       id="modpos-gecmis"
@@ -47,6 +61,20 @@ export async function ModposHistoryCard({ branches }: { branches: readonly Branc
       }
     >
       <CardContent className="space-y-4">
+        {kasalar === null ? (
+          <Notice tone="bad" size="sm" title="Kasaların aldığı okunamadı; sayfayı yenileyin" />
+        ) : kasaSatirlari.length ? (
+          <div className="space-y-1">
+            <p className="text-[13px] font-medium text-ink-soft">Kasaların aldığı</p>
+            <ul className="space-y-0.5 text-sm">
+              {kasaSatirlari.map((k) => (
+                <li key={k.branchId} className={k.tone === "warn" ? "text-warn-ink" : k.tone === "ok" ? "text-ink" : "text-ink-mute"}>
+                  {k.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <ModposHistoryForm branches={physical.map((b) => ({ id: b.id, name: b.name }))} />
         {batches === null ? (
           <Notice tone="bad" size="sm" title="İçe aktarmalar okunamadı; sayfayı yenileyin" />

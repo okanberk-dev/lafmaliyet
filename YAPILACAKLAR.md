@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **ModPOS dönemi kasaya kendiliğinden iner, panel tarafı** (30 Kasım; dal `modpos-donemi-isaret`, MP1): bağlantı
+  yanıtında `modpos: { isaret }` (içe aktarma, Geri al ya da dönemdeki rapor değişince değişir), `modpos-gunler` her
+  istekte günlüğe tek satır, Ayarlar › ModPOS geçmişi'nde şube başına kasanın son alımı ya da "Kasa henüz almadı".
+  **[İkisi]** Kasa tarafı (işaret değişince çekmek) ayrı PR'da.
 - **ModPOS'un canlı bağlantısı ve su fiyatı hesabı kaldırıldı** (bu PR, 29 Kasım; sahibin sözleri: "Dosyadaki her şeyi
   aktardığında, hata yoksa, artık sistemden ModPOS ile ilgili şeyleri tamamen kaldırabilirsin ve su fiyatı hesaplamayı
   da kaldırabilirsin"; plan ve envanter [docs/planlar/modpos-kaldirma.md](docs/planlar/modpos-kaldirma.md)): ModPOS API
