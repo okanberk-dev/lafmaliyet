@@ -134,7 +134,13 @@ itibaren girilince değişir.
   - Kasadan türeyen banka ve kartlı pay tutarlardan türetilir (Σ banka kartı ÷ Σ ciro), 4 ondalığa yuvarlanmaz; elle yazılan
     oran olduğu gibi kalır.
   - Satışlar'ın kartsız ay komisyonu Gelir-gider'in komisyonunu satırlara ciro payıyla bölür (`dagit`): Satışlar komisyonu =
-    Gelir-gider komisyonu. Ayın cirosu girilmemişse satır formülünün toplamı kuruşa yuvarlanıp paylaştırılır.
+    Gelir-gider komisyonu. Ayın cirosu girilmemişse satır formülünün toplamı kuruşa yuvarlanıp paylaştırılır. İki istisna,
+    ikisi de kartlı dalın mevcut davranışıyla aynıdır: (1) süren ayda satış listesi kasa raporlarından kısaysa
+    (`listPeriod`) ayın bugüne kadarki komisyonu listenin günlerine ait değildir, satır formülü (ciro × komisyon × kartlı oran)
+    kalır ve Satışlar Gelir-gider'den ayrılır (liste kasaya yetişince eşitlenir); (2) Gelir-gider'de elle yazılmış
+    `commission:pos` hücresi (ör. banka dekontu) Satışlar'a geçmez, Satışlar hesaplanan tutarı paylaştırır. Satışlar,
+    Genel bakış ve açıklama metinleri bu eşitlik varken "Gelir-gider'in banka POS komisyonunun ciro payı (banka kartı payı,
+    yemek kartı hariç)" der (`model.salesCommissionIsPnl`).
   - **Ara değerler ham kalır:** stok, devir, ürün maliyeti ve maliyet oranı zincirine yuvarlama sızmaz (yuvarlama yalnız çıktıda);
     "şube kırılımı" (`byBranch`) ve Genel bakış'ın reçeteye göre (teorik) sabit gider kırılımı bu PR'ın kapsamı dışında ham.
   - Etki: hücre başına en çok yarım kuruş, ay kârında tipik olarak 0 – birkaç kuruş; Satışlar'da kartsız ayda komisyon ve brüt kâr

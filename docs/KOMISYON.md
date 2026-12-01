@@ -283,7 +283,10 @@ sürümü; [AYARLAR.md](AYARLAR.md) §7) her şube-ay parçası kuruştur ve Tü
 gelen banka payı 4 ondalığa yuvarlanmaz, kasa tutarlarından (Σ banka kartı ÷ Σ ciro) türetilir, elle yazılan kartlı oran olduğu
 gibi kalır. Kartsız ayda Satışlar da aynı tutarı kullanır: Gelir-gider'in komisyonu satırlara ciro payıyla (en büyük kalan
 yöntemi) bölünür, satırların toplamı Gelir-gider'in komisyonuna eşittir (sürüm 1'de Satışlar kartsız ayı satır cirosu × oran ×
-kartlı oranla ayrı hesaplar ve iki sayfa farklı çıkabilir). Önceden iki durumda toplam tutmuyordu: ayın
+kartlı oranla ayrı hesaplar ve iki sayfa farklı çıkabilir). Sürüm 2'de iki istisna: süren ayda satış listesi kasa
+raporlarından kısaysa Satışlar satır formülünü korur (ayın tamamının komisyonu listenin günlerine bölünmez; liste kasaya
+yetişince eşitlenir), ve Gelir-gider'de elle yazılmış `commission:pos` hücresi Satışlar'a geçmez (Satışlar hesaplanan tutarı
+paylaştırır; kartlı dal da elle hücreyi izlemez). Önceden iki durumda toplam tutmuyordu: ayın
 hiçbir şubesinde kasa kartı yokken toplam ciroya tek kartlı oran uygulanıyordu (oranı yalnız bir şube yazdıysa onunki
 öbür şubenin cirosuna da); şubelerden birinin kasa kartı olup öbürününki yokken kartsız şube "Tümü"de şubenin POS
 oranıyla, kendi görünümünde Ayarlar'daki oranla sayılıyordu. Kasa kartı olan aylar ve tek şubeli eski aylar değişmedi. Kartsız ay formülünün ölçütü ayın yaşı değil kasa kartının

@@ -69,7 +69,7 @@ export function CalcVersionCard({
       title="Hesap kuralı sürümü"
       summary={`Bu ay: sürüm ${now}`}
       dirty={dirty}
-      description="Rakam değiştiren hesap kuralları ay ay bir sürümle açılır. Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Sürüm 2 tek kuruş politikasıdır: Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı ile toplam her zaman tutar, kartsız ayda Satışlar komisyonu Gelir-gider'e eşit olur; ay kârı birkaç kuruş değişir. Muhasebe paketi bu kurala henüz geçmedi, sürüm 2'yi yalnız duyurulduğunda ve ne zaman girileceği söylendiğinde girin. Sürüm 3 sonraki bir kural içindir; şimdilik sürüm 2 gibi çalışır."
+      description="Rakam değiştiren hesap kuralları ay ay bir sürümle açılır. Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Sürüm 2 tek kuruş politikasıdır: Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı ile toplam her zaman tutar, kartsız ayda Satışlar komisyonu Gelir-gider'e eşit olur; ay kârı birkaç kuruş değişir (kartsız ayda, ciro elle yazılıp kartlı oran kasa raporundan geliyorsa komisyon birkaç on kuruş oynayabilir). Muhasebe paketi bu kurala henüz geçmedi, sürüm 2'yi yalnız duyurulduğunda ve ne zaman girileceği söylendiğinde girin. Sürüm 3 sonraki bir kural içindir; şimdilik sürüm 2 gibi çalışır."
       actions={
         dirty ? (
           <>

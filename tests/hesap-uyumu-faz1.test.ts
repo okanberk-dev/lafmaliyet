@@ -370,7 +370,7 @@ test("POS komisyonu: süren ayda liste kasa raporlarından kısaysa Satışlar l
   assert.equal(salesPosSub(full), "Kart × şubenin POS oranı (yemek kartı hariç), Gelir-gider'le aynı");
   assert.equal(salesPosSub(null), null);
   // Satışlar ve Genel bakış Satışlar'ın tutarını ve onun metnini kullanır
-  assert.match(read("src/app/panel/satislar/page.tsx"), /model\.salesPosCommission\(month\)\)/);
+  assert.match(read("src/app/panel/satislar/page.tsx"), /model\.salesPosCommission\(month\)[,)]/);
   assert.match(read("src/app/panel/page.tsx"), /posCommissionNote\(salesPos\)/);
   assert.match(read("src/app/panel/dashboard-breakdowns.ts"), /model\.salesPosCommission\(d\.month\)/);
 });

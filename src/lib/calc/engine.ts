@@ -1840,6 +1840,16 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     return { amount, month: pc, period: { from: lp.from, through: lp.through } };
   }
 
+  /**
+   * Sürüm 2, kasa kartı olmayan ayda Satışlar'ın komisyonu Gelir-gider'in komisyonunun (kartsız ay formülü, banka kartı payı,
+   * yemek kartı hariç) satırlara ciro payıyla paylaştırılmışı mı? Evet: ayın cirosu yazılı, satış listesi kasadan kısa değil
+   * (listPeriod) ve satır var; Satışlar'ın ve Genel bakış'ın komisyon açıklaması buna bakar. Hayır: satır formülü (ciro ×
+   * komisyon × kartlı oran, yemek kartı dahil)
+   */
+  function salesCommissionIsPnl(month: string): boolean {
+    return tekKurus(month) && posCommission(month) === null && monthInfo.get(month)?.posRevenue != null && !listPeriod(month) && (linesByMonth.get(month)?.length ?? 0) > 0;
+  }
+
   // --- Aylık satış analizi (Satışlar) ----------------------------------------
   const salesCache = new Map<string, MonthSales>();
   function monthSales(month: string): MonthSales {
@@ -1857,8 +1867,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Sürüm 2, kasa kartı olmayan ay: Gelir-gider'in komisyonu (kartsız ay formülü, kuruş) satırlara ciro payıyla
     // paylaştırılır (`dagit`): Satışlar komisyonu = Gelir-gider komisyonu, satırların toplamı tam o tutar. Ayın cirosu
     // girilmemişse Gelir-gider'in tutarı yoktur (0, ay kâra girmez): satır formülünün toplamı kuruşa yuvarlanıp paylaştırılır
+    // Süren ayda satış listesi kasadan kısaysa (listPeriod) ayın bugüne kadarki komisyonu listenin günlerine ait değildir:
+    // kartlı dalın salesPosCommission'ı gibi Gelir-gider'in tutarından ayrılır ve satır formülü (sürüm 1 yolu) kalır
     let kartsizPaylar: number[] | null = null;
-    if (pos === null && tekKurus(month) && raw.length) {
+    if (pos === null && tekKurus(month) && raw.length && !listPeriod(month)) {
       const target = monthInfo.get(month)?.posRevenue != null ? kartsizAyPos(month) : kurus(raw.reduce((a, l) => a + l.revenue * sm.komisyon * cardShare, 0));
       const weights = raw.map((l) => Math.max(0, l.revenue));
       kartsizPaylar = weights.some((w) => w > 0) ? dagit(target, weights) : raw.map(() => 0);
@@ -3566,6 +3578,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     posCommission,
     /** Satışlar'ın banka POS komisyonu: süren ayda listenin dönemiyle (SalesPosCommission) */
     salesPosCommission,
+    salesCommissionIsPnl,
     salesMonths,
     monthSales,
     /** Süren ayda yapıştırılan satış listesinin dönemi (kasa raporlarından kısaysa; yoksa null) */

@@ -21,9 +21,12 @@ import ExcelJS from "exceljs";
 
 import { buildWorkbook } from "../src/app/api/export/workbook";
 import { createModel, type Model } from "../src/lib/calc/engine";
+import { resolveMonth, tillMonths, type TillRow } from "../src/lib/cash-month";
 import type { Dataset, Month, PnlEntry, StockCount, TillMonth } from "../src/lib/calc/types";
 import { ayniTutar, kurus, sumKurus, toKurus } from "../src/lib/money";
 import { BASE_MONTH, CALC_VERSION_KEY, settingsAt, type SettingVersion } from "../src/lib/month-settings";
+import { salesBreakdowns } from "../src/app/panel/satislar/breakdowns";
+import { salesPosSub } from "../src/app/panel/dashboard-breakdowns";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
 
 const seed: SeedData = JSON.parse(readFileSync(join(__dirname, "..", "tests/fixtures/baslangic/veri.json"), "utf8"));
@@ -269,6 +272,83 @@ test("Satışlar komisyonu = Gelir-gider komisyonu: kartsız fikstürlerde tam e
   }
 });
 
+test("elle yazılmış commission:pos hücresi Satışlar'a geçmez: Satışlar hesaplanan (Gelir-gider'in elle yazılmamış) tutarı gösterir (kartlı dalla aynı, belgelenmiş karar)", () => {
+  const f = FIKSTURLER[5];
+  const model = modelOf(f.ds, 2);
+  const cell = model.pnlMonth(M).cells.get("commission:pos")!;
+  assert.equal(cell.overridden, true);
+  assert.equal(cell.value, 5_000.5, "Gelir-gider elle tutarı gösterir");
+  // Satışlar elle tutarı izlemez; hesaplanan tutarın paylaşımıdır (tam eşitlik hesaplanan değerle)
+  assert.notEqual(model.monthSales(M).commission, cell.value);
+  assert.equal(model.monthSales(M).commission, cell.computed);
+  assert.equal(sumKurus(model.monthSales(M).lines.map((l) => l.commission)), cell.computed);
+});
+
+/** Kartlı oranı elle yazılmış (kasa kartı yok, kartsız ay) ve satış listesi kasa raporlarından kısa olan süren ay (Aralık) */
+function listeKisaKartsizAy() {
+  const base: Dataset = { ...datasetFromSeed(seed), currentMonth: "2026-12", branchRates: RATES };
+  const rows: TillRow[] = Array.from({ length: 20 }, (_, i) => ({
+    date: `2026-12-${String(i + 1).padStart(2, "0")}`,
+    zTotal: 2000,
+    card: 1000,
+    mealCard: 0,
+    discounts: 0,
+    offRevenue: 0,
+    payments: 2000,
+    branchId: "tuzla",
+  }));
+  const [dec] = tillMonths(rows, "2026-12-20", undefined, undefined, undefined, undefined, undefined, null);
+  const [upto] = tillMonths(rows.filter((r) => r.date <= "2026-12-10"), "2026-12-10", "2026-12-01", undefined, undefined, "2026-12-01", undefined, null);
+  const resolved = resolveMonth("2026-12", undefined, dec);
+  // Kartlı oran Ay bilgisinde elle yazılmış: kasa kartı uygulanmaz, ay kartsız ay formülüyle
+  const month: Month = { ...resolved, cardShare: 0.8, sources: { ...resolved.sources!, cardShare: "manual" } };
+  const sept = base.salesLines.filter((l) => l.month === "2026-09");
+  const ds: Dataset = {
+    ...base,
+    branchView: { id: "tuzla", name: "Tuzla", kind: "fiziksel" },
+    salesLines: [...base.salesLines, { ...sept[0], id: 99001, month: "2026-12", revenue: 20_000, branchId: "tuzla" }],
+    months: [...base.months, month],
+    salesCoverage: [{ month: "2026-12", through: "2026-12-10", till: upto }],
+  };
+  const versions = versionRows("2026-12", 2);
+  return createModel({ ...ds, settings: settingsAt(ds.settings, versions, "2026-12"), settingsBase: ds.settings, settingVersions: versions });
+}
+
+test("süren ayda satış listesi kasadan kısaysa kartsız dal ayın bütün komisyonunu listenin satırlarına bölmez: satır formülü (listenin cirosuyla orantılı) kalır", () => {
+  const model = listeKisaKartsizAy();
+  const D = "2026-12";
+  assert.ok(model.listPeriod(D), "liste kasa raporlarından kısa");
+  assert.equal(model.posCommission(D), null, "kasa kartı uygulanmıyor: kartsız ay");
+  const pnl = model.pnlMonth(D).cells.get("commission:pos")!.value!;
+  const st = model.settingsAt(D);
+  const sales = model.monthSales(D);
+  // Ayın bugüne kadarki ciro 40.000 (20 gün × 2.000), liste yalnız 20.000'lik: Satışlar listeyle orantılı, ayın tamamı değil
+  assert.ok(pnl > 0);
+  assert.equal(sales.commission, 20_000 * st.komisyon * model.cardShareOf(D).rate, "satır formülü (sürüm 1 yolu), yuvarlanmamış");
+  assert.ok(sales.commission < pnl * 0.6, `Satışlar ${sales.commission} Gelir-gider ${pnl}: listenin payı, ayın yarısı kadar`);
+  // Açıklama: ayın tamamının Gelir-gider tutarı paylaşıldığını söylemez
+  assert.equal(model.salesCommissionIsPnl(D), false);
+});
+
+test("Satışlar ve Genel bakış komisyon açıklaması: sürüm 2 kartsız ayda Gelir-gider'in banka kartı payıyla (yemek kartı hariç); sürüm 1'de eski metin", () => {
+  const ds = withMonth(kasaMonth(303_217.19, 251_113.37, 21_907.11, { manualRevenue: 321_500.43 }));
+  const model = modelOf(ds, 2);
+  assert.equal(model.salesCommissionIsPnl(M), true);
+  const bank = model.bankShareOf(M).rate;
+  assert.ok(bank < model.cardShareOf(M).rate, "yemek kartı payı ayrılıyor");
+  const sub = (m: Model, on: boolean) =>
+    salesBreakdowns(m.monthSales(M), m.settingsAt(M), M, m.cardShareOf(M).rate, m.salesPosCommission(M), on ? { bankShare: m.bankShareOf(M).rate } : null).revenue.flatMap((g) => g.rows).find((r) => r.key === "commission")?.sub ?? "";
+  assert.match(sub(model, true), /Gelir-gider'in banka POS komisyonunun ciro payı \(kartsız ay: ciro × .* × banka kartı payı .*, yemek kartı hariç\)/);
+  assert.doesNotMatch(sub(model, true), /yemek kartı dahil/);
+  // Rakam metinle tutar: gösterilen komisyon ciro × oran × banka payı
+  assert.equal(model.monthSales(M).commission, model.pnlMonth(M).cells.get("commission:pos")!.computed);
+  // Sürüm 1: koşul yok, eski metin ve eski formül
+  const m1 = modelOf(ds);
+  assert.equal(m1.salesCommissionIsPnl(M), false);
+  assert.match(sub(m1, false), /Ciro × kartlı satış/);
+  assert.equal(salesPosSub(m1.salesPosCommission(M)), null);
+});
+
 test("ciro girilmemiş ayda Satışlar'ın satır formülü kuruşa yuvarlanıp paylaştırılır (Gelir-gider'in tutarı yok)", () => {
   const noRevenue: Month = { month: M, openDays: 30, posRevenue: null, discounts: 0, offRevenue: 0, note: null, cardShare: null, sources: { openDays: "manual", posRevenue: "none", discounts: "none", offRevenue: "none", cardShare: "none" }, kasa: null };
   const model = modelOf(withMonth(noRevenue), 2);
@@ -365,7 +445,9 @@ test("kasadan gelen pay tutarlardan türetilir (Σ banka ÷ Σ ciro, 4 ondalığ
   const k = m2.settingsAt(M).komisyon;
   assert.equal(m2.pnlMonth(M).cells.get("commission:pos")!.value, kurus(321_500.43 * k * exactBank));
   assert.equal(m2.posCommission(M), null, "kasa kartı uygulanmıyor (ciro elle)");
-  // Etki sınırı: ±%0,005 pay × ciro × oran (+ kuruş yuvarlaması)
+  // Etki sınırı: ±%0,005 pay × ciro × oran (+ kuruş yuvarlaması). Bu hücre başına yarım kuruş sınırının (FIKSTURLER testi)
+  // BİLİNÇLİ istisnasıdır: sürüm 1'in 4 ondalıklı payı ile tam pay arasındaki fark, yüksek cirolu elle yazılmış kartsız
+  // ayda komisyonu birkaç on kuruş oynatabilir (321.500 ₺ × %2 × 0,00005 ≈ 0,32 ₺); sürüm notu ve Ayarlar kartı bunu söyler
   const fark = Math.abs(m2.pnlMonth(M).cells.get("commission:pos")!.value! - m1.pnlMonth(M).cells.get("commission:pos")!.value!);
   assert.ok(fark <= 321_500.43 * k * 0.00005 + 0.005 + 1e-9, `pay etkisi ${fark}`);
   // Elle yazılan oran (kasa tutarı olmadan ya da kasa varken) olduğu gibi: cardShareOf aynen
