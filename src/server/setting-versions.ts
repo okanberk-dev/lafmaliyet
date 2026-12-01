@@ -8,17 +8,20 @@ import type { Settings } from "@/lib/calc/types";
 import { DEFAULT_SETTINGS, settingsFromRows } from "@/lib/constants";
 import {
   BASE_MONTH,
+  CALC_VERSION_KEY,
   changeLogText,
   closedMonthIn,
   fromMonthText,
   isMonth,
   isMonthSettingKey,
+  nonDecreasing,
   planChange,
   POS_RATE_KEY,
   redundantMonths,
   removalEffect,
   valueAt,
   versionsOf,
+  versionChangeProblem,
   versionValueText,
   versionValueValid,
   VERSION_KEY_INFO,
@@ -169,6 +172,9 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
     rows: rows.map((r) => ({ fromMonth: r.fromMonth, createdBy: r.createdBy, note: r.note, createdAt: new Date(r.createdAt).toISOString() })),
   };
   const base = await baseValue(tx, c.key, branchId);
+  // Hesap kuralı sürümü: yalnız "şu aydan itibaren", geriye dönmez (kapalı aya dokunma aşağıda closedMonthIn ile)
+  const problem = versionChangeProblem(c.key, sorted, base, c.value, c.month, c.mode);
+  if (problem) throw new UserError(problem);
   const plan = planChange(sorted, base, c.value, c.month, c.mode);
   if (!plan) return null;
   // Sürümü olmayan anahtarın (göçten sonra açılan şube, ayar satırı olmayan anahtar) ilk değişikliği tabanı da başlangıç
@@ -232,6 +238,8 @@ export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, 
   const asVersions = (l: readonly { fromMonth: string; value: number }[]) => listOf(l).map((v) => ({ key: snap.key, branchId, ...v }));
   const before = asVersions(snap.before);
   const after = asVersions(snap.after);
+  // Hesap kuralı sürümü geriye dönmez: elle hazırlanmış bir "önceki" liste düşen bir sürüm dizisi kuramaz
+  if (snap.key === CALC_VERSION_KEY && !nonDecreasing(before, base)) throw new UserError("Geri alınamadı: geçersiz kayıt (sayfayı yenileyin)");
   const diff = versionDiff(before, after, base);
   const closed = diff ? Object.keys((await loadClosedPeriods(tx)).months).filter(diff.differs).sort()[0] : undefined;
   if (closed) throw new UserError(`${fromMonthText(closed)} kapalı: geri almak kapalı ayın rakamını değiştirirdi. Önce dönemi açın (Ayarlar › Dönem kapanışı).`);

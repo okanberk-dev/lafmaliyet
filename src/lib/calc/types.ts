@@ -67,6 +67,12 @@ export interface Settings {
    */
   alisKdvAmbalaj: number;
   alisKdvGida: number;
+  /**
+   * Hesap kuralı sürümü (EX1 PR 8; ay bazlı, yalnız yönetici Ayarlar'dan "şu aydan itibaren" girer): 1 = bugünkü kurallar
+   * (taban), 2 ve 3 ileride rakam değiştiren kurallar için. Bu sürümde hiçbir kural değere bakmaz: sürüm kaç olursa olsun
+   * rakam değişmez. Kapanmış aylar 1'de kalır (src/lib/month-settings.ts CALC_VERSION_KEY)
+   */
+  hesapSurumu: number;
   /** true: fire payı ambalaj (bardak, kapak, peçete) hariç malzemelere uygulanır */
   fireExcludesPackaging: boolean;
   /** Herkese açık QR menü yayında mı */

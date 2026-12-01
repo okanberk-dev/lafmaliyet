@@ -1,4 +1,4 @@
-import { Bug, Building2, CalendarRange, Database, FileArchive, FileUp, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { Bug, Building2, CalendarRange, Database, FileArchive, FileUp, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -18,6 +18,8 @@ export const SETTINGS_SECTIONS = [
   { id: "qr-menu", label: "QR menü", icon: QrCode },
   // Ay bazlı ayarların kayıtlı değişiklikleri ve kaldırma (docs/AYARLAR.md)
   { id: "ay-degisiklikleri", label: "Ay bazlı değişiklikler", icon: CalendarRange },
+  // Hesap kuralı sürümü: ay bazlı, yalnız "şu aydan itibaren" (EX1 PR 8; docs/AYARLAR.md §7)
+  { id: "hesap-kurali", label: "Hesap kuralı sürümü", icon: Scale },
   // Ay sonu stoğunun değerleme yöntemi: ilk giren ilk çıkar (FIFO) başlangıç ayı (docs/STOK-DEGERLEME.md)
   { id: "stok", label: "Stok değerleme", icon: Layers },
   // Beyan edilmiş ayı kapatma ve kapalı döneme düşen kayıtlar (docs/DONEM-KAPANISI.md)

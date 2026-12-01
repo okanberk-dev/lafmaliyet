@@ -63,7 +63,7 @@ export function MonthChangesCard({
       id="ay-degisiklikleri"
       icon={<History />}
       title="Ay bazlı değişiklikler"
-      description="Oranların, yemek kartının, SGK oranlarının ve şubelerin POS oranının kayıtlı değişiklikleri. Her değişiklik başladığı aydan sonraki değişikliğe kadar geçer; kaldırılınca o aylar önceki değere döner. Kapalı aya dokunan değişiklik kaldırılamaz."
+      description="Oranların, yemek kartının, SGK oranlarının, hesap kuralı sürümünün ve şubelerin POS oranının kayıtlı değişiklikleri. Her değişiklik başladığı aydan sonraki değişikliğe kadar geçer; kaldırılınca o aylar önceki değere döner. Kapalı aya dokunan değişiklik kaldırılamaz."
       summary={rows.length ? `${rows.length} değişiklik` : "Değişiklik yok"}
     >
       <CardContent>

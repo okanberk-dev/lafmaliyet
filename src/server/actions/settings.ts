@@ -9,7 +9,7 @@ import { asilAdresRet, asilHesapRet, yoneticiDuzenlemeIsi, yoneticiHesabi } from
 import { DEFAULT_SETTINGS, FIFO_OFF, ROLES, settingsFromRows, type Role } from "@/lib/constants";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
-import { isMonthSettingKey, isVersionKey } from "@/lib/month-settings";
+import { CALC_VERSION_KEY, CALC_VERSION_MAX, isMonthSettingKey, isVersionKey } from "@/lib/month-settings";
 import { blockReasonOf, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
 import { BRANCH_REQUIRED_ROLES, BRANCH_ROLES } from "@/lib/roles";
 import { linkedDeleteText } from "@/lib/staff-link";
@@ -27,7 +27,7 @@ import { listsWithEmail } from "@/server/notify/recipients";
 import { applySettingChange, removeSettingVersion, restoreSettingVersions, type VersionSnapshot } from "@/server/setting-versions";
 
 import { logActivity } from "./log";
-import { attempt, UserError, zSettingEffective, zText } from "./util";
+import { attempt, UserError, zMonth, zSettingEffective, zText } from "./util";
 
 const numKey = z.number().finite();
 
@@ -174,6 +174,26 @@ export async function saveSettings(input: Partial<z.input<typeof settingsSchema>
     }
     // "Geri al" ay bazlı ayarların sürümlerini tam önceki hâline döndürür (restoreSettingChanges)
     return { changes, undo };
+  });
+}
+
+/**
+ * Hesap kuralı sürümü (EX1 PR 8): açık en eski aydan "şu aydan itibaren" girilir. "Yalnız bu ay" yoktur, sürüm geriye
+ * dönmez ve kapalı aya dokunan giriş reddedilir (applySettingChange). Hiçbir hesap kuralı henüz sürüme bakmaz: kayıt
+ * rakamı değiştirmez. Kip dışarıdan alınmaz: hep "şu aydan itibaren". Girilen sürümü kaldırmak için Ay bazlı
+ * değişiklikler'den satırı silmek yeter: o aylar tabana (1) döner
+ */
+export async function saveCalcRuleVersion(version: number, month: string) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const value = z.number().int("Sürüm tam sayı olmalı").min(1).max(CALC_VERSION_MAX).parse(version);
+    const fromMonth = zMonth.parse(month);
+    const done = await getDb().transaction((tx) => applySettingChange(tx, { key: CALC_VERSION_KEY, value, month: fromMonth, mode: "from", by: me.name }));
+    if (done) {
+      await logActivity(me, "Ayarlar", done.text);
+      refresh();
+    }
+    return { change: done?.text ?? null };
   });
 }
 
