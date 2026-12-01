@@ -102,7 +102,7 @@ export function normalizePosName(s: string): string {
 }
 
 // ============================================================================
-// Ürün ekonomisi (Reçete Kartı / Ürün Kârlılık)
+// Ürün ekonomisi (Ürünler listesi, reçete kartı, dışa aktarım)
 // ============================================================================
 
 export type ProductStatus = "İyi" | "Dikkat" | "Düşük kâr" | "Reçete yok";
@@ -141,7 +141,9 @@ export function statusFor(cost: number, costRatio: number, target: number): Prod
 }
 
 /**
- * Reçete Kartı formüllerinin birebir karşılığı:
+ * Ürün ekonomisinin kuralı (Ürünler listesi, reçete kartı, dışa aktarım ve Claude aynı fonksiyondan). Komisyon bir fiyat
+ * varsayımıdır: fiyat × Ayarlar'daki komisyon × kartlı oran; gerçekleşen POS komisyonundan (Gelir-gider'deki şube
+ * oranları) bilerek bağımsız:
  * TOPLAM = Σ miktar × birim maliyet
  * FİRE = TOPLAM × (ürün fire oranı | genel oran)
  * ÜRÜN MALİYETİ = TOPLAM + FİRE
@@ -837,7 +839,8 @@ export function personnelExtraText(
 
 /**
  * Banka POS komisyonunun bir şubesi (posCommission), şubenin kendi görünümündeki tutarla: kasa kartı varsa kart × şubenin
- * oranı (kuruşa yuvarlanır); yoksa eski formül, ciro × Ayarlar'daki oran × şubenin banka kartı payı (yuvarlanmaz)
+ * oranı (kuruşa yuvarlanır); yoksa kartsız ay formülü (`kartsizAyPosOf`): ciro × Ayarlar'daki oran × şubenin banka kartı payı
+ * (yuvarlanmaz)
  */
 export interface PosCommissionPart {
   branchId: string | null;
@@ -1320,15 +1323,17 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   };
   /**
    * Ayın kasadan gelen banka kartı (yemek kartı hariç): ciro kasadan geliyor ve kartlı oran elle yazılmamışsa; yoksa null
-   * (elle yazılan ciro ya da oran geçerlidir: o ay eski formülle)
+   * (elle yazılan ciro ya da oran geçerlidir: o ay kartsız ay formülüyle)
    */
   const kasaCardOf = (m: Month): number | null =>
     m.sources?.posRevenue === "kasa" && m.sources.cardShare !== "manual" && typeof m.kasa?.till.card === "number" ? m.kasa.till.card : null;
   /**
-   * Kasa kartı olmayan şube-ayının banka POS komisyonu, eski formülle: ciro × Ayarlar'daki komisyon oranı × o ayın banka
-   * kartı payı. Kuruşa yuvarlanmaz (Excel'le uyum; tests/calc.test.ts). Tek şube görünümünün tutarı da budur
+   * Kartsız ay formülü: kasa kartı olmayan şube-ayının banka POS komisyonu = ciro × Ayarlar'daki komisyon oranı × o ayın
+   * banka kartı payı; kuruşa yuvarlanmaz. Ölçüt ayın yaşı değil kasa kartının yokluğudur (elle yazılmış ciro ya da oran
+   * dahil). Kapalı ay ve beyan edilmiş rakamlar ile tests/hesap-uyumu-faz1 bu tutara bağlı. Tek şube görünümünün tutarı
+   * da budur
    */
-  const legacyPosOf = (m: Month | undefined, month: string): number =>
+  const kartsizAyPosOf = (m: Month | undefined, month: string): number =>
     (m?.posRevenue ?? 0) * stOf(month).komisyon * bankShareOfInfo(m, month).rate;
   /**
    * Banka POS komisyonu, tek fonksiyon (hesap sözleşmesi §10; 23 Kasım 2026): Σ şube (banka kartı × şubenin POS oranı).
@@ -1337,12 +1342,12 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    *
    * "Tümü" şube görünümlerinin TOPLAMIDIR (denetim 28 Kasım 2026; tests/kart-komisyonu-tumu.test.ts): şube şube
    * (Month.byBranch), her şube kendi görünümündeki tutarla. Kasa kartı olan şube kart × kendi oranı (kuruşa yuvarlanır);
-   * kasa kartı olmayan şube (elle yazılmış ciro) eski formülle (`legacyPosOf`, yuvarlanmaz): kendi görünümünde de öyle
+   * kasa kartı olmayan şube (elle yazılmış ciro) kartsız ay formülüyle (`kartsizAyPosOf`, yuvarlanmaz): kendi görünümünde de öyle
    * okunur. Önceden kartsız şube "Tümü"de şubenin oranıyla, kendi görünümünde Ayarlar'daki oranla sayılıyordu: iki tutar
-   * tutmuyordu. Toplam: kuruşa yuvarlanmış kart tutarları + yuvarlanmamış eski formül tutarları.
+   * tutmuyordu. Toplam: kuruşa yuvarlanmış kart tutarları + yuvarlanmamış kartsız ay tutarları.
    *
-   * Ayın hiçbir şubesinde kasa kartı yoksa null: eski formüller (Satışlar satır × komisyon × kartlı oran; Gelir-gider
-   * `legacyPos`: "Tümü"de yine şube şube)
+   * Ayın hiçbir şubesinde kasa kartı yoksa null: kartsız ay formülü (Satışlar satır × komisyon × kartlı oran; Gelir-gider
+   * `kartsizAyPos`: "Tümü"de yine şube şube)
    */
   function posCommission(month: string): PosCommission | null {
     const info = monthInfo.get(month);
@@ -1356,7 +1361,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         return [{ branchId, card, rate, amount: kurus(card * rate) }];
       }
       if (!((m.posRevenue ?? 0) > 0)) return [];
-      return [{ branchId, card: null, rate: stOf(month).komisyon, amount: legacyPosOf(m, month) }];
+      return [{ branchId, card: null, rate: stOf(month).komisyon, amount: kartsizAyPosOf(m, month) }];
     });
     const sum = (list: PosCommissionPart[]) => list.reduce((a, p) => a + p.amount, 0);
     const cards = kurus(sum(parts.filter((p) => p.card !== null)));
@@ -1364,14 +1369,14 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     return { amount: legacy.length ? cards + sum(legacy) : cards, parts };
   }
   /**
-   * Kasa kartı hiçbir şubede olmayan ayın Gelir-gider tutarı (eski formül). "Tümü"de şube şube toplanır: her şubenin
+   * Kasa kartı hiçbir şubede olmayan ayın Gelir-gider tutarı (kartsız ay formülü). "Tümü"de şube şube toplanır: her şubenin
    * cirosu kendi banka kartı payıyla. Önceden toplam ciroya tek pay uygulanıyordu (ciro ağırlıklı ortalama; kartlı oranı
    * yalnız bir şube yazdıysa onunki): Tümü şubelerin toplamını vermiyordu. Şube kırılımı olmayan veride (tek şube
    * görünümü, ilk aktarım) ayın kendi cirosu ve payı
    */
-  function legacyPos(month: string): number {
+  function kartsizAyPos(month: string): number {
     const info = monthInfo.get(month);
-    return info?.byBranch ? Object.values(info.byBranch).reduce((a, m) => a + legacyPosOf(m, month), 0) : legacyPosOf(info, month);
+    return info?.byBranch ? Object.values(info.byBranch).reduce((a, m) => a + kartsizAyPosOf(m, month), 0) : kartsizAyPosOf(info, month);
   }
   /** Şubenin adı (komisyonun açıklaması); kütükte yoksa kimliği */
   const branchNameOf = (id: string | null) => (id === null ? null : (branchRateById.get(id)?.name ?? (ds.branchView?.id === id ? ds.branchView.name : id)));
@@ -1779,7 +1784,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   /**
    * Satışlar'ın banka POS komisyonu (SalesPosCommission; posCommission'ın kuralı): süren ayda liste kasa raporlarından
    * kısaysa (listPeriod) listenin günlerinin kartıyla, şube şube oranla, `period` o dönem (Gelir-gider'in tutarından farklı
-   * olabilir; metin posCommissionNote); değilse Gelir-gider'in tutarı. Kasa kartı olmayan ayda null (eski formül)
+   * olabilir; metin posCommissionNote); değilse Gelir-gider'in tutarı. Kasa kartı olmayan ayda null (kartsız ay formülü)
    */
   function salesPosCommission(month: string): SalesPosCommission | null {
     const pc = posCommission(month);
@@ -1803,7 +1808,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Ayın ayarları (KDV, komisyon): oran sonradan değişse de geçmiş ay kendi değeriyle (docs/AYARLAR.md)
     const sm = stOf(month);
     // Banka POS komisyonu Gelir-gider'in kuralıyla (salesPosCommission: ay bitince aynı tutar, süren ayda liste kısaysa
-    // listenin günleriyle), satırlara ciro payıyla; kasa kartı olmayan ayda eski formül (satır cirosu × komisyon × kartlı
+    // listenin günleriyle), satırlara ciro payıyla; kasa kartı olmayan ayda kartsız ay formülü (satır cirosu × komisyon × kartlı
     // oran)
     const pos = salesPosCommission(month)?.amount ?? null;
     const listRevenue = raw.reduce((a, l) => a + l.revenue, 0);
@@ -2933,7 +2938,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       ? `${personnelExtraText(scaled, 1, dim, dim)} Her kişi kendi şubesinin günüyle oranlandı.`
       : personnelExtraText(pers, ratio, days, dim);
     // Yemek kartı (Faz 5): işaretli kişilerin günlük tutar × günü, brütleştirilmez; tam zamanlıda maaş gibi gün oranıyla,
-    // part-time'da çağrıldığı günle. Kimsede yoksa (ve elle yazılmamışsa) hücre yok: eski tablo değişmez
+    // part-time'da çağrıldığı günle. Kimsede yoksa (ve elle yazılmamışsa) hücre yok: tablo bu satırı göstermez, yemek kartı kullanmayan kurulumun görünümü değişmez
     // AsilPOS'ta çalıştığı günle sayılan yemek kartı (LM-4b; yalnız biten ay) gerçek gündür: gün oranıyla bir daha
     // oranlanmaz. Süren ayda yemek kartı Ayarlar'daki günle, maaş gibi oranlanır
     const mealAll = pers.mealCard + pers.partTime.mealCard;
@@ -3083,10 +3088,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Komisyonlar. Banka POS komisyonu yalnız banka kartı payıyla (yemek kartınınki aşağıda kendi faturalarıyla; E-43)
     const revenue = info?.posRevenue ?? null;
     const bank = bankShareOf(month);
-    // Kasa kartı olan ayda Σ şube (kart × şubenin oranı), Satışlar'la aynı (posCommission); yoksa eski formül. İkisi de
+    // Kasa kartı olan ayda Σ şube (kart × şubenin oranı), Satışlar'la aynı (posCommission); yoksa kartsız ay formülü. İkisi de
     // "Tümü"de şube şube: Tümü şube görünümlerinin toplamıdır
     const pos = posCommission(month);
-    sections.komisyon += auto("commission:pos", pos ? pos.amount : legacyPos(month));
+    sections.komisyon += auto("commission:pos", pos ? pos.amount : kartsizAyPos(month));
     const commBySupplier = new Map<string, number>();
     const commInvs = invs.filter((i) => i.category === COMMISSION_CATEGORY);
     for (const inv of commInvs) {
@@ -3438,7 +3443,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     /**
      * Bu ayın ayarları. Yalnız bugüne ait şeyler bununla okunur: ürün kartı, reçete maliyeti, önerilen fiyat, fiyat
      * onayları, yeni malzemeye önerilen alış KDV'si, kasa fiyat listesi, Ayarlar formu ve ileriye dönük nakit planı.
-     * Bir ayın rakamı ve metni (Gelir-gider, Genel bakış, Satışlar, Sayım, Maaşlar, Tutarlılık, Excel) `settingsAt(ay)`
+     * Bir ayın rakamı ve metni (Gelir-gider, Genel bakış, Satışlar, Sayım, Maaşlar, Tutarlılık, dışa aktarım) `settingsAt(ay)`
      * ile okunur (docs/AYARLAR.md §2)
      */
     settings: st,
@@ -3465,7 +3470,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     cardShareOf,
     /** Banka POS komisyonunun kart payı: yemek kartı hariç (kasa raporu olan ayda; E-43) */
     bankShareOf,
-    /** Banka POS komisyonu: Σ şube (kart × şubenin oranı); kasa kartı olmayan ayda null (eski formül). İki sayfada aynı */
+    /** Banka POS komisyonu: Σ şube (kart × şubenin oranı); kasa kartı olmayan ayda null (kartsız ay formülü). İki sayfada aynı */
     posCommission,
     /** Satışlar'ın banka POS komisyonu: süren ayda listenin dönemiyle (SalesPosCommission) */
     salesPosCommission,

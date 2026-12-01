@@ -7,9 +7,10 @@
 // Kural (src/lib/calc/engine.ts › posCommission, pnlMonth): komisyon şube şube hesaplanır ve toplanır; her şube
 // "Tümü"de kendi görünümündeki tutarla sayılır.
 //   - Kasa kartı olan şube-ayı: banka kartı × şubenin oranı, KURUŞA yuvarlanır (yarım kuruş yukarı).
-//   - Kasa kartı olmayan şube-ayı: eski formül, ciro × Ayarlar'daki komisyon oranı × şubenin banka kartı payı;
-//     yuvarlanmaz (Excel'le uyum; tek şube görünümünde de böyle).
-//   - Tümü = kuruşa yuvarlanmış kart tutarlarının toplamı + yuvarlanmamış eski formül tutarlarının toplamı.
+//   - Kasa kartı olmayan şube-ayı (kartsız ay formülü): ciro × Ayarlar'daki komisyon oranı × şubenin banka kartı payı;
+//     kuruşa yuvarlanmaz (tek şube görünümünde de böyle). Kapalı ay ve beyan edilmiş rakamlar ile
+//     tests/hesap-uyumu-faz1 bu tutara bağlı.
+//   - Tümü = kuruşa yuvarlanmış kart tutarlarının toplamı + yuvarlanmamış kartsız ay tutarlarının toplamı.
 // Yuvarlama tek şube yolundakiyle aynıdır: bu yüzden Tümü ile Σ şube arasında kuruş farkı da oluşmaz.
 // Çalıştırma: npx tsx --test tests/kart-komisyonu-tumu.test.ts
 
@@ -133,7 +134,7 @@ test("Tümü = şubelerin toplamı: bir şubenin kasa kartı var, öbürünün c
   const parts = { marina: kasaMonth(190_500, 131_905.65, 12_400), tuzla: manualMonth(287_433.4, 0.8137) };
   const v = views(parts);
   assert.equal(v.branch.marina, 3_020.64, "Marina: kart × kendi oranı, kuruşa");
-  // Tuzla'nın kasa kartı yok: eski formül (Ayarlar'daki oran × elle yazılan kartlı oran), yuvarlanmaz
+  // Tuzla'nın kasa kartı yok: kartsız ay formülü (Ayarlar'daki oran × elle yazılan kartlı oran), yuvarlanmaz
   assert.ok(Math.abs(v.branch.tuzla - 287_433.4 * base.settings.komisyon * 0.8137) < 1e-9);
   assert.ok(Math.abs(v.all - v.sum) < 1e-9, `Tümü ${v.all} ≠ şubelerin toplamı ${v.sum}`);
   assert.equal(kurus(v.all), kurus(v.sum), "kuruşu kuruşuna");

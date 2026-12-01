@@ -488,7 +488,7 @@ function ImpactDetails({ impact: i, invalidCount }: { impact: SettingsImpact; in
     { label: "Önerilen fiyatı değişen ürün", value: num(i.suggestedChanged) },
     {
       label: "Ortalama maliyet oranı",
-      tip: "Aktif, reçeteli ürünlerin maliyet ÷ KDV hariç fiyat ortalaması (Ürün Kârlılık).",
+      tip: "Aktif, reçeteli ürünlerin maliyet ÷ KDV hariç fiyat ortalaması (Ürünler listesi).",
       value: <Delta c={i.avgCostRatio} format={(v) => pct(v)} />,
     },
   ];

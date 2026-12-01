@@ -421,7 +421,7 @@ export interface HoldImpact {
 }
 
 /**
- * Onaylanırsa ürün maliyetleri: hammaddenin birim fiyatı önerilen olsaydı (aynı reçete, Reçete Kartı formülü). Önerilen
+ * Onaylanırsa ürün maliyetleri: hammaddenin birim fiyatı önerilen olsaydı (aynı reçete, reçete kartındaki maliyet formülü). Önerilen
  * fiyat modelde olmadığı için price-impact.ts'teki productImpacts kullanılamaz (o, modeldeki fiyatı "sonra" sayar).
  * Aylık etki bilerek yok: onay için yüzde, etkilenen ürünler ve en büyük maliyet değişimi yeter.
  */
