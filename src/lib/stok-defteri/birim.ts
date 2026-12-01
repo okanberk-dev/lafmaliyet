@@ -46,3 +46,17 @@ export function unitAtCount(current: Unit, factor: number | null | undefined, co
   const counted: Unit = factor > 1 ? (countUnit === "LT" ? "ml" : "gr") : countUnit === "DİLİM" ? "dilim" : "adet";
   return unitFamilyChanged(current, counted) ? counted : current;
 }
+
+/**
+ * Sayım anındaki sayım biriminin adı. Stok sayımı tablosu birimi bugünkü malzemeden çıkarır (engine.ts
+ * countUnitForFactor): sayımdan sonra birim ailesi değiştiyse (LT ile sayılıp adet'e çevrilen süt) sayımın çarpanı
+ * KG ile LT'yi (ya da ADET ile DİLİM'i) ayırmaz, tablo "KG" yazar. Saklanan bir birim geçmişi yok; yanlış birim adı
+ * yazmamak için o durumda iki adı birlikte verir ("KG/LT", "ADET/DİLİM"). Bugünkü sayım birimi ya da birimi aynı ailedeyse
+ * kesin ad
+ */
+export function countUnitAtCount(ing: { unit: Unit; countUnit: string | null }, factor: number | null | undefined, sheetUnit: string): string {
+  if (!factor || factor <= 0) return sheetUnit;
+  if (ing.countUnit && countFactor(ing.countUnit) === factor) return ing.countUnit;
+  if (factor > 1) return ing.unit === "gr" ? "KG" : ing.unit === "ml" ? "LT" : "KG/LT";
+  return ing.unit === "adet" ? "ADET" : ing.unit === "dilim" ? "DİLİM" : "ADET/DİLİM";
+}

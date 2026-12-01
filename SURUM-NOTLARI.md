@@ -4,12 +4,25 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.6.0 (1 Aralık 2026)
+## 0.7.0 (1 Aralık 2026)
 
 **İç düzenleme, rakam değişmez**
 - Ayarlar'a "Hesap kuralı sürümü" bölümü geldi (yalnız yönetici görür). İleride bir hesap kuralı rakamı değiştirecekse yalnız
   açık aylardan itibaren uygulanabilsin diye hazırlık: sürüm "şu aydan itibaren" girilir, geriye dönmez, kapanmış aya girilmez.
   Şimdilik hiçbir hesap bu sürüme bakmıyor; ekrandaki, dışa aktarılan ve kapanmış aylardaki hiçbir rakam değişmez.
+
+## 0.6.0 (1 Aralık 2026)
+
+**Stok**
+- Eldeki stok artık satışla düşer: sürekli stoğu açık şubede AsilPOS gün sonunun satışları, satış günündeki reçeteyle (fire
+  payı dahil, ürüne özel fire varsa o) stoktan en eski partiden düşer; zayi, ikram, hazırlanıp iptal edilen kalemler ve
+  kasadan geçmeyen online siparişler de düşer. Ekranda her malzemenin başlangıcı, düşeni ve eldeki miktarı yan yana;
+  malzemeye dokununca gün gün hareket geçmişi ve kalan partiler açılır.
+- Ürüne bağlanmamış ya da reçetesi boş satışlar "Bekleyen satışlar"da listelenir; Satışlar'da bağlanınca ya da reçete
+  yazılınca geçmiş günleriyle birlikte düşer. Hizmet ve "eski ürün" satırları düşmez. Gün sonu gelmeyen günler uyarı olarak
+  yazar.
+- Sayımdan sonra birimi başka aileye çevrilen (ör. gr'dan adet'e) malzeme "Yeniden sayılmalı" der ve düşüşü bakiyeye
+  karışmaz. Faturalar henüz stoğa girmez (sonraki sürüm). Gelir-gider ve Stok sayımı değişmez.
 
 ## 0.5.1 (1 Aralık 2026)
 

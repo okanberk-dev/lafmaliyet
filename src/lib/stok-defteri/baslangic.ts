@@ -6,7 +6,7 @@
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import { invoiceLayer } from "@/lib/calc/fifo";
 
-import { unitAtCount } from "./birim";
+import { countUnitAtCount, unitAtCount } from "./birim";
 import type { LedgerLayer, LedgerOpening, OpeningExtra, OpeningLine } from "./turler";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -107,7 +107,8 @@ export function openingFromSheet(sheet: StockSheet, startsOn: string = startsOnF
         group: g.name,
         // Sayım anındaki birim (sayımın çarpanından): satırın malzemesi bugünkü kayıttır
         unit: unitAtCount(ing.unit, l.factor, l.countUnit),
-        countUnit: l.countUnit,
+        // Sayım biriminin adı sayım anınınki; birim ailesi sonradan değiştiyse KG ile LT ayırt edilemez ("KG/LT")
+        countUnit: countUnitAtCount(ing, l.factor, l.countUnit),
         factor: l.factor,
         qty: base,
         layers,

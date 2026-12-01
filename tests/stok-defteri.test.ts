@@ -13,6 +13,7 @@ import { createModel } from "../src/lib/calc/engine";
 import type { PurchaseLot } from "../src/lib/calc/fifo";
 import type { Dataset, Ingredient } from "../src/lib/calc/types";
 import {
+  countUnitAtCount,
   displayUnit,
   fromBaseQty,
   latestCompleteCount,
@@ -138,6 +139,14 @@ test("birimler: sayım anındaki birim sayımın çarpanından çıkar (bugünk�
   assert.equal(unitAtCount("ml", 1000, "KG"), "ml", "aynı ailede bugünkü birim (gr ↔ ml yeniden sayım istemez)");
   assert.equal(unitAtCount("dilim", 1, "ADET"), "dilim");
   assert.equal(unitAtCount("adet", null, "ADET"), "adet", "çarpansız eski sayım: bugünkü birim");
+  // Sayım biriminin adı: bugünkü malzemeden kesin çıkıyorsa o, birim ailesi değiştiyse iki ad birlikte
+  assert.equal(countUnitAtCount({ unit: "ml", countUnit: "LT" }, 1000, "LT"), "LT");
+  assert.equal(countUnitAtCount({ unit: "gr", countUnit: null }, 1000, "KG"), "KG");
+  assert.equal(countUnitAtCount({ unit: "adet", countUnit: "ADET" }, 1000, "KG"), "KG/LT", "LT ile sayılıp adet'e çevrilen süt KG yazmaz");
+  assert.equal(countUnitAtCount({ unit: "gr", countUnit: "KG" }, 1, "ADET"), "ADET/DİLİM");
+  assert.equal(countUnitAtCount({ unit: "dilim", countUnit: "DİLİM" }, 1, "DİLİM"), "DİLİM");
+  assert.equal(countUnitAtCount({ unit: "adet", countUnit: "ADET" }, null, "ADET"), "ADET", "çarpansız eski sayım: tablonun adı");
+  assert.equal(unitAtCount("adet", 1000, "KG/LT"), "gr", "iki adlı sayımda da rozet ailesini bilir");
 });
 
 // ---------------------------------------------------------------- Başlangıç (test stratejisi 5)
@@ -279,7 +288,8 @@ test("sayımdan sonra birimi gr'dan adet'e çevrilen malzeme 'yeniden sayılmal�
   const o2 = openingFromSheet(changed.stockSheet("2026-11"));
   const k2 = o2.lines.find((l) => l.ingredientId === kg.id)!;
   assert.equal(k2.unit, "gr", "sayım anında gr (KG ile sayıldı)");
-  assert.equal(k2.countUnit, "KG", "ekran sayıldığı birimi yazar");
+  // Bugünkü birim adet: çarpan (1000) KG ile LT'yi ayırmaz, birim geçmişi saklanmaz; yanlış ad yerine ikisi birden
+  assert.equal(k2.countUnit, "KG/LT", "ekran yanlış olabilecek birim adını yazmaz");
   const units = new Map(changed.ds.ingredients.map((i) => [i.id, i.unit]));
   const lines = onHand(o2, new Map(), (id) => units.get(id));
   assert.equal(lines.find((l) => l.ingredientId === kg.id)!.recount, true, "yeniden sayılmalı");
