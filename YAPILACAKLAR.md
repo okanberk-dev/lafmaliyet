@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Sürüm 0.2.0 ve sürüm notları** (1 Aralık; dal `surum-0-2-0`, SÜR1 panel payı): `package.json` ve `package-lock.json` 0.1.0 → 0.2.0;
+  kullanıcıya dönük Türkçe sürüm notları `SURUM-NOTLARI.md`'de ("0.2.0 (1 Aralık 2026)": son dönemde birleşen değişiklikler);
+  Ayarlar sayfasının altında "Asil yönetim paneli 0.2.0 (commit)" (`src/lib/version.ts`, yalnız yönetici ekranı); CI'da zorunlu
+  olmayan "sürüm uyarısı" işi (`scripts/ci/surum-uyarisi.mjs`: `src/` değişip sürüm artmadıysa ya da `SURUM-NOTLARI.md`
+  değişmediyse uyarır, iş düşmez); AGENTS.md › Sürüm ve sürüm notları ve KALANLAR §2'de kural; [docs/AYARLAR.md](docs/AYARLAR.md) §6;
+  `tests/surum.test.ts`. Kasa (0.4.0) ve site (0.2.0) aynı işi yaptı. Göç yok, rakam ve sözleşme değişmedi.
+
 - **Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün** (1 Aralık; dal `ue2-eslestirme-acikla-ve-urun-ac`, ÜE2;
   [docs/ASILPOS.md › Eşleştirme penceresi](docs/ASILPOS.md)): Eşleşmeyen ürün kartında, Satış satırları başlığında ve "Ürünle
   eşleştir" penceresinde **i** düğmesi eşleştirince ne olduğunu anlatır (maliyet reçeteden, eşleşmeyen tahmini, seçim

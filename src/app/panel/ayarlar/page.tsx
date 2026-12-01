@@ -21,6 +21,7 @@ import { dateTimeTR } from "@/lib/format";
 import { missedPingShown } from "@/lib/site-orders/follow";
 import { activityActionLabel } from "@/lib/import-labels";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
+import { formatPanelVersion, PANEL_VERSION, panelCommit } from "@/lib/version";
 import { requireAdmin } from "@/server/auth/dal";
 import { appUrl } from "@/server/auth/tokens";
 import { areaScope, branchWhereWithShared, currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
@@ -571,6 +572,10 @@ async function SettingsContent() {
       <PhotoReadingCard />
       <DatabaseCard />
       <BackupCard />
+      {/* Yayındaki sürüm ve commit'i (package.json, SURUM-NOTLARI.md): yalnız bu yönetici ekranında, hiçbir kasa ya da site yanıtında değil */}
+      <p data-testid="panel-surumu" className="text-center text-xs text-ink-mute">
+        {formatPanelVersion(PANEL_VERSION, panelCommit())}
+      </p>
     </SettingsLayout>
   );
 }

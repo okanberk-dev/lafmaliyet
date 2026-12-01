@@ -1,0 +1,42 @@
+# Sürüm notları
+
+Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üstte. Sürümü Ayarlar sayfasının en altında
+("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
+her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
+
+## 0.2.0 (1 Aralık 2026)
+
+**Menü ve şubeler**
+- Şube ayarları › AsilPOS › Menünün kaynağı: şubenin menüsünün kasada nereden geldiği (site, karma, panel) ve kasanın "Panele
+  geçişi dene" raporu burada görünür. Rapor engel gösteriyorsa panele geçiş reddedilir; hiçbir şubenin kaynağı kendiliğinden
+  değişmez.
+- Yeni üründe ve ürün kartında "hangi şubede satılacak" seçilir; bir şubede satılmayan ürün o şubenin menüsüne girmez.
+- Marina için Müşteri menüsünde de göster seçeneği ve siteyle şube üyeliği: site, şubeleri panelden okur.
+- Sitede menüden kaldırılmış bir ürünü açmak ya da satışa almak istenince panel kendi cümlesiyle söyler; "Bağlantıyı kaldır"
+  demez, böylece ürünün site bağı ve fiyat geçmişi yanlışlıkla kopmaz.
+
+**Ayarlar ve bordro**
+- Ayarlar ay bazlı: KDV, POS komisyonu, fire payı, yemek kartı ve SGK oranları "şu aydan itibaren" ya da "yalnız bu ay"
+  kaydedilir; geçmiş aylar yeniden hesaplanmaz. Ay bazlı değişiklikler listelenir, yanlış olan kaldırılır, "Geri al" kayıttan
+  önceki duruma döner.
+- 2027 bordro ve stopaj oranları girildi (SGK, damga vergisi, kira ve serbest meslek stopajı). Henüz açıklanmamış değerler
+  (asgari ücret, gelir vergisi tarifesi, SGK tavanları) için Ayarlar, Maaşlar ve Nakit planı "2027 değeri henüz girilmedi
+  (2026 ile hesaplanıyor)" der.
+- İşveren SGK uyarısı ve Maaşlar'ın "kapalı aylar" cümlesi aynı ayları okur; kapalı bir ay için "açık" denmez.
+
+**AsilPOS ve ModPOS**
+- Kasa, gün sonu alındıktan sonra yazarkasa fişinin fotoğrafını (Marina'da Pavo, Tuzla'da Beko) kasa bilgisayarından da
+  gönderebilir; fotoğraf günün raporunda "AsilPOS'tan" etiketiyle görünür.
+- ModPOS geçmişi: ModPOS dönemi kasaya kendiliğinden iner (gün gün ödeme türleri, ay ay ürünler); Kasa raporunda içe
+  aktarılan ModPOS günleri gün gün görünür ve önceki aylar seçilebilir. İçe aktarılan ModPOS günü kasaya giden dönemde esas
+  alınır. ModPOS'un canlı bağlantısı kalktı, geçmiş kaldı.
+- Tuzla'nın Beko yazarkasası gün sonunda tanınır.
+- Paraşüt erişim anahtarını site, Asil yönetim panelinden imzalı istekle alır.
+
+**Satışlar**
+- Satışlar › Ürünle eşleştir: eşleştirince ne olacağını anlatan "i" düğmesi, menüde olmayan satır için "Yeni ürün aç",
+  siteye bağlı şubede "Panelde ürün aç (siteden)" ve "Eski ürün: tahmini maliyetle bırak" (satır eşleşmeyen sayısından
+  düşer, "Eşleşmeyi kaldır" geri alır).
+
+**Sürüm**
+- Sürüm Ayarlar sayfasının en altında görünür; sürüm notları bu dosyada tutulur.

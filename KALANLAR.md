@@ -103,6 +103,7 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   drizzle-kit generate --name <ad>`). Göçü canlıya almadan önce canlı veri kopyasında dene (`lm_yedek_prova`,
   `lm_a1_canli`; geri alınan işlemle).
 - Her PR'da YAPILACAKLAR.md ve docs/planlar/DEVAM.md güncellenir; `docs/*.md` değişince `npm run asistan:bilgi`.
+- **Sürüm (sahip, 1 Ara 10:05: "sürüm numaraları güncellensin"):** kullanıcıya dönük her PR sürümü artırır (özellik ikinci hane, düzeltme üçüncü; panelde `package.json`, şimdi 0.2.0) ve `SURUM-NOTLARI.md`'ye sade Türkçe bir satır ekler; kasada ve sitede aynı iş `CHANGELOG.md`'dedir; CI'ın zorunlu olmayan "sürüm uyarısı" işi unutulanı yazar (AGENTS.md › Sürüm ve sürüm notları).
 
 **İz ve kimlik**
 - **Yapay zekâ izi yok:** commit'te ortak yazar satırı, PR'da "Generated with/by" satırı, yeni içerikte model adı yok. Bir

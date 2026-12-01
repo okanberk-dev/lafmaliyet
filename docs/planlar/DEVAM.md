@@ -9,6 +9,14 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## SÜR1 panel (1 Aralık 2026): sürüm 0.2.0 ve sürüm notları (dal surum-0-2-0)
+
+Sahibin 1 Aralık 10:05 isteği ("sürüm numaraları güncellensin"); kasa (0.4.0) ve site (0.2.0) aynı
+deseni uyguladı. Panelde: `package.json` 0.2.0, kullanıcıya dönük `SURUM-NOTLARI.md`, Ayarlar sayfasının altında "Asil yönetim
+paneli 0.2.0 (commit)" (`src/lib/version.ts`; commit `VERCEL_GIT_COMMIT_SHA` ya da `SOURCE_COMMIT`), CI'da zorunlu olmayan
+"sürüm uyarısı" işi (`scripts/ci/surum-uyarisi.mjs`), AGENTS.md ve KALANLAR §2'de kural. Sıradaki PR'lar sürümü kurala göre artırır
+(özellik 0.3.0, düzeltme 0.2.1) ve notlara satır yazar.
+
 ## ÜE2 (1 Aralık 2026): Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün (dal ue2-eslestirme-acikla-ve-urun-ac)
 
 Eşleştirme penceresine i açıklaması (`match-info.ts`; sitesiz şubede "site" sözü yok), "Yeni ürün aç" (`createProductForSalesLine`; her
