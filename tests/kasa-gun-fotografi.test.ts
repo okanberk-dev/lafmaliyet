@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
-import { cleanSender, isPosFotoKey, parsePosFotoBody, posFotoKey, posFotoKeyPrefix, posFotoKeys } from "../src/lib/asilpos/gun-fotografi";
+import { cleanSender, isPosFotoKey, parsePosFotoBody, posFotoKey, posFotoKeyPrefix, posFotoKeys, posFotoMonthPrefixes } from "../src/lib/asilpos/gun-fotografi";
 import { photoCaption, photoExt } from "../src/lib/photo-rules";
 import { PHOTO_KEY_RE, photoKey } from "../src/server/storage/drivers";
 
@@ -97,4 +97,13 @@ describe("kasanın gün sonu fotoğrafı: kaynak", () => {
     const gun = readFileSync("src/app/api/pos/gun/route.ts", "utf8");
     assert.doesNotMatch(gun, /fotograf/);
   });
+});
+
+test("satırsız dosya süpürmesinin ay önekleri: pencere üç aya yayılınca ortadaki ay da listelenir, yıl sınırı geçilir", () => {
+  // cutoff 1 Aralık → pencere 31 Ekim–30 Kasım: eskiden yalnız uçların ayları (Ekim, Aralık) listeleniyordu, Kasım atlanıyordu
+  assert.deepEqual(posFotoMonthPrefixes("2026-10-31", "2026-12-01"), ["2026/10", "2026/11", "2026/12"]);
+  assert.deepEqual(posFotoMonthPrefixes("2027-02-14", "2027-03-17"), ["2027/02", "2027/03"]);
+  assert.deepEqual(posFotoMonthPrefixes("2026-12-15", "2027-01-15"), ["2026/12", "2027/01"]);
+  assert.deepEqual(posFotoMonthPrefixes("2026-11-02", "2026-11-30"), ["2026/11"]);
+  assert.deepEqual(posFotoMonthPrefixes("2026-12-02", "2026-11-30"), []);
 });

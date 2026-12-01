@@ -6,7 +6,7 @@ import { join } from "node:path";
 import * as blob from "@vercel/blob";
 import { and, asc, count, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 
-import { POS_FOTO_KIND, posFotoKeyDay } from "@/lib/asilpos/gun-fotografi";
+import { POS_FOTO_KIND, posFotoKeyDay, posFotoMonthPrefixes } from "@/lib/asilpos/gun-fotografi";
 import { businessDate, LATE_REPORT_DAYS } from "@/lib/cash-report";
 import { sniffMime } from "@/lib/documents";
 import { daysFrom, imageSize, isPhotoKind, MAX_PHOTO_BYTES, photoExt, RELEASED_DAYS, sizeProblem, UNLINKED_DAYS, type PhotoKind, type PhotoMime } from "@/lib/photo-rules";
@@ -14,7 +14,7 @@ import { isScanKind, type ScanInfo } from "@/lib/photo-scan";
 import { addDays } from "@/lib/reminders";
 import { getDb, schema as s } from "@/server/db";
 
-import { blobDriver, fsDriver, PHOTO_KEY_RE, photoKey, type PhotoDriver } from "./drivers";
+import { blobDriver, fsDriver, PHOTO_KEY_RE, photoKey, withStoreDeadline, type PhotoDriver } from "./drivers";
 
 /*
  * Fotoğraf deposu (sözleşme: docs/planlar/CRITIQUE2.md R9; kontrol listeleri de kullanır). Satır veritabanında, dosya
@@ -171,7 +171,9 @@ export async function savePhoto(input: {
   const [user] = userId === null ? [{ name: input.byName ?? null }] : await db.select({ name: s.users.name }).from(s.users).where(eq(s.users.id, userId)).limit(1);
   const written: string[] = [];
   try {
-    await driver.put(key, input.bytes, mime, { overwrite: input.storageKey !== undefined, ...(input.timeoutMs ? { signal: AbortSignal.timeout(input.timeoutMs) } : {}) });
+    await withStoreDeadline(input.timeoutMs, (signal) =>
+      driver.put(key, input.bytes, mime, { overwrite: input.storageKey !== undefined, ...(signal ? { signal } : {}) }),
+    );
     // Çağıranın verdiği yolu çağıran siler (kilidin altında, satırı yoksa)
     if (input.storageKey === undefined) written.push(key);
     if (original && originalKey) {
@@ -208,8 +210,9 @@ export async function savePhoto(input: {
  */
 export async function discardPhotoFiles(keys: string[], opts: { timeoutMs?: number } = {}): Promise<void> {
   const driver = selectDriver();
-  if (driver && keys.length) await driver.del(keys, opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : undefined);
+  if (driver && keys.length) await withStoreDeadline(opts.timeoutMs, (signal) => driver.del(keys, signal ? { signal } : undefined));
 }
+
 
 /** Fotoğrafın satırı (dosyası değil); yoksa null */
 export async function getPhoto(id: number, tx?: Tx): Promise<PhotoRow | null> {
@@ -335,6 +338,7 @@ export async function cleanupPhotos(opts: { limit?: number; deadlineAt?: number 
   return orphans ? { ...out, orphans } : out;
 }
 
+
 /** Kasanın satırsız dosyalarının süpürmesi kaç günlük geçmişe bakar (gönderim süresi bittikten sonra) */
 const ORPHAN_SWEEP_DAYS = 31;
 
@@ -349,7 +353,9 @@ export async function sweepKasaOrphans(driver: PhotoDriver, now: Date, limit = 1
   if (!driver.list) return 0;
   const cutoff = addDays(businessDate(now), -(LATE_REPORT_DAYS + 2));
   const from = addDays(cutoff, -ORPHAN_SWEEP_DAYS);
-  const months = [...new Set([from, cutoff].map((d) => d.slice(0, 7).replace("-", "/")))];
+  // 31 günlük pencere üç takvim ayına yayılabilir (ör. cutoff 1 Aralık: 31 Ekim–30 Kasım; Ekim, Kasım, Aralık):
+  // uçlar arasındaki her ay listelenir, ortadaki atlanmaz
+  const months = posFotoMonthPrefixes(from, cutoff);
   const keys: string[] = [];
   for (const m of months) {
     for (const k of await driver.list(`${POS_FOTO_KIND}/${m}/`)) {

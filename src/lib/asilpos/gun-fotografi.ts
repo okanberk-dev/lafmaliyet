@@ -149,3 +149,21 @@ export function posFotoKeyDay(key: string): string | null {
   const m = KASA_KEY_RE.exec(key);
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
+
+/**
+ * Kasa yollarının iki iş günü arasındaki ay önekleri ("2026/10", "2026/11", "2026/12"), uçlar dahil, yıl sınırını
+ * geçerek. Satırsız dosya süpürmesi (src/server/storage/photos.ts › sweepKasaOrphans) bunları listeler: 31 günlük
+ * pencere üç takvim ayına yayılabilir, ortadaki ay atlanmamalı.
+ */
+export function posFotoMonthPrefixes(from: string, through: string): string[] {
+  const out: string[] = [];
+  let [y, m] = from.slice(0, 7).split("-").map(Number);
+  const last = through.slice(0, 7);
+  for (let guard = 0; guard < 240; guard++) {
+    const key = `${y}-${String(m).padStart(2, "0")}`;
+    if (key > last) break;
+    out.push(key.replace("-", "/"));
+    if (m === 12) { y += 1; m = 1; } else m += 1;
+  }
+  return out;
+}

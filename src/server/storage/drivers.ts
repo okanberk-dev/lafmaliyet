@@ -162,3 +162,26 @@ export function memoryDriver(): PhotoDriver & { keys(): string[] } {
     keys: () => [...files.keys()],
   };
 }
+
+/**
+ * Depo çağrısının kesin süre sınırı. Sinyal AbortController.abort() ile kesilir: hata adı "AbortError" olur ve
+ * @vercel/blob yalnız bunda yeniden denemeyi bırakır (AbortSignal.timeout'un "TimeoutError"ını yeniden denenebilir
+ * sayar ve 10 denemeyi dakikalarca sürdürür). Sürücü sinyali dinlemese de söz en geç süre dolunca reddedilir.
+ * `ms` yoksa sınır yok (telefondan yükleme bugünkü gibi).
+ */
+export async function withStoreDeadline<T>(ms: number | undefined, run: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+  if (!ms) return run(undefined);
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`Fotoğraf deposu ${ms} ms içinde yanıt vermedi`));
+    }, ms);
+  });
+  try {
+    return await Promise.race([run(controller.signal), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

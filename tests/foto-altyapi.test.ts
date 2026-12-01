@@ -5,6 +5,7 @@
 // Çalıştırma: npx tsx --test tests/foto-altyapi.test.ts
 
 import assert from "node:assert/strict";
+import http from "node:http";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +34,7 @@ import {
   uploadErrorText,
 } from "../src/lib/photo-rules";
 import { replayAnswer, replayEnabled } from "../src/server/ai/replay";
-import { blobDriver, fsDriver, memoryDriver, PHOTO_KEY_RE, photoKey, type BlobApi } from "../src/server/storage/drivers";
+import { blobDriver, fsDriver, memoryDriver, PHOTO_KEY_RE, photoKey, withStoreDeadline, type BlobApi } from "../src/server/storage/drivers";
 
 const ROOT = join(__dirname, "..");
 const UUID = "0f8e4b2a-6c1d-4e5f-9a7b-3c2d1e0f9a8b";
@@ -480,4 +481,67 @@ test("yazarkasa Z'si (kasa-okc, dalga 13): tür listesinde, 400 gün saklanır, 
   const rules = readFileSync(join(ROOT, "src/server/photo-read/rules.ts"), "utf8");
   assert.match(rules, /export const okcPhotoRules: PhotoKindRules = \{ \.\.\.cashPhotoRules, keepDays: KEEP_DAYS\["kasa-okc"\] \}/);
   assert.match(readFileSync(join(ROOT, "src/server/storage/photo-access.ts"), "utf8"), /"kasa-okc": okcPhotoRules/);
+});
+
+test("depo süre sınırı: sinyali dinlemeyen çağrı da süre dolunca reddedilir; sinyal AbortError taşır; süresiz çağrı sinyalsiz", async () => {
+  const t0 = Date.now();
+  let seen: AbortSignal | undefined;
+  await assert.rejects(
+    withStoreDeadline(150, (signal) => {
+      seen = signal;
+      return new Promise<void>(() => {});
+    }),
+    /150 ms içinde yanıt vermedi/,
+  );
+  assert.ok(Date.now() - t0 < 1_000, "süre sınırında reddedilir");
+  assert.equal(seen?.aborted, true);
+  // @vercel/blob yalnız adı AbortError olan hatada yeniden denemeyi bırakır (AbortSignal.timeout'un TimeoutError'ını yeniden dener)
+  assert.equal((seen?.reason as DOMException | undefined)?.name, "AbortError");
+  let none: AbortSignal | undefined | null = null;
+  assert.equal(await withStoreDeadline(undefined, async (signal) => ((none = signal), 7)), 7);
+  assert.equal(none, undefined);
+});
+
+test("depo süre sınırı gerçek @vercel/blob ile: yanıtsız ve 503 veren depo sınırda kesilir, SDK yeniden denemeyi sürdürmez", async () => {
+  for (const mode of ["hang", "503"] as const) {
+    let hits = 0;
+    const srv = http.createServer((req, res) => {
+      hits += 1;
+      req.resume();
+      if (mode === "hang") return;
+      req.on("end", () => {
+        res.writeHead(503, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { code: "service_unavailable", message: "deneme" } }));
+      });
+    });
+    await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r()));
+    const before = process.env.VERCEL_BLOB_API_URL;
+    process.env.VERCEL_BLOB_API_URL = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+    try {
+      const blob = await import("@vercel/blob");
+      const t0 = Date.now();
+      await assert.rejects(
+        withStoreDeadline(800, (signal) =>
+          blob.put("kasa-okc/2026/12/deneme.jpg", Buffer.from("abc"), {
+            access: "private",
+            contentType: "image/jpeg",
+            addRandomSuffix: false,
+            allowOverwrite: true,
+            token: "vercel_blob_rw_store_deneme",
+            abortSignal: signal,
+          }),
+        ),
+      );
+      const took = Date.now() - t0;
+      assert.ok(took < 2_500, `${mode}: ${took} ms`);
+      const after = hits;
+      await new Promise((r) => setTimeout(r, 2_500));
+      assert.equal(hits, after, `${mode}: sınırdan sonra depoya yeni deneme gitmez`);
+    } finally {
+      if (before === undefined) delete process.env.VERCEL_BLOB_API_URL;
+      else process.env.VERCEL_BLOB_API_URL = before;
+      srv.closeAllConnections();
+      await new Promise((r) => srv.close(() => r(null)));
+    }
+  }
 });
