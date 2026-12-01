@@ -42,6 +42,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `tests/calc.test.ts` ve `tests/export-workbook.test.ts`'te `close()` ayrıldı: para mutlak 0,005 ₺ ve eski göreli eşik birlikte, oran ve miktar eski
   göreli eşik; hiçbir eşik gevşemedi, hiçbir karşılaştırma kırılmadı. Sıradaki: ölçüm betiği (PR 2).
 
+- **EX1 PR 3: Excel izlerinin yorum, ad ve kullanıcı metni temizliği** (1 Aralık; dal `ex1-yorum-ad`; yalnız ad ve
+  açıklama, rakam değişmez): `legacyPosOf` → `kartsizAyPosOf`, `legacyPos` → `kartsizAyPos` (kasa kartı olmayan ayın POS
+  komisyonu: ciro × Ayarlar komisyonu × banka kartı payı, kuruşa yuvarlanmaz; ölçüt ayın yaşı değil kasa kartının
+  yokluğu); ürün ekonomisi yorumları "fiyat varsayımı, gerçekleşen POS komisyonundan bilerek bağımsız" der; Ayarlar'da
+  "(Ürün Kârlılık)" ipucu "(Ürünler listesi)", komisyon ipucu ürün kartı ve Fiyatlar'daki kullanımı söyler;
+  [docs/KOMISYON.md](docs/KOMISYON.md) §6 ve asistan bilgisi güncellendi. `tests/eski-veri-adlari.test.ts` yorumları da
+  tarar (src katı, tests'te bekleyen dosya listesi). Kapalı ay çıpası değişmeden geçer.
 - **EX1 PR 2: ölçüm betiği** (1 Aralık; dal `ex1-olcum-betigi`; salt okur, `src/` değişmez, rakam değişmez):
   `scripts/olcum/ex1-fark.ts`, yerel canlı kopyaya (`lm_yedek_prova`'nın göçlenmiş kopyası) salt okur bağlanıp (başlangıç
   parametresi `default_transaction_read_only`, `show transaction_read_only` doğrulaması, yerel olmayan adres reddi) Temmuz-Kasım

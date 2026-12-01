@@ -19,6 +19,8 @@ export const DEFAULT_SETTINGS: Settings = {
   acikGun: 30,
   isciSgk: 0.14,
   isciIssizlik: 0.01,
+  // Eski tablodan (2025 oranı); yasal 2026–2027 işveren SGK %19,75. Yeni oran Ayarlar/Maaşlar'dan şu aydan itibaren
+  // girilir (docs/AYARLAR.md §3); kapalı aylar bu değerle kalır. Değer değişmez
   isverenSgk: 0.1575,
   isverenIssizlik: 0.02,
   // Personel yemek kartı (sahibin kararı 11, 23 Kasım 2026): kişi başı günlük 330 ₺ × ayda 26 gün

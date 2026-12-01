@@ -188,7 +188,7 @@ test("sade metin: AsilPOS'lu şubenin gün sonu (#132): rapor AsilPOS'tan, perso
   assert.match(z, /batch/);
 });
 
-test("Formüller: banka POS komisyonu şubenin POS oranıyla (LM-1, posCommission); eski formül yalnız kasa kartı olmayan ayda", () => {
+test("Formüller: banka POS komisyonu şubenin POS oranıyla (LM-1, posCommission); kartsız ay formülü yalnız kasa kartı olmayan ayda", () => {
   const f = PAGE.slice(PAGE.indexOf("const FORMULAS"), PAGE.indexOf("];", PAGE.indexOf("const FORMULAS")));
   assert.match(f, /şubenin POS oranı/);
   assert.match(f, /yemek kartı hariç/);

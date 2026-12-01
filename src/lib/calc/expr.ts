@@ -4,6 +4,7 @@ import type { Settings } from "./types";
 // Reçete miktarları için küçük ve güvenli bir formül değerlendirici.
 // Desteklenen: sayılar (1,5 veya 1.5), + - * / ve parantez, Ayarlar'daki değişkenler (ShotTek, Pompa, PurePompa ...).
 // eval kullanılmaz; yalnızca bu dilbilgisi kabul edilir.
+// Baştaki "=" serbest ("=200*PotGr/PotMl"): formül yazma alışkanlığı için atılır, anlamı değiştirmez.
 
 type Token = { t: "num"; v: number } | { t: "id"; v: string } | { t: "op"; v: string };
 
