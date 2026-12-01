@@ -15,6 +15,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { currentMonthTR, shiftMonth } from "../src/lib/calc/engine";
+import { businessDate } from "../src/lib/cash-report";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
 
@@ -156,10 +157,13 @@ describe("raporlar: veritabanında", { skip: !SERVER_URL && "RAPOR_TEST_DATABASE
   });
 
   test("Kaçak raporu: Marina AsilPOS'a geçmeden rapor yok", async () => {
-    const data = await leak.loadLeakReport(PREV);
+    // Kaçak raporu ayı kasanın gününden sayar (05:00'te döner), takvimden değil: ayın ilk gecesi 00:00–05:00 arası
+    // takvim ayı bir ileridedir ve geçen takvim ayı henüz "bitmedi" (TA1)
+    const current = businessDate().slice(0, 7);
+    const data = await leak.loadLeakReport(shiftMonth(current, -1));
     assert.equal(data.state, "asilpos-yok");
     assert.equal(data.report, null);
-    assert.equal((await leak.loadLeakReport(currentMonthTR())).state, "ay-bitmedi");
+    assert.equal((await leak.loadLeakReport(current)).state, "ay-bitmedi");
   });
 
   test("Kayıp önleme: kasa farkı sayana; Vardiya'dan çalışanlar; ModPOS'ta iptal gelmiyor", async () => {
