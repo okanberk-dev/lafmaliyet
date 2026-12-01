@@ -475,7 +475,7 @@ Pencerede menüde olmayan satır için üç seçenek (yalnız eşleşmemiş ya d
   `SalesLine.legacy` diye işaretler, motor satırı **eşleşmeyen sayısına koymaz** (`MonthSales.unmatched` dışı, `MonthSales.legacy`), maliyeti
   eşleşmeyen satır gibi net ciro × ortalama oran, tabloda "eski ürün · tahmini". Satırlara ve günlük satırlara dokunulmaz; aynı ad
   sonraki aylarda da böyle gelir. "Eşleşmeyi kaldır" kaydı siler (geri alma), ürün ya da HİZMET seçmek işareti kaldırır. Eski okuyucular ve
-  gün sonu bu kaydı ürün saymaz (`productId` boş). Ayarlar › AsilPOS'un "ürüne bağlanamayan POS adları" sayısı bundan etkilenmez.
+  gün sonu bu kaydı ürün saymaz (`productId` boş). Ayarlar › AsilPOS'un "ürüne bağlanamayan POS adları" sayısı (`loadAsilposCard`), asistanın günlük satış okuması ve Genel bakış net satış dökümü eski ürün adlarını eşleşmeyen saymaz (`legacyPosKeys`, `src/server/data/daily-sales.ts`; döküm ayrı "Eski ürünler" bölümü, `?durum=eski`).
 
 **Satış tahmini** (`src/server/forecast/load.ts`, `mix.ts`): geçiş gününden itibaren kasa raporu girilmemiş günün
 toplamı AsilPOS'un Z'sidir (rapor kazanır); tatlı payı aylık modelin satırlarını okur. **Ürün silme** (`productHistoryCounts`,

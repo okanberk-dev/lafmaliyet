@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { closedDataMonths, sgkSettledMonths } from "../src/app/panel/giderler/history-text";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import {
@@ -28,6 +29,7 @@ import {
   valueAt,
   versionsOf,
   versionValueValid,
+  unionClosedMonths,
   type SettingVersion,
 } from "../src/lib/month-settings";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
@@ -274,6 +276,68 @@ test("SGK yasal oran uyarısı: yasal orandan farklı en eski AÇIK ay (yalnız 
   assert.equal(sgkOffLegal({ ...old, "2026-11": 0.1975, "2026-12": 0.1975 }, all, ["2026-10"], 0.1975), null, "kapalı aydan önceki açık aylar sayılmaz");
 });
 
+// Canlı durum (1 Aralık 2026): Temmuz–Kasım hesabı oturmuş (Maaşlar'ın "kapalı aylar" listesi: closedDataMonths), Ayarlar ›
+// Dönem kapanışı boş. Uyarı ekranın kapalı aylarını okur: "Açık Temmuz 2026" demez (docs/AYARLAR.md §5)
+const LIVE_CURRENT = "2026-12";
+const LIVE_MONTHS = changeMonthOptions("2026-07", LIVE_CURRENT);
+const LIVE_DS = {
+  months: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((month) => ({ month, openDays: 20 })),
+  pnlEntries: [],
+};
+const settledLive = closedDataMonths(LIVE_DS, LIVE_CURRENT);
+const rateRow = (from: string, rate: number) => Object.fromEntries(LIVE_MONTHS.map((m) => [m, m >= from ? rate : 0.1575]));
+
+test("SGK uyarısı canlı durumda: Tem–Kas kapalı (veri ayları), dönem kapanışı boş, Aralık %19,75 → uyarı yok", () => {
+  assert.deepEqual(settledLive, ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
+  const closed = unionClosedMonths(settledLive, []);
+  assert.equal(sgkOffLegal(rateRow("2026-12", 0.1975), LIVE_MONTHS, closed, 0.1975), null);
+  // Eski davranış (yalnız dönem kapanışı): kapalı Temmuz'u "açık" sayıp Temmuz'dan girin derdi
+  assert.deepEqual(sgkOffLegal(rateRow("2026-12", 0.1975), LIVE_MONTHS, [], 0.1975), { month: "2026-07", value: 0.1575 });
+});
+
+test("SGK uyarısı canlı durumda: Aralık %15,75 kalmışsa 'Açık Aralık 2026' der ve Aralık'tan girin der", () => {
+  const off = sgkOffLegal(rateRow("2099-01", 0.1975), LIVE_MONTHS, unionClosedMonths(settledLive, []), 0.1975);
+  assert.deepEqual(off, { month: "2026-12", value: 0.1575 });
+  const text = sgkOffLegalText(off!, 0.1975);
+  assert.match(text, /Açık Aralık 2026 ayında işveren SGK %15,75, yasal orandan 4 puan farklı/);
+  assert.match(text, /Aralık 2026 seçip "şu aydan itibaren" %19,75 girin \(kapalı aylar eski oranla kalır\)/);
+  assert.doesNotMatch(text, /Temmuz/);
+});
+
+test("kapalı ay listesi: hesabı oturmuş aylar ile dönem kapanışının birleşimi, eskiden yeniye ve yinelenmeden", () => {
+  assert.deepEqual(unionClosedMonths(["2026-09", "2026-07"], ["2026-08", "2026-09"]), ["2026-07", "2026-08", "2026-09"]);
+  assert.deepEqual(unionClosedMonths([], undefined), []);
+  // Dönem kapanışı veri aylarının sonrasını da kapatmışsa son kapalı ay ondan gelir; açık kuyruk onun ardından başlar
+  const closed = unionClosedMonths(settledLive, ["2026-11"]);
+  assert.deepEqual(closed, settledLive);
+  assert.equal(sgkOffLegal(rateRow("2099-01", 0.1975), LIVE_MONTHS, unionClosedMonths(["2026-07"], ["2026-12"]), 0.1975)!.month, "2027-01");
+});
+
+test("kapalı ayların rakamı değişmez: Aralık'tan itibaren giriş Tem–Kas'a dokunmaz ve hiçbir kapalı aya çarpmaz", () => {
+  const closed = unionClosedMonths(settledLive, []);
+  const sorted = versionsOf([v("isverenSgk", BASE_MONTH, 0.1575)], "isverenSgk");
+  const plan = planChange(sorted, 0.1575, 0.1975, "2026-12", "from")!;
+  assert.deepEqual(plan.affected, { from: "2026-12", through: null });
+  assert.equal(closedMonthIn(plan.affected, closed), null, "ekranın kapalı ayları arasında etkilenen ay yok");
+  const after = [...sorted, ...plan.upserts.map((u) => v("isverenSgk", u.fromMonth, u.value))];
+  for (const m of closed) assert.equal(valueAt(versionsOf(after, "isverenSgk"), 0.1575, m), 0.1575, `${m} eski oranla kalır`);
+  assert.equal(valueAt(versionsOf(after, "isverenSgk"), 0.1575, "2026-12"), 0.1975);
+  // Motorda da: kapalı ayların Excel'le aynı personel rakamı değişmez
+  const ds: Dataset = { ...base, settingsBase: base.settings, settingVersions: [v("isverenSgk", "2026-12", 0.1975)] };
+  for (const m of ["2026-07", "2026-08", "2026-09", "2026-10"]) close(monthFigures(ds, m).personel, golden.pnl[m].personnel, `${m} personel`);
+});
+
+test("sunucunun kapalı ay kuralı (kodda değişmedi): yalnız dönem kapanışındaki aya dokunan değişiklik reddedilir", () => {
+  const sorted = versionsOf([v("isverenSgk", BASE_MONTH, 0.1575)], "isverenSgk");
+  const fromJuly = planChange(sorted, 0.1575, 0.1975, "2026-07", "from")!;
+  // Dönem kapanışı boşken hesabı oturmuş Temmuz'a "şu aydan itibaren" yazılabilir (belgeli: geçmiş ay yeniden hesaplanır);
+  // bu yüzden Maaşlar'ın metni yalnız Dönem kapanışı'ndaki ayların seçilemeyeceğini söyler
+  assert.equal(closedMonthIn(fromJuly.affected, []), null);
+  // Temmuz–Kasım dönem kapanışına alınmışsa sunucu da reddeder; Aralık'tan giriş yine geçer
+  assert.equal(closedMonthIn(fromJuly.affected, settledLive), "2026-07");
+  assert.equal(closedMonthIn(planChange(sorted, 0.1575, 0.1975, "2026-12", "from")!.affected, settledLive), null);
+});
+
 test("Geri al'ın farkı: değeri değişen aylar sunucuda önceki ve sonraki listeden", () => {
   const v = (fromMonth: string, value: number) => ({ key: "kdv" as const, branchId: "", fromMonth, value });
   const before = [v("2000-01", 0.1), v("2026-11", 0.2)];
@@ -283,4 +347,25 @@ test("Geri al'ın farkı: değeri değişen aylar sunucuda önceki ve sonraki li
   assert.equal(d.differs("2026-10"), true);
   assert.equal(d.differs("2026-11"), false);
   assert.equal(versionDiff(before, [...before], 0.1), null);
+});
+
+test("SGK uyarısı şube görünümünde: hesabı oturmuş aylar işletmenin ay bilgisinden (şubenin açık günü yoksa da Tem–Kas kapalı)", () => {
+  // Bu şube Aralık'ta açıldı: kendi ay bilgisinde yalnız Aralık var; işletmenin (Tümü) Temmuz'dan beri açık günü var
+  const branchOnly = { months: [{ month: "2026-12", openDays: 5 }], pnlEntries: [] };
+  assert.deepEqual(closedDataMonths(branchOnly, LIVE_CURRENT), [], "şubenin kendi listesi boş: eski hata");
+  const ds = { ...branchOnly, companyMonths: LIVE_DS.months };
+  assert.deepEqual(sgkSettledMonths(ds, LIVE_CURRENT), settledLive);
+  assert.equal(sgkOffLegal(rateRow("2026-12", 0.1975), LIVE_MONTHS, unionClosedMonths(sgkSettledMonths(ds, LIVE_CURRENT), []), 0.1975), null);
+  // Tümü'nde (companyMonths yok) closedDataMonths ile aynı
+  assert.deepEqual(sgkSettledMonths(LIVE_DS, LIVE_CURRENT), settledLive);
+});
+
+test("bağlantı pini: Maaşlar ve Ayarlar SGK uyarısına kapalı ayları sgkSettledMonths + unionClosedMonths ile verir", () => {
+  const read = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+  const staff = read("src/app/panel/personel/staff-editor.tsx");
+  assert.match(staff, /unionClosedMonths\(sgkSettled, effectiveMonths\.closed\)/);
+  assert.doesNotMatch(staff, /sgkOffLegal\([^)]*effectiveMonths\.closed,\s*\n?\s*sgkLegal/);
+  assert.match(read("src/app/panel/personel/page.tsx"), /sgkSettled=\{sgkSettledMonths\(model\.ds, cur\)\}/);
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /settledMonths: sgkSettledMonths\(model\.ds, nowMonth\)/);
+  assert.match(read("src/app/panel/ayarlar/settings-client.tsx"), /unionClosedMonths\(payroll\.settledMonths, effectiveMonths\.closed\)/);
 });

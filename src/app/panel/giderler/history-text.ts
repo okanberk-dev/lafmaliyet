@@ -60,6 +60,18 @@ export function closedDataMonths(
   return [...set].sort();
 }
 
+/**
+ * SGK uyarısının "hesabı oturmuş aylar" listesi: işveren SGK işletme geneli bir anahtardır ve sunucunun kuralı şube
+ * seçiminden bağımsızdır (costs.ts dataMonths: "hepsi"). Bu yüzden şube seçiliyken de işletmenin ay bilgisi
+ * (`companyMonths`) okunur; yoksa (Tümü) `months` zaten işletmenindir. Maaşlar ve Ayarlar aynı işlevi çağırır
+ */
+export function sgkSettledMonths(
+  ds: { months: { month: string; openDays: number | null }[]; companyMonths?: { month: string; openDays: number | null }[]; pnlEntries: { month: string }[] },
+  currentMonth: string,
+): string[] {
+  return closedDataMonths({ months: ds.companyMonths ?? ds.months, pnlEntries: ds.pnlEntries }, currentMonth);
+}
+
 /** Seçim listesinde gösterilecek aylar: verisi olan ilk aydan (en fazla 12 ay geriden) 12 ay sonrasına */
 export function choiceMonths(currentMonth: string, firstDataMonth: string | null, min?: string | null): string[] {
   const floor = shiftMonth(currentMonth, -12);

@@ -18,8 +18,19 @@ kaleminden geliyorsa; var olan `createLinkedProducts` çekirdeği) ve "Eski ür�
 kalemi kimliğiyle ad değişse de eşleşmesi zaten vardı (`resolvePosLine`); yeni olan, siteden ürün açılınca eski ürünsüz günlerin
 kimlikle bağlanması ve testi. Sıradaki (sahip, panelde): Tuzla'da Hindi Fümeli Sandviç, Kenya Granola Bar, Karabuğday Simit ve L'Af
 Chocolate L için "Panelde ürün aç (siteden)"; Marina'da Waffle ve L'af Casata için "Yeni ürün aç"; ModPOS'ta kalmış
-L'AF CHOCOLATE LARGE gerekirse "Eski ürün". Reçeteleri sahip girer. Ayarlar › AsilPOS'un "ürüne bağlanamayan adlar" sayısı eski ürün
-işaretinden etkilenmez (ayrı küçük iş).
+L'AF CHOCOLATE LARGE gerekirse "Eski ürün". Reçeteleri sahip girer. Ayarlar › AsilPOS kartının, asistanın günlük satış okumasının ve Genel bakış net satış dökümünün "eşleşmeyen" sayımı
+eski ürün bırakılan adı sayar saymaz (döküm ayrı "Eski ürünler" bölümü, `?durum=eski`). İnceleme düzeltmeleri: aynı adın öbür
+boyu bir şubenin menüsündeyse "Yeni ürün aç" açmaz (yeni boy o kalemin menüsüne girerdi; `refuseJoinedMenuItem`), siteden
+açmada ad hafızası yalnız aynı ay ve şubenin ModPOS satırlarını bağlar ve satır bu arada eşleştirilmişse ürün açılmaz, uzun
+"i" balonunun yüksekliği ölçülür (telefonda üstten taşmaz).
+
+## SGK-UYARI (1 Aralık 2026): uyarı ekranın kapalı aylarını okur (dal sgk-uyarisi-kapali-aylar)
+
+Canlıda (L10 sonrası, Aralık'tan %19,75 girilince) Maaşlar "kapalı aylar: Temmuz–Kasım 2026" derken uyarı "Açık Temmuz 2026"
+diyordu: iki ayrı kapalı ay kaynağı (hesabı oturmuş aylar, `closedDataMonths`; Dönem kapanışı, `loadClosedPeriods`). Uyarı
+(`sgkOffLegal`) ve Maaşlar'ın cümlesi artık ikisinin birleşimini (`unionClosedMonths`) okur. Sunucu kilidi değişmedi: ay
+bazlı ayarda yalnız Dönem kapanışı kilitler (geçmiş düzeltme belgeli özellik, hesabı oturmuş ayın "yeniden aç" yolu yok);
+Maaşlar'ın cümlesi bunu söyler. İki kavramın tablosu ve gerekçe docs/AYARLAR.md §5. Göç yok, rakam değişmedi.
 
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
 

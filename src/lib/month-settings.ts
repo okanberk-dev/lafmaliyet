@@ -297,11 +297,21 @@ export function versionDiff(
 }
 
 /**
+ * Ekranın "kapalı ay" dediği aylar (docs/AYARLAR.md §5): hesabı oturmuş aylar (Maaşlar ve Gelir-gider'in kapalı aylar
+ * listesi: bu aydan önce açık günü ya da elle girişi olan ay; `closedDataMonths`) ile Ayarlar › Dönem kapanışı'nda
+ * elle kapatılan aylar. İki liste ayrı kavramdır; uyarı ve metinler ikisinin birleşimini okur. Eskiden yeniye, yinelenmeden
+ */
+export function unionClosedMonths(...lists: readonly (readonly string[] | undefined)[]): string[] {
+  return [...new Set(lists.flatMap((l) => l ?? []))].sort();
+}
+
+/**
  * İşveren SGK'nın yasal orandan farklı olduğu en eski AÇIK ay (sahibin kararı, 30 Kasım 2026: teşvik yok, yasal oran
  * açık en eski aydan girilir; docs/AYARLAR.md §3). Yalnız bu aya bakmak yetmez: bu ay %19,75 iken açık geçen ay %15,75
- * kalabilir. `values` seçilebilir ayların değeri. Yalnız SON kapalı aydan sonraki açık aylara bakılır: kapalı aydan
- * önceki açık aydan "şu aydan itibaren" girilen değişiklik kapalı aya dokunur, sunucu reddeder (kapalı aylar değişmez).
- * Hepsi yasal oransa null
+ * kalabilir. `values` seçilebilir ayların değeri. `closed` ekranın kapalı ayları (`unionClosedMonths`: hesabı oturmuş
+ * aylar ∪ dönem kapanışı). Yalnız SON kapalı aydan sonraki açık kuyruğa bakılır: kapalı ayların oranı eski kalır
+ * (sahibin kararı) ve onlara "şu aydan itibaren" girilen değişiklik kapalı ayların rakamını değiştirirdi. Hepsi yasal
+ * oransa null
  */
 export function sgkOffLegal(
   values: Readonly<Record<string, number | undefined>>,
