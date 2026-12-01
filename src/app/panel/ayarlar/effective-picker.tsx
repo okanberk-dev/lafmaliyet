@@ -25,9 +25,9 @@ export interface EffectiveMonths {
 export const defaultEffective = (m: EffectiveMonths): Effective => ({ mode: "from", month: m.current });
 
 /** Seçimin açıklaması: hangi aylar değişir, hangileri değişmez */
-export function effectiveText(e: Effective, current: string): string {
+export function effectiveText(e: Effective, current: string, pastNote?: string): string {
   if (e.mode === "only") return `Yalnız ${fromMonthText(e.month)} değişir; önceki ve sonraki aylar kendi değerinde kalır.`;
-  const past = e.month < current ? " Geçmiş aylar dahil: o ayların rakamı yeniden hesaplanır." : " Önceki aylar değişmez.";
+  const past = e.month < current ? ` ${pastNote ?? "Geçmiş aylar dahil: o ayların rakamı yeniden hesaplanır."}` : " Önceki aylar değişmez.";
   return `${fromMonthAblative(e.month)} itibaren, sonraki kayıtlı değişikliğe kadar.${past}`;
 }
 
@@ -42,6 +42,7 @@ export function EffectivePicker({
   idPrefix,
   className,
   modes = ["from", "only"],
+  pastNote,
 }: {
   value: Effective;
   onChange: (e: Effective) => void;
@@ -53,6 +54,8 @@ export function EffectivePicker({
    * öbürü listede yoktur
    */
   modes?: readonly ChangeMode[];
+  /** Geçmiş ay seçilince "rakam yeniden hesaplanır" cümlesinin yerine gösterilecek metin (rakamı değiştirmeyen ayarlar için) */
+  pastNote?: string;
 }) {
   const closed = new Set(months.closed);
   // "Şu aydan itibaren" kapalı ayı da değiştirirdi: son kapalı ay ve öncesi seçilemez (sonraki değişiklik araya girse de
@@ -86,7 +89,7 @@ export function EffectivePicker({
         </Select>
       </div>
       <p className="text-xs text-ink-mute">
-        {effectiveText(value, months.current)}
+        {effectiveText(value, months.current, pastNote)}
         {lastClosed ? ` ${fromMonthText(lastClosed)} kapalı: kapalı ayı değiştiren seçim yapılamaz (Ayarlar › Dönem kapanışı).` : ""}
       </p>
     </div>

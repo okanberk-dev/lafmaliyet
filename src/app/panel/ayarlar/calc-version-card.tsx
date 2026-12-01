@@ -17,6 +17,8 @@ import { SectionCard } from "./section-card";
 
 /** Yalnız "şu aydan itibaren" girilir: "yalnız bu ay" bu ayarda yoktur (sürüm geriye dönmez) */
 const FROM_ONLY = ["from"] as const;
+/** Geçmiş açık ay seçilince seçicinin "rakam yeniden hesaplanır" demesi yanlış olur: bu sürümde hiçbir rakam değişmez */
+const PAST_NOTE = "Geçmiş açık aylar dahil: şimdilik hiçbir rakam değişmez.";
 
 /**
  * Ayarlar › Hesap kuralı sürümü (EX1 PR 8; yalnız yönetici: Ayarlar sayfası requireAdmin ister): rakam değiştiren
@@ -80,7 +82,7 @@ export function CalcVersionCard({
       }
     >
       <CardContent className="space-y-4">
-        <EffectivePicker value={eff} onChange={(e) => setEff({ ...e, mode: "from" })} months={months} idPrefix="hesap-kurali" modes={FROM_ONLY} />
+        <EffectivePicker value={eff} onChange={(e) => setEff({ ...e, mode: "from" })} months={months} idPrefix="hesap-kurali" modes={FROM_ONLY} pastNote={PAST_NOTE} />
         <Field
           label="Sürüm"
           htmlFor="s-hesap-surumu"

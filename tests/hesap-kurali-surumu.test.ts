@@ -13,6 +13,7 @@ import { dashboard } from "../src/lib/calc/insights";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import { DEFAULT_SETTINGS, settingsFromRows } from "../src/lib/constants";
+import { effectiveText } from "../src/app/panel/ayarlar/effective-picker";
 import {
   BASE_MONTH,
   CALC_VERSION_KEY,
@@ -242,4 +243,16 @@ test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, 
   assert.match(card, /Şimdilik hiçbir hesap kuralı bu sürüme bakmıyor/);
   // Kullanıcıya görünen metinde eski adlar geçmez
   assert.doesNotMatch(card, /lafmaliyet|ladmin/i);
+});
+
+test("geçmiş açık ay seçilince seçici 'rakam yeniden hesaplanır' demez (kart 'hiçbir rakam değişmez' der)", () => {
+  const past = { mode: "from", month: "2026-09" } as const;
+  // Varsayılan metin diğer ayarlar için aynen kalır
+  assert.match(effectiveText(past, "2026-12"), /yeniden hesaplanır/);
+  // Kartın verdiği not onun yerine geçer
+  const text = effectiveText(past, "2026-12", "Geçmiş açık aylar dahil: şimdilik hiçbir rakam değişmez.");
+  assert.doesNotMatch(text, /yeniden hesaplanır/);
+  assert.match(text, /hiçbir rakam değişmez/);
+  const card = read("src/app/panel/ayarlar/calc-version-card.tsx");
+  assert.match(card, /pastNote=\{PAST_NOTE\}/);
 });
