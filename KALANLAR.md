@@ -212,6 +212,7 @@ işler §4'e girdi; E7 site #297 sahibe soru (§5).
 - **Makine yükü (8 GB, paylaşımlı):** yerelde yalnız değişen dosyaların testleri ve tip denetimi
   (`NODE_OPTIONS=--max-old-space-size=8192` gerekebilir); tam test, build ve e2e CI'da. Yerleşik tarayıcı paylaşılıyor:
   aynı anda iki ajan tarayıcı kullanmaz. `~/Downloads/asilpos-worktrees` silinmez.
+- **Model seçimi (30 Kas):** karmaşık, kasaya ya da paraya dokunan görev oturumun modeliyle, öbürleri daha ucuz modelle uygulanır; **kritik yolda bağımsız inceleme hep oturumun modeliyle**. Betikte `model` ve `reviewModel` seçenekleri var; kesilen iş akışı `resumeFromRunId` ile sürer.
 - Her önemli adımda günlüğe saatli satır.
 
 ## 3. Canlıda bilinen yanlışlar ve dikkat (1 Aralık 14:20)
@@ -237,7 +238,7 @@ işler §4'e girdi; E7 site #297 sahibe soru (§5).
 yok, silinirse üye girişi kapanır; L12 daraltma en erken 4 Aralık, önce yeni adlar eklenir); `DATABASE_*` ve `KV_*` (Neon ve
 Upstash entegrasyonları); sitedeki (laffogato) `PARASUT_*` (10 Aralık sonrası §4.6).
 
-## 4. Güncel plan (1 Aralık 2026; kaynak `PLAN-1-ARALIK.md`, sıra DURUM 14:08)
+## 4. Güncel plan (1 Aralık 2026; kaynak `PLAN-1-ARALIK.md`; sıra DURUM 14:08 ve PLAN §2)
 
 Her iş: uygula → bağımsız inceleme → düzelt → fark okunur → CI yeşil → birleştir → canlıda yokla → günlük. Üç hat (depo
 başına tek yazan; aynı anda en çok iki yazan görev); bir hat beklerken sıradaki "boş hat işi" koşar. Panel PR'ları
@@ -245,21 +246,23 @@ başına tek yazan; aynı anda en çok iki yazan görev); bir hat beklerken sır
 
 ### 4.1 Sıra (önce bunlar; 15:56 yenilenmesinden itibaren)
 
+Sıra gerekçesi: panel hattında ST1-1 (sahibin sayımı yakın) DS-1'den önce gelir; kasa hattı PLAN §2'deki gibi KASA-E2E → GERİ1 → DS-2 → KT1-PR2 → Ş-E6 diye gider (kararsız e2e, GERİ1 ve DS-2 PR'larını yavaşlatmasın diye başa alındı; DS-2 aynı kasa hattında GERİ1'den sonra, DS-1'in sözleşmesine bağlı).
+
 | Sıra | Kod | İş | Depo | Boy | Not |
 | --- | --- | --- | --- | --- | --- |
 | 1 | **ST1-1** sürekli stok: defter ve başlangıç | `stock_ledger_periods`, `stock_ledger_moves`, FIFO çekirdeği, "Sürekli stoğu başlat", Eldeki stok (yalnız başlangıç bakiyesi); başlangıç = Kasım ay sonu sayımı, defter 1 Aralık'tan; öncesi değişmez | panel | M | Sahibin bu ayki sayımı yakın. Tasarım `docs/planlar/surekli-stok.md` (#262); EX1 ölçümü bitti. Göçlü: 22:00–03:00 birleşmez |
 | 2 | **DS-1** Ş-E9 panel payı | Sitesiz şubede site sekmesi, site kartı, "Müşteri menüsünde de göster" ve site sözü gizli; yeni sitesiz şube kip `panel` ile doğar; kurulum koduna `site` ve `kip` (yalnız ekleme) | panel | M | `docs/planlar/disariya-satis.md` §5. **DS-1 ve DS-2 bitmeden sitesiz şube kurulmaz** |
-| 3 | **GERİ1** önceki sürüme bilinçli dönüş | Kasadan ve Uzaktan'dan: sürüm listesi, gün kapalı + şema/kip denetimi + otomatik yedek, "Sürümü sabitle", Uzaktan komutu + onay, işlem geçmişi. MO-51a (kazara inmeyi engeller) ile çelişmez | kasa (+ Uzaktan) | M | Tanım `is-tanimi-geri1-onceki-surum.md`; sahip 1 Ara. Tek yazan kasa hattı: DS-2'den önce |
-| 4 | **DS-2** Ş-E9 kasa payı | Site bağı olmayan kurulumda tohum menüsüz, köşk planısız, karaokesiz; işletme ve şube adı kurulum kodundan; `panel` kipi kurulumda; Online sekmesi ve masa QR düğmeleri gizli | kasa (+ Uzaktan) | M | DS-1'in sözleşmesine bağlı; tohum yalnız boş veritabanında (canlı kasaya dokunmaz); Tuzla ve Marina açılış verisi aynı kalır |
-| 5 | **EX1 PR7 → PR8 → PR10** | PR7 `money.ts` ve kopya yasağı testi; PR8 ay bazlı **hesap kuralı sürümü** altyapısı; PR10 personel maliyeti yasal bordrodan (**Aralık'tan**, sürüm 3; veri adımı sahibe tutarla söylenir, açık en eski aydan girilir) | panel | M, M, L | Sahip onayladı (1 Ara 13:08). Para işi: xhigh doğrulama; kapalı ay çıpası (#257) her PR'da değişmeden geçer. Bkz. §4.2 |
-| 6 | **ST1-2 → ST1-3** | Satış düşüşü (satış × reçete, fire, zayi/ikram); fatura girişi ve Bekleyenler | panel | M, M | ST1-1'den sonra |
-| 7 | **M-A3** | Görünen eski adlar (`Yönetim › Site ve lafmaliyet` → "Yönetim › Site ve Asil paneli"; "Entegrasyon"), derin bağlantı `?kalem=&site=&sube=`, ASILPOS.md, `npm run asistan:bilgi` | panel | M | Eski ad değerleri değişmez (asilpos-adi testi) |
-| 8 | **KT1-PR2** | Sayımsız günün sayımını kasiyer de girer; "Kasayı devret" (tasarım `kt1-teslim-devir-tasarim.md`) | kasa | M | PR1 (gün sonu üç adım, #233) main'de |
-| 9 | **P10** | Ürün kartında "Menüden kaldır / geri koy" (`writes.archive`), kategori taşıma (`writes.category`), tek şubeden kaldırma | panel | M | Site S4, S5 hazır; geçişi beklemez |
-| 10 | **Ş-E6 kasa payı** | Garson çağırma kapalıyken kasada zil ve şerit gizli (`SiteInbox`) | kasa | S | Panel ayarı kapalı (1 Ara); sitedeki anahtar sahipte. Ş-E9 = DS-1 + DS-2 (sıra 2 ve 4) |
-| 11 | **P4** + `ASILPOS_UZAKTAN_PANEL_SECRET` | Menü işaretini siteye (`menu/mark`) ve Uzaktan'a taşıyan imzalı çağrılar; anahtar iki Vercel projesine (sensitive değil) sahip tarafından girilir | panel (+ sahip) | M | K3'ün Uzaktan kolu bunu bekliyor; GEÇİŞ Marina ön şartı |
-| 12 | **GEÇ-Marina-b + c** | Çekmede şube fiyatı ve adı aynası `sale_item_branch_prices`'a; kategori ve sıra değişimi işareti oynatsın | panel | M | GEÇİŞ Marina ön şartı |
-| 13 | **KASA-E2E** | Uzaktan e2e "akış" zaman aşımı kararsızlığı (iki koşuda tekrar etti) | kasa | S | Her kasa PR'ını hızlandırır |
+| 3 | **KASA-E2E** | Uzaktan e2e "akış" zaman aşımı kararsızlığı (iki koşuda tekrar etti) | kasa | S | Kasa hattının başı (PLAN §2); her kasa PR'ını hızlandırır |
+| 4 | **GERİ1** önceki sürüme bilinçli dönüş | Kasadan ve Uzaktan'dan: sürüm listesi, gün kapalı + şema/kip denetimi + otomatik yedek, "Sürümü sabitle", Uzaktan komutu + onay, işlem geçmişi. MO-51a (kazara inmeyi engeller) ile çelişmez | kasa (+ Uzaktan) | M | Tanım `is-tanimi-geri1-onceki-surum.md`; sahip 1 Ara. Tek yazan kasa hattı: KASA-E2E'den sonra, DS-2'den önce |
+| 5 | **DS-2** Ş-E9 kasa payı | Site bağı olmayan kurulumda tohum menüsüz, köşk planısız, karaokesiz; işletme ve şube adı kurulum kodundan; `panel` kipi kurulumda; Online sekmesi ve masa QR düğmeleri gizli | kasa (+ Uzaktan) | M | DS-1'in sözleşmesine bağlı; tohum yalnız boş veritabanında (canlı kasaya dokunmaz); Tuzla ve Marina açılış verisi aynı kalır |
+| 6 | **EX1 PR7 → PR8 → PR10** | PR7 `money.ts` ve kopya yasağı testi; PR8 ay bazlı **hesap kuralı sürümü** altyapısı; PR10 personel maliyeti yasal bordrodan (**Aralık'tan**, sürüm 3; veri adımı sahibe tutarla söylenir, açık en eski aydan girilir) | panel | M, M, L | Sahip onayladı (1 Ara 13:08). Para işi: xhigh doğrulama; kapalı ay çıpası (#257) her PR'da değişmeden geçer. Bkz. §4.2 |
+| 7 | **ST1-2 → ST1-3** | Satış düşüşü (satış × reçete, fire, zayi/ikram); fatura girişi ve Bekleyenler | panel | M, M | ST1-1'den sonra |
+| 8 | **M-A3** | Görünen eski adlar (`Yönetim › Site ve lafmaliyet` → "Yönetim › Site ve Asil paneli"; "Entegrasyon"), derin bağlantı `?kalem=&site=&sube=`, ASILPOS.md, `npm run asistan:bilgi` | panel | M | Eski ad değerleri değişmez (asilpos-adi testi) |
+| 9 | **KT1-PR2** | Sayımsız günün sayımını kasiyer de girer; "Kasayı devret" (tasarım `kt1-teslim-devir-tasarim.md`) | kasa | M | PR1 (gün sonu üç adım, #233) main'de |
+| 10 | **P10** | Ürün kartında "Menüden kaldır / geri koy" (`writes.archive`), kategori taşıma (`writes.category`), tek şubeden kaldırma | panel | M | Site S4, S5 hazır; geçişi beklemez |
+| 11 | **Ş-E6 kasa payı** | Garson çağırma kapalıyken kasada zil ve şerit gizli (`SiteInbox`) | kasa | S | Panel ayarı kapalı (1 Ara); sitedeki anahtar sahipte. Ş-E9 = DS-1 + DS-2 (sıra 2 ve 5) |
+| 12 | **P4** + `ASILPOS_UZAKTAN_PANEL_SECRET` | Menü işaretini siteye (`menu/mark`) ve Uzaktan'a taşıyan imzalı çağrılar; anahtar iki Vercel projesine (sensitive değil) sahip tarafından girilir | panel (+ sahip) | M | K3'ün Uzaktan kolu bunu bekliyor; GEÇİŞ Marina ön şartı |
+| 13 | **GEÇ-Marina-b + c** | Çekmede şube fiyatı ve adı aynası `sale_item_branch_prices`'a; kategori ve sıra değişimi işareti oynatsın | panel | M | GEÇİŞ Marina ön şartı |
 | 14 | **GEÇİŞ Marina** | Ön şartları §4.5 | ana oturum | — | Saat sahibe önceden; gün kapalıyken ve yedekle |
 | 15 | **ST1-4 / ST1-5 → ST1-6** | Faturasız giriş (Mal girişi, Transfer, Düzeltme); ekranlar ve uyarılar; sayım farkı ve mühür | panel | M, M, L | ST1-4 ve ST1-5 paralel olabilir; ST1-4k (kasa/Uzaktan Mal girişi) sahip onayıyla |
 | 16 | **AI1** içgörüler | Kurallı içgörüler (maliyet 0; `src/lib/calc/insights.ts` üstüne) + isteğe bağlı günde bir yapay zekâ özeti (panelin Anthropic bağlantısı, en küçük yeterli model, saklanan sonuç, aylık sınır, kişisel veri gitmez). **ElevenLabs kullanılmaz** (ses servisi) | panel | M | Tanım `is-tanimi-ai1-icgoruler.md`; EX1'den sonra; sitesiz işletmede de çalışır |
@@ -438,7 +441,7 @@ Marina bittikten sonra yazılır, ana işle çözülenler (menü, fiyat, ürün,
 | Eşikler | 5 saatlik %96, haftalık %98'de bu dosya güncellenir (§2) | Sahip 1 Ara |
 | Hermes paket tavanı | Yükseltilmez; LM-HBC ile küçültülür | Ana oturum 1 Ara 11:39 |
 | ÜE2 verisi | Tuzla Kasım 4 satır ve Marina 2 satır "Yeni ürün aç" / "Panelde ürün aç (siteden)" ile açıldı; reçeteler sahipte | 1 Ara 12:21 |
-| Önceki günlerden süren | Kasa menüyü panelden alır (29 Kas 14:00; tek kayıt panelde); geçiş ilk Marina, görsel deposu Cloudflare R2, uygulama konum izni hemen, Marina online sipariş önerildiği gibi (29 Kas 17:15); Paket servis anahtarı panelde girilince etkinleşir; O2 sitenin e-Arşiv OAuth geçişi İPTAL (site yeni Paraşüt'e geçti; PT1 ile panelden belirteç); UG1 isteyenin adıyla, varsayılan iptal; ürün adları İngilizce, boysuz; ModPOS verisi ürün ürün ayrıntıyla her yerde, çift sayım yok; "Cookie Aşkı" adı aynı kalır; Marina'nın ModPOS geçmişi aktarımı gerekmedi (MP4) | — |
+| Önceki günlerden süren | **Şubeler ve site (29 Kas):** her şubenin menüsü ve fiyatı kendi; laffogato.net web menüsü Tuzla'nın; mobil uygulamada iki şube ayrı menü ve fiyatla (konuma göre, elle de seçilir); online sipariş (gel-al, kurye, kargo) iki şubede, Marina'da yalnız uygulamadan; masa QR siparişi iki şubede; garson çağırma kapalı. Kasa menüyü panelden alır (29 Kas 14:00; tek kayıt panelde); geçiş ilk Marina, görsel deposu Cloudflare R2, uygulama konum izni hemen, Marina online sipariş önerildiği gibi (29 Kas 17:15); Paket servis anahtarı panelde girilince etkinleşir; O2 sitenin e-Arşiv OAuth geçişi İPTAL (site yeni Paraşüt'e geçti; PT1 ile panelden belirteç); UG1 isteyenin adıyla, varsayılan iptal; ürün adları İngilizce, boysuz; ModPOS verisi ürün ürün ayrıntıyla her yerde, çift sayım yok; "Cookie Aşkı" adı aynı kalır; Marina'nın ModPOS geçmişi aktarımı gerekmedi (MP4) | — |
 
 ### 6.2 Açık sorular (sahibe)
 
@@ -453,7 +456,7 @@ parası biraz artar; kapalı ay etkisi yok); yanıt gelirse PR12'de düzeltilir.
 ### 6.4 Sahibin istekleri ve karşılıkları (27 Kasım – 1 Aralık; hiçbiri kaybolmasın)
 
 Durum: BİTTİ (main'de), SÜRÜYOR (PR ya da dal açık), SIRADA (§4'teki madde), İPTAL (sahibin kararı), Kural. Yeni istek
-gelince satır eklenir.
+gelince satır eklenir. #101–#113 numaraları DURUM.md'deki sahip isteklerinden türetildi (tamlık raporu yalnız "#101–#106" der).
 
 **Açık olanlar**
 
@@ -508,5 +511,5 @@ gelince satır eklenir.
 | ModPOS ve geçmiş veri | #25 mutabakat ve kalıntılar, #49 ModPOS verisi ürün ürün, #53 su fiyatı hesabı kalktı, #77–#82, #86, #89, #90 (ModPOS dönemi her yerde), #83 Marina Patron kıyası (MR1) | panel #193, #197, #226, #236, #238, #239, #253; kasa #228–#230, #240 |
 | Paneldeki hata uyarıları ve tema | #58 hata uyarıları kapalı, #68 tema | panel #222, #226, #229 |
 | Belge, iz, süreç | #35 başlangıç metni, #38 belgeler, #45 oturum analizi, #46 kırmızıları düzelt, #48 sahibin PR'ları, #59 iz kalmasın (iz denetimi), #66, #69, #72, #73 önce/sonra raporu, #75 K2, #76, #84, #85 Vercel değişkenleri, #87, #88, #91, #96, #97 SGK %19,75 (girildi), #104 eşleştirmede "i" ve eşleştirme (ÜE2, ÜE1), #106 sürüm numaraları | panel #216, #219, #225, #247, #250, bu dosya; kasa #213, #216, #218, #224; site #308 |
-| Kurallar (iş değil, sürer) | #36 adlar açık yazılsın, #39, #44 ve #60 eşik (şimdi %96 / %98), #61 çakışma, #62 gece izni (o geceye özgü), #65 ajan düzeyi, #74 Tuzla ve Marina ayrı, #95, #105 dışarıya satış ilkesi, #111 önerilerle devam, #113 eşik %96 / %98 | §2 |
+| Kurallar (iş değil, sürer) | #36 adlar açık yazılsın, #39, #44 ve #60 eşik (şimdi %96 / %98), #61 çakışma, #62 gece izni (o geceye özgü), #65 ajan düzeyi, #74 Tuzla ve Marina ayrı, #95, dışarıya satış ilkesi (#105, açık satırda), #111 önerilerle devam, #113 eşik %96 / %98 | §2 |
 | Gereksiz oldu | OKC1 (POS yeniden başlatılınca düzeldi), MP4 (Marina'nın ModPOS geçmişi aktarımı gerekmedi), KT2, SONRA-2, DALGA3-cokSube-c, MO-51b (PIN gerekmez), TA1-c, EA-9.5, SK-01 | tamlık raporu §10 |
