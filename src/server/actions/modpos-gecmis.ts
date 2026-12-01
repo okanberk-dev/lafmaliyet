@@ -83,7 +83,7 @@ export async function importModposHistory(formData: FormData) {
     const parts: string[] = [];
     if (r.written) {
       parts.push(
-        `${range}: ${r.written} gün (${c.yeni} yeni${c.guncel ? `, ${c.guncel} önceki içe aktarmanın yerine` : ""}${shadow ? `, ${shadow} günde kasa raporu ya da föy geçer` : ""}${c.gecis ? `, geçiş günü ve sonrası ${c.gecis} gün alınmadı` : ""}) · kasaya giden ciro ${money(plan.ciro)}`,
+        `${range}: ${r.written} gün (${c.yeni} yeni${c.guncel ? `, ${c.guncel} önceki içe aktarmanın yerine` : ""}${shadow ? `, ${shadow} günde kasa raporu ya da föy de var, kasaya içe aktarılan gider` : ""}${c.gecis ? `, geçiş günü ve sonrası ${c.gecis} gün alınmadı` : ""}) · kasaya giden ciro ${money(plan.ciro)}`,
       );
     }
     if (r.months) {

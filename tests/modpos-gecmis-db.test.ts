@@ -1,6 +1,7 @@
 // ModPOS geçmişini içe aktarma, gerçek Postgres'te (docs/ASILPOS.md › ModPOS geçmişini içe aktarma; Ayarlar › ModPOS
 // geçmişi): yönetici ModPOS Patron'dan çıkarılmış gün dosyasını önizler ve içe aktarır; AsilPOS'un ModPOS dönemi ucu
-// içe aktarılan günü en düşük öncelikle verir (kasa raporu > kapanmış föy > içe aktarılan, `kaynak: "ice_aktarim"`).
+// içe aktarılan günü esas alır (MP5, 1 Aralık 2026: içe aktarılan > kasa raporu > kapanmış föy, `kaynak: "ice_aktarim"`);
+// Kasa raporu › Günden güne'de sıra değişmedi (rapor > föy > içe aktarılan).
 // Var olan kasa raporu ve föy hiç değişmez; geçiş günü ve sonrası alınmaz; önizleme yazmaz; onay dosya değiştiyse
 // yazmaz; yeniden içe aktarma satırı yeniler; geri alma yalnız o içe aktarmanın satırlarını siler; işlem geçmişine düşer.
 // Sahibin derdi (29 Kasım 2026): Tuzla'nın ModPOS geçmişi (9 Temmuz – 28 Kasım 2026) kasaya gelmiyordu; panelin föyü
@@ -178,15 +179,15 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
     gun("2026-11-22", 7_000),
   ];
 
-  test("önizleme yazmaz; onay yazar; uç rapor > föy > içe aktarılan sırasıyla verir; var olan rapor ve föy değişmez", async () => {
+  test("önizleme yazmaz; onay yazar; uç içe aktarılanı esas alır (MP5), Kasa raporu rapor ve föyü; var olan rapor ve föy değişmez", async () => {
     const pre = await actions.previewModposHistory(form(FILE));
     assert.ok(pre.ok, pre.ok ? "" : pre.error);
     assert.deepEqual(pre.data.counts, { yeni: 4, guncel: 0, rapor: 1, foy: 1, gecis: 1, eski: 0 });
     assert.equal(pre.data.writeCount, 6);
     assert.equal(pre.data.switchDay, SWITCH);
     assert.deepEqual([pre.data.from, pre.data.to], ["2026-11-16", "2026-11-21"]);
-    // Kasaya gidecekler: 16, 17, 20, 21 Kasım
-    assert.equal(pre.data.ciro, 1_150 + 2_150 + 5_150 + 6_150);
+    // Kasaya gidecekler: yazılan her gün (MP5: raporlu 18 ve föylü 19 Kasım'da da içe aktarılan gider), 16–21 Kasım
+    assert.equal(pre.data.ciro, 1_150 + 2_150 + 3_150 + 4_150 + 5_150 + 6_150);
     assert.equal((await db.select().from(s.modposImportDays)).length, 0, "önizleme yazmaz");
 
     // Parmak izi tutmazsa (dosya değişti) yazılmaz
@@ -204,11 +205,17 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
       [
         ["2026-11-16", "ice_aktarim", 1_150, "2026-16"],
         ["2026-11-17", "ice_aktarim", 2_150, "2026-17"],
-        ["2026-11-18", "kasa_raporu", 500, "RAPOR"],
-        ["2026-11-19", "foy", 700, "FOY-19"],
+        ["2026-11-18", "ice_aktarim", 3_150, "2026-18"],
+        ["2026-11-19", "ice_aktarim", 4_150, "2026-19"],
         ["2026-11-20", "ice_aktarim", 5_150, "2026-20"],
         ["2026-11-21", "ice_aktarim", 6_150, "2026-21"],
       ],
+      "içe aktarılan esas: 18 Kasım'ın raporu ve 19 Kasım'ın föyü yerine",
+    );
+    // Kasa raporu › Günden güne değişmedi: raporlu ve föylü gün orada rapor / föy, içe aktarılan yalnız öbür günlerde
+    assert.deepEqual(
+      (await modpos.loadKasaImportedDays(db, ASILPOS_SUBE, "2026-11-01", "2026-11-30")).map((d) => d.date),
+      ["2026-11-16", "2026-11-17", "2026-11-20", "2026-11-21"],
     );
     const d16 = days[0];
     assert.deepEqual(
@@ -223,7 +230,7 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
     const log = await db.select().from(s.activityLog);
     assert.equal(log.length, 1);
     assert.equal(log[0].action, "ModPOS geçmişi içe aktarıldı");
-    assert.match(log[0].detail ?? "", /6 gün \(4 yeni, 2 günde kasa raporu ya da föy geçer, geçiş günü ve sonrası 1 gün alınmadı\)/);
+    assert.match(log[0].detail ?? "", /6 gün \(4 yeni, 2 günde kasa raporu ya da föy de var, kasaya içe aktarılan gider, geçiş günü ve sonrası 1 gün alınmadı\)/);
     assert.equal(log[0].branchId, ASILPOS_SUBE);
   });
 

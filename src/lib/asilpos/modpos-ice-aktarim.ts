@@ -27,8 +27,9 @@ import { modposWindow } from "./modpos-gunler";
  *   M / L), yoksa ad. Ürüne bağlama (matchModposProduct): önce Satışlar'ın POS adı hafızası (aynı ad daha önce
  *   bağlandıysa), sonra ad ve boy panelin tek ürünüyle tutuyorsa o; tutmayan satır ürünsüz yazılır (Satışlar'da
  *   bağlanır). Listesi olan ay hiç değişmez (önizlemede "var olan ay").
- * - Önizleme: geçiş günü ve sonrası ile 400 günden eski gün alınmaz; kalanlar yazılır ve okurken öncelik kasa raporu >
- *   kapanmış föy > içe aktarılan. Var olan rapor ve föy hiç değişmez.
+ * - Önizleme: geçiş günü ve sonrası ile 400 günden eski gün alınmaz; kalanlar yazılır. Kasaya giden uçta içe aktarılan
+ *   gün esastır (MP5, 1 Aralık 2026: içe aktarılan > kasa raporu > kapanmış föy; src/lib/asilpos/modpos-gunler.ts
+ *   MODPOS_UC_SIRASI); Kasa raporu › Günden güne'de rapor ve föy kazanır. Var olan rapor ve föy hiç değişmez.
  */
 
 /** Bir dosyada en çok bu kadar gün */
@@ -236,9 +237,9 @@ export type ModposImportClass =
   | "yeni"
   /** Daha önce içe aktarılmış: yeni dosyanın rakamı geçer */
   | "guncel"
-  /** Günün kasa raporu var: saklanır, kasaya rapor gider */
+  /** Günün kasa raporu var: rapor değişmez (Kasa raporu'nda o kalır), kasaya içe aktarılan gider (MP5) */
   | "rapor"
-  /** Raporsuz günün kapanmış föyü var: saklanır, kasaya föy gider */
+  /** Raporsuz günün kapanmış föyü var: föy değişmez, kasaya içe aktarılan gider (MP5) */
   | "foy"
   /** Geçiş günü ya da sonrası: AsilPOS'un, alınmaz */
   | "gecis"
@@ -252,7 +253,7 @@ export interface ModposImportPreview {
   /** Yazılacak günlerin aralığı (yoksa null) */
   from: string | null;
   to: string | null;
-  /** Kasaya gidecek (yeni + guncel) günlerin cirosu, ödenmezi ve indirimi (TL) */
+  /** Kasaya gidecek günlerin (yazılan günlerin hepsi: içe aktarılan esas, MP5) cirosu, ödenmezi ve indirimi (TL) */
   ciro: number;
   odenmez: number;
   indirim: number;
@@ -307,11 +308,10 @@ export function previewModposImport(
     if (list.length < SAMPLE) list.push(d.date);
     if (cls === "gecis" || cls === "eski") continue;
     write.push(d);
-    if (cls === "yeni" || cls === "guncel") {
-      ciro += [d.card, d.cash, d.mealCard, d.online, d.other].reduce((a, x) => a + kurus(x), 0);
-      odenmez += kurus(d.offRevenue);
-      indirim += kurus(d.discounts ?? 0);
-    }
+    // Yazılan her gün kasaya gider: uçta içe aktarılan gün rapordan ve föyden önce gelir (MP5)
+    ciro += [d.card, d.cash, d.mealCard, d.online, d.other].reduce((a, x) => a + kurus(x), 0);
+    odenmez += kurus(d.offRevenue);
+    indirim += kurus(d.discounts ?? 0);
   }
   return {
     write,

@@ -15,9 +15,10 @@ import { modposThroughOf } from "./sales";
  * Kurallar:
  * - Günler geçiş gününden ÖNCE, en çok MODPOS_DAYS_MAX gün geriye; geçiş günü boşsa gün yok. Marina geçişten sonra
  *   ModPOS'a dönmez (sahip, 23 Kasım 2026): geçiş günü ve sonrasının föyü ya da raporu hiç gitmez.
- * - Kaynak (`kaynak`): günün kasa raporu (`kasa_raporu`); raporsuz günde kapanmış ModPOS föyü (`foy`, modposFoyInput);
- *   ikisi de yoksa yöneticinin ModPOS Patron'dan içe aktardığı gün (`ice_aktarim`, src/lib/asilpos/modpos-ice-aktarim.ts).
- *   Föy günü ay rakamına yedekten ve ay rakamının kesintisiz kısım kuralından BAĞIMSIZ gider
+ * - Kaynak (`kaynak`; ucun sırası MODPOS_UC_SIRASI, MP5, 1 Aralık 2026): yöneticinin ModPOS Patron'dan içe aktardığı gün
+ *   (`ice_aktarim`, src/lib/asilpos/modpos-ice-aktarim.ts) varsa o esas; yoksa günün kasa raporu (`kasa_raporu`); o da
+ *   yoksa kapanmış ModPOS föyü (`foy`, modposFoyInput). Kasa raporu › Günden güne'nin sırası değişmedi (rapor > föy >
+ *   içe aktarılan; kasaImportedDays). Föy günü ay rakamına yedekten ve ay rakamının kesintisiz kısım kuralından BAĞIMSIZ gider
  *   (CONTRACT §9: Uzaktan boş gün göstermesin); panelin kendi ay kuralı değişmez (src/server/data/cash-reports.ts
  *   tillRows). Yükleyici src/server/asilpos/modpos-gunler.ts.
  * - `ciro` ödemelerin toplamıdır (kart + nakit + yemek + online + diğer): indirimden sonra, ödenmez / ikram hariç; Z
@@ -59,10 +60,38 @@ export interface ModposKdv {
 }
 
 /**
- * Günün paneldeki kaynağı: kasa raporu, (raporsuz günde) kapanmış ModPOS föyü ya da (ikisi de yoksa) ModPOS Patron'dan
- * içe aktarılan gün. AsilPOS bilmediği değeri yok sayar (gün yine alınır; `kaynak` isteğe bağlı)
+ * Günün paneldeki kaynağı: ModPOS Patron'dan içe aktarılan gün, kasa raporu ya da kapanmış ModPOS föyü (hangisinin
+ * kazandığı okuyana göre: uçta MODPOS_UC_SIRASI, Kasa raporu › Günden güne'de MODPOS_KASA_SIRASI). AsilPOS bilmediği
+ * değeri yok sayar (gün yine alınır; `kaynak` isteğe bağlı)
  */
 export type ModposDayKaynak = "kasa_raporu" | "foy" | "ice_aktarim";
+
+/**
+ * Ucun (kasaya giden ModPOS dönemi beslemesi) kaynak sırası (MP5, 1 Aralık 2026; docs/ASILPOS.md › ModPOS dönemi):
+ * içe aktarılan ModPOS günü (Patron arşivi) varsa o esas, bütün alanlarıyla; yoksa kasa raporu, o da yoksa kapanmış föy.
+ * Neden: Tuzla'nın ModPOS dönemi (9 Temmuz – 28 Kasım 2026) için Patron arşivi ham siparişlerle 143 günün 142'sinde
+ * kuruşu kuruşuna tutuyor; elle girilen rapor ve föy günlerinde fiş 0, Z no yok, indirim bilinmiyor, ödenmez 0 ve 10
+ * günde ciro farkı vardı. Kural değişince kasaların yeniden çekmesi için işaretin kural sürümü artar
+ * (src/lib/asilpos/modpos-isaret.ts MODPOS_ISARET_KURALI)
+ */
+export const MODPOS_UC_SIRASI: readonly ModposDayKaynak[] = ["ice_aktarim", "kasa_raporu", "foy"];
+/** Kasa raporu › Günden güne'nin sırası (değişmedi): kasa raporu (boş da) > kapanmış föy > içe aktarılan */
+export const MODPOS_KASA_SIRASI: readonly ModposDayKaynak[] = ["kasa_raporu", "foy", "ice_aktarim"];
+
+/**
+ * Girdileri verilen kaynak sırasına dizer (aynı kaynağın girdileri kendi sıralarını korur): modposDays aynı günün ilkini
+ * aldığından sıradaki ilk kaynak kazanır. Sıradaki kaynakların dışındaki girdi atılmaz, sona kalır
+ */
+export function modposKaynakSirasi(inputs: readonly ModposDayInput[], sira: readonly ModposDayKaynak[]): ModposDayInput[] {
+  const rank = (k: ModposDayKaynak) => {
+    const i = sira.indexOf(k);
+    return i < 0 ? sira.length : i;
+  };
+  return inputs
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => rank(a.r.kaynak) - rank(b.r.kaynak) || a.i - b.i)
+    .map((x) => x.r);
+}
 
 /** Yanıtın bir günü (sözleşmenin alan sırası; `kaynak` CONTRACT §9 ile sona eklendi) */
 export interface ModposDay {
@@ -291,7 +320,11 @@ export function modposFoyInput(sheet: ModposSheetInput): ModposDayInput | null {
   };
 }
 
-/** Pencere içindeki günler, güne göre sıralı; aynı gün iki kez verilirse ilki (yükleyici rapor, föy, içe aktarılan sırasıyla verir) */
+/**
+ * Pencere içindeki günler, güne göre sıralı; aynı gün iki kez verilirse ilki (boş olsa da: boş gün düşer, sonraki kaynak
+ * yerine geçmez). Sıra çağıranındır: uç MODPOS_UC_SIRASI ile (içe aktarılan > rapor > föy), Kasa raporu › Günden güne
+ * yükleyicinin verdiği sırayla (MODPOS_KASA_SIRASI: rapor > föy > içe aktarılan) verir
+ */
 export function modposDays(inputs: readonly ModposDayInput[], window: { from: string; to: string }): ModposDay[] {
   const seen = new Set<string>();
   const out: ModposDay[] = [];
@@ -323,14 +356,15 @@ export function importedOnly(days: readonly ModposDay[]): ModposDay[] {
 export type KasaImportedDay = ModposDay & { kdvVarsayim: ModposKdvVarsayim };
 
 /**
- * Kasa raporu › Günden güne'nin içe aktarılan günleri (src/server/asilpos/modpos-gunler.ts loadKasaImportedDays): ucun
- * önceliğiyle (modposDays) kalan içe aktarılan günler, her biri günün saklanan dökümünden `kdvVarsayim` ile. Günü veren
+ * Kasa raporu › Günden güne'nin içe aktarılan günleri (src/server/asilpos/modpos-gunler.ts loadKasaImportedDays): Kasa
+ * raporu'nun sırasıyla (MODPOS_KASA_SIRASI: kasa raporu ve kapanmış föy kazanır; ucun MP5 sırası buraya uygulanmaz,
+ * Kasa raporu değişmez) kalan içe aktarılan günler, her biri günün saklanan dökümünden `kdvVarsayim` ile. Günü veren
  * girdi o tarihin ilk içe aktarılan girdisidir (modposDays aynı günün ilkini alır)
  */
 export function kasaImportedDays(inputs: readonly ModposDayInput[], window: { from: string; to: string }): KasaImportedDay[] {
   const vat = new Map<string, ModposDayInput["vat"]>();
   for (const r of inputs) if (r.kaynak === "ice_aktarim" && !vat.has(r.date)) vat.set(r.date, r.vat);
-  return importedOnly(modposDays(inputs, window)).map((d) => ({ ...d, kdvVarsayim: modposKdvVarsayim(d.ciro, vat.get(d.date)) }));
+  return importedOnly(modposDays(modposKaynakSirasi(inputs, MODPOS_KASA_SIRASI), window)).map((d) => ({ ...d, kdvVarsayim: modposKdvVarsayim(d.ciro, vat.get(d.date)) }));
 }
 
 /** Satırın adı ve boyu: bağlı ürünün adı ve boyu (M / L; tek boy null), bağlı değilse ModPOS'taki adı */
