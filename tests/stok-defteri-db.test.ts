@@ -440,7 +440,7 @@ describe("sürekli stok: başlangıç", { skip: !SERVER_URL && "STOK_DEFTERI_TES
       "bağlanmamış satış bekler; eski ürün beklemez",
     );
     assert.deepEqual(view.outflows!.skipped, { service: 0, legacy: 4 });
-    assert.deepEqual(view.outflows!.rules, { once: 2, sonra: 1, acilis: 0, bugun: 0 }, "2 Ara sonraki sürümün before'u, 6 Ara önceki sürümün after'ı");
+    assert.deepEqual(view.outflows!.rules, { once: 2, sonra: 1, acilis: 0, ileri: 0, bugun: 0 }, "2 Ara sonraki sürümün before'u, 6 Ara önceki sürümün after'ı");
     assert.deepEqual(view.outflows!.missingDays, ["2026-12-01", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"]);
     assert.equal(view.outflows!.online, null, "site anahtarı yok: online düşülmez");
     assert.deepEqual(view.untracked, []);

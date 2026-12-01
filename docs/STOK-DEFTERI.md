@@ -51,13 +51,15 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
 - Miktarlar malzemenin kendi biriminde (gr, ml, adet, dilim) tutulur, ekranda sayım biriminde (KG, LT, ADET, DİLİM)
   yazar. Değerler KDV hariçtir.
 - Sayım anındaki birim sayımın kendi çarpanından çıkar (KG / LT → gr / ml, ADET / DİLİM → adet / dilim). Sayımdan sonra
-  malzemenin birimi başka aileye çevrilirse (gr ↔ adet) satır sayıldığı birimle yazar ve **Yeniden sayılmalı** der.
+  malzemenin birimi başka aileye çevrilirse (gr ↔ adet) satır sayıldığı miktarla yazar ve **Yeniden sayılmalı** der.
+  Çarpan KG ile LT'yi (ADET ile DİLİM'i) ayırmadığından birim adı o satırda ikisi birlikte yazar ("KG/LT").
 
 ## 4. Satış düşüşü (çıkışlar)
 
 - **Satış:** gün sonu gelen her günün ürün satırları × ürünün **o günkü reçetesi**. Reçete geçmişinden (ürün kartı, onaylanan
   öneri, ürün açılışı) okunur: satış gününün sonundan (ertesi gün 05:00) önce yazılmış son sürüm; yoksa sonraki ilk sürümün
-  "önceki hâli" (ürün sonradan açıldıysa açılış reçetesi); ürünün hiç sürümü yoksa bugünkü reçete. Böylece ay ortasında
+  "önceki hâli" (ürün sonradan açıldıysa açılış reçetesi); ürünün hiç sürümü yoksa bugünkü reçete. Ürünün o gün reçetesi
+  boşsa (Satışlar'dan reçetesiz açılan ürün) sonradan yazılan ilk reçete alınır. Böylece ay ortasında
   değişen reçete geçmiş günlerin düşüşünü değiştirmez. Formüllü satır satışın ayının ayarıyla hesaplanır.
 - **Fire payı:** satış ve online tüketimin üstüne ayrı bir "Fire payı" hareketi: ürüne özel fire varsa o, yoksa satışın
   ayının genel fire'ı; "fire ambalaja uygulanmaz" açıksa Ambalaj kalemlerine yok. Zayi, ikram ve iptale fire eklenmez.

@@ -294,6 +294,10 @@ dondurur: mühürden sonra kaynakta olan değişiklik kapanmış dönemi değiş
       eski bir satış satırına) `after`'ı;
    3. ürünün hiç sürümü yoksa bugünkü reçete (`recipe_items`).
 
+   Seçilen reçete boşsa (ürünün o gün reçetesi yoktu) sonradan yazılan ilk dolu reçete alınır (ST1-2 incelemesi; §7.1
+   "reçete yazılınca geçmiş günler de düşer"). Kural 2'nin `create` istisnasının genel hâlidir: Satışlar'daki "Yeni ürün
+   aç" ürünü reçetesiz açar, boş reçete sürüm yazmaz ve ilk sürüm ürün kartından `edit` olarak `before` boş yazılır.
+
    Örnek: tablo açılmadan önce açılmış ürünün reçetesi 15 Aralık'ta 18 g'dan 20 g kahveye çıkar; tek sürüm yazılır
    (`before` 18 g, `after` 20 g). 5 Aralık satışı kural 2 ile 18 g düşer, 16 Aralık satışı kural 1 ile 20 g. "Bugünkü
    reçete"ye düşmek 1–14 Aralık'ı yeni reçeteyle düşürür, mühürde kalıcı olur ve fark raporunda sahte "fazla" diye görünürdü.

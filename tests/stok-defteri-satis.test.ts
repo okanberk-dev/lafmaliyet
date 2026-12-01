@@ -105,12 +105,47 @@ test("reçete kural 2: tek sürüm, o da satıştan sonra → before'u düşer, 
     }),
   );
   close(total(r, KAHVE, "satis"), 18 + 20, "satış düşüşü günün reçetesiyle");
-  assert.deepEqual(r.rules, { once: 1, sonra: 1, acilis: 0, bugun: 0 });
+  assert.deepEqual(r.rules, { once: 1, sonra: 1, acilis: 0, ileri: 0, bugun: 0 });
 });
 
 test("reçete kural 2 istisnası: ilk sürüm ürünün açılışı (create, before boş) ve satıştan sonra → after'ı", () => {
   const versions = [v("2026-12-12", "create", null, 17)];
   assert.deepEqual(recipeOnDay(versions, today, "2026-12-05"), { items: [{ ingredientId: KAHVE, qty: 17 }], rule: "acilis" });
+});
+
+test("boş reçete: Satışlar'dan reçetesiz açılan ürüne sonradan reçete yazılınca geçmiş satışlar da düşer (§7.1)", () => {
+  // "Yeni ürün aç" ürünü reçetesiz açar: boş reçete sürüm yazmaz; 8 Aralık'ta ürün kartından ilk reçete `edit`, before boş
+  const cookie = (day: string, source: RecipeVersionInput["source"], before: number | null, after: number | null): RecipeVersionInput => ({
+    productId: COOKIE,
+    day,
+    source,
+    before: { items: before === null ? [] : [{ ingredientId: KAHVE, qty: before }] },
+    after: { items: after === null ? [] : [{ ingredientId: KAHVE, qty: after }] },
+  });
+  const written = [cookie("2026-12-08", "edit", null, 30)];
+  assert.deepEqual(recipeOnDay(written, [{ ingredientId: KAHVE, qty: 30 }], "2026-12-03"), { items: [{ ingredientId: KAHVE, qty: 30 }], rule: "ileri" });
+  // Reçete yazılmadan önce: bekleyen; yazıldıktan sonra: 2–7 Aralık satışları da düşer, bekleyen kalmaz
+  const before = ledgerOutflows(input({ sales: [sale("2026-12-03", COOKIE, 5, "COOKIE", { productName: "Cookie" })] }));
+  assert.equal(before.pending.length, 1, "reçete yazılmadan bekleyen");
+  const after = ledgerOutflows(
+    input({
+      recipe: [...input().recipe, { productId: COOKIE, ingredientId: KAHVE, qty: 30 }],
+      versions: written,
+      sales: [sale("2026-12-03", COOKIE, 5, "COOKIE", { productName: "Cookie" }), sale("2026-12-09", COOKIE, 1, "COOKIE", { productName: "Cookie" })],
+    }),
+  );
+  assert.deepEqual(after.pending, [], "reçete yazılınca bekleyen kalmaz");
+  close(total(after, KAHVE, "satis"), 6 * 30, "geçmiş gün de düşer");
+  assert.equal(after.rules.ileri, 1);
+  assert.equal(after.rules.once, 1);
+  // Sürüm yazmayan eski yolla yazılmış reçete: sürüm yok → bugünkü reçete (kural 3)
+  assert.deepEqual(recipeOnDay([], [{ ingredientId: KAHVE, qty: 30 }], "2026-12-03").rule, "bugun");
+  // Reçete boşaltılıp sonra yeniden yazıldıysa arada satılan da sonraki ilk dolu reçeteyle düşer
+  const emptied = [cookie("2026-12-02", "edit", 25, null), cookie("2026-12-08", "edit", null, 30)];
+  assert.deepEqual(recipeOnDay(emptied, [{ ingredientId: KAHVE, qty: 30 }], "2026-12-01"), { items: [{ ingredientId: KAHVE, qty: 25 }], rule: "sonra" }, "boşaltılmadan önce: eski reçete");
+  assert.deepEqual(recipeOnDay(emptied, [{ ingredientId: KAHVE, qty: 30 }], "2026-12-05"), { items: [{ ingredientId: KAHVE, qty: 30 }], rule: "ileri" });
+  // Hiç yazılmadıysa bekler
+  assert.deepEqual(recipeOnDay([cookie("2026-12-02", "edit", 25, null)], [], "2026-12-05"), { items: [], rule: "once" });
 });
 
 test("reçete kural 3: ürünün hiç sürümü yoksa bugünkü reçete", () => {

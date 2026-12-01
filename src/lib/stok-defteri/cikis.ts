@@ -42,26 +42,40 @@ export interface RecipeVersionInput {
 /**
  * Hangi kural seçti: `once` satıştan önce (ya da aynı iş gününde) yazılmış son sürümün `after`'ı; `sonra` satıştan
  * sonraki ilk sürümün `before`'u; `acilis` satıştan sonraki ilk sürüm ürünün açılışı (`create`, `before` boş), `after`'ı;
- * `bugun` ürünün hiç sürümü yok, bugünkü reçete
+ * `ileri` ürünün reçetesi satış gününde boştu (henüz yazılmamıştı), sonradan yazılan ilk dolu reçete (§7.1: reçete
+ * yazılınca geçmiş günler de düşer); `bugun` ürünün hiç sürümü yok, bugünkü reçete
  */
-export type RecipeRule = "once" | "sonra" | "acilis" | "bugun";
+export type RecipeRule = "once" | "sonra" | "acilis" | "ileri" | "bugun";
 
 /**
  * Satış gününün reçetesi (§5.7). `versions` ürünün sürümleri, zaman sırasıyla (eskiden yeniye); `current` bugünkü reçete
  * (recipe_items). Kural: satış gününün sonundan önce sürüm varsa en sonuncusunun `after`'ı; yoksa sonraki ilk sürümün
  * `before`'u (reçete o güne dek bu sürümün değiştirdiği hâldeydi), o sürüm ürünün açılışıysa `after`'ı; hiç sürüm yoksa
- * bugünkü reçete
+ * bugünkü reçete.
+ *
+ * Boş reçete (§7.1): seçilen reçete boşsa ürünün o gün reçetesi yoktu; satış "bekleyen" kalmasın diye sonradan yazılan
+ * ilk dolu reçete alınır (`ileri`). Bu, §5.7'deki `create` istisnasının genel hâlidir: Satışlar'daki "Yeni ürün aç"
+ * ürünü reçetesiz açar ve boş reçete sürüm yazmaz, ilk sürüm ürün kartından `edit` olarak `before` boş yazılır. Sonraki
+ * sürümlerde de dolu reçete yoksa (sürüm yazmayan eski yol) bugünkü reçete dolu ise o
  */
 export function recipeOnDay(versions: readonly RecipeVersionInput[], current: readonly RecipeLineInput[], day: string): { items: readonly RecipeLineInput[]; rule: RecipeRule } {
   if (!versions.length) return { items: current, rule: "bugun" };
-  let last: RecipeVersionInput | null = null;
-  for (const v of versions) {
-    if (v.day <= day) last = v;
+  let lastIdx = -1;
+  for (let i = 0; i < versions.length; i++) {
+    if (versions[i].day <= day) lastIdx = i;
     else break;
   }
-  if (last) return { items: last.after.items, rule: "once" };
-  const next = versions[0];
-  return next.source === "create" ? { items: next.after.items, rule: "acilis" } : { items: next.before.items, rule: "sonra" };
+  let picked: { items: readonly RecipeLineInput[]; rule: RecipeRule };
+  if (lastIdx >= 0) picked = { items: versions[lastIdx].after.items, rule: "once" };
+  else {
+    const next = versions[0];
+    picked = next.source === "create" ? { items: next.after.items, rule: "acilis" } : { items: next.before.items, rule: "sonra" };
+  }
+  if (picked.items.length) return picked;
+  for (let i = lastIdx + 1; i < versions.length; i++) {
+    if (versions[i].after.items.length) return { items: versions[i].after.items, rule: "ileri" };
+  }
+  return current.length ? { items: current, rule: "ileri" } : picked;
 }
 
 // ---------------------------------------------------------------- Girdi
@@ -207,7 +221,7 @@ export function ledgerOutflows(input: LedgerOutflowInput): LedgerOutflows {
     if (!st) settingsCache.set(month, (st = input.settingsFor(month)));
     return st;
   };
-  const rules: Record<RecipeRule, number> = { once: 0, sonra: 0, acilis: 0, bugun: 0 };
+  const rules: Record<RecipeRule, number> = { once: 0, sonra: 0, acilis: 0, ileri: 0, bugun: 0 };
   /** Ürünün o günkü bir adedi (malzeme → miktar, formül ayın ayarıyla); reçete boşsa null */
   const recipeCache = new Map<string, { perUnit: Map<number, number>; rule: RecipeRule } | null>();
   const recipeFor = (productId: number, date: string) => {

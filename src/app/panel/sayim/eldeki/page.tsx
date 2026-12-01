@@ -151,7 +151,8 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   const meta =
     current && opening ? (
       <span className="tabular">
-        {monthLabel(opening.month)} sayımından beri · {dayMonthTR(opening.startsOn)} – bugün
+        {/* Durdurulan dönemin rakamları durdurulduğu günde biter (periodEnd): başlık da o günü yazar */}
+        {monthLabel(opening.month)} sayımından beri · {dayMonthTR(opening.startsOn)} – {current.status === "durduruldu" && view.through && view.through >= opening.startsOn ? dayMonthTR(view.through) : "bugün"}
         {current.status === "durduruldu" ? " · durduruldu" : ""}
       </span>
     ) : undefined;
