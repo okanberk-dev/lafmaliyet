@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **DS1: dışarıya satış tasarımı** (1 Aralık; dal `disariya-satis-tasarimi`; yalnız belge,
+  [docs/planlar/disariya-satis.md](docs/planlar/disariya-satis.md)): üç depoda siteye ve L'Affogato'ya bağlı her şeyin
+  envanteri (sitesiz şubede ve ayrı panelde ne olur), sitesiz şubenin yaşam döngüsü, iki model (bağımsız işletmeye ayrı
+  panel ve veritabanı; franchise bizim panelde şube, Ş-E8), siteden bağımsız QR menü seçeneği, PR planı DS-1–DS-13 ve
+  sahibe 6 soru. Bulgu: yeni kurulan kasa L'Affogato menüsüyle doğuyor ve sitesiz kasada o ürünler düzenlenemiyor, masa
+  QR'ı laffogato.net'e gidiyor; sıradaki DS-1 (panel) ve DS-2 (kasa), Ş-E9. Kod değişmedi.
+
 - **Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün** (1 Aralık; dal `ue2-eslestirme-acikla-ve-urun-ac`, ÜE2;
   [docs/ASILPOS.md › Eşleştirme penceresi](docs/ASILPOS.md)): Eşleşmeyen ürün kartında, Satış satırları başlığında ve "Ürünle
   eşleştir" penceresinde **i** düğmesi eşleştirince ne olduğunu anlatır (maliyet reçeteden, eşleşmeyen tahmini, seçim

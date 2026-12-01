@@ -9,6 +9,15 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## DS1 (1 Aralık 2026): dışarıya satış tasarımı (dal disariya-satis-tasarimi)
+
+Yalnız belge: [disariya-satis.md](disariya-satis.md). Sahibin kararı (1 Ara 09:50): bağımsız işletmeye ayrı panel ve ayrı
+veritabanı (model A), franchise bizim panelde şube (model B, Ş-E8); 13:30 sorusu ("başka şubelere de satacağım, e-ticaret
+olmayacak") §2'de yanıtlandı. Koddan çıkan açık: kasanın tohumu (`server/db/seed.ts`) her yeni kasaya L'Affogato menüsünü,
+köşk planını ve karaokeyi yüklüyor, o ürünler sitesiz kasada düzenlenemiyor; masa QR'ı `laffogato.net/masa/`; panel sitesiz
+şubeye `panel` kipini kapatıyor (tasarımdaki "doğuştan panel" koda geçmemiş). Sıradaki: DS-1 (panel, Ş-E9) ve DS-2 (kasa,
+Ş-E9); sonra DS-4/5/6 (franchise), model A işleri ilk kiracı belli olunca (DS-8 → DS-12). Sahibe 6 soru §7'de.
+
 ## ÜE2 (1 Aralık 2026): Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün (dal ue2-eslestirme-acikla-ve-urun-ac)
 
 Eşleştirme penceresine i açıklaması (`match-info.ts`; sitesiz şubede "site" sözü yok), "Yeni ürün aç" (`createProductForSalesLine`; her
