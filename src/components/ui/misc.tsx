@@ -142,6 +142,7 @@ export function Stat({
   icon,
   info,
   infoTone,
+  infoWide,
   className,
   children,
   badge,
@@ -156,6 +157,8 @@ export function Stat({
   info?: ReactNode;
   /** Açıklama bir uyarı söylüyor: ⓘ yerine turuncu üçgen ("Dikkat") */
   infoTone?: "warn";
+  /** Uzun açıklama: ⓘ balonu geniş (InfoTip `wide`) */
+  infoWide?: boolean;
   className?: string;
   children?: ReactNode;
   /** Rakamın yanındaki küçük rozet (GrowthPill ya da Badge) */
@@ -176,7 +179,7 @@ export function Stat({
         {/* data-stat-label: ızgara etiketlere ortak en az yükseklik verebilsin (Genel bakış KPI_LABELS) */}
         <p data-stat-label="" className="flex min-w-0 items-start gap-1.5 text-sm leading-5 text-pretty text-ink-mute">
           <span className="min-w-0">{label}</span>
-          {info ? <InfoTip text={info} tone={infoTone} className="mt-0.5" /> : null}
+          {info ? <InfoTip text={info} tone={infoTone} wide={infoWide} className="mt-0.5" /> : null}
         </p>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           {/* Koyu temada rakam ince-normal ağırlıkta ve biraz büyük; kuruş küçük ve soluk (Figure) */}

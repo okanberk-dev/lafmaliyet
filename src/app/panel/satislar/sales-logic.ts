@@ -254,6 +254,8 @@ export interface MappingLite {
   posName: string;
   productId: number | null;
   isService: boolean;
+  /** "Eski ürün: tahmini maliyetle bırak": ürünü ve hizmeti yok, ad menüden kalkmış bir ürün (pos_mappings.legacy) */
+  legacy?: boolean;
   updatedAt?: Date | string | number | null;
 }
 
@@ -264,7 +266,7 @@ export interface ProductLite {
   active: boolean;
 }
 
-export type PreviewStatus = "matched" | "service" | "new";
+export type PreviewStatus = "matched" | "service" | "legacy" | "new";
 
 /**
  * Yüklenecek satırların hafızadaki eşleşmesi. Anahtar posMatchKey: büyük/küçük harf ve I/İ farkı
@@ -276,8 +278,8 @@ export function previewMatches<R extends { posName: string }>(rows: R[], mapping
   return rows.map((r) => {
     const m = index.get(r.posName);
     const p = m?.productId ? byId.get(m.productId) : undefined;
-    const status: PreviewStatus = m?.isService ? "service" : p ? "matched" : "new";
-    return { ...r, status, label: m?.isService ? "HİZMET" : p ? `${p.name} · ${p.size}` : null };
+    const status: PreviewStatus = m?.isService ? "service" : p ? "matched" : m?.legacy ? "legacy" : "new";
+    return { ...r, status, label: m?.isService ? "HİZMET" : p ? `${p.name} · ${p.size}` : m?.legacy && !p ? "Eski ürün" : null };
   });
 }
 
@@ -328,15 +330,60 @@ export function suggestProduct<P extends ProductLite>(posName: string, products:
   return candidates.find((p) => p.size === (size ?? "Tek")) ?? (candidates.length === 1 && !size ? candidates[0] : null);
 }
 
+// ---------------------------------------------------------------- Yeni ürün önerisi
+
+export interface NewProductSuggestion {
+  name: string;
+  size: "M" | "L" | "Tek";
+  /** Önerilen satış fiyatı (KDV dahil, TL); satırın adedi ya da cirosu yoksa 0 */
+  price: number;
+}
+
+const BOY: Record<string, "M" | "L"> = { LARGE: "L", L: "L", BÜYÜK: "L", BUYUK: "L", MEDIUM: "M", M: "M", ORTA: "M", SMALL: "M" };
+
+/**
+ * "L'AF CHOCOLATE" → "L'Af Chocolate": her sözcüğün ve kesme işaretinden sonraki harfin baş harfi büyük, kalanı küçük. Adda
+ * Türkçeye özgü büyük harf (Ğ Ü Ş Ö Ç İ) varsa Türkçe kuralıyla ("HİNDİ" → "Hindi", I → ı), yoksa İngilizce kuralıyla
+ * ("ICED CHAI" → "Iced Chai": ModPOS'un İngilizce adlarında I noktasız ı olmasın)
+ */
+function titleCaseTR(name: string): string {
+  const turkish = /[ĞÜŞÖÇİ]/.test(name);
+  const lower = turkish ? name.toLocaleLowerCase("tr-TR") : name.toLowerCase();
+  return lower.replace(/(^|[\s'’-])(\p{L})/gu, (_, sep: string, ch: string) => sep + (turkish ? ch.toLocaleUpperCase("tr-TR") : ch.toUpperCase()));
+}
+
+/**
+ * "Yeni ürün aç" penceresinin ön dolumu, satırdan (kullanıcı değiştirebilir): POS adı sondaki boy sözcüğü (LARGE, MEDIUM, L, M)
+ * ayrılarak boy olur, adı düzgün yazıma çevrilir (büyük harfle gelen "L'AF CHOCOLATE LARGE" → "L'Af Chocolate", L); karışık
+ * harfle yazılmış ad olduğu gibi kalır. Fiyat: AsilPOS satırında indirimden önceki liste değeri ÷ adet (bilinmiyorsa
+ * ciro ÷ adet), ModPOS satırında ciro ÷ adet; kuruşa yuvarlanır.
+ */
+export function suggestNewProduct(row: { posName: string; qty: number; revenue: number; gross?: number | null }): NewProductSuggestion {
+  const words = row.posName.trim().replace(/\s+/g, " ").split(" ").filter(Boolean);
+  let size: NewProductSuggestion["size"] = "Tek";
+  const last = words[words.length - 1];
+  if (words.length > 1 && last && BOY[posMatchKey(last)]) {
+    size = BOY[posMatchKey(last)];
+    words.pop();
+  }
+  const raw = words.join(" ");
+  const upper = raw === raw.toLocaleUpperCase("tr-TR");
+  const name = upper ? titleCaseTR(raw) : raw;
+  const total = row.gross != null && row.gross > 0 ? row.gross : row.revenue;
+  const price = row.qty > 0 && total > 0 ? Math.round((total / row.qty) * 100) / 100 : 0;
+  return { name, size, price };
+}
+
 /** Eşleşmemiş satırlar için tek tıkla uygulanabilecek öneriler (aynı ada tek öneri) */
-export function collectSuggestions<R extends { id: number; posName: string; matched: boolean; isService: boolean }, P extends ProductLite>(
+export function collectSuggestions<R extends { id: number; posName: string; matched: boolean; isService: boolean; legacy?: boolean }, P extends ProductLite>(
   rows: R[],
   products: P[],
 ): { row: R; product: P }[] {
   const seen = new Set<string>();
   const out: { row: R; product: P }[] = [];
   for (const row of rows) {
-    if (row.matched || row.isService) continue;
+    // Eski ürün olarak bırakılan satıra toplu öneri uygulanmaz: karar verilmiş, geri almak için satıra tıklanır
+    if (row.matched || row.isService || row.legacy) continue;
     const key = posMatchKey(row.posName);
     if (seen.has(key)) continue;
     const product = suggestProduct(row.posName, products);

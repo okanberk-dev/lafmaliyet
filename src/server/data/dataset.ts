@@ -8,6 +8,7 @@ import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, mont
 import { TILL_RECENT_DAYS } from "@/lib/calc/ay-sonu";
 import { activeFromRange, createModel, currentMonthTR, type ModelOptions } from "@/lib/calc/engine";
 import { defaultMonthOf } from "@/lib/calc/insights";
+import { posMatchKey } from "@/lib/calc/pos-paste";
 import type { Dataset, SalesLine, Settings } from "@/lib/calc/types";
 import { isReportRow, pendingLateDays, resolveBranchMonths, resolveMonths, tillMonths, tillOpenedOn, type MonthEntry, type TillRow } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
@@ -277,13 +278,17 @@ async function readDataset(): Promise<Dataset> {
     scope === ALL_BRANCHES
       ? otherBranchLists({ switchDays: viewSwitchDays, salesLines, reportDays: reportRows, coverageOf: (b) => coverageOf(b) })
       : [];
-  const [sales, asilposIkram, asilposWorked] = await Promise.all([
+  const [sales, asilposIkram, asilposWorked, legacyNames] = await Promise.all([
     mergeSales(db, { switchDays: viewSwitchDays, salesLines: salesLines.map(salesLineOf), coverage, coverageOf: tillCoverage, today, till, others }),
     settings.asilposGecisGunu ? loadAsilposIkram(db, viewSwitchDays) : Promise.resolve(null),
     // Personel bağlantısı (LM-4b): görünümün kasalarının sayılan günlerinin çalışan kimlikleri (yemek kartının günü);
     // görünümde kasa yoksa okunmaz
     settings.asilposGecisGunu ? loadAsilposWorked(db, viewSwitchDays) : Promise.resolve(null),
+    // "Eski ürün: tahmini maliyetle bırak" denen POS adları (pos_mappings.legacy; Satışlar): ürünsüz satır bu adlarla
+    // işaretlenir, eşleşmeyen sayısından düşer
+    db.select({ posName: s.posMappings.posName }).from(s.posMappings).where(eq(s.posMappings.legacy, true)),
   ]);
+  const legacyKeys = new Set(legacyNames.map((m) => posMatchKey(m.posName)));
   // Satış listesinin son gününe kadarki kasa raporları (aynı ilk rapor günüyle: ay ortasında başlayan ilk ay aynı tanınır).
   // Eksik gün, ay bilgisindeki gibi ilk kasa raporundan (ya da AsilPOS gün sonundan) aranır: raporlar başlamadan önceki
   // ModPOS föy günleri eksik değildir (docs/MODPOS-API.md › Ay rakamına yedek); ModPOS satırı yokken ikisi aynı gün
@@ -435,7 +440,8 @@ async function readDataset(): Promise<Dataset> {
     recipeItems,
     months: monthInfo,
     ...(companyMonths ? { companyMonths } : {}),
-    salesLines: sales.salesLines,
+    // Eski ürün işaretli ad yoksa satırlar olduğu gibi (alan hiç yok: veri kümesi bayt bayt aynı)
+    salesLines: legacyKeys.size ? sales.salesLines.map((l) => (!l.productId && !l.isService && legacyKeys.has(posMatchKey(l.posName)) ? { ...l, legacy: true } : l)) : sales.salesLines,
     ...(sales.asilposSales ? { asilposSales: sales.asilposSales } : {}),
     ...(asilposIkram ? { asilposIkram } : {}),
     ...(asilposWorked ? { asilposWorked } : {}),

@@ -20,6 +20,8 @@ import { CATEGORY_SOURCE_TEXT, NEW_FROM_SITE_PENDING_THEN, newFromSiteTaken, typ
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, isSingleSize, slotLabel } from "@/lib/site-menu/slot";
 import { createProductsFromSite } from "@/server/actions/site-menu";
+import type { ActionResult } from "@/server/actions/util";
+import type { NewFromSiteResult } from "@/server/site-menu/link";
 
 import { productHref } from "../logic";
 
@@ -40,6 +42,8 @@ export function SiteNewProductDialog({
   pendingNew = [],
   covering,
   onClose,
+  create,
+  onCreated,
 }: {
   item: SiteMenuItem;
   draft: NewFromSiteDraft;
@@ -51,6 +55,13 @@ export function SiteNewProductDialog({
   /** Bu kalemin boş fiyatlarına önerilen panel ürünleri ("Ice Latte · M") */
   covering: string[];
   onClose: () => void;
+  /**
+   * Ürünleri açan eylem (verilmezse Ürünler'in createProductsFromSite'ı). Satışlar › "Panelde ürün aç (siteden)" satırın
+   * adını da hatırlayan kendi eylemini verir; yanıtın türü aynıdır
+   */
+  create?: (input: { siteMenuId: string; name: string; categoryId: number; rows: { slot: "M" | "L"; size: PanelSize }[] }) => Promise<ActionResult<NewFromSiteResult>>;
+  /** Verilirse ürün açılınca reçete kartına geçilmez, pencere kapanır ve bu çağrılır (Satışlar'da satır yerinde kalır) */
+  onCreated?: (r: NewFromSiteResult, name: string) => void;
 }) {
   const router = useRouter();
   const formId = useId();
@@ -88,16 +99,24 @@ export function SiteNewProductDialog({
     e.preventDefault();
     if (!ready || categoryId === null) return;
     setBusy(true);
-    const res = await tryAction(() => createProductsFromSite({ siteMenuId: item.id, name: clean, categoryId, rows: chosen.map((r) => ({ slot: r.slot, size: r.size })) }));
+    const res = await tryAction(() =>
+      create
+        ? create({ siteMenuId: item.id, name: clean, categoryId, rows: chosen.map((r) => ({ slot: r.slot, size: r.size })) })
+        : createProductsFromSite({ siteMenuId: item.id, name: clean, categoryId, rows: chosen.map((r) => ({ slot: r.slot, size: r.size })) }),
+    );
     setBusy(false);
     // Atılan eylem (E-51): bildirim çıktı, pencere açık kalır
     if (!res) return;
     if (!res.ok) return void toast.error(res.error);
     const created = res.data.created;
-    toast.success(`${clean} açıldı ve siteye bağlandı; şimdi reçetesini girin`, {
-      description: `${created.map((c) => `${c.size} ${tl(c.price, Number.isInteger(c.price) ? 0 : 2)}`).join(", ")}: sitenin fiyatı. Fiyat ve menü durumu iki yerde aynı kalır.`,
-    });
+    // Satışlar'da (onCreated) bildirimi ve sonrasını çağıran söyler; Ürünler'de reçete kartına geçilir
+    if (!onCreated) {
+      toast.success(`${clean} açıldı ve siteye bağlandı; şimdi reçetesini girin`, {
+        description: `${created.map((c) => `${c.size} ${tl(c.price, Number.isInteger(c.price) ? 0 : 2)}`).join(", ")}: sitenin fiyatı. Fiyat ve menü durumu iki yerde aynı kalır.`,
+      });
+    }
     onClose();
+    if (onCreated) return void onCreated(res.data, clean);
     router.push(productHref(created[0].productId));
   }
 
@@ -110,7 +129,7 @@ export function SiteNewProductDialog({
     <Dialog
       open
       onClose={close}
-      title="Panelde aç ve bağla"
+      title={onCreated ? "Panelde ürün aç (siteden)" : "Panelde aç ve bağla"}
       description="Ürün sitenin adı, fiyatı ve menü durumuyla açılır ve bu kaleme bağlanır; reçetesini sonra ürün kartında girersiniz."
       footer={
         <>
@@ -118,7 +137,7 @@ export function SiteNewProductDialog({
             Vazgeç
           </Button>
           <Button type="submit" form={formId} disabled={!ready}>
-            {busy ? "Açılıyor…" : "Aç, bağla ve reçeteye geç"}
+            {busy ? "Açılıyor…" : onCreated ? "Aç, bağla ve satırı eşle" : "Aç, bağla ve reçeteye geç"}
           </Button>
         </>
       }

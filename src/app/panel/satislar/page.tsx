@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { Banknote, ShoppingBag, TrendingUp, Unlink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -20,15 +20,22 @@ import { commonListText, dayRangeTR, asilposMonthNotes, asilposMonthStatus, type
 import { monthSource } from "@/lib/asilpos/switch";
 import { posFromOf, salesFroms, switchDayFor } from "@/lib/pos/tills";
 import { addDays, dayAblativeTR, todayTR } from "@/lib/reminders";
+import { newFromSiteDraft, type NewFromSiteDraft } from "@/lib/site-menu/new-product";
+import { siteGaps } from "@/lib/site-menu/names";
+import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { coverageFor } from "@/lib/sales-coverage";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
 import { requireAdmin } from "@/server/auth/dal";
 import { andWhere, branchWhere, currentBranchScope, currentWriteBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
+import { pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
+import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { salesBreakdowns } from "./breakdowns";
+import { salesSiteBound } from "./match-info";
+import { MatchInfoBody } from "./match-info-tip";
 import { CountUp, ImportCard, MatchCoverage, MonthInfoForm, SalesTable, type ProductOption, type SalesRow } from "./sales-client";
 
 export const metadata: Metadata = { title: "Satışlar" };
@@ -97,6 +104,19 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const listPeriod = sales.lines.length ? model.listPeriod(month) : null;
   const common = model.ds.commonLists?.find((c) => c.month === month) ?? null;
 
+  const [writeId, scope, branches] = await Promise.all([currentWriteBranch(), currentBranchScope(), listBranches()]);
+  // Eşleştirme penceresinin site seçenekleri: yalnız görünümde siteye bağlı bir şube varsa (siteBagli; satılan işletmede
+  // e-ticaret yok, "site" sözü hiç çıkmaz). Satırın site kalemi, o ayın ürünsüz AsilPOS günlerinden (kalemin kimliği ve boyu)
+  const siteBound = salesSiteBound(scope, branches);
+  const siteByName = new Map<string, { siteMenuId: string; slot: "M" | "L" | null }>();
+  if (siteBound) {
+    const d = s.posDailySales;
+    const siteRows = await getDb()
+      .selectDistinct({ posName: d.posName, siteMenuId: d.siteMenuId, slot: d.slot })
+      .from(d)
+      .where(and(gte(d.date, `${month}-01`), lte(d.date, `${month}-31`), isNull(d.productId), eq(d.isService, false), isNotNull(d.siteMenuId), branchWhere(d.branchId, scope)));
+    for (const r of siteRows) if (r.siteMenuId && !siteByName.has(r.posName)) siteByName.set(r.posName, { siteMenuId: r.siteMenuId, slot: r.slot });
+  }
   const products: ProductOption[] = model.products.map((p) => ({
     id: p.product.id,
     name: p.product.name,
@@ -117,6 +137,9 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     isService: l.line.isService,
     matched: l.matched,
     noRecipe: l.noRecipe,
+    legacy: l.legacy,
+    siteMenuId: l.line.asilpos && !l.matched && !l.line.isService ? (siteByName.get(l.line.posName)?.siteMenuId ?? null) : null,
+    siteSlot: l.line.asilpos && !l.matched && !l.line.isService ? (siteByName.get(l.line.posName)?.slot ?? null) : null,
     unitCost: l.unitCost,
     net: l.net,
     cost: l.cost,
@@ -131,12 +154,30 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     isAddon: l.line.isAddon ?? false,
   }));
   const unmatched = sales.unmatched.length;
-  const mappingList = mappings.map((m) => ({ posName: m.posName, productId: m.productId, isService: m.isService, updatedAt: m.updatedAt }));
+  const mappingList = mappings.map((m) => ({ posName: m.posName, productId: m.productId, isService: m.isService, legacy: m.legacy, updatedAt: m.updatedAt }));
+  const categories = model.categories.map((c) => ({ id: c.id, name: c.name }));
+  // "Panelde ürün aç (siteden)": sitenin kalemi ve ön doldurulmuş taslağı (ad, kategori tahmini, panelde bağlısı olmayan
+  // fiyatlar; Ürünler › Site menüsü'ndeki gibi, son çekmedeki kopyadan: siteye gidilmez). Kalemin her yuvası panelde bağlıysa
+  // taslak yok, seçenek çıkmaz. Bağlantı kurulmamışsa (anahtar yok) seçenek yok
+  const siteItems: Record<string, { item: SiteMenuItem; draft: NewFromSiteDraft }> = {};
+  const wanted = new Set([...siteByName.values()].map((v) => v.siteMenuId));
+  if (siteBound && wanted.size) {
+    const view = await loadSiteLinks();
+    const items = view.configured && view.snapshot.at ? view.snapshot.items : [];
+    const draftProducts = model.products.map((p) => ({
+      name: p.product.name,
+      size: p.product.size,
+      categoryId: p.product.categoryId,
+      link: p.product.siteMenuId && p.product.siteMenuSlot ? { siteMenuId: p.product.siteMenuId, slot: p.product.siteMenuSlot } : null,
+    }));
+    for (const gap of siteGaps(items, view.links)) if (wanted.has(gap.item.id)) siteItems[gap.item.id] = { item: gap.item, draft: newFromSiteDraft(gap, items, draftProducts, categories) };
+  }
+  // Bekleyen yeni ürün önerileri: aynı ad + boyda öneri varken ürün açılmaz (önce Onaylar'da onaylanır)
+  const pendingNew = await pendingNewProposalRows(getDb(), scope);
   // Formda yalnız elle yazılanlar; kasa raporlarından gelenler formda "Kasadan" olarak ayrıca gösterilir. Form şubenin ay
   // satırını düzenler, Tümü'nün toplamını değil (toplam forma yazılıp kaydedilseydi öteki şubenin cirosu iki kez
   // sayılırdı; denetim 13 Kasım HM-02). "Tümü"de birden çok kasa açıkken form çizilmez, şube sorulur (aşağıda); tek kasada
   // o kasanın
-  const [writeId, scope, branches] = await Promise.all([currentWriteBranch(), currentBranchScope(), listBranches()]);
   // Bandın metinleri; "Tümü"de birden çok kasa kasa raporunu bekliyorsa şube şube
   const notes = asilpos && switchDay ? asilposMonthNotes(asilpos, switchDay, (id) => branches.find((b) => b.id === id)?.name ?? id) : null;
   const formInfo = info?.byBranch ? info.byBranch[writeId] : info;
@@ -290,10 +331,12 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
             label="Eşleşmeyen ürün"
             value={<CountUp value={unmatched} kind="num" />}
             tone={unmatched ? "warn" : "good"}
-            info="Reçetesi olmayan ürünlere eşleşenlerin ortalama maliyet oranı uygulanır (tahmini maliyet)."
+            info={<MatchInfoBody site={siteBound} />}
+            infoWide
             sub={
               <>
                 Ort. maliyet oranı {pct(sales.avgCostRatio)}
+                {sales.legacy.length ? <span className="block">{num(sales.legacy.length)} eski ürün (maliyet tahmini)</span> : null}
                 {unmatched ? (
                   // Kartın döküm düğmesinin üstünde kalır (konumlu): dokununca doğrudan tabloya iner
                   <Link
@@ -398,6 +441,10 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
           month={month}
           asilposMonth={asilpos?.source === "asilpos"}
           lineBranches={writable.map((b) => ({ id: b.id, name: b.name }))}
+          categories={categories}
+          pendingNew={pendingNew}
+          siteBound={siteBound}
+          siteItems={siteItems}
           totals={{
             qty: sales.qty,
             revenue: sales.revenue,

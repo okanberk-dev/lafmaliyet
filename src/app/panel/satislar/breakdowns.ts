@@ -22,12 +22,12 @@ export interface SalesBreakdowns {
   unmatched: BreakdownGroup[];
 }
 
-type Kind = "matched" | "unmatched" | "service";
+type Kind = "matched" | "unmatched" | "service" | "legacy";
 
-const kindOf = (l: SalesLineCalc): Kind => (l.line.isService ? "service" : l.matched ? "matched" : "unmatched");
+const kindOf = (l: SalesLineCalc): Kind => (l.line.isService ? "service" : l.matched ? "matched" : l.legacy ? "legacy" : "unmatched");
 
 /** Tablodaki ?durum= değerleri (sales-client.tsx FILTER_STATUS) */
-const DURUM: Record<Kind, string> = { matched: "eslesen", unmatched: "eslesmeyen", service: "hizmet" };
+const DURUM: Record<Kind, string> = { matched: "eslesen", unmatched: "eslesmeyen", service: "hizmet", legacy: "eski" };
 
 /** Satış tablosuna inen bağlantı: durum ve arama süzgeci adreste, tablo istemcide süzer */
 export function salesListHref(month: string, kind: Kind, ara?: string): string {
@@ -70,7 +70,9 @@ function bucketsOf(lines: SalesLineCalc[], month: string): Bucket[] {
         ? { key: `kat:${p?.category?.name ?? ""}`, label: p?.category?.name || "Kategorisiz" }
         : kind === "service"
           ? { key: "hizmet", label: "HİZMET (maliyetsiz)", note: "Ürüne bağlanmayan hizmet satırları; malzeme maliyeti yok." }
-          : { key: "eslesmeyen", label: "Eşleşmeyen", note: "Menüye bağlanmamış satırlar; maliyeti ortalama orandan tahmin edilir." };
+          : kind === "legacy"
+            ? { key: "eski", label: "Eski ürünler (tahmini)", note: "Menüden kalkmış ürünler; maliyeti ortalama orandan tahmin edilir, eşleşmeyen sayılmaz." }
+            : { key: "eslesmeyen", label: "Eşleşmeyen", note: "Menüye bağlanmamış satırlar; maliyeti ortalama orandan tahmin edilir." };
     const bucket = buckets.get(b.key) ?? { ...b, items: [], lines: [] };
     buckets.set(b.key, bucket);
     bucket.lines.push(l);
@@ -123,9 +125,13 @@ export function salesBreakdowns(
   const recipe = matched.filter((l) => !l.noRecipe);
   const noRecipe = matched.filter((l) => l.noRecipe);
   const unmatched = byKind("unmatched");
+  // "Eski ürün" bırakılanlar: eşleşmeyen sayısına girmez, maliyeti aynı yolla (net ciro × ortalama oran) tahmini
+  const legacy = byKind("legacy");
   const services = byKind("service");
   const unmatchedNet = total(unmatched, (l) => l.net);
   const unmatchedCost = total(unmatched, (l) => l.cost);
+  const legacyNet = total(legacy, (l) => l.net);
+  const legacyCost = total(legacy, (l) => l.cost);
   const commissionSub = posCommission?.period
     ? `Banka POS komisyonunun ciro payı (listenin günleri ${dayRangeTR(posCommission.period.from, posCommission.period.through)}: kart × şubenin POS oranı, yemek kartı hariç; Gelir-gider'de ayın tamamı ${money(posCommission.month.amount)})`
     : posCommission
@@ -215,6 +221,16 @@ export function salesBreakdowns(
           sub: `Net ciro ${tl(unmatchedNet)} × ort. maliyet oranı ${pct(sales.avgCostRatio)}`,
           amount: -unmatchedCost,
         },
+        ...(legacy.length
+          ? [
+              {
+                key: "legacy",
+                label: "Eski ürünler (tahmini)",
+                sub: `${num(legacy.length)} POS kalemi · net ciro ${tl(legacyNet)} × ort. maliyet oranı ${pct(sales.avgCostRatio)}`,
+                amount: -legacyCost,
+              },
+            ]
+          : []),
       ],
     },
     { key: "komisyon", label: "Komisyon", rows: [{ key: "commission", label: "POS komisyonu", sub: commissionSub, amount: -sales.commission }] },
@@ -260,6 +276,9 @@ export function salesBreakdowns(
         { key: "matched", label: "Eşleşen", sub: `Ciro ${tl(revenueOf(matched))}`, amount: matched.length, href: salesListHref(month, "matched") },
         { key: "service", label: "HİZMET", sub: `Ciro ${tl(revenueOf(services))}`, amount: services.length, href: salesListHref(month, "service") },
         { key: "unmatched", label: "Eşleşmeyen", sub: `Ciro ${tl(revenueOf(unmatched))}`, amount: unmatched.length, href: salesListHref(month, "unmatched") },
+        ...(legacy.length
+          ? [{ key: "legacy", label: "Eski ürün (tahmini)", sub: `Ciro ${tl(revenueOf(legacy))}`, amount: legacy.length, href: salesListHref(month, "legacy") }]
+          : []),
       ],
     },
     {
@@ -289,6 +308,17 @@ export function salesBreakdowns(
           amount: 0,
           display: tl(unmatchedCost),
         },
+        ...(legacy.length
+          ? [
+              {
+                key: "legacy-estimate",
+                label: "Eski ürünlere eklenen maliyet",
+                sub: `Net ciro ${tl(legacyNet)} × ${pct(sales.avgCostRatio)}`,
+                amount: 0,
+                display: tl(legacyCost),
+              },
+            ]
+          : []),
       ],
     },
   ];

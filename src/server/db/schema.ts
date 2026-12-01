@@ -675,6 +675,13 @@ export const posMappings = pgTable("pos_mappings", {
   posName: text("pos_name").primaryKey(),
   productId: integer("product_id").references(() => products.id, { onDelete: "cascade" }),
   isService: boolean("is_service").notNull().default(false),
+  /**
+   * "Eski ürün: tahmini maliyetle bırak" (Satışlar › Ürünle eşleştir): ürünü ve hizmeti olmayan, menüden kalkmış POS adı.
+   * Bu ad için ürün da hizmet de yoktur (`product_id` boş, `is_service` yanlış): eski okuyucular onu eşleşmemiş sayar,
+   * yalnız Satışlar ve model (`SalesLine.legacy`) eşleşmeyen sayısından düşürür; maliyet tahmini kalır. "Eşleşmeyi kaldır"
+   * kaydı siler, böylece işaret de kalkar
+   */
+  legacy: boolean("legacy").notNull().default(false),
   updatedAt: updatedAt(),
 });
 

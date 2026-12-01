@@ -293,6 +293,12 @@ export interface SalesLine {
   gross?: number | null;
   /** AsilPOS satırında içeceğin seçeneğinden ayrılan ek parçası var (EXTRA SHOT, SYRUP, ALTERNATIF SÜT; Faz 2) */
   isAddon?: boolean;
+  /**
+   * "Eski ürün: tahmini maliyetle bırak" (pos_mappings.legacy): ürünsüz ve hizmet olmayan satırın adı menüden kalkmış bir
+   * ürün olarak işaretli. Satır eşleşmeyen sayısına girmez, maliyeti eşleşmeyen satır gibi ortalama oranla tahmini kalır.
+   * Veri kümesi yalnız işaretli satıra yazar (yoksa alan hiç yok)
+   */
+  legacy?: boolean;
 }
 
 export interface Invoice {

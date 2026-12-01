@@ -11,6 +11,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün** (1 Aralık; dal `ue2-eslestirme-acikla-ve-urun-ac`, ÜE2;
+  [docs/ASILPOS.md › Eşleştirme penceresi](docs/ASILPOS.md)): Eşleşmeyen ürün kartında, Satış satırları başlığında ve "Ürünle
+  eşleştir" penceresinde **i** düğmesi eşleştirince ne olduğunu anlatır (maliyet reçeteden, eşleşmeyen tahmini, seçim
+  hatırlanır, geri alınır, HİZMET maliyetsiz, ciro değişmez; klavye ve telefonla çalışır). Pencerede menüde olmayan satır için
+  **Yeni ürün aç** (her şubede; ad, boy, fiyat satırdan önerilir; reçetesiz açılır, maliyet tahmini kalır; hiçbir şubenin menüsüne
+  eklenmez), **Panelde ürün aç (siteden)** (yalnız siteye bağlı şubede ve satır site kaleminden geliyorsa; site kalemi kimliğiyle
+  sonraki satışlar ad değişse de ürüne gider) ve **Eski ürün: tahmini maliyetle bırak** (satır eşleşmeyen sayısından düşer, maliyet
+  tahmini kalır, "Eşleşmeyi kaldır" geri alır). Göç `0109_eski_urun_esleme` yalnız ekleme (`pos_mappings.legacy`). Kasa ve site
+  sözleşmesi değişmedi.
 - **ModPOS dönemi beslemesinde içe aktarılan ModPOS günü esas** (1 Aralık; dal `mp5-modpos-ice-aktarim-esas`, MP5):
   `GET /api/panel/pos/modpos-gunler`'de günün kaynağı içe aktarılan > kasa raporu > kapanmış föy (Patron arşivi ham
   siparişlerle 142/143 günde tutuyor); işaretin kural sürümü 2, kasalar bir kez yeniden çeker. Kasa raporu ve ay rakamı

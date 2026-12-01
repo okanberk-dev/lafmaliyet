@@ -88,6 +88,10 @@ bağlama çekirdeğiyle (`linkUnderLock`: liste uygulanır, sitede Tükendi kale
 sonra Öneriler'den bağlanır; Ürünler › Yeni ürün de aynı kuralla), yuva bu arada dolduysa, kalem sitede yoksa ya da
 siteye ulaşılamıyorsa hiçbir ürün açılmaz. İstek sürerken pencere kapanmaz. İşlem geçmişinde "Yeni ürün (siteden)". Ön dolum `src/lib/site-menu/new-product.ts`;
 testler `tests/site-urun-acma.test.ts` ve `tests/site-urun-acma-db.test.ts` (sahte siteyle).
+**Satışlar'dan da açılır** (ÜE2, 1 Aralık 2026): site kaleminden gelen ürünsüz AsilPOS satırının "Ürünle eşleştir" penceresindeki
+"Panelde ürün aç (siteden)" aynı pencereyi (`SiteNewProductDialog`, `onCreated`: reçete kartına geçmez, satır yerinde kalır) ve aynı
+çekirdeği (`openSiteProductForSalesLine` → `createLinkedProducts`) kullanır; ek olarak satırın POS adı açılan ürüne hatırlanır.
+Yalnız siteye bağlı şubede çıkar ([ASILPOS.md](ASILPOS.md) › Eşleştirme penceresi).
 
 ### Sitede de satılsın (Yeni ürün'den sitede kalem açma; B2, 29 Kasım 2026)
 

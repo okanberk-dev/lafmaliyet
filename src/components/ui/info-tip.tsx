@@ -14,7 +14,21 @@ import { cn } from "@/lib/utils";
  * pencerenin (Dialog, telefonda alttan açılan sayfa) içindeyse balon o pencereye çizilir: üst katmandaki pencerenin
  * arkasında kalmaz. `tone="warn"`: simge turuncu uyarı üçgeni, ekran okuyucuya "Dikkat" (ör. Gelir-gider hücresinin uyarısı).
  */
-export function InfoTip({ text, className, tone, label }: { text: ReactNode; className?: string; tone?: "warn"; /** Ekran okuyucunun duyduğu ad (varsayılan "Açıklama", uyarıda "Dikkat") */ label?: string }) {
+export function InfoTip({
+  text,
+  className,
+  tone,
+  label,
+  wide,
+}: {
+  text: ReactNode;
+  className?: string;
+  tone?: "warn";
+  /** Ekran okuyucunun duyduğu ad (varsayılan "Açıklama", uyarıda "Dikkat") */
+  label?: string;
+  /** Uzun açıklama: balon 20rem (varsayılan 16rem); dar ekranda yine kenarlardan taşmaz */
+  wide?: boolean;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const pointer = useRef<string>("");
   const id = useId();
@@ -24,9 +38,10 @@ export function InfoTip({ text, className, tone, label }: { text: ReactNode; cla
   const show = () => {
     const r = ref.current?.getBoundingClientRect();
     if (!r) return;
-    const below = r.top < 120;
+    // Uzun (wide) açıklama yaklaşık 380px yüksek olabilir: üstte o kadar yer yoksa alta açılır
+    const below = r.top < (wide ? 380 : 120);
     // Balon en fazla 16rem; dar ekranda kenarlardan 12px içeride kalsın
-    const half = Math.min(128, window.innerWidth * 0.4) + 12;
+    const half = Math.min(wide ? 160 : 128, window.innerWidth * 0.4) + 12;
     const host = ref.current?.closest<HTMLElement>("dialog[open]") ?? document.body;
     setPos({ x: Math.min(Math.max(r.left + r.width / 2, half), window.innerWidth - half), y: below ? r.bottom + 8 : r.top - 8, below, host });
   };
@@ -103,7 +118,8 @@ export function InfoTip({ text, className, tone, label }: { text: ReactNode; cla
                   transition={{ duration: 0.14 }}
                   style={{ left: pos.x, top: pos.y }}
                   className={cn(
-                    "pointer-events-none fixed z-[200] w-64 max-w-[80vw] -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal whitespace-normal text-on-solid normal-case shadow-[0_12px_40px_rgba(0,0,0,0.18)]",
+                    "pointer-events-none fixed z-[200] max-w-[80vw] -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal whitespace-normal text-on-solid normal-case shadow-[0_12px_40px_rgba(0,0,0,0.18)]",
+                    wide ? "w-80" : "w-64",
                     pos.below ? "" : "-translate-y-full",
                   )}
                 >

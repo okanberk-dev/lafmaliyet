@@ -9,6 +9,18 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ÜE2 (1 Aralık 2026): Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün (dal ue2-eslestirme-acikla-ve-urun-ac)
+
+Eşleştirme penceresine i açıklaması (`match-info.ts`; sitesiz şubede "site" sözü yok), "Yeni ürün aç" (`createProductForSalesLine`; her
+şubede, reçetesiz, şubesiz), "Panelde ürün aç (siteden)" (`openSiteProductForSalesLine`; yalnız `siteBagli` şubede ve satır site
+kaleminden geliyorsa; var olan `createLinkedProducts` çekirdeği) ve "Eski ürün: tahmini maliyetle bırak" (`setLegacyMatch`;
+`pos_mappings.legacy`, göç 0109, yalnız ekleme; motorda `SalesLine.legacy`, eşleşmeyen sayısından düşer). AsilPOS satırının site
+kalemi kimliğiyle ad değişse de eşleşmesi zaten vardı (`resolvePosLine`); yeni olan, siteden ürün açılınca eski ürünsüz günlerin
+kimlikle bağlanması ve testi. Sıradaki (sahip, panelde): Tuzla'da Hindi Fümeli Sandviç, Kenya Granola Bar, Karabuğday Simit ve L'Af
+Chocolate L için "Panelde ürün aç (siteden)"; Marina'da Waffle ve L'af Casata için "Yeni ürün aç"; ModPOS'ta kalmış
+L'AF CHOCOLATE LARGE gerekirse "Eski ürün". Reçeteleri sahip girer. Ayarlar › AsilPOS'un "ürüne bağlanamayan adlar" sayısı eski ürün
+işaretinden etkilenmez (ayrı küçük iş).
+
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
 
 `modpos-gunler` ucunda kaynak sırası içe aktarılan > kasa raporu > föy (`MODPOS_UC_SIRASI`); Kasa raporu › Günden güne
