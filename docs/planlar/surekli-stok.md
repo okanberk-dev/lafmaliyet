@@ -17,6 +17,19 @@
 > okuyucusu K10 gereği değişmedi: kaynak sorguları defter için `src/server/data/stock-sources.ts`'te, Tahmini stok ST1-6b'de
 > oraya taşınır. `recipe_items`'a yazan yollar yeniden denetlendi (üç yol, hepsi aynı işlemde sürüm yazar; test 3).
 
+> **ST1-3 (1 Aralık 2026, dal `st1-3-fatura-girisi`):** fatura girişi yazıldı (`src/lib/stok-defteri/giris.ts`, okuyucu
+> `src/server/data/stok-defteri-giris.ts`). Kararlar: (1) giriş sorgusu ve süzgeci stok değerlemesiyle **tek yerde**:
+> `queryLotRows` ve `stockLotLineWhere` (`purchase-lots-query.ts`; `queryPurchaseLots` da oradan); fark yalnız kapsam (defter
+> yalnız `invoices.branch_id` = şube; işletme geneli ve şubesiz fatura Bekleyenler'de, iki şubede de görünür). Tahmini stok'un
+> kendi sorgusu K10 gereği dokunulmadı (ST1-6b'de ortak sorguya geçer). (2) Giriş kaynağa bakmaz: kalemi olan ve bağlı olan
+> fatura girer (elle girilen ya da Paraşüt); kalemsiz elle fatura Bekleyenler'de "Elle girilmiş fatura". (3) Bekleyen türleri
+> yedi: tasarımdaki beş tür (`eslesmedi`, `sube-yok`, `carpan`, `okunmadi`, `elle`) + `birim` (çarpan geçersiz ya da birim
+> ailesi değişti) + `gec` (§8.3 bilgi satırı). `carpan` reddedilmiş fiyatı da kapsar (kalem stoğa girmiyor, sessiz kalmasın).
+> (4) §8.3'te mühürlü dönem ST1-6'ya dek yok: "geç" = tarihi başlangıçtan önce, başlangıçtan sonra panele düşen
+> (`invoices.created_at`). (5) §8.4'ün mal girişi tarafı (`stock_entries`) ST1-4'te; ST1-3'te kural saf `supersedeManual`
+> olarak hazır ve testli, elle faturanın Paraşüt'e bağlanınca bir kez girmesi veritabanı testinde. (6) Göç yok.
+> (7) Birimi değişen malzemenin fatura girişi de bakiyeye katılmaz (§5.5) ve `birim` bekleyeni olur.
+
 ## 0. Sahibe kısa özet
 
 - Her şube **kendi başlangıç sayımıyla** açılır: Aralık başında girilen **Kasım 2026 ay sonu sayımı** (iki şube de

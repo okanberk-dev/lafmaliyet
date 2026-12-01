@@ -2,7 +2,7 @@ import { and, eq, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 import { alias, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
-import { buildLots, type PurchaseLot } from "@/lib/calc/fifo";
+import { buildLots, type LotSourceRow, type PurchaseLot } from "@/lib/calc/fifo";
 import type { HeldPurchase, PurchaseQty } from "@/lib/calc/types";
 import { SEPARATE_CATEGORIES } from "@/lib/constants";
 import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
@@ -46,14 +46,26 @@ export function suspectFactorLine(line: { productKey: AnyPgColumn; invoiceId: An
 }
 
 /**
- * Stok değerlemenin (FIFO) partileri: Paraşüt faturalarının hammaddeye bağlı kalemleri, fatura + hammadde başına
- * toplanmış (miktar × bağlantı çarpanı, KDV hariç net tutar). "Fiyatı güncelle" kapalı bağlantının faturası da
- * gerçek alıştır, girer. Girmeyen: kafe dışı fatura ve çarpanı şüpheli kalem (suspectFactorLine). Kalemler her
- * eşitlemede yeniden yazıldığı için partiler her okumada türetilir. Faturası olmayan alım (elle girilen ya da içe aktarılmış fatura,
- * nakit alım, bağlanmamış ürün) havuzda görünmez: havuz yettiği sürece sayılan miktar eski faturalara dağılır, yalnız
- * havuzun karşılamadığı kalan ay sonu fiyatıyla. docs/STOK-DEGERLEME.md §2
+ * Stok partisine girebilen fatura kalemi (ORTAK SÜZGEÇ): kafe dışı fatura (SEPARATE_CATEGORIES) ve çarpanı şüpheli kalem
+ * (suspectFactorLine) girmez. Stok değerlemenin partileri (queryPurchaseLots), sürekli stok defterinin fatura girişi
+ * (src/server/data/stok-defteri-giris.ts) ve Paraşüt'ün alınan miktarı aynı süzgeci kullanır: biri sayıp öteki saymazsa
+ * defterin eldeki miktarı ile Stok sayımı'nın değeri ayrışır (ST1-3; tests/stok-defteri-fatura-db.test.ts eşitliği sınar).
+ * Yalnız `bl` (kalem) ve `inv` (fatura) birleşmiş sorgularda.
  */
-export async function queryPurchaseLots(db: DB, scope: BranchScope = ALL_BRANCHES): Promise<PurchaseLot[]> {
+export function stockLotLineWhere(): SQL {
+  const bl = s.parasutBillLines;
+  const inv = s.invoices;
+  return and(notInArray(inv.category, SEPARATE_CATEGORIES), sql`not ${suspectFactorLine(bl)}`)!;
+}
+
+/**
+ * Stok partilerinin ham satırları (ORTAK SORGU): Paraşüt kalemlerinin hammaddeye bağlı olanları, fatura + hammadde başına
+ * toplanmış (miktar × bağlantı çarpanı, KDV hariç net tutar), `stockLotLineWhere` süzgeciyle ve çağıranın ek koşuluyla
+ * (şube kapsamı, tarih aralığı). Kalemler her eşitlemede yeniden yazıldığı için her okumada türetilir. Satırlar
+ * `buildLots`a (stok değerleme) ya da sürekli stok defterinin giriş hareketlerine (src/lib/stok-defteri/giris.ts) gider;
+ * ikisi de aynı satırları görür, kopya sorgu yok.
+ */
+export async function queryLotRows(db: Pick<DB, "select">, extra?: SQL): Promise<LotSourceRow[]> {
   const bl = s.parasutBillLines;
   const inv = s.invoices;
   const ln = s.parasutProductLinks;
@@ -68,12 +80,24 @@ export async function queryPurchaseLots(db: DB, scope: BranchScope = ALL_BRANCHE
     .from(bl)
     .innerJoin(inv, eq(inv.id, bl.invoiceId))
     .innerJoin(ln, eq(ln.productKey, bl.productKey))
-    // Stok değeri alanının şube kipi (şube ayrımı parça 5; `scope` bir şube): şubenin ve işletme genelinin faturaları
-    // (invoiceScopeWhere). Öbür şubenin ve şubesi seçilmemiş faturanın partisi bu şubenin havuzunda değil: havuzun
-    // karşılamadığı miktar ay sonu fiyatıyla (sayım ekranı kapsamı yazar)
-    .where(and(notInArray(inv.category, SEPARATE_CATEGORIES), sql`not ${suspectFactorLine(bl)}`, invoiceScopeWhere(scope)))
+    .where(extra ? and(stockLotLineWhere(), extra) : stockLotLineWhere())
     .groupBy(ln.ingredientId, inv.id, inv.date);
-  return buildLots(rows.map((r) => ({ ...r, factor: 1 })));
+  return rows.map((r) => ({ ...r, factor: 1 }));
+}
+
+/**
+ * Stok değerlemenin (FIFO) partileri: Paraşüt faturalarının hammaddeye bağlı kalemleri, fatura + hammadde başına
+ * toplanmış (miktar × bağlantı çarpanı, KDV hariç net tutar). "Fiyatı güncelle" kapalı bağlantının faturası da
+ * gerçek alıştır, girer. Girmeyen: kafe dışı fatura ve çarpanı şüpheli kalem (stockLotLineWhere). Kalemler her
+ * eşitlemede yeniden yazıldığı için partiler her okumada türetilir. Faturası olmayan alım (elle girilen ya da içe aktarılmış fatura,
+ * nakit alım, bağlanmamış ürün) havuzda görünmez: havuz yettiği sürece sayılan miktar eski faturalara dağılır, yalnız
+ * havuzun karşılamadığı kalan ay sonu fiyatıyla. docs/STOK-DEGERLEME.md §2
+ */
+export async function queryPurchaseLots(db: DB, scope: BranchScope = ALL_BRANCHES): Promise<PurchaseLot[]> {
+  // Stok değeri alanının şube kipi (şube ayrımı parça 5; `scope` bir şube): şubenin ve işletme genelinin faturaları
+  // (invoiceScopeWhere). Öbür şubenin ve şubesi seçilmemiş faturanın partisi bu şubenin havuzunda değil: havuzun
+  // karşılamadığı miktar ay sonu fiyatıyla (sayım ekranı kapsamı yazar)
+  return buildLots(await queryLotRows(db, invoiceScopeWhere(scope)));
 }
 
 /** Tutarlılık alanının şube kipinde alınan miktar (şube ayrımı parça 5) */

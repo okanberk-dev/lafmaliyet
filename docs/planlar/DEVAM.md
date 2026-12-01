@@ -17,6 +17,17 @@ Yalnız belge: [KALANLAR.md](../../KALANLAR.md) 1 Aralık 14:20 durumuna getiril
 Bu notta ve YAPILACAKLAR.md'de biten işlerin "Sıradaki" cümleleri düzeltildi. Sıradaki: ST1-1 (panel), GERİ1 (kasa), DS-1, DS-2,
 EX1 PR7/8/10. Kod, göç ve rakam değişmedi.
 
+## ST1-3 (1 Aralık 2026): sürekli stok, fatura girişi (dal st1-3-fatura-girisi)
+
+Saf `src/lib/stok-defteri/giris.ts`: `invoiceMoves` (fatura + malzeme başına birleşir, bedava satır birim maliyeti düşürür,
+eksi miktar `iade`, tutarı eksi satır girmez; stok değerlemesinin `buildLots`'uyla aynı kural), `mergeMoves`, `supersedeManual`
+(§8.4), `buildPendingEntries` (yedi bekleyen türü). Okuyucu `src/server/data/stok-defteri-giris.ts` (`loadLedgerInflows`):
+giriş satırları `queryLotRows` ile, stok değerlemesinin `queryPurchaseLots`'uyla aynı sorgu ve `stockLotLineWhere` süzgeci
+(ikisi `purchase-lots-query.ts`'te tek yerde); kapsam yalnız şubenin faturaları ve dönemin günleri. `loadLedgerView` çıkış ve girişi
+tek hareket kümesinde yürütür; eldeki stok = başlangıç + giren − düşen, hareket geçmişinde fatura kaynağı (tedarikçi, numara,
+Faturalar'a bağlantı), Bekleyen girişler kartı. Göç yok; Gelir-gider, `engine.ts`, `stock-estimate.ts`, Tahmini stok ve kapalı ay
+çıpası değişmedi. Sürüm 0.8.0. Sıradaki: ST1-4 (faturasız giriş: Mal girişi, Transfer, Düzeltme).
+
 ## ST1-2 (1 Aralık 2026): sürekli stok, satış düşüşü (dal st1-2-satis-dususu)
 
 Saf `src/lib/stok-defteri/cikis.ts`: `recipeOnDay` (§5.7: önceki son sürümün `after`'ı, yoksa sonraki ilk sürümün

@@ -46,7 +46,8 @@ partiye girer. Dışarıda kalanlar: kafe dışı fatura (Karaoke box, Alp Koç)
 o ürünün bütün faturaları dışarıda (eşitleme yalnız en yeni faturayı değerlendirir; yenisi gelince eskinin önerisi
 geçersiz kalır ama aynı yanlış çarpanı taşır), bugünkü çarpanla reddedilmiş fiyatın yalnız kendi faturası. Çarpan
 düzeltilince eski çarpanla açılmış öneriler bir şey dışlamaz, faturalar yeni çarpanla girer. Su ve buz eski yöntemle
-(faturası yoktur).
+(faturası yoktur). Süzgeç ve toplama sorgusu tek yerdedir (`stockLotLineWhere`, `queryLotRows`); sürekli stok defterinin
+fatura girişi ([STOK-DEFTERI.md](STOK-DEFTERI.md) §5) aynı sorgudan okur, kapsamı yalnız şubenin kendi faturalarıdır.
 
 Aynı yüklem (`suspectFactorLine`, ortak SQL parçası) Paraşüt eşitlemesinin yazdığı **alınan miktarı** da (Tutarlılık;
 `recomputePurchaseQuantities`) belirler (denetim 26 Eki, E-27): stok partileri ile "alınan" aynı kalemleri sayar.
