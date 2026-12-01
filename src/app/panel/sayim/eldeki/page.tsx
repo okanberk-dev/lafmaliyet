@@ -174,8 +174,11 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
               tone="neutral"
               size="sm"
               title="Faturalar henüz stoğa girmiyor"
-              text="Eldeki stok = başlangıç sayımı − satış (satış günündeki reçeteyle, fire dahil), zayi, ikram ve hazırlanıp iptal düşüşü. Gelen mal sonraki adımda girecek; o zamana dek miktarlar olduğundan düşük, eksi de görünebilir. Gelir-gider ve Stok sayımı bu ekrandan etkilenmez."
-            />
+              text="Eldeki stok başlangıçtan satış, fire, zayi, ikram ve iptal düşülerek bulunur; gelen mal sonraki adımda girer."
+            >
+              Satış, satış günündeki reçeteyle düşer. Gelen mal girene dek miktarlar olduğundan düşük, eksi de görünebilir. Gelir-gider ve Stok sayımı bu
+              ekrandan etkilenmez.
+            </Notice>
             <OutflowNotices view={view} />
             {!opening.complete ? (
               <Notice
