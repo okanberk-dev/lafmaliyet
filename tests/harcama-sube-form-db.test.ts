@@ -2,8 +2,8 @@
 // Postgres'te:
 //
 // - Aylık harcamalar: yeni kayıt formda seçilen şubeye ya da "İşletme geneli"ne; gönderim anındaki seçim (çerez; testte
-//   withBranchScope) yazımın şubesini seçmez. Şubeyi göndermeyen eski sekme ve asistan bugünkü gibi (seçili şube,
-//   "Tümü"de işletme geneli). Düzeltme şubeyi değiştirebilir; kasadan çıkan fişin ve cari borcun gideri değiştiremez.
+//   withBranchScope) yazımın şubesini seçmez. Şubeyi göndermeyen eski sekme ve asistan seçili şubeye; "Tümü"de iki şube
+//   açıkken reddedilir (2 Aralık 2026'dan önce işletme geneliydi). Düzeltme şubeyi değiştirebilir; kasadan çıkan fişin ve cari borcun gideri değiştiremez.
 // - Cari "Faturası yok · gider yaz": gider kaydı pencerede seçilen şubeye; düzeltmede seçilmezse şubesi kalır.
 //
 // HARCAMA_SUBE_TEST_DATABASE_URL verilmezse atlanır. Bir Postgres sunucusunun adresi (veritabanı oluşturabilen kullanıcı):
@@ -18,7 +18,7 @@ import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { ALL_BRANCHES, EXPENSE_SHARED } from "../src/lib/branches";
+import { ALL_BRANCHES, BRANCH_REQUIRED, EXPENSE_SHARED } from "../src/lib/branches";
 import { todayTR } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
 import { seedBranches } from "./helpers/subeler";
@@ -96,9 +96,10 @@ describe("giderin şubesi: formun seçtiği (veritabanında)", { skip: !SERVER_U
     // Şube seçiliyken açıkça işletme geneli
     const shared = ok(await withBranchScope("marina", () => expenses.saveExpenseEntry(entry({ branchId: EXPENSE_SHARED }))));
     assert.equal(await branchOf(shared.id), null);
-    // Şube göndermeyen eski sekme / asistan: seçili şube, "Tümü"de işletme geneli
+    // Şube göndermeyen eski sekme / asistan: seçili şube; "Tümü"de iki şube açıkken red (sessiz işletme geneli yok; şube
+    // ayrımı 1, tests/yeni-kayit-sube-db.test.ts)
     assert.equal(await branchOf(ok(await withBranchScope("marina", () => expenses.saveExpenseEntry(entry({})))).id), "marina");
-    assert.equal(await branchOf(ok(await withBranchScope(ALL_BRANCHES, () => expenses.saveExpenseEntry(entry({})))).id), null);
+    assert.deepEqual(await withBranchScope(ALL_BRANCHES, () => expenses.saveExpenseEntry(entry({}))), { ok: false, error: BRANCH_REQUIRED });
     // Bilinmeyen şube reddedilir, hiçbir şey yazılmaz
     const before = (await db.select().from(s.expenseEntries)).length;
     assert.deepEqual(await expenses.saveExpenseEntry(entry({ branchId: "yok" })), { ok: false, error: "Formun şubesi bulunamadı ya da kapalı; sayfayı yenileyin" });

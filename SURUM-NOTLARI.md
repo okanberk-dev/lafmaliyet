@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.8.4 (2 Aralık 2026)
+
+**Giderler, ödemeler ve şubeler**
+- Tümü seçiliyken eklenen gider, sabit gider, yatırım ve ödeme artık hangi şubenin olduğunu soruyor (işletme geneli yalnız siz seçerseniz yazılıyor); tek şubeli işletmede kayıtlar o şubeye yazılıyor. Paraşüt'ten gelen yeni faturada tedarikçinin şubesi önce geliyor. Ayarlar'a "Açılış öncesi kayıtlar" eklendi: ikinci şube açılmadan önce şubesiz kalmış kayıtları tek tek görüp ilk şubeye toplu atayabilir, dilerseniz Geri al diyebilirsiniz; Tümü'nün rakamı değişmiyor. Kasadan çıkan harcamaların şubesi kasanın şubesine eşitlendi. Sabit giderlerde bir kalemi durdurduktan sonra başka kalemi düzenlerken önceki kalemin bilgilerinin görünmesi düzeltildi.
+
 ## 0.8.1 (1 Aralık 2026)
 
 **İç düzenleme; Ayarlar'da sürüm 2 seçilmedikçe rakam değişmez**

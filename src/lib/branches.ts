@@ -343,14 +343,44 @@ export function formBranchError(raw: string, kind: FormBranchKind, known: readon
 }
 
 /**
+ * Yeni gider türü kaydın (gider, sabit gider, tek seferlik yatırım, ödeme hatırlatıcısı, cari gideri) varsayılan şubesi
+ * (şube ayrımı 1, 2 Aralık 2026; docs/SUBE.md › Yeni kaydın şubesi): şube seçiliyken o şube; "Tümü" seçiliyken tek etkin
+ * fiziksel şube varsa o şube (ad gömülmez); birden çok etkin fiziksel şube varsa `ask`: kayıt şubesiz düşmez, form
+ * şubeyi sorar ("İşletme geneli" yalnız açıkça seçilince) ve sunucu seçimsiz yazımı reddeder. Hiç etkin fiziksel şube
+ * yoksa işletme geneli (null).
+ */
+export type CostBranchDefault = { id: string | null } | { ask: true };
+
+export function costBranchDefault(scope: BranchScope, known: readonly BranchRow[]): CostBranchDefault {
+  if (scope !== ALL_BRANCHES) {
+    const chosen = known.find((b) => b.id === scope && b.active);
+    if (chosen) return { id: chosen.id };
+  }
+  const tills = tillBranches(known);
+  if (tills.length === 1) return { id: tills[0].id };
+  return tills.length > 1 ? { ask: true } : { id: null };
+}
+
+/**
+ * `costBranchDefault`'un form karşılığı (gider ve cari gider formlarının seçim değeri): şube kimliği; şubesiz
+ * (`EXPENSE_SHARED`) yalnız hiç etkin fiziksel şube yokken; sorulacaksa "" (seçim boş, kullanıcı seçer)
+ */
+export function costBranchFormDefault(scope: BranchScope, known: readonly BranchRow[]): string {
+  const d = costBranchDefault(scope, known);
+  if ("ask" in d) return "";
+  return d.id ?? EXPENSE_SHARED;
+}
+
+/**
  * Yazımın şubesinin kararı (saf; `formBranch` sunucuda bunu çağırır, tests/form-sube.test.ts kural tablosunu sınar):
  * - form şubeyi gönderdiyse (`raw`) o şube, `formBranchError`'dan geçerse. Gider formunda `EXPENSE_SHARED` işletme
  *   genelidir (`id: null`);
  * - göndermediyse (eski sekme) bugünkü kural, seçimden: kasa, sayım ve zayide seçili fiziksel şube (yoksa varsayılan
- *   şube); satışta seçili şube ("Tümü"de varsayılan şube), online kanal seçiliyken red; giderde seçili şube ("Tümü"de
- *   işletme geneli);
+ *   şube); satışta seçili şube ("Tümü"de varsayılan şube), online kanal seçiliyken red; giderde `costBranchDefault`
+ *   (seçili şube; "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa red: `BRANCH_REQUIRED`);
  * - `requireExplicit`: "Tümü" (ya da kasa ve sayımda online kanal) seçiliyken ve birden çok kasa açıkken şube gelmediyse
- *   red (`BRANCH_REQUIRED`), varsayılana düşülmez. Gider bundan etkilenmez ("Tümü"de işletme geneli bir seçimdir).
+ *   red (`BRANCH_REQUIRED`), varsayılana düşülmez. Gider bu bayrağa bakmaz, kendi kuralı vardır (yukarıda): "İşletme geneli"
+ *   yalnız açıkça seçilince (`EXPENSE_SHARED`) yazılır.
  */
 export function pickFormBranch(o: {
   raw: string | null | undefined;
@@ -365,7 +395,10 @@ export function pickFormBranch(o: {
     if (error) return { error };
     return { id: o.kind === "expense" && o.raw === EXPENSE_SHARED ? null : o.raw };
   }
-  if (o.kind === "expense") return { id: o.scope === ALL_BRANCHES ? null : o.scope };
+  if (o.kind === "expense") {
+    const d = costBranchDefault(o.scope, o.known);
+    return "ask" in d ? { error: BRANCH_REQUIRED } : { id: d.id };
+  }
   const chosen = o.known.find((b) => b.id === o.scope);
   const many = tillBranches(o.known).length > 1;
   if (o.kind === "sales") {

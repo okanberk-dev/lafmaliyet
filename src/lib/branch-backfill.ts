@@ -1,0 +1,127 @@
+/**
+ * Açılış öncesi kayıtları ilk şubeye toplu atama (şube ayrımı 1, 2 Aralık 2026; docs/SUBE.md › Açılış öncesi kayıtlar).
+ *
+ * Neden: panel eskiden "Tümü" seçiliyken (ve tek şube varken) yeni gideri, sabit gideri, yatırımı ve hatırlatıcıyı
+ * kendiliğinden "İşletme geneli" yazıyordu. İkinci şube açılınca o geçmiş kayıtların hepsi şubesiz kaldı: şube seçiliyken
+ * her şubenin listesinde bilgi olarak görünüyorlar, kimin olduğu belli değil. Sahibin kararı: ikinci şube açılmadan önce
+ * girilen şubesiz kayıtlar ilk açılan şubenin. Araç bu kayıtları kayıt kayıt listeler, kullanıcı ortak kalacakları
+ * işaretten çıkarır, geri kalanı tek işlemde hedef şubeye yazılır (işlem geçmişine eski → yeni şube; toplu kimlikle
+ * Geri al). Hiçbir şubeye özel ad yok: dışarıya satılan işletmede ikinci şube açılınca da aynı çalışır.
+ *
+ * Saf kurallar burada (tests/sube-toplu-atama.test.ts); okuma ve yazma src/server/branch-backfill.ts.
+ */
+
+import { monthLabel } from "./format";
+import type { BranchRow } from "./branches";
+
+/** Aracın dokunduğu kayıt türleri (fatura yok: faturanın şubesi kendi aracıyla, Faturalar › Şube ata) */
+export type BackfillKind = "sabit" | "yatirim" | "harcama" | "hatirlatici";
+
+export const BACKFILL_KINDS: readonly { kind: BackfillKind; label: string }[] = [
+  { kind: "sabit", label: "Sabit giderler" },
+  { kind: "yatirim", label: "Tek seferlik yatırımlar" },
+  { kind: "harcama", label: "Aylık harcamalar" },
+  { kind: "hatirlatici", label: "Ödeme hatırlatıcıları" },
+];
+
+export const backfillKindLabel = (kind: BackfillKind): string => BACKFILL_KINDS.find((k) => k.kind === kind)?.label ?? kind;
+
+/** Toplu atamanın saklandığı durum anahtarının öneki (integration_state; Geri al buradan okur) */
+export const BACKFILL_KEY_PREFIX = "sube.toplu-atama:";
+
+type BackfillBranch = Pick<BranchRow, "id" | "name" | "kind" | "active" | "openedOn" | "sortOrder">;
+
+export type BackfillReference =
+  | {
+      ok: true;
+      /** İlk açılan fiziksel şube (hedefin varsayılanı) */
+      first: BackfillBranch;
+      /** Sonradan açılan şube: açılış günü kesim günüdür */
+      later: BackfillBranch;
+      /** Kesim günü (YYYY-MM-DD): bu günden önceki şubesiz kayıtlar aday */
+      cutoff: string;
+      /** Hedef olabilecek şubeler: etkin fiziksel şubeler, ilk açılan önce */
+      targets: BackfillBranch[];
+    }
+  | { ok: false; reason: string };
+
+/**
+ * Aracın dayanağı: birden çok etkin fiziksel şube varken en erken açılan şube (açılış günü boş: başından beri) ve ondan
+ * sonra açılan şubenin açılış günü. Açılış günü yazılı değilse kesim günü bilinmez: araç tahmin etmez, nedenini söyler.
+ */
+export function backfillReference(branches: readonly BackfillBranch[]): BackfillReference {
+  const physical = branches
+    .filter((b) => b.kind === "fiziksel" && b.active)
+    .sort((a, b) => (a.openedOn ?? "").localeCompare(b.openedOn ?? "") || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "tr"));
+  if (physical.length < 2) return { ok: false, reason: "Tek şube var: kayıtların hepsi zaten o şubenin, atanacak bir şey yok." };
+  const first = physical[0];
+  const later = physical.slice(1).find((b) => b.openedOn && b.openedOn > (first.openedOn ?? ""));
+  if (!later?.openedOn) {
+    return { ok: false, reason: "Sonradan açılan şubenin açılış günü yazılı değil. Şube ayarları'ndan açılış gününü yazın; araç o günden önceki kayıtları listeler." };
+  }
+  return { ok: true, first, later, cutoff: later.openedOn, targets: physical };
+}
+
+/** "YYYY-MM-DD" kesim gününden önce mi */
+export const dayBefore = (day: string, cutoff: string): boolean => day < cutoff;
+
+/**
+ * Sabit giderin "başladığı ay" kesimden önce mi: ayın ilk günü kesim gününden önceyse. Başlangıç ayı boşsa kalem
+ * başından beri vardır (kesimden önce sayılır)
+ */
+export function fixedStartedBefore(startMonth: string | null, cutoff: string): boolean {
+  if (!startMonth) return true;
+  return dayBefore(`${startMonth}-01`, cutoff);
+}
+
+/**
+ * Yatırımın günü: tam tarih ya da ay ("2026-07" → ayın ilk günü). Tarihsiz ya da çözülemeyen yatırım null: tarihi yok,
+ * araç onu "tarihsiz" diye işaretleyip listeler (karar kullanıcının)
+ */
+export function investmentDay(date: string | null | undefined): string | null {
+  if (!date) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  if (/^\d{4}-\d{2}$/.test(date)) return `${date}-01`;
+  return null;
+}
+
+/** Hatırlatıcının "başladığı gün": ilk ödeme günü ile kaydın açıldığı günün erkeni */
+export const reminderStartDay = (anchorDate: string, createdDay: string): string => (anchorDate < createdDay ? anchorDate : createdDay);
+
+/** Listedeki bir kayıt: ekranda gösterilen satır */
+export interface BackfillItem {
+  kind: BackfillKind;
+  id: number;
+  title: string;
+  /** Tutar ve dönem ("12.000 ₺ · aylık") */
+  detail: string;
+  /** Neden aday ("Başlangıç Ekim 2026", "24.10.2026", "Tarihsiz") */
+  when: string;
+  /** Doluysa atlanır ve nedeni (kapalı dönem); işaret kutusu çıkmaz */
+  skip: string | null;
+}
+
+/** Seçilen kayıt (istemciden gelir; sunucu yeniden doğrular) */
+export interface BackfillPick {
+  kind: BackfillKind;
+  id: number;
+}
+
+/** Toplu atamanın saklı kaydı (Geri al bunu okur) */
+export interface BackfillBatch {
+  at: string;
+  by: string;
+  target: string;
+  targetName: string;
+  records: { kind: BackfillKind; id: number; title: string }[];
+  /** Geri alındıysa an; bir toplu atama bir kez geri alınır */
+  undoneAt?: string;
+}
+
+export const backfillBatchKey = (id: string): string => `${BACKFILL_KEY_PREFIX}${id}`;
+
+/** Toplu kimlik: işlem geçmişinde ve Geri al düğmesinde kısa hâli (ilk sekiz harf) */
+export const backfillShortId = (id: string): string => id.replace(/-/g, "").slice(0, 8);
+
+/** "Başlangıç Ekim 2026" / "Başından beri" */
+export const fixedWhenText = (startMonth: string | null): string => (startMonth ? `Başlangıç ${monthLabel(startMonth)}` : "Başından beri");

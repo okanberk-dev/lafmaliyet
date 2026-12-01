@@ -47,7 +47,7 @@ test("SURUM-NOTLARI.md: Türkçe, bugünkü sürümün başlığı en üstte, ya
   const basliklar = [...md.matchAll(/^## (\d+\.\d+\.\d+) \((\d{1,2} \p{L}+ \d{4})\)$/gmu)];
   assert.ok(basliklar.length >= 1);
   assert.equal(basliklar[0][1], pkg.version, "en üstteki başlık package.json sürümü");
-  assert.equal(basliklar[0][2], "1 Aralık 2026");
+  assert.equal(basliklar[0][2], "2 Aralık 2026");
   assert.doesNotMatch(md, /lafmaliyet|ladmin/i);
   assert.doesNotMatch(md, /#\d{2,}/, "PR numarası yazılmaz");
   assert.match(md, /Asil yönetim paneli/);

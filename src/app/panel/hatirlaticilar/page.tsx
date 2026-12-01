@@ -6,7 +6,7 @@ import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { PageSkeleton } from "@/components/ui/misc";
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, costBranchFormDefault, tillBranches } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
 import { fixedReminderDrifts, reminderDriftText } from "@/lib/cash-plan";
 import { branchesClosed, emailKey } from "@/lib/notify-recipients";
@@ -108,8 +108,9 @@ async function RemindersContent() {
       scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} />}
       branches={{
         options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: b.name })),
-        // Yeni ödeme seçili fiziksel şubenin; "Tümü" ya da online kanalda işletme geneli
-        defaultId: allBranches.some((b) => b.id === scope.scope && b.kind === "fiziksel") ? scope.scope : "",
+        // Yeni ödeme seçili fiziksel şubenin; "Tümü" ya da online kanalda tek etkin fiziksel şube varsa o, birden çoksa
+        // şube sorulur ("" ), işletme geneli yalnız açıkça seçilince (şube ayrımı 1)
+        defaultId: costBranchFormDefault(scope.scope, allBranches.filter((b) => b.kind === "fiziksel")),
       }}
       today={today}
       items={items}

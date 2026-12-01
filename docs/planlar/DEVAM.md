@@ -17,6 +17,18 @@ Yalnız belge: [KALANLAR.md](../../KALANLAR.md) 1 Aralık 14:20 durumuna getiril
 Bu notta ve YAPILACAKLAR.md'de biten işlerin "Sıradaki" cümleleri düzeltildi. Sıradaki: ST1-1 (panel), GERİ1 (kasa), DS-1, DS-2,
 EX1 PR7/8/10. Kod, göç ve rakam değişmedi.
 
+## SA-1 (2 Aralık 2026): şube ayrımı 1, yeni kaydın şubesi ve açılış öncesi kayıtların toplu ataması (dal sa1-yeni-kaydin-subesi)
+
+Denetim `lafmaliyet-ekler/sube-ayrimi-denetim-2-aralik.md` PR-1. Saf kural `costBranchDefault` / `costBranchFormDefault`
+(`src/lib/branches.ts`): şube seçiliyken o, "Tümü"de tek etkin fiziksel şube o, birden çoksa sorulur; işletme geneli yalnız açık
+seçimle (`isletme`). Sunucu: `checkedBranch(…, fresh)` (sabit gider, yatırım), `saveReminder`, `currentExpenseBranch` /
+`formBranch` (harcama, cari), asistan `expenseBranch` + onay kartı `branchId`. Formlar: Giderler (sabit gider, yatırım), Ödemeler
+(hatırlatıcı), Aylık harcamalar, Tedarikçiler (gider yaz). `newInvoiceBranch`: tedarikçi varsayılanı önce, tek şubeye bağlı hesap sonra.
+Araç: `src/lib/branch-backfill.ts` (saf), `src/server/branch-backfill.ts` (önizleme, uygula, geri al; toplu kimlik
+`integration_state` › `sube.toplu-atama:<kimlik>`), `src/server/actions/branch-backfill.ts` (yalnız yönetici), Ayarlar kartı
+`backfill-card.tsx` + `backfill-client.tsx`. Göç 0111 `kasa_gider_sube`. Düzeltme: `src/lib/editor-key.ts` (düzenle penceresi
+anahtarı). Sürüm 0.8.4. Sıradaki: PR-2 (0.9.0), PR-3 (0.9.1).
+
 ## MK4-b tasarımı (1 Aralık 2026): ModPOS'un görünen izleri ve verisinin panele alınması (dal mk4b-modpos-veri-tasarim)
 
 Yalnız belge: [modpos-veri-aktarimi.md](modpos-veri-aktarimi.md) ve [envanter eki](modpos-veri-aktarimi-envanter.md);

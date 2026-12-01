@@ -59,7 +59,7 @@ export const OP_INPUTS = {
       ilkTarih: zDay.describe("İlk ödeme / hatırlatma günü (YYYY-AA-GG)"),
       tekrar: z.enum(["none", "weekly", "monthly", "quarterly", "yearly"]).describe("none: tek sefer"),
       kacGunOnce: z.number().int().min(0).max(60).optional().describe("Kaç gün önce hatırlatsın (varsayılan 3)"),
-      sube: z.string().trim().min(2).max(40).optional().describe("Şube adı ya da 'işletme geneli'. Verilmezse seçili şube; 'Tümü'de işletme geneli"),
+      sube: z.string().trim().min(2).max(40).optional().describe("Şube adı ya da 'işletme geneli' (yalnız kullanıcı açıkça isterse). Verilmezse seçili şube; 'Tümü'de tek şube varsa o, birden çok şube varsa kullanıcıya sor"),
       not: zNote,
     })
     .strict(),
@@ -130,7 +130,7 @@ export const OP_INPUTS = {
       tarih: zDay.describe("Harcamanın günü (ileri tarih olmaz)"),
       odemeSekli: z.enum(["nakit", "kart", "havale", "diger"]).optional(),
       aciklama: z.string().trim().max(200).optional(),
-      sube: z.string().trim().min(2).max(40).optional().describe("Şube adı ya da 'işletme geneli'. Verilmezse seçili şube; 'Tümü'de işletme geneli"),
+      sube: z.string().trim().min(2).max(40).optional().describe("Şube adı ya da 'işletme geneli' (yalnız kullanıcı açıkça isterse). Verilmezse seçili şube; 'Tümü'de tek şube varsa o, birden çok şube varsa kullanıcıya sor"),
       fisFotografi: zReceiptPhoto,
       not: zNote,
     })

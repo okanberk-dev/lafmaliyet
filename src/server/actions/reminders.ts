@@ -4,7 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches } from "@/lib/branches";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { dateTR, monthLabel, tl } from "@/lib/format";
 import {
@@ -66,14 +66,11 @@ const reminderSchema = z.object({
   /** Ayın son günü seçiliyse tekrarlar her ayın son gününe kayar (SGK gibi); verilmezse eski davranış */
   endOfMonth: z.boolean().optional(),
   /**
-   * Ödemenin şubesi (docs/SUBE.md › Ödemeler): "" / null işletme geneli. Verilmezse düzenlemede değişmez, yenide seçili
-   * şube ("Tümü"nde işletme geneli)
+   * Ödemenin şubesi (docs/SUBE.md › Ödemeler): şube kimliği ya da "isletme" (EXPENSE_SHARED, işletme geneli; yalnız açıkça
+   * seçilince). Verilmezse düzenlemede değişmez, yenide seçili şube ("Tümü"de tek etkin fiziksel şube varsa o, birden
+   * çoksa red; Yeni kaydın şubesi). Boş dize formun "seçilmedi"si: yeni ödemede red, düzenlemede işletme geneli (eski sekme)
    */
-  branchId: z
-    .string()
-    .trim()
-    .nullish()
-    .transform((v) => (v === undefined ? undefined : v || null)),
+  branchId: z.string().trim().max(BRANCH_ID_MAX).nullish(),
 });
 
 /** Ödemenin şubesi kütükte bir fiziksel şube mi (düzenlemede şimdiki şubesi pasif olsa da kalabilir) */
@@ -87,7 +84,7 @@ async function reminderBranch(branchId: string | null, keep?: string | null): Pr
 export async function saveReminder(input: z.input<typeof reminderSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
-    const { id, endOfMonth, branchId, ...data } = reminderSchema.parse(input);
+    const { id, endOfMonth, branchId: rawBranch, ...data } = reminderSchema.parse(input);
     const db = getDb();
     const eom = Boolean(endOfMonth) && isLastDayOfMonth(data.dueDate) && (data.repeat === "monthly" || data.repeat === "quarterly");
     const fresh = eom ? endOfMonthAnchor(data.dueDate) : data.dueDate;
@@ -102,10 +99,12 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
         if (eom && !wasEom) anchorDate = fresh;
         if (!endOfMonth && wasEom) anchorDate = data.dueDate;
       }
-      const branch = branchId === undefined ? {} : { branchId: await reminderBranch(branchId, prev.branchId) };
+      const branch = rawBranch === undefined ? {} : { branchId: await reminderBranch(rawBranch === EXPENSE_SHARED ? null : rawBranch || null, prev.branchId) };
       await db.update(s.reminders).set({ ...data, ...branch, anchorDate }).where(eq(s.reminders.id, id));
     } else {
-      const branch = branchId === undefined ? await currentExpenseBranch() : await reminderBranch(branchId);
+      // Yeni ödeme: şube seçilmediyse (undefined, null) varsayılan ya da red; "" açık "seçilmedi"; "isletme" açık seçim
+      if (rawBranch === "") throw new UserError(BRANCH_REQUIRED);
+      const branch = rawBranch === EXPENSE_SHARED ? null : rawBranch ? await reminderBranch(rawBranch) : await currentExpenseBranch();
       await db.insert(s.reminders).values({ ...data, branchId: branch, anchorDate: fresh });
     }
     await logActivity(me, id ? "Hatırlatıcı düzenlendi" : "Hatırlatıcı eklendi", `${data.title} · ${dateTR(data.dueDate)}`);

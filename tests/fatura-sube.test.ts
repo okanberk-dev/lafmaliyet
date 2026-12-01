@@ -84,8 +84,11 @@ test("kapsam: Tümü'de hepsi; tek şubede o şubenin ve işletme genelinin fatu
   assert.doesNotMatch(read("src/server/data/dataset.ts"), /branchWhereWithShared\(s\.invoices\.branchId/);
 });
 
-test("eşitlemenin yeni faturası: ayrı hesap → hesabın şubesi; değilse tedarikçinin varsayılanı; yoksa seçilmemiş (tahmin yok)", () => {
-  assert.deepEqual(newInvoiceBranch({ accountBranch: "marina", supplierDefault: "tuzla" }), { branchId: "marina", companyWide: false }, "ayrı hesap önce");
+test("eşitlemenin yeni faturası: tedarikçinin varsayılanı kazanır; yoksa tek şubeye bağlı hesabın şubesi; yoksa seçilmemiş (tahmin yok)", () => {
+  // Şube ayrımı 1 (2 Aralık 2026): tedarikçinin varsayılanı hesabın şubesinden önce gelir
+  assert.deepEqual(newInvoiceBranch({ accountBranch: "marina", supplierDefault: "tuzla" }), { branchId: "tuzla", companyWide: false }, "tedarikçinin varsayılanı kazanır");
+  assert.deepEqual(newInvoiceBranch({ accountBranch: "marina", supplierDefault: INVOICE_SHARED }), { branchId: null, companyWide: true }, "açık işletme geneli de kazanır");
+  assert.deepEqual(newInvoiceBranch({ accountBranch: "tuzla", supplierDefault: null }), { branchId: "tuzla", companyWide: false }, "tek şubeye bağlı hesap: o şube");
   assert.deepEqual(newInvoiceBranch({ accountBranch: null, supplierDefault: "tuzla" }), { branchId: "tuzla", companyWide: false });
   assert.deepEqual(newInvoiceBranch({ accountBranch: null, supplierDefault: INVOICE_SHARED }), { branchId: null, companyWide: true });
   assert.deepEqual(newInvoiceBranch({ accountBranch: null, supplierDefault: null }), { branchId: null, companyWide: false });

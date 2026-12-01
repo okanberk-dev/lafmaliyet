@@ -22,7 +22,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { Switch } from "@/components/ui/switch";
 import { SHARED_COSTS_NOTE } from "@/lib/branch-view";
-import { EXPENSE_SHARED } from "@/lib/branches";
+import { BRANCH_REQUIRED, EXPENSE_SHARED } from "@/lib/branches";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { PANEL_FIXED_GROUPS, type Role } from "@/lib/constants";
 import { dateTR, monthLabel, num, tl } from "@/lib/format";
@@ -222,6 +222,7 @@ export function MonthlyExpenses({
     if (!d.categoryId) return void toast.error("Kategori seçin");
     if (amount === null || !amount) return void toast.error("Tutarı yazın (ör. 12.500)");
     if (!d.date) return void toast.error("Tarih seçin");
+    if (branches.ask && !d.branchId) return void toast.error(BRANCH_REQUIRED);
     if (!d.date.startsWith(month) && !d.id) toast.message(`Tarih ${monthLabel(d.date.slice(0, 7))} ayında; o ayın harcamalarına yazılır`);
     start(async () => {
       const r = await saveExpenseEntry({

@@ -22,6 +22,8 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { EmptyState, InfoTip } from "@/components/ui/misc";
 import { Segmented } from "@/components/ui/segmented";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
+import { BRANCH_REQUIRED, EXPENSE_SHARED } from "@/lib/branches";
+import { editorKey } from "@/lib/editor-key";
 import { SHARED_COSTS_NOTE } from "@/lib/branch-view";
 import { shiftMonth, type FixedHistoryEntry, type RangeStatus } from "@/lib/calc/engine";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
@@ -408,8 +410,12 @@ export type FixedRow = {
   branchName: string | null;
 };
 
-/** Kalemin şube seçimi: açık şubeler (bir taneyse seçim çizilmez) ve yeni kalemin varsayılanı (seçili şube; Tümü'nde işletme geneli) */
-export type FixedBranches = { options: { id: string; name: string }[]; fallback: string | null };
+/**
+ * Kalemin şube seçimi: açık şubeler (bir taneyse seçim çizilmez) ve yeni kalemin varsayılanı (şube ayrımı 1,
+ * `costBranchFormDefault`): seçili şube; "Tümü"nde tek etkin fiziksel şube varsa o, birden çoksa "" (sorulur: şube seçilene
+ * dek kaydedilmez); işletme geneli (`EXPENSE_SHARED`) yalnız açıkça seçilince
+ */
+export type FixedBranches = { options: { id: string; name: string }[]; fallback: string };
 type Bolum = "tumu" | FixedSection;
 
 /** "Temizle" ile sıfırlanan süzgeçler (sıralama korunur) */
@@ -567,7 +573,7 @@ export function FixedExpensesClient({
     }
     // Arada kapanmış aylar var: o ayları değiştirmemek için aynı kalem seçilen aydan itibaren yeni kayıt olarak açılır
     const done = await run(
-      saveFixedExpense({ id: null, name: r.name, section: r.section, period: r.period, amount: r.amount, note: r.note, vatRate: r.vatRate, effectiveFrom: fromMonth, branchId: r.branchId }),
+      saveFixedExpense({ id: null, name: r.name, section: r.section, period: r.period, amount: r.amount, note: r.note, vatRate: r.vatRate, effectiveFrom: fromMonth, branchId: r.branchId ?? EXPENSE_SHARED }),
       `${r.name} ${monthLabel(fromMonth)} itibarıyla devam ediyor`,
       true,
     );
@@ -936,6 +942,9 @@ export function FixedExpensesClient({
 
       {editing ? (
         <FixedDialog
+          // Pencerenin alanları açılışta kalemden kurulur (useState, bir kez): anahtar kalemin kimliği, böylece başka kalem
+          // açılınca durum yeniden kurulur ve eski kalemin adı, tutarı ve notu pencerede kalmaz (src/lib/editor-key.ts)
+          key={editorKey(editing)}
           row={editing === "new" ? null : editing}
           branches={branches}
           defaultSection={bolum === "tumu" ? "genel" : bolum}
@@ -966,6 +975,7 @@ export function FixedExpensesClient({
       ) : null}
       {stopping ? (
         <StopDialog
+          key={stopping.id}
           open
           onClose={() => setStopping(null)}
           name={stopping.name}
@@ -980,6 +990,7 @@ export function FixedExpensesClient({
       ) : null}
       {resuming && resuming.endMonth ? (
         <ResumeDialog
+          key={resuming.id}
           open
           onClose={() => setResuming(null)}
           name={resuming.name}
@@ -1154,8 +1165,8 @@ function FixedDialog({
     withholding: initialWithholding(row),
     // Yeni kira kalemi tam ay (sahibin kararı); öteki kalemler açık güne göre
     prorate: row ? row.prorate : null,
-    // Şube: "" = işletme geneli (yeni kalemde seçili şube, Tümü'nde işletme geneli)
-    branch: (row ? row.branchId : branches.fallback) ?? "",
+    // Şube: kalemin şubesi, şubesizse "isletme" (işletme geneli); yeni kalemde varsayılan (""= sorulur)
+    branch: row ? (row.branchId ?? EXPENSE_SHARED) : branches.fallback,
   });
   const prorate = f.prorate ?? f.section !== "kira";
   const official = f.official.trim() === "" ? null : parseNumberTR(f.official);
@@ -1202,6 +1213,8 @@ function FixedDialog({
     if (!f.name.trim()) return nameRef.current?.focus();
     if (amountError || amount === null) return amountRef.current?.focus();
     if (officialError) return;
+    // Şube sorulan formda şube seçilmeden kaydedilmez (sessizce işletme geneline yazılmaz)
+    if (branches.options.length > 1 && !f.branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById("fx-b")?.focus());
     setBusy(true);
     const res = await tryAction(() =>
       saveFixedExpense({
@@ -1218,7 +1231,7 @@ function FixedDialog({
         ...(f.withholding !== initialWithholding(row) ? { taxWithholding: f.withholding || null } : {}),
         prorate,
         // Seçim yoksa (tek şube) şube değişmez
-        ...(branches.options.length > 1 ? { branchId: f.branch || null } : {}),
+        ...(branches.options.length > 1 ? { branchId: f.branch } : {}),
         // Tutar değişmediyse gösterilen ayın değeri geri gider (hiçbir ay değişmez)
         effectiveFrom: !row || amountChanged ? eff : row.valueMonth,
       }),
@@ -1329,7 +1342,8 @@ function FixedDialog({
             tip="İşletme geneli kalem (muhasebe, yazılım) her şubenin görünümünde sayılır; şubeye bağlı kalem yalnız o şubede."
           >
             <Select id="fx-b" value={f.branch} onChange={(e) => setF({ ...f, branch: e.target.value })}>
-              <option value="">İşletme geneli</option>
+              {f.branch === "" ? <option value="">Şubeyi seçin</option> : null}
+              <option value={EXPENSE_SHARED}>İşletme geneli</option>
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -1742,7 +1756,7 @@ export function InvestmentsClient({
         />
       )}
       {editing ? (
-        <InvestmentDialog row={editing === "new" ? null : editing} branches={branches} onClose={() => setEditing(null)} onSaved={setFlash} onDelete={setDeleting} />
+        <InvestmentDialog key={editorKey(editing)} row={editing === "new" ? null : editing} branches={branches} onClose={() => setEditing(null)} onSaved={setFlash} onDelete={setDeleting} />
       ) : null}
       <ConfirmDialog
         open={deleting !== null}
@@ -1787,7 +1801,7 @@ function InvestmentDialog({
   const [amount, setAmount] = useState(row ? num(row.amount, 2) : "");
   const [date, setDate] = useState(row?.date ?? "");
   const [note, setNote] = useState(row?.note ?? "");
-  const [branch, setBranch] = useState((row ? row.branchId : branches.fallback) ?? "");
+  const [branch, setBranch] = useState(row ? (row.branchId ?? EXPENSE_SHARED) : branches.fallback);
   // Ay seçici yalnızca dönem boşsa ya da YYYY-AA ise; elle yazılmış eski değerler metin olarak kalır
   const [monthPicker] = useState(() => !row?.date || MONTH_RE.test(row.date));
   const parsed = amount.trim() === "" ? 0 : parseNumberTR(amount);
@@ -1804,9 +1818,10 @@ function InvestmentDialog({
     setTried(true);
     if (!name.trim()) return nameRef.current?.focus();
     if (amountError || parsed === null) return amountRef.current?.focus();
+    if (branches.options.length > 1 && !branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById("iv-b")?.focus());
     setBusy(true);
-    // Tek şube açıkken şube sorulmaz: düzenlemede yatırımın şubesi kalır, yenisi işletme geneli
-    const branchPart = branches.options.length > 1 ? { branchId: branch || null } : {};
+    // Tek şube açıkken şube sorulmaz: düzenlemede yatırımın şubesi kalır, yenisi seçili (tek etkin fiziksel) şube
+    const branchPart = branches.options.length > 1 ? { branchId: branch } : {};
     const res = await tryAction(() => saveInvestment({ id: row?.id ?? null, name, amount: parsed, date, note, ...branchPart }), { maybeSaved: !row });
     setBusy(false);
     if (!res) return;
@@ -1858,7 +1873,8 @@ function InvestmentDialog({
         {branches.options.length > 1 ? (
           <Field label="Şube" htmlFor="iv-b" tip="İşletme geneli yatırım her şubenin listesinde bilgi olarak görünür, şubenin toplamına girmez; şubeye bağlı yatırım yalnız o şubede.">
             <Select id="iv-b" value={branch} onChange={(e) => setBranch(e.target.value)}>
-              <option value="">İşletme geneli</option>
+              {branch === "" ? <option value="">Şubeyi seçin</option> : null}
+              <option value={EXPENSE_SHARED}>İşletme geneli</option>
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

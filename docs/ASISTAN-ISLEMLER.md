@@ -137,7 +137,7 @@ Doğrulanan dayanaklar:
   satırı, hatırlatıcının "geçmişte" uyarısı. "İleri tarih olamaz" sınırı takvim günüdür (`latestDay`).
 - Seçici "Tümü"deyken şubeye özgü yazımda (kasadan çıkan, zayi, vardiya) kart açılmaz; asistana "kullanıcıya hangi şube
   olduğunu sor, kendin seçme" döner (yazımlar sessizce Tuzla'ya düşerdi).
-- Gider ve hatırlatıcıda "işletme geneli" de seçilebilir; verilmezse seçili şube, "Tümü"de işletme geneli (ekrandaki gibi).
+- Gider ve hatırlatıcıda "işletme geneli" de seçilebilir (yalnız kullanıcı açıkça söylerse); verilmezse seçili şube, "Tümü"de tek etkin fiziksel şube varsa o, birden çok şube varken kart açılmaz ve asistan şubeyi sorar (ekrandaki gibi; şube ayrımı 1, 2 Aralık 2026). Kartın uygulaması önizlemede çözülen şubeyi taşır.
 
 ### 1.9 Veri talimat değildir
 - Model kimlik vermez, **ad** verir (ürün, hammadde, tedarikçi, Paraşüt kalemi, kategori, kişi; fatura için tedarikçi +
@@ -303,7 +303,7 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
 | `kasadan_cikan_ekle` (**var**) | cash-outs.ts:saveCashOut | id=null, **date = bugünün iş günü** (`businessDate`), **branchId açıkça**, photoId yalnız sohbete eklenen fişten (`fisFotografi`; § 1.13; yoksa null). Kind 'harcama' ise categoryId etkin kategoriden. O günün o kasası için kasa raporu zaten girilmişse rehbere düşer. | **Şube (kasa), gün, tür, tutar, yer, belge türü, kategori, "Aylık harcamalar'a da yazılır mı"** | Kasa › satır › Sil (kullanıcı yapar, 15 dk Geri al) | Akşam kasa raporunun "Gün içinde kasadan çıkan" toplamı. AsilPOS'a gitmez: şubenin günü AsilPOS'taysa (Marina) kart uyarır, kasadan çıkan AsilPOS'ta (Kasa › Harcama / Teslim) girilir; aynı tür ve tutarda AsilPOS hareketi bu satırı sahiplenir, girilmezse AsilPOS'un kasa sayımı eksik çıkar. |
-| `harcama_ekle` (**var**) | expenses.ts:saveExpenseEntry | Yalnız yeni (id=null). Fiş fotoğrafı ve KDV yalnız sohbete eklenen fişten (`fisFotografi`; § 1.13). Tarih ≤ bugün, tutar > 0 (iade yalnız açıkça istenirse), kategori etkin. `withBranchScope`: şube ya da ALL (işletme geneli). | **Şube ("işletme geneli" de olabilir), gün, kategori, tutar, ödeme şekli, açıklama** | Aylık harcamalar › kayıt › Sil (kullanıcı yapar, Geri al'ı var) | Gelir-gider |
+| `harcama_ekle` (**var**) | expenses.ts:saveExpenseEntry | Yalnız yeni (id=null). Fiş fotoğrafı ve KDV yalnız sohbete eklenen fişten (`fisFotografi`; § 1.13). Tarih ≤ bugün, tutar > 0 (iade yalnız açıkça istenirse), kategori etkin. `withBranchScope`: şube ya da ALL; önizlemede çözülen şube (`branchId`, işletme geneli `isletme`) kayda yazılır. | **Şube ("işletme geneli" de olabilir), gün, kategori, tutar, ödeme şekli, açıklama** | Aylık harcamalar › kayıt › Sil (kullanıcı yapar, Geri al'ı var) | Gelir-gider |
 | `kasa_epostasini_yeniden_gonder` (henüz yok) | cash-report.ts:resendCashReportEmail | (id) | Gün, şube, alıcı sayısı, "e-posta gidecek" | Geri alınamaz (aynı sürüm için çift gönderim anahtarla engelli) | E-posta |
 | `nakit_bakiye` (henüz yok) | cash-plan.ts:saveCashBalance | amount. null (kaldırma) kullanılmaz. | Eski → yeni | Eski değerle aynı eylem | Yok |
 | `nakit_tahmin_kalemi` (henüz yok) | cash-plan.ts:saveCashPlanExcluded | Güncel liste okunur, tek anahtar eklenir ya da çıkarılır | Hangi kalem tahmine girer veya çıkar | Önceki listeyle aynı eylem | Yok |

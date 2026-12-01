@@ -5,12 +5,13 @@ import { EXPENSE_SHARED } from "@/lib/branches";
 
 /**
  * Giderin şube seçimi (docs/SUBE.md › Yazarken hangi şube): Aylık harcamalar ve cari "Faturası yok · gider yaz". Seçenekler
- * şubeler ve "İşletme geneli" (EXPENSE_SHARED). Varsayılan seçili şube; "Tümü"de görünür biçimde işletme geneli. `ask`
- * false ise (tek şube açık) seçim çizilmez, varsayılan gider.
+ * şubeler ve "İşletme geneli" (EXPENSE_SHARED). Varsayılan seçili şube; "Tümü"de tek etkin fiziksel şube varsa o, birden
+ * çoksa "" (şube seçilmedi: "Şubeyi seçin", seçilene dek kaydedilmez; işletme geneli yalnız açıkça seçilince). `ask`
+ * false ise (tek şube açık) seçim çizilmez, varsayılan gider (`costBranchFormDefault`).
  */
 export interface ExpenseBranchChoice {
   options: { id: string; name: string }[];
-  /** Yeni giderin varsayılanı: seçili şube; "Tümü"de işletme geneli */
+  /** Yeni giderin varsayılanı: seçili şube; "Tümü"de tek etkin fiziksel şube ya da (birden çoksa) "" = sorulur */
   defaultId: string;
   ask: boolean;
 }
@@ -46,6 +47,7 @@ export function ExpenseBranchField({
       hint={locked ?? (value === EXPENSE_SHARED ? "İşletme geneli: her şubenin görünümünde bilgi olarak, Tümü'de bir kez sayılır." : undefined)}
     >
       <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} disabled={Boolean(locked)}>
+        {value === "" ? <option value="">Şubeyi seçin</option> : null}
         {choice.options.map((b) => (
           <option key={b.id} value={b.id}>
             {b.name}

@@ -1,6 +1,6 @@
 # Yapılacaklar (ladmin)
 
-Son güncelleme: 1 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
+Son güncelleme: 2 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
 - **[Ladmin]**: yalnız panelde değişiklik.
@@ -10,6 +10,19 @@ Etiketler:
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 1 Aralık 2026)
+
+- **SA-1: şube ayrımı 1, yeni kaydın şubesi ve açılış öncesi kayıtların toplu ataması** (2 Aralık; dal `sa1-yeni-kaydin-subesi`; panel 0.8.4;
+  [docs/SUBE.md › Yeni kaydın şubesi](docs/SUBE.md#yeni-kaydın-şubesi-2-aralık-2026), denetim `sube-ayrimi-denetim-2-aralik.md` PR-1):
+  "Tümü" seçiliyken ve birden çok etkin fiziksel şube varken yeni gider, sabit gider, yatırım, ödeme hatırlatıcısı, Aylık harcamalar ve cari
+  "gider yaz" şubeyi **sorar** (sessiz "İşletme geneli" yok; yalnız açıkça seçilince), tek etkin fiziksel şubede kayıt o şubeye yazılır;
+  sunucu da aynı kuralı uygular (`costBranchDefault`, `checkedBranch`, `currentExpenseBranch`), asistan "Tümü"de şubeyi sorar. Paraşüt'ten
+  gelen yeni faturada tedarikçinin varsayılan şubesi hesabın şubesinden önce gelir. Yeni **Ayarlar › Açılış öncesi kayıtlar** (yalnız
+  yönetici): sonradan açılan şubenin açılış gününden önceki şubesiz sabit gider, yatırım, harcama ve hatırlatıcıyı kayıt kayıt listeler,
+  işaret kutusuyla ilk açılan şubeye atar (tek işlem, işlem geçmişine eski → yeni, toplu kimlikle Geri al; kapalı dönem harcaması
+  atlanır; Tümü'nün rakamı değişmez). Göç 0111: şubesiz kasa harcamasını kasa satırının şubesine eşitler. Düzeltme: Sabit giderler'de
+  durdur / sil gibi pencerelerden sonra başka kalemin düzenle penceresi öncekinin değerlerini gösteriyordu; pencereler kalemin kimliğiyle
+  anahtarlandı. Testler `tests/yeni-kayit-sube*.test.ts`, `tests/sube-toplu-atama*.test.ts`. Sıradaki: şube ayrımı PR-2 (işletme geneli
+  kayıtlar şube görünümünde yalnız not), PR-3 (kayıt defterleri ve görünüm işareti).
 
 - **MK4-b tasarımı: ModPOS'un görünen izleri ve verisinin panele alınması** (1 Aralık; dal `mk4b-modpos-veri-tasarim`; yalnız belge,
   [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) ve
