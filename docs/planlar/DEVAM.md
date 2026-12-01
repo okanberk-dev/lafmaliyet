@@ -20,12 +20,26 @@ EX1 PR7/8/10. Kod, göç ve rakam değişmedi.
 ## ST1-2 (1 Aralık 2026): sürekli stok, satış düşüşü (dal st1-2-satis-dususu)
 
 Saf `src/lib/stok-defteri/cikis.ts`: `recipeOnDay` (§5.7: önceki son sürümün `after`'ı, yoksa sonraki ilk sürümün
-`before`'u, o `create` ise `after`'ı, hiç sürüm yoksa bugünkü reçete; sürümün günü iş günü, 05:00) ve `ledgerOutflows`
+`before`'u, o `create` ise `after`'ı, hiç sürüm yoksa bugünkü reçete; seçilen boşsa sonradan yazılan ilk dolu reçete; sürümün
+günü iş günü, 05:00) ve `ledgerOutflows`
 (satış × reçete + `fire` hareketi, ürüne özel fire ve Ambalaj istisnası satışın ayıyla; zayi / ikram / iptal
 `panelWasteCounts` ile; online ay kaydı kapsadığı günlere bölünür; HİZMET ve eski ürün düşmez; bekleyen satış). Okuyucu
 `loadLedgerOutflows` (kaynaklar `src/server/data/stock-sources.ts`; ürün okuma anında bağlanır), eldeki stok başlangıç −
 düşüş, hareket geçmişi `?malzeme=`. Birimi değişen malzemenin hareketleri bakiyeye katılmaz. Tahmini stok (K10) ve
 Gelir-gider değişmedi; göç yok. Sürüm 0.6.0. Sıradaki: ST1-3 (fatura girişi).
+
+## EX1-PR7 (1 Aralık 2026): para yuvarlaması tek yerde, money.ts (dal ex1-money-ts)
+
+`src/lib/money.ts` para yuvarlamasının tek yeri: `kurus`, `toKurus`/`fromKurus`, `sumKurus` (tamsayı kuruşta toplar),
+`ayniTutar` (|a − b| < 0,005), `dagit` (en büyük kalan). Kural §12 "Yuvarlama yeri" ([hesap-sozlesmesi.md](../hesap-sozlesmesi.md)):
+kuruş, yarım kuruş sıfırdan uzağa, tolerans `max(1e-6, |v| × 100 × 1e-14)` (1 milyon TL'ye dek bordronun `r2`'siyle bit düzeyinde
+aynı), −0 → 0. Taşınanlar: `calc/engine.ts` `kurus` (eski +1e-7; ayrışma yalnız ×100'ü yarım kuruşun 1e-6..1e-7 altında kalan
+değerde, 2 ondalıklı kart × en çok 4 ondalıklı POS oranında hiç oluşmaz, testli), `bordro/rules.ts` `r2` (yeniden dışa
+aktarım), `rules-2027.ts` `r2`, `cari/balance.ts` `EPS`. **Taşınmayanlar ve neden:** `staff-advances.ts` `round2`
+(`Number.EPSILON`; yalnız ≈2 TL altında tolerans gibi davranır, büyük tutarda düz Math.round'a döner: 2,135 → 2,13, `kurus` 2,14) ve `modpos/z.ts` `round2` (düz) PR 11'de, karakterizasyonla.
+`tests/para-yuvarlama-yasagi.test.ts` yeni yerel kopyayı (r2/round2/kurus tanımı, satır içi `Math.round(x * 100) / 100`,
+toleranslı biçim) kırmızı yapar; izin listesi 150 satır (PR 11a/11b/11c/11d, "PR 11", "dış sistem", "para değil" etiketli) ve
+yalnız küçülür. Sürüm 0.5.1. Kasa deposunda `docs/hesap-sozlesmesi.md` ve SHA sabiti eş PR ister. Sıradaki: EX1 PR 8.
 
 ## ST1-1 (1 Aralık 2026): sürekli stok, defter ve başlangıç (dal st1-1-stok-defteri)
 

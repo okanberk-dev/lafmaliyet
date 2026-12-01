@@ -17,6 +17,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Sayımdan sonra birimi başka aileye çevrilen (ör. gr'dan adet'e) malzeme "Yeniden sayılmalı" der ve düşüşü bakiyeye
   karışmaz. Faturalar henüz stoğa girmez (sonraki sürüm). Gelir-gider ve Stok sayımı değişmez.
 
+## 0.5.1 (1 Aralık 2026)
+
+**İç düzenleme, rakam değişmez**
+- Kuruşa yuvarlama artık tek yerde (para yuvarlamasının ortak kuralı: yarım kuruş sıfırdan uzağa). Gelir-gider, POS komisyonu ve
+  bordro bu ortak kuralı kullanır; ekrandaki, dışa aktarılan ve kapanmış aylardaki hiçbir rakam değişmez. Ayrıca yeni bir
+  yuvarlama kopyası eklenirse kontrol testi hata verir.
+
 ## 0.5.0 (1 Aralık 2026)
 
 **Stok**

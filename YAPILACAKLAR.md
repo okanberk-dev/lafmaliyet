@@ -12,13 +12,25 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 ## Bitenler (25 Kasım – 1 Aralık 2026)
 
 - **ST1-2: sürekli stok, satış düşüşü** (1 Aralık; dal `st1-2-satis-dususu`, panel 0.6.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)):
-  açık dönemli şubede gün sonu ürün satırları × satış günündeki reçete (§5.7'nin üç kuralı; `recipe_versions`), fire payı
+  açık dönemli şubede gün sonu ürün satırları × satış günündeki reçete (§5.7'nin üç kuralı; `recipe_versions`; o gün boşsa
+  sonradan yazılan ilk reçete), fire payı
   (ürüne özel fire, Ambalaj istisnası, ayın oranı), zayi / ikram / hazırlanıp iptal (tek kaynak kuralı) ve kasadan geçmeyen
   online (yalnız siteye bağlı şube) FIFO'dan düşer; HİZMET ve eski ürün düşmez, bağlanmamış ve reçetesiz satır "bekleyen
   satış". Eldeki stok başlangıç / düşen / eldeki ve malzemenin hareket geçmişi (`?malzeme=`). "Yeniden sayılmalı" malzemenin
   düşüşü bakiyeye karışmaz. Saf `src/lib/stok-defteri/cikis.ts`, kaynak sorguları `src/server/data/stock-sources.ts`;
   Marina çapraz denetimi ve `recipe_items` yazma yolları testli (`tests/stok-defteri-satis.test.ts`). Göç yok; Gelir-gider,
   Tahmini stok ve kapalı aylar değişmedi. Sıradaki ST1-3 (fatura girişi).
+- **EX1 PR 7: para yuvarlaması tek yerde, `money.ts`** (1 Aralık; dal `ex1-money-ts`; sürüm 0.5.1, iç düzenleme, rakam
+  değişmez; [docs/hesap-sozlesmesi.md](docs/hesap-sozlesmesi.md) §12): yeni `src/lib/money.ts` (`kurus`, `toKurus`,
+  `fromKurus`, `sumKurus`, `ayniTutar`, `dagit`; yarım kuruş sıfırdan uzağa, tolerans `max(1e-6, |v| × 100 × 1e-14)`, −0 → 0).
+  Toleranslı kopyalar taşındı: motorun `kurus`'u, bordro `r2` (`rules.ts` artık `money.ts`'in `kurus`'unu `r2` adıyla dışa
+  verir) ve `rules-2027.ts`'in `r2`'si; `cari/balance.ts` `EPS` değeri `money.ts`'ten (`KURUS_ESIGI`). Bordronun yasal ara
+  yuvarlama noktaları olduğu gibi. Yeni `tests/money.test.ts` (özellik testi: ±0,005 çevresi, 1e3–1e8 TL, pozitif ve negatif;
+  bordro `r2` ile bit düzeyinde aynı; motor `kurus` ile yalnız yarım kuruşun 1e-6..1e-7 altında ayrışır, gerçek tutarda yok) ve
+  `tests/para-yuvarlama-yasagi.test.ts` (yeni yerel kopya = kırmızı; 150 satırlık düz `Math.round` izin listesi etiketli, yalnız
+  küçülür, PR 11 listesi). Kapalı ay çıpası ve golden değişmeden yeşil. `staff-advances.ts` (`Number.EPSILON`) ve `modpos/z.ts`
+  (düz) bilerek taşınmadı: yarım kuruş sınırında davranışı değişirdi, PR 11'de. **Hesap sözleşmesi** §12 "Yuvarlama yeri"
+  eklendi ve SHA sabiti güncellendi: kasa deposundaki kopya ve testi eş PR ister (birleşmeden önce).
 - **DS-1: sitesiz şube, panel payı (Ş-E9)** (1 Aralık; dal `ds1-sitesiz-panel`, panel 0.4.0;
   [docs/planlar/disariya-satis.md](docs/planlar/disariya-satis.md) §5 › Durum): sitesiz şube seçiliyken Ürünler, ürün kartı,
   Yeni ürün, Site menüsü ve Siparişler'de site öğeleri ve site cümleleri yok (tarama testi `tests/sitesiz-sube.test.ts`); yeni

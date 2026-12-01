@@ -171,11 +171,8 @@ export function allRules(r: PayrollYearRules): Rule[] {
   return out;
 }
 
-/** Kuruşa yuvarlama, yarım yukarı; kayan nokta 4.211,325'i 4.211,32'ye düşürmesin */
-export function r2(x: number): number {
-  const r = Math.round(x * 100 + 1e-6 * Math.sign(x)) / 100;
-  return r === 0 ? 0 : r;
-}
+/** Bordronun kuruş yuvarlaması: tek yuvarlama yeri `money.ts`'in `kurus`'udur (4.211,325 → 4.211,33); `r2` bordro kodunun adıdır */
+export { kurus as r2 } from "../money";
 
 /** Aylar (YYYY-MM) arasındaki yılların uyarıları, sırayla ve tekrarsız (Maaşlar, Ayarlar, Nakit planı ufku) */
 export function pendingRulesNotices(months: readonly string[]): string[] {
