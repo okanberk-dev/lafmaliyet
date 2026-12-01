@@ -4,6 +4,20 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.7.0 (1 Aralık 2026)
+
+**Stok**
+- Faturalar artık stoğa kendiliğinden girer: sürekli stoğu açık şubede, şubenin faturalarında hammaddeye bağlı kalemler
+  başlangıç gününden itibaren, faturanın kendi gününde ve kendi birim maliyetiyle yeni parti olarak girer. İade faturası
+  stoktan düşer. Faturanın şubesi sonradan değişirse stok eski şubeden çıkar, yenisine girer. Eldeki stok ekranı artık
+  başlangıç, giren, düşen ve eldeki miktarı yan yana yazar; malzemenin hareket geçmişinde girişin hangi faturadan
+  geldiği görünür.
+- Stoğa giremeyen her şey "Bekleyen girişler"de nedeniyle listelenir: hammaddeye bağlı olmayan kalem, şubesi seçilmemiş
+  fatura, onay bekleyen çarpan, henüz okunmamış e-fatura kalemleri, kalemi olmayan elle girilmiş fatura ve birimi çevrilemeyen
+  kalem. Çözülünce (bağlayınca, şubeyi seçince, onaylayınca) kalem kendi gününe girer; yeniden bir şey yazmanız gerekmez.
+  Başlangıçtan önceki tarihli fatura sonradan gelirse stoğa girmez (mal sayımda zaten sayılmıştı), bilgi olarak yazar.
+- Gelir-gider, Stok sayımı tutarları ve kapalı aylar değişmez.
+
 ## 0.6.0 (1 Aralık 2026)
 
 **Stok**

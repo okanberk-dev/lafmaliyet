@@ -1,8 +1,9 @@
 /**
  * Sürekli stok defterinin saf çekirdeği (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md): türler, FIFO
- * yürüyüşü, birimler, başlangıç sayımı, çıkışlar (satış düşüşü) ve eldeki stok. Veritabanı yok: okuyucu
+ * yürüyüşü, birimler, başlangıç sayımı, çıkışlar (satış düşüşü), girişler (fatura) ve eldeki stok. Veritabanı yok: okuyucu
  * src/server/data/stok-defteri.ts, eylemler src/server/actions/stok-defteri.ts, testler tests/stok-defteri.test.ts,
- * tests/stok-defteri-satis.test.ts ve tests/stok-defteri-db.test.ts.
+ * tests/stok-defteri-satis.test.ts, tests/stok-defteri-fatura.test.ts, tests/stok-defteri-db.test.ts ve
+ * tests/stok-defteri-fatura-db.test.ts.
  */
 export * from "./turler";
 export * from "./fifo";
@@ -10,3 +11,4 @@ export * from "./birim";
 export * from "./baslangic";
 export * from "./eldeki";
 export * from "./cikis";
+export * from "./giris";
