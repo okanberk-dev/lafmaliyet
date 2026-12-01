@@ -30,6 +30,7 @@ import { loadAutoBackupInfo, type AutoBackupInfo } from "@/server/backup/auto";
 import { loadBackupInfo } from "@/server/backup/state";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
+import { CALC_VERSION_KEY, versionsOf } from "@/lib/month-settings";
 import { loadEffectiveMonths, monthChangeRows, monthValuesOf } from "@/server/month-settings-view";
 import { readSyncState, syncKaraoke } from "@/server/karaoke/sync";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
@@ -38,6 +39,7 @@ import { readOrdersState, syncSiteOrders } from "@/server/site-orders/sync";
 import { readSalesState, syncSiteSales } from "@/server/site-sales/sync";
 
 import { AppearanceCard } from "./appearance-card";
+import { CalcVersionCard } from "./calc-version-card";
 import { BackupDownload, StoredBackupList } from "./backup-client";
 import { BranchSettingsLinkCard } from "./branch-settings-card";
 import { DatabaseCard } from "./database-card";
@@ -520,6 +522,12 @@ async function SettingsContent() {
           // Yalnız fiziksel şube seçiliyken ve başka fiziksel şube varken: online kanalın POS oranı yok
           model.ds.branchView?.kind === "fiziksel" && branches.filter((b) => b.active && b.kind === "fiziksel").length > 1 ? model.ds.branchView.name : null
         }
+      />
+      {/* Hesap kuralı sürümü (EX1 PR 8): yalnız yönetici (sayfa requireAdmin), "şu aydan itibaren"; henüz hiçbir kural bakmıyor */}
+      <CalcVersionCard
+        months={effectiveMonths}
+        versions={versionsOf(model.ds.settingVersions, CALC_VERSION_KEY).map((v) => ({ key: v.key, branchId: "", fromMonth: v.fromMonth, value: v.value }))}
+        base={(model.ds.settingsBase ?? model.settings).hesapSurumu}
       />
       <StockValuationCard
         start={company.fifoStart}

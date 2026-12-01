@@ -30,6 +30,20 @@ aktarım), `rules-2027.ts` `r2`, `cari/balance.ts` `EPS`. **Taşınmayanlar ve n
 toleranslı biçim) kırmızı yapar; izin listesi 150 satır (PR 11a/11b/11c/11d, "PR 11", "dış sistem", "para değil" etiketli) ve
 yalnız küçülür. Sürüm 0.5.1. Kasa deposunda `docs/hesap-sozlesmesi.md` ve SHA sabiti eş PR ister. Sıradaki: EX1 PR 8.
 
+## EX1-PR8 (1 Aralık 2026): hesap kuralı sürümü altyapısı (dal ex1-hesap-kurali-surumu)
+
+`hesapSurumu` ay bazlı ayar anahtarı (`MONTH_SETTING_KEYS`; tamsayı 1..3, taban `BASE_MONTH`'ta 1, `DEFAULT_SETTINGS` 1;
+`VERSION_KEY_INFO` etiketi "Hesap kuralı sürümü"; metin "sürüm N"). Kurallar `versionChangeProblem` (saf) ve `applySettingChange`:
+yalnız "şu aydan itibaren", önceki aydan küçük ve sonraki kayıtlı sürümden büyük değer reddedilir, kapalı aya düşen giriş
+mevcut `closedMonthIn` ile reddedilir; "Geri al" düşen listeyle sürüm yazamaz (`nonDecreasing`). Ekran: Ayarlar › Hesap kuralı
+sürümü (`calc-version-card.tsx`, `EffectivePicker modes={["from"]}`; eylem `saveCalcRuleVersion` `requireAdmin`); genel ayar
+formunun şemasında ve `fields.ts`'te yok. `settingsFromRows` `settings` tablosundaki bir `hesapSurumu` satırını okumaz (taban
+hep 1). Motor `stOf(ay).hesapSurumu`'nu `hesapSurumuAt(ay)` ile dışarı verir; hiçbir kural dallanmaz (test kaynaktaki
+kullanımları sayar ve dosya listesini sabitler: PR 9 listeyi bilerek genişletir). Göç yok (`setting_versions.key` serbest
+metin). **Kapalı ay çıpası ve golden değişmedi.** `docs/hesap-sozlesmesi.md`'ye dokunulmadı (kasa ile SHA eşitliği). Sürüm 0.6.0.
+Etkinleştirme (PR 9) hesabı oturmuş ama Dönem kapanışına alınmamış ayları sunucuda korumaz (docs/AYARLAR.md §5, §7): veri adımında
+önce kapanış kontrol edilir. Sıradaki: EX1 PR 9.
+
 ## ST1-1 (1 Aralık 2026): sürekli stok, defter ve başlangıç (dal st1-1-stok-defteri)
 
 Saf çekirdek `src/lib/stok-defteri/` (türler, FIFO yürüyüşü: en eski önce, aynı gün giriş önce, eksik parti ve sonraki

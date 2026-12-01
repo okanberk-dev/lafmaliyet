@@ -1,6 +1,6 @@
 # Ay bazlı ayarlar ve bordro kuralları
 
-Son güncelleme: 1 Aralık 2026 (YAPILACAKLAR P5, KALANLAR L10; kapalı ay kavramı §5). Ekran: Ayarlar (/panel/ayarlar), Maaşlar › SGK oranları
+Son güncelleme: 1 Aralık 2026 (YAPILACAKLAR P5, KALANLAR L10; kapalı ay kavramı §5; hesap kuralı sürümü §7). Ekran: Ayarlar (/panel/ayarlar), Maaşlar › SGK oranları
 (/panel/personel) ve Şubeler › POS oranı.
 
 ## 1. Ne değişti
@@ -13,6 +13,7 @@ etkileyen ayarlar **"şu aydan itibaren"** saklanır ve her ay kendi ayarıyla h
 - Ayarlar › Personel yemek kartı: günlük tutar ve ayda gün.
 - Maaşlar › SGK oranları: işçi SGK, işçi işsizlik, işveren SGK, işveren işsizlik.
 - Şubeler: şubenin banka POS oranı (şube başına).
+- Ayarlar › Hesap kuralı sürümü (yalnız yönetici; §7): rakam değiştiren kuralların ay ay hangi sürümle çalışacağı.
 
 Ayarlar'ın üstünde ve Maaşlar › SGK oranları'nda "Şu aydan itibaren" ya da "Yalnız bu ay" ve ay seçilir; varsayılan bu
 aydan itibaren (geçmiş aylar değişmez). Alanlar seçilen ayın kayıtlı değerini gösterir ve yeni değer onunla karşılaştırılır
@@ -115,3 +116,30 @@ yönetici ekranındadır (Ayarlar'ı açabilen roller); kasa, site ve AsilPOS Uz
 `SURUM-NOTLARI.md`'de, Türkçe. Kullanıcıya dönük her PR sürümü artırır (özellik ikinci hane, düzeltme üçüncü) ve oraya satır
 ekler; CI'daki "sürüm uyarısı" işi `src/` değişip sürüm artmadıysa ya da notlar değişmediyse uyarır, işi düşürmez
 (`scripts/ci/surum-uyarisi.mjs`, testi `tests/surum.test.ts`).
+
+## 7. Hesap kuralı sürümü (EX1 PR 8, 1 Aralık 2026)
+
+Rakam değiştiren her hesap kuralı (EX1 PR 9 ve 10) ay bazlı bir sürümle yürürlüğe girer: `hesapSurumu`, ay bazlı ayarlardan
+biri (aynı `setting_versions` düzeneği; kod `src/lib/month-settings.ts` `CALC_VERSION_KEY`). **Bu sürümde yalnız altyapı vardır:
+hiçbir kural sürüme bakmaz, sürüm kaç olursa olsun hiçbir rakam değişmez** (`tests/hesap-kurali-surumu.test.ts`; kapalı ay çıpası
+ve golden değişmeden geçer).
+
+- **Değer:** tamsayı, en az 1, en çok 3. **Taban 1** = bugünkü kurallar: sürüm satırı olmayan her ay (kapalı aylar dahil) 1'dir.
+  Yeni kurulum ve testler 1'de. `settings` tablosundaki bir `hesapSurumu` satırı okunmaz (taban hep 1; sürüm yalnız sürüm
+  satırlarından gelir). 2 ve 3 sonraki PR'larda anlam kazanır (2 = motorda tek kuruş politikası, 3 = personel maliyeti yasal
+  bordrodan).
+- **Ekran:** Ayarlar › Hesap kuralı sürümü. Ayarlar sayfasının tamamı yöneticiye açıktır; müdür, personel ve muhasebeci
+  göremez ve eylem (`saveCalcRuleVersion`) `requireAdmin` ile başlar. Kart ve eylem genel ayar formunun (`saveSettings`) dışındadır.
+  Açıklama metni "şimdilik hiçbir hesap kuralı bu sürüme bakmıyor" der; 2 ve 3'ü yalnız yeni bir kural duyurulduğunda girin.
+- **Yalnız "şu aydan itibaren":** "yalnız bu ay" kipi bu anahtar için kapalıdır (seçicide yok, sunucu da reddeder; `fromOnlyKey`).
+- **Geriye dönmez:** önceki aydaki değerden küçük değer reddedilir; sonraki kayıtlı sürümden büyük değer de reddedilir (araya
+  girince sonraki ay geriye dönerdi; önce o değişiklik kaldırılır). Saf denetim `versionChangeProblem`, sunucuda
+  `applySettingChange` içinde; "Geri al" elle hazırlanmış düşen bir listeyle sürüm yazamaz.
+- **Kapalı ay:** kapalı aya düşen giriş mevcut `closedMonthIn` ile reddedilir (§2, §5: yalnız Dönem kapanışı sunucuda kilitler).
+  Açık en eski aydan "şu aydan itibaren" girilir; hesabı oturmuş ama Dönem kapanışına alınmamış ayları sunucu korumaz, bu
+  yüzden etkinleştirme (PR 9, PR 10) bir veri adımıdır: sahibin onayıyla, önce kapanış kontrol edilerek girilir.
+- **Kaldırma:** girilen sürüm Ay bazlı değişiklikler'den kaldırılır; o aylar tabana (1) döner. İşlem geçmişinde "Hesap kuralı
+  sürümü sürüm 1 → sürüm 2 (Aralık 2026'dan itibaren)".
+- **Motor:** `createModel` `stOf(ay).hesapSurumu`'nu `hesapSurumuAt(ay)` olarak dışarı verir; hiçbir hesap buna dallanmaz
+  (test, kaynakta kullanım yerlerini sayar). İlk kullanan EX1 PR 9'dur.
+- Göç yoktur: `setting_versions.key` serbest metindir.

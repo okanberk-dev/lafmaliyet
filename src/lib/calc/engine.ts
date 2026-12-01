@@ -1264,6 +1264,11 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   const resolveMonth = monthSettingsResolver(ds.settingsBase ?? st, ds.settingVersions);
   const stNow = ds.currentMonth ?? currentMonthTR();
   const stOf = (month: string): Settings => (month === stNow || !ds.settingVersions?.length ? st : resolveMonth(month));
+  /**
+   * Ayın hesap kuralı sürümü (EX1 PR 8; `hesapSurumu` ay ayarı, docs/AYARLAR.md): rakam değiştiren kuralın ayda işleyip
+   * işlemeyeceğini söyler. Bu sürümde hiçbir kural buna BAKMAZ: yalnız okunur ve dışarı verilir
+   */
+  const calcVersionOf = (month: string): number => stOf(month).hesapSurumu;
   const ingById = new Map(ds.ingredients.map((i) => [i.id, i]));
   const catById = new Map(ds.categories.map((c) => [c.id, c]));
   const productById = new Map(ds.products.map((p) => [p.id, p]));
@@ -3447,6 +3452,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     settings: st,
     /** Ayın ayarları (ay bazlı anahtarlar o ayda geçerli sürümden; docs/AYARLAR.md) */
     settingsAt: stOf,
+    /** Ayın hesap kuralı sürümü (şimdilik hiçbir kural bakmaz; ilk kullanan EX1 PR 9) */
+    hesapSurumuAt: calcVersionOf,
     /** Şubenin ayda geçerli banka POS oranı (kütükte olmayan şube Ayarlar'daki komisyonla) */
     posRateAt: posRateOf,
     ds,

@@ -41,12 +41,18 @@ export function EffectivePicker({
   months,
   idPrefix,
   className,
+  modes = ["from", "only"],
 }: {
   value: Effective;
   onChange: (e: Effective) => void;
   months: EffectiveMonths;
   idPrefix: string;
   className?: string;
+  /**
+   * Seçilebilir kipler: varsayılan ikisi de. Tek kip verilirse (hesap kuralı sürümü yalnız "şu aydan itibaren" girilir)
+   * öbürü listede yoktur
+   */
+  modes?: readonly ChangeMode[];
 }) {
   const closed = new Set(months.closed);
   // "Şu aydan itibaren" kapalı ayı da değiştirirdi: son kapalı ay ve öncesi seçilemez (sonraki değişiklik araya girse de
@@ -61,7 +67,7 @@ export function EffectivePicker({
           Geçerlilik
         </label>
         <Select id={`${idPrefix}-mode`} value={value.mode} onChange={(e) => onChange({ ...value, mode: e.target.value as ChangeMode })} className="w-auto min-w-40">
-          {(Object.keys(CHANGE_MODE_LABELS) as ChangeMode[]).map((m) => (
+          {(Object.keys(CHANGE_MODE_LABELS) as ChangeMode[]).filter((m) => modes.includes(m)).map((m) => (
             <option key={m} value={m}>
               {CHANGE_MODE_LABELS[m]}
             </option>

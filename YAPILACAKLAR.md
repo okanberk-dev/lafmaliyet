@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 1 Aralık 2026)
 
+- **EX1 PR 8: hesap kuralı sürümü altyapısı** (1 Aralık; dal `ex1-hesap-kurali-surumu`; sürüm 0.6.0, iç düzenleme, rakam
+  değişmez; [docs/AYARLAR.md](docs/AYARLAR.md) §7): ay bazlı yeni ayar `hesapSurumu` (tamsayı 1..3, taban 1; `CALC_VERSION_KEY`).
+  Ayarlar › Hesap kuralı sürümü kartı (yalnız yönetici; `saveCalcRuleVersion`): yalnız "şu aydan itibaren", geriye dönmez
+  (önceki aydan küçük ve sonraki kayıtlı sürümden büyük değer reddedilir), kapalı aya düşen giriş `closedMonthIn` ile
+  reddedilir, kaldırınca taban (1) döner. Motor `hesapSurumuAt(ay)` ile okur, hiçbir kural bakmaz. Göç yok. Kapalı ay çıpası
+  ve golden değişmeden yeşil; yeni `tests/hesap-kurali-surumu.test.ts` ve `tests/ay-ayarlari-db.test.ts` ek testleri.
+  Sıradaki: EX1 PR 9 (sürüm 2, motorda tek kuruş politikası; etkinleştirme ayrı veri adımı, sahibin onayıyla).
 - **EX1 PR 7: para yuvarlaması tek yerde, `money.ts`** (1 Aralık; dal `ex1-money-ts`; sürüm 0.5.1, iç düzenleme, rakam
   değişmez; [docs/hesap-sozlesmesi.md](docs/hesap-sozlesmesi.md) §12): yeni `src/lib/money.ts` (`kurus`, `toKurus`,
   `fromKurus`, `sumKurus`, `ayniTutar`, `dagit`; yarım kuruş sıfırdan uzağa, tolerans `max(1e-6, |v| × 100 × 1e-14)`, −0 → 0).
