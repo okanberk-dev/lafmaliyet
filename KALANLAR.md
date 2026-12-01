@@ -1,4 +1,4 @@
-# Kalanlar ve devam (1 Aralık 2026, 21:00)
+# Kalanlar ve devam (1 Aralık 2026, 22:00)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım sayaçları §2'deki eşiğe varmadan) bu dosyayı güncel duruma getir: biten iş §4'ten çıkar ve PR numarasıyla
@@ -36,7 +36,7 @@ okanberk-dev/lafmaliyet (panel, "ladmin"), okanberk-dev/lafpos (kasa "AsilPOS" v
 okanberk-dev/laffogato (site ve mobil uygulamanın arka ucu) depolarında kaldığımız yerden devam et.
 
 Önce ~/Downloads altındaki lafmaliyet ve `lafpos` klasörlerinde main'e geç ve `git pull` yap; KALANLAR.md'nin
-başlangıç metnindeki tarih 1 Aralık 2026 21:00'den eskiyse dur ve bana yaz. Sonra oku ve işe başla:
+başlangıç metnindeki tarih 1 Aralık 2026 22:00'den eskiyse dur ve bana yaz. Sonra oku ve işe başla:
 1. ~/Downloads/lafmaliyet/KALANLAR.md (kurallar, durum, sıralı görev listesi; baştan sona)
 2. ~/Downloads/lafmaliyet-ekler/PLAN-1-ARALIK.md (güncel plan; KALANLAR §4 bunu izler, çelişkide KALANLAR geçerli)
 3. Tasarımlar (~/Downloads/lafmaliyet/docs/planlar/): disariya-satis.md (DS-1…DS-13), surekli-stok.md (ST1-1…ST1-9),
@@ -68,10 +68,9 @@ zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne yapmam gerek
 ve Uzaktan'da "sürüm 0.6.x", panelde Ayarlar'ın altında, sitenin yönetim panelinde Ayarlar'ın altında görünür; notlar kasada
 ve sitede `CHANGELOG.md`, panelde `SURUM-NOTLARI.md`.
 
-**Açık PR ve koşan iş (1 Ara 21:30):** panel **MK4-b tasarımı** (dal `mk4b-modpos-veri-tasarim`, yalnız belge; iş akışı
-koşuyordu: PR açıksa oku, incele, CI yeşilse birleştir; yarımsa "ARA KAYIT" commit'inden tamamla). Kasa **#251** (hesap
-sözleşmesi sürüm 2 kopyası) birleşmediyse CI yeşilken birleştir. Eski site **#297** (taslak, 22 Kas; dokunma): sahip
-"birleştir ya da kapat" der (§5). lafmobil'de açık PR yok; uygulamanın CI'ı ilk kez tamamen yeşil (#42).
+**Açık PR ve koşan iş (1 Ara 22:00):** üç depoda da açık PR yok (eski site **#297** hariç: taslak, 22 Kas; dokunma; sahip
+"birleştir ya da kapat" der, §5). Koşan iş akışı yok. lafmobil'de açık PR yok; uygulamanın CI'ı ilk kez tamamen yeşil (#42).
+Haftalık sayaç 1 Ara 22:00'de %98; 2 Ara 05:00'te yenilenir.
 
 **1 Ara 14:20 – 21:00 arasında main'e girenler** (saatli kayıt `DURUM.md`; hepsi canlıda yoklandı, kasalar yeni sürümü gün
 kapalıyken kurar):
@@ -79,7 +78,7 @@ kapalıyken kurar):
 | Depo | Bitenler |
 | --- | --- |
 | Kasa (`lafpos` deposu) | #247 **GERİ1** önceki sürüme bilinçli dönüş (0.5.0): kasada ve Uzaktan'da sürüm listesi (`guncelleme/surumler.json`, en çok 10), gün kapalı + göç uyumu + menü kipi denetimi, dönüş öncesi yedek, sürüm sabitleme (kasa `sabit.json` + Merkez nabzı), Uzaktan `surum.donus` komutu yalnız sahip · #249 hesap sözleşmesi §12 kasa kopyası · #248 **DS-2** sitesiz kurulum (0.6.0): yanıt `site:false` ise tohum menü/köşk/karaoke silinir (yalnız deneme modu ve satışsız), kip panel, site öğeleri ve Uzaktan menü metinleri gizli · #250 **MK4-a** ModPOS'un görünen izleri kalktı (0.6.1; rakamlar aynen) · #251 hesap sözleşmesi §12 sürüm 2 kopyası |
-| Panel | #265 **ST1-1** stok defteri (0.5.0) · #266 **DS-1** sitesiz şube (0.4.0) · #267 **EX1 PR 7** `money.ts` (0.5.1) · #268 **ST1-2** satış düşüşü (0.6.0) · #269 **EX1 PR 8** hesap kuralı sürümü (0.7.0) · #270 **ST1-3** fatura girişi ve Bekleyen girişler (0.8.0) · #271 **EX1 PR 9** sürüm 2 tek kuruş (0.8.1; hiçbir ayda seçilmedi) |
+| Panel | #265 **ST1-1** stok defteri (0.5.0) · #266 **DS-1** sitesiz şube (0.4.0) · #267 **EX1 PR 7** `money.ts` (0.5.1) · #268 **ST1-2** satış düşüşü (0.6.0) · #269 **EX1 PR 8** hesap kuralı sürümü (0.7.0) · #270 **ST1-3** fatura girişi ve Bekleyen girişler (0.8.0) · #271 **EX1 PR 9** sürüm 2 tek kuruş (0.8.1; hiçbir ayda seçilmedi) · #272 bu dosya · #273 **MK4-b tasarımı** (`docs/planlar/modpos-veri-aktarimi.md` ve envanteri) |
 | Uygulama (lafmobil) | #42 **LM-HBC** Supabase yalnız auth: Hermes 6.617.456 → 6.329.227 bayt (tavan 6.570.000 aynı) |
 
 **Daha önce, 30 Kas 21:00 – 1 Ara 14:08 arasında main'e girenler** (kısa; "önce / sonra" ayrıntısı `OZET-30-KASIM-1-ARALIK.md`,
@@ -263,8 +262,7 @@ istekleri önce (MK4, bordro), sonra stok hattı (Marina'nın faturasız girişi
 
 | Sıra | Kod | İş | Depo | Boy | Not |
 | --- | --- | --- | --- | --- | --- |
-| 0 | **Açık kalanlar** | MK4-b tasarım PR'ı ve kasa #251 (§1 "Açık PR"); sonra MK4-b'nin kod PR'ları tasarımdaki b1…b4 sırasıyla | panel, kasa | S | §1 |
-| 1 | **MK4-b** ModPOS'un panel payı | (Tasarım 1 Ara akşamı yazılıyordu; çelişkide tasarım geçerli.) Görünen "ModPOS" sözleri (Kasa ekranı eski günler, Satışlar, Analiz, Bugün, Gelir-gider, Ayarlar › ModPOS geçmişi, Komisyonlar) sade "AsilPOS öncesi" diline; ModPOS'a özel uyarı ve karşılaştırma rozetleri kalkar; **veri alma**: `modpos_cash_sheets`, `modpos_import_days`, `modpos_imports` panelin kendi tablolarına (kaynağı "eski kasa") tek seferlik, geri alınabilir aktarım; okumalar (`modpos-gunler` ucu dahil, yanıt aynı) yeni yerden. Önce tasarım (`docs/planlar/modpos-kaldirma.md`'ye Aşama 2b), canlı kopyada (`lm_yedek_prova`) prova; eski ayların bütün rakamları ve çıpa kuruşu kuruşuna aynı | panel | M–L | Tanım `is-tanimi-mk4-modpos-son.md`; sahip 1 Ara 19:20. Göçlü: 22:00–03:00 birleşmez |
+| 1 | **MK4-b** ModPOS'un panel payı | **Tasarım BİTTİ (#273): `docs/planlar/modpos-veri-aktarimi.md` (R1–R12 okumalar, hedef üç birebir kopya tablo `legacy_till_days/_sheets/_imports`, SQL göçü + md5 denetimi, V1–V8 doğrulama, PR planı b1 metinler → b2 göç ve çift yazma → b3 okumalar (kasaya giden `modpos-gunler` yanıtı bayt düzeyinde aynı) → b4 eski okumalar ve içe aktarma ekranı; çelişkide tasarım geçerli).** Özet: görünen "ModPOS" sözleri (Kasa ekranı eski günler, Satışlar, Analiz, Bugün, Gelir-gider, Ayarlar › ModPOS geçmişi, Komisyonlar) sade "AsilPOS öncesi" diline; ModPOS'a özel uyarı ve karşılaştırma rozetleri kalkar; **veri alma**: `modpos_cash_sheets`, `modpos_import_days`, `modpos_imports` panelin kendi tablolarına (kaynağı "eski kasa") tek seferlik, geri alınabilir aktarım; okumalar (`modpos-gunler` ucu dahil, yanıt aynı) yeni yerden. Önce tasarım (`docs/planlar/modpos-kaldirma.md`'ye Aşama 2b), canlı kopyada (`lm_yedek_prova`) prova; eski ayların bütün rakamları ve çıpa kuruşu kuruşuna aynı | panel | M–L | Tanım `is-tanimi-mk4-modpos-son.md`; sahip 1 Ara 19:20. Göçlü: 22:00–03:00 birleşmez |
 | 2 | **EX1 PR 11c → sürüm 2 → PR 10 → sürüm 3** | PR 11c: muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerine bağlanır (sürüm 2 bundan önce etkinleştirilmez). Sonra **sürüm 2 etkinleştirme** (veri adımı: Ayarlar › Hesap kuralı sürümü, Aralık'tan; sahibe önce söylenir: kartsız ayda Satışlar komisyonu Gelir-gider'e eşitlenir, kârda kuruşlar). Sonra **PR 10** personel maliyeti yasal bordrodan (`payslipFromNet`, sürüm ≥ 3; xhigh inceleme) ve **sürüm 3 etkinleştirme** (Aralık'tan; Aralık tutarı önce ölçülüp sahibe söylenir) | panel | M, —, L, — | Bağımlılık: sürüm 3 sürüm 2'yi içerir; PR 9'un kuralı sonra gelseydi kapanmış Aralık'ı değiştirirdi. Sahip onayı 1 Ara 13:08 (ikisi de); açıklama 1 Ara 19:15 |
 | 3 | **ST1-4 ‖ ST1-5 → ST1-6** | ST1-4 faturasız giriş (`stock_entries`, Mal girişi panel ve telefon, Transfer, Düzeltme, elle faturaya bağlama; §8.4 `supersedeManual` hazır); ST1-5 ekranlar ve uyarılar (tam liste, asgari seviye, Bugün kartı, personel görünümü K9); ST1-6 sayım farkı ve mühür | panel | M, M, L | Marina faturasız: ST1-4 önce. Canlıda Eldeki stok süresi ölçülür (hedef 300 ms; şube başına ~17 sorgu) |
 | 4 | **KASA-E2E** | Uzaktan e2e "akış" zaman aşımı kararsızlığı | kasa | S | Kasa hattının başı |
@@ -411,6 +409,12 @@ Marina bittikten sonra yazılır, ana işle çözülenler (menü, fiyat, ürün,
   iki şube zaten kapalı).
 
 **Bugünden (1 Ara akşam)**
+- **ModPOS verisinin panele alınması: 6 soru** (`docs/planlar/modpos-veri-aktarimi.md` §8; hepsinin önerisi var, iş beklemez):
+  (1) eski kasa föyündeki kişi adları ve ham kayıt saklansın mı (öneri: şimdilik kalsın, MK3'te yeniden sorulur);
+  (2) Kasa ekranında eski günün ayrıntısı "Eski kasa kaydı" adıyla kalsın, karşılaştırma ve uyarılar kalksın mı (öneri: evet);
+  (3) ay yedeği anahtarı (ben ölçerim); (4) ~43 ürün notundaki "Patron (ModPOS)" cümlesi yeniden yazılsın mı (öneri: evet);
+  (5) Site menüsündeki "ModPOS adları" aracı kalksın mı (öneri: evet, b4'te); (6) **Tuzla'nın kasa programı** Konsol ›
+  Şubeler ve kasalar'da hâlâ "ModPOS (Gafdigi)" görünüyorsa AsilPOS'a çevirin (b4'ten önce).
 - **Hesap kuralı sürümü** (Ayarlar): sürüm 2'yi ve 3'ü siz seçmeyin; sırası gelince tutarıyla size sorulacak (§4.2).
 - **ModPOS tablolarının silinmesi (MK3):** panel payı (MK4-b) bitip bir hafta sorunsuz çalışınca silinecek tablolar ve satır
   sayıları size yazılır; sizin "evet"inizden önce silinmez.
@@ -525,9 +529,9 @@ gelince satır eklenir. #101–#113 numaraları DURUM.md'deki sahip isteklerinde
 | 110 | Sayımdan sonra reçeteye göre FIFO stok düşsün; faturalar otomatik stoğa; faturasız şube (12:45) | Tasarım (#262), ST1-1, 2, 3 BİTTİ (#265, #268, #270); ST1-4…6 SIRADA | §4.4 |
 | 112 | Önceki sürüme de inebilsin; kasa ve Uzaktan yapabilsin (13:10) | BİTTİ (kasa #247, 0.5.0); gerçek kasada prova §4.1 satır 14 | §1 |
 | 114 | "Bordrodan hesapla ne demek, nereden alıyor?" (19:15) | Açıklandı; sıra PR11c → sürüm 2 → PR10 → sürüm 3 | §4.2 |
-| 115 | Uzaktan'da hâlâ ModPOS uyarıları; ModPOS verilerini al, ModPOS ile ilgili her şeyi kaldır (19:20) | MK4-a kasa #250; MK4-b panel SIRADA; MK3 en son, sahibin o anki onayıyla | §4.1 satır 1, 18 |
+| 115 | Uzaktan'da hâlâ ModPOS uyarıları; ModPOS verilerini al, ModPOS ile ilgili her şeyi kaldır (19:20) | MK4-a BİTTİ (kasa #250, 0.6.1); MK4-b tasarımı BİTTİ (#273), kod b1–b4 SIRADA; MK3 en son, sahibin o anki onayıyla | §4.1 satır 1, 18 |
 | 116 | Haftalık eşik: %99'da main'e gönder, KALANLAR'ı güncelle (17:45, 19:40) | KURAL | §2 |
-| 117 | "Yolla her şeyi main'e, kalanları güncelle; yarım bırakmadan, sonraki oturuma kolaylık" (19:50) | Bu güncelleme | §0, §1 |
+| 117 | "Yolla her şeyi main'e, kalanları güncelle; yarım bırakmadan, sonraki oturuma kolaylık" (19:50, 21:45) | BİTTİ: açık PR ve yarım iş yok (§1) | §0, §1 |
 
 **Biten istekler (özet)**
 
