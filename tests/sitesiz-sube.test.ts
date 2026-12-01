@@ -17,12 +17,12 @@ import { before, test } from "node:test";
 import { createElement, type FunctionComponent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { siteBagli, siteScopeVisible } from "../src/lib/branch-features";
+import { siparisSubeleri, siteBagli, siteScopeVisible } from "../src/lib/branch-features";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { MenuGecisView } from "../src/lib/menu/gecis-raporu";
 import { customerMenuChoice } from "../src/lib/menu/branches";
-import { menuKaynagiSecenekleri, yeniSubeMenuKaynagi } from "../src/lib/menu/pos-menu";
-import { POS_PRICE_REMINDER, POS_PRICE_REMINDER_SITESIZ, priceReminder } from "../src/lib/prices/pos";
+import { MENU_KAYNAGI_PANEL_SITESIZ, MENU_KAYNAGI_SITESIZ, MENU_KAYNAGI_SITESIZ_KURULU, menuKaynagiSecenekleri, yeniSubeMenuKaynagi } from "../src/lib/menu/pos-menu";
+import { POS_PRICE_REMINDER, POS_PRICE_REMINDER_SITESIZ, priceReminder, SHARED_ITEM_LABEL, SHARED_ITEM_TITLE, SHARED_PRICE_NOTE } from "../src/lib/prices/pos";
 import { soldSourceTexts } from "../src/app/panel/urunler/logic";
 
 const require = createRequire(import.meta.url);
@@ -241,8 +241,12 @@ test("tarama: metinler (satış adedinin kaynağı, fiyat bildirimi, Yeni ürün
     }
   }
   assert.equal(priceReminder({ site: false, posPending: true, kasa: "AsilPOS" }, { siteVisible: false }), POS_PRICE_REMINDER_SITESIZ);
-  assert.equal(priceReminder({ site: true, posPending: true, kasa: "ModPOS" }, { siteVisible: false }), POS_PRICE_REMINDER);
-  assert.equal(priceReminder({ site: true, posPending: false, kasa: "AsilPOS" }, { siteVisible: false }), null);
+  // Ortak (siteye bağlı) ürün: yazım öbür şubelere de gitti; bildirim yan etkiyi site sözü geçmeden söyler (inceleme bulgusu)
+  assert.equal(priceReminder({ site: true, posPending: true, kasa: "ModPOS" }, { siteVisible: false }), `${SHARED_PRICE_NOTE} ${POS_PRICE_REMINDER}`);
+  assert.equal(priceReminder({ site: true, posPending: false, kasa: "AsilPOS" }, { siteVisible: false }), SHARED_PRICE_NOTE);
+  assert.equal(priceReminder({ site: true, posPending: false, kasa: "ModPOS" }, { siteVisible: false }), SHARED_PRICE_NOTE);
+  assert.equal(priceReminder({ site: false, posPending: false, kasa: "ModPOS" }, { siteVisible: false }), null, "bağsız üründe ortaklık sözü yok");
+  for (const t of [SHARED_PRICE_NOTE, SHARED_ITEM_LABEL, SHARED_ITEM_TITLE]) yasakYok(t, "ortak ürün metni");
   // Yeni ürün: sitesiz kapsamda hiçbir şube "site şubesi" sayılmaz → müşteri menüsü seçeneği ve cümlesi yok
   const branches = BRANCHES.filter((b) => b.kind === "fiziksel").map((b) => ({ id: b.id, name: b.name, site: false }));
   for (const selected of [["kadikoy"], ["marina"], ["tuzla", "marina", "kadikoy"]]) {
@@ -285,4 +289,52 @@ test("sunucu sayfaları: Ürünler, ürün kartı ve Site menüsü kapalı kapsa
   const siteMenu = read("src/app/panel/urunler/site/page.tsx");
   assert.match(siteMenu, /if \(!siteScopeVisible\(kapsam, subeler\)\) redirect\("\/panel\/urunler"\);/);
   assert.ok(siteMenu.indexOf('redirect("/panel/urunler")') < siteMenu.indexOf("syncSiteMenu("), "siteye istek gitmeden döner");
+});
+
+test("sitesiz kapsamda ortak (siteye bağlı) ürün: yazım öbür şubelere gider, liste, ürün kartı ve bildirim bunu site sözü geçmeden söyler", () => {
+  // Liste: sitesiz şubede bağlı ürün görünür (inBranchList); site işareti yerine "Ortak" işareti
+  const list = read("src/app/panel/urunler/page.tsx");
+  assert.match(list, /shared: !siteVisible && !!link,/);
+  const table = read("src/app/panel/urunler/products-table.tsx");
+  assert.match(table, /\{r\.shared && !r\.site && !compact \? <SharedMark \/> : null\}/, "geniş satır");
+  assert.match(table, /\{r\.shared && !r\.site \? <SharedMark \/> : null\}/, "telefon kartı");
+  assert.match(table, /<Badge tone="gray" title=\{SHARED_ITEM_TITLE\}>\s*\{SHARED_ITEM_LABEL\}\s*<\/Badge>/);
+  // Fiyat hücresi ve zam önerisi priceReminder'ı siteVisible ile çağırır: ortak üründe SHARED_PRICE_NOTE (yukarıda)
+  assert.match(table, /priceReminder\(res\.data, \{ siteVisible \}\)/);
+  assert.match(read("src/app/panel/urunler/price-impact-panel.tsx"), /priceReminder\(r\.data, \{ siteVisible \}\)/);
+  // Ürün kartı: sayfa ortaklığı verir; onay penceresi (Menüde pasif yap, sil) ve kayıt bildirimi yan etkiyi söyler
+  assert.match(read("src/app/panel/urunler/[id]/page.tsx"), /shared=\{!siteVisible && !!link\}/);
+  const editor = read("src/app/panel/urunler/[id]/recipe-editor.tsx");
+  const pasif = editor.match(/\{active && showOnMenu && !site && shared \? "([^"]+)" : null\}/);
+  const sil = editor.match(/\{!site && shared \? "([^"]+)" : null\}/);
+  const kayit = editor.match(/!siteVisible && saved\.site\?\.visibility \? `([^`]+)` : null,/);
+  const zorla = editor.match(/!siteVisible && saved\.site && forced\.length \? `([^`]+)` : null,/);
+  for (const [m, where] of [[pasif, "pasif onayı"], [sil, "silme onayı"], [kayit, "kayıt bildirimi"], [zorla, "kendiliğinden değişen anahtarlar"]] as const) {
+    assert.ok(m, where);
+    assert.match(m[1], /ortak/i, `${where}: yan etki söyleniyor`);
+    yasakYok(m[1].replace(/\$\{[^}]*\}/g, " "), where);
+  }
+  assert.match(pasif![1], /Tükendi/);
+});
+
+test("Siparişler: 'bu şubede kullanılmıyor' ekranı sitesiz şubeyi 'açık olduğu şubeler' arasında saymaz (garson açılmış olsa da)", () => {
+  const branches = [
+    { id: "tuzla", name: "Tuzla", kind: "fiziksel", active: true, features: ["site", "siparis", "garson"] },
+    { id: "marina", name: "Marina", kind: "fiziksel", active: true, features: ["site", "garson"] },
+    { id: "kadikoy", name: "Kadıköy", kind: "fiziksel", active: true, features: ["yemek_karti", "garson", "siparis"] },
+    { id: "eski", name: "Eski", kind: "fiziksel", active: false, features: ["site", "siparis"] },
+  ] as const satisfies readonly { id: string; name: string; kind: "fiziksel"; active: boolean; features: readonly string[] }[];
+  assert.deepEqual(siparisSubeleri(branches).map((b) => b.id), ["tuzla", "marina"]);
+  const page = read("src/app/panel/siparisler/page.tsx");
+  assert.match(page, /const acik = siparisSubeleri\(scoped\.branches\);/);
+});
+
+test("menünün kaynağı: kasası kurulu sitesiz şubede karma'nın nedeni kapalı panel yolunu göstermez", () => {
+  const neden = (raporsuz: boolean) => menuKaynagiSecenekleri(false, raporsuz).find((o) => o.kaynak === "karma")!.disabled;
+  assert.equal(neden(true), MENU_KAYNAGI_SITESIZ, "panel açıkken: menü panele alınır");
+  assert.equal(neden(false), MENU_KAYNAGI_SITESIZ_KURULU, "kasa kurulu: yalnız geçiş dönemi yok");
+  assert.equal(menuKaynagiSecenekleri(false, false).find((o) => o.kaynak === "panel")!.disabled, MENU_KAYNAGI_PANEL_SITESIZ);
+  yasakYok(MENU_KAYNAGI_SITESIZ_KURULU, "karma nedeni");
+  // Siteli şube (Tuzla, Marina): karma açık, değişmedi
+  for (const r of [true, false]) assert.equal(menuKaynagiSecenekleri(true, r).find((o) => o.kaynak === "karma")!.disabled, null);
 });

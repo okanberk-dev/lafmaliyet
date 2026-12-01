@@ -2293,8 +2293,9 @@ kısa ad, renk, gizli), kişi adları.
   uygular." Eylem `setMenuKaynagi` (`src/server/actions/menu-kaynagi.ts`): önce menü kilidi, sonra tek yazım işlevi
   (`src/server/asilpos/menu.ts` › `writeMenuKaynagi`: kip ve **yalnız o şubenin** işareti aynı işlemde), İşlem geçmişine
   "Menünün kaynağı · Marina: laffogato.net (bugünkü gibi) → laffogato.net ve Asil yönetim paneli (geçiş dönemi)"
-  şubesiyle. Aynı kip yeniden seçilirse hiçbir şey yazılmaz. Kipi başka hiçbir eylem ve uç yazmaz
-  (`tests/kasa-menu-ucu.test.ts` kaynağı tarar). **Varsayılan `site` kalır:** P3 birleşince hiçbir şubenin kipi
+  şubesiyle. Aynı kip yeniden seçilirse hiçbir şey yazılmaz. Kipi yalnız bu eylem ve şube ekleme (yeni sitesiz şube
+  `panel` ile doğar, `yeniSubeKipiniYaz`; DS-1) yazar; başka hiçbir eylem ve uç yazmaz (`tests/kasa-menu-ucu.test.ts`
+  kaynağı tarar). **Varsayılan `site` kalır:** P3 birleşince hiçbir şubenin kipi
   kendiliğinden değişmez; kip yönetici seçene dek `site`.
 - **`karma`'da kasaya ne gider:** şubenin menüsüne üye her kalem menü ucunun yanıtında (yanıtın biçimi aynı); kasa
   (K2) yalnız `siteMenuId`'si boş kalemleri uygular. Bağsız kalemin şubesi ürün kartından ya da Yeni ürün'den seçilir
@@ -2312,7 +2313,9 @@ kısa ad, renk, gizli), kişi adları.
   reddedilir (`MENU_KAYNAGI_PANEL_SITESIZ`): bugünkü kasa L'Affogato tohumuyla doğduğu için ürünleri kasadadır; onun yolu
   DS-2 ve DS-3. Siteli şubede (Tuzla, Marina) kasa durumu okunmaz, kural bugünkü gibi. **Bugünkü kasa** `panel`'i
   kendiliğinden uygulamaz (yalnız `karma`dan "Panele geç"le): sitesiz şubenin kasası güncel sürüme (DS-2) dek bugünkü
-  gibi çalışır. Sitesiz şubenin kartında site sözü geçmez; geçiş raporu bölümü rapor yoksa çizilmez.
+  gibi çalışır. Sitesiz şubenin kartında site sözü geçmez; geçiş raporu bölümü rapor yoksa çizilmez. Kasası kurulu
+  sitesiz şubede `karma`'nın kapalılık nedeni kısa ("Bu şubede geçiş dönemi yok.", `MENU_KAYNAGI_SITESIZ_KURULU`): o
+  şubede `panel` de kapalı, kart yapılamayan yolu göstermez.
 - Kasa kipi iki yerden öğrenir: bağlantı sorusunun yanıtındaki `menu.kaynak` (10 dakikada bir) ve bu ucun `kaynak` alanı.
   Alanın ya da ucun olmaması kipi değiştirmez. Kurulumda da öğrenir (kurulum yanıtının `kip` alanı, DS-1; kasa payı DS-2).
 - **Kasanın raporu:** sorgudaki `uygulanan` (son uyguladığı işaret) ve `kip` katı desenle okunur ve yanıttan sonra

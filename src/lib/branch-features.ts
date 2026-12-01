@@ -119,6 +119,15 @@ export function siteScopeVisible(scope: BranchScope, branches: readonly FeatureB
   return siteBagli(b);
 }
 
+/**
+ * Siparişler'in gerçekten çalıştığı şubeler (DS-1): `siparis` ya da `garson` açık ve siteye bağlı etkin şubeler, tekil,
+ * kütüğün sırasıyla. Siparişler ve masa çağrıları siteden gelir: sitesiz şubede özellik açılmış olsa da çalışmaz, "bu
+ * şubede kullanılmıyor" ekranı onu "açık olduğu şubeler" arasında saymaz
+ */
+export function siparisSubeleri<T extends FeatureBranch>(branches: readonly T[]): T[] {
+  return branches.filter((b) => b.active && siteBagli(b) && (hasFeature(b, "siparis") || hasFeature(b, "garson")));
+}
+
 /** Özelliğin açık olduğu etkin şubeler (kütüğün sırasıyla) */
 export function featureBranches<T extends FeatureBranch>(branches: readonly T[], feature: BranchFeature): T[] {
   return branches.filter((b) => b.active && hasFeature(b, feature));

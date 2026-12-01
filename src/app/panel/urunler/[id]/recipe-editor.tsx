@@ -208,6 +208,7 @@ export function RecipeEditor({
   siblings,
   priceImpact = null,
   site = null,
+  shared = false,
   priceHistory = null,
   recipeHistory = null,
   soldOutNote = null,
@@ -260,6 +261,11 @@ export function RecipeEditor({
    * (Ş-E9, DS-1): kart, site notları ve bildirimdeki site cümleleri yok
    */
   site?: ProductSiteInfo | null;
+  /**
+   * Sitesiz şube seçiliyken siteye bağlı ürün (Ş-E9, DS-1; `site` null): kayıt bağlı kalemi izleyen öbür şubelere de gider
+   * (saveRecipe → pushSaleChange kapsama bakmaz). Onay penceresi ve kayıt bildirimi yan etkiyi site sözü geçmeden söyler
+   */
+  shared?: boolean;
   /** Satış fiyatı geçmişi ve kasanın (ModPOS) durumu (docs/FIYATLAR.md); okunamadıysa kart gösterilmez */
   priceHistory?: ProductPriceHistoryInfo | null;
   /** Reçete geçmişi (docs/DONEM-KAPANISI.md › Reçete geçmişi); okunamadıysa kart gösterilmez */
@@ -551,6 +557,9 @@ export function RecipeEditor({
         reminder,
         siteVisible && saved.site?.visibility ? `Sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"} oldu.` : null,
         siteVisible && saved.site && forced.length ? `${forced.join(", ")} (sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"}; iki yer aynı kalsın diye).` : null,
+        // Sitesiz kapsamda ortak ürün: yazım yine öbür şubelere gitti, yan etki site sözü geçmeden söylenir (DS-1)
+        !siteVisible && saved.site?.visibility ? `Ortak ürün: başka şubelerde de ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"} oldu.` : null,
+        !siteVisible && saved.site && forced.length ? `${forced.join(", ")} (ortak ürün; başka şubelerle aynı kalsın diye).` : null,
       ]
         .filter(Boolean)
         .join(" ") || null;
@@ -1574,6 +1583,8 @@ export function RecipeEditor({
                 : "Ürün zaten menüde pasif; geçmiş ayların hesabı olduğu gibi kalır."}
               {/* Siteye bağlı, sitede "Satışta" ürün: kaydedince sitedeki kalem de "Tükendi" olur (saveRecipe → pushSaleChange) */}
               {active && showOnMenu && site?.link ? ` laffogato.net'te de ${site.item?.name ?? "bağlı kalem"} “Tükendi” görünür.` : null}
+              {/* Sitesiz kapsamda ortak ürün (DS-1): aynı yan etki, site sözü geçmeden */}
+              {active && showOnMenu && !site && shared ? " Bu ürün başka şubelerle ortak: onlarda da “Tükendi” görünür." : null}
             </>
           }
         />
@@ -1593,6 +1604,7 @@ export function RecipeEditor({
               Reçetesiyle birlikte kalıcı olarak silinir; geri alınamaz. Bu ürünün satış kaydı yok.{" "}
               Yalnızca menüden kaldırmak için silmek yerine &apos;Menüde aktif&apos; anahtarını kapatıp kaydedin.
               {site?.link ? ` Site bağlantısı da kalkar; laffogato.net'teki ${site.item?.name ?? "kalem"} silinmez.` : null}
+              {!site && shared ? " Bu ürün başka şubelerle ortak: onların menüsündeki kalem silinmez." : null}
             </>
           }
         />

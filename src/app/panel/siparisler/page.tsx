@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { buttonClass } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { featureBranches, featureInScope, siteScopeVisible } from "@/lib/branch-features";
+import { featureBranches, featureInScope, siparisSubeleri, siteScopeVisible } from "@/lib/branch-features";
 import { siteWideBadge } from "@/lib/branch-view";
 import { tillBranches } from "@/lib/branches";
 import { adminActor } from "@/lib/roles";
@@ -80,7 +80,8 @@ async function SiparislerContent() {
   // "bu şubede kullanılmıyor" ve özelliğin açık olduğu şubeler. Siteye hiç istek gitmez. Tuzla, Marina ve "Tümü" bugünkü gibi
   const scoped = await branchScope();
   if (!siteScopeVisible(scoped.scope, scoped.branches)) {
-    const acik = [...featureBranches(scoped.branches, "siparis"), ...featureBranches(scoped.branches, "garson")].filter((b, i, all) => all.findIndex((x) => x.id === b.id) === i);
+    // Açık olduğu şubeler: yalnız siteye bağlı olanlar (sitesiz şubede garson ya da sipariş açılmış olsa da çalışmaz)
+    const acik = siparisSubeleri(scoped.branches);
     return (
       <>
         <SiparislerHeader role={user.role} site={false} />

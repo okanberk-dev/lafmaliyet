@@ -360,6 +360,15 @@ kasada ve sitede squash; panelde göçlü PR 22:00–03:00 arası birleşmez. He
   Tükenenler, satış adedinin kaynağındaki ve fiyat bildirimlerindeki site cümleleri yok. Kurulum kodu ve kasa açılışı
   yanıtına üst düzeyde `site` ve `kip` (yalnız ekleme; bugünkü kasa yok sayar). Tarama testi `tests/sitesiz-sube.test.ts`
   (istemci bileşenleri çizilir, sunucu sayfalarının kapısı kaynaktan); eylem, kart ve kurulum yanıtı veritabanında.
+  **İnceleme düzeltmeleri:** sitesiz şubenin listesinde görünen siteye bağlı ürün (`inBranchList`) yazımı bağlı kalemi
+  izleyen öbür şubelere de götürür (fiyat, Satışta / Tükendi); yan etki gizlenmez, site sözü geçmeden söylenir: listede
+  "Ortak" işareti, fiyat bildiriminde "Bu ürün başka şubelerle ortak: fiyat onlarda da değişti.", ürün kartının
+  "Menüde pasif yap" ve silme onayında ve kayıt bildiriminde aynı söz (`src/lib/prices/pos.ts` › `SHARED_*`). Bu ürünü
+  sitesiz şubede salt okunur yapmak ya da listeden çıkarmak ayrı karar (bugün geçişte hiçbir ürün kaybolmasın kuralı,
+  `inBranchList`). Siparişler'in "bu şubede kullanılmıyor" ekranı sitesiz şubeyi "açık olduğu şubeler" arasında saymaz
+  (`siparisSubeleri`). Kasası kurulu sitesiz şubede `karma`'nın nedeni kısa ("Bu şubede geçiş dönemi yok."), kapalı
+  `panel` yolunu göstermez. Kipi yalnız kip eylemi ve şube ekleme yazar; bekçi test (`tests/kasa-menu-ucu.test.ts`)
+  sarmalayıcıyı da tarar.
   **Kapsam dışı kalan (DS-1'in ekranları dışında):** Yardım, Ayarlar'ın laffogato.net kartı, ⌘K'daki "Site menüsü"
   öğesi, Fiyatlar ve Satışlar ekranları, ürün kartının fiyat geçmişindeki "sitede de" (geçmiş kaydı); sitesiz şubenin
   kendi ürünlerinde bunlar boş kalır.

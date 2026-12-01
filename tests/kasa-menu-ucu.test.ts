@@ -27,6 +27,7 @@ import {
   MENU_ISARET_DESENI,
   MENU_KAYNAGI_PANEL_SITESIZ,
   MENU_KAYNAGI_SITESIZ,
+  MENU_KAYNAGI_SITESIZ_KURULU,
   MENU_KAYNAKLARI,
   menuEtag,
   menuIsaret,
@@ -79,14 +80,20 @@ test("kip: varsayılan site; tanınmayan değer site; grup şubenin kendisinin, 
   for (const k of MENU_KAYNAKLARI) for (const site of [true, false]) assert.doesNotMatch(menuKaynagiMetni(k, site), /lafmaliyet|ladmin/i);
 });
 
-test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici; site ↔ karma; panel raporla); tek yazım işlevi işareti aynı işlemde oynatır", () => {
+test("kip: yalnız Şube ayarları'ndaki eylem ve şube ekleme (yeni sitesiz şube, DS-1) yazar (yönetici; site ↔ karma; panel raporla); tek yazım işlevi işareti aynı işlemde oynatır", () => {
   // P3'e dek kip salt okunurdu (bu test "hiçbir eylem yazmaz" diyordu). P3 (tasarım §5.1, §11.1): Şube ayarları › AsilPOS ›
   // "Menünün kaynağı" yönetici için site ↔ karma seçilebilir; panel seçilemez (P6). Yazım yine tek işlevden geçer
   const files = walk("src");
   const ACTION = "src/server/actions/menu-kaynagi.ts";
-  // Kipi yazan tek işlev çekirdekte; onu yalnız kip eylemi çağırır
+  // Kipi yazan izinli eylemler, açık liste: kip eylemi ve şube ekleme (DS-1: yeni sitesiz şube `panel` ile doğar;
+  // yeniSubeKipiniYaz writeMenuKaynagi'yi sarar)
+  const WRITERS = [ACTION, "src/server/actions/branches.ts"];
+  // Kipi yazan tek işlev çekirdekte; onu yalnız kip eylemi ve çekirdekteki yeni şube sarmalayıcısı çağırır
   const callers = files.filter((f) => /writeMenuKaynagi\(/.test(read(f)));
   assert.deepEqual(callers.sort(), [ACTION, "src/server/asilpos/menu.ts"]);
+  // Sarmalayıcıyı yalnız şube ekleme çağırır (yeni bir sarmalayıcı da bu taramaya girmeli)
+  const wrapperCallers = files.filter((f) => f !== "src/server/asilpos/menu.ts" && /yeniSubeKipiniYaz\(/.test(read(f)));
+  assert.deepEqual(wrapperCallers, ["src/server/actions/branches.ts"]);
   // Grubu yazan (putBranchSetting, link, unlink) başka dosya yok
   for (const f of files) {
     const src = read(f);
@@ -99,10 +106,12 @@ test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici; site ↔ karma;
   const server = read("src/server/branch-settings.ts");
   assert.match(server, /const err = settingLinkError\(group, branchId, target, rows, branches\);\s*if \(err\) throw new UserError\(err\);/);
   assert.match(server, /if \(settingMode\(group, branchId, rows\)\.kind === "own"\) throw new UserError\("Bu şubenin zaten kendi ayarı var"\);/);
-  // Öbür eylem dosyalarında ve uçlarda kip yazımı geçmez
-  for (const f of files.filter((x) => (x.startsWith("src/server/actions/") || x.startsWith("src/app/api/")) && x !== ACTION)) {
-    assert.doesNotMatch(read(f), /POS_MENU_GROUP|pos\.menu|writeMenuKaynagi/, `${f}: kipe dokunuyor`);
+  // Öbür eylem dosyalarında ve uçlarda kip yazımı (doğrudan ya da yeni şube sarmalayıcısıyla) geçmez
+  for (const f of files.filter((x) => (x.startsWith("src/server/actions/") || x.startsWith("src/app/api/")) && !WRITERS.includes(x))) {
+    assert.doesNotMatch(read(f), /POS_MENU_GROUP|pos\.menu|writeMenuKaynagi|yeniSubeKipiniYaz/, `${f}: kipe dokunuyor`);
   }
+  // Şube ekleme kipi yalnız sarmalayıcıyla yazar: grubu ve tek yazım işlevini doğrudan anmaz
+  assert.doesNotMatch(read("src/server/actions/branches.ts"), /POS_MENU_GROUP|pos\.menu|writeMenuKaynagi/);
   // Eylem: yönetici, seçilemeyen kip (panel; sitesiz şubede karma) reddedilir, önce menü kilidi, sonra yazım ve İşlem
   // geçmişi aynı işlemde
   const action = read(ACTION);
@@ -130,7 +139,9 @@ test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici; site ↔ karma;
   assert.deepEqual(menuKaynagiSecenekleri(false).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", false], ["panel", false]]);
   assert.equal(menuKaynagiYazimHatasi("panel", true), null);
   assert.equal(menuKaynagiYazimHatasi("panel", false), MENU_KAYNAGI_PANEL_SITESIZ);
-  assert.equal(menuKaynagiYazimHatasi("karma", false), MENU_KAYNAGI_SITESIZ);
+  // Kasası kurulu sitesiz şube: panel de kapalı, karma'nın nedeni "panel'e alınır" demez (yapılamayan yol gösterilmez)
+  assert.equal(menuKaynagiYazimHatasi("karma", false), MENU_KAYNAGI_SITESIZ_KURULU);
+  assert.doesNotMatch(MENU_KAYNAGI_SITESIZ_KURULU, /paneline alınır/);
   assert.equal(menuKaynagiYazimHatasi("karma", true), null);
   assert.equal(menuKaynagiYazimHatasi("site", false), null);
   // DS-1: sitesiz şubenin kasası kurulu değil → panel raporsuz açık; karma yine kapalı. Siteli şubede `raporsuz` etkisiz

@@ -366,7 +366,7 @@ describe("kasanın geçiş raporu ve panel kipi: veritabanında", { skip: !SERVE
 
   test("sitesiz şube (DS-1): kasası kurulu değilse panel raporsuz alınır; kurulu kasada bugünkü gibi reddedilir; karma hiç; Marina aynı", async () => {
     const { writeKasaKaydi } = await import("../src/server/asilpos/kasa-durumu");
-    const { MENU_KAYNAGI_PANEL_SITESIZ, MENU_KAYNAGI_SITESIZ } = await import("../src/lib/menu/pos-menu");
+    const { MENU_KAYNAGI_PANEL_SITESIZ, MENU_KAYNAGI_SITESIZ, MENU_KAYNAGI_SITESIZ_KURULU } = await import("../src/lib/menu/pos-menu");
     await db.insert(s.branches).values({ id: "kadikoy", name: "Kadıköy", kind: "fiziksel", posSource: "asilpos", sortOrder: 9, features: ["yemek_karti"] }).onConflictDoNothing();
     await db.execute(sql`DELETE FROM integration_state WHERE key = 'asilpos.kasa:kadikoy'`);
     // Kartın verisi: kasa kurulu değil, rapor şartı yok
@@ -387,6 +387,8 @@ describe("kasanın geçiş raporu ve panel kipi: veritabanında", { skip: !SERVE
     // Kasa kuruldu (bugünkü kasa L'Affogato tohumuyla doğar: ürünler kasada): panel bugünkü gibi reddedilir
     await writeKasaKaydi(db, "kadikoy", { durum: "kurulu", kimlik: "kasa-k-00000009", surum: "0.4.1", at: new Date().toISOString(), by: "test", yol: "kod" });
     assert.deepEqual(await kip.setMenuKaynagi({ branchId: "kadikoy", kaynak: "panel" }), { ok: false, error: MENU_KAYNAGI_PANEL_SITESIZ });
+    // karma da kapalı; nedeni "panel'e alınır" demez (o yol da kapalı)
+    assert.deepEqual(await kip.setMenuKaynagi({ branchId: "kadikoy", kaynak: "karma" }), { ok: false, error: MENU_KAYNAGI_SITESIZ_KURULU });
     assert.equal(await kipOf("kadikoy"), "site");
     v = await rapor.menuGecisGorunumu("kadikoy", { site: false }, db);
     assert.equal(v.raporsuz, false);

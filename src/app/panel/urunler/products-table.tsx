@@ -50,7 +50,7 @@ import { RECIPE_COST_NOTE, SIZE_LABELS, SIZES } from "@/lib/constants";
 import { num, pct, tl } from "@/lib/format";
 import type { MonthKasa } from "@/lib/asilpos/kasa";
 import { UNASSIGNED_LABEL } from "@/lib/menu/branches";
-import { priceReminder } from "@/lib/prices/pos";
+import { priceReminder, SHARED_ITEM_LABEL, SHARED_ITEM_TITLE } from "@/lib/prices/pos";
 import type { SiteMarker } from "@/lib/site-menu/view";
 import { cn, slugify } from "@/lib/utils";
 import { downloadCsv } from "@/lib/csv";
@@ -91,6 +91,11 @@ export interface ProductRow {
   hasEstimate: boolean;
   /** laffogato.net menü bağlantısı (bağlantı kapalıysa ve ürün bağlı değilse null); ref: "mnu-0007 M" */
   site?: (SiteMarker & { ref: string | null }) | null;
+  /**
+   * Sitesiz şube seçiliyken siteye bağlı ürün (Ş-E9, DS-1): site işareti yok ama yazımı öbür şubelere de gider; satırda
+   * site sözü geçmeyen "Ortak" işareti (src/lib/prices/pos.ts › SHARED_ITEM_TITLE)
+   */
+  shared?: boolean;
   /**
    * Şube seçiliyken şubenin kendi fiyatı (şube ayrımı parça 5; src/lib/prices/branch-view.ts): kâr, oran ve durum bununla;
    * `price` düzenlenen taban fiyat. Şubenin satırı yoksa null
@@ -382,6 +387,15 @@ function Metric({ label, children, className }: { label: ReactNode; children: Re
  * Ürün adı hücresi (tablo ve telefon kartı); telefonda durum rozetleri adın altında. Ad, seçili ayla reçete
  * kartını açar. Ürün notu adın yanında ⓘ: bağlantının dışında, tıklamak kartı açmaz.
  */
+/** Sitesiz şube seçiliyken siteye bağlı ürün (Ş-E9, DS-1): yazımı öbür şubelere de gider; site sözü yok */
+function SharedMark() {
+  return (
+    <Badge tone="gray" title={SHARED_ITEM_TITLE}>
+      {SHARED_ITEM_LABEL}
+    </Badge>
+  );
+}
+
 function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compact?: boolean; month: string; branchColumn?: boolean }) {
   const href = productHref(r.id, month);
   return (
@@ -408,6 +422,7 @@ function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compa
           </Link>
           {r.note ? <InfoTip text={r.note} className={compact ? "relative z-10" : undefined} /> : null}
           {r.site && !compact ? <SiteMark site={r.site} /> : null}
+          {r.shared && !r.site && !compact ? <SharedMark /> : null}
           {!r.active ? <Badge tone="gray">Pasif</Badge> : null}
           {r.hasEstimate && !compact ? (
             <Badge tone="amber" dot title="Reçetesinde faturada bulunamayan, tahmini fiyatlı malzeme var">
@@ -437,6 +452,7 @@ function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compa
               </Badge>
             ) : null}
             {r.site ? <SiteMark site={r.site} compact /> : null}
+            {r.shared && !r.site ? <SharedMark /> : null}
           </span>
         ) : null}
       </span>

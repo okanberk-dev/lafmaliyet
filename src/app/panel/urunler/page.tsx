@@ -142,6 +142,8 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       hasEstimate: p.lines.some((l) => l.ingredient?.isEstimate),
       // Bağlantı kapalıysa (anahtar yok) işaret yok; bağlı kalmış ürün yine gösterilir
       site: siteVisible && (site.configured || link) ? { ...siteMarker(link, siteItems), ref: link ? `${link.siteMenuId} ${link.slot}` : null } : null,
+      // Sitesiz şube seçiliyken bağlı ürünün yazımı öbür şubelere de gider: site sözü geçmeyen "Ortak" işareti (DS-1)
+      shared: !siteVisible && !!link,
       branches: (() => {
         const m = memberships.get(pc.product.id) ?? NO_ITEM;
         return { names: menuBranchIds(m).map((id) => branchName.get(id) ?? id), unassigned: isUnassigned(m) };

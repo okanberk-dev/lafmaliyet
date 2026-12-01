@@ -250,6 +250,8 @@ async function RecipeContent({
             }
           : null
       }
+      // Sitesiz şube seçiliyken bağlı ürün: kayıt öbür şubelere de gider; kart yan etkiyi site sözü geçmeden söyler (DS-1)
+      shared={!siteVisible && !!link}
       priceHistory={priceHistory}
       branches={branchesInfo}
       branchPrice={branchPriceValue !== null && branchPrices?.branch ? { value: branchPriceValue, label: branchPrices.branch.name } : null}

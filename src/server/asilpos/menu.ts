@@ -99,9 +99,9 @@ export async function baglantiMenu(db: Exec, branchId: string, now: Date = new D
 
 /**
  * Şubenin kipini yazar ve **aynı işlemde** şubenin menü işaretini oynatır (tasarım §2.2: kipi değiştiren yazım şubenin
- * sayacını artırır). Kip aynıysa hiçbir şey yazılmaz. **Bugün hiçbir ekran, eylem ve uç çağırmaz** (kip salt okunur;
- * tests/kasa-menu-ucu.test.ts kaynağı tarar): geçiş ekranı (P3 `karma`, P6 `panel`) bu işlevle bağlanacak. Yetki ve
- * işlem geçmişi çağıranındır
+ * sayacını artırır). Kip aynıysa hiçbir şey yazılmaz. Yalnız iki yerden çağrılır (tests/kasa-menu-ucu.test.ts kaynağı
+ * tarar): Şube ayarları'ndaki kip eylemi (`setMenuKaynagi`; P3 `karma`, P6 `panel`) ve şube ekleme (`createBranch`,
+ * aşağıdaki `yeniSubeKipiniYaz` ile; DS-1 yeni sitesiz şube). Yetki ve işlem geçmişi çağıranındır
  */
 export async function writeMenuKaynagi(tx: Tx, branchId: string, kaynak: MenuKaynagi, by: string, now: Date = new Date()): Promise<{ changed: boolean }> {
   await lockGroup(tx, POS_MENU_GROUP.id);

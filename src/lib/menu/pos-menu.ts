@@ -43,8 +43,14 @@ export interface MenuKaynagiSecenegi {
  * geçişi ayrı adımdır (kasa payı DS-2, kalan ürünler DS-3). Metinlerde site sözü geçmez (Ş-E9)
  */
 export const MENU_KAYNAGI_PANEL_SITESIZ = "Bu şubenin kasası kurulu ve ürünleri kasada; kurulu kasanın Asil yönetim paneline geçişi ayrı adımda gelecek.";
-/** Sitesi olmayan şube `karma` alamaz: geçiş dönemi yok, yalnız `panel` (tasarım §5.1). Metinde site sözü yok (Ş-E9) */
+/**
+ * Sitesi olmayan şube `karma` alamaz: geçiş dönemi yok, yalnız `panel` (tasarım §5.1). Metinde site sözü yok (Ş-E9). Bu
+ * metin `panel` açıkken (kasası kurulu değil, `raporsuz`); kasası kuruluyken `panel` de kapalı, o zaman kısa metin
+ * (MENU_KAYNAGI_SITESIZ_KURULU): kullanıcıya yapamayacağı yol gösterilmez
+ */
 export const MENU_KAYNAGI_SITESIZ = "Bu şubede geçiş dönemi yok: menü doğrudan Asil yönetim paneline alınır.";
+/** Kasası kurulu sitesiz şubede `karma`nın kapalılık nedeni (`panel` de kapalı: MENU_KAYNAGI_PANEL_SITESIZ) */
+export const MENU_KAYNAGI_SITESIZ_KURULU = "Bu şubede geçiş dönemi yok.";
 
 /**
  * Sitesiz şubede `panel` kasanın raporu olmadan alınabilir mi: şube siteye bağlı değil ve kasası kurulu değil (kasada
@@ -74,7 +80,7 @@ export function menuKaynagiSecenekleri(site: boolean, raporsuz = false): MenuKay
       kaynak: "karma",
       label: menuKaynagiMetni("karma", site),
       text: "Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular.",
-      disabled: site ? null : MENU_KAYNAGI_SITESIZ,
+      disabled: site ? null : raporsuz ? MENU_KAYNAGI_SITESIZ : MENU_KAYNAGI_SITESIZ_KURULU,
     },
     {
       kaynak: "panel",
