@@ -399,6 +399,9 @@ export function pnlYearTotal(model: Pick<Model, "pnlValue">, calcs: PnlMonthCalc
 
 // ---------------------------------------------------------------------------- Çalışma kitabı
 
+/** Ürün kartından gelen sütunların notu: bugünkü kart ve ayarlar (docs/AYARLAR.md §2), ayın ayarı değil */
+const TODAY_CARD = "Bugünkü ürün kartı ve ayarlarıyla (fiyat, KDV, fire, komisyon bugünün; Ayarlar sayfasındaki ayın oranı değil).";
+
 export function buildWorkbook(model: Model, month: string, extras: ExportExtras): ExcelJS.Workbook {
   // Ayarlar sayfası dosyanın ayında geçerli ayarı gösterir (docs/AYARLAR.md): tutarlar da o ayın ayarıyla hesaplı
   const st = model.settingsAt(month);
@@ -460,12 +463,12 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
     { x: 3, y: 1, landscape: true },
   );
   const ukHeader = headerRow(uk, colHeaders(uk));
-  // Ürün kartı bugünün (docs/AYARLAR.md §2): ayın yalnız adedi; ayın brüt kârı Satış sayfasında ayın ayarıyla
-  const today = "Bugünkü ürün kartı ve ayarlarıyla (fiyat, KDV, fire, komisyon bugünün; Ayarlar sayfasındaki ayın oranı değil).";
-  ukHeader.getCell("mp").note = `Birim kâr × satış adedi. ${today} Ayın ayarıyla brüt kâr Satış sayfasında. Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.`;
-  ukHeader.getCell("mn").note = `Net satış × satış adedi. ${today}`;
-  for (const k of ["net", "kom", "cost", "fire"]) ukHeader.getCell(k).note = today;
-  for (const k of ["profit", "margin", "ratio", "sug"]) ukHeader.getCell(k).note = "Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.";
+  // Ürün kartı bugünün (docs/AYARLAR.md §2): ayın yalnız adedi; ayın brüt kârı Özet › Brüt kâr (indirim öncesi) ayın ayarıyla
+  const noRecipe = "Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.";
+  ukHeader.getCell("mp").note = `Birim kâr × satış adedi. ${TODAY_CARD} Ayın ayarıyla brüt kâr Özet › Brüt kâr (indirim öncesi). ${noRecipe}`;
+  ukHeader.getCell("mn").note = `Net satış × satış adedi. ${TODAY_CARD}`;
+  for (const k of ["net", "kom", "cost", "total", "fire"]) ukHeader.getCell(k).note = TODAY_CARD;
+  for (const k of ["profit", "margin", "ratio", "sug"]) ukHeader.getCell(k).note = `${TODAY_CARD} ${noRecipe}`;
   for (const p of model.products) {
     const qty = sold.get(p.product.id) ?? 0;
     // Reçetesi boş üründe kâr, marj, oran ve önerilen fiyat boş: maliyeti bilinmiyor, ~%98 marjla sıralamanın başına
@@ -813,7 +816,11 @@ function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: Retur
   // Dosya bu sekmede açılır (wb.views activeTab)
   const view: Partial<ExcelJS.WorksheetView> & { tabSelected: boolean } = { state: "frozen", xSplit: 0, ySplit: 1, tabSelected: true };
   ws.views = [view];
-  headerRow(ws, colHeaders(ws));
+  const ozHeader = headerRow(ws, colHeaders(ws));
+  // Kategori sütunları ürün kartından (bugünün; docs/AYARLAR.md §2): ayın yalnız adedi. Kategori brüt kârlarının toplamı
+  // soldaki ayın ayarıyla "Brüt kâr (indirim öncesi)" satırını tutmayabilir
+  for (const k of ["cm", "cu", "cr"]) ozHeader.getCell(k).note = TODAY_CARD;
+  ozHeader.getCell("cp").note = `Birim kâr × ${catLabel} satış adedi. ${TODAY_CARD} Ayın ayarıyla brüt kâr soldaki "Brüt kâr (indirim öncesi)" satırında; toplamları tutmayabilir.`;
 
   const t = d.theoretical;
   const lines: OverviewLine[] = [{ k: `${label.toLocaleUpperCase("tr-TR")} – PARA NEREYE GİTTİ? (KDV hariç)`, section: true }];

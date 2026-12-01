@@ -146,41 +146,51 @@ test("Excel: geçen ayın dosyasında Personel, Sayım ve Ayarlar sayfaları ayn
   assert.ok(now.some((r) => r.some((c) => typeof c === "string" && c.includes("Ekim 2026 ayında geçerli"))));
 });
 
-test("satış listesi olmayan ayın tüketimi: online malzeme ve fire'sız oran aynı ayın fire'ıyla (fire bir kez)", () => {
-  // Ekim'in satış listesi yok (oran Eylül'ün satırlarından), Ekim'de 100 Latte M online satıldı (siteye bağlı)
+test("satış listesi olmayan ayın tüketimi: üç yolda da (online eşlenen, online tahmini, ciroya göre) ayın fire'ı, bir kez", () => {
+  // Ekim'in satış listesi yok (oran Eylül'ün satırlarından). Fire Eylül'e dek eski oran, Ekim'den %10: Ekim'in tüketimi
+  // "baştan beri %10" modeliyle aynı olmalı (oran ayının fire'ı Ekim'e karışmaz)
   const none = { orders: 0, grossMinor: 0, discountMinor: 0, deliveryMinor: 0, refundedMinor: 0, netMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 };
   const latte = base.products.find((p) => p.name === "Latte" && p.size === "M")!;
-  const site: SiteSalesMonth = {
+  /** Ekim'de 100 Latte M online; bağlı (menü eşlemesi) ya da bağsız (ortalama oranla tahmin) */
+  const site = (menuItemId: string): SiteSalesMonth => ({
     month: NOW,
     pulledAt: `${NOW}-20T06:00:00.000Z`,
     now: `${NOW}-20T06:00:00.000Z`,
     from: `${NOW}-01`,
     to: `${NOW}-20`,
     closed: false,
-    cafe: { ...none, orders: 100, grossMinor: 2_000_000, netMinor: 2_000_000, kdvMinor: 181_818, lines: [{ menuItemId: "mnu-0003", size: "M", name: "Latte", qty: 100, listMinor: 2_000_000 }] },
+    cafe: { ...none, orders: 100, grossMinor: 2_000_000, netMinor: 2_000_000, kdvMinor: 181_818, lines: [{ menuItemId, size: "M", name: "Latte", qty: 100, listMinor: 2_000_000 }] },
     shop: { ...none },
     karaoke: { bookings: 0, collectedMinor: 0, refundedMinor: 0, netMinor: 0, refundPendingMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 },
     manual: { orders: 0, grossMinor: 0, netMinor: 0 },
-  };
-  const online = (d: Dataset): Dataset => ({
-    ...d,
-    products: d.products.map((p) => (p.id === latte.id ? { ...p, siteMenuId: "mnu-0003", siteMenuSlot: "M" as const } : p)),
-    siteSales: [site],
   });
-  const fireOf = (fire: number, from: string | null) => {
+  const withSite = (d: Dataset, s: SiteSalesMonth | null): Dataset =>
+    s ? { ...d, products: d.products.map((p) => (p.id === latte.id ? { ...p, siteMenuId: "mnu-0003", siteMenuSlot: "M" as const } : p)), siteSales: [s] } : d;
+  const fireOf = (fire: number, from: string | null, s: SiteSalesMonth | null) => {
     const v: SettingVersion[] = from ? [{ key: "fire", branchId: "", fromMonth: "2000-01", value: base.settings.fire }, { key: "fire", branchId: "", fromMonth: from, value: fire }] : [];
     const st = { ...base.settings, fire };
-    return createModel(online({ ...base, settings: st, settingsBase: from ? base.settings : st, settingVersions: v }));
+    return createModel(withSite({ ...base, settings: st, settingsBase: from ? base.settings : st, settingVersions: v }, s));
   };
-  // Fire Ekim'den %10 / baştan beri %10: Ekim'in tüketimi aynı olmalı (Eylül'ün fire'ı Ekim'e karışmaz)
-  const changed = fireOf(0.1, NOW);
-  const always = fireOf(0.1, null);
   assert.notEqual(base.settings.fire, 0.1);
-  assert.equal(changed.monthSales(NOW).lines.length, 0, "ön koşul: Ekim'in satış listesi yok");
-  assert.ok((changed.onlineMonth(NOW)?.mappedCost ?? 0) > 0, "ön koşul: Ekim'in online eşlenen maliyeti var");
-  const a = changed.cogsConsumption(NOW);
-  const b = always.cogsConsumption(NOW);
-  assert.ok(Math.abs(a.material - b.material) < 1e-6, `malzeme ${a.material} / ${b.material}`);
-  assert.ok(Math.abs(a.fireFree - b.fireFree) < 1e-6, `fire'sız ${a.fireFree} / ${b.fireFree}`);
-  assert.ok(Math.abs(a.recipe - b.recipe) < 1e-6, `reçeteye göre ${a.recipe} / ${b.recipe}`);
+  const close = (x: number, y: number, what: string) => assert.ok(Math.abs(x - y) < 1e-6, `${what}: ${x} / ${y}`);
+  const cases: [string, SiteSalesMonth | null, (m: Model) => void][] = [
+    ["online eşlenen", site("mnu-0003"), (m) => assert.ok((m.onlineMonth(NOW)?.mappedCost ?? 0) > 0)],
+    ["online eşlenmeyen (tahmini)", site("mnu-yok"), (m) => assert.ok((m.onlineMonth(NOW)?.estimatedCost ?? 0) > 0 && m.onlineMonth(NOW)!.mappedCost === 0)],
+    ["ciroya göre (online yok)", null, (m) => assert.equal(m.cogsConsumption(NOW).basis, "revenue")],
+  ];
+  for (const [name, s, pre] of cases) {
+    const changed = fireOf(0.1, NOW, s);
+    const always = fireOf(0.1, null, s);
+    const never = fireOf(base.settings.fire, null, s);
+    assert.equal(changed.monthSales(NOW).lines.length, 0, "ön koşul: Ekim'in satış listesi yok");
+    pre(changed);
+    const a = changed.cogsConsumption(NOW);
+    const b = always.cogsConsumption(NOW);
+    for (const k of ["material", "fireFree", "recipe", "offCost", "total"] as const) close(a[k], b[k], `${name} ${k}`);
+    if (s) close(changed.onlineMonth(NOW)!.material, always.onlineMonth(NOW)!.material, `${name} online malzeme`);
+    // Fire değişikliği Ekim'i gerçekten etkiler (eski oranla hesaplanmış modelden farklı)
+    assert.ok(a.total > never.cogsConsumption(NOW).total + 1, `${name}: ayın fire'ı uygulanmalı`);
+    // Satış listesi olan geçmiş ay (oran kendi ayından) değişmez
+    assert.deepEqual(changed.cogsConsumption(PREV), never.cogsConsumption(PREV), `${name}: Eylül`);
+  }
 });

@@ -299,7 +299,9 @@ export function versionDiff(
 /**
  * İşveren SGK'nın yasal orandan farklı olduğu en eski AÇIK ay (sahibin kararı, 30 Kasım 2026: teşvik yok, yasal oran
  * açık en eski aydan girilir; docs/AYARLAR.md §3). Yalnız bu aya bakmak yetmez: bu ay %19,75 iken açık geçen ay %15,75
- * kalabilir. `values` seçilebilir ayların değeri; kapalı aylar eski oranla kalır, sayılmaz. Hepsi yasal oransa null
+ * kalabilir. `values` seçilebilir ayların değeri. Yalnız SON kapalı aydan sonraki açık aylara bakılır: kapalı aydan
+ * önceki açık aydan "şu aydan itibaren" girilen değişiklik kapalı aya dokunur, sunucu reddeder (kapalı aylar değişmez).
+ * Hepsi yasal oransa null
  */
 export function sgkOffLegal(
   values: Readonly<Record<string, number | undefined>>,
@@ -307,10 +309,10 @@ export function sgkOffLegal(
   closed: readonly string[],
   legal: number,
 ): { month: string; value: number } | null {
-  const shut = new Set(closed);
+  const lastClosed = [...closed].sort().at(-1) ?? "";
   for (const m of [...months].sort()) {
     const v = values[m];
-    if (v !== undefined && !shut.has(m) && Math.abs(v - legal) > 1e-9) return { month: m, value: v };
+    if (v !== undefined && m > lastClosed && Math.abs(v - legal) > 1e-9) return { month: m, value: v };
   }
   return null;
 }

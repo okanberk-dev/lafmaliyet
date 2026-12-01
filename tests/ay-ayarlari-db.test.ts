@@ -233,6 +233,30 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
     assert.deepEqual(await versions(), before);
   });
 
+  test("Geri al: değişikliğin sildiği ya da üzerine yazdığı sürüm asıl girenle, notuyla ve tarihiyle geri gelir", async () => {
+    const first = await settings.saveSettings({ mealCardDaily: 350 }, { mode: "from", month: NOW });
+    assert.ok(first.ok);
+    const at = new Date("2026-11-02T09:00:00.000Z");
+    await db.update(s.settingVersions).set({ createdBy: "Sahip", note: "Sahibin kaydı", createdAt: at }).where(eq(s.settingVersions.fromMonth, NOW));
+    const noId = async () => (await fullVersions()).map((v) => v.slice(1));
+    const fullBefore = await noId();
+    // Geçen aydan itibaren aynı değer: bu ayın sürümü gereksiz sayılıp silinir; Geri al onu Sahip'in kaydı olarak getirir
+    const wide = await settings.saveSettings({ mealCardDaily: 350 }, { mode: "from", month: PREV });
+    assert.ok(wide.ok, wide.ok ? "" : wide.error);
+    assert.ok(!(await versions()).some((v) => v[0] === "mealCardDaily" && v[2] === NOW), "ön koşul: bu ayın sürümü silindi");
+    const back = await settings.restoreSettingChanges(wide.data.undo);
+    assert.ok(back.ok, back.ok ? "" : back.error);
+    assert.deepEqual(await noId(), fullBefore, "silinip geri gelen sürümün giren, not ve tarihi asıl kayıttaki");
+    // Bu aydan itibaren başka değer: sürümün üzerine yazılır; Geri al asıl kaydı getirir
+    const over = await settings.saveSettings({ mealCardDaily: 360 }, { mode: "from", month: NOW });
+    assert.ok(over.ok, over.ok ? "" : over.error);
+    const row = (await db.select().from(s.settingVersions).where(eq(s.settingVersions.fromMonth, NOW)))[0];
+    assert.equal(row.createdBy, "Yönetici", "ön koşul: üzerine yazıldı");
+    const back2 = await settings.restoreSettingChanges(over.data.undo);
+    assert.ok(back2.ok, back2.ok ? "" : back2.error);
+    assert.deepEqual(await noId(), fullBefore, "üzerine yazılan sürümün giren, not ve tarihi asıl kayıttaki");
+  });
+
   test("Geri al: anahtar bu arada yeniden değiştiyse ya da ay kapandıysa reddedilir, hiçbir sürüm yazılmaz", async () => {
     const res = await settings.saveSettings({ mealCardDaily: 340 }, { mode: "from", month: PREV });
     assert.ok(res.ok);

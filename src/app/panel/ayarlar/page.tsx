@@ -512,7 +512,10 @@ async function SettingsContent() {
       <MonthChangesCard
         rows={monthChangeRows(model.ds.settingVersions, model.ds.settingsBase ?? model.settings, branchNames, effectiveMonths.closed)}
         current={effectiveMonths.current}
-        branchOnly={manyBranches ? (model.ds.branchView?.name ?? null) : null}
+        branchOnly={
+          // Yalnız fiziksel şube seçiliyken ve başka fiziksel şube varken: online kanalın POS oranı yok
+          model.ds.branchView?.kind === "fiziksel" && branches.filter((b) => b.active && b.kind === "fiziksel").length > 1 ? model.ds.branchView.name : null
+        }
       />
       <StockValuationCard
         start={company.fifoStart}

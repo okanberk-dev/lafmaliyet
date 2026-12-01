@@ -266,6 +266,12 @@ test("SGK yasal oran uyarısı: yasal orandan farklı en eski AÇIK ay (yalnız 
   assert.match(text, /Açık Kasım 2026 ayında işveren SGK %15,75, yasal orandan 4 puan farklı/);
   assert.doesNotMatch(text, /%4/);
   assert.equal(sgkOffLegal({ ...values, "2026-11": 0.1975 }, months, ["2026-10"], 0.1975), null, "kapalı ay sayılmaz");
+  // Temmuz–Eylül açık, Ekim kapalı, Kasım ve sonrası açık: hedef Kasım (Temmuz'dan "şu aydan itibaren" kapalı Ekim'e
+  // dokunur, sunucu reddeder; kapalı aydan önceki açık aylar uyarıya girmez)
+  const all = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"];
+  const old = Object.fromEntries(all.map((m) => [m, 0.1575]));
+  assert.deepEqual(sgkOffLegal(old, all, ["2026-10"], 0.1975), { month: "2026-11", value: 0.1575 });
+  assert.equal(sgkOffLegal({ ...old, "2026-11": 0.1975, "2026-12": 0.1975 }, all, ["2026-10"], 0.1975), null, "kapalı aydan önceki açık aylar sayılmaz");
 });
 
 test("Geri al'ın farkı: değeri değişen aylar sunucuda önceki ve sonraki listeden", () => {

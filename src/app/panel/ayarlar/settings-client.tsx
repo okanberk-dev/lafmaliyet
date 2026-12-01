@@ -108,7 +108,7 @@ export function SettingsForm({
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   // Seçilen ayın kayıtlı ayarları: ay bazlı anahtarlar o ayın değeri, öbürleri bugünkü (docs/AYARLAR.md)
   const saved = useMemo<Settings>(() => ({ ...settings, ...(monthValues[eff.month] ?? {}) }), [settings, monthValues, eff.month]);
-  // İşveren SGK'nın yasal orandan farklı olduğu en eski açık ay (yalnız bu ay değil; docs/AYARLAR.md §3)
+  // İşveren SGK'nın yasal orandan farklı olduğu, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil; docs/AYARLAR.md §3)
   const sgkOff = sgkOffLegal(
     Object.fromEntries(effectiveMonths.months.map((m) => [m, monthValues[m]?.isverenSgk])),
     effectiveMonths.months,

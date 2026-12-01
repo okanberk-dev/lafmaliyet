@@ -219,7 +219,7 @@ export function StaffEditor({
   const ratesId = useId();
   const [ratesOpen, setRatesOpen] = useState(false);
   const savedRates = ratesByMonth[eff.month] ?? rates;
-  // Yasal orandan farklı en eski açık ay (yalnız bu ay değil: açık geçen ay eski oranla kalmış olabilir)
+  // Yasal orandan farklı, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil: açık geçen ay eski oranla kalmış olabilir)
   const sgkOff = sgkOffLegal(
     Object.fromEntries(Object.entries(ratesByMonth).map(([m, x]) => [m, x.isverenSgk])),
     effectiveMonths.months,

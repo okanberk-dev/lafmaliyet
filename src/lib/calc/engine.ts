@@ -1114,7 +1114,7 @@ export interface OnlineMonthCalc {
    */
   estimatedBase: number;
   estimatedCost: number;
-  /** Ayın ModPOS ortalama maliyet oranı (ayın satış listesi yoksa son satış ayınınki; hiç yoksa 0) */
+  /** Ayın ModPOS ortalama maliyet oranı (ayın satış listesi yoksa son satış ayınınki, maliyeti bu ayın fire'ıyla; hiç yoksa 0) */
   avgCostRatio: number;
   material: number;
   /** revenue.total − material */
@@ -1861,6 +1861,20 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
 
   const salesMonths = [...linesByMonth.keys()].sort();
 
+  /**
+   * Oran ayının (ratioMonth: ayın satış listesi yoksa son satış ayı) ortalama maliyet oranı, maliyeti `month` ayının
+   * fire'ıyla: eşleşen reçeteli satırlar adet × costInMonth(ürün, ayın ayarı) ÷ net cirosu. Listesiz ayın tahmini malzemesi
+   * (online'ın tahmini kısmı, ciroya göre yol, ödenmezler) böylece ayın fire'ını taşır, oran ayınınkini değil; fire'ı ürüne
+   * özel kalem kendi fire'ında kalır. ratioMonth = month iken satış ayının kendi oranı (birebir)
+   */
+  function avgCostRatioFor(ratioMonth: string, month: string): number {
+    const ref = monthSales(ratioMonth);
+    if (ratioMonth === month) return ref.avgCostRatio;
+    const sm = stOf(month);
+    const cost = sum(ref.lines.filter((l) => l.unitCost !== null).map((l) => l.line.qty * costInMonth(l.product!, sm)));
+    return safeDiv(cost, ref.matchedNet);
+  }
+
   // --- Online satış, reçeteye göre (OnlineMonthCalc) ------------------------------
   const onlineMonthCache = new Map<string, OnlineMonthCalc | null>();
   /** Ayın online satışının reçeteye göre hesabı; ay çekilmediyse null */
@@ -1896,9 +1910,9 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       // Eşlenmeyen kafe satırları liste fiyatıyla, mağaza kolileri kargo ücreti (taşıma hizmeti, hizmet KDV'si) düşülerek
       const unmappedNet = sum(lines.unmapped.map((l) => l.listMinor)) / 100 / (1 + sm.kdv);
       const shopGoods = Math.max(0, revenue.shop - r.shop.deliveryMinor / 100 / (1 + sm.kdvHizmet));
-      // Ayın satış listesi yoksa (süren ay, liste ay sonunda) son satış ayının oranı
+      // Ayın satış listesi yoksa (süren ay, liste ay sonunda) son satış ayının oranı, maliyeti bu ayın fire'ıyla
       const ratioMonth = linesByMonth.has(month) ? month : (salesMonths.filter((m) => m <= month).at(-1) ?? salesMonths[0]);
-      const avgCostRatio = ratioMonth ? monthSales(ratioMonth).avgCostRatio : 0;
+      const avgCostRatio = ratioMonth ? avgCostRatioFor(ratioMonth, month) : 0;
       const estimatedBase = unmappedNet + shopGoods + sum(noRecipe.map((x) => x.base));
       const estimatedCost = estimatedBase * avgCostRatio;
       const material = mappedCost + estimatedCost;
@@ -2558,7 +2572,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    * Ayın reçeteye göre mal tüketimi (KDV hariç), fire bir kez: ürün maliyetindeki ürün fire payı çıkarılır
    * (ingredientTotal ÷ maliyet oranıyla, eşleşen reçeteli satırlardan), genel fire oranı (Ayarlar, %5) bütün tüketime
    * eklenir. Malzeme + ambalaj Satışlar'daki gibi (ModPOS satış listesi + laffogato.net online). Satış listesi ve online
-   * yoksa ciroya göre: KDV hariç ciro × son satış ayının maliyet oranı. Ödenmezlerin tahmini malzeme maliyeti Tutarlılık'taki
+   * yoksa ciroya göre: KDV hariç ciro × son satış ayının maliyet oranı (maliyeti ayın fire'ıyla). Ödenmezlerin tahmini malzeme maliyeti Tutarlılık'taki
    * gibi: ödenmez ÷ (1 + KDV) × ortalama maliyet oranı (ayın listesi yoksa son satış ayınınki).
    */
   function cogsConsumption(month: string): CogsConsumption {
@@ -2572,8 +2586,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Ayın fire ve KDV oranı (docs/AYARLAR.md): oran sonradan değişse de geçmiş ayın tüketimi kendi değeriyle
     const sm = stOf(month);
     // Ürün fire payının dışındaki oran: eşleşen reçeteli satırların malzeme toplamı ÷ maliyeti. Maliyet BU ayın fire'ıyla
-    // (costInMonth): oranın ayı (ratioMonth) başka bir ay olsa da malzeme (satış ve online eşlenen maliyet) ile aynı
-    // tabanda kalır, fire bir kez düşülür
+    // (costInMonth); malzemenin her parçası da öyle (satış, online eşlenen, online tahmini ve ciroya göre yol
+    // avgCostRatioFor ile): oranın ayı (ratioMonth) başka bir ay olsa da tek tabanda kalır, ayın fire'ı bir kez uygulanır
     let ing = 0;
     let cost = 0;
     for (const l of ref?.lines ?? []) {
@@ -2582,18 +2596,19 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       cost += l.line.qty * costInMonth(l.product, sm);
     }
     const fireFreeRatio = cost > 0 ? ing / cost : 1 / (1 + sm.fire);
+    const ratio = ratioMonth ? avgCostRatioFor(ratioMonth, month) : 0;
     let basis: CogsConsumption["basis"] = "recipe";
     let material = sales.cost + (online?.material ?? 0);
     if (!sales.lines.length && !online) {
       const info = monthInfo.get(month);
       const revenue = info?.posRevenue ?? null;
-      material = revenue && ref ? (revenue / (1 + sm.kdv)) * ref.avgCostRatio : 0;
+      material = revenue && ref ? (revenue / (1 + sm.kdv)) * ratio : 0;
       basis = material > 0 ? "revenue" : "none";
     }
     const fireFree = material * fireFreeRatio;
     const recipe = fireFree * (1 + sm.fire);
     const offRevenue = monthInfo.get(month)?.offRevenue ?? 0;
-    const offCost = ref ? (offRevenue / (1 + sm.kdv)) * ref.avgCostRatio : 0;
+    const offCost = ref ? (offRevenue / (1 + sm.kdv)) * ratio : 0;
     const out: CogsConsumption = { basis, material, fireFree, fireRate: sm.fire, recipe, offCost, total: recipe + offCost };
     consumptionCache.set(month, out);
     return out;

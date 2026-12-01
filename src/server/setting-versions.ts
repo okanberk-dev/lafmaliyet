@@ -93,9 +93,21 @@ export interface SettingChange {
 export interface VersionSnapshot {
   key: VersionKey;
   branchId: string;
-  before: { fromMonth: string; value: number }[];
+  /**
+   * Değişiklikten önceki sürümler; asıl giren, not ve tarih (ISO) da: değişikliğin sildiği ya da üzerine yazdığı sürüm
+   * geri gelirken bunlarla yazılır (geri alan kişiyle değil)
+   */
+  before: SnapshotVersion[];
   after: { fromMonth: string; value: number }[];
   affected: { from: string; through: string | null };
+}
+
+export interface SnapshotVersion {
+  fromMonth: string;
+  value: number;
+  createdBy?: string | null;
+  note?: string | null;
+  createdAt?: string | null;
 }
 
 export interface AppliedChange {
@@ -132,7 +144,11 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
   if (!versionValueValid(c.key, c.value)) throw new UserError(`${VERSION_KEY_INFO[c.key].label}: geçersiz değer`);
   const rows = await lockedVersions(tx, c.key, branchId);
   let sorted = versionsOf(rows.map(toVersion), c.key, branchId);
-  const beforeList = listOf(sorted);
+  const metaOf = new Map(rows.map((r) => [r.fromMonth, r]));
+  const beforeList: SnapshotVersion[] = listOf(sorted).map((v) => {
+    const r = metaOf.get(v.fromMonth);
+    return { ...v, createdBy: r?.createdBy ?? null, note: r?.note ?? null, createdAt: r?.createdAt ? new Date(r.createdAt).toISOString() : null };
+  });
   const base = await baseValue(tx, c.key, branchId);
   const plan = planChange(sorted, base, c.value, c.month, c.mode);
   if (!plan) return null;
@@ -178,7 +194,8 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
  * "Geri al": anahtarın sürümlerini değişiklikten önceki hâline döndürür. Sürümler bu arada başka bir kayıtla değiştiyse
  * (liste değişiklikten sonraki hâli değil) ya da değeri değişecek aylardan biri kapalıysa reddedilir. Etkilenen aylar
  * istemcinin bildirdiğinden değil, sunucuda önceki ve sonraki listenin farkından hesaplanır. Yalnız eklenen, silinen ya
- * da değeri değişen sürüm yazılır: öbürlerinin kimin girdiği, notu ve tarihi korunur. İşlemin içinde
+ * da değeri değişen sürüm yazılır: öbürlerinin kimin girdiği, notu ve tarihi korunur; değişikliğin sildiği ya da üzerine
+ * yazdığı sürüm görüntüdeki asıl giren, not ve tarihle geri gelir. İşlemin içinde
  */
 export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, by: string, branchName?: string | null): Promise<string> {
   const branchId = snap.key === POS_RATE_KEY ? snap.branchId : "";
@@ -203,12 +220,22 @@ export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, 
   const gone = rows.filter((r) => !want.has(r.fromMonth)).map((r) => r.id);
   if (gone.length) await tx.delete(s.settingVersions).where(inArray(s.settingVersions.id, gone));
   const have = new Map(rows.map((r) => [r.fromMonth, r]));
+  // Geri gelen sürüm asıl girenle, notuyla ve tarihiyle (görüntüde yoksa geri alan kişi, "Geri alındı", şimdi)
+  const metaOf = new Map(snap.before.map((v) => [v.fromMonth, v]));
+  const restored = (fromMonth: string) => {
+    const m = metaOf.get(fromMonth);
+    const at = m?.createdAt ? new Date(m.createdAt) : null;
+    const now = new Date();
+    return {
+      note: m && m.note !== undefined ? m.note : "Geri alındı",
+      createdBy: m && m.createdBy !== undefined ? m.createdBy : by,
+      createdAt: at && !Number.isNaN(at.getTime()) && at <= now ? at : now,
+    };
+  };
   for (const [fromMonth, value] of want) {
     const r = have.get(fromMonth);
-    if (!r) await tx.insert(s.settingVersions).values({ key: snap.key, branchId, fromMonth, value, note: "Geri alındı", createdBy: by });
-    else if (r.value !== value) {
-      await tx.update(s.settingVersions).set({ value, note: "Geri alındı", createdBy: by, createdAt: new Date() }).where(eq(s.settingVersions.id, r.id));
-    }
+    if (!r) await tx.insert(s.settingVersions).values({ key: snap.key, branchId, fromMonth, value, ...restored(fromMonth) });
+    else if (r.value !== value) await tx.update(s.settingVersions).set({ value, ...restored(fromMonth) }).where(eq(s.settingVersions.id, r.id));
   }
   if (snap.key === POS_RATE_KEY) await syncBranchPosRate(tx, branchId);
   const range = diff ?? { from: snap.affected.from, through: snap.affected.through };
