@@ -26,8 +26,11 @@ dışa verir (`hesap-kurali-surumu.test.ts`'in src listesi genişlemedi). Paket:
 (Ürün Kârlılık, Cari hareketleri, Faturalar TOPLAM'ı) `ayToplam`; Faturalar satırının Net / tevkifat / ödenen KDV / panelde
 ödenen hücresi faturanın ayının kuralıyla `ayKurus`; Aylık Alımlar ay sütunu ayın kuralıyla, satır toplamı (bir ay bile sürüm 2 ise)
 yazılan hücrelerin `sumKurus`'u; Gelir-Gider yıl sütunu `aylarToplami` (sürüm 1 ayları ham, sürüm 2 ayları `sumKurus`); yatırım
-toplamı dosyanın ayının kuralıyla. Ekranın Gelir-gider yıl sütunu (`page.tsx` `totalOf`) ham toplam kaldı: sürüm 2 hücreleri kuruş
-olduğundan farkı yalnız kayan nokta artığı (kapsam dışı). Karakterizasyon: `tests/fixtures/paket-kitap-surum1.json` bu PR'dan
+toplamı dosyanın ayının kuralıyla. İnceleme bulguları: (1) Aylık Alımlar'ın kalem kalem farkı ve mal maliyeti tek kuruş ayında
+motorun yuvarlanmış mal alımından (`purchase:*` hücrelerinin `sumKurus`'u), ham `goodsPurchases`'tan değil; (2) `aylarToplami`
+`money.ts`'e taşındı, ekranın Gelir-gider yıl sütunu (`page.tsx` `totalOf`) da onu kullanır: kuruş altı elle girişte ekran ile
+kitap ayrışmaz (sürüm 1'de ham toplam, bit düzeyinde aynı). Gelir-gider kartlarının yıl toplamı (`insights.ts` `yearTotals`) ham
+kaldı. Karakterizasyon: `tests/fixtures/paket-kitap-surum1.json` bu PR'dan
 önceki kodla üretildi (tohum ve yarım kuruşlu sınır kayıtları, dört ay; bütün sayı hücrelerinin sha-256'sı ve değişen sekmelerin
 hücreleri `String(v)` ile); eski `packageSummary` testte referans. Kapalı ay çıpası ve golden değişmedi. `surum.test.ts`'in sabit
 "1 Aralık 2026" beklentisi biçim denetimine çevrildi. Sürüm 0.8.3. Göç yok. Sıradaki: EX1 PR 10; sürüm 2'nin etkinleştirilmesi

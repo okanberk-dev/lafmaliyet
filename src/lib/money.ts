@@ -85,6 +85,20 @@ export function ayToplam(tekKurus: boolean, list: readonly number[]): number {
   return tekKurus ? sumKurus(list) : surum1Kurus(list.reduce((a, b) => a + b, 0));
 }
 
+/**
+ * Ayların tutarlarının toplamı (Gelir-gider'in yıl sütunu; ekran ve çalışma kitabı aynı yardımcıdan, EX1 PR 11c): sürüm 1
+ * aylarının tutarları bugünkü gibi ham toplanır (o aylar yalnızsa sonuç `xs.reduce((a, b) => a + b, 0)` ile bit düzeyinde
+ * aynı), tek kuruş aylarının (sürüm ≥ 2; motorun `tekKurusAt(ay)`) motorda yuvarlanmış hücreleri tamsayı kuruşta
+ * (`sumKurus`); ikisi birden varsa ikisinin toplamı
+ */
+export function aylarToplami(tekKurusAt: (ay: string) => boolean, parts: readonly { month: string; v: number }[]): number {
+  const eski = parts.filter((p) => !tekKurusAt(p.month)).map((p) => p.v);
+  const ham = eski.reduce((a, b) => a + b, 0);
+  if (eski.length === parts.length) return ham;
+  const tek = sumKurus(parts.filter((p) => tekKurusAt(p.month)).map((p) => p.v));
+  return eski.length ? ham + tek : tek;
+}
+
 /** İki tutar yarım kuruştan az farklıysa aynıdır: |a − b| < 0,005 */
 export function ayniTutar(a: number, b: number): boolean {
   return Math.abs(a - b) < KURUS_ESIGI;

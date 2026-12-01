@@ -18,7 +18,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   düzeyinde aynı (eski kodla üretilmiş `tests/fixtures/paket-kitap-surum1.json`); sürüm 2 ayında Gelir-Gider hücreleri motorun
   değeri, yıl sütunu ve bütün TOPLAM'lar tamsayı kuruşta (`sumKurus`). Kopya yasağının izin listesinden iki dosya çıktı. Yeni
   `tests/paket-kitap-yuvarlama.test.ts`; PR 9 fikstürleri `tests/helpers/tek-kurus-fikstur.ts`'e taşındı. Göç yok, canlıda hiçbir ay
-  sürüm 2 değil. Sürüm 2'nin etkinleştirilmesi ayrı veri adımı, sahibin onayıyla. Sıradaki: EX1 PR 10.
+  sürüm 2 değil. İnceleme düzeltmesi: Aylık Alımlar'ın mal maliyeti sürüm 2'de motorun yuvarlanmış mal alımından; ekranın Gelir-gider
+  yıl sütunu da kitapla aynı `aylarToplami`'dan. Sürüm 2 etkinleşmeden önce: Gelir-gider kartlarının yıl toplamı (`yearTotals`) ham
+  toplam, ona da bakılacak. Sürüm 2'nin etkinleştirilmesi ayrı veri adımı, sahibin onayıyla. Sıradaki: EX1 PR 10.
 
 - **MK4-b tasarımı: ModPOS'un görünen izleri ve verisinin panele alınması** (1 Aralık; dal `mk4b-modpos-veri-tasarim`; yalnız belge,
   [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) ve

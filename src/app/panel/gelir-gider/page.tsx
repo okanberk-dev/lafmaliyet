@@ -19,6 +19,7 @@ import { manualOf } from "@/lib/cash-month";
 import { missingRevenueText, yearTotals } from "@/lib/calc/insights";
 import { MONTH_NAMES } from "@/lib/constants";
 import { monthLabel, pct, tl } from "@/lib/format";
+import { aylarToplami } from "@/lib/money";
 import { periodKasa } from "@/lib/asilpos/kasa";
 import { can, isReadOnly, openableHref, removedNotice } from "@/lib/roles";
 import { periodSalesSource } from "@/lib/sales-source";
@@ -178,7 +179,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
     const picked = idx.map((i) => calcs[i]);
     if (key.startsWith("ratio:")) {
       // Oranlar bütün cironun (ModPOS + laffogato.net online) payı
-      const rn = picked.reduce((a, c) => a + (c.revenueTotalNet ?? 0), 0);
+      const rn = aylarToplami(model.tekKurusAt, picked.map((c) => ({ month: c.month, v: c.revenueTotalNet ?? 0 })));
       if (!rn) return null;
       const num =
         key === "ratio:expenses" ? totalOf("total:expenses", idx) : key === "ratio:profit" ? totalOf("profit", idx) : totalOf(`total:${key.slice(6)}`, idx);
@@ -187,7 +188,8 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
     if (NO_TOTAL.has(key)) return null;
     const vals = picked.map((c) => model.pnlValue(c, key).value);
     if (vals.every((v) => v === null)) return null;
-    return vals.reduce<number>((a, v) => a + (v ?? 0), 0);
+    // Yıl sütunu çalışma kitabının "YILI" sütunuyla aynı yardımcıdan: sürüm 1 ayları ham, tek kuruş ayları tamsayı kuruşta
+    return aylarToplami(model.tekKurusAt, picked.map((c, i) => ({ month: c.month, v: vals[i] ?? 0 })));
   };
 
   // Satır adları: tedarikçi ve sabit gider adları girildiği gibi, diğerleri cümle düzeninde

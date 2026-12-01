@@ -24,7 +24,7 @@ import { buildWorkbook, pnlYearTotal, type CariExportRow, type ExportExtras } fr
 import { createModel, fixedMonthly, type Model } from "../src/lib/calc/engine";
 import type { Dataset, Invoice } from "../src/lib/calc/types";
 import { roundedPurchaseVat } from "../src/lib/kdv";
-import { kurus, sumKurus, toKurus } from "../src/lib/money";
+import { aylarToplami, kurus, sumKurus, toKurus } from "../src/lib/money";
 import { buildPackageWorkbook, packageSummary, type PackageData, type PackageSummary } from "../src/lib/muhasebe/paket";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
 import { FIKSTURLER, M, modelOf, seed as seed2 } from "./helpers/tek-kurus-fikstur";
@@ -545,4 +545,73 @@ test("muhasebe paketinin yükleyicisi ayın kuralını motordan verir (tekKurusA
     assert.match(s, /from "(\.\.\/)+(lib\/)?money"/, `${p}: money.ts'ten yuvarlar`);
     assert.doesNotMatch(s, /Math\.round\([^\n]*\*\s*100\s*\)\s*\/\s*100/, `${p}: yerel yuvarlama kaldı`);
   }
+});
+
+// ------------------------------------------------------------------ İnceleme bulguları (EX1 PR 11c)
+
+/** Aylık Alımlar'ın satırı (A sütununda adı geçen), yoksa null */
+function satirVarsa(ws: ExcelJS.Worksheet, ad: string): ExcelJS.Row | null {
+  for (let r = 1; r <= ws.rowCount; r++) if (ws.getRow(r).getCell(1).value === ad) return ws.getRow(r);
+  return null;
+}
+const KALEM = "Kalem kalem: mal alışına geçen (karışık faturalar)";
+
+test("bulgu 1, sürüm 2: yarım kuruşlu tek mal faturasında 'Kalem kalem' satırı çıkmaz; Mal maliyeti Gelir-gider'in mal alımına (motorun purchase:* hücreleri) eşit", () => {
+  const yarim: Invoice = { id: 30_000, date: "2026-10-03", supplier: "Yarım", description: null, invoiceNo: "Y-1", category: "Ambalaj", amount: 100.005, discount: 0, payable: 120.006, unpaid: false, note: null };
+  const temel = FIKSTURLER[0].ds;
+  for (const [surum, tek] of [[2, true], [undefined, false]] as const) {
+    const once = modelOf(temel, surum, "2026-01");
+    const model = modelOf({ ...temel, invoices: [...temel.invoices, yarim] }, surum, "2026-01");
+    const al = buildWorkbook(model, M, SURUM2_EXTRAS).getWorksheet("Aylık Alımlar")!;
+    const alOnce = buildWorkbook(once, M, SURUM2_EXTRAS).getWorksheet("Aylık Alımlar")!;
+    const months = [...new Set(model.ds.invoices.map((i) => i.date.slice(0, 7)))].sort();
+    const j = months.indexOf("2026-10");
+    assert.ok(j >= 0);
+    // Kalem kalem satırı faturadan önceki haliyle aynı (fatura mal kategorisinde, kalem kalem farkı yok)
+    const kOnce = satirVarsa(alOnce, KALEM);
+    const k = satirVarsa(al, KALEM);
+    assert.equal(k === null, kOnce === null, `sürüm ${surum ?? 1}: sahte 'Kalem kalem' satırı`);
+    if (k && kOnce) assert.equal(deger(k.getCell(2 + j)), deger(kOnce.getCell(2 + j)), `sürüm ${surum ?? 1}: Ekim kalem kalem farkı`);
+    const mal = al.getRow(satirVarsa(al, KALEM) ? k!.number + 1 : satir(al, "TOPLAM", 1).number + 1);
+    assert.match(String(mal.getCell(1).value), /^Mal maliyeti/);
+    months.forEach((m, jj) => {
+      const v = deger(mal.getCell(2 + jj))!;
+      const cells = [...model.pnlMonth(m).cells].filter(([key]) => key.startsWith("purchase:")).map(([, c]) => (c.value as number) ?? 0);
+      const panel = tek ? sumKurus(cells) : Math.round(model.goodsPurchases(m) * 100) / 100;
+      assert.equal(v, panel, `sürüm ${surum ?? 1}: Mal maliyeti ${m}`);
+      assert.equal(mal.getCell(2 + jj).note, undefined, `sürüm ${surum ?? 1}: ${m} iç denetim notu`);
+    });
+    // Ekim'in mal alımı: sürüm 2'de 100,005 motorda 100,01 (sıfırdan uzağa), kitap da aynı
+    if (tek) assert.equal(model.pnlValue(model.pnlMonth("2026-10"), "purchase:Yarım").value, 100.01);
+  }
+});
+
+test("bulgu 2: Gelir-gider yıl sütunu ekran ve çalışma kitabında aynı yardımcıdan (aylarToplami); kuruş altı elle girişte ikisi 1 kuruş ayrışmaz", () => {
+  const temel = FIKSTURLER[0].ds;
+  const elle = [
+    { month: "2026-08", rowKey: "fixed:1", amount: 80_000.123, note: "elle" },
+    { month: "2026-09", rowKey: "fixed:1", amount: 80_000.123, note: "elle" },
+  ];
+  const ds: Dataset = { ...temel, pnlEntries: [...temel.pnlEntries.filter((e) => !(e.rowKey === "fixed:1" && (e.month === "2026-08" || e.month === "2026-09"))), ...elle] };
+  for (const [surum, tek] of [[2, true], [undefined, false]] as const) {
+    const model = modelOf(ds, surum, "2026-01");
+    const calcs = YIL.map((m) => model.pnlMonth(m)).filter((c) => c.revenueTotalNet !== null);
+    const vals = calcs.map((c) => model.pnlValue(c, "fixed:1").value ?? 0);
+    const yil = pnlYearTotal(model, calcs, "fixed:1")!;
+    // Ekranın totalOf'u da aylarToplami(model.tekKurusAt, …): aynı girdiyle aynı sonuç
+    assert.ok(Object.is(yil, aylarToplami(model.tekKurusAt, calcs.map((c, i) => ({ month: c.month, v: vals[i] })))));
+    if (tek) assert.equal(yil, sumKurus(vals), "sürüm 2: yıl sütunu hücrelerin tamsayı kuruş toplamı");
+    else assert.ok(Object.is(yil, vals.reduce((a, b) => a + b, 0)), "sürüm 1: bugünkü ham toplam, bit düzeyinde");
+  }
+  // Sürüm 1 dalı bugünkü ekran toplamıyla bit düzeyinde aynı (sıra korunur), karışıkta iki dalın toplamı
+  const xs = [0.1, 0.2, 80_000.123, -0.125, 1.005];
+  const parts = xs.map((v, i) => ({ month: `2026-0${i + 1}`, v }));
+  assert.ok(Object.is(aylarToplami(() => false, parts), xs.reduce((a, b) => a + b, 0)));
+  assert.equal(aylarToplami(() => true, parts), sumKurus(xs));
+  assert.ok(Object.is(aylarToplami((m) => m >= "2026-03", parts), 0.1 + 0.2 + sumKurus(xs.slice(2))));
+  // Ekran yardımcıyı kullanır (sayfa sunucu bileşeni: kaynak denetimi)
+  const sayfa = readFileSync(join(root, "src/app/panel/gelir-gider/page.tsx"), "utf8");
+  const totalOf = sayfa.slice(sayfa.indexOf("const totalOf ="), sayfa.indexOf("const fixedNames"));
+  assert.equal((totalOf.match(/aylarToplami\(model\.tekKurusAt,/g) ?? []).length, 2, "totalOf: ciro ve satır toplamı aylarToplami ile");
+  assert.doesNotMatch(totalOf, /\.reduce\(/, "totalOf: ham reduce kaldı");
 });

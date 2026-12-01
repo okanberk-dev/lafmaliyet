@@ -24,7 +24,7 @@ import { purchaseVat, purchaseWithheld, roundedPurchaseVat } from "../../../lib/
 import { invoiceSourceLabel } from "../../../lib/import-labels";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "../../../lib/invoice-branch";
 import { monthKasa, salesMonthKasa, type MonthKasa } from "../../../lib/asilpos/kasa";
-import { ayKurus, ayToplam, sumKurus } from "../../../lib/money";
+import { ayKurus, aylarToplami, ayToplam, sumKurus } from "../../../lib/money";
 
 // ---------------------------------------------------------------------------- Biçimler
 
@@ -332,18 +332,6 @@ export function excelDate(date: string): Date {
 const monthName = (m: string) => MONTH_NAMES[Number(m.slice(5, 7)) - 1];
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-/**
- * Ayların tutarlarının toplamı (EX1 PR 11c): sürüm 1 aylarının tutarları bugünkü gibi ham toplanır (kapanıştaki kural; o
- * aylar yalnızsa sonuç bit düzeyinde aynı), tek kuruş aylarının (sürüm ≥ 2) motorda yuvarlanmış hücreleri tamsayı kuruşta
- * (`sumKurus`); ikisi birden varsa ikisinin toplamı
- */
-function aylarToplami(model: Pick<Model, "tekKurusAt">, parts: readonly { month: string; v: number }[]): number {
-  const eski = parts.filter((p) => !model.tekKurusAt(p.month)).map((p) => p.v);
-  if (eski.length === parts.length) return sum(eski);
-  const tek = sumKurus(parts.filter((p) => model.tekKurusAt(p.month)).map((p) => p.v));
-  return eski.length ? sum(eski) + tek : tek;
-}
-
 /** Aralık metni: "Temmuz 2026 – Eylül 2026", "Ekim 2026 ve sonrası", "Baştan beri" */
 function rangeText(r: MonthRange): string {
   const s = r.startMonth ?? null;
@@ -398,7 +386,7 @@ function historyText<T extends { fromMonth: string | null; versionId: number | n
 export function pnlYearTotal(model: Pick<Model, "pnlValue" | "tekKurusAt">, calcs: PnlMonthCalc[], key: string): number | null {
   if (key.startsWith("ratio:")) {
     // Oranlar bütün cironun (ModPOS + laffogato.net online) payı; online satış yoksa ModPOS cirosu
-    const rn = aylarToplami(model, calcs.map((c) => ({ month: c.month, v: c.revenueTotalNet ?? 0 })));
+    const rn = aylarToplami(model.tekKurusAt, calcs.map((c) => ({ month: c.month, v: c.revenueTotalNet ?? 0 })));
     if (!rn) return null;
     const of = key.slice(6);
     const numerator = pnlYearTotal(model, calcs, of === "expenses" ? "total:expenses" : of === "profit" ? "profit" : `total:${of}`);
@@ -408,7 +396,7 @@ export function pnlYearTotal(model: Pick<Model, "pnlValue" | "tekKurusAt">, calc
   const vals = calcs.map((c) => model.pnlValue(c, key).value);
   if (vals.every((v) => v === null)) return null;
   // Yıl toplamı ayların hücrelerinden, ayın kuralıyla: tek kuruş ayları tamsayı kuruşta (EX1 PR 11c)
-  return aylarToplami(model, calcs.map((c, i) => ({ month: c.month, v: vals[i] ?? 0 })));
+  return aylarToplami(model.tekKurusAt, calcs.map((c, i) => ({ month: c.month, v: vals[i] ?? 0 })));
 }
 
 // ---------------------------------------------------------------------------- Çalışma kitabı
@@ -1574,8 +1562,15 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
   totalRow(al, tr);
   // Kalem kalem sınıflandırma (src/lib/invoice-split.ts): karışık faturanın hammaddeye bağlı kalemleri mal alışı,
   // mal faturasının nedenli "hammadde değil" kalemi gider. Kategori satırları faturanın kategorisiyle (SUMIFS) kalır;
-  // fark ayrı satırda, mal maliyeti panelinkiyle aynı
-  const shift = months.map((m, j) => ayHucresi(j, model.goodsPurchases(m) - sum(GOODS_CATEGORIES.map((g) => byCat.get(g)?.[months.indexOf(m)] ?? 0))));
+  // fark ayrı satırda, mal maliyeti panelinkiyle aynı. Panelin ay mal alımı: sürüm 1 ayında bugünkü gibi ham
+  // `goodsPurchases`; tek kuruş ayında motorun yuvarlanmış değeri, Gelir-gider'in tedarikçi hücrelerinin (`purchase:*`,
+  // motorda kuruşa yuvarlı) tamsayı kuruş toplamı. Kitap ham tutarı kendisi yuvarlamaz (EX1 PR 11c inceleme bulgusu 1)
+  const panelMal = months.map((m, j) =>
+    tekM[j]
+      ? sumKurus([...model.pnlMonth(m).cells].filter(([k]) => k.startsWith("purchase:")).map(([, c]) => (typeof c.value === "number" ? c.value : 0)))
+      : model.goodsPurchases(m),
+  );
+  const shift = months.map((m, j) => ayHucresi(j, panelMal[j] - sum(GOODS_CATEGORIES.map((g) => byCat.get(g)?.[j] ?? 0))));
   if (shift.some((v) => Math.abs(v) >= 0.01)) {
     const r = al.rowCount + 1;
     rowOf.set("__kalem", r);
@@ -1599,7 +1594,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
   gr.getCell("c").note = "Gelir-gider sekmesindeki AYLIK MAL ALIMI TOPLAMI (elle girilen DİĞER market alımları hariç) ile aynıdır.";
   // Panelin mal maliyeti hesabıyla aynı olduğunu iç denetim olarak doğrula (farklıysa formülde sorun var)
   months.forEach((m, j) => {
-    if (Math.abs(model.goodsPurchases(m) - goodsVal(j)) >= 0.01) gr.getCell(m).note = `Panel bu ay ${tl(model.goodsPurchases(m))} hesaplıyor.`;
+    if (Math.abs(panelMal[j] - goodsVal(j)) >= 0.01) gr.getCell(m).note = `Panel bu ay ${tl(panelMal[j])} hesaplıyor.`;
   });
   for (const cat of separateCats) {
     const row = addCategoryRow(cat, `${cat} (kafe dışı, TOPLAM'a girmez)`);
