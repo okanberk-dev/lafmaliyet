@@ -117,20 +117,49 @@ yönetici ekranındadır (Ayarlar'ı açabilen roller); kasa, site ve AsilPOS Uz
 ekler; CI'daki "sürüm uyarısı" işi `src/` değişip sürüm artmadıysa ya da notlar değişmediyse uyarır, işi düşürmez
 (`scripts/ci/surum-uyarisi.mjs`, testi `tests/surum.test.ts`).
 
-## 7. Hesap kuralı sürümü (EX1 PR 8, 1 Aralık 2026)
+## 7. Hesap kuralı sürümü (EX1 PR 8, PR 9; 1 Aralık 2026)
 
 Rakam değiştiren her hesap kuralı (EX1 PR 9 ve 10) ay bazlı bir sürümle yürürlüğe girer: `hesapSurumu`, ay bazlı ayarlardan
-biri (aynı `setting_versions` düzeneği; kod `src/lib/month-settings.ts` `CALC_VERSION_KEY`). **Bu sürümde yalnız altyapı vardır:
-hiçbir kural sürüme bakmaz, sürüm kaç olursa olsun hiçbir rakam değişmez** (`tests/hesap-kurali-surumu.test.ts`; kapalı ay çıpası
-ve golden değişmeden geçer).
+biri (aynı `setting_versions` düzeneği; kod `src/lib/month-settings.ts` `CALC_VERSION_KEY`). **Sürüm 1 aylar (sürüm satırı
+olmayan her ay, kapalı aylar dahil) bit düzeyinde bugünkü rakamlardır** (kapalı ay çıpası ve golden değişmeden geçer);
+**sürüm 2 ve üstü aylarda tek kuruş politikası işler** (aşağıda). Kod PR'ı rakam değiştirmez: rakam yalnız sürüm 2 bir aydan
+itibaren girilince değişir.
+
+- **Sürüm 2: tek kuruş politikası (EX1 PR 9; `tests/tek-kurus-surum2.test.ts`).** Yalnız ayın sürümü ≥ 2 ise (motorda tek
+  kapı: `createModel › tekKurus`):
+  - Gelir-gider'in hesaplanan her hücresi çıkışta kuruşa yuvarlanır, elle girilen değer olduğu gibi kalır. Bölüm toplamları,
+    giderler ve ay kârı yuvarlanmış hücrelerden tamsayı kuruşta alınır (Σ hücre = bölüm, Σ bölüm = kâr, tam eşitlik).
+  - Banka POS komisyonunun şube-ay parçası (kartsız ay dahil) kuruştur; "Tümü" şubelerin kuruşlarının toplamıdır.
+  - Ciro KDV hariç kuruştur, KDV = ciro − net (`posNet`; gün gün olmayan dalda da). Online gelir satırları kuruştur.
+  - Kasadan türeyen banka ve kartlı pay tutarlardan türetilir (Σ banka kartı ÷ Σ ciro), 4 ondalığa yuvarlanmaz; elle yazılan
+    oran olduğu gibi kalır.
+  - Satışlar'ın kartsız ay komisyonu Gelir-gider'in komisyonunu satırlara ciro payıyla bölür (`dagit`): Satışlar komisyonu =
+    Gelir-gider komisyonu. Ayın cirosu girilmemişse satır formülünün toplamı kuruşa yuvarlanıp paylaştırılır. İki istisna,
+    ikisi de kartlı dalın mevcut davranışıyla aynıdır: (1) süren ayda satış listesi kasa raporlarından kısaysa
+    (`listPeriod`) ayın bugüne kadarki komisyonu listenin günlerine ait değildir, satır formülü (ciro × komisyon × kartlı oran)
+    kalır ve Satışlar Gelir-gider'den ayrılır (liste kasaya yetişince eşitlenir); (2) Gelir-gider'de elle yazılmış
+    `commission:pos` hücresi (ör. banka dekontu) Satışlar'a geçmez, Satışlar hesaplanan tutarı paylaştırır. Satışlar,
+    Genel bakış ve açıklama metinleri bu eşitlik varken "Gelir-gider'in banka POS komisyonunun ciro payı (banka kartı payı,
+    yemek kartı hariç)" der (`model.salesCommissionIsPnl`).
+  - **Ara değerler ham kalır:** stok, devir, ürün maliyeti ve maliyet oranı zincirine yuvarlama sızmaz (yuvarlama yalnız çıktıda);
+    "şube kırılımı" (`byBranch`) ve Genel bakış'ın reçeteye göre (teorik) sabit gider kırılımı bu PR'ın kapsamı dışında ham.
+  - Etki: hücre başına en çok yarım kuruş, ay kârında tipik olarak 0 – birkaç kuruş; Satışlar'da kartsız ayda komisyon ve brüt kâr
+    Gelir-gider'e eşitlenmenin farkı kadar oynar (yüzlerce lira olabilir). Kasadan gelen payın yuvarlamasının payı
+    ciro × oran × %0,005'i geçmez.
+  - **PR 11c gelmeden sürüm 2 etkinleştirilmez:** muhasebe paketi ve çalışma kitabının yıl sütunu bu PR'da değişmedi. Çalışma
+    kitabının ay hücreleri ekranla aynı değerdir (motorun yuvarlanmış değeri); paketin kendi `r2` toplamıyla ve yıl sütununun
+    kayan nokta toplamıyla olası kuruş farkları PR 11c'ye kalır.
+  - Geri alma: açık ayda sürüm satırı kaldırılınca rakamlar anında sürüm 1'e döner. Ay sürüm 2'de kapanırsa o ay sürüm 2'de
+    sabittir; sürüm dalları kodda kalır, silinmez.
+  - Etkinleştirme ayrı bir veri adımıdır (sahibin onayıyla, açık en eski aydan, günlüğe yazılarak); bu PR'da girilmedi.
 
 - **Değer:** tamsayı, en az 1, en çok 3. **Taban 1** = bugünkü kurallar: sürüm satırı olmayan her ay (kapalı aylar dahil) 1'dir.
   Yeni kurulum ve testler 1'de. `settings` tablosundaki bir `hesapSurumu` satırı okunmaz (taban hep 1; sürüm yalnız sürüm
-  satırlarından gelir). 2 ve 3 sonraki PR'larda anlam kazanır (2 = motorda tek kuruş politikası, 3 = personel maliyeti yasal
-  bordrodan).
+  satırlarından gelir). 2 = motorda tek kuruş politikası (EX1 PR 9), 3 = personel maliyeti yasal bordrodan (sonraki PR;
+  o zamana dek 3 de sürüm 2'nin kuralını taşır).
 - **Ekran:** Ayarlar › Hesap kuralı sürümü. Ayarlar sayfasının tamamı yöneticiye açıktır; müdür, personel ve muhasebeci
   göremez ve eylem (`saveCalcRuleVersion`) `requireAdmin` ile başlar. Kart ve eylem genel ayar formunun (`saveSettings`) dışındadır.
-  Açıklama metni "şimdilik hiçbir hesap kuralı bu sürüme bakmıyor" der; 2 ve 3'ü yalnız yeni bir kural duyurulduğunda girin.
+  Açıklama metni sürüm 2'yi anlatır ve muhasebe paketinin henüz bu kurala geçmediğini söyler; 2'yi yalnız duyurulduğunda girin.
 - **Yalnız "şu aydan itibaren":** "yalnız bu ay" kipi bu anahtar için kapalıdır (seçicide yok, sunucu da reddeder; `fromOnlyKey`).
 - **Geriye dönmez:** önceki aydaki değerden küçük değer reddedilir; sonraki kayıtlı sürümden büyük değer de reddedilir (araya
   girince sonraki ay geriye dönerdi; önce o değişiklik kaldırılır). Saf denetim `versionChangeProblem`, sunucuda
@@ -140,6 +169,7 @@ ve golden değişmeden geçer).
   yüzden etkinleştirme (PR 9, PR 10) bir veri adımıdır: sahibin onayıyla, önce kapanış kontrol edilerek girilir.
 - **Kaldırma:** girilen sürüm Ay bazlı değişiklikler'den kaldırılır; o aylar tabana (1) döner. İşlem geçmişinde "Hesap kuralı
   sürümü sürüm 1 → sürüm 2 (Aralık 2026'dan itibaren)".
-- **Motor:** `createModel` `stOf(ay).hesapSurumu`'nu `hesapSurumuAt(ay)` olarak dışarı verir; hiçbir hesap buna dallanmaz
-  (test, kaynakta kullanım yerlerini sayar). İlk kullanan EX1 PR 9'dur.
+- **Motor:** `createModel` `stOf(ay).hesapSurumu`'nu `hesapSurumuAt(ay)` olarak dışarı verir; kural koduna tek kapıdan,
+  `tekKurus(ay)` (sürüm ≥ 2) bayrağından bakar (test, kaynakta kullanım yerlerini sayar ve src'de sürümü anan dosya listesini
+  sabitler).
 - Göç yoktur: `setting_versions.key` serbest metindir.

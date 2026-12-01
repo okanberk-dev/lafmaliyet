@@ -4,6 +4,16 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.8.1 (1 Aralık 2026)
+
+**İç düzenleme; Ayarlar'da sürüm 2 seçilmedikçe rakam değişmez**
+- Hesap kuralı sürümü bölümüne ilk kural geldi: sürüm 2, "tek kuruş" kuralı. Sürüm 2 seçilen aydan itibaren Gelir-gider'deki her
+  tutar kuruşa yuvarlanır, satırların toplamı ile toplam ve kâr her zaman tutar, "Tümü" şubelerin toplamıyla aynı çıkar ve
+  kartsız ayda Satışlar'daki komisyon Gelir-gider'deki komisyona eşit olur. Açık ayda fark hücre başına en çok yarım kuruştur
+  (kârda birkaç kuruş); yalnız kartsız ayda, kartlı oran kasa raporundan gelip ciro elle yazılmışsa komisyon birkaç on
+  kuruş oynayabilir; kapanmış aylar değişmez. Şimdilik hiçbir ayda sürüm 2 seçilmedi, yani bugünkü hiçbir rakam değişmedi.
+  Muhasebe paketi bu kurala henüz geçmedi; sürüm 2'yi o duyurulana kadar seçmeyin.
+
 ## 0.8.0 (1 Aralık 2026)
 
 **Stok**

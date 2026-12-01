@@ -75,6 +75,12 @@ const biggestFirst = (rows: BreakdownRow[]) => [...rows].sort((a, b) => b.amount
  */
 export const POS_COMMISSION_SALES_NOTE =
   "Satış raporunun tahmini: kartlı oran yemek kartı satışını da içerir. Gelir-gider'deki banka POS komisyonu yalnız banka kartı payıyla hesaplanır, yemek kartlarının komisyonu kendi faturalarıyla sayılır; kasa raporu olan ayda iki rakam farklı çıkar.";
+/**
+ * Sürüm 2 (tek kuruş politikası), kasa kartı olmayan ay: Satışlar'ın komisyonu Gelir-gider'in banka POS komisyonunun ciro
+ * payıdır, iki rakam eşittir (`model.salesCommissionIsPnl`)
+ */
+export const POS_COMMISSION_SALES_NOTE_PNL =
+  "Gelir-gider'deki banka POS komisyonu (ciro × komisyon oranı × banka kartı payı, yemek kartı hariç; yemek kartlarının komisyonu kendi faturalarıyla sayılır) satışlara ciro payıyla bölünür: iki sayfa aynı rakamı gösterir.";
 
 const salesHref = (month: string, durum?: string) => `/panel/satislar?ay=${month}${durum ? `&durum=${durum}#satirlar` : ""}`;
 /** Gelir-gider: ayın yılı; telefondaki tek ay görünümü de o ayla açılır (month-view.tsx ile aynı adres) */
@@ -213,7 +219,11 @@ function grossRows(model: Model, d: DashboardData): BreakdownRow[] {
       // Kasa kartı olan ayda Gelir-gider'in banka POS komisyonunun kuralı (engine salesPosCommission): ay bitince aynı tutar,
       // süren ayda liste kasa raporlarından kısaysa listenin günleriyle. Yoksa satış raporunun tahmini: kartlı oran yemek
       // kartını da içerir (Gelir-gider'in banka POS komisyonu yalnız banka kartı payıyla)
-      sub: salesPosSub(model.salesPosCommission(d.month)) ?? `Ciro × ${rate(st.komisyon)} × kartlı oran ${rate(model.cardShareOf(d.month).rate)} (yemek kartı dahil)`,
+      sub:
+        salesPosSub(model.salesPosCommission(d.month)) ??
+        (model.salesCommissionIsPnl(d.month)
+          ? `Gelir-gider'in banka POS komisyonu (kartsız ay): ciro × ${rate(st.komisyon)} × banka kartı payı ${rate(model.bankShareOf(d.month).rate)} (yemek kartı hariç), ciro payıyla`
+          : `Ciro × ${rate(st.komisyon)} × kartlı oran ${rate(model.cardShareOf(d.month).rate)} (yemek kartı dahil)`),
       amount: -t.commission,
     },
   ];

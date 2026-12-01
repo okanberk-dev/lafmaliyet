@@ -19,6 +19,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   göç içi denetimli kopya, çift yazma, doğrulama (uç bayt eşit, bütün kapalı aylar kuruşu kuruşuna), PR planı b1–b4, MK3 denetim listesi ve
   sahibe 6 soru. Sıradaki: MK4-b1 (görünen metinler). Kod ve veri değişmedi.
 
+- **EX1 PR 9: sürüm 2, motorda tek kuruş politikası** (1 Aralık; dal `ex1-surum2-tek-kurus`; sürüm 0.8.1, iç düzenleme: Ayarlar'da
+  sürüm 2 seçilmedikçe rakam değişmez; [docs/AYARLAR.md](docs/AYARLAR.md) §7, [docs/KOMISYON.md](docs/KOMISYON.md) §6,
+  [docs/hesap-sozlesmesi.md](docs/hesap-sozlesmesi.md) §12): `createModel › tekKurus(ay)` (sürüm ≥ 2) ile Gelir-gider'in
+  hesaplanan her hücresi kuruş, bölüm / gider / kâr `sumKurus`; şube-ay POS komisyonu (kartsız dahil) kuruş, "Tümü" Σ şube;
+  `posNet` byDay olmayan dalı net kuruş, KDV = ciro − net; kasadan gelen pay tutardan türer (H7); Satışlar'ın kartsız ay
+  komisyonu `dagit` ile Gelir-gider'in tutarını satırlara böler. Sürüm 1 aylar bit düzeyinde aynı (çıpa ve golden değişmedi;
+  eski beklentiler "sürüm 1" başlıklı); ara değerler ham (zincir testi). Yeni `tests/tek-kurus-surum2.test.ts`. **PR 11c gelmeden
+  sürüm 2 etkinleştirilmez** (muhasebe paketi ve çalışma kitabı yıl sütunu değişmedi); etkinleştirme ayrı veri adımı, sahibin
+  onayıyla. `docs/hesap-sozlesmesi.md` değişti: **kasa deposunda eş PR gerekli** (SHA sabiti). Sıradaki: EX1 PR 10.
+
 - **ST1-3: sürekli stok, fatura girişi** (1 Aralık; dal `st1-3-fatura-girisi`, panel 0.8.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)):
   açık dönemli şubede şubenin faturalarının hammaddeye bağlı kalemleri başlangıçtan itibaren faturanın gününde, kendi birim
   maliyetiyle FIFO partisi olarak girer (elle girilen ya da Paraşüt; iade faturası çıkış, en yeni katmandan; faturanın şubesi

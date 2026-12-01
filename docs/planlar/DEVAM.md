@@ -62,6 +62,22 @@ aktarım), `rules-2027.ts` `r2`, `cari/balance.ts` `EPS`. **Taşınmayanlar ve n
 toleranslı biçim) kırmızı yapar; izin listesi 150 satır (PR 11a/11b/11c/11d, "PR 11", "dış sistem", "para değil" etiketli) ve
 yalnız küçülür. Sürüm 0.5.1. Kasa deposunda `docs/hesap-sozlesmesi.md` ve SHA sabiti eş PR ister. Sıradaki: EX1 PR 8.
 
+## EX1-PR9 (1 Aralık 2026): sürüm 2, motorda tek kuruş politikası (dal ex1-surum2-tek-kurus)
+
+Motor yalnız `tekKurus(ay)` (= `hesapSurumuAt(ay) >= 2`) ile dallanır; sürüm 1 dalları (bugünkü ham yol) silinmez. `pnlMonth`:
+`auto()` ve öteki hesaplanan hücreler (`purchase:*`, `expense:*`, `commission:*`, `site:*`, devir) çıkışta `kurus`, elle değer aynen;
+bölüm toplamları `addSection` ile biriken parçalardan `sumKurus`; `cogs`, `expenses`, `profit`, `revenueTotalNet`, `shared.total`
+`sumKurus`. `kartsizAyPosOf` kuruş, `posCommission` ve `kartsizAyPos` `sumKurus` ("Tümü" = Σ şube). `posNet` byDay olmayan
+dalı `net = kurus(…)`, `vat = ciro − net` (byDay dalında `r2` yerine `kurus`). H7: `exactTillShare` ile kasadan gelen banka ve
+kartlı pay tutarlardan (Σ banka ÷ Σ ciro; `cash-month.ts` 4 ondalıkla üretmeye devam eder, sürüm 1 ve gösterim için), elle oran
+aynen. Satışlar `monthSales`: kasa kartı olmayan ayda `dagit(kartsizAyPos(ay), satır cirosu)`; ciro girilmemişse satır formülünün
+toplamı kuruşa yuvarlanıp paylaşılır. Karar: `hesap-kurali-surumu.test.ts`'in src dosya listesi genişlemedi (sürüm yalnız `engine.ts`'ten okunur). Satışlar'ın kartlı dalı (`pos × ciro ÷ liste`) ve Genel bakış'ın teorik sabit gider
+kırılımı ile `byBranch` ham bırakıldı (görev kapsamı: kartsız dal). Muhasebe paketi ve çalışma kitabı yıl sütunu değişmedi
+(PR 11c); ay hücreleri ekranla aynı değer. Ayarlar kartının metni sürüm 2'yi anlatır. Testler: çıpa ve golden DEĞİŞMEDEN;
+`kart-komisyonu-tumu` ve `hesap-uyumu-faz1` eski beklentileri "sürüm 1"; yeni `tek-kurus-surum2.test.ts`; `hesap-kurali-surumu.test.ts`
+güncellendi; `hesap-sozlesmesi.test.ts` SHA sabiti yeni (kasa eş PR'ı gerekli, ana oturum açar). Sürüm 0.8.1. Etkinleştirme
+(Aralık 2026'dan itibaren `hesapSurumu = 2`) sahibin onayıyla ve PR 11c'den sonra. Sıradaki: EX1 PR 10.
+
 ## EX1-PR8 (1 Aralık 2026): hesap kuralı sürümü altyapısı (dal ex1-hesap-kurali-surumu)
 
 `hesapSurumu` ay bazlı ayar anahtarı (`MONTH_SETTING_KEYS`; tamsayı 1..3, taban `BASE_MONTH`'ta 1, `DEFAULT_SETTINGS` 1;

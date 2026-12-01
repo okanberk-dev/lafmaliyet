@@ -275,10 +275,18 @@ tutarla sayılır:
 | Şubenin ayı | Tutar | Yuvarlama |
 | --- | --- | --- |
 | Kasa kartı var (ciro kasa raporlarından, kartlı oran elle yazılmamış) | banka kartı × şubenin POS oranı (Şubeler) | kuruşa, yarım kuruş yukarı |
-| Kasa kartı yok (ciro ya da kartlı oran elle yazılmış): **kartsız ay formülü** | ciro × Ayarlar'daki komisyon oranı × şubenin banka kartı payı | yuvarlanmaz (kapalı ay ve beyan edilmiş rakamlar bu tutara bağlı) |
+| Kasa kartı yok (ciro ya da kartlı oran elle yazılmış): **kartsız ay formülü** | ciro × Ayarlar'daki komisyon oranı × şubenin banka kartı payı | sürüm 1: yuvarlanmaz (kapalı ay ve beyan edilmiş rakamlar bu tutara bağlı); **sürüm 2: kuruşa, yarım kuruş yukarı** |
 
-Tümü = kuruşa yuvarlanmış kart tutarlarının toplamı + yuvarlanmamış kartsız ay tutarlarının toplamı; tek şube
-görünümündeki yuvarlamanın aynısı olduğu için arada kuruş farkı oluşmaz. Önceden iki durumda toplam tutmuyordu: ayın
+Sürüm 1'de Tümü = kuruşa yuvarlanmış kart tutarlarının toplamı + yuvarlanmamış kartsız ay tutarlarının toplamı; tek şube
+görünümündeki yuvarlamanın aynısı olduğu için arada kuruş farkı oluşmaz. **Sürüm 2'de** (EX1 PR 9, ay bazlı hesap kuralı
+sürümü; [AYARLAR.md](AYARLAR.md) §7) her şube-ay parçası kuruştur ve Tümü parçaların tamsayı kuruştaki toplamıdır; kasadan
+gelen banka payı 4 ondalığa yuvarlanmaz, kasa tutarlarından (Σ banka kartı ÷ Σ ciro) türetilir, elle yazılan kartlı oran olduğu
+gibi kalır. Kartsız ayda Satışlar da aynı tutarı kullanır: Gelir-gider'in komisyonu satırlara ciro payıyla (en büyük kalan
+yöntemi) bölünür, satırların toplamı Gelir-gider'in komisyonuna eşittir (sürüm 1'de Satışlar kartsız ayı satır cirosu × oran ×
+kartlı oranla ayrı hesaplar ve iki sayfa farklı çıkabilir). Sürüm 2'de iki istisna: süren ayda satış listesi kasa
+raporlarından kısaysa Satışlar satır formülünü korur (ayın tamamının komisyonu listenin günlerine bölünmez; liste kasaya
+yetişince eşitlenir), ve Gelir-gider'de elle yazılmış `commission:pos` hücresi Satışlar'a geçmez (Satışlar hesaplanan tutarı
+paylaştırır; kartlı dal da elle hücreyi izlemez). Önceden iki durumda toplam tutmuyordu: ayın
 hiçbir şubesinde kasa kartı yokken toplam ciroya tek kartlı oran uygulanıyordu (oranı yalnız bir şube yazdıysa onunki
 öbür şubenin cirosuna da); şubelerden birinin kasa kartı olup öbürününki yokken kartsız şube "Tümü"de şubenin POS
 oranıyla, kendi görünümünde Ayarlar'daki oranla sayılıyordu. Kasa kartı olan aylar ve tek şubeli eski aylar değişmedi. Kartsız ay formülünün ölçütü ayın yaşı değil kasa kartının

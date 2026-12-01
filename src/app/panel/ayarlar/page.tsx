@@ -523,7 +523,7 @@ async function SettingsContent() {
           model.ds.branchView?.kind === "fiziksel" && branches.filter((b) => b.active && b.kind === "fiziksel").length > 1 ? model.ds.branchView.name : null
         }
       />
-      {/* Hesap kuralı sürümü (EX1 PR 8): yalnız yönetici (sayfa requireAdmin), "şu aydan itibaren"; henüz hiçbir kural bakmıyor */}
+      {/* Hesap kuralı sürümü (EX1 PR 8): yalnız yönetici (sayfa requireAdmin), "şu aydan itibaren"; sürüm 2 = tek kuruş politikası (EX1 PR 9) */}
       <CalcVersionCard
         months={effectiveMonths}
         versions={versionsOf(model.ds.settingVersions, CALC_VERSION_KEY).map((v) => ({ key: v.key, branchId: "", fromMonth: v.fromMonth, value: v.value }))}

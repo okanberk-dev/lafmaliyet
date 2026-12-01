@@ -10,10 +10,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 /**
- * docs/hesap-sozlesmesi.md'nin SHA-256 özeti (AsilPOS ile aynı olmalı). EX1 PR 7 §12 "Yuvarlama yeri"ni ekledi: kasa
- * deposundaki kopya ve testin sabiti eş kasa PR'ıyla bu belgeye eşitlenir (önceki özet d447b402…).
+ * docs/hesap-sozlesmesi.md'nin SHA-256 özeti (AsilPOS ile aynı olmalı). EX1 PR 7 §12 "Yuvarlama yeri"ni ekledi (özet
+ * 5ea44107…, önceki d447b402…); EX1 PR 9 §12'yi sürüm 2'nin (tek kuruş politikası) kuralıyla güncelledi: kasa deposundaki
+ * kopya ve testin sabiti eş kasa PR'ıyla bu belgeye eşitlenir.
  */
-const HESAP_SOZLESMESI_SHA256 = "5ea44107514dd9eb1c10e254f26c5bbc0807a937306a247ecd10bcb78973656f";
+const HESAP_SOZLESMESI_SHA256 = "7e08ebe9b6c10eba3f9659f64850b93f0564e61df4ed226dd53154233f4ce903";
 
 const root = join(__dirname, "..");
 
