@@ -110,9 +110,15 @@ test("409 not_listed ve site_closed: kendi metni (bağlantıyı kaldır denmez),
   const closed = pushFailureMessage({ kind: "http", status: 409, error: "site_closed" }, consequence);
   assert.match(closed, /menüden kaldırılmış/);
   assert.doesNotMatch(closed, /Bağlantıyı kaldır|L fiyatı/);
+  // Site S4 (laffogato #317): kaldırılmış kalemi açma 409 `archived`; eski panel bunu single_size metnine düşürüp
+  // "Bağlantıyı kaldır" diyordu (bağ koparılırsa geri koyma ve fiyat geçmişi kaybolur)
+  const archived = pushFailureMessage({ kind: "http", status: 409, error: "archived" }, consequence);
+  assert.match(archived, /menüden kaldırılmış \(Kaldırılanlar'da\)/);
+  assert.match(archived, /Menüye geri koy/);
+  assert.doesNotMatch(archived, /Bağlantıyı kaldır|L fiyatı/);
   // single_size bugünkü metniyle
   assert.match(pushFailureMessage({ kind: "http", status: 409, error: "single_size" }, consequence), /L fiyatı yok/);
-  for (const error of ["stale", "not_listed", "site_closed"]) assert.ok(isStaleFailure(new Error("x", { cause: { kind: "http", status: 409, error } })), error);
+  for (const error of ["stale", "not_listed", "site_closed", "archived"]) assert.ok(isStaleFailure(new Error("x", { cause: { kind: "http", status: 409, error } })), error);
   assert.equal(isStaleFailure(new Error("x", { cause: { kind: "http", status: 409, error: "single_size" } })), false);
   assert.equal(isStaleFailure(new Error("x", { cause: { kind: "http", status: 400, error: "not_listed" } })), false);
 });

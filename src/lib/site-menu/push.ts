@@ -143,7 +143,7 @@ export function planPush(input: {
 
 /**
  * Yazımın neden olmadığı: ağ, zaman aşımı ya da sitenin HTTP yanıtı (400'de bozuk alan; `error` sitenin hata kodu:
- * 409'da `stale` / `single_size` / `not_listed` / `site_closed`, 404'te `not_found`; gövde JSON değilse null)
+ * 409'da `stale` / `single_size` / `not_listed` / `site_closed` / `archived`, 404'te `not_found`; gövde JSON değilse null)
  */
 export type PushFailure =
   | { kind: "network" }
@@ -182,7 +182,7 @@ export function pushFailureMessage(failure: PushFailure, consequence = "fiyat de
       return `Sitede panel menü ucu yok (laffogato.net güncel değil); ${consequence}.`;
     case 409:
       if (failure.error === "stale") return staleMessage(consequence, { reloaded: false, sitePrice: null });
-      if (failure.error === "not_listed" || failure.error === "site_closed") return siteStateMessage(failure.error, consequence, false);
+      if (failure.error === "not_listed" || failure.error === "site_closed" || failure.error === "archived") return siteStateMessage(failure.error, consequence, false);
       // Sitenin `single_size`'ı: kalem sitede tek boy (L fiyatı 0), L'ye bağlı ürün gönderdi. Panelin kopyası eskiyken
       // olur (planPush kopyada tek boyu görse göndermezdi); tekrar denemek işe yaramaz
       return `Bu ürünün site bağlantısı kopuk: kalemin sitede L fiyatı yok; ${consequence}. Bağlantıyı kaldır ya da ürünü kalemin M (tek) fiyatına bağla.`;
@@ -201,10 +201,11 @@ export function pushFailureMessage(failure: PushFailure, consequence = "fiyat de
 
 /**
  * Sitenin "durum sitede bu arada değişti" 409'ları: `stale` (expect tutmadı), `not_listed` (kalem ana şubede listesiz:
- * Marina'ya özel kalem, panelin kopyası eskiyken; P5) ve `site_closed` (kalem sitede menüden kalkmış). Üçünde de hiçbir
- * şey yazılmadı ve panel sitenin güncel menüsünü okur
+ * Marina'ya özel kalem, panelin kopyası eskiyken; P5), `site_closed` (kalem sitede menüden kalkmış) ve `archived`
+ * (kalem sitede "Menüden kaldır" ile Kaldırılanlar'da; site S4, laffogato #317: kaldırılmış kalemi açma ya da satışa
+ * açma). Dördünde de hiçbir şey yazılmadı ve panel sitenin güncel menüsünü okur; bağlantı kopuk değildir
  */
-export const SITE_STATE_ERRORS: readonly string[] = ["stale", "not_listed", "site_closed"];
+export const SITE_STATE_ERRORS: readonly string[] = ["stale", "not_listed", "site_closed", "archived"];
 
 /** Hata sitenin durum 409'u mu (SITE_STATE_ERRORS; pushSaleChange UserError'ın `cause`'una koyar): eylem sayfayı yeniler */
 export function isStaleFailure(e: unknown): boolean {
@@ -219,12 +220,19 @@ export function isStaleFailure(e: unknown): boolean {
  * şubede listesiz kalemi açmak; menüden kalkmış kalemi açmak). Hiçbir şey yazılmadı; tekrar denemek ya da bağlantıyı
  * kaldırmak çözüm değil, panel sitenin güncel menüsünü okur. `reloaded`: hemen okundu
  */
-export function siteStateMessage(error: "not_listed" | "site_closed", consequence: string, reloaded: boolean): string {
+export function siteStateMessage(error: "not_listed" | "site_closed" | "archived", consequence: string, reloaded: boolean): string {
   const what =
     error === "not_listed"
       ? "Bu ürün sitede ana şubenin (web) menüsünde değil, yalnız öbür şubenin müşteri menüsünde (sitede bu arada değişti)"
-      : "Bu ürün sitede menüden kaldırılmış (sitede bu arada değişti)";
-  const tail = error === "not_listed" ? " Satışta / tükendi o şubenin kasasından değişir; müşteri menüsü Satıldığı şubeler kartından." : "";
+      : error === "archived"
+        ? "Bu ürün sitede menüden kaldırılmış (Kaldırılanlar'da)"
+        : "Bu ürün sitede menüden kaldırılmış (sitede bu arada değişti)";
+  const tail =
+    error === "not_listed"
+      ? " Satışta / tükendi o şubenin kasasından değişir; müşteri menüsü Satıldığı şubeler kartından."
+      : error === "archived"
+        ? " Yeniden satmak için önce laffogato.net'in panelinde Menü › Kaldırılanlar › Menüye geri koy."
+        : "";
   return `${what}; ${consequence}. ${reloaded ? "Sitenin güncel durumu panele yüklendi: sayfayı yenileyip bakın." : "Panel siteyi yeniden okuyor: birazdan sayfayı yenileyip bakın."}${tail}`;
 }
 
