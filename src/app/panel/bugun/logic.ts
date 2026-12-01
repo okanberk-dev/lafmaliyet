@@ -493,7 +493,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null): Day
  */
 export function eveningCashText(kasa: KasaName, beko?: boolean): string {
   // AsilPOS gününde rapor AsilPOS'un gün sonundan kendiliğinden yazılır; personel rakam girmez (son denetim, 24 Kasım 2026)
-  return kasa === "AsilPOS" ? staffBeforeDayEndTextOf(beko) : "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.";
+  return kasa === "AsilPOS" ? staffBeforeDayEndTextOf(beko) : "Kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayıp girin.";
 }
 
 /**

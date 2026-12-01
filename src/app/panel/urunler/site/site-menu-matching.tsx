@@ -81,7 +81,7 @@ export function SiteMenuMatching({
   drafts = [],
   categories = [],
   pendingNew = [],
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
 }: {
   configured: boolean;
   state: MenuSyncState;
@@ -594,7 +594,7 @@ function StatusCard({
             ) : null}
             <p className="text-[13px] leading-5 text-ink-mute">
               Sitede bir kalem değişince panel birkaç saniyede alır. Fiyat panelde değişince önce siteye yazılır;{" "}
-              {kasa === "AsilPOS" ? "AsilPOS yeni fiyatı siteden kendisi alır." : "kasadaki (ModPOS) fiyat elle değişir."}
+              {kasa === "AsilPOS" ? "AsilPOS yeni fiyatı siteden kendisi alır." : "kasadaki (eski kasa) fiyat elle değişir."}
             </p>
           </>
         ) : (

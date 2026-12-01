@@ -843,7 +843,7 @@ export function ScenarioSimulator({
   monthLabel,
   fixedItems,
   breakEvenItems,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
 }: {
   base: ScenarioBase;
   acikGun: number;

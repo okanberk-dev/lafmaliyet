@@ -116,7 +116,7 @@ const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon;
     title: "Satış raporunu yükleyin",
     body: (
       <>
-        ModPOS Patron › Raporlar › Satış ekranındaki ürün listesini <Path href="/panel/satislar" /> ekranındaki İçe aktar kartına yapıştırın ya da dosyasını
+        Eski kasa programının Raporlar › Satış ekranındaki ürün listesini <Path href="/panel/satislar" /> ekranındaki İçe aktar kartına yapıştırın ya da dosyasını
         seçin; eşleşmeyen satırları bir kez eşleştirin, sonraki aylar hatırlanır. AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan gelir, ona
         liste yüklenmez.
       </>
@@ -205,8 +205,8 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             Panelde, toplu ya da laffogato.net&apos;te değişen satış fiyatı <Path href="/panel/urunler" /> › Fiyatlar › Kasaya işle listesine kasadaki adı, eski
             ve yeni fiyatıyla girer; zil de söyler.{" "}
             <ModposOnly>
-              ModPOS&apos;lu şubede
-              <ModposNames /> fiyatı ModPOS&apos;ta elle değiştirip işaretleyin (personel de Bugün&apos;den işaretler, bildirimdeki Geri al geri getirir);
+              Eski kasa kullanan şubede
+              <ModposNames /> fiyatı eski kasada elle değiştirip işaretleyin (personel de Bugün&apos;den işaretler, bildirimdeki Geri al geri getirir);
               Metni kopyala listeyi WhatsApp&apos;a hazırlar.{" "}
             </ModposOnly>
             AsilPOS&apos;lu şubede siteye bağlı ürünlerin fiyatını AsilPOS
@@ -441,9 +441,9 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: (
           <>
             <ModposOnly>
-              ModPOS&apos;lu şubede
-              <ModposNames /> <Path href="/panel/kasa" /> ekranında ModPOS Z&apos;nin ve banka POS Z raporunun (yazarkasa) fotoğrafı çekilir; ModPOS
-              Z&apos;nin rakamları forma dolar.{" "}
+              Eski kasa kullanan şubede
+              <ModposNames /> <Path href="/panel/kasa" /> ekranında eski kasa Z&apos;sinin ve banka POS Z raporunun (yazarkasa) fotoğrafı çekilir; eski kasa
+              Z&apos;sinin rakamları forma dolar.{" "}
               {OKC_PREFILL_ENABLED
                 ? "Banka POS Z'sinde yalnız birbirini tutan ve net okunan rakamlar dolar."
                 : "Banka POS Z'sinin rakamları şimdilik forma yazılmaz, her alanın altında öneri olarak çıkar."}{" "}
@@ -480,10 +480,10 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Kasanın Z'si ve banka POS Z raporu (yazarkasa)",
         a: (
           <>
-            İki ayrı sayaçtır: kasanın Z&apos;si (<ModposOnly>ModPOS ya da </ModposOnly>AsilPOS gün sonu) satış programınındır, banka POS Z raporu
+            İki ayrı sayaçtır: kasanın Z&apos;si (<ModposOnly>eski kasa ya da </ModposOnly>AsilPOS gün sonu) satış programınındır, banka POS Z raporu
             yazarkasanın mali Z&apos;sidir (üstünde Z RAPORU ve KDV dökümü yazar; banka gün sonu fişi değil).{" "}
             <ModposOnly>
-              ModPOS&apos;lu şubede
+              Eski kasa kullanan şubede
               <ModposNames /> banka POS Z&apos;si isteğe bağlıdır; raporda yazarkasa kasayla karşılaştırılır: kart, nakit, toplam, yemek kartı ve yazarkasanın
               kendi içindeki denetimleri. Toplam ve nakit farkı kendiliğinden hata değildir (online satış, faturalı satış, Z&apos;nin saati); personel yalnız
               kart satırını görür.{" "}
@@ -845,12 +845,12 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: (
           <>
             <ModposOnly>
-              Ay sürerken ModPOS&apos;un satış raporunu
+              Ay sürerken eski kasanın satış raporunu
               <ModposNames /> <Path href="/panel/satislar" /> ekranına yüklerken Liste hangi güne kadar? alanına raporun son gününü yazın (varsayılan dün); Genel
               bakış günlük ortalamayı, indirimi ve sabit gideri listenin günleriyle hesaplar. Ay bitince ayın tamamının listesini Yenisiyle değiştir ile
               yükleyin.{" "}
             </ModposOnly>
-            AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan gelir; geçiş ayında ModPOS listesi yalnız geçiş gününden
+            AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan gelir; geçiş ayında eski kasa ürün listesi yalnız geçiş gününden
             önceki günleri sayar (fazlası iki kez sayılırdı).
           </>
         ),

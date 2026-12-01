@@ -432,7 +432,7 @@ export function MonthInfoForm({
     {
       tone: "info" as const,
       // Raporlar başlamadan önceki ModPOS föy günleri eksik sayılmaz; kaç günün föyden sayıldığı burada (docs/MODPOS-API.md › Ay rakamına yedek)
-      text: `Kasa raporları: ${num(t.reported)} gün raporlu${t.modpos?.length ? `, ${num(t.modpos.length)} gün ModPOS API'den` : ""} (son: ${dayMonthTR(t.lastDate)}). Boş bıraktığınız alanlar her raporla kendiliğinden dolar.`,
+      text: `Kasa raporları: ${num(t.reported)} gün raporlu${t.modpos?.length ? `, ${num(t.modpos.length)} gün eski kasa kaydından` : ""} (son: ${dayMonthTR(t.lastDate)}). Boş bıraktığınız alanlar her raporla kendiliğinden dolar.`,
       link: false,
     }
   );
@@ -1273,7 +1273,7 @@ export function SalesTable({
                   <TH numeric>
                     <HeadLabel sub="indirimden önce">
                       <span className="inline-flex items-center gap-1.5">
-                        <InfoTip text="KDV dahil. ModPOS ürün listesi indirimden öncedir. AsilPOS satırında indirimden önceki liste değeri; eski bir günü brütsüz geldiyse boş. Ortalama satış fiyatı menü fiyatından %3'ten fazla saparsa uyarı görünür." />
+                        <InfoTip text="KDV dahil. Eski kasa ürün listesi indirimden öncedir. AsilPOS satırında indirimden önceki liste değeri; eski bir günü brütsüz geldiyse boş. Ortalama satış fiyatı menü fiyatından %3'ten fazla saparsa uyarı görünür." />
                         <SortButton numeric dir={dirOf("ciro")} onClick={() => toggleSort("ciro")}>
                           Brüt
                         </SortButton>
@@ -1283,7 +1283,7 @@ export function SalesTable({
                   <TH numeric>
                     <HeadLabel sub="indirimden sonra">
                       <span className="inline-flex items-center gap-1.5">
-                        <InfoTip text="KDV dahil. AsilPOS satırı indirimden sonradır (adisyonun indirimi satırlara bölünür). ModPOS listesinde satır başına indirim bilinmez: ayın indirimi kasa raporlarından. Altındaki “KDV hariç” hesaba giren cironun KDV hariç tutarı." />
+                        <InfoTip text="KDV dahil. AsilPOS satırı indirimden sonradır (adisyonun indirimi satırlara bölünür). Eski kasa ürün listesinde satır başına indirim bilinmez: ayın indirimi kasa raporlarından. Altındaki “KDV hariç” hesaba giren cironun KDV hariç tutarı." />
                         İndirimli
                       </span>
                     </HeadLabel>
@@ -1374,7 +1374,7 @@ export function SalesTable({
                       </TD>
                       <TD numeric>
                         {cols.after === null ? (
-                          <span className="text-ink-mute" title="ModPOS listesinde satır başına indirim bilinmez">
+                          <span className="text-ink-mute" title="Eski kasa ürün listesinde satır başına indirim bilinmez">
                             –
                           </span>
                         ) : (
@@ -1425,7 +1425,7 @@ export function SalesTable({
                   </TD>
                   <TD numeric>
                     {shownDiscount.after === null ? (
-                      <span className="font-normal text-ink-mute" title="ModPOS listesinde satır başına indirim bilinmez">
+                      <span className="font-normal text-ink-mute" title="Eski kasa ürün listesinde satır başına indirim bilinmez">
                         –
                       </span>
                     ) : (
@@ -1493,7 +1493,7 @@ export function SalesTable({
           description={
             canAdd
               ? "Patron > Raporlar > Satış ekranındaki ürün listesini yukarıdaki İçe aktar bölümüne dosya olarak bırakın ya da yapıştırın. Tek tek eklemek için “Satır ekle”."
-              : "Bu ayda bu seçimde ModPOS satırı yok."
+              : "Bu ayda bu seçimde eski kasa satırı yok."
           }
           action={
             canAdd ? (
@@ -2058,7 +2058,7 @@ export function ImportCard({
       {asilposOnly ? (
         // Ayın tamamı AsilPOS'tan: liste yüklenmez; sayılmayan eski liste "Ayı temizle" ile silinir
         <motion.div key="asilpos" {...fade} className="flex flex-1 flex-col">
-          <CardHeader icon={<Store />} title="AsilPOS'tan geliyor" description={`${label.split(" ")[0]} satışları her gün sonunda AsilPOS'tan kendiliğinden gelir; ModPOS listesi yüklenmez.`} />
+          <CardHeader icon={<Store />} title="AsilPOS'tan geliyor" description={`${label.split(" ")[0]} satışları her gün sonunda AsilPOS'tan kendiliğinden gelir; eski kasa ürün listesi yüklenmez.`} />
           <CardContent className="flex flex-1 flex-col gap-3 text-sm text-ink-soft">
             <Notice
               tone="neutral"
@@ -2080,7 +2080,7 @@ export function ImportCard({
             <CardFooter className="mt-auto">
               <span>
                 {hasLines
-                  ? `Bu aya daha önce yüklenmiş ${num(lineCount)} satırlık ModPOS listesi sayılmıyor (ay AsilPOS'tan); silebilirsiniz.`
+                  ? `Bu aya daha önce yüklenmiş ${num(lineCount)} satırlık eski kasa ürün listesi sayılmıyor (ay AsilPOS'tan); silebilirsiniz.`
                   : "Bu ayda elle yazılmış ay bilgileri var."}
               </span>
               <Button variant="ghost" size="sm" className="text-bad hover:bg-bad-soft hover:text-bad pointer-coarse:h-11" onClick={() => setConfirmClear(true)}>
@@ -2151,9 +2151,9 @@ export function ImportCard({
             <CardFooter className="mt-auto">
               <span>
                 {hasLines
-                  ? `Bu ayda ${num(lineCount)} ${asilposLines ? "ModPOS satırı" : "satır"} var${coveredThrough ? ` (${dayMonthTR(coveredThrough)} tarihine kadar)` : ""}${asilposLines ? `, ayrıca AsilPOS'tan ${num(asilposLines)} satır` : ""}. Yeni rapor yüklerken değiştirmeyi ya da eklemeyi seçersiniz.`
+                  ? `Bu ayda ${num(lineCount)} ${asilposLines ? "eski kasa satırı" : "satır"} var${coveredThrough ? ` (${dayMonthTR(coveredThrough)} tarihine kadar)` : ""}${asilposLines ? `, ayrıca AsilPOS'tan ${num(asilposLines)} satır` : ""}. Yeni rapor yüklerken değiştirmeyi ya da eklemeyi seçersiniz.`
                   : asilposLines
-                    ? `Bu ayda ModPOS listesi yok; AsilPOS'tan ${num(asilposLines)} satır var (yükleme ve "Ayı temizle" onlara dokunmaz).`
+                    ? `Bu ayda eski kasa ürün listesi yok; AsilPOS'tan ${num(asilposLines)} satır var (yükleme ve "Ayı temizle" onlara dokunmaz).`
                     : "Bu ayda satış satırı yok; yalnızca ay bilgileri var."}
                 {hasLines && listDays
                   ? ` Kasa raporları daha ileride: Genel bakış ve Tutarlılık listeye dayanan hesapları (günlük ortalama, POS cirosuyla karşılaştırma, sabit gider) ${listDays} günleriyle yapar.`
@@ -2312,7 +2312,7 @@ export function ImportCard({
               {targetLines > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[13px] text-ink-mute">
-                    {askBranch && target ? `${target.name} şubesinin bu aydaki` : "Bu aydaki"} {num(targetLines)} {asilposLines ? "ModPOS satırı (AsilPOS'unkiler kalır)" : "satır"}:
+                    {askBranch && target ? `${target.name} şubesinin bu aydaki` : "Bu aydaki"} {num(targetLines)} {asilposLines ? "eski kasa satırı (AsilPOS'unkiler kalır)" : "satır"}:
                   </span>
                   <Segmented
                     label="Mevcut satırlar"
@@ -2331,7 +2331,7 @@ export function ImportCard({
                     : askBranch && target
                       ? `${target.name} şubesinin bu ay listesi yok; satırlar doğrudan yüklenir.`
                       : asilposLines
-                        ? `Bu ayda ModPOS listesi yok; satırlar doğrudan yüklenir (AsilPOS'un ${num(asilposLines)} satırına dokunulmaz).`
+                        ? `Bu ayda eski kasa ürün listesi yok; satırlar doğrudan yüklenir (AsilPOS'un ${num(asilposLines)} satırına dokunulmaz).`
                         : "Bu ay boş; satırlar doğrudan yüklenir."}
                 </span>
               )}
@@ -2408,16 +2408,16 @@ export function ImportCard({
         <div className="space-y-3 pb-2 text-sm text-ink-mute">
           <p>
             {/* Sayı sunucunun sileceği ve denetlediği satırlar (clearCount: kapsamdaki bütün liste satırları, sayılmayan
-                eski ModPOS listesi dahil); AsilPOS'un satırları ayrı tabloda, silinmez */}
+                eski kasa ürün listesi dahil); AsilPOS'un satırları ayrı tabloda, silinmez */}
             {clearCount ? (
               <>
                 <span className="font-medium text-ink">
-                  {num(clearCount)} {asilpos ? "ModPOS" : "satış"} satırı silinecek.
+                  {num(clearCount)} {asilpos ? "eski kasa" : "satış"} satırı silinecek.
                 </span>{" "}
                 Eşleştirme hafızası ve Gelir-gider girişleri silinmez{asilpos ? "; AsilPOS'tan gelen satırlar kalır" : ""}.
               </>
             ) : asilposLines ? (
-              `Bu ayda ModPOS satırı yok; AsilPOS'tan gelen ${num(asilposLines)} satır silinmez.`
+              `Bu ayda eski kasa satırı yok; AsilPOS'tan gelen ${num(asilposLines)} satır silinmez.`
             ) : (
               "Bu ayda satış satırı yok."
             )}

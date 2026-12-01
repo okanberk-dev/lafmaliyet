@@ -69,11 +69,11 @@ const PROBLEM_TEXT = {
 /** Kasa kaynağı hâlâ ModPOS notu: ladmin'de Şubeler'in alanını, konsolda aynı sayfadaki kasa programını anar */
 const MODPOS_NOTU = {
   ladmin: {
-    title: "Kasa kaynağı Şubeler'de hâlâ ModPOS",
+    title: "Kasa kaynağı Şubeler'de hâlâ eski kasa",
     deneme: "AsilPOS'un gün sonları saklanır ama hiçbir hesaba girmez (deneme). Şubeler'de kasa kaynağı AsilPOS olunca geçiş gününden itibaren sayılır.",
   },
   konsol: {
-    title: "Kasa programı hâlâ ModPOS",
+    title: "Kasa programı hâlâ eski kasa",
     deneme: "AsilPOS'un gün sonları saklanır ama hiçbir hesaba girmez (deneme). Kasa programı AsilPOS olunca geçiş gününden itibaren sayılır.",
   },
 } as const;
@@ -143,7 +143,7 @@ export function AsilposBranchCard({
         {yer === "ladmin" ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
             <span className="min-w-0 flex-1 basis-48 text-ink">
-              <span className="text-ink-mute">Geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (kasa ModPOS sayılır)"}
+              <span className="text-ink-mute">Geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (eski kasa geçerli)"}
             </span>
             <ButtonLink href={`/panel/ayarlar?sube=${encodeURIComponent(data.branchId)}#asilpos`} variant="secondary" size="sm" className="max-sm:w-full">
               Ayarlar › AsilPOS
@@ -161,7 +161,7 @@ export function AsilposBranchCard({
             tone="neutral"
             size="sm"
             title={MODPOS_NOTU[yer].title}
-            text={data.till ? "AsilPOS'un gün sonları yine bu şubeye yazılır; ModPOS föyü yalnız yedektir, geçiş gününden sonra hesaba girmez." : MODPOS_NOTU[yer].deneme}
+            text={data.till ? "AsilPOS'un gün sonları yine bu şubeye yazılır; eski kasa kaydı yalnız yedektir, geçiş gününden sonra hesaba girmez." : MODPOS_NOTU[yer].deneme}
           />
         ) : null}
         <p className="flex flex-wrap items-center gap-2 text-sm">

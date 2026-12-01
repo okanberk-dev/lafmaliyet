@@ -152,7 +152,7 @@ export function PosChecklist(
     <Card>
       <CardHeader
         icon={<Store />}
-        title={`${props.branchName ? `${props.branchName} · ` : ""}${staff ? (asilpos ? "AsilPOS'taki fiyatlar" : "ModPOS'ta değişecek fiyatlar") : "Kasaya işle"}`}
+        title={`${props.branchName ? `${props.branchName} · ` : ""}${staff ? (asilpos ? "AsilPOS'taki fiyatlar" : "Eski kasada değişecek fiyatlar") : "Kasaya işle"}`}
         description={
           staff
             ? asilpos
@@ -170,7 +170,7 @@ export function PosChecklist(
                     yönetici değiştirir, personele bu iş düşmez.
                   </>
                 )
-              : "Panelde ya da sitede değişen fiyatlar ModPOS'a kendiliğinden geçmez. Kasada değiştirdikçe işaretleyin; işaretlenen listeden düşer. Personel de Bugün'den işaretler; yanlış işareti aşağıdan geri alın."
+              : "Panelde ya da sitede değişen fiyatlar eski kasaya kendiliğinden geçmez. Kasada değiştirdikçe işaretleyin; işaretlenen listeden düşer. Personel de Bugün'den işaretler; yanlış işareti aşağıdan geri alın."
         }
         meta={
           visible.length ? (

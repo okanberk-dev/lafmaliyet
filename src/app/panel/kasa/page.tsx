@@ -35,6 +35,7 @@ import { sheetCashOutsByDate, staffCashOutRow } from "@/lib/cash-outs";
 import { money } from "@/lib/format";
 import { shortDayTR } from "@/lib/cash-requests";
 import type { KasaName, MonthKasa } from "@/lib/asilpos/kasa";
+import { kasaHal } from "@/lib/asilpos/kasa-adi";
 import { importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "@/lib/kasa-gunden-gune";
 import { genitive } from "@/lib/recipe-change";
 import { cumulativeRejectedText, okcCumulativeToStore, okcHasFigures, okcMonth, type OkcPrev } from "@/lib/okc-z";
@@ -145,7 +146,7 @@ function more(email: boolean) {
   const send = email ? "gönderince yöneticiye e-posta gider, WhatsApp ile de paylaşılır" : "gönderince WhatsApp ile paylaşılır (e-posta kapalı)";
   return (
     <KasaText
-      modpos={`Her akşam kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayın ve buraya girin. Eksik / fazla kendiliğinden hesaplanır; ${send}.`}
+      modpos={`Her akşam kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayın ve buraya girin. Eksik / fazla kendiliğinden hesaplanır; ${send}.`}
       asilpos="Her akşam kapanışta AsilPOS'ta Günü kapat'a basılır: kasa raporu AsilPOS'un gün sonundan kendiliğinden yazılır (sayım AsilPOS'ta), personel yalnız Pavo'nun gün sonu fişinin fotoğrafını ekler; gün sonu e-postası kendiliğinden gider. AsilPOS göndermezse raporu siz girersiniz."
     />
   );
@@ -528,7 +529,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // laffogato.net'in o günkü online satışı: bilgi satırı, sayfayı bekletmez (site gelene kadar boş, gelmezse yok)
   const siteRow = showForm ? (
     <Suspense fallback={null}>
-      <SiteDayRow date={date} till={view.till} karaoke={can(user.role, "karaoke.tutar")} kasa={asilposState.asilpos ? "AsilPOS" : "ModPOS"} />
+      <SiteDayRow date={date} till={view.till} karaoke={can(user.role, "karaoke.tutar")} kasa={asilposState.asilpos ? "AsilPOS" : "Eski kasa"} />
     </Suspense>
   ) : null;
   // Salt okunur hesap (muhasebeci) rapor giremez: raporu olmayan günde form yerine tek satır (form "Gönder"le çizilirdi,
@@ -901,7 +902,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
               okcBefore.cum ? [{ date: okcBefore.cum.date, zTotal: 0, okcZNo: okcBefore.cum.zNo, okcCumTotal: okcBefore.cum.cumTotal, okcCumVat: okcBefore.cum.cumVat }, ...monthOkc] : monthOkc,
               month,
               // Ayın kasası (E-39): ayın 1'i AsilPOS günüyse AsilPOS, yalnız sonu AsilPOS ise geçiş ayı ("Kasa")
-              asilposOf(`${month}-01`).asilpos ? "AsilPOS" : asilposOf(monthEnd).asilpos ? "Kasa" : "ModPOS",
+              asilposOf(`${month}-01`).asilpos ? "AsilPOS" : asilposOf(monthEnd).asilpos ? "Kasa" : "Eski kasa",
             )}
             monthLine={
               monthLine && !owner ? (
@@ -1130,7 +1131,7 @@ async function SiteDayRow({ date, till, karaoke, kasa }: { date: string; till: s
   if (!row) return null;
   return (
     <Notice tone="neutral" title={siteDayTitle(row, longDateTR(date), karaoke)}>
-      Kasa farkına ve Z raporuna girmez; {kasa}&apos;un &quot;Online&quot; ödemesi (Yemeksepeti, Getir…) ayrı. Sitenin günü gece yarısında biter.
+      Kasa farkına ve Z raporuna girmez; {kasaHal(kasa, "un")} &quot;Online&quot; ödemesi (Yemeksepeti, Getir…) ayrı. Sitenin günü gece yarısında biter.
     </Notice>
   );
 }

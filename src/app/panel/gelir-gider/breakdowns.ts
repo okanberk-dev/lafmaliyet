@@ -111,7 +111,7 @@ export function yearBreakdowns(
   sections: GridSection[],
   calcs: YearMonthCalc[],
   /** Ayların kasası (src/lib/asilpos/kasa.ts periodKasa; geçiş günü boşken ModPOS) */
-  kasa: string = "ModPOS",
+  kasa: string = "Eski kasa",
 ): { cogs: BreakdownGroup[]; expenses: BreakdownGroup[]; profit: BreakdownGroup[] } {
   const rowsOf = (key: string): BreakdownRow[] =>
     (sections.find((s) => s.key === key)?.rows ?? [])

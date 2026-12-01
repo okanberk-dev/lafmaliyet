@@ -500,7 +500,7 @@ function ConsistencyTableBody({
   hasComparison,
   ingredients,
   fire,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
   salesSource,
   readOnly = null,
 }: {

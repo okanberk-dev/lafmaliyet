@@ -148,7 +148,7 @@ async function SiteMenuContent() {
         drafts={drafts}
         categories={categories}
         pendingNew={pendingNew}
-        kasa={till?.kasa ?? "ModPOS"}
+        kasa={till?.kasa ?? "Eski kasa"}
       />
       {items.length ? (
         <div className="mt-6">

@@ -51,7 +51,7 @@ export const posRow: DayRow = (f) => {
       title: "Kasadaki fiyatlar",
       status: "todo",
       badge: `${num(pending.count)} fiyat`,
-      detail: `ModPOS'ta değişecek ${num(pending.count)} fiyat${per}; değiştirdikçe işaretleyin.${oldest}`,
+      detail: `Eski kasada değişecek ${num(pending.count)} fiyat${per}; değiştirdikçe işaretleyin.${oldest}`,
       href: "/panel/kasa/fiyatlar",
       action: "Listeyi aç",
     };
@@ -68,7 +68,7 @@ export const posRow: DayRow = (f) => {
     badge: `${num(pending.count)} fiyat`,
     detail: asilpos
       ? `Kasada değişecek ${num(pending.count)} fiyat${per} (siteye bağlı olmayan ürünler): AsilPOS'ta yerel ürünse orada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin; AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın.${oldest}${marks ? ` ${marks}` : ""}`
-      : `Kasada değişecek ${num(pending.count)} fiyat${per}: ModPOS'ta elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin.${oldest}${marks ? ` ${marks}` : ""}`,
+      : `Kasada değişecek ${num(pending.count)} fiyat${per}: eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin.${oldest}${marks ? ` ${marks}` : ""}`,
     href: "/panel/urunler/fiyatlar?sekme=kasa",
     action: "Kasaya işle",
   };

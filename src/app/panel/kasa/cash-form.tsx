@@ -1225,7 +1225,7 @@ export function CashForm({
     const laterNote = later.length && Math.abs(outsTotal - report.cashOut) >= CASH_TOLERANCE ? `Rapordan sonra ${later.length} kasadan çıkan eklendi; fişlerin toplamı ${money(outsTotal)}, raporda ${money(report.cashOut)}.` : null;
     // Yöneticinin dikkat etmesi gerekenler (ay listesinin rozetleri; gün açıkken liste yok): döküm açık gelir, özet söyler
     const attention = photoUi.admin
-      ? reportAttention(reportFlags(report, { cardExtra: asilpos?.cardExtra ?? null, offDevice: asilpos?.offDevice ?? null, kasa: asilposMode ? "AsilPOS" : "ModPOS" }), {
+      ? reportAttention(reportFlags(report, { cardExtra: asilpos?.cardExtra ?? null, offDevice: asilpos?.offDevice ?? null, kasa: asilposMode ? "AsilPOS" : "Eski kasa" }), {
           photoDiffs: diffs.length,
           asilposDiffs: fromAsilpos.length,
           // Fişsiz çıkış (bulgu 2): ay listesinin rozetiyle ve onay kartıyla aynı hesap
@@ -1330,7 +1330,7 @@ export function CashForm({
                 next={savedNext}
                 audience={photoUi.admin ? "admin" : "staff"}
                 okcAdmin={okcAdmin}
-                kasa={asilposMode ? "AsilPOS" : "ModPOS"}
+                kasa={asilposMode ? "AsilPOS" : "Eski kasa"}
                 cardExtra={asilpos?.cardExtra ?? null}
                 offDevice={asilpos?.offDevice ?? null}
                 blind={blind}
@@ -1618,12 +1618,12 @@ export function CashForm({
         title={photoKinds.length > 1 ? "Fiş fotoğrafları" : `${PHOTO_TITLE[photoKinds[0]]} fotoğrafı`}
         description={
           isLate && !asilposMode
-            ? "Geç raporda ModPOS Z'sinin fotoğrafı zorunlu."
+            ? "Geç raporda eski kasa Z'sinin fotoğrafı zorunlu."
             : !reading
               ? "Fotoğraf raporla saklanır; rakamları aşağıya yazın."
               : photoKinds.includes("kasa-okc") && !OKC_PREFILL_ENABLED
                 ? photoKinds.length > 1
-                  ? "ModPOS Z'si rakamları doldurur; yazarkasanın rakamları alanların altında çıkar, fişle karşılaştırıp yazın."
+                  ? "Eski kasa Z'si rakamları doldurur; yazarkasanın rakamları alanların altında çıkar, fişle karşılaştırıp yazın."
                   : "Okunan rakamlar alanların altında çıkar; fişle karşılaştırıp yazın."
                 : "Çekin, rakamlar boş alanlara dolar; yazdıklarınız değişmez."
         }
@@ -1752,7 +1752,7 @@ export function CashForm({
         <Card>
           <CardHeader
             icon={<ReceiptText />}
-            title={asilposMode ? "AsilPOS gün sonu (Z)" : "ModPOS Z raporu"}
+            title={asilposMode ? "AsilPOS gün sonu (Z)" : "Eski kasa Z raporu"}
             description={
               asilposMode
                 ? asilpos
@@ -1762,7 +1762,7 @@ export function CashForm({
                   : "AsilPOS'un bu günün sonu gelmedi; AsilPOS › Kasa › Geçmiş günler'deki Z'den yazın."
                 : isLate
                   ? "Z no zorunlu; rakamlar fotoğraftan dolar ya da elle yazın."
-                  : "ModPOS'ta gün sonu Z raporunu alın; rakamları ondan yazın."
+                  : "Eski kasada gün sonu Z raporunu alın; rakamları ondan yazın."
             }
           />
           <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
@@ -1962,7 +1962,7 @@ export function CashForm({
           extraTakings={extraTakings}
           day={date}
           audience={photoUi.admin ? "admin" : "staff"}
-          kasa={asilposMode ? "AsilPOS" : "ModPOS"}
+          kasa={asilposMode ? "AsilPOS" : "Eski kasa"}
           modpos={
             values.card.trim()
               ? { zTotal: num("zTotal"), cash: num("cash"), card: num("card"), mealCard: num("mealCard"), online: num("online"), other: num("other"), cardExtra: asilpos?.cardExtra ?? null, offDevice: asilpos?.offDevice ?? null }
@@ -2134,7 +2134,7 @@ export function CashForm({
 }
 
 /** Fotoğraf bölümlerinin adı (Fiş fotoğrafları kartında; tek bölümse kartın başlığı) */
-const PHOTO_TITLE = { "kasa-z": "ModPOS Z raporu", "kasa-okc": "Yazarkasa Z raporu" } as const;
+const PHOTO_TITLE = { "kasa-z": "Eski kasa Z raporu", "kasa-okc": "Yazarkasa Z raporu" } as const;
 
 /** Z kartının katlı alanları (geç raporda Z no zorunlu, katın dışında) */
 const Z_EXTRA = ["zNo", "mealCard", "online", "other", "offRevenue", "discounts", "receipts"] as const satisfies readonly Key[];

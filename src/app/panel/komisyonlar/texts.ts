@@ -19,7 +19,7 @@ export function sourceLabel(sales: Pick<ChannelSales, "source"> & Partial<Pick<C
   if (sales.source === "elle") return "Kanalın ekstresinden (elle)";
   if (sales.source === "asilpos") {
     if (!sales.foy) return "AsilPOS ödemelerinden";
-    return sales.amount !== undefined && sales.amount <= sales.foy ? "ModPOS föyünden" : "AsilPOS ödemeleri ve ModPOS föyünden";
+    return sales.amount !== undefined && sales.amount <= sales.foy ? "Eski kasa kaydından" : "AsilPOS ödemeleri ve eski kasa kaydından";
   }
   return kind === "meal" ? "Z'deki yemek kartı toplamı (tek kart)" : "Z'deki online (platformlar) toplamı (tek platform)";
 }
@@ -168,7 +168,7 @@ export function unbrandedLine(u: GroupMonth["unbranded"], kind: ChannelKind): st
   if (!u || !(u.amount > 0)) return null;
   const parts = [
     u.pre > 0 ? `AsilPOS'tan önceki günlerin Z'si ${money(u.pre)}` : null,
-    u.modpos > 0 ? `ModPOS'ta kalan şubenin Z'si ${money(u.modpos)}` : null,
+    u.modpos > 0 ? `Eski kasada kalan şubenin Z'si ${money(u.modpos)}` : null,
     u.loose > 0 ? `AsilPOS'ta kanalı seçilmemiş ödeme ${money(u.loose)}` : null,
     u.fallback > 0 ? `gün sonu gelmemiş günlerin kasa raporu ${money(u.fallback)}` : null,
   ].filter((p): p is string => p !== null);

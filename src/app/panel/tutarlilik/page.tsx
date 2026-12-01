@@ -125,7 +125,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
       note:
         [
           listDays ? `${listDays} kasa raporları: satış listesi bu günleri kapsıyor` : null,
-          c.sales.asilposLines ? "Yalnız ModPOS listesinin günleri: AsilPOS satırları indirimden sonradır, indirimi bir daha düşülmez" : null,
+          c.sales.asilposLines ? "Yalnız eski kasa ürün listesinin günleri: AsilPOS satırları indirimden sonradır, indirimi bir daha düşülmez" : null,
         ]
           .filter(Boolean)
           .join(". ") || undefined,
