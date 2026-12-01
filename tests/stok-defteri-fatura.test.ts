@@ -305,6 +305,8 @@ test("Bekleyenler: yedi türün her biri nedeniyle ve çözümüyle gelir; tür�
     if (k === "gec") assert.equal(a, null);
     else assert.match(a!.href, /^\/panel\/(parasut|faturalar)/, `${k}: bağlantı`);
   }
+  // Elle girilmiş kalemsiz fatura "kontrol bekleyen" değildir: o süzgeç bağlantıda olmaz (faturayı bulamazdı)
+  assert.doesNotMatch(PENDING_ENTRY_ACTION.elle!.href, /durum=kontrol/);
 });
 
 test("Bekleyenler: tür içinde fatura sayısı çoktan aza, sonra ad; boş ham satır boş liste", () => {

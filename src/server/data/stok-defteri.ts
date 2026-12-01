@@ -166,7 +166,8 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
   }
   // Birimi sayımdan sonra başka aileye çevrilen malzemenin fatura girişi bakiyeye katılmaz (§5.5): Bekleyenler'de "birim" türü
   const rawPending = inflows?.pending;
-  if (inflows && rawPending) {
+  // Durdurulan dönemin dondurulmuş görünümüne iş bekleyen satır eklenmez: yalnız açık dönemde
+  if (inflows && rawPending && open) {
     for (const l of lines) {
       const own = (inflows.moves.get(l.ingredientId) ?? []).filter((m) => m.kind === "fatura" || m.kind === "iade");
       if (!l.recount || !own.length) continue;

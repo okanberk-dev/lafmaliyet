@@ -171,6 +171,7 @@ describe("sürekli stok: fatura girişi", { skip: !SERVER_URL && "STOK_DEFTERI_T
     await db.execute(sql`DELETE FROM parasut_product_links WHERE product_key like 'test:%'`);
     await db.execute(sql`DELETE FROM integration_state`);
     await db.update(s.ingredients).set({ unit: "adet", countUnit: "ADET" }).where(eq(s.ingredients.id, cups));
+    await db.update(s.ingredients).set({ unit: "gr", countUnit: "KG" }).where(eq(s.ingredients.id, coffee));
   });
 
   /**
@@ -565,6 +566,11 @@ describe("sürekli stok: fatura girişi", { skip: !SERVER_URL && "STOK_DEFTERI_T
     assert.equal(m.through, "2026-12-04");
     assert.equal(line(m, coffee).inCountQty, 2, "6 Aralık faturası durdurulduktan sonra: girmez");
     assert.deepEqual(m.pending, [], "durdurulan dönemde iş bekleyen yok");
+    // Birim ailesi sayımdan sonra değişse de durdurulan dönemin görünümüne "birim" bekleyeni eklenmez (yapılacak iş yok)
+    await db.update(s.ingredients).set({ unit: "adet", countUnit: "ADET" }).where(eq(s.ingredients.id, coffee));
+    const recount = await view("marina");
+    assert.equal(line(recount, coffee).recount, true, "birim ailesi değişti");
+    assert.deepEqual(recount.pending, [], "durdurulan dönemde aile bekleyeni de yok");
     assert.equal(kinds(await view("tuzla"), "eslesmedi").length, 1, "Tuzla açık: bekleyen görünür");
   });
 

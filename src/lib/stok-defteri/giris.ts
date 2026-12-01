@@ -143,13 +143,16 @@ export const PENDING_ENTRY_LABEL: Record<PendingEntryKind, string> = {
   gec: "Geç gelen fatura",
 };
 
-/** Türün çözüm bağlantısı: var olan ekran (eşleme Paraşüt'te, fatura şubesi Faturalar'da) ve düğme adı */
+/**
+ * Türün çözüm bağlantısı: var olan ekran (eşleme Paraşüt'te, fatura şubesi Faturalar'da) ve düğme adı. Elle girilmiş kalemsiz
+ * fatura "kontrol bekleyen" değildir (o süzgeç yalnız kategorisi tahminle yazılanları tutar): süzgeçsiz listeye gider
+ */
 export const PENDING_ENTRY_ACTION: Record<PendingEntryKind, { href: string; label: string } | null> = {
   eslesmedi: { href: "/panel/parasut", label: "Paraşüt › hammaddeye bağla" },
   "sube-yok": { href: "/panel/faturalar?sube=hepsi#subesiz", label: "Faturanın şubesini seç" },
   carpan: { href: "/panel/parasut", label: "Paraşüt › fiyat onayı" },
   okunmadi: { href: "/panel/parasut", label: "Paraşüt › kalemleri oku" },
-  elle: { href: "/panel/faturalar?durum=kontrol#fatura-listesi", label: "Faturalar" },
+  elle: { href: "/panel/faturalar#fatura-listesi", label: "Faturalar" },
   birim: { href: "/panel/parasut", label: "Paraşüt › bağlantılar" },
   gec: null,
 };
