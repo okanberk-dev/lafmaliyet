@@ -217,8 +217,9 @@ test("tek kaynak: paketin yükleyicisi ve çalışma kitabının Faturalar sekme
   assert.doesNotMatch(yukleyici, /vat: i\.vat\b/, "ham invoices.vat paketin satırına yazılmaz");
   const kitap = read("src/app/api/export/workbook.ts");
   assert.match(kitap, /result: roundedPurchaseVat\(inv\) \} : roundedPurchaseVat\(inv\),/, "Faturalar satırının KDV hücresi");
-  assert.match(kitap, /v: cell\("v", sum\(invoices\.map\(\(i\) => roundedPurchaseVat\(i\)\)\)\),/, "Faturalar TOPLAM'ının KDV'si");
-  assert.doesNotMatch(kitap, /round2\(purchaseVat\(/, "çalışma kitabında ikinci bir yuvarlama yok");
+  // TOPLAM'ın KDV'si satırların roundedPurchaseVat'ından, ayın kuralıyla toplanır (subtotal → money.ts ayToplam; EX1 PR 11c)
+  assert.match(kitap, /v: cell\("v", invoices\.map\(\(i\) => roundedPurchaseVat\(i\)\)\),/, "Faturalar TOPLAM'ının KDV'si");
+  assert.doesNotMatch(kitap, /(round2|ayKurus|kurus)\(purchaseVat\(/, "çalışma kitabında ikinci bir yuvarlama yok");
   // Paketin özeti satırlardan toplar (ikinci hesap yok)
   assert.match(read("src/lib/muhasebe/paket.ts"), /invoiceVat: sum\(counted\.map\(\(i\) => i\.vat\)\),/);
 });

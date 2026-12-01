@@ -47,7 +47,8 @@ test("SURUM-NOTLARI.md: Türkçe, bugünkü sürümün başlığı en üstte, ya
   const basliklar = [...md.matchAll(/^## (\d+\.\d+\.\d+) \((\d{1,2} \p{L}+ \d{4})\)$/gmu)];
   assert.ok(basliklar.length >= 1);
   assert.equal(basliklar[0][1], pkg.version, "en üstteki başlık package.json sürümü");
-  assert.equal(basliklar[0][2], "1 Aralık 2026");
+  // Başlığın tarihi sürümün çıktığı gündür (AGENTS.md › Sürüm ve sürüm notları): sabit bir gün değil, biçimi denetlenir
+  assert.match(basliklar[0][2], /^\d{1,2} (Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık) 20\d\d$/);
   assert.doesNotMatch(md, /lafmaliyet|ladmin/i);
   assert.doesNotMatch(md, /#\d{2,}/, "PR numarası yazılmaz");
   assert.match(md, /Asil yönetim paneli/);
