@@ -1,34 +1,58 @@
 import "server-only";
 
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 
+import { resolvePosLine, siteSlotKey } from "@/lib/asilpos/day";
+import { siteBagli } from "@/lib/branch-features";
 import { tillBranches, type BranchRow } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
+import type { Model } from "@/lib/calc/engine";
+import { createPosMappingIndex, posMatchKey } from "@/lib/calc/pos-paste";
 import type { Unit } from "@/lib/calc/types";
+import { PACKAGING_CATEGORY } from "@/lib/constants";
+import { settingsAt } from "@/lib/month-settings";
+import { singleTill } from "@/lib/pos/tills";
+import { addDays, monthEnd, shiftMonth } from "@/lib/reminders";
+import { buildSiteLinkIndex, siteBranchOf } from "@/lib/site-sales/calc";
 import {
   latestCompleteCount,
+  ledgerOutflows,
   onHand,
   openingFromSheet,
   sheetComplete,
   startIssue,
   startsOnFor,
   type LedgerOpening,
+  type LedgerOutflows,
   type OnHandLine,
+  type RecipeVersionInput,
   type StartCheck,
 } from "@/lib/stok-defteri";
+import { estimateOnlineMonth } from "@/lib/stock-estimate";
+import { productLabel } from "@/lib/waste";
 import { withBranchView } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { closedDaysBetween } from "@/server/closed-days";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { switchDayOf } from "@/server/pos/tills";
+import { siteLinkSecret } from "@/server/site-link";
+import { loadBranchSiteSales } from "@/server/site-sales/sync";
+
+import { loadAsilposIkram } from "./asilpos-ikram";
+import { loadBranchDailySales, loadBranchDayReports, loadBranchPanelWaste } from "./stock-sources";
 
 /**
  * Sürekli stok defterinin okuyucusu (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md). Defter yalnız kendi
- * tablolarına yazar; burada okunan kaynaklar (sayım, faturalar) Stok sayımı'nın bugünkü hesabıdır, değişmez.
+ * tablolarına yazar; burada okunan kaynaklar (sayım, faturalar, gün sonu satırları, zayi ve ikram, reçete geçmişi, online
+ * sipariş kaydı) değişmez.
  *
  * Açılış: şubenin başlangıç sayımı, Stok sayımı'nın o ay için ŞUBE KİPİNDE hesapladığı FIFO katmanlarıyla (§6.3): Stok
  * değeri alanı kişinin tercihinden bağımsız olarak "şube" okunur, böylece açılış değeri şubenin Stok sayımı tutarıdır
  * (yöneticinin varsayılan görünümü). Tek şube açıkken kip anlamsızdır, Stok sayımı'yla aynı (bütün faturalar).
+ *
+ * Çıkışlar (ST1-2, §7): dönemin ilk gününden bugüne (durdurulan dönemde durdurulduğu güne) satış × satış günündeki reçete,
+ * fire, zayi / ikram / iptal ve online; her okunuşta kaynaklardan türetilir (K2), hiçbir yere yazılmaz.
  */
 
 export type LedgerPeriodRow = typeof s.stockLedgerPeriods.$inferSelect;
@@ -43,6 +67,20 @@ export function branchStockModel(branchId: string) {
   return withBranchView({ stok_degeri: "sube" }, () => loadModel({ scope: branchId }));
 }
 
+/**
+ * Dönemin son günü: açık dönemde bugünün iş günü; durdurulan dönemde durdurulduğu iş günü; mühürlü dönemde kapatan sayımın
+ * ayının son günü (ST1-6). Dönemin ilk gününden önce olamaz
+ */
+export function periodEnd(p: Pick<LedgerPeriodRow, "status" | "startsOn" | "stoppedAt" | "closingCountMonth">, now: Date): string {
+  const end =
+    p.status === "durduruldu" && p.stoppedAt
+      ? businessDate(p.stoppedAt)
+      : p.status === "muhurlu" && p.closingCountMonth
+        ? monthEnd(`${p.closingCountMonth}-01`)
+        : businessDate(now);
+  return end < p.startsOn ? addDays(p.startsOn, -1) : end;
+}
+
 /** Eldeki stok ekranının ve başlatma eyleminin verisi */
 export interface LedgerView {
   branch: BranchRow | null;
@@ -52,15 +90,22 @@ export interface LedgerView {
   /** Gösterilen dönemin açılışı (kesinleşmişse kayıttan, değilse sayımdan) */
   opening: LedgerOpening | null;
   lines: OnHandLine[];
+  /** Gösterilen dönemin son günü (bugün ya da durdurulduğu gün); dönem yoksa null */
+  through: string | null;
+  /** Dönemin çıkışlarının özeti (bekleyen satış, gün sonu gelmeyen günler, online); dönem yoksa ya da istenmediyse null */
+  outflows: Omit<LedgerOutflows, "moves"> | null;
+  /** Çıkışı olan ama başlangıç sayımında olmayan malzemeler (sayım listesine sonradan girmiş): defterde izlenmedi */
+  untracked: { ingredientId: number; name: string }[];
   /** Başlatma: seçilebilen tek ay (en son tam sayım), ilk günü, Stok sayımı tutarı ve başlatılamamanın sebebi */
   start: { month: string | null; startsOn: string | null; value: number | null; issue: string | null; check: Omit<StartCheck, "month"> };
 }
 
 /**
- * Şubenin defteri: dönemler, gösterilecek dönemin açılışı ve eldeki stok (ST1-1'de yalnız başlangıç bakiyesi), başlatma
- * seçeneği. `now` iş gününü (05:00) verir: en son tam sayım bu aydan ileri gitmez.
+ * Şubenin defteri: dönemler, gösterilecek dönemin açılışı ve eldeki stok (başlangıç − çıkışlar), başlatma seçeneği. `now`
+ * iş gününü (05:00) verir: en son tam sayım bu aydan ileri gitmez. `moves: false` çıkışları okumaz (başlatma eylemi
+ * yalnız başlatma şartlarına bakar).
  */
-export async function loadLedgerView(branchId: string, now: Date = new Date()): Promise<LedgerView> {
+export async function loadLedgerView(branchId: string, now: Date = new Date(), opts: { moves?: boolean } = {}): Promise<LedgerView> {
   const [branches, periods, switchDay, model] = await Promise.all([listBranches(), loadLedgerPeriods(branchId), switchDayOf(branchId), branchStockModel(branchId)]);
   const branch = tillBranches(branches).find((b) => b.id === branchId) ?? null;
   const months = model.ds.stockCounts.filter((c) => c.branchId === branchId).map((c) => c.month);
@@ -75,14 +120,37 @@ export async function loadLedgerView(branchId: string, now: Date = new Date()): 
     switchDay,
   };
   const opening = current ? (current.openingLayers ?? openingFromSheet(model.stockSheet(current.openingCountMonth), current.startsOn)) : null;
+  const through = current ? periodEnd(current, now) : null;
+  const flows =
+    current && opening && through && opts.moves !== false && through >= current.startsOn
+      ? await loadLedgerOutflows({ branch: branch ?? branches.find((b) => b.id === branchId) ?? null, branchId, startsOn: current.startsOn, to: through, switchDay, model })
+      : null;
   const units = new Map<number, Unit>(model.ds.ingredients.map((i) => [i.id, i.unit]));
-  const lines = opening ? onHand(opening, new Map(), (id) => units.get(id)) : [];
+  const lines = opening ? onHand(opening, flows?.moves ?? new Map(), (id) => units.get(id)) : [];
+  const tracked = new Set(opening?.lines.map((l) => l.ingredientId) ?? []);
+  const water = new Set(model.ds.ingredients.filter((i) => i.priceSource === "water").map((i) => i.id));
+  const names = new Map(model.ds.ingredients.map((i) => [i.id, i.name]));
+  const untracked = flows
+    ? [...flows.moves.keys()]
+        .filter((id) => !tracked.has(id) && !water.has(id))
+        .map((id) => ({ ingredientId: id, name: names.get(id) ?? `#${id}` }))
+        .sort((a, b) => a.name.localeCompare(b.name, "tr"))
+    : [];
+  let outflows: LedgerView["outflows"] = null;
+  if (flows) {
+    const { moves: _moves, ...rest } = flows;
+    void _moves;
+    outflows = rest;
+  }
   return {
     branch,
     periods,
     current,
     opening,
     lines,
+    through,
+    outflows,
+    untracked,
     start: {
       month: latest,
       startsOn: latest ? startsOnFor(latest) : null,
@@ -91,4 +159,97 @@ export async function loadLedgerView(branchId: string, now: Date = new Date()): 
       check,
     },
   };
+}
+
+/**
+ * Dönemin çıkışlarının kaynakları (§7) ve hesabı (src/lib/stok-defteri/cikis.ts). Okunanlar: şubenin gün sonları, gün
+ * sonu ürün satırları (okuma anında ürüne bağlanır: önce kayıttaki ürün, yoksa sitenin kalemi ve boyu, sonra POS adı
+ * eşleştirmesi; "eski ürün" işareti), panelin zayi ve ikramı, AsilPOS'un ikram / zayi / hazırlanıp iptal satırları,
+ * kapalı günler, reçete geçmişi ve (şube siteye bağlıysa) kasadan geçmeyen online siparişler. Ürünler, bugünkü reçeteler,
+ * malzemeler ve ay bazlı ayarlar şubenin modelinden.
+ */
+export async function loadLedgerOutflows(a: {
+  branch: Pick<BranchRow, "id" | "kind" | "active" | "features"> | null;
+  branchId: string;
+  startsOn: string;
+  to: string;
+  switchDay: string | null;
+  model: Pick<Model, "ds">;
+  db?: DB;
+}): Promise<LedgerOutflows> {
+  const db = a.db ?? getDb();
+  const { ds } = a.model;
+  const { branchId, startsOn, to } = a;
+  // Online yalnız siteye bağlı şubede (Ş-E9; sitesiz işletmede bu tür hiç oluşmaz)
+  const siteBranch = a.branch && siteBagli(a.branch) ? siteBranchOf(branchId) : null;
+  const onlineOn = siteBranch !== null && Boolean(siteLinkSecret());
+  const onlineMonths: string[] = [];
+  for (let m = startsOn.slice(0, 7); m <= to.slice(0, 7) && onlineMonths.length < 24; m = shiftMonth(m, 1)) onlineMonths.push(m);
+  const [days, sales, panelWaste, ikram, closed, mappings, versions, onlineRecords] = await Promise.all([
+    loadBranchDayReports(db, branchId, startsOn, to),
+    loadBranchDailySales(db, branchId, startsOn, to),
+    loadBranchPanelWaste(db, branchId, startsOn, to),
+    a.switchDay ? loadAsilposIkram(db, singleTill(branchId, a.switchDay), { from: startsOn, to }, branchId) : Promise.resolve(null),
+    closedDaysBetween(startsOn, addDays(to, -1), db, branchId),
+    db.select().from(s.posMappings),
+    db
+      .select({ productId: s.recipeVersions.productId, source: s.recipeVersions.source, before: s.recipeVersions.before, after: s.recipeVersions.after, createdAt: s.recipeVersions.createdAt })
+      .from(s.recipeVersions)
+      .orderBy(asc(s.recipeVersions.createdAt), asc(s.recipeVersions.id)),
+    onlineOn && siteBranch ? loadBranchSiteSales(siteBranch, onlineMonths, db) : Promise.resolve([]),
+  ]);
+
+  const byId = new Map(ds.products.map((p) => [p.id, p]));
+  const nameOf = (id: number | null) => {
+    const p = id !== null ? byId.get(id) : undefined;
+    return p ? productLabel(p) : null;
+  };
+  // Okuma anındaki bağ (§7.1): sonradan yapılan eşleştirme açık dönemde geçmiş günleri de düşürür
+  const bySite = new Map<string, number>();
+  for (const p of ds.products) if (p.siteMenuId && p.siteMenuSlot) bySite.set(siteSlotKey(p.siteMenuId, p.siteMenuSlot), p.id);
+  const index = createPosMappingIndex(mappings);
+  const legacyKeys = new Set(mappings.filter((m) => m.legacy).map((m) => posMatchKey(m.posName)));
+  const isLegacy = (posName: string) => legacyKeys.has(posMatchKey(posName));
+  const settingsBase = ds.settingsBase ?? ds.settings;
+  const siteIndex = buildSiteLinkIndex(ds.products);
+
+  const versionInputs: RecipeVersionInput[] = versions.map((v) => ({
+    productId: v.productId,
+    day: businessDate(v.createdAt),
+    source: v.source,
+    before: { items: v.before.items.map((i) => ({ ingredientId: i.ingredientId, qty: i.qty, qtyExpr: i.qtyExpr })) },
+    after: { items: v.after.items.map((i) => ({ ingredientId: i.ingredientId, qty: i.qty, qtyExpr: i.qtyExpr })) },
+  }));
+
+  return ledgerOutflows({
+    branchId,
+    startsOn,
+    to,
+    receivedDays: days.map((d) => d.date),
+    closedDays: closed,
+    sales: sales.map((x) => {
+      const m = x.productId !== null || x.isService ? null : resolvePosLine({ posName: x.posName, siteMenuId: x.siteMenuId, slot: x.slot, isService: false }, bySite, (n) => index.get(n));
+      const productId = x.productId ?? m?.productId ?? null;
+      const isService = x.isService || (m?.isService ?? false);
+      return { date: x.date, posName: x.posName, productId, productName: nameOf(productId), isService, legacy: productId === null && !isService && isLegacy(x.posName), qty: x.qty };
+    }),
+    panelWaste,
+    asilposWaste: (ikram?.lines ?? []).map((l) => ({
+      date: l.date,
+      kind: l.kind,
+      posName: l.posName,
+      productId: l.productId,
+      productName: nameOf(l.productId),
+      isService: l.isService,
+      legacy: l.productId === null && !l.isService && isLegacy(l.posName),
+      iptal: l.iptal,
+      qty: l.qty,
+    })),
+    online: onlineOn ? onlineRecords.map((r) => estimateOnlineMonth(r, siteIndex, ds.products)) : null,
+    recipe: ds.recipeItems,
+    versions: versionInputs,
+    fireOverride: new Map(ds.products.map((p) => [p.id, p.fireOverride])),
+    packaging: new Set(ds.ingredients.filter((i) => i.category === PACKAGING_CATEGORY).map((i) => i.id)),
+    settingsFor: (month) => settingsAt(settingsBase, ds.settingVersions, month),
+  });
 }

@@ -11,6 +11,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 1 Aralık 2026)
 
+- **ST1-2: sürekli stok, satış düşüşü** (1 Aralık; dal `st1-2-satis-dususu`, panel 0.6.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)):
+  açık dönemli şubede gün sonu ürün satırları × satış günündeki reçete (§5.7'nin üç kuralı; `recipe_versions`), fire payı
+  (ürüne özel fire, Ambalaj istisnası, ayın oranı), zayi / ikram / hazırlanıp iptal (tek kaynak kuralı) ve kasadan geçmeyen
+  online (yalnız siteye bağlı şube) FIFO'dan düşer; HİZMET ve eski ürün düşmez, bağlanmamış ve reçetesiz satır "bekleyen
+  satış". Eldeki stok başlangıç / düşen / eldeki ve malzemenin hareket geçmişi (`?malzeme=`). "Yeniden sayılmalı" malzemenin
+  düşüşü bakiyeye karışmaz. Saf `src/lib/stok-defteri/cikis.ts`, kaynak sorguları `src/server/data/stock-sources.ts`;
+  Marina çapraz denetimi ve `recipe_items` yazma yolları testli (`tests/stok-defteri-satis.test.ts`). Göç yok; Gelir-gider,
+  Tahmini stok ve kapalı aylar değişmedi. Sıradaki ST1-3 (fatura girişi).
 - **DS-1: sitesiz şube, panel payı (Ş-E9)** (1 Aralık; dal `ds1-sitesiz-panel`, panel 0.4.0;
   [docs/planlar/disariya-satis.md](docs/planlar/disariya-satis.md) §5 › Durum): sitesiz şube seçiliyken Ürünler, ürün kartı,
   Yeni ürün, Site menüsü ve Siparişler'de site öğeleri ve site cümleleri yok (tarama testi `tests/sitesiz-sube.test.ts`); yeni

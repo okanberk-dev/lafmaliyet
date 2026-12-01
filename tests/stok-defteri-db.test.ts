@@ -3,7 +3,9 @@
 // geçmemiş şube reddedilir); açılış değeri şubenin Stok sayımı tutarıdır, Tuzla ve Marina ayrı (her şubenin FIFO havuzu
 // kendi ve işletme genelinin faturaları; kişinin Stok değeri görünümü firma geneli olsa da); başlat ve durdur rakam
 // üreten tabloların hiçbirine yazmaz ve loadModel'in verisi aynı kalır; öncesine yazma veritabanının tetiğiyle de kapalı;
-// sayımdan sonra birimi başka aileye çevrilen malzeme "yeniden sayılmalı".
+// sayımdan sonra birimi başka aileye çevrilen malzeme "yeniden sayılmalı". Satış düşüşü (ST1-2): satış günündeki reçete
+// (reçete geçmişi), fire, zayi, okuma anındaki POS adı eşleştirmesi, eski ürün, bekleyen satış; Tuzla ile Marina ayrı;
+// okumak hiçbir tabloya yazmaz.
 //
 // Kendi geçici veritabanını açar (STOK_DEFTERI_TEST_DATABASE_URL'in sunucusunda), sonunda siler. Değişken yoksa atlanır.
 // Çalıştırma: STOK_DEFTERI_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npx tsx --test tests/stok-defteri-db.test.ts
@@ -366,5 +368,92 @@ describe("sürekli stok: başlangıç", { skip: !SERVER_URL && "STOK_DEFTERI_TES
     }
     const back = await reader.loadLedgerView("tuzla");
     assert.equal(back.lines.find((l) => l.ingredientId === coffee)!.recount, false, "birim geri alınınca işaret kalkar");
+  });
+
+  test("satış düşüşü (ST1-2): satış günündeki reçete, fire, zayi; okuma anındaki eşleştirme; eski ürün ve bekleyen; şube ayrı; hiçbir yere yazmaz", async () => {
+    // 8 Aralık öğlen: Tuzla'nın defteri 1 Aralık'tan açık, Marina'nınki 1 Aralık'ta durduruldu
+    mock.timers.reset();
+    mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-08T12:00:00+03:00") });
+    const [cat] = await db.insert(s.categories).values({ name: "Defter kahveleri", sortOrder: 1 }).returning({ id: s.categories.id });
+    const [latte] = await db.insert(s.products).values({ categoryId: cat.id, name: "Defter latte", size: "M", price: 120 }).returning({ id: s.products.id });
+    await db.insert(s.recipeItems).values([
+      { productId: latte.id, ingredientId: coffee, qty: 18, sortOrder: 1 },
+      { productId: latte.id, ingredientId: cups, qty: 1, sortOrder: 2 },
+    ]);
+    // Reçete 5 Aralık'ta 16 g'dan 18 g'a çıktı (tek sürüm): 2 Aralık satışı 16 g, 6 Aralık satışı 18 g düşer
+    const snap = (g: number) => ({
+      note: null,
+      items: [
+        { ingredientId: coffee, name: "Espresso çekirdeği", unit: "gr", qty: g, qtyExpr: null, note: null },
+        { ingredientId: cups, name: "Karton bardak", unit: "adet", qty: 1, qtyExpr: null, note: null },
+      ],
+    });
+    await db.insert(s.recipeVersions).values({ productId: latte.id, source: "edit", before: snap(16), after: snap(18), summary: "çekirdek 16 → 18 g", changedByName: "Yönetici", createdAt: new Date("2026-12-05T12:00:00+03:00") });
+    // Eski ürün ve okuma anında bağlanacak POS adı (satır gün sonunda ürünsüz yazıldı, sonradan eşleştirildi)
+    await db.insert(s.posMappings).values([
+      { posName: "ESKİ KEK", productId: null, isService: false, legacy: true },
+      { posName: "LATTE YENİ AD", productId: latte.id, isService: false },
+    ]);
+    const z = { zNo: 1, receipts: 1, zTotal: 0, cash: 0, card: 0, mealCard: 0, online: 0, other: 0, offRevenue: 0, discounts: 0, openingCash: 0, cashOut: 0, countedCash: null, handedOver: 0, cashDiff: null };
+    await db.insert(s.posDayReports).values(["2026-12-02", "2026-12-06"].map((date) => ({ date, branchId: "tuzla", z, payments: [], ikram: [], source: "asilpos" as const })));
+    const line = (date: string, branchId: string, posName: string, productId: number | null, qty: number) => ({ date, branchId, posName, productId, qty, revenue: qty * 120 });
+    await db.insert(s.posDailySales).values([
+      line("2026-11-30", "tuzla", "LATTE M", latte.id, 50),
+      line("2026-12-02", "tuzla", "LATTE M", latte.id, 10),
+      line("2026-12-06", "tuzla", "LATTE M", latte.id, 5),
+      line("2026-12-06", "tuzla", "LATTE YENİ AD", null, 2),
+      line("2026-12-06", "tuzla", "PUMPKIN", null, 3),
+      line("2026-12-06", "tuzla", "Eski kek", null, 4),
+      line("2026-12-02", "marina", "LATTE M", latte.id, 100),
+    ]);
+    await db.insert(s.wasteEntries).values({ date: "2026-12-03", branchId: "tuzla", kind: "zayi", ingredientId: coffee, name: "Espresso çekirdeği", qty: 0.1, unit: "KG", factor: 1000, createdByName: "Ayşe" });
+
+    const before = await figures();
+    const ds = JSON.stringify(await dataset.loadDataset({ scope: "tuzla" }));
+    const view = await reader.loadLedgerView("tuzla");
+    assert.equal(view.through, "2026-12-08");
+    const c = view.lines.find((l) => l.ingredientId === coffee)!;
+    const b = view.lines.find((l) => l.ingredientId === cups)!;
+    // Çekirdek: 2 Ara 10 × 16 g, 6 Ara (5 + 2) × 18 g, %5 fire; 3 Ara 0,1 KG zayi (fire yok). 30 Kasım satışı okunmaz
+    const coffeeOut = 10 * 16 * 1.05 + 7 * 18 * 1.05 + 100;
+    assert.ok(Math.abs(c.qty - (10_000 - coffeeOut)) < 1e-6, `çekirdek bakiyesi ${c.qty}`);
+    assert.ok(Math.abs(c.outCountQty - coffeeOut / 1000) < 1e-9, "düşen KG");
+    assert.equal(c.openingCountQty, 10);
+    assert.ok(Math.abs(b.qty - (24 - 17 * 1.05)) < 1e-9, `bardak bakiyesi ${b.qty}`);
+    assert.deepEqual(
+      c.moves.filter((m) => m.kind !== "baslangic").map((m) => [m.date, m.kind]),
+      [
+        ["2026-12-02", "satis"],
+        ["2026-12-02", "fire"],
+        ["2026-12-03", "zayi"],
+        ["2026-12-06", "satis"],
+        ["2026-12-06", "fire"],
+      ],
+    );
+    // FIFO: çıkış en eski katmandan (faturası bulunamayan 1 KG, ay sonu fiyatı 0,4 ₺/gr)
+    const first = c.moves.find((m) => m.kind === "satis")!;
+    assert.ok(Math.abs(first.value - -160 * 0.4) < 1e-6, `ilk satış (160 g, fire ayrı) ay sonu fiyatlı katmandan: ${first.value}`);
+    assert.ok(Math.abs(c.layers[0].qty - (1000 - coffeeOut)) < 1e-6 && c.layers[0].estimated, "en eski katman eridi, faturalılar duruyor");
+    assert.deepEqual(
+      view.outflows!.pending.map((p) => [p.kind, p.name, p.qty]),
+      [["eslesmedi", "PUMPKIN", 3]],
+      "bağlanmamış satış bekler; eski ürün beklemez",
+    );
+    assert.deepEqual(view.outflows!.skipped, { service: 0, legacy: 4 });
+    assert.deepEqual(view.outflows!.rules, { once: 2, sonra: 1, acilis: 0, bugun: 0 }, "2 Ara sonraki sürümün before'u, 6 Ara önceki sürümün after'ı");
+    assert.deepEqual(view.outflows!.missingDays, ["2026-12-01", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"]);
+    assert.equal(view.outflows!.online, null, "site anahtarı yok: online düşülmez");
+    assert.deepEqual(view.untracked, []);
+
+    // Marina: Tuzla'nın satışı girmez; durdurulan dönem durdurulduğu günde biter (2 Aralık satışı düşmez)
+    const m = await reader.loadLedgerView("marina");
+    assert.equal(m.through, "2026-12-01");
+    assert.equal(m.lines.find((l) => l.ingredientId === coffee)!.countQty, 3, "Marina'nın çekirdeği düşmedi");
+
+    // Okumak hiçbir yere yazmaz; Gelir-gider'in verisi aynı
+    assert.deepEqual(await figures(), before, "rakam üreten tablolar aynı");
+    assert.equal(JSON.stringify(await dataset.loadDataset({ scope: "tuzla" })), ds, "Tuzla'nın veri kümesi aynı");
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.stockLedgerMoves);
+    assert.equal(n, 0, "açık dönemin hareketleri saklanmaz (K2)");
   });
 });

@@ -9,6 +9,13 @@
 > katmanları ST1-1'de yazılmaz (her okunuşta sayımdan; kesinleşme ST1-6); su ve buz ile "Listede olmayanlar" açılış
 > değerine "izlenmeyen kalem" olarak girer (açılış değeri = Stok sayımı tutarı); daha eski dönem eklenmesini ve başlangıcın
 > değişmesini veritabanı tetiği de reddeder.
+>
+> **ST1-2 (1 Aralık 2026, dal `st1-2-satis-dususu`):** satış düşüşü yazıldı (`src/lib/stok-defteri/cikis.ts`). Kararlar: fire
+> ayrı `fire` hareketi, online tüketime de eklenir (Tahmini stok'la aynı); ürüne özel fire (`fire_override`) bugünkü değeriyle
+> (sürümü yok); reçete sürümünün günü iş günüdür (05:00); birimi değişen malzemenin ("yeniden sayılmalı") hareketleri
+> bakiyeye katılmaz; başlangıç sayımında olmayan malzemenin düşüşü izlenmez, ekranda adıyla yazar. Tahmini stok'un
+> okuyucusu K10 gereği değişmedi: kaynak sorguları defter için `src/server/data/stock-sources.ts`'te, Tahmini stok ST1-6b'de
+> oraya taşınır. `recipe_items`'a yazan yollar yeniden denetlendi (üç yol, hepsi aynı işlemde sürüm yazar; test 3).
 
 ## 0. Sahibe kısa özet
 
