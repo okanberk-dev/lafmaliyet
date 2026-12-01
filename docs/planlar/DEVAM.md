@@ -59,6 +59,15 @@ kopyası (`createdb -T lm_yedek_prova lm_ex1_olcum`) `npm run db:migrate` ile g�
 ve PR açıklamasında; PR 5, 9, 10 ve 12'nin "sahibe söylenecek" kısmı oradan alınır. Kopya 26 Kasım tarihli: canlı rakamlar biraz
 farklı olabilir; canlı yedek yenilenince betik aynı komutla yeniden koşar.
 
+## EX1-PR5 (1 Aralık 2026): muhasebeci paketinde fatura KDV'si tek kaynaktan (dal ex1-paket-kdv)
+
+`src/server/muhasebe/paket.ts` faturanın KDV'sini `roundedPurchaseVat(i)` ile yazar (`src/lib/kdv.ts`: `purchaseVat` kuruşa
+yuvarlı); çalışma kitabının Faturalar satırı ve TOPLAM'ı aynı fonksiyonu kullanır (önceki `round2(purchaseVat)` ile aynı
+değer, ana dışa aktarımın rakamı değişmedi). `packageSummary` satırlardan topladığı için kendiliğinden düzeldi; Özet notu
+`INVOICE_VAT_NOTE`. Kural: yazan KDV doluysa (ve net × %20 + 1'i aşmıyorsa) o, 0 ya da boşsa ödenecek − net; kategori oranından
+hesap yok (tek kaynak). Veri düzeltmesi yok. Çıpada değişen yollar yalnız `2026-07..10|paket|invoiceVat` (iki kipte 8 yol).
+Testler `tests/muhasebe-paketi-kdv.test.ts`. Sürüm 0.2.1.
+
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
 
 `modpos-gunler` ucunda kaynak sırası içe aktarılan > kasa raporu > föy (`MODPOS_UC_SIRASI`); Kasa raporu › Günden güne

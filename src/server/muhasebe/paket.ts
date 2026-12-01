@@ -8,6 +8,7 @@ import { accountDate, monthLastDay, monthTitle, periodStateOf } from "@/lib/clos
 import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
 import { dateTR } from "@/lib/format";
 import { invoiceSourceLabel } from "@/lib/import-labels";
+import { roundedPurchaseVat } from "@/lib/kdv";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
 import {
   autoSendMonth,
@@ -135,7 +136,9 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
         category: i.category,
         amount: i.amount,
         discount: i.discount,
-        vat: i.vat,
+        // Ham `vat` değil: içe aktarılmış ve tutarı panelde değişmiş faturada 0'dır. Çalışma kitabının Faturalar sekmesiyle
+        // tek kaynak (src/lib/kdv.ts roundedPurchaseVat; docs/MUHASEBE-PAKETI.md › Faturaların KDV'si)
+        vat: roundedPurchaseVat(i),
         payable: i.payable,
         unpaid: i.unpaid,
         branch: i.companyWide ? SHARED_LABEL : (branchName(i.branchId) ?? UNASSIGNED_LABEL),

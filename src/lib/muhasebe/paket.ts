@@ -56,6 +56,10 @@ export interface PackageInvoice {
   /** KDV hariç */
   amount: number;
   discount: number;
+  /**
+   * Faturanın KDV'si, kuruşa yuvarlı: src/lib/kdv.ts roundedPurchaseVat (çalışma kitabının Faturalar sekmesiyle tek kaynak).
+   * Faturada yazan KDV toplamı doluysa o; 0, boş ya da net tutarın %20'sini aşıyorsa ödenecek − net. Ham `invoices.vat` değil
+   */
   vat: number;
   payable: number;
   unpaid: boolean;
@@ -159,7 +163,16 @@ export interface PackageSummary {
   fixedMonthly: number;
 }
 
-/** Paketin rakam özeti: Özet sekmesi ve e-posta. Karar bekleyen kayıt toplama girmez */
+/**
+ * Özet'in "Faturaların KDV'si" satırının açıklaması: kural (src/lib/kdv.ts roundedPurchaseVat; docs/MUHASEBE-PAKETI.md ›
+ * Faturaların KDV'si)
+ */
+export const INVOICE_VAT_NOTE = "Faturada yazan KDV toplamı (Paraşüt); yoksa ödenecek − KDV hariç net tutar";
+
+/**
+ * Paketin rakam özeti: Özet sekmesi ve e-posta. Karar bekleyen kayıt toplama girmez. Faturaların KDV'si satırların
+ * `vat`'ından (roundedPurchaseVat) toplanır: Faturalar sekmesinin TOPLAM'ı ve çalışma kitabının Faturalar KDV toplamıyla aynı
+ */
 export function packageSummary(d: PackageData): PackageSummary {
   const counted = d.invoices.filter((i) => !i.held && i.accountDate.slice(0, 7) === d.month);
   const expenses = d.expenses.filter((e) => !e.held && e.accountDate.slice(0, 7) === d.month);
@@ -283,7 +296,7 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
   };
   line("Faturalar (adet)", s.invoices, s.heldInvoices ? `${s.heldInvoices} fatura kapalı döneme düştü, karar bekliyor (toplama girmedi)` : "Faturalar sekmesi");
   line("Faturalar ödenecek toplamı", s.invoicePayable, "KDV dahil", MONEY);
-  line("Faturaların KDV'si", s.invoiceVat, "Paraşüt'ün KDV toplamı (elle girilende tutarlardan)", MONEY);
+  line("Faturaların KDV'si", s.invoiceVat, INVOICE_VAT_NOTE, MONEY);
   line("Harcamalar (adet)", s.expenses, "Harcamalar sekmesi");
   line("Harcamalar toplamı", s.expenseTotal, "", MONEY);
   line("Kasa raporu olan gün", s.cashDays, "Kasa raporları sekmesi (şube şube)");
