@@ -58,6 +58,7 @@ diye işaretli olanlar §9'da.
 | R9 | `listModposImports`, `loadImportedDays` | `modpos-gecmis.ts:366-408,410-428` | içe aktarma başlığı, gün | Ayarlar kartı; R1 ve R2'nin içi | Ayarlar, uç |
 | R10 | `branchUsageCount` | `src/server/branches.ts:96-99` | üç tablonun satır sayısı | Şube silinirken | Konsol › Şubeler |
 | R11 | Ay yedeği ayarı | `src/server/modpos/fallback.ts:17-24`; `src/lib/branch-settings/groups.ts:195-213` | `branch_settings`, `settings` | R5/R6'dan önce | Şube ayarları ("ModPOS ay yedeği") |
+| R12 | Ölçüm betiği: "tablo başına ay toplamı" listesi | `scripts/olcum/ex1-fark.ts:746` (`modpos_import_days` sabit yazılı) | içe aktarılan gün (salt okur, yerel kopya) | El ile çalıştırılır; EX1 ay rakamı karşılaştırması | Ekran yok; ölçüm. `scripts/` içinde ModPOS tablosunu okuyan **tek** yer (`git grep -nE "modpos_(cash_sheets|import_days|imports)" -- scripts` ile doğrulandı; öteki `scripts/` eşleşmeleri kâğıt türü adı `modpos-z` ve sızıntı anahtarları, tabloya dokunmaz) |
 | W1 | `writeModposImport` | `modpos-gecmis.ts:233-323`; çağıran `src/server/actions/modpos-gecmis.ts:73` | **yazar:** üç tablo + `sales_lines` + `months` + kapsam | Ayarlar › "İçe aktar" | Yalnız yönetici |
 | W2 | `undoModposImport` | `modpos-gecmis.ts:329-363`; çağıran `actions/modpos-gecmis.ts:114` | **siler:** gün + `sales_lines`; başlığı `undone_at` ile bırakır | Ayarlar › "Geri al" | Yalnız yönetici |
 | W3 | `noteModposKasa` | `modpos-isaret.ts:82`; çağıran `src/app/api/panel/pos/modpos-gunler/route.ts:32` | **yazar:** `integration_state` | Uç 200 verince (`after`) | Ayarlar kartının "Kasa son aldı" satırı |
@@ -315,7 +316,8 @@ Kalkanlar: Kasa gün görünümünün "Karşılaştırma" bölümü ve "ModPOS A
 **Değişmeyenler:** kasaya giden uç, yanıt, `kaynak` değerleri, `pos_source = 'modpos'` değeri, `source: "modpos"` iç değerleri, tablo, hesap, rakam, rota
 (`/api/panel/pos/modpos-gunler`), site menüsünün `modpos` alanı, fotoğraf türleri (`kasa-z`, eski `kasa-pos`), eski yedekler. **Veri adımı (ayrı, sahibe sorulur, §8-4):**
 `products.note` kurulum metni için tek SQL güncellemesi, eski değer bir kayıt tablosuna yazılarak (geri alınabilir); kasa raporu notları, fatura ve işlem günlüğü dokunulmaz.
-**Kabul:** `git grep -n "ModPOS" -- src` yorum dışı satır **0** (test: kaynağı tarar); `tests/sade-metinler`, kasa/rapor testleri ve altın dosyalar
+**İstisna (açık liste):** `src/lib/photo-read/prompts.ts` içindeki model istemleri (satır 9, 34, 39, 45, 61, 72) kâğıdın basılı adını modele tanıttığı için "ModPOS" kalır; kullanıcıya görünmez, kasa adı değil kâğıt tanıma sözlüğüdür. Asistan istemi (`server/ai/assistant/prompt.ts:45-48,81,95,105,125`) kullanıcıya cevap olarak yansıdığı için değişir ("eski kasa Z raporu"). Testin izin listesi yalnız o dosyadır.
+**Kabul:** `git grep -n "ModPOS" -- src` yorum dışı satır **0**, yalnız `src/lib/photo-read/prompts.ts` hariç (test: kaynağı tarar, izin listesi tek dosya); `tests/sade-metinler`, kasa/rapor testleri ve altın dosyalar
 (`tests/fixtures/whatsapp-metni.golden.json`) güncellenir; **kapalı ay çıpası fikstürü değişmez**; `npm run asistan:bilgi` ve belge testleri yeşil.
 **Geri alma:** PR'ı geri al (yalnız metin). **Sürüm:** `0.8.x` üçüncü hane + `SURUM-NOTLARI.md` satırı ("Eski kasa ile ilgili ekranlar sadeleşti").
 **Risk:** 95 dosya; EX1 PR7/8/10, DS-1 ile çakışır: birleştirmeden önce `origin/main` alınır, çakışan dosyalar önce okunur; gerekirse iki PR'a (ekranlar / dışa aktarım ve asistan) bölünür.
@@ -343,7 +345,7 @@ yazıcısı ve Ayarlar kartındaki "Kasa son aldı" satırı (`pos_modpos_kasa:*
 ay yedeği kapalıysa R5/R6 yolu (`modposTillRows`, `firstModposTillDay`, `modposFallbackSheets`, `loadModposFallback`, `TillRow.source = "modpos"` ve `branch-day` föy kolu) ve `MODPOS_GROUP`
 (açıksa kalır), `docs/MODPOS-API.md` ve `docs/modpos-kasa-foyu-api.md` → `docs/arsiv/`, yorumlardaki "ModPOS" ve tanımlayıcı adları (`modpos-gunler.ts` dosya adı vb.; **rota yolu değişmez**).
 `job-health.ts` eski adım etiketleri **27 Şubat 2027'den sonra** (90 gün saklama). `schema.ts`'te eski üç tablo "Kullanılmıyor" notuyla **kalır** (Vergi tablolarındaki gibi: `drizzle-kit` DROP üretmesin).
-`tests/modpos-tablo-okumaz.test.ts`: `src/` içinde eski tablo tanımlayıcıları `schema.ts` ve göçler dışında geçmez. **Kabul:** tablo okuyan/yazan yok; uç ve rakamlar aynı (V2, V4 yine koşulur); canlıda bir hafta temiz.
+`scripts/olcum/ex1-fark.ts:746` listesi b3'te `legacy_till_import_days`e çevrilir (b2'de yeni tablo eklenince ölçüm iki tabloyu da sayar), b4'te eski satır çıkar. `tests/modpos-tablo-okumaz.test.ts`: `src/` **ve `scripts/`** içinde eski tablo tanımlayıcıları `schema.ts` ve göçler dışında geçmez. **Kabul:** tablo okuyan/yazan yok; uç ve rakamlar aynı (V2, V4 yine koşulur); canlıda bir hafta temiz.
 **Geri alma:** PR'ı geri al (eski tablo hâlâ duruyor ama b4'ten sonra yazılmadığı için yeni içe aktarma yapıldıysa eşitleme betiği ters yönde gerekir; b4'ten sonra ekran kalktığından içe aktarma olmaz). **Sürüm:** `0.9.0` (ya da main'deki sıradaki ikinci hane) + sürüm notu.
 
 ## 6. MK3: tablo silme denetim listesi (yalnız sahibin o anki açık "evet"iyle)
@@ -353,6 +355,7 @@ ay yedeği kapalıysa R5/R6 yolu (`modposTillRows`, `firstModposTillDay`, `modpo
 1. **Tam yedek** (Ayarlar › Yedek ya da `npm run db:backup`, belgeler dahil): dosya yerelde ve özel yedek deposunda; boyut ve `sha256` kaydı.
 2. **Geri yükleme provası:** yedek yerel boş veritabanına `npm run db:restore` ile; satır sayıları dosyayla ve canlıyla eşit; V1/V4 yeni kopyada. Not: yedekten geri yüklemede şemada olmayan tablo atlanır
    (`restore.ts:441`): MK3'ten **önce** alınmış yedeği yalnız MK3 öncesi şemayla geri yükleyin; bu yedek **ayrıca saklanır** (özel depo).
+2b. **Betikler:** `git grep -nE "modpos_(cash_sheets|import_days|imports)" -- src scripts tests` yalnız `schema.ts` ve göçleri bulur (`scripts/olcum/ex1-fark.ts:746` b3/b4'te çevrilmiş olmalı); aksi halde ölçüm betiği silmeden sonra "relation does not exist" ile patlar.
 3. **Silinecekler ve satır sayıları sahibe yazılır** (canlıdan salt okur sayım): `modpos_cash_sheets` N satır (şube, ilk–son gün), `modpos_import_days` N, `modpos_imports` N; karşılıkları
    `legacy_till_*` aynı sayı. `integration_state`: `modpos`, `modpos.kira`, `pos_modpos_kasa:<şube>`. `settings`: `suBirimLTOverride`, `modposAyYedegi`. `branch_settings` `grp='modpos'` satırları.
 4. **Bağ denetimi** (Aşama 3 listesinden): `branch_settings`'te `grp='modpos'` ve `same_as` dolu satır varsa bağ tek seferlik çözülür (değer bağlı şubeye kopyalanır); neden: `branchSettingsCloseError`
