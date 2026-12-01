@@ -11,7 +11,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 1 Aralık 2026)
 
-- **EX1 PR 9: sürüm 2, motorda tek kuruş politikası** (1 Aralık; dal `ex1-surum2-tek-kurus`; sürüm 0.7.1, iç düzenleme: Ayarlar'da
+- **EX1 PR 9: sürüm 2, motorda tek kuruş politikası** (1 Aralık; dal `ex1-surum2-tek-kurus`; sürüm 0.8.1, iç düzenleme: Ayarlar'da
   sürüm 2 seçilmedikçe rakam değişmez; [docs/AYARLAR.md](docs/AYARLAR.md) §7, [docs/KOMISYON.md](docs/KOMISYON.md) §6,
   [docs/hesap-sozlesmesi.md](docs/hesap-sozlesmesi.md) §12): `createModel › tekKurus(ay)` (sürüm ≥ 2) ile Gelir-gider'in
   hesaplanan her hücresi kuruş, bölüm / gider / kâr `sumKurus`; şube-ay POS komisyonu (kartsız dahil) kuruş, "Tümü" Σ şube;
@@ -20,6 +20,17 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   eski beklentiler "sürüm 1" başlıklı); ara değerler ham (zincir testi). Yeni `tests/tek-kurus-surum2.test.ts`. **PR 11c gelmeden
   sürüm 2 etkinleştirilmez** (muhasebe paketi ve çalışma kitabı yıl sütunu değişmedi); etkinleştirme ayrı veri adımı, sahibin
   onayıyla. `docs/hesap-sozlesmesi.md` değişti: **kasa deposunda eş PR gerekli** (SHA sabiti). Sıradaki: EX1 PR 10.
+- **ST1-3: sürekli stok, fatura girişi** (1 Aralık; dal `st1-3-fatura-girisi`, panel 0.8.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)):
+  açık dönemli şubede şubenin faturalarının hammaddeye bağlı kalemleri başlangıçtan itibaren faturanın gününde, kendi birim
+  maliyetiyle FIFO partisi olarak girer (elle girilen ya da Paraşüt; iade faturası çıkış, en yeni katmandan; faturanın şubesi
+  değişince açık dönemde taşınır). Süzgeç ve toplama sorgusu stok değerlemesiyle **tek yerde**
+  (`queryLotRows` / `stockLotLineWhere`, `purchase-lots-query.ts`); parti eşitliği veritabanı testinde. "Bekleyen girişler"
+  yedi tür: hammaddeye bağlı değil, faturanın şubesi seçilmedi, çarpan onayı bekliyor (ya da reddedildi), kalemler okunmadı,
+  elle girilmiş (kalemsiz) fatura, birimi çevrilemedi, geç gelen fatura (bilgi; §8.3). Eldeki stok başlangıç / giren / düşen /
+  eldeki; hareket geçmişinde fatura kaynağı. §8.4: elle fatura Paraşüt'e bağlanınca bir kez girer (çift yok); mal girişi tarafı
+  ST1-4'te. Saf `src/lib/stok-defteri/giris.ts`, okuyucu `src/server/data/stok-defteri-giris.ts`; testler
+  `tests/stok-defteri-fatura.test.ts` ve `tests/stok-defteri-fatura-db.test.ts`. Göç yok; Gelir-gider, Stok sayımı, Tahmini
+  stok ve kapalı aylar değişmedi. Sıradaki ST1-4 (faturasız giriş).
 - **EX1 PR 8: hesap kuralı sürümü altyapısı** (1 Aralık; dal `ex1-hesap-kurali-surumu`; sürüm 0.7.0, iç düzenleme, rakam
   değişmez; [docs/AYARLAR.md](docs/AYARLAR.md) §7): ay bazlı yeni ayar `hesapSurumu` (tamsayı 1..3, taban 1; `CALC_VERSION_KEY`).
   Ayarlar › Hesap kuralı sürümü kartı (yalnız yönetici; `saveCalcRuleVersion`): yalnız "şu aydan itibaren", geriye dönmez

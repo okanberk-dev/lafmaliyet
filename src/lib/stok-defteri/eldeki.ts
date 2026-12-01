@@ -1,7 +1,7 @@
 /**
  * Eldeki stok (tasarım §11.1, §11.2): dönemin açılışı + hareketleri FIFO ile yürür, malzeme başına bakiye ve hareket
- * geçmişi çıkar. ST1-2'den bakiye = başlangıç − çıkışlar (satış, fire, zayi, ikram, iptal, online; cikis.ts); fatura
- * girişi (ST1-3) aynı yürüyüşe hareket ekler.
+ * geçmişi çıkar. Bakiye = başlangıç + giriş − çıkış: çıkışlar satış, fire, zayi, ikram, iptal, online (cikis.ts; ST1-2),
+ * girişler faturanın eşlenmiş kalemleri (giris.ts; ST1-3, iade faturası çıkıştır); hepsi aynı yürüyüşten geçer.
  */
 import type { Unit } from "@/lib/calc/types";
 import { monthLabel } from "@/lib/format";
@@ -26,6 +26,8 @@ export interface OnHandLine {
   factor: number;
   /** Başlangıç sayımı, sayım biriminde */
   openingCountQty: number;
+  /** Dönemde giren toplam (artı), sayım biriminde: başlangıç hariç giriş hareketlerinin toplamı (fatura) */
+  inCountQty: number;
   /** Dönemde düşen toplam (artı), sayım biriminde: çıkış hareketlerinin toplamı */
   outCountQty: number;
   /** FIFO değeri, KDV hariç */
@@ -61,6 +63,7 @@ export function onHand(
     const walk = walkFifo([...openingMoves(l.layers, opening.startsOn), ...(recount ? [] : own)], l.fallbackUnit);
     const last = walk.moves.at(-1);
     const out = walk.moves.reduce((a, m) => (m.qty < 0 ? a - m.qty : a), 0);
+    const into = walk.moves.reduce((a, m) => (m.qty > 0 && m.kind !== "baslangic" ? a + m.qty : a), 0);
     return {
       ingredientId: l.ingredientId,
       name: l.name,
@@ -70,6 +73,7 @@ export function onHand(
       countUnit: l.countUnit,
       factor: l.factor,
       openingCountQty: fromBaseQty(l.qty, l.factor),
+      inCountQty: fromBaseQty(into, l.factor),
       outCountQty: fromBaseQty(out, l.factor),
       value: walk.value,
       layers: walk.layers,
@@ -131,14 +135,27 @@ export function moveHistory(line: Pick<OnHandLine, "moves" | "factor">): History
   return rows;
 }
 
-/** Hareketin kaynağının ekrandaki adı */
-export function moveSourceText(ref: string | null): string {
+/** Faturanın ekranda yazan kimliği (okuyucu faturalar tablosundan verir) */
+export interface InvoiceInfo {
+  supplier: string;
+  invoiceNo: string | null;
+  date: string;
+}
+
+/**
+ * Hareketin kaynağının ekrandaki adı. `invoices` (fatura kimliği → tedarikçi, numara) verilirse fatura kaynağı
+ * "Fatura · Kavurucu · No 123" yazar; yoksa yalnız "Fatura"
+ */
+export function moveSourceText(ref: string | null, invoices?: ReadonlyMap<number, InvoiceInfo>): string {
   if (!ref) return "Başlangıç sayımı";
   const [kind, key] = [ref.slice(0, ref.indexOf(":")), ref.slice(ref.indexOf(":") + 1)];
   if (kind === "gun-sonu") return "AsilPOS gün sonu";
   if (kind === "zayi") return "Zayi & ikram kaydı";
   if (kind === "online") return `Online siparişler (${/^\d{4}-\d{2}$/.test(key) ? monthLabel(key) : key})`;
-  if (kind === "fatura") return "Fatura";
+  if (kind === "fatura") {
+    const info = invoices?.get(Number(key));
+    return info ? `Fatura · ${info.supplier}${info.invoiceNo ? ` · No ${info.invoiceNo}` : ""}` : "Fatura";
+  }
   if (kind === "sayim") return `Sayım (${key})`;
   return ref;
 }

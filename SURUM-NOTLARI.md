@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.7.1 (1 Aralık 2026)
+## 0.8.1 (1 Aralık 2026)
 
 **İç düzenleme; Ayarlar'da sürüm 2 seçilmedikçe rakam değişmez**
 - Hesap kuralı sürümü bölümüne ilk kural geldi: sürüm 2, "tek kuruş" kuralı. Sürüm 2 seçilen aydan itibaren Gelir-gider'deki her
@@ -13,6 +13,20 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
   (kârda birkaç kuruş); yalnız kartsız ayda, kartlı oran kasa raporundan gelip ciro elle yazılmışsa komisyon birkaç on
   kuruş oynayabilir; kapanmış aylar değişmez. Şimdilik hiçbir ayda sürüm 2 seçilmedi, yani bugünkü hiçbir rakam değişmedi.
   Muhasebe paketi bu kurala henüz geçmedi; sürüm 2'yi o duyurulana kadar seçmeyin.
+
+## 0.8.0 (1 Aralık 2026)
+
+**Stok**
+- Faturalar artık stoğa kendiliğinden girer: sürekli stoğu açık şubede, şubenin faturalarında hammaddeye bağlı kalemler
+  başlangıç gününden itibaren, faturanın kendi gününde ve kendi birim maliyetiyle yeni parti olarak girer. İade faturası
+  stoktan düşer. Faturanın şubesi sonradan değişirse stok eski şubeden çıkar, yenisine girer. Eldeki stok ekranı artık
+  başlangıç, giren, düşen ve eldeki miktarı yan yana yazar; malzemenin hareket geçmişinde girişin hangi faturadan
+  geldiği görünür.
+- Stoğa giremeyen her şey "Bekleyen girişler"de nedeniyle listelenir: hammaddeye bağlı olmayan kalem, şubesi seçilmemiş
+  fatura, onay bekleyen çarpan, henüz okunmamış e-fatura kalemleri, kalemi olmayan elle girilmiş fatura ve birimi çevrilemeyen
+  kalem. Çözülünce (bağlayınca, şubeyi seçince, onaylayınca) kalem kendi gününe girer; yeniden bir şey yazmanız gerekmez.
+  Başlangıçtan önceki tarihli fatura sonradan gelirse stoğa girmez (mal sayımda zaten sayılmıştı), bilgi olarak yazar.
+- Gelir-gider, Stok sayımı tutarları ve kapalı aylar değişmez.
 
 ## 0.7.0 (1 Aralık 2026)
 

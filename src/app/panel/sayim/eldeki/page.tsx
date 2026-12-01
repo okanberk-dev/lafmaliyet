@@ -1,4 +1,4 @@
-import { Boxes, History, PackageOpen, Unlink } from "lucide-react";
+import { Boxes, FileClock, History, PackageOpen, Unlink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -16,15 +16,21 @@ import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import {
+  invoiceIdOfRef,
   LEDGER_MOVE_LABEL,
   moveHistory,
   moveSourceText,
   onHandValue,
   openingViewNote,
+  PENDING_ENTRY_ACTION,
+  PENDING_ENTRY_LABEL,
+  pendingEntryCount,
   pendingTotals,
   STOCK_LEDGER_PATH,
+  type InvoiceInfo,
   type OnHandLine,
   type OpeningExtra,
+  type PendingEntry,
   type PendingSale,
 } from "@/lib/stok-defteri";
 import { requireCan } from "@/server/auth/dal";
@@ -37,7 +43,7 @@ import { StartLedgerButton, StopLedgerButton } from "./ledger-actions";
 export const metadata: Metadata = { title: "Eldeki stok" };
 
 /** Tek cümle, 100 harfi geçmez (docs/planlar/ux-sade.md §8) */
-const DESCRIPTION = "Şubenin sürekli stoğu: başlangıç sayımından bu yana satışla düşen ve eldeki malzeme.";
+const DESCRIPTION = "Şubenin sürekli stoğu: başlangıç sayımı, faturayla giren ve satışla düşen malzeme.";
 
 /**
  * Başlık ve Stok sekmeleri (Stok sayımı'nın alt ekranı: sekmede Sayım seçili). Rol bilinmeden (yükleniyor) personelin
@@ -59,9 +65,10 @@ function Header({ role, meta, actions }: { role: "admin" | "staff"; meta?: React
 
 /**
  * Eldeki stok (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md §6, §11.1): seçili şubenin sürekli stok
- * defteri. Yalnız yönetici; eldeki stok = başlangıç sayımı − satış düşüşü (satış × satış günündeki reçete, fire, zayi,
- * ikram, iptal, online; ST1-2). Fatura girişi sonraki adımda. Defter açılmamış şubede "Sürekli stoğu başlat" (yalnız en
- * son tam sayımdan), açıksa "Durdur". `?malzeme=<id>` malzemenin hareket geçmişini açar (§11.2).
+ * defteri. Yalnız yönetici; eldeki stok = başlangıç sayımı + faturayla giren (ST1-3) − satış düşüşü (satış × satış
+ * günündeki reçete, fire, zayi, ikram, iptal, online; ST1-2). Girmeyen kalem ve faturalar Bekleyenler'de. Defter açılmamış
+ * şubede "Sürekli stoğu başlat" (yalnız en son tam sayımdan), açıksa "Durdur". `?malzeme=<id>` malzemenin hareket
+ * geçmişini açar (§11.2).
  */
 export default function StockLedgerPage({ searchParams }: PageProps<"/panel/sayim/eldeki">) {
   return (
@@ -104,6 +111,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   }
   const view = await loadLedgerView(branch.id);
   const { current, opening, lines, start, outflows } = view;
+  const waiting = pendingEntryCount(view.pending) + (outflows?.pending.length ?? 0);
   const focused = Number.isInteger(focus) && focus > 0 ? (lines.find((l) => l.ingredientId === focus) ?? null) : null;
   const name = view.branch?.name ?? branch.name;
   const open = current?.status === "acik";
@@ -154,6 +162,14 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
         {/* Durdurulan dönemin rakamları durdurulduğu günde biter (periodEnd): başlık da o günü yazar */}
         {monthLabel(opening.month)} sayımından beri · {dayMonthTR(opening.startsOn)} – {current.status === "durduruldu" && view.through && view.through >= opening.startsOn ? dayMonthTR(view.through) : "bugün"}
         {current.status === "durduruldu" ? " · durduruldu" : ""}
+        {waiting > 0 ? (
+          <>
+            {" · "}
+            <a href="#bekleyenler" className="underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
+              {num(waiting)} bekleyen
+            </a>
+          </>
+        ) : null}
       </span>
     ) : undefined;
 
@@ -171,15 +187,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
         {startCard}
         {current && opening ? (
           <>
-            <Notice
-              tone="neutral"
-              size="sm"
-              title="Faturalar henüz stoğa girmiyor"
-              text="Eldeki stok başlangıçtan satış, fire, zayi, ikram ve iptal düşülerek bulunur; gelen mal sonraki adımda girer."
-            >
-              Satış, satış günündeki reçeteyle düşer. Gelen mal girene dek miktarlar olduğundan düşük, eksi de görünebilir. Gelir-gider ve Stok sayımı bu
-              ekrandan etkilenmez.
-            </Notice>
+            <InflowNotice view={view} />
             <OutflowNotices view={view} />
             {!opening.complete ? (
               <Notice
@@ -189,9 +197,14 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
                 text="Başlatıldıktan sonra sayımdan kalem silinmiş ya da listeye kalem eklenmiş: sayılmayan kalem defterde yok."
               />
             ) : null}
-            {focused ? <HistoryCard line={focused} /> : null}
+            {focused ? <HistoryCard line={focused} invoices={new Map(Object.entries(view.invoiceInfo).map(([id, info]) => [Number(id), info]))} /> : null}
             <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} />
-            {outflows?.pending.length ? <PendingCard pending={outflows.pending} /> : null}
+            {waiting > 0 || view.pending.length ? (
+              <div id="bekleyenler" className="space-y-4">
+                {view.pending.length ? <PendingEntriesCard entries={view.pending} /> : null}
+                {outflows?.pending.length ? <PendingCard pending={outflows.pending} /> : null}
+              </div>
+            ) : null}
           </>
         ) : null}
       </div>
@@ -248,7 +261,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
       <CardHeader
         icon={<Boxes />}
         title="Malzemeler"
-        description="Miktar sayım biriminde; değer KDV hariç, FIFO (en eski parti önce çıkar). Malzemeye dokunun: hareket geçmişi."
+        description="Eldeki = başlangıç + giren − düşen; miktar sayım biriminde, değer KDV hariç, FIFO (en eski parti önce çıkar). Malzemeye dokunun: hareket geçmişi."
         meta={
           <>
             <span className="tabular">{num(lines.length)} malzeme</span>
@@ -264,6 +277,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
               <tr>
                 <TH>Malzeme</TH>
                 <TH numeric>Başlangıç</TH>
+                <TH numeric>Giren</TH>
                 <TH numeric>Düşen</TH>
                 <TH numeric>Eldeki</TH>
                 <TH>Son hareket</TH>
@@ -273,7 +287,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
             {groups.map((g) => (
               <tbody key={g.name}>
                 <tr>
-                  <th colSpan={6} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
+                  <th colSpan={7} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
                     {g.name}
                   </th>
                 </tr>
@@ -286,6 +300,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
                       </span>
                     </TD>
                     <TD numeric className="text-ink-mute">{countText(l.openingCountQty, l)}</TD>
+                    <TD numeric className="text-ink-mute">{l.inCountQty > 1e-9 ? countText(l.inCountQty, l) : "–"}</TD>
                     <TD numeric className="text-ink-mute">{l.outCountQty > 1e-9 ? countText(-l.outCountQty, l) : "–"}</TD>
                     <TD numeric>{qtyText(l)}</TD>
                     <TD className="text-ink-mute">{lastText(l)}</TD>
@@ -297,7 +312,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
             {extras.length ? (
               <tbody>
                 <tr>
-                  <th colSpan={6} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
+                  <th colSpan={7} scope="colgroup" className="px-2 pt-4 pb-1 text-left text-[12px] font-medium text-ink-mute">
                     İzlenmeyen kalemler (değeri açılışa girer, hareket görmez)
                   </th>
                 </tr>
@@ -307,6 +322,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
                       <span className="font-medium">{e.name}</span> <span className="text-ink-mute">· {e.reason === "su" ? "su ve buz" : "listede olmayan"}</span>
                     </TD>
                     <TD numeric className="text-ink-mute">{`${num(e.qty, 3)} ${e.unit}`}</TD>
+                    <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric className="text-ink-mute">–</TD>
                     <TD numeric>{`${num(e.qty, 3)} ${e.unit}`}</TD>
                     <TD className="text-ink-mute">–</TD>
@@ -318,6 +334,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
             <tfoot>
               <TFootRow>
                 <TD>Toplam</TD>
+                <TD />
                 <TD />
                 <TD />
                 <TD />
@@ -341,6 +358,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
                       </span>
                       <span className="block text-[12px] text-ink-mute tabular">
                         Başlangıç {countText(l.openingCountQty, l)}
+                        {l.inCountQty > 1e-9 ? ` · giren ${countText(l.inCountQty, l)}` : ""}
                         {l.outCountQty > 1e-9 ? ` · düşen ${countText(l.outCountQty, l)}` : ""}
                       </span>
                       <span className="block text-[12px] text-ink-mute">{lastText(l)}</span>
@@ -411,7 +429,7 @@ function OutflowNotices({ view }: { view: LedgerView }) {
           text={`${view.untracked
             .slice(0, 5)
             .map((u) => u.name)
-            .join(", ")}${view.untracked.length > 5 ? ` ve ${num(view.untracked.length - 5)} malzeme daha` : ""}: reçetede geçiyor ama başlangıç sayımında yok; bir sonraki sayımla deftere girer.`}
+            .join(", ")}${view.untracked.length > 5 ? ` ve ${num(view.untracked.length - 5)} malzeme daha` : ""}: satışta, zayide ya da faturada geçiyor ama başlangıç sayımında yok; bir sonraki sayımla deftere girer.`}
         />
       ) : null}
       {held.length ? (
@@ -474,7 +492,7 @@ function PendingCard({ pending }: { pending: PendingSale[] }) {
 }
 
 /** Malzemenin hareket geçmişi (§11.2): gün gün hareketler, yürüyen bakiye, kalan FIFO katmanları */
-function HistoryCard({ line }: { line: OnHandLine }) {
+function HistoryCard({ line, invoices }: { line: OnHandLine; invoices: ReadonlyMap<number, InvoiceInfo> }) {
   const rows = moveHistory(line);
   return (
     <Card id="gecmis">
@@ -506,7 +524,8 @@ function HistoryCard({ line }: { line: OnHandLine }) {
                   <TD>
                     <span className="block">{LEDGER_MOVE_LABEL[r.kind]}</span>
                     <span className="block text-[12px] text-ink-mute">
-                      {moveSourceText(r.ref)}
+                      {moveSourceText(r.ref, invoices)}
+                      <InvoiceLink refKey={r.ref} invoices={invoices} />
                       {r.short > 1e-9 ? ` · ${num(r.short, 3)} ${line.countUnit} eksik partiden` : ""}
                     </span>
                   </TD>
@@ -525,12 +544,95 @@ function HistoryCard({ line }: { line: OnHandLine }) {
               {line.layers.map((l, i) => (
                 <li key={i}>
                   {countText(l.qty / (line.factor || 1), line)} · {tl(l.unitCost * (line.factor || 1), 2)} / {line.countUnit}
-                  {l.estimated ? " · tahmini fiyat" : ""} · {moveSourceText(l.kind === "baslangic" ? null : l.ref)}
+                  {l.estimated ? " · tahmini fiyat" : ""} · {moveSourceText(l.kind === "baslangic" ? null : l.ref, invoices)}
                 </li>
               ))}
             </ul>
           </div>
         ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Fatura kaynağının Faturalar'daki listesine bağlantı (ay ve tedarikçi süzgeciyle; var olan adres kalıbı) */
+function InvoiceLink({ refKey, invoices }: { refKey: string | null; invoices: ReadonlyMap<number, InvoiceInfo> }) {
+  const id = invoiceIdOfRef(refKey);
+  const info = id !== null ? invoices.get(id) : undefined;
+  if (!info) return null;
+  return (
+    <>
+      {" · "}
+      <Link
+        href={`/panel/faturalar?ay=${info.date.slice(0, 7)}&ara=${encodeURIComponent(info.supplier)}#fatura-listesi`}
+        className="underline decoration-ink/20 underline-offset-2 hover:decoration-ink"
+      >
+        {dayMonthTR(info.date)} tarihli fatura
+      </Link>
+    </>
+  );
+}
+
+/**
+ * Fatura girişinin özeti (§8.1): kaç faturadan kaç giriş, kaç iade; girmeyen kalem ve şubesi seçilmemiş fatura Bekleyenler'de.
+ * Faturası olmayan alım (elle girilen kalemsiz fatura, market alımı) stoğa girmez: mal girişi sonraki adımda
+ */
+function InflowNotice({ view }: { view: LedgerView }) {
+  const f = view.inflows;
+  if (!f) return null;
+  const waiting = pendingEntryCount(view.pending);
+  return (
+    <Notice
+      tone="neutral"
+      size="sm"
+      title={f.entries || f.refunds ? `${num(f.invoices)} fatura stoğa girdi` : "Dönemde faturayla giren mal yok"}
+      text={`Şubenin faturalarında hammaddeye bağlı kalemler kendi tarihinde ve kendi birim maliyetiyle yeni parti olarak girer${f.entries ? ` (${num(f.entries)} giriş${f.refunds ? `, ${num(f.refunds)} iade` : ""})` : ""}. Bağlı olmayan kalem, şubesi seçilmemiş fatura ve kalemi olmayan fatura Bekleyenler'de${waiting ? ` (${num(waiting)} bekleyen)` : ""}; çözülünce kendi gününe girer.`}
+    >
+      Kalemi olmayan alım (nakit, market) stoğa girmez; gelen mal girilmeyen kalemde eldeki miktar olduğundan düşük, eksi de görünebilir. Gelir-gider ve Stok
+      sayımı bu ekrandan etkilenmez.
+      {f.dropped > 0 ? ` ${num(f.dropped)} kalemin tutarı geçersiz olduğu için girmedi.` : ""}
+    </Notice>
+  );
+}
+
+/** Bekleyen girişler (§8.2, §8.3): türü, nedeni ve çözümü için var olan ekrana bağlantı; geç gelen fatura yalnız bilgidir */
+function PendingEntriesCard({ entries }: { entries: PendingEntry[] }) {
+  const work = pendingEntryCount(entries);
+  const shown = entries.slice(0, 40);
+  return (
+    <Card>
+      <CardHeader
+        icon={<FileClock />}
+        title="Bekleyen girişler"
+        description="Stoğa girmeyen fatura kalemi ve fatura, nedeniyle; çözülünce kendi gününe girer."
+        meta={<span className="tabular">{num(work)} bekleyen{entries.length > work ? ` · ${num(entries.length - work)} bilgi` : ""}</span>}
+      />
+      <CardContent className="space-y-2 text-[13px]">
+        <ul className="divide-y divide-line-strong/70">
+          {shown.map((e, i) => {
+            const action = PENDING_ENTRY_ACTION[e.kind];
+            return (
+              <li key={`${e.kind}:${e.title}:${i}`} className="flex flex-col gap-1 py-2.5">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <Badge tone={e.info ? "gray" : "amber"} dot>
+                    {PENDING_ENTRY_LABEL[e.kind]}
+                  </Badge>
+                  <span className="font-medium text-ink">{e.title}</span>
+                </span>
+                <span className="text-[12px] text-ink-mute">
+                  {e.reason}
+                  {e.lines > 0 ? ` (${num(e.lines)} kalem${e.invoices > 1 ? `, ${num(e.invoices)} fatura` : ""})` : ""}
+                </span>
+                {action ? (
+                  <span className="text-[12px]">
+                    <NoticeLink href={action.href}>{action.label}</NoticeLink>
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        {entries.length > shown.length ? <p className="text-[12px] text-ink-mute">{num(entries.length - shown.length)} satır daha.</p> : null}
       </CardContent>
     </Card>
   );

@@ -15,16 +15,21 @@ import { singleTill } from "@/lib/pos/tills";
 import { addDays, monthEnd, shiftMonth } from "@/lib/reminders";
 import { buildSiteLinkIndex, siteBranchOf } from "@/lib/site-sales/calc";
 import {
+  buildPendingEntries,
   latestCompleteCount,
   ledgerOutflows,
+  mergeMoves,
   onHand,
   openingFromSheet,
   sheetComplete,
   startIssue,
   startsOnFor,
+  type InvoiceInfo,
+  type LedgerMoveInput,
   type LedgerOpening,
   type LedgerOutflows,
   type OnHandLine,
+  type PendingEntry,
   type RecipeVersionInput,
   type StartCheck,
 } from "@/lib/stok-defteri";
@@ -41,6 +46,7 @@ import { loadBranchSiteSales } from "@/server/site-sales/sync";
 
 import { loadAsilposIkram } from "./asilpos-ikram";
 import { loadBranchDailySales, loadBranchDayReports, loadBranchPanelWaste } from "./stock-sources";
+import { loadLedgerInflows } from "./stok-defteri-giris";
 
 /**
  * Sürekli stok defterinin okuyucusu (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md). Defter yalnız kendi
@@ -53,6 +59,10 @@ import { loadBranchDailySales, loadBranchDayReports, loadBranchPanelWaste } from
  *
  * Çıkışlar (ST1-2, §7): dönemin ilk gününden bugüne (durdurulan dönemde durdurulduğu güne) satış × satış günündeki reçete,
  * fire, zayi / ikram / iptal ve online; her okunuşta kaynaklardan türetilir (K2), hiçbir yere yazılmaz.
+ *
+ * Girişler (ST1-3, §8): şubenin faturalarının malzemeye eşlenmiş kalemleri FIFO partisi olarak (iade çıkış), stok
+ * değerlemesinin partileriyle aynı sorgu ve süzgeçten (src/server/data/stok-defteri-giris.ts); eşlenemeyen her şey
+ * "Bekleyen girişler"de nedeniyle.
  */
 
 export type LedgerPeriodRow = typeof s.stockLedgerPeriods.$inferSelect;
@@ -94,15 +104,21 @@ export interface LedgerView {
   through: string | null;
   /** Dönemin çıkışlarının özeti (bekleyen satış, gün sonu gelmeyen günler, online); dönem yoksa ya da istenmediyse null */
   outflows: Omit<LedgerOutflows, "moves"> | null;
-  /** Çıkışı olan ama başlangıç sayımında olmayan malzemeler (sayım listesine sonradan girmiş): defterde izlenmedi */
+  /** Çıkışı ya da girişi olan ama başlangıç sayımında olmayan malzemeler (sayım listesine sonradan girmiş): defterde izlenmedi */
   untracked: { ingredientId: number; name: string }[];
+  /** Dönemin fatura girişlerinin özeti (deftere giren fatura, giriş ve iade hareketi, girmeyen satır); dönem okunmadıysa null */
+  inflows: { invoices: number; entries: number; refunds: number; dropped: number } | null;
+  /** Bekleyen girişler (§8.2, §8.3): nedeniyle; yalnız açık dönemde, dönem okunmadıysa boş */
+  pending: PendingEntry[];
+  /** Fatura girişlerinin faturaları (kimlik → tedarikçi, numara, tarih): hareket geçmişinde kaynak adı */
+  invoiceInfo: Record<number, InvoiceInfo>;
   /** Başlatma: seçilebilen tek ay (en son tam sayım), ilk günü, Stok sayımı tutarı ve başlatılamamanın sebebi */
   start: { month: string | null; startsOn: string | null; value: number | null; issue: string | null; check: Omit<StartCheck, "month"> };
 }
 
 /**
- * Şubenin defteri: dönemler, gösterilecek dönemin açılışı ve eldeki stok (başlangıç − çıkışlar), başlatma seçeneği. `now`
- * iş gününü (05:00) verir: en son tam sayım bu aydan ileri gitmez. `moves: false` çıkışları okumaz (başlatma eylemi
+ * Şubenin defteri: dönemler, gösterilecek dönemin açılışı ve eldeki stok (başlangıç + giriş − çıkış), başlatma seçeneği. `now`
+ * iş gününü (05:00) verir: en son tam sayım bu aydan ileri gitmez. `moves: false` çıkışları ve girişleri okumaz (başlatma eylemi
  * yalnız başlatma şartlarına bakar).
  */
 export async function loadLedgerView(branchId: string, now: Date = new Date(), opts: { moves?: boolean } = {}): Promise<LedgerView> {
@@ -121,17 +137,23 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
   };
   const opening = current ? (current.openingLayers ?? openingFromSheet(model.stockSheet(current.openingCountMonth), current.startsOn)) : null;
   const through = current ? periodEnd(current, now) : null;
-  const flows =
-    current && opening && through && opts.moves !== false && through >= current.startsOn
-      ? await loadLedgerOutflows({ branch: branch ?? branches.find((b) => b.id === branchId) ?? null, branchId, startsOn: current.startsOn, to: through, switchDay, model })
-      : null;
+  const run = current && opening && through && opts.moves !== false && through >= current.startsOn ? { current, through } : null;
+  const branchRow = branch ?? branches.find((b) => b.id === branchId) ?? null;
+  const [flows, inflows] = run
+    ? await Promise.all([
+        loadLedgerOutflows({ branch: branchRow, branchId, startsOn: run.current.startsOn, to: run.through, switchDay, model }),
+        loadLedgerInflows({ branchId, startsOn: run.current.startsOn, to: run.through, open: run.current.status === "acik" }),
+      ])
+    : [null, null];
+  // Çıkışlar ve girişler tek hareket kümesi: FIFO yürüyüşü hepsini tarih sırasıyla (aynı gün girişler önce) yürür
+  const moves = flows && inflows ? mergeMoves(flows.moves, inflows.moves) : new Map<number, LedgerMoveInput[]>();
   const units = new Map<number, Unit>(model.ds.ingredients.map((i) => [i.id, i.unit]));
-  const lines = opening ? onHand(opening, flows?.moves ?? new Map(), (id) => units.get(id)) : [];
+  const lines = opening ? onHand(opening, moves, (id) => units.get(id)) : [];
   const tracked = new Set(opening?.lines.map((l) => l.ingredientId) ?? []);
   const water = new Set(model.ds.ingredients.filter((i) => i.priceSource === "water").map((i) => i.id));
   const names = new Map(model.ds.ingredients.map((i) => [i.id, i.name]));
   const untracked = flows
-    ? [...flows.moves.keys()]
+    ? [...moves.keys()]
         .filter((id) => !tracked.has(id) && !water.has(id))
         .map((id) => ({ ingredientId: id, name: names.get(id) ?? `#${id}` }))
         .sort((a, b) => a.name.localeCompare(b.name, "tr"))
@@ -142,6 +164,25 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
     void _moves;
     outflows = rest;
   }
+  // Birimi sayımdan sonra başka aileye çevrilen malzemenin fatura girişi bakiyeye katılmaz (§5.5): Bekleyenler'de "birim" türü
+  const rawPending = inflows?.pending;
+  // Durdurulan dönemin dondurulmuş görünümüne iş bekleyen satır eklenmez: yalnız açık dönemde
+  if (inflows && rawPending && open) {
+    for (const l of lines) {
+      const own = (inflows.moves.get(l.ingredientId) ?? []).filter((m) => m.kind === "fatura" || m.kind === "iade");
+      if (!l.recount || !own.length) continue;
+      const dates = own.map((m) => m.date).sort();
+      rawPending.birim.push({
+        key: `aile:${l.ingredientId}`,
+        name: l.name,
+        invoices: new Set(own.map((m) => m.ref)).size,
+        lines: own.length,
+        first: dates[0],
+        last: dates[dates.length - 1],
+        unit: "aile",
+      });
+    }
+  }
   return {
     branch,
     periods,
@@ -151,6 +192,9 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
     through,
     outflows,
     untracked,
+    inflows: inflows ? { invoices: inflows.invoices, entries: inflows.entries, refunds: inflows.refunds, dropped: inflows.dropped } : null,
+    pending: rawPending ? buildPendingEntries(rawPending) : [],
+    invoiceInfo: inflows ? Object.fromEntries(inflows.invoiceInfo) : {},
     start: {
       month: latest,
       startsOn: latest ? startsOnFor(latest) : null,
