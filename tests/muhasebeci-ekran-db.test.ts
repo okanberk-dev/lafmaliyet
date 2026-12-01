@@ -242,12 +242,14 @@ describe("Muhasebecinin ekranları: yazma bileşeni ve kapalı ekrana bağlantı
   });
 
   test("Kasa raporu › ay: muhasebecide liste salt okunur, ayar kartı ve Teslim defteri yok", async () => {
-    const adminView = await view("kasa", "ali", { scope: "tuzla" });
+    // Rapor dünün (REPORTED); ayın ilk günü dün geçen aydadır, bu yüzden liste o ayla açılır (TA1)
+    const ay = REPORTED.slice(0, 7);
+    const adminView = await view("kasa", "ali", { scope: "tuzla", query: { ay } });
     assert.equal(component(adminView, "CashHistory")?.readOnly, false);
     assert.ok(component(adminView, "CashSettingsCard"), "yöneticide kasanın rapor ayarları (karşılaştırmanın dayanağı)");
     assert.ok(panelPaths(adminView).includes("/panel/kasa/teslim"));
 
-    const seen = await view("kasa", "zeynep", { scope: "tuzla" });
+    const seen = await view("kasa", "zeynep", { scope: "tuzla", query: { ay } });
     const history = component(seen, "CashHistory");
     assert.ok(history, "ay listesi ağaçta");
     assert.equal(history.readOnly, true);

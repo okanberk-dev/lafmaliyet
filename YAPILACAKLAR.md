@@ -21,6 +21,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   altında aynı kuralla reddeder. Geri alma "Karma'ya al". Göç yok; **hiçbir şubenin kipi kendiliğinden değişmez**. İkiz engeli
   ("Sitede aç ve bağla", "Müşteri menüsünde de göster") şube `panel`'e alınınca kalkmaz; kasa `panel`'e geçtiğini bildirene dek
   sürer (kasa "Panele geç"e dek `karma`da, siteyi tam eşitler).
+- **Sitede menüden kaldırılmış kalem (409 `archived`) panelde doğru metinle** (30 Kasım; dal `site-arsiv-409`; site S4
+  laffogato #317 sonrası): site artık kaldırılmış kalemi açma ya da satışa açma isteğine 409 `archived` diyor; panel bunu
+  tanımadığı için `single_size` metnine düşürüp "Bağlantıyı kaldır" diyordu (bağ koparılırsa geri koyma ve fiyat geçmişi
+  kopar). Artık "Bu ürün sitede menüden kaldırılmış (Kaldırılanlar'da) … önce sitenin panelinde Menüye geri koy" der,
+  siteyi yeniden okur ve sayfayı yeniler (`SITE_STATE_ERRORS`). Göç yok.
 - **Tuzla'nın Beko yazarkasası (`tokenkablo`) gün sonunda tanınır** (30 Kasım; panel #245, dal `tk1-beko-tokenkablo`, TK1; keşif KT2):
   panel `okc.provider` olarak yalnız `pavo` ve `tokenx` kabul ediyordu, Tuzla'nın gövdesindeki `tokenkablo` yüzünden
   yazarkasa alanının tamamı sessizce düşüyordu (rakamlar, Z no, Z fotoğrafı isteği). Şema artık `tokenkablo`'yu kabul eder,
