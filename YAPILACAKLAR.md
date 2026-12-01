@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Sürüm 0.2.0 ve sürüm notları** (1 Aralık; dal `surum-0-2-0`, SÜR1 panel payı): `package.json` ve `package-lock.json` 0.1.0 → 0.2.0;
+  kullanıcıya dönük Türkçe sürüm notları `SURUM-NOTLARI.md`'de ("0.2.0 (1 Aralık 2026)": son dönemde birleşen değişiklikler);
+  Ayarlar sayfasının altında "Asil yönetim paneli 0.2.0 (commit)" (`src/lib/version.ts`, yalnız yönetici ekranı); CI'da zorunlu
+  olmayan "sürüm uyarısı" işi (`scripts/ci/surum-uyarisi.mjs`: `src/` değişip sürüm artmadıysa ya da `SURUM-NOTLARI.md`
+  değişmediyse uyarır, iş düşmez); AGENTS.md › Sürüm ve sürüm notları ve KALANLAR §2'de kural; [docs/AYARLAR.md](docs/AYARLAR.md) §6;
+  `tests/surum.test.ts`. Kasa (0.4.0) ve site (0.2.0) aynı işi yaptı. Göç yok, rakam ve sözleşme değişmedi.
+
 - **Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün** (1 Aralık; dal `ue2-eslestirme-acikla-ve-urun-ac`, ÜE2;
   [docs/ASILPOS.md › Eşleştirme penceresi](docs/ASILPOS.md)): Eşleşmeyen ürün kartında, Satış satırları başlığında ve "Ürünle
   eşleştir" penceresinde **i** düğmesi eşleştirince ne olduğunu anlatır (maliyet reçeteden, eşleşmeyen tahmini, seçim
@@ -42,6 +49,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   "(Ürün Kârlılık)" ipucu "(Ürünler listesi)", komisyon ipucu ürün kartı ve Fiyatlar'daki kullanımı söyler;
   [docs/KOMISYON.md](docs/KOMISYON.md) §6 ve asistan bilgisi güncellendi. `tests/eski-veri-adlari.test.ts` yorumları da
   tarar (src katı, tests'te bekleyen dosya listesi). Kapalı ay çıpası değişmeden geçer.
+- **EX1 PR 2: ölçüm betiği** (1 Aralık; dal `ex1-olcum-betigi`; salt okur, `src/` değişmez, rakam değişmez):
+  `scripts/olcum/ex1-fark.ts`, yerel canlı kopyaya (`lm_yedek_prova`'nın göçlenmiş kopyası) salt okur bağlanıp (başlangıç
+  parametresi `default_transaction_read_only`, `show transaction_read_only` doğrulaması, yerel olmayan adres reddi) Temmuz-Kasım
+  için H1 personel maliyeti bordroyla (Kişi 1..n), tek kuruş politikası (sürüm 2) farkı, düz `Math.round` kopyaları, paket
+  KDV'si `vat = 0`, reçeteli eşleşmesiz aylar ve nakit planı komisyonu farkını markdown tablo olarak yazar. Sonuç
+  `~/Downloads/lafmaliyet-ekler/ex1-olcum-sonucu.md` ve PR açıklamasında (kopyanın tarihi 26 Kasım). Testler:
+  `tests/ex1-olcum.test.ts` (tohum verisi, yazma deyimi yok, yerel adres) ve `tests/ex1-olcum-db.test.ts` (gerçek Postgres'te
+  salt okur, tablo içeriği değişmez). Sıradaki: PR 3 (yorum ve ad) ve sahibe söylenecek tutarlar bu tablodan.
 
 - **ModPOS dönemi beslemesinde içe aktarılan ModPOS günü esas** (1 Aralık; dal `mp5-modpos-ice-aktarim-esas`, MP5):
   `GET /api/panel/pos/modpos-gunler`'de günün kaynağı içe aktarılan > kasa raporu > kapanmış föy (Patron arşivi ham

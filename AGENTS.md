@@ -8,6 +8,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Sürüm ve sürüm notları
+
+- Kullanıcıya dönük her PR sürümü artırır: özellik ikinci hane (`0.2.0` → `0.3.0`), düzeltme üçüncü hane (`0.2.0` → `0.2.1`).
+  Birinci hane yalnız sahibin kararıyla. Sürüm tek yerde, `package.json` `version`'dadır (`package-lock.json`'ın ilk iki
+  `version` alanı da güncellenir); Ayarlar sayfasının altında "Asil yönetim paneli 0.2.0 (commit)" olarak görünür
+  (`src/lib/version.ts`; commit Vercel'de `VERCEL_GIT_COMMIT_SHA`).
+- Aynı PR `SURUM-NOTLARI.md`'ye kullanıcının anlayacağı sade Türkçe bir satır ekler (en yeni sürüm üstte; teknik ad, dosya adı
+  ve PR numarası yazılmaz; "lafmaliyet" ve "ladmin" yerine "Asil yönetim paneli"). Ana dal sizden önce aynı sürüme çıktıysa
+  sürümü yeniden artırın ve satırı yeni başlığa taşıyın; bir sürüm başlığına yalnız o sürümü artıran PR satır yazar.
+  Başlığın tarihi sürümün çıktığı gündür.
+- CI'ın "sürüm uyarısı" işi (zorunlu değil, iş düşmez): `src/` değişip sürüm ana daldakinden büyük değilse, ya da
+  `SURUM-NOTLARI.md` değişmediyse PR'a uyarı yazar. Yalnız belge, test ya da betik değişen PR sürümü artırmaz.
+
 ## Kalanlardan devam
 
 Kullanıcı "kalanlardan devam et" derse [KALANLAR.md](KALANLAR.md)'yi oku: güncel durum, açık PR'lar, sıradaki işler ve
