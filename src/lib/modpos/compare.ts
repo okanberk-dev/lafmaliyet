@@ -74,7 +74,7 @@ export function modposNotEntered(z: ModposZ): Set<"countedCash"> {
 }
 
 /** Açılış ModPOS'ta tutulmaz: karşılaştırma tablosunun açılış satırındaki not */
-export const MODPOS_NO_OPENING = "ModPOS'ta yok (önceki günün devri)";
+export const MODPOS_NO_OPENING = "Eski kasada yok (önceki günün devri)";
 
 /**
  * ModPOS'un hesabındaki açılış: kafede başlangıç nakdi ModPOS'a girilmez (0); öyleyse beklenen nakit ve kasa farkı
@@ -85,7 +85,7 @@ export function modposOpening(z: ModposZ, reportOpening: number | null | undefin
 }
 
 /** "ModPOS'ta girilmedi" (karşılaştırma tablosunun fark hücresi) */
-export const MODPOS_NOT_ENTERED = "ModPOS'ta girilmedi";
+export const MODPOS_NOT_ENTERED = "Eski kasada girilmedi";
 
 /** Raporda farklı yazılan alanlar (yoksa boş) */
 export function modposDiffs(saved: ModposSavedFields, z: ModposZ): ModposDiff[] {
@@ -105,12 +105,12 @@ const shown = (d: ModposDiff, v: number | string) => (d.field === "zNo" || d.fie
 
 /** "Nakit 8.190 ₺ (ModPOS föyünde 8.210 ₺)" */
 export function modposDiffText(d: ModposDiff): string {
-  return `${d.label} ${shown(d, d.saved)} (ModPOS API'de ${shown(d, d.modpos)})`;
+  return `${d.label} ${shown(d, d.saved)} (eski kasa kaydında ${shown(d, d.modpos)})`;
 }
 
 /** "ModPOS API'den farklı: Nakit 8.190 ₺ (ModPOS API'de 8.210 ₺); …" */
 export function modposDiffsLine(diffs: readonly ModposDiff[]): string | null {
-  return diffs.length ? `ModPOS API'den farklı: ${diffs.map(modposDiffText).join("; ")}` : null;
+  return diffs.length ? `Eski kasa kaydından farklı: ${diffs.map(modposDiffText).join("; ")}` : null;
 }
 
 export type CompareTone = "same" | "diff" | "info" | "none";
@@ -161,12 +161,12 @@ export function modposCompare(saved: (ModposSavedFields & { expectedCash?: numbe
     const noOpening = kurus(z.openingCash) === 0;
     if (noOpening) rows.push({ key: "openingCash", label: "Açılış", report: saved?.openingCash ?? null, modpos: null, diff: null, tone: "none", money: true, ...(saved ? { note: MODPOS_NO_OPENING } : {}) });
     else row("openingCash", "Açılış", saved?.openingCash ?? null, z.openingCash, true, "info");
-    row("cashOut", "Gün içinde çıkan ↔ ModPOS API gideri", saved?.cashOut ?? null, z.cashOut, true, "info");
+    row("cashOut", "Gün içinde çıkan ↔ eski kasa kaydı gideri", saved?.cashOut ?? null, z.cashOut, true, "info");
     row("cashIn", "Gün içinde giren ↔ nakit cari tahsilat", saved ? (saved.cashIn ?? 0) : null, z.cashIn, true, "info");
     // ModPOS'un beklenen nakdi ve kasa farkı açılışsızdır: raporun açılışı eklenir (modposOpening)
     const add = noOpening ? (saved?.openingCash ?? 0) : 0;
     const expected = z.expectedCash !== null ? Math.round((z.expectedCash + add) * 100) / 100 : null;
-    row("expectedCash", noOpening && add ? "Olması gereken nakit (ModPOS'a raporun açılışı eklendi)" : "Olması gereken nakit", saved?.expectedCash ?? null, expected, true, "info");
+    row("expectedCash", noOpening && add ? "Olması gereken nakit (eski kasaya raporun açılışı eklendi)" : "Olması gereken nakit", saved?.expectedCash ?? null, expected, true, "info");
     row("countedCash", "Sayılan nakit", saved?.countedCash ?? null, z.countedCash, true, "check");
     const counted = z.countedCash !== null && !notEntered.has("countedCash");
     const modposDiff = counted && expected !== null ? Math.round((z.countedCash! - expected) * 100) / 100 : z.cashDiff;

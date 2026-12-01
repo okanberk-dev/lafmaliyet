@@ -285,7 +285,7 @@ export function CashHistory({
               const sheet = modposDays[date];
               const sheetLine = sheet ? (
                 <span className="block text-xs text-ink-mute tabular">
-                  ModPOS API: ciro {money(sheet.zTotal)}
+                  Eski kasa kaydı: ciro {money(sheet.zTotal)}
                   {sheet.open ? " (gün açıkken alındı)" : ""}
                 </span>
               ) : null;
@@ -354,7 +354,6 @@ export function CashHistory({
                     {photos[report.id]?.asilposPhoto === "okunamadi" ? <Badge tone="amber">Gün sonu fotoğrafı okunamadı</Badge> : null}
                     {photos[report.id]?.asilposPhoto === "bakin" ? <Badge tone="amber">Gün sonu fotoğrafına bakın</Badge> : null}
                     {photos[report.id]?.asilposPhoto === "bekliyor" ? <Badge tone="gray">Gün sonu fotoğrafı yok</Badge> : null}
-                    {modposDays[date]?.diffs.length ? <Badge tone="amber">ModPOS API&apos;den farklı</Badge> : null}
                     {carry[report.date] ? <Badge tone="amber">Açılış devirden farklı</Badge> : null}
                     {lateEdited(report) ? <Badge tone="amber">Ertesi gün düzeltildi</Badge> : null}
                     {/* Fişsiz çıkış: "Gün içinde çıkan" kasadan çıkan satırlarından fazla (bulgu 2; onay kartıyla aynı hesap) */}
@@ -419,7 +418,6 @@ export function CashHistory({
             cashOuts={cashOuts[open.date] ?? []}
             carry={openCarry}
             next={openNext}
-            modposDiffs={modposDays[open.date]?.diffs}
             asilposDiffs={openPhotos?.extras.asilposDiffs}
             unreceipted={openPhotos?.extras.unreceipted ?? null}
             photos={openPhotos?.photos ?? []}
