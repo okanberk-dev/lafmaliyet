@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## GF1-panel (1 Aralık 2026): kasa bilgisayarından gün sonu fotoğrafı
+
+Dal `gf1-gun-sonu-fotografi`: imzalı `POST` ve `GET /api/panel/pos/gun-fotografi` (sözleşme docs/ASILPOS.md › Kasanın gün
+sonu fotoğrafı). Fotoğraf panelden eklenenle aynı depo, bağlama ve okuma hattına girer; göç yok (tekrar güvenliği ve
+kaynak işareti depodaki yolda). Sıradaki: kasa payı (AsilPOS deposu) bu sözleşmeyle yazılır; eski panelde 404 = düğme
+gizli, ipucu metni.
+
 ## P6 (30 Kasım 2026): geçiş ekranı ve kasanın geçiş raporu (dal p6-gecis-ekrani)
 
 Uç `POST /api/panel/pos/menu/rapor` (kasa K4'ün "Panele geçişi dene" özeti; imza şubenin kasa anahtarıyla, şubenin son

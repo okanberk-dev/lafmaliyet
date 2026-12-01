@@ -500,6 +500,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 ## Devam eden (26 Kasım akşamı)
 
 Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Kod paketleri:
+- **[İkisi] Kasa bilgisayarından gün sonu fotoğrafı** (GF1; sahibin 30 Kasım 23:00 isteği): panel payı PR #251 açık
+  (dal `gf1-gun-sonu-fotografi`): imzalı `POST` / `GET /api/panel/pos/gun-fotografi`, fotoğraf panelden eklenenle aynı
+  depo, rapor ve okuma; göç yok. Kalan: kasa payı (AsilPOS deposu), yalnız
+  [docs/ASILPOS.md › Kasanın gün sonu fotoğrafı](docs/ASILPOS.md#kasanın-gün-sonu-fotoğrafı-1-aralık-2026) ile; eski
+  panelde 404 = düğme gizli, ipucu metni.
 - **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla. PR-1 motor ve saf modül bitti
   (Bitenler'de); kalanlar PR-2 kart, PR-3 hedef kâr, PR-4 uyarılar
   ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).

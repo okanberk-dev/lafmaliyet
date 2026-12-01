@@ -73,7 +73,7 @@ export function CardPhotos({
   return (
     <div className="space-y-2.5">
       {saved.map((p) => {
-        const caption = photoCaption(p.kind, p.createdAt, p.byName);
+        const caption = photoCaption(p.kind, p.createdAt, p.byName, undefined, p.from);
         return (
           <PhotoThumb key={p.id} id={p.id} caption={caption} onOpen={() => setViewer({ id: p.id, caption })}>
             <p className="text-ink-mute">Raporla gönderildi</p>
@@ -162,7 +162,7 @@ export function SavedPhotos({
           <h3 className="mb-2 text-[13px] font-semibold text-ink-soft">Fotoğraflar</h3>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {photos.map((p) => {
-              const caption = photoCaption(p.kind, p.createdAt, p.byName, p.kind === "kasa-okc" || p.kind === "kasa-pos" ? dayEndLabel : undefined);
+              const caption = photoCaption(p.kind, p.createdAt, p.byName, p.kind === "kasa-okc" || p.kind === "kasa-pos" ? dayEndLabel : undefined, p.from);
               const state = removal?.[p.id];
               return (
                 <div key={p.id} className="flex min-w-0 items-center gap-2">

@@ -46,7 +46,8 @@ export interface AsilposPhotoInput {
   bytes: Uint8Array;
   contentType: AiImageType;
   day: string;
-  userId: number;
+  /** Yükleyen; null: kasanın imzalı ucundan gelen fotoğraf (ai_calls.user_id boş kalır) */
+  userId: number | null;
   /** Formun kasası (currentTillBranch) */
   branchId: string;
 }
@@ -199,8 +200,9 @@ export async function readUnreadDayPhotos(db: DB, date: string, branchId: string
       .from(s.aiCalls)
       .where(and(eq(s.aiCalls.photoId, photoId), inArray(s.aiCalls.feature, ["kasa-okc", "kasa-pos"]), ne(s.aiCalls.status, "running")));
     if ((tries?.n ?? 0) >= UNREAD_MAX_ATTEMPTS) continue;
+    // Kasanın imzalı ucundan gelen fotoğrafın yükleyeni yok (createdBy boş): o da okunur
     const photo = await getPhoto(photoId);
-    if (!photo?.createdBy) continue;
+    if (!photo) continue;
     const file = await (deps.read ?? readPhoto)(photoId).catch(() => null);
     if (!file) continue;
     const r = await readAsilposDayPhoto(
@@ -258,7 +260,7 @@ export async function strongRecheckDayPhotos(db: DB, date: string, branchId: str
     if (!prev.reading || prev.model === strong || prev.strongTried) continue;
     if (quiet && !slipWithZTraces(prev.reading)) continue;
     const photo = await getPhoto(photoId);
-    if (!photo?.createdBy) continue;
+    if (!photo) continue;
     const file = await (deps.read ?? readPhoto)(photoId).catch(() => null);
     if (!file) continue;
     const r = await readAsilposDayPhoto(db, { photoId, bytes: file.bytes, contentType: file.contentType as AiImageType, day: date, userId: photo.createdBy, branchId }, deps.client ? { client: deps.client } : {});
