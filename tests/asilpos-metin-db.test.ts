@@ -336,7 +336,7 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     // Geçiş günü kaldırılınca bugünkü gibi: iki ürün, ModPOS, personelde de
     await setSwitch(null);
     const [m] = kasaRows(await bell.opsBell(adminUser()));
-    assert.match(m.body, /^eski kasada elle değiştirip/);
+    assert.match(m.body, /^Eski kasada elle değiştirip/);
     const [p] = kasaRows(await bell.opsBell(staffUser()));
     assert.equal(p.body, "Eski kasada değiştirip Kasadaki fiyatlar'da işaretleyin");
   });

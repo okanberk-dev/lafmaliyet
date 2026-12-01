@@ -232,7 +232,7 @@ describe("Kasa raporu AsilPOS'la uzlaşır: veritabanında", { skip: !SERVER_URL
     assert.equal(out.status, "sent");
     assert.equal(sent.length, 1);
     assert.doesNotMatch(sent[0].html, /AsilPOS/);
-    assert.match(sent[0].html, /eski kasa Z raporu/);
+    assert.match(sent[0].html, /Eski kasa Z raporu/);
   });
 
   kasaTest("E-36: geçiş gününden sonra satışlı AsilPOS günü kanıt; personelin 'Kafe kapalıydı'sı reddedilir, kırmızı satır tutarsız", async () => {
@@ -351,7 +351,7 @@ describe("Kasa raporu AsilPOS'la uzlaşır: veritabanında", { skip: !SERVER_URL
     assert.equal(other.asilposDiffs, undefined);
     assert.equal((await email.emailReport(tuzla.id, { site: Promise.resolve(null) })).status, "sent");
     assert.doesNotMatch(sent[2].html, /AsilPOS/);
-    assert.match(sent[2].html, /eski kasa Z raporu/);
+    assert.match(sent[2].html, /Eski kasa Z raporu/);
     assert.equal((await logOf(`cash:${D}:r1`)).length, 1);
     assert.equal((await logOf(`cash:${D}:r1:${ASILPOS_SUBE}`)).length, 1, "Marina'nın kaydı ezilmedi");
   });

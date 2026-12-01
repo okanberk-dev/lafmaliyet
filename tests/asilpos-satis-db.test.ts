@@ -508,7 +508,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     assert.ok(nov.ok);
     assert.equal(nov.data.through, "2026-11-09");
     // Bölünmez boşluklar (tutar ve gün) düz boşluğa çevrilip karşılaştırılır
-    assert.match((nov.data.warning ?? "").replace(/\u00a0/g, " ").replace(/\u2060/g, ""), /^eski kasa ürün listesinin toplamı \(10\.000 ₺\) 1–9 Kasım kasa raporlarının Z toplamından \(8\.000 ₺\) %25 fazla/);
+    assert.match((nov.data.warning ?? "").replace(/\u00a0/g, " ").replace(/\u2060/g, ""), /^Eski kasa ürün listesinin toplamı \(10\.000 ₺\) 1–9 Kasım kasa raporlarının Z toplamından \(8\.000 ₺\) %25 fazla/);
     const [cov] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "sales.coverage"));
     assert.deepEqual(cov.value, { "2026-11": "2026-11-09" });
     // Z'yi aşmayan liste: uyarı yok
@@ -559,7 +559,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     assert.ok(big.ok, JSON.stringify(big));
     assert.match(
       (big.data.warning ?? "").replace(/\u00a0/g, " ").replace(/\u2060/g, ""),
-      /^eski kasa ürün listesinin indirimden sonraki toplamı \(28\.933,75 ₺: liste 31\.000 ₺ − indirim 2\.066,25 ₺\) 1–21 Kasım kasa raporlarının Z toplamından \(27\.348,75 ₺\) %6 fazla/,
+      /^Eski kasa ürün listesinin indirimden sonraki toplamı \(28\.933,75 ₺: liste 31\.000 ₺ − indirim 2\.066,25 ₺\) 1–21 Kasım kasa raporlarının Z toplamından \(27\.348,75 ₺\) %6 fazla/,
     );
     // Bant (veri kümesi): listenin günlerinin Z'si ve indirimi Marina'nın raporlarından
     const ds = await dataset.loadDataset();
