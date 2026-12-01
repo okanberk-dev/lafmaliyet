@@ -337,28 +337,62 @@ describe("kasanın geçiş raporu ve panel kipi: veritabanında", { skip: !SERVE
   });
 
   test("kartın verisi: panelin istediği ve kasanın bildirdiği kip, rapor ve panelin şartı", async () => {
-    let v = await rapor.menuGecisGorunumu("marina", db);
+    let v = await rapor.menuGecisGorunumu("marina", { site: true }, db);
     assert.deepEqual([v.kaynak, v.kasa, v.rapor], ["site", null, null]);
     assert.match(v.panelEngeli ?? "", /Önce geçiş dönemine alın/);
     await kip.setMenuKaynagi({ branchId: "marina", kaynak: "karma" });
     // Kasa menüyü sorar ve uyguladığını bildirir
     const isaret = String((await askMenu(KEY_M)).body.isaret);
     await askMenu(KEY_M, { uygulanan: isaret, kip: "karma" });
-    v = await rapor.menuGecisGorunumu("marina", db);
+    v = await rapor.menuGecisGorunumu("marina", { site: true }, db);
     assert.equal(v.kaynak, "karma");
     assert.equal(v.isaret, isaret);
     assert.deepEqual([v.kasa?.uygulanan, v.kasa?.kip], [isaret, "karma"]);
     assert.match(v.panelEngeli ?? "", /raporu yok/);
     assert.equal((await post(KEY_M, { ...engelli(), isaret })).status, 200);
-    v = await rapor.menuGecisGorunumu("marina", db);
+    v = await rapor.menuGecisGorunumu("marina", { site: true }, db);
     assert.equal(v.rapor?.satirlar[0].ad, "Mocha");
     assert.match(v.panelEngeli ?? "", /1 engel/);
     assert.equal((await post(KEY_M, { ...temiz(), isaret })).status, 200);
-    v = await rapor.menuGecisGorunumu("marina", db);
+    v = await rapor.menuGecisGorunumu("marina", { site: true }, db);
     assert.equal(v.panelEngeli, null);
     assert.equal(v.rapor?.engelleyen, 0);
     // Tuzla'nın verisi Marina'nınkinden ayrı
-    const t = await rapor.menuGecisGorunumu("tuzla", db);
+    const t = await rapor.menuGecisGorunumu("tuzla", { site: true }, db);
     assert.deepEqual([t.kaynak, t.kasa, t.rapor], ["site", null, null]);
+    // Siteli şubede `panel` hiçbir zaman raporsuz değil (DS-1 Tuzla ve Marina'yı değiştirmez)
+    assert.deepEqual([v.raporsuz, t.raporsuz], [false, false]);
+  });
+
+  test("sitesiz şube (DS-1): kasası kurulu değilse panel raporsuz alınır; kurulu kasada bugünkü gibi reddedilir; karma hiç; Marina aynı", async () => {
+    const { writeKasaKaydi } = await import("../src/server/asilpos/kasa-durumu");
+    const { MENU_KAYNAGI_PANEL_SITESIZ, MENU_KAYNAGI_SITESIZ } = await import("../src/lib/menu/pos-menu");
+    await db.insert(s.branches).values({ id: "kadikoy", name: "Kadıköy", kind: "fiziksel", posSource: "asilpos", sortOrder: 9, features: ["yemek_karti"] }).onConflictDoNothing();
+    await db.execute(sql`DELETE FROM integration_state WHERE key = 'asilpos.kasa:kadikoy'`);
+    // Kartın verisi: kasa kurulu değil, rapor şartı yok
+    let v = await rapor.menuGecisGorunumu("kadikoy", { site: false }, db);
+    assert.deepEqual([v.kaynak, v.raporsuz, v.panelEngeli, v.rapor], ["site", true, null, null]);
+    // karma sitesiz şubede hiç yok
+    assert.deepEqual(await kip.setMenuKaynagi({ branchId: "kadikoy", kaynak: "karma" }), { ok: false, error: MENU_KAYNAGI_SITESIZ });
+    // panel: raporsuz kabul, İşlem geçmişi ve işaret
+    const c = await counter("kadikoy");
+    assert.deepEqual(await kip.setMenuKaynagi({ branchId: "kadikoy", kaynak: "panel" }), { ok: true, data: { changed: true, kaynak: "panel" } });
+    assert.equal(await kipOf("kadikoy"), "panel");
+    assert.equal(await counter("kadikoy"), c + 1);
+    const log = (await logs()).at(-1)!;
+    assert.deepEqual([log.branchId, log.detail], ["kadikoy", "Kadıköy: Kasa (bugünkü gibi) → Asil yönetim paneli (kasası kurulu değil; kasanın raporu gerekmez)"]);
+    assert.doesNotMatch(log.detail ?? "", /site|uygulama|web|laffogato/i, "sitesiz şubenin satırında site sözü yok");
+    // Geri: kasada tutulur (site kipi), serbest
+    assert.deepEqual(await kip.setMenuKaynagi({ branchId: "kadikoy", kaynak: "site" }), { ok: true, data: { changed: true, kaynak: "site" } });
+    // Kasa kuruldu (bugünkü kasa L'Affogato tohumuyla doğar: ürünler kasada): panel bugünkü gibi reddedilir
+    await writeKasaKaydi(db, "kadikoy", { durum: "kurulu", kimlik: "kasa-k-00000009", surum: "0.4.1", at: new Date().toISOString(), by: "test", yol: "kod" });
+    assert.deepEqual(await kip.setMenuKaynagi({ branchId: "kadikoy", kaynak: "panel" }), { ok: false, error: MENU_KAYNAGI_PANEL_SITESIZ });
+    assert.equal(await kipOf("kadikoy"), "site");
+    v = await rapor.menuGecisGorunumu("kadikoy", { site: false }, db);
+    assert.equal(v.raporsuz, false);
+    // Marina (siteli) bugünkü kuralla: kasası kurulu olmasa da rapor şartı
+    const marina = await kip.setMenuKaynagi({ branchId: "marina", kaynak: "panel" });
+    assert.match(marina.ok ? "" : marina.error, /Önce geçiş dönemine alın/);
+    await db.execute(sql`DELETE FROM integration_state WHERE key = 'asilpos.kasa:kadikoy'`);
   });
 });

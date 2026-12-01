@@ -2053,6 +2053,16 @@ eski kasa için de). `acikAnahtar` geldiyse ve ilk personel ayarlıysa 200 yanı
 kasanın yanıtı bugünküyle birebir aynıdır (`{ ok, sube, baglanti }`). Kayıt ya da personel yazılamazsa da kasa yanıtını
 alır (kod ikinci kez geçmez).
 
+**`site` ve `kip` (1 Aralık 2026, DS-1; yalnız ekleme; docs/planlar/disariya-satis.md §2):** kurulum kodunun ve kasa
+açılışının (`bagla`) 200 yanıtına üst düzeyde iki alan girer: `site` (şube siteye bağlı mı: `siteBagli`; Tuzla ve Marina
+`true`) ve `kip` (şubenin menü kaynağı, aşağıdaki [Kip](#kip-menünün-kaynağı): `site`, `karma`, `panel`; okunamazsa alan
+gitmez, yanıt yine döner: kod bu anda harcanmıştır). Yanıt artık `{ ok, sube, baglanti, site, kip }` (+ varsa `personel`).
+Bugünkü kasa yanıttan yalnız `ok`, `sube`, `baglanti` ve `personel`'i okur (kasa `server/sync/kurulum-kodu.ts` ›
+`readRedeemAnswer`), yeni alanları yok sayar; iki alan `baglanti`'ye (kasanın ayarlar dosyasının beyaz listesi) girmez.
+Kasa payı DS-2'de: sitesiz kurulumda (`site: false`) menüsüz tohum ve kurulumda `panel` kipi. Kod: `kurulumKipi`
+(`src/server/asilpos/kurulum.ts`). Test: `tests/kasa-acilis-db.test.ts` (Tuzla `site: true, kip: "site"`; şube
+ekleme eylemiyle açılan sitesiz şube `site: false, kip: "panel"`; açılış ve kod aynı), `tests/sitesiz-sube.test.ts`.
+
 ### Kasayı serbest bırak
 
 Yönetim konsolu › Şubeler ve kasalar › şube satırı › **Kasayı serbest bırak** (`releaseBranchTill`; ladmin'de yok,
@@ -2276,8 +2286,9 @@ kısa ad, renk, gizli), kişi adları.
 - **Seçim (30 Kasım 2026, tasarım P3 ve P6):** Şube ayarları › AsilPOS bağlantısının altında **"Menünün kaynağı"** kartı
   (kasası AsilPOS olan ya da kurulumu yapılmış şubede). Yalnız yönetici; düğmeler "Karma'ya al", "Panel'e al", "Siteye
   geri al" (onay penceresiyle). **site ↔ karma** serbest; **panel** yalnız kasanın raporu şartıyla
-  ([Kasanın geçiş raporu](#kasanın-geçiş-raporu-30-kasım-2026)). Sitesi olmayan şubede **karma** ve **panel** kapalı
-  (sitesiz şubenin geçişi ayrı adım, tasarım §10). `karma`'nın metni: "Kasa, panelden
+  ([Kasanın geçiş raporu](#kasanın-geçiş-raporu-30-kasım-2026)). Sitesi olmayan şubede **karma** kapalı (geçiş dönemi
+  yok); **panel** yalnız şubenin kasası kurulu değilken açık ve **rapor şartsız** (DS-1, 1 Aralık 2026; aşağıda "Sitesiz
+  şube"). `karma`'nın metni: "Kasa, panelden
   eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken
   uygular." Eylem `setMenuKaynagi` (`src/server/actions/menu-kaynagi.ts`): önce menü kilidi, sonra tek yazım işlevi
   (`src/server/asilpos/menu.ts` › `writeMenuKaynagi`: kip ve **yalnız o şubenin** işareti aynı işlemde), İşlem geçmişine
@@ -2292,8 +2303,18 @@ kısa ad, renk, gizli), kişi adları.
   engel, kasa `panel`'e geçtiğini bildirene dek sürer (menü ucunun sorgusundaki `kip`, `pos_menu_kasa:<şube>`): kasa
   "Panele geç"e basılana dek `karma`da kalır ve siteyi tam eşitler (`src/server/menu/sale-items.ts` ›
   `KASA_SITEYI_DE_ESITLER`).
+- **Sitesiz şube (DS-1, 1 Aralık 2026; docs/planlar/disariya-satis.md §2, kasa-menu-panelden.md §10):** Yönetim
+  konsolu › Şube ekle ile açılan sitesiz fiziksel şube (`site` özelliği yalnız göçle açılır, `NEW_BRANCH_FEATURES`) kipi
+  **`panel`** ile doğar: şube satırıyla aynı işlemde, tek yazım işlevinden (`yeniSubeKipiniYaz` › `writeMenuKaynagi`);
+  İşlem geçmişine "Menünün kaynağı · <şube>: Asil yönetim paneli (yeni şube; …)". Var olan sitesiz şube **kasası kurulu
+  değilse** (`kasaDurumu` `kurulu` değil: kasada ürün yok) Şube ayarları'ndan "Panel'e al" ile raporsuz `panel`'e alınır
+  (`panelRaporsuz`; İşlem geçmişinde "(kasası kurulu değil; kasanın raporu gerekmez)"). Kasası kurulu sitesiz şube
+  reddedilir (`MENU_KAYNAGI_PANEL_SITESIZ`): bugünkü kasa L'Affogato tohumuyla doğduğu için ürünleri kasadadır; onun yolu
+  DS-2 ve DS-3. Siteli şubede (Tuzla, Marina) kasa durumu okunmaz, kural bugünkü gibi. **Bugünkü kasa** `panel`'i
+  kendiliğinden uygulamaz (yalnız `karma`dan "Panele geç"le): sitesiz şubenin kasası güncel sürüme (DS-2) dek bugünkü
+  gibi çalışır. Sitesiz şubenin kartında site sözü geçmez; geçiş raporu bölümü rapor yoksa çizilmez.
 - Kasa kipi iki yerden öğrenir: bağlantı sorusunun yanıtındaki `menu.kaynak` (10 dakikada bir) ve bu ucun `kaynak` alanı.
-  Alanın ya da ucun olmaması kipi değiştirmez.
+  Alanın ya da ucun olmaması kipi değiştirmez. Kurulumda da öğrenir (kurulum yanıtının `kip` alanı, DS-1; kasa payı DS-2).
 - **Kasanın raporu:** sorgudaki `uygulanan` (son uyguladığı işaret) ve `kip` katı desenle okunur ve yanıttan sonra
   `integration_state` › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, at }` olarak yazılır; bozuk değer yazılmaz, istek yine
   yanıtlanır. Şube ayarları › "Menünün kaynağı"nda "Kasanın uyguladığı" satırı buradan (P6).
@@ -2583,7 +2604,8 @@ aldığı an, panelin saati); sonraki rapor üzerine yazar. Göç yok. Bozuk sat
 - **Kasanın geçiş raporu:** anı, "Engel yok" ya da "N engel", sayılar, genel engeller, satırlar (türü, adı, ayrıntısı;
   engelleyenler kırmızı). Rapordan sonra menü değiştiyse not düşer (kasa geçmeden önce raporu yeniden çıkarır).
 - **Eylemler** (yalnız yönetici, onay penceresiyle; `setMenuKaynagi`, `src/server/actions/menu-kaynagi.ts`):
-  "Karma'ya al", "Panel'e al", "Siteye geri al". **"Panel'e al" şartı** (`panelKipiEngeli`,
+  "Karma'ya al", "Panel'e al", "Siteye geri al" (sitesiz şubede "Kasaya geri al"; kasası kurulu değilken "Panel'e al"
+  rapor şartsız, DS-1). **"Panel'e al" şartı** (`panelKipiEngeli`,
   `src/lib/menu/gecis-raporu.ts`; ekran ve eylem aynı işlevi çağırır): şube `karma`da, kasanın raporu var, rapor kasa
   `karma`dayken çıkarılmış, **panelin aldığı andan 24 saatten eski değil**, **engelleyen satır ve genel engel yok**.
   Eylem şartı menü kilidinin altında kayıttaki kip ve raporla yeniden denetler: ekranda temiz görünen rapor bu arada

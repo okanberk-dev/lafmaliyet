@@ -105,6 +105,20 @@ export function siteBagli(b: FeatureBranch): boolean {
   return hasFeature(b, "site");
 }
 
+/**
+ * Ş-E9 panel payı (DS-1; docs/planlar/disariya-satis.md §0, §5): seçili kapsamda site (laffogato.net, uygulama, web)
+ * öğeleri görünür mü. Tek fiziksel şube seçiliyse yalnız o şube siteye bağlıysa (siteBagli); "Tümü"de, online kanalda ve
+ * kütükte olmayan kapsamda bugünkü gibi görünür. Sitesiz şube seçiliyken Ürünler › Site menüsü, site kartı, "Müşteri
+ * menüsünde de göster", Tükenenler ve site sözü geçen bildirim cümleleri gizlenir. Tuzla ve Marina (siteli) seçiliyken
+ * hiçbir şey değişmez
+ */
+export function siteScopeVisible(scope: BranchScope, branches: readonly FeatureBranch[]): boolean {
+  if (scope === ALL_BRANCHES) return true;
+  const b = branches.find((x) => x.id === scope);
+  if (!b || b.kind !== "fiziksel") return true;
+  return siteBagli(b);
+}
+
 /** Özelliğin açık olduğu etkin şubeler (kütüğün sırasıyla) */
 export function featureBranches<T extends FeatureBranch>(branches: readonly T[], feature: BranchFeature): T[] {
   return branches.filter((b) => b.active && hasFeature(b, feature));

@@ -188,6 +188,6 @@ test("uç: oturumsuz, önbelleksiz, imza gövdeyle, kipe dokunmaz; eylem şartı
   const at = order.map((x) => receive.indexOf(x));
   assert.ok(at.every((i, k) => i > 0 && (k === 0 || i > at[k - 1])), `sıra: ${order.join(" → ")} (${at.join(", ")})`);
   // Ekran ve eylem aynı şartı çağırır
-  assert.match(core, /panelEngeli: panelKipiEngeli\(\{ mevcut: kaynak, rapor, now \}\)/);
+  assert.match(core, /panelEngeli: raporsuz \? null : panelKipiEngeli\(\{ mevcut: kaynak, rapor, now \}\)/);
   assert.match(read("src/server/actions/menu-kaynagi.ts"), /const engel = panelKipiEngeli\(\{ mevcut: before, rapor, now: new Date\(\) \}\);/);
 });

@@ -63,6 +63,13 @@ export const POS_PRICE_REMINDER = "Kasadaki (ModPOS) fiyatı da değiştir; Fiya
 export const POS_PRICE_REMINDER_ASILPOS =
   "Ürün siteye bağlı değil: AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Fiyatlar › Kasaya işle listesine eklendi.";
 
+/**
+ * AsilPOS gününde, sitesiz şube seçiliyken (Ş-E9, DS-1): site sözü geçmeden kasa cümlesi. Menüsü Asil yönetim panelinden
+ * gelen kasa yeni fiyatı kendisi alır; kasada yerel ürünse fiyat orada elle değişir
+ */
+export const POS_PRICE_REMINDER_SITESIZ =
+  "Kasanın menüsü Asil yönetim panelinden geliyorsa yeni fiyatı kasa kendisi alır; AsilPOS'ta yerel ürünse orada elle değiştirin. Fiyatlar › Kasaya işle listesine eklendi.";
+
 /** Sitede de değişen fiyat kasadakine döndüyse yalnız fiyat listesinin tarihi kalır */
 const SITE_DATE_REMINDER = "Fiyat sitede de değişti. Fiyat listesinin tarihini sitede (Ayarlar → Vergi) güncellemeyi unutma.";
 
@@ -75,8 +82,10 @@ const SITE_DATE_REMINDER_ASILPOS = "Fiyat sitede de değişti; AsilPOS yeni fiya
  * döndü ya da hiç değişmedi) kasa yazılmaz. `kasa` bugünün kasası (eylemin yanıtında; verilmezse ModPOS): AsilPOS
  * gününde siteye bağlı ürün kasa listesine girmez, AsilPOS yeni fiyatı siteden alır.
  */
-export function priceReminder(r: { site: boolean; posPending: boolean; kasa?: KasaName }): string | null {
+export function priceReminder(r: { site: boolean; posPending: boolean; kasa?: KasaName }, opts: { siteVisible?: boolean } = {}): string | null {
   const asilpos = r.kasa === "AsilPOS";
+  // Sitesiz şube seçiliyken (Ş-E9, DS-1) bildirimde site sözü geçmez: yalnız kasa cümlesi
+  if (opts.siteVisible === false) return r.posPending ? (asilpos ? POS_PRICE_REMINDER_SITESIZ : POS_PRICE_REMINDER) : null;
   if (r.site) return r.posPending ? PRICE_PUSH_REMINDER : asilpos ? SITE_DATE_REMINDER_ASILPOS : SITE_DATE_REMINDER;
   return r.posPending ? (asilpos ? POS_PRICE_REMINDER_ASILPOS : POS_PRICE_REMINDER) : null;
 }

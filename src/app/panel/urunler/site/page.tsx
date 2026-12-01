@@ -1,12 +1,14 @@
 import { asc, eq } from "drizzle-orm";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
+import { siteScopeVisible } from "@/lib/branch-features";
 import { siteGaps, suggestLinks } from "@/lib/site-menu/names";
 import { newFromSiteDraft } from "@/lib/site-menu/new-product";
 import { planRenames } from "@/lib/site-menu/rename";
@@ -14,6 +16,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { loadTillScope } from "@/server/data/till-scope";
 import { currentBranchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteUrl } from "@/server/site-link";
 import { readRenameBatches } from "@/server/site-menu/rename";
@@ -69,6 +72,10 @@ export default function SiteMenuPage() {
 
 async function SiteMenuContent() {
   await requireAdmin();
+  // Ş-E9 (DS-1): sitesiz şube seçiliyken bu ekran yok; Ürünler'e döner (Ürünler'de de düğmesi yok). Tuzla, Marina,
+  // "Tümü" ve online kanalda bugünkü gibi
+  const [kapsam, subeler] = await Promise.all([currentBranchScope(), listBranches()]);
+  if (!siteScopeVisible(kapsam, subeler)) redirect("/panel/urunler");
   // Ping kaçtıysa diye site en çok beş dakikada bir sorulur; sayfa beklemez ("Siteyle eşitle" hemen sorar)
   after(async () => {
     try {

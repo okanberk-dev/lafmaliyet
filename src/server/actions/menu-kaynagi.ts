@@ -8,8 +8,9 @@ import { POS_MENU_GROUP } from "@/lib/branch-settings/groups";
 import { BRANCH_ID_MAX } from "@/lib/branches";
 import { dateTimeTR } from "@/lib/format";
 import { panelKipiEngeli } from "@/lib/menu/gecis-raporu";
-import { MENU_KAYNAKLARI, menuKaynagiMetni, menuKaynagiYazimHatasi } from "@/lib/menu/pos-menu";
+import { MENU_KAYNAKLARI, menuKaynagiMetni, menuKaynagiYazimHatasi, panelRaporsuz } from "@/lib/menu/pos-menu";
 import { requireAdmin } from "@/server/auth/dal";
+import { loadKasaDurumu } from "@/server/asilpos/kasa-durumu";
 import { writeMenuKaynagi } from "@/server/asilpos/menu";
 import { readGecisRaporu } from "@/server/asilpos/menu-rapor";
 import { logSetting, resolveBranchSetting } from "@/server/branch-settings";
@@ -26,9 +27,11 @@ const input = z.object({ branchId: z.string().trim().min(1).max(BRANCH_ID_MAX), 
  * yönetici. "Karma'ya al", "Panel'e al", "Siteye geri al". `site` ↔ `karma` serbest (geri alma yolu: `panel` → `karma`);
  * **`panel`'e almak kasanın raporu şartıyla**: şube `karma`da, kasanın son raporu var, 24 saatten eski değil ve engelsiz
  * (panelKipiEngeli; rapor ve kip menü kilidinin altında okunur: ekranda temiz görünen rapor bu arada değiştiyse eylem
- * yine reddeder). Sitesi olmayan şube `karma` ve `panel` alamaz. Tek işlem: önce menü kilidi, sonra kip ve şubenin menü
- * işareti (writeMenuKaynagi), İşlem geçmişi şubesiyle. Kip aynıysa hiçbir şey yazılmaz. Kasa yeni kipi bağlantı sorusundan
- * ya da menü ucundan öğrenir; `karma`yı gün kapalıyken uygular, `panel`'e kendiliğinden geçmez (kasada "Panele geç")
+ * yine reddeder). Sitesi olmayan şube `karma` alamaz; `panel`'i yalnız kasası kurulu değilken (kasada ürün yok) ve
+ * raporsuz alır (DS-1, panelRaporsuz; kasası kurulu sitesiz şube bugünkü gibi reddedilir). Tek işlem: önce menü kilidi,
+ * sonra kip ve şubenin menü işareti (writeMenuKaynagi), İşlem geçmişi şubesiyle. Kip aynıysa hiçbir şey yazılmaz. Kasa
+ * yeni kipi bağlantı sorusundan ya da menü ucundan öğrenir; `karma`yı gün kapalıyken uygular, `panel`'e kendiliğinden
+ * geçmez (kasada "Panele geç")
  */
 export async function setMenuKaynagi(raw: z.input<typeof input>) {
   return attempt(async () => {
@@ -37,7 +40,9 @@ export async function setMenuKaynagi(raw: z.input<typeof input>) {
     const branch = (await listBranches()).find((b) => b.id === d.branchId);
     if (!branch || branch.kind !== "fiziksel") throw new UserError("Şube bulunamadı; sayfayı yenileyin");
     const site = hasFeature(branch, "site");
-    const refused = menuKaynagiYazimHatasi(d.kaynak, site);
+    // Sitesiz şube: kasası kurulu değilse `panel` raporsuz (siteli şubede kasa durumu okunmaz, kural bugünkü gibi)
+    const raporsuz = !site && panelRaporsuz(site, (await loadKasaDurumu(branch.id)).durum === "kurulu");
+    const refused = menuKaynagiYazimHatasi(d.kaynak, site, raporsuz);
     if (refused) throw new UserError(refused);
     const r = await getDb().transaction(async (tx) => {
       await lockMenu(tx);
@@ -45,7 +50,9 @@ export async function setMenuKaynagi(raw: z.input<typeof input>) {
       const before = (await resolveBranchSetting(POS_MENU_GROUP, branch.id, tx)).value.kaynak;
       // `panel`: kasanın raporu şartı (tasarım §5.3: engelleyen satır varken eylem reddeder)
       let not = "";
-      if (d.kaynak === "panel") {
+      if (d.kaynak === "panel" && raporsuz) {
+        if (before !== "panel") not = " (kasası kurulu değil; kasanın raporu gerekmez)";
+      } else if (d.kaynak === "panel") {
         const rapor = await readGecisRaporu(tx, branch.id);
         const engel = panelKipiEngeli({ mevcut: before, rapor, now: new Date() });
         if (engel) throw new UserError(engel);

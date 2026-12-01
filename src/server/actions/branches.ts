@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 
-import { BRANCH_FEATURES, branchFeatures, withFeature } from "@/lib/branch-features";
+import { BRANCH_FEATURES, branchFeatures, siteBagli, withFeature } from "@/lib/branch-features";
 import { ASILPOS_GROUP, BRANCH_SETTING_GROUPS } from "@/lib/branch-settings/groups";
 import {
   BRANCH_EMAIL_TAKEN,
@@ -39,6 +39,7 @@ import { mailReleased, releaseTill } from "@/server/asilpos/acilis";
 import { saveIlkPersonel } from "@/server/asilpos/ilk-personel";
 import { loadKasaDurumu, writeHazirlik } from "@/server/asilpos/kasa-durumu";
 import { issueInstallCode, revokePendingInstalls, sendInstallMail } from "@/server/asilpos/kurulum";
+import { yeniSubeKipiniYaz } from "@/server/asilpos/menu";
 import { staffBranchLock } from "@/server/branch-scope";
 import { branchSettingsCloseError, putBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
@@ -156,9 +157,18 @@ export async function createBranch(input: z.input<typeof createInput>) {
     const { posRate: oran, email, personel: _p, ...alanlar } = d;
     void _p;
     const id = d.id.trim();
-    await db.insert(s.branches).values({ ...alanlar, id, email, sortOrder, ...(oran !== undefined ? { posRate: oran } : {}) });
+    // Sitesiz şube menünün kaynağı `panel` ile doğar (DS-1; özellikler sütunun varsayılanı, `site` yalnız göçle): şube
+    // satırıyla aynı işlemde. Siteli şube ve online kanal bugünkü gibi (kip yazılmaz, varsayılan `site`)
+    const kip = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(s.branches)
+        .values({ ...alanlar, id, email, sortOrder, ...(oran !== undefined ? { posRate: oran } : {}) })
+        .returning({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, features: s.branches.features });
+      return yeniSubeKipiniYaz(tx, { id: row.id, kind: row.kind, site: siteBagli(row) }, me.name);
+    });
     forgetPosBranches();
     await logActivity(me, "Şube eklendi", `${d.name} (${d.id})${email ? ` · ${email}` : ""}`);
+    if (kip) await logActivity(me, "Menünün kaynağı", `${d.name}: Asil yönetim paneli (yeni şube; ürünler ve fiyatlar panelde)`, { branchId: id });
     if (personel.length) {
       await saveIlkPersonel(db, id, personel, me.name);
       await logActivity(me, "İlk personel ayarlandı", `${d.name} · ${rollerMetni(personel)}`, { branchId: id });

@@ -24,6 +24,7 @@ import {
   type MenuKaynagi,
   type PosMenuContent,
   type PosMenuMark,
+  yeniSubeMenuKaynagi,
 } from "@/lib/menu/pos-menu";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { lockGroup, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
@@ -109,6 +110,19 @@ export async function writeMenuKaynagi(tx: Tx, branchId: string, kaynak: MenuKay
   await putBranchSetting(tx, POS_MENU_GROUP, branchId, { kaynak }, by);
   await touchBranchMenu(tx, [branchId], now);
   return { changed: true };
+}
+
+/**
+ * Yeni şubenin ilk kipi (DS-1; docs/planlar/disariya-satis.md §2 aşama 1): sitesiz fiziksel şube menünün kaynağı `panel`
+ * ile doğar (yeniSubeMenuKaynagi). Şube ekleme eyleminin işleminin içinden, şube satırı yazıldıktan sonra çağrılır; yazım
+ * kip eyleminin tek yazım işlevinden geçer (writeMenuKaynagi: grubun kilidi, ayar ve şubenin menü işareti). Siteli şube
+ * ve online kanal için hiçbir şey yazmaz (null). Döner: yazılan kip
+ */
+export async function yeniSubeKipiniYaz(tx: Tx, branch: { id: string; kind: string; site: boolean }, by: string): Promise<MenuKaynagi | null> {
+  const kip = yeniSubeMenuKaynagi(branch);
+  if (!kip) return null;
+  await writeMenuKaynagi(tx, branch.id, kip, by);
+  return kip;
 }
 
 /**

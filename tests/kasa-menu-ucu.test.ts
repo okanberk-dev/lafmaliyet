@@ -34,6 +34,7 @@ import {
   menuKaynagiOku,
   menuKaynagiSecenekleri,
   menuKaynagiYazimHatasi,
+  panelRaporsuz,
   parsePosMenuQuery,
   POS_MENU_MAX_ITEMS,
   POS_MENU_RATE,
@@ -109,7 +110,8 @@ test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici; site ↔ karma;
   // P6: `panel` için kasanın raporu menü kilidinin altında, kayıttaki kiple okunur ve yazımdan önce denetlenir
   const steps = [
     "await requireAdmin()",
-    "const refused = menuKaynagiYazimHatasi(d.kaynak, site);",
+    "const raporsuz = !site && panelRaporsuz(site, (await loadKasaDurumu(branch.id)).durum === \"kurulu\");",
+    "const refused = menuKaynagiYazimHatasi(d.kaynak, site, raporsuz);",
     "if (refused) throw new UserError(refused);",
     "await lockMenu(tx);",
     "const before = (await resolveBranchSetting(POS_MENU_GROUP, branch.id, tx)).value.kaynak;",
@@ -122,7 +124,8 @@ test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici; site ↔ karma;
   ];
   const pos = steps.map((x) => action.indexOf(x));
   assert.ok(pos.every((i, k) => i > 0 && (k === 0 || i > pos[k - 1])), `sıra: ${steps.join(" → ")} (${pos.join(", ")})`);
-  // Seçenekler: site, karma ve panel seçilebilir (panel raporla, eylemde); sitesiz şubede karma ve panel kapalı
+  // Seçenekler: site, karma ve panel seçilebilir (panel raporla, eylemde); sitesiz şubede karma kapalı, panel yalnız kasası
+  // kurulu değilken (raporsuz; DS-1)
   assert.deepEqual(menuKaynagiSecenekleri(true).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", true], ["panel", true]]);
   assert.deepEqual(menuKaynagiSecenekleri(false).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", false], ["panel", false]]);
   assert.equal(menuKaynagiYazimHatasi("panel", true), null);
@@ -130,11 +133,19 @@ test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici; site ↔ karma;
   assert.equal(menuKaynagiYazimHatasi("karma", false), MENU_KAYNAGI_SITESIZ);
   assert.equal(menuKaynagiYazimHatasi("karma", true), null);
   assert.equal(menuKaynagiYazimHatasi("site", false), null);
+  // DS-1: sitesiz şubenin kasası kurulu değil → panel raporsuz açık; karma yine kapalı. Siteli şubede `raporsuz` etkisiz
+  assert.deepEqual(menuKaynagiSecenekleri(false, true).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", false], ["panel", true]]);
+  assert.equal(menuKaynagiYazimHatasi("panel", false, true), null);
+  assert.equal(menuKaynagiYazimHatasi("karma", false, true), MENU_KAYNAGI_SITESIZ);
+  assert.deepEqual(menuKaynagiSecenekleri(true, true), menuKaynagiSecenekleri(true), "siteli şubenin seçenekleri aynı");
+  assert.deepEqual([panelRaporsuz(false, false), panelRaporsuz(false, true), panelRaporsuz(true, false), panelRaporsuz(true, true)], [true, false, false, false]);
+  // Sitesiz şubenin seçeneklerinde site sözü yok (Ş-E9)
+  for (const r of [false, true]) for (const o of menuKaynagiSecenekleri(false, r)) if (o.kaynak !== "karma") assert.doesNotMatch(`${o.label} ${o.text} ${o.disabled ?? ""}`, /(^|[^a-zçğıöşü])(site|uygulama|web|laffogato)/i, o.kaynak);
   assert.match(menuKaynagiSecenekleri(true)[1].text, /Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir/);
   for (const site of [true, false]) for (const o of menuKaynagiSecenekleri(site)) assert.doesNotMatch(`${o.label} ${o.text} ${o.disabled ?? ""}`, /lafmaliyet|ladmin/i);
   // Ekran: Şube ayarları kartın verisini sunucuda hesaplar (kip, kasanın bildirimi, rapor, panelin şartı) ve ayrı karta verir
   const page = read("src/app/panel/subeler/[id]/page.tsx");
-  assert.match(page, /const menuGecis = asilposHere && secret \? await menuGecisGorunumu\(branch\.id\) : null;/);
+  assert.match(page, /const menuGecis = asilposHere && secret \? await menuGecisGorunumu\(branch\.id, \{ site: hasFeature\(branch, "site"\) \}\) : null;/);
   assert.match(page, /<MenuKaynagiCard view=\{menuGecis\} branchName=\{branch\.name\} site=\{hasFeature\(branch, "site"\)\} \/>/);
   const card = read("src/app/panel/subeler/[id]/menu-kaynagi-card.tsx");
   assert.match(card, /setMenuKaynagi\(\{ branchId: view\.branchId, kaynak: hedef \}\)/);

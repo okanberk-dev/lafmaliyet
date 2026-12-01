@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 1 Aralık 2026)
 
+- **DS-1: sitesiz şube, panel payı (Ş-E9)** (1 Aralık; dal `ds1-sitesiz-panel`, panel 0.4.0;
+  [docs/planlar/disariya-satis.md](docs/planlar/disariya-satis.md) §5 › Durum): sitesiz şube seçiliyken Ürünler, ürün kartı,
+  Yeni ürün, Site menüsü ve Siparişler'de site öğeleri ve site cümleleri yok (tarama testi `tests/sitesiz-sube.test.ts`); yeni
+  sitesiz şube menünün kaynağı `panel` ile doğar; kasası kurulu olmayan sitesiz şube raporsuz `panel`'e alınır; kurulum kodu
+  ve kasa açılışı yanıtına `site` ve `kip` (yalnız ekleme). Tuzla ve Marina'nın ekranları ve kipi aynı. Sıradaki: DS-2 (kasa).
 - **KALANLAR 1 Aralık durumu** (1 Aralık 14:20; dal `kalanlar-1-aralik`, yalnız belge; [KALANLAR.md](KALANLAR.md)): 30 Kasım–1 Aralık'ta birleşen
   her şey (kasa 0.4.1, panel 0.2.1, site 0.2.0), açık PR yok, güncel plan (`PLAN-1-ARALIK.md` sırası: ST1-1, DS-1, GERİ1, DS-2,
   EX1 PR7/8/10 ve sonrası), sahipte, bugünkü kararlar ve takvim; 5 saatlik eşik %96, haftalık %98; "önerilerinle devam" kuralı

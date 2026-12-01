@@ -347,8 +347,10 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     const g = await giris(KASA_A);
     const r = await call("bagla", { belirtec: g.body.belirtec, sube: "tuzla", kasa: { ...KASA_A, surum: "1.2.3" } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual(Object.keys(r.body).sort(), ["baglanti", "ok", "sube"], "personel ayarlı değil: alan yok");
+    assert.deepEqual(Object.keys(r.body).sort(), ["baglanti", "kip", "ok", "site", "sube"], "personel ayarlı değil: alan yok");
     assert.deepEqual(r.body.sube, { id: "tuzla", ad: "Tuzla" });
+    // DS-1 (yalnız ekleme): siteli Tuzla'nın kipi bugünkü gibi `site`; alanlar bağlantı listesine girmez
+    assert.deepEqual([r.body.site, r.body.kip], [true, "site"]);
     assert.deepEqual(r.body.baglanti, { LAFMALIYET_URL: BASE, LAFMALIYET_SYNC_SECRET: TUZLA_KEY }, "şubenin anahtarı aynen");
     // Site bağı (0102): Tuzla'nın kasasına site adresi ve anahtarı da gider (Uzaktan çifti her kasaya)
     const siteli = await withSiteEnv(() => call("bagla", { belirtec: g.body.belirtec, sube: "tuzla", kasa: { ...KASA_A, surum: "1.2.3" } }));
@@ -412,7 +414,9 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     const g = await giris(KASA_C);
     const r = await call("bagla", { belirtec: g.body.belirtec, sube: "fethiye", kasa: KASA_C });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual(Object.keys(r.body).sort(), ["baglanti", "ok", "sube"]);
+    assert.deepEqual(Object.keys(r.body).sort(), ["baglanti", "kip", "ok", "site", "sube"]);
+    // Fethiye doğrudan yazıldı (şube ekleme eylemi değil): sitesiz, kipi varsayılan `site`
+    assert.deepEqual([r.body.site, r.body.kip], [false, "site"]);
     assert.equal((await ilk.ilkPersonelDurumlari(["fethiye"], db)).fethiye, "ayarli");
     const fethiyeKey = (r.body.baglanti as Record<string, string>).LAFMALIYET_SYNC_SECRET;
     assert.ok(fethiyeKey && fethiyeKey.length >= 32 && fethiyeKey !== MARINA_KEY && fethiyeKey !== TUZLA_KEY, "anahtarı yoktu: üretildi, başkasınınki değil");
@@ -488,7 +492,10 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     const kod = created.data.kurulum.link.slice(created.data.kurulum.link.lastIndexOf("/") + 1);
     const r = await redeem({ kod, surum: "1.0.0", kimlik: "kasa-k-00000004", acikAnahtar: k.pub });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual(Object.keys(r.body).sort(), ["baglanti", "ok", "personel", "sube"]);
+    assert.deepEqual(Object.keys(r.body).sort(), ["baglanti", "kip", "ok", "personel", "site", "sube"]);
+    // DS-1: şube ekleme eylemiyle açılan sitesiz şube menünün kaynağı `panel` ile doğdu; kurulum yanıtı söyler
+    assert.deepEqual([r.body.site, r.body.kip], [false, "panel"]);
+    assert.ok(!Object.keys(r.body.baglanti as object).some((x) => /^(site|kip)$/i.test(x)), "yeni alanlar bağlantı listesinde değil");
     const p = (r.body.personel as { rol: string; pin: string }[])[0];
     assert.equal(k.coz(p.pin), "640273");
     const kayit = await stateOf("asilpos.kasa:kalkan");
@@ -497,17 +504,19 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     const g = await giris({ kimlik: "kasa-k-00000004" });
     const b = await call("bagla", { belirtec: g.body.belirtec, sube: "kalkan", kasa: { kimlik: "kasa-k-00000004" } });
     assert.equal(b.status, 200, JSON.stringify(b.body));
-    assert.deepEqual(Object.keys(b.body).sort(), ["baglanti", "ok", "sube"]);
+    assert.deepEqual(Object.keys(b.body).sort(), ["baglanti", "kip", "ok", "site", "sube"]);
+    assert.deepEqual([b.body.site, b.body.kip], [r.body.site, r.body.kip], "kasa açılışı da aynı site ve kip");
     assert.deepEqual(Object.keys(b.body.baglanti as object).sort(), Object.keys(r.body.baglanti as object).sort());
     assert.deepEqual(b.body.baglanti, r.body.baglanti, "aynı anahtar");
     assert.deepEqual(b.body.sube, r.body.sube);
 
-    // Eski kasa (yalnız kod ve sürüm): yanıt bugünkü üç alan, kayıt kimliksiz yazılır
+    // Eski kasa (yalnız kod ve sürüm): yanıt bugünkü üç alan ve DS-1'in eklediği site ve kip; kayıt kimliksiz yazılır
     const fresh = await branches.sendBranchInstall({ id: "bodrum", email: "bodrum@ornek.com" });
     assert.ok(fresh.ok, JSON.stringify(fresh));
     const old = await redeem({ kod: fresh.data.link.slice(fresh.data.link.lastIndexOf("/") + 1), surum: null });
     assert.equal(old.status, 200);
-    assert.deepEqual(Object.keys(old.body).sort(), ["baglanti", "ok", "sube"], "personel ayarlı olsa da açık anahtarsız kasaya gitmez");
+    // Eski kasa yeni alanları (site, kip) yok sayar: yalnız ok, sube, baglanti ve personel'i okur (kasa readRedeemAnswer)
+    assert.deepEqual(Object.keys(old.body).sort(), ["baglanti", "kip", "ok", "site", "sube"], "personel ayarlı olsa da açık anahtarsız kasaya gitmez");
     const oldKayit = await stateOf("asilpos.kasa:bodrum");
     assert.deepEqual([oldKayit?.durum, oldKayit?.yol, oldKayit?.kimlik], ["kurulu", "kod", null]);
   });

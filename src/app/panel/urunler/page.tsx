@@ -10,7 +10,7 @@ import { SalesSourceLine } from "@/components/panel/sales-source-line";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
-import { hasFeature } from "@/lib/branch-features";
+import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { canFilterUnassigned, defaultNewProductBranches, inBranchList, isUnassigned, menuBranchIds, productListScope, type ItemMembership } from "@/lib/menu/branches";
 import { soldWithOnline } from "@/lib/calc/insights";
@@ -33,7 +33,7 @@ import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { productBreakdowns } from "./breakdowns";
-import { menuAverages, soldProfit } from "./logic";
+import { menuAverages, soldProfit, soldSourceTexts } from "./logic";
 import { NewProductButton, type NewProductBranches, type NewProductSite } from "./new-product";
 import { PriceImpactPanel } from "./price-impact-panel";
 import { CountUp, ProductsTable, StatusShare, type ProductRow } from "./products-table";
@@ -90,6 +90,9 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   const [scope, branchList] = await Promise.all([currentBranchScope(), listBranches()]);
   const panelPrices = scope === ALL_BRANCHES ? new Map<number, number>() : await loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>());
   const month = resolveMonth(sp.ay, model);
+  // Ş-E9 (DS-1): sitesiz şube seçiliyken site öğeleri yok (Site menüsü düğmesi, site işaretleri, Yeni ürün'ün "Müşteri
+  // menüsünde de göster"i, site sözü geçen metinler). Tuzla, Marina, "Tümü" ve online kanalda bugünkü gibi
+  const siteVisible = siteScopeVisible(scope, branchList);
   // Hammadde zamları (son 30 gün) ve kârı düşen ürünler; genel bakış, zil ve sabah e-postası buraya getirir
   const prices = await loadPriceAlerts(model).catch(() => null);
   // Satılan adet ModPOS + laffogato.net online: Genel bakış, Analiz, ürün kartı, dışa aktarım ve Claude aracıyla aynı sayı
@@ -138,7 +141,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       lineCount: p.lines.length,
       hasEstimate: p.lines.some((l) => l.ingredient?.isEstimate),
       // Bağlantı kapalıysa (anahtar yok) işaret yok; bağlı kalmış ürün yine gösterilir
-      site: site.configured || link ? { ...siteMarker(link, siteItems), ref: link ? `${link.siteMenuId} ${link.slot}` : null } : null,
+      site: siteVisible && (site.configured || link) ? { ...siteMarker(link, siteItems), ref: link ? `${link.siteMenuId} ${link.slot}` : null } : null,
       branches: (() => {
         const m = memberships.get(pc.product.id) ?? NO_ITEM;
         return { names: menuBranchIds(m).map((id) => branchName.get(id) ?? id), unassigned: isUnassigned(m) };
@@ -163,7 +166,8 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
     branches: branchList,
   });
   const newBranches: NewProductBranches = {
-    branches: selling.map((b) => ({ id: b.id, name: b.name, site: hasFeature(b, "site") })),
+    // Sitesiz şube seçiliyken hiçbir şube "site şubesi" sayılmaz: pencerede müşteri menüsü seçeneği ve cümlesi yok (DS-1)
+    branches: selling.map((b) => ({ id: b.id, name: b.name, site: siteVisible && hasFeature(b, "site") })),
     defaults: defaultNewProductBranches(scope, selling),
     homeBranch: site.state.homeBranch,
     // P5: site kalem açmada şubeyi duyurduysa Marina'ya özel ürün sitede yalnız Marina'da açılır
@@ -180,7 +184,9 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
     price: r.price,
     fireOverride: r.fireOverridden ? r.fireRate : null,
   }));
-  const newSite: NewProductSite | null = siteOption.kind === "hidden" ? null : { option: siteOption, items: site.snapshot.items.map((i) => ({ id: i.id, name: i.name })) };
+  const newSite: NewProductSite | null = !siteVisible || siteOption.kind === "hidden" ? null : { option: siteOption, items: site.snapshot.items.map((i) => ({ id: i.id, name: i.name })) };
+  // Satış adedinin ve brüt kârın kaynağı: online satış yalnız "Tümü"de ve online kanalda okunur; sitesiz şubede site sözü yok
+  const src = soldSourceTexts(siteVisible, mk.both);
 
   const active = rows.filter((r) => r.active);
   const soldRows = active.filter((r) => r.soldQty > 0);
@@ -210,6 +216,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         actions={
           <>
             <MonthPicker months={availableMonths(model)} value={month} />
+            {siteVisible ? (
             <ButtonLink
               href="/panel/urunler/site"
               variant="secondary"
@@ -226,6 +233,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
               <Globe size={16} aria-hidden="true" /> Site menüsü
               {site.configured && (siteProblems || site.state.lastError) ? <span className="size-2 rounded-full bg-bad" aria-label="sorun var" /> : null}
             </ButtonLink>
+            ) : null}
             {/* Toplu fiyat, kasaya (ModPOS) işle, fiyat geçmişi; kasada bekleyen varsa doğrudan o liste */}
             <ButtonLink
               href={pos?.count ? "/panel/urunler/fiyatlar?sekme=kasa" : "/panel/urunler/fiyatlar"}
@@ -283,7 +291,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         </StatBreakdown>
         <StatBreakdown
           title={`${ml} satılan çeşit`}
-          description={`${ml} satış raporunda ve laffogato.net online siparişlerinde bir menü ürünüyle eşleşen satırlar, kategori kategori; her ürün ve boy bir çeşit, yanında satılan adet. Eşleşmeyen satış satırları sayılmaz. Ürüne dokununca reçete kartı açılır.`}
+          description={`${ml} ${src.inReport} bir menü ürünüyle eşleşen satırlar, kategori kategori; her ürün ve boy bir çeşit, yanında satılan adet. Eşleşmeyen satış satırları sayılmaz. Ürüne dokununca reçete kartı açılır.`}
           groups={bd.sold}
           total={soldRows.length}
           totalLabel="Satılan çeşit"
@@ -302,7 +310,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         </StatBreakdown>
         <StatBreakdown
           title={`${ml} brüt kâr`}
-          description={`Eşleşen reçeteli ürünlerin birim kârı × satılan adet (${mk.both} ve laffogato.net online), kategori kategori (KDV ve komisyon düşülmüş). Eşleşmeyen satış satırları ve reçetesi boş ürünler dahil değil. Ürüne dokununca reçete kartı açılır.`}
+          description={`Eşleşen reçeteli ürünlerin birim kârı × satılan adet (${src.kasaPlus}), kategori kategori (KDV ve komisyon düşülmüş). Eşleşmeyen satış satırları ve reçetesi boş ürünler dahil değil. Ürüne dokununca reçete kartı açılır.`}
           groups={bd.profit}
           total={totalProfit}
           totalLabel="Brüt kâr"
@@ -315,7 +323,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
             label={`${ml} brüt kâr`}
             value={<CountUp value={totalProfit} suffix=" ₺" />}
             tone={totalProfit < 0 ? "bad" : "default"}
-            info={`Eşleşen ürünler: satış raporunda ve laffogato.net online siparişlerinde bir ürünle eşleşen satırların birim kâr × adet toplamı. Eşleşmeyen satırlar ve reçetesi boş ürünler dahil değildir (reçetesiz ürünün maliyeti 0 görünür, kârı neredeyse cirosu kadar olurdu). Ağırlıklı marj = brüt kâr ÷ net ciro (çok satan ürün daha çok sayılır); menünün basit ortalama marjı ${pct(avg.margin)}.`}
+            info={`Eşleşen ürünler: ${src.inReport} bir ürünle eşleşen satırların birim kâr × adet toplamı. Eşleşmeyen satırlar ve reçetesi boş ürünler dahil değildir (reçetesiz ürünün maliyeti 0 görünür, kârı neredeyse cirosu kadar olurdu). Ağırlıklı marj = brüt kâr ÷ net ciro (çok satan ürün daha çok sayılır); menünün basit ortalama marjı ${pct(avg.margin)}.`}
             sub={
               soldNoRecipe.length
                 ? `${totalNet ? `Marj ${pct(totalProfit / totalNet)} · ` : ""}reçetesiz ${num(soldNoRecipe.length)} ürün hariç`
@@ -333,6 +341,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
           month={month}
           loss={prices.loss}
           salesMissing={salesSourceOf(month, st.asilposGecisGunu, model.ds.asilposSales).missing}
+          siteVisible={siteVisible}
         /> : (
         // Kart yalnız zam varken çizilir; çapalı bağlantı (Yardım, zil, sabah e-postası: #zamlar) kısa satıra iner (UI-08)
         <AnchorNote id="zamlar" className="mb-6">
@@ -347,7 +356,8 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         month={month}
         monthLabel={ml}
         target={st.hedefMaliyet}
-        siteConfigured={site.configured}
+        siteConfigured={siteVisible && site.configured}
+        siteVisible={siteVisible}
         kasa={mk.both}
         newSite={newSite}
         newBranches={newBranches}

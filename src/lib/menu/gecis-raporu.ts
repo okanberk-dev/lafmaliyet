@@ -257,6 +257,11 @@ export interface MenuGecisView {
   rapor: SaklananGecisRaporu | null;
   /** `panel` kipine alınamıyorsa nedeni; alınabiliyorsa null (eylem aynı kuralla yeniden denetler) */
   panelEngeli: string | null;
+  /**
+   * Sitesiz şubenin kasası kurulu değil: `panel` kasanın raporu olmadan alınır (DS-1; src/lib/menu/pos-menu.ts ›
+   * panelRaporsuz). Siteli şubede her zaman false
+   */
+  raporsuz: boolean;
   /** Hesabın anı (ISO) */
   now: string;
 }

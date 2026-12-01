@@ -17,6 +17,8 @@ import { loadNotifySettings } from "@/server/notify/settings";
 import { ensurePosKey, forgetPosKeys } from "@/server/asilpos/branch";
 import { personelForKasa, type KasaPersoneli } from "@/server/asilpos/ilk-personel";
 import { writeKasaKaydi } from "@/server/asilpos/kasa-durumu";
+import { baglantiMenu } from "@/server/asilpos/menu";
+import type { MenuKaynagi } from "@/lib/menu/pos-menu";
 
 // Şube kurulumu (docs/ASILPOS.md › Şube kurulumu): kodu üretir, e-postayla gönderir, şube hesabına gösterir ve kasa
 // verince (POST /api/asilpos/kurulum) şubeyi ve bağlantı bilgilerini döner. Kurallar saf dosyada (src/lib/asilpos/kurulum.ts).
@@ -122,7 +124,7 @@ export async function installForDownload(raw: string, db: DB = getDb(), now = ne
 }
 
 export type RedeemResult =
-  | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli } }
+  | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli } & KurulumKipi }
   | { status: 404 | 410; body: { ok: false; error: string } };
 
 /** Kapalı şubenin kodu (kasaya 410, "geçersiz / süresi geçmiş kod"la aynı biçim; kasa 404 ve 410'u kalıcı sayar) */
@@ -138,7 +140,12 @@ export const KURULUM_SUBE_KAPALI = "Şube kapatıldı; bu kurulum bağlantısı 
  * Kasa açılışı (docs/ASILPOS.md › Kasa açılışı): başarıda şubenin kasa kaydı yazılır (`yol: "kod"`; yeni kasa isteğe bağlı
  * `kimlik` ve `surum` gönderirse onlarla, eski kasa için de yazılır). Yeni kasa `acikAnahtar` gönderirse ve şubenin ilk
  * personeli ayarlıysa yanıta ek alan `personel` girer (PIN'ler kasanın açık anahtarıyla şifreli); göndermeyen eski
- * kasanın yanıtı bugünküyle birebir aynı
+ * kasanın yanıtı bugünküyle birebir aynı.
+ *
+ * DS-1 (yalnız ekleme; docs/ASILPOS.md › Şube kurulumu): yanıtın üst düzeyinde `site` (şube siteye bağlı mı, siteBagli)
+ * ve `kip` (şubenin menü kaynağı: `site`, `karma`, `panel`; okunamazsa alan yok). Bugünkü kasa yanıttan yalnız `ok`,
+ * `sube`, `baglanti` ve `personel`'i okur, yeni alanları yok sayar; `baglanti` beyaz listesine (kasanın ayarlar dosyası)
+ * girmez. Kasa payı DS-2'de: sitesiz kurulumda menüsüz tohum ve `panel` kipi
  */
 export async function redeemInstallCode(
   raw: string,
@@ -194,5 +201,21 @@ export async function redeemInstallCode(
   } catch (e) {
     console.error("[asilpos] kurulum kodu: kasa kaydı ya da ilk personel yazılamadı", e);
   }
-  return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}) } };
+  const kipi = await kurulumKipi(db, branch);
+  return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi } };
+}
+
+/** Kurulum yanıtının DS-1 alanları (yalnız ekleme): `site` her zaman, `kip` okunabildiyse */
+export interface KurulumKipi {
+  site: boolean;
+  kip?: MenuKaynagi;
+}
+
+/**
+ * Kurulum kodu ve kasa açılışı yanıtının `site` ve `kip` alanları (DS-1). Kip bağlantı yanıtının `menu` alanıyla aynı
+ * yoldan okunur (baglantiMenu: okunamazsa null, hata fırlatmaz): kod bu noktada harcanmıştır, yanıt her durumda döner
+ */
+export async function kurulumKipi(db: DB, branch: Parameters<typeof siteBagli>[0]): Promise<KurulumKipi> {
+  const menu = await baglantiMenu(db, branch.id);
+  return { site: siteBagli(branch), ...(menu ? { kip: menu.kaynak } : {}) };
 }

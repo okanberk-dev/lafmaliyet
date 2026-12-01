@@ -255,7 +255,10 @@ export function RecipeEditor({
     /** Aylık tutarın satış ayı ve standart aya ölçeği (1: ay olduğu gibi) */
     lossBasis?: { month: string; scale: number } | null;
   } | null;
-  /** laffogato.net menü bağlantısı (docs/SITE-MENU.md); yoksa kart gösterilmez */
+  /**
+   * laffogato.net menü bağlantısı (docs/SITE-MENU.md); yoksa kart gösterilmez. Sitesiz şube seçiliyken sayfa vermez
+   * (Ş-E9, DS-1): kart, site notları ve bildirimdeki site cümleleri yok
+   */
   site?: ProductSiteInfo | null;
   /** Satış fiyatı geçmişi ve kasanın (ModPOS) durumu (docs/FIYATLAR.md); okunamadıysa kart gösterilmez */
   priceHistory?: ProductPriceHistoryInfo | null;
@@ -538,14 +541,16 @@ export function RecipeEditor({
       saved.active !== sent.active ? `Menüde aktif de ${saved.active ? "açıldı" : "kapandı"}` : null,
     ].filter(Boolean);
     // Fiyat değiştiyse elle yapılacaklar: sitede fiyat listesinin tarihi, kasada (ModPOS) fiyat (Fiyatlar › Kasaya işle)
-    const reminder = priceReminder({ site: !!saved.site?.price, posPending: saved.posPending, kasa: saved.kasa });
+    // Sitesiz şube seçiliyken (`site` verilmedi; Ş-E9, DS-1) bildirimde site sözü geçmez
+    const siteVisible = site !== null;
+    const reminder = priceReminder({ site: !!saved.site?.price, posPending: saved.posPending, kasa: saved.kasa }, { siteVisible });
     const siteNote =
       [
         // Dokunulmayan fiyat kart açıldıktan sonra başka yerde (sitede, toplu Fiyatlar'da) değişmişti: o korundu
         saved.priceKept ? `Fiyat bu arada ${money(saved.priceKept.now)} olmuştu (kart açıldığında ${money(saved.priceKept.seen)}); o korundu.` : null,
         reminder,
-        saved.site?.visibility ? `Sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"} oldu.` : null,
-        saved.site && forced.length ? `${forced.join(", ")} (sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"}; iki yer aynı kalsın diye).` : null,
+        siteVisible && saved.site?.visibility ? `Sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"} oldu.` : null,
+        siteVisible && saved.site && forced.length ? `${forced.join(", ")} (sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"}; iki yer aynı kalsın diye).` : null,
       ]
         .filter(Boolean)
         .join(" ") || null;
