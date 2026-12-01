@@ -154,6 +154,22 @@ describe("başlangıç verisiyle ölçüm", () => {
     for (const m of sonuc.kurus) assert.ok(m.kartsizSube >= 1, `${m.ay}: kasa kartı olmayan ay`);
   });
 
+  test("T3 ek 2: Satışlar komisyonu v2 = Gelir-gider POS komisyonu (Eylül 9.195,54), bugünkü Satışlar 9.457,84; fark kuruş değil", () => {
+    const e = sonuc.kurus[ayNo("2026-09")];
+    assert.ok(Math.abs(e.satislarBugun! - 9_457.84) < 0.005, `bugün ${e.satislarBugun}`);
+    assert.equal(e.satislarV2, e.posV2);
+    assert.ok(Math.abs(e.satislarV2! - 9_195.54) < 0.005, `v2 ${e.satislarV2}`);
+    assert.ok(Math.abs(e.satislarBugun! - e.satislarV2!) > 100, "ay komisyonu ay başına yüzlerce lira oynar");
+    assert.ok(Math.abs(e.satislarYalnizKurus! - e.satislarBugun!) < 0.005, "yalnız kuruşa yuvarlama ayrı sütunda kuruş altı");
+  });
+
+  test("H5: kasa raporu olmayan ayda eski kural Ayarlar'daki kartOrani'nı kullanır", () => {
+    for (const p of sonuc.planKomisyonu.filter((x) => !x.kasaVar)) {
+      assert.equal(p.kartliPay, model.settingsAt(p.ay).kartOrani, p.ay);
+      assert.ok(Math.abs(p.eski - p.ciro * p.komisyonOrani * p.kartliPay) < 1e-9);
+    }
+  });
+
   test("H3: yuvarlanmış hücrelerin toplamı: bölüm ve gider farkı yalnız kuruş altı, kâr = ciro − gider tamsayı kuruşta", () => {
     for (const m of sonuc.kurus) {
       for (const b of ["mal", "personel", "faturalar", "kira", "genel", "komisyon"] as const) assert.ok(Math.abs(m.bolumV2[b] - m.bolumBugun[b]) < 0.05, `${m.ay} ${b}`);

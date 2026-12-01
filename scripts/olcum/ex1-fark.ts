@@ -119,7 +119,10 @@ export interface KurusAy {
   karV2: number;
   altKurusluHucre: number;
   satislarBugun: number | null;
+  /** Sürüm 2 (plan, PR 9): ay komisyonu dagit ile satırlara bölünür, Satışlar komisyonu = Gelir-gider POS komisyonu (posV2) */
   satislarV2: number | null;
+  /** Yalnız bugünkü Satışlar tutarının kuruşa yuvarlanması (kural değişmeden) */
+  satislarYalnizKurus: number | null;
   /** Gelir-gider POS komisyonu ile Satışlar'ın komisyon toplamı (iki sayfa tutuyor mu); Satışlar'ın − Gelir-gider'in */
   ggSatislarFarki: number | null;
   /** Kasadan gelen payın %0,01'e yuvarlanmasının kartsız (eski formül) şube-aylardaki komisyon etkisi (tam pay − yuvarlanmış pay) */
@@ -355,7 +358,8 @@ function kurusOlc(model: Model, subeler: readonly Model[], aylar: string[]): Kur
       karV2,
       altKurusluHucre,
       satislarBugun: satirVar ? ms.commission : null,
-      satislarV2: satirVar ? kurusKurali(ms.commission) : null,
+      satislarV2: satirVar ? posV2 : null,
+      satislarYalnizKurus: satirVar ? kurusKurali(ms.commission) : null,
       ggSatislarFarki: satirVar && posHucre ? ms.commission - (posHucre.computed ?? 0) : null,
       payYuvarlamaEtkisi,
       kartsizSube,
@@ -482,11 +486,13 @@ function planKomisyonuOlc(model: Model, aylar: string[]): PlanKomisyonAy[] {
     .slice(-3)
     .map((ay) => {
       const ciro = model.monthInfo.get(ay)!.posRevenue ?? 0;
-      const kartliPay = model.cardShareOf(ay).rate;
+      const kasaVar = model.posCommission(ay) !== null;
+      // Plan kasa raporu yeterli değilse (POS ayı yolu) Ayarlar'daki kartOrani'nı kullanır; kasa yolunda payı son raporlardan alır (burada ayın kasa payıyla yaklaşık)
+      const kartliPay = kasaVar ? model.cardShareOf(ay).rate : model.settingsAt(ay).kartOrani;
       const komisyonOrani = model.settingsAt(ay).komisyon;
       const eski = ciro * komisyonOrani * kartliPay;
       const yeni = model.pnlMonth(ay).cells.get("commission:pos")?.computed ?? 0;
-      return { ay, ciro, kartliPay, komisyonOrani, eski, yeni, gelenParaFarki: eski - yeni, kasaVar: model.posCommission(ay) !== null };
+      return { ay, ciro, kartliPay, komisyonOrani, eski, yeni, gelenParaFarki: eski - yeni, kasaVar };
     });
 }
 
@@ -590,11 +596,11 @@ export function markdownYaz(r: OlcumSonucu, bilgi: RaporBilgisi): string {
     ),
     "",
   );
-  ekle("Satışlar ve H7 (kasadan gelen payın %0,01'e yuvarlanması):", "");
+  ekle("Satışlar ve H7. Planın kuralıyla (PR 9) Satışlar komisyonu, Gelir-gider'in POS komisyonuna eşit olur (ay tutarı satırlara dağıtılır); bu yüzden Satışlar ekranında komisyon ve brüt kâr kuruş değil, Satışlar formülü ile Gelir-gider arasındaki farkın tamamı kadar oynar. Son sütun yalnız kuruşa yuvarlamanın payıdır (kural değişmeden). H7: kasadan gelen payın %0,01'e yuvarlanması:", "");
   ekle(
     tablo(
-      ["Ay", "Satışlar komisyon toplamı bugün", "v2 (kuruşlu)", "Fark", "Satışlar − Gelir-gider POS komisyonu", "H7: tam pay etkisi (kartsız şube-ay)"],
-      r.kurus.map((m) => [ayYazi(m.ay), m.satislarBugun === null ? "—" : sayi(m.satislarBugun, 4), m.satislarV2 === null ? "—" : sayi(m.satislarV2, 4), m.satislarBugun === null || m.satislarV2 === null ? "—" : fk(m.satislarV2 - m.satislarBugun, 4), fk(m.ggSatislarFarki, 2), fk(m.payYuvarlamaEtkisi, 4)]),
+      ["Ay", "Satışlar komisyon toplamı bugün", "v2 (= Gelir-gider POS komisyonu)", "Satışlar komisyonu farkı", "Satışlar brüt kâr değişimi", "Yalnız kuruşa yuvarlama farkı", "H7: tam pay etkisi (kartsız şube-ay)"],
+      r.kurus.map((m) => [ayYazi(m.ay), m.satislarBugun === null ? "—" : sayi(m.satislarBugun, 2), m.satislarV2 === null ? "—" : sayi(m.satislarV2, 2), m.satislarBugun === null || m.satislarV2 === null ? "—" : fk(m.satislarV2 - m.satislarBugun, 2), m.satislarBugun === null || m.satislarV2 === null ? "—" : fk(m.satislarBugun - m.satislarV2, 2), m.satislarBugun === null || m.satislarYalnizKurus === null ? "—" : fk(m.satislarYalnizKurus - m.satislarBugun, 4), fk(m.payYuvarlamaEtkisi, 4)]),
     ),
     "",
   );
@@ -673,7 +679,7 @@ export function markdownYaz(r: OlcumSonucu, bilgi: RaporBilgisi): string {
   // 6. H5
   ekle("## 6. Nakit planı komisyonu, son 3 ay (H5)", "");
   ekle(
-    "Eski kural (plan bugün): ciro × Ayarlar'daki komisyon × kartlı pay (banka + yemek kartı). Yeni kural: Gelir-gider'in banka POS komisyonu (şube oranı × yalnız banka kartı payı; yemek kartı kendi faturasıyla). Kasa raporu olmayan ayda iki kural aynı formüle düşer, fark yalnız kasa raporlu aylarda çıkar. Gelen para farkı = yeni gelen para − eski gelen para.",
+    "Eski kural (plan bugün): ciro × Ayarlar'daki komisyon × kartlı pay (banka + yemek kartı). Yeni kural: Gelir-gider'in banka POS komisyonu (şube oranı × yalnız banka kartı payı; yemek kartı kendi faturasıyla). Kasa raporu olmayan ayda eski kural Ayarlar'daki kart oranını (planın POS ayı yolu) kullanır; kasa raporlu ayda plan payı son 28 günün raporlarından alır, burada ayın kasa payıyla yaklaşık hesaplandı. Fark bu yüzden iki yönden de çıkabilir. Gelen para farkı = yeni gelen para − eski gelen para.",
     "",
   );
   ekle(
