@@ -108,7 +108,7 @@ yazın." Unutulan dünü sonradan girmek serbesttir. Daha eski bir günü yalnı
 Sahibin kararı (4 Kasım 2026): her kasa raporunun numarası iş gününden, **KR-YYYYAAGG** (3 Kasım 2026 → `KR-20261103`;
 `src/lib/cash-report.ts` `reportNo`). Şubenin günü başına tek rapor olduğu için numara şube içinde benzersizdir;
 silinip yeniden girilen ya da geç girilen rapor aynı numarayı alır, sıra kaymaz. Numara Kasa'nın günden güne
-listesinde, rapor penceresinin ve kayıtlı rapor kartının başlığında, gün görünümünün ladmin bölümünde, e-postanın
+listesinde, rapor penceresinin ve kayıtlı rapor kartının başlığında, gün görünümünün Panelde yazılan rapor bölümünde, e-postanın
 konusunda ve başlığında, WhatsApp metninin ilk satırında yazar. İki şubenin aynı günkü raporu aynı numarayı taşır:
 birden çok kasa açıkken e-postanın konusu ve başlığı, WhatsApp metninin ilk satırı numaranın yanına şubenin adını yazar
 ("Kasa raporu KR-20261120 · Marina · …"; `branchPart`, `namedTill`). Tek kasada metin bugünkü gibidir.
@@ -1015,14 +1015,14 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   (mali) toplamı: 381.809 ₺ · 28 / 30 gün · eski kasa toplamından %11 az" ve "KDV: %10 34.710 ₺ · %20 0 ₺" (KDV dökümü
   eksik günler "Yazarkasa KDV dökümü eksik: 2 gün"). Yalnız bilgidir; ay bilgisine ve hiçbir hesaba girmez (`okcMonth`;
   muhasebeci paketinin Z KDV dökümü de buradan). Nakit planının KDV tahmini 27 Kasım 2026'da Vergi bölümüyle kalktı.
-- **Eski kasa föyü** ([MODPOS-API.md](MODPOS-API.md) › Nerede görünür): eski kasa günlerinde gün görünümünde (`?gun=`),
-  kasa raporu formunun altında üç bölüm: **Eski kasa** (föyün ayrıntısı: ciro, adisyon ve ortalaması, kişi başı, ödeme
-  dağılımı, nakit kasa, ödeme yöntemleri ve banka kırılımı, giderler, cari tahsilatlar, ara kasalar, eski kasanın
-  uyarıları), **ladmin** (panelde yazılan raporun ayrıntısı: Z, ödemeler, nakit kasa ve devir zinciri, kart ve
-  yazarkasa, kasadan çıkanlar, künye) ve **Karşılaştırma** (alan alan tablo; Z alanları, açılış ve sayılan farklı
-  yazılan, gider, giren, olması gereken, kasa farkı, ödemelerin toplamı ve banka POS bilgi olarak). Personelin yazdığı
-  Z rakamı föyden farklıysa günden güne listede **Eski kasadan farklı** rozeti. Föy çekimi ve zil satırı 29 Kasım 2026'da
-  kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)): bölümler yalnız föyü saklanmış eski günlerde görünür.
+- **Eski kasa kaydı** (föy; [MODPOS-API.md](MODPOS-API.md) › Nerede görünür): eski kasa günlerinde gün görünümünde (`?gun=`),
+  kasa raporu formunun altında iki bölüm: **Eski kasa kaydı** (föyün ayrıntısı: ciro, adisyon ve ortalaması, kişi başı, ödeme
+  dağılımı, nakit kasa, ödeme yöntemleri ve banka kırılımı, giderler, cari tahsilatlar, ara kasalar) ve **Panelde yazılan
+  rapor** (panelde yazılan raporun ayrıntısı: Z, ödemeler, nakit kasa ve devir zinciri, kart ve yazarkasa, kasadan çıkanlar,
+  künye). Föy çekimi ve zil satırı 29 Kasım 2026'da kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)):
+  kayıt bölümü yalnız föyü saklanmış eski günlerde görünür. 2 Aralık 2026'da (MK4-b1) "Karşılaştırma" bölümü (kayıt ↔ rapor,
+  alan alan), günden güne listedeki "farklı" rozeti ve uyarısı, föyün uyarıları, belgede olmayan alanları, ham XML'i ve
+  "gün açıkken alındı" kartı kalktı; veri durur, rakam değişmedi.
 - **Rapor alıcıları:** e-posta adresleri (en çok 10), e-posta açık / kapalı, WhatsApp numarası ve "Deneme e-postası".
   E-posta için Vercel'de `RESEND_API_KEY` gerekir (`docs/BILDIRIMLER.md`). E-posta kapalıysa, gönderim kurulmamışsa
   ya da adreslerin hepsi personel / pasif hesabınsa formun Sonuç kartı "gönderince yöneticiye e-posta gider" yerine

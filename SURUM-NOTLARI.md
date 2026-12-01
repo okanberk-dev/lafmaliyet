@@ -9,7 +9,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Eski kasa**
 - Eski kasa döneminin günleri artık eski programın adı yerine sade bir dille, "Eski kasa" diye görünüyor; Kasa'daki gün
   ayrıntısı "Eski kasa kaydı" ve "Panelde yazılan rapor" olarak ikiye ayrıldı. Eski kayıtla rapor arasındaki "farklı" uyarıları ve
-  karşılaştırma bölümü kalktı. Rakamlar aynı.
+  karşılaştırma bölümü kalktı. Muhasebe paketindeki Z sütunlarının başlığı "Kasa Z no" ve "Kasa Z toplamı" oldu. Rakamlar aynı.
 
 ## 0.8.1 (1 Aralık 2026)
 
