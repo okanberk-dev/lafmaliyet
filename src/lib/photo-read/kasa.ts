@@ -191,14 +191,14 @@ function wrongDocument(expected: CashPhotoKind, documentType: string): CashReadi
     // Öteki bölüm yazarkasanın (banka POS) Z bölümüdür: banka gün sonu fişi de orada yedek alanı doldurur (okc-z.md §3.3).
     // Düğme "kasa-pos" der: dağıtımdan önce açılmış sayfa onu tanır ve D2'nin eski yolundan okutur; yeni form onu
     // "kasa-okc"ye çevirir (cash-form.tsx onSwitch). `kasa-pos`un kaldırıldığı PR'da "kasa-okc" olur
-    if (documentType === "fiscal_z_report") return failed("kasa-z", "Bu yazarkasanın (banka POS) Z raporu gibi görünüyor, ModPOS'unki değil.", "kasa-pos");
+    if (documentType === "fiscal_z_report") return failed("kasa-z", "Bu yazarkasanın (banka POS) Z raporu gibi görünüyor, eski kasanınki değil.", "kasa-pos");
     return documentType === "bank_pos_end_of_day"
       ? failed("kasa-z", "Bu bir banka gün sonu fişi gibi görünüyor, Z raporu değil.", "kasa-pos")
-      : failed("kasa-z", `${looksLike(documentType)} ModPOS Z raporunun fotoğrafını çekin.`);
+      : failed("kasa-z", `${looksLike(documentType)} eski kasa Z raporunun fotoğrafını çekin.`);
   }
   if (documentType === "fiscal_z_report") return { ...failed("kasa-pos", FISCAL_Z_CARD_TEXT), advice: true };
   return documentType === "z_report"
-    ? failed("kasa-pos", "Bu ModPOS'un Z raporu gibi görünüyor, banka POS'unki değil.", "kasa-z")
+    ? failed("kasa-pos", "Bu eski kasanın Z raporu gibi görünüyor, banka POS'unki değil.", "kasa-z")
     : failed("kasa-pos", `${looksLike(documentType)} Banka POS gün sonu fişinin fotoğrafını çekin.`);
 }
 

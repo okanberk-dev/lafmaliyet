@@ -66,7 +66,7 @@ export const DOC_NAMES: Record<string, string> = {
   x_report: "X raporu (gün içi)",
   period_report: "mali hafıza / dönem raporu",
   batch_slip: "banka gün sonu fişi",
-  software_z: "ModPOS Z raporu",
+  software_z: "Eski kasa Z raporu",
   purchase_receipt: "alışveriş fişi",
   invoice: "fatura",
   e_archive_invoice: "e-Arşiv fatura",

@@ -34,7 +34,7 @@ export const OKC_HALVES_TEXT = "Fişin üst ve alt yarısını ayrı çekerseniz
 function wrongOkcDocument(documentType: KasaOkc["documentType"]): CashReading {
   switch (documentType) {
     case "software_z":
-      return failed("kasa-okc", "Bu ModPOS'un Z raporu gibi görünüyor.", "kasa-z");
+      return failed("kasa-okc", "Bu eski kasanın Z raporu gibi görünüyor.", "kasa-z");
     case "x_report":
       return failed("kasa-okc", "Bu bir X raporu (gün içi) gibi görünüyor; yazarkasadan Z raporunu alıp çekin.");
     case "period_report":
