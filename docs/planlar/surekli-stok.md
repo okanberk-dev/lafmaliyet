@@ -3,6 +3,12 @@
 > **Durum (1 Aralık 2026): tasarım, kod yok.** Bu belge keşfi (bugün ne var), tasarımı ve aşamalı PR planını yazar.
 > Sıra (PLAN 8b): tasarım hemen; PR'lar EX1 ölçümünden (EX1 PR 2) sonra, AI1 ve AS1'den önce. EX1 PR 2 (#258) 1 Aralık'ta
 > birleşti: ST1-1 başlayabilir. Bu PR'da kod, göç ve rakam değişmedi.
+>
+> **ST1-1 (1 Aralık 2026, dal `st1-1-stok-defteri`):** defter ve başlangıç yazıldı ([STOK-DEFTERI.md](../STOK-DEFTERI.md)).
+> Tasarıma ekler: dönem durumu `durduruldu` ve `stopped_at` / `stopped_by` sütunları (Sürekli stoğu durdur, §17); açılış
+> katmanları ST1-1'de yazılmaz (her okunuşta sayımdan; kesinleşme ST1-6); su ve buz ile "Listede olmayanlar" açılış
+> değerine "izlenmeyen kalem" olarak girer (açılış değeri = Stok sayımı tutarı); daha eski dönem eklenmesini ve başlangıcın
+> değişmesini veritabanı tetiği de reddeder.
 
 ## 0. Sahibe kısa özet
 

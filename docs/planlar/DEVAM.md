@@ -17,6 +17,16 @@ Yalnız belge: [KALANLAR.md](../../KALANLAR.md) 1 Aralık 14:20 durumuna getiril
 Bu notta ve YAPILACAKLAR.md'de biten işlerin "Sıradaki" cümleleri düzeltildi. Sıradaki: ST1-1 (panel), GERİ1 (kasa), DS-1, DS-2,
 EX1 PR7/8/10. Kod, göç ve rakam değişmedi.
 
+## ST1-1 (1 Aralık 2026): sürekli stok, defter ve başlangıç (dal st1-1-stok-defteri)
+
+Saf çekirdek `src/lib/stok-defteri/` (türler, FIFO yürüyüşü: en eski önce, aynı gün giriş önce, eksik parti ve sonraki
+girişin kapatması, iade en yeniden; birimler; başlangıç sayımı; eldeki stok), göç 0110 (`stock_ledger_periods`,
+`stock_ledger_moves`; yalnız ekleme; daha eski dönem eklenmesini ve başlangıcın değişmesini tetik reddeder), okuyucu
+`src/server/data/stok-defteri.ts`, eylemler `startStockLedger` / `stopStockLedger` (yalnız yönetici), ekran
+`/panel/sayim/eldeki` (Stok sayımı başlığında "Eldeki stok"; yalnız başlangıç bakiyesi). Açılış Stok sayımı'nın şube
+kipindeki FIFO katmanları: açılış değeri = şubenin Stok sayımı tutarı. Rakam üreten tablolara yazılmaz; kapalı ay çıpası
+ve golden değişmedi. Sürüm 0.3.0, [STOK-DEFTERI.md](../STOK-DEFTERI.md). Sıradaki: ST1-2 (satış düşüşü).
+
 ## ST1-tasarım (1 Aralık 2026): sürekli stok (dal surekli-stok-tasarimi)
 
 Yalnız belge: [surekli-stok.md](surekli-stok.md). Kararlar K1–K10 (başlangıç Kasım 2026 ay sonu sayımı, türetilen defter +

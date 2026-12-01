@@ -126,6 +126,9 @@ export async function branchUsageCount(db: DB, id: string): Promise<number> {
     // gönderim günlüğü sayılmaz: şube silinince şubeleri boşalır (ON DELETE SET NULL)
     s.checklistRuns,
     s.investments,
+    // Sürekli stok defteri (docs/STOK-DEFTERI.md): defteri açılmış şube silinmez (dönemler ve mühürlü hareketler kalır)
+    s.stockLedgerPeriods,
+    s.stockLedgerMoves,
   ];
   const counts = await Promise.all(
     tables.map(async (table) => {

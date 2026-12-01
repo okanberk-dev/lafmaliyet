@@ -16,6 +16,7 @@ import { stockVatSummary } from "@/lib/calc/insights";
 import { countGroupOptions } from "@/lib/count-item";
 import { monthLabel, monthShort } from "@/lib/format";
 import { STOCK_ESTIMATE_BRANCH, STOCK_ESTIMATE_PATH } from "@/lib/stock-estimate";
+import { STOCK_LEDGER_PATH } from "@/lib/stok-defteri/turler";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { areaScope, currentBranchScope, currentPhysicalBranch, withBranchScope } from "@/server/branch-scope";
@@ -216,6 +217,12 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
             {branch.id === STOCK_ESTIMATE_BRANCH && model.settings.asilposGecisGunu ? (
               <ButtonLink href={STOCK_ESTIMATE_PATH} variant="secondary">
                 Tahmini stok
+              </ButtonLink>
+            ) : null}
+            {/* Sürekli stok (docs/STOK-DEFTERI.md): başlat / durdur ve eldeki stok; bu sürümde yalnız yönetici */}
+            {isAdmin ? (
+              <ButtonLink href={STOCK_LEDGER_PATH} variant="secondary">
+                Eldeki stok
               </ButtonLink>
             ) : null}
             <CountMonthPicker months={[...new Set([...(isAdmin ? [...availableMonths(model), model.currentMonth] : staffMonths), month])].sort()} value={month} />

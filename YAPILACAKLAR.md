@@ -21,6 +21,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   EX1 PR7/8/10 ve sonrası), sahipte, bugünkü kararlar ve takvim; 5 saatlik eşik %96, haftalık %98; "önerilerinle devam" kuralı
   ve dışarıya satış ilkesi §2'de; tamlık denetiminin E1–E7 eksikleri ve bitmiş işi "SIRADA" gösteren bayat satırlar temizlendi.
   Bu dosyada ve `docs/planlar/DEVAM.md`'de biten işlerin "Sıradaki" cümleleri güncellendi. Kod, göç ve rakam değişmedi.
+- **ST1-1: sürekli stok, defter ve başlangıç** (1 Aralık; dal `st1-1-stok-defteri`; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)): Stok sayımı ›
+  Eldeki stok'ta yönetici şube başına "Sürekli stoğu başlat" (yalnız şubenin en son tam sayımından; açık dönem varken, daha
+  eski ayla ve AsilPOS'a geçmemiş şubede reddedilir; geri alınamaz) ve "Durdur"; eldeki stok bu sürümde başlangıç sayımıdır
+  (malzeme, miktar, birim, değer). Açılış değeri = şubenin Stok sayımı tutarı (şube kipinde FIFO). Saf çekirdek
+  `src/lib/stok-defteri/`, göç 0110 (`stock_ledger_periods`, `stock_ledger_moves`; yalnız ekleme, öncesine yazmayı tetik
+  de reddeder). Gelir-gider, Stok sayımı ve kapalı aylar değişmez. Sürüm 0.3.0. Sıradaki ST1-2 (satış düşüşü).
 - **ST1 tasarım: sürekli stok** (1 Aralık; dal `surekli-stok-tasarimi`, yalnız belge; [docs/planlar/surekli-stok.md](docs/planlar/surekli-stok.md)): keşif (Stok sayımı, dönemsel FIFO, Gelir-gider mal maliyeti,
   Tahmini stok, Kaçak raporu, Paraşüt kalemleri, reçete, zayi / ikram, AsilPOS satırları; var olan / eksik tablosu) ve tasarım:
   şube başına başlangıç = Kasım 2026 ay sonu sayımı (öncesi değişmez), satış × satış günündeki reçete FIFO ile düşer, bağlı
