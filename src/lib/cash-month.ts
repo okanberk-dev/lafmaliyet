@@ -620,7 +620,7 @@ export function missingSentence(t: Pick<TillMonth, "missing" | "pending" | "clos
   const fromModpos = t.missing.filter((d) => modpos.includes(d)).length;
   const covered = fromAsilpos + fromModpos;
   if (t.missing.length) {
-    const src = fromAsilpos && fromModpos ? "AsilPOS'un gün sonundan ve eski kasa kaydından" : fromModpos ? "Eski kasa kaydından" : "AsilPOS'un gün sonundan";
+    const src = fromAsilpos && fromModpos ? "AsilPOS'un gün sonundan ve eski kasa kaydından" : fromModpos ? "eski kasa kaydından" : "AsilPOS'un gün sonundan";
     const counted =
       fromAsilpos && fromModpos ? `${fromAsilpos} günün cirosu AsilPOS'un gün sonundan, ${fromModpos} günün cirosu eski kasa kaydından` : `${covered} günün cirosu ${src}`;
     const tail =
@@ -652,7 +652,7 @@ export function partialSentence(t: Pick<TillMonth, "partialFrom" | "modpos">): s
 /** Ay ortasında başlayan ilk ayın başı: kasa raporları ya da (ilk satır föyse) ModPOS föyleri */
 function partialHead(t: Pick<TillMonth, "partialFrom" | "modpos">): string {
   const p = t.partialFrom!;
-  return t.modpos?.includes(p) ? `Eski kasa kaydı verileri ${dayAblativeTR(p)} itibaren var` : `Kasa raporları ${dayLocativeTR(p)} başladı`;
+  return t.modpos?.includes(p) ? `Eski kasa kayıtları ${dayAblativeTR(p)} itibaren var` : `Kasa raporları ${dayLocativeTR(p)} başladı`;
 }
 
 /**
@@ -666,8 +666,8 @@ export function kasaMonthLine(info: Month | undefined): string | null {
   if (t.partialFrom) return `${partialHead(t)}; bu ayın açık gün ve cirosu elle girilir`;
   const foy = t.modpos?.length ?? 0;
   const onlyFoy = foy > 0 && !t.reported && !t.asilpos?.length;
-  const fromTill = onlyFoy ? "Eski kasa kaydından" : foy ? `kasa raporlarından (${foy} gün eski kasa kaydından sayıldı)` : "kasa raporlarından";
-  const inTill = onlyFoy ? "Eski kasa kaydında" : "kasa raporlarında";
+  const fromTill = onlyFoy ? "eski kasa kaydından" : foy ? `kasa raporlarından (${foy} gün eski kasa kaydından sayıldı)` : "kasa raporlarından";
+  const inTill = onlyFoy ? "eski kasa kaydında" : "kasa raporlarında";
   const days = info.sources?.openDays;
   const pos = info.sources?.posRevenue;
   // Ciro kasadan geliyorsa ve Z toplamlarının içinden ödenmez düştüyse söylenir (docs/KASA-RAPORU.md › Ciro ve ödenmez)

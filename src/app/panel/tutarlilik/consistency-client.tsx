@@ -23,6 +23,7 @@ import { Notice } from "@/components/ui/notice";
 import { Pagination, usePaged } from "@/components/ui/pagination";
 import { Segmented } from "@/components/ui/segmented";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
+import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { dateTR, dayTR, monthLabel as monthLabelOf, num, tl } from "@/lib/format";
 import type { MonthKasa } from "@/lib/asilpos/kasa";
@@ -781,7 +782,7 @@ function ConsistencyTableBody({
                     <TH numeric>
                       Reçeteye göre
                       <InfoTip
-                        text={`Reçeteye göre kullanım: her ürünün bu ayki satış adedi × reçetedeki miktar; ${kasa} satışları ve laffogato.net'in online kafe siparişleri (ayrı gösterilir). Fire payı ve ödenmez siparişler hariç.`}
+                        text={`Reçeteye göre kullanım: her ürünün bu ayki satış adedi × reçetedeki miktar; ${kasaIc(kasa)} satışları ve laffogato.net'in online kafe siparişleri (ayrı gösterilir). Fire payı ve ödenmez siparişler hariç.`}
                         className="ml-1"
                       />
                     </TH>

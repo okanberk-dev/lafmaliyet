@@ -12,6 +12,7 @@
  * (posBell). `kasa` verilmezse (ya da "ModPOS") her metin bugünkü gibidir.
  */
 
+import { kasaIc } from "../asilpos/kasa-adi";
 import type { KasaName } from "../asilpos/kasa";
 import { MONTH_NAMES } from "../constants";
 import { money, num } from "../format";
@@ -120,7 +121,7 @@ export function batchPosNote(kind: "bulk" | "undo", applied: readonly { posPendi
   // AsilPOS gününde siteye bağlı ürünün fiyatını AsilPOS siteden alır: kasada yapılacak bir şey yok
   if (kasa === "AsilPOS" && applied.some((a) => a.site)) return "AsilPOS yeni fiyatları siteden alır; kasada bir şey yapmanız gerekmez.";
   if (kind !== "undo" || !applied.length) return undefined;
-  return `${applied.length === 1 ? "Bu fiyat" : "Bu fiyatlar"} kasada (${kasa}) henüz değişmemişti; kasada bir şey yapmanız gerekmez.`;
+  return `${applied.length === 1 ? "Bu fiyat" : "Bu fiyatlar"} kasada (${kasaIc(kasa)}) henüz değişmemişti; kasada bir şey yapmanız gerekmez.`;
 }
 
 /**
@@ -202,7 +203,7 @@ export const posLabel = (it: Pick<PosItem, "name" | "size" | "posNames">) => (it
  */
 export function posChecklistText(items: readonly PosItem[], date: string, kasa: KasaName = "Eski kasa"): string {
   const [y, m, d] = date.split("-").map(Number);
-  const lines = [`Kasada (${kasa}) değişecek fiyatlar · ${d} ${MONTH_NAMES[m - 1]} ${y}`];
+  const lines = [`Kasada (${kasaIc(kasa)}) değişecek fiyatlar · ${d} ${MONTH_NAMES[m - 1]} ${y}`];
   for (const g of groupByCategory(items)) {
     lines.push(g.category);
     for (const it of g.items) lines.push(`- ${posLabel(it)}: ${price(it.stalePrice)} → ${price(it.price)} ₺`);

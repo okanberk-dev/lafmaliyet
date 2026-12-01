@@ -168,7 +168,7 @@ export function unbrandedLine(u: GroupMonth["unbranded"], kind: ChannelKind): st
   if (!u || !(u.amount > 0)) return null;
   const parts = [
     u.pre > 0 ? `AsilPOS'tan önceki günlerin Z'si ${money(u.pre)}` : null,
-    u.modpos > 0 ? `Eski kasada kalan şubenin Z'si ${money(u.modpos)}` : null,
+    u.modpos > 0 ? `eski kasada kalan şubenin Z'si ${money(u.modpos)}` : null,
     u.loose > 0 ? `AsilPOS'ta kanalı seçilmemiş ödeme ${money(u.loose)}` : null,
     u.fallback > 0 ? `gün sonu gelmemiş günlerin kasa raporu ${money(u.fallback)}` : null,
   ].filter((p): p is string => p !== null);

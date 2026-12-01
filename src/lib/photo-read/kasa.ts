@@ -194,7 +194,7 @@ function wrongDocument(expected: CashPhotoKind, documentType: string): CashReadi
     if (documentType === "fiscal_z_report") return failed("kasa-z", "Bu yazarkasanın (banka POS) Z raporu gibi görünüyor, eski kasanınki değil.", "kasa-pos");
     return documentType === "bank_pos_end_of_day"
       ? failed("kasa-z", "Bu bir banka gün sonu fişi gibi görünüyor, Z raporu değil.", "kasa-pos")
-      : failed("kasa-z", `${looksLike(documentType)} eski kasa Z raporunun fotoğrafını çekin.`);
+      : failed("kasa-z", `${looksLike(documentType)} Eski kasa Z raporunun fotoğrafını çekin.`);
   }
   if (documentType === "fiscal_z_report") return { ...failed("kasa-pos", FISCAL_Z_CARD_TEXT), advice: true };
   return documentType === "z_report"

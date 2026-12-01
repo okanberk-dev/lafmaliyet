@@ -442,12 +442,12 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           <>
             <ModposOnly>
               Eski kasa kullanan şubede
-              <ModposNames /> <Path href="/panel/kasa" /> ekranında eski kasa Z&apos;sinin ve banka POS Z raporunun (yazarkasa) fotoğrafı çekilir; eski kasa
-              Z&apos;sinin rakamları forma dolar.{" "}
+              <ModposNames /> <Path href="/panel/kasa" /> ekranında eski kasa Z&apos;sinin ve banka POS Z raporunun (yazarkasa) fotoğrafı çekilir; ilkinin
+              rakamları forma dolar.{" "}
               {OKC_PREFILL_ENABLED
                 ? "Banka POS Z'sinde yalnız birbirini tutan ve net okunan rakamlar dolar."
                 : "Banka POS Z'sinin rakamları şimdilik forma yazılmaz, her alanın altında öneri olarak çıkar."}{" "}
-              Turuncu alanları fişle karşılaştırıp gönderin; hiçbir şey kendiliğinden kaydedilmez.{" "}
+              Turuncu alanları fişle karşılaştırıp gönderin; kendiliğinden kaydedilmez.{" "}
             </ModposOnly>
             AsilPOS&apos;lu şubede rapor AsilPOS&apos;un gün sonundan
             kendisi yazılır; personel yalnız Pavo&apos;nun gün sonu fişinin (detaylı Z) fotoğrafını Gün sonu fotoğrafı kartına ekler. Kasadan çıkan paranın fişini aynı ekranda Fiş ekle ile çekin;
@@ -483,7 +483,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             İki ayrı sayaçtır: kasanın Z&apos;si (<ModposOnly>eski kasa ya da </ModposOnly>AsilPOS gün sonu) satış programınındır, banka POS Z raporu
             yazarkasanın mali Z&apos;sidir (üstünde Z RAPORU ve KDV dökümü yazar; banka gün sonu fişi değil).{" "}
             <ModposOnly>
-              Eski kasa kullanan şubede
+              Eski kasada
               <ModposNames /> banka POS Z&apos;si isteğe bağlıdır; raporda yazarkasa kasayla karşılaştırılır: kart, nakit, toplam, yemek kartı ve yazarkasanın
               kendi içindeki denetimleri. Toplam ve nakit farkı kendiliğinden hata değildir (online satış, faturalı satış, Z&apos;nin saati); personel yalnız
               kart satırını görür.{" "}
