@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { closedDataMonths } from "../src/app/panel/giderler/history-text";
+import { closedDataMonths, sgkSettledMonths } from "../src/app/panel/giderler/history-text";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import {
@@ -347,4 +347,25 @@ test("Geri al'ın farkı: değeri değişen aylar sunucuda önceki ve sonraki li
   assert.equal(d.differs("2026-10"), true);
   assert.equal(d.differs("2026-11"), false);
   assert.equal(versionDiff(before, [...before], 0.1), null);
+});
+
+test("SGK uyarısı şube görünümünde: hesabı oturmuş aylar işletmenin ay bilgisinden (şubenin açık günü yoksa da Tem–Kas kapalı)", () => {
+  // Bu şube Aralık'ta açıldı: kendi ay bilgisinde yalnız Aralık var; işletmenin (Tümü) Temmuz'dan beri açık günü var
+  const branchOnly = { months: [{ month: "2026-12", openDays: 5 }], pnlEntries: [] };
+  assert.deepEqual(closedDataMonths(branchOnly, LIVE_CURRENT), [], "şubenin kendi listesi boş: eski hata");
+  const ds = { ...branchOnly, companyMonths: LIVE_DS.months };
+  assert.deepEqual(sgkSettledMonths(ds, LIVE_CURRENT), settledLive);
+  assert.equal(sgkOffLegal(rateRow("2026-12", 0.1975), LIVE_MONTHS, unionClosedMonths(sgkSettledMonths(ds, LIVE_CURRENT), []), 0.1975), null);
+  // Tümü'nde (companyMonths yok) closedDataMonths ile aynı
+  assert.deepEqual(sgkSettledMonths(LIVE_DS, LIVE_CURRENT), settledLive);
+});
+
+test("bağlantı pini: Maaşlar ve Ayarlar SGK uyarısına kapalı ayları sgkSettledMonths + unionClosedMonths ile verir", () => {
+  const read = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+  const staff = read("src/app/panel/personel/staff-editor.tsx");
+  assert.match(staff, /unionClosedMonths\(sgkSettled, effectiveMonths\.closed\)/);
+  assert.doesNotMatch(staff, /sgkOffLegal\([^)]*effectiveMonths\.closed,\s*\n?\s*sgkLegal/);
+  assert.match(read("src/app/panel/personel/page.tsx"), /sgkSettled=\{sgkSettledMonths\(model\.ds, cur\)\}/);
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /settledMonths: sgkSettledMonths\(model\.ds, nowMonth\)/);
+  assert.match(read("src/app/panel/ayarlar/settings-client.tsx"), /unionClosedMonths\(payroll\.settledMonths, effectiveMonths\.closed\)/);
 });

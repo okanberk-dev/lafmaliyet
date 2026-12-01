@@ -41,7 +41,7 @@ import { BackupDownload, StoredBackupList } from "./backup-client";
 import { BranchSettingsLinkCard } from "./branch-settings-card";
 import { DatabaseCard } from "./database-card";
 import { ErrorLogCard } from "./errors-card";
-import { closedDataMonths } from "../giderler/history-text";
+import { sgkSettledMonths } from "../giderler/history-text";
 import { impactData } from "./impact";
 import { JobsCard } from "./jobs-card";
 import { AsilposCard } from "./asilpos-card";
@@ -509,7 +509,7 @@ async function SettingsContent() {
           legalEmployer: legalSgk.value,
           fullEmployer: legalSgk.overrideMax ?? legalSgk.value,
           // Maaşlar'ın "kapalı aylar" listesiyle aynı kural (SGK uyarısı ekranlar arası tutarlı olsun)
-          settledMonths: closedDataMonths(model.ds, nowMonth),
+          settledMonths: sgkSettledMonths(model.ds, nowMonth),
         }}
       />
       <MonthChangesCard

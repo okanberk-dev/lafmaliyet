@@ -87,7 +87,7 @@ Panelde "kapalı ay" iki farklı kaynaktan gelir; ikisi karıştırılmasın:
 
 | | Hesabı oturmuş ay | Dönem kapanışı |
 |---|---|---|
-| Kaynak | Veriden türer: bu aydan önce açık günü ya da Gelir-gider'de elle girişi olan ay (`closedDataMonths`, `src/app/panel/giderler/history-text.ts`) | Yönetici elle kapatır: Ayarlar › Dönem kapanışı (`loadClosedPeriods`, DONEM-KAPANISI.md) |
+| Kaynak | Veriden türer: bu aydan önce açık günü ya da Gelir-gider'de elle girişi olan ay (`closedDataMonths`, `src/app/panel/giderler/history-text.ts`); SGK uyarısında işletmenin ay bilgisinden (`sgkSettledMonths`: şube seçiliyken de Tümü'nün ayları, çünkü işveren SGK işletme geneli bir anahtardır ve sunucunun kuralı şubeden bağımsızdır) | Yönetici elle kapatır: Ayarlar › Dönem kapanışı (`loadClosedPeriods`, DONEM-KAPANISI.md) |
 | Ekranda | Maaşlar'ın "kapalı aylar: Temmuz–Kasım 2026" cümlesi, Gelir-gider ve Maaşlar'ın kişi ve gider kilitleri | Ay seçicisinde "(kapalı)" ve seçilemez ay; Ay bazlı değişiklikler'de kilitli satır |
 | Sunucuda ne kilitler | Kişinin maaşı ve sabit giderin geçmiş değişikliği (`dataMonths`, `src/server/actions/costs.ts`) | Ay bazlı ayarın değişikliği, kaldırılması ve geri alınması (`closedMonthIn`, `src/server/setting-versions.ts`); kapalı aya düşen fatura ve harcama |
 | Açma | Açılmaz: veri oradadır | "Yeniden aç" (gerekçeli) |
