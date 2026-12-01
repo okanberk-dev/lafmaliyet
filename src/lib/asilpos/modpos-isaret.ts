@@ -37,10 +37,21 @@ export interface ModposIsaretGirdisi {
   kapsam: string;
 }
 
-/** Kısa ve kararlı işaret: girdilerin sha256'sının ilk 16 hanesi (yalnız 0-9a-f; sözleşmenin desenine uyar) */
-export function modposIsaret(g: ModposIsaretGirdisi): string {
+/**
+ * İşaretin kural sürümü: ucun günleri seçme kuralı (aynı veriden başka yanıt) değişince bir artar. İşaret bir kez
+ * değişir, her kasa yeniden çeker (kasa işaret değişince çeker); sonra yine yalnız girdiler değişince değişir.
+ * - 1: ilk işaret (30 Kasım 2026); kaynak sırası kasa raporu > kapanmış föy > içe aktarılan.
+ * - 2: MP5 (1 Aralık 2026): içe aktarılan ModPOS günü esas (src/lib/asilpos/modpos-gunler.ts MODPOS_UC_SIRASI).
+ */
+export const MODPOS_ISARET_KURALI = 2;
+
+/**
+ * Kısa ve kararlı işaret: kural sürümüyle girdilerin sha256'sının ilk 16 hanesi (yalnız 0-9a-f; sözleşmenin desenine
+ * uyar). `kural` yalnız testler içindir (eski sürümün işaretini hesaplamak)
+ */
+export function modposIsaret(g: ModposIsaretGirdisi, kural: number = MODPOS_ISARET_KURALI): string {
   return createHash("sha256")
-    .update(JSON.stringify([1, g.switchDay, g.iceAktarim, g.rapor, g.foy, g.liste, g.kapsam]))
+    .update(JSON.stringify([kural, g.switchDay, g.iceAktarim, g.rapor, g.foy, g.liste, g.kapsam]))
     .digest("hex")
     .slice(0, 16);
 }

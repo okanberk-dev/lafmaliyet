@@ -999,8 +999,9 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   kart, yemek kartı, online, diğer, indirim (bilinmiyorsa "bilinmiyor"), ödenmez / ikram, fiş sayısı, Z no ve KDV dökümü
   (oran, matrah, KDV), **ModPOS'tan içe aktarıldı** etiketiyle. Saklanan KDV dökümü yoksa ya da ciroyu kuruşu kuruşuna
   tutmuyorsa satır %10 varsayımını söyler ("KDV dökümü yok (%10 sayıldı): …" ya da "KDV dökümü ciroyu tutmuyor (%10
-  sayıldı): …"; `kdvVarsayim`; ucun yanıtı aynı kalır). Kaynak önceliği `modpos-gunler` ucuyla aynı ve aynı
-  yükleyiciden (`loadKasaImportedDays`: kasa raporu > kapanmış föy > içe aktarılan; aynı gün iki kez çizilmez); yalnız
+  sayıldı): …"; `kdvVarsayim`; ucun yanıtı aynı kalır). Girdiler `modpos-gunler` ucunun yükleyicisinden, sıra Kasa
+  raporu'nun (`loadKasaImportedDays`: kasa raporu > kapanmış föy > içe aktarılan; aynı gün iki kez çizilmez). Uç 1 Aralık
+  2026'dan beri (MP5) içe aktarılanı esas alır; burada sıra değişmedi, raporlu ve föylü gün rapor / föy kalır; yalnız
   sayfanın kasasının şubesi (Tuzla ile Marina ayrı) ve yalnız ModPOS günleri (şubenin geçiş gününden önce). Satırda
   düğme yok (Gir, Düzenle, sil), tıklanmaz; onay bekleyen geç rapor varsa o satır önce gelir ve o gün ay başlığının
   satırında da sayılmaz (`shownImportedDays`: sayı listedeki etiketli satırlarla tutar). Yalnız rakam gören rolün

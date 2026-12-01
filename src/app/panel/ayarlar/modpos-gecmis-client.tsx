@@ -48,7 +48,7 @@ export function ModposHistoryForm({ branches }: { branches: { id: string; name: 
           .filter(Boolean)
           .join(" ve ");
         toast.success(`${what} içe aktarıldı`, {
-          description: "Kasa bir sonraki çekimde alır (Yönetim › Site ve lafmaliyet › ModPOS dönemini çek).",
+          description: "Kasa bir sonraki çekimde alır (Yönetim › Site ve Asil paneli › ModPOS dönemini çek).",
         });
         setPreview(null);
         setFile(null);
@@ -107,8 +107,8 @@ export function ModposHistoryForm({ branches }: { branches: { id: string; name: 
             <ul className="space-y-0.5 text-[13px] leading-5 text-ink-mute">
               <li>Eklenecek (panelde o gün yok, kasaya bu gider): {c.yeni}</li>
               {c.guncel ? <li>Önceki içe aktarmanın yerine geçecek: {c.guncel}</li> : null}
-              {c.rapor ? <li>Kasa raporu var (saklanır, kasaya rapor gider): {c.rapor}</li> : null}
-              {c.foy ? <li>ModPOS föyü var (saklanır, kasaya föy gider): {c.foy}</li> : null}
+              {c.rapor ? <li>Kasa raporu da var (rapor değişmez, kasaya içe aktarılan gider): {c.rapor}</li> : null}
+              {c.foy ? <li>ModPOS föyü de var (föy değişmez, kasaya içe aktarılan gider): {c.foy}</li> : null}
               {c.gecis ? <li>Geçiş günü ve sonrası, alınmaz: {c.gecis}</li> : null}
               {c.eski ? <li>Geçiş gününden 400 günden eski, alınmaz: {c.eski}</li> : null}
               <li>

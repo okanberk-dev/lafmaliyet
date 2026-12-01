@@ -9,10 +9,12 @@ import {
   kasaImportWindow,
   modposDays,
   modposFoyInput,
+  modposKaynakSirasi,
   modposProducts,
   modposProductsMonthly,
   modposSube,
   modposWindow,
+  MODPOS_UC_SIRASI,
   type KasaImportedDay,
   type ModposDayInput,
   type ModposDaysData,
@@ -35,9 +37,10 @@ import type { EndpointResult } from "./ingest";
  */
 
 /**
- * Şubenin ModPOS dönemi, hep şubenin kendi satırlarından (seçili şube okunmaz). Günün kaynağı önce kasa raporu
- * (`kasa_raporu`); raporsuz günde kapanmış föy (`foy`); ikisi de yoksa ModPOS Patron'dan içe aktarılan gün
- * (`ice_aktarim`, Ayarlar › ModPOS geçmişi; src/server/asilpos/modpos-gecmis.ts). Föy günü ay rakamına yedekten ve ay
+ * Şubenin ModPOS dönemi, hep şubenin kendi satırlarından (seçili şube okunmaz; Tuzla'nın içe aktarımı Marina'ya, Marina'nınki
+ * Tuzla'ya karışmaz). Günün kaynağı (MP5, 1 Aralık 2026; MODPOS_UC_SIRASI) önce ModPOS Patron'dan içe aktarılan gün
+ * (`ice_aktarim`, Ayarlar › ModPOS geçmişi; src/server/asilpos/modpos-gecmis.ts), bütün alanlarıyla; içe aktarılan gün
+ * yoksa kasa raporu (`kasa_raporu`), o da yoksa kapanmış föy (`foy`). Föy günü ay rakamına yedekten ve ay
  * rakamının kesintisiz kısım kuralından bağımsız gider (CONTRACT §9: Uzaktan boş gün göstermesin); panelin ay rakamı
  * (tillRows) bundan etkilenmez. Ayrıntılar (Z no, ödeme türleri, yazarkasa KDV dökümü) raporun ve föyün kendisinden.
  * Geçiş günü boşsa gün ve liste yok; geçiş günü ve sonrası hiç okunmaz (Marina ModPOS'a dönmez). Ürün listesinin son
@@ -68,7 +71,8 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
       .from(s.integrationState)
       .where(inArray(s.integrationState.key, [SALES_COVERAGE_KEY, SALES_COVERAGE_BRANCH_KEY])),
   ]);
-  const days = modposDays(inputs, window);
+  // İçe aktarılan gün esas (MP5); Kasa raporu › Günden güne aynı girdileri kendi sırasıyla okur (loadKasaImportedDays)
+  const days = modposDays(modposKaynakSirasi(inputs, MODPOS_UC_SIRASI), window);
   // Listenin son günü şubenin kendi kaydından (öteki şubenin aynı aya yüklediği liste ortak kaydı ezer); kaydı olmayan
   // ayda (şube kaydından önce yüklenen liste) ortak kayıt
   const stored = (key: string) => coverage.find((c) => c.key === key)?.value;
@@ -79,9 +83,9 @@ export async function loadModposDays(db: DB, sube: string): Promise<ModposDaysDa
 }
 
 /**
- * Şubenin [from, to] içindeki günlerinin kaynakları, öncelik sırasıyla (ucun ve Kasa raporu › Günden güne'nin tek
- * kaynağı): kasa raporu, (raporsuz günde) kapanmış föy, (ikisi de yoksa) içe aktarılan gün. modposDays aynı günün
- * ilkini alır: rapor kazanır, boş rapor da. Hep verilen şubenin satırları (seçili şube okunmaz)
+ * Şubenin [from, to] içindeki günlerinin kaynakları (ucun ve Kasa raporu › Günden güne'nin tek kaynağı), Kasa raporu'nun
+ * sırasıyla: kasa raporu, kapanmış föy, içe aktarılan gün. Uç bunları MODPOS_UC_SIRASI'na dizer (içe aktarılan esas);
+ * Kasa raporu bu sırayla okur (rapor kazanır, boş rapor da). Hep verilen şubenin satırları (seçili şube okunmaz)
  */
 async function loadModposDayInputs(db: DB, sube: string, window: { from: string; to: string }): Promise<ModposDayInput[]> {
   const [reports, sheets, imported] = await Promise.all([
@@ -105,7 +109,7 @@ async function loadModposDayInputs(db: DB, sube: string, window: { from: string;
     loadModposSheets(window.from, window.to, db, { branchId: sube }),
     loadImportedDays(db, sube, window.from, window.to),
   ]);
-  // Rapor föyden, föy içe aktarılandan önce: modposDays aynı günün ilkini alır (rapor kazanır, boş rapor da)
+  // Kasa raporu'nun sırası: rapor föyden, föy içe aktarılandan önce (uç modposKaynakSirasi ile yeniden dizer)
   return [
     ...reports.map((r): ModposDayInput => ({ kaynak: "kasa_raporu", ...r })),
     ...sheets.flatMap((sh) => (sh.branchId === sube ? (modposFoyInput(sh) ?? []) : [])),
@@ -116,7 +120,8 @@ async function loadModposDayInputs(db: DB, sube: string, window: { from: string;
 /**
  * Kasa raporu › Günden güne'nin içe aktarılan ModPOS günleri (docs/KASA-RAPORU.md › Yönetici; docs/ASILPOS.md › ModPOS
  * geçmişini içe aktarma): şubenin [from, to] içinde kasa raporu ve kapanmış föyü OLMAYAN, ModPOS Patron'dan içe
- * aktarılan günleri, ucun gün biçimi ve önceliğiyle (loadModposDayInputs, modposDays; aynı gün iki kez gelmez). Yalnız
+ * aktarılan günleri, ucun gün biçimiyle ve Kasa raporu'nun sırasıyla (loadModposDayInputs, kasaImportedDays: rapor > föy
+ * > içe aktarılan; ucun MP5 sırası burada uygulanmaz, Kasa raporu değişmez; aynı gün iki kez gelmez). Yalnız
  * ModPOS günleri: şubenin geçiş günü varsa ondan önceki günler (ucun penceresi gibi; geçiş günü ve sonrası AsilPOS'un).
  * Salt okunur bilgidir: ayın Z toplamına, kasa farkına, rapor girilen güne ve ay rakamına (tillRows) girmez. Her gün
  * ucun günü aynen, artı `kdvVarsayim` (saklanan KDV dökümü yok ya da ciroyu tutmuyorsa satır %10 varsayımını söyler)
