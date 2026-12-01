@@ -616,14 +616,17 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
     const cat = await category();
     // Kasanın günü (05:00'te döner), takvim günü değil: gece yarısından sonra da geçer
     const today = businessDate();
+    // Geçmiş ay onayı (K18) takvim ayıyla sorar; ayın ilk gecesi 00:00–05:00 arası kasanın günü geçen aydadır ve o ay
+    // onay ister: test o gece de belirlenimli kalsın diye onay o zaman verilir (TA1)
+    const past = today.slice(0, 7) < todayTR().slice(0, 7) ? [today.slice(0, 7)] : [];
     const line = await cashOut({ amount: 300, kind: "harcama", store: "sütaş · şoföre", date: today });
     await db.insert(s.expenseEntries).values({ date: today, categoryId: cat.id, description: "şoföre", amount: 300, cashOutId: line.id, createdBy: "Ayşe" });
-    const r = await cari.convertCashOutToPayment({ target: { cardId: c.id }, cashOutId: line.id, allocation: { mode: "none", lines: [] }, note: null, photoId: null, confirmPast: [] });
+    const r = await cari.convertCashOutToPayment({ target: { cardId: c.id }, cashOutId: line.id, allocation: { mode: "none", lines: [] }, note: null, photoId: null, confirmPast: past });
     assert.ok(r.ok && r.data.needs === null);
     const paymentId = (r.data as { id: number }).id;
     assert.equal((await db.select().from(s.expenseEntries)).length, 0);
     const reminders = await import("../src/server/actions/reminders");
-    ok(await reminders.undoRecentPaid("cari", paymentId));
+    ok(await reminders.undoRecentPaid("cari", paymentId, past));
     const [l] = await db.select().from(s.cashOuts).where(eq(s.cashOuts.id, line.id));
     assert.equal(l.kind, "harcama");
     const exps = await db.select().from(s.expenseEntries);
