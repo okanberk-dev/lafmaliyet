@@ -63,6 +63,22 @@ export const POS_PRICE_REMINDER = "Kasadaki (ModPOS) fiyatı da değiştir; Fiya
 export const POS_PRICE_REMINDER_ASILPOS =
   "Ürün siteye bağlı değil: AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Fiyatlar › Kasaya işle listesine eklendi.";
 
+/**
+ * AsilPOS gününde, sitesiz şube seçiliyken (Ş-E9, DS-1): site sözü geçmeden kasa cümlesi. Menüsü Asil yönetim panelinden
+ * gelen kasa yeni fiyatı kendisi alır; kasada yerel ürünse fiyat orada elle değişir
+ */
+export const POS_PRICE_REMINDER_SITESIZ =
+  "Kasanın menüsü Asil yönetim panelinden geliyorsa yeni fiyatı kasa kendisi alır; AsilPOS'ta yerel ürünse orada elle değiştirin. Fiyatlar › Kasaya işle listesine eklendi.";
+
+/**
+ * Sitesiz şube seçiliyken (Ş-E9, DS-1) ortak ürün: siteye bağlı ürünün yazımı (fiyat, Satışta / Tükendi) bağlı kalemi
+ * izleyen öbür şubelere de gider (saveRecipe, updateProductPrice → pushSaleChange kapsama bakmaz). Site sözü geçmeden yan
+ * etki söylenir; ürün listesinde "Ortak" işareti, ürün kartında onay penceresi ve kayıt bildirimi aynı sözü kullanır
+ */
+export const SHARED_ITEM_LABEL = "Ortak";
+export const SHARED_ITEM_TITLE = "Bu ürün başka şubelerle ortak: fiyat ve menü durumu değişikliği onlarda da geçerli olur.";
+export const SHARED_PRICE_NOTE = "Bu ürün başka şubelerle ortak: fiyat onlarda da değişti.";
+
 /** Sitede de değişen fiyat kasadakine döndüyse yalnız fiyat listesinin tarihi kalır */
 const SITE_DATE_REMINDER = "Fiyat sitede de değişti. Fiyat listesinin tarihini sitede (Ayarlar → Vergi) güncellemeyi unutma.";
 
@@ -75,8 +91,15 @@ const SITE_DATE_REMINDER_ASILPOS = "Fiyat sitede de değişti; AsilPOS yeni fiya
  * döndü ya da hiç değişmedi) kasa yazılmaz. `kasa` bugünün kasası (eylemin yanıtında; verilmezse ModPOS): AsilPOS
  * gününde siteye bağlı ürün kasa listesine girmez, AsilPOS yeni fiyatı siteden alır.
  */
-export function priceReminder(r: { site: boolean; posPending: boolean; kasa?: KasaName }): string | null {
+export function priceReminder(r: { site: boolean; posPending: boolean; kasa?: KasaName }, opts: { siteVisible?: boolean } = {}): string | null {
   const asilpos = r.kasa === "AsilPOS";
+  // Sitesiz şube seçiliyken (Ş-E9, DS-1) bildirimde site sözü geçmez: ortak (siteye bağlı) üründe yan etki site sözü
+  // olmadan söylenir (fiyat öbür şubelerde de değişti), ardından kasa cümlesi
+  if (opts.siteVisible === false) {
+    const kasaNote = r.posPending ? (asilpos ? POS_PRICE_REMINDER_SITESIZ : POS_PRICE_REMINDER) : null;
+    if (!r.site) return kasaNote;
+    return kasaNote ? `${SHARED_PRICE_NOTE} ${kasaNote}` : SHARED_PRICE_NOTE;
+  }
   if (r.site) return r.posPending ? PRICE_PUSH_REMINDER : asilpos ? SITE_DATE_REMINDER_ASILPOS : SITE_DATE_REMINDER;
   return r.posPending ? (asilpos ? POS_PRICE_REMINDER_ASILPOS : POS_PRICE_REMINDER) : null;
 }

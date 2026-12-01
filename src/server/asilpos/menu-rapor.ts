@@ -15,10 +15,11 @@ import {
   type MenuGecisView,
   type SaklananGecisRaporu,
 } from "@/lib/menu/gecis-raporu";
-import { menuIsaret, menuKaynagiOku, posMenuKasaKey } from "@/lib/menu/pos-menu";
+import { menuIsaret, menuKaynagiOku, panelRaporsuz, posMenuKasaKey } from "@/lib/menu/pos-menu";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s, type DB } from "@/server/db";
 
+import { loadKasaDurumu } from "./kasa-durumu";
 import { readMenuDurumu } from "./menu";
 
 /**
@@ -83,15 +84,21 @@ export async function readGecisRaporu(db: Exec, branchId: string): Promise<Sakla
   return readSaklananRapor(rows[0]?.value, branchId);
 }
 
-/** Şube ayarları › AsilPOS › "Menünün kaynağı" kartının verisi (src/lib/menu/gecis-raporu.ts › MenuGecisView) */
-export async function menuGecisGorunumu(branchId: string, db: DB = getDb(), now: Date = new Date()): Promise<MenuGecisView> {
-  const [durum, rows] = await Promise.all([
+/**
+ * Şube ayarları › AsilPOS › "Menünün kaynağı" kartının verisi (src/lib/menu/gecis-raporu.ts › MenuGecisView). `site`:
+ * şube siteye bağlı mı (siteBagli). Sitesiz şubede kasanın kurulu olup olmadığı da okunur: kurulu değilse `panel` raporsuz
+ * (DS-1). Siteli şubede kasa durumu okunmaz, kart bugünkü gibi
+ */
+export async function menuGecisGorunumu(branchId: string, opts: { site: boolean }, db: DB = getDb(), now: Date = new Date()): Promise<MenuGecisView> {
+  const [durum, rows, kasa] = await Promise.all([
     readMenuDurumu(db, branchId, now),
     db
       .select({ key: s.integrationState.key, value: s.integrationState.value })
       .from(s.integrationState)
       .where(inArray(s.integrationState.key, [posMenuKasaKey(branchId), posMenuRaporKey(branchId)])),
+    opts.site ? Promise.resolve(null) : loadKasaDurumu(branchId, db, now),
   ]);
+  const raporsuz = kasa !== null && panelRaporsuz(opts.site, kasa.durum === "kurulu");
   const value = (key: string) => rows.find((r) => r.key === key)?.value;
   const kaynak = menuKaynagiOku(durum.kaynak);
   const rapor = readSaklananRapor(value(posMenuRaporKey(branchId)), branchId);
@@ -101,7 +108,8 @@ export async function menuGecisGorunumu(branchId: string, db: DB = getDb(), now:
     isaret: menuIsaret(durum.mark.n, durum.p),
     kasa: readKasaBildirimi(value(posMenuKasaKey(branchId))),
     rapor,
-    panelEngeli: panelKipiEngeli({ mevcut: kaynak, rapor, now }),
+    panelEngeli: raporsuz ? null : panelKipiEngeli({ mevcut: kaynak, rapor, now }),
+    raporsuz,
     now: now.toISOString(),
   };
 }

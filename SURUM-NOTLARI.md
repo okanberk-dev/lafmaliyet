@@ -4,6 +4,20 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.4.0 (1 Aralık 2026)
+
+**Sitesi olmayan şube**
+- Sitesi (laffogato.net, uygulama) olmayan bir şube seçiliyken Ürünler'de Site menüsü düğmesi ve ürünlerin site işareti,
+  ürün kartında site kartı ve "Müşteri menüsünde" satırları, Yeni ürün'de "Müşteri menüsünde de göster", Siparişler'de
+  siparişler ve Tükenenler görünmez; bildirimlerde site sözü geçmez. Tuzla ve Marina seçiliyken her şey eskisi gibi.
+- Böyle bir şubede başka şubelerle ortak olan ürünler "Ortak" işaretiyle görünür; fiyatını ya da menü durumunu
+  değiştirince bildirim ve onay penceresi değişikliğin öbür şubelerde de geçerli olduğunu söyler.
+- Yönetim konsolundan yeni açılan sitesiz şubenin menüsü baştan Asil yönetim panelinde tutulur (Menünün kaynağı: Asil
+  yönetim paneli). Kasası henüz kurulmamış sitesiz şube de Şube ayarları › Menünün kaynağı'ndan kasa raporu beklemeden
+  panele alınabilir; kasası kurulu şube eskisi gibi.
+- Kasa kurulurken panel kasaya şubenin siteli olup olmadığını ve menünün kaynağını da söyler (bugünkü kasalar bu bilgiyi
+  dikkate almaz; kasanın yeni sürümü kullanacak).
+
 ## 0.2.1 (1 Aralık 2026)
 
 **Muhasebe**

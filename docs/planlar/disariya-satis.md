@@ -24,7 +24,7 @@ süreler aksi yazmadıkça **tahmindir, ölçülmedi**.
   o ürünler "siteden gelen ürün" sayıldığı için sitesiz kasada **adı ve fiyatı değiştirilemiyor**; masa QR'ı
   `laffogato.net/masa/...` basıyor; fiş başlığı "L'Affogato · Since 1897, Bologna". Tasarımın "kasa doğuştan `panel`
   kipinde" cümlesi de koda geçmedi: panel sitesiz şubeye `karma` ve `panel`'i kapatıyor ("ayrı adımda gelecek").
-  İlk iş bu açığı kapatmak (§5, DS-1 ve DS-2).
+  İlk iş bu açığı kapatmak (§5, DS-1 ve DS-2). **DS-1 (panel payı) yazıldı:** aşağıda §5 › Durum.
 - **Franchise (model B)** var olan panelde şubedir: kurulum, kasa, Uzaktan, gün sonu bugünkü yoldan. Eksik olan
   franchise sahibinin **yalnız kendi şubesini görmesi** (yeni rol ve kapsam, Ş-E8) ve Uzaktan'da şube kapsamlı üyelik.
   Siteli franchise ayrıca sitede şube başına kasa anahtarı ister (bugün bütün kasalar sitede tek anahtarı paylaşıyor).
@@ -346,6 +346,32 @@ kasada ve sitede squash; panelde göçlü PR 22:00–03:00 arası birleşmez. He
 | DS-11 | kasa (Uzaktan) | **Lisans:** Merkez kiracı anahtarıyla kayıt (kiracı kendi Uzaktan'ında lisans değiştiremez); kasada `ASILPOS_MERKEZ_URL` ayrı: `KURULUM_ANAHTARLARI`'na `ASILPOS_MERKEZ_URL` girer; panelde lisans durumu satırı. Sürüm uyumu: eski kasa bu anahtarı yok sayar (Merkez'i `CLOUD_URL`'den alır), kiracı kasası en az bu sürümle kurulur | — | M | Kurulum yanıtında `ASILPOS_MERKEZ_URL` varsa `ayarlar.env`'e yazılır, yoksa bugünkü gibi davranır (kurulum kodu testi); kiracı anahtarlı kurulum bizim Merkez'de kiracısının altında; L'Affogato kurulumları değişmez; çevrimdışı kural testleri aynı |
 | DS-12 | panel, kasa | **Sürüm halkaları:** panelde `kararli` dalı ve ileri alma betiği; Merkez'de kiracı halkası | DS-10 | S + S | L'Affogato main'i hemen alır; kiracı ancak ileri alınınca; geri alma tek komut |
 | DS-13 | panel (+ kasa) | QR menü Q0 (§4), seçenek; sahip isterse | DS-8, kasa-menu-panelden P8 | M | Alerjen ve fiyat listesi tarihi olmadan yayına alınamaz; veritabanını her açılışta uyandırmaz |
+
+**Durum (1 Aralık 2026):**
+
+- **DS-1 (panel, dal `ds1-sitesiz-panel`, panel 0.4.0):** tasarımla kod çelişiyordu (panel sitesiz şubede `karma` ve
+  `panel`'i kapatıyordu, `MENU_KAYNAGI_PANEL_SITESIZ`); karar: tasarım geçerli, DS-1 açtı. Yeni sitesiz şube (Yönetim
+  konsolu › Şube ekle) menünün kaynağı `panel` ile doğar (şube satırıyla aynı işlemde, `yeniSubeKipiniYaz`). Var olan
+  sitesiz şube **kasası kurulu değilse** ("kasada ürün yok"un panelde bilinen karşılığı: `kasaDurumu` `kurulu` değil;
+  bugünkü kasa L'Affogato tohumuyla doğduğu için kurulu kasada ürün vardır) Şube ayarları'ndan raporsuz `panel`'e alınır;
+  kasası kurulu sitesiz şube bugünkü gibi reddedilir (onun yolu DS-2/DS-3; `karma` sitesiz şubede açılmadı). Sitesiz şube
+  seçiliyken (`siteScopeVisible`) Ürünler'in Site menüsü düğmesi ve site işaretleri, Site menüsü ekranı (Ürünler'e döner),
+  ürün kartının site kartı ve "Müşteri menüsünde" satırları, Yeni ürün'ün müşteri menüsü seçeneği, Siparişler ve
+  Tükenenler, satış adedinin kaynağındaki ve fiyat bildirimlerindeki site cümleleri yok. Kurulum kodu ve kasa açılışı
+  yanıtına üst düzeyde `site` ve `kip` (yalnız ekleme; bugünkü kasa yok sayar). Tarama testi `tests/sitesiz-sube.test.ts`
+  (istemci bileşenleri çizilir, sunucu sayfalarının kapısı kaynaktan); eylem, kart ve kurulum yanıtı veritabanında.
+  **İnceleme düzeltmeleri:** sitesiz şubenin listesinde görünen siteye bağlı ürün (`inBranchList`) yazımı bağlı kalemi
+  izleyen öbür şubelere de götürür (fiyat, Satışta / Tükendi); yan etki gizlenmez, site sözü geçmeden söylenir: listede
+  "Ortak" işareti, fiyat bildiriminde "Bu ürün başka şubelerle ortak: fiyat onlarda da değişti.", ürün kartının
+  "Menüde pasif yap" ve silme onayında ve kayıt bildiriminde aynı söz (`src/lib/prices/pos.ts` › `SHARED_*`). Bu ürünü
+  sitesiz şubede salt okunur yapmak ya da listeden çıkarmak ayrı karar (bugün geçişte hiçbir ürün kaybolmasın kuralı,
+  `inBranchList`). Siparişler'in "bu şubede kullanılmıyor" ekranı sitesiz şubeyi "açık olduğu şubeler" arasında saymaz
+  (`siparisSubeleri`). Kasası kurulu sitesiz şubede `karma`'nın nedeni kısa ("Bu şubede geçiş dönemi yok."), kapalı
+  `panel` yolunu göstermez. Kipi yalnız kip eylemi ve şube ekleme yazar; bekçi test (`tests/kasa-menu-ucu.test.ts`)
+  sarmalayıcıyı da tarar.
+  **Kapsam dışı kalan (DS-1'in ekranları dışında):** Yardım, Ayarlar'ın laffogato.net kartı, ⌘K'daki "Site menüsü"
+  öğesi, Fiyatlar ve Satışlar ekranları, ürün kartının fiyat geçmişindeki "sitede de" (geçmiş kaydı); sitesiz şubenin
+  kendi ürünlerinde bunlar boş kalır.
 
 **Sıra:** DS-1 → DS-2 (Ş-E9, ilk; yeni sitesiz şube bunlarsız kurulmaz) → DS-4 → DS-5 ve DS-6 (franchise) → DS-8 →
 DS-9 → DS-11 → DS-10 → DS-12 (ilk kiracı) → DS-7 yalnız siteli franchise gelirse → DS-13 isteğe bağlı. DS-6 ve DS-11

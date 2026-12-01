@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { hasFeature } from "@/lib/branch-features";
+import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
@@ -134,10 +134,14 @@ async function RecipeContent({
   // Satıldığı şubeler (Ş-E4): satış kaleminin şubeleri ve şubedeki fiyat. Bağsız kalemde panelin şube satırları; bağlı
   // kalemde sitenin şube fiyatı kopyası (ana şubede taban). Okunamazsa kart görünmez
   const branchList = await listBranches();
+  // Ş-E9 (DS-1): sitesiz şube seçiliyken site kartı, "Sitede aç ve bağla", "Müşteri menüsünde de göster" ve site sözü
+  // geçen bildirim cümleleri yok. Tuzla, Marina, "Tümü" ve online kanalda bugünkü gibi
+  const siteVisible = siteScopeVisible(scope, branchList);
   const branchesInfo = await productBranchesInfo(product.id, link?.siteMenuId ?? null, {
     branchList,
+    siteVisible,
     // P5: "Müşteri menüsünde de göster" (ana şube dışındaki site şubesi) yalnız site şube şube yazımı duyurduysa
-    listed: siteLinks.configured && siteLinks.state.writesListed,
+    listed: siteVisible && siteLinks.configured && siteLinks.state.writesListed,
     homeBranch: siteLinks.state.homeBranch,
     siteItem: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
   }).catch(() => null);
@@ -227,21 +231,27 @@ async function RecipeContent({
       history={history}
       deleteBlocker={deleteBlocker}
       siblings={siblings}
-      site={{
-        configured: siteLinks.configured,
-        link: link ? { siteMenuId: link.siteMenuId, slot: link.slot } : null,
-        item: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
-        snapshotAt: siteLinks.snapshot.at,
-        lastError: siteLinks.state.lastError,
-        // "Sitedeki adı" (docs/SITE-MENU.md › Sitedeki ad): site yazma ucunda adı duyurduysa
-        renameOk: siteLinks.configured && siteLinks.state.writesName,
-        open: openOnSite,
-        // Bağlı değilse ada göre öneri (yalnız gösterilir; bağlamak yöneticinin)
-        suggestion:
-          !link && siteLinks.configured
-            ? (suggestLinks([{ id: product.id, name: product.name, size: product.size, price: product.price }], siteItems, siteLinks.links)[0] ?? null)
-            : null,
-      }}
+      site={
+        siteVisible
+          ? {
+              configured: siteLinks.configured,
+              link: link ? { siteMenuId: link.siteMenuId, slot: link.slot } : null,
+              item: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
+              snapshotAt: siteLinks.snapshot.at,
+              lastError: siteLinks.state.lastError,
+              // "Sitedeki adı" (docs/SITE-MENU.md › Sitedeki ad): site yazma ucunda adı duyurduysa
+              renameOk: siteLinks.configured && siteLinks.state.writesName,
+              open: openOnSite,
+              // Bağlı değilse ada göre öneri (yalnız gösterilir; bağlamak yöneticinin)
+              suggestion:
+                !link && siteLinks.configured
+                  ? (suggestLinks([{ id: product.id, name: product.name, size: product.size, price: product.price }], siteItems, siteLinks.links)[0] ?? null)
+                  : null,
+            }
+          : null
+      }
+      // Sitesiz şube seçiliyken bağlı ürün: kayıt öbür şubelere de gider; kart yan etkiyi site sözü geçmeden söyler (DS-1)
+      shared={!siteVisible && !!link}
       priceHistory={priceHistory}
       branches={branchesInfo}
       branchPrice={branchPriceValue !== null && branchPrices?.branch ? { value: branchPriceValue, label: branchPrices.branch.name } : null}
@@ -274,7 +284,7 @@ async function RecipeContent({
 async function productBranchesInfo(
   productId: number,
   siteMenuId: string | null,
-  ctx: { branchList: Awaited<ReturnType<typeof listBranches>>; listed: boolean; homeBranch: string | null; siteItem: { branches?: string[] } | null },
+  ctx: { branchList: Awaited<ReturnType<typeof listBranches>>; siteVisible: boolean; listed: boolean; homeBranch: string | null; siteItem: { branches?: string[] } | null },
 ): Promise<ProductBranchesInfo | null> {
   const { branchList } = ctx;
   const item = await loadItemBranchesForProduct(productId);
@@ -294,6 +304,7 @@ async function productBranchesInfo(
     saleItemId: item.id,
     name: item.name,
     bound: item.bound,
+    siteVisible: ctx.siteVisible,
     customerSwitch: customer !== null,
     homeName,
     base,

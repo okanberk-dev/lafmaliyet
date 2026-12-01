@@ -34,6 +34,16 @@ köşk planını ve karaokeyi yüklüyor, o ürünler sitesiz kasada düzenlenem
 şubeye `panel` kipini kapatıyor (tasarımdaki "doğuştan panel" koda geçmemiş). Sıradaki: DS-1 (panel, Ş-E9) ve DS-2 (kasa,
 Ş-E9); sonra DS-4/5/6 (franchise), model A işleri ilk kiracı belli olunca (DS-8 → DS-12). Sahibe 6 soru §7'de.
 
+## DS-1 (1 Aralık 2026): sitesiz şube, panel payı (dal ds1-sitesiz-panel)
+
+Ş-E9'un panel payı ([disariya-satis.md](disariya-satis.md) §5 › Durum; panel 0.4.0). `siteScopeVisible(kapsam, şubeler)`
+(`src/lib/branch-features.ts`) tek soru: sitesiz şube seçiliyken site öğeleri ve site sözü yok (Ürünler, ürün kartı, Yeni ürün,
+Site menüsü, Siparişler; fiyat bildirimi `priceReminder(…, { siteVisible })`). Kip: yeni sitesiz şube `panel` ile doğar
+(`yeniSubeKipiniYaz`, şube ekleme işleminin içinde); kasası kurulu olmayan sitesiz şube raporsuz `panel` (`panelRaporsuz`,
+eylem ve kart); kurulu kasalı sitesiz şube bugünkü gibi reddedilir. Kurulum kodu ve kasa açılışı yanıtına üst düzeyde `site`
+ve `kip` (`kurulumKipi`; yalnız ekleme). Göç yok. Testler: `tests/sitesiz-sube.test.ts` (tarama), `tests/kasa-menu-ucu.test.ts`,
+`tests/menu-gecis-raporu-db.test.ts`, `tests/kasa-acilis-db.test.ts`. Sıradaki: DS-2 (kasa payı: menüsüz tohum, kurulumda `panel`).
+
 ## SÜR1 panel (1 Aralık 2026): sürüm 0.2.0 ve sürüm notları (dal surum-0-2-0)
 
 Sahibin 1 Aralık 10:05 isteği ("sürüm numaraları güncellensin"); kasa (0.4.0) ve site (0.2.0) aynı

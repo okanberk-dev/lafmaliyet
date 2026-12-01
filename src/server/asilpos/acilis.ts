@@ -39,7 +39,7 @@ import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resen
 import { loadNotifySettings } from "@/server/notify/settings";
 import { ensurePosKey, forgetPosKeys } from "@/server/asilpos/branch";
 import { loadKasaDurumlari, loadKasaDurumu, readHazirlik, readKasaKayitlari, readKasaKaydi, writeKasaKaydi } from "@/server/asilpos/kasa-durumu";
-import { revokePendingInstalls } from "@/server/asilpos/kurulum";
+import { kurulumKipi, revokePendingInstalls } from "@/server/asilpos/kurulum";
 import { ilkPersonelTeslim, personelForKasa, type KasaPersoneli } from "@/server/asilpos/ilk-personel";
 
 /*
@@ -183,8 +183,8 @@ async function mailAsil(to: string, m: { subject: string; html: string; text: st
 
 /**
  * POST /api/asilpos/acilis/bagla. Gövde `{belirtec, sube, kasa:{kimlik, surum?, acikAnahtar?}}` (`devral` gelse de yok
- * sayılır). 200 yanıtı kurulum kodunun yanıtıyla aynı biçimde: `{ok:true, sube:{id,ad}, baglanti:{…}}`, kasa açık
- * anahtar gönderdiyse ve ilk personel ayarlıysa ek alan `personel`
+ * sayılır). 200 yanıtı kurulum kodunun yanıtıyla aynı biçimde: `{ok:true, sube:{id,ad}, baglanti:{…}, site, kip}` (`site` ve
+ * `kip` DS-1'de eklendi, bugünkü kasa yok sayar), kasa açık anahtar gönderdiyse ve ilk personel ayarlıysa ek alan `personel`
  */
 export async function acilisBagla(input: { body: unknown; imzaSubesi: string | null; now?: Date }, db: DB = getDb()): Promise<Yanit> {
   const now = input.now ?? new Date();
@@ -233,7 +233,9 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   }
   // Site adresi ve anahtarı yalnız site bağı olan şubenin kasasına (Tuzla, Marina; src/lib/branch-features.ts siteBagli)
   const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) });
-  return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}) } };
+  // DS-1 (yalnız ekleme): kurulum kodunun yanıtıyla aynı `site` ve `kip` alanları; bugünkü kasa yok sayar
+  const kipi = await kurulumKipi(db, branch);
+  return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi } };
 }
 
 /**

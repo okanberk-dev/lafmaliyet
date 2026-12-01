@@ -301,3 +301,20 @@ export function copiedSummary(r: { lines: number; fireOverride: number | null; n
   );
   return `${capitalize(joinTR(parts))} kopyalandı.`;
 }
+
+// ---------------------------------------------------------------- Satış adedinin kaynağı (Ş-E9)
+
+/**
+ * Ürünler'in satış adedi ve brüt kâr metinlerindeki kaynak: satış raporu ve (yalnız site görünürken) laffogato.net online
+ * siparişleri. Fiziksel şube seçiliyken online satış okunmaz (src/server/data/dataset.ts); sitesiz şube seçiliyken metinde
+ * site sözü de geçmez (DS-1, src/lib/branch-features.ts › siteScopeVisible). `site` doğruyken metinler bugünküyle aynı
+ */
+export function soldSourceTexts(site: boolean, kasa: string): { inReport: string; kasaPlus: string; fromReport: string } {
+  return site
+    ? {
+        inReport: "satış raporunda ve laffogato.net online siparişlerinde",
+        kasaPlus: `${kasa} ve laffogato.net online`,
+        fromReport: `Satış raporundan (${kasa}) ve laffogato.net online siparişlerinden`,
+      }
+    : { inReport: "satış raporunda", kasaPlus: kasa, fromReport: `Satış raporundan (${kasa})` };
+}

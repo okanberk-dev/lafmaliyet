@@ -208,6 +208,7 @@ export function RecipeEditor({
   siblings,
   priceImpact = null,
   site = null,
+  shared = false,
   priceHistory = null,
   recipeHistory = null,
   soldOutNote = null,
@@ -255,8 +256,16 @@ export function RecipeEditor({
     /** Aylık tutarın satış ayı ve standart aya ölçeği (1: ay olduğu gibi) */
     lossBasis?: { month: string; scale: number } | null;
   } | null;
-  /** laffogato.net menü bağlantısı (docs/SITE-MENU.md); yoksa kart gösterilmez */
+  /**
+   * laffogato.net menü bağlantısı (docs/SITE-MENU.md); yoksa kart gösterilmez. Sitesiz şube seçiliyken sayfa vermez
+   * (Ş-E9, DS-1): kart, site notları ve bildirimdeki site cümleleri yok
+   */
   site?: ProductSiteInfo | null;
+  /**
+   * Sitesiz şube seçiliyken siteye bağlı ürün (Ş-E9, DS-1; `site` null): kayıt bağlı kalemi izleyen öbür şubelere de gider
+   * (saveRecipe → pushSaleChange kapsama bakmaz). Onay penceresi ve kayıt bildirimi yan etkiyi site sözü geçmeden söyler
+   */
+  shared?: boolean;
   /** Satış fiyatı geçmişi ve kasanın (ModPOS) durumu (docs/FIYATLAR.md); okunamadıysa kart gösterilmez */
   priceHistory?: ProductPriceHistoryInfo | null;
   /** Reçete geçmişi (docs/DONEM-KAPANISI.md › Reçete geçmişi); okunamadıysa kart gösterilmez */
@@ -538,14 +547,19 @@ export function RecipeEditor({
       saved.active !== sent.active ? `Menüde aktif de ${saved.active ? "açıldı" : "kapandı"}` : null,
     ].filter(Boolean);
     // Fiyat değiştiyse elle yapılacaklar: sitede fiyat listesinin tarihi, kasada (ModPOS) fiyat (Fiyatlar › Kasaya işle)
-    const reminder = priceReminder({ site: !!saved.site?.price, posPending: saved.posPending, kasa: saved.kasa });
+    // Sitesiz şube seçiliyken (`site` verilmedi; Ş-E9, DS-1) bildirimde site sözü geçmez
+    const siteVisible = site !== null;
+    const reminder = priceReminder({ site: !!saved.site?.price, posPending: saved.posPending, kasa: saved.kasa }, { siteVisible });
     const siteNote =
       [
         // Dokunulmayan fiyat kart açıldıktan sonra başka yerde (sitede, toplu Fiyatlar'da) değişmişti: o korundu
         saved.priceKept ? `Fiyat bu arada ${money(saved.priceKept.now)} olmuştu (kart açıldığında ${money(saved.priceKept.seen)}); o korundu.` : null,
         reminder,
-        saved.site?.visibility ? `Sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"} oldu.` : null,
-        saved.site && forced.length ? `${forced.join(", ")} (sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"}; iki yer aynı kalsın diye).` : null,
+        siteVisible && saved.site?.visibility ? `Sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"} oldu.` : null,
+        siteVisible && saved.site && forced.length ? `${forced.join(", ")} (sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"}; iki yer aynı kalsın diye).` : null,
+        // Sitesiz kapsamda ortak ürün: yazım yine öbür şubelere gitti, yan etki site sözü geçmeden söylenir (DS-1)
+        !siteVisible && saved.site?.visibility ? `Ortak ürün: başka şubelerde de ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"} oldu.` : null,
+        !siteVisible && saved.site && forced.length ? `${forced.join(", ")} (ortak ürün; başka şubelerle aynı kalsın diye).` : null,
       ]
         .filter(Boolean)
         .join(" ") || null;
@@ -1569,6 +1583,8 @@ export function RecipeEditor({
                 : "Ürün zaten menüde pasif; geçmiş ayların hesabı olduğu gibi kalır."}
               {/* Siteye bağlı, sitede "Satışta" ürün: kaydedince sitedeki kalem de "Tükendi" olur (saveRecipe → pushSaleChange) */}
               {active && showOnMenu && site?.link ? ` laffogato.net'te de ${site.item?.name ?? "bağlı kalem"} “Tükendi” görünür.` : null}
+              {/* Sitesiz kapsamda ortak ürün (DS-1): aynı yan etki, site sözü geçmeden */}
+              {active && showOnMenu && !site && shared ? " Bu ürün başka şubelerle ortak: onlarda da “Tükendi” görünür." : null}
             </>
           }
         />
@@ -1588,6 +1604,7 @@ export function RecipeEditor({
               Reçetesiyle birlikte kalıcı olarak silinir; geri alınamaz. Bu ürünün satış kaydı yok.{" "}
               Yalnızca menüden kaldırmak için silmek yerine &apos;Menüde aktif&apos; anahtarını kapatıp kaydedin.
               {site?.link ? ` Site bağlantısı da kalkar; laffogato.net'teki ${site.item?.name ?? "kalem"} silinmez.` : null}
+              {!site && shared ? " Bu ürün başka şubelerle ortak: onların menüsündeki kalem silinmez." : null}
             </>
           }
         />

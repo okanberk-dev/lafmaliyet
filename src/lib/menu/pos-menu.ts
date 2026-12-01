@@ -37,20 +37,38 @@ export interface MenuKaynagiSecenegi {
 }
 
 /**
- * Sitesi olmayan şubenin `panel` geçişi ayrı adımdır (tasarım §10): kasa karşılaştırma raporunu yalnız geçiş döneminde
- * (`karma`) çıkarır, sitesiz şube `karma` alamaz
+ * Sitesiz şubenin `panel` kipi (DS-1; docs/planlar/disariya-satis.md §2, kasa-menu-panelden.md §10): yeni sitesiz şube
+ * `panel` ile doğar (Yönetim konsolu › Şube ekle); var olan sitesiz şube **kasası kurulu değilse** (kasada ürün yok)
+ * kasanın raporu olmadan `panel`'e alınır. Kasası kurulu sitesiz şubenin ürünleri kasadadır (bugünkü kasa tohumu): onun
+ * geçişi ayrı adımdır (kasa payı DS-2, kalan ürünler DS-3). Metinlerde site sözü geçmez (Ş-E9)
  */
-export const MENU_KAYNAGI_PANEL_SITESIZ = "Sitesi olmayan şubenin Asil yönetim paneline geçişi ayrı adımda gelecek.";
-/** Sitesi olmayan şube `karma` alamaz: yalnız `panel` (tasarım §5.1) */
-export const MENU_KAYNAGI_SITESIZ = "Sitesi olmayan şube yalnız Asil yönetim paneli kipine geçer; o geçiş ayrı adımda gelecek.";
+export const MENU_KAYNAGI_PANEL_SITESIZ = "Bu şubenin kasası kurulu ve ürünleri kasada; kurulu kasanın Asil yönetim paneline geçişi ayrı adımda gelecek.";
+/**
+ * Sitesi olmayan şube `karma` alamaz: geçiş dönemi yok, yalnız `panel` (tasarım §5.1). Metinde site sözü yok (Ş-E9). Bu
+ * metin `panel` açıkken (kasası kurulu değil, `raporsuz`); kasası kuruluyken `panel` de kapalı, o zaman kısa metin
+ * (MENU_KAYNAGI_SITESIZ_KURULU): kullanıcıya yapamayacağı yol gösterilmez
+ */
+export const MENU_KAYNAGI_SITESIZ = "Bu şubede geçiş dönemi yok: menü doğrudan Asil yönetim paneline alınır.";
+/** Kasası kurulu sitesiz şubede `karma`nın kapalılık nedeni (`panel` de kapalı: MENU_KAYNAGI_PANEL_SITESIZ) */
+export const MENU_KAYNAGI_SITESIZ_KURULU = "Bu şubede geçiş dönemi yok.";
+
+/**
+ * Sitesiz şubede `panel` kasanın raporu olmadan alınabilir mi: şube siteye bağlı değil ve kasası kurulu değil (kasada
+ * ürün yok; src/lib/asilpos/kasa-durumu.ts › kasaDurumu `kurulu` değil). Siteli şubede her zaman hayır: rapor şartı
+ * (src/lib/menu/gecis-raporu.ts › panelKipiEngeli) bugünkü gibi
+ */
+export function panelRaporsuz(site: boolean, kasaKurulu: boolean): boolean {
+  return !site && !kasaKurulu;
+}
 
 /**
  * Kip seçenekleri (tasarım §5.1; P3, P6): yalnız yöneticiye. `site` ↔ `karma` serbest; `panel` sitesi olan şubede
  * seçilebilir ama **kasanın raporu şartıyla** (src/lib/menu/gecis-raporu.ts › panelKipiEngeli: kip `karma`, rapor var,
- * taze ve engelsiz; eylem de aynı işlevle reddeder). Sitesi olmayan şubede `karma` ve `panel` kapalı. Metinler sade
- * Türkçe: kasanın ne yapacağını söyler
+ * taze ve engelsiz; eylem de aynı işlevle reddeder). Sitesi olmayan şubede `karma` kapalı; `panel` yalnız kasası kurulu
+ * değilken (`raporsuz`, panelRaporsuz) ve raporsuz açık (DS-1). Metinler sade Türkçe: kasanın ne yapacağını söyler;
+ * sitesiz şubenin metinlerinde site sözü geçmez
  */
-export function menuKaynagiSecenekleri(site: boolean): MenuKaynagiSecenegi[] {
+export function menuKaynagiSecenekleri(site: boolean, raporsuz = false): MenuKaynagiSecenegi[] {
   return [
     {
       kaynak: "site",
@@ -62,20 +80,30 @@ export function menuKaynagiSecenekleri(site: boolean): MenuKaynagiSecenegi[] {
       kaynak: "karma",
       label: menuKaynagiMetni("karma", site),
       text: "Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular.",
-      disabled: site ? null : MENU_KAYNAGI_SITESIZ,
+      disabled: site ? null : raporsuz ? MENU_KAYNAGI_SITESIZ : MENU_KAYNAGI_SITESIZ_KURULU,
     },
     {
       kaynak: "panel",
       label: menuKaynagiMetni("panel", site),
-      text: "Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu kendiliğinden uygulamaz: gün kapalıyken kasada yetkili kullanıcı \"Panele geç\"e basar.",
-      disabled: site ? null : MENU_KAYNAGI_PANEL_SITESIZ,
+      text: site
+        ? "Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu kendiliğinden uygulamaz: gün kapalıyken kasada yetkili kullanıcı \"Panele geç\"e basar."
+        : "Ürünler ve fiyatlar Asil yönetim panelinde tutulur; şubenin kasası güncel sürümdeyse menüyü buradan alır.",
+      disabled: site || raporsuz ? null : MENU_KAYNAGI_PANEL_SITESIZ,
     },
   ];
 }
 
 /** Kip yazımının reddi (eylem ve ekran aynı kural): seçilemeyen seçenekse nedeni, değilse null */
-export function menuKaynagiYazimHatasi(kaynak: MenuKaynagi, site: boolean): string | null {
-  return menuKaynagiSecenekleri(site).find((o) => o.kaynak === kaynak)?.disabled ?? null;
+export function menuKaynagiYazimHatasi(kaynak: MenuKaynagi, site: boolean, raporsuz = false): string | null {
+  return menuKaynagiSecenekleri(site, raporsuz).find((o) => o.kaynak === kaynak)?.disabled ?? null;
+}
+
+/**
+ * Yeni şubenin ilk kipi (DS-1): sitesiz fiziksel şube `panel` ile doğar (menü baştan panelde; kasa ürünü yok). Siteli
+ * şube (yalnız göçle açılır) ve online kanal için null: bugünkü varsayılan (`site`) kalır, hiçbir şey yazılmaz
+ */
+export function yeniSubeMenuKaynagi(b: { kind: string; site: boolean }): MenuKaynagi | null {
+  return b.kind === "fiziksel" && !b.site ? "panel" : null;
 }
 
 /** Tek yanıtta en çok bu kadar kalem (emniyet sınırı; aşan şubede `complete: false` ve `nextAfter`) */
