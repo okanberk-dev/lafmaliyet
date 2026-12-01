@@ -146,7 +146,7 @@ export function NewProductDialog({
           tone="neutral"
           size="sm"
           title="Reçetesiz açılır"
-          text="Reçeteyi Ürünler'de girene dek maliyet tahmini görünür. Ürün şubesiz açılır, kasa menüsü değişmez. Aynı adın öbür boyu bir şubenin menüsündeyse açılmaz: o zaman Ürünler'den açın."
+          text="Reçeteyi Ürünler'de girene dek maliyet tahmini görünür. Şubesiz açılır, kasa menüsü değişmez; öbür boy menüdeyse Ürünler'den açın."
         />
       </form>
     </Dialog>
