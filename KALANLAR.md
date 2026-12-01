@@ -1,7 +1,7 @@
 # Kalanlar ve devam (30 Kasım 2026, 14:05)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
-(ya da kullanım limiti %98'e varmadan) bu dosyayı güncel duruma getirir: biten iş §4'ten çıkar ve PR numarasıyla
+(ya da kullanım limiti %95'e varmadan) bu dosyayı güncel duruma getirir: biten iş §4'ten çıkar ve PR numarasıyla
 YAPILACAKLAR.md › Bitenler'e yazılır, yeni iş sıraya girer. Bu dosya main'de durur; değişikliği belge PR'ıyla gider.
 Tarihçe burada tutulmaz: YAPILACAKLAR.md › Bitenler, `docs/planlar/DEVAM.md` ve saatli günlük `DURUM.md`'de.
 
@@ -36,7 +36,7 @@ okanberk-dev/lafmaliyet (panel, "ladmin"), okanberk-dev/lafpos (kasa "AsilPOS" v
 okanberk-dev/laffogato (site ve mobil uygulamanın arka ucu) depolarında kaldığımız yerden devam et.
 
 Önce ~/Downloads altındaki lafmaliyet ve `lafpos` klasörlerinde main'e geç ve `git pull` yap; KALANLAR.md'nin
-başlığındaki tarih 30 Kasım 21:00'den eskiyse dur ve bana yaz. Sonra oku ve işe başla:
+başlangıç metnindeki tarih 30 Kasım 23:00'ten eskiyse dur ve bana yaz. Sonra oku ve işe başla:
 1. ~/Downloads/lafmaliyet/KALANLAR.md (kurallar, durum, sıralı görev listesi; baştan sona)
 2. ~/Downloads/lafmaliyet/docs/planlar/kasa-menu-panelden.md (ana işin tasarımı; §11.1 PR listesi, §11.2 birleştirme
    sırası; iş sırası için KALANLAR.md §4 geçerli)
@@ -54,7 +54,7 @@ origin/main'i al ve farkı oku, yalnız CI yeşilken birleştir, birleştirince 
 KALANLAR.md §2'de (commit kimliği RiosenBeq <okanberk16@gmail.com>; commit ve PR'da yapay zekâ izi yok, "iz denetimi"
 CI işi yakalar; sır değeri yazdırma; panelde göçlü ya da kod içeren PR 22:00-03:00 arası birleşmez, ben açıkça izin
 vermedikçe; canlı şubede plansız kesinti yok; aynı anda en çok iki ajan, yerelde tam derleme yok). Kararları önerdiğin
-gibi al ve günlüğe yaz; yalnız geri alınamayan ya da canlı şubeyi etkileyen adımda bana sor. Kullanım limiti %98'e
+gibi al ve günlüğe yaz; yalnız geri alınamayan ya da canlı şubeyi etkileyen adımda bana sor. Kullanım limiti %95'e
 gelmeden yarım işi "ARA KAYIT (yarım)" diye commit'le, push'la, günlüğü ve KALANLAR.md'yi güncelle, limit yenilenince
 devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne yapmam gerekiyor.
 ```
@@ -152,7 +152,8 @@ devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne
   `senkron.yonet`) oturumunda açıktır, kasiyer oturumunda pasif görünür (30 Kas 10:30'da sahip patron girişiyle çekti).
 
 **Limit, ajanlar, makine**
-- **Eşik %98 (sahibin 30 Kas 08:40 talimatı; önce %95):** 5 saatlik sayaç %98'e gelince durulur; yarım iş "ARA KAYIT
+- **Eşik %95 (sahibin 30 Kas 21:10 talimatı; 08:40'ta %98 demişti):** 5 saatlik ya da haftalık sayaç %95'e gelince
+  yeni iş başlatılmaz ve durulur; yenilenme saatinden birkaç dakika sonraya otomatik devam kurulur; yarım iş "ARA KAYIT
   (yarım)" diye commit'lenir ve push'lanır, günlüğe ve bu dosyaya yazılır. Haftalık sayaçlardan biri %93'te yeni iş
   başlatılmaz. İş koşarken 5 dakikada bir ölçülür; koşan iş yokken ölçüm kurulmaz (ölçümün kendisi de sayaçtan yer).
 - **Otomatik devam (nasıl kurulur):** (1) durmadan önce limitin yenilenme saatini oku; (2) o saatten birkaç dakika sonraya
@@ -335,65 +336,96 @@ işin PR'larıdır. Kurallar §2: ajan PR'ı hazırlar ve CI yeşilde durur, Bİ
 Önem ölçütü (30 Kas 12:50 önem sırası incelemesi): (a) canlıda yanlış para ya da veri, (b) sahibin bugünkü açık
 isteği, (c) ana işin kritik yolu (geçiş), (d) son tarihli iş, (e) küçük yanlışlar ve eski istekler.
 
-### GÜNCEL PLAN (30 Kas 21:00; OTURUM DEVRİ: sahip yeni oturumda devam ediyor)
+### GÜNCEL PLAN (30 Kas 23:00; aynı oturum sürüyor, limit yenilenince otomatik devam)
 
-Aynı anda en çok iki yazan görev ve depo başına tek yazan. Çaba: işler `high`; kritik işlerin incelemesi `xhigh`
-(sahibin onayı). Her iş: uygula → bağımsız inceleme → düzelt; fark okunur, CI yeşilse birleştirilir, canlı yoklanır.
-Panelde kodlu PR 22:00–03:00 arası birleşmez.
+Sahibin 30 Kas akşamı kuralları: **limit %95'te dur**, yenilenme saatinden hemen sonraya otomatik devam kur ve
+kendiliğinden sürdür; **sormadan önerilenle ilerle**; **bu dosyadaki bütün maddeleri yap**; hata bulursan **genel
+denetim** yap ve düzelterek ilerle; işleri görevlere ve gerekirse ayrı oturumlara böl; çabayı göreve göre ayarla
+(kritik iş: uygula `high`, bağımsız inceleme `xhigh`; orta iş: uygula daha ucuz model `high`, inceleme `high`; küçük
+metin ve belge işini ana oturum yazar); **`~/Downloads/asilpos-worktrees` silinmez** (koşan işlerin ağaçları orada;
+30 Kas 21:20'de yarım silindi, iş kaybı olmadı). Aynı anda depo başına tek yazan; panelde kodlu PR 22:00–03:00 arası
+birleşmez. Her iş: uygula → bağımsız inceleme → düzelt → fark okunur → CI yeşil → birleştir → canlıda yokla → günlük.
 
-**30 Kasım'da biten (öğleden sonra ve akşam):**
-- Kasa: #230 MP3-kasa, #231 F1 (fiş yazısı), #232 AY1 (Uzaktan açılışı), #233 **KT1** gün sonu üç adım.
-- Site: #312 SITE-GÖÇ1, #313 SITE-OPT1, #314 **S3b**, #315 **PT1-site** (Paraşüt anahtarı panelden; canlıda "Paraşüt
-  bağlantısını sına" yeşil), #316 SITE-HED1 (sadakat hediyesi kimlikle).
-- Panel: #241, #244 (bu dosya), #242 **PT1-panel**, #243 **P5** (Marina "Müşteri menüsünde de göster"; canlıda eşitleme
-  Bağlı), #245 **TK1** (Beko `tokenkablo` yazarkasa alanı artık düşmüyor).
-- Veri (ladmin): 24 menü adı yeniden İngilizce (15:34); Site menüsü › Öneriler'den adı birebir aynı 15 ürün bağlandı
-  (bağlı ürün 123 → 138). Basılı gün sonu rehberi `~/Downloads/Gun-Sonu-Rehberi.html`.
-- Sahibin kararları: Cookie Aşkı adı aynı kalır; "Kruvasanlı Hindi Füme Sandviç" önerisi BAĞLANMAZ; K4'te acil geri
-  dönüş için yönetici yetkisi + onay yeterli (patron PIN'i gerekmez); MP4 kapandı (Marina'nın ModPOS geçmişi yalnız
-  13–21 Kasım, ladmin'de var); KT2 kapandı (Beko'da otomatik Z yok; uyarı + fotoğraf).
+**30 Kasım gecesi biten (21:00–23:00):**
+- Panel #247 (bu dosyanın 21:00 hâli).
+- Kasa #234 **K4** (panele geçiş: kuru çalıştırma raporu, yeniden etiketleme, yedek, geri dönüş; squash 904566c);
+  kasa #237 **CI1** (CI "denetim" süre sınırı 30 → 45 dk; iş 25–29 dk sürüyor, sınırda iptal oluyordu); kasa #238
+  **YK1** (telefondan alınan yemek kartında "Ödemeyi aldığınıza emin misiniz?" onayı; Yönetim › Ödeme türleri'nde
+  "Telefondan / POS'tan"; POS'tan seçilince Pavo'da eşlenen araçla, Beko'da operatörle cihaza gider; açık hesap
+  tahsilatında da onay; squash 35c213f). Güncelleme kanalı 35c213f'yi yayımlıyor; kasalar gün kapalıyken kurar.
+- Site #317 **S4** (Menüden kaldır: `archivedAt`, okumada `archived` ve `writes.archive`, sitenin panelinde
+  Kaldırılanlar; squash 6fed46e3; canlıda 12 kategori 103 ürün, öncesiyle aynı).
+- Teşhis **UZ1 (1)**: Tuzla'nın ModPOS geçmişi Uzaktan'da doğru dükkân kaydında (Tuzla Köşk `3979b1e8…`, 145 gün
+  raporu, 9 Tem–30 Kas); ekran görüntüsündeki boşluğun nedeni dönemin "Bugün" olması. İki fark bulundu (aşağıda UZ1
+  ve veri işi).
 
 **AÇIK PR'LAR (ilk iş bunlar):**
-1. **Kasa #234 K4** (dal `k4-panel-gecisi`, baş dfbdc01f): uygulama, inceleme (1 önemli bulgu düzeltildi) ve dar doğrulama
-   TEMİZ. Kalan tek şey CI: `denetim` ilk koşuda 30 dk sınırında iptal oldu (main'deki e2e "uzaktan · koyu · akış" zaman
-   aşımı kararsızlığı), yeniden koşturuldu. Yeşilse squash `(#234)` ile birleştir. Yine iptal olursa e2e kararsızlığını
-   ayrı küçük işte çöz (zaman aşımı/bekleme), sonra birleştir. Canlıya etkisi yok (kendiliğinden geçiş yok).
-2. **Kasa #236 K8** (dal `k8-kaldirilanlar`, ağaç `kasa-k8-kaldirilanlar`, baş d6b4aa14): uygulama commit'i var, bağımsız
-   inceleme YAPILMADI. Kapsam: kaldırılan ürün kasadan kalkar, Kaldırılanlar, Menüyü yenile, Tuzla Tükendi notu, panel
-   kartına derin bağlantı, K2 notu (c), S3b notu (çevrimdışı "Satışa aç" 409 `not_listed`'de ürün yerelde kapanır), K4b
-   (K4 doğrulamasının 3 küçük bulgusu). Sürdürme: iş akışı `wf_6105595b-f7c` `resumeFromRunId` ile (asil-gorev betiği,
-   `~/Downloads/lafmaliyet-ekler/asil-gorev.js`) ya da bağımsız inceleme + düzeltme. K4 birleşince main'e göre yeniden
-   temellendir.
-3. **Panel #246 P6** (dal `p6-gecis-ekrani`, ağaç `panel-p6-gecis-ekrani`, baş 4b73965d): uygulama var, bağımsız inceleme
-   YAPILMADI. Kapsam: `POST /api/panel/pos/menu/rapor` (kasanın K4 raporu; gövde kasa docs/03-ENTEGRASYON.md §4f),
-   Şube ayarları › AsilPOS › "Menünün kaynağı" kartı, engelleyen satırda "Panel'e al" sunucuda reddedilir. Sürdürme:
-   `wf_f769bce2-32e` `resumeFromRunId` ya da bağımsız inceleme + düzeltme. Kodlu panel PR'ı: 22:00–03:00 arası birleşmez.
+1. **Kasa #236 K8** (dal `k8-kaldirilanlar`): K4'ün üstüne alındı, bağımsız inceleme 5 bulgu verdi, düzeltme sürüyor
+   (iş akışı `wf_fac3efb8-c53`; K4b'nin üç küçük bulgusu da aynı PR'da). Düzeltme bitince fark okunur, CI yeşilse
+   squash. Karma kipi açılmadan ÖNCE şart.
+2. **Panel #246 P6** (dal `p6-gecis-ekrani`, baş 67a73c3a): inceleme 1 bulgu, düzeltildi, CI yeşil. Fark okunur,
+   03:00'ten sonra merge commit.
+3. **Panel #248 L10** (dal `l10-bordro-2027`; ayrı oturum `l10-bordro-2027`): ay bazlı ayarlar (`setting_versions`,
+   göç 0108 yalnız ekleme + tohum; canlı kopyada (`lm_p1_prova_yedek`) geri alınan işlemle denendi, sorunsuz), 2027
+   bordrosunda yalnız kanundan süren oranlar; asgari ücret, gelir vergisi tarifesi, PEK sınırları ve asgari ücret
+   desteği açıklanınca `ACIKLANAN_2027`'ye yazılır (o güne dek uyarıyla 2026). **Bağımsız inceleme YAPILMADI** (para:
+   `xhigh`); sonra 03:00'ten sonra merge commit.
+4. **Panel #249** (dal `site-arsiv-409`): sitenin 409 `archived` yanıtında panel "Bağlantıyı kaldır" demez, "önce
+   sitede Menüye geri koy" der. Küçük, testli; 03:00'ten sonra merge commit.
+5. **Site #318 EF1** (dal `corporate-e-invoice`, baş a2afe25d; ayrı oturum `ef1-e-fatura`): ödemede isteğe bağlı
+   kurumsal fatura; VKN ile e-Fatura kutusu sorgusu: kayıtlıysa e-Fatura, değilse e-Arşiv. CI yeşil. **Bağımsız
+   inceleme YAPILMADI** (fatura ve mobil sözleşme: `xhigh`); temizse squash, canlıda yoklanır (deneme faturası
+   kesilmez).
 
-**SONRA (sırayla):**
-1. **UZ1** (kasa; küçük): Uzaktan › Menü kartının alt yazısı ve kasanın 409 metni ("Düzenle" bilerek yok; menü sitede ve
-   ladmin'de düzenlenir). UZ1 (a) için sahibin ekran görüntüsü bekleniyor.
-2. **K3** (kasa + `api/`; K2 notu a) → **KT1-PR2** (sayımsız günün sayımını kasiyer de girer; "Kasayı devret").
-3. **S4** (site; Kaldırılanlar) → **EF1** (site; ödemede kurumsal fatura: unvan, VKN, vergi dairesi; e-Fatura dallanması
-   zaten var) → sadakat rozetlerini kimliğe bağlama.
-4. **P4** (panel; işaret taşıyıcıları) → **ÜE1** (14 eşleşmeyen ModPOS ürünü; veri) → **L10** (2027 bordrosu; en geç
-   10 Aralık başlar).
-5. **GEÇİŞ Marina**: önkoşullar P6 + K4 + K8 + K3 Marina kasasında kurulu ve **Marina kasası güncel** (bugün panel
-   günlüğünde `psurum=-`, eski sürümde). Karma bir hafta; saat sahibe önceden. Sonra **GEÇİŞ Tuzla**.
-6. Sonra: S5/P10 kalanı; P7→K5, P8→K6 (Cloudflare için sahibe Chrome metni), P9→K7; MK3 (yedek ve onayla); S6, Ş-E7,
-   Ş-E5, S7; boş hat Y1, U2, UG1, GS1, M-A3, L3, Ş-E6.
-7. Yoklamalar: Tuzla'nın ilk yeni gün sonunda (1 Aralık) Kasa raporunda yazarkasa alanları dolu mu (TK1); gün sonu üç adım
-   kasalarda kuruldu mu (güncelleme kanalı c3a50ed3 ve sonrası); geçmiş Tuzla günlerinin yazarkasa alanı için kasadan
-   yeniden gönderim (önce tek gün, sahibe sorulur).
-8. Takvim: **10 Aralık'tan sonra** Vercel `laffogato`'dan `PARASUT_USERNAME` ve `PARASUT_PASSWORD` silinir.
+**SONRA (sırayla; hepsi yapılacak):**
+1. **SGK işveren oranı (veri; sahip 30 Kas 22:45: "teşvik yok")**: L10 birleşince ladmin › Maaşlar › SGK oranları'nda
+   işveren %15,75 → yasal **%19,75**, açık olan en eski aydan itibaren. Kapalı aylar değişmez (o ayların işveren
+   maliyeti tahmini 4 puan eksik kaldı: not).
+2. **UZ1** (kasa + Uzaktan; orta): (a) dönem "Bugün" iken ModPOS geçmişi varsa "AsilPOS öncesi günler için Tarih
+   seç" ipucu; (b) Uzaktan › Menü kartının alt yazısı ve kasanın 409 metni (`server/routes/admin.ts`): menü
+   laffogato.net'in panelinde ve Asil yönetim panelinde düzenlenir; (c) **28 Kasım**: Tuzla kasasında o gün satışsız
+   bir AsilPOS günü var (Z 1, ciro 0), `historyFor` gerçek günü olan tarihe ModPOS gününü koymadığı için Uzaktan'da
+   0 TL görünüyor (ModPOS'ta 22.740 TL): satışsız kapalı AsilPOS günü ModPOS gününü gizlemesin, çift sayım olmadan,
+   testli.
+3. **UZ2** (kasa + Uzaktan; sahip 22:50): Uzaktan yönetimde her şubenin **son gün sonunun ne zaman alındığı** (saat,
+   Z no; gün açıksa "Gün açık, şu saatten beri"); Tuzla ve Marina ayrı; kasanın zaten gönderdiği gün raporundan,
+   yeni düzenli istek yok.
+4. **GF1** (kasa + panel; sahip 23:00): gün sonu alınınca **kasa bilgisayarından yazarkasa (Pavo) fişinin fotoğrafı
+   eklenebilsin**; ipucu: "Fotoğrafı WhatsApp Web'den masaüstüne indirip buradan ekleyebilir ya da telefonunuzdan
+   Asil yönetim panelinden ekleyebilirsiniz." Önce keşif (panel Z fotoğrafını bugün nereden alıyor, kasadan panele
+   dosya yolu). Tuzla (Beko) ve Marina (Pavo) metni ayrı. KT1-PR2 ile aynı ekran: ardışık.
+5. **GENEL DENETİM** (sahip 22:45): üç depo ve canlı; hata, tutarsızlık, anlamsız metin ya da akış; bulgular
+   doğrulanır, küçükleri hemen düzeltilir, büyükleri bu listeye girer.
+6. **K3** (kasa + `api/`; K2 notu a) → **KT1-PR2** (sayımsız günün sayımını kasiyer de girer; "Kasayı devret").
+7. Site: sadakat rozetlerini kimliğe bağlama; **S5** (yazımda ad ve kategori) → **P10** (panelden menüden kaldır /
+   geri koy, ad, kategori; `writes.archive` S4 ile hazır).
+8. **P4** (panel; işaret taşıyıcıları) → **veri işleri (ladmin)**: ÜE1 (14 eşleşmeyen ModPOS ürünü) ve Sıra 1
+   (a)–(d); ayrıca **10 günde ladmin'in ModPOS günü 29 Kas Patron arşivinden farklı** (23, 24, 29 Eki; 5, 8, 11, 12,
+   18 (7.000 TL), 24, 26 Kas; arşiv `~/Downloads/lafmaliyet-ekler/modpos-tuzla/gunler.json`): hangisinin doğru olduğu
+   bulunur, ladmin düzeltilir, kasa ve Uzaktan yeniden çeker.
+9. Boş hat işleri: **Y1** (yemek kartı kalanları; YK1'den sonra kalan: "Yazarkasadan geçmeyen" göstergesi, kimliksiz
+   isteğe 400, bölünmüş ödeme testi), **U2**, **UG1**, **GS1**, **M-A3**, **L3**, **Ş-E6** (garson çağırma kapalı).
+10. **GEÇİŞ Marina**: önkoşullar P6 + K4 + K8 + K3 Marina kasasında kurulu ve Marina kasası güncel (30 Kas'ta panel
+    günlüğünde `psurum=-`, eski sürümde). Karma bir hafta; saat sahibe önceden. Sonra **GEÇİŞ Tuzla**.
+11. P7→K5, P8→K6 (Cloudflare için sahibe Chrome metni), P9→K7; S6, Ş-E7, Ş-E5, S7; **MK3** (yedek ve sahibin açık
+    onayıyla; canlı veri silme). Sonra sırasızlar (PS1 telefon kolu, PS2, O1a/b, L5–L12, Ş-E8/9, KS1, G1, G2, B1, O3,
+    E1, E2, HK1, KK1).
+12. Yoklamalar: Tuzla'nın ilk yeni gün sonunda (1 Aralık) Kasa raporunda yazarkasa alanları dolu mu (TK1); gün sonu
+    üç adım ve YK1 kasalarda kuruldu mu; ilk telefon yemek kartı satışında onay penceresi; geçmiş Tuzla günlerinin
+    yazarkasa alanı için kasadan yeniden gönderim (önce tek gün).
+13. Takvim: **10 Aralık'tan sonra** Vercel `laffogato`'dan `PARASUT_USERNAME` ve `PARASUT_PASSWORD` silinir (EF1
+    keşfi: silinince e-Arşiv DURMAZ; panel bağlantısı yeterli). Sahibe önce/sonra raporu (MR2).
 
 **Sahipte:**
 - GitHub depolarını gizli yapmak (ACİL).
 - **Marina kasası eski sürümde**: gün sonundan sonra AsilPOS'ta "Şimdi güncelle" ya da Merkez'de güncelleme kipi.
-- UZ1: lafpos.laffogato.net › Raporlar ekran görüntüsü (seçili dükkân ve dönem).
+- **e-Fatura**: Paraşüt hesabında e-Fatura kullanıcılığı (GİB kaydı + Paraşüt e-Fatura modülü) açık olmalı; kapalıysa
+  faturalar e-Arşiv kesilmeye devam eder. Mesafeli Satış Sözleşmesi ve KVKK metni kurumsal fatura seçeneğine göre
+  avukatla güncellenmeli (hukuk metni değiştirilmedi).
 - Tuzla Beko'ya %20 KDV kısmını yetkili servise tanımlatmak.
 - Basılı gün sonu rehberini asmak; teslim fişinin yazıcıda çıktısına bakmak.
 - Hangi ürünlerin Marina'da müşteriye görüneceği (ürün kartı › "Müşteri menüsünde de göster").
-- Kasa bilgisayarı modu; garson çağırma anahtarı.
+- Kasa bilgisayarı modu; garson çağırma anahtarı. `docs/API-MOBILE.md` değişti: uygulama deposuna (lafmobil) kopyalanır.
 
 ### Çalışma düzeni (30 Kas 14:05)
 
@@ -659,7 +691,7 @@ buraya satır eklenir.
 | 41 | Platform anahtarı girilir girilmez etkinleşsin | BİTTİ | kasa #219 |
 | 42 | Gel-al, kurye ve kargo Marina'da da | SIRADA | §4 S7 / Ş-E12 |
 | 43 | Marina'nın ürünleri yalnız uygulamada; uygulamada şube ayrımı ve konuma göre menü | SIRADA | §4 Ş-E5, S6 |
-| 44 | Limit eşiği | Kural: %98 (30 Kas 08:40; önce %95) | §2 |
+| 44 | Limit eşiği | Kural: %95 (30 Kas 21:10; 08:40'ta %98) | §2 |
 | 45 | Oturumu analiz et, bu dosyayı düzenle, devam metni ver (29 Kas 15:30) | BİTTİ | panel #216 |
 | 46 | Kırmızıları düzelt, yeşil yap, main'e gönder; başka hata görürsen onu da çöz | BİTTİ | kasa #213, panel #218 |
 | 47 | Tuzla'da "%20 KDV kısmı eşlenmemiş" hatası | Kod BİTTİ, Tuzla kasası güncel; cihazdaki kısma sahip bakacak (soruldu) | kasa #214; §5 |
@@ -708,4 +740,11 @@ buraya satır eklenir.
 | 90 | Üçünü düzelt; tam yetki, tamamen düzelt; ModPOS'tan alınan verileri AsilPOS'a ürün ürün detaylı döküm şeklinde mutlaka gir, ladmin'de de bağlantılı paralel devam etsin (30 Kas 12:50) | Üç düzeltme BİTTİ (ciro, açık gün, ürün listesi 1–28 Kas); AsilPOS'ta ve Uzaktan'da ürün ürün ay ay gösterim SIRADA; ladmin'de gün gün SIRADA; 27 yeni adın eşleştirilmesi SIRADA | §2 Ürün kararları; §4 madde 1, MP2, MP3 |
 | 91 | "Limit bitmek üzere; şimdiye kadar olanları PR aç, gönder, hiçbir işi kaybetme" (30 Kas 15:50) | BİTTİ (15:55): iş akışları durduruldu, dallar push'lu (kasa #230, site #313), bu dosya panel #241; devam 17:03 | §3 15:55 eki |
 | 92 | Cookie Aşkı adı aynı kalsın; Marina'nın ModPOS geçmişi varsa aktar (30 Kas 16:14) | Cookie Aşkı: karar, değişiklik yok. MP4: ONAYLANDI, SIRADA (keşifle başlar) | §4 MP4; §5 |
-| 93 | "Zaten e-Arşiv kesiyor, ben e-Fatura kesmesini istiyorum mümkünse" (30 Kas 16:14) | SIRADA (EF1: keşif, sonra öneri; e-Fatura yalnız e-Fatura mükellefi alıcıya) | §4 EF1 |
+| 93 | "Zaten e-Arşiv kesiyor, ben e-Fatura kesmesini istiyorum mümkünse" (30 Kas 16:14) | SÜRÜYOR (site #318: ödemede kurumsal fatura; mükellefse e-Fatura, değilse e-Arşiv; inceleme bekliyor) | §4 AÇIK PR 5 |
+| 94 | Yemek kartı telefondan alınınca "Ödemeyi aldığınıza emin misiniz?" onayı; Ödeme türleri'nde Telefondan / POS'tan; POS altyapısı (30 Kas 21:10) | BİTTİ | kasa #238 (YK1) |
+| 95 | Limit %95'te dur, yenilenince otomatik devam; işleri oturumlara böl; çabayı göreve göre ayarla; token'ı anlamlı harca (30 Kas 21:10–21:27) | Kural | §2, §4 GÜNCEL PLAN |
+| 96 | asilpos-worktrees silinirken iptal edildi: giden var mı bak, getir (30 Kas 21:21) | BİTTİ (iş kaybı yok; iki dosya geri getirildi) | DURUM.md 21:21 |
+| 97 | SGK işveren oranında teşvik yok (30 Kas 22:45) | SIRADA (%19,75; L10 birleşince veri adımı) | §4 SONRA 1 |
+| 98 | Hata bulursan genel denetim yap, sorunları çözerek ilerle; kalanlar dosyasındaki bütün maddeleri yap (30 Kas 22:45–22:52) | SIRADA / SÜRÜYOR | §4 SONRA 5 ve bütün liste |
+| 99 | Uzaktan yönetimde kasanın gün sonunun ne zaman alındığını göreyim (30 Kas 22:50) | SIRADA | §4 UZ2 |
+| 100 | Gün sonunda bilgisayardan da Pavo fişinin fotoğrafı eklensin; ipucu: WhatsApp Web'den masaüstüne ya da telefondan Asil yönetim panelinden (30 Kas 23:00) | SIRADA | §4 GF1 |

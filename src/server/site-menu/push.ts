@@ -182,8 +182,9 @@ export async function pushSaleChange(
       const reloaded = await reloadAfterStale(db !== undefined);
       throw new UserError(staleMessage(consequence, { reloaded, sitePrice: plan.price && current ? slotPriceMinor(current, link.slot) : null }), { cause: failure });
     }
-    if (res.status === 409 && (failure.error === "not_listed" || failure.error === "site_closed")) {
-      // Kalemin sitedeki durumu kopyadakinden farklı (P5: ana şubede listesiz; ya da menüden kalkmış): yazılmadı.
+    if (res.status === 409 && (failure.error === "not_listed" || failure.error === "site_closed" || failure.error === "archived")) {
+      // Kalemin sitedeki durumu kopyadakinden farklı (P5: ana şubede listesiz; menüden kalkmış; S4: sitede "Menüden
+      // kaldır" ile Kaldırılanlar'da): yazılmadı.
       // Bağlantı kopuk değil; panel bütün menüyü yeniden okur, eylem sayfayı yeniler (isStaleFailure)
       const reloaded = await reloadAfterStale(db !== undefined);
       throw new UserError(siteStateMessage(failure.error, consequence, reloaded), { cause: failure });
