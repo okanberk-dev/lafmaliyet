@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **SGK uyarısı ekranın kapalı aylarını okur** (1 Aralık; dal `sgk-uyarisi-kapali-aylar`): Ayarlar ve Maaşlar'ın "İşveren SGK
+  yasal orandan farklı" uyarısı ile Maaşlar'ın "kapalı aylar" cümlesi artık hesabı oturmuş aylar ∪ Dönem kapanışı'nı okur
+  (`unionClosedMonths`); "Açık Temmuz 2026" demez, Aralık %15,75 kalsaydı "Açık Aralık 2026" der. Sunucunun ay bazlı ayar
+  kilidi değişmedi (yalnız Dönem kapanışı; gerekçe ve iki kavramın tablosu [docs/AYARLAR.md](docs/AYARLAR.md) §5). Kapalı
+  ayların rakamı değişmez.
 - **ModPOS dönemi beslemesinde içe aktarılan ModPOS günü esas** (1 Aralık; dal `mp5-modpos-ice-aktarim-esas`, MP5):
   `GET /api/panel/pos/modpos-gunler`'de günün kaynağı içe aktarılan > kasa raporu > kapanmış föy (Patron arşivi ham
   siparişlerle 142/143 günde tutuyor); işaretin kural sürümü 2, kasalar bir kez yeniden çeker. Kasa raporu ve ay rakamı

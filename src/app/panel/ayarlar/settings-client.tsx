@@ -48,7 +48,7 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import type { Settings } from "@/lib/calc/types";
 import { monthLabel, num, pct, tl } from "@/lib/format";
-import { isMonthSettingKey, sgkOffLegal, sgkOffLegalText } from "@/lib/month-settings";
+import { isMonthSettingKey, sgkOffLegal, sgkOffLegalText, unionClosedMonths } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategories } from "@/server/actions/products";
 import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
@@ -100,10 +100,11 @@ export function SettingsForm({
    */
   monthValues: Record<string, Partial<Record<string, number>>>;
   /**
-   * Bordro kuralları: "henüz girilmedi" uyarıları (src/lib/bordro/rules.ts pendingRulesNotice) ve yılın yasal işveren
-   * SGK oranı (Maaşlar'daki oranla farkın açıklaması)
+   * Bordro kuralları: "henüz girilmedi" uyarıları (src/lib/bordro/rules.ts pendingRulesNotice), yılın yasal işveren
+   * SGK oranı (Maaşlar'daki oranla farkın açıklaması) ve hesabı oturmuş aylar (Maaşlar'ın "kapalı aylar" listesi;
+   * SGK uyarısı bunu dönem kapanışıyla birleştirir)
    */
-  payroll: { notices: string[]; year: number; legalEmployer: number; fullEmployer: number };
+  payroll: { notices: string[]; year: number; legalEmployer: number; fullEmployer: number; settledMonths: string[] };
 }) {
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   // Seçilen ayın kayıtlı ayarları: ay bazlı anahtarlar o ayın değeri, öbürleri bugünkü (docs/AYARLAR.md)
@@ -112,7 +113,8 @@ export function SettingsForm({
   const sgkOff = sgkOffLegal(
     Object.fromEntries(effectiveMonths.months.map((m) => [m, monthValues[m]?.isverenSgk])),
     effectiveMonths.months,
-    effectiveMonths.closed,
+    // Ekranın kapalı ayları: hesabı oturmuş aylar (Maaşlar'ın kapalı aylar listesi) ∪ dönem kapanışı (docs/AYARLAR.md §5)
+    unionClosedMonths(payroll.settledMonths, effectiveMonths.closed),
     payroll.legalEmployer,
   );
   const [vals, setVals] = useState<Record<NumericKey, string>>(() => textsOf(saved));

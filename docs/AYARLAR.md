@@ -1,6 +1,6 @@
 # Ay bazlı ayarlar ve bordro kuralları
 
-Son güncelleme: 30 Kasım 2026 (YAPILACAKLAR P5, KALANLAR L10). Ekran: Ayarlar (/panel/ayarlar), Maaşlar › SGK oranları
+Son güncelleme: 1 Aralık 2026 (YAPILACAKLAR P5, KALANLAR L10; kapalı ay kavramı §5). Ekran: Ayarlar (/panel/ayarlar), Maaşlar › SGK oranları
 (/panel/personel) ve Şubeler › POS oranı.
 
 ## 1. Ne değişti
@@ -57,9 +57,11 @@ oranı kaldırılınca ya da geri alınınca şubenin sütunu bu ayın oranına 
 Ek teşvik yok: işveren SGK oranı yasal **%19,75**'tir (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi). Eski
 tablodan gelen oran %15,75'ti. Kodun varsayılanı değişmez; bu bir veri adımıdır: birleşmeden sonra Maaşlar › SGK
 oranları'nda açık en eski ay seçilip "şu aydan itibaren" %19,75 girilir. Kapalı aylar %15,75 ile kalır. Nakit planının SGK
-satırı yasal bordroyla zaten %19,75'i kullanır. Son kapalı aydan sonraki açık aylardan birinin oranı yasal orandan
-farklıysa Ayarlar ve Maaşlar en eski o ayı ve farkı ("4 puan") yazar. Kapalı bir aydan önceki açık aylar uyarıya girmez:
-oradan "şu aydan itibaren" girilen değişiklik kapalı aya dokunur, reddedilir.
+satırı yasal bordroyla zaten %19,75'i kullanır. Son kapalı aydan (§5: ekranın kapalı ayları) sonraki açık aylardan
+birinin oranı yasal orandan farklıysa Ayarlar ve Maaşlar en eski o ayı ve farkı ("4 puan") yazar. Kapalı aylar ve
+öncesindeki açık aylar uyarıya girmez: o aylardan "şu aydan itibaren" girilen değişiklik kapalı ayların rakamını
+değiştirirdi. Örnek (1 Aralık 2026): Temmuz–Kasım kapalı, Aralık %19,75 → uyarı yok; Aralık %15,75 kalsaydı "Açık Aralık
+2026 ayında …" der.
 
 ## 4. Bordro ve stopaj kuralları (kod: `src/lib/bordro/rules-2026.ts`, `rules-2027.ts`; testler `tests/bordro.test.ts`, `tests/bordro-2027.test.ts`)
 
@@ -78,3 +80,28 @@ planı "2027 değeri henüz girilmedi (2026 ile hesaplanıyor)" uyarısını gö
 
 Değer açıklanınca yalnız bir yere girilir: 2027 bordro kuralları dosyasındaki ACIKLANAN_2027 tablosuna (asgari ücret, gelir
 vergisi tarifesi, asgari ücret desteği). PEK sınırları ve istisna oradan türer, uyarı kendiliğinden kalkar. Tablosu olmayan yıl en son yılın değerleriyle hesaplanır ve aynı biçimde uyarır.
+
+## 5. "Kapalı ay" iki ayrı kavramdır
+
+Panelde "kapalı ay" iki farklı kaynaktan gelir; ikisi karıştırılmasın:
+
+| | Hesabı oturmuş ay | Dönem kapanışı |
+|---|---|---|
+| Kaynak | Veriden türer: bu aydan önce açık günü ya da Gelir-gider'de elle girişi olan ay (`closedDataMonths`, `src/app/panel/giderler/history-text.ts`) | Yönetici elle kapatır: Ayarlar › Dönem kapanışı (`loadClosedPeriods`, DONEM-KAPANISI.md) |
+| Ekranda | Maaşlar'ın "kapalı aylar: Temmuz–Kasım 2026" cümlesi, Gelir-gider ve Maaşlar'ın kişi ve gider kilitleri | Ay seçicisinde "(kapalı)" ve seçilemez ay; Ay bazlı değişiklikler'de kilitli satır |
+| Sunucuda ne kilitler | Kişinin maaşı ve sabit giderin geçmiş değişikliği (`dataMonths`, `src/server/actions/costs.ts`) | Ay bazlı ayarın değişikliği, kaldırılması ve geri alınması (`closedMonthIn`, `src/server/setting-versions.ts`); kapalı aya düşen fatura ve harcama |
+| Açma | Açılmaz: veri oradadır | "Yeniden aç" (gerekçeli) |
+
+Kurallar:
+
+- **Uyarı ve açıklamalar ikisinin birleşimini okur** (`unionClosedMonths`, `src/lib/month-settings.ts`): Maaşlar › SGK
+  oranları'nın "kapalı aylar" cümlesi ve Ayarlar ile Maaşlar'ın SGK yasal oran uyarısı (`sgkOffLegal`) aynı listeyi kullanır.
+  Uyarının açık kuyruğu, birleşimdeki son kapalı aydan sonraki aylardır.
+- **Sunucunun ay bazlı ayar kilidi yalnız dönem kapanışını okur; hesabı oturmuş aylar ay bazlı ayarda kilitli değildir.**
+  Gerekçe: bu belgenin §1'i geçmiş bir ayın oranını düzeltmeyi bilerek sağlar (yanlış girilmiş KDV, POS komisyonu, SGK;
+  seçici "o ayların rakamı yeniden hesaplanır" der) ve hesabı oturmuş ayın bir "yeniden aç" yolu yoktur: sunucuda kilitlemek
+  geçmiş düzeltmeyi geri dönüşsüz kapatırdı. Rakamı kesin kalacak ayı korumanın yolu o ayı Dönem kapanışı'na almaktır:
+  o zaman seçici de sunucu da reddeder. Bu yüzden Maaşlar'ın cümlesi "Bunlardan yalnız Dönem kapanışı'ndakiler
+  seçilemez; öbür kapalı aylardan birini seçerseniz o ayın maliyeti yeni oranla yeniden hesaplanır" der.
+- Uyarının önerdiği giriş (açık en eski aydan "şu aydan itibaren") hiçbir kapalı aya dokunmaz: kapalı ayların rakamı
+  değişmez (`tests/ay-ayarlari.test.ts`).
