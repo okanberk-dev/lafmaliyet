@@ -17,6 +17,17 @@ Yalnız belge: [KALANLAR.md](../../KALANLAR.md) 1 Aralık 14:20 durumuna getiril
 Bu notta ve YAPILACAKLAR.md'de biten işlerin "Sıradaki" cümleleri düzeltildi. Sıradaki: ST1-1 (panel), GERİ1 (kasa), DS-1, DS-2,
 EX1 PR7/8/10. Kod, göç ve rakam değişmedi.
 
+## ST1-2 (1 Aralık 2026): sürekli stok, satış düşüşü (dal st1-2-satis-dususu)
+
+Saf `src/lib/stok-defteri/cikis.ts`: `recipeOnDay` (§5.7: önceki son sürümün `after`'ı, yoksa sonraki ilk sürümün
+`before`'u, o `create` ise `after`'ı, hiç sürüm yoksa bugünkü reçete; seçilen boşsa sonradan yazılan ilk dolu reçete; sürümün
+günü iş günü, 05:00) ve `ledgerOutflows`
+(satış × reçete + `fire` hareketi, ürüne özel fire ve Ambalaj istisnası satışın ayıyla; zayi / ikram / iptal
+`panelWasteCounts` ile; online ay kaydı kapsadığı günlere bölünür; HİZMET ve eski ürün düşmez; bekleyen satış). Okuyucu
+`loadLedgerOutflows` (kaynaklar `src/server/data/stock-sources.ts`; ürün okuma anında bağlanır), eldeki stok başlangıç −
+düşüş, hareket geçmişi `?malzeme=`. Birimi değişen malzemenin hareketleri bakiyeye katılmaz. Tahmini stok (K10) ve
+Gelir-gider değişmedi; göç yok. Sürüm 0.6.0. Sıradaki: ST1-3 (fatura girişi).
+
 ## EX1-PR7 (1 Aralık 2026): para yuvarlaması tek yerde, money.ts (dal ex1-money-ts)
 
 `src/lib/money.ts` para yuvarlamasının tek yeri: `kurus`, `toKurus`/`fromKurus`, `sumKurus` (tamsayı kuruşta toplar),

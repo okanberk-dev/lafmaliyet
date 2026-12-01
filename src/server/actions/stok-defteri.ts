@@ -36,7 +36,7 @@ export async function startStockLedger(input: { branchId: string; month: string 
     const me = await requireAdmin();
     const branchId = zBranch.parse(input.branchId);
     const month = zMonth.parse(input.month);
-    const view = await loadLedgerView(branchId);
+    const view = await loadLedgerView(branchId, new Date(), { moves: false });
     const issue = startIssue({ ...view.start.check, month });
     if (issue) throw new UserError(issue);
     const startsOn = startsOnFor(month);
