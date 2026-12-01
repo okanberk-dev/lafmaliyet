@@ -132,3 +132,19 @@ test("MK4-b1 kalkanları: Kasa gün görünümünün Karşılaştırma bölümü
   assert.doesNotMatch(ladmin, /title="ladmin"|ladmin&apos;de|aria-label="ladmin/);
   assert.doesNotMatch(yorumsuz("src/app/panel/ayarlar/modpos-gecmis-client.tsx"), /dönemini çek/);
 });
+
+test("kasa adına elle kesme işaretiyle hâl eki getirilmez: 'Eski kasa'ta' bozuk Türkçesi kasaHal ile önlenir", () => {
+  // Kasa adı AsilPOS iken kesme işareti doğru, "Eski kasa" iken yanlıştır: ek her yerde kasaHal'den gelir
+  const bulunan: string[] = [];
+  for (const f of files) {
+    if (f === "src/lib/asilpos/kasa-adi.ts") continue;
+    for (const l of code(f)) if (/\$\{[^}]*\b(short|both|kasa|Kasa)\}'/.test(l.text)) bulunan.push(`${f}:${l.n}: ${l.text.trim().slice(0, 120)}`);
+  }
+  assert.deepEqual(bulunan, [], `kasa adına kesme işaretiyle ek getirilmez, kasaHal kullanılır:\n${bulunan.join("\n")}`);
+  // Gelir-gider'in KAFE ONLİNE ipucu üç kasa durumunda da düzgün Türkçe
+  const engine = yorumsuz("src/lib/calc/engine.ts");
+  assert.match(engine, /kasaHal\(yk\.short, "ta"\)/);
+  assert.equal(periodKasa(["2026-09"], null).short === "Kasa" ? "kasada" : kasaHal(periodKasa(["2026-09"], null).short, "ta"), "eski kasada");
+  assert.equal(kasaHal(periodKasa(["2026-12"], "2026-11-10").short, "ta"), "AsilPOS'ta");
+  assert.equal(periodKasa(["2026-11"], "2026-11-10").short, "Kasa");
+});

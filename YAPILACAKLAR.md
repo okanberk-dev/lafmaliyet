@@ -15,7 +15,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   metin: veri, uç ve rakam değişmedi; [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) §5.1):
   kasa adı değişmezi tek yerde (`src/lib/asilpos/kasa-adi.ts`, `ESKI_KASA`; yalnız gösterim etiketi, veritabanına ve kasaya giden
   hiçbir değer değil; hâl ekleri `kasaHal`, `kasaIc`), ekranlar, Ayarlar › Eski kasa geçmişi, Site menüsü "Eski kasa adları",
-  Günlük işler "Eski kasa verisi (kaldırıldı)", muhasebe paketi "Eski kasa Z no / Z toplamı", asistan istemi ve okuma araçları,
+  Günlük işler "Eski kasa verisi (kaldırıldı)", muhasebe paketi "Kasa Z no / Kasa Z toplamı", asistan istemi ve okuma araçları,
   `docs/*.md` ve `npm run asistan:bilgi`; Kasa gün görünümünde "Eski kasa kaydı" ve "Panelde yazılan rapor" (ladmin yazısı gitti),
   Karşılaştırma bölümü, "farklı" rozeti ve uyarı kartları (föy uyarıları, belgede olmayan alanlar, ham XML, gün açıkken alındı)
   kalktı. `src` altında yorum dışı satırda "ModPOS" yok (tek istisna fotoğraf okuma istemleri; `tests/modpos-gorunmez.test.ts`).
