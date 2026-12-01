@@ -20,7 +20,7 @@ import { MONTH_FIELDS } from "../../../lib/cash-month";
 import { businessDate } from "../../../lib/cash-report";
 import { FIXED_PERIODS, FIXED_SECTIONS, GOODS_CATEGORIES, INVOICE_CATEGORIES, MONTH_NAMES, SEPARATE_CATEGORIES } from "../../../lib/constants";
 import { dateTimeTR, dateTR, monthLabel, num, pct, tl } from "../../../lib/format";
-import { purchaseVat, purchaseWithheld } from "../../../lib/kdv";
+import { purchaseVat, purchaseWithheld, roundedPurchaseVat } from "../../../lib/kdv";
 import { invoiceSourceLabel } from "../../../lib/import-labels";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "../../../lib/invoice-branch";
 import { monthKasa, salesMonthKasa, type MonthKasa } from "../../../lib/asilpos/kasa";
@@ -1445,8 +1445,9 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       i: inv.discount,
       n: { formula: `F${r}-G${r}`, result: round2(net) },
       // İndirilecek KDV (src/lib/kdv.ts purchaseVat): KDV toplamı biliniyorsa o (tevkifatlı
-      // faturada ödenecek − net KDV'yi eksik, ÖTV'li faturada fazla gösterirdi; bulgu 17), bilinmiyorsa formül
-      v: Math.abs(vat - (inv.payable - net)) < 0.005 ? { formula: `J${r}-H${r}`, result: round2(vat) } : round2(vat),
+      // faturada ödenecek − net KDV'yi eksik, ÖTV'li faturada fazla gösterirdi; bulgu 17), bilinmiyorsa formül. Hücrenin
+      // değeri roundedPurchaseVat: muhasebeci paketinin KDV sütunuyla tek kaynak
+      v: Math.abs(vat - (inv.payable - net)) < 0.005 ? { formula: `J${r}-H${r}`, result: roundedPurchaseVat(inv) } : roundedPurchaseVat(inv),
       p: inv.payable,
       m: { formula: `DATE(YEAR(A${r}),MONTH(A${r}),1)`, result: excelDate(`${monthOfDate(inv.date)}-01`) },
       w: withheld > 0 ? round2(withheld) : null,
@@ -1476,7 +1477,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       a: cell("a", sum(invoices.map((i) => i.amount))),
       i: cell("i", sum(invoices.map((i) => i.discount))),
       n: cell("n", sum(nets)),
-      v: cell("v", sum(invoices.map((i) => round2(purchaseVat(i))))),
+      v: cell("v", sum(invoices.map((i) => roundedPurchaseVat(i)))),
       p: cell("p", sum(invoices.map((i) => i.payable))),
       ob: cell(
         "ob",

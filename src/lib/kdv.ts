@@ -1,7 +1,7 @@
 /**
- * Alış faturasının KDV'si (dışa aktarımın Faturalar sekmesi, tedarikçinin fatura bağlama penceresi): faturanın KDV
- * toplamı (`vat`, Paraşüt); yoksa (içe aktarılmışlarda 0) ödenecek − (tutar − iskonto). Tevkifatlı faturada KDV'nin
- * tamamı ve tevkif edilen kısım ayrı okunur. Nakit planının KDV tahmini Vergi bölümüyle birlikte 27 Kasım 2026'da
+ * Alış faturasının KDV'si (dışa aktarımın Faturalar sekmesi, muhasebeci paketi, tedarikçinin fatura bağlama penceresi):
+ * faturanın KDV toplamı (`vat`, Paraşüt); yoksa (içe aktarılmışlarda 0) ödenecek − (tutar − iskonto). Tevkifatlı faturada
+ * KDV'nin tamamı ve tevkif edilen kısım ayrı okunur. Nakit planının KDV tahmini Vergi bölümüyle birlikte 27 Kasım 2026'da
  * kaldırıldı (KDV beyanını muhasebeci yürütüyor). Saf modül; tests/fatura-kdv.test.ts.
  */
 
@@ -29,6 +29,21 @@ function storedVat(inv: PurchaseVatInput): number | null {
  */
 export function purchaseVat(inv: PurchaseVatInput): number {
   return storedVat(inv) ?? inv.payable - (inv.amount - inv.discount);
+}
+
+/**
+ * Dosyaya yazılan fatura KDV'si: `purchaseVat` kuruşa yuvarlanmış. Çalışma kitabının Faturalar sekmesi (satır ve TOPLAM)
+ * ve muhasebeci paketi (Faturalar sütunu, TOPLAM, Özet'in "Faturaların KDV'si", e-posta) bu tek fonksiyonu kullanır: aynı
+ * faturanın KDV'si ve ayın toplamı iki dosyada kuruşu kuruşuna aynı (EX1 PR 5; tests/muhasebe-paketi-kdv.test.ts).
+ *
+ * Kural (docs/MUHASEBE-PAKETI.md › Faturaların KDV'si): faturada yazan KDV toplamı (Paraşüt'ün `vat`'ı) artıysa ve net
+ * tutarın %20'sini (+1 ₺) aşmıyorsa esas odur; ödenecek − net ile farklı olsa da (tevkifat, ÖİV/ÖTV). 0, boş ya da bu
+ * sınırı aşıyorsa ödenecek − (tutar − iskonto). İadede (eksi `vat`) yazan KDV kullanılmaz, her zaman ödenecek − net:
+ * tevkifatlı ya da ÖİV'li iadede bu, yazan KDV'den farklıdır (storedVat yalnız artı `vat`'ı kabul eder; ana dışa aktarımda
+ * da böyle, tests/muhasebe-paketi-kdv.test.ts).
+ */
+export function roundedPurchaseVat(inv: PurchaseVatInput): number {
+  return Math.round(purchaseVat(inv) * 100) / 100;
 }
 
 /** Faturadaki KDV tevkifatı: KDV toplamı − tedarikçiye ödenen KDV (ödenecek − net); tevkifatsız ve iadede 0 */

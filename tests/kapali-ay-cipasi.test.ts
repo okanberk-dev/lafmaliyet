@@ -32,6 +32,7 @@ import ExcelJS from "exceljs";
 import { buildWorkbook } from "../src/app/api/export/workbook";
 import { createModel, fixedMonthly, type Model } from "../src/lib/calc/engine";
 import { dashboard } from "../src/lib/calc/insights";
+import { roundedPurchaseVat } from "../src/lib/kdv";
 import { packageSummary, type PackageData } from "../src/lib/muhasebe/paket";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
 
@@ -163,7 +164,8 @@ function paketVerisi(model: Model, ay: string): PackageData {
     scope: "Bütün şubeler",
     createdAt: KITAP_ANI,
     closed: null,
-    // Başlangıç verisinin faturalarında KDV tutarı yok (vat alanı boş = 0): paketin bugünkü KDV'si buna göre
+    // Başlangıç verisinin faturalarında KDV tutarı yok (vat alanı boş = 0). Paketin KDV'si yükleyicideki gibi
+    // roundedPurchaseVat'tan (src/server/muhasebe/paket.ts; EX1 PR 5): ödenecek − net, çalışma kitabının Faturalar sekmesiyle aynı
     invoices: model.ds.invoices
       .filter((i) => i.date.startsWith(ay))
       .map((i) => ({
@@ -175,7 +177,7 @@ function paketVerisi(model: Model, ay: string): PackageData {
         category: i.category,
         amount: i.amount,
         discount: i.discount,
-        vat: i.vat ?? 0,
+        vat: roundedPurchaseVat(i),
         payable: i.payable,
         unpaid: i.unpaid,
         branch: "",

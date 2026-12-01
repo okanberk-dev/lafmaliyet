@@ -72,6 +72,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `tests/ex1-olcum.test.ts` (tohum verisi, yazma deyimi yok, yerel adres) ve `tests/ex1-olcum-db.test.ts` (gerçek Postgres'te
   salt okur, tablo içeriği değişmez). Sıradaki: PR 3 (yorum ve ad) ve sahibe söylenecek tutarlar bu tablodan.
 
+- **EX1 PR 5: muhasebeci paketinde fatura KDV'si tek kaynaktan** (1 Aralık; dal `ex1-paket-kdv`; sürüm 0.2.1; sahibin onayı
+  1 Aralık 14:20): paket (Faturalar KDV sütunu ve TOPLAM, Özet "Faturaların KDV'si", e-posta) ham `invoices.vat` yerine ana
+  dışa aktarımın Faturalar sekmesiyle aynı `roundedPurchaseVat`'ı (`src/lib/kdv.ts`) kullanır: yazan KDV doluysa ve net
+  tutarın %20'sini aşmıyorsa o, 0 ya da boşsa ve iadede ödenecek − net. Özet notu kuralı yazar. **[Sahip]** iadede
+  (tevkifatlı/ÖİV'li) yazan KDV esas alınsın mı: ana dışa aktarımı da değiştirir, ayrı küçük PR. Kapalı ay çıpasında yalnız
+  `paket|invoiceVat` (Temmuz–Ekim, iki KDV kipi) değişti. Canlı kopyada Temmuz–Ekim paketleri 60.563,85 ₺ eksik KDV
+  gösteriyordu; gitmiş e-postalar eski rakamla kalır. **[Sahip]** bu paketler KDV beyanına esas alındı mı, hangi aylar
+  muhasebeciye düzeltme notuyla bildirilecek. [docs/MUHASEBE-PAKETI.md › Faturaların KDV'si](docs/MUHASEBE-PAKETI.md).
+
 - **ModPOS dönemi beslemesinde içe aktarılan ModPOS günü esas** (1 Aralık; dal `mp5-modpos-ice-aktarim-esas`, MP5):
   `GET /api/panel/pos/modpos-gunler`'de günün kaynağı içe aktarılan > kasa raporu > kapanmış föy (Patron arşivi ham
   siparişlerle 142/143 günde tutuyor); işaretin kural sürümü 2, kasalar bir kez yeniden çeker. Kasa raporu ve ay rakamı
