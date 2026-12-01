@@ -35,6 +35,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `tests/calc.test.ts` ve `tests/export-workbook.test.ts`'te `close()` ayrıldı: para mutlak 0,005 ₺ ve eski göreli eşik birlikte, oran ve miktar eski
   göreli eşik; hiçbir eşik gevşemedi, hiçbir karşılaştırma kırılmadı. Sıradaki: ölçüm betiği (PR 2).
 
+- **EX1 PR 2: ölçüm betiği** (1 Aralık; dal `ex1-olcum-betigi`; salt okur, `src/` değişmez, rakam değişmez):
+  `scripts/olcum/ex1-fark.ts`, yerel canlı kopyaya (`lm_yedek_prova`'nın göçlenmiş kopyası) salt okur bağlanıp (başlangıç
+  parametresi `default_transaction_read_only`, `show transaction_read_only` doğrulaması, yerel olmayan adres reddi) Temmuz-Kasım
+  için H1 personel maliyeti bordroyla (Kişi 1..n), tek kuruş politikası (sürüm 2) farkı, düz `Math.round` kopyaları, paket
+  KDV'si `vat = 0`, reçeteli eşleşmesiz aylar ve nakit planı komisyonu farkını markdown tablo olarak yazar. Sonuç
+  `~/Downloads/lafmaliyet-ekler/ex1-olcum-sonucu.md` ve PR açıklamasında (kopyanın tarihi 26 Kasım). Testler:
+  `tests/ex1-olcum.test.ts` (tohum verisi, yazma deyimi yok, yerel adres) ve `tests/ex1-olcum-db.test.ts` (gerçek Postgres'te
+  salt okur, tablo içeriği değişmez). Sıradaki: PR 3 (yorum ve ad) ve sahibe söylenecek tutarlar bu tablodan.
+
 - **ModPOS dönemi beslemesinde içe aktarılan ModPOS günü esas** (1 Aralık; dal `mp5-modpos-ice-aktarim-esas`, MP5):
   `GET /api/panel/pos/modpos-gunler`'de günün kaynağı içe aktarılan > kasa raporu > kapanmış föy (Patron arşivi ham
   siparişlerle 142/143 günde tutuyor); işaretin kural sürümü 2, kasalar bir kez yeniden çeker. Kasa raporu ve ay rakamı
