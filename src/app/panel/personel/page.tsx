@@ -6,12 +6,15 @@ import { SectionTabs } from "@/components/panel/section-tabs";
 import { PageSkeleton } from "@/components/ui/misc";
 import { staffDeleteBlockers } from "@/server/actions/costs";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
+import { shiftMonth } from "@/lib/calc/engine";
 import { staffWarnings } from "@/lib/calc/personnel";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { loadStaffLinkOptions } from "@/server/data/staff-links";
+import { loadEffectiveMonths } from "@/server/month-settings-view";
 import type { StaffLinkOptions } from "@/lib/staff-link";
 
 import { choiceMonths, closedDataMonths, staffDeleteBlocker } from "../giderler/history-text";
@@ -73,6 +76,16 @@ async function StaffContent() {
   const st = model.settings;
   const cur = model.currentMonth;
   const closed = closedDataMonths(model.ds, cur);
+  // Ay bazlı SGK oranlarının seçicisi; yasal işveren oranı (bordro kuralı, nakit planı) açıklama satırında
+  const effectiveMonths = await loadEffectiveMonths(model.firstDataMonth ?? null);
+  // Seçilebilir ayların kayıtlı SGK oranları (form seçilen ayın oranıyla karşılaştırır)
+  const ratesByMonth = Object.fromEntries(
+    effectiveMonths.months.map((m) => {
+      const x = model.settingsAt(m);
+      return [m, { isciSgk: x.isciSgk, isciIssizlik: x.isciIssizlik, isverenSgk: x.isverenSgk, isverenIssizlik: x.isverenIssizlik }];
+    }),
+  );
+  const legal = rulesFor(Number(cur.slice(0, 4))).rules.sgk.isverenOran;
   // Silinemeyecek kişiler ve nedeni sunucudaki kuraldan (saveStaff aynı kuralla reddeder); okunamazsa aynı kuralın istemci kopyası
   const blockersRes = await staffDeleteBlockers(model.staffList.map((x) => x.id));
   // Maaşlar bu aya (ayrılmışsa son ayına, başlamadıysa ilk ayına) göre; geçmiş ve silme izni ile
@@ -113,6 +126,10 @@ async function StaffContent() {
         branches={branches}
         links={links}
         warnings={staffWarnings(model, cur)}
+        effectiveMonths={effectiveMonths}
+        ratesByMonth={ratesByMonth}
+        sgkLegal={{ year: Number(cur.slice(0, 4)), rate: legal.value, full: legal.overrideMax ?? legal.value }}
+        payrollNotices={pendingRulesNotices([cur, shiftMonth(cur, 2)])}
       />
     </>
   );

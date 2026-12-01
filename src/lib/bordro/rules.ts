@@ -3,11 +3,12 @@
  * 2026'da kaldırıldı, vergiyi muhasebeci yürütüyor). Nakit planının maaş ve SGK satırı (src/lib/bordro/payroll.ts) ve
  * sabit giderin ödemeden kesilen stopajı (src/lib/bordro/stopaj.ts), Gelir-gider'in "Kira stopajı" maliyeti
  * (src/lib/calc/engine.ts rentWithholdingRate) bu değerleri kullanır. Değerler yıl anahtarlı, dayanaklı ve kaynaklı;
- * yıl dosyasında (rules-2026.ts). Yılın tablosu yoksa en son bilinen yılın değerleri kullanılır ("tahmini"), oran
- * uydurulmaz. Yalnız `overridable` kural (SGK işveren payı) saklı ayardan elle değişir. Saf modül; tests/bordro.test.ts.
+ * yıl dosyasında (rules-2026.ts, rules-2027.ts). Yılın tablosu yoksa en son bilinen yılın değerleri kullanılır ("tahmini"),
+ * oran uydurulmaz; tablodaki açıklanmamış değer (`pending`) önceki yılın değeriyle sürer ve panel uyarır (pendingRulesNotice). Yalnız `overridable` kural (SGK işveren payı) saklı ayardan elle değişir. Saf modül; tests/bordro.test.ts.
  */
 
 import { RULES_2026 } from "./rules-2026";
+import { RULES_2027 } from "./rules-2027";
 
 export type Confidence = "kesin" | "muhtemel" | "belirsiz";
 
@@ -33,6 +34,11 @@ export interface Rule<T = unknown> {
   overridable?: boolean;
   /** Elle değerin üst sınırı (sgk.isverenOran: indirimsiz yasal oran) */
   overrideMax?: number;
+  /**
+   * Yılın değeri henüz açıklanmadı: `value` önceki yılınkidir (`fallbackYear`), hesap onunla sürer ve panel uyarır.
+   * `expected`: ne zaman, nereden açıklanır
+   */
+  pending?: { fallbackYear: number; expected: string };
   /** Elle değer uygulandıysa tablodaki değer (rulesFor doldurur) */
   override?: { table: T };
 }
@@ -65,9 +71,9 @@ export interface PayrollYearRules {
 }
 
 /** Kural tablosunun derlendiği gün */
-export const RULES_COMPILED_AT = "2026-10-24";
+export const RULES_COMPILED_AT = "2026-11-30";
 
-export const PAYROLL_RULES: Readonly<Record<number, PayrollYearRules>> = { 2026: RULES_2026 };
+export const PAYROLL_RULES: Readonly<Record<number, PayrollYearRules>> = { 2026: RULES_2026, 2027: RULES_2027 };
 /** Tablosu olan en son yıl */
 export const RULES_LATEST_YEAR = Math.max(...Object.keys(PAYROLL_RULES).map(Number));
 
@@ -81,8 +87,10 @@ export interface RulesFor {
   year: number;
   /** Değerlerin alındığı yıl */
   fromYear: number;
-  /** İstenen yılın tablosu yok: en son bilinen yılın değerleri */
+  /** İstenen yılın tablosu yok ya da tablodaki bir değer henüz açıklanmadı: önceki yılın değerleriyle */
   estimated: boolean;
+  /** Tabloda açıklanmamış (önceki yılın değeriyle hesaplanan) kurallar */
+  pending: Rule[];
 }
 
 /** Kuralı yolundan bulur ("sgk.isverenOran"); yoksa null */
@@ -122,7 +130,30 @@ export function rulesFor(year: number, overrides?: RuleOverrides): RulesFor {
     rule.override = { table: rule.value };
     rule.value = value;
   }
-  return { rules, year, fromYear, estimated: fromYear !== year };
+  const pending = fromYear === year ? allRules(rules).filter((r) => r.pending) : [];
+  return { rules, year, fromYear, estimated: fromYear !== year || pending.length > 0, pending };
+}
+
+/** Uyarıdaki kısa adlar (kuralın yolu → ad) */
+const PENDING_NAMES: Record<string, string> = {
+  "ucret.asgariBrut": "asgari ücret",
+  "ucret.tarife": "gelir vergisi tarifesi",
+  "ucret.asgariIstisna": "asgari ücret istisnası",
+  "sgk.pek": "SGK prime esas kazanç sınırları",
+  "sgk.asgariUcretDestegi": "asgari ücret desteği",
+};
+
+/**
+ * Panelin uyarısı (Ayarlar, Maaşlar, Nakit planı): yılın tablosu yoksa ya da tablodaki bir değer açıklanmamışsa
+ * "2027 değeri henüz girilmedi (2026 ile hesaplanıyor): asgari ücret, gelir vergisi tarifesi …"; yoksa null
+ */
+export function pendingRulesNotice(year: number): string | null {
+  const r = rulesFor(year);
+  if (r.fromYear !== year) return `${year} bordro ve stopaj kuralları henüz girilmedi (${r.fromYear} ile hesaplanıyor).`;
+  if (!r.pending.length) return null;
+  const fallback = r.pending[0].pending!.fallbackYear;
+  const names = r.pending.map((p) => PENDING_NAMES[p.key] ?? p.title.toLocaleLowerCase("tr"));
+  return `${year} değeri henüz girilmedi (${fallback} ile hesaplanıyor): ${names.join(", ")}.`;
 }
 
 /** Tablodaki bütün kurallar sırasıyla (testler) */
@@ -144,4 +175,10 @@ export function allRules(r: PayrollYearRules): Rule[] {
 export function r2(x: number): number {
   const r = Math.round(x * 100 + 1e-6 * Math.sign(x)) / 100;
   return r === 0 ? 0 : r;
+}
+
+/** Aylar (YYYY-MM) arasındaki yılların uyarıları, sırayla ve tekrarsız (Maaşlar, Ayarlar, Nakit planı ufku) */
+export function pendingRulesNotices(months: readonly string[]): string[] {
+  const years = [...new Set(months.map((m) => Number(m.slice(0, 4))))].sort((a, b) => a - b);
+  return years.map(pendingRulesNotice).filter((n): n is string => n !== null);
 }

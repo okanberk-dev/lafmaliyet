@@ -265,6 +265,6 @@ test("siteGross: KDV dahil döküm yalnız ciroya giren üç bloktan (kasada öd
 
 test("Gelir-gider kartı KDV dahil dökümü yazar; Genel bakış'ın cirosu laffogato.net bölümünü taşır", () => {
   assert.match(read("src/app/panel/gelir-gider/site-sales-card.tsx"), /KDV dahil ciro \{money\(m\.net\)\}/);
-  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /\.\.\.siteGross\(rec!, model\.settings\.kdv, model\.settings\.kdvHizmet\),/);
+  assert.match(read("src/app/panel/gelir-gider/page.tsx"), /\.\.\.siteGross\(rec!, model\.settingsAt\(m\)\.kdv, model\.settingsAt\(m\)\.kdvHizmet\),/);
   assert.match(read("src/app/panel/dashboard-breakdowns.ts"), /label: "laffogato\.net online \(KDV dahil\)"/);
 });

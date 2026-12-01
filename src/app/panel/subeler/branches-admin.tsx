@@ -115,7 +115,10 @@ export function BranchesAdmin({
       id: t.id,
       name: t.name.trim(),
       openedOn: t.openedOn || null,
-      ...(fiziksel ? { posRate: oranOf(t.posRate), email: t.email.trim() } : {}),
+      ...(fiziksel ? { email: t.email.trim() } : {}),
+      // POS oranı yalnız değiştiyse gider: sunucu onu bu aydan itibaren sürüm olarak yazar, başka bir alan değişirken
+      // sütundaki (eski kalmış olabilecek) oran yeniden yazılmasın
+      ...(fiziksel && t.posRate !== oranMetni(rows.find((b) => b.id === t.id)?.posRate) ? { posRate: oranOf(t.posRate) } : {}),
     };
     basla(async () => {
       const sonuc = await updateAction(gonder);

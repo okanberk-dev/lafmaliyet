@@ -64,7 +64,7 @@ export interface SiteSalesCardData {
   /** "Siteden yenile"nin çektiği aylar: bu ay ve önceki iki ay (günlük işle aynı) */
   refreshMonths: string[];
   sitePanelUrl: string;
-  /** Oranı saklı olmayan siparişlere uygulanan KDV (Ayarlar › Oranlar) */
+  /** Bu ayın satış KDV'si (açıklama metni; her ay oranı saklı olmayan siparişlere kendi ayının oranı uygulanır) */
   kdvRate: number;
   /** Oranı saklı olmayan karaoke rezervasyonlarının oranı (Ayarlar › Hizmet satışı KDV) */
   serviceKdvRate: number;
@@ -211,9 +211,9 @@ export function SiteSalesCard({ data, readOnly = false }: { data: SiteSalesCardD
             ) : null}
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-ink-mute">
               <span>
-                KDV hariç = net − KDV − oranı saklı olmayan siparişlerin %{num(data.kdvRate * 100, 2)} KDV&apos;si{" "}
+                KDV hariç = net − KDV − oranı saklı olmayan siparişlerin ayın KDV&apos;si (bu ay %{num(data.kdvRate * 100, 2)}){" "}
                 <InfoTip
-                  text={`Site her siparişin satıldığı oranı saklar; 17 Ekim 2026 öncesi siparişlerde oran yoktur, panel onları Ayarlar'daki KDV oranıyla (${pct(data.kdvRate, 0)}; karaoke rezervasyonları hizmet oranıyla, ${pct(data.serviceKdvRate, 0)}) ayırır. Ödül kuponuyla bedava verilen içeceğin KDV'si tam fiyattan doğar: o ay KDV hariç gelir eksi çıkabilir.`}
+                  text={`Site her siparişin satıldığı oranı saklar; 17 Ekim 2026 öncesi siparişlerde oran yoktur, panel onları siparişin ayında Ayarlar'da geçerli KDV oranıyla ayırır (bu ay ${pct(data.kdvRate, 0)}; karaoke rezervasyonları hizmet oranıyla, bu ay ${pct(data.serviceKdvRate, 0)}). Ödül kuponuyla bedava verilen içeceğin KDV'si tam fiyattan doğar: o ay KDV hariç gelir eksi çıkabilir.`}
                 />
               </span>
               <span>Son çekme {data.lastPullAt ? dateTimeTR(data.lastPullAt) : "—"}</span>

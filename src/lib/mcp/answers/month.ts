@@ -150,7 +150,8 @@ function aySonuHesap(a: AySonu): string[] {
 }
 
 export function monthSummary(model: Model, month: string, ctx: { base: string; now?: Date }): MonthSummary {
-  const st = model.settings;
+  // Ayın ayarı (docs/AYARLAR.md): KDV, komisyon ve fire sonradan değişse de geçmiş ay kendi değeriyle
+  const st = model.settingsAt(month);
   // Ayın kasası (metinler; geçiş günü boşken ve öncesinde ModPOS, sonra AsilPOS; denetim E-39)
   const mk = monthKasa(month, st.asilposGecisGunu);
   const d = dashboard(model, month);

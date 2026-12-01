@@ -175,7 +175,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const assignedRevenue = rows.reduce((a, r) => a + (r.matched || r.isService ? r.revenue : 0), 0);
   const coverage = sales.revenue ? assignedRevenue / sales.revenue : 0;
   // Kartların dökümü (karta dokununca açılan pencere): aynı ay satırlarından, yeni sorgu yok
-  const breakdown = salesBreakdowns(sales, model.settings, month, model.cardShareOf(month).rate, model.salesPosCommission(month));
+  const breakdown = salesBreakdowns(sales, model.settingsAt(month), month, model.cardShareOf(month).rate, model.salesPosCommission(month));
   const label = monthLabel(month);
   // ModPOS listesinin satırları (AsilPOS'un ay toplamları ayrı); AsilPOS ayında sayılmayan listenin satırları
   const modposLines = asilpos?.source === "asilpos" ? (asilpos.modpos?.lines ?? 0) : rows.filter((r) => r.asilposDays === null).length;
@@ -371,7 +371,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
               branchName={formBranch}
               info={infoValues}
               kasa={formInfo?.kasa ?? null}
-              settingsCardShare={model.settings.kartOrani}
+              settingsCardShare={model.settingsAt(month).kartOrani}
               listTotal={formBranch ? null : sales.revenue}
               listPeriod={
                 !formBranch && listPeriod ? { label: listDaysText(listPeriod), posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null

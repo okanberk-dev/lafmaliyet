@@ -27,6 +27,8 @@ import { anaAdminEmail } from "@/lib/asil-yonetici";
 import { ESKI_KASA_KAYNAGI } from "@/lib/asilpos/eski-adlar";
 import { ILK_PERSONEL_ROLLERI, ilkPersonelHatasi, rolEtiketi, type IlkPersonel, type IlkPersonelRolu } from "@/lib/asilpos/kasa-acilis";
 import { YENI_KURULUM_ONEKI, yeniKurulumOnayi } from "@/lib/asilpos/kasa-durumu";
+import { currentMonthTR } from "@/lib/calc/engine";
+import { POS_RATE_KEY } from "@/lib/month-settings";
 import { posOffConfirmText } from "@/lib/pos/tills";
 import type { StepUpConfirm } from "@/lib/step-up";
 import { getYonetimUser, requireAdmin, requireAnaAdmin, requireUser } from "@/server/auth/dal";
@@ -41,10 +43,11 @@ import { staffBranchLock } from "@/server/branch-scope";
 import { branchSettingsCloseError, putBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
 
 import { logActivity } from "./log";
-import { attempt, UserError, zDate, zText } from "./util";
+import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
 
 // Şube ve kanal yönetimi (ladmin › Şubeler; Yönetim konsolu › Şubeler ve kasalar; docs/SUBE.md). Yalnız yönetici;
 // şubeyi açmak, kapatmak, silmek, kasa programını değiştirmek ve kasa kurmak yalnız asıl yöneticide ve yalnız Yönetim
@@ -73,8 +76,6 @@ const posRate = z
     const hata = v === undefined ? null : posRateError(v);
     if (hata) ctx.addIssue({ code: "custom", message: hata });
   });
-/** "%2", "%1,5" (işlem geçmişi) */
-const oranMetni = (v: number) => `%${(Math.round(v * 10_000) / 100).toLocaleString("tr-TR")}`;
 const scopeInput = z.object({ scope: z.string().trim().max(24) });
 
 /** Şubenin e-postası (isteğe bağlı): verilirse şube hesabı açılır ve AsilPOS kurulum bağlantısı gider */
@@ -337,6 +338,11 @@ const updateInput = z.object({
    * bağlantı göndermez: kurulum Yönetim konsolu › Şubeler ve kasalar › "Bilgisayara kur"da
    */
   email: branchEmail.optional(),
+  /**
+   * POS oranının geçerliliği (docs/AYARLAR.md): seçilen aydan itibaren ya da yalnız o ay; verilmezse bu aydan itibaren.
+   * Oran ay bazlı saklanır (setting_versions): önceki aylar kendi oranıyla kalır
+   */
+  posRateFrom: zSettingEffective.optional(),
   /** Kasası AsilPOS olan şube AsilPOS'tan çıkarken onay (posOffConfirmText) */
   confirmPosOff: z.boolean().optional(),
 });
@@ -396,8 +402,17 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     // birden açık kalmasın (src/lib/branch-features.ts featureChangeError)
     const closing = mevcut.active && !yeni.active;
     const kept = closing ? BRANCH_FEATURES.filter((f) => f.single).reduce((acc, f) => withFeature(acc, f.id, false), branchFeatures(mevcut)) : null;
-    const iptal = await db.transaction(async (tx) => {
+    const { iptal, posChange } = await db.transaction(async (tx) => {
       if (posOff) await putBranchSetting(tx, ASILPOS_GROUP, d.id, { switchDay: null }, me.name);
+      // POS oranı ay bazlı (sütun ilk sürümden önceki aylar için taban kalır): seçilen aydan itibaren sürüm yazılır
+      const eff = d.posRateFrom ?? { mode: "from" as const, month: currentMonthTR() };
+      const rate =
+        d.posRate !== undefined && yeni.kind === "fiziksel"
+          ? await applySettingChange(tx, { key: POS_RATE_KEY, branchId: d.id, value: d.posRate, month: eff.month, mode: eff.mode, by: me.name }, yeni.name)
+          : null;
+      // Sütun bu ayın oranını gösterir (Şubeler listesi, kurulum); hesap sürümlerden okur (ilk değişiklik başlangıç
+      // sürümünü de yazar: sütunun değişmesi geçmiş ayı değiştirmez)
+      const shownRate = rate ? await settingValueAt(tx, POS_RATE_KEY, currentMonthTR(), d.id) : undefined;
       await tx
       .update(s.branches)
       .set({
@@ -407,13 +422,13 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
         openedOn: yeni.openedOn,
         active: yeni.active,
         ...(kept ? { features: kept } : {}),
-        ...(d.posRate !== undefined ? { posRate: d.posRate } : {}),
+        ...(shownRate !== undefined ? { posRate: shownRate } : {}),
         ...(yeniEposta !== undefined ? { email: yeniEposta } : {}),
         updatedAt: new Date(),
       })
       .where(eq(s.branches.id, d.id));
       // Kapanan şubenin bekleyen kurulum kodları iptal (kurulu kasanın anahtarı değişmez)
-      return closing ? revokePendingInstalls(tx, d.id) : 0;
+      return { iptal: closing ? await revokePendingInstalls(tx, d.id) : 0, posChange: rate };
     });
     // Kasa kaynağı ya da durum değiştiyse AsilPOS kasaları değişmiş olabilir: bu sunucunun önbelleği hemen düşer
     forgetPosBranches();
@@ -421,7 +436,7 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
       mevcut.name === yeni.name ? null : `ad: ${mevcut.name} → ${yeni.name}`,
       mevcut.kind === yeni.kind ? null : `tür: ${mevcut.kind} → ${yeni.kind}`,
       mevcut.posSource === yeni.posSource ? null : `kasa: ${mevcut.posSource} → ${yeni.posSource}`,
-      d.posRate === undefined || mevcut.posRate === d.posRate ? null : `POS oranı: ${mevcut.posRate === undefined ? "?" : oranMetni(mevcut.posRate)} → ${oranMetni(d.posRate)}`,
+      posChange ? posChange.text : null,
       mevcut.active === yeni.active ? null : yeni.active ? "açıldı" : "kapatıldı",
       posOff ? "AsilPOS geçiş günü silindi" : null,
       yeniEposta === undefined ? null : yeniEposta ? `e-posta: ${yeniEposta}` : "e-posta silindi",

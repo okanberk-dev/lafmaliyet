@@ -615,16 +615,18 @@ takılan koşu yarıda iptal oluyordu). Aşağıdaki maddeler duruyor.
   muhasebeci için maliyet / maaş sızıntısı).
 - Kaynak metnine bakan kırılgan testleri (assert.match(src, /…/)) yeni işlerde davranış testleriyle değiştir.
 
-### P5. Ayarlar ay bazlı + 2027 bordro ve stopaj değerleri (yüksek; 2027 değerleri Ocak'tan önce)
-SGK oranları, yemek kartı, şube POS oranı değişince geçmiş aylar yeniden hesaplanıyor (Excel'den kalan "tek ayar"
-modeli). Ayarlar geçerlilik başlangıcıyla (ay) saklansın; hesap her ayı kendi ayarıyla yapsın. **Daraltıldı (27 Kasım
-2026, Vergi bölümü kaldırıldı):** kaldırılan modülün 2027 vergi kuralları (kurumlar ve geçici vergi, damga tutarları,
-vergi takvimi) artık yok. Kalan iş yalnız hâlâ kullanılan sabitlerin 2027'si: `src/lib/bordro/rules-2027.ts` (asgari
-ücret, ücretin gelir vergisi tarifesi ve damga oranı, SGK oranları ve PEK sınırları, asgari ücret desteği: nakit planının
-maaş ve SGK satırı; kira, serbest meslek ve internet reklamı stopajı: Gelir-gider'in "Kira stopajı" ve stopajlı sabit
-giderin net ödemesi), `PAYROLL_RULES`'a eklenir. Eklenmezse 2027 2026 değerleriyle hesaplanır (tahmini). Kodda gömülü
-öteki "2026"lar yıldan türesin. SGK işveren oranı Ayarlar'da %15,75 (Excel'den; Gelir-gider ve Maaşlar); nakit planının
-bordrosu yasal %19,75 — sahip/muhasebeci kararı bekliyor, ayar olarak sorulsun.
+### P5. Ayarlar ay bazlı + 2027 bordro ve stopaj değerleri (PR açık, dal `l10-bordro-2027`; KALANLAR L10)
+**30 Kasım 2026:** yarım dal `p5-ay-ayarlari` main'e taşındı (kaldırılan Vergi ve Mutabakat dosyaları düştü). Ayarlar'ın
+oranları, yemek kartı, Maaşlar › SGK oranları ve şubenin POS oranı `setting_versions`'ta "şu aydan itibaren" (göç 0108;
+bugünkü değerler ilk sürüm, rakam değişmez); kaydederken ay seçilir, geçmiş aylar değişmez, kapalı ay reddedilir.
+`src/lib/bordro/rules-2027.ts`: kanundan süren oranlar kaynaklı; açıklanmamış asgari ücret, GV tarifesi, istisna, PEK
+sınırları ve asgari ücret desteği 2026 ile ve panelde uyarıyla; açıklanınca `ACIKLANAN_2027`'ye girilir. Bir ayın her
+rakamı ve metni o ayın ayarıyla (Genel bakış, Satışlar, Sayım, Excel dahil); "Geri al" sürümleri tam önceki hâline döndürür;
+Ayarlar › Ay bazlı değişiklikler listeler ve kaldırır. SGK işveren: sahip "teşvik yok" dedi (30 Kasım), yasal %19,75.
+Belge: docs/AYARLAR.md.
+**Kalan:** birleşince Maaşlar › SGK oranları'ndan açık en eski aydan itibaren %19,75 (veri adımı; kapalı aylar %15,75);
+Aralık sonunda 2027 asgari ücreti ve GV tarifesi açıklanınca `ACIKLANAN_2027`; Şubeler › POS oranı formunda ay seçicisi
+yok (bu aydan itibaren yazar; yanlış ay Ayarlar › Ay bazlı değişiklikler'den kaldırılır).
 
 ### P6. Excel'den kalan sabit listeler ekrandan düzenlenebilsin (orta)
 Fatura kategorileri (mal / kafe dışı / demirbaş… rolüyle), hammadde kategorileri ve sayım grupları `src/lib/constants.ts`'te
@@ -679,7 +681,8 @@ doğrulanınca. Sonra Vercel'den `MODPOS_*` değişkenleri silinir; Aşama 3 (ta
 6. Yayından sonra el kontrolü (10 dk): kasa raporu, fatura, Z e-postası, raporlar; belge tarayıcı gerçek iPhone ve
    Android'de (vizör, otomatik çekim, tarama ekranı).
 7. Ayarlar › Muhasebeci paketi'ne muhasebecinin adresi; Marina gün sonu e-postası alıcıları Kasa › Rapor alıcıları'nda.
-8. Muhasebeciyle: SGK işveren oranı (%15,75 mi %19,75 mi).
+8. SGK işveren oranı: karar verildi (30 Kasım, teşvik yok): %19,75. L10 birleşince veri adımı: Maaşlar › SGK oranları'nda
+   açık en eski ay seçilip "şu aydan itibaren" %19,75 girilir (docs/AYARLAR.md §3).
 9. Yedekten geri yükleme provası (docs/YEDEK.md § 9) ve dış sağlık izleyicisi (`/api/health?isler=1`, ör. UptimeRobot).
 10. Gerçek Z / fiş fotoğrafları (adları gizlenmiş) — tarayıcı ve okuma regresyon seti için.
 11. ModPOS kaldırıldıktan sonra Vercel'den `MODPOS_API_KEY`, `MODPOS_API_KEY_*`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL`,

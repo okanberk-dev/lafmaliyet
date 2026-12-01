@@ -1,4 +1,4 @@
-import { Bug, Building2, Database, FileArchive, FileUp, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { Bug, Building2, CalendarRange, Database, FileArchive, FileUp, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -16,6 +16,8 @@ export const SETTINGS_SECTIONS = [
   // Personel yemek kartı: günlük tutar ve ayda gün (Maaşlar'da işaretli kişi; Faz 5)
   { id: "personel", label: "Personel yemek kartı", icon: Utensils },
   { id: "qr-menu", label: "QR menü", icon: QrCode },
+  // Ay bazlı ayarların kayıtlı değişiklikleri ve kaldırma (docs/AYARLAR.md)
+  { id: "ay-degisiklikleri", label: "Ay bazlı değişiklikler", icon: CalendarRange },
   // Ay sonu stoğunun değerleme yöntemi: ilk giren ilk çıkar (FIFO) başlangıç ayı (docs/STOK-DEGERLEME.md)
   { id: "stok", label: "Stok değerleme", icon: Layers },
   // Beyan edilmiş ayı kapatma ve kapalı döneme düşen kayıtlar (docs/DONEM-KAPANISI.md)

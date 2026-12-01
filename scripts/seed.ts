@@ -398,7 +398,8 @@ export async function runSeed({
         await tx.execute(
           sql.raw(
             `TRUNCATE ${SERIAL_TABLES.filter((t) => t !== "users")
-              .concat(["settings", "months", "pos_mappings", "notification_log", "parasut_sync_runs", "expense_entries"])
+              // Ay bazlı ayarların sürümleri ayarlarla birlikte gider (yoksa eski sürüm tohumun değerini ezerdi)
+              .concat(["settings", "setting_versions", "months", "pos_mappings", "notification_log", "parasut_sync_runs", "expense_entries"])
               .concat(wipeCari ? ["supplier_allocations", "supplier_entries"] : [])
               .join(", ")} RESTART IDENTITY CASCADE`,
           ),

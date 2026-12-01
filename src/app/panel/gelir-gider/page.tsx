@@ -256,7 +256,8 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
         shopOrders: rec!.shop.orders,
         bookings: rec!.karaoke.bookings,
         // KDV dahil döküm: kafe + mağaza + karaoke (kasada ödenen ve elle girilen siparişler bu üçünün dışında)
-        ...siteGross(rec!, model.settings.kdv, model.settings.kdvHizmet),
+        // Ayın KDV oranları (docs/AYARLAR.md): oran sonradan değişse de geçmiş ayın KDV'si kendi değeriyle
+        ...siteGross(rec!, model.settingsAt(m).kdv, model.settingsAt(m).kdvHizmet),
         manualOrders: rec!.manual.orders,
         manualNet: rec!.manual.netMinor / 100,
         // Kasada ödenen uygulama / web siparişleri (ModPOS'ta da var) ve iadesi bekleyen karaoke: bilgi, ciroya girmez
@@ -269,6 +270,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
     // Günlük işle aynı aylar: bu ay ve önceki iki ay (geç gelen iadeler kapanmış ayı düşürür)
     refreshMonths: salesMonthsToPull(`${current}-01`).filter((m) => m >= SITE_SALES_FIRST_MONTH),
     sitePanelUrl: `${siteUrl()}/admin`,
+    // Bu ayın oranı (açıklama metni); her ayın satırı yukarıda kendi ayının oranıyla
     kdvRate: model.settings.kdv,
     serviceKdvRate: model.settings.kdvHizmet,
     switchDay: model.settings.asilposGecisGunu,
@@ -343,7 +345,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       <div id="kar-zarar" className="mb-6 grid scroll-mt-20 grid-cols-2 gap-3 lg:grid-cols-4">
         <StatBreakdown
           title={`${year} cirosu`}
-          description={`Ay ay ciro (KDV hariç): Satışlar'a girilen POS cirosundan ${pct(model.ds.settings.kdv, 0)} KDV düşülür (HİZMET işaretli satırlar, karaoke odası: ${pct(model.ds.settings.kdvHizmet, 0)}); laffogato.net online satışları (KDV hariç) eklenir. Yıl kartlarına bu aya kadar, POS cirosu girilmiş aylar girer (Genel bakış ve Claude da aynı kuralla).${openableHref(viewer.role, "/panel/satislar") ? " Aya dokununca Satışlar'da o ay açılır." : ""}`}
+          description={`Ay ay ciro (KDV hariç): Satışlar'a girilen POS cirosundan ayın KDV'si düşülür (bu ay ${pct(model.ds.settings.kdv, 0)}; HİZMET işaretli satırlar, karaoke odası: ${pct(model.ds.settings.kdvHizmet, 0)}); laffogato.net online satışları (KDV hariç) eklenir. Yıl kartlarına bu aya kadar, POS cirosu girilmiş aylar girer (Genel bakış ve Claude da aynı kuralla).${openableHref(viewer.role, "/panel/satislar") ? " Aya dokununca Satışlar'da o ay açılır." : ""}`}
           groups={breakdown.revenue}
           total={revenueNet}
           totalLabel="Ciro (KDV hariç)"

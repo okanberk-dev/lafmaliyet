@@ -399,8 +399,12 @@ export function pnlYearTotal(model: Pick<Model, "pnlValue">, calcs: PnlMonthCalc
 
 // ---------------------------------------------------------------------------- Çalışma kitabı
 
+/** Ürün kartından gelen sütunların notu: bugünkü kart ve ayarlar (docs/AYARLAR.md §2), ayın ayarı değil */
+const TODAY_CARD = "Bugünkü ürün kartı ve ayarlarıyla (fiyat, KDV, fire, komisyon bugünün; Ayarlar sayfasındaki ayın oranı değil).";
+
 export function buildWorkbook(model: Model, month: string, extras: ExportExtras): ExcelJS.Workbook {
-  const st = model.settings;
+  // Ayarlar sayfası dosyanın ayında geçerli ayarı gösterir (docs/AYARLAR.md): tutarlar da o ayın ayarıyla hesaplı
+  const st = model.settingsAt(month);
   const now = extras.now ?? new Date();
   const wb = new ExcelJS.Workbook();
   // Dosya özellikleri (Dosya › Bilgi): rapor adı, dönem, kapsam
@@ -459,8 +463,12 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
     { x: 3, y: 1, landscape: true },
   );
   const ukHeader = headerRow(uk, colHeaders(uk));
-  ukHeader.getCell("mp").note = "Birim kâr × satış adedi. Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.";
-  for (const k of ["profit", "margin", "ratio", "sug"]) ukHeader.getCell(k).note = "Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.";
+  // Ürün kartı bugünün (docs/AYARLAR.md §2): ayın yalnız adedi; ayın brüt kârı Özet › Brüt kâr (indirim öncesi) ayın ayarıyla
+  const noRecipe = "Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.";
+  ukHeader.getCell("mp").note = `Birim kâr × satış adedi. ${TODAY_CARD} Ayın ayarıyla brüt kâr Özet › Brüt kâr (indirim öncesi). ${noRecipe}`;
+  ukHeader.getCell("mn").note = `Net satış × satış adedi. ${TODAY_CARD}`;
+  for (const k of ["net", "kom", "cost", "total", "fire"]) ukHeader.getCell(k).note = TODAY_CARD;
+  for (const k of ["profit", "margin", "ratio", "sug"]) ukHeader.getCell(k).note = `${TODAY_CARD} ${noRecipe}`;
   for (const p of model.products) {
     const qty = sold.get(p.product.id) ?? 0;
     // Reçetesi boş üründe kâr, marj, oran ve önerilen fiyat boş: maliyeti bilinmiyor, ~%98 marjla sıralamanın başına
@@ -591,7 +599,7 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
     wb,
     "Ayarlar",
     [
-      { key: "k", header: "Ayar", width: 40 },
+      { key: "k", header: `Ayar (${monthLabel(month)} ayında geçerli)`, width: 40 },
       { key: "v", header: "Değer", width: 14 },
       { key: "x", header: "Açıklama", width: 90 },
     ],
@@ -719,7 +727,7 @@ function fillGuide(ws: ExcelJS.Worksheet, wb: ExcelJS.Workbook, model: Model, mo
     ["Formüller", "Faturalar'daki Net, Ay ve Tedarikçiye ödenen KDV sütunları ile Aylık Alımlar tablosu formüldür; Faturalar'da bir tutarı düzeltirseniz özet de güncellenir. KDV sütunu KDV toplamı bilinen (Paraşüt'ten gelen) faturada tutardır, tevkifatı ayrı sütunda. Diğer sekmelerdeki rakamlar panelin hesapladığı değerlerdir."],
     [
       "KDV",
-      `Menü fiyatları KDV dahil (%${num(model.settings.kdv * 100, 1)}; karaoke gibi hizmet satışları %${num(model.settings.kdvHizmet * 100, 1)}); malzeme ve gider tutarları KDV hariçtir (alışta ödenen KDV indirilebildiği için).`,
+      `Menü fiyatları KDV dahil (${monthLabel(month)}: %${num(model.settingsAt(month).kdv * 100, 1)}; karaoke gibi hizmet satışları %${num(model.settingsAt(month).kdvHizmet * 100, 1)}); malzeme ve gider tutarları KDV hariçtir (alışta ödenen KDV indirilebildiği için).`,
     ],
   ]);
   // Sayfa listesi: başlıklı tablo, adına tıklayınca sayfa açılır
@@ -808,7 +816,11 @@ function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: Retur
   // Dosya bu sekmede açılır (wb.views activeTab)
   const view: Partial<ExcelJS.WorksheetView> & { tabSelected: boolean } = { state: "frozen", xSplit: 0, ySplit: 1, tabSelected: true };
   ws.views = [view];
-  headerRow(ws, colHeaders(ws));
+  const ozHeader = headerRow(ws, colHeaders(ws));
+  // Kategori sütunları ürün kartından (bugünün; docs/AYARLAR.md §2): ayın yalnız adedi. Kategori brüt kârlarının toplamı
+  // soldaki ayın ayarıyla "Brüt kâr (indirim öncesi)" satırını tutmayabilir
+  for (const k of ["cm", "cu", "cr"]) ozHeader.getCell(k).note = TODAY_CARD;
+  ozHeader.getCell("cp").note = `Birim kâr × ${catLabel} satış adedi. ${TODAY_CARD} Ayın ayarıyla brüt kâr soldaki "Brüt kâr (indirim öncesi)" satırında; toplamları tutmayabilir.`;
 
   const t = d.theoretical;
   const lines: OverviewLine[] = [{ k: `${label.toLocaleUpperCase("tr-TR")} – PARA NEREYE GİTTİ? (KDV hariç)`, section: true }];
@@ -902,7 +914,7 @@ function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: Retur
   lines.push({ k: `Faturaya göre maliyet oranı (${name} alımları)`, v: d.invoiceCostRatio, fmt: PCT, note: d.profitBasis.sharedNote ?? undefined });
   const best = d.bestProduct;
   lines.push({ k: `${name} ayında en çok kâr getiren ürün`, v: best ? (best.p.product.size === "Tek" ? best.p.product.name : `${best.p.product.name} (${best.p.product.size})`) : null });
-  if (best) lines.push({ k: "… o ürünün brüt kârı", v: best.profit });
+  if (best) lines.push({ k: "… o ürünün brüt kârı (bugünkü ürün kartıyla)", v: best.profit });
   lines.push({ k: "Fiyatı gözden geçirilmesi gereken ürün sayısı (Düşük kâr)", v: d.lowProfitCount, fmt: "#,##0" });
 
   lines.push({ k: "" });
@@ -1030,7 +1042,8 @@ function addPnl(wb: ExcelJS.Workbook, model: Model, month: string) {
 function addStock(wb: ExcelJS.Workbook, model: Model, month: string) {
   const label = monthLabel(month);
   const sheet = model.stockSheet(month);
-  const vat = stockVatSummary(sheet, model.settings);
+  // Ayın alış KDV'leri: sayfanın toplamı (stockSheet) da ayın oranıyla
+  const vat = stockVatSummary(sheet, model.settingsAt(month));
   const ws = addSheet(
     wb,
     `Sayım ${label}`,
@@ -1571,7 +1584,8 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
  * (bilgi)" ve ayrı satırda toplanır (şube ayrımı)
  */
 function addPeople(wb: ExcelJS.Workbook, model: Model, month: string, investments: ExportExtras["investments"], branchFile = false) {
-  const st = model.settings;
+  // Ayın oranları ve yemek kartı tutarı: tutarlar (personnelFor) da bununla hesaplı
+  const st = model.settingsAt(month);
   const label = monthLabel(month);
 
   // ---------------------------------------------------------------- Personel

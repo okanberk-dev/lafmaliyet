@@ -32,7 +32,7 @@ test("SITE-SATIS.md: sözleşmeyi okuyan yerler (Gelir-gider'in online geliri ve
   assert.doesNotMatch(doc, /\*\*Nakit planı › KDV\s+tahmini\*\*/);
   // Belgenin söylediği yer gerçekten okuyor: KDV hariç online gelir sitenin KDV'sini düşer
   assert.match(read("src/lib/site-sales/calc.ts"), /vat: siteVat\(s, kdvRate, serviceRate\),/);
-  assert.match(read("src/lib/calc/engine.ts"), /siteRevenue\(r, st\.kdv, st\.kdvHizmet\)/);
+  assert.match(read("src/lib/calc/engine.ts"), /siteRevenue\(r, sm\.kdv, sm\.kdvHizmet\)/);
 });
 
 // ── docs/planlar: KALAN-ISLER (yeni oturumun başladığı yer) ve 26 Ekim denetimi ─────────────────────────────────────
