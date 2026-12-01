@@ -11,6 +11,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 1 Aralık 2026)
 
+- **EX1 PR 9: sürüm 2, motorda tek kuruş politikası** (1 Aralık; dal `ex1-surum2-tek-kurus`; sürüm 0.7.1, iç düzenleme: Ayarlar'da
+  sürüm 2 seçilmedikçe rakam değişmez; [docs/AYARLAR.md](docs/AYARLAR.md) §7, [docs/KOMISYON.md](docs/KOMISYON.md) §6,
+  [docs/hesap-sozlesmesi.md](docs/hesap-sozlesmesi.md) §12): `createModel › tekKurus(ay)` (sürüm ≥ 2) ile Gelir-gider'in
+  hesaplanan her hücresi kuruş, bölüm / gider / kâr `sumKurus`; şube-ay POS komisyonu (kartsız dahil) kuruş, "Tümü" Σ şube;
+  `posNet` byDay olmayan dalı net kuruş, KDV = ciro − net; kasadan gelen pay tutardan türer (H7); Satışlar'ın kartsız ay
+  komisyonu `dagit` ile Gelir-gider'in tutarını satırlara böler. Sürüm 1 aylar bit düzeyinde aynı (çıpa ve golden değişmedi;
+  eski beklentiler "sürüm 1" başlıklı); ara değerler ham (zincir testi). Yeni `tests/tek-kurus-surum2.test.ts`. **PR 11c gelmeden
+  sürüm 2 etkinleştirilmez** (muhasebe paketi ve çalışma kitabı yıl sütunu değişmedi); etkinleştirme ayrı veri adımı, sahibin
+  onayıyla. `docs/hesap-sozlesmesi.md` değişti: **kasa deposunda eş PR gerekli** (SHA sabiti). Sıradaki: EX1 PR 10.
 - **EX1 PR 8: hesap kuralı sürümü altyapısı** (1 Aralık; dal `ex1-hesap-kurali-surumu`; sürüm 0.7.0, iç düzenleme, rakam
   değişmez; [docs/AYARLAR.md](docs/AYARLAR.md) §7): ay bazlı yeni ayar `hesapSurumu` (tamsayı 1..3, taban 1; `CALC_VERSION_KEY`).
   Ayarlar › Hesap kuralı sürümü kartı (yalnız yönetici; `saveCalcRuleVersion`): yalnız "şu aydan itibaren", geriye dönmez

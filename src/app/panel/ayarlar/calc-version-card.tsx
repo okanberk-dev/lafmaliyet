@@ -17,14 +17,14 @@ import { SectionCard } from "./section-card";
 
 /** Yalnız "şu aydan itibaren" girilir: "yalnız bu ay" bu ayarda yoktur (sürüm geriye dönmez) */
 const FROM_ONLY = ["from"] as const;
-/** Geçmiş açık ay seçilince seçicinin "rakam yeniden hesaplanır" demesi yanlış olur: bu sürümde hiçbir rakam değişmez */
-const PAST_NOTE = "Geçmiş açık aylar dahil: şimdilik hiçbir rakam değişmez.";
+/** Geçmiş açık ay seçilince seçicinin genel "rakam yeniden hesaplanır" metni yerine: değişen yalnız sürüm 2 ve üstüdür */
+const PAST_NOTE = "Geçmiş açık aylar dahil: sürüm 2 ve üstünde bu aylardaki tutarlar kuruş düzeyinde yeniden hesaplanır; sürüm 1 bugünkü hesaptır.";
 
 /**
  * Ayarlar › Hesap kuralı sürümü (EX1 PR 8; yalnız yönetici: Ayarlar sayfası requireAdmin ister): rakam değiştiren
- * hesap kurallarının ay ay hangi sürümle çalışacağı. Sürüm 1 bugünkü kurallardır (taban); 2 ve 3 ileride rakam değiştiren
- * kurallar içindir. Bu sürümde hiçbir kural değere bakmaz: sürümü değiştirmek hiçbir rakamı değiştirmez. Değişiklik
- * Ay bazlı değişiklikler'de listelenir ve oradan kaldırılır
+ * hesap kurallarının ay ay hangi sürümle çalışacağı. Sürüm 1 bugünkü kurallardır (taban); sürüm 2 tek kuruş politikasıdır
+ * (EX1 PR 9; açık aylarda tutarlar kuruş düzeyinde değişir); 3 ileride personel maliyeti kuralı içindir ve şimdilik 2 gibi
+ * çalışır. Değişiklik Ay bazlı değişiklikler'de listelenir ve oradan kaldırılır
  */
 export function CalcVersionCard({
   months,
@@ -56,7 +56,9 @@ export function CalcVersionCard({
     if (!res) return;
     if (!res.ok) return void toast.error(res.error);
     setDraft(null);
-    toast.success(res.data.change ?? "Değişiklik yok", { description: "Hiçbir hesap kuralı henüz sürüme bakmıyor: rakamlar değişmedi." });
+    toast.success(res.data.change ?? "Değişiklik yok", {
+      description: value >= 2 ? "Seçilen aydan itibaren Gelir-gider tutarları kuruşa yuvarlanır; açık aylarda rakamlar kuruş düzeyinde değişti." : "Sürüm 1: bugünkü hesap, rakamlar bugünkü hâline döndü.",
+    });
     router.refresh();
   }
 
@@ -67,7 +69,7 @@ export function CalcVersionCard({
       title="Hesap kuralı sürümü"
       summary={`Bu ay: sürüm ${now}`}
       dirty={dirty}
-      description="Rakam değiştiren hesap kuralları ay ay bir sürümle açılır. Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Şimdilik hiçbir hesap kuralı bu sürüme bakmıyor: sürümü değiştirmek hiçbir rakamı değiştirmez. 2 ve 3'ü yalnız yeni bir kural duyurulduğunda ve ne zaman girileceği söylendiğinde girin."
+      description="Rakam değiştiren hesap kuralları ay ay bir sürümle açılır. Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Sürüm 2 tek kuruş politikasıdır: Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı ile toplam her zaman tutar, kartsız ayda Satışlar komisyonu Gelir-gider'e eşit olur; ay kârı birkaç kuruş değişir. Muhasebe paketi bu kurala henüz geçmedi, sürüm 2'yi yalnız duyurulduğunda ve ne zaman girileceği söylendiğinde girin. Sürüm 3 sonraki bir kural içindir; şimdilik sürüm 2 gibi çalışır."
       actions={
         dirty ? (
           <>
@@ -99,7 +101,8 @@ export function CalcVersionCard({
         </Field>
         {dirty && !problem ? (
           <p className="text-xs text-ink-mute">
-            {fromMonthAblative(eff.month)} itibaren sürüm {value} olur, sonraki kayıtlı değişikliğe kadar. Şimdilik hiçbir rakam değişmez.
+            {fromMonthAblative(eff.month)} itibaren sürüm {value} olur, sonraki kayıtlı değişikliğe kadar.{" "}
+            {value >= 2 ? "Açık aylarda tutarlar kuruş düzeyinde değişir; kapanmış aylar değişmez." : "Rakamlar bugünkü hesaba döner."}
           </p>
         ) : null}
       </CardContent>

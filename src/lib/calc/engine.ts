@@ -1,5 +1,5 @@
 import { categoryPart, GOODS_PART, goodsPart, invoiceParts } from "../invoice-split";
-import { kurus } from "../money";
+import { dagit, kurus, sumKurus } from "../money";
 import {
   COMMISSION_CATEGORY,
   FIXED_SECTIONS,
@@ -44,6 +44,7 @@ import type {
   Settings,
   Staff,
   StaffVersion,
+  TillMonth,
   Unit,
   WasteEntry,
 } from "./types";
@@ -841,7 +842,7 @@ export function personnelExtraText(
 /**
  * Banka POS komisyonunun bir şubesi (posCommission), şubenin kendi görünümündeki tutarla: kasa kartı varsa kart × şubenin
  * oranı (kuruşa yuvarlanır); yoksa kartsız ay formülü (`kartsizAyPosOf`): ciro × Ayarlar'daki oran × şubenin banka kartı payı
- * (yuvarlanmaz)
+ * (sürüm 1 aylarda yuvarlanmaz; hesap kuralı sürümü 2'de kuruşa yuvarlanır)
  */
 export interface PosCommissionPart {
   branchId: string | null;
@@ -1265,10 +1266,19 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   const stNow = ds.currentMonth ?? currentMonthTR();
   const stOf = (month: string): Settings => (month === stNow || !ds.settingVersions?.length ? st : resolveMonth(month));
   /**
-   * Ayın hesap kuralı sürümü (EX1 PR 8; `hesapSurumu` ay ayarı, docs/AYARLAR.md): rakam değiştiren kuralın ayda işleyip
-   * işlemeyeceğini söyler. Bu sürümde hiçbir kural buna BAKMAZ: yalnız okunur ve dışarı verilir
+   * Ayın hesap kuralı sürümü (EX1 PR 8; `hesapSurumu` ay ayarı, docs/AYARLAR.md §7): rakam değiştiren kuralın ayda işleyip
+   * işlemeyeceğini söyler. Kural koduna yalnız `tekKurus` aracılığıyla bakılır (tests/hesap-kurali-surumu.test.ts)
    */
   const calcVersionOf = (month: string): number => stOf(month).hesapSurumu;
+  /**
+   * Sürüm 2: tek kuruş politikası (EX1 PR 9; docs/hesap-sozlesmesi.md §12). Ayın sürümü 2 ve üstüyse motorun ürettiği
+   * çıktı tutarı (Gelir-gider hücresi, şube-ay POS komisyonu, ciro KDV hariç) kuruşa yuvarlanır, toplamlar yuvarlanmış
+   * tutarlardan tamsayı kuruşta alınır, Satışlar'ın kartsız ay komisyonu Gelir-gider'in tutarını satırlara paylaştırır ve
+   * kasadan gelen paylar tutarlardan türetilir. Sürüm 1 aylar (kapalı aylar dahil) aşağıdaki "sürüm 1" dallarından, bugünkü
+   * ham yoldan geçer: o dallar silinmez (kapanışta sürüm 2 ile kapanmış ay olabilir ama sürüm 1 ayları da vardır).
+   * Ara değerler (stok, devir, ürün maliyeti, maliyet oranı, oranlar) her sürümde ham kalır; yuvarlama yalnız çıktıdadır
+   */
+  const tekKurus = (month: string): boolean => calcVersionOf(month) >= 2;
   const ingById = new Map(ds.ingredients.map((i) => [i.id, i]));
   const catById = new Map(ds.categories.map((c) => [c.id, c]));
   const productById = new Map(ds.products.map((p) => [p.id, p]));
@@ -1288,10 +1298,22 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   function cardShareOf(month: string): { rate: number; source: "manual" | "kasa" | "ayar" } {
     return cardShareOfInfo(monthInfo.get(month), month);
   }
+  /**
+   * Sürüm 2: kasadan türeyen pay tutarlardan türetilir (Σ tutar ÷ Σ ciro, en çok 1); kasa kaydındaki 4 ondalıklı pay yalnız
+   * gösterim içindir ve tutar hesabına girmez (cash-month.ts üretmeye devam eder). Tutar yoksa (eski kayıt) kayıtlı pay
+   */
+  const exactTillShare = (till: TillMonth, kind: "card" | "bank"): number | null => {
+    const stored = kind === "card" ? till.cardShare : (till.bankShare ?? null);
+    if (typeof till.card !== "number" || !(till.posRevenue > 0)) return stored;
+    return Math.min(1, (kind === "bank" ? till.card : till.card + (till.mealCard ?? 0)) / till.posRevenue);
+  };
   function cardShareOfInfo(info: Month | undefined, month: string): { rate: number; source: "manual" | "kasa" | "ayar" } {
     const v = info?.cardShare ?? null;
     if (v === null) return { rate: stOf(month).kartOrani, source: "ayar" };
-    return { rate: v, source: info?.sources?.cardShare === "kasa" ? "kasa" : "manual" };
+    const fromKasa = info?.sources?.cardShare === "kasa";
+    // Elle yazılan oran olduğu gibi kalır; kasadan gelen pay sürüm 2'de tutardan türer
+    const exact = tekKurus(month) && fromKasa && info?.kasa ? exactTillShare(info.kasa.till, "card") : null;
+    return { rate: exact ?? v, source: fromKasa ? "kasa" : "manual" };
   }
   /**
    * Banka POS komisyonunun kart payı (Gelir-gider `commission:pos`; denetim E-43, vergi planı K12a): yalnız banka kartı.
@@ -1309,6 +1331,15 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const base = cardShareOfInfo(info, month);
     const till = info?.kasa?.till;
     const bank = till?.bankShare ?? null;
+    if (tekKurus(month) && till) {
+      // Sürüm 2: banka ve yemek kartı payı tutarlardan (Σ banka ÷ Σ ciro); 4 ondalığa yuvarlanmaz, elle oran aynen
+      const exactBank = exactTillShare(till, "bank");
+      if (exactBank === null || base.source === "ayar") return { ...base, split: false, meal: null };
+      const exactMeal = Math.max(0, (exactTillShare(till, "card") ?? exactBank) - exactBank);
+      if (base.source === "kasa") return { rate: exactBank, source: "kasa", split: true, meal: exactMeal };
+      return { rate: Math.max(0, base.rate - exactMeal), source: "manual", split: true, meal: exactMeal };
+    }
+    // Sürüm 1: bugünkü yol (pay 4 ondalığa yuvarlanmış)
     if (!till || bank === null || base.source === "ayar") return { ...base, split: false, meal: null };
     const meal = Math.max(0, Math.round(((till.cardShare ?? bank) - bank) * 10_000) / 10_000);
     if (base.source === "kasa") return { rate: bank, source: "kasa", split: true, meal };
@@ -1332,12 +1363,15 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     m.sources?.posRevenue === "kasa" && m.sources.cardShare !== "manual" && typeof m.kasa?.till.card === "number" ? m.kasa.till.card : null;
   /**
    * Kartsız ay formülü: kasa kartı olmayan şube-ayının banka POS komisyonu = ciro × Ayarlar'daki komisyon oranı × o ayın
-   * banka kartı payı; kuruşa yuvarlanmaz. Ölçüt ayın yaşı değil kasa kartının yokluğudur (elle yazılmış ciro ya da oran
-   * dahil). Kapalı ay ve beyan edilmiş rakamlar ile tests/hesap-uyumu-faz1 bu tutara bağlı. Tek şube görünümünün tutarı
-   * da budur
+   * banka kartı payı. Sürüm 1 aylarda kuruşa yuvarlanmaz: kapalı ay ve beyan edilmiş rakamlar ile tests/hesap-uyumu-faz1
+   * bu tutara bağlı ("sürüm 1" dalı, silinmez). Sürüm 2'de (tekKurus) şube-ay parçası kuruşa yuvarlanır. Ölçüt ayın yaşı
+   * değil kasa kartının yokluğudur (elle yazılmış ciro ya da oran dahil). Tek şube görünümünün tutarı da budur
    */
-  const kartsizAyPosOf = (m: Month | undefined, month: string): number =>
-    (m?.posRevenue ?? 0) * stOf(month).komisyon * bankShareOfInfo(m, month).rate;
+  const kartsizAyPosOf = (m: Month | undefined, month: string): number => {
+    const raw = (m?.posRevenue ?? 0) * stOf(month).komisyon * bankShareOfInfo(m, month).rate;
+    // Sürüm 2: şube-ay parçası kuruşa yuvarlanır (kart yolundaki kuralla aynı); sürüm 1 ham kalır
+    return tekKurus(month) ? kurus(raw) : raw;
+  };
   /**
    * Banka POS komisyonu, tek fonksiyon (hesap sözleşmesi §10; 23 Kasım 2026): Σ şube (banka kartı × şubenin POS oranı).
    * Yemek kartının komisyonu kendi faturasıyla (Komisyon giderleri), banka kartına girmez. Gelir-gider'in
@@ -1345,9 +1379,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    *
    * "Tümü" şube görünümlerinin TOPLAMIDIR (denetim 28 Kasım 2026; tests/kart-komisyonu-tumu.test.ts): şube şube
    * (Month.byBranch), her şube kendi görünümündeki tutarla. Kasa kartı olan şube kart × kendi oranı (kuruşa yuvarlanır);
-   * kasa kartı olmayan şube (elle yazılmış ciro) kartsız ay formülüyle (`kartsizAyPosOf`, yuvarlanmaz): kendi görünümünde de öyle
+   * kasa kartı olmayan şube (elle yazılmış ciro) kartsız ay formülüyle (`kartsizAyPosOf`): kendi görünümünde de öyle
    * okunur. Önceden kartsız şube "Tümü"de şubenin oranıyla, kendi görünümünde Ayarlar'daki oranla sayılıyordu: iki tutar
-   * tutmuyordu. Toplam: kuruşa yuvarlanmış kart tutarları + yuvarlanmamış kartsız ay tutarları.
+   * tutmuyordu. Toplam, sürüm 1'de: kuruşa yuvarlanmış kart tutarları + yuvarlanmamış kartsız ay tutarları; sürüm 2'de her
+   * parça kuruştur ve toplam tamsayı kuruşta (`sumKurus`), yani "Tümü" şubelerin kuruşlarının tam toplamıdır.
    *
    * Ayın hiçbir şubesinde kasa kartı yoksa null: kartsız ay formülü (Satışlar satır × komisyon × kartlı oran; Gelir-gider
    * `kartsizAyPos`: "Tümü"de yine şube şube)
@@ -1366,6 +1401,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       if (!((m.posRevenue ?? 0) > 0)) return [];
       return [{ branchId, card: null, rate: stOf(month).komisyon, amount: kartsizAyPosOf(m, month) }];
     });
+    // Sürüm 2: her parça kuruş; toplam tamsayı kuruşta (Σ şube, kuruşu kuruşuna)
+    if (tekKurus(month)) return { amount: sumKurus(parts.map((p) => p.amount)), parts };
     const sum = (list: PosCommissionPart[]) => list.reduce((a, p) => a + p.amount, 0);
     const cards = kurus(sum(parts.filter((p) => p.card !== null)));
     const legacy = parts.filter((p) => p.card === null);
@@ -1379,6 +1416,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    */
   function kartsizAyPos(month: string): number {
     const info = monthInfo.get(month);
+    // Sürüm 2: Σ yuvarlanmış şube, tamsayı kuruşta ("Tümü" = Σ şube); sürüm 1 ham toplam
+    if (tekKurus(month) && info?.byBranch) return sumKurus(Object.values(info.byBranch).map((m) => kartsizAyPosOf(m, month)));
     return info?.byBranch ? Object.values(info.byBranch).reduce((a, m) => a + kartsizAyPosOf(m, month), 0) : kartsizAyPosOf(info, month);
   }
   /** Şubenin adı (komisyonun açıklaması); kütükte yoksa kimliği */
@@ -1815,12 +1854,27 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // oran)
     const pos = salesPosCommission(month)?.amount ?? null;
     const listRevenue = raw.reduce((a, l) => a + l.revenue, 0);
-    const base = raw.map((line) => {
+    // Sürüm 2, kasa kartı olmayan ay: Gelir-gider'in komisyonu (kartsız ay formülü, kuruş) satırlara ciro payıyla
+    // paylaştırılır (`dagit`): Satışlar komisyonu = Gelir-gider komisyonu, satırların toplamı tam o tutar. Ayın cirosu
+    // girilmemişse Gelir-gider'in tutarı yoktur (0, ay kâra girmez): satır formülünün toplamı kuruşa yuvarlanıp paylaştırılır
+    let kartsizPaylar: number[] | null = null;
+    if (pos === null && tekKurus(month) && raw.length) {
+      const target = monthInfo.get(month)?.posRevenue != null ? kartsizAyPos(month) : kurus(raw.reduce((a, l) => a + l.revenue * sm.komisyon * cardShare, 0));
+      const weights = raw.map((l) => Math.max(0, l.revenue));
+      kartsizPaylar = weights.some((w) => w > 0) ? dagit(target, weights) : raw.map(() => 0);
+    }
+    const base = raw.map((line, i) => {
       const product = line.productId ? productById.get(line.productId) : undefined;
       const pc = product ? computeProduct(product) : undefined;
       // Hizmet satışı (karaoke odası) kendi KDV oranıyla; ürünler satış KDV'siyle
       const net = line.revenue / (1 + (line.isService ? sm.kdvHizmet : sm.kdv));
-      const commission = pos === null ? line.revenue * sm.komisyon * cardShare : listRevenue > 0 ? (pos * line.revenue) / listRevenue : 0;
+      const commission = kartsizPaylar
+        ? kartsizPaylar[i]
+        : pos === null
+          ? line.revenue * sm.komisyon * cardShare
+          : listRevenue > 0
+            ? (pos * line.revenue) / listRevenue
+            : 0;
       return { line, pc, net, commission };
     });
     // Ortalama maliyet oranı yalnız reçeteli ürünlerden: reçetesi boş ürünün maliyeti 0 sayılırsa oranı düşürür, o
@@ -1861,7 +1915,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       revenue,
       net,
       cost: sum(lines.map((l) => l.cost)),
-      commission: sum(lines.map((l) => l.commission)),
+      commission: kartsizPaylar ? sumKurus(lines.map((l) => l.commission)) : sum(lines.map((l) => l.commission)),
       grossProfit,
       margin: safeDiv(grossProfit, net),
       matchedNet,
@@ -2764,11 +2818,13 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const service = Math.min(Math.max(revenue, 0), monthSales(month).serviceRevenue);
     const dv = info?.kasa?.till.dayVat;
     const sm = stOf(month);
+    // Sürüm 2: ciro KDV hariç kuruşa yuvarlanır, KDV = ciro − net (ikisinin toplamı ciroyu tutar); gün gün yolda da aynı kural
+    const tek = tekKurus(month);
     if (!dv || info?.sources?.posRevenue !== "kasa") {
       const net = (revenue - service) / (1 + sm.kdv) + service / (1 + sm.kdvHizmet);
-      return { net, vat: revenue - net, byDay: false };
+      return tek ? { net: kurus(net), vat: kurus(revenue - kurus(net)), byDay: false } : { net, vat: revenue - net, byDay: false };
     }
-    const r2 = (v: number) => Math.round(v * 100) / 100;
+    const r2 = tek ? kurus : (v: number) => Math.round(v * 100) / 100;
     // AsilPOS'un dökümü bilinen günlerin HİZMET satırları (AsilPOS'un ay satırları) o dökümün içinde
     const lafService = dv.known.days ? sum((linesByMonth.get(month) ?? []).filter((l) => l.asilpos && l.isService).map((l) => l.revenue)) : 0;
     const rest = Math.max(0, revenue - dv.known.revenue);
@@ -2841,8 +2897,14 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       const c = companyInfo.get(month);
       return c ? { days: prorationDays(c, closedMonth), open: c.openDays ?? 0 } : { days, open: openDays };
     };
+    // Sürüm 2 (tek kuruş politikası, tekKurus): hesaplanan her hücre çıkışta kuruşa yuvarlanır, elle girilen değer girildiği
+    // gibi kalır; bölüm ve ay toplamları yuvarlanmış hücrelerden tamsayı kuruşta alınır. Ara değerler (stok akışı, oranlar)
+    // ham kalır: yuvarlama yalnız bu çıktıda. Sürüm 1 ay bugünkü ham yoldan geçer
+    const tek = tekKurus(month);
+    const out = (v: number): number => (tek ? kurus(v) : v);
     const cells = new Map<string, PnlCell>();
-    const auto = (key: string, computed: number) => {
+    const auto = (key: string, computedRaw: number) => {
+      const computed = out(computedRaw);
       const ov = overrides.get(key);
       const cell: PnlCell =
         ov !== undefined
@@ -2868,18 +2930,26 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       bySupplier.set(s, (bySupplier.get(s) ?? 0) + g);
     }
     let purchases = 0;
-    for (const [s, v] of bySupplier) {
+    const purchaseParts: number[] = [];
+    for (const [s, raw] of bySupplier) {
+      const v = out(raw);
       cells.set(`purchase:${s}`, { value: v, computed: v, overridden: false });
       purchases += v;
+      purchaseParts.push(v);
     }
-    purchases += manual("manual:diger_mal");
+    const otherGoods = manual("manual:diger_mal");
+    purchases += otherGoods;
+    purchaseParts.push(otherGoods);
     // Aylık harcamalar: mal kategorileri mal alımına (devir hesabından önce), ötekiler aşağıda bölümlerine
     const exp = expenseAmounts(month).filter((x) => x.total || x.cat.active);
     for (const x of exp) {
       if (x.cat.section !== "mal") continue;
-      cells.set(`expense:${x.cat.id}`, { value: x.total, computed: x.total, overridden: false });
-      purchases += x.total;
+      const total = out(x.total);
+      cells.set(`expense:${x.cat.id}`, { value: total, computed: total, overridden: false });
+      purchases += total;
+      purchaseParts.push(total);
     }
+    if (tek) purchases = sumKurus(purchaseParts);
 
     // Devirler: stok akışından (sayım, sayım aralığına dağıtılmış ya da reçeteye göre tahmini devir; stockFlow). Vergi
     // yalnız sayımı kullanır: countOpening / countClosing eski kuraldır (sayım ya da 0)
@@ -2897,21 +2967,29 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       cells.set("stock:purchased", { value: purchases, computed: purchases, overridden: false, info: "Bilgi: şubenin ve İşletme geneli seçilmiş mal faturaları; mal maliyetine girmez (şubenin mal maliyeti reçeteden)." });
       opening = 0;
       closing = 0;
-      cogs = flow.cogs;
+      cogs = out(flow.cogs);
     } else {
       opening = auto("stock:opening", overrides.has("stock:opening") ? prevCount : flow.opening);
       cells.set("stock:purchased", { value: purchases, computed: purchases, overridden: false });
-      const closingCell: PnlCell = { value: flow.closing, computed: cl.overridden ? cl.computed : flow.closing, overridden: cl.overridden, note: cl.overridden ? noteOf("stock:closing") : null };
+      // Devreden mal: elle yazılan olduğu gibi, hesaplanan sürüm 2'de kuruşa (stok akışının kendisi ham: flow)
+      const closingValue = cl.overridden ? flow.closing : out(flow.closing);
+      const closingCell: PnlCell = { value: closingValue, computed: cl.overridden ? out(cl.computed) : closingValue, overridden: cl.overridden, note: cl.overridden ? noteOf("stock:closing") : null };
       if (flow.estimatedClosing) closingCell.info = "Ay sonu sayımı yok: tahmini devir (açılış + alınan − tahmini mal maliyeti). Sayım girilince ya da buraya yazılınca o tutar geçer.";
       if (flow.method) closingCell.tag = flow.estimatedClosing ? "tahmini" : "sayım";
       cells.set("stock:closing", closingCell);
-      closing = flow.closing;
-      cogs = opening + purchases - closing;
+      closing = closingValue;
+      cogs = tek ? sumKurus([opening, purchases, -closing]) : opening + purchases - closing;
     }
     const countOpening = overrides.get("stock:opening") ?? prevCount;
 
     // Personel, faturalar, kira, genel
     const sections: Record<FixedSection | "komisyon", number> = { personel: 0, faturalar: 0, kira: 0, genel: 0, komisyon: 0 };
+    // Bölüme yazılan her tutar (sürüm 2'de bölüm toplamı bunlardan tamsayı kuruşta alınır; sürüm 1'de ham toplam)
+    const sectionParts: Record<FixedSection | "komisyon", number[]> = { personel: [], faturalar: [], kira: [], genel: [], komisyon: [] };
+    const addSection = (section: FixedSection | "komisyon", amount: number) => {
+      sections[section] += amount;
+      sectionParts[section].push(amount);
+    };
     // Personel: o ay çalışanlar, o ayın maaşıyla (elle girilen bordro tutarı her zaman geçerli). Ay sonu görünümünde
     // part-time Vardiya planının bütün günleriyle (personnelEndFor)
     const pers = monthEnd ? personnelEndFor(month) : personnelFor(month);
@@ -2933,10 +3011,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         }
       : null;
     const fullTotal = pers.total - pers.partTime.total;
-    sections.personel += auto("personnel:net", scaled ? scaled.net : pers.net * ratio);
+    addSection("personel", auto("personnel:net", scaled ? scaled.net : pers.net * ratio));
     // Maliyet − net: çalışanların SGK + işsizlik kesintisi, işveren payları ve yemek / yol / prim ekleri (denetim E-44;
     // yalnız işveren payı değil). Yemek kartı kendi alt satırında (Faz 5). Hücre bu ayın bileşimini taşır
-    sections.personel += auto("personnel:employer", scaled ? scaled.total - scaled.net - scaled.mealCard : (fullTotal - pers.net - pers.mealCard) * ratio);
+    addSection("personel", auto("personnel:employer", scaled ? scaled.total - scaled.net - scaled.mealCard : (fullTotal - pers.net - pers.mealCard) * ratio));
     cells.get("personnel:employer")!.info = scaled
       ? `${personnelExtraText(scaled, 1, dim, dim)} Her kişi kendi şubesinin günüyle oranlandı.`
       : personnelExtraText(pers, ratio, days, dim);
@@ -2949,7 +3027,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       const fullMeal = scaled
         ? sum(fullRows.map((r) => (r.asilposDays !== null ? r.mealCard : r.mealCard * rowRatio(r))))
         : (pers.mealCard - pers.mealCardAsilpos) * ratio + pers.mealCardAsilpos;
-      sections.personel += auto(MEAL_CARD_KEY, fullMeal + pers.partTime.mealCard);
+      addSection("personel", auto(MEAL_CARD_KEY, fullMeal + pers.partTime.mealCard));
       cells.get(MEAL_CARD_KEY)!.info =
         mealCardText(pers.rows, stOf(month), scaled || pers.mealCard === pers.mealCardAsilpos ? 1 : ratio, days, dim, { names: personal }) +
         (scaled ? " Tam zamanlılar kendi şubesinin günüyle oranlandı." : "");
@@ -2957,7 +3035,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Part-time (Faz 5): günlük ücret × çağrıldığı gün + ek ödeme; gün oranı yok. Bağlantısız kişi uyarılır (tahmin yok).
     // Kişi kişi döküm yalnız maaşı görene (ModelOptions.personal); öteki rolde kişi sayısı
     if (partRows.length || overrides.has(PART_TIME_KEY)) {
-      sections.personel += auto(PART_TIME_KEY, pers.partTime.wages + pers.partTime.extras);
+      addSection("personel", auto(PART_TIME_KEY, pers.partTime.wages + pers.partTime.extras));
       const cell = cells.get(PART_TIME_KEY)!;
       cell.info = personal ? partTimeText(partRows) : partTimeCountText(partRows);
       if (pers.partTime.unlinked.length) {
@@ -2994,7 +3072,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         if (amount) sharedParts.push({ key, label, amount });
         if (ds.branchView) return;
       } else toBranch(branchId, amount);
-      sections[section] += amount;
+      addSection(section, amount);
     };
     for (const fe of allFixed) {
       const key = `fixed:${fe.id}`;
@@ -3052,9 +3130,9 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       if (x.cat.section === "mal") continue;
       const key = `expense:${x.cat.id}`;
       // Şube seçiliyken: şubenin kendi kayıtları ve şubenin faturaları; işletme geneli faturalar bilgi satırında
-      const own = ds.branchView ? (expenseOwnByMonth.get(month)?.get(x.cat.id) ?? 0) + x.invoicesOwn : x.total;
+      const own = out(ds.branchView ? (expenseOwnByMonth.get(month)?.get(x.cat.id) ?? 0) + x.invoicesOwn : x.total);
       cells.set(key, { value: own, computed: own, overridden: false });
-      sections[x.cat.section] += own;
+      addSection(x.cat.section, own);
       for (const [b, v] of expenseByBranch.get(`${month}|${x.cat.id}`) ?? []) toBranch(b, v);
       for (const [b, v] of x.invoicesByBranch) toBranch(b, v);
       const sharedPart = (expenseSharedByMonth.get(month)?.get(x.cat.id) ?? 0) + x.invoicesShared;
@@ -3094,14 +3172,15 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Kasa kartı olan ayda Σ şube (kart × şubenin oranı), Satışlar'la aynı (posCommission); yoksa kartsız ay formülü. İkisi de
     // "Tümü"de şube şube: Tümü şube görünümlerinin toplamıdır
     const pos = posCommission(month);
-    sections.komisyon += auto("commission:pos", pos ? pos.amount : kartsizAyPos(month));
+    addSection("komisyon", auto("commission:pos", pos ? pos.amount : kartsizAyPos(month)));
     const commBySupplier = new Map<string, number>();
     const commInvs = invs.filter((i) => i.category === COMMISSION_CATEGORY);
     for (const inv of commInvs) {
       const s = normalizeSupplier(inv.supplier);
       commBySupplier.set(s, (commBySupplier.get(s) ?? 0) + invoiceNet(inv));
     }
-    for (const [s, v] of commBySupplier) {
+    for (const [s, raw] of commBySupplier) {
+      const v = out(raw);
       cells.set(`commission:${s}`, { value: v, computed: v, overridden: false });
       // Komisyon faturaları şubeye bölünmez (işletme geneli)
       book("komisyon", `commission:${s}`, `${s} komisyonu`, v, true);
@@ -3116,18 +3195,24 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       posCell.warn = `Bu ay kanalı bulunamayan komisyon faturası var (${unknown.join(", ")}). Bankanın POS komisyonu faturasıysa bu tahmin onu ikinci kez sayar: hücreye 0 yazın (fatura gerçek tutardır).`;
     }
 
-    const expenses = cogs + sections.personel + sections.faturalar + sections.kira + sections.genel + sections.komisyon;
+    // Sürüm 2: bölüm toplamı = hücrelerin toplamı, gider toplamı = devir maliyeti + bölümler; hepsi tamsayı kuruşta
+    if (tek) for (const k of Object.keys(sections) as (keyof typeof sections)[]) sections[k] = sumKurus(sectionParts[k]);
+    const expenses = tek
+      ? sumKurus([cogs, sections.personel, sections.faturalar, sections.kira, sections.genel, sections.komisyon])
+      : cogs + sections.personel + sections.faturalar + sections.kira + sections.genel + sections.komisyon;
     // Kasadan geçen hizmet satışı (karaoke odası) %20, ürünler %10: ayın satış listesindeki HİZMET satırları kadarı
     // hizmet KDV oranıyla ayrılır (ay cirosundan büyük olamaz); satış listesi yüklenmemiş ayda bütün ciro satış KDV'siyle.
     // AsilPOS'un şubesinin günleri gün gün (posNet): AsilPOS gününün KDV'si kendi dökümünden, ay günlerin toplamı
     const serviceRevenue = revenue === null ? 0 : Math.min(Math.max(revenue, 0), monthSales(month).serviceRevenue);
     const revenueNet = posNet(month)?.net ?? null;
     // Online satış: ModPOS cirosuna dokunmadan ayrı gelir satırları (KDV hariç); çekilmemiş ayda hücre yok (boş)
-    const site = siteRevenueOf(month);
+    const siteRaw = siteRevenueOf(month);
+    // Sürüm 2: online gelir satırları kuruş, toplamı tamsayı kuruşta (online ara hesabı siteRevenueOf'tan, ham)
+    const site = siteRaw && tek ? { ...siteRaw, cafe: kurus(siteRaw.cafe), shop: kurus(siteRaw.shop), karaoke: kurus(siteRaw.karaoke), total: sumKurus([siteRaw.cafe, siteRaw.shop, siteRaw.karaoke]) } : siteRaw;
     if (site) {
       for (const k of ["cafe", "shop", "karaoke"] as const) cells.set(`site:${k}`, { value: site[k], computed: site[k], overridden: false });
     }
-    const revenueTotalNet = revenueNet === null && !site ? null : (revenueNet ?? 0) + (site?.total ?? 0);
+    const revenueTotalNet = revenueNet === null && !site ? null : tek ? sumKurus([revenueNet ?? 0, site?.total ?? 0]) : (revenueNet ?? 0) + (site?.total ?? 0);
     pm = {
       month,
       info,
@@ -3147,7 +3232,9 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       officialRent,
       sections,
       // İşletme geneli giderler alanı "Yalnız not" kipinde (şube ayrımı parça 6): tutar ve bileşim yazılmaz, yalnız not
-      shared: sharedHidden ? { total: 0, parts: [], keys: sharedKeys, hidden: true } : { total: sum(sharedParts.map((x) => x.amount)), parts: sharedParts, keys: sharedKeys },
+      shared: sharedHidden
+        ? { total: 0, parts: [], keys: sharedKeys, hidden: true }
+        : { total: tek ? sumKurus(sharedParts.map((x) => x.amount)) : sum(sharedParts.map((x) => x.amount)), parts: sharedParts, keys: sharedKeys },
       byBranch,
       expenses,
       revenue,
@@ -3155,7 +3242,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       revenueNet,
       site,
       revenueTotalNet,
-      profit: (revenueTotalNet ?? 0) - expenses,
+      profit: tek ? sumKurus([revenueTotalNet ?? 0, -expenses]) : (revenueTotalNet ?? 0) - expenses,
     };
     pnlCache.set(cacheKey, pm);
     return pm;
