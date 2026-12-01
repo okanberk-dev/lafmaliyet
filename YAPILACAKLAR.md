@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **ST1 tasarım: sürekli stok** (1 Aralık; dal `surekli-stok-tasarimi`, yalnız belge; [docs/planlar/surekli-stok.md](docs/planlar/surekli-stok.md)): keşif (Stok sayımı, dönemsel FIFO, Gelir-gider mal maliyeti,
+  Tahmini stok, Kaçak raporu, Paraşüt kalemleri, reçete, zayi / ikram, AsilPOS satırları; var olan / eksik tablosu) ve tasarım:
+  şube başına başlangıç = Kasım 2026 ay sonu sayımı (öncesi değişmez), satış × satış günündeki reçete FIFO ile düşer, bağlı
+  fatura kalemi şubeye parti olarak girer (bağlanmamış kalem ve şubesiz fatura "Bekleyenler"de), faturasız şube için mal
+  girişi ve transfer, sonraki sayımda beklenen–sayılan farkı ve dönem mührü, Eldeki stok / hareket geçmişi / asgari seviye /
+  Stok farkı ekranları. Gelir-gider değişmez (değişirse EX1 hesap kuralı sürümüyle). PR'lar ST1-1…ST1-9; bağımlılığı EX1
+  ölçümü (#258) birleşti, sıradaki ST1-1. Kod, göç ve rakam değişmedi.
 - **DS1: dışarıya satış tasarımı** (1 Aralık; dal `disariya-satis-tasarimi`; yalnız belge,
   [docs/planlar/disariya-satis.md](docs/planlar/disariya-satis.md)): üç depoda siteye ve L'Affogato'ya bağlı her şeyin
   envanteri (sitesiz şubede ve ayrı panelde ne olur), sitesiz şubenin yaşam döngüsü, iki model (bağımsız işletmeye ayrı
