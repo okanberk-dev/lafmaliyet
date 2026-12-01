@@ -178,7 +178,7 @@ describe("Yönetim konsolu: şube işlemleri veritabanında", { skip: !SERVER_UR
     assert.equal((await branchRow("tuzla")).active, true);
   });
 
-  test("tür ve kasa programı konsoldan: AsilPOS'tan çıkışta mevcut onay, ModPOS seçilemez; geçiş günü kapalı dönem kuralıyla", async () => {
+  test("tür ve kasa programı konsoldan: AsilPOS'tan çıkışta mevcut onay, eski kasa seçilemez; geçiş günü kapalı dönem kuralıyla", async () => {
     await konsol();
     assert.equal((await branches.updateBranch({ id: "bodrum", posSource: "asilpos" })).ok, true);
     assert.deepEqual([(await branchRow("bodrum")).kind, (await branchRow("bodrum")).posSource], ["fiziksel", "asilpos"]);
@@ -195,7 +195,7 @@ describe("Yönetim konsolu: şube işlemleri veritabanında", { skip: !SERVER_UR
     assert.equal(await switchDayOf("bodrum"), today);
 
     // ModPOS yeniden seçilemez (canlı bağlantı kaldırıldı; docs/planlar/modpos-kaldirma.md)
-    assert.deepEqual(await branches.updateBranch({ id: "bodrum", kind: "fiziksel", posSource: "modpos" }), { ok: false, error: "ModPOS artık seçilemez: şubenin kasa programı AsilPOS" });
+    assert.deepEqual(await branches.updateBranch({ id: "bodrum", kind: "fiziksel", posSource: "modpos" }), { ok: false, error: "Eski kasa artık seçilemez: şubenin kasa programı AsilPOS" });
 
     // AsilPOS'tan çıkış (online kanala): şube AsilPOS'u kullanıyor (geçiş günü var) → önce onay, onaysız hiçbir şey yazılmaz
     assert.deepEqual(await branches.updateBranch({ id: "bodrum", kind: "online", posSource: "asilpos" }), { ok: false, error: "Online kanalın kasası olmaz; kasa kaynağını “Kasa yok” seçin" });

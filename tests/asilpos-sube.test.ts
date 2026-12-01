@@ -41,7 +41,7 @@ test("saf kural: kasalar kasa kaynağı AsilPOS olan fiziksel şubeler; hiç yok
   assert.deepEqual(posTillIds([TUZLA, MARINA, ONLINE]), ["marina"], "hiç AsilPOS kasası yok: eski kurulumun şubesi");
   assert.deepEqual(posTillIds([TUZLA]), ["marina"], "kütükte Marina yok: yine Marina");
   assert.deepEqual(posTillIds([TUZLA, { ...MARINA, posSource: "asilpos" }, ONLINE]), ["marina"]);
-  assert.deepEqual(posTillIds([{ ...TUZLA, posSource: "asilpos" }, MARINA]), ["tuzla"], "Marina ModPOS'a döndü, Tuzla AsilPOS'ta");
+  assert.deepEqual(posTillIds([{ ...TUZLA, posSource: "asilpos" }, MARINA]), ["tuzla"], "Marina eski kasaya döndü, Tuzla AsilPOS'ta");
   assert.deepEqual(posTillIds([{ ...TUZLA, posSource: "asilpos" }, { ...MARINA, posSource: "asilpos" }]), ["tuzla", "marina"], "iki kasa, kütüğün sırasıyla");
   // Kapalı şubenin geçmiş günleri sayılmaya devam eder; otomasyon yalnız açık kasalarda
   const closed = [{ ...TUZLA, posSource: "asilpos" as const, active: false }, { ...MARINA, posSource: "asilpos" as const }];
@@ -54,7 +54,7 @@ test("saf kural: kasalar kasa kaynağı AsilPOS olan fiziksel şubeler; hiç yok
 test("her kasanın kendi geçiş günü: gün yalnız şubenin kasası AsilPOS ve kendi geçiş gününden önce değilse sayılır", () => {
   const days = { marina: "2026-11-22", tuzla: "2027-01-10" };
   assert.equal(switchDayFor(days, "marina"), "2026-11-22");
-  assert.equal(switchDayFor(days, "bodrum"), null, "kasası ModPOS olan şube");
+  assert.equal(switchDayFor(days, "bodrum"), null, "kasası eski kasa olan şube");
   assert.equal(switchDayFor(days, null), "2027-01-10", "şubesiz kayıt Tuzla'nın");
   assert.deepEqual(
     [isCountedPosDay(days, "marina", "2026-11-21"), isCountedPosDay(days, "marina", "2026-11-22"), isCountedPosDay(days, "tuzla", "2026-12-15"), isCountedPosDay(days, "tuzla", "2027-01-10")],
@@ -75,7 +75,7 @@ test("her kasanın kendi geçiş günü: gün yalnız şubenin kasası AsilPOS v
   assert.equal(posFromOf({ marina: "2026-11-22" }, "tuzla"), null);
 });
 
-test("satışlar: her kasa kendi sayılma günüyle; ModPOS listesi şubenin kendi geçiş gününe göre sayılır", () => {
+test("satışlar: her kasa kendi sayılma günüyle; eski kasa ürün listesi şubenin kendi geçiş gününe göre sayılır", () => {
   const days = { marina: "2026-11-22", tuzla: "2027-01-10" };
   const line = (month: string, branchId: string) => ({ id: 1, month, posName: "X", qty: 1, revenue: 100, productId: null, isService: false, note: null, branchId });
   // Kasa başına sayılma günü kendi listesinin kaydıyla
@@ -94,7 +94,7 @@ test("satışlar: her kasa kendi sayılma günüyle; ModPOS listesi şubenin ken
   assert.equal(panelWasteCounts({ date: "2027-01-12", kind: "ikram", productId: 5, branchId: "marina" }, tillDays), false);
 });
 
-test("kaynak: tek AsilPOS şubesi engeli yok; şube eylemleri önbelleği düşürür, AsilPOS'tan ModPOS'a dönüş onay ister", () => {
+test("kaynak: tek AsilPOS şubesi engeli yok; şube eylemleri önbelleği düşürür, AsilPOS'tan eski kasaya dönüş onay ister", () => {
   const actions = read("src/server/actions/branches.ts");
   assert.doesNotMatch(actions, /asilposSourceError|implicitHolderUsed|yalnız bir şubenin kasası/);
   assert.equal((actions.match(/forgetPosBranches\(\);/g) ?? []).length, 3, "ekle, düzenle, sil");
@@ -129,8 +129,8 @@ test("kasa kartları: tek şubede o şubenin kasası, kullanmayan şubede 'Bu ş
   assert.equal(POS_ELSEWHERE, "Bu şubede kullanılmıyor");
   assert.equal(posElsewhereText("AsilPOS", [{ name: "Marina" }]), "AsilPOS Marina şubesinin kasası; ayarları Marina seçiliyken ya da Tümü'nde görünür.");
   assert.equal(
-    posElsewhereText("ModPOS", [{ name: "Tuzla" }, { name: "Bodrum" }]),
-    "ModPOS Tuzla ve Bodrum şubelerinin kasası; ayarları o şubelerden biri seçiliyken ya da Tümü'nde görünür.",
+    posElsewhereText("Eski kasa", [{ name: "Tuzla" }, { name: "Bodrum" }]),
+    "Eski kasa Tuzla ve Bodrum şubelerinin kasası; ayarları o şubelerden biri seçiliyken ya da Tümü'nde görünür.",
   );
 });
 

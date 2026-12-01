@@ -302,7 +302,7 @@ test("ürünler: Marina'nın Kasım listesi 13–21 Kasım bloğu (31 satır, 24
   const days = modposDays(MARINA.map(input), window);
   const p = modposProducts({ lines: LIST, coverage: { "2026-11": "2026-11-21" }, window, days });
   assert.ok(p, "blok var");
-  assert.equal(p.from, "2026-11-13", "ayın ilk ModPOS günü (şube 13'ünde açıldı)");
+  assert.equal(p.from, "2026-11-13", "ayın ilk eski kasa günü (şube 13'ünde açıldı)");
   assert.equal(p.to, "2026-11-21");
   assert.equal(p.rows.length, 31);
   assert.equal(p.rows.reduce((a, r) => a + r.adet, 0), 240);
@@ -318,7 +318,7 @@ test("ürünler: Marina'nın Kasım listesi 13–21 Kasım bloğu (31 satır, 24
   assert.equal(modposProducts({ lines: [{ ...LIST[0], qty: 0, revenue: 0 }], coverage: {}, window, days }), null, "boş satır");
 });
 
-test("ürünler: ad ve boy panelin ürününden (M/L; tek boy null), bağlanmamışsa ModPOS adı; aynı ürün birleşir; tutara göre sıralı", () => {
+test("ürünler: ad ve boy panelin ürününden (M/L; tek boy null), bağlanmamışsa eski kasa adı; aynı ürün birleşir; tutara göre sıralı", () => {
   const window = modposWindow("2026-11-22");
   const line = (posName: string, qty: number, revenue: number, productName: string | null = null, productSize: string | null = null): ModposListLine => ({
     month: "2026-11",

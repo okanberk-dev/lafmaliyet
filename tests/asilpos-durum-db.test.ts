@@ -134,7 +134,7 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
   test("200: gün yazılır, son gün durum satırına; yanıtta counted ve switchDay geçiş gününe göre", async () => {
     assert.deepEqual(await send(push("2026-11-05", 31)), { status: 200, body: { ok: true, date: "2026-11-05", lines: 1, matched: 0, unmatched: ["LATTE 2026-11-05"], counted: false, switchDay: null, nextOpening: null } });
     assert.deepEqual((await stateRow())?.lastOk, { at: NOW.toISOString(), date: "2026-11-05", zNo: 31, lines: 1, counted: false });
-    assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-06", "2026-11-12"), "AsilPOS'a geçiş günü: yok (kasa ModPOS) → 6 Kasım 2026");
+    assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-06", "2026-11-12"), "AsilPOS'a geçiş günü: yok (kasa eski kasa) → 6 Kasım 2026");
     assert.deepEqual((await send(push("2026-11-05", 31), { now: later(1) })).body, { ok: true, date: "2026-11-05", lines: 1, matched: 0, unmatched: ["LATTE 2026-11-05"], counted: false, switchDay: "2026-11-06", nextOpening: null });
     assert.deepEqual((await send(push("2026-11-06", 32), { now: later(2) })).body, { ok: true, date: "2026-11-06", lines: 1, matched: 0, unmatched: ["LATTE 2026-11-06"], counted: true, switchDay: "2026-11-06", nextOpening: { amount: 900, source: TEL_KAYNAK } });
     const st = (await stateRow()) as { lastOk: { date: string; counted: boolean }; lastError?: unknown };
@@ -344,10 +344,10 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
     await refused(core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-09-01", "2026-11-12"), /en erken/);
     await refused(core.writeAsilposSwitchDay(db, users.admin, "marina", "2027-03-01", "2026-11-12"), /90 gün/);
     assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", null, "2026-11-12"), null, "zaten boş");
-    assert.match((await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-10", "2026-11-12")) ?? "", /yok \(kasa ModPOS\) → 10 Kasım 2026/);
+    assert.match((await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-10", "2026-11-12")) ?? "", /yok \(kasa eski kasa\) → 10 Kasım 2026/);
     assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", "2026-11-10", "2026-11-12"), null);
     assert.equal(await (await import("../src/server/pos/tills")).switchDayOf("marina", db), "2026-11-10");
-    assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", null, "2026-11-12"), "AsilPOS'a geçiş günü: 10 Kasım 2026 → yok (kasa ModPOS)");
+    assert.equal(await core.writeAsilposSwitchDay(db, users.admin, "marina", null, "2026-11-12"), "AsilPOS'a geçiş günü: 10 Kasım 2026 → yok (kasa eski kasa)");
     // Yazım AsilPOS'un şubesinin şube ayarına (Marina'nın satırı); eski genel kayıt (settings) yazılmaz
     assert.equal((await db.select().from(s.settings).where(eq(s.settings.key, "asilposGecisGunu"))).length, 0);
     assert.deepEqual((await db.select({ value: s.branchSettings.value }).from(s.branchSettings).where(eq(s.branchSettings.grp, SUBE_AYAR_GRUBU)))[0]?.value, { switchDay: null });
@@ -445,7 +445,7 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
     assert.deepEqual(
       log.map((l) => [l.action, l.detail, l.userId]),
       [
-        ["Ayarlar", "AsilPOS'a geçiş günü: yok (kasa ModPOS) → 10 Kasım 2026", users.admin.id],
+        ["Ayarlar", "AsilPOS'a geçiş günü: yok (kasa eski kasa) → 10 Kasım 2026", users.admin.id],
         ["Hatalı parola onayı (AsilPOS)", `${users.admin.email} · AsilPOS günü silme: 2026-11-07`, users.admin.id],
         ["AsilPOS günü silindi", "7 Kasım 2026 · Z 127 · 1 satır", users.admin.id],
       ],

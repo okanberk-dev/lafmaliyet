@@ -147,8 +147,8 @@ test("tel: yükleyici Kasa raporu'nun sırasıyla verir, uç içe aktarılanı �
   const action = read("src/server/actions/modpos-gecmis.ts");
   assert.equal(action.match(/await requireAdmin\(\)/g)?.length, 3, "üç eylemin üçü de yönetici ister");
   assert.match(action, /if \(expected !== plan\.fingerprint\) throw new UserError/);
-  assert.match(action, /"ModPOS geçmişi içe aktarıldı"/);
-  assert.match(action, /"ModPOS içe aktarması geri alındı"/);
+  assert.match(action, /"Eski kasa geçmişi içe aktarıldı"/);
+  assert.match(action, /"Eski kasa içe aktarması geri alındı"/);
   // Kasa raporu ve föy tablosuna yazılmaz
   const server = read("src/server/asilpos/modpos-gecmis.ts");
   assert.doesNotMatch(server, /\.(insert|update|delete)\(s\.(cashReports|modposCashSheets)\)/);

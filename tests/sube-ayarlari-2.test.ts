@@ -47,7 +47,7 @@ const BRANCHES: Pick<BranchRow, "id" | "name" | "kind" | "active">[] = [
   { id: "online", name: "laffogato.net", kind: "online", active: true },
 ];
 
-test("gruplar: komisyon, ModPOS ve takvim 'aynı' sunar (Tuzla'nın eski kaydı); AsilPOS ve cihaz şubenin kendisinin", () => {
+test("gruplar: komisyon, eski kasa ve takvim 'aynı' sunar (Tuzla'nın eski kaydı); AsilPOS ve cihaz şubenin kendisinin", () => {
   const ids = BRANCH_SETTING_GROUPS.map((g) => g.id);
   for (const id of ["komisyon", SUBE_AYAR_GRUBU, "modpos", "isletme.takvim", "kasa.cihaz"]) assert.ok(ids.includes(id), id);
   assert.equal(COMMISSION_GROUP.linkable && MODPOS_GROUP.linkable && CALENDAR_GROUP.linkable, true);
@@ -159,7 +159,7 @@ test("ayda açık gün Ayarlar'ın formunda değil, şube başına; eski sekmeni
   assert.match(dataset, /acikGun: calendar\.value\.openDays/);
 });
 
-test("kaynak: geçiş günü, ModPOS ay yedeği ve komisyon süreleri eski genel kayıttan doğrudan okunmaz", () => {
+test("kaynak: geçiş günü, eski kasa ay yedeği ve komisyon süreleri eski genel kayıttan doğrudan okunmaz", () => {
   const server = [...files("src/server"), ...files("src/app")].filter((f) => !f.endsWith("src/server/data/commission.ts"));
   const bad: string[] = [];
   for (const f of server) {
@@ -227,9 +227,9 @@ test("kaynak: AsilPOS'un imzalı uçları anahtarı şube ayarından okur (panel
   assert.match(read("src/server/branch-settings-view.ts"), /filter\(\(\[k\]\) => !group\.secretFields\.includes\(k\)\)/);
 });
 
-test("ekran: Şube ayarları yeni kartları çizer; Komisyon aynı bileşen, şubeyle; ModPOS kartı kaldırıldı", () => {
+test("ekran: Şube ayarları yeni kartları çizer; Komisyon aynı bileşen, şubeyle; eski kasa kartı kaldırıldı", () => {
   const page = read("src/app/panel/subeler/[id]/page.tsx");
-  assert.doesNotMatch(page, /ModposBranchCard|MODPOS_GROUP/, "ModPOS kartı canlı bağlantıyla birlikte kaldırıldı (docs/planlar/modpos-kaldirma.md)");
+  assert.doesNotMatch(page, /ModposBranchCard|MODPOS_GROUP/, "Eski kasa kartı canlı bağlantıyla birlikte kaldırıldı (docs/planlar/modpos-kaldirma.md)");
   for (const re of [/<AsilposBranchCard/, /<TillDeviceCard view=\{device\} asilpos=\{tillHere\} \/>/, /<ChannelSettingsCard settings=\{effectiveSettings\(commission\.value\.channels\)\}/, /<CalendarCard view=\{calendar\} \/>/]) {
     assert.match(page, re);
   }

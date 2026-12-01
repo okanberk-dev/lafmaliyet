@@ -37,8 +37,8 @@ test("dört kaynak: kısa ad, başlığın altındaki satır, veri yokken ne yap
   const rapor = salesSourceOf("2026-10", null, undefined);
   assert.deepEqual(rapor, {
     kind: "modpos-rapor",
-    label: "ModPOS raporu",
-    line: "Satışlar: ModPOS raporu (ay sonunda elle yüklenir)",
+    label: "Eski kasa raporu",
+    line: "Satışlar: eski kasa raporu (ay sonunda elle yüklenir)",
     missing: "Satışlar'a ürün satış raporunu yükleyin",
     manual: true,
   });
@@ -46,21 +46,21 @@ test("dört kaynak: kısa ad, başlığın altındaki satır, veri yokken ne yap
   assert.deepEqual(laf, { kind: "asilpos", label: "AsilPOS", line: "Satışlar: AsilPOS (her gece kendiliğinden)", missing: "AsilPOS gün sonları her gece gelir", manual: false });
   const g = salesSourceOf("2026-11", "2026-11-10", { months: [gecis] });
   assert.equal(g.kind, "gecis");
-  assert.equal(g.label, "ModPOS raporu + AsilPOS");
-  assert.equal(nb(g.line), "Satışlar: Kasa (ModPOS 1–9 Kasım · AsilPOS 10–14 Kasım)");
+  assert.equal(g.label, "Eski kasa raporu + AsilPOS");
+  assert.equal(nb(g.line), "Satışlar: Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–14 Kasım)");
   assert.equal(g.manual, true);
-  assert.match(g.missing, /ModPOS raporunu yükleyin; AsilPOS gün sonları her gece gelir$/);
+  assert.match(g.missing, /eski kasa raporunu yükleyin; AsilPOS gün sonları her gece gelir$/);
   const bag = salesSourceOf("2026-10", null, undefined, new Set(["2026-10"]));
   assert.deepEqual(bag, {
     kind: "modpos-baglanti",
-    label: "ModPOS bağlantısı",
-    line: "Satışlar: ModPOS bağlantısı (kendiliğinden)",
-    missing: "ModPOS bağlantısı bu ayı henüz getirmedi",
+    label: "Eski kasa bağlantısı",
+    line: "Satışlar: eski kasa bağlantısı (kendiliğinden)",
+    missing: "Eski kasa bağlantısı bu ayı henüz getirmedi",
     manual: false,
   });
 });
 
-test("geçiş günü yokken her ay ModPOS raporu; geçişten önceki ay da; bağlantı gelince o ay bağlantıdan (öncelik)", () => {
+test("geçiş günü yokken her ay eski kasa raporu; geçişten önceki ay da; bağlantı gelince o ay bağlantıdan (öncelik)", () => {
   for (const m of ["2025-12", "2026-01", "2026-10", "2027-03"]) assert.equal(salesSourceOf(m, null, undefined).kind, "modpos-rapor", m);
   assert.equal(salesSourceOf("2026-10", "2026-11-10", { months: [gecis] }).kind, "modpos-rapor");
   // Bağlantının getirdiği ay AsilPOS ve geçiş ayından da önce gelir; getirmediği ay eski kuralla
@@ -72,19 +72,19 @@ test("geçiş günü yokken her ay ModPOS raporu; geçişten önceki ay da; bağ
   assert.equal(salesSourceOf("2026-11", "2026-11-10", { months: [{ ...gecis, from: null }] }).kind, "modpos-rapor");
 });
 
-test("birden çok ay (Gelir-gider'in yılı): hepsi aynı türdense sonuncusu, karışıksa \"Satışlar: ModPOS / AsilPOS\"", () => {
+test("birden çok ay (Gelir-gider'in yılı): hepsi aynı türdense sonuncusu, karışıksa \"Satışlar: eski kasa / AsilPOS\"", () => {
   const year = (y: number) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
   // Geçiş günü yok: bütün ay ModPOS raporu
-  assert.equal(periodSalesSource(year(2026), null, undefined).line, "Satışlar: ModPOS raporu (ay sonunda elle yüklenir)");
+  assert.equal(periodSalesSource(year(2026), null, undefined).line, "Satışlar: eski kasa raporu (ay sonunda elle yüklenir)");
   // Geçiş 10 Kasım 2026: 2026 yılı Ocak–Ekim ModPOS, Kasım geçiş, Aralık AsilPOS → karışık. Eski satır yalnız Aralık'ın
   // ("AsilPOS") ya da bu ayın kaynağını yazıyordu
   const mixed = periodSalesSource(year(2026), "2026-11-10", { months: [gecis] });
-  assert.equal(mixed.line, "Satışlar: ModPOS / AsilPOS");
+  assert.equal(mixed.line, "Satışlar: Eski kasa / AsilPOS");
   assert.equal(salesSourceOf("2026-12", "2026-11-10", { months: [gecis] }).line, "Satışlar: AsilPOS (her gece kendiliğinden)");
   // Bu aya kadarki aylar (Ekim 2026): hepsi ModPOS
   assert.equal(periodSalesSource(year(2026).slice(0, 10), "2026-11-10", { months: [gecis] }).kind, "modpos-rapor");
   // Ocak–Kasım: ModPOS + geçiş ayı → karışık
-  assert.equal(periodSalesSource(year(2026).slice(0, 11), "2026-11-10", { months: [gecis] }).line, "Satışlar: ModPOS / AsilPOS");
+  assert.equal(periodSalesSource(year(2026).slice(0, 11), "2026-11-10", { months: [gecis] }).line, "Satışlar: Eski kasa / AsilPOS");
   // Bütün yıl AsilPOS
   assert.equal(periodSalesSource(year(2027), "2026-11-10", { months: [] }).line, "Satışlar: AsilPOS (her gece kendiliğinden)");
   assert.throws(() => periodSalesSource([], null, undefined));
@@ -116,7 +116,7 @@ test("bağlananlar: altı yönetici ekranının başlığında satır; yükleyin
   // Satışlar'ın açıklaması kaynağa göre; eski uzun metinler ⓘ'de, "Patron (ModPOS)" yerine "ModPOS"
   const sales = read("src/app/panel/satislar/page.tsx");
   assert.match(sales, /description=\{DESCRIPTION\[source\.kind\]\}/);
-  assert.doesNotMatch(sales, /Patron \(ModPOS\)/);
+  assert.doesNotMatch(sales, /Patron \(eski kasa\)/);
 });
 
 test("personel dosyaları satış kaynağını, vergi sözlüğünü ve gecikmiş vergi satırını içe aktarmaz", () => {

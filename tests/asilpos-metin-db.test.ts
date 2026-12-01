@@ -162,8 +162,8 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     await setStale(ids.oldLinked, 205, OLD_SINCE);
   });
 
-  asilposTest("geçiş günü boşken bugünkü gibi: siteye bağlı ürünün değişikliği de kasa listesine girer, metinler ModPOS", async () => {
-    assert.deepEqual(kind(await scope.loadTillScope(db, NOW)), { kasa: "ModPOS", asilpos: false, switchDay: null });
+  asilposTest("geçiş günü boşken bugünkü gibi: siteye bağlı ürünün değişikliği de kasa listesine girer, metinler eski kasa", async () => {
+    assert.deepEqual(kind(await scope.loadTillScope(db, NOW)), { kasa: "Eski kasa", asilpos: false, switchDay: null });
     assert.deepEqual(await sitePrice(ids.linked, 205, NOW), { posPending: true });
     const p = await stale(ids.linked);
     assert.equal(p.posStalePrice, 195);
@@ -171,8 +171,8 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     const sc = await scope.loadTillScope(db, NOW);
     const sum = await prices.posPendingSummary(sc);
     assert.equal(sum.count, 2, "Latte ve Mocha");
-    assert.equal(sum.kasa, "ModPOS");
-    assert.equal(sum.oldest?.toISOString(), OLD_SINCE.toISOString(), "ModPOS gününde tarih olduğu gibi");
+    assert.equal(sum.kasa, "Eski kasa");
+    assert.equal(sum.oldest?.toISOString(), OLD_SINCE.toISOString(), "Eski kasa gününde tarih olduğu gibi");
     assert.deepEqual((await prices.loadPosChecklist(sc)).map((i) => i.name).sort(), ["Latte", "Mocha"]);
     assert.equal((await staff.staffPosSummary(sc)).count, 2);
     assert.deepEqual((await staff.loadStaffPosList(sc)).map((i) => i.name).sort(), ["Latte", "Mocha"]);
@@ -181,7 +181,7 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
       history.pos.map((t) => [t.branchId, t.stalePrice]),
       [[ASILPOS_SUBE, 205]],
     );
-    assert.equal(history.kasa, "ModPOS");
+    assert.equal(history.kasa, "Eski kasa");
   });
 
   asilposTest("geçiş gününden sonra: siteye bağlı ürünün işareti yazılır ama gösterilmez, bağlı olmayan (fiyatı AsilPOS günü değişen) görünür", async () => {
@@ -192,7 +192,7 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     // D1). Kasa şube başına (A3): Tuzla'nın kasası ModPOS, orada elle değişecek; bildirim bunu söyler
     assert.deepEqual(await sitePrice(ids.linked, 205, NOW), { posPending: true });
     const latte = await stale(ids.linked);
-    assert.equal(latte.posStalePrice, 195, "ModPOS'un eski fiyatı kayıtlı: geçiş günü kaldırılırsa listeye döner");
+    assert.equal(latte.posStalePrice, 195, "Eski kasanın eski fiyatı kayıtlı: geçiş günü kaldırılırsa listeye döner");
     assert.equal(latte.posStaleSince?.toISOString(), NOW.toISOString());
     const history = await db.select().from(s.productPrices).where(eq(s.productPrices.productId, ids.linked));
     assert.equal(history.length, 1, "fiyat geçmişi yine yazılır");
@@ -212,16 +212,16 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     // Geçiş günü yalnız AsilPOS'un şubesinin kasasınındır: Tuzla'nın kasası (şube seçilmeyince de o) ModPOS'ta kalır,
     // listesi bugünkü gibi (siteye bağlı ürünler de, personele de)
     const tuzla = await inTuzla(() => scope.loadTillScope(db, NOW));
-    assert.deepEqual(tuzla, { kasa: "ModPOS", asilpos: false, switchDay: null, branchId: MODPOS_SUBE, name: null });
+    assert.deepEqual(tuzla, { kasa: "Eski kasa", asilpos: false, switchDay: null, branchId: MODPOS_SUBE, name: null });
     assert.deepEqual(await branchScope.withBranchScope(ALL_BRANCHES, () => scope.loadTillScope(db, NOW)), tuzla, "Tümü'de kasa Tuzla'nın");
     assert.deepEqual((await prices.loadPosChecklist(tuzla)).map((i) => i.name).sort(), ["Latte", "Mocha", "Su (PET)"]);
     assert.deepEqual((await staff.loadStaffPosList(tuzla)).map((i) => i.name).sort(), ["Latte", "Mocha", "Su (PET)"]);
-    assert.equal((await prices.posPendingSummary(tuzla)).kasa, "ModPOS");
+    assert.equal((await prices.posPendingSummary(tuzla)).kasa, "Eski kasa");
     const mocha = await stale(ids.oldLinked);
     assert.equal(mocha.posStalePrice, 205, "eski işaret silinmez");
     assert.equal(mocha.posStaleSince?.toISOString(), OLD_SINCE.toISOString());
     // Mocha'nın fiyatı sitede değişse de ModPOS'taki eski fiyatı (205) kayıtlı kalır
-    assert.deepEqual(await sitePrice(ids.oldLinked, 225, NOW), { posPending: true }, "Tuzla'nın kasası ModPOS: orada bekler");
+    assert.deepEqual(await sitePrice(ids.oldLinked, 225, NOW), { posPending: true }, "Tuzla'nın kasası eski kasa: orada bekler");
     assert.equal((await stale(ids.oldLinked)).posStalePrice, 205);
     // Ürün kartı bugünün saatiyle okur: geçiş günü bugünden önce
     await setSwitch(pastSwitch());
@@ -230,29 +230,29 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     assert.equal(card.kasa, "AsilPOS");
   });
 
-  asilposTest("AsilPOS günlerinde değişen fiyat kaybolmaz: geçiş günü kaldırılınca ModPOS'ta değişecek fiyat olarak döner (B11 incelemesi D1, K2)", async () => {
+  asilposTest("AsilPOS günlerinde değişen fiyat kaybolmaz: geçiş günü kaldırılınca eski kasada değişecek fiyat olarak döner (B11 incelemesi D1, K2)", async () => {
     await setSwitch(S);
     // Geçiş günü seçiliyken site Latte'yi 195 → 205 yapar (Tuzla'nın ModPOS kasasında bekler); Mocha'nın fiyatı ModPOS'taki
     // 205'e döner (toplu geri alma gibi)
     assert.deepEqual(await sitePrice(ids.linked, 205, NOW), { posPending: true });
     assert.deepEqual(await sitePrice(ids.oldLinked, 205, NOW), { posPending: false });
-    assert.equal((await stale(ids.oldLinked)).posStalePrice, null, "fiyat ModPOS'takine döndü: işaret kalkar");
+    assert.equal((await stale(ids.oldLinked)).posStalePrice, null, "fiyat eski kasadakine döndü: işaret kalkar");
     assert.equal((await prices.posPendingSummary(await scope.loadTillScope(db, NOW))).count, 0);
     // AsilPOS ertelendi: geçiş günü kaldırılır ya da ileri alınır
     for (const day of [null, "2026-11-20"]) {
       await setSwitch(day);
       const sc = await scope.loadTillScope(db, NOW);
-      assert.equal(sc.kasa, "ModPOS");
+      assert.equal(sc.kasa, "Eski kasa");
       assert.deepEqual(
         (await prices.loadPosChecklist(sc)).map((i) => [i.name, i.stalePrice, i.price]),
         [["Latte", 195, 205]],
-        `geçiş günü ${day ?? "boş"}: Latte ModPOS'ta 195, "205 → 205" Mocha yok`,
+        `geçiş günü ${day ?? "boş"}: Latte eski kasada 195, "205 → 205" Mocha yok`,
       );
       assert.equal((await staff.staffPosSummary(sc)).count, 1);
     }
   });
 
-  asilposTest("ModPOS'tan kalan işaret AsilPOS'un işi değil: bağlı olmayanın eski işareti gizli, AsilPOS günü değişince görünür (B11 incelemesi D2)", async () => {
+  asilposTest("Eski kasadan kalan işaret AsilPOS'un işi değil: bağlı olmayanın eski işareti gizli, AsilPOS günü değişince görünür (B11 incelemesi D2)", async () => {
     // Su (PET): panelde 25, ModPOS'ta 20 kaldı (1 Ekim'den beri); AsilPOS'un yerel ürünü 25'le kuruldu
     const oct1 = new Date("2026-10-01T10:00:00+03:00");
     await db.update(s.products).set({ price: 25 }).where(eq(s.products.id, ids.local));
@@ -290,23 +290,23 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     assert.equal((await prices.posPendingSummary(await scope.loadTillScope(db, NOW))).count, 0);
     await setSwitch(null);
     const sc = await scope.loadTillScope(db, NOW);
-    assert.deepEqual(kind(sc), { kasa: "ModPOS", asilpos: false, switchDay: null });
+    assert.deepEqual(kind(sc), { kasa: "Eski kasa", asilpos: false, switchDay: null });
     assert.deepEqual((await prices.loadPosChecklist(sc)).map((i) => [i.name, i.stalePrice]), [["Mocha", 205]]);
     // Geçiş günü yarın: bugün hâlâ ModPOS, bağlı ürün listeye girer
     await setSwitch(addDays(businessDate(NOW), 1));
-    assert.deepEqual(kind(await scope.loadTillScope(db, NOW)), { kasa: "ModPOS", asilpos: false, switchDay: null });
+    assert.deepEqual(kind(await scope.loadTillScope(db, NOW)), { kasa: "Eski kasa", asilpos: false, switchDay: null });
     assert.deepEqual(await sitePrice(ids.linked, 205, NOW), { posPending: true });
   });
 
-  asilposTest("iş günü 05:00'te döner: geçiş gününün gecesi 03:00'te kasa hâlâ ModPOS, 05:00'ten sonra AsilPOS", async () => {
+  asilposTest("iş günü 05:00'te döner: geçiş gününün gecesi 03:00'te kasa hâlâ eski kasa, 05:00'ten sonra AsilPOS", async () => {
     await setSwitch(S);
     const night = new Date(`${S}T03:00:00+03:00`);
-    assert.deepEqual(kind(await scope.loadTillScope(db, night)), { kasa: "ModPOS", asilpos: false, switchDay: null });
-    assert.deepEqual(await sitePrice(ids.linked, 205, night), { posPending: true }, "ModPOS'un son gecesi");
+    assert.deepEqual(kind(await scope.loadTillScope(db, night)), { kasa: "Eski kasa", asilpos: false, switchDay: null });
+    assert.deepEqual(await sitePrice(ids.linked, 205, night), { posPending: true }, "Eski kasanın son gecesi");
     const morning = new Date(`${S}T06:00:00+03:00`);
     assert.deepEqual(kind(await scope.loadTillScope(db, morning)), { kasa: "AsilPOS", asilpos: true, switchDay: S });
     // Kasada (ModPOS) bekleyen işaret geçiş gününden sonra gizlenir; sonraki değişiklik ModPOS'un eski fiyatını korur
-    assert.deepEqual(await sitePrice(ids.linked, 215, morning), { posPending: true }, "Tuzla'nın kasası ModPOS: orada bekler");
+    assert.deepEqual(await sitePrice(ids.linked, 215, morning), { posPending: true }, "Tuzla'nın kasası eski kasa: orada bekler");
     assert.equal((await stale(ids.linked)).posStalePrice, 195);
     // Bağlı olmayan ürün: gecenin (03:00) değişikliği ModPOS'un, sabahınki (06:00) AsilPOS'un
     await panelPrice(ids.local, 22, night);
@@ -336,12 +336,12 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
     // Geçiş günü kaldırılınca bugünkü gibi: iki ürün, ModPOS, personelde de
     await setSwitch(null);
     const [m] = kasaRows(await bell.opsBell(adminUser()));
-    assert.match(m.body, /^ModPOS'ta elle değiştirip/);
+    assert.match(m.body, /^eski kasada elle değiştirip/);
     const [p] = kasaRows(await bell.opsBell(staffUser()));
-    assert.equal(p.body, "ModPOS'ta değiştirip Kasadaki fiyatlar'da işaretleyin");
+    assert.equal(p.body, "Eski kasada değiştirip Kasadaki fiyatlar'da işaretleyin");
   });
 
-  asilposTest("kapalı gün kartı o günün kasasını söyler (geçiş günü boşken ModPOS)", async () => {
+  asilposTest("kapalı gün kartı o günün kasasını söyler (geçiş günü boşken eski kasa)", async () => {
     // Bildirim AsilPOS'un şubesinin (Marina; kapalı gün şubenindir, denetim 13 Kasım KP-05): kasası onun geçiş gününe göre
     const card = async (day: string, branch: string = ASILPOS_SUBE) => {
       await db.execute(sql`TRUNCATE staff_requests RESTART IDENTITY CASCADE`);
@@ -358,10 +358,10 @@ describe("Kasadaki fiyatlar geçiş gününden sonra: veritabanında", { skip: !
       const [c] = await closed.closedDayCards();
       return c.kasa;
     };
-    assert.equal(await card("2026-11-11"), "ModPOS");
+    assert.equal(await card("2026-11-11"), "Eski kasa");
     await setSwitch(S);
     assert.equal(await card("2026-11-11"), "AsilPOS");
-    assert.equal(await card("2026-11-09"), "ModPOS", "geçiş gününden önceki gün");
-    assert.equal(await card("2026-11-11", MODPOS_SUBE), "ModPOS", "ModPOS'ta kalan şubenin bildirimi");
+    assert.equal(await card("2026-11-09"), "Eski kasa", "geçiş gününden önceki gün");
+    assert.equal(await card("2026-11-11", MODPOS_SUBE), "Eski kasa", "Eski kasada kalan şubenin bildirimi");
   });
 });

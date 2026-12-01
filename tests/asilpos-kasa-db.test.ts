@@ -232,7 +232,7 @@ describe("Kasa raporu AsilPOS'la uzlaşır: veritabanında", { skip: !SERVER_URL
     assert.equal(out.status, "sent");
     assert.equal(sent.length, 1);
     assert.doesNotMatch(sent[0].html, /AsilPOS/);
-    assert.match(sent[0].html, /ModPOS Z raporu/);
+    assert.match(sent[0].html, /eski kasa Z raporu/);
   });
 
   kasaTest("E-36: geçiş gününden sonra satışlı AsilPOS günü kanıt; personelin 'Kafe kapalıydı'sı reddedilir, kırmızı satır tutarsız", async () => {
@@ -351,12 +351,12 @@ describe("Kasa raporu AsilPOS'la uzlaşır: veritabanında", { skip: !SERVER_URL
     assert.equal(other.asilposDiffs, undefined);
     assert.equal((await email.emailReport(tuzla.id, { site: Promise.resolve(null) })).status, "sent");
     assert.doesNotMatch(sent[2].html, /AsilPOS/);
-    assert.match(sent[2].html, /ModPOS Z raporu/);
+    assert.match(sent[2].html, /eski kasa Z raporu/);
     assert.equal((await logOf(`cash:${D}:r1`)).length, 1);
     assert.equal((await logOf(`cash:${D}:r1:${ASILPOS_SUBE}`)).length, 1, "Marina'nın kaydı ezilmedi");
   });
 
-  kasaTest("G8: geç rapor kanıtı günün kasasına göre: ModPOS Z; AsilPOS gün sonu (fotoğrafsız); gelmediyse yazarkasa Z", async () => {
+  kasaTest("G8: geç rapor kanıtı günün kasasına göre: eski kasa Z; AsilPOS gün sonu (fotoğrafsız); gelmediyse yazarkasa Z", async () => {
     // Zincirin ilk raporu (geç rapor ilk rapordan sonraki günler için)
     await report("2026-10-30", { openingCash: 0 });
     const photo = async (kind: "kasa-z" | "kasa-okc") => {
@@ -373,7 +373,7 @@ describe("Kasa raporu AsilPOS'la uzlaşır: veritabanında", { skip: !SERVER_URL
     await setSwitch(S);
     // AsilPOS günü gelmedi: yazarkasa Z fotoğrafı
     assert.equal(await asilposDay.kasaEvidence(db, "2026-11-07"), "okc-z");
-    assert.equal(await asilposDay.kasaEvidence(db, "2026-11-07", MODPOS_SUBE), "modpos-z", "Tuzla'nın kasası ModPOS'ta kalır");
+    assert.equal(await asilposDay.kasaEvidence(db, "2026-11-07", MODPOS_SUBE), "modpos-z", "Tuzla'nın kasası eski kasada kalır");
     await refused(propose("2026-11-07", [await photo("kasa-z")]), CASH_REQUEST_TEXT.lateOkcPhoto);
     const okc = await propose("2026-11-07", [await photo("kasa-okc")]);
     assert.equal(okc.row.status, "pending");

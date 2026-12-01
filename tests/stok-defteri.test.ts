@@ -185,7 +185,7 @@ test("başlangıç geri alınamaz: yeniden başlatma yalnız son başlangıçtan
 });
 
 test("başlangıç: satışlar ilk günden itibaren AsilPOS'tan gün gün gelmiyorsa reddedilir", () => {
-  assert.match(startIssue(check({ switchDay: null }))!, /AsilPOS/, "ModPOS'taki şube");
+  assert.match(startIssue(check({ switchDay: null }))!, /AsilPOS/, "Eski kasadaki şube");
   assert.match(startIssue(check({ switchDay: "2026-12-05" }))!, /AsilPOS/, "geçiş başlangıçtan sonra");
   assert.equal(startIssue(check({ switchDay: "2026-12-01" })), null, "geçiş tam ilk gün");
 });

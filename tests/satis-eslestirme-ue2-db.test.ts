@@ -172,7 +172,7 @@ describe("Satışlar › eşleştirme: eski ürün, yeni ürün aç, siteden ür
 
   // ------------------------------------------------------------ Eski ürün
 
-  test("Eski ürün (ModPOS satırı): ad hatırlanır, satır eşleşmeyen sayısından düşer, maliyet tahmini kalır, başka ayın aynı adlı satırı da; Eşleşmeyi kaldır geri alır; ürün seçilince işaret kalkar", async () => {
+  test("Eski ürün (eski kasa satırı): ad hatırlanır, satır eşleşmeyen sayısından düşer, maliyet tahmini kalır, başka ayın aynı adlı satırı da; Eşleşmeyi kaldır geri alır; ürün seçilince işaret kalkar", async () => {
     const [latte, choc] = await modpos("2026-11", [
       { posName: "LATTE MEDIUM", productId: ids.latteM, qty: 30, revenue: 6_000 },
       { posName: "L'AF CHOCOLATE LARGE", qty: 1, revenue: 240 },
@@ -287,7 +287,7 @@ describe("Satışlar › eşleştirme: eski ürün, yeni ürün aç, siteden ür
 
   // ------------------------------------------------------------ Yeni ürün aç
 
-  test("Yeni ürün aç (ModPOS satırı): ürün reçetesiz ve şubesiz açılır, satır ve aynı adlı satır eşlenir, maliyet tahmini (0 değil, %100 marj yok); hatalar tek işlemde geri alınır", async () => {
+  test("Yeni ürün aç (eski kasa satırı): ürün reçetesiz ve şubesiz açılır, satır ve aynı adlı satır eşlenir, maliyet tahmini (0 değil, %100 marj yok); hatalar tek işlemde geri alınır", async () => {
     const [latte, waffle, waffle2] = await modpos("2026-11", [
       { posName: "LATTE MEDIUM", productId: ids.latteM, qty: 30, revenue: 6_000 },
       { posName: "WAFFLE", qty: 7, revenue: 2_100 },
@@ -503,7 +503,7 @@ describe("Satışlar › eşleştirme: eski ürün, yeni ürün aç, siteden ür
     });
   });
 
-  test("Panelde ürün aç (siteden): ad hafızası yalnız aynı ayın ve şubenin ModPOS satırlarını bağlar; satır bu arada eşleştirilmişse ürün açılmaz", async () => {
+  test("Panelde ürün aç (siteden): ad hafızası yalnız aynı ayın ve şubenin eski kasa satırlarını bağlar; satır bu arada eşleştirilmişse ürün açılmaz", async () => {
     await setSwitch(SWITCH);
     await day("2026-12-01", [{ posName: "KARABUĞDAY SİMİT", qty: 4, revenue: 360, siteMenuId: "mnu-0600", slot: "M" }]);
     // Aynı adlı ürünsüz ModPOS satırları: Marina'nın aynı ayı (bağlanır), Marina'nın başka ayı ve Tuzla'nın aynı ayı (bağlanmaz)

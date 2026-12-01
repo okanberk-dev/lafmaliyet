@@ -55,7 +55,7 @@ const gun = (date: string, card: number): ModposImportDay => ({
   vat: null,
 });
 
-describe("ModPOS dönemi işareti ve kasanın son çekimi: veritabanında", { skip: !SERVER_URL && "MODPOS_ISARET_TEST_DATABASE_URL yok" }, () => {
+describe("Eski kasa dönemi işareti ve kasanın son çekimi: veritabanında", { skip: !SERVER_URL && "MODPOS_ISARET_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
   let db: DB;
   let baglantiRoute: typeof import("../src/app/api/panel/pos/baglanti/route");
@@ -289,7 +289,7 @@ describe("ModPOS dönemi işareti ve kasanın son çekimi: veritabanında", { sk
     assert.match((await isaretler.baglantiModpos(db, "marina"))!.isaret, /^[0-9a-f]{16}$/);
   });
 
-  test("ModPOS dönemi ucu: 200'den sonra kasanın son çekimi yazılır; hata yanıtında yazılmaz; her istek tek günlük satırı", async () => {
+  test("Eski kasa dönemi ucu: 200'den sonra kasanın son çekimi yazılır; hata yanıtında yazılmaz; her istek tek günlük satırı", async () => {
     await importDays([gun("2026-11-18", 100), gun("2026-11-19", 200)]);
     await report("2026-11-20", 300);
     const bekleyen = await isaret();

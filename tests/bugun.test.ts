@@ -115,7 +115,7 @@ test("3. personel 21:00: zayi 'Rapordan önce' ve kasa yapılacak, sıradaki zay
   assert.equal(t.zayi.badge, "Rapordan önce");
   assert.equal(t.zayi.detail, "2 kayıt · İkram: 2× Latte M · Zayi: Süt 1 LT. Eksik varsa kasa raporundan önce ekleyin.");
   assert.equal(t.kasa.status, "todo");
-  assert.equal(t.kasa.detail, "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.");
+  assert.equal(t.kasa.detail, "Kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayıp girin.");
   assert.equal(splitTasks(tasks).next?.key, "zayi");
   // Kayıt yoksa
   assert.match(byKey(dayTasks(staff(EVENING))).zayi.detail, /^Bugün kayıt yok\. Atılan ya da ikram edilen olduysa kasa raporundan önce girin\.$/);
@@ -138,7 +138,7 @@ test("4. 01:30 (iş günü dün): kasa satırı iş gününe gider, açıklama t
   assert.equal(c.evening, true);
   const t = byKey(dayTasks(staff(night)));
   assert.equal(t.kasa.status, "todo");
-  assert.match(t.kasa.detail, /^22 Ekim Perşembe · Kapanışta ModPOS'tan/);
+  assert.match(t.kasa.detail, /^22 Ekim Perşembe · Kapanışta eski kasadan/);
   assert.match(t.zayi.detail, /^22 Ekim Perşembe · Bugün kayıt yok/);
   const sent = byKey(dayTasks(staff(night, { cash: { today: report("2026-10-22"), yesterday: null, firstDate: "2026-10-01" } })));
   assert.equal(sent.kasa.href, "/panel/kasa?gun=2026-10-22");
@@ -265,7 +265,7 @@ test("kasa bütünlüğü (cashFlags): açılış önceki raporun devriyle (dün
   assert.deepEqual(flags([...reports].reverse(), off, revisions), expected);
 });
 
-test("kasa bütünlüğü (cashFlags): ModPOS API'den farklı işareti yok (canlı bağlantı kaldırıldı)", () => {
+test("kasa bütünlüğü (cashFlags): eski kasa kaydından farklı işareti yok (canlı bağlantı kaldırıldı)", () => {
   const Y = "2026-10-21";
   const before = { date: "2026-10-20", amount: 500 };
   assert.deepEqual(Object.fromEntries(cashFlags([fullReport(1, Y)], before, [], 1)), { [Y]: [] });
@@ -610,7 +610,7 @@ test("9. ürün bağlantısı, fiyatı girilmemiş hammadde, reçete onayı, fiy
   assert.equal(t.modpos.status, "todo");
   assert.equal(t.modpos.badge, "3 fiyat");
   assert.equal(t.modpos.href, "/panel/urunler/fiyatlar?sekme=kasa");
-  assert.equal(t.modpos.detail, "Kasada değişecek 3 fiyat: ModPOS'ta elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin. En eskisi 3 gündür bekliyor.");
+  assert.equal(t.modpos.detail, "Kasada değişecek 3 fiyat: eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin. En eskisi 3 gündür bekliyor.");
 });
 
 test("yönetici satır sırası: isler, kasa-dun, odeme, komisyon, fatura, urun, fiyat-yok, onay, fiyat-onay, zam, modpos, sayim-gecen, kasa", () => {

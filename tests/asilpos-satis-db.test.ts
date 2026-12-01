@@ -258,7 +258,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     const model = createModel(ds);
     assert.equal(model.monthSales("2026-11").serviceRevenue, 1_200);
     assert.equal(model.ingredientUsage("2026-12").get(ids.milk), 15 * 200);
-    assert.equal(model.ingredientUsage("2026-11").get(ids.milk), 60 * 200, "ModPOS 30 + AsilPOS 30");
+    assert.equal(model.ingredientUsage("2026-11").get(ids.milk), 60 * 200, "Eski kasa 30 + AsilPOS 30");
     assert.ok(model.salesMonths.includes("2026-12"));
     // Geçiş günü yalnız AsilPOS'un şubesinin kasasınındır (docs/ASILPOS.md › Şubeler). Tuzla seçiliyken geçiş günü yok
     // sayılır: AsilPOS hiç okunmaz, Tuzla'nın ModPOS listesi geçiş gününden sonraki ayda da sayılır
@@ -499,7 +499,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     await setSwitch(S);
     const lines = [{ posName: "LATTE MEDIUM", qty: 50, revenue: 10_000 }];
     const dec = await sales.importSales({ month: "2026-12", lines, mode: "replace" });
-    assert.deepEqual(dec, { ok: false, error: "Aralık 2026 AsilPOS'tan geliyor; ModPOS listesi yüklenmez. Satışlar her gün sonunda AsilPOS'tan kendiliğinden gelir." });
+    assert.deepEqual(dec, { ok: false, error: "Aralık 2026 AsilPOS'tan geliyor; eski kasa ürün listesi yüklenmez. Satışlar her gün sonunda AsilPOS'tan kendiliğinden gelir." });
     const add = await sales.saveLine({ id: null, month: "2026-12", posName: "ESPRESSO", qty: 1, revenue: 100 });
     assert.equal(add.ok, false);
     assert.match(!add.ok ? add.error : "", /^Aralık 2026 AsilPOS'tan geliyor/);
@@ -508,7 +508,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     assert.ok(nov.ok);
     assert.equal(nov.data.through, "2026-11-09");
     // Bölünmez boşluklar (tutar ve gün) düz boşluğa çevrilip karşılaştırılır
-    assert.match((nov.data.warning ?? "").replace(/\u00a0/g, " ").replace(/\u2060/g, ""), /^ModPOS listesinin toplamı \(10\.000 ₺\) 1–9 Kasım kasa raporlarının Z toplamından \(8\.000 ₺\) %25 fazla/);
+    assert.match((nov.data.warning ?? "").replace(/\u00a0/g, " ").replace(/\u2060/g, ""), /^eski kasa ürün listesinin toplamı \(10\.000 ₺\) 1–9 Kasım kasa raporlarının Z toplamından \(8\.000 ₺\) %25 fazla/);
     const [cov] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "sales.coverage"));
     assert.deepEqual(cov.value, { "2026-11": "2026-11-09" });
     // Z'yi aşmayan liste: uyarı yok
@@ -559,7 +559,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     assert.ok(big.ok, JSON.stringify(big));
     assert.match(
       (big.data.warning ?? "").replace(/\u00a0/g, " ").replace(/\u2060/g, ""),
-      /^ModPOS listesinin indirimden sonraki toplamı \(28\.933,75 ₺: liste 31\.000 ₺ − indirim 2\.066,25 ₺\) 1–21 Kasım kasa raporlarının Z toplamından \(27\.348,75 ₺\) %6 fazla/,
+      /^eski kasa ürün listesinin indirimden sonraki toplamı \(28\.933,75 ₺: liste 31\.000 ₺ − indirim 2\.066,25 ₺\) 1–21 Kasım kasa raporlarının Z toplamından \(27\.348,75 ₺\) %6 fazla/,
     );
     // Bant (veri kümesi): listenin günlerinin Z'si ve indirimi Marina'nın raporlarından
     const ds = await dataset.loadDataset();
@@ -567,7 +567,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     assert.deepEqual([nov?.modposZ, nov?.modposDiscounts], [27_348.75, 2_066.25]);
   });
 
-  asilposTest("geçiş ayının ilk elle satırı ModPOS listesini geçiş gününden önceki güne kadar başlatır: AsilPOS günleri hesaptan düşmez", async () => {
+  asilposTest("geçiş ayının ilk elle satırı eski kasa ürün listesini geçiş gününden önceki güne kadar başlatır: AsilPOS günleri hesaptan düşmez", async () => {
     await setSwitch(S);
     // Kasım'ın listesi yok (yüklenmedi ya da "Ayı temizle"): AsilPOS 10 Kasım'dan sayılıyor
     await db.delete(s.salesLines).where(eq(s.salesLines.month, "2026-11"));
@@ -641,7 +641,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     assert.deepEqual((await rowsOf("SAHLEP")).map((x) => x.productId), [ids.mocha, ids.mocha]);
   });
 
-  asilposTest("sonradan eşleştirme: POS adı (Satışlar'ın ModPOS satırı ya da AsilPOS adı) ve site kalemi ürünsüz satırları yeniden gönderimsiz bağlar", async () => {
+  asilposTest("sonradan eşleştirme: POS adı (Satışlar'ın eski kasa satırı ya da AsilPOS adı) ve site kalemi ürünsüz satırları yeniden gönderimsiz bağlar", async () => {
     await setSwitch(S);
     // ModPOS satırının eşleştirmesi: aynı adlı ürünsüz AsilPOS satırları her ayda (deneme günü dahil) bağlanır
     await day("2026-11-07", 100, [{ posName: "Pumpkin  latte", qty: 1, revenue: 200 }]);
@@ -728,7 +728,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     assert.equal(await rematch.rematchPosSalesBySite(db, [{ productId: ids.mocha, siteMenuId: "mnu-0099", slot: "M" }]), 0, "bağlı satır değişmez");
   });
 
-  asilposTest("Ayarlar › AsilPOS › Bağla ile öğrenilen yalnız-AsilPOS ad kasadaki (ModPOS) fiyat listesinde \"Kasada\" diye görünmez", async () => {
+  asilposTest("Ayarlar › AsilPOS › Bağla ile öğrenilen yalnız-AsilPOS ad kasadaki (eski kasa) fiyat listesinde \"Kasada\" diye görünmez", async () => {
     // Geçiş günü boş (deneme): AsilPOS adı bir ürüne bağlanır, ad hafızası ModPOS'la ortak
     await day("2026-11-05", 300, [{ posName: "PUMPKIN CHAI LATTE", qty: 1, revenue: 300 }]);
     assert.ok((await sales.matchAsilposName({ month: null, posName: "PUMPKIN CHAI LATTE", productId: ids.mocha, isService: false })).ok);
