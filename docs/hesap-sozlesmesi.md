@@ -120,10 +120,14 @@ Belge yalnız formülleri, yuvarlamayı ve formüllerin hangi gövde alanına ba
 - Kayan nokta artığı yarım kuruşu aşağı düşürmesin diye kuruş cinsinden `max(1e-6, |v| × 100 × 1e-14)` tolerans eklenir
   (işaret yönünde). 1 milyon TL'ye dek bu 1e-6'dır ve bordronun r2'siyle aynıdır; büyük tutarlarda göreli terim
   devreye girer.
-- Yuvarlanan yerler: motorun ürettiği çıktı tutarı (hücrenin hesaplanan değeri, şube-ay POS komisyonu, ciro KDV hariç ve
-  KDV ayrımı: KDV = ciro − net), bordronun yasal ara yuvarlama noktaları ve kaydedilen yeni tutar. Toplamlar yuvarlanmış
-  tutarlardan tamsayı kuruşta alınır (`sumKurus`); bir tutarı paylara bölmek en büyük kalan yöntemiyledir (`dagit`; §4'teki
-  `allocate` ile aynı kural), payların toplamı her zaman toplama eşittir.
+- Bugün `money.ts`'ten yuvarlananlar: motorun kart komisyonu (kasa kartı × şubenin oranı), bordronun yasal ara yuvarlama
+  noktaları ve cari bakiye eşiği. Kartsız ay POS komisyonu (ciro × Ayarlar'daki oran × şubenin banka kartı payı) bilerek
+  yuvarlanmaz: kapanmış aylar ve beyan edilmiş rakamlar bu tutara bağlıdır.
+- Hedef kural (EX1 PR 8–11; ay bazlı hesap kuralı sürümüyle yürürlüğe girer, kapanmış ayların rakamı kapanıştaki kuralla
+  kalır): motorun ürettiği çıktı tutarı (hücrenin hesaplanan değeri, şube-ay POS komisyonu, ciro KDV hariç ve KDV ayrımı:
+  KDV = ciro − net) ve kaydedilen yeni tutar kuruşa yuvarlanır. Toplamlar yuvarlanmış tutarlardan tamsayı kuruşta alınır
+  (`sumKurus`); bir tutarı paylara bölmek en büyük kalan yöntemiyledir (`dagit`; §4'teki `allocate` ile aynı kural), payların
+  toplamı toplama eşittir. `sumKurus` ve `dagit` bugün hazır yardımcılardır; çağıranları sonraki PR'larla bağlanır.
 - Yuvarlanmayan yerler: ara hesaplar (stok, FIFO, ürün maliyeti, devir zinciri), oranlar ve paylar (yalnız gösterimde
   yuvarlanır) ve elle girilmiş değer.
 - Paraşüt UBL ve e-fatura dosyaları kapsam dışıdır: dış sistemin hesabıyla eşleşmek zorundadır.

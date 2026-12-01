@@ -25,7 +25,7 @@ kuruş, yarım kuruş sıfırdan uzağa, tolerans `max(1e-6, |v| × 100 × 1e-14
 aynı), −0 → 0. Taşınanlar: `calc/engine.ts` `kurus` (eski +1e-7; ayrışma yalnız ×100'ü yarım kuruşun 1e-6..1e-7 altında kalan
 değerde, 2 ondalıklı kart × en çok 4 ondalıklı POS oranında hiç oluşmaz, testli), `bordro/rules.ts` `r2` (yeniden dışa
 aktarım), `rules-2027.ts` `r2`, `cari/balance.ts` `EPS`. **Taşınmayanlar ve neden:** `staff-advances.ts` `round2`
-(`Number.EPSILON`; düz Math.round'a eşdeğer, x,xx5'te 1,00 verir) ve `modpos/z.ts` `round2` (düz) PR 11'de, karakterizasyonla.
+(`Number.EPSILON`; yalnız ≈2 TL altında tolerans gibi davranır, büyük tutarda düz Math.round'a döner: 2,135 → 2,13, `kurus` 2,14) ve `modpos/z.ts` `round2` (düz) PR 11'de, karakterizasyonla.
 `tests/para-yuvarlama-yasagi.test.ts` yeni yerel kopyayı (r2/round2/kurus tanımı, satır içi `Math.round(x * 100) / 100`,
 toleranslı biçim) kırmızı yapar; izin listesi 150 satır (PR 11a/11b/11c/11d, "PR 11", "dış sistem", "para değil" etiketli) ve
 yalnız küçülür. Sürüm 0.5.1. Kasa deposunda `docs/hesap-sozlesmesi.md` ve SHA sabiti eş PR ister. Sıradaki: EX1 PR 8.
