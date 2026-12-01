@@ -27,9 +27,21 @@ export const MONTH_SETTING_KEYS = [
   "mealCardDays",
   "alisKdvAmbalaj",
   "alisKdvGida",
+  // Hesap kuralı sürümü (EX1 PR 8): ay bazlı, yalnız "şu aydan itibaren" ve yalnız yükselir (CALC_VERSION_KEY)
+  "hesapSurumu",
 ] as const satisfies readonly (keyof Settings)[];
 
 export type MonthSettingKey = (typeof MONTH_SETTING_KEYS)[number];
+
+/**
+ * Hesap kuralı sürümü (EX1 PR 8): rakam değiştiren bir kural yalnız bu ayarın o ayda geçerli değeri yeterince büyükse
+ * işler (1 = bugünkü kurallar, taban; 2 ve 3 sonraki PR'larda). Kapanmış aylar sürüm 1'de kalır: değer yalnız açık
+ * en eski aydan "şu aydan itibaren" girilir (kapalı aya dokunan giriş `closedMonthIn` ile reddedilir). Bu PR'da hiçbir
+ * kural değere bakmaz; motor yalnız okur (`createModel › hesapSurumuAt`)
+ */
+export const CALC_VERSION_KEY = "hesapSurumu" as const;
+/** En yüksek tanımlı hesap kuralı sürümü */
+export const CALC_VERSION_MAX = 3;
 
 /** Şube başına ay bazlı ayar: banka POS komisyon oranı (Şubeler › POS oranı) */
 export const POS_RATE_KEY = "posRate";
@@ -60,6 +72,7 @@ export const VERSION_KEY_INFO: Record<VersionKey, { label: string; kind: Kind; m
   mealCardDays: { label: "Yemek kartı ayda gün", kind: "int", max: 31, min: 1 },
   alisKdvAmbalaj: { label: "Ambalajın alış KDV'si", kind: "pct", max: 1 },
   alisKdvGida: { label: "Gıdanın alış KDV'si", kind: "pct", max: 1 },
+  hesapSurumu: { label: "Hesap kuralı sürümü", kind: "int", max: CALC_VERSION_MAX, min: 1 },
   posRate: { label: "POS oranı", kind: "pct", max: 0.1 },
 };
 
@@ -206,6 +219,39 @@ export function redundantMonths(values: ReadonlyMap<string, number>): string[] {
   return out;
 }
 
+/** "Şu aydan itibaren" dışındaki kip bu anahtarda kapalı mı (hesap kuralı sürümü geriye dönmez, tek aya yazılamaz) */
+export const fromOnlyKey = (key: VersionKey): boolean => key === CALC_VERSION_KEY;
+
+/** Sürümleri ay sırasında, taban dahil, hiçbir yerde düşmüyor mu (hesap kuralı sürümü geriye dönmez) */
+export function nonDecreasing(sorted: readonly { fromMonth: string; value: number }[], base: number): boolean {
+  let prev = base;
+  for (const v of [...sorted].sort((a, b) => a.fromMonth.localeCompare(b.fromMonth))) {
+    if (v.value < prev) return false;
+    prev = v.value;
+  }
+  return true;
+}
+
+/**
+ * Hesap kuralı sürümünün değişikliği kabul edilebilir mi (saf; sunucu `applySettingChange` ve ekran aynısını kullanır).
+ * Başka anahtarda null. Sürüm için: (1) yalnız "şu aydan itibaren", (2) önceki aydaki değerden küçük olamaz (sürüm geriye
+ * dönmez), (3) sonraki kayıtlı sürümden büyük olamaz (araya girince sonraki ay geriye dönerdi; önce o değişiklik
+ * kaldırılır). Kapalı aya dokunma ayrıca `closedMonthIn` ile denetlenir
+ */
+export function versionChangeProblem(key: VersionKey, sorted: readonly SettingVersion[], base: number, value: number, month: string, mode: ChangeMode): string | null {
+  if (!fromOnlyKey(key)) return null;
+  const label = VERSION_KEY_INFO[key].label;
+  if (mode !== "from") return `${label} yalnız "şu aydan itibaren" girilir: tek aya yazılamaz`;
+  const prevMonth = addMonths(month, -1);
+  const prev = valueAt(sorted, base, prevMonth);
+  if (value < prev) return `${label} geriye dönmez: ${fromMonthText(prevMonth)} ayında sürüm ${prev} geçerli, daha küçük değer girilemez`;
+  const next = sorted.find((v) => v.fromMonth > month);
+  if (next && value > next.value) {
+    return `${label}: ${fromMonthText(next.fromMonth)} ayından itibaren sürüm ${next.value} kayıtlı, ondan büyük değer girilemez (önce o değişikliği kaldırın)`;
+  }
+  return null;
+}
+
 /** Sürümü kaldırmanın etkisi: değeri değişen aylar (sürümün ayından sonraki sürüme kadar) ve geri dönülen değer */
 export function removalEffect(sorted: readonly SettingVersion[], base: number, month: string): { from: string; through: string | null; back: number } {
   const next = sorted.find((v) => v.fromMonth > month)?.fromMonth ?? null;
@@ -231,6 +277,7 @@ const pctText = (v: number) => `%${(Math.round(v * 1_000_000) / 10_000).toLocale
 /** Değerin ekrandaki yazılışı: "%19,75", "330 ₺", "26 gün" */
 export function versionValueText(key: VersionKey, v: number): string {
   const kind = VERSION_KEY_INFO[key].kind;
+  if (key === CALC_VERSION_KEY) return `sürüm ${v.toLocaleString("tr-TR")}`;
   if (kind === "pct") return pctText(v);
   if (kind === "int") return `${v.toLocaleString("tr-TR")} gün`;
   return `${v.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺`;

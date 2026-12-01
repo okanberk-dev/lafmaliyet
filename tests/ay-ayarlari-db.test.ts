@@ -28,6 +28,7 @@ const NOW = currentMonthTR();
 const PREV = shiftMonth(NOW, -1);
 const PREV2 = shiftMonth(NOW, -2);
 const NEXT = shiftMonth(NOW, 1);
+const BASE = "2000-01";
 
 describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLARI_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
@@ -37,6 +38,7 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
   let branches: typeof import("../src/server/actions/branches");
   let dataset: typeof import("../src/server/data/dataset");
   let view: typeof import("../src/server/month-settings-view");
+  let sv: typeof import("../src/server/setting-versions");
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -73,6 +75,7 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
     branches = await import("../src/server/actions/branches");
     dataset = await import("../src/server/data/dataset");
     view = await import("../src/server/month-settings-view");
+    sv = await import("../src/server/setting-versions");
   });
 
   after(async () => {
@@ -365,5 +368,122 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
     assert.ok(marina.ds.settingVersions!.some((v) => v.key === "isverenSgk" && v.branchId === ""));
     const all = await dataset.loadModel({ scope: ALL_BRANCHES });
     assert.ok(all.ds.settingVersions!.filter((v) => v.key === "posRate").length > 1);
+  });
+  // ---------------------------------------------------------------- Hesap kuralı sürümü (EX1 PR 8)
+
+  const calcVersions = async () => (await versions()).filter((x) => x[0] === "hesapSurumu").map((x) => [x[2], x[3]]);
+  const closeMonths = (...months: string[]) =>
+    db.insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: Object.fromEntries(months.map((m) => [m, { at: new Date().toISOString(), by: "Yönetici" }])) } });
+
+  test("hesap kuralı sürümü: kapalı aydan itibaren giriş reddedilir, açık en eski aydan itibaren kabul; kaldırınca taban (1) geri gelir; rakam değişmez", async () => {
+    await closeMonths(PREV2, PREV);
+    const rakam = async () => ({ prev: await figures(PREV), now: await figures(NOW) });
+    const sabit = (x: Awaited<ReturnType<typeof rakam>>) => JSON.stringify({ a: x.prev.employer, b: x.prev.meal, c: x.now.employer, d: x.now.meal });
+    const once = sabit(await rakam());
+    assert.equal((await figures(NOW)).st.hesapSurumu, 1, "sürümsüz her ay 1");
+
+    // Kapalı ayın kendisi ve kapalı ayı kapsayan (daha eski) ay reddedilir; hiçbir sürüm yazılmaz
+    for (const month of [PREV, PREV2, shiftMonth(NOW, -5)]) {
+      const res = await settings.saveCalcRuleVersion(2, month);
+      assert.equal(res.ok, false, month);
+      assert.match(res.ok ? "" : res.error, /kapalı/);
+    }
+    assert.deepEqual(await calcVersions(), []);
+
+    // Açık en eski ay (bu ay) kabul: taban da başlangıç sürümü olarak yazılır
+    const ok = await settings.saveCalcRuleVersion(2, NOW);
+    assert.ok(ok.ok, ok.ok ? "" : ok.error);
+    assert.deepEqual(await calcVersions(), [
+      [BASE, 1],
+      [NOW, 2],
+    ]);
+    const m = await dataset.loadModel({ scope: ALL_BRANCHES });
+    assert.equal(m.hesapSurumuAt(PREV), 1);
+    assert.equal(m.hesapSurumuAt(NOW), 2);
+    assert.equal(m.hesapSurumuAt(NEXT), 2);
+    assert.equal(m.settings.hesapSurumu, 2);
+    // Hiçbir kural sürüme bakmıyor: sürüm 2 iken hiçbir rakam değişmedi
+    assert.equal(sabit(await rakam()), once);
+    // İşlem geçmişi
+    const [log] = await db.select().from(s.activityLog).orderBy(sql`id DESC`).limit(1);
+    assert.match(log.detail ?? "", /Hesap kuralı sürümü sürüm 1 → sürüm 2/);
+
+    // Ay bazlı değişiklikler listesi: "sürüm 2", kaldırılırsa "sürüm 1"
+    const rows = view.monthChangeRows(m.ds.settingVersions, m.ds.settingsBase ?? m.settings, new Map(), [PREV2, PREV]);
+    assert.deepEqual(rows.filter((r) => r.label === "Hesap kuralı sürümü").map((r) => [r.fromMonth, r.valueText, r.backText, r.locked]), [[NOW, "sürüm 2", "sürüm 1", false]]);
+
+    // Sürüm satırı kaldırılınca taban geri gelir
+    const row = rows.find((r) => r.label === "Hesap kuralı sürümü")!;
+    const removed = await settings.removeSettingChange(row.id);
+    assert.ok(removed.ok, removed.ok ? "" : removed.error);
+    assert.equal((await dataset.loadModel({ scope: ALL_BRANCHES })).hesapSurumuAt(NOW), 1);
+    assert.equal(sabit(await rakam()), once);
+  });
+
+  test("hesap kuralı sürümü: 'yalnız bu ay' kipi kapalı; geriye (küçük değere) dönüş reddedilir; araya girip sonrakini geriye döndüren giriş reddedilir", async () => {
+    // "Yalnız bu ay" hiçbir yoldan yazılamaz (eylem kip almaz; sunucu çekirdeği de reddeder)
+    const only = await db.transaction((tx) => sv.applySettingChange(tx, { key: "hesapSurumu", value: 2, month: NOW, mode: "only", by: "Yönetici" })).then(
+      () => null,
+      (e: Error) => e.message,
+    );
+    assert.match(only ?? "", /yalnız "şu aydan itibaren"/);
+    assert.deepEqual(await calcVersions(), []);
+
+    // Bu aydan 2, iki ay sonra 3
+    const at3 = shiftMonth(NOW, 2);
+    assert.ok((await settings.saveCalcRuleVersion(2, NOW)).ok);
+    assert.ok((await settings.saveCalcRuleVersion(3, at3)).ok);
+    // Geriye dönüş: önceki aydaki 2'den küçük değer
+    const back = await settings.saveCalcRuleVersion(1, NEXT);
+    assert.equal(back.ok, false);
+    assert.match(back.ok ? "" : back.error, /geriye dönmez/);
+    // 4 geçersiz değer (en çok 3)
+    assert.equal((await settings.saveCalcRuleVersion(4, NEXT)).ok, false);
+    assert.deepEqual(await calcVersions(), [
+      [BASE, 1],
+      [NOW, 2],
+      [at3, 3],
+    ]);
+    // NOW'dan itibaren 3 yapmak sonraki kayıtlıyla (3) uyumlu; at3'teki 3 gereksiz olur ve silinir
+    assert.ok((await settings.saveCalcRuleVersion(3, NOW)).ok);
+    assert.deepEqual(await calcVersions(), [
+      [BASE, 1],
+      [NOW, 3],
+    ]);
+    // 1'e dönmek: aynı ayda önceki aydaki (1) değerden küçük değil; sürüm satırı gereksizleşir ve silinir (taban)
+    assert.ok((await settings.saveCalcRuleVersion(1, NOW)).ok);
+    assert.deepEqual(await calcVersions(), [[BASE, 1]]);
+    // Araya girip sonraki kayıtlı sürümü geriye döndüren giriş: at3'ten 2 kayıtlıyken bu aydan 3 olmaz
+    assert.ok((await settings.saveCalcRuleVersion(2, at3)).ok);
+    const ahead = await settings.saveCalcRuleVersion(3, NOW);
+    assert.equal(ahead.ok, false);
+    assert.match(ahead.ok ? "" : ahead.error, /sürüm 2 kayıtlı, ondan büyük değer girilemez/);
+    assert.deepEqual(await calcVersions(), [
+      [BASE, 1],
+      [at3, 2],
+    ]);
+  });
+
+  test("hesap kuralı sürümü: genel ayar kaydı (saveSettings) onu yazamaz; Geri al elle hazırlanmış düşen listeyle sürüm yazamaz", async () => {
+    const res = await settings.saveSettings({ hesapSurumu: 3 } as never, { mode: "from", month: NOW });
+    assert.ok(res.ok, res.ok ? "" : res.error);
+    assert.deepEqual(await calcVersions(), []);
+    assert.deepEqual(await db.select().from(s.settings).where(eq(s.settings.key, "hesapSurumu")), []);
+    // Gerçek bir değişikliğin Geri al'ı: sürümü tam önceki hâline (satırsız) döndürür
+    assert.ok((await settings.saveCalcRuleVersion(2, NOW)).ok);
+    const lists = await db.transaction(async (tx) => {
+      const rows = await sv.loadSettingVersions(tx);
+      return rows.filter((r) => r.key === "hesapSurumu").map((r) => ({ fromMonth: r.fromMonth, value: r.value }));
+    });
+    // Düşen "önceki" liste (3 sonra 2): reddedilir
+    const forged = await settings.restoreSettingChanges([
+      { key: "hesapSurumu", branchId: "", before: [{ fromMonth: NOW, value: 3 }, { fromMonth: NEXT, value: 2 }], after: lists, affected: { from: NOW, through: null } },
+    ]);
+    assert.equal(forged.ok, false);
+    assert.match(forged.ok ? "" : forged.error, /geçersiz kayıt/);
+    assert.deepEqual(await calcVersions(), [
+      [BASE, 1],
+      [NOW, 2],
+    ]);
   });
 });

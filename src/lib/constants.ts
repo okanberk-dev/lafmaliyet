@@ -29,6 +29,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // Sayım gruplarının olağan alış KDV'si: ambalaj %20, gıda %1 (Ayarlar › Oranlar; groupVatRate)
   alisKdvAmbalaj: 0.2,
   alisKdvGida: 0.01,
+  // Hesap kuralı sürümü: 1 = bugünkü kurallar. Yeni kurulum ve kaydı olmayan ay 1'de kalır (EX1 PR 8)
+  hesapSurumu: 1,
   fireExcludesPackaging: false,
   publicMenu: false,
   // FIFO Ekim 2026'dan: önceki kapanmış ayların stok değeri ve kârı değişmez (docs/STOK-DEGERLEME.md)
@@ -91,6 +93,9 @@ export function settingsFromRows(rows: Iterable<{ key: string; value: unknown }>
     const v = out[k];
     if (!(typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1)) out[k] = DEFAULT_SETTINGS[k];
   }
+  // Hesap kuralı sürümü: taban hep 1. settings tablosunda böyle bir satır olsa da okunmaz (sürüm yalnız ay bazlı sürüm
+  // satırlarından gelir, "şu aydan itibaren"); aksi hâlde elle yazılmış bir satır bütün ayların kuralını sessizce açardı
+  out.hesapSurumu = DEFAULT_SETTINGS.hesapSurumu;
   return out as unknown as Settings;
 }
 

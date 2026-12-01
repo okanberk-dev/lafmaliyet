@@ -11,7 +11,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 1 Aralık 2026)
 
-- **ST1-3: sürekli stok, fatura girişi** (1 Aralık; dal `st1-3-fatura-girisi`, panel 0.7.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)):
+- **ST1-3: sürekli stok, fatura girişi** (1 Aralık; dal `st1-3-fatura-girisi`, panel 0.8.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)):
   açık dönemli şubede şubenin faturalarının hammaddeye bağlı kalemleri başlangıçtan itibaren faturanın gününde, kendi birim
   maliyetiyle FIFO partisi olarak girer (elle girilen ya da Paraşüt; iade faturası çıkış, en yeni katmandan; faturanın şubesi
   değişince açık dönemde taşınır). Süzgeç ve toplama sorgusu stok değerlemesiyle **tek yerde**
@@ -22,6 +22,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   ST1-4'te. Saf `src/lib/stok-defteri/giris.ts`, okuyucu `src/server/data/stok-defteri-giris.ts`; testler
   `tests/stok-defteri-fatura.test.ts` ve `tests/stok-defteri-fatura-db.test.ts`. Göç yok; Gelir-gider, Stok sayımı, Tahmini
   stok ve kapalı aylar değişmedi. Sıradaki ST1-4 (faturasız giriş).
+- **EX1 PR 8: hesap kuralı sürümü altyapısı** (1 Aralık; dal `ex1-hesap-kurali-surumu`; sürüm 0.7.0, iç düzenleme, rakam
+  değişmez; [docs/AYARLAR.md](docs/AYARLAR.md) §7): ay bazlı yeni ayar `hesapSurumu` (tamsayı 1..3, taban 1; `CALC_VERSION_KEY`).
+  Ayarlar › Hesap kuralı sürümü kartı (yalnız yönetici; `saveCalcRuleVersion`): yalnız "şu aydan itibaren", geriye dönmez
+  (önceki aydan küçük ve sonraki kayıtlı sürümden büyük değer reddedilir), kapalı aya düşen giriş `closedMonthIn` ile
+  reddedilir, kaldırınca taban (1) döner. Motor `hesapSurumuAt(ay)` ile okur, hiçbir kural bakmaz. Göç yok. Kapalı ay çıpası
+  ve golden değişmeden yeşil; yeni `tests/hesap-kurali-surumu.test.ts` ve `tests/ay-ayarlari-db.test.ts` ek testleri.
+  Sıradaki: EX1 PR 9 (sürüm 2, motorda tek kuruş politikası; etkinleştirme ayrı veri adımı, sahibin onayıyla).
 - **ST1-2: sürekli stok, satış düşüşü** (1 Aralık; dal `st1-2-satis-dususu`, panel 0.6.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)):
   açık dönemli şubede gün sonu ürün satırları × satış günündeki reçete (§5.7'nin üç kuralı; `recipe_versions`; o gün boşsa
   sonradan yazılan ilk reçete), fire payı
