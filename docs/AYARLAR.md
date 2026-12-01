@@ -105,3 +105,13 @@ Kurallar:
   seçilemez; öbür kapalı aylardan birini seçerseniz o ayın maliyeti yeni oranla yeniden hesaplanır" der.
 - Uyarının önerdiği giriş (açık en eski aydan "şu aydan itibaren") hiçbir kapalı aya dokunmaz: kapalı ayların rakamı
   değişmez (`tests/ay-ayarlari.test.ts`).
+
+## 6. Sürüm (1 Aralık 2026)
+
+Ayarlar sayfasının en altında panelin sürümü ve yayına giren commit görünür ("Asil yönetim paneli 0.2.0 (6540111)"). Sürüm
+`package.json`'daki `version`'dır (`src/lib/version.ts` onu okur; başka sürüm sabiti yok), commit Vercel'de
+`VERCEL_GIT_COMMIT_SHA`, Coolify'da `SOURCE_COMMIT`'tir (ilk yedi hane); ikisi de yoksa yalnız sürüm yazılır. Satır yalnız
+yönetici ekranındadır (Ayarlar'ı açabilen roller); kasa, site ve AsilPOS Uzaktan yanıtlarına eklenmez. Sürüm notları kökteki
+`SURUM-NOTLARI.md`'de, Türkçe. Kullanıcıya dönük her PR sürümü artırır (özellik ikinci hane, düzeltme üçüncü) ve oraya satır
+ekler; CI'daki "sürüm uyarısı" işi `src/` değişip sürüm artmadıysa ya da notlar değişmediyse uyarır, işi düşürmez
+(`scripts/ci/surum-uyarisi.mjs`, testi `tests/surum.test.ts`).
