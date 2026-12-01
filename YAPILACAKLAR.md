@@ -11,6 +11,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 1 Aralık 2026)
 
+- **MK4-b tasarımı: ModPOS'un görünen izleri ve verisinin panele alınması** (1 Aralık; dal `mk4b-modpos-veri-tasarim`; yalnız belge,
+  [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) ve
+  [envanter eki](docs/planlar/modpos-veri-aktarimi-envanter.md)): ModPOS tablolarını okuyan 11 ve yazan 3 yol, görünen "ModPOS" metninin
+  304 satırı dosya:satır ile; bulgu: Gelir-gider'in eski ayları, Satışlar ve Analiz bu tabloları okumuyor, okuyanlar kasaya giden uç, Kasa
+  ekranı, Komisyonlar ve ay yedeği açık şubenin ay rakamı. Hedef üç yeni "eski kasa" tablosu (kopya; `cash_reports` kapalı ayı oynatırdı),
+  göç içi denetimli kopya, çift yazma, doğrulama (uç bayt eşit, bütün kapalı aylar kuruşu kuruşuna), PR planı b1–b4, MK3 denetim listesi ve
+  sahibe 6 soru. Sıradaki: MK4-b1 (görünen metinler). Kod ve veri değişmedi.
+
 - **ST1-3: sürekli stok, fatura girişi** (1 Aralık; dal `st1-3-fatura-girisi`, panel 0.8.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md)):
   açık dönemli şubede şubenin faturalarının hammaddeye bağlı kalemleri başlangıçtan itibaren faturanın gününde, kendi birim
   maliyetiyle FIFO partisi olarak girer (elle girilen ya da Paraşüt; iade faturası çıkış, en yeni katmandan; faturanın şubesi
