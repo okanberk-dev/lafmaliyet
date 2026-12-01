@@ -16,6 +16,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   (`unionClosedMonths`); "Açık Temmuz 2026" demez, Aralık %15,75 kalsaydı "Açık Aralık 2026" der. Sunucunun ay bazlı ayar
   kilidi değişmedi (yalnız Dönem kapanışı; gerekçe ve iki kavramın tablosu [docs/AYARLAR.md](docs/AYARLAR.md) §5). Kapalı
   ayların rakamı değişmez.
+
+- **EX1 PR 1: kapalı ay test çıpası** (1 Aralık; dal `ex1-kapali-ay-cipasi`; yalnız `tests/`, rakam değişmez): yeni
+  `tests/kapali-ay-cipasi.test.ts` + `tests/fixtures/kapali-ay-cipasi.json`. Başlangıç verisinin bütün ayları (Temmuz-Ekim
+  2026) bugünkü motor çıktısından, iki KDV kipinde (hizmet KDV'si satış KDV'siyle aynı ve varsayılan %20), para tamsayı
+  kuruşla tam eşit, yarım kuruş sınırındakiler 4 ondalıkla ayrıca, oranlar göreli 1e-9: Gelir-gider hücreleri, bölüm
+  toplamları, POS komisyonu, ciro ve KDV'si, giderler, kâr; Satışlar satır komisyonu, maliyeti ve brüt kârı; panel
+  toplamları; muhasebe paketi özeti; çalışma kitabının Gelir-gider ve Faturalar sayı hücreleri. Saate bağlı değil.
+  `tests/calc.test.ts` ve `tests/export-workbook.test.ts`'te `close()` ayrıldı: para mutlak 0,005 ₺, oran ve miktar eski
+  göreli eşik; hiçbir eşik gevşemedi, hiçbir karşılaştırma kırılmadı. Sıradaki: ölçüm betiği (PR 2).
+
 - **ModPOS dönemi beslemesinde içe aktarılan ModPOS günü esas** (1 Aralık; dal `mp5-modpos-ice-aktarim-esas`, MP5):
   `GET /api/panel/pos/modpos-gunler`'de günün kaynağı içe aktarılan > kasa raporu > kapanmış föy (Patron arşivi ham
   siparişlerle 142/143 günde tutuyor); işaretin kural sürümü 2, kasalar bir kez yeniden çeker. Kasa raporu ve ay rakamı
