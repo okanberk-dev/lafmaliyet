@@ -9,6 +9,15 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ST1-tasarım (1 Aralık 2026): sürekli stok (dal surekli-stok-tasarimi)
+
+Yalnız belge: [surekli-stok.md](surekli-stok.md). Kararlar K1–K10 (başlangıç Kasım 2026 ay sonu sayımı, türetilen defter +
+sayımda mühür, FIFO, beklenen stokta genel fire, eksi stoğa izin, Gelir-gider değişmez, şube başına, kör sayım, Tahmini stok
+ve Kaçak raporu bir paralel ay yerinde). Yeni tablolar (ST1-1 ve ST1-4'te): `stock_ledger_periods`, `stock_ledger_moves`,
+`stock_entries`; `stock_receipts` adı kullanılmaz (0089'da kalktı). Satış günündeki reçete: önceki son sürümün `after`'ı,
+yoksa sonraki ilk sürümün `before`'u (§5.7). Personel defterin miktarını görmez, yalnız rozet (K9). Sıradaki: ST1-1 (defter
+ve başlangıç); bağımlılığı EX1 PR 2 (#258) birleşti. Sahibe sorulacaklar belgenin §19'unda (varsayılanla yürür).
+
 ## SÜR1 panel (1 Aralık 2026): sürüm 0.2.0 ve sürüm notları (dal surum-0-2-0)
 
 Sahibin 1 Aralık 10:05 isteği ("sürüm numaraları güncellensin"); kasa (0.4.0) ve site (0.2.0) aynı

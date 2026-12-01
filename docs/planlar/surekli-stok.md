@@ -1,0 +1,686 @@
+# Sürekli stok: sayımdan sonra reçeteye göre FIFO düşüş, faturalarla giriş (ST1 tasarımı)
+
+> **Durum (1 Aralık 2026): tasarım, kod yok.** Bu belge keşfi (bugün ne var), tasarımı ve aşamalı PR planını yazar.
+> Sıra (PLAN 8b): tasarım hemen; PR'lar EX1 ölçümünden (EX1 PR 2) sonra, AI1 ve AS1'den önce. EX1 PR 2 (#258) 1 Aralık'ta
+> birleşti: ST1-1 başlayabilir. Bu PR'da kod, göç ve rakam değişmedi.
+
+## 0. Sahibe kısa özet
+
+- Her şube **kendi başlangıç sayımıyla** açılır: Aralık başında girilen **Kasım 2026 ay sonu sayımı** (iki şube de
+  Kasım'da AsilPOS'a geçti: Marina 22, Tuzla 29 Kasım). Defter 1 Aralık iş gününden itibaren yazar. **Başlangıçtan
+  önceki hiçbir şey değişmez:** kapalı aylar, Gelir-gider, Stok sayımı tutarları ve kapalı ay çıpası testi aynen kalır.
+- **Çıkış:** AsilPOS gün sonunun ürün satırları × reçete (genel fire payıyla), zayi, ikram ve hazırlanıp iptal edilen
+  kalemler; her çıkış **en eski partiden** (FIFO) düşer. HİZMET (karaoke) ve "eski ürün" satırları stok düşmez.
+- **Giriş:** Paraşüt'ten gelen faturanın kalemi hammaddeye bağlıysa ve faturanın şubesi seçiliyse o şubenin stoğuna
+  kendi birim maliyetiyle yeni parti olarak girer. Bağlanmamış kalem ve şubesi seçilmemiş fatura **"Bekleyen girişler"**
+  listesinde durur; bağlanınca kendiliğinden girer.
+- **Faturasız şube** (bugün Marina; dışarıya satılan işletmeler): stok sayım + reçeteyle yürür. Mal gelince isteğe bağlı
+  hafif bir **Mal girişi** (malzeme, miktar, istenirse tutar) ve şubeler arası **Transfer** (Tuzla'dan Marina'ya) girilir.
+  Girilmezse satış düşüşü yine doğrudur; fark sonraki sayımda "açıklanamayan fark" olarak görünür.
+- **Sonraki sayım:** beklenen (defter) ile sayılan kalem kalem karşılaştırılır (miktar ve TL), sayım yeni başlangıç olur.
+  Sayım kör kalır: personel beklenen miktarı hiçbir ekranda görmez, yalnız "azaldı / bitti" rozetini görür (K9, §11.6).
+- **Gelir-gider'in mal maliyeti değişmez** (bugünkü sayım + FIFO hesabı). Defter işletmenin günlük stok görünümüdür;
+  Gelir-gider'le farkı bir mutabakat kartında açıklanır. Değiştirilmesi istenirse EX1 ilkesiyle (ay bazlı hesap kuralı
+  sürümü, yalnız açık aydan, ölçüm ve sahip onayı) ayrı bir PR'dır (§12).
+
+## 1. Sahibin isteği ve ilkeler
+
+Sahip (1 Aralık 2026 13:40): "Yönetim paneline sayım giriyoruz; sonrasında reçeteye göre FIFO olarak stoklarımız
+düşsün. Bu ayki sayımı girince ve bundan sonra başla, önceki aylara ekleme. Faturalar zaten otomatik çekiliyor; eklenince
+de stoğa otomatik ilgili yere eklensin. Marina için Paraşüt faturası eklemedim; başka sattığımız zaman onlar da
+eklemeyebilir; böylece stok sayımı ve reçeteye göre ayarlarsın. Önerdiğin bir şey olursa yap, eksik varsa tamamla,
+profesyonelleştir."
+
+İlkeler (iş tanımı):
+
+1. **Başlangıç noktası** şube başına o şubenin başlangıç sayımıdır; öncesi hiç değişmez.
+2. **Çıkış** satış × reçete (fire dahil) FIFO katmanlarından; zayi ve ikram da düşer; HİZMET ve eski ürün düşmez.
+3. **Giriş** fatura kalemi malzemeye eşlenmişse o şubeye yeni FIFO katmanı; eşlenmemiş satır bekler.
+4. **Faturasız şube** sayım + reçeteyle yürür; hafif "mal girişi" önerilir; girişin yokluğu düşüşü bozmaz.
+5. **Sonraki sayım** beklenenle karşılaştırılır, fark kalem kalem raporlanır, sayım yeni başlangıç olur.
+6. **Şube ayrımı kesin** (Tuzla, Marina, her yeni şube); sitesiz işletmede de aynı.
+
+## 2. Bugün (keşif, origin/main 65401114)
+
+### 2.1 Stok sayımı
+
+- Ekran `/panel/sayim` (`src/app/panel/sayim/page.tsx`, form `stock-form.tsx`, kurallar `logic.ts`, eylem
+  `src/server/actions/stock.ts` `saveStockCounts`). Sayım **ay sonu stoğudur** ve **aya** bağlıdır: `stock_counts`
+  (`month`, `branch_id`, `ingredient_id`, `qty`, `factor`, `counted_by`, `updated_at`; benzersiz ay + şube + malzeme).
+  Gün ya da saat yoktur; dönem sayımın ertesi ayının 1'inde başlar.
+- Sayım birimi `ingredients.count_unit` (KG, LT, ADET, DİLİM); sayılan miktar sayıldığı andaki çarpanla saklanır (KG/LT
+  1000). Sayım grupları `ingredients.count_group` (`COUNT_GROUPS`, `src/lib/constants.ts`: Ambalaj, Kahve & Çay, Süt…).
+  Listede olmayanlar `stock_extras` (şube başına, elle fiyatlı). Hangi malzemenin sayılacağı `isCountable`
+  (`src/lib/ingredient-usage.ts`; `count_from`).
+- Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (`staffCountIssue`); yönetici her ayı. Ayın son iş
+  günü sayım hatırlatması (`monthEndCountPush`). Personele fiyat, tutar ve katman gitmez (`tests/sayim-guvenlik.test.ts`,
+  `scripts/personel-sizinti.ts`).
+- Şube başına sayım ayrı, "Tümü" toplar ([SUBE.md](../SUBE.md)).
+
+### 2.2 Stok değerleme (dönemsel FIFO)
+
+- [STOK-DEGERLEME.md](../STOK-DEGERLEME.md), plan [stok-fifo.md](stok-fifo.md). Saf çekirdek `src/lib/calc/fifo.ts`
+  (`buildLots`, `takeNewestFirst`, `closingLayers`, `openingLayer`), partiler `src/server/data/purchase-lots-query.ts`
+  (fatura + malzeme başına; bedava satır birim maliyeti düşürür, iade netleşir; kafe dışı fatura ve çarpanı şüpheli kalem
+  `suspectFactorLine` dışarıda). Motor `src/lib/calc/engine.ts` `fifoLayersFrom`, `stockSheet`.
+- **Stok satış satış düşülmez**: ayın sonunda sayılan miktar en son faturalardan geriye doğru değerlenir; karşılanmayan
+  kısım ay sonu fiyatıyla (`unitCostAtMonthEnd`). Ayar `stokFifoBaslangic` (varsayılan 2026-10).
+- Şube görünümünde ("Yalnız şube" kipi) havuz şubenin ve işletme genelinin faturalarıdır (`queryPurchaseLots(db, kapsam)`).
+
+### 2.3 Gelir-gider'in mal maliyeti
+
+- `stockFlow` (engine.ts): **"Tümü"de** SMM = açılış + alınan − kapanış (FIFO ile değerlenen sayım); sayımsız aylar sayım
+  aralığına reçeteye göre tüketim oranında dağıtılır, süren ay reçeteye göre tahmini (`cogsConsumption`; STOK-DEGERLEME §5).
+- **Şube seçiliyken** mal maliyeti şubenin satışından reçeteye göre (`method: "sube"`), bugünün fiyatıyla; faturalar ve
+  devir işletme genelidir, şubeye bölünmez.
+- Kapalı aylar: Dönem kapanışı (`src/server/closed-period.ts`, `donem.kapali`) ve ay bazlı ayar sürümleri
+  (`setting_versions`, `settingsAt`, `closedMonthIn`). Kapalı ay çıpası `tests/kapali-ay-cipasi.test.ts` (EX1 PR 1) bütün
+  başlangıç verisi aylarını tamsayı kuruşa sabitler.
+
+### 2.4 Tahmini stok (yalnız Marina)
+
+- [STOK-TAHMINI.md](../STOK-TAHMINI.md). Saf hesap `src/lib/stock-estimate.ts` (`estimateStock`, `recipePerUnit`,
+  `countedQty`, `estimateOnlineMonth`), okuyucu `src/server/data/stock-estimate.ts` (`loadStockEstimate`), ekran
+  `/panel/sayim/tahmini`, kart `src/app/panel/stock-alert-card.tsx`.
+- Hesap **yalnız miktar**: son bitmiş ay sayımı + Marina'ya işaretli faturalı alış − AsilPOS satışı × reçete × (1 + genel
+  fire) − kasadan geçmeyen online sipariş − zayi ve ikram. Değer (TL) ve parti yok; her açılışta baştan türetilir, hiçbir
+  şey saklanmaz. Kaç gün yeter (14 gün ortalaması), eşik önerisi, kritik eşik (`stock_thresholds`, şube başına; bugün
+  yalnız Marina'da kullanılır).
+- Şube sabit: `STOCK_ESTIMATE_BRANCH` (Marina). Tuzla için tahmin yok (belge "ModPOS'ta" diyor; Tuzla 29 Kasım'da
+  AsilPOS'a geçti, kural güncellenmedi).
+- "Eski ürün" (`pos_mappings.legacy`, ÜE2) satırları tahminde ayrılmaz: bağlanmamış satır gibi "atlanır ve sayılır".
+
+### 2.5 Kaçak raporu (Marina)
+
+- `/panel/raporlar/kacak`, saf `src/lib/kacak.ts`, okuyucu `src/server/data/kacak.ts` (`loadLeakReport`). Ayın son
+  günündeki tahmin ile ayın sayımı; fark × ay sonu birim maliyeti (TL). Yalnız okur. İlk rapor Aralık 2026 sonu sayımıyla
+  çıkar ([RAPORLAR.md › Kaçak raporu](../RAPORLAR.md#kaçak-raporu-marina)).
+
+### 2.6 Faturalar ve Paraşüt kalemleri
+
+- `invoices` (tarih, kategori, `source`: elle, içe aktarılmış ya da Paraşüt, `branch_id` ya da `company_wide`, `parasut_account`,
+  `period_date` ile dönem kararı). Kalemler `parasut_bill_lines` (UBL'den ya da gider faturası ayrıntısından; **her
+  eşitlemede silinip yeniden yazılır**), bağlantı `parasut_product_links` (ürün anahtarı → malzeme, `factor`,
+  `update_price`). Fiyat sıçraması onayı `ingredient_price_holds`. "Hammadde değil" listesi ve tedarikçi kuralı
+  `integration_state` ([PARASUT.md](../PARASUT.md) §5).
+- Faturanın şubesi tek kaynak: `invoices.branch_id` (eşitleme yeni faturaya ayrı Paraşüt hesabından ya da tedarikçinin
+  varsayılan şubesinden yazar; Tahmini stok'un "Marina'ya gelen faturalar" kartı aynı alanı yazar).
+- Elle girilen ve içe aktarılmış faturanın kalemi yoktur: stoğa hiçbir yoldan girmez.
+- Tutarlılık (`/panel/tutarlilik`, `purchase_quantities`) ayın alınan miktarını kalemlerden yazar.
+
+### 2.7 Reçeteler, fire, birimler
+
+- `recipe_items` (`qty`, `qty_expr` formül; `recipePerUnit` ayın ayarıyla hesaplar). Reçete geçmişi `recipe_versions`
+  (önce / sonra anlık görüntüsü, zamanı): geçmiş bir günün reçetesi buradan bulunabilir; bugün hiçbir hesap kullanmıyor.
+- Genel fire `fire` (ay bazlı ayar, %5) ve `fireExcludesPackaging` (Ambalaj'a fire yok).
+- Birimler: malzemenin kendi birimi `gr`, `ml`, `adet`, `dilim`; sayım çarpanı (KG/LT 1000), Paraşüt bağlantı çarpanı,
+  zayi kaydının `factor`'ü. Birim ailesi değişikliği korumalı (`src/lib/ingredient-unit.ts`).
+- Su ve buz (`price_source = water`) faturasızdır, eski yöntemle değerlenir.
+
+### 2.8 Zayi ve ikram
+
+- `waste_entries` (gün, şube, zayi / ikram, ürün ya da malzeme, miktar × çarpan). AsilPOS gün sonunun ikram, ödenmez ve
+  hazırlanıp iptal edilen satırları `loadAsilposIkram` (`src/server/data/asilpos-ikram.ts`). Her gün tek kaynak kuralı
+  `panelWasteCounts` (AsilPOS'un gün sonu gelen günde panelden girilmiş ürün ikramı sayılmaz). [ZAYI-IKRAM.md](../ZAYI-IKRAM.md).
+
+### 2.9 AsilPOS gün sonu ürün satırları
+
+- `pos_daily_sales` (gün, şube, POS adı, `product_id`, sitenin kalemi ve boyu, `qty`, ciro, `is_addon`, `is_service`).
+  Ürüne bağlama `resolvePosLine` (site kalemi, sonra POS adı hafızası `pos_mappings`); HİZMET ve eski ürün işareti.
+  Gün sonu düzeltmesi aynı satırları yeniden yazar (`pos_day_revisions`). ModPOS döneminde ürün satırı gün gün yok
+  (aylık `sales_lines`).
+
+### 2.10 Şube ayrımı
+
+- `branches` (fiziksel / online, `pos_source`, `features`: `site` vb.). Şube kapsamı `currentBranchScope`, `areaScope`,
+  şubeye kilitli personel. Şube ayarları `branch_settings` (grup başına). Menü, reçete ve malzeme ortak; ciro, kasa,
+  sayım ve fatura şubeye ayrı.
+
+### 2.11 Var olan ve eksik
+
+| Konu | Var olan | Eksik (ST1'in kapatacağı) |
+| --- | --- | --- |
+| Başlangıç | Ay sonu sayımı, şube başına | Şube başına "defter başlangıcı" kaydı; öncesine dokunmama güvencesi |
+| Eldeki miktar | Marina için tahmini miktar (saklanmaz, her açılışta) | Bütün şubeler için defter; Tuzla'nın tahmini hiç yok |
+| Değer (TL) | Yalnız ay sonunda, sayılan miktar FIFO ile | Gün gün eldeki stoğun FIFO değeri; satışın FIFO maliyeti |
+| Satış düşüşü | Marina tahmininde miktar olarak | Partiden FIFO düşüş; reçetenin satış günündeki hâli; eski ürün ayrımı |
+| Fatura girişi | Partiler ay sonu değerlemesi için; Marina tahmininde miktar | Şubeye parti olarak giriş, "Bekleyen girişler" (bağlanmamış kalem, şubesiz fatura, okunmamış kalem, onay bekleyen çarpan) |
+| Faturasız giriş | Yok (elle fatura kalemsiz, market alımı, Tuzla'dan getirilen mal stoğa girmez) | Mal girişi (panel; sonra kasa ve Uzaktan), şubeler arası transfer, düzeltme |
+| Sayım farkı | Marina kaçak raporu (yalnız Marina, ay sonu fiyatıyla) | Bütün şubeler; FIFO değeriyle; dönem mührü; kör sayım güvencesi |
+| Asgari seviye | Kritik eşik tablosu şube başına; yalnız Marina'da kullanılıyor | Bütün şubelerde uyarı; isteğe bağlı hedef seviye |
+| Hareket geçmişi | Yok | Malzeme başına gün gün hareket ve bakiye |
+| Gelir-gider | Sayım + FIFO (Tümü), reçeteye göre (şube) | Değişmez; mutabakat kartı (§12) |
+| Asistan | Tahmini stok okuması yok | "Stok ne durumda", "X'ten ne kadar kaldı" |
+
+## 3. Kararlar (önerilen, sahibin 28 Kasım kuralıyla alındı)
+
+| # | Karar | Gerekçe |
+| --- | --- | --- |
+| K1 | Başlangıç = şubenin Kasım 2026 ay sonu sayımı; defter 1 Aralık 2026 iş gününden (05:00) | Sayım ay sonu stoğudur ve Aralık başında girilir ("bu ayki sayım"); iki şubenin satışı 1 Aralık'tan beri gün gün AsilPOS'tan geliyor |
+| K2 | Hareketler kaynak tablolardan **türetilir**; yalnız elle girilen (mal girişi, transfer, düzeltme) ve mühürlenen dönem saklanır | Kaynaklar sonradan düzelir (gün sonu düzeltmesi, Paraşüt kalemlerinin yeniden yazılması, sonradan yapılan eşleştirme); türetilen defter hep tutarlı, mühür geçmişi dondurur |
+| K3 | Her sayım dönemi **mühürler**; sonraki dönem sayımın FIFO katmanlarıyla açılır | "Sayım yeni başlangıç olur"; kapanmış dönemler sonradan değişmez |
+| K4 | Satış maliyeti FIFO (en eski parti önce); kalan stok en yeni partilerdir | Sahibin isteği; dönemsel değerlemeyle aynı sonuç (kalan = en yeni faturalar) |
+| K5 | Beklenen stok genel fire payını içerir | Kaçak raporuyla aynı tanım: fark olağan firenin üstündeki kayıptır |
+| K6 | Eksi stoğa izin verilir (eksik parti), sonraki giriş önce onu kapatır | Fatura geç gelir ya da hiç gelmez (Marina); satışı reddetmek ya da düşmemek defteri bozar |
+| K7 | Gelir-gider değişmez; değişiklik ancak ayrı, sürümlü PR ve sahip onayıyla | EX1 ilkesi; kapalı ay çıpası |
+| K8 | Defter şube başına açılır (`branch_id`), "Tümü" şubelerin toplamıdır | Şube ayrımı kesin; dışarıya satışta her işletme kendi panelinde |
+| K9 | Sayım kör kalır: defterin miktarı (beklenen) personele **hiçbir ekranda** gösterilmez (Eldeki stok dahil; personel yalnız durum rozetini ve asgari seviyeyi görür, §11.6); yöneticiye sayım formunda gösterilmez, sayım kaydedildikten sonra karşılaştırmada görünür. Sınır: paralel ayda (K10) Marina'nın Tahmini stok'u personele bugünkü gibi miktar gösterir (§19.6) | Beklenen görülürse sayılmadan yazılır, fark kaybolur |
+| K10 | Tahmini stok ve Kaçak raporu bir paralel ay (Aralık 2026) yerinde kalır, sonra defteri okur | Yeni hesabın eskisiyle aynı girdilerde aynı miktarı verdiği canlıda görülmeden ekran değişmez |
+
+## 4. Veri modeli
+
+### 4.1 Kavramlar
+
+- **Dönem**: bir şubenin iki sayımı arasındaki zaman. İlk dönem başlangıç sayımıyla açılır. Açık dönem (son sayımdan
+  bugüne) her okunuşta kaynak tablolardan türetilir; sayım kesinleşince dönem **mühürlenir** ve hareketleri yazılır.
+- **Katman (parti)**: bir malzemenin aynı birim maliyetli miktarı: kaynağı (başlangıç sayımı, fatura, mal girişi,
+  transfer, fazla çıkan sayım), tarihi, kalan miktarı, birim maliyeti (KDV hariç, iskonto sonrası).
+- **Hareket**: malzemenin şubedeki miktar değişimi: tür, gün, işaretli miktar (malzemenin kendi biriminde), FIFO değeri,
+  kaynağa bağlantı.
+
+### 4.2 Yeni tablolar (yalnız ekleme; ST1-1…ST1-6'da mevcut tablolara sütun eklenmez, rakam üreten tablolara satır yazılmaz: §6.2)
+
+`stock_ledger_periods` (defter dönemi):
+
+| Sütun | Tür | Anlam |
+| --- | --- | --- |
+| `id` | serial | |
+| `branch_id` | text, şube | |
+| `opening_count_month` | text YYYY-MM | Dönemi açan sayımın ayı (ilk dönemde başlangıç sayımı) |
+| `starts_on` | text YYYY-MM-DD | Dönemin ilk iş günü (sayım ayının ertesi ayının 1'i) |
+| `closing_count_month` | text, boş | Dönemi kapatan sayım; boşsa dönem açık |
+| `status` | `acik` / `muhurlu` | |
+| `opening_layers` | jsonb | Açılış katmanları (malzeme, miktar, birim maliyet, kaynak); kesinleşene dek boş, sayımdan okunur |
+| `summary` | jsonb, boş | Mühürde kalem kalem özet: başlangıç, girişler, çıkışlar (türe göre), beklenen, sayılan, fark ve TL; uyarılar |
+| `sealed_at`, `sealed_by` | | Mühür anı ve kişi ("otomatik" günlük iş) |
+| `created_at`, `created_by` | | |
+
+Kısıtlar: şube başına en çok bir açık dönem (kısmi benzersiz dizin); `starts_on` şubenin ilk döneminden önce olamaz.
+Şubenin ilk dönemi **başlangıçtır**: daha eski bir dönem eklenemez (eylem ve CHECK).
+
+`stock_ledger_moves` (mühürlü dönemin hareketleri, yalnız ekleme):
+
+| Sütun | Anlam |
+| --- | --- |
+| `period_id`, `branch_id`, `ingredient_id`, `date` | |
+| `kind` | `baslangic`, `fatura`, `iade`, `giris`, `transfer_giris`, `transfer_cikis`, `satis`, `fire`, `online`, `zayi`, `ikram`, `iptal`, `duzeltme`, `sayim_farki` |
+| `qty` | İşaretli, malzemenin kendi biriminde (gr, ml, adet, dilim) |
+| `value` | FIFO değeri, TL, KDV hariç (yuvarlanmaz: ara hesap, EX1 §1) |
+| `ref` | Kaynağın kimliği: fatura id, gün sonu günü + POS adı, zayi kaydı id, mal girişi id |
+
+Mühürde gün + malzeme + tür + kaynak başına bir satır yazılır (şube başına ayda yaklaşık 100 malzeme × 31 gün × birkaç
+tür, birkaç bin satır). Açık dönemin hareketleri aynı biçimde bellekte üretilir; ekran ikisini aynı okur.
+
+`stock_entries` (elle giriş: mal girişi, transfer, düzeltme):
+
+| Sütun | Anlam |
+| --- | --- |
+| `id`, `branch_id`, `date` (iş günü) | |
+| `kind` | `giris`, `transfer` (çift satır: çıkan şube eksi, giren artı, ortak `transfer_key`), `duzeltme` |
+| `ingredient_id`, `qty` (kendi biriminde), `entered_qty`, `entered_unit`, `factor` | Girildiği birim ve çarpan korunur (zayi kaydıyla aynı) |
+| `unit_cost` / `amount` | İsteğe bağlı, KDV hariç; yalnız yönetici görür |
+| `supplier`, `note` | İsteğe bağlı |
+| `invoice_id` | Elle girilmiş (kalemsiz) faturaya bağlama: aynı mal iki kez girmesin (§8.4) |
+| `source` | `panel`, `kasa`, `uzaktan`, `asistan` |
+| `client_key` | Benzersiz; ikinci basış ya da yolda kalan isteğin tekrarı ikinci kayıt açmaz |
+| `voided_at`, `voided_by`, `void_reason` | Silinmez, iptal edilir (işlem geçmişi) |
+| `created_by`, `created_by_name`, `created_at` | |
+
+**Ad uyarısı:** `stock_receipts` adı kullanılmaz: aynı adlı eski tablo (faturanın şubesi seçimi) göç 0089'da kaldırıldı;
+canlıdaki eski sürüm ve geri dönüş karışmasın.
+
+`stock_thresholds` (var olan): şema değişmez; kural bütün şubelere açılır (bugün yalnız Marina okur). İsteğe bağlı
+sonraki ekleme `target_qty` (hedef seviye; §11.3).
+
+Şube ayarı: `branch_settings` yeni grup `stok.defter` → `{ kip: "faturali" | "faturasiz" }` (§9.1). Başlangıç ayarı
+grupta değil, dönem tablosundadır (tek kaynak).
+
+### 4.3 Hareket türleri
+
+| Tür | Kaynak | İşaret | Değer | Not |
+| --- | --- | --- | --- | --- |
+| `baslangic` | Dönemi açan sayım (`stock_counts`) | + | Sayımın FIFO katmanları (şube kipinde `stockSheet`) | Yalnız dönemin ilk günü |
+| `fatura` | `parasut_bill_lines` + bağlantı + `invoices.branch_id` | + | Kalemin net tutarı | Fatura tarihi; aynı fatura + malzeme birleşir |
+| `iade` | Eksi miktarlı ayrı iade faturası | − | Tarihinde ya da öncesinde alınmış en yeni partilerden | Dönemsel FIFO'nun kuralı |
+| `giris` | `stock_entries` | + | Girilen tutar; yoksa son alış fiyatı ("tahmini maliyet" işaretli) | |
+| `transfer_cikis` / `transfer_giris` | `stock_entries` çifti | − / + | Çıkan şubenin FIFO maliyeti, aynen | Toplamda değer değişmez |
+| `satis` | `pos_daily_sales` × satış günündeki reçete | − | FIFO | HİZMET, eski ürün, bağlanmamış ürün düşmez (bağlanmamış "bekleyen satış") |
+| `fire` | Satış tüketimi × genel fire | − | FIFO | Ayrı satır: payı görünsün; Ambalaj'a ayar kapalıysa yok |
+| `online` | Kasadan geçmeyen site siparişi (yalnız siteye bağlı şube) | − | FIFO | Sitenin şube ay kaydı, günlere bölünür |
+| `zayi` / `ikram` / `iptal` | `waste_entries`, AsilPOS ikram, ödenmez ve hazırlanmış iptal | − | FIFO | `panelWasteCounts` tek kaynak kuralı; fire eklenmez |
+| `duzeltme` | `stock_entries` (yönetici) | ± | Eksi: FIFO; artı: son alış fiyatı | Nedeni zorunlu |
+| `sayim_farki` | Dönemi kapatan sayım | ± | §10.2 | Yalnız mühürde |
+
+### 4.4 Neden türetilen defter + mühür
+
+Bütün hareketleri tabloya yazmak (olay kaydı) kaynaklar her düzeldiğinde silme ve yeniden yazma ister: gün sonu
+düzeltmesi, Paraşüt'ün her eşitlemede kalemleri yeniden yazması, sonradan yapılan ürün eşleştirmesi ya da faturanın
+şubesinin seçilmesi. Türetilen defter bunların hepsini kendiliğinden izler. Mühür, sayımın kesinleştiği anda dönemi
+dondurur: mühürden sonra kaynakta olan değişiklik kapanmış dönemi değiştirmez (kapalı ay ilkesinin stoktaki karşılığı).
+
+## 5. FIFO kuralı ve birimler
+
+1. Katmanlar şube + malzeme başına tarih sırasıyla tutulur (aynı gün: girişler çıkışlardan önce; aynı türde fatura
+   kimliği sırası). Mal sabah gelir varsayımı: bir günün faturası o günün satışını karşılar.
+2. Çıkış en eski katmandan düşer; katman biterse sıradakine geçer; her parça kendi birim maliyetiyle değerlenir.
+3. Katman kalmazsa çıkış **eksik parti** açar (eksi bakiye). Değeri o an son alış fiyatıdır (`unitCostAtMonthEnd` ile aynı
+   fiyat kaynağı); dönem içinde sonradan gelen giriş önce eksiği kapatır ve eksik parçanın değeri o girişin birim
+   maliyetine döner (açık dönem her okunuşta baştan hesaplandığı için kendiliğinden). Dönem eksiyle mühürlenirse sayım
+   farkı onu kapatır.
+4. Değer KDV hariçtir ve yuvarlanmaz (EX1 §1: stok/FIFO ara hesaptır); ekran gösterirken yuvarlar.
+5. **Birimler:** her miktar malzemenin kendi biriminde saklanır ve hesaplanır. Çeviriler var olan çarpanlardır: sayım
+   (`factor`, KG/LT 1000), fatura (`parasut_product_links.factor`), zayi (`waste_entries.factor`), mal girişi (girildiği
+   birimin çarpanı, saklanır). Reçete zaten kendi birimindedir. Açık dönemde malzemenin birim ailesi değişirse (gr ↔ adet)
+   o malzeme dönem için "yeniden sayılmalı" işaretlenir, hareketleri karıştırılmaz.
+6. Su ve buz (fiyatı `water`) miktar olarak izlenmez (sayımda olduğu gibi faturası yok); defter listesinde görünmez.
+7. Reçete satış gününün reçetesidir. Ürünün `recipe_versions` satırları zaman sırasıyla okunur ve satış gününün sonu
+   (ertesi gün 05:00) ölçüt alınır:
+   1. o andan **önce** sürüm varsa en sonuncusunun `after`'ı;
+   2. yoksa o andan **sonraki** ilk sürümün `before`'u (reçete o güne dek bu sürümün değiştirdiği hâldeydi). Tek istisna:
+      o sürüm `source = "create"` ise (`before` boş: ürün satıştan sonra açıldı, örneğin Satışlar'daki "Yeni ürün aç" ile
+      eski bir satış satırına) `after`'ı;
+   3. ürünün hiç sürümü yoksa bugünkü reçete (`recipe_items`).
+
+   Örnek: tablo açılmadan önce açılmış ürünün reçetesi 15 Aralık'ta 18 g'dan 20 g kahveye çıkar; tek sürüm yazılır
+   (`before` 18 g, `after` 20 g). 5 Aralık satışı kural 2 ile 18 g düşer, 16 Aralık satışı kural 1 ile 20 g. "Bugünkü
+   reçete"ye düşmek 1–14 Aralık'ı yeni reçeteyle düşürür, mühürde kalıcı olur ve fark raporunda sahte "fazla" diye görünürdü.
+   Formüllü satır (`qty_expr`) satışın ayının ayarıyla (`settingsAt`). Gerekçe: reçete ay ortasında değişirse geçmiş
+   günlerin düşüşü değişmesin.
+
+   Kuralın dayanağı (1 Aralık'ta kodla doğrulandı): `recipe_items`'a yazan her yol aynı işlemde sürüm yazar
+   (`src/server/actions/products.ts` ürün kartı, `src/server/actions/recipe-requests.ts` onaylanan öneri,
+   `src/server/data/product-create.ts` ürün açılışı; `recordRecipeVersion` reçete değişmediyse yazmaz). Sürümsüz değişiklik
+   yolu yok: `recipe_items.ingredient_id` `onDelete: "restrict"` ve hammadde silme kullanıldığı reçete varken reddeder
+   (`src/server/actions/ingredients.ts`); `product_id`'deki `cascade` yalnız ürün silinince çalışır ve satışı olan ürün
+   silinemez (`productDeleteBlocker`). ST1-2 bu listeyi yeniden denetler; reçeteye yeni bir yazma yolu eklenirse sürüm yazması
+   şarttır (test 3).
+
+## 6. Başlangıç sayımı: öncesi değişmez
+
+### 6.1 Kural
+
+- Defter şube başına **yöneticinin eylemiyle** açılır: Stok sayımı › Eldeki stok › **Sürekli stoğu başlat**. Seçilebilen
+  tek ay şubenin **en son tam sayımıdır** (sayım listesindeki bütün kalemler girilmiş). Daha eski ay seçilemez.
+- Önerilen başlangıç (K1): Kasım 2026 ay sonu sayımı, iki şube için ayrı ayrı. Defter `starts_on = 2026-12-01`.
+- Şartlar: şubenin kasası `starts_on`'dan itibaren AsilPOS (gün gün ürün satırı var); değilse eylem reddeder ("Satışlar
+  gün gün gelmiyor"). Başlangıç sayımı yoksa ya da yarımsa şube açılmaz, ekran bunu söyler.
+- Başlangıç ileri alınabilir (yeni sayımla yeniden başlat: eski dönemler mühürlü kalır, yenisi açılır), **geri alınamaz**.
+- Sahip "bu ay" ile Aralık içinde ayrı bir sayımı kastettiyse: ilk sürümde Aralık sonu sayımıyla başlatılır; ay içi tarihli
+  başlangıç ST1-8'in "ara sayım"ıyla mümkün olur (§18).
+
+### 6.2 Öncesinin değişmediğinin güvencesi
+
+- Defter **rakam üreten tablolara yazmaz**: `stock_counts`, `invoices`, `parasut_bill_lines`, `pos_daily_sales`,
+  `waste_entries`, `setting_versions`, `pnl_entries`; motor (`src/lib/calc/engine.ts`) değişmez. Yazdığı yerler yalnız
+  şunlardır: kendi üç tablosu (`stock_ledger_periods`, `stock_ledger_moves`, `stock_entries`); ayar ve eşik olarak
+  `branch_settings`'in `stok.defter` grubu (kip, ST1-4) ve `stock_thresholds` (asgari seviye bütün şubelerde, ST1-5); işlem
+  geçmişi `activity_log`. Bu ikisi de hiçbir ayın rakamına girmez. Mevcut tabloya sütun eklenmez (tek istisna §11.3'ün
+  isteğe bağlı `target_qty`'si: yalnız ekleme, sahip isterse). ST1-1'in veritabanı testi bu listeyi denetler: başlat, mühür
+  ve mal girişi sonrası rakam üreten tabloların içeriği aynı kalır.
+- Defter `starts_on`'dan önceki hiçbir kaydı okumaz (başlangıç sayımının kendisi ve katmanlarının değerlemesi hariç;
+  değerleme Stok sayımı'nın bugünkü hesabıdır, yeniden yazılmaz).
+- Başlangıçtan önceki tarihli geç fatura deftere girmez (§8.3).
+- Her ST1 PR'ının kabulünde `tests/kapali-ay-cipasi.test.ts` **fixture yeniden üretilmeden** geçer; golden testler ve
+  `tests/stok-fifo*.test.ts`, `tests/mal-maliyeti.test.ts` değişmez. Ayrıca yeni test: defter açılıp kapatılınca
+  `loadModel` çıktısı bit düzeyinde aynı.
+
+### 6.3 Başlangıç katmanları
+
+Başlangıç sayımının açılış katmanları Stok sayımı'nın o ay için şube kipinde ("Yalnız şube") hesapladığı FIFO
+katmanlarıdır (`fifoLayersFrom` + karşılanmayan kısım ay sonu fiyatıyla). Böylece defterin açılış değeri şubenin Stok
+sayımı tutarına eşittir. "Tümü"nün Gelir-gider'deki değeri bütün faturaların havuzuyla hesaplandığı için şube
+değerlerinin toplamından biraz ayrılabilir; fark mutabakat kartında yazılır (§12.2). Katmanlar sayım kesinleşince
+(§10.1) dönem satırına yazılır; o ana kadar her okunuşta sayımdan hesaplanır.
+
+## 7. Çıkışlar
+
+### 7.1 Satış
+
+- Kaynak: şubenin `pos_daily_sales` satırları, `starts_on`'dan bugüne. Satır `resolvePosLine` ile ürüne bağlanır (okuma
+  anındaki bağla: sonradan yapılan eşleştirme açık dönemde geçmiş günleri de düşer).
+- Tüketim = adet × satış günündeki reçete (§5.7). Seçenek satırları (`is_addon`: ekstra shot, şurup, alternatif süt) kendi
+  ürünlerinin reçetesiyle.
+- Düşmeyenler: HİZMET (`is_service`), eski ürün (`pos_mappings.legacy`), reçetesi boş ürün ve bağlanmamış satır. Son
+  ikisi **bekleyen satış** olarak sayılır ve listelenir (Satışlar › eşleştirme ya da reçete yazma; açık dönemde yazılınca
+  geçmiş günler de düşer). Eski ürün "bekleyen" sayılmaz (ÜE2 kuralı; Tahmini stok'taki açık kapanır).
+- Fire: satış tüketimi × genel fire (`fire`, satışın ayının oranı), Ambalaj kalemlerine `fireExcludesPackaging` açıksa
+  yok. Ayrı `fire` hareketi.
+- Gün sonu gelmeyen gün: satışı bilinmez; ekran günü sayar ve uyarır ("stok olduğundan fazla görünür"). Gün sonu gelince
+  açık dönemde kendiliğinden düşer.
+
+### 7.2 Zayi, ikram, iptal
+
+Tahmini stoğun kuralı aynen: panelden girilen zayi ve ikram, AsilPOS'un ikram, ödenmez ve hazırlanıp iptal edilen
+satırları; günün tek kaynağı `panelWasteCounts`. Ürün reçeteden, malzeme girildiği birimin çarpanıyla; fire eklenmez.
+Kayıt onay bekliyorsa (geç kayıt isteği) onaylanınca girer.
+
+### 7.3 Online sipariş (yalnız siteye bağlı şube)
+
+Kasadan geçmeyen site siparişleri (`estimateOnlineMonth`; `counter` ve `manual` zaten AsilPOS'ta). Sitenin şube ay
+kaydı kapsadığı günlere eşit bölünür. Site bağlantısı yoksa (sitesiz işletme) bu tür hiç oluşmaz.
+
+## 8. Girişler
+
+### 8.1 Fatura (otomatik)
+
+- Kaynak: `parasut_bill_lines` → `invoices` (fatura tarihi `starts_on` ile bugün arasında, `branch_id` = şube) →
+  `parasut_product_links`. Süzgeç stok partileriyle aynıdır: kafe dışı kategori (`SEPARATE_CATEGORIES`) girmez, çarpanı
+  şüpheli kalem (`suspectFactorLine`) girmez. Sorgu `purchase-lots-query.ts`'in ortak parçalarını kullanır (yeni kopya
+  yazılmaz).
+- Miktar = kalem miktarı × bağlantı çarpanı; birim maliyet = net tutar ÷ miktar. Aynı faturadaki bedava satır birim
+  maliyeti düşürür, iade satırı netleşir (`buildLots`).
+- Paraşüt eşitlemesi kalemleri yeniden yazınca açık dönem kendiliğinden yeni hâli okur. Eşitlemeye dokunulmaz.
+
+### 8.2 Bekleyen girişler
+
+Deftere giremeyen ama stokla ilgili olan her şey tek listede (Eldeki stok › **Bekleyenler**; yönetici):
+
+| Durum | Ne zaman | Çözüm (var olan ekran) |
+| --- | --- | --- |
+| Kalem hammaddeye bağlı değil | Mal alışı / Sarf / Diğer faturasında bağlanmamış ürün (hammadde değil işaretli olmayan) | Paraşüt › Ürün → hammadde bağlantıları |
+| Faturanın şubesi seçilmedi | Kalemi hammaddeye bağlı fatura şubesiz ya da "İşletme geneli" | Faturanın şubesi (Faturalar ya da bu listede; Tahmini stok kartıyla aynı alan) |
+| Çarpan onayı bekliyor | `ingredient_price_holds` bekleyen | Paraşüt › Fiyat onayı |
+| Kalemler okunmadı | E-faturanın kalemleri henüz okunmadı (`ubl_read_at` boş) | Paraşüt › Kalemleri şimdi oku |
+| Elle girilmiş fatura | Mal alışı kategorisinde kalemsiz fatura | "Kalemlerini gir": mal girişi faturaya bağlı (§8.4) |
+| Bekleyen satış | Bağlanmamış ya da reçetesiz ürün satışı | Satışlar › eşleştirme, ürün reçetesi |
+
+Her satır çözülünce açık dönemde kendi gününe girer. Listede yalnız açık dönemi ilgilendirenler görünür.
+
+### 8.3 Geç gelen fatura ve başlangıç öncesi
+
+- Fatura tarihi **mühürlü bir dönemdeyse**: deftere girmez; mal o dönemin sayımında zaten sayılmıştır. Bekleyenlerde
+  bilgi satırı: "Kasım dönemine ait geç fatura: sayıma dahil sayıldı". (Dönemsel FIFO'nun değeri ayrıca değişebilir:
+  STOK-DEGERLEME §5 "Kapanmış aylar"; o hesap aynen kalır.)
+- Başlangıçtan önceki tarihli fatura hiç okunmaz.
+- Faturanın şubesi sonradan değişirse açık dönemde eski şubeden çıkar, yenisine girer.
+
+### 8.4 Elle girilmiş fatura ile çift sayım
+
+Mal girişi bir faturaya bağlanabilir (`stock_entries.invoice_id`). Aynı faturanın Paraşüt kalemleri sonradan gelirse
+(fatura Paraşüt'e bağlandı) kalemler esas olur, bağlı mal girişleri yok sayılır ve listede "faturanın kalemleri geldi"
+diye işaretlenir. Bağlanmamış mal girişi ile aynı malın faturası ayrı ayrı girerse çift sayılır: bu yüzden Mal girişi
+formu aynı gün + aynı malzemede şubeye girmiş fatura kalemi varsa uyarır.
+
+## 9. Faturasız şube ve mal girişi
+
+### 9.1 Kip
+
+Şube ayarı `stok.defter.kip`:
+
+- **Faturalı** (önerilen Tuzla): girişler faturadan; eksi bakiye kırmızı ("faturası gelmemiş olabilir"), Bekleyenler
+  vurgulanır.
+- **Faturasız** (önerilen Marina ve dışarıya satılan işletme): girişler mal girişi ve transferden; eksi bakiye gri
+  ("giriş kaydı yok"), azalan stok uyarısı yalnız girişi kaydedilmiş ya da son sayımdan beri yeterli olan kalemde
+  çıkar. Faturası şubeye seçilmiş fatura yine girer.
+
+Kip yalnız uyarıları ve fark raporunun dilini değiştirir; hesap aynıdır.
+
+### 9.2 Mal girişi
+
+- **Panel** (ST1-4): Stok › Mal girişi; telefona uygun tek form: malzeme (aranabilir seçici, `ingredient-combobox`),
+  miktar ve birim (sayım birimi önerilir), isteğe bağlı tutar (KDV hariç) ve tedarikçi, not, gün (bugün; yönetici
+  geçmiş günü açık dönem içinde seçebilir). Birden çok satır tek kayıtta. Personel girebilir, tutarı görmez ve yazamaz.
+- **Kasa ve Uzaktan** ([İkisi], kasa deposunda ayrı PR, sahibin onayıyla): panelde yeni imzalı uç
+  `POST /api/panel/pos/stok/giris` (şubenin kasa anahtarı; başka şube 409; `client_key` ile tekrar güvenli; gövde sınırı
+  ve dakika sınırı var olan uçlarla aynı) ve malzeme listesi `GET /api/panel/pos/stok/malzemeler` (yalnız ad, birim,
+  sayım birimi; fiyat yok). Eski kasa bu uçları çağırmaz; hiçbir eski alan değişmez.
+- Tutar girilmezse maliyet son alış fiyatıdır, hareket "tahmini maliyet" işaretlidir.
+- Silme yok, **iptal** var (yönetici, nedenle); işlem geçmişine düşer.
+
+### 9.3 Transfer
+
+Stok › Transfer: çıkan şube, giren şube, malzeme(ler), miktar. Çıkan şubenin FIFO katmanlarından aynı maliyetle giren
+şubeye geçer. Neden önemli: Marina'nın malı Tuzla'nın faturasıyla geliyorsa transfer girilmezse sayımda **Tuzla kaçak,
+Marina fazla** görünür. İkisi de açık dönemdeyse transfer iki defteri aynı anda değiştirir; biri mühürlüyse reddedilir.
+
+### 9.4 Düzeltme
+
+Yönetici, nedeni zorunlu (bozuldu, kayıt hatası, sayım düzeltmesi). Eksi düzeltme FIFO ile, artı düzeltme son alış
+fiyatıyla. Düzeltme sayım değildir: dönemi kapatmaz.
+
+### 9.5 Girişin yokluğu
+
+Satış düşüşü girişten bağımsızdır: giriş girilmese de reçeteye göre tüketim doğrudur. Sonraki sayımda faturasız şubenin
+farkı "kaydedilmemiş giriş + kayıp" birlikte olur; rapor bunu açıkça söyler ve güvenilir rakam olarak **reçeteye göre
+tüketimi** ve **gerçek kullanımı** (başlangıç + kayıtlı girişler − sayılan) ayrı yazar (§10.3).
+
+## 10. Sonraki sayım
+
+### 10.1 Sayımın kesinleşmesi ve mühür
+
+- Dönemi kapatan sayım şubenin bir sonraki tam ay sonu sayımıdır. Sayım girildikçe fark raporu **geçici** olarak görünür
+  (yönetici).
+- Sayım **kesinleşir**: ertesi ayın 11'i 05:00'te (personelin düzeltme penceresi kapanır), ay Dönem kapanışı ile kapanırsa
+  ya da yönetici **Dönemi mühürle** derse (hangisi önce). Günlük iş mühürler: dönemin hareketlerini
+  `stock_ledger_moves`'a, özeti `summary`'ye yazar, sonraki dönemi açar (açılış katmanları §10.2). Tek işlemde, iki kez
+  çalışırsa ikinci bir şey yazmaz.
+- Mühürden sonra sayım (yönetici) değişirse ekran "Sayım mühürden sonra değişti" der; **Yeniden mühürle** yalnız şubenin
+  son mühürlü dönemi için ve ay Dönem kapanışı'nda değilse açıktır (sonraki açık dönem yeniden açılır).
+
+### 10.2 Fark ve yeni başlangıç
+
+- Kalem başına: beklenen (dönem sonundaki defter bakiyesi) ve sayılan (kendi biriminde) → fark = sayılan − beklenen.
+- Değer: eksi fark (kaçak) defterin sıradaki çıkacak katmanlarıyla (FIFO, en eski), artı fark (fazla) son alış fiyatıyla.
+- Yeni dönem sayımın kendi FIFO katmanlarıyla açılır (§6.3 ile aynı): sayım her zaman çıpadır. Defterin farkla düzeltilmiş
+  kapanış değeri ile yeni açılış değeri arasındaki küçük ayrım (katman seçimi farkı) dönem özetinde "değerleme farkı"
+  satırıdır, gizlenmez.
+
+### 10.3 Fark raporu
+
+Raporlar › **Stok farkı** (Kaçak raporunun bütün şubelere genişlemiş hâli; K10'a dek ikisi yan yana):
+
+- Başlıkta kaçak (−), fazla (+), net TL; en çok kaçan ve fazla çıkan 10 kalem; bütün kalemler.
+- Kalem satırı: başlangıç, girişler (fatura, mal girişi, transfer), çıkışlar (satış, fire, online, zayi, ikram, iptal),
+  beklenen, sayılan, fark, TL, farkın tüketime oranı.
+- Faturasız kip: "Kaydedilmemiş giriş ve kayıp birlikte" notu; gerçek kullanım ile reçeteye göre tüketim yan yana.
+- "Olduğundan büyük görünebilir" uyarıları: gün sonu gelmeyen gün, bekleyen satış, bekleyen giriş, eksiyle kapanan kalem.
+- Yalnız yönetici; şubeye kilitli personel ve personel rolü görmez.
+
+## 11. Ekranlar
+
+Menüye yeni satır eklenmez: Stok sayımı'nın başlığına **Eldeki stok** ve **Stok farkı** sekmeleri, Raporlar'a Stok farkı
+gelir. Tahmini stok düğmesi K10'dan sonra Eldeki stok'a yönlenir.
+
+### 11.1 Şube stok listesi (Eldeki stok)
+
+- Seçili şubenin (Tümü'de şubeler toplamı ve şube sütunları) her malzemesi: eldeki miktar (sayım biriminde), değer
+  (yönetici), son hareket (gün ve tür), kaç gün yeter (14 günün ortalaması; Tahmini stok'un kuralı), asgari seviye, durum
+  rozeti (azaldı, eksi, bekleyen girişi var, yeniden sayılmalı).
+- Süzgeçler: sayım grubu, yalnız azalanlar, yalnız eksiler, arama. Telefonda iki satırlı kart.
+- Başlık: dönem ("Kasım sayımından beri · 1 Aralık – bugün"), son gün sonu, Bekleyenler sayısı.
+- Defter açılmamış şubede: **Sürekli stoğu başlat** kartı (§6.1) ya da neden açılamadığı.
+- Personelin görünümü (K9): aynı liste miktarsız ve "kaç gün"süz; her satırda yalnız durum rozeti (yeterli / azaldı /
+  bitti) ve asgari seviye. Kaç gün yeter de miktardan geri hesaplanabildiği için gösterilmez. Liste sunucuda süzülür:
+  personelin isteğine miktar hiç gitmez.
+
+### 11.2 Malzeme hareket geçmişi
+
+Satıra dokununca: gün gün hareketler ve yürüyen bakiye; her hareketin kaynağına bağlantı (fatura, gün sonu, zayi kaydı,
+mal girişi); yönetici için FIFO katmanları (kalan miktar, birim maliyet, kaynak) ve satışların FIFO maliyeti. Mühürlü
+dönemler seçiciden.
+
+### 11.3 Azalan stok uyarısı ve asgari seviye
+
+- `stock_thresholds` bütün şubelerde: asgari seviye malzeme + şube başına, sayım biriminde girilir. Öneri düğmesi Tahmini
+  stok'taki gibi (günlük kullanım × (tedarik süresi + 1)); kendiliğinden yazılmaz.
+- Uyarı: eldeki ≤ asgari. Bugün ve Genel bakış'taki kart (`stock-alert-card.tsx`) şubeye göre genişler; Tümü'de şubeler
+  ayrı satır. Sabah e-postasına ve zile tek satır (açılabilir ayar). Personel uyarıyı (malzeme adı ve "azaldı / bitti")
+  görür; miktarı ve TL'yi görmez (K9).
+- İsteğe bağlı `target_qty` (hedef seviye): yalnız "ne kadar eksik" sütunu; sipariş metni yok (mal siparişi 26 Ekim'de
+  sahibin isteğiyle kaldırıldı; geri getirmek sahibin kararı).
+
+### 11.4 Sayım farkı
+
+§10.3. Ayrıca Stok sayımı ekranında sayım **kaydedildikten sonra** yöneticiye "Beklenenle karşılaştır" bağlantısı;
+sayım formunda beklenen miktar hiç yazmaz (K9).
+
+### 11.5 Bekleyenler, mal girişi, transfer
+
+§8.2, §9.2, §9.3. Bekleyenler sayısı yöneticinin zilinde.
+
+### 11.6 Roller ve görünürlük
+
+| | Yönetici | Personel | Şubeye kilitli personel |
+| --- | --- | --- | --- |
+| Eldeki miktar, kaç gün yeter (beklenen; K9) | ✓ | – | – |
+| Durum rozeti (yeterli / azaldı / bitti), asgari seviye | ✓ | ✓ | yalnız kendi şubesi |
+| Değer, katman, birim maliyet, TL fark | ✓ | – | – |
+| Mal girişi | ✓ (tutarla) | ✓ (tutarsız) | yalnız kendi şubesi |
+| Transfer, düzeltme, başlat, mühürle | ✓ | – | – |
+| Stok farkı raporu | ✓ | – | – |
+
+Her yazma işlem geçmişine düşer (`activity_log`). Personel sızıntı denetimi (`scripts/personel-sizinti.ts`) yeni
+sayfaları da tarar.
+
+## 12. Gelir-gider ile ilişki
+
+### 12.1 Değişmeyen
+
+Gelir-gider'in mal maliyeti bugünkü yöntemle kalır: "Tümü"de açılış + alınan − FIFO sayım, şube görünümünde reçeteye
+göre. Defter Gelir-gider'e, Stok sayımı tutarına, Satışlar'ın reçete maliyetine, Tutarlılık'a ve muhasebe paketine
+yazmaz, onları değiştirmez. Kapalı aylar ve kapalı ay çıpası aynen kalır.
+
+Neden: sayımlı ayda "açılış + alınan − sayım" zaten gerçek mal maliyetidir; defter bunu **bölerek açıklar** (reçeteye göre
+FIFO maliyet + fire + zayi / ikram + sayım farkı) ama daha doğru bir toplam vermez. Defterin girdisi (yalnız bağlı
+kalemler ve şubeye seçilmiş faturalar) Gelir-gider'in alınan malından (fatura kategorisi) dardır; ikisini eşitlemeye
+çalışmak kapalı ayları değiştirmeden mümkün değildir.
+
+### 12.2 Mutabakat kartı
+
+Eldeki stok › dönem özetinde (yönetici): defterin dönem maliyeti ile Gelir-gider'in aynı ayın mal maliyeti yan yana ve
+farkın bilinen nedenleri: şubesi seçilmemiş ya da kalemsiz faturalar, mal alışı sayılmayan kategori, su ve buz, listede
+olmayanlar (`stock_extras`), elle yazılmış devir, değerleme farkı (§10.2), Tümü ile şube havuzu farkı (§6.3).
+
+### 12.3 Değişecekse (öneri değil, seçenek: ST1-9)
+
+Şube görünümünde mal maliyetini "bugünün fiyatıyla reçete" yerine defterin FIFO maliyetinden okumak bir hesap kuralı
+değişikliğidir. Yalnız EX1 ilkesiyle yapılır:
+
+1. EX1 PR 8'in ay bazlı **hesap kuralı sürümü** (`hesapSurumu`) altyapısı birleşmiş olmalı.
+2. Yeni sürüm yalnız **açık en eski aydan** "şu aydan itibaren" girilir; kapalı aya dokunan giriş `closedMonthIn` ile
+   reddedilir.
+3. Önce ölçüm: EX1 ölçüm betiğine salt okur bir bölüm (ay × şube: bugünkü şube mal maliyeti ile defterin maliyeti).
+4. Sahibe rakamla sorulur; onaysız açılmaz. Geri alma: açık ayda sürüm kaldırılır.
+5. Kod PR'ı birleşince hiçbir rakam değişmez; kapalı ay çıpası fixture'ı yeniden üretilmeden geçer.
+
+## 13. Dışarıya satış (sitesiz, faturasız işletme)
+
+Sahibin kararı (1 Aralık 09:50): bağımsız işletmeye ayrı panel ve veritabanı; franchise L'Affogato panelinde şube.
+
+- Defter şube kavramına bağlıdır, site ve Paraşüt'e bağlı değildir. Paraşüt bağlı değilse fatura girişi hiç oluşmaz;
+  işletme **faturasız kip**le (§9.1) başlar, girişler mal girişi ve transferle.
+- Online hareketi yalnız siteye bağlı şubede (`siteBagli`); sitesiz işletmede ekranda site sözü geçmez (Ş-E9 ölçütü).
+- Metinlerde işletmeye özel ad yok; şube adları kütükten. Asgari seviye, kaç gün, fark raporu her işletmede aynı.
+- Franchise şubesi ("satılan şube", Ş-E8): yalnız kendi şubesinin defterini görür (şubeye kilitli kapsam).
+- Kasa uçları (§9.2) şube anahtarıyla çalıştığı için çok işletmeli kurulumda da aynıdır.
+
+## 14. Uyumluluk
+
+- **Kasa (AsilPOS), Uzaktan, site:** ST1-1…3 ve 5…7 hiçbir sözleşmeye dokunmaz. ST1-4'ün iki ucu yalnız eklemedir; eski
+  kasa çağırmaz. Kasanın gün sonu, menü ve geçiş sözleşmeleri değişmez. Site `/api/mobile/v1` etkilenmez.
+- **Eski ekranlar:** Stok sayımı, Tahmini stok, Kaçak raporu, Tutarlılık K10'a dek aynen çalışır.
+- **Göçler:** yalnız yeni tablo ve dizin; geri dönüşte eski sürüm yeni tabloları görmez, hiçbir şey kırılmaz.
+
+## 15. Performans
+
+- Açık dönem okuması şube başına: satış satırları (yaklaşık 100 ürün × 31 gün), zayi ve ikram, dönemin fatura kalemleri,
+  reçeteler ve reçete geçmişi, mal girişleri: 6–7 sorgu, birkaç bin satır; FIFO yürüyüşü bellekte doğrusal. İstek başına
+  bellekli (React `cache`); Bugün kartı yalnız eşiği olan malzemeleri hesaplar.
+- Dizinler: var olanlar yeterli (`pos_daily_sales` gün + şube, `waste_entries_date_idx`, `invoices_branch_idx`). Ölçümde
+  fatura kalemlerinin fatura ile birleşimi yavaşsa `parasut_bill_lines(invoice_id)` dizini (yalnız ekleme).
+- Hedef: Eldeki stok sunucu süresi 300 ms altı (canlı kopyada ölçülür, `lm_yedek_prova`). Aşarsa açık dönemin günlük iş
+  tarafından saklanan ara özeti (önbellek tablosu) eklenir; ilk sürümde yok.
+- Mühür ayda bir, şube başına birkaç bin satır; günlük işte tek işlem.
+
+## 16. Test stratejisi
+
+**Saf (yeni `tests/stok-defteri.test.ts`):**
+
+1. FIFO: tek parti, iki partiye yayılan çıkış, aynı gün giriş önce, eksi bakiye ve sonraki girişin kapatması (değer girişin
+   birim maliyetine döner), iade en yeni partiden.
+2. Birimler: sayım çarpanı, bağlantı çarpanı, zayi çarpanı, mal girişi birimi; birim ailesi değişince "yeniden sayılmalı".
+3. Satış: reçete × adet, formüllü satır ayın ayarıyla, satış günündeki reçete (§5.7'nin üç kuralı ayrı ayrı: satıştan
+   önce sürüm var; **tek sürüm, o da satıştan sonra** → `before` düşer, bugünkü reçete düşmez; ilk sürüm `create` ve
+   satıştan sonra → `after`; hiç sürüm yok → bugünkü reçete), seçenek
+   satırı, HİZMET ve eski ürün düşmez, bağlanmamış ve reçetesiz bekleyen sayılır, genel fire ve Ambalaj istisnası.
+4. Zayi / ikram / iptal tek kaynak kuralı (`panelWasteCounts` testleriyle aynı örnekler).
+5. Başlangıç: başlangıçtan önceki satış, fatura ve zayi okunmaz; geç fatura mühürlü döneme girmez; başlangıç geri
+   alınamaz.
+6. Mühür: hareketlerin toplamı = kapanış − açılış (her malzemede); mühürden sonra kaynak değişince mühürlü dönem aynı;
+   iki kez mühür tek yazar.
+7. Fark: kaçak FIFO ile, fazla son alış fiyatıyla; yeni dönem sayımın katmanlarıyla; değerleme farkı satırı.
+8. Faturasız kip: girişsiz dönemde satış düşüşü aynı, fark raporunun dili.
+9. Transfer: iki şubenin toplam miktar ve değeri değişmez.
+10. **Çapraz denetim:** Marina'da aynı girdilerle defterin miktarı Tahmini stok'un miktarına eşit (fark yalnız tanımlı
+    ayrımlar: eski ürün, reçete geçmişi). Bu test K10 kararının dayanağıdır.
+
+**Veritabanı (`tests/stok-defteri-db.test.ts`):** başlat eylemi ve şartları; şube ayrımı (Tuzla'nın faturası Marina'ya
+girmez); faturanın şubesi değişince açık dönem; `stock_entries` `client_key` tekrarı; iptal; mühür işinin tek işlem ve
+tekrar güvenliği; kasa uçlarının imza, başka şube 409, sınırlar.
+
+**Güvenlik:** `tests/sayim-guvenlik.test.ts` ve `scripts/personel-sizinti.ts` yeni sayfalarda personele TL, katman,
+tutar gitmediğini; şubeye kilitli personelin başka şubeyi göremediğini; **personelin Eldeki stok ve uyarı yanıtında miktar
+ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen miktar yok.
+
+**Korunanlar:** `tests/kapali-ay-cipasi.test.ts` (fixture yeniden üretilmeden), golden, `tests/stok-fifo*.test.ts`,
+`tests/stok-tahmini*.test.ts`, `tests/kacak.test.ts`, `tests/mal-maliyeti.test.ts` her PR'da değişmeden geçer.
+
+**E2E (CI):** Eldeki stok, hareket geçmişi, mal girişi (telefon genişliği), Stok farkı; sitesiz şubede site sözü yok.
+
+## 17. Geri alma
+
+- Her PR tek başına geri alınabilir (revert). Gelir-gider ve var olan tablolar değişmediği için geri almak rakam değiştirmez.
+- Şube düzeyinde kapatma: yönetici **Sürekli stoğu durdur** (şubenin açık dönemini kapatır, mühürlü dönemler okunur kalır;
+  ekranlar "durduruldu" der). Yeniden başlatma yalnız yeni bir sayımla.
+- Göçler yalnız ekleme; tabloların kaldırılması ayrı temizlik PR'ıdır (veri silme sahibin onayıyla).
+- Kasa uçları kaldırılırsa kasa eski davranışa döner (mal girişi düğmesi uç 404'te gizlenir; kasa PR'ının kabulü).
+
+## 18. Aşamalı PR planı
+
+| PR | Kapsam | Boyut | Bağımlılık | Kabul |
+| --- | --- | --- | --- | --- |
+| ST1-0 | Bu tasarım belgesi | S | – | Belge testleri; kod yok |
+| ST1-1 | **Defter ve başlangıç**: saf çekirdek `src/lib/stok-defteri/` (katman, hareket, FIFO yürüyüşü, birim), göç `stock_ledger_periods` + `stock_ledger_moves`, Sürekli stoğu başlat / durdur, Eldeki stok (yalnız başlangıç bakiyesi) | M | EX1 PR 2 (ölçüm; #258, birleşti) | Başlangıç yalnız son tam sayım; öncesine yazma yok; açılış değeri = şubenin Stok sayımı tutarı; çıpa ve golden değişmeden |
+| ST1-2 | **Satış düşüşü**: satış × satış günündeki reçete, fire, zayi / ikram / iptal, online; bekleyen satış | M | ST1-1 | Saf testler 1–4 (§5.7'nin üç reçete kuralı dahil); `recipe_items`'a yazan yolların hepsinin sürüm yazdığı yeniden denetlenmiş; Marina çapraz denetimi (test 10) |
+| ST1-3 | **Fatura girişi**: kalem → parti, iade, şubesi değişen fatura, geç fatura kuralı, Bekleyenler | M | ST1-2 | Partiler stok değerlemesiyle aynı süzgeç (ortak SQL); bekleyen türlerinin her biri testli |
+| ST1-4 | **Faturasız giriş**: `stock_entries`, Mal girişi (panel, telefon), Transfer, Düzeltme, kip ayarı, elle faturaya bağlama; kasa uçları (panel tarafı) | M | ST1-3 | Tekrar güvenli; personel tutar yazamaz; transfer toplamı korur; uçlar imzalı ve yalnız ekleme |
+| ST1-4k | Kasa ve Uzaktan'da Mal girişi ekranı ([İkisi], kasa deposu) | M | ST1-4, sahip onayı | Eski panelle sessiz gizlenir; kasa CI |
+| ST1-5 | **Ekranlar ve uyarılar**: Eldeki stok tam liste, hareket geçmişi, asgari seviye bütün şubelerde, Bugün / Genel bakış kartı, zil ve sabah e-postası | M | ST1-3 (ST1-4 ile paralel olabilir) | Roller tablosu (§11.6) testli; personelin yanıtında miktar ve "kaç gün" yok (K9); telefon e2e |
+| ST1-6 | **Sayım farkı ve mühür**: kesinleşme, günlük işte mühür, yeniden mühürle, Stok farkı raporu, mutabakat kartı | L | ST1-5 | Saf testler 6–7; mühür tek işlem ve tekrar güvenli; kör sayım |
+| ST1-6b | Tahmini stok ve Kaçak raporu defteri okur (paralel ay sonrası) | S | ST1-6, Aralık 2026 sonu sayımı, ana oturumun karşılaştırması | İki rapor Aralık'ta aynı ya da farklar açıklanmış |
+| ST1-7 | **Asistan**: salt okur araçlar ("stok ne durumda", "X'ten ne kadar kaldı", bekleyenler); AS1 kataloğuna onaylı "mal girişi" işlemi | S–M | ST1-5; işlem kısmı AS1 altyapısı | Yetki kullanıcınınki; personele TL yok |
+| ST1-8 | (öneri) **Ara sayım**: tarihli, kısmi sayım (birkaç kritik kalem); dönemi kapatmaz, o kalemin farkını yazar ve yeni katman tabanı olur; ay içi başlangıç | M | ST1-6 | Ay sonu sayımı ve Stok sayımı tutarı değişmez |
+| ST1-9 | (seçenek) Şube görünümünde mal maliyeti defterden, hesap kuralı sürümüyle | M | EX1 PR 8, ölçüm, sahip onayı | §12.3 |
+
+Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal, YAPILACAKLAR.md ve
+docs/planlar/DEVAM.md'de kendi satırı; kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok
+ve Stok değerleme belgelerine bağlantı), `npm run asistan:bilgi`.
+
+Göç ve kod içeren PR'lar gün sonu saatlerinde (22:00–03:00) birleşmez; göç canlı kopyada denenir.
+
+## 19. Açık sorular (varsayılanla yürür; sahip değiştirebilir)
+
+1. **Başlangıç ayı:** Kasım 2026 ay sonu sayımı, iki şube (K1). Kasım sayımı bir şubede eksikse o şube Aralık sonu
+   sayımıyla açılır.
+2. **Marina'nın kipi:** faturasız; Tuzla faturalı (§9.1). Marina'ya gelen mal Tuzla'nın faturasıyla geliyorsa transfer
+   girilmesi önerilir (§9.3); girilmezse fark raporu bunu söyler.
+3. **Beklenen stokta genel fire:** evet (K5).
+4. **Gelir-gider:** değişmez (K7); ST1-9 yalnız istenirse.
+5. **Hedef seviye ve sipariş listesi:** ilk sürümde yalnız asgari seviye ve "ne kadar eksik"; sipariş metni yok (§11.3).
+6. **Personelin miktar görmesi (K9):** varsayılan: personel defterin miktarını görmez, yalnız rozet ve asgari seviye.
+   Bugünkü Tahmini stok (yalnız Marina) personele miktar ve "kaç gün"ü gösteriyor (docs/STOK-TAHMINI.md); K10 gereği paralel
+   ayda değişmez, ST1-6b'de Eldeki stok'a yönlenince kural K9'a uyar. Sahip, personelin miktarı görmesini isterse seçenek:
+   miktar yalnız sayım penceresi (ayın son günü – ertesi ayın 10'u) dışında gösterilir; o zaman K9 ve §11.6 birlikte değişir.
+
+## 20. Kod haritası (önerilen yeni dosyalar)
+
+| Dosya | Görev |
+| --- | --- |
+| `src/lib/stok-defteri/` | Saf çekirdek: türler, hareket üretimi, FIFO yürüyüşü (`src/lib/calc/fifo.ts` türlerini kullanır), birim, fark ve mühür özeti |
+| `src/server/data/stok-defteri.ts` | Okuyucu: dönem, kaynak tablolar (Tahmini stok okuyucusunun sorguları ortak modüle alınır, kopyalanmaz) |
+| `src/server/actions/stok-defteri.ts` | Başlat, durdur, mal girişi, transfer, düzeltme, iptal, mühürle |
+| `src/app/api/cron/gunluk` (var olan günlük iş) | Kesinleşme ve mühür adımı |
+| `src/app/api/panel/pos/stok/` | Kasa uçları (ST1-4) |
+| `src/app/panel/sayim/eldeki/`, `src/app/panel/raporlar/stok-farki/` | Ekranlar |
+| `drizzle/01xx_stok_defteri.sql` | Yeni tablolar (numara birleşme anında main'in ardına üretilir) |
+| `docs/STOK-DEFTERI.md` | Kullanıcı belgesi (ST1-1 ile) |
