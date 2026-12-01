@@ -205,6 +205,9 @@ const TEST_YORUMU_BEKLEYEN = [
   "yedek-geri-yukleme.test.ts", "zam-etkisi.test.ts", "zayi-oranlari.test.ts",
 ];
 
+/** Bekleyen dosyaların bugünkü 'Excel' yorum satırı sayısı: üst sınır, yalnız azalır */
+const TEST_YORUMU_SAYI_SINIRI: Record<string, number> = { "ay-ayarlari-db.test.ts": 1, "ay-ayarlari-ekranlar.test.ts": 1, "ay-ayarlari.test.ts": 4, "ay-sonu-kart.test.ts": 1, "aylik-harcamalar.test.ts": 2, "ayni-rakam.test.ts": 3, "calc.test.ts": 7, "cari-odemeler.test.ts": 1, "cari-sabit.test.ts": 1, "claude-araclar.test.ts": 1, "dashboard-tasks.test.ts": 2, "einvoice.test.ts": 1, "ekim-sayimi.test.ts": 3, "export-workbook.test.ts": 11, "fatura-kalem-karsilastirma.test.ts": 3, "fatura-kdv.test.ts": 2, "fatura-sube.test.ts": 1, "faturalar-belge.test.ts": 1, "gelir-gider-komisyon.test.ts": 1, "genel-bakis-dokum.test.ts": 1, "genel-bakis-online.test.ts": 1, "hammaddeler-dokum.test.ts": 1, "history.test.ts": 5, "insights.test.ts": 4, "invoices.test.ts": 2, "isletme-geneli.test.ts": 3, "kasa-ay-bilgisi.test.ts": 3, "kira-stopaj.test.ts": 1, "komisyon.test.ts": 1, "mal-maliyeti.test.ts": 2, "menu-maliyet.test.ts": 1, "mobil-genel.test.ts": 1, "nakit-plani.test.ts": 2, "parasut.test.ts": 1, "pompa.test.ts": 2, "price-impact.test.ts": 2, "satis-donemi.test.ts": 2, "satislar-dokum.test.ts": 2, "satislar.test.ts": 4, "sayfa-basligi.test.ts": 1, "sayim-deger-db.test.ts": 1, "sayim-deger.test.ts": 2, "sayim-ekle.test.ts": 2, "sayim-tutarlilik.test.ts": 3, "settings-impact.test.ts": 2, "stok-fifo.test.ts": 1, "sube-kapsam-c.test.ts": 1, "sube-su-maliyeti.test.ts": 1, "tedarikciler.test.ts": 1, "urunler.test.ts": 4, "yardim.test.ts": 1, "yedek-geri-yukleme.test.ts": 1, "zam-etkisi.test.ts": 1, "zayi-oranlari.test.ts": 1 };
+
 test("yorumlar da eski tablonun adını taşımaz: src ve tests (izin listesi küçük, bekleyen test dosyaları listeli)", () => {
   const dirs = [join(root, "src"), join(root, "tests")];
   const files = dirs
@@ -214,10 +217,14 @@ test("yorumlar da eski tablonun adını taşımaz: src ve tests (izin listesi k�
   assert.ok(files.length > 400, "tarama dosya bulamadı");
   const bad: string[] = [];
   const bekleyenGorulen = new Set<string>();
+  const bekleyenSayi = new Map<string, number>();
   for (const f of files) {
     const rel = f.slice(root.length + 1);
     const hits = commentsOf(readFileSync(f, "utf8")).flatMap((c) => c.split("\n").filter((l) => /Excel(?!JS)/.test(l)));
     if (hits.length === 0) continue;
+    if (rel.startsWith("tests/") && TEST_YORUMU_BEKLEYEN.includes(rel.slice("tests/".length))) {
+      bekleyenSayi.set(rel.slice("tests/".length), hits.length);
+    }
     if (rel.startsWith("src/")) {
       if (YORUMDA_EXCEL_IZINLI_SRC.some((a) => rel === join("src", a))) continue;
     } else if (TEST_YORUMU_BEKLEYEN.includes(rel.slice("tests/".length))) {
@@ -227,6 +234,10 @@ test("yorumlar da eski tablonun adını taşımaz: src ve tests (izin listesi k�
     for (const l of hits) bad.push(`${rel}: ${l.trim()}`);
   }
   assert.deepEqual(bad, [], "yorum gerçek kuralı anlatsın; 'Excel' yalnız veri değeri ya da dışa aktarım cümlesinde");
+  // Liste ve her dosyanın "Excel" yorum satırı sayısı bugünkü değeri aşamaz: yalnız azalır (EX1 PR 4 boşaltır)
+  assert.ok(TEST_YORUMU_BEKLEYEN.length <= 54, "TEST_YORUMU_BEKLEYEN büyüyemez: yeni dosyanın yorumunu temizleyin");
+  const asan = [...bekleyenSayi].filter(([f, n]) => n > (TEST_YORUMU_SAYI_SINIRI[f] ?? 0));
+  assert.deepEqual(asan, [], "bekleyen dosyada 'Excel' yorum satırı sayısı arttı: yeni yorum yazmayın");
   // İzin listesi yalnız bekleyenleri tutar: temizlenen dosya listeden çıkar (liste şişmez)
   assert.deepEqual(
     TEST_YORUMU_BEKLEYEN.filter((f) => !bekleyenGorulen.has(f)),

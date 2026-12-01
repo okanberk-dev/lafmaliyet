@@ -284,6 +284,8 @@ hiçbir şubesinde kasa kartı yokken toplam ciroya tek kartlı oran uygulanıyo
 oranıyla, kendi görünümünde Ayarlar'daki oranla sayılıyordu. Kasa kartı olan aylar ve tek şubeli eski aylar değişmedi. Kartsız ay formülünün ölçütü ayın yaşı değil kasa kartının
 yokluğudur: elle ciro ya da kartlı oran yazılan güncel ay da bu formülle hesaplanır.
 
+### 6a. Ürün ekonomisinin komisyonu
+
 **Ürün ekonomisinin komisyonu ayrı bir varsayımdır.** Ürünler listesi, reçete kartı, Fiyatlar, nakit planı ve dışa
 aktarımdaki birim kâr, fiyat × Ayarlar'daki komisyon oranı × kartlı satış oranıyla hesaplanır (`priceProduct`).
 Gerçekleşen banka POS komisyonundan (şube oranları, kasa kartı) bilerek bağımsızdır: birim kâr ileriye dönük bir fiyat
