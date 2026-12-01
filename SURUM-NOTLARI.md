@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.3.0 (1 Aralık 2026)
+
+**Stok**
+- Sürekli stok başlıyor: Stok sayımı › Eldeki stok'ta yönetici her şube için "Sürekli stoğu başlat"a basar; başlangıç
+  şubenin en son tam sayımıdır (Kasım sayımıyla başlayan defter 1 Aralık'tan yazar), daha eski ay seçilemez ve başlangıçtan
+  önceki hiçbir şey değişmez. Açılış değeri şubenin Stok sayımı tutarıdır; Tuzla ve Marina ayrı tutulur. Bu sürümde eldeki
+  stok başlangıç sayımıdır; satışların reçeteye göre düşmesi ve faturaların stoğa girmesi sonraki sürümlerde gelir.
+  Gelir-gider ve Stok sayımı değişmez. "Durdur" defteri kapatır, hiçbir kayıt silinmez.
+
 ## 0.2.1 (1 Aralık 2026)
 
 **Muhasebe**

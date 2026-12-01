@@ -46,6 +46,7 @@ import { photoCheckFromDb, photoCheckToDb } from "../../lib/asilpos/foto-kayit";
 import type { KasaFoyu } from "../../lib/modpos/foy";
 import type { ModposSheetPrevious } from "../../lib/modpos/z";
 import type { OkcVatLine } from "../../lib/okc-z";
+import type { LedgerMoveKind, LedgerOpening, LedgerPeriodStatus } from "../../lib/stok-defteri/turler";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 /** İkili veri (belge dosyaları); postgres.js Buffer olarak okur ve yazar */
@@ -1351,6 +1352,90 @@ export const stockThresholds = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.branchId, t.ingredientId] }), check("stock_thresholds_qty_ck", sql`${t.qty} >= 0`)],
+);
+
+// ---------------------------------------------------------------- Sürekli stok defteri (docs/STOK-DEFTERI.md, ST1)
+/**
+ * Defter dönemi (tasarım docs/planlar/surekli-stok.md §4.2): bir şubenin iki sayımı arasındaki zaman. İlk dönem şubenin
+ * başlangıcıdır ve yöneticinin "Sürekli stoğu başlat"ıyla en son tam sayımdan açılır; daha eski bir dönem eklenemez
+ * (eylem ve migration 0110'daki tetik), şube başına en çok bir açık dönem (kısmi benzersiz dizin). Açılış katmanları
+ * (`opening_layers`) sayım kesinleşince yazılır (ST1-6); boşken her okunuşta sayımdan hesaplanır. Bu tablo hiçbir ayın
+ * rakamına girmez: Gelir-gider, Stok sayımı tutarı ve kapalı aylar onu okumaz.
+ */
+export const stockLedgerPeriods = pgTable(
+  "stock_ledger_periods",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** Dönemi açan sayımın ayı (YYYY-MM) */
+    openingCountMonth: text("opening_count_month").notNull(),
+    /** Dönemin ilk iş günü (YYYY-MM-DD): sayım ayının ertesi ayının 1'i */
+    startsOn: text("starts_on").notNull(),
+    /** Dönemi kapatan sayımın ayı; boşsa kapanmadı */
+    closingCountMonth: text("closing_count_month"),
+    status: text("status").$type<LedgerPeriodStatus>().notNull().default("acik"),
+    /** Kesinleşmiş açılış (ST1-6 yazar); boşsa sayımdan okunur */
+    openingLayers: jsonb("opening_layers").$type<LedgerOpening>(),
+    /** Mühürde kalem kalem özet (ST1-6) */
+    summary: jsonb("summary"),
+    sealedAt: timestamp("sealed_at", { withTimezone: true }),
+    sealedBy: text("sealed_by"),
+    /** Yönetici "Sürekli stoğu durdur" dedi (dönem okunur kalır) */
+    stoppedAt: timestamp("stopped_at", { withTimezone: true }),
+    stoppedBy: text("stopped_by"),
+    createdAt: createdAt(),
+    createdBy: text("created_by"),
+  },
+  (t) => [
+    uniqueIndex("stock_ledger_periods_branch_month_uq").on(t.branchId, t.openingCountMonth),
+    uniqueIndex("stock_ledger_periods_open_uq").on(t.branchId).where(sql`${t.status} = 'acik'`),
+    check("stock_ledger_periods_month_ck", sql`${t.openingCountMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("stock_ledger_periods_starts_ck", sql`${t.startsOn} ~ '^[0-9]{4}-(0[1-9]|1[0-2])-01$' and left(${t.startsOn}, 7) > ${t.openingCountMonth}`),
+    check(
+      "stock_ledger_periods_closing_ck",
+      sql`${t.closingCountMonth} is null or (${t.closingCountMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' and ${t.closingCountMonth} > ${t.openingCountMonth})`,
+    ),
+    check("stock_ledger_periods_status_ck", sql`${t.status} in ('acik','muhurlu','durduruldu')`),
+  ],
+);
+
+/**
+ * Mühürlü dönemin hareketleri (yalnız ekleme; ST1-6 yazar): gün + malzeme + tür + kaynak başına bir satır, miktar
+ * malzemenin kendi biriminde ve işaretli, değer FIFO ile (KDV hariç, yuvarlanmaz). Açık dönemin hareketleri kaynak
+ * tablolardan bellekte türetilir (K2); ekran ikisini aynı biçimde okur.
+ */
+export const stockLedgerMoves = pgTable(
+  "stock_ledger_moves",
+  {
+    id: serial("id").primaryKey(),
+    periodId: integer("period_id")
+      .notNull()
+      .references(() => stockLedgerPeriods.id),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    ingredientId: integer("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id),
+    date: text("date").notNull(),
+    kind: text("kind").$type<LedgerMoveKind>().notNull(),
+    qty: doublePrecision("qty").notNull(),
+    value: doublePrecision("value").notNull(),
+    /** Kaynağın kimliği: fatura id, gün sonu günü + POS adı, zayi kaydı id, mal girişi id */
+    ref: text("ref"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("stock_ledger_moves_period_idx").on(t.periodId, t.ingredientId, t.date),
+    index("stock_ledger_moves_branch_idx").on(t.branchId, t.ingredientId, t.date),
+    check("stock_ledger_moves_date_ck", sql`${t.date} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`),
+    check(
+      "stock_ledger_moves_kind_ck",
+      sql`${t.kind} in ('baslangic','fatura','iade','giris','transfer_giris','transfer_cikis','satis','fire','online','zayi','ikram','iptal','duzeltme','sayim_farki')`,
+    ),
+  ],
 );
 
 export const findings = pgTable(

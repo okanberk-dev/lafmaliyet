@@ -771,6 +771,13 @@
       "when": 1796112153841,
       "tag": "0109_eski_urun_esleme",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796130114962,
+      "tag": "0110_stok_defteri",
+      "breakpoints": true
     }
   ]
 }
