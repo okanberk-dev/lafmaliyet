@@ -181,7 +181,7 @@ const eveningText = (asilpos: boolean, device: TillDevice | null = null, beko = 
     ? "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"
     : asilpos
     ? `Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra ${tillDeviceGenitive(device)} gün sonu fişinin fotoğrafını ekleyin`
-    : "Kapanışta ModPOS'un Z raporunu ve kasayı girin";
+    : "Kapanışta eski kasanın Z raporunu ve kasayı girin";
 
 /** Şubelerin kasa raporu saati (şube ayarı isletme.takvim, Çalışma takvimi) ve banka POS'u (kasa.cihaz): açık şube → değer */
 async function tillEvenings(): Promise<{ hourOf: (id: string) => number; deviceOf: (id: string) => TillDevice | null; earliest: number }> {

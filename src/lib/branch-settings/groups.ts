@@ -202,8 +202,8 @@ export interface ModposSetting extends Record<string, unknown> {
  */
 export const MODPOS_GROUP: BranchSettingGroup<ModposSetting> = {
   id: "modpos",
-  label: "ModPOS ay yedeği",
-  description: "Kasa raporu olmayan günün cirosu kapanmış ModPOS föyünden aya girsin mi.",
+  label: "Eski kasa ay yedeği",
+  description: "Kasa raporu olmayan günün cirosu kapanmış eski kasa kaydından aya girsin mi.",
   linkable: true,
   legacy: "default",
   legacyKey: null,

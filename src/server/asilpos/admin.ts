@@ -26,7 +26,7 @@ type Actor = { id: number; name: string; role: "admin" | "staff" };
 
 export const ADMIN_ONLY = "Bu işlemi yalnız yönetici yapabilir";
 
-const switchText = (v: string | null) => (v ? dayMonthYearTR(v) : "yok (kasa ModPOS)");
+const switchText = (v: string | null) => (v ? dayMonthYearTR(v) : "yok (eski kasa geçerli)");
 
 /**
  * Bir kasanın geçiş gününü yazar (null: siler, kasa yeniden ModPOS gibi sayılır). Çok şube (27 Kasım 2026): her AsilPOS

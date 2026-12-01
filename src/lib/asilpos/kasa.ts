@@ -2,7 +2,8 @@ import type { AsilposSalesMonth } from "@/lib/calc/types";
 import { addDays, dayAblativeTR, monthEnd } from "@/lib/reminders";
 
 import { dayRangeTR } from "./sales";
-import { isAsilposDay, kasaName, monthSource } from "./switch";
+import { ESKI_KASA, type KasaName } from "./kasa-adi";
+import { isAsilposDay, monthSource } from "./switch";
 
 /**
  * Kasanın adı metinlerde (denetim E-39; docs/ASILPOS.md › Metinler): geçiş günü boşken ya da gün ondan önceyken her
@@ -11,22 +12,22 @@ import { isAsilposDay, kasaName, monthSource } from "./switch";
  * dışa aktarım, Claude) ayın kasasıyla (monthKasa). Saf; testleri tests/asilpos-metin.test.ts.
  */
 
-export type KasaName = ReturnType<typeof kasaName>;
+export { ESKI_KASA, type KasaName };
 
 /** Ayın kasası, rapor etiketleri için */
 export interface MonthKasa {
   source: ReturnType<typeof monthSource>;
-  /** Kısa ad (tutarın yanında): "ModPOS", "AsilPOS"; geçiş ayında "Kasa" */
-  short: "ModPOS" | "AsilPOS" | "Kasa";
-  /** Parantez içinde ("kasadan (ModPOS) geçmez"): "ModPOS", "AsilPOS"; geçiş ayında "ModPOS / AsilPOS" */
-  both: "ModPOS" | "AsilPOS" | "ModPOS / AsilPOS";
-  /** Uzun ad (açıklamada): "ModPOS", "AsilPOS"; geçiş ayında "Kasa (ModPOS 1–9 Kasım · AsilPOS 10–30 Kasım)" */
+  /** Kısa ad (tutarın yanında): "Eski kasa", "AsilPOS"; geçiş ayında "Kasa" */
+  short: "Eski kasa" | "AsilPOS" | "Kasa";
+  /** Parantez içinde ("kasadan (Eski kasa) geçmez"): "Eski kasa", "AsilPOS"; geçiş ayında "Eski kasa / AsilPOS" */
+  both: "Eski kasa" | "AsilPOS" | "Eski kasa / AsilPOS";
+  /** Uzun ad (açıklamada): "Eski kasa", "AsilPOS"; geçiş ayında "Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–30 Kasım)" */
   long: string;
-  /** Ürün satışlarının kaynağı: "Patron (ModPOS)", "AsilPOS"; geçiş ayında uzun ad */
+  /** Ürün satışlarının kaynağı: "Eski kasa raporu", "AsilPOS"; geçiş ayında uzun ad */
   report: string;
 }
 
-const MODPOS_MONTH: MonthKasa = { source: "modpos", short: "ModPOS", both: "ModPOS", long: "ModPOS", report: "Patron (ModPOS)" };
+const MODPOS_MONTH: MonthKasa = { source: "modpos", short: ESKI_KASA, both: ESKI_KASA, long: ESKI_KASA, report: "Eski kasa raporu" };
 
 /**
  * Ayın kasası (geçiş günü boşken ve geçiş gününden önceki aylarda bugünkü metinler). Geçiş ayında iki kullanım var:
@@ -42,16 +43,16 @@ export function monthKasa(month: string, switchDay: string | null, sales?: Asilp
   if (source === "modpos" || switchDay === null) return MODPOS_MONTH;
   if (source === "asilpos") return { source, short: "AsilPOS", both: "AsilPOS", long: "AsilPOS", report: "AsilPOS" };
   const first = `${month}-01`;
-  let long = `Kasa (ModPOS ${dayRangeTR(first, addDays(switchDay, -1))} · AsilPOS ${dayRangeTR(switchDay, monthEnd(first))})`;
+  let long = `Kasa (Eski kasa ${dayRangeTR(first, addDays(switchDay, -1))} · AsilPOS ${dayRangeTR(switchDay, monthEnd(first))})`;
   if (sales) {
     if (sales.from === null) return MODPOS_MONTH;
-    const modpos = sales.modpos?.counted ? `ModPOS ${dayRangeTR(first, sales.modpos.through)}` : "ModPOS listesi yok";
+    const modpos = sales.modpos?.counted ? `Eski kasa ${dayRangeTR(first, sales.modpos.through)}` : "Eski kasa ürün listesi yok";
     // Sayılan son AsilPOS günü: kasa raporunu bekleyen günler (held) henüz sayılmaz
     const last = sales.asilpos ? (sales.held ? addDays(sales.held.from, -1) : sales.asilpos.last) : null;
     const asilpos = last !== null && last >= sales.from ? `AsilPOS ${dayRangeTR(sales.from, last)}` : `AsilPOS ${dayAblativeTR(sales.from)} itibaren`;
     long = `Kasa (${modpos} · ${asilpos})`;
   }
-  return { source, short: "Kasa", both: "ModPOS / AsilPOS", long, report: long };
+  return { source, short: "Kasa", both: "Eski kasa / AsilPOS", long, report: long };
 }
 
 /** Ürün satışlarının etiketi için ayın kasası: modelin ayıyla (Dataset.asilposSales; geçiş günü yoksa alan yok) */
@@ -65,9 +66,9 @@ export function salesMonthKasa(month: string, switchDay: string | null, asilposS
  */
 export function periodKasa(months: readonly string[], switchDay: string | null): Pick<MonthKasa, "short" | "both"> {
   const kinds = new Set(months.map((m) => monthSource(m, switchDay)));
-  if (!kinds.size || (kinds.size === 1 && kinds.has("modpos"))) return { short: "ModPOS", both: "ModPOS" };
+  if (!kinds.size || (kinds.size === 1 && kinds.has("modpos"))) return { short: ESKI_KASA, both: ESKI_KASA };
   if (kinds.size === 1 && kinds.has("asilpos")) return { short: "AsilPOS", both: "AsilPOS" };
-  return { short: "Kasa", both: "ModPOS / AsilPOS" };
+  return { short: "Kasa", both: "Eski kasa / AsilPOS" };
 }
 
 /**
@@ -88,7 +89,7 @@ export interface TillScope {
 /** `day` iş günü (05:00 kuralı) */
 export function tillScope(day: string, switchDay: string | null): TillScope {
   const asilpos = isAsilposDay(day, switchDay);
-  return { kasa: asilpos ? "AsilPOS" : "ModPOS", asilpos, switchDay: asilpos ? switchDay : null };
+  return { kasa: asilpos ? "AsilPOS" : ESKI_KASA, asilpos, switchDay: asilpos ? switchDay : null };
 }
 
 /** Bu ürünün fiyatı kasada elle mi değişir: AsilPOS gününde siteye bağlı ürününki değişmez (AsilPOS siteden alır) */
