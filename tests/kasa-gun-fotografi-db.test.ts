@@ -84,6 +84,7 @@ describe("kasanın gün sonu fotoğrafı ucu: veritabanında", { skip: !SERVER_U
   let photos: typeof import("../src/server/storage/photos");
   let cashPhotos: typeof import("../src/server/data/cash-photos");
   let drivers: typeof import("../src/server/storage/drivers");
+  let branch: typeof import("../src/server/asilpos/branch");
   /** Yanıttan sonraya bırakılan işler (`after`): bu testte koşulmaz, okuma ayrı sınanır */
   const afters: (() => unknown)[] = [];
   const logs: string[] = [];
@@ -112,11 +113,25 @@ describe("kasanın gün sonu fotoğrafı ucu: veritabanında", { skip: !SERVER_U
   };
   const post = (key: string | null, o: Parameters<typeof call>[2] = {}) => call("POST", key, o);
   const status = (key: string | null, query: Record<string, string> = { date: DAY }) => call("GET", key, { query });
+  /** Çekirdeği uçsuz çağırır (kısa kilit beklemesiyle): imzalı istek, şube anahtardan */
+  const postCore = async (key: string, deps: { lockWaitMs?: number; db?: DB }, text = body()) => {
+    const u = new URL(URL_FOTO);
+    const req = new Request(u.href, { method: "POST", headers: { ...signedHeaders(key, "POST", u, text, Date.now()), "content-type": "application/json" }, body: text });
+    const caller = await branch.posRequestCaller(req, text);
+    return core.servePosDayPhoto({ ...caller, url: u, body: text, timestamp: req.headers.get("x-laf-timestamp"), signature: req.headers.get("x-laf-signature") }, deps);
+  };
+  const otherConn = () => {
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    return postgres(url.href, { max: 1, onnotice: () => {} });
+  };
+  const KASA_ACTION = "Gün sonu fotoğrafı AsilPOS'tan (AsilPOS günü)";
 
-  const push = async (o: { bank?: boolean } = {}) => {
-    const b: Record<string, unknown> = { ...kabul(), date: DAY, okc: OKC };
+  const push = async (o: { bank?: boolean; date?: string } = {}) => {
+    const date = o.date ?? DAY;
+    const b: Record<string, unknown> = { ...kabul(), date, okc: OKC };
     if (o.bank === false) delete b.bankPos;
-    else b.bankPos = BANK;
+    else b.bankPos = date === DAY ? BANK : { ...BANK, batches: [{ ...BATCH, at: `${date}T21:26:00.000Z` }] };
     delete b.cashMoves;
     const parsed = parsePosDay(JSON.stringify(b), new Date());
     assert.ok(parsed.ok, `gün sonu gövdesi geçerli: ${parsed.ok ? "" : JSON.stringify(parsed)}`);
@@ -157,6 +172,7 @@ describe("kasanın gün sonu fotoğrafı ucu: veritabanında", { skip: !SERVER_U
     photos = await import("../src/server/storage/photos");
     cashPhotos = await import("../src/server/data/cash-photos");
     drivers = await import("../src/server/storage/drivers");
+    branch = await import("../src/server/asilpos/branch");
     const { putBranchSetting } = await import("../src/server/branch-settings");
     await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "marina", { secret: KEY_M, switchDay: DAY }, "test"));
     await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "tuzla", { secret: KEY_T }, "test"));
@@ -477,29 +493,124 @@ describe("kasanın gün sonu fotoğrafı ucu: veritabanında", { skip: !SERVER_U
     assert.deepEqual(await store.get(key), PNG, "yarım dosyanın yerine gönderilen görsel");
   });
 
-  test("önceki deneme fotoğrafı yazıp bağlayamadıysa: aynı requestId bağlamayı yeniden dener, okumayı kurar; bağlanamazsa 'bekliyor' denmez", async () => {
+  test("kaldırılan fotoğraf aynı requestId ile yeniden gelince bağlanmaz: 200 'kaldirildi', yeni kayıt, sayım ve okuma yok", async () => {
     await dayEnd();
-    // Fotoğraf kaydedildi ama bağlanmadı (bağlama düştü, işlev kesildi)
-    const key = posFotoKey("marina", DAY, "01JF0000000000000000000001", "image/png");
-    const { id } = await photos.savePhoto({ kind: "kasa-okc", bytes: PNG, contentType: "image/png", userId: null, byName: "Ayşe", storageKey: key });
-    assert.equal((await db.select().from(s.cashReportPhotos)).length, 0);
-    const r = await post(KEY_M);
-    assert.deepEqual([r.status, r.body?.photoId, r.body?.yeni, r.body?.durum, r.body?.var], [200, id, false, "bagli", 1], JSON.stringify(r.body));
-    assert.deepEqual(
-      (await db.select().from(s.cashReportPhotos)).map((l) => l.photoId),
-      [id],
-    );
-    assert.equal(afters.length, 1, "okuma yanıttan sonra kuruldu");
-    assert.equal((await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Gün sonu fotoğrafı AsilPOS'tan (AsilPOS günü)"))).length, 1);
-    // Bağlandıktan sonraki tekrar: yeni bağlama ve okuma yok
+    const first = await post(KEY_M);
+    assert.deepEqual([first.status, first.body?.durum], [200, "bagli"]);
+    const id = first.body?.photoId as number;
+    // Yönetici fotoğrafı rapordan kaldırdı (kaldırma onayının yaptığı: bağ silinir, fotoğraf 30 gün bırakılır)
+    await db.delete(s.cashReportPhotos).where(eq(s.cashReportPhotos.photoId, id));
+    await photos.releasePhoto(id, 30);
+    // Kasa, yanıtı kaybolmuş isteği giden kutusundan aynı requestId ile yeniden gönderir
     const again = await post(KEY_M);
-    assert.deepEqual([again.body?.durum, afters.length], ["bagli", 1]);
-    // Bağlanamayan (bölüm dolu) eski fotoğraf: 'bekliyor' değil, 429 bolum_dolu
-    for (let i = 2; i <= 4; i++) assert.equal((await post(KEY_M, { text: body({ requestId: `dolu-istek-000${i}` }) })).status, i <= 3 ? 200 : 429);
-    const k2 = posFotoKey("marina", DAY, "yarim-kalan-istek-01", "image/png");
-    await photos.savePhoto({ kind: "kasa-okc", bytes: PNG, contentType: "image/png", userId: null, byName: null, storageKey: k2 });
-    const full = await post(KEY_M, { text: body({ requestId: "yarim-kalan-istek-01" }) });
-    assert.deepEqual([full.status, full.body?.error], [429, "bolum_dolu"]);
+    assert.deepEqual([again.status, again.body?.ok, again.body?.photoId, again.body?.yeni, again.body?.durum, again.body?.var], [200, true, id, false, "kaldirildi", 0], JSON.stringify(again.body));
+    assert.equal((await db.select().from(s.cashReportPhotos)).length, 0, "bağ geri gelmedi");
+    assert.equal((await photoRows()).length, 1, "yeni kayıt açılmadı");
+    assert.equal((await db.select().from(s.activityLog).where(eq(s.activityLog.action, KASA_ACTION))).length, 1, "İşlem geçmişine ikinci satır yazılmadı");
+    assert.equal(afters.length, 1, "yeniden okuma kurulmadı");
+    assert.equal(((await status(KEY_M)).body?.sinir as Body).kalan, 5, "günlük sınırdan ikinci kez düşmedi");
+    assert.ok(logs.some((l) => /sonuc=same_kaldirildi/.test(l)));
+    const [st] = await db.select().from(s.asilposDayEnds).where(and(eq(s.asilposDayEnds.date, DAY), eq(s.asilposDayEnds.branchId, "marina")));
+    assert.ok(!st?.pendingPhotos.includes(id), "günün bekleyenlerine de konmadı");
+  });
+
+  test("farklı (şube, gün) anahtarlarıyla 6 eşzamanlı istek 5 bağlantılı havuzda kilitlenmeden biter (depo yazarken bağlantı tutulur)", async () => {
+    // Marina'nın geçiş gününü 6 gün geri al: DAY-5 … DAY hepsi AsilPOS günü; her güne gün sonu (rapor yok: fotoğraf bekler)
+    const days = Array.from({ length: 6 }, (_, i) => addDays(DAY, -i));
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "marina", { secret: KEY_M, switchDay: days[5] }, "test"));
+    (await import("../src/server/pos/tills")).forgetPosTills();
+    try {
+      for (const d of days) await push({ date: d, bank: false });
+      // Depo yazması 5 istek aynı anda yazarken (havuzun 5 bağlantısı tutulurken) bırakılır, en geç 3 sn sonra:
+      // işlem içinde havuzdan ikinci bağlantı isteyen bir kod (getDb()) bu durumda kalıcı olarak takılır
+      let waiting = 0;
+      let open!: () => void;
+      const gate = new Promise<void>((resolve) => (open = resolve));
+      const fallback = setTimeout(() => open(), 3_000);
+      const inner = store;
+      photos.__setPhotoDriverForTests({
+        ...inner,
+        async put(key, bytes, type, opts) {
+          if (++waiting >= 5) open();
+          await gate;
+          return inner.put(key, bytes, type, opts);
+        },
+      });
+      let timer: NodeJS.Timeout | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("eşzamanlı istekler 20 saniyede bitmedi (havuz kilitlendi)")), 20_000);
+      });
+      const all = await Promise.race([Promise.all(days.map((d, i) => post(KEY_M, { text: body({ date: d, requestId: `farkli-gun-000${i}` }) }))), timeout]).finally(() => {
+        clearTimeout(timer);
+        clearTimeout(fallback);
+      });
+      assert.ok(waiting >= 5, `depo yazmasında aynı anda ${waiting} istek`);
+      for (const r of all) assert.deepEqual([r.status, r.body?.durum], [200, "bekliyor"], JSON.stringify(r.body));
+      assert.equal((await photoRows()).length, 6);
+      assert.equal(store.keys().length, 6);
+    } finally {
+      photos.__setPhotoDriverForTests(store);
+      await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "marina", { secret: KEY_M, switchDay: DAY }, "test"));
+      (await import("../src/server/pos/tills")).forgetPosTills();
+    }
+  });
+
+  test("kilit içindeki bekleme süresi aşılırsa (55P03) 409 mesgul; işlem geri alınır, dosya silinir", async () => {
+    await dayEnd();
+    const other = otherConn();
+    try {
+      // Günün geç rapor kilidi başka bir işlemde: bağlama onu bekler, süre aşılır
+      await other`select pg_advisory_lock(hashtext(${`kasa-gec:marina:${DAY}`}))`;
+      const r = await postCore(KEY_M, { lockWaitMs: 300 });
+      assert.deepEqual([r.status, r.body.error, r.headers?.["Retry-After"], r.log], [409, "mesgul", "5", "mesgul"]);
+      assert.equal((await photoRows()).length, 0, "satır geri alındı");
+      assert.deepEqual(store.keys(), [], "dosya silindi");
+    } finally {
+      await other.end();
+    }
+    assert.equal((await post(KEY_M)).status, 200, "kilit bırakılınca aynı requestId kaydedilir");
+  });
+
+  test("geri almada dosya, o yolda işlenmiş satır varsa silinmez (COMMIT gitti ama yanıtı kayboldu)", async () => {
+    await dayEnd();
+    // İşlem sunucuda işlenir, istemci bağlantı hatası alır (COMMIT'in yanıtı kayboldu)
+    let first = true;
+    const lossy = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop !== "transaction") return Reflect.get(target, prop, receiver);
+        return async (...args: Parameters<DB["transaction"]>) => {
+          const out = await target.transaction(...args);
+          if (first) {
+            first = false;
+            throw Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
+          }
+          return out;
+        };
+      },
+    });
+    await assert.rejects(postCore(KEY_M, { db: lossy }), /CONNECTION_CLOSED/);
+    const rows = await photoRows();
+    assert.equal(rows.length, 1, "satır işlendi");
+    assert.deepEqual(store.keys(), [rows[0].storageKey], "satırı olan dosya silinmedi");
+    // Kasanın yeniden denemesi aynı kaydı bulur
+    const again = await post(KEY_M);
+    assert.deepEqual([again.status, again.body?.photoId, again.body?.yeni, again.body?.durum], [200, rows[0].id, false, "bagli"]);
+  });
+
+  test("sabah işi kasanın satırsız kalmış dosyalarını gönderim süresi bitince süpürür; satırı olanlara ve panelin yollarına dokunmaz", async () => {
+    const old = addDays(businessDate(new Date()), -20);
+    const recent = addDays(businessDate(new Date()), -3);
+    const orphanOld = posFotoKey("marina", old, "supurulecek-0001", "image/jpeg");
+    const orphanOldPng = posFotoKey("marina", old, "supurulecek-0001", "image/png");
+    const ownedOld = posFotoKey("marina", old, "satiri-olan-0001", "image/png");
+    const orphanRecent = posFotoKey("tuzla", recent, "henuz-erken-0001", "image/png");
+    const panel = `kasa-okc/${old.slice(0, 4)}/${old.slice(5, 7)}/0b8f2c4e-1d2a-4c3b-9e8f-1a2b3c4d5e6f.png`;
+    for (const k of [orphanOld, orphanOldPng, orphanRecent, panel]) await store.put(k, PNG, "image/png");
+    await photos.savePhoto({ kind: "kasa-okc", bytes: PNG, contentType: "image/png", userId: null, byName: null, storageKey: ownedOld, expiresAt: null });
+    const out = await photos.cleanupPhotos();
+    assert.deepEqual(out, { deleted: 0, failed: 0, off: false, orphans: 2 });
+    assert.deepEqual(store.keys().sort(), [orphanRecent, panel, ownedOld].sort());
   });
 
   test("günlük sınır başka yılın aynı gününü saymaz", async () => {

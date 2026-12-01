@@ -267,6 +267,10 @@ Süresi dolanları **sabah işi** (`/api/cron/gunluk`) siler: önce depodan, son
 işin zaman bütçesi içinde (en çok 8 sn). **Ayarlar › Günlük işler**'de adımı "Fotoğraf temizliği": "Eski fotoğraflar
 silindi", "Silinecek fotoğraf yok", "Fotoğraf deposu yok", "Fotoğraf temizliği hata" (yalnız hata işi "kısmen" yapar;
 silinemeyen ertesi sabah yeniden denenir). Yönetici kayıtlı rapordaki bir fotoğrafı hemen silebilir (rapor kalır).
+Aynı adım kasadan gelen fotoğrafın satırsız kalmış dosyalarını da süpürür (`sweepKasaOrphans`: geri alınan denemenin
+silinemeyen dosyası, kesilen işlevin yarım dosyası): yalnız kasanın `requestId`'den türeyen yolları, yalnız gönderim
+süresi biten günlerin (iş günü bugünden en az 16 gün önce, son 31 gün) ve yalnız satırı olmayanları; panelin rastgele
+yollarına ve satırı olan dosyaya dokunmaz ([ASILPOS.md](ASILPOS.md) › Kasanın gün sonu fotoğrafı).
 
 Tam yedek fotoğraf **dosyalarını** içermez, yalnız kayıtlarını ([YEDEK.md](YEDEK.md)).
 

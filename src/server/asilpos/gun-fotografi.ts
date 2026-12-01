@@ -49,8 +49,18 @@ const RATE_HEADERS = { "Retry-After": String(POS_FOTO_RETRY_AFTER_S) };
  * 409 `mesgul`; kasa `Retry-After` kadar bekleyip aynı `requestId` ile yeniden dener
  */
 export const POS_FOTO_BUSY_RETRY_S = 5;
-/** Kilit içinde beklenen öbür kilitler (günün geç rapor kilidi, raporun FOR UPDATE'i) en çok bu kadar; aşımı `mesgul` */
-const LOCK_WAIT = "10s";
+/**
+ * Kilit içinde beklenen öbür kilitlerin her biri (günün geç rapor kilidi, raporun FOR UPDATE'i) en çok bu kadar
+ * (`lock_timeout`, ms); aşımı `mesgul`
+ */
+const LOCK_WAIT_MS = 10_000;
+/** Depoya yazmanın ve silmenin süre sınırı (ms): ağ çağrısı kilidi ve bağlantıyı sınırsız tutmasın; aşımı 500 */
+export const POS_FOTO_STORE_TIMEOUT_MS = 15_000;
+/**
+ * İşlem boşta (sorgu yok: depo çağrısı ya da askıya alınmış işlev) en çok bu kadar kalır, sonra sunucu bağlantıyı kapatır
+ * ve günün kilidi bırakılır (`idle_in_transaction_session_timeout`)
+ */
+const IDLE_LIMIT = "30s";
 
 type Reader = DB | CashTx;
 
@@ -149,9 +159,12 @@ async function placeOf(db: Reader, date: string, branchId: string, photoId: numb
   return state?.pending.includes(photoId) ? "bekliyor" : null;
 }
 
-/** Kayıtlı ve yerine konmuş fotoğrafın yanıtı (aynı `requestId` ikinci kez geldiğinde de) */
+/**
+ * Kayıtlı fotoğrafın yanıtı (aynı `requestId` ikinci kez geldiğinde de). `durum`: yerindeyse `bagli` ya da `bekliyor`;
+ * değilse `kaldirildi` (kabul edilmişti, sonra panelde kaldırıldı: yönetici kaldırdı ya da rapor silindi)
+ */
 async function storedBody(db: Reader, date: string, branchId: string, photoId: number, yeni: boolean, now: Date): Promise<Record<string, unknown>> {
-  const durum = (await placeOf(db, date, branchId, photoId)) ?? "bekliyor";
+  const durum = (await placeOf(db, date, branchId, photoId)) ?? "kaldirildi";
   const day = await daySituation(db, date, branchId, now);
   return { ok: true, date, photoId, yeni, durum, var: day.attached, okuma: yeni ? "sirada" : await readState(db, photoId) };
 }
@@ -184,25 +197,38 @@ const pgCode = (e: unknown) => (e as { code?: string })?.code ?? (e as { cause?:
 const AFTER_DONE_MS = 90_000;
 
 /**
- * Aynı `requestId` yeniden geldi, fotoğraf kayıtlı. Önceki deneme yarıda kaldıysa (fotoğraf yazıldı ama bağlanamadı:
- * bağlantı koptu, işlev kesildi) bağlama burada yeniden denenir (bağlama tekrar güvenli). Okunmamış ve önceki okuma
- * süresi geçmişse yanıttan sonraki okuma yeniden kurulur
+ * Aynı `requestId` yeniden geldi, fotoğraf kayıtlı: yeni kayıt ve bağlama yok, 200 ve kaydın bugünkü durumu. Satır,
+ * bağlamayla aynı işlemde yazılır: kayıtlı fotoğraf ya bağlanmıştır ya da bağı sonradan kasıtlı kalkmıştır (yönetici
+ * kaldırdı, rapor silindi); o zaman yeniden bağlanmaz, `durum: "kaldirildi"`. Yerindeyse, okunmamışsa ve önceki
+ * denemenin yanıttan sonraki okuma süresi geçmişse okuma yeniden kurulur
  */
-async function resume(tx: CashTx, req: { date: string; gonderen: string | null }, branchId: string, photo: { id: number; createdAt: Date }, now: Date): Promise<PosFotoResult> {
-  const reattach = (await placeOf(tx, req.date, branchId, photo.id)) === null;
-  if (reattach) {
-    try {
-      await attachAsilposDayPhotoCore(tx, { kasa: true, sender: req.gonderen }, { date: req.date, branchId, photoId: photo.id }, now);
-    } catch (e) {
-      // Bağlanamayan fotoğraf bağlanmamış kalır, 2 günde silinir
-      if (e instanceof UserError) throw new Rollback(rejected(e));
-      throw e;
-    }
+async function resume(tx: CashTx, date: string, branchId: string, photo: { id: number; createdAt: Date }, now: Date): Promise<PosFotoResult> {
+  const body = await storedBody(tx, date, branchId, photo.id, false, now);
+  if (body.durum === "kaldirildi") return { status: 200, body, log: "same_kaldirildi" };
+  const reread = body.okuma === "sirada" && now.getTime() - photo.createdAt.getTime() > AFTER_DONE_MS;
+  return { status: 200, body, log: "same", after: reread ? { date, branchId } : undefined };
+}
+
+/**
+ * Geri alınan ya da sonucu bilinmeyen (COMMIT'in yanıtı kayboldu) denemenin dosyası: günün kilidi yeniden alınır
+ * (beklenmez) ve o yolda satır yoksa silinir. Kilit tutulurken başka hiçbir istek o güne dosya yazamaz ve satır
+ * işleyemez: aynı `requestId`'nin eşzamanlı başarılı denemesinin dosyası silinmez, COMMIT gittiyse satır görülür ve
+ * dosya kalır. Kilit alınamazsa ya da silme düşerse dosya kalır: aynı `requestId`'nin yeniden denemesi üzerine yazar,
+ * kalmazsa sabah işi süpürür (photos.ts sweepKasaOrphans)
+ */
+async function discardUnclaimed(db: DB, lockKey: string, storageKey: string): Promise<void> {
+  try {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql.raw(`set local idle_in_transaction_session_timeout = '${IDLE_LIMIT}'`));
+      const [lock] = await tx.execute<{ ok: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${lockKey})) as ok`);
+      if (!lock?.ok) return;
+      const [row] = await tx.select({ id: s.photos.id }).from(s.photos).where(eq(s.photos.storageKey, storageKey)).limit(1);
+      if (row) return;
+      await discardPhotoFiles([storageKey], { timeoutMs: POS_FOTO_STORE_TIMEOUT_MS });
+    });
+  } catch (e) {
+    console.error("[asilpos foto] geri alınan denemenin dosyası silinemedi", e instanceof Error ? e.message : e);
   }
-  const body = await storedBody(tx, req.date, branchId, photo.id, false, now);
-  // Önceki deneme yanıttan sonraki okumayı kuramadıysa (bağlanamamıştı) ya da kurduğu okuma süresinde bitmediyse
-  const reread = body.okuma === "sirada" && (reattach || now.getTime() - photo.createdAt.getTime() > AFTER_DONE_MS);
-  return { status: 200, body, log: reattach ? "same_baglandi" : "same", after: reread ? { date: req.date, branchId } : undefined };
 }
 
 /** Sorgudaki ya da gövdedeki şube anahtarın şubesi değilse 403'ün gövdesi */
@@ -211,14 +237,15 @@ function wrongBranch(sube: string | null, expected: string) {
 }
 
 /**
- * POST: imza (pos/gun ve panel/pos/* ile aynı; ±5 dakika, yol, sorgu ve gövde imzada), gövde, şube, hız, günün kilidi
- * (beklenmez: tutuluyorsa 409 mesgul), gün ve sınırlar; sonra fotoğraf kaydedilir ve günün raporuna bağlanır (rapor yoksa
- * bekler). Aynı `requestId` (şube ve gün içinde) ikinci kez gelirse yeni kayıt açılmaz: 200 ve aynı kayıt (`yeni: false`;
- * yarıda kalmış bağlama tamamlanır). Sıra ve kodlar docs/ASILPOS.md › Kasanın gün sonu fotoğrafı › Hata kodları
+ * POST: imza (pos/gun ve panel/pos/* ile aynı; ±5 dakika, yol, sorgu ve gövde imzada), gövde, şube, günün kilidi
+ * (beklenmez: tutuluyorsa 409 mesgul), hız (kilitten sonra: mesgul sayılmaz), gün ve sınırlar; sonra fotoğraf
+ * kaydedilir ve günün raporuna bağlanır (rapor yoksa bekler). Aynı `requestId` (şube ve gün içinde) ikinci kez gelirse
+ * yeni kayıt açılmaz: 200 ve aynı kaydın durumu (`yeni: false`; kaldırılmışsa `kaldirildi`, yeniden bağlanmaz). Sıra
+ * ve kodlar docs/ASILPOS.md › Kasanın gün sonu fotoğrafı › Hata kodları
  */
 export async function servePosDayPhoto(
   input: { secret: string | null; branchId: string | null; url: URL; body: string; timestamp: string | null; signature: string | null; now?: Date },
-  deps: { db?: DB; limiter?: { hit(key: string, now?: number): boolean } } = {},
+  deps: { db?: DB; limiter?: { hit(key: string, now?: number): boolean }; lockWaitMs?: number } = {},
 ): Promise<PosFotoResult> {
   const now = input.now ?? new Date();
   const check = checkAsilposRequest({ ...input, method: "POST", maxBytes: POS_FOTO_MAX_BYTES, now: now.getTime() });
@@ -230,23 +257,29 @@ export async function servePosDayPhoto(
   const req = parsed.data;
   const wrong = wrongBranch(input.url.searchParams.get("sube"), branchId) ?? wrongBranch(req.sube, branchId);
   if (wrong) return { status: 403, body: wrong, log: "wrong_branch" };
-  if (!(deps.limiter ?? posFotoLimiter).hit(branchId, now.getTime())) {
-    return { status: 429, body: { error: "rate_limited", message: "Kısa sürede çok fotoğraf gönderildi; biraz sonra yeniden deneyin" }, headers: RATE_HEADERS, log: "rate_limited" };
-  }
   const db = deps.db ?? getDb();
   const keys = posFotoKeys(branchId, req.date, req.requestId);
   const storageKey = posFotoKey(branchId, req.date, req.requestId, req.mime);
+  const lockKey = `asilpos-foto:${branchId}:${req.date}`;
+  const lockWait = Math.max(1, Math.round(deps.lockWaitMs ?? LOCK_WAIT_MS));
   // Bütün iş tek işlemde ve onun tek bağlantısında: kilidi tutan istek havuzdan ikinci bir bağlantı beklemez (havuz
   // 5 bağlantı; beklemek kalıcı kilitlenme olurdu). Günün (şube, gün) danışma kilidi beklenmez: tutuluyorsa 409 mesgul.
-  // Aynı requestId'nin iki kopyası ya da aynı güne iki fotoğraf böylece sırayla sayılır; görsel de kilidin altında yazılır
+  // Aynı requestId'nin iki kopyası ya da aynı güne iki fotoğraf böylece sırayla sayılır. Görsel de kilidin altında
+  // yazılır (aynı yola yazan ve o yoldan silen hep kilidi tutan istektir), süre sınırıyla: kilidin tutulma süresi
+  // sınırlıdır (depo 15 sn, öbür kilitlerin her biri 10 sn, boşta 30 sn; işlev 60. saniyede kesilir)
   let written = false;
   try {
     return await db.transaction(async (tx) => {
-      await tx.execute(sql.raw(`set local lock_timeout = '${LOCK_WAIT}'`));
-      const [lock] = await tx.execute<{ ok: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${`asilpos-foto:${branchId}:${req.date}`})) as ok`);
+      await tx.execute(sql.raw(`set local lock_timeout = '${lockWait}ms'`));
+      await tx.execute(sql.raw(`set local idle_in_transaction_session_timeout = '${IDLE_LIMIT}'`));
+      const [lock] = await tx.execute<{ ok: boolean }>(sql`select pg_try_advisory_xact_lock(hashtext(${lockKey})) as ok`);
       if (!lock?.ok) return busy();
+      // Hız kilitten sonra: mesgul yanıtı (beklenen yeniden deneme) sınırı tüketmez
+      if (!(deps.limiter ?? posFotoLimiter).hit(branchId, now.getTime())) {
+        return { status: 429, body: { error: "rate_limited", message: "Kısa sürede çok fotoğraf gönderildi; biraz sonra yeniden deneyin" }, headers: RATE_HEADERS, log: "rate_limited" };
+      }
       const [existing] = await tx.select({ id: s.photos.id, createdAt: s.photos.createdAt }).from(s.photos).where(inArray(s.photos.storageKey, keys)).limit(1);
-      if (existing) return resume(tx, req, branchId, existing, now);
+      if (existing) return resume(tx, req.date, branchId, existing, now);
       const day = await daySituation(tx, req.date, branchId, now);
       if (day.durum !== "acik") return { status: 409, body: { error: day.durum, message: DURUM_TEXT[day.durum] }, log: day.durum };
       if ((await kasaPhotosOn(tx, req.date, branchId)) >= POS_FOTO_GUNLUK) {
@@ -256,7 +289,7 @@ export async function servePosDayPhoto(
       let photoId: number;
       try {
         written = true;
-        ({ id: photoId } = await savePhoto({ kind: POS_FOTO_KIND, bytes: req.bytes, contentType: req.mime, userId: null, byName: req.gonderen, storageKey, tx }));
+        ({ id: photoId } = await savePhoto({ kind: POS_FOTO_KIND, bytes: req.bytes, contentType: req.mime, userId: null, byName: req.gonderen, storageKey, tx, timeoutMs: POS_FOTO_STORE_TIMEOUT_MS }));
       } catch (e) {
         if (e instanceof PhotoError) {
           written = false;
@@ -276,8 +309,8 @@ export async function servePosDayPhoto(
       return { status: 200, body: await storedBody(tx, req.date, branchId, photoId, true, now), log: "ok", after: { date: req.date, branchId } };
     });
   } catch (e) {
-    // İşlem geri alındı: satır ve bağ yok, dosya da kalmasın. Silinemezse aynı requestId'nin yeniden denemesi üzerine yazar
-    if (written) await discardPhotoFiles([storageKey]).catch(() => {});
+    // İşlem geri alındı (ya da COMMIT'in sonucu bilinmiyor): dosya, kilit yeniden alınıp o yolda satır olmadığı görülünce silinir
+    if (written) await discardUnclaimed(db, lockKey, storageKey);
     if (e instanceof Rollback) return e.result;
     if (pgCode(e) === "55P03") return busy();
     throw e;

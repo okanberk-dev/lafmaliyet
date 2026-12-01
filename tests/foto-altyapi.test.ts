@@ -147,6 +147,11 @@ test("dosya sistemi sürücüsü: yaz, oku, üzerine yazmaz, sil; geçersiz anah
     assert.deepEqual(await d.get(key), bytes);
     await assert.rejects(d.put(key, png(1, 1), "image/png"));
     assert.equal(await d.get(photoKey("fis", new Date("2026-10-22T10:00:00Z"), UUID.replace("0f8e", "1f8e"), "png")), null);
+    // Kasanın tekrar güvenli yolu üzerine yazar; listeleme yalnız dosyaları verir
+    await d.put(key, png(300, 300), "image/png", { overwrite: true });
+    assert.deepEqual(await d.get(key), png(300, 300));
+    assert.deepEqual(await d.list!("fis/"), [key]);
+    assert.deepEqual(await d.list!("kasa-okc/"), []);
     await d.del([key]);
     assert.equal(await d.get(key), null);
     await d.del([key]); // olmayan anahtar hata değil
@@ -215,6 +220,56 @@ test("Blob sürücüsü: özel depo, rastgele ek yok, üzerine yazma yok, bir sa
   const options = calls[0].args[2] as Record<string, unknown>;
   assert.equal("token" in options, false);
   assert.equal(options.access, "private");
+});
+
+test("Blob sürücüsü: kasanın tekrar güvenli yolu üzerine yazar (allowOverwrite: true), süre sınırı abortSignal olur; listeleme sayfalanır", async () => {
+  const calls: { op: string; args: unknown[] }[] = [];
+  const pages = [
+    { blobs: [{ pathname: "kasa-okc/2026/11/a.jpg" }], cursor: "c1", hasMore: true },
+    { blobs: [{ pathname: "kasa-okc/2026/11/b.png" }], hasMore: false },
+  ];
+  const api: BlobApi = {
+    async put(...args) {
+      calls.push({ op: "put", args });
+      return {};
+    },
+    async get() {
+      return null;
+    },
+    async del(...args) {
+      calls.push({ op: "del", args });
+    },
+    async list(...args) {
+      calls.push({ op: "list", args });
+      return pages.shift()!;
+    },
+  };
+  const d = blobDriver(api, "anahtar");
+  const bytes = jpeg(800, 600);
+  const signal = AbortSignal.timeout(15_000);
+  await d.put(`kasa-okc/2026/12/${UUID}.jpg`, bytes, "image/jpeg", { overwrite: true, signal });
+  assert.deepEqual(calls[0].args[2], {
+    access: "private",
+    contentType: "image/jpeg",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    cacheControlMaxAge: 3600,
+    token: "anahtar",
+    abortSignal: signal,
+  });
+  await d.put(`kasa-okc/2026/12/${UUID}.jpg`, bytes, "image/jpeg", { overwrite: false });
+  assert.equal((calls[1].args[2] as Record<string, unknown>).allowOverwrite, false, "panelin yolu üzerine yazmaz");
+  assert.equal("abortSignal" in (calls[1].args[2] as Record<string, unknown>), false);
+  await d.del(["a"], { signal });
+  assert.deepEqual(calls[2].args, [["a"], { token: "anahtar", abortSignal: signal }]);
+  assert.deepEqual(await d.list!("kasa-okc/2026/11/"), ["kasa-okc/2026/11/a.jpg", "kasa-okc/2026/11/b.png"]);
+  assert.deepEqual(
+    calls.filter((c) => c.op === "list").map((c) => c.args[0]),
+    [
+      { prefix: "kasa-okc/2026/11/", limit: 1000, token: "anahtar" },
+      { prefix: "kasa-okc/2026/11/", limit: 1000, cursor: "c1", token: "anahtar" },
+    ],
+  );
 });
 
 test("photoViewDecision: süresi dolan hiç kimseye; yönetici hepsine; yükleyen bağlanmamış fotoğrafına; kalanı türün kuralı", () => {

@@ -137,9 +137,15 @@ export function posFotoKeys(branchId: string, date: string, requestId: string): 
   return [`${base}.jpg`, `${base}.png`, `${base}.webp`];
 }
 
-const KASA_KEY_RE = /^kasa-okc\/\d{4}\/\d{2}\/\d{8}-[0-9a-f]{4}-a[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
+const KASA_KEY_RE = /^kasa-okc\/\d{4}\/\d{2}\/(\d{4})(\d{2})(\d{2})-[0-9a-f]{4}-a[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
 
 /** Fotoğraf kasadan mı geldi (yolundan; panelin rastgele kimliği bu biçime uymaz) */
 export function isPosFotoKey(key: string | null | undefined): boolean {
   return typeof key === "string" && KASA_KEY_RE.test(key);
+}
+
+/** Kasanın yolundaki iş günü (`YYYY-AA-GG`); kasanın yolu değilse null */
+export function posFotoKeyDay(key: string): string | null {
+  const m = KASA_KEY_RE.exec(key);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }

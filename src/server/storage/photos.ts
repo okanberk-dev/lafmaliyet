@@ -6,9 +6,12 @@ import { join } from "node:path";
 import * as blob from "@vercel/blob";
 import { and, asc, count, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 
+import { POS_FOTO_KIND, posFotoKeyDay } from "@/lib/asilpos/gun-fotografi";
+import { businessDate, LATE_REPORT_DAYS } from "@/lib/cash-report";
 import { sniffMime } from "@/lib/documents";
 import { daysFrom, imageSize, isPhotoKind, MAX_PHOTO_BYTES, photoExt, RELEASED_DAYS, sizeProblem, UNLINKED_DAYS, type PhotoKind, type PhotoMime } from "@/lib/photo-rules";
 import { isScanKind, type ScanInfo } from "@/lib/photo-scan";
+import { addDays } from "@/lib/reminders";
 import { getDb, schema as s } from "@/server/db";
 
 import { blobDriver, fsDriver, PHOTO_KEY_RE, photoKey, type PhotoDriver } from "./drivers";
@@ -138,11 +141,14 @@ export async function savePhoto(input: {
   /**
    * Depodaki yol (verilmezse rastgele): yalnız kasanın ucu verir, tekrar güvenliği için (src/lib/asilpos/gun-fotografi.ts).
    * Bu yolda dosya varsa üzerine yazılır: önceki deneme dosyayı yazıp satırı yazamadıysa yeniden deneme takılmaz. Çağıran,
-   * yolun satırı olmadığını günün kilidi altında denetler (satırı olan dosyanın üzerine yazılmaz)
+   * yolun satırı olmadığını günün kilidi altında denetler (satırı olan dosyanın üzerine yazılmaz). Bu yoldaki dosyayı
+   * hata olunca savePhoto silmez: çağıran, kilidi yeniden alıp yolun satırı olmadığını görünce siler
    */
   storageKey?: string;
   /** Satır bu işlemde yazılır (kasanın ucu: kilidi tutan işlem havuzdan ikinci bağlantı istemez) */
   tx?: Tx;
+  /** Depoya yazmanın süre sınırı (ms; kasanın ucu: kilit ve bağlantı ağ çağrısı boyunca sınırsız tutulmasın) */
+  timeoutMs?: number;
   expiresAt?: Date | null;
   original?: { bytes: Uint8Array; contentType: PhotoMime } | null;
   scan?: ScanInfo | null;
@@ -165,8 +171,9 @@ export async function savePhoto(input: {
   const [user] = userId === null ? [{ name: input.byName ?? null }] : await db.select({ name: s.users.name }).from(s.users).where(eq(s.users.id, userId)).limit(1);
   const written: string[] = [];
   try {
-    await driver.put(key, input.bytes, mime, { overwrite: input.storageKey !== undefined });
-    written.push(key);
+    await driver.put(key, input.bytes, mime, { overwrite: input.storageKey !== undefined, ...(input.timeoutMs ? { signal: AbortSignal.timeout(input.timeoutMs) } : {}) });
+    // Çağıranın verdiği yolu çağıran siler (kilidin altında, satırı yoksa)
+    if (input.storageKey === undefined) written.push(key);
     if (original && originalKey) {
       await driver.put(originalKey, original.bytes, original.mime);
       written.push(originalKey);
@@ -197,11 +204,11 @@ export async function savePhoto(input: {
 
 /**
  * Satırı yazılmamış (ya da işlemi geri alınmış) fotoğrafın dosyalarını siler; olmayan yol hata değildir. Satırı olan
- * fotoğraf deletePhoto ile silinir
+ * fotoğraf deletePhoto ile silinir. `timeoutMs`: ağ çağrısının süre sınırı
  */
-export async function discardPhotoFiles(keys: string[]): Promise<void> {
+export async function discardPhotoFiles(keys: string[], opts: { timeoutMs?: number } = {}): Promise<void> {
   const driver = selectDriver();
-  if (driver && keys.length) await driver.del(keys);
+  if (driver && keys.length) await driver.del(keys, opts.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : undefined);
 }
 
 /** Fotoğrafın satırı (dosyası değil); yoksa null */
@@ -286,36 +293,80 @@ function keysOf(row: { key: string; originalKey: string | null }): string[] {
 /**
  * Sabah işi: süresi dolan fotoğrafları siler (önce depo, tek çağrıda, taranan belgenin asıl fotoğrafıyla; sonra satırlar ve okumalarının sonucu: fişteki
  * ad, tarih ve kalemler fotoğraftan uzun kalmaz). En çok `limit` adet; `deadlineAt` geçtiyse başlamaz. Depo yoksa
- * `off`. Silinemeyen dosyanın satırı kalır, ertesi sabah yeniden denenir.
+ * `off`. Silinemeyen dosyanın satırı kalır, ertesi sabah yeniden denenir. Ardından kasanın ucunun satırsız kalmış
+ * dosyaları süpürülür (sweepKasaOrphans; silinenler `orphans`, varsa).
  */
-export async function cleanupPhotos(opts: { limit?: number; deadlineAt?: number } = {}): Promise<{ deleted: number; failed: number; off: boolean }> {
+export async function cleanupPhotos(opts: { limit?: number; deadlineAt?: number } = {}): Promise<{ deleted: number; failed: number; off: boolean; orphans?: number }> {
   const driver = selectDriver();
   if (!driver) return { deleted: 0, failed: 0, off: true };
   if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) return { deleted: 0, failed: 0, off: false };
   const db = getDb();
   const now = new Date();
+  const limit = Math.max(1, Math.min(opts.limit ?? 100, 1000));
   const rows = await db
     .select({ id: s.photos.id, key: s.photos.storageKey, originalKey: s.photos.originalKey })
     .from(s.photos)
     .where(lt(s.photos.expiresAt, now))
     .orderBy(asc(s.photos.expiresAt))
-    .limit(Math.max(1, Math.min(opts.limit ?? 100, 1000)));
-  if (!rows.length) return { deleted: 0, failed: 0, off: false };
-  try {
-    await driver.del(rows.flatMap(keysOf));
-  } catch (e) {
-    console.error("[foto] temizlik: depo silemedi", e instanceof Error ? e.message : e);
-    return { deleted: 0, failed: rows.length, off: false };
+    .limit(limit);
+  let out: { deleted: number; failed: number; off: boolean } = { deleted: 0, failed: 0, off: false };
+  if (rows.length) {
+    try {
+      await driver.del(rows.flatMap(keysOf));
+    } catch (e) {
+      console.error("[foto] temizlik: depo silemedi", e instanceof Error ? e.message : e);
+      return { deleted: 0, failed: rows.length, off: false };
+    }
+    const expired = and(inArray(s.photos.id, rows.map((r) => r.id)), lt(s.photos.expiresAt, now));
+    const gone = await db.transaction(async (tx) => {
+      await tx
+        .update(s.aiCalls)
+        .set({ result: null })
+        .where(inArray(s.aiCalls.photoId, tx.select({ id: s.photos.id }).from(s.photos).where(expired)));
+      return tx.delete(s.photos).where(expired).returning({ id: s.photos.id });
+    });
+    out = { deleted: gone.length, failed: 0, off: false };
   }
-  const expired = and(inArray(s.photos.id, rows.map((r) => r.id)), lt(s.photos.expiresAt, now));
-  const gone = await db.transaction(async (tx) => {
-    await tx
-      .update(s.aiCalls)
-      .set({ result: null })
-      .where(inArray(s.aiCalls.photoId, tx.select({ id: s.photos.id }).from(s.photos).where(expired)));
-    return tx.delete(s.photos).where(expired).returning({ id: s.photos.id });
+  if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) return out;
+  const orphans = await sweepKasaOrphans(driver, now, limit).catch((e: unknown) => {
+    console.error("[foto] temizlik: kasanın satırsız dosyaları", e instanceof Error ? e.message : e);
+    return 0;
   });
-  return { deleted: gone.length, failed: 0, off: false };
+  return orphans ? { ...out, orphans } : out;
+}
+
+/** Kasanın satırsız dosyalarının süpürmesi kaç günlük geçmişe bakar (gönderim süresi bittikten sonra) */
+const ORPHAN_SWEEP_DAYS = 31;
+
+/**
+ * Kasanın gün sonu fotoğrafı ucunun (src/server/asilpos/gun-fotografi.ts) satırsız kalmış dosyaları: istek geri alındı
+ * ama dosya silinemedi, işlev yazdıktan sonra kesildi ya da başka türde yeniden denendi. Yol iş gününü taşır; yalnız
+ * gönderim süresi biten (iş günü bugünden en az LATE_REPORT_DAYS + 2 gün önce: o güne artık hiçbir istek yazamaz,
+ * kilitsiz silmek güvenli) son 31 günün kasa yolları listelenir, satırı olmayanlar silinir (en çok `limit`). Panelin
+ * rastgele yolları ve satırı olan dosyalar hiç silinmez.
+ */
+export async function sweepKasaOrphans(driver: PhotoDriver, now: Date, limit = 100): Promise<number> {
+  if (!driver.list) return 0;
+  const cutoff = addDays(businessDate(now), -(LATE_REPORT_DAYS + 2));
+  const from = addDays(cutoff, -ORPHAN_SWEEP_DAYS);
+  const months = [...new Set([from, cutoff].map((d) => d.slice(0, 7).replace("-", "/")))];
+  const keys: string[] = [];
+  for (const m of months) {
+    for (const k of await driver.list(`${POS_FOTO_KIND}/${m}/`)) {
+      const day = posFotoKeyDay(k);
+      if (day && day >= from && day < cutoff) keys.push(k);
+    }
+  }
+  if (!keys.length) return 0;
+  const db = getDb();
+  const owned = new Set<string>();
+  for (let i = 0; i < keys.length; i += 500) {
+    const part = keys.slice(i, i + 500);
+    for (const r of await db.select({ key: s.photos.storageKey }).from(s.photos).where(inArray(s.photos.storageKey, part))) owned.add(r.key);
+  }
+  const orphans = keys.filter((k) => !owned.has(k)).slice(0, limit);
+  if (orphans.length) await driver.del(orphans);
+  return orphans.length;
 }
 
 /** Ayarlar › Fotoğraftan okuma: kaç fotoğraf, toplam boyut (taranan belgenin asıl fotoğrafı dahil), bağlanmamış (bırakılmış formdan) kaç tane */
