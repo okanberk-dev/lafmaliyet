@@ -296,3 +296,16 @@ test("görünen metin: önizleme ve işlem geçmişi yeni kuralı söyler; 'lafm
   assert.match(action, /günde kasa raporu ya da föy de var, kasaya içe aktarılan gider/);
   for (const t of [ui, action]) assert.doesNotMatch(t, /lafmaliyet|ladmin/i);
 });
+
+test("görünen metin: ModPOS geçmişi kartı ve Geri al yeni kuralı söyler, eski 'onlar geçer' kalmadı", () => {
+  const card = read("src/app/panel/ayarlar/modpos-gecmis-card.tsx");
+  assert.match(card, /Kasaya giden ModPOS döneminde içe aktarılan gün esastır: kasa raporu ya da ModPOS föyü olan günde de kasaya\s+içe aktarılan gider/);
+  assert.doesNotMatch(card, /onlar geçer/);
+  const ui = read("src/app/panel/ayarlar/modpos-gecmis-client.tsx");
+  assert.match(ui, /Kasa bir sonraki çekimde bu günleri yeniden alır: kasa raporu ya da föyü olan gün onların rakamıyla gelir, ikisi de olmayan gün bırakılır\./);
+  assert.doesNotMatch(ui, /Kasa bir sonraki çekimde bu günleri bırakır/);
+  // Yorumlar da eski önceliği uca yazmaz (uçta içe aktarılan esas; Kasa raporu'nda en sonda)
+  for (const f of ["src/app/panel/ayarlar/modpos-gecmis-card.tsx", "src/app/panel/ayarlar/modpos-gecmis-client.tsx", "src/app/panel/kasa/page.tsx"])
+    assert.doesNotMatch(read(f), /ucun önceliğiyle \(kasa raporu|en düşük önceliktir \(kasa raporu|kasaya onların gideceğini/, f);
+  for (const t of [card, ui]) assert.doesNotMatch(t, /lafmaliyet|ladmin/i);
+});

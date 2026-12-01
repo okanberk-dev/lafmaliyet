@@ -781,7 +781,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     currentBranchScope(),
     listBranches(),
     // ModPOS'tan içe aktarılan günler (Ayarlar › ModPOS geçmişi), kasanın şubesinin: raporu ve kapanmış föyü olmayan gün,
-    // ucun önceliğiyle (kasa raporu > kapanmış föy > içe aktarılan). Salt okunur bilgi satırı; ay özetine (totals), ay
+    // Kasa raporu'nun sırasıyla (MODPOS_KASA_SIRASI: kasa raporu > kapanmış föy > içe aktarılan; kasaya giden uçta MP5'ten
+    // beri içe aktarılan esastır, MODPOS_UC_SIRASI). Salt okunur bilgi satırı; ay özetine (totals), ay
     // rakamına (monthLine) ve tillRows'a girmez. Okunamazsa satır yok, sayfa bozulmaz. Gün açıkken liste çizilmez: okunmaz
     showForm ? Promise.resolve([]) : loadKasaImportedDays(getDb(), view.till, `${month}-01`, monthEnd).catch(() => []),
     // Ay seçicinin başı: şubenin en eski verisi (kasa raporu, föy, içe aktarılan gün). Okunamazsa undefined (veri yok

@@ -14,9 +14,9 @@ type Preview = Extract<Awaited<ReturnType<typeof previewModposHistory>>, { ok: t
 
 /**
  * Ayarlar › ModPOS geçmişi › dosya (docs/ASILPOS.md › ModPOS geçmişini içe aktarma): şube ve dosya seçilir, "Önizle"
- * hiçbir şey yazmadan kaç günün ekleneceğini, kaçında kasa raporu ya da föy olduğu için kasaya onların gideceğini, kaçının
- * alınmayacağını; ürün listesinin hangi aylarının yazılacağını, kaçının ürüne bağlandığını ve bağlanmayan adları
- * söyler; "İçe aktar" aynı dosyayı önizlemenin parmak iziyle yazar.
+ * hiçbir şey yazmadan kaç günün ekleneceğini, kaçında kasa raporu ya da föy de olduğunu (MP5: kasaya yine içe aktarılan
+ * gider, rapor ve föy değişmez), kaçının alınmayacağını; ürün listesinin hangi aylarının yazılacağını, kaçının ürüne
+ * bağlandığını ve bağlanmayan adları söyler; "İçe aktar" aynı dosyayı önizlemenin parmak iziyle yazar.
  */
 export function ModposHistoryForm({ branches }: { branches: { id: string; name: string }[] }) {
   const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
@@ -182,7 +182,7 @@ export function ModposHistoryUndo({ batch, label }: { batch: string; label: stri
         onConfirm={run}
         pending={pending}
         title="İçe aktarma geri alınsın mı?"
-        description={`${label}. Bu içe aktarmanın günleri ve ürün satırları silinir; kasa raporu, föy ve Satışlar'dan yüklenen listeler değişmez. Kasa bir sonraki çekimde bu günleri bırakır.`}
+        description={`${label}. Bu içe aktarmanın günleri ve ürün satırları silinir; kasa raporu, föy ve Satışlar'dan yüklenen listeler değişmez. Kasa bir sonraki çekimde bu günleri yeniden alır: kasa raporu ya da föyü olan gün onların rakamıyla gelir, ikisi de olmayan gün bırakılır.`}
         confirmLabel="Geri al"
       />
     </>

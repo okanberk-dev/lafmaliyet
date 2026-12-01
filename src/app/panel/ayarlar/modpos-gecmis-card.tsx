@@ -15,8 +15,9 @@ import { SectionCard } from "./section-card";
 /**
  * Ayarlar › ModPOS geçmişi (docs/ASILPOS.md › ModPOS geçmişini içe aktarma): ModPOS Patron'un raporlarından çıkarılmış
  * gün dosyası (gunler.json) yüklenir, önizlenir, onaylanınca yazılır; yapılan içe aktarmalar listede, her biri geri
- * alınabilir. İçe aktarılan gün yalnız AsilPOS'un ModPOS dönemine gider ve en düşük önceliktir (kasa raporu > föy >
- * içe aktarılan); panelin ay rakamına, Kasa'ya ve Gelir-gider'e girmez. Yalnız yönetici (Ayarlar sayfası requireAdmin).
+ * alınabilir. İçe aktarılan gün yalnız AsilPOS'un ModPOS dönemine gider ve orada esastır (MP5; MODPOS_UC_SIRASI: içe
+ * aktarılan > kasa raporu > föy); Kasa raporu › Günden güne'de ise en düşük önceliktir (MODPOS_KASA_SIRASI: kasa raporu
+ * > föy > içe aktarılan). Panelin ay rakamına ve Gelir-gider'e girmez. Yalnız yönetici (Ayarlar sayfası requireAdmin).
  * Ürün listesi Satışlar'a yazılır (listesi olan ay değişmez), ürünler POS adı hafızasıyla ya da ad ve boyla bağlanır.
  * Geçiş günü olan her şube için kasanın son çekimi tek satırda (src/lib/asilpos/modpos-isaret.ts modposKasaSatiri):
  * kasa ne zaman kaç gün aldı, hiç almadı ya da yeni içe aktarmayı henüz almadı.
@@ -56,7 +57,8 @@ export async function ModposHistoryCard({ branches }: { branches: readonly Branc
       description={
         <>
           ModPOS Patron&apos;dan çıkarılan günler (ciro, ödeme türleri, indirim, ödenmez, fiş, Z no, KDV) ve aylık ürün listeleri kasanın ModPOS dönemine
-          buradan eklenir. Kasa raporu ya da ModPOS föyü olan günde onlar geçer; listesi olan ay değişmez; ürünler panelin ürünlerine bağlanır.
+          buradan eklenir. Kasaya giden ModPOS döneminde içe aktarılan gün esastır: kasa raporu ya da ModPOS föyü olan günde de kasaya
+          içe aktarılan gider (rapor ve föy değişmez, Kasa raporu&apos;nda onlar görünür); listesi olan ay değişmez; ürünler panelin ürünlerine bağlanır.
         </>
       }
     >
