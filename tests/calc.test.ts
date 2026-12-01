@@ -24,14 +24,14 @@ const ds = datasetFromSeed(data);
 const model = createModel({ ...ds, settings: { ...ds.settings, kdvHizmet: ds.settings.kdv } });
 
 /**
- * Para tutarı: mutlak 0,005 ₺ (yarım kuruş). Bağıl 1e-6 eşik 454.545 ₺'lik ciroda 0,45 ₺'ye kadar sapmayı geçirirdi;
+ * Para tutarı: mutlak 0,005 ₺ (yarım kuruş) VE eski göreli 1e-6 eşiği birlikte (küçük tutarda eski eşik kalır). Yalnız bağıl 1e-6 eşik 454.545 ₺'lik ciroda 0,45 ₺'ye kadar sapmayı geçirirdi;
  * kuruş düzeyindeki bir yuvarlama kayması ancak mutlak eşikle görünür.
  */
 function closePara(actual: number | null | undefined, expected: number | null | undefined, label: string) {
   assert.ok(actual !== null && actual !== undefined, `${label}: değer yok`);
   const e = Number(expected ?? 0);
   const diff = Math.abs((actual as number) - e);
-  assert.ok(diff < 0.005, `${label}: beklenen ${e}, bulunan ${actual} (fark ${diff})`);
+  assert.ok(diff < 0.005 && diff <= 1e-6 * Math.max(1, Math.abs(e)), `${label}: beklenen ${e}, bulunan ${actual} (fark ${diff})`);
 }
 
 /** Oran, marj, miktar ve adet: göreli 1e-6 (para olmayan değerler; eşik eskisi gibi) */

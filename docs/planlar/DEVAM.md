@@ -23,7 +23,7 @@ Yalnız `tests/`: `tests/kapali-ay-cipasi.test.ts` başlangıç verisinin bütü
 değil) tamsayı kuruşa sabitler; beklenen değerler `tests/fixtures/kapali-ay-cipasi.json`. Bilerek rakam değiştiren bir kural
 (hesap kuralı sürümü) gelirse kapalı aylar eski değerde KALMALI; dosya `KAPALI_AY_CIPASI_YAZ=1 npx tsx --test
 tests/kapali-ay-cipasi.test.ts` ile yalnız farkı okuyarak yeniden üretilir. `close()` (calc ve export-workbook testleri)
-para mutlak 0,005 ₺ / oran göreli olarak ayrıldı. Sıradaki: PR 2 ölçüm betiği (salt okur, canlı kopyada).
+para mutlak 0,005 ₺ ve eski göreli eşik birlikte / oran göreli olarak ayrıldı. Sıradaki: PR 2 ölçüm betiği (salt okur, canlı kopyada).
 
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
 

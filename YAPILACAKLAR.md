@@ -23,7 +23,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   kuruşla tam eşit, yarım kuruş sınırındakiler 4 ondalıkla ayrıca, oranlar göreli 1e-9: Gelir-gider hücreleri, bölüm
   toplamları, POS komisyonu, ciro ve KDV'si, giderler, kâr; Satışlar satır komisyonu, maliyeti ve brüt kârı; panel
   toplamları; muhasebe paketi özeti; çalışma kitabının Gelir-gider ve Faturalar sayı hücreleri. Saate bağlı değil.
-  `tests/calc.test.ts` ve `tests/export-workbook.test.ts`'te `close()` ayrıldı: para mutlak 0,005 ₺, oran ve miktar eski
+  `tests/calc.test.ts` ve `tests/export-workbook.test.ts`'te `close()` ayrıldı: para mutlak 0,005 ₺ ve eski göreli eşik birlikte, oran ve miktar eski
   göreli eşik; hiçbir eşik gevşemedi, hiçbir karşılaştırma kırılmadı. Sıradaki: ölçüm betiği (PR 2).
 
 - **ModPOS dönemi beslemesinde içe aktarılan ModPOS günü esas** (1 Aralık; dal `mp5-modpos-ice-aktarim-esas`, MP5):

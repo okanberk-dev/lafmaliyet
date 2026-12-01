@@ -31,11 +31,11 @@ const extras = { investments: data.investments.map(investmentSeed), findings: da
 const model = createModel(dataset());
 const wb = buildWorkbook(model, "2026-09", extras);
 
-/** Para tutarı: mutlak 0,005 ₺ (yarım kuruş); bağıl eşik 1,3 milyon ₺'lik yıl toplamında 1,3 ₺'yi geçirirdi */
+/** Para tutarı: mutlak 0,005 ₺ (yarım kuruş) ve eski göreli 1e-6 eşiği birlikte (küçük tutarda eski eşik kalır); bağıl eşik 1,3 milyon ₺'lik yıl toplamında 1,3 ₺'yi geçirirdi */
 function closePara(actual: unknown, expected: number, label: string) {
   assert.equal(typeof actual, "number", `${label}: sayı yok (${String(actual)})`);
   const diff = Math.abs((actual as number) - expected);
-  assert.ok(diff < 0.005, `${label}: beklenen ${expected}, bulunan ${actual} (fark ${diff})`);
+  assert.ok(diff < 0.005 && diff <= 1e-6 * Math.max(1, Math.abs(expected)), `${label}: beklenen ${expected}, bulunan ${actual} (fark ${diff})`);
 }
 /** Oran, pay, miktar ve adet: göreli 1e-6 (para olmayan değerler; eşik eskisi gibi) */
 function closeGoreli(actual: unknown, expected: number, label: string, tol = 1e-6) {

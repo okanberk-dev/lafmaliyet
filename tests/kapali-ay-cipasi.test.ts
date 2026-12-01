@@ -280,6 +280,8 @@ function farklar(bulunan: Olcumler, beklenen: Kayit): string[] {
       if (deger !== b) fark.push(`${yol}: beklenen ${b}, bulunan ${deger}`);
     } else if (tur === "oran") {
       if (Math.abs(deger - b) > 1e-9 * Math.max(1, Math.abs(b))) fark.push(`${yol}: beklenen ${b}, bulunan ${deger}`);
+    } else if (tur === "para" && !yol.endsWith("#4") && `${yol}#4` in beklenen && Math.abs(deger - b) <= 1) {
+      // Yarım kuruş sınırı: Math.round yönü kayan nokta gürültüsüyle ±1 kuruş oynayabilir; asıl sabitleme 4 ondalıklı #4 kaydında
     } else if (deger !== b) {
       fark.push(`${yol}: beklenen ${b}, bulunan ${deger}${tur === "para" && !yol.endsWith("#4") ? ` (${(deger - b) / 100} ₺ fark)` : ""}`);
     }
@@ -346,6 +348,12 @@ test("karşılaştırma gerçekten kuruşa duyarlı: 0,01 ₺ kayan para ve gör
   const oran = [...bulunan].find(([, v]) => v.tur === "oran" && v.deger !== null && v.deger !== 0)!;
   assert.equal(farklar(bulunan, { ...sahte, [oran[0]]: oran[1].deger! * (1 + 1e-6) }).length, 1, "oran farkı geçti");
   assert.equal(farklar(bulunan, { ...sahte, [oran[0]]: oran[1].deger! * (1 + 1e-11) }).length, 0, "kayan nokta gürültüsü yakalanmamalı");
+  // Yarım kuruş sınırındaki tutarda ±1 kuruş yuvarlama gürültüsü sahte fark sayılmaz; 4 ondalık kaydı ve 2 kuruş yakalanır
+  const yarim = [...bulunan].find(([y, v]) => !y.endsWith("#4") && `${y}#4` in sahte && v.deger !== null)!;
+  assert.equal(farklar(bulunan, { ...sahte, [yarim[0]]: yarim[1].deger! + 1 }).length, 0, "yarım kuruşta ±1 kuruş gürültüsü sahte fark çıkardı");
+  assert.equal(farklar(bulunan, { ...sahte, [yarim[0]]: yarim[1].deger! - 1 }).length, 0, "yarım kuruşta -1 kuruş gürültüsü sahte fark çıkardı");
+  assert.equal(farklar(bulunan, { ...sahte, [yarim[0]]: yarim[1].deger! + 2 }).length, 1, "yarım kuruşta 2 kuruş farkı geçti");
+  assert.equal(farklar(bulunan, { ...sahte, [`${yarim[0]}#4`]: sahte[`${yarim[0]}#4`]! + 0.0001 }).length, 1, "4 ondalık farkı geçti");
   assert.equal(kurusOf(0.125), 13, "Math.round(x × 100) tanımı: yarım kuruş yukarı");
   assert.equal(kurusOf(-0.001), 0, "-0 sıfıra çevrilir");
   assert.ok(Object.is(kurusOf(-0.001), 0));
