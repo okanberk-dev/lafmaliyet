@@ -51,6 +51,9 @@ test("SURUM-NOTLARI.md: Türkçe, bugünkü sürümün başlığı en üstte, ya
   assert.doesNotMatch(md, /lafmaliyet|ladmin/i);
   assert.doesNotMatch(md, /#\d{2,}/, "PR numarası yazılmaz");
   assert.match(md, /Asil yönetim paneli/);
+  // Şube üyeliğinin yönü: panel siteyi izler (mirrorSiteBranches); "site, şubeleri panelden okur" ters yöndür
+  assert.doesNotMatch(md, /site, şubeleri panelden okur/);
+  assert.match(md, /panel, şube satırlarını sitenin söylediğine/);
 });
 
 test("AGENTS.md ve KALANLAR.md sürüm kuralını söyler", () => {

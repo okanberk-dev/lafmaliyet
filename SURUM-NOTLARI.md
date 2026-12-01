@@ -11,7 +11,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
   geçişi dene" raporu burada görünür. Rapor engel gösteriyorsa panele geçiş reddedilir; hiçbir şubenin kaynağı kendiliğinden
   değişmez.
 - Yeni üründe ve ürün kartında "hangi şubede satılacak" seçilir; bir şubede satılmayan ürün o şubenin menüsüne girmez.
-- Marina için Müşteri menüsünde de göster seçeneği ve siteyle şube üyeliği: site, şubeleri panelden okur.
+- Marina için Müşteri menüsünde de göster seçeneği ve siteyle şube üyeliği: panel, şube satırlarını sitenin söylediğine
+  göre günceller (şube üyeliğini site belirler, panel onu izler).
 - Sitede menüden kaldırılmış bir ürünü açmak ya da satışa almak istenince panel kendi cümlesiyle söyler; "Bağlantıyı kaldır"
   demez, böylece ürünün site bağı ve fiyat geçmişi yanlışlıkla kopmaz.
 
