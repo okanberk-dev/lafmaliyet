@@ -30,6 +30,14 @@ function eylem(hedef: MenuKaynagi, mevcut: MenuKaynagi, site: boolean): { label:
           text: "Kasa, panelden bu şubeye eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Bu dönemde kasada \"Panele geçişi dene\" raporu çıkarılabilir.",
         };
   }
+  if (hedef === "panel" && !site) {
+    // Sitesiz şube (DS-1): yalnız kasası kurulu değilken; rapor ve "Panele geç" yok. Metinde site sözü yok (Ş-E9)
+    return {
+      label: "Panel'e al",
+      title: "Menünün kaynağı Asil yönetim paneli olsun mu?",
+      text: "Şubenin ürünleri ve fiyatları Asil yönetim panelinde tutulur (Ürünler › Yeni ürün › Hangi şubede satılacak). Şubenin kasası henüz kurulmadı; güncel sürümle kurulan kasa menüyü buradan alır. Geri almak için \"Kasaya geri al\".",
+    };
+  }
   if (hedef === "panel") {
     return {
       label: "Panel'e al",
@@ -56,7 +64,8 @@ function eylem(hedef: MenuKaynagi, mevcut: MenuKaynagi, site: boolean): { label:
 export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisView; branchName: string; site: boolean }) {
   const [pending, start] = useActionTransition();
   const [ask, setAsk] = useState<MenuKaynagi | null>(null);
-  const options = menuKaynagiSecenekleri(site);
+  // Sitesiz şubede `panel` yalnız kasası kurulu değilken, raporsuz (DS-1; sunucu aynı kuralla yeniden denetler)
+  const options = menuKaynagiSecenekleri(site, view.raporsuz);
   const { kaynak, kasa, rapor } = view;
   const now = new Date(view.now);
 
@@ -66,7 +75,8 @@ export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisVie
       setAsk(null);
       if (!res.ok) return void toast.error(res.error);
       toast.success(`${branchName}: menünün kaynağı ${menuKaynagiMetni(hedef, site)}`, {
-        description: hedef === "panel" ? "Kasa en geç 10 dakika içinde öğrenir; geçiş kasada \"Panele geç\" ile olur." : "Kasa en geç 10 dakika içinde öğrenir.",
+        description:
+          hedef === "panel" && site ? "Kasa en geç 10 dakika içinde öğrenir; geçiş kasada \"Panele geç\" ile olur." : hedef === "panel" ? "Ürünleri Ürünler sayfasından bu şubeye ekleyin." : "Kasa en geç 10 dakika içinde öğrenir.",
       });
     });
   }
@@ -83,7 +93,12 @@ export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisVie
   const yas = rapor ? raporYasi(rapor, now) : 0;
 
   const kasaSatiri = (() => {
-    if (!kasa?.kip) return { text: "Bilinmiyor: kasa menüyü panelden hiç istemedi (kip site iken istemez ya da kasa güncel değil).", tone: "gray" as const, badge: null };
+    if (!kasa?.kip)
+      return {
+        text: site ? "Bilinmiyor: kasa menüyü panelden hiç istemedi (kip site iken istemez ya da kasa güncel değil)." : "Bilinmiyor: kasa menüyü panelden hiç istemedi (kasa kurulu değil ya da güncel değil).",
+        tone: "gray" as const,
+        badge: null,
+      };
     const tutar = kasa.kip === kaynak;
     const bekleyen =
       kaynak === "panel" && kasa.kip === "karma"
@@ -117,6 +132,8 @@ export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisVie
           </div>
         </dl>
 
+        {/* Geçiş raporu geçiş döneminin (karma) işidir: sitesiz şubede geçiş dönemi yok, rapor gelmediyse bölüm yok (DS-1) */}
+        {!site && !rapor ? null : (
         <section aria-labelledby="gecis-raporu" className="space-y-2">
           <h3 id="gecis-raporu" className="text-sm font-medium text-ink">
             Kasanın geçiş raporu
@@ -167,6 +184,7 @@ export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisVie
             </div>
           )}
         </section>
+        )}
 
         {panelNedeni && site ? <Notice tone="neutral" size="sm" title="Panel'e almak için" text={panelNedeni} /> : null}
 

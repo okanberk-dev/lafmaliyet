@@ -123,7 +123,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   ]);
   // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu, Kasanın geçiş raporu): AsilPOS kartının altında ayrı kart;
   // panelin istediği ve kasanın uyguladığı kip, kasanın son geçiş raporu, yöneticinin eylemleri (P3 karma, P6 panel)
-  const menuGecis = asilposHere && secret ? await menuGecisGorunumu(branch.id) : null;
+  const menuGecis = asilposHere && secret ? await menuGecisGorunumu(branch.id, { site: hasFeature(branch, "site") }) : null;
   // Tek şubelik özelliğin (karaoke) öbür şubedeki sahibi: kartta anahtar kapalı, "Marina şubesinde açık"
   const heldBy: Partial<Record<BranchFeature, string>> = {};
   for (const f of BRANCH_FEATURES.filter((x) => x.single)) {

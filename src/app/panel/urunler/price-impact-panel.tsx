@@ -49,6 +49,7 @@ export function PriceImpactPanel({
   month,
   loss = null,
   salesMissing,
+  siteVisible = true,
 }: {
   changes: IngredientChange[];
   impacts: ImpactRow[];
@@ -57,6 +58,8 @@ export function PriceImpactPanel({
   loss?: PriceLoss | null;
   /** Satış verisi yokken ne yapılır (src/lib/sales-source.ts `missing`, sayfanın ayı) */
   salesMissing: string;
+  /** Seçili kapsamda site öğeleri görünür (siteScopeVisible); sitesiz şube seçiliyken bildirimde site sözü yok (DS-1) */
+  siteVisible?: boolean;
 }) {
   const [pending, start] = useActionTransition();
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -88,7 +91,7 @@ export function PriceImpactPanel({
       if (!r.ok) return void toast.error(r.error);
       // Siteye bağlı üründe fiyat laffogato.net'te de değişti (fiyat listesinin tarihi sitede elle); kasada (ModPOS)
       // değişecek fiyat Fiyatlar › Kasaya işle listesinde
-      const reminder = priceReminder(r.data);
+      const reminder = priceReminder(r.data, { siteVisible });
       toast.success(`${i.name} ${i.size}: ${tl(i.price)} → ${tl(r.data.price)}`, {
         ...(reminder ? { description: reminder, duration: r.data.site ? 12_000 : 8_000 } : {}),
         action: {

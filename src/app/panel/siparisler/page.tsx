@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { buttonClass } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { featureBranches, featureInScope } from "@/lib/branch-features";
+import { featureBranches, featureInScope, siparisSubeleri, siteScopeVisible } from "@/lib/branch-features";
 import { siteWideBadge } from "@/lib/branch-view";
 import { tillBranches } from "@/lib/branches";
 import { adminActor } from "@/lib/roles";
@@ -28,6 +28,8 @@ export const metadata: Metadata = { title: "Siparişler" };
 export const maxDuration = 30;
 
 const DESCRIPTION = "laffogato.net'ten (uygulama ve web) ödenmiş kafe siparişleri, masa çağrıları ve tükenen ürünler.";
+/** Sitesiz şube seçiliyken (Ş-E9, DS-1): site sözü yok */
+const DESCRIPTION_SITESIZ = "Kafe siparişleri ve masa çağrıları.";
 
 /** Sitenin kendi sipariş paneli (iade, iptal ve geçmiş orada) */
 const siteOrdersUrl = () => `${siteUrl()}/admin/siparisler`;
@@ -36,7 +38,9 @@ const siteOrdersUrl = () => `${siteUrl()}/admin/siparisler`;
  * Başlık iki rolde: bağlam satırı rolün ağacından (yöneticide "Kafe"; personelde üst düzey ekran, satır yok). Eylemler:
  * sitenin sipariş panelini yeni sekmede açan "laffogato.net'te aç" ve siteyi hemen yeniden çektiren "Yenile"
  */
-function SiparislerHeader({ role, refresh }: { role: "admin" | "staff"; refresh?: ReactNode }) {
+function SiparislerHeader({ role, refresh, site = true }: { role: "admin" | "staff"; refresh?: ReactNode; site?: boolean }) {
+  // Sitesiz şube seçiliyken (Ş-E9, DS-1) açıklamada site sözü ve sitenin paneline düğme yok
+  if (!site) return <PageHeader title="Siparişler" path="/panel/siparisler" role={role} description={DESCRIPTION_SITESIZ} />;
   return (
     <PageHeader
       title="Siparişler"
@@ -72,6 +76,19 @@ export default function SiparislerPage() {
 
 async function SiparislerContent() {
   const user = adminActor(await requireCan("kayit.yaz"));
+  // Ş-E9 (DS-1): sitesiz şube seçiliyken siparişler, masa çağrıları ve Tükenenler (hepsi sitenin) yok; site sözü geçmeden
+  // "bu şubede kullanılmıyor" ve özelliğin açık olduğu şubeler. Siteye hiç istek gitmez. Tuzla, Marina ve "Tümü" bugünkü gibi
+  const scoped = await branchScope();
+  if (!siteScopeVisible(scoped.scope, scoped.branches)) {
+    // Açık olduğu şubeler: yalnız siteye bağlı olanlar (sitesiz şubede garson ya da sipariş açılmış olsa da çalışmaz)
+    const acik = siparisSubeleri(scoped.branches);
+    return (
+      <>
+        <SiparislerHeader role={user.role} site={false} />
+        <FeatureOff title="Siparişler bu şubede kullanılmıyor" path="/panel/siparisler" on={acik} locked={scoped.locked} admin={user.role === "admin"} />
+      </>
+    );
+  }
   const configured = Boolean(siteLinkSecret());
   const now = new Date().getTime();
   // Sipariş satırının reçetesi: laffogato.net menüsüne bağlı ürünler (kalem + yuva → ürün adı; reçete defterinde aranır)
@@ -89,7 +106,7 @@ async function SiparislerContent() {
   ]);
   // Tükendi bütün şubelerde kapanır (sitede şube başına durum yok): birden çok şube açıkken pencere söyler, şubesine
   // kilitli personel onaylar (şube kapsamı C P1-7)
-  const view = await branchScope();
+  const view = scoped;
   const branchNames = tillBranches(view.branches).map((b) => b.name);
   const locked = view.locked && branchNames.length > 1;
   // Şube özellikleri (docs/SUBE.md › Şube özellikleri; şube kapsamı C P1-8): uygulama siparişi ve garson çağır seçili

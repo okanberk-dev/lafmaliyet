@@ -50,13 +50,13 @@ import { RECIPE_COST_NOTE, SIZE_LABELS, SIZES } from "@/lib/constants";
 import { num, pct, tl } from "@/lib/format";
 import type { MonthKasa } from "@/lib/asilpos/kasa";
 import { UNASSIGNED_LABEL } from "@/lib/menu/branches";
-import { priceReminder } from "@/lib/prices/pos";
+import { priceReminder, SHARED_ITEM_LABEL, SHARED_ITEM_TITLE } from "@/lib/prices/pos";
 import type { SiteMarker } from "@/lib/site-menu/view";
 import { cn, slugify } from "@/lib/utils";
 import { downloadCsv } from "@/lib/csv";
 import { updateProductPrice } from "@/server/actions/products";
 
-import { compareBy, LIST_QUERY_KEY, menuAverages, NO_RECIPE_LAST_KEYS, productHref, soldProfit, STATUS_CHIPS, statusChips, visibleProfit } from "./logic";
+import { compareBy, LIST_QUERY_KEY, menuAverages, NO_RECIPE_LAST_KEYS, productHref, soldProfit, soldSourceTexts, STATUS_CHIPS, statusChips, visibleProfit } from "./logic";
 import { FilterSheet, FilterSheetButton, FilterSummaryLine, SHEET_CHIP, SheetSection, SheetToggle } from "./filter-sheet";
 import { filterSummary } from "./filter-text";
 import { bulkHref, productSearchText } from "./fiyatlar/logic";
@@ -91,6 +91,11 @@ export interface ProductRow {
   hasEstimate: boolean;
   /** laffogato.net menü bağlantısı (bağlantı kapalıysa ve ürün bağlı değilse null); ref: "mnu-0007 M" */
   site?: (SiteMarker & { ref: string | null }) | null;
+  /**
+   * Sitesiz şube seçiliyken siteye bağlı ürün (Ş-E9, DS-1): site işareti yok ama yazımı öbür şubelere de gider; satırda
+   * site sözü geçmeyen "Ortak" işareti (src/lib/prices/pos.ts › SHARED_ITEM_TITLE)
+   */
+  shared?: boolean;
   /**
    * Şube seçiliyken şubenin kendi fiyatı (şube ayrımı parça 5; src/lib/prices/branch-view.ts): kâr, oran ve durum bununla;
    * `price` düzenlenen taban fiyat. Şubenin satırı yoksa null
@@ -282,7 +287,7 @@ export function StatusShare({ parts }: { parts: { status: ProductStatus; count: 
  * Satır içinde fiyat düzenleme: Enter ya da alandan çıkmak kaydeder, Esc vazgeçer. Birim (₺) hep görünür. Kayıt hücrenin
  * gördüğü fiyatı da gönderir (`last`): fiyat bu arada başka yerde değiştiyse yazılmaz, liste yenilenir (denetim E-11).
  */
-function PriceCell({ row, className }: { row: ProductRow; className?: string }) {
+function PriceCell({ row, className, siteVisible = true }: { row: ProductRow; className?: string; siteVisible?: boolean }) {
   const [value, setValue] = useState(priceText(row.price));
   const [saving, setSaving] = useState(false);
   // Hücre gördüğü fiyatı (`last`) kayıtta gönderir. Liste bu ürünün yeni fiyatıyla çizilince (eşitleme, toplu
@@ -324,7 +329,8 @@ function PriceCell({ row, className }: { row: ProductRow; className?: string }) 
       const written = res.data.price;
       setLast(written);
       setValue(priceText(written));
-      const reminder = priceReminder(res.data);
+      // Sitesiz şube seçiliyken bildirimde site sözü yok (Ş-E9, DS-1)
+      const reminder = priceReminder(res.data, { siteVisible });
       toast.success(`${row.name} ${row.size}: ${tl(last, 2)} → ${tl(written, 2)}`, reminder ? { description: reminder, duration: res.data.site ? 12_000 : 8_000 } : undefined);
     } else {
       toast.error(res.error);
@@ -381,6 +387,15 @@ function Metric({ label, children, className }: { label: ReactNode; children: Re
  * Ürün adı hücresi (tablo ve telefon kartı); telefonda durum rozetleri adın altında. Ad, seçili ayla reçete
  * kartını açar. Ürün notu adın yanında ⓘ: bağlantının dışında, tıklamak kartı açmaz.
  */
+/** Sitesiz şube seçiliyken siteye bağlı ürün (Ş-E9, DS-1): yazımı öbür şubelere de gider; site sözü yok */
+function SharedMark() {
+  return (
+    <Badge tone="gray" title={SHARED_ITEM_TITLE}>
+      {SHARED_ITEM_LABEL}
+    </Badge>
+  );
+}
+
 function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compact?: boolean; month: string; branchColumn?: boolean }) {
   const href = productHref(r.id, month);
   return (
@@ -407,6 +422,7 @@ function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compa
           </Link>
           {r.note ? <InfoTip text={r.note} className={compact ? "relative z-10" : undefined} /> : null}
           {r.site && !compact ? <SiteMark site={r.site} /> : null}
+          {r.shared && !r.site && !compact ? <SharedMark /> : null}
           {!r.active ? <Badge tone="gray">Pasif</Badge> : null}
           {r.hasEstimate && !compact ? (
             <Badge tone="amber" dot title="Reçetesinde faturada bulunamayan, tahmini fiyatlı malzeme var">
@@ -436,6 +452,7 @@ function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compa
               </Badge>
             ) : null}
             {r.site ? <SiteMark site={r.site} compact /> : null}
+            {r.shared && !r.site ? <SharedMark /> : null}
           </span>
         ) : null}
       </span>
@@ -450,6 +467,7 @@ export function ProductsTable({
   monthLabel,
   target,
   siteConfigured = false,
+  siteVisible = true,
   kasa = "ModPOS",
   newSite = null,
   newBranches = null,
@@ -465,6 +483,11 @@ export function ProductsTable({
   target: number;
   /** laffogato.net menü bağlantısı açık: "Sitede" ürünlerin fiyatı sitede de değişir */
   siteConfigured?: boolean;
+  /**
+   * Seçili kapsamda site öğeleri görünür (src/lib/branch-features.ts › siteScopeVisible): sitesiz şube seçiliyken false;
+   * satış adedinin kaynağında ve fiyat bildiriminde site sözü geçmez (Ş-E9, DS-1)
+   */
+  siteVisible?: boolean;
   /** Ayın kasası, parantez içinde (src/lib/asilpos/kasa.ts monthKasa: "ModPOS", "AsilPOS", "ModPOS / AsilPOS"; E-39) */
   kasa?: MonthKasa["both"];
   /** Yeni ürün › "Müşteri menüsünde de göster" (eski adı "Sitede de satılsın"; B2); site bağı yoksa null */
@@ -954,7 +977,7 @@ export function ProductsTable({
                   )}
                   {head("margin", "Kâr marjı", "Birim kâr ÷ net satış.")}
                   {head("suggestedPrice", "Önerilen fiyat", "Maliyetin hedef orana denk geldiği KDV dahil fiyat, 5 ₺'ye yuvarlanmış. Ok işareti: fiyatınız bunun altında.")}
-                  {head("soldQty", "Adet", `Satış raporundan (${kasa}) ve laffogato.net online siparişlerinden bu ürünle eşleşen adet.`, monthLabel)}
+                  {head("soldQty", "Adet", `${soldSourceTexts(siteVisible, kasa).fromReport} bu ürünle eşleşen adet.`, monthLabel)}
                   {head("monthProfit", "Brüt kâr", "Birim kâr × satış adedi. Reçetesi boş üründe hesaplanmaz (tire) ve toplama girmez.", monthLabel)}
                   {col("monthNet") ? head("monthNet", "Net ciro", "Net satış × satış adedi.", monthLabel) : null}
                   {col("fireRate") ? head("fireRate", "Fire", "Zayi / fire oranı. (özel) = reçete kartında bu ürüne özel oran; yoksa Ayarlar'daki genel oran.") : null}
@@ -977,7 +1000,7 @@ export function ProductsTable({
                         <ProductName r={r} month={month} branchColumn={branchColumn} />
                       </TD>
                       <TD numeric>
-                        <PriceCell key={`${r.id}:${r.price}`} row={r} />
+                        <PriceCell key={`${r.id}:${r.price}`} row={r} siteVisible={siteVisible} />
                       </TD>
                       {col("net") ? <TD numeric>{tl(r.net, 2)}</TD> : null}
                       {col("commission") ? <TD numeric>{tl(r.commission, 2)}</TD> : null}
@@ -1096,7 +1119,7 @@ export function ProductsTable({
               >
                 <div className="flex items-start justify-between gap-3">
                   <ProductName r={r} compact month={month} branchColumn={branchColumn} />
-                  <PriceCell key={`${r.id}:${r.price}`} row={r} className="z-10 shrink-0" />
+                  <PriceCell key={`${r.id}:${r.price}`} row={r} className="z-10 shrink-0" siteVisible={siteVisible} />
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2">
                   <Metric label="Maliyet oranı" className={cn("text-base font-semibold", ratioClass(r, target))}>

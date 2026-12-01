@@ -25,6 +25,11 @@ export interface ProductBranchesInfo {
   /** Kalem laffogato.net'e bağlı: şubeleri ve şube fiyatı buradan değişmez (tasarım §8.1) */
   bound: boolean;
   /**
+   * Seçili kapsamda site öğeleri görünür (siteScopeVisible). Sitesiz şube seçiliyken false: "Müşteri menüsünde" satırı ve
+   * site sözü geçen açıklamalar yok (Ş-E9, DS-1). Verilmezse görünür (bugünkü gibi)
+   */
+  siteVisible?: boolean;
+  /**
    * P5: bağlı kalemde ana şube dışındaki site şubesinin müşteri menüsü buradan yazılır (site `writes.listed` duyurdu;
    * eski sitede false: kart bugünkü gibi salt okunur)
    */
@@ -67,6 +72,7 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
   const [editing, setEditing] = useState<ProductBranchesInfo["branches"][number] | null>(null);
   const nowMs = Date.parse(info.now);
   const menuCount = info.branches.filter((b) => b.member && b.onMenu).length;
+  const siteVisible = info.siteVisible !== false;
 
   function toggle(b: ProductBranchesInfo["branches"][number], onMenu: boolean) {
     start(async () => {
@@ -105,7 +111,9 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
         icon={<Store />}
         title="Satıldığı şubeler"
         description={
-          info.bound
+          info.bound && !siteVisible
+            ? "Bu ürünün şubeleri ve şube fiyatı burada değişmez."
+            : info.bound
             ? info.customerSwitch
               ? "laffogato.net'e bağlı ürün: şubeleri sitenin durumunu izler; öbür şubenin müşteri menüsü buradan."
               : "laffogato.net'e bağlı ürün: şubeleri sitenin durumunu izler."
@@ -114,7 +122,7 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
         meta={<span className="tabular">{menuCount ? `${menuCount} şubede menüde` : "Hiçbir şubede değil"}</span>}
       />
       <CardContent className="space-y-3">
-        {info.bound && info.customerSwitch ? (
+        {!siteVisible ? null : info.bound && info.customerSwitch ? (
           <Notice
             tone="neutral"
             size="sm"
@@ -138,7 +146,7 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
               <li key={b.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="font-medium text-ink">{b.name}</p>
-                  {b.customerListed === null || b.customerListed === undefined ? (
+                  {!siteVisible ? null : b.customerListed === null || b.customerListed === undefined ? (
                     <p className="text-[13px] text-ink-mute">
                       Müşteri menüsünde: {b.member && b.customerMenu ? "evet" : info.bound ? "hayır" : "hayır (siteye bağlı değil)"}
                     </p>
