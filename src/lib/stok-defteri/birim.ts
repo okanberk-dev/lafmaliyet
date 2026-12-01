@@ -34,3 +34,15 @@ export function displayUnit(ing: { unit: Unit; countUnit: string | null }): { un
 export function needsRecount(openingUnit: Unit, currentUnit: Unit): boolean {
   return unitFamilyChanged(openingUnit, currentUnit);
 }
+
+/**
+ * Sayım anındaki malzeme birimi: kaydedilen sayımın çarpanından (`stock_counts.factor`; KG / LT 1000 → gr / ml, ADET /
+ * DİLİM 1 → adet / dilim). Bugünkü birim aynı ailedeyse bugünkü birim, değilse sayımın ailesinin birimi. Böylece sayımdan
+ * sonra birimi gr'dan adet'e çevrilen malzeme `needsRecount` ile "yeniden sayılmalı" çıkar (§5.5); sayım satırının
+ * malzemesi bugünkü kayıttır, birimi sayım anınınki değildir
+ */
+export function unitAtCount(current: Unit, factor: number | null | undefined, countUnit: string | null | undefined): Unit {
+  if (!factor || factor <= 0) return current;
+  const counted: Unit = factor > 1 ? (countUnit === "LT" ? "ml" : "gr") : countUnit === "DİLİM" ? "dilim" : "adet";
+  return unitFamilyChanged(current, counted) ? counted : current;
+}

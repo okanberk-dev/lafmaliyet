@@ -40,10 +40,15 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   fiyatıyla ([STOK-DEGERLEME.md](STOK-DEGERLEME.md)). Defterde en eski parça önce çıkar.
 - **Açılış değeri = şubenin Stok sayımı tutarı.** Su ve buz (faturası yok) ile "Listede olmayanlar" defterde hareket
   görmez ama değerleri açılışa girer; ekranda "İzlenmeyen kalemler" altında yazar.
+- Açılış kişinin Stok değeri görünümünden bağımsız olarak **Yalnız şube** görünümüyle okunur. Stok sayımı ekranı "Firma
+  geneli" görünümdeyse (iki ya da daha çok şube açıkken) orada başka bir tutar çıkabilir; Eldeki stok ve başlatma
+  penceresi bunu not olarak söyler.
 - Açılış her açılışta sayımdan yeniden okunur: sayımdaki düzeltme (personelin ertesi ayın 10'una kadarki penceresi dahil)
   deftere de yansır. Açılışın sayım kesinleşince dondurulması dönem mührüyle gelir. Başlatıldıktan sonra sayımdan kalem silinirse ekran "sayım artık tam değil" der.
 - Miktarlar malzemenin kendi biriminde (gr, ml, adet, dilim) tutulur, ekranda sayım biriminde (KG, LT, ADET, DİLİM)
   yazar. Değerler KDV hariçtir.
+- Sayım anındaki birim sayımın kendi çarpanından çıkar (KG / LT → gr / ml, ADET / DİLİM → adet / dilim). Sayımdan sonra
+  malzemenin birimi başka aileye çevrilirse (gr ↔ adet) satır sayıldığı birimle yazar ve **Yeniden sayılmalı** der.
 
 ## 4. Durdurma
 

@@ -14,9 +14,9 @@ import { tillBranches } from "@/lib/branches";
 import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
-import { LEDGER_MOVE_LABEL, onHandValue, STOCK_LEDGER_PATH, type OnHandLine, type OpeningExtra } from "@/lib/stok-defteri";
+import { LEDGER_MOVE_LABEL, onHandValue, openingViewNote, STOCK_LEDGER_PATH, type OnHandLine, type OpeningExtra } from "@/lib/stok-defteri";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope, currentPhysicalBranch } from "@/server/branch-scope";
+import { currentBranchScope, currentBranchView, currentPhysicalBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadLedgerView } from "@/server/data/stok-defteri";
 
@@ -77,7 +77,7 @@ async function StockLedgerContent() {
     );
   }
   // Defter şube başına (K8): seçili fiziksel şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa şube sorulur
-  const [branch, branches, scope] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope()]);
+  const [branch, branches, scope, stockView] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope(), currentBranchView("stok_degeri")]);
   const tills = tillBranches(branches);
   if (tills.length > 1 && !tills.some((b) => b.id === scope)) {
     return (
@@ -92,6 +92,8 @@ async function StockLedgerContent() {
   const name = view.branch?.name ?? branch.name;
   const open = current?.status === "acik";
   const canStart = !open && start.month !== null && start.issue === null;
+  // Açılış Stok değeri alanının şube kipiyle okunur (§6.3); kişinin Stok sayımı ekranı firma genelindeyse orada başka tutar
+  const viewNote = openingViewNote(stockView, branches.filter((b) => b.active).length);
 
   const startCard = !open ? (
     <Card>
@@ -107,7 +109,7 @@ async function StockLedgerContent() {
               title={`${name}: ${monthLabel(start.month)} sayımından başlatılsın mı?`}
               description={
                 <>
-                  Defter {dayAblativeTR(start.startsOn)} itibaren yazar; açılış değeri şubenin Stok sayımı tutarıdır ({tl(start.value, 2)}). Başlangıç geri
+                  Defter {dayAblativeTR(start.startsOn)} itibaren yazar; açılış değeri şubenin Stok sayımı tutarıdır (Yalnız şube görünümü, {tl(start.value, 2)}).{viewNote ? ` ${viewNote}` : ""} Başlangıç geri
                   alınamaz: daha eski bir ay seçilemez, yeniden başlatmak için daha yeni bir tam sayım gerekir. Stok sayımı, Gelir-gider ve kapalı aylar
                   değişmez.
                 </>
@@ -120,7 +122,8 @@ async function StockLedgerContent() {
         {canStart && start.month && start.startsOn ? (
           <p>
             Başlangıç: <span className="font-medium text-ink">{monthLabel(start.month)} sayımı</span> (şubenin en son tam sayımı) · açılış değeri{" "}
-            <span className="tabular text-ink">{tl(start.value, 2)}</span> · defter {dayAblativeTR(start.startsOn)} itibaren.
+            <span className="tabular text-ink">{tl(start.value, 2)}</span> (Yalnız şube görünümü) · defter {dayAblativeTR(start.startsOn)} itibaren.
+            {viewNote ? <span className="mt-1 block">{viewNote}</span> : null}
           </p>
         ) : (
           <Notice tone="neutral" size="sm" title="Şimdi başlatılamaz" text={start.issue ?? "Şubenin tam bir sayımı yok."} />
@@ -165,7 +168,7 @@ async function StockLedgerContent() {
                 text="Başlatıldıktan sonra sayımdan kalem silinmiş ya da listeye kalem eklenmiş: sayılmayan kalem defterde yok."
               />
             ) : null}
-            <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} />
+            <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} />
           </>
         ) : null}
       </div>
@@ -194,8 +197,11 @@ function LineBadges({ line }: { line: OnHandLine }) {
 const qtyText = (l: OnHandLine) => `${num(l.countQty, 3)} ${l.countUnit}`;
 const lastText = (l: OnHandLine) => (l.last ? `${dayMonthTR(l.last.date)} · ${LEDGER_MOVE_LABEL[l.last.kind]}` : "–");
 
-/** Malzemeler ve izlenmeyen kalemler; toplam açılış değeriyle (Stok sayımı tutarı) yan yana */
-function LinesCard({ lines, extras, openingValue }: { lines: OnHandLine[]; extras: OpeningExtra[]; openingValue: number }) {
+/**
+ * Malzemeler ve izlenmeyen kalemler; toplam açılış değeriyle (Stok sayımı tutarı, Yalnız şube görünümü) yan yana.
+ * `viewNote`: kişinin Stok sayımı ekranı firma genelindeyse oradaki tutarın neden farklı olabileceği
+ */
+function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLine[]; extras: OpeningExtra[]; openingValue: number; viewNote: string | null }) {
   const total = onHandValue(lines, { extras });
   const groups: { name: string; lines: OnHandLine[] }[] = [];
   for (const l of lines) {
@@ -273,7 +279,7 @@ function LinesCard({ lines, extras, openingValue }: { lines: OnHandLine[]; extra
               <TFootRow>
                 <TD>Toplam</TD>
                 <TD />
-                <TD className="text-ink-mute">Açılış (Stok sayımı tutarı) {tl(openingValue, 2)}</TD>
+                <TD className="text-ink-mute">Açılış (Stok sayımı tutarı, Yalnız şube) {tl(openingValue, 2)}</TD>
                 <TD numeric>{tl(total, 2)}</TD>
               </TFootRow>
             </tfoot>
@@ -322,8 +328,9 @@ function LinesCard({ lines, extras, openingValue }: { lines: OnHandLine[]; extra
             <span>Toplam</span>
             <span>{tl(total, 2)}</span>
           </p>
-          <p className="pb-3 text-[12px] text-ink-mute">Açılış (Stok sayımı tutarı) {tl(openingValue, 2)}</p>
+          <p className="pb-3 text-[12px] text-ink-mute">Açılış (Stok sayımı tutarı, Yalnız şube) {tl(openingValue, 2)}</p>
         </div>
+        {viewNote ? <p className="pb-3 text-[12px] text-ink-mute">{viewNote}</p> : null}
       </CardContent>
     </Card>
   );

@@ -21,11 +21,13 @@ import {
   onHandValue,
   openingFromSheet,
   openingMoves,
+  openingViewNote,
   orderMoves,
   sheetComplete,
   startIssue,
   startsOnFor,
   toBaseQty,
+  unitAtCount,
   walkFifo,
   type LedgerMoveInput,
   type StartCheck,
@@ -125,6 +127,17 @@ test("birimler: sayım, bağlantı ve zayi çarpanları; ekran birimi; birim ail
   assert.equal(needsRecount("gr", "adet"), true);
   assert.equal(needsRecount("gr", "ml"), false);
   assert.equal(needsRecount("adet", "dilim"), false);
+});
+
+test("birimler: sayım anındaki birim sayımın çarpanından çıkar (bugünkü birim başka ailedeyse sayımınki)", () => {
+  assert.equal(unitAtCount("gr", 1000, "KG"), "gr", "birim değişmedi");
+  assert.equal(unitAtCount("adet", 1000, "KG"), "gr", "KG sayıldı, sonra adet'e çevrildi");
+  assert.equal(unitAtCount("adet", 1000, "LT"), "ml");
+  assert.equal(unitAtCount("gr", 1, "ADET"), "adet", "ADET sayıldı, sonra gr'a çevrildi");
+  assert.equal(unitAtCount("gr", 1, "DİLİM"), "dilim");
+  assert.equal(unitAtCount("ml", 1000, "KG"), "ml", "aynı ailede bugünkü birim (gr ↔ ml yeniden sayım istemez)");
+  assert.equal(unitAtCount("dilim", 1, "ADET"), "dilim");
+  assert.equal(unitAtCount("adet", null, "ADET"), "adet", "çarpansız eski sayım: bugünkü birim");
 });
 
 // ---------------------------------------------------------------- Başlangıç (test stratejisi 5)
@@ -246,6 +259,37 @@ test("yarım sayım tam değildir; açılış yine Stok sayımı tutarıdır ama
   assert.equal(o.complete, false);
   assert.equal(o.value, sheet.total);
   assert.equal(o.lines.some((l) => l.ingredientId === adet.id), false, "sayılmayan kalem defterde yok");
+});
+
+test("sayımdan sonra birimi gr'dan adet'e çevrilen malzeme 'yeniden sayılmalı' (açılış sayım anının birimini taşır)", () => {
+  const counted = novemberModel().stockSheet("2026-11");
+  const o = openingFromSheet(counted);
+  assert.equal(o.lines.find((l) => l.ingredientId === kg.id)!.unit, "gr");
+  assert.equal(onHand(o, new Map(), () => "gr").find((l) => l.ingredientId === kg.id)!.recount, false, "birim aynı");
+  // Aynı sayım, malzemenin birimi sonradan adet (Hammaddeler'de onaylı birim değişikliği): sayım satırının malzemesi
+  // bugünkü kayıttır, çarpanı (1000) sayım anınınki
+  const changed = createModel({
+    ...base,
+    settings: { ...base.settings, stokFifoBaslangic: "2026-10" },
+    ingredients: base.ingredients.map((i) => (i.id === kg.id ? { ...withPrice(i, 450, 1000), unit: "adet" as const, countUnit: "ADET" } : i)),
+    stockCounts: counted.groups.flatMap((g) => g.lines.filter((l) => l.qty !== null).map((l) => ({ month: "2026-11", ingredientId: l.ingredient.id, qty: l.qty!, factor: l.factor }))),
+    stockExtras: [],
+    purchaseLots: [],
+  });
+  const o2 = openingFromSheet(changed.stockSheet("2026-11"));
+  const k2 = o2.lines.find((l) => l.ingredientId === kg.id)!;
+  assert.equal(k2.unit, "gr", "sayım anında gr (KG ile sayıldı)");
+  assert.equal(k2.countUnit, "KG", "ekran sayıldığı birimi yazar");
+  const units = new Map(changed.ds.ingredients.map((i) => [i.id, i.unit]));
+  const lines = onHand(o2, new Map(), (id) => units.get(id));
+  assert.equal(lines.find((l) => l.ingredientId === kg.id)!.recount, true, "yeniden sayılmalı");
+  assert.ok(lines.filter((l) => l.ingredientId !== kg.id).every((l) => !l.recount), "birimi değişmeyenler işaretlenmez");
+});
+
+test("açılış Yalnız şube görünümüyle: Stok sayımı ekranı firma genelindeyse not çıkar (tek şubede çıkmaz)", () => {
+  assert.equal(openingViewNote("sube", 2), null);
+  assert.match(openingViewNote("firma", 2)!, /Firma geneli görünümde; defter Yalnız şube görünümüyle/);
+  assert.equal(openingViewNote("firma", 1), null, "tek şube açıkken iki görünüm aynı");
 });
 
 test("Tuzla ve Marina ayrı: her şubenin açılışı kendi sayımının tutarı", () => {

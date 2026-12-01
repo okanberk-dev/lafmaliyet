@@ -6,6 +6,7 @@
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import { invoiceLayer } from "@/lib/calc/fifo";
 
+import { unitAtCount } from "./birim";
 import type { LedgerLayer, LedgerOpening, OpeningExtra, OpeningLine } from "./turler";
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -104,7 +105,8 @@ export function openingFromSheet(sheet: StockSheet, startsOn: string = startsOnF
         ingredientId: ing.id,
         name: ing.name,
         group: g.name,
-        unit: ing.unit,
+        // Sayım anındaki birim (sayımın çarpanından): satırın malzemesi bugünkü kayıttır
+        unit: unitAtCount(ing.unit, l.factor, l.countUnit),
         countUnit: l.countUnit,
         factor: l.factor,
         qty: base,
@@ -116,4 +118,14 @@ export function openingFromSheet(sheet: StockSheet, startsOn: string = startsOnF
   }
   for (const e of sheet.extras) extras.push({ name: e.name, unit: e.unit, qty: e.qty, value: e.amount, reason: "listede-yok" });
   return { month: sheet.month, startsOn, lines, extras, value: sheet.total, complete: sheetComplete(sheet) };
+}
+
+/**
+ * Açılış hep Stok değeri alanının ŞUBE kipiyle okunur (§6.3; src/server/data/stok-defteri.ts branchStockModel). Kişinin
+ * Stok sayımı ekranı "Firma geneli" görünümdeyse (iki ya da daha çok şube açıkken) orada başka bir tutar görür: ekran
+ * bunu söyler. Tek şube açıkken kip anlamsızdır (iki görünüm aynı), not yok
+ */
+export function openingViewNote(mode: "sube" | "firma", activeBranches: number): string | null {
+  if (mode !== "firma" || activeBranches < 2) return null;
+  return "Stok sayımı ekranınız Firma geneli görünümde; defter Yalnız şube görünümüyle açılır, bu yüzden oradaki tutardan farklı olabilir.";
 }

@@ -95,7 +95,10 @@ export interface OpeningLine {
   name: string;
   /** Sayım grubu (Ambalaj, Kahve & Çay…) */
   group: string;
-  /** Malzemenin kendi birimi, sayım anında */
+  /**
+   * Malzemenin kendi birimi, sayım anında: sayımın çarpanından çıkar (birim.ts unitAtCount); bugünkü birim başka ailedeyse
+   * malzeme "yeniden sayılmalı"
+   */
   unit: Unit;
   /** Sayım birimi (KG, LT, ADET, DİLİM) ve çarpanı, sayıldığı andaki */
   countUnit: string;
