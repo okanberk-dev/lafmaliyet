@@ -40,6 +40,16 @@ değil) tamsayı kuruşa sabitler; beklenen değerler `tests/fixtures/kapali-ay-
 tests/kapali-ay-cipasi.test.ts` ile yalnız farkı okuyarak yeniden üretilir. `close()` (calc ve export-workbook testleri)
 para mutlak 0,005 ₺ ve eski göreli eşik birlikte / oran göreli olarak ayrıldı. Sıradaki: PR 2 ölçüm betiği (salt okur, canlı kopyada).
 
+## EX1-PR3 (1 Aralık 2026): Excel izlerinin yorum, ad ve kullanıcı metni temizliği (dal ex1-yorum-ad)
+
+Davranış ve rakam değişmedi (diff'te ifade ve çarpan yok). Motorda `kartsizAyPosOf` / `kartsizAyPos` (eski `legacyPosOf` /
+`legacyPos`; `legacyPosKeys` başka bir kavram, eski POS ürün adları, ve kalır) ile "eski formül" yorumları tek tanıma bağlandı;
+ürün ekonomisi yorumları ve Ayarlar ipuçları fiyat varsayımını söyler; `constants.ts` SGK yorumu veri adımını anlatır (değer
+aynı). `tests/eski-veri-adlari.test.ts` ikinci geçişle yorumları tarar: `src`'de izin listesi import-labels, muhasebe paketi ve
+dışa aktarım; `tests/` altındaki ~54 dosyanın yorumları EX1 PR 4'e kadar `TEST_YORUMU_BEKLEYEN` listesinde (PR 4 listeyi boşaltır).
+Revenue ipucuna (engine.ts AYLIK CİRO) listesiz ay cümlesi eklenmedi (isteğe bağlıydı; bilgi sözlüğünü ve calc.test.ts regex'ini
+oynatmamak için).
+
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
 
 `modpos-gunler` ucunda kaynak sırası içe aktarılan > kasa raporu > föy (`MODPOS_UC_SIRASI`); Kasa raporu › Günden güne
