@@ -126,11 +126,11 @@ test("önizleme: her gün tek sınıfta; geçiş günü ve sonrası ile 400 gün
   assert.deepEqual(
     p.write.map((d) => d.date),
     ["2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28"],
-    "raporlu ve föylü gün de saklanır (rapor silinirse dolsun); okurken rapor > föy > içe aktarılan",
+    "raporlu ve föylü gün de saklanır; uçta içe aktarılan esas (MP5), Kasa raporu'nda rapor > föy > içe aktarılan",
   );
   assert.deepEqual([p.from, p.to], ["2026-11-25", "2026-11-28"]);
-  // Kasaya gidenler: yeni + önceki içe aktarmanın yerine (27 ve 28 Kasım)
-  assert.deepEqual([p.ciro, p.odenmez, p.indirim], [200, 20, 10]);
+  // Kasaya gidenler: yazılan her gün (MP5: raporlu ve föylü günde de içe aktarılan gider), 25–28 Kasım
+  assert.deepEqual([p.ciro, p.odenmez, p.indirim], [400, 40, 20]);
   assert.deepEqual(p.samples.gecis, ["2026-11-29", "2026-11-30"]);
   // Geçiş günü yoksa pencere yok: hepsi yazılır (uç geçiş günü girilene kadar okumaz)
   const none = previewModposImport(days, null, { reports: new Set(), sheets: new Set(), imported: new Set() });
@@ -138,10 +138,11 @@ test("önizleme: her gün tek sınıfta; geçiş günü ve sonrası ile 400 gün
   assert.equal(none.write.length, 7);
 });
 
-test("tel: uç içe aktarılanı en sona koyar; eylem önizlemenin parmak izini ister, yönetici ister, işlem geçmişine yazar", () => {
+test("tel: yükleyici Kasa raporu'nun sırasıyla verir, uç içe aktarılanı öne alır (MP5); eylem önizlemenin parmak izini ister, yönetici ister, işlem geçmişine yazar", () => {
   const loader = read("src/server/asilpos/modpos-gunler.ts");
   const order = ["...reports.map(", "...sheets.flatMap(", "...imported.map("].map((x) => loader.indexOf(x));
-  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], "rapor > föy > içe aktarılan");
+  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], "yükleyici: rapor > föy > içe aktarılan");
+  assert.match(loader, /modposDays\(modposKaynakSirasi\(inputs, MODPOS_UC_SIRASI\), window\)/, "uç: içe aktarılan esas");
   assert.match(loader, /\{ kaynak: "ice_aktarim", \.\.\.d \}/);
   const action = read("src/server/actions/modpos-gecmis.ts");
   assert.equal(action.match(/await requireAdmin\(\)/g)?.length, 3, "üç eylemin üçü de yönetici ister");

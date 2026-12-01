@@ -1,8 +1,10 @@
 // Kasa raporu › Günden güne'de ModPOS'tan içe aktarılan günler, gerçek Postgres'te (docs/KASA-RAPORU.md › Yönetici;
 // docs/ASILPOS.md › ModPOS geçmişini içe aktarma). Sahibin isteği (30 Kasım 2026): Tuzla'nın içe aktarılan ModPOS günleri
 // (9 Temmuz – 28 Kasım) Asil yönetim panelinde gün gün görünsün, önceki aylar seçilebilsin; ay rakamı değişmesin.
-// - Yükleyici (loadKasaImportedDays) ucun önceliğiyle (kasa raporu > kapanmış föy > içe aktarılan) yalnız içe aktarılandan
-//   gelen günleri verir: ucun `ice_aktarim` günleriyle birebir aynı; aynı gün iki kez gelmez.
+// - Yükleyici (loadKasaImportedDays) Kasa raporu'nun önceliğiyle (kasa raporu > kapanmış föy > içe aktarılan; MP5'te
+//   değişmedi) yalnız içe aktarılandan gelen günleri verir: ucun `ice_aktarim` günlerinin rapor ve föy olmayanlarıyla
+//   birebir aynı; aynı gün iki kez gelmez. Uç (MP5, 1 Aralık 2026) içe aktarılanı esas alır: raporlu ve föylü günde de
+//   içe aktarılan gider; Tuzla'nın içe aktarımı Marina'ya karışmaz.
 // - Yalnız verilen şubenin günleri (Tuzla ile Marina ayrı); geçiş günü ve sonrası gelmez.
 // - Ay seçicinin başı (loadKasaFirstDay) şubenin en eski verisi.
 // - İçe aktarılan gün ay rakamının yükleyicisine (tillRows: Gelir-gider, Satışlar, Genel bakış, Kasa'nın ay satırı)
@@ -140,7 +142,7 @@ describe("Kasa raporu › Günden güne: içe aktarılan ModPOS günleri, verita
     await report(MODPOS_SUBE, "2026-07-10", { zTotal: 1_000, cash: 400, card: 600 });
   });
 
-  test("öncelik ucunkiyle aynı: rapor (boş da) ve kapanmış föy kazanır, açık föyün günü içe aktarılanla; geçiş günü ve sonrası yok", async () => {
+  test("Kasa raporu'nun önceliği: rapor (boş da) ve kapanmış föy kazanır, açık föyün günü içe aktarılanla; geçiş günü ve sonrası yok", async () => {
     await db
       .insert(s.modposImportDays)
       .values(["2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-25"].map((d, i) => imported(ASILPOS_SUBE, d, 1_000 + i)));
@@ -150,12 +152,17 @@ describe("Kasa raporu › Günden güne: içe aktarılan ModPOS günleri, verita
       ["2026-11-16", "2026-11-17", "2026-11-20", "2026-11-21"],
     );
     assert.ok(days.every((d) => d.kaynak === "ice_aktarim"));
-    // Ucun içe aktarılan günleriyle birebir (tek kaynak)
+    // Ucun içe aktarılan günleriyle birebir (tek kaynak); uç MP5'ten beri raporlu (15, 18) ve föylü (19) günde de
+    // içe aktarılanı verir, Kasa raporu o günlerde raporu ve föyü gösterir
     const endpoint = (await modpos.loadModposDays(db, ASILPOS_SUBE)).days.filter((d) => d.kaynak === "ice_aktarim");
+    assert.deepEqual(
+      endpoint.map((d) => d.date),
+      ["2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"],
+    );
     // Kasa'nın satırına yalnız kdvVarsayim eklenir (testin içe aktarılan günlerinde döküm yok: %10 varsayımı söylenir)
     assert.deepEqual(
       days,
-      endpoint.map((d) => ({ ...d, kdvVarsayim: "yok" })),
+      endpoint.filter((d) => !["2026-11-15", "2026-11-18", "2026-11-19"].includes(d.date)).map((d) => ({ ...d, kdvVarsayim: "yok" })),
     );
     // Ayrıntı: ödeme türleri, indirim, ödenmez, fiş, Z no, KDV
     const d16 = days[0];
@@ -170,6 +177,45 @@ describe("Kasa raporu › Günden güne: içe aktarılan ModPOS günleri, verita
       ["2026-11-17"],
     );
     assert.deepEqual(await modpos.loadKasaImportedDays(db, ASILPOS_SUBE, SWITCH, "2026-11-30"), [], "geçiş günü ve sonrası AsilPOS'un");
+  });
+
+  test("uç (MP5): içe aktarılan varsa raporlu ve föylü günde o, bütün alanlarıyla; yoksa rapor > föy; başka şubenin içe aktarımı karışmaz", async () => {
+    // Tuzla'nın içe aktarımı Marina'nın rapor ve föy günlerinde: Marina'nın ucuna girmez
+    await db.insert(s.modposImportDays).values([imported(MODPOS_SUBE, "2026-11-18", 8_000), imported(MODPOS_SUBE, "2026-11-19", 8_100), imported(MODPOS_SUBE, "2026-11-21", 8_200)]);
+    const before = (await modpos.loadModposDays(db, ASILPOS_SUBE)).days;
+    assert.deepEqual(
+      before.map((d) => [d.date, d.kaynak, d.ciro, d.zNo]),
+      [
+        ["2026-11-18", "kasa_raporu", 500, "RAPOR"],
+        ["2026-11-19", "foy", 700, "FOY-19"],
+      ],
+      "Marina'nın içe aktarımı yok: bugünkü sıra; Tuzla'nın günleri karışmaz",
+    );
+    assert.deepEqual((await modpos.loadModposDays(db, MODPOS_SUBE)).days, [], "Tuzla'nın (testte geçiş günü yok) ucu gün vermez");
+    // Marina'nın kendi içe aktarımı: raporlu 18 ve föylü 19 Kasım'da içe aktarılan esas; geçiş günü (22 Kasım) yok
+    await db.insert(s.modposImportDays).values([
+      imported(ASILPOS_SUBE, "2026-11-18", 3_000, { vat: [{ rate: 10, total: 3_175, vat: 288.64 }] }),
+      imported(ASILPOS_SUBE, "2026-11-19", 4_000),
+      imported(ASILPOS_SUBE, SWITCH, 9_999),
+    ]);
+    const after = (await modpos.loadModposDays(db, ASILPOS_SUBE)).days;
+    assert.deepEqual(
+      after.map((d) => [d.date, d.kaynak, d.ciro, d.zNo]),
+      [
+        ["2026-11-18", "ice_aktarim", 3_175, "Z-11-18"],
+        ["2026-11-19", "ice_aktarim", 4_175, "Z-11-19"],
+      ],
+    );
+    const d18 = after[0];
+    assert.deepEqual(
+      { kart: d18.kart, nakit: d18.nakit, yemek: d18.yemek, online: d18.online, diger: d18.diger, indirim: d18.indirim, odenmez: d18.odenmez, ikram: d18.ikram, fis: d18.fis, kdv: d18.kdv },
+      { kart: 3_000, nakit: 100, yemek: 50, online: 20, diger: 5, indirim: 12.5, odenmez: 30, ikram: 0, fis: 7, kdv: [{ rate: 10, base: 2_886.36, vat: 288.64 }] },
+      "Tuzla'nın 18 Kasım'ı (8.000) değil Marina'nınki",
+    );
+    // Rapor ve föy değişmedi; Kasa raporu › Günden güne o günlerde yine raporu ve föyü gösterir (içe aktarılan satırı yok)
+    const [rep] = await db.select().from(s.cashReports).where(eq(s.cashReports.date, "2026-11-18"));
+    assert.deepEqual([rep.branchId, rep.zNo, rep.card], [ASILPOS_SUBE, "RAPOR", 300]);
+    assert.deepEqual(await modpos.loadKasaImportedDays(db, ASILPOS_SUBE, "2026-11-01", "2026-11-30"), []);
   });
 
   test("şube ayrımı: Tuzla'nın günü Marina'da, Marina'nınki Tuzla'da görünmez; geçiş günü olmayan şubede her gün ModPOS günü", async () => {

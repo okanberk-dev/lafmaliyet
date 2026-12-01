@@ -1073,7 +1073,9 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
         const b = await live(cookie);
         assert.equal(b.me.role, "accountant");
         nothing(b, `muhasebeci, çerez ${cookie ?? "yok"}`);
-        assert.doesNotMatch(JSON.stringify(b), /Deniz|Ayşe|K7|"o-1"|"c-1"/, "misafir adı, isteyen, masa ve sipariş gitmez");
+        // Bildirim anahtarı (push.publicKey) her koşuda rastgele base64url: içinde "K7" çıkabilir (1 Ara 2026 main CI'ı
+        // böyle düştü); saha verisi aranırken anahtar dışarıda bırakılır, masa da tırnaklı aranır
+        assert.doesNotMatch(JSON.stringify({ ...b, push: undefined }), /Deniz|Ayşe|"K7"|"o-1"|"c-1"/, "misafir adı, isteyen, masa ve sipariş gitmez");
       }
     });
 

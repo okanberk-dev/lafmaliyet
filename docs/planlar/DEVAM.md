@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
+
+`modpos-gunler` ucunda kaynak sırası içe aktarılan > kasa raporu > föy (`MODPOS_UC_SIRASI`); Kasa raporu › Günden güne
+ve ay rakamı değişmedi; işaret kural sürümü 2 (kasalar bir kez yeniden çeker). Göç yok. Sıradaki: 5 ve 8 Kasım'ın
+Patron rakamı (+300, +110) içe aktarılan dosyada Z'ye göre düzeltilip yeniden içe aktarılır (sahip / veri).
+
 ## GF1-panel (1 Aralık 2026): kasa bilgisayarından gün sonu fotoğrafı
 
 Dal `gf1-gun-sonu-fotografi`: imzalı `POST` ve `GET /api/panel/pos/gun-fotografi` (sözleşme docs/ASILPOS.md › Kasanın gün

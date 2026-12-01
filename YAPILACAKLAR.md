@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **ModPOS dönemi beslemesinde içe aktarılan ModPOS günü esas** (1 Aralık; dal `mp5-modpos-ice-aktarim-esas`, MP5):
+  `GET /api/panel/pos/modpos-gunler`'de günün kaynağı içe aktarılan > kasa raporu > kapanmış föy (Patron arşivi ham
+  siparişlerle 142/143 günde tutuyor); işaretin kural sürümü 2, kasalar bir kez yeniden çeker. Kasa raporu ve ay rakamı
+  değişmez. 5 ve 8 Kasım bilinen fark (Patron iptal siparişin kısmi nakdini sayıyor; veri düzeltmesi **[Sahip]**).
+  [docs/ASILPOS.md › ModPOS dönemi](docs/ASILPOS.md).
 - **Kasa menüsü P6: geçiş ekranı ve kasanın geçiş raporu** (30 Kasım; panel #246, dal `p6-gecis-ekrani`; kasa K4 sözleşmesi;
   [docs/ASILPOS.md › Kasanın geçiş raporu](docs/ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026), tasarım
   [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §5.3): imzalı `POST /api/panel/pos/menu/rapor`

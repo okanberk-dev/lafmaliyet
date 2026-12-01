@@ -45,7 +45,7 @@ test("pencere: ay ile ModPOS günlerinin kesişimi; geçiş günü ve sonrası A
   assert.equal(kasaImportWindow("2026-11-01", "2026-11-30", "2026-11-01"), null, "geçiş günü ayın 1'i");
 });
 
-test("öncelik ucunkiyle aynı: kasa raporu (boş da) > kapanmış föy > içe aktarılan; açık föyün günü içe aktarılanla; gün bir kez", () => {
+test("Kasa raporu'nun önceliği (MP5'te değişmedi; uç içe aktarılanı öne alır): kasa raporu (boş da) > kapanmış föy > içe aktarılan; açık föyün günü içe aktarılanla; gün bir kez", () => {
   const window = { from: "2026-07-01", to: "2026-07-31" };
   const open: ModposSheetInput = { day: "2026-07-14", state: "ACIK", final: false, foy: {} as ModposSheetInput["foy"] };
   assert.equal(modposFoyInput(open), null, "açık föy kaynak sayılmaz");
@@ -123,7 +123,7 @@ test("ay rakamı ve öbür ekranlar içe aktarılan günü okumaz: yalnız ModPO
   for (const f of ["src/server/data/cash-reports.ts", "src/lib/cash-month.ts"]) assert.doesNotMatch(read(f), /modposImportDays|modpos_import_days|loadKasaImportedDays/, f);
 });
 
-test("tek kaynak: Kasa'nın yükleyicisi ucun girdilerini ve önceliğini kullanır; şube verilen kasanın", () => {
+test("tek kaynak: Kasa'nın yükleyicisi ucun girdilerini kullanır (sırası Kasa raporu'nunki: rapor > föy > içe aktarılan); şube verilen kasanın", () => {
   const serve = read("src/server/asilpos/modpos-gunler.ts");
   const kasa = serve.slice(serve.indexOf("export async function loadKasaImportedDays"), serve.indexOf("export async function loadKasaFirstDay"));
   assert.match(kasa, /kasaImportedDays\(await loadModposDayInputs\(db, sube, window\), window\)/);
