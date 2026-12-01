@@ -18,6 +18,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   girişi ve transfer, sonraki sayımda beklenen–sayılan farkı ve dönem mührü, Eldeki stok / hareket geçmişi / asgari seviye /
   Stok farkı ekranları. Gelir-gider değişmez (değişirse EX1 hesap kuralı sürümüyle). PR'lar ST1-1…ST1-9; bağımlılığı EX1
   ölçümü (#258) birleşti, sıradaki ST1-1. Kod, göç ve rakam değişmedi.
+- **DS1: dışarıya satış tasarımı** (1 Aralık; dal `disariya-satis-tasarimi`; yalnız belge,
+  [docs/planlar/disariya-satis.md](docs/planlar/disariya-satis.md)): üç depoda siteye ve L'Affogato'ya bağlı her şeyin
+  envanteri (sitesiz şubede ve ayrı panelde ne olur), sitesiz şubenin yaşam döngüsü, iki model (bağımsız işletmeye ayrı
+  panel ve veritabanı; franchise bizim panelde şube, Ş-E8), siteden bağımsız QR menü seçeneği, PR planı DS-1–DS-13 ve
+  sahibe 6 soru. Bulgu: yeni kurulan kasa L'Affogato menüsüyle doğuyor ve sitesiz kasada o ürünler düzenlenemiyor, masa
+  QR'ı laffogato.net'e gidiyor; sıradaki DS-1 (panel) ve DS-2 (kasa), Ş-E9. Kod değişmedi.
 
 - **Sürüm 0.2.0 ve sürüm notları** (1 Aralık; dal `surum-0-2-0`, SÜR1 panel payı): `package.json` ve `package-lock.json` 0.1.0 → 0.2.0;
   kullanıcıya dönük Türkçe sürüm notları `SURUM-NOTLARI.md`'de ("0.2.0 (1 Aralık 2026)": son dönemde birleşen değişiklikler);
@@ -50,6 +56,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `tests/calc.test.ts` ve `tests/export-workbook.test.ts`'te `close()` ayrıldı: para mutlak 0,005 ₺ ve eski göreli eşik birlikte, oran ve miktar eski
   göreli eşik; hiçbir eşik gevşemedi, hiçbir karşılaştırma kırılmadı. Sıradaki: ölçüm betiği (PR 2).
 
+- **EX1 PR 3: Excel izlerinin yorum, ad ve kullanıcı metni temizliği** (1 Aralık; dal `ex1-yorum-ad`; yalnız ad ve
+  açıklama, rakam değişmez): `legacyPosOf` → `kartsizAyPosOf`, `legacyPos` → `kartsizAyPos` (kasa kartı olmayan ayın POS
+  komisyonu: ciro × Ayarlar komisyonu × banka kartı payı, kuruşa yuvarlanmaz; ölçüt ayın yaşı değil kasa kartının
+  yokluğu); ürün ekonomisi yorumları "fiyat varsayımı, gerçekleşen POS komisyonundan bilerek bağımsız" der; Ayarlar'da
+  "(Ürün Kârlılık)" ipucu "(Ürünler listesi)", komisyon ipucu ürün kartı ve Fiyatlar'daki kullanımı söyler;
+  [docs/KOMISYON.md](docs/KOMISYON.md) §6 ve asistan bilgisi güncellendi. `tests/eski-veri-adlari.test.ts` yorumları da
+  tarar (src katı, tests'te bekleyen dosya listesi). Kapalı ay çıpası değişmeden geçer.
 - **EX1 PR 2: ölçüm betiği** (1 Aralık; dal `ex1-olcum-betigi`; salt okur, `src/` değişmez, rakam değişmez):
   `scripts/olcum/ex1-fark.ts`, yerel canlı kopyaya (`lm_yedek_prova`'nın göçlenmiş kopyası) salt okur bağlanıp (başlangıç
   parametresi `default_transaction_read_only`, `show transaction_read_only` doğrulaması, yerel olmayan adres reddi) Temmuz-Kasım

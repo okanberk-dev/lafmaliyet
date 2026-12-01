@@ -766,7 +766,7 @@ export interface Dataset {
   /**
    * Şubelerin banka POS oranı (Şubeler › POS oranı, branches.pos_rate; sahibin kararı 23 Kasım 2026: iki şube %2):
    * banka POS komisyonu = Σ şube (kart × şubenin oranı) (engine.ts posCommission). Kütükte olmayan şube (testler,
-   * dışa aktarım) Ayarlar'daki eski genel orandan (`settings.komisyon`); kasa kartı olmayan ay eski formülle
+   * dışa aktarım) Ayarlar'daki eski genel orandan (`settings.komisyon`); kasa kartı olmayan ay kartsız ay formülüyle
    */
   branchRates?: { id: string; name: string; posRate: number }[];
 }

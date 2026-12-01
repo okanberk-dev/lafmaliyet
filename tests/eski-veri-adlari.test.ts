@@ -179,6 +179,73 @@ test("ekran, e-posta, asistan ve dışa aktarım kodunda 'Excel' metni kalmadı 
   assert.deepEqual(bad, []);
 });
 
+/** Yalnız yorumları verir (satır ve blok; dizgi içindeki "//" sayılmaz) */
+const commentsOf = (src: string) => [...src.matchAll(/\/\*[\s\S]*?\*\/|(?<![:"'`\\])\/\/.*$/gm)].map((m) => m[0]);
+
+/** İzinli yorumlar (src): eski kayıtların kayıtlı değerleri ve dışa aktarılan dosyayı anlatan cümleler */
+const YORUMDA_EXCEL_IZINLI_SRC = ["lib/import-labels.ts", "lib/muhasebe/paket.ts", "app/api/export/workbook.ts"];
+
+/**
+ * tests/ yorumlarında "Excel" geçen, adları ve yorumları ayrı iş olarak (EX1 PR 4) düzeltilecek dosyalar. Yeni dosya
+ * bu listeye eklenmez; bir dosyanın yorumları temizlenince buradan çıkarılır (aşağıdaki ikinci denetim bunu ister)
+ */
+const TEST_YORUMU_BEKLEYEN = [
+  "ay-ayarlari-db.test.ts", "ay-ayarlari-ekranlar.test.ts", "ay-ayarlari.test.ts", "ay-sonu-kart.test.ts",
+  "aylik-harcamalar.test.ts", "ayni-rakam.test.ts", "calc.test.ts", "cari-odemeler.test.ts", "cari-sabit.test.ts",
+  "claude-araclar.test.ts", "dashboard-tasks.test.ts", "einvoice.test.ts", "ekim-sayimi.test.ts",
+  "export-workbook.test.ts", "fatura-kalem-karsilastirma.test.ts", "fatura-kdv.test.ts", "fatura-sube.test.ts",
+  "faturalar-belge.test.ts", "gelir-gider-komisyon.test.ts", "genel-bakis-dokum.test.ts",
+  "genel-bakis-online.test.ts", "hammaddeler-dokum.test.ts", "history.test.ts", "insights.test.ts",
+  "invoices.test.ts", "isletme-geneli.test.ts", "kasa-ay-bilgisi.test.ts", "kira-stopaj.test.ts", "komisyon.test.ts",
+  "mal-maliyeti.test.ts", "menu-maliyet.test.ts", "mobil-genel.test.ts", "nakit-plani.test.ts", "parasut.test.ts",
+  "pompa.test.ts", "price-impact.test.ts", "satis-donemi.test.ts", "satislar-dokum.test.ts", "satislar.test.ts",
+  "sayfa-basligi.test.ts", "sayim-deger-db.test.ts", "sayim-deger.test.ts", "sayim-ekle.test.ts",
+  "sayim-tutarlilik.test.ts", "settings-impact.test.ts", "stok-fifo.test.ts", "sube-kapsam-c.test.ts",
+  "sube-su-maliyeti.test.ts", "tedarikciler.test.ts", "urunler.test.ts", "yardim.test.ts",
+  "yedek-geri-yukleme.test.ts", "zam-etkisi.test.ts", "zayi-oranlari.test.ts",
+];
+
+/** Bekleyen dosyaların bugünkü 'Excel' yorum satırı sayısı: üst sınır, yalnız azalır */
+const TEST_YORUMU_SAYI_SINIRI: Record<string, number> = { "ay-ayarlari-db.test.ts": 1, "ay-ayarlari-ekranlar.test.ts": 1, "ay-ayarlari.test.ts": 4, "ay-sonu-kart.test.ts": 1, "aylik-harcamalar.test.ts": 2, "ayni-rakam.test.ts": 3, "calc.test.ts": 7, "cari-odemeler.test.ts": 1, "cari-sabit.test.ts": 1, "claude-araclar.test.ts": 1, "dashboard-tasks.test.ts": 2, "einvoice.test.ts": 1, "ekim-sayimi.test.ts": 3, "export-workbook.test.ts": 11, "fatura-kalem-karsilastirma.test.ts": 3, "fatura-kdv.test.ts": 2, "fatura-sube.test.ts": 1, "faturalar-belge.test.ts": 1, "gelir-gider-komisyon.test.ts": 1, "genel-bakis-dokum.test.ts": 1, "genel-bakis-online.test.ts": 1, "hammaddeler-dokum.test.ts": 1, "history.test.ts": 5, "insights.test.ts": 4, "invoices.test.ts": 2, "isletme-geneli.test.ts": 3, "kasa-ay-bilgisi.test.ts": 3, "kira-stopaj.test.ts": 1, "komisyon.test.ts": 1, "mal-maliyeti.test.ts": 2, "menu-maliyet.test.ts": 1, "mobil-genel.test.ts": 1, "nakit-plani.test.ts": 2, "parasut.test.ts": 1, "pompa.test.ts": 2, "price-impact.test.ts": 2, "satis-donemi.test.ts": 2, "satislar-dokum.test.ts": 2, "satislar.test.ts": 4, "sayfa-basligi.test.ts": 1, "sayim-deger-db.test.ts": 1, "sayim-deger.test.ts": 2, "sayim-ekle.test.ts": 2, "sayim-tutarlilik.test.ts": 3, "settings-impact.test.ts": 2, "stok-fifo.test.ts": 1, "sube-kapsam-c.test.ts": 1, "sube-su-maliyeti.test.ts": 1, "tedarikciler.test.ts": 1, "urunler.test.ts": 4, "yardim.test.ts": 1, "yedek-geri-yukleme.test.ts": 1, "zam-etkisi.test.ts": 1, "zayi-oranlari.test.ts": 1 };
+
+test("yorumlar da eski tablonun adını taşımaz: src ve tests (izin listesi küçük, bekleyen test dosyaları listeli)", () => {
+  const dirs = [join(root, "src"), join(root, "tests")];
+  const files = dirs
+    .flatMap((d) => walk(d))
+    // Bilgi tabanı belgelerden üretilir (ayrı test); başlangıç verisi ve yardımcıları veri adı taşır; bu dosya kuralı yazar
+    .filter((f) => !f.endsWith(join("assistant", "knowledge-data.ts")) && !f.includes(join("tests", "fixtures")) && f !== __filename);
+  assert.ok(files.length > 400, "tarama dosya bulamadı");
+  const bad: string[] = [];
+  const bekleyenGorulen = new Set<string>();
+  const bekleyenSayi = new Map<string, number>();
+  for (const f of files) {
+    const rel = f.slice(root.length + 1);
+    const hits = commentsOf(readFileSync(f, "utf8")).flatMap((c) => c.split("\n").filter((l) => /Excel(?!JS)/.test(l)));
+    if (hits.length === 0) continue;
+    if (rel.startsWith("tests/") && TEST_YORUMU_BEKLEYEN.includes(rel.slice("tests/".length))) {
+      bekleyenSayi.set(rel.slice("tests/".length), hits.length);
+    }
+    if (rel.startsWith("src/")) {
+      if (YORUMDA_EXCEL_IZINLI_SRC.some((a) => rel === join("src", a))) continue;
+    } else if (TEST_YORUMU_BEKLEYEN.includes(rel.slice("tests/".length))) {
+      bekleyenGorulen.add(rel.slice("tests/".length));
+      continue;
+    }
+    for (const l of hits) bad.push(`${rel}: ${l.trim()}`);
+  }
+  assert.deepEqual(bad, [], "yorum gerçek kuralı anlatsın; 'Excel' yalnız veri değeri ya da dışa aktarım cümlesinde");
+  // Liste ve her dosyanın "Excel" yorum satırı sayısı bugünkü değeri aşamaz: yalnız azalır (EX1 PR 4 boşaltır)
+  assert.ok(TEST_YORUMU_BEKLEYEN.length <= 54, "TEST_YORUMU_BEKLEYEN büyüyemez: yeni dosyanın yorumunu temizleyin");
+  const asan = [...bekleyenSayi].filter(([f, n]) => n > (TEST_YORUMU_SAYI_SINIRI[f] ?? 0));
+  assert.deepEqual(asan, [], "bekleyen dosyada 'Excel' yorum satırı sayısı arttı: yeni yorum yazmayın");
+  // İzin listesi yalnız bekleyenleri tutar: temizlenen dosya listeden çıkar (liste şişmez)
+  assert.deepEqual(
+    TEST_YORUMU_BEKLEYEN.filter((f) => !bekleyenGorulen.has(f)),
+    [],
+    "bu test dosyalarının yorumlarında artık 'Excel' yok: TEST_YORUMU_BEKLEYEN listesinden çıkarın",
+  );
+});
+
 test("asistanın bilgi tabanında eski tablonun adı yok", () => {
   const kb = readFileSync(join(root, "src/lib/assistant/knowledge-data.ts"), "utf8");
   const hits = [...kb.matchAll(/[^"]{0,60}Excel[^"]{0,60}/g)].map((m) => m[0]);

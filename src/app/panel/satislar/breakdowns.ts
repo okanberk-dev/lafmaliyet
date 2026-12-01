@@ -108,7 +108,7 @@ const linesNote = (n: number) => (n > 1 ? ` · ${num(n)} POS kalemi` : "");
  * satış oranı (`model.cardShareOf(ay).rate`: kasa raporlarından ya da elle; verilmezse Ayarlar'daki). `posCommission`:
  * Satışlar'ın banka POS komisyonu (`model.salesPosCommission(ay)`; kasa kartı olan ayda Gelir-gider'in kuralı, satırlara
  * ciro payıyla; süren ayda liste kasa raporlarından kısaysa listenin günleriyle, metin bunu ve Gelir-gider'in tutarını
- * söyler); yoksa satırın komisyonu eski formülle (ciro × kartlı oran × komisyon)
+ * söyler); yoksa satırın komisyonu kartsız ay formülüyle (ciro × kartlı oran × komisyon)
  */
 export function salesBreakdowns(
   sales: SalesMonth,

@@ -17,6 +17,14 @@ ve Kaçak raporu bir paralel ay yerinde). Yeni tablolar (ST1-1 ve ST1-4'te): `st
 `stock_entries`; `stock_receipts` adı kullanılmaz (0089'da kalktı). Satış günündeki reçete: önceki son sürümün `after`'ı,
 yoksa sonraki ilk sürümün `before`'u (§5.7). Personel defterin miktarını görmez, yalnız rozet (K9). Sıradaki: ST1-1 (defter
 ve başlangıç); bağımlılığı EX1 PR 2 (#258) birleşti. Sahibe sorulacaklar belgenin §19'unda (varsayılanla yürür).
+## DS1 (1 Aralık 2026): dışarıya satış tasarımı (dal disariya-satis-tasarimi)
+
+Yalnız belge: [disariya-satis.md](disariya-satis.md). Sahibin kararı (1 Ara 09:50): bağımsız işletmeye ayrı panel ve ayrı
+veritabanı (model A), franchise bizim panelde şube (model B, Ş-E8); 13:30 sorusu ("başka şubelere de satacağım, e-ticaret
+olmayacak") §2'de yanıtlandı. Koddan çıkan açık: kasanın tohumu (`server/db/seed.ts`) her yeni kasaya L'Affogato menüsünü,
+köşk planını ve karaokeyi yüklüyor, o ürünler sitesiz kasada düzenlenemiyor; masa QR'ı `laffogato.net/masa/`; panel sitesiz
+şubeye `panel` kipini kapatıyor (tasarımdaki "doğuştan panel" koda geçmemiş). Sıradaki: DS-1 (panel, Ş-E9) ve DS-2 (kasa,
+Ş-E9); sonra DS-4/5/6 (franchise), model A işleri ilk kiracı belli olunca (DS-8 → DS-12). Sahibe 6 soru §7'de.
 
 ## SÜR1 panel (1 Aralık 2026): sürüm 0.2.0 ve sürüm notları (dal surum-0-2-0)
 
@@ -57,6 +65,15 @@ değil) tamsayı kuruşa sabitler; beklenen değerler `tests/fixtures/kapali-ay-
 tests/kapali-ay-cipasi.test.ts` ile yalnız farkı okuyarak yeniden üretilir. `close()` (calc ve export-workbook testleri)
 para mutlak 0,005 ₺ ve eski göreli eşik birlikte / oran göreli olarak ayrıldı. Sıradaki: PR 2 ölçüm betiği (salt okur, canlı kopyada).
 
+## EX1-PR3 (1 Aralık 2026): Excel izlerinin yorum, ad ve kullanıcı metni temizliği (dal ex1-yorum-ad)
+
+Davranış ve rakam değişmedi (diff'te ifade ve çarpan yok). Motorda `kartsizAyPosOf` / `kartsizAyPos` (eski `legacyPosOf` /
+`legacyPos`; `legacyPosKeys` başka bir kavram, eski POS ürün adları, ve kalır) ile "eski formül" yorumları tek tanıma bağlandı;
+ürün ekonomisi yorumları ve Ayarlar ipuçları fiyat varsayımını söyler; `constants.ts` SGK yorumu veri adımını anlatır (değer
+aynı). `tests/eski-veri-adlari.test.ts` ikinci geçişle yorumları tarar: `src`'de izin listesi import-labels, muhasebe paketi ve
+dışa aktarım; `tests/` altındaki ~54 dosyanın yorumları EX1 PR 4'e kadar `TEST_YORUMU_BEKLEYEN` listesinde (PR 4 listeyi boşaltır).
+Revenue ipucuna (engine.ts AYLIK CİRO) listesiz ay cümlesi eklenmedi (isteğe bağlıydı; bilgi sözlüğünü ve calc.test.ts regex'ini
+oynatmamak için).
 ## EX1-PR2 (1 Aralık 2026): ölçüm betiği (dal ex1-olcum-betigi)
 
 `scripts/olcum/ex1-fark.ts`: yerel canlı kopyada Excel kalıntısı düzeltmelerinin ay ay rakam etkisi, SALT OKUR. Bağlantı

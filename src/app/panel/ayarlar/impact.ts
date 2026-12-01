@@ -142,7 +142,7 @@ const differs = (a: number, b: number, eps = 1e-9) => Math.abs(a - b) > eps;
 
 /**
  * Kayıtlı ayarlarla (before) yeni ayarları (after) karşılaştırır. Ürünler ürün kimliğiyle eşlenir; yalnızca aktif ve
- * reçetesi olan ürünler sayılır (Ürün Kârlılık tablosunun kapsamı).
+ * reçetesi olan ürünler sayılır (Ürünler listesinin kapsamı).
  */
 export function settingsImpact(before: Model, after: Model): SettingsImpact {
   const afterById = new Map(after.products.map((p) => [p.product.id, p]));

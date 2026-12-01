@@ -1,7 +1,7 @@
 /**
  * Zam uyarısı: son günlerde fiyatı artan hammaddeler ve bu yüzden maliyeti artan, kâr marjı düşen ürünler.
  * Zamdan sonra maliyet oranı hedefin üstündeki ürün için önerilen fiyat, şu ikisinin küçüğüdür (5 ₺'ye yukarı):
- * - hedef fiyat: hedef maliyet oranını tutturan fiyat (Reçete Kartı'ndaki önerilen fiyat: ⌈maliyet ÷ hedef × (1 + KDV); 5⌉);
+ * - hedef fiyat: hedef maliyet oranını tutturan fiyat (reçete kartındaki önerilen fiyat: ⌈maliyet ÷ hedef × (1 + KDV); 5⌉);
  * - zammı yansıtan fiyat: zamdan önceki maliyet oranını koruyan fiyat (fiyat × yeni maliyet ÷ eski maliyet).
  * Zamdan önce hedefte olan ürüne hedef fiyat (daha küçük artış yeter), zaten hedefin üstünde olana (hazır alınan
  * tatlı gibi) yalnız zammın payı önerilir. Saf modül; tests/price-impact.test.ts.
@@ -61,7 +61,7 @@ export interface ProductImpact {
   statusAfter: ProductStatus;
   /** Önerilen KDV dahil fiyat: hedef fiyat ile zammı yansıtan fiyatın küçüğü (5 ₺'ye yukarı yuvarlı) */
   suggestedPrice: number;
-  /** Hedef maliyet oranını tutturan fiyat (Reçete Kartı'ndaki önerilen fiyat) */
+  /** Hedef maliyet oranını tutturan fiyat (reçete kartındaki önerilen fiyat) */
   targetPrice: number;
   /** Zamdan önceki maliyet oranını koruyan fiyat */
   keepPrice: number;

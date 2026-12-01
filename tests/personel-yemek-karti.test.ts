@@ -83,7 +83,7 @@ test("Gelir-gider: yemek kartı kendi alt satırında (PERSONEL YEMEK KARTI); ma
   const row = m.pnlRowDefs(["2026-11"]).find((r) => r.key === "personnel:meal")!;
   assert.deepEqual([row.label, row.section, row.kind], [MEAL_CARD_LABEL, "personel", "auto"]);
   assert.match(row.hint!, /brütleştirilmez/);
-  // Kimsede yemek kartı yoksa satır yok (eski tablo değişmez)
+  // Kimsede yemek kartı yoksa satır yok (yemek kartı kullanmayan kurulumun görünümü değişmez)
   assert.equal(createModel(ds([DERYA])).pnlRowDefs(["2026-11"]).some((r) => r.key === "personnel:meal"), false);
   // Süren ayda maaş gibi gün oranıyla
   const run = createModel(ds([ARDA], { currentMonth: "2026-11", months: [...excel.months, { ...nov, openDays: 10 }] })).pnlMonth("2026-11");

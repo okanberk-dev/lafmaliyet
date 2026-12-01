@@ -1,6 +1,6 @@
 /**
  * Ay bazlı ayarlar (docs/AYARLAR.md; P5, 27 Kasım 2026): parayı etkileyen oranlar ve tutarlar "şu aydan itibaren"
- * sürümlerle saklanır (`setting_versions`), hesap her ayı kendi ayarıyla yapar. Excel'den kalan "tek ayar" modelinde bir
+ * sürümlerle saklanır (`setting_versions`), hesap her ayı kendi ayarıyla yapar. Eski "tek ayar" modelinde bir
  * oran değişince geçmiş aylar da yeniden hesaplanıyordu; artık değişiklik yalnız seçilen aydan (ya da yalnız o aydan)
  * itibaren geçer.
  *
