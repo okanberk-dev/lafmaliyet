@@ -48,7 +48,7 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import type { Settings } from "@/lib/calc/types";
 import { monthLabel, num, pct, tl } from "@/lib/format";
-import { isMonthSettingKey } from "@/lib/month-settings";
+import { isMonthSettingKey, sgkOffLegal, sgkOffLegalText } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategories } from "@/server/actions/products";
 import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
@@ -108,6 +108,13 @@ export function SettingsForm({
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   // Seçilen ayın kayıtlı ayarları: ay bazlı anahtarlar o ayın değeri, öbürleri bugünkü (docs/AYARLAR.md)
   const saved = useMemo<Settings>(() => ({ ...settings, ...(monthValues[eff.month] ?? {}) }), [settings, monthValues, eff.month]);
+  // İşveren SGK'nın yasal orandan farklı olduğu en eski açık ay (yalnız bu ay değil; docs/AYARLAR.md §3)
+  const sgkOff = sgkOffLegal(
+    Object.fromEntries(effectiveMonths.months.map((m) => [m, monthValues[m]?.isverenSgk])),
+    effectiveMonths.months,
+    effectiveMonths.closed,
+    payroll.legalEmployer,
+  );
   const [vals, setVals] = useState<Record<NumericKey, string>>(() => textsOf(saved));
   const [fireEx, setFireEx] = useState(settings.fireExcludesPackaging);
   const [publicMenu, setPublicMenu] = useState(settings.publicMenu);
@@ -204,9 +211,11 @@ export function SettingsForm({
             texts.push(...r.data.changes);
           }
           if (Object.keys(previous).length) {
+            // İkinci adım ayrı bir kayıt: düşerse ay bazlı ayarlar geri alınmış, öbürleri alınmamış kalır; kullanıcı bilsin
+            const half = undo.length ? "Ay bazlı ayarlar (oranlar, yemek kartı) geri alındı; öbür ayarlar geri alınamadı" : null;
             const back = await tryAction(() => saveSettings(previous as SettingsInput));
-            if (!back) return;
-            if (!back.ok) return void toast.error(back.error);
+            if (!back) return void (half && toast.error(half, { description: "Öbür ayarları elle eski değerine getirin." }));
+            if (!back.ok) return void toast.error(half ?? back.error, half ? { description: back.error } : undefined);
             texts.push(...back.data.changes);
           }
           toast.success("Önceki değerler geri yüklendi", { description: texts.join(" · ") || undefined });
@@ -339,9 +348,7 @@ export function SettingsForm({
             SGK oranları Maaşlar › SGK oranları&apos;nda, ay bazlı; Gelir-gider ve Maaşlar o oranla hesaplar. İşveren SGK bu ay {pct(settings.isverenSgk, 2)}.{" "}
             {payroll.year} yasal oranı {pct(payroll.legalEmployer, 2)} ({pct(payroll.fullEmployer, 2)} − imalat dışı işyerinde 2 puan Hazine indirimi); ek
             teşvik yok (sahibin kararı).
-            {Math.abs(settings.isverenSgk - payroll.legalEmployer) > 1e-9
-              ? ` Bu ayın oranı yasal orandan ${pct(Math.abs(payroll.legalEmployer - settings.isverenSgk), 2)} puan farklı: Maaşlar › SGK oranları'ndan açık en eski aydan itibaren ${pct(payroll.legalEmployer, 2)} girin (kapalı aylar eski oranla kalır).`
-              : ""}
+            {sgkOff ? ` ${sgkOffLegalText(sgkOff, payroll.legalEmployer)}` : ""}
           </p>
         </CardContent>
       </SectionCard>

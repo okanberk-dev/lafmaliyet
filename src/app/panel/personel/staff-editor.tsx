@@ -26,7 +26,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings, Staff, StaffKind } from "@/lib/calc/types";
 import { linkValue, parseLinkValue, type StaffLinkOptions } from "@/lib/staff-link";
 import { monthLabel, num, pct, tl } from "@/lib/format";
-import { fromMonthText } from "@/lib/month-settings";
+import { fromMonthText, sgkOffLegal, sgkOffLegalText } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteStaffVersion, endStaff, saveStaff, saveStaffRates } from "@/server/actions/costs";
 
@@ -219,6 +219,13 @@ export function StaffEditor({
   const ratesId = useId();
   const [ratesOpen, setRatesOpen] = useState(false);
   const savedRates = ratesByMonth[eff.month] ?? rates;
+  // Yasal orandan farklı en eski açık ay (yalnız bu ay değil: açık geçen ay eski oranla kalmış olabilir)
+  const sgkOff = sgkOffLegal(
+    Object.fromEntries(Object.entries(ratesByMonth).map(([m, x]) => [m, x.isverenSgk])),
+    effectiveMonths.months,
+    effectiveMonths.closed,
+    sgkLegal.rate,
+  );
   const [r, setR] = useState<RateTexts>(() => toRateTexts(savedRates));
   const [ratesBusy, setRatesBusy] = useState(false);
   const [editing, setEditing] = useState<StaffRow | "new" | null>(null);
@@ -915,9 +922,7 @@ export function StaffEditor({
                   Alanlar {fromMonthText(eff.month)} ayının kayıtlı oranını gösterir. İşveren SGK bu ay {pct(rates.isverenSgk, 2)}; Gelir-gider ve
                   Maaşlar her ayı kendi oranıyla hesaplar. {sgkLegal.year} yasal oranı {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı
                   işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı).
-                  {Math.abs(rates.isverenSgk - sgkLegal.rate) > 1e-9
-                    ? ` Bu ayın oranı yasal orandan farklı: açık en eski ayı seçip "şu aydan itibaren" ${pct(sgkLegal.rate, 2)} girin (kapalı aylar eski oranla kalır).`
-                    : ""}
+                  {sgkOff ? ` ${sgkOffLegalText(sgkOff, sgkLegal.rate)}` : ""}
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                   {ratesDirty ? (

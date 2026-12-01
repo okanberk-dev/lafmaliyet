@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { DEFAULT_POS_RATE } from "@/lib/branches";
+import { currentMonthTR } from "@/lib/calc/engine";
 import type { Settings } from "@/lib/calc/types";
 import { DEFAULT_SETTINGS, settingsFromRows } from "@/lib/constants";
 import {
@@ -21,6 +22,7 @@ import {
   versionValueText,
   versionValueValid,
   VERSION_KEY_INFO,
+  versionDiff,
   type ChangeMode,
   type SettingVersion,
   type VersionKey,
@@ -49,9 +51,8 @@ const toVersion = (r: typeof s.settingVersions.$inferSelect): SettingVersion => 
   createdAt: r.createdAt.toISOString(),
 });
 
-/** Bütün sürümler (ayarlar ve şubelerin POS oranı), anahtar ve aya göre sıralı */
 /**
- * Sürümler. `branchId` verilirse (tek şube görünümü) genel ayarların sürümleri ile yalnız o şubenin sürümleri gelir:
+ * Sürümler (ayarlar ve şubelerin POS oranı), anahtar, şube ve aya göre sıralı. `branchId` verilirse (tek şube görünümü) genel ayarların sürümleri ile yalnız o şubenin sürümleri gelir:
  * öbür şubenin POS oranı geçmişi o şubenin görünümüne girmez (şube ayrımı, tests/sube-ayrimi-db.test.ts).
  */
 export async function loadSettingVersions(db: Reader = getDb(), branchId?: string): Promise<SettingVersion[]> {
@@ -175,30 +176,60 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
 
 /**
  * "Geri al": anahtarın sürümlerini değişiklikten önceki hâline döndürür. Sürümler bu arada başka bir kayıtla değiştiyse
- * (liste değişiklikten sonraki hâli değil) ya da değişikliğin aylarından biri kapandıysa reddedilir. İşlemin içinde
+ * (liste değişiklikten sonraki hâli değil) ya da değeri değişecek aylardan biri kapalıysa reddedilir. Etkilenen aylar
+ * istemcinin bildirdiğinden değil, sunucuda önceki ve sonraki listenin farkından hesaplanır. Yalnız eklenen, silinen ya
+ * da değeri değişen sürüm yazılır: öbürlerinin kimin girdiği, notu ve tarihi korunur. İşlemin içinde
  */
 export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, by: string, branchName?: string | null): Promise<string> {
   const branchId = snap.key === POS_RATE_KEY ? snap.branchId : "";
   if (snap.key === POS_RATE_KEY && !branchId) throw new UserError("Şube seçilmedi");
-  for (const v of [...snap.before, ...snap.after]) {
-    if (!isMonth(v.fromMonth) || !versionValueValid(snap.key, v.value)) throw new UserError("Geri alınamadı: geçersiz kayıt (sayfayı yenileyin)");
+  for (const list of [snap.before, snap.after]) {
+    const bad = list.some((v) => !isMonth(v.fromMonth) || !versionValueValid(snap.key, v.value));
+    if (bad || new Set(list.map((v) => v.fromMonth)).size !== list.length) throw new UserError("Geri alınamadı: geçersiz kayıt (sayfayı yenileyin)");
   }
   const label = VERSION_KEY_INFO[snap.key].label;
-  const now = listOf(await lockedVersions(tx, snap.key, branchId));
-  if (JSON.stringify(now) !== JSON.stringify(listOf(snap.after))) {
+  const rows = await lockedVersions(tx, snap.key, branchId);
+  if (JSON.stringify(listOf(rows)) !== JSON.stringify(listOf(snap.after))) {
     throw new UserError(`${label} bu arada yeniden değişti; geri alınamadı. Değeri Ayarlar'dan yeniden girin.`);
   }
-  const closed = closedMonthIn(snap.affected, Object.keys((await loadClosedPeriods(tx)).months));
-  if (closed) throw new UserError(`${fromMonthText(closed)} kapalı: geri almak kapalı ayın rakamını değiştirirdi. Önce dönemi açın (Ayarlar › Dönem kapanışı).`);
   const base = await baseValue(tx, snap.key, branchId);
-  const asVersions = (l: readonly { fromMonth: string; value: number }[]) => l.map((v) => ({ key: snap.key, branchId, ...v }));
-  const from = valueAt(asVersions(snap.after), base, snap.affected.from);
-  const back = valueAt(asVersions(snap.before), base, snap.affected.from);
-  await tx.delete(s.settingVersions).where(and(eq(s.settingVersions.key, snap.key), eq(s.settingVersions.branchId, branchId)));
-  if (snap.before.length) {
-    await tx.insert(s.settingVersions).values(snap.before.map((v) => ({ key: snap.key, branchId, fromMonth: v.fromMonth, value: v.value, note: "Geri alındı", createdBy: by })));
+  const asVersions = (l: readonly { fromMonth: string; value: number }[]) => listOf(l).map((v) => ({ key: snap.key, branchId, ...v }));
+  const before = asVersions(snap.before);
+  const after = asVersions(snap.after);
+  const diff = versionDiff(before, after, base);
+  const closed = diff ? Object.keys((await loadClosedPeriods(tx)).months).filter(diff.differs).sort()[0] : undefined;
+  if (closed) throw new UserError(`${fromMonthText(closed)} kapalı: geri almak kapalı ayın rakamını değiştirirdi. Önce dönemi açın (Ayarlar › Dönem kapanışı).`);
+  const want = new Map(before.map((v) => [v.fromMonth, v.value]));
+  const gone = rows.filter((r) => !want.has(r.fromMonth)).map((r) => r.id);
+  if (gone.length) await tx.delete(s.settingVersions).where(inArray(s.settingVersions.id, gone));
+  const have = new Map(rows.map((r) => [r.fromMonth, r]));
+  for (const [fromMonth, value] of want) {
+    const r = have.get(fromMonth);
+    if (!r) await tx.insert(s.settingVersions).values({ key: snap.key, branchId, fromMonth, value, note: "Geri alındı", createdBy: by });
+    else if (r.value !== value) {
+      await tx.update(s.settingVersions).set({ value, note: "Geri alındı", createdBy: by, createdAt: new Date() }).where(eq(s.settingVersions.id, r.id));
+    }
   }
-  return `Geri alındı: ${changeLogText(snap.key, from, back, snap.affected, branchName)}`;
+  if (snap.key === POS_RATE_KEY) await syncBranchPosRate(tx, branchId);
+  const range = diff ?? { from: snap.affected.from, through: snap.affected.through };
+  const name = snap.key === POS_RATE_KEY ? (branchName ?? (await branchNameOf(tx, branchId))) : branchName;
+  return `Geri alındı: ${changeLogText(snap.key, valueAt(after, base, range.from), valueAt(before, base, range.from), range, name)}`;
+}
+
+/**
+ * Şubenin POS oranı sütununu bu ayın sürümdeki oranına çeker (Şubeler listesi ve şube formu sütunu gösterir; hesap
+ * sürümlerden okur). Sürüm kaldırılınca ya da geri alınınca çağrılır: sütun eski kalsaydı şube formunun bir sonraki
+ * kaydı kaldırılan oranı bu aydan itibaren yeniden yazardı
+ */
+export async function syncBranchPosRate(tx: Reader, branchId: string): Promise<number> {
+  const rate = await settingValueAt(tx, POS_RATE_KEY, currentMonthTR(), branchId);
+  await tx.update(s.branches).set({ posRate: rate, updatedAt: new Date() }).where(eq(s.branches.id, branchId));
+  return rate;
+}
+
+async function branchNameOf(tx: Reader, branchId: string): Promise<string | null> {
+  const [b] = await tx.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  return b?.name ?? null;
 }
 
 /** Anahtarın ayda geçerli değeri (işlemin içinde, yazılan sürümlerle) */
@@ -237,9 +268,13 @@ export async function removeSettingVersion(tx: Reader, id: number): Promise<{ ke
       .delete(s.settingVersions)
       .where(and(eq(s.settingVersions.key, key), eq(s.settingVersions.branchId, row.branchId), inArray(s.settingVersions.fromMonth, extra)));
   }
+  // Şubenin POS oranında sütun bu ayın oranına çekilir (Şubeler listesi ve formu kaldırılan oranı göstermesin, formun
+  // sonraki kaydı onu yeniden yazmasın); işlem geçmişi şubenin adını taşır
+  const who = key === POS_RATE_KEY ? await branchNameOf(tx, row.branchId) : null;
+  if (key === POS_RATE_KEY) await syncBranchPosRate(tx, row.branchId);
   return {
     key,
     branchId: row.branchId,
-    text: `${VERSION_KEY_INFO[key].label}: ${fromMonthText(row.fromMonth)} değişikliği (${versionValueText(key, row.value)}) kaldırıldı, ${versionValueText(key, eff.back)} geçerli`,
+    text: `${who ? `${who} ` : ""}${VERSION_KEY_INFO[key].label}: ${fromMonthText(row.fromMonth)} değişikliği (${versionValueText(key, row.value)}) kaldırıldı, ${versionValueText(key, eff.back)} geçerli`,
   };
 }

@@ -274,31 +274,51 @@ export function changeLogText(key: VersionKey, before: number, after: number, af
   return `${who}${VERSION_KEY_INFO[key].label} ${versionValueText(key, before)} → ${versionValueText(key, after)} (${affectedText(affected)})`;
 }
 
-/** Geçmiş satırı (Ayarlar › Ay bazlı ayarlar) */
-export interface HistoryRow {
-  id: number | null;
-  fromMonth: string | null;
-  value: number;
-  note: string | null;
-  createdBy: string | null;
-  createdAt: string | null;
+/**
+ * İki sürüm listesinin değerce farklı olduğu aylar ("Geri al"ın sunucu denetimi): `from` ilk farklı ay, `through` son
+ * farklı ay (sonuna dek farklıysa null). Hiç fark yoksa null. `differs` bir ayın iki listede farklı olup olmadığını söyler
+ * (kapalı ay denetimi istemcinin bildirdiği aralığa değil bu farka bakar)
+ */
+export function versionDiff(
+  before: readonly SettingVersion[],
+  after: readonly SettingVersion[],
+  base: number,
+): { from: string; through: string | null; differs: (month: string) => boolean } | null {
+  const differs = (m: string) => valueAt(before, base, m) !== valueAt(after, base, m);
+  const marks = [...new Set([BASE_MONTH, ...before.map((v) => v.fromMonth), ...after.map((v) => v.fromMonth)])].sort();
+  let from: string | null = null;
+  let through: string | null = null;
+  for (let i = 0; i < marks.length; i++) {
+    if (!differs(marks[i])) continue;
+    from ??= marks[i];
+    through = i + 1 < marks.length ? addMonths(marks[i + 1], -1) : null;
+  }
+  return from === null ? null : { from, through, differs };
 }
 
 /**
- * Anahtarın geçmişi: en başta taban (sürümü yoksa ya da ilk sürüm ilk aydan sonraysa "ilk değer"), ardından sürümler
- * sırasıyla. Ekran yeni → eski gösterir
+ * İşveren SGK'nın yasal orandan farklı olduğu en eski AÇIK ay (sahibin kararı, 30 Kasım 2026: teşvik yok, yasal oran
+ * açık en eski aydan girilir; docs/AYARLAR.md §3). Yalnız bu aya bakmak yetmez: bu ay %19,75 iken açık geçen ay %15,75
+ * kalabilir. `values` seçilebilir ayların değeri; kapalı aylar eski oranla kalır, sayılmaz. Hepsi yasal oransa null
  */
-export function historyOf(versions: readonly SettingVersion[] | undefined, key: VersionKey, base: number, branchId = ""): HistoryRow[] {
-  const list = versionsOf(versions, key, branchId);
-  const rows: HistoryRow[] = [];
-  if (!list.length || list[0].fromMonth > BASE_MONTH) rows.push({ id: null, fromMonth: null, value: base, note: null, createdBy: null, createdAt: null });
-  for (const v of list) rows.push({ id: v.id ?? null, fromMonth: v.fromMonth, value: v.value, note: v.note ?? null, createdBy: v.createdBy ?? null, createdAt: v.createdAt ?? null });
-  return rows;
+export function sgkOffLegal(
+  values: Readonly<Record<string, number | undefined>>,
+  months: readonly string[],
+  closed: readonly string[],
+  legal: number,
+): { month: string; value: number } | null {
+  const shut = new Set(closed);
+  for (const m of [...months].sort()) {
+    const v = values[m];
+    if (v !== undefined && !shut.has(m) && Math.abs(v - legal) > 1e-9) return { month: m, value: v };
+  }
+  return null;
 }
 
-/** Bugünden sonraki ilk kayıtlı değişiklik (ör. "Ocak 2027'den itibaren %19,75"); yoksa null */
-export function upcomingChange(versions: readonly SettingVersion[] | undefined, key: VersionKey, currentMonth: string, branchId = ""): SettingVersion | null {
-  return versionsOf(versions, key, branchId).find((v) => v.fromMonth > currentMonth) ?? null;
+/** sgkOffLegal'ın yönlendirmesi: "Açık Kasım 2026'da işveren SGK %15,75, yasal orandan 4 puan farklı: …" */
+export function sgkOffLegalText(off: { month: string; value: number }, legal: number): string {
+  const points = (Math.abs(off.value - legal) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  return `Açık ${fromMonthText(off.month)} ayında işveren SGK ${pctText(off.value)}, yasal orandan ${points} puan farklı: Maaşlar › SGK oranları'nda ${fromMonthText(off.month)} seçip "şu aydan itibaren" ${pctText(legal)} girin (kapalı aylar eski oranla kalır).`;
 }
 
 /**

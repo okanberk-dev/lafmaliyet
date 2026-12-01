@@ -421,7 +421,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                 month={month}
                 icon={<Trophy />}
                 title="En çok kâr getiren"
-                description="Birim kâr × satış adedi"
+                description="Birim kâr × ayın satış adedi; birim kâr bugünkü ürün kartı ve ayarlarıyla (fiyat, KDV, fire, komisyon bugünün)"
                 columns={[{ label: "Satış", numeric: true }, { label: "Toplam kâr", numeric: true }]}
                 rows={d.topProducts.map((x) => ({
                   id: x.p.product.id,
@@ -1158,7 +1158,7 @@ function CategoriesTab({ d, target, menu }: { d: DashboardData; target: number; 
           : other
             ? `${monthLabel(d.month)} ürün satış raporu yok; satış adedi ve satış ağırlıklı marj ${monthLabel(d.categoryMonth)} satışlarından.`
             : `Satış adedi ve satış ağırlıklı marj ${monthLabel(d.categoryMonth)} satışlarına göredir.`
-      }`}
+      } Marj ve kâr bugünkü ürün kartı ve ayarlarıyla (fiyat, KDV, fire, komisyon bugünün); aydan yalnız satış adedi.`}
     />
   );
 }

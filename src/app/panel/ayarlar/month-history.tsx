@@ -35,7 +35,16 @@ export interface MonthChangeRow {
  * Ayarlar › Ay bazlı değişiklikler: kayıtlı her "şu aydan itibaren" değişiklik ve kaldırma (removeSettingChange). Yanlış
  * aya yazılan değişiklik buradan kaldırılır: o aydan sonraki değişikliğe kadar önceki değer geçer
  */
-export function MonthChangesCard({ rows, current }: { rows: MonthChangeRow[]; current: string }) {
+export function MonthChangesCard({
+  rows,
+  current,
+  branchOnly = null,
+}: {
+  rows: MonthChangeRow[];
+  current: string;
+  /** Tek şube seçili (şube ayrımı): liste yalnız o şubenin POS oranını taşır; öbür şubeler Tümü'nde */
+  branchOnly?: string | null;
+}) {
   const [ask, setAsk] = useState<MonthChangeRow | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -58,6 +67,11 @@ export function MonthChangesCard({ rows, current }: { rows: MonthChangeRow[]; cu
       summary={rows.length ? `${rows.length} değişiklik` : "Değişiklik yok"}
     >
       <CardContent>
+        {branchOnly ? (
+          <p className="mb-2 text-xs leading-5 text-ink-mute">
+            {branchOnly} seçili: POS oranında yalnız bu şubenin değişiklikleri listede. Öbür şubelerin POS oranı için şube seçicide Tümü&apos;ne geçin.
+          </p>
+        ) : null}
         {rows.length ? (
           <ul className="divide-y divide-line">
             {rows.map((r) => (

@@ -110,6 +110,19 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
       v.value,
     ]);
 
+  /** Sürümlerin tamamı (kimin girdiği, not, tarih dahil): Geri al değişmeyen sürüme dokunmaz */
+  const fullVersions = async () =>
+    (await db.select().from(s.settingVersions).orderBy(asc(s.settingVersions.key), asc(s.settingVersions.branchId), asc(s.settingVersions.fromMonth))).map((v) => [
+      v.id,
+      v.key,
+      v.branchId,
+      v.fromMonth,
+      v.value,
+      v.note,
+      v.createdBy,
+      v.createdAt.toISOString(),
+    ]);
+
   const figures = async (month: string) => {
     const model = await dataset.loadModel({ scope: "marina" });
     const p = model.personnelFor(month);
@@ -198,13 +211,17 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
     // İlk aydan 330, bu aydan 350; geçen aydan itibaren 340 yazılıp geri alınır (inceleme bulgusu 3)
     const first = await settings.saveSettings({ mealCardDaily: 350 }, { mode: "from", month: NOW });
     assert.ok(first.ok);
+    // Bu aydaki sürümü başkası girmiş gibi: geri alma ona dokunmaz (kimin girdiği ve notu korunur)
+    await db.update(s.settingVersions).set({ createdBy: "Sahip", note: "Sahibin kaydı" }).where(eq(s.settingVersions.fromMonth, NOW));
     const before = await versions();
+    const fullBefore = await fullVersions();
     const res = await settings.saveSettings({ mealCardDaily: 340 }, { mode: "from", month: PREV });
     assert.ok(res.ok, res.ok ? "" : res.error);
     assert.equal((await figures(PREV)).st.mealCardDaily, 340);
     const back = await settings.restoreSettingChanges(res.data.undo);
     assert.ok(back.ok, back.ok ? "" : back.error);
     assert.deepEqual(await versions(), before, "sürümler değişiklikten önceki hâlinde");
+    assert.deepEqual(await fullVersions(), fullBefore, "değişmeyen sürümlerin kimin girdiği, notu, tarihi ve kimliği aynı");
     assert.equal((await figures(PREV2)).st.mealCardDaily, 330);
     assert.equal((await figures(PREV)).st.mealCardDaily, 330, "geçen ay eski değerinde (bu ayın 350'si değil)");
     assert.equal((await figures(NOW)).st.mealCardDaily, 350);
@@ -232,6 +249,49 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
     assert.equal(closedBack.ok, false);
     assert.match(closedBack.ok ? "" : closedBack.error, /kapalı/);
     assert.deepEqual(await versions(), mid);
+  });
+
+  test("Geri al: kapalı ay sunucuda önceki ve sonraki listenin farkından bulunur (elle hazırlanmış istek kapalı ayı değiştiremez)", async () => {
+    await db.insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { [PREV]: { at: new Date().toISOString(), by: "Yönetici" } } } });
+    const mid = await fullVersions();
+    // Bildirilen aralık ileride (açık) ama "önceki" liste kapalı ayın değerini değiştiriyor
+    const forged = await settings.restoreSettingChanges([
+      {
+        key: "mealCardDaily",
+        branchId: "",
+        after: [{ fromMonth: "2000-01", value: 330 }],
+        before: [
+          { fromMonth: "2000-01", value: 330 },
+          { fromMonth: PREV, value: 400 },
+          { fromMonth: NOW, value: 330 },
+        ],
+        affected: { from: NEXT, through: null },
+      },
+    ]);
+    assert.equal(forged.ok, false);
+    assert.match(forged.ok ? "" : forged.error, /kapalı/);
+    assert.deepEqual(await fullVersions(), mid);
+  });
+
+  test("şubenin POS oranı değişikliği kaldırılınca sütun bu ayın oranına döner; şube formunun sonraki kaydı kaldırılanı yeniden yazmaz", async () => {
+    const res = await branches.updateBranch({ id: "marina", posRate: 0.03 });
+    assert.ok(res.ok, res.ok ? "" : res.error);
+    const column = async () => (await db.select({ posRate: s.branches.posRate }).from(s.branches).where(eq(s.branches.id, "marina")))[0].posRate;
+    assert.equal(await column(), 0.03);
+    const [row] = await db.select().from(s.settingVersions).where(eq(s.settingVersions.fromMonth, NOW));
+    const removed = await settings.removeSettingChange(row.id);
+    assert.ok(removed.ok, removed.ok ? "" : removed.error);
+    assert.match(removed.ok ? removed.data.text : "", /^Marina POS oranı/, "işlem geçmişi şubenin adını taşır");
+    assert.equal(await column(), 0.025, "Şubeler listesi ve form kaldırılan oranı göstermez");
+    const v = await versions();
+    // Form yalnız ad değişirken sütundaki oranı gönderir: bu ayın oranıyla aynı, sürüm yazılmaz
+    const again = await branches.updateBranch({ id: "marina", name: "Marina", posRate: await column() });
+    assert.ok(again.ok, again.ok ? "" : again.error);
+    assert.deepEqual(await versions(), v);
+    assert.deepEqual(
+      v.filter((x) => x[0] === "posRate" && x[1] === "marina"),
+      [["posRate", "marina", "2000-01", 0.025]],
+    );
   });
 
   test("Ay bazlı değişiklikler listesi: başlangıç sürümü yok, kaldırılınca önceki değer geçer; ayarın ayı seçilen ayın değeri", async () => {

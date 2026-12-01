@@ -18,6 +18,7 @@ import { consistency, dashboard, stockVatSummary } from "../src/lib/calc/insight
 import type { Dataset, Settings } from "../src/lib/calc/types";
 import { monthSummary } from "../src/lib/mcp/answers/month";
 import { settingsAt, type SettingVersion } from "../src/lib/month-settings";
+import type { SiteSalesMonth } from "../src/lib/site-sales/schema";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
@@ -143,4 +144,43 @@ test("Excel: geçen ayın dosyasında Personel, Sayım ve Ayarlar sayfaları ayn
   const now = sheetValues(buildWorkbook(after, NOW, extras), "Ayarlar");
   assert.ok(now.some((r) => r.includes("Satış KDV oranı") && r.includes(0.2)));
   assert.ok(now.some((r) => r.some((c) => typeof c === "string" && c.includes("Ekim 2026 ayında geçerli"))));
+});
+
+test("satış listesi olmayan ayın tüketimi: online malzeme ve fire'sız oran aynı ayın fire'ıyla (fire bir kez)", () => {
+  // Ekim'in satış listesi yok (oran Eylül'ün satırlarından), Ekim'de 100 Latte M online satıldı (siteye bağlı)
+  const none = { orders: 0, grossMinor: 0, discountMinor: 0, deliveryMinor: 0, refundedMinor: 0, netMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 };
+  const latte = base.products.find((p) => p.name === "Latte" && p.size === "M")!;
+  const site: SiteSalesMonth = {
+    month: NOW,
+    pulledAt: `${NOW}-20T06:00:00.000Z`,
+    now: `${NOW}-20T06:00:00.000Z`,
+    from: `${NOW}-01`,
+    to: `${NOW}-20`,
+    closed: false,
+    cafe: { ...none, orders: 100, grossMinor: 2_000_000, netMinor: 2_000_000, kdvMinor: 181_818, lines: [{ menuItemId: "mnu-0003", size: "M", name: "Latte", qty: 100, listMinor: 2_000_000 }] },
+    shop: { ...none },
+    karaoke: { bookings: 0, collectedMinor: 0, refundedMinor: 0, netMinor: 0, refundPendingMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 },
+    manual: { orders: 0, grossMinor: 0, netMinor: 0 },
+  };
+  const online = (d: Dataset): Dataset => ({
+    ...d,
+    products: d.products.map((p) => (p.id === latte.id ? { ...p, siteMenuId: "mnu-0003", siteMenuSlot: "M" as const } : p)),
+    siteSales: [site],
+  });
+  const fireOf = (fire: number, from: string | null) => {
+    const v: SettingVersion[] = from ? [{ key: "fire", branchId: "", fromMonth: "2000-01", value: base.settings.fire }, { key: "fire", branchId: "", fromMonth: from, value: fire }] : [];
+    const st = { ...base.settings, fire };
+    return createModel(online({ ...base, settings: st, settingsBase: from ? base.settings : st, settingVersions: v }));
+  };
+  // Fire Ekim'den %10 / baştan beri %10: Ekim'in tüketimi aynı olmalı (Eylül'ün fire'ı Ekim'e karışmaz)
+  const changed = fireOf(0.1, NOW);
+  const always = fireOf(0.1, null);
+  assert.notEqual(base.settings.fire, 0.1);
+  assert.equal(changed.monthSales(NOW).lines.length, 0, "ön koşul: Ekim'in satış listesi yok");
+  assert.ok((changed.onlineMonth(NOW)?.mappedCost ?? 0) > 0, "ön koşul: Ekim'in online eşlenen maliyeti var");
+  const a = changed.cogsConsumption(NOW);
+  const b = always.cogsConsumption(NOW);
+  assert.ok(Math.abs(a.material - b.material) < 1e-6, `malzeme ${a.material} / ${b.material}`);
+  assert.ok(Math.abs(a.fireFree - b.fireFree) < 1e-6, `fire'sız ${a.fireFree} / ${b.fireFree}`);
+  assert.ok(Math.abs(a.recipe - b.recipe) < 1e-6, `reçeteye göre ${a.recipe} / ${b.recipe}`);
 });

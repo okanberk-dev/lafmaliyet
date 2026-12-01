@@ -539,9 +539,8 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
 - [ ] Vercel planı (Hobby ticari kullanıma izin vermiyor, günlük 1 saat): Pro kararı. Vercel'de `ADMIN_2FA_REQUIRED=1`;
   Ayarlar › Hata kaydı "Güvenlik politikası uygulanabilir" deyince `CSP_ENFORCE=1`.
 - [ ] Yayından sonra el kontrolü ve belge tarayıcının gerçek iPhone / Android'de denenmesi; muhasebecinin adresi (Ayarlar ›
-  Muhasebeci paketi); SGK işveren oranı kararı (%15,75 / %19,75: Gelir-gider ve Maaşlar Ayarlar'ın oranını, nakit
-  planının bordrosu yasal %19,75'i kullanır; Vergi'deki "oranı eşitle" uyarısı bölümle kalktı, oran Maaşlar › SGK
-  oranları'ndan değişir); yedekten geri yükleme provası; dış sağlık izleyicisi.
+  Muhasebeci paketi); SGK işveren oranı: karar verildi (30 Kas, teşvik yok): %19,75; L10 birleşince
+  veri adımı: Maaşlar › SGK oranları'nda açık en eski ay seçilip "şu aydan itibaren" %19,75 (docs/AYARLAR.md §3); yedekten geri yükleme provası; dış sağlık izleyicisi.
 - [ ] laffogato.net veritabanının (Neon) kotası 24 Kasım'da doldu. Online sipariş, karaoke ve menü eşitlemesi duruyor. Ücretli plana geçin ya da Coolify'a taşıyın.
 - [ ] Marina gün sonu e-postasının alıcılarına bakın: 25 Kasım'dan (#141) beri yalnız Kasa › Rapor alıcıları alır (sabah
   e-postasının adresleri artık almaz). Gün sonu e-postasını almak isteyen adres Rapor alıcıları'nda olmalı.

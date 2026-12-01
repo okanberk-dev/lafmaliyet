@@ -512,6 +512,7 @@ async function SettingsContent() {
       <MonthChangesCard
         rows={monthChangeRows(model.ds.settingVersions, model.ds.settingsBase ?? model.settings, branchNames, effectiveMonths.closed)}
         current={effectiveMonths.current}
+        branchOnly={manyBranches ? (model.ds.branchView?.name ?? null) : null}
       />
       <StockValuationCard
         start={company.fifoStart}

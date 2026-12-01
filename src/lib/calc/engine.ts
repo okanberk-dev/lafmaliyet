@@ -2569,17 +2569,18 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Oranın ayı: ayın listesi, yoksa son satış ayı (öncesinde yoksa ilk satış ayı; onlineMonth'taki gibi)
     const ratioMonth = sales.lines.length ? month : (salesMonths.filter((m) => m <= month).at(-1) ?? salesMonths[0] ?? null);
     const ref = ratioMonth ? monthSales(ratioMonth) : null;
-    // Ürün fire payının dışındaki oran: eşleşen reçeteli satırların malzeme toplamı ÷ maliyeti
+    // Ayın fire ve KDV oranı (docs/AYARLAR.md): oran sonradan değişse de geçmiş ayın tüketimi kendi değeriyle
+    const sm = stOf(month);
+    // Ürün fire payının dışındaki oran: eşleşen reçeteli satırların malzeme toplamı ÷ maliyeti. Maliyet BU ayın fire'ıyla
+    // (costInMonth): oranın ayı (ratioMonth) başka bir ay olsa da malzeme (satış ve online eşlenen maliyet) ile aynı
+    // tabanda kalır, fire bir kez düşülür
     let ing = 0;
     let cost = 0;
     for (const l of ref?.lines ?? []) {
       if (!l.product || l.noRecipe || !l.matched || !(l.product.cost > 0)) continue;
       ing += l.line.qty * l.product.ingredientTotal;
-      // Satırın birim maliyeti kendi ayının fire'ıyla (costInMonth): oran malzemeyle aynı tabanda
-      cost += l.line.qty * (l.unitCost ?? l.product.cost);
+      cost += l.line.qty * costInMonth(l.product, sm);
     }
-    // Ayın fire ve KDV oranı (docs/AYARLAR.md): oran sonradan değişse de geçmiş ayın tüketimi kendi değeriyle
-    const sm = stOf(month);
     const fireFreeRatio = cost > 0 ? ing / cost : 1 / (1 + sm.fire);
     let basis: CogsConsumption["basis"] = "recipe";
     let material = sales.cost + (online?.material ?? 0);

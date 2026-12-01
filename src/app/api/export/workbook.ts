@@ -460,7 +460,11 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
     { x: 3, y: 1, landscape: true },
   );
   const ukHeader = headerRow(uk, colHeaders(uk));
-  ukHeader.getCell("mp").note = "Birim kâr × satış adedi. Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.";
+  // Ürün kartı bugünün (docs/AYARLAR.md §2): ayın yalnız adedi; ayın brüt kârı Satış sayfasında ayın ayarıyla
+  const today = "Bugünkü ürün kartı ve ayarlarıyla (fiyat, KDV, fire, komisyon bugünün; Ayarlar sayfasındaki ayın oranı değil).";
+  ukHeader.getCell("mp").note = `Birim kâr × satış adedi. ${today} Ayın ayarıyla brüt kâr Satış sayfasında. Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.`;
+  ukHeader.getCell("mn").note = `Net satış × satış adedi. ${today}`;
+  for (const k of ["net", "kom", "cost", "fire"]) ukHeader.getCell(k).note = today;
   for (const k of ["profit", "margin", "ratio", "sug"]) ukHeader.getCell(k).note = "Reçetesi boş (Durum: Reçete yok) üründe boş: maliyeti bilinmiyor.";
   for (const p of model.products) {
     const qty = sold.get(p.product.id) ?? 0;
@@ -903,7 +907,7 @@ function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: Retur
   lines.push({ k: `Faturaya göre maliyet oranı (${name} alımları)`, v: d.invoiceCostRatio, fmt: PCT, note: d.profitBasis.sharedNote ?? undefined });
   const best = d.bestProduct;
   lines.push({ k: `${name} ayında en çok kâr getiren ürün`, v: best ? (best.p.product.size === "Tek" ? best.p.product.name : `${best.p.product.name} (${best.p.product.size})`) : null });
-  if (best) lines.push({ k: "… o ürünün brüt kârı", v: best.profit });
+  if (best) lines.push({ k: "… o ürünün brüt kârı (bugünkü ürün kartıyla)", v: best.profit });
   lines.push({ k: "Fiyatı gözden geçirilmesi gereken ürün sayısı (Düşük kâr)", v: d.lowProfitCount, fmt: "#,##0" });
 
   lines.push({ k: "" });

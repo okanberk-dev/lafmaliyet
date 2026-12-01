@@ -20,8 +20,13 @@ aydan itibaren (geçmiş aylar değişmez). Alanlar seçilen ayın kayıtlı de�
 hesaplanır. Kapalı aya dokunan değişiklik reddedilir (DONEM-KAPANISI.md). Şubeler ekranı şubenin bu ayki oranını gösterir.
 
 Kayıttan sonraki "Geri al" sürümleri kayıttan önceki hâline döndürür (seçilen ayın eski değeri geri gelir); anahtar bu
-arada yeniden değiştiyse ya da ay kapandıysa reddedilir. Ayarlar › Ay bazlı değişiklikler kayıtlı her değişikliği listeler
-(başlangıç değeri hariç); yanlış aya yazılan değişiklik oradan kaldırılır, o aylar önceki değere döner.
+arada yeniden değiştiyse ya da değeri değişecek bir ay kapandıysa reddedilir (değişecek aylar sunucuda önceki ve sonraki
+sürümlerin farkından bulunur). Yalnız eklenen, silinen ya da değeri değişen sürüm yazılır; öbürlerinin kimin girdiği ve
+notu korunur. Geri al iki adımdır (ay bazlı ayarlar, sonra öbürleri); ikinci adım düşerse ekran bunu söyler. Ayarlar › Ay bazlı değişiklikler kayıtlı her değişikliği listeler
+(başlangıç değeri hariç); yanlış aya yazılan değişiklik oradan kaldırılır, o aylar önceki değere döner. Şubenin POS
+oranı kaldırılınca ya da geri alınınca şubenin sütunu bu ayın oranına çekilir (Şubeler listesi ve formu onu gösterir);
+şube formu POS oranını yalnız değiştiyse gönderir. Tek şube seçiliyken liste yalnız o şubenin POS oranını taşır (öbür
+şubeler Tümü'nde).
 
 ## 2. Kurallar (kod: `src/lib/month-settings.ts`, `src/server/setting-versions.ts`; testler `tests/ay-ayarlari.test.ts`, `tests/ay-ayarlari-db.test.ts`)
 
@@ -31,14 +36,17 @@ arada yeniden değiştiyse ya da ay kapandıysa reddedilir. Ayarlar › Ay bazl�
   olmayan anahtar varsayılanı okur; ilk değişikliği başlangıç değerini de sürüm olarak yazar.
 - "Yalnız bu ay": ertesi aya eski değer yazılır. Önceki sürümle aynı değeri taşıyan gereksiz sürüm silinir.
 - Değişiklik işlem geçmişine "İşveren SGK %15,75 → %19,75 (Ocak 2027'den itibaren)" biçiminde yazılır.
-- Bir ayın her rakamı ve metni o ayın ayarıyla okunur (motorda `settingsAt(ay)`): Gelir-gider, Genel bakış ve
+- Bir ayın her rakamı ve metni o ayın ayarıyla okunur: Gelir-gider, Genel bakış ve
   kırılımları, Satışlar'ın maliyeti ve brüt kârı (ürünün maliyeti ayın fire'ıyla; ürüne özel fire korunur), online
-  satışın malzemesi, Sayım'ın KDV özeti, Maaşlar, Tutarlılık, asistanın ay özeti ve dışa aktarılan ay dosyasının Personel, Sayım ve
+  satışın malzemesi, reçeteye göre mal tüketimi (satış listesi olmayan ayda oran başka aydan gelse de ayın fire'ıyla),
+  Sayım'ın KDV özeti, Maaşlar, Tutarlılık, asistanın ay özeti ve dışa aktarılan ay dosyasının Personel, Sayım ve
   Ayarlar sayfaları (Ayarlar sayfası "<ay> ayında geçerli" der). Gösterilen aylarda oran farklıysa açıklama "ay ay %10 /
   %20" yazar.
 - Bu ayın ayarı yalnız bugüne ait şeylerde: ürün kartı, reçete maliyeti, önerilen fiyat, fiyat onayları ve ürün
   sıralamaları (en çok satanlar, kategori marjı: ürünün bugünkü fiyatı ve ayarıyla, geçmiş ayın yalnız adedi), yeni
-  malzemeye önerilen alış KDV'si, kasa fiyat listesi, Ayarlar formu ve ileriye dönük nakit planı.
+  malzemeye önerilen alış KDV'si, kasa fiyat listesi, Ayarlar formu ve ileriye dönük nakit planı. Genel bakış'ın "En
+  kârlı ürünler" ve Kategoriler sekmesi ile dışa aktarılan dosyanın Ürün Kârlılık sayfası bunu yazar ("bugünkü ürün
+  kartı ve ayarlarıyla").
 - Tek şube görünümü genel ayarların sürümlerini ve yalnız o şubenin POS oranı geçmişini alır (şube ayrımı).
 
 ## 3. SGK işveren oranı (sahibin kararı, 30 Kasım 2026)
@@ -46,7 +54,8 @@ arada yeniden değiştiyse ya da ay kapandıysa reddedilir. Ayarlar › Ay bazl�
 Ek teşvik yok: işveren SGK oranı yasal **%19,75**'tir (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi). Eski
 tablodan gelen oran %15,75'ti. Kodun varsayılanı değişmez; bu bir veri adımıdır: birleşmeden sonra Maaşlar › SGK
 oranları'nda açık en eski ay seçilip "şu aydan itibaren" %19,75 girilir. Kapalı aylar %15,75 ile kalır. Nakit planının SGK
-satırı yasal bordroyla zaten %19,75'i kullanır. Bu ayın oranı yasal orandan farklıysa Ayarlar ve Maaşlar bunu yazar.
+satırı yasal bordroyla zaten %19,75'i kullanır. Açık aylardan birinin oranı yasal orandan farklıysa Ayarlar ve Maaşlar
+en eski o ayı ve farkı ("4 puan") yazar.
 
 ## 4. Bordro ve stopaj kuralları (kod: `src/lib/bordro/rules-2026.ts`, `rules-2027.ts`; testler `tests/bordro.test.ts`, `tests/bordro-2027.test.ts`)
 

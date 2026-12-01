@@ -10,6 +10,9 @@ import { test } from "node:test";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import {
+  sgkOffLegal,
+  sgkOffLegalText,
+  versionDiff,
   affectedText,
   BASE_MONTH,
   branchPosRateAt,
@@ -17,13 +20,11 @@ import {
   changeMonthOptions,
   closedMonthIn,
   fromMonthAblative,
-  historyOf,
   numberAblative,
   planChange,
   redundantMonths,
   removalEffect,
   settingsAt,
-  upcomingChange,
   valueAt,
   versionsOf,
   versionValueValid,
@@ -147,7 +148,7 @@ test("kaldırmanın etkisi ve kapalı ay kilidi", () => {
   assert.equal(closedMonthIn({ from: "2026-11", through: null }, ["2027-02"]), "2027-02", "ileri kapalı ay da (sonu açık değişiklik)");
 });
 
-test("metinler: ayrılma eki yılın okunuşuna göre; geçmiş satırı; ileri değişiklik; seçilebilir aylar", () => {
+test("metinler: ayrılma eki yılın okunuşuna göre; işlem geçmişi satırı; seçilebilir aylar", () => {
   assert.deepEqual([2025, 2026, 2027, 2028, 2029, 2030, 2033, 2040, 2050, 2100].map((y) => `${y}'${numberAblative(y)}`), [
     "2025'ten",
     "2026'dan",
@@ -168,17 +169,6 @@ test("metinler: ayrılma eki yılın okunuşuna göre; geçmiş satırı; ileri 
   assert.equal(changeLogText("isverenSgk", 0.1575, 0.1975, { from: "2027-01", through: null }), "İşveren SGK %15,75 → %19,75 (Ocak 2027'den itibaren)");
   assert.equal(changeLogText("posRate", 0.02, 0.025, { from: "2026-12", through: null }, "Marina"), "Marina POS oranı %2 → %2,5 (Aralık 2026'dan itibaren)");
   const versions = [v("isverenSgk", "2026-09", 0.1975), v("isverenSgk", "2027-01", 0.2)];
-  assert.deepEqual(
-    historyOf(versions, "isverenSgk", 0.1575).map((r) => [r.fromMonth, r.value]),
-    [
-      [null, 0.1575],
-      ["2026-09", 0.1975],
-      ["2027-01", 0.2],
-    ],
-  );
-  assert.equal(historyOf([v("isverenSgk", BASE_MONTH, 0.1575)], "isverenSgk", 0.1575).length, 1, "başlangıç sürümü varsa taban satırı yok");
-  assert.equal(upcomingChange(versions, "isverenSgk", "2026-11")?.fromMonth, "2027-01");
-  assert.equal(upcomingChange(versions, "isverenSgk", "2027-01"), null);
   assert.equal(valueAt(versionsOf(versions, "isverenSgk"), 0.1575, "2026-08"), 0.1575);
   const opts = changeMonthOptions("2026-06", "2026-11");
   assert.equal(opts[0], "2026-06");
@@ -264,4 +254,27 @@ test("şubenin POS oranı motorda ayına göre (kütükteki şube); kütükte ol
   assert.equal(m.posRateAt("tuzla", "2026-10"), 0.025);
   assert.equal(m.posRateAt("baska", "2026-09"), base.settings.komisyon);
   assert.equal(m.posRateAt("baska", "2026-10"), 0.03);
+});
+
+test("SGK yasal oran uyarısı: yasal orandan farklı en eski AÇIK ay (yalnız bu ay değil); fark puanla", () => {
+  const months = ["2026-10", "2026-11", "2026-12"];
+  // Aralık'tan itibaren %19,75 girildi, açık Kasım %15,75'te kaldı; Ekim kapalı
+  const values = { "2026-10": 0.1575, "2026-11": 0.1575, "2026-12": 0.1975 };
+  const off = sgkOffLegal(values, months, ["2026-10"], 0.1975);
+  assert.deepEqual(off, { month: "2026-11", value: 0.1575 });
+  const text = sgkOffLegalText(off!, 0.1975);
+  assert.match(text, /Açık Kasım 2026 ayında işveren SGK %15,75, yasal orandan 4 puan farklı/);
+  assert.doesNotMatch(text, /%4/);
+  assert.equal(sgkOffLegal({ ...values, "2026-11": 0.1975 }, months, ["2026-10"], 0.1975), null, "kapalı ay sayılmaz");
+});
+
+test("Geri al'ın farkı: değeri değişen aylar sunucuda önceki ve sonraki listeden", () => {
+  const v = (fromMonth: string, value: number) => ({ key: "kdv" as const, branchId: "", fromMonth, value });
+  const before = [v("2000-01", 0.1), v("2026-11", 0.2)];
+  const after = [v("2000-01", 0.1), v("2026-09", 0.15), v("2026-11", 0.2)];
+  const d = versionDiff(before, after, 0.1)!;
+  assert.deepEqual({ from: d.from, through: d.through }, { from: "2026-09", through: "2026-10" });
+  assert.equal(d.differs("2026-10"), true);
+  assert.equal(d.differs("2026-11"), false);
+  assert.equal(versionDiff(before, [...before], 0.1), null);
 });

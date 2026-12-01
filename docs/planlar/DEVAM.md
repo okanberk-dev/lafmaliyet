@@ -657,7 +657,8 @@ doğrulanınca. Sonra Vercel'den `MODPOS_*` değişkenleri silinir; Aşama 3 (ta
 6. Yayından sonra el kontrolü (10 dk): kasa raporu, fatura, Z e-postası, raporlar; belge tarayıcı gerçek iPhone ve
    Android'de (vizör, otomatik çekim, tarama ekranı).
 7. Ayarlar › Muhasebeci paketi'ne muhasebecinin adresi; Marina gün sonu e-postası alıcıları Kasa › Rapor alıcıları'nda.
-8. Muhasebeciyle: SGK işveren oranı (%15,75 mi %19,75 mi).
+8. SGK işveren oranı: karar verildi (30 Kasım, teşvik yok): %19,75. L10 birleşince veri adımı: Maaşlar › SGK oranları'nda
+   açık en eski ay seçilip "şu aydan itibaren" %19,75 girilir (docs/AYARLAR.md §3).
 9. Yedekten geri yükleme provası (docs/YEDEK.md § 9) ve dış sağlık izleyicisi (`/api/health?isler=1`, ör. UptimeRobot).
 10. Gerçek Z / fiş fotoğrafları (adları gizlenmiş) — tarayıcı ve okuma regresyon seti için.
 11. ModPOS kaldırıldıktan sonra Vercel'den `MODPOS_API_KEY`, `MODPOS_API_KEY_*`, `MODPOS_SYNC_FROM`, `MODPOS_API_URL`,
