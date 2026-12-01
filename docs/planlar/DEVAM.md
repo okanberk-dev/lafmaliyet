@@ -18,6 +18,14 @@ köşk planını ve karaokeyi yüklüyor, o ürünler sitesiz kasada düzenlenem
 şubeye `panel` kipini kapatıyor (tasarımdaki "doğuştan panel" koda geçmemiş). Sıradaki: DS-1 (panel, Ş-E9) ve DS-2 (kasa,
 Ş-E9); sonra DS-4/5/6 (franchise), model A işleri ilk kiracı belli olunca (DS-8 → DS-12). Sahibe 6 soru §7'de.
 
+## SÜR1 panel (1 Aralık 2026): sürüm 0.2.0 ve sürüm notları (dal surum-0-2-0)
+
+Sahibin 1 Aralık 10:05 isteği ("sürüm numaraları güncellensin"); kasa (0.4.0) ve site (0.2.0) aynı
+deseni uyguladı. Panelde: `package.json` 0.2.0, kullanıcıya dönük `SURUM-NOTLARI.md`, Ayarlar sayfasının altında "Asil yönetim
+paneli 0.2.0 (commit)" (`src/lib/version.ts`; commit `VERCEL_GIT_COMMIT_SHA` ya da `SOURCE_COMMIT`), CI'da zorunlu olmayan
+"sürüm uyarısı" işi (`scripts/ci/surum-uyarisi.mjs`), AGENTS.md ve KALANLAR §2'de kural. Sıradaki PR'lar sürümü kurala göre artırır
+(özellik 0.3.0, düzeltme 0.2.1) ve notlara satır yazar.
+
 ## ÜE2 (1 Aralık 2026): Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün (dal ue2-eslestirme-acikla-ve-urun-ac)
 
 Eşleştirme penceresine i açıklaması (`match-info.ts`; sitesiz şubede "site" sözü yok), "Yeni ürün aç" (`createProductForSalesLine`; her
@@ -48,6 +56,17 @@ değil) tamsayı kuruşa sabitler; beklenen değerler `tests/fixtures/kapali-ay-
 (hesap kuralı sürümü) gelirse kapalı aylar eski değerde KALMALI; dosya `KAPALI_AY_CIPASI_YAZ=1 npx tsx --test
 tests/kapali-ay-cipasi.test.ts` ile yalnız farkı okuyarak yeniden üretilir. `close()` (calc ve export-workbook testleri)
 para mutlak 0,005 ₺ ve eski göreli eşik birlikte / oran göreli olarak ayrıldı. Sıradaki: PR 2 ölçüm betiği (salt okur, canlı kopyada).
+
+## EX1-PR2 (1 Aralık 2026): ölçüm betiği (dal ex1-olcum-betigi)
+
+`scripts/olcum/ex1-fark.ts`: yerel canlı kopyada Excel kalıntısı düzeltmelerinin ay ay rakam etkisi, SALT OKUR. Bağlantı
+`default_transaction_read_only` ile açılır ve `show transaction_read_only` ile doğrulanır; adres localhost / 127.0.0.1 / ::1
+değilse bağlanmadan durur; betikte yazan SQL deyimi yok (test tarar). Kopya `lm_yedek_prova` 7 göç geride olduğundan kopyanın
+kopyası (`createdb -T lm_yedek_prova lm_ex1_olcum`) `npm run db:migrate` ile güncellenip ölçüldü; asıl kopyaya dokunulmadı.
+Ölçüm bugünkü motoru çalıştırır, sürüm 2 ve 3'ü kendi hesabıyla taklit eder (hücre hücre kuruşlama; `payrollFromModel`):
+`src/` değişmedi. Çıktı kişi adı yazmaz. Rakamlar ve sahibe söylenecek tutarlar `~/Downloads/lafmaliyet-ekler/ex1-olcum-sonucu.md`
+ve PR açıklamasında; PR 5, 9, 10 ve 12'nin "sahibe söylenecek" kısmı oradan alınır. Kopya 26 Kasım tarihli: canlı rakamlar biraz
+farklı olabilir; canlı yedek yenilenince betik aynı komutla yeniden koşar.
 
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
 
