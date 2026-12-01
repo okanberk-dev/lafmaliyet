@@ -2092,8 +2092,9 @@ Anahtar yokken altı uç da `503` döner; panelin geri kalanı ve Kasa raporu es
 
 **Neden.** Sahibin kararı (29 Kasım 2026): "Kasa menüyü her zaman panelden alsın." Tasarım
 [planlar/kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) (§3 uç, §5.1 kip, §11.1 P2). Bu bölüm o işin paneldeki
-ikinci adımıdır: uç, menü işareti ve kip **var**, ama her şubenin kipi `site`tir ve hiçbir ekrandan değiştirilemez.
-**Canlıda hiçbir şey değişmez:** `site` kipindeki kasa bu uca istek atmaz, ürünü ve fiyatı bugünkü yoldan alır.
+ikinci adımıdır: uç, menü işareti ve kip. Varsayılan kip `site`tir; yönetici Şube ayarları › AsilPOS › "Menünün
+kaynağı"ndan değiştirir (P3 `karma`, P6 `panel`: [Kasanın geçiş raporu](#kasanın-geçiş-raporu-30-kasım-2026)).
+`site` kipindeki kasa bu uca istek atmaz, ürünü ve fiyatı bugünkü yoldan alır.
 
 ### İstek
 
@@ -2203,10 +2204,11 @@ kısa ad, renk, gizli), kişi adları.
 Şubenin ayarı: `branch_settings` › grup `pos.menu`, alan `kaynak` (`src/lib/branch-settings/groups.ts` ›
 `POS_MENU_GROUP`): `site` (varsayılan; satırı olmayan şube), `karma`, `panel`. "Diğer şubeyle aynı" yoktur.
 
-- **Seçim (30 Kasım 2026, tasarım P3):** Şube ayarları › AsilPOS bağlantısının altında **"Menünün kaynağı"** kartı
-  (kasası AsilPOS olan ya da kurulumu yapılmış şubede). Yalnız yönetici **site ↔ karma** seçer; **panel** görünür ama
-  kapalı, nedeni yazılı ("Bu geçiş ayrı ekranla gelecek: önce kasanın karşılaştırma raporu temiz olmalı"; tasarım P6,
-  §5.3). Sitesi olmayan şubede **karma** da kapalı (yalnız `panel` alabilir, §5.1). `karma`'nın metni: "Kasa, panelden
+- **Seçim (30 Kasım 2026, tasarım P3 ve P6):** Şube ayarları › AsilPOS bağlantısının altında **"Menünün kaynağı"** kartı
+  (kasası AsilPOS olan ya da kurulumu yapılmış şubede). Yalnız yönetici; düğmeler "Karma'ya al", "Panel'e al", "Siteye
+  geri al" (onay penceresiyle). **site ↔ karma** serbest; **panel** yalnız kasanın raporu şartıyla
+  ([Kasanın geçiş raporu](#kasanın-geçiş-raporu-30-kasım-2026)). Sitesi olmayan şubede **karma** ve **panel** kapalı
+  (sitesiz şubenin geçişi ayrı adım, tasarım §10). `karma`'nın metni: "Kasa, panelden
   eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken
   uygular." Eylem `setMenuKaynagi` (`src/server/actions/menu-kaynagi.ts`): önce menü kilidi, sonra tek yazım işlevi
   (`src/server/asilpos/menu.ts` › `writeMenuKaynagi`: kip ve **yalnız o şubenin** işareti aynı işlemde), İşlem geçmişine
@@ -2217,12 +2219,15 @@ kısa ad, renk, gizli), kişi adları.
 - **`karma`'da kasaya ne gider:** şubenin menüsüne üye her kalem menü ucunun yanıtında (yanıtın biçimi aynı); kasa
   (K2) yalnız `siteMenuId`'si boş kalemleri uygular. Bağsız kalemin şubesi ürün kartından ya da Yeni ürün'den seçilir
   ([SUBE.md](SUBE.md) › Hangi şubede satılacak). `karma` şubesinin menüsündeki bağsız ürün siteye bağlanmaz (kasada
-  ikizi açılırdı; bağlama çekirdeği `karmaMemberBranches` ile reddeder, tasarım §4.2 madde 4).
+  ikizi açılırdı; bağlama çekirdeği `karmaMemberBranches` ile reddeder, tasarım §4.2 madde 4). Şube `panel`'e alınsa da
+  engel, kasa `panel`'e geçtiğini bildirene dek sürer (menü ucunun sorgusundaki `kip`, `pos_menu_kasa:<şube>`): kasa
+  "Panele geç"e basılana dek `karma`da kalır ve siteyi tam eşitler (`src/server/menu/sale-items.ts` ›
+  `KASA_SITEYI_DE_ESITLER`).
 - Kasa kipi iki yerden öğrenir: bağlantı sorusunun yanıtındaki `menu.kaynak` (10 dakikada bir) ve bu ucun `kaynak` alanı.
   Alanın ya da ucun olmaması kipi değiştirmez.
 - **Kasanın raporu:** sorgudaki `uygulanan` (son uyguladığı işaret) ve `kip` katı desenle okunur ve yanıttan sonra
   `integration_state` › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, at }` olarak yazılır; bozuk değer yazılmaz, istek yine
-  yanıtlanır. Ekranı yok (tasarım P6).
+  yanıtlanır. Şube ayarları › "Menünün kaynağı"nda "Kasanın uyguladığı" satırı buradan (P6).
 
 ### Sürüm uyumu ve geri alma
 
@@ -2242,6 +2247,97 @@ kısa ad, renk, gizli), kişi adları.
 kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat anı, kendini onarma, yazım yolları, kalemi
 değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın
 raporu, maliyet ucunda `id`).
+
+## Kasanın geçiş raporu (30 Kasım 2026)
+
+**Neden.** Tasarım [planlar/kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) §5.3 ve §11.1 P6: şube `panel` kipine
+(ürün, ad ve fiyat yalnız panelden) kasanın karşılaştırma raporu temizken alınır; "Engelleyen satır varken panelde kip
+`panel`'e alınamaz (eylem reddeder), kasa da uygulamaz." Kasa tarafı K4 (kasa `docs/03-ENTEGRASYON.md` §4f): geçiş
+döneminde (`karma`) kasada Yönetim › Site ve Asil paneli › "Panele geçişi dene" hiçbir şey yazmadan panelin listesini
+kasanın ürünleriyle karşılaştırır ve özetini bu uca gönderir. **Bu uç canlıda hiçbir şubenin kipini değiştirmez**; kip
+yalnız yöneticinin Şube ayarları'ndaki eylemiyle değişir, kasa `panel`'e kendiliğinden geçmez (kasada "Panele geç").
+
+### İstek
+
+```
+POST /api/panel/pos/menu/rapor
+x-laf-timestamp, x-laf-signature (şubenin kasa anahtarı; yol, sorgu ve gövde imzada)
+content-type: application/json
+
+{ "version": 1, "sube": "marina", "isaret": "41.1796436000", "kaynak": "karma", "kip": "karma",
+  "at": "2026-12-05T21:05:00.000Z", "engelleyen": 1,
+  "genel": [],
+  "sayilar": { "eslesen": 131, "alanFarki": 1, "kasadaVar": 1, "eskiSite": 4, "paneldeVar": 2, "cakisan": 0, "yerel": 3, "zatenPanel": 0 },
+  "satirlar": [ { "tur": "kasada-var", "ad": "Mocha", "panelId": null, "siteMenuId": "mnu-0200",
+                  "detay": "kasada satışta, panelin listesinde yok", "engeller": true } ] }
+```
+
+| Alan | Kural |
+| --- | --- |
+| `version` | 1 |
+| `sube` | Şube kimliği; **anahtarın şubesi olmalı** (değilse 409) |
+| `isaret` | Raporun çıkarıldığı andaki panel listesinin işareti (`"<n>.<p>"`) |
+| `kaynak`, `kip` | Panelin o anki kipi ve kasanın kipi (`site`, `karma`, `panel`) |
+| `at` | Raporun anı (kasanın saati) |
+| `engelleyen` | Engelleyen satır ve genel neden sayısı (gönderilmeyen satırlar dahil); gönderilen engelleyen satırlardan ve genel nedenlerden az olamaz |
+| `genel` | Satıra bağlı olmayan engeller (liste tam gelmedi, bozuk kalem, panel kipi `site`), en çok 20 metin |
+| `sayilar` | `eslesen`, `alanFarki`, `kasadaVar`, `eskiSite`, `paneldeVar`, `cakisan`, `yerel`, `zatenPanel`; eksik alan 0 |
+| `satirlar` | En çok 50 (kasa yalnız engelleyen, alan farkı ve açılacak olanları gönderir): `tur`, `ad`, `panelId`, `siteMenuId`, `detay`, `engeller`. Tanınmayan `tur` adıyla gösterilir |
+
+Bilinmeyen alanlar atılır (kasa yeni alan ekleyebilir). Kişi adı gelmez.
+
+### Yanıtlar
+
+| Durum | Gövde | Ne zaman |
+| --- | --- | --- |
+| 200 | `{"ok":true,"engelleyen"}` | Rapor kabul edildi; şubenin son raporu yazıldı |
+| 400 | `{"error":"invalid","field"}` | Gövde sözleşmeye uymuyor (`field` ilk sorunlu alanın yolu, ör. `satirlar.3.ad`) ya da bilinmeyen sorgu |
+| 401 | `{"error":"unauthorized"}` | İmza yok, yanlış, 5 dakikadan eski ya da hiçbir şubenin anahtarı değil |
+| 409 | `{"error":"wrong_branch","sube","expected"}` | Gövdedeki ya da sorgudaki şube anahtarın şubesi değil (başka şubenin anahtarı); hiçbir şey yazılmaz |
+| 413 | `{"error":"too_large"}` | Gövde 64 KB'tan büyük |
+| 429 | `{"error":"rate_limited"}` + `Retry-After: 60` | Şube başına dakikada 12'den çok rapor |
+| 503 | `{"error":"not_configured"}` | Kasa anahtarı yok |
+| 500 | `{"error":"server_error"}` | Beklenmeyen hata |
+
+Kasa 2xx'te raporun panele gittiğini, 404'te (eski panel) yalnız kasada kaldığını, başka her durumda gidemediğini yazar;
+hiçbiri kasadaki raporu bozmaz. Günlük: `[asilpos menu rapor] anahtar=<şube> durum=… engelleyen=…`.
+
+### Saklama
+
+Şubenin **son** raporu `integration_state` › `pos_menu_rapor:<şube>` = gövdenin doğrulanmış hâli + `alindi` (panelin
+aldığı an, panelin saati); sonraki rapor üzerine yazar. Göç yok. Bozuk satır "rapor yok" sayılır.
+
+### Ekran: Şube ayarları › AsilPOS › "Menünün kaynağı"
+
+- **Panelin istediği** (şubenin kipi) ve **kasanın uyguladığı** (menü ucunun sorgusundaki `kip` ve `uygulanan`, son
+  bildirim anı; `pos_menu_kasa:<şube>`). Kasa hiç sormadıysa "Bilinmiyor" (kip `site` iken sormaz ya da kasa güncel değil);
+  istenenle uygulanan farklıysa neyin beklendiği (kasa gün kapanınca uygular; kasada "Panele geç" bekleniyor).
+- **Kasanın geçiş raporu:** anı, "Engel yok" ya da "N engel", sayılar, genel engeller, satırlar (türü, adı, ayrıntısı;
+  engelleyenler kırmızı). Rapordan sonra menü değiştiyse not düşer (kasa geçmeden önce raporu yeniden çıkarır).
+- **Eylemler** (yalnız yönetici, onay penceresiyle; `setMenuKaynagi`, `src/server/actions/menu-kaynagi.ts`):
+  "Karma'ya al", "Panel'e al", "Siteye geri al". **"Panel'e al" şartı** (`panelKipiEngeli`,
+  `src/lib/menu/gecis-raporu.ts`; ekran ve eylem aynı işlevi çağırır): şube `karma`da, kasanın raporu var, rapor kasa
+  `karma`dayken çıkarılmış, **panelin aldığı andan 24 saatten eski değil**, **engelleyen satır ve genel engel yok**.
+  Eylem şartı menü kilidinin altında kayıttaki kip ve raporla yeniden denetler: ekranda temiz görünen rapor bu arada
+  engelli bir raporla değiştiyse reddeder. Kabul edilince İşlem geçmişine "Menünün kaynağı · Marina: laffogato.net ve Asil
+  yönetim paneli (geçiş dönemi) → Asil yönetim paneli (kasanın raporu engelsiz: 131 eşleşen, 2 açılacak; <an>)".
+- **Geri alma:** "Karma'ya al" (rapor şartı yok). Kasa `panel`'den `karma`'ya gün kapanınca döner (ters etiketleme,
+  adlı yedekle); acil durumda kasada "Menüyü yeniden siteden al" hemen döner. "Siteye geri al" kasayı hemen `site`'ye alır.
+- **"Panel'e al" ikiz engelini kaldırmaz:** şubenin menüsündeki bağsız ürün ("Sitede aç ve bağla", "Müşteri menüsünde de
+  göster") kasa `panel`'e geçtiğini menü ucunda bildirene dek siteye bağlanmaz (tasarım §4.2 madde 4). Kasa "Panele geç"
+  bekleniyorken `karma`dadır ve siteyi tam eşitler; o arada açılan site kalemi kasada ikiz ürün olurdu.
+- Bilinen sınır: siteye bağlı kalemin şube fiyatı aynası (yukarıda "Bilinen eksik") sitenin çekmelerinde yenilenmez; panelin
+  listesindeki fiyat kasadakinden farklıysa kasanın raporu bunu **alan farkı (fiyat)** olarak engelleyen satır yapar, şube
+  `panel`'e alınamaz.
+
+### Dosyalar ve testler
+
+`src/lib/menu/gecis-raporu.ts` (saf: gövde, saklanan rapor, şart, metinler), `src/server/asilpos/menu-rapor.ts`
+(çekirdek ve kartın verisi), `src/app/api/panel/pos/menu/rapor/route.ts` (uç), `src/server/actions/menu-kaynagi.ts`
+(eylem), `src/app/panel/subeler/[id]/menu-kaynagi-card.tsx` (kart). Testler: `tests/menu-gecis-raporu.test.ts` (saf ve
+kaynaktan) ve `tests/menu-gecis-raporu-db.test.ts` (gerçek Postgres'te uçla ve eylemle: imzasız ve yanlış imza 401, başka
+şubenin anahtarı 409, bozuk gövde 400, 413, 429, saklama; raporsuz, engelli, eski raporda ve `karma` değilken "Panel'e al"
+reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'i bildirene dek sürer; kartın verisi).
 
 ## Güvenlik ve KVKK
 

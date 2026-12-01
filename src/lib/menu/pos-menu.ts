@@ -36,15 +36,19 @@ export interface MenuKaynagiSecenegi {
   disabled: string | null;
 }
 
-/** `panel` kipi bu ekrandan seçilmez: geçiş ekranı ve kasanın karşılaştırma raporu şartıyla gelir (tasarım P6, §5.3) */
-export const MENU_KAYNAGI_PANEL_KAPALI = "Bu geçiş ayrı ekranla gelecek: önce kasanın karşılaştırma raporu temiz olmalı (tasarım §5.3).";
+/**
+ * Sitesi olmayan şubenin `panel` geçişi ayrı adımdır (tasarım §10): kasa karşılaştırma raporunu yalnız geçiş döneminde
+ * (`karma`) çıkarır, sitesiz şube `karma` alamaz
+ */
+export const MENU_KAYNAGI_PANEL_SITESIZ = "Sitesi olmayan şubenin Asil yönetim paneline geçişi ayrı adımda gelecek.";
 /** Sitesi olmayan şube `karma` alamaz: yalnız `panel` (tasarım §5.1) */
-export const MENU_KAYNAGI_SITESIZ = "Sitesi olmayan şube yalnız Asil yönetim paneli kipine geçer; o geçiş ayrı ekranla gelecek.";
+export const MENU_KAYNAGI_SITESIZ = "Sitesi olmayan şube yalnız Asil yönetim paneli kipine geçer; o geçiş ayrı adımda gelecek.";
 
 /**
- * Kip seçenekleri (tasarım §5.1; P3): `site` ↔ `karma` yalnız yöneticiye seçilebilir, `panel` görünür ama kapalı (P6'nın
- * işi, rapor şartı). Sitesi olmayan şubede `karma` da kapalı (yalnız `panel` alabilir). Metinler sade Türkçe: kasanın ne
- * yapacağını söyler
+ * Kip seçenekleri (tasarım §5.1; P3, P6): yalnız yöneticiye. `site` ↔ `karma` serbest; `panel` sitesi olan şubede
+ * seçilebilir ama **kasanın raporu şartıyla** (src/lib/menu/gecis-raporu.ts › panelKipiEngeli: kip `karma`, rapor var,
+ * taze ve engelsiz; eylem de aynı işlevle reddeder). Sitesi olmayan şubede `karma` ve `panel` kapalı. Metinler sade
+ * Türkçe: kasanın ne yapacağını söyler
  */
 export function menuKaynagiSecenekleri(site: boolean): MenuKaynagiSecenegi[] {
   return [
@@ -63,8 +67,8 @@ export function menuKaynagiSecenekleri(site: boolean): MenuKaynagiSecenegi[] {
     {
       kaynak: "panel",
       label: menuKaynagiMetni("panel", site),
-      text: "Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır.",
-      disabled: MENU_KAYNAGI_PANEL_KAPALI,
+      text: "Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu kendiliğinden uygulamaz: gün kapalıyken kasada yetkili kullanıcı \"Panele geç\"e basar.",
+      disabled: site ? null : MENU_KAYNAGI_PANEL_SITESIZ,
     },
   ];
 }

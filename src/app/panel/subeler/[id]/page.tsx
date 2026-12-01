@@ -20,13 +20,12 @@ import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { shiftPresetsOf } from "@/lib/vardiya";
-import { POS_MENU_GROUP } from "@/lib/branch-settings/groups";
 import { requireAdmin } from "@/server/auth/dal";
-import { resolveBranchSetting } from "@/server/branch-settings";
 import { branchSettingView } from "@/server/branch-settings-view";
 import { listBranches } from "@/server/branches";
 import { cashSettingsCardData } from "@/server/cash/settings-card";
 import { posKeyState } from "@/server/asilpos/branch";
+import { menuGecisGorunumu } from "@/server/asilpos/menu-rapor";
 import { paketServisGorunumu } from "@/server/asilpos/paket-servis";
 import { getDb, schema as dbs } from "@/server/db";
 import { loadPosTillIds } from "@/server/pos/tills";
@@ -122,9 +121,9 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     branchSettingView(SHIFT_PRESET_GROUP, branch.id),
     paketServisHere ? paketServisGorunumu(branch.id) : Promise.resolve(null),
   ]);
-  // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu): AsilPOS kartının altında ayrı kart, yönetici site ↔ karma
-  // seçer (P3; panel kapalı, nedeni yazılı)
-  const menuKaynagi = asilposHere ? (await resolveBranchSetting(POS_MENU_GROUP, branch.id)).value.kaynak : null;
+  // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu, Kasanın geçiş raporu): AsilPOS kartının altında ayrı kart;
+  // panelin istediği ve kasanın uyguladığı kip, kasanın son geçiş raporu, yöneticinin eylemleri (P3 karma, P6 panel)
+  const menuGecis = asilposHere && secret ? await menuGecisGorunumu(branch.id) : null;
   // Tek şubelik özelliğin (karaoke) öbür şubedeki sahibi: kartta anahtar kapalı, "Marina şubesinde açık"
   const heldBy: Partial<Record<BranchFeature, string>> = {};
   for (const f of BRANCH_FEATURES.filter((x) => x.single)) {
@@ -168,7 +167,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         ) : (asilpos.secrets.secret ?? "none") !== "none" ? (
           <AsilposOldSecretCard branchId={branch.id} konsolUrl={konsolUrl} />
         ) : null}
-        {menuKaynagi && secret ? <MenuKaynagiCard branchId={branch.id} branchName={branch.name} kaynak={menuKaynagi} site={hasFeature(branch, "site")} /> : null}
+        {menuGecis ? <MenuKaynagiCard view={menuGecis} branchName={branch.name} site={hasFeature(branch, "site")} /> : null}
         {paketServis ? <PaketServisCard view={paketServis} /> : null}
         <TillDeviceCard view={device} asilpos={tillHere} />
         <BlindCountCard

@@ -409,8 +409,10 @@ kaynağına değil adresin köküne bakar; K1'de değişmez (K6). "Bu alan kasad
 3. Site eşitlemesi yeni ürün açmadan önce aynı `site_menu_id`'li bir ürün (hangi kaynaktan olursa olsun) var mı diye
    bakar; varsa açmaz (emniyet).
 4. Panelde, `karma` kipindeki bir şubenin üyesi olan bağlı olmayan kalem sonradan siteye bağlanamaz ("Müşteri menüsünde
-   de göster" kapalı, nedeni yazılı): kasada `'panel'` kaynaklı duran ürünün sitedeki ikizi açılmasın. Şube `panel`
-   kipine geçince serbesttir.
+   de göster" kapalı, nedeni yazılı): kasada `'panel'` kaynaklı duran ürünün sitedeki ikizi açılmasın. Şubenin **kasası**
+   `panel` kipine geçtiğini bildirince serbesttir (P6 düzeltmesi): kasa `panel`'e kendiliğinden geçmez, "Panele geç"e
+   basılana dek `karma`da kalır ve site eşitlemesi tam çalışır (kasa K4). Bu yüzden panel `panel` istese de kasanın menü
+   ucundaki son bildirimi (`pos_menu_kasa:<şube>` › `kip`) `panel` olana dek engel sürer; bildirim yoksa da sürer.
 5. `panel` kipinde site eşitlemesi ürün açmaz, ürün alanı yazmaz (§5.4).
 
 ### 4.3 Panel eşitlemesinin uygulaması (kasa, yeni `server/sync/panel-menu.ts`)
