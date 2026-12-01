@@ -255,6 +255,25 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
     const back2 = await settings.restoreSettingChanges(over.data.undo);
     assert.ok(back2.ok, back2.ok ? "" : back2.error);
     assert.deepEqual(await noId(), fullBefore, "üzerine yazılan sürümün giren, not ve tarihi asıl kayıttaki");
+    // Elle hazırlanmış istek başkasının adıyla sürüm yazamaz: kimlik alanları sunucunun mührü, istemcinin değil
+    type Snap = (typeof over.data.undo)[number];
+    const nowRow = async () => (await db.select().from(s.settingVersions).where(eq(s.settingVersions.fromMonth, NOW)))[0];
+    for (const tamper of [
+      (u: Snap) => ({ ...u, authors: null, before: u.before.map((v) => ({ ...v, createdBy: "Sahip", note: "Sahibin kaydı" })) }),
+      (u: Snap) => ({ ...u, authors: `${u.authors}x` }),
+      // Başka bir değişikliğin (önceki listesi farklı) gerçek mührü
+      (u: Snap) => ({ ...u, authors: first.data.undo[0].authors }),
+    ]) {
+      const again = await settings.saveSettings({ mealCardDaily: 370 }, { mode: "from", month: NOW });
+      assert.ok(again.ok, again.ok ? "" : again.error);
+      const forged = await settings.restoreSettingChanges(again.data.undo.map(tamper) as Snap[]);
+      assert.ok(forged.ok, forged.ok ? "" : forged.error);
+      const r = await nowRow();
+      assert.equal(r.value, 350);
+      assert.equal(r.createdBy, "Yönetici", "mühür yoksa ya da tutmuyorsa geri alan kişi yazılır");
+      assert.equal(r.note, "Geri alındı");
+      await db.update(s.settingVersions).set({ createdBy: "Sahip", note: "Sahibin kaydı", createdAt: at }).where(eq(s.settingVersions.fromMonth, NOW));
+    }
   });
 
   test("Geri al: anahtar bu arada yeniden değiştiyse ya da ay kapandıysa reddedilir, hiçbir sürüm yazılmaz", async () => {

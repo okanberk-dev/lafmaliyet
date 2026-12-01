@@ -22,7 +22,8 @@ hesaplanır. Kapalı aya dokunan değişiklik reddedilir (DONEM-KAPANISI.md). Ş
 Kayıttan sonraki "Geri al" sürümleri kayıttan önceki hâline döndürür (seçilen ayın eski değeri geri gelir); anahtar bu
 arada yeniden değiştiyse ya da değeri değişecek bir ay kapandıysa reddedilir (değişecek aylar sunucuda önceki ve sonraki
 sürümlerin farkından bulunur). Yalnız eklenen, silinen ya da değeri değişen sürüm yazılır; öbürlerinin kimin girdiği ve
-notu korunur, değişikliğin sildiği ya da üzerine yazdığı sürüm asıl giren, not ve tarihle geri gelir. Geri al iki adımdır (ay bazlı ayarlar, sonra öbürleri); ikinci adım düşerse ekran bunu söyler. Ayarlar › Ay bazlı değişiklikler kayıtlı her değişikliği listeler
+notu korunur, değişikliğin sildiği ya da üzerine yazdığı sürüm asıl giren, not ve tarihle geri gelir (bunlar sunucunun
+mührüyle taşınır; elle hazırlanmış istek başkasının adıyla sürüm yazamaz). Geri al iki adımdır (ay bazlı ayarlar, sonra öbürleri); ikinci adım düşerse ekran bunu söyler. Ayarlar › Ay bazlı değişiklikler kayıtlı her değişikliği listeler
 (başlangıç değeri hariç); yanlış aya yazılan değişiklik oradan kaldırılır, o aylar önceki değere döner. Şubenin POS
 oranı kaldırılınca ya da geri alınınca şubenin sütunu bu ayın oranına çekilir (Şubeler listesi ve formu onu gösterir);
 şube formu POS oranını yalnız değiştiyse gönderir. Tek şube seçiliyken liste yalnız o şubenin POS oranını taşır (öbür
@@ -39,7 +40,8 @@ oranı kaldırılınca ya da geri alınınca şubenin sütunu bu ayın oranına 
 - Bir ayın her rakamı ve metni o ayın ayarıyla okunur: Gelir-gider, Genel bakış ve
   kırılımları, Satışlar'ın maliyeti ve brüt kârı (ürünün maliyeti ayın fire'ıyla; ürüne özel fire korunur), online
   satışın malzemesi, reçeteye göre mal tüketimi (satış listesi olmayan ayda oran son satış ayından gelse de malzemenin
-  her parçası, online'ın tahmini kısmı ve ciroya göre yol dahil, ayın fire'ıyla; fire bir kez),
+  her parçası, online'ın tahmini kısmı ve ciroya göre yol dahil, tek tabanda ayın fire ve KDV'siyle; fire bir kez; oran
+  ayının "yalnız bu ay" değişikliği listesiz ayı değiştirmez),
   Sayım'ın KDV özeti, Maaşlar, Tutarlılık, asistanın ay özeti ve dışa aktarılan ay dosyasının Personel, Sayım ve
   Ayarlar sayfaları (Ayarlar sayfası "<ay> ayında geçerli" der). Gösterilen aylarda oran farklıysa açıklama "ay ay %10 /
   %20" yazar.

@@ -29,6 +29,7 @@ import {
 } from "@/lib/month-settings";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { open, seal } from "@/server/secret-box";
 import { UserError } from "@/server/user-error";
 
 /*
@@ -93,21 +94,23 @@ export interface SettingChange {
 export interface VersionSnapshot {
   key: VersionKey;
   branchId: string;
-  /**
-   * Değişiklikten önceki sürümler; asıl giren, not ve tarih (ISO) da: değişikliğin sildiği ya da üzerine yazdığı sürüm
-   * geri gelirken bunlarla yazılır (geri alan kişiyle değil)
-   */
-  before: SnapshotVersion[];
+  before: { fromMonth: string; value: number }[];
   after: { fromMonth: string; value: number }[];
   affected: { from: string; through: string | null };
+  /**
+   * Önceki sürümlerin asıl gireni, notu ve tarihi, sunucunun mührüyle (secret-box "settings-undo"): değişikliğin sildiği
+   * ya da üzerine yazdığı sürüm geri gelirken bunlarla yazılır, geri alan kişiyle değil. İstemci değiştiremez; mühür
+   * açılmazsa ya da başka bir değişikliğinse geri alan kişi, "Geri alındı" ve şimdi yazılır
+   */
+  authors?: string | null;
 }
 
-export interface SnapshotVersion {
-  fromMonth: string;
-  value: number;
-  createdBy?: string | null;
-  note?: string | null;
-  createdAt?: string | null;
+interface SnapshotAuthors {
+  key: string;
+  branchId: string;
+  /** Mührün ait olduğu önceki liste (başka bir değişikliğin mührü kullanılamaz) */
+  before: { fromMonth: string; value: number }[];
+  rows: { fromMonth: string; createdBy: string | null; note: string | null; createdAt: string }[];
 }
 
 export interface AppliedChange {
@@ -123,6 +126,20 @@ export interface AppliedChange {
 
 const listOf = (rows: readonly { fromMonth: string; value: number }[]) =>
   [...rows].sort((a, b) => a.fromMonth.localeCompare(b.fromMonth)).map((r) => ({ fromMonth: r.fromMonth, value: r.value }));
+
+/** Mühürlü yazar listesini açar; anahtar, şube ya da önceki liste tutmuyorsa ya da mühür bozuksa boş */
+function openAuthors(snap: VersionSnapshot, branchId: string): Map<string, SnapshotAuthors["rows"][number]> {
+  const raw = snap.authors ? open(snap.authors, "settings-undo") : null;
+  if (!raw) return new Map();
+  try {
+    const a = JSON.parse(raw) as SnapshotAuthors;
+    if (a.key !== snap.key || a.branchId !== branchId || !Array.isArray(a.rows)) return new Map();
+    if (JSON.stringify(listOf(a.before ?? [])) !== JSON.stringify(listOf(snap.before))) return new Map();
+    return new Map(a.rows.map((r) => [r.fromMonth, r]));
+  } catch {
+    return new Map();
+  }
+}
 
 /** Anahtarın sürümleri satır kilidiyle (işlemin içinde) */
 async function lockedVersions(tx: Reader, key: VersionKey, branchId: string) {
@@ -144,11 +161,13 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
   if (!versionValueValid(c.key, c.value)) throw new UserError(`${VERSION_KEY_INFO[c.key].label}: geçersiz değer`);
   const rows = await lockedVersions(tx, c.key, branchId);
   let sorted = versionsOf(rows.map(toVersion), c.key, branchId);
-  const metaOf = new Map(rows.map((r) => [r.fromMonth, r]));
-  const beforeList: SnapshotVersion[] = listOf(sorted).map((v) => {
-    const r = metaOf.get(v.fromMonth);
-    return { ...v, createdBy: r?.createdBy ?? null, note: r?.note ?? null, createdAt: r?.createdAt ? new Date(r.createdAt).toISOString() : null };
-  });
+  const beforeList = listOf(sorted);
+  const authors: SnapshotAuthors = {
+    key: c.key,
+    branchId,
+    before: beforeList,
+    rows: rows.map((r) => ({ fromMonth: r.fromMonth, createdBy: r.createdBy, note: r.note, createdAt: new Date(r.createdAt).toISOString() })),
+  };
   const base = await baseValue(tx, c.key, branchId);
   const plan = planChange(sorted, base, c.value, c.month, c.mode);
   if (!plan) return null;
@@ -186,7 +205,7 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
     after: c.value,
     affected: plan.affected,
     text: changeLogText(c.key, plan.before, c.value, plan.affected, branchName),
-    undo: { key: c.key, branchId, before: beforeList, after: afterList, affected: plan.affected },
+    undo: { key: c.key, branchId, before: beforeList, after: afterList, affected: plan.affected, authors: seal(JSON.stringify(authors), "settings-undo") },
   };
 }
 
@@ -195,7 +214,7 @@ export async function applySettingChange(tx: Reader, c: SettingChange, branchNam
  * (liste değişiklikten sonraki hâli değil) ya da değeri değişecek aylardan biri kapalıysa reddedilir. Etkilenen aylar
  * istemcinin bildirdiğinden değil, sunucuda önceki ve sonraki listenin farkından hesaplanır. Yalnız eklenen, silinen ya
  * da değeri değişen sürüm yazılır: öbürlerinin kimin girdiği, notu ve tarihi korunur; değişikliğin sildiği ya da üzerine
- * yazdığı sürüm görüntüdeki asıl giren, not ve tarihle geri gelir. İşlemin içinde
+ * yazdığı sürüm asıl giren, not ve tarihle (sunucunun mühründen) geri gelir. İşlemin içinde
  */
 export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, by: string, branchName?: string | null): Promise<string> {
   const branchId = snap.key === POS_RATE_KEY ? snap.branchId : "";
@@ -220,17 +239,12 @@ export async function restoreSettingVersions(tx: Reader, snap: VersionSnapshot, 
   const gone = rows.filter((r) => !want.has(r.fromMonth)).map((r) => r.id);
   if (gone.length) await tx.delete(s.settingVersions).where(inArray(s.settingVersions.id, gone));
   const have = new Map(rows.map((r) => [r.fromMonth, r]));
-  // Geri gelen sürüm asıl girenle, notuyla ve tarihiyle (görüntüde yoksa geri alan kişi, "Geri alındı", şimdi)
-  const metaOf = new Map(snap.before.map((v) => [v.fromMonth, v]));
+  // Geri gelen sürüm asıl girenle, notuyla ve tarihiyle (sunucunun mühründen; yoksa geri alan kişi, "Geri alındı", şimdi)
+  const authorOf = openAuthors(snap, branchId);
   const restored = (fromMonth: string) => {
-    const m = metaOf.get(fromMonth);
-    const at = m?.createdAt ? new Date(m.createdAt) : null;
-    const now = new Date();
-    return {
-      note: m && m.note !== undefined ? m.note : "Geri alındı",
-      createdBy: m && m.createdBy !== undefined ? m.createdBy : by,
-      createdAt: at && !Number.isNaN(at.getTime()) && at <= now ? at : now,
-    };
+    const m = authorOf.get(fromMonth);
+    const at = m ? new Date(m.createdAt) : null;
+    return m && at && !Number.isNaN(at.getTime()) ? { note: m.note, createdBy: m.createdBy, createdAt: at } : { note: "Geri alındı", createdBy: by, createdAt: new Date() };
   };
   for (const [fromMonth, value] of want) {
     const r = have.get(fromMonth);

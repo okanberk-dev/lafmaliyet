@@ -181,20 +181,11 @@ const zSnapshotList = z.array(z.object({ fromMonth: z.string(), value: z.number(
 const zSnapshot = z.object({
   key: z.string().refine(isVersionKey, "Geçersiz ayar"),
   branchId: z.string().max(64),
-  // Asıl giren, not ve tarih: geri gelen sürüm bunlarla yazılır (setting-versions.ts SnapshotVersion)
-  before: z
-    .array(
-      z.object({
-        fromMonth: z.string(),
-        value: z.number().finite(),
-        createdBy: z.string().max(200).nullable().optional(),
-        note: z.string().max(1000).nullable().optional(),
-        createdAt: z.string().max(40).nullable().optional(),
-      }),
-    )
-    .max(400),
+  before: zSnapshotList,
   after: zSnapshotList,
   affected: z.object({ from: z.string(), through: z.string().nullable() }),
+  // Asıl girenler sunucunun mührüyle (setting-versions.ts VersionSnapshot.authors); istemci değiştiremez
+  authors: z.string().max(200_000).nullable().optional(),
 });
 
 /**

@@ -1862,17 +1862,21 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   const salesMonths = [...linesByMonth.keys()].sort();
 
   /**
-   * Oran ayının (ratioMonth: ayın satış listesi yoksa son satış ayı) ortalama maliyet oranı, maliyeti `month` ayının
-   * fire'ıyla: eşleşen reçeteli satırlar adet × costInMonth(ürün, ayın ayarı) ÷ net cirosu. Listesiz ayın tahmini malzemesi
-   * (online'ın tahmini kısmı, ciroya göre yol, ödenmezler) böylece ayın fire'ını taşır, oran ayınınkini değil; fire'ı ürüne
-   * özel kalem kendi fire'ında kalır. ratioMonth = month iken satış ayının kendi oranı (birebir)
+   * Oran ayının (ratioMonth: ayın satış listesi yoksa son satış ayı) ortalama maliyet oranı, `month` ayının ayarıyla:
+   * eşleşen reçeteli satırlar adet × costInMonth(ürün, ayın fire'ı) ÷ KDV hariç cirosu (ayın KDV'siyle). Listesiz ayın
+   * tahmini malzemesi (online'ın tahmini kısmı, ciroya göre yol, ödenmezler) tabanını ayın KDV'siyle kurar; oran da aynı
+   * tabanda kalır, böylece tüketim ayın fire ve KDV'sini taşır, oran ayınınkini değil (oran ayının "yalnız bu ay"
+   * değişikliği de listesiz ayı değiştirmez). Fire'ı ürüne özel kalem kendi fire'ında kalır. ratioMonth = month iken satış
+   * ayının kendi oranı (birebir)
    */
   function avgCostRatioFor(ratioMonth: string, month: string): number {
     const ref = monthSales(ratioMonth);
     if (ratioMonth === month) return ref.avgCostRatio;
     const sm = stOf(month);
-    const cost = sum(ref.lines.filter((l) => l.unitCost !== null).map((l) => l.line.qty * costInMonth(l.product!, sm)));
-    return safeDiv(cost, ref.matchedNet);
+    const costed = ref.lines.filter((l) => l.unitCost !== null);
+    const cost = sum(costed.map((l) => l.line.qty * costInMonth(l.product!, sm)));
+    const net = sum(costed.map((l) => l.line.revenue / (1 + sm.kdv)));
+    return safeDiv(cost, net);
   }
 
   // --- Online satış, reçeteye göre (OnlineMonthCalc) ------------------------------

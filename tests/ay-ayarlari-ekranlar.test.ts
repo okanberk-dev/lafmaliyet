@@ -146,7 +146,7 @@ test("Excel: geçen ayın dosyasında Personel, Sayım ve Ayarlar sayfaları ayn
   assert.ok(now.some((r) => r.some((c) => typeof c === "string" && c.includes("Ekim 2026 ayında geçerli"))));
 });
 
-test("satış listesi olmayan ayın tüketimi: üç yolda da (online eşlenen, online tahmini, ciroya göre) ayın fire'ı, bir kez", () => {
+test("satış listesi olmayan ayın tüketimi: üç yolda da (online eşlenen, online tahmini, ciroya göre) ayın fire ve KDV'si, fire bir kez", () => {
   // Ekim'in satış listesi yok (oran Eylül'ün satırlarından). Fire Eylül'e dek eski oran, Ekim'den %10: Ekim'in tüketimi
   // "baştan beri %10" modeliyle aynı olmalı (oran ayının fire'ı Ekim'e karışmaz)
   const none = { orders: 0, grossMinor: 0, discountMinor: 0, deliveryMinor: 0, refundedMinor: 0, netMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 };
@@ -166,31 +166,52 @@ test("satış listesi olmayan ayın tüketimi: üç yolda da (online eşlenen, o
   });
   const withSite = (d: Dataset, s: SiteSalesMonth | null): Dataset =>
     s ? { ...d, products: d.products.map((p) => (p.id === latte.id ? { ...p, siteMenuId: "mnu-0003", siteMenuSlot: "M" as const } : p)), siteSales: [s] } : d;
-  const fireOf = (fire: number, from: string | null, s: SiteSalesMonth | null) => {
-    const v: SettingVersion[] = from ? [{ key: "fire", branchId: "", fromMonth: "2000-01", value: base.settings.fire }, { key: "fire", branchId: "", fromMonth: from, value: fire }] : [];
-    const st = { ...base.settings, fire };
+  /** `key` Ekim'den itibaren `value` (from) ya da baştan beri `value` (from null) */
+  const changeOf = (key: "fire" | "kdv", value: number, from: string | null, s: SiteSalesMonth | null) => {
+    const v: SettingVersion[] = from ? [{ key, branchId: "", fromMonth: "2000-01", value: base.settings[key] }, { key, branchId: "", fromMonth: from, value }] : [];
+    const st = { ...base.settings, [key]: value };
     return createModel(withSite({ ...base, settings: st, settingsBase: from ? base.settings : st, settingVersions: v }, s));
   };
   assert.notEqual(base.settings.fire, 0.1);
+  assert.notEqual(base.settings.kdv, 0.2);
   const close = (x: number, y: number, what: string) => assert.ok(Math.abs(x - y) < 1e-6, `${what}: ${x} / ${y}`);
   const cases: [string, SiteSalesMonth | null, (m: Model) => void][] = [
     ["online eşlenen", site("mnu-0003"), (m) => assert.ok((m.onlineMonth(NOW)?.mappedCost ?? 0) > 0)],
     ["online eşlenmeyen (tahmini)", site("mnu-yok"), (m) => assert.ok((m.onlineMonth(NOW)?.estimatedCost ?? 0) > 0 && m.onlineMonth(NOW)!.mappedCost === 0)],
     ["ciroya göre (online yok)", null, (m) => assert.equal(m.cogsConsumption(NOW).basis, "revenue")],
   ];
-  for (const [name, s, pre] of cases) {
-    const changed = fireOf(0.1, NOW, s);
-    const always = fireOf(0.1, null, s);
-    const never = fireOf(base.settings.fire, null, s);
-    assert.equal(changed.monthSales(NOW).lines.length, 0, "ön koşul: Ekim'in satış listesi yok");
-    pre(changed);
-    const a = changed.cogsConsumption(NOW);
-    const b = always.cogsConsumption(NOW);
-    for (const k of ["material", "fireFree", "recipe", "offCost", "total"] as const) close(a[k], b[k], `${name} ${k}`);
-    if (s) close(changed.onlineMonth(NOW)!.material, always.onlineMonth(NOW)!.material, `${name} online malzeme`);
-    // Fire değişikliği Ekim'i gerçekten etkiler (eski oranla hesaplanmış modelden farklı)
-    assert.ok(a.total > never.cogsConsumption(NOW).total + 1, `${name}: ayın fire'ı uygulanmalı`);
-    // Satış listesi olan geçmiş ay (oran kendi ayından) değişmez
-    assert.deepEqual(changed.cogsConsumption(PREV), never.cogsConsumption(PREV), `${name}: Eylül`);
+  for (const [key, value] of [["fire", 0.1], ["kdv", 0.2]] as const) {
+    for (const [caseName, s, pre] of cases) {
+      const name = `${key} · ${caseName}`;
+      const changed = changeOf(key, value, NOW, s);
+      const always = changeOf(key, value, null, s);
+      const never = changeOf(key, base.settings[key], null, s);
+      assert.equal(changed.monthSales(NOW).lines.length, 0, "ön koşul: Ekim'in satış listesi yok");
+      pre(changed);
+      const a = changed.cogsConsumption(NOW);
+      const b = always.cogsConsumption(NOW);
+      for (const k of ["material", "fireFree", "recipe", "offCost", "total"] as const) close(a[k], b[k], `${name} ${k}`);
+      if (s) close(changed.onlineMonth(NOW)!.material, always.onlineMonth(NOW)!.material, `${name} online malzeme`);
+      // Fire değişikliği Ekim'i gerçekten etkiler (eski oranla hesaplanmış modelden farklı)
+      if (key === "fire") assert.ok(a.total > never.cogsConsumption(NOW).total + 1, `${name}: ayın fire'ı uygulanmalı`);
+      // Satış listesi olan geçmiş ay (oran kendi ayından) değişmez
+      assert.deepEqual(changed.cogsConsumption(PREV), never.cogsConsumption(PREV), `${name}: Eylül`);
+    }
   }
+});
+
+test("satış listesi olmayan ay, oran ayının \"yalnız bu ay\" KDV değişikliğiyle değişmez (kapalı ay sızıntısı yok)", () => {
+  // Ekim listesiz (oran Eylül'den), Eylül'e yalnız bu ay KDV %20: Ekim'in tüketimi aynı kalır, Eylül'ünki değişir
+  const k0 = base.settings.kdv;
+  const v: SettingVersion[] = [
+    { key: "kdv", branchId: "", fromMonth: "2000-01", value: k0 },
+    { key: "kdv", branchId: "", fromMonth: PREV, value: 0.2 },
+    { key: "kdv", branchId: "", fromMonth: NOW, value: k0 },
+  ];
+  const plain = createModel(base);
+  const m = createModel({ ...base, settingsBase: base.settings, settingVersions: v });
+  assert.equal(m.monthSales(NOW).lines.length, 0, "ön koşul: Ekim'in satış listesi yok");
+  assert.equal(m.cogsConsumption(NOW).basis, "revenue");
+  assert.deepEqual(m.cogsConsumption(NOW), plain.cogsConsumption(NOW));
+  assert.notDeepEqual(m.cogsConsumption(PREV), plain.cogsConsumption(PREV), "ön koşul: Eylül'ün kendi tüketimi değişir");
 });
