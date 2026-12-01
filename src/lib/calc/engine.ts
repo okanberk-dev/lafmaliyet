@@ -1,4 +1,5 @@
 import { categoryPart, GOODS_PART, goodsPart, invoiceParts } from "../invoice-split";
+import { kurus } from "../money";
 import {
   COMMISSION_CATEGORY,
   FIXED_SECTIONS,
@@ -856,9 +857,6 @@ export interface PosCommission {
   amount: number;
   parts: PosCommissionPart[];
 }
-
-/** Kuruşa yuvarlama (yarım kuruş yukarı; kayan nokta 495,485'i 495,48 yapmasın) */
-const kurus = (v: number) => Math.round(v * 100 + 1e-7) / 100;
 
 /** Oran: %2, %1,5 */
 const ratePct = (r: number) => `%${num(r * 100, 2)}`;

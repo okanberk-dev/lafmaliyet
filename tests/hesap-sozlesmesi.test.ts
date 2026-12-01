@@ -9,8 +9,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-/** docs/hesap-sozlesmesi.md'nin SHA-256 özeti (AsilPOS ile aynı) */
-const HESAP_SOZLESMESI_SHA256 = "d447b4026ac26a1f6e91e62a15668fdb76ff84223657559c302d3b884a1712c8";
+/**
+ * docs/hesap-sozlesmesi.md'nin SHA-256 özeti (AsilPOS ile aynı olmalı). EX1 PR 7 §12 "Yuvarlama yeri"ni ekledi: kasa
+ * deposundaki kopya ve testin sabiti eş kasa PR'ıyla bu belgeye eşitlenir (önceki özet d447b402…).
+ */
+const HESAP_SOZLESMESI_SHA256 = "5ea44107514dd9eb1c10e254f26c5bbc0807a937306a247ecd10bcb78973656f";
 
 const root = join(__dirname, "..");
 

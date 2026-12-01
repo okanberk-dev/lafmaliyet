@@ -11,8 +11,10 @@
  * Hiç cari kaydı yokken bütün faturalarda `ledgerBase` boş ve `allocated` 0'dır: sonuç bugünküyle aynıdır.
  */
 
-/** Kapanış toleransı: kalan bundan küçükse kapanmış sayılır (para kuruşa yuvarlanır) */
-export const EPS = 0.005;
+import { KURUS_ESIGI } from "../money";
+
+/** Kapanış toleransı: kalan bundan küçükse kapanmış sayılır (para kuruşa yuvarlanır); değeri `money.ts`'ten gelir */
+export const EPS = KURUS_ESIGI;
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
