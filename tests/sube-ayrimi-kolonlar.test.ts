@@ -189,7 +189,7 @@ test("yatırımlar: şube seçiliyken toplam şubenin, işletme geneli bilgi; T�
   assert.match(read("src/server/data/investments.ts"), /where\(branchWhereWithShared\(s\.investments\.branchId, scope\)\)/);
   assert.match(read("src/app/api/export/route.ts"), /loadInvestments\(scope\),/);
   assert.match(read("src/server/actions/costs.ts"), /const branchId = await checkedBranch\(branchInput, false, !id\);\s+const branchSet = branchId !== undefined \? \{ branchId \} : \{\};/);
-  assert.match(read("src/app/panel/giderler/expenses-client.tsx"), /<Select id="iv-b" value=\{branch\}/);
+  assert.match(read("src/app/panel/giderler/expenses-client.tsx"), /<Select id=\{`\$\{formId\}-b`\} value=\{branch\}/);
   assert.match(read("src/server/branches.ts"), /s\.checklistRuns,\s+s\.investments,/);
 });
 
