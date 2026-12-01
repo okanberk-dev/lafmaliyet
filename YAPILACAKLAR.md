@@ -19,9 +19,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   gelen yeni faturada tedarikçinin varsayılan şubesi hesabın şubesinden önce gelir. Yeni **Ayarlar › Açılış öncesi kayıtlar** (yalnız
   yönetici): sonradan açılan şubenin açılış gününden önceki şubesiz sabit gider, yatırım, harcama ve hatırlatıcıyı kayıt kayıt listeler,
   işaret kutusuyla ilk açılan şubeye atar (tek işlem, işlem geçmişine eski → yeni, toplu kimlikle Geri al; kapalı dönem harcaması
-  atlanır; Tümü'nün rakamı değişmez). Göç 0111: şubesiz kasa harcamasını kasa satırının şubesine eşitler. Düzeltme: Sabit giderler'de
-  durdur / sil gibi pencerelerden sonra başka kalemin düzenle penceresi öncekinin değerlerini gösteriyordu; pencereler kalemin kimliğiyle
-  anahtarlandı. Testler `tests/yeni-kayit-sube*.test.ts`, `tests/sube-toplu-atama*.test.ts`. Sıradaki: şube ayrımı PR-2 (işletme geneli
+  atlanır; açılış ayında başlayan sabit gider, tarihsiz ya da tarihi okunamayan yatırım işaretsiz gelir, nedeniyle; Tümü'nün rakamı değişmez). Göç 0111: şubesiz kasa harcamasını kasa satırının şubesine eşitler. Sabit giderler'de
+  durdur sonrası başka kalemin düzenle penceresinin öncekinin değerini gösterdiği canlı gözlem **gerçek ekranda yeniden üretilemedi**
+  (pencere koşullu bağlanıyor, her yol önce `editing`'i boşaltıyor; anahtar tek başına etkisiz): önlem olarak pencere alan kimlikleri `useId`
+  (gizli Activity kopyasıyla çakışmaz), sayfa gizlenirken pencereler kapanır, `editorKey` kalem anahtarı kaldı. **Kök neden doğrulanmadı;**
+  canlıda tekrar görülürse tarayıcıda `document.querySelectorAll('input')` ve Activity ağacı bakılacak. Testler `tests/yeni-kayit-sube*.test.ts`, `tests/sube-toplu-atama*.test.ts`. Sıradaki: şube ayrımı PR-2 (işletme geneli
   kayıtlar şube görünümünde yalnız not), PR-3 (kayıt defterleri ve görünüm işareti).
 
 - **MK4-b tasarımı: ModPOS'un görünen izleri ve verisinin panele alınması** (1 Aralık; dal `mk4b-modpos-veri-tasarim`; yalnız belge,

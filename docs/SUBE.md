@@ -363,7 +363,7 @@ Eski şubesiz kayıtlar için **Ayarlar › Açılış öncesi kayıtlar** (yaln
   yatırımlar (tarihi ya da ayı; tarihsiz olan "Tarihsiz" diye listelenir), Aylık harcamalar (günü kesimden önce; **kasadan
   çıkanlar hariç**: onları göç 0111 çözer), ödeme hatırlatıcıları (ilk ödeme günü ve açıldığı günün erkeni). Faturalar bu
   araçta yok (Faturalar › Şube ata kendi aracıdır).
-- **Önizleme** kayıt kayıt, her satırda işaret kutusu; **hepsi seçili gelir**, ortak kalacakları işaretten çıkarırsınız.
+- **Önizleme** kayıt kayıt, her satırda işaret kutusu; açılıştan önce olduğu kesin kayıtlar **seçili gelir**, ortak kalacakları işaretten çıkarırsınız. Belirsiz kayıtlar (açılış ayında başlayan sabit gider; yalnız ayı açılış ayı olan, tarihsiz ya da tarihi okunamayan yatırım) listelenir ama **işaretsiz gelir**, nedeni yanında yazar (açılıştan sonra girilmiş olabilirler; işaretlerseniz atanır).
   Kapalı döneme düşen harcama (Aylık harcamalar'ın kuralı) işaret kutusuz, nedeniyle listelenir ve atlanır.
 - **Uygula** tek işlemde seçilenleri hedef şubeye yazar; sunucu adayları yeniden okur (bu arada şubesi dolan ya da aday olmaktan
   çıkan kayıt atlanır ve nedeniyle döner). Her kayıt İşlem geçmişi'ne ("Kaydın şubesi değişti · Sabit giderler · Elektrik:

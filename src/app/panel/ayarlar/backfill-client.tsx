@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Select } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
-import { BACKFILL_KINDS, type BackfillItem } from "@/lib/branch-backfill";
+import { BACKFILL_KINDS, type BackfillItem, preselected } from "@/lib/branch-backfill";
 import { dateTR } from "@/lib/format";
 import { applyBranchBackfill, previewBranchBackfill, undoBranchBackfill } from "@/server/actions/branch-backfill";
 import type { BackfillPreview } from "@/server/branch-backfill";
@@ -27,13 +27,13 @@ interface Done {
 
 /**
  * Açılış öncesi kayıtların istemci kısmı: hedef şube (ilk açılan şube, değiştirilebilir), kayıt kayıt aday listesi (her
- * satırda işaret kutusu, hepsi seçili gelir), "Seç" onayı ve Geri al. Kapalı döneme düşen harcama işaret kutusuz, nedeniyle
+ * satırda işaret kutusu; açılıştan önce olduğu kesin olanlar seçili gelir, belirsiz olanlar işaretsiz, nedeniyle), "Seç" onayı ve Geri al. Kapalı döneme düşen harcama işaret kutusuz, nedeniyle
  * listelenir ve atanmaz.
  */
 export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
   const [pending, start] = useActionTransition();
   const [preview, setPreview] = useState(initial);
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(initial.ok ? initial.items.filter((i) => !i.skip).map(keyOf) : []));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(initial.ok ? initial.items.filter(preselected).map(keyOf) : []));
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
 
@@ -42,7 +42,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
       const r = await previewBranchBackfill(target);
       if (!r.ok) return void toast.error(r.error);
       setPreview(r.data);
-      setPicked(new Set(r.data.ok ? r.data.items.filter((i) => !i.skip).map(keyOf) : []));
+      setPicked(new Set(r.data.ok ? r.data.items.filter(preselected).map(keyOf) : []));
     });
 
   function apply() {
@@ -57,7 +57,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
       const next = await previewBranchBackfill(preview.target.id);
       if (next.ok) {
         setPreview(next.data);
-        setPicked(new Set(next.data.ok ? next.data.items.filter((i) => !i.skip).map(keyOf) : []));
+        setPicked(new Set(next.data.ok ? next.data.items.filter(preselected).map(keyOf) : []));
       }
     });
   }
@@ -179,6 +179,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
                           {i.detail} · {i.when}
                         </span>
                         {i.skip ? <span className="mt-0.5 block text-xs font-medium text-warn-ink">Atlanır: {i.skip}</span> : null}
+                        {!i.skip && i.review ? <span className="mt-0.5 block text-xs font-medium text-warn-ink">İşaretsiz geldi: {i.review}</span> : null}
                       </span>
                       {i.skip ? <Badge tone="amber">Kapalı dönem</Badge> : null}
                     </li>

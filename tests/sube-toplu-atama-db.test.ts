@@ -180,6 +180,12 @@ describe("açılış öncesi kayıtların toplu ataması: veritabanında", { ski
     assert.match(closedItem.skip ?? "", /Eylül 2026 dönemi kapalı/);
     assert.equal(p.items.filter((i) => i.skip).length, 1);
     assert.equal(p.items.find((i) => i.kind === "yatirim" && i.id === ids["Tabela (tarihsiz)"])!.when, "Tarihsiz");
+    // Açılış ayında başlayan sabit gider ve tarihsiz yatırım listelenir ama işaretsiz gelir (nedeniyle); öteki işaretli
+    const review = (kind: string, key: string) => p.items.find((i) => i.kind === kind && i.id === ids[key])!.review;
+    assert.match(review("sabit", "Kasım kalemi") ?? "", /Açılış ayında/);
+    assert.match(review("yatirim", "Tabela (tarihsiz)") ?? "", /Tarihi yok/);
+    assert.equal(review("sabit", "Elektrik"), null);
+    assert.equal(review("yatirim", "Dekorasyon"), null);
     // Yazmaz
     assert.equal(await branchOf("sabit", "Elektrik"), null);
   });

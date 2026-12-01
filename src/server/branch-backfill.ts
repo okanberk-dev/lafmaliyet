@@ -14,9 +14,11 @@ import {
   backfillReference,
   backfillShortId,
   dayBefore,
+  fixedReview,
   fixedStartedBefore,
   fixedWhenText,
   investmentDay,
+  investmentReview,
   reminderStartDay,
 } from "@/lib/branch-backfill";
 import { accountDate, lockRefusal, type ClosedPeriods } from "@/lib/closed-period";
@@ -82,23 +84,23 @@ async function candidates(db: Reader, cutoff: string, closed: ClosedPeriods): Pr
   const items: BackfillItem[] = [];
   for (const f of fixed) {
     if (!fixedStartedBefore(f.startMonth, cutoff)) continue;
-    items.push({ kind: "sabit", id: f.id, title: f.name, detail: `${tl(f.amount)} · ${PERIOD[f.period] ?? f.period}`, when: fixedWhenText(f.startMonth), skip: null });
+    items.push({ kind: "sabit", id: f.id, title: f.name, detail: `${tl(f.amount)} · ${PERIOD[f.period] ?? f.period}`, when: fixedWhenText(f.startMonth), skip: null, review: fixedReview(f.startMonth, cutoff) });
   }
   for (const i of investments) {
     const day = investmentDay(i.date);
     if (day !== null && !dayBefore(day, cutoff)) continue;
-    items.push({ kind: "yatirim", id: i.id, title: i.name, detail: tl(i.amount), when: day === null ? "Tarihsiz" : i.date!.length === 7 ? i.date! : dateTR(day), skip: null });
+    items.push({ kind: "yatirim", id: i.id, title: i.name, detail: tl(i.amount), when: day === null ? (i.date?.trim() ? i.date : "Tarihsiz") : i.date!.length === 7 ? i.date! : dateTR(day), skip: null, review: investmentReview(i.date, cutoff) });
   }
   for (const { e, category } of expenses) {
     if (!dayBefore(e.date, cutoff)) continue;
     // Kapalı döneme düşen harcamanın şubesi değişmez (Aylık harcamalar'ın kuralı, assertPeriodOpen): atlanır, nedeniyle listelenir
     const skip = lockRefusal([accountDate(e, closed)], closed);
-    items.push({ kind: "harcama", id: e.id, title: e.description ? `${category} · ${e.description}` : category, detail: tl(e.amount, 2), when: dateTR(e.date), skip });
+    items.push({ kind: "harcama", id: e.id, title: e.description ? `${category} · ${e.description}` : category, detail: tl(e.amount, 2), when: dateTR(e.date), skip, review: null });
   }
   for (const r of reminders) {
     const start = reminderStartDay(r.anchorDate, dayTR(r.createdAt));
     if (!dayBefore(start, cutoff)) continue;
-    items.push({ kind: "hatirlatici", id: r.id, title: r.title, detail: `${r.amount ? `${tl(r.amount)} · ` : ""}${r.repeat === "none" ? dateTR(r.dueDate) : "tekrarlı"}`, when: dateTR(start), skip: null });
+    items.push({ kind: "hatirlatici", id: r.id, title: r.title, detail: `${r.amount ? `${tl(r.amount)} · ` : ""}${r.repeat === "none" ? dateTR(r.dueDate) : "tekrarlı"}`, when: dateTR(start), skip: null, review: null });
   }
   return items;
 }

@@ -81,8 +81,8 @@ test("formlar: varsayılan kuraldan, sorulurken boş seçimle kaydedilmez; İşl
   const giderler = read("src/app/panel/giderler/page.tsx");
   assert.match(giderler, /fallback: costBranchFormDefault\(scope, all\)/);
   const client = read("src/app/panel/giderler/expenses-client.tsx");
-  assert.match(client, /if \(branches\.options\.length > 1 && !f\.branch\) return void \(toast\.error\(BRANCH_REQUIRED\), document\.getElementById\("fx-b"\)\?\.focus\(\)\);/);
-  assert.match(client, /if \(branches\.options\.length > 1 && !branch\) return void \(toast\.error\(BRANCH_REQUIRED\), document\.getElementById\("iv-b"\)\?\.focus\(\)\);/);
+  assert.match(client, /if \(branches\.options\.length > 1 && !f\.branch\) return void \(toast\.error\(BRANCH_REQUIRED\), document\.getElementById\(`\$\{formId\}-b`\)\?\.focus\(\)\);/);
+  assert.match(client, /if \(branches\.options\.length > 1 && !branch\) return void \(toast\.error\(BRANCH_REQUIRED\), document\.getElementById\(`\$\{formId\}-b`\)\?\.focus\(\)\);/);
   assert.match(client, /<option value=\{EXPENSE_SHARED\}>İşletme geneli<\/option>/);
   assert.doesNotMatch(client, /branchId: f\.branch \|\| null/);
   assert.doesNotMatch(client, /branchId: branch \|\| null/);
@@ -112,7 +112,7 @@ test("asistan: Tümü'de birden çok şube varken şubeyi sorar; işletme geneli
   assert.equal(BRANCH_REQUIRED, "Hangi şubeye yazılsın? Şubeyi seçin");
 });
 
-test("düzenle penceresi: kalemin kimliği anahtar; başka kalem açılınca alanlar yeniden kurulur (fx-n, fx-a, fx-note)", () => {
+test("düzenle penceresi: anahtar kalemin kimliği, alan kimlikleri pencereye özel, sayfa gizlenirken pencereler kapanır", async () => {
   const a = { id: 3 };
   const b = { id: 4 };
   assert.notEqual(editorKey(a), editorKey(b), "iki kalemin penceresi aynı anahtarı taşımaz");
@@ -125,8 +125,91 @@ test("düzenle penceresi: kalemin kimliği anahtar; başka kalem açılınca ala
   assert.match(client, /<InvestmentDialog key=\{editorKey\(editing\)\} row=/);
   assert.match(client, /<StopDialog\s+key=\{stopping\.id\}/);
   assert.match(client, /<ResumeDialog\s+key=\{resuming\.id\}/);
-  // Pencerenin alanları kalemden bir kez kurulur: anahtar olmadan başka kalem öncekinin durumunu taşırdı
-  assert.match(client, /name: row\?\.name \?\? ""/);
-  assert.match(client, /amount: row \? num\(row\.amount, 2\) : ""/);
-  assert.match(client, /note: row\?\.note \?\? ""/);
+  // Sabit kimlikler (fx-n, fx-a, fx-note, iv-n ...) kalmadı: gizli bir sayfa kopyasındaki açık pencere ikinci bir alan
+  // takımı bırakıp etiketleri ve kimlikle okuyan araçları yanlış alana götürürdü
+  assert.doesNotMatch(client, /(id|htmlFor)="(fx|iv)-/);
+  assert.doesNotMatch(client, /getElementById\("(fx|iv)-/);
+  // Cache Components sayfayı <Activity> ile gizler: sayfa gizlenirken (düzen etkisinin temizliğinde) açık pencereler kapanır
+  const hide = client.match(/useLayoutEffect\(\s*\(\) => \(\) => \{([^}]*)\},\s*\[\],\s*\);/g) ?? [];
+  assert.equal(hide.length, 2, "sabit giderler ve yatırımlar sayfası gizlenirken pencereleri kapatır");
+  assert.match(hide[0], /setEditing\(null\);[\s\S]*setStopping\(null\);[\s\S]*setResuming\(null\);/);
+  assert.match(hide[1], /setEditing\(null\);[\s\S]*setDeleting\(null\);/);
+});
+
+test("düzenle penceresi (gerçek çizim): her kalem kendi değerlerini gösterir, iki pencerenin alan kimlikleri çakışmaz", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { createElement } = await import("react");
+  const { FixedDialog, InvestmentDialog } = await import("../src/app/panel/giderler/expenses-client");
+  const base = {
+    section: "genel" as const,
+    period: "aylik" as const,
+    vatRate: null,
+    officialAmount: null,
+    officialBasis: null,
+    landlordType: null,
+    taxWithholding: null,
+    prorate: true,
+    startMonth: null,
+    endMonth: null,
+    status: "active" as const,
+    inRangeNow: true,
+    valueMonth: "2026-12",
+    deleteBlocker: null,
+    branchId: null,
+    branchName: null,
+  };
+  const row = (id: number, name: string, amount: number, note: string) => ({
+    ...base,
+    id,
+    name,
+    note,
+    amount,
+    monthly: amount,
+    history: [{ fromMonth: null, versionId: null, period: "aylik" as const, amount }],
+  });
+  const A = row(1, "Kalem Alfa", 1111, "not alfa");
+  const B = row(2, "Kalem Beta", 2222, "not beta");
+  const noop = () => undefined;
+  const dialog = (r: typeof A | null) =>
+    createElement(FixedDialog, {
+      row: r,
+      branches: { options: [], fallback: "" },
+      defaultSection: "genel",
+      onClose: noop,
+      onSaved: noop,
+      onDelete: noop,
+      onStop: noop,
+      onResume: noop,
+      onUnstop: noop,
+      onUndo: noop,
+      acikGun: 30,
+      currentMonth: "2026-12",
+      closed: [],
+      months: ["2026-12"],
+    });
+  const htmlA = renderToStaticMarkup(dialog(A));
+  const htmlB = renderToStaticMarkup(dialog(B));
+  assert.match(htmlB, /value="Kalem Beta"/);
+  assert.match(htmlB, /value="2\.222/);
+  assert.match(htmlB, />not beta</);
+  assert.doesNotMatch(htmlB, /Kalem Alfa|not alfa|1\.111/, "B'nin penceresinde A'nın değeri kalmaz");
+  assert.match(htmlA, /value="Kalem Alfa"/);
+  // Gizli sayfa kopyasında A açık kalmışken B de açılırsa belgede iki pencere olur: hiçbir kimlik çakışmamalı
+  const both = renderToStaticMarkup(createElement("div", null, dialog(A), dialog(B)));
+  const ids = [...both.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length > 10, "alanlar kimlikli çizildi");
+  assert.equal(new Set(ids).size, ids.length, `yinelenen kimlik: ${ids.filter((x, i) => ids.indexOf(x) !== i).join(", ")}`);
+  // Her etiket, kendi penceresindeki alana bağlanır
+  for (const html of [htmlA, htmlB]) {
+    const own = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+    const fors = [...html.matchAll(/\sfor="([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(fors.length > 5);
+    for (const f of fors) assert.ok(own.has(f), `etiket ${f} kendi penceresinde bir alana bağlı`);
+  }
+  // Yatırım penceresi de aynı kuralda
+  const inv = (id: number, name: string) =>
+    createElement(InvestmentDialog, { row: { id, name, amount: id * 100, date: null, note: null, branchId: null, branchName: null }, branches: { options: [], fallback: "" }, onClose: noop, onSaved: noop, onDelete: noop });
+  const invBoth = renderToStaticMarkup(createElement("div", null, inv(1, "Yatırım Alfa"), inv(2, "Yatırım Beta")));
+  const invIds = [...invBoth.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(invIds).size, invIds.length, "yatırım pencereleri kimlik çakıştırmaz");
 });

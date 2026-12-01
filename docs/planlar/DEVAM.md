@@ -26,8 +26,9 @@ seçimle (`isletme`). Sunucu: `checkedBranch(…, fresh)` (sabit gider, yatırı
 (hatırlatıcı), Aylık harcamalar, Tedarikçiler (gider yaz). `newInvoiceBranch`: tedarikçi varsayılanı önce, tek şubeye bağlı hesap sonra.
 Araç: `src/lib/branch-backfill.ts` (saf), `src/server/branch-backfill.ts` (önizleme, uygula, geri al; toplu kimlik
 `integration_state` › `sube.toplu-atama:<kimlik>`), `src/server/actions/branch-backfill.ts` (yalnız yönetici), Ayarlar kartı
-`backfill-card.tsx` + `backfill-client.tsx`. Göç 0111 `kasa_gider_sube`. Düzeltme: `src/lib/editor-key.ts` (düzenle penceresi
-anahtarı). Sürüm 0.8.4. Sıradaki: PR-2 (0.9.0), PR-3 (0.9.1).
+`backfill-card.tsx` + `backfill-client.tsx`. Göç 0111 `kasa_gider_sube`. Düzenle penceresi: `src/lib/editor-key.ts` anahtarı; canlıdaki
+karışıklık gerçek ekranda yeniden üretilemedi, önlem olarak `useId` alan kimlikleri ve sayfa gizlenirken pencereleri kapatma (kök neden doğrulanmadı).
+İnceleme düzeltmesi: belirsiz adaylar işaretsiz gelir (`review`). Sürüm 0.8.4. Sıradaki: PR-2 (0.9.0), PR-3 (0.9.1).
 
 ## MK4-b tasarımı (1 Aralık 2026): ModPOS'un görünen izleri ve verisinin panele alınması (dal mk4b-modpos-veri-tasarim)
 

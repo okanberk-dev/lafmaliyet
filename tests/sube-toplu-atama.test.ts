@@ -14,8 +14,14 @@ import {
   backfillReference,
   backfillShortId,
   dayBefore,
+  fixedReview,
   fixedStartedBefore,
   investmentDay,
+  investmentReview,
+  preselected,
+  REVIEW_OPENING_MONTH,
+  REVIEW_UNDATED,
+  REVIEW_UNREADABLE,
   reminderStartDay,
 } from "../src/lib/branch-backfill";
 import { DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
@@ -73,6 +79,26 @@ test("tarih kuralları: açılış gününden ÖNCE; sabit giderde başladığı
   assert.equal(reminderStartDay("2026-10-05", "2026-10-20"), "2026-10-05");
 });
 
+test("belirsiz kayıtlar listelenir ama işaretsiz gelir: açılış ayında başlayan, tarihsiz, tarihi okunamayan", () => {
+  const cutoff = "2026-11-13";
+  // Sabit gider: açılış ayında başlayanın gerçek günü bilinmez (açılıştan sonra girilmiş olabilir); önceki ay işaretli
+  assert.equal(fixedReview("2026-11", cutoff), REVIEW_OPENING_MONTH);
+  assert.equal(fixedReview("2026-10", cutoff), null);
+  assert.equal(fixedReview("2026-07", cutoff), null);
+  assert.equal(fixedReview(null, cutoff), null, "başından beri: açılıştan önce de vardı");
+  // Yatırım: tam tarih işaretli; yalnız ay açılış ayıysa, tarihsiz ya da serbest metinse (\"Aralık 2026\") işaretsiz
+  assert.equal(investmentReview("2026-10-01", cutoff), null);
+  assert.equal(investmentReview("2026-07", cutoff), null);
+  assert.equal(investmentReview("2026-11", cutoff), REVIEW_OPENING_MONTH);
+  assert.equal(investmentReview(null, cutoff), REVIEW_UNDATED);
+  assert.equal(investmentReview("  ", cutoff), REVIEW_UNDATED);
+  assert.equal(investmentReview("Aralık 2026", cutoff), REVIEW_UNREADABLE);
+  // Ekranda işaretli gelen: atlanmayan ve incelemesi gerekmeyen
+  assert.equal(preselected({ skip: null, review: null }), true);
+  assert.equal(preselected({ skip: null, review: REVIEW_UNDATED }), false);
+  assert.equal(preselected({ skip: "Eylül 2026 dönemi kapalı", review: null }), false);
+});
+
 test("toplu kimlik: durum anahtarı ve işlem geçmişinde kısa hâli", () => {
   const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
   assert.equal(backfillBatchKey(id), `${BACKFILL_KEY_PREFIX}${id}`);
@@ -98,7 +124,8 @@ test("yetki: üç eylem de yalnız yönetici; ekran Ayarlar'da, bölüm gezinmes
   assert.match(read("src/app/panel/ayarlar/sections.ts"), /\{ id: "acilis-oncesi", label: "Açılış öncesi kayıtlar", icon: ArrowRightLeft \}/);
   // Ekran: her satırda işaret kutusu, hepsi seçili gelir, kapalı dönem harcaması kutusuz; onaylı uygula; Geri al
   const ui = read("src/app/panel/ayarlar/backfill-client.tsx");
-  assert.match(ui, /initial\.items\.filter\(\(i\) => !i\.skip\)\.map\(keyOf\)/);
+  assert.match(ui, /initial\.items\.filter\(preselected\)\.map\(keyOf\)/);
+  assert.equal((ui.match(/items\.filter\(preselected\)\.map\(keyOf\)/g) ?? []).length, 3, "ilk durum, yeniden yükleme ve atama sonrası aynı kural");
   assert.match(ui, /type="checkbox"/);
   assert.match(ui, /disabled=\{Boolean\(i\.skip\) \|\| pending\}/);
   assert.match(ui, /undoBranchBackfill\(batchId\)/);

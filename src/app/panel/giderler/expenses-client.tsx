@@ -3,7 +3,7 @@
 import { ArrowUpRight, CalendarClock, CirclePause, CirclePlay, House, Pencil, PiggyBank, Plus, SearchX, Store, Target, Trash2, Undo2, Users, Wallet, Zap } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { tryAction } from "@/components/ui/action-error";
@@ -479,6 +479,18 @@ export function FixedExpensesClient({
   const [undoing, setUndoing] = useState<Undo | null>(null);
   const [pending, setPending] = useState(false);
   const [flash, setFlash] = useFlash();
+  // Cache Components sayfayı başka rotaya gidilince silmez, <Activity> ile gizler (DOM ve durum kalır). Açık kalmış
+  // pencere gizli kopyada kalıp dönüşte eski kalemiyle çıkmasın: sayfa gizlenirken pencereler kapanır
+  useLayoutEffect(
+    () => () => {
+      setEditing(null);
+      setDeleting(null);
+      setStopping(null);
+      setResuming(null);
+      setUndoing(null);
+    },
+    [],
+  );
 
   const [q, setQ] = useQueryText("ara");
   const [bolum, setBolum] = useQueryState<Bolum>("bolum", "tumu");
@@ -942,8 +954,8 @@ export function FixedExpensesClient({
 
       {editing ? (
         <FixedDialog
-          // Pencerenin alanları açılışta kalemden kurulur (useState, bir kez): anahtar kalemin kimliği, böylece başka kalem
-          // açılınca durum yeniden kurulur ve eski kalemin adı, tutarı ve notu pencerede kalmaz (src/lib/editor-key.ts)
+          // Pencerenin alanları açılışta kalemden kurulur (useState, bir kez): anahtar kalemin kimliği, böylece kalemden
+          // kaleme doğrudan geçilirse durum yeniden kurulur (src/lib/editor-key.ts). Bugünkü akışta pencere önce kapanır.
           key={editorKey(editing)}
           row={editing === "new" ? null : editing}
           branches={branches}
@@ -1108,7 +1120,7 @@ function initialWithholding(row: FixedRow | null): Withholding | "" {
   return row?.taxWithholding && row.taxWithholding !== "yok" ? row.taxWithholding : "";
 }
 
-function FixedDialog({
+export function FixedDialog({
   row,
   branches,
   defaultSection,
@@ -1214,7 +1226,7 @@ function FixedDialog({
     if (amountError || amount === null) return amountRef.current?.focus();
     if (officialError) return;
     // Şube sorulan formda şube seçilmeden kaydedilmez (sessizce işletme geneline yazılmaz)
-    if (branches.options.length > 1 && !f.branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById("fx-b")?.focus());
+    if (branches.options.length > 1 && !f.branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById(`${formId}-b`)?.focus());
     setBusy(true);
     const res = await tryAction(() =>
       saveFixedExpense({
@@ -1322,10 +1334,10 @@ function FixedDialog({
           void save(false);
         }}
       >
-        <Field label="Gider kalemi" htmlFor="fx-n" error={nameError}>
+        <Field label="Gider kalemi" htmlFor={`${formId}-n`} error={nameError}>
           <Input
             ref={nameRef}
-            id="fx-n"
+            id={`${formId}-n`}
             value={f.name}
             onChange={(e) => setF({ ...f, name: e.target.value })}
             placeholder="ör. Elektrik, Muhasebeci"
@@ -1338,10 +1350,10 @@ function FixedDialog({
         {branches.options.length > 1 ? (
           <Field
             label="Şube"
-            htmlFor="fx-b"
+            htmlFor={`${formId}-b`}
             tip="İşletme geneli kalem (muhasebe, yazılım) her şubenin görünümünde sayılır; şubeye bağlı kalem yalnız o şubede."
           >
-            <Select id="fx-b" value={f.branch} onChange={(e) => setF({ ...f, branch: e.target.value })}>
+            <Select id={`${formId}-b`} value={f.branch} onChange={(e) => setF({ ...f, branch: e.target.value })}>
               {f.branch === "" ? <option value="">Şubeyi seçin</option> : null}
               <option value={EXPENSE_SHARED}>İşletme geneli</option>
               {branches.options.map((b) => (
@@ -1356,10 +1368,10 @@ function FixedDialog({
           <Field
             label="Bölüm"
             tip="Gelir-gider tablosunda bu kalemin görüneceği bölüm."
-            htmlFor="fx-s"
+            htmlFor={`${formId}-s`}
             hint={sectionChanged ? "Bütün aylarda bu bölümde görünür (kâr değişmez)." : undefined}
           >
-            <Select id="fx-s" value={f.section} onChange={(e) => setF({ ...f, section: e.target.value as FixedSection })} >
+            <Select id={`${formId}-s`} value={f.section} onChange={(e) => setF({ ...f, section: e.target.value as FixedSection })} >
               {FIXED_SECTIONS.map((s) => (
                 <option key={s.key} value={s.key}>
                   {s.label}
@@ -1367,8 +1379,8 @@ function FixedDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Dönem" htmlFor="fx-p" hint={FIXED_PERIODS.find((p) => p.key === f.period)?.hint}>
-            <Select id="fx-p" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as FixedPeriod })}>
+          <Field label="Dönem" htmlFor={`${formId}-p`} hint={FIXED_PERIODS.find((p) => p.key === f.period)?.hint}>
+            <Select id={`${formId}-p`} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value as FixedPeriod })}>
               {FIXED_PERIODS.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.label}
@@ -1379,7 +1391,7 @@ function FixedDialog({
         </div>
         <Field
           label={`${PERIOD_LABEL[f.period]} tutar (₺, KDV hariç)`}
-          htmlFor="fx-a"
+          htmlFor={`${formId}-a`}
           error={amountError}
           hint={
             <>
@@ -1391,7 +1403,7 @@ function FixedDialog({
         >
           <NumberInput
             ref={amountRef}
-            id="fx-a"
+            id={`${formId}-a`}
             value={f.amount}
             onChange={(e) => setF({ ...f, amount: e.target.value })}
             onFocus={(e) => e.currentTarget.select()}
@@ -1404,13 +1416,13 @@ function FixedDialog({
         {f.section === "kira" ? (
           <Field
             label="Ev sahibi"
-            htmlFor="fx-landlord"
+            htmlFor={`${formId}-landlord`}
             tip="Şahsa kira: KDV yok, stopaj %20 resmi kiradan (muhtasarla ödenir; resmi kira yoksa tutardan, ödemeden kesilir). Şirkete kira: faturalı, %20 KDV, stopaj yok. Seçilmezse KDV ve stopaj aşağıdaki seçimlerden."
             hint={`${LANDLORD_TYPES.find((t) => t.value === f.landlord)?.hint ?? "Seçilmedi: KDV ve stopaj eski kuralla."}${
               landlordType === "sirket" && officialGross ? ` Kayıtlı resmi kira (${money(official ?? 0)}) saklanır; şirkette stopaja girmez, şahsa dönülünce yine kullanılır.` : ""
             }`}
           >
-            <Select id="fx-landlord" value={f.landlord} onChange={(e) => setF({ ...f, landlord: e.target.value as LandlordType | "" })}>
+            <Select id={`${formId}-landlord`} value={f.landlord} onChange={(e) => setF({ ...f, landlord: e.target.value as LandlordType | "" })}>
               <option value="">Seçilmedi</option>
               {LANDLORD_TYPES.map((t) => (
                 <option key={t.value} value={t.value}>
@@ -1423,7 +1435,7 @@ function FixedDialog({
 
         <Field
           label="Faturadaki KDV"
-          htmlFor="fx-v"
+          htmlFor={`${formId}-v`}
           tip="Gelir-gider KDV hariç tutarla hesaplanır. Nakit planı gideri faturadaki KDV'siyle öder: kira 10.000 ₺ + %20 KDV ise bankadan 12.000 ₺ çıkar."
           hint={
             landlordType
@@ -1435,7 +1447,7 @@ function FixedDialog({
                   : "Nakit planı KDV eklemeden öder."
           }
         >
-          <Select id="fx-v" value={String(vatRate)} disabled={landlordType !== null || foreign} onChange={(e) => setF({ ...f, vatRate: Number(e.target.value) })}>
+          <Select id={`${formId}-v`} value={String(vatRate)} disabled={landlordType !== null || foreign} onChange={(e) => setF({ ...f, vatRate: Number(e.target.value) })}>
             {FIXED_VAT_RATES.map((r) => (
               <option key={r.value} value={String(r.value)}>
                 {r.label}
@@ -1448,7 +1460,7 @@ function FixedDialog({
         {withholdingAsked ? (
           <Field
             label="Ödemeden kesilen stopaj"
-            htmlFor="fx-w"
+            htmlFor={`${formId}-w`}
             tip="Şahsa ödenen kira, serbest meslek makbuzu ve şahsa internet reklamında stopaj ödemeden kesilir, muhasebeci muhtasarla öder: bankadan net çıkar. Doğrudan yurt dışına ödenende KDV yok. Yalnız nakit planı ve Ödemeler kullanır; Gelir-gider değişmez."
             hint={
               foreign
@@ -1458,7 +1470,7 @@ function FixedDialog({
                   : "Ödemeden stopaj kesilmez."
             }
           >
-            <Select id="fx-w" value={f.withholding} onChange={(e) => setF({ ...f, withholding: e.target.value as Withholding | "" })}>
+            <Select id={`${formId}-w`} value={f.withholding} onChange={(e) => setF({ ...f, withholding: e.target.value as Withholding | "" })}>
               <option value="">Yok</option>
               {WITHHOLDING_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -1488,7 +1500,7 @@ function FixedDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <Field
               label="Resmi (sözleşme) kira, aylık"
-              htmlFor="fx-of"
+              htmlFor={`${formId}-of`}
               error={officialError}
               tip="Kira sözleşmesindeki tutar. Stopaj (muhtasar) bundan hesaplanır; muhasebeciniz muhtasarla öder."
               hint={
@@ -1497,10 +1509,10 @@ function FixedDialog({
                   : "Boşsa stopaj hesaplanmaz."
               }
             >
-              <NumberInput id="fx-of" value={f.official} onChange={(e) => setF({ ...f, official: e.target.value })} onFocus={(e) => e.currentTarget.select()} placeholder="ör. 100.000" />
+              <NumberInput id={`${formId}-of`} value={f.official} onChange={(e) => setF({ ...f, official: e.target.value })} onFocus={(e) => e.currentTarget.select()} placeholder="ör. 100.000" />
             </Field>
-            <Field label="Resmi kira" htmlFor="fx-ob" hint={f.basis === "net" ? "Brüt = net ÷ 0,8" : "Stopaj brütün %20'si"}>
-              <Select id="fx-ob" value={f.basis} onChange={(e) => setF({ ...f, basis: e.target.value as "brut" | "net" })}>
+            <Field label="Resmi kira" htmlFor={`${formId}-ob`} hint={f.basis === "net" ? "Brüt = net ÷ 0,8" : "Stopaj brütün %20'si"}>
+              <Select id={`${formId}-ob`} value={f.basis} onChange={(e) => setF({ ...f, basis: e.target.value as "brut" | "net" })}>
                 <option value="brut">Brüt (stopaj dahil)</option>
                 <option value="net">Net (ev sahibine giden)</option>
               </Select>
@@ -1522,8 +1534,8 @@ function FixedDialog({
           />
         ) : null}
 
-        <Field label="Kaynak / not" htmlFor="fx-note" hint="İsteğe bağlı: fatura, sözleşme ya da hesap notu.">
-          <Textarea id="fx-note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} rows={2} maxLength={1000} />
+        <Field label="Kaynak / not" htmlFor={`${formId}-note`} hint="İsteğe bağlı: fatura, sözleşme ya da hesap notu.">
+          <Textarea id={`${formId}-note`} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} rows={2} maxLength={1000} />
         </Field>
 
         {row ? (
@@ -1598,6 +1610,14 @@ export function InvestmentsClient({
   const [sira, setSira] = useQueryState<string>("ysirala", "");
   const sorted = sortRows(rows, sira, { ad: (r) => r.name, donem: (r) => r.date ?? "", tutar: (r) => r.amount });
   const [flash, setFlash] = useFlash();
+  // Sayfa gizlenirken (Activity) açık pencere kapanır: dönüşte eski kalemiyle açık kalmaz
+  useLayoutEffect(
+    () => () => {
+      setEditing(null);
+      setDeleting(null);
+    },
+    [],
+  );
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -1777,7 +1797,7 @@ export function InvestmentsClient({
   );
 }
 
-function InvestmentDialog({
+export function InvestmentDialog({
   row,
   branches,
   onClose,
@@ -1818,7 +1838,7 @@ function InvestmentDialog({
     setTried(true);
     if (!name.trim()) return nameRef.current?.focus();
     if (amountError || parsed === null) return amountRef.current?.focus();
-    if (branches.options.length > 1 && !branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById("iv-b")?.focus());
+    if (branches.options.length > 1 && !branch) return void (toast.error(BRANCH_REQUIRED), document.getElementById(`${formId}-b`)?.focus());
     setBusy(true);
     // Tek şube açıkken şube sorulmaz: düzenlemede yatırımın şubesi kalır, yenisi seçili (tek etkin fiziksel) şube
     const branchPart = branches.options.length > 1 ? { branchId: branch } : {};
@@ -1858,10 +1878,10 @@ function InvestmentDialog({
           void save();
         }}
       >
-        <Field label="Yatırım" htmlFor="iv-n" error={nameError}>
+        <Field label="Yatırım" htmlFor={`${formId}-n`} error={nameError}>
           <Input
             ref={nameRef}
-            id="iv-n"
+            id={`${formId}-n`}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="ör. Kahve makinesi, tabela"
@@ -1871,8 +1891,8 @@ function InvestmentDialog({
           />
         </Field>
         {branches.options.length > 1 ? (
-          <Field label="Şube" htmlFor="iv-b" tip="İşletme geneli yatırım her şubenin listesinde bilgi olarak görünür, şubenin toplamına girmez; şubeye bağlı yatırım yalnız o şubede.">
-            <Select id="iv-b" value={branch} onChange={(e) => setBranch(e.target.value)}>
+          <Field label="Şube" htmlFor={`${formId}-b`} tip="İşletme geneli yatırım her şubenin listesinde bilgi olarak görünür, şubenin toplamına girmez; şubeye bağlı yatırım yalnız o şubede.">
+            <Select id={`${formId}-b`} value={branch} onChange={(e) => setBranch(e.target.value)}>
               {branch === "" ? <option value="">Şubeyi seçin</option> : null}
               <option value={EXPENSE_SHARED}>İşletme geneli</option>
               {branches.options.map((b) => (
@@ -1884,10 +1904,10 @@ function InvestmentDialog({
           </Field>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Tutar (₺, KDV hariç)" htmlFor="iv-a" error={amountError}>
+          <Field label="Tutar (₺, KDV hariç)" htmlFor={`${formId}-a`} error={amountError}>
             <NumberInput
               ref={amountRef}
-              id="iv-a"
+              id={`${formId}-a`}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               onFocus={(e) => e.currentTarget.select()}
@@ -1896,9 +1916,9 @@ function InvestmentDialog({
               className="cell-input"
             />
           </Field>
-          <Field label="Dönem" htmlFor="iv-d" hint="Harcamanın yapıldığı ay; boş bırakılabilir.">
+          <Field label="Dönem" htmlFor={`${formId}-d`} hint="Harcamanın yapıldığı ay; boş bırakılabilir.">
             <Input
-              id="iv-d"
+              id={`${formId}-d`}
               type={monthPicker ? "month" : "text"}
               value={date}
               onChange={(e) => setDate(e.target.value)}
@@ -1907,8 +1927,8 @@ function InvestmentDialog({
             />
           </Field>
         </div>
-        <Field label="Not" htmlFor="iv-note">
-          <Textarea id="iv-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} />
+        <Field label="Not" htmlFor={`${formId}-note`}>
+          <Textarea id={`${formId}-note`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} />
         </Field>
       </form>
     </Dialog>

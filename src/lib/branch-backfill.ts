@@ -75,6 +75,29 @@ export function fixedStartedBefore(startMonth: string | null, cutoff: string): b
 }
 
 /**
+ * Sabit giderde "açılış ayında başladı" notu: başlangıç ayı kesim gününün ayıysa kalemin gerçek günü bilinmez (açılıştan
+ * önce mi sonra mı girildi), araç tahmin etmez: kayıt listelenir ama işaretsiz gelir, karar kullanıcının
+ */
+export function fixedReview(startMonth: string | null, cutoff: string): string | null {
+  return startMonth !== null && startMonth === cutoff.slice(0, 7) ? REVIEW_OPENING_MONTH : null;
+}
+
+/**
+ * Yatırımda inceleme notu: tarihsiz, tarihi okunamayan (serbest metin: "Aralık 2026") ve yalnız ay yazılıp o ay açılış
+ * ayı olan yatırım listelenir ama işaretsiz gelir; tam tarihli yatırım ve açılış ayından önceki ay işaretli gelir
+ */
+export function investmentReview(date: string | null | undefined, cutoff: string): string | null {
+  if (!date || !date.trim()) return REVIEW_UNDATED;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (/^\d{4}-\d{2}$/.test(date)) return date === cutoff.slice(0, 7) ? REVIEW_OPENING_MONTH : null;
+  return REVIEW_UNREADABLE;
+}
+
+export const REVIEW_OPENING_MONTH = "Açılış ayında: açılıştan önce mi sonra mı girildiğine siz bakın";
+export const REVIEW_UNDATED = "Tarihi yok: hangi şubenin olduğuna siz bakın";
+export const REVIEW_UNREADABLE = "Tarihi okunamadı: hangi şubenin olduğuna siz bakın";
+
+/**
  * Yatırımın günü: tam tarih ya da ay ("2026-07" → ayın ilk günü). Tarihsiz ya da çözülemeyen yatırım null: tarihi yok,
  * araç onu "tarihsiz" diye işaretleyip listeler (karar kullanıcının)
  */
@@ -99,7 +122,12 @@ export interface BackfillItem {
   when: string;
   /** Doluysa atlanır ve nedeni (kapalı dönem); işaret kutusu çıkmaz */
   skip: string | null;
+  /** Doluysa kayıt listelenir ama işaretsiz gelir (açılıştan önce mi sonra mı belli değil); kullanıcı isterse işaretler */
+  review: string | null;
 }
+
+/** Ekranda işaretli gelen kayıtlar: atlanmayan ve incelemesi gerekmeyen */
+export const preselected = (i: Pick<BackfillItem, "skip" | "review">): boolean => !i.skip && !i.review;
 
 /** Seçilen kayıt (istemciden gelir; sunucu yeniden doğrular) */
 export interface BackfillPick {
