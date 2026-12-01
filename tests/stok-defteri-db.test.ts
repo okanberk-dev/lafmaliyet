@@ -353,7 +353,7 @@ describe("sürekli stok: başlangıç", { skip: !SERVER_URL && "STOK_DEFTERI_TES
     assert.equal(n, 1);
   });
 
-  test("sayımdan sonra birimi adet'e çevrilen malzeme 'yeniden sayılmalı'; sayıldığı birimle yazılır", async () => {
+  test("sayımdan sonra birimi adet'e çevrilen malzeme 'yeniden sayılmalı'; sayıldığı miktarla yazılır", async () => {
     at();
     // Hammaddeler'de onaylı birim değişikliği (gr → adet): Kasım sayımı KG ile (çarpan 1000) kaldı
     await db.update(s.ingredients).set({ unit: "adet", countUnit: "ADET" }).where(eq(s.ingredients.id, coffee));
@@ -361,7 +361,8 @@ describe("sürekli stok: başlangıç", { skip: !SERVER_URL && "STOK_DEFTERI_TES
       const view = await reader.loadLedgerView("tuzla");
       const line = view.lines.find((l) => l.ingredientId === coffee)!;
       assert.equal(line.recount, true, "yeniden sayılmalı");
-      assert.deepEqual([line.countQty, line.countUnit], [10, "KG"], "sayıldığı birimle");
+      // Sayıldığı miktarla; çarpan (1000) KG ile LT'yi ayırmaz, birim geçmişi yok: yanlış olabilecek tek ad yerine ikisi
+      assert.deepEqual([line.countQty, line.countUnit], [10, "KG/LT"], "sayıldığı miktarla");
       assert.equal(view.lines.find((l) => l.ingredientId === cups)!.recount, false, "bardağın birimi değişmedi");
     } finally {
       await db.update(s.ingredients).set({ unit: "gr", countUnit: "KG" }).where(eq(s.ingredients.id, coffee));
