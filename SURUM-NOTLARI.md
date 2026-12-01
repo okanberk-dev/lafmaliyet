@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.5.1 (1 Aralık 2026)
+
+**İç düzenleme, rakam değişmez**
+- Kuruşa yuvarlama artık tek yerde (para yuvarlamasının ortak kuralı: yarım kuruş sıfırdan uzağa). Gelir-gider, POS komisyonu ve
+  bordro bu ortak kuralı kullanır; ekrandaki, dışa aktarılan ve kapanmış aylardaki hiçbir rakam değişmez. Ayrıca yeni bir
+  yuvarlama kopyası eklenirse kontrol testi hata verir.
+
 ## 0.5.0 (1 Aralık 2026)
 
 **Stok**

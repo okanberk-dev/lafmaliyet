@@ -8,6 +8,7 @@
  * oradan türer. Kaynağını `S`'ye ekleyin ve tests/bordro-2027.test.ts'teki "açıklanmayanlar" listesini güncelleyin.
  */
 
+import { kurus } from "../money";
 import type { Bracket, PayrollYearRules, Rule, RuleSource } from "./rules";
 import { RULES_2026 } from "./rules-2026";
 
@@ -61,9 +62,6 @@ function pending<T>(r: Rule<T>, expected: string): Rule<T> {
   return { ...r, appliesFrom: D, confidence: "belirsiz", pending: { fallbackYear: 2026, expected } };
 }
 
-/** Kuruşa yuvarlama, yarım yukarı (rules.ts r2 ile aynı; döngüsel içe aktarım olmasın) */
-const r2 = (x: number) => Math.round(x * 100 + 1e-6 * Math.sign(x)) / 100;
-
 function incomeTax(base: number, brackets: readonly Bracket[]): number {
   let tax = 0;
   let lo = 0;
@@ -78,8 +76,8 @@ function incomeTax(base: number, brackets: readonly Bracket[]): number {
 
 /** Asgari ücret gelir vergisi istisnası ay ay (GVK 23/18; payroll.ts minWageExemption'ın aynısı, test eşitliği denetler) */
 function exemptionByMonth(minGross: number, isci: number, issizlik: number, brackets: readonly Bracket[]): number[] {
-  const base = r2(minGross - r2(minGross * isci) - r2(minGross * issizlik));
-  return Array.from({ length: 12 }, (_, i) => r2(incomeTax(base * (i + 1), brackets) - incomeTax(base * i, brackets)));
+  const base = kurus(minGross - kurus(minGross * isci) - kurus(minGross * issizlik));
+  return Array.from({ length: 12 }, (_, i) => kurus(incomeTax(base * (i + 1), brackets) - incomeTax(base * i, brackets)));
 }
 
 function build(a: typeof ACIKLANAN_2027): PayrollYearRules {
@@ -102,7 +100,7 @@ function build(a: typeof ACIKLANAN_2027): PayrollYearRules {
     : pending(u.asgariIstisna, "asgari ücret ve gelir vergisi tarifesi açıklanınca türer");
   const pek: Rule<{ alt: number; ust: number }> =
     a.asgariBrut !== null
-      ? { ...g.pek, appliesFrom: D, value: { alt: a.asgariBrut, ust: r2(a.asgariBrut * PEK_UST_KAT) }, sources: [S.sgkKanun, S.pwc7566] }
+      ? { ...g.pek, appliesFrom: D, value: { alt: a.asgariBrut, ust: kurus(a.asgariBrut * PEK_UST_KAT) }, sources: [S.sgkKanun, S.pwc7566] }
       : pending(g.pek, "asgari ücret açıklanınca türer (alt sınır asgari ücret, üst sınır 9 katı)");
   const asgariUcretDestegi: Rule<number> =
     a.asgariUcretDestegi !== null
