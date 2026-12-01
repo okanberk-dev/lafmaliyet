@@ -17,6 +17,14 @@ diyordu: iki ayrı kapalı ay kaynağı (hesabı oturmuş aylar, `closedDataMont
 bazlı ayarda yalnız Dönem kapanışı kilitler (geçmiş düzeltme belgeli özellik, hesabı oturmuş ayın "yeniden aç" yolu yok);
 Maaşlar'ın cümlesi bunu söyler. İki kavramın tablosu ve gerekçe docs/AYARLAR.md §5. Göç yok, rakam değişmedi.
 
+## EX1-PR1 (1 Aralık 2026): kapalı ay test çıpası (dal ex1-kapali-ay-cipasi)
+
+Yalnız `tests/`: `tests/kapali-ay-cipasi.test.ts` başlangıç verisinin bütün aylarını bugünkü motor çıktısıyla (golden.json'dan
+değil) tamsayı kuruşa sabitler; beklenen değerler `tests/fixtures/kapali-ay-cipasi.json`. Bilerek rakam değiştiren bir kural
+(hesap kuralı sürümü) gelirse kapalı aylar eski değerde KALMALI; dosya `KAPALI_AY_CIPASI_YAZ=1 npx tsx --test
+tests/kapali-ay-cipasi.test.ts` ile yalnız farkı okuyarak yeniden üretilir. `close()` (calc ve export-workbook testleri)
+para mutlak 0,005 ₺ ve eski göreli eşik birlikte / oran göreli olarak ayrıldı. Sıradaki: PR 2 ölçüm betiği (salt okur, canlı kopyada).
+
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
 
 `modpos-gunler` ucunda kaynak sırası içe aktarılan > kasa raporu > föy (`MODPOS_UC_SIRASI`); Kasa raporu › Günden güne

@@ -23,7 +23,19 @@ const golden = JSON.parse(readFileSync(join(root, "tests/golden.json"), "utf8"))
 const ds = datasetFromSeed(data);
 const model = createModel({ ...ds, settings: { ...ds.settings, kdvHizmet: ds.settings.kdv } });
 
-function close(actual: number | null | undefined, expected: number | null | undefined, label: string, tol = 1e-6) {
+/**
+ * Para tutarı: mutlak 0,005 ₺ (yarım kuruş) VE eski göreli 1e-6 eşiği birlikte (küçük tutarda eski eşik kalır). Yalnız bağıl 1e-6 eşik 454.545 ₺'lik ciroda 0,45 ₺'ye kadar sapmayı geçirirdi;
+ * kuruş düzeyindeki bir yuvarlama kayması ancak mutlak eşikle görünür.
+ */
+function closePara(actual: number | null | undefined, expected: number | null | undefined, label: string) {
+  assert.ok(actual !== null && actual !== undefined, `${label}: değer yok`);
+  const e = Number(expected ?? 0);
+  const diff = Math.abs((actual as number) - e);
+  assert.ok(diff < 0.005 && diff <= 1e-6 * Math.max(1, Math.abs(e)), `${label}: beklenen ${e}, bulunan ${actual} (fark ${diff})`);
+}
+
+/** Oran, marj, miktar ve adet: göreli 1e-6 (para olmayan değerler; eşik eskisi gibi) */
+function closeGoreli(actual: number | null | undefined, expected: number | null | undefined, label: string, tol = 1e-6) {
   assert.ok(actual !== null && actual !== undefined, `${label}: değer yok`);
   const e = Number(expected ?? 0);
   const diff = Math.abs((actual as number) - e);
@@ -36,16 +48,16 @@ test("129 ürün kartının maliyet, fiyat ve kârı Excel ile aynı", () => {
   for (const p of model.products) {
     const g = golden.products[p.key];
     assert.ok(g, `Excel'de yok: ${p.key}`);
-    close(p.price, g.price, `${p.key} fiyat`);
-    close(p.net, g.net, `${p.key} net`);
-    close(p.commission, g.commission, `${p.key} komisyon`);
-    close(p.cost, g.cost, `${p.key} maliyet`);
-    close(p.unitProfit, g.unitProfit, `${p.key} birim kâr`);
-    close(p.margin, g.margin, `${p.key} marj`);
-    close(p.costRatio, g.costRatio, `${p.key} maliyet oranı`);
-    close(p.suggestedPrice, g.suggestedPrice, `${p.key} önerilen fiyat`);
+    closePara(p.price, g.price, `${p.key} fiyat`);
+    closePara(p.net, g.net, `${p.key} net`);
+    closePara(p.commission, g.commission, `${p.key} komisyon`);
+    closePara(p.cost, g.cost, `${p.key} maliyet`);
+    closePara(p.unitProfit, g.unitProfit, `${p.key} birim kâr`);
+    closeGoreli(p.margin, g.margin, `${p.key} marj`);
+    closeGoreli(p.costRatio, g.costRatio, `${p.key} maliyet oranı`);
+    closePara(p.suggestedPrice, g.suggestedPrice, `${p.key} önerilen fiyat`);
     assert.equal(p.status, g.status, `${p.key} durum`);
-    close(sold.get(p.product.id) ?? 0, g.soldQty, `${p.key} Eylül adedi`);
+    closeGoreli(sold.get(p.product.id) ?? 0, g.soldQty, `${p.key} Eylül adedi`);
   }
 });
 
@@ -55,45 +67,45 @@ test("Satış Raporu: 125 satırın maliyeti, komisyonu ve brüt kârı aynı", 
   s.lines.forEach((l, i) => {
     const g = golden.salesLines[i];
     assert.equal(l.line.posName, g.posName);
-    if (g.unitCost !== null) close(l.unitCost, g.unitCost, `${g.posName} birim maliyet`);
-    close(l.net, g.net, `${g.posName} net`);
-    close(l.cost, g.cost, `${g.posName} maliyet`);
-    close(l.commission, g.commission, `${g.posName} komisyon`);
-    close(l.grossProfit, g.grossProfit, `${g.posName} brüt kâr`);
+    if (g.unitCost !== null) closePara(l.unitCost, g.unitCost, `${g.posName} birim maliyet`);
+    closePara(l.net, g.net, `${g.posName} net`);
+    closePara(l.cost, g.cost, `${g.posName} maliyet`);
+    closePara(l.commission, g.commission, `${g.posName} komisyon`);
+    closePara(l.grossProfit, g.grossProfit, `${g.posName} brüt kâr`);
   });
   const t = golden.salesTotals;
-  close(s.qty, t.qty, "toplam adet");
-  close(s.revenue, t.revenue, "toplam ciro");
-  close(s.net, t.net, "net ciro");
-  close(s.cost, t.cost, "malzeme maliyeti");
-  close(s.commission, t.commission, "komisyon");
-  close(s.grossProfit, t.grossProfit, "brüt kâr");
-  close(s.avgCostRatio, t.avgCostRatio, "ortalama maliyet oranı");
+  closeGoreli(s.qty, t.qty, "toplam adet");
+  closePara(s.revenue, t.revenue, "toplam ciro");
+  closePara(s.net, t.net, "net ciro");
+  closePara(s.cost, t.cost, "malzeme maliyeti");
+  closePara(s.commission, t.commission, "komisyon");
+  closePara(s.grossProfit, t.grossProfit, "brüt kâr");
+  closeGoreli(s.avgCostRatio, t.avgCostRatio, "ortalama maliyet oranı");
 });
 
 test("Panel: Eylül kâr/zarar, başabaş ve oranlar aynı", () => {
   const d = dashboard(model, "2026-09");
   const g = golden.panel;
   assert.ok(d.theoretical);
-  close(d.theoretical!.netSales, g.netSales, "net satış");
-  close(-d.theoretical!.discountsNet, g.discounts, "indirim");
-  close(-d.theoretical!.material, g.material, "malzeme");
-  close(-d.theoretical!.commission, g.commission, "komisyon");
-  close(d.theoretical!.fixedTotal, golden.fixedTotal, "sabit gider toplamı");
-  close(d.theoretical!.netProfit, g.netProfit, "Eylül net kâr/zarar");
-  close(d.breakEvenDaily, g.breakEvenDaily, "başabaş günlük ciro");
-  close(d.dailyAvg, g.dailyAvg, "günlük ortalama ciro");
-  close(d.recipeCostRatio, g.recipeCostRatio, "reçeteye göre maliyet oranı");
-  close(d.invoiceCostRatio, g.invoiceCostRatio, "faturaya göre maliyet oranı");
+  closePara(d.theoretical!.netSales, g.netSales, "net satış");
+  closePara(-d.theoretical!.discountsNet, g.discounts, "indirim");
+  closePara(-d.theoretical!.material, g.material, "malzeme");
+  closePara(-d.theoretical!.commission, g.commission, "komisyon");
+  closePara(d.theoretical!.fixedTotal, golden.fixedTotal, "sabit gider toplamı");
+  closePara(d.theoretical!.netProfit, g.netProfit, "Eylül net kâr/zarar");
+  closePara(d.breakEvenDaily, g.breakEvenDaily, "başabaş günlük ciro");
+  closePara(d.dailyAvg, g.dailyAvg, "günlük ortalama ciro");
+  closeGoreli(d.recipeCostRatio, g.recipeCostRatio, "reçeteye göre maliyet oranı");
+  closeGoreli(d.invoiceCostRatio, g.invoiceCostRatio, "faturaya göre maliyet oranı");
   assert.equal(d.bestProduct?.p.key, g.bestProduct);
   assert.equal(d.lowProfitCount, g.lowProfitCount);
   for (const c of d.categories) {
     const gc = golden.categories[c.name];
     assert.ok(gc, `kategori yok: ${c.name}`);
     assert.equal(c.count, gc.count, `${c.name} ürün sayısı`);
-    close(c.avgMargin, gc.avgMargin, `${c.name} ort. marj`);
-    close(c.avgUnitProfit, gc.avgUnitProfit, `${c.name} ort. birim kâr`);
-    close(c.avgCostRatio, gc.avgCostRatio, `${c.name} ort. maliyet oranı`);
+    closeGoreli(c.avgMargin, gc.avgMargin, `${c.name} ort. marj`);
+    closePara(c.avgUnitProfit, gc.avgUnitProfit, `${c.name} ort. birim kâr`);
+    closeGoreli(c.avgCostRatio, gc.avgCostRatio, `${c.name} ort. maliyet oranı`);
   }
 });
 
@@ -101,25 +113,25 @@ test("Genel Maliyet: Temmuz–Ekim gelir-gider tablosu aynı", () => {
   for (const month of ["2026-07", "2026-08", "2026-09", "2026-10"]) {
     const g = golden.pnl[month];
     const pm = model.pnlMonth(month);
-    close(pm.purchases, g.purchases, `${month} mal alımı`);
-    close(pm.cogs, g.cogs, `${month} SMM`);
-    close(pm.sections.personel, g.personnel, `${month} personel`);
-    close(pm.sections.faturalar, g.bills, `${month} faturalar`);
-    close(pm.sections.kira, g.rent, `${month} kira`);
-    close(pm.sections.genel, g.general, `${month} genel`);
-    close(pm.cells.get("commission:pos")!.value, g.posCommission, `${month} POS komisyonu`);
-    close(pm.sections.komisyon, g.commission, `${month} komisyon toplamı`);
-    close(pm.expenses, g.expenses, `${month} giderler`);
-    close(pm.revenueNet, g.revenueNet, `${month} ciro (KDV hariç)`);
-    close(pm.profit, g.profit, `${month} kâr/zarar`);
+    closePara(pm.purchases, g.purchases, `${month} mal alımı`);
+    closePara(pm.cogs, g.cogs, `${month} SMM`);
+    closePara(pm.sections.personel, g.personnel, `${month} personel`);
+    closePara(pm.sections.faturalar, g.bills, `${month} faturalar`);
+    closePara(pm.sections.kira, g.rent, `${month} kira`);
+    closePara(pm.sections.genel, g.general, `${month} genel`);
+    closePara(pm.cells.get("commission:pos")!.value, g.posCommission, `${month} POS komisyonu`);
+    closePara(pm.sections.komisyon, g.commission, `${month} komisyon toplamı`);
+    closePara(pm.expenses, g.expenses, `${month} giderler`);
+    closePara(pm.revenueNet, g.revenueNet, `${month} ciro (KDV hariç)`);
+    closePara(pm.profit, g.profit, `${month} kâr/zarar`);
   }
 });
 
 test("Personel ve sabit gider toplamları aynı", () => {
-  close(model.personnel.net, golden.personnel.net, "net maaş");
-  close(model.personnel.gross, golden.personnel.gross, "brüt maaş");
-  close(model.personnel.total, golden.personnel.total, "işveren maliyeti");
-  close(model.fixedStandardTotal, golden.fixedTotal, "sabit gider toplamı");
+  closePara(model.personnel.net, golden.personnel.net, "net maaş");
+  closePara(model.personnel.gross, golden.personnel.gross, "brüt maaş");
+  closePara(model.personnel.total, golden.personnel.total, "işveren maliyeti");
+  closePara(model.fixedStandardTotal, golden.fixedTotal, "sabit gider toplamı");
 });
 
 test("Tutarlılık Kontrolü: reçeteye göre kullanım ve fark tutarı aynı", () => {
@@ -127,11 +139,11 @@ test("Tutarlılık Kontrolü: reçeteye göre kullanım ve fark tutarı aynı", 
   for (const [name, usage] of Object.entries(golden.consistency.usage as Record<string, number>)) {
     const row = c.rows.find((r) => r.ingredient.name === name);
     assert.ok(row, `satır yok: ${name}`);
-    close(row!.usage, usage, `${name} kullanım`);
+    closeGoreli(row!.usage, usage, `${name} kullanım`);
   }
-  close(c.totalDiff, golden.consistency.totalDiff, "toplam fark");
-  close(c.sales.diff, golden.consistency.salesDiff, "satış farkı");
-  close(c.sales.offRevenueCost, golden.consistency.offRevenueCost, "ödenmez maliyeti");
+  closePara(c.totalDiff, golden.consistency.totalDiff, "toplam fark");
+  closePara(c.sales.diff, golden.consistency.salesDiff, "satış farkı");
+  closePara(c.sales.offRevenueCost, golden.consistency.offRevenueCost, "ödenmez maliyeti");
 });
 
 test("Fatura özetleri aynı (Komisyon kategorisi Diğer'den ayrıldı)", () => {
@@ -142,11 +154,11 @@ test("Fatura özetleri aynı (Komisyon kategorisi Diğer'den ayrıldı)", () => 
       const actual = ds.invoices
         .filter((i) => i.date.startsWith(month) && cats.includes(i.category))
         .reduce((a, i) => a + i.amount - i.discount, 0);
-      close(actual, expected, `${label} ${month}`);
+      closePara(actual, expected, `${label} ${month}`);
     }
   }
   for (const [month, expected] of Object.entries(golden.invoiceSummary["Mal maliyeti (ilk 3 satır)"] as Record<string, number>)) {
-    close(model.goodsPurchases(month), expected, `mal maliyeti ${month}`);
+    closePara(model.goodsPurchases(month), expected, `mal maliyeti ${month}`);
   }
 });
 
@@ -169,7 +181,7 @@ test("Ayar değişince bağlı reçeteler güncellenir", () => {
   const esp = m2.products.find((p) => p.key === "Espresso|M")!;
   const before = model.products.find((p) => p.key === "Espresso|M")!;
   assert.ok(esp.cost > before.cost);
-  close(esp.lines[0].qty, 12, "yeni shot gramajı");
+  closeGoreli(esp.lines[0].qty, 12, "yeni shot gramajı");
 });
 
 test("Fire ambalaj hariç seçeneği maliyeti düşürür", () => {
@@ -186,36 +198,36 @@ test("Hizmet satışı (karaoke) kendi KDV oranıyla: satış raporu ve gelir-gi
   const a = split.monthSales("2026-09");
   const b = model.monthSales("2026-09");
   assert.equal(a.services.length, 2);
-  close(a.serviceRevenue, 1050 + 1000, "Eylül karaoke cirosu (KDV dahil)");
+  closePara(a.serviceRevenue, 1050 + 1000, "Eylül karaoke cirosu (KDV dahil)");
   a.lines.forEach((l, i) => {
     const excel = b.lines[i];
-    close(l.net, l.line.isService ? l.line.revenue / 1.2 : excel.net, `${l.line.posName} net`);
-    close(l.cost, excel.cost, `${l.line.posName} maliyet`);
-    close(l.commission, excel.commission, `${l.line.posName} komisyon`);
+    closePara(l.net, l.line.isService ? l.line.revenue / 1.2 : excel.net, `${l.line.posName} net`);
+    closePara(l.cost, excel.cost, `${l.line.posName} maliyet`);
+    closePara(l.commission, excel.commission, `${l.line.posName} komisyon`);
   });
-  close(a.net, b.net - 2050 / 1.1 + 2050 / 1.2, "net ciro");
-  close(a.revenue, b.revenue, "ciro (KDV dahil) değişmez");
-  close(a.avgCostRatio, b.avgCostRatio, "ortalama maliyet oranı (hizmet satırları girmez)");
+  closePara(a.net, b.net - 2050 / 1.1 + 2050 / 1.2, "net ciro");
+  closePara(a.revenue, b.revenue, "ciro (KDV dahil) değişmez");
+  closeGoreli(a.avgCostRatio, b.avgCostRatio, "ortalama maliyet oranı (hizmet satırları girmez)");
   // Gelir-gider: POS cirosunun karaoke payı %20 ile, kalanı %10 ile; giderler aynı
   const pm = split.pnlMonth("2026-09");
-  close(pm.serviceRevenue, 2050, "hizmet payı");
-  close(pm.revenueNet, (429698 - 2050) / 1.1 + 2050 / 1.2, "Eylül ciro (KDV hariç)");
-  close(pm.expenses, model.pnlMonth("2026-09").expenses, "giderler");
-  close(pm.profit, model.pnlMonth("2026-09").profit - (2050 / 1.1 - 2050 / 1.2), "kâr karaoke KDV farkı kadar düşer");
-  close(split.pnlValue(pm, "revenueNet").value, pm.revenueNet, "tablodaki AYLIK CİRO (KDV hariç)");
+  closePara(pm.serviceRevenue, 2050, "hizmet payı");
+  closePara(pm.revenueNet, (429698 - 2050) / 1.1 + 2050 / 1.2, "Eylül ciro (KDV hariç)");
+  closePara(pm.expenses, model.pnlMonth("2026-09").expenses, "giderler");
+  closePara(pm.profit, model.pnlMonth("2026-09").profit - (2050 / 1.1 - 2050 / 1.2), "kâr karaoke KDV farkı kadar düşer");
+  closePara(split.pnlValue(pm, "revenueNet").value, pm.revenueNet, "tablodaki AYLIK CİRO (KDV hariç)");
   assert.match(split.pnlRowDefs(["2026-09"]).find((r) => r.key === "revenueNet")?.hint ?? "", /HİZMET .*%20/);
   // Satış listesi olmayan aylar (Temmuz, Ağustos, Ekim): bütün ciro %10, Excel'le aynı
   for (const month of ["2026-07", "2026-08", "2026-10"]) {
     const p = split.pnlMonth(month);
     assert.equal(p.serviceRevenue, 0, month);
-    close(p.revenueNet, golden.pnl[month].revenueNet, `${month} ciro (KDV hariç)`);
-    close(p.profit, golden.pnl[month].profit, `${month} kâr/zarar`);
+    closePara(p.revenueNet, golden.pnl[month].revenueNet, `${month} ciro (KDV hariç)`);
+    closePara(p.profit, golden.pnl[month].profit, `${month} kâr/zarar`);
   }
   // Hizmet oranı satış oranına eşitse Excel'in tek oranlı hesabı
   const same = createModel({ ...ds, settings: { ...ds.settings, kdvHizmet: 0.1 } });
-  close(same.pnlMonth("2026-09").revenueNet, golden.pnl["2026-09"].revenueNet, "tek oran");
+  closePara(same.pnlMonth("2026-09").revenueNet, golden.pnl["2026-09"].revenueNet, "tek oran");
   // Hizmet payı ay cirosundan büyük olamaz (ciro yanlış girildiyse eksi KDV hariç ciro çıkmasın)
   const tiny = createModel({ ...ds, months: ds.months.map((m) => (m.month === "2026-09" ? { ...m, posRevenue: 1000 } : m)) });
-  close(tiny.pnlMonth("2026-09").serviceRevenue, 1000, "ciroyla sınırlı");
-  close(tiny.pnlMonth("2026-09").revenueNet, 1000 / 1.2, "ciro tamamen hizmet");
+  closePara(tiny.pnlMonth("2026-09").serviceRevenue, 1000, "ciroyla sınırlı");
+  closePara(tiny.pnlMonth("2026-09").revenueNet, 1000 / 1.2, "ciro tamamen hizmet");
 });
