@@ -9,6 +9,21 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ÜE2 (1 Aralık 2026): Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün (dal ue2-eslestirme-acikla-ve-urun-ac)
+
+Eşleştirme penceresine i açıklaması (`match-info.ts`; sitesiz şubede "site" sözü yok), "Yeni ürün aç" (`createProductForSalesLine`; her
+şubede, reçetesiz, şubesiz), "Panelde ürün aç (siteden)" (`openSiteProductForSalesLine`; yalnız `siteBagli` şubede ve satır site
+kaleminden geliyorsa; var olan `createLinkedProducts` çekirdeği) ve "Eski ürün: tahmini maliyetle bırak" (`setLegacyMatch`;
+`pos_mappings.legacy`, göç 0109, yalnız ekleme; motorda `SalesLine.legacy`, eşleşmeyen sayısından düşer). AsilPOS satırının site
+kalemi kimliğiyle ad değişse de eşleşmesi zaten vardı (`resolvePosLine`); yeni olan, siteden ürün açılınca eski ürünsüz günlerin
+kimlikle bağlanması ve testi. Sıradaki (sahip, panelde): Tuzla'da Hindi Fümeli Sandviç, Kenya Granola Bar, Karabuğday Simit ve L'Af
+Chocolate L için "Panelde ürün aç (siteden)"; Marina'da Waffle ve L'af Casata için "Yeni ürün aç"; ModPOS'ta kalmış
+L'AF CHOCOLATE LARGE gerekirse "Eski ürün". Reçeteleri sahip girer. Ayarlar › AsilPOS kartının, asistanın günlük satış okumasının ve Genel bakış net satış dökümünün "eşleşmeyen" sayımı
+eski ürün bırakılan adı sayar saymaz (döküm ayrı "Eski ürünler" bölümü, `?durum=eski`). İnceleme düzeltmeleri: aynı adın öbür
+boyu bir şubenin menüsündeyse "Yeni ürün aç" açmaz (yeni boy o kalemin menüsüne girerdi; `refuseJoinedMenuItem`), siteden
+açmada ad hafızası yalnız aynı ay ve şubenin ModPOS satırlarını bağlar ve satır bu arada eşleştirilmişse ürün açılmaz, uzun
+"i" balonunun yüksekliği ölçülür (telefonda üstten taşmaz).
+
 ## SGK-UYARI (1 Aralık 2026): uyarı ekranın kapalı aylarını okur (dal sgk-uyarisi-kapali-aylar)
 
 Canlıda (L10 sonrası, Aralık'tan %19,75 girilince) Maaşlar "kapalı aylar: Temmuz–Kasım 2026" derken uyarı "Açık Temmuz 2026"

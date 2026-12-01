@@ -121,7 +121,7 @@ const product = (id: number, name: string, size: string, category: string | unde
   ({ product: { id, name, size }, category: category ? { name: category } : undefined }) as unknown as SalesLineCalc["product"];
 
 let nextId = 1;
-const line = (posName: string, qty: number, revenue: number, o: { product?: SalesLineCalc["product"]; service?: boolean; cost?: number; noRecipe?: boolean } = {}): SalesLineCalc => {
+const line = (posName: string, qty: number, revenue: number, o: { product?: SalesLineCalc["product"]; service?: boolean; cost?: number; noRecipe?: boolean; legacy?: boolean } = {}): SalesLineCalc => {
   const net = revenue / (o.service ? 1.2 : 1.1);
   const cost = o.cost ?? 0;
   const commission = revenue * 0.025 * 0.856;
@@ -130,6 +130,7 @@ const line = (posName: string, qty: number, revenue: number, o: { product?: Sale
     product: o.product,
     matched: !!o.product && !o.service,
     noRecipe: !!o.noRecipe,
+    legacy: !!o.legacy,
     unitCost: null,
     net,
     cost,

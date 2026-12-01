@@ -4,6 +4,7 @@ import { and, asc, count, countDistinct, desc, eq, gte, inArray, isNull, lt, sql
 
 import { businessDate } from "@/lib/cash-report";
 import { unmatchedIkramNames } from "@/lib/asilpos/ikram";
+import { posMatchKey } from "@/lib/calc/pos-paste";
 import {
   isDayRejection,
   ASILPOS_STATE_KEY,
@@ -26,6 +27,7 @@ import { LEGACY_POS_BRANCH_ID, singleTill } from "@/lib/pos/tills";
 import { addDays } from "@/lib/reminders";
 import { closedDaysBetween } from "@/server/closed-days";
 import { loadAsilposIkram } from "@/server/data/asilpos-ikram";
+import { legacyPosKeys } from "@/server/data/daily-sales";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 import { posKeyState, switchDayOf } from "./branch";
@@ -290,28 +292,31 @@ export async function loadAsilposCard(db: DB = getDb(), branchId: string, now: D
   const ofD = eq(d.branchId, branchId);
   const unmatchedWhere = and(isNull(d.productId), eq(d.isService, false), ofD);
   const missingFrom = switchDay && switchDay < today ? (switchDay > addDays(today, -60) ? switchDay : addDays(today, -60)) : null;
-  const [state, recent, [totals], unmatched, [{ unmatchedCount }], receivedRange, closed, ikram] = await Promise.all([
+  const [state, recent, [totals], unmatchedAll, legacyKeys, receivedRange, closed, ikram] = await Promise.all([
     readAsilposState(db, branchId),
     db.select({ date: r.date, z: r.z, receivedAt: r.receivedAt }).from(r).where(ofR).orderBy(desc(r.date)).limit(DAYS_SHOWN),
     db
       .select({ total: count(), trial: switchDay ? sql<number>`count(*) filter (where ${r.date} < ${switchDay})`.mapWith(Number) : count() })
       .from(r)
       .where(ofR),
+    // Ürünsüz adlar (sınırsız; "eski ürün" bırakılanlar aşağıda süzülür, ilk on ve sayı ondan sonra)
     db
       .select({ posName: d.posName, qty: sum(d.qty).mapWith(Number), days: countDistinct(d.date) })
       .from(d)
       .where(unmatchedWhere)
       .groupBy(d.posName)
-      .orderBy(desc(sum(d.qty)), asc(d.posName))
-      .limit(10),
-    db.select({ unmatchedCount: countDistinct(d.posName) }).from(d).where(unmatchedWhere),
+      .orderBy(desc(sum(d.qty)), asc(d.posName)),
+    legacyPosKeys(db),
     missingFrom ? db.select({ date: r.date }).from(r).where(and(gte(r.date, missingFrom), lt(r.date, today), ofR)) : Promise.resolve([]),
     // Gün sonu gelmeyen gün AsilPOS'un şubesinin kapalı günüyse eksik değil (öteki şubenin kapalı günü sayılmaz)
     missingFrom ? closedDaysBetween(missingFrom, addDays(today, -1), db, branchId) : Promise.resolve([]),
     // İkramın adları geçiş gününden itibaren (okuma anındaki bağla çözülür; bağlanınca listeden düşer)
     switchDay ? loadAsilposIkram(db, singleTill(branchId, switchDay), {}, branchId) : Promise.resolve(null),
   ]);
-  const ikramNames = ikram ? unmatchedIkramNames(ikram.lines, unmatched.map((u) => u.posName)) : { items: [], count: 0 };
+  const open = unmatchedAll.filter((u) => !legacyKeys.has(posMatchKey(u.posName)));
+  const unmatched = open.slice(0, 10);
+  const unmatchedCount = new Set(open.map((u) => u.posName)).size;
+  const ikramNames = ikram ? unmatchedIkramNames(ikram.lines, [...unmatched.map((u) => u.posName), ...legacyKeys]) : { items: [], count: 0 };
   // Günlü retlerin günlerinin paneldeki kaydı (409'da silinecek olan; retten sonra yeniden yazıldıysa ret çözüldü)
   const errDates = Object.keys(state.rejections);
   const [lineCounts, errRows] = await Promise.all([

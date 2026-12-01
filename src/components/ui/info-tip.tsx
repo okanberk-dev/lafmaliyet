@@ -2,7 +2,7 @@
 
 import { Info, TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/utils";
@@ -14,23 +14,57 @@ import { cn } from "@/lib/utils";
  * pencerenin (Dialog, telefonda alttan açılan sayfa) içindeyse balon o pencereye çizilir: üst katmandaki pencerenin
  * arkasında kalmaz. `tone="warn"`: simge turuncu uyarı üçgeni, ekran okuyucuya "Dikkat" (ör. Gelir-gider hücresinin uyarısı).
  */
-export function InfoTip({ text, className, tone, label }: { text: ReactNode; className?: string; tone?: "warn"; /** Ekran okuyucunun duyduğu ad (varsayılan "Açıklama", uyarıda "Dikkat") */ label?: string }) {
+export function InfoTip({
+  text,
+  className,
+  tone,
+  label,
+  wide,
+}: {
+  text: ReactNode;
+  className?: string;
+  tone?: "warn";
+  /** Ekran okuyucunun duyduğu ad (varsayılan "Açıklama", uyarıda "Dikkat") */
+  label?: string;
+  /**
+   * Uzun açıklama: balon 20rem (varsayılan 16rem). Yüksekliği ölçülür: üstte sığmazsa alta açılır, ikisine de sığmazsa
+   * ekrana sığacak biçimde kaydırılarak yerleşir (başı ya da sonu ekranın dışında kalmaz); dar ekranda kenarlardan taşmaz
+   */
+  wide?: boolean;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const pointer = useRef<string>("");
   const id = useId();
   const reduce = useReducedMotion();
-  const [pos, setPos] = useState<{ x: number; y: number; below: boolean; host: HTMLElement } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; below: boolean; host: HTMLElement; anchorTop: number; anchorBottom: number } | null>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  /** Uzun (wide) balonun ölçülmüş üst kenarı; ölçülene dek balon gizli */
+  const [placedTop, setPlacedTop] = useState<number | null>(null);
 
   const show = () => {
     const r = ref.current?.getBoundingClientRect();
     if (!r) return;
-    const below = r.top < 120;
+    // Uzun (wide) açıklama yaklaşık 380px yüksek olabilir: üstte o kadar yer yoksa alta açılır
+    const below = r.top < (wide ? 380 : 120);
     // Balon en fazla 16rem; dar ekranda kenarlardan 12px içeride kalsın
-    const half = Math.min(128, window.innerWidth * 0.4) + 12;
+    const half = Math.min(wide ? 160 : 128, window.innerWidth * 0.4) + 12;
     const host = ref.current?.closest<HTMLElement>("dialog[open]") ?? document.body;
-    setPos({ x: Math.min(Math.max(r.left + r.width / 2, half), window.innerWidth - half), y: below ? r.bottom + 8 : r.top - 8, below, host });
+    setPlacedTop(null);
+    setPos({ x: Math.min(Math.max(r.left + r.width / 2, half), window.innerWidth - half), y: below ? r.bottom + 8 : r.top - 8, below, host, anchorTop: r.top, anchorBottom: r.bottom });
   };
   const hide = () => setPos(null);
+
+  // Uzun balon: gerçek yüksekliği ölçülür. Üste sığıyorsa üste, değilse alta; ikisine de sığmazsa ekranın içinde kalacak en yakın yere
+  // (simgenin üstünü örtebilir: balon dokunuşa kapalı, dışarı dokunmak ya da kaydırmak kapatır)
+  useLayoutEffect(() => {
+    if (!wide || !pos) return;
+    const h = bubble.current?.offsetHeight ?? 0;
+    const edge = 8;
+    const vh = window.innerHeight;
+    if (pos.anchorTop - 8 - h >= edge) setPlacedTop(pos.anchorTop - 8 - h);
+    else if (pos.anchorBottom + 8 + h <= vh - edge) setPlacedTop(pos.anchorBottom + 8);
+    else setPlacedTop(Math.max(edge, Math.min(pos.anchorBottom + 8, vh - h - edge)));
+  }, [wide, pos]);
 
   // Açıkken kaydırma ve Esc balonu kapatır (sabit konumlu balon yerinde asılı kalmasın)
   const open = pos !== null;
@@ -96,15 +130,17 @@ export function InfoTip({ text, className, tone, label }: { text: ReactNode; cla
               {pos ? (
                 <motion.span
                   id={id}
+                  ref={bubble}
                   role="tooltip"
                   initial={reduce ? false : { opacity: 0, y: pos.below ? -4 : 4, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={reduce ? undefined : { opacity: 0 }}
                   transition={{ duration: 0.14 }}
-                  style={{ left: pos.x, top: pos.y }}
+                  style={wide ? { left: pos.x, top: placedTop ?? pos.y, visibility: placedTop === null ? "hidden" : "visible", maxHeight: "calc(100dvh - 16px)" } : { left: pos.x, top: pos.y }}
                   className={cn(
-                    "pointer-events-none fixed z-[200] w-64 max-w-[80vw] -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal whitespace-normal text-on-solid normal-case shadow-[0_12px_40px_rgba(0,0,0,0.18)]",
-                    pos.below ? "" : "-translate-y-full",
+                    "pointer-events-none fixed z-[200] max-w-[80vw] -translate-x-1/2 rounded-xl bg-ink px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal whitespace-normal text-on-solid normal-case shadow-[0_12px_40px_rgba(0,0,0,0.18)]",
+                    wide ? "w-80" : "w-64",
+                    wide ? "overflow-hidden" : pos.below ? "" : "-translate-y-full",
                   )}
                 >
                   {text}

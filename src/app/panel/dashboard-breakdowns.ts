@@ -115,7 +115,9 @@ function salesBuckets(d: DashboardData): SalesBucket[] {
     const pc = l.product;
     const where = l.line.isService
       ? { key: "hizmet", label: "Hizmetler", item: `pos:${l.line.posName}`, name: l.line.posName, href: salesHref(d.month, "hizmet") }
-      : !l.matched || !pc
+      : l.legacy
+        ? { key: "eski", label: "Eski ürünler (tahmini maliyet)", item: `pos:${l.line.posName}`, name: l.line.posName, href: salesHref(d.month, "eski") }
+        : !l.matched || !pc
         ? { key: "eslesmeyen", label: "Menüyle eşleşmeyen", item: `pos:${l.line.posName}`, name: l.line.posName, href: salesHref(d.month, "eslesmeyen") }
         : {
             key: `kategori:${pc.category?.id ?? 0}`,
@@ -126,7 +128,12 @@ function salesBuckets(d: DashboardData): SalesBucket[] {
           };
     let b = buckets.get(where.key);
     if (!b) {
-      const note = where.key === "eslesmeyen" ? "Ürün kartına bağlanmamış POS satırları; Satışlar sayfasından eşleştirilir." : undefined;
+      const note =
+        where.key === "eslesmeyen"
+          ? "Ürün kartına bağlanmamış POS satırları; Satışlar sayfasından eşleştirilir."
+          : where.key === "eski"
+            ? "Menüde olmayan eski ürünler; maliyetleri ayın ortalama oranıyla tahmini sayılır."
+            : undefined;
       b = { key: where.key, label: where.label, note, items: new Map() };
       buckets.set(where.key, b);
     }

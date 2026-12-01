@@ -1,0 +1,1 @@
+ALTER TABLE "pos_mappings" ADD COLUMN "legacy" boolean DEFAULT false NOT NULL;

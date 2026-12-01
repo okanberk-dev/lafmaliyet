@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 
+import { posMatchKey } from "@/lib/calc/pos-paste";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
@@ -71,4 +72,13 @@ export async function dailyBranchSalesFrom(db: Pick<DB, "select">, from: string,
     .from(t)
     .where(and(gte(t.date, from), lte(t.date, to), eq(t.branchId, branchId)))
     .orderBy(asc(t.date), asc(t.posName));
+}
+
+/**
+ * "Eski ürün: tahmini maliyetle bırak" denmiş POS adlarının anahtarları (pos_mappings.legacy, anahtar posMatchKey; yalnız okur).
+ * Bu adlar ürüne bağlı değildir ama "eşleşmeyen" sayılmaz (Satışlar'daki gibi): Ayarlar › AsilPOS kartı ve asistan sayımı süzer
+ */
+export async function legacyPosKeys(db: Pick<DB, "select">): Promise<Set<string>> {
+  const rows = await db.select({ posName: s.posMappings.posName }).from(s.posMappings).where(eq(s.posMappings.legacy, true));
+  return new Set(rows.map((r) => posMatchKey(r.posName)));
 }

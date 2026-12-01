@@ -451,6 +451,32 @@ kartı (gelen gün sayısı, Ayarlar kartına bağlantı) çıkar, "Satır ekle"
 yüklenmiş liste "Ayı temizle" ile silinir; ModPOS listesi yüklenmez ("Aralık 2026 AsilPOS'tan geliyor; ModPOS listesi
 yüklenmez."). Geçiş gününden önceki aylarda ve geçiş günü boşken sayfa bugünkü gibidir.
 
+**Eşleştirme penceresi (ÜE2, 1 Aralık 2026)**: satırın "Eşleşmedi — seç" düğmesi "Ürünle eşleştir" penceresini açar. Üç yerde (Eşleşmeyen
+ürün kartı, Satış satırları başlığı, pencerenin başlığı) bir **i** düğmesi vardır: eşleştirince ne olduğunu sade Türkçe anlatır
+(eşleşenin maliyeti reçeteden, eşleşmeyenin ve reçetesiz ürünün maliyeti ayın ortalama oranıyla "tahmini", seçim hatırlanır, "Eşleşmeyi
+kaldır" geri alır, HİZMET maliyetsiz, ciro değişmez). Metin `src/app/panel/satislar/match-info.ts`'te, saf; "site" cümlesi yalnız
+siteye bağlı şubede (`siteBagli`) eklenir, sitesiz şubede "site" ve "laffogato" sözü hiç geçmez (satılan işletmenin e-ticareti yok).
+Pencerede menüde olmayan satır için üç seçenek (yalnız eşleşmemiş ya da eski ürün işaretli satırda açık; eşleşmişte önce "Eşleşmeyi kaldır"):
+- **Yeni ürün aç** (her şubede, sitesiz de; `createProductForSalesLine`): ad (büyük harfle gelen "L'AF CHOCOLATE LARGE" →
+  "L'Af Chocolate"), boy (sondaki LARGE / MEDIUM / L / M) ve fiyat (satırın ortalaması, AsilPOS'ta indirimden önceki liste değeri)
+  satırdan önerilir, kategori seçilir. Ürün Ürünler › Yeni ürün'ün kuralıyla açılır (`insertProduct`; aynı ad + boy ve bekleyen öneri
+  denetimi, menü kilidi sonra yeni ürün önerisinin kilidi), satır ve aynı adlı satırlar ona eşlenir, ad hatırlanır; hepsi tek işlemde.
+  **Reçetesiz** açılır: maliyet reçete girilene dek ayın ortalama oranıyla tahmini görünür (0 maliyetle %100 marj gösterilmez: `noRecipe`,
+  denetim E-47). Ürün **şubesiz** açılır, kasa menüsü değişmez; şube Ürünler'den seçilir. Aynı adın bağsız öbür boyu bir şubenin menüsündeyse yeni boy o kaleme girip menüyü oynatacağından ürün açılmaz (`refuseJoinedMenuItem`, işlem geri alınır): önce Ürünler › Yeni ürün'den.
+- **Panelde ürün aç (siteden)** (yalnız siteye bağlı şubede ve AsilPOS satırı sitenin menü kaleminden geliyorsa, `openSiteProductForSalesLine`):
+  Ürünler › Site menüsü'ndeki "Panelde aç ve bağla"nın çekirdeğiyle (`createLinkedProducts`: sitenin adı, fiyatı, menü durumu, kategori
+  tahmini) ürünü açar ve kalemin yuvasına bağlar. O kalemle (`pos_daily_sales.site_menu_id` + `slot`) gelmiş ürünsüz AsilPOS satırları
+  `rematchPosSalesBySite` ile, gün sonu da bundan sonra kalem kimliğiyle (`resolvePosLine`, **ad değişse de**) ürüne gider; satırın POS adı
+  da hatırlanır (kimliksiz eski günler ve o ayın, o şubenin ModPOS satırları için; başka aylar ModPOS içe aktarmasında hafızadan bağlanır). Satır bu arada eşleştirilmişse ürün açılmaz. Reçete boş: maliyet tahmini.
+  Kalemin taslağı sayfa yüklenirken sitenin son çekmedeki kopyasından kurulur (siteye gidilmez); anahtar yoksa ya da kalem kopyada yoksa
+  seçenek çıkmaz.
+- **Eski ürün: tahmini maliyetle bırak** (`setLegacyMatch`): ModPOS'ta kalmış, menüde olmayan ürün. Ad `pos_mappings`'e `legacy = true`
+  (migration `0109_eski_urun_esleme.sql`, yalnız ekleme; ürünü ve hizmeti boş) olarak yazılır; veri kümesi ürünsüz satırı o adla
+  `SalesLine.legacy` diye işaretler, motor satırı **eşleşmeyen sayısına koymaz** (`MonthSales.unmatched` dışı, `MonthSales.legacy`), maliyeti
+  eşleşmeyen satır gibi net ciro × ortalama oran, tabloda "eski ürün · tahmini". Satırlara ve günlük satırlara dokunulmaz; aynı ad
+  sonraki aylarda da böyle gelir. "Eşleşmeyi kaldır" kaydı siler (geri alma), ürün ya da HİZMET seçmek işareti kaldırır. Eski okuyucular ve
+  gün sonu bu kaydı ürün saymaz (`productId` boş). Ayarlar › AsilPOS'un "ürüne bağlanamayan POS adları" sayısı (`loadAsilposCard`), asistanın günlük satış okuması ve Genel bakış net satış dökümü eski ürün adlarını eşleşmeyen saymaz (`legacyPosKeys`, `src/server/data/daily-sales.ts`; döküm ayrı "Eski ürünler" bölümü, `?durum=eski`).
+
 **Satış tahmini** (`src/server/forecast/load.ts`, `mix.ts`): geçiş gününden itibaren kasa raporu girilmemiş günün
 toplamı AsilPOS'un Z'sidir (rapor kazanır); tatlı payı aylık modelin satırlarını okur. **Ürün silme** (`productHistoryCounts`,
 denetim E-34): ürüne bağlı AsilPOS günlük satırı varsa (deneme günleri dahil) ürün silinmez, "Menüde aktif" kapatılır;
@@ -2669,6 +2695,8 @@ reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'
 | `src/lib/asilpos/personel.ts`, `src/lib/asilpos/personel-istek.ts`, `src/server/asilpos/personel.ts` | Personel bağlantısı (LM-4b): listenin biçimi ve hesap başına tek öğe, kimliklerin sınıfı, AsilPOS'ta çalıştığı gün ve görünmeyen kişi (saf; motor okur, node modülü yok); uç isteğinin denetimi (imza: motorun ağacı dışında); maaş satırlarının ve hesap adlarının okunması |
 | `src/server/data/daily-sales.ts` | `loadDailyProductSales` (gün gün; bugün okuyan yok) |
 | `src/app/panel/satislar/page.tsx`, `sales-client.tsx`, `product-picker.tsx` | Satışlar'ın bandı, AsilPOS satırları ve eşleştirmesi, geçiş ayının yüklemesi |
+| `src/app/panel/satislar/match-info.ts`, `match-info-tip.tsx`, `new-product-dialog.tsx` | Eşleştirmenin i açıklaması (metin, siteye bağlı şube kararı; saf), i düğmesi, "Yeni ürün aç" penceresi; ayrıca `src/app/panel/urunler/site/site-new-product.tsx` (Panelde ürün aç (siteden)) ve `sales-logic.ts` › `suggestNewProduct` |
+| `tests/satis-eslestirme-ue2.test.ts`, `tests/satis-eslestirme-ue2-db.test.ts` | Eşleştirme açıklaması, yeni ürün önerisi, eski ürün (motor, döküm), AsilPOS satırının kalem kimliğiyle eşleşmesi; veritabanında eski ürün, yeni ürün aç ve siteden ürün aç |
 | `src/lib/asilpos/gun-sonu.ts`, `src/server/asilpos/gun-sonu.ts` | Gün sonu otomasyonu: Kasa raporuna otomatik yazım ve birleştirme, gün sonu e-postası, günlük işin yakalaması; gün sonu tamda Banka POS (`bankPosAuto`) ve yazarkasa alanları (`okcAuto`), cihaz boşluklarının tam metni (`autoGaps`) |
 | `src/lib/asilpos/foto.ts`, `src/server/asilpos/foto.ts`, `src/app/panel/kasa/asilpos-photo.tsx` | Gün sonu tam: personelin gün sonu fotoğrafı (istenen fotoğraflar, rapora bağlama, rapor yokken bekleme, Bugün'ün ve ay satırının durumu), fotoğraf ↔ AsilPOS karşılaştırması ve yöneticinin "Banka POS'a yaz"ı |
 | `tests/asilpos-gun-sonu-tam.test.ts`, `tests/asilpos-gun-sonu-tam-db.test.ts` | Gün sonu tam: alanların okunması, Banka POS ve yazarkasanın otomatik değerleri ve eksiklerin metni, birleştirme, Pavo kartı, kart karşılaştırması, fotoğraf ↔ AsilPOS, Bugün, gün görünümü, e-posta; veritabanında 22.11 kabul günü, personelin fotoğrafı (sürüm ve sayan değişmez), Pavo'nun sonradan gelişi ve elle yazılan alanın korunması, "Banka POS'a yaz", sayımsız günün bekleyen fotoğrafı |

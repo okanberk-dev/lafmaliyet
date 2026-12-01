@@ -11,6 +11,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Satışlar › eşleştirme: i açıklaması, yeni ürün aç, eski ürün** (1 Aralık; dal `ue2-eslestirme-acikla-ve-urun-ac`, ÜE2;
+  [docs/ASILPOS.md › Eşleştirme penceresi](docs/ASILPOS.md)): Eşleşmeyen ürün kartında, Satış satırları başlığında ve "Ürünle
+  eşleştir" penceresinde **i** düğmesi eşleştirince ne olduğunu anlatır (maliyet reçeteden, eşleşmeyen tahmini, seçim
+  hatırlanır, geri alınır, HİZMET maliyetsiz, ciro değişmez; klavye ve telefonla çalışır). Pencerede menüde olmayan satır için
+  **Yeni ürün aç** (her şubede; ad, boy, fiyat satırdan önerilir; reçetesiz açılır, maliyet tahmini kalır; şubesiz açılır, kasa menüsü
+  değişmez: aynı adın öbür boyu bir şubenin menüsündeyse açılmaz, önce Ürünler'den), **Panelde ürün aç (siteden)** (yalnız siteye bağlı şubede ve satır site kaleminden geliyorsa; site kalemi kimliğiyle
+  sonraki satışlar ad değişse de ürüne gider) ve **Eski ürün: tahmini maliyetle bırak** (satır eşleşmeyen sayısından düşer, maliyet
+  tahmini kalır, "Eşleşmeyi kaldır" geri alır). Eski ürün bırakılan ad Ayarlar › AsilPOS kartında, asistanda ve Genel bakış dökümünde eşleşmeyen sayılmaz. Göç `0109_eski_urun_esleme` yalnız ekleme (`pos_mappings.legacy`). Kasa ve site
+  sözleşmesi değişmedi.
 - **SGK uyarısı ekranın kapalı aylarını okur** (1 Aralık; dal `sgk-uyarisi-kapali-aylar`): Ayarlar ve Maaşlar'ın "İşveren SGK
   yasal orandan farklı" uyarısı ile Maaşlar'ın "kapalı aylar" cümlesi artık hesabı oturmuş aylar ∪ Dönem kapanışı'nı okur
   (`unionClosedMonths`); "Açık Temmuz 2026" demez, Aralık %15,75 kalsaydı "Açık Aralık 2026" der. Sunucunun ay bazlı ayar

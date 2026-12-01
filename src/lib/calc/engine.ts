@@ -657,6 +657,11 @@ export interface SalesLineCalc {
    * sıralamalarında olduğu gibi burada da sıfır maliyet sayılmaz: yoksa satırın bütün cirosu kâr görünürdü
    */
   noRecipe: boolean;
+  /**
+   * Satır "eski ürün" olarak bırakılmış (SalesLine.legacy): ürünü yok, HİZMET değil; eşleşmeyen sayısına girmez, maliyeti
+   * eşleşmeyen satır gibi net ciro × ortalama maliyet oranıyla tahmini kalır
+   */
+  legacy: boolean;
   /** Reçeteye göre birim maliyet; eşleşmeyen, HİZMET ve reçetesi boş satırda null (maliyet tahmini ya da yok) */
   unitCost: number | null;
   net: number;
@@ -682,7 +687,10 @@ export interface MonthSales {
   matchedCost: number;
   /** matchedCost ÷ matchedNet: eşleşmeyen, reçetesi boş ve online tahmini satırlara uygulanır */
   avgCostRatio: number;
+  /** Ürüne ve HİZMET'e bağlı olmayan satırlar; "eski ürün" bırakılanlar (legacy) burada yok */
   unmatched: SalesLineCalc[];
+  /** "Eski ürün" bırakılan satırlar (SalesLineCalc.legacy); eşleşmeyen sayısına girmez, maliyetleri ortalama oranla tahmini */
+  legacy: SalesLineCalc[];
   /** Ürüne bağlı ama ürünün reçetesi boş satırlar (SalesLineCalc.noRecipe); maliyetleri ortalama oranla tahmini */
   noRecipe: SalesLineCalc[];
   services: SalesLineCalc[];
@@ -1815,6 +1823,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const avgCostRatio = safeDiv(matchedCost, matchedNet);
     const lines: SalesLineCalc[] = base.map(({ line, pc, net, commission }) => {
       const isMatched = !!pc && !line.isService;
+      const legacy = !isMatched && !line.isService && line.legacy === true;
       const noRecipe = isMatched && !(pc!.cost > 0);
       const unit = isMatched && !noRecipe ? costInMonth(pc!, sm) : null;
       const cost = line.isService ? 0 : unit !== null ? line.qty * unit : net * avgCostRatio;
@@ -1824,6 +1833,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         product: pc,
         matched: isMatched,
         noRecipe,
+        legacy,
         unitCost: unit,
         net,
         cost,
@@ -1849,7 +1859,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       matchedNet,
       matchedCost,
       avgCostRatio,
-      unmatched: lines.filter((l) => !l.matched && !l.line.isService),
+      unmatched: lines.filter((l) => !l.matched && !l.line.isService && !l.legacy),
+      legacy: lines.filter((l) => l.legacy),
       noRecipe: lines.filter((l) => l.noRecipe),
       services: lines.filter((l) => l.line.isService),
       serviceRevenue: sum(lines.filter((l) => l.line.isService).map((l) => l.line.revenue)),

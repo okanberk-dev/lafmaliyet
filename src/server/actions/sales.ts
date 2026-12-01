@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, gte, inArray, isNull, lte, max, or, sql, sum } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, max, ne, or, sql, sum } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -8,6 +8,9 @@ import { salesFileProblem } from "@/app/panel/satislar/sales-logic";
 import { daysInMonth } from "@/lib/calc/engine";
 import { createPosMappingIndex, describeSkipped, extractSalesRows, isSummaryRow, posMatchKey, samePosName } from "@/lib/calc/pos-paste";
 import { monthRowEmpty } from "@/lib/cash-month";
+import { cleanName, nameKey } from "@/lib/count-item";
+import { pendingProposalIssue } from "@/lib/recipe-change";
+import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { dateTR, monthLabel, num, tl } from "@/lib/format";
 import { modposImportRule, modposOverZText, modposZBetween } from "@/lib/asilpos/sales";
 import { monthSource } from "@/lib/asilpos/switch";
@@ -16,15 +19,19 @@ import { ALL_BRANCHES, zFormBranch } from "@/lib/branches";
 import { SALES_COVERAGE_BRANCH_KEY } from "@/lib/sales-coverage";
 import { requireAdmin } from "@/server/auth/dal";
 import { hasTillRowsIn } from "@/server/data/cash-reports";
-import { andWhere, assertShownScope, branchWhere, formBranch, withBranchScope } from "@/server/branch-scope";
+import { insertProduct } from "@/server/data/product-create";
+import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
+import { andWhere, assertShownScope, branchWhere, currentBranchScope, formBranch, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
+import { createLinkedProducts } from "@/server/site-menu/link";
+import { lockMenu } from "@/server/site-menu/sync";
 import { setCoverage, writeCoverage } from "@/server/sales-coverage";
 
 import { logActivity } from "./log";
-import { attempt, UserError, zMonth, zOptText, zText } from "./util";
+import { attempt, UserError, zMoney, zMonth, zOptText, zText } from "./util";
 
 type Db = ReturnType<typeof getDb>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -282,15 +289,17 @@ async function writeMatch(
  * POS adı hafızasını yazar (anahtar posMatchKey): aynı anahtara düşen eski kayıtlar tek kayıtta birleşir; ürün yoksa ve
  * hizmet değilse hafızadan silinir
  */
-async function writeMapping(tx: Tx, posName: string, productId: number | null, isService: boolean, storedNames: string[]) {
+async function writeMapping(tx: Tx, posName: string, productId: number | null, isService: boolean, storedNames: string[], legacy = false) {
   const key = posMatchKey(posName);
   const stale = storedNames.filter((n) => n !== key);
   if (stale.length) await tx.delete(s.posMappings).where(inArray(s.posMappings.posName, stale));
-  if (productId || isService) {
+  // "Eski ürün" kaydı da yazılır: ürünü ve hizmeti yok, işareti var (pos_mappings.legacy); ürün ya da HİZMET seçilince işaret kalkar
+  if (productId || isService || legacy) {
+    const asLegacy = legacy && !productId && !isService;
     await tx
       .insert(s.posMappings)
-      .values({ posName: key, productId, isService, updatedAt: new Date() })
-      .onConflictDoUpdate({ target: s.posMappings.posName, set: { productId, isService, updatedAt: new Date() } });
+      .values({ posName: key, productId, isService, legacy: asLegacy, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: s.posMappings.posName, set: { productId, isService, legacy: asLegacy, updatedAt: new Date() } });
   } else {
     await tx.delete(s.posMappings).where(eq(s.posMappings.posName, key));
   }
@@ -405,6 +414,51 @@ async function refuseUnstableMatch(
 }
 
 /**
+ * AsilPOS ay toplamı satırının eşleştirmesinin çekirdeği (matchAsilposName ve Satışlar'ın "Yeni ürün aç"ı, aynı işlemde):
+ * `month` verilirse tıklanan ay toplamının günleri (`current` eşleşmesi) ve o ayın aynı adlı ürünsüz günleri seçilene geçer,
+ * ad hafızaya yazılır ve başka aylardaki ürünsüz satırlar bağlanır. Ürün seçilmez ve hizmet değilse (`clearing`) tıklanan
+ * satırlar ürünsüz kalır, ad (eski ürün işareti dahil) hafızadan silinir
+ */
+async function matchAsilposRows(
+  tx: Tx,
+  o: {
+    month: string | null;
+    current: { productId: number | null; isService: boolean } | null;
+    posName: string;
+    pid: number | null;
+    isService: boolean;
+    clearing: boolean;
+    index: ReturnType<typeof createPosMappingIndex<typeof s.posMappings.$inferSelect>>;
+  },
+) {
+  const { posName, pid, isService, clearing } = o;
+  const t = s.posDailySales;
+  let month: { date: string }[] = [];
+  if (o.month) {
+    const cur = o.current;
+    const unmatched = and(isNull(t.productId), eq(t.isService, false));
+    const same = cur ? and(cur.productId === null ? isNull(t.productId) : eq(t.productId, cur.productId), eq(t.isService, cur.isService)) : undefined;
+    const rows = await tx
+      .select({ id: t.id, posName: t.posName, productId: t.productId, isService: t.isService, siteMenuId: t.siteMenuId, slot: t.slot, asilposService: t.asilposService })
+      .from(t)
+      .where(and(gte(t.date, `${o.month}-01`), lte(t.date, `${o.month}-31`), same ? or(same, unmatched) : unmatched));
+    const key = posMatchKey(posName);
+    // Tıklanan satır: bu ad ve şimdiki eşleşme; ürünsüzler adın anahtarıyla (eşleşme kaldırılırken yalnız tıklanan)
+    const clicked = (x: (typeof rows)[number]) =>
+      cur !== null && x.posName.replace(/\s+/g, " ").trim() === posName && x.productId === cur.productId && x.isService === cur.isService;
+    const open = (x: (typeof rows)[number]) => !clearing && x.productId === null && !x.isService && posMatchKey(x.posName) === key;
+    const chosen = rows.filter((x) => clicked(x) || open(x));
+    if (!rows.some((x) => (cur ? clicked(x) : open(x)))) throw new UserError("Bu AsilPOS satırı bu arada değişmiş; sayfayı yenileyin.");
+    await refuseUnstableMatch(tx, posName, chosen, pid, isService);
+    const ids = chosen.map((x) => x.id);
+    month = await tx.update(t).set({ productId: pid, isService }).where(inArray(t.id, ids)).returning({ date: t.date });
+  }
+  await writeMapping(tx, posName, pid, isService, o.index.storedNames(posName));
+  const others = await rematchPosSalesByName(tx, posName, { productId: pid, isService });
+  return { days: new Set(month.map((x) => x.date)).size, others };
+}
+
+/**
  * AsilPOS satırını (ay toplamı ya da kartın eşleşmeyen adı) bir ürüne ya da HİZMET'e bağlar (docs/ASILPOS.md › Günlük
  * satış; denetim E-33). POS adı hafızaya yazılır (ModPOS satırının eşleştirmesiyle aynı hafıza, anahtar posMatchKey) ve
  * adı aynı anahtara düşen ürünsüz AsilPOS satırları her ayda, yeniden gönderim olmadan bağlanır. `month` verilirse
@@ -428,32 +482,7 @@ export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>
       if (!p) throw new UserError("Ürün bulunamadı");
     }
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
-    const t = s.posDailySales;
-    const r = await db.transaction(async (tx) => {
-      let month: { date: string }[] = [];
-      if (data.month) {
-        const cur = data.current ?? null;
-        const unmatched = and(isNull(t.productId), eq(t.isService, false));
-        const same = cur ? and(cur.productId === null ? isNull(t.productId) : eq(t.productId, cur.productId), eq(t.isService, cur.isService)) : undefined;
-        const rows = await tx
-          .select({ id: t.id, posName: t.posName, productId: t.productId, isService: t.isService, siteMenuId: t.siteMenuId, slot: t.slot, asilposService: t.asilposService })
-          .from(t)
-          .where(and(gte(t.date, `${data.month}-01`), lte(t.date, `${data.month}-31`), same ? or(same, unmatched) : unmatched));
-        const key = posMatchKey(posName);
-        // Tıklanan satır: bu ad ve şimdiki eşleşme; ürünsüzler adın anahtarıyla (eşleşme kaldırılırken yalnız tıklanan)
-        const clicked = (x: (typeof rows)[number]) =>
-          cur !== null && x.posName.replace(/\s+/g, " ").trim() === posName && x.productId === cur.productId && x.isService === cur.isService;
-        const open = (x: (typeof rows)[number]) => !clearing && x.productId === null && !x.isService && posMatchKey(x.posName) === key;
-        const chosen = rows.filter((x) => clicked(x) || open(x));
-        if (!rows.some((x) => (cur ? clicked(x) : open(x)))) throw new UserError("Bu AsilPOS satırı bu arada değişmiş; sayfayı yenileyin.");
-        await refuseUnstableMatch(tx, posName, chosen, pid, data.isService);
-        const ids = chosen.map((x) => x.id);
-        month = await tx.update(t).set({ productId: pid, isService: data.isService }).where(inArray(t.id, ids)).returning({ date: t.date });
-      }
-      await writeMapping(tx, posName, pid, data.isService, index.storedNames(posName));
-      const others = await rematchPosSalesByName(tx, posName, { productId: pid, isService: data.isService });
-      return { days: new Set(month.map((x) => x.date)).size, others };
-    });
+    const r = await db.transaction((tx) => matchAsilposRows(tx, { month: data.month, current: data.current ?? null, posName, pid, isService: data.isService, clearing, index }));
     const target = data.isService ? "HİZMET" : pid ? `ürün #${pid}` : "eşleşmedi (hafızadan silindi)";
     await logActivity(
       me,
@@ -505,6 +534,204 @@ export async function applyAsilposMatches(month: string, items: { posName: strin
     await logActivity(me, "POS eşleştirmesi", `${monthLabel(m)}: AsilPOS'ta ${applied} öneri uygulandı${others ? ` (ürünsüz ${others} satır daha)` : ""}`);
     refresh();
     return { applied, skipped: list.length - applied };
+  });
+}
+
+/**
+ * Eşleşmemiş satırın hâlâ eşleşmemiş olduğunu doğrular (başka sekmede ya da başka yöneticide eşleştirilmiş olabilir):
+ * ModPOS satırı kimliğiyle, AsilPOS ay toplamı adıyla (o ayın ürünsüz günleri). "Eski ürün" ve "Yeni ürün aç" yalnız
+ * eşleşmemiş (ya da zaten eski ürün işaretli) satırda çalışır; eşleşmiş satır önce "Eşleşmeyi kaldır"la açılır
+ */
+async function assertOpenRow(tx: Tx, o: { month: string; posName: string; lineId: number | null }) {
+  const stale = "Satır bu arada değişmiş; sayfayı yenileyin.";
+  if (o.lineId !== null) {
+    const [line] = await tx.select().from(s.salesLines).where(eq(s.salesLines.id, o.lineId));
+    if (!line || line.month !== o.month) throw new UserError("Satır bulunamadı");
+    if (line.productId || line.isService) throw new UserError(stale);
+    return line;
+  }
+  const d = s.posDailySales;
+  const rows = await tx
+    .select({ posName: d.posName })
+    .from(d)
+    .where(and(gte(d.date, `${o.month}-01`), lte(d.date, `${o.month}-31`), isNull(d.productId), eq(d.isService, false)));
+  const key = posMatchKey(o.posName);
+  if (!rows.some((r) => posMatchKey(r.posName) === key)) throw new UserError(stale);
+  return null;
+}
+
+const legacySchema = z.object({
+  month: zMonth,
+  posName: zText("Ürün adı", 160),
+  /** ModPOS satırının kimliği; AsilPOS ay toplamında null */
+  lineId: z.number().int().positive().nullable(),
+});
+
+/**
+ * "Eski ürün: tahmini maliyetle bırak" (Satışlar › Ürünle eşleştir): ModPOS'ta kalmış, menüde artık olmayan ürünün satırı.
+ * Ad ürünsüz ve hizmetsiz "eski ürün" olarak hatırlanır (pos_mappings.legacy): satır eşleşmeyen sayısından düşer, maliyeti
+ * ortalama oranla tahmini kalır, aynı ad sonraki aylarda da böyle gelir. "Eşleşmeyi kaldır" geri alır (kaydı siler). Satış
+ * satırlarına ve AsilPOS günlerine dokunulmaz (ciro, adet ve ürün bağı olduğu gibi)
+ */
+export async function setLegacyMatch(input: z.input<typeof legacySchema>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = legacySchema.parse(input);
+    const posName = data.posName.replace(/\s+/g, " ");
+    const db = getDb();
+    const index = createPosMappingIndex(await db.select().from(s.posMappings));
+    await db.transaction(async (tx) => {
+      await assertOpenRow(tx, { month: data.month, posName, lineId: data.lineId });
+      await writeMapping(tx, posName, null, false, index.storedNames(posName), true);
+    });
+    await logActivity(me, "POS eşleştirmesi", `${posName} → eski ürün (tahmini maliyetle bırakıldı) · ${monthLabel(data.month)}`);
+    refresh();
+    return null;
+  });
+}
+
+/**
+ * "Yeni ürün aç" yeni boyu açarken satış kalemi eşitlemesi (syncSaleItems) aynı adın bağsız öbür boyunun kalemine ekleyebilir.
+ * O kalem bir şubenin menüsündeyse yeni boy o şubenin kasa menüsüne girerdi; "Yeni ürün aç" menüye dokunmaz, bu yüzden işlem
+ * geri alınır (çağıranın işlemi) ve yeri söylenir: Ürünler › Yeni ürün (menüye girişi orada görülür ve şube seçilir)
+ */
+async function refuseJoinedMenuItem(tx: Tx, productId: number, name: string, size: string) {
+  const [me] = await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, productId));
+  if (!me?.saleItemId) return;
+  const [mate] = await tx
+    .select({ name: s.products.name, size: s.products.size })
+    .from(s.products)
+    .where(and(eq(s.products.saleItemId, me.saleItemId), ne(s.products.id, productId)))
+    .limit(1);
+  if (!mate) return;
+  const [live] = await tx
+    .select({ branchId: s.saleItemBranches.branchId })
+    .from(s.saleItemBranches)
+    .where(and(eq(s.saleItemBranches.saleItemId, me.saleItemId), or(eq(s.saleItemBranches.onMenu, true), eq(s.saleItemBranches.customerMenu, true))))
+    .limit(1);
+  if (live) {
+    throw new UserError(
+      `“${mate.name} · ${mate.size}” bir şubenin menüsünde; “${name} ${size}” aynı kalemin öbür boyu olarak o menüye girer. Kasa menüsü burada değişmez: ürünü Ürünler › Yeni ürün'den açın (şubesini orada seçersiniz), sonra buradan eşleştirin.`,
+    );
+  }
+}
+
+const newForLineSchema = z.object({
+  month: zMonth,
+  posName: zText("Ürün adı", 160),
+  lineId: z.number().int().positive().nullable(),
+  name: zText("Ürün adı", 120),
+  size: z.enum(["M", "L", "Tek"], { message: "Boy seçin" }),
+  categoryId: z.number({ message: "Kategori seçin" }).int().positive("Kategori seçin"),
+  /** Satış fiyatı (KDV dahil) */
+  price: zMoney.min(0, "Fiyat negatif olamaz"),
+});
+
+/**
+ * "Yeni ürün aç" (Satışlar › Ürünle eşleştir; her şubede, siteye bağlı olmasa da): POS adı menüde olmayan bir ürünse
+ * panelde ürün açılır (Ürünler › Yeni ürün'ün kuralıyla: aynı ad + boy ve bekleyen öneri denetimi, kategoriden zayi oranı,
+ * fiyat geçmişinin ilk satırı) ve satır ona eşlenir, ad hatırlanır; hepsi tek işlemde. Reçete boş açılır: ürünün maliyeti
+ * reçete girilene dek ortalama oranla tahmini görünür (sıfır maliyetle %100 marj gösterilmez). Ürün şubesiz açılır, kasadaki
+ * menü değişmez; şubeyi Ürünler'de seçersiniz. Aynı adın öbür boyu bir şubenin menüsündeyse yeni boy o kaleme girip menüyü
+ * oynatacağından açılmaz (refuseJoinedMenuItem): önce Ürünler › Yeni ürün'den.
+ */
+export async function createProductForSalesLine(input: z.input<typeof newForLineSchema>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = newForLineSchema.parse(input);
+    const name = cleanName(data.name);
+    if (name.length < 2) throw new UserError("Ürün adı en az 2 harf olmalı");
+    const posName = data.posName.replace(/\s+/g, " ");
+    // Denetim bütün şubelerin önerisine bakar (menü ortak); öbür şubenin önerisi önerenin adı olmadan (şube ayrımı)
+    const scope = await currentBranchScope();
+    const db = getDb();
+    const index = createPosMappingIndex(await db.select().from(s.posMappings));
+    const result = await db.transaction(async (tx) => {
+      // Kilit sırası (src/server/menu/sale-items.ts): önce menü kilidi, sonra yeni ürün önerisinin kilidi
+      await lockMenu(tx);
+      await lockNewProducts(tx);
+      const [category] = await tx.select({ id: s.categories.id }).from(s.categories).where(eq(s.categories.id, data.categoryId)).limit(1);
+      if (!category) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
+      // Aynı ad + boy büyük/küçük harf ve boşluk farkı gözetmeden (insertProduct yalnız birebir aynı adı yakalar)
+      const same = (await tx.select({ name: s.products.name, size: s.products.size }).from(s.products)).find((p) => p.size === data.size && nameKey(p.name) === nameKey(name));
+      if (same) throw new UserError(`“${same.name} · ${same.size}” panelde zaten var; yenisini açmak yerine listeden seçin`);
+      const pending = pendingProposalIssue(name, [data.size], await pendingNewProposalRows(tx, scope, "adsiz"), "önce Onaylar'da onaylayın ya da reddedin");
+      if (pending) throw new UserError(pending);
+      const line = await assertOpenRow(tx, { month: data.month, posName, lineId: data.lineId });
+      const created = await insertProduct(tx, { name, size: data.size, categoryId: data.categoryId, price: data.price }, { changedBy: me.name, changedById: me.id });
+      await refuseJoinedMenuItem(tx, created.id, name, data.size);
+      let others = 0;
+      if (line) others = await writeMatch(tx, line, created.id, false, true, index.storedNames(line.posName));
+      else {
+        const r = await matchAsilposRows(tx, { month: data.month, current: { productId: null, isService: false }, posName, pid: created.id, isService: false, clearing: false, index });
+        others = r.others;
+      }
+      return { productId: created.id, others };
+    });
+    await logActivity(me, "Yeni ürün (Satışlar'dan)", `${name} ${data.size} · ${tl(data.price)} → “${posName}” satırına eşlendi (${monthLabel(data.month)}; reçete boş, menüde şubesiz)`);
+    refresh();
+    return result;
+  });
+}
+
+const openSiteForLineSchema = z.object({
+  month: zMonth,
+  posName: zText("Ürün adı", 160),
+  /** Satırın sitedeki fiyatı (boyu): M ya da L; bilinmiyorsa null */
+  slot: z.enum(["M", "L"]).nullable(),
+  siteMenuId: z.string().regex(SITE_MENU_ID, "Geçersiz kalem"),
+  name: z
+    .string({ message: "Ürün adını yazın" })
+    .transform(cleanName)
+    .pipe(z.string().min(2, "Ürün adı en az 2 harf olmalı").max(120, "Ürün adı çok uzun")),
+  categoryId: z.number({ message: "Kategori seçin" }).int().positive("Kategori seçin"),
+  rows: z
+    .array(z.object({ slot: z.enum(["M", "L"], { message: "Fiyat seçin (M ya da L)" }), size: z.enum(["M", "L", "Tek"], { message: "Boy seçin" }) }))
+    .min(1, "En az bir boy seçin")
+    .max(2, "Bir kalemin en çok iki fiyatı var")
+    .refine((rows) => new Set(rows.map((r) => r.slot)).size === rows.length, "Aynı fiyat iki kez seçildi")
+    .refine((rows) => new Set(rows.map((r) => r.size)).size === rows.length, "İki fiyata aynı boy seçildi"),
+});
+
+/**
+ * "Panelde ürün aç (siteden)" (Satışlar › Ürünle eşleştir; yalnız siteye bağlı şubede): satır sitenin menü kaleminden
+ * geliyorsa ürün Ürünler › Site menüsü'ndeki "Panelde aç ve bağla"nın çekirdeğiyle (createLinkedProducts) sitenin adı,
+ * fiyatı ve menü durumuyla açılır, kaleme bağlanır ve o kalemle gelmiş ürünsüz AsilPOS satırları ürüne geçer (kalemin kimliği
+ * ve boyuyla; ad değişse de). Ek olarak satırın POS adı o ürüne hatırlanır (kimliksiz eski günler ve o ayın ModPOS satırları da bağlansın; başka aylar ModPOS içe aktarmasında hafızadan). Satır bu arada eşleştirilmişse ürün açılmaz.
+ * Reçete boş açılır: maliyet reçete girilene dek tahmini görünür. Ürün açılıp ad hatırlanamazsa bile satır kalemin kimliğiyle
+ * bağlıdır; hata ürünü geri almaz (ürün açıldı, ad hafızası sonraki eşleştirmede yazılır)
+ */
+export async function openSiteProductForSalesLine(input: z.input<typeof openSiteForLineSchema>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = openSiteForLineSchema.parse(input);
+    const posName = data.posName.replace(/\s+/g, " ");
+    // Satır hâlâ eşleşmemiş mi (başka sekmede eşleştirilmişse ürün açılmaz, ad hafızası da ezilmez)
+    await getDb().transaction((tx) => assertOpenRow(tx, { month: data.month, posName, lineId: null }));
+    const scope = await currentBranchScope();
+    const r = await createLinkedProducts(me, { siteMenuId: data.siteMenuId, name: data.name, categoryId: data.categoryId, rows: data.rows });
+    const mine = data.slot ? r.created.find((c) => c.slot === data.slot) : r.created.length === 1 ? r.created[0] : undefined;
+    let productId: number | null = null;
+    if (mine) {
+      const db = getDb();
+      const index = createPosMappingIndex(await db.select().from(s.posMappings));
+      await db.transaction(async (tx) => {
+        await writeMapping(tx, posName, mine.productId, false, index.storedNames(posName));
+        await rematchPosSalesByName(tx, posName, { productId: mine.productId, isService: false });
+        // Ad hatırlanırken aynı ayın aynı adlı ürünsüz ModPOS satırları da bağlanır (writeMatch ile aynı sınır: ay ve şube; başka
+        // aylar ModPOS içe aktarmasında hafızadan bağlanır)
+        const open = await tx
+          .select({ id: s.salesLines.id, posName: s.salesLines.posName })
+          .from(s.salesLines)
+          .where(andWhere(eq(s.salesLines.month, data.month), isNull(s.salesLines.productId), eq(s.salesLines.isService, false), branchWhere(s.salesLines.branchId, scope)));
+        const ids = open.filter((l) => samePosName(l.posName, posName)).map((l) => l.id);
+        if (ids.length) await tx.update(s.salesLines).set({ productId: mine.productId }).where(inArray(s.salesLines.id, ids));
+      });
+      productId = mine.productId;
+    }
+    await logActivity(me, "POS eşleştirmesi", `${posName} → ${data.name} (siteden açıldı)${productId ? "" : " · satır bu boya bağlanmadı"} · ${monthLabel(data.month)}`);
+    refresh();
+    return { ...r, productId };
   });
 }
 

@@ -705,6 +705,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/app/panel/bugun/logic": ["DayTask", "cafeLines", "dayTasks", "daySummary", "splitTasks"].sort(),
     "@/app/panel/bugun/rows-ops": ["soldOutLine"],
     "@/lib/vardiya": ["VARDIYA_PATH", "todayShiftText"],
+    "@/lib/calc/pos-paste": ["posMatchKey"],
     "@/lib/prices/pos": ["combineTillPos"],
     "@/lib/user-reminders": ["dueGroup"],
     "@/lib/waste": ["productLabel"],
@@ -713,7 +714,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/auth/dal": ["getCurrentUser"],
     "@/server/branch-scope": ["currentBranchScope"],
     "@/server/branches": ["listBranches"],
-    "@/server/data/daily-sales": ["dailyBranchSalesFrom"],
+    "@/server/data/daily-sales": ["dailyBranchSalesFrom", "legacyPosKeys"],
     "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],
     "@/server/data/asilpos-day-end": ["loadAsilposDayEnd", "loadAsilposZTotals"],
     "@/server/data/menu-status": ["loadSoldOut"],
@@ -743,6 +744,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     ["src/server/data/asilpos-day-end.ts", "loadAsilposDayEnd"],
     ["src/server/data/asilpos-day-end.ts", "loadAsilposZTotals"],
     ["src/server/data/daily-sales.ts", "dailyBranchSalesFrom"],
+    ["src/server/data/daily-sales.ts", "legacyPosKeys"],
   ]) {
     const b = fnBody(f, fn);
     assert.match(b, /\.select\(/, fn);

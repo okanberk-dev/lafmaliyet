@@ -764,6 +764,13 @@
       "when": 1796063325071,
       "tag": "0108_ay_ayarlari",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796112153841,
+      "tag": "0109_eski_urun_esleme",
+      "breakpoints": true
     }
   ]
 }

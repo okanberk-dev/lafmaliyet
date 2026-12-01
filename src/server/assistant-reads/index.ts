@@ -4,6 +4,7 @@ import { cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { dueGroup } from "@/lib/user-reminders";
+import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
@@ -11,7 +12,7 @@ import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { dailyBranchSalesFrom } from "@/server/data/daily-sales";
+import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAsilposDayEnd, loadAsilposZTotals } from "@/server/data/asilpos-day-end";
 import { loadSoldOut } from "@/server/data/menu-status";
@@ -58,14 +59,17 @@ export const assistantReads: ReadToolDeps = {
   zTotals: (dates, branchId) => loadAsilposZTotals(dates, branchId),
   dailySales: async (from, to, branchId) => {
     const db = getDb();
-    const [rows, products] = await Promise.all([
+    const [rows, products, legacy] = await Promise.all([
       dailyBranchSalesFrom(db, from, to, branchId),
       db.select({ id: s.products.id, name: s.products.name, size: s.products.size }).from(s.products),
+      legacyPosKeys(db),
     ]);
     const byId = new Map(products.map((p) => [p.id, p]));
     return rows.map((r) => {
       const p = r.productId !== null ? byId.get(r.productId) : undefined;
-      return { date: r.date, name: p ? productLabel(p) : r.posName, matched: Boolean(p) || r.isService, qty: r.qty, revenue: r.revenue, gross: r.gross, isService: r.isService };
+      // "Eski ürün" bırakılan ad eşleşmeyen sayılmaz (Satışlar'daki gibi; maliyeti tahmini)
+      const settled = Boolean(p) || r.isService || legacy.has(posMatchKey(r.posName));
+      return { date: r.date, name: p ? productLabel(p) : r.posName, matched: settled, qty: r.qty, revenue: r.revenue, gross: r.gross, isService: r.isService };
     });
   },
   // Kasanın bölümü (çok şube): seçili şubenin kasası, "Tümü"de ya da kasası ModPOS olan şubede ilk açık kasa
