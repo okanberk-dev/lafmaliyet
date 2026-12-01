@@ -254,8 +254,9 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/satislar",
     steps: [
       "Satışlar › ayı seçin.",
-      "Satış satırları (ya da AsilPOS ay toplamı › eşleşmeyen ad) › satırın ürün seçicisinden ürünü ya da HİZMET'i seçin. Başlıktaki i düğmesi eşleştirmenin ne işe yaradığını anlatır.",
-      "Menüde yoksa aynı pencereden “Yeni ürün aç” (ürün reçetesiz açılır, maliyet tahmini kalır), siteye bağlı şubede “Panelde ürün aç (siteden)” ya da menüden kalkmış ürün için “Eski ürün: tahmini maliyetle bırak” seçin. “Eşleşmeyi kaldır” geri alır.",
+      "Satış satırları (ya da AsilPOS ay toplamı › eşleşmeyen ad) › satırın ürün seçicisinden ürünü ya da HİZMET'i seçin. i düğmesi ne işe yaradığını anlatır.",
+      "Menüde yoksa aynı pencereden “Yeni ürün aç” (reçetesiz açılır), siteli şubede “Panelde ürün aç (siteden)” seçin.",
+      "Menüden kalkmış ürün için “Eski ürün: tahmini maliyetle bırak” seçin. “Eşleşmeyi kaldır” geri alır.",
       "Ret metni çıkarsa ürünü Site menüsü'nden düzeltin.",
     ],
     instead: "Eşleşmeyen AsilPOS adlarını asistan asilpos_durumu ile listeleyebilir.",
