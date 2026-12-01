@@ -216,7 +216,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const assignedRevenue = rows.reduce((a, r) => a + (r.matched || r.isService ? r.revenue : 0), 0);
   const coverage = sales.revenue ? assignedRevenue / sales.revenue : 0;
   // Kartların dökümü (karta dokununca açılan pencere): aynı ay satırlarından, yeni sorgu yok
-  const breakdown = salesBreakdowns(sales, model.settingsAt(month), month, model.cardShareOf(month).rate, model.salesPosCommission(month));
+  const breakdown = salesBreakdowns(sales, model.settingsAt(month), month, model.cardShareOf(month).rate, model.salesPosCommission(month), model.salesCommissionIsPnl(month) ? { bankShare: model.bankShareOf(month).rate } : null);
   const label = monthLabel(month);
   // ModPOS listesinin satırları (AsilPOS'un ay toplamları ayrı); AsilPOS ayında sayılmayan listenin satırları
   const modposLines = asilpos?.source === "asilpos" ? (asilpos.modpos?.lines ?? 0) : rows.filter((r) => r.asilposDays === null).length;

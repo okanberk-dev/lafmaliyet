@@ -1,7 +1,8 @@
 // Hesap kuralı sürümü altyapısı (EX1 PR 8; docs/AYARLAR.md §7): `hesapSurumu` ay bazlı bir ayardır (tamsayı 1..3, taban 1).
 // Yalnız "şu aydan itibaren" girilir, geriye dönmez, kapalı aya düşen giriş reddedilir. Motor değeri okur
-// (`hesapSurumuAt`) ama hiçbir kural ona bakmaz: sürüm kaç olursa olsun hiçbir rakam değişmez. Sunucu tarafı (kapalı ay,
-// "yalnız bu ay", geriye dönüş, kaldırınca taban) gerçek Postgres'te tests/ay-ayarlari-db.test.ts'tedir.
+// (`hesapSurumuAt`); kural koduna yalnız `tekKurus` (sürüm ≥ 2, EX1 PR 9) aracılığıyla bakılır, sürüm 1 aylar hiç değişmez.
+// Sürüm 2'nin kuralları tests/tek-kurus-surum2.test.ts'tedir. Sunucu tarafı (kapalı ay, "yalnız bu ay", geriye dönüş,
+// kaldırınca taban) gerçek Postgres'te tests/ay-ayarlari-db.test.ts'tedir.
 // Çalıştırma: npx tsx --test tests/hesap-kurali-surumu.test.ts
 
 import assert from "node:assert/strict";
@@ -162,24 +163,38 @@ test("motor stOf(ay).hesapSurumu'nu okur: sürümsüz her ay 1, sürüm satırı
   assert.equal(m.settingsAt("2026-07").hesapSurumu, 1);
 });
 
-test("hiçbir kural sürüme bakmaz: sürüm 3'e çıkınca Gelir-gider, Satışlar ve Genel bakış rakamları aynı kalır", () => {
+test("sürüm yükselince yalnız sürüm 2 ve üstü aylar değişir: sürüm 1 aylarda Gelir-gider, Satışlar ve Genel bakış aynı kalır", () => {
   const base = modelOf();
-  const raised = modelOf([v(BASE_MONTH, 1), v("2026-08", 2), v("2026-10", 3)]);
+  // Sürüm 2'ye çıkan ilk ay Ekim: Temmuz–Eylül sürüm 1'de kalır
+  const raised = modelOf([v(BASE_MONTH, 1), v("2026-10", 3)]);
   for (const ay of AYLAR) {
     const pb = base.pnlMonth(ay);
     const pr = raised.pnlMonth(ay);
-    assert.equal(ser({ ...pr, cells: [...pr.cells] }), ser({ ...pb, cells: [...pb.cells] }), `${ay} Gelir-gider`);
-    assert.equal(ser(raised.monthSales(ay)), ser(base.monthSales(ay)), `${ay} Satışlar`);
-    assert.equal(ser(dashboard(raised, ay)), ser(dashboard(base, ay)), `${ay} Genel bakış`);
+    if (ay < "2026-10") {
+      assert.equal(ser({ ...pr, cells: [...pr.cells] }), ser({ ...pb, cells: [...pb.cells] }), `${ay} Gelir-gider`);
+      assert.equal(ser(raised.monthSales(ay)), ser(base.monthSales(ay)), `${ay} Satışlar`);
+      assert.equal(ser(dashboard(raised, ay)), ser(dashboard(base, ay)), `${ay} Genel bakış`);
+    } else {
+      // Sürüm 2 ve üstü: tek kuruş politikası, fark kuruş düzeyinde (tests/tek-kurus-surum2.test.ts)
+      assert.notEqual(ser({ ...pr, cells: [...pr.cells] }), ser({ ...pb, cells: [...pb.cells] }), `${ay} Gelir-gider sürüm 2'de değişir`);
+      assert.ok(Math.abs(pr.profit - pb.profit) < 0.1, `${ay}: kâr farkı kuruş düzeyinde`);
+    }
+    // Maaşlar (personel maliyeti) sürüm 3'ün konusu: bu sürümde hiçbir ayda değişmez
     assert.equal(ser(raised.personnelFor(ay)), ser(base.personnelFor(ay)), `${ay} Maaşlar`);
   }
 });
 
-test("motorun hiçbir yeri hesapSurumu'na dallanmaz: yalnız okuyucu (calcVersionOf) ve dışa verilen ad", () => {
+test("motor sürüme tek yerden bakar: okuyucu (calcVersionOf), kural bayrağı (tekKurus) ve dışa verilen ad", () => {
   const src = read("src/lib/calc/engine.ts");
-  const uses = src.split("\n").filter((l) => /hesapSurumu/.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l));
+  const code = src.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
+  const uses = code.filter((l) => /hesapSurumu/.test(l));
   assert.equal(uses.length, 2, `beklenmedik kullanım:\n${uses.join("\n")}`);
-  // PR 9'a kadar src'de yalnız şu dosyalar sürümü anar: kural kodu ona bakmaz
+  // calcVersionOf: tanım, tekKurus ve dışa verilen ad; kural koduna sürüm numarası sızmaz (yalnız `tekKurus(ay)` bayrağı)
+  const readers = code.filter((l) => /calcVersionOf/.test(l));
+  assert.equal(readers.length, 3, `calcVersionOf kullanımı:\n${readers.join("\n")}`);
+  assert.ok(readers.some((l) => /const tekKurus = .*calcVersionOf\(month\) >= 2/.test(l)));
+  assert.ok(code.filter((l) => /tekKurus\(/.test(l)).length >= 8, "kural dalları tekKurus ile");
+  // Sürüm 2'nin kodu da motordadır: bu listeye başka dosya eklenmedi (kural kodu sürümü yalnız engine.ts'ten alır)
   const allowed = new Set([
     "src/lib/month-settings.ts",
     "src/lib/constants.ts",
@@ -202,7 +217,7 @@ test("motorun hiçbir yeri hesapSurumu'na dallanmaz: yalnız okuyucu (calcVersio
   assert.deepEqual(
     found.filter((p) => !allowed.has(p)),
     [],
-    "rakam değiştiren kural sürüme bakmamalı (ilk kullanan EX1 PR 9)",
+    "kural sürümü yalnız motordaki tekKurus bayrağından alır; başka src dosyası ona bakmaz",
   );
 });
 
@@ -240,19 +255,22 @@ test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, 
   assert.match(read("src/app/panel/ayarlar/sections.ts"), /id: "hesap-kurali", label: "Hesap kuralı sürümü"/);
   const card = read("src/app/panel/ayarlar/calc-version-card.tsx");
   assert.match(card, /modes=\{FROM_ONLY\}/, "kart yalnız 'şu aydan itibaren' kipini sunar");
-  assert.match(card, /Şimdilik hiçbir hesap kuralı bu sürüme bakmıyor/);
+  assert.match(card, /Sürüm 2 tek kuruş politikasıdır/);
+  assert.match(card, /Muhasebe paketi bu kurala henüz geçmedi/);
   // Kullanıcıya görünen metinde eski adlar geçmez
   assert.doesNotMatch(card, /lafmaliyet|ladmin/i);
 });
 
-test("geçmiş açık ay seçilince seçici 'rakam yeniden hesaplanır' demez (kart 'hiçbir rakam değişmez' der)", () => {
+test("geçmiş açık ay seçilince seçici genel 'rakam yeniden hesaplanır' yerine kartın notunu söyler (değişen yalnız sürüm 2 ve üstü)", () => {
   const past = { mode: "from", month: "2026-09" } as const;
   // Varsayılan metin diğer ayarlar için aynen kalır
   assert.match(effectiveText(past, "2026-12"), /yeniden hesaplanır/);
   // Kartın verdiği not onun yerine geçer
-  const text = effectiveText(past, "2026-12", "Geçmiş açık aylar dahil: şimdilik hiçbir rakam değişmez.");
-  assert.doesNotMatch(text, /yeniden hesaplanır/);
-  assert.match(text, /hiçbir rakam değişmez/);
   const card = read("src/app/panel/ayarlar/calc-version-card.tsx");
+  const note = /const PAST_NOTE = "([^"]+)"/.exec(card)?.[1] ?? "";
+  assert.match(note, /sürüm 2 ve üstünde/);
+  const text = effectiveText(past, "2026-12", note);
+  assert.ok(text.includes(note));
+  assert.doesNotMatch(text, /o ayların rakamı yeniden hesaplanır/);
   assert.match(card, /pastNote=\{PAST_NOTE\}/);
 });

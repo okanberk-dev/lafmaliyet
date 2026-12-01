@@ -12,6 +12,10 @@
 //     tests/hesap-uyumu-faz1 bu tutara bağlı.
 //   - Tümü = kuruşa yuvarlanmış kart tutarlarının toplamı + yuvarlanmamış kartsız ay tutarlarının toplamı.
 // Yuvarlama tek şube yolundakiyle aynıdır: bu yüzden Tümü ile Σ şube arasında kuruş farkı da oluşmaz.
+//
+// SÜRÜM 1 (EX1 PR 9): bu dosyadaki kartsız ay beklentileri (yuvarlanmaz, 1e-9 toleransı, sıkı eşitlik) hesap kuralı sürümü 1
+// ayları içindir; model burada sürümsüz kurulur, yani her ay sürüm 1'dir ve bu beklentiler DEĞİŞMEDEN geçer. Sürüm 2'de
+// (tek kuruş politikası) kartsız şube-ay da kuruşa yuvarlanır: yeni beklentiler tests/tek-kurus-surum2.test.ts'tedir.
 // Çalıştırma: npx tsx --test tests/kart-komisyonu-tumu.test.ts
 
 import assert from "node:assert/strict";
@@ -117,7 +121,7 @@ test("Tümü = şubelerin toplamı: iki şubenin de kasa kartı var, oranları f
   for (const rate of [0.0185, 0.0229, base.settings.komisyon]) assert.notEqual(v.all, kurus(pooledCard * rate), `tek oran ${rate}`);
 });
 
-test("Tümü = şubelerin toplamı: hiçbir şubenin kasa kartı yok (ciro elle), kartlı oranları farklı", () => {
+test("sürüm 1: Tümü = şubelerin toplamı: hiçbir şubenin kasa kartı yok (ciro elle), kartlı oranları farklı", () => {
   // Tuzla kartlı oranını elle yazmış (%90); Marina yazmamış (Ayarlar'daki oran geçer). Eski hâl: (ciro toplamı) × oran ×
   // Tuzla'nın %90'ı, yani Marina'nın cirosuna da %90 uygulanıyordu
   const parts = { tuzla: manualMonth(300_000, 0.9), marina: manualMonth(200_000, null) };
@@ -130,7 +134,7 @@ test("Tümü = şubelerin toplamı: hiçbir şubenin kasa kartı yok (ciro elle)
   assert.ok(Math.abs(v.all - 500_000 * k * 0.9) > 100, "toplam ciroya tek kartlı oran uygulanmıyor");
 });
 
-test("Tümü = şubelerin toplamı: bir şubenin kasa kartı var, öbürünün cirosu elle (kartsız şube kendi görünümündeki tutarla)", () => {
+test("sürüm 1: Tümü = şubelerin toplamı: bir şubenin kasa kartı var, öbürünün cirosu elle (kartsız şube kendi görünümündeki tutarla)", () => {
   const parts = { marina: kasaMonth(190_500, 131_905.65, 12_400), tuzla: manualMonth(287_433.4, 0.8137) };
   const v = views(parts);
   assert.equal(v.branch.marina, 3_020.64, "Marina: kart × kendi oranı, kuruşa");
@@ -143,7 +147,7 @@ test("Tümü = şubelerin toplamı: bir şubenin kasa kartı var, öbürünün c
   assert.ok(Math.abs((model.posCommission(M)?.amount ?? Number.NaN) - v.all) < 1e-9);
 });
 
-test("Tümü = şubelerin toplamı: cirosu olmayan şube 0 sayılır; tek şubeli Tümü o şubenin görünümüyle aynı", () => {
+test("sürüm 1: Tümü = şubelerin toplamı: cirosu olmayan şube 0 sayılır; tek şubeli Tümü o şubenin görünümüyle aynı", () => {
   const some = views({ tuzla: kasaMonth(410_000, 248_317.35, 31_250), marina: manualMonth(0, null) });
   assert.equal(some.branch.marina, 0);
   assert.equal(some.all, some.branch.tuzla);

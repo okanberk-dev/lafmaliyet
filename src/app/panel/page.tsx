@@ -89,6 +89,7 @@ import {
   netProfitBreakdown,
   netSalesBreakdown,
   POS_COMMISSION_SALES_NOTE,
+  POS_COMMISSION_SALES_NOTE_PNL,
   posRevenueBreakdown,
   withComparison,
   type CardBreakdown,
@@ -314,8 +315,10 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           // listenin günleriyle); yoksa satış raporunun ürün başına tahmini (yemek kartı dahil; E-43)
           sub: salesPos
             ? `Kart × şubenin POS oranı (yemek kartı hariç)${salesPos.period ? ", listenin günleri" : ""}`
-            : `Ciro × %${num(st.komisyon * 100, 1)} × kartlı oran %${num(model.cardShareOf(month).rate * 100, 1)}`,
-          info: salesPos ? posCommissionNote(salesPos) : POS_COMMISSION_SALES_NOTE,
+            : model.salesCommissionIsPnl(month)
+              ? `Ciro × %${num(st.komisyon * 100, 1)} × banka kartı payı %${num(model.bankShareOf(month).rate * 100, 1)} (yemek kartı hariç)`
+              : `Ciro × %${num(st.komisyon * 100, 1)} × kartlı oran %${num(model.cardShareOf(month).rate * 100, 1)}`,
+          info: salesPos ? posCommissionNote(salesPos) : model.salesCommissionIsPnl(month) ? POS_COMMISSION_SALES_NOTE_PNL : POS_COMMISSION_SALES_NOTE,
           sign: -1,
         },
         ...t.fixedFlow.map((l) => ({

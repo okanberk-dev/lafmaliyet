@@ -302,7 +302,7 @@ test("POS komisyonu: 'Tümü' şubelerin toplamı (her şube kendi kartı ve ora
   assert.equal(round2(model.monthSales("2026-11").commission), round2(pc.amount));
 });
 
-test("POS komisyonu: kasa kartı olmayan ay kartsız ay formülüyle kalır", () => {
+test("sürüm 1: POS komisyonu: kasa kartı olmayan ay kartsız ay formülüyle kalır (yuvarlanmaz; sürüm 2: tests/tek-kurus-surum2.test.ts)", () => {
   const base: Dataset = { ...datasetFromSeed(seed), currentMonth: "2026-12", branchRates: rates(0.02, 0.02) };
   const model = createModel(base);
   assert.equal(model.posCommission("2026-09"), null);
@@ -370,7 +370,7 @@ test("POS komisyonu: süren ayda liste kasa raporlarından kısaysa Satışlar l
   assert.equal(salesPosSub(full), "Kart × şubenin POS oranı (yemek kartı hariç), Gelir-gider'le aynı");
   assert.equal(salesPosSub(null), null);
   // Satışlar ve Genel bakış Satışlar'ın tutarını ve onun metnini kullanır
-  assert.match(read("src/app/panel/satislar/page.tsx"), /model\.salesPosCommission\(month\)\)/);
+  assert.match(read("src/app/panel/satislar/page.tsx"), /model\.salesPosCommission\(month\)[,)]/);
   assert.match(read("src/app/panel/page.tsx"), /posCommissionNote\(salesPos\)/);
   assert.match(read("src/app/panel/dashboard-breakdowns.ts"), /model\.salesPosCommission\(d\.month\)/);
 });
