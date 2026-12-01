@@ -31,7 +31,7 @@ değişmez.
 - **Personel:** listeyi, "kaç gün yeter"i ve eşikleri okur, değiştirmez. Tutar, fiyat, fatura ve tedarikçi görmez (ekranda para yok;
   personel maliyet ve kâr görmez kuralı). Başka şubeye kilitli personele ekran veri göstermez.
 - **Yalnız Marina ve yalnız AsilPOS'a geçildiyse:** Ayarlar › AsilPOS'taki geçiş günü boşken ekran "AsilPOS'a geçilmedi"
-  der, kartlar çizilmez. Tuzla (ModPOS) için tahmin yok: ModPOS'un satış listesi aylık gelir, gün gün bölünemez.
+  der, kartlar çizilmez. Tuzla (eski kasa) için tahmin yok: eski kasanın satış listesi aylık gelir, gün gün bölünemez.
 
 ## 2. Hesap
 
@@ -141,7 +141,7 @@ tahmini stok olduğundan az görünür, sayım düzeltir.
 |---|---|---|
 | Tahmin | Son sayım AsilPOS'un sayıldığı ilk günden sonra başlıyor | Rakam ve "tahmini" rozeti |
 | Sayım yok | Marina'da bitmiş bir ayda hiç sayılmadı | "Sayım yok" |
-| AsilPOS öncesi sayım | Dönem AsilPOS'tan önce başlıyor (o günlerin satışı ModPOS'un aylık listesinde, gün gün bölünemez) | "Sayım AsilPOS'tan önce": ilk sayımdan sonra başlar |
+| AsilPOS öncesi sayım | Dönem AsilPOS'tan önce başlıyor (o günlerin satışı eski kasanın aylık listesinde, gün gün bölünemez) | "Sayım AsilPOS'tan önce": ilk sayımdan sonra başlar |
 
 - **Gün sonu gelmeyen gün** (yönetici): dönemde AsilPOS gün sonu gelmeyen ve kapalı işaretli olmayan gün varsa sayısı
   ve günleri: o günlerin satışı tahmine girmedi, stok olduğundan fazla görünür.

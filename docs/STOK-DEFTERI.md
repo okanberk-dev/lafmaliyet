@@ -33,7 +33,7 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   - Şubede açık bir defter olmaması.
   - Şubenin tam bir sayımı olması; seçilen ay **en son tam sayım** (bu aydan ileri tarihli deneme sayımı sayılmaz).
   - Şubenin satışlarının başlangıç gününden itibaren AsilPOS'tan gün gün gelmesi (Ayarlar › AsilPOS geçiş günü
-    başlangıç gününde ya da önce). ModPOS'taki şube başlatılamaz.
+    başlangıç gününde ya da önce). Eski kasadaki şube başlatılamaz.
 - Başlangıç günü sayım ayının ertesi ayının 1'idir (sayım ay sonu stoğudur).
 - Onay penceresi ayı, ilk günü ve açılış değerini söyler. **Geri alınamaz:** daha eski bir ay hiçbir yoldan eklenemez
   (veritabanı da reddeder); yeniden başlatmak için son başlangıçtan daha yeni bir tam sayım gerekir.

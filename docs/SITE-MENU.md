@@ -18,7 +18,7 @@ siteyle bütün bağlantılarının kısa haritası ve çakışma kuralları: [S
 >   yazılsın; site kabul etmezse ya da ulaşılamazsa panel de yazmasın ve bunu açıkça söylesin.
 > - **Eşleştirme panelde:** ada göre öneri (Türkçe duyarlı; sitenin eski İngilizce adları dahil), hiçbiri kendiliğinden
 >   uygulanmasın; sitede olup panelde olmayanı ve tersini göstersin. Bağlanınca sitenin değeri geçerli.
-> - **Kapsam dışı:** ad, kategori, reçete, maliyet, görsel; kalem açmak / silmek; kasanın (ModPOS) fiyatı.
+> - **Kapsam dışı:** ad, kategori, reçete, maliyet, görsel; kalem açmak / silmek; kasanın (eski kasa) fiyatı.
 > - Karaoke bağlantısının anahtarı, imzası ve düzeni (`docs/KARAOKE.md`) kullanılsın; anahtar yoksa her şey eskisi
 >   gibi çalışsın.
 
@@ -182,12 +182,12 @@ Sahibin sözü (29 Kasım 2026): _"ladminden … ürünü ekledim Tuzla şubeye 
   M ve L bağlanır, yeni ürün açılmaz; tek fiyat; bağlı ürün, başka şube ve yönetici olmayan reddedilir; 409 ilk
   denemede ve zaman aşımından sonra; zaman aşımı ve 5xx'te bağlanmaz; sitede açılıp bağlanamaz; sayfa eşitlemesi).
 
-### Sitedeki ad: ModPOS adları (29 Kasım 2026)
+### Sitedeki ad: eski kasa adları (29 Kasım 2026)
 
 Sahibin sözü (29 Kasım 2026): _"laffogato.net ve mobil uygulamada da değişebilir, böylelikle uyumlu olur"_ ve _"Iced
-Americano Medium yerine Iced Americano görünsün; içeriğine tıklayınca zaten varyasyondan (boy) göreceğiz."_ ModPOS'taki
+Americano Medium yerine Iced Americano görünsün; içeriğine tıklayınca zaten varyasyondan (boy) göreceğiz."_ eski kasadaki
 (çoğu İngilizce) adlar sitede ve uygulamada da olur; AsilPOS adı siteden aldığı için kasada da aynı ad görünür. Boy
-adın parçası değildir; ModPOS'taki iki ürün ("ICED AMERICANO MEDIUM", "ICED AMERICANO LARGE") sitenin tek kalemidir
+adın parçası değildir; eski kasadaki iki ürün ("ICED AMERICANO MEDIUM", "ICED AMERICANO LARGE") sitenin tek kalemidir
 (M ve L fiyatlı). menu-yonetimi.md M-E1'in ad kısmıdır; kategori yine elle.
 
 - **Ad yalnız sitede değişir.** Panel ürününün adı (tedarik ve reçete adı) değişmez (K15: iki taraf adları bilerek ayrı
@@ -196,10 +196,10 @@ adın parçası değildir; ModPOS'taki iki ürün ("ICED AMERICANO MEDIUM", "ICE
 - **Ürün kartı › Site menüsü › "Sitedeki adı" › Değiştir:** bağlı ürünün kalemi (M ve L aynı kalem: iki kartta aynı
   ad). Pencere yeni adı alır (1–120 karakter), `renameSiteItem` siteye `{"id","name","actor","expect":{"name"}}`
   yazar; site kabul edince kopyadaki kalem yenilenir, işlem geçmişine **"Sitedeki ad değişti"** düşer.
-- **Site menüsü › "ModPOS adları":** eşleme listesi (`src/lib/site-menu/rename.ts` › `MODPOS_NAME_LIST`; 51 kalem; tam
-  liste, kaynaklar ve emin olunmayanlar `lafmaliyet-ekler/urun-adlari/`). Kaynaklar: ModPOS arşivi (Tuzla, Temmuz–Kasım
+- **Site menüsü › "Eski kasa adları":** eşleme listesi (`src/lib/site-menu/rename.ts` › `MODPOS_NAME_LIST`; 51 kalem; tam
+  liste, kaynaklar ve emin olunmayanlar `lafmaliyet-ekler/urun-adlari/`). Kaynaklar: eski kasa arşivi (Tuzla, Temmuz–Kasım
   ürün listesi), sitenin 22 Eylül Türkçeleştirme göçlerindeki eski adlar (kalem kimliğiyle) ve sitenin menüsü (ad, kategori,
-  fiyat). Önizlemede yalnız sitede adı henüz önerilen olmayan kalemler görünür; her satırda şimdiki ad, ModPOS'taki
+  fiyat). Önizlemede yalnız sitede adı henüz önerilen olmayan kalemler görünür; her satırda şimdiki ad, eski kasadaki
   yazım (büyük harf), yeni ad (düzeltilebilir) ve güven ("Kesin", "Yazımı seç", "Emin değil"; sonuncusu seçili gelmez).
   Yeni adlar kendi aralarında ya da sitenin başka kalemiyle aynıysa (büyük / küçük harf ve boşluk farkı gözetmeden)
   uygulanmaz. "Önizle ve uygula" → şimdiki → yeni listesi → **Onayla**: `applySiteNames` her satırı önizlemedeki şimdiki
@@ -340,7 +340,7 @@ yazımı toplu değişikliğin `writeSalePrice`'ından geçer) ve `saveRecipe` (
    - **404:** sitenin JSON `not_found`'u kalem yok demek; gövdesi JSON olmayan 404 uç yok demek ("Sitede panel menü
      ucu yok (laffogato.net güncel değil)").
 6. Başarılı fiyat yazımından sonra bildirim hatırlatır: _"Fiyat sitede de değişti. Fiyat listesinin tarihini sitede
-   (Ayarlar → Vergi) güncellemeyi unutma; kasadaki (ModPOS) fiyat Fiyatlar › Kasaya işle listesinde."_ Fiyat listesi
+   (Ayarlar → Vergi) güncellemeyi unutma; kasadaki (eski kasa) fiyat Fiyatlar › Kasaya işle listesinde."_ Fiyat listesi
    tarihini bağlantı değiştirmez (sitenin kararı); kasanın fiyatı üçüncü bir kopyadır, iki depo da ona ulaşamaz: panel
    değişen fiyatı **Ürünler › Fiyatlar › Kasaya işle** listesine ekler, kasada elle değiştirilince işaretlenir
    ([FIYATLAR.md](FIYATLAR.md)).
@@ -499,8 +499,8 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/server/site-menu/push.ts` | Panel → site yazımı ve sitenin yanıtının uygulanması |
 | `src/server/site-menu/link.ts`, `view.ts` | Bağlama / kaldırma; ekranlar için bağlantılar |
 | `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`), ürün kartının "Sitede aç ve bağla"sı (`openExistingOnSite`), sitedeki ad (`renameSiteItem`, `applySiteNames`, `undoSiteNames`) |
-| `src/lib/site-menu/rename.ts`, `src/server/site-menu/rename.ts` | Sitedeki ad: ModPOS ad listesi, önizleme planı, aynı ad denetimi, gövde, metinler, geri alma planı (saf); siteye yazım, kopya, işlem geçmişi ve geri alma kayıtları (`menu_site_renames`) |
-| `src/app/panel/urunler/site/site-names.tsx` | Site menüsü › "ModPOS adları" önizlemesi ve geri alma |
+| `src/lib/site-menu/rename.ts`, `src/server/site-menu/rename.ts` | Sitedeki ad: eski kasa ad listesi, önizleme planı, aynı ad denetimi, gövde, metinler, geri alma planı (saf); siteye yazım, kopya, işlem geçmişi ve geri alma kayıtları (`menu_site_renames`) |
+| `src/app/panel/urunler/site/site-names.tsx` | Site menüsü › "Eski kasa adları" önizlemesi ve geri alma |
 | `src/lib/site-menu/listed.ts`, `src/server/site-menu/listed.ts` | Kalemin şubeleri (P5): `listed` gövdesi, planı ve metinleri, kalem açmada fazla şube (saf); siteye yazım, kopya ve şube satırları (`writeSiteListed`, `closeExtraBranch`) |
 | `src/lib/site-menu/create.ts`, `src/server/site-menu/create.ts` | "Sitede de satılsın": seçeneğin koşulu, gövde, aynı ad kuralı, metinler (saf); `createOnSite` ve `createSiteProduct` (sitede aç, panelde aç ve bağla) |
 | `src/server/actions/products.ts` | `updateProductPrice`, `saveRecipe`: bağlı üründe önce site; görülen değerler |
@@ -510,7 +510,7 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/server/data/menu-status.ts` | Tükenenler kartının fiyatsız okuyucusu, Bugün / zil olgusu, ürün kartının notu |
 | `src/server/actions/menu-status.ts` | `setSoldOut` (personel ve yönetici), `holdSoldOut` (yönetici) |
 | `src/app/panel/siparisler/sold-out-card.tsx`, `sold-out-search.ts` | Siparişler ekranının Tükenenler kartı ve "Tükendi işaretle" penceresi; pencerenin araması |
-| `src/server/prices/*` | Satış fiyatı geçmişi ve kasanın (ModPOS) durumu (`recordPriceChange`; `applyPlan` da çağırır), toplu değişikliğin kalem kalem site yazımı ([FIYATLAR.md](FIYATLAR.md)) |
+| `src/server/prices/*` | Satış fiyatı geçmişi ve kasanın (eski kasa) durumu (`recordPriceChange`; `applyPlan` da çağırır), toplu değişikliğin kalem kalem site yazımı ([FIYATLAR.md](FIYATLAR.md)) |
 | `src/app/api/menu/ping/route.ts` | Sitenin pingi |
 | `src/app/panel/urunler/site/` | Eşleştirme ekranı (`?sekme=site`: Yalnız sitede) |
 | `src/app/panel/urunler/new-product.tsx` | Yeni ürün penceresi ve "Sitede de satılsın" anahtarı |

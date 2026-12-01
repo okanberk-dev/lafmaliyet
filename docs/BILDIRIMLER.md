@@ -60,7 +60,7 @@ fotoğrafı eklenene kadar "Gün sonu fotoğrafı bekliyor" durur ([ASILPOS.md](
 kasa başlığında son 7 günün AsilPOS'un gün sonundan farklı yazılan raporları da durur: "Kasa raporu AsilPOS'tan farklı ·
 11 Kasım · Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)"; AsilPOS günü rapordan sonra farklı rakamla yeniden gönderdiyse
 "AsilPOS rapordan sonra farklı rakamla geldi" (yeniden gönderim ya da düzeltme satırı yeniden okunmamış yapar;
-[ASILPOS.md](ASILPOS.md) › Kasa raporu). (ModPOS'un "Kasa raporu ModPOS API'den farklı" ve "ModPOS kasa föyü
+[ASILPOS.md](ASILPOS.md) › Kasa raporu). (eski kasanın "Kasa raporu eski kasa kaydından farklı" ve "Eski kasa föyü
 çekilemiyor" satırları canlı bağlantıyla birlikte 29 Kasım 2026'da kaldırıldı; [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)) AsilPOS'un sayılan günü reddedilince (Z çakışması, sözleşmeye uymayan gövde, başka şubeye
 ayarlı kasa) aynı başlıkta "Marina gün sonu alınamadı: <neden>", gün ve ne yapılacağıyla, Ayarlar › AsilPOS'a götürür
 (gün ve neden başına bir satır, son 7 gün; [ASILPOS.md](ASILPOS.md) › Durum ve onarım). AsilPOS Uzaktan ya da site
@@ -73,9 +73,9 @@ giriş: Chrome · Windows · IP 85.105.12.x" durur, Hesabım › Oturumlar'a gö
 gider ([DEPLOY.md](DEPLOY.md) › 6a). Yöneticinin **Uyarılar** başlığında bilgi olarak kapalı işaretin
 kanıtla kalkması, kapalı aralığa giren rapor ve personelin özel gün eklemesi ("Ayşe özel gün ekledi") son 3 gün durur
 ([KASA-RAPORU.md](KASA-RAPORU.md) › Kafe kapalıydı). **Uyarılar** başlığının
-başında, kasada (ModPOS) elle değiştirilecek fiyat varken **"Kasada değişecek N fiyat"** durur (**Ürünler › Fiyatlar ›
+başında, kasada (eski kasa) elle değiştirilecek fiyat varken **"Kasada değişecek N fiyat"** durur (**Ürünler › Fiyatlar ›
 Kasaya işle**'ye götürür, listeye yeni fiyat girince yeniden okunmamış olur, işaret onu yeniden okunmamış yapmaz;
-e-postaya girmez, `docs/FIYATLAR.md`); personelde aynı satır **Kasa** başlığında, "ModPOS'ta değiştirip Kasadaki
+e-postaya girmez, `docs/FIYATLAR.md`); personelde aynı satır **Kasa** başlığında, "Eski kasada değiştirip Kasadaki
 fiyatlar'da işaretleyin" diye **Kasadaki fiyatlar**'a götürür (dalga 10 §2.2). AsilPOS'a geçiş gününden itibaren
 satır yalnız yöneticide ve yalnız siteye bağlı olmayan, fiyatı AsilPOS günü panelde değişen ürünleri sayar ("Siteye
 bağlı olmayan ürün: AsilPOS'ta yerelse orada elle değiştirip …; AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde
@@ -102,7 +102,7 @@ sayımını ay bittikten sonra (ilk 10 günde) değiştirdiyse "Ayşe, Ekim 2026
 kimlik en son kayıttan, yeni kayıt yeniden okunmamış yapar). İkisi personele hiç gösterilmez. Zilin
 satırlarını alanların modülleri üretir ve iki rol dalında da çağrılır: kasa `src/server/bell/kasa.ts`, operasyon
 (kasadaki fiyatlar, zayi istekleri, Tükendi, geçen ayın sayımı, fiyatsız ek kalem, personelin geç sayım kaydı)
-`src/server/bell/ops.ts`, ModPOS kasa föyünün anahtarı ve e-posta satırları (yalnız yönetici) `src/server/bell/modpos.ts`; toplayıcı
+`src/server/bell/ops.ts`, eski kasa föyünün anahtarı ve e-posta satırları (yalnız yönetici) `src/server/bell/modpos.ts`; toplayıcı
 `src/server/actions/notifications.ts`. **Kontrol listeleri** başlığında (kasanın ardından, iki rolde) yöneticiye bugün son saati geçen
 liste, dün tamamlanmayan liste ve bugünün ve dünün açık sorunları (aralık dışı ölçüm kırmızı, "Sorun var" turuncu; en
 yeni 5), personele aralığı açık ("bekliyor", bilgi) ve son saati geçen ("gecikti") liste durur
@@ -190,12 +190,12 @@ e-postası**, bildirim adreslerine gider. İçinde:
   listelenir. Kutunun sonunda operasyonun bilgi satırı: "Personelin tükendi yaptığı ürünler: Tiramisu (Selin, 2 gündür)"
   (yalnız ad, kişi ve süre); ilk 10 günde geçen ayın stok sayımı yarımsa ya da yoksa onun satırı. Bekleyen istek yokken
   bu satırlar kutuyu tek başına açar: yalnız tükendi satırı "Personelden", yalnız sayım satırı "Stok sayımı" (o ayın
-  sayımına götürür), ikisi birden "Operasyon" başlığıyla (ModPOS kasa föyünün satırları 29 Kasım 2026'da kaldırıldı).
+  sayımına götürür), ikisi birden "Operasyon" başlığıyla (eski kasa föyünün satırları 29 Kasım 2026'da kaldırıldı).
   Konuya "2 istek onay bekliyor" eklenir ([ONAYLAR.md](ONAYLAR.md));
 - en üstte **Sistem uyarıları**: dünkü sabah işi çalışmadıysa ya da hata verdiyse, bu sabahki Paraşüt işi
   çalışmadıysa (aşağıda "Sistem uyarıları"; yalnız canlıda).
 
-Ödeme, yeni fatura, eşitleme hatası, yeni fiyat onayı, yeni zam, sistem uyarısı, yeni komisyon uyarısı, dünkü kontrol listelerinin kutusu onay bekleyen personel isteği, personelin tükendi yaptığı ürün, ModPOS kasa föyü satırı ya da (ilk 10 günde) geçen ayın yarım sayımı yoksa e-posta gitmez. Konu öncelik
+Ödeme, yeni fatura, eşitleme hatası, yeni fiyat onayı, yeni zam, sistem uyarısı, yeni komisyon uyarısı, dünkü kontrol listelerinin kutusu onay bekleyen personel isteği, personelin tükendi yaptığı ürün, eski kasa föyü satırı ya da (ilk 10 günde) geçen ayın yarım sayımı yoksa e-posta gitmez. Konu öncelik
 sırasıyla: ödeme varsa "Ödeme hatırlatması: …" (sonuna " · sistem uyarısı", yeni fatura, yeni fiyat onayı, zam eklenir);
 yoksa sistem uyarısı varsa "Sistem uyarısı: <ilk sorun>"; yoksa yeni faturasız eşitleme hatası "Paraşüt eşitlemesi
 başarısız"; yoksa yeni fatura, kontrol bekleyen ya da yeni fiyat onayı "Sabah özeti: …" (ör. "Sabah özeti: 2 fiyat onay
@@ -344,7 +344,7 @@ Haftalık özet zaten yalnız etkin yöneticilerin giriş e-postalarına gider.
 satırında "Bütün şubeler" ya da "Yalnız Marina" seçilir (`notification_recipients.branch_ids`, migration 0080; bütün
 kasalar seçilince boş yazılır). Şubeye bağlı adres sabah e-postasını ayrı alır: konu şubenin adıyla başlar ("Marina:
 Ödeme hatırlatması: …"), kartın üstü kapsamı söyler; ödemeler şubenin ve işletme genelinin; onay bekleyen istekler,
-dünkü kontrol listeleri, geçen ayın yarım sayımı, kasadan çıkan faturalı alımlar yalnız şubenin (ModPOS föy farkı ve
+dünkü kontrol listeleri, geçen ayın yarım sayımı, kasadan çıkan faturalı alımlar yalnız şubenin (eski kasa föy farkı ve
 anahtar uyarısı 29 Kasım 2026'da kaldırıldı); faturalar, zam, komisyon ve Tükendi firma geneli. Şubesi seçilmemiş adreslerin e-postası bugünküyle
 aynıdır. Seçili şubesi kapanan adres hiçbir e-postayı almaz (bütün şubelerinkine genişlemez; Hatırlatıcılar'daki satırı
 "Seçili şubesi kapalı" der). Bütün grupların içeriği gönderimden önce kurulur (bir grubun günlüğe yazdığı
@@ -394,7 +394,7 @@ Tetikleyiciler kontrol listesi hatırlatmalarınınki (açık sekmenin canlı yo
 
 Her pazartesi 08:00–09:00 (gönderilemezse salı, sonra çarşamba) **yöneticilere** (etkin yönetici hesaplarının giriş
 e-postaları; bildirim adresleri almaz) kısa bir e-posta gider: kasanıza etkisine göre sıralı en çok 5 madde (nakit
-planında para yetmeyecek gün, zam etkisi, kasa eksikleri, komisyon ve hakediş, ModPOS'ta eski fiyat, zayi ve ikram, stok
+planında para yetmeyecek gün, zam etkisi, kasa eksikleri, komisyon ve hakediş, eski kasada eski fiyat, zayi ve ikram, stok
 farkı; karaoke doluluğu ve kontrol listeleri sonda), her biri ilgili ekranı açar; üstte geçen haftanın kasa cirosu.
 Sabah e-postasıyla aynı kabuk, ayrı anahtar: E-posta bildirimleri › **Haftalık özet** (aç / kapa, önizle, örneği bana
 gönder). Haftada en çok bir kez (`haftalik:<hafta>`). Ayrıntı: [HAFTALIK-OZET.md](HAFTALIK-OZET.md).
@@ -489,7 +489,7 @@ yüklenemedi"** satırı durur (okunmamış sayılmaz, rozeti şişirmez; kimli�
 paralel sorgularıyla okunur; düşerse Ödemeler grubu sessizce boşalmaz, yerinde tek bir **"Ödemeler yüklenemedi"**
 satırı durur (okunmamış sayılmaz; gecikmiş ödeme rozeti bu okumada sayılamaz). Öbür bölümler de öyle (bulgu 88):
 hatırlatıcılar, reçete önerileri, onay istekleri (kasa, zayi, karaoke), bekleyen fiyat onayları, kasa, kontrol
-listeleri, faturalar, komisyon, günlük işlerin durumu, yeni cihazdan girişler, bildirim alıcıları, ModPOS anahtarı, fiyatı girilmemiş
+listeleri, faturalar, komisyon, günlük işlerin durumu, yeni cihazdan girişler, bildirim alıcıları, eski kasa anahtarı, fiyatı girilmemiş
 hammaddeler, kasada değişecek fiyatlar, tükenenler ve sayım okunamazsa sessizce boş görünmez: hata günlüğe yazılır
 ve grubunda tek bir **"{Grup} yüklenemedi"** satırı durur ("Kasa yüklenemedi", "Kontrol listeleri yüklenemedi",
 "Onaylar yüklenemedi", personelde "İstekleriniz yüklenemedi", "Sistem uyarıları yüklenemedi"…). Aynı gruptan birden çok

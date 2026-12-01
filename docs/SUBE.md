@@ -10,7 +10,7 @@ Sahibin kararları (4 Kasım 2026):
 |---|---|
 | Menü, reçete, hammadde, tedarikçi | **Ortak**; şubeye göre değişen yalnız satış fiyatı ve "Satışta / Tükendi". **24 Kasım 2026:** şube fiyatı yapıldı (sitede satır, panelde Fiyatlar › Şube fiyatı ve Toplu değiştir › Şube, AsilPOS siteden alır; [FIYATLAR.md › Şube fiyatı](FIYATLAR.md#şube-fiyatı-24-kasım-2026)) |
 | Panel | **Tek panel** (`ladmin.laffogato.net`) + üstte şube / kanal seçici |
-| Marina'nın kasası | **AsilPOS** (22 Kasım 2026'dan beri; Tuzla ModPOS'ta kalır). **23 ve 27 Kasım 2026:** Marina'da ModPOS tamamen bitti (ModPOS dönemi 13–21 Kasım 2026); göç 0099 kasa kaynağını AsilPOS yaptı, föyü çekilmez. **27 Kasım 2026, çok şube:** her fiziksel şubenin kendi AsilPOS kasası olabilir (kendi geçiş günü, anahtarı, gün sonu, kasa e-postası, komisyonu ve durumu; [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026)) |
+| Marina'nın kasası | **AsilPOS** (22 Kasım 2026'dan beri; Tuzla eski kasada kalır). **23 ve 27 Kasım 2026:** Marina'da eski kasa tamamen bitti (eski kasa dönemi 13–21 Kasım 2026); göç 0099 kasa kaynağını AsilPOS yaptı, föyü çekilmez. **27 Kasım 2026, çok şube:** her fiziksel şubenin kendi AsilPOS kasası olabilir (kendi geçiş günü, anahtarı, gün sonu, kasa e-postası, komisyonu ve durumu; [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026)) |
 | Bugüne kadarki veri | Hepsi **Tuzla**'ya |
 
 ## Kütük
@@ -39,7 +39,7 @@ Hepsi `src/lib/branches.ts`'te ve hem ekran hem eylem aynı işlevi çağırır;
 - **Tuzla ve laffogato.net** silinemez, kapatılamaz, türü değişmez: panelin ciroyu bölmesi bunlara bağlı.
 - **Son açık şube** kapatılamaz (online kanal "açık şube" sayılmaz).
 - **Her şubenin kendi AsilPOS kasası olabilir** (sahibin kararı, 27 Kasım 2026; tek şube engeli kalktı). Kasası AsilPOS
-  olan şube ModPOS'a dönerken şube AsilPOS'u kullanıyorsa (geçiş günü ya da kayıtlı AsilPOS günü) onay istenir;
+  olan şube eski kasaya dönerken şube AsilPOS'u kullanıyorsa (geçiş günü ya da kayıtlı AsilPOS günü) onay istenir;
   onaylanınca şubenin geçiş günü silinir, AsilPOS günleri saklanır ama hiçbir hesaba girmez (`posOffConfirmText`,
   `src/lib/pos/tills.ts`; `updateBranch`).
 - Verisi olan şube **silinmez**, yalnız kapatılır.
@@ -77,8 +77,8 @@ Konsoldaki ekranın bölümleri:
    oranı, açılış günü, şubenin e-postası ve **İlk personel (isteğe bağlı)**: Patron, Müdür, Barista; her biri ad ve PIN
    (4-6 rakam, üçü farklı, kasanın örnek PIN'leri olamaz). E-posta yazılırsa şubenin panel hesabı açılır ve kasa kurulum
    bağlantısı gider ([ASILPOS.md › Şube kurulumu](ASILPOS.md#şube-kurulumu-26-kasım-2026)); şube kasa açılışında
-   seçilebilir olur. Şube bugün ModPOS'la çalışıyorsa kasa programı ModPOS kalır: AsilPOS kurulsa da deneme modunda
-   çalışır, ModPOS çekimi durmaz.
+   seçilebilir olur. Şube bugün eski kasayla çalışıyorsa kasa programı eski kasa kalır: AsilPOS kurulsa da deneme modunda
+   çalışır, eski kasa çekimi durmaz.
 2. **Şubeler ve kasaları:** her fiziksel şubenin adı, kimliği, kasa programı, kasa durumu ("Kasa kurulu değil",
    "Kurulum bekliyor · son geçerlilik …" ya da "Kasa kurulu · son gün …") ve ilk personelin durumu ("İlk personel
    ayarlı değil", "ayarlı", "kasaya gönderildi", "teslim edildi"; PIN hiçbir zaman görünmez). Kasa durumu önce şubenin
@@ -117,7 +117,7 @@ düğmelerin yerinde salt okunur durum ve "Bu iş Yönetim konsolunda yapılır"
 | Kart | Eylem ve kural |
 |---|---|
 | Açık / kapalı | `updateBranch({id, active})`; onay penceresi. Sabit kayıt (Tuzla, laffogato.net) ve son açık şube kapatılmaz (`branchChangeError`, ekran önceden söyler) |
-| Tür ve kasa programı | `updateBranch({id, kind, posSource})`; onay penceresi ne değişeceğini söyler. AsilPOS'tan ModPOS'a dönüşte şube AsilPOS'u kullanıyorsa sunucunun onayı (`posOffConfirmText`), onaylanınca geçiş günü silinir |
+| Tür ve kasa programı | `updateBranch({id, kind, posSource})`; onay penceresi ne değişeceğini söyler. AsilPOS'tan eski kasaya dönüşte şube AsilPOS'u kullanıyorsa sunucunun onayı (`posOffConfirmText`), onaylanınca geçiş günü silinir |
 | AsilPOS'a geçiş günü | Yalnız kasa programı AsilPOS olan şubede; form `src/components/sube-islemleri/gecis-gunu.tsx` (`saveAsilposSwitchDay`); onay penceresi etkileri ve ayları sayar, kapalı dönemi etkileyen değişiklik yazılmaz. ladmin'in Ayarlar › AsilPOS'u günü yalnız gösterir |
 | AsilPOS bağlantısı (kasa anahtarı) | Kasası AsilPOS olan ya da kurulumu yapılmış şubede; kart `src/components/sube-islemleri/kasa-anahtari.tsx` (`saveAsilposSecret`). Döndürme ve silme parolayla (`requireStepUp`, konsol oturumuyla). ladmin'in Şube ayarları kartı yalnız durumu gösterir |
 | Eski AsilPOS anahtarı | Kasası artık AsilPOS olmayan şubede panelde kalan anahtar: yalnız silinir, parolayla |
@@ -136,7 +136,7 @@ gösteren metin ladmin'e göndermez. Testler: `tests/konsol-sube-db.test.ts` (`K
 |---|---|
 | Giderler | Şubeye bağlı; **ortak giderler "işletme geneli"** kalır, hiçbir şubeye zorlanmaz |
 | Personel | Herkes bir şubeye bağlı; maaşı o şubenin gideri |
-| ModPOS | Şube başına ayrı anahtar; günlük 2 çekim hakkı şube başına (kuruldu, 16 Kasım 2026: [MODPOS-API.md › Şubeler](MODPOS-API.md#1a-şubeler-16-kasım-2026)) |
+| Eski kasa | Şube başına ayrı anahtar; günlük 2 çekim hakkı şube başına (kuruldu, 16 Kasım 2026: [MODPOS-API.md › Şubeler](MODPOS-API.md#1a-şubeler-16-kasım-2026)) |
 | Stok ve sayım | Şube başına ayrı; tutarlılık ve FIFO değerleme şube içinde (faturalar bölünmez: şube tutarları aynı faturaları paylaşır, toplamları Tümü'yle tutmaz; stok kartında not, denetim 13 Kasım ST-06) |
 
 "Tümü" seçiliyken işletme geneli giderler toplama girer ama şube kırılımında ayrı sütunda durur: bir şubenin
@@ -181,7 +181,7 @@ açıkken satır yoktur (seçici de çizilmez). Kural `topBarBranchLabel` (src/l
 
 ### Neyi süzer, neyi süzmez
 
-Süzülen (dalga 3 ile hepsi): kasa raporu, gün özeti, ModPOS föyü, AsilPOS gün sonu, ay satırı, satış satırı, personel,
+Süzülen (dalga 3 ile hepsi): kasa raporu, gün özeti, eski kasa kaydı, AsilPOS gün sonu, ay satırı, satış satırı, personel,
 stok sayımı, zayi — yani **görünümler**. Harcama ve sabit gider tek şube seçiliyken **o şubenin ve işletme genelinin**
 kalemleriyle gelir (`branchWhereWithShared`): kira, muhasebe, abonelik hiçbir şubede kaybolmaz. laffogato.net'in online
 satışı "Tümü"de ve online kanal seçiliyken okunur, fiziksel şubede yoktur.
@@ -215,9 +215,9 @@ okur, **Kaçak raporu** yalnız Marina ya da "Tümü" seçiliyken (tahmini stoğ
 stok yok"): [Şube ayrımı › Ayarsız sızıntılar](#ayarsız-sızıntılar-parça-2).
 
 **Komisyon & hakediş** (23 Kasım 2026, [KOMISYON.md](KOMISYON.md) › Şube): satış seçili şubenin kasa raporlarından,
-AsilPOS'undan ve ModPOS föyünden; komisyon faturaları, oran ve hakediş işletmenin (faturalar şubeye bölünmez). Şube
+AsilPOS'undan ve eski kasa kaydından; komisyon faturaları, oran ve hakediş işletmenin (faturalar şubeye bölünmez). Şube
 seçiliyken ekran işletmenin raporunu gösterir ve üstte şubenin payını (şube satışı × işletmenin oranı) notuyla ekler.
-Şubenin satışı "Tümü"nün kuralıyla sayılır: ModPOS'ta kalan şubenin Z'si de geçiş ayından itibaren tek kanala yazılmaz
+Şubenin satışı "Tümü"nün kuralıyla sayılır: eski kasada kalan şubenin Z'si de geçiş ayından itibaren tek kanala yazılmaz
 (föyde markası olan kanalına, kalan markası belirsiz), sonradan açılan şubenin açılış ayı yarım sayılmaz, elle yazılan
 ekstre satışı (işletmenin) şubeye yazılmaz. Sabah e-postası ve haftalık özet seçiciden bağımsız, işletme genelidir; ekran,
 zil ve Bugün'ün Hakedişler satırı 27 Kasım'dan beri Komisyon alanının kipiyle ([şube ayrımı parça 4](#alanlar-ödemeler-nakit-planı-tedarikçiler-komisyon-parça-4)).
@@ -233,7 +233,7 @@ açıkken metin şubenin adını yazar, denetim 21 Kasım #16).
 
 Süzülmeyen: **bütünlük denetimleri**. "Bu ürünün satışı var mı, silinebilir mi" sorusu bütün işletmeye bakar;
 şubeye göre süzülseydi Marina'ya bakarken Tuzla'da satılmış ürün silinebilir olurdu. Aynı şekilde "bu POS adı
-ModPOS döneminden mi" sorusu da işletme genelidir. Ortak veriler (menü, reçete, hammadde, tedarikçi) hiç süzülmez.
+Eski kasa döneminden mi" sorusu da işletme genelidir. Ortak veriler (menü, reçete, hammadde, tedarikçi) hiç süzülmez.
 
 Bu kural **ekranlar kadar sunucu eylemleri için de** geçerli ve asıl yeri orası: arayüzün listeyi süzmesi engel
 sayılmaz, çünkü yetki ve bütünlük sunucuda denetlenir. `costs.ts` › `dataMonths` bu yüzden
@@ -354,7 +354,7 @@ birden çok kasa açıkken şubenin adıyla.
 | Aylık harcamalar | Toplam şubenin kendi kayıtları; şubesi boş kayıtlar ve kategoriye bağlı faturalar "İşletme geneli" rozetiyle ayrı (Gelir-gider'in harcama hücresiyle aynı kural, `expenseSplit`) |
 | Ödemeler › Sabit giderlerden ekle | Şubenin ve işletme genelinin kalemleri; "Tümü"de kalemin şubesi rozette |
 | Tükendi | Sitede şube başına durum yok: birden çok şube açıkken pencere "Bütün şubelerde kapanır" der, şubesine kilitli personelin Tükendi'si önce onay ister |
-| Sabah e-postası | Bildirim adresinin şubesi (Ödemeler › E-posta bildirimleri; `notification_recipients.branch_ids`, migration 0080; boş = bütün şubeler). Şubeye bağlı adres ayrı e-posta alır: konu şubenin adıyla başlar ("Marina: …"), ödemeler şubenin ve işletme genelinin; onay bekleyenler, kontrol listeleri, yarım sayım, ModPOS föy farkı ve kasadan çıkan faturalı alımlar şubenin; faturalar, zam, komisyon ve Tükendi firma geneli. Şubesi kapanan adres hiçbir e-postayı almaz. Bütün grupların içeriği gönderimden önce kurulur; birden çok grubun anahtarı yalnız hepsi gidince yazılır, düşen grup Günlük işler'de hata ([BILDIRIMLER.md](BILDIRIMLER.md#alıcılar-ve-hesaplar)) |
+| Sabah e-postası | Bildirim adresinin şubesi (Ödemeler › E-posta bildirimleri; `notification_recipients.branch_ids`, migration 0080; boş = bütün şubeler). Şubeye bağlı adres ayrı e-posta alır: konu şubenin adıyla başlar ("Marina: …"), ödemeler şubenin ve işletme genelinin; onay bekleyenler, kontrol listeleri, yarım sayım, eski kasa föy farkı ve kasadan çıkan faturalı alımlar şubenin; faturalar, zam, komisyon ve Tükendi firma geneli. Şubesi kapanan adres hiçbir e-postayı almaz. Bütün grupların içeriği gönderimden önce kurulur; birden çok grubun anahtarı yalnız hepsi gidince yazılır, düşen grup Günlük işler'de hata ([BILDIRIMLER.md](BILDIRIMLER.md#alıcılar-ve-hesaplar)) |
 | Zayi "Tümü"de | Satır kaydın şubesini yazar; AsilPOS'un ikram listesi AsilPOS günü olan kasanın, adıyla (önceden "Tümü"de Tuzla'nınki okunuyordu) |
 | Şubesiz personel "Tümü"de | Akşam zili raporu girilmemiş her kasa için ayrı satır ("Marina: Bugünün kasa raporu bekliyor"); Kullanıcılar ekranı şubesi seçilmemiş personeli sayar |
 | Vardiya "Kişi ekle" ve yazarak doldurma | Başka şubeye kilitli hesap önerilmez (`shiftCandidate`) |
@@ -430,10 +430,10 @@ yazma `src/server/branch-settings.ts`.
 | `parasut` Paraşüt hesabı | yalnız bağ; hesabın ayarları ve oturumu Paraşüt ekranında, hesap adıyla ([PARASUT.md](PARASUT.md#şube-başına-paraşüt-hesabı)) | evet (= aynı hesap, tek eşitleme); kapatılınca **kopyalanmaz**, boş hesapla başlar | Tuzla (varsayılan şube; `parasut.settings` ve `PARASUT_*`) |
 | `komisyon` Komisyon ve yemek kartı kanalları | kanal başına ödeme süresi ([KOMISYON.md](KOMISYON.md)) | evet; sahibin varsayılanı "aynı" | Tuzla (`integration_state` › `komisyon.ayar`) |
 | `pos.lafpos` AsilPOS bağlantısı ve geçiş günü | geçiş günü; AsilPOS'un imza anahtarı (**şifreli**, isteğe bağlı; yoksa `ASILPOS_SYNC_SECRET`) | hayır: geçiş günü şubenin kendi kasasının, AsilPOS en çok bir şubenin kasası | Marina (`settings` › `lafposGecisGunu`; değeri yalnız AsilPOS'un şubesininki okunur) |
-| `modpos` ModPOS ay yedeği | ay rakamına yedek ([MODPOS-API.md](MODPOS-API.md) › Ay rakamına yedek); anahtar şube başına ortamda kalır | evet | Tuzla (`settings` › `modposAyYedegi`) |
+| `modpos` eski kasa ay yedeği | ay rakamına yedek ([MODPOS-API.md](MODPOS-API.md) › Ay rakamına yedek); anahtar şube başına ortamda kalır | evet | Tuzla (`settings` › `modposAyYedegi`) |
 | `isletme.takvim` Çalışma takvimi | ayda açık gün (başabaş, günlük giderler); kasa raporunun beklendiği saat (zil ve Bugün; 12:00–23:00, varsayılan 20:00) | evet | Tuzla (`settings` › `acikGun`; saat bugün sabitti) |
 | `kasa.cihaz` Banka POS ve yazarkasa | cihaz (Pavo, TokenX, başka), yazarkasa sicil no, bankası | hayır: cihaz şubenin kendisinin | yok (boşken her şey bugünkü gibi) |
-| `kasa.kor` Kör sayım | açık / kapalı ([KASA-RAPORU.md](KASA-RAPORU.md#kör-sayım)): personel önce sayılan nakdi kilitler, fark sonra görünür | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan: kasası ModPOS olan şubede açık, AsilPOS'un şubesinde kapalı |
+| `kasa.kor` Kör sayım | açık / kapalı ([KASA-RAPORU.md](KASA-RAPORU.md#kör-sayım)): personel önce sayılan nakdi kilitler, fark sonra görünür | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan: eski kasa kullanan şubede açık, AsilPOS'un şubesinde kapalı |
 | `vardiya.hazir` Hazır vardiyalar | sabahçı ve akşamcı: kullanılıyor mu, başlangıç ve bitiş ([VARDIYA.md](VARDIYA.md#şube-ayarı-26-kasım-2026)); Vardiya ekranının S / A düğmeleri, "s" / "a" kısaltması, yazarak doldurma, PDF ve asistanın vardiya kartı | hayır: saatler şubenin açılışına bağlı (Tuzla ile Marina'nınki bugün de ayrı) | yok; seçilmemişken bugünkü sabit saatler (`SHIFT_PRESETS`: Tuzla 09:00–18:00 / 16:00–01:00, Marina 09:30–18:30 / 13:00–22:00, öbür şubede hazır vardiya yok) |
 | `pos.menu` Menünün kaynağı | kip: kasa ürünü ve fiyatı nereden alır (`site`, `karma`, `panel`; [ASILPOS.md](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)). Şube ayarları › AsilPOS › "Menünün kaynağı" kartında yalnız yönetici değiştirir: `site` ↔ `karma` serbest, `panel` kasanın engelsiz ve taze geçiş raporuyla ([ASILPOS.md › Kasanın geçiş raporu](ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026)) | hayır: bir şubenin kipi öbürünü izlemez | yok; satırı olmayan şube `site` (bugünkü davranış) |
 
@@ -478,7 +478,7 @@ yazma `src/server/branch-settings.ts`.
   bağlanırken vergi numarası öbür hesabın firmasınınkiyle aynı çıkarsa (ya da okunamazsa) yetki yazılmadan "Aynı vergi
   numarası mı?" diye sorulur: aynı işletmeyse doğru yol "Tuzla ile aynı"dır, faturalar iki kez sayılmasın
   ([PARASUT.md › Aynı vergi numarası mı?](PARASUT.md#şube-başına-paraşüt-hesabı)).
-- **İkinci tur (25 Kasım 2026): komisyon, AsilPOS, ModPOS, çalışma takvimi, banka POS.** Hepsi Şube ayarları ekranında
+- **İkinci tur (25 Kasım 2026): komisyon, AsilPOS, eski kasa, çalışma takvimi, banka POS.** Hepsi Şube ayarları ekranında
   birer kart (`src/app/panel/subeler/[id]/`; "Diğer şubeyle aynı" anahtarı tek bileşen,
   `src/components/panel/same-as-toggle.tsx`; kart verisi `branchSettingView`, `src/server/branch-settings-view.ts`, gizli
   alan değerden çıkarılır). Okuyanlar şubeyi verir:
@@ -488,7 +488,7 @@ yazma `src/server/branch-settings.ts`.
     özet aynı son günü görür, kısa süreli şubenin gecikmesi kaçmaz. Şubeler "aynı"yken (sahibin varsayılanı) bugünkü
     gibi. Kanallar kartı iki ekranda aynı bileşen (`ChannelSettingsCard`), seçili şubenin kendi sürelerini düzenler;
     kartın kaydı kartın şubesine, bağlı şubeye yazılmaz. Kart yemek kartı özelliği açık şubede (ya da başka şube bu
-    şubenin sürelerini kullanıyorsa: "X şubesinde düzenle" boş sayfaya çıkmasın; Şube ayarları'nın ModPOS kartı da öyleydi,
+    şubenin sürelerini kullanıyorsa: "X şubesinde düzenle" boş sayfaya çıkmasın; Şube ayarları'nın eski kasa kartı da öyleydi,
     29 Kasım 2026'da kaldırıldı).
   - **AsilPOS**: her kasanın (şubenin) kendi geçiş günü ve anahtarı (çok şube, 27 Kasım 2026; okuyucu
     `src/server/pos/tills.ts` `loadPosTills` / `switchDayOf`, eski kayıt doğrudan okunmaz: `tests/sube-ayarlari-2.test.ts`).
@@ -503,8 +503,8 @@ yazma `src/server/branch-settings.ts`.
     AsilPOS anahtarın nereden okunduğunu yazar, şube sayfasına bağlanır. Kasa kaynağı başka şubeye geçerse eski şubede
     kalan anahtar konsoldaki şube sayfasından silinir ("Eski AsilPOS anahtarı").
     Kütükte AsilPOS'un şubesi yoksa (tek şubeli eski kurulum) geçiş günü eski genel kayda yazılır, okuyan da oradan okur.
-  - **ModPOS**: ay rakamına yedek şube başına; föy yalnız anahtarı açık şubenin föyüyse aya girer, hiçbir şubede açık
-    değilse föy tablosu okunmaz. Ekrandaki anahtar ve Şube ayarları › ModPOS kartı 29 Kasım 2026'da kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)):
+  - **Eski kasa**: ay rakamına yedek şube başına; föy yalnız anahtarı açık şubenin föyüyse aya girer, hiçbir şubede açık
+    değilse föy tablosu okunmaz. Ekrandaki anahtar ve Şube ayarları › eski kasa kartı 29 Kasım 2026'da kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)):
     değer olduğu gibi okunur.
   - **Çalışma takvimi**: ayda açık gün veri kümesine seçili şubenin değeriyle girer (Genel bakış ve Analiz'in başabaşı,
     günlük sabit giderler; "Tümü"de Tuzla'nınki); Ayarlar › Reçete ölçüleri'nden kaldırıldı (eski sekmenin gönderdiği
@@ -513,7 +513,7 @@ yazma `src/server/branch-settings.ts`.
     kendini yeniler). Personel Yardım'ı varsayılan saati yazar, şubeye göre değişebildiğini söyler.
   - **Banka POS ve yazarkasa**: kasa raporu e-postasının yazarkasa başlığı ("Pavo · sicil AB123 · Z no 12"), akşam
     hatırlatmasının fişi ("TokenX'in gün sonu fişi"; belirtilmediyse Pavo, bugünkü metin) ve AsilPOS cihazı henüz
-    göndermediyse gün sonu fotoğrafının okunması (TokenX ayrı mali Z basar, Pavo basmaz). ModPOS şubesinde cihaz yalnız
+    göndermediyse gün sonu fotoğrafının okunması (TokenX ayrı mali Z basar, Pavo basmaz). Eski kasa şubesinde cihaz yalnız
     e-postanın başlığına girer; "Başka bir cihaz" başlığa yazılmaz, yalnız sicil no.
   - **Tek kasa açıkken** (ör. kapalı şubenin sayfası) şube başka şubeye bağlıysa "aynı" anahtarı yine çizilir: form
     düzenlenebilir görünüp kayıt reddedilmesin.
@@ -582,7 +582,7 @@ veritabanı `tests/fatura-sube-db.test.ts`):
 
 ## "Tümü"nün ay bilgisi (denetim 13 Kasım 2026, P02)
 
-"Tümü" şubelerin toplamıdır. Kasa satırları (rapor, AsilPOS gün sonu, ModPOS föyü) şubesini taşır (`tillRows`,
+"Tümü" şubelerin toplamıdır. Kasa satırları (rapor, AsilPOS gün sonu, eski kasa kaydı) şubesini taşır (`tillRows`,
 `src/server/data/cash-reports.ts`); ay bilgisi şöyle kurulur (`src/lib/cash-month.ts`, `src/server/data/dataset.ts`):
 
 | Ne | Kural |
@@ -613,7 +613,7 @@ diyecekti.
 
 ## Kasa raporu "Tümü"de (20 Kasım 2026)
 
-Kasa raporu şube başınadır: günün raporu, devir zinciri, yazarkasa Z sırası, ModPOS föyü, AsilPOS gün sonu, kasadan
+Kasa raporu şube başınadır: günün raporu, devir zinciri, yazarkasa Z sırası, eski kasa kaydı, AsilPOS gün sonu, kasadan
 çıkanlar ve ay satırı şubenin kendi kasasınındır. "Tümü" bunları birleştirmez:
 
 - **Kasa raporu sayfası**: "Tümü"de yöneticinin günden güne görünümü her açık şubeyi kendi bölümünde gösterir (üstte
@@ -681,33 +681,33 @@ Kasa raporu şube başınadır: günün raporu, devir zinciri, yazarkasa Z sıra
   Marina'nın kapalı gün bildirimini kapatıyordu. Z no ve
   açılış sürekliliği şube başına bakılır (`closedDayEvidence`, `onNextReport`; denetim 21 Kasım #1): Tuzla'nın ertesi
   günkü Z'si Marina'nın önceki Z'siyle karşılaştırılıp onaylı işaret silinmez, onay "kafe açık görünüyor" diye
-  engellenmez, Marina'nın açılışı Tuzla'nın devriyle tutmuyor diye zile yazılmaz. Fotoğraftan okunan ModPOS Z'sinin
+  engellenmez, Marina'nın açılışı Tuzla'nın devriyle tutmuyor diye zile yazılmaz. Fotoğraftan okunan eski kasa Z'sinin
   "eski bir Z raporu olabilir" denetimi de formun kasasının önceki raporuyla (`previousZNo`); yazarkasa Z'sinin
   büyüklük denetimi (son 28 günün ortancası, docs/YAZARKASA-Z.md) de o şubenin raporlarıyla (`okcTypical`). Önceden
   iki şubenin toplamı karışıyordu: ortanca öbür şubeye kayıyor, büyük şubenin gerçek Z'si "çok büyük" görünebiliyordu.
 
 ## Ayarlar'da kasa kartları (25 Kasım 2026)
 
-Ayarlar'daki **AsilPOS (kasa)** kartı seçili şubeye göre (`src/lib/pos-cards.ts`; şube kapsamı C P2-2; **ModPOS API**
+Ayarlar'daki **AsilPOS (kasa)** kartı seçili şubeye göre (`src/lib/pos-cards.ts`; şube kapsamı C P2-2; **Eski kasa kaydı**
 kartı 29 Kasım 2026'da kaldırıldı, [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)): tek şube seçiliyken yalnız o şubenin kasası çizilir; kasası o sistem olmayan
 şube ya da laffogato.net seçiliyken kart tek satıra iner: "Bu şubede kullanılmıyor", açılınca "AsilPOS Marina şubesinin
 kasası; ayarları Marina seçiliyken ya da Tümü'nde görünür." ve o şubeyi seçtiren düğme (`?sube=`, bölüm açık gelir).
 Satıra inen kart durumu hiç okumaz. "Tümü"de birden çok kasa açıkken kart şube adıyla (özet "Marina: …", bölüm
-başlığı şubenin adı). Hangi şubenin kasasının ne olduğu kütükten: AsilPOS'un şubesi (yukarıda). ModPOS kartı (firma
-geneli, "Tuzla için"; Marina seçiliyken satıra inerdi) ve Şube ayarları'nın ModPOS kartı 29 Kasım 2026'da kaldırıldı;
-kaynağı ModPOS olan şubeleri bulan `src/lib/modpos/kapsam.ts` yalnız saklanan föylerin okunmasında kalır
+başlığı şubenin adı). Hangi şubenin kasasının ne olduğu kütükten: AsilPOS'un şubesi (yukarıda). Eski kasa kartı (firma
+geneli, "Tuzla için"; Marina seçiliyken satıra inerdi) ve Şube ayarları'nın eski kasa kartı 29 Kasım 2026'da kaldırıldı;
+kaynağı eski kasa olan şubeleri bulan `src/lib/modpos/kapsam.ts` yalnız saklanan föylerin okunmasında kalır
 ([MODPOS-API.md › Hangi şubede görünür](MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026) tarihçedir). Tek şubeli
 kurulumda kart bugünkü gibi.
 
 ## AsilPOS'a geçiş günü şubenin kasasınındır (21 Kasım 2026; çok şube 27 Kasım 2026)
 
 Her AsilPOS kasasının kendi geçiş günü vardır (`switchDayFor`, `src/lib/pos/tills.ts`): bir şubenin günü yalnız şubenin
-kasası AsilPOS ise ve gün o şubenin geçiş gününden önce değilse sayılır; kasası ModPOS olan şubenin AsilPOS'tan gelen
+kasası AsilPOS ise ve gün o şubenin geçiş gününden önce değilse sayılır; eski kasa kullanan şubenin AsilPOS'tan gelen
 günü (deneme) hiçbir hesaba girmez. Marina 22 Kasım 2026'dan beri AsilPOS'ta (göç 0099 kasa kaynağını AsilPOS yaptı;
-Marina'nın ModPOS dönemi 13–21 Kasım 2026, saklı föyü o günler için sayılmaya devam eder, föyü artık çekilmez). Tuzla'nın
-kasası ModPOS'ta kalır: Kasa raporu, ürün listesi, ürün ikramı ve kasadaki fiyatlar Tuzla'da bugünkü gibidir; föyü
+Marina'nın eski kasa dönemi 13–21 Kasım 2026, saklı föyü o günler için sayılmaya devam eder, föyü artık çekilmez). Tuzla'nın
+eski kasa kullananda kalır: Kasa raporu, ürün listesi, ürün ikramı ve kasadaki fiyatlar Tuzla'da bugünkü gibidir; föyü
 29 Kasım 2026'dan beri çekilmez (canlı bağlantı kaldırıldı), saklanan eski föyler okunur ve o günün raporuyla
-karşılaştırılır. Ay ekranları kasası ModPOS olan şube seçiliyken AsilPOS'u okumaz, "Tümü"de her kasayı kendi
+karşılaştırılır. Ay ekranları eski kasa kullanan şube seçiliyken AsilPOS'u okumaz, "Tümü"de her kasayı kendi
 geçiş gününden okur ve şubelerin satırlarını şube şube ayırır (iki kasanın aynı günü çift sayılmaz). Her kasanın gün sonu
 Kasa raporuna kendiliğinden yazılır ve e-postası gider ([ASILPOS.md › Gün sonu otomasyonu](ASILPOS.md#gün-sonu-otomasyonu-22-kasım-2026)).
 Ayrıntı: [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026).
@@ -895,7 +895,7 @@ seçimle okur ("Tümü"de değişen bir şey yok). Kural: şubesi bilinen kayıt
 |---|---|
 | **Bugün** ve **zil**: kontrol bekleyen fatura, mal alışı sayılmayan fatura, Paraşüt'ten son 24 saatte gelen fatura, bağlanacak ürün | Bütün faturalar → şubenin ve işletme genelinin faturaları (`invoiceScopeWhere`; `countStockOnlyReview(db, kapsam)`, `countUnlinkedProducts(kapsam)`). Şubesi seçilmemiş fatura yalnız "Tümü"de sayılır (Faturalar'ın kuralı) |
 | **Zil**: "Paraşüt eşitlemesi başarısız" | Bütün hesapların son çalışması → şubenin Paraşüt hesabının (`latestParasutRun(db, [hesap])`); hesap başka şubeyle ortaksa başlık "(hesap geneli)" der |
-| **Zil**: ModPOS anahtarının uyarısı | Bütün şubelerin anahtarı → şubeninki (`modposKeyBell(kapsam)`). 29 Kasım 2026'da canlı bağlantıyla birlikte kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)) |
+| **Zil**: eski kasa anahtarının uyarısı | Bütün şubelerin anahtarı → şubeninki (`modposKeyBell(kapsam)`). 29 Kasım 2026'da canlı bağlantıyla birlikte kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)) |
 | **Bugün** › Onaylar, **zil**, **Onaylar**, **Reçete defteri**: reçete önerileri | İşletme geneli → önerenin hesabının şubesi (`proposerScopeWhere`): o şubenin personelinin ve şubesiz hesapların önerileri. Onaylar'ın "öbür şubelerde N istek daha" sayısı öbür şubelerin önerilerini de sayar |
 | **Bugün** › Onaylar: personel istekleri | Bütün şubelerinki sayılıyordu (Onaylar'ın kartları zaten şubenindi) → şubenin (`pendingByKindInScope`) |
 | **Onaylar** › Son kararlar | Bütün şubeler → şubenin istekleri (`requestsInScope`) |
@@ -905,7 +905,7 @@ seçimle okur ("Tümü"de değişen bir şey yok). Kural: şubesi bilinen kayıt
 | **Kontrol listeleri** › Listeleri düzenle | Bütün listeler → şubenin ve bütün şubelerin listeleri (`scoped: true`) |
 | **Genel bakış** ve **Gelir-gider**'in ay bilgisi: "onay bekliyor" günleri | Bütün şubelerin bekleyen geç raporu → şubenin; "Tümü"de her şube kendi bekleyen günleriyle (`pendingLateDays`) |
 | **Paraşüt**: e-faturadan okunan kalemlerin sayısı, elle girilmiş eksi faturalar | Hesabın bütün faturaları → şubenin ve işletme genelinin. Panel asistanının "Paraşüt bekleyenleri" ve "AI ile öner" de Paraşüt ekranının listesini okur (kapsamla) |
-| **Panel asistanı**: AsilPOS durumu | Tuzla seçiliyken Marina'nın AsilPOS'u anlatılıyordu → "Bu şubede AsilPOS yok: Tuzla kasası ModPOS"; yanıt okunan şubenin adını taşır |
+| **Panel asistanı**: AsilPOS durumu | Tuzla seçiliyken Marina'nın AsilPOS'u anlatılıyordu → "Bu şubede AsilPOS yok: Tuzla eski kasada"; yanıt okunan şubenin adını taşır |
 | **Panel asistanı**: tahmini stok | Tuzla seçiliyken uyarıyla Marina'nın stoğu → "Bu şube için tahmini stok yok" |
 | **Panel asistanı**: gün sonu, günlük satış, vardiya (şube adı verilmezse) | Online kanal seçiliyken bütün şubeler → "Panelde laffogato.net (online kanal) seçili: … şubenin adını verin" |
 | **Kayıp önleme** | Soldaki seçimden bağımsız, firmanın modeliyle → seçili şubenin kasa raporu, kör sayım, zayi, AsilPOS günü, vardiya ve personeli, görünümün modeli; online kanalda "Bu kanalın kasası ve stoğu yok". "Bu ekran firma geneli" notu kalktı |
@@ -1098,7 +1098,7 @@ Son iki alan ekranlarına bağlandı; dışa aktarım, muhasebeci paketi ve e-po
 
 | Alan | Yalnız seçili şube / Yalnız not (yöneticinin varsayılanı) | Yan yana / Tutarla göster |
 |---|---|---|
-| **Şubeleri yan yana** (`karsilastirma`): Şube karşılaştırma, İşçilik / ciro, Bugün'ün "Şubelerde gün" kartı | Yalnız seçili şubenin sütunu ve satırı; kasa raporları, AsilPOS gün sonları ve ModPOS föyü alanın kapsamıyla (`areaScope("karsilastirma")`, `compareBranchesIn`). "Tek şube açık" notu çıkmaz, İşçilik'te şubelerin toplamı satırı yok. Online kanal seçiliyse rapor boş: "laffogato.net seçili: kanalın kasası yok" (`compareEmptyText`) | Bütün açık fiziksel şubeler yan yana (bugünkü gibi) |
+| **Şubeleri yan yana** (`karsilastirma`): Şube karşılaştırma, İşçilik / ciro, Bugün'ün "Şubelerde gün" kartı | Yalnız seçili şubenin sütunu ve satırı; kasa raporları, AsilPOS gün sonları ve eski kasa kaydı alanın kapsamıyla (`areaScope("karsilastirma")`, `compareBranchesIn`). "Tek şube açık" notu çıkmaz, İşçilik'te şubelerin toplamı satırı yok. Online kanal seçiliyse rapor boş: "laffogato.net seçili: kanalın kasası yok" (`compareEmptyText`) | Bütün açık fiziksel şubeler yan yana (bugünkü gibi) |
 | **İşletme geneli giderler** (`ortak_gider`): Gelir-gider, Genel bakış (sabit gider dökümü, başabaş ipucu), Aylık harcamalar, Sabit giderler | Tutar yok, yalnız not: "İşletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır)" (`SHARED_COSTS_NOTE`). Veri kümesi bayrağı taşır (`Dataset.sharedCostsHidden`): Gelir-gider'de "İşletme geneli payı (bilgi)" satırı yok, `PnlMonthCalc.shared` boş ve `hidden`; Sabit giderler'de işletme geneli kalem listede, toplamda ve özetin tutarında yok (veri kümesine gelmez), işletme geneli yatırım listede yok; Aylık harcamalar'da şubesiz kayıt ve işletme geneli fatura listede ve tutarda yok ("+ işletme geneli (Tümü'de)" ve not; "girilmedi" uyarısı çıkmaz) | Bugünkü "İşletme geneli payı (bilgi)" satırı ve tutarları (Faz 5) |
 
 **Şubenin kârı iki kipte aynıdır**: işletme geneli zaten şubenin kârına girmiyordu (sahibin kararı 4); kip yalnız bilgi
@@ -1264,7 +1264,7 @@ bulgularının şubesi yok; site siparişi, masa çağrısı ve Tükendi şubesi
 ## Sırada ne var
 
 Dalga 1 kütüğü ve ekranı, dalga 2 şube sütununu, seçiciyi ve para yolunun süzülmesini, dalga 3 kalan okumaların
-süzülmesini ve şube görünümünde maliyeti kurdu. Şube başına ModPOS anahtarı ve föyün şube şube ayrılması kuruldu
+süzülmesini ve şube görünümünde maliyeti kurdu. Şube başına eski kasa anahtarı ve föyün şube şube ayrılması kuruldu
 ([MODPOS-API.md › Şubeler](MODPOS-API.md#1a-şubeler-16-kasım-2026)). Şube sekmeleri, karşılaştırma kartı ve şubeye
 özel fiyat `docs/planlar/sube.md`'de.
 
@@ -1285,7 +1285,7 @@ süzülmesini ve şube görünümünde maliyeti kurdu. Şube başına ModPOS ana
   bölümünü, "Tümü"de her kasanın bölümünü gösterir. Kalanlar: `stok_tahmini` yalnız Marina'nın (`STOCK_ESTIMATE_BRANCH`;
   başka şube seçiliyken "<şube> için tahmin yok"), **kasa kaynağı değişince** eski şubenin kayıtlı AsilPOS günleri
   yerinde kalır (taşınmaz, sayılmaz), kasayı başka şubeye taşımak yeni kurulum kodu ister (anahtar şubeyi tanıtır).
-  "Tümü"de iki kasanın son günleri farklıysa süren ayın satış dönemi en geç gelen günle biter (ModPOS listelerinin
+  "Tümü"de iki kasanın son günleri farklıysa süren ayın satış dönemi en geç gelen günle biter (eski kasa listelerinin
   ortak dönemi gibi en kısasıyla kesilmez). **Şube kapsamı D** ("şube seçiliyken her ekranda yalnız o şubenin bilgisi")
   altı parçada kuruldu (27 Kasım 2026): [Şube ayrımı](#şube-ayrımı-27-kasım-2026); kalan sınırları [Sıra](#sıra)'da.
 - **`checklist_runs.branch_id`** (ortak kontrol listesinin şube başına koşusu) kuruldu (27 Kasım 2026, şube ayrımı parça
