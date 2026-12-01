@@ -85,9 +85,29 @@ AsilPOS'taki maliyeti su / buz payı kadar düşer (uç ve yanıt biçimi aynı;
 
 (A) kaldırılır, (B)'ye dokunulmaz. **Veritabanı göçü yok**: tablo, sütun ya da satır silinmez.
 
+## Aşama 2b: görünen izler ve verinin panele alınması (MK4-b)
+
+Sahibin 1 Aralık 19:20 isteği ("ModPOS ile ilgili verileri al ve tamamını, ModPOS ile ilgili ne varsa kaldır") üzerine
+tasarlandı; **yalnız belge**, kod ve veri değişmedi. Tam tasarım: [modpos-veri-aktarimi.md](modpos-veri-aktarimi.md),
+dosya:satır envanteri: [modpos-veri-aktarimi-envanter.md](modpos-veri-aktarimi-envanter.md). Özet:
+
+- **Keşif:** ModPOS tablolarını okuyan 11 yol ve yazan 3 yol dosya:satır ile listelendi. Gelir-gider'in eski ayları, Satışlar ve
+  Analiz bu tabloları okumaz; okuyanlar kasaya giden `modpos-gunler` ucu, Kasa ekranının eski günleri, Komisyonlar'ın markalı ödemesi
+  ve yalnız "ay yedeği" açık şubede ay rakamı ve Bugün kartıdır. Görünen "ModPOS" metni 304 satır / 95 dosya (+ asistan bilgi tabanı).
+- **Hedef:** `cash_reports`/`pos_day_reports` değil (ay rakamı, devir ve AsilPOS Z zinciri oynar); üç yeni tablo (`legacy_till_days`,
+  `legacy_till_sheets`, `legacy_till_imports`; "eski kasa"), eski tabloların birebir kopyası. Ürün listesi zaten `sales_lines`'ta.
+- **Aktarım:** göç içi satır ve özet denetimli SQL kopyası; içe aktarma ekranı b2–b4 arasında iki tabloya birden yazar; eski tablolar
+  dokunulmadan kalır; geri dönüş her adımda açık.
+- **PR planı:** MK4-b1 görünen metinler → b2 tablolar ve kopya → b3 okumalar yeni tablodan (kasaya giden uç bayt düzeyinde aynı) → b4 eski
+  okumalar ve içe aktarma ekranı kalkar. Doğrulama canlı kopyada: uç gövdesi, Kasa/Komisyon okumaları, bütün kapalı ayların rakamları ve
+  kapalı ay çıpası.
+- **MK3 (Aşama 3) denetim listesi** modpos-veri-aktarimi.md §6'da (tam yedek, geri yükleme provası, silinecekler ve satır sayıları, sahibin
+  açık "evet"i). Aşağıdaki Aşama 3 denetim listesi oraya taşındı ve genişletildi.
+
 ## Aşama 3: tablo silme, yedek alındıktan sonra
 
-Ayrı PR, tam yedekten sonra ve sahibin ayrıca onayıyla. Aday: `integration_state`'in `modpos*` ve `modpos.kira*`
+Ayrı PR, tam yedekten sonra ve sahibin ayrıca onayıyla (genişletilmiş denetim listesi:
+[modpos-veri-aktarimi.md §6](modpos-veri-aktarimi.md)). Aday: `integration_state`'in `modpos*` ve `modpos.kira*`
 satırları (bağlantının durumu ve kirası; artık okunmuyor), `settings` › `suBirimLTOverride`. `modpos_cash_sheets` ve
 `modpos_import_days` / `modpos_imports` kasanın ModPOS dönemi ve eski ayların cirosu okudukça **kalır**; silinmeleri
 ancak bu okumalar kaldırılınca düşünülür.

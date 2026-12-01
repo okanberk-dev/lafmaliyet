@@ -17,6 +17,16 @@ Yalnız belge: [KALANLAR.md](../../KALANLAR.md) 1 Aralık 14:20 durumuna getiril
 Bu notta ve YAPILACAKLAR.md'de biten işlerin "Sıradaki" cümleleri düzeltildi. Sıradaki: ST1-1 (panel), GERİ1 (kasa), DS-1, DS-2,
 EX1 PR7/8/10. Kod, göç ve rakam değişmedi.
 
+## MK4-b tasarımı (1 Aralık 2026): ModPOS'un görünen izleri ve verisinin panele alınması (dal mk4b-modpos-veri-tasarim)
+
+Yalnız belge: [modpos-veri-aktarimi.md](modpos-veri-aktarimi.md) ve [envanter eki](modpos-veri-aktarimi-envanter.md);
+[modpos-kaldirma.md](modpos-kaldirma.md)'ye "Aşama 2b" bölümü eklendi. Sahibin sözü (1 Ara 19:20): "ModPOS ile ilgili verileri al ve
+tamamını, ModPOS ile ilgili ne varsa kaldır." Koddan çıkanlar: ModPOS tablolarını yalnız kasaya giden `modpos-gunler` ucu, Kasa ekranının eski
+günleri, Komisyonlar ve (ay yedeği açıkken) ay rakamı ile Bugün kartı okuyor; Gelir-gider/Satışlar/Analiz okumuyor; kapalı ay çıpası tohumla
+çalıştığı için tablo taşımasını göremez (canlı kopyada ayrı rakam dökümü şart). Hedef `cash_reports` değil üç yeni `legacy_till_*` tablosu.
+Plan: MK4-b1 metinler, b2 tablolar ve kopya (çift yazma), b3 okumalar, b4 eski okumalar ve içe aktarma ekranı; MK3 tablo silme sahibin
+"evet"iyle. Sahibe 6 soru §8'de. Sıradaki: MK4-b1.
+
 ## ST1-3 (1 Aralık 2026): sürekli stok, fatura girişi (dal st1-3-fatura-girisi)
 
 Saf `src/lib/stok-defteri/giris.ts`: `invoiceMoves` (fatura + malzeme başına birleşir, bedava satır birim maliyeti düşürür,
