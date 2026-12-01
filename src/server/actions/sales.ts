@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, gte, inArray, isNull, lte, max, or, sql, sum } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, max, ne, or, sql, sum } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -590,6 +590,32 @@ export async function setLegacyMatch(input: z.input<typeof legacySchema>) {
   });
 }
 
+/**
+ * "Yeni ürün aç" yeni boyu açarken satış kalemi eşitlemesi (syncSaleItems) aynı adın bağsız öbür boyunun kalemine ekleyebilir.
+ * O kalem bir şubenin menüsündeyse yeni boy o şubenin kasa menüsüne girerdi; "Yeni ürün aç" menüye dokunmaz, bu yüzden işlem
+ * geri alınır (çağıranın işlemi) ve yeri söylenir: Ürünler › Yeni ürün (menüye girişi orada görülür ve şube seçilir)
+ */
+async function refuseJoinedMenuItem(tx: Tx, productId: number, name: string, size: string) {
+  const [me] = await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, productId));
+  if (!me?.saleItemId) return;
+  const [mate] = await tx
+    .select({ name: s.products.name, size: s.products.size })
+    .from(s.products)
+    .where(and(eq(s.products.saleItemId, me.saleItemId), ne(s.products.id, productId)))
+    .limit(1);
+  if (!mate) return;
+  const [live] = await tx
+    .select({ branchId: s.saleItemBranches.branchId })
+    .from(s.saleItemBranches)
+    .where(and(eq(s.saleItemBranches.saleItemId, me.saleItemId), or(eq(s.saleItemBranches.onMenu, true), eq(s.saleItemBranches.customerMenu, true))))
+    .limit(1);
+  if (live) {
+    throw new UserError(
+      `“${mate.name} · ${mate.size}” bir şubenin menüsünde; “${name} ${size}” aynı kalemin öbür boyu olarak o menüye girer. Kasa menüsü burada değişmez: ürünü Ürünler › Yeni ürün'den açın (şubesini orada seçersiniz), sonra buradan eşleştirin.`,
+    );
+  }
+}
+
 const newForLineSchema = z.object({
   month: zMonth,
   posName: zText("Ürün adı", 160),
@@ -605,8 +631,9 @@ const newForLineSchema = z.object({
  * "Yeni ürün aç" (Satışlar › Ürünle eşleştir; her şubede, siteye bağlı olmasa da): POS adı menüde olmayan bir ürünse
  * panelde ürün açılır (Ürünler › Yeni ürün'ün kuralıyla: aynı ad + boy ve bekleyen öneri denetimi, kategoriden zayi oranı,
  * fiyat geçmişinin ilk satırı) ve satır ona eşlenir, ad hatırlanır; hepsi tek işlemde. Reçete boş açılır: ürünün maliyeti
- * reçete girilene dek ortalama oranla tahmini görünür (sıfır maliyetle %100 marj gösterilmez). Ürün hiçbir şubenin menüsüne
- * eklenmez (kasadaki menü değişmez); şubeyi Ürünler'de seçersiniz.
+ * reçete girilene dek ortalama oranla tahmini görünür (sıfır maliyetle %100 marj gösterilmez). Ürün şubesiz açılır, kasadaki
+ * menü değişmez; şubeyi Ürünler'de seçersiniz. Aynı adın öbür boyu bir şubenin menüsündeyse yeni boy o kaleme girip menüyü
+ * oynatacağından açılmaz (refuseJoinedMenuItem): önce Ürünler › Yeni ürün'den.
  */
 export async function createProductForSalesLine(input: z.input<typeof newForLineSchema>) {
   return attempt(async () => {
@@ -632,6 +659,7 @@ export async function createProductForSalesLine(input: z.input<typeof newForLine
       if (pending) throw new UserError(pending);
       const line = await assertOpenRow(tx, { month: data.month, posName, lineId: data.lineId });
       const created = await insertProduct(tx, { name, size: data.size, categoryId: data.categoryId, price: data.price }, { changedBy: me.name, changedById: me.id });
+      await refuseJoinedMenuItem(tx, created.id, name, data.size);
       let others = 0;
       if (line) others = await writeMatch(tx, line, created.id, false, true, index.storedNames(line.posName));
       else {
@@ -669,7 +697,7 @@ const openSiteForLineSchema = z.object({
  * "Panelde ürün aç (siteden)" (Satışlar › Ürünle eşleştir; yalnız siteye bağlı şubede): satır sitenin menü kaleminden
  * geliyorsa ürün Ürünler › Site menüsü'ndeki "Panelde aç ve bağla"nın çekirdeğiyle (createLinkedProducts) sitenin adı,
  * fiyatı ve menü durumuyla açılır, kaleme bağlanır ve o kalemle gelmiş ürünsüz AsilPOS satırları ürüne geçer (kalemin kimliği
- * ve boyuyla; ad değişse de). Ek olarak satırın POS adı o ürüne hatırlanır (kimliksiz eski günler ve ModPOS satırları da bağlansın).
+ * ve boyuyla; ad değişse de). Ek olarak satırın POS adı o ürüne hatırlanır (kimliksiz eski günler ve o ayın ModPOS satırları da bağlansın; başka aylar ModPOS içe aktarmasında hafızadan). Satır bu arada eşleştirilmişse ürün açılmaz.
  * Reçete boş açılır: maliyet reçete girilene dek tahmini görünür. Ürün açılıp ad hatırlanamazsa bile satır kalemin kimliğiyle
  * bağlıdır; hata ürünü geri almaz (ürün açıldı, ad hafızası sonraki eşleştirmede yazılır)
  */
@@ -678,6 +706,9 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
     const me = await requireAdmin();
     const data = openSiteForLineSchema.parse(input);
     const posName = data.posName.replace(/\s+/g, " ");
+    // Satır hâlâ eşleşmemiş mi (başka sekmede eşleştirilmişse ürün açılmaz, ad hafızası da ezilmez)
+    await getDb().transaction((tx) => assertOpenRow(tx, { month: data.month, posName, lineId: null }));
+    const scope = await currentBranchScope();
     const r = await createLinkedProducts(me, { siteMenuId: data.siteMenuId, name: data.name, categoryId: data.categoryId, rows: data.rows });
     const mine = data.slot ? r.created.find((c) => c.slot === data.slot) : r.created.length === 1 ? r.created[0] : undefined;
     let productId: number | null = null;
@@ -687,11 +718,12 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
       await db.transaction(async (tx) => {
         await writeMapping(tx, posName, mine.productId, false, index.storedNames(posName));
         await rematchPosSalesByName(tx, posName, { productId: mine.productId, isService: false });
-        // Ad hatırlanırken aynı adlı ürünsüz ModPOS satırları da bağlanır (ModPOS listesi yüklenmişse)
+        // Ad hatırlanırken aynı ayın aynı adlı ürünsüz ModPOS satırları da bağlanır (writeMatch ile aynı sınır: ay ve şube; başka
+        // aylar ModPOS içe aktarmasında hafızadan bağlanır)
         const open = await tx
           .select({ id: s.salesLines.id, posName: s.salesLines.posName })
           .from(s.salesLines)
-          .where(and(isNull(s.salesLines.productId), eq(s.salesLines.isService, false)));
+          .where(andWhere(eq(s.salesLines.month, data.month), isNull(s.salesLines.productId), eq(s.salesLines.isService, false), branchWhere(s.salesLines.branchId, scope)));
         const ids = open.filter((l) => samePosName(l.posName, posName)).map((l) => l.id);
         if (ids.length) await tx.update(s.salesLines).set({ productId: mine.productId }).where(inArray(s.salesLines.id, ids));
       });

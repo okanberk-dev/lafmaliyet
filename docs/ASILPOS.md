@@ -462,12 +462,12 @@ Pencerede menüde olmayan satır için üç seçenek (yalnız eşleşmemiş ya d
   satırdan önerilir, kategori seçilir. Ürün Ürünler › Yeni ürün'ün kuralıyla açılır (`insertProduct`; aynı ad + boy ve bekleyen öneri
   denetimi, menü kilidi sonra yeni ürün önerisinin kilidi), satır ve aynı adlı satırlar ona eşlenir, ad hatırlanır; hepsi tek işlemde.
   **Reçetesiz** açılır: maliyet reçete girilene dek ayın ortalama oranıyla tahmini görünür (0 maliyetle %100 marj gösterilmez: `noRecipe`,
-  denetim E-47). **Hiçbir şubenin menüsüne eklenmez** (kasa menüsü değişmez); şube Ürünler'den seçilir.
+  denetim E-47). Ürün **şubesiz** açılır, kasa menüsü değişmez; şube Ürünler'den seçilir. Aynı adın bağsız öbür boyu bir şubenin menüsündeyse yeni boy o kaleme girip menüyü oynatacağından ürün açılmaz (`refuseJoinedMenuItem`, işlem geri alınır): önce Ürünler › Yeni ürün'den.
 - **Panelde ürün aç (siteden)** (yalnız siteye bağlı şubede ve AsilPOS satırı sitenin menü kaleminden geliyorsa, `openSiteProductForSalesLine`):
   Ürünler › Site menüsü'ndeki "Panelde aç ve bağla"nın çekirdeğiyle (`createLinkedProducts`: sitenin adı, fiyatı, menü durumu, kategori
   tahmini) ürünü açar ve kalemin yuvasına bağlar. O kalemle (`pos_daily_sales.site_menu_id` + `slot`) gelmiş ürünsüz AsilPOS satırları
   `rematchPosSalesBySite` ile, gün sonu da bundan sonra kalem kimliğiyle (`resolvePosLine`, **ad değişse de**) ürüne gider; satırın POS adı
-  da hatırlanır (kimliksiz eski günler ve ModPOS satırları için). Reçete boş: maliyet tahmini.
+  da hatırlanır (kimliksiz eski günler ve o ayın, o şubenin ModPOS satırları için; başka aylar ModPOS içe aktarmasında hafızadan bağlanır). Satır bu arada eşleştirilmişse ürün açılmaz. Reçete boş: maliyet tahmini.
   Kalemin taslağı sayfa yüklenirken sitenin son çekmedeki kopyasından kurulur (siteye gidilmez); anahtar yoksa ya da kalem kopyada yoksa
   seçenek çıkmaz.
 - **Eski ürün: tahmini maliyetle bırak** (`setLegacyMatch`): ModPOS'ta kalmış, menüde olmayan ürün. Ad `pos_mappings`'e `legacy = true`

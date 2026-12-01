@@ -9,6 +9,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { netSalesBreakdown } from "../src/app/panel/dashboard-breakdowns";
+import { dashboard } from "../src/lib/calc/insights";
 import { salesBreakdowns, salesListHref, type SalesMonth } from "../src/app/panel/satislar/breakdowns";
 import { matchInfo, MATCH_INFO_LABEL, salesSiteBound } from "../src/app/panel/satislar/match-info";
 import { collectSuggestions, previewMatches, suggestNewProduct } from "../src/app/panel/satislar/sales-logic";
@@ -202,7 +204,32 @@ test("Eski ürün dökümü: kartın rakamını tutar; eşleşmeyen sayısına g
   assert.equal(pb.unmatched.find((g) => g.key === "durum")!.rows.some((r) => r.key === "legacy"), false);
 });
 
+test("Genel bakış net satış dökümü: eski ürün satırları 'Menüyle eşleşmeyen'e değil ayrı 'Eski ürünler' bölümüne ve ?durum=eski bağlantısına gider", () => {
+  const model = createModel(unlink(true));
+  const d = dashboard(model, M);
+  const b = netSalesBreakdown(model, d);
+  const eski = b.groups.find((g) => g.key === "eski");
+  assert.ok(eski, "Eski ürünler bölümü var");
+  assert.equal(eski.rows.length, 3);
+  assert.ok(eski.rows.every((r) => r.href === `/panel/satislar?ay=${M}&durum=eski#satirlar`));
+  const open = b.groups.find((g) => g.key === "eslesmeyen");
+  assert.equal(open?.rows.length ?? 0, d.sales.unmatched.length, "eşleşmeyen bölümü yalnız gerçekten eşleşmeyenleri sayar");
+  // Eski ürün yoksa bölüm de yok
+  assert.equal(netSalesBreakdown(createModel(base), dashboard(createModel(base), M)).groups.some((g) => g.key === "eski"), false);
+});
+
+
 test("Eski ürün işareti satırın kendi alanıdır: SalesLineCalc tipinde zorunlu, motor her satıra yazar", () => {
   const lines: SalesLineCalc[] = createModel(unlink(true)).monthSales(M).lines;
   assert.ok(lines.every((l) => typeof l.legacy === "boolean"));
+});
+
+test("InfoTip wide: balonun yüksekliği ölçülür; üste, alta ya da ekrana sığacak yere yerleşir (başı ekranın dışında kalmaz)", () => {
+  const src = read("src/components/ui/info-tip.tsx");
+  assert.match(src, /useLayoutEffect/);
+  assert.match(src, /offsetHeight/, "gerçek yükseklik ölçülür");
+  assert.match(src, /placedTop/);
+  assert.match(src, /100dvh - 16px/, "ekrandan uzun metin taşmaz");
+  // Varsayılan (wide olmayan) balonun yerleşimi değişmedi
+  assert.match(src, /wide \? "overflow-hidden" : pos\.below \? "" : "-translate-y-full"/);
 });

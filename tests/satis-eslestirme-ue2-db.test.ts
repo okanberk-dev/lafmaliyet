@@ -42,6 +42,9 @@ describe("Satışlar › eşleştirme: eski ürün, yeni ürün aç, siteden ür
   let dataset: typeof import("../src/server/data/dataset");
   let sales: typeof import("../src/server/actions/sales");
   let branchScope: typeof import("../src/server/branch-scope");
+  let saleItemsLib: typeof import("../src/server/menu/sale-items");
+  let status: typeof import("../src/server/asilpos/status");
+  let assistantReads: typeof import("../src/server/assistant-reads");
   const realFetch = globalThis.fetch;
   const me = { id: 0, name: "Ali", role: "admin" as const };
   const ids = { cat: 0, latteM: 0, milk: 0 };
@@ -137,6 +140,9 @@ describe("Satışlar › eşleştirme: eski ürün, yeni ürün aç, siteden ür
     dataset = await import("../src/server/data/dataset");
     sales = await import("../src/server/actions/sales");
     branchScope = await import("../src/server/branch-scope");
+    saleItemsLib = await import("../src/server/menu/sale-items");
+    status = await import("../src/server/asilpos/status");
+    assistantReads = await import("../src/server/assistant-reads");
   });
 
   after(async () => {
@@ -257,6 +263,28 @@ describe("Satışlar › eşleştirme: eski ürün, yeni ürün aç, siteden ür
     });
   });
 
+  test("Eski ürün bırakılan ad Ayarlar › AsilPOS kartının ve asistanın eşleşmeyen sayımına girmez; geri alınınca girer", async () => {
+    await setSwitch(SWITCH);
+    await day("2026-12-01", [
+      { posName: "ESKI KURABIYE", qty: 3, revenue: 300 },
+      { posName: "BASKA URUN", qty: 2, revenue: 200 },
+    ]);
+    const names = async () => (await status.loadAsilposCard(db, ASILPOS_SUBE)).unmatched.map((u) => u.posName);
+    assert.deepEqual((await names()).sort(), ["BASKA URUN", "ESKI KURABIYE"]);
+    await inMarina(async () => {
+      assert.equal((await sales.setLegacyMatch({ month: "2026-12", posName: "ESKI KURABIYE", lineId: null })).ok, true);
+      const card = await status.loadAsilposCard(db, ASILPOS_SUBE);
+      assert.deepEqual([card.unmatchedCount, await names()], [1, ["BASKA URUN"]]);
+      // Asistanın günlük satış okuması: eski ürün eşleşmeyen sayılmaz (ad "bağlı değil" demez)
+      const reads = (await assistantReads.assistantReads.dailySales("2026-12-01", "2026-12-01", ASILPOS_SUBE)).map((r) => [r.name, r.matched]);
+      assert.deepEqual(reads.sort(), [["BASKA URUN", false], ["ESKI KURABIYE", true]]);
+      // Geri alınınca yine eşleşmeyen
+      const undo = await sales.matchAsilposName({ month: "2026-12", posName: "ESKI KURABIYE", productId: null, isService: false, current: { productId: null, isService: false } });
+      assert.equal(undo.ok, true, JSON.stringify(undo));
+      assert.equal((await status.loadAsilposCard(db, ASILPOS_SUBE)).unmatchedCount, 2);
+    });
+  });
+
   // ------------------------------------------------------------ Yeni ürün aç
 
   test("Yeni ürün aç (ModPOS satırı): ürün reçetesiz ve şubesiz açılır, satır ve aynı adlı satır eşlenir, maliyet tahmini (0 değil, %100 marj yok); hatalar tek işlemde geri alınır", async () => {
@@ -336,6 +364,47 @@ describe("Satışlar › eşleştirme: eski ürün, yeni ürün aç, siteden ür
       assert.ok(line.cost > 0 && line.margin < 0.99, "maliyet tahmini, marj %100 değil");
       // Bağlı satıra ikinci kez açılmaz
       assert.equal((await sales.createProductForSalesLine({ month: "2026-12", posName: "L'AF CASATA", lineId: null, name: "L'af Casata 2", size: "Tek", categoryId: ids.cat, price: 250 })).ok, false);
+    });
+  });
+
+  test("Yeni ürün aç: aynı adın öbür boyu bir şubenin menüsündeyse açılmaz (kasa menüsü oynamaz, işlem geri alınır); menüde değilse açılır", async () => {
+    // Bağsız M ürünü ve kalemi; Tuzla'nın menüsünde
+    const [chocM] = await db.insert(s.products).values({ categoryId: ids.cat, name: "L'Af Chocolate", size: "M", price: 200 }).returning({ id: s.products.id });
+    await db.transaction((tx) => saleItemsLib.syncSaleItems(tx, [chocM.id]));
+    const [{ saleItemId }] = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, chocM.id));
+    assert.ok(saleItemId, "M'nin kalemi var");
+    await db.insert(s.saleItemBranches).values({ saleItemId: saleItemId!, branchId: MODPOS_SUBE, onMenu: true });
+    const [line] = await modpos("2026-11", [{ posName: "L'AF CHOCOLATE LARGE", qty: 1, revenue: 240 }]);
+    const snapshot = async () => ({ items: await db.select().from(s.saleItems), branches: await db.select().from(s.saleItemBranches), n: await productCount() });
+    await inTuzla(async () => {
+      const before = await snapshot();
+      const res = await sales.createProductForSalesLine({ month: "2026-11", posName: "L'AF CHOCOLATE LARGE", lineId: line.id, name: "L'Af Chocolate", size: "L", categoryId: ids.cat, price: 240 });
+      assert.equal(res.ok, false);
+      if (!res.ok) assert.match(res.error, /menüsünde/);
+      assert.deepEqual(await snapshot(), before, "ürün, kalem, şube üyeliği ve menü sayacı olduğu gibi");
+      assert.equal((await lineOf(line.id)).productId, null);
+      assert.equal(await mapping("L'AF CHOCOLATE LARGE"), undefined);
+    });
+    // M'nin kalemi hiçbir şubenin menüsünde değilse (satır yok ya da menüden çıkarılmış) yeni boy açılır; menüye girmez
+    await db.update(s.saleItemBranches).set({ onMenu: false, customerMenu: false }).where(eq(s.saleItemBranches.saleItemId, saleItemId!));
+    await inTuzla(async () => {
+      const res = await sales.createProductForSalesLine({ month: "2026-11", posName: "L'AF CHOCOLATE LARGE", lineId: line.id, name: "L'Af Chocolate", size: "L", categoryId: ids.cat, price: 240 });
+      assert.equal(res.ok, true, JSON.stringify(res));
+      assert.equal((await db.select().from(s.saleItemBranches).where(eq(s.saleItemBranches.onMenu, true))).length, 0, "hiçbir menüye girmedi");
+      assert.equal((await lineOf(line.id)).productId !== null, true);
+    });
+  });
+
+  test("Yeni ürün aç: kalemsiz ya da farklı adlı ürün menüde olsa da engellemez", async () => {
+    const [other] = await db.insert(s.products).values({ categoryId: ids.cat, name: "Başka Ürün", size: "M", price: 100 }).returning({ id: s.products.id });
+    await db.transaction((tx) => saleItemsLib.syncSaleItems(tx, [other.id]));
+    const [{ saleItemId }] = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, other.id));
+    await db.insert(s.saleItemBranches).values({ saleItemId: saleItemId!, branchId: MODPOS_SUBE, onMenu: true });
+    const [line] = await modpos("2026-11", [{ posName: "WAFFLE", qty: 7, revenue: 2_100 }]);
+    await inTuzla(async () => {
+      const res = await sales.createProductForSalesLine({ month: "2026-11", posName: "WAFFLE", lineId: line.id, name: "Waffle", size: "Tek", categoryId: ids.cat, price: 300 });
+      assert.equal(res.ok, true, JSON.stringify(res));
+      assert.equal((await db.select().from(s.saleItemBranches)).length, 1, "yalnız öbür ürünün üyeliği");
     });
   });
 
@@ -432,5 +501,41 @@ describe("Satışlar › eşleştirme: eski ürün, yeni ürün aç, siteden ür
       assert.equal(r.ok && r.data.productId, null, "satırın boyu (L) açılmadı: satır bağlanmadı");
       assert.equal((await db.select().from(s.posDailySales).where(and(eq(s.posDailySales.id, other.id))))[0].productId !== null, true, "ama kalemin kimliğiyle (M) bağlandı");
     });
+  });
+
+  test("Panelde ürün aç (siteden): ad hafızası yalnız aynı ayın ve şubenin ModPOS satırlarını bağlar; satır bu arada eşleştirilmişse ürün açılmaz", async () => {
+    await setSwitch(SWITCH);
+    await day("2026-12-01", [{ posName: "KARABUĞDAY SİMİT", qty: 4, revenue: 360, siteMenuId: "mnu-0600", slot: "M" }]);
+    // Aynı adlı ürünsüz ModPOS satırları: Marina'nın aynı ayı (bağlanır), Marina'nın başka ayı ve Tuzla'nın aynı ayı (bağlanmaz)
+    await db.insert(s.months).values([{ month: "2026-12", branchId: ASILPOS_SUBE }, { month: "2026-11", branchId: ASILPOS_SUBE }, { month: "2026-12", branchId: MODPOS_SUBE }]).onConflictDoNothing();
+    const rows = await db
+      .insert(s.salesLines)
+      .values([
+        { month: "2026-12", branchId: ASILPOS_SUBE, posName: "Karabuğday Simit", qty: 1, revenue: 90, isService: false, sortOrder: 1 },
+        { month: "2026-11", branchId: ASILPOS_SUBE, posName: "Karabuğday Simit", qty: 1, revenue: 90, isService: false, sortOrder: 1 },
+        { month: "2026-12", branchId: MODPOS_SUBE, posName: "Karabuğday Simit", qty: 1, revenue: 90, isService: false, sortOrder: 1 },
+      ])
+      .returning({ id: s.salesLines.id });
+    await inMarina(async () => {
+      const r = await sales.openSiteProductForSalesLine({ month: "2026-12", posName: "KARABUĞDAY SİMİT", slot: "M", siteMenuId: "mnu-0600", name: "Karabuğday Simit", categoryId: ids.cat, rows: [{ slot: "M", size: "Tek" }] });
+      assert.equal(r.ok, true, JSON.stringify(r));
+    });
+    const [p] = await productsNamed("Karabuğday Simit");
+    assert.deepEqual(
+      (await Promise.all(rows.map((x) => lineOf(x.id)))).map((l) => l.productId),
+      [p.id, null, null],
+      "yalnız Marina'nın aynı ayı bağlandı",
+    );
+    // Satır bu arada başka ürüne eşleştirilmiş: ürün açılmaz, ad hafızası ezilmez
+    await day("2026-12-05", [{ posName: "HİNDİ FÜMELİ SANDVİÇ", productId: ids.latteM, qty: 1, revenue: 350, siteMenuId: "mnu-0500", slot: "M" }]);
+    await db.insert(s.posMappings).values({ posName: posMatchKey("HİNDİ FÜMELİ SANDVİÇ"), productId: ids.latteM, isService: false });
+    const count = await productCount();
+    await inMarina(async () => {
+      const stale = await sales.openSiteProductForSalesLine({ month: "2026-12", posName: "HİNDİ FÜMELİ SANDVİÇ", slot: "M", siteMenuId: "mnu-0500", name: "Hindi Fümeli Sandviç", categoryId: ids.cat, rows: [{ slot: "M", size: "Tek" }] });
+      assert.equal(stale.ok, false);
+      if (!stale.ok) assert.match(stale.error, /değişmiş/);
+    });
+    assert.equal(await productCount(), count, "ürün açılmadı");
+    assert.equal((await mapping("HİNDİ FÜMELİ SANDVİÇ")).productId, ids.latteM, "hafıza ezilmedi");
   });
 });

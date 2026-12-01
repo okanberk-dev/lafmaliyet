@@ -31,7 +31,7 @@ export interface NewProductLine {
 /**
  * "Yeni ürün aç" (Satışlar › Ürünle eşleştir; her şubede, siteye bağlı olmasa da): POS adı menüde olmayan bir ürünse panelde
  * açılır ve satır ona eşlenir. Ad, boy ve fiyat satırdan önerilir (değiştirilebilir), kategori seçilir. Ürün reçetesiz
- * açılır (maliyet tahmini kalır) ve hiçbir şubenin menüsüne eklenmez. Sunucu aynı ad + boy ve bekleyen öneri denetimini
+ * açılır (maliyet tahmini kalır) ve şubesiz kalır; aynı adın öbür boyu bir şubenin menüsündeyse sunucu açmaz (yeni boy o menüye girerdi). Sunucu aynı ad + boy ve bekleyen öneri denetimini
  * yeniden yapar.
  */
 export function NewProductDialog({
@@ -146,7 +146,7 @@ export function NewProductDialog({
           tone="neutral"
           size="sm"
           title="Reçetesiz açılır"
-          text="Reçeteyi Ürünler'de girene dek maliyet tahmini görünür. Ürün hiçbir şubenin menüsüne eklenmez; kasa menüsü değişmez."
+          text="Reçeteyi Ürünler'de girene dek maliyet tahmini görünür. Ürün şubesiz açılır, kasa menüsü değişmez. Aynı adın öbür boyu bir şubenin menüsündeyse açılmaz: o zaman Ürünler'den açın."
         />
       </form>
     </Dialog>
