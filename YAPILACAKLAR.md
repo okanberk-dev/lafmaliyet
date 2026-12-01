@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **DS1: dışarıya satış tasarımı** (1 Aralık; dal `disariya-satis-tasarimi`; yalnız belge,
+  [docs/planlar/disariya-satis.md](docs/planlar/disariya-satis.md)): üç depoda siteye ve L'Affogato'ya bağlı her şeyin
+  envanteri (sitesiz şubede ve ayrı panelde ne olur), sitesiz şubenin yaşam döngüsü, iki model (bağımsız işletmeye ayrı
+  panel ve veritabanı; franchise bizim panelde şube, Ş-E8), siteden bağımsız QR menü seçeneği, PR planı DS-1–DS-13 ve
+  sahibe 6 soru. Bulgu: yeni kurulan kasa L'Affogato menüsüyle doğuyor ve sitesiz kasada o ürünler düzenlenemiyor, masa
+  QR'ı laffogato.net'e gidiyor; sıradaki DS-1 (panel) ve DS-2 (kasa), Ş-E9. Kod değişmedi.
+
 - **Sürüm 0.2.0 ve sürüm notları** (1 Aralık; dal `surum-0-2-0`, SÜR1 panel payı): `package.json` ve `package-lock.json` 0.1.0 → 0.2.0;
   kullanıcıya dönük Türkçe sürüm notları `SURUM-NOTLARI.md`'de ("0.2.0 (1 Aralık 2026)": son dönemde birleşen değişiklikler);
   Ayarlar sayfasının altında "Asil yönetim paneli 0.2.0 (commit)" (`src/lib/version.ts`, yalnız yönetici ekranı); CI'da zorunlu
