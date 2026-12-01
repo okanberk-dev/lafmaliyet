@@ -11,6 +11,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25–30 Kasım 2026)
 
+- **Kasa menüsü P6: geçiş ekranı ve kasanın geçiş raporu** (30 Kasım; panel #246, dal `p6-gecis-ekrani`; kasa K4 sözleşmesi;
+  [docs/ASILPOS.md › Kasanın geçiş raporu](docs/ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026), tasarım
+  [docs/planlar/kasa-menu-panelden.md](docs/planlar/kasa-menu-panelden.md) §5.3): imzalı `POST /api/panel/pos/menu/rapor`
+  (şubenin kasa anahtarı; başka şube 409, bozuk gövde 400, 64 KB, dakikada 12); şubenin son raporu
+  `integration_state` › `pos_menu_rapor:<şube>`'de. Şube ayarları › AsilPOS › "Menünün kaynağı": panelin istediği ve
+  kasanın uyguladığı kip, kasanın son raporu (sayılar, engelleyen satırlar, genel engeller, anı), "Karma'ya al", "Panel'e
+  al", "Siteye geri al". "Panel'e al" yalnız şube `karma`da ve rapor engelsiz, 24 saatten taze iken; eylem de menü kilidinin
+  altında aynı kuralla reddeder. Geri alma "Karma'ya al". Göç yok; **hiçbir şubenin kipi kendiliğinden değişmez**. İkiz engeli
+  ("Sitede aç ve bağla", "Müşteri menüsünde de göster") şube `panel`'e alınınca kalkmaz; kasa `panel`'e geçtiğini bildirene dek
+  sürer (kasa "Panele geç"e dek `karma`da, siteyi tam eşitler).
 - **Sitede menüden kaldırılmış kalem (409 `archived`) panelde doğru metinle** (30 Kasım; dal `site-arsiv-409`; site S4
   laffogato #317 sonrası): site artık kaldırılmış kalemi açma ya da satışa açma isteğine 409 `archived` diyor; panel bunu
   tanımadığı için `single_size` metnine düşürüp "Bağlantıyı kaldır" diyordu (bağ koparılırsa geri koyma ve fiyat geçmişi
@@ -490,6 +500,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 ## Devam eden (26 Kasım akşamı)
 
 Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Kod paketleri:
+- **[İkisi] Kasa bilgisayarından gün sonu fotoğrafı** (GF1; sahibin 30 Kasım 23:00 isteği): panel payı PR #251 açık
+  (dal `gf1-gun-sonu-fotografi`): imzalı `POST` / `GET /api/panel/pos/gun-fotografi`, fotoğraf panelden eklenenle aynı
+  depo, rapor ve okuma; göç yok. Kalan: kasa payı (AsilPOS deposu), yalnız
+  [docs/ASILPOS.md › Kasanın gün sonu fotoğrafı](docs/ASILPOS.md#kasanın-gün-sonu-fotoğrafı-1-aralık-2026) ile; eski
+  panelde 404 = düğme gizli, ipucu metni.
 - **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla. PR-1 motor ve saf modül bitti
   (Bitenler'de); kalanlar PR-2 kart, PR-3 hedef kâr, PR-4 uyarılar
   ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).

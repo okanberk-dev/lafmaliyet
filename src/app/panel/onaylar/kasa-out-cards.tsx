@@ -293,7 +293,7 @@ export function PhotoRemovalItem({ card }: { card: PhotoRemovalCard }) {
     });
   }
 
-  const caption = card.photo ? photoCaption(card.photo.kind, card.photo.createdAt, card.photo.byName) : "";
+  const caption = card.photo ? photoCaption(card.photo.kind, card.photo.createdAt, card.photo.byName, undefined, card.photo.from) : "";
   return (
     <article id={`istek-${card.id}`} className="scroll-mt-24 space-y-3 px-5 py-4">
       <Head

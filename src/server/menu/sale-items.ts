@@ -13,7 +13,7 @@ import {
   type SaleRow,
 } from "@/lib/menu/sale-items";
 import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
-import { posMenuStateKey } from "@/lib/menu/pos-menu";
+import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import type { BranchPriceSet, SlotPrices } from "@/lib/prices/branch";
 import { toMinor } from "@/lib/site-menu/slot";
 import { getDb, schema as s } from "@/server/db";
@@ -676,8 +676,19 @@ export async function cancelPanelBranchPrice(tx: Tx, input: { saleItemId: number
 }
 
 /**
- * Ürün satırlarından menüsünü panelden de alan (`karma`) bir şubenin menüsünde olanlar ve o şubelerin adları (bağlama
- * çekirdeği bunları siteye bağlamaz; tasarım §4.2 madde 4). Kip şubenin ayarıdır (branch_settings › `pos.menu`)
+ * İkiz engelinin şube koşulu (tasarım §4.2 madde 4): kasası panel ürünü taşırken siteyi de tam eşitleyebilen şube. Panelin
+ * kipi `karma`; ya da panel `panel` istiyor ama kasa `panel`'i henüz bildirmedi (K4: kasa `panel`'e kendiliğinden geçmez,
+ * "Panele geç"e basılana dek `karma`da kalır ve site eşitlemesi tam çalışır). Kasanın uyguladığı kip menü ucunun
+ * sorgusundan gelir (integration_state › `pos_menu_kasa:<şube>`, src/server/asilpos/menu.ts › noteMenuRaporu); bildirim
+ * yoksa ya da başka kipse engel sürer (güvenli taraf). Sorgularda `b` şube üyeliği, `bs` şubenin `pos.menu` satırıdır
+ */
+const KASA_SITEYI_DE_ESITLER = sql`(bs.value ->> 'kaynak' = 'karma' or (bs.value ->> 'kaynak' = 'panel' and not exists (
+  select 1 from integration_state ks where ks.key = ${posMenuKasaKey("")}::text || b.branch_id and ks.value ->> 'kip' = 'panel')))`;
+
+/**
+ * Ürün satırlarından menüsünü panelden de alan bir şubenin (`karma`, ya da kasası henüz `panel`'e geçmemiş `panel`;
+ * KASA_SITEYI_DE_ESITLER) menüsünde olanlar ve o şubelerin adları (bağlama çekirdeği bunları siteye bağlamaz; tasarım
+ * §4.2 madde 4). Kip şubenin ayarıdır (branch_settings › `pos.menu`)
  */
 export async function karmaMemberBranches(tx: Exec, productIds: readonly number[]): Promise<Map<number, string[]>> {
   const out = new Map<number, string[]>();
@@ -687,7 +698,7 @@ export async function karmaMemberBranches(tx: Exec, productIds: readonly number[
     select p.id as product_id, br.name as branch_name
     from products p
     join sale_item_branches b on b.sale_item_id = p.sale_item_id and b.on_menu
-    join branch_settings bs on bs.branch_id = b.branch_id and bs.grp = 'pos.menu' and bs.same_as is null and bs.value ->> 'kaynak' = 'karma'
+    join branch_settings bs on bs.branch_id = b.branch_id and bs.grp = 'pos.menu' and bs.same_as is null and ${KASA_SITEYI_DE_ESITLER}
     join branches br on br.id = b.branch_id
     where p.id in (${idList(ids)})
     order by br.sort_order, br.name`)) as unknown as { product_id: number; branch_name: string }[];
@@ -697,7 +708,8 @@ export async function karmaMemberBranches(tx: Exec, productIds: readonly number[
 
 /**
  * Siteye istek gitmeden önceki karma denetimi (tasarım §4.2 madde 4): sitede kalem açılıp panelde bağlama reddedilirse
- * kalem sitede sahipsiz kalır ve site eşitlemesiyle karma şubesinin kasasına da gelir (engellenmek istenen ikiz). Döner:
+ * kalem sitede sahipsiz kalır ve site eşitlemesiyle karma şubesinin (ya da kasası henüz `panel`'e geçmemiş `panel` şubesinin)
+ * kasasına da gelir (engellenmek istenen ikiz). Döner:
  * engelleyen şubelerin adları, sırayla (boşsa engel yok).
  * - `productIds`: bağlanacak var olan satırlar ("Sitede aç ve bağla").
  * - `name`: yeni açılacak satırın adı ("Müşteri menüsünde de göster"): yeni satır aynı adın bağsız kalemine girebilir
@@ -717,7 +729,7 @@ export async function karmaSiteBlock(tx: Exec, input: { productIds?: readonly nu
         from products p
         join sale_items si on si.id = p.sale_item_id and si.site_menu_id is null
         join sale_item_branches b on b.sale_item_id = p.sale_item_id and b.on_menu
-        join branch_settings bs on bs.branch_id = b.branch_id and bs.grp = 'pos.menu' and bs.same_as is null and bs.value ->> 'kaynak' = 'karma'
+        join branch_settings bs on bs.branch_id = b.branch_id and bs.grp = 'pos.menu' and bs.same_as is null and ${KASA_SITEYI_DE_ESITLER}
         where p.name = ${input.name} and p.site_menu_id is null)
       order by br.sort_order, br.name`)) as unknown as { branch_name: string }[];
     names.push(...rows.map((r) => r.branch_name));

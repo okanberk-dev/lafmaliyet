@@ -546,6 +546,12 @@ POS henüz gelmedi; yönetici ilgileniyor" yazar. Pavo'nun gün sonu alınamadı
 yazdığı kart sayımı onu doldurmaz. Ayrıntı:
 [ASILPOS.md › Gün sonu otomasyonu](ASILPOS.md#gün-sonu-otomasyonu-22-kasım-2026).
 
+**Kasa bilgisayarından fotoğraf** (GF1, 1 Aralık 2026): gün sonu alındıktan sonra fotoğraf kasa bilgisayarından da
+gönderilebilir (ör. WhatsApp Web'den masaüstüne alınan fotoğraf); telefondan panelden ekleme aynen kalır. Fotoğraf aynı
+"Gün sonu fotoğrafı" bölümüne, aynı sınırla (yazarkasa bölümüne en çok 3) girer ve "AsilPOS'tan · Ayşe · 23:52"
+etiketiyle görünür; okunuşu, karşılaştırması ve yöneticinin e-postası telefondan eklenenle aynı. Fotoğraf isteğe
+bağlıdır, gün sonunu engellemez. Sözleşme: [ASILPOS.md › Kasanın gün sonu fotoğrafı](ASILPOS.md#kasanın-gün-sonu-fotoğrafı-1-aralık-2026).
+
 ## Düzeltmeler
 
 Rapor yeniden gönderilince önceki hâli aynı işlemde saklanır (`cash_report_revisions`; rapor silinince onunla gider).

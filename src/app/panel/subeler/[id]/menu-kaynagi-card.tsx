@@ -5,75 +5,194 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useActionTransition } from "@/components/ui/action-error";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Notice } from "@/components/ui/notice";
+import { dateTimeTR } from "@/lib/format";
+import { engelSayisi, GECIS_RAPORU_TAZE_MS, GECIS_SATIR_ADI, GECIS_SAYI_ADI, GECIS_SAYI_ALANLARI, raporYasi, sureMetni, type MenuGecisView } from "@/lib/menu/gecis-raporu";
 import { menuKaynagiMetni, menuKaynagiSecenekleri, type MenuKaynagi } from "@/lib/menu/pos-menu";
-import { cn } from "@/lib/utils";
 import { setMenuKaynagi } from "@/server/actions/menu-kaynagi";
 
-/**
- * Şube ayarları › AsilPOS › "Menünün kaynağı" (tasarım docs/planlar/kasa-menu-panelden.md §5.1; P3): yalnız yönetici
- * (sayfa yöneticinin; eylem de denetler). `site` ↔ `karma` seçilir; `panel` görünür ama kapalı, nedeni yazılı (geçiş
- * ekranı ve kasanın raporu şartı, P6). Sitesi olmayan şubede `karma` da kapalı. Kaydedince İşlem geçmişine yazılır ve
- * şubenin menü işareti oynar; kasa yeni kipi güncel sürümdeyse ve gün kapalıyken uygular. Bir şubenin kipi öbürünü izlemez.
- */
-export function MenuKaynagiCard({ branchId, branchName, kaynak, site }: { branchId: string; branchName: string; kaynak: MenuKaynagi; site: boolean }) {
-  const [choice, setChoice] = useState<MenuKaynagi>(kaynak);
-  const [pending, start] = useActionTransition();
-  const options = menuKaynagiSecenekleri(site);
-  const changed = choice !== kaynak;
+/** Düğmenin adı ve onay penceresinin metni (kasanın ne yapacağı) */
+function eylem(hedef: MenuKaynagi, mevcut: MenuKaynagi, site: boolean): { label: string; title: string; text: string } {
+  if (hedef === "karma") {
+    return mevcut === "panel"
+      ? {
+          label: "Karma'ya al",
+          title: "Geçiş dönemine geri alınsın mı?",
+          text: "Kasa gün kapanınca menüyü yeniden siteden almaya başlar (panelden gelen ürünler yeniden siteye bağlanır; satırlar ve satışlar aynı kalır). Acil durumda kasada Yönetim › Site ve Asil paneli › \"Menüyü yeniden siteden al\" hemen döner.",
+        }
+      : {
+          label: "Karma'ya al",
+          title: "Geçiş dönemine alınsın mı?",
+          text: "Kasa, panelden bu şubeye eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular. Bu dönemde kasada \"Panele geçişi dene\" raporu çıkarılabilir.",
+        };
+  }
+  if (hedef === "panel") {
+    return {
+      label: "Panel'e al",
+      title: "Menünün kaynağı Asil yönetim paneli olsun mu?",
+      text: "Kasa bunu kendiliğinden uygulamaz: gün kapalıyken kasada yetkili kullanıcı Yönetim › Site ve Asil paneli › \"Panele geç\"e basınca ürünler, adlar ve fiyatlar yalnız buradan gelir. Kasa geçmeden önce raporu yeniden çıkarır; engel çıkarsa geçmez. Geri almak için \"Karma'ya al\".",
+    };
+  }
+  return {
+    label: site ? "Siteye geri al" : "Kasaya geri al",
+    title: site ? "Menü yeniden yalnız siteden mi gelsin?" : "Menü yeniden kasada mı tutulsun?",
+    text: site
+      ? "Kasa panelden menü istemeyi hemen bırakır; ürünler ve fiyatlar bugünkü gibi laffogato.net'ten gelir. Panelden gelmiş ürünler kasada kalır ve satılır."
+      : "Kasa panelden menü istemeyi hemen bırakır; ürünler ve fiyatlar bugünkü gibi kasada tutulur.",
+  };
+}
 
-  function save() {
+/**
+ * Şube ayarları › AsilPOS › "Menünün kaynağı" (tasarım docs/planlar/kasa-menu-panelden.md §5.1, §5.3; P3, P6): yalnız
+ * yönetici (sayfa yöneticinin; eylem de denetler). Panelin istediği kip ve kasanın uyguladığı, kasanın son geçiş raporu
+ * (sayılar, engelleyen satırlar, genel engeller, rapor anı) ve üç eylem: "Karma'ya al", "Panel'e al" (yalnız şube `karma`da,
+ * rapor var, taze ve engelsizken; sunucu aynı kuralla yeniden reddeder), "Siteye geri al". Her eylem onay penceresiyle;
+ * İşlem geçmişine yazılır ve şubenin menü işareti oynar. Bir şubenin kipi öbürünü izlemez.
+ */
+export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisView; branchName: string; site: boolean }) {
+  const [pending, start] = useActionTransition();
+  const [ask, setAsk] = useState<MenuKaynagi | null>(null);
+  const options = menuKaynagiSecenekleri(site);
+  const { kaynak, kasa, rapor } = view;
+  const now = new Date(view.now);
+
+  function run(hedef: MenuKaynagi) {
     start(async () => {
-      const res = await setMenuKaynagi({ branchId, kaynak: choice });
+      const res = await setMenuKaynagi({ branchId: view.branchId, kaynak: hedef });
+      setAsk(null);
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`${branchName}: menünün kaynağı ${menuKaynagiMetni(choice, site)}`, {
-        description: "Kasa bunu güncel sürümdeyse ve gün kapalıyken uygular; en geç 10 dakika içinde öğrenir.",
+      toast.success(`${branchName}: menünün kaynağı ${menuKaynagiMetni(hedef, site)}`, {
+        description: hedef === "panel" ? "Kasa en geç 10 dakika içinde öğrenir; geçiş kasada \"Panele geç\" ile olur." : "Kasa en geç 10 dakika içinde öğrenir.",
       });
     });
   }
 
+  // Düğmeler: şu anki kip kapalı; seçilemeyen kip nedeniyle kapalı; `panel` ayrıca raporun şartıyla
+  const neden = (hedef: MenuKaynagi): string | null => {
+    if (hedef === kaynak) return null;
+    const d = options.find((o) => o.kaynak === hedef)?.disabled ?? null;
+    if (d) return d;
+    return hedef === "panel" ? view.panelEngeli : null;
+  };
+  const sira: MenuKaynagi[] = ["karma", "panel", "site"];
+  const panelNedeni = kaynak === "panel" ? null : neden("panel");
+  const yas = rapor ? raporYasi(rapor, now) : 0;
+
+  const kasaSatiri = (() => {
+    if (!kasa?.kip) return { text: "Bilinmiyor: kasa menüyü panelden hiç istemedi (kip site iken istemez ya da kasa güncel değil).", tone: "gray" as const, badge: null };
+    const tutar = kasa.kip === kaynak;
+    const bekleyen =
+      kaynak === "panel" && kasa.kip === "karma"
+        ? "Kasada \"Panele geç\" bekleniyor"
+        : kaynak === "site"
+          ? "Kasa en geç 10 dakika içinde bırakır"
+          : "Kasa gün kapanınca uygular";
+    return { text: `${menuKaynagiMetni(kasa.kip, site)} · son bildirim ${dateTimeTR(kasa.at)}`, tone: tutar ? ("green" as const) : ("amber" as const), badge: tutar ? "Aynı" : bekleyen };
+  })();
+  const isaretGuncel = kasa?.uygulanan ? kasa.uygulanan === view.isaret : null;
+
   return (
     <Card id="menu-kaynagi" className="scroll-mt-20">
       <CardHeader icon={<ListTree />} title="Menünün kaynağı" description={`${branchName} kasasının ürünleri ve fiyatları nereden aldığı. Bu şubenin ayarıdır; öbür şubeyi etkilemez.`} />
-      <CardContent className="space-y-3">
-        <fieldset className="space-y-2" disabled={pending}>
-          <legend className="sr-only">Menünün kaynağı</legend>
-          {options.map((o) => (
-            <label
-              key={o.kaynak}
-              className={cn(
-                "flex gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line",
-                o.disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer",
-                choice === o.kaynak && "ring-ink/40",
-              )}
-            >
-              <input
-                type="radio"
-                name={`menu-kaynagi-${branchId}`}
-                value={o.kaynak}
-                checked={choice === o.kaynak}
-                disabled={o.disabled !== null}
-                onChange={() => setChoice(o.kaynak)}
-                className="mt-1 size-4 shrink-0 accent-ink"
-              />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-ink">
-                  {o.label}
-                  {o.kaynak === kaynak ? <span className="ml-2 text-xs font-normal text-ink-mute">(şu an)</span> : null}
+      <CardContent className="space-y-4">
+        <dl className="space-y-2 text-sm">
+          <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+            <dt className="text-[13px] text-ink-mute">Panelin istediği</dt>
+            <dd className="font-medium text-ink">{menuKaynagiMetni(kaynak, site)}</dd>
+            <dd className="text-[13px] leading-5 text-ink-mute">{options.find((o) => o.kaynak === kaynak)?.text}</dd>
+          </div>
+          <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+            <dt className="text-[13px] text-ink-mute">Kasanın uyguladığı</dt>
+            <dd className="flex flex-wrap items-center gap-2 text-ink">
+              <span>{kasaSatiri.text}</span>
+              {kasaSatiri.badge ? <Badge tone={kasaSatiri.tone}>{kasaSatiri.badge}</Badge> : null}
+            </dd>
+            {isaretGuncel === null ? null : (
+              <dd className="text-[13px] leading-5 text-ink-mute">{isaretGuncel ? "Kasa menünün son hâlini aldı." : "Kasa menünün son hâlini henüz almadı (en geç 10 dakika)."}</dd>
+            )}
+          </div>
+        </dl>
+
+        <section aria-labelledby="gecis-raporu" className="space-y-2">
+          <h3 id="gecis-raporu" className="text-sm font-medium text-ink">
+            Kasanın geçiş raporu
+          </h3>
+          {!rapor ? (
+            <p className="text-[13px] leading-5 text-ink-mute">
+              Rapor yok. Şube geçiş dönemindeyken (Karma) kasada Yönetim › Site ve Asil paneli › &quot;Panele geçişi dene&quot;ye basın; kasa hiçbir şeyi
+              değiştirmeden karşılaştırır ve raporu buraya gönderir.
+            </p>
+          ) : (
+            <div className="space-y-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                {engelSayisi(rapor) ? <Badge tone="red">{engelSayisi(rapor)} engel</Badge> : <Badge tone="green">Engel yok</Badge>}
+                <span className="text-ink-mute">
+                  {dateTimeTR(rapor.alindi)} ({sureMetni(yas)} önce)
                 </span>
-                <span className="block text-[13px] leading-5 text-ink-mute">{o.text}</span>
-                {o.disabled ? <span className="mt-1 block text-[13px] leading-5 text-ink-soft">{o.disabled}</span> : null}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <div className="flex justify-end">
-          <Button onClick={save} disabled={!changed || pending}>
-            {pending ? "Kaydediliyor…" : "Kaydet"}
-          </Button>
+                {yas > GECIS_RAPORU_TAZE_MS ? <Badge tone="amber">Eski</Badge> : null}
+              </div>
+              <ul className="grid grid-cols-1 gap-x-4 gap-y-1 text-[13px] text-ink-mute sm:grid-cols-2">
+                {GECIS_SAYI_ALANLARI.map((k) => (
+                  <li key={k} className="flex justify-between gap-2">
+                    <span>{GECIS_SAYI_ADI[k]}</span>
+                    <span className="tabular-nums text-ink">{rapor.sayilar[k]}</span>
+                  </li>
+                ))}
+              </ul>
+              {rapor.genel.length ? (
+                <ul className="space-y-1 text-[13px] leading-5 text-bad">
+                  {rapor.genel.map((g, i) => (
+                    <li key={i}>{g}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {rapor.satirlar.length ? (
+                <ul className="divide-y divide-line text-[13px] leading-5">
+                  {rapor.satirlar.map((r, i) => (
+                    <li key={i} className="flex flex-wrap items-baseline gap-x-2 py-1.5">
+                      <Badge tone={r.engeller ? "red" : "gray"}>{GECIS_SATIR_ADI[r.tur] ?? r.tur}</Badge>
+                      <span className="font-medium text-ink">{r.ad}</span>
+                      {r.detay ? <span className="text-ink-mute">{r.detay}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {rapor.isaret !== view.isaret ? (
+                <p className="text-[13px] leading-5 text-ink-mute">Rapordan sonra menü değişti; kasa geçmeden önce raporu yeniden çıkarır.</p>
+              ) : null}
+            </div>
+          )}
+        </section>
+
+        {panelNedeni && site ? <Notice tone="neutral" size="sm" title="Panel'e almak için" text={panelNedeni} /> : null}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          {sira.map((hedef) => {
+            const e = eylem(hedef, kaynak, site);
+            const kapali = hedef === kaynak || neden(hedef) !== null;
+            return (
+              <Button key={hedef} variant={hedef === "panel" ? "primary" : "secondary"} onClick={() => setAsk(hedef)} disabled={kapali || pending} title={neden(hedef) ?? undefined}>
+                {e.label}
+                {hedef === kaynak ? <span className="ml-1 text-xs font-normal">(şu an)</span> : null}
+              </Button>
+            );
+          })}
         </div>
       </CardContent>
+      <ConfirmDialog
+        open={ask !== null}
+        onClose={() => setAsk(null)}
+        onConfirm={() => ask && run(ask)}
+        title={ask ? eylem(ask, kaynak, site).title : ""}
+        description={ask ? eylem(ask, kaynak, site).text : undefined}
+        confirmLabel={ask ? eylem(ask, kaynak, site).label : "Tamam"}
+        pending={pending}
+        tone="primary"
+      />
     </Card>
   );
 }

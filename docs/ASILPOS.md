@@ -106,6 +106,9 @@ GET /api/panel/pos/gider-kategorileri (imzalı) ▶  personelin seçebildiği gi
      ◀── {version: 1, now, items: [{id, name, section}]}
 GET /api/panel/pos/personel?sube=marina ──────▶  şubenin bu ay / geçen ay maaş satırları (LM-4b; bağlantı ekranı isteyince)
      ◀── {version: 1, now, sube, items: [{ref, name, active, account}]} · 400 {error, field} · 409 {error: "wrong_branch", sube, expected} · 401 · 503
+POST /api/panel/pos/gun-fotografi (imzalı) ────▶  gün sonundan sonra yazarkasa fişinin fotoğrafı (GF1; aşağıda "Kasanın gün sonu fotoğrafı")
+     ◀── {ok, date, photoId, yeni, durum, var, okuma} · 400 · 401 · 403 · 409 · 413 · 429 · 503
+GET /api/panel/pos/gun-fotografi?date= (imzalı) ▶ günün fotoğraf durumu {version: 1, date, tur, durum, istenir, var, etiket, beko, sinir}
 ```
 
 ### Gün sonu: `POST /api/pos/gun`
@@ -2092,8 +2095,9 @@ Anahtar yokken altı uç da `503` döner; panelin geri kalanı ve Kasa raporu es
 
 **Neden.** Sahibin kararı (29 Kasım 2026): "Kasa menüyü her zaman panelden alsın." Tasarım
 [planlar/kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) (§3 uç, §5.1 kip, §11.1 P2). Bu bölüm o işin paneldeki
-ikinci adımıdır: uç, menü işareti ve kip **var**, ama her şubenin kipi `site`tir ve hiçbir ekrandan değiştirilemez.
-**Canlıda hiçbir şey değişmez:** `site` kipindeki kasa bu uca istek atmaz, ürünü ve fiyatı bugünkü yoldan alır.
+ikinci adımıdır: uç, menü işareti ve kip. Varsayılan kip `site`tir; yönetici Şube ayarları › AsilPOS › "Menünün
+kaynağı"ndan değiştirir (P3 `karma`, P6 `panel`: [Kasanın geçiş raporu](#kasanın-geçiş-raporu-30-kasım-2026)).
+`site` kipindeki kasa bu uca istek atmaz, ürünü ve fiyatı bugünkü yoldan alır.
 
 ### İstek
 
@@ -2203,10 +2207,11 @@ kısa ad, renk, gizli), kişi adları.
 Şubenin ayarı: `branch_settings` › grup `pos.menu`, alan `kaynak` (`src/lib/branch-settings/groups.ts` ›
 `POS_MENU_GROUP`): `site` (varsayılan; satırı olmayan şube), `karma`, `panel`. "Diğer şubeyle aynı" yoktur.
 
-- **Seçim (30 Kasım 2026, tasarım P3):** Şube ayarları › AsilPOS bağlantısının altında **"Menünün kaynağı"** kartı
-  (kasası AsilPOS olan ya da kurulumu yapılmış şubede). Yalnız yönetici **site ↔ karma** seçer; **panel** görünür ama
-  kapalı, nedeni yazılı ("Bu geçiş ayrı ekranla gelecek: önce kasanın karşılaştırma raporu temiz olmalı"; tasarım P6,
-  §5.3). Sitesi olmayan şubede **karma** da kapalı (yalnız `panel` alabilir, §5.1). `karma`'nın metni: "Kasa, panelden
+- **Seçim (30 Kasım 2026, tasarım P3 ve P6):** Şube ayarları › AsilPOS bağlantısının altında **"Menünün kaynağı"** kartı
+  (kasası AsilPOS olan ya da kurulumu yapılmış şubede). Yalnız yönetici; düğmeler "Karma'ya al", "Panel'e al", "Siteye
+  geri al" (onay penceresiyle). **site ↔ karma** serbest; **panel** yalnız kasanın raporu şartıyla
+  ([Kasanın geçiş raporu](#kasanın-geçiş-raporu-30-kasım-2026)). Sitesi olmayan şubede **karma** ve **panel** kapalı
+  (sitesiz şubenin geçişi ayrı adım, tasarım §10). `karma`'nın metni: "Kasa, panelden
   eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir. Kasa bunu güncel sürümdeyse ve gün kapalıyken
   uygular." Eylem `setMenuKaynagi` (`src/server/actions/menu-kaynagi.ts`): önce menü kilidi, sonra tek yazım işlevi
   (`src/server/asilpos/menu.ts` › `writeMenuKaynagi`: kip ve **yalnız o şubenin** işareti aynı işlemde), İşlem geçmişine
@@ -2217,12 +2222,15 @@ kısa ad, renk, gizli), kişi adları.
 - **`karma`'da kasaya ne gider:** şubenin menüsüne üye her kalem menü ucunun yanıtında (yanıtın biçimi aynı); kasa
   (K2) yalnız `siteMenuId`'si boş kalemleri uygular. Bağsız kalemin şubesi ürün kartından ya da Yeni ürün'den seçilir
   ([SUBE.md](SUBE.md) › Hangi şubede satılacak). `karma` şubesinin menüsündeki bağsız ürün siteye bağlanmaz (kasada
-  ikizi açılırdı; bağlama çekirdeği `karmaMemberBranches` ile reddeder, tasarım §4.2 madde 4).
+  ikizi açılırdı; bağlama çekirdeği `karmaMemberBranches` ile reddeder, tasarım §4.2 madde 4). Şube `panel`'e alınsa da
+  engel, kasa `panel`'e geçtiğini bildirene dek sürer (menü ucunun sorgusundaki `kip`, `pos_menu_kasa:<şube>`): kasa
+  "Panele geç"e basılana dek `karma`da kalır ve siteyi tam eşitler (`src/server/menu/sale-items.ts` ›
+  `KASA_SITEYI_DE_ESITLER`).
 - Kasa kipi iki yerden öğrenir: bağlantı sorusunun yanıtındaki `menu.kaynak` (10 dakikada bir) ve bu ucun `kaynak` alanı.
   Alanın ya da ucun olmaması kipi değiştirmez.
 - **Kasanın raporu:** sorgudaki `uygulanan` (son uyguladığı işaret) ve `kip` katı desenle okunur ve yanıttan sonra
   `integration_state` › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, at }` olarak yazılır; bozuk değer yazılmaz, istek yine
-  yanıtlanır. Ekranı yok (tasarım P6).
+  yanıtlanır. Şube ayarları › "Menünün kaynağı"nda "Kasanın uyguladığı" satırı buradan (P6).
 
 ### Sürüm uyumu ve geri alma
 
@@ -2242,6 +2250,296 @@ kısa ad, renk, gizli), kişi adları.
 kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat anı, kendini onarma, yazım yolları, kalemi
 değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın
 raporu, maliyet ucunda `id`).
+
+## Kasanın gün sonu fotoğrafı (1 Aralık 2026)
+
+**Neden.** Sahibin isteği (30 Kasım 2026, 23:00; GF1): "Gün sonu alınınca bilgisayardan da Pavo'nun fişinin fotosunu
+ekleme olsun; ipucu olarak: WhatsApp Web'den masaüstüne alıp ekleyebilirsiniz veya Asil yönetim panelinden
+telefonunuzdan ekleyebilirsiniz diye çıkabilir." Bugüne dek fotoğraf yalnız panelin Kasa sayfasından (oturum açmış
+kişi, çoğunlukla telefondan) ekleniyordu. Bu uçla kasa bilgisayarı da gönderir. Bu bölüm sözleşmedir: kasa payı yalnız
+bunu okuyarak yazılır. **Panelden ekleme yolu aynen kalır.** **Fotoğraf isteğe bağlıdır, gün sonunu engellemez:** gün
+sonu (`POST /api/pos/gun`) ve bağlantı yanıtı değişmedi, fotoğraf gün sonundan **sonra** gönderilir.
+
+Sahibin adına kararlar (ana oturum, 30 Kasım 2026): tür yalnız yazarkasanın gün sonu fişi (`kasa-okc`); şube ve gün
+başına kasadan en çok 6 fotoğraf; telefondan ekleme yolu aynen kalır.
+
+### Ne olur
+
+```
+Kasa bilgisayarı (gün sonu panele ulaştı)           Asil yönetim paneli
+───────────────────────────────────────────        ─────────────────────────────────────────────
+GET /api/panel/pos/gun-fotografi?date=G  ────────▶  günün durumu (istenir mi, kaç fotoğraf var)
+POST /api/panel/pos/gun-fotografi        ────────▶  imza → şube (anahtardan) → gövde → kilit → hız → gün → sınırlar
+  {version, date, tur, requestId,                    ├─ photos: panelin Kasa sayfasıyla aynı depo ve satır
+   gonderen?, sube?, gorsel}                         ├─ günün otomatik raporuna bağlanır (rapor yoksa günün kaydında bekler)
+                                                     └─ yanıttan sonra (after): okuma (ucuz → güçlü → kod), karşılaştırma,
+     ◀── 200 {ok, date, photoId, yeni, durum,            yöneticinin fotoğraf e-postası
+              var, okuma}
+```
+
+Fotoğraf panelin Kasa sayfasından eklenenle **aynı yolu** izler: aynı depo ve satır (`photos`; `savePhoto`), aynı bağlama
+(`attachAsilposDayPhotoCore`: otomatik rapora bağlanır, kayıt, sürüm, sayan ve onay yok; rapor yokken
+`asilpos_day_ends.pending_photos`'ta bekler, rapor yazılınca bağlanır), aynı okuma (`readUnreadDayPhotos` →
+`readAsilposDayPhoto`: ucuz model, gerekirse güçlü, yapay zekâ yoksa kod; [FOTOGRAF.md](FOTOGRAF.md) › AsilPOS gününün
+fotoğrafı), aynı karşılaştırma ve e-posta (`refreshDayPhotoCheck`, `sendPhotoEmail`). Panelde Kasa sayfasında öbür
+fotoğraflarla aynı yerde "Pavo gün sonu fişi · AsilPOS'tan · Ayşe · 23:52" etiketiyle görünür (ad kasiyerin
+bildirdiği). Yanlış fotoğraf bugünkü kuralla kalkar: yönetici siler, personel kaldırılmasını ister.
+
+### İstek: `POST /api/panel/pos/gun-fotografi`
+
+```
+POST /api/panel/pos/gun-fotografi
+content-type: application/json
+x-laf-timestamp: 1796461203
+x-laf-signature: v1=<hex>
+
+{"version":1,"date":"2026-12-01","tur":"kasa-okc","requestId":"01JF6Z4W5B3N8Q2R7T9V1X3Y5A","gonderen":"Ayşe","gorsel":"/9j/4AAQSkZJRgABAQ…"}
+```
+
+- **İmza** öteki kasa uçlarıyla aynı: şubenin kendi kasa anahtarı, `x-laf-timestamp` (unix saniye) ve
+  `x-laf-signature: v1=<hex>`, HMAC-SHA256(zaman \n `POST` \n `/api/panel/pos/gun-fotografi` \n sıralı sorgu \n
+  sha256(gövdenin UTF-8 baytları)); ±5 dakika (tekrar koruması: eski imza geçmez; 5 dakika içinde aynı istek yeniden
+  gelirse `requestId` aynı kaydı döndürür). İmzalanan metin gönderilen gövdenin kendisidir. **Şube anahtardan
+  tanınır**: başka şubenin gününe yazılamaz.
+- **Gövde** JSON, en çok **3 MB** (`POS_FOTO_MAX_BYTES`; 2 MB'lık görselin base64'ü ~2,67 MB). Bilinmeyen alan atılır.
+
+| Alan | İçerik |
+| --- | --- |
+| `version` | `1`; başka değer 400 |
+| `date` | İş günü `YYYY-AA-GG` (gün 05:00'te döner; gün sonunun `date`'i). Bugünden ileri ya da 14 günden eski gün 409 `gun_disi` |
+| `tur` | Yalnız `"kasa-okc"` (yazarkasanın gün sonu fişi: Marina'da Pavo'nun detaylı Z'si, Tuzla'da Beko'nun Z raporu). Başka tür 400 |
+| `requestId` | Kasanın bu fotoğraf için ürettiği kimlik, 8–64 karakter (`A-Z a-z 0-9 _ -`; ULID önerilir). Aynı şube ve gün içinde aynı `requestId` ikinci kez gelirse yeni fotoğraf yazılmaz: 200 ve aynı kayıt (`yeni: false`). Yeniden denemede **aynı** `requestId` gönderilir; yeni fotoğrafta yenisi |
+| `gonderen` | İsteğe bağlı: kasiyerin adı, en çok 80 karakter (fazlası 400); kontrol karakterleri boşluk olur. Fotoğrafın etiketine ve İşlem geçmişine ("AsilPOS · Ayşe") yazılır; günlüğe yazılmaz. Yoksa ya da `null`'sa etiket "AsilPOS'tan · 23:52" |
+| `sube` | İsteğe bağlı: kasanın şube kimliği (pos/gun'daki kural). Anahtarın şubesi değilse 403 `wrong_branch` (sorgudaki `?sube=` de aynı) |
+| `gorsel` | Görselin baytları, base64 (standart ya da URL alfabesi; `data:` öneki yok). Tür **içerikten** (sihirli baytlar): yalnız JPEG, PNG, WebP; başka içerik (PDF, HEIC, GIF, metin) 400. En çok **2 MB** (panelin yüklemesiyle aynı, `MAX_PHOTO_BYTES`; fazlası 413). Ölçü 200–4096 piksel (kısa kenar ≥ 200, uzun kenar ≤ 4096; panelin kuralı, dışı 400) |
+
+**Kasa göndermeden önce küçültür:** uzun kenar en çok 2576 px, en çok ~3,7 megapiksel, JPEG kalite 0,7 (sığmazsa 0,6,
+0,5), dosya en çok ~1,8 MB (panelin telefondaki küçültmesiyle aynı, `src/lib/photo-compress.ts` › `PHOTO_COMPRESS`);
+termal fişin rakamları bu çözünürlükte okunur. WhatsApp Web'den indirilen fotoğraf
+çoğunlukla 1600 px'tir, küçültme gerekmez.
+
+### Yanıt (200)
+
+```json
+{ "ok": true, "date": "2026-12-01", "photoId": 1842, "yeni": true, "durum": "bagli", "var": 1, "okuma": "sirada" }
+```
+
+| Alan | Anlamı |
+| --- | --- |
+| `photoId` | Paneldeki fotoğrafın kimliği (kasa saklayabilir; başka uçta kullanılmaz) |
+| `yeni` | `false`: aynı `requestId` daha önce kabul edilmişti, yeni kayıt yok |
+| `durum` | `bagli` (günün otomatik raporuna bağlandı) ya da `bekliyor` (gün sonu geldi ama rapor yok, AsilPOS'ta sayım yok; rapor yazılınca kendiliğinden bağlanır). Yalnız tekrar istekte (`yeni: false`) bir de `kaldirildi`: fotoğraf daha önce kabul edilmişti, sonra panelde günün yerinden kalktı (yönetici rapordan kaldırdı, rapor silindi); **yeniden bağlanmaz**, kasa gönderildi sayar ve yeni `requestId`'yle de göndermez (gerekirse panelden eklenir) |
+| `var` | Günün yazarkasa bölümündeki fotoğraf sayısı (telefondan eklenenler dahil) |
+| `okuma` | `sirada` (yeni fotoğraf: yanıttan sonra okunur), tekrar istekte `okundu` ya da `okunamadi`. Okuma düşse de fotoğraf saklıdır; kasa okuma sonucunu beklemez, karşılaştırma yöneticinin işidir |
+
+Kasa 200'ü yalnız gövdede `ok: true` ve gönderdiği `date` varsa gönderildi sayar (pos/gun'daki kural).
+
+### Durum: `GET /api/panel/pos/gun-fotografi?date=YYYY-AA-GG`
+
+Kasa "Fotoğraf ekle"yi ne zaman göstereceğini buradan öğrenir (gün sonu 200 aldıktan sonra; ekran açıkken en sık dakikada
+bir). İmza aynı (`GET`, boş gövde, sorgu imzada). Sorgu: `date` (zorunlu), `sube` (isteğe bağlı). Başka sorgu 400.
+
+```json
+{ "version": 1, "date": "2026-12-01", "tur": "kasa-okc", "durum": "acik", "istenir": true, "var": 0,
+  "etiket": "Pavo gün sonu fişi", "beko": false, "sinir": { "gunluk": 6, "kalan": 6, "bolum": 3 } }
+```
+
+| Alan | Anlamı |
+| --- | --- |
+| `durum` | `acik` (gönderilebilir), `gun_yok` (günün gün sonu panelde yok ya da gün AsilPOS günü değil), `gun_disi` (ileri gün ya da 14 günden eski), `rapor_elle` (günün raporu panelde elle girildi: fotoğraf panelden raporun Düzenle'siyle) |
+| `istenir` | Gün açık ve fotoğraf tamam değil (Kasa sayfasının "Gün sonu fotoğrafı" satırıyla aynı kural, `asilposPhotoDone`): istenen fotoğraf eklenmedi ya da okunamadı. `false` ise kasa düğmeyi yine gösterebilir (isteğe bağlı) |
+| `var` | Günün yazarkasa bölümündeki fotoğraf sayısı |
+| `etiket` | Panelin fotoğrafa verdiği ad ("Pavo gün sonu fişi", "Beko yazarkasa Z raporu", "Yazarkasa Z"); gün yoksa `null` |
+| `beko` | Şubenin yazarkasası Tuzla'nın Beko'su (`tokenkablo`): kasa metni "Beko yazarkasadan alınan Z raporunun fotoğrafı" der |
+| `sinir` | `gunluk` (6), `kalan` (bugün kasadan daha kaç fotoğraf kabul edilir), `bolum` (yazarkasa bölümünün sınırı, 3) |
+
+**Neden ayrı GET, gün sonu yanıtına alan değil:** gün sonunun 200'ü gönderim anını söyler, fotoğraf durumu ise sonra
+değişir (Pavo'nun sonucu ikinci gönderimle gelir, personel telefondan ekler, yönetici siler). Pos/gun'un ve bağlantının
+gövdesine dokunulmadı (eski kasa ve testleri aynı); ayrıca GET'in 404'ü eski paneli tanıtır.
+
+### Hata kodları
+
+Sıra: anahtar → boyut → imza → gövde → şube → günün kilidi (`mesgul`) → hız → aynı `requestId` → gün → sınırlar.
+Hız kilitten sonra sayılır: `mesgul` (beklenen yeniden deneme) hız sınırını tüketmez.
+Bütün yanıtlar `Cache-Control: no-store`; 400, 403, 409, 413 ve 429'da `message` (Türkçe, kasada gösterilebilir) var.
+
+| Durum | Gövde | Ne zaman | Kasa ne yapar |
+| --- | --- | --- | --- |
+| 200 | yukarıda | Kaydedildi ya da aynı `requestId` daha önce kaydedilmişti (`yeni: false`: yeni kayıt ve bağlama yok; fotoğraf o arada panelde kaldırıldıysa `durum: "kaldirildi"`) | Tamam (`kaldirildi`'de de yeniden göndermez) |
+| 400 | `{"error":"invalid","field","message"}` | `field`: `body` (JSON değil), `version`, `date`, `tur`, `requestId`, `gonderen`, `sube`, `gorsel` (base64 değil, görsel değil, ölçü dışı); GET'te `date` ya da bilinmeyen sorgu | Yeniden denemez; `message`'ı gösterir |
+| 401 | `{"error":"unauthorized"}` | İmza yok, yanlış, 5 dakikadan eski / ileri; anahtar hiçbir şubenin değil | Var olan anahtar uyarısı |
+| 403 | `{"error":"wrong_branch","sube","expected"}` | Gövdedeki ya da sorgudaki şube anahtarın şubesi değil | Göndermez (kurulum hatası) |
+| 409 | `{"error":"gun_yok","message"}` | Günün gün sonu panelde yok ya da gün AsilPOS günü değil | Gün sonunu gönderir, sonra yeniden dener |
+| 409 | `{"error":"gun_disi","message"}` | İleri gün ya da 14 günden eski | Yeniden denemez |
+| 409 | `{"error":"rapor_elle","message"}` | Günün raporu panelde elle girildi | "Fotoğrafı panelden ekleyin" |
+| 409 | `{"error":"rejected","message"}` | Bağlama başka bir nedenle reddedildi (nadir); fotoğraf saklanmadı | `message`'ı gösterir |
+| 409 | `{"error":"mesgul","message"}` + `Retry-After: 5` | Aynı günün fotoğrafı şu an kaydediliyor (aynı `requestId`'nin önceki denemesi sürüyor ya da aynı güne başka fotoğraf) ya da günün raporu başka bir işte 10 saniyeden uzun kilitli kaldı; hiçbir şey saklanmadı | `Retry-After` kadar bekler, **aynı** `requestId` ile yeniden dener |
+| 413 | `{"error":"too_large","message"}` | `Content-Length` 3 MB'ı aşıyor (gövde **okunmadan**; başlıksız gövde okunurken kesilir) ya da görsel 2 MB'tan büyük | Küçültüp yeni `requestId` ile gönderir |
+| 429 | `{"error":"bolum_dolu","message"}` | Günün yazarkasa bölümünde 3 fotoğraf var (panelin kuralı, telefondan eklenenler dahil; rapor başına en çok 6); fotoğraf saklanmadı | Yeniden denemez; yanlışsa yönetici panelden siler |
+| 429 | `{"error":"gunluk_sinir","message"}` | Şube ve gün başına kasadan 6 fotoğraf kabul edildi (sonradan silinenler de sayılır; İşlem geçmişinden) | Yeniden denemez; "panelden ekleyin" |
+| 429 | `{"error":"rate_limited","message"}` + `Retry-After: 600` | Şube başına 10 dakikada 10'dan çok istek (imzası tutan ve günün kilidini alan: `mesgul` sayılmaz; sunucu örneği başına) | Süre kadar bekler |
+| 503 | `{"error":"not_configured"}` | Hiçbir kasanın anahtarı yok | Düğmeyi gizler |
+| 503 | `{"error":"no_storage","message"}` | Fotoğraf deposu bu ortamda kurulu değil | Düğmeyi gizler |
+| 500 | `{"error":"server_error"}` | Beklenmeyen hata (depoya yazma 15 saniyede bitmedi de) | Aynı `requestId` ile yeniden dener |
+| 502, 504 ya da JSON'suz 5xx; ağ hatası, zaman aşımı | — | Vercel'in kendi yanıtı (işlev 60. saniyede kesildi) ya da yanıt kasaya ulaşmadı; fotoğraf kaydedilmiş de olabilir, kaydedilmemiş de | Aynı `requestId` ile yeniden dener (kaydedildiyse 200 `yeni: false`) |
+| 404 (JSON'suz) | — | **Eski panel ya da panel geri alındı: uç yok** | Fotoğraf düğmesini gizler, ipucu metnini ("WhatsApp Web'den masaüstüne alıp … ya da Asil yönetim panelinden telefonunuzdan ekleyin") gösterir; gün sonunu etkilemez |
+
+### Sınırlar ve günlük
+
+- **Boyut:** gövde 3 MB, görsel 2 MB, ölçü 200–4096 px. Vercel işlevinin gövde sınırı 4,5 MB; uç proxy'ye girmez
+  (`src/proxy.ts` eşleştiricisi `/api/panel/pos/*`'u kapsamaz).
+- **Sayı:** yazarkasa bölümü 3 (panelin kuralı, telefonla ortak), rapor 6; kasadan şube ve gün başına 6 kabul (İşlem
+  geçmişindeki kasa satırlarından; satır günün gönderilebildiği aralıkta yazılmış olmalı: başka yılın aynı günü
+  sayılmaz).
+- **Hız:** şube başına 10 dakikada 10 istek (bellekte, sunucu örneği başına; imzasız istek ve `mesgul` alan istek
+  sayılmaz: sınır günün kilidinden sonra sayılır).
+- **Tekrar güvenliği, göçsüz:** fotoğrafın depodaki yolu panelin biçimindedir (`kasa-okc/YYYY/AA/<36 karakter>.jpg`) ama
+  kimlik iş gününden, şubeden ve `requestId`'den türetilir (`src/lib/asilpos/gun-fotografi.ts` › `posFotoKey`):
+  `<YYYYAAGG>-<şube özeti>-a<şube özeti>-<istek özeti>`. Yolun benzersiz indeksi ikinci kaydı engeller. İstek tek
+  veritabanı işleminde ve onun tek bağlantısında işlenir (kayıt, bağlama ve sayımlar dahil; görsel de bu işlem içinde,
+  kilit tutulurken depoya yazılır: aynı yola yazan ve o yoldan silen hep günün kilidini tutan istektir): günün (şube,
+  gün) danışma kilidi `pg_try_advisory_xact_lock` ile **beklenmeden** alınır, tutuluyorsa 409 `mesgul`. Kilidin
+  tutulma süresi sınırlıdır: depoya yazma en çok 15 saniye (aşımı 500), kilit içinde beklenen öbür kilitlerin
+  (günün geç rapor kilidi, raporun satır kilidi) **her biri** en çok 10 saniye (`lock_timeout`, aşımı `mesgul`),
+  işlem boşta en çok 30 saniye (`idle_in_transaction_session_timeout`: askıya alınan işlevin bağlantısı kapanır, kilit
+  bırakılır); işlev de 60. saniyede kesilir. Kilidi tutan istek havuzdan ikinci bir bağlantı beklemez (havuz 5
+  bağlantı; beklemek eşzamanlı isteklerde kalıcı kilitlenme olurdu). Satır ve bağlama aynı işlemde birlikte işlenir:
+  kayıtlı kasa fotoğrafı ya bağlanmıştır ya da bağı sonradan kasıtlı kalkmıştır. Bağlama reddedilir ya da istek
+  düşerse işlem geri alınır (satır yok); dosya, günün kilidi yeniden alınıp (beklenmeden) o yolda satır olmadığı
+  görülünce silinir: aynı `requestId`'nin eşzamanlı başarılı denemesinin dosyası silinmez, COMMIT işlenip yanıtı
+  kaybolduysa satır görülür ve dosya kalır. Silinemeyen (kilit o an başkasında, depo hata verdi, işlev kesildi) ya da
+  başka türde yeniden denenip yarım kalan dosyanın üzerine aynı `requestId`'nin yeniden denemesi **yazar** (yalnız bu
+  yolda; panelin rastgele yolları üzerine yazılmaz); kalırsa sabah işi süpürür (aşağıda Saklama). Aynı `requestId`
+  yeniden geldiğinde fotoğraf kayıtlıysa yeni kayıt ve bağlama yoktur: rapora bağlıysa `bagli`, günün
+  bekleyenlerindeyse `bekliyor`, ikisi de değilse (yönetici kaldırdı, rapor silindi) `kaldirildi` döner ve **yeniden
+  bağlanmaz**; yerindeyse, okunmamışsa ve önceki okuma süresi (90 saniye) geçtiyse yanıttan sonraki okuma yeniden
+  kurulur. Üçüncü öbeğin `a`'sı kaynağın işaretidir (panelin rastgele
+  kimliği orada her zaman `4` taşır): Kasa sayfası "AsilPOS'tan" etiketini buradan koyar. Yükleyen kişi yoktur
+  (`photos.created_by` boş, `created_by_name` kasiyerin bildirdiği ad); okumanın `ai_calls.user_id`'si de boş.
+- **Saklama:** panelin kuralı: bağlanınca 400 gün (yazarkasa Z'si). Bağlanamayan fotoğrafın satırı yazılmaz, dosyası
+  hemen silinir; silinemezse sabah işi (Fotoğraf temizliği, `sweepKasaOrphans`) günün gönderim süresi bitince siler:
+  iş günü bugünden en az 16 gün önceyse (o güne artık hiçbir istek yazamaz) ve yolda satır yoksa; son 31 günün yolları
+  taranır.
+- **Okuma ve maliyet:** yanıttan sonra, panelin günlük okuma sınırına sayılır (Ayarlar › Fotoğraftan okuma), fotoğraf
+  başına en çok 3 yapay zekâ okuması; ucuz model (Haiku 5.5, ~0,001 $), gerekirse bir kez güçlü (Opus 5.5, ~0,03 $),
+  yapay zekâ yoksa ya da düşerse kod (OCR, ücretsiz). Okuma düşerse günlük iş yeniden dener.
+- **Günlük:** her istekte tek satır `[asilpos foto] POST anahtar=<şube> gun=<gün> durum=<kod> sonuc=<ok|same|same_kaldirildi|gun_yok|…> kb=<boyut>`;
+  görsel, ad ve `requestId` yazılmaz.
+
+### Sürüm uyumu ve geri alma
+
+- **Yeni panel, kurulu kasa:** kasa bu uca istek atmaz; hiçbir şey değişmez. `pos/gun` ve bağlantı yanıtı aynı.
+- **Kasa önce, panel eski:** GET ve POST 404 döner (JSON'suz): kasa düğmeyi gizler, ipucunu gösterir.
+- **Geri alma:** kod geri alınır (göç yok). Kasadan gelmiş fotoğraflar panelde kalır (etiketi geri alınan kodda
+  "Yazarkasa Z · 23:52 · Ayşe" olur), okunmuş ve bağlı kalır.
+
+### Dosyalar ve testler
+
+`src/lib/asilpos/gun-fotografi.ts` (saf: gövde, yol, işaret, sınırlar), `src/server/asilpos/gun-fotografi.ts` (çekirdek:
+POST, GET, yanıttan sonraki okuma), `src/app/api/panel/pos/gun-fotografi/route.ts` (uç: boyut, sınırlı okuma, günlük),
+`src/server/asilpos/foto.ts` (`attachAsilposDayPhotoCore`'un kasa ekleyeni, `KASA_PHOTO_ACTION`),
+`src/server/storage/photos.ts` (`savePhoto`: yükleyensiz kayıt, verilen yol, işlem içinde ve süre sınırlı yazım;
+`discardPhotoFiles`; `sweepKasaOrphans`: satırsız kalan kasa dosyalarının süpürmesi),
+`src/server/storage/drivers.ts` (`put`'un `overwrite`'ı ve süre sınırı, `list`), `src/server/data/cash-photos.ts` ve
+`src/lib/photo-rules.ts` (`from: "asilpos"`, etiket). Testler: `tests/kasa-gun-fotografi.test.ts` (saf) ve
+`tests/kasa-gun-fotografi-db.test.ts` (gerçek Postgres'te uçla: PNG / JPEG / WebP, rapora bağlama ve etiket, aynı
+`requestId`, 401, 403, 400 alan adıyla, 413, 409, sınırlar ve 429, GET, okuma hattı ve düşen okuma, bağlantı yanıtı aynı;
+5 bağlantılı havuzda eşzamanlı istekler takılmaz (aynı günün ve depo yazarken 6 ayrı günün istekleri), kilit
+tutuluyken `mesgul`, kilit içindeki bekleme aşımı (55P03) `mesgul` ve dosya silinir, COMMIT'in yanıtı kaybolunca satırı
+olan dosya silinmez, satırsız dosyanın üzerine yazılması, kaldırılan fotoğraf aynı `requestId`'yle yeniden bağlanmaz
+(`kaldirildi`), sabah işi satırsız kasa dosyasını süpürür, başka yılın aynı günü günlük sınıra sayılmaz);
+`tests/foto-altyapi.test.ts` (Blob'un `allowOverwrite`'ı ve `abortSignal`'ı).
+
+## Kasanın geçiş raporu (30 Kasım 2026)
+
+**Neden.** Tasarım [planlar/kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) §5.3 ve §11.1 P6: şube `panel` kipine
+(ürün, ad ve fiyat yalnız panelden) kasanın karşılaştırma raporu temizken alınır; "Engelleyen satır varken panelde kip
+`panel`'e alınamaz (eylem reddeder), kasa da uygulamaz." Kasa tarafı K4 (kasa `docs/03-ENTEGRASYON.md` §4f): geçiş
+döneminde (`karma`) kasada Yönetim › Site ve Asil paneli › "Panele geçişi dene" hiçbir şey yazmadan panelin listesini
+kasanın ürünleriyle karşılaştırır ve özetini bu uca gönderir. **Bu uç canlıda hiçbir şubenin kipini değiştirmez**; kip
+yalnız yöneticinin Şube ayarları'ndaki eylemiyle değişir, kasa `panel`'e kendiliğinden geçmez (kasada "Panele geç").
+
+### İstek
+
+```
+POST /api/panel/pos/menu/rapor
+x-laf-timestamp, x-laf-signature (şubenin kasa anahtarı; yol, sorgu ve gövde imzada)
+content-type: application/json
+
+{ "version": 1, "sube": "marina", "isaret": "41.1796436000", "kaynak": "karma", "kip": "karma",
+  "at": "2026-12-05T21:05:00.000Z", "engelleyen": 1,
+  "genel": [],
+  "sayilar": { "eslesen": 131, "alanFarki": 1, "kasadaVar": 1, "eskiSite": 4, "paneldeVar": 2, "cakisan": 0, "yerel": 3, "zatenPanel": 0 },
+  "satirlar": [ { "tur": "kasada-var", "ad": "Mocha", "panelId": null, "siteMenuId": "mnu-0200",
+                  "detay": "kasada satışta, panelin listesinde yok", "engeller": true } ] }
+```
+
+| Alan | Kural |
+| --- | --- |
+| `version` | 1 |
+| `sube` | Şube kimliği; **anahtarın şubesi olmalı** (değilse 409) |
+| `isaret` | Raporun çıkarıldığı andaki panel listesinin işareti (`"<n>.<p>"`) |
+| `kaynak`, `kip` | Panelin o anki kipi ve kasanın kipi (`site`, `karma`, `panel`) |
+| `at` | Raporun anı (kasanın saati) |
+| `engelleyen` | Engelleyen satır ve genel neden sayısı (gönderilmeyen satırlar dahil); gönderilen engelleyen satırlardan ve genel nedenlerden az olamaz |
+| `genel` | Satıra bağlı olmayan engeller (liste tam gelmedi, bozuk kalem, panel kipi `site`), en çok 20 metin |
+| `sayilar` | `eslesen`, `alanFarki`, `kasadaVar`, `eskiSite`, `paneldeVar`, `cakisan`, `yerel`, `zatenPanel`; eksik alan 0 |
+| `satirlar` | En çok 50 (kasa yalnız engelleyen, alan farkı ve açılacak olanları gönderir): `tur`, `ad`, `panelId`, `siteMenuId`, `detay`, `engeller`. Tanınmayan `tur` adıyla gösterilir |
+
+Bilinmeyen alanlar atılır (kasa yeni alan ekleyebilir). Kişi adı gelmez.
+
+### Yanıtlar
+
+| Durum | Gövde | Ne zaman |
+| --- | --- | --- |
+| 200 | `{"ok":true,"engelleyen"}` | Rapor kabul edildi; şubenin son raporu yazıldı |
+| 400 | `{"error":"invalid","field"}` | Gövde sözleşmeye uymuyor (`field` ilk sorunlu alanın yolu, ör. `satirlar.3.ad`) ya da bilinmeyen sorgu |
+| 401 | `{"error":"unauthorized"}` | İmza yok, yanlış, 5 dakikadan eski ya da hiçbir şubenin anahtarı değil |
+| 409 | `{"error":"wrong_branch","sube","expected"}` | Gövdedeki ya da sorgudaki şube anahtarın şubesi değil (başka şubenin anahtarı); hiçbir şey yazılmaz |
+| 413 | `{"error":"too_large"}` | Gövde 64 KB'tan büyük |
+| 429 | `{"error":"rate_limited"}` + `Retry-After: 60` | Şube başına dakikada 12'den çok rapor |
+| 503 | `{"error":"not_configured"}` | Kasa anahtarı yok |
+| 500 | `{"error":"server_error"}` | Beklenmeyen hata |
+
+Kasa 2xx'te raporun panele gittiğini, 404'te (eski panel) yalnız kasada kaldığını, başka her durumda gidemediğini yazar;
+hiçbiri kasadaki raporu bozmaz. Günlük: `[asilpos menu rapor] anahtar=<şube> durum=… engelleyen=…`.
+
+### Saklama
+
+Şubenin **son** raporu `integration_state` › `pos_menu_rapor:<şube>` = gövdenin doğrulanmış hâli + `alindi` (panelin
+aldığı an, panelin saati); sonraki rapor üzerine yazar. Göç yok. Bozuk satır "rapor yok" sayılır.
+
+### Ekran: Şube ayarları › AsilPOS › "Menünün kaynağı"
+
+- **Panelin istediği** (şubenin kipi) ve **kasanın uyguladığı** (menü ucunun sorgusundaki `kip` ve `uygulanan`, son
+  bildirim anı; `pos_menu_kasa:<şube>`). Kasa hiç sormadıysa "Bilinmiyor" (kip `site` iken sormaz ya da kasa güncel değil);
+  istenenle uygulanan farklıysa neyin beklendiği (kasa gün kapanınca uygular; kasada "Panele geç" bekleniyor).
+- **Kasanın geçiş raporu:** anı, "Engel yok" ya da "N engel", sayılar, genel engeller, satırlar (türü, adı, ayrıntısı;
+  engelleyenler kırmızı). Rapordan sonra menü değiştiyse not düşer (kasa geçmeden önce raporu yeniden çıkarır).
+- **Eylemler** (yalnız yönetici, onay penceresiyle; `setMenuKaynagi`, `src/server/actions/menu-kaynagi.ts`):
+  "Karma'ya al", "Panel'e al", "Siteye geri al". **"Panel'e al" şartı** (`panelKipiEngeli`,
+  `src/lib/menu/gecis-raporu.ts`; ekran ve eylem aynı işlevi çağırır): şube `karma`da, kasanın raporu var, rapor kasa
+  `karma`dayken çıkarılmış, **panelin aldığı andan 24 saatten eski değil**, **engelleyen satır ve genel engel yok**.
+  Eylem şartı menü kilidinin altında kayıttaki kip ve raporla yeniden denetler: ekranda temiz görünen rapor bu arada
+  engelli bir raporla değiştiyse reddeder. Kabul edilince İşlem geçmişine "Menünün kaynağı · Marina: laffogato.net ve Asil
+  yönetim paneli (geçiş dönemi) → Asil yönetim paneli (kasanın raporu engelsiz: 131 eşleşen, 2 açılacak; <an>)".
+- **Geri alma:** "Karma'ya al" (rapor şartı yok). Kasa `panel`'den `karma`'ya gün kapanınca döner (ters etiketleme,
+  adlı yedekle); acil durumda kasada "Menüyü yeniden siteden al" hemen döner. "Siteye geri al" kasayı hemen `site`'ye alır.
+- **"Panel'e al" ikiz engelini kaldırmaz:** şubenin menüsündeki bağsız ürün ("Sitede aç ve bağla", "Müşteri menüsünde de
+  göster") kasa `panel`'e geçtiğini menü ucunda bildirene dek siteye bağlanmaz (tasarım §4.2 madde 4). Kasa "Panele geç"
+  bekleniyorken `karma`dadır ve siteyi tam eşitler; o arada açılan site kalemi kasada ikiz ürün olurdu.
+- Bilinen sınır: siteye bağlı kalemin şube fiyatı aynası (yukarıda "Bilinen eksik") sitenin çekmelerinde yenilenmez; panelin
+  listesindeki fiyat kasadakinden farklıysa kasanın raporu bunu **alan farkı (fiyat)** olarak engelleyen satır yapar, şube
+  `panel`'e alınamaz.
+
+### Dosyalar ve testler
+
+`src/lib/menu/gecis-raporu.ts` (saf: gövde, saklanan rapor, şart, metinler), `src/server/asilpos/menu-rapor.ts`
+(çekirdek ve kartın verisi), `src/app/api/panel/pos/menu/rapor/route.ts` (uç), `src/server/actions/menu-kaynagi.ts`
+(eylem), `src/app/panel/subeler/[id]/menu-kaynagi-card.tsx` (kart). Testler: `tests/menu-gecis-raporu.test.ts` (saf ve
+kaynaktan) ve `tests/menu-gecis-raporu-db.test.ts` (gerçek Postgres'te uçla ve eylemle: imzasız ve yanlış imza 401, başka
+şubenin anahtarı 409, bozuk gövde 400, 413, 429, saklama; raporsuz, engelli, eski raporda ve `karma` değilken "Panel'e al"
+reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'i bildirene dek sürer; kartın verisi).
 
 ## Güvenlik ve KVKK
 
@@ -2267,6 +2565,10 @@ raporu, maliyet ucunda `id`).
 - ModPOS dönemi ucu yalnız imzayla ve yalnız AsilPOS'un şubesi için açılır; kişi adı, kasa ve sayım rakamı taşımaz.
 - Personel ucu yalnız imzayla ve yalnız AsilPOS'un şubesi için açılır; maaş satırının adı ve bağlı hesabın görünen adı
   gider, maaş, e-posta ve ay gitmez.
+- Gün sonu fotoğrafı ucu (GF1) yalnız imzayla açılır, şube anahtardan; gövdede kişi olarak yalnız kasiyerin adı
+  (`gonderen`, isteğe bağlı, en çok 80 karakter) gelir ve fotoğrafın etiketine yazılır. Fişin görseli panelin öbür
+  fotoğraflarıyla aynı özel depoda, aynı erişim ve saklama kurallarıyla durur ([FOTOGRAF.md](FOTOGRAF.md) › Gizlilik).
+  Günlüğe görsel, ad ve istek kimliği yazılmaz.
 - Yedeğe üç tablo (`pos_daily_sales`, `pos_day_reports`, `pos_day_revisions`) kendiliğinden girer (gizli sütun yok). `db:reset` ürünleri baştan yüklediği için günlük satırlar da
   silinir (ürün kimliklerine bağlı); gün sonu özetleri kalır.
 
@@ -2331,6 +2633,8 @@ raporu, maliyet ucunda `id`).
 | `src/lib/asilpos/foto.ts`, `src/server/asilpos/foto.ts`, `src/app/panel/kasa/asilpos-photo.tsx` | Gün sonu tam: personelin gün sonu fotoğrafı (istenen fotoğraflar, rapora bağlama, rapor yokken bekleme, Bugün'ün ve ay satırının durumu), fotoğraf ↔ AsilPOS karşılaştırması ve yöneticinin "Banka POS'a yaz"ı |
 | `tests/asilpos-gun-sonu-tam.test.ts`, `tests/asilpos-gun-sonu-tam-db.test.ts` | Gün sonu tam: alanların okunması, Banka POS ve yazarkasanın otomatik değerleri ve eksiklerin metni, birleştirme, Pavo kartı, kart karşılaştırması, fotoğraf ↔ AsilPOS, Bugün, gün görünümü, e-posta; veritabanında 22.11 kabul günü, personelin fotoğrafı (sürüm ve sayan değişmez), Pavo'nun sonradan gelişi ve elle yazılan alanın korunması, "Banka POS'a yaz", sayımsız günün bekleyen fotoğrafı |
 | `src/server/data/asilpos-day.ts` | Kasa raporunun okuyucusu (yalnız Z; `loadKasaAsilpos` ve ay görünümünün `loadKasaAsilposDays` yalnız geçiş gününden sonra), günün kanıtı (`kasaEvidence`) |
+| `src/lib/asilpos/gun-fotografi.ts`, `src/server/asilpos/gun-fotografi.ts`, `src/app/api/panel/pos/gun-fotografi/route.ts` | Kasanın gün sonu fotoğrafı (GF1): gövde, tekrar güvenli yol ve kaynak işareti (saf); çekirdek (POST, GET, yanıttan sonraki okuma); uç |
+| `tests/kasa-gun-fotografi.test.ts`, `tests/kasa-gun-fotografi-db.test.ts` | Kasanın gün sonu fotoğrafı: gövde, yol, etiket; veritabanında uçla yükleme, bağlama, güvenlik, sınırlar, okuma hattı |
 | `src/app/api/pos/gun/route.ts`, `src/app/api/panel/pos/urunler/route.ts`, `src/app/api/panel/pos/modpos-gunler/route.ts`, `src/app/api/panel/pos/devir/route.ts`, `src/app/api/panel/pos/gider-kategorileri/route.ts`, `src/app/api/panel/pos/personel/route.ts` | Uçlar |
 | `src/lib/asilpos/devir.ts`, `src/server/asilpos/devir.ts` | Kasa zinciri (Faz 3): bir günün devri (`nextOpening`; 200 yanıtı ve devir ucu) |
 | `src/server/asilpos/categories.ts` | Gider kategorileri ucunun çekirdeği (personelin kategorileri; Faz 3) |

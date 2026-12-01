@@ -1,6 +1,7 @@
 // Kasanın menü ucu (docs/ASILPOS.md › Kasanın menü ucu; tasarım docs/planlar/kasa-menu-panelden.md §3, §5.1, P2): saf
 // kurallar (src/lib/menu/pos-menu.ts) ve kaynaktan sabitlenen kurallar:
-// - kip: `site` varsayılan, "diğer şubeyle aynı" yok; yalnız Şube ayarları'ndaki eylem yazar (P3: yönetici, site ↔ karma, panel kapalı);
+// - kip: `site` varsayılan, "diğer şubeyle aynı" yok; yalnız Şube ayarları'ndaki eylem yazar (P3: yönetici, site ↔ karma;
+//   P6: panel kasanın raporu şartıyla, kural src/lib/menu/gecis-raporu.ts, testi tests/menu-gecis-raporu.test.ts);
 // - işaret `"<n>.<p>"`, ETag karşılaştırması, sorgunun okunuşu (bilinmeyen alan ve bozuk `after` 400);
 // - içerik: kategoriler, kalemler (kimlik sırası), sayfalama (2.000 sınırı); maliyet ve reçete gitmez;
 // - uç: bağlantı, imza, önbelleksiz, oturumsuz; hız sınırı imzadan sonra; önce sayaç sonra içerik;
@@ -24,7 +25,7 @@ import type { Product } from "../src/lib/calc/types";
 import {
   etagTutuyor,
   MENU_ISARET_DESENI,
-  MENU_KAYNAGI_PANEL_KAPALI,
+  MENU_KAYNAGI_PANEL_SITESIZ,
   MENU_KAYNAGI_SITESIZ,
   MENU_KAYNAKLARI,
   menuEtag,
@@ -77,7 +78,7 @@ test("kip: varsayılan site; tanınmayan değer site; grup şubenin kendisinin, 
   for (const k of MENU_KAYNAKLARI) for (const site of [true, false]) assert.doesNotMatch(menuKaynagiMetni(k, site), /lafmaliyet|ladmin/i);
 });
 
-test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici, site ↔ karma, panel kapalı); tek yazım işlevi işareti aynı işlemde oynatır", () => {
+test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici; site ↔ karma; panel raporla); tek yazım işlevi işareti aynı işlemde oynatır", () => {
   // P3'e dek kip salt okunurdu (bu test "hiçbir eylem yazmaz" diyordu). P3 (tasarım §5.1, §11.1): Şube ayarları › AsilPOS ›
   // "Menünün kaynağı" yönetici için site ↔ karma seçilebilir; panel seçilemez (P6). Yazım yine tek işlevden geçer
   const files = walk("src");
@@ -105,25 +106,39 @@ test("kip: yalnız Şube ayarları'ndaki eylem yazar (yönetici, site ↔ karma,
   // geçmişi aynı işlemde
   const action = read(ACTION);
   assert.match(action, /^"use server";/);
-  const steps = ["await requireAdmin()", "const refused = menuKaynagiYazimHatasi(d.kaynak, site);", "if (refused) throw new UserError(refused);", "await lockMenu(tx);", "await writeMenuKaynagi(tx, branch.id, d.kaynak, me.name)", "await logSetting(tx, me, \"Menünün kaynağı\""];
+  // P6: `panel` için kasanın raporu menü kilidinin altında, kayıttaki kiple okunur ve yazımdan önce denetlenir
+  const steps = [
+    "await requireAdmin()",
+    "const refused = menuKaynagiYazimHatasi(d.kaynak, site);",
+    "if (refused) throw new UserError(refused);",
+    "await lockMenu(tx);",
+    "const before = (await resolveBranchSetting(POS_MENU_GROUP, branch.id, tx)).value.kaynak;",
+    'if (d.kaynak === "panel") {',
+    "const rapor = await readGecisRaporu(tx, branch.id);",
+    "const engel = panelKipiEngeli({ mevcut: before, rapor, now: new Date() });",
+    "if (engel) throw new UserError(engel);",
+    "await writeMenuKaynagi(tx, branch.id, d.kaynak, me.name)",
+    "await logSetting(tx, me, \"Menünün kaynağı\"",
+  ];
   const pos = steps.map((x) => action.indexOf(x));
   assert.ok(pos.every((i, k) => i > 0 && (k === 0 || i > pos[k - 1])), `sıra: ${steps.join(" → ")} (${pos.join(", ")})`);
-  // Seçenekler: site ve karma seçilebilir, panel kapalı ve nedeni yazılı; sitesiz şubede karma da kapalı
-  assert.deepEqual(menuKaynagiSecenekleri(true).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", true], ["panel", false]]);
+  // Seçenekler: site, karma ve panel seçilebilir (panel raporla, eylemde); sitesiz şubede karma ve panel kapalı
+  assert.deepEqual(menuKaynagiSecenekleri(true).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", true], ["panel", true]]);
   assert.deepEqual(menuKaynagiSecenekleri(false).map((o) => [o.kaynak, o.disabled === null]), [["site", true], ["karma", false], ["panel", false]]);
-  assert.equal(menuKaynagiYazimHatasi("panel", true), MENU_KAYNAGI_PANEL_KAPALI);
+  assert.equal(menuKaynagiYazimHatasi("panel", true), null);
+  assert.equal(menuKaynagiYazimHatasi("panel", false), MENU_KAYNAGI_PANEL_SITESIZ);
   assert.equal(menuKaynagiYazimHatasi("karma", false), MENU_KAYNAGI_SITESIZ);
   assert.equal(menuKaynagiYazimHatasi("karma", true), null);
   assert.equal(menuKaynagiYazimHatasi("site", false), null);
   assert.match(menuKaynagiSecenekleri(true)[1].text, /Kasa, panelden eklenen ürünleri de alır; sitedeki ürünler eskisi gibi siteden gelir/);
   for (const site of [true, false]) for (const o of menuKaynagiSecenekleri(site)) assert.doesNotMatch(`${o.label} ${o.text} ${o.disabled ?? ""}`, /lafmaliyet|ladmin/i);
-  // Ekran: Şube ayarları kipi çözer ve ayrı karta verir (AsilPOS kartının salt okunur satırı artık kullanılmıyor)
+  // Ekran: Şube ayarları kartın verisini sunucuda hesaplar (kip, kasanın bildirimi, rapor, panelin şartı) ve ayrı karta verir
   const page = read("src/app/panel/subeler/[id]/page.tsx");
-  assert.match(page, /const menuKaynagi = asilposHere \? \(await resolveBranchSetting\(POS_MENU_GROUP, branch\.id\)\)\.value\.kaynak : null;/);
-  assert.match(page, /<MenuKaynagiCard branchId=\{branch\.id\} branchName=\{branch\.name\} kaynak=\{menuKaynagi\} site=\{hasFeature\(branch, "site"\)\} \/>/);
+  assert.match(page, /const menuGecis = asilposHere && secret \? await menuGecisGorunumu\(branch\.id\) : null;/);
+  assert.match(page, /<MenuKaynagiCard view=\{menuGecis\} branchName=\{branch\.name\} site=\{hasFeature\(branch, "site"\)\} \/>/);
   const card = read("src/app/panel/subeler/[id]/menu-kaynagi-card.tsx");
-  assert.match(card, /setMenuKaynagi\(\{ branchId, kaynak: choice \}\)/);
-  assert.match(card, /disabled=\{o\.disabled !== null\}/);
+  assert.match(card, /setMenuKaynagi\(\{ branchId: view\.branchId, kaynak: hedef \}\)/);
+  assert.match(card, /hedef === "panel" \? view\.panelEngeli : null/);
   assert.doesNotMatch(card, /writeMenuKaynagi|POS_MENU_GROUP/);
   // Yazım işlevi: grubun kilidi, aynı kipse hiçbir şey, sonra ayar ve işaret aynı işlemde
   const menu = read("src/server/asilpos/menu.ts");

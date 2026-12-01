@@ -190,7 +190,16 @@ Kayıtlı raporda bütün farklar ayrıca listelenir.
 ## 3. Depo ve erişim
 
 - **Canlıda:** özel (private) Vercel Blob deposu, bölge Frankfurt (fra1). Okumak için anahtar gerekir; Blob adresi
-  hiçbir yere çıkmaz. Anahtar `kasa-z/2026/10/<rastgele>.jpg` biçiminde, bir kez yazılır, üzerine yazılmaz.
+  hiçbir yere çıkmaz. Anahtar `kasa-z/2026/10/<rastgele>.jpg` biçiminde, bir kez yazılır, üzerine yazılmaz (tek ayrık:
+  kasadan gelen fotoğrafın `requestId`'den türeyen yolu, satırı yazılamamış yarım dosyanın üzerine yazar).
+- **Kasadan gelen gün sonu fotoğrafı** (GF1, 1 Aralık 2026; [ASILPOS.md](ASILPOS.md) › Kasanın gün sonu fotoğrafı):
+  kasa bilgisayarı imzalı uçla (`POST /api/panel/pos/gun-fotografi`) yazarkasanın gün sonu fişini (`kasa-okc`) gönderir.
+  Aynı depo, aynı satır, aynı bağlama ve aynı okuma; yükleyen kişi yok (`created_by` boş, `created_by_name` kasiyerin
+  adı), yol iş gününden, şubeden ve kasanın `requestId`'sinden türetilir (`kasa-okc/YYYY/AA/<YYYYAAGG>-xxxx-axxx-…`:
+  aynı istek ikinci kayıt açmaz; üçüncü öbeğin `a`'sı kaynağın işaretidir, panelin rastgele kimliği orada `4` taşır).
+  Kasa sayfasında "Pavo gün sonu fişi · AsilPOS'tan · Ayşe · 23:52" etiketiyle görünür; okuma yanıttan sonra
+  (`readUnreadDayPhotos`; `ai_calls.user_id` boş). Boyut ve tür kuralı panelinkiyle aynı (2 MB, JPEG / PNG / WebP,
+  200–4096 px).
 - **Önizlemede** (depo bağlı değilse) fotoğraf düğmeleri hiç görünmez; her şey elle yazılır.
 - **Yerelde:** `.data/photos` (`.gitignore`'da; `PHOTO_DIR` ile değişir).
 - Fotoğrafın paneldeki tek adresi `/api/foto/{id}`: giriş, sonra kural, sonra baytlar (Blob'a yönlendirme yok).
@@ -258,6 +267,10 @@ Süresi dolanları **sabah işi** (`/api/cron/gunluk`) siler: önce depodan, son
 işin zaman bütçesi içinde (en çok 8 sn). **Ayarlar › Günlük işler**'de adımı "Fotoğraf temizliği": "Eski fotoğraflar
 silindi", "Silinecek fotoğraf yok", "Fotoğraf deposu yok", "Fotoğraf temizliği hata" (yalnız hata işi "kısmen" yapar;
 silinemeyen ertesi sabah yeniden denenir). Yönetici kayıtlı rapordaki bir fotoğrafı hemen silebilir (rapor kalır).
+Aynı adım kasadan gelen fotoğrafın satırsız kalmış dosyalarını da süpürür (`sweepKasaOrphans`: geri alınan denemenin
+silinemeyen dosyası, kesilen işlevin yarım dosyası): yalnız kasanın `requestId`'den türeyen yolları, yalnız gönderim
+süresi biten günlerin (iş günü bugünden en az 16 gün önce, son 31 gün) ve yalnız satırı olmayanları; panelin rastgele
+yollarına ve satırı olan dosyaya dokunmaz ([ASILPOS.md](ASILPOS.md) › Kasanın gün sonu fotoğrafı).
 
 Tam yedek fotoğraf **dosyalarını** içermez, yalnız kayıtlarını ([YEDEK.md](YEDEK.md)).
 

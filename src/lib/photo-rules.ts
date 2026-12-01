@@ -195,9 +195,13 @@ export function photoViewDecision(
   return "rules";
 }
 
-/** "Z raporu · 23:52 · Ayşe"; `label` türün adının yerine (AsilPOS gününde "Pavo gün sonu fişi") */
-export function photoCaption(kind: PhotoKind, createdAt: Date | string, byName: string | null, label?: string): string {
+/**
+ * "Z raporu · 23:52 · Ayşe"; `label` türün adının yerine (AsilPOS gününde "Pavo gün sonu fişi"). Kasanın imzalı ucundan
+ * gelen fotoğraf (`from: "asilpos"`, GF1): "Pavo gün sonu fişi · AsilPOS'tan · Ayşe · 23:52" (ad kasiyerin bildirdiği)
+ */
+export function photoCaption(kind: PhotoKind, createdAt: Date | string, byName: string | null, label?: string, from?: "asilpos"): string {
   const time = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(createdAt));
+  if (from === "asilpos") return [label ?? PHOTO_KIND_LABEL[kind], "AsilPOS'tan", byName, time].filter(Boolean).join(" · ");
   return [label ?? PHOTO_KIND_LABEL[kind], time, byName].filter(Boolean).join(" · ");
 }
 

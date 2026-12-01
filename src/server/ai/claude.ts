@@ -315,7 +315,8 @@ const STATUS: Partial<Record<AiErrorCode, "refusal" | "incomplete" | "invalid">>
 interface ExtractCall<T> {
   /** Okuma ya da vardiya taslağı (asistanın kendi yolu var: startAssistantCall) */
   feature: Exclude<AiFeature, "asistan">;
-  userId: number;
+  /** İsteyen kişi; null: kasanın imzalı ucundan gelen gün sonu fotoğrafının okunuşu (kişi yok) */
+  userId: number | null;
   photoId: number | null;
   system: string;
   task: string;

@@ -6,7 +6,7 @@
 // - iki şubeye üye kalemde şube fiyatı ve şube üyeliği yalnız değişen şubenin işaretini ve kasaya giden rev'ini oynatır;
 //   şube fiyatı satırı panelin (`source = 'panel'`), satış fiyatı geçmişi (taban) değişmez; 0 fiyat reddedilir; iptal;
 // - bağlı kalemde şube üyeliği ve panelin şube fiyatı reddedilir;
-// - kip site ↔ karma yalnız yönetici; panel ve sitesiz şubede karma reddedilir; İşlem geçmişi ve işaret;
+// - kip site ↔ karma yalnız yönetici; raporsuz panel ve sitesiz şubede karma reddedilir; İşlem geçmişi ve işaret;
 // - liste kapsamı: geçişteki ürünlerin hiçbiri listeden kaybolmaz (Şubesiz her şubede; online kanal ve sitesiz şube
 //   siteye bağlıları da gösterir);
 // - site bağı kalkınca kalem Şubesiz olur (karma kasasına yeni panel ürünü olarak gitmez); bağlanınca panelin anı
@@ -31,7 +31,7 @@ import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import { BOUND_BRANCHES_TEXT, inBranchList, NEW_PRODUCT_BRANCHES_REQUIRED, productListScope } from "../src/lib/menu/branches";
-import { MENU_KAYNAGI_PANEL_KAPALI, MENU_KAYNAGI_SITESIZ, type PosMenuItem } from "../src/lib/menu/pos-menu";
+import { MENU_KAYNAGI_SITESIZ, type PosMenuItem } from "../src/lib/menu/pos-menu";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -319,8 +319,10 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
     assert.deepEqual(await kip.setMenuKaynagi({ branchId: "marina", kaynak: "karma" }), { ok: true, data: { changed: false, kaynak: "karma" } });
     assert.equal(await counter("marina"), 1);
     assert.equal((await logs("Menünün kaynağı")).length, 1);
-    // panel bu ekrandan seçilmez; sitesiz şube karma alamaz
-    assert.deepEqual(await kip.setMenuKaynagi({ branchId: "marina", kaynak: "panel" }), { ok: false, error: MENU_KAYNAGI_PANEL_KAPALI });
+    // panel kasanın raporu olmadan alınamaz (P6; ayrıntı tests/menu-gecis-raporu-db.test.ts); sitesiz şube karma alamaz
+    const panelsiz = await kip.setMenuKaynagi({ branchId: "marina", kaynak: "panel" });
+    assert.equal(panelsiz.ok, false);
+    assert.match(panelsiz.ok ? "" : panelsiz.error, /Kasanın karşılaştırma raporu yok/);
     assert.deepEqual(await kip.setMenuKaynagi({ branchId: "kadikoy", kaynak: "karma" }), { ok: false, error: MENU_KAYNAGI_SITESIZ });
     assert.equal((await askMenu(KEY_M)).body!.kaynak, "karma");
     assert.equal((await askMenu(KEY_K)).body!.kaynak, "site");
