@@ -1,6 +1,6 @@
 # Yapılacaklar (ladmin)
 
-Son güncelleme: 30 Kasım 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
+Son güncelleme: 1 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
 - **[Ladmin]**: yalnız panelde değişiklik.
@@ -9,8 +9,13 @@ Etiketler:
 
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
-## Bitenler (25–30 Kasım 2026)
+## Bitenler (25 Kasım – 1 Aralık 2026)
 
+- **KALANLAR 1 Aralık durumu** (1 Aralık 14:20; dal `kalanlar-1-aralik`, yalnız belge; [KALANLAR.md](KALANLAR.md)): 30 Kasım–1 Aralık'ta birleşen
+  her şey (kasa 0.4.1, panel 0.2.1, site 0.2.0), açık PR yok, güncel plan (`PLAN-1-ARALIK.md` sırası: ST1-1, DS-1, GERİ1, DS-2,
+  EX1 PR7/8/10 ve sonrası), sahipte, bugünkü kararlar ve takvim; 5 saatlik eşik %96, haftalık %98; "önerilerinle devam" kuralı
+  ve dışarıya satış ilkesi §2'de; tamlık denetiminin E1–E7 eksikleri ve bitmiş işi "SIRADA" gösteren bayat satırlar temizlendi.
+  Bu dosyada ve `docs/planlar/DEVAM.md`'de biten işlerin "Sıradaki" cümleleri güncellendi. Kod, göç ve rakam değişmedi.
 - **ST1 tasarım: sürekli stok** (1 Aralık; dal `surekli-stok-tasarimi`, yalnız belge; [docs/planlar/surekli-stok.md](docs/planlar/surekli-stok.md)): keşif (Stok sayımı, dönemsel FIFO, Gelir-gider mal maliyeti,
   Tahmini stok, Kaçak raporu, Paraşüt kalemleri, reçete, zayi / ikram, AsilPOS satırları; var olan / eksik tablosu) ve tasarım:
   şube başına başlangıç = Kasım 2026 ay sonu sayımı (öncesi değişmez), satış × satış günündeki reçete FIFO ile düşer, bağlı
@@ -54,7 +59,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   toplamları, POS komisyonu, ciro ve KDV'si, giderler, kâr; Satışlar satır komisyonu, maliyeti ve brüt kârı; panel
   toplamları; muhasebe paketi özeti; çalışma kitabının Gelir-gider ve Faturalar sayı hücreleri. Saate bağlı değil.
   `tests/calc.test.ts` ve `tests/export-workbook.test.ts`'te `close()` ayrıldı: para mutlak 0,005 ₺ ve eski göreli eşik birlikte, oran ve miktar eski
-  göreli eşik; hiçbir eşik gevşemedi, hiçbir karşılaştırma kırılmadı. Sıradaki: ölçüm betiği (PR 2).
+  göreli eşik; hiçbir eşik gevşemedi, hiçbir karşılaştırma kırılmadı. Ölçüm betiği (PR 2) bitti (#258).
 
 - **EX1 PR 3: Excel izlerinin yorum, ad ve kullanıcı metni temizliği** (1 Aralık; dal `ex1-yorum-ad`; yalnız ad ve
   açıklama, rakam değişmez): `legacyPosOf` → `kartsizAyPosOf`, `legacyPos` → `kartsizAyPos` (kasa kartı olmayan ayın POS
@@ -70,7 +75,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   KDV'si `vat = 0`, reçeteli eşleşmesiz aylar ve nakit planı komisyonu farkını markdown tablo olarak yazar. Sonuç
   `~/Downloads/lafmaliyet-ekler/ex1-olcum-sonucu.md` ve PR açıklamasında (kopyanın tarihi 26 Kasım). Testler:
   `tests/ex1-olcum.test.ts` (tohum verisi, yazma deyimi yok, yerel adres) ve `tests/ex1-olcum-db.test.ts` (gerçek Postgres'te
-  salt okur, tablo içeriği değişmez). Sıradaki: PR 3 (yorum ve ad) ve sahibe söylenecek tutarlar bu tablodan.
+  salt okur, tablo içeriği değişmez). PR 3 (yorum ve ad) bitti (#260); sahibe söylenecek tutarlar bu tablodan.
 
 - **EX1 PR 5: muhasebeci paketinde fatura KDV'si tek kaynaktan** (1 Aralık; dal `ex1-paket-kdv`; sürüm 0.2.1; sahibin onayı
   1 Aralık 14:20): paket (Faturalar KDV sütunu ve TOPLAM, Özet "Faturaların KDV'si", e-posta) ham `invoices.vat` yerine ana
