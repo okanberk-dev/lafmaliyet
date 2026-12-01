@@ -36,9 +36,11 @@ export function purchaseVat(inv: PurchaseVatInput): number {
  * ve muhasebeci paketi (Faturalar sütunu, TOPLAM, Özet'in "Faturaların KDV'si", e-posta) bu tek fonksiyonu kullanır: aynı
  * faturanın KDV'si ve ayın toplamı iki dosyada kuruşu kuruşuna aynı (EX1 PR 5; tests/muhasebe-paketi-kdv.test.ts).
  *
- * Kural (docs/MUHASEBE-PAKETI.md › Faturaların KDV'si): faturada yazan KDV toplamı (Paraşüt'ün `vat`'ı) doluysa ve net
+ * Kural (docs/MUHASEBE-PAKETI.md › Faturaların KDV'si): faturada yazan KDV toplamı (Paraşüt'ün `vat`'ı) artıysa ve net
  * tutarın %20'sini (+1 ₺) aşmıyorsa esas odur; ödenecek − net ile farklı olsa da (tevkifat, ÖİV/ÖTV). 0, boş ya da bu
- * sınırı aşıyorsa ödenecek − (tutar − iskonto).
+ * sınırı aşıyorsa ödenecek − (tutar − iskonto). İadede (eksi `vat`) yazan KDV kullanılmaz, her zaman ödenecek − net:
+ * tevkifatlı ya da ÖİV'li iadede bu, yazan KDV'den farklıdır (storedVat yalnız artı `vat`'ı kabul eder; ana dışa aktarımda
+ * da böyle, tests/muhasebe-paketi-kdv.test.ts).
  */
 export function roundedPurchaseVat(inv: PurchaseVatInput): number {
   return Math.round(purchaseVat(inv) * 100) / 100;

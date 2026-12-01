@@ -64,8 +64,9 @@ farklı olabilir; canlı yedek yenilenince betik aynı komutla yeniden koşar.
 `src/server/muhasebe/paket.ts` faturanın KDV'sini `roundedPurchaseVat(i)` ile yazar (`src/lib/kdv.ts`: `purchaseVat` kuruşa
 yuvarlı); çalışma kitabının Faturalar satırı ve TOPLAM'ı aynı fonksiyonu kullanır (önceki `round2(purchaseVat)` ile aynı
 değer, ana dışa aktarımın rakamı değişmedi). `packageSummary` satırlardan topladığı için kendiliğinden düzeldi; Özet notu
-`INVOICE_VAT_NOTE`. Kural: yazan KDV doluysa (ve net × %20 + 1'i aşmıyorsa) o, 0 ya da boşsa ödenecek − net; kategori oranından
-hesap yok (tek kaynak). Veri düzeltmesi yok. Çıpada değişen yollar yalnız `2026-07..10|paket|invoiceVat` (iki kipte 8 yol).
+`INVOICE_VAT_NOTE`. Kural: yazan KDV artıysa (ve net × %20 + 1'i aşmıyorsa) o, 0 ya da boşsa ve iadede (eksi `vat`)
+ödenecek − net; kategori oranından hesap yok (tek kaynak). Tevkifatlı/ÖİV'li iadede yazan KDV'den farklı (testli, belgede);
+iadede yazan KDV'ye geçmek ana dışa aktarımı da değiştirir, ayrı iş. Veri düzeltmesi yok. Çıpada değişen yollar yalnız `2026-07..10|paket|invoiceVat` (iki kipte 8 yol).
 Testler `tests/muhasebe-paketi-kdv.test.ts`. Sürüm 0.2.1.
 
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)

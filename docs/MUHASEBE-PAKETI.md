@@ -40,15 +40,19 @@ Faturalar sekmesinin KDV sütunu, TOPLAM'ı, Özet'in **Faturaların KDV'si** sa
 aktarımının (çalışma kitabı) Faturalar sekmesiyle **aynı fonksiyondan** gelir: `roundedPurchaseVat` (`src/lib/kdv.ts`,
 `purchaseVat` kuruşa yuvarlı). Aynı faturanın KDV'si ve ayın toplamı iki dosyada kuruşu kuruşuna aynıdır. Kural:
 
-- Faturada **yazan KDV toplamı** (Paraşüt'ün `vat`'ı, tevkifat düşülmemiş) doluysa ve net tutarın (tutar − iskonto) %20'sini
+- Faturada **yazan KDV toplamı** (Paraşüt'ün `vat`'ı, tevkifat düşülmemiş) artıysa ve net tutarın (tutar − iskonto) %20'sini
   (+1 ₺) aşmıyorsa **esas odur**; ödenecek − net ile farklı olsa da (tevkifatlı faturada ödenecek − net KDV'yi eksik,
   ÖİV/ÖTV'li faturada fazla gösterir).
 - KDV **0 ya da boşsa** (içe aktarılmış fatura; Paraşüt bağı olmayan faturada tutarlar panelde değişince `vat` 0 yazılır) ya
-  da net tutarın %20'sini aşıyorsa (tutarı sonradan düşürülmüş eski kayıt): **ödenecek − (tutar − iskonto)**. İadede eksi.
+  da net tutarın %20'sini aşıyorsa (tutarı sonradan düşürülmüş eski kayıt): **ödenecek − (tutar − iskonto)**.
+- **İadede** (Paraşüt'ün iade faturası; tutarlar ve `vat` eksi) yazan KDV **kullanılmaz**, her zaman ödenecek − net (eksi).
+  Tevkifatlı ya da ÖİV'li iadede bu, yazan KDV'den farklıdır: tevkifatlı iade (KDV −200, tevkifat 100, ödenecek −1.100,
+  net −1.000) −100 çıkar, aynı fatura iade olmasa 200. Ana dışa aktarım da böyle yazar (iki dosya aynı); iadede yazan
+  KDV'ye geçmek ana dışa aktarımı da değiştirir, ayrı iş ve sahibin kararı.
 
 Kategori ya da ürün KDV oranından hesap yapılmaz: ödenecek ile net arasındaki fark faturanın gerçeğidir ve ana dışa aktarım
 da bunu kullanır (ikinci bir hesap iki dosyayı ayırırdı). Özet'in açıklaması kuralı yazar: "Faturada yazan KDV toplamı
-(Paraşüt); yoksa ödenecek − KDV hariç net tutar" (`INVOICE_VAT_NOTE`). Testler `tests/muhasebe-paketi-kdv.test.ts`.
+(Paraşüt); yoksa ve iadede ödenecek − KDV hariç net tutar" (`INVOICE_VAT_NOTE`). Testler `tests/muhasebe-paketi-kdv.test.ts`.
 
 1 Aralık 2026'ya (sürüm 0.2.1) kadar paket ham `invoices.vat`'ı yazıyordu: `vat` 0 olan faturalarda paketin KDV'si 0
 çıkıyordu (26 Kasım canlı kopyasında 75 fatura; Temmuz–Ekim 2026 paketlerinde toplam 60.563,85 ₺ eksik, Temmuz 49.521,97 ₺).
@@ -96,5 +100,5 @@ Kod: `src/lib/muhasebe/paket.ts` (saf: ayarlar, gönderim günü, özet, çalı�
 - Paket dönem kapanışından bağımsız gider: ay kapatılmasa da 1'inde gönderilir, e-posta "Dönem panelde henüz kapatılmadı"
   der. Kapatmak yöneticinin kararıdır (beyandan sonra).
 - Faturanın KDV'si ana dışa aktarımla tek kaynaktan (`roundedPurchaseVat`; 1 Aralık 2026, sahibin onayı): yazan KDV doluysa
-  o, 0 ya da boşsa ödenecek − net (yukarıda › Faturaların KDV'si). Tevkifat sütunu pakete eklenmedi (ayrı iş).
+  o, 0 ya da boşsa ve iadede ödenecek − net (yukarıda › Faturaların KDV'si). Tevkifat sütunu pakete eklenmedi (ayrı iş).
 - Gönderim günü takvim günü değil iş günü (05:00'te döner); sabah işi 08:00'de çalıştığı için aynı gün.

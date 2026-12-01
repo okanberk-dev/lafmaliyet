@@ -1,7 +1,7 @@
 // Muhasebeci paketinde faturanın KDV'si (EX1 PR 5; docs/MUHASEBE-PAKETI.md › Faturaların KDV'si): paket ve çalışma
 // kitabının Faturalar sekmesi faturanın KDV'sini tek fonksiyondan alır (src/lib/kdv.ts roundedPurchaseVat). Kural:
-// faturada yazan KDV toplamı (Paraşüt'ün `vat`'ı) doluysa ve net tutarın %20'sini (+1 ₺) aşmıyorsa o; 0, boş ya da bu
-// sınırı aşıyorsa ödenecek − net. Önceden paket ham `invoices.vat`'ı yazıyordu: içe aktarılmış ve tutarı panelde
+// faturada yazan KDV toplamı (Paraşüt'ün `vat`'ı) artıysa ve net tutarın %20'sini (+1 ₺) aşmıyorsa o; 0, boş ya da bu
+// sınırı aşıyorsa ödenecek − net. İadede (eksi `vat`) yazan KDV kullanılmaz: her zaman ödenecek − net. Önceden paket ham `invoices.vat`'ı yazıyordu: içe aktarılmış ve tutarı panelde
 // değişmiş faturada 0 çıkıyordu. Veritabanı yok.
 // Çalıştırma: npx tsx --test tests/muhasebe-paketi-kdv.test.ts
 
@@ -74,18 +74,48 @@ test("kural: yazılı KDV doluysa ve tutar taşıyorsa o; 0, boş ya da saçmays
   assert.equal(roundedPurchaseVat(o.tevkifat), 200, "tevkifatlı: yazılı KDV toplamı (ödenecek − net 100 değil)");
   assert.equal(roundedPurchaseVat(o.oiv), 200, "ÖİV'li: yazılı KDV (ödenecek − net 275 değil)");
   assert.equal(roundedPurchaseVat(o.sacma), 2_100, "net tutarın %20'sini aşan vat yok sayılır");
-  assert.equal(roundedPurchaseVat(o.iade), -190, "iade eksi");
+  assert.equal(roundedPurchaseVat(o.iade), -190, "iade eksi (ödenecek − net; yazan −190 ile burada aynı)");
   assert.equal(roundedPurchaseVat(o.kurus), 18.34, "kuruşa yuvarlı");
   const degismis = tutariDegismis();
   assert.equal(degismis.vat, 0, "tutar değişince vat 0 yazılır");
   assert.equal(roundedPurchaseVat(degismis), 1_800, "tutarı değişmiş: yeni ödenecek − net");
-  // Yazılı KDV geçerliyse paketin bugünkü değeri (ham vat) değişmez: düzeltme yalnız vat'sız ya da geçersiz satıra dokunur
-  for (const i of Object.values(o)) {
-    const vat = i.vat ?? 0;
-    if (vat !== 0 && purchaseVat(i) === vat) assert.equal(roundedPurchaseVat(i), vat, `${i.invoiceNo}: yazılı KDV korunur`);
+  // Beklenen değer tablosu (elle hesaplanmış): `yazili` paketin PR öncesi yazdığı ham vat. Artı ve tutarın taşıdığı yazılı
+  // KDV korunur (Paraşüt, tevkifat, ÖİV); değişen yalnız vat'sız, saçma büyük ve iade satırları.
+  const BEKLENEN: Record<keyof typeof ORNEKLER, { yazili: number; kdv: number }> = {
+    elle: { yazili: 0, kdv: 95 },
+    aktarilmis: { yazili: 0, kdv: 2_016 },
+    parasut: { yazili: 400, kdv: 400 },
+    tevkifat: { yazili: 200, kdv: 200 },
+    oiv: { yazili: 200, kdv: 200 },
+    sacma: { yazili: 6_000, kdv: 2_100 },
+    iade: { yazili: -190, kdv: -190 },
+    kurus: { yazili: 0, kdv: 18.34 },
+  };
+  for (const [k, b] of Object.entries(BEKLENEN) as [keyof typeof ORNEKLER, { yazili: number; kdv: number }][]) {
+    assert.equal(o[k].vat ?? 0, b.yazili, `${k}: örneğin yazılı KDV'si`);
+    assert.equal(roundedPurchaseVat(o[k]), b.kdv, `${k}: paketin ve çalışma kitabının KDV'si`);
   }
+  for (const k of ["parasut", "tevkifat", "oiv"] as const) assert.equal(BEKLENEN[k].kdv, BEKLENEN[k].yazili, `${k}: yazılı KDV korunur`);
   // Tek kaynak: purchaseVat'ın kuruşa yuvarlanmışı, çalışma kitabının eski round2(purchaseVat) ile aynı formül
   for (const i of [...Object.values(o), degismis]) assert.equal(roundedPurchaseVat(i), Math.round(purchaseVat(i) * 100) / 100, String(i.invoiceNo));
+});
+
+test("iade: yazan (eksi) KDV kullanılmaz, ödenecek − net; tevkifatlı ve ÖİV'li iadede yazan KDV'den farklı", () => {
+  // Paraşüt'ün tevkifatlı iadesi (item_type refund; gross 1.000, total_vat 200, total_vat_withholding 100, net_total 1.100):
+  // billToDraft amount −1.000, vat −200, payable −1.100 eşler. Aynı fatura iade olmasa 200 çıkar (yazan KDV).
+  const iadeTevkifat = fatura("IADE-TEVKIFAT", { amount: -1_000, discount: 0, payable: -1_100, vat: -200, source: "parasut", externalId: "5" });
+  assert.equal(roundedPurchaseVat(iadeTevkifat), -100, "tevkifatlı iade: ödenecek − net (yazan −200 değil)");
+  const satis = { ...iadeTevkifat, amount: 1_000, payable: 1_100, vat: 200 };
+  assert.equal(roundedPurchaseVat(satis), 200, "aynı fatura iade olmasa yazan KDV");
+  // ÖİV'li iade: yazan KDV −200, ödenecek − net −275
+  const iadeOiv = fatura("IADE-OIV", { amount: -1_000, discount: 0, payable: -1_275, vat: -200, source: "parasut", externalId: "6" });
+  assert.equal(roundedPurchaseVat(iadeOiv), -275, "ÖİV'li iade: ödenecek − net (yazan −200 değil)");
+  // Ana dışa aktarım da aynı rakamı yazar (tek kaynak); paketin Özet notu iadeyi söyler
+  const kitap = kitapKdv([iadeTevkifat, iadeOiv]);
+  assert.equal(kitap.satir.get("IADE-TEVKIFAT"), -100);
+  assert.equal(kitap.satir.get("IADE-OIV"), -275);
+  assert.equal(kurus(packageSummary(paket(AY, [iadeTevkifat, iadeOiv])).invoiceVat), kurus(kitap.toplam));
+  assert.match(INVOICE_VAT_NOTE, /yoksa ve iadede ödenecek − KDV hariç net tutar/);
 });
 
 /** Yükleyicinin (src/server/muhasebe/paket.ts loadPackageData) satırı: tutarlar faturadan, KDV roundedPurchaseVat */
@@ -178,7 +208,7 @@ test("paketin dosyası: Faturalar'ın KDV sütunu ve TOPLAM'ı hesaplanan KDV'yi
   const i = ozet.indexOf("Faturaların KDV'si");
   assert.ok(i >= 0);
   assert.deepEqual(ozet.slice(i, i + 3), ["Faturaların KDV'si", "2311", INVOICE_VAT_NOTE]);
-  assert.equal(INVOICE_VAT_NOTE, "Faturada yazan KDV toplamı (Paraşüt); yoksa ödenecek − KDV hariç net tutar");
+  assert.equal(INVOICE_VAT_NOTE, "Faturada yazan KDV toplamı (Paraşüt); yoksa ve iadede ödenecek − KDV hariç net tutar");
 });
 
 test("tek kaynak: paketin yükleyicisi ve çalışma kitabının Faturalar sekmesi roundedPurchaseVat kullanır, ham vat yazmaz", () => {

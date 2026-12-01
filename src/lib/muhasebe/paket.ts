@@ -167,7 +167,7 @@ export interface PackageSummary {
  * Özet'in "Faturaların KDV'si" satırının açıklaması: kural (src/lib/kdv.ts roundedPurchaseVat; docs/MUHASEBE-PAKETI.md ›
  * Faturaların KDV'si)
  */
-export const INVOICE_VAT_NOTE = "Faturada yazan KDV toplamı (Paraşüt); yoksa ödenecek − KDV hariç net tutar";
+export const INVOICE_VAT_NOTE = "Faturada yazan KDV toplamı (Paraşüt); yoksa ve iadede ödenecek − KDV hariç net tutar";
 
 /**
  * Paketin rakam özeti: Özet sekmesi ve e-posta. Karar bekleyen kayıt toplama girmez. Faturaların KDV'si satırların

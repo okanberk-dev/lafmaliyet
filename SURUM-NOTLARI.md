@@ -9,7 +9,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Muhasebe**
 - Muhasebeci paketinde faturaların KDV'si düzeldi: KDV'si yazılmamış faturalarda (içe aktarılanlar, tutarı panelde
   değiştirilenler) KDV 0 görünüyordu; artık ödenecek tutardan KDV hariç tutar çıkarılarak bulunur, faturada KDV yazıyorsa o
-  kullanılır. Paket ile Dışa aktar dosyasının Faturalar sekmesi aynı rakamı gösterir. Daha önce e-postayla gitmiş paketler
+  kullanılır (iade faturalarında her zaman ödenecek tutardan bulunur). Paket ile Dışa aktar dosyasının Faturalar sekmesi aynı rakamı gösterir. Daha önce e-postayla gitmiş paketler
   eski rakamla kalır; geçmiş bir ayın paketi yeniden indirilince doğru KDV çıkar. Gelir-gider ve kâr değişmez.
 
 ## 0.2.0 (1 Aralık 2026)
