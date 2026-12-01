@@ -9,7 +9,17 @@ Etiketler:
 
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
-## Bitenler (25 Kasım – 1 Aralık 2026)
+## Bitenler (25 Kasım – 2 Aralık 2026)
+
+- **MK4-b1: panelde eski kasa metinleri sade "Eski kasa" diline** (2 Aralık; dal `mk4b1-eski-kasa-metinleri`; sürüm 0.8.2, yalnız
+  metin: veri, uç ve rakam değişmedi; [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) §5.1):
+  kasa adı değişmezi tek yerde (`src/lib/asilpos/kasa-adi.ts`, `ESKI_KASA`; yalnız gösterim etiketi, veritabanına ve kasaya giden
+  hiçbir değer değil; hâl ekleri `kasaHal`, `kasaIc`), ekranlar, Ayarlar › Eski kasa geçmişi, Site menüsü "Eski kasa adları",
+  Günlük işler "Eski kasa verisi (kaldırıldı)", muhasebe paketi "Eski kasa Z no / Z toplamı", asistan istemi ve okuma araçları,
+  `docs/*.md` ve `npm run asistan:bilgi`; Kasa gün görünümünde "Eski kasa kaydı" ve "Panelde yazılan rapor" (ladmin yazısı gitti),
+  Karşılaştırma bölümü, "farklı" rozeti ve uyarı kartları (föy uyarıları, belgede olmayan alanlar, ham XML, gün açıkken alındı)
+  kalktı. `src` altında yorum dışı satırda "ModPOS" yok (tek istisna fotoğraf okuma istemleri; `tests/modpos-gorunmez.test.ts`).
+  Sıradaki: MK4-b2 (tablolar, kopya, çift yazma).
 
 - **MK4-b tasarımı: ModPOS'un görünen izleri ve verisinin panele alınması** (1 Aralık; dal `mk4b-modpos-veri-tasarim`; yalnız belge,
   [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) ve
