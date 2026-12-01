@@ -26,7 +26,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings, Staff, StaffKind } from "@/lib/calc/types";
 import { linkValue, parseLinkValue, type StaffLinkOptions } from "@/lib/staff-link";
 import { monthLabel, num, pct, tl } from "@/lib/format";
-import { fromMonthText, sgkOffLegal, sgkOffLegalText } from "@/lib/month-settings";
+import { fromMonthText, sgkOffLegal, sgkOffLegalText, unionClosedMonths } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteStaffVersion, endStaff, saveStaff, saveStaffRates } from "@/server/actions/costs";
 
@@ -179,6 +179,7 @@ export function StaffEditor({
   settings,
   currentMonth,
   closed,
+  sgkSettled,
   months,
   branches,
   links,
@@ -195,6 +196,8 @@ export function StaffEditor({
   currentMonth: string;
   /** Hesabı olan kapanmış aylar */
   closed: string[];
+  /** İşletme genelinin hesabı oturmuş ayları (şube seçiliyken de; history-text.ts sgkSettledMonths). SGK uyarısı ve cümlesi bunu okur */
+  sgkSettled: string[];
   /** "Hangi aydan itibaren?" listesindeki aylar */
   months: string[];
   branches: StaffBranches;
@@ -219,11 +222,13 @@ export function StaffEditor({
   const ratesId = useId();
   const [ratesOpen, setRatesOpen] = useState(false);
   const savedRates = ratesByMonth[eff.month] ?? rates;
+  // Ekranın kapalı ayları: hesabı oturmuş aylar (`closed`) ∪ dönem kapanışı (docs/AYARLAR.md §5). Açıklama satırı ve uyarı aynı listeyi okur
+  const closedAll = unionClosedMonths(sgkSettled, effectiveMonths.closed);
   // Yasal orandan farklı, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil: açık geçen ay eski oranla kalmış olabilir)
   const sgkOff = sgkOffLegal(
     Object.fromEntries(Object.entries(ratesByMonth).map(([m, x]) => [m, x.isverenSgk])),
     effectiveMonths.months,
-    effectiveMonths.closed,
+    closedAll,
     sgkLegal.rate,
   );
   const [r, setR] = useState<RateTexts>(() => toRateTexts(savedRates));
@@ -915,7 +920,11 @@ export function StaffEditor({
                 <EffectivePicker className="mt-3" value={eff} onChange={setEff} months={effectiveMonths} idPrefix="sgk-oran" />
                 <p className="mt-2.5 text-xs leading-5 text-ink-mute">
                   Yüzde olarak yazın: 14 ya da %14. Oranlar seçilen aydan geçer; önceki aylar kendi oranıyla kalır
-                  {closed.length ? ` (kapalı aylar: ${spanText(closed)})` : ""}.
+                  {closedAll.length ? ` (kapalı aylar: ${spanText(closedAll)})` : ""}.
+                  {/* Sunucunun ve seçicinin kuralı: Dönem kapanışı'ndaki ay seçilemez, "şu aydan itibaren" kipinde son dönem kapanışı ayına kadar hiçbir ay seçilemez; hesabı oturmuş ayı seçmek o ayı (şu aydan itibaren kipinde sonrakileri de) yeni oranla yeniden hesaplar */}
+                  {closedAll.some((m) => !effectiveMonths.closed.includes(m))
+                    ? " Bunlardan Ayarlar › Dönem kapanışı'ndakiler seçilemez, \"şu aydan itibaren\" kipinde de son dönem kapanışı ayına kadar olan aylar seçilemez; öbür kapalı aylardan birini seçerseniz o ay (\"şu aydan itibaren\" kipinde sonraki aylar da) yeni oranla yeniden hesaplanır."
+                    : ""}
                 </p>
                 {/* Sahibin kararı (30 Kasım 2026): teşvik yok, işveren SGK yasal oran; açık en eski aydan itibaren girilir */}
                 <p className="mt-1.5 text-xs leading-5 text-ink-mute">

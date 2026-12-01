@@ -9,6 +9,14 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## SGK-UYARI (1 Aralık 2026): uyarı ekranın kapalı aylarını okur (dal sgk-uyarisi-kapali-aylar)
+
+Canlıda (L10 sonrası, Aralık'tan %19,75 girilince) Maaşlar "kapalı aylar: Temmuz–Kasım 2026" derken uyarı "Açık Temmuz 2026"
+diyordu: iki ayrı kapalı ay kaynağı (hesabı oturmuş aylar, `closedDataMonths`; Dönem kapanışı, `loadClosedPeriods`). Uyarı
+(`sgkOffLegal`) ve Maaşlar'ın cümlesi artık ikisinin birleşimini (`unionClosedMonths`) okur. Sunucu kilidi değişmedi: ay
+bazlı ayarda yalnız Dönem kapanışı kilitler (geçmiş düzeltme belgeli özellik, hesabı oturmuş ayın "yeniden aç" yolu yok);
+Maaşlar'ın cümlesi bunu söyler. İki kavramın tablosu ve gerekçe docs/AYARLAR.md §5. Göç yok, rakam değişmedi.
+
 ## MP5 (1 Aralık 2026): ModPOS dönemi beslemesinde içe aktarılan gün esas (dal mp5-modpos-ice-aktarim-esas)
 
 `modpos-gunler` ucunda kaynak sırası içe aktarılan > kasa raporu > föy (`MODPOS_UC_SIRASI`); Kasa raporu › Günden güne

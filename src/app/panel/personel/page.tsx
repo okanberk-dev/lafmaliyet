@@ -17,7 +17,7 @@ import { loadStaffLinkOptions } from "@/server/data/staff-links";
 import { loadEffectiveMonths } from "@/server/month-settings-view";
 import type { StaffLinkOptions } from "@/lib/staff-link";
 
-import { choiceMonths, closedDataMonths, staffDeleteBlocker } from "../giderler/history-text";
+import { choiceMonths, closedDataMonths, sgkSettledMonths, staffDeleteBlocker } from "../giderler/history-text";
 import { StaffEditor, type StaffBranches, type StaffRow } from "./staff-editor";
 
 export const metadata: Metadata = { title: "Maaşlar" };
@@ -122,6 +122,7 @@ async function StaffContent() {
         settings={st}
         currentMonth={cur}
         closed={closed}
+        sgkSettled={sgkSettledMonths(model.ds, cur)}
         months={choiceMonths(cur, model.firstDataMonth)}
         branches={branches}
         links={links}
