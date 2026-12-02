@@ -77,11 +77,11 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       { date: yesterday, branchId: branch, zTotal: 1234.5, submittedByName: "Kasiyer" },
       { date: yesterday, branchId: otherBranch, zTotal: 98765.25, submittedByName: "Kasiyer" },
     ]);
-    // Ödemeler: kişi adlı maaş hatırlatıcısı (işletme geneli) ve iki şubenin aidatı, hepsi bugün
+    // Ödemeler: kişi adlı maaş hatırlatıcısı (işletme geneli) ve iki şubenin aidatı (Tür=Kira), hepsi bugün
     await db.insert(s.reminders).values([
       { title: "Zeynep maaşı", kind: "maas", amount: 28000, dueDate: today, anchorDate: today, repeat: "monthly" },
-      { title: "Birinci aidat", kind: "odeme", amount: 1500, dueDate: today, anchorDate: today, branchId: branch },
-      { title: "Ikinci aidat", kind: "odeme", amount: 2500, dueDate: today, anchorDate: today, branchId: otherBranch },
+      { title: "Birinci aidat", kind: "kira", amount: 1500, dueDate: today, anchorDate: today, branchId: branch },
+      { title: "Ikinci aidat", kind: "kira", amount: 2500, dueDate: today, anchorDate: today, branchId: otherBranch },
     ]);
     ({ belirtecUret } = await import("../src/server/asistan-ses/belirtec"));
     ({ POST } = (await import("../src/app/api/asistan-ses/arac/[ad]/route")) as unknown as { POST: Post });
@@ -244,18 +244,23 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     assert.match(text, /1 kalem bu kanalda gösterilmez \(panelde görünür\)\./);
   });
 
-  test("izin listesi: önceki turların sızıntıları asistan kanalında adsız ve tutarsız; Paraşüt faturaları ve kira görünür; MCP ve panel asistanı aynen", async () => {
+  test("izin listesi: önceki turların sızıntıları asistan kanalında adsız ve tutarsız; Paraşüt faturaları ve Tür=Kira / Fatura görünür ('Tümü'de şube etiketiyle); MCP ve panel asistanı aynen", async () => {
     await ayar(true);
     const soon = addDays(today, 2);
-    // Şubenin tek tam zamanlı personeli ve öteki şubenin personeli (tedarikçi adıyla aynı tam ad)
+    // "Tümü"de başlığa eklenen şube etiketi bir personelin adına benziyor ("Kirazlı"): kural ham başlığa bakar
+    const KIRAZLI = "kirazli";
+    await db.insert(s.branches).values({ ...DEFAULT_BRANCHES[1], id: KIRAZLI, name: "Kirazlı", sortOrder: 9 });
+    // Şubenin tek tam zamanlı personeli, öteki şubenin personeli (tedarikçi adıyla aynı tam ad) ve Kiraz Demir
     const personeller = await db
       .insert(s.staff)
       .values([
         { name: "Mehmet Kaya", netSalary: 31_111, branchId: branch() },
         { name: "Ali Yıldız", netSalary: 30_303, branchId: other() },
+        { name: "Kiraz Demir", netSalary: 29_292, branchId: other(), active: false },
       ])
       .returning({ id: s.staff.id });
-    const sizintilar = [
+    type Hatirlatici = { title: string; kind: "odeme" | "vergi" | "kira" | "maas" | "fatura" | "diger"; amount: number; note?: string; branchId?: string };
+    const sizintilar: Hatirlatici[] = [
       { title: "Ahmet maaş + SGK", kind: "odeme", amount: 41_234 },
       { title: "Zeynep haftalık ücret", kind: "odeme", amount: 7_321 },
       { title: "Ayşe ikramiye", kind: "odeme", amount: 5_432 },
@@ -266,12 +271,33 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       { title: "Kıdem ödemesi (Ayşe)", kind: "odeme", amount: 54_321 },
       { title: "SGK 12.345 ₺ Kasım", kind: "vergi", amount: 12_345 },
       { title: "Muhtasar ve stopaj", kind: "vergi", amount: 3_456 },
-    ] as const;
-    const isletme = [
+      // Dördüncü doğrulama: Tür=Ödeme / Diğer, ekranın başlık sezgisi kira, su, telefon, internet çıkarıyor
+      { title: "Kiraz haftalığı", kind: "odeme", amount: 8_801 },
+      { title: "Kiraz Demir", kind: "odeme", amount: 8_802 },
+      { title: "Kiraz - kıdem", kind: "odeme", amount: 8_803 },
+      { title: "Su yevmiye", kind: "odeme", amount: 8_804 },
+      { title: "Ayşe telefon parası", kind: "odeme", amount: 8_805 },
+      { title: "Ayşe internet desteği", kind: "diger", amount: 8_806 },
+      { title: "Garson haftalığı", kind: "odeme", amount: 8_807, branchId: KIRAZLI },
+      // Tür=Ödeme / Diğer işletme gideri de yalnız sayı
+      { title: "Elektrik", kind: "odeme", amount: 8_808 },
+      { title: "İnternet aboneliği", kind: "diger", amount: 8_809 },
+      { title: "Aidat", kind: "odeme", amount: 8_810 },
+      // Tür=Fatura / Kira ama ham başlıkta ya da notta personelin tam adı, ya da maaş kökü
+      { title: "Elektrik Mehmet Kaya", kind: "fatura", amount: 8_811 },
+      { title: "Telefon avansı", kind: "fatura", amount: 8_812 },
+      { title: "Kira avansı", kind: "kira", amount: 8_813 },
+      { title: "Doğalgaz", kind: "fatura", amount: 8_814, note: "Kaya Mehmet evi" },
+      { title: "Telefon Demir Kiraz", kind: "fatura", amount: 8_815, branchId: KIRAZLI },
+    ];
+    const isletme: Hatirlatici[] = [
       { title: "Dükkan kirası", kind: "kira", amount: 20_202 },
-      { title: "Elektrik", kind: "odeme", amount: 3_131 },
-      { title: "İnternet aboneliği", kind: "diger", amount: 606 },
-    ] as const;
+      { title: "Elektrik", kind: "fatura", amount: 3_131 },
+      // Hazır "Abonelik" şablonu Tür=Fatura yazar
+      { title: "Spotify", kind: "fatura", amount: 606 },
+      // "Tümü"de "Depo kirası · Kirazlı"
+      { title: "Depo kirası", kind: "kira", amount: 20_404, branchId: KIRAZLI },
+    ];
     const eklenen = await db
       .insert(s.reminders)
       .values([...sizintilar, ...isletme].map((o) => ({ ...o, dueDate: soon, anchorDate: soon })))
@@ -303,9 +329,11 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       .insert(s.userReminders)
       .values({ userId: ids.admin, title: "Mehmet'e 3.000 ₺ avans", dueDate: today, anchorDate: today })
       .returning({ id: s.userReminders.id });
-    const ADLAR = /Ahmet|Zeynep|Ayşe|Mehmet'e|Barista|Kasiyer|Garson|Kıdem|SGK|Muhtasar|Ali Yıldız|Elle Girilen|Kartsız|Süt Çiftliği|Kasım maaşı|avans/;
-    const TUTARLAR = /41234|41\.234|7321|7\.321|5432|5\.432|3\.000|27777|27\.777|26543|26\.543|6789|6\.789|54321|54\.321|12345|12\.345|3456|3\.456|17171|17\.171|1357|1\.357|2469|2\.469|4321|4\.321|31111|31\.111/;
-    const GORUNUR = ["Avansas", "Kaya Un Değirmeni", "Kargo", "Dükkan kirası", "Elektrik", "İnternet aboneliği"];
+    const ADLAR =
+      /Ahmet|Zeynep|Ayşe|Mehmet'e|Barista|Kasiyer|Garson|Kıdem|kıdem|SGK|Muhtasar|Ali Yıldız|Elle Girilen|Kartsız|Süt Çiftliği|Kasım maaşı|avans|Kiraz haftal|Kiraz Demir|Demir Kiraz|Kiraz - |yevmiye|İnternet|Aidat|Elektrik Mehmet|Kaya Mehmet|Doğalgaz/;
+    const TUTARLAR =
+      /41234|41\.234|7321|7\.321|5432|5\.432|3\.000|27777|27\.777|26543|26\.543|6789|6\.789|54321|54\.321|12345|12\.345|3456|3\.456|17171|17\.171|1357|1\.357|2469|2\.469|4321|4\.321|31111|31\.111|29292|29\.292|88[01]\d|8\.8[01]\d/;
+    const GORUNUR = ["Avansas", "Kaya Un Değirmeni", "Kargo", "Dükkan kirası", "Elektrik", "Spotify", "Depo kirası · Kirazlı"];
     try {
       // Asistan kanalı
       const odeme = await (await cagir("odemeler", ids.accountant, "accountant", { aralik: "hafta", nakitPlani: true })).text();
@@ -344,7 +372,10 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       const mcp = (ad: string, args: unknown) =>
         withBranchView(prefs, () => withBranchScope("hepsi", () => TOOLS.find((t) => t.name === ad)!.run(args as never, { base: "http://localhost:3111", now: new Date() })));
       const mOdeme = JSON.stringify(await mcp("odemeler", odemelerInput.parse({ aralik: "hafta", nakitPlani: true })));
-      for (const o of sizintilar) assert.ok(mOdeme.includes(JSON.stringify(o.title)), `MCP odemeler ${o.title}`);
+      for (const o of sizintilar) {
+        const baslik = o.branchId ? `${o.title} · Kirazlı` : o.title;
+        assert.ok(mOdeme.includes(JSON.stringify(baslik)), `MCP odemeler ${baslik}`);
+      }
       for (const n of ["Zeynep maaşı", "Ali Yıldız", "Elle Girilen Ltd", "Kartsız Tedarik", "Süt Çiftliği"]) assert.ok(mOdeme.includes(n), `MCP odemeler ${n}`);
       assert.match(mOdeme, /12345/, "MCP SGK tutarı aynen");
       assert.match(mOdeme, /"notlar":\[/, "MCP nakit planı notları aynen");
@@ -370,6 +401,7 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       for (const f of faturalar) await db.delete(s.invoices).where(eq(s.invoices.id, f.id));
       for (const k of kartlar) await db.delete(s.suppliers).where(eq(s.suppliers.id, k.id));
       for (const p of personeller) await db.delete(s.staff).where(eq(s.staff.id, p.id));
+      await db.delete(s.branches).where(eq(s.branches.id, KIRAZLI));
     }
   });
 

@@ -19,10 +19,11 @@ Plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` (sahip 2 Aralık'ta 6 kararla ona
 `pendingFor` src/server/assistant-reads), `ayar.ts`, `araclar.ts` (tek kaynak). Uç `src/app/api/asistan-ses/arac/[ad]/route.ts`.
 İşlem geçmişi: `runViaAsistanSes`, görünüş `src/lib/activity-via.ts`. Kararlar: muhasebeci Bugün'ü açamadığı için `bugun_ozeti`
 ona kapalı; `asilpos_durumu`, `urun_karliligi`, `zam_etkisi` yalnız yönetici; `ara` muhasebe.oku; çok şubeli daraltılmış kapsamda
-şube adı zorunlu; bu kanalda zil okunmaz. Kişisel ücret (üç doğrulama turundan sonra İZİN LİSTESİ; sözleşmede "Kişisel ücret"):
+şube adı zorunlu; bu kanalda zil okunmaz. Kişisel ücret (doğrulama turlarından sonra İZİN LİSTESİ; sözleşmede "Kişisel ücret"):
 `src/lib/kisisel-ucret.ts` yalnız bu kanalda (araç bağlamında `sesKanali`): ödeme kalemi adı ve tutarıyla yalnız Paraşüt'ten
-gelen, kartlı ve tedarikçisi personelin tam adı olmayan fatura ya da kategorisi kira, fatura, abonelik olan hatırlatıcıysa
-görünür; gerisi (maaş, SGK, vergi, Tür ödeme / diğer, faturasız borç, elle girilen fatura) yalnız sayı ("N kalem bu kanalda
+gelen, kartlı ve tedarikçisi personelin tam adı olmayan fatura ya da KAYITLI türü Kira / Fatura (Abonelik) olan, ham başlığında
+ve notunda personelin tam adı, ham başlığında maaş kökü olmayan hatırlatıcıysa görünür (başlık sezgisi `reminderCategory`
+kullanılmaz; dördüncü tur); gerisi (maaş, SGK, vergi, Tür ödeme / diğer, faturasız borç, elle girilen fatura) yalnız sayı ("N kalem bu kanalda
 gösterilmez"), toplamı ve vadesi yok. `tedarikci_ozeti` yalnız Paraşüt faturası olan tedarikçiler (yalnız Paraşüt faturalarıyla,
 cari hesapsız); `ay_ozeti` yalnız ciro, mal maliyeti, toplam gider, kâr, marj ve süren ayda ay sonu kâr tahmini; nakit planı
 yalnız haftalık net ve bakiye, eksi hafta; `bekleyen_isler` yalnız sayı ve saat. Sözcük ve ad listeleri kalktı. MCP ve panel

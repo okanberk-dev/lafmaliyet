@@ -94,17 +94,23 @@ ve ikon kuralı (`reminderCategory`) değişmez.
    personelin **tam** adı değilse (ad ve soyad birlikte; sıra, noktalama ve büyük / küçük harf serbest: "Ali Yıldız",
    "YILDIZ ALİ"; üç parçalı adda ad + soyad da). Soyad tek başına ("Kaya Un Değirmeni") ya da şirket adının parçası olan tam
    ad ("Mehmet Kaya Gıda Ltd") gizlemez. Personel tablosunun bütün şubeleri, etkin ve pasif okunur.
-2. Hatırlatıcının ekrandaki kategorisi izin listesindeyse: **kira** (kira, aidat), **fatura** (elektrik, su, doğalgaz,
-   telefon; Tür=Fatura) ya da **abonelik** (internet, yazılım, lisans, üyelik, bulut). Kategori başlıktan çıkıyorsa (Tür
-   Ödeme, Diğer, Vergi) başlık ekranın maaş köklerini (maaş, bordro, avans) taşımamalı: "Telefon avansı" ekranda fatura
-   görünür, bu kanalda görünmez.
+2. Bir hatırlatıcıysa ve şu üç koşul **birlikte** sağlanıyorsa (hatırlatıcının veritabanındaki kaydıyla):
+   1. **kayıtlı türü** (`reminders.kind`) tam olarak Kira, Fatura ya da Abonelik (Abonelik bugün ayrı bir tür değil; hazır
+      "Abonelik" şablonu Tür=Fatura yazar);
+   2. **ham başlıkta** ("Tümü"de eklenen " · Şube" etiketi olmadan) ve **notta** bir personelin tam adı (ad + soyad birlikte,
+      sıra ve araya giren sözcük serbest: "Elektrik Mehmet Kaya", "Kaya telefonu Mehmet") geçmiyor;
+   3. ham başlıkta maaş kökü (maaş, bordro, avans) yok.
 
-Başka her şey **adsız, tutarsız ve vadesiz yalnız sayıdır** ("N kalem bu kanalda gösterilmez (panelde görünür)"): maaş,
-SGK / SSK / Bağkur, vergi (KDV, muhtasar, stopaj), Tür=Ödeme ya da Diğer serbest başlıklı hatırlatıcı, faturasız (cari) borç,
-elle girilen fatura, kartsız fatura, şube adıyla birleşik başlıklar dahil. Gizlenenlerin toplamı hiçbir alanda verilmez;
-görünen toplamlar yalnız görünen kalemlerden. Kategori seçimi: `reminderCategory`'nin sekiz kategorisinden işletme gideri
-olduğu açık olan üçü; sigorta ve kredi taksitinin kategorisi yok ("Ödeme"), bu yüzden sayı olarak döner (Tür=Fatura ile
-girilirse görünür).
+   Ekranın başlık sezgisi (`reminderCategory`) bu kararda **hiç kullanılmaz**: Tür=Ödeme "Elektrik", Tür=Diğer "İnternet
+   aboneliği", Tür=Ödeme "Aidat" de, başlıktan kira, su, telefon ya da internet çıkan "Kiraz haftalığı", "Su yevmiye",
+   "Ayşe telefon parası", "Garson haftalığı · Kirazlı" de yalnız sayıdır. Görünür: Tür=Kira "Dükkan kirası" (Tümü'de
+   "Dükkan kirası · Kirazlı" da), Tür=Fatura "Elektrik", şablondan "Spotify"; gizli: Tür=Fatura "Elektrik Mehmet Kaya",
+   Tür=Fatura "Telefon avansı", Tür=Kira "Kira avansı".
+
+Başka her şey **adsız, tutarsız ve vadesiz yalnız sayıdır** ("N kalem bu kanalda gösterilmez (panelde görünür)"): Tür=Maaş,
+Vergi / SGK, Ödeme ve Diğer hatırlatıcılar (başlığı ne olursa olsun), faturasız (cari) borç, elle girilen fatura, kartsız
+fatura. Gizlenenlerin toplamı hiçbir alanda verilmez; görünen toplamlar yalnız görünen kalemlerden. Sigorta, kredi taksiti
+gibi işletme giderleri Tür=Fatura ile girilirse görünür.
 
 | Araç | Bu kanalda |
 | --- | --- |
@@ -116,8 +122,8 @@ girilirse görünür).
 
 Bilinen sınırlar:
 
-- Tür=Kira ya da Tür=Fatura seçilmiş hatırlatıcı başlığı ne olursa olsun görünür (ekranda da öyle görünür); türü yanlış
-  seçmek kalemi açar.
+- Tür=Kira ya da Tür=Fatura seçilmiş hatırlatıcı, başlığında ve notunda personelin tam adı ya da maaş kökü yoksa görünür;
+  türü yanlış seçip yalnız ad ("Ayşe") ya da takma ad yazmak kalemi açar.
 - Nakit planının haftalık neti ve toplam gider maaşı içerir (kalem adı ve kırılım yok).
 - Görünen Paraşüt faturasının kategorisine bakılmaz.
 

@@ -1,7 +1,7 @@
 // Asistanın (ElevenLabs ajanı) sesli kanalının İZİN LİSTESİ (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel
 // ücret). Sahibin kararı (EL1 planı §12 karar 3 ve 6; plan §3.6): kişi başı ücret verisi ElevenLabs'e ve LLM'ine gitmez.
 // Önceki üç doğrulamanın bütün sızıntı örnekleri bu kanalda adsız ve tutarsız (yalnız sayı); Paraşüt tedarikçi faturaları
-// ve kira, elektrik, abonelik hatırlatıcıları görünür; ay özeti ve nakit planı yalnız izinli alanlar. Aynı girdiler Claude
+// ve kayıtlı türü Kira ya da Fatura olan (ham başlıkta personelin tam adı ve maaş kökü olmayan) hatırlatıcılar görünür; ay özeti ve nakit planı yalnız izinli alanlar. Aynı girdiler Claude
 // bağlantısı (MCP) ve panel asistanı yolunda (izin listesi verilmeden) main'deki gibi aynen. Saf; veritabanı ve ağ yok.
 // Çalıştırma: npx tsx --test tests/asistan-kisisel-ucret.test.ts
 
@@ -17,13 +17,15 @@ import {
   gizliNotu,
   gorunenOdemeler,
   hatirlaticiGorunur,
-  IZINLI_KATEGORILER,
+  IZINLI_TURLER,
   sesAyOzeti,
   sesBekleyenIsler,
   sesKurali,
   sesNakitPlani,
   sesTedarikcileri,
   tamAdDenetimi,
+  tamAdIcerikDenetimi,
+  type HamHatirlatici,
 } from "../src/lib/kisisel-ucret";
 import { monthSummary } from "../src/lib/mcp/answers/month";
 import { upcomingPayments } from "../src/lib/mcp/answers/payments";
@@ -37,17 +39,20 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 const TODAY = "2026-12-02";
 const ctx = { base: "https://panel.ornek.test" };
 
-/** Personel tablosu (etkin ve pasif): Mehmet Kaya, Selin Ak, Ali Yıldız */
-const PERSONEL = ["Mehmet Kaya", "Selin Ak", "Ali Yıldız"];
+/** Personel tablosu (etkin ve pasif): Mehmet Kaya, Selin Ak, Ali Yıldız, Kiraz Demir */
+const PERSONEL = ["Mehmet Kaya", "Selin Ak", "Ali Yıldız", "Kiraz Demir"];
 
+/** Hatırlatıcıların veritabanındaki kaydı (kimlikle): kayıtlı tür, ham başlık (şube etiketi yok), not */
+const HAM = new Map<number, HamHatirlatici>();
 let nextId = 1;
-function kalem(title: string, kind: ReminderKind = "odeme", over: Partial<UpcomingItem> = {}): UpcomingItem {
+/** `ham`: "Tümü"de şube etiketi eklenmeden önceki başlık (kayıttaki) */
+function kalem(title: string, kind: ReminderKind | "abonelik" = "odeme", over: Partial<UpcomingItem> = {}, ham = title): UpcomingItem {
   const dueDate = over.dueDate ?? "2026-12-04";
-  return {
+  const i: UpcomingItem = {
     ref: `reminder:${nextId}`,
     source: "reminder",
     sourceId: nextId++,
-    kind,
+    kind: kind as ReminderKind,
     title,
     detail: null,
     amount: 10_000,
@@ -58,6 +63,8 @@ function kalem(title: string, kind: ReminderKind = "odeme", over: Partial<Upcomi
     repeat: "none",
     ...over,
   };
+  if (i.source === "reminder") HAM.set(i.sourceId, { kind, title: ham, note: i.detail });
+  return i;
 }
 /** Paraşüt faturası (kartlı); `parasut: false` elle girilen, `kart: false` kartsız */
 const PARASUT = new Set<number>();
@@ -68,7 +75,7 @@ function fatura(title: string, amount: number, o: { parasut?: boolean; kart?: bo
 }
 const cari = (title: string, amount: number, detail = "Faturasız alım") => kalem(title, "odeme", { source: "cari", detail, amount, supplierId: 7 });
 
-/** Önceki üç doğrulamanın sızıntı örnekleri (hatırlatıcı ve borç): bu kanalda adsız ve tutarsız */
+/** Önceki dört doğrulamanın sızıntı örnekleri (hatırlatıcı ve borç): bu kanalda adsız ve tutarsız */
 const SIZINTILAR: UpcomingItem[] = [
   kalem("Ahmet maaş + SGK", "odeme", { amount: 41_234 }),
   kalem("Zeynep haftalık ücret", "odeme", { amount: 7_321 }),
@@ -90,9 +97,35 @@ const SIZINTILAR: UpcomingItem[] = [
   kalem("Bağkur", "diger", { amount: 4_567 }),
   kalem("Muhtasar ve stopaj", "vergi", { amount: 3_456 }),
   // Şube adıyla birleşik başlık ("Tümü"de başlığa şube eklenir; şubenin adı bir personelin soyadı)
-  kalem("Garson haftalığı · Kaya", "odeme", { amount: 6_790 }),
+  kalem("Garson haftalığı · Kaya", "odeme", { amount: 6_790 }, "Garson haftalığı"),
   // Başlıktan çıkan işletme kategorisi maaş kökünü de taşıyor
   kalem("Telefon avansı Ali", "odeme", { amount: 2_222 }),
+  // Dördüncü doğrulama: Tür=Ödeme / Diğer, başlıktan kira, su, telefon, internet çıkıyor (ekranın sezgisi)
+  kalem("Kiraz haftalığı", "odeme", { amount: 7_771 }),
+  kalem("Kiraz Demir", "odeme", { amount: 7_772 }),
+  kalem("Kiraz - kıdem", "odeme", { amount: 7_773 }),
+  kalem("Su yevmiye", "odeme", { amount: 7_774 }),
+  kalem("Garson haftalığı · Kirazlı", "odeme", { amount: 7_775 }, "Garson haftalığı"),
+  kalem("Ayşe telefon parası", "odeme", { amount: 7_776 }),
+  kalem("Ayşe internet desteği", "diger", { amount: 7_777 }),
+  // Tür=Ödeme / Diğer işletme gideri de artık yalnız sayı (başlığa bakılmaz)
+  kalem("Elektrik", "odeme", { amount: 7_778 }),
+  kalem("İnternet aboneliği", "diger", { amount: 7_779 }),
+  kalem("Spotify", "odeme", { amount: 7_780 }),
+  kalem("Aidat", "odeme", { amount: 7_781 }),
+  kalem("Kira · Marina", "odeme", { amount: 7_782 }, "Kira"),
+  // Tür=Fatura / Kira ama ham başlıkta personelin tam adı (sıra serbest, araya sözcük girebilir) ya da maaş kökü
+  kalem("Elektrik Mehmet Kaya", "fatura", { amount: 7_783 }),
+  kalem("Kaya telefonu Mehmet", "fatura", { amount: 7_784 }),
+  kalem("Telefon avansı", "fatura", { amount: 7_785 }),
+  kalem("Kira avansı", "kira", { amount: 7_786 }),
+  kalem("Abonelik bordro", "fatura", { amount: 7_787 }),
+  // Tür=Fatura, başlık nötr ama notta personelin tam adı
+  kalem("Elektrik", "fatura", { amount: 7_788, detail: "Selin Ak'ın evi" }),
+  // "Tümü"de şube etiketli, ham başlıkta personelin tam adı
+  kalem("Telefon Ali Yıldız · Marina", "fatura", { amount: 7_789 }, "Telefon Ali Yıldız"),
+  // Kaydı bulunmayan hatırlatıcı (okuma arasında silinmiş)
+  { ...kalem("Kira", "kira", { amount: 7_790 }), sourceId: 99_999 },
   // Faturasız borç (cari): adı ve kalemi ne olursa olsun
   cari("Süt Çiftliği", 4_321, "Faturasız alım · Kasım maaşı"),
   cari("Kaya Un Değirmeni", 3_210, "Faturasız alım · un"),
@@ -102,10 +135,10 @@ const SIZINTILAR: UpcomingItem[] = [
   fatura("Elle Girilen Ltd", 1_357, { parasut: false }),
   fatura("Kartsız Tedarikçi", 24_680, { kart: false }),
 ];
-const ADLAR = /Ahmet|Zeynep|yevmiye|Ayşe|Ali prim|Mehmet'e|Barista|Fatma|Kasiyer|Stajyer|Elif|Garson|Kıdem|SGK|Bağkur|Muhtasar|Telefon avansı|Süt Çiftliği|Yıldız|YILDIZ|Elle Girilen|Kartsız|maaş/;
-const TUTARLAR = /41234|7321|1987|5432|2468|29876|3000\b|28001|9001|26543|8765|6789|54321|12345|4567|3456|6790|2222|4321|3210|17171|17172|1357|24680/;
+const ADLAR = /Ahmet|Zeynep|yevmiye|Ayşe|Ali prim|Mehmet'e|Barista|Fatma|Kasiyer|Stajyer|Elif|Garson|Kıdem|kıdem|SGK|Bağkur|Muhtasar|Telefon avansı|Süt Çiftliği|Yıldız|YILDIZ|Elle Girilen|Kartsız|maaş|Kiraz haftal|Kiraz Demir|Kiraz - |Aidat|Marina|avans|bordro|Elektrik Mehmet|Kaya telefonu|Ali Yıldız/;
+const TUTARLAR = /41234|7321|1987|5432|2468|29876|3000\b|28001|9001|26543|8765|6789|54321|12345|4567|3456|6790|2222|4321|3210|17171|17172|1357|24680|77[789]\d/;
 
-/** Görünür kalmalı: Paraşüt tedarikçi faturaları ve işletme gideri hatırlatıcıları */
+/** Görünür kalmalı: Paraşüt tedarikçi faturaları ve kayıtlı türü Kira / Fatura olan işletme hatırlatıcıları */
 const GORUNUR: UpcomingItem[] = [
   fatura("Avansas", 1_111),
   fatura("Kaya Un Değirmeni", 12_340),
@@ -113,57 +146,81 @@ const GORUNUR: UpcomingItem[] = [
   fatura("Primagaz", 6_660),
   fatura("Mehmet Kaya Gıda Ltd", 5_550),
   kalem("Kira", "kira", { amount: 20_000 }),
-  kalem("Kira · Kaya", "kira", { amount: 20_001 }),
-  kalem("Elektrik", "odeme", { amount: 3_100 }),
+  kalem("Dükkan kirası", "kira", { amount: 20_202 }),
+  // "Tümü"de şube etiketi ham başlıkta değil (şubenin adı bir personelin soyadı ya da adına benziyor)
+  kalem("Kira · Kaya", "kira", { amount: 20_001 }, "Kira"),
+  kalem("Dükkan kirası · Kirazlı", "kira", { amount: 20_203 }, "Dükkan kirası"),
+  kalem("Elektrik", "fatura", { amount: 3_100 }),
+  kalem("Elektrik · Kaya", "fatura", { amount: 3_101 }, "Elektrik"),
   kalem("Doğalgaz faturası", "fatura", { amount: 2_100 }),
-  kalem("İnternet aboneliği", "diger", { amount: 600 }),
-  kalem("Spotify", "odeme", { amount: 120 }),
-  kalem("Aidat", "odeme", { amount: 1_500 }),
+  // Hazır "Abonelik" şablonu Tür=Fatura yazar; ileride ayrı tür olursa o da izin listesinde
+  kalem("Spotify", "fatura", { amount: 120 }),
+  kalem("Netflix", "abonelik", { amount: 121 }),
+  // Soyad ya da ad tek başına tam ad değildir; notta tam ad olmayan not
+  kalem("Kaya Market elektriği", "fatura", { amount: 2_400, detail: "Mehmet'in değil" }),
 ];
 
-const kural = sesKurali({ personelAdlari: PERSONEL, parasutFaturalari: PARASUT });
+const kural = sesKurali({ personelAdlari: PERSONEL, parasutFaturalari: PARASUT, hatirlaticilar: HAM });
 
 // ---------------------------------------------------------------- Ödeme kalemi
 
-test("izin listesi: kategoriler kira, fatura, abonelik; başlıktan çıkan kategori maaş kökü taşımaz", () => {
-  assert.deepEqual([...IZINLI_KATEGORILER], ["kira", "fatura", "abonelik"]);
+test("izin listesi: kayıtlı tür Kira, Fatura (Abonelik); başlıktan tür çıkarılmaz; ham başlıkta tam ad ve maaş kökü yok", () => {
+  assert.deepEqual([...IZINLI_TURLER], ["kira", "fatura", "abonelik"]);
+  const tamAd = tamAdIcerikDenetimi(PERSONEL);
+  const h = (title: string, kind: string, note: string | null = null) => hatirlaticiGorunur({ kind, title, note }, tamAd);
   for (const [t, k] of [
     ["Kira", "kira"],
-    ["Elektrik", "odeme"],
-    ["Su", "diger"],
-    ["Telefon", "odeme"],
-    ["Netflix", "odeme"],
-    ["Yazılım lisansı", "diger"],
-    ["Aidat", "odeme"],
-    ["Fatura", "fatura"],
-    // Tür açıkça Kira ya da Fatura: başlık ne olursa olsun (ekranda da öyle görünür)
-    ["Kira avansı", "kira"],
+    ["Su", "fatura"],
+    ["Telefon", "fatura"],
+    ["Yazılım lisansı", "fatura"],
     ["SGK", "kira"],
+    ["Kiraz Market", "fatura"],
+    ["Demir doğrama kirası", "kira"],
   ] as const) {
-    assert.equal(hatirlaticiGorunur({ kind: k, title: t }), true, t);
+    assert.equal(h(t, k), true, `${k} ${t}`);
   }
   for (const [t, k] of [
     ["Kira", "maas"],
-    ["Telefon avansı", "odeme"],
-    ["Elektrik bordrosu", "diger"],
+    ["Kira", "odeme"],
+    ["Su", "diger"],
+    ["Elektrik", "odeme"],
+    ["Netflix", "odeme"],
+    ["Aidat", "odeme"],
     ["Yazılım lisansı", "vergi"],
-    ["KDV", "vergi"],
-    ["Kasko", "odeme"],
-    ["Kredi taksiti", "odeme"],
-    ["Amazon Prime", "odeme"],
-    ["SGK", "odeme"],
+    ["SGK", "vergi"],
+    ["Telefon avansı", "fatura"],
+    ["Kira avansı", "kira"],
+    ["Elektrik bordrosu", "fatura"],
+    ["Ekim maaşı", "kira"],
+    ["Kiraz Demir", "kira"],
+    ["Demir, Kiraz - telefon", "fatura"],
+    ["Ali Yıldız internet", "fatura"],
   ] as const) {
-    assert.equal(hatirlaticiGorunur({ kind: k, title: t }), false, t);
+    assert.equal(h(t, k), false, `${k} ${t}`);
   }
+  assert.equal(h("Elektrik", "fatura", "Mehmet Kaya'nın evi"), false, "notta tam ad");
+  assert.equal(h("Elektrik", "fatura", "Mehmet'in evi"), true, "notta ad tek başına");
 });
 
-test("ödeme: önceki üç turun bütün sızıntı örnekleri gizli; Paraşüt faturaları ve işletme hatırlatıcıları görünür", () => {
-  for (const i of SIZINTILAR) assert.equal(kural.odeme(i), false, i.title);
-  for (const i of GORUNUR) assert.equal(kural.odeme(i), true, i.title);
+test("ödeme: önceki dört turun bütün sızıntı örnekleri gizli; Paraşüt faturaları ve işletme hatırlatıcıları görünür", () => {
+  for (const i of SIZINTILAR) assert.equal(kural.odeme(i), false, `${i.kind} ${i.title}`);
+  for (const i of GORUNUR) assert.equal(kural.odeme(i), true, `${i.kind} ${i.title}`);
   const { gorunen, gizli } = gorunenOdemeler(kural, [...SIZINTILAR, ...GORUNUR]);
   assert.equal(gizli, SIZINTILAR.length);
   assert.deepEqual(gorunen, GORUNUR);
   assert.equal(gizliNotu(3), "3 kalem bu kanalda gösterilmez (panelde görünür).");
+});
+
+test("ödeme: kalemin türü ve başlığı değil kaydın kendisi okunur ('Tümü'de başlık şube etiketli)", () => {
+  // Kalemde Tür=Kira, kayıtta Tür=Ödeme: gizli; kalemin başlığı nötr, kayıtta personelin tam adı: gizli
+  const a = kalem("Kira", "kira", { amount: 1 });
+  HAM.set(a.sourceId, { kind: "odeme", title: "Kira", note: null });
+  const b = kalem("Elektrik · Marina", "fatura", { amount: 1 }, "Elektrik Selin Ak");
+  assert.equal(kural.odeme(a), false);
+  assert.equal(kural.odeme(b), false);
+  // Şube etiketi ("· Kirazlı", "· Demir") tam adı tamamlamaz: ham başlıkta "Kiraz" ya da "Demir" tek başına
+  const c = kalem("Kiraz Market · Demir", "fatura", { amount: 1 }, "Kiraz Market");
+  assert.equal(kural.odeme(c), true);
 });
 
 test("tam ad: ad ve soyad birlikte (sıra, noktalama, büyük / küçük harf serbest); soyad ya da şirket adı değil", () => {
@@ -202,6 +259,10 @@ test("ekran kuralı değişmedi: reminderCategory main'deki gibi", () => {
   assert.equal(reminderCategory("odeme", "Telefon avansı"), "fatura");
   assert.equal(reminderCategory("vergi", "SGK 12.345 ₺ Kasım"), "sgk");
   assert.equal(reminderCategory("odeme", "Aidat"), "kira");
+  // Dördüncü doğrulamanın örnekleri ekranda hâlâ işletme kategorisinde (bu kanal reminderCategory'yi kullanmaz)
+  assert.equal(reminderCategory("odeme", "Ayşe telefon parası"), "fatura");
+  assert.equal(reminderCategory("diger", "Ayşe internet desteği"), "abonelik");
+  assert.equal(reminderCategory("odeme", "Su yevmiye"), "fatura");
 });
 
 // ---------------------------------------------------------------- tedarikci_ozeti
@@ -389,4 +450,6 @@ test("kaynak: izin listesi yalnız asistan kanalında (sesKanali); MCP sunucusu 
   // Ekrandaki ikon ve tür kuralı bu modülü kullanmaz; modülde ücret sözcüğü listesi yok
   assert.doesNotMatch(read("src/lib/reminders.ts"), /kisisel-ucret/);
   assert.doesNotMatch(read("src/lib/kisisel-ucret.ts"), /yevmiye|ikramiye|harclik|tazminat|stajyer/);
+  // İzin kararı başlık sezgisini kullanmaz
+  assert.doesNotMatch(read("src/lib/kisisel-ucret.ts"), /import[^;]*reminderCategory/);
 });

@@ -6,11 +6,12 @@
  *
  * - Ödeme kalemi (odemeler, bugun_ozeti'nin Ödemeler satırı) görünür, eğer:
  *   (a) Paraşüt'ten gelen, tedarikçi kartı olan bir faturaysa ve tedarikçi adı bir personelin TAM adı değilse; ya da
- *   (b) hatırlatıcının ekrandaki kategorisi (src/lib/reminders.ts › reminderCategory) kira, fatura (elektrik, su, doğalgaz,
- *       telefon) ya da abonelikse (internet, yazılım, üyelik). Kategori başlıktan çıkıyorsa (Tür ödeme, diğer, vergi)
- *       başlık ekranın maaş köklerini (maaş, bordro, avans) taşımamalı: ekranda bu kökler fatura ve kiradan sonra
- *       denendiği için "Telefon avansı" fatura görünür, burada görünmez.
- *   Gerisi (maaş, SGK / SSK / Bağkur, vergi, Tür ödeme ve diğer, faturasız borç, elle girilen fatura) adsız, tutarsız ve
+ *   (b) bir hatırlatıcıysa ve şu üçü birlikte sağlanıyorsa (veritabanındaki kayıtla, `SesIzinleri.hatirlaticilar`):
+ *       (1) KAYITLI türü (reminders.kind) Kira, Fatura ya da Abonelik (Abonelik ayrı tür değil; hazır "Abonelik" şablonu
+ *       Tür=Fatura yazar); (2) ham başlıkta ("Tümü"de eklenen " · Şube" etiketi olmadan) ve notta bir personelin tam adı
+ *       (ad + soyad birlikte, sıra serbest) geçmiyor; (3) ham başlıkta maaş kökü (maaş, bordro, avans) yok. Ekranın
+ *       başlık sezgisi (reminderCategory) burada HİÇ kullanılmaz: Tür=Ödeme "Elektrik" de, Tür=Diğer "İnternet" de sayıdır.
+ *   Gerisi (Tür maaş, vergi / SGK, ödeme ve diğer, faturasız borç, elle girilen fatura) adsız, tutarsız ve
  *   vadesiz yalnız sayıdır; görünen toplam yalnız görünen kalemlerden.
  * - Tedarikçi (tedarikci_ozeti) görünür, eğer Paraşüt faturası varsa ve adlarından hiçbiri personelin tam adı değilse;
  *   görünen tedarikçide yalnız Paraşüt faturaları sayılır, faturasız borç ve hesap hareketi verilmez.
@@ -27,10 +28,20 @@ import type { PaymentsAnswer } from "./mcp/answers/payments";
 import type { LedgerGroupLike } from "./mcp/answers/suppliers";
 import type { MonthSummary } from "./mcp/answers/month";
 import { pctNum, r2 } from "./mcp/answers/common";
-import { reminderCategory, type ReminderCategory, type UpcomingItem } from "./reminders";
+import type { ReminderKind, UpcomingItem } from "./reminders";
 
-/** Adı ve tutarıyla görünen hatırlatıcı kategorileri (işletme gideri olduğu açık olanlar) */
-export const IZINLI_KATEGORILER: readonly ReminderCategory[] = ["kira", "fatura", "abonelik"];
+/**
+ * Adı ve tutarıyla görünebilen hatırlatıcı türleri (kayıtlı tür; işletme gideri olduğu açık olanlar). "abonelik" bugün
+ * kayıtlı bir tür değil (şablonu Tür=Fatura yazar); tür eklenirse izin listesinde olsun diye burada
+ */
+export const IZINLI_TURLER: readonly (ReminderKind | "abonelik")[] = ["kira", "fatura", "abonelik"];
+
+/** Hatırlatıcının veritabanındaki kaydı: tür, ham başlık (şube etiketi yok) ve not */
+export interface HamHatirlatici {
+  kind: string;
+  title: string;
+  note: string | null;
+}
 
 /** Bu kanalın izin listesi için okunanlar (src/server/asistan-ses/varsayilan.ts › sesIzinleri) */
 export interface SesIzinleri {
@@ -38,6 +49,8 @@ export interface SesIzinleri {
   personelAdlari: readonly string[];
   /** Paraşüt'ten gelen (invoices.source = "parasut") ödenmemiş faturaların kimlikleri */
   parasutFaturalari: ReadonlySet<number>;
+  /** Etkin hatırlatıcıların kaydı (kimlikle): kalemin başlığı "Tümü"de şubeyle birleşik olduğu için kural buradan okur */
+  hatirlaticilar: ReadonlyMap<number, HamHatirlatici>;
 }
 
 /** Gizlenen kalemlerin tek notu: yalnız sayı, toplam ve vade yok */
@@ -77,31 +90,59 @@ export function tamAdDenetimi(personelAdlari: readonly string[]): (v: string | n
   return (v) => Boolean(v) && tamlar.has(anahtar(parcalar(v!)));
 }
 
-/** Ekranın maaş kökleri (reminderCategory): başlıktan çıkan işletme kategorisini geçersiz kılar */
+/**
+ * Metin bir personelin tam adını içeriyor mu: adın bütün parçaları ya da ad + soyad (üç parçalı adda ilk ve son) metnin
+ * sözcükleri arasında, sıra, araya giren sözcük, noktalama ve büyük / küçük harf serbest ("Kira - Kaya Mehmet" ≡ Mehmet
+ * Kaya). Tek parçalı kayıtlı ad tek başına tam addır. Soyad tek başına ("Kaya Un") tam ad değildir
+ */
+export function tamAdIcerikDenetimi(personelAdlari: readonly string[]): (v: string | null | undefined) => boolean {
+  const adlar: string[][] = [];
+  for (const ad of personelAdlari) {
+    const p = [...new Set(parcalar(ad))];
+    if (!p.length) continue;
+    adlar.push(p);
+    if (p.length > 2) adlar.push([p[0], p[p.length - 1]]);
+  }
+  return (v) => {
+    if (!v) return false;
+    const sozcukler = new Set(parcalar(v));
+    return adlar.some((p) => p.every((x) => sozcukler.has(x)));
+  };
+}
+
+/** Maaş kökleri: ham başlıkta geçen hatırlatıcı türü ne olursa olsun sayıdır */
 const MAAS_KOKU = /maas|bordro|avans/;
 
-/** Hatırlatıcı adı ve tutarıyla görünür mü (kural (b)) */
-export function hatirlaticiGorunur(r: Pick<UpcomingItem, "kind" | "title">): boolean {
-  if (!IZINLI_KATEGORILER.includes(reminderCategory(r.kind, r.title))) return false;
-  return r.kind === "kira" || r.kind === "fatura" || !MAAS_KOKU.test(katla(r.title));
+/**
+ * Hatırlatıcı adı ve tutarıyla görünür mü (kural (b)): kayıtlı tür izin listesinde, ham başlıkta ve notta personelin tam adı
+ * yok, ham başlıkta maaş kökü yok. Başlıktan tür ya da kategori çıkarılmaz
+ */
+export function hatirlaticiGorunur(h: HamHatirlatici, tamAdIcerir: (v: string | null | undefined) => boolean): boolean {
+  if (!(IZINLI_TURLER as readonly string[]).includes(h.kind)) return false;
+  if (MAAS_KOKU.test(katla(h.title))) return false;
+  return !tamAdIcerir(h.title) && !tamAdIcerir(h.note);
 }
 
 export interface SesKurali {
   /** Ödeme kalemi adı ve tutarıyla görünür mü */
-  odeme: (i: Pick<UpcomingItem, "source" | "sourceId" | "kind" | "title" | "supplierId">) => boolean;
+  odeme: (i: Pick<UpcomingItem, "source" | "sourceId" | "title" | "supplierId">) => boolean;
   /** Tedarikçi görünür mü: Paraşüt faturası var, adlarından hiçbiri personelin tam adı değil */
   tedarikci: (g: { name: string; names: readonly string[]; invoices: readonly { source?: string | null }[] }) => boolean;
 }
 
 export function sesKurali(iz: SesIzinleri): SesKurali {
   const tamAd = tamAdDenetimi(iz.personelAdlari);
+  const tamAdIcerir = tamAdIcerikDenetimi(iz.personelAdlari);
   return {
     odeme: (i) => {
       switch (i.source) {
         case "invoice":
           return i.supplierId !== undefined && iz.parasutFaturalari.has(i.sourceId) && !tamAd(i.title);
-        case "reminder":
-          return hatirlaticiGorunur(i);
+        case "reminder": {
+          // Kalemin başlığı ve türü değil, kaydın kendisi (başlık "Tümü"de şubeyle birleşik); kaydı bulunmayan gizli
+          const h = iz.hatirlaticilar.get(i.sourceId);
+          return h !== undefined && hatirlaticiGorunur(h, tamAdIcerir);
+        }
         case "cari":
           return false;
       }
