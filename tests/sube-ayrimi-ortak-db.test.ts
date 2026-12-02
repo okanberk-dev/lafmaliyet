@@ -121,6 +121,9 @@ describe("işletme geneli kayıtlar: şube seçiliyken yalnız not (IZ-ORTAK)", 
     await db.insert(s.reminders).values([
       { title: "Marina Kira", amount: 1_800, dueDate: soon, anchorDate: soon, branchId: "marina", kind: "kira" },
       { title: `${MARK} Muhasebe`, amount: 66_666.66, dueDate: soon, anchorDate: soon, branchId: null, kind: "odeme" },
+      // Gecikmiş ve vadesi uzak işletme geneli ödeme: zilin tek satırı yalnız zamanı gelenleri sayar, gecikmiş kırmızı olur
+      { title: `${MARK} Gecikmiş`, amount: 55_555.55, dueDate: addDays(today, -2), anchorDate: addDays(today, -2), branchId: null, kind: "odeme" },
+      { title: `${MARK} Uzak`, amount: 44_444.44, dueDate: addDays(today, 40), anchorDate: addDays(today, 40), branchId: null, kind: "odeme" },
     ]);
 
     // Faturalar: Marina'nın ve bilinçli işletme geneli; işletme geneli faturanın hammaddeye bağlı kalemi (FIFO havuzu)
@@ -156,6 +159,8 @@ describe("işletme geneli kayıtlar: şube seçiliyken yalnız not (IZ-ORTAK)", 
     // Faturasız borç (cari): işletme geneli
     const [cari] = await db.insert(s.suppliers).values({ name: "Sütaş", key: supplierMatchKey("Sütaş") }).returning({ id: s.suppliers.id });
     await db.insert(s.supplierEntries).values({ supplierId: cari.id, kind: "borc", date: addDays(today, -10), amount: 1_234, dueDate: soon, costMode: "fatura", createdByName: "Ali" });
+    // Faturası 45 gündür gelmeyen alım (tedarikçi sayfasının "faturası gelmeyen alım" şeridi)
+    await db.insert(s.supplierEntries).values({ supplierId: cari.id, kind: "borc", date: addDays(today, -60), amount: 4_321, dueDate: soon, costMode: "fatura", createdByName: "Ali" });
 
     dal = await import("../src/server/auth/dal");
     scope = await import("../src/server/branch-scope");
@@ -207,6 +212,8 @@ describe("işletme geneli kayıtlar: şube seçiliyken yalnız not (IZ-ORTAK)", 
       fixedCandidates: (await loadFixedForReminders(db, MONTH, "marina")).candidates,
       recentPaid: await loadRecentPaid("marina"),
       lots: await loadPurchaseLots("marina"),
+      // Hammaddenin tedarikçilere göre fiyatı (hammadde penceresi): işletme geneli faturanın kalemi
+      supplierPrices: await (await import("../src/server/data/supplier-prices")).loadSupplierPrices(ids.ingredient, today, "marina"),
       cariLinks: await loadInvoiceCariLinks("marina"),
       cariExport: await loadCariExport("marina"),
       notifications: await recentNotifications(10, "marina"),
@@ -236,9 +243,17 @@ describe("işletme geneli kayıtlar: şube seçiliyken yalnız not (IZ-ORTAK)", 
     const { loadPanelNotifications } = await import("../src/server/actions/notifications");
     const bell = await loadPanelNotifications();
     assert.equal(leaks(bell), false, "zil: ad ve tutar yok");
-    assert.ok(bell.some((n) => n.id.startsWith("odeme-isletme-geneli-")), "zil: tek satır 'işletme geneli ödeme yaklaşıyor · Tümü'de'");
+    const sharedRow = bell.find((n) => n.id.startsWith("odeme-isletme-geneli-"));
+    assert.ok(sharedRow, "zil: tek satır 'işletme geneli ödeme · Tümü'de'");
+    // Sayı yalnız zamanı gelenler (vadesi uzak ve "sonra" olanlar değil); gecikmiş varsa kırmızı ve Ödemeler rozetine sayılır
+    assert.ok(reads.upcoming.sharedHidden > Number(sharedRow!.title.match(/^(\d+)/)![1]), "vadesi uzak kalem zilin sayısında değil");
+    assert.equal(sharedRow!.kind, "danger", "gecikmiş işletme geneli ödeme var: satır kırmızı");
+    assert.ok((sharedRow!.overdue ?? 0) >= 1);
+    assert.match(sharedRow!.title, /gecikmiş/);
     const { loadToday } = await import("../src/server/data/today");
-    assert.equal(leaks((await loadToday((await dal.getCurrentUser())!)).facts), false, "Bugün");
+    const today0 = await loadToday((await dal.getCurrentUser())!);
+    assert.equal(leaks(today0.facts), false, "Bugün");
+    assert.ok(today0.paymentsSharedHidden >= 1, "Bugün ve Genel bakış: Yaklaşan ödemeler kartında tek satır not için sayı");
     // Bağlantı ve asistanın okumaları
     const odemeler = await tool("odemeler");
     const tedarikci = await tool("tedarikci_ozeti");
@@ -258,6 +273,49 @@ describe("işletme geneli kayıtlar: şube seçiliyken yalnız not (IZ-ORTAK)", 
     assert.equal(cells.some((c) => c.includes("Marina Süt")), true);
   });
 
+  test("tedarikçinin sayfası (keepAll): Yalnız not'ta istemciye giden cari veride işletme geneli fatura, faturasız borç ve geç alım yok", async () => {
+    const { loadSupplierLedger } = await import("../src/server/data/suppliers");
+    const { loadSupplierCari } = await import("../src/server/data/cari");
+    const { hideSharedCariRecords } = await import("../src/lib/cari/branch-account");
+    const pageData = async (name: string) => {
+      const ledger = await loadSupplierLedger("marina", { keepAll: true });
+      const g = ledger.groups.find((x) => x.name === name)!;
+      assert.ok(g, `${name}: grup`);
+      const loaded = await loadSupplierCari({ card: g.card, invoices: g.allInvoices }, { today: ledger.today, termDays: g.termDays });
+      const noteOnly = g.shared?.hidden !== undefined;
+      const shown = noteOnly ? g.invoices : g.allInvoices;
+      const cari = noteOnly ? hideSharedCariRecords(loaded, new Set(shown.map((i) => i.id)), "marina") : loaded;
+      // Sayfanın istemciye verdikleri: fatura listeleri ve cari kayıtlar (ekstre, şeritler, pencereler); `cari.account` firmanın
+      // hesabıdır ve şube kipinde sayfa onu kullanmaz (özet kartları g.account'tan)
+      const { debts, payments, allocations, foreignIn, strong, weak, late, foreign, drift, expenses } = cari;
+      return { noteOnly, loaded, payload: { invoices: g.invoices, allInvoices: noteOnly ? undefined : g.allInvoices, account: g.account, shared: g.shared, cari: { debts, payments, allocations, foreignIn, strong, weak, late, foreign, drift, expenses } } };
+    };
+    await signIn(ids.ali, "marina");
+    for (const name of ["Sütaş", `${MARK} Tedarik`]) {
+      const { noteOnly, loaded, payload } = await pageData(name);
+      assert.equal(noteOnly, true, name);
+      assert.equal(leakAt(payload), null, `${name}: Hesap hareketleri ve şeritler işletme geneli kayıtsız`);
+      assert.equal(payload.cari.debts.length, 0, `${name}: faturasız borç yok`);
+      assert.equal(payload.cari.late.length, 0, `${name}: faturası gelmeyen alım şeridi yok`);
+      if (name === "Sütaş") {
+        assert.ok(loaded.debts.length >= 2 && loaded.late.length >= 1, "kayıt gerçekten var (süzülmeden önce)");
+        const j = JSON.stringify(payload);
+        const at = Math.max(j.indexOf("4321"), j.indexOf("1234"));
+        assert.equal(/"amount":(4321|1234)\b/.test(j), false, `faturasız borcun tutarı istemciye gitmez: ${j.slice(Math.max(0, at - 60), at + 60)}`);
+      } else {
+        assert.equal(payload.invoices.length, 0);
+        assert.equal(payload.allInvoices, undefined, "firmanın bütün faturaları istemciye gitmez");
+      }
+    }
+    // Tutarla göster: bugünkü davranış (firmanın bütün kayıtları)
+    await signIn(ids.ali, "marina", { ortak_gider: "firma" });
+    const shown = await pageData(`${MARK} Tedarik`);
+    assert.equal(shown.noteOnly, false);
+    assert.equal(leaks(shown.payload), true);
+    const { payload: sutas } = await pageData("Sütaş");
+    assert.ok(sutas.cari.debts.length >= 2 && sutas.cari.late.length >= 1);
+  });
+
   test("Tutarla göster kipinde ve Tümü'de işletme geneli kayıtlar görünür (bugünkü davranış)", async () => {
     await signIn(ids.ali, "marina", { ortak_gider: "firma" });
     const shown = await marinaReads();
@@ -268,6 +326,7 @@ describe("işletme geneli kayıtlar: şube seçiliyken yalnız not (IZ-ORTAK)", 
     assert.equal(leaks(shown.investments), true);
     assert.equal(shown.fixedCandidates.some((f) => f.branchId === null), true);
     assert.equal(shown.lots.some((l) => l.invoiceId === ids.invoiceShared), true, "FIFO havuzu");
+    assert.equal(leaks(shown.supplierPrices), true, "Hammadde fiyatları: işletme geneli faturanın kalemi");
     assert.equal(shown.upcoming.sharedHidden, 0);
     assert.ok(shown.pnl.shared.total > 0, "bilgi satırı: İşletme geneli payı");
     await signIn(ids.ali, ALL_BRANCHES);

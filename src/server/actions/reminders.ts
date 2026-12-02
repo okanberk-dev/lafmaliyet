@@ -28,7 +28,7 @@ import {
   type UpcomingItem,
 } from "@/lib/reminders";
 import { METHOD_LABEL, type CariMethod } from "@/lib/cari/balance";
-import { digestItemInGroup, digestPreviewGroup, emailKey, recipientRefusal } from "@/lib/notify-recipients";
+import { digestGroups, digestItemInGroup, digestPreviewGroup, emailKey, hasFirmDigestGroup, recipientRefusal } from "@/lib/notify-recipients";
 import { digestItemBranch } from "@/lib/upcoming-scope";
 import { pastMonthLogSuffix, type MonthEffect } from "@/lib/cari/months";
 import { reminderUnchanged } from "@/lib/recent-paid";
@@ -45,7 +45,7 @@ import { getDb, schema as s } from "@/server/db";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 import { groupDigestInvoices, invoiceNewsOf, loadDigestInvoices, loadDigestPrices, loadUpcoming, renderDigest, runReminderDigest, sendTestEmail } from "@/server/notify/digest";
 import { loadDigestExtras } from "@/server/notify/digest-extras";
-import { blockedAccounts } from "@/server/notify/recipients";
+import { activeDigestRecipients, blockedAccounts } from "@/server/notify/recipients";
 import { loadNotifySettings, saveNotifySettings, type NotifySettings } from "@/server/notify/settings";
 
 import { logActivity } from "./log";
@@ -652,20 +652,22 @@ export async function previewDigest() {
     await requireAdmin();
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
     const group = digestPreviewGroup(scope, tillBranches(branches));
+    // Firmaya giden alıcı grubu yoksa şubesiz kalemler şube gruplarına gider (gönderimle aynı kural: runReminderDigest)
+    const hasFirmGroup = hasFirmDigestGroup(digestGroups(await activeDigestRecipients(), tillBranches(branches)));
     // Gerçek gönderim gibi "Tümü"yle okur, şubenin grubu gönderimin kuralıyla süzülür (runReminderDigest): önceden Marina
     // seçiliyken önizlemenin zam tutarı ve ek kutuları Marina'nın görünümünden hesaplanıyordu (denetim 21 Kasım #18)
     // şube-ayrımı: eposta.firma
-    return withBranchScope(ALL_BRANCHES, () => digestPreview(group ? { id: group.id, name: group.name } : null));
+    return withBranchScope(ALL_BRANCHES, () => digestPreview(group ? { id: group.id, name: group.name } : null, hasFirmGroup));
   });
 }
 
-async function digestPreview(group: { id: string; name: string } | null) {
+async function digestPreview(group: { id: string; name: string } | null, hasFirmGroup = true) {
   // şube-ayrımı: eposta.firma
   const { today, items, reminders, invoiceBranches } = await loadUpcoming();
   // Şubenin grubu: şubenin ve işletme genelinin kalemleri (hatırlatıcının ve faturanın şubesi; digestItemInGroup)
   const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
   const inGroup = (item: UpcomingItem) =>
-    !group || digestItemInGroup(digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id)), [group.id]);
+    !group || digestItemInGroup(digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id)), [group.id], hasFirmGroup);
   const due = dueNotifications(items).filter((d) => inGroup(d.item));
   // Yükleyiciler yalnız okur; failedRunKey gönderimden sonra günlüğe yazmak içindir, burada kullanılmaz
   const [sent, { invoices }, prices, system, extras] = await Promise.all([
@@ -676,7 +678,7 @@ async function digestPreview(group: { id: string; name: string } | null) {
           .where(inArray(s.notificationLog.key, due.map((d) => d.key)))
       : [],
     // Şubenin grubunun fatura bölümü: şubenin ve işletme genelinin faturaları, onay bekleyen fiyatları ve kasadan alımları
-    loadDigestInvoices().then((r) => ({ invoices: groupDigestInvoices(r, group ? [group.id] : []) })),
+    loadDigestInvoices().then((r) => ({ invoices: groupDigestInvoices(r, group ? [group.id] : [], hasFirmGroup) })),
     loadDigestPrices().catch(() => null),
     isProductionRuntime() ? loadEmailProblems("digest").catch(() => []) : [],
     loadDigestExtras(today, group ? { preview: true, scope: group.id } : { preview: true }),

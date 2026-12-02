@@ -1228,10 +1228,12 @@ kural `sharedRecordsShown`, not metni `sharedRecordsNote` (`src/lib/branch-view.
 
 | Ekran / okuma | Yalnız not'ta | Dosya |
 |---|---|---|
-| Ödemeler, Bugün, zil, Genel bakış, bağlantının `odemeler` aracı | Listede yalnız şubenin; hatırlatıcı listesinde de işletme geneli yok; not "N işletme geneli kayıt · Tümü'de", zilde "N işletme geneli ödeme yaklaşıyor · Tümü'de" (ödeme kaçmasın diye tek satır); bağlantıda `isletmeGeneliKayitSayisi` | `loadUpcoming` (`sharedHidden`), `scopeUpcoming`, `upcomingPlace` |
+| Ödemeler, Bugün, zil, Genel bakış, bağlantının `odemeler` aracı | Listede yalnız şubenin; hatırlatıcı listesinde de işletme geneli yok; not "N işletme geneli kayıt · Tümü'de" (Ödemeler sayfasında, Genel bakış'ın ve Bugün'ün "Yaklaşan ödemeler" kartında ve Bugün'ün Ödemeler satırında; kartta Tümü'ne bağlantı); zilde tek satır "N işletme geneli ödeme yaklaşıyor · Tümü'de" (ödeme kaçmasın diye): yalnız zamanı gelenleri sayar (vadesi uzak olanlar zili boşuna okunmamış göstermez; `sharedHiddenDue`), gecikmiş varsa "N işletme geneli ödeme, M gecikmiş · Tümü'de" kırmızı olur ve Ödemeler rozetine gecikmiş sayısını verir (`sharedHiddenOverdue`); bağlantıda `isletmeGeneliKayitSayisi` | `loadUpcoming` (`sharedHidden`), `scopeUpcoming`, `upcomingPlace` |
 | Son ödenenler | Yalnız şubenin fatura ve hatırlatıcısı | `loadRecentPaid` |
 | Faturalar (liste, toplamlar, dışa aktarımın Faturalar sekmesi), Gelir-gider, Paraşüt sayıları, Bugün'ün ve zilin fatura sayıları | İşletme geneli fatura yok; Faturalar'da not ve ekranın çipi | `loadModel` (`invoiceScopeWhere(kapsam, kip)`), `sharedInvoiceCount` |
 | Tedarikçi bakiyeleri, ödeme talebi, `tedarikci_ozeti`, dışa aktarımın Cari sekmesi | Bakiyede, vadede, "Bu ay ödenen"de işletme geneli fatura yok; İşletme geneli satırı yalnız sayı (faturasız borç ve hesaptaki para dahil); cari hareketlerinde faturasız alım satırı yok | `loadSupplierLedger` (`sharedHidden`), `branchAccountOf`, `sharedCariHidden`, `loadCariExport` |
+| Tedarikçinin sayfası (Hesap hareketleri, "faturası gelmeyen alım" şeridi, fatura adayları, pencereler) | İstemciye giden cari veride yalnız şubenin faturalarına bağlı kayıt: firmanın bütün faturaları (`allInvoices`), faturasız borç, fatura adayı, geç alım ve işletme geneli faturaya sayılan ödeme gitmez; ödeme yalnız şubenin faturasına sayılan kısmıyla (şubenin kasasından olan tam). Adresle doğrudan açılan (`keepAll`) tedarikçi de aynı | `hideSharedCariRecords` (`src/lib/cari/branch-account.ts`), `tedarikciler/[cari]/page.tsx` |
+| Hammaddenin tedarikçilere göre fiyatı (hammadde penceresi) | İşletme geneli faturanın kalemi listede değil, "başka yerde" sayısında | `loadSupplierPrices` |
 | Nakit planı | İşletme geneli satırı tutarsız ve adsız ("İşletme geneli ödemeler Tümü'de") | `loadAreaCashPlan`, `hideSharedFlow` |
 | Stok değeri (FIFO havuzu) | İşletme geneli faturanın partisi havuzda yok | `loadPurchaseLots`, `queryPurchaseLots` |
 | Komisyon | Katlı "İşletmenin raporu" yerine tek satır not | `komisyonlar/page.tsx` |
@@ -1244,7 +1246,9 @@ satırları ve **sayım uyarısı** yalnız şubenin kaydını gösterir; şubes
 şubenin listesinde değil, Tümü'de ("N şubesiz kayıt · Tümü'de" notu İşlem geçmişi'nin altında). Sayım uyarısında şubesiz eski
 kayıt yalnız ayrıntısı bu şubeyi söylüyorsa şubenin sayılır. **Tutarlılık bulguları** şubesiz: şube kipinde liste yok, "N bulgu ·
 Tümü'de" notu (dışa aktarımın Bulgular bölümünde de). **Sabah e-postasının şube grubu** yalnız kendi şubesinin kalemini alır;
-işletme geneli ve şubesi seçilmemiş kalem firmaya giden e-postadadır (`digestItemInGroup`).
+işletme geneli ve şubesi seçilmemiş kalem firmaya giden e-postadadır (`digestItemInGroup`); alıcıların hepsi tek tek şubelere
+bağlıysa firmaya giden grup olmaz ve şubesiz kalem şube gruplarına gider (ödeme hiçbir e-postadan kaçmaz; `hasFirmDigestGroup`).
+Dışa aktarımda bulgular yalnız Tutarlılık alanı şube kipindeyken sayıdır; firma kipinde sayfadaki gibi listelenir.
 
 **Seçicinin altındaki işaret (S5).** Çipteki "Firma geneline geç" düğmesi tercihi hesaba kalıcı yazıyordu ve görünür izi yoktu.
 Şube seçili, birden çok şube açık, hesap kilitsizken ve bir alan firma kipindeyse seçicinin altında (kenar çubuğu) ve telefonun
@@ -1259,7 +1263,8 @@ siteli ve sitesiz şubede aynı (şube görünümü siteyi okumaz).
 **Bilinen sınırlar**: harcama kayıtları (`ds.expenseEntries`) "Yalnız not"ta da veri kümesine gelir (motor işletme geneli
 bilgi satırı ve gün oranı için okur; ekranlar listelemez, tutarlar yazılmaz: parça 6); Tümü'nün işletme geneli bölümleri
 değişmedi. Testler: `tests/sube-secili-yalniz-sube.test.ts` (saf kurallar), `tests/sube-ayrimi-ortak-db.test.ts` (gerçek
-Postgres: "IZ-ORTAK" tohumu Marina'nın varsayılan kipinde hiçbir yükleyicide yok, "Tutarla göster"de ve Tümü'de var, kâr aynı).
+Postgres: "IZ-ORTAK" tohumu Marina'nın varsayılan kipinde hiçbir yükleyicide ve tedarikçinin sayfasının istemci verisinde yok, "Tutarla göster"de ve Tümü'de var, kâr aynı). Kaynak taraması (`tests/sube-ayrimi.test.ts` (e)): `invoiceScopeWhere` ve
+`invoiceInScope` kip argümansız çağrılırsa, `branchWhereWithShared` kipe bağlanmadan kullanılırsa test düşer (bilinçli istisnalar izin listesinde).
 
 ### Doğrulama düzeltmeleri (27 Kasım 2026)
 

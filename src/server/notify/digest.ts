@@ -10,7 +10,7 @@ import { priceLoss } from "@/lib/calc/price-loss";
 import { cariHints, upcomingWithCari } from "@/lib/cari/upcoming";
 import { digestItemBranch, scopeUpcoming, type InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
-import { allDroppedSentence, digestGroups, digestItemInGroup, droppedListText, droppedLogSuffix, type DroppedRecipient } from "@/lib/notify-recipients";
+import { allDroppedSentence, digestGroups, digestItemInGroup, droppedListText, droppedLogSuffix, hasFirmDigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
 import { dueNotifications, todayTR, type UpcomingItem } from "@/lib/reminders";
 import { logActivity } from "@/server/actions/log";
 import { loadModel } from "@/server/data/dataset";
@@ -132,6 +132,9 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
     shared: scoped.shared,
     /** "Yalnız not" kipinde şubenin listesine girmeyen işletme geneli kalem sayısı (tek satır not; tutar ve ad yok) */
     sharedHidden: scoped.hidden,
+    /** `sharedHidden`in zamanı gelmiş (durumu "sonra" olmayan) ve gecikmiş olanları: zilin tek satırı bunları sayar */
+    sharedHiddenDue: scoped.hiddenDue,
+    sharedHiddenOverdue: scoped.hiddenOverdue,
     /** İşletme geneli kayıtlar bu okumada listede mi ("Tümü"de ve "Tutarla göster"de evet; şube ayrımı 2) */
     sharedShown: shared,
     unassigned: scoped.unassigned,
@@ -286,11 +289,11 @@ type CashOutState = Awaited<ReturnType<typeof loadCashOutInvoiceState>>;
  * kasadan faturalı alımlar kasanın şubesinin (eşleştirme bütün şubelerle yapıldı; yalnız gösterim süzülür). Bütün
  * şubelerin grubunda (boş) olduğu gibi. Sabah e-postası ve önizlemesi
  */
-export function groupDigestInvoices(load: Pick<DigestInvoiceLoad, "invoices" | "cashOutState" | "refs">, branchIds: readonly string[]): DigestInvoices {
+export function groupDigestInvoices(load: Pick<DigestInvoiceLoad, "invoices" | "cashOutState" | "refs">, branchIds: readonly string[], hasFirmGroup = true): DigestInvoices {
   const { invoices, cashOutState, refs } = load;
   if (!branchIds.length) return invoices;
   return {
-    ...groupInvoiceSection(invoices, refs, branchIds),
+    ...groupInvoiceSection(invoices, refs, branchIds, hasFirmGroup),
     cashOuts: cashOutPartOf({ pending: cashOutState.pending.filter((r) => branchIds.includes(r.branchId)), duplicates: cashOutState.duplicates.filter((r) => branchIds.includes(r.branchId)) }),
   };
 }
@@ -414,15 +417,18 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   // Kalemin şubesi: hatırlatıcının ve şubeye seçilmiş faturanın (şube ayrımı parça 4); işletme geneli, şubesi seçilmemiş
   // fatura ve faturasız borç her gruba gider
   const itemBranch = (item: UpcomingItem) => digestItemBranch(item, (id) => reminderBranch.get(id) ?? null, (id) => invoiceBranches.get(id));
+  const recipientGroups = digestGroups(recipientRows, tills);
+  // Firmaya giden grup yoksa şubesiz kalemler (işletme geneli, şubesi seçilmemiş) şube gruplarına gider; kaçmasın
+  const hasFirmGroup = hasFirmDigestGroup(recipientGroups);
   const groups = await Promise.all(
-    digestGroups(recipientRows, tills).map(async (g) => {
+    recipientGroups.map(async (g) => {
       const branch = g.branchIds.length ? g.branchIds.map((id) => tills.find((b) => b.id === id)?.name ?? id).join(", ") : null;
       const groupExtras = g.branchIds.length ? await branchGroupExtras(today, g.branchIds) : extras;
-      const groupFresh = g.branchIds.length ? fresh.filter((f) => digestItemInGroup(itemBranch(f.item), g.branchIds)) : fresh;
+      const groupFresh = g.branchIds.length ? fresh.filter((f) => digestItemInGroup(itemBranch(f.item), g.branchIds, hasFirmGroup)) : fresh;
       // Fatura bölümü grubun şubelerinin ve işletme genelinin; kasadan faturalı alımlar kasanın şubesinin (eşleştirme
       // bütün şubelerle yapıldı; yalnız gösterim süzülür). Grubun fatura haberi kendi bölümünden: öbür şubenin yeni
       // faturası bu grubun e-postasını göndermez
-      const groupInvoices = groupDigestInvoices(invoiceLoad, g.branchIds);
+      const groupInvoices = groupDigestInvoices(invoiceLoad, g.branchIds, hasFirmGroup);
       const groupInvoiceNews = g.branchIds.length ? invoiceNewsOf(groupInvoices) : invoiceNews;
       const news = groupFresh.length > 0 || groupInvoiceNews || !!prices || system.length > 0 || groupExtras.news;
       return { ...g, branch, extras: groupExtras, fresh: groupFresh, invoices: groupInvoices, invoiceNews: groupInvoiceNews, news };

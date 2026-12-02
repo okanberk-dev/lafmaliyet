@@ -264,6 +264,9 @@ describe("şube ayrımı parça 6: veritabanında", { skip: !SERVER_URL && "SUBE
     assert.equal(leaks(sheetText(firma, "Cari hareketleri")), true, "firma kipinde Tuzla'nın ödemesi de");
     assert.match(sheetText(firma, "Sabit Giderler"), new RegExp(SHARED));
     assert.match(sheetText(firma, "Tutarlılık "), /Tutarlılık kontrolü – .* · Firma geneli/);
+    // Tutarlılık alanı firma kipindeyken bulgular listelenir (Tutarlılık sayfası gibi; şube dosyası olsa da)
+    assert.match(sheetText(firma, "Tutarlılık "), /Firma bulgusu/, "firma kipinde bulgu listesi dosyada");
+    assert.doesNotMatch(sheetText(firma, "Tutarlılık "), /\d+ bulgu · Tümü'de/);
     assert.equal(leaks(sheetText(firma, "Faturalar")), false, "faturalar dosyanın şubesinin (seçimle)");
 
     // "Tümü" dosyası: hepsi

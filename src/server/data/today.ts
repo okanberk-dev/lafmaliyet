@@ -77,6 +77,8 @@ export interface TodayData {
   reminders: UserReminderDTO[] | null;
   /** Yalnız yönetici: Yaklaşan ödemeler kartının listesi (DashboardPayments) */
   payments: UpcomingItem[] | null;
+  /** Şube seçiliyken "Yalnız not" kipinde listeye girmeyen, zamanı gelmiş işletme geneli ödemelerin sayısı (kartta tek satır not; şube ayrımı 2) */
+  paymentsSharedHidden: number;
   /** `karaokeHere`: karaoke seçili kapsamda açık (şube özelliği); değilse kartın "Bar ekranı" Siparişler'i açar */
   cafe: { karaoke: KaraokeToday | null; orders: OrdersLite | null; configured: boolean; karaokeHere: boolean };
   renderedAt: string;
@@ -302,7 +304,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
     ),
   ]);
   return {
-    facts: { system, payments: upcoming?.items ?? null, commission: overdue ? { overdue } : null, invoices: review, unlinked, unpriced, approvals, holds, prices, countAlerts },
+    facts: { system, payments: upcoming?.items ?? null, paymentsSharedHidden: upcoming?.sharedHiddenDue ?? 0, commission: overdue ? { overdue } : null, invoices: review, unlinked, unpriced, approvals, holds, prices, countAlerts },
     cashFlags: flags,
   };
 }
@@ -434,6 +436,7 @@ export async function loadToday(user: CurrentUser): Promise<TodayData> {
           .slice(0, 50)
       : null,
     payments: admin ? (facts.payments ?? null) : null,
+    paymentsSharedHidden: admin ? (facts.paymentsSharedHidden ?? 0) : 0,
     cafe: {
       karaoke: sessions ? karaokeToday(sessions, c.day, now.getTime()) : null,
       orders,

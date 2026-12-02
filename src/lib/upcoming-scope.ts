@@ -35,6 +35,10 @@ export interface ScopedUpcoming extends UpcomingLists {
   shared: UpcomingItem[];
   /** "Yalnız not" kipinde şubenin listesine girmeyen işletme geneli kalemlerin sayısı (hatırlatıcı, fatura, faturasız borç) */
   hidden: number;
+  /** `hidden`in zamanı gelmiş olanı (durumu "sonra" olmayanlar: vadesi uzak kalemler hariç; zilin tek satırı bunu sayar) */
+  hiddenDue: number;
+  /** `hiddenDue`nun gecikmiş olanı (zil satırı kırmızı olur) */
+  hiddenOverdue: number;
   /** Şubesi seçilmemiş ödenmemiş faturalar (listede ve takvimde olmayanlar); "Tümü"de sıfır */
   unassigned: { count: number; total: number };
 }
@@ -82,16 +86,19 @@ export function upcomingPlace(
 
 /** Listeyi alanın kapsamına süzer (yukarıdaki kural); "Tümü"de olduğu gibi */
 export function scopeUpcoming(up: UpcomingLists, scope: BranchScope, invoiceOf: (id: number) => InvoiceBranchRef | undefined, opts: UpcomingScopeOpts = {}): ScopedUpcoming {
-  if (scope === ALL_BRANCHES) return { ...up, shared: [], hidden: 0, unassigned: NONE };
+  if (scope === ALL_BRANCHES) return { ...up, shared: [], hidden: 0, hiddenDue: 0, hiddenOverdue: 0, unassigned: NONE };
   const place = (i: UpcomingItem) => upcomingPlace(i, scope, invoiceOf, opts);
   const unassignedItems = [...up.items, ...up.later].filter((i) => place(i) === "secilmemis");
+  const noted = [...up.items, ...up.later].filter((i) => place(i) === "not");
   return {
     items: up.items.filter((i) => place(i) === "liste"),
     later: up.later.filter((i) => place(i) === "liste"),
     // Hesaptaki parayla tamamen karşılananlar: yalnız şubenin listesine giren faturalar (cari firmanın)
     covered: up.covered.filter((i) => place(i) === "liste"),
     shared: [...up.items, ...up.later].filter((i) => place(i) === "isletme"),
-    hidden: [...up.items, ...up.later].filter((i) => place(i) === "not").length,
+    hidden: noted.length,
+    hiddenDue: noted.filter((i) => i.status !== "later").length,
+    hiddenOverdue: noted.filter((i) => i.status === "overdue").length,
     unassigned: { count: unassignedItems.length, total: Math.round(unassignedItems.reduce((a, i) => a + (i.amount ?? 0), 0) * 100) / 100 },
   };
 }

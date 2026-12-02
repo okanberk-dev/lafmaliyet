@@ -3,6 +3,8 @@ import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { PageSkeleton } from "@/components/ui/misc";
+import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
+import { sharedRecordsNote } from "@/lib/branch-view";
 import { businessDate } from "@/lib/cash-report";
 import { checklistBoundaries } from "@/lib/checklists";
 import { longDateTR, todayTR } from "@/lib/reminders";
@@ -89,7 +91,12 @@ async function TodayContent() {
           {branchDay ? <TodayBranches data={branchDay} /> : null}
           {stockAlert ? <StockAlertCard data={stockAlert} /> : null}
           <TodayReminders items={data.reminders} renderedAt={data.renderedAt} />
-          {data.payments ? <DashboardPayments items={data.payments} /> : null}
+          {data.payments ? (
+            <DashboardPayments
+              items={data.payments}
+              {...(data.paymentsSharedHidden > 0 ? { note: sharedRecordsNote(data.paymentsSharedHidden), noteHref: `/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}` } : {})}
+            />
+          ) : null}
           {cafe.length ? <TodayCafe lines={cafe} barHref={data.cafe.karaokeHere ? "/panel/karaoke" : "/panel/siparisler"} /> : null}
         </div>
       </div>

@@ -619,16 +619,21 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
   if (!upcoming) payments.push(paymentsFailedRow());
   // İşletme geneli ödemeler şube seçiliyken ("Yalnız not" kipi, varsayılan) şubenin listesinde ve zilinde yok; ödeme kaçmasın
   // diye tek satırda sayılır, tutar ve ad yazılmaz (şube ayrımı 2, 2 Aralık 2026)
-  if (upcoming?.sharedHidden) {
+  // Yalnız zamanı gelmiş olanlar sayılır (vadesi uzak kalem zili boşuna okunmamış göstermesin; zilin kuralı `paymentBellRows`
+  // ile aynı); gecikmiş varsa satır kırmızı ve Ödemeler rozetine gecikmiş sayısını verir
+  if (upcoming?.sharedHiddenDue) {
+    const due = upcoming.sharedHiddenDue;
+    const late = upcoming.sharedHiddenOverdue;
     payments.push({
-      id: `odeme-isletme-geneli-${upcoming.sharedHidden}`,
-      kind: "info",
-      title: `${num(upcoming.sharedHidden)} işletme geneli ödeme yaklaşıyor · Tümü'de`,
+      id: `odeme-isletme-geneli-${due}-${late}`,
+      kind: late ? "danger" : "info",
+      title: late ? `${num(due)} işletme geneli ödeme, ${num(late)} gecikmiş · Tümü'de` : `${num(due)} işletme geneli ödeme yaklaşıyor · Tümü'de`,
       body: "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
       timeLabel: "",
       unread: true,
       href: `/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}`,
       group: "odeme",
+      ...(late ? { overdue: late } : {}),
     });
   }
   // Personelin kasadan tedarikçiye verdiği, hesaba işlenmemiş paralar (Teslim · ödeme; yalnız yönetici). Kimlik sayı ve

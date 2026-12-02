@@ -87,9 +87,9 @@ export function digestHoldsPart(holds: DigestInvoiceRefs["holds"]): DigestInvoic
  * Önceden yalnız kasadan faturalı alımlar süzülüyordu: Marina'ya bağlı alıcıların e-postası Tuzla'nın yeni faturasını
  * adıyla ve tutarıyla listeliyor, sayılara katıyordu. Boş grup (bütün şubeler) olduğu gibi
  */
-export function groupInvoiceSection(invoices: DigestInvoices, refs: DigestInvoiceRefs, branchIds: readonly string[]): DigestInvoices {
+export function groupInvoiceSection(invoices: DigestInvoices, refs: DigestInvoiceRefs, branchIds: readonly string[], hasFirmGroup = true): DigestInvoices {
   if (!branchIds.length) return invoices;
-  const inGroup = (ref: InvoiceBranchRef | undefined) => digestItemInGroup(ref && ref.branchId && !ref.companyWide ? ref.branchId : null, branchIds);
+  const inGroup = (ref: InvoiceBranchRef | undefined) => digestItemInGroup(ref && ref.branchId && !ref.companyWide ? ref.branchId : null, branchIds, hasFirmGroup);
   const review = refs.review.filter(inGroup);
   return {
     ...invoices,

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { branchAccountOf, branchCariNote, sharedCariHidden, sharedCariOf, sharedCariParts } from "../src/lib/cari/branch-account";
+import { branchAccountOf, branchCariNote, hideSharedCariRecords, sharedCariHidden, sharedCariOf, sharedCariParts } from "../src/lib/cari/branch-account";
 import {
   companyWideMarkText,
   companyWideScreens,
@@ -24,7 +24,7 @@ import { ALL_BRANCHES } from "../src/lib/branches";
 import { branchCashFlow, branchFlowNote, hideSharedFlow } from "../src/lib/cash-plan-branch";
 import type { CashPlan } from "../src/lib/cash-plan";
 import { invoiceInScope, isCompanyWide } from "../src/lib/invoice-branch";
-import { digestItemInGroup } from "../src/lib/notify-recipients";
+import { digestGroups, digestItemInGroup, hasFirmDigestGroup } from "../src/lib/notify-recipients";
 import type { UpcomingItem } from "../src/lib/reminders";
 import { scopeUpcoming, upcomingPlace, type InvoiceBranchRef } from "../src/lib/upcoming-scope";
 
@@ -100,6 +100,60 @@ test("Ödemeler: Yalnız not'ta işletme geneli hatırlatıcı, fatura ve fatura
   assert.equal(upcomingPlace(item("cari", 7), "marina", invoiceOf), "isletme");
 });
 
+test("zil: Yalnız not'ta tek satır yalnız zamanı gelen işletme geneli ödemeyi sayar; gecikmiş ayrı sayılır", () => {
+  const withStatus = (i: UpcomingItem, status: UpcomingItem["status"]): UpcomingItem => ({ ...i, status });
+  const opts = { shared: false, reminderBranch };
+  const up = {
+    items: [withStatus(item("reminder", 11), "overdue"), withStatus(item("invoice", 3), "soon"), withStatus(item("reminder", 10), "overdue")],
+    later: [withStatus(item("cari", 7), "later")],
+    covered: [],
+  };
+  const scoped = scopeUpcoming(up, "marina", invoiceOf, opts);
+  assert.equal(scoped.hidden, 3, "not: hepsi");
+  assert.equal(scoped.hiddenDue, 2, "vadesi uzak (sonra) olan zilde sayılmaz");
+  assert.equal(scoped.hiddenOverdue, 1, "şubenin gecikmişi değil, yalnız işletme geneli gecikmiş");
+  const all = scopeUpcoming(up, ALL_BRANCHES, invoiceOf, opts);
+  assert.deepEqual([all.hiddenDue, all.hiddenOverdue], [0, 0]);
+});
+
+test("tedarikçinin sayfası: Yalnız not'ta cari kayıtlarda faturasız borç, fatura adayı, geç alım ve işletme geneli faturaya sayılan ödeme yok", () => {
+  const cari = {
+    debts: [
+      { id: 1, invoiceId: null as number | null, amount: 1234 },
+      { id: 2, invoiceId: 10 as number | null, amount: 500 },
+      { id: 3, invoiceId: 99 as number | null, amount: 700 },
+    ],
+    payments: [
+      { id: 100, date: "2026-11-01", amount: 3000, method: "havale" as const, cashOutBranchId: null as string | null },
+      { id: 101, date: "2026-11-02", amount: 800, method: "kasa" as const, cashOutBranchId: "marina" as string | null },
+      { id: 102, date: "2026-11-03", amount: 900, method: "havale" as const, cashOutBranchId: null as string | null },
+    ],
+    allocations: [
+      { paymentId: 100, invoiceId: 10 as number | null, amount: 200 },
+      { paymentId: 100, invoiceId: 99 as number | null, amount: 2800 },
+      { paymentId: 102, invoiceId: 99 as number | null, amount: 900 },
+      { paymentId: 101, invoiceId: null as number | null, amount: 800 },
+    ],
+    foreignIn: [{ invoiceId: 10 }, { invoiceId: 99 }],
+    strong: [{ invoiceId: 10, debtIds: [1] }],
+    weak: [{ invoiceId: 10, debtIds: [1] }],
+    late: [1],
+    foreign: [{ paymentId: 100 }],
+    drift: [10, 99],
+    expenses: { 1: { amount: 1234 }, 2: { amount: 500 } } as Record<number, unknown>,
+  };
+  const hidden = hideSharedCariRecords(cari, new Set([10]), "marina");
+  assert.deepEqual(hidden.debts.map((d) => d.id), [2], "yalnız şubenin faturasına bağlı borç");
+  assert.deepEqual(hidden.allocations, [{ paymentId: 100, invoiceId: 10, amount: 200 }], "işletme geneli faturaya ve faturasız borca sayılan dağıtım yok");
+  assert.deepEqual(hidden.payments.map((p) => [p.id, p.amount]), [[100, 200], [101, 800]], "ödeme yalnız şubenin faturasına sayılan kısmıyla; şubenin kasası tam; yalnız işletme geneline sayılan yok");
+  assert.deepEqual(hidden.foreignIn, [{ invoiceId: 10 }]);
+  assert.deepEqual([hidden.strong, hidden.weak, hidden.late, hidden.foreign], [[], [], [], []], "aday ve geç alım uyarısı işletme geneli borcun tutarını taşır");
+  assert.deepEqual(hidden.drift, [10]);
+  assert.deepEqual(Object.keys(hidden.expenses), ["2"]);
+  assert.equal(JSON.stringify(hidden).includes("1234"), false, "faturasız borcun tutarı yok");
+  assert.equal(JSON.stringify(hidden).includes("2800"), false, "işletme geneli faturaya sayılan ödeme tutarı yok");
+});
+
 test("fatura: Yalnız not'ta işletme geneli fatura şubenin kapsamında değil", () => {
   const shared = { branchId: null, companyWide: true };
   assert.equal(isCompanyWide(shared), true);
@@ -154,12 +208,30 @@ test("Nakit planı: Yalnız not'ta İşletme geneli satırında tutar ve ad yok,
 
 // ---------------------------------------------------------------- Sabah e-postası (K8)
 
+test("tedarikçinin sayfası cari veriyi Yalnız not'ta süzer ve firmanın bütün faturalarını istemciye vermez (kaynak biçimi)", () => {
+  const page = read("src/app/panel/tedarikciler/[cari]/page.tsx");
+  assert.match(page, /hideSharedCariRecords\(loaded, shownIds, area\)/);
+  assert.match(page, /allInvoices=\{g\.shared && !noteOnly \? g\.allInvoices : undefined\}/);
+});
+
 test("sabah e-postasının şube grubu yalnız kendi şubesinin kalemini alır; şubesiz kalem firmaya giden e-postada", () => {
   assert.equal(digestItemInGroup("marina", ["marina"]), true);
   assert.equal(digestItemInGroup("tuzla", ["marina"]), false);
   assert.equal(digestItemInGroup(null, ["marina"]), false, "işletme geneli ve şubesi seçilmemiş kalem şube grubunda yok");
   assert.equal(digestItemInGroup(null, []), true, "firmaya giden e-posta");
   assert.equal(digestItemInGroup("tuzla", []), true);
+});
+
+test("sabah e-postası: firmaya giden grup yoksa şubesiz kalem şube gruplarına gider (ödeme hiçbir e-postadan kaçmaz)", () => {
+  const tills = [{ id: "marina" }, { id: "tuzla" }];
+  const bound = digestGroups([{ email: "a@ornek.com", branchIds: ["marina"] }, { email: "b@ornek.com", branchIds: ["tuzla"] }], tills);
+  assert.equal(hasFirmDigestGroup(bound), false);
+  assert.equal(digestItemInGroup(null, ["marina"], false), true, "firma grubu yok: şubesiz kalem şube grubunda");
+  assert.equal(digestItemInGroup("tuzla", ["marina"], false), false, "öbür şubenin kalemi yine girmez");
+  const withFirm = digestGroups([{ email: "a@ornek.com", branchIds: ["marina"] }, { email: "c@ornek.com", branchIds: [] }], tills);
+  assert.equal(hasFirmDigestGroup(withFirm), true);
+  assert.equal(digestItemInGroup(null, ["marina"], true), false, "firma grubu varsa şubesiz kalem yalnız onda");
+  assert.equal(hasFirmDigestGroup([]), false);
 });
 
 // ---------------------------------------------------------------- Seçici altındaki işaret (S5)

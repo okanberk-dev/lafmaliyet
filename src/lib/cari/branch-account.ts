@@ -66,6 +66,51 @@ export function branchPayments(payments: readonly BranchPayment[], allocations: 
 }
 
 /**
+ * "Yalnız not" kipinde (şube ayrımı 2) tedarikçinin sayfasına giden cari kayıtlar (`loadSupplierCari`'nin çıktısı): yalnız
+ * şubenin görünen faturalarına bağlı olanlar kalır. Faturasız borç, hesaptaki para, fatura adayı ("faturası geldi mi"),
+ * faturası gelmeyen alım uyarısı, başka gruptaki faturaya sayılan ödeme ve işletme geneli faturaya sayılan dağıtımlar
+ * çıkar; ödemeler `branchPayments`'in kuralıyla (şubenin kasasından yapılan tamam, öbürü yalnız şubenin faturalarına
+ * sayılan kısım). Tutar ve ad istemciye hiç gitmez (yalnız sayı yazılır; `SharedCari.hidden`)
+ */
+export function hideSharedCariRecords<
+  P extends BranchPayment,
+  C extends {
+    debts: { id: number; invoiceId: number | null }[];
+    payments: P[];
+    allocations: Pick<CariAllocation, "paymentId" | "invoiceId" | "amount">[];
+    foreignIn: { invoiceId: number }[];
+    strong: unknown[];
+    weak: unknown[];
+    late: number[];
+    foreign: unknown[];
+    drift: number[];
+    expenses: Record<number, unknown>;
+  },
+>(cari: C, visible: ReadonlySet<number>, branch: string): C {
+  const debts = cari.debts.filter((d) => d.invoiceId !== null && visible.has(d.invoiceId));
+  const keptDebt = new Set(debts.map((d) => d.id));
+  const allocations = cari.allocations.filter((a) => a.invoiceId !== null && visible.has(a.invoiceId));
+  const payments = cari.payments.flatMap((p): P[] => {
+    if (p.cashOutBranchId === branch) return [p];
+    const counted = r2(allocations.filter((a) => a.paymentId === p.id).reduce((x, a) => x + a.amount, 0));
+    return counted > 0.005 ? [{ ...p, amount: counted }] : [];
+  });
+  return {
+    ...cari,
+    debts,
+    payments,
+    allocations,
+    foreignIn: cari.foreignIn.filter((f) => visible.has(f.invoiceId)),
+    strong: [],
+    weak: [],
+    late: [],
+    foreign: [],
+    drift: cari.drift.filter((id) => visible.has(id)),
+    expenses: Object.fromEntries(Object.entries(cari.expenses).filter(([id]) => keptDebt.has(Number(id)))),
+  };
+}
+
+/**
  * Tedarikçinin şube kipindeki hesabı: kapsamdaki faturalarla kurulan özet (faturasız borç ve hesaptaki para yok:
  * İşletme geneli satırında), ödeme olayları şubenin ödemeleriyle. `scope` "Tümü"yse çağrılmaz
  */
