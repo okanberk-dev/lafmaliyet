@@ -236,7 +236,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // Hammadde zammı yüzünden fiyatı hedefin altına düşen ürünler (Ürünler sayfasındaki zam bölümüne götürür) ve 6
   // haftalık nakit planı (model ve ödemeler paylaşılır; yüklenemezse kart görünmez, sayfa açılır)
   const priceAlertsP = loadPriceAlerts(model).catch(() => null);
-  const [priceAlerts, cashPlan, stockAlert, aySonu, icgoruler] = await Promise.all([
+  const [priceAlerts, cashPlan, stockAlert, aySonu] = await Promise.all([
     priceAlertsP,
     // Nakit planı alanı (şube ayrımı parça 4; Nakit planı sayfası gibi): firma kipinde ve "Tümü"de firmanın planı (bütün
     // şubelerin modeli ve ödemeleri; ikinci kez okunmaz), şube kipinde şubenin nakit akışı
@@ -259,11 +259,6 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     // Hesaplanamazsa kart çizilmez, sayfa açılır
     loadAySonu(model).catch((e: unknown) => {
       console.error("[ay-sonu]", e);
-      return null;
-    }),
-    // İçgörüler (AI1-a, docs/ICGORULER.md): kurallarla, yapay zekâsız; seçili şubeye uyar, "Tümü"de şube şube ayrı. Okunamazsa kart çizilmez
-    loadIcgoruler({ model, till, priceAlerts: priceAlertsP }).catch((e: unknown) => {
-      console.error("[icgoruler]", e);
       return null;
     }),
   ]);
@@ -688,7 +683,10 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
               />
             ) : null}
             {cashPlan?.view.plan.hasData ? <DashboardCashPlan plan={cashPlan.view.plan} flow={cashPlan.flow} /> : null}
-            {icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} /> : null}
+            {/* İçgörüler kendi Suspense'inde: "Tümü"de şube modelleri kurulurken sayfanın geri kalanı beklemez */}
+            <Suspense fallback={null}>
+              <IcgoruBolumu model={model} till={till} priceAlerts={priceAlertsP} />
+            </Suspense>
             <DashboardAlerts items={shownAlerts} className="flex-1" />
           </div>
           <CostCard
@@ -1411,4 +1409,17 @@ function YearTotals({ totals }: { totals: YearTotalsData }) {
       </dl>
     </div>
   );
+}
+
+/**
+ * İçgörüler (AI1-a, docs/ICGORULER.md): kurallarla, yapay zekâsız; seçili şubeye uyar, "Tümü"de şube şube ayrı. Kendi
+ * Suspense sınırında yüklenir: "Tümü"de her şubenin modeli ve zam okuması ayrıca kurulduğu için Genel bakış'ın geri kalanını
+ * bekletmez. Okunamazsa kart çizilmez
+ */
+async function IcgoruBolumu(props: NonNullable<Parameters<typeof loadIcgoruler>[0]>) {
+  const icgoruler = await loadIcgoruler(props).catch((e: unknown) => {
+    console.error("[icgoruler]", e);
+    return null;
+  });
+  return icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} /> : null;
 }

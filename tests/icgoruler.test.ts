@@ -31,11 +31,12 @@ import {
   type UrunEtkisi,
 } from "../src/lib/calc/icgoruler";
 import type { TillRow } from "../src/lib/cash-month";
+import type { KiyasBranch } from "../src/lib/kiyas";
 import { addDays } from "../src/lib/reminders";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
-const TUZLA = { id: "tuzla", name: "Tuzla", openedOn: null };
-const MARINA = { id: "marina", name: "Marina", openedOn: null };
+const TUZLA: KiyasBranch = { id: "tuzla", name: "Tuzla", openedOn: null };
+const MARINA: KiyasBranch = { id: "marina", name: "Marina", openedOn: null };
 /** Pazar: hafta pazartesi 16 Kasım'dan bugüne 7 gün; geçen hafta 9–15 Kasım */
 const TODAY = "2026-11-22";
 
