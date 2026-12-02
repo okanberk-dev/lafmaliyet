@@ -1060,6 +1060,10 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   kasaya gitmez (karma kasası onu yeni panel ürünü olarak açar, siteden gelenin ikizi ya da silinen ürünün geri gelmesi
   olurdu); yönetici şubesini kartından seçer. **Bağsız ürün siteye bağlanınca** panelin anı gelmemiş şube fiyatı
   satırları silinir; yürürlüktekiler geçmiş olarak kalır, bağlı ürünün menü ucundaki fiyatına karışmaz.
+  **P10'dan beri** (2 Ara 2026) ürün kartında **"Menüde"** kartı: "Menüden kaldır / Menüye geri koy" her şubede (bağlıda
+  önce sitede, bağsızda panelde; şube satırları yerinde kalır, geri koyunca eski hâliyle döner), müşteriye görünen ad ve
+  menü kategorisi ([SITE-MENU.md](SITE-MENU.md) › Ürün kartı › Menüde). Tek şubeden kaldırmak bu kartın işi değil: bağsız
+  üründe şubenin anahtarı, bağlı üründe Marina'nın "Müşteri menüsünde de göster"i (Tuzla bugünkü gibi buradan değişmez).
 - **Ürünler listesi şube kapsamlı:** şube seçiliyken yalnız o şubenin menüsündeki ürünler ve **Şubesiz** ürünler
   (hiçbir şubenin menüsünde olmayan; satırda "Şubesiz" etiketi); "Tümü"de hepsi, satırın ikinci satırında şubeler.
   **"Şubesiz" süzgeci** (`?subesiz=1`) yalnız yöneticiye. *Karar:* tasarım §2.5 Şubesiz ürünü yalnız "Tümü"de ve

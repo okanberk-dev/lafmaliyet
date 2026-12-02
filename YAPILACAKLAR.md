@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **P10: ürün kartında menüden kaldır, kategori ve görünen ad** (2 Aralık; dal `p10-menuden-kaldir-kategori`; sürüm 0.17.0;
+  [docs/SITE-MENU.md](docs/SITE-MENU.md) › Ürün kartı › Menüde): "Menüde" kartı; bağlı üründe menüden kaldır / geri koy
+  (`archived`), müşteriye görünen ad (`name`) ve menü kategorisi (`categoryKey`) önce siteye, yanıtla kopya, satış kalemi ve
+  işaret; bağsız üründe ve sitesiz şubede panelin kaydı. Göç 0114 (yalnız ekleme, `sale_items.menu_removed_at`; kopyada
+  BEGIN…ROLLBACK denendi). Tek şubeden kaldırma P5'in yolu; Tuzla'dan kaldırma kapalı kalır (karar DEVAM'da).
 - **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
   3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
 - **GEÇ-Marina-b + c: şube fiyatı aynası her çekmede, site kopyası değişince menü işareti** (2 Aralık; dal

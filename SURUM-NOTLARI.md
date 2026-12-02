@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.17.0 (2 Aralık 2026)
+
+**Ürünler**
+- Ürün kartında yeni "Menüde" kartı: ürünü "Menüden kaldır" ile her şubede menüden çıkarabilir, "Menüye geri koy" ile eski hâline döndürebilirsiniz. Siteye bağlı üründe değişiklik önce laffogato.net'e yazılır; ürün uygulamadan, webden, masa QR'ından ve kasalardan birkaç dakikada kalkar, geri koyunca döner. Sitede ürün silinmez. Yalnız panelde olan üründe (siteye bağlı olmayan şubeler dahil) kaldırma panelde kalır ve kasalara gider. Ürün, reçetesi, fiyatı, geçmiş satışlar ve raporlar değişmez. Siteye bağlı üründe müşteriye görünen ad ve menü kategorisi de bu karttan değişir; site kabul etmezse ya da desteklemiyorsa hiçbir şey değişmez ve nedeni yazar. Tek bir şubeden kaldırmak için Satıldığı şubeler kartındaki şube anahtarı kullanılır. Hepsi yalnız yöneticinin ve İşlem geçmişi'ne şubesiyle yazılır.
+
 ## 0.15.0 (2 Aralık 2026)
 
 **AsilPOS**

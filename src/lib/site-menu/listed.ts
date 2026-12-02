@@ -37,6 +37,9 @@ export function buildListedBody(input: { id: string; branch: string; listed: boo
 /** Eski sitede (bayrak yok) seçeneğin yerindeki ve eylemin reddindeki cümle */
 export const LISTED_UNSUPPORTED = "Müşteri menüsünü şube şube değiştirmek için sitenin güncel olması gerekiyor (laffogato.net bunu henüz desteklemiyor ya da menü çekilmedi).";
 
+/** Menüden kaldırılmış kalemde şube şube menü değişmez (P10) */
+export const ARCHIVED_LISTED_TEXT = "Bu ürün menüden kaldırılmış: şubelerin menüsü değişmez. Önce Menüye geri koyun; ürün eski şubelerinde döner.";
+
 /** Ana şubenin müşteri menüsü (web ve şubesiz uygulama) buradan değişmez */
 export function homeListedText(homeName: string): string {
   return `${homeName} müşteri menüsü (web ve uygulama) buradan değişmez: ürün sitenin menüsünde durdukça ${homeName}'da da listelidir.`;
@@ -69,7 +72,7 @@ export type ListedPlan =
  * neyin değiştiği bilinmeden yazılmaz.
  */
 export function planListed(input: {
-  item: Pick<SiteMenuItem, "id" | "branches"> | null;
+  item: (Pick<SiteMenuItem, "id" | "branches"> & Partial<Pick<SiteMenuItem, "archived">>) | null;
   branch: string;
   listed: boolean;
   homeBranch: string | null;
@@ -81,6 +84,8 @@ export function planListed(input: {
   if (!input.writesListed || !input.homeBranch) return { kind: "refuse", error: LISTED_UNSUPPORTED };
   if (input.branch === input.homeBranch) return { kind: "refuse", error: homeListedText(name(input.homeBranch)) };
   if (!input.item) return { kind: "refuse", error: "Kalem sitenin son listesinde yok; Siteyle eşitleyip tekrar deneyin." };
+  // P10: menüden kaldırılmış kalemin şubeleri değişmez (geri konunca eski şubelerinde döner)
+  if (input.item.archived === true) return { kind: "refuse", error: ARCHIVED_LISTED_TEXT };
   const branches = input.item.branches;
   if (!branches) return { kind: "refuse", error: "Panelin site kopyası eski (kalemin şubeleri yok); Siteyle eşitleyip tekrar deneyin." };
   const current = branches.includes(input.branch);

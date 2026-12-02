@@ -759,6 +759,14 @@ Ek olarak sitenin panel okumasına içerik alanları (S2): kalemde `taxRatePct` 
 `allergens`, `tags`. Panel bunları kopyasında tutar ve kasaya geçirir; onlarsız `panel` kipine geçilmez (§5.3).
 Görselin panelden siteye yazımı (yazımda `image`) M-E1'in devamıdır, ayrı küçük PR.
 
+**P10 uygulandı (2 Aralık 2026):** ürün kartında "Menüde" kartı ([SITE-MENU.md](../SITE-MENU.md) › Ürün kartı › Menüde).
+Karar: menüden kaldırma `sale_items.archived_at`'e değil yeni `sale_items.menu_removed_at`'e yazılır (göç 0114, yalnız
+ekleme): kodda `archived_at` satırı kalmayan (emekli) kalem anlamına oturdu ve eşitleme ona satır taşımaz; aynı sütun
+menüden kaldırma için kullanılsaydı kaldırılan kalemin satırı ilk eşitlemede yeni kaleme taşınırdı (kasada yeni kimlik).
+Tek şubeden kaldırma P5'in yoludur (bağlı üründe Marina'nın `listed`'ı, bağsızda `on_menu`); ana şubeden (Tuzla) kaldırma
+bugünkü gibi kapalı: Tuzla'dan kalkan kalem yalnız Marina'da kalır ve geri eklenmesi P5'in tek şubeli kalem kuralına
+(fiyatın şube satırına taşınması, henüz yok) takılırdı.
+
 Kabul ölçütü (sahibin 6. sözü): panelde fiyatı, adı ya da menüde olup olmadığı değişen ürün uygulamada birkaç dakika
 içinde değişir (CDN 60 + 60 sn, uygulamanın önbelleği 2 dk; site `docs/API-MOBILE.md` › Tazelik penceresi).
 

@@ -491,8 +491,17 @@ export const saleItems = pgTable(
     requestId: text("request_id"),
     /** Kasaya giden alanlardan biri değişince artar (çakışma denetimi, tasarım §4.4; touchSaleItems) */
     rev: integer("rev").notNull().default(1),
-    /** Menüden kaldırıldı (her şube) ya da satırı kalmadı */
+    /**
+     * Satırı kalmadı (kalem emekli; eşitleme ona satır taşımaz). Adı tasarımda "menüden kaldırıldı" idi; kodda emeklilik
+     * anlamına oturdu, menüden kaldırma `menu_removed_at`'tedir
+     */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /**
+     * Menüden kaldırıldı, her şube (P10, M-C2; tasarım docs/planlar/kasa-menu-panelden.md §8.3): kasaya `onMenu: false`
+     * gider, şube satırları ve fiyatları yerinde kalır ("Menüye geri koy" eski hâline döndürür). Bağlı kalemde sitenin
+     * `archived`'ının aynası (önce sitede yazılır), bağsız kalemde panelin kendi kaydı. Boş: menüde
+     */
+    menuRemovedAt: timestamp("menu_removed_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     updatedBy: text("updated_by"),

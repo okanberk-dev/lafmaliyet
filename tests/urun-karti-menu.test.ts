@@ -1,0 +1,287 @@
+// P10 ürün kartı › "Menüde", saf kurallar (tasarım docs/planlar/kasa-menu-panelden.md §8.3 M-C2 ve M-E1; sitenin
+// docs/PANEL-MENU.md › "Menüden kaldır", "Kalemin kategorisi"). Veritabanı ve sahte siteyle akış:
+// tests/urun-karti-menu-db.test.ts.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { branchMenu } from "../src/lib/menu/sale-items";
+import {
+  ARCHIVE_UNSUPPORTED,
+  archiveConfirmText,
+  archiveFailureMessage,
+  CATEGORY_UNSUPPORTED,
+  categoryFailureMessage,
+  planArchive,
+  planCategory,
+} from "../src/lib/site-menu/item-writes";
+import { ARCHIVED_LISTED_TEXT, planListed } from "../src/lib/site-menu/listed";
+import { parseSiteMenuAnswer, parseSiteMenuList } from "../src/lib/site-menu/schema";
+
+const read = (p: string) => readFileSync(p, "utf8");
+
+const raw = (o: Record<string, unknown> = {}) => ({
+  id: "mnu-0100",
+  name: "Latte",
+  categoryKey: "espresso",
+  categoryLabel: "Espresso bazlı",
+  priceMinor: 18_500,
+  priceMinorL: 20_500,
+  isActive: true,
+  sortOrder: 1,
+  updatedAt: "2026-12-02T10:00:00.000Z",
+  ...o,
+});
+const list = (items: unknown[], writes: Record<string, unknown> = { expect: true }) => ({ version: 1, now: "2026-12-02T10:00:01.000Z", items, writes });
+const CATS = [
+  { key: "espresso", label: "Espresso bazlı" },
+  { key: "cold", label: "Soğuk kahveler" },
+];
+
+test("okuma: archived yalnız true iken saklanır; writes.archive ve writes.category bayrakları; eski sitede yok", () => {
+  const modern = parseSiteMenuList(
+    list([raw({ archived: true, onMenu: false, isActive: false }), raw({ id: "mnu-0101", archived: false })], { expect: true, archive: true, category: true }),
+  );
+  assert.equal(modern.items[0]!.archived, true);
+  assert.equal("archived" in modern.items[1]!, false, "kaldırılmamış kalemde alan yok (kopyanın eski biçimi)");
+  assert.equal(modern.writesArchive, true);
+  assert.equal(modern.writesCategory, true);
+  const old = parseSiteMenuList(list([raw()]));
+  assert.equal(old.writesArchive, false);
+  assert.equal(old.writesCategory, false);
+  assert.deepEqual(Object.keys(old.items[0]!), [
+    "id",
+    "name",
+    "categoryKey",
+    "categoryLabel",
+    "priceMinor",
+    "priceMinorL",
+    "isActive",
+    "sortOrder",
+    "updatedAt",
+  ]);
+  // Bozuk alan yok sayılır, liste kabul edilir
+  assert.equal(parseSiteMenuList(list([raw({ archived: "evet" })], { archive: "evet" })).writesArchive, false);
+  assert.equal(parseSiteMenuAnswer({ item: raw({ archived: true }) })?.archived, true);
+});
+
+test("menüden kaldır planı: bayrak, kopyadaki kalem, zaten öyleyse istek yok; gövde sözleşmedeki sırayla (expect yok)", () => {
+  const item = { id: "mnu-0100" };
+  assert.deepEqual(planArchive({ item, archived: true, writesArchive: false, actor: "Selin" }), { kind: "refuse", error: ARCHIVE_UNSUPPORTED });
+  assert.equal(
+    planArchive({
+      item: null,
+      archived: true,
+      writesArchive: true,
+      actor: "Selin",
+    }).kind,
+    "refuse",
+  );
+  assert.deepEqual(
+    planArchive({
+      item: { ...item, archived: true },
+      archived: true,
+      writesArchive: true,
+      actor: "Selin",
+    }),
+    { kind: "none" },
+  );
+  assert.deepEqual(planArchive({ item, archived: false, writesArchive: true, actor: "Selin" }), { kind: "none" });
+  const w = planArchive({
+    item,
+    archived: true,
+    writesArchive: true,
+    actor: "  Selin  ",
+  });
+  assert.equal(w.kind, "write");
+  assert.deepEqual(Object.entries(w.kind === "write" ? w.body : {}), [
+    ["id", "mnu-0100"],
+    ["archived", true],
+    ["actor", "Selin"],
+  ]);
+});
+
+test("kategori planı: bayrak, sitenin kategorileri, aynı kategori; gövde expect ile", () => {
+  const item = { id: "mnu-0100", categoryKey: "espresso" };
+  assert.deepEqual(
+    planCategory({
+      item,
+      categoryKey: "cold",
+      categories: CATS,
+      writesCategory: false,
+      actor: "Selin",
+    }),
+    { kind: "refuse", error: CATEGORY_UNSUPPORTED },
+  );
+  assert.equal(
+    planCategory({
+      item,
+      categoryKey: "yok",
+      categories: CATS,
+      writesCategory: true,
+      actor: "Selin",
+    }).kind,
+    "refuse",
+  );
+  assert.equal(
+    planCategory({
+      item: null,
+      categoryKey: "cold",
+      categories: CATS,
+      writesCategory: true,
+      actor: "Selin",
+    }).kind,
+    "refuse",
+  );
+  assert.deepEqual(
+    planCategory({
+      item,
+      categoryKey: "espresso",
+      categories: CATS,
+      writesCategory: true,
+      actor: "Selin",
+    }),
+    { kind: "none" },
+  );
+  const w = planCategory({
+    item,
+    categoryKey: "cold",
+    categories: CATS,
+    writesCategory: true,
+    actor: "Selin",
+  });
+  assert.deepEqual(w.kind === "write" ? Object.keys(w.body) : [], ["id", "categoryKey", "actor", "expect"]);
+  assert.deepEqual(w.kind === "write" ? w.body.expect : null, {
+    categoryKey: "espresso",
+  });
+});
+
+test("ret metinleri: neden ve panelde ne olmadığı söylenir", () => {
+  assert.match(
+    archiveFailureMessage({ kind: "http", status: 409, error: "duplicate_name" }, false, "Latte"),
+    /başka bir ürün var \(Latte\); ürün menüye dönmedi/,
+  );
+  assert.match(archiveFailureMessage({ kind: "http", status: 400, field: "id" }, true), /seçenek kalemi.*ürün menüde kaldı/);
+  assert.match(archiveFailureMessage({ kind: "http", status: 403 }, true), /yalnız panelin anahtarı/);
+  assert.match(archiveFailureMessage({ kind: "network" }, true), /Siteye ulaşılamadı; ürün menüde kaldı/);
+  assert.match(archiveFailureMessage({ kind: "timeout" }, true), /yapılmış olabilir/);
+  assert.match(categoryFailureMessage({ kind: "http", status: 409, error: "stale" }), /bu arada değişti; kategori değişmedi/);
+  assert.match(categoryFailureMessage({ kind: "http", status: 400, field: "categoryKey" }), /kategoriyi tanımadı/);
+  // Onay penceresi geri alınabilir olduğunu ve neyin değişmediğini söyler
+  const text = archiveConfirmText("Latte", {
+    bound: true,
+    branches: "Tuzla ve Marina",
+  });
+  assert.match(text, /uygulamada, webde, masa QR'ında ve bütün kasalarda satılmaz/);
+  assert.match(text, /Geçmiş satışlar, maliyet ve raporlar değişmez/);
+  assert.match(text, /Menüye geri koy/);
+  assert.match(archiveConfirmText("Kurabiye", { bound: false, branches: "Kadıköy" }), /Kadıköy kasasında satılmaz/);
+});
+
+test("menüden kaldırılmış kalemde şube şube müşteri menüsü değişmez (P5 yazımı reddeder)", () => {
+  const plan = planListed({
+    item: { id: "mnu-0100", branches: ["tuzla", "marina"], archived: true },
+    branch: "marina",
+    listed: false,
+    homeBranch: "tuzla",
+    writesListed: true,
+  });
+  assert.deepEqual(plan, { kind: "refuse", error: ARCHIVED_LISTED_TEXT });
+  assert.equal(
+    planListed({
+      item: { id: "mnu-0100", branches: ["tuzla", "marina"] },
+      branch: "marina",
+      listed: false,
+      homeBranch: "tuzla",
+      writesListed: true,
+    }).kind,
+    "write",
+  );
+});
+
+test("kasanın menüsü: menüden kaldırılan kalem her şubede onMenu false, fiyat ve satır yerinde; alan verilmezse bugünkü gibi", () => {
+  const input = (menuRemovedAt?: Date | null) => ({
+    items: [
+      {
+        id: 1,
+        name: "Latte",
+        categoryId: 1,
+        kdvRate: null,
+        isService: false,
+        imageKey: null,
+        siteMenuId: null,
+        rev: 3,
+        archivedAt: null,
+        ...(menuRemovedAt === undefined ? {} : { menuRemovedAt }),
+      },
+    ],
+    branchRows: [
+      {
+        saleItemId: 1,
+        onMenu: true,
+        customerMenu: false,
+        sortOrder: null,
+        rev: 1,
+      },
+    ],
+    prices: [],
+    products: [
+      {
+        id: 10,
+        name: "Latte",
+        size: "Tek",
+        siteMenuId: null,
+        siteMenuSlot: null,
+        saleItemId: 1,
+        price: 150,
+        active: true,
+      },
+    ],
+    at: new Date("2026-12-02T10:00:00Z"),
+  });
+  assert.equal(branchMenu(input()).items[0]!.onMenu, true);
+  assert.equal(branchMenu(input(null)).items[0]!.onMenu, true);
+  const removed = branchMenu(input(new Date())).items[0]!;
+  assert.equal(removed.onMenu, false);
+  assert.equal(removed.priceMinor, 15_000, "fiyat değişmez");
+});
+
+test("kaynak: önce site, sonra panel; eylemler yalnız yöneticinin; satış kalemine yalnız sale-items.ts yazar; göç yalnız ekleme", () => {
+  const server = read("src/server/site-menu/item-writes.ts");
+  for (const fn of ["export async function archiveSiteItem", "export async function moveSiteItemCategory"]) {
+    const body = server.slice(server.indexOf(fn));
+    assert.ok(body.indexOf("await postItem(") > 0 && body.indexOf("await postItem(") < body.indexOf("await storeAnsweredItem("), `${fn}: önce site`);
+    assert.ok(body.indexOf('if (plan.kind === "refuse") throw') < body.indexOf("await postItem("), `${fn}: ret siteye gitmeden`);
+  }
+  assert.doesNotMatch(server, /\.(insert|update|delete)\(s\.saleItems/);
+  const actions = read("src/server/actions/urun-menusu.ts");
+  for (const fn of ["export async function setProductMenuRemoved", "export async function setProductSiteCategory"]) {
+    const body = actions.slice(actions.indexOf(fn));
+    assert.match(body, /return attempt\(async \(\) => \{\s*const me = await requireAdmin\(\);/, fn);
+  }
+  // Bağsız kalemin yazımı menü kilidi altında
+  assert.match(actions, /await lockMenu\(tx\);\s*return setSaleItemMenuRemoved\(tx,/);
+  // Sitede silme yok: yazım yalnız archived ve categoryKey gönderir
+  assert.doesNotMatch(server + read("src/lib/site-menu/item-writes.ts"), /method: "DELETE"|\/delete/);
+  const migration = read("drizzle/0114_menuden_kaldir.sql");
+  assert.equal(migration.trim(), 'ALTER TABLE "sale_items" ADD COLUMN "menu_removed_at" timestamp with time zone;');
+  // Çekme ve yazımın yanıtı aynayı yeniler
+  const sync = read("src/server/site-menu/sync.ts");
+  assert.match(sync, /await mirrorSiteNames\(tx, items, at\);[\s\S]*?await mirrorSiteArchived\(tx, items, at\);/);
+  assert.match(sync, /await mirrorSiteNames\(tx, \[item\], at\);\s*await mirrorSiteArchived\(tx, \[item\], at\);/);
+});
+
+test("kart: onay penceresi, kapalı düğmenin nedeni, görünen metinde iç ad yok", () => {
+  const card = read("src/app/panel/urunler/[id]/menu-card.tsx");
+  assert.match(card, /<ConfirmDialog[\s\S]*?description=\{archiveConfirmText\(/);
+  assert.match(card, /disabled=\{busy \|\| !!archiveReason\}/);
+  assert.match(card, /\{archiveReason \? <p className="text-xs leading-5 text-ink-mute">\{archiveReason\}<\/p> : null\}/);
+  assert.match(card, /label=\{info\.bound \? "Müşteriye görünen ad" : "Kasada görünen ad"\}/);
+  assert.match(card, /label="Menü kategorisi"/);
+  const page = read("src/app/panel/urunler/[id]/page.tsx");
+  assert.match(page, /if \(link && !ctx\.siteVisible\) return null;/, "sitesiz kapsamda bağlı ürünün kartı yok");
+  for (const f of ["src/app/panel/urunler/[id]/menu-card.tsx", "src/lib/site-menu/item-writes.ts", "src/server/actions/urun-menusu.ts"]) {
+    assert.doesNotMatch(read(f).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, ""), /lafmaliyet|ladmin/i, f);
+  }
+});

@@ -16,6 +16,7 @@ import { productBranchPrice } from "@/lib/prices/branch-view";
 import { productDeleteBlocker } from "@/lib/product-delete";
 import { existingSiteRows, siteCreateOption, siteFaceFor } from "@/lib/site-menu/create";
 import { suggestLinks } from "@/lib/site-menu/names";
+import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
 import { soldOutWhen } from "@/lib/site-menu/sold-out";
 import { requireAdmin } from "@/server/auth/dal";
@@ -34,6 +35,7 @@ import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import type { ProductBranchesInfo } from "./branches-card";
+import type { ProductMenuInfo } from "./menu-card";
 import { RecipeEditor } from "./recipe-editor";
 
 export const metadata: Metadata = { title: "Reçete kartı" };
@@ -145,6 +147,17 @@ async function RecipeContent({
     homeBranch: siteLinks.state.homeBranch,
     siteItem: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
   }).catch(() => null);
+  // Menüde (P10): menüden kaldır / geri koy, müşteriye görünen ad, menü kategorisi. Bağlı üründe yalnız site öğeleri
+  // görünürken (sitesiz kapsamda bağlı ürünün menüsü burada değişmez); bağsız üründe her kapsamda (site yokken de).
+  // Okunamazsa kart görünmez
+  const menuInfo = await productMenuInfo(product, link, {
+    siteVisible,
+    configured: siteLinks.configured,
+    state: siteLinks.state,
+    branchList,
+    siteItem: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
+    categories: model.categories,
+  }).catch(() => null);
 
   // Satılan adet ModPOS + laffogato.net online: Ürünler, Genel bakış ve Claude aracının (panelAdresi) sayısıyla aynı
   const history = productSalesHistory(model, product.id).map((h) => ({ ...h, label: monthLabel(h.month) }));
@@ -254,6 +267,7 @@ async function RecipeContent({
       shared={!siteVisible && !!link}
       priceHistory={priceHistory}
       branches={branchesInfo}
+      menu={menuInfo}
       branchPrice={branchPriceValue !== null && branchPrices?.branch ? { value: branchPriceValue, label: branchPrices.branch.name } : null}
       recipeHistory={recipeHistory}
       soldOutNote={soldOut ? `${soldOut.staff ? "Personel tükendi yaptı" : "Siparişler ekranında tükendi yapıldı"} · ${soldOut.by} ${soldOutWhen(soldOut.at, new Date())}` : null}
@@ -284,7 +298,7 @@ async function RecipeContent({
 async function productBranchesInfo(
   productId: number,
   siteMenuId: string | null,
-  ctx: { branchList: Awaited<ReturnType<typeof listBranches>>; siteVisible: boolean; listed: boolean; homeBranch: string | null; siteItem: { branches?: string[] } | null },
+  ctx: { branchList: Awaited<ReturnType<typeof listBranches>>; siteVisible: boolean; listed: boolean; homeBranch: string | null; siteItem: { branches?: string[]; archived?: boolean } | null },
 ): Promise<ProductBranchesInfo | null> {
   const { branchList } = ctx;
   const item = await loadItemBranchesForProduct(productId);
@@ -306,6 +320,8 @@ async function productBranchesInfo(
     bound: item.bound,
     siteVisible: ctx.siteVisible,
     customerSwitch: customer !== null,
+    // P10: menüden kaldırılmış kalemde şubeler değişmez (bağlıda sitenin kopyası)
+    removed: item.bound ? ctx.siteItem?.archived === true : item.removed,
     homeName,
     base,
     defaultEffective: defaultEffectiveFrom(now),
@@ -338,5 +354,62 @@ async function productBranchesInfo(
         rows,
       };
     }),
+  };
+}
+
+/**
+ * Ürün kartının "Menüde" kartının verisi (P10). Bağlı üründe ad, kategori ve menüden kaldırılma sitenin kopyasından
+ * (önce sitede yazılır), düğmeler sitenin duyurduğu yazımlarla açılır; bağsız üründe satış kaleminin adı, panelin
+ * kategorisi ve panelin kaydı. Sitesiz kapsamda bağlı ürün için ve satış kalemi yoksa null
+ */
+async function productMenuInfo(
+  product: { id: number; name: string },
+  link: { siteMenuId: string } | null,
+  ctx: {
+    siteVisible: boolean;
+    configured: boolean;
+    state: { writesArchive: boolean; writesName: boolean; writesCategory: boolean; siteCategories: { key: string; label: string }[] };
+    branchList: Awaited<ReturnType<typeof listBranches>>;
+    siteItem: SiteMenuItem | null;
+    categories: readonly { id: number; name: string }[];
+  },
+): Promise<ProductMenuInfo | null> {
+  if (link && !ctx.siteVisible) return null;
+  const item = await loadItemBranchesForProduct(product.id);
+  if (!item || item.archived) return null;
+  const branchNames = tillBranches(ctx.branchList)
+    .filter((b) => item.branches.some((r) => r.branchId === b.id && r.onMenu))
+    .map((b) => b.name)
+    .join(" ve ");
+  if (!link) {
+    return {
+      productId: product.id,
+      name: product.name,
+      bound: false,
+      removed: item.removed,
+      branchNames,
+      displayName: item.name,
+      categoryLabel: ctx.categories.find((c) => c.id === item.categoryId)?.name ?? "",
+      site: null,
+    };
+  }
+  const si = ctx.siteItem;
+  return {
+    productId: product.id,
+    name: product.name,
+    bound: true,
+    removed: si?.archived === true,
+    branchNames,
+    displayName: si?.name || item.name,
+    categoryLabel: si ? si.categoryLabel || (ctx.state.siteCategories.find((c) => c.key === si.categoryKey)?.label ?? si.categoryKey) : "",
+    site: {
+      configured: ctx.configured,
+      siteMenuId: link.siteMenuId,
+      categoryKey: si?.categoryKey ?? "",
+      archiveOk: ctx.state.writesArchive && si !== null,
+      renameOk: ctx.state.writesName && si !== null,
+      categoryOk: ctx.state.writesCategory && si !== null,
+      categories: ctx.state.siteCategories,
+    },
   };
 }

@@ -9,6 +9,17 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## P10 (2 Aralık 2026): ürün kartında menüden kaldır, menü kategorisi ve görünen ad (dal p10-menuden-kaldir-kategori)
+
+Tasarım `kasa-menu-panelden.md` §8.3 (M-C2, M-E1), §2.4; site S4 (#317) ve S5 (#322) canlı. Saf kurallar
+`src/lib/site-menu/item-writes.ts`; sunucu `src/server/site-menu/item-writes.ts` (önce site, yanıtla `storeAnsweredItem`);
+eylemler `src/server/actions/urun-menusu.ts`; kart `src/app/panel/urunler/[id]/menu-card.tsx`. Satış kalemine yine yalnız
+`src/server/menu/sale-items.ts` yazar (`mirrorSiteArchived`, `setSaleItemMenuRemoved`). Göç 0114 (`menu_removed_at`, yalnız
+ekleme). Sürüm 0.17.0. **Kararlar:** `archived_at` emekli kalem anlamında kaldığı için ayrı sütun; Tuzla'dan tek şubelik
+kaldırma kapalı (P5 kuralı; geri eklemesi tek şubeli kalem kuralına takılırdı); "Sitedeki adı" düğmesi "Menüde" kartına
+taşındı ("Müşteriye görünen ad"); Site menüsü › Kaldırılanlar sekmesi bu PR'da yok (kapsam ürün kartı). Belge
+[SITE-MENU.md › Ürün kartı › Menüde](../SITE-MENU.md).
+
 ## GEÇ-Marina-b + c (2 Aralık 2026): şube fiyatı aynası ve sitenin kopyasının işareti (dal gec-marina-bc-ayna-isaret)
 
 Tasarım `kasa-menu-panelden.md` §2.2 (ayna `source = 'site'`, her çekmede ve yazımın yanıtıyla), §2.3 madde 5, §5.3; P2'den ve P6'dan
