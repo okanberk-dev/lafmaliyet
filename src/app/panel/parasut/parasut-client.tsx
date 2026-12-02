@@ -195,10 +195,10 @@ const STOCK_ONLY_HREF = "/panel/faturalar?durum=kontrol#fatura-listesi";
 /** AI önerisinin bilgisi gelmezse (eski sayfa, test): bölüm bugünkü gibi, düğme kapalı */
 const NO_AI_MATCH: AiMatchState = { state: "nokey", usedToday: 0, cap: MATCH_DAILY_CAP, monthCalls: 0, monthUsd: 0, items: {}, askable: 0, batchSize: 1 };
 /** Fatura kalemine öneri (ST1-AI) verilmediyse: kart yok, "Öner" yok */
-const NO_LINE_AI: LineAiState = { state: "nokey", items: {} };
+const NO_LINE_AI: LineAiState = { state: "nokey", items: {}, dismissed: [] };
 
 /** Fatura kalemine önerinin ekrana gelen kısmı (src/server/invoice-line-ai.ts lineAiPage) */
-type LineAiState = { state: ReadingState; items: Record<string, LineSuggestionView> };
+type LineAiState = { state: ReadingState; items: Record<string, LineSuggestionView>; dismissed?: string[] };
 
 /** Adresten gelen değer beklenenlerden biri değilse varsayılan kullanılır */
 function oneOf<T extends string>(value: string, allowed: readonly T[], fallback: T): T {
@@ -1173,7 +1173,7 @@ function ProductLinks({
                         />
                       </form>
                       {/* Fatura kalemine yapay zekâ önerisi (ST1-AI): Uygula onaylı ve Bağla ile aynı eylem */}
-                      {lineAi.items[u.productKey] || lineAi.state === "on" ? (
+                      {(lineAi.items[u.productKey] || lineAi.state === "on") && !lineAi.dismissed?.includes(u.productKey) ? (
                         <div className="mt-2">
                           <LineAiSlot key={`${u.productKey}:${lineAi.items[u.productKey]?.text ?? ""}`} productKey={u.productKey} initial={lineAi.items[u.productKey] ?? null} state={lineAi.state} />
                         </div>

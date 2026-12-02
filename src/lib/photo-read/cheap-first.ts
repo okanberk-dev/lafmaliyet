@@ -31,14 +31,23 @@ export interface CheapFirstResult<T> {
   problems: string[];
 }
 
-export async function cheapFirst<T>(d: { cheap: () => Promise<CheapStep<T>>; strong: () => Promise<CheapStep<T>>; problems: (data: T) => string[] }): Promise<CheapFirstResult<T>> {
+/**
+ * `retryStrong`: ucuz modelin hangi hatalarında güçlü modele geçilir (varsayılan RETRY_STRONG; fatura kalemi önerisi
+ * geçici hatada geçmez, src/lib/invoice-line-ai.ts LINE_RETRY_STRONG)
+ */
+export async function cheapFirst<T>(d: {
+  cheap: () => Promise<CheapStep<T>>;
+  strong: () => Promise<CheapStep<T>>;
+  problems: (data: T) => string[];
+  retryStrong?: readonly AiErrorCode[];
+}): Promise<CheapFirstResult<T>> {
   const steps = ["cheap"];
   const c = await d.cheap();
   let problems: string[] = [];
   if (c.ok) {
     problems = d.problems(c.data);
     if (!problems.length) return { result: c, steps, problems };
-  } else if (!RETRY_STRONG.includes(c.code)) {
+  } else if (!(d.retryStrong ?? RETRY_STRONG).includes(c.code)) {
     return { result: c, steps, problems };
   }
   const s = await d.strong();

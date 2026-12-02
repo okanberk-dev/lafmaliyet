@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { AiErrorCode } from "@/server/ai/run";
+
 import { num } from "./format";
 import { factorText } from "./price-hold";
 import { packConflict, unitPriceText } from "./product-match-ai";
@@ -24,6 +26,12 @@ export const LINE_AI_CHEAP_MODEL = "claude-haiku-5-5";
 /** Gerekirse bir kez: Claude Opus 5.5, efor "medium" (reddedilirse sunucu tarafı yedek model) */
 export const LINE_AI_STRONG_MODEL = "claude-opus-5-5";
 export const LINE_AI_STRONG_EFFORT = "medium";
+/**
+ * Ucuz model yanıt verip öneri vermediyse güçlü modele geçilen hatalar: şema geçersiz, yarım yanıt ve ret (Haiku'nun
+ * sunucu tarafı yedek modeli yok; ret onun yerine bir kez Opus'a gider). Zaman aşımı, yoğunluk ve bağlantı hatası
+ * Opus'a GİTMEZ (geçici hata: saklanmaz, yeniden denenir; kırk kat pahalı bir çağrıya dönmesin)
+ */
+export const LINE_RETRY_STRONG: readonly AiErrorCode[] = ["invalid", "incomplete", "refusal"];
 /**
  * Günde en çok bu kadar çağrı (işletme için; fotoğraf ve fatura okumasının sınırından ayrı). Kalem başına en çok iki
  * çağrı (ucuz + güçlü): 80 çağrı en az 40 kalem. Haiku çağrısı bir sentin onda biri kadar; Opus birkaç sent
@@ -79,8 +87,10 @@ const UNIT_WORD: Record<string, string> = { gr: "gram", ml: "millilitre", adet: 
 /** Sayı istemde düz yazılır ("0.045"): Türkçe ondalık virgülü adlara kalır */
 const plain = (n: number) => String(Math.round(n * 1e6) / 1e6);
 const clip = (s: string, n: number) => s.replace(/\s+/g, " ").trim().slice(0, n);
-/** Kalemin metni: etiket benzeri parça silinir, tek satıra kırpılır */
-const dataText = (s: string) => clip(s.replace(/<\/?invoice_line>/gi, " "), TEXT_MAX);
+/** Kalemin metni: etiket benzeri parça (boşluklu, büyük harfli, öznitelikli biçimler de) silinir, tek satıra kırpılır */
+const dataText = (s: string) => clip(s.replace(/<\s*\/?\s*invoice_line[^>]*>/gi, " "), TEXT_MAX);
+/** JSON'da < ve > kaçışlı (\u003c, \u003e): kalemin metnindeki hiçbir parça görev metninde etiket gibi durmaz */
+const jsonData = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
 
 /**
  * Sabit yönerge (İngilizce; kalem adları Türkçe veri olarak gelir). İşletmenin adı yazılmaz (dışarıya satış: her
@@ -134,7 +144,7 @@ export function lineTask(item: LineAiItem): string {
     unit_price_try_excl_vat: item.unitPrice > 0 ? Number(plain(item.unitPrice)) : null,
     supplier: dataText(item.supplier),
   };
-  return `Suggest the ingredient and factor for this invoice line.\n<invoice_line>\n${JSON.stringify(data)}\n</invoice_line>`;
+  return `Suggest the ingredient and factor for this invoice line.\n<invoice_line>\n${jsonData(data)}\n</invoice_line>`;
 }
 
 // ------------------------------------------------------------------ yanıt
@@ -168,6 +178,11 @@ export interface LineSuggestion {
   /** Önerinin sorulduğu kalem (ad ve faturadaki birim; Uygula bağlantının adını buradan alır) */
   productName: string;
   lineUnit: string | null;
+  /**
+   * Öneriyi VEREN model (sunucu tarafı yedek model devreye girdiyse onun adı). Doğrulama null bırakır, sunucu yazar.
+   * "Güçlü modelle" rozeti buna bakar: güçlü model sorulup düştüyse öneri ucuz modelindir
+   */
+  servedBy: string | null;
 }
 
 const LOWER: Record<LineConfidence, LineConfidence> = { yuksek: "orta", orta: "dusuk", dusuk: "dusuk" };
@@ -189,7 +204,7 @@ const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
  */
 export function validateLineAnswer(raw: LineAiRaw, ctx: { item: LineAiItem; ingredients: readonly LineAiIngredient[] }): LineSuggestion {
   const byId = new Map(ctx.ingredients.map((i) => [i.id, i]));
-  const base = { productName: ctx.item.name, lineUnit: ctx.item.unit?.trim() || null, reason: clipText(raw.gerekce) };
+  const base = { productName: ctx.item.name, lineUnit: ctx.item.unit?.trim() || null, reason: clipText(raw.gerekce), servedBy: null };
   const warnings: string[] = [];
   const unsure = (warning?: string): LineSuggestion => ({
     ...base,
@@ -251,8 +266,8 @@ export function validateLineAnswer(raw: LineAiRaw, ctx: { item: LineAiItem; ingr
 
 /**
  * Ucuz modelin önerisinin sorunları: varsa güçlü model (Claude Opus 5.5, efor medium) bir kez sorulur. Güven düşük ya
- * da aday yok (ne listeden hammadde ne yeni hammadde). Şema geçersiz, ret, yarım yanıt ve geçici hata ayrıca güçlü
- * modele geçer (src/lib/photo-read/cheap-first.ts RETRY_STRONG)
+ * da aday yok (ne listeden hammadde ne yeni hammadde). Şema geçersiz, yarım yanıt ve ret ayrıca güçlü modele geçer
+ * (LINE_RETRY_STRONG); geçici hata geçmez
  */
 export function lineProblems(s: LineSuggestion): string[] {
   const out: string[] = [];
@@ -300,6 +315,7 @@ export function parseLineSuggestion(value: unknown): LineSuggestion | null {
     warnings: Array.isArray(v.warnings) ? v.warnings.filter((w): w is string => typeof w === "string").slice(0, 5) : [],
     productName: typeof v.productName === "string" ? v.productName : "",
     lineUnit: typeof v.lineUnit === "string" ? v.lineUnit : null,
+    servedBy: typeof v.servedBy === "string" ? v.servedBy : null,
   };
 }
 
@@ -321,6 +337,8 @@ export interface LineSuggestionView {
   ingredientId: number | null;
   factor: number | null;
   models: string[];
+  /** Öneriyi güçlü model verdi (yalnız sorulması yetmez: düştüyse öneri ucuz modelindir) */
+  strong: boolean;
 }
 
 const UNIT_LABEL: Record<string, string> = { gr: "gr", ml: "ml", adet: "adet", dilim: "dilim" };
@@ -330,7 +348,7 @@ const UNIT_LABEL: Record<string, string> = { gr: "gr", ml: "ml", adet: "adet", d
  * hammaddeye Uygula yok)
  */
 export function lineSuggestionView(stored: StoredLineSuggestion, ingredients: readonly { id: number; name: string; unit: string; active?: boolean }[]): LineSuggestionView {
-  const common = { productKey: stored.productKey, status: stored.status, models: stored.models };
+  const common = { productKey: stored.productKey, status: stored.status, models: stored.models, strong: servedByStrong(stored.suggestion) };
   if (stored.status !== "ok" || !stored.suggestion) {
     return {
       ...common,
@@ -371,6 +389,11 @@ export function lineSuggestionView(stored: StoredLineSuggestion, ingredients: re
     ingredientId: s.ingredientId,
     factor: s.factor,
   };
+}
+
+/** Öneriyi ucuz modelden başka bir model verdi mi (güçlü model ya da onun sunucu tarafı yedeği) */
+export function servedByStrong(s: Pick<LineSuggestion, "servedBy"> | null): boolean {
+  return Boolean(s?.servedBy) && s!.servedBy !== LINE_AI_CHEAP_MODEL;
 }
 
 /** Bu ayın ve bugünün kullanımı (Ayarlar satırı): "Bugün 3 / 80 · bu ay 12 çağrı" */

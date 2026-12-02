@@ -146,7 +146,7 @@ yanlış olabilir, bir dokunuş bekler.
   (3).
 - **Fatura kalemine öneri** (yapay zekâ, [STOK-DEFTERI.md](STOK-DEFTERI.md) §6a): bekleyen ürünün altında **Öner** ya da
   Bekleyen girişler'de sorulmuş önerinin kartı (hammadde, çarpan, birim fiyat, güven); **Uygula** onayla Bağla'nın aynısını
-  yapar, **Yok say** kartı kaldırır. Önce Claude Haiku 5.5, emin değilse bir kez Claude Opus 5.5.
+  yapar, **Yok say** kartı kalıcı olarak kaldırır. Önce Claude Haiku 5.5, emin değilse bir kez Claude Opus 5.5 (geçici hatada geçilmez).
 - **Kontrol edilecek bağlantılar** (yalnız yönetici): bağlı ürünün en yeni kalemindeki kanıt bağlantının çarpanından
   farklıysa listelenir, ör. "LİVİ YENİLEBİLİR BARDAK 150 AD. → Yenilebilir bardak: 1 Adet = 1 adet; adında 150 AD.".
   **Düzelt** bağlantıyı listede açar. Kendiliğinden hiçbir şey değişmez; çarpan doğruysa olduğu gibi bırakın (ör.

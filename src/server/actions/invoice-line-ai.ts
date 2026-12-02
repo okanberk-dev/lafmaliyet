@@ -21,12 +21,12 @@ import { attempt, UserError } from "./util";
 
 const keySchema = z.string().min(1, "Kalem gerekli").max(600);
 
-export type SuggestLineOutcome = { ok: true; cached: boolean; view: LineSuggestionView } | { ok: false; code: AiErrorCode; message: string };
+export type SuggestLineOutcome = { ok: true; cached: boolean; dismissed: boolean; view: LineSuggestionView } | { ok: false; code: AiErrorCode; message: string };
 
 /**
  * Bir kalemi sorar (saklı önerisi varsa yeniden sormaz, ücretlenmez). Sayfayı yenilemez: kart dönen görünümle güncellenir,
  * "Hepsini tara" bitince ekran ayrı istekte yeniler. Kapı ve servis hataları `ok: false` ile döner (ekran "Hepsini
- * tara"yı sınırda ya da kapalıyken durdurur)
+ * tara"yı sınırda ya da kapalıyken durdurur). Yok sayılmış kalemde `dismissed: true`: ekran kartı yeniden açmaz
  */
 export async function suggestInvoiceLineAi(productKey: string) {
   return attempt(async (): Promise<SuggestLineOutcome> => {
@@ -36,9 +36,9 @@ export async function suggestInvoiceLineAi(productKey: string) {
     if (!r.ok) return r;
     const view = lineSuggestionView(r.stored, await lineAiIngredients());
     if (!r.cached) {
-      await logActivity(me, "Fatura kalemi için yapay zekâ önerisi", `${r.stored.suggestion?.productName ?? key}: ${view.text}${r.steps.includes("strong") ? " · güçlü modelle" : ""}`);
+      await logActivity(me, "Fatura kalemi için yapay zekâ önerisi", `${r.stored.suggestion?.productName ?? key}: ${view.text}${view.strong ? " · güçlü modelle" : ""}`);
     }
-    return { ok: true, cached: r.cached, view };
+    return { ok: true, cached: r.cached, dismissed: r.dismissed, view };
   });
 }
 

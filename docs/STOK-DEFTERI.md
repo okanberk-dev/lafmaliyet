@@ -163,13 +163,15 @@ kendiliğinden açılmaz), **paket çarpanı** (faturadaki 1 birim kaç hammadde
 orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Koli = 150 adet, birim 21,00 ₺/adet · güven yüksek`.
 
 - **Önce Claude Haiku 5.5**; yanıt şemaya uymazsa, model reddederse, güven düşükse ya da aday yoksa **bir kez Claude Opus 5.5**
-  (efor medium; reddedilirse sunucu tarafı yedek model). Yapılandırılmış çıktı şemayla doğrulanır; listede olmayan hammadde kimliği
-  reddedilir ("emin değil"), addaki paket boyuyla çelişen çarpan güveni bir basamak düşürür.
+  (efor medium; reddedilirse sunucu tarafı yedek model). Zaman aşımı, yoğunluk ya da bağlantı hatasında Opus'a geçilmez (geçici
+  hata: saklanmaz, yeniden denenir). Yapılandırılmış çıktı şemayla doğrulanır; listede olmayan hammadde kimliği reddedilir
+  ("emin değil"), addaki paket boyuyla çelişen çarpan güveni bir basamak düşürür. Öneriyi veren model öneriyle saklanır: kartın
+  "güçlü modelle" rozeti yalnız öneriyi Opus (ya da onun yedeği) verdiyse çıkar; Opus sorulup düştüyse öneri Haiku'nundur.
 - **Onaysız hiçbir şey yazılmaz.** Öneri yalnız `invoice_line_suggestions`'a (göç 0113, yalnız ekleme) yazılır. **Uygula** (onay
   penceresiyle) Paraşüt'teki **Bağla** eyleminin aynısıdır: bağlantı, alınan miktar ve fiyat güncellenir, fiyat çok değişirse Fiyat
-  onayı'na düşer. **Yok say** yalnız kartı kaldırır. "Yeni hammadde" önerisinde Uygula yok: Hammaddeler'den eklenir.
-- **Öner** (satır başına) ve **Hepsini tara** (Bekleyen girişler başlığında: önerisi olmayan kalemleri sırayla sorar) yalnız
-  düğmeyle çalışır; sayfa açılınca istek gitmez. **Kalem başına bir kez:** sonuçlanan kalem (öneri, ret ya da geçersiz yanıt)
+  onayı'na düşer. **Yok say** kartı kalıcı olarak kaldırır: o kalemde "Öner" de çıkmaz, "Hepsini tara" onu sormaz. "Yeni hammadde" önerisinde Uygula yok: Hammaddeler'den eklenir.
+- **Öner** (satır başına) ve **Hepsini tara** (Bekleyen girişler başlığında: önerisi olmayan, yok sayılmamış kalemleri sırayla
+  sorar; sınır, kapalı, anahtar, servis yoğunluğu ya da hız sınırında durur) yalnız düğmeyle çalışır; sayfa açılınca istek gitmez. **Kalem başına bir kez:** sonuçlanan kalem (öneri, ret ya da geçersiz yanıt)
   yeniden sorulmaz, yeniden ücretlenmez ("Yok say" sonrası da).
 - **Günlük sınır** 80 çağrı (ucuz ve güçlü çağrı ayrı sayılır; fotoğraf ve fatura okumasının sınırından ayrı). Her çağrı
   `ai_calls`'a maliyetiyle yazılır (`feature` "kalem"); bugünkü ve bu ayki kullanım Ayarlar › Fotoğraftan okuma'da.

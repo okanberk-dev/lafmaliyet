@@ -23,18 +23,21 @@ import { applyInvoiceLineSuggestion, dismissInvoiceLineSuggestion, suggestInvoic
 
 const TONE: Record<LineConfidence, "green" | "amber" | "gray"> = { yuksek: "green", orta: "amber", dusuk: "gray" };
 
-/** Dururken tarama biter: bu kodlarda sonraki kalem de aynı yanıtı alır */
-const STOP_CODES = new Set(["cap", "off", "nokey", "auth", "billing"]);
+/**
+ * Dururken tarama biter: bu kodlarda sonraki kalem de aynı yanıtı alır (yoğunluk ve hız sınırında sıradaki kalemler de
+ * düşer; sınırı boş yere yemesin, sonra yeniden basılır)
+ */
+const STOP_CODES = new Set(["cap", "off", "nokey", "auth", "billing", "overloaded", "rate"]);
 
-/** Kalemin öneri yeri: saklı öneri varsa kart, yoksa (yapay zekâ açıkken) "Öner" düğmesi */
-export function LineAiSlot({ productKey, initial, state }: { productKey: string; initial: LineSuggestionView | null; state: ReadingState }) {
+/** Kalemin öneri yeri: saklı öneri varsa kart, yoksa (yapay zekâ açıkken) "Öner" düğmesi; yok sayılmışsa hiçbiri */
+export function LineAiSlot({ productKey, initial, state, dismissed = false }: { productKey: string; initial: LineSuggestionView | null; state: ReadingState; dismissed?: boolean }) {
   const router = useRouter();
   const [view, setView] = useState<LineSuggestionView | null>(initial);
   const [hidden, setHidden] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useActionTransition();
 
-  if (hidden) return null;
+  if (hidden || dismissed) return null;
   if (!view) {
     if (state !== "on") return null;
     return (
@@ -48,6 +51,10 @@ export function LineAiSlot({ productKey, initial, state }: { productKey: string;
               const res = await suggestInvoiceLineAi(productKey);
               if (!res.ok) return void toast.error(res.error);
               if (!res.data.ok) return void toast.error(res.data.message);
+              if (res.data.dismissed) {
+                setHidden(true);
+                return void toast.info("Bu kalemin önerisi yok sayılmıştı; elle bağlayın.");
+              }
               setView(res.data.view);
             })
           }
@@ -81,7 +88,7 @@ export function LineAiSlot({ productKey, initial, state }: { productKey: string;
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink">
         <Sparkles size={13} className="shrink-0 text-ink-mute" aria-hidden="true" />
         <span className="font-medium">{view.text}</span>
-        {view.models.length > 1 ? <Badge tone={view.confidence ? TONE[view.confidence] : "gray"}>güçlü modelle</Badge> : null}
+        {view.strong ? <Badge tone={view.confidence ? TONE[view.confidence] : "gray"}>güçlü modelle</Badge> : null}
       </p>
       {view.reason ? <p className="text-ink-mute">{view.reason}</p> : null}
       {view.warnings.length ? <p className="text-warn">{view.warnings.join(" · ")}</p> : null}
@@ -115,8 +122,8 @@ export function LineAiSlot({ productKey, initial, state }: { productKey: string;
 }
 
 /**
- * "Hepsini tara": önerisi olmayan kalemleri sırayla sorar (kalem başına bir istek; saklı önerisi olan sorulmaz).
- * Sınır dolunca, kapalıyken ya da anahtar geçersizken durur. Bitince sayfa yenilenir. Hiçbir şey bağlamaz
+ * "Hepsini tara": önerisi olmayan kalemleri sırayla sorar (kalem başına bir istek; saklı önerisi olan ve yok sayılan
+ * sorulmaz). Sınır dolunca, kapalıyken, anahtar geçersizken ya da servis yoğun / hız sınırındayken durur. Bitince sayfa yenilenir. Hiçbir şey bağlamaz
  */
 export function ScanAllLinesButton({ keys, state, usedToday, cap }: { keys: string[]; state: ReadingState; usedToday: number; cap: number }) {
   const router = useRouter();
@@ -145,7 +152,7 @@ export function ScanAllLinesButton({ keys, state, usedToday, cap }: { keys: stri
           failed += 1;
           continue;
         }
-        made += 1;
+        if (!res.data.dismissed) made += 1;
       }
       setProgress(null);
       toast.success(`${num(made)} kalem için öneri hazır`, { description: failed ? `${num(failed)} kalem için öneri alınamadı; yeniden deneyebilirsiniz.` : "Her öneriyi kontrol edip Uygula deyin." });

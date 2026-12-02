@@ -48,6 +48,8 @@ import { lineAiPage, type LineAiPage } from "@/server/invoice-line-ai";
 import { AcceptInvoiceButton, PullInvoicesButton, StartLedgerButton, StopLedgerButton, UndoZeroFillButton, ZeroRemainingButton } from "./ledger-actions";
 
 export const metadata: Metadata = { title: "Eldeki stok" };
+// Bekleyen girişler'deki "Öner" ve "Hepsini tara" bu sayfanın sunucu eylemiyle yapay zekâ çağırır (Haiku 20 sn + Opus 30 sn)
+export const maxDuration = 60;
 
 /** Tek cümle, 100 harfi geçmez (docs/planlar/ux-sade.md §8) */
 const DESCRIPTION = "Şubenin sürekli stoğu: başlangıç sayımı, faturayla giren ve satışla düşen malzeme.";
@@ -709,8 +711,9 @@ function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEnt
   const work = pendingEntryCount(entries);
   const shown = entries.slice(0, 40);
   const acceptable = entries.filter((e) => e.kind === "kabul").length;
-  // "Hepsini tara": ekrandaki, önerisi olmayan kalemler (aynı ürün iki türde görünse de bir kez)
-  const scan = [...new Set(shown.filter((e) => isLineAiKind(e.kind) && !lineAi.items[e.key]).map((e) => e.key))];
+  // "Hepsini tara": ekrandaki, önerisi olmayan ve yok sayılmamış kalemler (aynı ürün iki türde görünse de bir kez)
+  const dismissed = new Set(lineAi.dismissed);
+  const scan = [...new Set(shown.filter((e) => isLineAiKind(e.kind) && !lineAi.items[e.key] && !dismissed.has(e.key)).map((e) => e.key))];
   return (
     <Card>
       <CardHeader
@@ -754,7 +757,7 @@ function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEnt
                   </span>
                 ) : null}
                 {isLineAiKind(e.kind) ? (
-                  <LineAiSlot key={`${e.key}:${lineAi.items[e.key]?.text ?? ""}`} productKey={e.key} initial={lineAi.items[e.key] ?? null} state={lineAi.state} />
+                  <LineAiSlot key={`${e.key}:${lineAi.items[e.key]?.text ?? ""}`} productKey={e.key} initial={lineAi.items[e.key] ?? null} state={lineAi.state} dismissed={dismissed.has(e.key)} />
                 ) : null}
               </li>
             );

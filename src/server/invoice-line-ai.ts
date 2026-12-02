@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 
 import { cheapFirst, type CheapStep } from "@/lib/photo-read/cheap-first";
 import {
@@ -8,6 +8,7 @@ import {
   LINE_AI_PROMPT_VERSION,
   LINE_AI_STRONG_EFFORT,
   LINE_AI_STRONG_MODEL,
+  LINE_RETRY_STRONG,
   LineAiRaw,
   lineProblems,
   lineSuggestionView,
@@ -35,7 +36,8 @@ import { UserError } from "@/server/user-error";
  * eylemiyle (Paraşüt saveProductLink; fiyat onayı akışı aynen) yazılır.
  *
  * Sıra: önce Claude Haiku 5.5; şema geçersiz, ret, yarım yanıt, güven düşük ya da aday yoksa bir kez Claude Opus 5.5
- * (efor "medium"; reddedilirse sunucu tarafı yedek model, run.ts MODEL_REQUEST). Kalem başına bir kez: sonuçlanan kalem
+ * (efor "medium"; reddedilirse sunucu tarafı yedek model, run.ts MODEL_REQUEST). Zaman aşımı ve yoğunlukta Opus'a
+ * geçilmez (LINE_RETRY_STRONG). Öneriyi veren model öneriyle saklanır (servedBy; "güçlü modelle" rozeti). Kalem başına bir kez: sonuçlanan kalem
  * (öneri, ret ya da geçersiz yanıt) yeniden sorulmaz, yeniden ücretlendirilmez. Günlük sınır ve maliyet ai_calls'ta
  * (feature "kalem").
  *
@@ -45,7 +47,10 @@ import { UserError } from "@/server/user-error";
 
 /** Ucuz deneme: 20 sn, bir yeniden deneme (toplam 20 sn'yi aşamaz) */
 const CHEAP_TIMEOUTS: AiTimeouts = { timeout: 20_000, maxRetries: 1, totalMs: 20_000 };
-/** Güçlü deneme: 30 sn; ucuzla birlikte en çok 50 sn (sayfanın süresi 60 sn) */
+/**
+ * Güçlü deneme: 30 sn; ucuzla birlikte en çok 50 sn. Eylemi çağıran iki sayfanın süresi 60 sn (maxDuration:
+ * sayim/eldeki ve parasut)
+ */
 const STRONG_TIMEOUTS: AiTimeouts = { timeout: 30_000, maxRetries: 1, totalMs: 30_000 };
 /** Düşünme + kısa JSON için pay */
 const LINE_MAX_TOKENS = 8000;
@@ -101,6 +106,17 @@ export async function loadLineSuggestions(keys: readonly string[], db: DB = getD
   return new Map(rows.map((r) => [r.productKey, storedOf(r)]));
 }
 
+/** "Yok say" denmiş kalemlerin anahtarları (sonuçlanmış öneri, kartı kaldırılmış) */
+export async function dismissedLineKeys(keys: readonly string[], db: DB = getDb()): Promise<string[]> {
+  if (!keys.length) return [];
+  const t = s.invoiceLineSuggestions;
+  const rows = await db
+    .select({ productKey: t.productKey })
+    .from(t)
+    .where(and(inArray(t.productKey, [...new Set(keys)]), isNotNull(t.dismissedAt)));
+  return rows.map((r) => r.productKey);
+}
+
 /** Ekranın bölümü: düğmenin durumu, kullanım ve saklı önerilerin kartları. Servise istek göndermez */
 export interface LineAiPage {
   state: ReadingState;
@@ -109,18 +125,25 @@ export interface LineAiPage {
   monthCalls: number;
   monthUsd: number;
   items: Record<string, LineSuggestionView>;
+  /** "Yok say" denmiş kalemler: kartı da "Öner"i de yok, "Hepsini tara" sormaz */
+  dismissed: string[];
 }
 
 export async function lineAiPage(keys: readonly string[], now = new Date()): Promise<LineAiPage> {
   const db = getDb();
-  const [status, stored, ingredients] = await Promise.all([invoiceLineAiStatus(now), loadLineSuggestions(keys, db), keys.length ? lineAiIngredients(db) : Promise.resolve([])]);
+  const [status, stored, ingredients, dismissed] = await Promise.all([
+    invoiceLineAiStatus(now),
+    loadLineSuggestions(keys, db),
+    keys.length ? lineAiIngredients(db) : Promise.resolve([]),
+    dismissedLineKeys(keys, db),
+  ]);
   const items: Record<string, LineSuggestionView> = {};
   for (const [k, v] of stored) items[k] = lineSuggestionView(v, ingredients);
-  return { ...status, items };
+  return { ...status, items, dismissed };
 }
 
 export type SuggestLineResult =
-  | { ok: true; cached: boolean; stored: StoredLineSuggestion; steps: string[] }
+  | { ok: true; cached: boolean; stored: StoredLineSuggestion; steps: string[]; dismissed: boolean }
   | { ok: false; code: AiErrorCode; message: string };
 
 /** Kapının yanıtı (anahtar yok, kapalı, başka sekmede soruluyor); sınırın metni extractLine'dan sayısıyla gelir */
@@ -151,7 +174,8 @@ export async function suggestInvoiceLine(a: { productKey: string; userId: number
     const [row] = await tx.insert(t).values({ productKey: a.productKey, status: "running", userId: a.userId, promptVersion: LINE_AI_PROMPT_VERSION, createdAt: now }).onConflictDoNothing().returning();
     return row ? ({ kind: "claimed", row } as const) : ({ kind: "busy" } as const);
   });
-  if (claim.kind === "done") return { ok: true, cached: true, stored: storedOf(claim.row), steps: [] };
+  // Yok sayılmış öneri de sonuçlanmıştır: yeniden sorulmaz, kartı da yeniden açılmaz (dismissed)
+  if (claim.kind === "done") return { ok: true, cached: true, stored: storedOf(claim.row), steps: [], dismissed: claim.row.dismissedAt !== null };
   if (claim.kind === "busy") return fail("busy");
   const rowId = claim.row.id;
   const release = () => db.delete(t).where(and(eq(t.id, rowId), eq(t.status, "running")));
@@ -176,12 +200,14 @@ export async function suggestInvoiceLine(a: { productKey: string; userId: number
           models.push(model);
         }
         if (!r.ok) return { ok: false, code: r.code, message: r.message };
-        return { ok: true, data: validateLineAnswer(r.data, { item, ingredients }), model: r.servedModel };
+        const servedBy = r.fallback ? r.servedModel : model;
+        return { ok: true, data: { ...validateLineAnswer(r.data, { item, ingredients }), servedBy }, model: servedBy };
       };
     const res = await cheapFirst({
       cheap: step(LINE_AI_CHEAP_MODEL, undefined, CHEAP_TIMEOUTS),
       strong: step(LINE_AI_STRONG_MODEL, LINE_AI_STRONG_EFFORT, STRONG_TIMEOUTS),
       problems: lineProblems,
+      retryStrong: LINE_RETRY_STRONG,
     });
     const [cost] = callIds.length
       ? await db
@@ -208,7 +234,7 @@ export async function suggestInvoiceLine(a: { productKey: string; userId: number
       .where(eq(t.id, rowId))
       .returning();
     if (!row) throw new Error("Öneri satırı kayboldu");
-    return { ok: true, cached: false, stored: storedOf(row), steps: res.steps };
+    return { ok: true, cached: false, stored: storedOf(row), steps: res.steps, dismissed: false };
   } catch (e) {
     await release().catch(() => {});
     throw e;
