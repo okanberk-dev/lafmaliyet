@@ -2,8 +2,9 @@
  * Yasal bordro (nakit planının maaş ve SGK satırı; eski Vergi bölümünden, 27 Kasım 2026): netten brüt, yıl içindeki
  * kümülatif matrahla ücretin gelir vergisi, asgari ücret gelir ve damga vergisi istisnası, ücret damgası, prime esas
  * kazancın alt ve üst sınırı; SGK oranları kural tablosundan (yasal 2026: işçi %14 + %1, işveren %19,75 + %2;
- * `sgk.isverenOran` saklı ayardan elle değişebilir). Ayarlar'daki oranlar yalnız Gelir-gider ve Maaşlar'da kalır
- * (engine.ts staffCost değişmez). Aylar tam sayılır (personelin giriş günü panelde yok). Ek ödemeler ve yemek kartı
+ * `sgk.isverenOran` saklı ayardan elle değişebilir). Maaşlar'daki SGK oranları hesap kuralı sürümü 1 ve 2 aylarında
+ * Gelir-gider ve Maaşlar'da kalır; sürüm 3 aylarında tam zamanlı kişinin maliyeti buradan gelir (`legalPayslip`,
+ * engine.ts staffCost › `legal`). Aylar tam sayılır (personelin giriş günü panelde yok). Ek ödemeler ve yemek kartı
  * vergisiz, brütleştirilmeden maliyete eklenir; part-time'ın günlük ücreti brütleştirilmez, bütün maliyeti ek ödeme gibi
  * girer (brüt 0, asgari ücret desteği yok). Saf modül; tests/bordro.test.ts.
  */
@@ -183,6 +184,67 @@ export function payslipFromNet(net: number, ctx: SlipCtx): Payslip {
   let g = Math.floor(lo * 100) / 100;
   for (let guard = 0; netOf(g) < net && guard < 10_000; guard++) g = r2(g + 0.01);
   return payslipFromGross(g, ctx);
+}
+
+/** Yılın kural tablosundan oranlar, elle değerle; aynı yıl ve elle değer için bir kez hesaplanır (rulesFor tabloyu kopyalar) */
+const ratesCache = new Map<string, { rates: PayrollRates; estimated: boolean }>();
+function ratesOf(year: number, overrides: RuleOverrides): { rates: PayrollRates; estimated: boolean } {
+  const key = `${year}|${JSON.stringify(overrides)}`;
+  let hit = ratesCache.get(key);
+  if (!hit) {
+    const r = rulesFor(year, overrides);
+    hit = { rates: payrollRates(r.rules), estimated: r.estimated };
+    ratesCache.set(key, hit);
+  }
+  return hit;
+}
+
+/** Hesap kuralı sürümü 3'te tam zamanlı kişinin ayının yasal bordrosu */
+export interface LegalPayslip extends Payslip {
+  /** "YYYY-MM" */
+  period: string;
+  /** Yılın kuralı tabloda yok ya da açıklanmamış değer var: önceki yılın değerleriyle (panel uyarır) */
+  estimated: boolean;
+}
+
+/**
+ * Kişinin ayının yasal bordrosunu hesaplamak için gereken bağlam (engine.ts staffCost › `legal`): ay, aynı yılda önceki
+ * ayların kümülatif gelir vergisi matrahı ve bordronun elle değerleri (`tax.settings` › overrides; yalnız SGK işveren payı).
+ * Düz veri: sunucu hesaplar, Maaşlar ekranı aynı işlevle aynı tutarı bulur
+ */
+export interface LegalSlipInput {
+  /** "YYYY-MM" */
+  month: string;
+  cumPrev: number;
+  overrides?: RuleOverrides;
+}
+
+/**
+ * Hesap kuralı sürümü 3 (EX1 PR 10): netten brüt ve işveren maliyeti için tek saf işlev. Kişinin net maaşı, ay ("YYYY-MM")
+ * ve yıl içinde önceki ayların kümülatif matrahıyla yılın kural tablosundan (`payslipFromNet`; nakit planının bordrosuyla
+ * aynı hesap): gelir vergisi kümülatif matrahla, asgari ücret istisnası, damga vergisi, PEK sınırı, işçi ve işveren SGK +
+ * işsizlik. `extras` (yol, prim, yemek kartı) vergisiz, brütleştirilmeden maliyete. Tam ay bordrosudur; Gelir-gider gün
+ * oranını kendisi uygular. Bordro modülünün öbür çıktıları bundan etkilenmez
+ */
+export function legalPayslip(net: number, month: string, cumPrev: number, opts: { extras?: number; overrides?: RuleOverrides } = {}): LegalPayslip {
+  const year = Number(month.slice(0, 4));
+  const { rates, estimated } = ratesOf(year, opts.overrides ?? {});
+  const slip = payslipFromNet(net, { month: Number(month.slice(5, 7)), cumPrev, rates, extras: opts.extras ?? 0 });
+  return { ...slip, period: month, estimated };
+}
+
+/**
+ * Yıl içinde `month`'tan önceki ayların kümülatif gelir vergisi matrahı: `prior`'daki aynı yıla ait ayların tam ay yasal
+ * bordrosu sırayla (yılbaşında sıfırdan; net maaşı 0 olan ay matrahı artırmaz). Kapalı ayların bordrosu da yalnız bunun için
+ * hesaplanır (Gelir-gider o ayları kendi sürümüyle gösterir)
+ */
+export function legalCumPrev(prior: readonly { month: string; net: number }[], month: string, overrides: RuleOverrides = {}): number {
+  const year = month.slice(0, 4);
+  let cum = 0;
+  for (const p of [...prior].filter((x) => x.month.slice(0, 4) === year && x.month < month).sort((a, b) => a.month.localeCompare(b.month))) {
+    cum = legalPayslip(p.net, p.month, cum, { overrides }).cumBase;
+  }
+  return cum;
 }
 
 /** Bir kişinin yıl içindeki ayları: ay ("YYYY-MM"), net maaş, ek ödemeler */

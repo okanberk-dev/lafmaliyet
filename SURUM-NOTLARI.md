@@ -4,10 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.13.0 (2 Aralık 2026)
+## 0.14.0 (2 Aralık 2026)
 
 **AsilPOS**
 - Panelde yaptığınız menü değişikliği (fiyat, ad, ürün, kategori, menüden kaldırma) kasaya artık dakikalar içinde gelir (menüsünü panelden alan şubelerde): panel değişikliği kaydeder kaydetmez siteye (Tuzla ve Marina) haber verir, kasa bunu görüp menüyü en geç bir buçuk dakikada çeker. Eskiden kasa ancak 10 dakikada bir soruyordu. AsilPOS Uzaktan anahtarı Vercel'e girildiğinde sitesi olmayan şubelerde de aynı hız Uzaktan üzerinden gelir. Site ya da Uzaktan o an yanıt vermese de kaydınız etkilenmez.
+
+## 0.13.0 (2 Aralık 2026)
+
+**Personel ve hesap kuralı**
+- Hiçbir rakam değişmedi. Ayarlar › Hesap kuralı sürümü'nde sürüm 3 seçilirse, seçilen aydan itibaren personel gideri yasal bordrodan hesaplanır: tam zamanlı çalışanın brüt maaşı ve işveren payı gelir vergisi (yıl içinde biriken matrahla), asgari ücret istisnası, damga vergisi ve yılın SGK oranlarıyla bulunur; Gelir-gider ve Maaşlar aynı tutarı gösterir. O aylarda Maaşlar › SGK oranları "bordro kuralından" yazar ve değiştirilemez. Asgari ücretin üstündeki maaşlarda personel gideri yükselir. Kapanmış aylar ve sürüm 3'ten önceki aylar değişmez. Sürüm 3 henüz hiçbir ayda seçili değil.
 
 ## 0.12.1 (2 Aralık 2026)
 

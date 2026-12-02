@@ -1620,14 +1620,16 @@ function addPeople(wb: ExcelJS.Workbook, model: Model, month: string, investment
 
   // ---------------------------------------------------------------- Personel
   const pers = model.personnelFor(month);
+  // Hesap kuralı sürümü 3 ayında brüt yasal bordrodan, işçi kesintileri gelir ve damga vergisini de içerir
+  const legalSheet = model.yasalBordroAt(month);
   const pr = addSheet(
     wb,
     "Personel",
     [
       { key: "n", header: `Personel (${label})`, width: 30 },
       { key: "net", header: "Net maaş", width: 14, fmt: MONEY0 },
-      { key: "g", header: "Tahmini brüt maaş", width: 15, fmt: MONEY0 },
-      { key: "d", header: "İşçi kesintileri (SGK + işsizlik)", width: 18, fmt: MONEY0 },
+      { key: "g", header: legalSheet ? "Brüt maaş (yasal bordro)" : "Tahmini brüt maaş", width: 15, fmt: MONEY0 },
+      { key: "d", header: legalSheet ? "İşçi kesintileri (SGK, işsizlik, gelir ve damga vergisi)" : "İşçi kesintileri (SGK + işsizlik)", width: 18, fmt: MONEY0 },
       { key: "e", header: "İşveren SGK primi", width: 15, fmt: MONEY0 },
       { key: "u", header: "İşveren işsizlik primi", width: 15, fmt: MONEY0 },
       { key: "x", header: "Yemek / yol / prim", width: 15, fmt: MONEY0 },
@@ -1685,7 +1687,11 @@ function addPeople(wb: ExcelJS.Workbook, model: Model, month: string, investment
     const r = pr.addRow({ n: k, net: v });
     r.getCell("net").numFmt = RATE;
   }
-  pr.addRow({ n: "Brüt = net ÷ (1 − işçi SGK − işçi işsizlik). SGK oranları tahminidir; bordrodaki toplam işveren maliyetiyle kontrol edin." });
+  pr.addRow({
+    n: legalSheet
+      ? "Hesap kuralı sürümü 3: tam zamanlı kişilerin brütü, kesintileri (SGK, işsizlik, gelir ve damga vergisi) ve işveren payı yasal bordrodan (yıl içi kümülatif matrah, asgari ücret istisnası, yılın SGK oranları); yukarıdaki oranlar bu ayda kullanılmaz."
+      : "Brüt = net ÷ (1 − işçi SGK − işçi işsizlik). SGK oranları tahminidir; bordrodaki toplam işveren maliyetiyle kontrol edin.",
+  });
   // Yalnızca bu ayın listesinde görünmeyen bilgi varsa: ayrılan / başlamayan kişi, başlangıç-bitiş ayı ya da maaş değişikliği
   const staffMore = model.staffList.filter((x) => x.history.length > 1 || x.startMonth || x.endMonth || !inRange(x, month));
   if (staffMore.length) {

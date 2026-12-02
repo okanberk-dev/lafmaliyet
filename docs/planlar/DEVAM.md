@@ -15,9 +15,33 @@ Tasarım `kasa-menu-panelden.md` §3.5 A ve B, §6.1, §11.1 P4. Saf kurallar `s
 günlük satırı), sunucu `src/server/asilpos/menu-isareti-tasiyici.ts` (`menuIsaretiniTasi` → `after`; şube başına birleştirme döngüsü,
 hedef başına son başarılı işaret), çağıran `touchBranchMenu`. Sözleşme iki depodan doğrulandı: site `src/app/api/panel/menu/mark/route.ts`
 (`{branch}`, panel anahtarı, 503/401/403/400/413), kasa `api/_menu-isareti.ts` (`{sube, isaret}`, `verifyPush`, 503 `not_configured`,
-kasanın anahtarı 403). Uzaktan'ın kökü Merkez'inkiyle aynı kural (`uzaktanKoku`, `src/lib/yonetim-host.ts`). Sürüm 0.13.0.
+kasanın anahtarı 403). Uzaktan'ın kökü Merkez'inkiyle aynı kural (`uzaktanKoku`, `src/lib/yonetim-host.ts`). Sürüm 0.14.0 (main EX1 PR 10 ile 0.13.0'a çıktı).
 İnceleme düzeltmeleri: her yazımın `after`'ı yalnız kendi dokunuşunu taşıyan turu bekler (tur başına söz, en çok 15 sn); sitenin
 çekmesinin işlemi `isaretleriIslemdenSonraTasi` ile sarılı (iç içe `after`daki dokunuşlar işlem bitince kurulur, tur işlenmiş işareti okur).
+
+## EX1-PR10 (2 Aralık 2026): hesap kuralı sürümü 3, personel maliyeti yasal bordrodan (dal ex1-pr10-personel-bordrodan)
+
+Plan §3 PR 10 (H1, H9). Sürüm 3 = sürüm 2 + personel maliyeti yasal bordrodan. `src/lib/bordro/payroll.ts`: `legalPayslip(net, ay,
+cumPrev, { extras, overrides })` (yılın kural tablosuyla `payslipFromNet`; oranlar yıl ve elle değer başına önbellekte) ve
+`legalCumPrev(önceki aylar, ay)` (aynı yılın tam ay bordroları sırayla). Motor: `yasalBordro(ay) = calcVersionOf(ay) >= 3`;
+`legalInputOf(kişi, ay)` sürüm 3 ayında tam zamanlıya `{ ay, cumPrev, overrides }` verir, `personnelSummary` ve `staffCost`
+`legal` seçeneğiyle brütü, kesintiyi (brüt − net), işveren paylarını ve maliyeti (`slip.cost`, ek ödeme ve yemek kartı dahil)
+bordrodan alır; sürüm 1/2 nesnesi bit düzeyinde aynı (`legal` alanı yok). Kümülatifin ilk ayı: yılbaşı, hesap dönemi başı
+(`tax.settings` › periodStart; veri kümesine `payrollSettings`) ve kişinin işe başlama ayından en geç olanı; işe başlama ayı boşsa
+şubesinin ilk satış ayı (Tümü'de `byBranch`, şubede şubenin ayı: Tümü = Σ şube; işletmenin ayı şube ayrımını bozardı) ve varsayım rakamı
+etkiliyorsa `personnel:employer` hücresine uyarı (`legalStartAssumed`; yılın bordro değerleri açıklanmadıysa "tahmin" uyarısı da). Gelir-gider hücre bileşimi sürüm 3'te "gelir ve damga vergisi kesintisi" ve kural notunu yazar. Maaşlar:
+satıra `legal` bağlamı, ekran `staffCost`'u aynı bağlamla çağırır; SGK oranları sürüm 3 ayında salt okunur; çalışma kitabının
+Personel sekmesi notu sürüm 3'te kuralı söyler. Ayarlar kartı ve PAST_NOTE sürüm 3'ü anlatır (muhasebe paketi cümlesi #286'nın
+metniyle kaldı). Testler: `tests/personel-bordro-surum3.test.ts` (planın referans tutarları, gün oranı,
+yıl ortası başlama, Maaşlar Brüt = motor brüt, sürüm 1/2 bit düzeyinde aynı, Tümü = Σ şube); `hesap-kurali-surumu.test.ts`
+(calcVersionOf dört kullanım; "yalnız sürüm 2 ve üstü değişir" testi sürüm 2'yle), `tek-kurus-surum2.test.ts` (sürüm 3 personel
+dışı sürüm 2'yle aynı ve kuruş kuralları). Ölçüm (salt okur) `scripts/olcum/ex1-pr10-personel.ts`; sonuç depo dışında. Göç yok;
+hesap sözleşmesi değişmedi. Sürüm 0.13.0. Etkinleştirme (Aralık'tan `hesapSurumu = 3`) sahibin onayıyla ayrı veri adımı.
+İnceleme düzeltmeleri: Ayarlar önizlemesi (`impact.ts`) `payrollSettings` ve şubelerin `firstSalesMonths`'unu taşır, sürüm 3'te Genel bakış'la
+aynı (`tests/ayni-rakam.test.ts`); Maaşlar'ın kesinti etiketi ve ipuçları ile çalışma kitabının Personel sütun başlıkları sürüm 3'e
+göre. Açık kalan (etkinleştirmeden önce sahibe söylenecek): işe başlama ayı, şube ya da ilk satış ayı değişince aynı yılın kapanmış
+sürüm 3 aylarının kümülatifi değişir, kayıt bunu reddetmiyor (ayrı PR); Tümü = Σ şube personel hücrelerinde tam ayda kuruşu
+kuruşuna, süren ayda 1 kuruş ayrılabilir (sürüm 2'den kalan; ayrı PR'da `sumKurus`).
 
 ## Hesap kuralı sürümü metni (2 Aralık 2026; dal hesap-kurali-metni)
 
