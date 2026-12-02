@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
 
+import { siteKopyaFarki } from "@/lib/menu/site-aynasi";
 import { sitePriceRecord } from "@/lib/prices/history";
 import {
   changeText,
@@ -22,7 +23,7 @@ import { logActivity } from "@/server/actions/log";
 import { isaretleriIslemdenSonraTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
-import { mirrorSiteBranches, syncSaleItems } from "@/server/menu/sale-items";
+import { mirrorSiteBranches, mirrorSiteBranchPrices, mirrorSiteNames, syncSaleItems, touchSiteCopy } from "@/server/menu/sale-items";
 import { recordPriceChange } from "@/server/prices/record";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
@@ -191,13 +192,42 @@ async function writeBranchPrices(snapshot: BranchPricesSnapshot, db: Exec): Prom
 
 /**
  * Şube fiyatı yazımından sonra (yanıtın ya da 409 `stale`'in `branchPrices`'ı) kopyada bir kalemin bir şubedeki
- * satırlarını yeniler; sıra eskiden yeniye. Kilit altında (lockMenu) çağrılır.
+ * satırlarını yeniler; sıra eskiden yeniye. `fromSite`: satırlar sitenin yanıtından (yanıt okunamadıysa panelin tahmini
+ * değil): site saati yanıtın en yeni satırının `createdAt`'ine ilerler (advanceSiteClock), yazımdan önce alınmış liste
+ * aynadan yeni satırı silmez. Kilit altında (lockMenu) çağrılır.
  */
-export async function replaceBranchRows(tx: Tx, id: string, branch: string, rows: readonly SiteBranchPrice[]): Promise<void> {
+export async function replaceBranchRows(tx: Tx, id: string, branch: string, rows: readonly SiteBranchPrice[], fromSite = true): Promise<void> {
   const cur = await readBranchPrices(tx);
   const kept = cur.rows.filter((r) => !(r.id === id && r.branch === branch));
   const next = [...kept, ...rows.filter((r) => r.id === id && r.branch === branch)].sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom));
   await writeBranchPrices({ now: cur.now, at: cur.at ?? new Date().toISOString(), rows: next }, tx);
+  // Aynası da (GEÇ-Marina-b): yalnız bu kalemin bu şubesi; değiştiyse o şubenin işareti oynar
+  await mirrorSiteBranchPrices(tx, next, new Date(), { siteMenuId: id, branch });
+  if (fromSite) {
+    const newest = Math.max(...rows.filter((r) => r.id === id && r.branch === branch).map((r) => (r.createdAt ? Date.parse(r.createdAt) : NaN)).filter(Number.isFinite));
+    if (Number.isFinite(newest)) await advanceSiteClock(tx, new Date(newest).toISOString());
+  }
+}
+
+/**
+ * Panelin siteye yazımının yanıtından sonra site saati ilerler (`lastSiteNow`): bu yazımdan önce alınmış bir liste artık
+ * uygulanmaz (applySiteList null döner), kopyada ve aynada yazımın hâli kalır. `item` verilirse kalemin kendi zamanı da
+ * saklanır (`pushed`): listenin zamanı okumadan sonra alındığı için yalnız site saati yetmez (src/lib/site-menu/plan.ts ›
+ * staleItemIds). Panelin saatinden bir dakikadan ileri bir zaman (sitede bozuk bir değer) sayılmaz, sonraki bütün
+ * çekmeleri durdurmasın; okunamayan zamanda hiçbir şey yazılmaz. Kalem yazımı (applyPushed), ad yazımı ve şube fiyatı
+ * yazımı (yanıtın satırlarının en yeni `createdAt`'i) çağırır. Kilit altında
+ */
+export async function advanceSiteClock(tx: Exec & Pick<Tx, "select">, siteTime: string | null | undefined, item?: Pick<SiteMenuItem, "id" | "updatedAt">): Promise<void> {
+  const stamp = Math.min(siteTime ? Date.parse(siteTime) : NaN, Date.now() + 60_000);
+  if (!Number.isFinite(stamp)) return;
+  const cur = await readMenuSyncState(tx);
+  await patchMenuState(
+    {
+      ...(!cur.lastSiteNow || stamp > Date.parse(cur.lastSiteNow) ? { lastSiteNow: new Date(stamp).toISOString() } : {}),
+      ...(item ? { pushed: { ...freshStamps(cur.pushed, Date.now()), [item.id]: { updatedAt: item.updatedAt, at: new Date().toISOString() } } } : {}),
+    },
+    tx,
+  );
 }
 
 /** Durumu birleştirerek yazar (verilen alanlar değişir, ötekiler kalır) */
@@ -223,12 +253,19 @@ export async function replaceSnapshotBranches(tx: Tx, id: string, branches: read
   await writeSnapshot({ ...snapshot, items: snapshot.items.map((i) => (i.id === id ? { ...i, branches: [...branches] } : i)) }, tx);
 }
 
-/** Panelin yazımından sonra son listenin kopyasında tek kalemi yeniler (liste hiç alınmadıysa dokunmaz) */
+/**
+ * Panelin yazımından sonra son listenin kopyasında tek kalemi yeniler (liste hiç alınmadıysa dokunmaz). Kopyanın kasaya
+ * giden alanı (ad, sitedeki kategori ya da sıra) değiştiyse aynı işlemde satış kalemine yazılır ve işaret oynar (GEÇ-Marina-c)
+ */
 export async function replaceSnapshotItem(tx: Tx, item: SiteMenuItem): Promise<void> {
   const snapshot = await readSiteSnapshot(tx);
   if (!snapshot.at) return;
   const items = snapshot.items.some((i) => i.id === item.id) ? snapshot.items.map((i) => (i.id === item.id ? item : i)) : [...snapshot.items, item];
   await writeSnapshot({ ...snapshot, items }, tx);
+  const at = new Date();
+  await mirrorSiteNames(tx, [item], at);
+  const before = snapshot.items.filter((i) => i.id === item.id);
+  await touchSiteCopy(tx, siteKopyaFarki({ items: before, categories: [] }, { items: [item], categories: [] }), at);
 }
 
 export async function notePing(): Promise<void> {
@@ -357,13 +394,22 @@ export async function applySiteList(tx: Tx, list: SiteMenuList, at: Date, tryAt:
   const stale = staleItemIds(list.items, pushed);
   const plan = planMenuSync(list.items, (await loadLinkedRows(tx)).filter((r) => !stale.has(r.siteMenuId)));
   await applyPlan(tx, plan, at);
-  const kept = stale.size ? new Map((await readSiteSnapshot(tx)).items.map((i) => [i.id, i])) : null;
+  const previous = await readSiteSnapshot(tx);
+  const kept = stale.size ? new Map(previous.items.map((i) => [i.id, i])) : null;
   const items = kept ? list.items.map((i) => (stale.has(i.id) ? (kept.get(i.id) ?? i) : i)) : list.items;
   await writeSnapshot({ now: list.now, at: at.toISOString(), items }, tx);
   // Kalemin şubeleri (P5): sitenin `branches`'ı bağlı kalemlerin şube satırlarına yansır (eski site göndermez: dokunulmaz)
   await mirrorSiteBranches(tx, items, at);
-  // Şube fiyatı satırları: site gönderdiyse (eski site göndermez; kopya olduğu gibi kalır)
-  if (list.branchPrices) await writeBranchPrices({ now: list.now, at: at.toISOString(), rows: list.branchPrices }, tx);
+  // Kopyanın kasaya giden alanları (GEÇ-Marina-c): bağlı kalemin adı satış kalemine; sitedeki kategorisi, sırası ve
+  // sitenin kategorileri değiştiyse ilgili şubelerin işareti. Değişmeyen çekim hiçbir şey yazmaz
+  await mirrorSiteNames(tx, items, at);
+  await touchSiteCopy(tx, siteKopyaFarki({ items: previous.items, categories: cur.siteCategories }, { items, categories: list.categories }), at);
+  // Şube fiyatı satırları: site gönderdiyse (eski site göndermez; kopya ve ayna olduğu gibi kalır). Aynası
+  // sale_item_branch_prices'a `source = 'site'` ile (GEÇ-Marina-b; panelin satırı ezilmez)
+  if (list.branchPrices) {
+    await writeBranchPrices({ now: list.now, at: at.toISOString(), rows: list.branchPrices }, tx);
+    await mirrorSiteBranchPrices(tx, list.branchPrices, at);
+  }
   const iso = at.toISOString();
   const key = (b: BrokenLink) => `${b.productId}:${b.siteMenuId}:${b.slot}`;
   const known = new Set(cur.broken.map(key));
@@ -488,8 +534,12 @@ export async function syncSiteMenu(trigger: "ping" | "page" | "manual" | "cron")
   // after içinde koşar (ping, sayfa, Ayarlar): menü işareti işlem işlendikten sonra taşınır (P4)
   const applied = await isaretleriIslemdenSonraTasi(() => getDb().transaction((tx) => applySiteList(tx, list, at, tryAt)));
   if (!applied) {
-    // Arada daha yeni bir liste ya da panel yazımı uygulandı: panel zaten güncel (sitenin yetenek bayrağı yine yazılır)
-    await patchMenuState({ lastPullAt: tryAt, lastOkAt: at.toISOString(), lastError: null, ...listFlags(list) });
+    // Arada daha yeni bir liste ya da panel yazımı uygulandı: panel zaten güncel (sitenin yetenek bayrağı yine yazılır).
+    // Sitenin kategorileri yazılmaz: kopyanın parçasıdır (kasaya gider), işaretsiz yazılırsa sonraki çekme farkı göremezdi;
+    // değiştiyse sonraki uygulanan çekme yazar ve işareti oynatır (GEÇ-Marina-c)
+    const flags: Partial<MenuSyncState> = listFlags(list);
+    delete flags.siteCategories;
+    await patchMenuState({ lastPullAt: tryAt, lastOkAt: at.toISOString(), lastError: null, ...flags });
     return { status: "fresh" };
   }
   await logApplied(applied);

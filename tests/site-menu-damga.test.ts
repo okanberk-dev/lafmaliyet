@@ -63,9 +63,12 @@ test("eski kalem: listedeki zaman panelin yazımından önceyse o kalemin satır
 });
 
 test("sunucu: yazım kalemin zamanını saklar; çekme eski kalemleri ayırır, kopyada yazımın hâlini korur", () => {
-  const push = read("src/server/site-menu/push.ts");
-  assert.match(push, /pushed: \{ \.\.\.freshStamps\(cur\.pushed, Date\.now\(\)\), \[item\.id\]: \{ updatedAt: item\.updatedAt, at: new Date\(\)\.toISOString\(\) \} \},/);
+  // Yazımın yanıtı (kalem, ad): site saati ve kalemin zamanı tek yardımcıyla (advanceSiteClock)
+  assert.match(read("src/server/site-menu/push.ts"), /await advanceSiteClock\(tx, item\.updatedAt, item\);/);
+  assert.match(read("src/server/site-menu/rename.ts"), /await advanceSiteClock\(tx, item\.updatedAt, item\);/);
   const sync = read("src/server/site-menu/sync.ts");
+  const clock = sync.slice(sync.indexOf("export async function advanceSiteClock"), sync.indexOf("export async function patchMenuState"));
+  assert.match(clock, /\.\.\.\(item \? \{ pushed: \{ \.\.\.freshStamps\(cur\.pushed, Date\.now\(\)\), \[item\.id\]: \{ updatedAt: item\.updatedAt, at: new Date\(\)\.toISOString\(\) \} \} \} : \{\}\),/);
   const apply = sync.slice(sync.indexOf("export async function applySiteList"), sync.indexOf("export async function logApplied"));
   assert.ok(apply.indexOf("await lockMenu(tx)") < apply.indexOf("staleItemIds("), "damgalar kilit altında okunur");
   assert.match(apply, /planMenuSync\(list\.items, \(await loadLinkedRows\(tx\)\)\.filter\(\(r\) => !stale\.has\(r\.siteMenuId\)\)\)/);
