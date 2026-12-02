@@ -36,6 +36,7 @@ import { loadProductMemberships } from "@/server/menu/sale-items";
 import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
+import { BaglantiTemizle } from "./baglanti-temizle";
 import { productBreakdowns } from "./breakdowns";
 import { menuAverages, soldProfit, soldSourceTexts } from "./logic";
 import { NewProductButton, type NewProductBranches, type NewProductSite } from "./new-product";
@@ -260,7 +261,10 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         }
       />
       {baglanti.tur === "bulunamadi" ? (
-        <Notice tone="neutral" className="mb-6" title="Bu ürün panelde bulunamadı" text="AsilPOS'taki bağlantının işaret ettiği ürün silinmiş ya da başka bir şubeye taşınmış olabilir. Aşağıdaki listeden arayın." />
+        <>
+          <BaglantiTemizle />
+          <Notice tone="neutral" className="mb-6" title="Bu ürün panelde bulunamadı" text="AsilPOS'taki bağlantının işaret ettiği ürün silinmiş ya da başka bir şubeye taşınmış olabilir. Aşağıdaki listeden arayın." />
+        </>
       ) : null}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatBreakdown

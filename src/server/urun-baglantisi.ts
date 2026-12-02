@@ -15,7 +15,7 @@ export async function urunBaglantisiCoz(sp: Record<string, string | string[] | u
   if (!urunBaglantisiVarMi(b)) return { tur: "yok" };
   const where = b.kalem !== null ? eq(s.products.saleItemId, Number(b.kalem)) : eq(s.products.siteMenuId, b.site ?? "");
   const rows = await getDb()
-    .select({ id: s.products.id, saleItemId: s.products.saleItemId, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot })
+    .select({ id: s.products.id, saleItemId: s.products.saleItemId, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, size: s.products.size })
     .from(s.products)
     .where(where);
   return urunBaglantisiHedefi(b, rows);

@@ -11,6 +11,8 @@
 /** Kasanın Yönetim bölümleri (kenar çubuğundaki adlarıyla) */
 export const KASA_YONETIM = {
   siteVePanel: "Site ve Asil paneli",
+  /** Aynı ekran, siteye bağlı olmayan kasada (kasa `SITESIZ.entegrasyon`: etiket "Asil paneli") */
+  siteVePanelSitesiz: "Asil paneli",
   yazarkasa: "Yazarkasa POS",
   paketPlatformlari: "Paket platformları",
   baglantiBilgileri: "Bağlantı bilgileri",
@@ -34,8 +36,11 @@ export const KASA_BANKA_GUN_SONU = yonetimYolu("yazarkasa", "Gün sonu (banka)")
 /** Kasanın şube kimliği alanı: gün sonu yanlış şubeye yazılmasın diye panelin beklediği şubeyle aynı olmalı */
 export const KASA_SUBE_KIMLIGI = yonetimYolu("ayarlarVeYedek", "Şube kimliği");
 
-/** Giden kutusunun ve son günün durumunun görüldüğü yer */
-export const KASA_GIDEN_KUTUSU = `${yonetimYolu("siteVePanel")} ekranındaki giden kutusu`;
+/**
+ * Giden kutusunun ve son günün durumunun görüldüğü yer. Her şubede söylenir ve kasa bu ekranı siteye bağlı olmayan şubede
+ * "Asil paneli" diye gösterir: iki adı birlikte yazarız (çağıran cümle "…kutusu" + "na bakın" diye ek getirir)
+ */
+export const KASA_GIDEN_KUTUSU = `${yonetimYolu("siteVePanel")} (siteye bağlı olmayan kasada ${yonetimYolu("siteVePanelSitesiz")}) ekranındaki giden kutusu`;
 
 /** Menünün kaynağı kartı: geçiş dönemindeki deneme ve panele geçiş düğmeleri */
 export const KASA_PANELE_GECIS = {

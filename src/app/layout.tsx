@@ -22,11 +22,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://ladmin.laffogato.net"),
   title: {
-    default: "L'Affogato Yönetim",
-    template: "%s · L'Affogato",
+    default: "Asil yönetim paneli",
+    template: "%s · Asil yönetim paneli",
   },
   description: "L'Affogato maliyet, kârlılık ve stok yönetim paneli",
-  applicationName: "L'Affogato Yönetim",
+  applicationName: "Asil yönetim paneli",
   // Panel arama motorlarında görünmez (ayrıca her yanıtta X-Robots-Tag başlığı; robots.txt taramayı açık bırakır ki
   // Google bu noindex'i görsün)
   robots: {
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false, email: false, address: false },
   // Ana ekrana eklenince uygulama gibi açılır (manifest: src/app/manifest.ts). Durum çubuğu beyaz zeminde koyu
   // yazı ("default"): içerik çubuğun altından başlar, üst çubuğa güvenli alan payı gerekmez.
-  appleWebApp: { capable: true, title: "L'Affogato", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Asil panel", statusBarStyle: "default" },
   other: { "apple-mobile-web-app-capable": "yes" },
 };
 

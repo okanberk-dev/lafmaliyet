@@ -90,7 +90,7 @@ test("eski kasa menü yolları yok: Yönetim › Entegrasyon, 'Site ve lafmaliye
 
 test("kasa yolları: her 'Yönetim › …' yolu kasanın bugünkü Yönetim bölümlerinden biriyle başlar (Yönetim konsolu panelin kendisi)", () => {
   // Kasa deposu (src/components/admin/sections.ts) bölüm adları, 2 Aralık 2026
-  assert.deepEqual([...KASA_YONETIM_ADLARI].sort(), ["Ayarlar ve yedek", "Bağlantı bilgileri", "Müşteri ekranı", "Paket platformları", "Personel", "Site ve Asil paneli", "Yazarkasa POS"].sort());
+  assert.deepEqual([...KASA_YONETIM_ADLARI].sort(), ["Asil paneli", "Ayarlar ve yedek", "Bağlantı bilgileri", "Müşteri ekranı", "Paket platformları", "Personel", "Site ve Asil paneli", "Yazarkasa POS"].sort());
   const ihlal: string[] = [];
   for (const p of TUM) {
     for (const m of p.metin.matchAll(/Yönetim\s*›\s*([^›"”'’.;,)\n]+)/g)) {
@@ -107,7 +107,7 @@ test("kasa yolu sabitleri ve onları kullanan cümleler (kasanın ekran adlarıy
   assert.equal(yonetimYolu("paketPlatformlari"), "Yönetim › Paket platformları");
   assert.equal(KASA_BANKA_GUN_SONU, "Yönetim › Yazarkasa POS › Gün sonu (banka)");
   assert.equal(KASA_SUBE_KIMLIGI, "Yönetim › Ayarlar ve yedek › Şube kimliği");
-  assert.equal(KASA_GIDEN_KUTUSU, "Yönetim › Site ve Asil paneli ekranındaki giden kutusu");
+  assert.equal(KASA_GIDEN_KUTUSU, "Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusu");
   assert.equal(KASA_PANELE_GECIS.dene, 'kasada Yönetim › Site ve Asil paneli › "Panele geçişi dene"ye basın');
   assert.equal(KASA_PANELE_GECIS.gec, 'Yönetim › Site ve Asil paneli › "Panele geç"');
   assert.equal(Object.keys(KASA_YONETIM).length, KASA_YONETIM_ADLARI.length);
@@ -117,6 +117,23 @@ test("kasa yolu sabitleri ve onları kullanan cümleler (kasanın ekran adlarıy
   assert.match(bankFailedText({ errorCode: "5085", message: "Günsonu alınamadı (kod 5085)" }), /AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu \(banka\) › Cihazda gün sonu al$/);
   const red = rejectionText({ at: "2026-11-24T10:00:00Z", status: 409, error: "wrong_branch", date: "2026-11-23", field: null, zNo: null, sentZNo: null, clearedAt: null, sube: "tuzla", expected: "marina" }, "2026-11-24");
   assert.match(red, /AsilPOS'ta Yönetim › Ayarlar ve yedek › Şube kimliğini düzeltin, sonra /);
+});
+
+test("sekme, uygulama ve manifest adı 'Asil yönetim paneli' (tasarım A3: sekmede)", () => {
+  const layout = readFileSync(join(root, "src/app/layout.tsx"), "utf8");
+  const panelLayout = readFileSync(join(root, "src/app/panel/layout.tsx"), "utf8");
+  const manifest = readFileSync(join(root, "src/app/manifest.ts"), "utf8");
+  assert.match(layout, /default: "Asil yönetim paneli"/);
+  assert.match(layout, /template: "%s · Asil yönetim paneli"/);
+  assert.match(layout, /applicationName: "Asil yönetim paneli"/);
+  assert.match(panelLayout, /template: "%s · Asil yönetim paneli"/);
+  assert.match(manifest, /name: "Asil yönetim paneli"/);
+  for (const [ad, kaynak] of [["layout", layout], ["panel/layout", panelLayout], ["manifest", manifest]] as const) assert.doesNotMatch(kaynak, /L'Affogato Yönetim|%s · L'Affogato/, ad);
+});
+
+test("giden kutusu yolu iki adı da söyler: kasa ekranı siteye bağlı olmayan şubede 'Asil paneli' diye gösterir", () => {
+  assert.match(KASA_GIDEN_KUTUSU, /Yönetim › Site ve Asil paneli \(siteye bağlı olmayan kasada Yönetim › Asil paneli\) ekranındaki giden kutusu$/);
+  assert.equal(KASA_YONETIM.siteVePanelSitesiz, "Asil paneli");
 });
 
 test("eski ad değerleri değişmedi: saklanan anahtar, ortam değişkeni adı ve iç değerler aynen", () => {

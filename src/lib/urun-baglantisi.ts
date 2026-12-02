@@ -78,6 +78,8 @@ export interface BaglantiUrunu {
   saleItemId: number | null;
   siteMenuId: string | null;
   siteMenuSlot: "M" | "L" | null;
+  /** Ürünün boyu (siteye bağlı olmayan kalemde slot yoktur; boy belirler) */
+  size: "M" | "L" | "Tek";
 }
 
 export type UrunBaglantisiHedefi =
@@ -90,9 +92,12 @@ export type UrunBaglantisiHedefi =
   /** Bağlantıda ürün yok: sayfa bugünkü gibi */
   | { tur: "yok" };
 
+/** Satırın M tarafında olup olmadığı: site slotu varsa o, yoksa boy (L değilse M ya da Tek; src/lib/menu/sale-items.ts ile aynı kural) */
+const mTarafi = (u: BaglantiUrunu): boolean => (u.siteMenuSlot ?? (u.size === "L" ? "L" : "M")) === "M";
+
 /** Kalemin kartta açılacak satırı: M (ya da Tek) boyu önce, yoksa en küçük kimlik */
 function birinciSatir(rows: readonly BaglantiUrunu[]): BaglantiUrunu | null {
-  return [...rows].sort((a, b) => Number(b.siteMenuSlot === "M") - Number(a.siteMenuSlot === "M") || a.id - b.id)[0] ?? null;
+  return [...rows].sort((a, b) => Number(mTarafi(b)) - Number(mTarafi(a)) || a.id - b.id)[0] ?? null;
 }
 
 const sorguEki = (sube: string | null) => (sube ? `?sube=${encodeURIComponent(sube)}` : "");

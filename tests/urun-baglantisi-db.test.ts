@@ -21,7 +21,7 @@ describe("Derin bağlantı (M-A3): kalem ve site kimliğinden ürün kartı", { 
   let admin: postgres.Sql;
   let db: import("../src/server/db").DB;
   let coz: typeof import("../src/server/urun-baglantisi").urunBaglantisiCoz;
-  const ids = { kalem: 0, kalemM: 0, kalemL: 0, siteSiz: 0, yerelKalem: 0 };
+  const ids = { kalem: 0, kalemM: 0, kalemL: 0, siteSiz: 0, yerelKalem: 0, ikiKalem: 0, ikiM: 0 };
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -50,6 +50,13 @@ describe("Derin bağlantı (M-A3): kalem ve site kimliğinden ürün kartı", { 
     const [b] = await db.insert(s.products).values({ categoryId: cat.id, name: "Börek", size: "Tek", price: 95, sortOrder: 3, saleItemId: yerel.id }).returning({ id: s.products.id });
     ids.siteSiz = b.id;
     ids.yerelKalem = yerel.id;
+    // Siteye bağlı olmayan iki boylu kalem: slot yok, L satırı önce açılmış (kimliği küçük); M boyu yine önce gelir
+    const [iki] = await db.insert(s.saleItems).values({ name: "Mocha", origin: "panel" }).returning({ id: s.saleItems.id });
+    const [ikiL] = await db.insert(s.products).values({ categoryId: cat.id, name: "Mocha", size: "L", price: 130, sortOrder: 4, saleItemId: iki.id }).returning({ id: s.products.id });
+    const [ikiM] = await db.insert(s.products).values({ categoryId: cat.id, name: "Mocha", size: "M", price: 110, sortOrder: 5, saleItemId: iki.id }).returning({ id: s.products.id });
+    assert.ok(ikiL.id < ikiM.id);
+    ids.ikiKalem = iki.id;
+    ids.ikiM = ikiM.id;
   });
 
   after(async () => {
@@ -61,6 +68,7 @@ describe("Derin bağlantı (M-A3): kalem ve site kimliğinden ürün kartı", { 
   test("kalem: ürünün M boyunun kartı, şube kimliği taşınır", async () => {
     assert.deepEqual(await coz({ kalem: String(ids.kalem), sube: "marina" }), { tur: "kart", urunId: ids.kalemM, href: `/panel/urunler/${ids.kalemM}?sube=marina` });
     assert.deepEqual(await coz({ kalem: String(ids.yerelKalem) }), { tur: "kart", urunId: ids.siteSiz, href: `/panel/urunler/${ids.siteSiz}` });
+    assert.deepEqual(await coz({ kalem: String(ids.ikiKalem) }), { tur: "kart", urunId: ids.ikiM, href: `/panel/urunler/${ids.ikiM}` }, "siteye bağlı olmayan iki boylu kalemde M boyu");
   });
 
   test("site: bağlı ürünün kartı; bağlı ürün yoksa Site menüsü sayfası", async () => {

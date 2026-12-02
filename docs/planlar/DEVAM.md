@@ -39,6 +39,7 @@ günlük satırları ve kasa sözleşmesi aynen. (2) Kasa yolları tek yerde (`s
 anlatımdan çıktı (çekim kendiliğinden). (3) Vercel'deki projenin gerçek adı eskisi gibi kalsa da metinler "Asil yönetim panelinin projesi" der. (4) Derin bağlantı kasanın
 `panelUrunAdresi` sözleşmesine göre okunur (`kalem` = satış kalemi kimliği, `site` = site kalemi, `sube`); kalemin iki boyundan M boyu açılır; panelde olmayan kalem Ürünler listesinde
 nota düşer; eski Uzaktan'ın `site-kalemi/<id>` yolu kasadan hiç gönderilmediği için eklenmedi. (5) Sabah e-postasının HTML alt notu değişti (konu ve düz metin aynı; test özetleri yenilendi).
+(6) İnceleme düzeltmeleri: giden kutusu yolu iki adı birlikte söyler (kasa o ekranı siteye bağlı olmayan şubede "Asil paneli" diye gösterir; geçiş raporu ve "Panele geç" yalnız siteli şubede olduğundan "Site ve Asil paneli" kalır); siteye bağlı olmayan iki boylu kalemde M boyu `products.size` ile seçilir (slot yoksa boy belirler); bulunamadı notu çıkınca adresteki `kalem` ve `site` sorgusu düşer (`baglanti-temizle.tsx`, `history.replaceState`); sekme, uygulama ve manifest adı "Asil yönetim paneli" (tasarım A3; giriş ekranı ve e-posta konularındaki "L'Affogato" işletmenin adı olarak kaldı).
 Koruma: `tests/gorunen-adlar.test.ts` (görünen metinde eski ad ve eski kasa yolu yok; her "Yönetim › …" yolu kasadaki bölümlerden biri), derin bağlantı testleri.
 
 

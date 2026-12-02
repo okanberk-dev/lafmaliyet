@@ -60,7 +60,7 @@ test("üretilen adres okunur (gidiş dönüş)", () => {
   }
 });
 
-const urun = (id: number, saleItemId: number | null, siteMenuId: string | null = null, siteMenuSlot: "M" | "L" | null = null): BaglantiUrunu => ({ id, saleItemId, siteMenuId, siteMenuSlot });
+const urun = (id: number, saleItemId: number | null, siteMenuId: string | null = null, siteMenuSlot: "M" | "L" | null = null, size: "M" | "L" | "Tek" = "M"): BaglantiUrunu => ({ id, saleItemId, siteMenuId, siteMenuSlot, size });
 
 test("hedef: kalem ürünün kartına gider (M boyu önce), şube kimliği taşınır", () => {
   const urunler = [urun(11, 5, "mnu-0005", "L"), urun(10, 5, "mnu-0005", "M"), urun(12, 6)];
@@ -68,6 +68,10 @@ test("hedef: kalem ürünün kartına gider (M boyu önce), şube kimliği taş�
   assert.deepEqual(urunBaglantisiHedefi({ kalem: "6", site: null, sube: null }, urunler), { tur: "kart", urunId: 12, href: "/panel/urunler/12" });
   // Slotsuz iki satırda en küçük kimlik
   assert.deepEqual(urunBaglantisiHedefi({ kalem: "8", site: null, sube: null }, [urun(21, 8), urun(20, 8)]), { tur: "kart", urunId: 20, href: "/panel/urunler/20" });
+  // Siteye bağlı olmayan iki boylu kalem (slot yok): L satırı önce açılmış olsa da M boyu gelir
+  assert.deepEqual(urunBaglantisiHedefi({ kalem: "9", site: null, sube: null }, [urun(40, 9, null, null, "L"), urun(41, 9, null, null, "M")]), { tur: "kart", urunId: 41, href: "/panel/urunler/41" });
+  // Tek boylu satır M tarafında sayılır; iki L'de en küçük kimlik
+  assert.deepEqual(urunBaglantisiHedefi({ kalem: "10", site: null, sube: null }, [urun(51, 10, null, null, "Tek")]), { tur: "kart", urunId: 51, href: "/panel/urunler/51" });
 });
 
 test("hedef: site kalemi bağlı ürünün kartına, bağlı ürün yoksa Site menüsü sayfasına gider", () => {
@@ -100,4 +104,16 @@ test("sayfa: Ürünler sayfası yönetici girişinden sonra sorguyu çözer, kar
   assert.match(sunucu, /s\.products\.saleItemId/);
   assert.match(sunucu, /s\.products\.siteMenuId/);
   assert.doesNotMatch(sunucu, /\.(insert|update|delete)\(/, "yalnız okur");
+});
+
+test("bulunamadı notu: not gösterilirken adresteki kalem ve site sorgusu düşürülür (ay seçici sorguyu korur), şube kalır", () => {
+  const sayfa = read("src/app/panel/urunler/page.tsx");
+  assert.match(sayfa, /<BaglantiTemizle \/>/);
+  assert.ok(sayfa.indexOf("<BaglantiTemizle />") > sayfa.indexOf('baglanti.tur === "bulunamadi" ? ('), "yalnız bulunamadı dalında");
+  const temizle = read("src/app/panel/urunler/baglanti-temizle.tsx");
+  assert.match(temizle, /^"use client";/);
+  assert.match(temizle, /searchParams\.delete\("kalem"\)/);
+  assert.match(temizle, /searchParams\.delete\("site"\)/);
+  assert.doesNotMatch(temizle, /delete\("sube"\)/, "şube sorgusu kalır");
+  assert.match(temizle, /history\.replaceState/, "sunucuya gitmeden (not o görünümde kalır)");
 });

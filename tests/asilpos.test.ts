@@ -987,7 +987,7 @@ test("Ayarlar kartı: sakin durumlar (kurulmadı / bağlı, deneme / geçiş bek
   assert.equal(gaps.tone, "amber");
   assert.match(
     gaps.lines.join(" "),
-    /Gün sonu gelmeyen 7 gün: 3 Kasım, .* 8 Kasım ve 1 gün daha\. AsilPOS'ta Yönetim › Site ve Asil paneli ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider\./,
+    /Gün sonu gelmeyen 7 gün: 3 Kasım, .* 8 Kasım ve 1 gün daha\. AsilPOS'ta Yönetim › Site ve Asil paneli \(siteye bağlı olmayan kasada Yönetim › Asil paneli\) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider\./,
   );
 
   // Güne bağlanamayan ret (500): son başarılı gönderimden sonraysa kırmızı; rozet bağlantıyı söylemeye devam eder,
