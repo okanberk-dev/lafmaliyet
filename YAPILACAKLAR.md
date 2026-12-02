@@ -11,6 +11,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
+  3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
 - **KALANLAR 2 Aralık öğleden sonra durumu** (2 Aralık 14:45; dal `kalanlar-2ara-oglen`, yalnız belge; [KALANLAR.md](KALANLAR.md)): 04:45'ten
   sonra birleşenler (panel #280–#287 ve #289, kasa #253–#255, site #326–#333, lafmobil #43–#48), veri işleri (hesap kuralı sürüm 2 ve 3
   Aralık'tan, Vercel anahtarları), açık işler (panel #284, #288; kasa #256, #257), yeni sıra (EL1, GEÇİŞ Marina, P10, MK4-b), sahibin
