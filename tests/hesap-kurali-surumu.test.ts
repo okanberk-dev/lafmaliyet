@@ -256,7 +256,9 @@ test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, 
   const card = read("src/app/panel/ayarlar/calc-version-card.tsx");
   assert.match(card, /modes=\{FROM_ONLY\}/, "kart yalnız 'şu aydan itibaren' kipini sunar");
   assert.match(card, /Sürüm 2 tek kuruş politikasıdır/);
-  assert.match(card, /Muhasebe paketi bu kurala henüz geçmedi/);
+  // Muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerini kullanır (EX1 PR 11c); eski "henüz geçmedi" cümlesi kalktı
+  assert.match(card, /Muhasebe paketi ve çalışma kitabı da Gelir-gider'in bu yuvarlanmış tutarlarını kullanır/);
+  assert.doesNotMatch(card, /henüz geçmedi/);
   // Kullanıcıya görünen metinde eski adlar geçmez
   assert.doesNotMatch(card, /lafmaliyet|ladmin/i);
 });

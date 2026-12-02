@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## Hesap kuralı sürümü metni (2 Aralık 2026; dal hesap-kurali-metni)
+
+`src/app/panel/ayarlar/calc-version-card.tsx` açıklamasından "Muhasebe paketi bu kurala henüz geçmedi" kalktı (EX1 PR 11c, #276);
+`tests/hesap-kurali-surumu.test.ts` yeni cümleyi ve eskisinin yokluğunu denetler. Sürüm 0.12.1; rakam değişmez.
+
 ## ST1-AI (2 Aralık 2026): stok paketi 2, fatura kalemine yapay zekâ önerisi (dal st1-ai-fatura-kalemi-onerisi)
 
 Sahibin 2 Aralık isteği ("sistem faturaları tarayıp fiyatları falan bulsun"); model seçimi ana oturumun: önce `claude-haiku-5-5`,

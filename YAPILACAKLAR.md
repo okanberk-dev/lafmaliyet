@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **Hesap kuralı sürümü metni** (2 Aralık; dal `hesap-kurali-metni`; sürüm 0.12.1): Ayarlar › Hesap kuralı sürümü açıklamasındaki
+  "Muhasebe paketi bu kurala henüz geçmedi" cümlesi kalktı (EX1 PR 11c, #276 ile paket ve çalışma kitabı motorun yuvarlanmış değerini
+  kullanıyor). Yalnız metin; rakam değişmez.
 - **ST1-AI: stok paketi 2, fatura kalemine yapay zekâ önerisi** (2 Aralık; dal `st1-ai-fatura-kalemi-onerisi`; sürüm 0.12.0;
   [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §6a): Bekleyen girişler'deki eşleşmeyen / çarpan / birim kalemine ve Paraşüt'ün bekleyen
   ürününe hammadde (yalnız panelin listesinden), paket çarpanı, birim fiyat, güven ve gerekçe önerisi; önce Claude Haiku 5.5, şema geçersiz,
