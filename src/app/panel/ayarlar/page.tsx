@@ -49,7 +49,6 @@ import { sgkSettledMonths } from "../giderler/history-text";
 import { impactData } from "./impact";
 import { JobsCard } from "./jobs-card";
 import { AsilposCard } from "./asilpos-card";
-import { ModposHistoryCard } from "./modpos-gecmis-card";
 import { PackageCard } from "./package-card";
 import { ClosedPeriodCard } from "./period-card";
 import { PhotoReadingCard } from "./photo-card";
@@ -62,7 +61,7 @@ import { ActivityLog, CategoriesEditor, SettingsForm } from "./settings-client";
 import { StockValuationCard, type ValuationRow } from "./stock-valuation";
 
 export const metadata: Metadata = { title: "Ayarlar" };
-// Sayfanın sunucu eylemleri (site eşitlemeleri, ModPOS geçmişinin içe aktarılması, yedek) 60 sn'ye kadar bekleyebilir
+// Sayfanın sunucu eylemleri (site eşitlemeleri, yedek) 60 sn'ye kadar bekleyebilir
 export const maxDuration = 60;
 
 export default function SettingsPage() {
@@ -578,7 +577,6 @@ async function SettingsContent() {
         scope={scope}
         branches={branches}
       />
-      <ModposHistoryCard branches={branches} />
       <PhotoReadingCard />
       <DatabaseCard />
       <BackupCard />

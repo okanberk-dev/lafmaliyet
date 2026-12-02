@@ -1,8 +1,9 @@
 // AsilPOS satışları aylık modele, gerçek Postgres'te (docs/ASILPOS.md › Günlük satış; denetim B08: E-08, E-33, E-34):
 // geçiş günü boşken veri kümesi, tahmin ve tatlı payı AsilPOS satırları varken de bayt bayt aynı (deneme günleri hiçbir
 // hesaba girmez); geçiş günü seçilince geçiş ayında ModPOS listesi kendi son gününe kadar, AsilPOS geçiş gününden itibaren
-// sayılır, sonraki ayda yalnız AsilPOS (yüklü ModPOS listesi sayılmaz), AsilPOS ayına sentetik kapsam; Satışlar'ın içe
-// aktarma kuralı (AsilPOS ayında red, geçiş ayında kırpma ve Z uyarısı, elle satır yok); ürünsüz satırların sonradan
+// sayılır, sonraki ayda yalnız AsilPOS (yüklü ModPOS listesi sayılmaz), AsilPOS ayına sentetik kapsam; eski listenin
+// kapsam kaydı (MK4-c: dosya yükleme kalktı, liste tests/helpers/eski-liste.ts ile kurulur; AsilPOS ayında elle satır
+// yok); ürünsüz satırların sonradan
 // bağlanması (site kalemi, POS adı eşleştirmesi, Satışlar ve Ayarlar eylemleri); AsilPOS satırı olan ürün silinmez;
 // satış tahmini raporsuz günde AsilPOS Z'si.
 //
@@ -31,6 +32,7 @@ import { parsePosDay } from "../src/lib/asilpos/day";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
+import { eskiListeYaz } from "./helpers/eski-liste";
 import { ASILPOS_SUBE, MODPOS_SUBE, seedBranches } from "./helpers/subeler";
 
 const SERVER_URL = process.env.ASILPOS_TEST_DATABASE_URL;
@@ -436,11 +438,11 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     });
 
     asilposTest("Tuzla aynı aya 27 Kasım'a kadar yükleyince AsilPOS yine 22 Kasım'dan sayılır; Tuzla seçiliyken liste Tuzla'nın kendi son günüyle", async () => {
-      const marina = await sales.importSales({ month: "2026-11", lines: marinaList, mode: "replace", through: "2026-11-21" });
+      const marina = await eskiListeYaz(db, { month: "2026-11", lines: marinaList, branchId: ASILPOS_SUBE, through: "2026-11-21" });
       assert.ok(marina.ok, JSON.stringify(marina));
       assert.deepEqual(await marinaNovember(), expected, "Marina'nın yüklemesinden sonra");
       // Tuzla (ModPOS'ta kalan şube) Kasım listesini 27 Kasım'a kadar yükler: ortak kayıt 27 Kasım olur
-      const tuzla = await inTuzla(() => sales.importSales({ month: "2026-11", lines: tuzlaList, mode: "replace", through: "2026-11-27" }));
+      const tuzla = await eskiListeYaz(db, { month: "2026-11", lines: tuzlaList, branchId: MODPOS_SUBE, through: "2026-11-27" });
       assert.ok(tuzla.ok, JSON.stringify(tuzla));
       assert.deepEqual(await stored("sales.coverage"), { "2026-11": "2026-11-27" }, "ortak kayıt son yükleyenin");
       assert.deepEqual(await marinaNovember(), expected, "Marina'nın AsilPOS'u 22–27 Kasım sayılmaya devam eder");
@@ -452,7 +454,7 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
         [["LATTE MEDIUM", 60, 6]],
       );
       // Marina listesini yeniden yükler: ortak kayıt 21 Kasım olur, Tuzla seçiliyken listenin son günü yine Tuzla'nınki
-      assert.ok((await sales.importSales({ month: "2026-11", lines: marinaList, mode: "replace", through: "2026-11-21" })).ok);
+      assert.ok((await eskiListeYaz(db, { month: "2026-11", lines: marinaList, branchId: ASILPOS_SUBE, through: "2026-11-21" })).ok);
       assert.deepEqual(await stored("sales.coverage"), { "2026-11": "2026-11-21" });
       const tuzlaView = await inTuzla(() => dataset.loadDataset());
       assert.deepEqual(
@@ -469,11 +471,11 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     });
 
     asilposTest("Tuzla Kasım'ın tamamını Aralık'ta yükleyince (ortak kayıttan Kasım silinir) Marina'nın AsilPOS'u yine 22 Kasım'dan", async () => {
-      assert.ok((await sales.importSales({ month: "2026-11", lines: marinaList, mode: "replace", through: "2026-11-21" })).ok);
+      assert.ok((await eskiListeYaz(db, { month: "2026-11", lines: marinaList, branchId: ASILPOS_SUBE, through: "2026-11-21" })).ok);
       at("2026-12-05T12:00:00+03:00");
-      const tuzla = await inTuzla(() => sales.importSales({ month: "2026-11", lines: tuzlaList, mode: "replace" }));
+      const tuzla = await eskiListeYaz(db, { month: "2026-11", lines: tuzlaList, branchId: MODPOS_SUBE });
       assert.ok(tuzla.ok, JSON.stringify(tuzla));
-      assert.equal(tuzla.data.through, null, "biten ay: ayın tamamı");
+      assert.equal(tuzla.through, null, "biten ay: ayın tamamı");
       assert.deepEqual(await stored("sales.coverage"), {}, "ortak kayıttan Kasım silindi");
       assert.deepEqual(await marinaNovember(), expected);
     });
@@ -484,44 +486,25 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
       await setCoverage({ "2026-11": "2026-11-21" });
       assert.deepEqual(await marinaNovember(), expected, "eski kayıtta ortak kayıt okunur");
       // Tuzla süren ayda yükler: Marina'nın 21 Kasım'ı onun kendi kaydına geçer
-      assert.ok((await inTuzla(() => sales.importSales({ month: "2026-11", lines: tuzlaList, mode: "replace", through: "2026-11-27" }))).ok);
+      assert.ok((await eskiListeYaz(db, { month: "2026-11", lines: tuzlaList, branchId: MODPOS_SUBE, through: "2026-11-27" })).ok);
       assert.deepEqual(await stored("sales.coverage.sube"), { [ASILPOS_SUBE]: { "2026-11": "2026-11-21" }, [MODPOS_SUBE]: { "2026-11": "2026-11-27" } });
       assert.deepEqual(await marinaNovember(), expected);
       // Aralık'ta ayın tamamını yeniden yükler: Marina'nın kaydı değişmez
       at("2026-12-05T12:00:00+03:00");
-      assert.ok((await inTuzla(() => sales.importSales({ month: "2026-11", lines: tuzlaList, mode: "replace" }))).ok);
+      assert.ok((await eskiListeYaz(db, { month: "2026-11", lines: tuzlaList, branchId: MODPOS_SUBE })).ok);
       assert.deepEqual(await stored("sales.coverage.sube"), { [ASILPOS_SUBE]: { "2026-11": "2026-11-21" }, [MODPOS_SUBE]: { "2026-11": null } });
       assert.deepEqual(await marinaNovember(), expected);
     });
   });
 
-  asilposTest("içe aktarma: AsilPOS ayında red, elle satır yok; geçiş ayında liste geçiş gününden önceki güne kırpılır, Z'yi aşarsa uyarı", async () => {
+  asilposTest("elle satır: AsilPOS ayında yazılmaz (eski kasa ürün listesi yüklemesi MK4-c'de kalktı)", async () => {
     await setSwitch(S);
-    const lines = [{ posName: "LATTE MEDIUM", qty: 50, revenue: 10_000 }];
-    const dec = await sales.importSales({ month: "2026-12", lines, mode: "replace" });
-    assert.deepEqual(dec, { ok: false, error: "Aralık 2026 AsilPOS'tan geliyor; eski kasa ürün listesi yüklenmez. Satışlar her gün sonunda AsilPOS'tan kendiliğinden gelir." });
     const add = await sales.saveLine({ id: null, month: "2026-12", posName: "ESPRESSO", qty: 1, revenue: 100 });
     assert.equal(add.ok, false);
     assert.match(!add.ok ? add.error : "", /^Aralık 2026 AsilPOS'tan geliyor/);
-    // Kasım bitti: liste ayın tamamı sayılmaz, 9 Kasım'a kadar (verilen 15 Kasım kırpılır); 10.000 ₺ liste, 1-9 Kasım Z 8.000 ₺
-    const nov = await sales.importSales({ month: "2026-11", lines, mode: "replace", through: "2026-11-15" });
-    assert.ok(nov.ok);
-    assert.equal(nov.data.through, "2026-11-09");
-    // Bölünmez boşluklar (tutar ve gün) düz boşluğa çevrilip karşılaştırılır
-    assert.match((nov.data.warning ?? "").replace(/\u00a0/g, " ").replace(/\u2060/g, ""), /^Eski kasa ürün listesinin toplamı \(10\.000 ₺\) 1–9 Kasım kasa raporlarının Z toplamından \(8\.000 ₺\) %25 fazla/);
-    const [cov] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "sales.coverage"));
-    assert.deepEqual(cov.value, { "2026-11": "2026-11-09" });
-    // Z'yi aşmayan liste: uyarı yok
-    const small = await sales.importSales({ month: "2026-11", lines: [{ posName: "LATTE MEDIUM", qty: 40, revenue: 8_200 }], mode: "replace" });
-    assert.ok(small.ok);
-    assert.equal(small.data.warning, null);
-    // Geçiş gününden önceki ay bugünkü gibi (biten ay: ayın tamamı, kayıt yok)
-    const oct = await sales.importSales({ month: "2026-10", lines, mode: "replace" });
-    assert.ok(oct.ok);
-    assert.deepEqual([oct.data.through, oct.data.warning], [null, null]);
   });
 
-  asilposTest("içe aktarma ve bant: geçiş ayının listesi Z ile indirimden sonra ve yalnız listenin şubesinin kasa raporlarıyla karşılaştırılır (\"%8 fazla\", Marina Kasım)", async () => {
+  asilposTest("bant: geçiş ayının listesinin günlerinin Z'si ve indirimi yalnız listenin şubesinin kasa raporlarından (Marina Kasım)", async () => {
     // Marina 22 Kasım'da AsilPOS'a geçti; ModPOS günleri 13–21 Kasım (hesap sözleşmesi §6): Z 27.348,75, indirim 2.066,25
     const marina = 22;
     await setSwitch(`2026-11-${marina}`);
@@ -542,25 +525,17 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
       // Tuzla'nın aynı günlerdeki raporu Marina'nın listesinin Z'sine girmez (eskiden girip uyarıyı saklıyordu)
       await report(`2026-11-${d}`, 5_000, MODPOS_SUBE);
     }
-    // Listenin indirim öncesi toplamı 29.415,00 = Z + indirim: uyarı yok (eskiden "%8 fazla")
-    const ok = await sales.importSales({
+    // Marina'nın Kasım listesi 21 Kasım'a kadar (liste indirim öncesidir: 29.415,00 = Z + indirim)
+    const ok = await eskiListeYaz(db, {
       month: "2026-11",
       lines: [
         { posName: "LATTE MEDIUM", qty: 100, revenue: 20_000 },
         { posName: "TIRAMISU", qty: 47, revenue: 9_415 },
       ],
-      mode: "replace",
+      branchId: ASILPOS_SUBE,
       through: "2026-11-21",
     });
     assert.ok(ok.ok, JSON.stringify(ok));
-    assert.equal(ok.data.warning, null);
-    // İndirimden sonra da %5'ten fazla aşan liste: Tuzla'nın Z'si saklamaz, uyarı çıkar
-    const big = await sales.importSales({ month: "2026-11", lines: [{ posName: "LATTE MEDIUM", qty: 150, revenue: 31_000 }], mode: "replace", through: "2026-11-21" });
-    assert.ok(big.ok, JSON.stringify(big));
-    assert.match(
-      (big.data.warning ?? "").replace(/\u00a0/g, " ").replace(/\u2060/g, ""),
-      /^Eski kasa ürün listesinin indirimden sonraki toplamı \(28\.933,75 ₺: liste 31\.000 ₺ − indirim 2\.066,25 ₺\) 1–21 Kasım kasa raporlarının Z toplamından \(27\.348,75 ₺\) %6 fazla/,
-    );
     // Bant (veri kümesi): listenin günlerinin Z'si ve indirimi Marina'nın raporlarından
     const ds = await dataset.loadDataset();
     const nov = ds.asilposSales?.months.find((m) => m.month === "2026-11");

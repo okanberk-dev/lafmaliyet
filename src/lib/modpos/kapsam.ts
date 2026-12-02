@@ -2,7 +2,7 @@ import { ALL_BRANCHES, sortBranches, type BranchRow, type BranchScope } from "@/
 import { isCountedPosDay, type SwitchDays } from "@/lib/pos/tills";
 
 /**
- * "Bu şubenin ModPOS'u var mı?" sorusunun tek yeri (docs/MODPOS-API.md › Hangi şubede görünür; sahibin sözü, 28 Kasım
+ * "Bu şubenin ModPOS'u var mı?" sorusunun tek yeri (docs/arsiv/MODPOS-API.md › Hangi şubede görünür; sahibin sözü, 28 Kasım
  * 2026: "Marina için ModPOS artık yok, tamamen AsilPOS'a geçtik"). Ekranlar, zil, e-posta, Yardım, asistanın kılavuzu
  * ve sabah işi kendi başına `posSource`'a bakıp dallanmaz; buradan sorar. Saf: veritabanına ve Next'e bağlı değil
  * (ModPOS'la canlı bağlantı 29 Kasım 2026'da kaldırıldı; docs/planlar/modpos-kaldirma.md › C5: şube düzeyi yalnız

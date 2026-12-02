@@ -38,8 +38,8 @@ test("dört kaynak: kısa ad, başlığın altındaki satır, veri yokken ne yap
   assert.deepEqual(rapor, {
     kind: "modpos-rapor",
     label: "Eski kasa raporu",
-    line: "Satışlar: eski kasa raporu (ay sonunda elle yüklenir)",
-    missing: "Satışlar'a ürün satış raporunu yükleyin",
+    line: "Satışlar: eski kasa raporu (salt okunur)",
+    missing: "Bu ayın eski kasa ürün listesi yok ve artık yüklenmez",
     manual: true,
   });
   const laf = salesSourceOf("2026-12", "2026-11-10", { months: [] });
@@ -49,7 +49,7 @@ test("dört kaynak: kısa ad, başlığın altındaki satır, veri yokken ne yap
   assert.equal(g.label, "Eski kasa raporu + AsilPOS");
   assert.equal(nb(g.line), "Satışlar: Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–14 Kasım)");
   assert.equal(g.manual, true);
-  assert.match(g.missing, /eski kasa raporunu yükleyin; AsilPOS gün sonları her gece gelir$/);
+  assert.match(g.missing, /^Geçiş gününden önceki günlerin eski kasa listesi yok ve artık yüklenmez; AsilPOS gün sonları her gece gelir$/);
   const bag = salesSourceOf("2026-10", null, undefined, new Set(["2026-10"]));
   assert.deepEqual(bag, {
     kind: "modpos-baglanti",
@@ -75,7 +75,7 @@ test("geçiş günü yokken her ay eski kasa raporu; geçişten önceki ay da; b
 test("birden çok ay (Gelir-gider'in yılı): hepsi aynı türdense sonuncusu, karışıksa \"Satışlar: eski kasa / AsilPOS\"", () => {
   const year = (y: number) => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
   // Geçiş günü yok: bütün ay ModPOS raporu
-  assert.equal(periodSalesSource(year(2026), null, undefined).line, "Satışlar: eski kasa raporu (ay sonunda elle yüklenir)");
+  assert.equal(periodSalesSource(year(2026), null, undefined).line, "Satışlar: eski kasa raporu (salt okunur)");
   // Geçiş 10 Kasım 2026: 2026 yılı Ocak–Ekim ModPOS, Kasım geçiş, Aralık AsilPOS → karışık. Eski satır yalnız Aralık'ın
   // ("AsilPOS") ya da bu ayın kaynağını yazıyordu
   const mixed = periodSalesSource(year(2026), "2026-11-10", { months: [gecis] });
@@ -109,7 +109,9 @@ test("bağlananlar: altı yönetici ekranının başlığında satır; yükleyin
     assert.match(src, /[sS]alesMissing|source\.missing|salesSource\.missing/, f);
     assert.doesNotMatch(src, /Satışlar(&apos;|')a ürün satış raporunu yükleyin|Satışlar sayfasından ürün satış raporunu yükleyin|POS ürün listesi yüklenince/, f);
   }
-  assert.match(read("src/app/panel/tutarlilik/consistency-client.tsx"), /salesSource\.manual \? "Satış raporu yükle" : "Satışlar'a git"/);
+  // MK4-c: yükleme kalktı, düğme her kaynakta "Satışlar'a git"
+  assert.doesNotMatch(read("src/app/panel/tutarlilik/consistency-client.tsx"), /Satış raporu yükle/);
+  assert.doesNotMatch(read("src/app/panel/tutarlilik/page.tsx"), /Satışlar sayfasından yükleyin/);
   const tasks = read("src/app/panel/dashboard-tasks.tsx");
   assert.match(tasks, /salesSourceOf\(month, lp\?\.switchDay \?\? model\.settings\.asilposGecisGunu, lp\)/);
   assert.match(tasks, /s\.source \? !s\.source\.manual : s\.asilpos\?\.source === "asilpos"/);

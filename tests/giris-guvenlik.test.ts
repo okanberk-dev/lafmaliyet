@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SALES_FILE_MAX_BYTES, SALES_FILE_MAX_MB, salesFileProblem } from "../src/app/panel/satislar/sales-logic";
 import { SignJWT } from "jose";
 
 import { passwordProblem } from "../src/lib/password-rules";
@@ -150,13 +149,3 @@ test("parola kuralı: kısa, yaygın, kafenin adı, e-posta ve düz diziler redd
   for (const ok of ["Kedi-Masa-47-Yesil", "yerel-deneme-parola-123", "sütaş çay 2026", "Mavi.Fincan.Kasım"]) assert.equal(passwordProblem(ok, "admin@laffogato.net"), null, ok);
 });
 
-test("satış raporu dosyası: 4 MB'a kadar gider, büyüğü göndermeden açık bir mesajla durur", () => {
-  assert.equal(salesFileProblem(0), "Dosya boş");
-  assert.equal(salesFileProblem(1), null);
-  assert.equal(salesFileProblem(1.5 * 1024 * 1024), null, "1 MB üstü (Next varsayılanı) de kabul");
-  assert.equal(salesFileProblem(SALES_FILE_MAX_BYTES), null);
-  const msg = salesFileProblem(SALES_FILE_MAX_BYTES + 1);
-  assert.ok(msg?.includes(`${SALES_FILE_MAX_MB} MB`), msg ?? "");
-  // Vercel işlev isteği 4,5 MB; çok parçalı form payı (10–20 KB) sığmalı
-  assert.ok(SALES_FILE_MAX_BYTES + 64 * 1024 <= 4.5 * 1024 * 1024);
-});

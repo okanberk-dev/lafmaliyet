@@ -21,7 +21,7 @@
  * uyarısı verir (src/lib/cash-report-checks.ts) ve düzeltilmesi istenir.
  * Kural üç kaynağın hepsinde aynı çalışır: elle girilen kasa raporu, AsilPOS gün sonu ve ModPOS kasa föyü.
  *
- * Ayrıntı: docs/KASA-RAPORU.md › Ciro ve ödenmez, docs/MODPOS-API.md › Eşleme.
+ * Ayrıntı: docs/KASA-RAPORU.md › Ciro ve ödenmez, docs/arsiv/MODPOS-API.md › Eşleme.
  */
 
 /** Ödemelerin Z toplamını "tuttuğu" sayılan en büyük fark (TL; src/lib/cash-report.ts CASH_TOLERANCE ile aynı) */

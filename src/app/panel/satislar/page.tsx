@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lte } from "drizzle-orm";
 import { Banknote, ShoppingBag, TrendingUp, Unlink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -13,7 +13,7 @@ import { Notice } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { ALL_BRANCHES, DEFAULT_BRANCH_ID, tillBranches } from "@/lib/branches";
 import { listDaysText } from "@/lib/calc/insights";
-import { asilposListPart, manualOf, MONTH_FIELDS } from "@/lib/cash-month";
+import { asilposListPart, manualOf } from "@/lib/cash-month";
 import { RECIPE_COST_NOTE } from "@/lib/constants";
 import { monthLabel, num, pct, tl } from "@/lib/format";
 import { commonListText, dayRangeTR, asilposMonthNotes, asilposMonthStatus, type AsilposMonthNotes } from "@/lib/asilpos/sales";
@@ -23,10 +23,9 @@ import { addDays, dayAblativeTR, todayTR } from "@/lib/reminders";
 import { newFromSiteDraft, type NewFromSiteDraft } from "@/lib/site-menu/new-product";
 import { siteGaps } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
-import { coverageFor } from "@/lib/sales-coverage";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
 import { requireAdmin } from "@/server/auth/dal";
-import { andWhere, branchWhere, currentBranchScope, currentWriteBranch } from "@/server/branch-scope";
+import { branchWhere, currentBranchScope, currentWriteBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
@@ -36,7 +35,7 @@ import { loadSiteLinks } from "@/server/site-menu/view";
 import { salesBreakdowns } from "./breakdowns";
 import { salesSiteBound } from "./match-info";
 import { MatchInfoBody } from "./match-info-tip";
-import { CountUp, ImportCard, MatchCoverage, MonthInfoForm, SalesTable, type ProductOption, type SalesRow } from "./sales-client";
+import { CountUp, LegacyListNote, MatchCoverage, MonthInfoForm, SalesTable, type ProductOption, type SalesRow } from "./sales-client";
 
 export const metadata: Metadata = { title: "Satışlar" };
 
@@ -45,15 +44,15 @@ export const metadata: Metadata = { title: "Satışlar" };
  * gelince (bugün hiçbir ay) dördüncü cümle kendiliğinden kullanılır
  */
 const DESCRIPTION: Record<SalesSourceKind, string> = {
-  "modpos-rapor": "Ay sonunda eski kasa ürün listesini yükleyin, eşleşmeyen ürünleri bağlayın.",
+  "modpos-rapor": "Eski kasa dönemi: yüklenmiş ürün listesi salt okunur; eşleşmeyen ürünleri bağlayın.",
   asilpos: "AsilPOS'un gün sonları her gece gelir; eşleşmeyen ürünleri bağlayın.",
-  gecis: "Geçiş ayı: önce eski kasa ürün listesi, sonra AsilPOS gün sonları; eşleşmeyenleri bağlayın.",
+  gecis: "Geçiş ayı: önce eski kasa listesi (salt okunur), sonra AsilPOS; eşleşmeyenleri bağlayın.",
   "modpos-baglanti": "Eski kasa bağlantısından kendiliğinden gelir; eşleşmeyen ürünleri bağlayın.",
 };
 
 /** Eski uzun açıklamalar: başlıktaki ⓘ "Nasıl çalışır?", kaynağa göre (docs/ASILPOS.md › Günlük satış) */
 const MORE: Record<SalesSourceKind, string> = {
-  "modpos-rapor": `Eski kasa ürün listesi. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır ve sonraki aylarda otomatik uygulanır. ${RECIPE_COST_NOTE}`,
+  "modpos-rapor": `Eski kasa ürün listesi (artık yüklenmez; daha önce yüklenenler durur). Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır ve sonraki aylarda otomatik uygulanır. ${RECIPE_COST_NOTE}`,
   asilpos: `AsilPOS'un gün sonlarından gelen ürün satışları, ay toplamı. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
   gecis: `Geçiş ayı: geçiş gününden önceki günler eski kasa ürün listesinden, sonrası AsilPOS'un gün sonlarından. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
   "modpos-baglanti": `Eski kasa bağlantısından gelen ürün satışları. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
@@ -81,7 +80,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const month = resolveMonth(sp.ay, model);
   const sales = model.monthSales(month);
   const info = model.monthInfo.get(month);
-  // Süren ayda yüklenen listenin son günü (varsayılan dün) ve liste kasa raporlarından kısaysa dönemi (sales-coverage.ts)
+  // Süren ayda yüklenmiş listenin son günü ve liste kasa raporlarından kısaysa dönemi (sales-coverage.ts)
   const today = todayTR();
   // AsilPOS'a geçiş günü seçiliyse ayın kaynağı (src/lib/asilpos/sales.ts); seçilmediyse ya da ay ondan önceyse null ve
   // sayfa bugünkü gibi: AsilPOS'un deneme günleri burada hiç görünmez
@@ -91,16 +90,8 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     : null;
   // Ayın satış kaynağı: başlığın açıklaması ve altındaki satır (docs/planlar/ux-sade.md §10)
   const source = salesSourceOf(month, switchDay, model.ds.asilposSales);
-  const defaultThrough = coverageFor(month, today);
-  // Geçiş ayında liste en çok geçiş gününden önceki güne kadar (biten ayda da gün seçilir; sunucu aynı kuralla kırpar)
+  // Geçiş ayında listenin kapsadığı son gün: en çok geçiş gününden önceki gün
   const lastModpos = switchDay ? addDays(switchDay, -1) : null;
-  const gecisMax = asilpos?.source === "gecis" && lastModpos ? (defaultThrough && today < lastModpos ? today : lastModpos) : null;
-  const runningImport =
-    gecisMax && lastModpos
-      ? { today: gecisMax, defaultThrough: defaultThrough && defaultThrough < gecisMax ? defaultThrough : gecisMax }
-      : defaultThrough
-        ? { today, defaultThrough }
-        : null;
   const listPeriod = sales.lines.length ? model.listPeriod(month) : null;
   const common = model.ds.commonLists?.find((c) => c.month === month) ?? null;
 
@@ -186,20 +177,13 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const formBranch = model.ds.monthTotalsLocked ? (branches.find((b) => b.id === writeId)?.name ?? writeId) : null;
   // Online kanal seçili: kanalın kasa satışı yok, liste ve ay bilgisi yazılmaz (sunucu da reddeder, formBranch "sales")
   const channel = branches.find((b) => b.id === scope && b.kind !== "fiziksel") ?? null;
-  // Listenin ve elle satırın yazılabileceği şubeler (docs/SUBE.md › Yazarken hangi şube): tek şubede o şube; "Tümü"de
-  // açık kasalar, ayı AsilPOS'tan gelen şube hariç. Birden çoksa form şubeyi sorar, varsayılan yok. Her şubenin bu ayki
-  // ModPOS satırları "Yenisiyle değiştir"in onayı için
+  // Elle satırın yazılabileceği şubeler (docs/SUBE.md › Yazarken hangi şube): tek şubede o şube; "Tümü"de açık kasalar,
+  // ayı AsilPOS'tan gelen şube hariç. Birden çoksa form şubeyi sorar, varsayılan yok
   const tills = channel ? [] : scope === ALL_BRANCHES ? tillBranches(branches) : branches.filter((b) => b.id === scope);
-  const linesOf = (id: string) => sales.lines.filter((l) => !l.line.asilpos && (l.line.branchId ?? DEFAULT_BRANCH_ID) === id).length;
   // Ayı AsilPOS'tan gelen şube (çok şube: her kasa kendi geçiş günüyle) yazılamaz
   const writable = tills
     .filter((b) => monthSource(month, switchDayFor(model.ds.posSwitchDays ?? {}, b.id)) !== "asilpos")
-    .map((b) => ({ id: b.id, name: b.name, lines: linesOf(b.id) }));
-  // "Ayı temizle"nin sileceği satırlar (pencerenin kapsamı; sunucu aynı sayımla karşılaştırır)
-  const [{ n: clearCount }] = await getDb()
-    .select({ n: sql<number>`count(*)::int` })
-    .from(s.salesLines)
-    .where(andWhere(eq(s.salesLines.month, month), branchWhere(s.salesLines.branchId, scope)));
+    .map((b) => ({ id: b.id, name: b.name }));
   const infoValues = {
     openDays: manualOf(formInfo, "openDays"),
     posRevenue: manualOf(formInfo, "posRevenue"),
@@ -208,10 +192,6 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     cardShare: manualOf(formInfo, "cardShare"),
     note: formInfo?.note ?? null,
   };
-  // "Ayı temizle › ay bilgileri de" yalnız elle yazılanları siler (kasadan gelenler raporlarla kalır)
-  // "Tümü"de temizlik bütün şubelerin ay bilgisini siler: şubelerden birinde elle yazılan varsa seçenek çıkar (Tümü'nün
-  // kaynağı o zaman "manual"; formun gösterdiği yalnız Tuzla'nınkidir)
-  const hasInfo = MONTH_FIELDS.some((f) => manualOf(info, f) !== null) || Boolean(info?.note);
   // Bir ürüne ya da HİZMET'e bağlanmış satırların ciro payı (kalanın maliyeti tahmini)
   const assignedRevenue = rows.reduce((a, r) => a + (r.matched || r.isService ? r.revenue : 0), 0);
   const coverage = sales.revenue ? assignedRevenue / sales.revenue : 0;
@@ -222,11 +202,10 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const modposLines = asilpos?.source === "asilpos" ? (asilpos.modpos?.lines ?? 0) : rows.filter((r) => r.asilposDays === null).length;
   // Tablodaki AsilPOS satırları (geçiş ayında kartın metinleri iki kaynağı ayrı söyler)
   const asilposLines = rows.filter((r) => r.asilposDays !== null).length;
-  // Yüklü listenin son günü (kartın "… tarihine kadar"ı): yeni yüklemenin değiştireceği ya da ekleneceği liste, yani
-  // yazılan şubeninki: kendi kaydı (writeCoverage; ay yoksa ayın tamamı), Marina'nın listesinin günü (asilpos.modpos) ya
-  // da son yükleyenin ortak kaydı değil. Yazılan şubenin listesi yoksa geçiş gününden sonra AsilPOS'un şubesinin listesi,
-  // öncesinde görünümün kapsamı. "Tümü"de birden çok şubeye yüklenebiliyorsa kart şubeyi sorar: tek bir gün (Tuzla'nınki)
-  // yazılmaz, satır sayısı bütün şubelerin
+  // Yüklü listenin son günü (notun "… tarihine kadar"ı): yazılan şubeninki: kendi kaydı (writeCoverage; ay yoksa ayın
+  // tamamı), Marina'nın listesinin günü (asilpos.modpos) ya da son yazanın ortak kaydı değil. Yazılan şubenin listesi yoksa
+  // geçiş gününden sonra AsilPOS'un şubesinin listesi, öncesinde görünümün kapsamı. "Tümü"de birden çok şubeye yazılabiliyorsa
+  // tek bir gün (Tuzla'nınki) gösterilmez, satır sayısı bütün şubelerin
   const writeHasList = sales.lines.some((l) => !l.line.asilpos && (l.line.branchId ?? DEFAULT_BRANCH_ID) === writeId);
   const coveredThrough =
     writable.length > 1
@@ -355,28 +334,20 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
       </div>
 
       {channel ? (
-        // Online kanal: kasa satışı yok; liste ve ay bilgisi şubelerde yazılır (formBranch "sales" reddeder)
+        // Online kanal: kasa satışı yok; ay bilgisi ve elle satır şubelerde yazılır (formBranch "sales" reddeder)
         <Notice
           tone="neutral"
           className="mt-4"
           title={`${channel.name} kanalında kasa satışı yok`}
-          text="Eski kasa ürün listesi ve ay bilgisi şubelerde yazılır; yüklemek için şube seçiciden şubeyi seçin."
+          text="Ay bilgisi şubelerde yazılır; yazmak için şube seçiciden şubeyi seçin."
         />
       ) : (
         <div className="mt-4 grid gap-4 xl:grid-cols-12">
-          <ImportCard
+          <LegacyListNote
             className="xl:col-span-7"
-            month={month}
             label={monthLabel(month)}
-            branches={writable}
-            scope={scope}
-            clearCount={clearCount}
             lineCount={modposLines}
             asilposLines={asilposLines}
-            mappings={mappingList}
-            products={products}
-            hasInfo={hasInfo}
-            running={runningImport}
             coveredThrough={coveredThrough}
             listDays={listPeriod ? listDaysText(listPeriod) : null}
             asilpos={
@@ -385,7 +356,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
                 : asilpos?.source === "gecis" && switchDay && lastModpos
                   ? {
                       source: "gecis",
-                      throughHint: `Geçiş ayı: eski kasa ürün listesi en çok ${dayRangeTR(`${month}-01`, lastModpos)} günlerini kapsar, AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılır. Liste daha kısaysa son gününü seçin; aradaki günler hiçbir kaynakta olmaz.`,
+                      note: `Geçiş ayı: eski kasa ürün listesi en çok ${dayRangeTR(`${month}-01`, lastModpos)} günlerini kapsar, AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılır.`,
                     }
                   : null
             }
@@ -405,7 +376,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
             </div>
           ) : (
             <MonthInfoForm
-              // Ay bilgisi başka yerden değişince (Ayı temizle, Gelir-gider, yeni kasa raporu) form yeni değerlerle açılsın
+              // Ay bilgisi başka yerden değişince (Gelir-gider, yeni kasa raporu) form yeni değerlerle açılsın
               key={`${month}|${JSON.stringify(infoValues)}|${JSON.stringify(formInfo?.kasa?.values ?? null)}`}
               className="xl:col-span-5"
               month={month}
@@ -462,7 +433,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
 
 /**
  * AsilPOS'a geçildiyse ayın kaynağı ve sorunları (src/lib/asilpos/sales.ts › asilposMonthNotes): geçiş ayında bilgi satırı
- * ve uyarılar (eksik günler, sayılmayan AsilPOS günleri, liste ↔ Z farkı); AsilPOS ayında bilgi İçe aktar kartında, burada
+ * ve uyarılar (eksik günler, sayılmayan AsilPOS günleri, liste ↔ Z farkı); AsilPOS ayında bilgi eski kasa notunda (LegacyListNote), burada
  * yalnız uyarı (sayılmayan ModPOS listesi). Yalnız yönetici (sayfa requireAdmin)
  */
 function AsilposBand({ notes, source }: { notes: AsilposMonthNotes; source: "gecis" | "asilpos" }) {

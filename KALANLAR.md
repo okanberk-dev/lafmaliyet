@@ -240,7 +240,7 @@ işler §4'e girdi; E7 site #297 sahibe soru (§5).
 | Panelde görünen metinde eski adlar ("Yönetim › Site ve lafmaliyet", "Entegrasyon") | Küçük | M-A3 |
 | `menu-isareti` ucu imzasız POST'ta 503 | Beklenen: K3'ün Uzaktan kolu `ASILPOS_UZAKTAN_PANEL_SECRET` tanımsız olduğu için kapalı | P4 ile iki Vercel projesine anahtar (sahip girer; sensitive değil) |
 | Tuzla'da Beko'nun %20 KDV kısmı tanımsız (kod hatası kapandı, kasa #214) | Cihazdaki kısmı sahip yetkili servise tanımlatır | §5 |
-| Tuzla ModPOS 5 ve 8 Kasım: arşiv iptal edilen siparişin kısmi nakdini saymış, panelin değeri doğru (FA-2) | MP5 ile içe aktarılan gün esas olduğundan arşivdeki iki gün (5 Kas 18.228, 8 Kas 30.284) düzeltilip panelden yeniden içe aktarılmalı; öbür 8 farklı günde arşiv doğru | §4.6 (ana oturum, panelden) |
+| Tuzla ModPOS 5 ve 8 Kasım: arşiv iptal edilen siparişin kısmi nakdini saymış, panelin değeri doğru (FA-2) | MP5 ile içe aktarılan gün esas olduğundan arşivdeki iki gün (5 Kas 18.228, 8 Kas 30.284) düzeltilmeli; panelin içe aktarma ekranı MK4-c'de kalktı, düzeltme sahibin onayıyla, eski değer kayda alınarak tek seferlik veri düzeltmesi olarak yapılır; öbür 8 farklı günde arşiv doğru | §4.6 (ana oturum, veri düzeltmesi) |
 | Site menüsü › ModPOS adları'nda **iki eski "Geri al"** (15:34, 24 kalem; 00:04, 50 kalem) | **İkisine de BASILMAZ** (adları yeniden Türkçeye çevirir). "Cookie Aşkı" sahibin kararıyla "Cookie Aşkı (Dondurmalı)" kalır, listede seçilmeden durur | — |
 
 **Vercel'den silinen değişkenler (30 Kas; değerler yazdırılmadı, okuyan kod yok):** `lafmaliyet`: `MODPOS_API_KEY`,
@@ -334,7 +334,8 @@ Cloudflare için Claude in Chrome metni** verilir), P9 → K7 ("Kasadan gelen ü
 - **2 Ara sabahı TK1:** Tuzla'nın ilk yeni gün sonunda Kasa raporunda yazarkasa alanları (toplam, KDV, belge) dolu mu; sonra
   geçmiş Tuzla günleri için kasadan yeniden gönderim (önce tek gün).
 - **2–3 Ara Sira1-d:** muhasebeci paketi ve ay kapanış e-postası düzeltilmiş Kasım rakamıyla mı gitti.
-- **FA-2:** 5 ve 8 Kasım arşiv düzeltmesi ve panelden yeniden içe aktarma. DALGA3-cokSube-a (Ayarlar › AsilPOS › Marina
+- **FA-2:** 5 ve 8 Kasım arşiv düzeltmesi; panelden yeniden içe aktarma yolu MK4-c'de kalktı, sahibin onayıyla tek seferlik
+  veri düzeltmesi (eski değer kayda alınır). DALGA3-cokSube-a (Ayarlar › AsilPOS › Marina
   geçiş günü 22.11.2026 mı), CL-TESTVERI (canlı test satırlarının temizliği; onay gerekir), SAHIP-4c (hata kaydı kartı
   "uygulanabilir" derse `CSP_ENFORCE=1`).
 - **MR2-rapor:** sahibe sade Türkçe önce/sonra raporu yazıldı (`OZET-30-KASIM-1-ARALIK.md`); her büyük birleşmeden sonra

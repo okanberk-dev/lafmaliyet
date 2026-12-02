@@ -7,8 +7,8 @@
 // - Kasa raporu › Günden güne değişmez (rapor ve föy kazanır; içe aktarılan yalnız onların olmadığı günde).
 // - Geçiş günü ve sonrası (AsilPOS günleri) uçta hiç yok.
 // - İşaret kural sürümüyle bir kez değişir (kasalar yeniden çeker); sonra yine yalnız girdiler değişince.
-// Testler sabit tarihlidir; saate ve bugünün tarihine bağlı değildir. Veritabanında: tests/kasa-modpos-gunleri-db.test.ts,
-// tests/modpos-gecmis-db.test.ts.
+// Testler sabit tarihlidir; saate ve bugünün tarihine bağlı değildir. Veritabanında: tests/kasa-modpos-gunleri-db.test.ts.
+// MK4-c: içe aktarma ekranı (Ayarlar › Eski kasa geçmişi) kalktı; içe aktarılmış günler okunmaya devam eder.
 // Çalıştırma: npx tsx --test tests/modpos-ice-aktarim-esas.test.ts
 
 import assert from "node:assert/strict";
@@ -285,27 +285,4 @@ test("tel: uç ucun sırasıyla, Kasa raporu Kasa'nın sırasıyla okur; sıra b
   // İşaret kural sürümüyle hesaplanır (bağlantı yanıtı ve Ayarlar kartı aynı işlevi çağırır)
   assert.match(read("src/lib/asilpos/modpos-isaret.ts"), /JSON\.stringify\(\[kural, g\.switchDay, g\.iceAktarim, g\.rapor, g\.foy, g\.liste, g\.kapsam\]\)/);
   assert.match(read("src/server/asilpos/modpos-isaret.ts"), /return modposIsaret\(\{ switchDay, iceAktarim: r\.ice \?\? "", rapor: r\.rapor \?\? "", foy: r\.foy \?\? "", liste: r\.liste \?\? "", kapsam \}\);/);
-});
-
-test("görünen metin: önizleme ve işlem geçmişi yeni kuralı söyler; 'lafmaliyet' ve 'ladmin' yok", () => {
-  const ui = read("src/app/panel/ayarlar/modpos-gecmis-client.tsx");
-  assert.match(ui, /Kasa raporu da var \(rapor değişmez, kasaya içe aktarılan gider\)/);
-  assert.match(ui, /Eski kasa kaydı da var \(kayıt değişmez, kasaya içe aktarılan gider\)/);
-  assert.doesNotMatch(ui, /kasaya rapor gider|kasaya föy gider/);
-  const action = read("src/server/actions/modpos-gecmis.ts");
-  assert.match(action, /günde kasa raporu ya da föy de var, kasaya içe aktarılan gider/);
-  for (const t of [ui, action]) assert.doesNotMatch(t, /lafmaliyet|ladmin/i);
-});
-
-test("görünen metin: eski kasa geçmişi kartı ve Geri al yeni kuralı söyler, eski 'onlar geçer' kalmadı", () => {
-  const card = read("src/app/panel/ayarlar/modpos-gecmis-card.tsx");
-  assert.match(card, /Kasaya giden eski dönemde içe aktarılan gün esastır: kasa raporu ya da eski kasa kaydı olan günde de kasaya\s+içe aktarılan gider/);
-  assert.doesNotMatch(card, /onlar geçer/);
-  const ui = read("src/app/panel/ayarlar/modpos-gecmis-client.tsx");
-  assert.match(ui, /Kasa bir sonraki çekimde bu günleri yeniden alır: kasa raporu ya da föyü olan gün onların rakamıyla gelir, ikisi de olmayan gün bırakılır\./);
-  assert.doesNotMatch(ui, /Kasa bir sonraki çekimde bu günleri bırakır/);
-  // Yorumlar da eski önceliği uca yazmaz (uçta içe aktarılan esas; Kasa raporu'nda en sonda)
-  for (const f of ["src/app/panel/ayarlar/modpos-gecmis-card.tsx", "src/app/panel/ayarlar/modpos-gecmis-client.tsx", "src/app/panel/kasa/page.tsx"])
-    assert.doesNotMatch(read(f), /ucun önceliğiyle \(kasa raporu|en düşük önceliktir \(kasa raporu|kasaya onların gideceğini/, f);
-  for (const t of [card, ui]) assert.doesNotMatch(t, /lafmaliyet|ladmin/i);
 });

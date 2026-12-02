@@ -115,7 +115,7 @@ test("uyumluluk: kasaya giden uç, kaynak değerleri, sıra kuralları, işaret 
   assert.match(readFileSync(join(root, "src/lib/asilpos/modpos-gunler.ts"), "utf8"), /"kasa_raporu" \| "foy" \| "ice_aktarim"/);
 });
 
-test("MK4-b1 kalkanları: Kasa gün görünümünün Karşılaştırma bölümü ve 'farklı' rozeti, föy uyarı kartları, ham XML, ModPOS dönemini çek yönlendirmesi", () => {
+test("MK4-b1 kalkanları: Kasa gün görünümünün Karşılaştırma bölümü ve 'farklı' rozeti, föy uyarı kartları, ham XML", () => {
   assert.ok(!existsSync(join(root, "src/app/panel/kasa/modpos-diffs.tsx")), "farklı yazılan alanlar kutusu kalktı");
   const sheet = yorumsuz("src/app/panel/kasa/modpos-sheet.tsx");
   for (const yok of ["ModposCompareCard", "GitCompareArrows", "RawSheet", "modposWarningTexts", "modposExtraLines", "Karşılaştırma", "belgede olmayan"]) {
@@ -130,7 +130,6 @@ test("MK4-b1 kalkanları: Kasa gün görünümünün Karşılaştırma bölümü
   const ladmin = yorumsuz("src/app/panel/kasa/ladmin-report.tsx");
   assert.match(ladmin, /title="Panelde yazılan rapor"/);
   assert.doesNotMatch(ladmin, /title="ladmin"|ladmin&apos;de|aria-label="ladmin/);
-  assert.doesNotMatch(yorumsuz("src/app/panel/ayarlar/modpos-gecmis-client.tsx"), /dönemini çek/);
 });
 
 test("kasa adına elle kesme işaretiyle hâl eki getirilmez: 'Eski kasa'ta' bozuk Türkçesi kasaHal ile önlenir", () => {

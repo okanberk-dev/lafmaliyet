@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Kitapçığın (docs/modpos-kasa-foyu-api.md §5.2, §5.4) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
+  Kitapçığın (docs/arsiv/modpos-kasa-foyu-api.md §5.2, §5.4) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
   Kendiliğinden kapanan gün: kasa kapatılmamış, gün 06:00'da kendiliğinden kapanmış (otomatikKapandi true). Nakit
   mutabakatı sayım yerine defterdeki nakitle (dayanak OTOMATIK_KAPANIS), uyarı OTOMATIK_KAPANDI. Kapanışta personel yok.
 -->

@@ -24,7 +24,7 @@ async function gunSubesi(branchId?: string): Promise<string> {
 }
 
 /**
- * Saklanan ModPOS kasa föylerinin okunması (geçmiş; docs/MODPOS-API.md › Saklama). Bir kasa günü tek satırdır
+ * Saklanan ModPOS kasa föylerinin okunması (geçmiş; docs/arsiv/MODPOS-API.md › Saklama). Bir kasa günü tek satırdır
  * (modpos_cash_sheets). ModPOS'la canlı bağlantı 29 Kasım 2026'da kaldırıldı (docs/planlar/modpos-kaldirma.md): föy
  * artık çekilmez ve yazılmaz; burada yalnız okuyucular var (Kasa ekranının eski günleri, ay rakamına yedek, kasanın
  * ModPOS dönemi).

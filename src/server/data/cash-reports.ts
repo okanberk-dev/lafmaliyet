@@ -368,7 +368,7 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * Geçiş gününden sonra kasa raporu girilmemiş AsilPOS günü AsilPOS'un Z'sinden yedek satırla gelir (`source: "asilpos"`,
  * G6; docs/ASILPOS.md › Kasa raporu): rakamı aya girer, gün yine "rapor yok" sayılır; raporu olan günde rapor kazanır.
  * ModPOS ay rakamına yedeği açıkken geçiş gününden önceki raporsuz gün kapanmış ModPOS föyünden gelir
- * (`source: "modpos"`, modposTillRows; docs/MODPOS-API.md › Ay rakamına yedek). Öncelik rapor > AsilPOS > ModPOS.
+ * (`source: "modpos"`, modposTillRows; docs/arsiv/MODPOS-API.md › Ay rakamına yedek). Öncelik rapor > AsilPOS > ModPOS.
  * Geçiş günü boş ve yedek kapalıyken yalnız kasa raporları (bugünkü gibi). Ay bilgisini okuyan her yer (veri kümesi,
  * sabit gider sürümü, Kasa'nın ay satırı) bu yükleyiciden geçer: rakam her ekranda aynı. İşlem içinden de okunur.
  */
@@ -402,7 +402,7 @@ export async function tillRows(db: Db | Tx = getDb()): Promise<TillRow[]> {
   // cash-month.ts dayVatOf denetler), raporu elle değişmiş günde oranla
   const vatOf = new Map(asilpos.filter((r) => r.vat?.length).map((r) => [tillKey(r), r.vat]));
   if (vatOf.size) for (const r of reports) if (vatOf.has(tillKey(r))) r.vat = vatOf.get(tillKey(r));
-  // Öncelik ve kesintisiz kısım şube içinde (tillKey; docs/MODPOS-API.md › Şubeler): "Tümü"de Tuzla'nın raporu Marina'nın
+  // Öncelik ve kesintisiz kısım şube içinde (tillKey; docs/arsiv/MODPOS-API.md › Şubeler): "Tümü"de Tuzla'nın raporu Marina'nın
   // aynı günkü föyünü düşürmez, Marina'nın föyleri Marina'nın ilk raporuna göre sayılır
   const have = new Set(reports.map(tillKey));
   // ModPOS föyü yalnız raporu da AsilPOS gün sonu da olmayan günde (geçiş gününden önce zaten AsilPOS satırı yok)
@@ -469,10 +469,10 @@ const MODPOS_FIRST_DAY = "2000-01-01";
 const MODPOS_LAST_DAY = "9999-12-31";
 
 /**
- * Ay rakamına yedeğin kapsamı (docs/MODPOS-API.md › Ay rakamına yedek): anahtar hiçbir şubede açık değilse null (föy
+ * Ay rakamına yedeğin kapsamı (docs/arsiv/MODPOS-API.md › Ay rakamına yedek): anahtar hiçbir şubede açık değilse null (föy
  * tablosu hiç okunmaz); açıksa anahtarı açık şubeler (şube ayarı `modpos`; öbür şubeler "aynı" başlar, bugünkü tek
  * anahtar) ve kasa başına AsilPOS'a geçiş günü (boşsa föyün her günü sayılır). Bir şubenin geçiş gününden itibaren kasası
- * AsilPOS'tur, o şubenin föyü aya girmez (docs/MODPOS-API.md › Nerede görünür; Marina'nın 22 Kasım'dan önceki föyü
+ * AsilPOS'tur, o şubenin föyü aya girmez (docs/arsiv/MODPOS-API.md › Nerede görünür; Marina'nın 22 Kasım'dan önceki föyü
  * sayılmaya devam eder, R4); ModPOS'ta kalan şubenin föyü girmeye devam eder (switchDayFor; denetim 21 Kasım #5)
  */
 async function modposFallbackSwitch(db: Db | Tx): Promise<{ switchDays: SwitchDays; branches: Set<string> } | null> {
@@ -511,7 +511,7 @@ export function modposTillRow(sheet: Pick<ModposSheet, "day" | "branchId" | "sta
 }
 
 /**
- * ModPOS kasa föyünün yedek ay satırları, [from, to] içinde (docs/MODPOS-API.md › Ay rakamına yedek; şube başına ayar
+ * ModPOS kasa föyünün yedek ay satırları, [from, to] içinde (docs/arsiv/MODPOS-API.md › Ay rakamına yedek; şube başına ayar
  * `modpos`, modposFallbackBranches: yalnız anahtarı açık şubenin föyü; varsayılan kapalı). Kapalıyken föy tablosu okunmadan boş döner: ay
  * rakamı bugünkü gibi. Açıkken yalnız ModPOS günleri (AsilPOS'un şubesinde geçiş gününden önceki günler, ModPOS'ta kalan
  * şubede bütün günler; geçiş günü boşsa bütün günler) ve yalnız kapanmış föyler (modposTillRow). Raporu olan günü
@@ -643,7 +643,7 @@ export async function cashReportIntegrity(r: CashReportDTO): Promise<CashReportI
 /**
  * Ayın kasadan gelen bir satırı var mı: kasa raporu ya da (yalnız açık olan yedeklerde) AsilPOS gün sonu veya sayılan
  * ModPOS föyü (tillRows). Ay bilgisinin elle yazılmış 0'ı bu ayda değerdir, silinmez (cash-month.ts monthRowEmpty);
- * yalnız föyden ya da AsilPOS'tan gelen ayda da öyle (docs/MODPOS-API.md › Ay rakamına yedek)
+ * yalnız föyden ya da AsilPOS'tan gelen ayda da öyle (docs/arsiv/MODPOS-API.md › Ay rakamına yedek)
  */
 export async function hasTillRowsIn(month: string, db: Db | Tx = getDb()): Promise<boolean> {
   if (await hasCashReportIn(month, db)) return true;

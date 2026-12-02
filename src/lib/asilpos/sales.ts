@@ -389,7 +389,7 @@ export function modposOverZText(revenue: number, z: number | null, from: string,
   if (z === null || !(z > 0) || net <= z * (1 + MODPOS_OVER_Z)) return null;
   const total = discounts > 0 ? `indirimden sonraki toplamı (${money(net)}: liste ${money(revenue)} − indirim ${money(discounts)})` : `toplamı (${tl(revenue)})`;
   const zText = discounts > 0 ? money(z) : tl(z);
-  return `Eski kasa ürün listesinin ${total} ${dayRangeTR(from, through)} kasa raporlarının Z toplamından (${zText}) ${pct(net / z - 1, 0)} fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır. Listeyi yalnız ${dayRangeTR(from, through)} için alıp yeniden yükleyin.`;
+  return `Eski kasa ürün listesinin ${total} ${dayRangeTR(from, through)} kasa raporlarının Z toplamından (${zText}) ${pct(net / z - 1, 0)} fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır.`;
 }
 
 export interface AsilposMonthNotes {
@@ -458,7 +458,7 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
     if (missing) warnings.push(missing);
     if (st.modpos) {
       warnings.push(
-        `Bu aya yüklenmiş eski kasa ürün listesi (${st.modpos.lines} satır) sayılmıyor: ${name} AsilPOS'tan geliyor. Silmek için "Ayı temizle".`,
+        `Bu aya yüklenmiş eski kasa ürün listesi (${st.modpos.lines} satır) sayılmıyor: ${name} AsilPOS'tan geliyor (veri silinmedi, durur).`,
       );
     }
     return {
@@ -473,14 +473,14 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
   if (st.overlap) {
     const whole = st.modpos && st.modpos.through >= monthEnd(first);
     warnings.push(
-      `${whole ? `${name} listesi ayın tamamını kapsıyor` : `${name} listesi ${dayMonthTR(st.modpos!.through)} gününe kadar`}: AsilPOS'un ${dayRangeTR(st.overlap.from, st.overlap.to)} günleri aynı satışları iki kez saymamak için sayılmıyor. AsilPOS'u saymak için yalnız ${dayRangeTR(first, lastModpos)} listesini yükleyin.`,
+      `${whole ? `${name} listesi ayın tamamını kapsıyor` : `${name} listesi ${dayMonthTR(st.modpos!.through)} gününe kadar`}: AsilPOS'un ${dayRangeTR(st.overlap.from, st.overlap.to)} günleri aynı satışları iki kez saymamak için sayılmıyor.`,
     );
   }
   if (st.gap) {
     warnings.push(
       st.modpos
-        ? `${dayRangeTR(st.gap.from, st.gap.to)} satışı hiçbir kaynakta yok: eski kasa ürün listesi ${dayMonthTR(st.modpos.through)} gününe kadar, AsilPOS ${dayAblativeTR(switchDay)} itibaren. ${dayRangeTR(first, lastModpos)} listesini yükleyin.`
-        : `${dayRangeTR(st.gap.from, st.gap.to)} eski kasa satışı yüklenmedi: AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılıyor. ${dayRangeTR(first, lastModpos)} listesini yükleyin.`,
+        ? `${dayRangeTR(st.gap.from, st.gap.to)} satışı hiçbir kaynakta yok: eski kasa ürün listesi ${dayMonthTR(st.modpos.through)} gününe kadar, AsilPOS ${dayAblativeTR(switchDay)} itibaren.`
+        : `${dayRangeTR(st.gap.from, st.gap.to)} eski kasa satışı yüklenmedi: AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılıyor.`,
     );
   }
   if (missing) warnings.push(missing);
@@ -493,7 +493,7 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
 }
 
 /**
- * Satışlar'a ModPOS listesi yüklemenin kuralı (importSales): ayın tamamı geçiş gününden sonraysa reddedilir; geçiş
+ * Eski kasa ürün listesi satırının kuralı (elle satır; dosya yükleme MK4-c'de kalktı): ayın tamamı geçiş gününden sonraysa reddedilir; geçiş
  * ayında liste en çok geçiş gününden önceki güne kadardır (süren ayda verilen ya da dün, en çok o gün; ay bittiyse
  * verilen gün ya da o gün): ay sonrası yüklenen liste kapsam kaydını silip AsilPOS günlerini saymaz yapmasın. Öteki aylarda
  * bugünkü kural (src/lib/sales-coverage.ts coverageFor). `through`: listenin son günü (null: ayın tamamı).

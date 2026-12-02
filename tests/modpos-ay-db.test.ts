@@ -1,4 +1,4 @@
-// ModPOS kasa föyü ay rakamına yedek, gerçek Postgres'te (docs/MODPOS-API.md › Ay rakamına yedek;
+// ModPOS kasa föyü ay rakamına yedek, gerçek Postgres'te (docs/arsiv/MODPOS-API.md › Ay rakamına yedek;
 // src/server/data/cash-reports.ts modposTillRows, firstModposTillDay, tillRows): anahtar (settings › modposAyYedegi)
 // kapalıyken föy tablosu hiç okunmaz ve ay rakamı bugünkü gibidir; açıkken yalnız kapanmış föy (ve kasası açılmadan
 // satış yapılmış föysüz gün) AsilPOS'a geçiş gününden önceki raporsuz güne yedek satır olur; açık kasalı föy ve satışsız

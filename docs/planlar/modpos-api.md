@@ -2,7 +2,7 @@
 
 > **3 Kasım 2026: kitapçık geldi, bu planın varsayımı tutmadı.** Gafdigi'nin API'si ürün satırı, fiş ya da KDV
 > vermiyor; yalnız kasa gününün **kasa föyünü** (ciro, ödeme yöntemleri, kasa, gider, uyarılar) ve günde 2 istek.
-> Yazılan bağlantı ve kararları: [../MODPOS-API.md](../MODPOS-API.md) (belge: [../modpos-kasa-foyu-api.md](../modpos-kasa-foyu-api.md)).
+> Yazılan bağlantı ve kararları: [../arsiv/MODPOS-API.md](../arsiv/MODPOS-API.md) (belge: [../arsiv/modpos-kasa-foyu-api.md](../arsiv/modpos-kasa-foyu-api.md)).
 > Bu plandan geçerli kalanlar: panel çeker (M1), yeni cron yok, sabah işinde isteğe bağlı adım (M22), kişisel veri
 > saklanmaz, önizleme çekmez (M26), anahtar yalnız Production, AsilPOS geçiş gününden sonra AsilPOS kazanır (M17), elle
 > yazılan ay bilgisi kazanır (M13'ün ilkesi). Geçmeyenler: dört tablo, ürün eşlemesi, `modposApiBaslangic`, Satışlar'ın
@@ -405,7 +405,7 @@ Dosyalar:
   `fake.ts`, `status.ts` (`loadModposStatus`, salt okunur); `src/server/db/index.ts` (`isLocal` dışa).
 - `scripts/modpos-sahte.ts` + `package.json` betiği.
 - `src/app/panel/ayarlar/modpos-card.tsx`, `sections.ts`, `page.tsx` (kart).
-- `docs/MODPOS-API.md` (kurgu, kaynak önceliği, açılış sırası §9, sahte veri); Yardım'da tek madde.
+- `docs/arsiv/MODPOS-API.md` (kurgu, kaynak önceliği, açılış sırası §9, sahte veri); Yardım'da tek madde.
 - Testler: `tests/modpos-gun.test.ts` (doğrulama, red, sorunlar, tolerans, bahşiş / cari sınıfı, parmak izi, seçenek
   satırları), `tests/modpos-kaynak.test.ts` (§3.2 matrisi, A = null değişmezliği, geçiş ayı karışımı, iade, ay adedi ≥
   0), `tests/kasa-ay-bilgisi.test.ts` ek (`firstReport`, modpos satırları, boş alan doldurma, satışsız A-01 satırıyla
@@ -435,7 +435,7 @@ aynı rakamla gösterir; AsilPOS geçiş ayı karışımı doğru; `scripts/pers
 
 ### Faz 3: API belgesi gelince
 
-1. §8'in yanıtları `docs/MODPOS-API.md`'ye; `ApiCapabilities` doldurulur.
+1. §8'in yanıtları `docs/arsiv/MODPOS-API.md`'ye; `ApiCapabilities` doldurulur.
 2. `src/server/modpos/http.ts` + `adapter.ts` (yalnız bunlar ModPOS'u bilir); fiş veriyorsa `src/lib/pos-api/receipts.ts`
    `foldReceipts` (§2.3). Maskeli gerçek örnekler `tests/fixtures/modpos/real-*.json`, sözleşme testi
    `tests/modpos-adapter.test.ts` (alan eşlemesi, tutar biçimi, saat dilimi, sayfalama, iade / ikram / seçenek gösterimi).
@@ -512,7 +512,7 @@ Z fotoğraf okuması API günlerinde kalkar (yazarkasa Z kalır), `sales.coverag
 ### 8.2 Sahibe (`arastirma-modpos.md` §6.2; iş beklemez, varsayılan yazılı)
 
 1. API'yi kim, ne zaman verecek; muhatap ve kanal; ek ücret? (Varsayılan: Faz 1 beklemeden yapılır.)
-2. Anahtarı Vercel'e kim koyacak (sohbete yapıştırılmamalı); yalnız Production. (Varsayılan: sahip, `docs/MODPOS-API.md`'deki adımlarla.)
+2. Anahtarı Vercel'e kim koyacak (sohbete yapıştırılmamalı); yalnız Production. (Varsayılan: sahip, `docs/arsiv/MODPOS-API.md`'deki adımlarla.)
 3. Açılış öncesi deneme satışı ModPOS'ta var mı, sayılsın mı? (Varsayılan: varsa ya da API açılış öncesi günleri
    vermiyorsa başlangıç ayı Temmuz seçilemez, Ağustos seçilir; Temmuz elle kalır.)
 4. API'nin Z'si personelin kasa raporuyla çelişirse? (Varsayılan: rapor ay rakamında kazanır, fark kasa ekranında.)
@@ -526,7 +526,7 @@ Z fotoğraf okuması API günlerinde kalkar (yazarkasa Z kalır), `sales.coverag
 
 ---
 
-## 9. Açılış sırası (canlıda; `docs/MODPOS-API.md`'ye aynen)
+## 9. Açılış sırası (canlıda; `docs/arsiv/MODPOS-API.md`'ye aynen)
 
 Partiler yayına çıkmak hiçbir şeyi açmaz: anahtar ve başlangıç ayı yokken panel bugünkü gibi çalışır.
 

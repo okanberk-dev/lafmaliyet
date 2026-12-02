@@ -6,7 +6,8 @@
 //   değişmeyen içerik aynı bırakır; okunamazsa alan gitmez;
 // - ModPOS dönemi ucu: 200'den sonra `pos_modpos_kasa:<şube>` = { at, gun, isaret } yazılır, hata yanıtında yazılmaz;
 //   her istek tek günlük satırı; yanıtın biçimi aynı;
-// - Ayarlar › ModPOS geçmişi kartının şube satırı: henüz almadı → aldı → yeni içe aktarmayı henüz almadı → aldı.
+// MK4-c: Ayarlar › Eski kasa geçmişi ekranı (içe aktarma, Geri al, kartın şube satırı) kalktı; içe aktarılmış günler
+// tests/helpers/eski-gun.ts ile yazılır (aynı satırlar), işaret ve uç aynı davranır.
 //
 // MODPOS_ISARET_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını
 // (lm_modpos_isaret_<pid>) açar, sonunda siler.
@@ -24,10 +25,11 @@ import postgres from "postgres";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { ModposImportDay } from "../src/lib/asilpos/modpos-ice-aktarim";
-import { modposKasaSatiri, readModposKasa } from "../src/lib/asilpos/modpos-isaret";
+import { readModposKasa } from "../src/lib/asilpos/modpos-isaret";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
+import { eskiGunGeriAl, eskiGunYaz } from "./helpers/eski-gun";
 
 const SERVER_URL = process.env.MODPOS_ISARET_TEST_DATABASE_URL;
 const DB_NAME = `lm_modpos_isaret_${process.pid}`;
@@ -61,7 +63,6 @@ describe("Eski kasa dönemi işareti ve kasanın son çekimi: veritabanında", {
   let baglantiRoute: typeof import("../src/app/api/panel/pos/baglanti/route");
   let modposRoute: typeof import("../src/app/api/panel/pos/modpos-gunler/route");
   let isaretler: typeof import("../src/server/asilpos/modpos-isaret");
-  let gecmis: typeof import("../src/server/asilpos/modpos-gecmis");
   const afters: (() => unknown)[] = [];
   /** Uçların günlük satırları (console.info) */
   const infos: string[] = [];
@@ -90,7 +91,7 @@ describe("Eski kasa dönemi işareti ve kasanın son çekimi: veritabanında", {
   const state = async (key: string) => ((await db.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, key)))[0]?.value ?? null) as Record<string, unknown> | null;
   const report = (date: string, card: number) =>
     db.insert(s.cashReports).values({ date, branchId: "marina", zNo: `Z-${date}`, receipts: 2, zTotal: card, card, submittedByName: "Ayşe" });
-  const importDays = (days: ModposImportDay[]) => gecmis.writeModposImport(db, { branchId: "marina", days, by: "Yönetici", fileName: "gunler.json" });
+  const importDays = (days: ModposImportDay[]) => eskiGunYaz(db, { branchId: "marina", days, fileName: "gunler.json" });
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -116,7 +117,6 @@ describe("Eski kasa dönemi işareti ve kasanın son çekimi: veritabanında", {
     baglantiRoute = await import("../src/app/api/panel/pos/baglanti/route");
     modposRoute = await import("../src/app/api/panel/pos/modpos-gunler/route");
     isaretler = await import("../src/server/asilpos/modpos-isaret");
-    gecmis = await import("../src/server/asilpos/modpos-gecmis");
     const { putBranchSetting } = await import("../src/server/branch-settings");
     await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "marina", { secret: KEY_M, switchDay: SWITCH }, "test"));
     await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "kadikoy", { secret: KEY_K }, "test"));
@@ -162,14 +162,14 @@ describe("Eski kasa dönemi işareti ve kasanın son çekimi: veritabanında", {
     await report(SWITCH, 500);
     assert.equal(await isaret(), bos, "geçiş günündeki rapor dönemin değil");
     // Başka şubenin içe aktarması da oynatmaz
-    await gecmis.writeModposImport(db, { branchId: "tuzla", days: [gun("2026-11-20", 10)], by: "Yönetici", fileName: null });
+    await eskiGunYaz(db, { branchId: "tuzla", days: [gun("2026-11-20", 10)] });
     assert.equal(await isaret(), bos, "Tuzla'nın içe aktarması Marina'nın işaretini değiştirmez");
 
     const ice = await importDays([gun("2026-11-18", 100), gun("2026-11-19", 200)]);
     const i1 = await isaret();
     assert.notEqual(i1, bos, "yeni içe aktarma");
     assert.equal(await isaret(), i1);
-    await gecmis.undoModposImport(db, ice.batch);
+    await eskiGunGeriAl(db, ice.batch);
     const i2 = await isaret();
     assert.notEqual(i2, i1, "Geri al");
     assert.notEqual(i2, bos, "geri alınan içe aktarma da işarette (kayıt kalır)");
@@ -322,24 +322,5 @@ describe("Eski kasa dönemi işareti ve kasanın son çekimi: veritabanında", {
     assert.deepEqual([kayit!.gun, kayit!.isaret], [3, bekleyen]);
     assert.ok(Math.abs(Date.parse(kayit!.at) - Date.now()) < 60_000, "anı şimdi");
     assert.equal(await state("pos_modpos_kasa:tuzla"), null, "yalnız anahtarın şubesine");
-  });
-
-  test("kart: henüz almadı → aldı → yeni içe aktarmayı henüz almadı → aldı; geçiş günü olmayan şubenin satırı yok", async () => {
-    const satir = async () => {
-      const [m, k] = await isaretler.loadModposKasaDurumlari(db, ["marina", "kadikoy"]);
-      assert.deepEqual([k.branchId, k.switchDay, k.isaret], ["kadikoy", null, null], "geçiş günü yok (kart satır göstermez)");
-      assert.equal(m.switchDay, SWITCH);
-      return modposKasaSatiri({ name: "Marina", kayit: m.kayit, isaret: m.isaret, zaman: "30.11.2026 10:30" });
-    };
-    await importDays([gun("2026-11-18", 100)]);
-    assert.deepEqual(await satir(), { tone: "mute", text: "Marina: Kasa henüz almadı" });
-    await askModpos(KEY_M, { sube: "marina" });
-    assert.deepEqual(await satir(), { tone: "ok", text: "Marina kasası bu geçmişi 30.11.2026 10:30'da aldı (1 gün)" });
-    await importDays([gun("2026-11-19", 200)]);
-    const yeni = await satir();
-    assert.equal(yeni.tone, "warn");
-    assert.match(yeni.text, /Kasa yeni içe aktarmayı henüz almadı; en geç 10 dakika içinde alır$/);
-    await askModpos(KEY_M, { sube: "marina" });
-    assert.deepEqual(await satir(), { tone: "ok", text: "Marina kasası bu geçmişi 30.11.2026 10:30'da aldı (2 gün)" });
   });
 });

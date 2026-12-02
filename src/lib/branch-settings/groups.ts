@@ -191,12 +191,12 @@ export const ASILPOS_GROUP: BranchSettingGroup<AsilposSetting> = {
 
 /** ModPOS kasa föyünün şubeye göre ayarı */
 export interface ModposSetting extends Record<string, unknown> {
-  /** Ay rakamına yedek (docs/MODPOS-API.md › Ay rakamına yedek): raporsuz günün cirosu föyden */
+  /** Ay rakamına yedek (docs/arsiv/MODPOS-API.md › Ay rakamına yedek): raporsuz günün cirosu föyden */
   monthFallback: boolean;
 }
 
 /**
- * ModPOS ay rakamına yedeği (geçmiş; docs/MODPOS-API.md › Ay rakamına yedek): saklanan föyler eski ayların cirosuna
+ * ModPOS ay rakamına yedeği (geçmiş; docs/arsiv/MODPOS-API.md › Ay rakamına yedek): saklanan föyler eski ayların cirosuna
  * girsin mi. Canlı bağlantı ve ekrandaki anahtar kaldırıldı (docs/planlar/modpos-kaldirma.md › C1), değer okunur. Eski kayıt (settings › modposAyYedegi) Tuzla'nın, öbür şubeler örtük olarak "aynı" başlar
  * (bugünkü tek anahtar bütün föylere uygulanıyordu)
  */

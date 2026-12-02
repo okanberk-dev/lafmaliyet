@@ -5,7 +5,7 @@ entegrasyonu ve kararları: [MODPOS-API.md](MODPOS-API.md). Örnek yanıt ve hat
 (`tests/fixtures/modpos/belge-ornegi.xml`, `hata-kota.xml`): kitapçıktaki uydurma bir işletmenindir, kafenin verisi değil.
 
 > **Anahtar.** API anahtarı (`sk_…`) yalnız sunucuda, yalnız Vercel'in Production ortamında `MODPOS_API_KEY` olarak
-> durur ([DEPLOY.md](DEPLOY.md) › Ortam değişkenleri). Depoya, belgeye, sohbete ya da tarayıcıya yazılmaz.
+> durur ([DEPLOY.md](../DEPLOY.md) › Ortam değişkenleri). Depoya, belgeye, sohbete ya da tarayıcıya yazılmaz.
 
 ## 1. Genel
 

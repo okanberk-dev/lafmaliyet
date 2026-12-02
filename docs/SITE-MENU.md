@@ -196,19 +196,11 @@ adın parçası değildir; eski kasadaki iki ürün ("ICED AMERICANO MEDIUM", "I
 - **Ürün kartı › Site menüsü › "Sitedeki adı" › Değiştir:** bağlı ürünün kalemi (M ve L aynı kalem: iki kartta aynı
   ad). Pencere yeni adı alır (1–120 karakter), `renameSiteItem` siteye `{"id","name","actor","expect":{"name"}}`
   yazar; site kabul edince kopyadaki kalem yenilenir, işlem geçmişine **"Sitedeki ad değişti"** düşer.
-- **Site menüsü › "Eski kasa adları":** eşleme listesi (`src/lib/site-menu/rename.ts` › `MODPOS_NAME_LIST`; 51 kalem; tam
-  liste, kaynaklar ve emin olunmayanlar `lafmaliyet-ekler/urun-adlari/`). Kaynaklar: eski kasa arşivi (Tuzla, Temmuz–Kasım
-  ürün listesi), sitenin 22 Eylül Türkçeleştirme göçlerindeki eski adlar (kalem kimliğiyle) ve sitenin menüsü (ad, kategori,
-  fiyat). Önizlemede yalnız sitede adı henüz önerilen olmayan kalemler görünür; her satırda şimdiki ad, eski kasadaki
-  yazım (büyük harf), yeni ad (düzeltilebilir) ve güven ("Kesin", "Yazımı seç", "Emin değil"; sonuncusu seçili gelmez).
-  Yeni adlar kendi aralarında ya da sitenin başka kalemiyle aynıysa (büyük / küçük harf ve boşluk farkı gözetmeden)
-  uygulanmaz. "Önizle ve uygula" → şimdiki → yeni listesi → **Onayla**: `applySiteNames` her satırı önizlemedeki şimdiki
-  adla koşullu yazar (dörder dörder; sayfanın süresi 60 sn). Sitede bu arada adı değişen (409 `stale`) ya da başka
-  kalemin adını taşıyan (409 `duplicate_name`) kalem yazılmaz, nedeniyle listelenir; ötekiler yazılır. İşlem geçmişinde
-  **"Sitedeki adlar değişti"** (eski → yeni, kalem kalem).
-- **Geri al:** her toplu uygulamanın eski adları `integration_state` › `menu_site_renames`'te saklanır (son 10). "Geri
-  al" adı sitede hâlâ uygulanan olan kalemleri eski adına döndürür (`expect` uygulanan ad); sonradan başka biçimde
-  değişen kalem atlanır. İşlem geçmişinde **"Sitedeki adlar geri alındı"**.
+- **Site menüsü › "Eski kasa adları" aracı kalktı (MK4-c, 2 Aralık 2026):** toplu ad önizlemesi, "Onayla" ve "Geri al" (51 kalemlik
+  eşleme listesi, toplu uygulama ve geri alma eylemleri) kaldırıldı; adlar artık yalnız ürün kartının "Sitedeki adı"ndan
+  tek tek değişir. Eşleme listesi (`src/lib/site-menu/rename.ts` › `MODPOS_NAME_LIST`, veri alanı `modpos`) ve onu okuyan
+  `planRenames` sözleşme gereği yerinde durur, çağıranı yoktur. Önceki toplu uygulamaların kaydı (`integration_state` ›
+  `menu_site_renames`, son 10) silinmedi, okunmadan durur; sitedeki adlar olduğu gibi kalır.
 - **Kasa ve gün sonu:** kasa yeni adı menü eşitlemesiyle alır (AsilPOS'ta siteden gelen ürünün adı). Gün sonu satırı ve
   online sipariş kalem kimliğiyle (`siteMenuId` + boy) eşleşir; ad değişince eşleşme kopmaz. Satış listesindeki POS adı
   (`lines[].posName`) yeni adın büyük harfi olur ("ICED AMERICANO MEDIUM"); panel onu kimlikle bağladığı için reçete
@@ -498,9 +490,8 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/server/site-menu/sync.ts` | Çekme, uygulama, durum, son listenin kopyası |
 | `src/server/site-menu/push.ts` | Panel → site yazımı ve sitenin yanıtının uygulanması |
 | `src/server/site-menu/link.ts`, `view.ts` | Bağlama / kaldırma; ekranlar için bağlantılar |
-| `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`), ürün kartının "Sitede aç ve bağla"sı (`openExistingOnSite`), sitedeki ad (`renameSiteItem`, `applySiteNames`, `undoSiteNames`) |
-| `src/lib/site-menu/rename.ts`, `src/server/site-menu/rename.ts` | Sitedeki ad: eski kasa ad listesi, önizleme planı, aynı ad denetimi, gövde, metinler, geri alma planı (saf); siteye yazım, kopya, işlem geçmişi ve geri alma kayıtları (`menu_site_renames`) |
-| `src/app/panel/urunler/site/site-names.tsx` | Site menüsü › "Eski kasa adları" önizlemesi ve geri alma |
+| `src/server/actions/site-menu.ts` | Siteyle eşitle, bağlama penceresinin listesi, bağla, önerileri bağla, kaldır, Yeni ürün'ün "Sitede de satılsın"ı (`createProductOnSite`), ürün kartının "Sitede aç ve bağla"sı (`openExistingOnSite`), sitedeki ad (`renameSiteItem`) |
+| `src/lib/site-menu/rename.ts`, `src/server/site-menu/rename.ts` | Sitedeki ad (ürün kartının tek kalemlik yazımı): gövde, ad kuralı, hata metinleri (saf); siteye yazım, kopya ve işlem geçmişi. Toplu araç MK4-c'de kalktı (eşleme listesi ve `planRenames` yerinde, çağıranı yok) |
 | `src/lib/site-menu/listed.ts`, `src/server/site-menu/listed.ts` | Kalemin şubeleri (P5): `listed` gövdesi, planı ve metinleri, kalem açmada fazla şube (saf); siteye yazım, kopya ve şube satırları (`writeSiteListed`, `closeExtraBranch`) |
 | `src/lib/site-menu/create.ts`, `src/server/site-menu/create.ts` | "Sitede de satılsın": seçeneğin koşulu, gövde, aynı ad kuralı, metinler (saf); `createOnSite` ve `createSiteProduct` (sitede aç, panelde aç ve bağla) |
 | `src/server/actions/products.ts` | `updateProductPrice`, `saveRecipe`: bağlı üründe önce site; görülen değerler |

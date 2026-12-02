@@ -39,7 +39,7 @@ import type { EndpointResult } from "./ingest";
 /**
  * Şubenin ModPOS dönemi, hep şubenin kendi satırlarından (seçili şube okunmaz; Tuzla'nın içe aktarımı Marina'ya, Marina'nınki
  * Tuzla'ya karışmaz). Günün kaynağı (MP5, 1 Aralık 2026; MODPOS_UC_SIRASI) önce ModPOS Patron'dan içe aktarılan gün
- * (`ice_aktarim`, Ayarlar › ModPOS geçmişi; src/server/asilpos/modpos-gecmis.ts), bütün alanlarıyla; içe aktarılan gün
+ * (`ice_aktarim`, eskiden Ayarlar › ModPOS geçmişi'nden içe aktarılmış; okuma src/server/asilpos/modpos-gecmis.ts), bütün alanlarıyla; içe aktarılan gün
  * yoksa kasa raporu (`kasa_raporu`), o da yoksa kapanmış föy (`foy`). Föy günü ay rakamına yedekten ve ay
  * rakamının kesintisiz kısım kuralından bağımsız gider (CONTRACT §9: Uzaktan boş gün göstermesin); panelin ay rakamı
  * (tillRows) bundan etkilenmez. Ayrıntılar (Z no, ödeme türleri, yazarkasa KDV dökümü) raporun ve föyün kendisinden.

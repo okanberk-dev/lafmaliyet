@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Kitapçığın (docs/modpos-kasa-foyu-api.md §5) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
+  Kitapçığın (docs/arsiv/modpos-kasa-foyu-api.md §5) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
   Bir kasa gününde iki kasa (iki <kasa> öğesi, Z no'ları farklı): ikisi de kapalı, nakit mutabakatı Z raporundan.
   KASA-1'de nakit cari tahsilat ve gider, KASA-2'de ara kasa ve 10 TL kasa açığı var. Adlar uydurmadır.
 -->

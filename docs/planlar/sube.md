@@ -71,7 +71,7 @@ bugün "Tümü" gibi davranıyorlar — gerileme değil, eksik:
 - Genel bakış, Kasa raporu, Satışlar ve Gelir-gider'e şube sekmeleri (`SectionTab`): Tümü · Tuzla · Marina ·
   laffogato.net.
 - Genel bakış'ta şube karşılaştırma kartı: şube başına net satış, brüt kâr, kişi başı sepet, gün sonu farkı.
-- Marina'nın ModPOS bilgileri: `modpos` ayarları şube başına (bugün tek takım anahtar var, `docs/MODPOS-API.md`).
+- Marina'nın ModPOS bilgileri: `modpos` ayarları şube başına (bugün tek takım anahtar var, `docs/arsiv/MODPOS-API.md`).
   Kasa föyü çekimi şube başına çalışır; günlük 2 istek sınırı şube başına sayılır.
 
 ## Dalga 5 — şubeye özel fiyat

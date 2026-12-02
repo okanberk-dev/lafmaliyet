@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Kitapçığın (docs/modpos-kasa-foyu-api.md §5.1) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
+  Kitapçığın (docs/arsiv/modpos-kasa-foyu-api.md §5.1) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
   Föysüz gün: o gün satış yapılmış ama kasa açılmamış. <kasa> öğesi hiç yok; tek <foysuzGun> şube, ciro, adisyon
   sayısı ve ödeme listesiyle (ödemenin alt öğeleri özetteki gibi yontem, kod, tutar; ikram ciroya dahil değil).
 -->

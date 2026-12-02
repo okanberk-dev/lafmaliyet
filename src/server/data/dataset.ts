@@ -264,7 +264,7 @@ async function readDataset(): Promise<Dataset> {
   const reportRows = till.filter(isReportRow);
   // Listelerin son günü (src/lib/sales-coverage.ts readCoverage): şube seçiliyken şubenin kendi kaydı (Tuzla'nın listesi
   // Marina'nın son gününü kaydırmaz), "Tümü"de ayın ortak kaydı. AsilPOS'un sayıldığı ilk gün ve geçiş ayının çakışması her
-  // görünümde kasanın şubesinin kendi kaydından (tillCoverage). Satışlar'ın içe aktarma kartının "… tarihine kadar"ı yazılan
+  // görünümde kasanın şubesinin kendi kaydından (tillCoverage). Satışlar'ın eski kasa notunun "… tarihine kadar"ı yazılan
   // şubenin kaydından (writeCoverage; "Tümü"de Tuzla'nın)
   const storedCoverage = (key: string) => coverageRows.find((r) => r.key === key)?.value;
   const coverageOf = (branchId: string | null) => readCoverage(storedCoverage(SALES_COVERAGE_KEY), storedCoverage(SALES_COVERAGE_BRANCH_KEY), branchId);
@@ -291,7 +291,7 @@ async function readDataset(): Promise<Dataset> {
   const legacyKeys = new Set(legacyNames.map((m) => posMatchKey(m.posName)));
   // Satış listesinin son gününe kadarki kasa raporları (aynı ilk rapor günüyle: ay ortasında başlayan ilk ay aynı tanınır).
   // Eksik gün, ay bilgisindeki gibi ilk kasa raporundan (ya da AsilPOS gün sonundan) aranır: raporlar başlamadan önceki
-  // ModPOS föy günleri eksik değildir (docs/MODPOS-API.md › Ay rakamına yedek); ModPOS satırı yokken ikisi aynı gün
+  // ModPOS föy günleri eksik değildir (docs/arsiv/MODPOS-API.md › Ay rakamına yedek); ModPOS satırı yokken ikisi aynı gün
   const firstEver = till.reduce<string | null>((a, r) => (a === null || r.date < a ? r.date : a), null);
   const firstReport = till.filter((r) => r.source !== "modpos").reduce<string | null>((a, r) => (a === null || r.date < a ? r.date : a), null);
   // Şube görünümünde şubenin açılışı: sonradan açılan şubenin ilk ayı "kasa raporları ay ortasında başladı" sayılmaz

@@ -364,33 +364,30 @@ son günü, aşağıda "Şubenin kendi kaydı") belirleyicidir:
 | Geçiş ayı (geçiş günü ayın ortasında) | kendi son gününe kadar bütünüyle sayılır | listenin son gününden sonraki günden, geçiş gününden önce değil |
 | Ayın tamamı geçiş gününden sonra | **sayılmaz** (silinmez; Satışlar "sayılmıyor" der) | ayın her günü |
 
-- **Geçiş ayının listesi** en çok geçiş gününden önceki güne kadardır: Satışlar'da yüklerken "Liste hangi güne kadar?"
-  en çok o gün, ay bittikten sonra yüklenen liste de ayın tamamı sayılmaz, o güne kırpılır (`modposImportRule`). Yoksa ay
-  sonrası yüklenen liste kapsam kaydını silip AsilPOS günlerini saymaz yapardı. Listesi olmayan geçiş ayına "Satır ekle"
+- **Geçiş ayının listesi** en çok geçiş gününden önceki güne kadardır (`modposImportRule`). MK4-c'ye (2 Aralık 2026) dek
+  Satışlar'daki dosya yüklemesi ("Liste hangi güne kadar?") bu sınırı uygulardı; **yükleme kalktı, yüklenmiş listeler ve
+  kapsam kayıtları yerinde durur ve okunur.** Ay sonrası yazılan liste kapsam kaydını silip AsilPOS günlerini saymaz
+  yapardı, bu yüzden kural elle satır için de geçerlidir. Listesi olmayan geçiş ayına "Satır ekle"
   ile yazılan ilk satır da listeyi aynı kuralla başlatır (`saveLine`, kapsam en çok geçiş gününden önceki gün): tek elle
   satır ayın tamamı sayılıp AsilPOS'un o ayki günlerini düşürmez.
-- **Şubenin kendi kaydı (panelin ay kuralı):** listenin son günü Satışlar'ın "Liste hangi güne kadar?" kaydıdır.
-  `integration_state` › `sales.coverage` ayın tek, şubesiz kaydıdır: son yükleyenin günü. Tuzla aynı aya kendi listesini
-  "27 Kasım'a kadar" diye yükleyince 27 Kasım, Aralık'ta Kasım'ın tamamını yükleyince Kasım silinir. Bu yüzden Satışlar
-  listenin son gününü şube şube de yazar (`sales.coverage.sube`, `{ "<şube>": { "YYYY-MM": "YYYY-MM-DD" | null } }`, null:
-  ayın tamamı; şubenin listesi temizlenince şubenin ayı silinir) ve panelin ay kuralı şubenin kendi kaydını okur
+- **Şubenin kendi kaydı (panelin ay kuralı):** listenin son günü, eski yüklemenin "Liste hangi güne kadar?" kaydıdır (MK4-c'de
+  yükleme kalktı, kayıtlar durur). `integration_state` › `sales.coverage` ayın tek, şubesiz kaydıdır: son yazanın günü. Tuzla
+  aynı aya kendi listesini "27 Kasım'a kadar" diye yükleyince 27 Kasım, Aralık'ta Kasım'ın tamamını yükleyince Kasım silinirdi.
+  Bu yüzden listenin son günü şube şube de tutulur (`sales.coverage.sube`, `{ "<şube>": { "YYYY-MM": "YYYY-MM-DD" | null }
+  }`, null: ayın tamamı) ve panelin ay kuralı şubenin kendi kaydını okur
   (`readCoverage`, `src/lib/sales-coverage.ts`): AsilPOS'un sayıldığı ilk gün, geçiş ayının çakışması ve liste ↔ Z her
   görünümde ("Tümü" dahil) ve tahmini stokta Marina'nın kaydından; şube seçiliyken listeye dayanan hesapların dönemi
-  (`listPeriod`, "… tarihine kadar") şubenin kaydından. Satışlar'ın içe aktarma kartındaki "… tarihine kadar" yazılan
-  şubenin listesinin günüdür (`writeCoverage`): "Tümü"de içe aktarma şubeyi sorar (ayı AsilPOS'tan gelen şube listede yok,
-  bugün yalnız Tuzla kalır; docs/SUBE.md › Yazarken hangi şube) ve "Değiştir" yalnız onun listesini değiştirir, kart
-  Tuzla'nın gününü gösterir (Tuzla'nın o ayda listesi yoksa geçiş ayından itibaren Marina'nın listesinin
-  gününü). Ortak kayıt yalnız "Tümü"nün liste dönemi içindir. Marina 21 Kasım'a kadar yükledi, Tuzla aynı aya 27 Kasım'a
-  kadar ya da Aralık'ta ayın tamamını yükledi: Marina'nın AsilPOS'u yine 22 Kasım'dan sayılır. Şube kaydı olmayan ayda
-  (bu kayıttan önce yüklenmiş liste) ortak kayıt okunur; Satışlar ortak kaydı ezmeden önce o ayda listesi olup kendi
-  kaydı olmayan şubelere ortak kaydın o anki gününü yazar (`legacyCoveragePins`), eski listenin son günü de öteki şubenin
-  yüklemesiyle kaybolmaz.
+  (`listPeriod`, "… tarihine kadar") şubenin kaydından. Satışlar'ın eski kasa notundaki "… tarihine kadar" yazılan
+  şubenin listesinin günüdür (`writeCoverage`; şimdi yalnız elle satır yazar). Ortak kayıt yalnız "Tümü"nün liste dönemi
+  içindir. Marina 21 Kasım'a kadar yüklemişti, Tuzla aynı aya 27 Kasım'a kadar ya da Aralık'ta ayın tamamını yüklemişti:
+  Marina'nın AsilPOS'u yine 22 Kasım'dan sayılır. Şube kaydı olmayan ayda (bu kayıttan önce yüklenmiş liste) ortak kayıt
+  okunur; ortak kaydı ezen yazım önce o ayda listesi olup kendi kaydı olmayan şubelere ortak kaydın o anki gününü yazar
+  (`legacyCoveragePins`), eski listenin son günü de öteki şubenin yazımıyla kaybolmaz.
 - **Liste geçiş gününü aşıyorsa** (geçiş günü sonradan, liste zaten yüklüyken seçildi) AsilPOS'un o günleri sayılmaz,
-  Satışlar söyler: "Kasım listesi 20 Kasım gününe kadar: AsilPOS'un 10–20 Kasım günleri … sayılmıyor. AsilPOS'u saymak için
-  yalnız 1–9 Kasım listesini yükleyin."
+  Satışlar söyler: "Kasım listesi 20 Kasım gününe kadar: AsilPOS'un 10–20 Kasım günleri … sayılmıyor." (Listeyi artık
+  yeniden yüklemek mümkün değil: MK4-c.)
 - **Liste kısaysa ya da yoksa** (1–4 Kasım listesi, geçiş günü 10 Kasım) aradaki günler hiçbir kaynakta yoktur (çift
-  değil eksik sayım); geçiş günü geldikten sonra Satışlar "5–9 Kasım satışı hiçbir kaynakta yok … 1–9 Kasım listesini
-  yükleyin" der.
+  değil eksik sayım); geçiş günü geldikten sonra Satışlar "5–9 Kasım satışı hiçbir kaynakta yok …" der.
 - **Gün sonu gelmeyen gün:** AsilPOS'un sayıldığı günlerden kasa raporu olup gün sonu gelmeyen (dünden önceki) gün
   Satışlar'da uyarılır: "2 günün AsilPOS gün sonu gelmedi, kasa raporu var: 1, 2 Ekim. Bu günlerin satışı hesapta yok;
   AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın." (`missing`).
@@ -398,7 +395,7 @@ son günü, aşağıda "Şubenin kendi kaydı") belirleyicidir:
   işleri"nde "Satış raporu" satırına da çıkar (`monthTaskFacts`); ay o uyarıyla "Tamam" görünmez. Ayın tamamı AsilPOS'tansa
   satır "AsilPOS'tan N gün geldi" der, Patron listesi istemez.
 - **Liste ↔ Z:** geçiş ayında listenin toplamı listenin günlerinin kasa raporu Z toplamını %5'ten fazla aşıyorsa uyarı
-  (yüklerken bildirim, sonra Satışlar'da): liste geçiş gününden sonraki satışı da içeriyor olabilir, o günler
+  (Satışlar'da; yüklerken çıkan bildirim MK4-c'de yüklemeyle kalktı): liste geçiş gününden sonraki satışı da içeriyor olabilir, o günler
   AsilPOS'tan da sayılır. Liste ürün cirosudur (indirimden önce), küçük fark olağandır.
 - **Kapsam:** AsilPOS satırı olan ayın satırları son sayılan AsilPOS gününe kadardır (`salesCoverage`): süren ayda ya da
   günleri eksik ayda günlük ortalama ve "ayda …" adetleri yarım ayı tam ay saymaz (engine `listPeriod`). **Süren ayda**
@@ -423,7 +420,7 @@ son günü, aşağıda "Şubenin kendi kaydı") belirleyicidir:
     sabit gider, indirim ve online satış o günlere düşen payla.
   - Marina'nın AsilPOS'u Tuzla'nın listesinden önce bitiyorsa (gün sonu gelmedi) dönem onunla biter (eskisi gibi).
   - Tuzla'nın o ay kasa raporu var ama listesi yoksa (ay sonunda yüklenecek) "Tümü"de o ayın satırları sayılmaz: ortak
-    dönem yoktur. AsilPOS'tan önceki gibi "Tümü"nün süren ayı liste yüklenene kadar POS cirosuyla görünür; Marina'nın
+    dönem yoktur. AsilPOS'tan önceki gibi "Tümü"nün süren ayı liste gelene kadar POS cirosuyla görünür; Marina'nın
     satışı Marina seçiliyken gün gün görünür.
   - Bu ayda Genel bakış'ın "Satış raporu" işi ve başlığın kaynak satırı "AsilPOS … itibaren sayılıyor" demez (bant
     "satışı da sayılmaz" derken çelişiyordu; inceleme 25 Kasım 2026): süren ayda "Tümü'de bu ayın satışları Tuzla'nın
@@ -446,10 +443,12 @@ Eşleşmeyen AsilPOS adı eski kasa satırı gibi eşleştirilir (değnekli öne
 `applyAsilposMatches`): tıklanan ay toplamının günleri (bağlıysa da) ve o ayın aynı adlı ürünsüz günleri seçilen ürüne
 geçer, aynı adın ayın başka günlerinde başka ürüne bağlı satırı değişmez; ad Satışlar'ın POS adı hafızasına yazılır,
 başka aylardaki ürünsüz satırlar da bağlanır. AsilPOS'un hizmet işaretli ya da sitenin bağlı kalemiyle gelen satırı
-başka ürüne (ya da ürünsüze) geçmez: sonraki gün sonu geri alırdı; eylem reddeder ve düzeltmenin yerini söyler. Tabloda AsilPOS satırı ad, ürün ve hizmet başına bir ay toplamıdır. Ayın tamamı AsilPOS'tansa İçe aktar kartı yerine "AsilPOS'tan geliyor"
-kartı (gelen gün sayısı, Ayarlar kartına bağlantı) çıkar, "Satır ekle" yoktur (eylem de reddeder), o aya eskiden
-yüklenmiş liste "Ayı temizle" ile silinir; eski kasa ürün listesi yüklenmez ("Aralık 2026 AsilPOS'tan geliyor; eski kasa ürün listesi
-yüklenmez."). Geçiş gününden önceki aylarda ve geçiş günü boşken sayfa bugünkü gibidir.
+başka ürüne (ya da ürünsüze) geçmez: sonraki gün sonu geri alırdı; eylem reddeder ve düzeltmenin yerini söyler. Tabloda AsilPOS satırı ad, ürün ve hizmet başına bir ay toplamıdır. Ayın tamamı AsilPOS'tansa "AsilPOS'tan geliyor"
+kartı (gelen gün sayısı, Ayarlar kartına bağlantı) çıkar, "Satır ekle" yoktur (eylem de reddeder); o aya eskiden
+yüklenmiş liste silinmez, sayılmaz ("… sayılmıyor … (veri silinmedi, durur)"). Eski kasa ürün listesi yüklenmez: dosya
+yükleme ve "Ayı temizle" MK4-c'de (2 Aralık 2026) kalktı; yerine salt okunur "Eski kasa listesi salt okunur" notu var
+(ay ve satır sayısı, listenin son günü). Geçiş gününden önceki aylarda ve geçiş günü boşken sayfa, yükleme kartı hariç,
+bugünkü gibidir.
 
 **Eşleştirme penceresi (ÜE2, 1 Aralık 2026)**: satırın "Eşleşmedi — seç" düğmesi "Ürünle eşleştir" penceresini açar. Üç yerde (Eşleşmeyen
 ürün kartı, Satış satırları başlığı, pencerenin başlığı) bir **i** düğmesi vardır: eşleştirince ne olduğunu sade Türkçe anlatır
@@ -778,7 +777,7 @@ ve ürünler elle yüklenmez, buradan gelir. Uç yalnız okur.
 - `kdv`, sırayla:
   1. Kasa raporunun yazarkasa dökümü (`okc_vat`) günün cirosunu kuruşu kuruşuna tutuyorsa oran oran o (matrah =
      toplam − KDV). Karaoke %20 böyle ayrı gelir.
-  2. Eski kasa kaydının ya da Z'sinin KDV dökümü: eski kasa kaydı KDV dökümü vermez (docs/MODPOS-API.md), panel de saklamaz.
+  2. Eski kasa kaydının ya da Z'sinin KDV dökümü: eski kasa kaydı KDV dökümü vermez (docs/arsiv/MODPOS-API.md), panel de saklamaz.
      Bu adım bugün hiçbir gün için bir şey vermez.
   3. Tek satır %10, matrah = round(ciro × 100 / 110).
 
@@ -809,14 +808,15 @@ Patron kıyası bu ucu gösterdiği için kaynak sırası değişti:
   Z kapanışı ve tamamlanan siparişler 18.228,00 ve 30.284,00 der; içe aktarılan (Patron) 18.528,00 ve 30.394,00 (nakit
   1.417,50 ve 2.795,00). İçe aktarılan esas olduğundan uç bu iki günü **Patron'un rakamıyla** verir (+300, +110). Veri
   düzeltmesi ayrı iştir (sahip / veri): içe aktarılan dosyada bu iki gün Z'ye göre düzeltilip yeniden içe aktarılır
-  (Ayarlar › eski kasa geçmişi; aynı gün yeniden içe aktarılınca satır yenilenir, işaret değişir, kasa yeniden çeker).
+  (MK4-c'ye dek Ayarlar › eski kasa geçmişi; o ekran kalktı, düzeltme artık veri düzeltmesi olarak yapılır: satır yenilenince işaret değişir, kasa yeniden çeker).
   Kanıt: 1 Aralık 2026 fark analizi (Tuzla, Patron arşivi, ham siparişler ve Z/föy karşılaştırması).
 - Kod: `src/lib/asilpos/modpos-gunler.ts` (`MODPOS_UC_SIRASI`, `modposKaynakSirasi`), `src/server/asilpos/modpos-gunler.ts`
   (`loadModposDays`). Testler: `tests/modpos-ice-aktarim-esas.test.ts` (sabit tarihli Ekim örneği dahil),
-  `tests/kasa-modpos-gunleri-db.test.ts`, `tests/modpos-gecmis-db.test.ts`.
+  `tests/kasa-modpos-gunleri-db.test.ts`, `tests/mk4c-modpos-gunler-bayt-db.test.ts` (MK4-c: gövdenin SHA-256'sı kaldırma öncesi
+  kodla aynı).
 
 **Panelin ay kuralı değişmedi.** Panelin ay rakamı föy gününü yine yalnız Ay rakamına yedek açıkken sayar
-(`tillRows`, docs/MODPOS-API.md › Ay rakamına yedek). Açıkken de yalnız raporların başına kesintisiz uzanan föyleri
+(`tillRows`, docs/arsiv/MODPOS-API.md › Ay rakamına yedek). Açıkken de yalnız raporların başına kesintisiz uzanan föyleri
 sayar. Bu yüzden AsilPOS'un Raporlar'ında ve Uzaktan'da, panelin Kasa ve Gelir-gider ekranlarının saymadığı bir eski kasa
 günü görünebilir. Bu bilerek böyle: o günün rakamı panelde yalnız föyde durur. Ay rakamına girmesi istenirse rapor
 girilir ya da yedek açılır (tests/asilpos-modpos-db.test.ts ikisini birlikte denetler).
@@ -825,10 +825,10 @@ girilir ya da yedek açılır (tests/asilpos-modpos-db.test.ts ikisini birlikte 
 dönem için tek blok (aylık liste gün gün bölünemez):
 - Aylar: pencerenin içinde başlayan, listesi olan en son aya kesintisiz uzanan aylar (arada listesi olmayan ay varsa
   öncesi girmez).
-- `to`: son ayın listesinin son günü (Satışlar'ın "Liste hangi güne kadar?" kaydı, yoksa ayın sonu), geçiş gününden
+- `to`: son ayın listesinin son günü (eski yüklemenin "Liste hangi güne kadar?" kaydı, yoksa ayın sonu), geçiş gününden
   önceki günü geçmez; `from`: ilk ayın 1'i, o aydan itibaren eski kasa günü varsa ilki (Marina 13 Kasım'da açıldı).
-- Son gün **şubenin kendi kaydından** okunur (`integration_state` › `sales.coverage.sube`, Satışlar her yüklemede yazar,
-  şubenin listesi temizlenince siler). Panelin ortak kaydı (`sales.coverage`) ayın tek kaydıdır: Tuzla aynı aya kendi
+- Son gün **şubenin kendi kaydından** okunur (`integration_state` › `sales.coverage.sube`, Satışlar'ın eski yüklemesi
+  yazardı, MK4-c'den beri yazan yok; kayıtlar okunur). Panelin ortak kaydı (`sales.coverage`) ayın tek kaydıdır: Tuzla aynı aya kendi
   listesini sonradan, örneğin "10 Kasım'a kadar" diye yüklerse ortak kayıt 10 Kasım olur, Marina'nın 13–21 Kasım bloğu
   yine 13–21 Kasım kalır. Bu kayıttan önce yüklenmiş listede ortak kayıt okunur. Panelin ay kuralı da aynı kaydı okur
   (yukarıda Günlük satış › Şubenin kendi kaydı).
@@ -895,7 +895,7 @@ gitmez; yalnız yukarıdaki alanlar.
 
 #### Kasanın son çekimi: işaret ve günlük (30 Kasım 2026)
 
-**Neden (sahibin 30 Kasım 2026 bildirimi):** Tuzla kasası Ayarlar › eski kasa geçmişi ile 29 Kasım 23:15'te içe aktarılan
+**Neden (sahibin 30 Kasım 2026 bildirimi):** Tuzla kasası, Ayarlar › eski kasa geçmişi (MK4-c'de kalktı) ile 29 Kasım 23:15'te içe aktarılan
 143 günü kendiliğinden almadı; kasadaki "Eski kasa dönemini çek" düğmesi kasiyer oturumunda pasifti, patron girişiyle
 basınca geçmiş indi. Panelden kasanın alıp almadığı görülemiyordu: uç başarıda ve 4xx'te günlüğe satır yazmıyordu. Bu
 bölüm panel tarafıdır; kasa aynı sözleşmeyi ayrı PR'da okur. Uçların yanıt biçimi, imza ve bağlantı özeti (`surum`)
@@ -923,7 +923,7 @@ değişmedi.
     bunlardan gelir; satırın adedi, tutarı, adı ya da ürünün adı veya boyu değişince işaret de değişir);
   - listenin son günü: ucun okuduğu kapsam (`readCoverage`: şubenin kendi `sales.coverage.sube` kaydı, kaydı olmayan
     ayda ortak `sales.coverage`), yalnız dönem penceresinin ayları (`modposKapsamOzeti`). Öteki şubenin ya da pencere
-    dışındaki bir ayın Satışlar yüklemesi işareti oynatmaz.
+    dışındaki bir ayın Satışlar kaydı işareti oynatmaz.
 - Okuma ucuzdur: geçiş günü (önbellekli ayar) ve tek toplu sorgu (`src/server/asilpos/modpos-isaret.ts`
   `loadModposIsaret`); bağlantı ucu kasa başına 10 dakikada bir sorar.
 - Geçiş günü olmayan şubede alan gitmez. İşaret okunamazsa alan gitmez, bağlantı yanıtı yine 200 döner (hata yalnız
@@ -945,48 +945,31 @@ route'un catch'i `modposHataGunlugu` ile `anahtar=- durum=500` yazar, satır yin
 **Kasanın son çekimi.** Uç 200 döndükten sonra (`after`, yanıtı bekletmez; hata yanıtı bozmaz)
 `integration_state` › `pos_modpos_kasa:<şube>` = `{ at, gun, isaret }` yazılır (`noteModposKasa`): yanıtın anı, gün
 sayısı ve içerikten **önce** okunan işaret (kayıttaki işaret kasanın aldığından yeni olmasın; okunamadıysa `null`).
-Hata yanıtında yazılmaz. Ayarlar › **Eski kasa geçmişi** kartında geçiş günü olan her şube için tek satır:
-"<Şube> kasası bu geçmişi <tarih saat>'te aldı (<n> gün)", hiç almadıysa "<Şube>: Kasa henüz almadı"; şubenin bugünkü
-işareti kasanın son aldığından farklıysa sonuna "Kasa yeni içe aktarmayı henüz almadı; en geç 10 dakika içinde alır"
-(kasanın bu sözleşmeyi okuyan sürümüyle; eski kasa iş günü başına bir kez çeker). İşaretlerden biri okunamadıysa son
-alım olduğu gibi söylenir. Testler: `tests/modpos-isaret.test.ts`, `tests/modpos-isaret-db.test.ts`.
+Hata yanıtında yazılmaz. (Ayarlar › Eski kasa geçmişi kartı ve onun "kasaların aldığı" satırı MK4-c'de kalktı; kayıt
+yazılmaya devam eder, b4'te kalkacak.) Testler: `tests/modpos-isaret.test.ts`, `tests/modpos-isaret-db.test.ts`.
 
-### Eski kasa geçmişini içe aktarma (29 Kasım 2026)
+### Eski kasa geçmişini içe aktarma (29 Kasım 2026; ekran MK4-c'de kalktı)
+
+**Kalktı (2 Aralık 2026, MK4-c):** Ayarlar › **Eski kasa geçmişi** (dosyayla içe aktarma, önizleme, parmak izi, "Geri al"),
+Satışlar'ın eski kasa ürün listesi dosya yüklemesi ve Site menüsü › "Eski kasa adları" aracı kaldırıldı (sahibin 2 Aralık
+isteği: eski kasa tarzı veri yükleme yerleri silinsin). **Veri ve okumalar aynen kalır:** içe aktarılmış günler
+(`modpos_import_days`) ve içe aktarma başlıkları (`modpos_imports`), Satışlar'ın eski aylardaki yüklenmiş satırları
+(`sales_lines`) ve kapsam kayıtları silinmedi, göç yok; kasaya giden eski kasa dönemi ucunun (`GET /api/panel/pos/modpos-gunler`) yanıtı bayt düzeyinde aynıdır
+(`tests/mk4c-modpos-gunler-bayt-db.test.ts`); Kasa ekranı içe aktarılan günleri okur (okuma işlevleri
+`src/server/asilpos/modpos-gecmis.ts` dosyasında yerinde, artık yalnız okur, yazan yol yok). Kaldırılan eylemlere eski
+bir sekmeden gelen istek Next'in "eylem bulunamadı" yanıtıyla (500 değil) düşer ve sayfa "Panel güncellendi; sayfayı
+yenileyip yeniden deneyin." der. Yeni içe aktarma ve geri alma artık yoktur; gerekirse veri tabloyla düzeltilir (Tuzla'nın
+5 ve 8 Kasım arşiv günleri için KALANLAR.md'ye bakın). Aşağısı, verinin nereden geldiğini ve nasıl okunduğunu anlatan
+tarihçedir (biçim ve kurallar kodda artık yok; `src/lib/asilpos/modpos-ice-aktarim.ts` yalnız gün tipini taşır).
 
 **Neden (sahibin 29 Kasım 2026 isteği):** Tuzla 29 Kasım 2026'da AsilPOS'a geçti; kasanın eski kasa dönemi (9 Temmuz – 28
-Kasım 2026) gelmiyordu. Panel eski kasa kaydını 1 Kasım 2026'dan beri çekiyor (docs/MODPOS-API.md › Kurulum,
+Kasım 2026) gelmiyordu. Panel eski kasa kaydını 1 Kasım 2026'dan beri çekiyordu (docs/arsiv/MODPOS-API.md › Kurulum,
 `MODPOS_SYNC_FROM`); föy API'si günde 2 çekim hakkıyla geriye doğru aylarca gün çekemez ve ürün satırı vermez. Geçmiş
-Eski kasa Patron'un rapor ekranlarından (Ciro › Günlük, İndirim, Kasa Föyü, KDV; Satış › ürün bazlı) çıkarılır ve iki
-yoldan girer:
-
-Ayarlar › **Eski kasa geçmişi** (yalnız yönetici) tek dosyayla (`modpos-gecmis.json`) ikisini birden alır:
-
-- **Günler:** şube ve dosya seçilir, **Önizle**
-  hiçbir şey yazmadan sayar: eklenecek (panelde o gün yok, kasaya bu gider), önceki içe aktarmanın yerine geçecek,
-  kasa raporu da olan, kapanmış föyü de olan (rapor ve föy değişmez; MP5'ten beri kasaya bu günlerde de içe aktarılan
-  gider), geçiş günü ve sonrası (alınmaz), 400 günden eski (alınmaz); kasaya gidecek günlerin (yazılan her gün)
-  cirosu, ödenmezi ve indirimi. **İçe aktar** aynı dosyayı yeniden
-  okur, önizlemenin parmak izi tutmazsa yazmaz; yazılacak günleri tek işlemde `modpos_import_days`'e yazar (aynı şube ve
-  gün yeniden içe aktarılınca satır yenilenir). Kasa raporu ve föy satırlarına hiç yazılmaz.
-- **Ürünler (aylık liste):** dosyanın `urunler`'i ay ay Satışlar'ın listesine (`sales_lines`, `import_batch` işaretli)
-  yazılır, Satışlar'ın kuralıyla: AsilPOS'un ayı alınmaz (`modposImportRule`), geçiş ayında liste geçiş gününden önceki
-  güne kadardır, listenin son günü şubenin kendi kapsam kaydına yazılır. **Listesi olan ay hiç değişmez** (önizlemede
-  "Satışlar'da bu ayın N satırı var: dokunulmaz"; yazarken işlemin içinde yeniden bakılır). Satır panelin ürününe
-  bağlanır (`matchModposProduct`): önce Satışlar'ın POS adı hafızası (`pos_mappings`; ürün ya da HİZMET), sonra ad
-  (büyük / küçük harf ve I/İ farkı yok) ve boy panelin tek ürünüyle tutuyorsa o. Bağlanmayan satır ürünsüz yazılır,
-  önizleme bu adları tutarıyla ve öneriyle listeler; Satışlar'da bağlanır (bağlanınca hafızaya geçer). Satışlar'ın dosya
-  yüklemesi de aynı listeyi yazabilir; ikisi aynı ayı ezmez.
-- İşlem geçmişine "Eski kasa geçmişi içe aktarıldı" düşer; içe aktarma `modpos_imports`'a kaydedilir (kim, ne zaman, dosya,
-  özet). Listedeki her içe aktarma **Geri al** ile silinir: o içe aktarmanın şu an onda kalan günleri ve yazdığı ürün
-  satırları ("Eski kasa içe aktarması geri alındı"); Satışlar'dan yüklenen satırlar, rapor ve föy değişmez.
-
-Dosyanın biçimi (`src/lib/asilpos/modpos-ice-aktarim.ts`): `{ "sube": "tuzla", "days": [{ "date", "kart", "nakit",
-"yemek", "online", "diger", "ciro"?, "indirim"?, "odenmez"?, "ikram"?, "fis"?, "zNo"?, "kdv"?: [{ "rate", "base", "vat"
-}] }], "urunler"?: { "2026-07": { "to"?, "satirlar": [{ "ad", "boy"?: "M" | "L" | null, "adet", "tutar", "posAd"? }] } }
-}`; günler bu ucun gün biçimidir, bilinmeyen alanlar yok sayılır, gün ya da ürün listesinden biri yeter. Satırın
-Satışlar'daki adı `posAd`, yoksa ad + " MEDIUM" / " LARGE", yoksa ad. Kurallar: en çok 500 gün, 1 MB; aynı gün iki kez yok;
-`ciro` verilmişse ödemelerin toplamına kuruşu kuruşuna eşit; tutarlar sıfırdan küçük değil; dosyanın `sube`'si seçilen
-şubeden başkaysa reddedilir. Ödenmez ve ikram tek tutarda saklanır (bu ucun kuralı: hepsi `odenmez`'e).
+Eski kasa Patron'un rapor ekranlarından (Ciro › Günlük, İndirim, Kasa Föyü, KDV; Satış › ürün bazlı) çıkarılıp tek dosyayla
+(`modpos-gecmis.json`: günler ve aylık ürün listeleri) içe aktarıldı: günler `modpos_import_days`'e (aynı şube ve gün
+yeniden içe aktarılınca satır yenilenirdi), ürün listeleri Satışlar'ın listesine (`sales_lines`, `import_batch` işaretli;
+listesi olan ay değişmezdi), başlık `modpos_imports`'a (kim, ne zaman, dosya, özet) yazılırdı. Kasa raporu ve föy
+satırlarına hiç yazılmadı. Ödenmez ve ikram tek tutarda saklanır (bu ucun kuralı: hepsi `odenmez`'e).
 
 İçe aktarılan gün kasaya **yalnız bu uçtan** gider ve 1 Aralık 2026'dan beri (MP5) **esastır** (içe aktarılan > kasa
 raporu > kapanmış föy; yukarıda "Kaynak sırası (MP5)"). Panelin ay rakamına, Gelir-gider'e, Satışlar'a, Genel bakış'a,
@@ -1430,7 +1413,7 @@ kaldırıldı), föy şubelere ayrılırken
 eski kasa kullanan olmayan şubeye föy yazılmaz. Saklanan föy satırları kalır: Marina'nın eski kasa dönemi 13–21 Kasım 2026, bu
 günler ay yedeğinde sayılmaya devam eder, 22 Kasım'dan sonrası şubenin geçiş günüyle düşer. Marina'nın eski kasa farkı zili,
 Kasa'nın eski kasa istemleri ve föy karşılaştırması geçiş gününden itibaren yok. Tuzla eski kasada kalır. Kalan eski kasa izleri
-de (28 Kasım 2026) tek kuraldan kalktı ([MODPOS-API.md › Hangi şubede görünür](MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)):
+de (28 Kasım 2026) tek kuraldan kalktı ([MODPOS-API.md › Hangi şubede görünür](arsiv/MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)):
 Marina'nın anahtarı ortamda dursa da föyü çekilmez; Yardım, Personelin Yardım'ı, asistanın kılavuzu ve Ayarlar › eski kasa
 API eski kasayı yalnız eski kasalı şube için ve adıyla anardı ("Tuzla için"). 29 Kasım 2026'da föy çekimi, Ayarlar › eski kasa kaydı
 kartı ve anahtar uyarıları bütün şubeler için kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)).
@@ -1454,14 +1437,14 @@ Tek kasanın gününe bakan her yer geçiş gününü kasanın kendi şubesinden
 | Zayi & ikram (`loadDayAsilposIkram`, zayi eylemleri, Onaylar'daki zayi kartı) | Ürün ikramı panele girilir ve sayılır |
 | Kasadaki fiyatlar (`loadTillScope`, kasanın şubesine göre) | Eski kasa ürün listesi, personel işaretler |
 | Bugün'ün ve zilin akşam satırı, fotoğraf okuma önerisi | Eski kasa der |
-| Satışlar: içe aktarma ve elle satır (`modposImportRule`, `saveLine`; listenin şubesine göre) | Her ayın listesi yüklenir |
+| Satışlar: elle satır (`modposImportRule`, `saveLine`; satırın şubesine göre); dosya yükleme MK4-c'de kalktı | Yüklenmiş aylar okunur |
 
 Veri kümesi (ay ekranları) görünümün kasalarını okur (`scopeSwitchDays`): eski kasa kullanan şube ya da online kanal
 seçiliyken AsilPOS hiç okunmaz, etiketler eski kasa der; kasası AsilPOS olan şubede yalnız onunki. **"Tümü"de** her kasa
 kendi geçiş günüyle, satırlar şube şube: eski kasadaki şubenin (Tuzla) listesi her ay sayılır (`mergeSalesSources`), bir
 kasanın sayılmaya başladığı gün ve Satışlar'ın uyarıları yalnız o şubenin listesine ve kasa raporlarına bakar, AsilPOS
-gün sonu yalnız kendi şubesinin panel ikramını düşürür (`panelWasteCounts`, (şube, gün) anahtarıyla). Satışlar'ın içe aktarması "Tümü"de
-varsayılan şubeye (Tuzla) yazar; Marina'nın listesi Marina seçiliyken yüklenir. Komisyon & hakediş satışı seçili
+gün sonu yalnız kendi şubesinin panel ikramını düşürür (`panelWasteCounts`, (şube, gün) anahtarıyla). Satışlar'ın elle satırı "Tümü"de
+şubeyi sorar (formun şubesine yazar). Komisyon & hakediş satışı seçili
 şubeden okur, faturalar, oran ve hakediş işletmenindir; AsilPOS'un girdiği ayda markası belirsiz tutar hiçbir kanala
 yazılmaz (23 Kasım 2026; `asilposMonth`, [KOMISYON.md](KOMISYON.md) › Şube ve §3).
 
@@ -1500,7 +1483,7 @@ listesi yok"); Z ve ciro etiketleri geçiş gününde böler. Geçiş günü bo�
   tablo ipuçları), Tutarlılık, Ürünler, Analiz'in senaryosu, dışa aktarım ve Claude'un yanıtları.
 - **Ayın satış kaynağı** (`salesSourceOf`, `src/lib/sales-source.ts`; 29 Eki 2026, [planlar/ux-sade.md](planlar/ux-sade.md)
   §10): `salesMonthKasa`'nın üstünde tek kaynak. Dört tür: **Eski kasa raporu** (geçiş günü yok ya da ay geçişten önce;
-  "Satışlar: eski kasa raporu (ay sonunda elle yüklenir)"), **AsilPOS** ("Satışlar: AsilPOS (her gece kendiliğinden)"),
+  "Satışlar: eski kasa raporu (salt okunur)"), **AsilPOS** ("Satışlar: AsilPOS (her gece kendiliğinden)"),
   **geçiş ayı** ("Satışlar: Kasa (eski kasa 1–9 Kasım · AsilPOS 10–30 Kasım)") ve ileride **Eski kasa bağlantısı**
   (`connectedMonths`; bugün hiçbir çağıran vermez). Her biri kısa ad (`label`), başlığın altındaki satır (`line`,
   `SalesSourceLine` ile `PageHeader meta`), veri yokken ne yapılacağı (`missing`) ve elle yüklenip yüklenmediği
@@ -2677,9 +2660,9 @@ reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'
 | Günlükte `[asilpos] okc.provider tanınmıyor, diger sayıldı` | AsilPOS panelin tanımadığı bir yazarkasa adı gönderdi: gün ve `okc` yazıldı, sağlayıcı `diger`, ham ad `providerRaw`'da. Ayrı mali Z basan cihazsa (`zReport: true`) Z fotoğrafı istenir; ada özel metin için sağlayıcı `OKC_PROVIDERS`'a eklenir |
 | Tuzla'nın geçmiş günlerinde yazarkasa alanı ve "Yazarkasa: AsilPOS'ta cihaz belgesi yok" notu | TK1 düzeltmesinden önce gelen Tuzla günlerinde `provider: "tokenkablo"` panelce tanınmıyor, `okc` yazılmadı ve sürüm geçmişine de girmedi. Panel bunu kendiliğinden geri getiremez: o günler için **kasadan yeniden gönderim gerekir** (AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder). Bundan sonraki günler kendiliğinden tam gelir |
 | Kasa raporunda bant yok | Geçiş günü seçilmedi ya da gün ondan önce (bilerek: deneme günü Kasa'ya girmez); o günün gönderimi gelmedi (AsilPOS'un giden kutusu; kart gelmeyen günleri listeler) ya da gün başka (05:00 kuralı) |
-| Satışlar'da AsilPOS satırı yok | Geçiş günü seçilmedi ya da ay ondan önce (deneme satırları yalnız Ayarlar kartında); geçiş ayında liste ayın sonuna kadarsa AsilPOS o ay sayılmaz (Satışlar'ın uyarısı: yalnız geçiş gününden önceki günlerin listesini yükleyin) |
-| Satışlar "Eski kasa ürün listesi sayılmıyor" | Ayın tamamı geçiş gününden sonra: o aya eskiden yüklenmiş liste hesaba girmez; "Ayı temizle" ile silinir |
-| AsilPOS'ta eski kasa günü eksik (`modpos-gunler`) | Geçiş günü boşsa dönem yok (`days: []`). Gün geçiş gününden önce olmalı. Marina seçiliyken o günün kasa raporu ya da kapanmış föyü olmalı (Ay rakamına yedek'e bakılmaz). Kasası açık kalmış föy gitmez; ertesi sabahın kesin föyü gelince gider. Föy gününde indirim `null`'dır ("indirim bilinmiyor"). Ürün bloğu için ayın eski kasa ürün listesi Satışlar'a yüklenmiş olmalı. Bloğun son günü yanlışsa (liste şubenin kendi kaydından önce yüklendi, öteki şube aynı aya bu kayıttan önce yükledi: ortak kayıt artık onun günü) Marina seçiliyken listeyi "Liste hangi güne kadar?" ile yeniden yükleyin; aynı kayıt AsilPOS'un sayıldığı ilk günü de düzeltir. Kasa iş günü başına bir kez çeker; hemen görmek için AsilPOS'ta Yönetim › Entegrasyon › eski kasa dönemini çek |
+| Satışlar'da AsilPOS satırı yok | Geçiş günü seçilmedi ya da ay ondan önce (deneme satırları yalnız Ayarlar kartında); geçiş ayında liste ayın sonuna kadarsa AsilPOS o ay sayılmaz (Satışlar'ın uyarısı; listeyi artık yüklemek mümkün değil, MK4-c) |
+| Satışlar "Eski kasa ürün listesi sayılmıyor" | Ayın tamamı geçiş gününden sonra: o aya eskiden yüklenmiş liste hesaba girmez (silinmez, durur) |
+| AsilPOS'ta eski kasa günü eksik (`modpos-gunler`) | Geçiş günü boşsa dönem yok (`days: []`). Gün geçiş gününden önce olmalı. Marina seçiliyken o günün kasa raporu ya da kapanmış föyü olmalı (Ay rakamına yedek'e bakılmaz). Kasası açık kalmış föy gitmez; ertesi sabahın kesin föyü gelince gider. Föy gününde indirim `null`'dır ("indirim bilinmiyor"). Ürün bloğu yalnız eski aylarda yüklenmiş listelerden gelir; eski kasa ürün listesi yüklemesi MK4-c'de kalktı, yeni liste yüklenemez. Bloğun son günü yanlışsa (liste şubenin kendi kaydından önce yüklendi, öteki şube aynı aya bu kayıttan önce yükledi: ortak kayıt artık onun günü) panelden düzeltilemez; kayıt değeri sahibin onayıyla tek seferlik veri düzeltmesi ister (aynı kayıt AsilPOS'un sayıldığı ilk günü de belirler). Kasa iş günü başına bir kez çeker; hemen görmek için AsilPOS'ta Yönetim › Entegrasyon › eski kasa dönemini çek |
 | AsilPOS satırı ürünsüz | Ayarlar › AsilPOS kartında Bağla, Satışlar'da eşleştir ya da ürünü Ürünler › Site menüsü'nde sitenin kalemine bağla; kayıtlı günler yeniden gönderim olmadan bağlanır |
 
 ## Dosyalar
@@ -2698,7 +2681,7 @@ reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'
 | `src/lib/sales-source.ts`, `src/components/panel/sales-source-line.tsx` | Ayın satış kaynağı (saf; ux-sade §10): eski kasa raporu, AsilPOS, geçiş ayı, ileride eski kasa bağlantısı; başlığın altındaki satır |
 | `src/server/data/till-scope.ts` | Bugünün kasası (iş günü + geçiş günü) ve Kasaya işle okuyucularının süzgeci (B11) |
 | `src/components/panel/kasa-text.tsx` | Sayfa başlığının günün kasasına göre metni (beklerken ve geçiş günü boşken eski kasanınki; B11) |
-| `src/lib/asilpos/sales.ts` | AsilPOS ay toplamlarıyla eski kasa ürün listesinin birleşmesi (her gün tek kaynak), ayın kaynağı ve Satışlar'ın bandı, eski kasa ürün listesi yükleme kuralı (saf) |
+| `src/lib/asilpos/sales.ts` | AsilPOS ay toplamlarıyla eski kasa ürün listesinin birleşmesi (her gün tek kaynak), ayın kaynağı ve Satışlar'ın bandı, eski kasa ürün listesi satırı kuralı (saf) |
 | `src/server/data/asilpos-sales.ts` | Sayılan günlerin ay toplamları ve gün sonları; veri kümesi ve tatlı payı için birleştirme |
 | `src/server/asilpos/rematch.ts` | Ürünsüz satırların sonradan bağlanması (site kalemi, POS adı) |
 | `src/lib/asilpos/ikram.ts`, `src/server/data/asilpos-ikram.ts` | İkramın kuralı (her gün tek kaynak, ürün ikramının reddi, e-postanın karşılaştırması; saf) ve okuyucusu (veri kümesi, Zayi'nin günü, kasa özeti) |
@@ -2716,7 +2699,7 @@ reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'
 | `src/server/actions/menu-kaynagi.ts`, `src/app/panel/subeler/[id]/menu-kaynagi-card.tsx` | Kipin seçimi (yönetici, site ↔ karma; panel kapalı): eylem ve Şube ayarları'ndaki kart |
 | `src/lib/menu/branches.ts`, `src/server/actions/sale-item-branches.ts` | Hangi şubede satılacak: şube üyeliği, Şubesiz, müşteri menüsü seçeneği, bağsız kalemin şube fiyatı (saf); eylemler ([SUBE.md](SUBE.md#hangi-şubede-satılacak-ş-e4-30-kasım-2026)) |
 | `src/lib/asilpos/modpos-gunler.ts`, `src/server/asilpos/modpos-gunler.ts` | Eski kasa dönemi ucu: isteğin denetimi, günün ve ürün bloğunun biçimi (saf); kasa raporu, föy ve eski kasa ürün listesinin okunması; her isteğin günlük satırı |
-| `src/lib/asilpos/modpos-isaret.ts`, `src/server/asilpos/modpos-isaret.ts` | Eski kasa dönemi işareti (bağlantı yanıtının `modpos` alanı), günlük satırının biçimi, kasanın son çekimi (`pos_modpos_kasa:<şube>`) ve Ayarlar › eski kasa geçmişi kartının şube satırı |
+| `src/lib/asilpos/modpos-isaret.ts`, `src/server/asilpos/modpos-isaret.ts` | Eski kasa dönemi işareti (bağlantı yanıtının `modpos` alanı), günlük satırının biçimi, kasanın son çekimi (`pos_modpos_kasa:<şube>`; kartın şube satırı MK4-c'de kalktı) |
 | `src/lib/asilpos/personel.ts`, `src/lib/asilpos/personel-istek.ts`, `src/server/asilpos/personel.ts` | Personel bağlantısı (LM-4b): listenin biçimi ve hesap başına tek öğe, kimliklerin sınıfı, AsilPOS'ta çalıştığı gün ve görünmeyen kişi (saf; motor okur, node modülü yok); uç isteğinin denetimi (imza: motorun ağacı dışında); maaş satırlarının ve hesap adlarının okunması |
 | `src/server/data/daily-sales.ts` | `loadDailyProductSales` (gün gün; bugün okuyan yok) |
 | `src/app/panel/satislar/page.tsx`, `sales-client.tsx`, `product-picker.tsx` | Satışlar'ın bandı, AsilPOS satırları ve eşleştirmesi, geçiş ayının yüklemesi |
@@ -2736,7 +2719,7 @@ reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'
 | `src/server/closed-days.ts` | Kapalı gün kanıtında AsilPOS'un gün sonu, satışlı gün sonunun kapalı işareti kaldırması (`onAsilposDaySaved`) |
 | `src/server/data/cash-reports.ts` | `tillRows`: raporsuz AsilPOS gününün ay satırı (`asilposTillRows`) |
 | `tests/asilpos.test.ts`, `tests/asilpos-db.test.ts` | İmza, gövde, ürün sırası, form ve kasa eşlemesi, geçiş günü, kartın özeti, altın gövde (`tests/fixtures/asilpos-gun.golden.json`: AsilPOS `tests/fixtures/lafmaliyet-gun.golden.json`'ın bayt bayt kopyası, şubeli); veritabanında yazım, idempotent değişim, Z çakışması (409), ağız ve uçlar |
-| `tests/asilpos-satis.test.ts`, `tests/asilpos-satis-db.test.ts` | Her gün tek kaynak (özellik testi), birleştirme, model (tüketim, karaoke KDV'si), Satışlar'ın bandı, yükleme kuralı, sayılan ilk gün Marina'nın kendi kapsam kaydından; veritabanında geçiş günü boşken bayt bayt aynılık, geçiş ve AsilPOS ayları, kapsam, Tuzla'nın aynı aya ya da Aralık'ta yüklediği liste Marina'nın AsilPOS günlerini düşürmez (eski liste dahil), içe aktarma kartının günü yazılan şubenin ("Tümü"de Tuzla'nın), yükleme reddi ve kırpma, sonradan bağlama, silme engeli, satış tahmini |
+| `tests/asilpos-satis.test.ts`, `tests/asilpos-satis-db.test.ts` | Her gün tek kaynak (özellik testi), birleştirme, model (tüketim, karaoke KDV'si), Satışlar'ın bandı, kapsam kuralı, sayılan ilk gün Marina'nın kendi kapsam kaydından; veritabanında geçiş günü boşken bayt bayt aynılık, geçiş ve AsilPOS ayları, kapsam, Tuzla'nın aynı aya ya da Aralık'ta yüklediği liste Marina'nın AsilPOS günlerini düşürmez (eski liste dahil), içe aktarma kartının günü yazılan şubenin ("Tümü"de Tuzla'nın), yükleme reddi ve kırpma, sonradan bağlama, silme engeli, satış tahmini |
 | `tests/asilpos-kasa.test.ts`, `tests/asilpos-kasa-db.test.ts` | Kasa raporunun AsilPOS'la uzlaşması (B09): farklı yazılanlar ve metinler, gün içinde çıkan, kapalı gün kanıtı, e-posta anahtarı, ay satırı, geç rapor ve fotoğraf kanıtı, kart; veritabanında geçiş günü boşken bugünkü gibi, kapalı işaretin kalkması, e-posta, geç rapor ve kartı |
 | `tests/asilpos-komisyon.test.ts`, `tests/asilpos-ikram.test.ts`, `tests/asilpos-komisyon-ikram-db.test.ts` | Ödeme kanalları komisyona (B10, E-37) ve ikram tüketime (E-38): geçiş günü boşken bugünkü gibi, AsilPOS ayı, geçiş ayı, kanalsız ödeme, eksik gün; ikramın kayıtlı tüketime bir kez girmesi, panel ürün ikramının sayılmaması ve reddi, kasa özeti ve e-postası |
 | `tests/asilpos-modpos.test.ts`, `tests/asilpos-modpos-db.test.ts` | Eski kasa dönemi: isteğin denetimi (503 / 401 / 400 / 409), günün biçimi, kaynak ve bilinmeyen indirim, kapanmış föy, KDV sırası, pencere, ürün bloğu (eksi satır eksi gitmez, toplam değişmez; son gün şubenin kendi kapsam kaydından); veritabanında Marina 13–21 Kasım 2026'nın rakamları (kasa raporu ve föy, öncelik, föy günü Ay rakamına yedek'ten bağımsız, panelin ay kuralı değişmez, açık föy, Tuzla ve geçiş günü sonrası dışarıda; Tuzla'nın aynı aya sonradan yüklediği liste Marina'nın bloğunu kaydırmaz) |

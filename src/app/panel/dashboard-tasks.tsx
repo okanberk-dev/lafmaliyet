@@ -303,7 +303,7 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
         status: f.state === "running" ? "later" : "todo",
         detail: commonListWaitText(m, s.commonMissing.branch, f.state === "running"),
         href,
-        action: f.state === "running" ? "Satışları aç" : "Satış raporu yükle",
+        action: "Satışları aç",
       });
     } else if (s.asilpos?.warning && !notStarted) {
       // AsilPOS'a geçilen ayda eksik ya da sayılmayan gün, liste ↔ Z farkı: satırlar olsa da ay tamam değil
@@ -338,7 +338,7 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
             : `${num(s.lines)} satır yüklendi, hepsi reçeteyle eşleşti.`;
       out.push({ key: "satis", title: "Satış raporu", status: "done", detail, href, action: "Satışları aç" });
     } else if (s.source?.kind === "modpos-baglanti") {
-      // ModPOS bağlantısının getirdiği ay (ileride): liste yüklenmez
+      // Eski kasa bağlantısının getirdiği ay (ileride): liste yüklenmez
       out.push({
         key: "satis",
         title: "Satış raporu",
@@ -371,11 +371,11 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
           ? "Ay başlamadı."
           : f.state === "running"
             ? s.asilpos
-              ? `Geçiş ayı: Patron'dan geçiş gününden önceki günlerin ürün satış raporunu yükleyin; sonrası AsilPOS'tan gelir.${ratio}`
-              : `Ay bitince Patron'dan ürün satış raporunu yükleyin.${ratio}`
-            : `Yüklenmedi: reçeteye göre kâr hesaplanamıyor.${ratio}`,
+              ? `Geçiş ayı: geçiş gününden önceki günlerin eski kasa listesi yok (artık yüklenmez); sonrası AsilPOS'tan gelir.${ratio}`
+              : `Eski kasa ürün listesi artık yüklenmez; bu ayın ürün satışı AsilPOS'a geçilince gelir.${ratio}`
+            : `Eski kasa ürün listesi yok ve artık yüklenmez: reçeteye göre kâr hesaplanamıyor.${ratio}`,
         href,
-        action: "Satış raporu yükle",
+        action: "Satışları aç",
       });
     }
   }

@@ -755,10 +755,10 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     // Geç raporlar: onaylananlar (rapora göre) ve onay bekleyenler (güne göre)
     lateRequestsByReport(monthReports.map((r) => r.id)),
     pendingLateByDay(`${month}-01`, monthEnd),
-    // ModPOS kasa föyü (docs/MODPOS-API.md › Nerede görünür), yalnız yöneticiye: saklanan föy okunur, ModPOS'a istek
+    // ModPOS kasa föyü (docs/arsiv/MODPOS-API.md › Nerede görünür), yalnız yöneticiye: saklanan föy okunur, ModPOS'a istek
     // gitmez; okunamazsa kart, rozet ve satır görünmez, sayfa bozulmaz. Personel dalı bunları hiç okumaz
     // Föy ekrandaki raporun şubesinin (şube, gün); rapor yoksa seçili şubenin ("Tümü"de Tuzla): başka şubenin föyü bu
-    // raporla karşılaştırılmaz (docs/MODPOS-API.md › Şubeler)
+    // raporla karşılaştırılmaz (docs/arsiv/MODPOS-API.md › Şubeler)
     showForm ? loadKasaModpos(date, undefined, report?.branchId).catch(() => null) : Promise.resolve(null),
     loadKasaModposDays(`${month}-01`, monthEnd).catch(() => () => NO_MODPOS),
     // AsilPOS gününün Pavo – AsilPOS kart karşılaştırması (yalnız yöneticiye; okunamazsa kart görünmez)
@@ -773,7 +773,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const revisionsById: Record<number, CashRevisionRow[]> = {};
   for (const r of monthRevisions) (revisionsById[r.reportId] ??= []).push(r);
   // Ayın açık günü ve cirosu nereden (Satışlar'daki ay bilgisi): tek satır, Satışlar'a bağlantı. Ay rakamına yedek açıksa
-  // raporsuz günün kapanmış ModPOS föyü de (docs/MODPOS-API.md › Ay rakamına yedek; kapalıyken föy okunmaz): Gelir-gider'deki
+  // raporsuz günün kapanmış ModPOS föyü de (docs/arsiv/MODPOS-API.md › Ay rakamına yedek; kapalıyken föy okunmaz): Gelir-gider'deki
   // ay rakamıyla aynı. Ay ortasında başlayan ilk ay ilk satırla (rapor ya da föy), eksik gün ilk kasa raporundan.
   // Sonradan açılan şubenin açılış ayı yarım sayılmaz (tillOpenedOn; Gelir-gider'deki şube görünümüyle aynı)
   const [monthModpos, firstModpos, tillScope, branchList, monthImported, firstDay] = await Promise.all([

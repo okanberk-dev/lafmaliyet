@@ -26,7 +26,6 @@ import {
   openDaysHint,
   openDaysProblem,
   percentileInc,
-  previewMatches,
   suggestProduct,
 } from "../src/app/panel/satislar/sales-logic";
 import { createModel } from "../src/lib/calc/engine";
@@ -123,32 +122,6 @@ test("Yapıştırılan listede TOPLAM satırı ürün sayılmaz ve kaç tane atl
   );
   assert.equal(r.rows.reduce((a, x) => a + x.revenue, 0), 570);
   assert.equal(describeSkipped(r.skipped), "1 toplam satırı ve 1 başlık satırı atlandı");
-});
-
-test("Önizleme hafızayı büyük/küçük harf ve I/İ farkı olmadan bulur", () => {
-  const products = [
-    { id: 1, name: "Ice Americano", size: "M", active: true },
-    { id: 2, name: "Caramel Latte", size: "M", active: true },
-  ];
-  const mappings = [
-    { posName: "ICED AMERICANO MEDİUM", productId: 1, isService: false },
-    { posName: "CARAMEL LATTE MEDIUM", productId: 2, isService: false },
-    { posName: "KARAOKE KİŞİ BAŞI", productId: null, isService: true },
-  ];
-  const out = previewMatches(
-    [{ posName: "Iced Americano Medium" }, { posName: "Caramel Latte Medium" }, { posName: "Karaoke Kişi başı" }, { posName: "Yeni Ürün" }],
-    mappings,
-    products,
-  );
-  assert.deepEqual(
-    out.map((o) => [o.status, o.label]),
-    [
-      ["matched", "Ice Americano · M"],
-      ["matched", "Caramel Latte · M"],
-      ["service", "HİZMET"],
-      ["new", null],
-    ],
-  );
 });
 
 test("Öneri: adı birebir tutan ürün, boy ekiyle; aynı ada tek öneri, eşleşmiş satır önerilmez", () => {

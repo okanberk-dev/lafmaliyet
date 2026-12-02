@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { planCellEdit, planCellRestore, type CellEditInput } from "../src/app/panel/gelir-gider/cell-rules";
-import { replaceConfirm } from "../src/app/panel/satislar/sales-logic";
 
 const manual: CellEditInput = { field: "pnl", kind: "manual", overridden: true, value: 4500, computed: null, prevNote: "kombi servisi", amountText: "", noteText: "" };
 
@@ -56,15 +55,4 @@ test("planCellRestore: ay bilgileri (ciro, açık gün) not almadan geri yazıl�
     freeze: false,
     message: "Açık gün geri alındı",
   });
-});
-
-test("replaceConfirm: yalnızca dolu ayda 'Yenisiyle değiştir' sorulur", () => {
-  assert.equal(replaceConfirm({ mode: "append", lineCount: 125, newCount: 79, label: "Eylül 2026" }), null);
-  assert.equal(replaceConfirm({ mode: "replace", lineCount: 0, newCount: 79, label: "Eylül 2026" }), null);
-  const c = replaceConfirm({ mode: "replace", lineCount: 1250, newCount: 79, label: "Eylül 2026" });
-  assert.ok(c);
-  assert.equal(c.title, "Eylül 2026: 1.250 satır değiştirilsin mi?");
-  assert.equal(c.confirmLabel, "1.250 satırı değiştir");
-  assert.match(c.description, /1\.250 satış satırı silinir, yerine okunan 79 satır yüklenir/);
-  assert.match(c.description, /Koru, üstüne ekle/);
 });

@@ -7,7 +7,7 @@ import { timeText } from "@/lib/modpos/gecmis";
 import { foysuzBucket, foyWarnings, modposBucket, type ModposSheetPrevious, type ModposZ } from "@/lib/modpos/z";
 
 /**
- * Yöneticinin Kasa ekranındaki ModPOS kasa föyünün metinleri ve kuralları (saf; docs/MODPOS-API.md › Nerede görünür;
+ * Yöneticinin Kasa ekranındaki ModPOS kasa föyünün metinleri ve kuralları (saf; docs/arsiv/MODPOS-API.md › Nerede görünür;
  * tests/modpos-kasa.test.ts). Gün görünümünün "ModPOS kasa föyü" kartı ve günden güne listesinin rozeti buradan okur;
  * karşılaştırmanın kendisi çekirdekte (src/lib/modpos/compare.ts). Yalnız yöneticiye çizilir: personelin hiçbir
  * yüküne girmez (WhatsApp, e-posta ve personelin sayfası föyü bilmez).
@@ -221,7 +221,7 @@ export function modposUnknownCodesText(z: ModposZ): string | null {
 }
 
 /**
- * Föy kendi içinde tutmuyor (ödemelerin ciroya dahil toplamı ≠ ciro; docs/MODPOS-API.md › Eşleme): uyarının başlığı,
+ * Föy kendi içinde tutmuyor (ödemelerin ciroya dahil toplamı ≠ ciro; docs/arsiv/MODPOS-API.md › Eşleme): uyarının başlığı,
  * 1 kuruştan küçük farkta null
  */
 export function modposGapTitle(z: ModposZ): string | null {

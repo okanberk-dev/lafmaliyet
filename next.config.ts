@@ -52,8 +52,8 @@ const nextConfig: NextConfig = {
   // Yalnız geliştirmede: Next göstergesi sol altta telefonun alt menüsündeki "Genel bakış"ı örtüyordu. Sol üstte
   // yalnızca üst çubuktaki L'Af karosuyla (ana sayfa bağlantısı, alt menüde de var) çakışır.
   devIndicators: { position: "top-left" },
-  // Satış raporu Server Action ile yüklenir (en fazla 4 MB, src/app/panel/satislar/sales-logic.ts); varsayılan 1 MB
-  // yerine dosya + form payı. Vercel 4,5 MB üstünü zaten reddeder.
+  // Dosya alan Server Action'lar (ör. personel belgesi, src/server/actions/staff-docs.ts) için varsayılan 1 MB yerine dosya +
+  // form payı. Vercel 4,5 MB üstünü zaten reddeder. (Satış raporu dosya yüklemesi MK4-c'de kalktı; sınır başkaları için kaldı.)
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   // Vardiya PDF'inin yazı tipi (src/server/vardiya/pdf.ts) çalışma anında diskten okunur: dosyalar işlevin izine açıkça
   // eklenir (iz sürme `process.cwd()` ile kurulan yolu kendiliğinden bulamayabilir; docs/VARDIYA.md › PDF)

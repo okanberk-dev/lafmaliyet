@@ -1,20 +1,23 @@
 # ModPOS kasa föyü (API)
 
 > **Kaldırıldı (29 Kasım 2026).** Marina 22 Kasım'da, Tuzla 29 Kasım'da AsilPOS'a geçti; ModPOS'la canlı bağlantı
-> kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)): API istemcisi, sabah işinin çekim adımı,
+> kaldırıldı ([planlar/modpos-kaldirma.md](../planlar/modpos-kaldirma.md)): API istemcisi, sabah işinin çekim adımı,
 > Ayarlar › ModPOS API kartı ("Bu günü çek", kalan hak), Şube ayarları › ModPOS kartı, anahtar ve "rapor föyden farklı"
 > zilleri, Bugün'ün "ModPOS API'den farklı" işareti, `npm run modpos:foy` ve `MODPOS_*` ortam değişkenleri yok.
 > **Kalan (geçmiş):** saklanan föyler (`modpos_cash_sheets`) eski günlerde Kasa'da raporla yan yana görünür; ay rakamına
 > yedek ayarı olduğu gibi okunur (ekrandaki anahtarı kaldırıldı); kasanın ModPOS dönemi `GET /api/panel/pos/modpos-gunler`
-> ([ASILPOS.md](ASILPOS.md) › ModPOS dönemi) ve Ayarlar › ModPOS geçmişi (içe aktarma) aynen. Aşağısı tarihçedir: kurulum,
-> çekme ve zil bölümleri artık çalışmaz.
+> ([ASILPOS.md](../ASILPOS.md) › ModPOS dönemi) ve içe aktarılmış günler (`modpos_import_days`) aynen okunur.
+> **Arşiv (MK4-c, 2 Aralık 2026):** Ayarlar › Eski kasa geçmişi (içe aktarma ekranı), Satışlar'ın eski kasa ürün listesi
+> yüklemesi ve Site menüsü › Eski kasa adları aracı da kalktı; veri silinmedi. Bu belge `docs/`'tan `docs/arsiv/`'e
+> taşındı ([planlar/modpos-veri-aktarimi.md](../planlar/modpos-veri-aktarimi.md) §5.4). Aşağısı tarihçedir: kurulum,
+> çekme, zil ve içe aktarma bölümleri artık çalışmaz.
 
 
 Panel, kafenin bugünkü kasası ModPOS'un (Gafdigi) **kasa föyünü** API'den kendisi çeker: her kasa gününün cirosu,
 ödeme yöntemleri (banka kırılımıyla), açılış ve sayım, giderler, cari tahsilatlar, ara kasalar, kasa farkı ve ModPOS'un
 uyarıları. Yönetici her günün kasa raporunu föyle yan yana görür; personelin yazdığı ModPOS Z rakamı föyden farklıysa
 zil ve Bugün söyler. API'nin belgesi: [modpos-kasa-foyu-api.md](modpos-kasa-foyu-api.md). Eski plan (ürün satırlı API
-varsayımı): [planlar/modpos-api.md](planlar/modpos-api.md).
+varsayımı): [planlar/modpos-api.md](../planlar/modpos-api.md).
 
 > **Durum (3 Kasım 2026).** Kod canlıda, `MODPOS_API_KEY` Vercel'e (Production) eklendi: ilk otomatik föy 4 Kasım
 > 08:00'de gelir (dün + geçmişin ilk günü). Bu oturumun ağı `api.gafdigi.com`'a izin vermediği için kafenin gerçek bir föyü henüz okunmadı;
@@ -96,7 +99,7 @@ sorulur: `src/lib/modpos/kapsam.ts` (saf; `tests/modpos-kapsam.test.ts`, `tests/
 Ekranlar, zil, e-posta, Yardım, asistanın kılavuzu ve sabah işi kendi başına `posSource`'a bakmaz.
 
 - **Şube düzeyi** (`hasModpos`): şubenin kasası bugün ModPOS mu: açık, fiziksel ve kasa programı ModPOS. Kasa programı
-  yalnız Yönetim konsolunda değişir ([SUBE.md › Şube işlemleri](SUBE.md#şube-işlemleri-yönetim-konsolu)).
+  yalnız Yönetim konsolunda değişir ([SUBE.md › Şube işlemleri](../SUBE.md#şube-işlemleri-yönetim-konsolu)).
 - **Gün düzeyi** (`isModposDay`): şubenin o günü ModPOS günü mü. ModPOS'lu şubede her gün; AsilPOS'a geçen şubede geçiş
   gününden önceki günler. Marina'nın ModPOS dönemi (geçiş günü 22 Kasım 2026'dan önceki günler) raporlarda aynen kalır:
   saklı föy, kasa raporu, satış listesi ve ay yedeği silinmez, tablo ve ayar değişmez.
@@ -115,7 +118,7 @@ Nerede ne olur:
 | Kayıp önleme | "ModPOS iptal göndermez" notu yalnız dönemde bir şubenin ModPOS günü varken |
 | Haftalık özet | Okunamayan kaynak satırı "kasadaki fiyatlar" der (ModPOS'lu şubede madde yine "ModPOS'ta 5 fiyat değişecek") |
 
-Kasa raporu, Bugün, zil ve e-postanın günlük metinleri günün kasasıyla zaten ayrılır ([ASILPOS.md › Geçiş günü](ASILPOS.md)):
+Kasa raporu, Bugün, zil ve e-postanın günlük metinleri günün kasasıyla zaten ayrılır ([ASILPOS.md › Geçiş günü](../ASILPOS.md)):
 Marina'nın geçiş gününden sonraki günlerinde ModPOS Z'si, föy bölümü ve "ModPOS'ta değişecek fiyatlar" çıkmaz.
 
 ## 2. Kota ve çekme sırası
@@ -150,7 +153,7 @@ düşürmez, 500'de hak geri verilir). Bir istek tek bir kasa günüdür. Bu yü
 - **AsilPOS'a geçiş gününden** itibaren bir şubenin föyü sayılmaz (o günleri hiçbir yer okumaz). Kasa kaynağı AsilPOS
   olan şubenin (Marina, göç 0099'dan beri) föyü hiç çekilmez ve başka şubenin föyünden ona föy yazılmaz; saklı föyü geçiş
   gününden önceki günler için sayılır. Geçiş günü şubenin kendi kasasınındır: Tuzla'nın kasası ModPOS'ta kalır, föyü her
-  sabah çekilmeye devam eder (`switchDayFor`; çok şube, [ASILPOS.md](ASILPOS.md) › Şubeler).
+  sabah çekilmeye devam eder (`switchDayFor`; çok şube, [ASILPOS.md](../ASILPOS.md) › Şubeler).
 - **Aynı anda tek çekim** (integration_state › `modpos.kira`, 90 sn): sabah işi iki kez tetiklenirse ya da **Bu günü
   çek** sabah işiyle çakışırsa ikincisi istek göndermez ("Başka bir ModPOS çekimi sürüyor"). Bu günü çek'in yanıtı yolda
   kaybolursa pencere kapanır ve sayfayı yenileyip kalan hakka bakmak önerilir (çekim yapılmış olabilir).
@@ -188,7 +191,7 @@ teslimi.
 |---|---|
 | Z no | `zNo` (tek kasada; birden çok kasada boş) |
 | Fiş sayısı | Σ `adisyonSayisi` |
-| Toplam satış | Σ `satis.ciro` (ayın **cirosuna** bundan, Z toplamının içindeyse ödenmez düşülerek girer: [KASA-RAPORU.md › Ciro ve ödenmez](KASA-RAPORU.md#ciro-ve-ödenmez)) |
+| Toplam satış | Σ `satis.ciro` (ayın **cirosuna** bundan, Z toplamının içindeyse ödenmez düşülerek girer: [KASA-RAPORU.md › Ciro ve ödenmez](../KASA-RAPORU.md#ciro-ve-ödenmez)) |
 | Nakit | `NAKIT` ödemesinin `satis`'i |
 | Kredi / banka kartı | `KREDI_KARTI` (cari tahsilat hariç: `satis`, `sistem` değil) |
 | Yemek kartı | `YEMEK_KARTI`, `MULTINET`, `PLUXEE`, `SODEXO`, `SETCARD`, `EDENRED`, `TOKENFLEX`, `PAYE`, `METROPOL` |
@@ -271,7 +274,7 @@ sabah kapanmış föy kendiliğinden gelir. Kasası açılmamış (föysüz) gü
 
 ## 6. Ay rakamına yedek (isteğe bağlı, varsayılan kapalı)
 
-Ayarlar › ModPOS kartındaki anahtar, **şube başına** (25 Kasım 2026; şube ayarı `modpos`, [SUBE.md](SUBE.md) › Şube
+Ayarlar › ModPOS kartındaki anahtar, **şube başına** (25 Kasım 2026; şube ayarı `modpos`, [SUBE.md](../SUBE.md) › Şube
 başına ayarlar): kartın her şube bölümünde kendi anahtarı, Şube ayarları › ModPOS'ta da. Eski genel kayıt
 (`settings › modposAyYedegi`) Tuzla'nındır; öbür şubeler "Tuzla ile aynı" başlar (bugünkü tek anahtar hiçbir şey
 yapmadan bütün föylere uygulanır). "Aynı" kapatılınca o anki değer şubeye kopyalanır; bağlı şubenin anahtarı Ayarlar'da
@@ -284,7 +287,7 @@ föyde olmadığı için o günlerin indirimi bilinmez. Elle yazılan ay bilgisi
 elle yazılan 0 da silinmez). Kapalıyken föy hiçbir hesaba girmez.
 
 Bu anahtar yalnız panelin ay rakamını yönetir. AsilPOS'un ModPOS dönemi ucu (`GET /api/panel/pos/modpos-gunler`,
-[ASILPOS.md](ASILPOS.md) › ModPOS dönemi) Marina'nın raporsuz gününün kapanmış föyünü anahtar kapalıyken de gönderir
+[ASILPOS.md](../ASILPOS.md) › ModPOS dönemi) Marina'nın raporsuz gününün kapanmış föyünü anahtar kapalıyken de gönderir
 (`kaynak: "foy"`, indirim `null`). Aşağıdaki kesintisiz kısım kuralı da o uçta aranmaz (karar 23 Kasım 2026).
 
 Raporlar başlamadan önceki föyler yalnız **ilk rapora kesintisiz uzanan kısımla** sayılır: arada föyü olmayan gün varsa

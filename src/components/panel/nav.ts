@@ -193,7 +193,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Satış",
     items: [
-      { href: "/panel/satislar", label: "Satışlar", icon: Receipt, roles: ["admin"], keywords: "pos rapor içe aktar" },
+      { href: "/panel/satislar", label: "Satışlar", icon: Receipt, roles: ["admin"], keywords: "pos rapor" },
       // Yemek kartı ve platform komisyonunun gerçek oranı, faturadaki ücretler ve hakediş takibi (docs/KOMISYON.md)
       {
         href: "/panel/komisyonlar",

@@ -111,38 +111,3 @@ export function modposGunlukSatiri(r: {
     `kaynak=kasa_raporu:${n("kasa_raporu")},foy:${n("foy")},ice_aktarim:${n("ice_aktarim")} gecis=${r.switchDay ?? "-"} urun=${r.urun ?? 0}`
   );
 }
-
-/**
- * Saatin bulunma eki ("23:15'te", "10:30'da", "09:00'da"): okunuşun son sözcüğüne göre (dakika sıfırsa saatin)
- */
-export function saatEki(hhmm: string): string {
-  const [h, m] = hhmm.split(":").map((x) => Number(x));
-  const n = m ? m : h;
-  if (!Number.isInteger(n) || n < 0) return "'de";
-  if (n === 0) return "'da"; // sıfır
-  const birler = n % 10;
-  if (birler) return ["", "'de", "'de", "'te", "'te", "'te", "'da", "'de", "'de", "'da"][birler];
-  // on, yirmi, otuz, kırk, elli
-  return ["", "'da", "'de", "'da", "'ta", "'de"][Math.floor(n / 10) % 10] ?? "'de";
-}
-
-/** Ayarlar › ModPOS geçmişi kartında şubenin satırı */
-export interface ModposKasaSatiri {
-  tone: "ok" | "warn" | "mute";
-  text: string;
-}
-
-/**
- * Kartın şube satırı: kasa son çekimde hangi anda kaç gün aldı; hiç almadıysa "Kasa henüz almadı"; şubenin bugünkü
- * işareti kasanın son aldığından farklıysa (yeni içe aktarma, Geri al, dönemde değişen rapor) "yeni içe aktarmayı henüz
- * almadı". İşaretlerden biri okunamadıysa son alım olduğu gibi söylenir. `zaman`: kaydın anı "gg.aa.yyyy ss:dd"
- */
-export function modposKasaSatiri(r: { name: string; kayit: ModposKasaKaydi | null; isaret: string | null; zaman: string }): ModposKasaSatiri {
-  if (!r.kayit) return { tone: "mute", text: `${r.name}: Kasa henüz almadı` };
-  const saat = r.zaman.split(" ").at(-1) ?? "";
-  const aldi = `${r.name} kasası bu geçmişi ${r.zaman}${saatEki(saat)} aldı (${r.kayit.gun} gün)`;
-  if (r.isaret !== null && r.kayit.isaret !== null && r.isaret !== r.kayit.isaret) {
-    return { tone: "warn", text: `${aldi}. Kasa yeni içe aktarmayı henüz almadı; en geç 10 dakika içinde alır` };
-  }
-  return { tone: "ok", text: aldi };
-}

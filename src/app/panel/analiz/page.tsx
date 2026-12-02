@@ -67,7 +67,7 @@ async function AnalysisContent({ searchParams }: { searchParams: PageProps<"/pan
           <EmptyState
             icon={<Receipt />}
             title="Bu ay için satış verisi yok"
-            description={`Analiz için satış verisi gerekir: ${source.missing}. Ya da satış verisi olan bir ay seçin.`}
+            description={`Analiz için satış verisi gerekir. ${source.missing}. Ya da satış verisi olan bir ay seçin.`}
             action={
               <ButtonLink href="/panel/satislar" variant="secondary" size="sm">
                 Satışlara git

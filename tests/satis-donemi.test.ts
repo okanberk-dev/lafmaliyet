@@ -112,32 +112,29 @@ test("eski listenin son günü korunur (legacyCoveragePins): ortak kayıt ezilme
   assert.deepEqual(legacyCoveragePins({ "2026-11": "2026-11-21" }, { marina: { "2026-10": null } }, "2026-11", "tuzla", ["marina", "online"]), { marina: "2026-11-21", online: "2026-11-21" });
 });
 
-test("kapsam kaydı: yükleme süren ayda günü yazar, biten aya yükleme ve 'Ayı temizle' siler; tek ifadeyle (iki ay birbirini ezmez)", () => {
+test("kapsam kaydı: liste süren ayda günü yazar, biten aya yazılan liste siler; tek ifadeyle (iki ay birbirini ezmez); MK4-c: yazan yol elle satır", () => {
   const sales = read("src/server/actions/sales.ts");
-  // Kapsam kaydının yazımı ayrı sunucu modülünde (Satışlar ve ModPOS geçmişinin içe aktarması aynı kuralla yazar)
+  // Kapsam kaydının yazımı ayrı sunucu modülünde (elle satır aynı kuralla yazar; dosya yükleme ve içe aktarma MK4-c'de kalktı)
   const cov = read("src/server/sales-coverage.ts");
-  assert.match(sales, /import \{ setCoverage, writeCoverage \} from "@\/server\/sales-coverage";/);
+  assert.match(sales, /import \{ writeCoverage \} from "@\/server\/sales-coverage";/);
   // Kural src/lib/asilpos/sales.ts › modposImportRule'da: geçiş günü yokken ya da ondan önceki ayda coverageFor'un kendisi
   // (geçiş ayında en çok geçiş gününden önceki güne kadar, AsilPOS ayında red; tests/asilpos-satis.test.ts)
-  assert.match(sales, /const rule = modposImportRule\(month, switchDay, todayTR\(\), z\.string\(\)\.max\(10\)\.nullish\(\)\.parse\(input\.through\)\);/);
+  assert.match(sales, /const rule = modposImportRule\(month, switchDay, todayTR\(\), null\);/);
   assert.match(read("src/lib/asilpos/sales.ts"), /if \(src === "modpos" \|\| switchDay === null\) return \{ ok: true, through: coverageFor\(month, today, given\) \};/);
-  assert.match(sales, /await writeCoverage\(tx, sube, month, through\);/, "satırlarla aynı işlemde, şubenin kendi kaydıyla");
+  assert.match(sales, /if \(rule\.ok\) await writeCoverage\(tx, sube, month, rule\.through\);/, "satırla aynı işlemde, şubenin kendi kaydıyla");
   // Önce eski listelerin son günü şubelerine (ortak kayıt ezilmeden), sonra ortak kayıt ve yazanın kendi kaydı
   assert.match(cov, /await pinLegacyCoverage\(db, branchId, month\);\n\s*await setCoverage\(db, month, through\);\n\s*await setBranchCoverage\(db, branchId, month, through\);/);
   // Eski günün yazımı kendi kaydı olan şubeyi ezmez (null da kayıttır)
   assert.match(cov, /where key = \$\{SALES_COVERAGE_BRANCH_KEY\} and \(\$\{own\} -> \$\{month\}::text\) is null/);
-  // Ayı temizle kaydı siler; kayıt ayın tek kaydıdır, yalnız ayda hiçbir şubenin listesi kalmadıysa (denetim 21 Kasım #7)
-  assert.match(sales, /if \(!left\?\.n\) await setCoverage\(tx, m, null\);/, "Ayı temizle kaydı siler");
   assert.match(cov, /\$\{current\} \|\| jsonb_build_object\(\$\{month\}::text, \$\{through\}::text\)/);
   assert.match(cov, /\$\{current\} - \$\{month\}::text/);
   assert.match(cov, /case when jsonb_typeof\(value\) = 'object' then value else '\{\}'::jsonb end/);
   // Yükleyici: listenin son gününe kadarki kasa raporları
   const dataset = read("src/server/data/dataset.ts");
   assert.match(dataset, /r\.date\.slice\(0, 7\) === month && r\.date <= upto/);
-  // İçe aktarma kartı süren ayda günü sorar
+  // MK4-c: yükleme kartı ("Liste hangi güne kadar?") ve eylemleri kalktı
   const client = read("src/app/panel/satislar/sales-client.tsx");
-  assert.match(client, /importSales\(\{ month, lines: rows, mode, through: running \? through : null, branchId \}\)/);
-  assert.match(client, /Liste hangi güne kadar\?/);
+  assert.doesNotMatch(client, /importSales|Liste hangi güne kadar\?/);
 });
 
 // ---------------------------------------------------------------- Motor

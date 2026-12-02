@@ -11,6 +11,18 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **MK4-c: eski kasa veri yükleme ekranları kalktı** (2 Aralık; dal `mk4c-eski-kasa-yukleme-kaldir`; sürüm 0.9.0; sahibin 2 Aralık isteği,
+  [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) §5.4'ün yalnız ekran kısmı): Satışlar'ın eski kasa ürün
+  listesi dosya yükleme ve yapıştırma kartı ile "Ayı temizle" (yerinde salt okunur `LegacyListNote`), Ayarlar › Eski kasa geçmişi
+  (içe aktarma, önizleme, Geri al; kartın "kasaların aldığı" satırı dahil) ve Site menüsü › Eski kasa adları (toplu uygulama ve geri
+  alma) kaldırıldı; yalnız o ekranların kullandığı sunucu eylemleri, saf yardımcıları ve testleri de gitti. Veri (sales_lines,
+  modpos_import_days, modpos_imports), kasaya giden uç (yanıt gövdesi eski kodla bayt aynı: `tests/mk4c-modpos-gunler-bayt-db.test.ts`),
+  okumalar, rakamlar ve kapalı ay çıpası aynen; göç yok, veri silinmedi. Satışlar, Genel bakış, Tutarlılık, Yardım, asistan kılavuzu
+  ve belgelerdeki "yükleyin" metinleri güncellendi; `docs/MODPOS-API.md` ve `docs/modpos-kasa-foyu-api.md` `docs/arsiv/`'e taşındı.
+  Kaldırılan eylemlere eski sekmeden gelen istek Next'in eylem bulunamadı yanıtına düşer ve "Panel güncellendi" der. "Aday" listesi
+  (silinmedi, b4'e): `pos-paste.ts` ayrıştırıcıları, `MODPOS_NAME_LIST` + `planRenames`, `noteModposKasa` yazıcısı,
+  `listModposImports`, `assertShownScope`, `compare.ts`, `loadModposFallback`, Kasaya işle (eski kasa fiyat işareti). Sıradaki: MK4-b2.
+
 - **MK4-b1: panelde eski kasa metinleri sade "Eski kasa" diline** (2 Aralık; dal `mk4b1-eski-kasa-metinleri`; sürüm 0.8.2, yalnız
   metin: veri, uç ve rakam değişmedi; [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) §5.1):
   kasa adı değişmezi tek yerde (`src/lib/asilpos/kasa-adi.ts`, `ESKI_KASA`; yalnız gösterim etiketi, veritabanına ve kasaya giden
@@ -402,7 +414,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 - **AsilPOS'a geçen şubede ModPOS kartları ve uyarıları görünmez** (bu PR, 28 Kasım; L4; sahibin sözü: "Marina için
   ModPOS artık yok, tamamen AsilPOS'a geçtik"): "Bu şubenin ModPOS'u var mı?" tek saf yardımcıdan
-  (`src/lib/modpos/kapsam.ts`; [docs/MODPOS-API.md › Hangi şubede görünür](docs/MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)).
+  (`src/lib/modpos/kapsam.ts`; [docs/arsiv/MODPOS-API.md › Hangi şubede görünür](docs/arsiv/MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)).
   Sabah işi ve "Bu günü çek"in koşucusu kasası ModPOS olmayan şube için anahtarı ortamda dursa da ModPOS'a istek
   göndermez. Ayarlar › ModPOS API'nin açıklaması hangi şube için olduğunu adıyla söyler ("Tuzla için"), hiçbir açık
   şube ModPOS'ta değilse kart ve gezinme satırı çıkar. Yöneticinin Yardım'ı ModPOS adımını ve cümlelerini yalnız

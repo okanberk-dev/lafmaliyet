@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Kitapçığın (docs/modpos-kasa-foyu-api.md §5.3, §6) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
+  Kitapçığın (docs/arsiv/modpos-kasa-foyu-api.md §5.3, §6) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
   Kitapçığın kod listesinde olmayan iki ödeme kodu: KRIPTO_PARA (ciroyaDahil true: "diğer" sayılır) ve PERSONEL_YEMEGI
   (ciroyaDahil false: hiçbir ödeme alanına girmez). Bir de DIGER (ciroyaDahil true) var. Kodlar uydurmadır.
 -->

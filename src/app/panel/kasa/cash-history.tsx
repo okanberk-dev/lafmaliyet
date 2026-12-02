@@ -135,7 +135,7 @@ export function CashHistory({
   /** Raporların yazarkasa kümülatifi ve "Kümülatifi temizle" (rapor kimliğine göre; docs/planlar/okc-z.md §3.7) */
   okcAdmin?: Record<number, OkcAdminView>;
   /**
-   * ModPOS kasa föyü olan günler (tarihe göre; docs/MODPOS-API.md › Nerede görünür): "ModPOS'tan farklı" rozeti,
+   * ModPOS kasa föyü olan günler (tarihe göre; docs/arsiv/MODPOS-API.md › Nerede görünür): "ModPOS'tan farklı" rozeti,
    * raporu girilmemiş günün föy cirosu ve gün ayrıntısındaki farklı yazılanlar. Yalnız yöneticinin sayfası verir
    */
   modposDays?: Record<string, ModposDayView>;

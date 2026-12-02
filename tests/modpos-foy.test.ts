@@ -1,4 +1,4 @@
-// ModPOS (Gafdigi) kasa föyü çekirdeği, veritabanısız (docs/MODPOS-API.md; kitapçık docs/modpos-kasa-foyu-api.md):
+// ModPOS (Gafdigi) kasa föyü çekirdeği, veritabanısız (docs/arsiv/MODPOS-API.md; kitapçık docs/arsiv/modpos-kasa-foyu-api.md):
 // XML'in okunması ve doğrulanması (src/lib/modpos/foy.ts; kişi adları ve kitapçıkta olmayan alanlar okunur, yarıda
 // kesilmiş gövde reddedilir),
 // ödeme kodlarının formun alanlarına eşlenmesi ve Z özeti (z.ts), rapor ↔ föy karşılaştırması (compare.ts) ve geçmişin
@@ -48,7 +48,7 @@ function bozuk(body: string, istenen?: string): string {
 }
 /** dayMonthTR ve money() bölünmez boşluk kullanır */
 const plain = (v: string) => v.replace(/[\u00a0\u202f]/g, " ");
-const BOOKLET = readFileSync(join(process.cwd(), "docs/modpos-kasa-foyu-api.md"), "utf8");
+const BOOKLET = readFileSync(join(process.cwd(), "docs/arsiv/modpos-kasa-foyu-api.md"), "utf8");
 const between = (from: string, to: string) => BOOKLET.slice(BOOKLET.indexOf(from), BOOKLET.indexOf(to));
 const codesIn = (text: string) => [...new Set([...text.matchAll(/`([A-Z][A-Z_]+)`/g)].map((m) => m[1]))].sort();
 
@@ -374,7 +374,7 @@ describe("parseKasaFoyu: güvenli ve katı okuma", () => {
 
 // ---------------------------------------------------------------- z.ts: eşleme ve Z özeti
 
-/** Kitapçığın §6 tablosu → formun alanı (docs/MODPOS-API.md › Eşleme); DIGER ciroyaDahil'e bakar */
+/** Kitapçığın §6 tablosu → formun alanı (docs/arsiv/MODPOS-API.md › Eşleme); DIGER ciroyaDahil'e bakar */
 const EXPECTED_BUCKET: Record<string, ModposBucket | "ciroyaDahil"> = {
   NAKIT: "cash",
   KREDI_KARTI: "card",

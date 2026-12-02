@@ -74,25 +74,6 @@ test("#6 Gelir-gider: 'Tümü'de birden çok kasa açıkken ciro, açık gün ve
   assert.match(grid, /setMonthNote\(month, next, branchId\)/);
 });
 
-// ---------------------------------------------------------------- #7 Satışlar › Ayı temizle
-
-test("#7 Ayı temizle: yalnız gösterilen şubenin satırları ve ay bilgisi; kapsam kaydı ayda liste kalmadıysa silinir", () => {
-  const fn = body(read("src/server/actions/sales.ts"), "clearMonthSales");
-  // Kapsam pencerenin gösterdiğinden (assertShownScope), çerezden değil (24 Kasım şube kapsamı)
-  assert.match(fn, /const scope = await assertShownScope\(opts\?\.scope\);/);
-  assert.match(fn, /const lines = branchWhere\(s\.salesLines\.branchId, scope\);\s*const info = branchWhere\(s\.months\.branchId, scope\);/);
-  assert.match(fn, /\.delete\(s\.salesLines\)\s*\.where\(andWhere\(eq\(s\.salesLines\.month, m\), lines\)\)/);
-  assert.match(fn, /\.where\(andWhere\(eq\(s\.months\.month, m\), info\)\)/);
-  // Kapsam (listenin son günü) ayın tek kaydı: başka şubenin listesi kaldıysa silinmez
-  assert.match(fn, /const \[left\] = await tx\.select\(\{ n: sql<number>`count\(\*\)::int` \}\)\.from\(s\.salesLines\)\.where\(eq\(s\.salesLines\.month, m\)\);\s*if \(!left\?\.n\) await setCoverage\(tx, m, null\);/);
-  // Şubesiz silme ve güncelleme kalmadı
-  assert.doesNotMatch(fn, /\.where\(eq\(s\.salesLines\.month, m\)\)\.returning/);
-  assert.doesNotMatch(fn, /\.update\(s\.months\)[\s\S]*?\.where\(eq\(s\.months\.month, m\)\)/);
-  // Tek işlem: satırlar, kapsam ve ay bilgisi birlikte
-  assert.match(fn, /await db\.transaction\(async \(tx\) => \{/);
-  assert.match(fn, /for \(const r of rows\) if \(await dropEmptyMonth\(tx, m, r\.branchId\)\) monthRemoved = true;/);
-});
-
 // ---------------------------------------------------------------- #26 Bugün'ün kasası
 
 test("#26 Bugün: yönetici 'Tümü'de birden çok kasa açık değilse tek kasayı okur (online kanalda Tuzla; zil ve Kasa gibi)", () => {

@@ -51,7 +51,7 @@ export function zamItem(i: ZamIn): WeeklyItem | null {
   const action = "Fiyatlara bak";
   if (i.basisMonth === null) {
     if (i.actionable < 1) return null;
-    return { key: "zam:fiyat", source: "zam", title: i.title, detail: "Ayda kaç lira tuttuğunu görmek için Satışlar'a ürün satış raporunu yükleyin.", tl: null, href, action };
+    return { key: "zam:fiyat", source: "zam", title: i.title, detail: "Ayda kaç lira tuttuğunu görmek için ürün satışı olan bir ay gerekir (AsilPOS gün sonları her gece gelir).", tl: null, href, action };
   }
   const pairs = new Map<string, { name: string; ingredient: string; productId: number; ingredientId: number; monthly: number }>();
   for (const p of i.products) {
