@@ -3,7 +3,7 @@ import "server-only";
 import { cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
-import { hatirlaticiBasligi, personelOdemesiMaskele, type KisiselUcretKurali } from "@/lib/kisisel-ucret";
+import { hatirlaticiBasligi, odemeMaskele, type KisiselUcretKurali } from "@/lib/kisisel-ucret";
 import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
@@ -55,10 +55,10 @@ type ReadUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
  */
 export async function todayFor(user: ReadUser, opts: { kisiselUcret?: KisiselUcretKurali } = {}): ReturnType<ReadToolDeps["today"]> {
   const [data, shifts] = await Promise.all([loadToday(user), safe(todayShifts())]);
-  // Asistanın sesli ve yazılı kanalı: Ödemeler satırında kişisel ücret kalemi adsız ve tutarsız ("Personel ödemesi";
-  // src/lib/kisisel-ucret.ts). Panel asistanı kuralı vermez: çıktısı aynı
+  // Asistanın sesli ve yazılı kanalı: Ödemeler satırında kişisel ücret kalemi adsız ve tutarsız ("gösterilmeyen ödeme"),
+  // SGK tutarsız ("SGK ödemesi"; src/lib/kisisel-ucret.ts). Panel asistanı kuralı vermez: çıktısı aynı
   const kural = opts.kisiselUcret;
-  const facts = kural && data.facts.payments ? { ...data.facts, payments: data.facts.payments.map((i) => personelOdemesiMaskele(kural, i)) } : data.facts;
+  const facts = kural && data.facts.payments ? { ...data.facts, payments: data.facts.payments.map((i) => odemeMaskele(kural, i)) } : data.facts;
   const tasks = dayTasks(facts);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
@@ -81,7 +81,7 @@ export async function todayFor(user: ReadUser, opts: { kisiselUcret?: KisiselUcr
  * Bekleyen işler verilen kişi için: zilin satırları `notifications`'tan (panel asistanında oturumun zili
  * loadPanelNotifications; oturumsuz ElevenLabs asistanında verilmez), kişinin geciken ve bugünkü hatırlatıcıları.
  * `kisiselUcret` (yalnız ElevenLabs asistanı): başlığı ya da notu kişisel ücret taşıyan hatırlatıcının başlığı
- * "Kişisel hatırlatıcı (personel)"
+ * "Bu kanalda gösterilmeyen kalem"
  */
 export async function pendingFor(
   user: ReadUser,

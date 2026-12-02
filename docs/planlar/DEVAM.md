@@ -20,10 +20,14 @@ Plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` (sahip 2 Aralık'ta 6 kararla ona
 İşlem geçmişi: `runViaAsistanSes`, görünüş `src/lib/activity-via.ts`. Kararlar: muhasebeci Bugün'ü açamadığı için `bugun_ozeti`
 ona kapalı; `asilpos_durumu`, `urun_karliligi`, `zam_etkisi` yalnız yönetici; `ara` muhasebe.oku; çok şubeli daraltılmış kapsamda
 şube adı zorunlu; bu kanalda zil okunmaz. Kişisel ücret (güvenlik doğrulaması sonrası; sözleşmede "Kişisel ücret"):
-`src/lib/kisisel-ucret.ts` yalnız bu kanalda (`maasGizli`): başlık ya da notta ücret sözcükleri (maaş, avans, ücret, yevmiye,
-ikramiye, prim, …) ya da personelin adı (staff, etkin ve pasif, bütün şubeler) geçen kalem `odemeler`'den ve toplamdan çıkar
-(`gizliKalem`), `bugun_ozeti`nde "Personel ödemesi", `bekleyen_isler`'de "Kişisel hatırlatıcı (personel)"; nakit planının maaş ve
-SGK notları tutarsız; `ay_ozeti` tek tam zamanlı personelde personel tutarı null. MCP ve panel asistanının çıktısı ve ekrandaki
+`src/lib/kisisel-ucret.ts` yalnız bu kanalda (`maasGizli`): hatırlatıcı Tür=Maaş (başlık ne olursa olsun), başlık ya da notta
+ücret sözcükleri (maaş, avans, ücret, yevmiye, ikramiye, prim, bahşiş, hakediş, stajyer, …) ya da personelin adı / soyadı (staff,
+etkin ve pasif, bütün şubeler) ise gizli; fatura ve faturasız borç yalnız tedarikçi adı personelin TAM adıysa ya da maaş, bordro,
+avans geçiyorsa (soyad, "ücret", "prim" gizlemez); SGK hatırlatıcısının tutarı gizli, adı kalır. `odemeler`'den, toplamdan,
+`isletmeGeneli`'nden çıkar (`gizliKalem`, SGK adı `gizliKalem.sgk`), `bugun_ozeti`nde "gösterilmeyen ödeme" / "SGK ödemesi",
+`bekleyen_isler`'de "Bu kanalda gösterilmeyen kalem"; `tedarikci_ozeti` tam adla eşleşen tedarikçiyi çıkarır; nakit planının maaş
+ve SGK notları tutarsız, "Dahil değil" notunda eşleşen ad gizli; `ay_ozeti` tek tam zamanlı personelde personel, kira ve genel
+tek kovada (`isletmeGiderleri`). MCP ve panel asistanının çıktısı ve ekrandaki
 `reminderCategory` aynen (`isPayrollItem` / `maskPayroll` kalktı). Sürüm artmadı. Testler `tests/asistan-ses.test.ts`,
 `tests/asistan-kisisel-ucret.test.ts`, `tests/asistan-ses-db.test.ts`.
 

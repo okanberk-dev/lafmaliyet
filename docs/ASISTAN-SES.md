@@ -81,33 +81,49 @@ okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü ha
 
 ### Kişisel ücret
 
-Sahibin kararı (EL1 planı §12 karar 3 ve 6): maaş ve kişisel ücret ElevenLabs'e ve LLM'ine **hiç** gitmez. Kural yalnız bu
-kanalda geçerlidir (`src/lib/kisisel-ucret.ts`; araç bağlamında `maasGizli`); Claude bağlantısının (MCP) ve panel
-asistanının çıktısı aynen kalır, Ödemeler ekranındaki tür ve ikon kuralı (`reminderCategory`) değişmez. Kural ekran
-kuralından bağımsız ve daha geniştir: yanlışlıkla gizlenen bir ödeme yalnız sesli yanıttan düşer, gönderilen bir maaş geri
-alınamaz.
+Sahibin kararı (EL1 planı §12 karar 3 ve 6): maaş ve kişisel ücret ElevenLabs'e ve LLM'ine **hiç** gitmez; işletme
+faturaları da gereksiz gizlenip yanlış etiketlenmez. Kural yalnız bu kanalda geçerlidir (`src/lib/kisisel-ucret.ts`; araç
+bağlamında `maasGizli`); Claude bağlantısının (MCP) ve panel asistanının çıktısı aynen kalır, Ödemeler ekranındaki tür ve
+ikon kuralı (`reminderCategory`) değişmez (kural onu okur, ondan geniştir).
 
-Bir kalem (hatırlatıcı, fatura ya da faturasız borç; türü ne olursa olsun) **kişisel ücret** sayılır, eğer başlığı ya da
-notu:
+**Hatırlatıcı** (Ödemeler'in ve kişinin hatırlatıcıları) kişisel ücret sayılır, eğer:
 
-- şu sözcüklerden birini içeriyorsa (sözcük başında, ekleriyle; Türkçe büyük / küçük harf ve şapkasız yazımlar dahil:
-  "MAAŞ", "maas", "Ücreti"): maaş, bordro, avans, ücret, yevmiye, ikramiye, prim, harçlık, mesai, tazminat, personel,
-  elden; ya da
-- personelin (Personel tablosu, etkin ve pasif, bütün şubeler) adından ya da soyadından biri (en az 3 harf) sözcük olarak
-  geçiyorsa ("Mehmet'e 3.000 ₺" evet, "Alize su" hayır).
+- türü Maaş ya da ekrandaki kategorisi maaş ise, başlığı ne olursa olsun ("Barista", "Kasiyer", "Stajyer Elif"); ya da
+- başlığında ya da notunda personelin (Personel tablosu, etkin ve pasif, bütün şubeler) adı ya da soyadı geçiyorsa (en az
+  3 harf, tam sözcük, kesme işareti sınır: "Mehmet'e 3.000 ₺" evet, "Alize su" hayır); ya da
+- başlığında ya da notunda şu sözcüklerden biri geçiyorsa (sözcük başında, ekleriyle; Türkçe büyük / küçük harf ve şapkasız
+  yazımlar dahil: "MAAŞ", "maas", "Ücreti"): maaş, bordro, avans, ücret, yevmiye, ikramiye, prim, harçlık, mesai,
+  tazminat, personel, elden, bahşiş, hakediş, harcırah, yol parası, stajyer.
+
+**SGK hatırlatıcısı** (ekrandaki kategorisi SGK ya da başlıkta SGK): tutarı bu kanalda her zaman gizlidir, adı kalır;
+toplamlardan çıkar ve gizli sayısına girer. SGK hatırlatıcısında "prim" ve "personel" sözcükleri kişisel ücret saymaz
+("SGK primi"); maaş sözcüğü, kişi adı ya da Tür=Maaş saydırır ("Ahmet maaş + SGK" kişisel ücret).
+
+**Fatura ve faturasız borç** (başlık tedarikçinin adıdır, şirket adı) YALNIZ şu durumda kişisel ücrettir: tedarikçi adı
+bir personelin tam adı ise (ad ve soyad birlikte, sıra, noktalama ve büyük / küçük harf serbest: "Ali Yıldız", "YILDIZ
+ALİ"; üç parçalı adda ad + soyad da) ya da başlıkta veya kalemde maaş, bordro, avans geçiyorsa. Soyad tek başına ("Kaya Un
+Değirmeni", "Demir Hırdavat"), tam adın şirket adının parçası olması ("Mehmet Kaya Gıda Ltd") ve "ücret" / "prim" ("Kargo
+ücreti", "Prim Gıda", "POS hizmet ücreti", "Muhtasar (ücret stopajı)") faturayı gizlemez.
 
 Bütün şubelerin personeli okunur (kapsamdakinden geniş): şube görünümünde işletme geneli kalemler de listelenir ve öteki
-şubenin kişisinin adını taşıyabilir.
+şubenin kişisinin adını taşıyabilir. Gizlenen kalemin etiketi ne olduğunu söylemez ("Bu kanalda gösterilmeyen kalem";
+"Personel ödemesi" denmez).
 
 | Araç | Bu kanalda |
 | --- | --- |
-| `odemeler` | Kişisel ücret kalemi listeye ve özet toplamlarına girmez; yalnız sayısı `gizliKalem` ile. `nakitPlani: true` iken nakit planı notlarındaki maaş ve SGK notları tutarsız: "Maaşlar tahmine dahil; tutar bu kanalda verilmez" (tahmine katılmıyorsa o not aynen). Haftalık toplamlar kişi başı değildir, kalır. |
-| `bugun_ozeti` | Ödemeler satırında kalem adsız ve tutarsız "Personel ödemesi"; tutarı satırın toplamına girmez. |
-| `bekleyen_isler` | Kişinin hatırlatıcısı başlığı ya da notu kişisel ücret taşıyorsa "Kişisel hatırlatıcı (personel)". |
-| `ay_ozeti` | Kapsamdaki tam zamanlı personel o ay 0 ya da 1 ise personel tutarı o kişinin ücretidir: `gerceklesen.personel` null, giderler satırında "personel (tutar verilmez)", `personelNotu` "tek kişi, tutar verilmez". 2 ve üstünde toplam kalır. |
+| `odemeler` | Kişisel ücret ve SGK kalemleri listeye ve özet toplamlarına girmez; yalnız sayısı `gizliKalem.adet` ile, SGK'nın adı ve vadesi `gizliKalem.sgk`'de (tutarsız). Şube görünümünün `isletmeGeneli` bölümünde de: faturasız borç (`faturasizBorc`) ve şubesi seçilmemiş faturalar (`subesiSecilmemisFatura`) gizlenen kalemi saymaz ve toplamaz (sayısı `gizliKalem`'e girer). `nakitPlani: true` iken maaş ve SGK notları tutarsız ("Maaşlar tahmine dahil; tutar bu kanalda verilmez"; tahmine katılmıyorsa o not aynen); "Dahil değil" notunda hatırlatıcı kuralına uyan yıllık gider adı "gösterilmeyen kalem"; mal tahmininden düşülen ve fatura kuralına uyan borç nottan çıkar. Haftalık toplamlar kişi başı değildir, kalır. |
+| `bugun_ozeti` | Ödemeler satırında kişisel ücret kalemi adsız ve tutarsız "gösterilmeyen ödeme", SGK "SGK ödemesi" (tutarsız); tutarları satırın toplamına girmez. |
+| `bekleyen_isler` | Kişinin hatırlatıcısı kişisel ücretse başlığı "Bu kanalda gösterilmeyen kalem" (hatırlatıcının tutarı yoktur; SGK başlığı kalır). |
+| `tedarikci_ozeti` | Adı personelin tam adı olan (ya da maaş, bordro, avans içeren) tedarikçi listeye, toplamlara ve `isletmeGeneli`'ne girmez; yalnız sayısı `gizliKalem` ile. Adla sorulursa bulunamaz. |
+| `ay_ozeti` | Kapsamdaki tam zamanlı personel o ay 0 ya da 1 ise personel, kira ve genel giderler tek kovada verilir: `gerceklesen.isletmeGiderleri` (personel dahil), ayrı `personel`, `kira`, `genel` alanı yok; "Giderler =" satırı da tek kovayla ("işletme giderleri (personel, kira ve genel)"); `personelNotu`. Öteki gider kalemleri toplamdan çıkarılınca personel kalmaz. 2 ve üstünde aynen (kişi başı değil). |
 
-Bilinen sınır: tek kişide personel tutarı `toplamGider` ile öteki gider kalemlerinin farkından hesaplanabilir; giderlerin
-toplamı ay özetinin özüdür, verilmeye devam eder.
+Bilinen sınırlar:
+
+- Tek kişide kira ve genel gider o ay sıfırsa tek kova personel tutarına eşittir (ayrıca bölünecek bir şey yok).
+- Ücret sözcükleri sözcük başından eşleşir: "Primus servis", "Personel yemeği", "Kasko primi" ve "Muhtasar (ücret stopajı)"
+  hatırlatıcı olarak gizlenir (fatura ve faturasız borç olarak görünür). Fazladan gizlenen kalem yalnız bu kanaldan düşer.
+- Nakit planının haftalık rakamları ve `isletmeGeneli.nakitPlaniIsletmeGeneli` toplamı maaş ve gizlenen kalemleri içerir
+  (kalem adı ve tutarı ayrıca yok); `tedarikci_ozeti`'nde görünen bir tedarikçinin faturasının kategorisine bakılmaz.
 
 ## İşlem geçmişi
 

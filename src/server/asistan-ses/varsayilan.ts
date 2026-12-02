@@ -22,9 +22,9 @@ import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type Se
  * görünümü `withBranchView` ile verilir (Claude bağlantısı gibi, src/server/mcp/server.ts). Bugün özeti ve bekleyen
  * işler kişiyle okunur (todayFor, pendingFor); zilin satırları oturuma bağlı olduğu için bu kanalda okunmaz, yalnız
  * kişinin hatırlatıcıları gelir. Maaş ve kişisel ücret gitmez (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel
- * ücret): odemeler `maasGizli` ile kalemi listeden ve toplamdan çıkarır, Bugün'ün Ödemeler satırında "Personel ödemesi",
- * bekleyen işlerde "Kişisel hatırlatıcı (personel)"; kural personelin adlarını (staff, etkin ve pasif, bütün şubeler) da
- * tanır. Tek şubelik kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
+ * ücret): odemeler `maasGizli` ile kalemi listeden ve toplamdan çıkarır, Bugün'ün Ödemeler satırında "gösterilmeyen
+ * ödeme" (SGK "SGK ödemesi", tutarsız), bekleyen işlerde "Bu kanalda gösterilmeyen kalem"; kural personelin adlarını
+ * (staff, etkin ve pasif, bütün şubeler) da tanır. Tek şubelik kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
  */
 
 const sinirlar = sesSinirlari();

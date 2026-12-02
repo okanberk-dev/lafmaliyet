@@ -240,11 +240,17 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     assert.match(text, /3 ödeme bugün \(4\.000 ₺\)/);
   });
 
-  test("kişisel ücret: doğrulamanın örnekleri asistan kanalında maskeli; aynı veri MCP ve panel asistanı yolunda aynen", async () => {
+  test("kişisel ücret: doğrulamaların örnekleri asistan kanalında gizli, işletme faturaları görünür; aynı veri MCP ve panel asistanı yolunda aynen", async () => {
     await ayar(true);
     const soon = addDays(today, 2);
-    // Kapsamdaki tek tam zamanlı personel (ay özeti tek kişi) ve adı geçen ödeme
-    const [personel] = await db.insert(s.staff).values({ name: "Mehmet Kaya", netSalary: 31_111, branchId: branch() }).returning({ id: s.staff.id });
+    // Şubenin tek tam zamanlı personeli (ay özeti tek kişi) ve adı geçen ödeme; Ali Yıldız öteki şubede (tedarikçi adıyla aynı)
+    const personeller = await db
+      .insert(s.staff)
+      .values([
+        { name: "Mehmet Kaya", netSalary: 31_111, branchId: branch() },
+        { name: "Ali Yıldız", netSalary: 30_303, branchId: other() },
+      ])
+      .returning({ id: s.staff.id });
     const ornekler = [
       { title: "Ahmet maaş + SGK", kind: "odeme", amount: 41_234 },
       { title: "Zeynep haftalık ücret", kind: "odeme", amount: 7_321 },
@@ -253,49 +259,87 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       { title: "Ali prim", kind: "diger", amount: 2_468 },
       { title: "Ahmet maaş", kind: "vergi", amount: 29_876 },
       { title: "Mehmet'e 3.000 ₺", kind: "odeme", amount: 3_000 },
+      // Tür=Maaş, başlık nötr (önceki turun gerilemesi)
+      { title: "Barista", kind: "maas", amount: 27_777 },
+      { title: "Fatma abla", kind: "maas", amount: 9_000 },
+      { title: "Kasiyer", kind: "maas", amount: 26_543 },
+      { title: "Stajyer Elif", kind: "maas", amount: 8_765 },
     ] as const;
+    const sgk = { title: "SGK primi Kasım", kind: "vergi", amount: 10_765 } as const;
     const eklenen = await db
       .insert(s.reminders)
-      .values(ornekler.map((o) => ({ ...o, dueDate: soon, anchorDate: soon })))
+      .values([...ornekler, sgk].map((o) => ({ ...o, dueDate: soon, anchorDate: soon })))
       .returning({ id: s.reminders.id });
+    // Faturalar: tedarikçi adı personelin tam adı olan gizli; soyad, "ücret", "prim" taşıyan işletme faturaları görünür
+    const faturalar = await db
+      .insert(s.invoices)
+      .values(
+        [
+          { supplier: "Ali Yıldız", payable: 17_171 },
+          { supplier: "Kaya Un Değirmeni", payable: 12_340 },
+          { supplier: "Kargo ücreti", payable: 450 },
+          { supplier: "Prim Gıda", payable: 6_660 },
+          { supplier: "Muhtasar (ücret stopajı)", payable: 1_110 },
+        ].map((f) => ({ ...f, amount: f.payable, date: today, dueDate: soon, category: "Mal alışı", unpaid: true })),
+      )
+      .returning({ id: s.invoices.id });
     const [kisisel] = await db
       .insert(s.userReminders)
       .values({ userId: ids.admin, title: "Mehmet'e 3.000 ₺ avans", dueDate: today, anchorDate: today })
       .returning({ id: s.userReminders.id });
-    const ADLAR = /Ahmet|Zeynep|Ali prim|yevmiye Ali|Ayşe ikramiye|Mehmet/;
-    const TUTARLAR = /41234|41\.234|7321|7\.321|1987|1\.987|5432|5\.432|2468|2\.468|29876|29\.876|3\.000|31111|31\.111/;
+    const ADLAR = /Ahmet|Zeynep|Ali prim|yevmiye Ali|Ayşe ikramiye|Mehmet|Barista|Fatma|Kasiyer|Stajyer|Ali Yıldız/;
+    const TUTARLAR =
+      /41234|41\.234|7321|7\.321|1987|1\.987|5432|5\.432|2468|2\.468|29876|29\.876|3\.000|31111|31\.111|27777|27\.777|9000|9\.000|26543|26\.543|8765|8\.765|17171|17\.171|10765|10\.765/;
+    const GORUNUR = ["Kaya Un Değirmeni", "Kargo ücreti", "Prim Gıda", "Muhtasar (ücret stopajı)"];
     try {
       // Asistan kanalı
       const odeme = await (await cagir("odemeler", ids.accountant, "accountant", { aralik: "hafta", nakitPlani: true })).text();
       assert.doesNotMatch(odeme, ADLAR, "odemeler adı taşımamalı");
       assert.doesNotMatch(odeme, TUTARLAR, "odemeler tutarı taşımamalı");
-      const ob = JSON.parse(odeme) as { veri: { gizliKalem?: { adet: number }; nakitPlani?: { notlar: string[] } | null } };
-      assert.equal(ob.veri.gizliKalem?.adet, ornekler.length + 1, "örnekler + Zeynep maaşı");
+      const ob = JSON.parse(odeme) as { veri: { gizliKalem?: { adet: number; sgk?: { baslik: string }[] }; nakitPlani?: { notlar: string[] } | null; kalemler: { baslik: string }[] } };
+      assert.equal(ob.veri.gizliKalem?.adet, ornekler.length + 1 + 1 + 1, "örnekler + Zeynep maaşı + SGK + Ali Yıldız faturası");
+      assert.deepEqual(ob.veri.gizliKalem?.sgk?.map((x) => x.baslik), [sgk.title], "SGK'nın adı kalır, tutarı yok");
+      for (const g of GORUNUR) assert.ok(ob.veri.kalemler.some((k) => k.baslik === g), `işletme faturası görünür: ${g}`);
+      assert.doesNotMatch(odeme, /Personel ödemesi/);
       if (ob.veri.nakitPlani) assert.doesNotMatch(ob.veri.nakitPlani.notlar.join("\n"), /kişinin net maaşı/);
+      const ted = await (await cagir("tedarikci_ozeti", ids.accountant, "accountant", {})).text();
+      assert.doesNotMatch(ted, /Ali Yıldız|17171|17\.171/, "tedarikci_ozeti personel adlı tedarikçi");
+      // Tedarikçiler ekranının grubu adı parantezsiz yazar ("Muhtasar")
+      for (const g of ["Kaya Un Değirmeni", "Kargo ücreti", "Prim Gıda", "Muhtasar"]) assert.ok(ted.includes(`"ad":${JSON.stringify(g)}`), `tedarikçi görünür: ${g}`);
+      assert.equal((JSON.parse(ted) as { veri: { gizliKalem?: { adet: number } } }).veri.gizliKalem?.adet, 1);
       const bugun = await (await cagir("bugun_ozeti", ids.admin, "admin")).text();
       assert.doesNotMatch(bugun, ADLAR, "Bugün adı taşımamalı");
       assert.doesNotMatch(bugun, TUTARLAR, "Bugün tutarı taşımamalı");
       const bekleyen = await (await cagir("bekleyen_isler", ids.admin, "admin")).text();
       assert.doesNotMatch(bekleyen, /Mehmet|3\.000|avans/, "kişisel hatırlatıcı");
-      assert.match(bekleyen, /Kişisel hatırlatıcı \(personel\)/);
-      const ay = await (await cagir("ay_ozeti", ids.accountant, "accountant", {})).text();
+      assert.match(bekleyen, /Bu kanalda gösterilmeyen kalem/);
+      // Ay özeti şubede: tek tam zamanlı personel, personel, kira ve genel tek kovada
+      const ay = await (await cagir("ay_ozeti", ids.accountant, "accountant", { sube: branch() })).text();
       assert.doesNotMatch(ay, /31111|31\.111/, "ay özeti tek kişinin ücreti");
-      assert.match(ay, /tek kişi, tutar verilmez/);
+      assert.match(ay, /tek kalemde \(isletmeGiderleri\)/);
+      const ayG = (JSON.parse(ay) as { veri: { gerceklesen: Record<string, unknown> | null } }).veri.gerceklesen;
+      if (ayG) for (const k of ["personel", "kira", "genel"]) assert.equal(k in ayG, false, `ay özeti ${k} ayrı verilmez`);
 
       // Aynı veri Claude bağlantısı (MCP) ve panel asistanı yolunda: kural yok, adlar ve tutarlar önceki gibi
       const { TOOLS } = await import("../src/server/mcp/tools");
       const { withBranchScope, withBranchView, userBranchViewOf } = await import("../src/server/branch-scope");
-      const { odemelerInput, ayOzetiInput } = await import("../src/lib/mcp/schemas");
+      const { odemelerInput, ayOzetiInput, tedarikciOzetiInput } = await import("../src/lib/mcp/schemas");
       const { todayFor, pendingFor } = await import("../src/server/assistant-reads");
       const prefs = await userBranchViewOf(ids.admin);
       const mcp = (ad: string, args: unknown) =>
         withBranchView(prefs, () => withBranchScope("hepsi", () => TOOLS.find((t) => t.name === ad)!.run(args as never, { base: "http://localhost:3111", now: new Date() })));
       const mOdeme = JSON.stringify(await mcp("odemeler", odemelerInput.parse({ aralik: "hafta", nakitPlani: true })));
-      for (const o of ornekler) assert.ok(mOdeme.includes(JSON.stringify(o.title)), `MCP odemeler ${o.title}`);
+      for (const o of [...ornekler, sgk]) assert.ok(mOdeme.includes(JSON.stringify(o.title)), `MCP odemeler ${o.title}`);
       assert.match(mOdeme, /Zeynep maaşı/);
+      assert.match(mOdeme, /"Ali Yıldız"/);
+      assert.match(mOdeme, /10765/, "MCP SGK tutarı aynen");
       assert.doesNotMatch(mOdeme, /gizliKalem/);
-      const mAy = (await mcp("ay_ozeti", ayOzetiInput.parse({}))) as { personelNotu?: string };
+      const mTed = JSON.stringify(await mcp("tedarikci_ozeti", tedarikciOzetiInput.parse({})));
+      assert.match(mTed, /"Ali Yıldız"/, "MCP tedarikçi özeti aynen");
+      assert.doesNotMatch(mTed, /gizliKalem/);
+      const mAy = (await mcp("ay_ozeti", ayOzetiInput.parse({ sube: branch() }))) as { personelNotu?: string; gerceklesen: Record<string, unknown> | null };
       assert.equal(mAy.personelNotu, undefined, "MCP ay özeti aynen");
+      if (mAy.gerceklesen) assert.equal("personel" in mAy.gerceklesen, true);
       const ben = { id: ids.admin, name: "Yönetici Ayşe", email: "", role: "admin", branchId: null } as never;
       const pBugun = JSON.stringify(await withBranchView(prefs, () => withBranchScope("hepsi", () => todayFor(ben))));
       // Panel asistanında maaşın tutarı toplamda (28.000 + 1.500 + 2.500), asistan kanalında yalnız aidatlar (4.000)
@@ -305,7 +349,8 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     } finally {
       await db.delete(s.userReminders).where(eq(s.userReminders.id, kisisel.id));
       for (const r of eklenen) await db.delete(s.reminders).where(eq(s.reminders.id, r.id));
-      await db.delete(s.staff).where(eq(s.staff.id, personel.id));
+      for (const f of faturalar) await db.delete(s.invoices).where(eq(s.invoices.id, f.id));
+      for (const p of personeller) await db.delete(s.staff).where(eq(s.staff.id, p.id));
     }
   });
 
