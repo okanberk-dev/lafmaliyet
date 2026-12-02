@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.18.0 (2 Aralık 2026)
+
+**Genel bakış**
+- Genel bakış'ta yeni bir "İçgörüler" kartı var: son günlerin rakamlarından kendiliğinden çıkan kısa notlar. Her notta başlık, rakam, nedeni (nasıl hesaplandığı) ve "nereye bak" bağlantısı yazıyor; en önemli beşi görünüyor, "Tümü" ile hepsi açılıyor. Notlar: bu haftanın cirosu geçen haftaya (ve varsa geçen yılın aynı günlerine) göre, fiş sayısı ve ortalama fiş, ödenmez ve ikram oranı, kasanın art arda eksik çıkması, zayi maliyetinin ciroya oranı, personel giderinin ciroya oranı (yalnız yüzde; ad ya da maaş yazılmaz), maliyet oranı artan ve kâr marjı hedefin altına inen ürünler. Eşiği geçmeyen ya da verisi olmayan not hiç çıkmaz. Tuzla ve Marina ayrı hesaplanır; şube seçiliyken yalnız o şubenin notları görünür. Yapay zekâ kullanılmaz, rakamlar mevcut rakamlardan kurallarla çıkar; hiçbir rakam ya da ayar değişmedi.
+- Bugün ekranında (yönetici) bu notların en önemli üçü kısa hâliyle görünüyor.
+
 ## 0.16.0 (2 Aralık 2026)
 
 **Panelde anlaşılır adlar**
