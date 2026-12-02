@@ -13,14 +13,14 @@ import { signedRequest } from "@/lib/karaoke/signature";
 export const SITE_TIMEOUT_MS = 8000;
 
 /** Paylaşılan anahtar (iki projede aynı, en az 32 karakter); yoksa bağlantı kapalı */
-export function siteLinkSecret(): string | null {
-  const v = process.env.KARAOKE_SYNC_SECRET?.trim();
+export function siteLinkSecret(env: Readonly<Record<string, string | undefined>> = process.env): string | null {
+  const v = env.KARAOKE_SYNC_SECRET?.trim();
   return v && v.length >= 32 ? v : null;
 }
 
 /** Sitenin adresi (LAFFOGATO_URL; boşsa https://laffogato.net), sonda eğik çizgi yok */
-export function siteUrl(): string {
-  return (process.env.LAFFOGATO_URL?.trim() || "https://laffogato.net").replace(/\/+$/, "");
+export function siteUrl(env: Readonly<Record<string, string | undefined>> = process.env): string {
+  return (env.LAFFOGATO_URL?.trim() || "https://laffogato.net").replace(/\/+$/, "");
 }
 
 /**

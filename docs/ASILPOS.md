@@ -2256,6 +2256,45 @@ kısa ad, renk, gizli), kişi adları.
 - **Hız sınırı:** şube başına dakikada 12 istek (sunucu örneği başına sayılır); fazlası 429. İmzası tutmayan istek sayılmaz.
 - **Günlük:** `[asilpos menu] anahtar=<şube> kaynak=… isaret=… durum=200|304 kalem=… uygulanan=… kip=…`.
 
+### İşaretin taşıyıcıları (P4, 2 Aralık 2026)
+
+Kasa işaretin değiştiğini en geç 10 dakikalık bağlantı sorusundan öğrenir (tasarım §3.5 C). Daha hızlı öğrensin diye panel,
+işareti oynatan yazımdan sonra iki yere haber verir (tasarım §3.5 A ve B, §6.1):
+
+| | Hedef | İstek | Anahtar | Ne zaman gider |
+| --- | --- | --- | --- | --- |
+| A | Site | `POST {LAFFOGATO_URL}/api/panel/menu/mark` gövde `{"branch":"marina"}` | `KARAOKE_SYNC_SECRET` (menü ucunun imzası) | Site anahtarı tanımlı ve şube siteye bağlıysa (`siteBagli`: Tuzla, Marina) |
+| B | AsilPOS Uzaktan | `POST {ASILPOS_CLOUD_URL}/api/uzaktan/menu-isareti` gövde `{"sube":"marina","isaret":"41.1796436000"}` | `ASILPOS_UZAKTAN_PANEL_SECRET` | Anahtar en az 32 karakter ve kasaların ortak anahtarından (`ASILPOS_CLOUD_SECRET`) farklıysa; değilse **B kapalı, hiçbir istek gitmez** |
+
+- **İmza** iki hedefte de panelin site imzasıdır (`src/lib/karaoke/signature.ts`; kanonik metin zaman, yöntem, yol, sıralı
+  sorgu, gövdenin SHA-256'sı; `x-laf-timestamp`, `x-laf-signature: v1=…`). Site bunu `signedBy` ile, Uzaktan `verifyPush`
+  ile doğrular (kasa `api/_menu-isareti.ts`; Vercel'in `?yol=` yeniden yazımından önceki asıl yol imzalanır). Uzaktan kasanın
+  anahtarıyla gelen isteği 403, anahtarı yoksa 503 `not_configured` der; site panel anahtarı yoksa 503, kasanın anahtarına 403.
+  Online kanal, kapalı şube ve bilinmeyen şube için hiçbir şey gitmez. Uzaktan'ın kökü `ASILPOS_CLOUD_URL`'nin https kökeni
+  (eski adı da okunur), yoksa `lafpos.laffogato.net` (Merkez adresiyle aynı kural, `uzaktanKoku`).
+- **Yanıttan sonra:** `touchBranchMenu` sayacı yazımın işleminde artırır ve `menuIsaretiniTasi`'yı çağırır; o yalnız Next
+  `after` ile iş kurar (`src/server/asilpos/menu-isareti-tasiyici.ts`). Yazım hiçbir şey beklemez; hiçbir hedef hatası yazıma
+  ulaşmaz. İstek kapsamı dışında (betik) hiçbir şey yapılmaz. Tur şubenin o anki işaretini veritabanından okur (işlenmiş değer).
+- **Birleştirme ve sınır** (sunucu örneği ve şube başına): ilk tur 1 sn bekler (aynı yazımın dokunuşları birleşir), iki tur
+  arası en az 10 sn; tur sürerken gelen yazım bir sonraki turu ister ve o tur o anki işareti gönderir, art arda değişikliğin
+  sonuncusu da taşınır. Hedefe başarıyla gitmiş işaret yeniden gönderilmez; başarısız hedef sonraki turda yeniden denenir.
+  Tuzla ve Marina'nın sınırı ve durumu ayrıdır. Kasa zaten işaret başına bir kez ve en sık 60 sn'de bir çeker.
+- **Hata:** her istek en çok 5 sn bekler, yönlendirme izlenmez. 4xx, 5xx, zaman aşımı ve ağ hatası yutulur; tur günlüğe **tek
+  satır** yazar: `[asilpos menu-isareti] sube=marina isaret=41.1796436000 site=200 uzaktan=503` (`-`: gönderilmedi;
+  `zaman_asimi`, `ag_hatasi`; başarısızsa uyarı düzeyi). Anahtar, adres ve gövde yazılmaz. İşaret okunamazsa
+  `… isaret=? hata=<hatanın türü>`.
+- **Uç geç gelirse:** eski site (ucu yok) 404, eski Uzaktan 404 ya da 503 der; yutulur, kasa bağlantı sorusundan öğrenir.
+- **Anahtar (sahip girer):** Vercel'de **Asil yönetim panelinin** ve **AsilPOS Uzaktan'ın** projelerine
+  **aynı değerle** `ASILPOS_UZAKTAN_PANEL_SECRET` (en az 32 karakter, ör. `openssl rand -base64 48`; hiçbir kasa anahtarıyla
+  aynı olamaz). "Sensitive" işaretlenmez (sahibin kuralı: kendi sunucumuza taşınabilsin). Ekledikten sonra iki proje yeniden
+  yayınlanır. Değer kasaya gitmez (kurulum ve bağlantı yanıtı taşımaz). Değişimde Uzaktan'a önce eski değer
+  `ASILPOS_UZAKTAN_PANEL_SECRET_ONCEKI` olarak eklenir, sonra iki projede yeni değer yazılır. Anahtar yokken A ve C sürer.
+- **Geri alma:** kod geri alınır (göç yok); kasa işareti bağlantı sorusundan (≤ 10 dk) öğrenmeye döner. Yalnız B'yi kapatmak
+  için panelde anahtar silinir.
+- Testler: `tests/menu-isareti-tasiyici.test.ts` (imza iki ucun doğrulayıcısıyla ve paylaşılan vektörlerle; anahtar yok ya da
+  kısa → Uzaktan'a istek yok; sitesiz şube → siteye istek yok; 500, 404, 503, zaman aşımı → hata yok, tek satır, sır yok;
+  birleştirme ve 10 sn sınırı; işaret değişmediyse istek yok; Tuzla ve Marina ayrı; anahtar bağlantı yanıtında yok).
+
 ### Hata kodları
 
 | Durum | Gövde | Ne zaman | Kasa ne yapar |
@@ -2326,7 +2365,8 @@ kısa ad, renk, gizli), kişi adları.
 ### Dosyalar ve testler
 
 `src/lib/menu/pos-menu.ts` (saf: kip, işaret, sorgu, içerik, sayfa), `src/server/asilpos/menu.ts` (çekirdek),
-`src/app/api/panel/pos/menu/route.ts` (uç), `src/server/menu/sale-items.ts` (işaret ve okuyucu). Testler:
+`src/app/api/panel/pos/menu/route.ts` (uç), `src/server/menu/sale-items.ts` (işaret ve okuyucu),
+`src/lib/menu/isaret-tasiyici.ts` ve `src/server/asilpos/menu-isareti-tasiyici.ts` (işaretin taşıyıcıları, P4). Testler:
 `tests/kasa-menu-ucu.test.ts` (saf ve kaynaktan) ve `tests/kasa-menu-ucu-db.test.ts` (gerçek Postgres'te uçların
 kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat anı, kendini onarma, yazım yolları, kalemi
 değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın

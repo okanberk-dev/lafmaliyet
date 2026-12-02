@@ -9,6 +9,16 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## P4 (2 Aralık 2026): menü işaretinin taşıyıcıları (dal p4-menu-isaret-tasiyicilari)
+
+Tasarım `kasa-menu-panelden.md` §3.5 A ve B, §6.1, §11.1 P4. Saf kurallar `src/lib/menu/isaret-tasiyici.ts` (anahtar, hedefler, gövdeler,
+günlük satırı), sunucu `src/server/asilpos/menu-isareti-tasiyici.ts` (`menuIsaretiniTasi` → `after`; şube başına birleştirme döngüsü,
+hedef başına son başarılı işaret), çağıran `touchBranchMenu`. Sözleşme iki depodan doğrulandı: site `src/app/api/panel/menu/mark/route.ts`
+(`{branch}`, panel anahtarı, 503/401/403/400/413), kasa `api/_menu-isareti.ts` (`{sube, isaret}`, `verifyPush`, 503 `not_configured`,
+kasanın anahtarı 403). Uzaktan'ın kökü Merkez'inkiyle aynı kural (`uzaktanKoku`, `src/lib/yonetim-host.ts`). Sürüm 0.13.0.
+Bilinen sınır: sitenin pingiyle gelen eşitleme `after` içinde çalıştığından onun dokunuşu iç içe `after`la hemen başlar; ilk turun 1 sn
+beklemesi işlemin bitmesini bekler, daha uzun işlemde o tur eski işareti görür ve değişiklik bağlantı sorusuyla (≤ 10 dk) gelir.
+
 ## Hesap kuralı sürümü metni (2 Aralık 2026; dal hesap-kurali-metni)
 
 `src/app/panel/ayarlar/calc-version-card.tsx` açıklamasından "Muhasebe paketi bu kurala henüz geçmedi" kalktı (EX1 PR 11c, #276);
