@@ -6,6 +6,7 @@ import { SectionTabs } from "@/components/panel/section-tabs";
 import { PageSkeleton } from "@/components/ui/misc";
 import { staffDeleteBlockers } from "@/server/actions/costs";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { payrollRates } from "@/lib/bordro/payroll";
 import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
 import { shiftMonth } from "@/lib/calc/engine";
 import { staffWarnings } from "@/lib/calc/personnel";
@@ -86,6 +87,10 @@ async function StaffContent() {
     }),
   );
   const legal = rulesFor(Number(cur.slice(0, 4))).rules.sgk.isverenOran;
+  // Hesap kuralı sürümü 3 (EX1 PR 10): o aylarda SGK oranları bordro kuralından, alanlar salt okunur
+  const payrollOverrides = model.ds.payrollSettings?.overrides ?? {};
+  const legalMonths = Object.fromEntries(effectiveMonths.months.map((m) => [m, model.yasalBordroAt(m)]));
+  const legalRates = payrollRates(rulesFor(Number(cur.slice(0, 4)), payrollOverrides).rules);
   // Silinemeyecek kişiler ve nedeni sunucudaki kuraldan (saveStaff aynı kuralla reddeder); okunamazsa aynı kuralın istemci kopyası
   const blockersRes = await staffDeleteBlockers(model.staffList.map((x) => x.id));
   // Maaşlar bu aya (ayrılmışsa son ayına, başlamadıysa ilk ayına) göre; geçmiş ve silme izni ile
@@ -100,6 +105,8 @@ async function StaffContent() {
     userId: x.userId ?? null,
     personRef: x.personRef ?? null,
     calledDays: x.cost.calledDays,
+    // Hesap kuralı sürümü 3 ayında brüt ve maliyet yasal bordrodan (Gelir-gider'le aynı bağlam)
+    legal: model.legalInputOf(x, x.valueMonth),
     asilposDays: x.asilposDays,
     asilposMealDays: x.cost.asilposDays,
     asilposUnseen: x.asilposUnseen,
@@ -131,6 +138,9 @@ async function StaffContent() {
         ratesByMonth={ratesByMonth}
         sgkLegal={{ year: Number(cur.slice(0, 4)), rate: legal.value, full: legal.overrideMax ?? legal.value }}
         payrollNotices={pendingRulesNotices([cur, shiftMonth(cur, 2)])}
+        legalMonths={legalMonths}
+        legalRates={{ isciSgk: legalRates.isciSgk, isciIssizlik: legalRates.isciIssizlik, isverenSgk: legalRates.isverenSgk, isverenIssizlik: legalRates.isverenIssizlik }}
+        legalNew={model.yasalBordroAt(cur) ? { month: cur, cumPrev: 0, overrides: payrollOverrides } : null}
       />
     </>
   );

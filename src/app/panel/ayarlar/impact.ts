@@ -7,12 +7,13 @@ import { latestSalesMonth, onlineCoverFor, referenceSalesMonth, requiredDailyRev
 import type { Dataset, Settings } from "@/lib/calc/types";
 import { COMMISSION_CATEGORY, GOODS_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
 import { invoiceParts } from "@/lib/invoice-split";
+import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 
 /**
  * Önizleme için hesaplama motorunun ihtiyaç duyduğu en küçük veri: ürünler, reçeteler, hammaddeler, son satış ayının
  * ve su faturası ayının satış listesi, aynı ayların laffogato.net satışı (litre online siparişleri de sayar,
  * denetim E-57; şube seçiliyken su ayının bütün şubelerdeki satışı da, denetim 21 Kasım #4), SU GİDERİ satırları,
- * personel ve sabit giderler. Başabaş Genel bakış'takiyle aynı kalsın diye (denetim E-59, E-13) başabaşın düştüğü son
+ * personel (sürüm 3'ün bordro ayarları ve şubelerin ilk satış ayıyla) ve sabit giderler. Başabaş Genel bakış'takiyle aynı kalsın diye (denetim E-59, E-13) başabaşın düştüğü son
  * kapanmış online ay, her ay girilen harcamalar (geçen ay ve bu ay) ve bunlara bağlı fatura kategorisinin faturaları da
  * gelir. Öteki faturalar, sayımlar ve gelir-gider satırları ayarlardan etkilenmediği için gönderilmez.
  */
@@ -29,6 +30,8 @@ export type ImpactData = Pick<
   | "pnlEntries"
   | "staff"
   | "staffVersions"
+  | "payrollSettings"
+  | "firstSalesMonths"
   | "shifts"
   | "fixedExpenses"
   | "fixedExpenseVersions"
@@ -67,6 +70,13 @@ export function impactData(model: Model): ImpactData {
     pnlEntries: [],
     staff: ds.staff,
     staffVersions: ds.staffVersions,
+    // Hesap kuralı sürümü 3: yasal bordronun saklı ayarları ve işe başlama ayı boş kişinin başı (şubesinin ilk satış ayı).
+    // Ay bilgisi yukarıda kırpıldığı için personelin şubelerinin ilk satış ayı modelden gelir: önizleme Genel bakış'la aynı
+    // personel maliyetini bulur
+    ...(ds.payrollSettings ? { payrollSettings: ds.payrollSettings } : {}),
+    firstSalesMonths: Object.fromEntries(
+      [...new Set(ds.staff.map((x) => x.branchId ?? DEFAULT_BRANCH_ID))].map((b) => [b, model.firstSalesMonthOf(b)]),
+    ),
     // Part-time'ın çağrıldığı günler (Faz 5): yemek kartı tutarı önizlemede de günle (geçen aydan bu aya)
     shifts: (ds.shifts ?? []).filter((d) => d.date.slice(0, 7) >= from),
     fixedExpenses: ds.fixedExpenses,

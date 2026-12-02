@@ -2,6 +2,7 @@
 // Veritabanı satırlarıyla aynı şekle sahiptir ama hiçbir sunucu bağımlılığı yoktur;
 // hem sunucuda hem tarayıcıda (canlı hesap) kullanılabilir.
 
+import type { PayrollSettings } from "../bordro/settings";
 import type { SettingVersion } from "../month-settings";
 import type { SiteSalesMonth } from "../site-sales/schema";
 
@@ -636,6 +637,17 @@ export interface Dataset {
   staff: Staff[];
   /** Maaş değişiklikleri (yoksa her ay taban değer) */
   staffVersions?: StaffVersion[];
+  /**
+   * Bordronun saklı ayarları (src/lib/bordro/settings.ts; `tax.settings`): hesap döneminin başı ve SGK işveren payının elle
+   * değeri. Hesap kuralı sürümü 3 aylarında tam zamanlı kişinin yasal bordrosu bunlarla (nakit planıyla aynı); yoksa
+   * varsayılanlar (DEFAULT_PAYROLL_SETTINGS)
+   */
+  payrollSettings?: Pick<PayrollSettings, "periodStart" | "overrides">;
+  /**
+   * Şube → ilk satış ayı ("YYYY-MM"; hesap kuralı sürümü 3'te işe başlama ayı boş kişinin yasal bordrosu buradan). Yalnız ay
+   * bilgisi kırpılmış veride (Ayarlar önizlemesi, src/app/panel/ayarlar/impact.ts) verilir; yoksa motor ay bilgisinden bulur
+   */
+  firstSalesMonths?: Record<string, string | null>;
   /**
    * Vardiya planının çalışma günleri (shifts.kind = work; Faz 5): part-time kişinin çağrıldığı gün bunlardan sayılır
    * (şube + kişi anahtarı + ay). Şube seçiliyken o şubenin. Yoksa boş

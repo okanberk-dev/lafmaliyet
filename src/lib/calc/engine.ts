@@ -13,6 +13,8 @@ import { listDiscountOf } from "../cash-month";
 import { duplicateCellWarn, duplicateExpenses as findDuplicateExpenses, type DuplicateExpense } from "./duplicate-expense";
 import { fixedIdOfKey } from "../fixed-expense-rules";
 import { channelOf } from "../commission/channels";
+import { legalCumPrev, legalPayslip, type LegalPayslip, type LegalSlipInput } from "../bordro/payroll";
+import { DEFAULT_PAYROLL_SETTINGS } from "../bordro/settings";
 import { paidWithholdingRate } from "../bordro/stopaj";
 import { branchPosRateAt, monthSettingsResolver } from "../month-settings";
 import { money, monthLabel, num, pct, tl } from "../format";
@@ -387,6 +389,11 @@ export interface StaffCost {
    */
   asilposDays: number | null;
   total: number;
+  /**
+   * Hesap kuralı sürümü 3 (EX1 PR 10): tam zamanlı kişinin ayının yasal bordrosu (src/lib/bordro/payroll.ts legalPayslip).
+   * Yalnız `opts.legal` verilince var; sürüm 1 ve 2'de alan hiç yoktur (nesne bugünküyle bit düzeyinde aynı)
+   */
+  legal?: LegalPayslip;
 }
 
 export interface StaffCostOptions {
@@ -402,6 +409,12 @@ export interface StaffCostOptions {
    * null ya da verilmezse Ayarlar'daki gün. Part-time'da yalnız satıra yazılır
    */
   asilposDays?: number | null;
+  /**
+   * Hesap kuralı sürümü 3 (EX1 PR 10; motor `yasalBordro` ayında verir): tam zamanlı kişinin brütü, işçi kesintileri ve
+   * işveren payları Ayarlar'daki oranlarla değil yasal bordrodan (ay, yıl içi önceki ayların kümülatif matrahı, bordronun
+   * elle değerleri). Part-time'da kullanılmaz. Verilmezse bugünkü basit netten brüt
+   */
+  legal?: LegalSlipInput | null;
 }
 
 /** Yemek kartı ayda: günlük tutar × gün (işaretsiz kişide 0) */
@@ -423,8 +436,11 @@ export function staffShiftRef(s: Pick<Staff, "userId" | "personRef">): string | 
 
 /**
  * Kişinin aylık işveren maliyeti (Gelir-gider ve Maaşlar):
- * - tam zamanlı: brüt = net ÷ (1 − işçi kesintileri), işveren SGK + işsizlik brütten; ek ödemeler (yol, prim) ve yemek
- *   kartı brütleştirilmeden eklenir;
+ * - tam zamanlı, hesap kuralı sürümü 1 ve 2: brüt = net ÷ (1 − işçi kesintileri), işveren SGK + işsizlik brütten (Ayarlar'daki
+ *   oranlar); ek ödemeler (yol, prim) ve yemek kartı brütleştirilmeden eklenir;
+ * - tam zamanlı, sürüm 3 (`opts.legal`): tam ay yasal bordrosu (legalPayslip: gelir vergisi kümülatif matrahla, asgari ücret
+ *   istisnası, damga, PEK sınırı, kural tablosunun SGK oranları); işçi kesintileri = brüt − net (SGK, işsizlik, gelir ve damga
+ *   vergisi), maliyet = bordronun maliyeti (brüt + işveren payları + ek ödemeler + yemek kartı);
  * - part-time (Faz 5): günlük ücret × çağrıldığı gün + yemek kartı × çağrıldığı gün + ek ödeme; SGK brütleştirmesi yok
  *   (günlük ücret işletmenin gün başına maliyetidir). Günü bilinmeyen (bağlantısız) part-time'ın ücreti 0: tahmin yok
  */
@@ -448,13 +464,31 @@ export function staffCost(s: Staff, st: Settings, opts: StaffCostOptions = {}): 
       total: dailyWages + mealCard + s.extras,
     };
   }
+  const asilposDays = opts.asilposDays ?? null;
+  const mealDays = s.mealCard ? (asilposDays ?? opts.mealDays ?? st.mealCardDays) : 0;
+  const mealCard = mealCardOf(s, st, mealDays);
+  if (opts.legal) {
+    // Sürüm 3: tam ay yasal bordrosu (Gelir-gider gün oranını sonra uygular); ekler ve yemek kartı vergisiz, maliyete
+    const slip = legalPayslip(s.netSalary, opts.legal.month, opts.legal.cumPrev, { extras: s.extras + mealCard, overrides: opts.legal.overrides });
+    return {
+      staff: s,
+      gross: slip.gross,
+      deductions: kurus(slip.gross - s.netSalary),
+      employerSgk: slip.isverenSgk,
+      employerUnemployment: slip.isverenIssizlik,
+      mealCard,
+      mealDays,
+      dailyWages: 0,
+      calledDays: null,
+      asilposDays,
+      total: slip.cost,
+      legal: slip,
+    };
+  }
   const gross = s.netSalary / (1 - st.isciSgk - st.isciIssizlik);
   const deductions = gross * (st.isciSgk + st.isciIssizlik);
   const employerSgk = gross * st.isverenSgk;
   const employerUnemployment = gross * st.isverenIssizlik;
-  const asilposDays = opts.asilposDays ?? null;
-  const mealDays = s.mealCard ? (asilposDays ?? opts.mealDays ?? st.mealCardDays) : 0;
-  const mealCard = mealCardOf(s, st, mealDays);
   return {
     staff: s,
     gross,
@@ -473,7 +507,8 @@ export function staffCost(s: Staff, st: Settings, opts: StaffCostOptions = {}): 
 export type PersonnelSummary = ReturnType<typeof personnelSummary>;
 
 /**
- * Personel toplamları. `month` verilirse o ayda aralığı tutan personel o ayın maaşıyla (sürümler) sayılır;
+ * Personel toplamları. `legal` verilirse (hesap kuralı sürümü 3 ayı) tam zamanlı kişinin maliyeti yasal bordrodan
+ * (staffCost › legal). `month` verilirse o ayda aralığı tutan personel o ayın maaşıyla (sürümler) sayılır;
  * verilmezse (eski kullanım) yalnızca active bakılır ve taban değerler kullanılır. Net, brüt, kesintiler, işveren
  * payları, ekler ve `mealCard` tam zamanlıların (Gelir-gider'in maaş, maliyet − net ve yemek kartı satırları); part-time
  * kişiler `partTime`'da (ücret, yemek kartı, ek; Faz 5). `total` hepsini içerir. `calledDays`: part-time'ın çağrıldığı
@@ -487,10 +522,19 @@ export function personnelSummary(
   versions?: StaffVersion[],
   calledDays?: (s: Staff) => number | null,
   asilposDays?: (s: Staff) => number | null,
+  legal?: (s: Staff) => LegalSlipInput | null,
 ) {
   const list = month === undefined ? staff.filter((s) => s.active) : staff.filter((s) => inRange(s, month)).map((s) => staffAt(s, versions, month));
   const rows = list.map((s) =>
-    staffCost(s, st, isPartTime(s) ? { calledDays: calledDays?.(s) ?? null, asilposDays: asilposDays?.(s) ?? null } : { asilposDays: asilposDays?.(s) ?? null }),
+    staffCost(
+      s,
+      st,
+      isPartTime(s)
+        ? { calledDays: calledDays?.(s) ?? null, asilposDays: asilposDays?.(s) ?? null }
+        : legal
+          ? { asilposDays: asilposDays?.(s) ?? null, legal: legal(s) }
+          : { asilposDays: asilposDays?.(s) ?? null },
+    ),
   );
   const full = rows.filter((r) => !isPartTime(r.staff));
   const part = rows.filter((r) => isPartTime(r.staff));
@@ -831,13 +875,33 @@ export function personnelExtraText(
   ratio: number,
   days: number,
   dim: number,
+  legal = false,
 ): string {
   const parts = [
-    `çalışanların SGK + işsizlik kesintisi ${tl(p.deductions * ratio)}`,
+    `${legal ? "çalışanların SGK, işsizlik, gelir ve damga vergisi kesintisi" : "çalışanların SGK + işsizlik kesintisi"} ${tl(p.deductions * ratio)}`,
     `işveren SGK + işsizlik ${tl((p.employerSgk + p.employerUnemployment) * ratio)}`,
     `yemek / yol / prim ${tl(p.extras * ratio)}`,
   ];
-  return `Bu ay${Math.abs(ratio - 1) > 1e-9 ? ` (${days} / ${dim} gün)` : ""}: ${parts.join(", ")}.`;
+  return `Bu ay${Math.abs(ratio - 1) > 1e-9 ? ` (${days} / ${dim} gün)` : ""}: ${parts.join(", ")}.${legal ? ` ${PERSONNEL_LEGAL_NOTE}` : ""}`;
+}
+
+/** Hesap kuralı sürümü 3 ayında personel hücresinin notu (EX1 PR 10) */
+export const PERSONNEL_LEGAL_NOTE =
+  "Hesap kuralı sürümü 3: tam zamanlı kişilerin brütü ve işveren payı yasal bordrodan (gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası, damga vergisi, yılın SGK oranları); Maaşlar'daki SGK oranları bu ayda kullanılmaz.";
+
+/**
+ * Sürüm 3 ayında işe başlama ayı boş kişilerin uyarısı: yıl içi matrah varsayımla (şubesinin ilk satış ayından). Yalnız
+ * varsayım ayın rakamını etkilediğinde gösterilir (engine legalStartAssumed). İşe başlama ayını girmek kapanmış sürüm 3
+ * aylarının kümülatifini de değiştirir: metin bunu söyler
+ */
+export function legalStartAssumedText(people: readonly Pick<Staff, "name">[], names = true): string {
+  const who = names ? `${people.map((p) => p.name).join(", ")}: işe başlama ayı boş` : `${people.length} kişinin işe başlama ayı boş`;
+  return `${who}; yasal bordronun yıl içi matrahı şubesinin ilk satış ayından sayıldı (varsayım). Maaşlar'da işe başlama ayını girin (aynı yılın kapanmış aylarının personel gideri de değişebilir).`;
+}
+
+/** Sürüm 3 ayında yılın bordro değerleri tabloda yok ya da açıklanmamış: son bilinen yılın değerleriyle (tahmin) */
+export function legalEstimatedText(month: string): string {
+  return `${month.slice(0, 4)} bordro değerleri henüz açıklanmadı: yasal bordro son bilinen yılın değerleriyle hesaplandı (tahmin).`;
 }
 
 /**
@@ -1268,7 +1332,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   const stOf = (month: string): Settings => (month === stNow || !ds.settingVersions?.length ? st : resolveMonth(month));
   /**
    * Ayın hesap kuralı sürümü (EX1 PR 8; `hesapSurumu` ay ayarı, docs/AYARLAR.md §7): rakam değiştiren kuralın ayda işleyip
-   * işlemeyeceğini söyler. Kural koduna yalnız `tekKurus` aracılığıyla bakılır (tests/hesap-kurali-surumu.test.ts)
+   * işlemeyeceğini söyler. Kural koduna yalnız `tekKurus` (sürüm ≥ 2) ve `yasalBordro` (sürüm ≥ 3) aracılığıyla bakılır
+   * (tests/hesap-kurali-surumu.test.ts)
    */
   const calcVersionOf = (month: string): number => stOf(month).hesapSurumu;
   /**
@@ -1280,6 +1345,13 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
    * Ara değerler (stok, devir, ürün maliyeti, maliyet oranı, oranlar) her sürümde ham kalır; yuvarlama yalnız çıktıdadır
    */
   const tekKurus = (month: string): boolean => calcVersionOf(month) >= 2;
+  /**
+   * Sürüm 3: personel maliyeti yasal bordrodan (EX1 PR 10; sürüm 2'nin bütün kurallarını da taşır). Ayın sürümü 3 ve
+   * üstüyse tam zamanlı kişinin brütü, işçi kesintileri ve işveren payları Ayarlar'daki SGK oranlarıyla değil, yılın
+   * bordro kuralıyla ve yıl içi önceki ayların kümülatif matrahıyla hesaplanır (legalInputOf, staffCost › legal). Gün
+   * oranı, part-time ve yemek kartı aynı kalır. Sürüm 1 ve 2 aylar bugünkü basit netten brütle
+   */
+  const yasalBordro = (month: string): boolean => calcVersionOf(month) >= 3;
   const ingById = new Map(ds.ingredients.map((i) => [i.id, i]));
   const catById = new Map(ds.categories.map((c) => [c.id, c]));
   const productById = new Map(ds.products.map((p) => [p.id, p]));
@@ -2135,8 +2207,78 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     return asilposWorkedUnseen(ds.asilposWorked, x, month);
   }
 
+  // ------------------------------------------------------------------ Sürüm 3: yasal bordro (EX1 PR 10)
+  /** Bordronun saklı ayarları (hesap döneminin başı, SGK işveren payının elle değeri); yoksa varsayılan, nakit planı gibi */
+  const payrollSettings = ds.payrollSettings ?? DEFAULT_PAYROLL_SETTINGS;
+  const payrollPeriodMonth = payrollSettings.periodStart.slice(0, 7);
+  const firstSalesCache = new Map<string, string | null>();
+  /**
+   * Şubenin ilk satış ayı (cirosu girilmiş ilk ay): işe başlama ayı boş kişinin yasal bordrosu buradan başlar (nakit planının
+   * varsayımı, payroll.ts firstSalesMonth; burada kişinin şubesinin ayı). "Tümü"de şubenin ay bilgisi (byBranch; yoksa ayın
+   * kendisi), şube seçiliyken şubenin ayları: iki görünüm aynı ayı bulur, Tümü = Σ şube. İşletme geneli ay (companyMonths)
+   * bilerek kullanılmaz: şube seçiliyken Marina'nın rakamı Tuzla'nın satışına bağlanırdı (şube ayrımı,
+   * tests/sube-ayrimi-db.test.ts). Ay bilgisi kırpılmış veri (Ayarlar önizlemesi, src/app/panel/ayarlar/impact.ts) şubelerin
+   * ayını `ds.firstSalesMonths`'ta taşır
+   */
+  function firstSalesMonthOf(branchId: string | null | undefined): string | null {
+    const id = branchId ?? DEFAULT_BRANCH_ID;
+    if (ds.firstSalesMonths && id in ds.firstSalesMonths) return ds.firstSalesMonths[id];
+    if (!firstSalesCache.has(id)) {
+      const hit = [...ds.months]
+        .sort((a, b) => a.month.localeCompare(b.month))
+        .find((m) => ((ds.branchView || !m.byBranch ? m : m.byBranch[id])?.posRevenue ?? 0) > 0);
+      firstSalesCache.set(id, hit?.month ?? null);
+    }
+    return firstSalesCache.get(id)!;
+  }
+  /** Kişinin yasal bordrosunun ilk ayı: işe başlama ayı, boşsa şubesinin ilk satış ayı, o da yoksa hesap döneminin başı */
+  const legalStartOf = (x: Staff): string => x.startMonth ?? firstSalesMonthOf(x.branchId) ?? payrollPeriodMonth;
+  /** Kümülatif matrahın başı: yılbaşı, hesap döneminin başı ve kişinin ilk ayından en geç olanı */
+  const legalFromOf = (x: Staff, month: string): string => [`${month.slice(0, 4)}-01`, payrollPeriodMonth, legalStartOf(x)].reduce((a, b) => (a > b ? a : b));
+  const legalCumCache = new Map<string, number>();
+  /**
+   * Sürüm 3 ayında tam zamanlı kişinin bordro bağlamı (staffCost › legal): yıl içinde önceki ayların kümülatif matrahı,
+   * tam ay bordrolarıyla (gün oranı yok; kapalı ve sürüm 1/2 aylar dahil, onların Gelir-gider'i değişmez). Kümülatif
+   * yılbaşında, hesap döneminin başında ve kişinin ilk ayında sıfırdan başlar; part-time ay matrahı artırmaz. Sürüm 1/2 ayda
+   * ve part-time'da null
+   */
+  const staffRowById = new Map(ds.staff.map((r) => [r.id, r]));
+  function legalInputOf(row: Staff, month: string): LegalSlipInput | null {
+    // Ayın maaşı uygulanmış kopya gelebilir (personnelSummary): önceki ayların maaşı taban satırdan ve sürümlerden okunur
+    const x = staffRowById.get(row.id) ?? row;
+    if (!yasalBordro(month) || isPartTime(staffAtMonth(x, month))) return null;
+    const key = `${x.id}|${month}`;
+    let cumPrev = legalCumCache.get(key);
+    if (cumPrev === undefined) {
+      const prior: { month: string; net: number }[] = [];
+      for (let m = legalFromOf(x, month); m < month; m = shiftMonth(m, 1)) {
+        if (!inRange(x, m)) continue;
+        const at = staffAtMonth(x, m);
+        if (!isPartTime(at)) prior.push({ month: m, net: at.netSalary });
+      }
+      cumPrev = legalCumPrev(prior, month, payrollSettings.overrides);
+      legalCumCache.set(key, cumPrev);
+    }
+    return { month, cumPrev, overrides: payrollSettings.overrides };
+  }
+  /**
+   * Sürüm 3 ayında işe başlama ayı boş tam zamanlı kişiler (uyarı): yasal bordronun yıl içi matrahı şubesinin ilk satış
+   * ayından sayıldı (varsayım). Yalnız varsayım ayın rakamını etkiliyorsa: ilk satış ayı yılbaşından ve hesap döneminin
+   * başından sonraysa (örneğin ertesi yıl yılbaşı baskın: uyarı yok). Sürüm 1/2 ayda boş
+   */
+  function legalStartAssumed(month: string): Staff[] {
+    if (!yasalBordro(month)) return [];
+    return ds.staff.filter(
+      (x) =>
+        inRange(x, month) &&
+        !x.startMonth &&
+        !isPartTime(staffAtMonth(x, month)) &&
+        legalStartOf(x) > [`${month.slice(0, 4)}-01`, payrollPeriodMonth].reduce((a, b) => (a > b ? a : b)),
+    );
+  }
+
   const personnelCache = new Map<string, PersonnelSummary>();
-  /** O ayda çalışan personel, o ayın maaşıyla (part-time: Vardiya'da çağrıldığı günle; yemek kartı AsilPOS'un günüyle) */
+  /** O ayda çalışan personel, o ayın maaşıyla (part-time: Vardiya'da çağrıldığı günle; yemek kartı AsilPOS'un günüyle; sürüm 3'te tam zamanlı yasal bordrodan) */
   function personnelFor(month: string): PersonnelSummary {
     let p = personnelCache.get(month);
     if (!p) {
@@ -2147,6 +2289,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         ds.staffVersions,
         (x) => calledDaysOf(x, month),
         (x) => asilposMealDaysOf(x, month),
+        yasalBordro(month) ? (x) => legalInputOf(x, month) : undefined,
       );
       personnelCache.set(month, p);
     }
@@ -2227,7 +2370,11 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       cost: staffCost(
         cur,
         stOf(valueMonth),
-        isPartTime(cur) ? { calledDays: calledDaysOf(cur, valueMonth), asilposDays: asilposMealDaysOf(cur, valueMonth) } : { asilposDays: asilposMealDaysOf(cur, valueMonth) },
+        isPartTime(cur)
+          ? { calledDays: calledDaysOf(cur, valueMonth), asilposDays: asilposMealDaysOf(cur, valueMonth) }
+          : yasalBordro(valueMonth)
+            ? { asilposDays: asilposMealDaysOf(cur, valueMonth), legal: legalInputOf(x, valueMonth) }
+            : { asilposDays: asilposMealDaysOf(cur, valueMonth) },
       ),
       asilposDays: asilposDaysOf(cur, valueMonth),
       asilposUnseen: asilposUnseenOf(cur, valueMonth),
@@ -2863,6 +3010,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       ds.staffVersions,
       (x) => calledDaysOf(x, month, { planned: true }),
       (x) => asilposMealDaysOf(x, month),
+      yasalBordro(month) ? (x) => legalInputOf(x, month) : undefined,
     );
   }
   /**
@@ -3031,9 +3179,18 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     // Maliyet − net: çalışanların SGK + işsizlik kesintisi, işveren payları ve yemek / yol / prim ekleri (denetim E-44;
     // yalnız işveren payı değil). Yemek kartı kendi alt satırında (Faz 5). Hücre bu ayın bileşimini taşır
     addSection("personel", auto("personnel:employer", scaled ? scaled.total - scaled.net - scaled.mealCard : (fullTotal - pers.net - pers.mealCard) * ratio));
+    const legalMonth = fullRows.some((r) => r.legal);
     cells.get("personnel:employer")!.info = scaled
-      ? `${personnelExtraText(scaled, 1, dim, dim)} Her kişi kendi şubesinin günüyle oranlandı.`
-      : personnelExtraText(pers, ratio, days, dim);
+      ? `${personnelExtraText(scaled, 1, dim, dim, legalMonth)} Her kişi kendi şubesinin günüyle oranlandı.`
+      : personnelExtraText(pers, ratio, days, dim, legalMonth);
+    // Sürüm 3: işe başlama ayı boş kişinin yıl içi matrahı varsayımla; yılın bordro değerleri açıklanmadıysa son bilinen
+    // yılın değerleriyle (tutar hesaplandı, uyarı yalnız söyler)
+    const assumed = legalStartAssumed(month);
+    const legalWarn = [
+      ...(fullRows.some((r) => r.legal?.estimated) ? [legalEstimatedText(month)] : []),
+      ...(assumed.length ? [legalStartAssumedText(assumed, personal)] : []),
+    ];
+    if (legalWarn.length) cells.get("personnel:employer")!.warn = legalWarn.join(" ");
     // Yemek kartı (Faz 5): işaretli kişilerin günlük tutar × günü, brütleştirilmez; tam zamanlıda maaş gibi gün oranıyla,
     // part-time'da çağrıldığı günle. Kimsede yoksa (ve elle yazılmamışsa) hücre yok: tablo bu satırı göstermez, yemek kartı kullanmayan kurulumun görünümü değişmez
     // AsilPOS'ta çalıştığı günle sayılan yemek kartı (LM-4b; yalnız biten ay) gerçek gündür: gün oranıyla bir daha
@@ -3555,8 +3712,15 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     settings: st,
     /** Ayın ayarları (ay bazlı anahtarlar o ayda geçerli sürümden; docs/AYARLAR.md) */
     settingsAt: stOf,
-    /** Ayın hesap kuralı sürümü (şimdilik hiçbir kural bakmaz; ilk kullanan EX1 PR 9) */
+    /** Ayın hesap kuralı sürümü (kurallar tekKurus ve yasalBordro bayraklarından bakar) */
     hesapSurumuAt: calcVersionOf,
+    /** Ayda personel maliyeti yasal bordrodan mı (hesap kuralı sürümü 3; Maaşlar'ın SGK oranları o ayda salt okunur) */
+    yasalBordroAt: yasalBordro,
+    /** Sürüm 3 ayında tam zamanlı kişinin bordro bağlamı (Maaşlar ekranı aynı tutarı staffCost › legal ile bulur); yoksa null */
+    legalInputOf,
+    legalStartAssumed,
+    /** Şubenin ilk satış ayı (sürüm 3'te işe başlama ayı boş kişinin yasal bordrosunun başı; Ayarlar önizlemesine gider) */
+    firstSalesMonthOf,
     /**
      * Ay tek kuruş politikasında mı (sürüm ≥ 2): kural kodunun baktığı tek bayrak. Dışa aktarım ve muhasebe paketi kendi
      * toplamlarını bununla `money.ts`'in `ayKurus` / `ayToplam`'ından alır (EX1 PR 11c): sürüm 1 ayında bugünkü çıktı aynen
