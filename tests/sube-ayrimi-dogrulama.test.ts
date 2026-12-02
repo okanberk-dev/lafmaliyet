@@ -45,14 +45,14 @@ const REFS: DigestInvoiceRefs = {
   ],
 };
 
-test("sabah e-postası: şube grubu yalnız kendi ve işletme genelinin faturalarını, önerilerini ve sayılarını alır", () => {
+test("sabah e-postası: şube grubu yalnız kendi şubesinin faturalarını, önerilerini ve sayılarını alır (şubesizler firmaya giden e-postada)", () => {
   const g = groupInvoiceSection(SECTION, REFS, ["marina"]);
   assert.deepEqual(
     g.items.map((i) => i.supplier),
-    ["Marina Kahve", "Ortak Muhasebe", "Şubesiz Fatura"],
-    "öbür şubenin faturası yok; işletme geneli ve şubesi seçilmemiş her gruba (ödemelerin kuralı)",
+    ["Marina Kahve"],
+    "öbür şubenin, işletme geneli ve şubesi seçilmemiş fatura şube grubuna girmez (şube ayrımı 3: firmaya giden e-postada)",
   );
-  assert.equal(g.reviewCount, 2, "kontrol bekleyen: şubenin ve işletme genelinin");
+  assert.equal(g.reviewCount, 1, "kontrol bekleyen: yalnız şubenin");
   assert.equal(g.stockOnlyCount, 1);
   assert.deepEqual(g.priceHolds, { count: 2, fresh: 1, items: [{ name: "Süt", pct: 0.5 }, { name: "Şeker", pct: null }] }, "öbür şubenin faturasından gelen öneri yok");
   assert.equal(g.syncError, "hesabın hatası", "eşitleme hatası hesabın: her grupta");
@@ -62,12 +62,12 @@ test("sabah e-postası: şube grubu yalnız kendi ve işletme genelinin faturala
 test("sabah e-postası: bütün şubelerin grubu (boş) ve birden çok şubeli grup", () => {
   assert.equal(groupInvoiceSection(SECTION, REFS, []), SECTION, "firmaya giden e-posta olduğu gibi");
   const both = groupInvoiceSection(SECTION, REFS, ["marina", "tuzla"]);
-  assert.equal(both.items.length, 4);
-  assert.equal(both.reviewCount, 4);
+  assert.equal(both.items.length, 2);
+  assert.equal(both.reviewCount, 3);
   assert.equal(both.priceHolds?.count, 3);
   const none = groupInvoiceSection({ ...SECTION, priceHolds: null }, { ...REFS, holds: [] }, ["kadikoy"]);
   assert.equal(none.priceHolds, null, "önerisi olmayan grubun satırı yok");
-  assert.equal(none.reviewCount, 1, "yalnız işletme geneli");
+  assert.equal(none.reviewCount, 0, "şubesi o grupta olmayan kalem yok (işletme geneli firmaya giden e-postada)");
 });
 
 test("kaynak: gönderim ve önizleme grubun bölümünü kurar, grubun fatura haberi kendi bölümünden", () => {
@@ -108,7 +108,8 @@ test("kaynak: ekranlar önerileri önerenin şubesiyle, eylemler bütün şubele
 test("kaynak: Faturalar'ın cari bağları, Maaşlar'ın seçicisi ve Kullanıcılar seçimle (Mutabakat'ın yükleme penceresi bölümle kalktı)", () => {
   const cari = read("src/server/data/cari.ts");
   const links = cari.slice(cari.indexOf("export async function loadInvoiceCariLinks"), cari.indexOf("/** Kasa'da yöneticinin satır ipucu"));
-  assert.match(links, /const shown = invoiceScopeWhere\(scope \?\? \(await currentBranchScope\(\)\)\);/);
+  assert.match(links, /const shownScope = scope \?\? \(await currentBranchScope\(\)\);/);
+  assert.match(links, /const shown = invoiceScopeWhere\(shownScope, await sharedShownFor\(shownScope\)\);/);
   assert.equal(links.match(/\.innerJoin\(s\.invoices, /g)?.length, 2, "iki okuma da faturanın şubesiyle");
 
   const staff = read("src/server/data/staff-links.ts");

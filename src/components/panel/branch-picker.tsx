@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
@@ -11,6 +12,7 @@ import {
   type BranchScope,
   sortBranches,
 } from "@/lib/branches";
+import { BRANCH_VIEW_HREF } from "@/lib/branch-view";
 import { chooseBranchScope } from "@/server/actions/branches";
 
 import { useActionTransition } from "../ui/action-error";
@@ -28,7 +30,7 @@ import { BRANCH_LEAVE } from "../ui/leave-guard";
  *
  * Tek şube açıkken seçici gösterilmez: tek şubeli bir işletmeye "Tümü / Tuzla" sormak gürültü olur.
  */
-export function BranchPicker({ scope, branches, locked = false }: { scope: BranchScope; branches: readonly BranchRow[]; locked?: boolean }) {
+export function BranchPicker({ scope, branches, locked = false, companyWide = null }: { scope: BranchScope; branches: readonly BranchRow[]; locked?: boolean; companyWide?: string | null }) {
   const [pending, run] = useActionTransition();
   const router = useRouter();
   const pathname = usePathname();
@@ -94,6 +96,13 @@ export function BranchPicker({ scope, branches, locked = false }: { scope: Branc
           </option>
         ))}
       </Select>
+      {/* Şube seçiliyken firma geneline alınmış ekranlar (şube ayrımı 3): çipteki düğme tercihi hesaba kalıcı yazıyor, bu
+          işaret görünür izi; bağlantı Hesabım › Şube görünümü */}
+      {companyWide ? (
+        <Link href={BRANCH_VIEW_HREF} className="mt-1.5 block truncate rounded-md text-xs text-ink-mute underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-ink/30" data-company-wide-mark>
+          {companyWide}
+        </Link>
+      ) : null}
     </div>
   );
 }

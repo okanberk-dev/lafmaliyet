@@ -28,7 +28,7 @@ import { candidateOf, KASA_LOOKBACK_DAYS, kasaMatches, linkCandidates, type Kasa
 import { addDays, todayTR } from "@/lib/reminders";
 import { loadSupplierRefs, supplierSlugOf } from "@/server/data/suppliers";
 import type { Tx } from "@/server/cari/settle";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, sharedShownFor } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 
@@ -514,13 +514,15 @@ export async function loadExpectedDebtsByCard(): Promise<{ cardId: number; name:
  * bakiyeleri alanının kapsamı (şube ayrımı parça 6; src/lib/cari/branch-account.ts): "Tümü"de firmanın bütün hareketleri;
  * tek şubede borçlar (faturasız alım, eski borç) "İşletme geneli" yazısıyla, ödemelerden şubenin kasasından yapılanın
  * tamamı ve öbürlerinin şubenin (ve işletme genelinin) faturalarına sayılan kısmı (`branchPayments`). Öbür şubenin
- * faturası adıyla yazılmaz ("öbür şubenin faturası")
+ * faturası adıyla yazılmaz ("öbür şubenin faturası"). İşletme geneli kayıtlar alanı "Yalnız not" kipindeyse (varsayılan;
+ * `shared`, şube ayrımı 2) şube dosyasında işletme geneli fatura ve faturasız borç satırı da yok
  */
-export async function loadCariExport(scope: BranchScope = ALL_BRANCHES): Promise<CariExportRow[]> {
+export async function loadCariExport(scope: BranchScope = ALL_BRANCHES, shared?: boolean): Promise<CariExportRow[]> {
   const entries = await loadCardEntries();
   if (!entries.debts.length && !entries.payments.length) return [];
   const db = getDb();
   const branchMode = scope !== ALL_BRANCHES;
+  const sharedOn = !branchMode || (shared ?? (await sharedShownFor(scope)));
   const cardIds = [...new Set([...entries.debts, ...entries.payments].map((e) => e.supplierId))];
   const invoiceIds = [...new Set([...entries.allocations.flatMap((a) => (a.invoiceId !== null ? [a.invoiceId] : [])), ...entries.debts.flatMap((d) => (d.invoiceId !== null ? [d.invoiceId] : []))])];
   const [cards, invoices] = await Promise.all([
@@ -534,9 +536,9 @@ export async function loadCariExport(scope: BranchScope = ALL_BRANCHES): Promise
   ]);
   const cardName = new Map(cards.map((c) => [c.id, c.name]));
   // Şube kipinde öbür şubenin (ve şubesi seçilmemiş) faturası adıyla yazılmaz
-  const shownInvoice = new Set(invoices.filter((i) => !branchMode || invoiceInScope(i, scope)).map((i) => i.id));
+  const shownInvoice = new Set(invoices.filter((i) => !branchMode || invoiceInScope(i, scope, sharedOn)).map((i) => i.id));
   const invoiceName = new Map(invoices.map((i) => [i.id, shownInvoice.has(i.id) ? invoiceLabel(i) : OTHER_BRANCH_INVOICE]));
-  const debtName = new Map(entries.debts.map((d) => [d.id, debtLabel(d)]));
+  const debtName = new Map(entries.debts.map((d) => [d.id, sharedOn ? debtLabel(d) : "işletme geneli alım"]));
   const num2 = (v: number) => tl(v, 2).replace(/\s*₺$/u, "");
   const movement: Record<CostMode, string> = {
     fatura: "Faturasız alım (faturası gelecek)",
@@ -546,6 +548,8 @@ export async function loadCariExport(scope: BranchScope = ALL_BRANCHES): Promise
   };
   const rows: CariExportRow[] = [];
   for (const d of entries.debts) {
+    // Faturasız borç firmanın: "Yalnız not" kipinde şube dosyasında yok
+    if (!sharedOn) continue;
     const paid = round2(entries.allocations.filter((a) => a.debtId === d.id || a.originDebtId === d.id).reduce((x, a) => x + a.amount, 0));
     rows.push({
       date: d.date,
@@ -599,7 +603,9 @@ export const OTHER_BRANCH_INVOICE = "öbür şubenin faturası";
  */
 export async function loadInvoiceCariLinks(scope?: BranchScope): Promise<Record<number, InvoiceCariLinks>> {
   const db = getDb();
-  const shown = invoiceScopeWhere(scope ?? (await currentBranchScope()));
+  const shownScope = scope ?? (await currentBranchScope());
+  // İşletme geneli faturaların cari bağları yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse (şube ayrımı 2)
+  const shown = invoiceScopeWhere(shownScope, await sharedShownFor(shownScope));
   const [allocs, debts] = await Promise.all([
     db
       .select({ invoiceId: s.supplierAllocations.invoiceId, amount: s.supplierAllocations.amount, date: s.supplierEntries.date, method: s.supplierEntries.method, card: s.suppliers.name })

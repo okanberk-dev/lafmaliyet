@@ -81,8 +81,8 @@ export function digestHoldsPart(holds: DigestInvoiceRefs["holds"]): DigestInvoic
 
 /**
  * Şubeye bağlı alıcı grubunun fatura bölümü (şube ayrımı doğrulaması, 27 Kasım 2026): yeni faturalar ve kontrol
- * bekleyenler grubun şubelerinin ve işletme genelinin (şubesi seçilmemiş fatura her gruba: ödemelerin kuralı,
- * `digestItemBranch` + `digestItemInGroup`), onay bekleyen fiyatlar önerinin faturasının şubesiyle (`holdInScope`:
+ * bekleyenler yalnız grubun şubelerinin (işletme geneli ve şubesi seçilmemiş fatura firmaya giden e-postada; şube ayrımı 3,
+ * 2 Aralık 2026: `digestItemBranch` + `digestItemInGroup`), onay bekleyen fiyatlar önerinin faturasının şubesiyle (`holdInScope`:
  * şubesi boş faturanın önerisi her gruba). Eşitleme hatası hesabın (her grupta); kasadan faturalı alımları çağıran süzer.
  * Önceden yalnız kasadan faturalı alımlar süzülüyordu: Marina'ya bağlı alıcıların e-postası Tuzla'nın yeni faturasını
  * adıyla ve tutarıyla listeliyor, sayılara katıyordu. Boş grup (bütün şubeler) olduğu gibi

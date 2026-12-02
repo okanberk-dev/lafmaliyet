@@ -60,7 +60,7 @@ async function CashPlanContent() {
       notes={notes}
       flow={flow}
       scopeChip={<BranchViewChip area="nakit" className="mb-4" />}
-      scopeNote={flow ? branchFlowNote(flow.name) : null}
+      scopeNote={flow ? branchFlowNote(flow.name, flow.hidden) : null}
     />
   );
 }

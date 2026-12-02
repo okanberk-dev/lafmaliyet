@@ -30,6 +30,7 @@ describe("faturanın şubesi: veritabanında", { skip: !SERVER_URL && "FATURA_SU
   let suppliers: typeof import("../src/server/actions/suppliers");
   let dataset: typeof import("../src/server/data/dataset");
   let box: typeof import("../src/server/data/invoice-branch");
+  let branchScope: typeof import("../src/server/branch-scope");
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -59,6 +60,7 @@ describe("faturanın şubesi: veritabanında", { skip: !SERVER_URL && "FATURA_SU
     suppliers = await import("../src/server/actions/suppliers");
     dataset = await import("../src/server/data/dataset");
     box = await import("../src/server/data/invoice-branch");
+    branchScope = await import("../src/server/branch-scope");
   });
 
   after(async () => {
@@ -237,8 +239,13 @@ describe("faturanın şubesi: veritabanında", { skip: !SERVER_URL && "FATURA_SU
       inv("2026-11-20", "Seçilmemiş", 100),
     ]);
     const names = async (scope: string) => (await dataset.loadModel({ scope })).ds.invoices.map((i) => i.supplier).sort();
-    assert.deepEqual(await names("tuzla"), ["Muhasebe", "Tuzla faturası"]);
-    assert.deepEqual(await names("marina"), ["Marina faturası", "Muhasebe"]);
+    // İşletme geneli kayıtlar "Yalnız not" kipinde (varsayılan; şube ayrımı 2): işletme geneli fatura şubenin listesinde yok
+    assert.deepEqual(await names("tuzla"), ["Tuzla faturası"]);
+    assert.deepEqual(await names("marina"), ["Marina faturası"]);
+    // "Tutarla göster": şubenin ve işletme genelinin
+    const shown = (scope: string) => branchScope.withBranchView({ ortak_gider: "firma" }, async () => (await dataset.loadModel({ scope })).ds.invoices.map((i) => i.supplier).sort());
+    assert.deepEqual(await shown("tuzla"), ["Muhasebe", "Tuzla faturası"]);
+    assert.deepEqual(await shown("marina"), ["Marina faturası", "Muhasebe"]);
     assert.deepEqual(await names("hepsi"), ["Marina faturası", "Muhasebe", "Seçilmemiş", "Tuzla faturası"]);
     assert.deepEqual(await box.unassignedInvoiceCount(db), { count: 1, total: 100 });
   });

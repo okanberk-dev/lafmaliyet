@@ -93,11 +93,12 @@ export async function queryLotRows(db: Pick<DB, "select">, extra?: SQL): Promise
  * nakit alım, bağlanmamış ürün) havuzda görünmez: havuz yettiği sürece sayılan miktar eski faturalara dağılır, yalnız
  * havuzun karşılamadığı kalan ay sonu fiyatıyla. docs/STOK-DEGERLEME.md §2
  */
-export async function queryPurchaseLots(db: DB, scope: BranchScope = ALL_BRANCHES): Promise<PurchaseLot[]> {
-  // Stok değeri alanının şube kipi (şube ayrımı parça 5; `scope` bir şube): şubenin ve işletme genelinin faturaları
-  // (invoiceScopeWhere). Öbür şubenin ve şubesi seçilmemiş faturanın partisi bu şubenin havuzunda değil: havuzun
-  // karşılamadığı miktar ay sonu fiyatıyla (sayım ekranı kapsamı yazar)
-  return buildLots(await queryLotRows(db, invoiceScopeWhere(scope)));
+export async function queryPurchaseLots(db: DB, scope: BranchScope = ALL_BRANCHES, shared = true): Promise<PurchaseLot[]> {
+  // Stok değeri alanının şube kipi (şube ayrımı parça 5; `scope` bir şube): şubenin faturaları; işletme geneli faturalar
+  // yalnız `shared` iken (İşletme geneli kayıtlar alanı "Tutarla göster"; şube ayrımı 2; invoiceScopeWhere). Öbür şubenin ve
+  // şubesi seçilmemiş faturanın partisi bu şubenin havuzunda değil: havuzun karşılamadığı miktar ay sonu fiyatıyla (sayım
+  // ekranı kapsamı yazar)
+  return buildLots(await queryLotRows(db, invoiceScopeWhere(scope, shared)));
 }
 
 /** Tutarlılık alanının şube kipinde alınan miktar (şube ayrımı parça 5) */

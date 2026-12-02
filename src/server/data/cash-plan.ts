@@ -4,13 +4,13 @@ import { eq } from "drizzle-orm";
 
 import type { Model } from "@/lib/calc/engine";
 import { buildCashPlan, goodsRows, parseCashPlanState, planCashReports, planInputFromModel, SALES_LOOKBACK_DAYS, type CashPlan, type CashPlanInput, type CashPlanState } from "@/lib/cash-plan";
-import { BRANCH_PLAN_EXCLUDED, branchCashFlow, branchPlanWithoutTax, isTaxPlanReminder, ownPlanInvoice, sharedPlanIdsOf, type BranchCashFlow } from "@/lib/cash-plan-branch";
+import { BRANCH_PLAN_EXCLUDED, branchCashFlow, branchPlanWithoutTax, hideSharedFlow, isTaxPlanReminder, ownPlanInvoice, sharedPlanIdsOf, type BranchCashFlow } from "@/lib/cash-plan-branch";
 import type { PayrollSettings } from "@/lib/bordro/settings";
 import { addDays, type UpcomingItem } from "@/lib/reminders";
 import { unreachable } from "@/lib/unreachable";
 import { loadExpectedDebtsByCard } from "@/server/data/cari";
 import { ALL_BRANCHES, tillBranches, type BranchRow, type BranchScope } from "@/lib/branches";
-import { withBranchScope } from "@/server/branch-scope";
+import { sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { loadPayrollSettings } from "@/server/data/bordro";
 import { loadModel } from "@/server/data/dataset";
 import { listBranches } from "@/server/branches";
@@ -198,5 +198,7 @@ export async function loadAreaCashPlan(area: BranchScope, company: { model?: Mod
     listBranches(),
   ]);
   const name = branches.find((b) => b.id === area)?.name ?? area;
-  return { ...own, flow: branchCashFlow(firm.view.plan, sharedPlanIdsOf(firm.upcoming), name) };
+  const flow = branchCashFlow(firm.view.plan, sharedPlanIdsOf(firm.upcoming), name);
+  // İşletme geneli kayıtlar "Yalnız not" kipinde (varsayılan): İşletme geneli satırı tutarsız ve adsız, yalnız not
+  return { ...own, flow: (await sharedShownFor(area)) ? flow : hideSharedFlow(flow) };
 }

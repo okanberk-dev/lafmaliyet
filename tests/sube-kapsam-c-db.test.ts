@@ -162,11 +162,8 @@ describe("şube kapsamı C: veritabanında", { skip: !SERVER_URL && "SUBE_C_TEST
     const marina = await loadStaffLateEdits("2026-10", MARINA);
     assert.deepEqual(
       marina.map((e) => [e.name, e.saves, e.items]).sort(),
-      [
-        ["Ayşe", 1, 3],
-        ["Deniz", 1, 1],
-      ],
-      "Tuzla'nın kaydı Marina'da sayılmaz; şubesiz eski kayıt sayılır",
+      [["Ayşe", 1, 3]],
+      "Tuzla'nın kaydı Marina'da sayılmaz; şubesiz eski kayıt da şubenin uyarısında değil, Tümü'de (şube ayrımı 3)",
     );
     const all = await loadStaffLateEdits("2026-10", ALL_BRANCHES);
     assert.equal(all.reduce((a, e) => a + e.items, 0), 6);
@@ -179,8 +176,10 @@ describe("şube kapsamı C: veritabanında", { skip: !SERVER_URL && "SUBE_C_TEST
       { name: "Marina kira", section: "kira", amount: 40_000, branchId: MARINA },
       { name: "Muhasebe", section: "genel", amount: 5_000, branchId: null },
     ]);
+    // İşletme geneli kalem yalnız İşletme geneli kayıtlar "Tutarla göster" kipinde aday (şube ayrımı 2; varsayılan "Yalnız not")
     const marina = await loadFixedForReminders(db, "2026-11", MARINA);
-    assert.deepEqual(marina.candidates.map((c) => c.name).sort(), ["Marina kira", "Muhasebe"]);
+    assert.deepEqual(marina.candidates.map((c) => c.name).sort(), ["Marina kira"]);
+    assert.deepEqual((await loadFixedForReminders(db, "2026-11", MARINA, true)).candidates.map((c) => c.name).sort(), ["Marina kira", "Muhasebe"]);
     assert.equal(marina.all.length, 3);
     assert.equal((await loadFixedForReminders(db, "2026-11")).candidates.length, 3);
   });
@@ -279,8 +278,12 @@ describe("şube kapsamı C: veritabanında", { skip: !SERVER_URL && "SUBE_C_TEST
       { email: "patron@test.local", branchIds: [] },
       { email: "marina-mudur@test.local", branchIds: [MARINA] },
     ]);
-    // İşletme geneli ödeme (iki grubun e-postasında) ve Tuzla kasasından faturalı alım (yalnız bütün şubelerinkinde)
-    await db.insert(s.reminders).values({ title: "Muhasebe ücreti", kind: "kira", amount: 1000, dueDate: today, anchorDate: today, repeat: "none", remindDaysBefore: 0 });
+    // İşletme geneli ödeme (yalnız firmaya giden e-postada; şube ayrımı 3), Marina'nın ödemesi (Marina grubunun e-postasında) ve
+    // Tuzla kasasından faturalı alım (yalnız bütün şubelerinkinde)
+    await db.insert(s.reminders).values([
+      { title: "Muhasebe ücreti", kind: "kira", amount: 1000, dueDate: today, anchorDate: today, repeat: "none", remindDaysBefore: 0 },
+      { title: "Marina kirası", kind: "kira", amount: 700, dueDate: today, anchorDate: today, repeat: "none", remindDaysBefore: 0, branchId: MARINA },
+    ]);
     await db.insert(s.cashOuts).values({ branchId: TUZLA, date: today, kind: "harcama", amount: 250, store: "Tuzla Toptan", docType: "e_arsiv", createdByName: "Deniz" });
     const sent: { to: string[]; subject: string; text: string }[] = [];
     let failTo: string | null = "patron@test.local";
@@ -301,7 +304,8 @@ describe("şube kapsamı C: veritabanında", { skip: !SERVER_URL && "SUBE_C_TEST
       assert.equal(digestStep(first).code, "error", "Günlük işler hatayı görür");
       assert.deepEqual(sent.map((m) => m.to), [["marina-mudur@test.local"]]);
       assert.match(sent[0].subject, /^Marina: /);
-      assert.match(sent[0].text, /Muhasebe ücreti/);
+      assert.match(sent[0].text, /Marina kirası/);
+      assert.doesNotMatch(sent[0].text, /Muhasebe ücreti/, "işletme geneli ödeme şube grubunun e-postasına girmez, firmaya giden e-postadadır");
       assert.doesNotMatch(sent[0].text, /Tuzla Toptan/, "Tuzla kasasından çıkan alım Marina'nın e-postasına girmez");
       const logged = await db.select({ key: s.notificationLog.key, ok: s.notificationLog.ok }).from(s.notificationLog);
       assert.ok(!logged.some((l) => l.ok), `ortak anahtar yazılmadı: ${JSON.stringify(logged)}`);
@@ -314,6 +318,7 @@ describe("şube kapsamı C: veritabanında", { skip: !SERVER_URL && "SUBE_C_TEST
       const patron = sent.find((m) => m.to.includes("patron@test.local"));
       assert.ok(patron, "bütün şubelerin e-postası gitti");
       assert.match(patron.text, /Muhasebe ücreti/);
+      assert.match(patron.text, /Marina kirası/, "firmaya giden e-posta bütün şubelerin ödemesini içerir");
       assert.match(patron.text, /Tuzla Toptan/);
       // Artık hepsi gitti: anahtar yazıldı, üçüncü gönderim yok
       sent.length = 0;

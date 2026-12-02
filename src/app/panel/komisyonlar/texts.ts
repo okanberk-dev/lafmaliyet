@@ -204,6 +204,8 @@ export function commissionBranchModeNote(name: string): { title: string; text: s
 
 /** İşletmenin raporunun katlı bölümünün alt satırı (şube kipi) */
 export const COMPANY_REPORT_FOLD = "Komisyon faturaları, oranlar ve bütün kanalların hakedişi; bütün şubelerin satışıyla";
+/** Şube kipinde İşletme geneli kayıtlar "Yalnız not" iken işletmenin raporunun yerine geçen not (şube ayrımı 2) */
+export const COMPANY_REPORT_NOTE = "Komisyon faturaları, oranlar ve bütün kanalların hakedişi işletmenin raporudur; bu şubenin ekranında yalnız şubenin payı yazılır, rapor Tümü'de.";
 
 /**
  * Şube payı kartının alt satırı (BranchShareCard; şubenin raporunun grupları, GroupMonth.unbranded): şubenin markası

@@ -19,7 +19,7 @@ import { pendingHoldSummary } from "@/server/data/price-holds";
 import { stockOnlyIds } from "@/server/data/stock-only-invoices";
 import { loadCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadCariIndex, type CariIndex } from "@/server/data/cari";
-import { branchWhereWithShared, withBranchScope } from "@/server/branch-scope";
+import { branchWhere, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { latestParasutRun } from "@/server/jobs/runs";
@@ -60,9 +60,13 @@ export { APP_URL, invoiceNewsOf, renderDigest } from "./digest-template";
  * hesabıyla yapılır: liste bütün faturalarla kurulur, sonra süzülür. Verilmezse (sabah e-postası, haftalık özet)
  * bütün ödemeler. "Tümü"nde şubeye ait hatırlatıcının başlığına şubesi eklenir ("Kira · Marina").
  */
-export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchScope } = {}) {
+export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchScope; shared?: boolean } = {}) {
   const db = getDb();
   const single = scope.branch && scope.branch !== ALL_BRANCHES ? scope.branch : null;
+  // İşletme geneli kayıtlar (şubesiz hatırlatıcı, "İşletme geneli" fatura, faturasız borç) şube kipinde yalnız İşletme geneli
+  // kayıtlar alanı "Tutarla göster" kipindeyse listede; "Yalnız not" kipinde (varsayılan) listede değil, `sharedHidden` sayısında
+  // (şube ayrımı 2, 2 Aralık 2026). `scope.shared` verilmezse kişinin tercihi (sharedShownFor); "Tümü"de hepsi
+  const shared = single ? (scope.shared ?? (await sharedShownFor(single))) : true;
   // Bir kez çalışan söz (sorgu kurucusu her `then`de yeniden çalışırdı): liste ve cari okuması paylaşır
   const rowsP = Promise.resolve(
     db
@@ -85,6 +89,8 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
   );
   const [settings, reminders, rows, index] = await Promise.all([
     loadNotifySettings(),
+    // Şube kipinde şubenin ve işletme geneli (şubesiz) hatırlatıcılar okunur; işletme geneli olanlar "Yalnız not" kipinde
+    // aşağıda listeden çıkar ve sayılır (kalemin sayısı için okunmaları gerekir)
     db
       .select()
       .from(s.reminders)
@@ -110,18 +116,22 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
   const up = upcomingWithCari({ reminders: labelled, invoices, debts, credit: index.credit, hints, hrefOf: index.hrefOf }, today, opts);
   // Faturanın şubesi: alanın şube kipinde süzmek ve sabah e-postasında kalemi şubesinin alıcısına göndermek için
   const invoiceBranches = new Map<number, InvoiceBranchRef>(rows.map((r) => [r.id, { branchId: r.branchId, companyWide: r.companyWide }]));
-  const scoped = scopeUpcoming({ items: up.items, later: up.later, covered: up.covered }, single ?? ALL_BRANCHES, (id) => invoiceBranches.get(id));
+  const reminderBranches = new Map<number, string | null>(reminders.map((r) => [r.id, r.branchId]));
+  const scoped = scopeUpcoming({ items: up.items, later: up.later, covered: up.covered }, single ?? ALL_BRANCHES, (id) => invoiceBranches.get(id), { shared, reminderBranch: (id) => reminderBranches.get(id) ?? null });
   const items = scoped.items;
   // Takvim için: vadesi listenin ufkundan sonra olan faturalar ve faturasız borçlar (listede ve e-postada yer almaz)
   const laterInvoices: UpcomingItem[] = scoped.later;
   return {
     today,
     settings,
-    reminders,
+    // Şube kipinde "Yalnız not": işletme geneli hatırlatıcılar şubenin hatırlatıcı listesinde de yok
+    reminders: single && !shared ? reminders.filter((r) => r.branchId === single) : reminders,
     items,
     laterInvoices,
     covered: scoped.covered,
     shared: scoped.shared,
+    /** "Yalnız not" kipinde şubenin listesine girmeyen işletme geneli kalem sayısı (tek satır not; tutar ve ad yok) */
+    sharedHidden: scoped.hidden,
     unassigned: scoped.unassigned,
     invoiceBranches,
     cari: cariSummary(index, single),
@@ -529,11 +539,13 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
 }
 
 /**
- * Son gönderimler (ekrandaki günlük). `scope`: tek şube seçiliyken o şubenin (gün sonu, AsilPOS, vardiya, şubeye bağlı
- * alıcının e-postası) ve şubesiz (işletme geneli e-postalar, 0101'den önceki) kayıtlar (şube ayrımı)
+ * Son gönderimler (ekrandaki günlük). `scope`: tek şube seçiliyken yalnız o şubenin kayıtları (gün sonu, AsilPOS, vardiya,
+ * şubeye bağlı alıcının e-postası); şubesiz kayıtlar (firmaya giden e-postalar, 0101'den önceki) şubenin listesinde değil,
+ * Tümü'de (şube ayrımı 3, 2 Aralık 2026; önceden her şubede görünüyordu: Marina'da Tuzla'nın eski gün sonu e-postaları).
+ * "Tümü"de hepsi
  */
 export async function recentNotifications(limit = 12, scope: BranchScope = ALL_BRANCHES) {
-  return getDb().select().from(s.notificationLog).where(branchWhereWithShared(s.notificationLog.branchId, scope)).orderBy(desc(s.notificationLog.sentAt)).limit(limit);
+  return getDb().select().from(s.notificationLog).where(branchWhere(s.notificationLog.branchId, scope)).orderBy(desc(s.notificationLog.sentAt)).limit(limit);
 }
 
 /** Deneme e-postası: kayıtlı gönderenle, etkin adreslere (personel ya da pasif hesabın adresi düşer; `skipped` onlar) */

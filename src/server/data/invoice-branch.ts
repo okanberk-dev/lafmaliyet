@@ -17,6 +17,7 @@ import {
 import { listBranches } from "@/server/branches";
 import { cardResolver } from "@/server/cari/settle";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { invoiceScopeWhere } from "@/server/invoice-scope";
 
 /**
  * Faturanın şubesinin okumaları (docs/SUBE.md › Faturanın şubesi): "Şubesi seçilmemiş" kutusu ve uyarısı, kanıta dayalı
@@ -29,6 +30,20 @@ export async function unassignedInvoiceCount(db: DB = getDb()): Promise<{ count:
     .select({ n: sql<number>`count(*)`.mapWith(Number), total: sql<number>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}), 0)`.mapWith(Number) })
     .from(s.invoices)
     .where(and(isNull(s.invoices.branchId), eq(s.invoices.companyWide, false)));
+  return { count: row?.n ?? 0, total: row?.total ?? 0 };
+}
+
+/**
+ * İşletme geneli faturaların sayısı ve KDV hariç tutarı: tek şube seçiliyken İşletme geneli kayıtlar alanı "Yalnız not"
+ * kipindeyse (şube ayrımı 2) Faturalar'ın tek satır notu ("N işletme geneli fatura · Tümü'de"; tutar ekrana yazılmaz,
+ * yalnız sayı). "Tümü"de hepsi zaten listede: 0
+ */
+export async function sharedInvoiceCount(scope: BranchScope, db: DB = getDb()): Promise<{ count: number; total: number }> {
+  if (scope === ALL_BRANCHES) return { count: 0, total: 0 };
+  const [row] = await db
+    .select({ n: sql<number>`count(*)`.mapWith(Number), total: sql<number>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}), 0)`.mapWith(Number) })
+    .from(s.invoices)
+    .where(and(invoiceScopeWhere(scope, true), isNull(s.invoices.branchId)));
   return { count: row?.n ?? 0, total: row?.total ?? 0 };
 }
 

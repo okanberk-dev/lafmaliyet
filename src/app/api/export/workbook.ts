@@ -1235,6 +1235,11 @@ function addConsistency(
   sectionRow(ws, "a", `3) BULGULAR VE NOTLAR${opts.firmFindings ? " · Firma geneli (bulgunun şubesi yok)" : ""}`);
   subHeaderRow(ws, { a: "Başlık", b: "Bölüm", c: "Durum", d: "Ayrıntı" });
   const sorted = [...findings].sort((x, y) => Number(x.resolved) - Number(y.resolved) || x.section.localeCompare(y.section, "tr-TR"));
+  if (opts.firmFindings) {
+    // Şube dosyasında bulgular listelenmez (bulgunun şubesi yok; şube ayrımı 3, 2 Aralık 2026): yalnız sayı, liste Tümü'de
+    ws.addRow({ a: findings.length ? `${findings.length} bulgu · Tümü'de (bulguların şubesi yok; şube dosyasında listelenmez)` : "Kayıtlı bulgu yok." });
+    return;
+  }
   for (const f of sorted) ws.addRow({ a: f.title, b: f.section, c: f.resolved ? "Çözüldü" : "Açık", d: f.detail });
   if (!findings.length) ws.addRow({ a: "Kayıtlı bulgu yok." });
 }

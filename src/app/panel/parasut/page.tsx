@@ -13,7 +13,7 @@ import { taxConfirmCopy } from "@/lib/parasut/company";
 import { missingSettings, settingsView } from "@/lib/parasut/settings";
 import { packEvidence, sameFactor } from "@/lib/product-match";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { unassignedInvoiceCount } from "@/server/data/invoice-branch";
@@ -106,6 +106,8 @@ async function ParasutContent() {
   // Şube başına Paraşüt hesabı: seçili şubenin hesabı ("Tümü": varsayılan şubeninki); bağlantı, eşitleme geçmişi,
   // imleçler ve Paraşüt'ten gelen faturaların sayıları bu hesabın
   const [account, accounts, scope, branches] = await Promise.all([parasutAccountForScope(), loadParasutAccounts(), currentBranchScope(), listBranches()]);
+  // İşletme geneli faturalar şube kipinde yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse sayılır (şube ayrımı 2)
+  const shared = await sharedShownFor(scope);
   const mine = invoiceAccountWhere(account);
   const [runs, rules, links, ingredients, unlinked, invoiceRows, cursorRow, pendingRow, [lineReads], ignored, newestLines, readState, returnsRow, negatives, settings, invoicesExist, unassigned, supplierRules] = await Promise.all([
     db.select().from(s.parasutSyncRuns).where(eq(s.parasutSyncRuns.account, account)).orderBy(desc(s.parasutSyncRuns.startedAt)).limit(8),
@@ -137,7 +139,7 @@ async function ParasutContent() {
       .from(s.ingredients)
       .orderBy(asc(s.ingredients.name)),
     // Bekleyen ürünler: tek şube seçiliyken o şubenin ve işletme genelinin faturalarından (docs/SUBE.md › Faturanın şubesi)
-    unlinkedProducts(40, scope),
+    unlinkedProducts(40, scope, shared),
     // Paraşüt'e bağlı faturalar ay ve tür kırılımıyla: kartın sayısı da dökümü de bu satırlardan (breakdowns.ts)
     db
       .select({
@@ -150,7 +152,7 @@ async function ParasutContent() {
         review: sql<number>`count(*) filter (where ${s.invoices.needsReview})`.mapWith(Number),
       })
       .from(s.invoices)
-      .where(and(eq(s.invoices.source, "parasut"), mine, invoiceScopeWhere(scope)))
+      .where(and(eq(s.invoices.source, "parasut"), mine, invoiceScopeWhere(scope, shared)))
       .groupBy(invoiceMonth, s.invoices.origin, hasBill, hasEInvoice),
     db.select().from(s.integrationState).where(eq(s.integrationState.key, parasutKey(CURSOR_KEY, account))).limit(1),
     db.select().from(s.integrationState).where(eq(s.integrationState.key, parasutKey(PENDING_KEY, account))).limit(1),
@@ -162,7 +164,7 @@ async function ParasutContent() {
         pending: sql<number>`count(*) filter (where ${s.invoices.ublReadAt} is null)`.mapWith(Number),
       })
       .from(s.invoices)
-      .where(and(isNotNull(s.invoices.eInvoiceId), isNull(s.invoices.externalId), mine, invoiceScopeWhere(scope))),
+      .where(and(isNotNull(s.invoices.eInvoiceId), isNull(s.invoices.externalId), mine, invoiceScopeWhere(scope, shared))),
     ignoredProducts(),
     // Bağlı her ürünün en yeni kalemi: adındaki paket boyu bağlantının çarpanıyla tutuyor mu (Kontrol edilecek bağlantılar)
     db
@@ -184,7 +186,7 @@ async function ParasutContent() {
     db
       .select({ date: s.invoices.date, supplier: s.invoices.supplier, payable: s.invoices.payable, supplierTaxNumber: s.invoices.supplierTaxNumber })
       .from(s.invoices)
-      .where(and(lt(s.invoices.payable, 0), invoiceScopeWhere(scope))),
+      .where(and(lt(s.invoices.payable, 0), invoiceScopeWhere(scope, shared))),
     // Bağlantı ayarları: alan alan panel, yoksa (varsayılan hesapta) ortam değişkeni (client_secret'ın değeri ekrana gitmez)
     loadParasutSettings(account),
     // Paraşüt'ten fatura geldiyse firma numarası panelden değiştirilemez

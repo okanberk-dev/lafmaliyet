@@ -7,7 +7,9 @@ import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { addDays, todayTR } from "@/lib/reminders";
 import { accountOf, type CariAccount } from "@/lib/cari/account";
 import type { CariMethod } from "@/lib/cari/balance";
-import { branchAccountOf, branchPayments, sharedCariOf, sharedCariParts, type SharedCari } from "@/lib/cari/branch-account";
+import { branchAccountOf, branchPayments, sharedCariHidden, sharedCariOf, sharedCariParts, type SharedCari } from "@/lib/cari/branch-account";
+import { isCompanyWide } from "@/lib/invoice-branch";
+import { sharedShownFor } from "@/server/branch-scope";
 import { candidateOf, linkCandidates } from "@/lib/cari/match";
 import { DEFAULT_PARASUT_ACCOUNT, parasutKey } from "@/lib/parasut/accounts";
 import { getDb, schema as s } from "@/server/db";
@@ -210,12 +212,18 @@ export type LedgerGroup = SupplierGroup<LedgerRow, SupplierCard> & {
  * kurulur (src/lib/cari/branch-account.ts), `shared` firmanın faturasız borcu ve hesaptaki parası (İşletme geneli
  * satırı); `allInvoices` bütün faturalar (cari düzenleme ve ekstre firmanındır). Kapsamda faturası, faturasız borcu ya
  * da hesabında parası olmayan tedarikçi listede yok (`keepAll`: tedarikçinin sayfası adresiyle her tedarikçiyi bulur).
- * "Tümü"de `shared` null, `invoices` = `allInvoices`
+ * "Tümü"de `shared` null, `invoices` = `allInvoices`. İşletme geneli kayıtlar alanı "Yalnız not" kipindeyse (varsayılan) şube
+ * kipinde işletme geneli faturalar `invoices`'ta ve bakiyede yok, `shared` tutarsız (`hidden` sayısı), `sharedHidden` toplam sayı (öteki kiplerde null)
  */
-export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts: { keepAll?: boolean } = {}) {
+export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts: { keepAll?: boolean; shared?: boolean } = {}) {
   const [cards, invoices, notify, entries] = await Promise.all([loadSupplierCards(), loadLedgerInvoices(), loadNotifySettings(), loadCardEntries()]);
   const today = todayTR();
   const single = scope === ALL_BRANCHES ? null : scope;
+  // İşletme geneli kayıtlar (işletme geneli fatura, faturasız borç, hesaptaki para) şube kipinde yalnız İşletme geneli kayıtlar
+  // alanı "Tutarla göster" kipindeyse bakiyede ve İşletme geneli satırında; "Yalnız not" kipinde (varsayılan) yalnız sayıda
+  // (`sharedHidden`; şube ayrımı 2, 2 Aralık 2026). `opts.shared` verilmezse kişinin tercihi (sharedShownFor)
+  const sharedOn = single ? (opts.shared ?? (await sharedShownFor(single))) : true;
+  let sharedHidden = 0;
   // Cari hesap (docs/TEDARIKCILER.md "Hesap hareketleri"): kartın elle kayıtları faturalarıyla birlikte; kayıt yokken
   // `account` faturaların özetiyle aynı
   const groups = groupSuppliers(invoices, cards, { today, termDays: notify.invoiceTermDays }).flatMap((g): LedgerGroup[] => {
@@ -237,8 +245,9 @@ export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts
       p.map((x) => ({ date: x.date, amount: x.amount, method: x.method, items: mine!.allocations.filter((a) => a.paymentId === x.id).length })).sort((a, b) => b.date.localeCompare(a.date));
     if (!single) return [{ ...g, allInvoices: g.invoices, account: full, shared: null, lastEntry, cariPayments: payments(mine?.payments ?? []) }];
     // Şube kipi: şubenin bakiyesi ve İşletme geneli satırı
-    const branch = branchAccountOf({ invoices: g.invoices, payments: mine?.payments, allocations: mine?.allocations }, single, { today, termDays: g.termDays, quietInvoiceIds: quiet });
-    const shared = sharedCariOf(full);
+    const branch = branchAccountOf({ invoices: g.invoices, payments: mine?.payments, allocations: mine?.allocations }, single, { today, termDays: g.termDays, quietInvoiceIds: quiet, sharedInvoices: sharedOn });
+    const shared = sharedOn ? sharedCariOf(full) : sharedCariHidden(full, g.invoices.filter((i) => i.unpaid && isCompanyWide(i)).length);
+    sharedHidden += shared.hidden ?? 0;
     if (!opts.keepAll && !branch.invoices.length && !sharedCariParts(shared)) return [];
     const mineBranch = mine ? branchPayments(mine.payments, mine.allocations, new Set(branch.invoices.map((i) => i.id)), single) : [];
     return [
@@ -254,7 +263,8 @@ export async function loadSupplierLedger(scope: BranchScope = ALL_BRANCHES, opts
       },
     ];
   });
-  return { today, termDays: notify.invoiceTermDays, groups, scope };
+  // `sharedHidden`: "Yalnız not" kipinde işletme geneli kayıtların toplam sayısı; öteki kiplerde null
+  return { today, termDays: notify.invoiceTermDays, groups, scope, sharedHidden: single && !sharedOn ? sharedHidden : null };
 }
 
 /** Kartın kayıtları ve onlara (ya da onlardan) yazılan dağıtımlar */

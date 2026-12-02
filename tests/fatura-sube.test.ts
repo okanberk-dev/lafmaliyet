@@ -72,14 +72,18 @@ test("kapsam: Tümü'de hepsi; tek şubede o şubenin ve işletme genelinin fatu
   for (const r of [tuzla, marina, shared, none]) assert.equal(invoiceInScope(r, "hepsi"), true);
   assert.deepEqual([tuzla, marina, shared, none].map((r) => invoiceInScope(r, "tuzla")), [true, false, true, false]);
   assert.deepEqual([tuzla, marina, shared, none].map((r) => invoiceInScope(r, "marina")), [false, true, true, false]);
+  // İşletme geneli kayıtlar "Yalnız not" kipindeyken (şube ayrımı 2) işletme geneli fatura şubenin kapsamında değil
+  assert.deepEqual([tuzla, marina, shared, none].map((r) => invoiceInScope(r, "tuzla", false)), [true, false, false, false]);
+  assert.deepEqual([tuzla, marina, shared, none].map((r) => invoiceInScope(r, "hepsi", false)), [true, true, true, true], "Tümü'de kip yok");
   // Sunucunun koşulu aynı kuralı söyler (src/server/invoice-scope.ts)
   const src = read("src/server/invoice-scope.ts");
-  assert.match(src, /scope === ALL_BRANCHES \? undefined : or\(eq\(s\.invoices\.branchId, scope\), eq\(s\.invoices\.companyWide, true\)\)/);
+  assert.match(src, /if \(scope === ALL_BRANCHES\) return undefined;/);
+  assert.match(src, /shared \? or\(eq\(s\.invoices\.branchId, scope\), eq\(s\.invoices\.companyWide, true\)\) : eq\(s\.invoices\.branchId, scope\)/);
   // Okuyanlar o koşulu kullanır: Faturalar / Gelir-gider / Maliyet (loadModel), Paraşüt'ün bekleyen ürünleri ve sayıları
-  assert.match(read("src/server/data/dataset.ts"), /from\(s\.invoices\)\.where\(invoiceScopeWhere\(scope\)\)/);
-  assert.match(read("src/server/parasut/sync.ts"), /invoiceScopeWhere\(scope\)/);
-  assert.match(read("src/app/panel/parasut/page.tsx"), /unlinkedProducts\(40, scope\)/);
-  assert.match(read("src/app/panel/parasut/page.tsx"), /mine, invoiceScopeWhere\(scope\)/);
+  assert.match(read("src/server/data/dataset.ts"), /from\(s\.invoices\)\.where\(invoiceScopeWhere\(scope, /);
+  assert.match(read("src/server/parasut/sync.ts"), /invoiceScopeWhere\(scope, withShared\)/);
+  assert.match(read("src/app/panel/parasut/page.tsx"), /unlinkedProducts\(40, scope, shared\)/);
+  assert.match(read("src/app/panel/parasut/page.tsx"), /mine, invoiceScopeWhere\(scope, shared\)/);
   // Eski kural (şubesi boş = her şubede) faturada kalmadı
   assert.doesNotMatch(read("src/server/data/dataset.ts"), /branchWhereWithShared\(s\.invoices\.branchId/);
 });

@@ -59,6 +59,20 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   canlıda tekrar görülürse tarayıcıda `document.querySelectorAll('input')` ve Activity ağacı bakılacak. Testler `tests/yeni-kayit-sube*.test.ts`, `tests/sube-toplu-atama*.test.ts`. Sıradaki: şube ayrımı PR-2 (işletme geneli
   kayıtlar şube görünümünde yalnız not), PR-3 (kayıt defterleri ve görünüm işareti).
 
+- **SA-2: şube ayrımı 2 ve 3, şube seçiliyken işletme geneli kayıtlar yalnız not ve kayıt defterleri** (2 Aralık; dal `sa2-sube-secili-yalniz-sube`; panel 0.10.0;
+  [docs/SUBE.md › İşletme geneli kayıtlar](docs/SUBE.md#işletme-geneli-kayıtlar-şube-seçiliyken-yalnız-not-şube-ayrımı-2-ve-3-2-aralık-2026), denetim
+  `sube-ayrimi-denetim-2-aralik.md` PR-2 ve PR-3): `ortak_gider` alanı **İşletme geneli kayıtlar** oldu; "Yalnız not" kipinde (varsayılan,
+  muhasebeci dahil; bütün alanların varsayılanı artık "Yalnız şube") işletme geneli hatırlatıcı/ödeme, fatura, faturasız borç, harcama, sabit gider ve yatırım
+  şubenin listesine, toplamına ve sayısına girmez, yerinde tek satır "N işletme geneli kayıt · Tümü'de" (Ödemeler, Faturalar, Tedarikçiler,
+  Nakit planı, Komisyon; zilde tek satır); "Tutarla göster" bugünkü davranış. Okumalar tek işleve bağlı (`sharedShownFor`): `loadUpcoming`,
+  `loadModel` (Faturalar, dışa aktarım), `loadSupplierLedger`, `loadAreaCashPlan`, `loadPurchaseLots`, `loadRecentPaid`, `heldCounts`,
+  `loadInvestments`, `loadFixedForReminders`, `loadCariExport`, Paraşüt sayıları, bağlantı ve asistan (`odemeler`, `tedarikci_ozeti`).
+  Şube kipinde İşlem geçmişi, Son gönderimler, zilin kapalı gün satırları, sayım uyarısı yalnız şubenin kaydı; Tutarlılık bulguları "N bulgu ·
+  Tümü'de"; sabah e-postasının şube grubu yalnız kendi şubesinin kalemi (`digestItemInGroup`); şube seçicinin altında ve telefon üst
+  çubuğunda "N ekran firma geneli · Hesabım" işareti. Göç yok. Testler `tests/sube-secili-yalniz-sube.test.ts`,
+  `tests/sube-ayrimi-ortak-db.test.ts` ("IZ-ORTAK"), eski testlerin yeni kurala göre güncellenmesi. Sıradaki: canlıda sahibin hesabındaki
+  tercihlerin kontrolü (hepsi zaten "Yalnız şube").
+
 - **MK4-b tasarımı: ModPOS'un görünen izleri ve verisinin panele alınması** (1 Aralık; dal `mk4b-modpos-veri-tasarim`; yalnız belge,
   [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) ve
   [envanter eki](docs/planlar/modpos-veri-aktarimi-envanter.md)): ModPOS tablolarını okuyan 11 ve yazan 3 yol, görünen "ModPOS" metninin

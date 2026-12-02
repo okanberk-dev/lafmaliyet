@@ -292,15 +292,25 @@ export function supplierSummary(
  * bakiyesine girmeyen faturasız borç ve hesaptaki para. `tedarikci` verilirse o adla eşleşen tedarikçilerin, yoksa
  * hepsinin toplamı. Tedarikçi adı, IBAN ya da not gönderilmez
  */
-export function sharedCariAnswer(
-  groups: readonly (Pick<LedgerGroupLike, "name" | "names" | "keys"> & { shared?: { debtOpen: number; debtOpenCount: number; credit: number } | null })[],
-  tedarikci?: string,
-): { faturasizBorc: { adet: number; tutar: number }; hesaptakiOdeme: number; aciklama: string } {
+type SharedCariGroups = readonly (Pick<LedgerGroupLike, "name" | "names" | "keys"> & { shared?: { debtOpen: number; debtOpenCount: number; credit: number; hidden?: number } | null })[];
+type SharedCariFull = { faturasizBorc: { adet: number; tutar: number }; hesaptakiOdeme: number; aciklama: string };
+type SharedCariCount = { isletmeGeneliKayitSayisi: number; aciklama: string };
+/** `hiddenTotal`: "Yalnız not" kipi (şube ayrımı 2; `loadSupplierLedger().sharedHidden`): verilirse yalnız işletme geneli kayıt sayısı (tutar ve ad yok) */
+export function sharedCariAnswer(groups: SharedCariGroups, tedarikci?: string, hiddenTotal?: null): SharedCariFull;
+export function sharedCariAnswer(groups: SharedCariGroups, tedarikci: string | undefined, hiddenTotal: number | null): SharedCariFull | SharedCariCount;
+export function sharedCariAnswer(groups: SharedCariGroups, tedarikci?: string, hiddenTotal?: number | null): SharedCariFull | SharedCariCount {
   const { exact, partial } = tedarikci ? matchSuppliers(groups, tedarikci) : { exact: groups, partial: [] };
   const list = (exact.length ? exact : partial).map((g) => g.shared).filter((x): x is NonNullable<typeof x> => Boolean(x));
+  if (hiddenTotal !== undefined && hiddenTotal !== null) {
+    return {
+      isletmeGeneliKayitSayisi: tedarikci ? list.reduce((a, x) => a + (x.hidden ?? 0), 0) : hiddenTotal,
+      aciklama:
+        "Şube görünümü, İşletme geneli kayıtlar 'Yalnız not' kipinde: bakiye yalnız bu şubeye seçilmiş faturalardan; işletme geneli faturalar, faturasız borç ve hesaptaki ödeme bakiyeye girmez, yalnız sayısı yazılır (tutar ve ad yok; Tümü'de görünür).",
+    };
+  }
   return {
     faturasizBorc: { adet: list.reduce((a, x) => a + x.debtOpenCount, 0), tutar: r2(list.reduce((a, x) => a + x.debtOpen, 0)) },
     hesaptakiOdeme: r2(list.reduce((a, x) => a + x.credit, 0)),
-    aciklama: "Şube görünümünde bakiye yalnız bu şubenin ve işletme genelinin faturalarından; faturasız borç ve hesaptaki ödeme firmanın, bakiyeye girmez.",
+    aciklama: "Şube görünümünde (İşletme geneli kayıtlar 'Tutarla göster' kipinde) bakiye bu şubenin ve işletme genelinin faturalarından; faturasız borç ve hesaptaki ödeme firmanın, bakiyeye girmez.",
   };
 }

@@ -194,6 +194,9 @@ describe("şube görünümü: veritabanında", { skip: !SERVER_URL && "SUBE_GORU
     await signIn("zeynep");
     asAction();
     assert.equal(await scope.currentBranchView("odemeler"), "sube");
+    // Şube ayrımı 2 (2 Aralık 2026): muhasebecinin varsayılanı da "Yalnız not"
+    assert.equal(await scope.currentBranchView("ortak_gider"), "sube", "Yalnız not");
+    assert.deepEqual(await action.saveBranchView({ area: "ortak_gider", mode: "firma" }), { ok: true, data: { prefs: { ortak_gider: "firma" } } });
     assert.equal(await scope.currentBranchView("ortak_gider"), "firma", "Tutarla göster");
     assert.deepEqual(await action.saveBranchView({ area: "ortak_gider", mode: "sube" }), { ok: true, data: { prefs: { ortak_gider: "sube" } } });
     assert.equal(await scope.currentBranchView("ortak_gider"), "sube");

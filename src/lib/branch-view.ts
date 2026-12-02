@@ -60,7 +60,7 @@ const SUBE_FIRMA = { sube: "Yalnız şube", firma: "Firma geneli" } as const;
 export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
   odemeler: {
     label: "Ödemeler ve faturalar",
-    help: "Yalnız şube: şubenin ve işletme genelinin ödemeleri, şubeye seçilmiş faturalar; Bugün, zil, Genel bakış ve e-posta da.",
+    help: "Yalnız şube: şubenin ödemeleri ve şubeye seçilmiş faturaları; Bugün, zil, Genel bakış ve e-posta da. İşletme geneli ödemeler ve faturalar İşletme geneli kayıtlar alanına göre (varsayılan: yalnız not).",
     modes: SUBE_FIRMA,
     firmOnly: "Faturasız cari borç ve dağıtılmamış ödeme her görünümde firmanın (İşletme geneli bölümünde)",
     defaults: { admin: "sube", accountant: "sube" },
@@ -68,39 +68,39 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
   },
   nakit: {
     label: "Nakit planı",
-    help: "Yalnız şube: şubenin nakit akışı (satış tahmini, kasa devri, ödemeleri, faturaları, maaşları, sabit giderleri); işletme geneli tek satırda. Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür.",
+    help: "Yalnız şube: şubenin nakit akışı (satış tahmini, kasa devri, ödemeleri, faturaları, maaşları, sabit giderleri); işletme geneli ödemeler İşletme geneli kayıtlar alanına göre (varsayılan: tek satır not, tutar ve ad yok). Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür.",
     modes: SUBE_FIRMA,
     firmOnly: "Açılış bakiyesi, vergi ve SGK ödemeleri her görünümde firmanın",
-    defaults: { admin: "sube", accountant: "firma" },
+    defaults: { admin: "sube", accountant: "sube" },
     screens: ["/panel/hatirlaticilar/nakit"],
   },
   tutarlilik: {
     label: "Tutarlılık",
     help: "Yalnız şube: şubenin satışı ve Z'si, reçete kullanımı, sayımı ve zayisi; alım yalnız şubeye seçilmiş faturalardan.",
     modes: SUBE_FIRMA,
-    firmOnly: "Bulgular her görünümde firmanın (şube sütunu yok)",
-    defaults: { admin: "sube", accountant: "firma" },
+    firmOnly: "Bulgular firmanın (şube sütunu yok): şube görünümünde yalnız sayısı, liste Tümü'de",
+    defaults: { admin: "sube", accountant: "sube" },
     screens: ["/panel/tutarlilik"],
   },
   tedarikciler: {
     label: "Tedarikçi bakiyeleri",
-    help: "Yalnız şube: şubenin faturaları, onlara yapılan ödemeler ve şubenin kasasından ödemeler; faturasız borç İşletme geneli satırında.",
+    help: "Yalnız şube: şubenin faturaları, onlara yapılan ödemeler ve şubenin kasasından ödemeler; işletme geneli faturalar ve faturasız borç İşletme geneli kayıtlar alanına göre (varsayılan: yalnız sayı).",
     modes: SUBE_FIRMA,
     firmOnly: null,
-    defaults: { admin: "sube", accountant: "firma" },
+    defaults: { admin: "sube", accountant: "sube" },
     screens: ["/panel/tedarikciler", "/panel/tedarikciler/[cari]"],
   },
   stok_degeri: {
     label: "Stok değeri (FIFO)",
-    help: "Yalnız şube: şubenin ve işletme genelinin faturalarındaki partilerle; sayım tutarı, Ayarlar önizlemesi ve dışa aktarımın Stok sayfası.",
+    help: "Yalnız şube: şubeye seçilmiş faturalardaki partilerle (işletme geneli faturalar İşletme geneli kayıtlar alanına göre); sayım tutarı, Ayarlar önizlemesi ve dışa aktarımın Stok sayfası.",
     modes: SUBE_FIRMA,
     firmOnly: null,
-    defaults: { admin: "sube", accountant: "firma" },
+    defaults: { admin: "sube", accountant: "sube" },
     screens: ["/panel/sayim"],
   },
   komisyon: {
     label: "Komisyon ve hakediş",
-    help: "Yalnız şube: şubenin payı ana görünüm, firmanın raporu katlı ekte; Bugün'ün Hakedişler satırı da.",
+    help: "Yalnız şube: şubenin payı ana görünüm; firmanın raporu İşletme geneli kayıtlar alanına göre (varsayılan: yalnız not); Bugün'ün Hakedişler satırı da.",
     modes: SUBE_FIRMA,
     firmOnly: null,
     defaults: { admin: "sube", accountant: "sube" },
@@ -115,12 +115,12 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     screens: ["/panel/raporlar", "/panel/raporlar/iscilik"],
   },
   ortak_gider: {
-    label: "İşletme geneli giderler",
-    help: "Yalnız not: işletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır); tutarları ve kalemleri yazılmaz (Gelir-gider, Genel bakış, Aylık harcamalar, Sabit giderler, dışa aktarım). Tutarla göster: İşletme geneli payı (bilgi) satırı ve tutarları. Şubenin kârı iki kipte aynı.",
+    label: "İşletme geneli kayıtlar",
+    help: "Yalnız not: işletme geneli kayıtlar (şubesi boş ödeme, fatura, harcama, sabit gider ve yatırım) bu şubenin listesine, toplamına ve sayısına girmez, Ödemeler, Faturalar, Tedarikçiler, Nakit planı, Gelir-gider ve Genel bakış'ta tek satır not olur (Tümü'de görünür; tutar ve ad yazılmaz). Tutarla göster: işletme geneli kayıtlar şubenin ekranında kendi satırında, İşletme geneli payı (bilgi) satırı ve tutarlarıyla. Şubenin kârı iki kipte aynı.",
     modes: { sube: "Yalnız not", firma: "Tutarla göster" },
     firmOnly: null,
-    defaults: { admin: "sube", accountant: "firma" },
-    screens: ["/panel/gelir-gider", "/panel/harcamalar", "/panel/giderler"],
+    defaults: { admin: "sube", accountant: "sube" },
+    screens: ["/panel/gelir-gider", "/panel/harcamalar", "/panel/giderler", "/panel/faturalar"],
   },
 };
 
@@ -218,8 +218,8 @@ export function viewChipText(area: ViewArea, mode: ViewMode, branchName: string)
   }
   if (area === "ortak_gider") {
     return mode === "sube"
-      ? { title: `${branchName} görünümü · işletme geneli giderler yalnız not`, switchLabel: "Tutarla göster", switchTo: "firma", firmOnly: null }
-      : { title: `İşletme geneli giderler tutarıyla · ${branchName} seçili`, switchLabel: "Yalnız not", switchTo: "sube", firmOnly: null };
+      ? { title: `${branchName} görünümü · işletme geneli kayıtlar yalnız not`, switchLabel: "Tutarla göster", switchTo: "firma", firmOnly: null }
+      : { title: `İşletme geneli kayıtlar tutarıyla · ${branchName} seçili`, switchLabel: "Yalnız not", switchTo: "sube", firmOnly: null };
   }
   return mode === "sube"
     ? { title: `${branchName} görünümü`, switchLabel: "Firma geneline geç", switchTo: "firma", firmOnly: VIEW_AREAS[area].firmOnly }
@@ -276,6 +276,45 @@ export function sharedCostsHidden(branchSelected: boolean, mode: ViewMode): bool
 }
 
 /**
+ * İşletme geneli kayıtların "Yalnız not" kipindeki tek satırı (şube ayrımı 2, 2 Aralık 2026): şube seçiliyken Ödemeler,
+ * Faturalar, Tedarikçiler ve öbür ekranlarda işletme geneli kayıt listeye, toplama ve sayıya girmez; yerinde yalnız sayı
+ * ("3 işletme geneli kayıt · Tümü'de"). Tutar ve ad yazılmaz
+ */
+export function sharedRecordsNote(n: number): string {
+  return `${n} işletme geneli kayıt · Tümü'de`;
+}
+
+/**
+ * İşletme geneli kayıtlar görünür mü: "Tümü"de her zaman; tek şube seçiliyken yalnız İşletme geneli kayıtlar alanı "Tutarla
+ * göster" kipindeyse (varsayılan "Yalnız not"). Kip kişinin tercihi (`effectiveView("ortak_gider", …)`); saf kural, okuma
+ * src/server/branch-scope.ts › sharedShownFor
+ */
+export function sharedRecordsShown(scopeIsAll: boolean, mode: ViewMode): boolean {
+  return scopeIsAll || mode === "firma";
+}
+
+/**
+ * Şube seçici altındaki işaret (şube ayrımı 3, 2 Aralık 2026): şube seçiliyken kişinin firma kipine aldığı alanların
+ * ekranları ("3 ekran firma geneli · Hesabım"). Çipteki "Firma geneline geç" düğmesi tercihi hesaba kalıcı yazıyor; işaret
+ * bunun görünür izi. Tek şube seçili değilse, tek şube açıkken, kilitli hesapta ve bütün şubeleri görmeyen rolde yok.
+ * Ekran sayısı: firma kipindeki alanların rolün açabildiği (ayrıntı sayfaları hariç) ekranları, bir ekran bir kez
+ */
+export function companyWideScreens(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean; prefs: BranchViewPrefs }): string[] {
+  if (o.scope === ALL_BRANCHES || o.activeBranches < 2 || o.locked || !can(o.role, "sube.tumu")) return [];
+  const paths = new Set<string>();
+  for (const a of viewAreasFor(o.role)) {
+    if (effectiveView(a, o.role, o.locked, o.prefs) !== "firma") continue;
+    for (const p of VIEW_AREAS[a].screens) if (!p.includes("[") && canOpen(o.role, p)) paths.add(p);
+  }
+  return [...paths];
+}
+
+/** Seçicinin altındaki işaretin metni ("3 ekran firma geneli"); ekran yoksa null. Bağlantısı Hesabım'ın kartı (`BRANCH_VIEW_HREF`) */
+export function companyWideMarkText(n: number): string | null {
+  return n > 0 ? `${n} ekran firma geneli · Hesabım` : null;
+}
+
+/**
  * Sitenin şubesiz gönderdiği kayıtların rozeti (Tükendi, uygulama siparişleri, masa çağrıları; şube ayrımı parça 6): tek
  * şube seçili ve birden çok şube açıkken "Bütün şubeler" (site şubeyi göndermiyor, liste süzülemez); öteki hâlde yok
  */
@@ -327,7 +366,7 @@ export const ALWAYS_COMPANY_WIDE: readonly { title: string; reason: string }[] =
     title: "Firmaya giden sabah ve haftalık e-postası, aylık muhasebeci paketi e-postası",
     reason: "Alıcı firmanın kendisi; şubeye bağlı alıcı kendi şubesinin e-postasını alır, paketin elle indirmesi seçili şubenin.",
   },
-  { title: "Tutarlılık bulguları ve elle yazılan alım miktarları", reason: "Henüz şubeleri yok; dışa aktarımda “Firma geneli” yazar." },
+  { title: "Tutarlılık bulguları ve elle yazılan alım miktarları", reason: "Henüz şubeleri yok; şube seçiliyken yalnız sayısı yazılır (“N bulgu · Tümü'de”), liste Tümü'de." },
 ];
 
 // ---------------------------------------------------------------- Kodun kaydı (tests/sube-ayrimi.test.ts)

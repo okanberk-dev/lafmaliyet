@@ -5,6 +5,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { activeFromRange } from "@/lib/calc/engine";
 import { paidFixedRatesOf } from "@/lib/cash-plan";
+import { sharedShownFor } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 
 /**
@@ -14,10 +15,12 @@ import { schema as s, type DB } from "@/server/db";
  * ayı onu güncellemez). Bütün kalemler ve sürümler hatırlatıcı tutarının sabit giderle karşılaştırılmasına gider
  * (src/lib/cash-plan.ts fixedReminderDrifts). Stopajlı kalemin (saklı stopaj profili) `withholdingRate`'i bu yılın
  * kuralından: hatırlatıcının tutarı bankadan çıkan nettir (stopajı muhasebeci muhtasarla öder); yurt dışı hizmette KDV
- * oranı 0; kira kaleminde ev sahibi türü KDV'yi ve stopajı belirler (paidFixedRatesOf, nakit planıyla aynı kural). `scope`: "Sabit giderlerden ekle" adayları tek şube seçiliyken o şubenin ve işletme genelinin kalemleri
+ * oranı 0; kira kaleminde ev sahibi türü KDV'yi ve stopajı belirler (paidFixedRatesOf, nakit planıyla aynı kural). `scope`: "Sabit giderlerden ekle" adayları tek şube seçiliyken o şubenin kalemleri (işletme geneli kalemler yalnız İşletme geneli kayıtlar "Tutarla göster" kipindeyse)
  * (şube kapsamı C P1-3; öbür şubenin kirası Marina'nın ödemelerine önerilmez); tutar karşılaştırması bütün kalemlerle.
  */
-export async function loadFixedForReminders(db: DB, currentMonth: string, scope: BranchScope = ALL_BRANCHES) {
+export async function loadFixedForReminders(db: DB, currentMonth: string, scope: BranchScope = ALL_BRANCHES, shared?: boolean) {
+  // İşletme geneli kalemler aday olur mu: İşletme geneli kayıtlar alanının kipiyle (şube ayrımı 2; seçime değil kipe bakar)
+  const withShared = scope === ALL_BRANCHES || (shared ?? (await sharedShownFor(scope)));
   const [rows, versions, monthly] = await Promise.all([
     db
       .select({
@@ -49,7 +52,7 @@ export async function loadFixedForReminders(db: DB, currentMonth: string, scope:
   return {
     all: rows,
     /** "Sabit giderlerden ekle" adayları: bitmemiş (bitiş ayı yok ya da bu ay ve sonrası) kalemler, Giderler'deki kuralla */
-    candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (scope === ALL_BRANCHES || r.branchId === null || r.branchId === scope)),
+    candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (scope === ALL_BRANCHES || (withShared && r.branchId === null) || r.branchId === scope)),
     versions,
     /** Her ay girilen harcama kategorileri: aylık girişe çevrilmiş gider "bitti" diye uyarılmaz (fixedReminderDrifts) */
     monthlyExpenseNames: monthly.map((c) => c.name),

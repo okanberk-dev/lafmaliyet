@@ -19,7 +19,7 @@ import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { dateTR, money, monthLabel, num, pct } from "@/lib/format";
 import { dayAblativeTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
-import { branchScope } from "@/server/branch-scope";
+import { branchScope, sharedShownFor } from "@/server/branch-scope";
 import { branchSettingView } from "@/server/branch-settings-view";
 import { listBranches } from "@/server/branches";
 import { loadCommissionReports } from "@/server/data/commission";
@@ -29,7 +29,7 @@ import { ChannelCard, FlagList } from "./channel-card";
 import { ChannelSettingsCard } from "./channel-settings";
 import { MealTotalCard } from "./meal-total-card";
 import { PendingCard } from "./pending-card";
-import { branchUnbrandedNote, COMPANY_REPORT_FOLD, commissionBranchModeNote, commissionBranchNote, mealStatSub, openPayouts, openPayoutsSub, overMealLimit, platformTillLine, unbrandedLine } from "./texts";
+import { branchUnbrandedNote, COMPANY_REPORT_FOLD, COMPANY_REPORT_NOTE, commissionBranchModeNote, commissionBranchNote, mealStatSub, openPayouts, openPayoutsSub, overMealLimit, platformTillLine, unbrandedLine } from "./texts";
 
 export const metadata: Metadata = { title: "Komisyon & hakediş" };
 
@@ -119,6 +119,9 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
   const branchMode = mode === "sube" && branch !== null && branchName !== null;
   const branchNote = branchName ? (branchMode ? commissionBranchModeNote(branchName) : commissionBranchNote(branchName)) : null;
   const pending = branchMode ? scopeCommissionReport(report, branch).pending : report.pending;
+  // İşletmenin raporu (bütün kanalların faturaları ve kartları) şube kipinde yalnız İşletme geneli kayıtlar alanı "Tutarla
+  // göster" kipindeyse katlı ekte; "Yalnız not" kipinde (varsayılan) tek satır not (şube ayrımı 2, 2 Aralık 2026)
+  const companyShown = !branchMode || (await sharedShownFor(scope));
   const platformUnbranded = unbrandedLine(platform?.unbranded ?? null, "platform");
 
   const companyReport = (
@@ -231,7 +234,15 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
         ) : null}
         {pending.length ? <PendingCard rows={pending} /> : null}
 
-        {branchMode ? <CompanyReportFold>{companyReport}</CompanyReportFold> : companyReport}
+        {branchMode ? (
+          companyShown ? (
+            <CompanyReportFold>{companyReport}</CompanyReportFold>
+          ) : (
+            <Notice tone="neutral" size="sm" title="İşletmenin raporu · Tümü'de" text={`${COMPANY_REPORT_NOTE} Hesabım › Şube görünümü'nde “Tutarla göster”e alınabilir.`} />
+          )
+        ) : (
+          companyReport
+        )}
 
         <ChannelSettingsCard settings={effectiveSettings(channelView.value.channels)} branchId={settingsBranch} branchName={channelView.branchName} link={channelView.link} />
 

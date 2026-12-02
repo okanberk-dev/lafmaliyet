@@ -6,8 +6,8 @@
  * - **şubesi seçilmemiş**: ikisi de boş. Tek şube seçiliyken görünmez; "Tümü"de ve uyarı olarak "Şubesi seçilmemiş"
  *   kutusunda durur.
  *
- * Tek şube seçiliyken görünenler: o şubenin faturaları ve işletme geneli olanlar (giderlerin `branchWhereWithShared`
- * kuralı; işletme geneli satır rozetiyle ayrılır). Saf: veritabanına bağlı değil (tests/fatura-sube.test.ts).
+ * Tek şube seçiliyken görünenler: o şubenin faturaları; işletme geneli olanlar yalnız İşletme geneli kayıtlar alanı "Tutarla
+ * göster" kipindeyse (rozetle ayrılır), "Yalnız not" kipinde (varsayılan; şube ayrımı 2) tek satır notta sayılır. Saf: veritabanına bağlı değil (tests/fatura-sube.test.ts).
  */
 
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
@@ -47,9 +47,17 @@ export function isUnassigned(row: { branchId?: string | null; companyWide?: bool
  * Fatura seçili kapsamda görünür mü: "Tümü"de hepsi; tek şubede o şubenin ve işletme genelinin faturaları. Şubesi
  * seçilmemiş fatura tek şubede görünmez (uyarı sayar), öbür şubenin faturası hiç.
  */
-export function invoiceInScope(row: { branchId?: string | null; companyWide?: boolean | null }, scope: BranchScope): boolean {
+export function invoiceInScope(row: { branchId?: string | null; companyWide?: boolean | null }, scope: BranchScope, shared = true): boolean {
   if (scope === ALL_BRANCHES) return true;
-  return row.branchId === scope || Boolean(row.companyWide && !row.branchId);
+  return row.branchId === scope || (shared && Boolean(row.companyWide && !row.branchId));
+}
+
+/**
+ * İşletme geneli bir fatura mı (şubesi boş, `companyWide` açık): İşletme geneli kayıtlar alanı "Yalnız not" kipindeyken
+ * şubenin ekranlarında yalnız sayıya girer (`sharedRecordsNote`, src/lib/branch-view.ts)
+ */
+export function isCompanyWide(row: { branchId?: string | null; companyWide?: boolean | null }): boolean {
+  return !row.branchId && Boolean(row.companyWide);
 }
 
 /** Ekrandaki ad: "Marina", "İşletme geneli" ya da "Şubesi seçilmemiş" */

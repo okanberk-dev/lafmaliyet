@@ -72,7 +72,7 @@ export async function loadStaffLateEdits(month: string, scope?: BranchScope): Pr
   const sc = scope ?? (await currentBranchScope());
   const branches = sc === ALL_BRANCHES ? [] : await listBranches();
   const rows = await getDb()
-    .select({ id: s.activityLog.id, at: s.activityLog.at, name: s.activityLog.userName, userId: s.activityLog.userId, detail: s.activityLog.detail })
+    .select({ id: s.activityLog.id, at: s.activityLog.at, name: s.activityLog.userName, userId: s.activityLog.userId, detail: s.activityLog.detail, branchId: s.activityLog.branchId })
     .from(s.activityLog)
     .innerJoin(s.users, eq(s.users.id, s.activityLog.userId))
     .where(
@@ -81,7 +81,7 @@ export async function loadStaffLateEdits(month: string, scope?: BranchScope): Pr
         inArray(s.activityLog.action, COUNT_ACTIONS),
         like(s.activityLog.detail, `${monthLabel(month)}:%`),
         gte(s.activityLog.at, since),
-        // Kaydın şubesi (şube ayrımı, migration 0101): şubesiz eski kayıt ayrıntısındaki şubeyle aşağıda süzülür
+        // Kaydın şubesi (şube ayrımı, migration 0101): şubesiz eski kayıt yalnız ayrıntısındaki şube bu şubeyse aşağıda alınır
         branchWhereWithShared(s.activityLog.branchId, sc),
       ),
     )
@@ -89,9 +89,10 @@ export async function loadStaffLateEdits(month: string, scope?: BranchScope): Pr
     .limit(200);
   const byUser = new Map<number, StaffLateEdit>();
   for (const r of rows) {
-    if (sc !== ALL_BRANCHES) {
-      const b = countLogBranch(r.detail, branches);
-      if (b !== null && b !== sc) continue;
+    if (sc !== ALL_BRANCHES && r.branchId !== sc) {
+      // Şubesiz eski kayıt (migration 0101'den önceki) yalnız ayrıntısı bu şubeyi söylüyorsa şubenin; şubesi anlaşılmayan
+      // kayıt hiçbir şubenin sayım uyarısında değil, Tümü'de (şube ayrımı 3, 2 Aralık 2026)
+      if (countLogBranch(r.detail, branches) !== sc) continue;
     }
     const key = r.userId!;
     const e = byUser.get(key) ?? { name: r.name ?? "Personel", saves: 0, items: 0, lastAt: r.at.toISOString(), lastId: r.id };

@@ -25,7 +25,7 @@ import {
   tillBranches,
 } from "@/lib/branches";
 
-import { type BranchViewPrefs, effectiveView, parseBranchView, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
+import { type BranchViewPrefs, effectiveView, parseBranchView, sharedRecordsShown, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
 import { BRANCH_ROLES } from "@/lib/roles";
 
 import { getCurrentUser } from "./auth/dal";
@@ -217,6 +217,21 @@ export async function areaScope(area: ViewArea): Promise<BranchScope> {
   // ekran (stok sayımı: withBranchScope(şube)) şubesi seçilmemiş faturayı da görmeye devam eder (şube ayrımı parça 5)
   if ((await listBranches()).filter((b) => b.active).length < 2) return ALL_BRANCHES;
   return viewScope(scope, await currentBranchView(area));
+}
+
+/**
+ * İşletme geneli kayıtlar (şubesiz hatırlatıcı, "İşletme geneli" fatura, harcama, sabit gider, yatırım) bu okumada
+ * görünür mü (şube ayrımı 2, 2 Aralık 2026; docs/SUBE.md › İşletme geneli kayıtlar). `scope` okumanın kapsamı: "Tümü"de
+ * (alanın firma kipi dahil: okuma zaten "Tümü") evet; tek şubede yalnız İşletme geneli kayıtlar alanı "Tutarla göster"
+ * kipindeyse (varsayılan "Yalnız not": kayıt listeye, toplama ve sayıya girmez, yerinde tek satır not). Tek şube açıkken
+ * kip anlamsız (seçici yok): firmanın tamamı o şubedir, evet. Müdürün kilidinde alan hep "Yalnız not" (`effectiveView`);
+ * oturumsuz okuma (arka plan işi, test) yöneticinin varsayılanıyla. Kip okuması `currentBranchView`'dan: `areaScope`
+ * değil, çünkü okumanın kapsamını çağıran seçer (alanın kendi kipi `areaScope(alan)` ile ayrıca uygulanır)
+ */
+export async function sharedShownFor(scope: BranchScope): Promise<boolean> {
+  if (scope === ALL_BRANCHES) return true;
+  if ((await listBranches()).filter((b) => b.active).length < 2) return true;
+  return sharedRecordsShown(false, await currentBranchView("ortak_gider"));
 }
 
 /**

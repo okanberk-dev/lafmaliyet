@@ -28,7 +28,7 @@ import { groupNewProposals } from "@/lib/recipe-change";
 import type { UpcomingItem } from "@/lib/reminders";
 import { dueGroup } from "@/lib/user-reminders";
 import type { CurrentUser } from "@/server/auth/dal";
-import { areaScope, currentBranchScope, currentPhysicalBranch, currentTillBranch, withBranchScope } from "@/server/branch-scope";
+import { areaScope, currentBranchScope, currentPhysicalBranch, currentTillBranch, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { blindForStaff, cashReportsBetween, cashRevisionsFor, firstCashReportDate, previousCarryOver, previousCarryOverByBranch, type CashReportDTO } from "@/server/data/cash-reports";
@@ -188,6 +188,8 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
   // Seçili kapsam (şube ayrımı, 27 Kasım 2026): faturaların, eşlenmemiş ürünlerin, onayların ve ödemelerin sayısı yalnız
   // seçili şubenin (ve işletme genelinin); "Tümü"de hepsi
   const scope = await currentBranchScope();
+  // İşletme geneli faturalar şube kipinde yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse sayılır (şube ayrımı 2)
+  const sharedOn = await sharedShownFor(scope);
   // Yemek kartı seçili kapsamda kullanılıyor mu (şube özelliği; okunamazsa bugünkü gibi var sayılır)
   const commissionHere = Promise.all([currentBranchScope(), listBranches()])
     .then(([scope, branches]) => featureInScope("yemek_karti", scope, branches))
@@ -215,8 +217,8 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         db
           .select({ n: count() })
           .from(s.invoices)
-          .where(and(eq(s.invoices.needsReview, true), invoiceScopeWhere(scope))),
-        countStockOnlyReview(db, scope),
+          .where(and(eq(s.invoices.needsReview, true), invoiceScopeWhere(scope, sharedOn))),
+        countStockOnlyReview(db, scope, sharedOn),
         // Kasadan faturalı alımlar, faturası yok (E-42) ve faturası sonradan gelip iki kez sayılanlar; okunamazsa satır
         // yalnız faturaları söyler. Seçili şubenin kasasından çıkanlar (docs/SUBE.md › Ödemeler)
         Promise.all([loadCashOutInvoiceState(db), currentBranchScope()])
@@ -232,7 +234,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
       })),
     ),
     // Seçili şubenin ve işletme genelinin faturalarındaki eşlenmemiş ürünler (Paraşüt ekranının "Bekleyen" sayısıyla aynı)
-    safe(countUnlinkedProducts(scope)),
+    safe(countUnlinkedProducts(scope, sharedOn)),
     safe(loadUnpricedIngredients()),
     // Onay bekleyenler: reçete değişiklikleri ve yeni ürünler (boyları tek öneri), ilk ürün adları; personel istekleri
     // türüne göre (docs/ONAYLAR.md) ve hepsinin en eskisi

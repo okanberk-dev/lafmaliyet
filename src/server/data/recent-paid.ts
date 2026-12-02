@@ -4,6 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { addRecentPaid, dropChangedReminder, parseRecentPaid, pruneRecentPaid, removeRecentPaid, scopeRecentPaid, type RecentPaid, type ReminderState } from "@/lib/recent-paid";
+import { sharedShownFor } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 
@@ -43,21 +44,33 @@ export async function forgetChangedReminder(cur: ReminderState) {
 }
 
 /**
- * Son ödenenler. `scope` tek şubeyse (Ödemeler ve faturalar alanının şube kipi; şube ayrımı parça 4) yalnız şubenin ve
- * işletme genelinin faturaları ile hatırlatıcılar (hatırlatıcının şubesini ekran listesi süzer); faturasız borcun (cari)
- * ödemesi firmanın, şube kipinde yok. "Tümü"de hepsi (nakit planı da bununla okur)
+ * Son ödenenler. `scope` tek şubeyse (Ödemeler ve faturalar alanının şube kipi; şube ayrımı parça 4) yalnız şubenin
+ * faturaları ve hatırlatıcıları; işletme geneli fatura ve hatırlatıcılar yalnız İşletme geneli kayıtlar alanı "Tutarla göster"
+ * kipindeyse (`shared`; verilmezse kişinin tercihi; şube ayrımı 2). Faturasız borcun (cari) ödemesi firmanın, şube kipinde
+ * yok. "Tümü"de hepsi (nakit planı da bununla okur)
  */
-export async function loadRecentPaid(scope: BranchScope = ALL_BRANCHES): Promise<RecentPaid[]> {
+export async function loadRecentPaid(scope: BranchScope = ALL_BRANCHES, shared?: boolean): Promise<RecentPaid[]> {
   const db = getDb();
   const [row] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, RECENT_PAID_KEY)).limit(1);
   const list = pruneRecentPaid(parseRecentPaid(row?.value), new Date().toISOString());
   if (scope === ALL_BRANCHES) return list;
+  const withShared = shared ?? (await sharedShownFor(scope));
   const ids = list.filter((e) => e.kind === "invoice").map((e) => e.id);
   const inScope = ids.length
     ? await db
         .select({ id: s.invoices.id })
         .from(s.invoices)
-        .where(and(inArray(s.invoices.id, ids), invoiceScopeWhere(scope)))
+        .where(and(inArray(s.invoices.id, ids), invoiceScopeWhere(scope, withShared)))
     : [];
-  return scopeRecentPaid(list, new Set(inScope.map((r) => r.id)));
+  const scoped = scopeRecentPaid(list, new Set(inScope.map((r) => r.id)));
+  if (withShared) return scoped;
+  // "Yalnız not": işletme geneli hatırlatıcının ödenmişi de şubenin listesinde değil (silinmiş hatırlatıcı zaten geri alınamaz)
+  const reminderIds = scoped.filter((e) => e.kind === "reminder").map((e) => e.id);
+  if (!reminderIds.length) return scoped;
+  const own = await db
+    .select({ id: s.reminders.id })
+    .from(s.reminders)
+    .where(and(inArray(s.reminders.id, reminderIds), eq(s.reminders.branchId, scope)));
+  const ownIds = new Set(own.map((r) => r.id));
+  return scoped.filter((e) => e.kind !== "reminder" || ownIds.has(e.id));
 }

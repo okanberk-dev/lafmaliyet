@@ -2,7 +2,9 @@
  * Tedarikçi bakiyelerinin şube kipi (şube ayrımı D parça 4, 27 Kasım 2026; docs/SUBE.md › Şube ayrımı, docs/TEDARIKCILER.md).
  * Saf: tedarikçinin carisi firmanındır (borç, ödeme ve mahsup tek hesapta); şube kipinde ekran onu ikiye ayırır:
  *
- * - **şubenin bakiyesi**: şubenin ve işletme genelinin faturaları (`invoiceInScope`; Faturalar'ın ve Ödemeler'in kuralı).
+ * - **şubenin bakiyesi**: şubenin faturaları; işletme geneli faturalar yalnız İşletme geneli kayıtlar alanı "Tutarla göster"
+ *   kipindeyse (`invoiceInScope`; Faturalar'ın ve Ödemeler'in kuralı; şube ayrımı 2). "Yalnız not" kipinde (varsayılan) işletme
+ *   geneli fatura bakiyede, vadede ve "Bu ay ödenen"de yok, yalnız sayıda (`hidden`).
  *   Faturanın kalanı dağıtımlardan sonradır (fatura kendi kalanını taşır), yani onlara yapılan ödemeler düşülmüş gelir.
  *   Ödemeler: şubenin kasasından yapılanların tamamı, öbür ödemelerin şubenin faturalarına sayılan kısmı;
  * - **İşletme geneli**: faturasız borç (elle girilen alım, eski borç) ve hesaptaki (hiçbir kaleme sayılmamış) para.
@@ -27,11 +29,24 @@ export interface SharedCari {
   credit: number;
   /** Faturasız borç − hesaptaki para (eksiyse alacak) */
   balance: number;
+  /**
+   * "Yalnız not" kipinde (şube ayrımı 2): işletme geneli kayıtların (açık işletme geneli fatura ve faturasız borç) SAYISI;
+   * tutarlar sıfırlanır, ad ve tutar yazılmaz. Kip "Tutarla göster" ya da alan yoksa tanımsız
+   */
+  hidden?: number;
 }
 
 /** Firmanın hesabından İşletme geneli satırı */
 export function sharedCariOf(full: Pick<CariAccount, "debtOpen" | "debtOpenCount" | "credit">): SharedCari {
   return { debtOpen: full.debtOpen, debtOpenCount: full.debtOpenCount, credit: full.credit, balance: r2(full.debtOpen - full.credit) };
+}
+
+/**
+ * "Yalnız not" kipinin İşletme geneli satırı (şube ayrımı 2): tutarlar yok, yalnız işletme geneli kayıtların sayısı: açık
+ * faturasız borçlar (`debtOpenCount`), hesapta para varsa o (bir kayıt) ve tedarikçinin açık işletme geneli faturaları
+ */
+export function sharedCariHidden(full: Pick<CariAccount, "debtOpenCount" | "credit">, sharedInvoices: number): SharedCari {
+  return { debtOpen: 0, debtOpenCount: 0, credit: 0, balance: 0, hidden: full.debtOpenCount + (full.credit > 0.005 ? 1 : 0) + sharedInvoices };
 }
 
 /** Kasadan ödemenin kasası (Kasa satırının şubesi) */
@@ -57,9 +72,9 @@ export function branchPayments(payments: readonly BranchPayment[], allocations: 
 export function branchAccountOf<I extends AccountInvoice & { branchId?: string | null; companyWide?: boolean | null }>(
   input: { invoices: readonly I[]; payments?: readonly BranchPayment[]; allocations?: readonly Pick<CariAllocation, "paymentId" | "invoiceId" | "amount">[] },
   scope: string,
-  opts: { today: string; termDays: number; quietInvoiceIds?: ReadonlySet<number> },
+  opts: { today: string; termDays: number; quietInvoiceIds?: ReadonlySet<number>; sharedInvoices?: boolean },
 ): { invoices: I[]; account: CariAccount } {
-  const invoices = input.invoices.filter((i) => invoiceInScope(i, scope));
+  const invoices = input.invoices.filter((i) => invoiceInScope(i, scope, opts.sharedInvoices ?? true));
   const base = accountOf({ invoices }, opts);
   const pays = branchPayments(input.payments ?? [], input.allocations ?? [], new Set(invoices.map((i) => i.id)), scope);
   const events = paymentEvents(invoices, pays);
@@ -68,7 +83,14 @@ export function branchAccountOf<I extends AccountInvoice & { branchId?: string |
 }
 
 /** Şube kipinin ekrandaki notu (Tedarikçiler ve tedarikçinin sayfası) */
-export function branchCariNote(name: string): { title: string; text: string } {
+export function branchCariNote(name: string, hidden = false): { title: string; text: string } {
+  if (hidden) {
+    return {
+      title: `${name} görünümü: şubenin faturaları`,
+      text:
+        "Kalan borç, vade ve ödemeler yalnız bu şubeye seçilmiş faturalardan (onlara sayılan ödemeler düşülmüş). İşletme geneli faturalar, faturasız borç ve hesaptaki para bu şubenin bakiyesine girmez: İşletme geneli kayıtlar alanı “Yalnız not” kipinde, yalnız sayısı yazılır (Tümü'de görünür).",
+    };
+  }
   return {
     title: `${name} görünümü: şubenin ve işletme genelinin faturaları`,
     text:

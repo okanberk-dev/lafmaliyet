@@ -30,6 +30,21 @@ Araç: `src/lib/branch-backfill.ts` (saf), `src/server/branch-backfill.ts` (öni
 karışıklık gerçek ekranda yeniden üretilemedi, önlem olarak `useId` alan kimlikleri ve sayfa gizlenirken pencereleri kapatma (kök neden doğrulanmadı).
 İnceleme düzeltmesi: belirsiz adaylar işaretsiz gelir (`review`). Sürüm 0.8.4. Sıradaki: PR-2 (0.9.0), PR-3 (0.9.1).
 
+## SA-2 (2 Aralık 2026): şube ayrımı 2 ve 3, işletme geneli kayıtlar yalnız not (dal sa2-sube-secili-yalniz-sube)
+
+Denetim `lafmaliyet-ekler/sube-ayrimi-denetim-2-aralik.md` PR-2 ve PR-3. `src/lib/branch-view.ts`: `ortak_gider` etiketi "İşletme geneli
+kayıtlar", bütün varsayılanlar `sube`, `sharedRecordsShown`, `sharedRecordsNote`, `companyWideScreens` / `companyWideMarkText` (seçici
+altındaki işaret). `src/server/branch-scope.ts` › `sharedShownFor(kapsam)`: "Tümü"de ve tek şube açıkken evet, tek şubede alanın
+kipiyle. `invoiceScopeWhere(kapsam, işletmeGeneli = true)`, `invoiceInScope(…, işletmeGeneli)`, `isCompanyWide`. Okuyanlar: `loadUpcoming`
+(`sharedHidden`; `scopeUpcoming`/`upcomingPlace` yeni "not" yeri), `loadModel` (faturalar), `loadSupplierLedger` (`sharedHidden`,
+`sharedCariHidden`, `branchAccountOf(…, { sharedInvoices })`), `loadAreaCashPlan` (`hideSharedFlow`), `loadPurchaseLots`,
+`loadRecentPaid`, `heldCounts`/`loadHeldRecords`, `loadInvestments`, `loadFixedForReminders`, `loadCariExport`, `unlinkedProducts` /
+`countUnlinkedProducts` / `countStockOnlyReview`, komisyon sayfası (`COMPANY_REPORT_NOTE`), Faturalar (`sharedInvoiceCount`, çip),
+bağlantı cevapları (`sharedPaymentsAnswer`, `sharedCariAnswer`: yalnız sayı). Kayıt defterleri: `recentNotifications`, `closedInfoRows`,
+`loadStaffLateEdits`, Ayarlar › İşlem geçmişi şube kipinde yalnız şubenin; bulgular notu (Tutarlılık, dışa aktarım); `digestItemInGroup`
+şubesiz kalemi şube grubuna vermez. Kararlar: harcama kayıtları veri kümesine gelmeye devam eder (motor bilgi satırı için okur, ekranlar
+listelemez); kip tek alanda (`ortak_gider`) tutuldu, ekranın kendi alanı firma kipindeyse okuma zaten "Tümü". Göç yok. Sürüm 0.10.0.
+
 ## EX1-PR11c (2 Aralık 2026): muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerinden (dal ex1-pr11c-paket-motor)
 
 Plan §1 madde 5: dışa aktarım ve muhasebe paketi kendi yuvarlamasını yapmaz. `money.ts`'e `surum1Kurus` (sürüm 1 dalı, düz

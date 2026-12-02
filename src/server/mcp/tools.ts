@@ -17,7 +17,7 @@ import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
 import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "@/lib/mcp/schemas";
 import { addDays, daysBetween, todayTR } from "@/lib/reminders";
-import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
+import { areaScope, currentBranchScope, sharedShownFor, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { cashReportsBetween, firstCashReportDate, previousCarryOver, previousCarryOverByBranch } from "@/server/data/cash-reports";
@@ -160,7 +160,7 @@ export const TOOLS = [
           return {
             kapsam: areaKapsam(label, scope, [{ area: "tedarikciler", mode: modeOfScope(area) }]),
             ...answer,
-            ...(area === ALL_BRANCHES ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci) }),
+            ...(area === ALL_BRANCHES ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci, ledger.sharedHidden) }),
           };
         }),
       ),
@@ -192,7 +192,12 @@ export const TOOLS = [
               })
             : null;
           const parts = [{ area: "odemeler" as const, mode: modeOfScope(payArea) }, ...(plan ? [{ area: "nakit" as const, mode: modeOfScope(plan.area) }] : [])];
-          const shared = payArea === ALL_BRANCHES ? null : sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null);
+          const shared =
+            payArea === ALL_BRANCHES
+              ? null
+              : (await sharedShownFor(payArea))
+                ? sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null)
+                : sharedPaymentsAnswer([], up.unassigned, null, { hidden: up.sharedHidden });
           return {
             kapsam: areaKapsam(label, scope, parts),
             ...upcomingPayments({ today: up.today, items: up.items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx),

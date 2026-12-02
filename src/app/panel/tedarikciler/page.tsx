@@ -154,7 +154,7 @@ async function SuppliersContent() {
       <PageHeader path="/panel/tedarikciler" title="Tedarikçiler" description={DESCRIPTION} more={MORE} />
       {/* Şube seçiliyken: görünüm çipi; şube kipinde bakiyeler şubenin, faturasız borç ve hesaptaki para İşletme geneli */}
       <BranchViewChip area="tedarikciler" className="mb-4" />
-      {branchName && shared ? <SharedCariNotice name={branchName} shared={shared} /> : null}
+      {branchName && shared ? <SharedCariNotice name={branchName} shared={shared} hidden={ledger.sharedHidden ?? undefined} /> : null}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatBreakdown title="Kalan borç" description="Ödenmemiş faturaların kalan tutarı (KDV dahil), tedarikçi tedarikçi. Tedarikçiye dokununca sayfası açılır." groups={breakdown.open} total={open} totalLabel="Kalan borç" exact empty="Ödenmemiş fatura yok.">

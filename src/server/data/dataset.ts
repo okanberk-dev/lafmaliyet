@@ -132,9 +132,11 @@ async function readDataset(): Promise<Dataset> {
     db.select().from(s.recipeItems).orderBy(asc(s.recipeItems.sortOrder), asc(s.recipeItems.id)),
     db.select().from(s.months).where(branchWhere(s.months.branchId, scope)).orderBy(asc(s.months.month)),
     db.select().from(s.salesLines).where(branchWhere(s.salesLines.branchId, scope)).orderBy(asc(s.salesLines.sortOrder), asc(s.salesLines.id)),
-    // Faturanın şubesi (docs/SUBE.md › Faturanın şubesi): tek şube seçiliyken o şubenin ve bilinçli işletme geneli
-    // faturalar; öbür şubenin ve şubesi seçilmemiş faturalar okunmaz. Firma geneli Nakit "Tümü"yle okur
-    db.select().from(s.invoices).where(invoiceScopeWhere(scope)).orderBy(asc(s.invoices.date), asc(s.invoices.id)),
+    // Faturanın şubesi (docs/SUBE.md › Faturanın şubesi): tek şube seçiliyken o şubenin faturaları; bilinçli işletme geneli
+    // faturalar yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse (şube ayrımı 2; "Yalnız not"ta Faturalar'ın
+    // listesine, toplamına ve sayısına girmez, ekran yalnız sayısını söyler: `sharedInvoiceCount`). Öbür şubenin ve şubesi
+    // seçilmemiş faturalar okunmaz. Firma geneli Nakit "Tümü"yle okur
+    db.select().from(s.invoices).where(invoiceScopeWhere(scope, !sharedHidden || branches.filter((b) => b.active).length < 2)).orderBy(asc(s.invoices.date), asc(s.invoices.id)),
     // Tedarikçi kartlarının adları ve vergi no: komisyon faturasının kanalı Komisyon & hakediş'teki gibi bulunur
     db.select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases, taxNumber: s.suppliers.taxNumber }).from(s.suppliers),
     db.select().from(s.staff).where(branchWhere(s.staff.branchId, scope)).orderBy(asc(s.staff.sortOrder), asc(s.staff.id)),

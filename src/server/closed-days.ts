@@ -687,8 +687,8 @@ export const CLOSED_BELL_ACTIONS = ["Kapalı gün işareti kaldırıldı (kanıt
 
 /**
  * Yöneticinin bilgi zili: son günlerin kapalı gün olayları ve personelin özel gün eklemeleri, düzeltmeleri ve silmeleri
- * ("Ahmet özel gün ekledi: 25 Eki · Derbi · +%15"). `scope`: tek şube seçiliyken o şubenin ve şubesiz (işletme geneli,
- * 0101'den önceki) kayıtlar (şube ayrımı; kaydın şubesi `activity_log.branch_id`)
+ * ("Ahmet özel gün ekledi: 25 Eki · Derbi · +%15"). `scope`: tek şube seçiliyken yalnız o şubenin
+ * kayıtları (şube ayrımı 3, 2 Aralık 2026: şubesiz eski kayıtlar şubenin zilinde değil, Tümü'de; kaydın şubesi `activity_log.branch_id`)
  */
 export async function closedInfoRows(since: Date, scope: BranchScope = ALL_BRANCHES): Promise<{ id: number; at: Date; userName: string | null; action: string; detail: string | null; staff: boolean }[]> {
   const rows = await getDb()
@@ -699,7 +699,7 @@ export async function closedInfoRows(since: Date, scope: BranchScope = ALL_BRANC
       and(
         gte(s.activityLog.at, since),
         sql`(${s.activityLog.action} in (${sql.join(CLOSED_BELL_ACTIONS.map((a) => sql`${a}`), sql`, `)}) or (${s.activityLog.action} like 'Özel gün%' and ${s.users.role} = 'staff'))`,
-        scope === ALL_BRANCHES ? undefined : or(eq(s.activityLog.branchId, scope), isNull(s.activityLog.branchId)),
+        scope === ALL_BRANCHES ? undefined : eq(s.activityLog.branchId, scope),
       ),
     )
     .orderBy(desc(s.activityLog.at))
