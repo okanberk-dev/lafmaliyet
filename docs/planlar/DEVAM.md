@@ -9,6 +9,10 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## KALANLAR güncellemesi (2 Aralık 2026 öğleden sonra)
+
+[KALANLAR.md](../../KALANLAR.md) 2 Aralık 14:45 durumuna getirildi (yalnız belge); sıra, açık işler ve sahibin istekleri orada.
+
 ## P4 (2 Aralık 2026): menü işaretinin taşıyıcıları (dal p4-menu-isaret-tasiyicilari)
 
 Tasarım `kasa-menu-panelden.md` §3.5 A ve B, §6.1, §11.1 P4. Saf kurallar `src/lib/menu/isaret-tasiyici.ts` (anahtar, hedefler, gövdeler,
