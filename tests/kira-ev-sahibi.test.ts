@@ -107,7 +107,7 @@ test("ekran ve eylem: kira kaleminde ev sahibi türü seçilir", () => {
   const costs = read("src/server/actions/costs.ts");
   assert.match(costs, /landlordType: z\.enum\(\["sahis", "sirket"\]\)\.nullable\(\)\.optional\(\)/);
   const ui = read("src/app/panel/giderler/expenses-client.tsx");
-  assert.match(ui, /id="fx-landlord"/);
+  assert.match(ui, /id=\{`\$\{formId\}-landlord`\}/);
   assert.match(ui, /LANDLORD_TYPES\.map/);
   const labels = read("src/lib/constants.ts");
   assert.match(labels, /label: "Şahıs \(KDV yok, stopaj %20\)"/);

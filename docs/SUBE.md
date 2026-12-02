@@ -299,14 +299,14 @@ kullanmaz" uyarısı yok; FIFO havuzu şubenin ve işletme genelinin faturaları
 | Satışlar › İçe aktar, Satır ekle | Formun gösterdiği şubenin listesi (`formBranch(…, "sales")`). "Tümü"de birden çok kasa açıkken kart ve pencere şubeyi sorar, varsayılan yok; ayı AsilPOS'tan gelen şube listede yer almaz (bugün "Tümü"de yalnız Tuzla kalır). "Yenisiyle değiştir"in onayı seçilen şubenin satırlarını sayar. Düzeltilen satır kendi şubesinde kalır |
 | Satışlar › Ayı temizle | Gösterilen şubenin listesi ve (seçilirse) ay bilgisi; "Tümü"nde bütün şubelerinki. Kapsam çerezden değil pencerenin gösterdiğinden kurulur: pencere kapsamı ve saydığı satır sayısını gönderir, seçim başka sekmede değiştiyse ya da liste bu arada değiştiyse silme reddedilir (`assertShownScope`, 24 Kasım şube kapsamı); içi boşalan ay satırları kapsamdaki her şubede kalkar. Listenin son günü: ayın ortak kaydı yalnız ayda hiçbir şubenin listesi kalmadıysa silinir (denetim 21 Kasım #7), şubenin kendi kaydı (`sales.coverage.sube`) listesi silinen şubenin ayından silinir. Şube seçiliyken liste dönemi şubenin kendi kaydını, Marina'nın AsilPOS'unun sayıldığı ilk gün her görünümde Marina'nın kaydını, içe aktarma kartının "… tarihine kadar"ı yazılan şubenin kaydını okur ("Tümü"de birden çok şubeye yüklenebiliyorsa kart şubeyi sorar, tek gün yazmaz). Onaydaki satır sayısı sunucunun sileceği ve denetlediği sayıdır (kapsamdaki bütün liste satırları; AsilPOS'un satırları ayrı tabloda, silinmez) ([ASILPOS.md](ASILPOS.md) › Günlük satış) |
 | Stok sayımı, zayi | Seçili **fiziksel** şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sayım formu çizilmez, önce **"Hangi şubeyi sayıyorsunuz?"** sorulur (şube kapsamı C), tek kasada o kasa. **Zayi ve ikram** formun şubesine (`formBranch(…, "waste")`, 24 Kasım şube kapsamı): kayıt ve geç kayıt isteği formun gösterdiği şubeyi gönderir; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa form şubeyi sorar (varsayılan yok, şubesiz kayıt reddedilir), başlık birden çok kasa açıkken şubeyi yazar ("Tuzla · Zayi & ikram"); sayfanın kilidi de formun şubesinin. Stok sayımı başlığı birden çok açık şube varken hangi şubenin sayıldığını yazar. Sayımın **"Listede olmayanlar"ı** (ek kalemler) da şubenin: okuma, eşleme, silme ve kayıt o şubenin listesiyle, "Tümü" bütün şubelerinkini toplar (`stock_extras.branch_id`, migration 0059; eski satırlar Tuzla'nın). Önceden liste şubesizdi: Marina'nın formu Tuzla'nın ek kalemlerini gösteriyor, aynı adlı kalemi ezip fiyatsız olanı siliyordu (denetim 21 Kasım #19/#24). Yalnız yeni kalemin fiyatını bulan geçmiş işletme genelidir (fiyat şubeye göre değişmez). Kaydedilmemiş sayımın bu cihazdaki taslağı da şube başına (anahtar `laf:sayim-taslak:<şube>:<ay>`, taslak şubesini de yazar): bir şubenin taslağı öbür şubenin formunda önerilmez, oraya kaydedilmez (#8). Şubesiz eski anahtardaki taslak hangi şubenin olduğu bilinmediği için okunmaz. **Sayım formu şubesini taşır** (kasa formları gibi): sayım, ek kalemler ve "Listeye ekle" formun gösterdiği şubeyi gönderir, sunucu onu doğrular (etkin fiziksel şube; şubesine kilitli personelde yalnız kendi şubesi, `formCountBranch` › `formCountError`) ve yazımı o şubenin kapsamında çalıştırır. Önceden kayıt gönderim anındaki çereze iniyordu: başka sekmede seçici Marina'ya geçince açık kalan Tuzla sayımı Marina'ya yazılıyordu. Şubeyi göndermeyen eski sekme seçili fiziksel şubeye yazar |
-| Harcama, cari "Faturası yok · gider yaz" | Formda seçilen şube ya da **İşletme geneli** (`formBranch(…, "expense")`, 24 Kasım şube kapsamı): varsayılan seçili şube, "Tümü"de görünür biçimde işletme geneli; tek şube açıkken seçim çizilmez. Düzeltme şubeyi değiştirebilir; kasadan çıkan fişin gideri kasanın şubesinde, cari borcun gideri Tedarikçiler'de seçilen şubede kalır (Aylık harcamalar'dan değişmez). Cari giderinde şube seçilmezse düzeltmede kalır, mod değişip yeni kayıt açılırsa önceki gider kaydının şubesi. Şubeyi göndermeyen eski sekme ve asistan: seçili şube, "Tümü"nde işletme geneli |
+| Harcama, cari "Faturası yok · gider yaz" | Formda seçilen şube ya da **İşletme geneli** (`formBranch(…, "expense")`, 24 Kasım şube kapsamı): varsayılan seçili şube; "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa **şube sorulur** (varsayılan boş, seçilmeden kaydedilmez; [Yeni kaydın şubesi](#yeni-kaydın-şubesi-2-aralık-2026)); tek şube açıkken seçim çizilmez, kayıt o şubeye yazılır. Düzeltme şubeyi değiştirebilir; kasadan çıkan fişin gideri kasanın şubesinde, cari borcun gideri Tedarikçiler'de seçilen şubede kalır (Aylık harcamalar'dan değişmez). Cari giderinde şube seçilmezse düzeltmede kalır, mod değişip yeni kayıt açılırsa önceki gider kaydının şubesi. Şubeyi göndermeyen eski sekme ve asistan: seçili şube, "Tümü"nde işletme geneli |
 | Kasaya işle işareti ("Kasada değiştirdim", Kasadaki fiyatlar) | Listenin gösterdiği kasa (`formBranch(…, "till", { requireExplicit })`; şube kapsamı A3): işaret yalnız o şubenin kasasından düşer, öbür şubenin listesi kalır. "Tümü"de birden çok kasa açıkken her kasa ayrı liste; kasası gelmeyen istek reddedilir. Kasada bekleyen fiyat şube başına (`pos_stale`; [FIYATLAR.md › Şube başına kasa](FIYATLAR.md#şube-başına-kasa-şube-kapsamı-a3-24-kasım-2026)) |
 | Personel | Pencerede seçilen şube (yeni kişide seçili fiziksel şube; "Tümü"de birden çok şube açıkken boş başlar, seçilmeden kaydedilmez) |
-| Sabit gider | Pencerede seçilen şube ya da "İşletme geneli" (yeni kalemde seçili şube, "Tümü"nde işletme geneli) |
-| Ödeme hatırlatıcısı | Formda seçilen şube ya da "İşletme geneli" (yenide seçili fiziksel şube, "Tümü"nde işletme geneli) |
+| Sabit gider | Pencerede seçilen şube ya da "İşletme geneli" (yeni kalemde seçili şube; "Tümü"nde tek etkin fiziksel şube varsa o, birden çoksa sorulur; işletme geneli yalnız açıkça seçilince) |
+| Ödeme hatırlatıcısı | Formda seçilen şube ya da "İşletme geneli" (yenide seçili fiziksel şube; "Tümü"nde tek etkin fiziksel şube varsa o, birden çoksa sorulur; işletme geneli yalnız açıkça seçilince) |
 | Kontrol listesi | Listede seçilen şube ya da "Bütün şubeler" (yeni liste seçili şubeyle başlar, "Tümü"de bütün şubeler) |
 | Kontrol listesinin günlük kaydı (şube ayrımı, 27 Kasım 2026) | Şubeli listede listenin şubesi. Bütün şubelerin listesinde doldurma ekranının şubesi (`formBranch(…, "checklist")`: seçili fiziksel şube, Bugün'ün şube satırının `?sube=`'si, kilitli personelde kendi şubesi); "Tümü"de birden çok şube açıkken ekran "Hangi şubenin listesi?" diye sorar, şubesiz yanıt reddedilir |
-| Tek seferlik yatırım (şube ayrımı, 27 Kasım 2026) | Pencerede seçilen şube ya da "İşletme geneli" (yenide seçili şube, "Tümü"nde işletme geneli; tek şube açıkken sorulmaz) |
+| Tek seferlik yatırım (şube ayrımı, 27 Kasım 2026) | Pencerede seçilen şube ya da "İşletme geneli" (yenide seçili şube; "Tümü"nde tek etkin fiziksel şube varsa o, birden çoksa sorulur; işletme geneli yalnız açıkça seçilince; tek şube açıkken sorulmaz, kayıt o şubeye yazılır) |
 | Özel gün (maç, AVM, kampanya, kapalı, diğer) | Formda seçilen şube ya da "Bütün şubeler" (her tür; yeni gün seçili şubeyle başlar). Personelin eklediği gün şubesine kilitliyse o şubenin, değilse bütün şubelerin. Tek şube seçiliyken liste o şubenin ve bütün şubelerin günleri |
 | Personel hesabı (Kullanıcılar) | Formda seçilen şube ya da "Bütün şubeler"; şubesi olan personel o şubede kilitli |
 | Vardiya planı | Izgaranın şubesi: seçili fiziksel şube. "Tümü" ya da online kanal seçiliyken birden çok şube açıksa ızgara çizilmez, önce **"Hangi şubenin vardiyası?"** sorulur (26 Kasım 2026; önceden sessizce Tuzla'nın planı açılıp Kaydet Tuzla'ya yazıyordu); tek şubede o şube. Kaydet ve Yazarak doldur ızgaranın şubesini gönderir (zorunlu alan; çerez okunmaz). Asistanın vardiya kartı "Tümü"de şubeyi sorar ([VARDIYA.md](VARDIYA.md) › Ekran) |
@@ -319,6 +319,63 @@ kilitli personelde kendi şubesi; değilse yazım reddedilir. Kimliği gönderme
 sessizce Tuzla'ya inmez. Kapsamla silen yazım (Ayı temizle) pencerenin kapsamını gönderir (`assertShownScope`).
 Karaokenin şubesi şube özelliğinden okunur (`karaokeBranchOf`, sahibin varsayılanı Tuzla; aşağıda "Şube özellikleri");
 kitlesi yönetici, şubesiz personel ve o şubenin personeli (`featureAudience`).
+
+### Yeni kaydın şubesi (2 Aralık 2026)
+
+Sahibin isteği: "hangi şube seçiliyse onunla ilgili olanlar gözüksün, Tümü seçiliyse hepsi" (denetim:
+`lafmaliyet-ekler/sube-ayrimi-denetim-2-aralik.md`). Sızıntının kökü: panel "Tümü" seçiliyken (ve tek şube varken) yeni gideri,
+sabit gideri, yatırımı ve hatırlatıcıyı kendiliğinden **İşletme geneli** yazıyordu; Marina açılınca bütün geçmiş şubesiz
+kaldı. Bu kural sürdükçe sızıntı yeniden üretilirdi, dışarıya satılan tek şubeli işletme ikinci şubeyi açtığı gün aynısı olurdu.
+
+Kural (saf: `costBranchDefault`, `src/lib/branches.ts`; sunucuda `currentExpenseBranch`, `checkedBranch`, `formBranch`):
+
+| Durum | Yeni gider, sabit gider, yatırım, ödeme hatırlatıcısı, Aylık harcamalar, cari "gider yaz" |
+|---|---|
+| Bir şube seçili | O şube |
+| "Tümü" + **tek** etkin fiziksel şube | O şube (ad gömülmez: kütükteki tek etkin fiziksel şube). Form şubeyi sormaz |
+| "Tümü" + **birden çok** etkin fiziksel şube | Form şubeyi **sorar**: varsayılan boş ("Şubeyi seçin"), seçilmeden kaydedilmez. Sunucu da şubesiz yazımı reddeder ("Hangi şubeye yazılsın? Şubeyi seçin"); eski sekme ve asistan dahil |
+| **İşletme geneli** | Yalnız açıkça seçilince (formda "İşletme geneli" seçeneği, sunucuya `isletme`); asla varsayılan değil |
+
+Ayrıntılar: sabit gider ve yatırımda `branchId` gönderilmediyse ya da `null` ise (eski sekmenin varsayılan işletme geneli)
+yeni kayıtta yukarıdaki kural işler, boş dize ("" = forma şube seçilmedi) her zaman reddedilir; düzenlemede şube verilmezse
+değişmez. Hatırlatıcıda da aynı. Asistan "Tümü"de birden çok şube varken şubeyi kullanıcıya sorar, işletme geneli yalnız
+kullanıcı söylerse; onay kartının uygulaması önizlemede çözülen şubeyi taşır. Kasadan çıkan harcamanın şubesi kasanın şubesidir:
+şubesiz kalmış eski kayıt Aylık harcamalar'dan yalnız **kasa satırının şubesine** eşitlenebilir (başka şubeye ya da işletme
+geneline değil) ve **göç 0111** şubesiz kasa harcamalarını kasa satırının şubesine eşitler (yalnız `branch_id IS NULL`
+satırlar; ekleme ve güncelleme, veri silmez).
+
+**Paraşüt'ten gelen yeni fatura** (aynı gün): önce tedarikçinin varsayılan şubesi kazanır (şube ya da açıkça işletme geneli);
+yoksa faturayı getiren Paraşüt hesabı yalnız bir şubeye bağlıysa (şubenin "Paraşüt: Kendi ayarı"; ortak hesapta olmaz) fatura o
+şubeyle gelir; ikisi de yoksa şubesi seçilmemiş. Kural yalnız yeni açılan faturaya yazılır; var olan faturanın şubesi eşitlemede
+değişmez. (Önceden hesabın şubesi tedarikçinin varsayılanından önce gelirdi.) Ayrıntı:
+[PARASUT.md](PARASUT.md), `newInvoiceBranch`, `src/lib/invoice-branch.ts`.
+
+### Açılış öncesi kayıtlar (2 Aralık 2026)
+
+Eski şubesiz kayıtlar için **Ayarlar › Açılış öncesi kayıtlar** (yalnız yönetici; `src/lib/branch-backfill.ts`,
+`src/server/branch-backfill.ts`, `src/app/panel/ayarlar/backfill-card.tsx`). Sahibin kararı (2 Aralık): ikinci şube açılmadan
+önceki şubesiz kayıtlar ilk açılan şubenin; Muhasebeci ve Paraşüt aboneliği gibi gerçekten ortak olanlar işletme geneli kalır.
+
+- **Dayanak**: birden çok etkin fiziksel şube varken en erken açılan şube (açılış günü boş: başından beri) hedeftir
+  (seçilebilir); ondan sonra açılan şubenin **açılış günü** kesim günüdür (Şube ayarları'nda yazılı olmalı; boşsa araç tahmin
+  etmez, nedenini söyler). Hiçbir şube adı gömülmez: dışarıya satılan işletmede ikinci şube açılınca da çalışır.
+- **Adaylar** (yalnız `branch_id IS NULL`): sabit giderler (başladığı ay; başlangıç ayı boşsa baştan beri), tek seferlik
+  yatırımlar (tarihi ya da ayı; tarihsiz olan "Tarihsiz" diye listelenir), Aylık harcamalar (günü kesimden önce; **kasadan
+  çıkanlar hariç**: onları göç 0111 çözer), ödeme hatırlatıcıları (ilk ödeme günü ve açıldığı günün erkeni). Faturalar bu
+  araçta yok (Faturalar › Şube ata kendi aracıdır).
+- **Önizleme** kayıt kayıt, her satırda işaret kutusu; açılıştan önce olduğu kesin kayıtlar **seçili gelir**, ortak kalacakları işaretten çıkarırsınız. Belirsiz kayıtlar (açılış ayında başlayan sabit gider; yalnız ayı açılış ayı olan, tarihsiz ya da tarihi okunamayan yatırım) listelenir ama **işaretsiz gelir**, nedeni yanında yazar (açılıştan sonra girilmiş olabilirler; işaretlerseniz atanır).
+  Kapalı döneme düşen harcama (Aylık harcamalar'ın kuralı) işaret kutusuz, nedeniyle listelenir ve atlanır.
+- **Uygula** tek işlemde seçilenleri hedef şubeye yazar; sunucu adayları yeniden okur (bu arada şubesi dolan ya da aday olmaktan
+  çıkan kayıt atlanır ve nedeniyle döner). Her kayıt İşlem geçmişi'ne ("Kaydın şubesi değişti · Sabit giderler · Elektrik:
+  İşletme geneli → Tuzla · toplu atama 3f9a1c2e") hedef şubenin kaydı olarak düşer.
+- **Geri al** toplu kimlikle (`sube.toplu-atama:<kimlik>`, `integration_state`; ekranda "Son toplu atamalar" ve atamadan hemen
+  sonra): hâlâ hedef şubede duran kayıtlar işletme geneline döner, bu arada başka şubeye alınana ve kapalı döneme düşene
+  dokunulmaz; her kayıt işlem geçmişine yeni → eski şube ile yazılır; bir toplu atama bir kez geri alınır.
+- **Rakamlar**: Tümü'nün rakamı değişmez (aynı kayıtlar, yalnız şube etiketi; Gelir-gider'in şube kırılımında İşletme geneli
+  sütunundan hedef şubeye geçer; `tests/sube-toplu-atama-db.test.ts` taşımadan önce ve sonra Tümü'nün aylık kârını karşılaştırır).
+  Tek istisna, denetim §4.3'teki oranlanan sabit gider: Tümü'de şubeye bağlı kalem şubesinin açık günüyle, işletme geneli kalem
+  işletmenin günüyle oranlanır; iki sayı aynıyken kâr da aynıdır, farklıysa (kasa raporu açık günü) şubenin günüyle oranlanan doğrudur.
+  Hedef şubenin geçmiş ay kârı düşer (taşınan gider artık onun), öbür şube değişmez.
 
 ### Karaoke yalnız kendi şubesinde (24 Kasım 2026)
 
@@ -547,10 +604,11 @@ veritabanı `tests/fatura-sube-db.test.ts`):
 | **İşletme geneli** (bilinçli: muhasebe, ortak hizmet) | `branch_id` boş, `company_wide` açık | Her şubede, "İşletme geneli" rozetiyle | Şubede "İşletme geneli payı (bilgi)" satırında; Tümü'de bir kez |
 | **Şubesi seçilmemiş** | ikisi de boş | Görünmez; uyarı sayar | Tümü'de sayılır (şube kırılımında İşletme geneli sütununda); hiçbir şubede yok |
 
-- **Yeni fatura** (eşitleme, `newInvoiceBranch`): ayrı Paraşüt hesabının faturası hesabın şubesine (Bağlantı kartındaki
-  anahtar açıkken); değilse **tedarikçinin varsayılan şubesi** (Tedarikçiler › Düzenle › Faturaların şubesi:
-  şube, İşletme geneli ya da seçilmedi; `suppliers.default_branch_id`, `default_company_wide`); o da yoksa şubesi
-  seçilmemiş. Elle eklenen fatura pencerenin seçimini, seçilmediyse tedarikçinin varsayılanını alır. Var olan faturanın
+- **Yeni fatura** (eşitleme, `newInvoiceBranch`): önce **tedarikçinin varsayılan şubesi** (Tedarikçiler › Düzenle ›
+  Faturaların şubesi: şube, İşletme geneli ya da seçilmedi; `suppliers.default_branch_id`, `default_company_wide`);
+  yoksa faturayı getiren Paraşüt hesabı yalnız bir şubeye bağlıysa (şubenin "Paraşüt: Kendi ayarı"; Bağlantı kartındaki
+  anahtar açıkken) o şube; o da yoksa şubesi seçilmemiş. (2 Aralık 2026'dan önce hesabın şubesi tedarikçinin
+  varsayılanından önce gelirdi; sahibin kararıyla tersine döndü.) Elle eklenen fatura pencerenin seçimini, seçilmediyse tedarikçinin varsayılanını alır. Var olan faturanın
   şubesi eşitlemede değişmez.
 - **Elle seçim**: Faturalar'da fatura penceresinin **Şube** alanı, toplu seçimde **Şube ata…** (Geri al'lı), "Şubesi
   seçilmemiş" süzgeci; Tahmini stok › Marina'ya gelen faturalar; tedarikçi sayfasında "Hepsini … yap". Hepsi tek eylem
@@ -745,7 +803,7 @@ geneli**: vergi, SGK, muhasebe gibi). Sabit giderdeki kuralın aynısı:
 | Ne | Kural |
 |---|---|
 | Ödemeler listesi, Bugün, zil, Genel bakış'ın "Yaklaşan ödemeler" kartı ve gecikme satırı | Tek şube seçiliyken **o şubenin ve işletme genelinin** hatırlatıcıları; "Tümü"nde hepsi, şubeye ait olanın başlığında şubesi ("Kira · Marina") |
-| Yeni hatırlatıcı | Formdaki **Şube**; varsayılanı seçili fiziksel şube, "Tümü"nde işletme geneli |
+| Yeni hatırlatıcı | Formdaki **Şube**; varsayılanı seçili fiziksel şube; "Tümü"nde tek etkin fiziksel şube varsa o, birden çoksa sorulur (işletme geneli yalnız açıkça seçilince) |
 | Sabit giderden ekle | Kalemin şubesi (Marina'nın kirası Marina'nın ödemesi). Tek şube seçiliyken adaylar şubenin ve işletme genelinin kalemleri; "Tümü"de kalemin şubesi rozette |
 | Ertele (tekrar eden) | Ertelenen dönemin tek seferlik kopyası serinin şubesinde kalır; önceden kopya işletme geneli iniyor, Marina'nın kirası Tuzla'nın Ödemeler'inde görünüyordu (denetim 21 Kasım #17) |
 | Ödenmemiş faturalar ve cari | Ödemeler ve faturalar alanının kipiyle (27 Kasım 2026, [şube ayrımı parça 4](#alanlar-ödemeler-nakit-planı-tedarikçiler-komisyon-parça-4)): şube kipinde şubenin ve işletme genelinin faturaları, şubesi seçilmemiş fatura "N faturanın şubesi seçilmemiş" sayısında, faturasız borç (cari) katlı "İşletme geneli" bölümünde; firma kipinde ve "Tümü"de hepsi |
@@ -935,7 +993,7 @@ Migration `0101_sube_ayrimi` sütunları ekler (production'da `npm run build` s�
 | `checklist_runs` (kontrol listesinin günlük kaydı) | Şubeli listede listenin şubesi; **bütün şubelerin listesinde dolduranın şubesi**: her şube listeyi kendi kaydına doldurur (tekil anahtar şablon, gün, şube, sıra). Zorunlu | Listenin şubesi; yoksa listeyi tamamlayanın, o da yoksa ilk yanıtlayanın (fiziksel) şubesi; o da yoksa Tuzla | Bugün, zil, Kontrol listeleri, Geçmiş, aylık PDF, personel e-postası, sabah e-postasının kutusu, kapalı gün kanıtı: yalnız o şubenin kaydı |
 | `activity_log` (işlem geçmişi) | Yazımın şubesi: formun ya da kaydın şubesi (kasa raporu, zayi, özel gün, şube ayarı, AsilPOS, kör sayım, karaoke), yoksa seçili şube; "Tümü"de, sistemde ve işletme geneli kayıtta boş | Boş (hangi şubede yapıldığı bilinmiyor) | Ayarlar › İşlem geçmişi, zilin kapalı gün ve özel gün satırları, sayımın geç kayıt uyarısı: şubenin ve şubesiz kayıtlar |
 | `notification_log` (gönderim günlüğü) | Gün sonu e-postası, AsilPOS gün sonu (çalışan, Pavo, fotoğraf), vardiya hatırlatması ve tek şubeye bağlı alıcının düşen sabah e-postası şubesiyle; işletme geneli e-postalar boş | Boş | Ödemeler › Son gönderimler: şubenin ve şubesiz kayıtlar |
-| `investments` (tek seferlik yatırım) | Formda seçilen şube ya da **İşletme geneli** (boş; yeni yatırım seçili şubeyle, "Tümü"de işletme geneliyle başlar) | Boş = işletme geneli | Sabit giderler › Tek seferlik yatırımlar ve dışa aktarımın Sabit Giderler sekmesi: şubenin ve işletme genelinin; **toplam yalnız şubenin**, işletme geneli bilgi olarak ayrıca (sahibin kararı 4) |
+| `investments` (tek seferlik yatırım) | Formda seçilen şube ya da **İşletme geneli** (boş; yeni yatırım seçili şubeyle başlar, "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa sorulur) | Boş = işletme geneli | Sabit giderler › Tek seferlik yatırımlar ve dışa aktarımın Sabit Giderler sekmesi: şubenin ve işletme genelinin; **toplam yalnız şubenin**, işletme geneli bilgi olarak ayrıca (sahibin kararı 4) |
 
 **Kontrol listesi şube başına** (docs/KONTROL-LISTELERI.md › Şubeler): bütün şubelerin listesi (şablonun şubesi boş)
 tek şube seçiliyken o şubenin satırıdır ve yalnız o şubenin kaydını okur; "Tümü"de her açık fiziksel şubenin ayrı satırı

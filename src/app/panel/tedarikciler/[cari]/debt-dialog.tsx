@@ -12,7 +12,7 @@ import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/for
 import { BIG_FIELDS, SHEET_BTN } from "@/components/ui/mobile-filters";
 import { Notice } from "@/components/ui/notice";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { TILL_REQUIRED } from "@/lib/branches";
+import { BRANCH_REQUIRED, TILL_REQUIRED } from "@/lib/branches";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { COST_MODE_LABEL, type CostMode } from "@/lib/cari/account";
 import { CARI_METHODS, EPS, METHOD_LABEL, round2, type CariMethod } from "@/lib/cari/balance";
@@ -187,6 +187,7 @@ export function DebtDialog({
     if (!(value > 0)) return void setError("Tutar girin");
     if (!description.trim()) return void setError("Ne alındığını yazın");
     if (mode === "gider" && !categoryId) return void setError("Kategori seçin");
+    if (mode === "gider" && expenseBranches.ask && !expenseBranch) return void setError(BRANCH_REQUIRED);
     if (mode === "mevcut" && !adopted) return void setError("Harcama kaydını seçin");
     if (mode === "mevcut" && adoptDiffers && !adoptOk) return void setError("Kaydın borca eşitlenmesini onaylayın");
     if (past.length && !pastOk) return void setError("Geçmiş ayın değişeceğini onaylayın");

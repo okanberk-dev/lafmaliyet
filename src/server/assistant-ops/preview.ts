@@ -878,6 +878,8 @@ const expenseArgs = z.object({
   amount: z.number().positive(),
   paymentMethod: z.enum(["nakit", "kart", "havale", "diger"]).nullable(),
   description: z.string().max(200).nullable(),
+  /** Önizlemede çözülen şube (null: işletme geneli, kullanıcı açıkça söyledi); eski bekleyen kartta yok: seçili şubeye yazılır */
+  branchId: z.string().nullable().optional(),
   receipt: receiptArgs,
 });
 
@@ -918,7 +920,7 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
         warnings: [...invoice, ...(receipt?.warnings ?? []), ...pastMonth],
         ...(receipt ? { photoId: receipt.args.photoId } : {}),
       },
-      args: { categoryId: cat.id, date: input.tarih, amount: input.tutar, paymentMethod: input.odemeSekli ?? null, description, receipt: receipt?.args ?? null },
+      args: { categoryId: cat.id, date: input.tarih, amount: input.tutar, paymentMethod: input.odemeSekli ?? null, description, branchId: eb.branchId, receipt: receipt?.args ?? null },
       before: {},
       branch: eb.scope,
     };

@@ -91,13 +91,17 @@ export function supplierDefaultValue(card: SupplierDefault | null | undefined): 
 }
 
 /**
- * Eşitlemenin yeni açtığı faturanın şubesi (docs/PARASUT.md › Şube başına Paraşüt hesabı): ayrı Paraşüt hesabının
- * faturası hesabın şubesini alır (hesabın seçimi "şubenin"); değilse tedarikçinin varsayılanı; o da yoksa şubesi
- * seçilmemiş. Tahmin yok: kanıt yoksa boş kalır, kutuya düşer. Var olan faturanın şubesi eşitlemede değişmez.
+ * Eşitlemenin yeni açtığı faturanın şubesi (docs/PARASUT.md › Şube başına Paraşüt hesabı; şube ayrımı 1, 2 Aralık 2026):
+ * önce **tedarikçinin varsayılanı** (şube ya da açıkça işletme geneli; sahibin Tedarikçiler'de seçtiği kazanır); yoksa
+ * faturayı getiren Paraşüt hesabı yalnız bir şubeye bağlıysa (`invoiceBranchOf`: şubenin "Paraşüt: Kendi ayarı"ndaki
+ * hesabı) o şube; ikisi de yoksa şubesi seçilmemiş. Tahmin yok: kanıt yoksa boş kalır, kutuya düşer. Yalnız yeni açılan
+ * faturaya yazılır: var olan faturanın şubesi eşitlemede değişmez. (Önceki sıra hesap önce, tedarikçi sonraydı; sahibin
+ * "tedarikçinin şubesi kazansın" kararıyla tersine döndü.)
  */
 export function newInvoiceBranch(o: { accountBranch: string | null; supplierDefault: InvoiceBranchValue }): InvoiceBranchCols {
+  if (o.supplierDefault) return invoiceBranchCols(o.supplierDefault);
   if (o.accountBranch) return { branchId: o.accountBranch, companyWide: false };
-  return invoiceBranchCols(o.supplierDefault);
+  return invoiceBranchCols(null);
 }
 
 /** Öneri kanıtı: tedarikçinin başka bir kaydının şubesi */

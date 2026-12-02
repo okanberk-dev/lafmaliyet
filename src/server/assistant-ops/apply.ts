@@ -3,6 +3,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { EXPENSE_SHARED } from "@/lib/branches";
 import { dateTR, tl } from "@/lib/format";
 import { priceReminder } from "@/lib/prices/pos";
 import type { OpName } from "@/lib/assistant/op-specs";
@@ -98,7 +99,7 @@ const reminderUndo = z.object({ reminderId: z.number().int().positive() });
 
 const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
   async apply(args, before) {
-    const r = await saveReminder({ id: null, title: args.title, kind: args.kind, amount: args.amount, dueDate: args.dueDate, repeat: args.repeat, remindDaysBefore: args.remindDaysBefore, note: null, active: true, branchId: args.branchId });
+    const r = await saveReminder({ id: null, title: args.title, kind: args.kind, amount: args.amount, dueDate: args.dueDate, repeat: args.repeat, remindDaysBefore: args.remindDaysBefore, note: null, active: true, branchId: args.branchId ?? EXPENSE_SHARED });
     if (notOk(r)) return r;
     const id = await createdReminderId(args, before.maxId);
     return { ok: true, message: "Hatırlatıcı eklendi (Ödemeler › Hatırlatıcılar).", undo: id ? { reminderId: id } : null };
@@ -295,7 +296,7 @@ const cashOutAdd: OpApplier<CashOutArgs, Record<string, never>> = {
 
 // ---------------------------------------------------------------- Harcama
 
-type ExpenseArgs = { categoryId: number; date: string; amount: number; paymentMethod: "nakit" | "kart" | "havale" | "diger" | null; description: string | null; receipt?: ReceiptArgs };
+type ExpenseArgs = { categoryId: number; date: string; amount: number; paymentMethod: "nakit" | "kart" | "havale" | "diger" | null; description: string | null; branchId?: string | null; receipt?: ReceiptArgs };
 
 const expenseAdd: OpApplier<ExpenseArgs, Record<string, never>> = {
   async apply(args) {
@@ -309,6 +310,8 @@ const expenseAdd: OpApplier<ExpenseArgs, Record<string, never>> = {
       note: null,
       photoId: args.receipt?.photoId ?? null,
       vat: args.receipt?.vat ?? null,
+      // Önizlemede çözülen şube; null işletme geneli (açıkça söylendi). Eski bekleyen kartta alan yok: seçili şube
+      ...(args.branchId === undefined ? {} : { branchId: args.branchId ?? EXPENSE_SHARED }),
     });
     if (notOk(r)) return r;
     return { ok: true, message: `Gider Aylık harcamalar'a eklendi${args.receipt ? " (fiş fotoğrafıyla)" : ""}.`, undo: null };

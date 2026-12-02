@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault } from "@/lib/branches";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 
 /*
@@ -49,8 +49,10 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
 }
 
 /**
- * Gider ve hatırlatıcının şubesi: fiziksel şube ya da işletme geneli (null). Verilmezse seçili şube, "Tümü"de işletme
- * geneli (ekrandaki gibi). Dönüş: kayıt şubesi (null = işletme geneli) ve yazımın kapsamı.
+ * Gider ve hatırlatıcının şubesi: fiziksel şube ya da işletme geneli (null; yalnız kullanıcı açıkça "işletme geneli" dediyse).
+ * Verilmezse seçili şube; "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa şube belirsizdir (şube ayrımı 1, 2 Aralık
+ * 2026; eskiden sessizce işletme geneliydi): kart açılmaz, asistan kullanıcıya sorar. Dönüş: kayıt şubesi (null = işletme
+ * geneli) ve yazımın kapsamı.
  */
 export function expenseBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[]): { branchId: string | null; scope: BranchScope; label: string } {
   // şube-ayrımı: asistan.isletme-geneli
@@ -59,7 +61,14 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
     const b = physicalBranch(raw, scope, branches);
     return { branchId: b.id, scope: b.id, label: b.name };
   }
-  const chosen = branches.find((b) => b.id === scope && b.active && b.kind === "fiziksel");
+  const physical = branches.filter((b) => b.active && b.kind === "fiziksel");
+  const d = costBranchDefault(scope, physical);
+  if ("ask" in d) {
+    throw new ToolInputError(
+      `Panelde “Tümü” seçili ve birden çok şube var; bu kayıt hangi şubenin? Kullanıcıya sor (${physical.map((b) => b.name).join(", ")} ya da işletme geneli); kendin seçme.`,
+    );
+  }
+  const chosen = physical.find((b) => b.id === d.id);
   // şube-ayrımı: asistan.isletme-geneli
   return chosen ? { branchId: chosen.id, scope: chosen.id, label: chosen.name } : { branchId: null, scope: ALL_BRANCHES, label: "İşletme geneli" };
 }

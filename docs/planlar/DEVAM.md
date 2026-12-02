@@ -17,6 +17,19 @@ Yalnız belge: [KALANLAR.md](../../KALANLAR.md) 1 Aralık 14:20 durumuna getiril
 Bu notta ve YAPILACAKLAR.md'de biten işlerin "Sıradaki" cümleleri düzeltildi. Sıradaki: ST1-1 (panel), GERİ1 (kasa), DS-1, DS-2,
 EX1 PR7/8/10. Kod, göç ve rakam değişmedi.
 
+## SA-1 (2 Aralık 2026): şube ayrımı 1, yeni kaydın şubesi ve açılış öncesi kayıtların toplu ataması (dal sa1-yeni-kaydin-subesi)
+
+Denetim `lafmaliyet-ekler/sube-ayrimi-denetim-2-aralik.md` PR-1. Saf kural `costBranchDefault` / `costBranchFormDefault`
+(`src/lib/branches.ts`): şube seçiliyken o, "Tümü"de tek etkin fiziksel şube o, birden çoksa sorulur; işletme geneli yalnız açık
+seçimle (`isletme`). Sunucu: `checkedBranch(…, fresh)` (sabit gider, yatırım), `saveReminder`, `currentExpenseBranch` /
+`formBranch` (harcama, cari), asistan `expenseBranch` + onay kartı `branchId`. Formlar: Giderler (sabit gider, yatırım), Ödemeler
+(hatırlatıcı), Aylık harcamalar, Tedarikçiler (gider yaz). `newInvoiceBranch`: tedarikçi varsayılanı önce, tek şubeye bağlı hesap sonra.
+Araç: `src/lib/branch-backfill.ts` (saf), `src/server/branch-backfill.ts` (önizleme, uygula, geri al; toplu kimlik
+`integration_state` › `sube.toplu-atama:<kimlik>`), `src/server/actions/branch-backfill.ts` (yalnız yönetici), Ayarlar kartı
+`backfill-card.tsx` + `backfill-client.tsx`. Göç 0111 `kasa_gider_sube`. Düzenle penceresi: `src/lib/editor-key.ts` anahtarı; canlıdaki
+karışıklık gerçek ekranda yeniden üretilemedi, önlem olarak `useId` alan kimlikleri ve sayfa gizlenirken pencereleri kapatma (kök neden doğrulanmadı).
+İnceleme düzeltmesi: belirsiz adaylar işaretsiz gelir (`review`). Sürüm 0.8.4. Sıradaki: PR-2 (0.9.0), PR-3 (0.9.1).
+
 ## EX1-PR11c (2 Aralık 2026): muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerinden (dal ex1-pr11c-paket-motor)
 
 Plan §1 madde 5: dışa aktarım ve muhasebe paketi kendi yuvarlamasını yapmaz. `money.ts`'e `surum1Kurus` (sürüm 1 dalı, düz

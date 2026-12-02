@@ -1,6 +1,6 @@
 # Yapılacaklar (ladmin)
 
-Son güncelleme: 1 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
+Son güncelleme: 2 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
 - **[Ladmin]**: yalnız panelde değişiklik.
@@ -31,6 +31,21 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   sürüm 2 değil. İnceleme düzeltmesi: Aylık Alımlar'ın mal maliyeti sürüm 2'de motorun yuvarlanmış mal alımından; ekranın Gelir-gider
   yıl sütunu da kitapla aynı `aylarToplami`'dan. Sürüm 2 etkinleşmeden önce: Gelir-gider kartlarının yıl toplamı (`yearTotals`) ham
   toplam, ona da bakılacak. Sürüm 2'nin etkinleştirilmesi ayrı veri adımı, sahibin onayıyla. Sıradaki: EX1 PR 10.
+
+- **SA-1: şube ayrımı 1, yeni kaydın şubesi ve açılış öncesi kayıtların toplu ataması** (2 Aralık; dal `sa1-yeni-kaydin-subesi`; panel 0.8.4;
+  [docs/SUBE.md › Yeni kaydın şubesi](docs/SUBE.md#yeni-kaydın-şubesi-2-aralık-2026), denetim `sube-ayrimi-denetim-2-aralik.md` PR-1):
+  "Tümü" seçiliyken ve birden çok etkin fiziksel şube varken yeni gider, sabit gider, yatırım, ödeme hatırlatıcısı, Aylık harcamalar ve cari
+  "gider yaz" şubeyi **sorar** (sessiz "İşletme geneli" yok; yalnız açıkça seçilince), tek etkin fiziksel şubede kayıt o şubeye yazılır;
+  sunucu da aynı kuralı uygular (`costBranchDefault`, `checkedBranch`, `currentExpenseBranch`), asistan "Tümü"de şubeyi sorar. Paraşüt'ten
+  gelen yeni faturada tedarikçinin varsayılan şubesi hesabın şubesinden önce gelir. Yeni **Ayarlar › Açılış öncesi kayıtlar** (yalnız
+  yönetici): sonradan açılan şubenin açılış gününden önceki şubesiz sabit gider, yatırım, harcama ve hatırlatıcıyı kayıt kayıt listeler,
+  işaret kutusuyla ilk açılan şubeye atar (tek işlem, işlem geçmişine eski → yeni, toplu kimlikle Geri al; kapalı dönem harcaması
+  atlanır; açılış ayında başlayan sabit gider, tarihsiz ya da tarihi okunamayan yatırım işaretsiz gelir, nedeniyle; Tümü'nün rakamı değişmez). Göç 0111: şubesiz kasa harcamasını kasa satırının şubesine eşitler. Sabit giderler'de
+  durdur sonrası başka kalemin düzenle penceresinin öncekinin değerini gösterdiği canlı gözlem **gerçek ekranda yeniden üretilemedi**
+  (pencere koşullu bağlanıyor, her yol önce `editing`'i boşaltıyor; anahtar tek başına etkisiz): önlem olarak pencere alan kimlikleri `useId`
+  (gizli Activity kopyasıyla çakışmaz), sayfa gizlenirken pencereler kapanır, `editorKey` kalem anahtarı kaldı. **Kök neden doğrulanmadı;**
+  canlıda tekrar görülürse tarayıcıda `document.querySelectorAll('input')` ve Activity ağacı bakılacak. Testler `tests/yeni-kayit-sube*.test.ts`, `tests/sube-toplu-atama*.test.ts`. Sıradaki: şube ayrımı PR-2 (işletme geneli
+  kayıtlar şube görünümünde yalnız not), PR-3 (kayıt defterleri ve görünüm işareti).
 
 - **MK4-b tasarımı: ModPOS'un görünen izleri ve verisinin panele alınması** (1 Aralık; dal `mk4b-modpos-veri-tasarim`; yalnız belge,
   [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) ve

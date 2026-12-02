@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
-import { defaultTill, EXPENSE_SHARED, sortBranches, tillBranches, tillRowsInScope } from "@/lib/branches";
+import { costBranchFormDefault, defaultTill, sortBranches, tillBranches, tillRowsInScope } from "@/lib/branches";
 import { invoiceBranchOptions } from "@/lib/invoice-branch";
 import { ignoredSuppliers } from "@/server/parasut/sync";
 import { supplierMatchKey } from "../../faturalar/rules";
@@ -223,10 +223,11 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
     businessDay: businessDate(),
     // Kasadan ödemenin yeni satırı: seçili fiziksel şubenin kasası; "Tümü"de birden çok kasa açıksa pencere sorar (#31)
     tills: { options: tillBranches(branches).map((b) => ({ id: b.id, name: b.name })), defaultId: defaultTill(scope, branches) },
-    // "Faturası yok · gider yaz"ın gider kaydının şubesi: varsayılan seçili şube, "Tümü"de işletme geneli; tek şube açıkken sorulmaz
+    // "Faturası yok · gider yaz"ın gider kaydının şubesi: varsayılan seçili şube; "Tümü"de tek etkin fiziksel şube varsa o,
+    // birden çoksa sorulur (şube ayrımı 1: sessiz işletme geneli yok); tek şube açıkken sorulmaz
     expenseBranches: {
       options: sortBranches(branches.filter((b) => b.active)).map((b) => ({ id: b.id, name: b.name })),
-      defaultId: branches.some((b) => b.id === scope && b.active) ? scope : EXPENSE_SHARED,
+      defaultId: costBranchFormDefault(scope, branches),
       ask: tillBranches(branches).length > 1,
     },
   };

@@ -17,7 +17,7 @@ import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { ALL_BRANCHES, BRANCH_COOKIE, BRANCH_REQUIRED, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ALL_BRANCHES, BRANCH_COOKIE, BRANCH_REQUIRED, DEFAULT_BRANCHES, EXPENSE_SHARED } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.SUBE_KOLON_TEST_DATABASE_URL;
@@ -291,7 +291,7 @@ describe("şube ayrımı parça 3: şube sütunu gelen tablolar veritabanında",
     const saved = await saveInvestment({ id: null, name: "Marina kahve makinesi", amount: 1000, date: "2026-11", note: null, branchId: "marina" });
     assert.ok(saved.ok, JSON.stringify(saved));
     assert.ok((await saveInvestment({ id: null, name: `${MARK} tabela`, amount: 77777.77, date: "2026-11", note: null, branchId: "tuzla" })).ok);
-    assert.ok((await saveInvestment({ id: null, name: "Ortak yazılım", amount: 250, date: null, note: null, branchId: null })).ok);
+    assert.ok((await saveInvestment({ id: null, name: "Ortak yazılım", amount: 250, date: null, note: null, branchId: EXPENSE_SHARED })).ok);
     const bad = await saveInvestment({ id: null, name: "Yok", amount: 1, date: null, note: null, branchId: "yok" });
     assert.equal(bad.ok, false);
     // Şube verilmeyen düzenleme kayıtlı şubeyi korur
