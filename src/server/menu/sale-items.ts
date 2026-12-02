@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import {
   branchMenu,
@@ -14,7 +14,9 @@ import {
 } from "@/lib/menu/sale-items";
 import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
+import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
 import type { BranchPriceSet, SlotPrices } from "@/lib/prices/branch";
+import type { SiteBranchPrice } from "@/lib/site-menu/schema";
 import { toMinor } from "@/lib/site-menu/slot";
 import { menuIsaretiniTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { getDb, schema as s } from "@/server/db";
@@ -301,6 +303,129 @@ export async function mirrorSiteBranches(tx: Tx, items: readonly { id: string; b
     for (const b of [...r.added, ...r.flipped]) touched.add(b);
   }
   return [...touched].sort();
+}
+
+// ---------------------------------------------------------------- Sitenin kopyasının aynası (GEÇ-Marina-b, c)
+
+/** Bağlı, arşivlenmemiş kalemler (site kimliği verilirse yalnız onlar) */
+async function boundSaleItems(tx: Pick<Tx, "select">, siteMenuIds?: readonly string[]): Promise<{ id: number; siteMenuId: string; name: string }[]> {
+  if (siteMenuIds && !siteMenuIds.length) return [];
+  const rows = await tx
+    .select({ id: s.saleItems.id, siteMenuId: s.saleItems.siteMenuId, name: s.saleItems.name })
+    .from(s.saleItems)
+    .where(and(isNotNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt), siteMenuIds ? inArray(s.saleItems.siteMenuId, [...siteMenuIds]) : undefined));
+  return rows.flatMap((r) => (r.siteMenuId ? [{ id: r.id, siteMenuId: r.siteMenuId, name: r.name }] : []));
+}
+
+/** Kalemin üyesi olduğu şubeler (satırı olan; menüden kaldırılmış da: kasa "kaldırıldı"yı satırdan okur) */
+async function memberBranches(tx: Pick<Tx, "select">, saleItemIds: readonly number[]): Promise<Map<number, string[]>> {
+  const out = new Map<number, string[]>();
+  if (!saleItemIds.length) return out;
+  const rows = await tx
+    .select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId })
+    .from(s.saleItemBranches)
+    .where(inArray(s.saleItemBranches.saleItemId, [...new Set(saleItemIds)]));
+  for (const r of rows) out.set(r.saleItemId, [...(out.get(r.saleItemId) ?? []), r.branchId]);
+  return out;
+}
+
+/**
+ * Sitenin şube fiyatı satırlarının aynası (tasarım §2.2: "panel tablosu sitenin satırlarının aynasıdır (`source = 'site'`,
+ * her çekmede ve yazımın yanıtıyla yenilenir)"; saf kural src/lib/menu/site-aynasi.ts › planSiteFiyatAynasi). Bağlı
+ * kalemlerin `site` özelliği açık, ana şube dışındaki şubelerdeki satırları: yeni satır eklenir, değeri değişen güncellenir,
+ * sitede artık olmayan anı gelmemiş satır silinir; aynı değer yazılmaz. Panelin satırına (`source = 'panel'`) dokunulmaz.
+ * Değişen kalemin yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve sayacı oynar (şubeye özgü yazım; Tuzla ile
+ * Marina ayrı). `scope`: şube fiyatı yazımının yanıtı, yalnız o kalemin o şubesi. Çağıranın işleminde, menü kilidi altında.
+ * Döner: yazılan (eklenen, güncellenen, silinen) satır sayısı ve panelinki yüzünden atlanan satır sayısı
+ */
+export async function mirrorSiteBranchPrices(
+  tx: Tx,
+  siteRows: readonly SiteBranchPrice[],
+  at: Date = new Date(),
+  scope?: { siteMenuId: string; branch: string },
+): Promise<{ written: number; skipped: number }> {
+  const bound = await boundSaleItems(tx, scope ? [scope.siteMenuId] : undefined);
+  if (!bound.length) return { written: 0, skipped: 0 };
+  const branches = (await siteBranchIds(tx)).filter((b) => b !== AYNA_ANA_SUBE && (!scope || b === scope.branch));
+  if (!branches.length) return { written: 0, skipped: 0 };
+  const existing = await tx
+    .select({
+      saleItemId: s.saleItemBranchPrices.saleItemId,
+      branchId: s.saleItemBranchPrices.branchId,
+      priceMinor: s.saleItemBranchPrices.priceMinor,
+      priceMinorL: s.saleItemBranchPrices.priceMinorL,
+      effectiveFrom: s.saleItemBranchPrices.effectiveFrom,
+      source: s.saleItemBranchPrices.source,
+    })
+    .from(s.saleItemBranchPrices)
+    .where(and(inArray(s.saleItemBranchPrices.saleItemId, bound.map((b) => b.id)), inArray(s.saleItemBranchPrices.branchId, branches)));
+  const plan = planSiteFiyatAynasi({
+    siteRows,
+    bound: bound.map((b) => ({ saleItemId: b.id, siteMenuId: b.siteMenuId })),
+    branches,
+    existing: existing.map((e) => ({ ...e, effectiveFrom: iso(e.effectiveFrom) })),
+    now: at,
+    scope,
+  });
+  const by = "laffogato.net";
+  for (const r of plan.ekle) {
+    await tx
+      .insert(s.saleItemBranchPrices)
+      .values({ saleItemId: r.saleItemId, branchId: r.branchId, priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: new Date(r.effectiveFrom), source: "site", createdBy: by, createdAt: r.createdAt ? new Date(r.createdAt) : at })
+      .onConflictDoNothing();
+  }
+  const pk = (r: { saleItemId: number; branchId: string; effectiveFrom: string }) =>
+    and(eq(s.saleItemBranchPrices.saleItemId, r.saleItemId), eq(s.saleItemBranchPrices.branchId, r.branchId), eq(s.saleItemBranchPrices.effectiveFrom, new Date(r.effectiveFrom)), eq(s.saleItemBranchPrices.source, "site"));
+  for (const r of plan.guncelle) {
+    await tx.update(s.saleItemBranchPrices).set({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL }).where(pk(r));
+  }
+  for (const r of plan.sil) {
+    await tx.delete(s.saleItemBranchPrices).where(and(pk(r), sql`${s.saleItemBranchPrices.effectiveFrom} > ${at.toISOString()}::timestamptz`));
+  }
+  // İşaret: yalnız kalemin üyesi olduğu şube (üye olmadığı şubenin kasası o kalemi hiç görmez)
+  const members = await memberBranches(tx, plan.degisen.map((d) => d.saleItemId));
+  for (const d of plan.degisen) await bumpBranchRevs(tx, d.saleItemId, d.branchIds.filter((b) => (members.get(d.saleItemId) ?? []).includes(b)), at);
+  return { written: plan.ekle.length + plan.guncelle.length + plan.sil.length, skipped: plan.paneleDokunulmadi };
+}
+
+/**
+ * Bağlı kalemin adı sitenin adıdır (tasarım §2.2 `sale_items.name`: "Siteye bağlı kalemde sitedeki ad"). Sitenin kopyası
+ * (çekme ya da yazımın yanıtı) bir bağlı kalemin adını değiştirdiyse satış kalemine yazılır; kalemin `rev`'i ve
+ * şubelerinin sayacı aynı işlemde artar (touchSaleItems). Aynı ad yazılmaz; boş ad yok sayılır. Çağıranın işleminde,
+ * menü kilidi altında. Döner: adı değişen kalemler
+ */
+export async function mirrorSiteNames(tx: Tx, items: readonly { id: string; name: string }[], at: Date = new Date()): Promise<number[]> {
+  const want = new Map<string, string>();
+  for (const i of items) {
+    const name = siteAdi(i.name);
+    if (name) want.set(i.id, name);
+  }
+  const changed: number[] = [];
+  for (const b of (await boundSaleItems(tx, [...want.keys()])).sort((a, c) => a.id - c.id)) {
+    const name = want.get(b.siteMenuId);
+    if (!name || name === b.name) continue;
+    await tx.update(s.saleItems).set({ name }).where(eq(s.saleItems.id, b.id));
+    changed.push(b.id);
+  }
+  await touchSaleItems(tx, changed, at);
+  return changed;
+}
+
+/**
+ * Sitenin kopyası kasaya giden bir alanı değiştirdi (saf fark src/lib/menu/site-aynasi.ts › siteKopyaFarki): kalemin
+ * sitedeki kategorisi ya da sırası değişen bağlı kalemin `rev`'i ve şubelerinin sayacı, yalnız kategori adı ya da sırası
+ * değişen kalemin şubelerinin sayacı artar (kalemin kendi alanı değişmedi; panelin kategorisindeki touchCategoryMenus
+ * gibi). Değişmeyen kopya hiçbir şey yazmaz. Çağıranın işleminde, menü kilidi altında
+ */
+export async function touchSiteCopy(tx: Tx, diff: SiteKopyaFarki, at: Date = new Date()): Promise<void> {
+  if (!diff.kalem.length && !diff.kategori.length) return;
+  const bound = await boundSaleItems(tx, [...new Set([...diff.kalem, ...diff.kategori])]);
+  const own = new Set(diff.kalem);
+  const items = bound.filter((b) => own.has(b.siteMenuId)).map((b) => b.id);
+  await touchSaleItems(tx, items, at);
+  const rest = bound.filter((b) => !own.has(b.siteMenuId)).map((b) => b.id);
+  const members = await memberBranches(tx, rest);
+  await touchBranchMenu(tx, [...members.values()].flat(), at);
 }
 
 /**

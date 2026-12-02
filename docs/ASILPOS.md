@@ -2359,15 +2359,43 @@ işareti oynatan yazımdan sonra iki yere haber verir (tasarım §3.5 A ve B, §
   `integration_state` › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, at }` olarak yazılır; bozuk değer yazılmaz, istek yine
   yanıtlanır. Şube ayarları › "Menünün kaynağı"nda "Kasanın uyguladığı" satırı buradan (P6).
 
+### Sitenin kopyasının aynası (GEÇ-Marina-b ve c, 2 Aralık 2026)
+
+**Neden.** Bağlı kalemin (laffogato.net'te de olan) şube fiyatı ve adı sitenindir (tasarım §2.2, §2.4); kasa `panel`
+kipinde onları menü ucundan alır. Ayna yalnız göç 0106'da kopyalanmıştı: Marina'nın şube fiyatı menü ucunda tabana
+(Tuzla'nın fiyatı) düşüyor, kasanın "Panele geçişi dene" raporu bunu fiyat farkı sayıp engelliyordu
+([Kasanın geçiş raporu](#kasanın-geçiş-raporu-30-kasım-2026)); sitenin kopyasında değişen kategori, sıra ve ad da işareti
+oynatmıyordu. Artık sitenin her çekmesinde (`src/server/site-menu/sync.ts` › `applySiteList`, menü kilidi altında, aynı
+işlemde):
+
+- **Şube fiyatı** (`mirrorSiteBranchPrices`, saf kural `src/lib/menu/site-aynasi.ts` › `planSiteFiyatAynasi`): sitenin
+  `branchPrices` satırları bağlı kalemin `sale_item_branch_prices` satırlarına `source = 'site'` ile yazılır. Yalnız
+  değişen satır: yeni satır eklenir, değeri değişen güncellenir, aynı değer yazılmaz; sitede iptal edilen (anı gelmemiş)
+  satır silinir, yürürlüğe girmiş satır geçmiş olarak kalır. **Panelin kendi satırı (`source = 'panel'`) hiçbir zaman
+  ezilmez ve silinmez:** aynı anda panel satırı varsa sitenin satırı atlanır. Yalnız `site` özelliği açık, ana şube
+  dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz; sitesiz şubeye hiçbir şey yazılmaz. Değişen kalemin
+  yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve işareti oynar: Marina'nın fiyatı Tuzla'nın işaretini oynatmaz.
+  Eski site (`branchPrices` göndermeyen) aynaya dokunmaz. Şube fiyatı yazımının yanıtı (`replaceBranchRows`) da yalnız o
+  kalemin o şubesini aynalar.
+- **Ad** (`mirrorSiteNames`): sitenin adı bağlı kalemin `sale_items.name`'ine (kasada görünen ad); aynı ad yazılmaz, boş ad
+  yok sayılır. Değişince kalemin `rev`'i ve şubelerinin işareti (`touchSaleItems`).
+- **Kategori ve sıra** (`touchSiteCopy`, saf fark `siteKopyaFarki`): önceki kopyayla karşılaştırılır. Kalemin sitedeki
+  kategorisi ya da sırası değiştiyse `rev` ve şubelerinin işareti; yalnız kategori adı ya da sitenin kategorilerinin adı
+  ve sırası değiştiyse yalnız şubelerin işareti (`rev` aynı, panelin kategorisi gibi). Kalemin sitede silinmesi bağı
+  kaldırır ve eşitleme işaretler (bugünkü yol). Kalem yazımının yanıtı (`replaceSnapshotItem`) da aynı karşılaştırmayı yapar.
+- Değişmeyen çekim hiçbir şey yazmaz ve işareti oynatmaz; oynayınca işaret çekme işlendikten sonra siteye ve Uzaktan'a
+  taşınır (P4, `isaretleriIslemdenSonraTasi`). Göç yok; kip değişmez (iki şube de `site`). `site` kipinde kasa menü ucunu
+  çağırmadığı için canlı kasada hiçbir şey değişmez; ayna `karma` ve `panel` kipinin girdisidir. Gelir-gider, maliyet ve
+  "Eski fiyattan satılanlar" bu tabloyu okumaz (kopya `integration_state` › `menu_site_branch_prices` olduğu gibi kalır).
+- Testler: `tests/site-aynasi.test.ts` (saf kurallar; ayna yazılınca kasanın raporundaki fiyat farkı engelinin kalktığı
+  `panelKipiEngeli` ile) ve `tests/site-aynasi-db.test.ts` (gerçek Postgres'te çekmenin kendisiyle).
+
 ### Sürüm uyumu ve geri alma
 
 - **Yeni panel, kurulu kasa:** kasa bu ucu çağırmaz, bağlantı yanıtındaki `menu`'yü okumaz. Hiçbir şey değişmez.
 - **Geri alma:** kod geri alınır (göç yok; `branch_settings` ve `integration_state` satırları zararsız durur). Uç 404
-  dönerse kasa son listeyle sürer ve kipini değiştirmez.
-- **Bilinen eksik (kip `site` dışına çıkmadan önce kapanmalı):** siteye bağlı kalemin şube fiyatı ve adı panelin
-  aynasına (`sale_item_branch_prices` `source = 'site'`, `sale_items.name`) yalnız göç 0106'da kopyalandı; sitenin sonraki
-  çekmeleri aynayı yenilemiyor. `karma` kipinde kasa bağlı kalemi siteden aldığı için etkilenmez; `panel` kipinden önce
-  ayna her çekmede yazılmalı.
+  dönerse kasa son listeyle sürer ve kipini değiştirmez. Aynanın yazdığı `source = 'site'` satırları geri almada
+  zararsız durur (bağlı kalemde menü ucu yalnız onları okur; site kipinde hiçbir kasa okumaz).
 
 ### Dosyalar ve testler
 

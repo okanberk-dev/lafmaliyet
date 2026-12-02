@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.15.0 (2 Aralık 2026)
+
+**AsilPOS**
+- Marina'nın menüsünü panele geçirmenin son engeli kalktı: sitede bir şubeye özel girilen fiyat (ör. Marina'da latte 210 ₺) ve ürünün sitedeki adı artık her eşitlemede panele de yazılır; kasanın "Panele geçişi dene" raporu bu yüzden fiyat farkı göstermez. Panelde kendiniz girdiğiniz şube fiyatı ezilmez. Sitede bir ürünün adı, kategorisi ya da sırası değişince yalnız o ürünün satıldığı şubenin kasasına haber gider; hiçbir şey değişmediyse kasaya haber gitmez. Bugün iki şube de menüyü siteden alıyor: kasada şimdilik hiçbir şey değişmez, rakamlar da değişmez.
+
 ## 0.14.0 (2 Aralık 2026)
 
 **AsilPOS**

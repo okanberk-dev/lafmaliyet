@@ -9,6 +9,21 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## GEÇ-Marina-b + c (2 Aralık 2026): şube fiyatı aynası ve sitenin kopyasının işareti (dal gec-marina-bc-ayna-isaret)
+
+Tasarım `kasa-menu-panelden.md` §2.2 (ayna `source = 'site'`, her çekmede ve yazımın yanıtıyla), §2.3 madde 5, §5.3; P2'den ve P6'dan
+devreden "GEÇİŞ Marina'dan önce kalanlar"ın iki kod maddesi. Saf kurallar `src/lib/menu/site-aynasi.ts` (`planSiteFiyatAynasi`,
+`siteKopyaFarki`, `siteAdi`); sunucu `src/server/menu/sale-items.ts` (`mirrorSiteBranchPrices`, `mirrorSiteNames`, `touchSiteCopy`;
+satış kalemi tablolarına yine yalnız bu dosya yazar); çağıran `applySiteList`, `replaceBranchRows`, `replaceSnapshotItem`
+(hepsi menü kilidi altında). Belge [ASILPOS.md › Sitenin kopyasının aynası](../ASILPOS.md). Göç yok; kip değişmez; sürüm 0.15.0.
+**Kararlar:** sitede görünmeyen satırdan yalnız anı gelmemiş olan silinir (yürürlüğe girmiş satır geçmiştir; sitenin kuralı);
+aynı anda panelin satırı varsa sitenin satırı atlanır (panelinki ezilmez; bağlı kalemde ileri tarihli panel satırı bağlanınca
+zaten silinir); işaret yalnız kalemin satırı olan değişen şubede (`bumpBranchRevs`: şubeye özgü yazım, kalemin `rev`'i artmaz);
+ad ve sitedeki kategori ya da sıra kalemin kendi alanıdır (`rev` + şubeler), kategori adı ve sitenin kategorileri yalnız
+şubeler; ilk çekmede (kopya yokken) bütün bağlı kalemler bir kez işaretlenir (canlıda kopya var). **Kalan (bu PR'ın dışında):**
+`syncSiteMenu`'nün "daha yeni liste uygulanmış" dalı sitenin kategorilerini işaretsiz yazıyor (eski listenin kategorileri;
+uç kendini onarır); Marina kasası güncel ve doğrulandı, saat sahibe (KALANLAR §4.5).
+
 ## P4 (2 Aralık 2026): menü işaretinin taşıyıcıları (dal p4-menu-isaret-tasiyicilari)
 
 Tasarım `kasa-menu-panelden.md` §3.5 A ve B, §6.1, §11.1 P4. Saf kurallar `src/lib/menu/isaret-tasiyici.ts` (anahtar, hedefler, gövdeler,
