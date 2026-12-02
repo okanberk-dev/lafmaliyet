@@ -28,6 +28,18 @@ yıl ortası başlama, Maaşlar Brüt = motor brüt, sürüm 1/2 bit düzeyinde 
 dışı sürüm 2'yle aynı ve kuruş kuralları). Ölçüm (salt okur) `scripts/olcum/ex1-pr10-personel.ts`; sonuç depo dışında. Göç yok;
 hesap sözleşmesi değişmedi. Sürüm 0.13.0. Etkinleştirme (Aralık'tan `hesapSurumu = 3`) sahibin onayıyla ayrı veri adımı.
 
+## ST1-AI (2 Aralık 2026): stok paketi 2, fatura kalemine yapay zekâ önerisi (dal st1-ai-fatura-kalemi-onerisi)
+
+Sahibin 2 Aralık isteği ("sistem faturaları tarayıp fiyatları falan bulsun"); model seçimi ana oturumun: önce `claude-haiku-5-5`,
+gerekirse bir kez `claude-opus-5-5` efor medium. Saf: `src/lib/invoice-line-ai.ts` (istem: yalnız kalem adı, miktar, birim, birim fiyat,
+tedarikçi ve hammadde listesi; kalemin metni veri, istem enjeksiyonu kuralı; şema `LineAiRaw`; `validateLineAnswer`, `lineProblems`,
+`lineSuggestionView`). Sunucu: `src/server/invoice-line-ai.ts` (`suggestInvoiceLine`: kapılar, "soruluyor" satırıyla kalem başına bir kez,
+`cheapFirst` ile Haiku → Opus, `extractLine` üzerinden `ai_calls`; `applicableLink`), eylemler `src/server/actions/invoice-line-ai.ts`
+(Uygula = Paraşüt `saveProductLink`), ekran `src/components/panel/line-ai.tsx` (Eldeki stok › Bekleyen girişler, Paraşüt bekleyen
+ürünler), Ayarlar anahtarı `ai.settings.invoiceLineAi`. Göç 0113 (`invoice_line_suggestions`). Sürüm 0.12.0. Kararlar: Paraşüt'te
+"Hepsini tara" yok (oradaki "AI ile öner" toplu işi var), yalnız satır başına Öner ve kart; ret ve geçersiz yanıt saklanır (ücretlendi,
+yeniden sorulmaz), geçici hata ve sınır saklanmaz.
+
 ## SE6-panel (2 Aralık 2026): kasa bağlantı yanıtına şube özellikleri, garson (dal se6-baglanti-ozellikler)
 
 Kasa hattı Ş-E6 için panel payı. `src/lib/asilpos/baglanti-ozellikler.ts` › `baglantiOzellikler(şube)` (saf; `hasFeature(şube, "garson")`,

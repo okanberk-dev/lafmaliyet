@@ -1493,6 +1493,35 @@ export const stockCountZeroFills = pgTable(
   (t) => [index("stock_count_zero_fills_branch_idx").on(t.branchId, t.month), check("stock_count_zero_fills_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`)],
 );
 
+/**
+ * Fatura kalemine yapay zekâ önerisi (ST1-AI; src/lib/invoice-line-ai.ts, src/server/invoice-line-ai.ts): Paraşüt ürünü
+ * başına EN ÇOK BİR satır. Satır varken aynı kalem yeniden sorulmaz (yeniden ücretlendirilmez). Yalnız öneriyi tutar:
+ * bağlantı, fiyat ve stok burada değil, yönetici "Uygula"ya basınca var olan bağlama eylemiyle yazılır. "running":
+ * soruluyor (iki sekme aynı kalemi aynı anda sormasın; çöküp kalan satır 2 dakika sonra yeniden alınabilir); "ok":
+ * öneri var; "ret": model reddetti; "gecersiz": yanıt şemaya uymadı (ikisi de ücretlendi, yeniden sorulmaz). İstem ve
+ * yanıtın metni yazılmaz; yalnız doğrulanmış öneri (result) ve maliyet. "Yok say" `dismissed_at`'i doldurur.
+ */
+export const invoiceLineSuggestions = pgTable(
+  "invoice_line_suggestions",
+  {
+    id: serial("id").primaryKey(),
+    productKey: text("product_key").notNull(),
+    status: text("status", { enum: ["running", "ok", "ret", "gecersiz"] }).notNull(),
+    /** Doğrulanmış öneri (LineSuggestion); "running", "ret" ve "gecersiz"de boş */
+    result: jsonb("result"),
+    /** Sorulan modeller, sırayla */
+    models: jsonb("models").$type<string[]>().notNull().default([]),
+    /** ai_calls satırları (maliyet orada) */
+    callIds: jsonb("call_ids").$type<number[]>().notNull().default([]),
+    costUsd: doublePrecision("cost_usd").notNull().default(0),
+    promptVersion: integer("prompt_version").notNull().default(1),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("invoice_line_suggestions_product_uq").on(t.productKey)],
+);
+
 export const findings = pgTable(
   "findings",
   {
@@ -2480,7 +2509,8 @@ export const aiCalls = pgTable(
     /**
      * "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" (yazarak doldurma; okuma sınırına sayılmaz) |
      * "asistan" (panel asistanının sorusu, docs/ASISTAN.md; okuma sınırına sayılmaz, yönetici başına kendi sınırı var) |
-     * "tarama" (belge taramada köşe ipucu, docs/FOTOGRAF.md › Belge tarama; okuma sınırına sayılmaz, kendi sınırı var)
+     * "tarama" (belge taramada köşe ipucu, docs/FOTOGRAF.md › Belge tarama; okuma sınırına sayılmaz, kendi sınırı var) |
+     * "kalem" (fatura kalemine yapay zekâ önerisi, docs/STOK-DEFTERI.md §6a; okuma sınırına sayılmaz, kendi sınırı var)
      */
     feature: text("feature").notNull(),
     /** İstenen model */

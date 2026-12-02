@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { BranchChooser } from "@/components/panel/branch-chooser";
+import { LineAiSlot, ScanAllLinesButton } from "@/components/panel/line-ai";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,7 @@ import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/t
 import { tillBranches } from "@/lib/branches";
 import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
+import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
 import { adminActor } from "@/lib/roles";
 import {
@@ -41,10 +43,13 @@ import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentBranchView, currentPhysicalBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadLedgerView, type LedgerView } from "@/server/data/stok-defteri";
+import { lineAiPage, type LineAiPage } from "@/server/invoice-line-ai";
 
 import { AcceptInvoiceButton, PullInvoicesButton, StartLedgerButton, StopLedgerButton, UndoZeroFillButton, ZeroRemainingButton } from "./ledger-actions";
 
 export const metadata: Metadata = { title: "Eldeki stok" };
+// Bekleyen girişler'deki "Öner" ve "Hepsini tara" bu sayfanın sunucu eylemiyle yapay zekâ çağırır (Haiku 20 sn + Opus 30 sn)
+export const maxDuration = 60;
 
 /** Tek cümle, 100 harfi geçmez (docs/planlar/ux-sade.md §8) */
 const DESCRIPTION = "Şubenin sürekli stoğu: başlangıç sayımı, faturayla giren ve satışla düşen malzeme.";
@@ -115,6 +120,8 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   }
   const view = await loadLedgerView(branch.id);
   const { current, opening, lines, start, outflows } = view;
+  // Fatura kalemine yapay zekâ önerisi (ST1-AI): bağlanmamış, çarpanı ya da birimi bekleyen kalemlerin saklı önerileri (istek gitmez)
+  const lineAi = await lineAiPage([...new Set(view.pending.filter((e) => isLineAiKind(e.kind)).map((e) => e.key))]);
   const waiting = pendingEntryCount(view.pending) + (outflows?.pending.length ?? 0);
   const focused = Number.isInteger(focus) && focus > 0 ? (lines.find((l) => l.ingredientId === focus) ?? null) : null;
   const name = view.branch?.name ?? branch.name;
@@ -244,7 +251,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
             <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} />
             {waiting > 0 || view.pending.length ? (
               <div id="bekleyenler" className="space-y-4">
-                {view.pending.length ? <PendingEntriesCard entries={view.pending} branchId={branch.id} /> : null}
+                {view.pending.length ? <PendingEntriesCard entries={view.pending} branchId={branch.id} lineAi={lineAi} /> : null}
                 {outflows?.pending.length ? <PendingCard pending={outflows.pending} /> : null}
               </div>
             ) : null}
@@ -700,10 +707,13 @@ function InflowNotice({ view, branchId }: { view: LedgerView; branchId: string }
 }
 
 /** Bekleyen girişler (§8.2, §8.3): türü, nedeni ve çözümü için var olan ekrana bağlantı; geç gelen fatura yalnız bilgidir */
-function PendingEntriesCard({ entries, branchId }: { entries: PendingEntry[]; branchId: string }) {
+function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEntry[]; branchId: string; lineAi: LineAiPage }) {
   const work = pendingEntryCount(entries);
   const shown = entries.slice(0, 40);
   const acceptable = entries.filter((e) => e.kind === "kabul").length;
+  // "Hepsini tara": ekrandaki, önerisi olmayan ve yok sayılmamış kalemler (aynı ürün iki türde görünse de bir kez)
+  const dismissed = new Set(lineAi.dismissed);
+  const scan = [...new Set(shown.filter((e) => isLineAiKind(e.kind) && !lineAi.items[e.key] && !dismissed.has(e.key)).map((e) => e.key))];
   return (
     <Card>
       <CardHeader
@@ -711,7 +721,14 @@ function PendingEntriesCard({ entries, branchId }: { entries: PendingEntry[]; br
         title="Bekleyen girişler"
         description="Stoğa girmeyen fatura kalemi ve fatura, nedeniyle; çözülünce kendi gününe girer. “Stoğa ekle bekliyor” olanları siz eklersiniz."
         meta={<span className="tabular">{num(work)} bekleyen{entries.length > work ? ` · ${num(entries.length - work)} bilgi` : ""}</span>}
-        actions={acceptable > 1 ? <AcceptInvoiceButton branchId={branchId} invoiceId={null} count={acceptable} /> : undefined}
+        actions={
+          acceptable > 1 || scan.length ? (
+            <>
+              <ScanAllLinesButton keys={scan} state={lineAi.state} usedToday={lineAi.usedToday} cap={lineAi.cap} />
+              {acceptable > 1 ? <AcceptInvoiceButton branchId={branchId} invoiceId={null} count={acceptable} /> : null}
+            </>
+          ) : undefined
+        }
       />
       <CardContent className="space-y-2 text-[13px]">
         <ul className="divide-y divide-line-strong/70">
@@ -738,6 +755,9 @@ function PendingEntriesCard({ entries, branchId }: { entries: PendingEntry[]; br
                   <span>
                     <AcceptInvoiceButton branchId={branchId} invoiceId={Number(e.key)} />
                   </span>
+                ) : null}
+                {isLineAiKind(e.kind) ? (
+                  <LineAiSlot key={`${e.key}:${lineAi.items[e.key]?.text ?? ""}`} productKey={e.key} initial={lineAi.items[e.key] ?? null} state={lineAi.state} dismissed={dismissed.has(e.key)} />
                 ) : null}
               </li>
             );

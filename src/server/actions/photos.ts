@@ -56,6 +56,21 @@ const readingSchema = z.object({
   dailyCap: z.number({ message: "Sayı girin" }).int("Tam sayı girin").min(0, "0 ile 500 arası").max(500, "0 ile 500 arası"),
 });
 
+/**
+ * Ayarlar › Fotoğraftan okuma › Fatura kalemi önerisi (ST1-AI): aç / kapat. Kapalıyken Bekleyen girişler ve Paraşüt'te
+ * hiçbir kalem modele gitmez; saklı öneriler görünmeye devam eder. Okumanın öteki ayarlarına dokunmaz
+ */
+export async function updateInvoiceLineAi(enabled: boolean) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const value = z.boolean().parse(enabled);
+    await saveAiSettings({ invoiceLineAi: value });
+    await logActivity(me, "Fatura kalemi önerisi", value ? "açık" : "kapalı");
+    refresh();
+    return value;
+  });
+}
+
 /** Ayarlar › Fotoğraftan okuma: aç / kapat ve günlük sınır */
 export async function updatePhotoReading(input: z.input<typeof readingSchema>) {
   return attempt(async () => {

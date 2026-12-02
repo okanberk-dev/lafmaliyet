@@ -98,10 +98,10 @@ export const MATCH_REQUEST = { model: AI_MATCH_MODEL, effort: MATCH_EFFORT, maxT
 
 /**
  * ai_calls.feature: okumalar, vardiya taslağı, "eslestirme" (Paraşüt'te ürün → hammadde önerisi), "asistan" (panel
- * asistanı, src/server/ai/assistant) ve "tarama" (belge taramada köşe ipucu, src/lib/photo-read/scan-hint.ts); son üçü
- * okuma sınırına sayılmaz, kendi günlük sınırları var
+ * asistanı, src/server/ai/assistant), "tarama" (belge taramada köşe ipucu, src/lib/photo-read/scan-hint.ts) ve "kalem"
+ * (fatura kalemine öneri, src/lib/invoice-line-ai.ts); son dördü okuma sınırına sayılmaz, kendi günlük sınırları var
  */
-export type AiFeature = "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama";
+export type AiFeature = "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem";
 export type AiErrorCode =
   | "nokey"
   | "off"
@@ -183,8 +183,26 @@ const MATCH_TEXT: Partial<Record<AiErrorCode, string>> = {
   busy: "AI önerisi başka bir sekmede sürüyor; bitince sayfayı yenileyin.",
 };
 
+/** Fatura kalemine öneride yöneticinin göreceği metinler (Bekleyen girişler, Paraşüt): her biri elle bağlamaya yollar */
+const LINE_TEXT: Partial<Record<AiErrorCode, string>> = {
+  nokey: "Yapay zekâ önerisi bu ortamda kurulu değil; elle bağlayın.",
+  off: "Fatura kalemi önerisi kapalı (Ayarlar › Fotoğraftan okuma); elle bağlayın.",
+  timeout: "Yanıt çok uzun sürdü. Yeniden deneyin ya da elle bağlayın.",
+  connection: "Servise ulaşılamadı. İnterneti kontrol edip yeniden deneyin.",
+  rate: "Servis şu an yoğun. Biraz sonra yeniden deneyin.",
+  overloaded: "Servis şu an yanıt vermiyor. Biraz sonra yeniden deneyin.",
+  auth: "Servisin anahtarı geçersiz (ANTHROPIC_API_KEY); elle bağlayın.",
+  billing: "Servisin kredisi bitmiş; elle bağlayın.",
+  toolarge: "İstek çok büyük; yöneticiye haber verin.",
+  badrequest: "Servis isteği kabul etmedi; elle bağlayın.",
+  refusal: "Bu kalem için öneri alınamadı; elle bağlayın.",
+  incomplete: "Yanıt yarım kaldı. Yeniden deneyin.",
+  invalid: "Yanıt anlaşılamadı; elle bağlayın.",
+  busy: "Bu kalem için öneri zaten soruluyor; biraz sonra sayfayı yenileyin.",
+};
+
 /** "tarama": köşe ipucu; metni ekrana çıkmaz (yapay zekâ yoksa tarama sessizce kodun sonucuyla sürer) */
-export type AiSubject = "foto" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama";
+export type AiSubject = "foto" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem";
 
 /**
  * Personelin göreceği metinler (ayrıntı günlüğe gider, ekrana değil); fatura okumasında, vardiyada ve ürün önerisinde
@@ -204,6 +222,11 @@ export function aiErrorText(code: AiErrorCode, cap?: number, subject: AiSubject 
   if (subject === "vardiya") {
     if (code === "cap") return `Yazarak doldurmanın bugünkü sınırı doldu (${cap ?? "?"}); kutuları seçerek doldurun.`;
     const t = SHIFT_TEXT[code];
+    if (t) return t;
+  }
+  if (subject === "kalem") {
+    if (code === "cap") return `Fatura kalemi önerisinin bugünkü sınırı doldu (${cap ?? "?"} çağrı); elle bağlayın.`;
+    const t = LINE_TEXT[code];
     if (t) return t;
   }
   if (subject === "eslestirme") {

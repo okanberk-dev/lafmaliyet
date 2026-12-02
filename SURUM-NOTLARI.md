@@ -9,6 +9,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Personel ve hesap kuralı**
 - Hiçbir rakam değişmedi. Ayarlar › Hesap kuralı sürümü'nde sürüm 3 seçilirse, seçilen aydan itibaren personel gideri yasal bordrodan hesaplanır: tam zamanlı çalışanın brüt maaşı ve işveren payı gelir vergisi (yıl içinde biriken matrahla), asgari ücret istisnası, damga vergisi ve yılın SGK oranlarıyla bulunur; Gelir-gider ve Maaşlar aynı tutarı gösterir. O aylarda Maaşlar › SGK oranları "bordro kuralından" yazar ve değiştirilemez. Asgari ücretin üstündeki maaşlarda personel gideri yükselir. Kapanmış aylar ve sürüm 3'ten önceki aylar değişmez. Sürüm 3 henüz hiçbir ayda seçili değil.
 
+## 0.12.0 (2 Aralık 2026)
+
+**Stok**
+- Bekleyen girişler'de ve Paraşüt'te hammaddeye bağlanmamış ya da çarpanı şüpheli fatura kalemine yapay zekâ öneri veriyor: hangi hammadde, kolinin kaç birim olduğu, birim fiyat ve ne kadar emin olduğu ("Öneri: Yenilebilir bardak, 1 Koli = 150 adet, birim 21,00 ₺/adet · güven yüksek"). Önce ucuz model sorulur, emin değilse bir kez güçlü model. Siz "Uygula" demedikçe hiçbir bağlantı, fiyat ya da stok değişmez; "Uygula" Paraşüt'teki "Bağla" ile aynıdır, fiyat çok değişirse Fiyat onayı'na düşer. "Hepsini tara" bekleyen kalemleri sırayla sorar; aynı kalem ikinci kez sorulmaz, ücret yazmaz. Günlük sınırı ve bu ayki tutarı Ayarlar › Fotoğraftan okuma'da; oradaki "Fatura kalemi önerisi" anahtarıyla kapatabilirsiniz.
+
 ## 0.11.0 (2 Aralık 2026)
 
 **Stok**
