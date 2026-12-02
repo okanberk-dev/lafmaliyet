@@ -161,9 +161,10 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   (`(parasut_account, external_id)`, `(parasut_account, e_invoice_id)`; göç 0086: hesabı boş satır varsayılan hesabın
   sayılır, eski yedekten gelen hesapsız kopya Tuzla'nın aynı kimlikli faturasının yanına yazılamaz). Yeni faturanın
   şubesi (sahibin kararları, 25 Kasım 2026; [SUBE.md › Faturanın şubesi](SUBE.md#faturanın-şubesi-25-kasım-2026)):
-  hesabı yalnız bir şube kullanıyorsa (ayrı hesap) **o şube**; değilse (ortak hesap ya da Bağlantı kartındaki "Faturalar
-  Marina şubesinin" anahtarı kapalı) **tedarikçinin varsayılan şubesi** (Tedarikçiler › Düzenle; şube ya da İşletme
-  geneli), o da yoksa **şubesi seçilmemiş** (Faturalar › Tümü'deki kutuda öneriyle bekler; tahminle şube yazılmaz).
+  önce **tedarikçinin varsayılan şubesi** (Tedarikçiler › Düzenle; şube ya da İşletme geneli; 2 Aralık 2026'dan beri
+  hesaptan önce gelir); yoksa hesabı yalnız bir şube kullanıyorsa (şubenin "Paraşüt: Kendi ayarı"; hesap tek şubeye
+  bağlı) **o şube**; değilse (ortak hesap ya da Bağlantı kartındaki "Faturalar Marina şubesinin" anahtarı kapalı)
+  **şubesi seçilmemiş** (Faturalar › Tümü'deki kutuda öneriyle bekler; tahminle şube yazılmaz).
   Şube yalnız yeni açılan faturaya yazılır; var olanınki eşitlemede değişmez, Faturalar'dan değişir. Faturalar'da
   birden çok kasa açıkken her faturada şube rozeti çıkar; "Paraşüt'te aç" bağlantısı faturanın hesabının firma
   numarasıyla kurulur. **Okumada**: tek şube seçiliyken o şubenin ve işletme geneli seçilmiş faturalar modele girer

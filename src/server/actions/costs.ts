@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { WITHHOLDING_OPTIONS, WITHHOLDINGS } from "@/lib/bordro/stopaj";
-import { BRANCH_REQUIRED } from "@/lib/branches";
+import { BRANCH_REQUIRED, costBranchDefault, EXPENSE_SHARED } from "@/lib/branches";
 import { activeFromRange, currentMonthTR, inRange, mealCardCarry, planVersionChange, shiftMonth } from "@/lib/calc/engine";
 import { resolveMonths, tillMonths } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
@@ -18,7 +18,7 @@ import { tillRows } from "@/server/data/cash-reports";
 import { fixedReminderMessage, followFixedReminders, type FollowResult } from "@/server/data/fixed-follow";
 import { lockStaffLinks } from "@/server/data/staff-links";
 import { ALL_BRANCHES } from "@/lib/branches";
-import { currentPhysicalBranch, withBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, currentPhysicalBranch, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange } from "@/server/setting-versions";
@@ -108,9 +108,20 @@ function latestBefore<V extends { fromMonth: string }>(versions: V[], month: str
 
 /**
  * Formdan gelen şube (docs/SUBE.md): kütükte ve açık olmalı; `physical` ise fiziksel şube (personel bir şubede
- * çalışır, online kanalın personeli yok). null = işletme geneli (yalnız sabit gider), undefined = değişmez
+ * çalışır, online kanalın personeli yok). `EXPENSE_SHARED` ("isletme") işletme geneli (yalnız sabit gider ve yatırım),
+ * undefined = değişmez. `fresh` (yeni kayıt; şube ayrımı 1, 2 Aralık 2026, docs/SUBE.md › Yeni kaydın şubesi): şube
+ * seçilmediyse (undefined ya da null: eski sekme, "Tümü"de varsayılan işletme geneliydi) sessizce işletme geneli
+ * yazılmaz; seçili şube, "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa red ("Şubeyi seçin"). Boş dize ("") formun
+ * "seçilmedi"si: her zaman red. Düzenlemede null işletme geneline alır (açık işlem)
  */
-async function checkedBranch(raw: string | null | undefined, physical: boolean): Promise<string | null | undefined> {
+async function checkedBranch(raw: string | null | undefined, physical: boolean, fresh = false): Promise<string | null | undefined> {
+  if (raw === EXPENSE_SHARED && !physical) return null;
+  if (fresh && (raw === undefined || raw === null)) {
+    const [scope, known] = await Promise.all([currentBranchScope(), listBranches()]);
+    const d = costBranchDefault(scope, known);
+    if ("ask" in d) throw new UserError(BRANCH_REQUIRED);
+    return d.id;
+  }
   if (raw === undefined || raw === null) return raw;
   // Boş seçim ("Tümü"de şube sorulan form): sessizce varsayılana düşülmez (şube kapsamı C P2-12)
   if (raw === "") throw new UserError(BRANCH_REQUIRED);
@@ -563,7 +574,10 @@ const fixedSchema = z.object({
   taxWithholding: z.enum(WITHHOLDINGS).nullable().optional(),
   /** Açık güne göre oranla (verilmezse değişmez; yeni kalemde kira tam ay, ötekiler oranlı) */
   prorate: z.boolean().optional(),
-  /** Şube (docs/SUBE.md): null = işletme geneli (bütün şubelerde görünür); verilmezse değişmez, yeni kalemde işletme geneli */
+  /**
+   * Şube (docs/SUBE.md): "isletme" (EXPENSE_SHARED) = işletme geneli, yalnız açıkça seçilince; verilmezse düzenlemede değişmez,
+   * yeni kalemde seçili şube ("Tümü"de tek etkin fiziksel şube varsa o, birden çoksa red; Yeni kaydın şubesi)
+   */
   branchId: z.string().max(24).nullable().optional(),
 });
 
@@ -582,7 +596,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const { id, active, effectiveFrom, startMonth: startInput, officialAmount, officialBasis, landlordType, prorate, branchId: branchInput, ...data } = fixedSchema.parse(input);
-    const branchId = await checkedBranch(branchInput, false);
+    const branchId = await checkedBranch(branchInput, false, !id);
     const branchSet = branchId !== undefined ? { branchId } : {};
     // Resmi kira yalnız kira bölümünde (başka bölüme taşınınca silinir)
     const official =
@@ -834,8 +848,9 @@ const investmentSchema = z.object({
   date: zOptText(10),
   note: zOptText(1000),
   /**
-   * Yatırımın şubesi (şube ayrımı, migration 0101): etkin bir şube ya da null (işletme geneli). Verilmezse (tek şube
-   * açıkken form sormaz) düzenlemede kayıtlı şube kalır, yenisi işletme geneli
+   * Yatırımın şubesi (şube ayrımı, migration 0101): etkin bir şube ya da "isletme" (işletme geneli, yalnız açıkça seçilince).
+   * Verilmezse (tek şube açıkken form sormaz) düzenlemede kayıtlı şube kalır, yenisi seçili şube ("Tümü"de tek etkin
+   * fiziksel şube varsa o, birden çoksa red)
    */
   branchId: z.string().max(24).nullable().optional(),
 });
@@ -844,7 +859,7 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const { id, branchId: branchInput, ...data } = investmentSchema.parse(input);
-    const branchId = await checkedBranch(branchInput, false);
+    const branchId = await checkedBranch(branchInput, false, !id);
     const branchSet = branchId !== undefined ? { branchId } : {};
     const db = getDb();
     let savedId: number;

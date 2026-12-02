@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { fixedMonthly, monthOfDate, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES, type Role } from "@/lib/constants";
-import { EXPENSE_SHARED, sortBranches, tillBranches } from "@/lib/branches";
+import { costBranchFormDefault, sortBranches, tillBranches } from "@/lib/branches";
 import { isReadOnly, openableHref } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -157,12 +157,13 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
     .sort((a, b) => Number(b.group === "reklam") - Number(a.group === "reklam") || b.amount - a.amount);
 
   // Harcamanın şubesi (docs/SUBE.md › Yazarken hangi şube): form seçer, gönderim anındaki seçim değil. Varsayılan seçili
-  // şube; "Tümü"de görünür biçimde işletme geneli. Tek şube açıkken seçim çizilmez
+  // şube; "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa şube sorulur (şube ayrımı 1: sessiz işletme geneli yok).
+  // Tek şube açıkken seçim çizilmez
   const [scope, branchRows] = await Promise.all([currentBranchScope(), listBranches()]);
   const open = sortBranches(branchRows.filter((b) => b.active));
   const branches = {
     options: open.map((b) => ({ id: b.id, name: b.name })),
-    defaultId: open.some((b) => b.id === scope) ? scope : EXPENSE_SHARED,
+    defaultId: costBranchFormDefault(scope, branchRows),
     ask: tillBranches(branchRows).length > 1,
   };
 

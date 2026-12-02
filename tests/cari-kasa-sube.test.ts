@@ -79,7 +79,7 @@ test("'Faturası yok · gider yaz': gider kaydının şubesi pencerede seçilir 
   // Eylem şubeyi formBranch ile doğrular; gönderim anındaki seçime bakmaz
   const action = read("src/server/actions/cari.ts");
   assert.match(action, /expenseBranch: zFormBranch,/);
-  assert.match(action, /const expenseBranch = d\.costMode === "gider" && d\.expenseBranch \? await formBranch\(d\.expenseBranch, "expense"\) : undefined;/);
+  assert.match(action, /const expenseBranch = d\.costMode === "gider" && d\.expenseBranch !== undefined && d\.expenseBranch !== null \? await formBranch\(d\.expenseBranch, "expense"\) : undefined;/);
   // Yazım: seçilen şube; seçilmediyse mod değişiminde önceki gider kaydının şubesi, o da yoksa seçili şube
   const entries = read("src/server/cari/entries.ts");
   assert.match(entries, /branchId: input\.expenseBranch !== undefined \? input\.expenseBranch : owned \? owned\.branchId : await currentExpenseBranch\(\),/);

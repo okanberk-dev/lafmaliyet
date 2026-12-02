@@ -41,6 +41,7 @@ import { readSalesState, syncSiteSales } from "@/server/site-sales/sync";
 import { AppearanceCard } from "./appearance-card";
 import { CalcVersionCard } from "./calc-version-card";
 import { BackupDownload, StoredBackupList } from "./backup-client";
+import { BackfillCard } from "./backfill-card";
 import { BranchSettingsLinkCard } from "./branch-settings-card";
 import { DatabaseCard } from "./database-card";
 import { ErrorLogCard } from "./errors-card";
@@ -498,6 +499,7 @@ async function SettingsContent() {
     <SettingsLayout nav={<SettingsNav />}>
       <UsersLinkCard />
       <BranchSettingsLinkCard />
+      <BackfillCard />
       <AppearanceCard />
       <SettingsForm
         settings={model.settings}

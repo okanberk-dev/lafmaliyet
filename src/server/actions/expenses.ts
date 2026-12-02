@@ -35,8 +35,9 @@ const entrySchema = z.object({
   paymentMethod: z.enum(["nakit", "kart", "havale", "diger"]).nullable(),
   note: zOptText(500),
   /**
-   * Formda seçilen şube: şube kimliği ya da "isletme" (işletme geneli; EXPENSE_SHARED). Gönderilmezse (eski sekme, asistan)
-   * seçili şube, "Tümü"de işletme geneli; düzeltmede şube değişmez
+   * Formda seçilen şube: şube kimliği ya da "isletme" (işletme geneli; EXPENSE_SHARED, yalnız açıkça seçilince). Gönderilmezse
+   * (eski sekme, asistan) seçili şube; "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa red (docs/SUBE.md › Yeni
+   * kaydın şubesi); düzeltmede şube değişmez
    */
   branchId: zFormBranch,
   /**
@@ -97,7 +98,12 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       // Şube formda değiştiyse (gönderilmediyse ya da aynıysa dokunulmaz: kapanmış şubenin eski kaydı da düzeltilir).
       // Kaynağa bağlı kaydın şubesi kaynağın şubesidir: kasadan çıkanınki o kasanın, cari giderinki Tedarikçiler'de seçilen
       if (prev && rawBranch && rawBranch !== (prev.branchId ?? EXPENSE_SHARED)) {
-        if (prev.cashOutId) throw new UserError("Bu harcama kasadan çıkan bir fişten; şubesi o kasanın şubesidir, değiştirilemez");
+        if (prev.cashOutId) {
+          // Kasadan çıkanın şubesi kasanın şubesidir; yalnız kasa satırının şubesine eşitlemeye izin var (göçten önce
+          // şubesiz kalmış kayıt, docs/SUBE.md › Yeni kaydın şubesi), başka şubeye ya da işletme geneline değil
+          const [out] = await db.select({ branchId: s.cashOuts.branchId }).from(s.cashOuts).where(eq(s.cashOuts.id, prev.cashOutId)).limit(1);
+          if (!out || rawBranch !== out.branchId) throw new UserError("Bu harcama kasadan çıkan bir fişten; şubesi o kasanın şubesidir, değiştirilemez");
+        }
         if (prev.supplierEntryId) throw new UserError(`Bu harcama ${await ownerName(prev.supplierEntryId)} faturasız alımından; şubesini Tedarikçiler'de düzeltin`);
         moved = { branch: await formBranch(rawBranch, "expense") };
       }
@@ -226,7 +232,7 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
     if (!cat) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
     // Şube yerine döner (kütükte yoksa işletme geneli); eski anlık görüntüde şube yoksa seçili şube
     const branchId =
-      snap.branchId === undefined ? await currentExpenseBranch() : snap.branchId && (await listBranches()).some((b) => b.id === snap.branchId) ? snap.branchId : null;
+      snap.branchId === undefined ? await currentExpenseBranch().catch(() => null) : snap.branchId && (await listBranches()).some((b) => b.id === snap.branchId) ? snap.branchId : null;
     const saved = await db.transaction(async (tx) => {
       let cashOutId: number | null = null;
       let photoId: number | null = null;

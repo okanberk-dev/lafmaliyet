@@ -85,11 +85,11 @@ export function parasutAccounts(rows: readonly SettingLink[], branches: readonly
 }
 
 /**
- * Hesaptan gelen faturanın şubesi (sahibin kararı, 25 Kasım 2026): hesabı yalnız sahibi şube kullanıyorsa (ayrı
- * Paraşüt hesabı) faturaları o şubenin; şubeler aynı hesaptaysa null: fatura tedarikçinin varsayılan şubesini alır, o da
- * yoksa "Şubesi seçilmemiş" (src/lib/invoice-branch.ts newInvoiceBranch). "shared" seçilmişse ayrı hesabın faturaları da
- * böyle (Paraşüt ekranındaki seçim). Şube yalnız yeni açılan faturaya yazılır:
- * var olan faturanın şubesi eşitlemede değişmez
+ * Hesaptan gelen faturanın şubesi (sahibin kararı, 25 Kasım 2026): hesabı yalnız sahibi şube kullanıyorsa (şubenin
+ * "Paraşüt: Kendi ayarı"; hesap tek şubeye bağlı) faturaları o şubenin; şubeler aynı hesaptaysa null: fatura tedarikçinin
+ * varsayılan şubesini alır, o da yoksa "Şubesi seçilmemiş". Tedarikçinin varsayılanı varsa hesabın şubesinden önce gelir
+ * (2 Aralık 2026; src/lib/invoice-branch.ts newInvoiceBranch). "shared" seçilmişse ayrı hesabın faturaları da böyle
+ * (Paraşüt ekranındaki seçim). Şube yalnız yeni açılan faturaya yazılır: var olan faturanın şubesi eşitlemede değişmez
  */
 export function invoiceBranchOf(account: Pick<ParasutAccountInfo, "id" | "users">, scope: ParasutInvoiceScope): string | null {
   if (scope === "shared") return null;

@@ -131,8 +131,9 @@ const debtSchema = z.object({
   paid: z.object({ method: methodSchema, date: zDate, cashOut: cashOutSchema.nullable() }).nullable(),
   confirmPast: confirmSchema,
   /**
-   * "Faturası yok · gider yaz"da gider kaydının şubesi: şube kimliği ya da "isletme" (işletme geneli). Gönderilmezse
-   * yeni kayıtta seçili şube ("Tümü"de işletme geneli), düzeltmede kaydın şubesi kalır
+   * "Faturası yok · gider yaz"da gider kaydının şubesi: şube kimliği ya da "isletme" (işletme geneli, yalnız açıkça
+   * seçilince). Gönderilmezse yeni kayıtta seçili şube ("Tümü"de tek etkin fiziksel şube varsa o, birden çoksa red),
+   * düzeltmede kaydın şubesi kalır
    */
   expenseBranch: zFormBranch,
   /** Kasa denetiminin seçimi (K15): pencerenin gördüğü satırlar ve ne yapılacağı */
@@ -160,7 +161,9 @@ export async function saveSupplierDebt(input: z.input<typeof debtSchema>) {
     if (d.dueDate && d.dueDate < d.date) throw new UserError("Vade alım gününden önce olamaz");
     if (d.paid && d.paid.date > addDays(today, 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     // Gider kaydının şubesi formun seçtiği (docs/SUBE.md › Yazarken hangi şube); gönderim anındaki seçim değil
-    const expenseBranch = d.costMode === "gider" && d.expenseBranch ? await formBranch(d.expenseBranch, "expense") : undefined;
+    // Boş dize formun "şube seçilmedi"si: birden çok şube açıkken red, sessizce işletme geneline yazılmaz. Gönderilmeyen
+    // (undefined, null) düzeltmede önceki giderin şubesi kalır, yeni giderde seçili şube (currentExpenseBranch; Yeni kaydın şubesi)
+    const expenseBranch = d.costMode === "gider" && d.expenseBranch !== undefined && d.expenseBranch !== null ? await formBranch(d.expenseBranch, "expense") : undefined;
     let r: Awaited<ReturnType<typeof inTx<{ card: Card; created: boolean; written: DebtResult | null; kasa: KasaResolution }>>>;
     try {
       r = await inTx(async (tx) => {

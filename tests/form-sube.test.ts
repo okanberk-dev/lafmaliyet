@@ -92,10 +92,16 @@ test("form-sube pickFormBranch: şubeyi göndermeyen eski sekme bugünkü kurall
   assert.deepEqual(pick({ kind: "sales", scope: "online" }), { error: "laffogato.net kanalının kasa satışı yok; şube seçiciden şubeyi seçin" });
   assert.deepEqual(pick({ kind: "sales", scope: ALL_BRANCHES, requireExplicit: true }), { error: BRANCH_REQUIRED });
   assert.deepEqual(pick({ kind: "sales", scope: ALL_BRANCHES, known: ONLY_TUZLA, requireExplicit: true }), { id: DEFAULT_BRANCH_ID });
-  // Gider: seçili şube, "Tümü"de işletme geneli (requireExplicit gideri etkilemez)
+  // Gider (şube ayrımı 1, 2 Aralık 2026): seçili şube; "Tümü"de birden çok etkin fiziksel şube varken şube sorulur (sessiz
+  // işletme geneli yok; requireExplicit gideri etkilemez), tek etkin fiziksel şubede o şube
   assert.deepEqual(pick({ kind: "expense", scope: "marina" }), { id: "marina" });
   assert.deepEqual(pick({ kind: "expense", scope: "online" }), { id: "online" });
-  assert.deepEqual(pick({ kind: "expense", scope: ALL_BRANCHES, requireExplicit: true }), { id: null });
+  assert.deepEqual(pick({ kind: "expense", scope: ALL_BRANCHES }), { error: BRANCH_REQUIRED });
+  assert.deepEqual(pick({ kind: "expense", scope: ALL_BRANCHES, requireExplicit: true }), { error: BRANCH_REQUIRED });
+  assert.deepEqual(pick({ kind: "expense", scope: ALL_BRANCHES, known: ONLY_TUZLA }), { id: "tuzla" }, "tek etkin fiziksel şube: kayıt o şubeye");
+  // İşletme geneli yalnız açıkça seçilince (EXPENSE_SHARED), her durumda
+  assert.deepEqual(pick({ kind: "expense", raw: EXPENSE_SHARED, scope: ALL_BRANCHES }), { id: null });
+  assert.deepEqual(pick({ kind: "expense", raw: EXPENSE_SHARED, scope: ALL_BRANCHES, known: ONLY_TUZLA }), { id: null });
 });
 
 test("kapsam shownScopeError: formun kapsamı seçimle tutmalı", () => {

@@ -127,6 +127,8 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
       applyCredit: p.applyCredit ?? false,
       paid: null,
       confirmPast: p.confirmPast ?? [],
+      // Gider kaydının şubesi pencerede seçilir (birden çok şube açıkken sessizce işletme geneline yazılmaz; şube ayrımı 1)
+      expenseBranch: "tuzla",
     });
   }
   /** Fatura penceresinin gönderdiği alanlar */

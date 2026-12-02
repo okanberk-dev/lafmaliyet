@@ -390,6 +390,44 @@ describe("Şube başına Paraşüt hesabı: veritabanında (iki firmalı sahte P
     );
   });
 
+  test("yeni fatura (şube ayrımı 1, 2 Aralık 2026): tek şubeye bağlı hesabın faturası o şubeyle gelir; tedarikçinin varsayılanı varsa o kazanır", async () => {
+    // Marina "Kendi ayarı": Tuzla'nın hesabını yalnız Tuzla kullanır, Marina'nınkini yalnız Marina
+    await separateMarina();
+    assert.deepEqual(
+      (await accounts.configuredParasutAccounts()).map((a) => [a.id, a.users]),
+      [["tuzla", ["tuzla"]], ["marina", ["marina"]]],
+    );
+    // Pınar'ın kartı Tuzla'yı varsayılan seçmiş, Sütaş'ınki açıkça işletme geneli; Migros ve Kaldi'nin kartı yok
+    await db.insert(s.suppliers).values([
+      { name: "Pınar", key: "pinar", defaultBranchId: "tuzla" },
+      { name: "Sütaş", key: "sutas", defaultCompanyWide: true },
+    ]);
+    fake.companies.get(TUZLA_CO)!.set("800", bill("800", { supplier: "Sütaş" }));
+    fake.companies.get(TUZLA_CO)!.set("801", bill("801", { supplier: "Migros" }));
+    fake.companies.get(MARINA_CO)!.set("800", bill("800", { supplier: "Pınar" }));
+    fake.companies.get(MARINA_CO)!.set("801", bill("801", { supplier: "Kaldi" }));
+    await syncAll();
+    const got = await db
+      .select({ externalId: s.invoices.externalId, account: s.invoices.parasutAccount, branchId: s.invoices.branchId, companyWide: s.invoices.companyWide, supplier: s.invoices.supplier })
+      .from(s.invoices)
+      .orderBy(sql`${s.invoices.parasutAccount} = 'tuzla' desc`, asc(s.invoices.externalId));
+    assert.deepEqual(
+      got.map((x) => [x.account, x.externalId, x.supplier, x.branchId, x.companyWide]),
+      [
+        ["tuzla", "800", "Sütaş", null, true], // tedarikçinin açık "işletme geneli" varsayılanı hesabın şubesinden önce
+        ["tuzla", "801", "Migros", "tuzla", false], // varsayılanı yok: hesap tek şubeye bağlı
+        ["marina", "800", "Pınar", "tuzla", false], // Marina'nın hesabından gelse de tedarikçinin varsayılanı kazanır
+        ["marina", "801", "Kaldi", "marina", false],
+      ],
+    );
+    // Yalnız yeni faturaya: var olan faturanın şubesi eşitlemede değişmez, tedarikçinin varsayılanı sonradan değişse de
+    await db.update(s.suppliers).set({ defaultBranchId: "marina", defaultCompanyWide: false }).where(eq(s.suppliers.key, "pinar"));
+    fake.companies.get(MARINA_CO)!.set("802", bill("802", { supplier: "Pınar" }));
+    await syncAll();
+    const after = await db.select({ externalId: s.invoices.externalId, branchId: s.invoices.branchId }).from(s.invoices).where(eq(s.invoices.parasutAccount, "marina")).orderBy(asc(s.invoices.externalId));
+    assert.deepEqual(after.map((x) => [x.externalId, x.branchId]), [["800", "tuzla"], ["801", "marina"], ["802", "marina"]]);
+  });
+
   test("iki hesap art arda eşitlenince öbürünün faturası silinmez, cari bağı çözülmez; silinen yalnız kendi hesabından kalkar", async () => {
     await separateMarina();
     fake.companies.get(TUZLA_CO)!.set("800", bill("800", { supplier: "Sütaş" }));

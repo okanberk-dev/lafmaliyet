@@ -12,6 +12,7 @@ import { fold, matches, SearchField } from "@/components/ui/filters";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
+import { BRANCH_REQUIRED, EXPENSE_SHARED } from "@/lib/branches";
 import { parseNumberTR } from "@/lib/calc/expr";
 import type { FixedPeriod, FixedSection } from "@/lib/calc/types";
 import { dateTR, monthLabel, num } from "@/lib/format";
@@ -55,8 +56,9 @@ export interface Reminder {
 }
 
 /**
- * Ödemelerin şubeleri (docs/SUBE.md › Ödemeler): seçenekler (etkin fiziksel şubeler) ve yeni ödemenin varsayılanı
- * (seçili şube; "Tümü"nde işletme geneli, ""). Tek şube varken şube alanı gösterilmez.
+ * Ödemelerin şubeleri (docs/SUBE.md › Ödemeler, Yeni kaydın şubesi): seçenekler (etkin fiziksel şubeler) ve yeni ödemenin
+ * varsayılanı (seçili şube; "Tümü"nde tek etkin fiziksel şube varsa o, birden çoksa "" = sorulur, şube seçilene dek
+ * kaydedilmez; işletme geneli `EXPENSE_SHARED` yalnız açıkça seçilince). Tek şube varken şube alanı gösterilmez.
  */
 export interface PaymentBranches {
   options: readonly { id: string; name: string }[];
@@ -305,8 +307,8 @@ function FormSheet({
   const [note, setNote] = useState(initial.note);
   const [endOfMonth, setEndOfMonth] = useState(initial.endOfMonth);
   const branches = useContext(PaymentBranchesContext);
-  const [branchId, setBranchId] = useState(reminder ? (reminder.branchId ?? "") : branches.defaultId);
-  const showBranch = branches.options.length > 1 || Boolean(branchId);
+  const [branchId, setBranchId] = useState(reminder ? (reminder.branchId ?? EXPENSE_SHARED) : branches.defaultId);
+  const showBranch = branches.options.length > 1 || Boolean(reminder?.branchId);
 
   const amt = amount.trim() ? parseNumberTR(amount) : null;
   const amountError = amount.trim() && (amt === null || amt < 0) ? "Sayı girin, ör. 12.500 ya da 12500,50" : null;
@@ -333,6 +335,7 @@ function FormSheet({
 
   const submit = () => {
     if (invalid) return;
+    if (showBranch && !branchId) return void toast.error(BRANCH_REQUIRED);
     start(async () => {
       const r = await saveReminder({
         id: reminder?.id ?? null,
@@ -345,7 +348,7 @@ function FormSheet({
         note: note || null,
         active: reminder?.active ?? true,
         endOfMonth: monthly && lastDay ? eom : false,
-        branchId: branchId || null,
+        branchId: branchId || undefined,
       });
       if (!r.ok) return void toast.error(r.error);
       toast.success(reminder ? `“${title.trim()}” güncellendi` : `“${title.trim()}” eklendi`, { description: `Son ödeme ${longDateTR(dueDate)}${amt ? ` · ${money(amt)}` : ""}` });
@@ -518,7 +521,8 @@ function FormSheet({
         {showBranch ? (
           <Field label="Şube" hint="Şubenin Ödemeler'inde görünür. İşletme geneli (vergi, muhasebe) her şubede görünür." htmlFor={`${formId}-branch`}>
             <Select id={`${formId}-branch`} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">İşletme geneli</option>
+              {branchId === "" ? <option value="">Şubeyi seçin</option> : null}
+              <option value={EXPENSE_SHARED}>İşletme geneli</option>
               {branches.options.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

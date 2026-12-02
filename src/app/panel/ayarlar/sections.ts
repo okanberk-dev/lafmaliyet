@@ -1,4 +1,4 @@
-import { Bug, Building2, CalendarRange, Database, FileArchive, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, Bug, Building2, CalendarRange, Database, FileArchive, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -9,6 +9,8 @@ export const SETTINGS_SECTIONS = [
   { id: "kullanicilar", label: "Kullanıcılar", icon: Users },
   // Şube başına ayarlar (kasa raporu alıcıları, "diğer şubeyle aynı"): Şube ayarları ekranına giden kart
   { id: "sube-ayarlari", label: "Şube ayarları", icon: Building2 },
+  // Açılış öncesi şubesiz kayıtları ilk şubeye toplu atama (şube ayrımı 1; docs/SUBE.md › Açılış öncesi kayıtlar)
+  { id: "acilis-oncesi", label: "Açılış öncesi kayıtlar", icon: ArrowRightLeft },
   // Açık / koyu tema seçimi (bu tarayıcıda saklanır; docs/KOYU-TEMA.md)
   { id: "gorunum", label: "Görünüm", icon: SunMoon },
   { id: "oranlar", label: "Oranlar", icon: Percent },

@@ -5,6 +5,7 @@ import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { PageSkeleton } from "@/components/ui/misc";
+import { costBranchFormDefault } from "@/lib/branches";
 import { fixedMonthly, shiftMonth } from "@/lib/calc/engine";
 import { breakEvenOf } from "@/lib/calc/insights";
 import { FIXED_SECTIONS } from "@/lib/constants";
@@ -60,9 +61,9 @@ async function ExpensesContent() {
   const scope = await currentBranchScope();
   const [model, investments, all] = await Promise.all([loadModel(), loadInvestments(scope), listBranches()]);
   // Şube seçimi (docs/SUBE.md): şube seçiliyken o şubenin ve işletme genelinin kalemleri listelenir; yeni kalem seçili
-  // şubeye, "Tümü"nde işletme geneline
+  // şubeye; "Tümü"nde tek etkin fiziksel şube varsa ona, birden çoksa şube sorulur (şube ayrımı 1: sessiz işletme geneli yok)
   const open = all.filter((b) => b.active);
-  const branches: FixedBranches = { options: open.map((b) => ({ id: b.id, name: b.name })), fallback: model.ds.branchView?.id ?? null };
+  const branches: FixedBranches = { options: open.map((b) => ({ id: b.id, name: b.name })), fallback: costBranchFormDefault(scope, all) };
   const nameOf = new Map(all.map((b) => [b.id, b.name]));
   const st = model.settings;
   const cur = model.currentMonth;

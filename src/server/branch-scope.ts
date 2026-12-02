@@ -10,9 +10,11 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import {
   ALL_BRANCHES,
   BRANCH_COOKIE,
+  BRANCH_REQUIRED,
   branchScopeLabel,
   type BranchRow,
   type BranchScope,
+  costBranchDefault,
   DEFAULT_BRANCH_ID,
   DEFAULT_BRANCHES,
   type FormBranchKind,
@@ -269,12 +271,16 @@ export async function currentWriteBranch(): Promise<string> {
 }
 
 /**
- * Yeni giderin şubesi: seçili şube; "Tümü" seçiliyken işletme geneli (null; gider şubesi boş kalabilir, sahibin kararı
- * 4 Kasım 2026). Gider her şubenin görünümünde işletme geneli olarak sayılır (branchWhereWithShared).
+ * Yeni giderin şubesi, form şubeyi göndermediyse (eski sekme, asistan; docs/SUBE.md › Yeni kaydın şubesi): seçili şube;
+ * "Tümü" seçiliyken tek etkin fiziksel şube varsa o; birden çok etkin fiziksel şube varsa UserError ("Şubeyi seçin"):
+ * şubesiz kayıt sessizce yazılmaz, "İşletme geneli" yalnız açıkça seçilince yazılır (şube ayrımı 1, 2 Aralık 2026; önceki
+ * kural "Tümü"de işletme geneliydi ve Marina açılınca bütün geçmiş şubesiz kaldı). Hiç etkin fiziksel şube yoksa null.
  */
 export async function currentExpenseBranch(): Promise<string | null> {
-  const scope = await currentBranchScope();
-  return scope === ALL_BRANCHES ? null : scope;
+  const [scope, known] = await Promise.all([currentBranchScope(), listBranches()]);
+  const d = costBranchDefault(scope, known);
+  if ("ask" in d) throw new UserError(BRANCH_REQUIRED);
+  return d.id;
 }
 
 /**
