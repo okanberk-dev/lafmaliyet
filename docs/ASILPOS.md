@@ -1650,6 +1650,14 @@ yalnız `baglanti` nesnesinin değerlerinden hesaplanır, `menu` ve `platform` o
 `baglanti` ve `platform` okur, `uygulanan = guncel` raporları değişmez (`tests/kasa-menu-ucu.test.ts`,
 `tests/kasa-menu-ucu-db.test.ts`). Alan okunamazsa gitmez, yanıtın gerisi aynen döner.
 
+**Şube özellikleri (2 Aralık 2026).** Aynı yanıta `ozellikler: { garson }` eklenir: imzadaki kasa anahtarının şubesinin (sorgudaki
+`sube` değil) `garson` özelliği (`hasFeature(şube, "garson")`, `src/lib/asilpos/baglanti-ozellikler.ts`; özelliği okunmamış satır
+`branchFeatures` varsayılanını alır). Kasa (Ş-E6) `garson: false` iken masa çağrısı zilini, şeridini, masa rozetini ve Uzaktan
+özetindeki çağrıları gizler. Sözleşme: `ozellikler?: { garson: boolean }`; alan hiç gelmezse (eski panel) kasa bugünkü gibi
+davranır, şube bulunamazsa alan gitmez. Yalnız eklemedir: özete (`surum`), `baglanti`ya, `platform`, `menu`, `modpos` alanlarına
+ve günlük satırına girmez; yeni sorgu yok (uçta zaten okunan şube kullanılır). Sitesiz şubede de alan vardır
+(`tests/asilpos-baglanti-ozellikler.test.ts`, `tests/kasa-baglanti-ozellikler-db.test.ts`).
+
 **Eski kasa dönemi işareti (30 Kasım 2026).** Aynı yanıta `modpos: { isaret }` eklenir: yalnız imzadaki kasa anahtarının
 şubesinin ve yalnız geçiş günü olan şubede ([Kasanın son çekimi: işaret ve günlük](#kasanın-son-çekimi-işaret-ve-günlük-30-kasım-2026)).
 Sözleşme: `modpos?: { isaret: string }` (1–64 karakter, `[A-Za-z0-9._:-]`); yoksa eski panel ya da geçiş günü yok.

@@ -426,7 +426,7 @@ test("kilit sırası: işareti oynatan panel yazımı ürün satırına dokunmad
 test("bağlantı yanıtı: menu yalnız eklenir; özet (surum) yalnız bağlantı değerlerinden, menu ve platform girmez", () => {
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
   // Eski alanlar önce ve değişmeden; menu ayrı, isteğe bağlı bir anahtar
-  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   assert.match(route, /const out = dagitilanBaglantilar\(process\.env, \{ site \}\);/);
   // Menü okunamazsa alan gitmez, yanıt yine döner (alan yoksa kasa kipini değiştirmez)
   assert.match(route, /const menu = await baglantiMenu\(db, branchId\);/);
