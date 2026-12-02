@@ -75,11 +75,14 @@ async function post(secret: string, body: BranchPriceBody, consequence: string, 
   }
 }
 
-/** Yanıtın satırlarını kopyaya yazar (kalemin o şubedeki satırları); yanıt okunamadıysa `fallback` */
+/**
+ * Yanıtın satırlarını kopyaya ve aynaya yazar (kalemin o şubedeki satırları); yanıt okunamadıysa `fallback` (site saati
+ * ilerlemez: panelin tahmini sitenin zamanı değildir)
+ */
 async function storeRows(id: string, branch: string, rows: SiteBranchPrice[] | null, fallback: () => SiteBranchPrice[]): Promise<void> {
   await getDb().transaction(async (tx) => {
     await lockMenu(tx);
-    await replaceBranchRows(tx, id, branch, rows ?? fallback());
+    await replaceBranchRows(tx, id, branch, rows ?? fallback(), rows !== null);
   });
 }
 

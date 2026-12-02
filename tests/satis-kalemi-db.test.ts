@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -285,10 +285,20 @@ describe("satış kalemi: veritabanında", { skip: !SERVER_URL && "SATIS_KALEMI_
       await setLink(l, "mnu-0001", "L");
       // Kalemin adı sitenin kopyasındaki ad (ilk testin menu_site_items'ı duruyor)
       const [latte] = (await items()).filter((i) => i.site_menu_id === "mnu-0001");
-      await db.insert(s.saleItemBranchPrices).values([
-        { saleItemId: latte.id, branchId: "marina", priceMinor: 21000, priceMinorL: 23000, effectiveFrom: new Date("2026-11-20T02:00:00Z"), source: "site" },
-        { saleItemId: latte.id, branchId: "marina", priceMinor: 22000, priceMinorL: 0, effectiveFrom: new Date("2026-12-20T02:00:00Z"), source: "site" },
-      ]);
+      // Bağlanınca kopyadaki şube fiyatı satırları aynı işlemde aynaya yazılır (GEÇ-Marina-b; ilk testin
+      // menu_site_branch_prices'ı duruyor): Marina'nın iki satırı `source = 'site'`
+      const mirrored = await db
+        .select({ priceMinor: s.saleItemBranchPrices.priceMinor, priceMinorL: s.saleItemBranchPrices.priceMinorL, effectiveFrom: s.saleItemBranchPrices.effectiveFrom, source: s.saleItemBranchPrices.source })
+        .from(s.saleItemBranchPrices)
+        .where(and(eq(s.saleItemBranchPrices.saleItemId, latte.id), eq(s.saleItemBranchPrices.branchId, "marina")))
+        .orderBy(s.saleItemBranchPrices.effectiveFrom);
+      assert.deepEqual(
+        mirrored.map((r) => [r.priceMinor, r.priceMinorL, r.effectiveFrom.toISOString(), r.source]),
+        [
+          [21000, 23000, "2026-11-20T02:00:00.000Z", "site"],
+          [22000, 0, "2026-12-20T02:00:00.000Z", "site"],
+        ],
+      );
       const pick = (menu: Awaited<ReturnType<typeof sale.loadBranchMenu>>) => menu.items.map((i) => [i.name, i.priceMinor, i.priceMinorL, i.priceFrom, i.onMenu, i.customerMenu]);
       const at = new Date("2026-11-25T09:00:00Z");
       assert.deepEqual(pick(await sale.loadBranchMenu("tuzla", at)), [["Caffè Latte", 20000, 22050, null, true, true]], "Çay bağsız: hiçbir şubede değil");
