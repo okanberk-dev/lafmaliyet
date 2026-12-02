@@ -239,10 +239,11 @@ export function StaffEditor({
   const savedRates = ratesByMonth[eff.month] ?? rates;
   // Ekranın kapalı ayları: hesabı oturmuş aylar (`closed`) ∪ dönem kapanışı (docs/AYARLAR.md §5). Açıklama satırı ve uyarı aynı listeyi okur
   const closedAll = unionClosedMonths(sgkSettled, effectiveMonths.closed);
-  // Yasal orandan farklı, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil: açık geçen ay eski oranla kalmış olabilir)
+  // Yasal orandan farklı, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil: açık geçen ay eski oranla kalmış olabilir).
+  // Hesap kuralı sürümü 3 ayları sayılmaz: o aylarda oran kullanılmaz (bordro kuralından) ve alanlar salt okunurdur
   const sgkOff = sgkOffLegal(
     Object.fromEntries(Object.entries(ratesByMonth).map(([m, x]) => [m, x.isverenSgk])),
-    effectiveMonths.months,
+    effectiveMonths.months.filter((m) => legalMonths[m] !== true),
     closedAll,
     sgkLegal.rate,
   );
@@ -306,6 +307,8 @@ export function StaffEditor({
   // Sürüm 3 ayı (seçilen "hangi aydan" ayı): SGK oranları bordro kuralından, alanlar salt okunur
   const ratesLegal = legalMonths[eff.month] === true;
   const anyLegal = staff.some((x) => x.legal !== null);
+  // Bu ay sürüm 3'te mi (sayfa yeni kişinin bordro bağlamını yalnız o zaman verir): özet ve oran cümleleri bu ayı anlatır
+  const nowLegal = legalNew !== null;
 
   const live = staff.filter((x) => x.status !== "ended");
   const ended = staff.filter((x) => x.status === "ended");
@@ -532,7 +535,7 @@ export function StaffEditor({
           legendClassName="sm:grid-cols-3 lg:grid-cols-5"
           segments={[
             { key: "net", label: "Net maaşlar", value: sums.net, color: "var(--foreground)", note: "Personelin eline geçen" },
-            { key: "deductions", label: "İşçi kesintileri", value: sums.deductions, color: "var(--chart-muted)", note: anyLegal ? "SGK, işsizlik; sürüm 3'te gelir ve damga vergisi de" : "SGK + işsizlik, brütten" },
+            { key: "deductions", label: "İşçi kesintileri", value: sums.deductions, color: "var(--chart-muted)", note: nowLegal ? "SGK, işsizlik, gelir ve damga vergisi" : anyLegal ? "SGK, işsizlik; sürüm 3'te gelir ve damga vergisi de" : "SGK + işsizlik, brütten" },
             { key: "employerSgk", label: "İşveren SGK", value: sums.employerSgk, color: SERIES[1] },
             { key: "employerUnemployment", label: "İşveren işsizlik", value: sums.employerUnemployment, color: SERIES[0] },
             { key: "extras", label: "Yol / prim", value: sums.extras, color: SERIES[2] },
@@ -935,7 +938,13 @@ export function StaffEditor({
                           <>
                             {/* Yazılanın nasıl okunduğu: "= %15,75" (yanlış girilen değer hemen görünsün) */}
                             {v !== null ? <span className="font-medium text-ink-soft tabular">= {pct(v, 2)}</span> : null}
-                            {warn ? <span className="block font-medium text-warn">{warn}</span> : fd.hint ? <span className="block">{fd.hint}</span> : null}
+                            {warn ? (
+                              <span className="block font-medium text-warn">{warn}</span>
+                            ) : ratesLegal && fd.key === "isverenSgk" ? (
+                              <span className="block">Bu ay kullanılmaz: bordro kuralından</span>
+                            ) : fd.hint ? (
+                              <span className="block">{fd.hint}</span>
+                            ) : null}
                           </>
                         }
                       >
@@ -967,9 +976,19 @@ export function StaffEditor({
                 </p>
                 {/* Sahibin kararı (30 Kasım 2026): teşvik yok, işveren SGK yasal oran; açık en eski aydan itibaren girilir */}
                 <p className="mt-1.5 text-xs leading-5 text-ink-mute">
-                  Alanlar {fromMonthText(eff.month)} ayının kayıtlı oranını gösterir. İşveren SGK bu ay {pct(rates.isverenSgk, 2)}; Gelir-gider ve
-                  Maaşlar her ayı kendi oranıyla hesaplar
-                  {anyLegal || ratesLegal ? " (hesap kuralı sürümü 3 aylarında bu oranlar değil, yılın bordro kuralı kullanılır)" : ""}. {sgkLegal.year} yasal oranı {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı
+                  Alanlar {fromMonthText(eff.month)} ayının kayıtlı oranını gösterir.{" "}
+                  {nowLegal ? (
+                    <>
+                      İşveren SGK bu ay bordro kuralından{legalRates ? ` (${pct(legalRates.isverenSgk, 2)})` : ""}: Gelir-gider ve Maaşlar hesap kuralı
+                      sürümü 3 aylarını bu oranlarla değil, yılın bordro kuralıyla, sürüm 1 ve 2 aylarını kendi oranıyla hesaplar.
+                    </>
+                  ) : (
+                    <>
+                      İşveren SGK bu ay {pct(rates.isverenSgk, 2)}; Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar
+                      {anyLegal || ratesLegal ? " (hesap kuralı sürümü 3 aylarında bu oranlar değil, bordro kuralından)" : ""}.
+                    </>
+                  )}{" "}
+                  {sgkLegal.year} yasal oranı {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı
                   işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı).
                   {sgkOff ? ` ${sgkOffLegalText(sgkOff, sgkLegal.rate)}` : ""}
                 </p>
@@ -1476,7 +1495,11 @@ function StaffDialog({
             </div>
             <div className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:py-2">
               <p className="text-ink-mute">İşçi kesintileri</p>
-              <p className="font-semibold text-ink tabular">{tl(cost.deductions)}</p>
+              <p className="font-semibold text-ink tabular max-sm:text-right">
+                {tl(cost.deductions)}
+                {/* Sürüm 3 ayında brüt − net: SGK ve işsizliğin yanında gelir ve damga vergisi de */}
+                {legal ? <span className="block text-xs font-normal text-ink-mute">SGK, işsizlik, gelir ve damga vergisi</span> : null}
+              </p>
             </div>
             <div className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:py-2">
               <p className="text-ink-mute">İşveren SGK + işsizlik</p>
