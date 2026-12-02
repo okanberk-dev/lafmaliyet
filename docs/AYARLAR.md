@@ -160,18 +160,25 @@ itibaren girilince değişir.
   - Brüt, işçi kesintileri ve işveren payları Maaşlar › SGK oranları'yla değil, yılın bordro kuralıyla (§4) hesaplanır:
     `src/lib/bordro/payroll.ts` `legalPayslip` (netten brüt; gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası,
     damga vergisi, PEK sınırı, işçi %14 + %1, işveren %19,75 + %2; SGK işveren payının elle değeri `tax.settings`'ten, nakit
-    planı gibi). Nakit planının bordrosuyla aynı işlev ve aynı tutar. İşçi kesintileri = brüt − net (SGK, işsizlik, gelir ve
+    planı gibi). Nakit planının bordrosuyla aynı işlev; "Tümü"deki nakit planıyla aynı tutar. İşçi kesintileri = brüt − net (SGK, işsizlik, gelir ve
     damga vergisi); yol, prim ve yemek kartı brütleştirilmeden maliyete eklenir.
   - Tam ay bordrosu hesaplanır, Gelir-gider bugünkü gün oranıyla (açık gün ÷ ayın günü) ölçekler; Maaşlar tam ayı gösterir.
-  - Kümülatif matrah (`legalCumPrev`) yılbaşında sıfırlanır ve kişinin ilk ayından başlar: işe başlama ayı, boşsa şubesinin ilk
-    satış ayı (cirosu girilmiş ilk ay; "Tümü"de ve şube seçiliyken aynı ay), ikisi de hesap döneminin başından önce olamaz.
-    İşe başlama ayı boş kişide Gelir-gider'in personel hücresi uyarır. Önceki ayların (kapalı ve sürüm 1/2 aylar dahil) tam ay
+  - Kümülatif matrah (`legalCumPrev`) yılbaşında sıfırlanır ve kişinin ilk ayından başlar: işe başlama ayı, boşsa işletmenin
+    ilk satış ayı (cirosu girilmiş ilk ay, nakit planının varsayımı; kişinin şubesinin değil işletmenin ayı: "Tümü"de ve şube
+    seçiliyken `companyMonths`'tan aynı ay), ikisi de hesap döneminin başından önce olamaz. İşe başlama ayı boş kişide
+    Gelir-gider'in personel hücresi yalnız varsayım rakamı etkiliyorsa uyarır (ilk satış ayı yılbaşından ve hesap döneminin
+    başından sonraysa; ertesi yıl uyarı yok). Yılın bordro değerleri açıklanmadıysa (2027 gibi) aynı hücre "tahmin" uyarısı
+    verir. Dikkat: işe başlama ayını, şubeyi ya da ilk satış ayını değiştirmek aynı yılın kapanmış sürüm 3 aylarının
+    kümülatifini de değiştirir; kayıt bunu henüz reddetmiyor (etkinleştirmeden önce sahibe söylenir). Önceki ayların (kapalı ve sürüm 1/2 aylar dahil) tam ay
     bordrosu yalnız kümülatif için hesaplanır; o ayların Gelir-gider'i kendi sürümünde kalır. Part-time ay matrahı artırmaz.
   - Maaşlar'ın Brüt, kesinti, işveren payı ve maliyet sütunları aynı işlevden (`model.legalInputOf`, `staffCost › legal`).
     Maaşlar › SGK oranları sürüm 3 aylarında salt okunur ve "Bordro kuralından" der; sürüm 1 ve 2 ayları için düzenlenebilir.
     Varsayılan işveren SGK oranı (%15,75) değişmez.
   - Part-time (günlük ücret × gün) ve yemek kartı aynı kalır. "Tümü" şubelerin toplamıdır (her kişinin maliyeti iki görünümde
-    aynı).
+    aynı); personel hücreleri tam ayda kuruşu kuruşuna tutar, süren ayda Tümü'nün hücresi toplamın gün oranlı yuvarlaması
+    olduğundan şube hücrelerinin toplamından 1 kuruş ayrılabilir (sürüm 2'den kalan durum).
+  - Ayarlar'ın etki önizlemesi (`src/app/panel/ayarlar/impact.ts`) bordro ayarlarını ve işletmenin ilk satış ayını taşır:
+    sürüm 3 ayında da başabaşı Genel bakış'la aynıdır (`tests/ayni-rakam.test.ts`).
   - Etki: asgari ücret netinde fark yalnız SGK oranındandır (Maaşlar'daki oran %15,75 iken kişi başı ayda ~1.321 ₺); asgari
     ücretin üstündeki maaşlarda personel gideri yükselir, fark yıl içinde büyür (net 35.000: Ocak brüt 42.715,82, Aralık
     47.534,21). Etkinleştirme sahibin onayıyla, sürüm 2'den sonra, açık en eski aydan; bu PR'da girilmedi.

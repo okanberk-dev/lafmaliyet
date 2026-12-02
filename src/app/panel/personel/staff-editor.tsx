@@ -532,7 +532,7 @@ export function StaffEditor({
           legendClassName="sm:grid-cols-3 lg:grid-cols-5"
           segments={[
             { key: "net", label: "Net maaşlar", value: sums.net, color: "var(--foreground)", note: "Personelin eline geçen" },
-            { key: "deductions", label: "İşçi kesintileri", value: sums.deductions, color: "var(--chart-muted)", note: "SGK + işsizlik, brütten" },
+            { key: "deductions", label: "İşçi kesintileri", value: sums.deductions, color: "var(--chart-muted)", note: anyLegal ? "SGK, işsizlik; sürüm 3'te gelir ve damga vergisi de" : "SGK + işsizlik, brütten" },
             { key: "employerSgk", label: "İşveren SGK", value: sums.employerSgk, color: SERIES[1] },
             { key: "employerUnemployment", label: "İşveren işsizlik", value: sums.employerUnemployment, color: SERIES[0] },
             { key: "extras", label: "Yol / prim", value: sums.extras, color: SERIES[2] },
@@ -553,7 +553,13 @@ export function StaffEditor({
               {anyLegal
                 ? "Hesap kuralı sürümü 3: tam zamanlı kişinin brütü yasal bordrodan (gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası, damga vergisi, yılın SGK oranları)."
                 : "Brüt = net ÷ (1 − işçi SGK − işçi işsizlik)."}{" "}
-              <InfoTip text="Asgari ücret istisnası nedeniyle kaba bir tahmindir. Maaş değişikliği seçtiğiniz aydan itibaren geçerli olur; önceki aylar eski maaşla kalır." />
+              <InfoTip
+                text={
+                  anyLegal
+                    ? "Yasal bordro yılın kural tablosuyla hesaplanır (yılın değerleri henüz açıklanmadıysa son bilinen yılın değerleriyle; yukarıdaki uyarı söyler). Maaş değişikliği seçtiğiniz aydan itibaren geçerli olur; önceki aylar eski maaşla kalır."
+                    : "Asgari ücret istisnası nedeniyle kaba bir tahmindir. Maaş değişikliği seçtiğiniz aydan itibaren geçerli olur; önceki aylar eski maaşla kalır."
+                }
+              />
             </>
           }
           meta={
@@ -962,7 +968,8 @@ export function StaffEditor({
                 {/* Sahibin kararı (30 Kasım 2026): teşvik yok, işveren SGK yasal oran; açık en eski aydan itibaren girilir */}
                 <p className="mt-1.5 text-xs leading-5 text-ink-mute">
                   Alanlar {fromMonthText(eff.month)} ayının kayıtlı oranını gösterir. İşveren SGK bu ay {pct(rates.isverenSgk, 2)}; Gelir-gider ve
-                  Maaşlar her ayı kendi oranıyla hesaplar. {sgkLegal.year} yasal oranı {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı
+                  Maaşlar her ayı kendi oranıyla hesaplar
+                  {anyLegal || ratesLegal ? " (hesap kuralı sürümü 3 aylarında bu oranlar değil, yılın bordro kuralı kullanılır)" : ""}. {sgkLegal.year} yasal oranı {pct(sgkLegal.rate, 2)} ({pct(sgkLegal.full, 2)} − imalat dışı
                   işyerinde 2 puan Hazine indirimi); ek teşvik yok (sahibin kararı).
                   {sgkOff ? ` ${sgkOffLegalText(sgkOff, sgkLegal.rate)}` : ""}
                 </p>

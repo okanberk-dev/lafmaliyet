@@ -56,10 +56,8 @@ export function personelOlc(g: PersonelGirdisi, gorunum: string | null): { satir
   const subeler = Object.keys(g.ciro).sort();
   const aylar = [...new Set(Object.values(g.ciro).flatMap((x) => Object.keys(x)))].sort();
   const ayOf = (sube: string, m: string): Month => ({ month: m, openDays: 0, posRevenue: g.ciro[sube]?.[m] ?? 0, discounts: 0, offRevenue: 0, note: null });
-  const months: Month[] =
-    gorunum === null
-      ? aylar.map((m) => ({ ...ayOf("", m), posRevenue: subeler.reduce((a, s) => a + (g.ciro[s][m] ?? 0), 0), byBranch: Object.fromEntries(subeler.map((s) => [s, ayOf(s, m)])) }))
-      : aylar.map((m) => ayOf(gorunum, m));
+  const tumu: Month[] = aylar.map((m) => ({ ...ayOf("", m), posRevenue: subeler.reduce((a, s) => a + (g.ciro[s][m] ?? 0), 0), byBranch: Object.fromEntries(subeler.map((s) => [s, ayOf(s, m)])) }));
+  const months: Month[] = gorunum === null ? tumu : aylar.map((m) => ayOf(gorunum, m));
   const personel = gorunum === null ? g.personel : g.personel.filter((x) => (x.branchId ?? "tuzla") === gorunum);
   const modelOf = (surum: number): Model => {
     const v: SettingVersion[] = [
@@ -77,7 +75,8 @@ export function personelOlc(g: PersonelGirdisi, gorunum: string | null): { satir
       staffVersions: g.maasDegisiklikleri,
       currentMonth: g.ay,
       payrollSettings: (({ periodStart, overrides }) => ({ periodStart, overrides }))(parsePayrollSettings(g.bordroAyari)),
-      ...(gorunum === null ? {} : { branchView: { id: gorunum, name: gorunum, kind: "fiziksel" as const } }),
+      // Şube görünümünde Tümü'nün ay bilgisi de (yükleyicinin companyMonths'u): işe başlama ayı boş kişi işletmenin ilk satış ayından
+      ...(gorunum === null ? {} : { branchView: { id: gorunum, name: gorunum, kind: "fiziksel" as const }, companyMonths: tumu }),
     } as unknown as Dataset;
     return createModel(ds);
   };
@@ -88,7 +87,7 @@ export function personelOlc(g: PersonelGirdisi, gorunum: string | null): { satir
   const sira = [...g.personel].sort((a, b) => a.id - b.id).map((x) => x.id);
   const satirlar = r3.map((r) => {
     const x = g.personel.find((p) => p.id === r.staff.id)!;
-    const ilk = m3.legalInputOf(x, g.ay) ? (x.startMonth ?? "boş (şubenin ilk satış ayı)") : "—";
+    const ilk = m3.legalInputOf(x, g.ay) ? (x.startMonth ?? "boş (işletmenin ilk satış ayı)") : "—";
     return {
       kisi: `Kişi ${sira.indexOf(r.staff.id) + 1}`,
       sube: r.staff.branchId ?? "tuzla",
