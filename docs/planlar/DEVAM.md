@@ -22,6 +22,28 @@ panelin Tuzla satırı kanıt değil, göç 0106 her kaleme açtı; şube fiyat�
 taşındı ("Müşteriye görünen ad"); Site menüsü › Kaldırılanlar sekmesi bu PR'da yok (kapsam ürün kartı). Belge
 [SITE-MENU.md › Ürün kartı › Menüde](../SITE-MENU.md).
 
+## EL1 PEL-1 (2 Aralık 2026): asistan (ElevenLabs) araç arka ucu çekirdeği, kapalı (dal el1-pel1-cekirdek)
+
+Plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` (sahip 2 Aralık'ta 6 kararla onayladı) §10 PEL-1; sözleşme
+[docs/ASISTAN-SES.md](../ASISTAN-SES.md). Saf: `src/server/asistan-ses/belirtec.ts` (HMAC-SHA256 belirteç, 2 saat, nonce, sürüm),
+`matris.ts` (araç → yetenek; ayrı izin tablosu yok), `bicim.ts` (okunur para, enjeksiyon kırpma, kişisel alan atma, adaylar, dönem),
+`bayrak.ts`, `elevenlabs.ts` (zod → ElevenLabs webhook aracı), `kapi.ts` (kapı ve çalıştırıcı; bağımlılıklar dışarıdan). Sunucu:
+`varsayilan.ts` (kişi yeniden okunur; `withBranchScope` + `withBranchView`; Bugün ve bekleyen işler kişiyle: `todayFor`,
+`pendingFor` src/server/assistant-reads), `ayar.ts`, `araclar.ts` (tek kaynak). Uç `src/app/api/asistan-ses/arac/[ad]/route.ts`.
+İşlem geçmişi: `runViaAsistanSes`, görünüş `src/lib/activity-via.ts`. Kararlar: muhasebeci Bugün'ü açamadığı için `bugun_ozeti`
+ona kapalı; `asilpos_durumu`, `urun_karliligi`, `zam_etkisi` yalnız yönetici; `ara` muhasebe.oku; çok şubeli daraltılmış kapsamda
+şube adı zorunlu; bu kanalda zil okunmaz. Kişisel ücret (dört doğrulama turu ödeme ve serbest metin yollarında her seferinde
+yeni sızıntı buldu; beşinci turda DAR İLK SÜRÜM, sözleşmede "Kişisel ücret"): `odemeler` ve `tedarikci_ozeti` (nakit planı
+dahil) bu kanalda yok (`PANELDE_KALAN`; uç 404, ElevenLabs JSON'unda yok), Panel asistanında ve ekranda kalır; önceki turların
+izin listesi (tam ad, Paraşüt, hatırlatıcı türü) ölü kod olarak kaldırıldı. `src/lib/kisisel-ucret.ts` yalnız bu kanalda: Bugün'ün
+Ödemeler satırı yalnız sayı, kasa raporu ve kapalı gün notu, kontrol listesi sorun metni ve kasa çıkışının açıklaması yok
+(`sesGunOlgulari`, `sesOdemeSatiri`); `ay_ozeti` yalnız ciro, mal maliyeti, toplam gider, kâr, marj ve ay sonu kâr tahmini;
+`bekleyen_isler` yalnız sayı ve saat. Ortak süzgeç `bicim.ts` › `sesVerisi`: serbest metin alanları (not, açıklama, cashOutNote…),
+"Not: …" parçası ve kasadan çıkan tutar (harcama, gunIcindeCikan, olması gereken ve sayılan nakit) her araçta düşer; panelin
+kendi `not` metni yalnız `SES_METIN_ISTISNALARI`'ndaki araçlarda kalır (testle kilitli). MCP ve panel asistanının çıktısı ve
+ekrandaki `reminderCategory` aynen (`isPayrollItem` / `maskPayroll` kalktı). Sürüm artmadı. Testler `tests/asistan-ses.test.ts`,
+`tests/asistan-kisisel-ucret.test.ts`, `tests/asistan-ses-db.test.ts`.
+
 ## TERİM-1 (2 Aralık 2026): sade adlar ve terim açıklaması (dal terim-1-sade-adlar)
 
 Sahibin isteği: panelde "Karma nedir bu?" gibi teknik terimler sadeleşir, kalanlar üzerine gelince (telefonda dokununca) açıklanır. Sürüm 0.16.0, göç yok.

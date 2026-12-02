@@ -1,0 +1,277 @@
+import type { z } from "zod";
+
+import { errorTag } from "@/lib/assistant/error-tag";
+import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
+import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
+import type { Role } from "@/lib/constants";
+import { fitOutput, foldName, ToolInputError } from "@/lib/mcp/answers/common";
+import { can, managerWithoutBranch } from "@/lib/roles";
+import { clientIp, createLimiter } from "@/server/auth/rate-limit";
+
+import { asistanSesAcik, type AsistanSesAyari } from "./bayrak";
+import { belirtecDogrula, sabitSureliEsit, type AsistanKanali, type OturumKapsami } from "./belirtec";
+import { adaylarOf, donemOf, sesVerisi, temizMetin } from "./bicim";
+import { sesAraciIzinli, sesAraciMi, type SesAracAdi } from "./matris";
+
+/*
+ * Asistanın (ElevenLabs ajanı) araç ucunun kapısı ve çalıştırıcısı (docs/ASISTAN-SES.md; EL1 planı §4). Veritabanı,
+ * araçlar ve işlem geçmişi dışarıdan verilir (`AracDeps`; gerçekleri src/server/asistan-ses/varsayilan.ts): testler
+ * sahte bağımlılıkla bütün kapıyı sınar. Sıra:
+ *
+ * 1. Bayrak: üç ortam değişkeni ve Ayarlar'daki "asistan açık" (varsayılan kapalı). Değilse 404, hiçbir iş yok.
+ * 2. `X-Agent-Secret` başlığı AGENT_TOOL_SECRET ile sabit sürede karşılaştırılır.
+ * 3. `X-Asistan-Oturum` belirteci doğrulanır (imza, süre, biçim; src/server/asistan-ses/belirtec.ts).
+ * 4. Araç listede mi (yalnız okuma araçları; yoksa 404).
+ * 5. Kullanıcı veritabanından YENİDEN okunur: var, etkin, rolü ve oturum sürümü belirteçtekiyle aynı; müdürün şubesi
+ *    etkin.
+ * 6. Rol izni: aracın yeteneği (src/server/asistan-ses/matris.ts; src/lib/roles.ts › can).
+ * 7. Hız sınırı: kişi + araç başına dakikada `ARAC_SINIRI`.
+ * 8. Gövde aracın zod şemasından geçer.
+ * 9. Şube kapsamı: müdür yalnız kendi şubesi; belirteçteki kapsam dışı şube (adı ya da kimliği) istenirse ret.
+ *
+ * 2-9'dan biri düşerse 403 ve "bu işlem için yetkin yok": hangi denetimin düştüğü yanıtta söylenmez, sunucu günlüğüne
+ * yalnız kısa neden yazılır (başlık, belirteç, gövde yazılmaz). Yanlış gizli değer IP başına sayılır; sınırı aşan IP'nin
+ * yanlış gizli değerli isteği 403 alır, doğru gizli değer taşıyan istek IP engeline girmez (ElevenLabs'in çıkış adresleri
+ * ortak). Belirteç kişiye bağlı imza olduğu için tahmin edilemez; hatası yalnız günlüğe yazılır. Tek şubelik okumada
+ * `gorunum: "firma"` ret (okumayı "Tümü"ye açardı). Başarılı çağrı İşlem geçmişi'ne kısa satır yazar (araç + dönem).
+ */
+
+export const YETKISIZ_METNI = "bu işlem için yetkin yok";
+export const ARAC_OKUNAMADI = "Panel verisi şu an okunamadı. Biraz sonra yeniden deneyin.";
+/** Bir aracın en uzun süresi (ElevenLabs'in sunucu aracı bekler; hedef 3 sn altı) */
+export const ARAC_SURESI_MS = 15_000;
+/** Ajana giden yanıtın en uzun boyu (karakter) */
+export const CIKTI_EN_UZUN = 16_000;
+/** Gövdenin en uzun boyu (bayt) */
+export const GOVDE_EN_UZUN = 8_192;
+/** Kişi + araç başına dakikada en çok çağrı */
+export const ARAC_SINIRI = { limit: 20, windowMs: 60_000 } as const;
+/** IP başına 10 dakikada en çok hatalı gizli değer ya da belirteç */
+export const HATA_SINIRI = { limit: 30, windowMs: 10 * 60_000 } as const;
+
+/** Veritabanından yeniden okunan kişi */
+export interface SesKullanici {
+  id: number;
+  name: string;
+  role: Role;
+  active: boolean;
+  sessionVersion: number;
+  branchId: string | null;
+  branchActive: boolean | null;
+}
+
+/** Aracın bağlamı: `sesKanali` bu kanalda hep verilir (ay özeti yalnız izinli alanlar; src/lib/kisisel-ucret.ts) */
+export interface SesAracBaglami {
+  base: string;
+  now: Date;
+  sesKanali: true;
+}
+
+/** Sarılan araç: mevcut tanım (src/server/ai/assistant/read-tools.ts ya da src/server/mcp/tools.ts) */
+export interface SesAraci {
+  name: string;
+  title: string;
+  label?: string;
+  description: string;
+  inputSchema: z.ZodType;
+  run: (args: never, ctx: SesAracBaglami) => Promise<Record<string, unknown>>;
+}
+
+export interface CalistirGirdisi {
+  arac: SesAraci;
+  args: Record<string, unknown>;
+  /** Okumanın şube kapsamı ("hepsi" ya da tek şube) */
+  kapsam: BranchScope;
+  kullanici: SesKullanici;
+  base: string;
+}
+
+export interface GunlukGirdisi {
+  kullanici: SesKullanici;
+  kanal: AsistanKanali;
+  arac: string;
+  donem: string;
+  /** Kaydın şubesi (tek şubeyse); "Tümü"de null */
+  sube: string | null;
+}
+
+type Limiter = ReturnType<typeof createLimiter>;
+
+export interface AracDeps {
+  env: Record<string, string | undefined>;
+  ayar: () => Promise<AsistanSesAyari>;
+  kullanici: (id: number) => Promise<SesKullanici | null>;
+  subeler: () => Promise<BranchRow[]>;
+  /** Kişinin araçları (bugün ve bekleyen işler kişiyle okunur) */
+  araclar: (k: SesKullanici) => readonly SesAraci[];
+  /** Aracı kişinin şube görünümü ve verilen kapsamla çalıştırır */
+  calistir: (g: CalistirGirdisi) => Promise<Record<string, unknown>>;
+  /** İşlem geçmişine kısa okuma satırı (hata ana işi bozmaz) */
+  gunluk: (g: GunlukGirdisi) => Promise<void>;
+  base: (req: Request) => string;
+  now: () => number;
+  sinir: Limiter;
+  hataSiniri: Limiter;
+  /** Ret nedeninin sunucu günlüğü (testte susturulur) */
+  uyar?: (neden: string, bilgi: Record<string, string | number | null>) => void;
+}
+
+const BASLIK = { "Cache-Control": "no-store" } as const;
+
+const yok = () => Response.json({ error: "not_found" }, { status: 404, headers: BASLIK });
+const yasak = () => Response.json({ tamam: false, hata: YETKISIZ_METNI }, { status: 403, headers: BASLIK });
+
+/**
+ * Kişinin geçerli şube kapsamı: müdür yalnız kendi (etkin) şubesi ve o şube belirteçteki kapsamda olmalı; bütün
+ * şubeleri gören rol (yönetici, muhasebeci) belirteçteki kapsam; öteki roller hiçbir şube. Uymazsa null
+ */
+export function gecerliKapsam(belirtec: OturumKapsami, k: SesKullanici): OturumKapsami | null {
+  if (k.role === "manager") {
+    if (!k.branchId || k.branchActive !== true) return null;
+    return belirtec === ALL_BRANCHES || belirtec.includes(k.branchId) ? [k.branchId] : null;
+  }
+  if (!can(k.role, "sube.tumu")) return null;
+  return belirtec === ALL_BRANCHES ? ALL_BRANCHES : [...belirtec];
+}
+
+const TUMU = new Set([ALL_BRANCHES, "tümü", "tumu", "hepsi", "all"]);
+
+/**
+ * İstenen şube (gövdedeki `sube`) kapsamda mı: "hepsi" kapsamında araç kendisi çözer. Daraltılmış kapsamda ad ya da
+ * kimlik iki çözücünün (src/lib/branches.ts › mcpBranchScope, read-tools.ts › readBranches) tutabileceği her şubeyle
+ * karşılaştırılır: tutan şubelerin hepsi kapsamdaysa ve tek şubeyse gövdedeki ad o şubenin kimliğine çevrilir (araç
+ * başka şubeye kayamaz); kapsam dışı, belirsiz ya da tanınmayan ad null. Ad verilmezse kapsam tek şubeyse o şube.
+ */
+export function subeSecimi(
+  sube: unknown,
+  kapsam: OturumKapsami,
+  subeler: readonly BranchRow[],
+): { kapsam: BranchScope; sube?: string } | null {
+  if (kapsam === ALL_BRANCHES) return { kapsam: ALL_BRANCHES };
+  const izinli = kapsam.filter((id) => subeler.some((b) => b.id === id && b.active));
+  if (!izinli.length) return null;
+  if (sube === undefined || sube === null) return izinli.length === 1 ? { kapsam: izinli[0] } : null;
+  if (typeof sube !== "string") return null;
+  const ham = sube.trim();
+  const kucuk = ham.toLocaleLowerCase("tr-TR");
+  const q = foldName(ham);
+  if (!q || TUMU.has(kucuk) || TUMU.has(q)) return null;
+  const tutan = subeler.filter((b) => {
+    const ad = foldName(b.name);
+    return b.id === ham || b.id === kucuk || b.name.toLocaleLowerCase("tr-TR") === kucuk || ad === q || ad.startsWith(q);
+  });
+  if (tutan.length !== 1 || !izinli.includes(tutan[0].id)) return null;
+  return { kapsam: tutan[0].id, sube: tutan[0].id };
+}
+
+/**
+ * Okumanın şube görünümü: kapsam tek şubeyse kişinin kayıtlı tercihi ne derse desin bütün alanlar şube kipinde ("firma"
+ * kipi okumayı "Tümü"ye açar: src/lib/branch-view.ts › viewScope); "Tümü"de kişinin tercihi aynen. İstekte panel oturumu
+ * olmadığı için kilit (`effectiveView`) burada kurulur
+ */
+export function subeGorunumu(prefs: BranchViewPrefs, kapsam: BranchScope): BranchViewPrefs {
+  if (kapsam === ALL_BRANCHES) return prefs;
+  return Object.fromEntries(VIEW_AREA_KEYS.map((a) => [a, "sube"])) as BranchViewPrefs;
+}
+
+class SureDoldu extends Error {}
+
+function sureli<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new SureDoldu()), ms)))]).finally(() => clearTimeout(timer));
+}
+
+async function govdeOku(req: Request): Promise<{ ok: true; value: unknown } | { ok: false }> {
+  const len = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(len) && len > GOVDE_EN_UZUN) return { ok: false };
+  let text: string;
+  try {
+    text = await req.text();
+  } catch {
+    return { ok: false };
+  }
+  if (text.length > GOVDE_EN_UZUN) return { ok: false };
+  if (!text.trim()) return { ok: true, value: {} };
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** POST /api/asistan-ses/arac/<ad> */
+export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Promise<Response> {
+  if (!(await asistanSesAcik(deps.env, deps.ayar))) return yok();
+  const uyar = deps.uyar ?? ((neden, bilgi) => console.warn("[asistan-ses] ret", neden, JSON.stringify(bilgi)));
+  const ip = clientIp(req.headers);
+  const arac = sesAraciMi(ad) ? ad : null;
+  const reddet = (neden: string, bilgi: Record<string, string | number | null> = {}) => {
+    uyar(neden, { arac: arac ?? "?", ...bilgi });
+    return yasak();
+  };
+  // IP sınırı yalnız yanlış gizli değere: bütün meşru çağrılar ElevenLabs'in ortak çıkış adreslerinden gelir, doğru gizli
+  // değer taşıyan istek IP engeline girmez (yoksa yanlış başlıklı 30 istek herkesin asistanını kilitlerdi)
+  const gizli = req.headers.get("x-agent-secret");
+  if (!gizli || !sabitSureliEsit(gizli, deps.env.AGENT_TOOL_SECRET ?? "")) {
+    if (deps.hataSiniri.blocked(ip)) return reddet("ip-siniri");
+    deps.hataSiniri.hit(ip);
+    return reddet("gizli-deger");
+  }
+  const now = deps.now();
+  const yuk = belirtecDogrula(req.headers.get("x-asistan-oturum"), deps.env.AGENT_SESSION_SECRET, now);
+  if (!yuk) return reddet("belirtec");
+  if (!arac) return yok();
+
+  const k = await deps.kullanici(yuk.uid);
+  if (!k || !k.active || k.role !== yuk.rol || k.sessionVersion !== yuk.sv || managerWithoutBranch(k)) return reddet("kullanici", { uid: yuk.uid });
+  if (!sesAraciIzinli(k.role, arac)) return reddet("rol", { uid: k.id, rol: k.role });
+  if (!deps.sinir.hit(`${k.id}:${arac}`, now)) return reddet("hiz-siniri", { uid: k.id });
+
+  const tanim = deps.araclar(k).find((t) => t.name === arac);
+  if (!tanim) return yok();
+  const govde = await govdeOku(req);
+  if (!govde.ok) return reddet("govde", { uid: k.id });
+  const parsed = tanim.inputSchema.safeParse(govde.value ?? {});
+  if (!parsed.success) return reddet("sema", { uid: k.id });
+  const args = { ...(parsed.data as Record<string, unknown>) };
+
+  const kapsam = gecerliKapsam(yuk.kapsam, k);
+  if (!kapsam) return reddet("kapsam", { uid: k.id });
+  const secim = subeSecimi(args.sube, kapsam, await deps.subeler());
+  if (!secim) return reddet("sube", { uid: k.id });
+  if (secim.sube !== undefined) args.sube = secim.sube;
+  // Tek şubelik okumada "firma" görünümü öteki şubeleri de okurdu: ret (bu kanalın araçlarında görünüm girdisi yok; testle
+  // kilitli, ikinci kilit)
+  if (secim.kapsam !== ALL_BRANCHES && args.gorunum === "firma") return reddet("gorunum", { uid: k.id });
+
+  try {
+    const out = await sureli(deps.calistir({ arac: tanim, args, kapsam: secim.kapsam, kullanici: k, base: deps.base(req) }), ARAC_SURESI_MS);
+    const ham = JSON.parse(fitOutput(out, CIKTI_EN_UZUN)) as Record<string, unknown>;
+    const veri = sesVerisi(ham, arac) as Record<string, unknown>;
+    const adaylar = adaylarOf(arac, args, ham).map((a) => temizMetin(a, 80));
+    try {
+      await deps.gunluk({ kullanici: k, kanal: yuk.kanal, arac: tanim.label ?? tanim.title, donem: donemOf(args), sube: secim.kapsam === ALL_BRANCHES ? null : secim.kapsam });
+    } catch (e) {
+      console.error("[asistan-ses] işlem geçmişi", errorTag(e));
+    }
+    return Response.json(
+      {
+        tamam: true,
+        arac,
+        veri,
+        ...(adaylar.length ? { adaylar, not: "Birden çok eşleşme var: kullanıcıya hangisini kastettiğini sor, tahmin etme." } : {}),
+      },
+      { headers: BASLIK },
+    );
+  } catch (e) {
+    if (e instanceof ToolInputError) return Response.json({ tamam: false, hata: temizMetin(e.message, 300) }, { headers: BASLIK });
+    if (e instanceof SureDoldu) return Response.json({ tamam: false, hata: "Araç zamanında yanıt vermedi; daha dar bir aralık deneyin." }, { status: 504, headers: BASLIK });
+    console.error("[asistan-ses] araç", arac, errorTag(e));
+    return Response.json({ tamam: false, hata: ARAC_OKUNAMADI }, { status: 500, headers: BASLIK });
+  }
+}
+
+/** Uç örneğinin sınırlayıcıları (bellekte; sunucusuz ortamda örnek başına) */
+export const sesSinirlari = () => ({ sinir: createLimiter(ARAC_SINIRI), hataSiniri: createLimiter(HATA_SINIRI) });
+
+export type { SesAracAdi };
