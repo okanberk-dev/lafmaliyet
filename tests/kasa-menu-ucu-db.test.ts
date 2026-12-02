@@ -601,7 +601,7 @@ describe("kasanın menü ucu: veritabanında", { skip: !SERVER_URL && "KASA_MENU
       const eskiAlanlar = (b: Body) => [b.ok, b.surum, b.baglanti];
       const ilk = await askBaglanti(KEY_M, { sube: "marina", uygulanan: beklenen.surum });
       assert.equal(ilk.status, 200);
-      assert.deepEqual(Object.keys(ilk.body!).sort(), ["baglanti", "menu", "ok", "surum"]);
+      assert.deepEqual(Object.keys(ilk.body!).sort(), ["baglanti", "menu", "ok", "ozellikler", "surum"], "ozellikler (Ş-E6) yalnız eklenir");
       assert.deepEqual(eskiAlanlar(ilk.body!), [true, beklenen.surum, beklenen.baglanti]);
       assert.deepEqual(ilk.body!.menu, { isaret: "0.0", kaynak: "site" }, "kip site: kasa için hiçbir şey değişmez");
       assert.deepEqual(Object.keys(ilk.body!.baglanti as object).sort(), Object.keys(beklenen.baglanti).sort(), "menu bağlantı değerlerine karışmaz");

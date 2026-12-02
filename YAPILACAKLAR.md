@@ -19,6 +19,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   sırayla sorar. Kalem başına bir kez (`invoice_line_suggestions`, göç 0113, yalnız ekleme), günlük sınır 80 çağrı (`ai_calls` feature
   "kalem"), Ayarlar › Fotoğraftan okuma › Fatura kalemi önerisi (varsayılan açık). Testler `tests/fatura-kalemi-ai.test.ts`,
   `tests/fatura-kalemi-ai-db.test.ts`. Gelir-gider, stok değerleri, kapalı aylar ve kasa sözleşmeleri değişmedi.
+- **SE6-panel: kasa bağlantı yanıtına şube özellikleri** (2 Aralık; dal `se6-baglanti-ozellikler`; sürüm artmadı, ekranda görünen değişiklik yok;
+  [docs/ASILPOS.md](docs/ASILPOS.md) › Şube özellikleri): `GET /api/panel/pos/baglanti` yanıtına yalnız ekleme olarak
+  `ozellikler: { garson }` (imzadaki kasa anahtarının şubesinin garson özelliği; şube bulunamazsa alan yok). Kasa tarafı (Ş-E6) `false`
+  gelince masa çağrısı zilini, şeridini, rozetini ve Uzaktan özetindeki çağrıları gizler; alan gelmezse bugünkü davranış. Yanıtın geri
+  kalanı, `surum` özeti, `platform`, `menu`, `modpos` ve günlük satırı aynen. Göç yok.
 
 - **ST1-5a: stok paketi 1** (2 Aralık; dal `st1-5a-stok-paketi`; sürüm 0.11.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §8–§10): Eldeki stok'ta
   ağırlıklı **ortalama birim maliyet** ve son giriş fiyatı (çıkış FIFO, yalnız gösterim); eksik sayımda başlatma iletisi "Kasım 2026 sayımı

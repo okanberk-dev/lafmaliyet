@@ -21,6 +21,15 @@ tedarikçi ve hammadde listesi; kalemin metni veri, istem enjeksiyonu kuralı; �
 "Hepsini tara" yok (oradaki "AI ile öner" toplu işi var), yalnız satır başına Öner ve kart; ret ve geçersiz yanıt saklanır (ücretlendi,
 yeniden sorulmaz), geçici hata ve sınır saklanmaz.
 
+## SE6-panel (2 Aralık 2026): kasa bağlantı yanıtına şube özellikleri, garson (dal se6-baglanti-ozellikler)
+
+Kasa hattı Ş-E6 için panel payı. `src/lib/asilpos/baglanti-ozellikler.ts` › `baglantiOzellikler(şube)` (saf; `hasFeature(şube, "garson")`,
+şube null ise null) ve `src/app/api/panel/pos/baglanti/route.ts`: yanıta `ozellikler: { garson }` yalnız eklenir; değer imzadaki anahtarın
+şubesinin (`caller.branchId`; sorgudaki `sube` değil), uçta zaten okunan `getBranch` sonucundan (yeni sorgu ve yeni hata yolu yok); `surum`
+özeti, `platform`, `menu`, `modpos` ve günlük satırı aynen. Testler: `tests/asilpos-baglanti-ozellikler.test.ts`,
+`tests/kasa-baglanti-ozellikler-db.test.ts`; yanıt anahtarlarını sayan dört veritabanı testi ve üç kaynak denetimi `ozellikler`i kabul etti.
+Sürüm artmadı (kullanıcıya dönük etki kasa PR'ıyla). Belge: docs/ASILPOS.md › Şube özellikleri (2 Aralık 2026).
+
 ## ST1-5a (2 Aralık 2026): stok paketi 1, ortalama maliyet, fatura→stok şube ayarı, geçmiş dönem raporu (dal st1-5a-stok-paketi)
 
 Kaynak: `lafmaliyet-ekler/stok-sayim-kasim-kesif.md` §3.3, §4.2, §6 (PR-1 + PR-2 + ST1-6c). Saf: `src/lib/stok-defteri/kabul.ts` (ayarın
