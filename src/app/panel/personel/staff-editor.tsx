@@ -239,10 +239,11 @@ export function StaffEditor({
   const savedRates = ratesByMonth[eff.month] ?? rates;
   // Ekranın kapalı ayları: hesabı oturmuş aylar (`closed`) ∪ dönem kapanışı (docs/AYARLAR.md §5). Açıklama satırı ve uyarı aynı listeyi okur
   const closedAll = unionClosedMonths(sgkSettled, effectiveMonths.closed);
-  // Yasal orandan farklı, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil: açık geçen ay eski oranla kalmış olabilir)
+  // Yasal orandan farklı, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil: açık geçen ay eski oranla kalmış olabilir).
+  // Hesap kuralı sürümü 3 ayları sayılmaz: o aylarda oran kullanılmaz (bordro kuralından) ve alanlar salt okunurdur
   const sgkOff = sgkOffLegal(
     Object.fromEntries(Object.entries(ratesByMonth).map(([m, x]) => [m, x.isverenSgk])),
-    effectiveMonths.months,
+    effectiveMonths.months.filter((m) => legalMonths[m] !== true),
     closedAll,
     sgkLegal.rate,
   );

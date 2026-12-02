@@ -22,13 +22,15 @@ kasanın anahtarı 403). Uzaktan'ın kökü Merkez'inkiyle aynı kural (`uzaktan
 ## EX1-PR10b (2 Aralık 2026): sürüm 3 kapalı ay koruması ve metinler (dal ex1-pr10b-surum3-koruma)
 
 PR 10 incelemesinde açık kalanlar, Aralık kapanmadan. Kural `src/lib/calc/legal-lock.ts`: kişinin bir aydaki anahtarı aralık, şube,
-tür, ayın net / ek / yemek kartı / günlük ücreti (part-time'da bağlantı) ve tam zamanlıda ayın yasal bordrosu (cumBase hariç; matrah
-başlangıcı motorun `legalFromOf`'u). Kaba anahtar (motorsuz: yılbaşından önceki aylar ve işe başlama ayı) kesininin üst kümesi.
+tür, ayın net / ek / yemek kartı / günlük ücreti (part-time'da bağlantı) ve tam zamanlıda ayın yasal bordrosunun yalnız maliyete giren
+alanları (brüt, işveren SGK ve işsizlik, maliyet, tahmin işareti; asgari ücret istisnasında `gvHesap` değişse de rakam aynıysa kayıt
+geçer; matrah başlangıcı motorun `legalFromOf`'u). Kaba anahtar (motorsuz: yılbaşından önceki aylar ve işe başlama ayı) kesininin üst kümesi.
 Sunucu `src/server/staff-legal-lock.ts`: `legalLockBefore(tx, kimlikler)` (kapalı ay yoksa null) ve `assertLegalClosedKept(tx,
 snap, kimlikler)` (yazdıktan sonra; şüphelide `loadModel({ scope: ALL_BRANCHES })`, sürüm 3 kapalı aylar `model.yasalBordroAt`).
 Bağlı eylemler `saveStaff` (yeni kişi dahil), `endStaff`, `deleteStaffVersion`. Kapalı ay hesap kuralı tek yerde kaldı
-(`hesap-kurali-surumu.test.ts`'in izin listesi değişmedi). Metinler: Ayarlar kartı `LEGAL_PREVIEW`, Maaşlar `nowLegal`
-(bu ay sürüm 3) notları. Sürüm 0.14.1. Açık: Bordro ayarının (hesap dönemi başı, SGK işveren elle değeri) değişmesi kapalı sürüm 3
+(`hesap-kurali-surumu.test.ts`'in izin listesi değişmedi). Metinler: Ayarlar kartı `LEGAL_PREVIEW` (sonu kayıtlı sürüme göre:
+sürüm 2'den geçişte "öteki tutarlar değişmez"), Maaşlar `nowLegal` (bu ay sürüm 3) notları, SGK oranı yönlendirmesi (`sgkOffLegal`)
+sürüm 3 aylarını saymaz, Gelir-gider'in `legalStartAssumedText` uyarısı önce dönemin açılmasını söyler. Sürüm 0.14.1. Açık: Bordro ayarının (hesap dönemi başı, SGK işveren elle değeri) değişmesi kapalı sürüm 3
 ayını hâlâ kaydırabilir; Ayarlar'daki "o oranla hesaplar" cümlesi (#284'ün dosyası) ve `docs/AYARLAR.md` §7 / `docs/SUBE.md`
 kayıt tablosu sonra.
 

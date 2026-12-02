@@ -892,11 +892,12 @@ export const PERSONNEL_LEGAL_NOTE =
 /**
  * Sürüm 3 ayında işe başlama ayı boş kişilerin uyarısı: yıl içi matrah varsayımla (şubesinin ilk satış ayından). Yalnız
  * varsayım ayın rakamını etkilediğinde gösterilir (engine legalStartAssumed). İşe başlama ayını girmek kapanmış sürüm 3
- * aylarının kümülatifini de değiştirir: metin bunu söyler
+ * aylarının kümülatifini de değiştirebilir; Maaşlar o kaydı reddeder (EX1 PR 10-b, src/server/staff-legal-lock.ts): metin
+ * önce dönemin açılmasını söyler
  */
 export function legalStartAssumedText(people: readonly Pick<Staff, "name">[], names = true): string {
   const who = names ? `${people.map((p) => p.name).join(", ")}: işe başlama ayı boş` : `${people.length} kişinin işe başlama ayı boş`;
-  return `${who}; yasal bordronun yıl içi matrahı şubesinin ilk satış ayından sayıldı (varsayım). Maaşlar'da işe başlama ayını girin (aynı yılın kapanmış aylarının personel gideri de değişebilir).`;
+  return `${who}; yasal bordronun yıl içi matrahı şubesinin ilk satış ayından sayıldı (varsayım). Maaşlar'da işe başlama ayını girin; aynı yılın kapanmış bir hesap kuralı sürümü 3 ayının personel rakamını değiştirecekse önce dönemi açın (Ayarlar › Dönem kapanışı).`;
 }
 
 /** Sürüm 3 ayında yılın bordro değerleri tabloda yok ya da açıklanmamış: son bilinen yılın değerleriyle (tahmin) */

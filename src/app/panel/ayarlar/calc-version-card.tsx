@@ -25,7 +25,12 @@ const PAST_NOTE = "Geçmiş açık aylar dahil: sürüm 2 ve üstünde bu aylard
  * kişi başı aylık ~1.300 ₺, net 35.000'de Aralık'ta ~9.400 ₺; ex1-plan.md §3 PR 10)
  */
 const LEGAL_PREVIEW =
-  "Açık aylarda personel gideri yasal bordroya göre değişir: kişi başı aylık yüzlerce lira, asgari ücretin üstündeki maaşlarda daha fazla olabilir ve fark yıl içinde büyür. Öteki tutarlar kuruş düzeyinde değişir; kapanmış aylar değişmez.";
+  "Açık aylarda personel gideri yasal bordroya göre değişir: kişi başı aylık yüzlerce lira, asgari ücretin üstündeki maaşlarda daha fazla olabilir ve fark yıl içinde büyür.";
+/** Sürüm 3 önizlemesinin sonu: sürüm 3 = sürüm 2 + yasal bordro; seçilen ay sürüm 2'deyse öteki tutarlar değişmez */
+const LEGAL_PREVIEW_REST = {
+  fromV1: "Öteki tutarlar kuruş düzeyinde değişir; kapanmış aylar değişmez.",
+  fromV2: "Öteki tutarlar değişmez; kapanmış aylar değişmez.",
+} as const;
 
 /**
  * Ayarlar › Hesap kuralı sürümü (EX1 PR 8; yalnız yönetici: Ayarlar sayfası requireAdmin ister): rakam değiştiren
@@ -115,7 +120,7 @@ export function CalcVersionCard({
           <p className="text-xs text-ink-mute">
             {fromMonthAblative(eff.month)} itibaren sürüm {value} olur, sonraki kayıtlı değişikliğe kadar.{" "}
             {value >= 3
-              ? LEGAL_PREVIEW
+              ? `${LEGAL_PREVIEW} ${here >= 2 ? LEGAL_PREVIEW_REST.fromV2 : LEGAL_PREVIEW_REST.fromV1}`
               : value >= 2
                 ? "Açık aylarda tutarlar kuruş düzeyinde değişir; kapanmış aylar değişmez."
                 : "Rakamlar bugünkü hesaba döner."}

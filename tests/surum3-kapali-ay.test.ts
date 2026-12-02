@@ -13,7 +13,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { firstChangedMonth, legalLockMessage, legalMonthKey, type LegalBasis, type StaffState } from "../src/lib/calc/legal-lock";
-import { createModel, type Model } from "../src/lib/calc/engine";
+import { legalCumPrev, legalPayslip } from "../src/lib/bordro/payroll";
+import { createModel, legalStartAssumedText, type Model } from "../src/lib/calc/engine";
 import type { Dataset, Month, Staff, StaffVersion } from "../src/lib/calc/types";
 import { BASE_MONTH, CALC_VERSION_KEY, settingsAt, type SettingVersion } from "../src/lib/month-settings";
 import { baseDs } from "./helpers/tek-kurus-fikstur";
@@ -107,6 +108,22 @@ test("motorla aynı: kişinin anahtarı aynıysa kapanmış ayın maliyeti aynı
   }
 });
 
+test("asgari ücretli kişi: istisna gelir vergisini sıfırladıkça işe başlama ayı değişse de kapanmış ayın maliyeti aynı, kayıt geçer", () => {
+  const ARALIK = "2026-12";
+  const asgari = 28_075.5;
+  const once = hal({ netSalary: asgari, startMonth: "2026-06" });
+  const sonra = hal({ netSalary: asgari, startMonth: "2026-09" });
+  // Matrah değişir: istisnadan önceki gelir vergisi (gvHesap) farklı, ama istisnadan sonra vergi 0 ve brüt aynı
+  const slip = (from: string) =>
+    legalPayslip(asgari, ARALIK, legalCumPrev(AYLAR.concat("2026-06", "2026-07").filter((m) => m >= from && m < ARALIK).map((m) => ({ month: m, net: asgari })), ARALIK), {});
+  assert.notEqual(slip("2026-06").gvHesap, slip("2026-09").gvHesap, "fikstür: matrah dilimi değişmeli");
+  assert.equal(slip("2026-06").gross, slip("2026-09").gross);
+  assert.equal(maliyet(once, ARALIK), maliyet(sonra, ARALIK), "motorun Aralık rakamı aynı");
+  assert.equal(degisen(once, sonra, [ARALIK]), null, "gereksiz ret");
+  // Net değişirse yine reddedilir
+  assert.equal(degisen(once, hal({ netSalary: 30_000, startMonth: "2026-06" }), [ARALIK]), ARALIK);
+});
+
 test("hesap döneminin başından (Haziran) önceki iki başlangıç ayı arasında değişiklik matrahı etkilemez: kesin anahtar aynı, kaba ön eleme şüpheli sayar", () => {
   const once = hal({ startMonth: "2026-01" });
   const sonra = hal({ startMonth: "2026-03" });
@@ -154,6 +171,13 @@ test("birden çok kapalı ay: ilk değişen ay söylenir; değişmeyen kişi her
   assert.equal(legalMonthKey(hal({ startMonth: "2026-12" }), KASIM, basisOf(m)), "-");
 });
 
+test("Gelir-gider'in işe başlama ayı varsayımı uyarısı korumayla çelişmez: kapanmış sürüm 3 ayı değişecekse önce dönemin açılmasını söyler", () => {
+  const text = legalStartAssumedText([{ name: "Ayşe" }]);
+  assert.match(text, /^Ayşe: işe başlama ayı boş/);
+  assert.match(text, /Maaşlar'da işe başlama ayını girin; aynı yılın kapanmış bir hesap kuralı sürümü 3 ayının personel rakamını değiştirecekse önce dönemi açın \(Ayarlar › Dönem kapanışı\)\.$/);
+  assert.doesNotMatch(text, /değişebilir/);
+});
+
 test("ret metni: kişi, kapalı ay, neden ve ne yapmalı; eski adlar geçmez", () => {
   const text = legalLockMessage("Ayşe", KASIM, ["2026-10", KASIM]);
   assert.match(text, /^Ayşe: Kasım 2026 kapalı/);
@@ -186,8 +210,10 @@ test("Ayarlar › Hesap kuralı sürümü: önizleme sürüm 3'te personel gider
   const preview = /const LEGAL_PREVIEW =\s*"([^"]+)"/.exec(card)?.[1] ?? "";
   assert.match(preview, /personel gideri yasal bordroya göre değişir/);
   assert.match(preview, /kişi başı aylık yüzlerce lira/);
-  assert.match(preview, /kapanmış aylar değişmez/);
-  assert.match(card, /value >= 3\s*\?\s*LEGAL_PREVIEW\s*:\s*value >= 2\s*\?\s*"Açık aylarda tutarlar kuruş düzeyinde değişir; kapanmış aylar değişmez\."/);
+  // Önizlemenin sonu kayıtlı sürüme göre: sürüm 1'den geçişte öteki tutarlar kuruş düzeyinde, sürüm 2'den geçişte değişmez
+  assert.match(card, /fromV1: "Öteki tutarlar kuruş düzeyinde değişir; kapanmış aylar değişmez\."/);
+  assert.match(card, /fromV2: "Öteki tutarlar değişmez; kapanmış aylar değişmez\."/);
+  assert.match(card, /value >= 3\s*\?\s*`\$\{LEGAL_PREVIEW\} \$\{here >= 2 \? LEGAL_PREVIEW_REST\.fromV2 : LEGAL_PREVIEW_REST\.fromV1\}`\s*:\s*value >= 2\s*\?\s*"Açık aylarda tutarlar kuruş düzeyinde değişir; kapanmış aylar değişmez\."/);
   assert.doesNotMatch(card, /lafmaliyet|ladmin/i);
 });
 
@@ -200,6 +226,8 @@ test("Maaşlar: sürüm 3 ayında kesinti notu ve SGK oranı cümleleri bordro k
   assert.match(editor, /İşveren SGK bu ay bordro kuralından/);
   // Sürüm 1/2'nin cümlesi aynı kaldı
   assert.match(editor, /İşveren SGK bu ay \{pct\(rates\.isverenSgk, 2\)\}; Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar/);
+  // SGK oranı yönlendirmesi sürüm 3 aylarını saymaz (o aylarda oran kullanılmaz, alanlar salt okunur)
+  assert.match(editor, /sgkOffLegal\(\s*[^;]*effectiveMonths\.months\.filter\(\(m\) => legalMonths\[m\] !== true\)/);
   // Kişi penceresinde sürüm 3 ayının kesintisi
   assert.match(editor, /\{legal \? <span className="block text-xs font-normal text-ink-mute">SGK, işsizlik, gelir ve damga vergisi<\/span> : null\}/);
 });

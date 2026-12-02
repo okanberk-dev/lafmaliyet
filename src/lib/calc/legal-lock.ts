@@ -7,10 +7,11 @@
 //
 // Anahtar, motorun o ayın kişi maliyetine soktuğu girdilerdir: aralıkta mı, şube, tür, ayın net / ek ödeme / yemek kartı /
 // günlük ücreti (part-time'da Vardiya bağlantısı da) ve tam zamanlıda o ayın yasal bordrosunun tutarları (motorla aynı
-// işlevler: legalCumPrev ve legalPayslip, aynı matrah başlangıcıyla). İki hâlin anahtarı aynıysa motor o ayda aynı tutarı
-// bulur; işe başlama ayı ya da önceki maaş değişse de o ayın bordrosu aynı kalıyorsa (ör. vergi dilimi değişmiyorsa) kayıt
-// geçer. Ayın birikimli matrahı (cumBase) anahtara girmez: o yalnız sonraki ayı etkiler, sonraki ay kapalıysa kendi
-// anahtarıyla denetlenir.
+// işlevler: legalCumPrev ve legalPayslip, aynı matrah başlangıcıyla; bordronun yalnız maliyete giren alanları: brüt, işveren
+// SGK ve işsizlik, maliyet). İki hâlin anahtarı aynıysa motor o ayda aynı tutarı bulur; işe başlama ayı ya da önceki maaş
+// değişse de o ayın maliyeti aynı kalıyorsa (ör. vergi dilimi değişmiyorsa ya da asgari ücret istisnası gelir vergisini
+// sıfırlıyorsa) kayıt geçer. Ayın birikimli matrahı (cumBase) anahtara girmez: o yalnız sonraki ayı etkiler, sonraki ay
+// kapalıysa kendi anahtarıyla denetlenir.
 
 import { legalCumPrev, legalPayslip } from "../bordro/payroll";
 import type { RuleOverrides } from "../bordro/rules";
@@ -63,10 +64,13 @@ export function legalMonthKey(state: StaffState | null, month: string, basis: Le
   }
   if (!basis) return JSON.stringify([...head, x.startMonth ?? null, prior]);
   // Motorla aynı: legalInputOf (legalCumPrev) ve staffCost › legal (legalPayslip). Yemek kartı tutarı vergisiz ekleme,
-  // bordroyu değiştirmez (işareti yukarıda); ayın birikimli matrahı yalnız sonraki ayı etkiler
+  // bordroyu değiştirmez (işareti yukarıda). Anahtara bordronun yalnız maliyete giren alanları girer (staffCost: brüt,
+  // işveren SGK ve işsizlik, maliyet; işçi kesintisi brüt − net): asgari ücret istisnasında matrahın dilimi değişince
+  // istisnadan önceki gelir vergisi (gvHesap) ve matrah değişir ama brüt ve maliyet aynı kalır, kayıt geçmeli. Ayın
+  // birikimli matrahı (cumBase) yalnız sonraki ayı etkiler
   const cumPrev = legalCumPrev(prior, month, basis.overrides);
   const slip = legalPayslip(at.netSalary, month, cumPrev, { extras: at.extras, overrides: basis.overrides });
-  return JSON.stringify([...head, { ...slip, cumBase: null }]);
+  return JSON.stringify([...head, slip.gross, slip.isverenSgk, slip.isverenIssizlik, slip.cost, slip.estimated]);
 }
 
 /** Verilen aylardan (eskiden yeniye) kişinin maliyet girdisi değişen ilki; yoksa null */
