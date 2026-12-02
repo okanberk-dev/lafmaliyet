@@ -8,13 +8,20 @@ import { runViaAsistanSes } from "@/server/activity-via";
 import { assistantReads, pendingFor, todayFor } from "@/server/assistant-reads";
 import { userBranchViewOf, withBranchScope, withBranchView } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { getCurrentUser } from "@/server/auth/dal";
+import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s } from "@/server/db";
 import { mcpBase } from "@/server/mcp/base";
 import { TOOLS, type ToolDef } from "@/server/mcp/tools";
+import { sameOrigin } from "@/server/same-origin";
 
 import { sesAraclari } from "./araclar";
 import { loadAsistanSesAyari } from "./ayar";
+import { imzaliAdres, webhookDogrula } from "./elevenlabs-istemci";
 import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type SesAraci, type SesKullanici } from "./kapi";
+import { bugunkuOturumSayisi, gorusmeKaydet, oturumBul, oturumKaydet } from "./kayit";
+import { OTURUM_SINIRI, type OturumDeps } from "./oturum";
+import type { WebhookDeps } from "./webhook";
 
 /*
  * Araç ucunun gerçek bağımlılıkları (kapı src/server/asistan-ses/kapi.ts). İstekte panel oturumu (çerez) yoktur:
@@ -30,7 +37,7 @@ import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type Se
 
 const sinirlar = sesSinirlari();
 
-async function kullanici(id: number): Promise<SesKullanici | null> {
+export async function kullanici(id: number): Promise<SesKullanici | null> {
   const [u] = await getDb()
     .select({
       id: s.users.id,
@@ -82,4 +89,30 @@ export const sesAracDeps: AracDeps = {
   base: (req) => mcpBase(req),
   now: () => Date.now(),
   ...sinirlar,
+};
+
+/** Oturum ucunun gerçek bağımlılıkları (src/server/asistan-ses/oturum.ts): panel çerez oturumu, aynı köken, kayıt, ElevenLabs */
+export const sesOturumDeps: OturumDeps = {
+  env: process.env,
+  ayar: loadAsistanSesAyari,
+  sameOrigin,
+  oturum: async () => {
+    const u = await getCurrentUser();
+    return u ? { id: u.id } : null;
+  },
+  kullanici,
+  subeler: () => listBranches(),
+  bugunkuSayi: (userId, now) => bugunkuOturumSayisi(getDb(), userId, now),
+  kaydet: (g, sinir, now) => oturumKaydet(getDb(), g, sinir, now),
+  signedUrl: imzaliAdres,
+  now: () => Date.now(),
+  sinir: createLimiter(OTURUM_SINIRI),
+};
+
+/** Webhook ucunun gerçek bağımlılıkları (src/server/asistan-ses/webhook.ts): SDK'nın imza doğrulaması ve kayıt */
+export const sesWebhookDeps: WebhookDeps = {
+  env: process.env,
+  dogrula: webhookDogrula,
+  oturumBul: (kimlik) => oturumBul(getDb(), kimlik),
+  kaydet: (k) => gorusmeKaydet(getDb(), k),
 };
