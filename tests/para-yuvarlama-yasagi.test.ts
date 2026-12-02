@@ -6,7 +6,7 @@
 // Henüz taşınmamış kopyalar aşağıdaki izin listesindedir (dosya → satır sayısı, etiket). Liste YALNIZ KÜÇÜLÜR: bir kopya
 // taşınınca ya da silinince listedeki sayı da düşer (test, listede fazla yazan dosyayı da yakalar). Etiketler:
 //   "PR 11a/11b/11c/11d" düz Math.round para kopyası, EX1 plan §PR 11'in grubu (a: cari, kasa, harcamalar; b: satış,
-//                        asilpos, modpos, mcp; c: dışa aktarım ve muhasebe paketi; d: closed-period)
+//                        asilpos, modpos, mcp; c: dışa aktarım ve muhasebe paketi, taşındı; d: closed-period)
 //   "PR 11"              düz Math.round para kopyası, PR 11'de grubu atanacak (ürünler, bildirim, atık, vb.)
 //   "yarı toleranslı"    Number.EPSILON'lu kopya; düz Math.round'dan farkı yarım kuruş sınırında, PR 11'de karakterizasyonla
 //   "dış sistem"         Paraşüt UBL / e-fatura / eşleme: dış sistemin hesabıyla eşleşmek zorunda, ayrıca doğrulanır
@@ -71,7 +71,6 @@ type Giris = { sayi: number; etiket: string };
 
 /** İzin listesi: bugün taşınmamış kopyalar. Yalnız küçülür. */
 const IZIN: Record<string, Giris> = {
-  "src/app/api/export/workbook.ts": { sayi: 1, etiket: "PR 11c" },
   "src/app/panel/dashboard-daily.ts": { sayi: 1, etiket: "PR 11" },
   "src/app/panel/dashboard-tasks.tsx": { sayi: 1, etiket: "PR 11" },
   "src/app/panel/faturalar/invoice-dialog.tsx": { sayi: 1, etiket: "PR 11a" },
@@ -140,7 +139,6 @@ const IZIN: Record<string, Giris> = {
   "src/lib/modpos/compare.ts": { sayi: 4, etiket: "PR 11b" },
   "src/lib/modpos/foy.ts": { sayi: 1, etiket: "PR 11b" },
   "src/lib/modpos/z.ts": { sayi: 2, etiket: "PR 11b" },
-  "src/lib/muhasebe/paket.ts": { sayi: 1, etiket: "PR 11c" },
   "src/lib/okc-z.ts": { sayi: 2, etiket: "PR 11" },
   "src/lib/photo-read/common.ts": { sayi: 1, etiket: "PR 11" },
   "src/lib/photo-scan.ts": { sayi: 1, etiket: "para değil" },

@@ -3554,6 +3554,11 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     settingsAt: stOf,
     /** Ayın hesap kuralı sürümü (şimdilik hiçbir kural bakmaz; ilk kullanan EX1 PR 9) */
     hesapSurumuAt: calcVersionOf,
+    /**
+     * Ay tek kuruş politikasında mı (sürüm ≥ 2): kural kodunun baktığı tek bayrak. Dışa aktarım ve muhasebe paketi kendi
+     * toplamlarını bununla `money.ts`'in `ayKurus` / `ayToplam`'ından alır (EX1 PR 11c): sürüm 1 ayında bugünkü çıktı aynen
+     */
+    tekKurusAt: tekKurus,
     /** Şubenin ayda geçerli banka POS oranı (kütükte olmayan şube Ayarlar'daki komisyonla) */
     posRateAt: posRateOf,
     ds,

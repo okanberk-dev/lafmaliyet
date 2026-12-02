@@ -17,6 +17,25 @@ Yalnız belge: [KALANLAR.md](../../KALANLAR.md) 1 Aralık 14:20 durumuna getiril
 Bu notta ve YAPILACAKLAR.md'de biten işlerin "Sıradaki" cümleleri düzeltildi. Sıradaki: ST1-1 (panel), GERİ1 (kasa), DS-1, DS-2,
 EX1 PR7/8/10. Kod, göç ve rakam değişmedi.
 
+## EX1-PR11c (2 Aralık 2026): muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerinden (dal ex1-pr11c-paket-motor)
+
+Plan §1 madde 5: dışa aktarım ve muhasebe paketi kendi yuvarlamasını yapmaz. `money.ts`'e `surum1Kurus` (sürüm 1 dalı, düz
+`Math.round(v × 100) / 100`, −0 korunur), `ayKurus(tek, v)` ve `ayToplam(tek, liste)` eklendi; motor `tekKurusAt` (= `tekKurus`)
+dışa verir (`hesap-kurali-surumu.test.ts`'in src listesi genişlemedi). Paket: `PackageData.tekKurus` (yükleyici
+`model.tekKurusAt(month)`), özet ve sekme toplamları `ayToplam`; satır tutarları geldiği gibi. Çalışma kitabı: `subtotal`
+(Ürün Kârlılık, Cari hareketleri, Faturalar TOPLAM'ı) `ayToplam`; Faturalar satırının Net / tevkifat / ödenen KDV / panelde
+ödenen hücresi faturanın ayının kuralıyla `ayKurus`; Aylık Alımlar ay sütunu ayın kuralıyla, satır toplamı (bir ay bile sürüm 2 ise)
+yazılan hücrelerin `sumKurus`'u; Gelir-Gider yıl sütunu `aylarToplami` (sürüm 1 ayları ham, sürüm 2 ayları `sumKurus`); yatırım
+toplamı dosyanın ayının kuralıyla. İnceleme bulguları: (1) Aylık Alımlar'ın kalem kalem farkı ve mal maliyeti tek kuruş ayında
+motorun yuvarlanmış mal alımından (`purchase:*` hücrelerinin `sumKurus`'u), ham `goodsPurchases`'tan değil; (2) `aylarToplami`
+`money.ts`'e taşındı, ekranın Gelir-gider yıl sütunu (`page.tsx` `totalOf`) da onu kullanır: kuruş altı elle girişte ekran ile
+kitap ayrışmaz (sürüm 1'de ham toplam, bit düzeyinde aynı). Gelir-gider kartlarının yıl toplamı (`insights.ts` `yearTotals`) ham
+kaldı. Karakterizasyon: `tests/fixtures/paket-kitap-surum1.json` bu PR'dan
+önceki kodla üretildi (tohum ve yarım kuruşlu sınır kayıtları, dört ay; bütün sayı hücrelerinin sha-256'sı ve değişen sekmelerin
+hücreleri `String(v)` ile); eski `packageSummary` testte referans. Kapalı ay çıpası ve golden değişmedi. `surum.test.ts`'in sabit
+"1 Aralık 2026" beklentisi biçim denetimine çevrildi. Sürüm 0.8.3. Göç yok. Sıradaki: EX1 PR 10; sürüm 2'nin etkinleştirilmesi
+sahibin onayıyla.
+
 ## MK4-b1 (2 Aralık 2026): panelde eski kasa metinleri (dal mk4b1-eski-kasa-metinleri)
 
 Yalnız metin, sürüm 0.8.2: [modpos-veri-aktarimi.md](modpos-veri-aktarimi.md) §5.1 ve [envanter](modpos-veri-aktarimi-envanter.md) §1–§2.

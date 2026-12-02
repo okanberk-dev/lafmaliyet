@@ -21,6 +21,17 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   kalktı. `src` altında yorum dışı satırda "ModPOS" yok (tek istisna fotoğraf okuma istemleri; `tests/modpos-gorunmez.test.ts`).
   Sıradaki: MK4-b2 (tablolar, kopya, çift yazma).
 
+- **EX1 PR 11c: muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerinden** (2 Aralık; dal `ex1-pr11c-paket-motor`; sürüm 0.8.3,
+  iç düzenleme, rakam değişmez): `src/lib/muhasebe/paket.ts` ve `src/app/api/export/workbook.ts`'in yerel `r2` / `round2`'si kalktı;
+  ikisi `money.ts`'in `ayKurus` / `ayToplam`'ından (yeni `surum1Kurus` sürüm 1 dalı) ayın kuralıyla yuvarlar, sürüm bayrağı motorun
+  yeni `tekKurusAt(ay)`'ı (paket `PackageData.tekKurus`). Sürüm 1 aylarında iki dosyanın bütün sayı hücreleri eski kodla bit
+  düzeyinde aynı (eski kodla üretilmiş `tests/fixtures/paket-kitap-surum1.json`); sürüm 2 ayında Gelir-Gider hücreleri motorun
+  değeri, yıl sütunu ve bütün TOPLAM'lar tamsayı kuruşta (`sumKurus`). Kopya yasağının izin listesinden iki dosya çıktı. Yeni
+  `tests/paket-kitap-yuvarlama.test.ts`; PR 9 fikstürleri `tests/helpers/tek-kurus-fikstur.ts`'e taşındı. Göç yok, canlıda hiçbir ay
+  sürüm 2 değil. İnceleme düzeltmesi: Aylık Alımlar'ın mal maliyeti sürüm 2'de motorun yuvarlanmış mal alımından; ekranın Gelir-gider
+  yıl sütunu da kitapla aynı `aylarToplami`'dan. Sürüm 2 etkinleşmeden önce: Gelir-gider kartlarının yıl toplamı (`yearTotals`) ham
+  toplam, ona da bakılacak. Sürüm 2'nin etkinleştirilmesi ayrı veri adımı, sahibin onayıyla. Sıradaki: EX1 PR 10.
+
 - **MK4-b tasarımı: ModPOS'un görünen izleri ve verisinin panele alınması** (1 Aralık; dal `mk4b-modpos-veri-tasarim`; yalnız belge,
   [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) ve
   [envanter eki](docs/planlar/modpos-veri-aktarimi-envanter.md)): ModPOS tablolarını okuyan 11 ve yazan 3 yol, görünen "ModPOS" metninin

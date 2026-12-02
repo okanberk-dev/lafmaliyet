@@ -7,6 +7,7 @@ import ExcelJS from "exceljs";
 import { cellWidth, excelDate, HEADER_ARGB, TOTAL_ARGB } from "../../app/api/export/workbook";
 import { monthTitle, prevMonth } from "../closed-period";
 import { dateTimeTR, dateTR, tl } from "../format";
+import { ayToplam } from "../money";
 
 import type { PackageSettings } from "./paket-ayar";
 
@@ -142,10 +143,14 @@ export interface PackageData {
   cash: PackageCashDay[];
   vat: PackageVatLine[];
   fixed: PackageFixed[];
+  /**
+   * Ay tek kuruş politikasında mı (hesap kuralı sürümü ≥ 2; motorun `tekKurusAt(ay)`, src/server/muhasebe/paket.ts). Paket
+   * kendi yuvarlamasını yapmaz: tutarları geldiği gibi yazar, toplamları `money.ts`'in `ayToplam`'ıyla alır: tek kuruş
+   * ayında tamsayı kuruşta (`sumKurus`), sürüm 1 ayında kapanıştaki kuralla (bugünkü paket bit düzeyinde aynı). Verilmezse
+   * sürüm 1 (eski çağıranlar ve kapanmış aylar)
+   */
+  tekKurus?: boolean;
 }
-
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const sum = (xs: readonly number[]) => r2(xs.reduce((a, b) => a + b, 0));
 
 export interface PackageSummary {
   invoices: number;
@@ -174,12 +179,16 @@ export const INVOICE_VAT_NOTE = "Faturada yazan KDV toplamı (Paraşüt); yoksa 
  * `vat`'ından (roundedPurchaseVat) toplanır: Faturalar sekmesinin TOPLAM'ı ve çalışma kitabının Faturalar KDV toplamıyla aynı
  */
 export function packageSummary(d: PackageData): PackageSummary {
+  const sum = (xs: readonly number[]) => ayToplam(d.tekKurus === true, xs);
   const counted = d.invoices.filter((i) => !i.held && i.accountDate.slice(0, 7) === d.month);
   const expenses = d.expenses.filter((e) => !e.held && e.accountDate.slice(0, 7) === d.month);
-  const rates = new Map<number, { total: number; vat: number }>();
+  // Oran oran satırlar (sırası korunur: toplam satırların sırasıyla alınır)
+  const rates = new Map<number, { total: number[]; vat: number[] }>();
   for (const v of d.vat) {
-    const cur = rates.get(v.rate) ?? { total: 0, vat: 0 };
-    rates.set(v.rate, { total: cur.total + v.total, vat: cur.vat + v.vat });
+    const cur = rates.get(v.rate) ?? { total: [], vat: [] };
+    cur.total.push(v.total);
+    cur.vat.push(v.vat);
+    rates.set(v.rate, cur);
   }
   return {
     invoices: counted.length,
@@ -191,7 +200,7 @@ export function packageSummary(d: PackageData): PackageSummary {
     cashDays: d.cash.length,
     zTotal: sum(d.cash.map((c) => c.zTotal)),
     okcTotal: sum(d.cash.map((c) => c.okcTotal ?? 0)),
-    vatByRate: [...rates.entries()].sort((a, b) => a[0] - b[0]).map(([rate, x]) => ({ rate, total: r2(x.total), vat: r2(x.vat) })),
+    vatByRate: [...rates.entries()].sort((a, b) => a[0] - b[0]).map(([rate, x]) => ({ rate, total: sum(x.total), vat: sum(x.vat) })),
     fixedMonthly: sum(d.fixed.map((f) => f.monthly)),
   };
 }
@@ -275,6 +284,8 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
   wb.created = d.createdAt;
   const title = monthTitle(d.month);
   const s = packageSummary(d);
+  // Toplamlar ayın kuralıyla (PackageData.tekKurus): tutar hücreleri geldiği gibi, kendi yuvarlaması yok
+  const sum = (xs: readonly number[]) => ayToplam(d.tekKurus === true, xs);
 
   // ---------------------------------------------------------------- Özet
   const ov = wb.addWorksheet("Özet", { pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });

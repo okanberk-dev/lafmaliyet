@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.8.3 (2 Aralık 2026)
+
+**İç düzenleme; rakam değişmez**
+- Muhasebe paketi ve Excel çalışma kitabı toplamlarını artık ekranla aynı yerden alıyor: ileride bir ayda kuruş kuralı (hesap kuralı sürümü 2) seçilince bu iki dosya da o ayda ekrandakiyle kuruşu kuruşuna aynı kalacak; bugün hiçbir ayda sürüm 2 seçili olmadığı için hiçbir rakam değişmedi.
+
 ## 0.8.2 (2 Aralık 2026)
 
 **Eski kasa**
