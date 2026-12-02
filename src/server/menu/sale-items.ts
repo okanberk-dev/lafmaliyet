@@ -186,6 +186,29 @@ async function siteItemName(tx: Tx, siteMenuId: string): Promise<string | null> 
   return (rows as unknown as { name: string | null }[])[0]?.name ?? null;
 }
 
+/**
+ * Sitenin son listesinin kopyasında kalem menüden kaldırılmış mı (P10, `archived`; yalnız `true` saklanır). Bağ kurulurken
+ * satış kaleminin `menu_removed_at`'i bundan yazılır: yoksa ayna bir sonraki çekmeye kadar yanlış kalırdı
+ */
+async function siteItemArchived(tx: Tx, siteMenuId: string): Promise<boolean> {
+  const rows = await tx.execute<{ archived: boolean | null }>(sql`
+    select (e ->> 'archived') = 'true' as archived
+    from integration_state st,
+      jsonb_array_elements(case when jsonb_typeof(st.value -> 'items') = 'array' then st.value -> 'items' else '[]'::jsonb end) e
+    where st.key = 'menu_site_items' and e ->> 'id' = ${siteMenuId}
+    limit 1`);
+  return (rows as unknown as { archived: boolean | null }[])[0]?.archived === true;
+}
+
+/** Bağlanan kalemin `menu_removed_at`'i kopyanın `archived`'ına (P10); zaten aynıysa dokunulmaz (damga korunur) */
+async function mirrorArchivedOnLink(tx: Tx, saleItemId: number, siteMenuId: string, at: Date): Promise<void> {
+  const removed = await siteItemArchived(tx, siteMenuId);
+  await tx
+    .update(s.saleItems)
+    .set({ menuRemovedAt: removed ? at : null })
+    .where(and(eq(s.saleItems.id, saleItemId), removed ? isNull(s.saleItems.menuRemovedAt) : isNotNull(s.saleItems.menuRemovedAt)));
+}
+
 async function itemStates(tx: Tx, ids: number[]): Promise<SaleItemState<Row>[]> {
   if (!ids.length) return [];
   const items = await tx
@@ -639,6 +662,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       await tx.update(s.saleItems).set({ siteMenuId: choice.siteMenuId, name, updatedAt: now, updatedBy: opts.by ?? null }).where(eq(s.saleItems.id, target));
       if (choice.siteMenuId) {
         await addSiteBranches(tx, target, choice.siteMenuId, now);
+        await mirrorArchivedOnLink(tx, target, choice.siteMenuId, now);
         await dropFuturePanelPrices(tx, target, now);
         await mirrorBoundItemPrices(tx, choice.siteMenuId, now);
       } else {
@@ -655,6 +679,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       created.add(target);
       if (row.siteMenuId) {
         await addSiteBranches(tx, target, row.siteMenuId, now);
+        await mirrorArchivedOnLink(tx, target, row.siteMenuId, now);
         await mirrorBoundItemPrices(tx, row.siteMenuId, now);
       }
     }

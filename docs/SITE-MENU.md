@@ -239,8 +239,9 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
   `POST /api/panel/menu {"id","branch":"marina","listed":true,"actor","expect":{"listed":false}}`, kapatınca
   `listed: false` (`src/server/site-menu/listed.ts` › `writeSiteListed`; eylem `setProductCustomerMenu`, yalnız
   yönetici). Site kabul edince tek işlemde kopyadaki kalemin `branches`'ı ve kalemin şube satırı yazılır; işlem
-  geçmişinde "Ürün şubenin müşteri menüsüne eklendi / çıkarıldı" (şubesiyle). Tuzla satırı bugünkü gibi salt okunur
-  (web ve uygulama onun; eylem de reddeder). Eski sitede kart bugünkü gibi salt okunur.
+  geçmişinde "Ürün şubenin müşteri menüsüne eklendi / çıkarıldı" (şubesiyle). Bu kartta Tuzla satırı salt okunur; P10'dan
+  beri Tuzla'dan tek başına kaldırma Menüde kartının "Bu şubede satılmasın"ı (aşağıda). Eski sitede kart bugünkü gibi
+  salt okunur.
 - **Hata ve eşzamanlılık:** istek imzalı, en çok 8 sn (`callSite`). Site yazmadan panel hiçbir şey yazmaz. 409 `stale`
   (sitede bu arada değişti): yanıttaki kalemin şubeleri panele yazılır, kart yenilenir (anahtar sitenin dediğini
   gösterir), "… menüsündeki yeri sitede bu arada değişti; güncel durum panele yüklendi" denir. Zaman aşımı: "değişiklik sitede yapılmış olabilir", panel yanıttan sonra siteyi
@@ -248,8 +249,10 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
   gitmez. Tek kalemlik yazım olduğundan toplu değişikliğin devre kesicisi burada yok.
 - **Tek şubeli bağlı kalem** (§8.1): fiyatı sitede tabandadır (Marina'ya özel kalemde taban Marina'nın fiyatı); Fiyatlar
   › Şube fiyatı o şube için yazmaz ("yalnız Marina'da satılıyor: … fiyatı taban"). Ana şube dışındaki tek şubenin
-  kalemi başka bir şubeye eklenmez (ilk şubenin fiyatını o şubenin satırına taşıma adımı henüz yok; bugün iki şubede bu
-  durum çıkmaz: Tuzla buradan değişmez).
+  kalemi başka bir şubeye eklenmez (ilk şubenin fiyatını o şubenin satırına taşıma adımı henüz yok). P10: Tuzla'dan
+  çıkarılmış kalem (panelde Tuzla satırı var) Tuzla'ya geri konabilir: Tuzla tabanla satar, öbür şubenin fiyatı yerinde
+  kalır. O sırada Marina'nın şu an geçerli kendi fiyat satırı varsa Şube fiyatı Marina için yazılır (taban onun fiyatı
+  değil); yoksa bugünkü ret.
 - **Yeni ürün › "Müşteri menüsünde de göster":** site `writes.createBranches` duyurduysa seçilen her site şubesi için
   açılır; yalnız Marina seçiliyse gövde `"branches":["marina"]` taşır (etiket "Marina: uygulama ve masa QR'ı; web
   menüsünde görünmez"), Tuzla ve Marina birlikte `["tuzla","marina"]`, yalnız Tuzla seçiliyse gövde bugünkü gibi
@@ -291,7 +294,18 @@ kasada ve uygulamada birkaç dakikada görünsün. Tasarım [planlar/kasa-menu-p
   yeniden okur. Kaldırılmış kalemde "Müşteri menüsünde de göster" reddedilir (`planListed`), Satıldığı şubeler kartı
   anahtarları kapatır.
 - **Menüden kaldır / geri koy** (bağsız ürün, sitesiz şube dahil): siteye istek yok; satış kaleminin `menu_removed_at`'i
-  panelde (`setSaleItemMenuRemoved`), yalnız üyesi olduğu şubelerin işareti. Site yokken de çalışır.
+  panelde (`setSaleItemMenuRemoved`), yalnız üyesi olduğu şubelerin işareti. Site yokken de çalışır. Panelin kendi QR
+  menüsü (`/menu`, `loadPublicMenu`) de menüden kaldırılmış kalemi göstermez. Zaten kaldırılmışsa (başka yönetici az önce
+  yaptı) kart yenilenir ve "zaten menüden kaldırılmış" der.
+- **Hangi şubede satılsın: "Bu şubede satılmasın" / "Bu şubede satılsın"** (tek şubeden kaldır; onay penceresi hangi
+  yüzlerden kalktığını, öbür şubelerin etkilenmediğini ve geri alınabildiğini söyler). Bağlı üründe sitenin şubeleri,
+  **Tuzla dahil**: önce `POST /api/panel/menu {"id","branch","listed":false,"actor","expect":{"listed":true}}` (P5'in
+  `writeSiteListed`'i, eylem `setProductCustomerMenu`); site kabul edince kopyanın `branches`'ı ve kalemin şube satırı,
+  yalnız o şubenin işareti. Fiyat değişmez: Tuzla'nın fiyatı taban, Marina kendi satırıyla ya da tabanla satmaya devam
+  eder. Yalnız Tuzla'da satılan kalem Tuzla'dan çıkarılmaz ("Menüden kaldır"a yönlendirir); Marina'ya özel kaleme (Tuzla'da
+  hiç satılmamış: panelde Tuzla satırı yok) Tuzla eklemek P5'in tek şubeli kalem kuralıyla reddedilir. Bağsız üründe her
+  açık şube (sitesiz dahil): panelin kaydı (`setProductBranch`), siteye istek yok. Kapalı düğmenin nedeni satırda yazılı
+  (bayrak yok, bağlantı yok, menüden kaldırılmış, kural). İşlem geçmişine o şubenin kaydı olarak.
 - **Müşteriye görünen ad** (bağlı ürün): eski "Sitedeki adı" (aşağıda; aynı yazım `renameSiteItem`) bu karta taşındı;
   Site menüsü kartında ad yalnız gösterilir. Bağsız üründe "Kasada görünen ad" ürünün kendi adıdır (ürün bilgilerinden).
 - **Menü kategorisi** (bağlı ürün): sitenin kategorilerinden biri; pencere uygulamadaki seçeneklerin kategoriyle
@@ -300,19 +314,29 @@ kasada ve uygulamada birkaç dakikada görünsün. Tasarım [planlar/kasa-menu-p
   işareti (`touchSiteCopy`). Bilinmeyen kategori ya da aynı kategori istek göndermez; 409 `stale`: yanıtın kalemi panele
   yazılır, kart yenilenir. Panelin kendi kategorisi (maliyet ve raporlar) değişmez; bağsız üründe menü kategorisi
   panelin kategorisidir (ürün bilgilerinden).
-- **İşlem geçmişi:** "Ürün menüden kaldırıldı / menüye geri kondu", "Ürünün menü kategorisi değişti"; etkilenen şubeler
-  metinde, tek şubeyse kaydın şubesi o, birden çoksa işletme geneli.
+- **İşlem geçmişi:** "Ürün menüden kaldırıldı / menüye geri kondu", "Ürünün menü kategorisi değişti", "Sitedeki ad
+  değişti" (müşteriye görünen ad; Site menüsü'nün toplu ad değişikliği dahil); etkilenen şubeler metinde, tek şubeyse
+  kaydın şubesi o, birden çoksa (ya da eski site şubeleri söylemiyorsa) işletme geneli. Seçili kapsamın şubesi kullanılmaz.
+- **Bağlanınca ayna hemen:** ürün siteye bağlanınca ya da siteden açılınca (`syncSaleItems`, yeni ya da hedefi değişen
+  bağlı kalem) `menu_removed_at` kopyanın `archived`'ından yazılır; bir sonraki çekmeyi beklemez.
 - **Karma ikiz engeli** (tasarım §4.2 madde 4) değişmez: kaldırılıp geri konan bağsız ürün karma şubesinin menüsünde
   durdukça siteye bağlanmaz.
 - **Göç** `0114_menuden_kaldir` (yalnız ekleme: `sale_items.menu_removed_at`). Tasarım §2.2 bunu `archived_at` diye
   yazmıştı; kodda `archived_at` satırı kalmayan (emekli) kalem anlamına oturduğu için (eşitleme ona satır taşımaz) ayrı
   sütun açıldı.
-- **Geri alma:** kodu geri almak yeter; sütun kalabilir (kimse okumaz). Kaldırılmış bağlı kalem sitede kapalı kalır,
-  sitenin panelinden "Menüye geri koy" ile döner.
+- **Geri alma:** kod geri alınmadan **önce** panelden menüden kaldırılmış bağsız kalemler kasada kapatılır; yoksa eski
+  kod `menu_removed_at`'i okumaz ve onları haber vermeden menüye döndürür (karma ve panel kipindeki kasa). Önce bakın,
+  sonra kapatın:
+  `select id, name from sale_items where menu_removed_at is not null and site_menu_id is null and archived_at is null;`
+  `update sale_item_branches set on_menu = false, customer_menu = false, updated_at = now() where sale_item_id in (select id from sale_items where menu_removed_at is not null and site_menu_id is null and archived_at is null);`
+  (kasa farkı menü ucunun içerik özetinden yakalar). Sonra kod; sütun kalabilir. Kaldırılmış bağlı kalem sitede kapalı
+  kalır, sitenin panelinden "Menüye geri koy" ile döner; Tuzla'dan tek başına kaldırılan bağlı kalem sitede listesiz kalır
+  (sitenin S3b geri alma cümlesi onu da kapsar).
 - Testler: `tests/urun-karti-menu.test.ts` (okuma, plan, gövde, metinler, kasanın menüsü, kaynak taraması) ve
   `tests/urun-karti-menu-db.test.ts` (sahte siteyle gerçek Postgres: kaldır ve geri koy, Marina'ya özel kalemde yalnız
   Marina'nın işareti, ret yolları, eski site, kategori ve 409 `stale`, bağsız ürün ve sitesiz şube, karma ikiz engeli,
-  yalnız yönetici).
+  yalnız yönetici; Tuzla'dan tek başına kaldır ve geri koy, yalnız Tuzla'da satılan ve Marina'ya özel kalemin reddi,
+  sitesiz şubede Bu şubede satılmasın, ad kaydının şubesi, bağlanınca ayna, QR menü).
 
 ### Değerlerin karşılığı
 

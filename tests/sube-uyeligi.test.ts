@@ -81,7 +81,8 @@ test("listed yazımı: gövde sözleşmedeki sırayla; bayrak, ana şube, kopya 
   assert.deepEqual(plan(), { kind: "write", current: false });
   assert.deepEqual(plan({ listed: false }), { kind: "none" });
   assert.deepEqual(plan({ writesListed: false }), { kind: "refuse", error: LISTED_UNSUPPORTED });
-  assert.match((plan({ branch: "tuzla", listed: false }) as { error: string }).error, /^Tuzla müşteri menüsü \(web ve uygulama\) buradan değişmez/);
+  // P10: yalnız Tuzla'da satılan kalem Tuzla'dan çıkarılmaz (iki şubede satılan çıkarılır: tests/urun-karti-menu.test.ts)
+  assert.match((plan({ branch: "tuzla", listed: false }) as { error: string }).error, /^Bu ürün yalnız Tuzla'da satılıyor: Tuzla'dan çıkarınca hiçbir şubede kalmaz/);
   assert.equal(plan({ item: null }).kind, "refuse");
   assert.equal(plan({ item: { id: "mnu-0100" } }).kind, "refuse", "kopyada şube yok (eski)");
   // Marina'ya özel kalem başka şubeye eklenmez (fiyat tabanda; taşıma adımı yok)

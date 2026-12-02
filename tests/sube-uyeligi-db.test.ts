@@ -518,11 +518,13 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
     assert.match(plan.card.title, /Tükendi yapılacak/);
   });
 
-  test("reddedilenler siteye gitmez: ana şube (Tuzla), bağsız ürün, yönetici olmayan", async () => {
+  test("reddedilenler siteye gitmez: yalnız ana şubede (Tuzla) satılanı oradan çıkarma, bağsız ürün, yönetici olmayan", async () => {
     const b = await boundProduct("Ret Latte");
-    const home = await branchActions.setProductCustomerMenu({ productId: b.id, branchId: "tuzla", listed: false });
+    // P10: iki şubede satılan kalem Tuzla'dan çıkarılabilir (tests/urun-karti-menu-db.test.ts); yalnız Tuzla'da satılan çıkarılmaz
+    const tuzlaOnly = await boundProduct("Ret Köşk Latte", ["marina"]);
+    const home = await branchActions.setProductCustomerMenu({ productId: tuzlaOnly.id, branchId: "tuzla", listed: false });
     assert.equal(home.ok, false);
-    assert.match(home.ok ? "" : home.error, /Ana Köşk müşteri menüsü \(web ve uygulama\) buradan değişmez/);
+    assert.match(home.ok ? "" : home.error, /yalnız Ana Köşk'da satılıyor: Ana Köşk'dan çıkarınca hiçbir şubede kalmaz/);
     const [unbound] = await db.insert(s.products).values({ categoryId: category, name: "Bağsız Çay", size: "Tek", price: 50, sortOrder: 9 }).returning({ id: s.products.id });
     const ub = await branchActions.setProductCustomerMenu({ productId: unbound.id, branchId: "marina", listed: true });
     assert.equal(ub.ok, false);

@@ -15,6 +15,7 @@ import { branchPriceAt, defaultEffectiveFrom, HOME_BRANCH_ID } from "@/lib/price
 import { productBranchPrice } from "@/lib/prices/branch-view";
 import { productDeleteBlocker } from "@/lib/product-delete";
 import { existingSiteRows, siteCreateOption, siteFaceFor } from "@/lib/site-menu/create";
+import { LISTED_UNSUPPORTED, planListed } from "@/lib/site-menu/listed";
 import { suggestLinks } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
@@ -294,6 +295,9 @@ async function RecipeContent({
   );
 }
 
+/** Menüden kaldırılmış üründe şube şube satış değişmez (P10) */
+const REMOVED_BRANCHES_TEXT = "Ürün menüden kaldırılmış: önce Menüye geri koyun; ürün eski şubelerinde döner.";
+
 /** Ürün kartının "Satıldığı şubeler" kartının verisi; kalemi yoksa ya da satırı okunamazsa null */
 async function productBranchesInfo(
   productId: number,
@@ -368,7 +372,14 @@ async function productMenuInfo(
   ctx: {
     siteVisible: boolean;
     configured: boolean;
-    state: { writesArchive: boolean; writesName: boolean; writesCategory: boolean; siteCategories: { key: string; label: string }[] };
+    state: {
+      writesArchive: boolean;
+      writesName: boolean;
+      writesCategory: boolean;
+      writesListed: boolean;
+      homeBranch: string | null;
+      siteCategories: { key: string; label: string }[];
+    };
     branchList: Awaited<ReturnType<typeof listBranches>>;
     siteItem: SiteMenuItem | null;
     categories: readonly { id: number; name: string }[];
@@ -377,10 +388,12 @@ async function productMenuInfo(
   if (link && !ctx.siteVisible) return null;
   const item = await loadItemBranchesForProduct(product.id);
   if (!item || item.archived) return null;
-  const branchNames = tillBranches(ctx.branchList)
+  const selling = tillBranches(ctx.branchList);
+  const branchNames = selling
     .filter((b) => item.branches.some((r) => r.branchId === b.id && r.onMenu))
     .map((b) => b.name)
     .join(" ve ");
+  const home = ctx.state.homeBranch;
   if (!link) {
     return {
       productId: product.id,
@@ -388,18 +401,46 @@ async function productMenuInfo(
       bound: false,
       removed: item.removed,
       branchNames,
+      // Tek şubeden kaldır (bağsız): panelin kaydı, her açık şubede (sitesiz şube dahil)
+      branches: selling.map((b) => ({
+        id: b.id,
+        name: b.name,
+        home: b.id === home,
+        selling: item.branches.some((r) => r.branchId === b.id && r.onMenu),
+        reason: item.removed ? REMOVED_BRANCHES_TEXT : null,
+      })),
       displayName: item.name,
       categoryLabel: ctx.categories.find((c) => c.id === item.categoryId)?.name ?? "",
       site: null,
     };
   }
   const si = ctx.siteItem;
+  // Tek şubeden kaldır (bağlı): sitenin şubeleri, önce sitede (`listed`); kural planListed'in (eylem aynısını yeniden sorar)
+  const names = Object.fromEntries(ctx.branchList.map((b) => [b.id, b.name]));
+  const homeReturn = home !== null && item.branches.some((r) => r.branchId === home);
+  const listedOff = !ctx.configured
+    ? "Site bağlantısı kurulmamış: siteye bağlı ürünün şubeleri buradan değişmez."
+    : !ctx.state.writesListed || !home
+      ? LISTED_UNSUPPORTED
+      : null;
+  const siteBranches = selling
+    .filter((b) => hasFeature(b, "site"))
+    .map((b) => {
+      const on = si?.branches ? si.branches.includes(b.id) : item.branches.some((r) => r.branchId === b.id && r.onMenu);
+      let reason = listedOff;
+      if (!reason) {
+        const plan = planListed({ item: si, branch: b.id, listed: !on, homeBranch: home, writesListed: true, names, homeReturn });
+        if (plan.kind === "refuse") reason = plan.error;
+      }
+      return { id: b.id, name: b.name, home: b.id === home, selling: on, reason };
+    });
   return {
     productId: product.id,
     name: product.name,
     bound: true,
     removed: si?.archived === true,
     branchNames,
+    branches: siteBranches,
     displayName: si?.name || item.name,
     categoryLabel: si ? si.categoryLabel || (ctx.state.siteCategories.find((c) => c.key === si.categoryKey)?.label ?? si.categoryKey) : "",
     site: {

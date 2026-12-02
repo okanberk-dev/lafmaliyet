@@ -137,6 +137,27 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
       if (writeMode === "network") throw new TypeError("fetch failed");
       const i = site.get(String(b.id));
       if (!i) return json(404, { error: "not_found" });
+      // Şube üyeliği (S3b): tek şubeden kaldır / geri koy
+      if (b.listed !== undefined) {
+        const branch = String(b.branch ?? "");
+        if (!(SITE_BRANCHES as readonly string[]).includes(branch)) return json(400, { error: "invalid", field: "branch" });
+        const cur = listedAt(i, branch);
+        if (cur === b.listed) return json(200, { item: view(i, branch) });
+        const expect = (b.expect as { listed?: boolean } | undefined)?.listed;
+        if (expect !== undefined && expect !== cur) return json(409, { error: "stale", item: view(i, branch) });
+        if (b.listed) i.notListed.delete(branch);
+        else i.notListed.add(branch);
+        i.updatedAt = new Date().toISOString();
+        return json(200, { item: view(i, branch) });
+      }
+      // Ad (S3)
+      if (b.name !== undefined && b.archived === undefined && b.categoryKey === undefined) {
+        const expect = (b.expect as { name?: string } | undefined)?.name;
+        if (expect !== undefined && expect !== i.name) return json(409, { error: "stale", item: view(i) });
+        i.name = String(b.name);
+        i.updatedAt = new Date().toISOString();
+        return json(200, { item: view(i) });
+      }
       if (b.archived !== undefined) {
         if (!modern) return json(400, { error: "invalid", field: "body" });
         if (writeMode === "option") return json(400, { error: "invalid", field: "id" });
@@ -686,6 +707,143 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     } finally {
       await db.transaction((tx) => menu.writeMenuKaynagi(tx, "marina", "site", "test"));
     }
+  });
+
+  test("tek şubeden kaldır, bağlı ürün ve Tuzla: önce sitede {branch, listed:false}; yalnız Tuzla'nın kasası ve işareti, Marina satmaya devam eder; kaydı Tuzla'nın; geri koyma aynı yoldan", async () => {
+    const p = await boundProduct("Tuzlasız Latte");
+    const before = await marks();
+    const off = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "tuzla", listed: false });
+    assert.deepEqual(off, { ok: true, data: { changed: true, branch: "Ana Köşk" } });
+    assert.deepEqual(
+      posts.map((x) => x.body),
+      [{ id: p.siteMenuId, branch: "tuzla", listed: false, actor: me.name, expect: { listed: true } }],
+      "önce site; expect: kartın gördüğü",
+    );
+    assert.deepEqual([...site.get(p.siteMenuId)!.notListed], ["tuzla"]);
+    assert.equal(site.get(p.siteMenuId)!.archived, false, "menüden kaldırılmadı, silinmedi");
+    assert.equal((await kasaItem("tuzla", p.saleItemId))?.onMenu, false);
+    assert.equal((await kasaItem("marina", p.saleItemId))?.onMenu, true, "Marina etkilenmez");
+    assert.equal(await removedAt(p.saleItemId), null);
+    const mid = await marks();
+    assert.equal(mid.tuzla, (before.tuzla ?? 0) + 1, "Tuzla'nın işareti bir kez");
+    assert.equal(mid.marina, before.marina, "Marina'nın işareti oynamaz");
+    const log = await lastLog();
+    assert.equal(log.action, "Ürün şubenin müşteri menüsünden çıkarıldı");
+    assert.equal(log.branchId, "tuzla");
+    const [row] = await db.select({ price: s.products.price }).from(s.products).where(eq(s.products.id, p.id));
+    assert.equal(row.price, 185, "fiyat değişmez");
+    // Çekme işareti oynatmaz; Tuzla'sız kalem Tuzla'ya geri konur (daha önce orada satıldı: tek şubeli kalem kuralı yok)
+    assert.equal((await siteActions.syncSiteMenuNow()).ok, true);
+    assert.deepEqual(await marks(), mid);
+    posts.length = 0;
+    const on = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "tuzla", listed: true });
+    assert.deepEqual(on, { ok: true, data: { changed: true, branch: "Ana Köşk" } });
+    assert.deepEqual(posts.map((x) => x.body), [{ id: p.siteMenuId, branch: "tuzla", listed: true, actor: me.name, expect: { listed: false } }]);
+    assert.equal((await kasaItem("tuzla", p.saleItemId))?.onMenu, true);
+    const end = await marks();
+    assert.equal(end.tuzla, mid.tuzla! + 1);
+    assert.equal(end.marina, mid.marina);
+  });
+
+  test("tek şubeden kaldır, retler siteye gitmez: yalnız Tuzla'da satılanı Tuzla'dan çıkarma; Marina'ya özel kaleme Tuzla ekleme; eski site; site reddi hiçbir şey yazmaz", async () => {
+    const only = await boundProduct("Yalnız Köşk Latte", ["marina"]);
+    const r1 = await branchActions.setProductCustomerMenu({ productId: only.id, branchId: "tuzla", listed: false });
+    assert.equal(r1.ok, false);
+    assert.match(r1.ok ? "" : r1.error, /yalnız Ana Köşk'da satılıyor: .*Menüden kaldır/);
+    const marina = await boundProduct("Yan Şube Kurabiyesi", ["tuzla"]);
+    const r2 = await branchActions.setProductCustomerMenu({ productId: marina.id, branchId: "tuzla", listed: true });
+    assert.equal(r2.ok, false);
+    assert.match(r2.ok ? "" : r2.error, /yalnız Yan Şube'da satılıyor/);
+    assert.equal(posts.length, 0);
+    // Site reddederse (500) panelde hiçbir şey yazılmaz
+    const both = await boundProduct("Ret Şube Latte");
+    writeMode = "500";
+    const m0 = await marks();
+    const r3 = await branchActions.setProductCustomerMenu({ productId: both.id, branchId: "tuzla", listed: false });
+    assert.equal(r3.ok, false);
+    assert.match(r3.ok ? "" : r3.error, /Ana Köşk müşteri menüsü değişmedi/);
+    assert.equal((await kasaItem("tuzla", both.saleItemId))?.onMenu, true);
+    assert.deepEqual(await marks(), m0);
+  });
+
+  test("bağsız ürün, sitesiz şube: Bu şubede satılmasın panelin kaydı, siteye istek yok, yalnız o şubenin işareti ve kaydı", async () => {
+    const p = await panelProduct("Şube Kurabiyesi", ["kadikoy", "marina"]);
+    const before = await marks();
+    const r = await branchActions.setProductBranch({ productId: p.id, branchId: "kadikoy", onMenu: false });
+    assert.deepEqual(r, { ok: true, data: { changed: true, branch: "Satılan Şube" } });
+    assert.equal(posts.length, 0);
+    assert.equal((await kasaItem("kadikoy", p.saleItemId))?.onMenu, false);
+    assert.equal((await kasaItem("marina", p.saleItemId))?.onMenu, true);
+    const after = await marks();
+    assert.equal(after.kadikoy, (before.kadikoy ?? 0) + 1);
+    assert.equal(after.marina, before.marina);
+    assert.equal((await lastLog()).branchId, "kadikoy");
+  });
+
+  test("müşteriye görünen ad: kaydın şubesi kalemin şubesi (seçili kapsam değil); iki şubede işletme geneli", async () => {
+    const marinaOnly = await boundProduct("Yan Şube Adı", ["tuzla"]);
+    const r = await siteActions.renameSiteItem({ siteMenuId: marinaOnly.siteMenuId, name: "Yan Şube Yeni Adı", expectName: "Yan Şube Adı" });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    let log = await lastLog();
+    assert.equal(log.action, "Sitedeki ad değişti");
+    assert.equal(log.branchId, "marina");
+    assert.match(log.detail ?? "", /Yan Şube Adı → Yan Şube Yeni Adı · Yan Şube$/);
+    const both = await boundProduct("İki Şube Adı");
+    assert.equal((await siteActions.renameSiteItem({ siteMenuId: both.siteMenuId, name: "İki Şube Yeni", expectName: "İki Şube Adı" })).ok, true);
+    log = await lastLog();
+    assert.equal(log.branchId, null);
+    assert.match(log.detail ?? "", /· Ana Köşk ve Yan Şube$/);
+  });
+
+  test("bağlanınca ayna hemen: sitede kaldırılmış kaleme bağlanan ürün kasada kaldırılmış; kaldırılmış bağsız ürün kaldırılmamış kaleme bağlanınca menüye döner", async () => {
+    const archivedId = `mnu-0${++seq}`;
+    site.set(archivedId, {
+      id: archivedId,
+      name: "Sitede Kaldırılmış",
+      categoryKey: "espresso",
+      priceMinor: 12_000,
+      onMenu: true,
+      archived: true,
+      notListed: new Set(),
+      updatedAt: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+    const a = await panelProduct("Bağlanacak Kek", ["tuzla"]);
+    const linked = await siteActions.linkProductToSite({ productId: a.id, siteMenuId: archivedId, slot: "M" });
+    assert.equal(linked.ok, true, JSON.stringify(linked));
+    const [pa] = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, a.id));
+    assert.ok(await removedAt(pa.saleItemId!), "bağlanır bağlanmaz kaldırılmış (çekmeyi beklemez)");
+    assert.equal((await kasaItem("tuzla", pa.saleItemId!))?.onMenu, false);
+
+    const openId = `mnu-0${++seq}`;
+    site.set(openId, {
+      id: openId,
+      name: "Sitede Açık",
+      categoryKey: "espresso",
+      priceMinor: 12_000,
+      onMenu: true,
+      archived: false,
+      notListed: new Set(),
+      updatedAt: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+    const b = await panelProduct("Kaldırılmış Kek", ["tuzla"]);
+    assert.equal((await menuActions.setProductMenuRemoved({ productId: b.id, removed: true })).ok, true);
+    const linked2 = await siteActions.linkProductToSite({ productId: b.id, siteMenuId: openId, slot: "M" });
+    assert.equal(linked2.ok, true, JSON.stringify(linked2));
+    const [pb] = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.id, b.id));
+    assert.equal(await removedAt(pb.saleItemId!), null, "sitenin dediği: menüde");
+    assert.equal((await kasaItem("tuzla", pb.saleItemId!))?.onMenu, true);
+  });
+
+  test("bağsız ürün: zaten kaldırılmışsa değişiklik yok ama hata da yok; panelin QR menüsünden de kalkar", async () => {
+    const { loadPublicMenu } = await import("../src/server/data/menu");
+    const names = async () => (await loadPublicMenu()).categories.flatMap((c) => c.items.map((i) => i.name));
+    const p = await panelProduct("QR Kurabiyesi", ["tuzla"]);
+    assert.ok((await names()).includes("QR Kurabiyesi"));
+    assert.equal((await menuActions.setProductMenuRemoved({ productId: p.id, removed: true })).ok, true);
+    assert.ok(!(await names()).includes("QR Kurabiyesi"), "menüden kaldırılan bağsız ürün QR menüde yok");
+    assert.deepEqual(await menuActions.setProductMenuRemoved({ productId: p.id, removed: true }), { ok: true, data: { changed: false, bound: false } });
+    assert.equal((await menuActions.setProductMenuRemoved({ productId: p.id, removed: false })).ok, true);
+    assert.ok((await names()).includes("QR Kurabiyesi"));
   });
 
   test("yalnız yönetici: personelin isteği siteye gitmez, hiçbir şey yazılmaz", async () => {

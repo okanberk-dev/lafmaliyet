@@ -15,8 +15,9 @@ Tasarım `kasa-menu-panelden.md` §8.3 (M-C2, M-E1), §2.4; site S4 (#317) ve S5
 `src/lib/site-menu/item-writes.ts`; sunucu `src/server/site-menu/item-writes.ts` (önce site, yanıtla `storeAnsweredItem`);
 eylemler `src/server/actions/urun-menusu.ts`; kart `src/app/panel/urunler/[id]/menu-card.tsx`. Satış kalemine yine yalnız
 `src/server/menu/sale-items.ts` yazar (`mirrorSiteArchived`, `setSaleItemMenuRemoved`). Göç 0114 (`menu_removed_at`, yalnız
-ekleme). Sürüm 0.17.0. **Kararlar:** `archived_at` emekli kalem anlamında kaldığı için ayrı sütun; Tuzla'dan tek şubelik
-kaldırma kapalı (P5 kuralı; geri eklemesi tek şubeli kalem kuralına takılırdı); "Sitedeki adı" düğmesi "Menüde" kartına
+ekleme). Sürüm 0.17.0. **Kararlar:** `archived_at` emekli kalem anlamında kaldığı için ayrı sütun; "Bu şubede
+satılmasın" Menüde kartında, bağlı üründe Tuzla dahil (inceleme bulgusu: Tuzla'dan geri ekleme fiyat taşımaz, Tuzla
+tabanla satar; tek şubeli kalem kuralı yalnız Tuzla satırı olmayan Marina'ya özel kalemde sürer); "Sitedeki adı" düğmesi "Menüde" kartına
 taşındı ("Müşteriye görünen ad"); Site menüsü › Kaldırılanlar sekmesi bu PR'da yok (kapsam ürün kartı). Belge
 [SITE-MENU.md › Ürün kartı › Menüde](../SITE-MENU.md).
 

@@ -6,9 +6,15 @@ import type { SiteMenuItem } from "./schema";
  * şubeleri). Saf kısım: sunucu (src/server/site-menu/listed.ts) ve testler paylaşır.
  *
  * - **Yazım:** ürün kartı › Satıldığı şubeler › "Müşteri menüsünde de göster" (ana şube dışındaki site şubesi, bugün
- *   Marina) bağlı kalemi o şubenin menüsüne koyar ya da çıkarır: `POST /api/panel/menu {id, branch, listed, actor,
- *   expect: {listed}}` (yalnız panelin anahtarı; `branch` zorunlu; `listed` tek başına gelir). Ana şube (Tuzla) bugünkü
- *   gibi: web ve şubesiz uygulama onun listesidir, buradan değişmez.
+ *   Marina) ve Menüde › "Bu şubede satılmasın / satılsın" (P10; ana şube dahil) bağlı kalemi o şubenin menüsüne koyar
+ *   ya da çıkarır: `POST /api/panel/menu {id, branch, listed, actor, expect: {listed}}` (yalnız panelin anahtarı;
+ *   `branch` zorunlu; `listed` tek başına gelir).
+ * - **Ana şube (Tuzla, P10):** web ve şubesiz uygulama onun listesidir. Kalem başka bir şubede de satılıyorsa Tuzla'dan
+ *   çıkarılabilir (fiyat değişmez: Tuzla'nın fiyatı taban, öbür şube kendi satırıyla ya da tabanla satmaya devam eder).
+ *   Yalnız Tuzla'da satılan kalem Tuzla'dan çıkarılmaz: her yerden kaldırmak "Menüden kaldır"ın işi. Tuzla'ya geri koyma
+ *   (`homeReturn`: panelde kalemin Tuzla satırı var, yani daha önce orada satıldı) tek şubeli kalem kuralına takılmaz:
+ *   Tuzla tabanla satar, öbür şubenin fiyatı yerinde kalır. Tuzla'da hiç satılmamış tek şubeli kaleme (Marina'ya özel
+ *   kalem) Tuzla eklemek bugünkü gibi reddedilir (fiyatın şube satırına taşınması henüz yok).
  * - **Bayrak:** site okumada `writes.listed` duyurmadıysa (eski site) seçenek yok, eylem de reddeder.
  * - **Tek şubeli kalem** (§8.1): yalnız bir şubede satılan bağlı kalemin fiyatı sitede tabandadır. Ana şube dışındaki
  *   tek şubenin kalemi başka bir şubeye eklenirse ilk şubenin fiyatı o şubenin satırına taşınmalıdır; o adım henüz yok,
@@ -40,9 +46,14 @@ export const LISTED_UNSUPPORTED = "Müşteri menüsünü şube şube değiştirm
 /** Menüden kaldırılmış kalemde şube şube menü değişmez (P10) */
 export const ARCHIVED_LISTED_TEXT = "Bu ürün menüden kaldırılmış: şubelerin menüsü değişmez. Önce Menüye geri koyun; ürün eski şubelerinde döner.";
 
-/** Ana şubenin müşteri menüsü (web ve şubesiz uygulama) buradan değişmez */
+/** Ana şubenin müşteri menüsü (web ve şubesiz uygulama) buradan değişmez (P5; P10'dan beri planListed kullanmaz) */
 export function homeListedText(homeName: string): string {
   return `${homeName} müşteri menüsü (web ve uygulama) buradan değişmez: ürün sitenin menüsünde durdukça ${homeName}'da da listelidir.`;
+}
+
+/** P10: yalnız ana şubede satılan kalem oradan tek başına çıkarılmaz (her şubeden kaldırmak "Menüden kaldır"ın işi) */
+export function homeOnlyText(homeName: string): string {
+  return `Bu ürün yalnız ${homeName}'da satılıyor: ${homeName}'dan çıkarınca hiçbir şubede kalmaz. Her yerden kaldırmak için "Menüden kaldır"ı kullanın.`;
 }
 
 /** Ana şube dışındaki tek şubenin kalemi başka şubeye eklenemez (fiyatın şube satırına taşınması henüz yok) */
@@ -54,8 +65,18 @@ export function singleBranchMoveText(onlyName: string): string {
  * Yalnız bir şubede (ana şube dışında) satılan bağlı kalemin fiyatı tabandır (§8.1): o şube için şube fiyatı yazılmaz.
  * Kalemin şube listesi `branches`; değilse null (yazılabilir)
  */
-export function singleBranchPriceRefusal(item: Pick<SiteMenuItem, "branches">, branch: string, homeBranch: string | null, branchName: string): string | null {
-  if (!item.branches || item.branches.length !== 1 || item.branches[0] !== branch || branch === homeBranch) return null;
+export function singleBranchPriceRefusal(
+  item: Pick<SiteMenuItem, "branches">,
+  branch: string,
+  homeBranch: string | null,
+  branchName: string,
+  /**
+   * Şubenin şu an geçerli kendi fiyat satırı var (P10: Tuzla'dan çıkarılmış kalemde Marina kendi satırıyla satar; tabanı
+   * değiştirmek onun fiyatını değiştirmez, şube fiyatı yazılabilir)
+   */
+  ownRow = false,
+): string | null {
+  if (ownRow || !item.branches || item.branches.length !== 1 || item.branches[0] !== branch || branch === homeBranch) return null;
   return `Bu ürün yalnız ${branchName}'da satılıyor: sitedeki fiyatı ${branchName}'nın fiyatıdır (taban). Fiyatı ürünün satış fiyatından değiştirin; şube fiyatı yazılmaz.`;
 }
 
@@ -79,10 +100,11 @@ export function planListed(input: {
   writesListed: boolean;
   /** Şube adları (metinler için); yoksa kimlik */
   names?: Readonly<Record<string, string>>;
+  /** P10: panelde kalemin ana şube satırı var (kalem daha önce Tuzla'da satıldı): Tuzla'ya geri koyma serbest */
+  homeReturn?: boolean;
 }): ListedPlan {
   const name = (id: string) => input.names?.[id] ?? id;
   if (!input.writesListed || !input.homeBranch) return { kind: "refuse", error: LISTED_UNSUPPORTED };
-  if (input.branch === input.homeBranch) return { kind: "refuse", error: homeListedText(name(input.homeBranch)) };
   if (!input.item) return { kind: "refuse", error: "Kalem sitenin son listesinde yok; Siteyle eşitleyip tekrar deneyin." };
   // P10: menüden kaldırılmış kalemin şubeleri değişmez (geri konunca eski şubelerinde döner)
   if (input.item.archived === true) return { kind: "refuse", error: ARCHIVED_LISTED_TEXT };
@@ -90,6 +112,13 @@ export function planListed(input: {
   if (!branches) return { kind: "refuse", error: "Panelin site kopyası eski (kalemin şubeleri yok); Siteyle eşitleyip tekrar deneyin." };
   const current = branches.includes(input.branch);
   if (current === input.listed) return { kind: "none" };
+  if (input.branch === input.homeBranch) {
+    // Tuzla'dan çıkarma: kalem başka bir şubede kalmalı
+    if (!input.listed && !branches.some((b) => b !== input.homeBranch)) return { kind: "refuse", error: homeOnlyText(name(input.homeBranch)) };
+    // Tuzla'ya ekleme: Marina'ya özel kalemin tabanı Marina'nın fiyatıdır; yalnız daha önce Tuzla'da satılmışsa döner
+    if (input.listed && branches.length === 1 && !input.homeReturn) return { kind: "refuse", error: singleBranchMoveText(name(branches[0]!)) };
+    return { kind: "write", current };
+  }
   if (input.listed && branches.length === 1 && branches[0] !== input.homeBranch && branches[0] !== input.branch) {
     return { kind: "refuse", error: singleBranchMoveText(name(branches[0])) };
   }

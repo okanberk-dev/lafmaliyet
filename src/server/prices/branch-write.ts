@@ -106,13 +106,15 @@ export async function writeBranchPrice(user: { name: string }, input: BranchWrit
   const [snapshot, prices] = await Promise.all([readSiteSnapshot(), readBranchPrices()]);
   const item = snapshot.items.find((i) => i.id === input.siteMenuId);
   if (!item) throw new UserError(`Kalem sitenin son listesinde yok; ${consequence}. Siteyle eşitleyip tekrar deneyin.`);
-  // Tek şubeli bağlı kalem (P5, tasarım §8.1): Marina'ya özel kalemin fiyatı tabandır, şube satırı açılmaz
+  const rows = rowsOf(prices.rows, item.id, input.branch);
+  // Tek şubeli bağlı kalem (P5, tasarım §8.1): Marina'ya özel kalemin fiyatı tabandır, şube satırı açılmaz. Şubenin şu an
+  // geçerli kendi satırı varsa (P10: Tuzla'dan çıkarılmış kalem) şube fiyatı yazılır: tabanı değiştirmek onu değiştirmez
   if (item.branches?.length === 1 && item.branches[0] === input.branch) {
     const [state, branches] = await Promise.all([readMenuSyncState(), listBranches()]);
-    const refusal = singleBranchPriceRefusal(item, input.branch, state.homeBranch, branches.find((b) => b.id === input.branch)?.name ?? input.branch);
+    const ownRow = branchPriceAt(item, rows, Date.now()).from !== null;
+    const refusal = singleBranchPriceRefusal(item, input.branch, state.homeBranch, branches.find((b) => b.id === input.branch)?.name ?? input.branch, ownRow);
     if (refusal) throw new UserError(refusal);
   }
-  const rows = rowsOf(prices.rows, item.id, input.branch);
   const now = branchPriceAt(item, rows, Date.parse(input.effectiveFrom));
   const seen = { M: fromMinor(now.priceMinor), L: fromMinor(now.priceMinorL) };
   for (const slot of ["M", "L"] as const) {

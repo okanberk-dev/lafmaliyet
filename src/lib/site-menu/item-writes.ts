@@ -31,6 +31,19 @@ export function archiveConfirmText(name: string, opts: { bound: boolean; branche
   return `${name} menüden kalkar: ${where} satılmaz. Geçmiş satışlar, maliyet ve raporlar değişmez; ürün panelde kalır. İstediğiniz an "Menüye geri koy" ile eskisi gibi döner.`;
 }
 
+/**
+ * "Bu şubede satılmasın" onay metni (P10, tek şubeden kaldır). Bağlı üründe o şubenin müşteri yüzleri (ana şubede web ve
+ * şube söylemeyen uygulama da) ve kasası; bağsız üründe yalnız o şubenin kasası. Öbür şubeler etkilenmez, geri alınabilir
+ */
+export function branchOffConfirmText(name: string, branchName: string, opts: { bound: boolean; home: boolean }): string {
+  const where = !opts.bound
+    ? `${branchName} kasasında`
+    : opts.home
+      ? `${branchName} kasasında, webde, şube seçilmemiş uygulamada ve ${branchName} masa QR'ında`
+      : `${branchName} kasasında, uygulamada (şube ${branchName}) ve ${branchName} masa QR'ında`;
+  return `${name} ${where} satılmaz; öbür şubelerde satılmaya devam eder. Fiyat, geçmiş satışlar ve raporlar değişmez. İstediğiniz an aynı yerden "Bu şubede satılsın" ile geri gelir.`;
+}
+
 export interface ArchiveBody {
   id: string;
   archived: boolean;

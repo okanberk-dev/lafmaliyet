@@ -763,9 +763,11 @@ Görselin panelden siteye yazımı (yazımda `image`) M-E1'in devamıdır, ayrı
 Karar: menüden kaldırma `sale_items.archived_at`'e değil yeni `sale_items.menu_removed_at`'e yazılır (göç 0114, yalnız
 ekleme): kodda `archived_at` satırı kalmayan (emekli) kalem anlamına oturdu ve eşitleme ona satır taşımaz; aynı sütun
 menüden kaldırma için kullanılsaydı kaldırılan kalemin satırı ilk eşitlemede yeni kaleme taşınırdı (kasada yeni kimlik).
-Tek şubeden kaldırma P5'in yoludur (bağlı üründe Marina'nın `listed`'ı, bağsızda `on_menu`); ana şubeden (Tuzla) kaldırma
-bugünkü gibi kapalı: Tuzla'dan kalkan kalem yalnız Marina'da kalır ve geri eklenmesi P5'in tek şubeli kalem kuralına
-(fiyatın şube satırına taşınması, henüz yok) takılırdı.
+Tek şubeden kaldırma ("Bu şubede satılmasın") P5'in yoludur (bağlı üründe sitenin `listed`'ı, bağsızda `on_menu`) ve
+ana şubeyi (Tuzla) de kapsar: kalem başka şubede satılıyorsa Tuzla'dan çıkarılır, fiyat taşınmaz (Tuzla'nın fiyatı
+taban; öbür şube kendi satırıyla ya da tabanla satar). Geri ekleme tek şubeli kalem kuralına takılmaz, çünkü Tuzla
+tabanla satar ve hiçbir fiyat taşınmaz; kural yalnız Tuzla'da hiç satılmamış (panelde Tuzla satırı olmayan) Marina'ya
+özel kalemde sürer. Tuzla'sız kalemde Marina'nın kendi geçerli fiyat satırı varsa Marina'nın şube fiyatı yazılır.
 
 Kabul ölçütü (sahibin 6. sözü): panelde fiyatı, adı ya da menüde olup olmadığı değişen ürün uygulamada birkaç dakika
 içinde değişir (CDN 60 + 60 sn, uygulamanın önbelleği 2 dk; site `docs/API-MOBILE.md` › Tazelik penceresi).

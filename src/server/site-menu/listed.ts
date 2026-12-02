@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { siteBagli } from "@/lib/branch-features";
 import { branchesAfter, buildListedBody, listedFailureMessage, planListed, SITE_LISTED_PATH, type ListedBody } from "@/lib/site-menu/listed";
@@ -44,6 +44,16 @@ export async function storeSiteBranches(siteMenuId: string, branches: readonly s
   });
 }
 
+/** Kalemin şubede satırı var mı (P10: kalem daha önce o şubede satıldı; Tuzla'ya geri koyma) */
+async function hasBranchRow(saleItemId: number, branchId: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({ id: s.saleItemBranches.saleItemId })
+    .from(s.saleItemBranches)
+    .where(and(eq(s.saleItemBranches.saleItemId, saleItemId), eq(s.saleItemBranches.branchId, branchId)))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export interface ListedWriteResult {
   /** Sitede bir şey değişti (false: zaten öyleydi) */
   changed: boolean;
@@ -55,9 +65,10 @@ export interface ListedWriteResult {
 }
 
 /**
- * Ürün kartı › Satıldığı şubeler › "Müşteri menüsünde de göster": ürünün bağlı olduğu kalemi `branch`'ın menüsüne koyar
- * (`listed: true`) ya da çıkarır. Çağıran yöneticiyi denetlemiştir. Ret (bayrak yok, ana şube, site şubesi değil,
- * bağsız ürün, tek şubeli kalem kuralı) siteye istek göndermeden UserError'dur.
+ * Ürün kartı › Satıldığı şubeler › "Müşteri menüsünde de göster" ve Menüde › "Bu şubede satılmasın / satılsın" (P10):
+ * ürünün bağlı olduğu kalemi `branch`'ın menüsüne koyar (`listed: true`) ya da çıkarır. Çağıran yöneticiyi denetlemiştir.
+ * Ret (bayrak yok, yalnız Tuzla'da satılan kalemi Tuzla'dan çıkarma, site şubesi değil, bağsız ürün, tek şubeli kalem
+ * kuralı) siteye istek göndermeden UserError'dur.
  */
 export async function writeSiteListed(user: { name: string }, input: { productId: number; branch: string; listed: boolean }): Promise<ListedWriteResult> {
   const secret = siteLinkSecret();
@@ -69,7 +80,7 @@ export async function writeSiteListed(user: { name: string }, input: { productId
     throw new UserError("Bu şubenin müşteri menüsü yok (laffogato.net'e bağlı açık bir şube değil); sayfayı yenileyin.");
   }
   const [product] = await getDb()
-    .select({ id: s.products.id, name: s.products.name, siteMenuId: s.products.siteMenuId })
+    .select({ id: s.products.id, name: s.products.name, siteMenuId: s.products.siteMenuId, saleItemId: s.products.saleItemId })
     .from(s.products)
     .where(eq(s.products.id, input.productId))
     .limit(1);
@@ -78,7 +89,8 @@ export async function writeSiteListed(user: { name: string }, input: { productId
   const [state, snapshot] = await Promise.all([readMenuSyncState(), readSiteSnapshot()]);
   const item = snapshot.items.find((i) => i.id === product.siteMenuId) ?? null;
   const names = Object.fromEntries(branches.map((b) => [b.id, b.name]));
-  const plan = planListed({ item, branch: input.branch, listed: input.listed, homeBranch: state.homeBranch, writesListed: state.writesListed, names });
+  const homeReturn = state.homeBranch && input.branch === state.homeBranch && product.saleItemId !== null ? await hasBranchRow(product.saleItemId, state.homeBranch) : false;
+  const plan = planListed({ item, branch: input.branch, listed: input.listed, homeBranch: state.homeBranch, writesListed: state.writesListed, names, homeReturn });
   if (plan.kind === "refuse") throw new UserError(plan.error);
   if (plan.kind === "none") {
     // Sitede zaten öyle: panelin satırı ayrışmışsa yine sitenin dediğine çekilir (kopya zaten sitenin)

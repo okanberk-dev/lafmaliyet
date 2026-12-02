@@ -85,8 +85,9 @@ export async function setProductMenuRemoved(input: z.input<typeof removedInput>)
       await logActivity(me, action, `${r.name} · ${scope.text} (kasa)`, {
         branchId: scope.branchId,
       });
-      refresh();
     }
+    // Değişmediyse de (başka biri az önce aynısını yaptı) kart güncel durumu görsün
+    refresh();
     return { changed: r.changed, bound: false };
   });
 }

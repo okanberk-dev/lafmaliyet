@@ -13,11 +13,23 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { KeyValue } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { ARCHIVE_UNSUPPORTED, archiveConfirmText, CATEGORY_OPTIONS_NOTE, CATEGORY_UNSUPPORTED } from "@/lib/site-menu/item-writes";
+import { ARCHIVE_UNSUPPORTED, archiveConfirmText, branchOffConfirmText, CATEGORY_OPTIONS_NOTE, CATEGORY_UNSUPPORTED } from "@/lib/site-menu/item-writes";
 import { nameProblem } from "@/lib/site-menu/rename";
 import type { SiteCategory } from "@/lib/site-menu/schema";
+import { setProductBranch, setProductCustomerMenu } from "@/server/actions/sale-item-branches";
 import { renameSiteItem } from "@/server/actions/site-menu";
 import { setProductMenuRemoved, setProductSiteCategory } from "@/server/actions/urun-menusu";
+
+/** "Menüde" kartındaki bir şube: ürün orada satılıyor mu ve "Bu şubede satılmasın / satılsın" kapalıysa nedeni */
+export interface ProductMenuBranch {
+  id: string;
+  name: string;
+  /** Sitenin ana şubesi (web ve şube seçilmemiş uygulama onun listesi) */
+  home: boolean;
+  selling: boolean;
+  /** Düğme kapalı: nedeni (bayrak yok, ürün menüden kaldırılmış, yalnız bu şubede satılıyor...); açıksa null */
+  reason: string | null;
+}
 
 /** Ürün kartının "Menüde" kartının verisi (sunucudan; src/app/panel/urunler/[id]/page.tsx) */
 export interface ProductMenuInfo {
@@ -30,6 +42,11 @@ export interface ProductMenuInfo {
   removed: boolean;
   /** Menüsünde olduğu şubelerin adları ("Tuzla ve Marina"); hiçbiri yoksa boş */
   branchNames: string;
+  /**
+   * Tek şubeden kaldır (P10): bağlı üründe sitenin şubeleri (önce sitede, `listed`), bağsız üründe açık şubeler (panelin
+   * kaydı). Verilmezse liste yok
+   */
+  branches?: ProductMenuBranch[];
   /** Müşteriye (ve kasaya) görünen ad: bağlıda sitedeki ad, bağsızda ürünün adı */
   displayName: string;
   /** Menü kategorisi: bağlıda sitenin kategorisi, bağsızda panelin kategorisi */
@@ -61,6 +78,7 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
   const [confirm, setConfirm] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [branchOff, setBranchOff] = useState<ProductMenuBranch | null>(null);
   const site = info.site;
   const offReason = info.bound && site && !site.configured ? LINK_OFF_TEXT : null;
   const archiveReason = offReason ?? (info.bound && site && !site.archiveOk ? ARCHIVE_UNSUPPORTED : null);
@@ -76,7 +94,7 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
     if (!res) return;
     setConfirm(false);
     if (!res.ok) return void toast.error(res.error);
-    if (!res.data.changed) return;
+    if (!res.data.changed) return void toast.info(removed ? `${info.displayName} zaten menüden kaldırılmış` : `${info.displayName} zaten menüde`);
     toast.success(removed ? `${info.displayName} menüden kaldırıldı` : `${info.displayName} menüye geri kondu`, {
       description: info.bound
         ? removed
@@ -85,6 +103,30 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
         : removed
           ? "Kasalardan bir sonraki menü güncellemesinde kalkar."
           : "Kasalara bir sonraki menü güncellemesinde eski hâliyle döner.",
+    });
+  }
+
+  /** Tek şubeden kaldır / geri koy: bağlıda önce sitede (`listed`), bağsızda panelin kaydı; öbür şubeler etkilenmez */
+  async function setSelling(b: ProductMenuBranch, selling: boolean) {
+    setBusy(true);
+    const res = await tryAction(() =>
+      info.bound
+        ? setProductCustomerMenu({ productId: info.productId, branchId: b.id, listed: selling })
+        : setProductBranch({ productId: info.productId, branchId: b.id, onMenu: selling }),
+    );
+    setBusy(false);
+    if (!res) return;
+    setBranchOff(null);
+    if (!res.ok) return void toast.error(res.error);
+    if (!res.data.changed) return void toast.info(selling ? `${info.displayName} zaten ${b.name}'da satılıyor` : `${info.displayName} zaten ${b.name}'da satılmıyor`);
+    toast.success(selling ? `${info.displayName} ${b.name}'da yeniden satılıyor` : `${info.displayName} ${b.name}'da satılmayacak`, {
+      description: info.bound
+        ? selling
+          ? `${b.name} kasasına, uygulamaya ve masa QR'ına birkaç dakika içinde gelir${b.home ? "; webde de görünür" : ""}.`
+          : `${b.name} kasasından, uygulamadan ve masa QR'ından birkaç dakika içinde kalkar${b.home ? "; webden de" : ""}. Öbür şubeler etkilenmez.`
+        : selling
+          ? `${b.name} kasasına bir sonraki menü güncellemesinde gelir.`
+          : `${b.name} kasasından bir sonraki menü güncellemesinde kalkar. Öbür şubeler etkilenmez.`,
     });
   }
 
@@ -152,8 +194,36 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
               </span>
             }
           />
-          <KeyValue className="py-2.5" label="Satıldığı şubeler" value={info.branchNames || "Hiçbir şubede değil"} />
+          {info.branches?.length ? null : (
+            <KeyValue className="py-2.5" label="Satıldığı şubeler" value={info.branchNames || "Hiçbir şubede değil"} />
+          )}
         </div>
+
+        {info.branches?.length ? (
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-ink-mute">Hangi şubede satılsın</p>
+            <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+              {info.branches.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+                  <span className="min-w-0 flex-1 font-medium text-ink">{b.name}</span>
+                  <Badge tone={b.selling ? "green" : "gray"} dot>
+                    {b.selling ? "Satılıyor" : "Satılmıyor"}
+                  </Badge>
+                  <Button
+                    size="sm"
+                    variant={b.selling ? "ghost" : "secondary"}
+                    onClick={() => (b.selling ? setBranchOff(b) : void setSelling(b, true))}
+                    disabled={busy || b.reason !== null}
+                    aria-label={b.selling ? `${info.displayName} ${b.name}'da satılmasın` : `${info.displayName} ${b.name}'da satılsın`}
+                  >
+                    {b.selling ? "Bu şubede satılmasın" : "Bu şubede satılsın"}
+                  </Button>
+                  {b.reason ? <p className="basis-full text-xs leading-5 text-ink-mute">{b.reason}</p> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {info.bound ? (
           <ul className="space-y-1 text-xs leading-5 text-ink-mute">
@@ -211,6 +281,18 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
           bound: info.bound,
           branches: info.branchNames,
         })}
+      />
+
+      <ConfirmDialog
+        open={branchOff !== null}
+        onClose={() => setBranchOff(null)}
+        onConfirm={() => {
+          if (branchOff) void setSelling(branchOff, false);
+        }}
+        pending={busy}
+        title={branchOff ? `${branchOff.name}'da satılmasın mı?` : ""}
+        confirmLabel="Bu şubede satılmasın"
+        description={branchOff ? branchOffConfirmText(info.displayName, branchOff.name, { bound: info.bound, home: branchOff.home }) : ""}
       />
 
       {renaming && site ? <DisplayNameDialog siteMenuId={site.siteMenuId} current={info.displayName} onClose={() => setRenaming(false)} /> : null}
