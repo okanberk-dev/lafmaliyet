@@ -34,24 +34,24 @@ export type GecisSayiAlani = (typeof GECIS_SAYI_ALANLARI)[number];
 
 /** Sayıların ekrandaki adı (sade Türkçe, TERİM-1; iç alan adları `GECIS_SAYI_ALANLARI` aynen kalır) */
 export const GECIS_SAYI_ADI: Record<GecisSayiAlani, string> = {
-  eslesen: "Kasada ve panelde aynı olan",
-  alanFarki: "Ad ya da fiyatı farklı olan",
+  eslesen: "Panelle eşlenen",
+  alanFarki: "Fiyatı, KDV'si, adı ya da kategorisi farklı olan",
   kasadaVar: "Kasada var, panelde yok",
   eskiSite: "Kasada kalmış eski site ürünü",
   paneldeVar: "Panelde var, kasada yok",
-  cakisan: "Aynı adla iki kaydı olan",
+  cakisan: "Aynı site ürününe iki kez bağlı",
   yerel: "Yalnız kasada",
   zatenPanel: "Zaten panelden gelen",
 };
 
 /** Satır türlerinin ekrandaki adı (kasa `GecisSatirTuru`; tür değerleri aynen kalır); tanınmayan tür adıyla gösterilir */
 export const GECIS_SATIR_ADI: Record<string, string> = {
-  eslesen: "Aynı",
+  eslesen: "Eşlendi",
   "alan-farki": "Bilgisi farklı",
   "kasada-var": "Kasada var, panelde yok",
   "eski-site": "Eski site ürünü",
   "panelde-var": "Kasada açılacak",
-  cakisan: "Aynı ad, iki kayıt",
+  cakisan: "İki kez bağlı",
   yerel: "Yalnız kasada",
 };
 

@@ -57,10 +57,11 @@ function eylem(hedef: MenuKaynagi, mevcut: MenuKaynagi, site: boolean): { label:
 
 /**
  * Kipin ekrandaki adı: `menuKaynagiMetni` ile aynı metin; siteli şubede geçiş dönemi açıklama balonlu. Sitesiz şubede
- * geçiş dönemi seçilemez ve açıklaması siteyi anar (Ş-E9): düz metin
+ * geçiş dönemi seçilemez ve açıklaması siteyi anar (Ş-E9): düz metin. `balon` kapalıysa düz metin: bir ekranda terimin ilk
+ * geçişi işaretlenir (docs/TASARIM.md), kasa satırı ikinci geçiştir
  */
-function kaynakAdi(kaynak: MenuKaynagi, site: boolean): ReactNode {
-  if (kaynak === "karma" && site) {
+function kaynakAdi(kaynak: MenuKaynagi, site: boolean, balon = true): ReactNode {
+  if (kaynak === "karma" && site && balon) {
     return (
       <>
         laffogato.net ve Asil yönetim paneli (<Terim ad="geçiş dönemi">geçiş dönemi</Terim>)
@@ -125,7 +126,7 @@ export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisVie
         : kaynak === "site"
           ? "Kasa en geç 10 dakika içinde bırakır"
           : "Kasa gün kapanınca uygular";
-    return { text: (<>{kaynakAdi(kasa.kip, site)} · son bildirim {dateTimeTR(kasa.at)}</>), tone: tutar ? ("green" as const) : ("amber" as const), badge: tutar ? "Aynı" : bekleyen };
+    return { text: (<>{kaynakAdi(kasa.kip, site, false)} · son bildirim {dateTimeTR(kasa.at)}</>), tone: tutar ? ("green" as const) : ("amber" as const), badge: tutar ? "Aynı" : bekleyen };
   })();
   const isaretGuncel = kasa?.uygulanan ? kasa.uygulanan === view.isaret : null;
 

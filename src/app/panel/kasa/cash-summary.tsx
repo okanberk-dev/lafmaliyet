@@ -215,7 +215,7 @@ export function CashBreakdown({
             <Line label="Fark" value={diffText(c.cashDiff)} strong tone={c.kind === "short" ? "bad" : c.kind === "over" ? "warn" : "good"} />
             {report.handedOver ? <Line label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null)} /> : null}
             <Line
-              label={<>Ertesi güne <Terim ad="devir">devir</Terim></>}
+              label="Ertesi güne devir"
               value={money(c.carryOver)}
               tone={next ? "warn" : undefined}
               sub={next ? `${dayMonthTR(next.date)} açılışı ${money(next.opening)} · ${money(Math.abs(next.diff))} farklı` : null}

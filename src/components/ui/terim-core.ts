@@ -29,3 +29,39 @@ export function balonKonumu(r: { left: number; top: number; width: number; botto
   const center = r.left + r.width / 2;
   return { x: Math.min(Math.max(center, half), viewportWidth - half), y: below ? r.bottom + ARA_PX : r.top - ARA_PX, below };
 }
+
+/**
+ * Balonun açık/kapalı geçişi (saf; bileşen her olayı buradan geçirir, tests/terimler.test.ts olay dizileriyle sınar).
+ * `pointer`: yalnız `giris`, `cikis` ve `tikla`'da, işaretçinin türü (`mouse`, `touch`, `pen`; bilinmiyorsa boş).
+ * `tikla`'da `pointer` o tıklamanın başladığı `pointerdown`ın türüdür.
+ */
+export type TerimOlay =
+  | { tur: "giris" | "cikis"; pointer: string }
+  | { tur: "odak"; gorunurOdak: boolean }
+  | { tur: "odak-kaybi" | "disari-dokunma" | "kaydirma" | "boyutlandirma" }
+  | { tur: "tikla"; pointer: string }
+  | { tur: "tus"; tus: string };
+
+export function terimAcikMi(acik: boolean, olay: TerimOlay): boolean {
+  switch (olay.tur) {
+    // Masaüstü: yalnız fare; dokunmatik hover ile açılmaz
+    case "giris":
+      return olay.pointer === "mouse" ? true : acik;
+    case "cikis":
+      return olay.pointer === "mouse" ? false : acik;
+    // Klavye: yalnız görünür odak açar (dokunma ve tıklama odağı açıp kapamayı `tikla`ya bırakır)
+    case "odak":
+      return olay.gorunurOdak ? true : acik;
+    case "odak-kaybi":
+    case "disari-dokunma":
+    case "kaydirma":
+    case "boyutlandirma":
+      return false;
+    // Farede balon zaten üzerine gelince açık: tıklama kapatmaz. Dokunmada aç/kapa.
+    case "tikla":
+      return olay.pointer === "mouse" ? true : !acik;
+    case "tus":
+      if (olay.tus === "Escape") return false;
+      return olay.tus === "Enter" || olay.tus === " " ? !acik : acik;
+  }
+}

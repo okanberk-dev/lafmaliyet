@@ -12,7 +12,7 @@ import { createElement, type FunctionComponent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { Terim } from "../src/components/ui/terim";
-import { ARA_PX, balonKonumu, BALON_GENISLIK_PX, KENAR_PX, UST_YER_PX } from "../src/components/ui/terim-core";
+import { ARA_PX, balonKonumu, BALON_GENISLIK_PX, KENAR_PX, terimAcikMi, UST_YER_PX, type TerimOlay } from "../src/components/ui/terim-core";
 import { compileKnowledge } from "../src/lib/assistant/knowledge-build";
 import { GECIS_SATIR_ADI, GECIS_SAYI_ADI, GECIS_SAYI_ALANLARI, panelKipiEngeli, type MenuGecisView, type SaklananGecisRaporu } from "../src/lib/menu/gecis-raporu";
 import { MENU_KAYNAKLARI, menuKaynagiMetni, menuKaynagiSecenekleri } from "../src/lib/menu/pos-menu";
@@ -131,23 +131,41 @@ test("Terim: kesik alt çizgili, odaklanabilir düğme; kapalıyken açıklama s
   assert.equal(bilinmeyen, "düz");
 });
 
-test("Terim: kaynakta masaüstünde üzerine gelince, telefonda dokununca, klavyede odakla açılır; Esc ve dışarı dokunma kapatır", () => {
+test("Terim: geçiş işlevi olay dizileriyle: masaüstünde üzerine gelince, telefonda dokununca, klavyede odakla açılır; Esc ve dışarı dokunma kapatır", () => {
+  // Olay dizisini baştan kapalı durumdan işletir; her adımdan sonraki açık/kapalı durumu döndürür
+  const dizi = (...olaylar: TerimOlay[]) => olaylar.reduce<boolean[]>((d, o) => [...d, terimAcikMi(d.at(-1) ?? false, o)], []);
+  const fare = "mouse";
+  const dokunma = "touch";
+  // Masaüstü: gelince açılır, çıkınca kapanır; tıklama balonu kapatmaz
+  assert.deepEqual(dizi({ tur: "giris", pointer: fare }, { tur: "tikla", pointer: fare }, { tur: "cikis", pointer: fare }), [true, true, false]);
+  // Dokunmatik hover ile açılmaz; dokununca açılır, yine dokununca kapanır
+  assert.deepEqual(dizi({ tur: "giris", pointer: dokunma }, { tur: "tikla", pointer: dokunma }, { tur: "cikis", pointer: dokunma }), [false, true, true]);
+  assert.deepEqual(dizi({ tur: "tikla", pointer: dokunma }, { tur: "tikla", pointer: dokunma }), [true, false]);
+  // Dışarı dokunma, kaydırma, yeniden boyutlandırma ve odak kaybı açık balonu kapatır
+  for (const tur of ["disari-dokunma", "kaydirma", "boyutlandirma", "odak-kaybi"] as const) {
+    assert.deepEqual(dizi({ tur: "tikla", pointer: dokunma }, { tur }), [true, false], tur);
+  }
+  // Klavye: görünür odak açar, dokunma odağı açmaz; Enter ve boşluk aç/kapa; Esc kapatır; başka tuş durumu değiştirmez
+  assert.deepEqual(dizi({ tur: "odak", gorunurOdak: true }, { tur: "tus", tus: "Escape" }), [true, false]);
+  assert.deepEqual(dizi({ tur: "odak", gorunurOdak: false }), [false]);
+  assert.deepEqual(dizi({ tur: "tus", tus: "Enter" }, { tur: "tus", tus: "a" }, { tur: "tus", tus: " " }), [true, true, false]);
+  // Fare ile açıkken dokunma odağı kaybı değil, yalnız görünmeyen odak: açık kalır
+  assert.deepEqual(dizi({ tur: "giris", pointer: fare }, { tur: "odak", gorunurOdak: false }), [true, true]);
+});
+
+test("Terim: bileşen her olayı geçiş işlevinden geçirir ve erişilebilir, taşmaz, her temada okunur", () => {
   const src = read("src/components/ui/terim.tsx");
-  // Masaüstü: yalnız fare; dokunmatik hover ile açılmaz
-  assert.match(src, /onPointerEnter=\{\(e\) => e\.pointerType === "mouse" && show\(\)\}/);
-  assert.match(src, /onPointerLeave=\{\(e\) => e\.pointerType === "mouse" && hide\(\)\}/);
-  // Telefon: dokunma açıp kapatır; farede tıklama balonu kapatmaz
-  assert.match(src, /if \(pointer\.current === "mouse"\) show\(\);\s*else if \(open\) hide\(\);\s*else show\(\);/);
-  // Klavye: görünür odakla açılır (dokunma odağı değil), Enter ve boşluk aç/kapa
-  assert.match(src, /matches\(":focus-visible"\)\) show\(\)/);
-  assert.match(src, /e\.key === "Enter" \|\| e\.key === " "/);
+  // Bağlantılar: bileşen kararı kendisi vermez; her olay terimAcikMi'den geçer
+  for (const tur of ["giris", "cikis", "odak", "odak-kaybi", "tikla", "tus", "disari-dokunma", "kaydirma", "boyutlandirma"]) {
+    assert.match(src, new RegExp(`tur: "${tur}"`), `olay bağlı değil: ${tur}`);
+  }
+  assert.match(src, /e\.pointerType/, "işaretçi türü olaya taşınır");
+  assert.match(src, /pointer\.current = e\.pointerType/, "tıklamanın işaretçisi pointerdown'dan alınır");
+  assert.match(src, /matches\(":focus-visible"\)/);
   assert.match(src, /tabIndex=\{0\}/);
-  // Kapatanlar: Esc, kaydırma, boyutlandırma, dışarı dokunma, odak kaybı
-  assert.match(src, /e\.key === "Escape" && close\(\)/);
-  assert.match(src, /addEventListener\("scroll", close/);
-  assert.match(src, /addEventListener\("resize", close\)/);
+  assert.match(src, /addEventListener\("scroll", onScroll, \{ capture: true/);
+  assert.match(src, /addEventListener\("resize", onResize\)/);
   assert.match(src, /addEventListener\("pointerdown", onDown, true\)/);
-  assert.match(src, /onBlur=\{hide\}/);
   // Erişilebilirlik: açıkken aria-describedby balona, balon tooltip rolünde; düğme aria-expanded
   assert.match(src, /aria-describedby=\{open \? id : undefined\}/);
   assert.match(src, /role="tooltip"/);
@@ -258,7 +276,7 @@ test("sade ad listesi: sayı ve satır adları iç alan adı taşımaz, kasaya v
     assert.doesNotMatch(t, /[a-z][A-Z]|karma|lafmaliyet|ladmin/, t);
     assert.ok(t.length >= 4, t);
   }
-  assert.equal(GECIS_SAYI_ADI.alanFarki, "Ad ya da fiyatı farklı olan");
+  assert.equal(GECIS_SAYI_ADI.alanFarki, "Fiyatı, KDV'si, adı ya da kategorisi farklı olan");
   assert.equal(GECIS_SATIR_ADI["alan-farki"], "Bilgisi farklı");
 });
 
@@ -276,4 +294,24 @@ test("ekranlar: terimler sahibin istediği yerlerde (Hesap kuralı sürümü, El
   at("src/app/panel/ayarlar/settings-client.tsx", "asistan aracılığıyla");
   // Paraşüt'ün çarpan açıklaması sözlükten (iki yerde aynı metin)
   assert.match(read("src/app/panel/parasut/parasut-client.tsx"), /const FACTOR_TIP: string = TERIMLER\.çarpan\.aciklama;/);
+});
+
+test("sayı adları kasanın tanımına uyar: eşlenen 'aynı' demek değil, alan farkı KDV ve kategoriyi de sayar, çakışma aynı site bağıdır", () => {
+  assert.equal(GECIS_SAYI_ADI.eslesen, "Panelle eşlenen");
+  assert.match(GECIS_SAYI_ADI.alanFarki, /KDV/);
+  assert.match(GECIS_SAYI_ADI.alanFarki, /kategori/);
+  assert.match(GECIS_SAYI_ADI.cakisan, /site ürününe iki kez bağlı/);
+  assert.equal(GECIS_SATIR_ADI.eslesen, "Eşlendi");
+  assert.equal(GECIS_SATIR_ADI.cakisan, "İki kez bağlı");
+  // "Aynı" sözcüğü eşleşme ya da çakışma adında kalmaz (aynı alanlar demek değildir)
+  for (const t of [GECIS_SAYI_ADI.eslesen, GECIS_SAYI_ADI.cakisan, GECIS_SATIR_ADI.eslesen, GECIS_SATIR_ADI.cakisan]) assert.doesNotMatch(t, /\baynı\b/i, t);
+});
+
+test("bir ekranda terimin yalnız ilk geçişi balonlu (docs/TASARIM.md): devir ve geçiş dönemi ikinci kez işaretlenmez", () => {
+  for (const f of ["src/app/panel/kasa/report-sheet.tsx", "src/app/panel/kasa/cash-summary.tsx"]) {
+    assert.equal((read(f).match(/<Terim ad="devir"/g) ?? []).length, 1, f);
+  }
+  const kart = read("src/app/panel/subeler/[id]/menu-kaynagi-card.tsx");
+  assert.match(kart, /kaynakAdi\(kaynak, site\)/, "panelin satırı balonlu");
+  assert.match(kart, /kaynakAdi\(kasa\.kip, site, false\)/, "kasa satırı düz metin");
 });

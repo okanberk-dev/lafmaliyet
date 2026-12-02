@@ -133,7 +133,7 @@ export function ReportSheet({
           <Row label="= Olması gereken" value={money(c.expectedCash)} strong />
           <Row label="Sayılan" value={money(report.countedCash)} strong />
           {report.handedOver ? <Row label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null)} /> : null}
-          <Row label={<>Ertesi güne <Terim ad="devir">devir</Terim></>} value={money(c.carryOver)} />
+          <Row label="Ertesi güne devir" value={money(c.carryOver)} />
         </section>
       </div>
 

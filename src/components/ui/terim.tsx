@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { terimTanimi, type TerimAdi } from "@/lib/terimler";
 import { cn } from "@/lib/utils";
 
-import { balonKonumu } from "./terim-core";
+import { balonKonumu, terimAcikMi, type TerimOlay } from "./terim-core";
 
 /**
  * Terim açıklaması (TERİM-1): ekrandaki teknik sözcük kesik alt çizgiyle yazılır; masaüstünde üzerine gelince,
@@ -42,23 +42,29 @@ export function Terim({ ad, children, className }: { ad: TerimAdi; children?: Re
     setPos({ ...balonKonumu(r, window.innerWidth), host });
   };
   const hide = () => setPos(null);
+  // Her olay saf geçiş işlevinden (terim-core.ts) geçer; açık kalacaksa konum yenilenir, kapanacaksa balon kalkar
+  const gec = (olay: TerimOlay) => (terimAcikMi(open, olay) ? show() : hide());
 
   // Açıkken Esc, kaydırma, yeniden boyutlandırma ve dışarı dokunma kapatır (sabit konumlu balon yerinde asılı kalmasın;
   // dokunmatikte span odak almayabilir, bu yüzden blur'a güvenilmez)
   useEffect(() => {
     if (!open) return;
-    const close = () => setPos(null);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) close();
+    const kapat = (olay: TerimOlay) => {
+      if (!terimAcikMi(true, olay)) setPos(null);
     };
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    window.addEventListener("resize", close);
+    const onScroll = () => kapat({ tur: "kaydirma" });
+    const onResize = () => kapat({ tur: "boyutlandirma" });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && kapat({ tur: "tus", tus: e.key });
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) kapat({ tur: "disari-dokunma" });
+    };
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("resize", onResize);
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onDown, true);
     return () => {
-      window.removeEventListener("scroll", close, { capture: true });
-      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", onScroll, { capture: true });
+      window.removeEventListener("resize", onResize);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown, true);
     };
@@ -75,30 +81,23 @@ export function Terim({ ad, children, className }: { ad: TerimAdi; children?: Re
         aria-describedby={open ? id : undefined}
         aria-expanded={open}
         data-terim={ad}
-        onPointerEnter={(e) => e.pointerType === "mouse" && show()}
-        onPointerLeave={(e) => e.pointerType === "mouse" && hide()}
-        onFocus={(e) => {
-          // Klavyeyle gelince açılır; dokunma ve tıklama odağı açıp kapamayı onClick'e bırakır
-          if (e.currentTarget.matches(":focus-visible")) show();
-        }}
-        onBlur={hide}
+        onPointerEnter={(e) => gec({ tur: "giris", pointer: e.pointerType })}
+        onPointerLeave={(e) => gec({ tur: "cikis", pointer: e.pointerType })}
+        onFocus={(e) => gec({ tur: "odak", gorunurOdak: e.currentTarget.matches(":focus-visible") })}
+        onBlur={() => gec({ tur: "odak-kaybi" })}
         onPointerDown={(e) => {
           pointer.current = e.pointerType;
         }}
         onClick={(e) => {
           e.stopPropagation();
           e.preventDefault();
-          // Farede balon zaten üzerine gelince açık; tıklama onu kapatmasın. Dokunmada aç/kapa.
-          if (pointer.current === "mouse") show();
-          else if (open) hide();
-          else show();
+          gec({ tur: "tikla", pointer: pointer.current });
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             e.stopPropagation();
-            if (open) hide();
-            else show();
+            gec({ tur: "tus", tus: e.key });
           }
         }}
         className={cn(
