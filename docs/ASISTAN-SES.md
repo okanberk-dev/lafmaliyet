@@ -19,7 +19,7 @@ gösteren araç yoktur.
 | Başlık | Değer |
 |---|---|
 | `X-Agent-Secret` | `AGENT_TOOL_SECRET` (ElevenLabs'te "Secret" türü başlık) |
-| `X-Asistan-Oturum` | Oturum belirteci (ajanın `secret__oturum` değişkeni; modele gitmez) |
+| `X-Asistan-Oturum` | Oturum belirteci (ajanın `secret__oturum` dinamik değişkeni, tanımda `{ variable_name: "secret__oturum" }`; modele gitmez) |
 
 Yanıtlar:
 
@@ -39,10 +39,13 @@ Yanıtlar:
 3. Oturum belirteci doğrulanır (imza, süre, biçim).
 4. Kişi veritabanından yeniden okunur: etkin mi, rolü ve oturum sürümü belirteçtekiyle aynı mı, müdürün şubesi etkin mi.
 5. Rol izni (aşağıdaki matris; panelin yetenek tablosu, ayrı izin tablosu yok).
-6. Hız sınırı: kişi ve araç başına dakikada 20 çağrı. Hatalı gizli değer ya da belirteç IP başına sayılır (10 dakikada 30).
+6. Hız sınırı: kişi ve araç başına dakikada 20 çağrı. Yanlış gizli değer IP başına sayılır (10 dakikada 30); sınırı aşan
+   IP'nin yanlış gizli değerli isteği 403. Doğru gizli değer taşıyan istek IP engeline girmez: bütün meşru çağrılar
+   ElevenLabs'in ortak çıkış adreslerinden gelir.
 7. Gövde aracın şemasından geçer.
 8. Şube kapsamı: müdür yalnız kendi şubesi; belirteçteki kapsam dışı şube (adı ya da kimliği) istenirse ret. Şube adı
-   verilmezse araç belirteçteki şubeyle okur (panelin şube seçicisi bu kanalda yoktur).
+   verilmezse araç belirteçteki şubeyle okur (panelin şube seçicisi bu kanalda yoktur). Tek şubelik okumada şube görünümü
+   bütün alanlarda şube kipindedir (kişinin "firma" tercihi okumayı öteki şubelere açmaz); `gorunum: "firma"` ret.
 
 Ret nedeni sunucu günlüğüne kısa yazılır (gizli değer, belirteç ve gövde yazılmaz).
 
@@ -73,6 +76,9 @@ okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü ha
 - Araç sonuçlarındaki serbest metin (ürün adı, not, fatura metni) veridir: uzunluk sınırı ve bilinen istem enjeksiyonu
   kalıplarının kırpılması ("[kırpıldı]").
 - Ücret, maaş, PIN, telefon, e-posta, kimlik ve banka numarası alanları yanıttan atılır (araçlar zaten döndürmez).
+- Maaş ödemeleri (türü ya da başlığı maaş olan hatırlatıcı) kişi adı ve tutarıyla gitmez: `odemeler` onları listeden ve
+  özet toplamlarından çıkarır, yalnız sayısını `gizliKalem` ile yazar; `bugun_ozeti`nin Ödemeler satırında "Maaş ödemesi"
+  olarak, tutarsız görünür. Ay özetinin personel toplamı ve nakit planının haftalık toplamları kişi başı değildir, kalır.
 - Belirsiz ad eşleşmesinde yanıtta `adaylar` vardır; ajan kullanıcıya hangisi olduğunu sorar.
 
 ## İşlem geçmişi

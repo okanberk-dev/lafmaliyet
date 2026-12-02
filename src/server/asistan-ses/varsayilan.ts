@@ -13,14 +13,15 @@ import { TOOLS, type ToolDef } from "@/server/mcp/tools";
 
 import { sesAraclari } from "./araclar";
 import { loadAsistanSesAyari } from "./ayar";
-import { sesSinirlari, type AracDeps, type SesAraci, type SesKullanici } from "./kapi";
+import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type SesAraci, type SesKullanici } from "./kapi";
 
 /*
  * Araç ucunun gerçek bağımlılıkları (kapı src/server/asistan-ses/kapi.ts). İstekte panel oturumu (çerez) yoktur:
  * kişi belirteçten gelir ve burada veritabanından yeniden okunur; şube kapsamı `withBranchScope` ile, kişinin şube
  * görünümü `withBranchView` ile verilir (Claude bağlantısı gibi, src/server/mcp/server.ts). Bugün özeti ve bekleyen
  * işler kişiyle okunur (todayFor, pendingFor); zilin satırları oturuma bağlı olduğu için bu kanalda okunmaz, yalnız
- * kişinin hatırlatıcıları gelir.
+ * kişinin hatırlatıcıları gelir. Maaş kalemleri adı ve tutarıyla gitmez (odemeler `maasGizli`, Bugün'ün Ödemeler satırı
+ * "Maaş ödemesi"); tek şubelik kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
  */
 
 const sinirlar = sesSinirlari();
@@ -48,10 +49,10 @@ async function kullanici(id: number): Promise<SesKullanici | null> {
 /** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle */
 function araclar(k: SesKullanici): SesAraci[] {
   const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId };
-  const list = sesAraclari({ ...assistantReads, today: () => todayFor(ben), pending: () => pendingFor(ben, async () => []) }, TOOLS as unknown as readonly ToolDef[]);
+  const list = sesAraclari({ ...assistantReads, today: () => todayFor(ben, { maasGizli: true }), pending: () => pendingFor(ben, async () => []) }, TOOLS as unknown as readonly ToolDef[]);
   return list.map((t) =>
     t.name === "bekleyen_isler"
-      ? { ...t, run: async (a: never, c: { base: string; now: Date }) => ({ ...(await t.run(a, c)), not: ZIL_YOK }) }
+      ? { ...t, run: async (a: never, c: SesAracBaglami) => ({ ...(await t.run(a, c)), not: ZIL_YOK }) }
       : t,
   );
 }
@@ -66,8 +67,9 @@ export const sesAracDeps: AracDeps = {
   subeler: () => listBranches(),
   araclar,
   calistir: async ({ arac, args, kapsam, kullanici: k, base }) => {
-    const prefs = await userBranchViewOf(k.id);
-    return withBranchView(prefs, () => withBranchScope(kapsam, () => arac.run(args as never, { base, now: new Date() })));
+    // Tek şubelik kapsamda bütün alanlar şube kipinde (kişinin "firma" tercihi okumayı "Tümü"ye açmaz); maaş gizli
+    const prefs = subeGorunumu(await userBranchViewOf(k.id), kapsam);
+    return withBranchView(prefs, () => withBranchScope(kapsam, () => arac.run(args as never, { base, now: new Date(), maasGizli: true })));
   },
   gunluk: ({ kullanici: k, kanal, arac, donem, sube }) => runViaAsistanSes(kanal, () => logActivity({ id: k.id, name: k.name }, "Asistan okuması", `${arac} · ${donem}`, { branchId: sube })),
   base: (req) => mcpBase(req),

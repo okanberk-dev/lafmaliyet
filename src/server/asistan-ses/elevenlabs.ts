@@ -7,8 +7,10 @@ import { z } from "zod";
  * geçer (ElevenLabs'in şeması yalnız modele yol gösterir).
  *
  * - URL: `<kök>/api/asistan-ses/arac/<ad>`, yöntem POST, gövde JSON.
- * - Başlıklar: `X-Agent-Secret` ElevenLabs'te "Secret" türü (çalışma alanındaki gizli değerin kimliği; değer burada
- *   yok), `X-Asistan-Oturum` oturumun `secret__oturum` değişkeni (modele gitmez).
+ * - Başlıklar: `X-Agent-Secret` ElevenLabs'te "Secret" türü (`{ secret_id }`: çalışma alanındaki gizli değerin kimliği;
+ *   değer burada yok), `X-Asistan-Oturum` dinamik değişken türü (`{ variable_name: "secret__oturum" }`; API'nin
+ *   ConvAIDynamicVariable biçimi). `secret__` önekli değişken modele gitmez, yalnız başlıkta kullanılır; düz metin
+ *   "{{…}}" başlıkta doldurulmayabilir, bu yüzden kullanılmaz.
  * - Şema: ElevenLabs'in desteklediği alt küme (type, description, enum, items, properties, required). Sınırlar (en çok,
  *   biçim) yazılmaz; açıklamada zaten anlatılır, uç zod ile denetler. Her alanın açıklaması zorunludur: yoksa alan adı.
  */
@@ -16,8 +18,8 @@ import { z } from "zod";
 export const ARAC_YOLU = "/api/asistan-ses/arac";
 export const GIZLI_BASLIK = "X-Agent-Secret";
 export const OTURUM_BASLIGI = "X-Asistan-Oturum";
-/** Oturum belirtecinin ElevenLabs değişkeni: `secret__` önekli değişken modele gitmez, yalnız başlıkta kullanılır */
-export const OTURUM_DEGISKENI = "{{secret__oturum}}";
+/** Oturum belirtecinin ElevenLabs dinamik değişkeni: `secret__` önekli değişken modele gitmez, yalnız başlıkta kullanılır */
+export const OTURUM_DEGISKENI = "secret__oturum";
 /** Gizli değer kimliği verilmezse yer tutucu (kurulum betiği PEL-2'de gerçeğiyle değiştirir) */
 export const GIZLI_KIMLIK_YER_TUTUCU = "AGENT_TOOL_SECRET";
 export const YANIT_SURESI_SN = 20;
@@ -39,7 +41,8 @@ export interface ElevenLabsAraci {
   api_schema: {
     url: string;
     method: "POST";
-    request_headers: Record<string, string | { secret_id: string }>;
+    /** Başlık değeri: düz metin, gizli değer (`secret_id`) ya da dinamik değişken (`variable_name`) */
+    request_headers: Record<string, string | { secret_id: string } | { variable_name: string }>;
     request_body_schema?: ElevenLabsAlan & { type: "object" };
   };
 }
@@ -115,7 +118,7 @@ export function elevenLabsAraci(arac: { name: string; description: string; input
       method: "POST",
       request_headers: {
         [GIZLI_BASLIK]: { secret_id: s.gizliKimlik?.trim() || GIZLI_KIMLIK_YER_TUTUCU },
-        [OTURUM_BASLIGI]: OTURUM_DEGISKENI,
+        [OTURUM_BASLIGI]: { variable_name: OTURUM_DEGISKENI },
       },
       ...(govde ? { request_body_schema: govde } : {}),
     },

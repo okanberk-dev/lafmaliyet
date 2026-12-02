@@ -16,7 +16,7 @@ import { productProfitability } from "@/lib/mcp/answers/products";
 import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
 import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "@/lib/mcp/schemas";
-import { addDays, daysBetween, todayTR } from "@/lib/reminders";
+import { addDays, daysBetween, isPayrollItem, PAYROLL_HIDDEN_NOTE, todayTR } from "@/lib/reminders";
 import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
@@ -38,6 +38,11 @@ export interface ToolContext {
   /** Panelin kökü (bağlantılar için) */
   base: string;
   now: Date;
+  /**
+   * Asistanın sesli ve yazılı kanalı (src/server/asistan-ses; EL1 planı §3.4): maaş kalemleri adı ve tutarıyla
+   * gönderilmez (odemeler listeden çıkarır, yalnız sayısını yazar). Claude bağlantısı ve panel asistanı vermez: davranış aynı
+   */
+  maasGizli?: boolean;
 }
 
 export interface ToolDef<S extends z.ZodType = z.ZodType> {
@@ -180,6 +185,8 @@ export const TOOLS = [
           // şube-ayrımı: alan.odemeler
           const payArea = await areaScope("odemeler");
           const up = await loadUpcoming(undefined, { branch: payArea });
+          const payroll = ctx.maasGizli ? up.items.filter(isPayrollItem).length : 0;
+          const items = payroll ? up.items.filter((i) => !isPayrollItem(i)) : up.items;
           const plan = args.nakitPlani
             ? await withAreaView("nakit", gorunum, async () => {
                 // şube-ayrımı: alan.nakit
@@ -200,8 +207,9 @@ export const TOOLS = [
                 : sharedPaymentsAnswer([], up.unassigned, null, { hidden: up.sharedHidden });
           return {
             kapsam: areaKapsam(label, scope, parts),
-            ...upcomingPayments({ today: up.today, items: up.items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx),
+            ...upcomingPayments({ today: up.today, items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx),
             ...(shared ? { isletmeGeneli: shared } : {}),
+            ...(payroll ? { gizliKalem: { adet: payroll, not: PAYROLL_HIDDEN_NOTE } } : {}),
           };
         }),
       ),

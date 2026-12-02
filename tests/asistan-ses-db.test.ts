@@ -18,6 +18,7 @@ import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
+import { addDays } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.ASISTAN_SES_TEST_DATABASE_URL;
@@ -34,6 +35,7 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
   let belirtecUret: typeof import("../src/server/asistan-ses/belirtec").belirtecUret;
   const ids = { admin: 0, manager: 0, accountant: 0, staff: 0, passive: 0 };
   const today = businessDate(new Date());
+  const yesterday = addDays(today, -1);
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -67,6 +69,19 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     ids.staff = await ins("personel@test.local", "Personel Efe", "staff", { branchId: branch });
     ids.passive = await ins("pasif@test.local", "Pasif Yönetici", "admin", { active: false });
     await db.insert(s.shifts).values({ branchId: branch, date: today, personRef: "n:efe", personName: "Personel Efe", kind: "work", startMin: 540, endMin: 1020, note: "GİZLİ NOT" });
+    // Öteki şubenin kayıtları: müdür ve daraltılmış kapsam bunları hiç görmemeli
+    const otherBranch = DEFAULT_BRANCHES[1].id;
+    await db.insert(s.shifts).values({ branchId: otherBranch, date: today, personRef: "n:deniz", personName: "Personel Deniz", kind: "work", startMin: 540, endMin: 1020 });
+    await db.insert(s.cashReports).values([
+      { date: yesterday, branchId: branch, zTotal: 1234.5, submittedByName: "Kasiyer" },
+      { date: yesterday, branchId: otherBranch, zTotal: 98765.25, submittedByName: "Kasiyer" },
+    ]);
+    // Ödemeler: kişi adlı maaş hatırlatıcısı (işletme geneli) ve iki şubenin aidatı, hepsi bugün
+    await db.insert(s.reminders).values([
+      { title: "Zeynep maaşı", kind: "maas", amount: 28000, dueDate: today, anchorDate: today, repeat: "monthly" },
+      { title: "Birinci aidat", kind: "odeme", amount: 1500, dueDate: today, anchorDate: today, branchId: branch },
+      { title: "Ikinci aidat", kind: "odeme", amount: 2500, dueDate: today, anchorDate: today, branchId: otherBranch },
+    ]);
     ({ belirtecUret } = await import("../src/server/asistan-ses/belirtec"));
     ({ POST } = (await import("../src/app/api/asistan-ses/arac/[ad]/route")) as unknown as { POST: Post });
   });
@@ -201,5 +216,60 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     assert.equal((await cagir("kasa_raporlari", ids.accountant, "accountant", { baslangic: today, bitis: today })).status, 200);
     assert.equal((await cagir("menu_durumu", ids.admin, "admin")).status, 200);
     assert.equal((await count())[0].n, before);
+  });
+
+  test("maaş: odemeler (muhasebeci, yönetici) ve Bugün'ün Ödemeler satırı kişi adını ve tutarı göndermez", async () => {
+    await ayar(true);
+    for (const [uid, rol] of [
+      [ids.accountant, "accountant"],
+      [ids.admin, "admin"],
+    ] as const) {
+      const res = await cagir("odemeler", uid, rol, { aralik: "hafta" });
+      const text = await res.text();
+      assert.equal(res.status, 200, `${rol}: ${text}`);
+      assert.doesNotMatch(text, /Zeynep|28000|28\.000/, `${rol} odemeler maaşı taşımamalı`);
+      assert.match(text, /Birinci aidat/, `${rol} öteki ödemeler aynen`);
+      const body = JSON.parse(text) as { veri: { gizliKalem?: { adet: number; not: string } } };
+      assert.equal(body.veri.gizliKalem?.adet, 1, `${rol} gizlenen maaş sayısı`);
+    }
+    const bugun = await cagir("bugun_ozeti", ids.admin, "admin");
+    const text = await bugun.text();
+    assert.equal(bugun.status, 200, text);
+    assert.doesNotMatch(text, /Zeynep|28000|28\.000/, "Bugün maaşı taşımamalı");
+    // Maaş kalemi sayılır ama tutarı toplama girmez (iki aidat: 1.500 + 2.500)
+    assert.match(text, /3 ödeme bugün \(4\.000 ₺\)/);
+  });
+
+  test("müdür: kendi şubesinin vardiyası ve kasa raporu; öteki şubenin kaydı yanıtta yok", async () => {
+    await ayar(true);
+    const vardiya = await (await cagir("vardiya", ids.manager, "manager", {})).text();
+    assert.match(vardiya, /Personel Efe/);
+    assert.doesNotMatch(vardiya, /Personel Deniz/, "öteki şubenin vardiyası");
+    const kasa = await cagir("kasa_raporlari", ids.manager, "manager", { baslangic: yesterday, bitis: yesterday });
+    const text = await kasa.text();
+    assert.equal(kasa.status, 200, text);
+    assert.match(text, /1234\.5/);
+    assert.doesNotMatch(text, /98765/, "öteki şubenin kasa raporu");
+  });
+
+  test("daraltılmış kapsam: kişinin 'firma' tercihi okumayı öteki şubeye açmaz; gorunum 'firma' 403", async () => {
+    await ayar(true);
+    await db.update(s.users).set({ branchView: { odemeler: "firma", ortak_gider: "firma", tedarikciler: "firma" } }).where(eq(s.users.id, ids.admin));
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const res = await cagir("odemeler", ids.admin, "admin", { aralik: "hafta" }, { kapsam: [branch()] });
+      const text = await res.text();
+      assert.equal(res.status, 200, text);
+      assert.match(text, /Birinci aidat/);
+      assert.doesNotMatch(text, /Ikinci aidat/, "öteki şubenin ödemesi");
+      const firma = await cagir("odemeler", ids.admin, "admin", { gorunum: "firma" }, { kapsam: [branch()] });
+      assert.equal(firma.status, 403);
+      // "hepsi" kapsamında bütün şubeler (yönetici panelde de görür)
+      assert.match(await (await cagir("odemeler", ids.admin, "admin", { aralik: "hafta" })).text(), /Ikinci aidat/);
+    } finally {
+      console.warn = warn;
+      await db.update(s.users).set({ branchView: {} }).where(eq(s.users.id, ids.admin));
+    }
   });
 });

@@ -497,6 +497,26 @@ export function reminderCategory(kind: ReminderKind, title: string): ReminderCat
 }
 
 /**
+ * Maaş kalemi mi (hatırlatıcının türü ya da başlığı maaş; `reminderCategory`): kişi başı ücret taşır. Asistanın sesli
+ * ve yazılı kanalı (src/server/asistan-ses) bu kalemleri adı ve tutarıyla göndermez (EL1 planı §3.4: maaş hiç verilmez)
+ */
+export function isPayrollItem(i: Pick<UpcomingItem, "source" | "kind" | "title">): boolean {
+  return i.source === "reminder" && reminderCategory(i.kind, i.title) === "maas";
+}
+
+/** Asistan kanalında maaş kaleminin yerine geçen başlık (ad ve tutar yok) */
+export const PAYROLL_MASK_TITLE = "Maaş ödemesi";
+
+/** Asistan kanalında odemeler'in maaş notu: kaç kalemin gizlendiği (ad ve tutar yok) */
+export const PAYROLL_HIDDEN_NOTE =
+  "Maaş ödemeleri (kişi adı ve tutarı) bu kanalda verilmez: listeye ve özet toplamlarına girmedi, yalnız sayısı burada. Ayrıntı için panelde Ödemeler ekranı.";
+
+/** Maaş kalemini adsız ve tutarsız yapar (öteki kalemler aynen) */
+export function maskPayroll<T extends Pick<UpcomingItem, "source" | "kind" | "title" | "amount" | "detail">>(i: T): T {
+  return isPayrollItem(i) ? { ...i, title: PAYROLL_MASK_TITLE, amount: null, detail: null } : i;
+}
+
+/**
  * Ertelenen dönemin notu: "Ertelendi · asıl tarih 25.10.2026 · <eski not>". Tekrar edenin kopyası da, ertelenen tek
  * seferlik hatırlatıcı da bunu taşır; zaten ertelenmiş olanın notu (ilk asıl tarih) korunur. Nakit planı dönemi
  * asıl günden bulur (`postponedFrom`): 8 Kasım'a ertelenen Eylül KDV-2'si Eylül'ündür.

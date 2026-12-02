@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import { errorTag } from "@/lib/assistant/error-tag";
+import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { fitOutput, foldName, ToolInputError } from "@/lib/mcp/answers/common";
@@ -29,8 +30,10 @@ import { sesAraciIzinli, sesAraciMi, type SesAracAdi } from "./matris";
  * 9. Şube kapsamı: müdür yalnız kendi şubesi; belirteçteki kapsam dışı şube (adı ya da kimliği) istenirse ret.
  *
  * 2-9'dan biri düşerse 403 ve "bu işlem için yetkin yok": hangi denetimin düştüğü yanıtta söylenmez, sunucu günlüğüne
- * yalnız kısa neden yazılır (başlık, belirteç, gövde yazılmaz). Gizli değer ya da belirteç hatası IP başına sayılır;
- * sınırı aşan IP doğrulamaya girmeden 403 alır. Başarılı çağrı İşlem geçmişi'ne kısa satır yazar (araç + dönem).
+ * yalnız kısa neden yazılır (başlık, belirteç, gövde yazılmaz). Yanlış gizli değer IP başına sayılır; sınırı aşan IP'nin
+ * yanlış gizli değerli isteği 403 alır, doğru gizli değer taşıyan istek IP engeline girmez (ElevenLabs'in çıkış adresleri
+ * ortak). Belirteç kişiye bağlı imza olduğu için tahmin edilemez; hatası yalnız günlüğe yazılır. Tek şubelik okumada
+ * `gorunum: "firma"` ret (okumayı "Tümü"ye açardı). Başarılı çağrı İşlem geçmişi'ne kısa satır yazar (araç + dönem).
  */
 
 export const YETKISIZ_METNI = "bu işlem için yetkin yok";
@@ -57,6 +60,13 @@ export interface SesKullanici {
   branchActive: boolean | null;
 }
 
+/** Aracın bağlamı: `maasGizli` bu kanalda hep açık (odemeler maaş kalemini ad ve tutarıyla göndermez) */
+export interface SesAracBaglami {
+  base: string;
+  now: Date;
+  maasGizli: true;
+}
+
 /** Sarılan araç: mevcut tanım (src/server/ai/assistant/read-tools.ts ya da src/server/mcp/tools.ts) */
 export interface SesAraci {
   name: string;
@@ -64,7 +74,7 @@ export interface SesAraci {
   label?: string;
   description: string;
   inputSchema: z.ZodType;
-  run: (args: never, ctx: { base: string; now: Date }) => Promise<Record<string, unknown>>;
+  run: (args: never, ctx: SesAracBaglami) => Promise<Record<string, unknown>>;
 }
 
 export interface CalistirGirdisi {
@@ -154,6 +164,16 @@ export function subeSecimi(
   return { kapsam: tutan[0].id, sube: tutan[0].id };
 }
 
+/**
+ * Okumanın şube görünümü: kapsam tek şubeyse kişinin kayıtlı tercihi ne derse desin bütün alanlar şube kipinde ("firma"
+ * kipi okumayı "Tümü"ye açar: src/lib/branch-view.ts › viewScope); "Tümü"de kişinin tercihi aynen. İstekte panel oturumu
+ * olmadığı için kilit (`effectiveView`) burada kurulur
+ */
+export function subeGorunumu(prefs: BranchViewPrefs, kapsam: BranchScope): BranchViewPrefs {
+  if (kapsam === ALL_BRANCHES) return prefs;
+  return Object.fromEntries(VIEW_AREA_KEYS.map((a) => [a, "sube"])) as BranchViewPrefs;
+}
+
 class SureDoldu extends Error {}
 
 function sureli<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -189,19 +209,17 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
     uyar(neden, { arac: arac ?? "?", ...bilgi });
     return yasak();
   };
-  if (deps.hataSiniri.blocked(ip)) return reddet("ip-siniri");
-
+  // IP sınırı yalnız yanlış gizli değere: bütün meşru çağrılar ElevenLabs'in ortak çıkış adreslerinden gelir, doğru gizli
+  // değer taşıyan istek IP engeline girmez (yoksa yanlış başlıklı 30 istek herkesin asistanını kilitlerdi)
   const gizli = req.headers.get("x-agent-secret");
   if (!gizli || !sabitSureliEsit(gizli, deps.env.AGENT_TOOL_SECRET ?? "")) {
+    if (deps.hataSiniri.blocked(ip)) return reddet("ip-siniri");
     deps.hataSiniri.hit(ip);
     return reddet("gizli-deger");
   }
   const now = deps.now();
   const yuk = belirtecDogrula(req.headers.get("x-asistan-oturum"), deps.env.AGENT_SESSION_SECRET, now);
-  if (!yuk) {
-    deps.hataSiniri.hit(ip);
-    return reddet("belirtec");
-  }
+  if (!yuk) return reddet("belirtec");
   if (!arac) return yok();
 
   const k = await deps.kullanici(yuk.uid);
@@ -222,6 +240,8 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   const secim = subeSecimi(args.sube, kapsam, await deps.subeler());
   if (!secim) return reddet("sube", { uid: k.id });
   if (secim.sube !== undefined) args.sube = secim.sube;
+  // Tek şubelik okumada "firma" görünümü öteki şubeleri de okur (odemeler, tedarikci_ozeti): ret
+  if (secim.kapsam !== ALL_BRANCHES && args.gorunum === "firma") return reddet("gorunum", { uid: k.id });
 
   try {
     const out = await sureli(deps.calistir({ arac: tanim, args, kapsam: secim.kapsam, kullanici: k, base: deps.base(req) }), ARAC_SURESI_MS);

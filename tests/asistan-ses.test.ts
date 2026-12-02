@@ -14,9 +14,11 @@ import { z } from "zod";
 
 import { activityViaLine, activityViaView, isActivityVia } from "../src/lib/activity-via";
 import { OP_NAMES } from "../src/lib/assistant/op-specs";
+import { VIEW_AREA_KEYS } from "../src/lib/branch-view";
 import type { BranchRow } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
+import { isPayrollItem, maskPayroll, PAYROLL_MASK_TITLE, type UpcomingItem } from "../src/lib/reminders";
 import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "../src/lib/mcp/schemas";
 import type { ReadToolDeps } from "../src/server/ai/assistant/read-tools";
 import { createLimiter } from "../src/server/auth/rate-limit";
@@ -26,7 +28,7 @@ import { asistanSesAyariOf, asistanSesOrtamiHazir, VARSAYILAN_ASISTAN_SES_AYARI 
 import { BELIRTEC_OMRU_MS, belirtecDogrula, belirtecUret, sabitSureliEsit, type BelirtecGirdisi } from "../src/server/asistan-ses/belirtec";
 import { adaylarOf, donemOf, KIRPILDI, kisiselAlanMi, paraAlaniMi, paraOkunur, sesVerisi, temizMetin } from "../src/server/asistan-ses/bicim";
 import { elevenLabsAraci, elevenLabsAraclari, GIZLI_BASLIK, OTURUM_BASLIGI, OTURUM_DEGISKENI } from "../src/server/asistan-ses/elevenlabs";
-import { aracIstegi, ARAC_SINIRI, gecerliKapsam, subeSecimi, YETKISIZ_METNI, type AracDeps, type CalistirGirdisi, type GunlukGirdisi, type SesKullanici } from "../src/server/asistan-ses/kapi";
+import { aracIstegi, ARAC_SINIRI, gecerliKapsam, subeGorunumu, subeSecimi, YETKISIZ_METNI, type AracDeps, type CalistirGirdisi, type GunlukGirdisi, type SesKullanici } from "../src/server/asistan-ses/kapi";
 import { ASLA_VERILMEYEN, SES_ARAC_ADLARI, SES_OKUMA_ARACLARI, sesAraciIzinli } from "../src/server/asistan-ses/matris";
 
 const ARAC_GIZLI = "arac-gizli-degeri-en-az-otuz-iki-karakter-uzun-1";
@@ -241,11 +243,19 @@ test("kapı: X-Agent-Secret yok ya da yanlışsa, belirteç yok, sahte ya da sü
   assert.equal(w.calisan.length, 0);
 });
 
-test("kapı: hatalı gizli değer ve belirteç IP başına sayılır; sınırı aşan IP doğru başlıkla da 403", async () => {
+test("kapı: yanlış gizli değer IP başına sayılır; sınırı aşan IP yanlış gizli değerle 403, doğru gizli değer engele girmez", async () => {
   const w = dunya();
-  for (let i = 0; i < 5; i++) await yasakMi(await aracIstegi(istek({}, { "x-agent-secret": "yanlis" }, "198.51.100.7"), "ara", w.deps));
-  await yasakMi(await aracIstegi(istek({}, { "x-agent-secret": ARAC_GIZLI, "x-asistan-oturum": belirtec(1) }, "198.51.100.7"), "ara", w.deps));
+  const ip = "198.51.100.7";
+  for (let i = 0; i < 5; i++) await yasakMi(await aracIstegi(istek({}, { "x-agent-secret": "yanlis" }, ip), "ara", w.deps));
+  assert.deepEqual(w.uyarilar, Array(5).fill("gizli-deger"));
+  await yasakMi(await aracIstegi(istek({}, { "x-agent-secret": "yanlis" }, ip), "ara", w.deps));
+  assert.equal(w.uyarilar.at(-1), "ip-siniri");
+  // Aynı (ElevenLabs'in ortak) çıkış adresinden doğru gizli değer ve geçerli belirteçle gelen çağrı kilitlenmez
+  assert.equal((await aracIstegi(istek({ metin: "süt" }, { "x-agent-secret": ARAC_GIZLI, "x-asistan-oturum": belirtec(1) }, ip), "ara", w.deps)).status, 200);
+  // Doğru gizli değerle bozuk belirteçler IP'yi kilitlemez (belirteç imzası tahmin edilemez; yalnız günlük)
+  for (let i = 0; i < 10; i++) await yasakMi(await aracIstegi(istek({}, { "x-agent-secret": ARAC_GIZLI, "x-asistan-oturum": "bozuk" }, "198.51.100.8"), "ara", w.deps));
   assert.equal((await aracIstegi(istek({ metin: "süt" }, { "x-agent-secret": ARAC_GIZLI, "x-asistan-oturum": belirtec(1) }, "198.51.100.8"), "ara", w.deps)).status, 200);
+  assert.equal(w.uyarilar.filter((u) => u === "belirtec").length, 10);
 });
 
 test("kapı: kullanıcı veritabanından yeniden okunur: yok, pasif, rolü değişmiş, oturum sürümü değişmiş, şubesi kapanmış müdür 403", async () => {
@@ -358,6 +368,20 @@ test("şube kapsamı: müdür yalnız kendi şubesi; başka şube, 'hepsi' ve be
   assert.equal(w.calisan[0].args.sube, "Batı");
   await yasakMi(await aracIstegi(imzali(1, { ...tarih, sube: "Batı" }, { kapsam: ["dogu"] }), "kasa_raporlari", w.deps));
   assert.equal((await aracIstegi(imzali(1, tarih, { kapsam: ["dogu"] }), "kasa_raporlari", w.deps)).status, 200);
+  // Daraltılmış kapsamda "firma" görünümü öteki şubeleri de okurdu: ret; şube kipi ve "hepsi" kapsamında firma geçer
+  w = dunya();
+  await yasakMi(await aracIstegi(imzali(1, { gorunum: "firma" }, { kapsam: ["dogu"] }), "odemeler", w.deps));
+  await yasakMi(await aracIstegi(imzali(3, { gorunum: "firma" }, { kapsam: ["dogu"] }), "tedarikci_ozeti", w.deps));
+  assert.equal(w.calisan.length, 0);
+  assert.equal((await aracIstegi(imzali(1, { gorunum: "sube" }, { kapsam: ["dogu"] }), "odemeler", w.deps)).status, 200);
+  assert.equal(w.calisan[0].kapsam, "dogu");
+  assert.equal((await aracIstegi(imzali(1, { gorunum: "firma" }), "odemeler", w.deps)).status, 200);
+  // Görünüm tercihi: tek şubede bütün alanlar şube kipi, "Tümü"de kişinin tercihi aynen
+  const tercih = { odemeler: "firma", tedarikciler: "firma" } as const;
+  assert.deepEqual(subeGorunumu(tercih, "hepsi"), tercih);
+  const kilit = subeGorunumu(tercih, "dogu");
+  assert.deepEqual(Object.keys(kilit).sort(), [...VIEW_AREA_KEYS].sort());
+  assert.ok(Object.values(kilit).every((v) => v === "sube"));
   // Saf kurallar
   assert.deepEqual(gecerliKapsam("hepsi", KISILER[2]), ["dogu"]);
   assert.equal(gecerliKapsam(["bati"], KISILER[2]), null);
@@ -477,6 +501,19 @@ test("biçim yardımcıları: para alanı, temiz metin, kişisel alan, dönem, a
 
 // ---------------------------------------------------------------- ElevenLabs tanımı
 
+test("maaş kalemi: türü ya da başlığı maaş olan hatırlatıcı adsız ve tutarsız; fatura ve öteki hatırlatıcı aynen", () => {
+  const kalem = (over: Partial<UpcomingItem>) => ({ source: "reminder", kind: "odeme", title: "Kira", detail: "not", amount: 1000, ...over }) as Pick<UpcomingItem, "source" | "kind" | "title" | "detail" | "amount">;
+  const maas = kalem({ kind: "maas", title: "Ayşe maaşı", amount: 28000 });
+  const baslikta = kalem({ kind: "odeme", title: "Ekim avansı Ali", amount: 5000 });
+  assert.equal(isPayrollItem(maas), true);
+  assert.equal(isPayrollItem(baslikta), true, "başlıkta avans / maaş");
+  assert.equal(isPayrollItem(kalem({})), false);
+  assert.equal(isPayrollItem(kalem({ source: "invoice", kind: "fatura", title: "Maaş bordro yazılımı faturası" })), false, "fatura maaş kalemi değil");
+  assert.deepEqual(maskPayroll(maas), { ...maas, title: PAYROLL_MASK_TITLE, amount: null, detail: null });
+  assert.doesNotMatch(JSON.stringify([maskPayroll(maas), maskPayroll(baslikta)]), /Ayşe|Ali|28000|5000/);
+  assert.deepEqual(maskPayroll(kalem({})), kalem({}));
+});
+
 test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod şemasıyla aynı; başlıklar ve adres", () => {
   const tanimlar = elevenLabsAraclari(ARACLAR, { kok: "https://panel.ornek.test/", gizliKimlik: "gizli-kimlik-1" });
   assert.deepEqual(
@@ -489,8 +526,10 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
     assert.equal(t.description, arac.description);
     assert.equal(t.api_schema.method, "POST");
     assert.equal(t.api_schema.url, `https://panel.ornek.test/api/asistan-ses/arac/${arac.name}`);
-    assert.deepEqual(t.api_schema.request_headers, { [GIZLI_BASLIK]: { secret_id: "gizli-kimlik-1" }, [OTURUM_BASLIGI]: OTURUM_DEGISKENI });
-    assert.equal(OTURUM_DEGISKENI, "{{secret__oturum}}");
+    // Oturum başlığı API'nin dinamik değişken biçimi ({ variable_name }); düz metin "{{…}}" başlıkta doldurulmayabilir
+    assert.deepEqual(t.api_schema.request_headers, { [GIZLI_BASLIK]: { secret_id: "gizli-kimlik-1" }, [OTURUM_BASLIGI]: { variable_name: "secret__oturum" } });
+    assert.equal(OTURUM_DEGISKENI, "secret__oturum");
+    assert.doesNotMatch(JSON.stringify(t.api_schema.request_headers), /\{\{/);
     const json = z.toJSONSchema(arac.inputSchema, { io: "input" }) as { properties?: Record<string, { enum?: unknown[] }>; required?: string[] };
     const alanlar = Object.keys(json.properties ?? {});
     const govde = t.api_schema.request_body_schema;

@@ -3,6 +3,7 @@ import "server-only";
 import { cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
+import { maskPayroll } from "@/lib/reminders";
 import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
@@ -52,9 +53,11 @@ type ReadUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
  * Bugün ekranının özeti verilen kişi için (rol denetimi çağıranda: panel asistanında yalnız yönetici; ElevenLabs
  * asistanında kapı, src/server/asistan-ses). Okumalar uçta seçili ya da verilen şubeyle (withBranchScope)
  */
-export async function todayFor(user: ReadUser): ReturnType<ReadToolDeps["today"]> {
+export async function todayFor(user: ReadUser, opts: { maasGizli?: boolean } = {}): ReturnType<ReadToolDeps["today"]> {
   const [data, shifts] = await Promise.all([loadToday(user), safe(todayShifts())]);
-  const tasks = dayTasks(data.facts);
+  // Asistanın sesli ve yazılı kanalı: Ödemeler satırında maaş kalemi adsız ve tutarsız ("Maaş ödemesi"; EL1 planı §3.4)
+  const facts = opts.maasGizli && data.facts.payments ? { ...data.facts, payments: data.facts.payments.map(maskPayroll) } : data.facts;
+  const tasks = dayTasks(facts);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   const shiftText = todayShiftText(shifts ?? []);
