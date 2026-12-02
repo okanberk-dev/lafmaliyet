@@ -37,6 +37,12 @@ export const TASIYICI_BIRLESTIRME_MS = 1_000;
  * aralık dolunca o anki işaret gönderilir. Kasa zaten işaret başına bir kez ve en sık 60 sn'de bir çeker
  */
 export const TASIYICI_ARALIK_MS = 10_000;
+/**
+ * Bir yazımın `after`'ı en çok bu kadar bekler: yalnız kendi dokunuşunu taşıyan turu bekler, o tur bu süreyi aşarsa
+ * bırakır (tur yine sürer; kasa değişikliği en geç bağlantı sorusundan öğrenir). Süren tur (≤ 5 sn) + aralık (≤ 10 sn) +
+ * kendi turu (≤ 5 sn) ~20 sn edebilir; bu sınır `after`'ı rotaların 30/60 sn sınırından uzak tutar
+ */
+export const TASIYICI_BEKLEME_SINIRI_MS = 15_000;
 
 /** Uzaktan'ın kabul ettiği şube kimliği (kasa `api/_menu-isareti.ts` › `MENU_SUBE_RE`) */
 const UZAKTAN_SUBE_RE = /^[a-z0-9-]{1,24}$/;

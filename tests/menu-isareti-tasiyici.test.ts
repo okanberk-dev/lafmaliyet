@@ -302,8 +302,7 @@ test("art arda yazım: aynı anda gelen 20 dokunuş tek tura birleşir; sonraki 
   const p1 = isaretiTasi("marina", f.deps);
   f.isaret.set("marina", "43.1796436000");
   const p2 = isaretiTasi("marina", f.deps);
-  assert.equal(p1, p2);
-  await p2;
+  await Promise.all([p1, p2]);
   assert.equal(f.istekler.length, 4);
   assert.deepEqual(JSON.parse(f.istekler.slice(2).find((r) => r.url.includes("uzaktan.test"))!.body), { sube: "marina", isaret: "43.1796436000" });
   assert.ok(Number(f.istekler[2].headers["x-laf-timestamp"]) - ilk >= TASIYICI_ARALIK_MS / 1000);
@@ -324,11 +323,83 @@ test("art arda yazım: aynı anda gelen 20 dokunuş tek tura birleşir; sonraki 
   while (!yol.birak) await new Promise((r) => setImmediate(r));
   g.isaret.set("tuzla", "8.0");
   const ikinci = isaretiTasi("tuzla", g.deps);
-  assert.equal(ilkTur, ikinci);
   yol.birak();
+  // İlk yazımın çağrısı yalnız kendi turunu bekler: ikinci tur gitmeden biter
+  await ilkTur;
+  assert.deepEqual(g.istekler.filter((r) => r.url.includes("uzaktan.test")).map((r) => JSON.parse(r.body).isaret), ["7.0"]);
   await ikinci;
   const giden = g.istekler.filter((r) => r.url.includes("uzaktan.test")).map((r) => JSON.parse(r.body).isaret);
   assert.deepEqual(giden, ["7.0", "8.0"]);
+});
+
+test("uzun art arda yazım serisi: her çağrı yalnız kendi dokunuşunu taşıyan turu bekler, döngünün bütününü değil", async () => {
+  const { isaretiTasi } = await tasiyici();
+  const f = sahte();
+  // 2 dakika boyunca ~8 sn'de bir kayıt: her çağrının bittiği an, başladığı andan aralık + birleştirme + pay kadar sonra
+  const sureler: number[] = [];
+  const cagrilar: Promise<void>[] = [];
+  let n = 41;
+  for (let i = 0; i < 15; i++) {
+    f.isaret.set("marina", `${n++}.1796436000`);
+    const basla = f.deps.now();
+    cagrilar.push(isaretiTasi("marina", f.deps).then(() => void sureler.push(f.deps.now() - basla)));
+    await f.deps.sleep(8_000);
+  }
+  await Promise.all(cagrilar);
+  assert.equal(sureler.length, 15);
+  // Hiçbir çağrı serinin tamamını (2 dk) beklemez
+  assert.ok(Math.max(...sureler) <= TASIYICI_ARALIK_MS + TASIYICI_BIRLESTIRME_MS + 8_000, String(Math.max(...sureler)));
+  // Serinin son değişikliği yine taşınır; turlar sınırlı (iki tur arası en az 10 sn)
+  const uzaktan = f.istekler.filter((r) => r.url.includes("uzaktan.test"));
+  assert.equal(JSON.parse(uzaktan.at(-1)!.body).isaret, `${n - 1}.1796436000`);
+  const anlar = uzaktan.map((r) => Number(r.headers["x-laf-timestamp"]));
+  for (let i = 1; i < anlar.length; i++) assert.ok(anlar[i] - anlar[i - 1] >= TASIYICI_ARALIK_MS / 1000, `${i}: ${anlar[i] - anlar[i - 1]}`);
+});
+
+test("askıda kalan tur: çağrı bekleme sınırında bırakır, hata fırlatmaz", async () => {
+  const { isaretiTasi } = await tasiyici();
+  const f = sahte();
+  f.deps.fetchImpl = (() => new Promise<Response>(() => {})) as typeof fetch;
+  const deps = { ...f.deps, beklemeSiniriMs: 20 };
+  const once = Date.now();
+  await assert.doesNotReject(isaretiTasi("tuzla", deps));
+  assert.ok(Date.now() - once < 5_000);
+});
+
+test("işlemden sonra: after içinde koşan işlemdeki dokunuşlar işlem bitince bir kez kurulur (sitenin çekmesi)", async () => {
+  const { isaretleriIslemdenSonraTasi, menuIsaretiniTasi } = await tasiyici();
+  const f = sahte();
+  const kurulan: (() => Promise<void>)[] = [];
+  const deps = { ...f.deps, zamanla: (is: () => Promise<void>) => void kurulan.push(is) };
+  // Sarılmadan: dokunuş hemen kurulur (yanıttan sonra)
+  menuIsaretiniTasi(["tuzla"], deps);
+  assert.equal(kurulan.length, 1);
+  kurulan.length = 0;
+  const sonuc = await isaretleriIslemdenSonraTasi(async () => {
+    menuIsaretiniTasi(["marina"], deps);
+    menuIsaretiniTasi(["tuzla", "marina"], deps);
+    await new Promise((r) => setImmediate(r));
+    // İşlem sürerken hiçbir şey kurulmaz
+    assert.equal(kurulan.length, 0);
+    return "tamam";
+  });
+  assert.equal(sonuc, "tamam");
+  assert.equal(kurulan.length, 1);
+  await kurulan[0]();
+  const govdeler = f.istekler.filter((r) => r.url.includes("uzaktan.test")).map((r) => JSON.parse(r.body).sube).sort();
+  assert.deepEqual(govdeler, ["marina", "tuzla"]);
+  // İşlem hata verse de (geri alındı) kurulur: tur işlenmiş işareti okur, değişmediyse yeniden göndermez
+  kurulan.length = 0;
+  await assert.rejects(
+    isaretleriIslemdenSonraTasi(async () => {
+      menuIsaretiniTasi(["marina"], deps);
+      throw new Error("çakışma");
+    }),
+  );
+  assert.equal(kurulan.length, 1);
+  // Kaynak: sitenin çekmesinin işlemi sarılı
+  const sync = read("src/server/site-menu/sync.ts");
+  assert.match(sync, /isaretleriIslemdenSonraTasi\(\(\) => getDb\(\)\.transaction\(\(tx\) => applySiteList/);
 });
 
 test("işaret değişmediyse istek yok; yalnız işaret oynayan şube taşınır (touchBranchMenu yalnız değişen yazımda çağırır)", async () => {
@@ -366,7 +437,7 @@ test("kaynak: touchBranchMenu işareti yazdıktan sonra taşıyıcıyı çağır
   assert.ok(fn.indexOf("menuIsaretiniTasi(branchIds)") > fn.indexOf("insert into integration_state"));
   const t = read("src/server/asilpos/menu-isareti-tasiyici.ts");
   assert.match(t, /import \{ after \} from "next\/server"/);
-  assert.match(t, /after\(async \(\) =>/);
+  assert.match(t, /\(deps\.zamanla \?\? after\)\(async \(\) =>/);
   // Bekletmez: touchBranchMenu taşıyıcıyı await etmez
   assert.ok(!/await menuIsaretiniTasi/.test(src));
 });

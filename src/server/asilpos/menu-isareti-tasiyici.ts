@@ -1,5 +1,7 @@
 import "server-only";
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { after } from "next/server";
 
 import { signedRequest } from "@/lib/karaoke/signature";
@@ -8,6 +10,7 @@ import {
   SITE_ISARET_YOLU,
   siteIsaretGovdesi,
   TASIYICI_ARALIK_MS,
+  TASIYICI_BEKLEME_SINIRI_MS,
   TASIYICI_BIRLESTIRME_MS,
   TASIYICI_ZAMAN_ASIMI_MS,
   tasiyiciSatiri,
@@ -35,6 +38,14 @@ import { siteLinkSecret, siteUrl } from "@/server/site-link";
  * anki işareti okuduğu için art arda değişikliğin sonuncusu da en geç ~10 sn sonra taşınır. Hedefe son başarıyla giden
  * işaret yeniden gönderilmez. Tuzla ve Marina'nın durumu ayrıdır.
  *
+ * **Bekleme:** her yazımın `after`'ı yalnız kendi dokunuşunu taşıyan turu bekler (tur başına bir söz), bütün döngüyü
+ * değil; en çok `TASIYICI_BEKLEME_SINIRI_MS`. Uzun bir art arda yazım serisinde de hiçbir çağrının ömrü rotanın 30/60 sn
+ * sınırına uzamaz; döngü, sonraki turu bekleyen yazımın çağrısında sürer.
+ *
+ * **İşlemden sonra:** `after` içinde koşan bir işlem (sitenin çekmesi: `syncSiteMenu`) dokunuştan sonra da sürebilir;
+ * iç içe `after` hemen başlar ve tur işlenmemiş işareti okuyabilirdi. Böyle işlemler `isaretleriIslemdenSonraTasi` ile
+ * sarılır: işlemin içindeki dokunuşlar biriktirilir, işlem bitince bir kez kurulur.
+ *
  * İstek kapsamı dışında (betik, test) `after` hata verir: hiçbir şey yapılmaz, kasa değişikliği bağlantı sorusundan
  * (tetik C, ≤ 10 dk) öğrenir. İki hedef de kapalıysa `after` bile çağrılmaz.
  */
@@ -51,6 +62,10 @@ export interface TasiyiciDeps {
   readIsaret: (branchId: string) => Promise<string>;
   loadBranch: (branchId: string) => Promise<IsaretSubesi | null>;
   log: (uyari: boolean, satir: string) => void;
+  /** Yanıttan sonraya bırakır (Next `after`); testte sahte */
+  zamanla?: (is: () => Promise<void>) => void;
+  /** Bir çağrının en uzun beklemesi (testte kısa); yoksa `TASIYICI_BEKLEME_SINIRI_MS` */
+  beklemeSiniriMs?: number;
 }
 
 const varsayilanDeps = (): TasiyiciDeps => ({
@@ -76,11 +91,23 @@ export function tasiyiciAcik(env: Env = process.env): boolean {
   return siteLinkSecret(env) !== null || uzaktanPanelAnahtari(env) !== null;
 }
 
+/** Bir turun sözü: o turdan önce gelen dokunuşların çağrıları bunu bekler */
+interface TurSozu {
+  soz: Promise<void>;
+  coz: () => void;
+}
+
+function yeniSoz(): TurSozu {
+  let coz = () => {};
+  const soz = new Promise<void>((r) => (coz = r));
+  return { soz, coz };
+}
+
 interface SubeDurumu {
   /** Son turun bittiği an */
   son: number;
-  /** Son turdan sonra yeni yazım geldi */
-  kirli: boolean;
+  /** Henüz okunmamış dokunuşları taşıyacak tur (son turdan sonra yeni yazım geldi); yoksa null */
+  sonraki: TurSozu | null;
   /** Süren döngü; yoksa null */
   bekleyen: Promise<void> | null;
   /** Döngünün son canlılık anı (askıda kalmış döngüyü tanımak için) */
@@ -100,6 +127,28 @@ export function tasiyiciDurumunuSifirla(): void {
   durumlar.clear();
 }
 
+/** `isaretleriIslemdenSonraTasi`nın biriktirdiği dokunuşlar */
+interface Biriktirici {
+  ids: Set<string>;
+  deps: TasiyiciDeps | null;
+}
+const biriktirici = new AsyncLocalStorage<Biriktirici>();
+
+/**
+ * `fn` (bir işlem) bitene dek içindeki dokunuşları biriktirir, bitince (işlem işlenmiş ya da geri alınmış) bir kez kurar:
+ * tur işlenmemiş işareti okumaz. `after` içinde koşan işlemler (sitenin çekmesi) bununla sarılır. İç içe çağrıda dıştaki
+ * biriktirir
+ */
+export async function isaretleriIslemdenSonraTasi<T>(fn: () => Promise<T>): Promise<T> {
+  if (biriktirici.getStore()) return fn();
+  const b: Biriktirici = { ids: new Set(), deps: null };
+  try {
+    return await biriktirici.run(b, fn);
+  } finally {
+    if (b.ids.size) menuIsaretiniTasi([...b.ids], b.deps ?? undefined);
+  }
+}
+
 /**
  * Yazımın işleminden çağrılır (touchBranchMenu): şubelerin işaretini yanıttan sonra taşır. Hiçbir zaman hata
  * fırlatmaz ve beklemez
@@ -108,7 +157,13 @@ export function menuIsaretiniTasi(branchIds: readonly string[], deps: TasiyiciDe
   try {
     const ids = [...new Set(branchIds)].sort();
     if (!ids.length || !tasiyiciAcik(deps.env)) return;
-    after(async () => {
+    const b = biriktirici.getStore();
+    if (b) {
+      for (const id of ids) b.ids.add(id);
+      b.deps ??= deps;
+      return;
+    }
+    (deps.zamanla ?? after)(async () => {
       await Promise.all(ids.map((id) => isaretiTasi(id, deps)));
     });
   } catch {
@@ -116,30 +171,46 @@ export function menuIsaretiniTasi(branchIds: readonly string[], deps: TasiyiciDe
   }
 }
 
-/** Şubenin işaretini birleştirerek taşır; süren döngü varsa ona katılır. Hata fırlatmaz */
+/**
+ * Şubenin işaretini birleştirerek taşır; süren döngü varsa ona katılır. Yalnız bu dokunuşu taşıyacak turu bekler
+ * (en çok bekleme sınırı kadar). Hata fırlatmaz
+ */
 export function isaretiTasi(branchId: string, deps: TasiyiciDeps = varsayilanDeps()): Promise<void> {
   let st = durumlar.get(branchId);
   if (!st) {
-    st = { son: 0, kirli: false, bekleyen: null, nabiz: 0, dongu: 0, giden: { site: null, uzaktan: null } };
+    st = { son: 0, sonraki: null, bekleyen: null, nabiz: 0, dongu: 0, giden: { site: null, uzaktan: null } };
     durumlar.set(branchId, st);
   }
-  st.kirli = true;
-  if (st.bekleyen && deps.now() - st.nabiz < ASKIDA_MS) return st.bekleyen;
-  st.nabiz = deps.now();
-  st.dongu += 1;
-  const p = surdur(branchId, st, st.dongu, deps);
-  st.bekleyen = p;
-  return p;
+  st.sonraki ??= yeniSoz();
+  const benimTurum = st.sonraki.soz;
+  if (!st.bekleyen || deps.now() - st.nabiz >= ASKIDA_MS) {
+    st.nabiz = deps.now();
+    st.dongu += 1;
+    st.bekleyen = surdur(branchId, st, st.dongu, deps);
+  }
+  return sinirla(benimTurum, deps.beklemeSiniriMs ?? TASIYICI_BEKLEME_SINIRI_MS);
+}
+
+/** Sözü en çok `ms` bekler (gerçek saat; tur sürer, yalnız çağrı bırakır) */
+function sinirla(p: Promise<void>, ms: number): Promise<void> {
+  let zaman: ReturnType<typeof setTimeout> | undefined;
+  const sinir = new Promise<void>((r) => (zaman = setTimeout(r, ms)));
+  return Promise.race([p, sinir]).finally(() => clearTimeout(zaman));
 }
 
 async function surdur(branchId: string, st: SubeDurumu, dongu: number, deps: TasiyiciDeps): Promise<void> {
   try {
-    while (st.kirli) {
+    while (st.sonraki && st.dongu === dongu) {
       await deps.sleep(Math.max(TASIYICI_BIRLESTIRME_MS, st.son + TASIYICI_ARALIK_MS - deps.now()));
       // Beklerken gelen yazımlar bu turun okuduğu işarette; tur sürerken gelen bir sonraki turu ister
-      st.kirli = false;
+      const bu = st.sonraki;
+      st.sonraki = null;
       st.nabiz = deps.now();
-      await tur(branchId, st, deps);
+      try {
+        await tur(branchId, st, deps);
+      } finally {
+        bu?.coz();
+      }
       st.son = deps.now();
       st.nabiz = st.son;
     }

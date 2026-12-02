@@ -2279,6 +2279,12 @@ işareti oynatan yazımdan sonra iki yere haber verir (tasarım §3.5 A ve B, §
   arası en az 10 sn; tur sürerken gelen yazım bir sonraki turu ister ve o tur o anki işareti gönderir, art arda değişikliğin
   sonuncusu da taşınır. Hedefe başarıyla gitmiş işaret yeniden gönderilmez; başarısız hedef sonraki turda yeniden denenir.
   Tuzla ve Marina'nın sınırı ve durumu ayrıdır. Kasa zaten işaret başına bir kez ve en sık 60 sn'de bir çeker.
+- **Bekleme:** her yazımın `after`'ı yalnız kendi dokunuşunu taşıyan turu bekler (tur başına bir söz), döngünün bütününü değil;
+  en çok 15 sn (`TASIYICI_BEKLEME_SINIRI_MS`), sonra bırakır (tur sürer). Uzun bir art arda kayıt serisinde de hiçbir çağrı
+  rotanın 30/60 sn sınırına uzamaz; döngü sonraki turu bekleyen yazımın çağrısında sürer.
+- **İşlemden sonra:** `after` içinde koşan işlem (sitenin çekmesi `syncSiteMenu`: ping, sayfa, Ayarlar, cron) dokunuştan sonra
+  da sürebilir; iç içe `after` hemen başladığından tur işlenmemiş işareti okuyabilirdi. Bu işlem `isaretleriIslemdenSonraTasi`
+  ile sarılıdır: içindeki dokunuşlar biriktirilir, işlem bitince bir kez kurulur.
 - **Hata:** her istek en çok 5 sn bekler, yönlendirme izlenmez. 4xx, 5xx, zaman aşımı ve ağ hatası yutulur; tur günlüğe **tek
   satır** yazar: `[asilpos menu-isareti] sube=marina isaret=41.1796436000 site=200 uzaktan=503` (`-`: gönderilmedi;
   `zaman_asimi`, `ag_hatasi`; başarısızsa uyarı düzeyi). Anahtar, adres ve gövde yazılmaz. İşaret okunamazsa
@@ -2293,7 +2299,8 @@ işareti oynatan yazımdan sonra iki yere haber verir (tasarım §3.5 A ve B, §
   için panelde anahtar silinir.
 - Testler: `tests/menu-isareti-tasiyici.test.ts` (imza iki ucun doğrulayıcısıyla ve paylaşılan vektörlerle; anahtar yok ya da
   kısa → Uzaktan'a istek yok; sitesiz şube → siteye istek yok; 500, 404, 503, zaman aşımı → hata yok, tek satır, sır yok;
-  birleştirme ve 10 sn sınırı; işaret değişmediyse istek yok; Tuzla ve Marina ayrı; anahtar bağlantı yanıtında yok).
+  birleştirme ve 10 sn sınırı; uzun seride her çağrı yalnız kendi turunu bekler; askıda turda çağrı sınırda bırakır; işlemin
+  içindeki dokunuşlar işlem bitince kurulur; işaret değişmediyse istek yok; Tuzla ve Marina ayrı; anahtar bağlantı yanıtında yok).
 
 ### Hata kodları
 

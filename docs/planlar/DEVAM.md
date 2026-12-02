@@ -16,8 +16,8 @@ günlük satırı), sunucu `src/server/asilpos/menu-isareti-tasiyici.ts` (`menuI
 hedef başına son başarılı işaret), çağıran `touchBranchMenu`. Sözleşme iki depodan doğrulandı: site `src/app/api/panel/menu/mark/route.ts`
 (`{branch}`, panel anahtarı, 503/401/403/400/413), kasa `api/_menu-isareti.ts` (`{sube, isaret}`, `verifyPush`, 503 `not_configured`,
 kasanın anahtarı 403). Uzaktan'ın kökü Merkez'inkiyle aynı kural (`uzaktanKoku`, `src/lib/yonetim-host.ts`). Sürüm 0.13.0.
-Bilinen sınır: sitenin pingiyle gelen eşitleme `after` içinde çalıştığından onun dokunuşu iç içe `after`la hemen başlar; ilk turun 1 sn
-beklemesi işlemin bitmesini bekler, daha uzun işlemde o tur eski işareti görür ve değişiklik bağlantı sorusuyla (≤ 10 dk) gelir.
+İnceleme düzeltmeleri: her yazımın `after`'ı yalnız kendi dokunuşunu taşıyan turu bekler (tur başına söz, en çok 15 sn); sitenin
+çekmesinin işlemi `isaretleriIslemdenSonraTasi` ile sarılı (iç içe `after`daki dokunuşlar işlem bitince kurulur, tur işlenmiş işareti okur).
 
 ## Hesap kuralı sürümü metni (2 Aralık 2026; dal hesap-kurali-metni)
 
