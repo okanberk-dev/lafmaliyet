@@ -60,11 +60,15 @@ export interface SesKullanici {
   branchActive: boolean | null;
 }
 
-/** Aracın bağlamı: `maasGizli` bu kanalda hep açık (odemeler maaş kalemini ad ve tutarıyla göndermez) */
+/**
+ * Aracın bağlamı: `maasGizli` bu kanalda hep açık (maaş ve kişisel ücret gitmez; src/lib/kisisel-ucret.ts), personelin
+ * adları kuralın ad denetimi için
+ */
 export interface SesAracBaglami {
   base: string;
   now: Date;
   maasGizli: true;
+  personelAdlari: () => Promise<readonly string[]>;
 }
 
 /** Sarılan araç: mevcut tanım (src/server/ai/assistant/read-tools.ts ya da src/server/mcp/tools.ts) */

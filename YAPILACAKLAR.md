@@ -18,7 +18,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `POST /api/asistan-ses/arac/[ad]` (yalnız 15 okuma aracı, mevcut tanımlar sarılır; maaş, fiyat yazma ve yazma aracı yok), bayrak
   (üç ortam değişkeni + Ayarlar `asistan.settings`, varsayılan kapalı; değilse 404), yanıtta makine değeri + "12.450,50 ₺", enjeksiyon
   kırpma ve kişisel alan maskeleme, ElevenLabs araç JSON'u üreten betik (`scripts/elevenlabs-araclar.ts`, ağ yok), İşlem geçmişinde
-  "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
+  "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Maaş ve kişisel ücret bu kanala hiç gitmez (`src/lib/kisisel-ucret.ts`:
+  ücret sözcükleri ya da personelin adı geçen ödeme ve hatırlatıcı gizli, nakit planının maaş ve SGK notları tutarsız, tek
+  personelde ay özetinin personel tutarı yok). Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
 
 - **Hesap kuralı sürümü metni** (2 Aralık; dal `hesap-kurali-metni`; sürüm 0.12.1): Ayarlar › Hesap kuralı sürümü açıklamasındaki
   "Muhasebe paketi bu kurala henüz geçmedi" cümlesi kalktı (EX1 PR 11c, #276 ile paket ve çalışma kitabı motorun yuvarlanmış değerini

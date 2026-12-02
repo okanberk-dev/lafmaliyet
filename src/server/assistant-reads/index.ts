@@ -3,7 +3,7 @@ import "server-only";
 import { cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
-import { maskPayroll } from "@/lib/reminders";
+import { hatirlaticiBasligi, personelOdemesiMaskele, type KisiselUcretKurali } from "@/lib/kisisel-ucret";
 import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
@@ -53,10 +53,12 @@ type ReadUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
  * Bugün ekranının özeti verilen kişi için (rol denetimi çağıranda: panel asistanında yalnız yönetici; ElevenLabs
  * asistanında kapı, src/server/asistan-ses). Okumalar uçta seçili ya da verilen şubeyle (withBranchScope)
  */
-export async function todayFor(user: ReadUser, opts: { maasGizli?: boolean } = {}): ReturnType<ReadToolDeps["today"]> {
+export async function todayFor(user: ReadUser, opts: { kisiselUcret?: KisiselUcretKurali } = {}): ReturnType<ReadToolDeps["today"]> {
   const [data, shifts] = await Promise.all([loadToday(user), safe(todayShifts())]);
-  // Asistanın sesli ve yazılı kanalı: Ödemeler satırında maaş kalemi adsız ve tutarsız ("Maaş ödemesi"; EL1 planı §3.4)
-  const facts = opts.maasGizli && data.facts.payments ? { ...data.facts, payments: data.facts.payments.map(maskPayroll) } : data.facts;
+  // Asistanın sesli ve yazılı kanalı: Ödemeler satırında kişisel ücret kalemi adsız ve tutarsız ("Personel ödemesi";
+  // src/lib/kisisel-ucret.ts). Panel asistanı kuralı vermez: çıktısı aynı
+  const kural = opts.kisiselUcret;
+  const facts = kural && data.facts.payments ? { ...data.facts, payments: data.facts.payments.map((i) => personelOdemesiMaskele(kural, i)) } : data.facts;
   const tasks = dayTasks(facts);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
@@ -77,15 +79,23 @@ export async function todayFor(user: ReadUser, opts: { maasGizli?: boolean } = {
 
 /**
  * Bekleyen işler verilen kişi için: zilin satırları `notifications`'tan (panel asistanında oturumun zili
- * loadPanelNotifications; oturumsuz ElevenLabs asistanında verilmez), kişinin geciken ve bugünkü hatırlatıcıları
+ * loadPanelNotifications; oturumsuz ElevenLabs asistanında verilmez), kişinin geciken ve bugünkü hatırlatıcıları.
+ * `kisiselUcret` (yalnız ElevenLabs asistanı): başlığı ya da notu kişisel ücret taşıyan hatırlatıcının başlığı
+ * "Kişisel hatırlatıcı (personel)"
  */
-export async function pendingFor(user: ReadUser, notificationsOf: () => Promise<Awaited<ReturnType<typeof loadPanelNotifications>>>): ReturnType<ReadToolDeps["pending"]> {
+export async function pendingFor(
+  user: ReadUser,
+  notificationsOf: () => Promise<Awaited<ReturnType<typeof loadPanelNotifications>>>,
+  opts: { kisiselUcret?: KisiselUcretKurali } = {},
+): ReturnType<ReadToolDeps["pending"]> {
   const now = new Date();
   const [notifications, due] = await Promise.all([notificationsOf(), loadDueReminders(user.id)]);
   return {
     notifications: notifications.map((n) => ({ kind: n.kind, title: n.title, body: n.group === "hatirlatici" ? "" : n.body, timeLabel: n.timeLabel, href: n.href, ...(n.group ? { group: n.group } : {}) })),
     // Notu (serbest metin) okunmaz
-    reminders: due.filter((r) => ["overdue", "today"].includes(dueGroup(r, now))).map((r) => ({ title: r.title, dueDate: r.dueDate, dueTime: r.dueTime })),
+    reminders: due
+      .filter((r) => ["overdue", "today"].includes(dueGroup(r, now)))
+      .map((r) => ({ title: opts.kisiselUcret ? hatirlaticiBasligi(opts.kisiselUcret, r) : r.title, dueDate: r.dueDate, dueTime: r.dueTime })),
   };
 }
 

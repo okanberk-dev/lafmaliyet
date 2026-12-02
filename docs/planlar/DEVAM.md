@@ -19,7 +19,13 @@ Plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` (sahip 2 Aralık'ta 6 kararla ona
 `pendingFor` src/server/assistant-reads), `ayar.ts`, `araclar.ts` (tek kaynak). Uç `src/app/api/asistan-ses/arac/[ad]/route.ts`.
 İşlem geçmişi: `runViaAsistanSes`, görünüş `src/lib/activity-via.ts`. Kararlar: muhasebeci Bugün'ü açamadığı için `bugun_ozeti`
 ona kapalı; `asilpos_durumu`, `urun_karliligi`, `zam_etkisi` yalnız yönetici; `ara` muhasebe.oku; çok şubeli daraltılmış kapsamda
-şube adı zorunlu; bu kanalda zil okunmaz. Sürüm artmadı. Testler `tests/asistan-ses.test.ts`, `tests/asistan-ses-db.test.ts`.
+şube adı zorunlu; bu kanalda zil okunmaz. Kişisel ücret (güvenlik doğrulaması sonrası; sözleşmede "Kişisel ücret"):
+`src/lib/kisisel-ucret.ts` yalnız bu kanalda (`maasGizli`): başlık ya da notta ücret sözcükleri (maaş, avans, ücret, yevmiye,
+ikramiye, prim, …) ya da personelin adı (staff, etkin ve pasif, bütün şubeler) geçen kalem `odemeler`'den ve toplamdan çıkar
+(`gizliKalem`), `bugun_ozeti`nde "Personel ödemesi", `bekleyen_isler`'de "Kişisel hatırlatıcı (personel)"; nakit planının maaş ve
+SGK notları tutarsız; `ay_ozeti` tek tam zamanlı personelde personel tutarı null. MCP ve panel asistanının çıktısı ve ekrandaki
+`reminderCategory` aynen (`isPayrollItem` / `maskPayroll` kalktı). Sürüm artmadı. Testler `tests/asistan-ses.test.ts`,
+`tests/asistan-kisisel-ucret.test.ts`, `tests/asistan-ses-db.test.ts`.
 
 ## Hesap kuralı sürümü metni (2 Aralık 2026; dal hesap-kurali-metni)
 

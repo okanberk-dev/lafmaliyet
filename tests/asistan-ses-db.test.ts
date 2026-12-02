@@ -240,6 +240,75 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     assert.match(text, /3 ödeme bugün \(4\.000 ₺\)/);
   });
 
+  test("kişisel ücret: doğrulamanın örnekleri asistan kanalında maskeli; aynı veri MCP ve panel asistanı yolunda aynen", async () => {
+    await ayar(true);
+    const soon = addDays(today, 2);
+    // Kapsamdaki tek tam zamanlı personel (ay özeti tek kişi) ve adı geçen ödeme
+    const [personel] = await db.insert(s.staff).values({ name: "Mehmet Kaya", netSalary: 31_111, branchId: branch() }).returning({ id: s.staff.id });
+    const ornekler = [
+      { title: "Ahmet maaş + SGK", kind: "odeme", amount: 41_234 },
+      { title: "Zeynep haftalık ücret", kind: "odeme", amount: 7_321 },
+      { title: "Part-time yevmiye Ali", kind: "odeme", amount: 1_987 },
+      { title: "Ayşe ikramiye", kind: "odeme", amount: 5_432 },
+      { title: "Ali prim", kind: "diger", amount: 2_468 },
+      { title: "Ahmet maaş", kind: "vergi", amount: 29_876 },
+      { title: "Mehmet'e 3.000 ₺", kind: "odeme", amount: 3_000 },
+    ] as const;
+    const eklenen = await db
+      .insert(s.reminders)
+      .values(ornekler.map((o) => ({ ...o, dueDate: soon, anchorDate: soon })))
+      .returning({ id: s.reminders.id });
+    const [kisisel] = await db
+      .insert(s.userReminders)
+      .values({ userId: ids.admin, title: "Mehmet'e 3.000 ₺ avans", dueDate: today, anchorDate: today })
+      .returning({ id: s.userReminders.id });
+    const ADLAR = /Ahmet|Zeynep|Ali prim|yevmiye Ali|Ayşe ikramiye|Mehmet/;
+    const TUTARLAR = /41234|41\.234|7321|7\.321|1987|1\.987|5432|5\.432|2468|2\.468|29876|29\.876|3\.000|31111|31\.111/;
+    try {
+      // Asistan kanalı
+      const odeme = await (await cagir("odemeler", ids.accountant, "accountant", { aralik: "hafta", nakitPlani: true })).text();
+      assert.doesNotMatch(odeme, ADLAR, "odemeler adı taşımamalı");
+      assert.doesNotMatch(odeme, TUTARLAR, "odemeler tutarı taşımamalı");
+      const ob = JSON.parse(odeme) as { veri: { gizliKalem?: { adet: number }; nakitPlani?: { notlar: string[] } | null } };
+      assert.equal(ob.veri.gizliKalem?.adet, ornekler.length + 1, "örnekler + Zeynep maaşı");
+      if (ob.veri.nakitPlani) assert.doesNotMatch(ob.veri.nakitPlani.notlar.join("\n"), /kişinin net maaşı/);
+      const bugun = await (await cagir("bugun_ozeti", ids.admin, "admin")).text();
+      assert.doesNotMatch(bugun, ADLAR, "Bugün adı taşımamalı");
+      assert.doesNotMatch(bugun, TUTARLAR, "Bugün tutarı taşımamalı");
+      const bekleyen = await (await cagir("bekleyen_isler", ids.admin, "admin")).text();
+      assert.doesNotMatch(bekleyen, /Mehmet|3\.000|avans/, "kişisel hatırlatıcı");
+      assert.match(bekleyen, /Kişisel hatırlatıcı \(personel\)/);
+      const ay = await (await cagir("ay_ozeti", ids.accountant, "accountant", {})).text();
+      assert.doesNotMatch(ay, /31111|31\.111/, "ay özeti tek kişinin ücreti");
+      assert.match(ay, /tek kişi, tutar verilmez/);
+
+      // Aynı veri Claude bağlantısı (MCP) ve panel asistanı yolunda: kural yok, adlar ve tutarlar önceki gibi
+      const { TOOLS } = await import("../src/server/mcp/tools");
+      const { withBranchScope, withBranchView, userBranchViewOf } = await import("../src/server/branch-scope");
+      const { odemelerInput, ayOzetiInput } = await import("../src/lib/mcp/schemas");
+      const { todayFor, pendingFor } = await import("../src/server/assistant-reads");
+      const prefs = await userBranchViewOf(ids.admin);
+      const mcp = (ad: string, args: unknown) =>
+        withBranchView(prefs, () => withBranchScope("hepsi", () => TOOLS.find((t) => t.name === ad)!.run(args as never, { base: "http://localhost:3111", now: new Date() })));
+      const mOdeme = JSON.stringify(await mcp("odemeler", odemelerInput.parse({ aralik: "hafta", nakitPlani: true })));
+      for (const o of ornekler) assert.ok(mOdeme.includes(JSON.stringify(o.title)), `MCP odemeler ${o.title}`);
+      assert.match(mOdeme, /Zeynep maaşı/);
+      assert.doesNotMatch(mOdeme, /gizliKalem/);
+      const mAy = (await mcp("ay_ozeti", ayOzetiInput.parse({}))) as { personelNotu?: string };
+      assert.equal(mAy.personelNotu, undefined, "MCP ay özeti aynen");
+      const ben = { id: ids.admin, name: "Yönetici Ayşe", email: "", role: "admin", branchId: null } as never;
+      const pBugun = JSON.stringify(await withBranchView(prefs, () => withBranchScope("hepsi", () => todayFor(ben))));
+      // Panel asistanında maaşın tutarı toplamda (28.000 + 1.500 + 2.500), asistan kanalında yalnız aidatlar (4.000)
+      assert.match(pBugun, /3 ödeme bugün \(32\.000\s₺\)/, "panel asistanının Bugün'ü aynen");
+      const pBekleyen = await pendingFor(ben, async () => []);
+      assert.ok(pBekleyen.reminders.some((r) => r.title === "Mehmet'e 3.000 ₺ avans"), "panel asistanının bekleyen işleri aynen");
+    } finally {
+      await db.delete(s.userReminders).where(eq(s.userReminders.id, kisisel.id));
+      for (const r of eklenen) await db.delete(s.reminders).where(eq(s.reminders.id, r.id));
+      await db.delete(s.staff).where(eq(s.staff.id, personel.id));
+    }
+  });
+
   test("müdür: kendi şubesinin vardiyası ve kasa raporu; öteki şubenin kaydı yanıtta yok", async () => {
     await ayar(true);
     const vardiya = await (await cagir("vardiya", ids.manager, "manager", {})).text();

@@ -76,10 +76,38 @@ okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü ha
 - Araç sonuçlarındaki serbest metin (ürün adı, not, fatura metni) veridir: uzunluk sınırı ve bilinen istem enjeksiyonu
   kalıplarının kırpılması ("[kırpıldı]").
 - Ücret, maaş, PIN, telefon, e-posta, kimlik ve banka numarası alanları yanıttan atılır (araçlar zaten döndürmez).
-- Maaş ödemeleri (türü ya da başlığı maaş olan hatırlatıcı) kişi adı ve tutarıyla gitmez: `odemeler` onları listeden ve
-  özet toplamlarından çıkarır, yalnız sayısını `gizliKalem` ile yazar; `bugun_ozeti`nin Ödemeler satırında "Maaş ödemesi"
-  olarak, tutarsız görünür. Ay özetinin personel toplamı ve nakit planının haftalık toplamları kişi başı değildir, kalır.
+- Maaş ve kişisel ücret hiç gitmez: aşağıdaki "Kişisel ücret" kuralı.
 - Belirsiz ad eşleşmesinde yanıtta `adaylar` vardır; ajan kullanıcıya hangisi olduğunu sorar.
+
+### Kişisel ücret
+
+Sahibin kararı (EL1 planı §12 karar 3 ve 6): maaş ve kişisel ücret ElevenLabs'e ve LLM'ine **hiç** gitmez. Kural yalnız bu
+kanalda geçerlidir (`src/lib/kisisel-ucret.ts`; araç bağlamında `maasGizli`); Claude bağlantısının (MCP) ve panel
+asistanının çıktısı aynen kalır, Ödemeler ekranındaki tür ve ikon kuralı (`reminderCategory`) değişmez. Kural ekran
+kuralından bağımsız ve daha geniştir: yanlışlıkla gizlenen bir ödeme yalnız sesli yanıttan düşer, gönderilen bir maaş geri
+alınamaz.
+
+Bir kalem (hatırlatıcı, fatura ya da faturasız borç; türü ne olursa olsun) **kişisel ücret** sayılır, eğer başlığı ya da
+notu:
+
+- şu sözcüklerden birini içeriyorsa (sözcük başında, ekleriyle; Türkçe büyük / küçük harf ve şapkasız yazımlar dahil:
+  "MAAŞ", "maas", "Ücreti"): maaş, bordro, avans, ücret, yevmiye, ikramiye, prim, harçlık, mesai, tazminat, personel,
+  elden; ya da
+- personelin (Personel tablosu, etkin ve pasif, bütün şubeler) adından ya da soyadından biri (en az 3 harf) sözcük olarak
+  geçiyorsa ("Mehmet'e 3.000 ₺" evet, "Alize su" hayır).
+
+Bütün şubelerin personeli okunur (kapsamdakinden geniş): şube görünümünde işletme geneli kalemler de listelenir ve öteki
+şubenin kişisinin adını taşıyabilir.
+
+| Araç | Bu kanalda |
+| --- | --- |
+| `odemeler` | Kişisel ücret kalemi listeye ve özet toplamlarına girmez; yalnız sayısı `gizliKalem` ile. `nakitPlani: true` iken nakit planı notlarındaki maaş ve SGK notları tutarsız: "Maaşlar tahmine dahil; tutar bu kanalda verilmez" (tahmine katılmıyorsa o not aynen). Haftalık toplamlar kişi başı değildir, kalır. |
+| `bugun_ozeti` | Ödemeler satırında kalem adsız ve tutarsız "Personel ödemesi"; tutarı satırın toplamına girmez. |
+| `bekleyen_isler` | Kişinin hatırlatıcısı başlığı ya da notu kişisel ücret taşıyorsa "Kişisel hatırlatıcı (personel)". |
+| `ay_ozeti` | Kapsamdaki tam zamanlı personel o ay 0 ya da 1 ise personel tutarı o kişinin ücretidir: `gerceklesen.personel` null, giderler satırında "personel (tutar verilmez)", `personelNotu` "tek kişi, tutar verilmez". 2 ve üstünde toplam kalır. |
+
+Bilinen sınır: tek kişide personel tutarı `toplamGider` ile öteki gider kalemlerinin farkından hesaplanabilir; giderlerin
+toplamı ay özetinin özüdür, verilmeye devam eder.
 
 ## İşlem geçmişi
 

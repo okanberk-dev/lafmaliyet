@@ -18,7 +18,6 @@ import { VIEW_AREA_KEYS } from "../src/lib/branch-view";
 import type { BranchRow } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
-import { isPayrollItem, maskPayroll, PAYROLL_MASK_TITLE, type UpcomingItem } from "../src/lib/reminders";
 import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "../src/lib/mcp/schemas";
 import type { ReadToolDeps } from "../src/server/ai/assistant/read-tools";
 import { createLimiter } from "../src/server/auth/rate-limit";
@@ -500,19 +499,6 @@ test("biçim yardımcıları: para alanı, temiz metin, kişisel alan, dönem, a
 });
 
 // ---------------------------------------------------------------- ElevenLabs tanımı
-
-test("maaş kalemi: türü ya da başlığı maaş olan hatırlatıcı adsız ve tutarsız; fatura ve öteki hatırlatıcı aynen", () => {
-  const kalem = (over: Partial<UpcomingItem>) => ({ source: "reminder", kind: "odeme", title: "Kira", detail: "not", amount: 1000, ...over }) as Pick<UpcomingItem, "source" | "kind" | "title" | "detail" | "amount">;
-  const maas = kalem({ kind: "maas", title: "Ayşe maaşı", amount: 28000 });
-  const baslikta = kalem({ kind: "odeme", title: "Ekim avansı Ali", amount: 5000 });
-  assert.equal(isPayrollItem(maas), true);
-  assert.equal(isPayrollItem(baslikta), true, "başlıkta avans / maaş");
-  assert.equal(isPayrollItem(kalem({})), false);
-  assert.equal(isPayrollItem(kalem({ source: "invoice", kind: "fatura", title: "Maaş bordro yazılımı faturası" })), false, "fatura maaş kalemi değil");
-  assert.deepEqual(maskPayroll(maas), { ...maas, title: PAYROLL_MASK_TITLE, amount: null, detail: null });
-  assert.doesNotMatch(JSON.stringify([maskPayroll(maas), maskPayroll(baslikta)]), /Ayşe|Ali|28000|5000/);
-  assert.deepEqual(maskPayroll(kalem({})), kalem({}));
-});
 
 test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod şemasıyla aynı; başlıklar ve adres", () => {
   const tanimlar = elevenLabsAraclari(ARACLAR, { kok: "https://panel.ornek.test/", gizliKimlik: "gizli-kimlik-1" });
