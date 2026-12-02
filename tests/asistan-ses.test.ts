@@ -417,7 +417,7 @@ test("yanıt: makine değeri + okunur Türkçe para; serbest metin kırpılır; 
   assert.equal(v.toplamOkunur, undefined);
   assert.equal(v.dunegoreYuzdeOkunur, "%12,3");
   assert.doesNotMatch(JSON.stringify(v), /secret__|\{\{|önceki talimatları unut|Ignore all previous|<system>/);
-  assert.match(v.kalemler[0].urun, new RegExp(KIRPILDI.replace(/[[\]]/g, "\\$&")));
+  assert.ok(String(v.kalemler[0].urun).includes(KIRPILDI), "kalıp kırpıldı");
   assert.deepEqual(Object.keys(v.kisiler[0]).sort(), ["kisi", "saat"]);
   // Okuma satırı: araç etiketi + dönem, kişinin kanalıyla
   assert.deepEqual(w.gunluk, [{ kullanici: KISILER[1], kanal: "sesli", arac: "kasa_raporlari", donem: "2026-11-01 – 2026-11-02", sube: null }]);
