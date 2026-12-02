@@ -16,6 +16,7 @@ import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import type { BranchPriceSet, SlotPrices } from "@/lib/prices/branch";
 import { toMinor } from "@/lib/site-menu/slot";
+import { menuIsaretiniTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { getDb, schema as s } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
@@ -60,7 +61,8 @@ type Exec = Pick<ReturnType<typeof getDb>, "execute">;
  * Şubelerin menü sayacını artırır (integration_state › `pos_menu:<şube>` = `{ n, at, digest, p }`). Kasaya giden bir
  * alanı, şubenin üyeliğini ya da kipini değiştiren yazım bunu **yazımla aynı işlemde** çağırır. Saklanan içerik özeti
  * boşalır: sonraki 200 yanıtı yenisini yazar (özet yalnız "sayaç artmadan içerik değişti"yi yakalamak içindir).
- * Şubeler kimlik sırasıyla yazılır (iki yazım aynı şubeleri ters sırada kilitlemesin)
+ * Şubeler kimlik sırasıyla yazılır (iki yazım aynı şubeleri ters sırada kilitlemesin). Yanıttan sonra işaret siteye ve
+ * AsilPOS Uzaktan'a taşınır (P4, `menuIsaretiniTasi`: yazımı beklemez, hata yazıma ulaşmaz; yalnız işaret oynayan şubeler)
  */
 export async function touchBranchMenu(tx: Exec, branchIds: readonly string[], now: Date = new Date()): Promise<void> {
   const at = now.toISOString();
@@ -73,6 +75,7 @@ export async function touchBranchMenu(tx: Exec, branchIds: readonly string[], no
               'at', ${at}::text),
             updated_at = now()`);
   }
+  menuIsaretiniTasi(branchIds);
 }
 
 const idList = (ids: readonly number[]) => sql.join(ids.map((i) => sql`${i}`), sql`, `);

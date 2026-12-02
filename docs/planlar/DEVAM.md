@@ -9,6 +9,16 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## P4 (2 Aralık 2026): menü işaretinin taşıyıcıları (dal p4-menu-isaret-tasiyicilari)
+
+Tasarım `kasa-menu-panelden.md` §3.5 A ve B, §6.1, §11.1 P4. Saf kurallar `src/lib/menu/isaret-tasiyici.ts` (anahtar, hedefler, gövdeler,
+günlük satırı), sunucu `src/server/asilpos/menu-isareti-tasiyici.ts` (`menuIsaretiniTasi` → `after`; şube başına birleştirme döngüsü,
+hedef başına son başarılı işaret), çağıran `touchBranchMenu`. Sözleşme iki depodan doğrulandı: site `src/app/api/panel/menu/mark/route.ts`
+(`{branch}`, panel anahtarı, 503/401/403/400/413), kasa `api/_menu-isareti.ts` (`{sube, isaret}`, `verifyPush`, 503 `not_configured`,
+kasanın anahtarı 403). Uzaktan'ın kökü Merkez'inkiyle aynı kural (`uzaktanKoku`, `src/lib/yonetim-host.ts`). Sürüm 0.14.0 (main EX1 PR 10 ile 0.13.0'a çıktı).
+İnceleme düzeltmeleri: her yazımın `after`'ı yalnız kendi dokunuşunu taşıyan turu bekler (tur başına söz, en çok 15 sn); sitenin
+çekmesinin işlemi `isaretleriIslemdenSonraTasi` ile sarılı (iç içe `after`daki dokunuşlar işlem bitince kurulur, tur işlenmiş işareti okur).
+
 ## EX1-PR10 (2 Aralık 2026): hesap kuralı sürümü 3, personel maliyeti yasal bordrodan (dal ex1-pr10-personel-bordrodan)
 
 Plan §3 PR 10 (H1, H9). Sürüm 3 = sürüm 2 + personel maliyeti yasal bordrodan. `src/lib/bordro/payroll.ts`: `legalPayslip(net, ay,

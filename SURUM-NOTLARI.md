@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.14.0 (2 Aralık 2026)
+
+**AsilPOS**
+- Panelde yaptığınız menü değişikliği (fiyat, ad, ürün, kategori, menüden kaldırma) kasaya artık dakikalar içinde gelir (menüsünü panelden alan şubelerde): panel değişikliği kaydeder kaydetmez siteye (Tuzla ve Marina) haber verir, kasa bunu görüp menüyü en geç bir buçuk dakikada çeker. Eskiden kasa ancak 10 dakikada bir soruyordu. AsilPOS Uzaktan anahtarı Vercel'e girildiğinde sitesi olmayan şubelerde de aynı hız Uzaktan üzerinden gelir. Site ya da Uzaktan o an yanıt vermese de kaydınız etkilenmez.
+
 ## 0.13.0 (2 Aralık 2026)
 
 **Personel ve hesap kuralı**
