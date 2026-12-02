@@ -1,9 +1,10 @@
 // Sitenin kopyasının aynası (GEÇ-Marina-b ve c; tasarım docs/planlar/kasa-menu-panelden.md §2.2, §2.3 madde 5, §5.3;
 // saf kurallar src/lib/menu/site-aynasi.ts), saf kurallar ve kaynaktan sabitlenenler:
-// - şube fiyatı aynası: yeni, değişen ve aynı değer; panelin anı gelmemiş satırı ezilmez ve silinmez; aynı andaki
-//   yürürlüğe girmiş panel satırı (bağlı kalemde okunmaz) sitenin satırına döner; sitenin listesinde artık olmayan satır
-//   (iptal) anı geçmiş olsa da silinir, boş liste hiçbir şey silmez; ana şube (Tuzla) ve sitesiz şube yazılmaz; Tuzla ile
-//   Marina ayrı; yazımın yanıtı yalnız kendi kalemini ve şubesini, kalemin bağlanması yalnız kendi kalemini değiştirir;
+// - şube fiyatı aynası: yeni, değişen ve aynı değer; panelin satırı (ileri ya da yürürlüğe girmiş) hiçbir yolda ezilmez ve
+//   silinmez, aynı andaki sitenin satırı yan ana (bir milisaniye sonrasına) yazılır ve bağlı kalemde okunan odur; sitenin
+//   listesinde artık olmayan satır (iptal) anı geçmiş olsa da silinir; boş liste koruması bütün yollarda (tam liste boş,
+//   kapsamda kalemin satırı yok: hiçbir şey silinmez); ana şube (Tuzla) ve sitesiz şube yazılmaz; Tuzla ile Marina ayrı;
+//   yazımın yanıtı yalnız kendi kalemini ve şubesini, kalemin bağlanması yalnız kendi kalemini değiştirir;
 // - kopyanın farkı: yalnız kasaya giden alan (sitedeki kategori, sıra, kategori adı ve sitenin kategorileri) değişince;
 // - kasanın geçiş raporu: ayna yokken Marina'nın fiyat farkı engeldir (panelKipiEngeli), ayna yazılınca kalkar;
 // - kaynak: çekme aynayı ve işareti aynı işlemde, menü kilidi altında yazar; P4 taşıyıcısının sarmalı yerinde.
@@ -17,7 +18,7 @@ import { test } from "node:test";
 
 import { panelKipiEngeli, type SaklananGecisRaporu } from "../src/lib/menu/gecis-raporu";
 import { branchMenu } from "../src/lib/menu/sale-items";
-import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, siteKopyaFarki, type MevcutSubeFiyati } from "../src/lib/menu/site-aynasi";
+import { AYNA_ANA_SUBE, AYNA_YAN_AN_MS, aynaSilebilir, planSiteFiyatAynasi, siteAdi, siteKopyaFarki, type MevcutSubeFiyati } from "../src/lib/menu/site-aynasi";
 import { branchPriceAt, rowsOf } from "../src/lib/prices/branch";
 import type { SiteBranchPrice } from "../src/lib/site-menu/schema";
 
@@ -49,7 +50,8 @@ const have = (saleItemId: number, branchId: string, priceMinor: number | null, p
   source,
 });
 const plan = (siteRows: SiteBranchPrice[], existing: MevcutSubeFiyati[] = [], extra: Partial<Parameters<typeof planSiteFiyatAynasi>[0]> = {}) =>
-  planSiteFiyatAynasi({ siteRows, bound: BOUND, branches: BRANCHES, existing, now: NOW, ...extra });
+  planSiteFiyatAynasi({ siteRows, bound: BOUND, branches: BRANCHES, existing, ...extra });
+const yan = (iso: string) => new Date(Date.parse(iso) + AYNA_YAN_AN_MS).toISOString();
 
 test("ayna: yeni satır eklenir, değişen güncellenir, aynı değer yazılmaz", () => {
   const site = [row("mnu-0001", "marina", 21_000, 23_000, PAST), row("mnu-0002", "marina", 9_000, 0, FUTURE)];
@@ -81,10 +83,14 @@ test("ayna: yeni satır eklenir, değişen güncellenir, aynı değer yazılmaz"
   assert.deepEqual(plan([row("mnu-0001", "marina", 1, 0, PAST), row("mnu-0001", "marina", 2, 0, PAST)]).ekle.map((r) => r.priceMinor), [2]);
 });
 
-test("ayna: panelin anı gelmemiş satırı ezilmez ve silinmez; sitenin listesinde olmayan satır anı geçmiş olsa da silinir", () => {
-  // Aynı anda panelin satırı (ileri tarihli): sitenin satırı atlanır, sayısı döner, işaret oynamaz
+test("ayna: panelin satırı ezilmez ve silinmez (sitenin satırı yan ana); sitenin listesinde olmayan satır anı geçmiş olsa da silinir", () => {
+  // Aynı anda panelin satırı (ileri tarihli): ezilmez, sitenin satırı bir milisaniye sonrasına eklenir
   const clash = plan([row("mnu-0001", "marina", 21_000, 0, FUTURE)], [have(1, "marina", 19_000, 0, FUTURE, "panel")]);
-  assert.deepEqual([clash.ekle, clash.guncelle, clash.devral, clash.sil, clash.paneleDokunulmadi, clash.degisen], [[], [], [], [], 1, []]);
+  assert.deepEqual(clash.ekle.map((r) => [r.saleItemId, r.branchId, r.priceMinor, r.effectiveFrom]), [[1, "marina", 21_000, yan(FUTURE)]]);
+  assert.deepEqual([clash.guncelle, clash.sil, clash.yanAn, clash.paneleDokunulmadi], [[], [], 1, 0]);
+  // Yan an da panelin satırıysa sitenin satırı atlanır (sayısı döner, işaret oynamaz)
+  const full = plan([row("mnu-0001", "marina", 21_000, 0, FUTURE)], [have(1, "marina", 19_000, 0, FUTURE, "panel"), have(1, "marina", 19_500, 0, yan(FUTURE), "panel")]);
+  assert.deepEqual([full.ekle, full.guncelle, full.sil, full.paneleDokunulmadi, full.degisen], [[], [], [], 1, []]);
   // Sitede olmayan panel satırı silinmez (ileri ya da geçmiş)
   const other = row("mnu-0002", "marina", 9_000, 0, PAST);
   const panelOnly = plan([other], [have(1, "marina", 19_000, 0, FUTURE, "panel"), have(1, "marina", 18_000, 0, PAST, "panel")]);
@@ -100,25 +106,56 @@ test("ayna: panelin anı gelmemiş satırı ezilmez ve silinmez; sitenin listesi
     { saleItemId: 2, branchIds: ["marina"] },
   ]);
   // İncelemenin örneği: 3 Ara 05:00'in satırı 2 Ara 23:00'te sitede iptal edildi, sonraki çekme 3 Ara 06:00'da: silinir
+  // (kuralda an koşulu yok: anı geçmiş satır da)
   const cancelledAt = "2026-12-03T02:00:00.000Z";
-  const late = plan([other], [have(1, "marina", 21_000, 0, cancelledAt)], { now: new Date("2026-12-03T03:00:00.000Z") });
+  const late = plan([other], [have(1, "marina", 21_000, 0, cancelledAt)]);
   assert.deepEqual(late.sil, [{ saleItemId: 1, branchId: "marina", effectiveFrom: cancelledAt }]);
   // Boş liste (kapsamsız): sitenin veritabanı boş ya da yanlış olabilir, hiçbir şey silinmez
   const empty = plan([], [have(1, "marina", 21_000, 0, FUTURE), have(1, "marina", 20_000, 0, PAST)]);
   assert.deepEqual([empty.sil, empty.degisen], [[], []]);
 });
 
-test("ayna: aynı andaki yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış) sitenin satırına döner", () => {
+test("ayna: aynı andaki yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış) ezilmez; sitenin satırı yan ana yazılır", () => {
   // Kalem bağsızken Marina'ya 3 Ara 05:00'ten panel fiyatı yazıldı; sonra aynı anda satırı olan site kalemine bağlandı
   const at = "2026-12-03T02:00:00.000Z";
-  const now = new Date("2026-12-04T09:00:00.000Z");
-  const p = plan([row("mnu-0001", "marina", 21_000, 23_000, at)], [have(1, "marina", 19_000, 0, at, "panel")], { now });
-  assert.deepEqual(p.devral.map((r) => [r.saleItemId, r.branchId, r.priceMinor, r.priceMinorL, r.effectiveFrom]), [[1, "marina", 21_000, 23_000, at]]);
-  assert.deepEqual([p.ekle, p.guncelle, p.sil, p.paneleDokunulmadi], [[], [], [], 0]);
+  const p = plan([row("mnu-0001", "marina", 21_000, 23_000, at)], [have(1, "marina", 19_000, 0, at, "panel")]);
+  assert.deepEqual(p.ekle.map((r) => [r.saleItemId, r.branchId, r.priceMinor, r.priceMinorL, r.effectiveFrom]), [[1, "marina", 21_000, 23_000, yan(at)]]);
+  assert.deepEqual([p.guncelle, p.sil, p.yanAn, p.paneleDokunulmadi], [[], [], 1, 0]);
   assert.deepEqual(p.degisen, [{ saleItemId: 1, branchIds: ["marina"] }]);
-  // Dönüştükten sonra sitenin satırıdır: aynı değer yeniden yazılmaz
-  const again = plan([row("mnu-0001", "marina", 21_000, 23_000, at)], [have(1, "marina", 21_000, 23_000, at)], { now });
-  assert.deepEqual([again.devral, again.guncelle, again.degisen], [[], [], []]);
+  // Yan andaki sitenin satırı aynadır: aynı değer yeniden yazılmaz; değişen değer güncellenir; panelinki silinmez
+  const kept = [have(1, "marina", 19_000, 0, at, "panel"), have(1, "marina", 21_000, 23_000, yan(at))];
+  const again = plan([row("mnu-0001", "marina", 21_000, 23_000, at)], kept);
+  assert.deepEqual([again.ekle, again.guncelle, again.sil, again.degisen], [[], [], [], []]);
+  const changed = plan([row("mnu-0001", "marina", 21_500, 23_000, at)], kept);
+  assert.deepEqual(changed.guncelle.map((r) => [r.priceMinor, r.effectiveFrom]), [[21_500, yan(at)]]);
+  assert.deepEqual(changed.sil, []);
+  // Sitede iptal edildi: yalnız yan andaki sitenin satırı silinir, panelinki kalır
+  const cancelled = plan([row("mnu-0002", "marina", 9_000, 0, PAST)], kept);
+  assert.deepEqual(cancelled.sil, [{ saleItemId: 1, branchId: "marina", effectiveFrom: yan(at) }]);
+  // Okuyucu (bağlı kalemde yalnız sitenin satırları; loadBranchMenu): sitenin o andaki fiyatı geçerli
+  const base = { priceMinor: 20_000, priceMinorL: 22_000 };
+  const siteOnly = kept.filter((k) => k.source === "site").map((k) => ({ ...k, id: "mnu-0001", branch: "marina", createdAt: null }));
+  assert.deepEqual(branchPriceAt(base, siteOnly, Date.parse("2026-12-04T09:00:00.000Z")), { priceMinor: 21_000, priceMinorL: 23_000, from: yan(at) });
+});
+
+test("ayna: boş liste koruması bütün yollarda aynı (aynaSilebilir)", () => {
+  const existing = [have(1, "marina", 21_000, 0, FUTURE), have(1, "marina", 20_000, 0, PAST)];
+  // Tam çekme: liste boşsa hiçbir şey silinmez; doluysa listede olmayan kalemin satırları silinir
+  assert.equal(aynaSilebilir([]), false);
+  assert.equal(aynaSilebilir([row("mnu-0002", "marina", 9_000, 0, PAST)]), true);
+  assert.deepEqual(plan([], existing).sil, []);
+  // Kapsamlı (kalemin bağlanması, yazımın yanıtı): kopyada o kalemin hiç satırı yoksa hiçbir şey silinmez (geçmiş anlar
+  // dahil); başka kalemin satırı olması yetmez
+  assert.equal(aynaSilebilir([], { siteMenuId: "mnu-0001" }), false);
+  assert.equal(aynaSilebilir([row("mnu-0002", "marina", 9_000, 0, PAST)], { siteMenuId: "mnu-0001" }), false);
+  assert.equal(aynaSilebilir([row("mnu-0001", "tuzla", 9_000, 0, PAST)], { siteMenuId: "mnu-0001" }), true);
+  const bindEmpty = plan([], existing, { scope: { siteMenuId: "mnu-0001" } });
+  assert.deepEqual([bindEmpty.sil, bindEmpty.degisen], [[], []]);
+  const writeEmpty = plan([row("mnu-0002", "marina", 9_000, 0, PAST)], existing, { scope: { siteMenuId: "mnu-0001", branch: "marina" } });
+  assert.deepEqual([writeEmpty.sil, writeEmpty.degisen], [[], []]);
+  // Kalemin satırı varsa kapsamın listesi yetkilidir: listede olmayanı silinir
+  const scoped = plan([row("mnu-0001", "marina", 21_000, 0, FUTURE)], existing, { scope: { siteMenuId: "mnu-0001" } });
+  assert.deepEqual(scoped.sil, [{ saleItemId: 1, branchId: "marina", effectiveFrom: PAST }]);
 });
 
 test("ayna: Tuzla (ana şube) ve sitesiz şube yazılmaz; bağsız kalemin satırı yazılmaz; Tuzla ile Marina ayrı", () => {
@@ -144,7 +181,7 @@ test("ayna: yazımın yanıtı (scope) yalnız kendi kaleminin kendi şubesini d
   const p = plan(site, existing, { branches: ["marina", "bostanci"], scope: { siteMenuId: "mnu-0001", branch: "marina" } });
   assert.deepEqual(p.ekle.map((r) => [r.saleItemId, r.branchId]), [[1, "marina"]]);
   assert.deepEqual([p.guncelle, p.sil], [[], []], "öbür kalemin ve öbür şubenin satırları silinmez");
-  // Kalemin bağlanması (şubesiz kapsam): yalnız o kalemin bütün site şubeleri; kapsamın listesi boş olsa da yetkilidir
+  // Kalemin bağlanması (şubesiz kapsam): yalnız o kalemin bütün site şubeleri; kalemin satırı varsa liste yetkilidir
   const bind = plan(site, existing, { branches: ["marina", "bostanci"], scope: { siteMenuId: "mnu-0001" } });
   assert.deepEqual(bind.ekle.map((r) => [r.saleItemId, r.branchId]), [
     [1, "bostanci"],
@@ -152,8 +189,9 @@ test("ayna: yazımın yanıtı (scope) yalnız kendi kaleminin kendi şubesini d
   ]);
   assert.deepEqual(bind.sil, [{ saleItemId: 1, branchId: "bostanci", effectiveFrom: FUTURE }], "kalemin listede olmayan satırı");
   assert.deepEqual(bind.degisen.map((d) => d.saleItemId), [1], "öbür kalem değişmez");
+  // Kapsamın (kalemin) kopyada hiç satırı yoksa silmez (boş liste koruması, aşağıda)
   const scopedEmpty = plan([], [have(1, "marina", 21_000, 0, FUTURE)], { scope: { siteMenuId: "mnu-0001" } });
-  assert.deepEqual(scopedEmpty.sil.length, 1);
+  assert.deepEqual(scopedEmpty.sil, []);
 });
 
 test("kopyanın farkı: yalnız kasaya giden alan değişince; değişmeyen kopya boş fark", () => {
@@ -229,7 +267,7 @@ test("geçiş raporu: ayna yokken Marina'nın şube fiyatı farkı engeldir; ayn
   const before = panelKipiEngeli({ mevcut: "karma", rapor: kasaRaporu("marina", kasaOf("marina"), panelOf([])), now: NOW });
   assert.match(before ?? "", /1 engel var/);
   // Ayna yazıldı (çekmenin planı): Marina'nın satırı
-  const mirror = planSiteFiyatAynasi({ siteRows, bound: [{ saleItemId: 1, siteMenuId: "mnu-0001" }], branches: ["tuzla", "marina"], existing: [], now: NOW });
+  const mirror = planSiteFiyatAynasi({ siteRows, bound: [{ saleItemId: 1, siteMenuId: "mnu-0001" }], branches: ["tuzla", "marina"], existing: [] });
   const marinaRows = mirror.ekle.filter((r) => r.branchId === "marina").map((r) => ({ saleItemId: r.saleItemId, priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: r.effectiveFrom }));
   assert.equal(marinaRows.length, 1);
   assert.deepEqual([...panelOf(marinaRows).values()], [{ priceMinor: 21_000, priceMinorL: 23_000 }]);
@@ -274,11 +312,15 @@ test("kaynak: çekme aynayı ve işareti kopyayla aynı işlemde, menü kilidi a
   // işaret yalnız üye şubede ve şubeye özgü (bumpBranchRevs); ad değişince touchSaleItems
   const sale = read("src/server/menu/sale-items.ts");
   const mirror = sale.slice(sale.indexOf("export async function mirrorSiteBranchPrices"), sale.indexOf("export async function mirrorSiteNames"));
-  assert.match(mirror, /eq\(s\.saleItemBranchPrices\.source, source\)\);/);
-  assert.match(mirror, /source: "site" \| "panel" = "site"\) =>/);
-  // Sitenin satırı silinir (an koşulu yok: iptal edilmiş satır); panel satırı yalnız yürürlüğe girmişse sitenin satırına döner
+  assert.match(mirror, /eq\(s\.saleItemBranchPrices\.source, "site"\)\);/);
+  // Sitenin satırı silinir (an koşulu yok: iptal edilmiş satır); panelin satırı hiçbir yolda değişmez (devralma yok)
   assert.match(mirror, /for \(const r of plan\.sil\) await tx\.delete\(s\.saleItemBranchPrices\)\.where\(pk\(r\)\);/);
-  assert.match(mirror, /\.where\(and\(pk\(r, "panel"\), sql`\$\{s\.saleItemBranchPrices\.effectiveFrom\} <= \$\{at\.toISOString\(\)\}::timestamptz`\)\);/);
+  assert.doesNotMatch(mirror, /"panel"/);
+  // Yazımların yanıtı site saatini ilerletir: yazımdan önce alınmış liste aynadan yeni satırı / adı silmez
+  assert.match(replaceRows, /await advanceSiteClock\(tx, new Date\(newest\)\.toISOString\(\)\);/);
+  assert.match(read("src/server/site-menu/rename.ts"), /await replaceSnapshotItem\(tx, item\);\s*\/\/[^\n]*\n\s*await advanceSiteClock\(tx, item\.updatedAt, item\);/);
+  assert.match(read("src/server/site-menu/push.ts"), /await advanceSiteClock\(tx, item\.updatedAt, item\);/);
+  assert.match(store, /await replaceBranchRows\(tx, id, branch, rows \?\? fallback\(\), rows !== null\);/);
   // Kalemin bağlanması (syncSaleItems) kopyadaki satırlarını aynı işlemde aynalar: hem bağ alan hem açılan bağlı kalem
   const syncItems = sale.slice(sale.indexOf("export async function syncSaleItems"));
   assert.equal(syncItems.split("await mirrorBoundItemPrices(tx, ").length - 1, 2);

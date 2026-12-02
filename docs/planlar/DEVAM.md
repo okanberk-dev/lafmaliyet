@@ -17,9 +17,16 @@ devreden "GEÇİŞ Marina'dan önce kalanlar"ın iki kod maddesi. Saf kurallar `
 satış kalemi tablolarına yine yalnız bu dosya yazar); çağıran `applySiteList`, `replaceBranchRows`, `replaceSnapshotItem`
 (hepsi menü kilidi altında). Belge [ASILPOS.md › Sitenin kopyasının aynası](../ASILPOS.md). Göç yok; kip değişmez; sürüm 0.15.0.
 **Kararlar:** sitenin listesi tamdır, listede olmayan sitenin satırı (iptal) anı geçmiş olsa da silinir (inceleme: anı arada
-geçen iptal aynada kalıp Marina'ya sitenin vermediği fiyatı veriyordu); kapsamsız boş liste hiçbir şey silmez; aynı anda
-panelin anı gelmemiş satırı varsa sitenin satırı atlanır (panelinki ezilmez; bağlı kalemde ileri tarihli panel satırı
-bağlanınca zaten silinir), yürürlüğe girmiş panel satırı (bağlı kalemde okunmaz) sitenin satırına döner; bağlanan kalemin
+geçen iptal aynada kalıp Marina'ya sitenin vermediği fiyatı veriyordu); boş liste koruması bütün yollarda tek yardımcıyla
+(`aynaSilebilir`: tam çekmede liste boş, yazımın yanıtında ve bağlamada kopyada kalemin satırı yoksa hiçbir şey silinmez;
+doğrulama: boş liste kopyayı boşaltınca yeniden bağlanan kalemin geçmiş satırları siliniyordu); panelin satırı hiçbir yolda
+ezilmez ve silinmez (doğrulama: eski `devral` yürürlüğe girmiş panel satırını sitenin satırına çevirip Fiyatlar › Geçmiş'ten
+siliyordu), aynı anda panel satırı varsa sitenin satırı bir milisaniye sonrasına yazılır (`AYNA_YAN_AN_MS`; birincil anahtar
+iki satıra izin vermez; bağlı kalemin okuyucusu yalnız sitenin satırlarını okur, kasanın raporunda fark kalmaz; kasaya
+yalnız o anki fiyat gider, göç ve okuyucu değişikliği gerekmedi; birincil anahtara `source` eklemek göç ve bağsız kalemde
+eşitlik kuralı isterdi); yazımların yanıtı site saatini ilerletir (`advanceSiteClock`: kalem, ad ve şube fiyatı; ad
+yazımında kalemin zamanı da), yazımdan önce alınmış liste aynadan yeni satırı silmez, adı geri almaz (iptalin yanıtı ve
+site listesinin zamanını okumadan sonra alması dar pencere olarak belgelendi); bağlanan kalemin
 satırları `syncSaleItems`'ta kopyadan aynı işlemde (`mirrorBoundItemPrices`); işaret yalnız kalemin satırı olan değişen şubede (`bumpBranchRevs`: şubeye özgü yazım, kalemin `rev`'i artmaz);
 ad ve sitedeki kategori ya da sıra kalemin kendi alanıdır (`rev` + şubeler), kategori adı ve sitenin kategorileri yalnız
 şubeler; ilk çekmede (kopya yokken) bütün bağlı kalemler bir kez işaretlenir (canlıda kopya var); `syncSiteMenu`'nün "daha

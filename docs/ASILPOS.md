@@ -2373,16 +2373,31 @@ işlemde):
   değişen satır: yeni satır eklenir, değeri değişen güncellenir, aynı değer yazılmaz. Sitenin listesi tamdır (satır
   eklenir, silinmez; yalnız anı gelmemiş satır iptal edilir): listede artık olmayan sitenin satırı iptal edilmiştir ve
   anı geçmiş olsa da silinir (iptalden sonra anı geçen satır aynada kalsaydı Marina'ya sitenin vermediği fiyatı verirdi).
-  Kapsamsız boş liste hiçbir şey silmez (sitenin veritabanı boş ya da yanlış olabilir). **Panelin anı gelmemiş kendi
-  satırı (`source = 'panel'`) ezilmez ve silinmez:** aynı anda öyle bir satır varsa sitenin satırı atlanır. Aynı andaki
-  yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış; bağlı kalemde menü ucu okumaz) sitenin satırına döner: birincil
-  anahtar iki satıra izin vermez, yoksa sitenin o andaki fiyatı menü ucundan hiç görünmezdi. Yalnız `site` özelliği açık, ana şube
+  **Boş liste koruması** (`aynaSilebilir`, bütün yollarda aynı kural): kapsamın satırı hiç yoksa hiçbir şey silinmez
+  (tam çekmede liste boşsa; şube fiyatı yazımının yanıtında ve kalemin bağlanmasında kopyada o kalemin hiç satırı yoksa):
+  sitenin veritabanı ya da kopya boş veya yanlış olabilir (ör. boş liste kopyayı boşalttıktan sonra yeniden bağlanan kalem
+  aynasını, geçmiş anlarıyla, kaybederdi). Bedeli: bir kalemin son satırının iptali aynadan yazımın yanıtıyla değil,
+  sonraki tam çekmeyle düşer. **Panelin satırı (`source = 'panel'`) hiçbir yolda ezilmez ve silinmez** (Fiyatlar ›
+  Geçmiş onu okur; yürürlüktekiler geçmişte kalır). Aynı anda panel satırı varsa (kalem bağsızken yazılmış; bağlı
+  kalemde menü ucu okumaz) sitenin satırı bir milisaniye sonrasına yazılır (`AYNA_YAN_AN_MS`; birincil anahtar
+  (kalem, şube, an) iki satıra izin vermez): bağlı kalemin okuyucusu (`loadBranchMenu`) yalnız sitenin satırlarını okuduğu
+  için sitenin o andaki fiyatı geçerli olur ve kasanın geçiş raporunda fiyat farkı kalmaz. Kasaya yalnız o anki fiyat
+  gider, fiyat anı saniyeye yuvarlanır: bir milisaniye görünmez. Bağ kalkarsa okuyucu iki satırı da okur; o anda
+  sitenin satırı bir milisaniye sonra geldiği için bağlıyken satılan fiyat geçerli kalır. Yan an da doluysa sitenin satırı atlanır. Yalnız `site` özelliği açık, ana şube
   dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz; sitesiz şubeye hiçbir şey yazılmaz. Değişen kalemin
   yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve işareti oynar: Marina'nın fiyatı Tuzla'nın işaretini oynatmaz.
   Eski site (`branchPrices` göndermeyen) aynaya dokunmaz. Şube fiyatı yazımının yanıtı (`replaceBranchRows`) da yalnız o
   kalemin o şubesini aynalar. Kalem siteye bağlanınca (`syncSaleItems`: Bağla, Panelde aç ve bağla, Sitede de satılsın)
   kopyadaki satırları aynı işlemde aynalanır (`mirrorBoundItemPrices`; bağlama akışında çekme kalem bağlanmadan önce
   koşar, beklenirse kasa sonraki çekmeye dek tabanı satardı).
+- **Site saati** (`advanceSiteClock`): panelin siteye yazımının yanıtı (kalem yazımı, ad yazımı, şube fiyatı yazımı)
+  site saatini (`lastSiteNow`) ilerletir; kalem ve ad yazımında kalemin zamanı da saklanır (`pushed`). Yazımdan önce
+  alınmış liste uygulanmaz: aynadan yeni şube fiyatı satırını silmez, yeni adı eskisine döndürmez. Şube fiyatında saat
+  yanıtın satırlarının en yeni `createdAt`'idir (yanıt okunamadıysa ilerlemez). Kalan dar pencereler (belgelendi,
+  düzeltilmedi): iptalin yanıtında yeni satır olmadığı için saat ilerlemeyebilir; şube fiyatı satırının kalem damgası
+  gibi kendi zamanı yok, site listenin zamanını satırları okuduktan sonra alırsa yazımdan hemen önce okunmuş liste
+  yazımdan sonraki bir zaman taşıyabilir. İkisinde de liste yazımın satırını bir çekme boyunca geri alabilir (sonraki
+  çekme düzeltir; `site` kipinde kasa etkilenmez).
 - **Ad** (`mirrorSiteNames`): sitenin adı bağlı kalemin `sale_items.name`'ine (kasada görünen ad); aynı ad yazılmaz, boş ad
   yok sayılır. Değişince kalemin `rev`'i ve şubelerinin işareti (`touchSaleItems`).
 - **Kategori ve sıra** (`touchSiteCopy`, saf fark `siteKopyaFarki`): önceki kopyayla karşılaştırılır. Kalemin sitedeki
@@ -2694,9 +2709,11 @@ aldığı an, panelin saati); sonraki rapor üzerine yazar. Göç yok. Bozuk sat
 - **"Panel'e al" ikiz engelini kaldırmaz:** şubenin menüsündeki bağsız ürün ("Sitede aç ve bağla", "Müşteri menüsünde de
   göster") kasa `panel`'e geçtiğini menü ucunda bildirene dek siteye bağlanmaz (tasarım §4.2 madde 4). Kasa "Panele geç"
   bekleniyorken `karma`dadır ve siteyi tam eşitler; o arada açılan site kalemi kasada ikiz ürün olurdu.
-- Bilinen sınır: siteye bağlı kalemin şube fiyatı aynası (yukarıda "Bilinen eksik") sitenin çekmelerinde yenilenmez; panelin
-  listesindeki fiyat kasadakinden farklıysa kasanın raporu bunu **alan farkı (fiyat)** olarak engelleyen satır yapar, şube
-  `panel`'e alınamaz.
+- Siteye bağlı kalemin şube fiyatı aynası sitenin her çekmesinde ve yazımın yanıtıyla yenilenir
+  ([Sitenin kopyasının aynası](#sitenin-kopyasının-aynası-geç-marina-b-ve-c-2-aralık-2026)): Marina'nın sitedeki şube
+  fiyatı menü ucunda da odur, kasanın raporu onu fiyat farkı saymaz. Panelin listesindeki fiyat yine de kasadakinden
+  farklıysa (ör. ayna henüz çekilmedi ya da kasa eski listeyle kaldı) rapor bunu **alan farkı (fiyat)** olarak engelleyen
+  satır yapar, şube `panel`'e alınamaz.
 
 ### Dosyalar ve testler
 

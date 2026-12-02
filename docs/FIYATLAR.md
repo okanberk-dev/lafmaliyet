@@ -321,7 +321,9 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   siteye gitmez, site bağlantısından bağımsızdır; kural aynı (satır, Geçerlilik, tabana dön, İptal). Yalnız o şubenin
   kasaya giden menü işareti oynar. Ürün kartının "Satıldığı şubeler" kartı aynı pencereyi açar ve Tuzla'nın satırını da
   yazar (bağsız üründe taban sitenin fiyatı değildir). Ürün sonradan siteye bağlanırsa anı gelmemiş satırları silinir,
-  yürürlüktekiler geçmişte kalır ve bağlı ürünün fiyatına karışmaz. [SUBE.md](SUBE.md) › Hangi şubede satılacak.
+  yürürlüktekiler geçmişte kalır (Fiyatlar › Geçmiş; sitenin eşitlemesi onları hiçbir yolda ezmez ya da silmez) ve bağlı
+  ürünün fiyatına karışmaz: sitenin aynı andaki şube fiyatı satırı bir milisaniye sonrasına yazılır, bağlı ürünün fiyatı
+  odur ([ASILPOS.md › Sitenin kopyasının aynası](ASILPOS.md#sitenin-kopyasının-aynası-geç-marina-b-ve-c-2-aralık-2026)). [SUBE.md](SUBE.md) › Hangi şubede satılacak.
 - **Eski fiyattan satılanlar** (`?sekme=eski`): şubenin fiyat değişiklikleri, boy boy (yalnız değişen boy), durumuyla;
   altında son 90 günde o gün geçerli fiyattan farklı liste fiyatıyla satılanlar (gün, kalem, satılan, olması gereken,
   adet, fark).
@@ -368,7 +370,7 @@ yazılmaz. Bir şubenin kendi fiyatını asistan yazmaz; Şube fiyatı sekmesini
 | `integration_state.menu_site_branch_prices` | Sitenin şube fiyatı satırları (`now`, `at`, `rows`), menü çekmesinde ve şube fiyatı yazımının yanıtıyla ([SITE-MENU.md](SITE-MENU.md)) |
 | `pos_daily_sales.list_prices` | AsilPOS gün sonu satırının liste fiyatları (`[{price, qty}]`, eski AsilPOS'ta null); migration `0077_sube_fiyati` |
 | `sale_items`, `products.sale_item_id` | Satış kalemi (kasada tek ürün, M ve L birlikte; [kasa-menu-panelden.md](planlar/kasa-menu-panelden.md) §2.2). Taban fiyat `products.price`'ta kalır; migration `0105_satis_kalemi`, geri doldurma `0106_satis_kalemi_veri`. P1'de hiçbir ekran okumaz |
-| `sale_item_branch_prices` | Kalemin şube fiyatı (kuruş; satır eklenir, silinmez; `branchPriceAt` kuralı). Bağlı kalemde sitenin satırlarının aynası (`source = 'site'`; göç `integration_state.menu_site_branch_prices`'ı kopyaladı, her çekmede yenilenmesi P2'de), bağlı olmayan kalemde ve sitesiz şubede panel (`source = 'panel'`, P3) |
+| `sale_item_branch_prices` | Kalemin şube fiyatı (kuruş; satır eklenir, silinmez; `branchPriceAt` kuralı). Bağlı kalemde sitenin satırlarının aynası (`source = 'site'`; göç `integration_state.menu_site_branch_prices`'ı kopyaladı, her çekmede ve yazımın yanıtıyla yenilenir, GEÇ-Marina-b; panelin satırı ezilmez, aynı anda ise sitenin satırı bir milisaniye sonrasına), bağlı olmayan kalemde ve sitesiz şubede panel (`source = 'panel'`, P3) |
 
 Ayrı bir toplu değişiklik tablosu yok: başlık satırlardan türer. Migration `fiyat_gecmisi` (numarası birleştirmede
 verilir). `npm run db:reset` ürünlerle birlikte geçmişi de siler; tam yedek yeni tabloyu ve sütunları kendiliğinden

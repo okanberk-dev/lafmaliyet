@@ -333,9 +333,10 @@ async function memberBranches(tx: Pick<Tx, "select">, saleItemIds: readonly numb
  * Sitenin şube fiyatı satırlarının aynası (tasarım §2.2: "panel tablosu sitenin satırlarının aynasıdır (`source = 'site'`,
  * her çekmede ve yazımın yanıtıyla yenilenir)"; saf kural src/lib/menu/site-aynasi.ts › planSiteFiyatAynasi). Bağlı
  * kalemlerin `site` özelliği açık, ana şube dışındaki şubelerdeki satırları: yeni satır eklenir, değeri değişen güncellenir,
- * sitenin listesinde artık olmayan (iptal edilmiş) satır anı geçmiş olsa da silinir; aynı değer yazılmaz. Panelin anı
- * gelmemiş satırına (`source = 'panel'`) dokunulmaz; aynı andaki yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış,
- * bağlı kalemde okunmaz) sitenin satırına dönüşür.
+ * sitenin listesinde artık olmayan (iptal edilmiş) satır anı geçmiş olsa da silinir; aynı değer yazılmaz. Panelin satırı
+ * (`source = 'panel'`) hiçbir yolda ezilmez ve silinmez: aynı anda panel satırı varsa sitenin satırı bir milisaniye
+ * sonrasına yazılır (bağlı kalemin okuyucusu yalnız sitenin satırlarını okur; panel satırı Fiyatlar › Geçmiş'te kalır).
+ * Kapsamın satırı hiç yoksa (boş liste koruması, aynaSilebilir) hiçbir şey silinmez.
  * Değişen kalemin yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve sayacı oynar (şubeye özgü yazım; Tuzla ile
  * Marina ayrı). `scope`: yalnız o kalem (`branch` ile yalnız o şubesi: şube fiyatı yazımının yanıtı; şubesiz: kalemin
  * bağlanması, syncSaleItems). Çağıranın işleminde, menü kilidi altında.
@@ -367,7 +368,6 @@ export async function mirrorSiteBranchPrices(
     bound: bound.map((b) => ({ saleItemId: b.id, siteMenuId: b.siteMenuId })),
     branches,
     existing: existing.map((e) => ({ ...e, effectiveFrom: iso(e.effectiveFrom) })),
-    now: at,
     scope,
   });
   const by = "laffogato.net";
@@ -377,24 +377,18 @@ export async function mirrorSiteBranchPrices(
       .values({ saleItemId: r.saleItemId, branchId: r.branchId, priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: new Date(r.effectiveFrom), source: "site", createdBy: by, createdAt: r.createdAt ? new Date(r.createdAt) : at })
       .onConflictDoNothing();
   }
-  const pk = (r: { saleItemId: number; branchId: string; effectiveFrom: string }, source: "site" | "panel" = "site") =>
-    and(eq(s.saleItemBranchPrices.saleItemId, r.saleItemId), eq(s.saleItemBranchPrices.branchId, r.branchId), eq(s.saleItemBranchPrices.effectiveFrom, new Date(r.effectiveFrom)), eq(s.saleItemBranchPrices.source, source));
+  // Yalnız sitenin satırı güncellenir ve silinir: koşul `source = 'site'` (panelin satırı hiçbir yolda değişmez)
+  const pk = (r: { saleItemId: number; branchId: string; effectiveFrom: string }) =>
+    and(eq(s.saleItemBranchPrices.saleItemId, r.saleItemId), eq(s.saleItemBranchPrices.branchId, r.branchId), eq(s.saleItemBranchPrices.effectiveFrom, new Date(r.effectiveFrom)), eq(s.saleItemBranchPrices.source, "site"));
   for (const r of plan.guncelle) {
     await tx.update(s.saleItemBranchPrices).set({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL }).where(pk(r));
-  }
-  // Yürürlüğe girmiş panel satırı (bağlı kalemde okunmaz) sitenin satırına döner; anı gelmemiş panel satırına dokunulmaz
-  for (const r of plan.devral) {
-    await tx
-      .update(s.saleItemBranchPrices)
-      .set({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, source: "site", createdBy: by, createdAt: r.createdAt ? new Date(r.createdAt) : at })
-      .where(and(pk(r, "panel"), sql`${s.saleItemBranchPrices.effectiveFrom} <= ${at.toISOString()}::timestamptz`));
   }
   // Sitenin listesinde artık olmayan satır iptal edilmiştir (anı geçmiş olsa da): yalnız sitenin satırı silinir
   for (const r of plan.sil) await tx.delete(s.saleItemBranchPrices).where(pk(r));
   // İşaret: yalnız kalemin üyesi olduğu şube (üye olmadığı şubenin kasası o kalemi hiç görmez)
   const members = await memberBranches(tx, plan.degisen.map((d) => d.saleItemId));
   for (const d of plan.degisen) await bumpBranchRevs(tx, d.saleItemId, d.branchIds.filter((b) => (members.get(d.saleItemId) ?? []).includes(b)), at);
-  return { written: plan.ekle.length + plan.guncelle.length + plan.devral.length + plan.sil.length, skipped: plan.paneleDokunulmadi };
+  return { written: plan.ekle.length + plan.guncelle.length + plan.sil.length, skipped: plan.paneleDokunulmadi };
 }
 
 /** Sitenin son kopyasında kalemin şube fiyatı satırları (`menu_site_branch_prices`); kopya hiç yazılmadıysa null */

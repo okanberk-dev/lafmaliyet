@@ -9,7 +9,7 @@ import { getDb } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 
 import { LINK_OFF_ERROR } from "./link";
-import { callSite, lockMenu, readMenuSyncState, readSiteSnapshot, replaceSnapshotItem, SiteRequestError, syncSiteMenu } from "./sync";
+import { advanceSiteClock, callSite, lockMenu, readMenuSyncState, readSiteSnapshot, replaceSnapshotItem, SiteRequestError, syncSiteMenu } from "./sync";
 
 /**
  * Panel → site: laffogato.net'teki kalemin adı (docs/SITE-MENU.md › Sitedeki ad). Ad yalnız sitede durur; panel
@@ -110,7 +110,11 @@ export async function renameSiteItems(user: { id?: number; name: string }, chang
   if (answered.length) {
     await getDb().transaction(async (tx) => {
       await lockMenu(tx);
-      for (const item of answered) await replaceSnapshotItem(tx, item);
+      for (const item of answered) {
+        await replaceSnapshotItem(tx, item);
+        // Site saati ve kalemin zamanı ilerler: ad yazımından önce alınmış liste eski adı geri getirmez
+        await advanceSiteClock(tx, item.updatedAt, item);
+      }
     });
   }
   // Başkasının değişikliği (409 stale) ya da zaman aşımı: sitenin güncel adları hemen okunur

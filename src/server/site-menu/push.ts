@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, ne } from "drizzle-orm";
 import { after as afterResponse } from "next/server";
 
-import { freshStamps, planMenuSync, targetValues, type SaleValues } from "@/lib/site-menu/plan";
+import { planMenuSync, targetValues, type SaleValues } from "@/lib/site-menu/plan";
 import { planPush, pushFailureMessage, siteStateMessage, staleMessage, withoutExpect, type PushBody, type PushFailure } from "@/lib/site-menu/push";
 import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, slotPriceMinor, visibilityFromSite, type SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -12,6 +12,7 @@ import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 
 import {
+  advanceSiteClock,
   applyPlan,
   asLinkedRow,
   callSite,
@@ -226,19 +227,7 @@ export async function applyPushed(tx: Tx, outcome: Extract<PushOutcome, { kind: 
     await carrySoldOutMarker(tx, prev, item);
   }
   await replaceSnapshotItem(tx, item);
-  // Site saati ilerler: bu yazımdan önce alınmış liste artık uygulanmaz. Panelin saatinden bir dakikadan ileri bir
-  // zaman (sitede bozuk bir updatedAt) sayılmaz, sonraki bütün çekmeleri durdurmasın. Kalemin kendi zamanı da saklanır:
-  // listenin zamanı okumadan sonra alındığı için yalnız site saati yetmez (src/lib/site-menu/plan.ts › staleItemIds)
-  const cur = await readMenuSyncState(tx);
-  const stamp = Math.min(Date.parse(item.updatedAt), Date.now() + 60_000);
-  if (Number.isFinite(stamp)) {
-    await patchMenuState(
-      {
-        ...(!cur.lastSiteNow || stamp > Date.parse(cur.lastSiteNow) ? { lastSiteNow: new Date(stamp).toISOString() } : {}),
-        pushed: { ...freshStamps(cur.pushed, Date.now()), [item.id]: { updatedAt: item.updatedAt, at: new Date().toISOString() } },
-      },
-      tx,
-    );
-  }
+  // Site saati ve kalemin zamanı ilerler: bu yazımdan önce alınmış liste artık uygulanmaz
+  await advanceSiteClock(tx, item.updatedAt, item);
   return final;
 }

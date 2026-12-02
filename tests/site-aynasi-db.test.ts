@@ -2,10 +2,12 @@
 // docs/planlar/kasa-menu-panelden.md §2.2, §5.3; saf kurallar tests/site-aynasi.test.ts):
 // - her çekmede sitenin şube fiyatı satırları sale_item_branch_prices'a `source = 'site'` ile: yeni, değişen, aynı değer
 //   (yazılmaz, işaret oynamaz), sitenin listesinde artık olmayan (iptal) satır anı geçmiş olsa da silinir, boş liste
-//   hiçbir şey silmez; panelin anı gelmemiş satırı ezilmez; aynı andaki yürürlüğe girmiş panel satırı sitenin satırına
-//   döner; Tuzla ve sitesiz şube yazılmaz; yalnız Marina'nın işareti oynar; menü ucunun okuyucusu Marina'ya sitenin
-//   fiyatını verir;
-// - şube fiyatı yazımının yanıtı (replaceBranchRows) ve kalemin bağlanması (syncSaleItems) aynayı da yeniler;
+//   hiçbir şey silmez; panelin satırı (ileri ya da yürürlüğe girmiş) hiçbir yolda ezilmez ve silinmez, Fiyatlar › Geçmiş'te
+//   kalır, aynı andaki sitenin satırı yan ana yazılır ve Marina sitenin fiyatını okur; Tuzla ve sitesiz şube yazılmaz;
+//   yalnız Marina'nın işareti oynar; menü ucunun okuyucusu Marina'ya sitenin fiyatını verir;
+// - şube fiyatı yazımının yanıtı (replaceBranchRows) ve kalemin bağlanması (syncSaleItems) aynayı da yeniler; boş liste
+//   koruması bağlamada da (boş kopya aynayı boşaltmaz); yazımın yanıtı site saatini ilerletir (yazımdan önce alınmış liste
+//   yeni satırı ya da yeni adı geri almaz);
 // - uygulanmayan (eski) liste sitenin kategorilerini yazmaz: sonraki uygulanan çekme farkı görür ve işaretler;
 // - sitenin adı, kalemin sitedeki kategorisi ve sırası, sitenin kategorileri ve kalemin sitede silinmesi yalnız gerçek
 //   değişimde ilgili şubelerin (kalemin satırı olan; kapalı satır da: kasa "kaldırıldı"yı satırdan okur) işaretini oynatır;
@@ -90,6 +92,7 @@ describe("sitenin kopyasının aynası: veritabanında", { skip: !SERVER_URL && 
       writes: { expect: true, branchPrice: true },
       ...(branchPrices ? { branchPrices } : {}),
     });
+  const yan = (iso: string) => new Date(Date.parse(iso) + 1).toISOString();
   /** Çekme: sitenin çekmesi gibi taşıyıcının sarmalında (syncSiteMenu) */
   const pull = (list: ReturnType<typeof listOf>) => tasiyici.isaretleriIslemdenSonraTasi(() => db.transaction((tx) => sync.applySiteList(tx, list, new Date())));
 
@@ -263,9 +266,9 @@ describe("sitenin kopyasının aynası: veritabanında", { skip: !SERVER_URL && 
     );
   });
 
-  test("panelin satırı ezilmez; Tuzla'nın ve sitesiz şubenin satırı yazılmaz", async () => {
+  test("panelin satırı ezilmez (sitenin satırı yan ana); Tuzla'nın ve sitesiz şubenin satırı yazılmaz", async () => {
     const { latte, items } = await seed();
-    // Panelin kendi satırı (ileri an): sitenin aynı andaki satırı onu ezmez
+    // Panelin kendi satırı (ileri an): sitenin aynı andaki satırı onu ezmez, bir milisaniye sonrasına yazılır
     await db.insert(s.saleItemBranchPrices).values({ saleItemId: latte, branchId: "marina", priceMinor: 19_000, priceMinorL: 0, effectiveFrom: new Date(FUTURE), source: "panel", createdBy: "Ali" });
     const c0 = await counters();
     await pull(
@@ -276,11 +279,15 @@ describe("sitenin kopyasının aynası: veritabanında", { skip: !SERVER_URL && 
         row("mnu-0009", "marina", 30_000, 0, PAST),
       ]),
     );
-    assert.deepEqual(await prices(), [[latte, "marina", 19_000, 0, FUTURE, "panel"]]);
-    assert.deepEqual(await counters(), c0, "hiçbir şey yazılmadı: işaret oynamaz");
-    // Panelin satırı sitede yoksa da silinmez
+    assert.deepEqual(await prices(), [
+      [latte, "marina", 19_000, 0, FUTURE, "panel"],
+      [latte, "marina", 25_000, 0, yan(FUTURE), "site"],
+    ]);
+    const c1 = await counters();
+    assert.deepEqual([c1.tuzla, c1.marina > c0.marina, c1.kadikoy], [c0.tuzla, true, 0], "yalnız Marina");
+    // Panelin satırı sitede yoksa da silinmez (boş liste hiçbir şey silmez; dolu listede yalnız sitenin satırı gider)
     await pull(listOf(items, []));
-    assert.deepEqual(await prices(), [[latte, "marina", 19_000, 0, FUTURE, "panel"]]);
+    assert.equal((await prices()).length, 2);
     await pull(listOf(items, [row("mnu-0002", "marina", 9_500, 0, PAST)]));
     assert.deepEqual(
       (await prices()).filter((p) => p[0] === latte),
@@ -288,23 +295,75 @@ describe("sitenin kopyasının aynası: veritabanında", { skip: !SERVER_URL && 
     );
   });
 
-  test("aynı andaki yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış) sitenin satırına döner; Marina sitenin fiyatını okur", async () => {
+  test("aynı andaki yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış) ezilmez, Geçmiş'te kalır; Marina sitenin fiyatını okur", async () => {
     const { latte, items } = await seed();
     // Bağlı kalemde okunmayan geçmiş panel satırı, sitenin satırıyla aynı anda
-    await db.insert(s.saleItemBranchPrices).values({ saleItemId: latte, branchId: "marina", priceMinor: 19_000, priceMinorL: 0, effectiveFrom: new Date(PAST), source: "panel", createdBy: "Ali" });
+    const written = new Date("2026-11-24T09:00:00.000Z");
+    await db.insert(s.saleItemBranchPrices).values({ saleItemId: latte, branchId: "marina", priceMinor: 19_000, priceMinorL: 0, effectiveFrom: new Date(PAST), source: "panel", createdBy: "Ali", createdAt: written });
+    const history = async () => (await sale.loadPanelBranchPriceHistory("marina", 50)).map((r) => [r.saleItemId, r.priceMinor, r.effectiveFrom, r.createdBy, r.createdAt]);
+    const h0 = await history();
+    assert.deepEqual(h0, [[latte, 19_000, PAST, "Ali", written.toISOString()]]);
     const c0 = await counters();
     await pull(listOf(items, [row("mnu-0001", "marina", 21_000, 23_000, PAST)]));
-    assert.deepEqual(await prices(), [[latte, "marina", 21_000, 23_000, PAST, "site"]]);
+    assert.deepEqual(await prices(), [
+      [latte, "marina", 19_000, 0, PAST, "panel"],
+      [latte, "marina", 21_000, 23_000, yan(PAST), "site"],
+    ]);
+    assert.deepEqual(await history(), h0, "panelin kaydı Fiyatlar › Geçmiş'te olduğu gibi");
     const c1 = await counters();
     assert.deepEqual([c1.tuzla, c1.marina > c0.marina], [c0.tuzla, true]);
+    // Menü ucu (kasanın geçiş raporunun karşılaştırdığı): Marina'ya sitenin fiyatı, fark kalmaz
     const marina = await sale.loadBranchMenu("marina");
     assert.deepEqual(
       marina.items.filter((i) => i.id === latte).map((i) => [i.priceMinor, i.priceMinorL]),
       [[21_000, 23_000]],
     );
-    // Yeniden: aynı değer, hiçbir şey
+    // Yeniden: aynı değer, hiçbir şey; değişen değer yan andaki satırı günceller, panelinki aynı
     await pull(listOf(items, [row("mnu-0001", "marina", 21_000, 23_000, PAST)]));
     assert.deepEqual(await counters(), c1);
+    await pull(listOf(items, [row("mnu-0001", "marina", 21_500, 23_000, PAST)]));
+    assert.deepEqual(await prices(), [
+      [latte, "marina", 19_000, 0, PAST, "panel"],
+      [latte, "marina", 21_500, 23_000, yan(PAST), "site"],
+    ]);
+    // Kalemin bağlanma yolu da (mirrorBoundItemPrices, kopyadan): panel satırı ezilmez
+    const [product] = await db.select({ id: s.products.id }).from(s.products).where(and(eq(s.products.saleItemId, latte), eq(s.products.size, "M")));
+    await db.transaction(async (tx) => {
+      await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null }).where(eq(s.products.saleItemId, latte));
+      await sale.syncSaleItems(tx, [product.id]);
+    });
+    await bind(product.id, "mnu-0001", "M");
+    assert.deepEqual(await history(), h0);
+    assert.ok((await prices()).some((p) => p[4] === PAST && p[5] === "panel" && p[2] === 19_000));
+  });
+
+  test("boş liste koruması bağlamada da: boş kopya yeniden bağlanan kalemin aynasını (geçmiş anlar dahil) silmez", async () => {
+    const cay = item("mnu-0003", "Çay", { priceMinor: 20_000, priceMinorL: 0, branches: ["tuzla", "marina"] });
+    const id = await add("Çay", "M", 200);
+    const PAST2 = "2026-11-28T02:00:00.000Z";
+    await pull(listOf([cay], [row("mnu-0003", "marina", 21_000, 0, PAST), row("mnu-0003", "marina", 21_500, 0, PAST2)]));
+    await bind(id, "mnu-0003", "M");
+    const saleItemId = await itemOf(id);
+    const mirrored = [
+      [saleItemId, "marina", 21_000, 0, PAST, "site"],
+      [saleItemId, "marina", 21_500, 0, PAST2, "site"],
+    ];
+    assert.deepEqual(await prices(), mirrored);
+    // Bağ kalktı: sitenin satırları geçmiş olarak kalır
+    await db.transaction(async (tx) => {
+      await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null }).where(eq(s.products.id, id));
+      await sale.syncSaleItems(tx, [id]);
+    });
+    // Site geçici olarak boş şube fiyatı listesi gönderdi: ayna korunur ama kopya boş yazılır
+    await pull(listOf([cay], []));
+    assert.deepEqual((await sync.readBranchPrices()).rows, []);
+    assert.deepEqual(await prices(), mirrored);
+    // Yeniden bağlama boş kopyayı okur: kalemin kopyada hiç satırı yok, hiçbir şey silinmez, işaret oynamaz
+    await bind(id, "mnu-0003", "M");
+    assert.equal(await itemOf(id), saleItemId);
+    assert.deepEqual(await prices(), mirrored);
+    const marina = await sale.loadBranchMenu("marina");
+    assert.deepEqual(marina.items.filter((i) => i.id === saleItemId).map((i) => i.priceMinor), [21_500]);
   });
 
   test("kalemin bağlanması kopyadaki şube fiyatını aynı işlemde aynalar (sonraki çekmeyi beklemez)", async () => {
@@ -353,6 +412,51 @@ describe("sitenin kopyasının aynası: veritabanında", { skip: !SERVER_URL && 
     assert.deepEqual(await prices(), [[latte, "marina", 20_500, 0, FUTURE, "site"]]);
     const c1 = await counters();
     assert.deepEqual([c1.tuzla, c1.marina > c0.marina], [c0.tuzla, true]);
+  });
+
+  test("yazımın yanıtı site saatini ilerletir: yazımdan önce alınmış liste yeni şube fiyatını ve yeni adı geri almaz", async () => {
+    // Site saati panelinkine yakın (bir dakikadan ileri zaman sayılmaz: advanceSiteClock)
+    clock = Date.now();
+    const { latte, items } = await seed();
+    await pull(listOf(items, [row("mnu-0001", "marina", 21_000, 0, PAST)]));
+    // Liste şube fiyatı yazımından önce alındı (site saati yazımdan önce)
+    const before = listOf(items, [row("mnu-0001", "marina", 21_000, 0, PAST)]);
+    const createdAt = new Date((clock += 1000)).toISOString();
+    await db.transaction(async (tx) => {
+      await sync.lockMenu(tx);
+      await sync.replaceBranchRows(tx, "mnu-0001", "marina", [row("mnu-0001", "marina", 21_000, 0, PAST), { ...row("mnu-0001", "marina", 22_000, 0, FUTURE), createdAt }]);
+    });
+    const written = [
+      [latte, "marina", 21_000, 0, PAST, "site"],
+      [latte, "marina", 22_000, 0, FUTURE, "site"],
+    ];
+    assert.deepEqual(await prices(), written);
+    assert.equal((await sync.readMenuSyncState()).lastSiteNow, createdAt);
+    const c0 = await counters();
+    assert.equal(await pull(before), null, "eski liste uygulanmaz");
+    assert.deepEqual(await prices(), written, "yeni satır aynada kalır");
+    assert.equal((await sync.readBranchPrices()).rows.length, 2, "kopyada da");
+    assert.deepEqual(await counters(), c0);
+    // Yanıt okunamadı (panelin tahmini satırları): site saati ilerlemez
+    await db.transaction(async (tx) => {
+      await sync.lockMenu(tx);
+      await sync.replaceBranchRows(tx, "mnu-0001", "marina", [{ ...row("mnu-0001", "marina", 22_500, 0, FUTURE), createdAt: new Date(clock + 3_600_000).toISOString() }], false);
+    });
+    assert.equal((await sync.readMenuSyncState()).lastSiteNow, createdAt);
+    // Ad yazımı (src/server/site-menu/rename.ts): yanıttaki kalem kopyaya, site saati ve kalemin zamanı ilerler
+    const oldNameList = listOf(items);
+    const renamed = item("mnu-0001", "Caffè Latte", { branches: ["tuzla", "marina"], updatedAt: new Date(Date.parse(oldNameList.now) + 500).toISOString() });
+    await db.transaction(async (tx) => {
+      await sync.lockMenu(tx);
+      await sync.replaceSnapshotItem(tx, renamed);
+      await sync.advanceSiteClock(tx, renamed.updatedAt, renamed);
+    });
+    assert.equal((await rev(latte)).name, "Caffè Latte");
+    assert.equal(await pull(oldNameList), null, "yazımdan önce alınmış liste uygulanmaz");
+    // Listenin zamanı yazımdan sonra alınmış ama kalemi önce okunmuş (eski updatedAt): kalem eski sayılır, ad geri dönmez
+    clock = Date.parse(renamed.updatedAt) + 1000;
+    await pull(listOf(items, [row("mnu-0001", "marina", 21_000, 0, PAST), { ...row("mnu-0001", "marina", 22_000, 0, FUTURE), createdAt }]));
+    assert.equal((await rev(latte)).name, "Caffè Latte");
   });
 
   test("sitenin adı, sitedeki kategori ve sıra, sitenin kategorileri, silinme: yalnız gerçek değişimde ilgili şubeler", async () => {

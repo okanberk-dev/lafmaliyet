@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.15.0 (2 Aralık 2026)
 
 **AsilPOS**
-- Marina'nın menüsünü panele geçirmenin son engeli kalktı: sitede bir şubeye özel girilen fiyat (ör. Marina'da latte 210 ₺) ve ürünün sitedeki adı artık her eşitlemede panele de yazılır; kasanın "Panele geçişi dene" raporu bu yüzden fiyat farkı göstermez. Panelde kendiniz girdiğiniz şube fiyatı ezilmez. Sitede bir ürünün adı, kategorisi ya da sırası değişince yalnız o ürünün satıldığı şubenin kasasına haber gider; hiçbir şey değişmediyse kasaya haber gitmez. Bugün iki şube de menüyü siteden alıyor: kasada şimdilik hiçbir şey değişmez, rakamlar da değişmez.
+- Marina'nın menüsünü panele geçirmenin son engeli kalktı: sitede bir şubeye özel girilen fiyat (ör. Marina'da latte 210 ₺) ve ürünün sitedeki adı artık her eşitlemede panele de yazılır; kasanın "Panele geçişi dene" raporu bu yüzden fiyat farkı göstermez. Panelde kendiniz girdiğiniz şube fiyatı ezilmez ve silinmez, Fiyatlar › Geçmiş'te olduğu gibi kalır; ürün sonradan siteye bağlandıysa kasada sitenin fiyatı geçerlidir. Site bir an boş fiyat listesi gönderse de paneldeki şube fiyatları silinmez. Sitede bir ürünün adı, kategorisi ya da sırası değişince yalnız o ürünün satıldığı şubenin kasasına haber gider; hiçbir şey değişmediyse kasaya haber gitmez. Bugün iki şube de menüyü siteden alıyor: kasada şimdilik hiçbir şey değişmez, rakamlar da değişmez.
 
 ## 0.14.1 (2 Aralık 2026)
 
