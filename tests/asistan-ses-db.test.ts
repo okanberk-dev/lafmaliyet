@@ -346,6 +346,12 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       assert.doesNotMatch(ay, /31111|31\.111|personel|"kira"|"genel"|Giderler =/i, "ay özeti kırılımı");
       const ayV = (JSON.parse(ay) as { veri: Record<string, unknown> }).veri;
       for (const k of ["ciroKdvHaric", "malMaliyeti", "toplamGider", "kar", "karMarjiYuzde"]) assert.ok(k in ayV, `ay özeti ${k}`);
+      // Yıl kipi: ay ay yalnız ciro, toplam gider ve kâr (hesap ve kaynak metinleri yok)
+      const yil = Number(today.slice(0, 4));
+      const yilV = (JSON.parse(await (await cagir("ay_ozeti", ids.accountant, "accountant", { sube: branch(), yil })).text()) as { veri: Record<string, unknown> & { aylar: Record<string, unknown>[] } }).veri;
+      assert.deepEqual(Object.keys(yilV).sort(), ["aylar", "kapsam", "not", "panelAdresi", "toplam", "yil"], "yıl özeti alanları (kapsam: scoped)");
+      assert.equal(yilV.aylar.length, 12);
+      for (const a of yilV.aylar) assert.deepEqual(Object.keys(a).filter((k) => !k.endsWith("Okunur")).sort(), ["ay", "ayAdi", "ciroKdvHaric", "kar", "toplamGider"]);
       const ara = await (await cagir("ara", ids.admin, "admin", { metin: "Avansas" })).text();
       assert.match(ara, /"ad":"Avansas"/, "arama tedarikçi adını verir");
       assert.doesNotMatch(ara, /1111|1\.111/, "aramada tutar yok");
@@ -376,6 +382,9 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       const mAy = (await mcp("ay_ozeti", ayOzetiInput.parse({ sube: branch() }))) as { hesap: string[]; gerceklesen: Record<string, unknown> | null };
       assert.ok(mAy.hesap.length > 0, "MCP ay özeti hesap satırları aynen");
       if (mAy.gerceklesen) assert.equal("personel" in mAy.gerceklesen, true);
+      const mYil = (await mcp("ay_ozeti", ayOzetiInput.parse({ sube: branch(), yil }))) as { hesap: string[]; kaynak: string[]; aylar: Record<string, unknown>[] };
+      assert.ok(mYil.hesap.length > 0 && mYil.kaynak.length > 0, "MCP yıl özeti hesap ve kaynak aynen");
+      assert.ok("gider" in mYil.aylar[0] && "ciroGirildi" in mYil.aylar[0], "MCP yıl özeti ay alanları aynen");
       const ben = { id: ids.admin, name: "Yönetici Ayşe", email: "", role: "admin", branchId: null } as never;
       const pBugun = JSON.stringify(await withBranchView(prefs, () => withBranchScope("hepsi", () => todayFor(ben))));
       assert.match(pBugun, /Not: Mehmet Kaya'ya 2\.500 TL avans verildi/, "panel asistanının Bugün'ü kasa notuyla aynen");

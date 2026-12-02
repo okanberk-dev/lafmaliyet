@@ -2,8 +2,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
-import { sesBekleyenIsler } from "@/lib/kisisel-ucret";
-import { todayTR } from "@/lib/reminders";
+import { SES_DAR_CIKTI } from "@/lib/kisisel-ucret";
 import { logActivity } from "@/server/actions/log";
 import { runViaAsistanSes } from "@/server/activity-via";
 import { assistantReads, pendingFor, todayFor } from "@/server/assistant-reads";
@@ -23,8 +22,10 @@ import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type Se
  * görünümü `withBranchView` ile verilir (Claude bağlantısı gibi, src/server/mcp/server.ts). Bugün özeti ve bekleyen
  * işler kişiyle okunur (todayFor, pendingFor); zilin satırları oturuma bağlı olduğu için bu kanalda okunmaz, yalnız
  * kişinin hatırlatıcıları gelir. Bu kanal DAR okur (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel ücret):
- * araçlara `sesKanali` verilir (ay özeti yalnız izinli alanlar), Bugün'ün Ödemeler satırı yalnız sayı, kasa raporu notu
- * yok, bekleyen işler yalnız sayı ve saat; serbest metin alanlarını yanıt biçimleyici düşürür (bicim.ts › sesVerisi). Tek şubelik kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
+ * araçlara `sesKanali` verilir (ay ve yıl özeti yalnız izinli alanlar), Bugün'ün Ödemeler satırı yalnız sayı, kasa raporu
+ * notu yok; gün sonunun kasa sayımı yalnız kasa farkı ve durumu, bekleyen işler yalnız sayı ve saat (SES_DAR_CIKTI);
+ * serbest metin alanlarını ve kasa akışı tutarlarını yanıt biçimleyici düşürür (bicim.ts › sesVerisi). Tek şubelik
+ * kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
  */
 
 const sinirlar = sesSinirlari();
@@ -49,7 +50,7 @@ async function kullanici(id: number): Promise<SesKullanici | null> {
   return { id: u.id, name: u.name, role: u.role, active: u.active, sessionVersion: u.sessionVersion, branchId: u.branchId, branchActive: u.branchActive };
 }
 
-/** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle ve bu kanalın dar biçimiyle */
+/** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle; gün sonu ve bekleyen işler bu kanalın dar biçimiyle */
 function araclar(k: SesKullanici): SesAraci[] {
   const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId };
   const list = sesAraclari(
@@ -60,22 +61,11 @@ function araclar(k: SesKullanici): SesAraci[] {
     },
     TOOLS as unknown as readonly ToolDef[],
   );
-  return list.map((t) =>
-    t.name === "bekleyen_isler"
-      ? {
-          ...t,
-          run: async (a: never, c: SesAracBaglami) => {
-            const out = (await t.run(a, c)) as unknown as Parameters<typeof sesBekleyenIsler>[0];
-            return { ...sesBekleyenIsler(out, todayTR(c.now)), not: ZIL_YOK };
-          },
-        }
-      : t,
-  );
+  return list.map((t) => {
+    const dar = SES_DAR_CIKTI[t.name];
+    return dar ? { ...t, run: async (a: never, c: SesAracBaglami) => dar(await t.run(a, c), c.now) } : t;
+  });
 }
-
-/** Bekleyen işler bu kanalda: zil oturuma bağlı; hatırlatıcıların başlığı verilmez */
-const ZIL_YOK =
-  "Zilin satırları (onaylar, ödemeler, uyarılar) bu kanalda okunmaz; kişinin geciken ve bugünkü hatırlatıcıları yalnız sayı ve saat olarak (başlıkları panelde Bugün ekranında).";
 
 export const sesAracDeps: AracDeps = {
   env: process.env,

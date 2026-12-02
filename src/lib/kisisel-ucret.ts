@@ -7,9 +7,16 @@
  * - Bugün (sesGunOlgulari, sesOdemeSatiri): Ödemeler satırı yalnız sayı ("Bugün N ödeme var; ayrıntı panelde"; başlık,
  *   tutar ve vade yok); kasa raporu notu, kapalı gün bildiriminin ret notu, kontrol listesi sorunlarının yazılan metni ve
  *   kasadan çıkan paranın açıklaması ve tutarı yok.
+ * - Gün sonu (sesGunSonu): kasa sayımından yalnız kasa farkı ve durumu (tuttu / eksik / fazla). Açılış, açılış farkı,
+ *   nakit satış, giren nakit, teslim, harcama, olması gereken ve sayılan nakit yok: çok gün okununca kasadan çıkan tutar
+ *   açılış zincirinden geri hesaplanırdı (sayılan(D) = açılış(D+1) − açılış farkı(D+1); harcama(D) = açılış(D) + nakit
+ *   satış(D) + giren(D) − teslim(D) − sayılan(D) + kasa farkı(D)).
  * - Ay özeti (sesAyOzeti): yalnız ciro, mal maliyeti (tutar ve oran), toplam gider, kâr ve marj; süren ayda tek sayı ay
- *   sonu kâr tahmini.
+ *   sonu kâr tahmini. Yıl kipi (sesYilOzeti): ay ay ve yıl toplamı yalnız ciro, toplam gider, kâr (hesap ve kaynak yok).
  * - Bekleyen işler (sesBekleyenIsler): kişinin hatırlatıcıları yalnız sayı ve saat (başlık yok); zil yalnız başlık başlık sayı.
+ *
+ * Gün sonu ve bekleyen işler aracın çıktısından sonra daraltılır (SES_DAR_CIKTI; uç src/server/asistan-ses/varsayilan.ts),
+ * ay özeti aracın içinde `sesKanali` ile (src/server/mcp/tools.ts).
  *
  * Bütün araç yanıtlarının ortak süzgeci (kullanıcının yazdığı serbest metin alanları ve kasa çıkışı tutarları) yanıt
  * biçimleyicide: src/server/asistan-ses/bicim.ts › sesVerisi. Yalnız bu kanal kullanır: Claude bağlantısı (MCP) ve panel
@@ -19,9 +26,9 @@
 import type { DayFacts, DayTask } from "../app/panel/bugun/logic";
 import type { ChecklistLite } from "./checklists";
 import { num } from "./format";
-import type { MonthSummary } from "./mcp/answers/month";
+import type { MonthSummary, YearSummary } from "./mcp/answers/month";
 import { pctNum } from "./mcp/answers/common";
-import type { UpcomingItem } from "./reminders";
+import { todayTR, type UpcomingItem } from "./reminders";
 
 export const AY_OZETI_NOTU =
   "Bu kanalda yalnız ciro, mal maliyeti, toplam gider, kâr ve marj (süren ayda ay sonu kâr tahmini) verilir; gider kırılımı panelde Gelir-gider'de ve Panel asistanında.";
@@ -118,6 +125,54 @@ export function sesAyOzeti(o: MonthSummary): SesAyOzeti {
   };
 }
 
+export const YIL_OZETI_NOTU =
+  "Bu kanalda yılın ayları yalnız ciro, toplam gider ve kâr olarak verilir; hesap ve gider kırılımı panelde Gelir-gider'de ve Panel asistanında.";
+
+export interface SesYilOzeti {
+  yil: number;
+  /** Ay ay: KDV hariç ciro, toplam gider, kâr (cirosu girilmemiş ayda null) */
+  aylar: { ay: string; ayAdi: string; ciroKdvHaric: number; toplamGider: number; kar: number | null }[];
+  /** Yıl toplamı (Gelir-gider kartlarıyla aynı kural: cirosu girilmiş aylar) */
+  toplam: { ciroKdvHaric: number; toplamGider: number; kar: number };
+  not: string;
+  panelAdresi: string;
+}
+
+/** Yıl özeti bu kanalda: ay ay yalnız ciro, toplam gider ve kâr (hesap ve kaynak metinleri yok) */
+export function sesYilOzeti(o: YearSummary): SesYilOzeti {
+  return {
+    yil: o.yil,
+    aylar: o.aylar.map((a) => ({ ay: a.ay, ayAdi: a.ayAdi, ciroKdvHaric: a.ciroKdvHaric, toplamGider: a.gider, kar: a.kar })),
+    toplam: { ciroKdvHaric: o.toplam.ciroKdvHaric, toplamGider: o.toplam.gider, kar: o.toplam.kar },
+    not: YIL_OZETI_NOTU,
+    panelAdresi: o.panelAdresi,
+  };
+}
+
+// ---------------------------------------------------------------- Gün sonu
+
+/** gun_sonu'nun kasa sayımından bu kanalda kalan alanlar (testle kilitli) */
+export const SES_KASA_SAYIMI = ["kasaFarki", "durum"] as const;
+
+/**
+ * Gün sonu bu kanalda: her günün kasa sayımı yalnız kasa farkı ve durumu. Açılış ve açılış farkı da düşer (çok günlü
+ * okumada ertesi günün açılışı bu günün sayılan nakdini, o da kasadan çıkan tutarı verirdi). Gerisi aynen
+ */
+export function sesGunSonu(out: Record<string, unknown>): Record<string, unknown> {
+  const gunler = out.gunSonlari;
+  if (!Array.isArray(gunler)) return out;
+  return {
+    ...out,
+    gunSonlari: gunler.map((g: unknown) => {
+      if (!g || typeof g !== "object" || !("kasaSayimi" in g)) return g;
+      const k = (g as { kasaSayimi: unknown }).kasaSayimi;
+      if (!k || typeof k !== "object") return { ...g, kasaSayimi: null };
+      const kasa = k as Record<string, unknown>;
+      return { ...g, kasaSayimi: Object.fromEntries(SES_KASA_SAYIMI.map((a) => [a, kasa[a] ?? null])) };
+    }),
+  };
+}
+
 // ---------------------------------------------------------------- Bekleyen işler
 
 /** bekleyen_isler'in çıktısı (src/server/ai/assistant/read-tools.ts) */
@@ -139,3 +194,18 @@ export function sesBekleyenIsler(out: BekleyenIsler, today: string) {
     },
   };
 }
+
+/** Bekleyen işler bu kanalda: zil oturuma bağlı; hatırlatıcıların başlığı verilmez */
+export const ZIL_YOK =
+  "Zilin satırları (onaylar, ödemeler, uyarılar) bu kanalda okunmaz; kişinin geciken ve bugünkü hatırlatıcıları yalnız sayı ve saat olarak (başlıkları panelde Bugün ekranında).";
+
+// ---------------------------------------------------------------- Araç çıktısının daraltılması
+
+/**
+ * Aracın çıktısından sonra uygulanan dar biçim (yalnız bu kanal; uç src/server/asistan-ses/varsayilan.ts her çağrıda
+ * uygular). Ortak süzgeç (bicim.ts › sesVerisi) bundan sonra yine çalışır: aynı alanlar orada da düşer (ikinci kilit)
+ */
+export const SES_DAR_CIKTI: Readonly<Record<string, (out: Record<string, unknown>, now: Date) => Record<string, unknown>>> = {
+  gun_sonu: (out) => sesGunSonu(out),
+  bekleyen_isler: (out, now) => ({ ...sesBekleyenIsler(out as unknown as BekleyenIsler, todayTR(now)), not: ZIL_YOK }),
+};

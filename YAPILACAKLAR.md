@@ -22,8 +22,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Kişi başı ücret ve kullanıcının yazdığı serbest metin bu kanala
   gitmez (beşinci tur, dar sürüm): `odemeler` ve `tedarikci_ozeti` (nakit planı dahil) bu kanalda yok, Panel asistanında kalır;
   Bugün'ün Ödemeler satırı yalnız sayı, kasa raporu notu ve kasa çıkışı yok; ortak süzgeç (`bicim.ts`) not / açıklama alanlarını ve
-  kasadan çıkan tutarı her araçta düşürür; ay özeti yalnız ciro, mal maliyeti, toplam gider, kâr ve marj; hatırlatıcılar sayı ve saat.
-  Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
+  kasadan çıkan tutarı (ve ondan geri hesaplanabilen kasa akışını) her araçta düşürür; gün sonunun kasa sayımı yalnız kasa farkı
+  ve durumu (açılış zinciri de yok); ay özeti yalnız ciro, mal maliyeti, toplam gider, kâr ve marj, yıl kipi ay ay ciro, gider,
+  kâr; hatırlatıcılar sayı ve saat; ElevenLabs açıklamaları dar çıktıyla uyumlu. Panel asistanı ve Claude bağlantısı
+  değişmedi. Sıradaki: PEL-2.
 - **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
   3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
 - **GEÇ-Marina-b + c: şube fiyatı aynası her çekmede, site kopyası değişince menü işareti** (2 Aralık; dal

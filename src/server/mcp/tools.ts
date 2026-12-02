@@ -16,7 +16,7 @@ import { productProfitability } from "@/lib/mcp/answers/products";
 import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
 import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "@/lib/mcp/schemas";
-import { sesAyOzeti } from "@/lib/kisisel-ucret";
+import { sesAyOzeti, sesYilOzeti } from "@/lib/kisisel-ucret";
 import { addDays, daysBetween, todayTR } from "@/lib/reminders";
 import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -41,8 +41,8 @@ export interface ToolContext {
   now: Date;
   /**
    * Asistanın sesli ve yazılı kanalı (src/server/asistan-ses; docs/ASISTAN-SES.md; src/lib/kisisel-ucret.ts): ay_ozeti
-   * yalnız ciro, mal maliyeti, toplam gider, kâr, marj ve ay sonu kâr tahmini verir. Claude bağlantısı ve panel asistanı
-   * vermez: çıktıları aynı. (odemeler ve tedarikci_ozeti bu kanalda yok.)
+   * yalnız ciro, mal maliyeti, toplam gider, kâr, marj ve ay sonu kâr tahmini verir; yıl kipi ay ay yalnız ciro, toplam
+   * gider ve kâr. Claude bağlantısı ve panel asistanı vermez: çıktıları aynı. (odemeler ve tedarikci_ozeti bu kanalda yok.)
    */
   sesKanali?: true;
 }
@@ -106,7 +106,10 @@ export const TOOLS = [
       if (args.ay && args.yil !== undefined) throw new ToolInputError("Ay ya da yıldan yalnız birini verin");
       return scoped(args.sube, async () => {
         const model = await loadModel();
-        if (args.yil !== undefined) return { ...yearSummary(model, args.yil, ctx) };
+        if (args.yil !== undefined) {
+          const year = yearSummary(model, args.yil, ctx);
+          return ctx.sesKanali ? { ...sesYilOzeti(year) } : { ...year };
+        }
         const summary = monthSummary(model, args.ay ?? model.currentMonth, ctx);
         // Asistan kanalı: yalnız izinli alanlar (gider kırılımı yok)
         return ctx.sesKanali ? { ...sesAyOzeti(summary) } : { ...summary };

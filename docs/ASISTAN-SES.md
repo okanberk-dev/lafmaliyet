@@ -97,14 +97,20 @@ hiç yoktur (yukarıda), kalan araçlar yalnız kişi başı ücret taşımayan 
 (`src/lib/kisisel-ucret.ts`, `src/server/asistan-ses/bicim.ts`; araç bağlamında `sesKanali`); Claude bağlantısının (MCP)
 ve panel asistanının çıktısı aynen kalır.
 
-**Ortak süzgeç** (yanıt biçimleyici, `sesVerisi`; tek yer, alan adına göre, bütün araçlar):
+**Araç düzeyinde dar çıktı** (`SES_DAR_CIKTI`, `sesAyOzeti`, `sesYilOzeti`, `sesGunOlgulari`): aşağıdaki tabloda. Gün sonu
+ve bekleyen işler aracın çıktısından sonra uçta, ay ve yıl özeti aracın içinde (`sesKanali`), Bugün okurken daraltılır.
 
-- Kullanıcının yazdığı serbest metin alanları düşer: `not`, `notlar`, `note`, `notes`, `aciklama` / `açıklama`,
-  `description`, `cashOutNote`, `gerekce`, `reason`, `yorum`, `comment`, `memo`, hatırlatıcı başlığı alanları. Metinlerdeki
-  "Not: …" parçası (Bugün'ün kasa satırı sonuna ekler) sonuna kadar atılır.
-- Kasadan çıkan paranın tutarı düşer (avans ve maaş kasadan çıkabilir; tek satırlı günde kişinin avansı olur): `harcama`,
-  `gunIcindeCikan` ve ondan geri hesaplanabilen `olmasiGerekenNakit`, `sayilanNakit`. Kasa farkı, açılış, nakit satış,
-  giren nakit ve teslim kalır.
+**Ortak süzgeç** (yanıt biçimleyici, `sesVerisi`; tek yer, alan adına göre, bütün araçlar; araç düzeyindekinin ikinci
+kilidi):
+
+- Kullanıcının yazdığı serbest metin alanları düşer: panelin okuma araçlarının gerçekten döndürdüğü `not`, `notlar`,
+  `aciklama` / `açıklama` (`SERBEST_METIN_ALANLARI`; ölü ad yok, testle kilitli) ve hatırlatıcının başlığı
+  (`hatirlaticilarim[].baslik`, bağlamına göre: `BAGLAMLI_SERBEST_METIN`; zilin başlıkları kalır). Metinlerdeki "Not: …"
+  parçası (Bugün'ün kasa satırı sonuna ekler) sonuna kadar atılır.
+- Kasadan çıkan paranın tutarı ve ondan geri hesaplanabilen her kasa akışı alanı düşer (avans ve maaş kasadan çıkabilir;
+  tek satırlı günde kişinin avansı olur): `harcama`, `gunIcindeCikan`, `olmasiGerekenNakit`, `sayilanNakit`, `acilis`,
+  `acilisFarki`, `nakitSatis`, `girenNakit`, `teslim`, `gunIcindeGiren`, `teslimEdilen` (`KASA_CIKIS_ALANLARI`). Kasa
+  farkı ve durumu, Z ve ödeme türleri kalır.
 - Ürün, hammadde, kategori, şube ve tedarikçi **adları** kalır; vardiyada kişinin adı ve saati kalır (ücret yok).
 - Panelin kendi ürettiği `not` metni (ör. "Bu gün için planlı çalışan yok") yalnız açıkça yazılan araçlarda kalır:
   `gun_sonu`, `gunluk_satislar`, `menu_durumu`, `vardiya`, `stok_tahmini`, `ay_ozeti`, `bekleyen_isler`
@@ -113,17 +119,29 @@ ve panel asistanının çıktısı aynen kalır.
 
 | Araç | Bu kanalda |
 | --- | --- |
-| `bugun_ozeti` | Ödemeler satırı yalnız sayı: "Bugün N ödeme var, M ödeme gecikti; ayrıntı panelde." (başlık, tutar, vade yok). Kasa raporlarının notu (tek kasa ve "Tümü"de şube kasaları), kapalı gün bildiriminin ret notu ve kontrol listesi sorunlarının yazılan metni ve notu yok (sorun "Madde: sorun bildirildi" olur); kasadan faturalı alımların açıklaması ve tutarı yerine "ayrıntı panelde". |
-| `kasa_raporlari`, `gun_sonu` | Kasadan çıkan tutar (`gunIcindeCikan`, `kasaSayimi.harcama`) ve ondan geri hesaplanabilen olması gereken ve sayılan nakit yok; Z, ödeme türleri ve kasa farkı aynen. |
+| `bugun_ozeti` | Ödemeler satırı yalnız sayı: "Bugün N ödeme var, M ödeme gecikti; ayrıntı panelde." (başlık, tutar, vade yok). Kasa raporlarının notu (tek kasa ve "Tümü"de şube kasaları), kapalı gün bildiriminin ret notu ve kontrol listesi sorunlarının yazılan metni ve notu yok (sorun "Madde: sorun bildirildi" olur); kasadan faturalı alımların açıklaması ve tutarı yerine "ayrıntı panelde". Açılış, devir ve teslim tutarı zaten yok (yalnız "Açılış devirle tutmuyor" işareti). |
+| `gun_sonu` | Kasa sayımından (`kasaSayimi`) yalnız `kasaFarki` ve `durum` (tuttu / eksik / fazla). Açılış ve açılış farkı da yok: çok gün okununca ertesi günün açılışı bu günün sayılan nakdini (sayılan(D) = açılış(D+1) − açılış farkı(D+1)), o da kasadan çıkan tutarı verirdi. Nakit satış, giren nakit, teslim, harcama, olması gereken ve sayılan nakit yok; Z, ödeme türleri, ikram, Pavo ve kıyas aynen. |
+| `kasa_raporlari` | Toplamda gün içinde çıkan, giren ve teslim edilen yok (`gunIcindeCikan`, `gunIcindeGiren`, `teslimEdilen`); günlük satırlarda zaten açılış ve sayılan nakit yok. Z, ödeme türleri ve kasa farkı aynen. |
 | `bekleyen_isler` | Kişinin geciken ve bugünkü hatırlatıcıları yalnız sayı ve saat (`hatirlaticilarim.adet`, `gecikmis`, `bugun`, `saatler`); başlık yok. Zilin satırları (bu kanalda okunmaz) yalnız başlık başlık sayı. |
 | `vardiya` | Ad ve saat; ücret ve not yok. |
-| `ay_ozeti` | Yalnız `ciroKdvHaric`, `malMaliyeti`, `malMaliyetiOraniYuzde`, `toplamGider`, `kar`, `karMarjiYuzde`; süren ayda tek sayı `aySonuTahminiKar`. Personel, kira, genel, faturalar ve komisyon kırılımı, "Giderler =" ve öteki hesap satırları, reçeteye göre kâr, başabaş, tahmin notları, "Ayın kalan sabit gideri" ve "Tahmin edilen kalemler" hiç verilmez (personel sayısından bağımsız). Yıl özeti (`yil`) zaten yalnız ay ay ciro, gider ve kâr verir. |
+| `ay_ozeti` | Yalnız `ciroKdvHaric`, `malMaliyeti`, `malMaliyetiOraniYuzde`, `toplamGider`, `kar`, `karMarjiYuzde`; süren ayda tek sayı `aySonuTahminiKar`. Personel, kira, genel, faturalar ve komisyon kırılımı, "Giderler =" ve öteki hesap satırları, reçeteye göre kâr, başabaş, tahmin notları, "Ayın kalan sabit gideri" ve "Tahmin edilen kalemler" hiç verilmez (personel sayısından bağımsız). Yıl kipi (`yil`): ay ay ve yıl toplamı yalnız `ciroKdvHaric`, `toplamGider`, `kar`; hesap ve kaynak metinleri yok. |
 | `ara` | Ürün, hammadde ve tedarikçi adları, tür ve panel bağlantısı; tutar ve kişi yok. |
+
+**Açıklamalar**: çıktısı daraltılan araçların (`gun_sonu`, `ay_ozeti`, `bekleyen_isler`) ElevenLabs tanımındaki açıklaması
+bu kanala özeldir (`src/server/asistan-ses/araclar.ts` › `SES_ACIKLAMALARI`): ajan bu kanalda olmayan alanı (olması
+gereken ve sayılan nakit, gider kırılımı, hatırlatıcı başlığı) istemez. Panel asistanının ve Claude bağlantısının
+açıklaması değişmez.
 
 Bilinen sınırlar:
 
 - Toplam gider maaşı içerir (kırılım yok); tek personelli şubede bile kalem ayrılmaz.
+- Kasada eksik ya da fazla tutarı (`kasaFarki`) gider; avans kayda geçmeden kasadan alındıysa fark onu yansıtabilir.
+  Kasadan çıkan, açılış, çekmecedeki nakit ve teslim tutarı yalnız panelde Kasa ekranında ve Panel asistanında.
+- Hatırlatıcıların ve zilin satırları bu kanalda okunmaz: kişi kaç hatırlatıcısı olduğunu ve saatini duyar, başlığı
+  panelde Bugün ekranındadır.
 - Ödeme ve tedarikçi soruları için ajan kullanıcıyı panele ya da Panel asistanına yönlendirir.
+- Süzgeç alan adına göredir: yeni bir araç ya da alan bu kanala eklenirken adı `SERBEST_METIN_ALANLARI` /
+  `KASA_CIKIS_ALANLARI`'na ya da `SES_DAR_CIKTI`'ya yazılır (ölü ad testi yalnız var olanları kilitler).
 
 ## İşlem geçmişi
 
