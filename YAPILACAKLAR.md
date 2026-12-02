@@ -11,6 +11,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **EL1 PEL-1: asistan araç arka ucu çekirdeği, kapalı** (2 Aralık; dal `el1-pel1-cekirdek`; sürüm artmaz, kullanıcıya dönük değil;
+  sözleşme [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md), plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` §10): `src/server/asistan-ses/`
+  (imzalı oturum belirteci `AGENT_SESSION_SECRET`, kapı: `X-Agent-Secret` sabit sürede, kişi veritabanından yeniden okunur, rol
+  matrisi `can()` ile, müdür yalnız kendi şubesi, araç başına hız sınırı, zod; herhangi biri düşerse 403 "bu işlem için yetkin yok"),
+  `POST /api/asistan-ses/arac/[ad]` (yalnız 15 okuma aracı, mevcut tanımlar sarılır; maaş, fiyat yazma ve yazma aracı yok), bayrak
+  (üç ortam değişkeni + Ayarlar `asistan.settings`, varsayılan kapalı; değilse 404), yanıtta makine değeri + "12.450,50 ₺", enjeksiyon
+  kırpma ve kişisel alan maskeleme, ElevenLabs araç JSON'u üreten betik (`scripts/elevenlabs-araclar.ts`, ağ yok), İşlem geçmişinde
+  "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
+
 - **ST1-5a: stok paketi 1** (2 Aralık; dal `st1-5a-stok-paketi`; sürüm 0.11.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §8–§10): Eldeki stok'ta
   ağırlıklı **ortalama birim maliyet** ve son giriş fiyatı (çıkış FIFO, yalnız gösterim); eksik sayımda başlatma iletisi "Kasım 2026 sayımı
   N / M kalem; kalanlar boş" ve yönetici onaylı, geri alınabilir **Kalan kalemleri 0 say** (`zeroRemainingCounts`, `undoZeroFill`);

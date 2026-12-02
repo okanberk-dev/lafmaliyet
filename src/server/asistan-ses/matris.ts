@@ -1,0 +1,80 @@
+import type { Role } from "@/lib/constants";
+import { can, type Capability } from "@/lib/roles";
+
+/*
+ * Asistanın (ElevenLabs ajanı) okuma araçlarının rol matrisi (docs/ASISTAN-SES.md › Rol matrisi; EL1 planı §5). Saf:
+ * testler doğrudan okur. İzin ayrı bir tabloda değil, panelin yetenek tablosundadır (src/lib/roles.ts › can): her araç
+ * bir yeteneğe bağlanır, rolün o yeteneği yoksa araç 403. Tabloda olmayan araç yoktur (uç 404 döner).
+ *
+ * - Kasa rakamları (bugünün dışında): "kasa.rakam" (yönetici, müdür kendi şubesi, muhasebeci).
+ * - Bugün ekranı ve zil: "rapor.sube" / "onay" (yönetici, müdür kendi şubesi). Muhasebeci Bugün ekranını açamaz
+ *   (src/lib/roles.ts ekran tablosu), bu yüzden planın "Bugün" satırından ayrılır.
+ * - Stok, menü, vardiya: "isletme.yonet" (yönetici, müdür kendi şubesi).
+ * - Gelir-gider, tedarikçi, ödemeler, arama: "muhasebe.oku" (yönetici, muhasebeci).
+ * - Ürün kârlılığı, zam etkisi (maliyet), AsilPOS bağlantısı (Ayarlar kartı): "yonetim" (yalnız yönetici).
+ * - Personel (staff): hiçbir yetenek burada personele açık değil; asistan personelde kapalı.
+ * - Maaş, kişisel ücret, PIN, fiyat yazma ve HİÇBİR yazma aracı listede yok (ASLA_VERILMEYEN; testle kilitli).
+ */
+
+export interface SesAracKurali {
+  /** Aracın bağlı olduğu yetenek */
+  yetenek: Capability;
+  /** Planın §5 satırı (belge ve test için) */
+  grup: string;
+}
+
+export const SES_OKUMA_ARACLARI = {
+  bugun_ozeti: { yetenek: "rapor.sube", grup: "Bugün ve günlük işler" },
+  gunluk_satislar: { yetenek: "kasa.rakam", grup: "Günlük satış ve kasa rakamları" },
+  gun_sonu: { yetenek: "kasa.rakam", grup: "Günlük satış ve kasa rakamları" },
+  kasa_raporlari: { yetenek: "kasa.rakam", grup: "Günlük satış ve kasa rakamları" },
+  asilpos_durumu: { yetenek: "yonetim", grup: "Kasa bağlantısı (Ayarlar)" },
+  menu_durumu: { yetenek: "isletme.yonet", grup: "Stok, menü, vardiya" },
+  vardiya: { yetenek: "isletme.yonet", grup: "Stok, menü, vardiya" },
+  stok_tahmini: { yetenek: "isletme.yonet", grup: "Stok, menü, vardiya" },
+  bekleyen_isler: { yetenek: "onay", grup: "Bekleyen onaylar ve hatırlatıcılar" },
+  ay_ozeti: { yetenek: "muhasebe.oku", grup: "Gelir-gider, tedarikçi, ödemeler" },
+  tedarikci_ozeti: { yetenek: "muhasebe.oku", grup: "Gelir-gider, tedarikçi, ödemeler" },
+  odemeler: { yetenek: "muhasebe.oku", grup: "Gelir-gider, tedarikçi, ödemeler" },
+  ara: { yetenek: "muhasebe.oku", grup: "Gelir-gider, tedarikçi, ödemeler" },
+  urun_karliligi: { yetenek: "yonetim", grup: "Ürün kârlılığı, maliyet, zam etkisi" },
+  zam_etkisi: { yetenek: "yonetim", grup: "Ürün kârlılığı, maliyet, zam etkisi" },
+} as const satisfies Record<string, SesAracKurali>;
+
+export type SesAracAdi = keyof typeof SES_OKUMA_ARACLARI;
+
+/** Araçların sabit sırası (ElevenLabs tanımı ve uç aynı listeyi kullanır) */
+export const SES_ARAC_ADLARI = Object.keys(SES_OKUMA_ARACLARI) as SesAracAdi[];
+
+/**
+ * Ajana HİÇBİR ZAMAN verilmeyecek araçlar (plan §3.4): fiyat yazma, maaş ve kişisel ücret, onay kartlı yazma araçları,
+ * işlem rehberi. Listede adı geçmesi yeter: testler SES_OKUMA_ARACLARI ile kesişmediğini denetler.
+ */
+export const ASLA_VERILMEYEN = [
+  "urun_fiyati_degistir",
+  "hammadde_fiyati_degistir",
+  "urun_tukendi_yap",
+  "urun_satisa_ac",
+  "fatura_odendi",
+  "tedarikci_odemesi_ekle",
+  "harcama_ekle",
+  "vardiya_hucre_yaz",
+  "hatirlatici_ekle",
+  "hatirlatici_odendi",
+  "zayi_ikram_ekle",
+  "kasadan_cikan_ekle",
+  "parasut_urun_bagla",
+  "islem_rehberi",
+  "maas",
+  "maaslar",
+  "personel_ucret",
+] as const;
+
+export function sesAraciMi(ad: string): ad is SesAracAdi {
+  return Object.hasOwn(SES_OKUMA_ARACLARI, ad);
+}
+
+/** Rol bu aracı kullanabilir mi (tabloda olmayan araç ve rol için hayır) */
+export function sesAraciIzinli(rol: Role | null | undefined, ad: string): boolean {
+  return sesAraciMi(ad) && can(rol, SES_OKUMA_ARACLARI[ad].yetenek);
+}

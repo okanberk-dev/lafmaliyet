@@ -1,0 +1,205 @@
+// Asistanın (ElevenLabs ajanı) araç ucu gerçek Postgres'te (docs/ASISTAN-SES.md): uç (src/app/api/asistan-ses/arac/[ad])
+// gerçek bağımlılıklarla çağrılır. Ayar kaydı yoksa ve ortam değişkeni yoksa 404; kullanıcı veritabanından yeniden
+// okunur (pasif, rolü değişmiş, parolası değişmiş 403); müdür yalnız kendi şubesi; personel 403; gerçek okuyucularla
+// araç yanıtı (makine değeri + okunur biçim), vardiyada ücret alanı yok; her okuma İşlem geçmişi'ne "asistan-sesli"
+// aracıyla kısa satır yazar ve başka hiçbir tabloya yazmaz. Panel oturumu (çerez) yok; ElevenLabs'e istek gitmez.
+//
+// ASISTAN_SES_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_asistan_ses_<pid>)
+// açar, migration'ları uygular, sonunda siler.
+// Çalıştırma: ASISTAN_SES_TEST_DATABASE_URL=postgres://localhost/postgres npx tsx --test tests/asistan-ses-db.test.ts
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { after, before, describe, test } from "node:test";
+
+import { and, eq, sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import postgres from "postgres";
+
+import { DEFAULT_BRANCHES } from "../src/lib/branches";
+import { businessDate } from "../src/lib/cash-report";
+import * as s from "../src/server/db/schema";
+
+const SERVER_URL = process.env.ASISTAN_SES_TEST_DATABASE_URL;
+const DB_NAME = `lm_asistan_ses_${process.pid}`;
+const ARAC_GIZLI = "db-testi-arac-gizli-degeri-en-az-otuz-iki-karakter";
+const OTURUM_ANAHTARI = "db-testi-oturum-imza-anahtari-en-az-otuz-iki-karakter";
+
+type Post = (req: Request, ctx: { params: Promise<{ ad: string }> }) => Promise<Response>;
+
+describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL && "ASISTAN_SES_TEST_DATABASE_URL yok" }, () => {
+  let admin: postgres.Sql;
+  let db: import("../src/server/db").DB;
+  let POST: Post;
+  let belirtecUret: typeof import("../src/server/asistan-ses/belirtec").belirtecUret;
+  const ids = { admin: 0, manager: 0, accountant: 0, staff: 0, passive: 0 };
+  const today = businessDate(new Date());
+
+  before(async () => {
+    admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
+    await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin.unsafe(`CREATE DATABASE ${DB_NAME}`);
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    Object.assign(process.env, {
+      DATABASE_URL: url.href,
+      AUTH_SECRET: "asistan-ses-testi-icin-en-az-otuz-iki-karakterlik-anahtar",
+      AGENT_TOOL_SECRET: ARAC_GIZLI,
+      AGENT_SESSION_SECRET: OTURUM_ANAHTARI,
+      ELEVENLABS_API_KEY: "sahte-anahtar-istek-gitmez",
+    });
+    const require = createRequire(import.meta.url);
+    const stub = (id: string, exports: unknown) => {
+      const p = require.resolve(id);
+      require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+    };
+    stub("server-only", {});
+    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {} });
+    db = (await import("../src/server/db")).getDb();
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await db.insert(s.branches).values(DEFAULT_BRANCHES.map((b) => ({ ...b }))).onConflictDoNothing();
+    const branch = DEFAULT_BRANCHES[0].id;
+    const ins = async (email: string, name: string, role: "admin" | "manager" | "accountant" | "staff", over: Record<string, unknown> = {}) =>
+      (await db.insert(s.users).values({ email, name, passwordHash: "x", role, ...over }).returning({ id: s.users.id }))[0].id;
+    ids.admin = await ins("yonetici@test.local", "Yönetici Ayşe", "admin");
+    ids.manager = await ins("mudur@test.local", "Müdür Ali", "manager", { branchId: branch });
+    ids.accountant = await ins("muhasebe@test.local", "Muhasebeci Can", "accountant");
+    ids.staff = await ins("personel@test.local", "Personel Efe", "staff", { branchId: branch });
+    ids.passive = await ins("pasif@test.local", "Pasif Yönetici", "admin", { active: false });
+    await db.insert(s.shifts).values({ branchId: branch, date: today, personRef: "n:efe", personName: "Personel Efe", kind: "work", startMin: 540, endMin: 1020, note: "GİZLİ NOT" });
+    ({ belirtecUret } = await import("../src/server/asistan-ses/belirtec"));
+    ({ POST } = (await import("../src/app/api/asistan-ses/arac/[ad]/route")) as unknown as { POST: Post });
+  });
+
+  after(async () => {
+    await db?.$client.end();
+    await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin?.end();
+  });
+
+  const branch = () => DEFAULT_BRANCHES[0].id;
+  const other = () => DEFAULT_BRANCHES[1].id;
+
+  function cagir(ad: string, uid: number, rol: "admin" | "manager" | "accountant" | "staff", govde: unknown = {}, over: { sv?: number; kapsam?: "hepsi" | string[]; gizli?: string } = {}) {
+    const belirtec = belirtecUret({ uid, rol, sv: over.sv ?? 1, kapsam: over.kapsam ?? (rol === "manager" || rol === "staff" ? [branch()] : "hepsi"), kanal: "sesli" }, OTURUM_ANAHTARI);
+    const req = new Request(`http://localhost:3111/api/asistan-ses/arac/${ad}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-agent-secret": over.gizli ?? ARAC_GIZLI, "x-asistan-oturum": belirtec, "x-forwarded-for": "203.0.113.9" },
+      body: JSON.stringify(govde),
+    });
+    return POST(req, { params: Promise.resolve({ ad }) });
+  }
+
+  const ayar = (enabled: boolean) =>
+    db
+      .insert(s.integrationState)
+      .values({ key: "asistan.settings", value: { enabled } })
+      .onConflictDoUpdate({ target: s.integrationState.key, set: { value: { enabled } } });
+
+  const logRows = () => db.select().from(s.activityLog).where(eq(s.activityLog.action, "Asistan okuması"));
+
+  test("kapalı: ayar kaydı yokken, ayar kapalıyken ve ortam değişkeni yokken 404", async () => {
+    assert.equal((await cagir("ara", ids.admin, "admin", { metin: "süt" })).status, 404);
+    await ayar(false);
+    assert.equal((await cagir("ara", ids.admin, "admin", { metin: "süt" })).status, 404);
+    await ayar(true);
+    const saved = process.env.ELEVENLABS_API_KEY;
+    delete process.env.ELEVENLABS_API_KEY;
+    try {
+      assert.equal((await cagir("ara", ids.admin, "admin", { metin: "süt" })).status, 404);
+    } finally {
+      process.env.ELEVENLABS_API_KEY = saved;
+    }
+    assert.equal((await logRows()).length, 0);
+  });
+
+  test("açık: yönetici okur, yanıt makine değeri taşır, İşlem geçmişi 'asistan-sesli' kısa satır yazar", async () => {
+    await ayar(true);
+    const res = await cagir("ara", ids.admin, "admin", { metin: "süt" });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { tamam: boolean; arac: string; veri: { aranan: string; toplam: number } };
+    assert.equal(body.tamam, true);
+    assert.equal(body.arac, "ara");
+    assert.equal(body.veri.aranan, "süt");
+    const rows = await logRows();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].via, "asistan-sesli");
+    assert.equal(rows[0].userId, ids.admin);
+    assert.equal(rows[0].userName, "Yönetici Ayşe");
+    assert.match(rows[0].detail ?? "", / · varsayılan dönem$/);
+  });
+
+  test("ret: yanlış gizli değer, pasif kullanıcı, değişmiş rol ve oturum sürümü, personel, muhasebecinin Bugün'ü 403", async () => {
+    await ayar(true);
+    const before = (await logRows()).length;
+    const yasak = async (res: Response, neden: string) => {
+      assert.equal(res.status, 403, neden);
+      assert.deepEqual(await res.json(), { tamam: false, hata: "bu işlem için yetkin yok" }, neden);
+    };
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      await yasak(await cagir("ara", ids.admin, "admin", { metin: "süt" }, { gizli: `${ARAC_GIZLI}-yanlis` }), "gizli değer");
+      await yasak(await cagir("ara", ids.passive, "admin", { metin: "süt" }), "pasif");
+      await yasak(await cagir("ara", ids.accountant, "admin", { metin: "süt" }), "rolü belirteçtekinden farklı");
+      await yasak(await cagir("ara", ids.admin, "admin", { metin: "süt" }, { sv: 2 }), "oturum sürümü");
+      for (const ad of ["ara", "vardiya", "kasa_raporlari", "bugun_ozeti", "menu_durumu"]) await yasak(await cagir(ad, ids.staff, "staff", {}), `personel ${ad}`);
+      await yasak(await cagir("bugun_ozeti", ids.accountant, "accountant"), "muhasebeci Bugün");
+      await yasak(await cagir("urun_karliligi", ids.manager, "manager"), "müdür kârlılık");
+      // Rol sonradan değişti: belirteç müdür, kişi artık personel
+      await db.update(s.users).set({ role: "staff" }).where(eq(s.users.id, ids.manager));
+      await yasak(await cagir("vardiya", ids.manager, "manager"), "müdür personele düştü");
+    } finally {
+      console.warn = warn;
+      await db.update(s.users).set({ role: "manager" }).where(eq(s.users.id, ids.manager));
+    }
+    assert.equal((await logRows()).length, before, "ret işlem geçmişine yazmaz");
+  });
+
+  test("müdür: kendi şubesinin vardiyası (ücret ve not yok); başka şube 403", async () => {
+    await ayar(true);
+    const res = await cagir("vardiya", ids.manager, "manager", {});
+    assert.equal(res.status, 200);
+    const text = await res.text();
+    assert.match(text, /Personel Efe/);
+    assert.doesNotMatch(text, /GİZLİ NOT|ucret|ücret|maas|wage/i);
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const r = await cagir("vardiya", ids.manager, "manager", { sube: DEFAULT_BRANCHES[1].name });
+      assert.equal(r.status, 403);
+      assert.equal((await cagir("vardiya", ids.manager, "manager", {}, { kapsam: [other()] })).status, 403);
+    } finally {
+      console.warn = warn;
+    }
+    const rows = await db.select().from(s.activityLog).where(and(eq(s.activityLog.userId, ids.manager), eq(s.activityLog.via, "asistan-sesli")));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].branchId, branch());
+  });
+
+  test("Bugün ve bekleyen işler oturumsuz, kişiyle okunur (yönetici ve müdür); zil bu kanalda yok", async () => {
+    await ayar(true);
+    for (const [uid, rol] of [
+      [ids.admin, "admin"],
+      [ids.manager, "manager"],
+    ] as const) {
+      const bugun = await cagir("bugun_ozeti", uid, rol);
+      assert.equal(bugun.status, 200, `${rol} bugün: ${await bugun.clone().text()}`);
+      assert.equal(((await bugun.json()) as { tamam: boolean }).tamam, true);
+      const bekleyen = await cagir("bekleyen_isler", uid, rol);
+      assert.equal(bekleyen.status, 200, `${rol} bekleyen`);
+      const b = (await bekleyen.json()) as { veri: { not: string; toplam: number } };
+      assert.equal(b.veri.toplam, 0);
+      assert.match(b.veri.not, /bu kanalda okunmaz/);
+    }
+  });
+
+  test("okuma araçları yazmaz: iş tabloları değişmez (yalnız İşlem geçmişi satırı)", async () => {
+    await ayar(true);
+    const count = async () => (await db.execute(sql`select (select count(*) from shifts) + (select count(*) from users) + (select count(*) from cash_reports) + (select count(*) from assistant_ops) as n`)) as unknown as { n: string }[];
+    const before = (await count())[0].n;
+    assert.equal((await cagir("kasa_raporlari", ids.accountant, "accountant", { baslangic: today, bitis: today })).status, 200);
+    assert.equal((await cagir("menu_durumu", ids.admin, "admin")).status, 200);
+    assert.equal((await count())[0].n, before);
+  });
+});

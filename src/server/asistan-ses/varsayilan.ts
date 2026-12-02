@@ -1,0 +1,76 @@
+import "server-only";
+
+import { eq } from "drizzle-orm";
+
+import { logActivity } from "@/server/actions/log";
+import { runViaAsistanSes } from "@/server/activity-via";
+import { assistantReads, pendingFor, todayFor } from "@/server/assistant-reads";
+import { userBranchViewOf, withBranchScope, withBranchView } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
+import { getDb, schema as s } from "@/server/db";
+import { mcpBase } from "@/server/mcp/base";
+import { TOOLS, type ToolDef } from "@/server/mcp/tools";
+
+import { sesAraclari } from "./araclar";
+import { loadAsistanSesAyari } from "./ayar";
+import { sesSinirlari, type AracDeps, type SesAraci, type SesKullanici } from "./kapi";
+
+/*
+ * Araç ucunun gerçek bağımlılıkları (kapı src/server/asistan-ses/kapi.ts). İstekte panel oturumu (çerez) yoktur:
+ * kişi belirteçten gelir ve burada veritabanından yeniden okunur; şube kapsamı `withBranchScope` ile, kişinin şube
+ * görünümü `withBranchView` ile verilir (Claude bağlantısı gibi, src/server/mcp/server.ts). Bugün özeti ve bekleyen
+ * işler kişiyle okunur (todayFor, pendingFor); zilin satırları oturuma bağlı olduğu için bu kanalda okunmaz, yalnız
+ * kişinin hatırlatıcıları gelir.
+ */
+
+const sinirlar = sesSinirlari();
+
+async function kullanici(id: number): Promise<SesKullanici | null> {
+  const [u] = await getDb()
+    .select({
+      id: s.users.id,
+      name: s.users.name,
+      email: s.users.email,
+      role: s.users.role,
+      active: s.users.active,
+      sessionVersion: s.users.sessionVersion,
+      branchId: s.users.branchId,
+      branchActive: s.branches.active,
+    })
+    .from(s.users)
+    .leftJoin(s.branches, eq(s.branches.id, s.users.branchId))
+    .where(eq(s.users.id, id))
+    .limit(1);
+  if (!u) return null;
+  return { id: u.id, name: u.name, role: u.role, active: u.active, sessionVersion: u.sessionVersion, branchId: u.branchId, branchActive: u.branchActive };
+}
+
+/** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle */
+function araclar(k: SesKullanici): SesAraci[] {
+  const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId };
+  const list = sesAraclari({ ...assistantReads, today: () => todayFor(ben), pending: () => pendingFor(ben, async () => []) }, TOOLS as unknown as readonly ToolDef[]);
+  return list.map((t) =>
+    t.name === "bekleyen_isler"
+      ? { ...t, run: async (a: never, c: { base: string; now: Date }) => ({ ...(await t.run(a, c)), not: ZIL_YOK }) }
+      : t,
+  );
+}
+
+/** Bekleyen işler bu kanalda: zil oturuma bağlı */
+const ZIL_YOK = "Zilin satırları (onaylar, ödemeler, uyarılar) bu kanalda okunmaz; yalnız kişinin geciken ve bugünkü hatırlatıcıları var. Ayrıntı için panelde Bugün ekranı.";
+
+export const sesAracDeps: AracDeps = {
+  env: process.env,
+  ayar: loadAsistanSesAyari,
+  kullanici,
+  subeler: () => listBranches(),
+  araclar,
+  calistir: async ({ arac, args, kapsam, kullanici: k, base }) => {
+    const prefs = await userBranchViewOf(k.id);
+    return withBranchView(prefs, () => withBranchScope(kapsam, () => arac.run(args as never, { base, now: new Date() })));
+  },
+  gunluk: ({ kullanici: k, kanal, arac, donem, sube }) => runViaAsistanSes(kanal, () => logActivity({ id: k.id, name: k.name }, "Asistan okuması", `${arac} · ${donem}`, { branchId: sube })),
+  base: (req) => mcpBase(req),
+  now: () => Date.now(),
+  ...sinirlar,
+};

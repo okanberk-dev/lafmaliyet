@@ -776,6 +776,11 @@ export type LogEntry = {
   person: { name: string; email: string | null; label: string };
   /** Panel asistanının onay kartından yapıldı (docs/ASISTAN-ISLEMLER.md › İşlem geçmişi) */
   viaAssistant?: boolean;
+  /**
+   * Aracının görünüşü (src/lib/activity-via.ts): parantez içindeki metin ("asistan aracılığıyla", "sesli", "yazılı") ve
+   * kişi adına asistan mı ("Asistan (adına: <kişi>)"). Yoksa eski görünüş
+   */
+  via?: { text: string; onBehalf: boolean } | null;
   action: string;
   detail: string | null;
   /** Kaydın şubesi (şube ayrımı): "Tümü"de şubenin adı, şube seçiliyken şubesiz kayıtta "İşletme geneli"; yoksa null */
@@ -903,9 +908,11 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
                           }
                           description={
                             <span title={l.detail ?? undefined}>
+                              {l.via?.onBehalf ? <span className="text-ink-mute">Asistan (adına: </span> : null}
                               <span className="font-medium text-ink-soft">{l.person.name}</span>
+                              {l.via?.onBehalf ? <span className="text-ink-mute">)</span> : null}
                               {l.person.email ? <span className="break-all text-ink-mute"> ({l.person.email})</span> : null}
-                              {l.viaAssistant ? <span className="text-ink-mute"> (asistan aracılığıyla)</span> : null}
+                              {l.viaAssistant ? <span className="text-ink-mute"> ({l.via?.text ?? "asistan aracılığıyla"})</span> : null}
                               {l.branch ? <span className="text-ink-mute"> · {l.branch}</span> : null}
                               {l.detail ? ` · ${l.detail}` : null}
                             </span>

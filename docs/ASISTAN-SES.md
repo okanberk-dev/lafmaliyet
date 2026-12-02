@@ -1,0 +1,105 @@
+# Sesli ve yazılı asistan (ElevenLabs): araç sözleşmesi
+
+Durum: 2 Aralık 2026, PEL-1 (çekirdek). **Kapalı bayrağın arkasında**: ortam değişkenleri tanımlı ve Ayarlar'da asistan açık
+olmadıkça uçlar 404 döner. Ekran, oturum ucu, kurulum betiği ve Ayarlar › Asistan bölümü sonraki adımlarda (PEL-2, PEL-3).
+Panel asistanı (Claude, [ASISTAN.md](ASISTAN.md)) ve Claude bağlantısı ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md)) bu
+işten etkilenmez.
+
+## Ne yapar
+
+ElevenLabs ajanı konuşmayı ve sesi yürütür; rakamı ve yetkiyi panel tutar. Ajan bir soruyu yanıtlamak için panelin
+**sunucu aracını** çağırır: panel kişiyi ve rolünü doğrular, mevcut okuyucuyla rakamı hesaplar, makine değeri ve okunacak
+Türkçe biçimiyle döner. Bu adımdaki araçların hepsi **salt okur**; yazan, fiyat değiştiren, maaş ya da kişisel ücret
+gösteren araç yoktur.
+
+## Uç
+
+`POST /api/asistan-ses/arac/<ad>` (yalnız POST; gövde JSON, en çok 8 KB; çerez okunmaz).
+
+| Başlık | Değer |
+|---|---|
+| `X-Agent-Secret` | `AGENT_TOOL_SECRET` (ElevenLabs'te "Secret" türü başlık) |
+| `X-Asistan-Oturum` | Oturum belirteci (ajanın `secret__oturum` değişkeni; modele gitmez) |
+
+Yanıtlar:
+
+| Durum | Gövde |
+|---|---|
+| 200 | `{ tamam: true, arac, veri, adaylar?, not? }`: `veri` aracın çıktısı; para alanının yanında `<alan>Okunur` ("12.450,50 ₺"), yüzde alanında "%12,3" |
+| 200 | `{ tamam: false, hata }`: aracın kendi uyarısı (ör. "En çok 92 gün"); ajan kullanıcıya söyler |
+| 403 | `{ tamam: false, hata: "bu işlem için yetkin yok" }`: kapının herhangi bir denetimi düştü (hangisi olduğu söylenmez) |
+| 404 | Kapalı (bayrak) ya da kimlik doğrulandıktan sonra listede olmayan araç |
+| 500 / 504 | Panel verisi okunamadı / araç zamanında yanıt vermedi |
+
+## Kapı (sırayla)
+
+1. Bayrak: `AGENT_TOOL_SECRET`, `AGENT_SESSION_SECRET` (ikisi en az 32 karakter) ve `ELEVENLABS_API_KEY` tanımlı, Ayarlar'da
+   asistan açık (kayıt `asistan.settings`; varsayılan kapalı). Değilse 404 ve hiçbir iş yapılmaz.
+2. `X-Agent-Secret` sabit sürede karşılaştırılır.
+3. Oturum belirteci doğrulanır (imza, süre, biçim).
+4. Kişi veritabanından yeniden okunur: etkin mi, rolü ve oturum sürümü belirteçtekiyle aynı mı, müdürün şubesi etkin mi.
+5. Rol izni (aşağıdaki matris; panelin yetenek tablosu, ayrı izin tablosu yok).
+6. Hız sınırı: kişi ve araç başına dakikada 20 çağrı. Hatalı gizli değer ya da belirteç IP başına sayılır (10 dakikada 30).
+7. Gövde aracın şemasından geçer.
+8. Şube kapsamı: müdür yalnız kendi şubesi; belirteçteki kapsam dışı şube (adı ya da kimliği) istenirse ret. Şube adı
+   verilmezse araç belirteçteki şubeyle okur (panelin şube seçicisi bu kanalda yoktur).
+
+Ret nedeni sunucu günlüğüne kısa yazılır (gizli değer, belirteç ve gövde yazılmaz).
+
+## Oturum belirteci
+
+`<yük>.<imza>`; imza HMAC-SHA256, anahtar `AGENT_SESSION_SECRET` (araç gizli değerinden ayrı, ondan türetilmez). Yük:
+biçim sürümü, kullanıcı kimliği, rol, oturum sürümü (parola değişince eski belirteç düşer), şube kapsamı ("hepsi" ya da şube
+kimlikleri), kanal (sesli / yazılı), bitiş (en çok 2 saat) ve rastgele değer. Biçimsiz, imzası bozuk, başka anahtarla
+imzalı ya da süresi geçmiş belirteç reddedilir. Belirteci üreten uç (`/api/asistan-ses/oturum`) PEL-2'de.
+
+## Rol matrisi
+
+| Araç | Yetenek | Yönetici | Müdür | Muhasebeci | Personel |
+|---|---|---|---|---|---|
+| `bugun_ozeti` | rapor.sube | evet | kendi şubesi | hayır | hayır |
+| `bekleyen_isler` | onay | evet | kendi şubesi | hayır | hayır |
+| `gunluk_satislar`, `gun_sonu`, `kasa_raporlari` | kasa.rakam | evet | kendi şubesi | evet | hayır |
+| `menu_durumu`, `vardiya`, `stok_tahmini` | isletme.yonet | evet | kendi şubesi | hayır | hayır |
+| `ay_ozeti`, `tedarikci_ozeti`, `odemeler`, `ara` | muhasebe.oku | evet | hayır | evet | hayır |
+| `urun_karliligi`, `zam_etkisi`, `asilpos_durumu` | yonetim | evet | hayır | hayır | hayır |
+| Maaş, kişisel ücret, PIN, fiyat yazma, her yazma aracı | — | araç yok | araç yok | araç yok | araç yok |
+
+Muhasebeci Bugün ekranını açamadığı için `bugun_ozeti` ona kapalıdır. Bu kanalda `bekleyen_isler` zilin satırlarını
+okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü hatırlatıcıları gelir.
+
+## Veri ve gizlilik
+
+- Araç sonuçlarındaki serbest metin (ürün adı, not, fatura metni) veridir: uzunluk sınırı ve bilinen istem enjeksiyonu
+  kalıplarının kırpılması ("[kırpıldı]").
+- Ücret, maaş, PIN, telefon, e-posta, kimlik ve banka numarası alanları yanıttan atılır (araçlar zaten döndürmez).
+- Belirsiz ad eşleşmesinde yanıtta `adaylar` vardır; ajan kullanıcıya hangisi olduğunu sorar.
+
+## İşlem geçmişi
+
+Her başarılı okuma Ayarlar › İşlem geçmişi'ne kısa bir satır yazar: "Asistan okuması", araç ve dönem; kişi "Asistan (adına:
+<kişi>)", kanal "sesli" ya da "yazılı" (`activity_log.via`: `asistan-sesli`, `asistan-yazili`; metin sütunu, göç yok).
+Panel asistanının eski değeri `asistan` aynen "(asistan aracılığıyla)" görünür.
+
+## ElevenLabs tanımı
+
+Araç listesi tek kaynaktır: uç ve ElevenLabs tanımı aynı listeden ve aynı şemadan gelir. Tanımı üreten betik ağa çıkmaz,
+yalnız JSON yazar:
+
+```
+npx tsx scripts/elevenlabs-araclar.ts --kok https://<panelin adresi> [--gizli-kimlik <ElevenLabs gizli değer kimliği>] [--cikti araclar.json]
+```
+
+Kök verilmezse `ASISTAN_SES_KOKU`, o da yoksa `APP_URL`. Gizli değer kimliği verilmezse yer tutucu yazılır; ajanı kuran
+betik PEL-2'de.
+
+## Ortam değişkenleri (adlar; değerler hiçbir dosyada yok)
+
+| Ad | Ne için |
+|---|---|
+| `AGENT_TOOL_SECRET` | Araç çağrısının gizli değeri (`X-Agent-Secret`) |
+| `AGENT_SESSION_SECRET` | Oturum belirtecinin imza anahtarı |
+| `ELEVENLABS_API_KEY` | ElevenLabs hesabı (bu adımda yalnız bayrak; oturum ucu PEL-2'de kullanır) |
+| `ASISTAN_SES_KOKU`, `ELEVENLABS_ARAC_GIZLI_KIMLIGI` | Yalnız tanım betiği (isteğe bağlı) |
+
+Üçünden biri yoksa özellik kapalıdır; site yokken de çalışır (siteye araç yok).
