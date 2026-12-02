@@ -426,7 +426,7 @@ Marina bittikten sonra yazılır, ana işle çözülenler (menü, fiyat, ürün,
   iki şube zaten kapalı).
 
 **Bugünden (2 Ara gece)**
-- **ElevenLabs:** `ELEVENLABS_API_KEY`'i Vercel'de **lafmaliyet** ve **lafpos** projelerine siz girin ("Sensitive" işaretlemeden); sohbete
+- **ElevenLabs:** `ELEVENLABS_API_KEY`'i Vercel'de `lafmaliyet` ve `lafpos` projelerine siz girin ("Sensitive" işaretlemeden); sohbete
   yazıldığı için kurulumdan sonra ElevenLabs'ten yenisini üretip değiştirin. **EL1 planını onaylayın** (6 karar, hepsi önerili).
 - **Kasa hattı alt oturumu:** önerilen karta tıklayın (kasa işleri orada başlar).
 - **Kasım sayımı kontrolü:** tahmini yazılan kalemlere bakın (4oz karton bardak 1.841, taşıma çantası 1.250, 4'lü taşıyıcı 129,
