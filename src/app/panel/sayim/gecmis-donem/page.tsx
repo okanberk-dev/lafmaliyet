@@ -125,6 +125,14 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
           gün gün değil ay ay gelir: eski kasa ayında ay satış listesinden, AsilPOS günlerinde o günlerin ay toplamından; her ayın tüketimi ayın son günü düşer, bu
           yüzden TL farkı ay ortalaması kadar kabadır. Sayılan {monthLabel(pick.to)} sayımıdır. Bu ekran hiçbir şeyi değiştirmez: Gelir-gider ve kapalı aylar aynı kalır.
         </Notice>
+        {view.onlineNotDeducted ? (
+          <Notice
+            tone="warn"
+            size="sm"
+            title="Online siparişler düşülmedi"
+            text="Bu şube siteye bağlı: kasadan geçmeyen online siparişlerin tüketimi bu raporda yok. Varsa beklenen miktar o kadar fazla, fark o kadar eksi çıkar. Eldeki stok defteri bunları ayrıca düşer."
+          />
+        ) : null}
         <LinesCard report={report} />
       </div>
     </>

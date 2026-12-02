@@ -95,9 +95,11 @@ export async function stopStockLedger(input: { branchId: string }) {
 
 // ---------------------------------------------------------------- ST1-5a: eksik sayım, fatura kabulü, "Faturaları şimdi çek"
 
-/** Bu aydan ileri bir sayım sıfırlanmaz (ileri tarihli deneme sayımı) */
+/** Yalnız GEÇMİŞ ayın sayımı sıfırlanır: bu ayın sayımı ay sonunda yapılır, ileri tarihli deneme sayımı da sıfırlanmaz */
 function assertCountMonth(month: string, now: Date) {
-  if (month > businessDate(now).slice(0, 7)) throw new UserError("İleri tarihli bir ayın sayımı sıfırlanmaz.");
+  const thisMonth = businessDate(now).slice(0, 7);
+  if (month > thisMonth) throw new UserError("İleri tarihli bir ayın sayımı sıfırlanmaz.");
+  if (month === thisMonth) throw new UserError("Bu ayın sayımı ay sonunda yapılır; kalanları 0 sayma yalnız geçmiş ayın sayımında yapılır.");
 }
 
 /**

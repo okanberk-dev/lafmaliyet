@@ -188,10 +188,10 @@ describe("sürekli stok paketi 1", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_DAT
   const view = (branchId: string) => reader.loadLedgerView(branchId);
   const line = (v: Awaited<ReturnType<typeof view>>, id: number) => v.lines.find((l) => l.ingredientId === id)!;
 
-  async function invoice(o: { date: string; kg: number; net: number; supplier?: string }) {
+  async function invoice(o: { date: string; kg: number; net: number; supplier?: string; arrived?: string }) {
     const [row] = await db
       .insert(s.invoices)
-      .values({ date: o.date, supplier: o.supplier ?? "Kavurucu", category: "Hammadde & İçecek", amount: o.net, payable: o.net * 1.1, vat: o.net * 0.1, source: "parasut", origin: "parasut", branchId: "tuzla", createdAt: new Date(`${o.date}T12:00:00+03:00`) })
+      .values({ date: o.date, supplier: o.supplier ?? "Kavurucu", category: "Hammadde & İçecek", amount: o.net, payable: o.net * 1.1, vat: o.net * 0.1, source: "parasut", origin: "parasut", branchId: "tuzla", createdAt: new Date(`${o.arrived ?? o.date}T12:00:00+03:00`) })
       .returning({ id: s.invoices.id });
     await db.insert(s.parasutBillLines).values({ invoiceId: row.id, externalId: `p-${row.id}`, productKey: "paket:kahve", productName: "Espresso çekirdeği 1 KG", quantity: o.kg, unitPrice: o.net / o.kg, netTotal: o.net });
     return row.id;
@@ -209,6 +209,19 @@ describe("sürekli stok paketi 1", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_DAT
     assert.equal(r.ok, false);
     assert.match(!r.ok ? r.error : "", /2 \/ 3 kalem; kalanlar boş/);
     assert.equal(v.start.zeroFill, null);
+  });
+
+  test("bu ayın (Aralık) yarım sayımı eksik sayım sayılmaz ve toplu 0 yazılmaz; ileti geçmiş ayın eksiğini söylemeye devam eder", async () => {
+    await db.insert(s.months).values({ month: "2026-12", branchId: "tuzla" }).onConflictDoNothing();
+    await db.insert(s.stockCounts).values({ month: "2026-12", branchId: "tuzla", ingredientId: coffee, qty: 1, factor: 1000, countedBy: "test", updatedAt: new Date() });
+    const v = await view("tuzla");
+    assert.equal(v.start.incomplete?.month, "2026-11", "eksik sayım geçmiş ay: Kasım");
+    const r = await actions.zeroRemainingCounts({ branchId: "tuzla", month: "2026-12" });
+    assert.equal(r.ok, false);
+    assert.match(!r.ok ? r.error : "", /Bu ayın sayımı ay sonunda yapılır/);
+    assert.equal((await db.select().from(s.stockCounts).where(and(eq(s.stockCounts.month, "2026-12"), eq(s.stockCounts.branchId, "tuzla")))).length, 1, "Aralık'a hiçbir satır yazılmadı");
+    assert.equal((await db.select().from(s.stockCountZeroFills)).length, 0, "iz kaydı da yok");
+    await db.delete(s.stockCounts).where(and(eq(s.stockCounts.month, "2026-12"), eq(s.stockCounts.branchId, "tuzla")));
   });
 
   test("'Kalan kalemleri 0 say': yalnız yönetici; yalnız boş satırlara 0 yazar; sonrası başlatılabilir; işlem geçmişine yazılır", async () => {
@@ -265,9 +278,10 @@ describe("sürekli stok paketi 1", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_DAT
   });
 
   test("hiç sayılmamış ay sıfırlanmaz; sürekli stok o aydan açıldıysa geri alınamaz ve yeniden sıfırlanamaz", async () => {
+    // Bu ay (Aralık; bugün 8 Aralık): sayım ay sonunda yapılır, boş da yarım da 0'a bağlanmaz
     const empty = await actions.zeroRemainingCounts({ branchId: "tuzla", month: "2026-12" });
     assert.equal(empty.ok, false);
-    assert.match(!empty.ok ? empty.error : "", /hiç başlamadı|boş/);
+    assert.match(!empty.ok ? empty.error : "", /ay sonunda yapılır/);
     assert.equal((await actions.zeroRemainingCounts({ branchId: "tuzla", month: "2027-03" })).ok, false, "ileri tarihli ay");
     const z = await actions.zeroRemainingCounts({ branchId: "tuzla", month: "2026-11" });
     assert.equal(z.ok, true);
@@ -392,6 +406,26 @@ describe("sürekli stok paketi 1", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_DAT
     assert.equal(v3.pending.filter((e) => e.kind === "kabul").length, 0);
     assert.equal(line(v3, coffee).inCountQty, 10, "4 + 3 + 2 + 1: hiçbir fatura iki kez girmedi");
     assert.deepEqual(v3.invoiceFlow.state, { on: true, since: "2026-12-08", next: null });
+    await db.delete(s.stockInvoiceAccepts);
+    await db.delete(s.branchSettings).where(and(eq(s.branchSettings.branchId, "tuzla"), eq(s.branchSettings.grp, "stok.defter")));
+  });
+
+  test("ayar faturanın panele düştüğü güne bakar: kapalıyken gelen eski tarihli fatura bekler, açıkken gelen sonradan kapansa da girmiş kalır", async () => {
+    await db.delete(s.invoices).where(gt(s.invoices.id, baseInvoiceId));
+    // 5 Aralık'tan itibaren kapalı; bugün 8 Aralık
+    await db.insert(s.branchSettings).values({ branchId: "tuzla", grp: "stok.defter", value: { invoiceToStock: [{ from: "2026-12-05", on: false }] }, updatedBy: "test" });
+    const early = await invoice({ date: "2026-12-06", kg: 5, net: 2500, supplier: "Erken AŞ", arrived: "2026-12-04" });
+    const late = await invoice({ date: "2026-12-03", kg: 7, net: 3500, supplier: "Geç AŞ", arrived: "2026-12-07" });
+    const v = await view("tuzla");
+    const k = line(v, coffee);
+    assert.equal(k.moves.some((m) => m.ref === `fatura:${early}`), true, "4 Aralık'ta (ayar açıkken) gelen fatura 6 Aralık günüyle girdi");
+    assert.equal(k.moves.some((m) => m.ref === `fatura:${late}`), false, "7 Aralık'ta (kapalıyken) gelen 3 Aralık tarihli fatura girmedi");
+    assert.deepEqual(v.pending.filter((e) => e.kind === "kabul").map((e) => e.key), [String(late)], "Bekleyenler'de 'Stoğa ekle bekliyor'");
+    // Kabul edince girer (kabul gününden: kapalıyken gelen faturanın kendi günü ayar öncesi olsa da geçmiş değişmez)
+    const acc = await actions.acceptInvoicesToStock({ branchId: "tuzla", invoiceIds: [late] });
+    assert.equal(acc.ok, true, !acc.ok ? acc.error : "");
+    const k2 = line(await view("tuzla"), coffee);
+    assert.deepEqual(k2.moves.find((m) => m.ref === `fatura:${late}`) && [k2.moves.find((m) => m.ref === `fatura:${late}`)!.date, k2.moves.find((m) => m.ref === `fatura:${late}`)!.qty], ["2026-12-08", 7000], "kabul gününden girer, 3 Aralık bakiyesi zıplamaz");
     await db.delete(s.stockInvoiceAccepts);
     await db.delete(s.branchSettings).where(and(eq(s.branchSettings.branchId, "tuzla"), eq(s.branchSettings.grp, "stok.defter")));
   });

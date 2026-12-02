@@ -8,11 +8,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 **Stok**
 - Eldeki stok'ta her malzemenin yanında artık ortalama maliyet (elinizdeki partilerin ortalaması) ve son giriş fiyatı yazıyor. Stok yine en eski partiden düşüyor; ortalama yalnız bilgi için.
-- Sayım yarım kaldıysa sürekli stoğu başlatırken "Kasım 2026 sayımı 65 / 109 kalem; kalanlar boş" yazıyor (eskiden yanıltıcı bir ileti çıkıyordu). Yönetici "Kalan kalemleri 0 say" diyebilir; yanlışsa sürekli stok başlamadan "Boşa döndür"le geri alınır.
+- Sayım yarım kaldıysa sürekli stoğu başlatırken "Kasım 2026 sayımı 65 / 109 kalem; kalanlar boş" yazıyor (eskiden yanıltıcı bir ileti çıkıyordu). Yönetici geçmiş ayın sayımı için "Kalan kalemleri 0 say" diyebilir (bu ayın sayımı ay sonunda yapıldığı için bu ay sıfırlanmaz); yanlışsa sürekli stok başlamadan "Boşa döndür"le geri alınır.
 - Hiçbir reçetede geçmeyen ama sayılmış malzemeler (satışla düşmezler) Eldeki stok'ta ayrı bir uyarıyla listeleniyor.
 - Eldeki stok'ta "Faturaları şimdi çek" düğmesi var: günlük otomatik çekimi beklemeden faturaları alır (arka arkaya en az 2 dakika arayla).
-- Şube ayarlarında yeni "Faturayla stok girişi" anahtarı: faturalar stoğa kendiliğinden girsin ya da girmesin. Kapatırsanız faturalar "Stoğa ekle bekliyor" diye bekler, siz tek tek ya da toplu eklersiniz. Anahtar seçtiğiniz günden itibaren geçerli; önceki girişler olduğu gibi kalır. Faturası olmayan şubede bu kart görünmez.
-- Yeni "Geçmiş dönem" ekranı: iki tam sayım arasında (örneğin Ekim ve Kasım) başlangıç stoğu, faturayla gelen, satışla giden ve sayılan stoğu karşılaştırıp farkı miktar ve TL olarak gösteriyor. Hiçbir rakamı değiştirmez; Gelir-gider ve kapalı aylar aynı kalır.
+- Şube ayarlarında yeni "Faturayla stok girişi" anahtarı: faturalar stoğa kendiliğinden girsin ya da girmesin. Kapatırsanız kapalıyken gelen faturalar (kendi tarihleri daha eski olsa bile) "Stoğa ekle bekliyor" diye bekler, siz tek tek ya da toplu eklersiniz. Anahtar seçtiğiniz günden itibaren geçerli; önceki girişler olduğu gibi kalır. Anahtar en çok 60 kez değiştirilebilir. Faturası olmayan şubede bu kart görünmez.
+- Yeni "Geçmiş dönem" ekranı: iki tam sayım arasında (örneğin Ekim ve Kasım) başlangıç stoğu, faturayla gelen, satışla giden ve sayılan stoğu karşılaştırıp farkı miktar ve TL olarak gösteriyor. Hiçbir rakamı değiştirmez; Gelir-gider ve kapalı aylar aynı kalır. Siteye bağlı şubede kasadan geçmeyen online siparişler bu raporda düşülmez; ekran bunu söyler.
 - Stok sayımı ekranında bu ayın sayımının ay sonunda yapıldığı, anlık stoğun Eldeki stok'ta görüleceği söyleniyor; "Geçen aydan doldur" düğmesinin ne yaptığı yazılı (boş satırlara geçen ayın miktarını yazar, kaydetmeden hiçbir şey değişmez).
 
 ## 0.10.0 (2 Aralık 2026)

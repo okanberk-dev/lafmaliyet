@@ -56,20 +56,17 @@ export function incompleteCountText(c: IncompleteCount): string {
 
 /**
  * Başlatmayı geciktiren eksik sayım: şubenin sayım kaydı olan aylarından, en son tam sayımdan (`latest`; yoksa hepsi) yeni
- * olan ve tam olmayan ay. Geçmiş aylar (bu aydan önce) önce bakılır: bu ay yeni yazılmaya başlanmış sayım, geçen ayın
- * bitmemiş sayımını gölgelemesin. `status`: ayın sayım durumu; ay `upto`'dan ileri olamaz (ileri tarihli deneme sayımı
- * seçilmez)
+ * olan ve tam olmayan GEÇMİŞ ay (en yenisi önce). İçinde bulunulan ay (`thisMonth`) ve ilerisi hiç seçilmez: bu ayın sayımı
+ * ay sonunda yapılır, ay ortasındaki yarım sayım "eksik" sayılıp toplu 0'a bağlanmasın
  */
 export function incompleteCountOf(
   months: Iterable<string>,
   status: (month: string) => { counted: number; total: number },
   latest: string | null,
-  upto: string,
+  thisMonth: string,
 ): IncompleteCount | null {
-  const sorted = [...new Set(months)].filter((m) => MONTH.test(m) && m <= upto && (!latest || m > latest)).sort();
-  const past = sorted.filter((m) => m < upto).reverse();
-  const order = [...past, ...sorted.filter((m) => m >= upto)];
-  for (const m of order) {
+  const past = [...new Set(months)].filter((m) => MONTH.test(m) && m < thisMonth && (!latest || m > latest)).sort().reverse();
+  for (const m of past) {
     const st = status(m);
     if (st.total > 0 && st.counted < st.total) return { month: m, counted: st.counted, total: st.total };
   }

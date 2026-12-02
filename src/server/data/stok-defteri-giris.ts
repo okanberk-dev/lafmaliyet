@@ -78,7 +78,13 @@ export async function loadLedgerInflows(a: { branchId: string; startsOn: string;
   // Dönemin günleri ve şubenin faturaları: giriş sorgusunun ek koşulu (süzgeç ortak)
   const all = await queryLotRows(db, and(eq(inv.branchId, branchId), gte(inv.date, startsOn), lte(inv.date, to)));
   const accepts: InvoiceAccepts = invoiceToStockAlwaysOn(changes) ? new Map() : await loadInvoiceAccepts(db, branchId);
-  const { entering, waiting } = splitInvoiceEntries(all, changes, accepts, to);
+  // Ayar faturanın panele düştüğü gündeki durumuyla işler (kapalıyken gelen eski tarihli fatura da bekler)
+  const arrivals: Map<number, string> = new Map();
+  if (!invoiceToStockAlwaysOn(changes) && all.length) {
+    const arrived = await db.select({ id: inv.id, createdAt: inv.createdAt }).from(inv).where(inArray(inv.id, [...new Set(all.map((r) => r.invoiceId))]));
+    for (const a of arrived) arrivals.set(a.id, businessDate(a.createdAt));
+  }
+  const { entering, waiting } = splitInvoiceEntries(all, changes, accepts, to, arrivals);
   const moves = invoiceMoves(entering);
   const ids = [...new Set([...entering.map((r) => r.invoiceId), ...waiting.map((w) => w.invoiceId)])];
   const infos = ids.length ? await db.select({ id: inv.id, supplier: inv.supplier, invoiceNo: inv.invoiceNo, date: inv.date }).from(inv).where(inArray(inv.id, ids)) : [];

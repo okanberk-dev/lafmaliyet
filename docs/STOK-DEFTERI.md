@@ -55,7 +55,8 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   eksiye düşer, ilk faturayla kapanır. Gerçekten bitmemiş kalem varsa önce onu sayın. **Boşa döndür:** sıfırlananlar, sürekli stok
   o sayımdan açılmadan, geri alınabilir; yalnız hâlâ o anki 0 olan satırlar boşa döner (sonradan sayılıp düzeltilmiş satıra
   dokunulmaz). Sürekli stok o aydan açıldıktan sonra sayım açılışa girdiği için geri alınamaz. Hiç başlamamış (tek kalemi sayılmamış),
-  ileri tarihli ya da zaten tam sayımda düğme çalışmaz. İz `stock_count_zero_fills` tablosunda (hangi malzemeler, ne zaman, kim);
+  bu ayın (ay sonunda yapılır) ya da ileri tarihli ya da zaten tam sayımda düğme çalışmaz; bu ayın yarım sayımı da "eksik sayım" sayılıp
+  toplu 0'a bağlanmaz (ileti ve düğme yalnız geçmiş ayın eksik sayımı içindir). İz `stock_count_zero_fills` tablosunda (hangi malzemeler, ne zaman, kim);
   sayım satırları kendi tablosunda yazılır.
 
 ## 3. Açılış ve değer
@@ -193,8 +194,10 @@ bağlantısında yazar; bilgi satırı sayıya girmez.
   sonrası kendiliğinden girer, kapalı günlerin kabul edilmemiş faturaları beklemeye devam eder ("Hepsini stoğa ekle" onları toplar).
   Aynı güne ikinci talimat birincinin yerine geçer; ileri tarihli talimat, sonradan verilen bugünkü talimatla düşer. Her değişiklik
   işlem geçmişine ("Şube ayarı · … Faturayla stok girişi: kapalı (5 Aralık'tan itibaren)") şubesiyle yazılır.
-- **Tarih faturanın tarihidir:** ayar kapalıyken günü kapalı olan fatura, ayar sonradan açılsa da (kabul edilmedikçe) girmez; kapanıştan
-  önce tarihli ama kapanıştan sonra panele düşen fatura kendi gününde (ayar o gün açıktı) girer.
+- **Ayar faturanın panele düştüğü güne bakar ("fatura gelince"):** ayar kapalıyken panele gelen fatura, kendi tarihi kapanıştan eski
+  olsa da stoğa girmez, Bekleyenler'de bekler (defterin geçmişi kendiliğinden artmaz); ayar açıkken gelmiş fatura sonradan kapansa
+  da kendi gününde girmiş kalır. Sonradan açılsa da kapalıyken gelen kabul edilmedikçe girmez. Faturanın düştüğü gün
+  `invoices.created_at`'in iş günüdür. Ayar en çok 60 kez değiştirilebilir (eski satır düşse geçmiş günler açığa dönerdi).
 - **Personel** ayarı ve Bekleyenler'i görmez (Eldeki stok yöneticinin; eylemler `requireAdmin`).
 
 ## 10. Geçmiş dönem raporu
@@ -210,6 +213,8 @@ bağlantısında yazar; bilgi satırı sayıya girmez.
   ürüne özel ya da ayın fire oranı; Ambalaj'a ayar açıksa fire yok). Her ayın tüketimi ayın **son günü** düşer: TL farkı gün gün FIFO
   kadar ince değildir. Ürüne bağlanmamış satır satırı düşemez; Satışlar'dan bağlanınca rapor kendiliğinden güncellenir.
 - Faturayla giren, "Faturayla stok girişi" ayarından **bağımsızdır** (ayar yalnız açık dönemin defterindedir, geçmişi yeniden yazmaz).
+  **Kasadan geçmeyen online siparişler (siteye bağlı şube) bu raporda düşülmez** (Eldeki stok defteri onları ayrıca düşer); siteye bağlı
+  şubede beklenen miktar bu kadar fazla, fark bu kadar eksik çıkar.
   Kapanış sayımında olup açılışta olmayan kalem açılışı 0 sayılır; kapanışta boş kalan kalem "sayılmadı" yazar ve farka girmez;
   birimi sayımdan sonra değişen malzeme "Yeniden sayılmalı"dır ve fark yazmaz.
 - **Hiçbir şeyi değiştirmez:** hiçbir tabloya yazılmaz; **Gelir-gider, Stok sayımı tutarları ve kapalı aylar aynı kalır** (rapor

@@ -4,7 +4,9 @@
  * eylemler ve testler aynı kuralı kullanır.
  *
  * Ayar TARİHLİDİR: "şu günden itibaren aç / kapa". Defter türetilen olduğu için ayar geriye işlese bakiye zıplardı; bu
- * yüzden her değişiklik bir gün ve durumla listeye eklenir, faturanın TARİHİNDEKİ durum geçerlidir. Hiç değişiklik yoksa
+ * yüzden her değişiklik bir gün ve durumla listeye eklenir. Geçerli olan durum faturanın PANELE DÜŞTÜĞÜ gündeki durumdur
+ * (sahibin sözü: "fatura gelince"): ayar kapalıyken gelen fatura, kendi tarihi ayardan eski olsa da bekler; ayar açıkken
+ * gelmiş fatura sonradan kapansa da kendi gününde girmiş kalır. Hiç değişiklik yoksa
  * ayar AÇIKTIR (bugünkü davranış: eşlenmiş kalem kendi gününde stoğa girer). Kapalı günün faturası stoğa girmez, Bekleyen
  * girişler'de "Stoğa ekle bekliyor" durur; yönetici kabul edince (`stock_invoice_accepts`) kabul gününden girer (defter
  * geçmişi zıplamaz: mal "o gün eklendi").
@@ -19,7 +21,10 @@ export interface InvoiceToStockChange {
 
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
-/** Değişiklik listesi en çok bu kadar tutulur (eskiler düşer; ayar elle çok değişmez) */
+/**
+ * Değişiklik listesi en çok bu kadar tutulur. Eski satır düşse o günden önceki günler varsayılan AÇIĞA dönüp defterin geçmişi
+ * zıplayacağı için sınıra gelince yeni değişiklik reddedilir (ayar elle çok değişmez)
+ */
 export const INVOICE_TO_STOCK_MAX = 60;
 
 /**
@@ -71,7 +76,8 @@ export function planInvoiceToStock(
   if (repeated || (invoiceToStockOn(kept, next.from) === next.on && kept.length === changes.length)) {
     return { error: next.on ? "Faturayla stok girişi o günden itibaren zaten açık." : "Faturayla stok girişi o günden itibaren zaten kapalı." };
   }
-  return { changes: result.slice(-INVOICE_TO_STOCK_MAX) };
+  if (result.length > INVOICE_TO_STOCK_MAX) return { error: `Bu ayar en çok ${INVOICE_TO_STOCK_MAX} kez değiştirilebilir (eski değişiklikler silinse defterin geçmişi değişirdi).` };
+  return { changes: result };
 }
 
 /** Ayarın bugünkü durumu ve (varsa) bir sonraki değişiklik: ekranın özeti */
@@ -93,22 +99,27 @@ export interface WaitingInvoice {
   lines: number;
 }
 
+/** Fatura kimliği → faturanın panele düştüğü iş günü (`invoices.created_at`'in iş günü) */
+export type InvoiceArrivals = ReadonlyMap<number, string>;
+
 /**
- * Stok partisi satırlarını ayara göre ayırır. Faturanın tarihinde ayar açıksa satır kendi gününde girer; kapalıysa ve
- * kabul edilmediyse bekler; kabul edildiyse (`accepts`, kabul günü ≤ `to`) kabul gününden girer (fatura daha yeniyse kendi
- * gününden). Ayar hiç kapanmadıysa satırlar AYNEN geçer (aynı dizi: açıkken sonuç bit düzeyinde aynı).
+ * Stok partisi satırlarını ayara göre ayırır. Ayarın durumu faturanın PANELE DÜŞTÜĞÜ gündeki durumdur (`arrivals`; yoksa
+ * faturanın tarihi): o gün açıksa satır kendi gününde girer; kapalıysa ve kabul edilmediyse bekler; kabul edildiyse
+ * (`accepts`, kabul günü ≤ `to`) kabul gününden girer (fatura daha yeniyse kendi gününden). Ayar hiç kapanmadıysa satırlar
+ * AYNEN geçer (aynı dizi: açıkken sonuç bit düzeyinde aynı).
  */
 export function splitInvoiceEntries(
   rows: readonly LotSourceRow[],
   changes: readonly InvoiceToStockChange[],
   accepts: InvoiceAccepts,
   to: string,
+  arrivals: InvoiceArrivals = new Map(),
 ): { entering: readonly LotSourceRow[]; waiting: WaitingInvoice[] } {
   if (invoiceToStockAlwaysOn(changes)) return { entering: rows, waiting: [] };
   const entering: LotSourceRow[] = [];
   const waiting = new Map<number, WaitingInvoice>();
   for (const r of rows) {
-    if (invoiceToStockOn(changes, r.date)) {
+    if (invoiceToStockOn(changes, arrivals.get(r.invoiceId) ?? r.date)) {
       entering.push(r);
       continue;
     }

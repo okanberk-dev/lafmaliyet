@@ -20,6 +20,7 @@ import {
   incompleteCountOf,
   incompleteCountText,
   invoiceMoves,
+  INVOICE_TO_STOCK_MAX,
   invoiceToStockOn,
   lastEntryCost,
   mergeMoves,
@@ -152,11 +153,12 @@ test("eksik sayım: ileti kalem sayısını söyler ('Kasım sayımı N / M kale
   assert.match(startIssue(check({ latestComplete: null, month: "" }))!, /tam bir sayımı yok/);
 });
 
-test("eksik sayımı bul: en son tam sayımdan yeni ve tam olmayan ay; geçmiş ay bu ayın yeni başlayan sayımını gölgeler, ileri ay seçilmez", () => {
+test("eksik sayımı bul: en son tam sayımdan yeni ve tam olmayan GEÇMİŞ ay; bu ayın ve ilerinin yarım sayımı seçilmez", () => {
   const st = (m: string) => ({ "2026-10": { counted: 109, total: 109 }, "2026-11": { counted: 65, total: 109 }, "2026-12": { counted: 3, total: 109 }, "2027-01": { counted: 1, total: 109 } })[m] ?? { counted: 0, total: 0 };
   const all = ["2026-10", "2026-11", "2026-12", "2027-01"];
   assert.deepEqual(incompleteCountOf(all, st, "2026-10", "2026-12"), { month: "2026-11", counted: 65, total: 109 }, "geçmiş ay önce");
-  assert.deepEqual(incompleteCountOf(["2026-10", "2026-12"], st, "2026-10", "2026-12"), { month: "2026-12", counted: 3, total: 109 }, "bu ay yalnız başka yoksa");
+  assert.equal(incompleteCountOf(["2026-10", "2026-12"], st, "2026-10", "2026-12"), null, "bu ayın yarım sayımı eksik sayılmaz: ay sonunda yapılır");
+  assert.equal(incompleteCountOf(["2026-12"], st, null, "2026-12"), null, "hiç tam sayım yokken de bu ay seçilmez");
   assert.equal(incompleteCountOf(["2026-10", "2027-01"], st, "2026-10", "2026-12"), null, "ileri tarihli deneme sayımı seçilmez");
   assert.equal(incompleteCountOf(["2026-10"], st, "2026-10", "2026-12"), null, "en son tam sayım tam");
   assert.deepEqual(incompleteCountOf(["2026-11"], st, null, "2026-12"), { month: "2026-11", counted: 65, total: 109 }, "hiç tam sayım yokken de");
@@ -187,6 +189,12 @@ test("ayar tarihli: hiç değişiklik yokken AÇIK; kapatma günden itibaren; ge
   assert.equal(invoiceToStockOn(off, "2026-12-05"), false);
   assert.equal(invoiceToStockOn([...off, { from: "2026-12-10", on: true }], "2026-12-12"), true, "yeniden açıldı");
 
+  // Sınır: 60 değişiklikten sonra yenisi reddedilir (eski satır düşse geçmiş günler varsayılan açığa dönüp defter zıplardı)
+  const full = Array.from({ length: INVOICE_TO_STOCK_MAX }, (_, i) => ({ from: `2027-${String(Math.floor(i / 28) + 1).padStart(2, "0")}-${String((i % 28) + 1).padStart(2, "0")}`, on: i % 2 === 1 }));
+  assert.equal(full.length, INVOICE_TO_STOCK_MAX);
+  const over = planInvoiceToStock(full, "2026-12-05", { from: "2028-01-01", on: full.at(-1)!.on ? false : true });
+  assert.match((over as { error: string }).error, /en çok 60 kez/, "sınırda yeni değişiklik reddedilir");
+  assert.deepEqual(readInvoiceToStock(full), full, "kayıtlı liste olduğu gibi okunur (hiçbir satır düşmez)");
   const today = "2026-12-05";
   const closed = planInvoiceToStock([], today, { from: "2026-12-05", on: false });
   assert.deepEqual("changes" in closed && closed.changes, off);
@@ -226,6 +234,13 @@ test("kabul ayrımı: ayar hiç kapanmadıysa satırlar AYNEN geçer (aynı dizi
   const reopened = splitInvoiceEntries(rows, [...off, { from: "2026-12-07", on: true }], new Map(), "2026-12-10");
   assert.deepEqual(reopened.entering.map((x) => x.invoiceId), [1, 3], "7 Aralık'tan sonra açık: 8 Aralık faturası girer");
   assert.deepEqual(reopened.waiting.map((w) => w.invoiceId), [2]);
+  // Ayar faturanın PANELE DÜŞTÜĞÜ gündeki durumla işler: kapalıyken gelen eski tarihli fatura bekler, açıkken gelen kalır
+  const arrivals = new Map([[1, "2026-12-07"], [2, "2026-12-06"], [3, "2026-12-04"]]);
+  const late = splitInvoiceEntries(rows, off, new Map(), "2026-12-10", arrivals);
+  assert.deepEqual(late.entering.map((x) => x.invoiceId), [3], "8 Aralık tarihli ama 4 Aralık'ta (açıkken) gelen fatura girer");
+  assert.deepEqual(late.waiting.map((w) => [w.invoiceId, w.date]), [[1, "2026-12-03"], [2, "2026-12-06"]], "3 Aralık tarihli ama 7 Aralık'ta (kapalıyken) gelen fatura bekler");
+  assert.deepEqual(splitInvoiceEntries(rows, off, new Map([[1, "2026-12-09"]]), "2026-12-10", arrivals).entering.map((x) => [x.invoiceId, x.date]), [[1, "2026-12-09"], [3, "2026-12-08"]], "kabul: kabul gününden girer");
+  assert.equal(splitInvoiceEntries(rows, [], new Map(), "2026-12-10", arrivals).entering, rows, "ayar hiç kapanmadıysa varış günü bakılmaz: aynı dizi");
   // Girenler defter hareketine gider: kapalıyken fatura girmez, kabul edince girer
   assert.equal(invoiceMoves(r.entering).entries, 1);
   assert.equal(invoiceMoves(accepted.entering).entries, 3);

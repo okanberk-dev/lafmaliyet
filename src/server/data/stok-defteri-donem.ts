@@ -6,6 +6,7 @@ import { PACKAGING_CATEGORY } from "@/lib/constants";
 import type { Unit } from "@/lib/calc/types";
 import { monthEnd } from "@/lib/reminders";
 import { shiftMonth } from "@/lib/calc/engine";
+import { siteBagli } from "@/lib/branch-features";
 import { businessDate } from "@/lib/cash-report";
 import { recipeQty } from "@/lib/stock-estimate";
 import {
@@ -20,7 +21,9 @@ import {
   startsOnFor,
   type PeriodReport,
 } from "@/lib/stok-defteri";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { siteLinkSecret } from "@/server/site-link";
 
 import { branchStockModel } from "./stok-defteri";
 import { queryLotRows } from "./purchase-lots-query";
@@ -42,6 +45,11 @@ export interface PeriodReportView {
   startsOn: string | null;
   endsOn: string | null;
   report: PeriodReport | null;
+  /**
+   * Şube siteye bağlı: kasadan geçmeyen online siparişlerin tüketimi bu raporda DÜŞÜLMEZ (Eldeki stok defteri düşer); ekran
+   * bunu söyler, beklenen miktar bu kadar fazla çıkabilir
+   */
+  onlineNotDeducted: boolean;
 }
 
 /**
@@ -53,7 +61,7 @@ export async function loadPeriodReport(branchId: string, to: string | null = nul
   const months = model.ds.stockCounts.filter((c) => c.branchId === branchId).map((c) => c.month);
   const pairs = periodPairs(months, (m) => sheetComplete(model.stockSheet(m)), businessDate(now).slice(0, 7));
   const pick = pairs.find((p) => p.to === to) ?? pairs.at(-1) ?? null;
-  if (!pick) return { pairs, pick: null, startsOn: null, endsOn: null, report: null };
+  if (!pick) return { pairs, pick: null, startsOn: null, endsOn: null, report: null, onlineNotDeducted: false };
 
   const startsOn = startsOnFor(pick.from);
   const endsOn = monthEnd(`${pick.to}-01`);
@@ -101,5 +109,7 @@ export async function loadPeriodReport(branchId: string, to: string | null = nul
     to: endsOn,
     currentUnit: (id) => units.get(id),
   });
-  return { pairs, pick, startsOn, endsOn, report };
+  const branch = (await listBranches()).find((b) => b.id === branchId) ?? null;
+  const onlineNotDeducted = branch !== null && siteBagli(branch) && Boolean(siteLinkSecret());
+  return { pairs, pick, startsOn, endsOn, report, onlineNotDeducted };
 }
