@@ -3,6 +3,7 @@ import "server-only";
 import { cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
+import { sesGunOlgulari, sesOdemeSatiri } from "@/lib/kisisel-ucret";
 import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
@@ -43,6 +44,49 @@ function ikramRead(ik: Awaited<ReturnType<typeof loadDayAsilposIkram>>): DayIkra
     // Gerekçe (reason, detail) ve kişi türü okunmaz
     lines: ik.lines.map((l) => ({ name: l.name, kind: l.compKind ?? l.kind, qty: l.qty, menuValue: l.menuValue, iptal: Boolean(l.iptal) })),
     unprepared: ik.unprepared ? ik.unprepared.length : null,
+  };
+}
+
+type ReadUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+
+/**
+ * Bugün ekranının özeti verilen kişi için (rol denetimi çağıranda: panel asistanında yalnız yönetici; ElevenLabs
+ * asistanında kapı, src/server/asistan-ses). Okumalar uçta seçili ya da verilen şubeyle (withBranchScope).
+ * `ses` (yalnız ElevenLabs asistanı; src/lib/kisisel-ucret.ts): Ödemeler satırı yalnız sayı; kasa raporu notu, kontrol
+ * listesi sorunlarının metni ve kasadan çıkanların özeti yok. Panel asistanı vermez: çıktısı aynı
+ */
+export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): ReturnType<ReadToolDeps["today"]> {
+  const [data, shifts] = await Promise.all([loadToday(user), safe(todayShifts())]);
+  const facts = opts.ses ? sesGunOlgulari(data.facts) : data.facts;
+  const tasks = opts.ses ? dayTasks(facts).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts);
+  const split = splitTasks(tasks);
+  const summary = daySummary(tasks, data.reminders?.length ?? 0);
+  const shiftText = todayShiftText(shifts ?? []);
+  const extra = [shiftText ? { key: "vardiya" as const, text: shiftText, tone: "info" as const, href: VARDIYA_PATH } : null, soldOutLine(data.facts)].filter((l) => l !== null);
+  // Sıradaki karaoke satırı misafirin adını taşır: gönderilmez
+  const cafe = cafeLines(data.cafe, data.facts.now.getTime(), extra).filter((l) => l.key !== "siradaki");
+  return {
+    headline: summary.headline,
+    next: split.next ? taskRead(split.next) : null,
+    now: split.now.map(taskRead),
+    later: split.later.map(taskRead),
+    done: split.done.map(taskRead),
+    cafe: cafe.map((l) => ({ text: l.text, tone: l.tone, ...(l.href ? { href: l.href } : {}) })),
+    reminders: data.reminders?.length ?? 0,
+  };
+}
+
+/**
+ * Bekleyen işler verilen kişi için: zilin satırları `notifications`'tan (panel asistanında oturumun zili
+ * loadPanelNotifications; oturumsuz ElevenLabs asistanında verilmez), kişinin geciken ve bugünkü hatırlatıcıları
+ */
+export async function pendingFor(user: ReadUser, notificationsOf: () => Promise<Awaited<ReturnType<typeof loadPanelNotifications>>>): ReturnType<ReadToolDeps["pending"]> {
+  const now = new Date();
+  const [notifications, due] = await Promise.all([notificationsOf(), loadDueReminders(user.id)]);
+  return {
+    notifications: notifications.map((n) => ({ kind: n.kind, title: n.title, body: n.group === "hatirlatici" ? "" : n.body, timeLabel: n.timeLabel, href: n.href, ...(n.group ? { group: n.group } : {}) })),
+    // Notu (serbest metin) okunmaz
+    reminders: due.filter((r) => ["overdue", "today"].includes(dueGroup(r, now))).map((r) => ({ title: r.title, dueDate: r.dueDate, dueTime: r.dueTime })),
   };
 }
 
@@ -101,34 +145,12 @@ export const assistantReads: ReadToolDeps = {
   today: async () => {
     const user = await getCurrentUser();
     if (!user || user.role !== "admin") throw new Error("Bugün özeti yalnız yöneticiye");
-    const [data, shifts] = await Promise.all([loadToday(user), safe(todayShifts())]);
-    const tasks = dayTasks(data.facts);
-    const split = splitTasks(tasks);
-    const summary = daySummary(tasks, data.reminders?.length ?? 0);
-    const shiftText = todayShiftText(shifts ?? []);
-    const extra = [shiftText ? { key: "vardiya" as const, text: shiftText, tone: "info" as const, href: VARDIYA_PATH } : null, soldOutLine(data.facts)].filter((l) => l !== null);
-    // Sıradaki karaoke satırı misafirin adını taşır: gönderilmez
-    const cafe = cafeLines(data.cafe, data.facts.now.getTime(), extra).filter((l) => l.key !== "siradaki");
-    return {
-      headline: summary.headline,
-      next: split.next ? taskRead(split.next) : null,
-      now: split.now.map(taskRead),
-      later: split.later.map(taskRead),
-      done: split.done.map(taskRead),
-      cafe: cafe.map((l) => ({ text: l.text, tone: l.tone, ...(l.href ? { href: l.href } : {}) })),
-      reminders: data.reminders?.length ?? 0,
-    };
+    return todayFor(user);
   },
   pending: async () => {
     const user = await getCurrentUser();
     if (!user || user.role !== "admin") throw new Error("Bekleyen işler yalnız yöneticiye");
-    const now = new Date();
-    const [notifications, due] = await Promise.all([loadPanelNotifications(), loadDueReminders(user.id)]);
-    return {
-      notifications: notifications.map((n) => ({ kind: n.kind, title: n.title, body: n.group === "hatirlatici" ? "" : n.body, timeLabel: n.timeLabel, href: n.href, ...(n.group ? { group: n.group } : {}) })),
-      // Notu (serbest metin) okunmaz
-      reminders: due.filter((r) => ["overdue", "today"].includes(dueGroup(r, now))).map((r) => ({ title: r.title, dueDate: r.dueDate, dueTime: r.dueTime })),
-    };
+    return pendingFor(user, loadPanelNotifications);
   },
   stock: () => loadStockEstimate(),
 };

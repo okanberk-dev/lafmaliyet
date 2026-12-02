@@ -9,6 +9,27 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EL1 PEL-1 (2 Aralık 2026): asistan (ElevenLabs) araç arka ucu çekirdeği, kapalı (dal el1-pel1-cekirdek)
+
+Plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` (sahip 2 Aralık'ta 6 kararla onayladı) §10 PEL-1; sözleşme
+[docs/ASISTAN-SES.md](../ASISTAN-SES.md). Saf: `src/server/asistan-ses/belirtec.ts` (HMAC-SHA256 belirteç, 2 saat, nonce, sürüm),
+`matris.ts` (araç → yetenek; ayrı izin tablosu yok), `bicim.ts` (okunur para, enjeksiyon kırpma, kişisel alan atma, adaylar, dönem),
+`bayrak.ts`, `elevenlabs.ts` (zod → ElevenLabs webhook aracı), `kapi.ts` (kapı ve çalıştırıcı; bağımlılıklar dışarıdan). Sunucu:
+`varsayilan.ts` (kişi yeniden okunur; `withBranchScope` + `withBranchView`; Bugün ve bekleyen işler kişiyle: `todayFor`,
+`pendingFor` src/server/assistant-reads), `ayar.ts`, `araclar.ts` (tek kaynak). Uç `src/app/api/asistan-ses/arac/[ad]/route.ts`.
+İşlem geçmişi: `runViaAsistanSes`, görünüş `src/lib/activity-via.ts`. Kararlar: muhasebeci Bugün'ü açamadığı için `bugun_ozeti`
+ona kapalı; `asilpos_durumu`, `urun_karliligi`, `zam_etkisi` yalnız yönetici; `ara` muhasebe.oku; çok şubeli daraltılmış kapsamda
+şube adı zorunlu; bu kanalda zil okunmaz. Kişisel ücret (dört doğrulama turu ödeme ve serbest metin yollarında her seferinde
+yeni sızıntı buldu; beşinci turda DAR İLK SÜRÜM, sözleşmede "Kişisel ücret"): `odemeler` ve `tedarikci_ozeti` (nakit planı
+dahil) bu kanalda yok (`PANELDE_KALAN`; uç 404, ElevenLabs JSON'unda yok), Panel asistanında ve ekranda kalır; önceki turların
+izin listesi (tam ad, Paraşüt, hatırlatıcı türü) ölü kod olarak kaldırıldı. `src/lib/kisisel-ucret.ts` yalnız bu kanalda: Bugün'ün
+Ödemeler satırı yalnız sayı, kasa raporu ve kapalı gün notu, kontrol listesi sorun metni ve kasa çıkışının açıklaması yok
+(`sesGunOlgulari`, `sesOdemeSatiri`); `ay_ozeti` yalnız ciro, mal maliyeti, toplam gider, kâr, marj ve ay sonu kâr tahmini;
+`bekleyen_isler` yalnız sayı ve saat. Ortak süzgeç `bicim.ts` › `sesVerisi`: serbest metin alanları (not, açıklama, cashOutNote…),
+"Not: …" parçası ve kasadan çıkan tutar (harcama, gunIcindeCikan, olması gereken ve sayılan nakit) her araçta düşer; panelin
+kendi `not` metni yalnız `SES_METIN_ISTISNALARI`'ndaki araçlarda kalır (testle kilitli). MCP ve panel asistanının çıktısı ve
+ekrandaki `reminderCategory` aynen (`isPayrollItem` / `maskPayroll` kalktı). Sürüm artmadı. Testler `tests/asistan-ses.test.ts`,
+`tests/asistan-kisisel-ucret.test.ts`, `tests/asistan-ses-db.test.ts`.
 ## M-A3 (2 Aralık 2026): görünen eski adlar, kasa menü yolları ve derin bağlantı (dal m-a3-gorunen-eski-adlar)
 
 Sahibin isteği #10 ve menü yönetimi A3: panelde "lafmaliyet" ve "ladmin" görünmez, AsilPOS'ta anılan menü yolları kasanın bugünkü ekran adlarıyla aynı olur. Sürüm 0.16.1, göç yok.
@@ -19,6 +40,7 @@ anlatımdan çıktı (çekim kendiliğinden). (3) Vercel'deki projenin gerçek a
 `panelUrunAdresi` sözleşmesine göre okunur (`kalem` = satış kalemi kimliği, `site` = site kalemi, `sube`); kalemin iki boyundan M boyu açılır; panelde olmayan kalem Ürünler listesinde
 nota düşer; eski Uzaktan'ın `site-kalemi/<id>` yolu kasadan hiç gönderilmediği için eklenmedi. (5) Sabah e-postasının HTML alt notu değişti (konu ve düz metin aynı; test özetleri yenilendi).
 Koruma: `tests/gorunen-adlar.test.ts` (görünen metinde eski ad ve eski kasa yolu yok; her "Yönetim › …" yolu kasadaki bölümlerden biri), derin bağlantı testleri.
+
 
 ## TERİM-1 (2 Aralık 2026): sade adlar ve terim açıklaması (dal terim-1-sade-adlar)
 

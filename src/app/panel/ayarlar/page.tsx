@@ -12,6 +12,7 @@ import { CardContent } from "@/components/ui/card";
 import { InfoTip, Skeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { logPerson } from "@/lib/activity-person";
+import { activityViaView } from "@/lib/activity-via";
 import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
@@ -557,7 +558,8 @@ async function SettingsContent() {
             time: l.at.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }),
             userName: l.userName,
             person: logPerson(l.userName, (l.userId !== null && accountById.get(l.userId)) || null, accounts),
-            viaAssistant: l.via === "asistan",
+            viaAssistant: activityViaView(l.via) !== null,
+            via: activityViaView(l.via),
             action: activityActionLabel(l.action),
             detail: l.detail,
             branch: logBranch(l.branchId),
