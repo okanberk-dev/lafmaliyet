@@ -11,6 +11,12 @@ import { money, num } from "@/lib/format";
  *   `secret__`, rol etiketleri) "[kırpıldı]" olur.
  * - Kişisel veri maskelenir: ücret, maaş, PIN, telefon, e-posta, kimlik ve banka numarası alanları yanıttan atılır
  *   (araçlar bunları zaten döndürmez; bu ikinci kilit).
+ * - Kullanıcının yazdığı serbest metin bu kanala gitmez (docs/ASISTAN-SES.md › Kişisel ücret; tek yer burası, alan adına
+ *   göre): not, notlar, açıklama, kasa çıkışı açıklaması, gerekçe, hatırlatıcı başlığı alanları düşer; metinlerdeki
+ *   "Not: …" parçası (Bugün'ün kasa satırı) sonuna kadar atılır. Kasadan çıkan paranın tutarı da düşer (avans ve maaş
+ *   kasadan çıkabilir; tek satırlı günde kişinin avansı olur): harcama, gün içinde çıkan ve ondan geri hesaplanabilen
+ *   olması gereken ve sayılan nakit. Ürün, hammadde, kategori, şube ve tedarikçi adları kalır. Panelin kendi ürettiği
+ *   `not` metni yalnız açıkça yazılan araçlarda kalır (SES_METIN_ISTISNALARI; testle kilitli).
  * - Belirsiz ad eşleşmesinde yanıtın başına `adaylar` konur: ajan kullanıcıya hangisi olduğunu sorar.
  */
 
@@ -46,6 +52,63 @@ export function kisiselAlanMi(anahtar: string): boolean {
   return KISISEL_TAM.test(anahtar) || KISISEL_PARCA.test(anahtar);
 }
 
+const katla = (k: string) =>
+  k
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g, "i")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+/** Kullanıcının yazdığı serbest metin alanları (katlanmış ad): bu kanalda düşer */
+export const SERBEST_METIN_ALANLARI = [
+  "not",
+  "notlar",
+  "note",
+  "notes",
+  "aciklama",
+  "aciklamalar",
+  "description",
+  "cashoutnote",
+  "cashoutnotes",
+  "gerekce",
+  "reason",
+  "yorum",
+  "comment",
+  "memo",
+  "hatirlaticibasligi",
+  "remindertitle",
+] as const;
+
+/** Kasadan çıkan paranın alanları (katlanmış ad) ve ondan geri hesaplanabilenler: bu kanalda düşer */
+export const KASA_CIKIS_ALANLARI = ["harcama", "harcamalar", "gunicindecikan", "cashout", "kasadancikan", "kasacikisi", "olmasigerekennakit", "sayilannakit", "countedcash", "expectedcash"] as const;
+
+/**
+ * Panelin kendi ürettiği (kullanıcı yazmadığı) `not` metni olan araçlar: yalnız bunlarda `not` kalır. Değerleri kaynakta
+ * sabit ya da hesaplanmış metindir (src/server/ai/assistant/read-tools.ts; ay özeti ve bekleyen işler bu kanalın notu)
+ */
+export const SES_METIN_ISTISNALARI: Readonly<Record<string, readonly (typeof SERBEST_METIN_ALANLARI)[number][]>> = {
+  gun_sonu: ["not"],
+  gunluk_satislar: ["not"],
+  menu_durumu: ["not"],
+  vardiya: ["not"],
+  stok_tahmini: ["not"],
+  ay_ozeti: ["not"],
+  bekleyen_isler: ["not"],
+};
+
+/** Alan bu araçta düşer mi: serbest metin (araç istisnası yoksa) ya da kasa çıkışı */
+export function sesteDuserMi(anahtar: string, arac?: string): boolean {
+  const k = katla(anahtar);
+  if ((KASA_CIKIS_ALANLARI as readonly string[]).includes(k)) return true;
+  if (!(SERBEST_METIN_ALANLARI as readonly string[]).includes(k)) return false;
+  return !(arac !== undefined && (SES_METIN_ISTISNALARI[arac] as readonly string[] | undefined)?.includes(k));
+}
+
+/** Metindeki "Not: …" parçası (kullanıcının notu; Bugün'ün kasa satırı sonuna ekler) sonuna kadar atılır */
+export function notParcasiz(v: string): string {
+  return v.replace(/(?:\s*·\s*)?(?<!\p{L})not\s*:[\s\S]*$/iu, "").trim();
+}
+
 /** Para alanı mı (anahtar adına göre); sayım, gün, oran alanları değil */
 const PARA = /(tutar|ciro|nakit|kart|online|diger|indirim|deger|acilis|harcama|teslim|fark|fiyat|maliyet|gider|gelir|borc|bakiye|odenen|kayip|kaybi)/;
 const PARA_KAR = /(^kar|[a-z]Kar)(i|ı)?$|[a-z]Toplam/;
@@ -70,19 +133,20 @@ export function yuzdeOkunur(v: number): string {
 }
 
 /**
- * Araç çıktısını ajana gidecek veriye çevirir: kişisel alanlar atılır, metinler temizlenir, para ve yüzde alanlarının
- * yanına `<alan>Okunur` eklenir. Derinlik ve dizi boyu sınırlı (fitOutput zaten boyu kısaltmıştır)
+ * Araç çıktısını ajana gidecek veriye çevirir: kişisel alanlar, serbest metin alanları ve kasa çıkışı tutarları atılır
+ * (`arac`: istisna listesi için aracın adı), metinlerin "Not: …" parçası atılır ve metinler temizlenir, para ve yüzde
+ * alanlarının yanına `<alan>Okunur` eklenir. Derinlik ve dizi boyu sınırlı (fitOutput zaten boyu kısaltmıştır)
  */
-export function sesVerisi(v: unknown, derinlik = 0): unknown {
+export function sesVerisi(v: unknown, arac?: string, derinlik = 0): unknown {
   if (derinlik > 12) return null;
-  if (typeof v === "string") return temizMetin(v);
+  if (typeof v === "string") return temizMetin(notParcasiz(v));
   if (typeof v === "number" || typeof v === "boolean" || v === null) return v;
-  if (Array.isArray(v)) return v.slice(0, 200).map((x) => sesVerisi(x, derinlik + 1));
+  if (Array.isArray(v)) return v.slice(0, 200).map((x) => sesVerisi(x, arac, derinlik + 1));
   if (typeof v !== "object") return null;
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-    if (kisiselAlanMi(k)) continue;
-    out[k] = sesVerisi(x, derinlik + 1);
+    if (kisiselAlanMi(k) || sesteDuserMi(k, arac)) continue;
+    out[k] = sesVerisi(x, arac, derinlik + 1);
     if (typeof x === "number" && Number.isFinite(x)) {
       if (yuzdeAlaniMi(k)) out[`${k}Okunur`] = yuzdeOkunur(x);
       else if (paraAlaniMi(k)) out[`${k}Okunur`] = paraOkunur(x);

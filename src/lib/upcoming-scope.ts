@@ -41,8 +41,6 @@ export interface ScopedUpcoming extends UpcomingLists {
   hiddenOverdue: number;
   /** Şubesi seçilmemiş ödenmemiş faturalar (listede ve takvimde olmayanlar); "Tümü"de sıfır */
   unassigned: { count: number; total: number };
-  /** `unassigned`in kalemleri (asistanın sesli kanalı kişisel ücret kalemini sayıdan ve toplamdan çıkarır); "Tümü"de boş */
-  unassignedItems: UpcomingItem[];
 }
 
 const NONE: ScopedUpcoming["unassigned"] = { count: 0, total: 0 };
@@ -88,7 +86,7 @@ export function upcomingPlace(
 
 /** Listeyi alanın kapsamına süzer (yukarıdaki kural); "Tümü"de olduğu gibi */
 export function scopeUpcoming(up: UpcomingLists, scope: BranchScope, invoiceOf: (id: number) => InvoiceBranchRef | undefined, opts: UpcomingScopeOpts = {}): ScopedUpcoming {
-  if (scope === ALL_BRANCHES) return { ...up, shared: [], hidden: 0, hiddenDue: 0, hiddenOverdue: 0, unassigned: NONE, unassignedItems: [] };
+  if (scope === ALL_BRANCHES) return { ...up, shared: [], hidden: 0, hiddenDue: 0, hiddenOverdue: 0, unassigned: NONE };
   const place = (i: UpcomingItem) => upcomingPlace(i, scope, invoiceOf, opts);
   const unassignedItems = [...up.items, ...up.later].filter((i) => place(i) === "secilmemis");
   const noted = [...up.items, ...up.later].filter((i) => place(i) === "not");
@@ -102,7 +100,6 @@ export function scopeUpcoming(up: UpcomingLists, scope: BranchScope, invoiceOf: 
     hiddenDue: noted.filter((i) => i.status !== "later").length,
     hiddenOverdue: noted.filter((i) => i.status === "overdue").length,
     unassigned: { count: unassignedItems.length, total: Math.round(unassignedItems.reduce((a, i) => a + (i.amount ?? 0), 0) * 100) / 100 },
-    unassignedItems,
   };
 }
 

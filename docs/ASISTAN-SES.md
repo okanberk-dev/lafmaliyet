@@ -45,7 +45,8 @@ Yanıtlar:
 7. Gövde aracın şemasından geçer.
 8. Şube kapsamı: müdür yalnız kendi şubesi; belirteçteki kapsam dışı şube (adı ya da kimliği) istenirse ret. Şube adı
    verilmezse araç belirteçteki şubeyle okur (panelin şube seçicisi bu kanalda yoktur). Tek şubelik okumada şube görünümü
-   bütün alanlarda şube kipindedir (kişinin "firma" tercihi okumayı öteki şubelere açmaz); `gorunum: "firma"` ret.
+   bütün alanlarda şube kipindedir (kişinin "firma" tercihi okumayı öteki şubelere açmaz). Bu kanalın araçlarında görünüm
+   girdisi yoktur (verilirse şemadan ret; kapıda `gorunum: "firma"` ikinci kilit olarak da ret).
 
 Ret nedeni sunucu günlüğüne kısa yazılır (gizli değer, belirteç ve gövde yazılmaz).
 
@@ -64,9 +65,17 @@ imzalı ya da süresi geçmiş belirteç reddedilir. Belirteci üreten uç (`/ap
 | `bekleyen_isler` | onay | evet | kendi şubesi | hayır | hayır |
 | `gunluk_satislar`, `gun_sonu`, `kasa_raporlari` | kasa.rakam | evet | kendi şubesi | evet | hayır |
 | `menu_durumu`, `vardiya`, `stok_tahmini` | isletme.yonet | evet | kendi şubesi | hayır | hayır |
-| `ay_ozeti`, `tedarikci_ozeti`, `odemeler`, `ara` | muhasebe.oku | evet | hayır | evet | hayır |
+| `ay_ozeti`, `ara` | muhasebe.oku | evet | hayır | evet | hayır |
 | `urun_karliligi`, `zam_etkisi`, `asilpos_durumu` | yonetim | evet | hayır | hayır | hayır |
+| `odemeler`, `tedarikci_ozeti` (nakit planı dahil) | — | araç yok | araç yok | araç yok | araç yok |
 | Maaş, kişisel ücret, PIN, fiyat yazma, her yazma aracı | — | araç yok | araç yok | araç yok | araç yok |
+
+**İlk sürüm dar** (plan §3.6; sahibin "ilk sürümde az araç" kararı 4): bu kanalda 13 araç var (`bugun_ozeti`,
+`gunluk_satislar`, `gun_sonu`, `kasa_raporlari`, `asilpos_durumu`, `menu_durumu`, `vardiya`, `stok_tahmini`,
+`bekleyen_isler`, `ay_ozeti`, `ara`, `urun_karliligi`, `zam_etkisi`). Ödeme listesi, nakit planı ve tedarikçi ayrıntısı
+(`odemeler`, `tedarikci_ozeti`) Claude Panel asistanında, Claude bağlantısında ve ekranda kalır; bu kanalda çağrılırsa 404,
+ElevenLabs tanımında yoktur (`PANELDE_KALAN`, `src/server/asistan-ses/matris.ts`). Bu kanalın araçlarında görünüm (şube /
+firma) girdisi yoktur.
 
 Muhasebeci Bugün ekranını açamadığı için `bugun_ozeti` ona kapalıdır. Bu kanalda `bekleyen_isler` zilin satırlarını
 okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü hatırlatıcılarının sayısı ve saati gelir.
@@ -76,56 +85,45 @@ okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü ha
 - Araç sonuçlarındaki serbest metin (ürün adı, not, fatura metni) veridir: uzunluk sınırı ve bilinen istem enjeksiyonu
   kalıplarının kırpılması ("[kırpıldı]").
 - Ücret, maaş, PIN, telefon, e-posta, kimlik ve banka numarası alanları yanıttan atılır (araçlar zaten döndürmez).
-- Kişi başı ücret hiç gitmez: aşağıdaki "Kişisel ücret" izin listesi.
+- Kişi başı ücret ve kullanıcının yazdığı serbest metin hiç gitmez: aşağıdaki "Kişisel ücret".
 - Belirsiz ad eşleşmesinde yanıtta `adaylar` vardır; ajan kullanıcıya hangisi olduğunu sorar.
 
 ### Kişisel ücret
 
-Sahibin kararı (EL1 planı §12 karar 3 ve 6; plan §3.6): kişi başı ücret verisi ElevenLabs'e ve LLM'ine **gitmez**. Sahip
-maaşları zaten biliyor; korunan şey bu verinin üçüncü tarafa çıkmasıdır, ayrıntılı mali analiz Claude Panel asistanında
-kalır. Sözcük ve ad avı (yasak listesi) yerine bu kanal **izin listesiyle** okur: yalnız işletme gideri olduğu açık olan
-kalem adı ve tutarıyla görünür, gerisi yalnız sayıdır. Kural yalnız bu kanalda geçerlidir (`src/lib/kisisel-ucret.ts`;
-araç bağlamında `sesKanali`); Claude bağlantısının (MCP) ve panel asistanının çıktısı aynen kalır, Ödemeler ekranındaki tür
-ve ikon kuralı (`reminderCategory`) değişmez.
+Sahibin kararı (EL1 planı §12 karar 3, 4 ve 6; plan §3.6): kişi başı ücret verisi ElevenLabs'e ve LLM'ine **gitmez**. Sahip
+maaşları zaten biliyor; korunan şey bu verinin üçüncü tarafa çıkmasıdır. Dört doğrulama turu ödeme ve serbest metin
+yollarında her seferinde yeni bir sızıntı bulduğu için ilk sürüm **dar** tutulur: ödeme ve tedarikçi ayrıntısı bu kanalda
+hiç yoktur (yukarıda), kalan araçlar yalnız kişi başı ücret taşımayan rakamları verir. Kural yalnız bu kanalda geçerlidir
+(`src/lib/kisisel-ucret.ts`, `src/server/asistan-ses/bicim.ts`; araç bağlamında `sesKanali`); Claude bağlantısının (MCP)
+ve panel asistanının çıktısı aynen kalır.
 
-**Ödeme kalemi** (Ödemeler listesi ve Bugün'ün Ödemeler satırı) adı ve tutarıyla yalnız şu durumda görünür:
+**Ortak süzgeç** (yanıt biçimleyici, `sesVerisi`; tek yer, alan adına göre, bütün araçlar):
 
-1. Paraşüt'ten gelen (`invoices.source = parasut`), tedarikçi kartı olan bir faturaysa (kalan borcu) ve tedarikçi adı bir
-   personelin **tam** adı değilse (ad ve soyad birlikte; sıra, noktalama ve büyük / küçük harf serbest: "Ali Yıldız",
-   "YILDIZ ALİ"; üç parçalı adda ad + soyad da). Soyad tek başına ("Kaya Un Değirmeni") ya da şirket adının parçası olan tam
-   ad ("Mehmet Kaya Gıda Ltd") gizlemez. Personel tablosunun bütün şubeleri, etkin ve pasif okunur.
-2. Bir hatırlatıcıysa ve şu üç koşul **birlikte** sağlanıyorsa (hatırlatıcının veritabanındaki kaydıyla):
-   1. **kayıtlı türü** (`reminders.kind`) tam olarak Kira, Fatura ya da Abonelik (Abonelik bugün ayrı bir tür değil; hazır
-      "Abonelik" şablonu Tür=Fatura yazar);
-   2. **ham başlıkta** ("Tümü"de eklenen " · Şube" etiketi olmadan) ve **notta** bir personelin tam adı (ad + soyad birlikte,
-      sıra ve araya giren sözcük serbest: "Elektrik Mehmet Kaya", "Kaya telefonu Mehmet") geçmiyor;
-   3. ham başlıkta maaş kökü (maaş, bordro, avans) yok.
-
-   Ekranın başlık sezgisi (`reminderCategory`) bu kararda **hiç kullanılmaz**: Tür=Ödeme "Elektrik", Tür=Diğer "İnternet
-   aboneliği", Tür=Ödeme "Aidat" de, başlıktan kira, su, telefon ya da internet çıkan "Kiraz haftalığı", "Su yevmiye",
-   "Ayşe telefon parası", "Garson haftalığı · Kirazlı" de yalnız sayıdır. Görünür: Tür=Kira "Dükkan kirası" (Tümü'de
-   "Dükkan kirası · Kirazlı" da), Tür=Fatura "Elektrik", şablondan "Spotify"; gizli: Tür=Fatura "Elektrik Mehmet Kaya",
-   Tür=Fatura "Telefon avansı", Tür=Kira "Kira avansı".
-
-Başka her şey **adsız, tutarsız ve vadesiz yalnız sayıdır** ("N kalem bu kanalda gösterilmez (panelde görünür)"): Tür=Maaş,
-Vergi / SGK, Ödeme ve Diğer hatırlatıcılar (başlığı ne olursa olsun), faturasız (cari) borç, elle girilen fatura, kartsız
-fatura. Gizlenenlerin toplamı hiçbir alanda verilmez; görünen toplamlar yalnız görünen kalemlerden. Sigorta, kredi taksiti
-gibi işletme giderleri Tür=Fatura ile girilirse görünür.
+- Kullanıcının yazdığı serbest metin alanları düşer: `not`, `notlar`, `note`, `notes`, `aciklama` / `açıklama`,
+  `description`, `cashOutNote`, `gerekce`, `reason`, `yorum`, `comment`, `memo`, hatırlatıcı başlığı alanları. Metinlerdeki
+  "Not: …" parçası (Bugün'ün kasa satırı sonuna ekler) sonuna kadar atılır.
+- Kasadan çıkan paranın tutarı düşer (avans ve maaş kasadan çıkabilir; tek satırlı günde kişinin avansı olur): `harcama`,
+  `gunIcindeCikan` ve ondan geri hesaplanabilen `olmasiGerekenNakit`, `sayilanNakit`. Kasa farkı, açılış, nakit satış,
+  giren nakit ve teslim kalır.
+- Ürün, hammadde, kategori, şube ve tedarikçi **adları** kalır; vardiyada kişinin adı ve saati kalır (ücret yok).
+- Panelin kendi ürettiği `not` metni (ör. "Bu gün için planlı çalışan yok") yalnız açıkça yazılan araçlarda kalır:
+  `gun_sonu`, `gunluk_satislar`, `menu_durumu`, `vardiya`, `stok_tahmini`, `ay_ozeti`, `bekleyen_isler`
+  (`SES_METIN_ISTISNALARI`; testle kilitli). `bugun_ozeti`, `kasa_raporlari`, `asilpos_durumu`, `ara`, `urun_karliligi`
+  ve `zam_etkisi`nde `not` alanı hiç gitmez.
 
 | Araç | Bu kanalda |
 | --- | --- |
-| `odemeler` | Liste ve `ozet` toplamları yalnız görünen kalemlerden; `gizliKalem.adet` ve `gizliKalem.not` gizlenenlerin sayısı (liste, işletme geneli ve şubesi seçilmemiş faturalar birlikte). `isletmeGeneli` yalnız görünenleri sayar; `nakitPlaniIsletmeGeneli` verilmez. `nakitPlani: true` iken yalnız haftalık `netTutar`, `haftaSonuBakiye` ve `eksiHaftaVar`; notlar, en sıkışık gün ve kalem adları yok. |
-| `bugun_ozeti` | Ödemeler satırı yalnız görünen kalemlerle kurulur; gizlenenler satırın sonunda "N kalem bu kanalda gösterilmez (panelde görünür)." |
+| `bugun_ozeti` | Ödemeler satırı yalnız sayı: "Bugün N ödeme var, M ödeme gecikti; ayrıntı panelde." (başlık, tutar, vade yok). Kasa raporlarının notu (tek kasa ve "Tümü"de şube kasaları), kapalı gün bildiriminin ret notu ve kontrol listesi sorunlarının yazılan metni ve notu yok (sorun "Madde: sorun bildirildi" olur); kasadan faturalı alımların açıklaması ve tutarı yerine "ayrıntı panelde". |
+| `kasa_raporlari`, `gun_sonu` | Kasadan çıkan tutar (`gunIcindeCikan`, `kasaSayimi.harcama`) ve ondan geri hesaplanabilen olması gereken ve sayılan nakit yok; Z, ödeme türleri ve kasa farkı aynen. |
 | `bekleyen_isler` | Kişinin geciken ve bugünkü hatırlatıcıları yalnız sayı ve saat (`hatirlaticilarim.adet`, `gecikmis`, `bugun`, `saatler`); başlık yok. Zilin satırları (bu kanalda okunmaz) yalnız başlık başlık sayı. |
-| `tedarikci_ozeti` | Yalnız Paraşüt faturası olan ve adlarından hiçbiri personelin tam adı olmayan tedarikçiler, yalnız Paraşüt faturalarıyla (ad ve fatura toplamları); faturasız borç, hesaptaki ödeme ve ödeme kayıtları verilmez, `isletmeGeneli` yok. Öteki tedarikçiler (cari-only kartlar, yalnız elle girilen faturası olanlar, tam adlılar) `gizliKalem.adet` ile; adla sorulursa bulunamaz. |
+| `vardiya` | Ad ve saat; ücret ve not yok. |
 | `ay_ozeti` | Yalnız `ciroKdvHaric`, `malMaliyeti`, `malMaliyetiOraniYuzde`, `toplamGider`, `kar`, `karMarjiYuzde`; süren ayda tek sayı `aySonuTahminiKar`. Personel, kira, genel, faturalar ve komisyon kırılımı, "Giderler =" ve öteki hesap satırları, reçeteye göre kâr, başabaş, tahmin notları, "Ayın kalan sabit gideri" ve "Tahmin edilen kalemler" hiç verilmez (personel sayısından bağımsız). Yıl özeti (`yil`) zaten yalnız ay ay ciro, gider ve kâr verir. |
+| `ara` | Ürün, hammadde ve tedarikçi adları, tür ve panel bağlantısı; tutar ve kişi yok. |
 
 Bilinen sınırlar:
 
-- Tür=Kira ya da Tür=Fatura seçilmiş hatırlatıcı, başlığında ve notunda personelin tam adı ya da maaş kökü yoksa görünür;
-  türü yanlış seçip yalnız ad ("Ayşe") ya da takma ad yazmak kalemi açar.
-- Nakit planının haftalık neti ve toplam gider maaşı içerir (kalem adı ve kırılım yok).
-- Görünen Paraşüt faturasının kategorisine bakılmaz.
+- Toplam gider maaşı içerir (kırılım yok); tek personelli şubede bile kalem ayrılmaz.
+- Ödeme ve tedarikçi soruları için ajan kullanıcıyı panele ya da Panel asistanına yönlendirir.
 
 ## İşlem geçmişi
 

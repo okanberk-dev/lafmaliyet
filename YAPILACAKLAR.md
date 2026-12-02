@@ -15,12 +15,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   sözleşme [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md), plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` §10): `src/server/asistan-ses/`
   (imzalı oturum belirteci `AGENT_SESSION_SECRET`, kapı: `X-Agent-Secret` sabit sürede, kişi veritabanından yeniden okunur, rol
   matrisi `can()` ile, müdür yalnız kendi şubesi, araç başına hız sınırı, zod; herhangi biri düşerse 403 "bu işlem için yetkin yok"),
-  `POST /api/asistan-ses/arac/[ad]` (yalnız 15 okuma aracı, mevcut tanımlar sarılır; maaş, fiyat yazma ve yazma aracı yok), bayrak
+  `POST /api/asistan-ses/arac/[ad]` (dar ilk sürüm: 13 okuma aracı, mevcut tanımlar sarılır; ödemeler ve tedarikçi ayrıntısı,
+  maaş, fiyat yazma ve yazma aracı yok), bayrak
   (üç ortam değişkeni + Ayarlar `asistan.settings`, varsayılan kapalı; değilse 404), yanıtta makine değeri + "12.450,50 ₺", enjeksiyon
   kırpma ve kişisel alan maskeleme, ElevenLabs araç JSON'u üreten betik (`scripts/elevenlabs-araclar.ts`, ağ yok), İşlem geçmişinde
-  "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Kişi başı ücret bu kanala gitmez (`src/lib/kisisel-ucret.ts`, izin listesi:
-  ödemelerde yalnız Paraşüt tedarikçi faturaları ile kira, fatura, abonelik hatırlatıcıları adı ve tutarıyla, gerisi yalnız sayı;
-  ay özeti yalnız ciro, mal maliyeti, toplam gider, kâr ve marj; nakit planı yalnız haftalık net; hatırlatıcılar sayı ve saat).
+  "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Kişi başı ücret ve kullanıcının yazdığı serbest metin bu kanala
+  gitmez (beşinci tur, dar sürüm): `odemeler` ve `tedarikci_ozeti` (nakit planı dahil) bu kanalda yok, Panel asistanında kalır;
+  Bugün'ün Ödemeler satırı yalnız sayı, kasa raporu notu ve kasa çıkışı yok; ortak süzgeç (`bicim.ts`) not / açıklama alanlarını ve
+  kasadan çıkan tutarı her araçta düşürür; ay özeti yalnız ciro, mal maliyeti, toplam gider, kâr ve marj; hatırlatıcılar sayı ve saat.
   Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
 
 - **P4: menü işareti siteye ve Uzaktan'a taşınır** (2 Aralık; dal `p4-menu-isaret-tasiyicilari`; sürüm 0.14.0;

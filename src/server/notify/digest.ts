@@ -138,7 +138,6 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
     /** İşletme geneli kayıtlar bu okumada listede mi ("Tümü"de ve "Tutarla göster"de evet; şube ayrımı 2) */
     sharedShown: shared,
     unassigned: scoped.unassigned,
-    unassignedItems: scoped.unassignedItems,
     invoiceBranches,
     cari: cariSummary(index, single),
   };

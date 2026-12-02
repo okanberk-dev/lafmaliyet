@@ -220,37 +220,34 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     assert.equal((await count())[0].n, before);
   });
 
-  test("maaş: odemeler (muhasebeci, yönetici) ve Bugün'ün Ödemeler satırı kişi adını ve tutarı göndermez; aidat (kira) görünür", async () => {
+  test("dar sürüm: odemeler ve tedarikci_ozeti her rolde 404 (nakit planı dahil); Bugün'ün Ödemeler satırı yalnız sayı", async () => {
     await ayar(true);
     for (const [uid, rol] of [
       [ids.accountant, "accountant"],
       [ids.admin, "admin"],
+      [ids.manager, "manager"],
     ] as const) {
-      const res = await cagir("odemeler", uid, rol, { aralik: "hafta" });
-      const text = await res.text();
-      assert.equal(res.status, 200, `${rol}: ${text}`);
-      assert.doesNotMatch(text, /Zeynep|28000|28\.000/, `${rol} odemeler maaşı taşımamalı`);
-      assert.match(text, /Birinci aidat/, `${rol} öteki ödemeler aynen`);
-      const body = JSON.parse(text) as { veri: { gizliKalem?: { adet: number; not: string } } };
-      assert.equal(body.veri.gizliKalem?.adet, 1, `${rol} gizlenen maaş sayısı`);
-      assert.equal(body.veri.gizliKalem?.not, "1 kalem bu kanalda gösterilmez (panelde görünür).");
+      for (const [ad, govde] of [
+        ["odemeler", { aralik: "hafta", nakitPlani: true }],
+        ["tedarikci_ozeti", {}],
+      ] as const) {
+        const res = await cagir(ad, uid, rol, govde);
+        assert.equal(res.status, 404, `${rol} ${ad}`);
+      }
     }
     const bugun = await cagir("bugun_ozeti", ids.admin, "admin");
     const text = await bugun.text();
     assert.equal(bugun.status, 200, text);
-    assert.doesNotMatch(text, /Zeynep|28000|28\.000/, "Bugün maaşı taşımamalı");
-    // Maaş kalemi listede ve toplamda yok, yalnız sayı (iki aidat: 1.500 + 2.500)
-    assert.match(text, /2 ödeme bugün \(4\.000 ₺\): Birinci aidat/);
-    assert.match(text, /1 kalem bu kanalda gösterilmez \(panelde görünür\)\./);
+    assert.doesNotMatch(text, /Zeynep|28000|28\.000|aidat|1\.500|2\.500|4\.000/i, "Bugün ad ve tutar taşımamalı");
+    // Zeynep maaşı + iki şubenin aidatı, hepsi bugün: yalnız sayı
+    assert.match(text, /Bugün 3 ödeme var; ayrıntı panelde\./);
   });
 
-  test("izin listesi: önceki turların sızıntıları asistan kanalında adsız ve tutarsız; Paraşüt faturaları ve Tür=Kira / Fatura görünür ('Tümü'de şube etiketiyle); MCP ve panel asistanı aynen", async () => {
+  test("sızıntılar: önceki turların kalemleri, kasa raporu notu ve kasa çıkışı asistan kanalında görünmez; MCP ve panel asistanı aynen", async () => {
     await ayar(true);
     const soon = addDays(today, 2);
-    // "Tümü"de başlığa eklenen şube etiketi bir personelin adına benziyor ("Kirazlı"): kural ham başlığa bakar
     const KIRAZLI = "kirazli";
     await db.insert(s.branches).values({ ...DEFAULT_BRANCHES[1], id: KIRAZLI, name: "Kirazlı", sortOrder: 9 });
-    // Şubenin tek tam zamanlı personeli, öteki şubenin personeli (tedarikçi adıyla aynı tam ad) ve Kiraz Demir
     const personeller = await db
       .insert(s.staff)
       .values([
@@ -260,64 +257,40 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       ])
       .returning({ id: s.staff.id });
     type Hatirlatici = { title: string; kind: "odeme" | "vergi" | "kira" | "maas" | "fatura" | "diger"; amount: number; note?: string; branchId?: string };
+    // Önceki dört turun sızıntı örnekleri (bugün vadeli: Bugün'ün Ödemeler satırına girer)
     const sizintilar: Hatirlatici[] = [
       { title: "Ahmet maaş + SGK", kind: "odeme", amount: 41_234 },
       { title: "Zeynep haftalık ücret", kind: "odeme", amount: 7_321 },
       { title: "Ayşe ikramiye", kind: "odeme", amount: 5_432 },
       { title: "Mehmet'e 3.000 ₺", kind: "odeme", amount: 3_000 },
       { title: "Barista", kind: "maas", amount: 27_777 },
-      { title: "Kasiyer", kind: "maas", amount: 26_543 },
       { title: "Garson haftalığı", kind: "odeme", amount: 6_789 },
       { title: "Kıdem ödemesi (Ayşe)", kind: "odeme", amount: 54_321 },
       { title: "SGK 12.345 ₺ Kasım", kind: "vergi", amount: 12_345 },
-      { title: "Muhtasar ve stopaj", kind: "vergi", amount: 3_456 },
-      // Dördüncü doğrulama: Tür=Ödeme / Diğer, ekranın başlık sezgisi kira, su, telefon, internet çıkarıyor
-      { title: "Kiraz haftalığı", kind: "odeme", amount: 8_801 },
       { title: "Kiraz Demir", kind: "odeme", amount: 8_802 },
-      { title: "Kiraz - kıdem", kind: "odeme", amount: 8_803 },
       { title: "Su yevmiye", kind: "odeme", amount: 8_804 },
       { title: "Ayşe telefon parası", kind: "odeme", amount: 8_805 },
-      { title: "Ayşe internet desteği", kind: "diger", amount: 8_806 },
       { title: "Garson haftalığı", kind: "odeme", amount: 8_807, branchId: KIRAZLI },
-      // Tür=Ödeme / Diğer işletme gideri de yalnız sayı
-      { title: "Elektrik", kind: "odeme", amount: 8_808 },
-      { title: "İnternet aboneliği", kind: "diger", amount: 8_809 },
-      { title: "Aidat", kind: "odeme", amount: 8_810 },
-      // Tür=Fatura / Kira ama ham başlıkta ya da notta personelin tam adı, ya da maaş kökü
       { title: "Elektrik Mehmet Kaya", kind: "fatura", amount: 8_811 },
-      { title: "Telefon avansı", kind: "fatura", amount: 8_812 },
       { title: "Kira avansı", kind: "kira", amount: 8_813 },
       { title: "Doğalgaz", kind: "fatura", amount: 8_814, note: "Kaya Mehmet evi" },
-      { title: "Telefon Demir Kiraz", kind: "fatura", amount: 8_815, branchId: KIRAZLI },
-    ];
-    const isletme: Hatirlatici[] = [
       { title: "Dükkan kirası", kind: "kira", amount: 20_202 },
-      { title: "Elektrik", kind: "fatura", amount: 3_131 },
-      // Hazır "Abonelik" şablonu Tür=Fatura yazar
-      { title: "Spotify", kind: "fatura", amount: 606 },
-      // "Tümü"de "Depo kirası · Kirazlı"
-      { title: "Depo kirası", kind: "kira", amount: 20_404, branchId: KIRAZLI },
     ];
     const eklenen = await db
       .insert(s.reminders)
-      .values([...sizintilar, ...isletme].map((o) => ({ ...o, dueDate: soon, anchorDate: soon })))
+      .values(sizintilar.map((o) => ({ ...o, dueDate: today, anchorDate: today })))
       .returning({ id: s.reminders.id });
-    // Tedarikçi kartları: Paraşüt faturası olanlar, personel tam adlı kart, elle girilen faturanın kartı, faturasız borçlu kart
     const kartlar = await db
       .insert(s.suppliers)
-      .values(["Avansas", "Kaya Un Değirmeni", "Kargo", "Ali Yıldız", "Elle Girilen Ltd", "Süt Çiftliği"].map((name) => ({ name, key: supplierMatchKey(name) })))
+      .values(["Avansas", "Ali Yıldız", "Süt Çiftliği"].map((name) => ({ name, key: supplierMatchKey(name) })))
       .returning({ id: s.suppliers.id, name: s.suppliers.name });
     const faturalar = await db
       .insert(s.invoices)
       .values(
         [
-          { supplier: "Avansas", payable: 1_111, source: "parasut" },
-          { supplier: "Kaya Un Değirmeni", payable: 12_340, source: "parasut" },
-          { supplier: "Kargo", payable: 450, source: "parasut" },
-          { supplier: "Ali Yıldız", payable: 17_171, source: "parasut" },
-          { supplier: "Elle Girilen Ltd", payable: 1_357, source: "manual" },
-          { supplier: "Kartsız Tedarik", payable: 2_469, source: "parasut" },
-        ].map((f) => ({ ...f, source: f.source as "parasut" | "manual", amount: f.payable, date: today, dueDate: soon, category: "Mal alışı", unpaid: true })),
+          { supplier: "Avansas", payable: 1_111 },
+          { supplier: "Ali Yıldız", payable: 17_171 },
+        ].map((f) => ({ ...f, source: "parasut" as const, amount: f.payable, date: today, dueDate: soon, category: "Mal alışı", unpaid: true })),
       )
       .returning({ id: s.invoices.id });
     const sut = kartlar.find((k) => k.name === "Süt Çiftliği")!;
@@ -329,44 +302,58 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       .insert(s.userReminders)
       .values({ userId: ids.admin, title: "Mehmet'e 3.000 ₺ avans", dueDate: today, anchorDate: today })
       .returning({ id: s.userReminders.id });
+    // Bu turun örnekleri: dünün kasa raporu notunda avans (kasa eksik: satır Şimdi'de, ayrıntısıyla), kasadan çıkan tek
+    // satır (kişinin avansı) ve kasadan faturalı alım satırı
+    await db
+      .update(s.cashReports)
+      .set({ note: "Mehmet Kaya'ya 2.500 TL avans verildi", cashOut: 2_222, cashOutNote: "Ali Yıldız avans", cashDiff: -50 })
+      .where(and(eq(s.cashReports.date, yesterday), eq(s.cashReports.branchId, branch())));
+    const [cikis] = await db
+      .insert(s.cashOuts)
+      .values({ date: yesterday, branchId: branch(), kind: "harcama", amount: 2_222, store: "Ali Yıldız avans", description: "Ali Yıldız avans", docType: "fatura", createdByName: "Test" })
+      .returning({ id: s.cashOuts.id });
     const ADLAR =
-      /Ahmet|Zeynep|Ayşe|Mehmet'e|Barista|Kasiyer|Garson|Kıdem|kıdem|SGK|Muhtasar|Ali Yıldız|Elle Girilen|Kartsız|Süt Çiftliği|Kasım maaşı|avans|Kiraz haftal|Kiraz Demir|Demir Kiraz|Kiraz - |yevmiye|İnternet|Aidat|Elektrik Mehmet|Kaya Mehmet|Doğalgaz/;
+      /Ahmet|Zeynep|Ayşe|Mehmet|Barista|Garson|Kıdem|SGK|Ali Yıldız|Süt Çiftliği|Kasım maaşı|avans|Kiraz Demir|yevmiye|Elektrik|Kaya Mehmet|Doğalgaz|Dükkan|Avansas|aidat/i;
     const TUTARLAR =
-      /41234|41\.234|7321|7\.321|5432|5\.432|3\.000|27777|27\.777|26543|26\.543|6789|6\.789|54321|54\.321|12345|12\.345|3456|3\.456|17171|17\.171|1357|1\.357|2469|2\.469|4321|4\.321|31111|31\.111|29292|29\.292|88[01]\d|8\.8[01]\d/;
-    const GORUNUR = ["Avansas", "Kaya Un Değirmeni", "Kargo", "Dükkan kirası", "Elektrik", "Spotify", "Depo kirası · Kirazlı"];
+      /41234|41\.234|7321|7\.321|5432|5\.432|3\.000|27777|27\.777|6789|6\.789|54321|54\.321|12345|12\.345|17171|17\.171|1111|1\.111|4321|4\.321|31111|31\.111|88[01]\d|8\.8[01]\d|20202|20\.202|2222|2\.222|2\.500/;
     try {
-      // Asistan kanalı
-      const odeme = await (await cagir("odemeler", ids.accountant, "accountant", { aralik: "hafta", nakitPlani: true })).text();
-      assert.doesNotMatch(odeme, ADLAR, "odemeler adı taşımamalı");
-      assert.doesNotMatch(odeme, TUTARLAR, "odemeler tutarı taşımamalı");
-      const ob = JSON.parse(odeme) as {
-        veri: { gizliKalem?: { adet: number }; nakitPlani?: Record<string, unknown> | null; kalemler: { baslik: string; tutar: number | null }[] };
-      };
-      // Sızıntılar + Zeynep maaşı + Ali Yıldız, elle girilen ve kartsız fatura + faturasız borç
-      assert.equal(ob.veri.gizliKalem?.adet, sizintilar.length + 1 + 3 + 1);
-      for (const g of GORUNUR) assert.ok(ob.veri.kalemler.some((k) => k.baslik === g && k.tutar !== null), `görünür: ${g}`);
-      if (ob.veri.nakitPlani) assert.deepEqual(Object.keys(ob.veri.nakitPlani).sort(), ["eksiHaftaVar", "haftalar", "not"]);
-      const ted = await (await cagir("tedarikci_ozeti", ids.accountant, "accountant", {})).text();
-      assert.doesNotMatch(ted, /Ali Yıldız|Elle Girilen|Süt Çiftliği|17171|17\.171|4321|4\.321/, "tedarikci_ozeti");
-      for (const g of ["Avansas", "Kaya Un Değirmeni", "Kargo", "Kartsız Tedarik"]) assert.ok(ted.includes(`"ad":${JSON.stringify(g)}`), `tedarikçi görünür: ${g}`);
-      assert.equal((JSON.parse(ted) as { veri: { gizliKalem?: { adet: number } } }).veri.gizliKalem?.adet, 3);
-      const bugun = await (await cagir("bugun_ozeti", ids.admin, "admin")).text();
-      assert.doesNotMatch(bugun, ADLAR, "Bugün adı taşımamalı");
-      assert.doesNotMatch(bugun, TUTARLAR, "Bugün tutarı taşımamalı");
-      assert.match(bugun, /kalem bu kanalda gösterilmez \(panelde görünür\)/);
+      // Asistan kanalı: Bugün (yönetici "Tümü"de ve müdür kendi şubesinde), kasa raporları, bekleyen işler, ay özeti
+      for (const [uid, rol] of [
+        [ids.admin, "admin"],
+        [ids.manager, "manager"],
+      ] as const) {
+        const bugun = await (await cagir("bugun_ozeti", uid, rol)).text();
+        assert.doesNotMatch(bugun, ADLAR, `${rol} Bugün adı taşımamalı`);
+        assert.doesNotMatch(bugun, TUTARLAR, `${rol} Bugün tutarı taşımamalı`);
+        assert.doesNotMatch(bugun, /Not:/i, `${rol} Bugün kasa notu`);
+        // Ödemeler satırı yalnız yöneticinin Bugün'ünde (müdürün Bugün'ü personelinki gibi)
+        if (rol === "admin") assert.match(bugun, /Bugün \d+ ödeme var; ayrıntı panelde\./, "Ödemeler yalnız sayı");
+      }
+      const yBugun = JSON.parse(await (await cagir("bugun_ozeti", ids.admin, "admin")).text()) as { veri: { siradakiIs: unknown; simdi: unknown[] } };
+      assert.match(JSON.stringify(yBugun.veri), /kasadan faturalı alım Faturalar'da yok \(ayrıntı panelde\)/, "kasa çıkışı satırı açıklamasız");
+      for (const [uid, rol] of [
+        [ids.accountant, "accountant"],
+        [ids.manager, "manager"],
+      ] as const) {
+        const kasa = await (await cagir("kasa_raporlari", uid, rol, { baslangic: yesterday, bitis: yesterday })).text();
+        assert.doesNotMatch(kasa, /2222|2\.222|gunIcindeCikan|avans|Ali Yıldız|Mehmet/, `${rol} kasa_raporlari kasa çıkışı`);
+        assert.match(kasa, /1234\.5/);
+      }
       const bekleyen = await (await cagir("bekleyen_isler", ids.admin, "admin")).text();
       assert.doesNotMatch(bekleyen, /Mehmet|3\.000|avans/, "kişinin hatırlatıcısı");
       assert.ok((JSON.parse(bekleyen) as { veri: { hatirlaticilarim: { adet: number } } }).veri.hatirlaticilarim.adet >= 1);
-      // Ay özeti şubede (tek tam zamanlı personel): yalnız izinli alanlar
       const ay = await (await cagir("ay_ozeti", ids.accountant, "accountant", { sube: branch() })).text();
       assert.doesNotMatch(ay, /31111|31\.111|personel|"kira"|"genel"|Giderler =/i, "ay özeti kırılımı");
       const ayV = (JSON.parse(ay) as { veri: Record<string, unknown> }).veri;
       for (const k of ["ciroKdvHaric", "malMaliyeti", "toplamGider", "kar", "karMarjiYuzde"]) assert.ok(k in ayV, `ay özeti ${k}`);
+      const ara = await (await cagir("ara", ids.admin, "admin", { metin: "Avansas" })).text();
+      assert.match(ara, /"ad":"Avansas"/, "arama tedarikçi adını verir");
+      assert.doesNotMatch(ara, /1111|1\.111/, "aramada tutar yok");
 
-      // Aynı veri Claude bağlantısı (MCP) ve panel asistanı yolunda: izin listesi yok, adlar ve tutarlar main'deki gibi
+      // Aynı veri Claude bağlantısı (MCP) ve panel asistanı yolunda: main'deki gibi adlar, tutarlar ve notlar
       const { TOOLS } = await import("../src/server/mcp/tools");
       const { withBranchScope, withBranchView, userBranchViewOf } = await import("../src/server/branch-scope");
-      const { odemelerInput, ayOzetiInput, tedarikciOzetiInput } = await import("../src/lib/mcp/schemas");
+      const { odemelerInput, ayOzetiInput, tedarikciOzetiInput, kasaRaporlariInput } = await import("../src/lib/mcp/schemas");
       const { todayFor, pendingFor } = await import("../src/server/assistant-reads");
       const prefs = await userBranchViewOf(ids.admin);
       const mcp = (ad: string, args: unknown) =>
@@ -376,25 +363,33 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
         const baslik = o.branchId ? `${o.title} · Kirazlı` : o.title;
         assert.ok(mOdeme.includes(JSON.stringify(baslik)), `MCP odemeler ${baslik}`);
       }
-      for (const n of ["Zeynep maaşı", "Ali Yıldız", "Elle Girilen Ltd", "Kartsız Tedarik", "Süt Çiftliği"]) assert.ok(mOdeme.includes(n), `MCP odemeler ${n}`);
+      for (const n of ["Zeynep maaşı", "Ali Yıldız", "Avansas", "Süt Çiftliği"]) assert.ok(mOdeme.includes(n), `MCP odemeler ${n}`);
       assert.match(mOdeme, /12345/, "MCP SGK tutarı aynen");
       assert.match(mOdeme, /"notlar":\[/, "MCP nakit planı notları aynen");
-      assert.doesNotMatch(mOdeme, /gizliKalem|eksiHaftaVar/);
+      assert.doesNotMatch(mOdeme, /gizliKalem|eksiHaftaVar|bu kanalda/);
       const mTed = JSON.stringify(await mcp("tedarikci_ozeti", tedarikciOzetiInput.parse({})));
       assert.match(mTed, /"Ali Yıldız"/, "MCP tedarikçi özeti aynen");
       assert.match(mTed, /"Süt Çiftliği"/);
       assert.doesNotMatch(mTed, /gizliKalem/);
+      const mKasa = (await mcp("kasa_raporlari", kasaRaporlariInput.parse({ baslangic: yesterday, bitis: yesterday }))) as { toplam: { gunIcindeCikan: number } };
+      assert.equal(mKasa.toplam.gunIcindeCikan, 2_222, "MCP kasa çıkışı aynen");
       const mAy = (await mcp("ay_ozeti", ayOzetiInput.parse({ sube: branch() }))) as { hesap: string[]; gerceklesen: Record<string, unknown> | null };
       assert.ok(mAy.hesap.length > 0, "MCP ay özeti hesap satırları aynen");
       if (mAy.gerceklesen) assert.equal("personel" in mAy.gerceklesen, true);
       const ben = { id: ids.admin, name: "Yönetici Ayşe", email: "", role: "admin", branchId: null } as never;
       const pBugun = JSON.stringify(await withBranchView(prefs, () => withBranchScope("hepsi", () => todayFor(ben))));
-      // Panel asistanında maaşın tutarı toplamda (28.000 + 1.500 + 2.500), not yok
-      assert.match(pBugun, /3 ödeme bugün \(32\.000\s₺\)/, "panel asistanının Bugün'ü aynen");
-      assert.doesNotMatch(pBugun, /bu kanalda gösterilmez/);
+      assert.match(pBugun, /Not: Mehmet Kaya'ya 2\.500 TL avans verildi/, "panel asistanının Bugün'ü kasa notuyla aynen");
+      assert.match(pBugun, /Ali Yıldız avans 2\.222/, "panel asistanının Bugün'ü kasa çıkışıyla aynen");
+      assert.match(pBugun, /ödeme bugün \(/, "panel asistanının Ödemeler satırı tutarıyla aynen");
+      assert.doesNotMatch(pBugun, /ayrıntı panelde/);
       const pBekleyen = await pendingFor(ben, async () => []);
       assert.ok(pBekleyen.reminders.some((r) => r.title === "Mehmet'e 3.000 ₺ avans"), "panel asistanının bekleyen işleri aynen");
     } finally {
+      await db.delete(s.cashOuts).where(eq(s.cashOuts.id, cikis.id));
+      await db
+        .update(s.cashReports)
+        .set({ note: null, cashOut: 0, cashOutNote: null, cashDiff: 0 })
+        .where(and(eq(s.cashReports.date, yesterday), eq(s.cashReports.branchId, branch())));
       await db.delete(s.userReminders).where(eq(s.userReminders.id, kisisel.id));
       await db.delete(s.supplierEntries).where(eq(s.supplierEntries.id, borc.id));
       for (const r of eklenen) await db.delete(s.reminders).where(eq(s.reminders.id, r.id));
@@ -417,21 +412,21 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     assert.doesNotMatch(text, /98765/, "öteki şubenin kasa raporu");
   });
 
-  test("daraltılmış kapsam: kişinin 'firma' tercihi okumayı öteki şubeye açmaz; gorunum 'firma' 403", async () => {
+  test("daraltılmış kapsam: kişinin 'firma' tercihi okumayı öteki şubeye açmaz; gorunum girdisi 403", async () => {
     await ayar(true);
-    await db.update(s.users).set({ branchView: { odemeler: "firma", ortak_gider: "firma", tedarikciler: "firma" } }).where(eq(s.users.id, ids.admin));
+    await db.update(s.users).set({ branchView: { odemeler: "firma", ortak_gider: "firma", tedarikciler: "firma", nakit: "firma" } }).where(eq(s.users.id, ids.admin));
     const warn = console.warn;
     console.warn = () => {};
     try {
-      const res = await cagir("odemeler", ids.admin, "admin", { aralik: "hafta" }, { kapsam: [branch()] });
+      const res = await cagir("kasa_raporlari", ids.admin, "admin", { baslangic: yesterday, bitis: yesterday }, { kapsam: [branch()] });
       const text = await res.text();
       assert.equal(res.status, 200, text);
-      assert.match(text, /Birinci aidat/);
-      assert.doesNotMatch(text, /Ikinci aidat/, "öteki şubenin ödemesi");
-      const firma = await cagir("odemeler", ids.admin, "admin", { gorunum: "firma" }, { kapsam: [branch()] });
+      assert.match(text, /1234\.5/);
+      assert.doesNotMatch(text, /98765/, "öteki şubenin kasa raporu");
+      const firma = await cagir("kasa_raporlari", ids.admin, "admin", { baslangic: yesterday, bitis: yesterday, gorunum: "firma" }, { kapsam: [branch()] });
       assert.equal(firma.status, 403);
       // "hepsi" kapsamında bütün şubeler (yönetici panelde de görür)
-      assert.match(await (await cagir("odemeler", ids.admin, "admin", { aralik: "hafta" })).text(), /Ikinci aidat/);
+      assert.match(await (await cagir("kasa_raporlari", ids.admin, "admin", { baslangic: yesterday, bitis: yesterday })).text(), /98765/);
     } finally {
       console.warn = warn;
       await db.update(s.users).set({ branchView: {} }).where(eq(s.users.id, ids.admin));

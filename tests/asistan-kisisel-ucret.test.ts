@@ -1,8 +1,10 @@
-// Asistanın (ElevenLabs ajanı) sesli kanalının İZİN LİSTESİ (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel
-// ücret). Sahibin kararı (EL1 planı §12 karar 3 ve 6; plan §3.6): kişi başı ücret verisi ElevenLabs'e ve LLM'ine gitmez.
-// Önceki üç doğrulamanın bütün sızıntı örnekleri bu kanalda adsız ve tutarsız (yalnız sayı); Paraşüt tedarikçi faturaları
-// ve kayıtlı türü Kira ya da Fatura olan (ham başlıkta personelin tam adı ve maaş kökü olmayan) hatırlatıcılar görünür; ay özeti ve nakit planı yalnız izinli alanlar. Aynı girdiler Claude
-// bağlantısı (MCP) ve panel asistanı yolunda (izin listesi verilmeden) main'deki gibi aynen. Saf; veritabanı ve ağ yok.
+// Asistanın (ElevenLabs ajanı) sesli kanalının DAR ilk sürümü (src/lib/kisisel-ucret.ts, src/server/asistan-ses/bicim.ts;
+// docs/ASISTAN-SES.md › Kişisel ücret). Sahibin kararı (EL1 planı §12 karar 3, 4 ve 6; plan §3.6): kişi başı ücret verisi
+// ElevenLabs'e ve LLM'ine gitmez; ödeme ve tedarikçi ayrıntısı Claude Panel asistanında ve ekranda kalır. Önceki dört
+// turun ve bu turun bütün sızıntı örnekleri bu kanalda görünmez: Bugün'ün Ödemeler satırı yalnız sayı, kasa raporu notu,
+// kapalı gün ret notu, kontrol listesi sorun metni ve kasadan çıkanların açıklaması ve tutarı yok; ortak süzgeç her araçta
+// serbest metin alanlarını ve kasa çıkışı tutarlarını düşürür (araç istisnaları kilitli). Aynı girdiler Claude bağlantısı
+// (MCP) ve panel asistanı yolunda main'deki gibi aynen. Saf; veritabanı ve ağ yok.
 // Çalıştırma: npx tsx --test tests/asistan-kisisel-ucret.test.ts
 
 import assert from "node:assert/strict";
@@ -10,318 +12,283 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildCashPlan, type CashPlanInput } from "../src/lib/cash-plan";
+import { daySummary, dayTasks, splitTasks, type CashLite, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
 import { createModel, isPartTime } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
-import {
-  gizliNotu,
-  gorunenOdemeler,
-  hatirlaticiGorunur,
-  IZINLI_TURLER,
-  sesAyOzeti,
-  sesBekleyenIsler,
-  sesKurali,
-  sesNakitPlani,
-  sesTedarikcileri,
-  tamAdDenetimi,
-  tamAdIcerikDenetimi,
-  type HamHatirlatici,
-} from "../src/lib/kisisel-ucret";
+import type { ChecklistLite, IssueLite } from "../src/lib/checklists";
+import { KASA_CIKIS_OZETI, sesAyOzeti, sesBekleyenIsler, sesGunOlgulari, sesOdemeSatiri } from "../src/lib/kisisel-ucret";
+import { cashReportSummary } from "../src/lib/mcp/answers/cash";
 import { monthSummary } from "../src/lib/mcp/answers/month";
-import { upcomingPayments } from "../src/lib/mcp/answers/payments";
-import { supplierSummary } from "../src/lib/mcp/answers/suppliers";
-import { odemelerInput } from "../src/lib/mcp/schemas";
-import { daysBetween, reminderCategory, type ReminderKind, type UpcomingItem } from "../src/lib/reminders";
+import { daysBetween, type ReminderKind, type UpcomingItem, type UpcomingStatus } from "../src/lib/reminders";
+import { readTools, type ReadToolDeps, type TaskRead } from "../src/server/ai/assistant/read-tools";
+import { KASA_CIKIS_ALANLARI, notParcasiz, SERBEST_METIN_ALANLARI, SES_METIN_ISTISNALARI, sesteDuserMi, sesVerisi } from "../src/server/asistan-ses/bicim";
+import { SES_ARAC_ADLARI } from "../src/server/asistan-ses/matris";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
 const read = (path: string) => readFileSync(join(root, path), "utf8");
-const TODAY = "2026-12-02";
+const TODAY = "2026-10-22";
+const NOON = new Date("2026-10-22T14:00:00+03:00");
 const ctx = { base: "https://panel.ornek.test" };
 
-/** Personel tablosu (etkin ve pasif): Mehmet Kaya, Selin Ak, Ali Yıldız, Kiraz Demir */
-const PERSONEL = ["Mehmet Kaya", "Selin Ak", "Ali Yıldız", "Kiraz Demir"];
+// ---------------------------------------------------------------- Sızıntı örnekleri
 
-/** Hatırlatıcıların veritabanındaki kaydı (kimlikle): kayıtlı tür, ham başlık (şube etiketi yok), not */
-const HAM = new Map<number, HamHatirlatici>();
 let nextId = 1;
-/** `ham`: "Tümü"de şube etiketi eklenmeden önceki başlık (kayıttaki) */
-function kalem(title: string, kind: ReminderKind | "abonelik" = "odeme", over: Partial<UpcomingItem> = {}, ham = title): UpcomingItem {
-  const dueDate = over.dueDate ?? "2026-12-04";
-  const i: UpcomingItem = {
+function kalem(title: string, kind: ReminderKind = "odeme", amount: number | null = 10_000, status: UpcomingStatus = "today", over: Partial<UpcomingItem> = {}): UpcomingItem {
+  const dueDate = status === "overdue" ? "2026-10-20" : TODAY;
+  return {
     ref: `reminder:${nextId}`,
     source: "reminder",
     sourceId: nextId++,
-    kind: kind as ReminderKind,
+    kind,
     title,
     detail: null,
-    amount: 10_000,
+    amount,
     dueDate,
     daysLeft: daysBetween(TODAY, dueDate),
-    status: "soon",
+    status,
     remindDaysBefore: 3,
     repeat: "none",
     ...over,
   };
-  if (i.source === "reminder") HAM.set(i.sourceId, { kind, title: ham, note: i.detail });
-  return i;
 }
-/** Paraşüt faturası (kartlı); `parasut: false` elle girilen, `kart: false` kartsız */
-const PARASUT = new Set<number>();
-function fatura(title: string, amount: number, o: { parasut?: boolean; kart?: boolean } = {}): UpcomingItem {
-  const i = kalem(title, "fatura", { source: "invoice", detail: "Fatura 12", amount, ...(o.kart === false ? {} : { supplierId: 900 + nextId }) });
-  if (o.parasut !== false) PARASUT.add(i.sourceId);
-  return i;
-}
-const cari = (title: string, amount: number, detail = "Faturasız alım") => kalem(title, "odeme", { source: "cari", detail, amount, supplierId: 7 });
 
-/** Önceki dört doğrulamanın sızıntı örnekleri (hatırlatıcı ve borç): bu kanalda adsız ve tutarsız */
-const SIZINTILAR: UpcomingItem[] = [
-  kalem("Ahmet maaş + SGK", "odeme", { amount: 41_234 }),
-  kalem("Zeynep haftalık ücret", "odeme", { amount: 7_321 }),
-  kalem("Part-time yevmiye Ali", "odeme", { amount: 1_987 }),
-  kalem("Ayşe ikramiye", "odeme", { amount: 5_432 }),
-  kalem("Ali prim", "diger", { amount: 2_468 }),
-  kalem("Ahmet maaş", "vergi", { amount: 29_876 }),
-  kalem("Mehmet'e 3.000 ₺", "odeme", { amount: 3_000 }),
-  // Tür=Maaş, başlık nötr
-  kalem("Barista", "maas", { amount: 28_001 }),
-  kalem("Fatma abla", "maas", { amount: 9_001 }),
-  kalem("Kasiyer", "maas", { amount: 26_543 }),
-  kalem("Stajyer Elif", "maas", { amount: 8_765 }),
-  // Sözcük listesinin kaçırdıkları
-  kalem("Garson haftalığı", "odeme", { amount: 6_789 }),
-  kalem("Kıdem ödemesi (Ayşe)", "odeme", { amount: 54_321 }),
-  // SGK başlığında tutar, muhtasar ve stopaj
-  kalem("SGK 12.345 ₺ Kasım", "vergi", { amount: 12_345 }),
-  kalem("Bağkur", "diger", { amount: 4_567 }),
-  kalem("Muhtasar ve stopaj", "vergi", { amount: 3_456 }),
-  // Şube adıyla birleşik başlık ("Tümü"de başlığa şube eklenir; şubenin adı bir personelin soyadı)
-  kalem("Garson haftalığı · Kaya", "odeme", { amount: 6_790 }, "Garson haftalığı"),
-  // Başlıktan çıkan işletme kategorisi maaş kökünü de taşıyor
-  kalem("Telefon avansı Ali", "odeme", { amount: 2_222 }),
-  // Dördüncü doğrulama: Tür=Ödeme / Diğer, başlıktan kira, su, telefon, internet çıkıyor (ekranın sezgisi)
-  kalem("Kiraz haftalığı", "odeme", { amount: 7_771 }),
-  kalem("Kiraz Demir", "odeme", { amount: 7_772 }),
-  kalem("Kiraz - kıdem", "odeme", { amount: 7_773 }),
-  kalem("Su yevmiye", "odeme", { amount: 7_774 }),
-  kalem("Garson haftalığı · Kirazlı", "odeme", { amount: 7_775 }, "Garson haftalığı"),
-  kalem("Ayşe telefon parası", "odeme", { amount: 7_776 }),
-  kalem("Ayşe internet desteği", "diger", { amount: 7_777 }),
-  // Tür=Ödeme / Diğer işletme gideri de artık yalnız sayı (başlığa bakılmaz)
-  kalem("Elektrik", "odeme", { amount: 7_778 }),
-  kalem("İnternet aboneliği", "diger", { amount: 7_779 }),
-  kalem("Spotify", "odeme", { amount: 7_780 }),
-  kalem("Aidat", "odeme", { amount: 7_781 }),
-  kalem("Kira · Marina", "odeme", { amount: 7_782 }, "Kira"),
-  // Tür=Fatura / Kira ama ham başlıkta personelin tam adı (sıra serbest, araya sözcük girebilir) ya da maaş kökü
-  kalem("Elektrik Mehmet Kaya", "fatura", { amount: 7_783 }),
-  kalem("Kaya telefonu Mehmet", "fatura", { amount: 7_784 }),
-  kalem("Telefon avansı", "fatura", { amount: 7_785 }),
-  kalem("Kira avansı", "kira", { amount: 7_786 }),
-  kalem("Abonelik bordro", "fatura", { amount: 7_787 }),
-  // Tür=Fatura, başlık nötr ama notta personelin tam adı
-  kalem("Elektrik", "fatura", { amount: 7_788, detail: "Selin Ak'ın evi" }),
-  // "Tümü"de şube etiketli, ham başlıkta personelin tam adı
-  kalem("Telefon Ali Yıldız · Marina", "fatura", { amount: 7_789 }, "Telefon Ali Yıldız"),
-  // Kaydı bulunmayan hatırlatıcı (okuma arasında silinmiş)
-  { ...kalem("Kira", "kira", { amount: 7_790 }), sourceId: 99_999 },
-  // Faturasız borç (cari): adı ve kalemi ne olursa olsun
-  cari("Süt Çiftliği", 4_321, "Faturasız alım · Kasım maaşı"),
-  cari("Kaya Un Değirmeni", 3_210, "Faturasız alım · un"),
-  // Paraşüt faturası ama tedarikçi personelin tam adı; elle girilen ve kartsız faturalar
-  fatura("Ali Yıldız", 17_171),
-  fatura("YILDIZ ALİ", 17_172),
-  fatura("Elle Girilen Ltd", 1_357, { parasut: false }),
-  fatura("Kartsız Tedarikçi", 24_680, { kart: false }),
+/** Önceki dört doğrulamanın sızıntı örnekleri (hatırlatıcı, fatura ve borç): Bugün'ün Ödemeler satırında adsız ve tutarsız */
+const ODEMELER: UpcomingItem[] = [
+  kalem("Ahmet maaş + SGK", "odeme", 41_234),
+  kalem("Zeynep haftalık ücret", "odeme", 7_321),
+  kalem("Part-time yevmiye Ali", "odeme", 1_987),
+  kalem("Ayşe ikramiye", "odeme", 5_432, "overdue"),
+  kalem("Ali prim", "diger", 2_468),
+  kalem("Mehmet'e 3.000 ₺", "odeme", 3_000),
+  kalem("Barista", "maas", 28_001),
+  kalem("Kasiyer", "maas", 26_543, "overdue"),
+  kalem("Garson haftalığı", "odeme", 6_789),
+  kalem("Kıdem ödemesi (Ayşe)", "odeme", 54_321),
+  kalem("SGK 12.345 ₺ Kasım", "vergi", 12_345),
+  kalem("Telefon avansı Ali", "odeme", 2_229),
+  kalem("Kiraz Demir", "odeme", 7_772),
+  kalem("Ayşe telefon parası", "odeme", 7_776),
+  kalem("Elektrik Mehmet Kaya", "fatura", 7_783),
+  kalem("Elektrik", "fatura", 7_788, "today", { detail: "Selin Ak'ın evi" }),
+  kalem("Telefon Ali Yıldız · Marina", "fatura", 7_789),
+  kalem("Süt Çiftliği", "odeme", 4_321, "today", { source: "cari", detail: "Faturasız alım · Kasım maaşı", supplierId: 7 }),
+  kalem("Ali Yıldız", "fatura", 17_171, "today", { source: "invoice", detail: "Fatura 12", supplierId: 901 }),
+  kalem("Avansas", "fatura", 1_111, "today", { source: "invoice", detail: "Fatura 13", supplierId: 902 }),
+  kalem("Kira", "kira", 20_000),
 ];
-const ADLAR = /Ahmet|Zeynep|yevmiye|Ayşe|Ali prim|Mehmet'e|Barista|Fatma|Kasiyer|Stajyer|Elif|Garson|Kıdem|kıdem|SGK|Bağkur|Muhtasar|Telefon avansı|Süt Çiftliği|Yıldız|YILDIZ|Elle Girilen|Kartsız|maaş|Kiraz haftal|Kiraz Demir|Kiraz - |Aidat|Marina|avans|bordro|Elektrik Mehmet|Kaya telefonu|Ali Yıldız/;
-const TUTARLAR = /41234|7321|1987|5432|2468|29876|3000\b|28001|9001|26543|8765|6789|54321|12345|4567|3456|6790|2222|4321|3210|17171|17172|1357|24680|77[789]\d/;
+const BUGUN_SAYISI = ODEMELER.filter((i) => i.status === "today").length;
+const GECIKEN_SAYISI = ODEMELER.filter((i) => i.status === "overdue").length;
 
-/** Görünür kalmalı: Paraşüt tedarikçi faturaları ve kayıtlı türü Kira / Fatura olan işletme hatırlatıcıları */
-const GORUNUR: UpcomingItem[] = [
-  fatura("Avansas", 1_111),
-  fatura("Kaya Un Değirmeni", 12_340),
-  fatura("Kargo", 450),
-  fatura("Primagaz", 6_660),
-  fatura("Mehmet Kaya Gıda Ltd", 5_550),
-  kalem("Kira", "kira", { amount: 20_000 }),
-  kalem("Dükkan kirası", "kira", { amount: 20_202 }),
-  // "Tümü"de şube etiketi ham başlıkta değil (şubenin adı bir personelin soyadı ya da adına benziyor)
-  kalem("Kira · Kaya", "kira", { amount: 20_001 }, "Kira"),
-  kalem("Dükkan kirası · Kirazlı", "kira", { amount: 20_203 }, "Dükkan kirası"),
-  kalem("Elektrik", "fatura", { amount: 3_100 }),
-  kalem("Elektrik · Kaya", "fatura", { amount: 3_101 }, "Elektrik"),
-  kalem("Doğalgaz faturası", "fatura", { amount: 2_100 }),
-  // Hazır "Abonelik" şablonu Tür=Fatura yazar; ileride ayrı tür olursa o da izin listesinde
-  kalem("Spotify", "fatura", { amount: 120 }),
-  kalem("Netflix", "abonelik", { amount: 121 }),
-  // Soyad ya da ad tek başına tam ad değildir; notta tam ad olmayan not
-  kalem("Kaya Market elektriği", "fatura", { amount: 2_400, detail: "Mehmet'in değil" }),
-];
+/** Bu turun örnekleri: kasa raporu notu, kasa çıkışı, kapalı gün ret notu, kontrol listesi sorunu */
+const KASA_NOTU = "Mehmet Kaya'ya 2.500 TL avans verildi";
+const RET_NOTU = "Selin Ak'a 1.500 TL avans kasadan";
+const SORUN_METNI = "Bar buzdolabı: Kiraz Demir'e 900 ₺ avans";
+const SORUN_NOTU = "Ali Yıldız haftalık 7.000";
+const KASA_CIKIS = "Ali Yıldız avans 2.222,00 ₺";
 
-const kural = sesKurali({ personelAdlari: PERSONEL, parasutFaturalari: PARASUT, hatirlaticilar: HAM });
+const ADLAR =
+  /Ahmet|Zeynep|yevmiye|Ayşe|Ali prim|Mehmet|Barista|Kasiyer|Garson|Kıdem|SGK|Telefon avansı|Kiraz Demir|Elektrik Mehmet|Selin|Ali Yıldız|Süt Çiftliği|Avansas|Kira\b|avans|maaş|Kasım/;
+const TUTARLAR = /41[.]?234|7[.]?321|1[.]?987|5[.]?432|2[.]?468|3[.]?000|28[.]?001|26[.]?543|6[.]?789|54[.]?321|12[.]?345|2[.]?229|77[.]?7[0-9]|77[.]?8[0-9]|4[.]?321|17[.]?171|1[.]?111|20[.]?000|2[.]?500|1[.]?500|2[.]?222|7[.]?000|900/;
 
-// ---------------------------------------------------------------- Ödeme kalemi
-
-test("izin listesi: kayıtlı tür Kira, Fatura (Abonelik); başlıktan tür çıkarılmaz; ham başlıkta tam ad ve maaş kökü yok", () => {
-  assert.deepEqual([...IZINLI_TURLER], ["kira", "fatura", "abonelik"]);
-  const tamAd = tamAdIcerikDenetimi(PERSONEL);
-  const h = (title: string, kind: string, note: string | null = null) => hatirlaticiGorunur({ kind, title, note }, tamAd);
-  for (const [t, k] of [
-    ["Kira", "kira"],
-    ["Su", "fatura"],
-    ["Telefon", "fatura"],
-    ["Yazılım lisansı", "fatura"],
-    ["SGK", "kira"],
-    ["Kiraz Market", "fatura"],
-    ["Demir doğrama kirası", "kira"],
-  ] as const) {
-    assert.equal(h(t, k), true, `${k} ${t}`);
-  }
-  for (const [t, k] of [
-    ["Kira", "maas"],
-    ["Kira", "odeme"],
-    ["Su", "diger"],
-    ["Elektrik", "odeme"],
-    ["Netflix", "odeme"],
-    ["Aidat", "odeme"],
-    ["Yazılım lisansı", "vergi"],
-    ["SGK", "vergi"],
-    ["Telefon avansı", "fatura"],
-    ["Kira avansı", "kira"],
-    ["Elektrik bordrosu", "fatura"],
-    ["Ekim maaşı", "kira"],
-    ["Kiraz Demir", "kira"],
-    ["Demir, Kiraz - telefon", "fatura"],
-    ["Ali Yıldız internet", "fatura"],
-  ] as const) {
-    assert.equal(h(t, k), false, `${k} ${t}`);
-  }
-  assert.equal(h("Elektrik", "fatura", "Mehmet Kaya'nın evi"), false, "notta tam ad");
-  assert.equal(h("Elektrik", "fatura", "Mehmet'in evi"), true, "notta ad tek başına");
-});
-
-test("ödeme: önceki dört turun bütün sızıntı örnekleri gizli; Paraşüt faturaları ve işletme hatırlatıcıları görünür", () => {
-  for (const i of SIZINTILAR) assert.equal(kural.odeme(i), false, `${i.kind} ${i.title}`);
-  for (const i of GORUNUR) assert.equal(kural.odeme(i), true, `${i.kind} ${i.title}`);
-  const { gorunen, gizli } = gorunenOdemeler(kural, [...SIZINTILAR, ...GORUNUR]);
-  assert.equal(gizli, SIZINTILAR.length);
-  assert.deepEqual(gorunen, GORUNUR);
-  assert.equal(gizliNotu(3), "3 kalem bu kanalda gösterilmez (panelde görünür).");
-});
-
-test("ödeme: kalemin türü ve başlığı değil kaydın kendisi okunur ('Tümü'de başlık şube etiketli)", () => {
-  // Kalemde Tür=Kira, kayıtta Tür=Ödeme: gizli; kalemin başlığı nötr, kayıtta personelin tam adı: gizli
-  const a = kalem("Kira", "kira", { amount: 1 });
-  HAM.set(a.sourceId, { kind: "odeme", title: "Kira", note: null });
-  const b = kalem("Elektrik · Marina", "fatura", { amount: 1 }, "Elektrik Selin Ak");
-  assert.equal(kural.odeme(a), false);
-  assert.equal(kural.odeme(b), false);
-  // Şube etiketi ("· Kirazlı", "· Demir") tam adı tamamlamaz: ham başlıkta "Kiraz" ya da "Demir" tek başına
-  const c = kalem("Kiraz Market · Demir", "fatura", { amount: 1 }, "Kiraz Market");
-  assert.equal(kural.odeme(c), true);
-});
-
-test("tam ad: ad ve soyad birlikte (sıra, noktalama, büyük / küçük harf serbest); soyad ya da şirket adı değil", () => {
-  const tamAd = tamAdDenetimi(["Ali Can Yılmaz", "Ali Yıldız"]);
-  for (const t of ["Ali Yıldız", "Yıldız Ali", "ALİ YILDIZ", "ali  yildiz.", "Yılmaz Ali", "Ali Can Yılmaz"]) assert.equal(tamAd(t), true, t);
-  for (const t of ["Can Yılmaz", "Yıldız", "Yıldız Kuruyemiş", "Ali Yıldız Gıda Ltd", "", null]) assert.equal(tamAd(t), false, String(t));
-  assert.equal(tamAdDenetimi([])("Ali Yıldız"), false, "personel yoksa tam ad yok");
-});
-
-// ---------------------------------------------------------------- odemeler: asistan kanalı ve MCP
-
-test("odemeler: asistan kanalında yalnız görünenler listede ve toplamda, gizlenenler yalnız sayı; MCP yolunda aynen", () => {
-  const items = [...SIZINTILAR, ...GORUNUR];
-  const input = odemelerInput.parse({ aralik: "hafta" });
-  const { gorunen, gizli } = gorunenOdemeler(kural, items);
-  const ses = { ...upcomingPayments({ today: TODAY, items: gorunen, invoiceTermDays: 30 }, input, null, ctx), gizliKalem: { adet: gizli, not: gizliNotu(gizli) } };
-  const sesText = JSON.stringify(ses);
-  assert.doesNotMatch(sesText, ADLAR);
-  assert.doesNotMatch(sesText, TUTARLAR);
-  // Gizlenenlerin vadesi de yok: hepsi 2026-12-04, görünenlerden ayrı günde olanlar yok; ayrı bir vade alanı yok
-  assert.doesNotMatch(JSON.stringify(ses.gizliKalem), /vade|2026|toplam|tutar/);
-  const gorunurToplam = GORUNUR.reduce((a, i) => a + (i.amount ?? 0), 0);
-  assert.equal(ses.ozet.hafta.toplam, gorunurToplam, "toplam yalnız görünenler");
-  assert.equal(ses.ozet.hafta.adet, GORUNUR.length);
-  for (const i of GORUNUR) assert.ok(ses.kalemler.some((k) => k.baslik === i.title && k.tutar === i.amount), `görünür ${i.title}`);
-  // MCP ve panel asistanı: izin listesi verilmez, kalemler ve toplam önceki gibi
-  const mcp = upcomingPayments({ today: TODAY, items, invoiceTermDays: 30 }, input, null, ctx);
-  assert.equal(mcp.kalemler.length, items.length);
-  assert.equal(mcp.ozet.hafta.toplam, items.reduce((a, i) => a + (i.amount ?? 0), 0));
-  for (const i of items) assert.ok(mcp.kalemler.some((k) => k.baslik === i.title && k.tutar === i.amount), `MCP ${i.title}`);
-});
-
-test("ekran kuralı değişmedi: reminderCategory main'deki gibi", () => {
-  assert.equal(reminderCategory("maas", "Barista"), "maas");
-  assert.equal(reminderCategory("odeme", "Ekim avansı"), "maas");
-  assert.equal(reminderCategory("odeme", "Telefon avansı"), "fatura");
-  assert.equal(reminderCategory("vergi", "SGK 12.345 ₺ Kasım"), "sgk");
-  assert.equal(reminderCategory("odeme", "Aidat"), "kira");
-  // Dördüncü doğrulamanın örnekleri ekranda hâlâ işletme kategorisinde (bu kanal reminderCategory'yi kullanmaz)
-  assert.equal(reminderCategory("odeme", "Ayşe telefon parası"), "fatura");
-  assert.equal(reminderCategory("diger", "Ayşe internet desteği"), "abonelik");
-  assert.equal(reminderCategory("odeme", "Su yevmiye"), "fatura");
-});
-
-// ---------------------------------------------------------------- tedarikci_ozeti
-
-const inv = (date: string, payable: number, source: "parasut" | "manual", unpaid = true) => ({
-  date,
-  supplier: "x",
-  payable,
-  unpaid,
-  invoiceNo: null,
-  category: "Mal alışı",
-  source,
-});
-function grup(name: string, invoices: ReturnType<typeof inv>[], over: { names?: string[] } = {}) {
+const report = (date: string, o: Partial<CashLite> = {}): CashLite => ({ date, cashDiff: 0, zTotal: 12_400, cash: 3_100, card: 9_300, submittedByName: "Efe", revision: 1, note: null, ...o });
+const issue = (text: string, open = true, note: string | null = SORUN_NOTU): IssueLite => ({ answerId: 42, itemId: 7, label: "Bar buzdolabı", text, note, by: "Efe", at: "2026-10-22T08:45:00+03:00", open, versions: 1, kind: "issue" });
+function liste(issues: IssueLite[]): ChecklistLite {
   return {
-    key: name,
-    keys: [name],
-    slug: name.toLowerCase().replace(/\W+/g, "-"),
-    name,
-    names: [name],
-    termDays: 30,
-    card: null,
-    invoices: invoices.map((i) => ({ ...i, supplier: name })),
-    summary: { open: invoices.filter((i) => i.unpaid).reduce((a, i) => a + i.payable, 0) },
-    account: { open: 99_999, balance: 88_888, credit: 11_111, debtOpen: 77_777, debtOpenCount: 3 },
-    cariPayments: [{ date: "2026-11-30", amount: 66_666, method: "elden" as const, items: 1 }],
-    ...over,
+    templateId: 1,
+    name: "Açılış",
+    opensAt: "08:00",
+    dueAt: "11:00",
+    required: 11,
+    photos: 0,
+    staffAllowed: true,
+    run: { required: 11, done: 11, complete: true, photosLeft: 0, photos: 0, missing: [], issues, contributors: ["Efe"], firstAt: null, lastAt: null, completedAt: "2026-10-22T09:42:00+03:00" },
+  } as ChecklistLite;
+}
+
+/** Yöneticinin günü: bütün sızıntılar bir arada ("Tümü"de iki kasa, dünün raporlarında not, kapalı gün reddedildi) */
+function gun(o: Partial<DayFacts> = {}): DayFacts {
+  return {
+    role: "admin",
+    now: NOON,
+    cash: {
+      today: null,
+      yesterday: report("2026-10-21", { note: KASA_NOTU, cashDiff: -50 }),
+      firstDate: "2026-10-01",
+    },
+    stock: { month: "2026-10", counted: 0, total: 40, prevMonth: "2026-09", prevHasData: true, prevCounted: 40, prevTotal: 40 },
+    system: [],
+    payments: ODEMELER,
+    invoices: { review: 0, cashOuts: { count: 1, summary: KASA_CIKIS } },
+    checklists: { day: TODAY, lists: [liste([issue(SORUN_METNI)])] },
+    checklistsYesterday: { day: "2026-10-21", lists: [liste([issue(SORUN_METNI), issue("Bar buzdolabı: giderildi, Mehmet Kaya 500 ₺", false)])] },
+    ...o,
   };
 }
 
-test("tedarikci_ozeti: yalnız Paraşüt faturası olan tedarikçiler, yalnız Paraşüt faturalarıyla; gerisi yalnız sayı; MCP aynen", () => {
-  const groups = [
-    grup("Avansas", [inv("2026-11-10", 1_111, "parasut"), inv("2026-11-11", 9_191, "manual")]),
-    grup("Kaya Un Değirmeni", [inv("2026-11-12", 12_340, "parasut", false)]),
-    grup("Kargo", [inv("2026-11-13", 450, "parasut")]),
-    grup("Ali Yıldız", [inv("2026-11-14", 17_171, "parasut")]),
-    grup("AY Ticaret", [inv("2026-11-15", 17_173, "parasut")], { names: ["AY Ticaret", "Yıldız Ali"] }),
-    grup("Elle Girilen Ltd", [inv("2026-11-16", 1_357, "manual")]),
-    grup("Süt Çiftliği", []),
+const taskRead = (t: DayTask): TaskRead => ({ title: t.title, status: t.status, ...(t.badge ? { badge: t.badge } : {}), detail: t.detail, href: t.href });
+
+/** src/server/assistant-reads/index.ts › todayFor'un aynısı (kaynak bekçisi aşağıda) */
+function bugun(f: DayFacts, ses: boolean) {
+  const facts = ses ? sesGunOlgulari(f) : f;
+  const tasks = ses ? dayTasks(facts).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts);
+  const split = splitTasks(tasks);
+  const summary = daySummary(tasks, 0);
+  return { headline: summary.headline, next: split.next ? taskRead(split.next) : null, now: split.now.map(taskRead), later: split.later.map(taskRead), done: split.done.map(taskRead), cafe: [], reminders: 0 };
+}
+
+const cagrilmaz = () => {
+  throw new Error("okuyucu çağrılmamalı");
+};
+/** Panel asistanının okuma aracı (bugun_ozeti) verilen Bugün okumasıyla; ses kanalında yanıt biçimleyiciden geçer */
+async function bugunOzeti(f: DayFacts, ses: boolean) {
+  const deps = new Proxy({ today: async () => bugun(f, ses) }, { get: (t, k) => (k in t ? t[k as "today"] : cagrilmaz) }) as unknown as ReadToolDeps;
+  const tool = readTools(deps).find((t) => t.name === "bugun_ozeti")!;
+  const out = await tool.run({} as never, { ...ctx, now: NOON, ...(ses ? { sesKanali: true as const } : {}) });
+  return ses ? sesVerisi(JSON.parse(JSON.stringify(out)), "bugun_ozeti") : out;
+}
+
+// ---------------------------------------------------------------- Bugün
+
+test("bugun_ozeti (ses): Ödemeler satırı yalnız sayı; kasa notu, ret notu, liste sorunu ve kasa çıkışı yok; bütün sızıntılar görünmez", async () => {
+  const facts = [
+    gun(),
+    // "Tümü"de iki kasa: şubelerin raporlarında not
+    gun({
+      cash: {
+        today: null,
+        yesterday: null,
+        firstDate: "2026-10-01",
+        tills: [
+          { id: "dogu", name: "Doğu", today: null, yesterday: report("2026-10-21", { note: KASA_NOTU, cashDiff: -50 }), firstDate: "2026-10-01" },
+          { id: "bati", name: "Batı", today: report(TODAY, { note: KASA_NOTU }), yesterday: null, firstDate: "2026-10-01", closed: { state: "rejected", by: "Efe", requestId: 3, note: RET_NOTU } },
+        ],
+      },
+    }),
+    // Kapalı gün bildirimi reddedildi, ret notunda avans
+    gun({ cash: { today: null, yesterday: null, firstDate: "2026-10-01" }, closed: { yesterday: { state: "rejected", by: "Efe", requestId: 3, note: RET_NOTU } } }),
   ];
-  const t = sesTedarikcileri(kural, groups, TODAY);
+  for (const [n, f] of facts.entries()) {
+    const ses = await bugunOzeti(f, true);
+    const text = JSON.stringify(ses);
+    assert.doesNotMatch(text, ADLAR, `${n}: ad`);
+    assert.doesNotMatch(text, TUTARLAR, `${n}: tutar`);
+    assert.doesNotMatch(text, /Not:|avans|₺ ve/i, `${n}: not`);
+    // Ödemeler satırı: sayı ve panel
+    const o = ses as { siradakiIs: { is: string; ayrinti: string } | null; simdi: { is: string; ayrinti: string }[] };
+    const odeme = [o.siradakiIs, ...o.simdi].find((t) => t?.is === "Ödemeler")!;
+    assert.equal(odeme.ayrinti, `Bugün ${BUGUN_SAYISI} ödeme var, ${GECIKEN_SAYISI} ödeme gecikti; ayrıntı panelde.`);
+  }
+  // Kasa çıkışı özeti yerine "ayrıntı panelde"; kontrol listesinde maddenin adı ve sorun sayısı kalır
+  const ses = JSON.stringify(await bugunOzeti(facts[0], true));
+  assert.ok(ses.includes(`1 kasadan faturalı alım Faturalar'da yok (${KASA_CIKIS_OZETI})`), ses);
+  assert.match(ses, /Bar buzdolabı: sorun bildirildi/);
+  assert.match(ses, /Efe · Z 12\.400/, "kasa satırı notsuz kalır");
+});
+
+test("bugun_ozeti: Claude bağlantısı ve panel asistanı yolunda (ses yok) Ödemeler, kasa notu ve kasa çıkışı main'deki gibi aynen", async () => {
+  const text = JSON.stringify(await bugunOzeti(gun(), false));
+  assert.ok(text.includes(`Not: ${KASA_NOTU}`), "kasa notu aynen");
+  assert.ok(text.includes(KASA_CIKIS), "kasa çıkışı özeti aynen");
+  assert.ok(text.includes(SORUN_METNI), "liste sorunu aynen");
+  assert.match(text, /ödeme gecikti \(/, "ödeme tutarı aynen");
+  // Olgular: ses dışı yol hiç değişmez; ses yolunda yalnız notlar ve metinler
+  const f = gun();
+  const s = sesGunOlgulari(f);
+  assert.equal(f.cash!.yesterday!.note, KASA_NOTU, "girdi değişmez");
+  assert.equal(s.cash!.yesterday!.note, null);
+  assert.equal(s.payments, f.payments, "ödeme kalemleri olguda aynen (satır sayıyla yazılır)");
   assert.deepEqual(
-    t.gorunen.map((g) => g.name),
-    ["Avansas", "Kaya Un Değirmeni", "Kargo"],
+    s.checklists!.lists[0].run!.issues.map((x) => [x.text, x.note]),
+    [["Bar buzdolabı: sorun bildirildi", null]],
   );
-  assert.equal(t.gizli, 4);
-  const input = { baslangic: "2026-01-01", bitis: TODAY, limit: 20 };
-  const ses = JSON.stringify(supplierSummary({ today: TODAY, groups: t.gorunen }, input, ctx));
-  assert.doesNotMatch(ses, /Ali Yıldız|AY Ticaret|Elle Girilen|Süt Çiftliği|17171|17173|1357|9191/);
-  // Cari hesap (faturasız borç, hesaptaki ödeme, ödeme kayıtları) bu kanalda yok
-  assert.doesNotMatch(ses, /99999|88888|11111|77777|66666/);
-  assert.match(ses, /"ad":"Avansas","faturaSayisi":1,"faturaToplamiKdvDahil":1111/);
-  // Adla sorulan gizli tedarikçi bulunamaz
-  const tek = supplierSummary({ today: TODAY, groups: t.gorunen }, { ...input, tedarikci: "Ali Yıldız" }, ctx);
-  assert.equal("bulunamadi" in tek, true);
-  // MCP: bütün tedarikçiler ve cari hesap aynen
-  const mcp = JSON.stringify(supplierSummary({ today: TODAY, groups }, input, ctx));
-  for (const n of ["Ali Yıldız", "AY Ticaret", "Elle Girilen Ltd", "Süt Çiftliği"]) assert.ok(mcp.includes(`"ad":${JSON.stringify(n)}`), `MCP ${n}`);
-  assert.match(mcp, /99999/);
+  assert.deepEqual(
+    s.checklistsYesterday!.lists[0].run!.issues.map((x) => x.text),
+    ["Bar buzdolabı: sorun bildirildi", "Bar buzdolabı: giderildi"],
+  );
+  // Ödemeler satırı: liste okunamadıysa ve başka satırda aynen; yalnız gecikmede de sayı
+  const t: DayTask = { key: "odeme", title: "Ödemeler", status: "later", badge: "Okunamadı", detail: "Ödeme listesi şu an okunamadı.", href: "/panel/hatirlaticilar", action: "Ödemeler" };
+  assert.equal(sesOdemeSatiri(t, null), t);
+  assert.equal(sesOdemeSatiri({ ...t, key: "fatura" }, ODEMELER).detail, t.detail);
+  assert.equal(sesOdemeSatiri(t, []).detail, "Bugün 0 ödeme var; ayrıntı panelde.");
+  assert.equal(sesOdemeSatiri(t, [{ status: "overdue" }, { status: "soon" }]).detail, "Bugün 0 ödeme var, 1 ödeme gecikti; ayrıntı panelde.");
+});
+
+// ---------------------------------------------------------------- Ortak süzgeç
+
+/** Her aracın örnek çıktısı: adlar, serbest metin alanları, kasa çıkışı ve "Not:" parçası */
+const ORNEK = {
+  urun: "Latte",
+  hammadde: "Süt",
+  kategori: "Kahve",
+  sube: "Doğu",
+  tedarikci: "Avansas",
+  ad: "Kaya Un Değirmeni",
+  kisi: "Efe",
+  not: "Bu gün için planlı çalışan yok.",
+  notlar: ["Ali Yıldız avans 2.222"],
+  aciklama: "Selin Ak 1.500",
+  açıklama: "Selin Ak 1.500",
+  Aciklama: "Selin Ak 1.500",
+  cashOutNote: "Ali Yıldız avans",
+  note: "Mehmet Kaya avans",
+  description: "Mehmet Kaya avans",
+  gerekce: "Mehmet Kaya avans",
+  hatirlaticiBasligi: "Mehmet'e 3.000 ₺ avans",
+  ayrinti: "Efe · Z 12.400 ₺ · Not: Mehmet Kaya'ya 2.500 TL avans",
+  kasaSayimi: { acilis: 500, nakitSatis: 3_100, girenNakit: 0, harcama: 2_222, teslim: 1_000, olmasiGerekenNakit: 378, sayilanNakit: 378, kasaFarki: 0 },
+  toplam: { zToplam: 12_400, gunIcindeGiren: 0, gunIcindeCikan: 2_222 },
+  ic: [{ urun: "Mocha", aciklama: "Ali Yıldız avans", notes: "Ali Yıldız" }],
+};
+
+test("ortak süzgeç: her araçta serbest metin alanları ve kasa çıkışı düşer; ürün, hammadde, kategori, şube, tedarikçi adları kalır", () => {
+  for (const arac of SES_ARAC_ADLARI) {
+    const v = sesVerisi(ORNEK, arac) as Record<string, unknown> & typeof ORNEK;
+    const text = JSON.stringify(v);
+    for (const k of ["urun", "hammadde", "kategori", "sube", "tedarikci", "ad", "kisi"] as const) assert.equal(v[k], ORNEK[k], `${arac} ${k}`);
+    assert.equal(v.ic[0].urun, "Mocha", arac);
+    for (const k of ["notlar", "aciklama", "açıklama", "Aciklama", "cashOutNote", "note", "description", "gerekce", "hatirlaticiBasligi"]) assert.equal(k in v, false, `${arac} ${k}`);
+    assert.equal(v.ayrinti, "Efe · Z 12.400 ₺", `${arac}: ayrıntıdaki not`);
+    assert.deepEqual(Object.keys(v.kasaSayimi).sort(), ["acilis", "acilisOkunur", "girenNakit", "girenNakitOkunur", "kasaFarki", "kasaFarkiOkunur", "nakitSatis", "nakitSatisOkunur", "teslim", "teslimOkunur"], arac);
+    assert.equal("gunIcindeCikan" in v.toplam, false, arac);
+    assert.doesNotMatch(text, /2222|2\.222|378|avans|Selin|Ali Yıldız|Mehmet/, arac);
+    // `not`: yalnız istisnası olan araçta kalır (panelin kendi metni); öteki araçlarda düşer
+    const istisna = SES_METIN_ISTISNALARI[arac]?.includes("not") ?? false;
+    assert.equal(v.not, istisna ? ORNEK.not : undefined, `${arac} not`);
+    assert.equal(sesteDuserMi("not", arac), !istisna, `${arac} not istisnası`);
+  }
+  // İstisna listesi kilitli: yalnız panelin kendi notunu üreten araçlar, yalnız `not`
+  assert.deepEqual(SES_METIN_ISTISNALARI, {
+    gun_sonu: ["not"],
+    gunluk_satislar: ["not"],
+    menu_durumu: ["not"],
+    vardiya: ["not"],
+    stok_tahmini: ["not"],
+    ay_ozeti: ["not"],
+    bekleyen_isler: ["not"],
+  });
+  for (const a of Object.keys(SES_METIN_ISTISNALARI)) assert.ok((SES_ARAC_ADLARI as readonly string[]).includes(a), a);
+  for (const a of ["bugun_ozeti", "kasa_raporlari", "asilpos_durumu", "ara", "urun_karliligi", "zam_etkisi"]) assert.equal(a in SES_METIN_ISTISNALARI, false, a);
+  // İstisnalı araçta panelin notu kalır
+  assert.deepEqual(sesVerisi({ not: "Bu gün için planlı çalışan yok." }, "vardiya"), { not: "Bu gün için planlı çalışan yok." });
+  assert.deepEqual(sesVerisi({ not: "Bu gün için planlı çalışan yok." }, "kasa_raporlari"), {});
+  // Kasa çıkışı her araçta, istisnasız
+  for (const k of KASA_CIKIS_ALANLARI) for (const arac of SES_ARAC_ADLARI) assert.equal(sesteDuserMi(k, arac), true, `${arac} ${k}`);
+  for (const k of SERBEST_METIN_ALANLARI.filter((x) => x !== "not")) for (const arac of SES_ARAC_ADLARI) assert.equal(sesteDuserMi(k, arac), true, `${arac} ${k}`);
+  // "Not:" parçası: büyük / küçük harf, ayraçlı ya da başta; "Notlar"daki sözcük değil
+  assert.equal(notParcasiz("Z 12.400 ₺ · Not: avans"), "Z 12.400 ₺");
+  assert.equal(notParcasiz("not: avans"), "");
+  assert.equal(notParcasiz("Kasa tuttu"), "Kasa tuttu");
+  assert.equal(notParcasiz("Bildirim notları panelde"), "Bildirim notları panelde");
+});
+
+test("kasa_raporlari: kasadan çıkan toplam (tek satırlı günde kişinin avansı) bu kanalda yok; MCP'de aynen", () => {
+  const r = { date: "2026-11-02", zTotal: 12_400, cash: 3_100, card: 9_300, mealCard: 0, online: 0, other: 0, openingCash: 500, cashIn: 0, cashOut: 2_222, countedCash: 378, handedOver: 1_000, cashDiff: 0, revision: 1 };
+  const mcp = cashReportSummary([r], { from: "2026-11-02", to: "2026-11-02", through: "2026-11-02", firstReport: "2026-11-01", before: null, base: ctx.base });
+  assert.equal(mcp.toplam.gunIcindeCikan, 2_222, "MCP aynen");
+  const ses = JSON.stringify(sesVerisi(JSON.parse(JSON.stringify(mcp)), "kasa_raporlari"));
+  assert.doesNotMatch(ses, /2222|2\.222|gunIcindeCikan/);
+  assert.match(ses, /"zToplam":12400/);
 });
 
 // ---------------------------------------------------------------- ay_ozeti
@@ -373,55 +340,13 @@ test("ay_ozeti süren ay: yalnız tek sayı ay sonu kâr tahmini (tahmin notlar�
   assert.equal("aySonuTahminiKar" in sesAyOzeti(monthSummary(model, "2026-09", ctx)), false);
 });
 
-// ---------------------------------------------------------------- Nakit planı
-
-function planInput(people: number): CashPlanInput {
-  const payroll = { net: 28_000, sgk: 10_765, people };
-  return {
-    today: "2026-10-22",
-    opening: null,
-    excluded: [],
-    settings: { komisyon: 0.025, kartOrani: 0.8, acikGun: 30 },
-    invoiceTermDays: 30,
-    cashReports: [],
-    posMonth: null,
-    online: null,
-    invoices: [],
-    reminders: [],
-    goods: [],
-    goodsSpanDays: 0,
-    months: Object.fromEntries(["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m) => [m, { payroll, fixed: [] }])),
-    fixedNames: [],
-  };
-}
-
-test("nakit planı: asistan kanalında yalnız haftalık net, hafta sonu bakiyesi ve eksi hafta; not ve ad yok; MCP aynen", () => {
-  const plan = buildCashPlan({ ...planInput(1), fixedNames: [] });
-  const input = odemelerInput.parse({ aralik: "hafta", nakitPlani: true });
-  const mcp = upcomingPayments({ today: "2026-10-22", items: [], invoiceTermDays: 30 }, input, { plan, komisyon: 0.025, acikGun: 30 }, ctx);
-  const notlar = mcp.nakitPlani!.notlar;
-  assert.ok(notlar.some((n) => /^Maaşlar: 1 kişinin net maaşı .*28\.000/.test(n)), `MCP maaş notu aynen: ${notlar.join(" | ")}`);
-  const ses = sesNakitPlani(mcp.nakitPlani!)!;
-  assert.deepEqual(Object.keys(ses).sort(), ["eksiHaftaVar", "haftalar", "not"]);
-  for (const w of ses.haftalar) assert.deepEqual(Object.keys(w).sort(), ["aralik", "baslik", "haftaSonuBakiye", "netTutar"]);
-  assert.equal(ses.haftalar.length, mcp.nakitPlani!.haftalar.length);
-  mcp.nakitPlani!.haftalar.forEach((w, k) => assert.equal(ses.haftalar[k].netTutar, Math.round((w.gelen - w.giden) * 100) / 100));
-  const text = JSON.stringify(ses);
-  assert.doesNotMatch(text, /Maaş|SGK|28\.000|10\.765|kişi/);
-  // Bakiye yok: birikimli net; maaş haftası eksiye düşürür
-  assert.equal(ses.eksiHaftaVar, true);
-  assert.equal(sesNakitPlani(null), null);
-  const artı = sesNakitPlani({ ...mcp.nakitPlani!, haftalar: [{ baslik: "Bu hafta", aralik: "x", gelen: 10, giden: 5, haftaSonu: 100 }] })!;
-  assert.equal(artı.eksiHaftaVar, false);
-});
-
 // ---------------------------------------------------------------- bekleyen_isler
 
 test("bekleyen_isler: hatırlatıcılar yalnız sayı ve saat; zil yalnız başlık başlık sayı", () => {
   const out = {
     basliklar: [{ baslik: "Onaylar", satirlar: [{ baslik: "Ayşe avans istedi 3.000 ₺" }, { baslik: "Ali izin" }] }],
     hatirlaticilarim: [
-      { baslik: "Mehmet'e 3.000 ₺ avans", gun: "2026-12-01", saat: null },
+      { baslik: "Mehmet'e 3.000 ₺ avans", gun: "2026-10-21", saat: null },
       { baslik: "Süt siparişi", gun: TODAY, saat: "10:30" },
       { baslik: "Barista görüşmesi", gun: TODAY, saat: "09:00" },
     ],
@@ -433,23 +358,28 @@ test("bekleyen_isler: hatırlatıcılar yalnız sayı ve saat; zil yalnız başl
 
 // ---------------------------------------------------------------- Kaynak bekçileri
 
-test("kaynak: izin listesi yalnız asistan kanalında (sesKanali); MCP sunucusu ve panel asistanı vermez; sözcük listesi yok", () => {
+test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asistanı vermez; ölü kod yok", () => {
   const tools = read("src/server/mcp/tools.ts");
-  assert.match(tools, /return ctx\.sesKanali \? sesKurali\(await ctx\.sesKanali\(\)\) : null;/);
   assert.match(tools, /return ctx\.sesKanali \? \{ \.\.\.sesAyOzeti\(summary\) \} : \{ \.\.\.summary \};/);
-  assert.match(tools, /const items = liste \? liste\.gorunen : up\.items;/);
-  assert.match(tools, /const ledger = t \? \{ \.\.\.full, groups: t\.gorunen \} : full;/);
+  // odemeler ve tedarikci_ozeti main'deki gibi: bu kanala özel dal yok
+  assert.equal(tools.match(/sesKanali/g)?.length, 2, "yalnız bağlamın alanı ve ay_ozeti");
+  assert.doesNotMatch(tools, /gorunenOdemeler|sesTedarikcileri|sesNakitPlani|gizliKalem/);
+  assert.doesNotMatch(read("src/lib/upcoming-scope.ts"), /unassignedItems: UpcomingItem/);
   assert.doesNotMatch(read("src/server/mcp/server.ts"), /sesKanali|kisisel-ucret/);
   const reads = read("src/server/assistant-reads/index.ts");
-  assert.match(reads, /return todayFor\(user\);/, "panel asistanının Bugün'ü izin listesiz");
+  assert.match(reads, /return todayFor\(user\);/, "panel asistanının Bugün'ü dar değil");
   assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri aynen");
+  // Testteki Bugün okuması todayFor'un aynısı
+  assert.match(reads, /const facts = opts\.ses \? sesGunOlgulari\(data\.facts\) : data\.facts;/);
+  assert.match(reads, /const tasks = opts\.ses \? dayTasks\(facts\)\.map\(\(t\) => sesOdemeSatiri\(t, facts\.payments\)\) : dayTasks\(facts\);/);
   const ses = read("src/server/asistan-ses/varsayilan.ts");
-  assert.match(ses, /sesKanali: sesIzinleri/);
-  assert.match(ses, /todayFor\(ben, \{ ses: sesKurali\(await sesIzinleri\(\)\) \}\)/);
+  assert.match(ses, /sesKanali: true/);
+  assert.match(ses, /todayFor\(ben, \{ ses: true \}\)/);
   assert.match(ses, /sesBekleyenIsler\(out, todayTR\(c\.now\)\)/);
-  // Ekrandaki ikon ve tür kuralı bu modülü kullanmaz; modülde ücret sözcüğü listesi yok
+  assert.match(read("src/server/asistan-ses/kapi.ts"), /sesVerisi\(ham, arac\)/, "süzgeç aracın adıyla");
+  // Önceki turların izin listesi (tam ad, Paraşüt, hatırlatıcı türü) kaldırıldı: ölü kod yok
+  const mod = read("src/lib/kisisel-ucret.ts");
+  assert.doesNotMatch(mod, /tamAd|sesKurali|gorunenOdemeler|sesNakitPlani|sesTedarikcileri|IZINLI_TURLER|SesIzinleri|parasutFaturalari/);
+  assert.doesNotMatch(ses, /sesIzinleri|personelAdlari/);
   assert.doesNotMatch(read("src/lib/reminders.ts"), /kisisel-ucret/);
-  assert.doesNotMatch(read("src/lib/kisisel-ucret.ts"), /yevmiye|ikramiye|harclik|tazminat|stajyer/);
-  // İzin kararı başlık sezgisini kullanmaz
-  assert.doesNotMatch(read("src/lib/kisisel-ucret.ts"), /import[^;]*reminderCategory/);
 });

@@ -10,10 +10,13 @@ import { can, type Capability } from "@/lib/roles";
  * - Bugün ekranı ve zil: "rapor.sube" / "onay" (yönetici, müdür kendi şubesi). Muhasebeci Bugün ekranını açamaz
  *   (src/lib/roles.ts ekran tablosu), bu yüzden planın "Bugün" satırından ayrılır.
  * - Stok, menü, vardiya: "isletme.yonet" (yönetici, müdür kendi şubesi).
- * - Gelir-gider, tedarikçi, ödemeler, arama: "muhasebe.oku" (yönetici, muhasebeci).
+ * - Gelir-gider özeti ve arama: "muhasebe.oku" (yönetici, muhasebeci).
  * - Ürün kârlılığı, zam etkisi (maliyet), AsilPOS bağlantısı (Ayarlar kartı): "yonetim" (yalnız yönetici).
  * - Personel (staff): hiçbir yetenek burada personele açık değil; asistan personelde kapalı.
  * - Maaş, kişisel ücret, PIN, fiyat yazma ve HİÇBİR yazma aracı listede yok (ASLA_VERILMEYEN; testle kilitli).
+ * - İlk sürüm dar (plan §3.6; sahibin "ilk sürümde az araç" kararı 4): ödemeler ve tedarikçi ayrıntısı (odemeler,
+ *   tedarikci_ozeti; nakit planı onunla birlikte) bu kanalda YOK, Claude Panel asistanında ve ekranda kalır
+ *   (PANELDE_KALAN; uç 404, ElevenLabs tanımında yok).
  */
 
 export interface SesAracKurali {
@@ -33,10 +36,8 @@ export const SES_OKUMA_ARACLARI = {
   vardiya: { yetenek: "isletme.yonet", grup: "Stok, menü, vardiya" },
   stok_tahmini: { yetenek: "isletme.yonet", grup: "Stok, menü, vardiya" },
   bekleyen_isler: { yetenek: "onay", grup: "Bekleyen onaylar ve hatırlatıcılar" },
-  ay_ozeti: { yetenek: "muhasebe.oku", grup: "Gelir-gider, tedarikçi, ödemeler" },
-  tedarikci_ozeti: { yetenek: "muhasebe.oku", grup: "Gelir-gider, tedarikçi, ödemeler" },
-  odemeler: { yetenek: "muhasebe.oku", grup: "Gelir-gider, tedarikçi, ödemeler" },
-  ara: { yetenek: "muhasebe.oku", grup: "Gelir-gider, tedarikçi, ödemeler" },
+  ay_ozeti: { yetenek: "muhasebe.oku", grup: "Gelir-gider özeti ve arama" },
+  ara: { yetenek: "muhasebe.oku", grup: "Gelir-gider özeti ve arama" },
   urun_karliligi: { yetenek: "yonetim", grup: "Ürün kârlılığı, maliyet, zam etkisi" },
   zam_etkisi: { yetenek: "yonetim", grup: "Ürün kârlılığı, maliyet, zam etkisi" },
 } as const satisfies Record<string, SesAracKurali>;
@@ -69,6 +70,12 @@ export const ASLA_VERILMEYEN = [
   "maaslar",
   "personel_ucret",
 ] as const;
+
+/**
+ * Panel asistanında ve ekranda kalan, bu kanalda OLMAYAN okuma araçları (ilk sürüm dar; plan §3.6): ödeme listesi, nakit
+ * planı ve tedarikçi ayrıntısı. Testler SES_OKUMA_ARACLARI ile kesişmediğini ve uçta 404 olduğunu denetler
+ */
+export const PANELDE_KALAN = ["odemeler", "tedarikci_ozeti"] as const;
 
 export function sesAraciMi(ad: string): ad is SesAracAdi {
   return Object.hasOwn(SES_OKUMA_ARACLARI, ad);

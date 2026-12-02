@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
-import { sesBekleyenIsler, sesKurali, type SesIzinleri } from "@/lib/kisisel-ucret";
+import { sesBekleyenIsler } from "@/lib/kisisel-ucret";
 import { todayTR } from "@/lib/reminders";
 import { logActivity } from "@/server/actions/log";
 import { runViaAsistanSes } from "@/server/activity-via";
@@ -22,9 +22,9 @@ import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type Se
  * kişi belirteçten gelir ve burada veritabanından yeniden okunur; şube kapsamı `withBranchScope` ile, kişinin şube
  * görünümü `withBranchView` ile verilir (Claude bağlantısı gibi, src/server/mcp/server.ts). Bugün özeti ve bekleyen
  * işler kişiyle okunur (todayFor, pendingFor); zilin satırları oturuma bağlı olduğu için bu kanalda okunmaz, yalnız
- * kişinin hatırlatıcıları gelir. Bu kanal İZİN LİSTESİYLE okur (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel
- * ücret): araçlara `sesKanali` verilir, Bugün'ün Ödemeler satırı yalnız izinli kalemleri adıyla verir, bekleyen işler
- * yalnız sayı ve saat. Tek şubelik kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
+ * kişinin hatırlatıcıları gelir. Bu kanal DAR okur (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel ücret):
+ * araçlara `sesKanali` verilir (ay özeti yalnız izinli alanlar), Bugün'ün Ödemeler satırı yalnız sayı, kasa raporu notu
+ * yok, bekleyen işler yalnız sayı ve saat; serbest metin alanlarını yanıt biçimleyici düşürür (bicim.ts › sesVerisi). Tek şubelik kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
  */
 
 const sinirlar = sesSinirlari();
@@ -49,36 +49,13 @@ async function kullanici(id: number): Promise<SesKullanici | null> {
   return { id: u.id, name: u.name, role: u.role, active: u.active, sessionVersion: u.sessionVersion, branchId: u.branchId, branchActive: u.branchActive };
 }
 
-/**
- * İzin listesinin okudukları: personelin adları (staff, etkin ve pasif, bütün şubeler; tedarikçi adı personelin tam adıysa,
- * hatırlatıcının ham başlığı ya da notu personelin tam adını içeriyorsa gizlenir), Paraşüt'ten gelen ödenmemiş faturaların
- * kimlikleri (yalnız bunlar adı ve tutarıyla görünür) ve etkin hatırlatıcıların kaydı (kayıtlı tür, ham başlık, not):
- * ödeme listesindeki başlık "Tümü"de şubeyle birleşik olduğundan kural kaydın kendisine bakar
- */
-async function sesIzinleri(): Promise<SesIzinleri> {
-  const db = getDb();
-  const [staff, invoices, reminders] = await Promise.all([
-    db.select({ name: s.staff.name }).from(s.staff),
-    db
-      .select({ id: s.invoices.id })
-      .from(s.invoices)
-      .where(and(eq(s.invoices.unpaid, true), eq(s.invoices.source, "parasut"))),
-    db.select({ id: s.reminders.id, kind: s.reminders.kind, title: s.reminders.title, note: s.reminders.note }).from(s.reminders).where(eq(s.reminders.active, true)),
-  ]);
-  return {
-    personelAdlari: staff.map((r) => r.name),
-    parasutFaturalari: new Set(invoices.map((r) => r.id)),
-    hatirlaticilar: new Map(reminders.map(({ id, ...h }) => [id, h])),
-  };
-}
-
-/** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle ve izin listesiyle */
+/** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle ve bu kanalın dar biçimiyle */
 function araclar(k: SesKullanici): SesAraci[] {
   const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId };
   const list = sesAraclari(
     {
       ...assistantReads,
-      today: async () => todayFor(ben, { ses: sesKurali(await sesIzinleri()) }),
+      today: () => todayFor(ben, { ses: true }),
       pending: async () => pendingFor(ben, async () => []),
     },
     TOOLS as unknown as readonly ToolDef[],
@@ -107,9 +84,9 @@ export const sesAracDeps: AracDeps = {
   subeler: () => listBranches(),
   araclar,
   calistir: async ({ arac, args, kapsam, kullanici: k, base }) => {
-    // Tek şubelik kapsamda bütün alanlar şube kipinde (kişinin "firma" tercihi okumayı "Tümü"ye açmaz); izin listesi
+    // Tek şubelik kapsamda bütün alanlar şube kipinde (kişinin "firma" tercihi okumayı "Tümü"ye açmaz); bu kanalın dar biçimi
     const prefs = subeGorunumu(await userBranchViewOf(k.id), kapsam);
-    return withBranchView(prefs, () => withBranchScope(kapsam, () => arac.run(args as never, { base, now: new Date(), sesKanali: sesIzinleri })));
+    return withBranchView(prefs, () => withBranchScope(kapsam, () => arac.run(args as never, { base, now: new Date(), sesKanali: true })));
   },
   gunluk: ({ kullanici: k, kanal, arac, donem, sube }) => runViaAsistanSes(kanal, () => logActivity({ id: k.id, name: k.name }, "Asistan okuması", `${arac} · ${donem}`, { branchId: sube })),
   base: (req) => mcpBase(req),

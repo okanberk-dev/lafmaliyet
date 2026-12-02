@@ -3,7 +3,7 @@ import "server-only";
 import { cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
-import { gizliNotu, gorunenOdemeler, type SesKurali } from "@/lib/kisisel-ucret";
+import { sesGunOlgulari, sesOdemeSatiri } from "@/lib/kisisel-ucret";
 import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
@@ -52,14 +52,13 @@ type ReadUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 /**
  * Bugün ekranının özeti verilen kişi için (rol denetimi çağıranda: panel asistanında yalnız yönetici; ElevenLabs
  * asistanında kapı, src/server/asistan-ses). Okumalar uçta seçili ya da verilen şubeyle (withBranchScope).
- * `ses` (yalnız ElevenLabs asistanı; src/lib/kisisel-ucret.ts): Ödemeler satırında yalnız izin listesindeki kalemler,
- * öteki kalemler yalnız sayı ("N kalem bu kanalda gösterilmez"). Panel asistanı vermez: çıktısı aynı
+ * `ses` (yalnız ElevenLabs asistanı; src/lib/kisisel-ucret.ts): Ödemeler satırı yalnız sayı; kasa raporu notu, kontrol
+ * listesi sorunlarının metni ve kasadan çıkanların özeti yok. Panel asistanı vermez: çıktısı aynı
  */
-export async function todayFor(user: ReadUser, opts: { ses?: SesKurali } = {}): ReturnType<ReadToolDeps["today"]> {
+export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): ReturnType<ReadToolDeps["today"]> {
   const [data, shifts] = await Promise.all([loadToday(user), safe(todayShifts())]);
-  const odeme = opts.ses && data.facts.payments ? gorunenOdemeler(opts.ses, data.facts.payments) : null;
-  const facts = odeme ? { ...data.facts, payments: odeme.gorunen } : data.facts;
-  const tasks = dayTasks(facts).map((t) => (t.key === "odeme" && odeme?.gizli ? { ...t, detail: `${t.detail} ${gizliNotu(odeme.gizli)}` } : t));
+  const facts = opts.ses ? sesGunOlgulari(data.facts) : data.facts;
+  const tasks = opts.ses ? dayTasks(facts).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   const shiftText = todayShiftText(shifts ?? []);

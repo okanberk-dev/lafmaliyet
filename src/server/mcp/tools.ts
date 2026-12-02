@@ -16,18 +16,7 @@ import { productProfitability } from "@/lib/mcp/answers/products";
 import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
 import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "@/lib/mcp/schemas";
-import {
-  GIZLI_TEDARIKCI_NOTU,
-  gizliNotu,
-  gorunenOdemeler,
-  sesAyOzeti,
-  sesKurali,
-  sesNakitPlani,
-  sesTedarikcileri,
-  type SesIzinleri,
-  type SesKurali,
-} from "@/lib/kisisel-ucret";
-import { sumKurus } from "@/lib/money";
+import { sesAyOzeti } from "@/lib/kisisel-ucret";
 import { addDays, daysBetween, todayTR } from "@/lib/reminders";
 import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -51,13 +40,11 @@ export interface ToolContext {
   base: string;
   now: Date;
   /**
-   * Asistanın sesli ve yazılı kanalı (src/server/asistan-ses; EL1 planı §12 karar 3 ve 6; src/lib/kisisel-ucret.ts): İZİN
-   * LİSTESİ. odemeler yalnız Paraşüt faturalarını (kartlı, tedarikçi personelin tam adı değil) ve kira, fatura, abonelik
-   * hatırlatıcılarını adı ve tutarıyla verir, gerisi yalnız sayı; nakit planı yalnız haftalık net ve bakiye; tedarikci_ozeti
-   * yalnız Paraşüt faturası olan tedarikçiler; ay_ozeti yalnız ciro, mal maliyeti, toplam gider, kâr, marj ve ay sonu kâr
-   * tahmini. Claude bağlantısı ve panel asistanı vermez: çıktıları aynı
+   * Asistanın sesli ve yazılı kanalı (src/server/asistan-ses; docs/ASISTAN-SES.md; src/lib/kisisel-ucret.ts): ay_ozeti
+   * yalnız ciro, mal maliyeti, toplam gider, kâr, marj ve ay sonu kâr tahmini verir. Claude bağlantısı ve panel asistanı
+   * vermez: çıktıları aynı. (odemeler ve tedarikci_ozeti bu kanalda yok.)
    */
-  sesKanali?: () => Promise<SesIzinleri>;
+  sesKanali?: true;
 }
 
 export interface ToolDef<S extends z.ZodType = z.ZodType> {
@@ -102,11 +89,6 @@ async function scoped(raw: string | undefined, fn: (scope: BranchScope, label: s
   if (lock !== null && scope !== lock) throw new ToolInputError(`Hesabınız ${branchScopeLabel(lock, branches)} şubesinde; başka şubenin verisi okunamaz`);
   const label = branchScopeLabel(scope, branches);
   return { kapsam: label, ...(await withBranchScope(scope, () => fn(scope, label))) };
-}
-
-/** Asistan kanalının izin listesi (`sesKanali`); Claude bağlantısında ve panel asistanında null */
-async function sesOf(ctx: ToolContext): Promise<SesKurali | null> {
-  return ctx.sesKanali ? sesKurali(await ctx.sesKanali()) : null;
 }
 
 /** Firma geneli araçların kapsamı (arama): şubeye bölünmez */
@@ -180,19 +162,14 @@ export const TOOLS = [
         withAreaView("tedarikciler", gorunum, async () => {
           // şube-ayrımı: alan.tedarikciler
           const area = await areaScope("tedarikciler");
-          const full = await loadSupplierLedger(area);
-          // Asistan kanalı: yalnız Paraşüt faturası olan tedarikçiler, yalnız Paraşüt faturalarıyla; gerisi yalnız sayı
-          const ses = await sesOf(ctx);
-          const t = ses ? sesTedarikcileri(ses, full.groups, full.today) : null;
-          const ledger = t ? { ...full, groups: t.gorunen } : full;
+          const ledger = await loadSupplierLedger(area);
           const baslangic = args.baslangic ?? `${ledger.today.slice(0, 4)}-01-01`;
           const bitis = args.bitis ?? ledger.today;
           const answer = supplierSummary(ledger, { tedarikci: args.tedarikci, baslangic, bitis, limit: args.limit, siralama: args.siralama }, ctx);
           return {
             kapsam: areaKapsam(label, scope, [{ area: "tedarikciler", mode: modeOfScope(area) }]),
             ...answer,
-            ...(area === ALL_BRANCHES || t ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci, ledger.sharedHidden) }),
-            ...(t ? { gizliKalem: { adet: t.gizli, not: GIZLI_TEDARIKCI_NOTU } } : {}),
+            ...(area === ALL_BRANCHES ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci, ledger.sharedHidden) }),
           };
         }),
       ),
@@ -212,18 +189,6 @@ export const TOOLS = [
           // şube-ayrımı: alan.odemeler
           const payArea = await areaScope("odemeler");
           const up = await loadUpcoming(undefined, { branch: payArea });
-          // Asistan kanalı: yalnız izin listesindeki kalemler listede ve toplamlarda (src/lib/kisisel-ucret.ts); gerisi yalnız
-          // sayı, işletme geneli ve şubesi seçilmemiş kalemlerde de
-          const ses = await sesOf(ctx);
-          const liste = ses ? gorunenOdemeler(ses, up.items) : null;
-          const ortak = ses ? gorunenOdemeler(ses, up.shared) : null;
-          const secilmemis = ses ? gorunenOdemeler(ses, up.unassignedItems) : null;
-          const items = liste ? liste.gorunen : up.items;
-          const sharedItems = ortak ? ortak.gorunen : up.shared;
-          const unassigned = secilmemis
-            ? { count: secilmemis.gorunen.length, total: sumKurus(secilmemis.gorunen.map((i) => i.amount ?? 0)) }
-            : up.unassigned;
-          const gizli = (liste?.gizli ?? 0) + (ortak?.gizli ?? 0) + (secilmemis?.gizli ?? 0);
           const plan = args.nakitPlani
             ? await withAreaView("nakit", gorunum, async () => {
                 // şube-ayrımı: alan.nakit
@@ -240,16 +205,12 @@ export const TOOLS = [
             payArea === ALL_BRANCHES
               ? null
               : up.sharedShown
-                ? sharedPaymentsAnswer(sharedItems, unassigned, ses ? null : (plan?.flow ?? null))
-                : sharedPaymentsAnswer([], unassigned, null, { hidden: up.sharedHidden });
-          const answer = upcomingPayments({ today: up.today, items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx);
+                ? sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null)
+                : sharedPaymentsAnswer([], up.unassigned, null, { hidden: up.sharedHidden });
           return {
             kapsam: areaKapsam(label, scope, parts),
-            ...answer,
-            // Asistan kanalı: nakit planı yalnız haftalık net ve bakiye; gizlenenler yalnız sayı
-            ...(ses && answer.nakitPlani !== undefined ? { nakitPlani: sesNakitPlani(answer.nakitPlani) } : {}),
+            ...upcomingPayments({ today: up.today, items: up.items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx),
             ...(shared ? { isletmeGeneli: shared } : {}),
-            ...(ses ? { gizliKalem: { adet: gizli, not: gizliNotu(gizli) } } : {}),
           };
         }),
       ),

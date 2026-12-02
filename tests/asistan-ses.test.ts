@@ -28,7 +28,7 @@ import { BELIRTEC_OMRU_MS, belirtecDogrula, belirtecUret, sabitSureliEsit, type 
 import { adaylarOf, donemOf, KIRPILDI, kisiselAlanMi, paraAlaniMi, paraOkunur, sesVerisi, temizMetin } from "../src/server/asistan-ses/bicim";
 import { elevenLabsAraci, elevenLabsAraclari, GIZLI_BASLIK, OTURUM_BASLIGI, OTURUM_DEGISKENI } from "../src/server/asistan-ses/elevenlabs";
 import { aracIstegi, ARAC_SINIRI, gecerliKapsam, subeGorunumu, subeSecimi, YETKISIZ_METNI, type AracDeps, type CalistirGirdisi, type GunlukGirdisi, type SesKullanici } from "../src/server/asistan-ses/kapi";
-import { ASLA_VERILMEYEN, SES_ARAC_ADLARI, SES_OKUMA_ARACLARI, sesAraciIzinli } from "../src/server/asistan-ses/matris";
+import { ASLA_VERILMEYEN, PANELDE_KALAN, SES_ARAC_ADLARI, SES_OKUMA_ARACLARI, sesAraciIzinli } from "../src/server/asistan-ses/matris";
 
 const ARAC_GIZLI = "arac-gizli-degeri-en-az-otuz-iki-karakter-uzun-1";
 const OTURUM_ANAHTARI = "oturum-imza-anahtari-en-az-otuz-iki-karakter-uzun-2";
@@ -276,7 +276,7 @@ test("kapı: kullanıcı veritabanından yeniden okunur: yok, pasif, rolü deği
 const BEKLENEN: Record<Role, readonly string[]> = {
   admin: SES_ARAC_ADLARI,
   manager: ["bugun_ozeti", "gunluk_satislar", "gun_sonu", "kasa_raporlari", "menu_durumu", "vardiya", "stok_tahmini", "bekleyen_isler"],
-  accountant: ["gunluk_satislar", "gun_sonu", "kasa_raporlari", "ay_ozeti", "tedarikci_ozeti", "odemeler", "ara"],
+  accountant: ["gunluk_satislar", "gun_sonu", "kasa_raporlari", "ay_ozeti", "ara"],
   staff: [],
 };
 
@@ -287,7 +287,7 @@ test("rol matrisi (plan §5): her araç her rol için kilitli; personel hiçbir 
   }
   // Ürün kârlılığı, maliyet, zam etkisi yalnız yönetici; muhasebe yalnız yönetici ve muhasebeci
   for (const a of ["urun_karliligi", "zam_etkisi", "asilpos_durumu"]) assert.deepEqual(["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a)), ["admin"], a);
-  for (const a of ["ay_ozeti", "tedarikci_ozeti", "odemeler"]) assert.deepEqual(["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a)), ["admin", "accountant"], a);
+  for (const a of ["ay_ozeti", "ara"]) assert.deepEqual(["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a)), ["admin", "accountant"], a);
   assert.equal(sesAraciIzinli(null, "ara"), false);
   assert.equal(sesAraciIzinli("admin", "yok_boyle"), false);
 });
@@ -319,8 +319,25 @@ test("araç listesi: yalnız okuma araçları; maaş, kişisel ücret, fiyat yaz
     ARACLAR.map((t) => t.name),
     SES_ARAC_ADLARI,
   );
-  assert.equal(SES_ARAC_ADLARI.length, 15);
-  for (const ad of [...OP_NAMES, ...ASLA_VERILMEYEN, "panel_rehberi", "parasut_bekleyenler"]) {
+  // İlk sürüm dar (plan §3.6): 13 araç; ödemeler ve tedarikçi ayrıntısı Panel asistanında
+  assert.deepEqual(SES_ARAC_ADLARI, [
+    "bugun_ozeti",
+    "gunluk_satislar",
+    "gun_sonu",
+    "kasa_raporlari",
+    "asilpos_durumu",
+    "menu_durumu",
+    "vardiya",
+    "stok_tahmini",
+    "bekleyen_isler",
+    "ay_ozeti",
+    "ara",
+    "urun_karliligi",
+    "zam_etkisi",
+  ]);
+  // Bu kanalın hiçbir aracı görünüm (şube / firma) girdisi almaz: tek şubelik okuma "Tümü"ye açılamaz
+  for (const t of ARACLAR) assert.equal("gorunum" in ((z.toJSONSchema(t.inputSchema, { io: "input" }) as { properties?: object }).properties ?? {}), false, t.name);
+  for (const ad of [...OP_NAMES, ...ASLA_VERILMEYEN, ...PANELDE_KALAN, "panel_rehberi", "parasut_bekleyenler"]) {
     assert.equal(Object.hasOwn(SES_OKUMA_ARACLARI, ad), false, ad);
     // Uçta da yok: kimlik doğrulandıktan sonra 404
     const w = dunya();
@@ -334,6 +351,23 @@ test("araç listesi: yalnız okuma araçları; maaş, kişisel ücret, fiyat yaz
     const imports = [...readFileSync(`src/server/asistan-ses/${f}.ts`, "utf8").matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]);
     for (const i of imports) assert.doesNotMatch(i, /op-tools|assistant-ops|ai\/assistant\/tools$|actions\/(?!log$)/, `${f}: ${i}`);
   }
+});
+
+test("odemeler ve tedarikci_ozeti: bu kanalda yok; her rolde, her gövdeyle (nakit planı dahil) 404, hiçbir şey çalışmaz", async () => {
+  for (const uid of [1, 2, 3]) {
+    for (const [ad, govde] of [
+      ["odemeler", { aralik: "hafta", nakitPlani: true }],
+      ["odemeler", {}],
+      ["tedarikci_ozeti", { tedarikci: "Avansas" }],
+    ] as const) {
+      const w = dunya();
+      const res = await aracIstegi(imzali(uid, govde), ad, w.deps);
+      assert.equal(res.status, 404, `${uid} ${ad}`);
+      assert.equal(w.calisan.length, 0);
+      assert.equal(w.gunluk.length, 0);
+    }
+  }
+  for (const ad of PANELDE_KALAN) assert.equal(Object.hasOwn(SES_OKUMA_ARACLARI, ad), false, ad);
 });
 
 test("şube kapsamı: müdür yalnız kendi şubesi; başka şube, 'hepsi' ve belirsiz ad 403; ad şubenin kimliğine çevrilir", async () => {
@@ -367,14 +401,10 @@ test("şube kapsamı: müdür yalnız kendi şubesi; başka şube, 'hepsi' ve be
   assert.equal(w.calisan[0].args.sube, "Batı");
   await yasakMi(await aracIstegi(imzali(1, { ...tarih, sube: "Batı" }, { kapsam: ["dogu"] }), "kasa_raporlari", w.deps));
   assert.equal((await aracIstegi(imzali(1, tarih, { kapsam: ["dogu"] }), "kasa_raporlari", w.deps)).status, 200);
-  // Daraltılmış kapsamda "firma" görünümü öteki şubeleri de okurdu: ret; şube kipi ve "hepsi" kapsamında firma geçer
+  // Görünüm girdisi bu kanalın araçlarında yok (şemadan 403)
   w = dunya();
-  await yasakMi(await aracIstegi(imzali(1, { gorunum: "firma" }, { kapsam: ["dogu"] }), "odemeler", w.deps));
-  await yasakMi(await aracIstegi(imzali(3, { gorunum: "firma" }, { kapsam: ["dogu"] }), "tedarikci_ozeti", w.deps));
+  await yasakMi(await aracIstegi(imzali(1, { ...tarih, gorunum: "firma" }, { kapsam: ["dogu"] }), "kasa_raporlari", w.deps));
   assert.equal(w.calisan.length, 0);
-  assert.equal((await aracIstegi(imzali(1, { gorunum: "sube" }, { kapsam: ["dogu"] }), "odemeler", w.deps)).status, 200);
-  assert.equal(w.calisan[0].kapsam, "dogu");
-  assert.equal((await aracIstegi(imzali(1, { gorunum: "firma" }), "odemeler", w.deps)).status, 200);
   // Görünüm tercihi: tek şubede bütün alanlar şube kipi, "Tümü"de kişinin tercihi aynen
   const tercih = { odemeler: "firma", tedarikciler: "firma" } as const;
   assert.deepEqual(subeGorunumu(tercih, "hepsi"), tercih);
@@ -417,7 +447,7 @@ test("gövde: zod şemasına uymayan, bozuk JSON ve çok uzun gövde 403; boş g
 test("yanıt: makine değeri + okunur Türkçe para; serbest metin kırpılır; kişisel alanlar atılır; adaylar", async () => {
   const w = dunya({}, async () => ({
     zToplam: 12450.5,
-    kasaSayimi: { sayilanNakit: 1000, kasaFarki: -12.3, durum: "eksik" },
+    kasaSayimi: { acilis: 500, harcama: 2222, olmasiGerekenNakit: 978, sayilanNakit: 1000, kasaFarki: -12.3, durum: "eksik" },
     fisSayisi: 140,
     toplam: 3,
     dunegoreYuzde: 12.34,
@@ -434,7 +464,10 @@ test("yanıt: makine değeri + okunur Türkçe para; serbest metin kırpılır; 
   const v = body.veri as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   assert.equal(v.zToplam, 12450.5);
   assert.equal(v.zToplamOkunur, "12.450,50 ₺");
-  assert.equal(v.kasaSayimi.sayilanNakitOkunur, "1.000 ₺");
+  assert.equal(v.kasaSayimi.acilisOkunur, "500 ₺");
+  // Kasadan çıkan para ve ondan geri hesaplanan nakit bu kanalda yok
+  assert.deepEqual(Object.keys(v.kasaSayimi).sort(), ["acilis", "acilisOkunur", "durum", "kasaFarki", "kasaFarkiOkunur"]);
+  assert.equal("not" in v, false, "kasa_raporlari: serbest metin notu düşer");
   assert.equal(v.kasaSayimi.kasaFarkiOkunur, "-12,30 ₺");
   assert.equal(v.fisSayisiOkunur, undefined, "sayım para değil");
   assert.equal(v.toplamOkunur, undefined);
@@ -474,7 +507,7 @@ test("yanıt: aracın girdi uyarısı 200 tamam:false; beklenmeyen hata 500 ve a
 });
 
 test("biçim yardımcıları: para alanı, temiz metin, kişisel alan, dönem, adaylar", () => {
-  for (const k of ["zToplam", "nakit", "kart", "yemekKarti", "kasaFarki", "sayilanNakit", "ciro", "ortalamaCiro", "tutar", "menuDegeri", "brutKar", "toplamKar", "sonBirimFiyatKdvHaric", "kalanBorc"]) assert.equal(paraAlaniMi(k), true, k);
+  for (const k of ["zToplam", "nakit", "kart", "yemekKarti", "kasaFarki", "acilis", "ciro", "ortalamaCiro", "tutar", "menuDegeri", "brutKar", "toplamKar", "sonBirimFiyatKdvHaric", "kalanBorc"]) assert.equal(paraAlaniMi(k), true, k);
   for (const k of ["toplam", "fisSayisi", "adet", "zNo", "gunSayisi", "haftalikSaat", "marj", "kalanKalem", "kritikSayisi", "satirSayisi", "limit", "karaoke"]) assert.equal(paraAlaniMi(k), false, k);
   assert.equal(paraOkunur(12450.5), "12.450,50 ₺");
   assert.equal(paraOkunur(1000), "1.000 ₺");
@@ -506,6 +539,11 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
     tanimlar.map((t) => t.name),
     SES_ARAC_ADLARI,
   );
+  // Ödemeler ve tedarikçi ayrıntısı (nakit planı dahil) ElevenLabs tanımında yok: sahte MCP listesinde olsalar da üretilmez
+  assert.ok(SAHTE_MCP.some((t) => t.name === "odemeler") && SAHTE_MCP.some((t) => t.name === "tedarikci_ozeti"));
+  const json = JSON.stringify(tanimlar);
+  for (const ad of PANELDE_KALAN) assert.equal(json.includes(`/arac/${ad}"`), false, ad);
+  assert.doesNotMatch(json, /"nakitPlani"|"odemeler"|"tedarikci_ozeti"/);
   for (const [i, t] of tanimlar.entries()) {
     const arac = ARACLAR[i];
     assert.equal(t.type, "webhook");

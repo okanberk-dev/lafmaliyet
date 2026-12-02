@@ -5,7 +5,6 @@ import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { fitOutput, foldName, ToolInputError } from "@/lib/mcp/answers/common";
-import type { SesIzinleri } from "@/lib/kisisel-ucret";
 import { can, managerWithoutBranch } from "@/lib/roles";
 import { clientIp, createLimiter } from "@/server/auth/rate-limit";
 
@@ -61,14 +60,11 @@ export interface SesKullanici {
   branchActive: boolean | null;
 }
 
-/**
- * Aracın bağlamı: `sesKanali` bu kanalda hep verilir (izin listesi; src/lib/kisisel-ucret.ts): personelin adları ve
- * Paraşüt faturalarının kimlikleri
- */
+/** Aracın bağlamı: `sesKanali` bu kanalda hep verilir (ay özeti yalnız izinli alanlar; src/lib/kisisel-ucret.ts) */
 export interface SesAracBaglami {
   base: string;
   now: Date;
-  sesKanali: () => Promise<SesIzinleri>;
+  sesKanali: true;
 }
 
 /** Sarılan araç: mevcut tanım (src/server/ai/assistant/read-tools.ts ya da src/server/mcp/tools.ts) */
@@ -244,13 +240,14 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   const secim = subeSecimi(args.sube, kapsam, await deps.subeler());
   if (!secim) return reddet("sube", { uid: k.id });
   if (secim.sube !== undefined) args.sube = secim.sube;
-  // Tek şubelik okumada "firma" görünümü öteki şubeleri de okur (odemeler, tedarikci_ozeti): ret
+  // Tek şubelik okumada "firma" görünümü öteki şubeleri de okurdu: ret (bu kanalın araçlarında görünüm girdisi yok; testle
+  // kilitli, ikinci kilit)
   if (secim.kapsam !== ALL_BRANCHES && args.gorunum === "firma") return reddet("gorunum", { uid: k.id });
 
   try {
     const out = await sureli(deps.calistir({ arac: tanim, args, kapsam: secim.kapsam, kullanici: k, base: deps.base(req) }), ARAC_SURESI_MS);
     const ham = JSON.parse(fitOutput(out, CIKTI_EN_UZUN)) as Record<string, unknown>;
-    const veri = sesVerisi(ham) as Record<string, unknown>;
+    const veri = sesVerisi(ham, arac) as Record<string, unknown>;
     const adaylar = adaylarOf(arac, args, ham).map((a) => temizMetin(a, 80));
     try {
       await deps.gunluk({ kullanici: k, kanal: yuk.kanal, arac: tanim.label ?? tanim.title, donem: donemOf(args), sube: secim.kapsam === ALL_BRANCHES ? null : secim.kapsam });
