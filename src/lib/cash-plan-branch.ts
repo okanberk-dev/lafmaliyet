@@ -114,6 +114,13 @@ export interface BranchCashFlow {
   sharedTotal: number;
   /** Firmanın açılış bakiyesi (bilgi; şubenin akışında kullanılmaz). Girilmediyse null */
   firmOpening: { amount: number; date: string } | null;
+  /**
+   * İşletme geneli kayıtlar "Yalnız not" kipinde (şube ayrımı 2): İşletme geneli satırında tutar ve kalem adı yok, yalnız
+   * "İşletme geneli ödemeler Tümü'de" notu; `shared` haftalarının tutarı 0, `top` boş (yalnız kalem sayısı kalır)
+   */
+  hidden?: boolean;
+  /** Altı haftadaki işletme geneli kalem sayısı */
+  sharedCount: number;
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -140,7 +147,16 @@ export function branchCashFlow(company: Pick<CashPlan, "weeks" | "opening">, ids
     shared,
     sharedTotal: r2(shared.reduce((a, w) => a + w.amount, 0)),
     firmOpening: company.opening ? { amount: company.opening.amount, date: company.opening.date } : null,
+    sharedCount: shared.reduce((a, w) => a + w.count, 0),
   };
+}
+
+/**
+ * "Yalnız not" kipi (şube ayrımı 2): İşletme geneli satırından tutar ve kalem adları çıkar, yalnız kalem sayısı ve
+ * "İşletme geneli ödemeler Tümü'de" notu kalır. Şubenin akışı değişmez (işletme geneli kalem ona zaten girmez)
+ */
+export function hideSharedFlow(flow: BranchCashFlow): BranchCashFlow {
+  return { ...flow, shared: flow.shared.map((w) => ({ index: w.index, amount: 0, top: [], count: w.count })), sharedTotal: 0, hidden: true };
 }
 
 /** Şube kipinde planın dışında tutulan tahmin: SGK firmanın (şubeye bölünmez, Tümü'de görünür) */
@@ -158,7 +174,13 @@ export function branchPlanWithoutTax(plan: CashPlan): CashPlan {
 }
 
 /** Şubenin akışının açıklaması (ekranın notu) */
-export function branchFlowNote(name: string): { title: string; text: string } {
+export function branchFlowNote(name: string, hidden = false): { title: string; text: string } {
+  if (hidden) {
+    return {
+      title: `Şubenin nakit akışı · ${name}`,
+      text: `Şubenin satış tahmini ve kasa devri ile şubenin ödemeleri, faturaları, maaşları ve sabit giderleri. İşletme geneli ödemeler, faturalar ve faturasız borçlar Tümü'de (tutar ve ad yazılmaz; Hesabım › Şube görünümü'nde “Tutarla göster”e alınabilir). ${FIRM_TAX_NOTE}. Bakiye firmanındır: elinizdeki parayla kalan Tümü'de ya da Firma geneli görünümde.`,
+    };
+  }
   return {
     title: `Şubenin nakit akışı · ${name}`,
     text: `Şubenin satış tahmini ve kasa devri ile şubenin ödemeleri, faturaları, maaşları ve sabit giderleri. İşletme geneli ödemeler ve faturasız borçlar her haftanın “İşletme geneli” satırında; şubenin akışına girmez. ${FIRM_TAX_NOTE}. Bakiye firmanındır: elinizdeki parayla kalan Tümü'de ya da Firma geneli görünümde.`,

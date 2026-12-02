@@ -20,6 +20,7 @@ import { suspectFactorLine } from "@/server/data/purchase-lots-query";
 import { flagStockOnlyInvoices } from "@/server/data/stock-only-invoices";
 import { applyCreditOnArrival, arrivalLedgerBase, cardResolver, releaseInvoiceLinks, resettleAfterSync, trackedCardResolver, type TrackedCard } from "@/server/cari/settle";
 import { loadPaidOnDelivery, loadPaymentsSince, type PaidOnDelivery } from "@/server/data/suppliers";
+import { sharedShownFor } from "@/server/branch-scope";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { getDb, schema as s } from "@/server/db";
 
@@ -1875,8 +1876,9 @@ export async function updateIgnoredSuppliers(change: (list: IgnoredSupplier[]) =
 }
 
 /** Hammaddeye bağlanmayı bekleyen ürün sayısı (zil ve ana sayfa için; listeyle aynı süzgeç) */
-export async function countUnlinkedProducts(scope: BranchScope = ALL_BRANCHES): Promise<number> {
+export async function countUnlinkedProducts(scope: BranchScope = ALL_BRANCHES, shared?: boolean): Promise<number> {
   const db = getDb();
+  const withShared = shared ?? (await sharedShownFor(scope));
   const [ignored, rules] = await Promise.all([ignoredProducts(), ignoredSuppliers()]);
   const ignoredKeys = ignored.map((i) => i.productKey);
   const rows = await db
@@ -1888,8 +1890,9 @@ export async function countUnlinkedProducts(scope: BranchScope = ALL_BRANCHES): 
         inArray(s.invoices.category, LINKABLE_CATEGORIES),
         notInArray(s.parasutBillLines.productKey, db.select({ k: s.parasutProductLinks.productKey }).from(s.parasutProductLinks)),
         ignoredKeys.length ? notInArray(s.parasutBillLines.productKey, ignoredKeys) : undefined,
-        // Tek şube seçiliyken o şubenin ve işletme genelinin faturalarının kalemleri (unlinkedProducts ile aynı; şube ayrımı)
-        invoiceScopeWhere(scope),
+        // Tek şube seçiliyken o şubenin faturalarının kalemleri; işletme geneli faturalarınki yalnız `shared` iken
+        // (unlinkedProducts ile aynı; şube ayrımı, işletme geneli kayıtlar şube ayrımı 2)
+        invoiceScopeWhere(scope, withShared),
       ),
     );
   // Tedarikçi kuralı ("hep hammadde değil"): o tedarikçinin kalemi bekleyen sayılmaz
@@ -1901,8 +1904,10 @@ export async function countUnlinkedProducts(scope: BranchScope = ALL_BRANCHES): 
  * Ekran için: bağlanmamış Paraşüt ürünleri (en çok geçenler önce); `total` kesilmeden önceki sayı. En yeni kalemin
  * açıklaması ve miktarı paket boyunun kanıtı için (src/lib/product-match.ts packEvidence: "150 AD." 1 adet mi 150 mi)
  */
-export async function unlinkedProducts(limit = 40, scope: BranchScope = ALL_BRANCHES) {
+export async function unlinkedProducts(limit = 40, scope: BranchScope = ALL_BRANCHES, shared?: boolean) {
   const db = getDb();
+  // İşletme geneli faturaların kalemleri: kipe göre (şube ayrımı 2); verilmezse kişinin tercihi
+  const withShared = shared ?? (await sharedShownFor(scope));
   const [lines, links, ignored] = await Promise.all([
     db
       .select({
@@ -1918,7 +1923,7 @@ export async function unlinkedProducts(limit = 40, scope: BranchScope = ALL_BRAN
       .from(s.parasutBillLines)
       .innerJoin(s.invoices, eq(s.invoices.id, s.parasutBillLines.invoiceId))
       // Tek şube seçiliyken o şubenin ve işletme genelinin faturalarının kalemleri (docs/SUBE.md › Faturanın şubesi)
-      .where(and(isNotNull(s.parasutBillLines.productKey), inArray(s.invoices.category, LINKABLE_CATEGORIES), invoiceScopeWhere(scope)))
+      .where(and(isNotNull(s.parasutBillLines.productKey), inArray(s.invoices.category, LINKABLE_CATEGORIES), invoiceScopeWhere(scope, withShared)))
       .orderBy(desc(s.invoices.date)),
     db.select({ productKey: s.parasutProductLinks.productKey }).from(s.parasutProductLinks),
     ignoredProducts(),

@@ -9,7 +9,8 @@ import { Notice } from "@/components/ui/notice";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import { isReadOnly } from "@/lib/roles";
 import { getCurrentUser, requireUser } from "@/server/auth/dal";
-import { branchScope } from "@/server/branch-scope";
+import { companyWideMarkText, companyWideScreens } from "@/lib/branch-view";
+import { branchScope, userBranchView } from "@/server/branch-scope";
 import { loadSearchIndex } from "@/server/data/search";
 
 export const metadata: Metadata = {
@@ -19,15 +20,21 @@ export const metadata: Metadata = {
 
 async function SidebarWithUser() {
   const user = await requireUser();
-  const [index, branch] = await Promise.all([
+  const [index, branch, prefs] = await Promise.all([
     user.role === "admin" ? loadSearchIndex() : Promise.resolve([]),
     branchScope(),
+    userBranchView(),
   ]);
+  // Şube seçiliyken firma kipine alınmış alanların ekranları: seçicinin altında işaret (şube ayrımı 3, 2 Aralık 2026);
+  // çipteki düğme tercihi hesaba kalıcı yazıyor, işaret bunun görünür izi
+  const companyWide = companyWideMarkText(
+    companyWideScreens({ scope: branch.scope, activeBranches: branch.branches.filter((b) => b.active).length, role: user.role, locked: branch.locked || user.role === "manager", prefs }).length,
+  );
   return (
     <Sidebar
       user={{ id: user.id, name: user.name, email: user.email, role: user.role }}
       index={index}
-      branch={{ scope: branch.scope, branches: branch.branches, locked: branch.locked }}
+      branch={{ scope: branch.scope, branches: branch.branches, locked: branch.locked, companyWide }}
       // Telefonda alt menünün "Asistan" sekmesi: asistanın kapısıyla aynı koşul (yönetici, ASISTAN_KAPALI değil)
       assistant={user.role === "admin" && assistantEnabled()}
     />

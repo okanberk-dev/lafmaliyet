@@ -156,19 +156,34 @@ describe("şube ayrımı parça 4: alanlar veritabanında", { skip: !SERVER_URL 
     return (args: Record<string, unknown>) => (t.run as (a: unknown, c: unknown) => Promise<Record<string, unknown>>)(t.inputSchema.parse(args), { base: "https://panel.test", now: new Date() });
   };
 
-  test("Ödemeler: Marina'nın şube kipinde liste şubenin ve işletme genelinin; cari İşletme geneli'nde, şubesiz fatura sayıda", async () => {
+  test("Ödemeler: Marina'nın şube kipinde liste yalnız şubenin; işletme geneli (ödeme, fatura, cari) yalnız not, şubesiz fatura sayıda; Tutarla göster'de bugünkü", async () => {
     const { loadUpcoming } = await import("../src/server/notify/digest");
+    // Varsayılan "Yalnız not" (şube ayrımı 2): işletme geneli hatırlatıcı, fatura ve faturasız borç listede değil, sayıda
     const marina = await loadUpcoming(undefined, { branch: "marina" });
     assert.equal(leaks(marina.items), false, "Tuzla'nın faturası ve hatırlatıcısı yok");
-    assert.deepEqual(marina.items.map((i) => i.title).sort(), ["Marina Kira", "Muhasebe", "Ortak Tedarik", "Sütaş"].sort());
+    assert.deepEqual(marina.items.map((i) => i.title).sort(), ["Marina Kira", "Sütaş"].sort());
+    assert.deepEqual(marina.shared, [], "faturasız borç da yalnız sayıda");
+    assert.equal(marina.sharedHidden, 3, "Muhasebe (hatırlatıcı) + Ortak Tedarik (fatura) + faturasız borç");
     assert.deepEqual(
-      marina.shared.map((i) => [i.source, i.amount]),
+      marina.reminders.map((r) => r.title),
+      ["Marina Kira"],
+      "işletme geneli hatırlatıcı şubenin hatırlatıcı listesinde de yok",
+    );
+    assert.equal(JSON.stringify(marina.items).includes("Ortak Tedarik"), false);
+    assert.deepEqual(marina.unassigned, { count: 1, total: 50 });
+    // "Tutarla göster": bugünkü davranış
+    const shown = await loadUpcoming(undefined, { branch: "marina", shared: true });
+    assert.deepEqual(shown.items.map((i) => i.title).sort(), ["Marina Kira", "Muhasebe", "Ortak Tedarik", "Sütaş"].sort());
+    assert.deepEqual(
+      shown.shared.map((i) => [i.source, i.amount]),
       [["cari", 300]],
     );
-    assert.deepEqual(marina.unassigned, { count: 1, total: 50 });
+    assert.equal(shown.sharedHidden, 0);
+    assert.ok(shown.reminders.some((r) => r.title === "Muhasebe"));
     const all = await loadUpcoming(undefined, { branch: ALL_BRANCHES });
     assert.equal(leaks(all.items), true, "Tümü'de Tuzla'nın kalemleri");
     assert.deepEqual(all.shared, []);
+    assert.equal(all.sharedHidden, 0, "Tümü'nde not yok: hepsi listede");
   });
 
   test("alanın kapsamı kişinin tercihiyle: Marina seçili, şube kipinde Tuzla yok; firma kipinde var; müdürde hep şube", async () => {
@@ -253,7 +268,15 @@ describe("şube ayrımı parça 4: alanlar veritabanında", { skip: !SERVER_URL 
     assert.equal(branch.view.plan.taxFirmWide, true);
     const notes = planNotes(branch.view.plan, { komisyon: 0.02, acikGun: 30, invoiceTermDays: 30 });
     assert.deepEqual(notes.filter((n) => ["kdv", "sgk", "vergi"].includes(n.key)).map((n) => n.text), ["Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür."]);
-    assert.ok(branch.flow.sharedTotal > 0, "İşletme geneli satırı: muhasebe, ortak fatura, cari");
+    // İşletme geneli kayıtlar "Yalnız not" kipinde (varsayılan; şube ayrımı 2): İşletme geneli satırında tutar ve ad yok
+    assert.equal(branch.flow.hidden, true);
+    assert.equal(branch.flow.sharedTotal, 0);
+    assert.ok(branch.flow.sharedCount > 0, "İşletme geneli kalemler sayıda: muhasebe, ortak fatura, cari");
+    assert.equal(branch.flow.shared.every((w) => w.amount === 0 && w.top.length === 0), true);
+    assert.equal(JSON.stringify(branch.flow).includes("Muhasebe"), false, "ad yok");
+    const shownFlow = await scope.withBranchView({ ortak_gider: "firma" }, () => loadAreaCashPlan("marina"));
+    assert.ok(shownFlow.flow && shownFlow.flow.sharedTotal > 0, "Tutarla göster: İşletme geneli satırı muhasebe, ortak fatura, cari");
+    assert.equal(shownFlow.flow.hidden, undefined);
     const firm = await loadAreaCashPlan(ALL_BRANCHES);
     assert.equal(firm.flow, null);
     assert.equal(leaks(firm.view.plan), true, "firmanın planında Tuzla'nın kirası");
@@ -270,7 +293,14 @@ describe("şube ayrımı parça 4: alanlar veritabanında", { skip: !SERVER_URL 
     assert.equal(leaks(marina.groups.map((g) => ({ name: g.name, invoices: g.invoices, account: g.account, cariPayments: g.cariPayments }))), false);
     const sutas = marina.groups.find((g) => g.name === "Sütaş")!;
     assert.equal(sutas.account.open, 1000, "yalnız Marina'nın faturası");
-    assert.deepEqual(sutas.shared, { debtOpen: 300, debtOpenCount: 1, credit: 0, balance: 300 });
+    // İşletme geneli kayıtlar "Yalnız not" kipinde (varsayılan): faturasız borç yalnız sayıda (şube ayrımı 2)
+    assert.deepEqual(sutas.shared, { debtOpen: 0, debtOpenCount: 0, credit: 0, balance: 0, hidden: 1 });
+    assert.equal(marina.sharedHidden, 2, "faturasız borç + Ortak Tedarik'in işletme geneli faturası");
+    assert.ok(!marina.groups.some((g) => g.name === "Ortak Tedarik"), "yalnız işletme geneli faturası olan tedarikçi şubenin listesinde yok");
+    const sharedOn = await loadSupplierLedger("marina", { shared: true });
+    assert.deepEqual(sharedOn.groups.find((g) => g.name === "Sütaş")!.shared, { debtOpen: 300, debtOpenCount: 1, credit: 0, balance: 300 });
+    assert.ok(sharedOn.groups.some((g) => g.name === "Ortak Tedarik"), "Tutarla göster: işletme geneli faturası bakiyede");
+    assert.equal(sharedOn.sharedHidden, null);
     assert.equal(sutas.allInvoices.length, 2, "cari düzenleme bütün faturalarla");
     assert.ok(!marina.groups.some((g) => g.name === `${MARK} Gıda`), "kapsamda hiçbir şeyi olmayan tedarikçi listede yok");
     const kept = await loadSupplierLedger("marina", { keepAll: true });
@@ -288,14 +318,20 @@ describe("şube ayrımı parça 4: alanlar veritabanında", { skip: !SERVER_URL 
     const pay = await odemeler({ aralik: "45gun", nakitPlani: true });
     assert.equal(pay.kapsam, "Marina · ödemeler ve faturalar: Yalnız şube · nakit planı: Yalnız şube");
     assert.equal(leaks(pay), false);
-    assert.deepEqual((pay.isletmeGeneli as { faturasizBorc: unknown }).faturasizBorc, { adet: 1, toplam: 300 });
+    assert.equal((pay.isletmeGeneli as { isletmeGeneliKayitSayisi: number }).isletmeGeneliKayitSayisi, 3, "Yalnız not: tutar ve ad yok, yalnız sayı");
+    assert.equal(JSON.stringify(pay.isletmeGeneli).includes("300"), false);
     const payFirm = await odemeler({ aralik: "45gun", gorunum: "firma" });
     assert.equal(payFirm.kapsam, "Marina · ödemeler ve faturalar: Firma geneli");
     assert.equal(leaks(payFirm), true);
     const sup = await tedarikci({ tedarikci: "Sütaş" });
     assert.equal(sup.kapsam, "Marina · tedarikçi bakiyeleri: Yalnız şube");
     assert.equal(leaks(sup), false);
-    assert.equal((sup.isletmeGeneli as { faturasizBorc: { tutar: number } }).faturasizBorc.tutar, 300);
+    assert.equal((sup.isletmeGeneli as { isletmeGeneliKayitSayisi: number }).isletmeGeneliKayitSayisi, 1);
+    // Tutarla göster: bugünkü cevap
+    await signIn(ids.ali, "marina", { ortak_gider: "firma" });
+    assert.deepEqual(((await odemeler({ aralik: "45gun" })).isletmeGeneli as { faturasizBorc: unknown }).faturasizBorc, { adet: 1, toplam: 300 });
+    assert.equal(((await tedarikci({ tedarikci: "Sütaş" })).isletmeGeneli as { faturasizBorc: { tutar: number } }).faturasizBorc.tutar, 300);
+    await signIn(ids.ali, "marina");
     assert.equal(leaks(await tedarikci({ tedarikci: "Sütaş", gorunum: "firma" })), true);
     // Anahtar sahibinin tercihi (bağlantıda oturum yok): withBranchView
     await signIn(ids.ali, "marina", FIRMA);

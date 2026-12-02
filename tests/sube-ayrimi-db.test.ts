@@ -788,7 +788,12 @@ describe("şube ayrımı doğrulaması: Marina seçiliyken Tuzla'nın verisi hi�
       const marina = await read();
       assert.equal(marina.inv.get(seed.invoices.marina)?.vat, 130, "Marina'nın faturasının KDV'si");
       assert.equal(marina.inv.get(seed.invoices.marina)?.purchaseVat, 130);
-      for (const id of [seed.invoices.marina, seed.invoices.shared]) assert.deepEqual(marina.inv.get(id), all.inv.get(id), `fatura ${id}`);
+      assert.deepEqual(marina.inv.get(seed.invoices.marina), all.inv.get(seed.invoices.marina), "Marina'nın faturası");
+      assert.equal(marina.inv.has(seed.invoices.shared), false, "İşletme geneli fatura Yalnız not kipinde şubenin kayıtlarında yok (şube ayrımı 2)");
+      await signIn(seed.users.admin, "marina", { ortak_gider: "firma" });
+      const shown = await read();
+      assert.deepEqual(shown.inv.get(seed.invoices.shared), all.inv.get(seed.invoices.shared), "Tutarla göster: işletme geneli faturanın KDV'si Tümü'dekiyle aynı");
+      await signIn(seed.users.admin, "marina");
       assert.equal(marina.inv.has(seed.invoices.tuzla), false, "Tuzla'nın faturası yok");
       assert.deepEqual([marina.kdv, marina.kdvHizmet], [all.kdv, all.kdvHizmet], "satışın KDV oranları");
       assert.ok(marina.products.size > 0);

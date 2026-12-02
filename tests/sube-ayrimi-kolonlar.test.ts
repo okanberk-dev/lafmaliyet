@@ -152,10 +152,12 @@ test("kaynak: işlem geçmişine her yazım şubeyi yazar; okuyanlar şubenin ve
   assert.match(log, /export async function activityBranch\(given\?: string \| null\): Promise<string \| null>/);
   assert.match(log, /return scope === ALL_BRANCHES \? null : scope;/);
   // Okuyanlar: İşlem geçmişi, zilin bilgi satırları, sayım uyarıları
-  assert.match(read("src/app/panel/ayarlar/page.tsx"), /\.from\(s\.activityLog\)\.where\(branchWhereWithShared\(s\.activityLog\.branchId, scope\)\)/);
-  assert.match(read("src/server/closed-days.ts"), /scope === ALL_BRANCHES \? undefined : or\(eq\(s\.activityLog\.branchId, scope\), isNull\(s\.activityLog\.branchId\)\)/);
+  // Şube ayrımı 3 (2 Aralık 2026): şube kipinde yalnız şubenin kaydı; şubesizler Tümü'de ("N şubesiz kayıt" notu)
+  assert.match(read("src/app/panel/ayarlar/page.tsx"), /\.from\(s\.activityLog\)\.where\(branchWhere\(s\.activityLog\.branchId, scope\)\)/);
+  assert.match(read("src/server/closed-days.ts"), /scope === ALL_BRANCHES \? undefined : eq\(s\.activityLog\.branchId, scope\)/);
   assert.match(read("src/server/bell/kasa.ts"), /closedInfoRows\(new Date\(now\.getTime\(\) - 3 \* 86_400_000\), scope\)/);
   assert.match(read("src/server/data/count-alerts.ts"), /branchWhereWithShared\(s\.activityLog\.branchId, sc\)/);
+  assert.match(read("src/server/data/count-alerts.ts"), /if \(countLogBranch\(r\.detail, branches\) !== sc\) continue;/);
 });
 
 test("kaynak: şubenin gönderimleri günlüğe şubesiyle yazılır; Son gönderimler seçimle okur", () => {
@@ -165,6 +167,7 @@ test("kaynak: şubenin gönderimleri günlüğe şubesiyle yazılır; Son gönde
   assert.match(asilpos, /error: PHOTO_SENDING, sentAt: now, branchId \}\)/);
   assert.match(read("src/server/vardiya/notify.ts"), /recipients: "\(yöneticiler\)", ok: true, branchId: b\.id \}/);
   assert.match(read("src/server/notify/digest.ts"), /export async function recentNotifications\(limit = 12, scope: BranchScope = ALL_BRANCHES\)/);
+  assert.match(read("src/server/notify/digest.ts"), /\.from\(s\.notificationLog\)\.where\(branchWhere\(s\.notificationLog\.branchId, scope\)\)/);
   // Şube ayrımı parça 4: Son gönderimler Ödemeler ve faturalar alanının kapsamıyla (şube kipinde şubenin)
   assert.match(read("src/app/panel/hatirlaticilar/page.tsx"), /recentNotifications\(10, area\)/);
 });
@@ -186,7 +189,7 @@ test("yatırımlar: şube seçiliyken toplam şubenin, işletme geneli bilgi; T�
   assert.equal(investmentBranchLabel(null, "marina", names, true), "İşletme geneli");
   assert.equal(investmentBranchLabel(null, ALL_BRANCHES, names, false), null, "tek şube açıkken etiket yok");
   // Ekran ve dosya kapsamla okur; form şubeyi sorar, eylem doğrular
-  assert.match(read("src/server/data/investments.ts"), /where\(branchWhereWithShared\(s\.investments\.branchId, scope\)\)/);
+  assert.match(read("src/server/data/investments.ts"), /withShared \? branchWhereWithShared\(s\.investments\.branchId, scope\) : branchWhere\(s\.investments\.branchId, scope\)/);
   assert.match(read("src/app/api/export/route.ts"), /loadInvestments\(scope\),/);
   assert.match(read("src/server/actions/costs.ts"), /const branchId = await checkedBranch\(branchInput, false, !id\);\s+const branchSet = branchId !== undefined \? \{ branchId \} : \{\};/);
   assert.match(read("src/app/panel/giderler/expenses-client.tsx"), /<Select id=\{`\$\{formId\}-b`\} value=\{branch\}/);

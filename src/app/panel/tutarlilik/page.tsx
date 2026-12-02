@@ -431,8 +431,14 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
       </div>
 
       <div className="mt-6">
+        {branchMode ? (
+          // Bulguların şubesi yok: şube kipinde liste yok, yalnız sayı ("N bulgu · Tümü'de"; şube ayrımı 3, 2 Aralık 2026)
+          <Notice tone="neutral" size="sm" title={findings.length ? `${num(findings.length)} bulgu · Tümü'de` : "Kayıtlı bulgu yok"}>
+            {findings.length ? "Bulguların şubesi yok: bu şubenin ekranında listelenmez, Tümü'de görünür." : "Bulgular firmanındır (şubesi yok)."}
+          </Notice>
+        ) : (
         <Findings
-          scopeBadge={branchMode ? "Firma geneli" : null}
+          scopeBadge={null}
           items={findings.map((f) => ({
             id: f.id,
             section: f.section,
@@ -442,6 +448,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
             createdAt: f.createdAt.toISOString(),
           }))}
         />
+        )}
       </div>
     </>
   );

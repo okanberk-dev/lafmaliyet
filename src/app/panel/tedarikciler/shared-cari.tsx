@@ -1,4 +1,5 @@
 import { Notice } from "@/components/ui/notice";
+import { sharedRecordsNote } from "@/lib/branch-view";
 import { branchCariNote, type SharedCari } from "@/lib/cari/branch-account";
 import { num, tl } from "@/lib/format";
 
@@ -36,7 +37,26 @@ export function sharedCariLine(s: { debt: number; debtCount: number; credit: num
  * Tedarikçi bakiyelerinin şube kipi (şube ayrımı parça 4; src/lib/cari/branch-account.ts): bakiyelerin neyi saydığı ve
  * firmanın İşletme geneli satırı. Sunucu bileşeni; Tedarikçiler listesi ve tedarikçinin sayfası çizer
  */
-export function SharedCariNotice({ name, shared, className = "mb-4" }: { name: string; shared: { debt: number; debtCount: number; credit: number; suppliers?: number }; className?: string }) {
+export function SharedCariNotice({
+  name,
+  shared,
+  hidden,
+  className = "mb-4",
+}: {
+  name: string;
+  shared: { debt: number; debtCount: number; credit: number; suppliers?: number };
+  /** İşletme geneli kayıtlar "Yalnız not" kipinde (şube ayrımı 2): işletme geneli kayıtların sayısı; tutar ve ad yazılmaz */
+  hidden?: number;
+  className?: string;
+}) {
+  if (hidden !== undefined) {
+    const note = branchCariNote(name, true);
+    return (
+      <Notice tone="neutral" size="sm" className={className} title={note.title} text={hidden > 0 ? `${sharedRecordsNote(hidden)}.` : "İşletme geneli kayıt yok."}>
+        {note.text}
+      </Notice>
+    );
+  }
   const note = branchCariNote(name);
   const who = shared.suppliers !== undefined && shared.suppliers > 0 ? ` (${num(shared.suppliers)} tedarikçi)` : "";
   return (

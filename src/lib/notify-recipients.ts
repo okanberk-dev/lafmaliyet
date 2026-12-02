@@ -203,7 +203,7 @@ export function digestPreviewGroup<T extends { id: string }>(scope: string, till
  * "Tümü"de firmaya giden e-posta
  */
 export function previewGroupText(group: string | null): string {
-  return group ? `${group} şubesine bağlı alıcıların e-postası (şubenin ve işletme genelinin ödemeleri). ` : "Firmaya giden e-posta (bütün şubeler). ";
+  return group ? `${group} şubesine bağlı alıcıların e-postası (yalnız şubenin ödemeleri; işletme geneli ve şubesiz kalemler firmaya giden e-postada). ` : "Firmaya giden e-posta (bütün şubeler). ";
 }
 
 /**
@@ -218,7 +218,19 @@ export function branchesClosed(branchIds: readonly string[] | undefined, tills: 
   return !!branchIds?.length && !branchIds.some((id) => tills.some((t) => t.id === id));
 }
 
-/** Ödeme kalemi grubun e-postasına girer mi: bütün şubelerde hepsi; şubeye bağlı grupta şubenin ve işletme genelinin (şubesiz) */
-export function digestItemInGroup(branchId: string | null, groupBranchIds: readonly string[]): boolean {
-  return groupBranchIds.length === 0 || branchId === null || groupBranchIds.includes(branchId);
+/**
+ * Ödeme kalemi grubun e-postasına girer mi: bütün şubelerde (şubeye bağlı olmayan, firmaya giden grup) hepsi; şubeye bağlı
+ * grupta yalnız şubesinin kalemi. Şubesiz (işletme geneli, şubesi seçilmemiş) kalem şube grubuna girmez: firmaya giden
+ * e-postadadır (şube ayrımı 3, 2 Aralık 2026; önceden her şube grubuna giderdi). Firmaya giden grup yoksa (bütün alıcılar
+ * tek tek şubelere bağlı: `hasFirmGroup` false) şubesiz kalemin gideceği başka yer olmaz; ödeme kaçmasın diye eski kuralla
+ * her şube grubuna gider
+ */
+export function digestItemInGroup(branchId: string | null, groupBranchIds: readonly string[], hasFirmGroup = true): boolean {
+  if (groupBranchIds.length === 0) return true;
+  return branchId !== null ? groupBranchIds.includes(branchId) : !hasFirmGroup;
+}
+
+/** Alıcı gruplarında firmaya giden (şubeye bağlı olmayan) bir grup var mı (`digestGroups` çıktısı) */
+export function hasFirmDigestGroup(groups: readonly { branchIds: readonly string[] }[]): boolean {
+  return groups.some((g) => g.branchIds.length === 0);
 }

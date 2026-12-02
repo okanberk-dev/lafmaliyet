@@ -218,7 +218,12 @@ describe("şube ayrımı parça 5: alanlar veritabanında", { skip: !SERVER_URL 
     const prices = await loadSupplierPrices(ids.ing, today, "marina");
     assert.ok(prices, "hammadde var");
     assert.equal(leaks(prices), false);
-    assert.equal(prices.elsewhere, 1);
+    // Tuzla'nın faturası ve ("Yalnız not" kipinde, şube ayrımı 2) işletme geneli fatura: sayı olarak
+    assert.equal(prices.elsewhere, 2);
+    await signIn(ids.ali, "marina", { ortak_gider: "firma" });
+    const withShared = await loadSupplierPrices(ids.ing, today, "marina");
+    assert.equal(withShared?.elsewhere, 1, "Tutarla göster: işletme geneli fatura listede, yalnız Tuzla'nınki sayı");
+    await signIn(ids.ali, "marina");
     assert.equal(leaks(await loadSupplierPrices(ids.ing, today)), true);
 
     const { loadReceiptInvoices } = await import("../src/server/data/stock-estimate");

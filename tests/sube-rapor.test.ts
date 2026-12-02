@@ -100,7 +100,9 @@ test("#27 Genel bakış: 'Yaklaşan ödemeler' ve gecikme satırı şube seçimi
   assert.match(src, /const paymentsArea = scope === ALL_BRANCHES \? ALL_BRANCHES : await areaScope\("odemeler"\);/);
   assert.match(src, /paymentsArea === ALL_BRANCHES \? Promise\.resolve\(null\) : loadPayments\(paymentsArea\),/);
   assert.match(src, /const shownPayments = paymentsArea === ALL_BRANCHES \? upcoming : branchPayments;/);
-  assert.match(src, /<DashboardPayments items=\{shownPayments\.items\} \/>/);
+  // İşletme geneli kayıtlar "Yalnız not" kipinde karta tek satır not (şube ayrımı 2) gelir
+  assert.match(src, /<DashboardPayments\s+items=\{shownPayments\.items\}/);
+  assert.match(src, /sharedRecordsNote\(shownPayments\.sharedHiddenDue\)/);
   assert.match(src, /paymentFacts\(shownPayments\.items, unpaidSummary\(model\.ds\.invoices\), debtFacts\(\[\.\.\.shownPayments\.items, \.\.\.shownPayments\.laterInvoices\]\)\)/);
   assert.doesNotMatch(src, /<DashboardPayments items=\{upcoming\.items\} \/>/);
   // Nakit planı kendi alanıyla (loadAreaCashPlan); cari uyarıları firmanın: şube kipinde yok (İşletme geneli)

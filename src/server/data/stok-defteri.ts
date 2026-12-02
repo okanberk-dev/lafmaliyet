@@ -72,9 +72,13 @@ export async function loadLedgerPeriods(branchId: string, db: Pick<DB, "select">
   return db.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.branchId, branchId)).orderBy(desc(s.stockLedgerPeriods.openingCountMonth));
 }
 
-/** Şubenin modeli, Stok değeri alanı şube kipinde (açılış değeri = şubenin Stok sayımı tutarı) */
+/**
+ * Şubenin modeli, Stok değeri alanı şube kipinde (açılış değeri = şubenin Stok sayımı tutarı). İşletme geneli kayıtlar da
+ * "Yalnız not": havuz yalnız şubeye seçilmiş faturaların partileri, defterin girişleriyle (`eq(inv.branchId, şube)`) aynı kural;
+ * kişinin "Tutarla göster" tercihi açılış değerini oynatmaz (şube ayrımı 2, 2 Aralık 2026)
+ */
 export function branchStockModel(branchId: string) {
-  return withBranchView({ stok_degeri: "sube" }, () => loadModel({ scope: branchId }));
+  return withBranchView({ stok_degeri: "sube", ortak_gider: "sube" }, () => loadModel({ scope: branchId }));
 }
 
 /**

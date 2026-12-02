@@ -1,4 +1,4 @@
-import { desc } from "drizzle-orm";
+import { desc, sql } from "drizzle-orm";
 import { ChevronRight, ExternalLink, FileSpreadsheet, Globe, HardDriveDownload, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { after } from "next/server";
@@ -24,7 +24,7 @@ import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { formatPanelVersion, PANEL_VERSION, panelCommit } from "@/lib/version";
 import { requireAdmin } from "@/server/auth/dal";
 import { appUrl } from "@/server/auth/tokens";
-import { areaScope, branchWhereWithShared, currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
+import { areaScope, branchWhere, branchWhereWithShared, currentBranchScope, selectedBranchRow } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadAutoBackupInfo, type AutoBackupInfo } from "@/server/backup/auto";
 import { loadBackupInfo } from "@/server/backup/state";
@@ -460,14 +460,19 @@ function fifoMonthOptions(counted: string[], start: string | null, current: stri
 async function SettingsContent() {
   const me = await requireAdmin();
   const db = getDb();
-  // İşlem geçmişi şube seçiliyken o şubenin ve şubesiz (işletme geneli, 0101'den önceki) kayıtları (şube ayrımı)
+  // İşlem geçmişi şube seçiliyken yalnız o şubenin kayıtları; şubesiz (işletme geneli, 0101'den önceki) kayıtlar şubenin
+  // listesinde değil, Tümü'de ("N kayıt Tümü'de" notu; şube ayrımı 3, 2 Aralık 2026)
   const scope = await currentBranchScope();
-  const [model, log, accounts, branches] = await Promise.all([
+  const [model, log, accounts, branches, [noBranchLogs]] = await Promise.all([
     loadModel(),
-    db.select().from(s.activityLog).where(branchWhereWithShared(s.activityLog.branchId, scope)).orderBy(desc(s.activityLog.at), desc(s.activityLog.id)).limit(60),
+    db.select().from(s.activityLog).where(branchWhere(s.activityLog.branchId, scope)).orderBy(desc(s.activityLog.at), desc(s.activityLog.id)).limit(60),
     // Kaydın hesabı: ad tek başına yanıltabiliyorsa (sonradan değişti ya da başka hesap aynı adı taşıyor) e-postası da
     db.select({ id: s.users.id, name: s.users.name, email: s.users.email }).from(s.users),
     listBranches(),
+    db
+      .select({ n: sql<number>`count(*) filter (where ${s.activityLog.branchId} is null)`.mapWith(Number) })
+      .from(s.activityLog)
+      .where(scope === ALL_BRANCHES ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
   ]);
   // Birden çok şube açıkken kaydın şubesi satırda ("Tümü"de şube adı; şube seçiliyken yalnız işletme geneli kayıtlarda)
   const branchNames = new Map(branches.map((b) => [b.id, b.name]));
@@ -541,6 +546,7 @@ async function SettingsContent() {
       <PackageCard />
       <div className="grid gap-4 @5xl:grid-cols-2">
         <CategoriesEditor categories={model.categories.map((c) => ({ id: c.id, name: c.name, count: productCount.get(c.id) ?? 0 }))} />
+        <div className="space-y-2">
         <ActivityLog
           entries={log.map((l) => ({
             id: l.id,
@@ -557,6 +563,8 @@ async function SettingsContent() {
             branch: logBranch(l.branchId),
           }))}
         />
+        {noBranchLogs?.n ? <p className="px-1 text-xs text-ink-mute">{noBranchLogs.n} şubesiz kayıt · Tümü&apos;de; bu şubenin geçmişinde değil.</p> : null}
+        </div>
       </div>
       <JobsCard />
       <ErrorLogCard />

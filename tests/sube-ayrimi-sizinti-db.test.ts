@@ -151,8 +151,11 @@ describe("şube ayrımı parça 2: sızıntılar veritabanında", { skip: !SERVE
     const { countUnlinkedProducts } = await import("../src/server/parasut/sync");
     const { countStockOnlyReview } = await import("../src/server/data/stock-only-invoices");
     assert.equal(await countUnlinkedProducts(ALL_BRANCHES), 4);
-    assert.equal(await countUnlinkedProducts("marina"), 2, "Marina + işletme geneli; Tuzla'nın ve şubesizin kalemi yok");
-    assert.equal(await countUnlinkedProducts("tuzla"), 2);
+    // İşletme geneli kayıtlar "Yalnız not" kipinde (varsayılan; şube ayrımı 2): yalnız şubenin faturalarının kalemleri
+    assert.equal(await countUnlinkedProducts("marina"), 1, "yalnız Marina; işletme geneli, Tuzla'nın ve şubesizin kalemi yok");
+    assert.equal(await countUnlinkedProducts("marina", true), 2, "Tutarla göster: Marina + işletme geneli");
+    assert.equal(await countUnlinkedProducts("tuzla"), 1);
+    assert.equal(await countUnlinkedProducts("tuzla", true), 2);
     // Kalemi hammaddeye bağlı komisyon faturası yok: sayı sıfır ama sorgu kapsamla çalışır
     assert.equal(await countStockOnlyReview(db, "marina"), 0);
     const { unlinkedProducts } = await import("../src/server/parasut/sync");
@@ -165,8 +168,8 @@ describe("şube ayrımı parça 2: sızıntılar veritabanında", { skip: !SERVE
     await signIn("marina");
     const marina = await loadPanelNotifications();
     const review = marina.find((n) => n.id.startsWith("fatura-kontrol-"));
-    assert.equal(review?.title, "2 fatura kontrol bekliyor", "Marina + işletme geneli");
-    assert.equal(marina.find((n) => n.id.startsWith("fatura-urun-"))?.title, "2 ürün hammaddeye bağlanmayı bekliyor");
+    assert.equal(review?.title, "1 fatura kontrol bekliyor", "yalnız Marina (işletme geneli Yalnız not)");
+    assert.equal(marina.find((n) => n.id.startsWith("fatura-urun-"))?.title, "1 ürün hammaddeye bağlanmayı bekliyor");
     // Marina'nın hesabı Tuzla'nınkiyle ortak: eşitleme hesabındır, başlık bunu söyler
     assert.ok(marina.some((n) => n.title === "Paraşüt eşitlemesi başarısız (hesap geneli)"));
     assert.equal(leaks(marina), false);
@@ -203,8 +206,8 @@ describe("şube ayrımı parça 2: sızıntılar veritabanında", { skip: !SERVE
     await signIn("marina");
     const user = (await dal.getCurrentUser())!;
     const today = await loadToday(user);
-    assert.equal(today.facts.invoices?.review, 2);
-    assert.equal(today.facts.unlinked, 2);
+    assert.equal(today.facts.invoices?.review, 1, "yalnız Marina (işletme geneli Yalnız not)");
+    assert.equal(today.facts.unlinked, 1);
     assert.equal(today.facts.approvals?.newProducts, 2);
     assert.deepEqual(today.facts.approvals?.requests, [{ kind: "kasa-gec", count: 1 }]);
     assert.equal(leaks(today.facts.approvals), false);

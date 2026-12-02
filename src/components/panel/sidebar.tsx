@@ -18,6 +18,7 @@ import { homeFor } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/actions/auth";
 import { loadPanelNotifications, type PanelNotification } from "@/server/actions/notifications";
+import { BRANCH_VIEW_HREF } from "@/lib/branch-view";
 import { topBarBranchLabel, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { SearchEntry } from "@/server/data/search";
 
@@ -60,6 +61,8 @@ interface BranchPick {
   branches: readonly BranchRow[];
   /** Şubesi belirlenmiş personel: seçici kilitli */
   locked?: boolean;
+  /** Şube seçiliyken firma kipindeki ekranların işareti ("3 ekran firma geneli · Hesabım"); yoksa null (src/lib/branch-view.ts) */
+  companyWide?: string | null;
 }
 
 /**
@@ -243,7 +246,7 @@ export function Sidebar({
         </div>
       ) : null}
 
-      {branch ? <BranchPicker scope={branch.scope} branches={branch.branches} locked={branch.locked} /> : null}
+      {branch ? <BranchPicker scope={branch.scope} branches={branch.branches} locked={branch.locked} companyWide={branch.companyWide ?? null} /> : null}
 
       <SidebarNav items={tree} pathname={pathname} />
 
@@ -342,6 +345,12 @@ export function Sidebar({
                 <ChevronDown className="size-3 shrink-0" strokeWidth={1.75} aria-hidden />
               </button>
             )
+          ) : null}
+          {/* Şube seçiliyken firma geneline alınmış ekranlar: tercih hesaba kalıcı yazıldığı için görünür işaret (Hesabım) */}
+          {barBranch && branch?.companyWide ? (
+            <Link href={BRANCH_VIEW_HREF} className="truncate text-xs leading-4 text-ink-mute underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-foreground/30" data-top-company-wide>
+              {branch.companyWide}
+            </Link>
           ) : null}
         </div>
         {isAdmin ? (

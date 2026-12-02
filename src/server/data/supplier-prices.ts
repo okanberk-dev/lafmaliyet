@@ -6,6 +6,7 @@ import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { SEPARATE_CATEGORIES } from "@/lib/constants";
 import { invoiceInScope } from "@/lib/invoice-branch";
 import { bulkUnit, supplierPriceRows, type PriceLine, type SupplierPricesResponse } from "@/lib/supplier-prices";
+import { sharedShownFor } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
 
 import { loadSupplierLedger } from "./suppliers";
@@ -17,7 +18,8 @@ import { loadSupplierLedger } from "./suppliers";
  * gelir (loadSupplierLedger: ad, diğer adlar ve vergi no); burada ad eşleştirmesi yapılmaz. Hammadde yoksa null.
  *
  * Seçimle (şube ayrımı parça 5; `scope` panelin seçimi): şube seçiliyken yalnız şubenin ve işletme genelinin faturaları
- * (invoiceInScope); öbür şubenin ve şubesi seçilmemiş faturalar sayı olarak (`elsewhere`). Reçetedeki fiyat ortak veri:
+ * (invoiceInScope; işletme geneli fatura yalnız "Tutarla göster" kipinde, şube ayrımı 2); öbür şubenin ve şubesi seçilmemiş
+ * faturalar sayı olarak (`elsewhere`). Reçetedeki fiyat ortak veri:
  * şubeye göre değişmez
  */
 export async function loadSupplierPrices(ingredientId: number, today: string, scope: BranchScope = ALL_BRANCHES): Promise<SupplierPricesResponse | null> {
@@ -59,8 +61,11 @@ export async function loadSupplierPrices(ingredientId: number, today: string, sc
   // Faturanın tedarikçisi: Tedarikçiler ekranındaki grubu (kartın adı, adres parçası)
   const supplierOf = new Map<number, { key: string; name: string; slug: string }>();
   for (const g of ledger.groups) for (const inv of g.invoices) supplierOf.set(inv.id, { key: g.key, name: g.name, slug: g.slug });
-  const inScope = lines.filter((l) => invoiceInScope(l, scope));
-  const elsewhere = new Set(lines.filter((l) => !invoiceInScope(l, scope)).map((l) => l.invoiceId)).size;
+  // İşletme geneli fatura şube kipinde yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse (şube ayrımı 2);
+  // "Yalnız not" kipinde (varsayılan) ad ve tutarıyla görünmez, `elsewhere` sayısında kalır
+  const sharedOn = await sharedShownFor(scope);
+  const inScope = lines.filter((l) => invoiceInScope(l, scope, sharedOn));
+  const elsewhere = new Set(lines.filter((l) => !invoiceInScope(l, scope, sharedOn)).map((l) => l.invoiceId)).size;
   const priced: PriceLine[] = inScope.flatMap((l) => {
     const sup = supplierOf.get(l.invoiceId);
     return sup ? [{ ...l, supplierKey: sup.key, supplierName: sup.name, supplierSlug: sup.slug }] : [];

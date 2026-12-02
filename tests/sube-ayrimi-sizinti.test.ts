@@ -64,9 +64,9 @@ test("Bugün: online kanal seçiliyken kasa ve sayım satırları yerine 'Bu kan
 
 test("kaynak: Bugün ve zilin sayıları seçimle okunur", () => {
   const today = read("src/server/data/today.ts");
-  assert.match(today, /\.where\(and\(eq\(s\.invoices\.needsReview, true\), invoiceScopeWhere\(scope\)\)\)/);
-  assert.match(today, /countStockOnlyReview\(db, scope\)/);
-  assert.match(today, /countUnlinkedProducts\(scope\)/);
+  assert.match(today, /\.where\(and\(eq\(s\.invoices\.needsReview, true\), invoiceScopeWhere\(scope, sharedOn\)\)\)/);
+  assert.match(today, /countStockOnlyReview\(db, scope, sharedOn\)/);
+  assert.match(today, /countUnlinkedProducts\(scope, sharedOn\)/);
   assert.match(today, /pendingByKindInScope\(db, scope, now\)/);
   assert.match(today, /countPendingRequests\(scope\)/);
   assert.match(today, /loadReviewQueue\(0, scope\)/);
@@ -74,8 +74,8 @@ test("kaynak: Bugün ve zilin sayıları seçimle okunur", () => {
   assert.match(today, /const channel = selectedChannel\(karaokeScope, featureRows\);/);
   assert.match(today, /channel \? null : safe\(stockProgress\(c\.month, c\.prevMonth\)\)/);
   const bell = read("src/server/actions/notifications.ts");
-  assert.match(bell, /\.where\(and\(eq\(s\.invoices\.needsReview, true\), invoiceScopeWhere\(scope\)\)\)/);
-  assert.match(bell, /gt\(s\.invoices\.createdAt, dayAgo\), invoiceScopeWhere\(scope\)/);
+  assert.match(bell, /\.where\(and\(eq\(s\.invoices\.needsReview, true\), invoiceScopeWhere\(scope, shared\)\)\)/);
+  assert.match(bell, /gt\(s\.invoices\.createdAt, dayAgo\), invoiceScopeWhere\(scope, shared\)/);
   assert.match(bell, /latestParasutRun\(db, account \? \[account\.id\] : undefined\)/);
   assert.match(bell, /"Paraşüt eşitlemesi başarısız \(hesap geneli\)"/);
   assert.match(bell, /loadReviewQueue\(0, scope\)/);
@@ -95,10 +95,12 @@ test("kaynak: onaylar, kişi seçicileri, Paraşüt, asistan ve raporlar seçiml
   assert.match(read("src/app/panel/kontrol/duzenle/page.tsx"), /loadChecklistTemplates\(\{ scoped: true \}\)/);
   assert.match(read("src/server/data/recipe-requests.ts"), /export function proposerScopeWhere\(scope: BranchScope\)/);
   const parasut = read("src/app/panel/parasut/page.tsx");
-  assert.match(parasut, /isNull\(s\.invoices\.externalId\), mine, invoiceScopeWhere\(scope\)\)/);
-  assert.match(parasut, /lt\(s\.invoices\.payable, 0\), invoiceScopeWhere\(scope\)/);
+  assert.match(parasut, /isNull\(s\.invoices\.externalId\), mine, invoiceScopeWhere\(scope, shared\)\)/);
+  assert.match(parasut, /lt\(s\.invoices\.payable, 0\), invoiceScopeWhere\(scope, shared\)/);
   assert.match(read("src/server/ai/assistant/tools.ts"), /unlinkedProducts\(limit, await currentBranchScope\(\)\)/);
   assert.match(read("src/server/parasut/ai-match.ts"), /unlinkedProducts\(40, scope\)/);
+  // İşletme geneli faturaların kalemleri kipe göre (şube ayrımı 2): kip verilmezse kişinin tercihi
+  assert.match(read("src/server/parasut/sync.ts"), /const withShared = shared \?\? \(await sharedShownFor\(scope\)\);/);
   // Kayıp önleme: "Tümü" modeli ve firma geneli notu kalktı
   const loss = read("src/server/data/kayip-onleme.ts");
   assert.doesNotMatch(loss, /scope: ALL_BRANCHES/);

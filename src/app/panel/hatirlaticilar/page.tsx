@@ -15,7 +15,7 @@ import { fixedReminderAt } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadFixedForReminders } from "@/server/data/fixed-reminders";
 import { loadRecentPaid } from "@/server/data/recent-paid";
-import { areaScope, branchScope } from "@/server/branch-scope";
+import { areaScope, branchScope, sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadUpcoming, recentNotifications } from "@/server/notify/digest";
@@ -55,7 +55,7 @@ async function RemindersContent() {
   // şube seçili; ekranın çipi alanı değiştirir
   // şube-ayrımı: alan.odemeler
   const [scope, allBranches, area] = await Promise.all([branchScope(), listBranches(db), areaScope("odemeler")]);
-  const [{ today, settings, reminders, items, laterInvoices, covered, shared, unassigned }, recipients, log, fixedData, unpaid, recentPaid, weekly] = await Promise.all([
+  const [{ today, settings, reminders, items, laterInvoices, covered, shared, sharedHidden, unassigned }, recipients, log, fixedData, unpaid, recentPaid, weekly] = await Promise.all([
     loadUpcoming(undefined, { branch: area }),
     // Bildirim adresleri: şube kipinde o şubeye bağlı ve bütün şubelerin adresleri (`branchIds` boş); öbür şubeninki yok
     loadRecipientsInScope(db, area),
@@ -66,10 +66,12 @@ async function RemindersContent() {
     loadFixedForReminders(db, currentMonthTR(now), scope.scope),
     // Kaynak etiketi için ("Paraşüt faturası"): yalnız ödenmemiş faturaların kimliği ve kaynağı; şube kipinde şubenin ve
     // işletme genelinin
-    db
-      .select({ id: s.invoices.id, source: s.invoices.source })
-      .from(s.invoices)
-      .where(and(eq(s.invoices.unpaid, true), invoiceScopeWhere(area))),
+    sharedShownFor(area).then((sharedOn) =>
+      db
+        .select({ id: s.invoices.id, source: s.invoices.source })
+        .from(s.invoices)
+        .where(and(eq(s.invoices.unpaid, true), invoiceScopeWhere(area, sharedOn))),
+    ),
     // Son ödenenler: şube kipinde öbür şubenin ve şubesi seçilmemiş faturası ve faturasız borcun (cari) ödemesi yok
     loadRecentPaid(area),
     // Haftalık özetin satırı; okunamazsa satır gösterilmez, sayfa açılır
@@ -105,7 +107,7 @@ async function RemindersContent() {
 
   return (
     <RemindersClient
-      scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} />}
+      scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} hidden={sharedHidden} />}
       branches={{
         options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: b.name })),
         // Yeni ödeme seçili fiziksel şubenin; "Tümü" ya da online kanalda tek etkin fiziksel şube varsa o, birden çoksa

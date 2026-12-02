@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Notice, NoticeLink } from "@/components/ui/notice";
+import { sharedRecordsNote } from "@/lib/branch-view";
 import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { dateTR, num, tl } from "@/lib/format";
 import type { UpcomingItem } from "@/lib/reminders";
@@ -10,14 +11,22 @@ import { unassignedText } from "@/lib/upcoming-scope";
 
 /**
  * Ödemeler'in şube kipi (şube ayrımı D parça 4; docs/SUBE.md › Şube ayrımı): ekranın çipi (sayfa verir), şubesi
- * seçilmemiş faturaların sayısı ve firmanın faturasız borçlarının katlı "İşletme geneli" bölümü. "Tümü"de ve firma
- * kipinde yalnız çip (çip de "Tümü"de çizilmez). Sunucu bileşeni; Ödemeler'in istemci parçası başlığın altına koyar.
+ * seçilmemiş faturaların sayısı ve firmanın faturasız borçlarının katlı "İşletme geneli" bölümü ("Tutarla göster" kipinde).
+ * "Yalnız not" kipinde (varsayılan; şube ayrımı 2) işletme geneli ödeme, fatura ve faturasız borç listede değil, tek satırda:
+ * "N işletme geneli kayıt · Tümü'de" (`hidden`; tutar ve ad yok). "Tümü"de ve firma kipinde yalnız çip (çip de "Tümü"de
+ * çizilmez). Sunucu bileşeni; Ödemeler'in istemci parçası başlığın altına koyar.
  */
-export function PaymentsBranchArea({ chip, shared, unassigned }: { chip: ReactNode; shared: readonly UpcomingItem[]; unassigned: { count: number; total: number } }) {
+export function PaymentsBranchArea({ chip, shared, unassigned, hidden = 0 }: { chip: ReactNode; shared: readonly UpcomingItem[]; unassigned: { count: number; total: number }; hidden?: number }) {
   const sharedTotal = Math.round(shared.reduce((a, i) => a + (i.amount ?? 0), 0) * 100) / 100;
   return (
     <>
       {chip}
+      {hidden > 0 ? (
+        <Notice tone="neutral" size="sm" className="mb-4" title={sharedRecordsNote(hidden)}>
+          İşletme geneli ödemeler, faturalar ve faturasız borç bu şubenin listesine ve toplamlarına girmez.{" "}
+          <NoticeLink href={`/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}`}>Tümü&apos;nde görün</NoticeLink>
+        </Notice>
+      ) : null}
       {unassigned.count > 0 || shared.length ? (
         <div className="mb-4 space-y-3">
           {unassigned.count > 0 ? (

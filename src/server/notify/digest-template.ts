@@ -81,15 +81,15 @@ export function digestHoldsPart(holds: DigestInvoiceRefs["holds"]): DigestInvoic
 
 /**
  * Şubeye bağlı alıcı grubunun fatura bölümü (şube ayrımı doğrulaması, 27 Kasım 2026): yeni faturalar ve kontrol
- * bekleyenler grubun şubelerinin ve işletme genelinin (şubesi seçilmemiş fatura her gruba: ödemelerin kuralı,
- * `digestItemBranch` + `digestItemInGroup`), onay bekleyen fiyatlar önerinin faturasının şubesiyle (`holdInScope`:
+ * bekleyenler yalnız grubun şubelerinin (işletme geneli ve şubesi seçilmemiş fatura firmaya giden e-postada; şube ayrımı 3,
+ * 2 Aralık 2026: `digestItemBranch` + `digestItemInGroup`), onay bekleyen fiyatlar önerinin faturasının şubesiyle (`holdInScope`:
  * şubesi boş faturanın önerisi her gruba). Eşitleme hatası hesabın (her grupta); kasadan faturalı alımları çağıran süzer.
  * Önceden yalnız kasadan faturalı alımlar süzülüyordu: Marina'ya bağlı alıcıların e-postası Tuzla'nın yeni faturasını
  * adıyla ve tutarıyla listeliyor, sayılara katıyordu. Boş grup (bütün şubeler) olduğu gibi
  */
-export function groupInvoiceSection(invoices: DigestInvoices, refs: DigestInvoiceRefs, branchIds: readonly string[]): DigestInvoices {
+export function groupInvoiceSection(invoices: DigestInvoices, refs: DigestInvoiceRefs, branchIds: readonly string[], hasFirmGroup = true): DigestInvoices {
   if (!branchIds.length) return invoices;
-  const inGroup = (ref: InvoiceBranchRef | undefined) => digestItemInGroup(ref && ref.branchId && !ref.companyWide ? ref.branchId : null, branchIds);
+  const inGroup = (ref: InvoiceBranchRef | undefined) => digestItemInGroup(ref && ref.branchId && !ref.companyWide ? ref.branchId : null, branchIds, hasFirmGroup);
   const review = refs.review.filter(inGroup);
   return {
     ...invoices,

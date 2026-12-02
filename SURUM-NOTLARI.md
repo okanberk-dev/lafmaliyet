@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.10.0 (2 Aralık 2026)
+
+**Şubeler**
+- Bir şube seçiliyken ödemeler, faturalar, tedarikçi bakiyeleri, nakit planı ve stok değeri artık yalnız o şubeninkini gösteriyor; bütün işletmeye ait kayıtlar (ortak ödeme, fatura, gider, sabit gider ve yatırım) listeye ve toplama girmiyor, yerinde "N işletme geneli kayıt · Tümü'de" diye tek satır not çıkıyor. Hesabım'daki "İşletme geneli kayıtlar" ayarını "Tutarla göster"e alırsanız eskisi gibi görünür; Tümü seçiliyken hiçbir şey değişmedi ve şubenin kârı iki durumda da aynı. Muhasebeci hesabı dahil bütün ekranların varsayılanı "yalnız seçili şube" oldu; daha önce kendi tercihini kaydetmiş hesaplar değişmedi. Ayrıca şube seçiliyken İşlem geçmişi, Son gönderimler, zilin kapalı gün satırları ve sayım uyarısı yalnız o şubeninkini gösteriyor, Tutarlılık bulguları yerine "N bulgu · Tümü'de" notu çıkıyor ve sabah e-postası şubeye bağlı alıcıya yalnız kendi şubesinin ödemelerini ve faturalarını gönderiyor (ortak olanlar bütün işletmeye giden e-postada). Soldaki şube seçicinin altında, bir ekran firma geneline alınmışsa "N ekran firma geneli · Hesabım" yazıyor.
+
 ## 0.9.0 (2 Aralık 2026)
 
 **Eski kasa**

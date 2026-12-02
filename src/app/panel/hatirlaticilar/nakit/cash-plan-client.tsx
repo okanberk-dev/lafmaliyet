@@ -158,7 +158,7 @@ export function CashPlanClient({
                 label="Net akış"
                 value={signed(totals.net)}
                 tone={totals.net < 0 ? "bad" : "good"}
-                sub={`İşletme geneli ${tl(flow.sharedTotal)} ayrıca`}
+                sub={flow.hidden ? "İşletme geneli ödemeler Tümü'de" : `İşletme geneli ${tl(flow.sharedTotal)} ayrıca`}
               />
             ) : opening ? (
               <Stat

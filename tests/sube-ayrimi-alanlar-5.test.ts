@@ -98,9 +98,13 @@ test("kaynak: iki alan areaScope ile okur, ekranlar çipini çizer, firma geneli
   assert.match(tut, /const scope = await areaScope\("tutarlilik"\);/);
   assert.match(tut, /loadDataset\(\{ scope \}\)/);
   assert.match(tut, /pendingWasteSummary\(\{ month, scope \}\)/);
-  assert.match(tut, /scopeBadge=\{branchMode \? "Firma geneli" : null\}/);
+  // Bulguların şubesi yok: şube kipinde liste yok, yalnız sayı ("N bulgu · Tümü'de"; şube ayrımı 3)
+  assert.match(tut, /\{branchMode \? \(/);
+  assert.match(tut, /bulgu · Tümü'de/);
+  assert.match(tut, /scopeBadge=\{null\}/);
   assert.match(read("src/server/data/dataset.ts"), /\/\/ şube-ayrımı: alan\.stok_degeri\n {4}areaScope\("stok_degeri"\)\.then\(loadPurchaseLots\),/);
-  assert.match(read("src/server/data/purchase-lots-query.ts"), /invoiceScopeWhere\(scope\)\)\)/);
+  assert.match(read("src/server/data/purchase-lots-query.ts"), /invoiceScopeWhere\(scope, shared\)\)\)/);
+  assert.match(read("src/server/data/purchase-lots.ts"), /queryPurchaseLots\(getDb\(\), scope, await sharedShownFor\(scope\)\)/);
   for (const [file, area] of [
     ["src/app/panel/tutarlilik/page.tsx", "tutarlilik"],
     ["src/app/panel/sayim/page.tsx", "stok_degeri"],

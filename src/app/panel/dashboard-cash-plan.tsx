@@ -43,7 +43,7 @@ export function DashboardCashPlan({ plan, flow = null, className }: { plan: Cash
             <span className={cn("text-2xl font-semibold tracking-tight tabular", totals.net < 0 ? "text-bad" : "text-good")}>{signed(totals.net)}</span>
           </p>
           <p className="text-xs text-ink-mute tabular">
-            Gelecek {tl(totals.in)} · Ödenecek {tl(out)} · İşletme geneli {tl(flow.sharedTotal)} ayrıca · vergi ve SGK Tümü&apos;de
+            Gelecek {tl(totals.in)} · Ödenecek {tl(out)} · {flow.hidden ? "İşletme geneli ödemeler Tümü'de" : `İşletme geneli ${tl(flow.sharedTotal)} ayrıca`} · vergi ve SGK Tümü&apos;de
           </p>
         </CardContent>
       </Card>

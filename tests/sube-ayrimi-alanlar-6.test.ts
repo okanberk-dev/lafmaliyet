@@ -65,14 +65,15 @@ test("Şubeleri yan yana: Yan yana kipinde ve Tümü'de bütün şubeler, Yalnı
   assert.deepEqual(viewChipText("karsilastirma", "sube", "Marina"), { title: "Marina görünümü", switchLabel: "Şubeleri yan yana göster", switchTo: "firma", firmOnly: null });
 });
 
-test("İşletme geneli giderler: Yalnız not yöneticinin varsayılanı, muhasebecinin Tutarla göster; Tümü'de gizlenecek bir şey yok", () => {
+test("İşletme geneli kayıtlar: Yalnız not yöneticinin ve muhasebecinin varsayılanı (şube ayrımı 2); Tümü'de gizlenecek bir şey yok", () => {
   assert.equal(effectiveView("ortak_gider", "admin", false, {}), "sube");
-  assert.equal(effectiveView("ortak_gider", "accountant", false, {}), "firma");
+  assert.equal(effectiveView("ortak_gider", "accountant", false, {}), "sube");
+  assert.equal(VIEW_AREAS.ortak_gider.label, "İşletme geneli kayıtlar");
   assert.equal(sharedCostsHidden(true, "sube"), true);
   assert.equal(sharedCostsHidden(true, "firma"), false);
   assert.equal(sharedCostsHidden(false, "sube"), false, "Tümü");
   assert.equal(SHARED_COSTS_NOTE, "İşletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır)");
-  assert.deepEqual(VIEW_AREAS.ortak_gider.screens, ["/panel/gelir-gider", "/panel/harcamalar", "/panel/giderler"]);
+  assert.deepEqual(VIEW_AREAS.ortak_gider.screens, ["/panel/gelir-gider", "/panel/harcamalar", "/panel/giderler", "/panel/faturalar"]);
   // Şube görünümünün notu kipe göre: "Yalnız not"ta tutar yok, "Tutarla göster"de bilgi satırı
   const noted = branchViewNote({ name: "Marina", kind: "fiziksel" }, { sharedHidden: true });
   assert.match(noted.title, /işletme geneli giderler yalnız not$/);
@@ -107,7 +108,7 @@ test("muhasebeci paketi: şubenin paketinin adı ve indirme adresi; e-posta büt
   assert.match(paket, /\/\/ şube-ayrımı: muhasebe\.paket-eposta\n\s+const \[file, notify\] = await Promise\.all\(\[withBranchScope\(ALL_BRANCHES, \(\) => packageFile\(month, now\)\)/);
   // Şubenin paketi: kasa raporları şubenin, faturalar ve harcamalar İşletme geneli giderler alanının kipiyle
   assert.match(paket, /branchWhere\(s\.cashReports\.branchId, scope\)/);
-  assert.match(paket, /sharedShown \? invoiceScopeWhere\(scope\) : branchWhere\(s\.invoices\.branchId, scope\)/);
+  assert.match(paket, /invoiceScopeWhere\(scope, sharedShown\)/);
   assert.match(paket, /sharedShown \? branchWhereWithShared\(s\.expenseEntries\.branchId, scope\) : branchWhere\(s\.expenseEntries\.branchId, scope\)/);
   assert.match(read("src/app/api/muhasebe/paket/route.ts"), /const scope = rawBranch \? parseBranchScope\(rawBranch, await listBranches\(\)\) : ALL_BRANCHES;/);
 });

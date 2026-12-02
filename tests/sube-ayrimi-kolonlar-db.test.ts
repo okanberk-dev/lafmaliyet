@@ -210,7 +210,7 @@ describe("şube ayrımı parça 3: şube sütunu gelen tablolar veritabanında",
     await assert.rejects(data.writeChecklistAnswer(tuzlaci, { ...input, branch: "marina" }, at), /Marina kontrol listesine yazamazsınız/);
   });
 
-  test("işlem geçmişi: kaydın şubesi yazımın şubesi; zilin bilgi satırları şubenin ve şubesizlerin", async () => {
+  test("işlem geçmişi: kaydın şubesi yazımın şubesi; zilin bilgi satırları yalnız şubenin (şubesizler Tümü'de)", async () => {
     const { logActivity } = await import("../src/server/actions/log");
     await signIn(ids.ali, "marina");
     await logActivity({ id: ids.ali, name: "Ali" }, "Özel gün", "Marina'da seçiliyken");
@@ -230,7 +230,8 @@ describe("şube ayrımı parça 3: şube sütunu gelen tablolar veritabanında",
     const closed = await import("../src/server/closed-days");
     const since = new Date(Date.now() - 60_000);
     const marina = await closed.closedInfoRows(since, "marina");
-    assert.deepEqual(marina.map((r) => r.detail).sort(), ["Marina'da seçiliyken", "Tümü'de", "işletme geneli"]);
+    // Şube ayrımı 3 (2 Aralık 2026): şubesiz kayıt ("işletme geneli", "Tümü'de") şubenin zilinde değil
+    assert.deepEqual(marina.map((r) => r.detail).sort(), ["Marina'da seçiliyken"]);
     assert.equal(leaks(marina), false);
     assert.equal(leaks(await closed.closedInfoRows(since, ALL_BRANCHES)), true);
   });
@@ -270,7 +271,7 @@ describe("şube ayrımı parça 3: şube sütunu gelen tablolar veritabanında",
     );
   });
 
-  test("gönderim günlüğü: Son gönderimler şubenin ve işletme genelinin", async () => {
+  test("gönderim günlüğü: Son gönderimler yalnız şubenin; şubesiz (firmaya giden) gönderim Tümü'de", async () => {
     const { recentNotifications } = await import("../src/server/notify/digest");
     await db.insert(s.notificationLog).values([
       { key: "kasa:tuzla:2026-11-26", subject: `${MARK} gün sonu`, recipients: "a@ornek.com", branchId: "tuzla" },
@@ -278,12 +279,12 @@ describe("şube ayrımı parça 3: şube sütunu gelen tablolar veritabanında",
       { key: "digest:2026-11-26", subject: "Sabah e-postası", recipients: "a@ornek.com" },
     ]);
     const marina = await recentNotifications(10, "marina");
-    assert.deepEqual(marina.map((r) => r.subject).sort(), ["Marina gün sonu", "Sabah e-postası"]);
+    assert.deepEqual(marina.map((r) => r.subject).sort(), ["Marina gün sonu"], "firmaya giden sabah e-postası şubenin listesinde değil");
     assert.equal(leaks(marina), false);
     assert.equal((await recentNotifications(10, ALL_BRANCHES)).length, 3);
   });
 
-  test("yatırımlar: şube seçiliyken şubenin ve işletme genelinin; eylem şubeyi doğrular; şube silinmez", async () => {
+  test("yatırımlar: şube seçiliyken şubenin (işletme geneli Tutarla göster'de); eylem şubeyi doğrular; şube silinmez", async () => {
     const { loadInvestments } = await import("../src/server/data/investments");
     const { investmentTotals } = await import("../src/lib/investments");
     const { saveInvestment } = await import("../src/server/actions/costs");
@@ -296,7 +297,10 @@ describe("şube ayrımı parça 3: şube sütunu gelen tablolar veritabanında",
     assert.equal(bad.ok, false);
     // Şube verilmeyen düzenleme kayıtlı şubeyi korur
     if (saved.ok) assert.ok((await saveInvestment({ id: saved.data.id, name: "Marina kahve makinesi", amount: 1200, date: "2026-11", note: null })).ok);
-    const marina = await loadInvestments("marina");
+    // İşletme geneli kayıtlar "Yalnız not" kipinde (varsayılan; şube ayrımı 2): işletme geneli yatırım şubenin listesinde yok
+    const marinaNote = await loadInvestments("marina");
+    assert.deepEqual(marinaNote.map((i) => [i.name, i.branchId]), [["Marina kahve makinesi", "marina"]]);
+    const marina = await loadInvestments("marina", undefined, true);
     assert.deepEqual(marina.map((i) => [i.name, i.branchId]), [
       ["Marina kahve makinesi", "marina"],
       ["Ortak yazılım", null],

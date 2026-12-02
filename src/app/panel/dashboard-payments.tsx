@@ -33,12 +33,24 @@ function typeLabel(i: UpcomingItem): string {
  * okunur, "Bu ayın işleri" de aynısını kullanır). Takvim yaprağı, aciliyet rengi ve tek dokunuşla "Ödendi"
  * (8 saniye geri alınabilir). Yoksa hiç görünmez; sayfa sakin kalsın.
  */
-export function DashboardPayments({ items, className }: { items: UpcomingItem[]; className?: string }) {
+export function DashboardPayments({ items, note, noteHref, className }: { items: UpcomingItem[]; /** Şube seçiliyken "Yalnız not" kipinde (şube ayrımı 2): kartta tek satır not ("N işletme geneli kayıt · Tümü'de"); tutar ve ad yok */ note?: string; noteHref?: string; className?: string }) {
   const [visible, hide] = useOptimistic(items, (state, key: string) => state.filter((i) => itemKey(i) !== key));
   const { busy, pay } = usePaymentActions(hide);
   const nearAll = visible.filter((i) => i.status !== "later");
   const near = nearAll.slice(0, 4);
-  if (!near.length) return null;
+  const noteLine = note ? (
+    <p className="px-1 text-[13px] leading-5 text-ink-mute">
+      {noteHref ? (
+        <Link href={noteHref} className="rounded underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none">
+          {note}
+        </Link>
+      ) : (
+        note
+      )}
+    </p>
+  ) : null;
+  // Yaklaşan ödeme yoksa kart çizilmez; yalnız işletme geneli not varsa tek satır
+  if (!near.length) return noteLine;
   const overdue = nearAll.filter((i) => i.status === "overdue");
   const sum = (list: UpcomingItem[]) => list.reduce((a, i) => a + (i.amount ?? 0), 0);
   const total = sum(nearAll);
@@ -98,6 +110,7 @@ export function DashboardPayments({ items, className }: { items: UpcomingItem[];
             );
           })}
         </ul>
+        {noteLine ? <div className="mt-3">{noteLine}</div> : null}
       </CardContent>
     </Card>
   );

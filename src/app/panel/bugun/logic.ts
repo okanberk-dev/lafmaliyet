@@ -4,6 +4,7 @@
 // personel için hiç yüklenmez. Satırların kuralları ve yeni satır ekleme: docs/BUGUN.md. Testler: tests/bugun.test.ts.
 
 import { ALL_BRANCHES, BRANCH_PARAM, CHANNEL_NO_TILL } from "@/lib/branches";
+import { sharedRecordsNote } from "@/lib/branch-view";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
 import {
   branchDayKey,
@@ -187,6 +188,11 @@ export interface DayFacts {
   system?: { title: string; body: string }[] | null;
   /** Ödemeler & hatırlatıcılar listesi (loadUpcoming); null: okunamadı */
   payments?: UpcomingItem[] | null;
+  /**
+   * Şube seçiliyken "Yalnız not" kipinde (şube ayrımı 2) listeye girmeyen, zamanı gelmiş işletme geneli ödemelerin sayısı:
+   * Ödemeler satırında tek satır not ("N işletme geneli kayıt · Tümü'de"); tutar ve ad yok. Yoksa ya da 0 not yok
+   */
+  paymentsSharedHidden?: number;
   /**
    * Geciken hakedişler (yemek kartı ve platformlar; src/server/data/commission.ts loadOverduePayouts): kanal, satış ayı
    * ve son gün, en eski son gün önce
@@ -771,6 +777,7 @@ const paymentsRow: Row = (f) => {
   const base = { key: "odeme" as const, title: "Ödemeler", href: "/panel/hatirlaticilar" };
   const items = f.payments;
   if (!items) return { ...base, status: "later", badge: "Okunamadı", detail: "Ödeme listesi şu an okunamadı.", action: "Ödemeler" };
+  const note = f.paymentsSharedHidden ? ` ${sharedRecordsNote(f.paymentsSharedHidden)}.` : "";
   const overdue = items.filter((i) => i.status === "overdue");
   const today = items.filter((i) => i.status === "today");
   const soon = items.filter((i) => i.status === "soon");
@@ -779,7 +786,7 @@ const paymentsRow: Row = (f) => {
       ...base,
       status: "warn",
       badge: `${num(overdue.length)} gecikti`,
-      detail: `${num(overdue.length)} ödeme gecikti${amountOf(overdue)}. Ödendiyse işaretleyin.${today.length ? ` Bugün: ${num(today.length)} ödeme${amountOf(today)}.` : ""}`,
+      detail: `${num(overdue.length)} ödeme gecikti${amountOf(overdue)}. Ödendiyse işaretleyin.${today.length ? ` Bugün: ${num(today.length)} ödeme${amountOf(today)}.` : ""}${note}`,
       action: "Ödemelere bak",
     };
   }
@@ -788,9 +795,9 @@ const paymentsRow: Row = (f) => {
       .slice(0, 2)
       .map((i) => i.title)
       .join(", ")}${today.length > 2 ? "…" : ""}`;
-    return { ...base, status: "todo", badge: "Bugün", detail: `${num(today.length)} ödeme bugün${amountOf(today)}: ${titles}`, action: "Ödemelere bak" };
+    return { ...base, status: "todo", badge: "Bugün", detail: `${num(today.length)} ödeme bugün${amountOf(today)}: ${titles}${note}`, action: "Ödemelere bak" };
   }
-  return { ...base, status: "done", detail: `Bugün ödenecek yok.${soon.length ? ` Yaklaşan ${num(soon.length)} ödeme${amountOf(soon)}.` : ""}`, action: "Ödemeler" };
+  return { ...base, status: "done", detail: `Bugün ödenecek yok.${soon.length ? ` Yaklaşan ${num(soon.length)} ödeme${amountOf(soon)}.` : ""}${note}`, action: "Ödemeler" };
 };
 
 /**

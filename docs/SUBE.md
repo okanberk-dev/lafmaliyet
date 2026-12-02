@@ -600,7 +600,7 @@ veritabanı `tests/fatura-sube-db.test.ts`):
 | Hâl | Sütunlar | Tek şube seçiliyken | Gelir-gider |
 |---|---|---|---|
 | Şube (Tuzla, Marina, laffogato.net) | `invoices.branch_id` | Yalnız o şubede | Şubenin hücresinde; Tümü'nün şube kırılımında şubenin sütununda |
-| **İşletme geneli** (bilinçli: muhasebe, ortak hizmet) | `branch_id` boş, `company_wide` açık | Her şubede, "İşletme geneli" rozetiyle | Şubede "İşletme geneli payı (bilgi)" satırında; Tümü'de bir kez |
+| **İşletme geneli** (bilinçli: muhasebe, ortak hizmet) | `branch_id` boş, `company_wide` açık | **İşletme geneli kayıtlar** alanının kipiyle ([şube ayrımı 2](#işletme-geneli-kayıtlar-şube-seçiliyken-yalnız-not-şube-ayrımı-2-ve-3-2-aralık-2026)): "Yalnız not"ta (varsayılan) listede, toplamda ve sayıda yok, yalnız "N işletme geneli fatura · Tümü'de" notu; "Tutarla göster"de "İşletme geneli" rozetiyle | Şubede "İşletme geneli payı (bilgi)" satırında ("Tutarla göster"de); Tümü'de bir kez |
 | **Şubesi seçilmemiş** | ikisi de boş | Görünmez; uyarı sayar | Tümü'de sayılır (şube kırılımında İşletme geneli sütununda); hiçbir şubede yok |
 
 - **Yeni fatura** (eşitleme, `newInvoiceBranch`): önce **tedarikçinin varsayılan şubesi** (Tedarikçiler › Düzenle ›
@@ -620,9 +620,8 @@ veritabanı `tests/fatura-sube-db.test.ts`):
   pencere) yazar; "Seçilen şube tedarikçinin varsayılanı da olsun" açıkken kart da güncellenir (tarih kanıtı kartı
   değiştirmez). Tek şube seçiliyken Faturalar ve Paraşüt ekranı "N faturanın şubesi seçilmemiş" uyarısını gösterir.
 - **Süzülenler**: Faturalar (liste ve toplamlar), Gelir-gider, Genel bakış ve Maliyet (`loadModel`; `invoiceScopeWhere`,
-  `src/server/invoice-scope.ts`), Paraşüt ekranının fatura sayıları ve bekleyen ürünleri, tahmini stok (yalnız Marina'nın
-  faturaları). Tedarikçiler'de bakiye ve ödemeler firma kipinde **firma geneli**, şube kipinde şubenin ve işletme genelinin
-  faturalarıyla (27 Kasım 2026, [şube ayrımı parça 4](#alanlar-ödemeler-nakit-planı-tedarikçiler-komisyon-parça-4));
+  `src/server/invoice-scope.ts`; ikinci parametre işletme geneli faturaların kipi), Paraşüt ekranının fatura sayıları ve bekleyen ürünleri, tahmini stok (yalnız Marina'nın
+  faturaları). Tedarikçiler'de bakiye ve ödemeler firma kipinde **firma geneli**, şube kipinde şubenin faturalarıyla (işletme geneli faturalar "Tutarla göster"de) (27 Kasım 2026, [şube ayrımı parça 4](#alanlar-ödemeler-nakit-planı-tedarikçiler-komisyon-parça-4));
   tedarikçi sayfası her faturanın şubesini rozetinde yazar. Vergi ve KDV firma geneli (bütün faturalar; şubeye bölünmez);
   Nakit planı ve Ödemeler kişinin şube görünümüyle.
 - **Geçiş** (`0087_fatura_sube`, `0088_fatura_sube_veri`, `0089`): tahminle şube yazılmadı. Ayrı Paraşüt hesabından
@@ -801,14 +800,14 @@ geneli**: vergi, SGK, muhasebe gibi). Sabit giderdeki kuralın aynısı:
 
 | Ne | Kural |
 |---|---|
-| Ödemeler listesi, Bugün, zil, Genel bakış'ın "Yaklaşan ödemeler" kartı ve gecikme satırı | Tek şube seçiliyken **o şubenin ve işletme genelinin** hatırlatıcıları; "Tümü"nde hepsi, şubeye ait olanın başlığında şubesi ("Kira · Marina") |
+| Ödemeler listesi, Bugün, zil, Genel bakış'ın "Yaklaşan ödemeler" kartı ve gecikme satırı | Tek şube seçiliyken **o şubenin** hatırlatıcıları; işletme geneli (şubesiz) hatırlatıcılar yalnız İşletme geneli kayıtlar "Tutarla göster" kipindeyse (varsayılan "Yalnız not": listede, toplamda ve sayıda yok, tek satır "N işletme geneli kayıt · Tümü'de"; zil "N işletme geneli ödeme yaklaşıyor · Tümü'de" der); "Tümü"nde hepsi, şubeye ait olanın başlığında şubesi ("Kira · Marina") |
 | Yeni hatırlatıcı | Formdaki **Şube**; varsayılanı seçili fiziksel şube; "Tümü"nde tek etkin fiziksel şube varsa o, birden çoksa sorulur (işletme geneli yalnız açıkça seçilince) |
-| Sabit giderden ekle | Kalemin şubesi (Marina'nın kirası Marina'nın ödemesi). Tek şube seçiliyken adaylar şubenin ve işletme genelinin kalemleri; "Tümü"de kalemin şubesi rozette |
+| Sabit giderden ekle | Kalemin şubesi (Marina'nın kirası Marina'nın ödemesi). Tek şube seçiliyken adaylar şubenin kalemleri; işletme geneli kalemler yalnız İşletme geneli kayıtlar "Tutarla göster" kipindeyse (`loadFixedForReminders`); "Tümü"de kalemin şubesi rozette |
 | Ertele (tekrar eden) | Ertelenen dönemin tek seferlik kopyası serinin şubesinde kalır; önceden kopya işletme geneli iniyor, Marina'nın kirası Tuzla'nın Ödemeler'inde görünüyordu (denetim 21 Kasım #17) |
-| Ödenmemiş faturalar ve cari | Ödemeler ve faturalar alanının kipiyle (27 Kasım 2026, [şube ayrımı parça 4](#alanlar-ödemeler-nakit-planı-tedarikçiler-komisyon-parça-4)): şube kipinde şubenin ve işletme genelinin faturaları, şubesi seçilmemiş fatura "N faturanın şubesi seçilmemiş" sayısında, faturasız borç (cari) katlı "İşletme geneli" bölümünde; firma kipinde ve "Tümü"de hepsi |
+| Ödenmemiş faturalar ve cari | Ödemeler ve faturalar alanının kipiyle (27 Kasım 2026, [şube ayrımı parça 4](#alanlar-ödemeler-nakit-planı-tedarikçiler-komisyon-parça-4)): şube kipinde şubenin faturaları (işletme geneli fatura ve faturasız borç "Tutarla göster"de: işletme geneli fatura listede, faturasız borç (cari) katlı "İşletme geneli" bölümünde; "Yalnız not"ta yalnız sayı), şubesi seçilmemiş fatura "N faturanın şubesi seçilmemiş" sayısında; firma kipinde ve "Tümü"de hepsi |
 | Kasadan tedarikçiye işlenmemiş ödemeler (Teslim, fişsiz alışveriş) | Cari işletme genelidir, **kasa satırı şubenindir** (24 Kasım 2026): zilin sayısı, Tedarikçiler'in uyarısı ve tedarikçinin şeritleri tek şube seçiliyken yalnız o şubenin kasasınınkini gösterir, öbürlerini "Öbür şubenin kasasında N satır daha" diye söyler; birden çok kasa açıkken satır kasasının adını yazar. Liste süzülmez: Tuzla'nın kasasından ödenmiş fatura Marina'da da "kasadan ödenmiş olabilir" diye sessizdir (`cariHints`) |
 | Kasadan faturalı alımlar (e-Arşiv, fatura) | Kasanın şubesinde: zil, Bugün, Genel bakış'ın ayın işleri ve Faturalar › Kontrol bekleyen seçili şubenin kasasından çıkanları gösterir (`scopeCashOutInvoiceState`); birden çok kasa açıkken satır "Kasa 24 Kas · Marina" yazar. Eşleştirme işletme geneli (fatura şubesizdir); bütün şubelerin sabah e-postası bütün şubeler, şubeye bağlı adresin sabah e-postası yalnız şubenin |
-| Sabah e-postası, haftalık özet | Bütün ödemeler: para işletmenindir, vergi şubeye bölünmez (`loadUpcoming` şubesiz çağrılır). Sabah e-postasında şubeye bağlı bildirim adresi yalnız şubenin ve işletme genelinin ödemelerini, 27 Kasım'dan beri şubesine seçilmiş faturaları da yalnız o şubenin alıcısı alır (işletme geneli ve şubesi seçilmemiş fatura her gruba; alıcı grupları yukarıda, Şube kapsamı C'de). Nakit planı kişinin şube görünümüyle ([şube ayrımı parça 4](#alanlar-ödemeler-nakit-planı-tedarikçiler-komisyon-parça-4)) |
+| Sabah e-postası, haftalık özet | Bütün ödemeler: para işletmenindir, vergi şubeye bölünmez (`loadUpcoming` şubesiz çağrılır). Sabah e-postasında şubeye bağlı bildirim adresi yalnız şubenin ödemelerini ve şubesine seçilmiş faturaları alır; işletme geneli ve şubesi seçilmemiş kalem şube grubuna girmez, firmaya giden e-postadadır (2 Aralık 2026, şube ayrımı 3; önceden her gruba giderdi; alıcı grupları yukarıda, Şube kapsamı C'de). Nakit planı kişinin şube görünümüyle ([şube ayrımı parça 4](#alanlar-ödemeler-nakit-planı-tedarikçiler-komisyon-parça-4)) |
 
 Var olan hatırlatıcılar işletme geneli kaldı; şubeye ait olanı yönetici formdan taşır.
 
@@ -849,17 +848,17 @@ okunur **Her zaman firma geneli** listesi (gerekçeleriyle). Seçim hemen kayded
 
 | Alan (kimlik) | Yalnız şube kipinde | Firma geneli kalan | Muhasebecinin varsayılanı |
 |---|---|---|---|
-| Ödemeler ve faturalar (`odemeler`) | Şubenin ve işletme genelinin hatırlatıcıları, şubeye seçilmiş faturalar; Bugün, zil, Genel bakış, e-posta | Faturasız cari borç, dağıtılmamış ödeme ("İşletme geneli" bölümü) | Yalnız şube |
-| Nakit planı (`nakit`) | "Şubenin nakit akışı": şubenin satış tahmini, kasa devri, ödemeleri, faturaları, maaşları, sabit giderleri; işletme geneli tek satır ("Net akış"). Vergi ve SGK yok: "Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür" | Açılış bakiyesi, vergi ve SGK ödemeleri | Firma geneli |
-| Tutarlılık (`tutarlilik`) | Şubenin satışı, Z'si, reçete kullanımı, sayımı, zayisi; alım yalnız şubeye seçilmiş faturalardan | Bulgular (şube sütunu yok) | Firma geneli |
-| Tedarikçi bakiyeleri (`tedarikciler`) | Şubenin faturaları, onlara ödemeler, şubenin kasasından ödemeler; "İşletme geneli" satırı | — | Firma geneli |
-| Stok değeri, FIFO (`stok_degeri`) | Şubenin ve işletme genelinin faturalarındaki partiler | — | Firma geneli |
-| Komisyon ve hakediş (`komisyon`) | Şubenin payı ana görünüm, firmanın raporu katlı ekte | — | (ekran kapalı) |
-| Şubeleri yan yana (`karsilastirma`) | Kipler **Yalnız seçili şube \| Yan yana** | — | (ekran kapalı) |
-| İşletme geneli giderler (`ortak_gider`) | Kipler **Yalnız not \| Tutarla göster**; "Yalnız not": "İşletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır)", tutar yok | — | Tutarla göster |
+| Ödemeler ve faturalar (`odemeler`) | Şubenin hatırlatıcıları, şubeye seçilmiş faturalar; Bugün, zil, Genel bakış, e-posta. İşletme geneli olanlar İşletme geneli kayıtlar alanına göre | Faturasız cari borç, dağıtılmamış ödeme | Yalnız şube |
+| Nakit planı (`nakit`) | "Şubenin nakit akışı": şubenin satış tahmini, kasa devri, ödemeleri, faturaları, maaşları, sabit giderleri; işletme geneli tek satır ("Net akış"). Vergi ve SGK yok: "Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür" | Açılış bakiyesi, vergi ve SGK ödemeleri | Yalnız şube |
+| Tutarlılık (`tutarlilik`) | Şubenin satışı, Z'si, reçete kullanımı, sayımı, zayisi; alım yalnız şubeye seçilmiş faturalardan | Bulgular (şube sütunu yok; şube görünümünde yalnız sayısı) | Yalnız şube |
+| Tedarikçi bakiyeleri (`tedarikciler`) | Şubenin faturaları, onlara ödemeler, şubenin kasasından ödemeler; "İşletme geneli" satırı ("Yalnız not"ta yalnız sayı) | — | Yalnız şube |
+| Stok değeri, FIFO (`stok_degeri`) | Şubeye seçilmiş faturalardaki partiler (işletme geneli fatura "Tutarla göster"de) | — | Yalnız şube |
+| Komisyon ve hakediş (`komisyon`) | Şubenin payı ana görünüm; firmanın raporu "Tutarla göster"de katlı ekte, "Yalnız not"ta tek satır not | — | Yalnız şube (ekran kapalı) |
+| Şubeleri yan yana (`karsilastirma`) | Kipler **Yalnız seçili şube \| Yan yana** | — | Yalnız şube (ekran kapalı) |
+| İşletme geneli kayıtlar (`ortak_gider`; önceki adı "İşletme geneli giderler") | Kipler **Yalnız not \| Tutarla göster**; "Yalnız not": işletme geneli ödeme, fatura, harcama, sabit gider ve yatırım listede, toplamda ve sayıda yok, tek satır not; tutar yok | — | Yalnız şube (varsayılan "Yalnız not") |
 
-- **Yönetici**: her alanda varsayılan "Yalnız şube" (kart ve çip). **Muhasebeci**: kart ve çip, varsayılanı yukarıdaki
-  sütun; kartında yalnız açabildiği ekranların alanları (İşletme geneli giderler; Vergi'nin alanı yok). **Müdür ve şubesine kilitli
+- **Yönetici**: her alanda varsayılan "Yalnız şube" (kart ve çip). **Muhasebeci**: kart ve çip, varsayılanı yönetici gibi
+  (2 Aralık 2026'dan beri her alan "Yalnız şube"; önceden dört alan firma geneliydi, tercihi yazılmış hesap değişmez); kartında yalnız açabildiği ekranların alanları (İşletme geneli kayıtlar; Vergi'nin alanı yok). **Müdür ve şubesine kilitli
   personel**: kart yerine tek satır ("Hesabınız Marina şubesine bağlı: her ekran yalnız Marina'yı gösterir."), çip yok, her
   alan "Yalnız şube"; eylem reddeder ("Hesabınız şubenize bağlı"). **Şubesiz personel**: kart yok (para ekranı yok),
   varsayılan geçer. Tek şube açıkken kart yok (seçici de çizilmez).
@@ -1093,13 +1092,13 @@ Müdür ve şubesine kilitli personel hep şube kipindedir (tercih okunmaz).
 
 | Alan | Yalnız şube kipinde | İşletme geneli (firmanın, ayrı satırda) |
 |---|---|---|
-| **Ödemeler ve faturalar** (`odemeler`): Ödemeler, Bugün, zil, Genel bakış'ın "Yaklaşan ödemeler" kartı ve gecikme satırı, bağlantının `odemeler` aracı | Şubenin ve işletme genelinin hatırlatıcıları ve faturaları (`invoiceInScope`). Şubesi seçilmemiş faturalar listede değil: "N faturanın şubesi seçilmemiş · tutar" uyarısı Faturalar'a götürür. Son ödenenler şubenin ve işletme genelinin faturaları ve hatırlatıcıları (`loadRecentPaid(kapsam)`), Son gönderimler ve bildirim adresleri şubenin ve bütün şubelerin (`loadRecipientsInScope`). Zilin kapalı aya düşen kayıtları şubenin (`heldCounts(db, kapsam)`) | Faturasız borç (cari): katlı **İşletme geneli** bölümü ("İşletme geneli · 2 faturasız borç · tutar"); şubenin listesine ve toplamlarına girmez. Genel bakış'ın cari uyarıları (faturası gelmeyen alım) yalnız firma kipinde ve "Tümü"de |
-| **Nakit planı** (`nakit`): ekran, Genel bakış'ın kartı, `odemeler` aracının nakit planı | **Şubenin nakit akışı** (`loadAreaCashPlan`): şubenin satış tahmini ve kasa devri; şubenin hatırlatıcıları, şubeye seçilmiş faturaları, personelinin maaşı, şubenin kendi sabit giderleri ve mal tahmini. Açılış bakiyesi yok: hafta satırı "Net akış" yazar, karo "Net akış" | Her haftanın **İşletme geneli** satırı (firmanın planından: işletme geneli hatırlatıcı ve fatura, faturasız borç; en büyük üç kalemiyle), şubenin akışına girmez. "Elinizdeki para · Firma geneli" karosu firmanın bakiyesini bilgi olarak yazar (`nakit.bakiye`). Şubesi seçilmemiş fatura hiçbir şubenin akışında yok. Vergi ve SGK (KDV, KDV-2, muhtasar, geçici ve kurumlar vergisi, damga, SGK; vergi ve SGK hatırlatıcıları da) ne şubenin akışında ne bu satırda: "Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür" ([Vergi şubeye bölünmez](#vergi-şubeye-bölünmez-sahibin-kararı-27-kasım-2026)) |
-| **Tedarikçi bakiyeleri** (`tedarikciler`): Tedarikçiler, tedarikçinin sayfası, `tedarikci_ozeti`, ödeme talebi | Kalan borç, vade, 7 gün ve Bu ay ödenen şubenin ve işletme genelinin faturalarıyla (faturanın kalanı ona sayılan ödemeler düşülmüş); ödemeler: şubenin kasasından yapılanın tamamı, öbür ödemenin şubenin faturalarına sayılan kısmı (`branchAccountOf`, src/lib/cari/branch-account.ts). Kapsamda hiçbir şeyi olmayan tedarikçi listede yok (sayfası adresiyle açılır). Ödeme talebi "Ödeme talebi · L'Affogato · Marina" başlar, faturasız alım ve hesaptaki para talebe girmez | Faturasız borç ve hesaptaki (hiçbir kaleme sayılmamış) para: listenin ve sayfanın üstündeki **İşletme geneli** satırı. Şube bakiyeleri + işletme geneli = tedarikçinin carisi ("Tümü"de; şubesi seçilmemiş faturalar yalnız orada). Cari hareketleri, ekstre ve bağlama pencereleri firmanın tek hesabıyla çalışır |
-| **Komisyon ve hakediş** (`komisyon`): ekran, zil, Bugün'ün Hakedişler satırı | Ana görünüm şubenin payı (şube satışı × işletmenin oranı) ve **şubenin o ay satışı olan kanalların** bekleyen hakedişi (`scopeCommissionReport`: kanalın kendi satışı ya da grubun Z'si). Zil ve Bugün aynı süzgeçle: öbür şubenin kullandığı kanalın gecikmesi bu şubede görünmez | İşletmenin raporu (komisyon faturaları, oranlar, bütün kanalların kartları, kanalı bulunamayan faturalar) katlı **İşletmenin raporu** bölümünde. Oran ve hakediş tutarı hep işletmenin (`komisyon.oran`). Sabah e-postasının kutusu firmanın (`eposta.firma`) |
+| **Ödemeler ve faturalar** (`odemeler`): Ödemeler, Bugün, zil, Genel bakış'ın "Yaklaşan ödemeler" kartı ve gecikme satırı, bağlantının `odemeler` aracı | Şubenin hatırlatıcıları ve faturaları (`invoiceInScope`); işletme geneli hatırlatıcı, fatura ve faturasız borç İşletme geneli kayıtlar "Tutarla göster" kipindeyse (2 Aralık 2026; varsayılan "Yalnız not": tek satır not). Şubesi seçilmemiş faturalar listede değil: "N faturanın şubesi seçilmemiş · tutar" uyarısı Faturalar'a götürür. Son ödenenler şubenin faturaları ve hatırlatıcıları (`loadRecentPaid(kapsam)`), Son gönderimler yalnız şubenin kaydı (şube ayrımı 3), bildirim adresleri şubenin ve bütün şubelerin (`loadRecipientsInScope`). Zilin kapalı aya düşen kayıtları şubenin (`heldCounts(db, kapsam, işletmeGeneli)`) | Faturasız borç (cari): "Tutarla göster"de katlı **İşletme geneli** bölümü ("İşletme geneli · 2 faturasız borç · tutar"), "Yalnız not"ta yalnız sayı; şubenin listesine ve toplamlarına girmez. Genel bakış'ın cari uyarıları (faturası gelmeyen alım) yalnız firma kipinde ve "Tümü"de |
+| **Nakit planı** (`nakit`): ekran, Genel bakış'ın kartı, `odemeler` aracının nakit planı | **Şubenin nakit akışı** (`loadAreaCashPlan`): şubenin satış tahmini ve kasa devri; şubenin hatırlatıcıları, şubeye seçilmiş faturaları, personelinin maaşı, şubenin kendi sabit giderleri ve mal tahmini. Açılış bakiyesi yok: hafta satırı "Net akış" yazar, karo "Net akış" | Her haftanın **İşletme geneli** satırı (firmanın planından: işletme geneli hatırlatıcı ve fatura, faturasız borç; "Tutarla göster"de en büyük üç kalemiyle, "Yalnız not"ta tutar ve ad yok: "İşletme geneli ödemeler Tümü'de"), şubenin akışına girmez. "Elinizdeki para · Firma geneli" karosu firmanın bakiyesini bilgi olarak yazar (`nakit.bakiye`). Şubesi seçilmemiş fatura hiçbir şubenin akışında yok. Vergi ve SGK (KDV, KDV-2, muhtasar, geçici ve kurumlar vergisi, damga, SGK; vergi ve SGK hatırlatıcıları da) ne şubenin akışında ne bu satırda: "Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür" ([Vergi şubeye bölünmez](#vergi-şubeye-bölünmez-sahibin-kararı-27-kasım-2026)) |
+| **Tedarikçi bakiyeleri** (`tedarikciler`): Tedarikçiler, tedarikçinin sayfası, `tedarikci_ozeti`, ödeme talebi | Kalan borç, vade, 7 gün ve Bu ay ödenen şubenin faturalarıyla (işletme geneli fatura "Tutarla göster"de; faturanın kalanı ona sayılan ödemeler düşülmüş); ödemeler: şubenin kasasından yapılanın tamamı, öbür ödemenin şubenin faturalarına sayılan kısmı (`branchAccountOf`, src/lib/cari/branch-account.ts). Kapsamda hiçbir şeyi olmayan tedarikçi listede yok (sayfası adresiyle açılır). Ödeme talebi "Ödeme talebi · L'Affogato · Marina" başlar, faturasız alım ve hesaptaki para talebe girmez | Faturasız borç ve hesaptaki (hiçbir kaleme sayılmamış) para: listenin ve sayfanın üstündeki **İşletme geneli** satırı ("Yalnız not"ta yalnız sayı). Şube bakiyeleri + işletme geneli = tedarikçinin carisi ("Tümü"de; şubesi seçilmemiş faturalar yalnız orada). Cari hareketleri, ekstre ve bağlama pencereleri firmanın tek hesabıyla çalışır |
+| **Komisyon ve hakediş** (`komisyon`): ekran, zil, Bugün'ün Hakedişler satırı | Ana görünüm şubenin payı (şube satışı × işletmenin oranı) ve **şubenin o ay satışı olan kanalların** bekleyen hakedişi (`scopeCommissionReport`: kanalın kendi satışı ya da grubun Z'si). Zil ve Bugün aynı süzgeçle: öbür şubenin kullandığı kanalın gecikmesi bu şubede görünmez | İşletmenin raporu (komisyon faturaları, oranlar, bütün kanalların kartları, kanalı bulunamayan faturalar) "Tutarla göster"de katlı **İşletmenin raporu** bölümünde, "Yalnız not"ta tek satır "İşletmenin raporu · Tümü'de". Oran ve hakediş tutarı hep işletmenin (`komisyon.oran`). Sabah e-postasının kutusu firmanın (`eposta.firma`) |
 
-**Sabah e-postası**: şubeye bağlı alıcı grubu artık yalnız kendi şubesine seçilmiş faturaları alır (işletme geneli ve
-şubesi seçilmemiş fatura her gruba; `digestItemBranch`); firmaya giden e-posta değişmedi.
+**Sabah e-postası**: şubeye bağlı alıcı grubu yalnız kendi şubesine seçilmiş faturaları ve ödemeleri alır; işletme geneli ve
+şubesi seçilmemiş kalem şube grubuna girmez, firmaya giden e-postadadır (`digestItemBranch`, `digestItemInGroup`; 2 Aralık 2026, şube ayrımı 3); firmaya giden e-posta değişmedi.
 
 **Bağlantı ve panel asistanı**: `odemeler` ve `tedarikci_ozeti` isteğe bağlı `gorunum` alır; şube kipinde cevapta
 `isletmeGeneli` (faturasız borç, şubesi seçilmemiş faturalar, nakit planının işletme geneli toplamı, vergi ve SGK'sız; tedarikçide faturasız
@@ -1162,7 +1161,7 @@ Son iki alan ekranlarına bağlandı; dışa aktarım, muhasebeci paketi ve e-po
 tutarını gösterir ya da gizler. Bu yüzden İşletme geneli giderler okumayı değiştirmez, kaydında `areaScope` yoktur:
 `readDataset` `currentBranchView("ortak_gider")` okur ve "Yalnız not"ta işletme geneli sabit gider kalemini görünüme
 almaz; elle yazılan hücreler ve işletme geneli faturalar (mal alımı bilgisi, vergi)
-okunmaya devam eder, motor yalnız tutarlarını yazmaz (`sharedHidden`). Muhasebecinin varsayılanı "Tutarla göster".
+okunmaya devam eder, motor yalnız tutarlarını yazmaz (`sharedHidden`). Muhasebecinin varsayılanı da "Yalnız not" (2 Aralık 2026'dan beri; önceden "Tutarla göster").
 
 **Dışa aktarım** (Genel bakış'ın ve Ayarlar'ın **Dışa aktar** düğmesi; şube seçiliyken `?sube=`, Ayarlar'da yanında
 **Bütün şubeler**): satış, kasa, personel ve şubenin giderleri dosyanın şubesinin; öbür sekmeler alanlarının kipiyle
@@ -1171,11 +1170,11 @@ okunmaya devam eder, motor yalnız tutarlarını yazmaz (`sharedHidden`). Muhase
 | Sekme | Şube kipinde | Firma kipinde |
 |---|---|---|
 | Tutarlılık (Tutarlılık) | Şubenin satışı ve sayımı; alınan yalnız şubeye seçilmiş faturalardan, notuyla ("Tutarlılık kontrolü – Eylül 2026 · Marina") | Bütün şubelerin modeli ("· Firma geneli") |
-| Cari hareketleri (Tedarikçi bakiyeleri) | Faturasız borç "· İşletme geneli" yazısıyla; ödemelerden şubenin kasasından yapılanın tamamı, öbürünün şubenin faturalarına sayılan kısmı; öbür şubenin faturası adıyla yazılmaz (`loadCariExport(kapsam)`, `branchPayments`) | Firmanın bütün hareketleri |
+| Cari hareketleri (Tedarikçi bakiyeleri) | Faturasız borç "· İşletme geneli" yazısıyla ("Tutarla göster"de; "Yalnız not"ta satır yok); ödemelerden şubenin kasasından yapılanın tamamı, öbürünün şubenin faturalarına sayılan kısmı; öbür şubenin faturası adıyla yazılmaz (`loadCariExport(kapsam)`, `branchPayments`) | Firmanın bütün hareketleri |
 | Vergi | Sekme yok: Vergi bölümüyle 27 Kasım 2026'da kalktı (önce her dosyada firmanındı) | |
 | Sabit Giderler | İşletme geneli giderler "Yalnız not"ta işletme geneli kalem ve yatırım yok | "İşletme geneli" bilgi satırlarıyla |
 | Stok değeri (sayım tutarı) | Stok değeri alanının kipiyle (veri kümesi, parça 5) | |
-| Bulgular, Alım Miktarları | Her dosyada firmanın: "Firma geneli (bulgunun şubesi yok)", sütun notu | |
+| Bulgular, Alım Miktarları | Bulgular firmanın: şube dosyasında liste yok, "N bulgu · Tümü'de" (2 Aralık 2026; önceden her dosyada listelenirdi); alım miktarlarının sütun notu | Firma geneli |
 
 Faturalar sekmesi dosyanın faturalarıdır (şubenin ve işletme genelinin): KDV, Tevkifat (KDV-2) ve Tedarikçiye ödenen
 KDV sütunları ve TOPLAM'ı Tümü dosyasındaki gibi; şube dosyasında TOPLAM'ın altında tek gri satır **"KDV beyanı firma
@@ -1191,7 +1190,7 @@ oran oran toplamının altında **"KDV beyanı firma geneli: beyan için bütün
 [MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md)).
 
 **E-posta önizlemeleri**: sabah e-postasının önizlemesi birden çok kasa açıkken şube seçiliyse o şubeye bağlı alıcıların
-e-postası (gönderimin şube grubu: şubenin ve işletme genelinin ödemeleri, şubenin kutuları ve kasadan faturalı alımları;
+e-postası (gönderimin şube grubu: şubenin ödemeleri, şubenin kutuları ve kasadan faturalı alımları;
 `digestPreviewGroup`, `groupDigestInvoices`); pencere hangi grup olduğunu yazar. Haftalık özetin şube grubu yok: önizleme
 "firmaya giden e-posta" notunu yazar ([BILDIRIMLER.md](BILDIRIMLER.md), [HAFTALIK-OZET.md](HAFTALIK-OZET.md)).
 
@@ -1209,6 +1208,63 @@ sabah e-postasının önizlemesinde görünmez; firma kipinde ve "Tümü"de gör
 görünmez), `tests/isletme-geneli-db.test.ts` (iki kipte kâr aynı).
 
 **Sahibin kararı bekleyen** (değişmedi): İşletme geneli giderler için "Ciroya göre pay et" kipi.
+
+### İşletme geneli kayıtlar: şube seçiliyken yalnız not (şube ayrımı 2 ve 3, 2 Aralık 2026)
+
+Sahibin isteği: "Tüm sistemde hangi şube seçiliyse onunla ilgili olanlar gözüksün, Tümü seçiliyse ona göre tümünü göster."
+Denetim (`lafmaliyet-ekler/sube-ayrimi-denetim-2-aralik.md`): işletme geneli (şubesiz) kayıtlar şubenin ekranlarında şubeninmiş
+gibi görünüyordu (Ödemeler, Faturalar, Tedarikçiler) ve hesabın görünüm tercihi seçicide görünmüyordu. Şube ayrımı 1 yeni
+kaydın şubesini soruyor ([Yeni kaydın şubesi](#yeni-kaydın-şubesi-2-aralık-2026)); bu parça (2 + 3) okumayı düzeltir.
+
+**Kural.** `ortak_gider` alanı **İşletme geneli kayıtlar** olur (anahtar aynı; önceki adı "İşletme geneli giderler"). Tek şube
+seçiliyken, **Yalnız not** kipinde (**varsayılan**, muhasebeci dahil) işletme geneli hatırlatıcı/ödeme, fatura, harcama, sabit
+gider, yatırım ve faturasız borç şubenin listesine, toplamına, sayısına ve zil, Bugün, Genel bakış kartlarına **girmez**; yerinde
+tek satır not: "N işletme geneli kayıt · Tümü'de" (tutar ve ad yok). **Tutarla göster** bugünkü davranıştır (kendi satırında,
+"İşletme geneli" rozetiyle; Gelir-gider'de "İşletme geneli payı (bilgi)"). "Tümü"de kip yok, hepsi listede. Şubenin kârı ve
+Tümü'nün rakamı iki kipte aynıdır (işletme geneli zaten şubenin kârına girmiyordu; `tests/sube-ayrimi-ortak-db.test.ts`,
+`tests/isletme-geneli-db.test.ts`). Kipi tek yerde okuyan işlev `sharedShownFor(kapsam)` (`src/server/branch-scope.ts`); saf
+kural `sharedRecordsShown`, not metni `sharedRecordsNote` (`src/lib/branch-view.ts`). Tek şube açıkken kip anlamsız
+(firmanın tamamı o şube): hepsi görünür. Müdürün kilidinde alan hep "Yalnız not".
+
+| Ekran / okuma | Yalnız not'ta | Dosya |
+|---|---|---|
+| Ödemeler, Bugün, zil, Genel bakış, bağlantının `odemeler` aracı | Listede yalnız şubenin; hatırlatıcı listesinde de işletme geneli yok; not "N işletme geneli kayıt · Tümü'de" (Ödemeler sayfasında, Genel bakış'ın ve Bugün'ün "Yaklaşan ödemeler" kartında ve Bugün'ün Ödemeler satırında; kartta Tümü'ne bağlantı); zilde tek satır "N işletme geneli ödeme yaklaşıyor · Tümü'de" (ödeme kaçmasın diye): yalnız zamanı gelenleri sayar (vadesi uzak olanlar zili boşuna okunmamış göstermez; `sharedHiddenDue`), gecikmiş varsa "N işletme geneli ödeme, M gecikmiş · Tümü'de" kırmızı olur ve Ödemeler rozetine gecikmiş sayısını verir (`sharedHiddenOverdue`); bağlantıda `isletmeGeneliKayitSayisi` | `loadUpcoming` (`sharedHidden`), `scopeUpcoming`, `upcomingPlace` |
+| Son ödenenler | Yalnız şubenin fatura ve hatırlatıcısı | `loadRecentPaid` |
+| Faturalar (liste, toplamlar, dışa aktarımın Faturalar sekmesi), Gelir-gider, Paraşüt sayıları, Bugün'ün ve zilin fatura sayıları | İşletme geneli fatura yok; Faturalar'da not ve ekranın çipi | `loadModel` (`invoiceScopeWhere(kapsam, kip)`), `sharedInvoiceCount` |
+| Tedarikçi bakiyeleri, ödeme talebi, `tedarikci_ozeti`, dışa aktarımın Cari sekmesi | Bakiyede, vadede, "Bu ay ödenen"de işletme geneli fatura yok; İşletme geneli satırı yalnız sayı (faturasız borç ve hesaptaki para dahil); cari hareketlerinde faturasız alım satırı yok | `loadSupplierLedger` (`sharedHidden`), `branchAccountOf`, `sharedCariHidden`, `loadCariExport` |
+| Tedarikçinin sayfası (Hesap hareketleri, "faturası gelmeyen alım" şeridi, fatura adayları, pencereler) | İstemciye giden cari veride yalnız şubenin faturalarına bağlı kayıt: firmanın bütün faturaları (`allInvoices`), faturasız borç, fatura adayı, geç alım ve işletme geneli faturaya sayılan ödeme gitmez; ödeme yalnız şubenin faturasına sayılan kısmıyla (şubenin kasasından olan tam). Adresle doğrudan açılan (`keepAll`) tedarikçi de aynı | `hideSharedCariRecords` (`src/lib/cari/branch-account.ts`), `tedarikciler/[cari]/page.tsx` |
+| Hammaddenin tedarikçilere göre fiyatı (hammadde penceresi) | İşletme geneli faturanın kalemi listede değil, "başka yerde" sayısında | `loadSupplierPrices` |
+| Nakit planı | İşletme geneli satırı tutarsız ve adsız ("İşletme geneli ödemeler Tümü'de") | `loadAreaCashPlan`, `hideSharedFlow` |
+| Stok değeri (FIFO havuzu) | İşletme geneli faturanın partisi havuzda yok | `loadPurchaseLots`, `queryPurchaseLots` |
+| Komisyon | Katlı "İşletmenin raporu" yerine tek satır not | `komisyonlar/page.tsx` |
+| Kapalı aya düşen kayıtlar (zil) | Yalnız şubenin fatura ve harcaması | `heldCounts`, `loadHeldRecords` |
+| Sabit giderler, yatırımlar, Aylık harcamalar, Gelir-gider | (parça 6'dan beri aynı) tutar ve kalem yok; yatırım yükleyicisi de | `loadInvestments` |
+| Ödemeler › "Sabit giderlerden ekle" adayları | İşletme geneli kalem aday değil (seçime değil kipe bakar) | `loadFixedForReminders` |
+
+**Şube ayrımı 3 (kayıt defterleri).** Şube seçiliyken **İşlem geçmişi**, **Son gönderimler**, zilin **kapalı gün / özel gün**
+satırları ve **sayım uyarısı** yalnız şubenin kaydını gösterir; şubesiz kayıtlar (27 Kasım'dan önceki, firmaya giden e-postalar)
+şubenin listesinde değil, Tümü'de ("N şubesiz kayıt · Tümü'de" notu İşlem geçmişi'nin altında). Sayım uyarısında şubesiz eski
+kayıt yalnız ayrıntısı bu şubeyi söylüyorsa şubenin sayılır. **Tutarlılık bulguları** şubesiz: şube kipinde liste yok, "N bulgu ·
+Tümü'de" notu (dışa aktarımın Bulgular bölümünde de). **Sabah e-postasının şube grubu** yalnız kendi şubesinin kalemini alır;
+işletme geneli ve şubesi seçilmemiş kalem firmaya giden e-postadadır (`digestItemInGroup`); alıcıların hepsi tek tek şubelere
+bağlıysa firmaya giden grup olmaz ve şubesiz kalem şube gruplarına gider (ödeme hiçbir e-postadan kaçmaz; `hasFirmDigestGroup`).
+Dışa aktarımda bulgular yalnız Tutarlılık alanı şube kipindeyken sayıdır; firma kipinde sayfadaki gibi listelenir.
+
+**Seçicinin altındaki işaret (S5).** Çipteki "Firma geneline geç" düğmesi tercihi hesaba kalıcı yazıyordu ve görünür izi yoktu.
+Şube seçili, birden çok şube açık, hesap kilitsizken ve bir alan firma kipindeyse seçicinin altında (kenar çubuğu) ve telefonun
+üst çubuğunda "3 ekran firma geneli · Hesabım" yazar; bağlantı Hesabım › Şube görünümü (`companyWideScreens`,
+`companyWideMarkText`; ekran sayısı firma kipindeki alanların rolün açabildiği ekranları, ayrıntı sayfaları hariç, bir ekran bir
+kez). "Tümü"de, tek şube açıkken, kilitli hesapta ve para ekranı olmayan rolde yok.
+
+**Varsayılanlar.** Bütün alanlarda yönetici ve muhasebeci "Yalnız şube" (`VIEW_AREAS` varsayılanlarının hepsi `sube`);
+tercihi yazılmış hesap değişmez. **Dışarıya satış**: kip rolden geldiği için yeni işletmede de aynı; L'Affogato'ya özel ad yok,
+siteli ve sitesiz şubede aynı (şube görünümü siteyi okumaz).
+
+**Bilinen sınırlar**: harcama kayıtları (`ds.expenseEntries`) "Yalnız not"ta da veri kümesine gelir (motor işletme geneli
+bilgi satırı ve gün oranı için okur; ekranlar listelemez, tutarlar yazılmaz: parça 6); Tümü'nün işletme geneli bölümleri
+değişmedi. Testler: `tests/sube-secili-yalniz-sube.test.ts` (saf kurallar), `tests/sube-ayrimi-ortak-db.test.ts` (gerçek
+Postgres: "IZ-ORTAK" tohumu Marina'nın varsayılan kipinde hiçbir yükleyicide ve tedarikçinin sayfasının istemci verisinde yok, "Tutarla göster"de ve Tümü'de var, kâr aynı). Kaynak taraması (`tests/sube-ayrimi.test.ts` (e)): `invoiceScopeWhere` ve
+`invoiceInScope` kip argümansız çağrılırsa, `branchWhereWithShared` kipe bağlanmadan kullanılırsa test düşer (bilinçli istisnalar izin listesinde).
 
 ### Doğrulama düzeltmeleri (27 Kasım 2026)
 
@@ -1309,6 +1365,7 @@ tohumda iki şubenin yazarkasa KDV dökümü de var).
 | 4 | Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon | Kuruldu (27 Kasım 2026) |
 | 5 | Alanlar: Tutarlılık, Mutabakat, Stok değeri (Vergi sonradan çıktı, Mutabakat bölümüyle 28 Kasım 2026'da); seçimle: tahmini stoğun faturaları, öneriler, tedarikçi fiyatları, su dökümü, ürünün şube fiyatı | Kuruldu (27 Kasım 2026) |
 | 6 | Şubeleri yan yana, İşletme geneli giderler, dışa aktarım, muhasebeci paketi, e-posta önizlemeleri, Siparişler'in rozeti, kapanış | Kuruldu (27 Kasım 2026) |
+| Şube ayrımı 2 ve 3 | İşletme geneli kayıtlar şube seçiliyken yalnız not (Ödemeler, Faturalar, Tedarikçiler, Nakit planı, stok değeri, komisyon, kapalı dönem, dışa aktarım); varsayılanların hepsi yalnız şube; kayıt defterleri ve Tutarlılık bulguları şube kipinde yalnız şubenin; sabah e-postasının şube grubu; seçicinin altında firma geneli işareti | Kuruldu (2 Aralık 2026) |
 | Doğrulama | Bağımsız doğrulamanın sekiz sızıntısı: Faturalar'ın cari bağları, sabah e-postasının Paraşüt bölümü, Mutabakat POS'un şube karoları ve yükleme penceresi, Maaşlar'ın seçicisi, Kullanıcılar & roller, Site menüsü ve Reçete defterinin önerileri | Kapandı (27 Kasım 2026) |
 | Vergi bölümü kaldırıldı | Sahibin kararı (vergiyi muhasebeci yürütüyor): Vergi'nin ekranları, vergi modülü, nakit planının vergi ve KDV tahmini, KDV kartı ve şube kipindeki `#kdv` notu, dışa aktarımın Vergi sekmesi, `vergi.beyan` kaydı ve "bu ekran firma geneli" notu kalktı; tablolar ve kayıtlar yerinde ([arsiv/VERGI.md](arsiv/VERGI.md)) | Kuruldu (27 Kasım 2026) |
 | Mutabakat bölümü kaldırıldı | Sahibin isteği: Mutabakat'ın ekranı, eylemleri, saf modülü (şube ayrımı ve POS'un şube kipi dahil), `mutabakat` alanı, `alan.mutabakat` kaydı ve "Her zaman firma geneli"nin ekstre satırı kalktı; tablolar, ayar ve KVKK saklama süresi yerinde ([arsiv/MUTABAKAT.md](arsiv/MUTABAKAT.md)) | Kuruldu (28 Kasım 2026) |

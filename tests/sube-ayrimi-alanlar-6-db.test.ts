@@ -247,14 +247,16 @@ describe("şube ayrımı parça 6: veritabanında", { skip: !SERVER_URL && "SUBE
     const cari = sheetText(sube, "Cari hareketleri");
     assert.equal(leaks(cari), false, "Tuzla'nın faturasına sayılan ödeme yok");
     assert.match(cari, /Marina ödeme/);
-    assert.match(cari, /Faturasız alım \(faturası gelecek\) · İşletme geneli/);
+    // İşletme geneli kayıtlar "Yalnız not" kipinde (şube ayrımı 2): faturasız alım (firmanın) şube dosyasında yok
+    assert.doesNotMatch(cari, /Faturasız alım \(faturası gelecek\)/);
     assert.equal(leaks(sheetText(sube, "Faturalar")), false);
     assert.equal(leaks(sheetText(sube, "Personel")), false);
     assert.doesNotMatch(sheetText(sube, "Sabit Giderler"), new RegExp(SHARED), "Yalnız not: işletme geneli kalem yok");
     const tut = sheetText(sube, "Tutarlılık ");
     assert.match(tut, /Tutarlılık kontrolü – .* · Marina/);
     assert.match(tut, /BULGULAR VE NOTLAR · Firma geneli/);
-    assert.match(tut, /Firma bulgusu/, "bulgular her dosyada firmanın");
+    assert.match(tut, /\d+ bulgu · Tümü'de/, "bulgular firmanın: şube dosyasında yalnız sayı (şube ayrımı 3)");
+    assert.doesNotMatch(tut, /Firma bulgusu/, "bulgunun başlığı şube dosyasında yazılmaz");
     assert.match(sheetText(sube, "Nasıl Okunur"), /Marina şubesi: satış, kasa, personel[\s\S]*tutarları bu dosyada yok/);
 
     await signIn(ids.ali, "marina", FIRMA);
@@ -262,6 +264,9 @@ describe("şube ayrımı parça 6: veritabanında", { skip: !SERVER_URL && "SUBE
     assert.equal(leaks(sheetText(firma, "Cari hareketleri")), true, "firma kipinde Tuzla'nın ödemesi de");
     assert.match(sheetText(firma, "Sabit Giderler"), new RegExp(SHARED));
     assert.match(sheetText(firma, "Tutarlılık "), /Tutarlılık kontrolü – .* · Firma geneli/);
+    // Tutarlılık alanı firma kipindeyken bulgular listelenir (Tutarlılık sayfası gibi; şube dosyası olsa da)
+    assert.match(sheetText(firma, "Tutarlılık "), /Firma bulgusu/, "firma kipinde bulgu listesi dosyada");
+    assert.doesNotMatch(sheetText(firma, "Tutarlılık "), /\d+ bulgu · Tümü'de/);
     assert.equal(leaks(sheetText(firma, "Faturalar")), false, "faturalar dosyanın şubesinin (seçimle)");
 
     // "Tümü" dosyası: hepsi

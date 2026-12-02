@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoTip, PageSkeleton, Stat } from "@/components/ui/misc";
@@ -15,18 +16,19 @@ import { unpaidSummary } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
 import { monthLabel, monthShort, num, tl } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { sharedRecordsNote } from "@/lib/branch-view";
 import { namedTill, tillBranches } from "@/lib/branches";
 import { invoiceBranchLabel, invoiceBranchOptions, invoiceBranchValue } from "@/lib/invoice-branch";
 import { DEFAULT_PARASUT_ACCOUNT } from "@/lib/parasut/accounts";
 import { isReadOnly } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadInvoiceCariLinks } from "@/server/data/cari";
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { cashOutCategories } from "@/server/data/cash-outs";
 import { loadModel } from "@/server/data/dataset";
-import { loadUnassignedBox, unassignedInvoiceCount } from "@/server/data/invoice-branch";
+import { loadUnassignedBox, sharedInvoiceCount, unassignedInvoiceCount } from "@/server/data/invoice-branch";
 import { stockOnlyIds } from "@/server/data/stock-only-invoices";
 import { loadSupplierCards } from "@/server/data/suppliers";
 import { getDb, schema as s } from "@/server/db";
@@ -142,6 +144,9 @@ async function InvoicesContent() {
   const branchOptions = manyTills ? invoiceBranchOptions(branches) : [];
   const scopeName = manyTills ? (branches.find((b) => b.id === scope)?.name ?? null) : null;
   const box = manyTills && !scopeName && unassigned.count ? await loadUnassignedBox({ branches }, db) : null;
+  // İşletme geneli faturalar tek şubede yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse listede ve toplamda
+  // (rozetle); "Yalnız not" kipinde (varsayılan) listede değil, notta yalnız sayısı (şube ayrımı 2, 2 Aralık 2026)
+  const sharedHiddenInvoices = scopeName && !(await sharedShownFor(scope)) ? await sharedInvoiceCount(scope, db) : null;
   // Kasadan faturalı alımlar seçili şubenin kasasından (docs/SUBE.md › Ödemeler; faturalar işletme geneli kalır); birden çok
   // kasa açıkken satır hangi kasadan çıktığını söyler ("Kasa 24 Kas · Marina")
   const tillName = (id: string) => namedTill(branches, id)?.name ?? null;
@@ -203,15 +208,21 @@ async function InvoicesContent() {
       <PageHeader path="/panel/faturalar" role={viewer.role} title="Faturalar" description={readOnly ? READ_ONLY_DESCRIPTION : DESCRIPTION} more={readOnly ? undefined : MORE} />
       {/* Faturanın şubesi (docs/SUBE.md › Faturanın şubesi): tek şube seçiliyken o şubenin ve işletme genelinin faturaları;
           şubesi seçilmemişler "Tümü"deki kutuda */}
+      <BranchViewChip area="ortak_gider" className="mb-4" />
       {scopeName ? (
         <Notice
           tone={unassigned.count ? "warn" : "neutral"}
           className="mb-4"
-          title={`${scopeName} seçili: ${scopeName} şubesinin ve işletme genelinin faturaları`}
+          title={`${scopeName} seçili: ${scopeName} şubesinin ${sharedHiddenInvoices ? "faturaları" : "ve işletme genelinin faturaları"}`}
           text={
-            unassigned.count
-              ? `${num(unassigned.count)} faturanın şubesi seçilmemiş (${tl(unassigned.total)}); burada görünmezler. ${readOnly ? "Tümü'de “Şubesi seçilmemiş” süzgecinde görünürler." : "Tümü'de “Şubesi seçilmemiş” kutusundan şubelerini seçin."}`
-              : "Öbür şubelerin faturaları burada görünmez; Tümü'de hepsi."
+            [
+              unassigned.count
+                ? `${num(unassigned.count)} faturanın şubesi seçilmemiş (${tl(unassigned.total)}); burada görünmezler. ${readOnly ? "Tümü'de “Şubesi seçilmemiş” süzgecinde görünürler." : "Tümü'de “Şubesi seçilmemiş” kutusundan şubelerini seçin."}`
+                : "Öbür şubelerin faturaları burada görünmez; Tümü'de hepsi.",
+              sharedHiddenInvoices?.count ? `${sharedRecordsNote(sharedHiddenInvoices.count).replace("kayıt", "fatura")}; listeye ve toplamlara girmez.` : "",
+            ]
+              .filter(Boolean)
+              .join(" ")
           }
           action={
             unassigned.count ? <NoticeLink href={readOnly ? "/panel/faturalar?sube=hepsi&durum=subesiz#fatura-listesi" : "/panel/faturalar?sube=hepsi#subesiz"}>Şubesi seçilmemişler</NoticeLink> : undefined

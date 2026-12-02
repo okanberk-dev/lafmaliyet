@@ -81,7 +81,7 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
       .where(
         and(
           or(and(gte(s.invoices.date, from), lte(s.invoices.date, to)), and(gte(s.invoices.periodDate, from), lte(s.invoices.periodDate, to))),
-          sharedShown ? invoiceScopeWhere(scope) : branchWhere(s.invoices.branchId, scope),
+          invoiceScopeWhere(scope, sharedShown),
         ),
       )
       .orderBy(asc(s.invoices.date), asc(s.invoices.id)),

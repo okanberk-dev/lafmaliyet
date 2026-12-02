@@ -2977,7 +2977,10 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       const shared = `${ds.branchView.name} seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre.`;
       cells.set("stock:opening", { value: null, computed: null, overridden: false, info: shared });
       cells.set("stock:closing", { value: null, computed: null, overridden: false, info: shared });
-      cells.set("stock:purchased", { value: purchases, computed: purchases, overridden: false, info: "Bilgi: şubenin ve İşletme geneli seçilmiş mal faturaları; mal maliyetine girmez (şubenin mal maliyeti reçeteden)." });
+      const purchasedInfo = ds.sharedCostsHidden
+        ? "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden)."
+        : "Bilgi: şubenin ve İşletme geneli seçilmiş mal faturaları; mal maliyetine girmez (şubenin mal maliyeti reçeteden).";
+      cells.set("stock:purchased", { value: purchases, computed: purchases, overridden: false, info: purchasedInfo });
       opening = 0;
       closing = 0;
       cogs = out(flow.cogs);

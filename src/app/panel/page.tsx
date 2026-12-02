@@ -34,6 +34,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { ALL_BRANCHES, BRANCH_PARAM, branchViewNote, type BranchScope } from "@/lib/branches";
+import { sharedRecordsNote } from "@/lib/branch-view";
 import type { AySonu } from "@/lib/calc/ay-sonu";
 import { approx, AY_SONU_STAT_INFO, aySonuBreakdown, aySonuNotes, aySonuTitle, BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE, roundTl } from "@/lib/calc/ay-sonu-text";
 import { posCommissionNote, shiftMonth, type ProductStatus } from "@/lib/calc/engine";
@@ -672,7 +673,12 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <div className="flex min-w-0 flex-col gap-4 xl:col-span-7">
             {stockAlert ? <StockAlertCard data={stockAlert} /> : null}
-            {shownPayments ? <DashboardPayments items={shownPayments.items} /> : null}
+            {shownPayments ? (
+              <DashboardPayments
+                items={shownPayments.items}
+                {...(shownPayments.sharedHiddenDue > 0 ? { note: sharedRecordsNote(shownPayments.sharedHiddenDue), noteHref: `/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}` } : {})}
+              />
+            ) : null}
             {cashPlan?.view.plan.hasData ? <DashboardCashPlan plan={cashPlan.view.plan} flow={cashPlan.flow} /> : null}
             <DashboardAlerts items={shownAlerts} className="flex-1" />
           </div>

@@ -5,7 +5,7 @@ import { and, count, eq, gt } from "drizzle-orm";
 import { failedBellRows, logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
 import { paymentBellRows } from "@/lib/bell-payments";
 import { featureInScope } from "@/lib/branch-features";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { alerts, latestSalesMonth } from "@/lib/calc/insights";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
@@ -29,7 +29,7 @@ import { asilposAnahtarBell, asilposRejectionBell } from "@/server/bell/asilpos"
 import { opsBell } from "@/server/bell/ops";
 import { vardiyaBell } from "@/server/bell/vardiya";
 import { newDeviceBellRows } from "@/server/auth/new-device";
-import { areaScope, currentBranchScope } from "@/server/branch-scope";
+import { areaScope, currentBranchScope, sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { closedMarksOn } from "@/server/closed-days";
 import { heldCounts } from "@/server/closed-period";
@@ -294,21 +294,23 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
   const db = getDb();
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const scope = await currentBranchScope();
+  // İşletme geneli faturalar yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse sayılır (şube ayrımı 2)
+  const shared = await sharedShownFor(scope);
   const account = scope === ALL_BRANCHES ? null : await parasutAccountInfoOf(scope).catch(() => null);
   const [[review], [fresh], [lastRun], unlinked, stockOnly, cashState, held] = await Promise.all([
     db
       .select({ n: count() })
       .from(s.invoices)
-      .where(and(eq(s.invoices.needsReview, true), invoiceScopeWhere(scope))),
+      .where(and(eq(s.invoices.needsReview, true), invoiceScopeWhere(scope, shared))),
     db
       .select({ n: count() })
       .from(s.invoices)
-      .where(and(eq(s.invoices.origin, "parasut"), gt(s.invoices.createdAt, dayAgo), invoiceScopeWhere(scope))),
+      .where(and(eq(s.invoices.origin, "parasut"), gt(s.invoices.createdAt, dayAgo), invoiceScopeWhere(scope, shared))),
     // Tedarikçi geçmişi (tek tedarikçi, elle) günlük eşitlemenin sağlığına sayılmaz; hesap başına son çalışma, hatalı önce
     latestParasutRun(db, account ? [account.id] : undefined).then((r) => (r ? [r] : [])),
-    countUnlinkedProducts(scope).catch(() => 0),
+    countUnlinkedProducts(scope, shared).catch(() => 0),
     // Kalemi hammaddeye bağlı ama mal alışı sayılmayan, kontrol bekleyen faturalar (E-07)
-    countStockOnlyReview(db, scope).catch(() => 0),
+    countStockOnlyReview(db, scope, shared).catch(() => 0),
     // Kasadan faturalı alımlar: faturası Faturalar'da yok, Aylık harcamalar'a da yazılmadı (E-42); yazılmışken
     // faturası sonradan gelenler (iki kez sayılıyor). Seçili şubenin kasasından çıkanlar (docs/SUBE.md › Ödemeler); zilin
     // kimliği süzülmüş listeden üretilir, öbür şubenin yeni satırı bu şubenin zilini yeniden okunmamış yapmaz
@@ -317,9 +319,7 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
       .catch(() => ({ pending: [], duplicates: [] })),
     // Kapalı döneme düşen, kararı bekleyen fatura ve harcamalar (docs/DONEM-KAPANISI.md); kapalı ay yoksa sorgu yok
     // Kapalı aya düşen kayıtlar seçili şubenin ve işletme genelinin (şube ayrımı parça 4)
-    currentBranchScope()
-      .then((scope) => heldCounts(db, scope))
-      .catch(() => ({ invoices: 0, expenses: 0 })),
+    heldCounts(db, scope, shared).catch(() => ({ invoices: 0, expenses: 0 })),
   ]);
   const cashOuts = cashState.pending;
   const twice = cashState.duplicates;
@@ -617,6 +617,25 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
   // En çok 8 satır; sığmayanlar "N ödeme daha" özetinde, gecikmiş sayısıyla (rozet; src/lib/bell-payments.ts, bulgu 96)
   const payments: PanelNotification[] = paymentBellRows(upcoming?.items ?? []);
   if (!upcoming) payments.push(paymentsFailedRow());
+  // İşletme geneli ödemeler şube seçiliyken ("Yalnız not" kipi, varsayılan) şubenin listesinde ve zilinde yok; ödeme kaçmasın
+  // diye tek satırda sayılır, tutar ve ad yazılmaz (şube ayrımı 2, 2 Aralık 2026)
+  // Yalnız zamanı gelmiş olanlar sayılır (vadesi uzak kalem zili boşuna okunmamış göstermesin; zilin kuralı `paymentBellRows`
+  // ile aynı); gecikmiş varsa satır kırmızı ve Ödemeler rozetine gecikmiş sayısını verir
+  if (upcoming?.sharedHiddenDue) {
+    const due = upcoming.sharedHiddenDue;
+    const late = upcoming.sharedHiddenOverdue;
+    payments.push({
+      id: `odeme-isletme-geneli-${due}-${late}`,
+      kind: late ? "danger" : "info",
+      title: late ? `${num(due)} işletme geneli ödeme, ${num(late)} gecikmiş · Tümü'de` : `${num(due)} işletme geneli ödeme yaklaşıyor · Tümü'de`,
+      body: "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
+      timeLabel: "",
+      unread: true,
+      href: `/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}`,
+      group: "odeme",
+      ...(late ? { overdue: late } : {}),
+    });
+  }
   // Personelin kasadan tedarikçiye verdiği, hesaba işlenmemiş paralar (Teslim · ödeme; yalnız yönetici). Kimlik sayı ve
   // toplamdan: yeni satır gelince yeniden okunmamış olur
   const kasa = upcoming?.cari.kasaPending;

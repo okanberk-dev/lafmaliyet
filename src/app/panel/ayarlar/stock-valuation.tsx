@@ -118,7 +118,7 @@ export function StockValuationCard({
       <CardContent className="space-y-4">
         {branch ? (
           <p className="text-xs leading-5 text-ink-mute">
-            Önizleme {branch} görünümü: şubenin sayımları, şubenin ve işletme genelinin faturalarıyla. Yöntem firmanın ayarıdır, bütün şubelere uygulanır.
+            Önizleme {branch} görünümü: şubenin sayımları ve şubeye seçilmiş faturalarıyla (işletme geneli faturalar İşletme geneli kayıtlar alanına göre). Yöntem firmanın ayarıdır, bütün şubelere uygulanır.
           </p>
         ) : null}
         <Field label="Yöntem ve başlangıç ayı" htmlFor="s-fifo" hint="Seçince önce / sonra aşağıda hemen görünür; Kaydet'e basınca kâr-zarar, sayım ve dışa aktarım bu yöntemle hesaplanır.">

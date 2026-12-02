@@ -146,9 +146,10 @@ test("sabah e-postası alıcı grupları: şubesiz ve bütün kasaları seçen a
   assert.equal(branchesClosed(["eski"], tills), true);
   assert.equal(branchesClosed(["marina", "eski"], tills), false);
   assert.equal(branchesClosed([], tills), false);
-  // Ödeme kalemi: şubenin ve işletme genelinin; bütün şubelerde hepsi
+  // Ödeme kalemi: yalnız şubenin (şube ayrımı 3, 2 Aralık 2026: şubesiz kalem firmaya giden e-postada); bütün şubelerde hepsi
   assert.equal(digestItemInGroup("tuzla", ["marina"]), false, "Marina'nın e-postasına Tuzla'nın kirası girmez");
-  assert.equal(digestItemInGroup(null, ["marina"]), true);
+  assert.equal(digestItemInGroup(null, ["marina"]), false, "işletme geneli kalem şube grubuna girmez");
+  assert.equal(digestItemInGroup(null, []), true, "firmaya giden e-postada işletme geneli kalem var");
   assert.equal(digestItemInGroup("marina", ["marina"]), true);
   assert.equal(digestItemInGroup("tuzla", []), true);
 });

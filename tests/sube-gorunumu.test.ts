@@ -45,7 +45,7 @@ test("alanlar: sekiz alan (Vergi'nin alanı yok: vergi şubeye bölünmez; Mutab
   assert.deepEqual([...VIEW_AREA_KEYS], ["odemeler", "nakit", "tutarlilik", "tedarikciler", "stok_degeri", "komisyon", "karsilastirma", "ortak_gider"]);
   assert.deepEqual(
     VIEW_AREA_KEYS.map((a) => VIEW_AREAS[a].label),
-    ["Ödemeler ve faturalar", "Nakit planı", "Tutarlılık", "Tedarikçi bakiyeleri", "Stok değeri (FIFO)", "Komisyon ve hakediş", "Şubeleri yan yana", "İşletme geneli giderler"],
+    ["Ödemeler ve faturalar", "Nakit planı", "Tutarlılık", "Tedarikçi bakiyeleri", "Stok değeri (FIFO)", "Komisyon ve hakediş", "Şubeleri yan yana", "İşletme geneli kayıtlar"],
   );
   // Sahibin kararı (27 Kasım 2026): Vergi şubeye bölünmez; hiçbir alanın ekranı Vergi değil
   assert.equal((VIEW_AREA_KEYS as readonly string[]).includes("vergi"), false);
@@ -62,18 +62,12 @@ test("alanlar: sekiz alan (Vergi'nin alanı yok: vergi şubeye bölünmez; Mutab
   }
 });
 
-test("varsayılanlar: yönetici her alanda yalnız şube; muhasebeci tasarımdaki gibi", () => {
-  for (const a of VIEW_AREA_KEYS) assert.equal(defaultView(a, "admin"), "sube", a);
-  assert.deepEqual(Object.fromEntries(VIEW_AREA_KEYS.map((a) => [a, defaultView(a, "accountant")])), {
-    odemeler: "sube",
-    nakit: "firma",
-    tutarlilik: "firma",
-    tedarikciler: "firma",
-    stok_degeri: "firma",
-    komisyon: "sube",
-    karsilastirma: "sube",
-    ortak_gider: "firma",
-  });
+test("varsayılanlar: yönetici ve muhasebeci her alanda yalnız şube (şube ayrımı 2, 2 Aralık 2026)", () => {
+  for (const a of VIEW_AREA_KEYS) {
+    assert.equal(defaultView(a, "admin"), "sube", a);
+    assert.equal(defaultView(a, "accountant"), "sube", a);
+    assert.deepEqual(VIEW_AREAS[a].defaults, { admin: "sube", accountant: "sube" }, a);
+  }
 });
 
 test("geçerli kip: kilitli hesap hep şube; tercih varsayılanı ezer; şubesiz personelin tercihi okunmaz", () => {
@@ -90,8 +84,9 @@ test("geçerli kip: kilitli hesap hep şube; tercih varsayılanı ezer; şubesiz
     assert.equal(effectiveView(a, "staff", false, firma), "sube", `şubesiz personel ${a}`);
   }
   assert.equal(effectiveView("ortak_gider", "admin", false, {}), "sube");
-  assert.equal(effectiveView("ortak_gider", "accountant", false, {}), "firma");
-  assert.equal(effectiveView("ortak_gider", "accountant", false, { nakit: "sube" }), "firma", "başka alanın tercihi bu alanı değiştirmez");
+  assert.equal(effectiveView("ortak_gider", "accountant", false, {}), "sube");
+  assert.equal(effectiveView("ortak_gider", "accountant", false, { nakit: "firma" }), "sube", "başka alanın tercihi bu alanı değiştirmez");
+  assert.equal(effectiveView("ortak_gider", "accountant", false, { ortak_gider: "firma" }), "firma", "yazılmış tercih korunur");
 });
 
 test("okuma kapsamı: firma kipinde Tümü, şube kipinde seçim", () => {

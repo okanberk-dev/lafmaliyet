@@ -791,7 +791,8 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
     assert.equal(await count("tuzla"), 1);
     assert.equal(await count("hepsi"), 1);
     // Liste süzülmez: Tuzla'nın kasasından ödenmiş fatura Marina'da da "kasadan ödenmiş olabilir" diye sessiz
-    const up = await digest.loadUpcoming(today, { branch: "marina" });
+    // (İşletme geneli fatura listede olsun diye "Tutarla göster" kipiyle: "Yalnız not"ta şubenin listesinde hiç yok, şube ayrımı 2)
+    const up = await digest.loadUpcoming(today, { branch: "marina", shared: true });
     const item = up.items.find((i) => i.ref === `invoice:${sts.id}`);
     assert.equal(item?.quiet, "kasa");
     assert.equal(item?.hint?.kind === "kasa" ? item.hint.cashOutId : null, teslim.id);

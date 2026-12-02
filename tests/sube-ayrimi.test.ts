@@ -335,3 +335,73 @@ test("(d) yöneticinin varsayılanı her alanda şube; kilitli hesap her alanda 
   assert.deepEqual(parseBranchView({ vergi: "firma", nakit: "firma" }), { nakit: "firma" });
   assert.deepEqual(parseBranchView({ mutabakat: "firma", nakit: "firma" }), { nakit: "firma" });
 });
+
+// ---------------------------------------------------------------- (e) işletme geneli kip şartı (şube ayrımı 2)
+
+/** `name(` çağrılarının argüman sayısı (üst düzey virgüller; yorum satırındaki ve işlev bildirimi hariç) */
+function callArgCounts(name: string): { file: string; line: number; args: number }[] {
+  const out: { file: string; line: number; args: number }[] = [];
+  for (const file of walk("src")) {
+    const text = read(file);
+    const lines = text.split("\n");
+    for (const m of text.matchAll(new RegExp(`\\b${name}\\(`, "g"))) {
+      const line = text.slice(0, m.index).split("\n").length;
+      const lineText = lines[line - 1];
+      if (isComment(lineText) || /^\s*(export )?(async )?function\b/.test(lineText)) continue;
+      let i = m.index! + m[0].length;
+      let depth = 1;
+      let commas = 0;
+      let any = false;
+      for (; i < text.length && depth > 0; i++) {
+        const c = text[i];
+        if ("([{".includes(c)) depth++;
+        else if (")]}".includes(c)) depth--;
+        else if (c === "," && depth === 1) commas++;
+        if (depth > 0 && !/\s/.test(c)) any = true;
+      }
+      out.push({ file, line, args: any ? commas + 1 : 0 });
+    }
+  }
+  return out;
+}
+
+/** İkinci (kip) argümansız çağrının bilinçli olduğu yerler: dosya → gerekçe */
+const KIPSIZ_FATURA_IZIN: Record<string, string> = {
+  "src/lib/upcoming-scope.ts": "fatura işletme geneli değilse (isCompanyWide kolu üstte ayrı); kipten bağımsız şube eşlemesi",
+};
+
+test("(e) ekran yükleyicileri fatura kapsamını kip argümanıyla çağırır: invoiceScopeWhere(scope, shared) ve invoiceInScope(row, scope, shared)", () => {
+  const missing = [
+    ...callArgCounts("invoiceScopeWhere").filter((c) => c.args < 2),
+    ...callArgCounts("invoiceInScope").filter((c) => c.args < 3),
+  ].filter((c) => !(c.file in KIPSIZ_FATURA_IZIN));
+  assert.deepEqual(
+    missing.map((c) => `${c.file}:${c.line}`),
+    [],
+    "kip argümanı yok: İşletme geneli kayıtlar 'Yalnız not' kipinde işletme geneli fatura şubenin ekranına sızar (sharedShownFor ile verin)",
+  );
+  for (const f of Object.keys(KIPSIZ_FATURA_IZIN)) assert.ok(existsSync(join(ROOT, f)), `${f}: izin listesinde ama yok`);
+});
+
+/** `branchWhereWithShared` (şubenin + şubesiz kayıt) kipten bağımsız kalabilen yerler: dosya → gerekçe */
+const BRANCH_WITH_SHARED_IZIN: Record<string, string> = {
+  "src/server/data/dataset.ts": "harcamalar modele bütün işletme geneliyle okunur; createModel kipe göre süzer (sharedCostsHidden; tests/sube-ayrimi-ortak-db.test.ts kâr eşitliği)",
+  "src/server/data/count-alerts.ts": "personelin sayım kaydı: şubesiz eski kaydın şubesi ayrıntıdan okunur, aşağıda süzülür",
+  "src/app/panel/ayarlar/page.tsx": "işlem geçmişindeki 'N şubesiz kayıt · Tümü'de' notunun sayısı",
+  "src/server/special-days.ts": "özel günler ortak takvimdir, işletme geneli maliyet kaydı değil",
+};
+
+test("(e) branchWhereWithShared yalnız kipe bağlı (shared ? … : branchWhere) ya da izin listesindeki yerlerde", () => {
+  const bad: string[] = [];
+  for (const file of walk("src")) {
+    if (file in BRANCH_WITH_SHARED_IZIN || file === "src/server/branch-scope.ts") continue;
+    read(file)
+      .split("\n")
+      .forEach((text, i) => {
+        if (isComment(text) || !/\bbranchWhereWithShared\(/.test(text) || /^\s*(export )?(async )?function\b/.test(text) || /^import\b/.test(text)) return;
+        if (!/\?\s*branchWhereWithShared\(/.test(text)) bad.push(`${file}:${i + 1}`);
+      });
+  }
+  assert.deepEqual(bad, [], "branchWhereWithShared kip denetimi olmadan: shared ? branchWhereWithShared(...) : branchWhere(...) yazın");
+  for (const f of Object.keys(BRANCH_WITH_SHARED_IZIN)) assert.ok(existsSync(join(ROOT, f)), `${f}: izin listesinde ama yok`);
+});

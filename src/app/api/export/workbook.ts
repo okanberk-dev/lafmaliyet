@@ -435,7 +435,7 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
   addOverview(wb, model, month, d, now);
   addPnl(wb, model, month);
   addStock(wb, model, month);
-  addConsistency(wb, extras.consistency?.model ?? model, month, extras.findings, { label: extras.consistency?.label ?? null, note: extras.consistency?.note ?? null, firmFindings: extras.scope?.branch === true });
+  addConsistency(wb, extras.consistency?.model ?? model, month, extras.findings, { label: extras.consistency?.label ?? null, note: extras.consistency?.note ?? null, firmFindings: extras.scope?.branch === true, findingsNote: extras.scope?.branch === true && extras.scope.areas?.tutarlilik === "sube" });
 
   // ---------------------------------------------------------------- Ürün Kârlılık
   const uk = addSheet(
@@ -1107,7 +1107,7 @@ function addConsistency(
   model: Model,
   month: string,
   findings: ExportExtras["findings"],
-  opts: { label?: string | null; note?: string | null; firmFindings?: boolean } = {},
+  opts: { label?: string | null; note?: string | null; firmFindings?: boolean; /** Tutarlılık alanı şube kipinde: bulgular listelenmez, yalnız sayı (Tutarlılık sayfası gibi) */ findingsNote?: boolean } = {},
 ) {
   const label = monthLabel(month);
   const c = consistency(model, month);
@@ -1235,6 +1235,11 @@ function addConsistency(
   sectionRow(ws, "a", `3) BULGULAR VE NOTLAR${opts.firmFindings ? " · Firma geneli (bulgunun şubesi yok)" : ""}`);
   subHeaderRow(ws, { a: "Başlık", b: "Bölüm", c: "Durum", d: "Ayrıntı" });
   const sorted = [...findings].sort((x, y) => Number(x.resolved) - Number(y.resolved) || x.section.localeCompare(y.section, "tr-TR"));
+  if (opts.findingsNote) {
+    // Tutarlılık alanı şube kipindeyken bulgular listelenmez (bulgunun şubesi yok; şube ayrımı 3, 2 Aralık 2026): yalnız sayı, liste Tümü'de
+    ws.addRow({ a: findings.length ? `${findings.length} bulgu · Tümü'de (bulguların şubesi yok; şube dosyasında listelenmez)` : "Kayıtlı bulgu yok." });
+    return;
+  }
   for (const f of sorted) ws.addRow({ a: f.title, b: f.section, c: f.resolved ? "Çözüldü" : "Açık", d: f.detail });
   if (!findings.length) ws.addRow({ a: "Kayıtlı bulgu yok." });
 }

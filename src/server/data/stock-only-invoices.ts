@@ -88,10 +88,10 @@ export async function flagStockOnlyInvoices(db: DB, ids?: readonly number[]): Pr
  * Kontrol bekleyen ve stoğa girip gelir-gidere girmeyen fatura sayısı (zil, Bugün). Tek şube seçiliyken yalnız o şubenin
  * ve işletme genelinin faturaları (şube ayrımı, 27 Kasım 2026; `invoiceScopeWhere`); "Tümü"de hepsi
  */
-export async function countStockOnlyReview(db: DB | Tx, scope: BranchScope = ALL_BRANCHES): Promise<number> {
+export async function countStockOnlyReview(db: DB | Tx, scope: BranchScope = ALL_BRANCHES, shared = true): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(s.invoices)
-    .where(and(eq(s.invoices.needsReview, true), stockOnlyWhere(), invoiceScopeWhere(scope)));
+    .where(and(eq(s.invoices.needsReview, true), stockOnlyWhere(), invoiceScopeWhere(scope, shared)));
   return row?.n ?? 0;
 }

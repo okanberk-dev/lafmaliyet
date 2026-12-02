@@ -191,14 +191,15 @@ describe("sürekli stok: başlangıç", { skip: !SERVER_URL && "STOK_DEFTERI_TES
   /** Kişinin Stok değeri görünümü "Firma geneli" (Stok sayımı'ndaki çip) */
   const firmView = <T>(fn: () => Promise<T>) => withBranchView({ stok_degeri: "firma" }, fn);
   /**
-   * Beklenen tutarlar. Tuzla, şube kipi: kahve 10 KG = 6 KG Tuzla faturası (1800) + 3 KG işletme geneli (1050) + 1 KG ay
-   * sonu fiyatı (400) = 3250, bardak 24 × 5 = 120. Firma kipinde Marina'nın 12 Kasım faturası da havuzda: 2 KG Marina
-   * (1000) + 6 KG Tuzla (1800) + 2 KG işletme geneli (700) = 3500. Marina, şube kipi: 3 KG = 2 KG Marina (1000) + 1 KG
-   * işletme geneli (350), bardak 50, listede olmayan 170; firma kipinde 2 KG Marina + 1 KG Tuzla (300)
+   * Beklenen tutarlar (şube ayrımı 2, 2 Aralık 2026: şube kipinde havuz yalnız şubeye seçilmiş faturalar; işletme geneli fatura
+   * "Yalnız not"ta havuzda değil, karşılamadığı miktar ay sonu fiyatıyla). Tuzla, şube kipi: kahve 10 KG = 6 KG Tuzla faturası
+   * (1800) + 4 KG ay sonu fiyatı (4 × 400) = 3400, bardak 24 × 5 = 120. Firma kipinde Marina'nın 12 Kasım faturası da havuzda:
+   * 2 KG Marina (1000) + 6 KG Tuzla (1800) + 2 KG işletme geneli (700) = 3500. Marina, şube kipi: 3 KG = 2 KG Marina (1000) +
+   * 1 KG ay sonu fiyatı (400), bardak 50, listede olmayan 170; firma kipinde 2 KG Marina + 1 KG Tuzla (300)
    */
-  const TUZLA = 1800 + 1050 + 400 + 24 * 5;
+  const TUZLA = 1800 + 4 * 400 + 24 * 5;
   const TUZLA_FIRM = 1000 + 1800 + 700 + 24 * 5;
-  const MARINA = 1000 + 350 + 10 * 5 + 2 * 85;
+  const MARINA = 1000 + 400 + 10 * 5 + 2 * 85;
   const MARINA_FIRM = 1000 + 300 + 10 * 5 + 2 * 85;
 
   test("başlatmadan önce: seçilebilen tek ay şubenin en son tam sayımı (Tuzla'da Aralık yarım, Ekim eski)", async () => {
@@ -282,16 +283,17 @@ describe("sürekli stok: başlangıç", { skip: !SERVER_URL && "STOK_DEFTERI_TES
       v.opening!.lines.find((l) => l.ingredientId === coffee)!.layers.map((l) => [l.qty, l.ref, l.estimated]);
     const tuzla = await reader.loadLedgerView("tuzla");
     const marina = await reader.loadLedgerView("marina");
-    // En eskiden yeniye: faturası bulunamayan kalan (ay sonu fiyatı), işletme geneli, şubenin faturası
+    // En eskiden yeniye: faturası bulunamayan kalan (ay sonu fiyatı), şubenin faturası. İşletme geneli fatura havuzda değil
+    // (şube ayrımı 2: "Yalnız not"; defterin girişleri de yalnız şubenin faturaları): karşılamadığı miktar ay sonu fiyatıyla
     assert.deepEqual(coffeeLayers(tuzla), [
-      [1000, null, true],
-      [3000, `fatura:${inv.shared}`, false],
+      [4000, null, true],
       [6000, `fatura:${inv.tuzla}`, false],
     ]);
     assert.deepEqual(coffeeLayers(marina), [
-      [1000, `fatura:${inv.shared}`, false],
+      [1000, null, true],
       [2000, `fatura:${inv.marina}`, false],
     ]);
+    assert.equal(JSON.stringify([coffeeLayers(tuzla), coffeeLayers(marina)]).includes(`fatura:${inv.shared}`), false, "işletme geneli faturanın katmanı yok");
 
     // Kişinin Stok değeri görünümü firma geneli: Stok sayımı ekranı başka tutar gösterir, defterin açılışı şube kipinde kalır
     assert.equal(await firmView(() => countTotal("tuzla", "2026-11")), TUZLA_FIRM, "firma geneli Stok sayımı tutarı");
@@ -431,10 +433,10 @@ describe("sürekli stok: başlangıç", { skip: !SERVER_URL && "STOK_DEFTERI_TES
         ["2026-12-06", "fire"],
       ],
     );
-    // FIFO: çıkış en eski katmandan (faturası bulunamayan 1 KG, ay sonu fiyatı 0,4 ₺/gr)
+    // FIFO: çıkış en eski katmandan (faturası bulunamayan 4 KG, ay sonu fiyatı 0,4 ₺/gr)
     const first = c.moves.find((m) => m.kind === "satis")!;
     assert.ok(Math.abs(first.value - -160 * 0.4) < 1e-6, `ilk satış (160 g, fire ayrı) ay sonu fiyatlı katmandan: ${first.value}`);
-    assert.ok(Math.abs(c.layers[0].qty - (1000 - coffeeOut)) < 1e-6 && c.layers[0].estimated, "en eski katman eridi, faturalılar duruyor");
+    assert.ok(Math.abs(c.layers[0].qty - (4000 - coffeeOut)) < 1e-6 && c.layers[0].estimated, "en eski katman eridi, faturalılar duruyor");
     assert.deepEqual(
       view.outflows!.pending.map((p) => [p.kind, p.name, p.qty]),
       [["eslesmedi", "PUMPKIN", 3]],

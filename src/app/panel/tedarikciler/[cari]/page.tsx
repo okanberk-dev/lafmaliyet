@@ -19,6 +19,7 @@ import { dateTR, num, tl } from "@/lib/format";
 import { requireAdmin } from "@/server/auth/dal";
 import { areaScope, currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { hideSharedCariRecords } from "@/lib/cari/branch-account";
 import { loadSupplierCari } from "@/server/data/cari";
 import { loadSupplierLedger } from "@/server/data/suppliers";
 import { listInvoiceDocuments, type DocumentMeta } from "@/server/documents";
@@ -90,8 +91,12 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
     if (moved) redirect(supplierHref(moved.slug));
     notFound();
   }
-  const [docs, data, scope, branches, parasut, rules] = await Promise.all([
-    listInvoiceDocuments(g.allInvoices.map((i) => i.id)),
+  // İşletme geneli kayıtlar "Yalnız not" kipinde (şube ayrımı 2): sayfanın istemciye giden verisinde işletme geneli fatura,
+  // faturasız borç ve onlara sayılan ödemeler yok; yalnız şubenin faturaları ve onlara bağlı kayıtlar (tutar ve ad gitmez)
+  const noteOnly = g.shared?.hidden !== undefined;
+  const shownInvoices = noteOnly ? g.invoices : g.allInvoices;
+  const [docs, loaded, scope, branches, parasut, rules] = await Promise.all([
+    listInvoiceDocuments(shownInvoices.map((i) => i.id)),
     loadSupplierCari({ card: g.card, invoices: g.allInvoices }, { today, termDays: g.termDays }),
     currentBranchScope(),
     listBranches(),
@@ -101,6 +106,8 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
   // "Hep hammadde değil" kuralı (Paraşüt kalemleri; adlarından birinde açıksa)
   const nameKeys = new Set((g.names.length ? g.names : [g.name]).map(supplierMatchKey));
   const ignoreRule = rules.find((r) => nameKeys.has(r.supplierKey))?.reason ?? null;
+  const shownIds = new Set(shownInvoices.map((i) => i.id));
+  const data = noteOnly ? hideSharedCariRecords(loaded, shownIds, area) : loaded;
   const documents: Record<number, DocumentMeta[]> = {};
   for (const d of docs) (documents[d.invoiceId] ??= []).push(d);
   // Şube kipinde özet kartları şubenin hesabıyla (faturasız borç ve hesaptaki para İşletme geneli satırında)
@@ -124,7 +131,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
   const stats = (
     <>
       <BranchViewChip area="tedarikciler" className="mb-4" />
-      {branchName && g.shared ? <SharedCariNotice name={branchName} shared={{ debt: g.shared.debtOpen, debtCount: g.shared.debtOpenCount, credit: g.shared.credit }} /> : null}
+      {branchName && g.shared ? <SharedCariNotice name={branchName} shared={{ debt: g.shared.debtOpen, debtCount: g.shared.debtOpenCount, credit: g.shared.credit }} hidden={g.shared.hidden} /> : null}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatBreakdown
           title={credit ? "Alacak (fazla ödeme)" : "Kalan borç"}
@@ -187,7 +194,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
   );
 
   // Şeritler ve pencerelerin verisi (yalnız istemcinin kullandığı alanlar)
-  const invoiceById = new Map(g.allInvoices.map((i) => [i.id, i]));
+  const invoiceById = new Map(shownInvoices.map((i) => [i.id, i]));
   const debtById = new Map(data.debts.map((d) => [d.id, d]));
   const candidates = [...data.strong.map((c) => ({ ...c, strong: true })), ...data.weak.map((c) => ({ ...c, strong: false }))].flatMap((c) => {
     const inv = invoiceById.get(c.invoiceId);
@@ -219,7 +226,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
     categories: data.categories,
     countedCategories: data.countedCategories,
     defaultCategoryId: data.defaultCategoryId,
-    defaultCostMode: defaultCostMode(g.allInvoices, today),
+    defaultCostMode: defaultCostMode(shownInvoices, today),
     businessDay: businessDate(),
     // Kasadan ödemenin yeni satırı: seçili fiziksel şubenin kasası; "Tümü"de birden çok kasa açıksa pencere sorar (#31)
     tills: { options: tillBranches(branches).map((b) => ({ id: b.id, name: b.name })), defaultId: defaultTill(scope, branches) },
@@ -241,7 +248,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
       taxIndex={taxNameIndex(groups)}
       card={g.card}
       invoices={g.invoices}
-      allInvoices={g.shared ? g.allInvoices : undefined}
+      allInvoices={g.shared && !noteOnly ? g.allInvoices : undefined}
       documents={documents}
       defaultTermDays={defaultTermDays}
       suggestions={aliasCandidates(g, groups, sameSupplier)}

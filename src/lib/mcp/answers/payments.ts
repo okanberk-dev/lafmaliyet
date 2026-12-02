@@ -159,16 +159,30 @@ export function upcomingPayments(
  * şubesi seçilmemiş faturalar ve (nakit planı istendiyse) planın İşletme geneli satırlarının toplamı. Başlık ve tedarikçi
  * adı gönderilmez
  */
+type SharedPaymentsFull = { faturasizBorc: { adet: number; toplam: number }; subesiSecilmemisFatura: { adet: number; toplam: number }; nakitPlaniIsletmeGeneli: number | null; aciklama: string };
+type SharedPaymentsCount = { isletmeGeneliKayitSayisi: number; subesiSecilmemisFatura: { adet: number; toplam: number }; aciklama: string };
+export function sharedPaymentsAnswer(shared: readonly Pick<UpcomingItem, "amount">[], unassigned: { count: number; total: number }, flow: { sharedTotal: number } | null): SharedPaymentsFull;
+/** `note`: "Yalnız not" kipi (şube ayrımı 2): işletme geneli kayıtlar listede değil, yalnız sayı (tutar ve ad yok) */
+export function sharedPaymentsAnswer(shared: readonly Pick<UpcomingItem, "amount">[], unassigned: { count: number; total: number }, flow: { sharedTotal: number } | null, note: { hidden: number }): SharedPaymentsCount;
 export function sharedPaymentsAnswer(
   shared: readonly Pick<UpcomingItem, "amount">[],
   unassigned: { count: number; total: number },
   flow: { sharedTotal: number } | null,
-): { faturasizBorc: { adet: number; toplam: number }; subesiSecilmemisFatura: { adet: number; toplam: number }; nakitPlaniIsletmeGeneli: number | null; aciklama: string } {
+  note?: { hidden: number },
+): SharedPaymentsFull | SharedPaymentsCount {
+  if (note) {
+    return {
+      isletmeGeneliKayitSayisi: note.hidden,
+      subesiSecilmemisFatura: { adet: unassigned.count, toplam: r2(unassigned.total) },
+      aciklama:
+        "Şube görünümü, İşletme geneli kayıtlar 'Yalnız not' kipinde: işletme geneli ödemeler, faturalar ve faturasız borçlar bu şubenin listesine ve toplamlarına girmez, yalnız sayısı yazılır (tutar ve ad yok; Tümü'de görünür). Şubesi seçilmemiş faturalar hiçbir şubenin listesinde değil. Vergi ve SGK ödemeleri firma geneli: şubeye bölünmez.",
+    };
+  }
   return {
     faturasizBorc: { adet: shared.length, toplam: r2(shared.reduce((a, i) => a + (i.amount ?? 0), 0)) },
     subesiSecilmemisFatura: { adet: unassigned.count, toplam: r2(unassigned.total) },
     nakitPlaniIsletmeGeneli: flow ? r2(flow.sharedTotal) : null,
     aciklama:
-      "Şube görünümünde liste yalnız bu şubenin ve işletme genelinin ödemeleri ve faturaları; faturasız borçlar firmanın, şubesi seçilmemiş faturalar hiçbir şubenin listesinde değil (Tümü'de var). Nakit planında işletme geneli ödemeler ayrı satırda, şubenin akışına girmez. Vergi ve SGK ödemeleri firma geneli: şubeye bölünmez, nakit planının şube görünümünde yok (Tümü'de görünür).",
+      "Şube görünümünde (İşletme geneli kayıtlar 'Tutarla göster' kipinde) liste bu şubenin ve işletme genelinin ödemeleri ve faturaları; faturasız borçlar firmanın, şubesi seçilmemiş faturalar hiçbir şubenin listesinde değil (Tümü'de var). Nakit planında işletme geneli ödemeler ayrı satırda, şubenin akışına girmez. Vergi ve SGK ödemeleri firma geneli: şubeye bölünmez, nakit planının şube görünümünde yok (Tümü'de görünür).",
   };
 }

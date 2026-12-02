@@ -160,7 +160,7 @@ export const TOOLS = [
           return {
             kapsam: areaKapsam(label, scope, [{ area: "tedarikciler", mode: modeOfScope(area) }]),
             ...answer,
-            ...(area === ALL_BRANCHES ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci) }),
+            ...(area === ALL_BRANCHES ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci, ledger.sharedHidden) }),
           };
         }),
       ),
@@ -192,7 +192,12 @@ export const TOOLS = [
               })
             : null;
           const parts = [{ area: "odemeler" as const, mode: modeOfScope(payArea) }, ...(plan ? [{ area: "nakit" as const, mode: modeOfScope(plan.area) }] : [])];
-          const shared = payArea === ALL_BRANCHES ? null : sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null);
+          const shared =
+            payArea === ALL_BRANCHES
+              ? null
+              : up.sharedShown
+                ? sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null)
+                : sharedPaymentsAnswer([], up.unassigned, null, { hidden: up.sharedHidden });
           return {
             kapsam: areaKapsam(label, scope, parts),
             ...upcomingPayments({ today: up.today, items: up.items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx),
