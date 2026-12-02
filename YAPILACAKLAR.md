@@ -11,6 +11,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
+  3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
 - **GEÇ-Marina-b + c: şube fiyatı aynası her çekmede, site kopyası değişince menü işareti** (2 Aralık; dal
   `gec-marina-bc-ayna-isaret`; sürüm 0.15.0; [docs/ASILPOS.md](docs/ASILPOS.md) › Kasanın menü ucu › Sitenin kopyasının
   aynası): sitenin her çekmesinde bağlı kalemin şube fiyatı `sale_item_branch_prices`'a `source = 'site'` ile (yalnız

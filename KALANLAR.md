@@ -352,6 +352,12 @@ onayıyla). **Gelir-gider mal maliyeti değişmez.** Personel defterin miktarın
 
 ### 4.5 GEÇİŞ Marina ve sonrası
 
+**GEÇİŞ Marina başladı (2 Ara 15:05, sahip: "hemen olsun her şey ya da ilk güncellemede"):** Şube ayarları › Marina › Menünün kaynağı "Karma'ya al" (geçiş dönemi) yapıldı; geri alma "Siteye geri al" (anında). Takvim:
+1. **2 Ara gece (gün sonundan sonra):** Marina kasası geçiş dönemini kendiliğinden uygular (gün kapalıyken). **3 Ara 01:47** ana oturum Vercel günlüğünden ve kartın "Kasanın uyguladığı" alanından denetler; sorun yoksa sessiz kalır.
+2. **3 Ara sabah, kasa açılınca:** Marina'da kasada bir kez **Yönetim › Site ve Asil paneli › "Panele geçişi dene"** (sahip ya da personel; kasa hiçbir şeyi değiştirmeden karşılaştırır ve raporu panele gönderir).
+3. **3 Ara 09:13:** ana oturum raporu okur. Engelsiz ve 24 saatten tazeyse **"Panel'e al"** (sahibin 2 Ara onayıyla, bir haftalık karma beklenmez); kasa panel kipini sonraki gün kapanışında uygular. Engel varsa nedenleri sahibe sade Türkçe yazılır, çözülür, rapor yeniden istenir. Rapor yoksa sahibe 2. adım hatırlatılır.
+4. **Marina panelde 1–2 gün sorunsuz (≈ 5 Ara):** GEÇİŞ Tuzla aynı yoldan (Karma → rapor → Panel); uygulama ve web Tuzla'nın menüsünü kullandığı için Marina'dan sonra.
+
 **Ön şartlar:** K4 ✓ (kasa #234), K8 ✓ (#236), K3 ✓ (#244), MO-51a ✓ (#246), P6 ✓ (panel #246), K2 notları (a)(b)(c)(d)
 ✓, Marina kasası güncel ✓ (0.7.0, Merkez'den doğrulandı), P4 ✓ (panel #287) ve `ASILPOS_UZAKTAN_PANEL_SECRET` ✓ (2 Ara 10:58); **kalan:** (1) **GEÇ-Marina-b + c** (panel #288, ikinci düzeltme turu); (2) saat sahibe önceden bildirilir. Gün kapalıyken, yedekle; önce
 **karma** bir hafta (fiyat ve ürün farkı sıfır, online sipariş ve Tükendi çalışıyor), sonra panel kipi (P6 ekranından elle).
@@ -413,7 +419,10 @@ Marina bittikten sonra yazılır, ana işle çözülenler (menü, fiyat, ürün,
 | Aralık ortası | **L10 son tarih:** asgari ücret, gelir vergisi tarifesi, PEK sınırları ve asgari ücret desteği resmî açıklanınca `ACIKLANAN_2027`'ye yazılır (o güne dek 2027 bordrosu uyarıyla 2026 değerleriyle); Ocak'tan önce |
 | 22–29 Ara | SK-08 Vercel ve Upstash kullanım kontrolü |
 | **Aralık kapanmadan** | Tuzla'da işe başlama ayı boş çalışanın ayı girilir (Maaşlar; §5): kapanınca geçmişe dönük değişiklik reddedilir |
-| Marina karma + 7 gün | GEÇİŞ Tuzla |
+| **3 Ara 01:47** | GEÇİŞ Marina: kasanın geçiş dönemini uyguladığı denetlenir (§4.5 adım 1) |
+| **3 Ara sabah** | Marina kasasında "Panele geçişi dene" (sahip ya da personel; §4.5 adım 2) |
+| **3 Ara 09:13** | GEÇİŞ Marina raporu okunur; engelsizse "Panel'e al" (§4.5 adım 3) |
+| **≈ 5 Ara** (Marina panelde 1–2 gün sorunsuz) | GEÇİŞ Tuzla (§4.5 adım 4) |
 | **31 Ara gecesi – 1 Oca 2027** | **Yılbaşı gecesi CI izlenir** (ay ve yıl sınırı testleri; TA1-b gerçek gece CI'ı 00:00–05:00) |
 | İlk kurumsal sipariş | EF1: TCKN yolu ve yeni Paraşüt ucu canlıda denenmedi; faturanın panelde e-Fatura görünmesi yoklanır (deneme faturası kesilmez) |
 | **MK3** | Yalnız tam yedek, geri yükleme provası ve sahibin **açık onayıyla**; kendiliğinden başlamaz |
@@ -444,6 +453,7 @@ Marina bittikten sonra yazılır, ana işle çözülenler (menü, fiyat, ürün,
   iki şube zaten kapalı).
 
 **Bugünden (2 Ara)**
+- **3 Ara sabah, Marina kasası açılınca:** kasada bir kez Yönetim › Site ve Asil paneli › "Panele geçişi dene"ye basılsın (GEÇİŞ Marina; §4.5). Basınca ana oturuma "bastık" yazın.
 - **`lafpos` projesindeki `ELEVENLABS_API_KEY` boş:** `lafmaliyet`'teki (yenilenmiş, kısıtlı izinli) anahtarla aynı değeri Vercel'de `lafpos` › Production'a girin ("Sensitive" işaretlemeden). Acil değil; yalnız kasa asistanı (KEL-1) kullanacak, ondan önce.
 - **Tuzla'da işe başlama ayı boş çalışan:** Maaşlar'da işe başlama ayı girilmemiş çalışanın ayını girin; **Aralık kapanmadan** (kapanınca geçmişe dönük işe başlama, bitiş, şube ya da geçmiş maaş değişikliği reddedilir; önce Dönem açılır).
 - **Site, şube alıcı listesi:** laffogato.net/admin › Ayarlar › Bildirimler'de her şubenin yeni sipariş e-postası alıcılarını girin (girilmeyen şubede bugünkü alıcılar sürer; girilen şubede operasyon adresi o şubenin siparişini almaz). Audit kaydı saklama politikası cümlesi (10 yıl, kaydın takvim yılı sonundan) sizde.
