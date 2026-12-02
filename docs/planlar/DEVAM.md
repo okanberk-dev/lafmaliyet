@@ -33,6 +33,10 @@ ad ve sitedeki kategori ya da sıra kalemin kendi alanıdır (`rev` + şubeler),
 yeni liste uygulanmış" dalı sitenin kategorilerini artık yazmaz (sonraki uygulanan çekme yazar ve işaretler). **Kalan:**
 Marina kasası güncel ve doğrulandı, saat sahibe (KALANLAR §4.5).
 
+## KALANLAR güncellemesi (2 Aralık 2026 öğleden sonra)
+
+[KALANLAR.md](../../KALANLAR.md) 2 Aralık 14:45 durumuna getirildi (yalnız belge); sıra, açık işler ve sahibin istekleri orada.
+
 ## P4 (2 Aralık 2026): menü işaretinin taşıyıcıları (dal p4-menu-isaret-tasiyicilari)
 
 Tasarım `kasa-menu-panelden.md` §3.5 A ve B, §6.1, §11.1 P4. Saf kurallar `src/lib/menu/isaret-tasiyici.ts` (anahtar, hedefler, gövdeler,
