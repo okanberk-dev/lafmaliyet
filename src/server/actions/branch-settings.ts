@@ -14,11 +14,15 @@ import {
   ASILPOS_GROUP,
   PARASUT_GROUP,
   SHIFT_PRESET_GROUP,
+  STOCK_LEDGER_GROUP,
   TILL_DEVICE_GROUP,
   tillDeviceLabel,
   type TillDevice,
 } from "@/lib/branch-settings/groups";
 import { BRANCH_ID_MAX } from "@/lib/branches";
+import { businessDate } from "@/lib/cash-report";
+import { addDays, dayAblativeTR } from "@/lib/reminders";
+import { invoiceToStockText, planInvoiceToStock } from "@/lib/stok-defteri/kabul";
 import { ASILPOS_SECRET_MIN } from "@/lib/asilpos/request";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import type { StepUpConfirm } from "@/lib/step-up";
@@ -31,9 +35,9 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { forgetPosKeys, posKeyTaken } from "@/server/asilpos/branch";
 import { loadPosTillIds } from "@/server/pos/tills";
-import { beforeParasutLink } from "@/server/parasut/accounts";
+import { beforeParasutLink, invoiceSourceOf } from "@/server/parasut/accounts";
 
-import { attempt, UserError } from "./util";
+import { attempt, UserError, zDate } from "./util";
 
 // Şube başına ayarların "Diğer şubeyle aynı" seçimi (docs/SUBE.md › Şube başına ayarlar). Yalnız yönetici. Değerlerin
 // kendisi grubun kendi ucundan yazılır (kasa raporu alıcıları: cash-report.ts updateCashSettings).
@@ -189,6 +193,43 @@ export async function saveBlindCount(input: z.input<typeof blindInput>) {
     const value = await getDb().transaction(async (tx) => {
       const v = await putBranchSetting(tx, BLIND_COUNT_GROUP, d.branchId, { enabled: d.enabled }, me.name);
       await logSetting(tx, me, "Şube ayarı", `${name} · ${BLIND_COUNT_GROUP.label}: ${d.enabled ? "açık" : "kapalı"}`, d.branchId);
+      return v;
+    });
+    refresh();
+    return value;
+  });
+}
+
+const invoiceToStockInput = z.object({
+  branchId: zBranch,
+  on: z.boolean(),
+  /** "Şu günden itibaren"; verilmezse bugün (iş günü). Geçmiş gün reddedilir (defterin geçmişi değişmez) */
+  from: zDate.optional(),
+});
+
+/**
+ * Şubenin "Faturayla stok girişi" ayarı (şube ayarı stok.defter; docs/STOK-DEFTERI.md › Faturayla stok girişi; ST1-5a): açıkken
+ * şubenin eşlenmiş fatura kalemleri kendi gününde stoğa girer (bugünkü davranış); kapalıyken "Bekleyen girişler"de "Stoğa ekle
+ * bekliyor" durur. Ayar TARİHLİ ("şu günden itibaren"): değişince önceki girişler kalır, defterin geçmişi zıplamaz. Yalnız yönetici
+ * (personel ayarı ve Bekleyenler'i görmez); yalnız şubeye fatura geliyorsa (kart da öyle). Tek işlem, işlem geçmişine yazılır.
+ */
+export async function saveInvoiceToStock(input: z.input<typeof invoiceToStockInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = invoiceToStockInput.parse(input);
+    const source = await invoiceSourceOf(d.branchId);
+    if (!source.linked) throw new UserError("Bu şubede fatura bağlantısı yok; ayar yalnız şubeye fatura geliyorsa değişir.");
+    const today = businessDate(new Date());
+    const from = d.from ?? today;
+    if (from > addDays(today, 366)) throw new UserError("En çok bir yıl sonrası için tarih seçilebilir.");
+    const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
+    const value = await getDb().transaction(async (tx) => {
+      await lockGroup(tx, STOCK_LEDGER_GROUP.id);
+      const current = await resolveBranchSetting(STOCK_LEDGER_GROUP, d.branchId, tx);
+      const plan = planInvoiceToStock(current.value.invoiceToStock, today, { from, on: d.on });
+      if ("error" in plan) throw new UserError(plan.error);
+      const v = await putBranchSetting(tx, STOCK_LEDGER_GROUP, d.branchId, { invoiceToStock: plan.changes }, me.name);
+      await logSetting(tx, me, "Şube ayarı", `${name} · ${STOCK_LEDGER_GROUP.label}: ${invoiceToStockText(d.on, from, (day) => dayAblativeTR(day))}`, d.branchId);
       return v;
     });
     refresh();

@@ -1438,6 +1438,61 @@ export const stockLedgerMoves = pgTable(
   ],
 );
 
+/**
+ * Faturanın "Stoğa ekle" kabulü (ST1-5a; docs/STOK-DEFTERI.md › Faturayla stok girişi): şubenin "Faturayla stok girişi"
+ * ayarı faturanın gününde kapalıyken fatura "Stoğa ekle bekliyor" durur; yönetici kabul edince fatura (şube için) kabul
+ * gününden deftere girer. Yalnız ekleme: satır silinmez ya da değişmez (bir faturanın kabulü geri alınmaz, defter
+ * düzeltmeyle yürür). Kaynak tablolara (faturalar, kalemler) hiçbir şey yazılmaz; defter kabul edilmiş faturayı açık gibi
+ * okur. Fatura şube değiştirirse kabul eski şubede kalır, yeni şube için ayrıca kabul gerekir.
+ */
+export const stockInvoiceAccepts = pgTable(
+  "stock_invoice_accepts",
+  {
+    id: serial("id").primaryKey(),
+    invoiceId: integer("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** Kabul günü (iş günü, YYYY-MM-DD): kalemler bu günden (fatura daha yeniyse kendi gününden) deftere girer */
+    acceptedOn: text("accepted_on").notNull(),
+    acceptedBy: text("accepted_by"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("stock_invoice_accepts_invoice_branch_uq").on(t.invoiceId, t.branchId),
+    index("stock_invoice_accepts_branch_idx").on(t.branchId, t.acceptedOn),
+    check("stock_invoice_accepts_day_ck", sql`${t.acceptedOn} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`),
+  ],
+);
+
+/**
+ * "Kalan kalemleri 0 say" kaydı (ST1-5a): eksik bir sayımda yönetici boş kalan kalemleri sıfır saydığında hangi malzemelerin
+ * sıfırlandığı ve ne zaman yazıldığı. Geri alma yalnız bu malzemelerin HÂLÂ o anki sıfır kaydını (sonradan dokunulmamış)
+ * boşa döndürür; dokunulmuş satıra ve sürekli stok o sayımdan açıldıktan sonra hiçbir şeye dokunmaz. Sayım satırları
+ * kendi tablosunda (`stock_counts`) yazılır; bu tablo yalnız izdir (geri alınınca `undone_at` dolar).
+ */
+export const stockCountZeroFills = pgTable(
+  "stock_count_zero_fills",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** Sayımın ayı (YYYY-MM) */
+    month: text("month").notNull(),
+    /** Sıfır sayılan malzemeler */
+    ingredientIds: jsonb("ingredient_ids").$type<number[]>().notNull(),
+    /** Sıfırların yazıldığı an: geri alma yalnız bu andan sonra değişmemiş satırlara dokunur */
+    filledAt: timestamp("filled_at", { withTimezone: true }).notNull().defaultNow(),
+    filledBy: text("filled_by"),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    undoneBy: text("undone_by"),
+  },
+  (t) => [index("stock_count_zero_fills_branch_idx").on(t.branchId, t.month), check("stock_count_zero_fills_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`)],
+);
+
 export const findings = pgTable(
   "findings",
   {

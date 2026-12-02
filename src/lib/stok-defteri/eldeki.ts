@@ -12,6 +12,39 @@ import type { LedgerLayer, LedgerMove, LedgerMoveInput, LedgerMoveKind, LedgerOp
 
 const EPS = 1e-9;
 
+/**
+ * Eldeki katmanların ağırlıklı ortalama birim maliyeti (miktar ağırlıklı; malzemenin kendi biriminde). YALNIZ gösterim:
+ * çıkış FIFO kalır (en eski parti önce), değer ve eldeki miktar bundan etkilenmez. Katman kalmadıysa null
+ */
+export function weightedAvgUnitCost(layers: readonly Pick<LedgerLayer, "qty" | "unitCost">[]): number | null {
+  let qty = 0;
+  let value = 0;
+  for (const l of layers) {
+    if (!(l.qty > EPS)) continue;
+    qty += l.qty;
+    value += l.qty * l.unitCost;
+  }
+  return qty > EPS ? value / qty : null;
+}
+
+/** Son girişin fiyatı: en son giren parti (fatura, mal girişi, transfer); hiç giriş yoksa başlangıç sayımının en yeni katmanı */
+export interface LastEntryCost {
+  /** Birim maliyet, malzemenin kendi biriminde (KDV hariç) */
+  unitCost: number;
+  date: string;
+  kind: LedgerMoveKind;
+  /** Fiyat tahmini (faturası bulunamayan başlangıç katmanı) */
+  estimated: boolean;
+}
+
+/** Yürüyüşün hareketlerinden son girişin fiyatı (iade ve çıkışlar giriş değildir); yoksa null */
+export function lastEntryCost(moves: readonly LedgerMove[]): LastEntryCost | null {
+  const into = moves.filter((m) => m.qty > EPS && m.unitCost !== undefined);
+  const real = into.filter((m) => m.kind !== "baslangic");
+  const m = (real.length ? real : into).at(-1);
+  return m ? { unitCost: m.unitCost ?? 0, date: m.date, kind: m.kind, estimated: Boolean(m.estimated) } : null;
+}
+
 /** Eldeki stok satırı */
 export interface OnHandLine {
   ingredientId: number;
@@ -37,6 +70,13 @@ export interface OnHandLine {
   /** Son hareket */
   last: { date: string; kind: LedgerMoveKind } | null;
   moves: LedgerMove[];
+  /**
+   * Eldeki katmanların ağırlıklı ortalama birim maliyeti, malzemenin kendi biriminde (gösterim; çıkış FIFO). Eldeki yoksa
+   * ya da eksideyse null
+   */
+  avgUnitCost: number | null;
+  /** Son giriş fiyatı (malzemenin kendi biriminde); girişi olmayan satırda null */
+  lastEntry: LastEntryCost | null;
   /** Birim ailesi açılıştan sonra değişti: yeniden sayılmalı */
   recount: boolean;
   /**
@@ -79,6 +119,8 @@ export function onHand(
       layers: walk.layers,
       last: last ? { date: last.date, kind: last.kind } : null,
       moves: walk.moves,
+      avgUnitCost: walk.qty > EPS ? weightedAvgUnitCost(walk.layers) : null,
+      lastEntry: lastEntryCost(walk.moves),
       recount,
       held: recount ? own.length : 0,
     };
@@ -88,6 +130,27 @@ export function onHand(
 /** Eldeki stoğun toplam değeri: malzemeler + izlenmeyen kalemler (su, listede olmayanlar) */
 export function onHandValue(lines: readonly Pick<OnHandLine, "value">[], opening: Pick<LedgerOpening, "extras">): number {
   return lines.reduce((a, l) => a + l.value, 0) + opening.extras.reduce((a, e) => a + e.value, 0);
+}
+
+/** Reçetesi olmayan sayılan malzeme (satışla düşmez) */
+export interface RecipelessLine {
+  ingredientId: number;
+  name: string;
+  group: string;
+  /** Başlangıçta sayılan miktar, sayım biriminde */
+  countQty: number;
+  countUnit: string;
+}
+
+/**
+ * Başlangıçta sayılmış (miktarı sıfırdan büyük) ama HİÇBİR reçetede geçmeyen malzemeler: satış bunlardan hiçbir şey
+ * düşmez, eldeki stok sayımdaki miktarda sabit kalır (ambalaj, taşıyıcı, yan ürün). `inRecipe`: reçetelerde geçen malzeme
+ * kimlikleri. Sıfır sayılan kalem uyarı sayılmaz (0 sayılmış, düşecek bir şey yok). Sayım listesinin sırasıyla
+ */
+export function recipelessCounted(lines: readonly Pick<OnHandLine, "ingredientId" | "name" | "group" | "openingCountQty" | "countUnit">[], inRecipe: ReadonlySet<number>): RecipelessLine[] {
+  return lines
+    .filter((l) => l.openingCountQty > EPS && !inRecipe.has(l.ingredientId))
+    .map((l) => ({ ingredientId: l.ingredientId, name: l.name, group: l.group, countQty: l.openingCountQty, countUnit: l.countUnit }));
 }
 
 /** Hareket geçmişinin satırı (§11.2): gün, tür, kaynak; miktar ve yürüyen bakiye sayım biriminde */

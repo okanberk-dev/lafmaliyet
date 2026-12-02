@@ -3,7 +3,7 @@
  * yürüyüşü, birimler, başlangıç sayımı, çıkışlar (satış düşüşü), girişler (fatura) ve eldeki stok. Veritabanı yok: okuyucu
  * src/server/data/stok-defteri.ts, eylemler src/server/actions/stok-defteri.ts, testler tests/stok-defteri.test.ts,
  * tests/stok-defteri-satis.test.ts, tests/stok-defteri-fatura.test.ts, tests/stok-defteri-db.test.ts ve
- * tests/stok-defteri-fatura-db.test.ts.
+ * tests/stok-defteri-fatura-db.test.ts; ST1-5a: tests/stok-defteri-paket.test.ts ve tests/stok-defteri-paket-db.test.ts.
  */
 export * from "./turler";
 export * from "./fifo";
@@ -12,3 +12,5 @@ export * from "./baslangic";
 export * from "./eldeki";
 export * from "./cikis";
 export * from "./giris";
+export * from "./kabul";
+export * from "./donem";

@@ -12,7 +12,8 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { BRANCH_FEATURES, type BranchFeature, branchFeatures, featureBranches, hasFeature } from "@/lib/branch-features";
-import { BLIND_COUNT_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
+import { BLIND_COUNT_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
+import { businessDate } from "@/lib/cash-report";
 import { BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
 import { effectiveSettings } from "@/lib/commission/report";
 import { blindCountSettingOn } from "@/lib/kor-sayim";
@@ -30,11 +31,13 @@ import { paketServisGorunumu } from "@/server/asilpos/paket-servis";
 import { getDb, schema as dbs } from "@/server/db";
 import { loadPosTillIds } from "@/server/pos/tills";
 import { isEmailConfigured } from "@/server/notify/resend";
+import { invoiceSourceOf } from "@/server/parasut/accounts";
 import { parasutLinkCardData } from "@/server/parasut/link-card";
 
 import { CashSettingsCard } from "../../kasa/cash-settings";
 import { ChannelSettingsCard } from "../../komisyonlar/channel-settings";
 import { BlindCountCard } from "./blind-count-card";
+import { StockInvoiceCard } from "./stock-invoice-card";
 import { CalendarCard } from "./calendar-card";
 import { BranchFeaturesCard } from "./features-card";
 import { MenuKaynagiCard } from "./menu-kaynagi-card";
@@ -108,7 +111,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   // Paket servis bağlantıları (Trendyol, Yemeksepeti) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
   // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
   const paketServisHere = tillHere && branch.posSource === "asilpos";
-  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis] = await Promise.all([
+  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
     branchSettingView(COMMISSION_GROUP, branch.id),
@@ -120,6 +123,9 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     branchSettingView(BLIND_COUNT_GROUP, branch.id),
     branchSettingView(SHIFT_PRESET_GROUP, branch.id),
     paketServisHere ? paketServisGorunumu(branch.id) : Promise.resolve(null),
+    branchSettingView(STOCK_LEDGER_GROUP, branch.id),
+    // "Faturayla stok girişi" kartı yalnız şubeye fatura geliyorsa (faturasız, sitesiz işletmede görünmez)
+    invoiceSourceOf(branch.id),
   ]);
   // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu, Kasanın geçiş raporu): AsilPOS kartının altında ayrı kart;
   // panelin istediği ve kasanın uyguladığı kip, kasanın son geçiş raporu, yöneticinin eylemleri (P3 karma, P6 panel)
@@ -177,6 +183,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
           isDefault={blindCount.value.enabled === null}
           asilpos={tillHere}
         />
+        {invoiceSource.linked ? <StockInvoiceCard branchId={branch.id} branchName={branch.name} changes={stockLedger.value.invoiceToStock} today={businessDate(new Date())} /> : null}
         {/* Yemek kartı ve platformlar bu şubede kullanılıyorsa (şube özelliği yemek_karti) ya da başka şube bu şubenin
             sürelerini kullanıyorsa (oradaki "X şubesinde düzenle" buraya gelir) */}
         {hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length ? (

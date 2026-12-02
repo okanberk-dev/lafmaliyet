@@ -63,6 +63,21 @@ export async function parasutAccountInput(raw: unknown): Promise<string> {
   return raw;
 }
 
+/**
+ * Şubenin fatura kaynağı (ST1-5a; "Faturayla stok girişi" kartı ve "Faturaları şimdi çek" düğmesi): şubenin kullandığı Paraşüt
+ * hesabı ve şubeye fatura gelir mi. Gelir = hesabın ayarları tamam VE (hesap şubenin kendisinin ya da şubeye seçilmiş fatura var).
+ * Ortak hesabı yalnız kullanan, faturası şubeye hiç yazılmamış şube (bugün Marina) faturasızdır: kart ve düğme görünmez.
+ * Faturasız ya da sitesiz işletmede de hata vermez, `linked` yalnız yanlış olur
+ */
+export async function invoiceSourceOf(branchId: string, db: Reader = getDb()): Promise<{ account: string; linked: boolean }> {
+  const account = await parasutAccountOf(branchId, db);
+  const configured = missingSettings((await loadParasutSettings(account, db)).resolved).length === 0;
+  if (!configured) return { account, linked: false };
+  if (account === branchId) return { account, linked: true };
+  const [row] = await db.select({ id: s.invoices.id }).from(s.invoices).where(eq(s.invoices.branchId, branchId)).limit(1);
+  return { account, linked: Boolean(row) };
+}
+
 /** Zorunlu ayarları tamam olan hesaplar (eşitlenecekler), şube sırasıyla */
 export async function configuredParasutAccounts(db: Reader = getDb()): Promise<ParasutAccountInfo[]> {
   const accounts = await loadParasutAccounts(db);

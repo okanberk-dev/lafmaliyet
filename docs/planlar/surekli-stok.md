@@ -30,6 +30,19 @@
 > olarak hazır ve testli, elle faturanın Paraşüt'e bağlanınca bir kez girmesi veritabanı testinde. (6) Göç yok.
 > (7) Birimi değişen malzemenin fatura girişi de bakiyeye katılmaz (§5.5) ve `birim` bekleyeni olur.
 
+> **ST1-5a (2 Aralık 2026, dal `st1-5a-stok-paketi`):** stok paketi 1 yazıldı ([STOK-DEFTERI.md](../STOK-DEFTERI.md) §8–§10; keşif
+> `stok-sayim-kasim-kesif.md` §3.3, §4.2, §6). Tasarıma ekler ve kararlar: (1) ortalama birim maliyet eldeki katmanların miktar
+> ağırlıklı ortalaması, **yalnız gösterim** (çıkış FIFO, §5); (2) eksik sayımda başlatma iletisi kalem sayısını söyler ve yönetici
+> "Kalan kalemleri 0 say" der: yalnız boş satırlara, geri alınabilir (`stock_count_zero_fills`; geri alma yalnız sonradan değişmemiş
+> sıfırları boşaltır, sürekli stok o aydan açıldıktan sonra yok); (3) **reçetesiz sayılan malzeme** uyarısı (miktarı > 0, hiçbir reçetede
+> yok); (4) **fatura → stok şube ayarı** `stok.defter` (§8.1'in şube başına aç/kapa'sı): **tarihli** değişiklik listesi, hiç
+> değişiklik yokken AÇIK (bugünkü sonuç bit düzeyinde aynı), kapalı günün faturası `kabul` bekleyeni ("Stoğa ekle bekliyor"; §8.2'ye sekizinci
+> tür), kabul `stock_invoice_accepts`'e eklenir ve fatura **kabul gününden** girer (tasarımın "kendi gününe girer" ilkesinden bilinçli
+> sapma: ayar geçmişe işlemesin, defter geçmişi zıplamasın), ayarın günü faturanın tarihidir; kart yalnız şubeye fatura geliyorsa
+> görünür; (5) **geçmiş dönem raporu** (ST1-6c'nin salt okur bölümü; mühür ve kesinleşme ST1-6'da): satış ay ay modelin ay satışından,
+> TL farkı sayılan FIFO tutarı − beklenen FIFO değeri; (6) "Faturaları şimdi çek" mevcut Paraşüt eşitlemesini çağırır, 2 dakikalık
+> hız sınırı. Göç 0112, yalnız ekleme.
+
 ## 0. Sahibe kısa özet
 
 - Her şube **kendi başlangıç sayımıyla** açılır: Aralık başında girilen **Kasım 2026 ay sonu sayımı** (iki şube de

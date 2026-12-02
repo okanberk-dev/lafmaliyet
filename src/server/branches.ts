@@ -129,6 +129,9 @@ export async function branchUsageCount(db: DB, id: string): Promise<number> {
     // Sürekli stok defteri (docs/STOK-DEFTERI.md): defteri açılmış şube silinmez (dönemler ve mühürlü hareketler kalır)
     s.stockLedgerPeriods,
     s.stockLedgerMoves,
+    // ST1-5a: faturanın "Stoğa ekle" kabulü ve "Kalan kalemleri 0 say" izi (yabancı anahtar: şube silinmez)
+    s.stockInvoiceAccepts,
+    s.stockCountZeroFills,
   ];
   const counts = await Promise.all(
     tables.map(async (table) => {
