@@ -5,6 +5,7 @@ import { and, count, eq, gte, ne, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { ASSISTANT_DAILY_CAP } from "@/lib/assistant/protocol";
+import { LINE_AI_DAILY_CAP } from "@/lib/invoice-line-ai";
 import { OCR_MODEL, photoModelsOf, type PhotoModels } from "@/lib/photo-read/models";
 import { MAX_READS_PER_PHOTO, type ReadingState } from "@/lib/photo-rules";
 import { SCAN_HINT_DAILY_CAP } from "@/lib/photo-scan";
@@ -55,9 +56,14 @@ export interface AiSettings {
    * Kayıtta yoksa ya da bilinmeyen modelse sabitler (Claude Haiku 5.5 / Claude Opus 5.5)
    */
   photoModels: PhotoModels;
+  /**
+   * Fatura kalemine yapay zekâ önerisi (Bekleyen girişler, Paraşüt; src/lib/invoice-line-ai.ts). Varsayılan açık; kapalıyken
+   * (ya da okuma kapalıyken) hiçbir kalem modele gitmez, ekran addaki paket kanıtıyla yetinir. Kayıtta yoksa açık
+   */
+  invoiceLineAi: boolean;
 }
 
-export const DEFAULT_AI_SETTINGS: AiSettings = { enabled: true, dailyCap: 40, photoModels: photoModelsOf(undefined) };
+export const DEFAULT_AI_SETTINGS: AiSettings = { enabled: true, dailyCap: 40, photoModels: photoModelsOf(undefined), invoiceLineAi: true };
 const SETTINGS_KEY = "ai.settings";
 
 async function storedAiSettings(): Promise<Record<string, unknown>> {
@@ -72,6 +78,7 @@ export async function loadAiSettings(): Promise<AiSettings> {
     enabled: typeof v.enabled === "boolean" ? v.enabled : DEFAULT_AI_SETTINGS.enabled,
     dailyCap: typeof v.dailyCap === "number" && Number.isInteger(v.dailyCap) && v.dailyCap >= 0 ? v.dailyCap : DEFAULT_AI_SETTINGS.dailyCap,
     photoModels: photoModelsOf(v),
+    invoiceLineAi: typeof v.invoiceLineAi === "boolean" ? v.invoiceLineAi : DEFAULT_AI_SETTINGS.invoiceLineAi,
   };
 }
 
@@ -113,8 +120,10 @@ const MATCH_FEATURE = "eslestirme" satisfies AiFeature;
  * kendi sınırı vardır (SCAN_HINT_DAILY_CAP). Taramaya sorulan ucuz çağrılar akşamki Z okumasının hakkını yemesin
  */
 const SCAN_FEATURE = "tarama" satisfies AiFeature;
+/** Fatura kalemine öneri (Bekleyen girişler, Paraşüt): okuma sınırına sayılmaz, kendi sınırı vardır (LINE_AI_DAILY_CAP; ucuz ve güçlü çağrı ayrı sayılır) */
+const LINE_FEATURE = "kalem" satisfies AiFeature;
 /** Kendi günlük sınırı olan türler: fotoğraf ve fatura okumasının sınırına sayılmaz (kasadaki okumayı kesmesin) */
-const OWN_CAP: Partial<Record<AiFeature, number>> = { [SHIFT_FEATURE]: SHIFT_DRAFT_DAILY_CAP, [MATCH_FEATURE]: MATCH_DAILY_CAP, [SCAN_FEATURE]: SCAN_HINT_DAILY_CAP };
+const OWN_CAP: Partial<Record<AiFeature, number>> = { [SHIFT_FEATURE]: SHIFT_DRAFT_DAILY_CAP, [MATCH_FEATURE]: MATCH_DAILY_CAP, [SCAN_FEATURE]: SCAN_HINT_DAILY_CAP, [LINE_FEATURE]: LINE_AI_DAILY_CAP };
 const OWN_CAP_FEATURES = Object.keys(OWN_CAP);
 /** Panel asistanı (docs/ASISTAN.md): okuma sınırına sayılmaz, yönetici başına kendi sınırı vardır (ASSISTANT_DAILY_CAP) */
 const ASSISTANT_FEATURE = "asistan" satisfies AiFeature;
@@ -294,6 +303,24 @@ export async function matchSuggestStatus(now = new Date()): Promise<{ state: AiS
   return { state, usedToday, cap: MATCH_DAILY_CAP, monthCalls: month?.n ?? 0, monthUsd: month?.usd ?? 0 };
 }
 
+/**
+ * Fatura kalemine öneri (Bekleyen girişler, Paraşüt): kullanılabilir mi, bugün kaç çağrı yapıldı, bu ayın çağrıları ve
+ * tutarı. Anahtar ve Ayarlar › Fotoğraftan okuma anahtarı okumayla ortaktır; ayrıca kendi aç / kapası
+ * (`invoiceLineAi`) ve günlük sınırı (LINE_AI_DAILY_CAP) vardır. Kapalıyken state "off"
+ */
+export async function invoiceLineAiStatus(now = new Date()): Promise<{ state: AiState; usedToday: number; cap: number; monthCalls: number; monthUsd: number }> {
+  const [settings, usedToday, [month]] = await Promise.all([
+    loadAiSettings(),
+    featureCallsSince(LINE_FEATURE, dayStart(now)),
+    getDb()
+      .select({ n: count(), usd: sql<number>`coalesce(sum(${s.aiCalls.costUsd}), 0)`.mapWith(Number) })
+      .from(s.aiCalls)
+      .where(and(gte(s.aiCalls.at, monthStart(now)), eq(s.aiCalls.feature, LINE_FEATURE))),
+  ]);
+  const state: AiState = !aiConfigured() ? "nokey" : !settings.enabled || !settings.invoiceLineAi ? "off" : usedToday >= LINE_AI_DAILY_CAP ? "cap" : "on";
+  return { state, usedToday, cap: LINE_AI_DAILY_CAP, monthCalls: month?.n ?? 0, monthUsd: month?.usd ?? 0 };
+}
+
 /** Ayarlar kartı: bu ayın çağrıları ve tutarı (dolar; vardiya taslakları, ürün önerileri ve asistan dahil), bugünün okumaları */
 export async function aiUsageSummary(now = new Date()): Promise<{ monthCalls: number; monthUsd: number; today: number }> {
   const [[month], today] = await Promise.all([
@@ -386,7 +413,25 @@ export async function extractMatch<T>(
   return extract({ ...req, ...MATCH_REQUEST, feature: MATCH_FEATURE, photoId: null, keepResult: false, exclusiveMs: MATCH_RUNNING_MS });
 }
 
-const SUBJECT: Partial<Record<AiFeature, AiSubject>> = { fatura: "fatura", [SHIFT_FEATURE]: "vardiya", [MATCH_FEATURE]: "eslestirme", [SCAN_FEATURE]: "tarama" };
+/**
+ * Fatura kalemine öneri (src/server/invoice-line-ai.ts): tek kalem, yalnız metin, istenen modelle (önce Claude Haiku 5.5,
+ * gerekirse Claude Opus 5.5 efor "medium"; Opus'ta reddedilen istek sunucu tarafı yedek modelle yeniden denenir,
+ * run.ts MODEL_REQUEST). Kapılar okumayla aynı (anahtar, Ayarlar › Fotoğraftan okuma), günlük sınır ayrı
+ * (LINE_AI_DAILY_CAP, her çağrı bir). Fatura kalemi önerisinin kendi anahtarı (`invoiceLineAi`) çağıran tarafta
+ * denetlenir. Günlüğe yalnız maliyet satırı düşer: istem ve yanıt ai_calls'a yazılmaz (doğrulanmış öneri
+ * invoice_line_suggestions'ta)
+ */
+export async function extractLine<T>(req: Omit<ExtractCall<T>, "feature" | "photoId" | "cacheSystem" | "exclusiveMs"> & { model: AiModel }): Promise<AiResult<T>> {
+  return extract({ ...req, feature: LINE_FEATURE, photoId: null, keepResult: false });
+}
+
+const SUBJECT: Partial<Record<AiFeature, AiSubject>> = {
+  fatura: "fatura",
+  [SHIFT_FEATURE]: "vardiya",
+  [MATCH_FEATURE]: "eslestirme",
+  [SCAN_FEATURE]: "tarama",
+  [LINE_FEATURE]: "kalem",
+};
 const TAG: Record<AiSubject, string> = {
   foto: "[foto] okuma",
   fatura: "[fatura] okuma",
@@ -394,6 +439,7 @@ const TAG: Record<AiSubject, string> = {
   eslestirme: "[eslestirme] öneri",
   asistan: "[asistan] soru",
   tarama: "[tarama] köşe",
+  kalem: "[kalem] öneri",
 };
 
 async function extract<T>(req: ExtractCall<T> & AiInput & { model: AiModel; totalMs?: number; keepResult: boolean }): Promise<AiResult<T>> {

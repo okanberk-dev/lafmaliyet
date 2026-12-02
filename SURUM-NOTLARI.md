@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.12.0 (2 Aralık 2026)
+
+**Stok**
+- Bekleyen girişler'de ve Paraşüt'te hammaddeye bağlanmamış ya da çarpanı şüpheli fatura kalemine yapay zekâ öneri veriyor: hangi hammadde, kolinin kaç birim olduğu, birim fiyat ve ne kadar emin olduğu ("Öneri: Yenilebilir bardak, 1 Koli = 150 adet, birim 21,00 ₺/adet · güven yüksek"). Önce ucuz model sorulur, emin değilse bir kez güçlü model. Siz "Uygula" demedikçe hiçbir bağlantı, fiyat ya da stok değişmez; "Uygula" Paraşüt'teki "Bağla" ile aynıdır, fiyat çok değişirse Fiyat onayı'na düşer. "Hepsini tara" bekleyen kalemleri sırayla sorar; aynı kalem ikinci kez sorulmaz, ücret yazmaz. Günlük sınırı ve bu ayki tutarı Ayarlar › Fotoğraftan okuma'da; oradaki "Fatura kalemi önerisi" anahtarıyla kapatabilirsiniz.
+
 ## 0.11.0 (2 Aralık 2026)
 
 **Stok**

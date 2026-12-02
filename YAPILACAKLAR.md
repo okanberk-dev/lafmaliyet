@@ -11,6 +11,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **ST1-AI: stok paketi 2, fatura kalemine yapay zekâ önerisi** (2 Aralık; dal `st1-ai-fatura-kalemi-onerisi`; sürüm 0.12.0;
+  [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §6a): Bekleyen girişler'deki eşleşmeyen / çarpan / birim kalemine ve Paraşüt'ün bekleyen
+  ürününe hammadde (yalnız panelin listesinden), paket çarpanı, birim fiyat, güven ve gerekçe önerisi; önce Claude Haiku 5.5, şema geçersiz,
+  ret, güven düşük ya da aday yoksa bir kez Claude Opus 5.5 (efor medium, sunucu tarafı yedek model). Onaysız yazım yok: **Uygula**
+  Paraşüt `saveProductLink`'i saklı önerinin değerleriyle çağırır (fiyat onayı akışı aynen), **Yok say** kartı kaldırır, **Hepsini tara**
+  sırayla sorar. Kalem başına bir kez (`invoice_line_suggestions`, göç 0113, yalnız ekleme), günlük sınır 80 çağrı (`ai_calls` feature
+  "kalem"), Ayarlar › Fotoğraftan okuma › Fatura kalemi önerisi (varsayılan açık). Testler `tests/fatura-kalemi-ai.test.ts`,
+  `tests/fatura-kalemi-ai-db.test.ts`. Gelir-gider, stok değerleri, kapalı aylar ve kasa sözleşmeleri değişmedi.
 - **SE6-panel: kasa bağlantı yanıtına şube özellikleri** (2 Aralık; dal `se6-baglanti-ozellikler`; sürüm artmadı, ekranda görünen değişiklik yok;
   [docs/ASILPOS.md](docs/ASILPOS.md) › Şube özellikleri): `GET /api/panel/pos/baglanti` yanıtına yalnız ekleme olarak
   `ozellikler: { garson }` (imzadaki kasa anahtarının şubesinin garson özelliği; şube bulunamazsa alan yok). Kasa tarafı (Ş-E6) `false`
