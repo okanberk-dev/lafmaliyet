@@ -141,7 +141,7 @@ describe("Eski kasa dönemi işareti ve kasanın son çekimi: veritabanında", {
     const { dagitilanBaglantilar } = await import("../src/lib/asilpos/baglanti-dagitim");
     const m = await askBaglanti(KEY_M, { sube: "marina" });
     assert.equal(m.status, 200);
-    assert.deepEqual(Object.keys(m.body!).sort(), ["baglanti", "menu", "modpos", "ok", "surum"]);
+    assert.deepEqual(Object.keys(m.body!).sort(), ["baglanti", "menu", "modpos", "ok", "ozellikler", "surum"]);
     assert.match(m.body!.modpos!.isaret, /^[A-Za-z0-9._:-]{1,64}$/);
     assert.deepEqual(Object.keys(m.body!.modpos!), ["isaret"]);
     const beklenen = dagitilanBaglantilar(process.env, { site: true });
@@ -149,7 +149,7 @@ describe("Eski kasa dönemi işareti ve kasanın son çekimi: veritabanında", {
     const k = await askBaglanti(KEY_K, { sube: "kadikoy" });
     assert.equal(k.status, 200);
     assert.ok(!("modpos" in k.body!), "geçiş günü yok: alan gitmez");
-    assert.deepEqual(Object.keys(k.body!).sort(), ["baglanti", "menu", "ok", "surum"]);
+    assert.deepEqual(Object.keys(k.body!).sort(), ["baglanti", "menu", "ok", "ozellikler", "surum"]);
     // Bağlantı ucunun günlük satırı değişmedi (tek satır, eski kalıp)
     assert.ok(infos.every((l) => l.startsWith("[asilpos baglanti] ")), infos.join("\n"));
   });
