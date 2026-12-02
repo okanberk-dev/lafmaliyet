@@ -230,7 +230,7 @@ test("kasanın menüsü: menüden kaldırılan kalem her şubede onMenu false, f
       {
         id: 10,
         name: "Latte",
-        size: "Tek",
+        size: "Tek" as const,
         siteMenuId: null,
         siteMenuSlot: null,
         saleItemId: 1,
