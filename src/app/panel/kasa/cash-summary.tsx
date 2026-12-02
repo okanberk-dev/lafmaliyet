@@ -1,13 +1,14 @@
 "use client";
 
 import { Camera, Eraser } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Notice } from "@/components/ui/notice";
+import { Terim } from "@/components/ui/terim";
 import { cashOutLabel, type CashOutLine } from "@/lib/cash-outs";
 import {
   CARD_EXTRA_LABEL,
@@ -92,7 +93,7 @@ function Line({
   sub,
   subWarn,
 }: {
-  label: string;
+  label: ReactNode;
   value: string;
   strong?: boolean;
   tone?: "bad" | "warn" | "good";
@@ -182,7 +183,7 @@ export function CashBreakdown({
         <h3 className="border-b border-line pb-1 text-[13px] font-semibold text-ink-soft">Kasa (nakit)</h3>
         {blind ? null : (
           <Line
-            label="Açılış (devir)"
+            label={<>Açılış (<Terim ad="devir">devir</Terim>)</>}
             value={money(report.openingCash)}
             tone={carry ? "warn" : undefined}
             sub={carry ? `Önceki rapor (${dayMonthTR(carry.prevDate)}) devri ${money(carry.carry)} · ${carryDiffText(carry)}` : null}

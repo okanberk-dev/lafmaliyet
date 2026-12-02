@@ -44,6 +44,7 @@ import { type PastelTone } from "@/components/ui/icon-tile";
 import { EmptyState, InfoTip } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Pagination, usePaged } from "@/components/ui/pagination";
+import { Terim } from "@/components/ui/terim";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import type { Settings } from "@/lib/calc/types";
@@ -855,7 +856,11 @@ export function ActivityLog({ entries }: { entries: LogEntry[] }) {
       id="gecmis"
       icon={<History />}
       title="İşlem geçmişi"
-      description="Kim, ne zaman, neyi değiştirdi. Son 60 işlem listelenir; arama ve süzgeçler bunların içinde çalışır."
+      description={
+        <>
+          Kim, ne zaman, neyi değiştirdi. Son 60 işlem listelenir; arama ve süzgeçler bunların içinde çalışır. Kişinin adının yanında <Terim ad="asistan aracılığıyla">asistan aracılığıyla</Terim> yazıyorsa işlemi panel asistanından yaptı.
+        </>
+      }
       summary={logSummary(entries)}
     >
       {entries.length ? (

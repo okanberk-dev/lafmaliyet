@@ -4,6 +4,7 @@ import { Camera, ChevronDown } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 
 import { Notice } from "@/components/ui/notice";
+import { Terim } from "@/components/ui/terim";
 import { cashOutLabel, type CashOutLine } from "@/lib/cash-outs";
 import { reportChecks } from "@/lib/cash-report-checks";
 import { computeCash, diffKind, diffText, paymentLines, withCardExtra, zSectionTitle, type CarryCheck, type CashOffDevice, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
@@ -112,7 +113,7 @@ export function ReportSheet({
         </section>
         <section aria-label="Nakit kasa">
           <h3 className={H3}>Nakit kasa</h3>
-          <Row label="Açılış (devir)" value={money(report.openingCash)} />
+          <Row label={<>Açılış (<Terim ad="devir">devir</Terim>)</>} value={money(report.openingCash)} />
           <Row label="+ Nakit satış" value={money(report.cash)} />
           {report.cashIn ? <Row label="+ Gün içinde giren" value={money(report.cashIn)} /> : null}
           {report.cashOut || cashOuts.length ? <Row label="− Gün içinde çıkan" value={money(report.cashOut)} /> : null}
@@ -167,7 +168,7 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: "
   );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Row({ label, value, strong }: { label: ReactNode; value: string; strong?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1 text-sm">
       <span className={strong ? "font-medium text-ink" : "text-ink-mute"}>{label}</span>

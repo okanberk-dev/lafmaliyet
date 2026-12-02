@@ -58,7 +58,7 @@ test("Fiş fotoğrafları tek kartta; AsilPOS gününde gün sonu geldiyse yazar
 });
 
 test("Yazarkasa: tek ad, Ayrıntılar yöneticide de kapalı (turuncuda açılır), satır adları yer tutucuda", () => {
-  assert.match(okc, /title="Yazarkasa Z raporu"/);
+  assert.match(okc, /title=\{<Terim ad="yazarkasa">Yazarkasa Z raporu<\/Terim>\}/);
   assert.doesNotMatch(okc, /forceDetails/);
   assert.match(okc, /const open = Boolean\(posPrompt\) \|\| \(chosen \?\? \(orange > 0 \|\| legacy\)\);/);
   assert.match(okc, /"NET SATIŞ \/ TOPLAM satırı"/);

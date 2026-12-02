@@ -257,12 +257,13 @@ test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, 
   assert.match(read("src/app/panel/ayarlar/sections.ts"), /id: "hesap-kurali", label: "Hesap kuralı sürümü"/);
   const card = read("src/app/panel/ayarlar/calc-version-card.tsx");
   assert.match(card, /modes=\{FROM_ONLY\}/, "kart yalnız 'şu aydan itibaren' kipini sunar");
-  assert.match(card, /Sürüm 2 tek kuruş politikasıdır/);
+  // TERİM-1: "tek kuruş politikası" ve "yasal bordro" açıklama balonlu (src/lib/terimler.ts)
+  assert.match(card, /Sürüm 2 "\}\s*<Terim ad="tek kuruş">tek kuruş politikasıdır<\/Terim>/);
   // Muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerini kullanır (EX1 PR 11c); eski "henüz geçmedi" cümlesi kalktı
   assert.match(card, /Muhasebe paketi ve çalışma kitabı da Gelir-gider'in bu yuvarlanmış tutarlarını kullanır/);
   assert.doesNotMatch(card, /henüz geçmedi/);
   // Sürüm 3: personel gideri yasal bordrodan (EX1 PR 10); kapanmış aylar değişmez
-  assert.match(card, /Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini yasal bordrodan hesaplar/);
+  assert.match(card, /Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini "\}\s*<Terim ad="yasal bordro">yasal bordrodan<\/Terim>\s*\{" hesaplar/);
   assert.match(card, /kapanmış aylar değişmez/);
   assert.doesNotMatch(card, /şimdilik sürüm 2 gibi/);
   // Kullanıcıya görünen metinde eski adlar geçmez

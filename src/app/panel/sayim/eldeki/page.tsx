@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
+import { Terim } from "@/components/ui/terim";
 import { tillBranches } from "@/lib/branches";
 import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
@@ -52,7 +53,12 @@ export const metadata: Metadata = { title: "Eldeki stok" };
 export const maxDuration = 60;
 
 /** Tek cümle, 100 harfi geçmez (docs/planlar/ux-sade.md §8) */
-const DESCRIPTION = "Şubenin sürekli stoğu: başlangıç sayımı, faturayla giren ve satışla düşen malzeme.";
+// TERİM-1: "sürekli stok" açıklama balonlu (src/lib/terimler.ts)
+const DESCRIPTION = (
+  <>
+    Şubenin <Terim ad="sürekli stok">sürekli stoğu</Terim>: başlangıç sayımı, faturayla giren ve satışla düşen malzeme.
+  </>
+);
 
 /**
  * Başlık ve Stok sekmeleri (Stok sayımı'nın alt ekranı: sekmede Sayım seçili). Rol bilinmeden (yükleniyor) personelin
@@ -316,7 +322,11 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
       <CardHeader
         icon={<Boxes />}
         title="Malzemeler"
-        description="Eldeki = başlangıç + giren − düşen; miktar sayım biriminde, değer KDV hariç, FIFO (en eski parti önce çıkar). Ort. maliyet eldeki partilerin miktar ağırlıklı ortalaması (yalnız gösterim, çıkış FIFO kalır). Malzemeye dokunun: hareket geçmişi."
+        description={
+          <>
+            Eldeki = başlangıç + giren − düşen; miktar sayım biriminde, değer KDV hariç ve <Terim ad="FIFO">ilk giren ilk çıkar (FIFO)</Terim> ile (en eski alım önce çıkar). <Terim ad="ortalama maliyet">Ort. maliyet</Terim> yalnız bilgi içindir. Malzemeye dokunun: hareket geçmişi.
+          </>
+        }
         meta={
           <>
             <span className="tabular">{num(lines.length)} malzeme</span>
@@ -718,8 +728,8 @@ function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEnt
     <Card>
       <CardHeader
         icon={<FileClock />}
-        title="Bekleyen girişler"
-        description="Stoğa girmeyen fatura kalemi ve fatura, nedeniyle; çözülünce kendi gününe girer. “Stoğa ekle bekliyor” olanları siz eklersiniz."
+        title={<Terim ad="bekleyen girişler">Bekleyen girişler</Terim>}
+        description="Faturada olup stoğa girmeyen kalem ve faturalar, nedeniyle birlikte. Çözülünce kendi gününe girer; “Stoğa ekle bekliyor” olanları siz eklersiniz."
         meta={<span className="tabular">{num(work)} bekleyen{entries.length > work ? ` · ${num(entries.length - work)} bilgi` : ""}</span>}
         actions={
           acceptable > 1 || scan.length ? (

@@ -9,6 +9,7 @@ import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
+import { Terim } from "@/components/ui/terim";
 import { CHANNEL_NO_TILL, selectedChannel } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { dateTR, num, pct, tl } from "@/lib/format";
@@ -189,7 +190,11 @@ function RecountCard({ data, nameOf }: { data: LossData; nameOf: (id: string) =>
   return (
     <Card>
       <CardHeader
-        title="Kör sayım · sayımı sonradan değiştirene göre"
+        title={
+          <>
+            <Terim ad="kör sayım">Kör sayım</Terim> · sayımı sonradan değiştirene göre
+          </>
+        }
         description="Kör sayım açık şubede personel çekmecedeki nakdi önce sayıp kilitler, farkı sonra görür. Kilitten sonraki her değişiklik nedeniyle yazılır; kişi değişikliği yazandır. Değişiklik: yeni sayım − önceki (artı: sayılan arttı, eksik kapandı)."
       />
       {rows.length ? (
