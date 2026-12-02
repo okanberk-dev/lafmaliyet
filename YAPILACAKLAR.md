@@ -14,8 +14,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 - **EA-9.4: gelen İADE e-faturası, satış carisi ve tedarikçi ayrımı** (3 Aralık; dal `ea-9-4-iade-efatura`; sürüm 0.18.1; tamlık denetimi
   S-19; sitenin #318'i): gelen İADE e-faturası (gider faturası yolunda `isSalesReturn`, e-fatura yolunda `shouldImportEInvoice`) zaten
   gider ve indirilecek KDV sayılmıyordu; değişmedi. Yeni: satış iadesinin göndereni (`salesReturnSender`, `mapping.ts`): müşteri kartı ya da
-  sitenin ürünü → satış carisi; Tedarikçiler'de kartı olan (vergi no ya da ad) → tedarikçi; ikisi de değilse GİB kuralıyla satış carisi.
-  Kayıt `integration_state` › `parasut.returns` girdisinde isteğe bağlı `sender` (eski girdi satış carisi sayılır; göç yok). Paraşüt sayfası
+  sitenin ürünü → satış carisi; Tedarikçiler'de kartı olan ya da panelde faturası bulunan (vergi no ya da ad; `invoicedFrom`) → tedarikçi;
+  ikisi de değilse GİB kuralıyla satış carisi.
+  Kayıt `integration_state` › `parasut.returns` girdisinde isteğe bağlı `sender`, `senderBy`, `eInvoiceId` (eski girdi satış carisi
+  sayılır; göç yok); gider faturası yolunun göndereni sonraki çalışmalarda da kalır, içeri alınan belgenin `ei:` girdisi gider faturasının
+  girdisine katılır (iki kez sayılmaz). Paraşüt sayfası
   tedarikçiden geleni ayrı uyarıyla gösterir (elle incelensin; eksi tutarlı fatura girilince düşer), satış iadesi notu ciro ve satış
   KDV'sinin sitedeki sipariş iadesiyle düştüğünü ve kontrol edilmesi gerektiğini söyler; eşitleme özetinde "N tedarikçiden iade
   e-faturası gider sayılmadı, kontrol edin". Tutar hiçbir yere yazılmaz. **Sonra:** docs/PARASUT.md §2a ve §6'ya not (#294 birleşince).

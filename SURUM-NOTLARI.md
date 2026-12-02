@@ -8,7 +8,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 **Paraşüt: gelen iade e-faturaları**
 - laffogato.net'in e-Fatura kestiği bir şirket malı iade edip iade e-faturası keserse panel onu eskisi gibi gider ve indirilecek KDV saymaz; Paraşüt sayfasındaki satış iadesi notu artık ciro ve satış KDV'sinin sitedeki siparişin iadesiyle düştüğünü, siparişin sitede iade edildiğinin kontrol edilmesi gerektiğini söylüyor. Panel tutarı ayrıca düşmez (iki kez düşmesin).
-- İade e-faturası Tedarikçiler'de kartı olan bir firmadan geldiyse Paraşüt sayfasında ayrı bir uyarı çıkar ("Tedarikçiden N iade e-faturası geldi, gider sayılmadı"): satış iadesi mi tedarikçinin alacağı mı muhasebecinizle kontrol edin; alıştan düşülecekse Faturalar'a eksi tutarla girin, girilince uyarı kalkar. Panel bu tutarı kendiliğinden hiçbir yere yazmaz; var olan kayıtlar ve rakamlar değişmedi.
+- İade e-faturası Tedarikçiler'de kartı olan ya da panelde faturası bulunan bir firmadan geldiyse Paraşüt sayfasında ayrı bir uyarı çıkar ("Tedarikçiden N iade e-faturası geldi, gider sayılmadı"): satış iadesi mi tedarikçinin alacağı mı muhasebecinizle kontrol edin; alıştan düşülecekse Faturalar'a eksi tutarla girin, girilince uyarı kalkar. Panel bu tutarı kendiliğinden hiçbir yere yazmaz; var olan kayıtlar ve rakamlar değişmedi.
+- Paraşüt'te sonradan içeri alınan iade e-faturası Paraşüt sayfasında ve eşitleme özetinde artık iki kez sayılmıyor.
 
 ## 0.16.0 (2 Aralık 2026)
 

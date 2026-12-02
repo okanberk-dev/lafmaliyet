@@ -15,9 +15,11 @@ Tamlık denetimi S-19 (sitenin #318'i: kurumsal alıcıya TEMELFATURA). Bugünk�
 e-faturası iki yolda da gider değildir (`isSalesReturn` bağlı e-belgenin türüyle, `shouldImportEInvoice` `refund` ile; neden "satış
 iadesi"), `parasut.returns`'e yazılır, Paraşüt sayfasında bilgi olarak sayılır; panelde "sitenin carisi" Paraşüt'ün müşteri kartıdır
 (site her cariyi `account_type: customer` açar). Ciro ve satış KDV'si sitenin satış dökümünden (`/api/panel/sales`, iade düşülmüş)
-gelir; panel iadeyi ayrıca düşmez. **Değişen:** `salesReturnSender` (mapping.ts) göndereni ayırır, `salesReturnEntry` /
-`keepFirstSender` (returns.ts) kaydı yazar, `noteReturn` iki yoldan gelen aynı iadede ilk göndereni korur, özet tedarikçiden geleni
-ayrı sayar, Paraşüt sayfası ayrı uyarı (warn, para) gösterir. **Kararlar:** Paraşüt'ün tedarikçi kartı tek başına tedarikçi yapmaz
+gelir; panel iadeyi ayrıca düşmez. **Değişen:** `salesReturnSender` (mapping.ts) göndereni ayırır (tedarikçi: Tedarikçiler kartı ya da
+panelde faturası, `invoicedFrom`; iadenin kendi kaydı sayılmaz), `salesReturnEntry` / `preferBillSender` (returns.ts) kaydı yazar,
+gider faturası yolunun göndereni (`senderBy: "bill"`) aynı çalışmada ve sonraki çalışmalarda e-fatura yolunca ezilmez, `mergeReturns`
+içeri alınan belgenin `ei:<kimlik>` girdisini gider faturasının girdisine katar (`eInvoiceId`; ilk görülme anı korunur, yeniden yeni
+sayılmaz), özet tedarikçiden geleni ayrı sayar, Paraşüt sayfası ayrı uyarı (warn, para) gösterir. **Kararlar:** Paraşüt'ün tedarikçi kartı tek başına tedarikçi yapmaz
 ("içeri al" şirket müşterisine tedarikçi kartı seçtirebilir); tedarikçiden gelen İADE'nin muhasebesi bugünkü gibi (gider değil), yalnız
 elle incelenir; satış carisinin iadesi için tutar tahmin edilip ciroya yazılmaz, siparişin sitede iade edildiği kontrol edilir.
 **Açık kalan:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış İADE eksi gider yazılır (eski

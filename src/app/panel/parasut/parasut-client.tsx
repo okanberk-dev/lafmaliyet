@@ -288,8 +288,8 @@ export function ParasutClient({
   readState?: ReadingState;
   /**
    * Panele girmeyen iadeler (son 4 ay; docs/PARASUT.md §2a): gider sayılmayan satış iadeleri (yalnız sayı ve tutar;
-   * müşterinin adı saklanmaz), Faturalar'a henüz girilmemiş tedarikçiye iadeler ve Tedarikçiler'de kartı olan bir firmadan
-   * gelen iade e-faturaları (EA-9.4; elle incelensin)
+   * müşterinin adı saklanmaz), Faturalar'a henüz girilmemiş tedarikçiye iadeler ve Tedarikçiler'de kartı ya da panelde
+   * faturası olan bir firmadan gelen iade e-faturaları (EA-9.4; elle incelensin)
    */
   returns?: {
     sales: { count: number; total: number };
@@ -705,7 +705,7 @@ function ReturnsNotice({ returns }: { returns: NonNullable<Parameters<typeof Par
         >
           <ReturnRows rows={fromSupplier} />
           <p className="break-words">
-            İade e-faturasını GİB kuralıyla malı geri veren keser; bu belgeleri Tedarikçiler&apos;de kartı olan firmalar kesti. Kafenin ya da laffogato.net&apos;in
+            İade e-faturasını GİB kuralıyla malı geri veren keser; bu belgeleri Tedarikçiler&apos;de kartı ya da panelde faturası olan firmalar kesti. Kafenin ya da laffogato.net&apos;in
             onlara sattığı bir malın iadesiyse bir şey yapmayın. Panel tutarı kendiliğinden gidere ya da indirilecek KDV&apos;ye yazmaz.
           </p>
         </Notice>

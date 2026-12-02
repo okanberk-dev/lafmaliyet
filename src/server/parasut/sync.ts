@@ -48,6 +48,7 @@ import {
   newInvoicePayment,
   nextTaxNumber,
   pickCategory,
+  invoicedFrom,
   SALES_RETURN,
   salesReturnSender,
   shouldImport,
@@ -57,7 +58,7 @@ import {
   type CardOf,
   type ExistingInvoice,
 } from "./mapping";
-import { keepFirstSender, mergeReturns, parseReturnLog, RETURN_KEEP_DAYS, salesReturnEntry, type ReturnEntry, type ReturnLog } from "./returns";
+import { mergeReturns, parseReturnLog, preferBillSender, RETURN_KEEP_DAYS, salesReturnEntry, type ReturnEntry, type ReturnLog } from "./returns";
 import { backfillSupplierTaxNumbers } from "./tax-backfill";
 import {
   CONTACTS_KEY,
@@ -246,22 +247,25 @@ interface Ctx {
 
 /**
  * Panele girmeyen iadeyi bu çalışmanın listesine ekler (çalışma sonunda saklanır: saveReturns). Aynı satış iadesi iki
- * yoldan görülürse ilk görülenin göndereni kalır (keepFirstSender)
+ * yoldan görülürse gider faturası yolunun göndereni kalır (preferBillSender)
  */
 function noteReturn(ctx: Ctx, kind: keyof ReturnLog, e: Omit<ReturnEntry, "seenAt">) {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(e.date)) ctx.returns[kind].set(e.id, kind === "sales" ? keepFirstSender(ctx.returns.sales.get(e.id), e) : e);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(e.date)) ctx.returns[kind].set(e.id, kind === "sales" ? preferBillSender(ctx.returns.sales.get(e.id), e) : e);
 }
 
 /**
- * Satış iadesinin kaydı (EA-9.4): göndereni satış carisi mi, Tedarikçiler'de bir kart mı (salesReturnSender). Muhasebe
- * kaydı ikisinde de aynı (gider değil); tedarikçiden geleni Paraşüt sayfası elle incelensin diye ayrı gösterir
+ * Satış iadesinin kaydı (EA-9.4): göndereni satış carisi mi, tedarikçi mi (Tedarikçiler'de kartı ya da panelde faturası
+ * var; salesReturnSender). Muhasebe kaydı ikisinde de aynı (gider değil); tedarikçiden geleni Paraşüt sayfası elle
+ * incelensin diye ayrı gösterir. `self`: iadenin kendi gider faturası ve e-faturası (panelde durabilir, sayılmaz)
  */
 function salesReturnOf(
   ctx: Ctx,
-  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo">,
+  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo" | "senderBy" | "eInvoiceId">,
   from: { supplier: string; taxNumber: string | null; siteProducts?: boolean; contactType?: string | null },
+  self: { billId?: string | null; eInvoiceId?: string | null },
 ): Omit<ReturnEntry, "seenAt"> {
-  const sender = salesReturnSender({ siteProducts: from.siteProducts, contactType: from.contactType, knownSupplier: ctx.cardOf(from.supplier, from.taxNumber) !== null });
+  const knownSupplier = ctx.cardOf(from.supplier, from.taxNumber) !== null || invoicedFrom(from, ctx.existing, self);
+  const sender = salesReturnSender({ siteProducts: from.siteProducts, contactType: from.contactType, knownSupplier });
   return salesReturnEntry(base, sender, { supplier: from.supplier, taxNumber: from.taxNumber });
 }
 
@@ -435,8 +439,9 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     // faturasının yalnız bağı çözülür (e-faturası duruyorsa kayıt e-faturayla kalır)
     const salesReturn = verdict.reason === SALES_RETURN;
     if (salesReturn) {
-      const base = { id: d.externalId, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo };
-      noteReturn(ctx, "sales", salesReturnOf(ctx, base, { supplier: d.supplier, taxNumber: cleanTaxNumber(taxRaw), siteProducts: d.siteProducts, contactType: d.contactType }));
+      const base = { id: d.externalId, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo, senderBy: "bill" as const, eInvoiceId: eInvoiceId ?? undefined };
+      const from = { supplier: d.supplier, taxNumber: cleanTaxNumber(taxRaw), siteProducts: d.siteProducts, contactType: d.contactType };
+      noteReturn(ctx, "sales", salesReturnOf(ctx, base, from, { billId: d.externalId, eInvoiceId }));
     }
     if (match && match.externalId === d.externalId) await retire(match, verdict.reason, ctx, !salesReturn);
     return;
@@ -1452,8 +1457,9 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
   if (!match && d.importedBillId) match = ctx.existing.find((e) => e.externalId === d.importedBillId) ?? null;
   // Gelen iade e-faturası (satış iadesi): içeri alınmışsa gider faturasının kimliğiyle (iki yoldan bir kez listelenir)
   if (!verdict.ok && verdict.reason === SALES_RETURN) {
-    const base = { id: d.importedBillId ?? key, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo };
-    noteReturn(ctx, "sales", salesReturnOf(ctx, base, { supplier: d.supplier, taxNumber: cleanTaxNumber(d.supplierTaxNo) }));
+    const base = { id: d.importedBillId ?? key, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo, senderBy: "einvoice" as const, eInvoiceId: d.eInvoiceId };
+    const from = { supplier: d.supplier, taxNumber: cleanTaxNumber(d.supplierTaxNo) };
+    noteReturn(ctx, "sales", salesReturnOf(ctx, base, from, { billId: d.importedBillId, eInvoiceId: d.eInvoiceId }));
   }
 
   if (!verdict.ok) {

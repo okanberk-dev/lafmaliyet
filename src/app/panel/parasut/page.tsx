@@ -205,7 +205,7 @@ async function ParasutContent() {
     return line && ev && !sameFactor(ev.factor, l.factor) ? [{ linkId: l.id, lineUnit: line.unit, evidence: ev }] : [];
   });
   const returnLog = parseReturnLog(returnsRow[0]?.value);
-  // Satış iadesi: satış carisinden (gönderen yoksa eski kayıt, satış carisi) ve Tedarikçiler'de kartı olandan (EA-9.4)
+  // Satış iadesi: satış carisinden (gönderen yoksa eski kayıt, satış carisi) ve tedarikçiden (kartı ya da faturası var; EA-9.4)
   const customerReturns = returnLog.sales.filter((e) => !fromSupplier(e));
   const invoiceMix: InvoiceMix[] = invoiceRows.map((r) => ({
     month: r.month,

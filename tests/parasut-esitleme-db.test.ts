@@ -663,6 +663,30 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     }
   });
 
+  test("EA-9.4: kartsız tedarikçinin İADE e-faturası panelde faturasıyla tanınır; içeri alınınca aynı belge bir kez listelenir", async () => {
+    // Tedarikçiler'de kartı yok, panelde elle girilmiş alış faturası var
+    await db.insert(s.invoices).values({ date: daysAgo(20), supplier: "Sütaş", category: "Diğer", amount: 1000, vat: 100, payable: 1100, source: "manual", origin: "manual", supplierTaxNumber: SUTAS.taxNumber });
+    fake.eInvoices.set("821", eInvoice("821", { type: "IADE", date: daysAgo(4), net: 1200, vat: 200 }));
+    const first = await run();
+    assert.match(first.summary, /1 tedarikçiden iade e-faturası gider sayılmadı, kontrol edin/);
+    assert.doesNotMatch(first.summary, /satış iadesi gider sayılmadı/);
+    const log = async () => {
+      const [state] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "parasut.returns"));
+      return (state.value as { sales: { id: string; sender?: string; senderBy?: string; seenAt: string }[] }).sales;
+    };
+    const [day1] = await log();
+    assert.deepEqual([day1.id, day1.sender], ["ei:821", "supplier"]);
+    // Ertesi gün Paraşüt'te içeri alındı: gider faturasının kimliğiyle tek satır, yeniden yeni sayılmaz
+    fake.bills.set("501", bill("501", { date: daysAgo(4), eInvoiceId: "821" }));
+    fake.eInvoices.get("821")!.importedBillId = "501";
+    const second = await run();
+    assert.doesNotMatch(second.summary, /iade/, "aynı belge yeniden sayılmaz");
+    const after = await log();
+    assert.deepEqual(after.map((e) => [e.id, e.sender, e.senderBy]), [["501", "supplier", "bill"]]);
+    assert.equal(after[0].seenAt, day1.seenAt, "ilk görülme anı korunur");
+    assert.deepEqual((await rows()).map((x) => x.origin), ["manual"], "iade gider olarak açılmadı");
+  });
+
   test("tarihi pencereden eski, sonradan girilen fatura kimlik sırasıyla alınır", async () => {
     fake.bills.set("301", bill("301", { date: daysAgo(3) }));
     await run();

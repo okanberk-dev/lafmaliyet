@@ -7,9 +7,10 @@
  *   Gider ve indirilecek KDV sayılmaz. Ciro ve satış KDV'si sitenin satış dökümünden gelir ve sitede iade edilen siparişi
  *   zaten düşer: panel tutarı ayrıca düşmez (iki kez düşerdi), siparişin sitede iade edildiği elle kontrol edilir.
  *   Müşterinin adı saklanmaz (site panele yalnız ilk adı verir; KVKK).
- * - **Tedarikçiden gelen iade e-faturası** (EA-9.4; `sender: "supplier"`): göndereni Tedarikçiler'de bir kart. Kayıt satış
- *   iadesiyle aynı (gider sayılmaz) ama elle incelensin diye ayrı uyarıdır: kartın adı ve vergi nosu saklanır, Faturalar'a
- *   eksi tutarla girilince (tedarikçiye iadeyle aynı kural) listeden düşer.
+ * - **Tedarikçiden gelen iade e-faturası** (EA-9.4; `sender: "supplier"`): göndereni Tedarikçiler'de bir kart ya da
+ *   panelde faturası olan bir firma. Kayıt satış iadesiyle aynı (gider sayılmaz) ama elle incelensin diye ayrı uyarıdır:
+ *   gönderenin adı ve vergi nosu saklanır, Faturalar'a eksi tutarla girilince (tedarikçiye iadeyle aynı kural) listeden
+ *   düşer.
  * - **Tedarikçiye iade:** kafenin tedarikçiye iadesi (giden iade e-faturası). Paraşüt bunu satış faturası olarak tutar,
  *   panel satış faturalarını okumaz: tutar panele girmez. Paraşüt sayfası listeler; Faturalar'a aynı tedarikçiye eksi
  *   tutarlı fatura girilince (±31 gün, tutar ±1 ₺) listeden düşer.
@@ -31,6 +32,16 @@ export interface ReturnEntry {
    * Yalnız satış iadesinde: kim kesti (salesReturnSender). Eski kayıtta yok: satış carisi sayılır (o günkü davranış)
    */
   sender?: ReturnSender;
+  /**
+   * Göndereni hangi yol belirledi: gider faturası ("bill": kişi kartının türünü ve sitenin ürününü görür) e-fatura
+   * listesinden ("einvoice") önce gelir, sonraki çalışmalarda da (preferBillSender). Eski kayıtta yok
+   */
+  senderBy?: "bill" | "einvoice";
+  /**
+   * Bağlı gelen e-faturanın kimliği: içeri alınmadan "ei:<kimlik>" ile yazılan girdi, içeri alınınca gider faturasının
+   * kimliğiyle gelen girdiye katılır (aynı belge iki kez sayılmasın; mergeReturns). Eski kayıtta yok
+   */
+  eInvoiceId?: string;
   /** İlk görüldüğü an (ISO) */
   seenAt: string;
 }
@@ -60,15 +71,17 @@ export function parseReturnLog(v: unknown): ReturnLog {
 }
 
 /**
- * Satış iadesinin kaydı. Müşterinin adı yazılmaz (KVKK); yalnız tedarikçiden gelende kartın adı ve vergi nosu
+ * Satış iadesinin kaydı. Müşterinin adı yazılmaz (KVKK); yalnız tedarikçiden gelende gönderenin adı ve vergi nosu
  * (Faturalar'a eksi tutarla girilince listeden düşsün: supplierReturnEntered)
  */
 export function salesReturnEntry(
-  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo">,
+  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo"> & Partial<Pick<ReturnEntry, "senderBy" | "eInvoiceId">>,
   sender: ReturnSender,
   who?: { supplier: string; taxNumber: string | null },
 ): Omit<ReturnEntry, "seenAt"> {
   const e: Omit<ReturnEntry, "seenAt"> = { id: base.id, date: base.date, amount: base.amount, invoiceNo: base.invoiceNo, sender };
+  if (base.senderBy) e.senderBy = base.senderBy;
+  if (base.eInvoiceId) e.eInvoiceId = base.eInvoiceId;
   if (sender === "supplier" && who) {
     e.supplier = who.supplier;
     e.taxNumber = who.taxNumber;
@@ -77,12 +90,16 @@ export function salesReturnEntry(
 }
 
 /**
- * Aynı iade bir çalışmada iki yoldan görülür (içeri alınmış gelen iade e-faturası: gider faturası ve e-fatura listesi).
- * Gider faturası önce yazılır ve daha çok bilgi taşır (kişi kartının türü, sitenin ürünü): ilk görülenin göndereni kalır
+ * Aynı satış iadesi iki yoldan görülür (içeri alınmış gelen iade e-faturası: gider faturası ve e-fatura listesi), aynı
+ * çalışmada ya da farklı çalışmalarda (yarım kalan tur, farklı pencereler). Gider faturası yolu daha çok bilgi taşır
+ * (kişi kartının türü, sitenin ürünü): onun göndereni kalır, e-fatura yolu onu ezmez. Öbür alanlar yeni görülenden
  */
-export function keepFirstSender(prev: Omit<ReturnEntry, "seenAt"> | undefined, next: Omit<ReturnEntry, "seenAt">): Omit<ReturnEntry, "seenAt"> {
-  if (!prev?.sender || !next.sender || prev.sender === next.sender) return next;
-  return salesReturnEntry(next, prev.sender, prev.supplier ? { supplier: prev.supplier, taxNumber: prev.taxNumber ?? null } : undefined);
+export function preferBillSender(prev: Omit<ReturnEntry, "seenAt"> | undefined, next: Omit<ReturnEntry, "seenAt">): Omit<ReturnEntry, "seenAt"> {
+  const eInvoiceId = next.eInvoiceId ?? prev?.eInvoiceId;
+  const withId = (e: Omit<ReturnEntry, "seenAt">) => (eInvoiceId && e.eInvoiceId !== eInvoiceId ? { ...e, eInvoiceId } : e);
+  if (!prev?.sender || prev.senderBy !== "bill" || next.senderBy === "bill") return withId(next);
+  const who = prev.supplier ? { supplier: prev.supplier, taxNumber: prev.taxNumber ?? null } : undefined;
+  return withId(salesReturnEntry({ ...next, senderBy: "bill" }, prev.sender, who));
 }
 
 /** Satış iadesi tedarikçiden mi geldi (EA-9.4); eski kayıtta gönderen yok: satış carisi */
@@ -90,7 +107,9 @@ export const fromSupplier = (e: Pick<ReturnEntry, "sender">) => e.sender === "su
 
 /**
  * Bu çalışmada görülen iadeler saklanan listeye katılır: ilk görülme anı korunur, `cutoff`tan (YYYY-MM-DD) eskiler ve
- * fazlası düşer, en yeni önce. `fresh`: ilk kez görülenlerin sayısı (eşitleme özeti yalnız yenileri söyler)
+ * fazlası düşer, en yeni önce. `fresh`: ilk kez görülenlerin sayısı (eşitleme özeti yalnız yenileri söyler).
+ * Satış iadesinde gider faturası yolunun göndereni kalır (preferBillSender). İçeri alınınca gider faturasının
+ * kimliğiyle gelen girdi aynı e-faturanın "ei:<kimlik>" girdisinin yerini alır: ilk görülme anını alır, yeni sayılmaz
  */
 export function mergeReturns(
   stored: ReturnLog,
@@ -100,13 +119,29 @@ export function mergeReturns(
   const fresh = { sales: 0, supplier: 0 };
   let freshFromSupplier = 0;
   const log: ReturnLog = { sales: [], supplier: [] };
+  const eiKey = (e: Pick<ReturnEntry, "id" | "eInvoiceId">) => (e.eInvoiceId && e.id !== `ei:${e.eInvoiceId}` ? `ei:${e.eInvoiceId}` : null);
   for (const kind of ["sales", "supplier"] as const) {
     const byId = new Map(stored[kind].map((e) => [e.id, e]));
-    for (const e of seen[kind]) {
+    const seenList = [...seen[kind]];
+    // Gider faturasının kimliğiyle gelen girdi aynı e-faturanın "ei:" girdisinin yerini alır (saklanan ya da bu çalışmada)
+    const superseded = new Map<string, ReturnEntry | Omit<ReturnEntry, "seenAt">>();
+    for (const e of [...stored[kind], ...seenList]) {
+      const k = eiKey(e);
+      const twin = k ? (byId.get(k) ?? seenList.find((x) => x.id === k)) : undefined;
+      if (k && twin) superseded.set(k, twin);
+    }
+    for (const k of superseded.keys()) byId.delete(k);
+    for (const e of seenList) {
+      if (superseded.has(e.id)) continue;
       const old = byId.get(e.id);
-      if (!old) fresh[kind]++;
-      if (!old && kind === "sales" && fromSupplier(e)) freshFromSupplier++;
-      byId.set(e.id, { ...e, seenAt: old?.seenAt ?? opts.now });
+      const twinKey = eiKey(e);
+      const twin = twinKey ? superseded.get(twinKey) : undefined;
+      const storedTwin = twin ? stored[kind].find((x) => x.id === twinKey) : undefined;
+      const isNew = !old && !storedTwin;
+      if (isNew) fresh[kind]++;
+      const merged = kind === "sales" ? preferBillSender(old ?? twin, e) : e;
+      if (isNew && kind === "sales" && fromSupplier(merged)) freshFromSupplier++;
+      byId.set(e.id, { ...merged, seenAt: old?.seenAt ?? storedTwin?.seenAt ?? opts.now });
     }
     log[kind] = [...byId.values()]
       .filter((e) => e.date >= opts.cutoff)
