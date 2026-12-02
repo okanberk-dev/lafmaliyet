@@ -21,12 +21,17 @@ bordrodan alır; sürüm 1/2 nesnesi bit düzeyinde aynı (`legal` alanı yok). 
 şubesinin ilk satış ayı (Tümü'de `byBranch`, şubede şubenin ayı: Tümü = Σ şube) ve `personnel:employer` hücresine uyarı
 (`legalStartAssumed`). Gelir-gider hücre bileşimi sürüm 3'te "gelir ve damga vergisi kesintisi" ve kural notunu yazar. Maaşlar:
 satıra `legal` bağlamı, ekran `staffCost`'u aynı bağlamla çağırır; SGK oranları sürüm 3 ayında salt okunur; çalışma kitabının
-Personel sekmesi notu sürüm 3'te kuralı söyler. Ayarlar kartı ve PAST_NOTE sürüm 3'ü anlatır; "Muhasebe paketi bu kurala henüz
-geçmedi" cümlesi kalktı (PR 11c ile eskidi). Testler: `tests/personel-bordro-surum3.test.ts` (planın referans tutarları, gün oranı,
+Personel sekmesi notu sürüm 3'te kuralı söyler. Ayarlar kartı ve PAST_NOTE sürüm 3'ü anlatır (muhasebe paketi cümlesi #286'nın
+metniyle kaldı). Testler: `tests/personel-bordro-surum3.test.ts` (planın referans tutarları, gün oranı,
 yıl ortası başlama, Maaşlar Brüt = motor brüt, sürüm 1/2 bit düzeyinde aynı, Tümü = Σ şube); `hesap-kurali-surumu.test.ts`
 (calcVersionOf dört kullanım; "yalnız sürüm 2 ve üstü değişir" testi sürüm 2'yle), `tek-kurus-surum2.test.ts` (sürüm 3 personel
 dışı sürüm 2'yle aynı ve kuruş kuralları). Ölçüm (salt okur) `scripts/olcum/ex1-pr10-personel.ts`; sonuç depo dışında. Göç yok;
 hesap sözleşmesi değişmedi. Sürüm 0.13.0. Etkinleştirme (Aralık'tan `hesapSurumu = 3`) sahibin onayıyla ayrı veri adımı.
+
+## Hesap kuralı sürümü metni (2 Aralık 2026; dal hesap-kurali-metni)
+
+`src/app/panel/ayarlar/calc-version-card.tsx` açıklamasından "Muhasebe paketi bu kurala henüz geçmedi" kalktı (EX1 PR 11c, #276);
+`tests/hesap-kurali-surumu.test.ts` yeni cümleyi ve eskisinin yokluğunu denetler. Sürüm 0.12.1; rakam değişmez.
 
 ## ST1-AI (2 Aralık 2026): stok paketi 2, fatura kalemine yapay zekâ önerisi (dal st1-ai-fatura-kalemi-onerisi)
 

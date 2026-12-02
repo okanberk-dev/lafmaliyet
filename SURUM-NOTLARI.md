@@ -9,6 +9,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Personel ve hesap kuralı**
 - Hiçbir rakam değişmedi. Ayarlar › Hesap kuralı sürümü'nde sürüm 3 seçilirse, seçilen aydan itibaren personel gideri yasal bordrodan hesaplanır: tam zamanlı çalışanın brüt maaşı ve işveren payı gelir vergisi (yıl içinde biriken matrahla), asgari ücret istisnası, damga vergisi ve yılın SGK oranlarıyla bulunur; Gelir-gider ve Maaşlar aynı tutarı gösterir. O aylarda Maaşlar › SGK oranları "bordro kuralından" yazar ve değiştirilemez. Asgari ücretin üstündeki maaşlarda personel gideri yükselir. Kapanmış aylar ve sürüm 3'ten önceki aylar değişmez. Sürüm 3 henüz hiçbir ayda seçili değil.
 
+## 0.12.1 (2 Aralık 2026)
+
+**Ayarlar**
+- Ayarlar › Hesap kuralı sürümü'ndeki açıklama düzeltildi: "Muhasebe paketi bu kurala henüz geçmedi" yazıyordu; muhasebe paketi ve çalışma kitabı 0.8.3'ten beri Gelir-gider'in yuvarlanmış tutarlarını kullanıyor. Rakam değişmez.
+
 ## 0.12.0 (2 Aralık 2026)
 
 **Stok**
