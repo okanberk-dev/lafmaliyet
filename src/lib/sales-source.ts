@@ -21,7 +21,7 @@ export interface SalesSource {
   label: string;
   /** Başlığın altındaki tek satır (PageHeader `meta`): "Satışlar: eski kasa raporu (salt okunur)" … */
   line: string;
-  /** Satış verisi yokken durum (cümle, sonda nokta yok): "bu ayın eski kasa ürün listesi yok ve artık yüklenmez" … */
+  /** Satış verisi yokken durum (cümle, sonda nokta yok): "Bu ayın eski kasa ürün listesi yok ve artık yüklenmez" … */
   missing: string;
   /** Ayın kaynağı eski kasa ürün listesi mi (Genel bakış'ın "Satış raporu" işi, düğme etiketleri; liste artık yüklenmez) */
   manual: boolean;
@@ -56,7 +56,7 @@ export function salesSourceOf(
       kind: "gecis",
       label: "Eski kasa raporu + AsilPOS",
       line: `Satışlar: ${kasa.long}`,
-      missing: "geçiş gününden önceki günlerin eski kasa listesi yok ve artık yüklenmez; AsilPOS gün sonları her gece gelir",
+      missing: "Geçiş gününden önceki günlerin eski kasa listesi yok ve artık yüklenmez; AsilPOS gün sonları her gece gelir",
       manual: true,
     };
   }
@@ -64,7 +64,7 @@ export function salesSourceOf(
     kind: "modpos-rapor",
     label: "Eski kasa raporu",
     line: "Satışlar: eski kasa raporu (salt okunur)",
-    missing: "bu ayın eski kasa ürün listesi yok ve artık yüklenmez",
+    missing: "Bu ayın eski kasa ürün listesi yok ve artık yüklenmez",
     manual: true,
   };
 }

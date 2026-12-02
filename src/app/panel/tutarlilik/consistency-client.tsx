@@ -512,7 +512,7 @@ function ConsistencyTableBody({
   /** Ayın kasası (src/lib/asilpos/kasa.ts monthKasa: "ModPOS", "AsilPOS", geçiş ayında "Kasa") */
   kasa?: MonthKasa["short"];
   /** Ayın satış kaynağı (src/lib/sales-source.ts): boş listenin metni ve düğmesi elle yüklenen ayda "yükle" der */
-  salesSource: Pick<SalesSource, "missing">;
+  salesSource: Pick<SalesSource, "kind" | "missing">;
   rows: Row[];
   totalDiff: number;
   totalVariance: number;
@@ -966,7 +966,7 @@ function ConsistencyTableBody({
           <EmptyState
             icon={<Scale />}
             title="Bu ay karşılaştırılacak malzeme yok"
-            description={`Satış verisi geldiğinde ya da alım girildiğinde malzemeler burada listelenir. ${salesSource.missing}.`}
+            description={`${salesSource.kind === "modpos-rapor" ? "Alım girildiğinde malzemeler burada listelenir." : "Satış verisi geldiğinde ya da alım girildiğinde malzemeler burada listelenir."} ${salesSource.missing}.`}
             action={
               <>
                 <ButtonLink href={`/panel/satislar?ay=${month}`} variant="secondary">

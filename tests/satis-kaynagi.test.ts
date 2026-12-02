@@ -39,7 +39,7 @@ test("dört kaynak: kısa ad, başlığın altındaki satır, veri yokken ne yap
     kind: "modpos-rapor",
     label: "Eski kasa raporu",
     line: "Satışlar: eski kasa raporu (salt okunur)",
-    missing: "bu ayın eski kasa ürün listesi yok ve artık yüklenmez",
+    missing: "Bu ayın eski kasa ürün listesi yok ve artık yüklenmez",
     manual: true,
   });
   const laf = salesSourceOf("2026-12", "2026-11-10", { months: [] });
@@ -49,7 +49,7 @@ test("dört kaynak: kısa ad, başlığın altındaki satır, veri yokken ne yap
   assert.equal(g.label, "Eski kasa raporu + AsilPOS");
   assert.equal(nb(g.line), "Satışlar: Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–14 Kasım)");
   assert.equal(g.manual, true);
-  assert.match(g.missing, /eski kasa listesi yok ve artık yüklenmez; AsilPOS gün sonları her gece gelir$/);
+  assert.match(g.missing, /^Geçiş gününden önceki günlerin eski kasa listesi yok ve artık yüklenmez; AsilPOS gün sonları her gece gelir$/);
   const bag = salesSourceOf("2026-10", null, undefined, new Set(["2026-10"]));
   assert.deepEqual(bag, {
     kind: "modpos-baglanti",

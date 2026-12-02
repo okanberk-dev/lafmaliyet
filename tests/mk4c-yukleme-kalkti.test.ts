@@ -133,7 +133,10 @@ test("Satışlar: yükleme yerine salt okunur eski kasa notu; yazma düğmesi yo
   assert.match(read("src/app/panel/satislar/page.tsx"), /<LegacyListNote/);
 });
 
-test("kaldırılan eylemlerin eski sekmeden gelen isteği anlaşılır hatayla düşer: istemci eylem bulunamadı hatasını 'Panel güncellendi' diye söyler", () => {
+// Not: eski Satışlar istemcisi dosya çözümlemeyi (parseSalesFile) çıplak try/catch ile çağırıyordu; o yolda eski sekme
+// "Dosya gönderilemedi. Bağlantıyı kontrol edip yeniden deneyin." der (500 dönmez, veri yazılmaz). tryAction ve
+// useActionTransition'dan geçen çağrılar "Panel güncellendi" der; bu test yalnız o yardımcının içeriğini sabitler.
+test("eylem bulunamadı hatası (eski sekme): yardımcı 'Panel güncellendi' diye söyler", () => {
   const src = read("src/components/ui/action-error.ts");
   assert.match(src, /unstable_isUnrecognizedActionError/);
   assert.match(src, /export const STALE_TEXT = "Panel güncellendi; sayfayı yenileyip yeniden deneyin\.";/);
@@ -152,4 +155,12 @@ test("Site menüsü: ürün kartının tek kalemlik 'Sitedeki adı' yazımı yer
   assert.match(lib, /export const MODPOS_NAME_LIST: readonly ModposName\[\]/);
   assert.match(lib, /modpos: string;/);
   assert.match(lib, /export function planRenames\(/);
+});
+
+test("bilgi tabanı ve belgeler kalkan yüklemeyi önermez (Sorun giderme tablosu)", () => {
+  for (const f of ["docs/ASILPOS.md", "src/lib/assistant/knowledge-data.ts"]) {
+    const t = read(f);
+    assert.doesNotMatch(t, /Liste hangi güne kadar\?\\?" ile yeniden yükleyin/, f);
+    assert.doesNotMatch(t, /ürün listesi Satışlar'a yüklenmiş olmalı/, f);
+  }
 });
