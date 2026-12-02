@@ -147,20 +147,24 @@ export const LISANS_ACIKLAMA =
   "Lisans, dükkânlar ve güncelleme gönderme AsilPOS Merkez'de; AsilPOS Uzaktan'daki üye girişinizle girilir, ladmin parolasıyla değil.";
 
 /**
- * AsilPOS Merkez'in adresi (lisans, dükkânlar, güncelleme gönderme; AsilPOS Uzaktan'ın `/merkez`'i, üye girişiyle):
- * Uzaktan'ın ortamdaki adresi (`ASILPOS_CLOUD_URL` ya da eski adı, src/lib/asilpos/env.ts), yoksa kanalın alan adı
- * (KANAL_ALANI). Yalnız https kökeni alınır
+ * AsilPOS Uzaktan'ın kökü: ortamdaki adres (`ASILPOS_CLOUD_URL` ya da eski adı, src/lib/asilpos/env.ts), yoksa kanalın
+ * alan adı (KANAL_ALANI). Yalnız https kökeni alınır (yol, kullanıcı adı ve parola atılır). Merkez'in adresi ve panelin
+ * Uzaktan'a giden menü işareti (src/lib/menu/isaret-tasiyici.ts) bunu kullanır
  */
-export function merkezUrl(env: Env = process.env): string {
+export function uzaktanKoku(env: Env = process.env): string {
   const varsayilan = `https://${KANAL_ALANI}`;
-  let kok = varsayilan;
   try {
     const u = new URL(posEnv("CLOUD_URL", env)?.trim() || varsayilan);
-    if (u.protocol === "https:" && !u.username && !u.password) kok = u.origin;
+    if (u.protocol === "https:" && !u.username && !u.password) return u.origin;
   } catch {
     // geçersiz adres: varsayılan
   }
-  return `${kok}/merkez`;
+  return varsayilan;
+}
+
+/** AsilPOS Merkez'in adresi (lisans, dükkânlar, güncelleme gönderme; AsilPOS Uzaktan'ın `/merkez`'i, üye girişiyle) */
+export function merkezUrl(env: Env = process.env): string {
+  return `${uzaktanKoku(env)}/merkez`;
 }
 
 /** Yol `taban`ın kendisi ya da altında mı (yol parçası sınırında: "/yonetim" ve "/yonetim/…" evet, "/yonetimx" hayır) */

@@ -23,6 +23,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   personelin tam adıysa ya da maaş, bordro, avans geçiyorsa; SGK tutarı gizli; nakit planının maaş ve SGK notları tutarsız; tek
   personelde ay özetinde personel, kira ve genel tek kovada). Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
 
+- **P4: menü işareti siteye ve Uzaktan'a taşınır** (2 Aralık; dal `p4-menu-isaret-tasiyicilari`; sürüm 0.14.0;
+  [docs/ASILPOS.md](docs/ASILPOS.md) › Kasanın menü ucu › İşaretin taşıyıcıları): `touchBranchMenu` şubenin işaretini oynatınca
+  yanıttan sonra (Next `after`) siteye bağlı şubede `POST /api/panel/menu/mark {branch}` (site S1, `KARAOKE_SYNC_SECRET`) ve
+  `ASILPOS_UZAKTAN_PANEL_SECRET` tanımlıysa `POST /api/uzaktan/menu-isareti {sube, isaret}` (kasa K3, #244). 5 sn zaman aşımı, hata
+  yutulur ve tek günlük satırı; şube başına ilk tur 1 sn, turlar arası en az 10 sn; Tuzla ve Marina ayrı. Test
+  `tests/menu-isareti-tasiyici.test.ts`. **[Sahip]** Vercel'de Asil yönetim panelinin ve AsilPOS Uzaktan'ın projelerine aynı değerle `ASILPOS_UZAKTAN_PANEL_SECRET`
+  (en az 32 karakter, sensitive değil); girilene dek yalnız site yolu (A) ve 10 dakikalık bağlantı sorusu (C) çalışır.
+
 - **Hesap kuralı sürümü metni** (2 Aralık; dal `hesap-kurali-metni`; sürüm 0.12.1): Ayarlar › Hesap kuralı sürümü açıklamasındaki
   "Muhasebe paketi bu kurala henüz geçmedi" cümlesi kalktı (EX1 PR 11c, #276 ile paket ve çalışma kitabı motorun yuvarlanmış değerini
   kullanıyor). Yalnız metin; rakam değişmez.

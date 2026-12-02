@@ -19,6 +19,7 @@ import { pullFailureMessage, type PushFailure } from "@/lib/site-menu/push";
 import { parseSiteMenuList, SiteMenuFormatError, type SiteBranchPrice, type SiteCategory, type SiteMenuItem, type SiteMenuList } from "@/lib/site-menu/schema";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { logActivity } from "@/server/actions/log";
+import { isaretleriIslemdenSonraTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
 import { mirrorSiteBranches, syncSaleItems } from "@/server/menu/sale-items";
@@ -484,7 +485,8 @@ export async function syncSiteMenu(trigger: "ping" | "page" | "manual" | "cron")
     }
   }
   const at = new Date();
-  const applied = await getDb().transaction((tx) => applySiteList(tx, list, at, tryAt));
+  // after içinde koşar (ping, sayfa, Ayarlar): menü işareti işlem işlendikten sonra taşınır (P4)
+  const applied = await isaretleriIslemdenSonraTasi(() => getDb().transaction((tx) => applySiteList(tx, list, at, tryAt)));
   if (!applied) {
     // Arada daha yeni bir liste ya da panel yazımı uygulandı: panel zaten güncel (sitenin yetenek bayrağı yine yazılır)
     await patchMenuState({ lastPullAt: tryAt, lastOkAt: at.toISOString(), lastError: null, ...listFlags(list) });
