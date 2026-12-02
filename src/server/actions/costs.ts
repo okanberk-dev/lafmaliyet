@@ -24,6 +24,7 @@ import { getDb, schema as s } from "@/server/db";
 import { applySettingChange } from "@/server/setting-versions";
 import { advanceCounts } from "@/server/staff-advances";
 import { dropStaffDocFiles, staffDocKeys } from "@/server/staff-docs";
+import { assertLegalClosedKept, legalLockBefore } from "@/server/staff-legal-lock";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zOptText, zRate, zSettingEffective, zText } from "./util";
@@ -170,7 +171,8 @@ interface StaffChange {
 /**
  * Personel listesini kaydeder. Net maaş / ek ödeme değişikliği varsayılan olarak bu aydan itibaren geçerlidir
  * (geçmiş aylar eski maaşla kalır); `effectiveFrom: "all"` bütün ayları düzeltir. Geçmiş bir ayın maaş
- * hesabına girmiş kişi silinemez: bitiş ayı (endStaff) verilmelidir.
+ * hesabına girmiş kişi silinemez: bitiş ayı (endStaff) verilmelidir. Kapanmış bir hesap kuralı sürümü 3 ayının personel
+ * rakamını değiştirecek kayıt reddedilir (src/server/staff-legal-lock.ts; sürüm 1 ve 2 aylarında bugünkü gibi).
  */
 export async function saveStaff(
   rows: z.input<typeof staffSchema>,
@@ -202,6 +204,9 @@ export async function saveStaff(
     await db.transaction(async (tx) => {
       // Bağlantı denetimi ve yazım aynı kilit altında: eşzamanlı ikinci kayıt öbürünün yazdığını görür (inceleme bulgusu 6)
       await lockStaffLinks(tx);
+      // Sürüm 3 kapalı ay koruması: kişilerin kayıttan önceki hâli (kapalı ay yoksa null, denetim yok)
+      const touched = [...new Set([...data.flatMap((r) => (r.id ? [r.id] : [])), ...removed])];
+      const lock = await legalLockBefore(tx, touched);
       const past = await dataMonths(tx, cur);
       const firstData = (await dataMonths(tx))[0] ?? null;
       // Bağlantılar (Faz 5): hesap var mı, hesabın şubesi satırın şubesi mi, aynı kişi aynı ayda iki satırda mı
@@ -244,6 +249,7 @@ export async function saveStaff(
               branchId: branchOf.get(i) ?? newcomerBranch!,
             })
             .returning({ id: s.staff.id });
+          touched.push(created.id);
           changes.push({ id: created.id, name: r.name, mode: "base", fromMonth: startMonth });
           continue;
         }
@@ -324,6 +330,8 @@ export async function saveStaff(
         await tx.update(s.staff).set(set).where(eq(s.staff.id, r.id));
         if (mode !== "none") changes.push({ id: r.id, name: r.name, mode, fromMonth });
       }
+      // Yazılanlar kapanmış bir sürüm 3 ayının personel rakamını değiştiriyorsa işlem geri alınır
+      await assertLegalClosedKept(tx, lock, touched);
     });
     // Silinen kişilerin belge dosyaları (satırlar gitti; silinemezse günlüğe yazılır, kayıt bozulmaz)
     await dropStaffDocFiles(docKeys);
@@ -446,6 +454,7 @@ export async function endStaff(id: number, lastMonth: string | null) {
     const row = await db.transaction(async (tx) => {
       // Bağlantı denetimi ve yazım saveStaff'la aynı kilit altında (lockStaffLinks, inceleme bulgusu 6)
       await lockStaffLinks(tx);
+      const lock = await legalLockBefore(tx, [sid]);
       const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, sid));
       if (!row) throw new UserError("Personel bulunamadı");
       if (last && row.startMonth && last < row.startMonth) {
@@ -458,6 +467,8 @@ export async function endStaff(id: number, lastMonth: string | null) {
         if (conflict) throw new UserError(conflict);
       }
       await tx.update(s.staff).set({ endMonth: last, active: activeFromRange(last, cur) }).where(eq(s.staff.id, sid));
+      // Bitiş ayı kapanmış sürüm 3 ayını aralıktan çıkarıyor ya da içine alıyorsa reddedilir (staff-legal-lock.ts)
+      await assertLegalClosedKept(tx, lock, [sid]);
       return row;
     });
     const message = last
@@ -482,12 +493,15 @@ export async function deleteStaffVersion(versionId: number) {
     const { v, row, prev, uncarried } = await db.transaction(async (tx) => {
       const [v] = await tx.select().from(s.staffVersions).where(eq(s.staffVersions.id, vid));
       if (!v) throw new UserError("Değişiklik bulunamadı (sayfayı yenileyin)");
+      const lock = await legalLockBefore(tx, [v.staffId]);
       const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, v.staffId));
       const others = (await tx.select().from(s.staffVersions).where(eq(s.staffVersions.staffId, v.staffId))).filter((x) => x.id !== vid);
       const prev = latestBefore(others, v.fromMonth) ?? row;
       const uncarried = prev ? mealCardCarry(others, v.fromMonth, v.mealCard, prev.mealCard) : [];
       await tx.delete(s.staffVersions).where(eq(s.staffVersions.id, vid));
       if (uncarried.length) await tx.update(s.staffVersions).set({ mealCard: prev!.mealCard }).where(inArray(s.staffVersions.id, uncarried.map((x) => x.id)));
+      // Geri alınan maaş kapanmış bir sürüm 3 ayında ya da onun yıl içi matrahında geçerliyse reddedilir
+      await assertLegalClosedKept(tx, lock, [v.staffId]);
       return { v, row, prev, uncarried };
     });
     const message = [
