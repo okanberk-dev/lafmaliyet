@@ -18,10 +18,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `POST /api/asistan-ses/arac/[ad]` (yalnız 15 okuma aracı, mevcut tanımlar sarılır; maaş, fiyat yazma ve yazma aracı yok), bayrak
   (üç ortam değişkeni + Ayarlar `asistan.settings`, varsayılan kapalı; değilse 404), yanıtta makine değeri + "12.450,50 ₺", enjeksiyon
   kırpma ve kişisel alan maskeleme, ElevenLabs araç JSON'u üreten betik (`scripts/elevenlabs-araclar.ts`, ağ yok), İşlem geçmişinde
-  "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Maaş ve kişisel ücret bu kanala hiç gitmez (`src/lib/kisisel-ucret.ts`:
-  Tür=Maaş ya da ücret sözcükleri ya da personelin adı geçen hatırlatıcı gizli; fatura ve faturasız borç yalnız tedarikçi adı
-  personelin tam adıysa ya da maaş, bordro, avans geçiyorsa; SGK tutarı gizli; nakit planının maaş ve SGK notları tutarsız; tek
-  personelde ay özetinde personel, kira ve genel tek kovada). Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
+  "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Kişi başı ücret bu kanala gitmez (`src/lib/kisisel-ucret.ts`, izin listesi:
+  ödemelerde yalnız Paraşüt tedarikçi faturaları ile kira, fatura, abonelik hatırlatıcıları adı ve tutarıyla, gerisi yalnız sayı;
+  ay özeti yalnız ciro, mal maliyeti, toplam gider, kâr ve marj; nakit planı yalnız haftalık net; hatırlatıcılar sayı ve saat).
+  Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
 
 - **P4: menü işareti siteye ve Uzaktan'a taşınır** (2 Aralık; dal `p4-menu-isaret-tasiyicilari`; sürüm 0.14.0;
   [docs/ASILPOS.md](docs/ASILPOS.md) › Kasanın menü ucu › İşaretin taşıyıcıları): `touchBranchMenu` şubenin işaretini oynatınca

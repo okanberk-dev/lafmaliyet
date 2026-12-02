@@ -1,8 +1,9 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
-import { kisiselUcretKurali } from "@/lib/kisisel-ucret";
+import { sesBekleyenIsler, sesKurali, type SesIzinleri } from "@/lib/kisisel-ucret";
+import { todayTR } from "@/lib/reminders";
 import { logActivity } from "@/server/actions/log";
 import { runViaAsistanSes } from "@/server/activity-via";
 import { assistantReads, pendingFor, todayFor } from "@/server/assistant-reads";
@@ -21,10 +22,9 @@ import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type Se
  * kişi belirteçten gelir ve burada veritabanından yeniden okunur; şube kapsamı `withBranchScope` ile, kişinin şube
  * görünümü `withBranchView` ile verilir (Claude bağlantısı gibi, src/server/mcp/server.ts). Bugün özeti ve bekleyen
  * işler kişiyle okunur (todayFor, pendingFor); zilin satırları oturuma bağlı olduğu için bu kanalda okunmaz, yalnız
- * kişinin hatırlatıcıları gelir. Maaş ve kişisel ücret gitmez (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel
- * ücret): odemeler `maasGizli` ile kalemi listeden ve toplamdan çıkarır, Bugün'ün Ödemeler satırında "gösterilmeyen
- * ödeme" (SGK "SGK ödemesi", tutarsız), bekleyen işlerde "Bu kanalda gösterilmeyen kalem"; kural personelin adlarını
- * (staff, etkin ve pasif, bütün şubeler) da tanır. Tek şubelik kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
+ * kişinin hatırlatıcıları gelir. Bu kanal İZİN LİSTESİYLE okur (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel
+ * ücret): araçlara `sesKanali` verilir, Bugün'ün Ödemeler satırı yalnız izinli kalemleri adıyla verir, bekleyen işler
+ * yalnız sayı ve saat. Tek şubelik kapsamda şube görünümü bütün alanlarda şube kipindedir (`subeGorunumu`).
  */
 
 const sinirlar = sesSinirlari();
@@ -50,35 +50,48 @@ async function kullanici(id: number): Promise<SesKullanici | null> {
 }
 
 /**
- * Personelin adları (staff, etkin ve pasif): kişisel ücret kuralı adı geçen ödemeyi ve hatırlatıcıyı gizler. Bütün
- * şubelerin personeli okunur (kapsamdakinden geniş): şube görünümünde işletme geneli kalemler de listelenir ve öteki
- * şubenin kişisinin adını taşıyabilir; fazladan gizlenen kalem yalnız sesli yanıttan düşer
+ * İzin listesinin okudukları: personelin adları (staff, etkin ve pasif, bütün şubeler; tedarikçi adı personelin tam adıysa
+ * gizlenir) ve Paraşüt'ten gelen ödenmemiş faturaların kimlikleri (yalnız bunlar adı ve tutarıyla görünür)
  */
-async function personelAdlari(): Promise<string[]> {
-  return (await getDb().select({ name: s.staff.name }).from(s.staff)).map((r) => r.name);
+async function sesIzinleri(): Promise<SesIzinleri> {
+  const db = getDb();
+  const [staff, invoices] = await Promise.all([
+    db.select({ name: s.staff.name }).from(s.staff),
+    db
+      .select({ id: s.invoices.id })
+      .from(s.invoices)
+      .where(and(eq(s.invoices.unpaid, true), eq(s.invoices.source, "parasut"))),
+  ]);
+  return { personelAdlari: staff.map((r) => r.name), parasutFaturalari: new Set(invoices.map((r) => r.id)) };
 }
 
-/** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle (kişisel ücret gizli) */
+/** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle ve izin listesiyle */
 function araclar(k: SesKullanici): SesAraci[] {
   const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId };
-  const kural = async () => kisiselUcretKurali(await personelAdlari());
   const list = sesAraclari(
     {
       ...assistantReads,
-      today: async () => todayFor(ben, { kisiselUcret: await kural() }),
-      pending: async () => pendingFor(ben, async () => [], { kisiselUcret: await kural() }),
+      today: async () => todayFor(ben, { ses: sesKurali(await sesIzinleri()) }),
+      pending: async () => pendingFor(ben, async () => []),
     },
     TOOLS as unknown as readonly ToolDef[],
   );
   return list.map((t) =>
     t.name === "bekleyen_isler"
-      ? { ...t, run: async (a: never, c: SesAracBaglami) => ({ ...(await t.run(a, c)), not: ZIL_YOK }) }
+      ? {
+          ...t,
+          run: async (a: never, c: SesAracBaglami) => {
+            const out = (await t.run(a, c)) as unknown as Parameters<typeof sesBekleyenIsler>[0];
+            return { ...sesBekleyenIsler(out, todayTR(c.now)), not: ZIL_YOK };
+          },
+        }
       : t,
   );
 }
 
-/** Bekleyen işler bu kanalda: zil oturuma bağlı */
-const ZIL_YOK = "Zilin satırları (onaylar, ödemeler, uyarılar) bu kanalda okunmaz; yalnız kişinin geciken ve bugünkü hatırlatıcıları var. Ayrıntı için panelde Bugün ekranı.";
+/** Bekleyen işler bu kanalda: zil oturuma bağlı; hatırlatıcıların başlığı verilmez */
+const ZIL_YOK =
+  "Zilin satırları (onaylar, ödemeler, uyarılar) bu kanalda okunmaz; kişinin geciken ve bugünkü hatırlatıcıları yalnız sayı ve saat olarak (başlıkları panelde Bugün ekranında).";
 
 export const sesAracDeps: AracDeps = {
   env: process.env,
@@ -87,9 +100,9 @@ export const sesAracDeps: AracDeps = {
   subeler: () => listBranches(),
   araclar,
   calistir: async ({ arac, args, kapsam, kullanici: k, base }) => {
-    // Tek şubelik kapsamda bütün alanlar şube kipinde (kişinin "firma" tercihi okumayı "Tümü"ye açmaz); maaş gizli
+    // Tek şubelik kapsamda bütün alanlar şube kipinde (kişinin "firma" tercihi okumayı "Tümü"ye açmaz); izin listesi
     const prefs = subeGorunumu(await userBranchViewOf(k.id), kapsam);
-    return withBranchView(prefs, () => withBranchScope(kapsam, () => arac.run(args as never, { base, now: new Date(), maasGizli: true, personelAdlari })));
+    return withBranchView(prefs, () => withBranchScope(kapsam, () => arac.run(args as never, { base, now: new Date(), sesKanali: sesIzinleri })));
   },
   gunluk: ({ kullanici: k, kanal, arac, donem, sube }) => runViaAsistanSes(kanal, () => logActivity({ id: k.id, name: k.name }, "Asistan okuması", `${arac} · ${donem}`, { branchId: sube })),
   base: (req) => mcpBase(req),

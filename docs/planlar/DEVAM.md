@@ -19,15 +19,14 @@ Plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` (sahip 2 Aralık'ta 6 kararla ona
 `pendingFor` src/server/assistant-reads), `ayar.ts`, `araclar.ts` (tek kaynak). Uç `src/app/api/asistan-ses/arac/[ad]/route.ts`.
 İşlem geçmişi: `runViaAsistanSes`, görünüş `src/lib/activity-via.ts`. Kararlar: muhasebeci Bugün'ü açamadığı için `bugun_ozeti`
 ona kapalı; `asilpos_durumu`, `urun_karliligi`, `zam_etkisi` yalnız yönetici; `ara` muhasebe.oku; çok şubeli daraltılmış kapsamda
-şube adı zorunlu; bu kanalda zil okunmaz. Kişisel ücret (güvenlik doğrulaması sonrası; sözleşmede "Kişisel ücret"):
-`src/lib/kisisel-ucret.ts` yalnız bu kanalda (`maasGizli`): hatırlatıcı Tür=Maaş (başlık ne olursa olsun), başlık ya da notta
-ücret sözcükleri (maaş, avans, ücret, yevmiye, ikramiye, prim, bahşiş, hakediş, stajyer, …) ya da personelin adı / soyadı (staff,
-etkin ve pasif, bütün şubeler) ise gizli; fatura ve faturasız borç yalnız tedarikçi adı personelin TAM adıysa ya da maaş, bordro,
-avans geçiyorsa (soyad, "ücret", "prim" gizlemez); SGK hatırlatıcısının tutarı gizli, adı kalır. `odemeler`'den, toplamdan,
-`isletmeGeneli`'nden çıkar (`gizliKalem`, SGK adı `gizliKalem.sgk`), `bugun_ozeti`nde "gösterilmeyen ödeme" / "SGK ödemesi",
-`bekleyen_isler`'de "Bu kanalda gösterilmeyen kalem"; `tedarikci_ozeti` tam adla eşleşen tedarikçiyi çıkarır; nakit planının maaş
-ve SGK notları tutarsız, "Dahil değil" notunda eşleşen ad gizli; `ay_ozeti` tek tam zamanlı personelde personel, kira ve genel
-tek kovada (`isletmeGiderleri`). MCP ve panel asistanının çıktısı ve ekrandaki
+şube adı zorunlu; bu kanalda zil okunmaz. Kişisel ücret (üç doğrulama turundan sonra İZİN LİSTESİ; sözleşmede "Kişisel ücret"):
+`src/lib/kisisel-ucret.ts` yalnız bu kanalda (araç bağlamında `sesKanali`): ödeme kalemi adı ve tutarıyla yalnız Paraşüt'ten
+gelen, kartlı ve tedarikçisi personelin tam adı olmayan fatura ya da kategorisi kira, fatura, abonelik olan hatırlatıcıysa
+görünür; gerisi (maaş, SGK, vergi, Tür ödeme / diğer, faturasız borç, elle girilen fatura) yalnız sayı ("N kalem bu kanalda
+gösterilmez"), toplamı ve vadesi yok. `tedarikci_ozeti` yalnız Paraşüt faturası olan tedarikçiler (yalnız Paraşüt faturalarıyla,
+cari hesapsız); `ay_ozeti` yalnız ciro, mal maliyeti, toplam gider, kâr, marj ve süren ayda ay sonu kâr tahmini; nakit planı
+yalnız haftalık net ve bakiye, eksi hafta; `bekleyen_isler` yalnız sayı ve saat. Sözcük ve ad listeleri kalktı. MCP ve panel
+asistanının çıktısı ve ekrandaki
 `reminderCategory` aynen (`isPayrollItem` / `maskPayroll` kalktı). Sürüm artmadı. Testler `tests/asistan-ses.test.ts`,
 `tests/asistan-kisisel-ucret.test.ts`, `tests/asistan-ses-db.test.ts`.
 

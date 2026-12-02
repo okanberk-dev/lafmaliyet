@@ -707,7 +707,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/vardiya": ["VARDIYA_PATH", "todayShiftText"],
     "@/lib/calc/pos-paste": ["posMatchKey"],
     "@/lib/prices/pos": ["combineTillPos"],
-    "@/lib/kisisel-ucret": ["KisiselUcretKurali", "hatirlaticiBasligi", "odemeMaskele"],
+    "@/lib/kisisel-ucret": ["SesKurali", "gizliNotu", "gorunenOdemeler"],
     "@/lib/user-reminders": ["dueGroup"],
     "@/lib/waste": ["productLabel"],
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],

@@ -5,6 +5,7 @@ import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { fitOutput, foldName, ToolInputError } from "@/lib/mcp/answers/common";
+import type { SesIzinleri } from "@/lib/kisisel-ucret";
 import { can, managerWithoutBranch } from "@/lib/roles";
 import { clientIp, createLimiter } from "@/server/auth/rate-limit";
 
@@ -61,14 +62,13 @@ export interface SesKullanici {
 }
 
 /**
- * Aracın bağlamı: `maasGizli` bu kanalda hep açık (maaş ve kişisel ücret gitmez; src/lib/kisisel-ucret.ts), personelin
- * adları kuralın ad denetimi için
+ * Aracın bağlamı: `sesKanali` bu kanalda hep verilir (izin listesi; src/lib/kisisel-ucret.ts): personelin adları ve
+ * Paraşüt faturalarının kimlikleri
  */
 export interface SesAracBaglami {
   base: string;
   now: Date;
-  maasGizli: true;
-  personelAdlari: () => Promise<readonly string[]>;
+  sesKanali: () => Promise<SesIzinleri>;
 }
 
 /** Sarılan araç: mevcut tanım (src/server/ai/assistant/read-tools.ts ya da src/server/mcp/tools.ts) */

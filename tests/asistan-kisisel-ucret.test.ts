@@ -1,9 +1,8 @@
-// Asistanın (ElevenLabs ajanı) "kişisel ücret" kuralı (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel ücret).
-// Sahibin kararı (EL1 planı §12 karar 3 ve 6): maaş ve kişisel ücret ElevenLabs'e ve LLM'ine hiç gitmez; işletme faturaları
-// gereksiz gizlenip yanlış etiketlenmez. Önceki iki doğrulamanın örneklerinin hepsi ve Tür=Maaş nötr başlıklar asistan
-// kanalında gizli; tedarikçi adı yalnız personelin tam adıysa gizli ("Kaya Un Değirmeni", "Kargo ücreti", "Prim Gıda"
-// görünür); SGK'nın tutarı gizli; tek personelde ay özetinden personel türetilemez. Aynı girdiler Claude bağlantısı (MCP)
-// ve panel asistanı yolunda (kural verilmeden) main'deki gibi aynen. Saf; veritabanı ve ağ yok.
+// Asistanın (ElevenLabs ajanı) sesli kanalının İZİN LİSTESİ (src/lib/kisisel-ucret.ts; docs/ASISTAN-SES.md › Kişisel
+// ücret). Sahibin kararı (EL1 planı §12 karar 3 ve 6; plan §3.6): kişi başı ücret verisi ElevenLabs'e ve LLM'ine gitmez.
+// Önceki üç doğrulamanın bütün sızıntı örnekleri bu kanalda adsız ve tutarsız (yalnız sayı); Paraşüt tedarikçi faturaları
+// ve kira, elektrik, abonelik hatırlatıcıları görünür; ay özeti ve nakit planı yalnız izinli alanlar. Aynı girdiler Claude
+// bağlantısı (MCP) ve panel asistanı yolunda (izin listesi verilmeden) main'deki gibi aynen. Saf; veritabanı ve ağ yok.
 // Çalıştırma: npx tsx --test tests/asistan-kisisel-ucret.test.ts
 
 import assert from "node:assert/strict";
@@ -11,30 +10,24 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildCashPlan, planNotes, type CashPlan, type CashPlanInput } from "../src/lib/cash-plan";
+import { buildCashPlan, type CashPlanInput } from "../src/lib/cash-plan";
 import { createModel, isPartTime } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import {
-  adParcalari,
-  ayOzetiMaskele,
-  GIZLI_KALEM,
-  GIZLI_KALEM_ADI,
-  GIZLI_ODEME,
-  hatirlaticiBasligi,
-  kalemleriAyir,
-  kisiselUcretKurali,
-  NAKIT_MAAS_NOTU,
-  NAKIT_SGK_NOTU,
-  nakitNotlariMaskele,
-  nakitPlaniMaskele,
-  odemeMaskele,
-  SGK_ODEMESI,
-  TEK_PERSONEL_NOTU,
+  gizliNotu,
+  gorunenOdemeler,
+  hatirlaticiGorunur,
+  IZINLI_KATEGORILER,
+  sesAyOzeti,
+  sesBekleyenIsler,
+  sesKurali,
+  sesNakitPlani,
+  sesTedarikcileri,
+  tamAdDenetimi,
 } from "../src/lib/kisisel-ucret";
-import { tl } from "../src/lib/mcp/answers/common";
 import { monthSummary } from "../src/lib/mcp/answers/month";
-import { sumKurus } from "../src/lib/money";
-import { sharedPaymentsAnswer, upcomingPayments } from "../src/lib/mcp/answers/payments";
+import { upcomingPayments } from "../src/lib/mcp/answers/payments";
+import { supplierSummary } from "../src/lib/mcp/answers/suppliers";
 import { odemelerInput } from "../src/lib/mcp/schemas";
 import { daysBetween, reminderCategory, type ReminderKind, type UpcomingItem } from "../src/lib/reminders";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
@@ -44,9 +37,8 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 const TODAY = "2026-12-02";
 const ctx = { base: "https://panel.ornek.test" };
 
-/** Personel tablosu (etkin ve pasif): Mehmet Kaya etkin, Selin Ak pasif, Ali Yıldız etkin */
+/** Personel tablosu (etkin ve pasif): Mehmet Kaya, Selin Ak, Ali Yıldız */
 const PERSONEL = ["Mehmet Kaya", "Selin Ak", "Ali Yıldız"];
-const kural = kisiselUcretKurali(PERSONEL);
 
 let nextId = 1;
 function kalem(title: string, kind: ReminderKind = "odeme", over: Partial<UpcomingItem> = {}): UpcomingItem {
@@ -67,203 +59,257 @@ function kalem(title: string, kind: ReminderKind = "odeme", over: Partial<Upcomi
     ...over,
   };
 }
-const fatura = (title: string, amount: number, over: Partial<UpcomingItem> = {}) => kalem(title, "fatura", { source: "invoice", detail: "Fatura 12", amount, ...over });
-const cari = (title: string, amount: number, detail = "Faturasız alım") => kalem(title, "odeme", { source: "cari", detail, amount });
+/** Paraşüt faturası (kartlı); `parasut: false` elle girilen, `kart: false` kartsız */
+const PARASUT = new Set<number>();
+function fatura(title: string, amount: number, o: { parasut?: boolean; kart?: boolean } = {}): UpcomingItem {
+  const i = kalem(title, "fatura", { source: "invoice", detail: "Fatura 12", amount, ...(o.kart === false ? {} : { supplierId: 900 + nextId }) });
+  if (o.parasut !== false) PARASUT.add(i.sourceId);
+  return i;
+}
+const cari = (title: string, amount: number, detail = "Faturasız alım") => kalem(title, "odeme", { source: "cari", detail, amount, supplierId: 7 });
 
-/** Önceki doğrulamaların hatırlatıcı örnekleri: başlık, tür, ekrandaki (main'deki) kategori */
-const ORNEKLER: { title: string; kind: ReminderKind; amount: number; ekran: string }[] = [
-  { title: "Ahmet maaş + SGK", kind: "odeme", amount: 41_234, ekran: "sgk" },
-  { title: "Zeynep haftalık ücret", kind: "odeme", amount: 7_321, ekran: "odeme" },
-  { title: "Part-time yevmiye Ali", kind: "odeme", amount: 1_987, ekran: "odeme" },
-  { title: "Ayşe ikramiye", kind: "odeme", amount: 5_432, ekran: "odeme" },
-  { title: "Ali prim", kind: "diger", amount: 2_468, ekran: "diger" },
-  { title: "Ahmet maaş", kind: "vergi", amount: 29_876, ekran: "vergi" },
-  { title: "Mehmet'e 3.000 ₺", kind: "odeme", amount: 3_000, ekran: "odeme" },
-  // Bu turun gerilemesi: Tür=Maaş, başlık nötr
-  { title: "Barista", kind: "maas", amount: 28_000, ekran: "maas" },
-  { title: "Fatma abla", kind: "maas", amount: 9_000, ekran: "maas" },
-  { title: "Kasiyer", kind: "maas", amount: 26_543, ekran: "maas" },
-  { title: "Sabah vardiyası", kind: "maas", amount: 24_321, ekran: "maas" },
-  { title: "Stajyer Elif", kind: "maas", amount: 8_765, ekran: "maas" },
+/** Önceki üç doğrulamanın sızıntı örnekleri (hatırlatıcı ve borç): bu kanalda adsız ve tutarsız */
+const SIZINTILAR: UpcomingItem[] = [
+  kalem("Ahmet maaş + SGK", "odeme", { amount: 41_234 }),
+  kalem("Zeynep haftalık ücret", "odeme", { amount: 7_321 }),
+  kalem("Part-time yevmiye Ali", "odeme", { amount: 1_987 }),
+  kalem("Ayşe ikramiye", "odeme", { amount: 5_432 }),
+  kalem("Ali prim", "diger", { amount: 2_468 }),
+  kalem("Ahmet maaş", "vergi", { amount: 29_876 }),
+  kalem("Mehmet'e 3.000 ₺", "odeme", { amount: 3_000 }),
+  // Tür=Maaş, başlık nötr
+  kalem("Barista", "maas", { amount: 28_001 }),
+  kalem("Fatma abla", "maas", { amount: 9_001 }),
+  kalem("Kasiyer", "maas", { amount: 26_543 }),
+  kalem("Stajyer Elif", "maas", { amount: 8_765 }),
+  // Sözcük listesinin kaçırdıkları
+  kalem("Garson haftalığı", "odeme", { amount: 6_789 }),
+  kalem("Kıdem ödemesi (Ayşe)", "odeme", { amount: 54_321 }),
+  // SGK başlığında tutar, muhtasar ve stopaj
+  kalem("SGK 12.345 ₺ Kasım", "vergi", { amount: 12_345 }),
+  kalem("Bağkur", "diger", { amount: 4_567 }),
+  kalem("Muhtasar ve stopaj", "vergi", { amount: 3_456 }),
+  // Şube adıyla birleşik başlık ("Tümü"de başlığa şube eklenir; şubenin adı bir personelin soyadı)
+  kalem("Garson haftalığı · Kaya", "odeme", { amount: 6_790 }),
+  // Başlıktan çıkan işletme kategorisi maaş kökünü de taşıyor
+  kalem("Telefon avansı Ali", "odeme", { amount: 2_222 }),
+  // Faturasız borç (cari): adı ve kalemi ne olursa olsun
+  cari("Süt Çiftliği", 4_321, "Faturasız alım · Kasım maaşı"),
+  cari("Kaya Un Değirmeni", 3_210, "Faturasız alım · un"),
+  // Paraşüt faturası ama tedarikçi personelin tam adı; elle girilen ve kartsız faturalar
+  fatura("Ali Yıldız", 17_171),
+  fatura("YILDIZ ALİ", 17_172),
+  fatura("Elle Girilen Ltd", 1_357, { parasut: false }),
+  fatura("Kartsız Tedarikçi", 24_680, { kart: false }),
 ];
-const ADLAR = /Ahmet|Zeynep|Ali\b|Ayşe|Mehmet|Barista|Fatma|Kasiyer|Sabah vardiyası|Stajyer|Elif|Yıldız/;
-const TUTARLAR = /41234|7321|1987|5432|2468|29876|3\.000|28000|9000|26543|24321|8765|17171/;
+const ADLAR = /Ahmet|Zeynep|yevmiye|Ayşe|Ali prim|Mehmet'e|Barista|Fatma|Kasiyer|Stajyer|Elif|Garson|Kıdem|SGK|Bağkur|Muhtasar|Telefon avansı|Süt Çiftliği|Yıldız|YILDIZ|Elle Girilen|Kartsız|maaş/;
+const TUTARLAR = /41234|7321|1987|5432|2468|29876|3000\b|28001|9001|26543|8765|6789|54321|12345|4567|3456|6790|2222|4321|3210|17171|17172|1357|24680/;
 
-/** Görünür kalmalı: işletme faturaları ve faturasız borçlar (soyad tek başına, "ücret", "prim" gizlemez) */
-const GORUNUR = [
+/** Görünür kalmalı: Paraşüt tedarikçi faturaları ve işletme gideri hatırlatıcıları */
+const GORUNUR: UpcomingItem[] = [
+  fatura("Avansas", 1_111),
   fatura("Kaya Un Değirmeni", 12_340),
-  fatura("Demir Hırdavat", 2_220),
-  fatura("Kargo ücreti", 450),
-  fatura("Prim Gıda", 6_660),
-  fatura("POS hizmet ücreti", 330),
-  cari("Muhtasar (ücret stopajı)", 1_110),
+  fatura("Kargo", 450),
+  fatura("Primagaz", 6_660),
+  fatura("Mehmet Kaya Gıda Ltd", 5_550),
   kalem("Kira", "kira", { amount: 20_000 }),
+  kalem("Kira · Kaya", "kira", { amount: 20_001 }),
+  kalem("Elektrik", "odeme", { amount: 3_100 }),
+  kalem("Doğalgaz faturası", "fatura", { amount: 2_100 }),
+  kalem("İnternet aboneliği", "diger", { amount: 600 }),
+  kalem("Spotify", "odeme", { amount: 120 }),
+  kalem("Aidat", "odeme", { amount: 1_500 }),
 ];
 
-// ---------------------------------------------------------------- Kural: hatırlatıcı
+const kural = sesKurali({ personelAdlari: PERSONEL, parasutFaturalari: PARASUT });
 
-test("hatırlatıcı: önceki örneklerin ve Tür=Maaş nötr başlıkların hepsi kişisel ücret", () => {
-  for (const o of ORNEKLER) assert.equal(kural.kalem(kalem(o.title, o.kind)), "kisisel", o.title);
-  // Ücret sözcükleri ekleriyle, büyük / küçük harf ve şapkasız yazımla
-  for (const t of [
-    "MAAŞ ÖDEMESİ",
-    "maas",
-    "Ekim maaşları",
-    "Bordro farkı",
-    "AVANS",
-    "Ücreti",
-    "UCRET",
-    "Yevmiyeler",
-    "İKRAMİYE",
-    "Satış primi",
-    "Harçlık",
-    "harclik",
-    "Fazla mesai",
-    "Kıdem tazminatı",
-    "KIDEM TAZMINATI",
-    "Personel yemeği",
-    "Elden ödeme",
-    "Bahşiş dağıtımı",
-    "BAHSIS",
-    "Hakediş",
-    "Harcırah",
-    "Yol parası",
-    "YOL PARASINI ver",
-    "yolparasi",
-    "Stajyerler",
-  ]) {
-    assert.equal(kural.metin(t), true, t);
-    assert.equal(kural.kalem(kalem(t, "odeme")), "kisisel", `kalem ${t}`);
-  }
-  // Personelin adı ya da soyadı (en az 3 harf), tam sözcük, kesme işareti sınır; pasif personel de
-  for (const t of ["Mehmet'e 3.000 ₺", "MEHMET", "Kaya'ya borç", "Selin için", "Ali - kasa açığı", "YILDIZ"]) assert.equal(kural.kalem(kalem(t)), "kisisel", t);
-  // Not (detail) da sayılır: başlık masum, not kişisel
-  assert.equal(kural.kalem(kalem("Ekim ödemesi", "odeme", { detail: "Mehmet'in avansı" })), "kisisel", "not");
-  // Kişinin hatırlatıcısı (türsüz): metin kuralı
-  assert.equal(kural.hatirlatici({ title: "Barista", note: null }), null, "türsüz nötr başlık görünür");
-  assert.equal(kural.hatirlatici({ title: "Stajyer Elif'e söyle" }), "kisisel");
-});
+// ---------------------------------------------------------------- Ödeme kalemi
 
-test("hatırlatıcı: sıradan ödemeler görünür; ad sözcük sınırıyla (Alize, Kayak, Sel değil), 3 harften kısa parça yok", () => {
-  for (const t of ["Kira", "Elektrik faturası", "Aidat", "KDV", "Alize su", "Kayak kirası", "Selinti tamiri", "İnternet", "Muhtasar"]) assert.equal(kural.metin(t), false, t);
-  assert.equal(kural.kalem(kalem("Kira", "kira", { detail: "Ekim kirası" })), null);
-  assert.equal(kural.kalem(kalem("Elektrik", "fatura")), null);
-  assert.deepEqual(adParcalari(["Ali Can Yılmaz", "Ak", "Şükrü-Öz", "  "]).sort(), ["ali", "can", "sukru", "yilmaz"].sort());
-  assert.equal(kisiselUcretKurali([]).metin("Mehmet"), false, "personel yoksa ad denetimi yok");
-});
-
-test("SGK: tutarı gizli, adı kalır; 'prim' ve 'personel' SGK'yı kişisel yapmaz; maaş ya da kişi adı yapar", () => {
+test("izin listesi: kategoriler kira, fatura, abonelik; başlıktan çıkan kategori maaş kökü taşımaz", () => {
+  assert.deepEqual([...IZINLI_KATEGORILER], ["kira", "fatura", "abonelik"]);
   for (const [t, k] of [
-    ["SGK", "odeme"],
-    ["SGK primi Kasım", "vergi"],
-    ["SGK personel primleri", "odeme"],
-    ["SSK", "odeme"],
-    ["Bağkur", "diger"],
-    ["Muhtasar ve SGK", "vergi"],
+    ["Kira", "kira"],
+    ["Elektrik", "odeme"],
+    ["Su", "diger"],
+    ["Telefon", "odeme"],
+    ["Netflix", "odeme"],
+    ["Yazılım lisansı", "diger"],
+    ["Aidat", "odeme"],
+    ["Fatura", "fatura"],
+    // Tür açıkça Kira ya da Fatura: başlık ne olursa olsun (ekranda da öyle görünür)
+    ["Kira avansı", "kira"],
+    ["SGK", "kira"],
   ] as const) {
-    assert.equal(kural.kalem(kalem(t, k)), "sgk", t);
+    assert.equal(hatirlaticiGorunur({ kind: k, title: t }), true, t);
   }
-  assert.equal(kural.kalem(kalem("Ahmet maaş + SGK")), "kisisel");
-  assert.equal(kural.kalem(kalem("Mehmet SGK")), "kisisel");
-  assert.equal(kural.kalem(kalem("SGK", "maas")), "kisisel", "Tür=Maaş önce gelir");
-  assert.equal(kural.kalem(kalem("SGK", "odeme", { detail: "Selin'in girişi" })), "kisisel");
-  // Kişinin hatırlatıcısında SGK başlığı kalır (tutar yok)
-  assert.equal(hatirlaticiBasligi(kural, { title: "SGK primini yatır", note: null }), "SGK primini yatır");
+  for (const [t, k] of [
+    ["Kira", "maas"],
+    ["Telefon avansı", "odeme"],
+    ["Elektrik bordrosu", "diger"],
+    ["Yazılım lisansı", "vergi"],
+    ["KDV", "vergi"],
+    ["Kasko", "odeme"],
+    ["Kredi taksiti", "odeme"],
+    ["Amazon Prime", "odeme"],
+    ["SGK", "odeme"],
+  ] as const) {
+    assert.equal(hatirlaticiGorunur({ kind: k, title: t }), false, t);
+  }
 });
 
-// ---------------------------------------------------------------- Kural: fatura ve faturasız borç
-
-test("fatura: yalnız personelin tam adı (sıra serbest) ya da maaş, bordro, avans gizler; soyad, 'ücret', 'prim' gizlemez", () => {
-  for (const t of ["Ali Yıldız", "Yıldız Ali", "ALİ YILDIZ", "ali  yildiz.", "Mehmet Kaya", "Selin Ak"]) {
-    assert.equal(kural.kalem(fatura(t, 1)), "kisisel", t);
-    assert.equal(kural.kalem(cari(t, 1)), "kisisel", `cari ${t}`);
-  }
-  assert.equal(kisiselUcretKurali(["Ali Can Yılmaz"]).tamAd("Yılmaz Ali"), true, "ad + soyad (ikinci ad olmadan)");
-  assert.equal(kisiselUcretKurali(["Ali Can Yılmaz"]).tamAd("Can Yılmaz"), false);
-  for (const t of ["Maaş ödemesi", "Bordro hizmeti A.Ş.", "Avans"]) assert.equal(kural.kalem(fatura(t, 1)), "kisisel", t);
-  assert.equal(kural.kalem(fatura("Süt Çiftliği", 1, { detail: "Ekim maaşı" })), "kisisel", "kalem");
-  assert.equal(kural.kalem(cari("Süt Çiftliği", 1, "Faturasız alım · avans")), "kisisel", "cari kalem");
-  for (const i of GORUNUR) assert.equal(kural.kalem(i), null, i.title);
-  // Tam ad bir şirket adının parçasıysa gizlemez (ad tam ad değil)
-  assert.equal(kural.kalem(fatura("Mehmet Kaya Gıda Ltd", 5_550)), null);
-  // Tedarikçi (tedarikci_ozeti): adlarından biri tam ad
-  assert.equal(kural.tedarikci({ name: "Ali Yıldız", names: [] }), true);
-  assert.equal(kural.tedarikci({ name: "AY Ticaret", names: ["Yıldız Ali"] }), true);
-  for (const n of ["Kaya Un Değirmeni", "Demir Hırdavat", "Prim Gıda", "Kargo ücreti", "Muhtasar (ücret stopajı)"]) assert.equal(kural.tedarikci({ name: n, names: [n] }), false, n);
+test("ödeme: önceki üç turun bütün sızıntı örnekleri gizli; Paraşüt faturaları ve işletme hatırlatıcıları görünür", () => {
+  for (const i of SIZINTILAR) assert.equal(kural.odeme(i), false, i.title);
+  for (const i of GORUNUR) assert.equal(kural.odeme(i), true, i.title);
+  const { gorunen, gizli } = gorunenOdemeler(kural, [...SIZINTILAR, ...GORUNUR]);
+  assert.equal(gizli, SIZINTILAR.length);
+  assert.deepEqual(gorunen, GORUNUR);
+  assert.equal(gizliNotu(3), "3 kalem bu kanalda gösterilmez (panelde görünür).");
 });
 
-// ---------------------------------------------------------------- Bugün ve bekleyen işler
-
-test("bugun_ozeti: kişisel 'gösterilmeyen ödeme', SGK 'SGK ödemesi'; ikisi de tutarsız; faturalar ve kira aynen", () => {
-  const maskeli = ORNEKLER.map((o) => odemeMaskele(kural, kalem(o.title, o.kind, { amount: o.amount, detail: "not" })));
-  for (const m of maskeli) {
-    assert.equal(m.title, GIZLI_ODEME);
-    assert.equal(m.amount, null);
-    assert.equal(m.detail, null);
-  }
-  assert.doesNotMatch(JSON.stringify(maskeli), ADLAR);
-  assert.doesNotMatch(JSON.stringify(maskeli), TUTARLAR);
-  assert.doesNotMatch(JSON.stringify(maskeli), /Personel ödemesi/, "yanlış etiket yok");
-  const sgk = odemeMaskele(kural, kalem("SGK primi Kasım", "vergi", { amount: 10_765 }));
-  assert.equal(sgk.title, SGK_ODEMESI);
-  assert.equal(sgk.amount, null);
-  assert.equal(odemeMaskele(kural, fatura("Ali Yıldız", 17_171)).title, GIZLI_ODEME);
-  for (const i of GORUNUR) assert.deepEqual(odemeMaskele(kural, i), i, i.title);
-});
-
-test("bekleyen_isler: kişisel hatırlatıcının başlığı 'Bu kanalda gösterilmeyen kalem' (başlık ya da not); öteki aynen", () => {
-  assert.equal(hatirlaticiBasligi(kural, { title: "Mehmet'e 3.000 ₺ avans", note: null }), GIZLI_KALEM);
-  assert.equal(hatirlaticiBasligi(kural, { title: "Ödeme hatırlat", note: "Ayşe'nin ikramiyesi" }), GIZLI_KALEM);
-  assert.equal(hatirlaticiBasligi(kural, { title: "Stajyer Elif'e söyle", note: null }), GIZLI_KALEM);
-  assert.equal(hatirlaticiBasligi(kural, { title: "Süt siparişi ver", note: null }), "Süt siparişi ver");
-  assert.doesNotMatch(GIZLI_KALEM, /personel|kişisel/i, "etiket kalemin ne olduğunu söylemez");
+test("tam ad: ad ve soyad birlikte (sıra, noktalama, büyük / küçük harf serbest); soyad ya da şirket adı değil", () => {
+  const tamAd = tamAdDenetimi(["Ali Can Yılmaz", "Ali Yıldız"]);
+  for (const t of ["Ali Yıldız", "Yıldız Ali", "ALİ YILDIZ", "ali  yildiz.", "Yılmaz Ali", "Ali Can Yılmaz"]) assert.equal(tamAd(t), true, t);
+  for (const t of ["Can Yılmaz", "Yıldız", "Yıldız Kuruyemiş", "Ali Yıldız Gıda Ltd", "", null]) assert.equal(tamAd(t), false, String(t));
+  assert.equal(tamAdDenetimi([])("Ali Yıldız"), false, "personel yoksa tam ad yok");
 });
 
 // ---------------------------------------------------------------- odemeler: asistan kanalı ve MCP
 
-test("odemeler: asistan kanalında kişisel ve SGK kalemleri listeden ve toplamdan çıkar; faturalar görünür; MCP yolunda aynen", () => {
-  const gizli = [...ORNEKLER.map((o) => kalem(o.title, o.kind, { amount: o.amount })), fatura("Ali Yıldız", 17_171), kalem("SGK primi Kasım", "vergi", { amount: 10_765 })];
-  const items = [...gizli, ...GORUNUR];
+test("odemeler: asistan kanalında yalnız görünenler listede ve toplamda, gizlenenler yalnız sayı; MCP yolunda aynen", () => {
+  const items = [...SIZINTILAR, ...GORUNUR];
   const input = odemelerInput.parse({ aralik: "hafta" });
-  // Asistan kanalı: src/server/mcp/tools.ts › odemeler (ctx.maasGizli) ile aynı ayrım
-  const ayrim = kalemleriAyir(kural, items);
-  assert.equal(ayrim.kisisel, ORNEKLER.length + 1);
-  assert.deepEqual(
-    ayrim.sgk.map((i) => i.title),
-    ["SGK primi Kasım"],
-  );
-  const ses = upcomingPayments({ today: TODAY, items: ayrim.gorunen, invoiceTermDays: 30 }, input, null, ctx);
+  const { gorunen, gizli } = gorunenOdemeler(kural, items);
+  const ses = { ...upcomingPayments({ today: TODAY, items: gorunen, invoiceTermDays: 30 }, input, null, ctx), gizliKalem: { adet: gizli, not: gizliNotu(gizli) } };
   const sesText = JSON.stringify(ses);
   assert.doesNotMatch(sesText, ADLAR);
   assert.doesNotMatch(sesText, TUTARLAR);
-  assert.doesNotMatch(sesText, /10765|SGK/, "SGK tutarı ve kalemi listede yok");
+  // Gizlenenlerin vadesi de yok: hepsi 2026-12-04, görünenlerden ayrı günde olanlar yok; ayrı bir vade alanı yok
+  assert.doesNotMatch(JSON.stringify(ses.gizliKalem), /vade|2026|toplam|tutar/);
   const gorunurToplam = GORUNUR.reduce((a, i) => a + (i.amount ?? 0), 0);
   assert.equal(ses.ozet.hafta.toplam, gorunurToplam, "toplam yalnız görünenler");
+  assert.equal(ses.ozet.hafta.adet, GORUNUR.length);
   for (const i of GORUNUR) assert.ok(ses.kalemler.some((k) => k.baslik === i.title && k.tutar === i.amount), `görünür ${i.title}`);
-  // MCP ve panel asistanı: kural verilmez, kalemler ve toplam önceki gibi
+  // MCP ve panel asistanı: izin listesi verilmez, kalemler ve toplam önceki gibi
   const mcp = upcomingPayments({ today: TODAY, items, invoiceTermDays: 30 }, input, null, ctx);
   assert.equal(mcp.kalemler.length, items.length);
   assert.equal(mcp.ozet.hafta.toplam, items.reduce((a, i) => a + (i.amount ?? 0), 0));
   for (const i of items) assert.ok(mcp.kalemler.some((k) => k.baslik === i.title && k.tutar === i.amount), `MCP ${i.title}`);
-
-  // İşletme geneli (faturasız borç) ve şubesi seçilmemiş faturalar: gizlenen kalem sayıdan ve toplamdan çıkar
-  const ortak = [cari("Ali Yıldız", 17_171), cari("Kaya Un Değirmeni", 3_000, "Faturasız alım · un")];
-  const secilmemis = [fatura("Yıldız Ali", 4_444), fatura("Prim Gıda", 600)];
-  const o = kalemleriAyir(kural, ortak);
-  const s = kalemleriAyir(kural, secilmemis);
-  const sesOrtak = sharedPaymentsAnswer(o.gorunen, { count: s.gorunen.length, total: s.gorunen.reduce((a, i) => a + (i.amount ?? 0), 0) }, null);
-  assert.deepEqual(sesOrtak.faturasizBorc, { adet: 1, toplam: 3_000 });
-  assert.deepEqual(sesOrtak.subesiSecilmemisFatura, { adet: 1, toplam: 600 });
-  assert.equal(o.kisisel + s.kisisel, 2);
-  const mcpOrtak = sharedPaymentsAnswer(ortak, { count: 2, total: 5_044 }, null);
-  assert.deepEqual(mcpOrtak.faturasizBorc, { adet: 2, toplam: 20_171 }, "MCP aynen");
 });
 
-test("ekran kuralı değişmedi: örneklerin reminderCategory'si main'deki gibi (ikon ve tür)", () => {
-  for (const o of ORNEKLER) assert.equal(reminderCategory(o.kind, o.title), o.ekran, o.title);
-  assert.equal(reminderCategory("maas", "Zeynep"), "maas");
+test("ekran kuralı değişmedi: reminderCategory main'deki gibi", () => {
+  assert.equal(reminderCategory("maas", "Barista"), "maas");
   assert.equal(reminderCategory("odeme", "Ekim avansı"), "maas");
-  assert.equal(reminderCategory("vergi", "SGK primi Kasım"), "sgk");
+  assert.equal(reminderCategory("odeme", "Telefon avansı"), "fatura");
+  assert.equal(reminderCategory("vergi", "SGK 12.345 ₺ Kasım"), "sgk");
+  assert.equal(reminderCategory("odeme", "Aidat"), "kira");
+});
+
+// ---------------------------------------------------------------- tedarikci_ozeti
+
+const inv = (date: string, payable: number, source: "parasut" | "manual", unpaid = true) => ({
+  date,
+  supplier: "x",
+  payable,
+  unpaid,
+  invoiceNo: null,
+  category: "Mal alışı",
+  source,
+});
+function grup(name: string, invoices: ReturnType<typeof inv>[], over: { names?: string[] } = {}) {
+  return {
+    key: name,
+    keys: [name],
+    slug: name.toLowerCase().replace(/\W+/g, "-"),
+    name,
+    names: [name],
+    termDays: 30,
+    card: null,
+    invoices: invoices.map((i) => ({ ...i, supplier: name })),
+    summary: { open: invoices.filter((i) => i.unpaid).reduce((a, i) => a + i.payable, 0) },
+    account: { open: 99_999, balance: 88_888, credit: 11_111, debtOpen: 77_777, debtOpenCount: 3 },
+    cariPayments: [{ date: "2026-11-30", amount: 66_666, method: "elden" as const, items: 1 }],
+    ...over,
+  };
+}
+
+test("tedarikci_ozeti: yalnız Paraşüt faturası olan tedarikçiler, yalnız Paraşüt faturalarıyla; gerisi yalnız sayı; MCP aynen", () => {
+  const groups = [
+    grup("Avansas", [inv("2026-11-10", 1_111, "parasut"), inv("2026-11-11", 9_191, "manual")]),
+    grup("Kaya Un Değirmeni", [inv("2026-11-12", 12_340, "parasut", false)]),
+    grup("Kargo", [inv("2026-11-13", 450, "parasut")]),
+    grup("Ali Yıldız", [inv("2026-11-14", 17_171, "parasut")]),
+    grup("AY Ticaret", [inv("2026-11-15", 17_173, "parasut")], { names: ["AY Ticaret", "Yıldız Ali"] }),
+    grup("Elle Girilen Ltd", [inv("2026-11-16", 1_357, "manual")]),
+    grup("Süt Çiftliği", []),
+  ];
+  const t = sesTedarikcileri(kural, groups, TODAY);
+  assert.deepEqual(
+    t.gorunen.map((g) => g.name),
+    ["Avansas", "Kaya Un Değirmeni", "Kargo"],
+  );
+  assert.equal(t.gizli, 4);
+  const input = { baslangic: "2026-01-01", bitis: TODAY, limit: 20 };
+  const ses = JSON.stringify(supplierSummary({ today: TODAY, groups: t.gorunen }, input, ctx));
+  assert.doesNotMatch(ses, /Ali Yıldız|AY Ticaret|Elle Girilen|Süt Çiftliği|17171|17173|1357|9191/);
+  // Cari hesap (faturasız borç, hesaptaki ödeme, ödeme kayıtları) bu kanalda yok
+  assert.doesNotMatch(ses, /99999|88888|11111|77777|66666/);
+  assert.match(ses, /"ad":"Avansas","faturaSayisi":1,"faturaToplamiKdvDahil":1111/);
+  // Adla sorulan gizli tedarikçi bulunamaz
+  const tek = supplierSummary({ today: TODAY, groups: t.gorunen }, { ...input, tedarikci: "Ali Yıldız" }, ctx);
+  assert.equal("bulunamadi" in tek, true);
+  // MCP: bütün tedarikçiler ve cari hesap aynen
+  const mcp = JSON.stringify(supplierSummary({ today: TODAY, groups }, input, ctx));
+  for (const n of ["Ali Yıldız", "AY Ticaret", "Elle Girilen Ltd", "Süt Çiftliği"]) assert.ok(mcp.includes(`"ad":${JSON.stringify(n)}`), `MCP ${n}`);
+  assert.match(mcp, /99999/);
+});
+
+// ---------------------------------------------------------------- ay_ozeti
+
+const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
+const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
+const AY_ALANLARI = ["ay", "ayAdi", "durum", "ciroKdvHaric", "malMaliyeti", "malMaliyetiOraniYuzde", "toplamGider", "kar", "karMarjiYuzde", "not", "panelAdresi"];
+
+/** Nesnenin bütün sayıları (iç içe) */
+function sayilar(v: unknown, out: number[] = []): number[] {
+  if (typeof v === "number") out.push(v);
+  else if (Array.isArray(v)) for (const x of v) sayilar(x, out);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) sayilar(x, out);
+  return out;
+}
+
+test("ay_ozeti: yalnız ciro, mal maliyeti, toplam gider, kâr ve marj; personel sayısından bağımsız kırılım yok; MCP aynen", () => {
+  const tam = base.staff.filter((x) => !isPartTime(x));
+  for (const staff of [[tam[0]], base.staff, []]) {
+    const model = createModel({ ...base, staff });
+    const mcp = monthSummary(model, "2026-09", ctx);
+    const g = mcp.gerceklesen!;
+    for (const k of ["personel", "kira", "genel", "faturalar", "komisyon"]) assert.ok(k in g, `MCP ${k} aynen`);
+    assert.ok(mcp.hesap.some((h) => h.startsWith("Giderler = ")), "MCP hesap satırları aynen");
+    const ses = sesAyOzeti(mcp);
+    assert.deepEqual(Object.keys(ses).sort(), [...AY_ALANLARI].sort());
+    assert.equal(ses.ciroKdvHaric, g.toplamCiroKdvHaric);
+    assert.equal(ses.toplamGider, g.toplamGider);
+    assert.equal(ses.kar, g.kar);
+    assert.equal(ses.malMaliyetiOraniYuzde, Math.round((g.malMaliyeti / g.toplamCiroKdvHaric!) * 1000) / 10);
+    const text = JSON.stringify(ses);
+    assert.doesNotMatch(text, /personel|kira|genel|faturalar|komisyon|Giderler =|hesap/i);
+    const gizliler = [g.personel, g.kira, g.genel, g.faturalar, g.komisyon].filter((x) => x > 0);
+    for (const x of gizliler) assert.equal(sayilar(ses).some((y) => Math.abs(y - x) < 0.005), false, `${x} yok`);
+  }
+});
+
+test("ay_ozeti süren ay: yalnız tek sayı ay sonu kâr tahmini (tahmin notları, kalan sabit gider ve tahmin edilen kalemler yok)", () => {
+  const model = createModel(base);
+  const mcp = monthSummary(model, "2026-10", { ...ctx, now: new Date("2026-10-20T12:00:00+03:00") });
+  assert.equal(mcp.durum, "suruyor");
+  const ses = sesAyOzeti(mcp);
+  assert.ok("aySonuTahminiKar" in ses);
+  assert.equal(ses.aySonuTahminiKar, mcp.tahmin?.aySonuKar?.orta ?? null);
+  const text = JSON.stringify(ses);
+  assert.doesNotMatch(text, /notlar|PERSONEL|Ayın kalan sabit gideri|Tahmin edilen kalemler|temkinli|iyimser|basaBas/);
+  for (const n of mcp.tahmin?.notlar ?? []) assert.equal(text.includes(n), false, n);
+  // Biten ayda tahmin alanı yok
+  assert.equal("aySonuTahminiKar" in sesAyOzeti(monthSummary(model, "2026-09", ctx)), false);
 });
 
 // ---------------------------------------------------------------- Nakit planı
@@ -287,133 +333,60 @@ function planInput(people: number): CashPlanInput {
     fixedNames: [],
   };
 }
-const NOT_OPTS = { komisyon: 0.025, acikGun: 30, invoiceTermDays: 30 };
 
-test("nakit planı: tek kişide maaş ve SGK notları asistan kanalında tutarsız; MCP'de aynen", () => {
-  const plan = buildCashPlan(planInput(1));
+test("nakit planı: asistan kanalında yalnız haftalık net, hafta sonu bakiyesi ve eksi hafta; not ve ad yok; MCP aynen", () => {
+  const plan = buildCashPlan({ ...planInput(1), fixedNames: [] });
   const input = odemelerInput.parse({ aralik: "hafta", nakitPlani: true });
   const mcp = upcomingPayments({ today: "2026-10-22", items: [], invoiceTermDays: 30 }, input, { plan, komisyon: 0.025, acikGun: 30 }, ctx);
   const notlar = mcp.nakitPlani!.notlar;
   assert.ok(notlar.some((n) => /^Maaşlar: 1 kişinin net maaşı .*28\.000/.test(n)), `MCP maaş notu aynen: ${notlar.join(" | ")}`);
-  assert.ok(notlar.some((n) => /^SGK: .*10\.765/.test(n)), "MCP SGK notu aynen");
-  assert.equal(notlar.length, planNotes(plan, NOT_OPTS).length);
-  const ses = nakitNotlariMaskele(notlar);
-  assert.ok(ses.includes(`Maaşlar: ${NAKIT_MAAS_NOTU}`));
-  assert.ok(ses.includes(`SGK: ${NAKIT_SGK_NOTU}`));
-  assert.doesNotMatch(ses.join("\n"), /28\.000|10\.765|1 kişi/);
-  assert.equal(ses.length, notlar.length, "öteki notlar aynen");
-  // Tahmine katılmayan maaşın notu (tutarsız) aynen kalır
-  const off = planNotes(buildCashPlan({ ...planInput(1), excluded: ["salary"] }), NOT_OPTS).map((n) => `${n.title}: ${n.text}`);
-  const offMaas = off.find((n) => n.startsWith("Maaşlar:"))!;
-  assert.match(offMaas, /katılmıyor/);
-  assert.equal(nakitNotlariMaskele([offMaas])[0], offMaas);
+  const ses = sesNakitPlani(mcp.nakitPlani!)!;
+  assert.deepEqual(Object.keys(ses).sort(), ["eksiHaftaVar", "haftalar", "not"]);
+  for (const w of ses.haftalar) assert.deepEqual(Object.keys(w).sort(), ["aralik", "baslik", "haftaSonuBakiye", "netTutar"]);
+  assert.equal(ses.haftalar.length, mcp.nakitPlani!.haftalar.length);
+  mcp.nakitPlani!.haftalar.forEach((w, k) => assert.equal(ses.haftalar[k].netTutar, Math.round((w.gelen - w.giden) * 100) / 100));
+  const text = JSON.stringify(ses);
+  assert.doesNotMatch(text, /Maaş|SGK|28\.000|10\.765|kişi/);
+  // Bakiye yok: birikimli net; maaş haftası eksiye düşürür
+  assert.equal(ses.eksiHaftaVar, true);
+  assert.equal(sesNakitPlani(null), null);
+  const artı = sesNakitPlani({ ...mcp.nakitPlani!, haftalar: [{ baslik: "Bu hafta", aralik: "x", gelen: 10, giden: 5, haftaSonu: 100 }] })!;
+  assert.equal(artı.eksiHaftaVar, false);
 });
 
-test("nakit planı: 'Dahil değil' notunda eşleşen ad 'gösterilmeyen kalem'; faturası beklenen personel adlı borç nottan çıkar; MCP aynen", () => {
-  const base = buildCashPlan(planInput(2));
-  const plan: CashPlan = {
-    ...base,
-    notIncluded: [
-      { title: "Ali Yıldız ikramiyesi", amount: 17_171, period: "yillik" as const },
-      { title: "Kasko", amount: 9_999, period: "yillik" as const },
+// ---------------------------------------------------------------- bekleyen_isler
+
+test("bekleyen_isler: hatırlatıcılar yalnız sayı ve saat; zil yalnız başlık başlık sayı", () => {
+  const out = {
+    basliklar: [{ baslik: "Onaylar", satirlar: [{ baslik: "Ayşe avans istedi 3.000 ₺" }, { baslik: "Ali izin" }] }],
+    hatirlaticilarim: [
+      { baslik: "Mehmet'e 3.000 ₺ avans", gun: "2026-12-01", saat: null },
+      { baslik: "Süt siparişi", gun: TODAY, saat: "10:30" },
+      { baslik: "Barista görüşmesi", gun: TODAY, saat: "09:00" },
     ],
-    basis: {
-      ...base.basis,
-      goodsReduced: [
-        { name: "Ali Yıldız", amount: 4_444 },
-        { name: "Kaya Un Değirmeni", amount: 1_000 },
-      ],
-    },
   };
-  const dahilDegil = (p: CashPlan) => planNotes(p, NOT_OPTS).find((n) => n.key === "excluded")!.text;
-  assert.match(dahilDegil(plan), /Ali Yıldız ikramiyesi, Kasko/, "MCP aynen");
-  const maskeli = nakitPlaniMaskele(kural, plan);
-  assert.match(dahilDegil(maskeli), new RegExp(`\\(${GIZLI_KALEM_ADI}, Kasko\\)`));
-  assert.doesNotMatch(JSON.stringify(planNotes(maskeli, NOT_OPTS)), /Ali|Yıldız/);
-  assert.deepEqual(maskeli.basis.goodsReduced, [{ name: "Kaya Un Değirmeni", amount: 1_000 }]);
-  assert.deepEqual(maskeli.weeks, plan.weeks, "planın rakamları aynen");
-});
-
-// ---------------------------------------------------------------- ay_ozeti
-
-const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
-
-/** Nesnenin bütün sayıları (iç içe) */
-function sayilar(v: unknown, out: number[] = []): number[] {
-  if (typeof v === "number") out.push(v);
-  else if (Array.isArray(v)) for (const x of v) sayilar(x, out);
-  else if (v && typeof v === "object") for (const x of Object.values(v)) sayilar(x, out);
-  return out;
-}
-
-test("ay_ozeti: tek tam zamanlı personelde personel, kira, genel tek kovada; toplamlardan personel türetilemez; MCP aynen", () => {
-  const tam = base.staff.filter((x) => !isPartTime(x));
-  assert.ok(tam.length >= 2, "fixture'da en az iki tam zamanlı personel");
-  const tek = createModel({ ...base, staff: [tam[0]] });
-  const sayi = tek.personnelFor("2026-10").rows.filter((r) => !isPartTime(r.staff)).length;
-  assert.equal(sayi, 1);
-  const mcp = monthSummary(tek, "2026-10", ctx);
-  const g = mcp.gerceklesen!;
-  assert.ok(g.personel > 0 && g.kira > 0 && g.genel > 0, "MCP personel, kira, genel aynen");
-  const personel = g.personel;
-  const ses = ayOzetiMaskele(mcp, sayi) as unknown as { personelNotu: string; gerceklesen: Record<string, number | null>; hesap: string[] };
-  assert.equal(ses.personelNotu, TEK_PERSONEL_NOTU);
-  for (const k of ["personel", "kira", "genel"]) assert.equal(k in ses.gerceklesen, false, `${k} ayrı verilmez`);
-  assert.equal(ses.gerceklesen.isletmeGiderleri, sumKurus([g.personel, g.kira, g.genel]));
-
-  // Toplamlarla deneme: gerçekleşenin sayılarının her ± bileşimi (−1, 0, +1) personeli vermez
-  const alanlar = Object.entries(ses.gerceklesen).filter((e): e is [string, number] => typeof e[1] === "number");
-  const v = alanlar.map(([, x]) => x);
-  let bulundu: string | null = null;
-  const n = v.length;
-  for (let code = 1; code < 3 ** n && !bulundu; code++) {
-    let c = code;
-    let sum = 0;
-    for (let i = 0; i < n; i++, c = Math.floor(c / 3)) sum += ((c % 3) - 1) * v[i];
-    if (Math.abs(sum - personel) < 0.005) bulundu = String(code);
-  }
-  assert.equal(bulundu, null, "gerçekleşenin hiçbir ± bileşimi personeli vermez");
-  // Hiçbir alan ve hesap satırı personel tutarını taşımaz
-  assert.equal(
-    sayilar(ses).some((x) => Math.abs(x - personel) < 0.005),
-    false,
-  );
-  const giderler = ses.hesap.find((h) => h.startsWith("Giderler = "))!;
-  assert.match(giderler, /\+ faturalar .* \+ işletme giderleri \(personel, kira ve genel\) .* \+ komisyon /);
-  assert.doesNotMatch(giderler, / personel [\d.]+ ₺| kira [\d.]+ ₺| genel [\d.]+ ₺/);
-  for (const x of [g.personel, g.kira, g.genel]) assert.equal(JSON.stringify(ses).includes(tl(x).replace(/ /g, " ")), false, `${x} metinde yok`);
-  // MCP hesap satırı ve alanları aynen
-  assert.match(mcp.hesap.find((h) => h.startsWith("Giderler = "))!, / \+ personel .* \+ kira .* \+ genel /);
-  // Sıfır kişi de (part-time ya da hiç personel): tek kova
-  assert.equal("personel" in (ayOzetiMaskele(mcp, 0).gerceklesen ?? {}), false);
-  // İki ve üstü: toplam kişi başı değil, aynen
-  const iki = createModel(base);
-  const m2 = monthSummary(iki, "2026-10", ctx);
-  const n2 = iki.personnelFor("2026-10").rows.filter((r) => !isPartTime(r.staff)).length;
-  assert.ok(n2 >= 2);
-  assert.deepEqual(ayOzetiMaskele(m2, n2), m2);
+  const ses = sesBekleyenIsler(out, TODAY);
+  assert.deepEqual(ses, { zil: [{ baslik: "Onaylar", adet: 2 }], hatirlaticilarim: { adet: 3, gecikmis: 1, bugun: 2, saatler: ["09:00", "10:30"] } });
+  assert.doesNotMatch(JSON.stringify(ses), /Mehmet|Ayşe|Ali|Barista|Süt|3\.000|avans/);
 });
 
 // ---------------------------------------------------------------- Kaynak bekçileri
 
-test("kaynak: kural yalnız asistan kanalında (maasGizli); MCP sunucusu ve panel asistanı kural vermez", () => {
+test("kaynak: izin listesi yalnız asistan kanalında (sesKanali); MCP sunucusu ve panel asistanı vermez; sözcük listesi yok", () => {
   const tools = read("src/server/mcp/tools.ts");
-  assert.match(tools, /return ctx\.maasGizli \? kisiselUcretKurali\(/);
-  assert.match(tools, /if \(ctx\.maasGizli\) return \{ \.\.\.ayOzetiMaskele\(/);
-  assert.match(tools, /if \(kural && answer\.nakitPlani\)/);
-  assert.match(tools, /plan: kural \? nakitPlaniMaskele\(kural, view\.plan\) : view\.plan/);
+  assert.match(tools, /return ctx\.sesKanali \? sesKurali\(await ctx\.sesKanali\(\)\) : null;/);
+  assert.match(tools, /return ctx\.sesKanali \? \{ \.\.\.sesAyOzeti\(summary\) \} : \{ \.\.\.summary \};/);
   assert.match(tools, /const items = liste \? liste\.gorunen : up\.items;/);
-  assert.match(tools, /const sharedItems = ortak \? ortak\.gorunen : up\.shared;/);
-  assert.match(tools, /const ledger = kural && gizli \? \{ \.\.\.full, groups: full\.groups\.filter\(\(g\) => !kural\.tedarikci\(g\)\) \} : full;/);
-  assert.doesNotMatch(read("src/server/mcp/server.ts"), /maasGizli|personelAdlari|kisisel-ucret/);
+  assert.match(tools, /const ledger = t \? \{ \.\.\.full, groups: t\.gorunen \} : full;/);
+  assert.doesNotMatch(read("src/server/mcp/server.ts"), /sesKanali|kisisel-ucret/);
   const reads = read("src/server/assistant-reads/index.ts");
-  assert.match(reads, /return todayFor\(user\);/, "panel asistanının Bugün'ü kuralsız");
-  assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri kuralsız");
+  assert.match(reads, /return todayFor\(user\);/, "panel asistanının Bugün'ü izin listesiz");
+  assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri aynen");
   const ses = read("src/server/asistan-ses/varsayilan.ts");
-  assert.match(ses, /maasGizli: true, personelAdlari/);
-  assert.match(ses, /todayFor\(ben, \{ kisiselUcret: await kural\(\) \}\)/);
-  assert.match(ses, /pendingFor\(ben, async \(\) => \[\], \{ kisiselUcret: await kural\(\) \}\)/);
-  // Ekrandaki ikon ve tür kuralı bu modülü kullanmaz
-  assert.doesNotMatch(read("src/lib/reminders.ts"), /kisisel-ucret|isPayrollItem|maskPayroll/);
+  assert.match(ses, /sesKanali: sesIzinleri/);
+  assert.match(ses, /todayFor\(ben, \{ ses: sesKurali\(await sesIzinleri\(\)\) \}\)/);
+  assert.match(ses, /sesBekleyenIsler\(out, todayTR\(c\.now\)\)/);
+  // Ekrandaki ikon ve tür kuralı bu modülü kullanmaz; modülde ücret sözcüğü listesi yok
+  assert.doesNotMatch(read("src/lib/reminders.ts"), /kisisel-ucret/);
+  assert.doesNotMatch(read("src/lib/kisisel-ucret.ts"), /yevmiye|ikramiye|harclik|tazminat|stajyer/);
 });
