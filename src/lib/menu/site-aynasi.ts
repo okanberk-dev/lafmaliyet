@@ -10,8 +10,13 @@ import type { SiteBranchPrice, SiteCategory, SiteMenuItem } from "../site-menu/s
  * - **Şube fiyatı aynası** (`planSiteFiyatAynasi`): sitenin şube fiyatı satırları (`branchPrices`) bağlı kalemin
  *   `sale_item_branch_prices` satırlarına `source = 'site'` ile yazılır. Yalnız değişen satır yazılır (yeni satır eklenir,
  *   değeri değişen satır güncellenir, aynı değer yeniden yazılmaz). Panelin kendi satırı (`source = 'panel'`) hiçbir zaman
- *   ezilmez ve silinmez: aynı anda panel satırı varsa sitenin satırı atlanır (sayısı döner). Sitede artık olmayan satır
- *   yalnız anı gelmemişse silinir (sitenin kuralı: yalnız anı gelmemiş satır iptal edilir; yürürlüğe girmiş satır geçmiştir).
+ *   ezilmez ve silinmez: aynı anda anı gelmemiş panel satırı varsa sitenin satırı atlanır (sayısı döner). Aynı anda
+ *   yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış, bağlı kalemde okuyucuya görünmez: src/server/menu/sale-items.ts ›
+ *   loadBranchMenu) sitenin satırına dönüşür (`devral`): birincil anahtar (kalem, şube, an) iki satıra izin vermez, yoksa
+ *   sitenin o andaki fiyatı okuyucudan hiç görünmezdi. Sitenin listesi tamdır (satır eklenir, silinmez; yalnız anı
+ *   gelmemiş satır iptal edilir: docs/FIYATLAR.md › Şube fiyatı): listede artık olmayan sitenin satırı, anı geçmiş olsa da,
+ *   iptal edilmiş satırdır ve silinir (anı arada geçmiş iptal de). Boş liste (kapsamsız) hiçbir şey silmez: sitenin
+ *   veritabanı boş ya da yanlış olabilir (çekmenin boş kalem listesi koruması gibi).
  *   Yalnız `site` özelliği açık, ana şube (Tuzla) dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz; sitesiz
  *   şubeye hiçbir şey yazılmaz. Şubeler ayrıdır: Marina'nın satırı yalnız Marina'yı işaretler.
  * - **Kopyanın kasaya giden alanları** (`siteKopyaFarki`): bağlı kalemin sitedeki kategorisi (`categoryKey`), sırası
@@ -53,9 +58,11 @@ export interface SiteFiyatAynasiPlani {
   ekle: AynaSatiri[];
   /** Değeri değişen sitenin satırları */
   guncelle: AynaSatiri[];
-  /** Sitede artık olmayan, anı gelmemiş sitenin satırları */
+  /** Yürürlüğe girmiş panel satırı olan andaki sitenin satırları: panel satırı sitenin satırına dönüşür */
+  devral: AynaSatiri[];
+  /** Sitenin listesinde artık olmayan sitenin satırları (iptal edilmiş) */
   sil: { saleItemId: number; branchId: string; effectiveFrom: string }[];
-  /** Aynı anda panelin kendi satırı olduğu için atlanan sitenin satırları (panelinki ezilmez) */
+  /** Aynı anda panelin anı gelmemiş kendi satırı olduğu için atlanan sitenin satırları (panelinki ezilmez) */
   paneleDokunulmadi: number;
   /** Değişen kalem ve şubeler (kalem kimliği sırasıyla; şubeler sıralı): bunların işareti oynar */
   degisen: { saleItemId: number; branchIds: string[] }[];
@@ -67,8 +74,9 @@ const key = (saleItemId: number, branchId: string, effectiveFrom: string) => `${
 /**
  * Sitenin şube fiyatı satırlarından aynanın yazımı. `bound`: bağlı, arşivlenmemiş kalemler (site kimliği → kalem);
  * `branches`: `site` özelliği açık şubeler (ana şube kendiliğinden çıkarılır); `existing`: bu kalemlerin bu şubelerdeki
- * bütün satırları (iki kaynak). `scope` verilirse yalnız o kalemin o şubesi (şube fiyatı yazımının yanıtı): öbür satırlar
- * ne eklenir ne silinir. Aynı kalem, şube ve an için sitenin son satırı geçerlidir
+ * bütün satırları (iki kaynak). `scope` verilirse yalnız o kalem (`branch` verilirse yalnız o şubesi; şube fiyatı yazımının
+ * yanıtı ya da kalemin bağlanması): öbür satırlar ne eklenir ne silinir; kapsamın satırları için liste yetkilidir (boş
+ * olsa da). Aynı kalem, şube ve an için sitenin son satırı geçerlidir
  */
 export function planSiteFiyatAynasi(input: {
   siteRows: readonly SiteBranchPrice[];
@@ -76,10 +84,10 @@ export function planSiteFiyatAynasi(input: {
   branches: readonly string[];
   existing: readonly MevcutSubeFiyati[];
   now: Date;
-  scope?: { siteMenuId: string; branch: string };
+  scope?: { siteMenuId: string; branch?: string };
 }): SiteFiyatAynasiPlani {
   const { scope } = input;
-  const branches = new Set(input.branches.filter((b) => b !== AYNA_ANA_SUBE && (!scope || b === scope.branch)));
+  const branches = new Set(input.branches.filter((b) => b !== AYNA_ANA_SUBE && (!scope?.branch || b === scope.branch)));
   const itemOf = new Map(input.bound.filter((b) => !scope || b.siteMenuId === scope.siteMenuId).map((b) => [b.siteMenuId, b.saleItemId]));
   const boundIds = new Set(itemOf.values());
   const inScope = (saleItemId: number, branchId: string) => branches.has(branchId) && boundIds.has(saleItemId);
@@ -100,7 +108,8 @@ export function planSiteFiyatAynasi(input: {
   }
   const have = new Map<string, MevcutSubeFiyati>();
   for (const e of input.existing) if (inScope(e.saleItemId, e.branchId)) have.set(key(e.saleItemId, e.branchId, e.effectiveFrom), e);
-  const plan: SiteFiyatAynasiPlani = { ekle: [], guncelle: [], sil: [], paneleDokunulmadi: 0, degisen: [] };
+  const plan: SiteFiyatAynasiPlani = { ekle: [], guncelle: [], devral: [], sil: [], paneleDokunulmadi: 0, degisen: [] };
+  const now = input.now.getTime();
   const changed = new Map<number, Set<string>>();
   const mark = (saleItemId: number, branchId: string) => changed.set(saleItemId, (changed.get(saleItemId) ?? new Set()).add(branchId));
   for (const [k, w] of want) {
@@ -109,15 +118,20 @@ export function planSiteFiyatAynasi(input: {
       plan.ekle.push(w);
       mark(w.saleItemId, w.branchId);
     } else if (h.source === "panel") {
-      plan.paneleDokunulmadi += 1;
+      if (ms(h.effectiveFrom) > now) plan.paneleDokunulmadi += 1;
+      else {
+        plan.devral.push(w);
+        mark(w.saleItemId, w.branchId);
+      }
     } else if (h.priceMinor !== w.priceMinor || h.priceMinorL !== w.priceMinorL) {
       plan.guncelle.push(w);
       mark(w.saleItemId, w.branchId);
     }
   }
-  const now = input.now.getTime();
+  // Kapsamsız boş liste hiçbir şey silmez (sitenin bozuk ya da boş veritabanı aynayı boşaltmasın)
+  const canDelete = !!scope || input.siteRows.length > 0;
   for (const [k, h] of have) {
-    if (h.source !== "site" || want.has(k) || !(ms(h.effectiveFrom) > now)) continue;
+    if (!canDelete || h.source !== "site" || want.has(k)) continue;
     plan.sil.push({ saleItemId: h.saleItemId, branchId: h.branchId, effectiveFrom: new Date(ms(h.effectiveFrom)).toISOString() });
     mark(h.saleItemId, h.branchId);
   }
@@ -125,6 +139,7 @@ export function planSiteFiyatAynasi(input: {
     a.saleItemId - b.saleItemId || a.branchId.localeCompare(b.branchId) || ms(a.effectiveFrom) - ms(b.effectiveFrom);
   plan.ekle.sort(order);
   plan.guncelle.sort(order);
+  plan.devral.sort(order);
   plan.sil.sort(order);
   plan.degisen = [...changed.entries()].sort((a, b) => a[0] - b[0]).map(([saleItemId, set]) => ({ saleItemId, branchIds: [...set].sort() }));
   return plan;

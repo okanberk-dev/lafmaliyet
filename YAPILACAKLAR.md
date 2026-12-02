@@ -14,7 +14,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 - **GEÇ-Marina-b + c: şube fiyatı aynası her çekmede, site kopyası değişince menü işareti** (2 Aralık; dal
   `gec-marina-bc-ayna-isaret`; sürüm 0.15.0; [docs/ASILPOS.md](docs/ASILPOS.md) › Kasanın menü ucu › Sitenin kopyasının
   aynası): sitenin her çekmesinde bağlı kalemin şube fiyatı `sale_item_branch_prices`'a `source = 'site'` ile (yalnız
-  değişen satır; panelin satırı ezilmez; Tuzla ve sitesiz şube yazılmaz; sitede iptal edilen ileri satır silinir), adı
+  değişen satır; panelin anı gelmemiş satırı ezilmez; Tuzla ve sitesiz şube yazılmaz; sitenin listesinde artık olmayan
+  satır anı geçmiş olsa da silinir, boş liste silmez; bağlanan kalemin satırları bağlamayla aynı işlemde), adı
   `sale_items.name`'e; sitedeki kategori, sıra ve sitenin kategorileri değişince yalnız ilgili şubelerin işareti (aynı
   işlemde, P4 taşıyıcısı işlemden sonra). Şube fiyatı ve kalem yazımının yanıtı da aynalar. Göç yok, kip değişmez (iki şube
   `site`). Kasanın geçiş raporundaki Marina fiyat farkı engeli kalkar (GEÇİŞ Marina'nın son kod ön şartı).

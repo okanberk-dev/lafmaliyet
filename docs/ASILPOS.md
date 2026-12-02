@@ -2370,19 +2370,28 @@ işlemde):
 
 - **Şube fiyatı** (`mirrorSiteBranchPrices`, saf kural `src/lib/menu/site-aynasi.ts` › `planSiteFiyatAynasi`): sitenin
   `branchPrices` satırları bağlı kalemin `sale_item_branch_prices` satırlarına `source = 'site'` ile yazılır. Yalnız
-  değişen satır: yeni satır eklenir, değeri değişen güncellenir, aynı değer yazılmaz; sitede iptal edilen (anı gelmemiş)
-  satır silinir, yürürlüğe girmiş satır geçmiş olarak kalır. **Panelin kendi satırı (`source = 'panel'`) hiçbir zaman
-  ezilmez ve silinmez:** aynı anda panel satırı varsa sitenin satırı atlanır. Yalnız `site` özelliği açık, ana şube
+  değişen satır: yeni satır eklenir, değeri değişen güncellenir, aynı değer yazılmaz. Sitenin listesi tamdır (satır
+  eklenir, silinmez; yalnız anı gelmemiş satır iptal edilir): listede artık olmayan sitenin satırı iptal edilmiştir ve
+  anı geçmiş olsa da silinir (iptalden sonra anı geçen satır aynada kalsaydı Marina'ya sitenin vermediği fiyatı verirdi).
+  Kapsamsız boş liste hiçbir şey silmez (sitenin veritabanı boş ya da yanlış olabilir). **Panelin anı gelmemiş kendi
+  satırı (`source = 'panel'`) ezilmez ve silinmez:** aynı anda öyle bir satır varsa sitenin satırı atlanır. Aynı andaki
+  yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış; bağlı kalemde menü ucu okumaz) sitenin satırına döner: birincil
+  anahtar iki satıra izin vermez, yoksa sitenin o andaki fiyatı menü ucundan hiç görünmezdi. Yalnız `site` özelliği açık, ana şube
   dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz; sitesiz şubeye hiçbir şey yazılmaz. Değişen kalemin
   yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve işareti oynar: Marina'nın fiyatı Tuzla'nın işaretini oynatmaz.
   Eski site (`branchPrices` göndermeyen) aynaya dokunmaz. Şube fiyatı yazımının yanıtı (`replaceBranchRows`) da yalnız o
-  kalemin o şubesini aynalar.
+  kalemin o şubesini aynalar. Kalem siteye bağlanınca (`syncSaleItems`: Bağla, Panelde aç ve bağla, Sitede de satılsın)
+  kopyadaki satırları aynı işlemde aynalanır (`mirrorBoundItemPrices`; bağlama akışında çekme kalem bağlanmadan önce
+  koşar, beklenirse kasa sonraki çekmeye dek tabanı satardı).
 - **Ad** (`mirrorSiteNames`): sitenin adı bağlı kalemin `sale_items.name`'ine (kasada görünen ad); aynı ad yazılmaz, boş ad
   yok sayılır. Değişince kalemin `rev`'i ve şubelerinin işareti (`touchSaleItems`).
 - **Kategori ve sıra** (`touchSiteCopy`, saf fark `siteKopyaFarki`): önceki kopyayla karşılaştırılır. Kalemin sitedeki
   kategorisi ya da sırası değiştiyse `rev` ve şubelerinin işareti; yalnız kategori adı ya da sitenin kategorilerinin adı
   ve sırası değiştiyse yalnız şubelerin işareti (`rev` aynı, panelin kategorisi gibi). Kalemin sitede silinmesi bağı
   kaldırır ve eşitleme işaretler (bugünkü yol). Kalem yazımının yanıtı (`replaceSnapshotItem`) da aynı karşılaştırmayı yapar.
+  Uygulanmayan liste (`syncSiteMenu`: arada daha yeni liste ya da panel yazımı uygulanmış) sitenin kategorilerini
+  yazmaz (yalnız yetenek bayrakları): işaretsiz yazılsaydı sonraki çekme farkı göremezdi; sonraki uygulanan çekme yazar
+  ve işaretler.
 - Değişmeyen çekim hiçbir şey yazmaz ve işareti oynatmaz; oynayınca işaret çekme işlendikten sonra siteye ve Uzaktan'a
   taşınır (P4, `isaretleriIslemdenSonraTasi`). Göç yok; kip değişmez (iki şube de `site`). `site` kipinde kasa menü ucunu
   çağırmadığı için canlı kasada hiçbir şey değişmez; ayna `karma` ve `panel` kipinin girdisidir. Gelir-gider, maliyet ve

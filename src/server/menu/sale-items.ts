@@ -16,7 +16,7 @@ import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
 import type { BranchPriceSet, SlotPrices } from "@/lib/prices/branch";
-import type { SiteBranchPrice } from "@/lib/site-menu/schema";
+import { siteBranchPriceSchema, type SiteBranchPrice } from "@/lib/site-menu/schema";
 import { toMinor } from "@/lib/site-menu/slot";
 import { menuIsaretiniTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { getDb, schema as s } from "@/server/db";
@@ -333,20 +333,23 @@ async function memberBranches(tx: Pick<Tx, "select">, saleItemIds: readonly numb
  * Sitenin şube fiyatı satırlarının aynası (tasarım §2.2: "panel tablosu sitenin satırlarının aynasıdır (`source = 'site'`,
  * her çekmede ve yazımın yanıtıyla yenilenir)"; saf kural src/lib/menu/site-aynasi.ts › planSiteFiyatAynasi). Bağlı
  * kalemlerin `site` özelliği açık, ana şube dışındaki şubelerdeki satırları: yeni satır eklenir, değeri değişen güncellenir,
- * sitede artık olmayan anı gelmemiş satır silinir; aynı değer yazılmaz. Panelin satırına (`source = 'panel'`) dokunulmaz.
+ * sitenin listesinde artık olmayan (iptal edilmiş) satır anı geçmiş olsa da silinir; aynı değer yazılmaz. Panelin anı
+ * gelmemiş satırına (`source = 'panel'`) dokunulmaz; aynı andaki yürürlüğe girmiş panel satırı (kalem bağsızken yazılmış,
+ * bağlı kalemde okunmaz) sitenin satırına dönüşür.
  * Değişen kalemin yalnız üyesi olduğu değişen şubesinin satırı (`rev`) ve sayacı oynar (şubeye özgü yazım; Tuzla ile
- * Marina ayrı). `scope`: şube fiyatı yazımının yanıtı, yalnız o kalemin o şubesi. Çağıranın işleminde, menü kilidi altında.
+ * Marina ayrı). `scope`: yalnız o kalem (`branch` ile yalnız o şubesi: şube fiyatı yazımının yanıtı; şubesiz: kalemin
+ * bağlanması, syncSaleItems). Çağıranın işleminde, menü kilidi altında.
  * Döner: yazılan (eklenen, güncellenen, silinen) satır sayısı ve panelinki yüzünden atlanan satır sayısı
  */
 export async function mirrorSiteBranchPrices(
   tx: Tx,
   siteRows: readonly SiteBranchPrice[],
   at: Date = new Date(),
-  scope?: { siteMenuId: string; branch: string },
+  scope?: { siteMenuId: string; branch?: string },
 ): Promise<{ written: number; skipped: number }> {
   const bound = await boundSaleItems(tx, scope ? [scope.siteMenuId] : undefined);
   if (!bound.length) return { written: 0, skipped: 0 };
-  const branches = (await siteBranchIds(tx)).filter((b) => b !== AYNA_ANA_SUBE && (!scope || b === scope.branch));
+  const branches = (await siteBranchIds(tx)).filter((b) => b !== AYNA_ANA_SUBE && (!scope?.branch || b === scope.branch));
   if (!branches.length) return { written: 0, skipped: 0 };
   const existing = await tx
     .select({
@@ -374,18 +377,52 @@ export async function mirrorSiteBranchPrices(
       .values({ saleItemId: r.saleItemId, branchId: r.branchId, priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: new Date(r.effectiveFrom), source: "site", createdBy: by, createdAt: r.createdAt ? new Date(r.createdAt) : at })
       .onConflictDoNothing();
   }
-  const pk = (r: { saleItemId: number; branchId: string; effectiveFrom: string }) =>
-    and(eq(s.saleItemBranchPrices.saleItemId, r.saleItemId), eq(s.saleItemBranchPrices.branchId, r.branchId), eq(s.saleItemBranchPrices.effectiveFrom, new Date(r.effectiveFrom)), eq(s.saleItemBranchPrices.source, "site"));
+  const pk = (r: { saleItemId: number; branchId: string; effectiveFrom: string }, source: "site" | "panel" = "site") =>
+    and(eq(s.saleItemBranchPrices.saleItemId, r.saleItemId), eq(s.saleItemBranchPrices.branchId, r.branchId), eq(s.saleItemBranchPrices.effectiveFrom, new Date(r.effectiveFrom)), eq(s.saleItemBranchPrices.source, source));
   for (const r of plan.guncelle) {
     await tx.update(s.saleItemBranchPrices).set({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL }).where(pk(r));
   }
-  for (const r of plan.sil) {
-    await tx.delete(s.saleItemBranchPrices).where(and(pk(r), sql`${s.saleItemBranchPrices.effectiveFrom} > ${at.toISOString()}::timestamptz`));
+  // Yürürlüğe girmiş panel satırı (bağlı kalemde okunmaz) sitenin satırına döner; anı gelmemiş panel satırına dokunulmaz
+  for (const r of plan.devral) {
+    await tx
+      .update(s.saleItemBranchPrices)
+      .set({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, source: "site", createdBy: by, createdAt: r.createdAt ? new Date(r.createdAt) : at })
+      .where(and(pk(r, "panel"), sql`${s.saleItemBranchPrices.effectiveFrom} <= ${at.toISOString()}::timestamptz`));
   }
+  // Sitenin listesinde artık olmayan satır iptal edilmiştir (anı geçmiş olsa da): yalnız sitenin satırı silinir
+  for (const r of plan.sil) await tx.delete(s.saleItemBranchPrices).where(pk(r));
   // İşaret: yalnız kalemin üyesi olduğu şube (üye olmadığı şubenin kasası o kalemi hiç görmez)
   const members = await memberBranches(tx, plan.degisen.map((d) => d.saleItemId));
   for (const d of plan.degisen) await bumpBranchRevs(tx, d.saleItemId, d.branchIds.filter((b) => (members.get(d.saleItemId) ?? []).includes(b)), at);
-  return { written: plan.ekle.length + plan.guncelle.length + plan.sil.length, skipped: plan.paneleDokunulmadi };
+  return { written: plan.ekle.length + plan.guncelle.length + plan.devral.length + plan.sil.length, skipped: plan.paneleDokunulmadi };
+}
+
+/** Sitenin son kopyasında kalemin şube fiyatı satırları (`menu_site_branch_prices`); kopya hiç yazılmadıysa null */
+async function siteItemBranchPriceRows(tx: Exec, siteMenuId: string): Promise<SiteBranchPrice[] | null> {
+  const rows = (await tx.execute(sql`
+    select coalesce(
+      (select jsonb_agg(e) from jsonb_array_elements(case when jsonb_typeof(st.value -> 'rows') = 'array' then st.value -> 'rows' else '[]'::jsonb end) e
+        where e ->> 'id' = ${siteMenuId}),
+      '[]'::jsonb) as rows
+    from integration_state st
+    where st.key = 'menu_site_branch_prices'
+    limit 1`)) as unknown as { rows: unknown }[];
+  if (!rows.length) return null;
+  const v = rows[0].rows;
+  return (Array.isArray(v) ? v : []).flatMap((r) => {
+    const parsed = siteBranchPriceSchema.safeParse(r);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/**
+ * Kalem siteye bağlandı (syncSaleItems: bağsız kalem bağ aldı ya da bağlı kalem açıldı): sitenin son kopyasındaki şube
+ * fiyatı satırları aynı işlemde aynaya yazılır (bağlama akışında çekme kalem bağlanmadan önce koşar; beklenirse kasa
+ * sonraki çekmeye dek tabanı satardı). Kopya hiç yazılmadıysa (eski site) dokunulmaz
+ */
+async function mirrorBoundItemPrices(tx: Tx, siteMenuId: string, at: Date): Promise<void> {
+  const rows = await siteItemBranchPriceRows(tx, siteMenuId);
+  if (rows) await mirrorSiteBranchPrices(tx, rows, at, { siteMenuId });
 }
 
 /**
@@ -547,6 +584,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       if (choice.siteMenuId) {
         await addSiteBranches(tx, target, choice.siteMenuId, now);
         await dropFuturePanelPrices(tx, target, now);
+        await mirrorBoundItemPrices(tx, choice.siteMenuId, now);
       } else {
         await dropBranchesOnUnlink(tx, target, now);
       }
@@ -559,7 +597,10 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
         .returning({ id: s.saleItems.id });
       target = opened.id;
       created.add(target);
-      if (row.siteMenuId) await addSiteBranches(tx, target, row.siteMenuId, now);
+      if (row.siteMenuId) {
+        await addSiteBranches(tx, target, row.siteMenuId, now);
+        await mirrorBoundItemPrices(tx, row.siteMenuId, now);
+      }
     }
     if (row.saleItemId !== target) {
       await tx.update(s.products).set({ saleItemId: target }).where(eq(s.products.id, row.id));

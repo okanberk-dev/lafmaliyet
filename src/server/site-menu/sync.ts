@@ -507,8 +507,12 @@ export async function syncSiteMenu(trigger: "ping" | "page" | "manual" | "cron")
   // after içinde koşar (ping, sayfa, Ayarlar): menü işareti işlem işlendikten sonra taşınır (P4)
   const applied = await isaretleriIslemdenSonraTasi(() => getDb().transaction((tx) => applySiteList(tx, list, at, tryAt)));
   if (!applied) {
-    // Arada daha yeni bir liste ya da panel yazımı uygulandı: panel zaten güncel (sitenin yetenek bayrağı yine yazılır)
-    await patchMenuState({ lastPullAt: tryAt, lastOkAt: at.toISOString(), lastError: null, ...listFlags(list) });
+    // Arada daha yeni bir liste ya da panel yazımı uygulandı: panel zaten güncel (sitenin yetenek bayrağı yine yazılır).
+    // Sitenin kategorileri yazılmaz: kopyanın parçasıdır (kasaya gider), işaretsiz yazılırsa sonraki çekme farkı göremezdi;
+    // değiştiyse sonraki uygulanan çekme yazar ve işareti oynatır (GEÇ-Marina-c)
+    const flags: Partial<MenuSyncState> = listFlags(list);
+    delete flags.siteCategories;
+    await patchMenuState({ lastPullAt: tryAt, lastOkAt: at.toISOString(), lastError: null, ...flags });
     return { status: "fresh" };
   }
   await logApplied(applied);
