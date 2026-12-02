@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.12.1 (2 Aralık 2026)
+
+**Ayarlar**
+- Ayarlar › Hesap kuralı sürümü'ndeki açıklama düzeltildi: "Muhasebe paketi bu kurala henüz geçmedi" yazıyordu; muhasebe paketi ve çalışma kitabı 0.8.3'ten beri Gelir-gider'in yuvarlanmış tutarlarını kullanıyor. Rakam değişmez.
+
 ## 0.12.0 (2 Aralık 2026)
 
 **Stok**
