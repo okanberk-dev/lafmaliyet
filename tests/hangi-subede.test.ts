@@ -226,7 +226,7 @@ test("kilit sırası: yeni ürün açan her yol önce menü kilidini, sonra yeni
 test("site bağı: kalkınca kalem Şubesiz olur (karma kasası ikizini açmasın); bağlanınca panelin anı gelmemiş şube fiyatı silinir, yürürlüktekiler okunmaz", () => {
   const sale = read("src/server/menu/sale-items.ts");
   const sync = sale.slice(sale.indexOf("export async function syncSaleItems"), sale.indexOf("export async function loadBranchMenu"));
-  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target, choice\.siteMenuId, now\);\s*await dropFuturePanelPrices\(tx, target, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*\}/);
+  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target, choice\.siteMenuId, now\);\s*await dropFuturePanelPrices\(tx, target, now\);\s*await mirrorBoundItemPrices\(tx, choice\.siteMenuId, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*\}/);
   const drop = sale.slice(sale.indexOf("async function dropBranchesOnUnlink"), sale.indexOf("async function dropFuturePanelPrices"));
   assert.match(drop, /\.set\(\{ onMenu: false, customerMenu: false, updatedAt: at \}\)/);
   const future = sale.slice(sale.indexOf("async function dropFuturePanelPrices"));

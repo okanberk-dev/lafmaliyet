@@ -654,7 +654,8 @@ test("çekme: tek işlemde ve danışma kilidiyle; eski yanıt yenisinin üstün
   assert.match(sync, /pg_advisory_xact_lock\(hashtext\('menu-sync'\)\)/);
   // Eski yanıt atlanır; ama panelin saatinden çok ileri (bozuk) bir kayıt çekmeleri durdurmaz
   assert.match(sync, /if \(last > Date\.parse\(list\.now\) && last < Date\.now\(\) \+ 10 \* 60_000\) return null/);
-  assert.match(read("src/server/site-menu/push.ts"), /Math\.min\(Date\.parse\(item\.updatedAt\), Date\.now\(\) \+ 60_000\)/);
+  assert.match(read("src/server/site-menu/push.ts"), /await advanceSiteClock\(tx, item\.updatedAt, item\);/);
+  assert.match(sync, /Math\.min\(siteTime \? Date\.parse\(siteTime\) : NaN, Date\.now\(\) \+ 60_000\)/);
   assert.match(sync, /const STATE_KEY = "menu_sync"/);
   assert.match(sync, /PAGE_SYNC_INTERVAL_MS = 5 \* 60_000/);
   assert.match(read("src/server/site-link.ts"), /SITE_TIMEOUT_MS = 8000/);
