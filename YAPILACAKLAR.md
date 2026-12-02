@@ -13,6 +13,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 - **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
   3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
+- **TERİM-1: teknik terimler sade Türkçe, açıklama balonu** (2 Aralık; dal `terim-1-sade-adlar`; sürüm 0.16.0; sahibin isteği "Karma nedir bu?
+  Bu tarz terimleri basitleştir ya da üstüne gelince açıklar şekilde yap"; [docs/TERIMLER.md](docs/TERIMLER.md)): yalnız görünen metin, iç değerler
+  (kip `site`/`karma`/`panel`, API, kasa sözleşmesi, günlük yazımı) aynen. Menünün kaynağı kartı: "Karma'ya al" → "Geçiş dönemine al", "Panel'e al" →
+  "Menüyü tamamen panelden al", "Siteye geri al" → "Menüyü yine siteden al" (sitesizde "…kasadan al"), "Panelin istediği" → "Panelde seçili olan", "Kasanın
+  uyguladığı" → "Kasada şu an geçerli olan", geçiş raporunun sayı adları kendini anlatır. Yeni `Terim` bileşeni (`src/components/ui/terim.tsx`; masaüstünde
+  üzerine gelince, telefonda dokununca, klavyede odakla açılır, Esc kapatır, `aria-describedby`) ve tek kaynak sözlük `src/lib/terimler.ts`; `npm run asistan:bilgi`
+  sözlükten `docs/TERIMLER.md` üretir (asistanın bilgisine girer). Terimli ekranlar: Menünün kaynağı, Hesap kuralı sürümü (sürüm seçicisi "Sürüm 2 · tek kuruş"),
+  Eldeki stok (sürekli stok, FIFO, ortalama maliyet, Bekleyen girişler), Paraşüt çarpan, Kasa (kör sayım, devir, yazarkasa), Kayıp önleme, İşlem geçmişi.
+  **Sonraki:** PR açıklamasındaki envanter tablosunun "sonraki" satırları (Z no, kümülatif, zayi/ikram, KDV'li alt başlıklar vb.).
 - **GEÇ-Marina-b + c: şube fiyatı aynası her çekmede, site kopyası değişince menü işareti** (2 Aralık; dal
   `gec-marina-bc-ayna-isaret`; sürüm 0.15.0; [docs/ASILPOS.md](docs/ASILPOS.md) › Kasanın menü ucu › Sitenin kopyasının
   aynası): sitenin her çekmesinde bağlı kalemin şube fiyatı `sale_item_branch_prices`'a `source = 'site'` ile (yalnız

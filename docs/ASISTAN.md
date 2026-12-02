@@ -353,6 +353,10 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 girmez; panelden kaldırılmış ekranlar da girmez (26 Ekim 2026'da kalkan sayım ve sipariş ekranları): onları anan
 satırlar düşer, asistan bu ekranlara bağlantı vermez. Belge değişince `npm run asistan:bilgi` ile yeniden yazılır; unutulursa test düşer.
 
+**Terimler (TERİM-1, 2 Aralık 2026).** Panelde üzerine gelince açılan terim açıklamaları tek kaynaktan gelir
+(`src/lib/terimler.ts`); `npm run asistan:bilgi` bu sözlükten `docs/TERIMLER.md` belgesini de üretir ve belge bilgi tabanına
+girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına ekrandaki açıklamanın aynısıyla yanıt verir.
+
 ## Açık kalanlar (teknik)
 
 - **Derin analizin süre bütçesi:** anahtarlı ortamda ilk canlı denemede derin soruların tur sayısı, süresi ve tutarı
