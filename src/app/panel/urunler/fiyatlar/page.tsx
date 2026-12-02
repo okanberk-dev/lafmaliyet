@@ -40,12 +40,12 @@ export const maxDuration = 60;
 const TITLE = "Fiyatlar";
 const DESCRIPTION = "Menü fiyatlarını toplu değiştirin; kasada değiştirdiklerinizi işaretleyin.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE = "Menü fiyatlarını toplu değiştirin, kasada (ModPOS) elle değiştirdiklerinizi işaretleyin; her fiyat değişikliği geçmişte kalır.";
+const MORE = "Menü fiyatlarını toplu değiştirin, kasada (eski kasa) elle değiştirdiklerinizi işaretleyin; her fiyat değişikliği geçmişte kalır.";
 /** AsilPOS'a geçiş gününden itibaren (denetim E-39): siteye bağlı ürünün fiyatını AsilPOS siteden alır */
 const MORE_ASILPOS =
   "Menü fiyatlarını toplu değiştirin; AsilPOS siteye bağlı ürünlerin fiyatını siteden alır, bağlı olmayanlar Kasaya işle'de. Her fiyat değişikliği geçmişte kalır.";
 
-function Header({ tabs, kasa = "ModPOS" }: { tabs?: ReactNode; kasa?: KasaName }) {
+function Header({ tabs, kasa = "Eski kasa" }: { tabs?: ReactNode; kasa?: KasaName }) {
   return (
     <PageHeader
       path="/panel/urunler/fiyatlar"
@@ -96,7 +96,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
   // başınadır (şube kapsamı A3): tek şubede onun kasası, "Tümü"de birden çok kasa açıkken her kasa ayrı liste
   const tills = await loadTillScopes();
   // Online kanal seçiliyken kasa yok (boş liste; şube ayrımı): metinler ModPOS'a göre, Kasaya işle "Bu kanalın kasası ve stoğu yok" der
-  const scope = tills[0] ?? { kasa: "ModPOS" as KasaName };
+  const scope = tills[0] ?? { kasa: "Eski kasa" as KasaName };
   const pending = (await Promise.all(tills.map((t) => posPendingSummary(t)))).reduce((n, p) => n + p.count, 0);
   const options: { value: FiyatlarTab; label: string; href: string; count?: number }[] = [
     { value: "toplu", label: "Toplu değiştir", href: tabHref("toplu", tab === "toplu" ? bulkQuery(sp) : undefined) },

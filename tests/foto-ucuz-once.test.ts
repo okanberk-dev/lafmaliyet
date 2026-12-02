@@ -87,7 +87,7 @@ test("Ucuz model kapıdan dönerse (anahtar yok, kapalı, sınır, fotoğraf sı
   }
 });
 
-test("ModPOS Z'sinin sorunları: belge türü, toplam, Z no, ödemeler, güven; ödenmezli günde Z toplamı − ödenmez de tutar", () => {
+test("Eski kasa Z'sinin sorunları: belge türü, toplam, Z no, ödemeler, güven; ödenmezli günde Z toplamı − ödenmez de tutar", () => {
   assert.deepEqual(zReadProblems(z()), []);
   assert.deepEqual(zReadProblems(z({ documentType: "fiscal_z_report" })), ["belge türü"]);
   assert.deepEqual(zReadProblems(z({ total: amt(null) })), ["toplam yok"]);
@@ -111,7 +111,7 @@ test("Fişin sorunları: belge türü, toplam ve güveni, kalemler ve KDV satır
   assert.deepEqual(receiptReadProblems(receipt({ items: [{ name: "SÜT", amount: amt(null) }] })), []);
 });
 
-test("Kaynak: ModPOS Z'si, elle girilen raporun yazarkasa Z'si ve fiş ucuz-önce yoldan okunur; modeller Ayarlar'dan", () => {
+test("Kaynak: eski kasa Z'si, elle girilen raporun yazarkasa Z'si ve fiş ucuz-önce yoldan okunur; modeller Ayarlar'dan", () => {
   const src = readFileSync(new URL("../src/server/photo-read/read.ts", import.meta.url), "utf8");
   assert.match(src, /twoStep\(\{ task: Z_TASK\(input\.day\), schema: KasaZRaw, problems: zReadProblems \}\)/);
   assert.match(src, /twoStep\(\{ task: OKC_TASK\(input\.day\), schema: KasaOkcRaw/);

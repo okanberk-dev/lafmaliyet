@@ -223,14 +223,14 @@ describe("Çok şubeli AsilPOS: veritabanında", { skip: !SERVER_URL && "ASILPOS
     assert.equal((await branch.posKeyState("tuzla", db)).problem, "same_as_other_branch");
   });
 
-  test("kasası ModPOS olan şubenin deneme günü hiçbir hesaba girmez", async () => {
+  test("kasası eski kasa olan şubenin deneme günü hiçbir hesaba girmez", async () => {
     // Tuzla ModPOS'ta ama anahtarı var (kurulum yapıldı, geçiş henüz yok): günü saklanır, sayılmaz
     await storeKey("tuzla", KEY_T);
     await storeSwitch("tuzla", T_SWITCH);
     branch.forgetPosBranches();
     const r = await push(KEY_T, body(D2, { total: 5000 }));
     assert.equal(r.status, 200);
-    assert.equal(r.body.counted, false, "kasası ModPOS: deneme");
+    assert.equal(r.body.counted, false, "kasası eski kasa: deneme");
     assert.equal(r.body.switchDay, null);
     assert.equal((await push(KEY_M, body(D2, { total: 2000 }))).body.counted, true);
     const reports = await import("../src/server/data/cash-reports");

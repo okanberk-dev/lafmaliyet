@@ -51,7 +51,7 @@ type Shown = { entry: HistoryEntry; rows: HistoryRow[] };
 export function PriceHistory({
   rows,
   products,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
 }: {
   rows: HistoryRow[];
   products: { id: number; price: number; linked: boolean }[];

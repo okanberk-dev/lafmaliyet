@@ -105,7 +105,7 @@ export async function AsilposCard({
       description={
         anySwitch
           ? "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir."
-          : "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar kasa ModPOS sayılır: AsilPOS'un gönderdiği günler yalnız burada görünür, hiçbir hesaba girmez."
+          : "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar eski kasa geçerli sayılır: AsilPOS'un gönderdiği günler yalnız burada görünür, hiçbir hesaba girmez."
       }
     >
       <CardContent className="space-y-6">
@@ -253,7 +253,7 @@ function TillSection({
         {/* Geçiş günü burada salt okunur: değiştirmek Yönetim konsolunda (K-C; saveAsilposSwitchDay yalnız konsol oturumuyla) */}
         <div className="space-y-1 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="text-ink">
-            <span className="text-ink-mute">AsilPOS&apos;a geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (kasa ModPOS sayılır)"}
+            <span className="text-ink-mute">AsilPOS&apos;a geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (eski kasa geçerli)"}
           </p>
           <KonsolNotu href={anaAdmin ? panelden(`${konsolSubeYolu(data.branchId)}#gecis-gunu`) : null} konu="Geçiş gününü değiştirmek" />
         </div>

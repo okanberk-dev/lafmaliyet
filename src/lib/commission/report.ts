@@ -1001,7 +1001,7 @@ function modposScopeSales(def: Pick<ChannelDef, "key" | "label" | "kind">, mm: M
   const unbranded = modposScopeUnbranded(mm, till, def.kind).amount;
   if (!(amount > 0)) {
     const unb = unbranded > 0 ? ` Z'de markası belirsiz ${money(unbranded)} var.` : "";
-    return unknown(`Satış bilinmiyor: ModPOS föyünde bu ay ${def.label} ödemesi yok.${unb}`);
+    return unknown(`Satış bilinmiyor: eski kasa kaydında bu ay ${def.label} ödemesi yok.${unb}`);
   }
   const parts = [till.missing.length ? `${till.missing.length} gün kasa raporu yok` : null, unbranded > 0 ? `Z'de markası belirsiz ${money(unbranded)} var` : null].filter(
     (p): p is string => p !== null,

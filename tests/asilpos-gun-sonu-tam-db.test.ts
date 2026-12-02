@@ -659,7 +659,7 @@ describe("Gün sonu tam: veritabanında", { skip: !SERVER_URL && "ASILPOS_TEST_D
     // Doğrudan ekleme, ekleme isteği ve başka güne taşıma bu kapıdan geçer
     await refused(gate(ayse, { op: "ekle", date: DAY }), /AsilPOS günü: kasadan çıkan para AsilPOS'ta/);
     assert.equal(await gate(ali, { op: "ekle", date: DAY }), "direct", "yönetici her zaman ekler");
-    assert.equal(await gate(ayse, { op: "ekle", date: DAY }, MODPOS_SUBE), "direct", "ModPOS'ta kalan şube eskisi gibi");
+    assert.equal(await gate(ayse, { op: "ekle", date: DAY }, MODPOS_SUBE), "direct", "Eski kasada kalan şube eskisi gibi");
     assert.equal(await gate(ayse, { op: "ekle", date: DAY, restore: true }), "direct", "silinenin Geri al'ı yeni satır sayılmaz");
     const before = await gate(ayse, { op: "ekle", date: "2026-11-21" });
     assert.ok(before === "direct" || before === "request", "geçiş gününden önceki gün eskisi gibi");

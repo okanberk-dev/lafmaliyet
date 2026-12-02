@@ -152,7 +152,7 @@ test("AsilPOS kör kâğıdı (yalnız BANKA GÜN SONU · PAVO): banka gün sonu
   assert.equal(r.ok, true);
   assert.deepEqual(Object.keys(r.values), ["bankPos"]);
   assert.equal(r.values.bankPos?.value, 755);
-  assert.ok(texts(r).includes(OKC_BATCH_SLIP_TEXT), "ModPOS / ayrı Z'li günde eski yönerge");
+  assert.ok(texts(r).includes(OKC_BATCH_SLIP_TEXT), "Eski kasa / ayrı Z'li günde eski yönerge");
   // AsilPOS gününde Pavo: yazarkasa rakamları AsilPOS'tan gelir; "Z değil, Z'yi de çekin" hiçbir satırda yok
   const pavo = okcReadingOnAsilposDay(r, PAVO);
   assert.ok(texts(pavo).includes(OKC_BATCH_SLIP_ASILPOS_TEXT));
@@ -239,7 +239,7 @@ test("Yalnız AsilPOS'un yönetim raporu (banka kısmı yok): yanlış belge; Pa
   assert.equal(okcPaperView(raw).documentType, "software_z");
   const r = read(raw);
   assert.equal(r.ok, false);
-  assert.equal(r.switchTo, "kasa-z", "ModPOS gününde ModPOS bölümüne okut önerisi (eski kural)");
+  assert.equal(r.switchTo, "kasa-z", "Eski kasa gününde eski kasa bölümüne okut önerisi (eski kural)");
   const pavo = okcReadingOnAsilposDay(r, PAVO);
   assert.deepEqual([pavo.error, pavo.switchTo], [OKC_SOFTWARE_Z_PAVO_TEXT, null]);
   assert.equal(okcReadingOnAsilposDay(r, TOKENX).error, OKC_SOFTWARE_Z_ASILPOS_TEXT);
@@ -293,12 +293,12 @@ test("Pavo'nun detaylı Z'si ucuz okumada software_z sanıldıysa (banka satırl
 
 // ——— 3. ModPOS'un Z'si ———
 
-test("ModPOS Z'si (kendi Z no'su, MF logosu, BİLGİ FİŞİ): yazarkasa bölümünde yanlış belge, ModPOS bölümüne okut; istemlerde Z NO tek başına mali işaret değil", () => {
+test("Eski kasa Z'si (kendi Z no'su, MF logosu, BİLGİ FİŞİ): yazarkasa bölümünde yanlış belge, eski kasa bölümüne okut; istemlerde Z NO tek başına mali işaret değil", () => {
   const raw = modposZ();
   assert.equal(isAsilposPaper(raw), false);
   assert.equal(okcPaperView(raw), raw);
   const r = read(raw);
-  assert.deepEqual([r.ok, r.switchTo, r.error], [false, "kasa-z", "Bu ModPOS'un Z raporu gibi görünüyor."]);
+  assert.deepEqual([r.ok, r.switchTo, r.error], [false, "kasa-z", "Bu eski kasanın Z raporu gibi görünüyor."]);
   // Aynı şeritte banka satırı da okunduysa da (Tuzla: ModPOS Z'sinin altında banka fişi) yanlış belge kalır: ModPOS
   // bölümüne okut önerisi gider, Banka POS dolmaz (dönüşüm yalnız AsilPOS'un kâğıdında)
   const withSlip = { ...raw, batches: [bank("Garanti BBVA", "0234", 8_915)] };

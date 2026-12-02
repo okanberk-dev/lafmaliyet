@@ -9,6 +9,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **İç düzenleme; rakam değişmez**
 - Muhasebe paketi ve Excel çalışma kitabı toplamlarını artık ekranla aynı yerden alıyor: ileride bir ayda kuruş kuralı (hesap kuralı sürümü 2) seçilince bu iki dosya da o ayda ekrandakiyle kuruşu kuruşuna aynı kalacak; bugün hiçbir ayda sürüm 2 seçili olmadığı için hiçbir rakam değişmedi.
 
+## 0.8.2 (2 Aralık 2026)
+
+**Eski kasa**
+- Eski kasa döneminin günleri artık eski programın adı yerine sade bir dille, "Eski kasa" diye görünüyor; Kasa'daki gün
+  ayrıntısı "Eski kasa kaydı" ve "Panelde yazılan rapor" olarak ikiye ayrıldı. Eski kayıtla rapor arasındaki "farklı" uyarıları ve
+  karşılaştırma bölümü kalktı. Muhasebe paketindeki Z sütunlarının başlığı "Kasa Z no" ve "Kasa Z toplamı" oldu. Rakamlar aynı.
+
 ## 0.8.1 (1 Aralık 2026)
 
 **İç düzenleme; Ayarlar'da sürüm 2 seçilmedikçe rakam değişmez**

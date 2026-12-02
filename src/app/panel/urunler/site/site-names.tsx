@@ -94,8 +94,8 @@ export function SiteNames({
     <Card>
       <CardHeader
         icon={<Languages />}
-        title="ModPOS adları"
-        description="ModPOS'taki (çoğu İngilizce) adlar laffogato.net'te, uygulamada ve kasada aynı olsun. Boy adın parçası değildir: “Iced Americano”, M ve L kalemin boyu. ModPOS'ta da Türkçe olan adlar listede yok, aynen kalır. Panel ürünlerinin adı değişmez."
+        title="Eski kasa adları"
+        description="Eski kasadaki (çoğu İngilizce) adlar laffogato.net'te, uygulamada ve kasada aynı olsun. Boy adın parçası değildir: “Iced Americano”, M ve L kalemin boyu. Eski kasada da Türkçe olan adlar listede yok, aynen kalır. Panel ürünlerinin adı değişmez."
         meta={
           <span className="tabular">
             {num(chosen.size)} / {num(rows.length)} seçili
@@ -159,7 +159,7 @@ export function SiteNames({
                     <span className="min-w-0">
                       <span className="font-medium text-ink">{r.current}</span>
                       <span className="block text-xs text-ink-mute">
-                        {r.categoryLabel} · {r.id} · ModPOS: {r.modpos || "yok"}
+                        {r.categoryLabel} · {r.id} · eski kasa: {r.modpos || "yok"}
                       </span>
                     </span>
                     <ArrowRight size={15} className="hidden text-ink-quiet sm:block" aria-hidden="true" />

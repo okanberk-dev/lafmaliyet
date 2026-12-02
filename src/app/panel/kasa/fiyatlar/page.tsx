@@ -14,7 +14,7 @@ import { loadTillScopes } from "@/server/data/till-scope";
 export const metadata: Metadata = { title: "Kasadaki fiyatlar" };
 
 const TITLE = "Kasadaki fiyatlar";
-const DESCRIPTION = "Bu fiyatlar panelde değişti, ModPOS'ta hâlâ eski. ModPOS'ta değiştirdikçe işaretleyin.";
+const DESCRIPTION = "Bu fiyatlar panelde değişti, eski kasada hâlâ eski. Eski kasada değiştirdikçe işaretleyin.";
 /**
  * AsilPOS'a geçiş gününden itibaren (denetim E-39): siteye bağlı ürünün fiyatı AsilPOS'a siteden kendiliğinden gelir,
  * öbürünü AsilPOS'ta menüyü yöneten (patron, müdür) değiştirir; kasiyer değiştiremez, personele iş düşmez

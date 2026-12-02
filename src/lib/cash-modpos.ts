@@ -204,7 +204,7 @@ export function modposServiceLine(z: ModposZ): string | null {
 /** Sayım olmayan günün nedeni (tablonun altında; föysüz günü föysüz satırı söyler) */
 export function modposNoCountText(z: ModposZ): string | null {
   if (z.noCount === "acik") return "Sayım yok: veri alındığında gün açıktı.";
-  if (z.noCount === "otomatik") return "Sayım yok: gün 06:00'da kendiliğinden kapandı (ModPOS defterdeki nakdi yazar).";
+  if (z.noCount === "otomatik") return "Sayım yok: gün 06:00'da kendiliğinden kapandı (eski kasa defterdeki nakdi yazar).";
   return null;
 }
 
@@ -226,7 +226,7 @@ export function modposUnknownCodesText(z: ModposZ): string | null {
  */
 export function modposGapTitle(z: ModposZ): string | null {
   if (Math.abs(z.paymentsGap) < 0.01) return null;
-  return `ModPOS API'de ödemeler cirodan ${money(Math.abs(z.paymentsGap))} ${z.paymentsGap > 0 ? "fazla" : "eksik"}`;
+  return `Eski kasa kaydında ödemeler cirodan ${money(Math.abs(z.paymentsGap))} ${z.paymentsGap > 0 ? "fazla" : "eksik"}`;
 }
 
 const PREVIOUS_FIELDS = [
@@ -290,7 +290,7 @@ export function modposFacts(z: ModposZ): DayFact[] {
     {
       label: "Kasa farkı",
       value: counted ? diffText(z.cashDiff!) : z.countedCash !== null ? "–" : "Sayım yok",
-      sub: counted ? (noOpening(z) ? "açılışsız (ModPOS'ta yok)" : "sayılan − beklenen") : noCount,
+      sub: counted ? (noOpening(z) ? "açılışsız (eski kasada yok)" : "sayılan − beklenen") : noCount,
       tone: counted && !noOpening(z) ? (diffKind(z.cashDiff!) === "even" ? "good" : "warn") : null,
     },
   ];
@@ -321,7 +321,7 @@ export function modposCash(z: ModposZ, foy: KasaFoyu): DayLine[] {
   const moved = Math.abs(zSales - z.cash) >= 0.01;
   const lines: DayLine[] = [
     // Kafede başlangıç nakdi ModPOS'a girilmez (sahibin kararı, 4 Kasım 2026): açılış önceki günün devridir
-    noOpening(z) ? { label: "Açılış", value: "ModPOS'ta yok", sub: "önceki günün devri (kasa raporunda)" } : { label: "Açılış", value: money(z.openingCash) },
+    noOpening(z) ? { label: "Açılış", value: "Eski kasada yok", sub: "önceki günün devri (kasa raporunda)" } : { label: "Açılış", value: money(z.openingCash) },
     { label: "+ Nakit satış", value: money(zSales), sub: moved ? `şu anki nakit ödemeler ${money(z.cash)} (Z'den sonra değişti)` : null, tone: moved ? "warn" : null },
     { label: "+ Nakit cari tahsilat", value: money(z.cashIn) },
     { label: "− Gider", value: money(z.cashOut) },
@@ -334,7 +334,7 @@ export function modposCash(z: ModposZ, foy: KasaFoyu): DayLine[] {
     {
       label: "Fark",
       value: z.cashDiff !== null ? diffText(z.cashDiff) : "–",
-      sub: z.cashDiff !== null && noOpening(z) ? "ModPOS'un hesabı açılışsız: kasa raporunun farkı esastır" : null,
+      sub: z.cashDiff !== null && noOpening(z) ? "Eski kasanın hesabı açılışsız: kasa raporunun farkı esastır" : null,
       tone: z.cashDiff === null || noOpening(z) ? null : diffKind(z.cashDiff) === "even" ? "good" : "warn",
       strong: true,
     },
@@ -359,10 +359,10 @@ export function modposOpenFor(k: Pick<FoyKasa, "acilis" | "kapanis">): string | 
  */
 export function modposSheetMeta(sheet: Pick<ModposSheetView, "final" | "fetchedAt" | "revision" | "foy">, now: Date): string[] {
   const lines: string[] = [];
-  if (sheet.foy.olusturulma) lines.push(`ModPOS'ta hazırlandı: ${timeText(sheet.foy.olusturulma, now)}`);
+  if (sheet.foy.olusturulma) lines.push(`Eski kasada hazırlandı: ${timeText(sheet.foy.olusturulma, now)}`);
   lines.push(`Panele alındı: ${timeText(sheet.fetchedAt, now)}`);
   lines.push(sheet.final ? "Kesin: kasalar kapalı, ertesi sabah 07:00'den sonra alındı" : "Kesin değil: ertesi sabah kesin veri yeniden çekilir");
-  if (sheet.revision > 1) lines.push(`${sheet.revision}. sürüm (ModPOS'ta sonradan değişti)`);
+  if (sheet.revision > 1) lines.push(`${sheet.revision}. sürüm (eski kasada sonradan değişti)`);
   return lines;
 }
 
@@ -378,18 +378,18 @@ export function modposCompareRows(report: ModposReportFields | null, z: ModposZ)
     return { key, label, report: a, modpos: b, diff: diff === 0 ? 0 : diff, tone: a === null ? "none" : diff !== null && Math.abs(diff) >= 0.01 ? "info" : "same", money: true };
   };
   rows.push(info("payments", "Ödemelerin toplamı", report ? computeCash(report).paymentsTotal : null, r2(z.cash + z.card + z.mealCard + z.online + z.other)));
-  if (report && report.bankPos !== null && !z.foysuz) rows.push(info("bankPos", "Banka POS ↔ ModPOS API kartı (kartla cari tahsilat dahil)", report.bankPos, r2(z.card + z.cardCollections)));
+  if (report && report.bankPos !== null && !z.foysuz) rows.push(info("bankPos", "Banka POS ↔ eski kasa kaydı kartı (kartla cari tahsilat dahil)", report.bankPos, r2(z.card + z.cardCollections)));
   return rows;
 }
 
 /** Karşılaştırmanın özeti: "13 satır aynı · 1 alan farklı yazılmış · 2 satırda bilgi farkı" */
 export function modposCompareSummary(rows: readonly ModposCompareRow[], z: ModposZ, hasReport: boolean): string {
   if (!hasReport) return "Bu gün için kasa raporu girilmedi: rapor girilince alan alan karşılaştırılır.";
-  if (!modposComparable(z)) return "ModPOS API verisi gün açıkken alındı: farklar bilgi olarak görünür, ertesi sabahki kesin veriyle karşılaştırılır.";
+  if (!modposComparable(z)) return "Eski kasa kaydı verisi gün açıkken alındı: farklar bilgi olarak görünür, ertesi sabahki kesin veriyle karşılaştırılır.";
   const count = (t: ModposCompareRow["tone"]) => rows.filter((r) => r.tone === t).length;
   const [same, diff, info] = [count("same"), count("diff"), count("info")];
   return [
-    `ModPOS API ile ${same} satır aynı`,
+    `Eski kasa kaydı ile ${same} satır aynı`,
     diff ? `${diff} alan farklı yazılmış` : "farklı yazılan alan yok",
     info ? `${info} satırda bilgi farkı` : null,
   ]
@@ -425,7 +425,7 @@ export function modposOffLines(foy: KasaFoyu, z: ModposZ | null): DayLine[] {
   for (const f of foy.foysuzGunler) {
     const sube = f.sube || "adsız şube";
     for (const o of f.odemeler) {
-      if (foysuzBucket(o) === "off") add(`${o.kod}|kasasız:${sube}`, `${o.yontem} (${o.kod}) · kasasız: ${sube}`, o.tutar, [], !kasali, kasali ? "başka şubenin kasasız satışı: ModPOS API toplamlarına girmez" : null);
+      if (foysuzBucket(o) === "off") add(`${o.kod}|kasasız:${sube}`, `${o.yontem} (${o.kod}) · kasasız: ${sube}`, o.tutar, [], !kasali, kasali ? "başka şubenin kasasız satışı: eski kasa kaydı toplamlarına girmez" : null);
     }
   }
   if (!by.size) return [];
@@ -440,7 +440,7 @@ export function modposOffLines(foy: KasaFoyu, z: ModposZ | null): DayLine[] {
     // Başka şubenin kasasız satırı denetime girmez: metin hangi satırların toplandığını söyler
     const of = [...by.values()].some((e) => !e.counted) ? "kasaların satırlarının" : "satırların";
     lines.push({
-      label: "Ciro dışı toplamı (ModPOS API)",
+      label: "Ciro dışı toplamı (eski kasa kaydı)",
       value: money(z.offRevenue),
       sub: Math.abs(gap) < 0.01 ? `${of} toplamıyla aynı` : `${of} toplamı ${money(sum)}: ${money(Math.abs(gap))} ${gap > 0 ? "fazla" : "eksik"}`,
       tone: Math.abs(gap) < 0.01 ? null : "warn",
@@ -476,7 +476,7 @@ export function modposPeopleLine(foy: KasaFoyu, report: { submittedByName?: stri
   const closers = [...new Set(foy.kasalar.map((k) => k.kapanis.personel).filter((n): n is string => Boolean(n)))];
   if (!closers.length) return null;
   const counter = report ? (report.countedByName ?? report.submittedByName ?? null) : null;
-  return [`ModPOS'ta kasayı kapatan ${closers.join(", ")}`, counter ? `ladmin'de kasayı sayan ${counter}` : null].filter(Boolean).join(" · ");
+  return [`Eski kasada kasayı kapatan ${closers.join(", ")}`, counter ? `Panelde kasayı sayan ${counter}` : null].filter(Boolean).join(" · ");
 }
 
 /** Ham föyün çizilen en çok uzunluğu (ModPOS bölümünün "Ham föy"ü; saklanan her zaman tamdır) */

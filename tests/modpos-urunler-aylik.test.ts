@@ -73,7 +73,7 @@ const TUZLA_LINES: ModposListLine[] = [
   line("2026-11", "LATTE M", 80, 9_600, "Latte", "M"),
 ];
 
-test("ay ay: Tuzla Tem–Kas her ay ayrı blok; satırlar Satışlar'daki o ayın satırları (ad, boy, adet, tutar); from/to/tam ayın ModPOS günleriyle", () => {
+test("ay ay: Tuzla Tem–Kas her ay ayrı blok; satırlar Satışlar'daki o ayın satırları (ad, boy, adet, tutar); from/to/tam ayın eski kasa günleriyle", () => {
   const window = modposWindow(TUZLA_SWITCH);
   const days = daysBetween(TUZLA_FIRST, addDays(TUZLA_SWITCH, -1));
   const coverage = { "2026-11": "2026-11-28" };
@@ -87,7 +87,7 @@ test("ay ay: Tuzla Tem–Kas her ay ayrı blok; satırlar Satışlar'daki o ayı
       ["2026-10", "2026-10-01", "2026-10-31", true],
       ["2026-11", "2026-11-01", "2026-11-28", true],
     ],
-    "beş ay; Temmuz ilk ModPOS gününden (9 Temmuz), Kasım listenin son gününe (28 Kasım) kadar",
+    "beş ay; Temmuz ilk eski kasa gününden (9 Temmuz), Kasım listenin son gününe (28 Kasım) kadar",
   );
   for (const m of aylik) {
     assert.deepEqual(Object.keys(m), ["ay", "from", "to", "tam", "rows"], m.ay);
@@ -114,7 +114,7 @@ test("ay ay: Tuzla Tem–Kas her ay ayrı blok; satırlar Satışlar'daki o ayı
   );
 });
 
-test("ay ay, geçiş ayı: liste son günü yoksa (ayın tamamı) ya da geçiş gününü aşıyorsa to geçiş gününden önceki gün; liste ay içinde bir güne kadarsa to o gün, sonrası ModPOS günüyse tam değil", () => {
+test("ay ay, geçiş ayı: liste son günü yoksa (ayın tamamı) ya da geçiş gününü aşıyorsa to geçiş gününden önceki gün; liste ay içinde bir güne kadarsa to o gün, sonrası eski kasa günüyse tam değil", () => {
   // Marina: 22 Kasım'da geçti, 13–21 Kasım ModPOS
   const window = modposWindow("2026-11-22");
   const days = daysBetween("2026-11-13", "2026-11-21");

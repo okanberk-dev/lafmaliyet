@@ -154,7 +154,7 @@ describe("asistanın okuma araçları: veritabanında", { skip: !SERVER_URL && "
     return out;
   }
 
-  test("gun_sonu: Marina'nın dünü (Z, ödeme türleri, kasa farkı, ikram gerekçesiz, eksikler, kıyas); Tuzla ModPOS", async () => {
+  test("gun_sonu: Marina'nın dünü (Z, ödeme türleri, kasa farkı, ikram gerekçesiz, eksikler, kıyas); Tuzla eski kasa", async () => {
     const { json, raw } = await call("gun_sonu");
     const [day] = json.gunSonlari;
     assert.equal(day.gun, D1);
@@ -179,7 +179,7 @@ describe("asistanın okuma araçları: veritabanında", { skip: !SERVER_URL && "
     assert.doesNotMatch(raw, /GİZLİ NEDEN/);
     const all = await call("gun_sonu", {}, ALL_BRANCHES);
     const tuzla = all.json.gunSonlari.find((r: { sube: string }) => r.sube === "Tuzla");
-    assert.equal(tuzla.kasa, "ModPOS");
+    assert.equal(tuzla.kasa, "Eski kasa");
     assert.doesNotMatch(all.raw, /9999|9\.999/);
   });
 

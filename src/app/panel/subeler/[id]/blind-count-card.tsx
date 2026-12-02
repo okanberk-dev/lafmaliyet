@@ -33,9 +33,9 @@ export function BlindCountCard({ branchId, branchName, on, isDefault, asilpos }:
   }
 
   const note = asilpos
-    ? "AsilPOS günlerinde sayım zaten AsilPOS'ta kör; bu ayar yalnız panelde girilen (ModPOS) günlere uygulanır."
+    ? "AsilPOS günlerinde sayım zaten AsilPOS'ta kör; bu ayar yalnız panelde girilen (eski kasa) günlere uygulanır."
     : isDefault
-      ? "Varsayılan: kasası ModPOS olan şubede açık."
+      ? "Varsayılan: eski kasa kullanan şubede açık."
       : null;
   return (
     <Card id="kor-sayim" className="scroll-mt-20">

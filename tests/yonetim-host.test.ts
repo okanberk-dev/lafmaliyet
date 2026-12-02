@@ -262,7 +262,7 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
   const islem = read("src/app/yonetim/(konsol)/sube/[id]/sube-islemleri.tsx");
   assert.match(islem, /await updateBranch\(\{ id: branch\.id, active: !branch\.active \}\)/, "kapatma yalnız açık / kapalıyla");
   assert.match(islem, /await updateBranch\(\{ id: branch\.id, kind: t\.kind, posSource: t\.posSource, \.\.\.\(confirmPosOff \? \{ confirmPosOff \} : \{\}\) \}\)/);
-  assert.match(islem, /r\.error\.startsWith\(POS_OFF_CONFIRM_PREFIX\)/, "AsilPOS'tan ModPOS'a dönüşün onayı");
+  assert.match(islem, /r\.error\.startsWith\(POS_OFF_CONFIRM_PREFIX\)/, "AsilPOS'tan eski kasaya dönüşün onayı");
   assert.match(islem, /await deleteBranch\(\{ id: branch\.id \}\)/);
   assert.match(islem, /branchChangeError\(/, "kapatma ve tür kuralları sunucuyla aynı işlevden");
   assert.match(sayfa, /<AsilposSwitchDayForm branchId=\{branch\.id\} \{\.\.\.v\.gecis\} \/>/);
@@ -272,7 +272,7 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
   for (const [f, ad] of [["src/app/panel/subeler/[id]/page.tsx", "AsilposBranchCard"]] as const) {
     assert.match(read(f), new RegExp(`import \\{[^}]*${ad}[^}]*\\} from "@/components/sube-islemleri/`), `${f} ortak bileşeni kullanır`);
   }
-  assert.ok(!existsSync(join(process.cwd(), "src/app/panel/subeler/[id]/pos-card.tsx")), "kopya yok (ModPOS kartıyla birlikte dosya kaldırıldı)");
+  assert.ok(!existsSync(join(process.cwd(), "src/app/panel/subeler/[id]/pos-card.tsx")), "kopya yok (eski kasa kartıyla birlikte dosya kaldırıldı)");
   assert.doesNotMatch(read("src/app/panel/ayarlar/asilpos-client.tsx"), /export function AsilposSwitchDayForm/, "kopya yok");
   // Canlı şubede sayfanın başında ve pencerelerde uyarı
   assert.match(sayfa, /const canli = v\.canli \? canliBaslik\(branch\.name\) : null;/);
@@ -289,7 +289,7 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
   ];
   for (const t of konsolMetni) assert.doesNotMatch(t, /ladmin ›|Şubeler'de|Ayarlar ›/, t.slice(0, 80));
   assert.ok(ekleme.includes("AsilPOS'a geçiş sonra şubenin Şube işlemleri sayfasında."), "konsolun metni");
-  assert.ok(anahtar.includes(`title: "Kasa kaynağı Şubeler'de hâlâ ModPOS"`), "ladmin'in metni değişmedi");
+  assert.ok(anahtar.includes(`title: "Kasa kaynağı Şubeler'de hâlâ eski kasa"`), "ladmin'in metni değişmedi");
   assert.match(anahtar, /\{yer === "ladmin" \? \(\s*<div[^>]*>\s*<span[^>]*>\s*<span className="text-ink-mute">Geçiş günü:<\/span>/, "Ayarlar › AsilPOS bağlantısı yalnız ladmin'de");
 });
 

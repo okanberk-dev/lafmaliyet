@@ -244,7 +244,7 @@ test("AsilPOS'a geçilen ay: Satışlar bandının uyarısı Genel bakış'ta da
   assert.deepEqual(facts.sales.asilpos && [facts.sales.asilpos.source, facts.sales.asilpos.days], ["gecis", 12]);
   const satis = monthTasks(facts).find((t) => t.key === "satis")!;
   assert.equal(satis.status, "warn");
-  assert.equal(satis.detail.replace(/\u00a0/g, " ").replace(/\u2060/g, ""), "1–14 Ekim ModPOS satışı yüklenmedi: AsilPOS 15 Ekim'den itibaren sayılıyor. 1–14 Ekim listesini yükleyin.");
+  assert.equal(satis.detail.replace(/\u00a0/g, " ").replace(/\u2060/g, ""), "1–14 Ekim eski kasa satışı yüklenmedi: AsilPOS 15 Ekim'den itibaren sayılıyor. 1–14 Ekim listesini yükleyin.");
   assert.equal(satis.href, "/panel/satislar?ay=2026-10");
   assert.equal(taskSummary(monthTasks(facts)).allDone, false);
   // AsilPOS'un gün sonu gelmemiş raporlu günü (ayın tamamı AsilPOS): uyarı

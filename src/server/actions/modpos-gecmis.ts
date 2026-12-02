@@ -93,7 +93,7 @@ export async function importModposHistory(formData: FormData) {
     }
     const skipped = plan.months.filter((m) => m.status !== "yeni").length + r.skippedMonths.length;
     if (skipped) parts.push(`${skipped} ayın listesi alınmadı (listesi var ya da AsilPOS'un ayı)`);
-    await logActivity(me, "ModPOS geçmişi içe aktarıldı", `${branch.name} · ${parts.join(" · ")}`, { branchId: branch.id });
+    await logActivity(me, "Eski kasa geçmişi içe aktarıldı", `${branch.name} · ${parts.join(" · ")}`, { branchId: branch.id });
     refresh();
     return {
       batch: r.batch,
@@ -116,7 +116,7 @@ export async function undoModposHistory(batchInput: string) {
     const name = (await listBranches()).find((b) => b.id === r.branchId)?.name ?? r.branchId ?? "";
     await logActivity(
       me,
-      "ModPOS içe aktarması geri alındı",
+      "Eski kasa içe aktarması geri alındı",
       `${name} · ${[r.deleted ? `${r.from && r.to ? `${dateTR(r.from)} – ${dateTR(r.to)}: ` : ""}${r.deleted} gün` : "", r.lines ? `${r.months.length} ayın ${r.lines} ürün satırı` : ""].filter(Boolean).join(" · ")} silindi`,
       { branchId: r.branchId },
     );

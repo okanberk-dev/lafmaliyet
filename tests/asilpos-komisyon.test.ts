@@ -259,7 +259,7 @@ test("geçiş ayı: önceki günlerin Z'si markası belirsiz satırda; kanalın 
   assert.equal(plain(tillSub(ng)), "10 Kasım'dan AsilPOS · öncesinin kasa raporu yok");
 });
 
-test("ModPOS'ta kalan şube (Tuzla): raporları AsilPOS'un yerine geçmez, kasa raporu kuralıyla eklenir (21 Kasım kararı)", () => {
+test("Eski kasada kalan şube (Tuzla): raporları AsilPOS'un yerine geçmez, kasa raporu kuralıyla eklenir (21 Kasım kararı)", () => {
   // Marina Kasım'ın her günü AsilPOS'ta; Tuzla ModPOS'ta, her gün yemek kartı 200, online 100
   const tuzla = till("2026-11-01", "2026-11-30", { mealCard: 200, online: 100, branchId: "tuzla" });
   const input = fx({ till: [...till("2026-10-01", "2026-10-31"), ...tuzla] });
@@ -391,7 +391,7 @@ test("çok şube (inceleme 27 Kasım): iki kasanın aynı eksik günü \"N gün\
 test("çok şube (inceleme 27 Kasım): geçiş günü sonra olan kasa kendi geçiş ayına dek föyün markasıyla (tek kanala yığılmaz, \"Tümü\"yle aynı)", () => {
   // Marina 22 Kasım'da, Kadıköy 10 Aralık'ta AsilPOS'a geçer; Tuzla ModPOS'ta
   const days = { marina: "2026-11-22", kadikoy: "2026-12-10" };
-  assert.deepEqual(commissionScopeDays(days, "kadikoy"), { asilpos: "2026-12-10", modpos: "2026-11-22" }, "Kasım'da Kadıköy ModPOS'ta: föyün kuralı");
+  assert.deepEqual(commissionScopeDays(days, "kadikoy"), { asilpos: "2026-12-10", modpos: "2026-11-22" }, "Kasım'da Kadıköy eski kasada: föyün kuralı");
   assert.deepEqual(commissionScopeDays(days, "tuzla"), { asilpos: null, modpos: "2026-11-22" });
   assert.deepEqual(commissionScopeDays(days, "marina"), { asilpos: "2026-11-22", modpos: null });
   assert.deepEqual(commissionScopeDays(days, "hepsi"), { asilpos: "2026-11-22", modpos: null });

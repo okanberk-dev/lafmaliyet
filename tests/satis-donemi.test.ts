@@ -205,7 +205,7 @@ test("Genel bakış: günlük ortalama listenin açık günüyle; indirim o gün
   close(plain.theoretical!.fixedTotal, month.total, "eski sabit gider");
 });
 
-test("zam etkisi ve 'ayda …' adetleri: ModPOS adetleri listenin açık günüyle standart aya çevrilir", () => {
+test("zam etkisi ve 'ayda …' adetleri: eski kasa adetleri listenin açık günüyle standart aya çevrilir", () => {
   const model = createModel(november());
   const sb = salesBasis(model, "2026-11")!;
   assert.equal(sb.basis.openDays, 22);

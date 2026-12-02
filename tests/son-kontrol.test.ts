@@ -32,7 +32,7 @@ test("personel: AsilPOS'un şubesinde, AsilPOS gününde, gün sonu gelmeden ve 
   const base = { admin: false, asilposDay: true, dayEnd: false, hasReport: false };
   assert.equal(staffBeforeAsilposDayEnd(base), true);
   assert.equal(staffBeforeAsilposDayEnd({ ...base, admin: true }), false, "yönetici formu görür (AsilPOS göndermezse yedek)");
-  assert.equal(staffBeforeAsilposDayEnd({ ...base, asilposDay: false }), false, "ModPOS'ta kalan şube (şubenin günü AsilPOS günü değil)");
+  assert.equal(staffBeforeAsilposDayEnd({ ...base, asilposDay: false }), false, "Eski kasada kalan şube (şubenin günü AsilPOS günü değil)");
   assert.equal(staffBeforeAsilposDayEnd({ ...base, asilposDay: false }), false, "geçiş gününden önce");
   assert.equal(staffBeforeAsilposDayEnd({ ...base, dayEnd: true }), false, "gün sonu geldi: fotoğraf yolu");
   assert.equal(staffBeforeAsilposDayEnd({ ...base, hasReport: true }), false, "elle girilmiş rapor eski yolla");
@@ -60,7 +60,7 @@ test("sunucu: personel AsilPOS gününde raporu formdan yazmaz (saveCashReport);
 test("Bugün: AsilPOS gününde akşam satırı Günü kapat'ı ve fotoğrafı söyler, 'kasayı sayıp girin' demez", () => {
   const S = "2026-11-10";
   assert.equal(eveningCashText("AsilPOS"), ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
-  assert.equal(eveningCashText("ModPOS"), "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.", "ModPOS değişmez");
+  assert.equal(eveningCashText("Eski kasa"), "Kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayıp girin.", "Eski kasa değişmez");
   const evening = byKey(dayTasks(staff(tr("2026-11-12T21:00"), { asilposSwitch: S }))).kasa;
   assert.deepEqual([evening.detail, evening.action], [ASILPOS_STAFF_BEFORE_DAY_END_TEXT, "Kasa raporu"]);
   const noon = byKey(dayTasks(staff(tr("2026-11-12T14:00"), { asilposSwitch: S }))).kasa;
@@ -139,7 +139,7 @@ test("personel: AsilPOS'un şubesinde AsilPOS gününde Kasa sayfasından kasada
   const base = { admin: false, asilposDay: true };
   assert.equal(staffAsilposEntryClosed(base), true);
   assert.equal(staffAsilposEntryClosed({ ...base, admin: true }), false, "yönetici her zaman ekler");
-  assert.equal(staffAsilposEntryClosed({ ...base, asilposDay: false }), false, "ModPOS'ta kalan şube (şubenin günü AsilPOS günü değil)");
+  assert.equal(staffAsilposEntryClosed({ ...base, asilposDay: false }), false, "Eski kasada kalan şube (şubenin günü AsilPOS günü değil)");
   assert.equal(staffAsilposEntryClosed({ ...base, asilposDay: false }), false, "geçiş gününden önce");
   assert.equal(ASILPOS_STAFF_ENTRY_LINE, "AsilPOS günü: harcama ve ikram/zayi AsilPOS'tan girilir");
   assert.match(ASILPOS_CASH_OUT_TEXT.staffAdd, /AsilPOS/);

@@ -36,6 +36,7 @@ import {
 import { button, C, callout, emailShell, esc, FONT, hero, section, TABLE, textRowHtml, type Row, type Tone } from "@/lib/email-kit";
 import { money } from "@/lib/format";
 import { asilposDiffsLine } from "@/lib/asilpos/diffs";
+import { kasaHal } from "@/lib/asilpos/kasa-adi";
 import { asilposIkramCheck, type AsilposZKinds } from "@/lib/asilpos/ikram";
 import { okcHasFigures, okcReconcile, type OkcReconcileLine } from "@/lib/okc-z";
 import { photoDiffText } from "@/lib/photo-read/kasa";
@@ -164,9 +165,9 @@ export function renderCashReport(
   const okc = okcHasFigures(f);
   const bankDiff = okc ? null : c.cardDiff;
   // Günün kasası (geçiş gününden itibaren AsilPOS; denetim E-39): karşılaştırma ve satır adları onun adıyla
-  const kasa = meta.kasa ?? "ModPOS";
+  const kasa = meta.kasa ?? "Eski kasa";
   const cardWarning =
-    bankDiff !== null && Math.abs(bankDiff) >= CASH_TOLERANCE ? `Banka POS ${kasa}'taki karttan ${money(Math.abs(bankDiff))} ${bankDiff > 0 ? "fazla" : "az"}.` : null;
+    bankDiff !== null && Math.abs(bankDiff) >= CASH_TOLERANCE ? `Banka POS ${kasaHal(kasa, "taki")} karttan ${money(Math.abs(bankDiff))} ${bankDiff > 0 ? "fazla" : "az"}.` : null;
 
   const laf = meta.asilposIkram ?? null;
   const zRows: Row[] = [
@@ -194,7 +195,7 @@ export function renderCashReport(
         laf.notCounted ? `Panele bu güne girilen ${laf.notCounted} ürün ikramı sayılmadı: ikram AsilPOS'tan geliyor.` : null,
       ].filter((x): x is string => x !== null)
     : f.offRevenue !== null && meta.ikramValue != null && Math.abs(f.offRevenue - meta.ikramValue) >= CASH_TOLERANCE
-      ? `${kasa}'un ödenmez tutarı panelde kayıtlı ikramdan ${money(Math.abs(f.offRevenue - meta.ikramValue))} ${f.offRevenue > meta.ikramValue ? "fazla" : "az"}: kaydı eksik ikram olabilir.`
+      ? `${kasaHal(kasa, "un", true)} ödenmez tutarı panelde kayıtlı ikramdan ${money(Math.abs(f.offRevenue - meta.ikramValue))} ${f.offRevenue > meta.ikramValue ? "fazla" : "az"}: kaydı eksik ikram olabilir.`
       : null;
   // Zayi ve ikram kalemleri uzun metin: sağa sıkışmaz, iki sütuna yayılıp sarılır
   const wasteRows = [

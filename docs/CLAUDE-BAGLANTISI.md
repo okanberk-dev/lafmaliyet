@@ -81,7 +81,7 @@ yazar (maliyeti eksik, kârı olduğundan yüksek). POS cirosu girilmemiş ayın
 ay laffogato.net online satışı olsa da. Claude'a giden yönerge bunları cevapta göstermesini, rakam uydurmamasını ve
 "kâr kaybettiren" gibi belirsiz sorularda iki anlamı (zam etkisi / en az kâr bırakan ürünler) ayırmasını söyler.
 
-Satış adetleri ModPOS'un aylık ürün satış listesinden gelir: ayın listesi yoksa önceki son ayın adetleri kullanılır ve
+Satış adetleri eski kasanın aylık ürün satış listesinden gelir: ayın listesi yoksa önceki son ayın adetleri kullanılır ve
 cevap bunu söyler. "Ödendi" bilgisi paneldeki ya da Paraşüt'teki işarettir, banka hareketi değildir: ödemeler
 panelde elle girilir, banka bağlı değil.
 

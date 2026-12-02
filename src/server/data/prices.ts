@@ -337,7 +337,7 @@ export async function loadProductPriceHistory(productId: number, limit = 20): Pr
     price: p?.price ?? null,
     pos: p ? pos.filter((x): x is ProductPosState => x !== null) : [],
     // Online kanal seçiliyken kasa yok (loadTillScopes boş): metinler ModPOS'a göre
-    kasa: tills[0]?.kasa ?? "ModPOS",
+    kasa: tills[0]?.kasa ?? "Eski kasa",
   };
 }
 

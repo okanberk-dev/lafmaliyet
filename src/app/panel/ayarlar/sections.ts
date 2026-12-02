@@ -37,7 +37,7 @@ export const SETTINGS_SECTIONS = [
   // Kafenin kasası AsilPOS: bağlantının durumu, son ret ve günü silme, AsilPOS'a geçiş günü (docs/ASILPOS.md)
   { id: "asilpos", label: "AsilPOS (kasa)", icon: Store },
   // ModPOS Patron'dan çıkarılan geçmiş günlerin içe aktarılması (kasanın ModPOS dönemi; docs/ASILPOS.md)
-  { id: "modpos-gecmis", label: "ModPOS geçmişi", icon: FileUp },
+  { id: "modpos-gecmis", label: "Eski kasa geçmişi", icon: FileUp },
   // Z raporu, POS fişi ve kasadan çıkan fişlerin fotoğraftan okunması (Claude): aç / kapat, günlük sınır, tutar
   { id: "foto", label: "Fotoğraftan okuma", icon: ScanText },
   // Veritabanının boyutu ve kotası (Neon; %70 ve %90'da zil ve e-posta, docs/YEDEK.md › Veritabanı kotası)

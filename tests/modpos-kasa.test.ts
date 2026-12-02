@@ -1,20 +1,19 @@
-// Yöneticinin Kasa ekranındaki ModPOS kasa föyü (docs/MODPOS-API.md › Nerede görünür): gün görünümünün üç bölümü
-// (ModPOS: föyün ayrıntısı; ladmin: panelde yazılan raporun ayrıntısı; Karşılaştırma: alan alan tablo, farklı
-// yazılanların uyarısı), föy yoksa yalnız ladmin bölümü, günden güne listesinin "ModPOS API'den farklı" rozeti ve raporsuz
-// günün cirosu. Kaynak bekçileri: föy yalnız yönetici dalında okunur, personelin dalı ve personele giden yollar
+// Yöneticinin Kasa ekranındaki eski kasa föyü (docs/KASA-RAPORU.md): gün görünümünün iki bölümü (Eski kasa kaydı: föyün
+// ayrıntısı; Panelde yazılan rapor: panelde yazılan raporun ayrıntısı), föy yoksa yalnız ikincisi ve raporsuz günün cirosu.
+// MK4-b1: Karşılaştırma bölümü, "farklı" rozeti ve föyün uyarı / belgede olmayan alan / ham XML kartları kalktı; bunların
+// saf yardımcıları (compare.ts, cash-modpos.ts) b4'e dek kalır ve aşağıda sınanır. Kaynak bekçileri: föy yalnız yönetici dalında okunur, personelin dalı ve personele giden yollar
 // (WhatsApp, extras) föyü bilmez, ladmin bölümü föyü bilmez, okuyucu sunucuya özeldir ve ModPOS'a istek göndermez. Saf
 // yardımcılar kitapçığın örnek föyüyle (tests/fixtures/modpos/belge-ornegi.xml), bölümler de sunucuda çizilerek sınanır.
 // Çalıştırma: npx tsx --test tests/modpos-kasa.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { ModposDiffList } from "../src/app/panel/kasa/modpos-diffs";
 import { ModposSections } from "../src/app/panel/kasa/modpos-sheet";
 import { ladminCard, ladminCash, ladminFacts, ladminHeadline, ladminMeta, ladminOkc, ladminOuts, ladminPayments, type LadminReport } from "../src/lib/cash-ladmin";
 import { computeCash } from "../src/lib/cash-report";
@@ -124,7 +123,7 @@ const open = (foy: KasaFoyu): KasaFoyu => ({ ...foy, kasalar: foy.kasalar.map((k
 
 const PAGE = "src/app/panel/kasa/page.tsx";
 /** Föyün yönetici okuyucuları ve kartı (sayfada yalnız yönetici dalında) */
-const MODPOS_REFS = /loadKasaModpos|ModposSheetCard|modposDay|modposOf|NO_MODPOS|cash-modpos|modpos-day|modpos-sheet|modpos-diffs|@\/server\/modpos|@\/lib\/modpos/;
+const MODPOS_REFS = /loadKasaModpos|ModposSheetCard|modposDay|modposOf|NO_MODPOS|cash-modpos|modpos-day|modpos-sheet|@\/server\/modpos|@\/lib\/modpos/;
 
 function pageParts() {
   const page = read(PAGE);
@@ -164,7 +163,7 @@ test("kasa sayfası: föy yalnız yönetici dalında okunur; ortak kısım, pers
   assert.doesNotMatch(page, /cashReportExtras\(/);
 });
 
-test("okuyucu: sunucuya özel, yalnız saklanan föyü okur; ModPOS'a istek gönderen modüle bağlı değil", () => {
+test("okuyucu: sunucuya özel, yalnız saklanan föyü okur; eski kasaya istek gönderen modüle bağlı değil", () => {
   const src = read("src/server/data/modpos-day.ts");
   assert.match(src, /^import "server-only";/);
   assert.doesNotMatch(src, /@\/server\/modpos\/(client|sync)|\bfetch\(/);
@@ -172,7 +171,7 @@ test("okuyucu: sunucuya özel, yalnız saklanan föyü okur; ModPOS'a istek gön
   assert.doesNotMatch(src, /@\/lib\/modpos\/request|modposKeySet/);
   assert.match(src, /import \{ loadModposSheet, loadModposSheets, type ModposSheet \} from "@\/server\/modpos\/store";/);
   // Kasa ekranının hiçbir dosyası çekme yoluna bağlı değil (sayfa açılışı hak harcamaz)
-  for (const f of ["page.tsx", "modpos-sheet.tsx", "modpos-diffs.tsx", "cash-history.tsx", "ladmin-report.tsx", "day-parts.tsx"]) {
+  for (const f of ["page.tsx", "modpos-sheet.tsx", "cash-history.tsx", "ladmin-report.tsx", "day-parts.tsx"]) {
     assert.doesNotMatch(read(`src/app/panel/kasa/${f}`), /@\/server\/modpos\/(client|sync)|@\/server\/actions\/modpos/, f);
   }
 });
@@ -195,7 +194,7 @@ test("personele giden kasa yolları föyü bilmez: form, döküm, geç rapor, Wh
   }
 });
 
-test("ladmin bölümü föyü bilmez: yalnız panelin raporu (kart, satır parçaları ve yardımcıları); hepsi sunucu bileşeni", () => {
+test("Panelde yazılan rapor bölümü föyü bilmez: yalnız panelin raporu (kart, satır parçaları ve yardımcıları); hepsi sunucu bileşeni", () => {
   for (const f of ["src/app/panel/kasa/ladmin-report.tsx", "src/app/panel/kasa/day-parts.tsx", "src/lib/cash-ladmin.ts"]) {
     const src = read(f);
     assert.doesNotMatch(src, /from "[^"]*modpos[^"]*"/i, f);
@@ -211,12 +210,8 @@ test("tarayıcıya giden yük: kart sunucu bileşeni, listeye yalnız tür ve me
   assert.match(history, /import type \{ ModposDayView \} from "@\/lib\/cash-modpos";/);
   assert.equal(history.match(/from "@\/lib\/cash-modpos"/g)?.length, 1);
   assert.doesNotMatch(history, /@\/lib\/modpos\/foy|@\/lib\/modpos\/z"/);
-  const diffs = read("src/app/panel/kasa/modpos-diffs.tsx");
-  assert.doesNotMatch(diffs, /^["']use client["']/m);
-  assert.deepEqual(
-    [...diffs.matchAll(/from "([^"]+)"/g)].map((m) => m[1]),
-    ["@/components/ui/notice", "@/lib/modpos/compare"],
-  );
+  // MK4-b1: "farklı yazılan" kutusu (modpos-diffs.tsx) kalktı
+  assert.ok(!existsSync(join(process.cwd(), "src/app/panel/kasa/modpos-diffs.tsx")));
   // Çekirdeğin karşılaştırması föyün ayrıştırıcısını içe aktarmaz (yalnız tür)
   assert.doesNotMatch(read("src/lib/modpos/compare.ts"), /^import \{[^}]*\} from "\.\/foy"/m);
 });
@@ -288,7 +283,7 @@ test("ödemeler, giderler, cari tahsilat ve ara kasa satırları (cari tahsilat�
   assert.equal(signedMoney(-0.004), "0 ₺");
 });
 
-test("uyarılar ve notlar: ModPOS'un uyarısı Türkçesiyle, föy kendi içinde tutmuyorsa, föysüz satış, tanınmayan kod, sayım yok", () => {
+test("uyarılar ve notlar: eski kasanın uyarısı Türkçesiyle, föy kendi içinde tutmuyorsa, föysüz satış, tanınmayan kod, sayım yok", () => {
   const foy = sample();
   const z = zOf(foy);
   // Bilinen kod belgenin Türkçesiyle (servisin "Kasa farkı var" mesajı değil), tutarıyla; bilinmeyen kodun servis mesajı
@@ -296,12 +291,12 @@ test("uyarılar ve notlar: ModPOS'un uyarısı Türkçesiyle, föy kendi içinde
   const extra = { ...foy, kasalar: [{ ...foy.kasalar[0], uyarilar: [...foy.kasalar[0].uyarilar, { kod: "YENI_KOD", mesaj: "Servisin yeni uyarısı", tutar: null }, { kod: "toString", mesaj: "Nesne anahtarı", tutar: null }] }] };
   assert.deepEqual(modposWarningTexts(extra).slice(1), ["Servisin yeni uyarısı", "Nesne anahtarı"]);
   // Örnek föyde ödemeler (8.210 + 16.120,50) ciroyu (28.450,50) tutmuyor
-  assert.equal(plain(modposGapTitle(z)!), "ModPOS API'de ödemeler cirodan 4.120 ₺ eksik");
+  assert.equal(plain(modposGapTitle(z)!), "Eski kasa kaydında ödemeler cirodan 4.120 ₺ eksik");
   assert.equal(modposGapTitle({ ...z, paymentsGap: 0.004 }), null);
   assert.equal(plain(modposServiceLine(z)!), "Kişi sayısı 301 · bahşiş 120 ₺ · kartla cari tahsilat 1.500 ₺ (banka POS'unda var, Z'nin kartında yok)");
   assert.equal(plain(modposServiceLine({ ...z, covers: null, cardCollections: 0 })!), "Bahşiş 120 ₺");
   assert.equal(modposNoCountText(z), null);
-  assert.equal(modposNoCountText({ ...z, noCount: "otomatik" }), "Sayım yok: gün 06:00'da kendiliğinden kapandı (ModPOS defterdeki nakdi yazar).");
+  assert.equal(modposNoCountText({ ...z, noCount: "otomatik" }), "Sayım yok: gün 06:00'da kendiliğinden kapandı (eski kasa defterdeki nakdi yazar).");
   assert.equal(modposFoysuzText(z), null);
   assert.equal(plain(modposFoysuzText({ ...z, foysuzCiro: 350 })!), "Kasası açılmamış satış da var: ciro 350 ₺; yukarıdaki toplamlara girmez.");
   assert.equal(modposUnknownCodesText({ ...z, unknownCodes: ["KRIPTO"] }), "Tanınmayan ödeme kodu: KRIPTO; ciroya dahilse Diğer'e sayıldı.");
@@ -328,7 +323,7 @@ test("önceki sürüm: toplam satış her zaman, öteki alanlar ve durum yalnız
 
 // ---------------------------------------------------------------- Bölümlerin yardımcıları (ModPOS · ladmin · Karşılaştırma)
 
-test("ModPOS bölümü: karolar (ortalama adisyon, kişi başı, kasa farkı), ödeme dağılımı, nakit kasa, açık kalma, künye", () => {
+test("Eski kasa bölümü: karolar (ortalama adisyon, kişi başı, kasa farkı), ödeme dağılımı, nakit kasa, açık kalma, künye", () => {
   const foy = sample();
   const z = zOf(foy);
   const facts = modposFacts(z).map((f) => plain(`${f.label}: ${f.value}${f.sub ? ` (${f.sub})` : ""}`));
@@ -382,11 +377,11 @@ test("ModPOS bölümü: karolar (ortalama adisyon, kişi başı, kasa farkı), �
   assert.equal(modposOpenFor({ acilis: { zaman: "2026-11-01T09:00:00+03:00", nakit: null }, kapanis: { zaman: "2026-11-01T09:40:00+03:00", nakit: null } }), "40 dk");
   assert.equal(modposOpenFor({ acilis: { zaman: "2026-11-01T09:00:00+03:00", nakit: null }, kapanis: { zaman: null, nakit: null } }), null);
   // Künye
-  assert.deepEqual(modposSheetMeta(sheetOf(foy), NOW).map(plain), ["ModPOS'ta hazırlandı: dün 11:15", "Panele alındı: dün 08:02", "Kesin: kasalar kapalı, ertesi sabah 07:00'den sonra alındı"]);
+  assert.deepEqual(modposSheetMeta(sheetOf(foy), NOW).map(plain), ["Eski kasada hazırlandı: dün 11:15", "Panele alındı: dün 08:02", "Kesin: kasalar kapalı, ertesi sabah 07:00'den sonra alındı"]);
   assert.deepEqual(modposSheetMeta(sheetOf({ ...foy, olusturulma: null }, { final: false, revision: 3 }), NOW).map(plain), [
     "Panele alındı: dün 08:02",
     "Kesin değil: ertesi sabah kesin veri yeniden çekilir",
-    "3. sürüm (ModPOS'ta sonradan değişti)",
+    "3. sürüm (eski kasada sonradan değişti)",
   ]);
 });
 
@@ -460,7 +455,7 @@ test("ödenmez / ikram dökümü (kod kod, kırılım, kasasız satış, föyün
   const z = zOf(foy);
   assert.deepEqual(
     modposOffLines(foy, z).map((l) => plain(`${l.label} ${l.value} ${l.sub ?? ""}`.trim())),
-    ["İkram (IKRAM) 145 ₺", "Ciro dışı toplamı (ModPOS API) 145 ₺ satırların toplamıyla aynı"],
+    ["İkram (IKRAM) 145 ₺", "Ciro dışı toplamı (eski kasa kaydı) 145 ₺ satırların toplamıyla aynı"],
   );
   // Ödenmez kişi kişi (kırılım), zayi; başka şubenin kasasız ikramı ayrı satır ve denetime girmez (föyün toplamlarında yok)
   const k = foy.kasalar[0];
@@ -486,8 +481,8 @@ test("ödenmez / ikram dökümü (kod kod, kırılım, kasasız satış, föyün
       "İkram (IKRAM) 145 ₺",
       "Ödenmez (ODENMEZ) 300 ₺ Ali Usta 200 ₺ · Komşu dükkân 100 ₺",
       "Zayi (ZAYI) 40 ₺",
-      "İkram (IKRAM) · kasasız: Moda 25 ₺ başka şubenin kasasız satışı: ModPOS API toplamlarına girmez",
-      "Ciro dışı toplamı (ModPOS API) 485 ₺ kasaların satırlarının toplamıyla aynı",
+      "İkram (IKRAM) · kasasız: Moda 25 ₺ başka şubenin kasasız satışı: eski kasa kaydı toplamlarına girmez",
+      "Ciro dışı toplamı (eski kasa kaydı) 485 ₺ kasaların satırlarının toplamıyla aynı",
     ],
   );
   assert.equal(lines.at(-1)?.tone, null, "başka şubenin kasasız ikramı yanlış 'fazla' demez");
@@ -507,7 +502,7 @@ test("ödenmez / ikram dökümü (kod kod, kırılım, kasasız satış, föyün
   const ikramli: KasaFoyu = { ...kasasiz, foysuzGunler: [{ ...kasasiz.foysuzGunler[0], odemeler: [...kasasiz.foysuzGunler[0].odemeler, { yontem: "İkram", kod: "IKRAM", tutar: 30 }] }] };
   assert.deepEqual(
     modposOffLines(ikramli, zOf(ikramli)).map((l) => plain(`${l.label} ${l.value} ${l.sub ?? ""}`.trim())),
-    ["İkram (IKRAM) · kasasız: Moda 30 ₺", "Ciro dışı toplamı (ModPOS API) 30 ₺ satırların toplamıyla aynı"],
+    ["İkram (IKRAM) · kasasız: Moda 30 ₺", "Ciro dışı toplamı (eski kasa kaydı) 30 ₺ satırların toplamıyla aynı"],
   );
   // Ad kırılır (uzun cari müşteri telefonda taşmasın)
   assert.ok(modposPeople(foy).every((l) => l.wrap === true));
@@ -523,14 +518,14 @@ test("ödenmez / ikram dökümü (kod kod, kırılım, kasasız satış, föyün
   };
   assert.deepEqual(modposPeople(nameless), []);
   assert.equal(modposPeopleLine(nameless, saved()), null);
-  assert.equal(modposPeopleLine(foy, null), "ModPOS'ta kasayı kapatan Mehmet Kaya");
-  assert.equal(modposPeopleLine(foy, saved(matching, { countedByName: "Deniz Sayar" })), "ModPOS'ta kasayı kapatan Mehmet Kaya · ladmin'de kasayı sayan Deniz Sayar");
+  assert.equal(modposPeopleLine(foy, null), "Eski kasada kasayı kapatan Mehmet Kaya");
+  assert.equal(modposPeopleLine(foy, saved(matching, { countedByName: "Deniz Sayar" })), "Eski kasada kasayı kapatan Mehmet Kaya · Panelde kasayı sayan Deniz Sayar");
   // Tanınmayan alanlar
   assert.deepEqual(modposExtraLines(foy), []);
   assert.deepEqual(modposExtraLines({ ...foy, ekAlanlar: [{ yol: "garsonlar.garson.0.ad", deger: "Ali" }, { yol: "x", deger: "" }] }), ["garsonlar.garson.0.ad: Ali", "x: (boş)"]);
 });
 
-test("karşılaştırma bölümü: çekirdeğin satırları, ödemelerin toplamı ve banka POS ↔ ModPOS kartı; özet satırı", () => {
+test("karşılaştırma bölümü: çekirdeğin satırları, ödemelerin toplamı ve banka POS ↔ eski kasa kartı; özet satırı", () => {
   const z = zOf(sample());
   const rows = modposCompareRows(saved({ ...matching, bankPos: 17_620.5 }), z);
   assert.deepEqual(
@@ -544,12 +539,12 @@ test("karşılaştırma bölümü: çekirdeğin satırları, ödemelerin toplam�
   assert.ok(!modposCompareRows(saved(), z).some((r) => r.key === "bankPos"));
   assert.equal(modposCompareRows(saved({ ...matching, bankPos: 16_000 }), z).find((r) => r.key === "bankPos")?.tone, "info");
   assert.deepEqual(modposCompareRows(null, z).find((r) => r.key === "payments")?.tone, "none");
-  assert.equal(modposCompareSummary(rows, z, true), "ModPOS API ile 17 satır aynı · farklı yazılan alan yok");
+  assert.equal(modposCompareSummary(rows, z, true), "Eski kasa kaydı ile 17 satır aynı · farklı yazılan alan yok");
   const wrong = modposCompareRows(saved({ ...matching, cash: 8_190, bankPos: 16_000 }), z);
   // Nakit yanlış: nakit farklı; olması gereken, kasa farkı, ödemelerin toplamı ve banka POS bilgi farkı
-  assert.equal(modposCompareSummary(wrong, z, true), "ModPOS API ile 12 satır aynı · 1 alan farklı yazılmış · 4 satırda bilgi farkı");
+  assert.equal(modposCompareSummary(wrong, z, true), "Eski kasa kaydı ile 12 satır aynı · 1 alan farklı yazılmış · 4 satırda bilgi farkı");
   assert.equal(modposCompareSummary(rows, z, false), "Bu gün için kasa raporu girilmedi: rapor girilince alan alan karşılaştırılır.");
-  assert.match(modposCompareSummary(rows, zOf(open(sample())), true), /^ModPOS API verisi gün açıkken alındı/);
+  assert.match(modposCompareSummary(rows, zOf(open(sample())), true), /^Eski kasa kaydı verisi gün açıkken alındı/);
 });
 
 // ---------------------------------------------------------------- Bölümler (sunucuda çizilir)
@@ -558,24 +553,24 @@ const NO_LADMIN = { outs: [], photos: 0, revisions: [], prev: null, next: null }
 type SectionProps = Parameters<typeof ModposSections>[0];
 const render = (props: Omit<SectionProps, "ladmin"> & { ladmin?: SectionProps["ladmin"] }) => plain(renderToStaticMarkup(createElement(ModposSections, { ladmin: NO_LADMIN, ...props })));
 
-test("bölümler: föy yoksa yalnız ladmin; varsa sırayla ModPOS, ladmin, Karşılaştırma; kişi adları, ham föy, tanınmayan alanlar, zayi / ikram", () => {
-  // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föyü olmayan günde "henüz alınmadı" kartı ve
-  // karşılaştırma yok, yöneticinin rapor kartı (ladmin) yine görünür
+test("bölümler: föy yoksa yalnız Panelde yazılan rapor; varsa sırayla Eski kasa kaydı ve o; kişi adları, zayi / ikram; karşılaştırma ve föy uyarı kartları yok", () => {
+  // Eski kasayla canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föyü olmayan günde "henüz alınmadı" kartı yok,
+  // yöneticinin rapor kartı (Panelde yazılan rapor) yine görünür
   const none = render({ date: "2026-11-01", sheet: null, z: null, report: null, now: NOW });
-  assert.match(none, /aria-label="ladmin kasa raporu"/);
-  assert.match(none, /Bu gün için ladmin&#x27;de kasa raporu girilmedi\./);
-  assert.doesNotMatch(none, /aria-label="ModPOS API"|henüz alınmadı|Her sabah|Karşılaştırma|ModPOS API verisi gelince/);
+  assert.match(none, /aria-label="Panelde yazılan rapor"/);
+  assert.match(none, /Bu gün için panelde kasa raporu girilmedi\./);
+  assert.doesNotMatch(none, /aria-label="Eski kasa kaydı"|henüz alınmadı|Her sabah|Karşılaştırma|ladmin/);
   const noneReport = render({ date: "2026-11-01", sheet: null, z: null, report: saved(), now: NOW });
-  assert.ok(noneReport.includes("Panelde yazılan kasa raporu KR-20261101"), noneReport.slice(0, 400));
-  assert.match(render({ date: "2026-11-01", sheet: sheetOf(sample()), z: zOf(sample()), report: null, now: NOW }), /aria-label="ModPOS API"/);
+  assert.ok(noneReport.includes("Kasa raporu KR-20261101"), noneReport.slice(0, 400));
+  assert.match(render({ date: "2026-11-01", sheet: sheetOf(sample()), z: zOf(sample()), report: null, now: NOW }), /aria-label="Eski kasa kaydı"/);
 
   const foy = sample();
   const outs = [{ kind: "harcama" as const, amount: 870, store: "Migros", description: "Temizlik malzemesi", categoryName: "Market", createdByName: "Ece Panel" }];
   const html = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: saved(), ladmin: { ...NO_LADMIN, outs, photos: 2 }, now: NOW });
-  // Sıra: ModPOS, ladmin, Karşılaştırma
-  const at = ["aria-label=\"ModPOS API\"", "aria-label=\"ladmin kasa raporu\"", "aria-label=\"ModPOS API ve ladmin karşılaştırması\""].map((t) => html.indexOf(t));
-  assert.ok(at[0] >= 0 && at[0] < at[1] && at[1] < at[2], JSON.stringify(at));
-  const [modpos, ladmin, compare] = [html.slice(at[0], at[1]), html.slice(at[1], at[2]), html.slice(at[2])];
+  // Sıra: Eski kasa kaydı, Panelde yazılan rapor
+  const at = ["aria-label=\"Eski kasa kaydı\"", "aria-label=\"Panelde yazılan rapor\""].map((t) => html.indexOf(t));
+  assert.ok(at[0] >= 0 && at[0] < at[1], JSON.stringify(at));
+  const [modpos, ladmin] = [html.slice(at[0], at[1]), html.slice(at[1])];
   for (const t of [
     "Kasa verisi · Z 0312 · Kapalı · Kesin (alındı: dün 08:02)",
     "Toplam satış (ciro)",
@@ -585,7 +580,7 @@ test("bölümler: föy yoksa yalnız ladmin; varsa sırayla ModPOS, ladmin, Kar�
     "Ödeme dağılımı",
     "= Beklenen",
     "dayanak: Z raporu",
-    "Ödeme yöntemleri (ModPOS&#x27;taki adıyla)",
+    "Ödeme yöntemleri (eski kasadaki adıyla)",
     "Garanti BBVA 9.800 ₺ · Akbank 6.320,50 ₺",
     "fark −20 ₺",
     "Giderler · 870 ₺",
@@ -594,14 +589,13 @@ test("bölümler: föy yoksa yalnız ladmin; varsa sırayla ModPOS, ladmin, Kar�
     "Kredi Kartı · 17:12",
     "1. ara kasa · 15:00",
     "Fark notu: Bozuk para eksiği",
-    "Kasada fark var: −20 ₺",
-    "ModPOS API&#x27;de ödemeler cirodan 4.120 ₺ eksik",
+    "Eski kasa kaydında ödemeler cirodan 4.120 ₺ eksik",
     "Kişi sayısı",
     "Kartla cari tahsilat",
     "Gün no 312 · açılış 09:42, 500 ₺ (Ayşe Yılmaz) · kapanış 00:58, 7.820 ₺ (Mehmet Kaya) · açık kaldı 15 sa 16 dk · kasa defteri girildi",
     "Ödenmez / ikram dökümü",
     "İkram (IKRAM)",
-    "Ciro dışı toplamı (ModPOS API)",
+    "Ciro dışı toplamı (eski kasa kaydı)",
     "satırların toplamıyla aynı",
     "Kişiler",
     "Kasayı açan",
@@ -610,10 +604,10 @@ test("bölümler: föy yoksa yalnız ladmin; varsa sırayla ModPOS, ladmin, Kar�
     "Panele alındı: dün 08:02",
     "Kesin",
   ]) {
-    assert.ok(modpos.includes(t), `ModPOS bölümünde yok: ${t}`);
+    assert.ok(modpos.includes(t), `Eski kasa bölümünde yok: ${t}`);
   }
   for (const t of [
-    "Panelde yazılan kasa raporu KR-20261101 · Z 0312 · Gönderen Ece Panel · 2 Kasım 00:58",
+    "Kasa raporu KR-20261101 · Z 0312 · Gönderen Ece Panel · 2 Kasım 00:58",
     "Toplam satış (Z)",
     "ortalama fiş 132,95 ₺",
     "20 ₺ eksik",
@@ -627,88 +621,56 @@ test("bölümler: föy yoksa yalnız ladmin; varsa sırayla ModPOS, ladmin, Kar�
     "Temizlik malzemesi",
     "2 fotoğraf · E-posta gönderildi (2 Kasım 00:58)",
   ]) {
-    assert.ok(ladmin.includes(t), `ladmin bölümünde yok: ${t}`);
+    assert.ok(ladmin.includes(t), `Panelde yazılan rapor bölümünde yok: ${t}`);
   }
-  for (const t of ["Karşılaştırma", "ModPOS API ↔ ladmin kasa raporu", "ModPOS API ile aynı", "ModPOS API ile 16 satır aynı · farklı yazılan alan yok", ">ladmin<", ">ModPOS API<", "Ödemelerin toplamı", "ModPOS API&#x27;de ödemeler cirodan 4.120 ₺ eksik: ödeme satırları bu yüzden farklı görünebilir."]) {
-    assert.ok(compare.includes(t), `Karşılaştırmada yok: ${t}`);
-  }
-  assert.doesNotMatch(html, /farklı yazılan \d/);
-  // Kişi adları (sahibin kararı) yalnız bu yönetici bölümlerinde: ModPOS'ta açan, kapatan, ara kasa ve cari tahsilat
+  // MK4-b1: Karşılaştırma bölümü, "farklı yazılan" rozeti, föyün uyarıları, belgede olmayan alanlar ve ham XML kalktı; ekranda
+  // eski programın adı ve "ladmin" geçmez
+  assert.doesNotMatch(html, /Karşılaştırma|farklı yazılan|farklı|Ham veri|belgede olmayan|ModPOS|ladmin|Kasada fark var/);
+  // Kişi adları (sahibin kararı) yalnız bu yönetici bölümlerinde: eski kasada açan, kapatan, ara kasa ve cari tahsilat
   for (const name of ["Ayşe Yılmaz", "Mehmet Kaya", "Yıldız Lojistik"]) assert.ok(modpos.includes(name), name);
-  assert.ok(compare.includes("ModPOS&#x27;ta kasayı kapatan Mehmet Kaya · ladmin&#x27;de kasayı sayan Ece Panel"));
-  // Ham veri kapalı kutuda, saklanan yoksa hiç yok
-  assert.doesNotMatch(html, /Ham veri/);
+  // Saklanan ham XML ve kitapçıkta olmayan alanlar veri olarak durur ama ekranda çizilmez
   const withRaw = render({ date: "2026-11-01", sheet: sheetOf(foy, { raw: "<kasaFoyu><kasaGunu>2026-11-01</kasaGunu></kasaFoyu>" }), z: zOf(foy), report: null, now: NOW });
-  assert.match(withRaw, /<details[^>]*><summary[^>]*>Ham veri \(ModPOS API&#x27;nin gönderdiği XML\)<\/summary><pre[^>]*>&lt;kasaFoyu&gt;&lt;kasaGunu&gt;2026-11-01/);
-  // Kitapçıkta olmayan alanlar uyarıda
+  assert.doesNotMatch(withRaw, /Ham veri|kasaFoyu/);
   const extra = render({ date: "2026-11-01", sheet: sheetOf({ ...foy, ekAlanlar: [{ yol: "kasa.0.satis.yeniAlan", deger: "42" }] }), z: zOf(foy), report: null, now: NOW });
-  assert.ok(extra.includes("ModPOS API&#x27;nin belgede olmayan 1 alanı"));
-  assert.ok(extra.includes("kasa.0.satis.yeniAlan: 42"));
-  // ladmin: panelde girilen zayi / ikram
+  assert.doesNotMatch(extra, /belgede olmayan|kasa\.0\.satis\.yeniAlan/);
+  // Panelde yazılan rapor: panelde girilen zayi / ikram
   const waste = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: saved(), ladmin: { ...NO_LADMIN, waste: { ikram: "2 latte (doğum günü)", zayi: null } }, now: NOW });
   assert.ok(waste.includes("Zayi / ikram (panelde girilen)"));
   assert.ok(waste.includes("2 latte (doğum günü)"));
   assert.ok(render({ date: "2026-11-01", sheet: null, z: null, report: null, ladmin: { ...NO_LADMIN, waste: { ikram: null, zayi: null } }, now: NOW }).includes("Bu gün zayi ya da ikram girilmedi."));
-  // Para uyarıları katlanmaz (risk="para")
+  // Para uyarısı (ödemeler cirodan eksik) katlanmaz (risk="para")
   assert.match(modpos, /data-notice="warn" data-risk="para"/);
 });
 
-test("bölümler: farklı yazılan alan karşılaştırmada turuncu ve uyarıda; gün açıkken uyarı yok; rapor yoksa rozet; kasa açılmamış gün", () => {
+test("bölümler: farklı yazılan alan için uyarı ya da karşılaştırma çizilmez; gün açıkken alınan föyde yalnız rozet; kasa açılmamış gün", () => {
   const foy = sample();
   const wrong = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: saved({ ...matching, cash: 8_190 }), now: NOW });
-  const compare = wrong.slice(wrong.indexOf("aria-label=\"ModPOS API ve ladmin karşılaştırması\""));
-  assert.match(compare, /ModPOS API&#x27;den farklı yazılan 1 alan/);
-  assert.ok(compare.includes("Nakit 8.190 ₺ (ModPOS API&#x27;de 8.210 ₺)"));
-  assert.match(compare, /1 alan farklı/);
-  assert.match(compare, /1 alan farklı yazılmış/);
-  assert.ok(compare.includes("+20 ₺"), "fark föy − rapor");
+  assert.doesNotMatch(wrong, /Karşılaştırma|farklı yazılan|alan farklı|8\.190 ₺ \(/);
 
   const of = open(foy);
   const live = render({ date: "2026-11-01", sheet: sheetOf(of, { state: "ACIK", final: false }), z: zOf(of), report: saved({ ...matching, cash: 8_190 }), now: NOW });
-  assert.match(live, /ModPOS API verisi gün açıkken alındı/);
   assert.match(live, /Gün açıkken alındı/);
-  assert.match(live, /farklar bilgi olarak görünür/);
-  assert.doesNotMatch(live, /farklı yazılan 1/);
+  assert.doesNotMatch(live, /gün açıkken alındı: farklar|Tutarlar o anki|farklı yazılan/);
   assert.match(live, /Kesin değil/);
 
   const noReport = render({ date: "2026-11-01", sheet: sheetOf(foy), z: zOf(foy), report: null, now: NOW });
-  assert.equal(noReport.match(/Rapor yok/g)?.length, 2, "ladmin ve karşılaştırmanın rozeti");
-  assert.match(noReport, /Bu gün için kasa raporu girilmedi: rapor girilince alan alan karşılaştırılır\./);
+  assert.equal(noReport.match(/Rapor yok/g)?.length, 1, "Panelde yazılan rapor bölümünün rozeti (karşılaştırmanınki yok)");
+  assert.doesNotMatch(noReport, /alan alan karşılaştırılır/);
 
-  // Satışsız, kasası açılmamış gün; ladmin'de satış yazılıysa uyarı
+  // Satışsız, kasası açılmamış gün
   const empty: KasaFoyu = { ...foy, kasalar: [], foysuzGunler: [] };
   const bos = render({ date: "2026-11-01", sheet: sheetOf(empty, { state: "BOS" }), z: foyZ(empty), report: null, now: NOW });
-  assert.match(bos, /Bu gün ModPOS&#x27;ta kasa açılmamış, satış yok\./);
+  assert.match(bos, /Bu gün eski kasada kasa açılmamış, satış yok\./);
   assert.match(bos, /Kasa verisi · Kasa açılmamış · Kesin/);
-  assert.match(bos, /İkisinde de satış yok\./);
-  // Kesinleşmeden (kasa açılmadan, gün içinde) alınan boş föy: "kasa açılmamış" kesin değil, akşamki raporla uyarı yok
+  assert.doesNotMatch(bos, /İkisinde de satış yok/);
+  // Kesinleşmeden (kasa açılmadan, gün içinde) alınan boş föy: "kasa açılmamış" kesin değil
   const early = render({ date: "2026-11-03", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), now: NOW });
-  assert.match(early, /Veri alındığında ModPOS&#x27;ta kasa henüz açılmamıştı, satış yoktu; kesin veri ertesi sabah gelir\./);
-  assert.match(early, /ModPOS API verisi kasa açılmadan alındı: ertesi sabahki kesin veriyle karşılaştırılır\./);
+  assert.match(early, /Veri alındığında eski kasada kasa henüz açılmamıştı, satış yoktu; kesin veri ertesi sabah gelir\./);
   assert.doesNotMatch(early, /data-risk="para"/);
   assert.doesNotMatch(early, />Kasa açılmamış</);
   assert.match(early, /Kasa verisi · Kasa açılmadan alındı · Kesin değil/);
-  // Dünün föyü: beklenen sabah (09:00) geçti ve hâlâ kesin değilse o sabah alınamamıştır → para uyarısı
-  const yday = render({ date: "2026-11-02", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), now: NOW });
-  assert.match(yday, /data-notice="warn" data-risk="para"/);
-  const ydayEarly = render({ date: "2026-11-02", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), now: new Date("2026-11-03T08:30:00+03:00") });
-  assert.doesNotMatch(ydayEarly, /data-risk="para"/, "sabah işi bitmeden (08:30) bekleniyor");
-  // Kesin föy beklenen sabahtan sonra da gelmediyse (iki gün önce): beklenmez, para uyarısı yine çıkar
+  // Beklenen sabah geçtiyse ve hâlâ kesin değilse (iki gün önce): metin söyler; karşılaştırma uyarısı artık yok
   const stale = render({ date: "2026-11-01", sheet: sheetOf(empty, { state: "BOS", final: false }), z: foyZ(empty), report: saved(), now: NOW });
   assert.match(stale, /kasa henüz açılmamıştı; kesin veri alınamadı\./);
-  assert.match(stale, /data-notice="warn" data-risk="para"/);
-  assert.match(stale, /Veri kasa açılmadan alınmıştı ve kesin veri henüz alınamadı/);
-  const bosReport = render({ date: "2026-11-01", sheet: sheetOf(empty, { state: "BOS" }), z: foyZ(empty), report: saved(), now: NOW });
-  assert.ok(bosReport.includes("ModPOS&#x27;ta bu gün kasa açılmamış, ladmin&#x27;de 28.450,50 ₺ satış yazılı"));
-  assert.match(bosReport, /data-notice="warn" data-risk="para"/);
-});
-
-test("günden güne ayrıntısı: farklı yazılanlar kutusu (boşsa hiçbir şey)", () => {
-  assert.equal(renderToStaticMarkup(createElement(ModposDiffList, { diffs: [] })), "");
-  assert.equal(renderToStaticMarkup(createElement(ModposDiffList, { diffs: undefined })), "");
-  const z = zOf(sample());
-  const html = plain(renderToStaticMarkup(createElement(ModposDiffList, { diffs: modposReportDiffs({ ...matching, zTotal: 28_000, countedCash: 7_800 }, z) })));
-  assert.match(html, /ModPOS API&#x27;den farklı yazılan 2 alan/);
-  assert.ok(html.includes("Toplam satış 28.000 ₺ (ModPOS API&#x27;de 28.450,50 ₺)"));
-  assert.ok(html.includes("Sayılan nakit 7.800 ₺ (ModPOS API&#x27;de 7.820 ₺)"));
+  assert.doesNotMatch(stale, /data-risk="para"|ladmin/);
 });

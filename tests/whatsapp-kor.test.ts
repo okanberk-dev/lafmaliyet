@@ -139,10 +139,10 @@ test("kör metin: sayfanın sayımsız raporuyla da aynı (blindReport iki kez s
   for (const v of [...SECRETS, "Fişsiz"]) assert.ok(!admin.includes(v), `kör metinde ${v} var:\n${admin}`);
 });
 
-test("yöneticinin ve ModPOS gününün metni eskisi gibi (değişiklikten önceki altın metin)", () => {
+test("yöneticinin ve eski kasa gününün metni eskisi gibi (değişiklikten önceki altın metin)", () => {
   const golden = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/whatsapp-metni.golden.json"), "utf8")) as Record<string, string>;
-  assert.equal(whatsappText(report, meta), golden.modposStaff, "ModPOS günü, WhatsApp");
-  assert.equal(cashReportText(report, meta, "admin"), golden.modposAdmin, "ModPOS günü, e-postanın metni");
+  assert.equal(whatsappText(report, meta), golden.modposStaff, "Eski kasa günü, WhatsApp");
+  assert.equal(cashReportText(report, meta, "admin"), golden.modposAdmin, "Eski kasa günü, e-postanın metni");
   assert.equal(cashReportText(report, asilposMeta, "admin"), golden.asilposAdmin, "AsilPOS günü, yöneticinin metni");
   assert.equal(whatsappText(report, asilposMeta), golden.asilposStaff, "AsilPOS günü, kör olmayan okur (yönetici WhatsApp'ı)");
   assert.equal(whatsappText(report, meta, { blind: false }), golden.modposStaff, "blind: false eskisi gibi");

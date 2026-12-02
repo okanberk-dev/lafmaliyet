@@ -9,7 +9,6 @@ import { reportChecks } from "@/lib/cash-report-checks";
 import { computeCash, diffKind, diffText, paymentLines, withCardExtra, zSectionTitle, type CarryCheck, type CashOffDevice, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
 import { money } from "@/lib/format";
 import type { AsilposDiff } from "@/lib/asilpos/diffs";
-import type { ModposDiff } from "@/lib/modpos/compare";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
 import { handedOverLine } from "@/lib/teslim";
 import { cn } from "@/lib/utils";
@@ -27,13 +26,12 @@ import { CardDetail, type OkcAdminView } from "./cash-summary";
  */
 export function ReportSheet({
   report,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
   cardExtra = null,
   offDevice = null,
   cashOuts = [],
   carry = null,
   next = null,
-  modposDiffs = null,
   asilposDiffs = null,
   photos = [],
   photoDiffs = [],
@@ -44,14 +42,13 @@ export function ReportSheet({
   unreceipted = null,
 }: {
   report: CashReportFields & { handedToName?: string | null; revision: number; cashDiff: number; countedByName: string | null; submittedByName: string; createdAt: string; updatedAt: string };
-  kasa?: "ModPOS" | "AsilPOS";
+  kasa?: "Eski kasa" | "AsilPOS";
   cardExtra?: number | null;
   /** AsilPOS gününde yazarkasadan geçmeyen satış ödemeleri (Faz 2): kart karşılaştırması düşer */
   offDevice?: CashOffDevice | null;
   cashOuts?: (CashOutLine & { id: number; photoId: number | null })[];
   carry?: CarryCheck | null;
   next?: CarryCheck | null;
-  modposDiffs?: readonly ModposDiff[] | null;
   asilposDiffs?: readonly AsilposDiff[] | null;
   photos?: CashPhotoDTO[];
   photoDiffs?: PhotoDiff[];
@@ -65,7 +62,7 @@ export function ReportSheet({
   const f = withCardExtra(report, cardExtra, offDevice, kasa);
   const c = computeCash(f);
   const kind = diffKind(report.cashDiff);
-  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, modposDiffs, asilposDiffs, photoDiffs, emailError, unreceipted });
+  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted });
   const zMeta = [report.zNo ? `Z no ${report.zNo}` : null, report.receipts ? `${report.receipts} fiş` : null].filter(Boolean).join(" · ");
   const card = <CardDetail report={f} audience="admin" okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} />;
   const edits = Math.max(0, report.revision - 1);

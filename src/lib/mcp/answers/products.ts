@@ -162,7 +162,7 @@ export function productProfitability(model: Model, input: UrunKarliligiInput & {
     hesap,
     kaynak: [
       salesLabel && salesKasa
-        ? `Adetler ${salesLabel} ${salesKasa.source === "modpos" ? "ModPOS ürün satış listesinden" : `${salesKasa.long} ürün satışlarından`} (Satışlar); laffogato.net online siparişleri dahil değil`
+        ? `Adetler ${salesLabel} ${salesKasa.source === "modpos" ? "Eski kasa ürün satış listesinden" : `${salesKasa.long} ürün satışlarından`} (Satışlar); laffogato.net online siparişleri dahil değil`
         : "Satış listesi yok: adetler 0",
       "Fiyat ve maliyet bugünkü reçete ve hammadde fiyatlarıyla (Ürünler ekranıyla aynı)",
       ...(category ? [`Yalnız “${cleanName(category.name)}” kategorisi; menü sınıfı kategori içinde`] : []),

@@ -17,17 +17,17 @@ Saklama, [STOK-TAHMINI.md](STOK-TAHMINI.md) § 2). Sözleşmenin sitedeki kopyas
 > Operatör (22 Eki 2026): _"laffogato admin ile lafmaliyette paralel çalışabilecek neler varsa ... beraber
 > çalışsın"_.
 >
-> Panelin cirosu kasanınkidir (ModPOS). Sitenin aldığı para (uygulama ve web kafe siparişleri, mağaza kolileri, ön
+> Panelin cirosu kasanınkidir (eski kasa). Sitenin aldığı para (uygulama ve web kafe siparişleri, mağaza kolileri, ön
 > ödemeli karaoke) kasadan geçmediği için panelin hiçbir rakamında yok; uygulama siparişinin harcadığı süt ve kahve de
 > tüketim kontrolünde eksik. Bunu düzelt:
 >
 > - **Kâr-zarar:** ay ay imzalı `GET /api/panel/sales?month=YYYY-MM`; ay başına bir kayıt (yeniden çekmek üzerine
->   yazar). Ayrı, KDV hariç gelir satırları; kâr bunlarla hesaplansın. ModPOS cirosuna ve POS komisyonu formülüne
+>   yazar). Ayrı, KDV hariç gelir satırları; kâr bunlarla hesaplansın. Eski kasa cirosuna ve POS komisyonu formülüne
 >   dokunulmasın. Rakamın nereden geldiği görünsün; hiç çekilmemiş ay **boş** kalsın (0 değil).
 > - **Ne zaman:** günlük işte bir adım (içinde bulunulan ay; ayın ilk günlerinde geçen ay da: geç gelen iadeler) ve
 >   elle **Siteden yenile**. Yeni Vercel cron'u yok.
 > - **Tüketim:** kafe satırları menü bağlantısıyla panelin ürünlerine eşlensin (L → L yuvası, M ve tek boy → M) ve
->   ayrı bir kaynak olarak tüketime girsin (ModPOS satışlarına karışmasın); eşlenmeyen satırlar listelensin.
+>   ayrı bir kaynak olarak tüketime girsin (eski kasa satışlarına karışmasın); eşlenmeyen satırlar listelensin.
 > - **Kasa raporu:** o günün online toplamı bilgi satırı olarak görünsün ("kasadan geçmez"); kasa rakamlarını asla
 >   değiştirmesin, site düşük ya da yavaşsa (8 sn) satır hiç görünmesin, rapor hiç beklemesin.
 > - **KVKK:** siteden yalnız toplamlar ve ürün satırları; müşteri adı, sipariş numarası yok.
@@ -56,23 +56,23 @@ siteden çekildiyse:
 
 | Satır | Ne |
 |-------|----|
-| KAFE ONLİNE (SİTE + UYGULAMA) | Uygulama ve web kafe siparişleri (masa, gel-al, kurye), iadeler düşülmüş. Panelden elle girilen siparişler ModPOS'ta olduğu için girmez (`manual`) |
+| KAFE ONLİNE (SİTE + UYGULAMA) | Uygulama ve web kafe siparişleri (masa, gel-al, kurye), iadeler düşülmüş. Panelden elle girilen siparişler eski kasada olduğu için girmez (`manual`) |
 | MAĞAZA (ONLİNE) | Sitenin mağaza kolileri (kargo ücreti dahil), iadeler düşülmüş |
 | KARAOKE (ÖN ÖDEMELİ) | Sitede ödenen karaoke rezervasyonlarının köşkte kalan tutarı, parasının alındığı ayda |
-| TOPLAM CİRO (KDV hariç) | ModPOS cirosu (KDV hariç) + üç online satır |
+| TOPLAM CİRO (KDV hariç) | Eski kasa cirosu (KDV hariç) + üç online satır |
 
 - **KDV hariç** (sözleşmenin formülü): `netMinor − kdvMinor − unknownKdvNetMinor × r / (100 + r)`. `r` panelin
   varsayılan oranı (Ayarlar › Oranlar): kafe ve mağaza için satış KDV'si (%10), karaoke için hizmet satışı KDV'si
   (%20). Site her siparişin satıldığı oranı saklar; 17 Ekim 2026 öncesi siparişlerde oran yoktur, panel onları bu
   oranla ayırır. Ödül kuponuyla bedava verilen içeceğin faturası tam fiyattan KDV doğurur: o ay KDV hariç gelir eksi
   çıkabilir, doğrudur. Site kuruş gönderir, panel TL gösterir.
-- **Hiç çekilmemiş ay boş kalır** (0 değil): o ayın kârı yalnız ModPOS'la hesaplanır. Çekilmiş ama satışsız ay 0'dır.
+- **Hiç çekilmemiş ay boş kalır** (0 değil): o ayın kârı yalnız eski kasayla hesaplanır. Çekilmiş ama satışsız ay 0'dır.
 - **KÂR / ZARAR** = toplam ciro − giderler; **oranlar** (maliyet oranı, kira oranı, …) toplam ciroya göre. Genel
   bakışın "Faturaya göre" kârı, yıllık eğilim, ay ay döküm ve dışa aktarım aynı toplamı kullanır; Genel bakışın
   reçeteye göre kârı da online satışı içerir (aşağıda "Genel bakış").
-- **Dokunulmayanlar:** AYLIK CİRO (KDV dahil – POS) elle girilen ModPOS cirosu olarak kalır, AYLIK CİRO (KDV hariç)
+- **Dokunulmayanlar:** AYLIK CİRO (KDV dahil – POS) elle girilen eski kasa cirosu olarak kalır, AYLIK CİRO (KDV hariç)
   yalnız ondan hesaplanır (kasada çalınan karaoke, yani Satışlar'da HİZMET işaretli satırlar, hizmet KDV'siyle: bkz.
-  aşağıda "Kasadaki karaoke"); POS komisyonu formülü aynen ModPOS cirosundan. Online satırlar düzenlenemez,
+  aşağıda "Kasadaki karaoke"); POS komisyonu formülü aynen eski kasa cirosundan. Online satırlar düzenlenemez,
   gelir-gider düzeltmesi almaz (kaynak sitedir).
 - **KDV dahil döküm** (kartta her ayın ikinci satırı): sitenin gönderdiği ham rakamlar — "KDV dahil ciro X (brüt −
   iade) · KDV Y · sitenin indirimi Z · kargo W". Yalnız ciroya giren üç blok (kafe, mağaza, karaoke) toplanır; kasada
@@ -88,7 +88,7 @@ siteden çekildiyse:
   Kartın altında **laffogato.net paneli ↗**.
 - **Kasada ödenen uygulama siparişi** (`counter`, v1'e eklenen isteğe bağlı blok): uygulama ya da web siparişi kartla
   ödenemeyip kasada nakit ya da kasadaki kart cihazıyla ödenirse (sitede "Ödendi olarak işaretle", `manual:nakit` /
-  `manual:kart`) fişi ModPOS'ta çalınır: ciro kasadadır. Site bu siparişleri kafe ve mağaza toplamlarından ve
+  `manual:kart`) fişi eski kasada çalınır: ciro kasadadır. Site bu siparişleri kafe ve mağaza toplamlarından ve
   satırlarından ayırıp `counter` olarak gönderir (sitede `cafe` / `shop` ile aynı sekiz alan; panel `orders`,
   `grossMinor`, `netMinor`'ı okur); panel ciroya ve
   tüketime eklemez (elle girilen `manual` gibi), kartta bilgi olarak yazar. Eski site bloğu göndermez: sıfır sayılır.
@@ -96,11 +96,11 @@ siteden çekildiyse:
 - **Karaoke box ile karaoke odası ayrı işlerdir:** Faturalar'daki "Karaoke box" kategorisi MaviBahçe AVM'deki karaoke
   box'ların faturalarıdır (Opera Gayrimenkul; `SEPARATE_CATEGORIES`, [PARASUT.md](PARASUT.md) §6a-1), kafenin
   gelir-giderine girmez. Sitenin karaoke odası ise köşkün kendi odasıdır: ön ödemeli rezervasyonu KARAOKE (ÖN
-  ÖDEMELİ) satırında, kasada çalınanı ModPOS cirosunda kafenin kâr-zararına girer.
+  ÖDEMELİ) satırında, kasada çalınanı eski kasa cirosunda kafenin kâr-zararına girer.
 
 ### Kasadaki karaoke (hizmet satışı KDV'si)
 
-Köşkte kasadan (ModPOS) çalınan karaoke ("Karaoke Kişi başı", "Karaoke Toplu") Satışlar'da **HİZMET** olarak
+Köşkte kasadan (eski kasa) çalınan karaoke ("Karaoke Kişi başı", "Karaoke Toplu") Satışlar'da **HİZMET** olarak
 işaretlenir: malzeme maliyeti yoktur ve KDV'si %20'dir (kafenin yiyecek-içeceği %10). Panel bu satırları kendi oranıyla
 ayırır (Ayarlar › Oranlar › **Hizmet satışı KDV oranı**, varsayılan %20; `settings.kdvHizmet`):
 
@@ -117,16 +117,16 @@ ayırır (Ayarlar › Oranlar › **Hizmet satışı KDV oranı**, varsayılan %
 Sitenin kafe satırları (`cafe.lines`: iptal edilmeyen, tamamen iade edilmemiş siparişlerin satırları) menü
 bağlantısıyla ürünlere eşlenir ([SITE-MENU.md](SITE-MENU.md)): satırın kalemi `products.site_menu_id`, boyu yuvası
 (`L` → L yuvası; `M` ve tek boy → M yuvası). Eşlenen satırın adedi ürünün reçetesiyle malzemeye çevrilir ve
-**ayrı bir kaynak** olarak tüketime eklenir (`sales_lines`'a yazılmaz; ModPOS yapıştırması online satışı ezmez,
-online satış ModPOS satışını şişirmez):
+**ayrı bir kaynak** olarak tüketime eklenir (`sales_lines`'a yazılmaz; eski kasa yapıştırması online satışı ezmez,
+online satış eski kasa satışını şişirmez):
 
-- Beklenen kullanım = ModPOS satışları + online kafe siparişleri; kartta ve tabloda "ModPOS x · online y".
+- Beklenen kullanım = eski kasa satışları + online kafe siparişleri; kartta ve tabloda "Eski kasa x · online y".
 - **Online satışlar** kartı: ayın online tüketimi, eşlenen satırlar ve **panel ürününe bağlı olmayanlar** (ad, boy,
   adet; malzemesi tüketime girmez). **Ürünleri bağla** eşleştirme ekranına götürür. Satır başka boya düşülmez
   (yanlış boyun reçetesi tüketimi yanlış gösterirdi).
 - Bağlı olmayan satır varsa zilde uyarı: "N online satış satırı panel ürününe bağlı değil".
 - Ay çekilmediyse kart bunu söyler ve Gelir-gider'e (Siteden yenile) götürür; o ayın beklenen kullanımı yalnız
-  ModPOS'tandır.
+  eski kasadandır.
 - **Su + buz litre maliyeti** online siparişleri de sayardı (denetim E-57) (29 Kasım 2026'da kaldırıldı: su ve buz maliyetsiz, SU GİDERİ sabit gider; [planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)).
 - **Seçenekler** (v1'e eklenen, isteğe bağlı satır alanları; eski site göndermez): `extraShots` (satırdaki toplam
   ekstra shot, adet dahil), `syrups` ve `milks` (seçeneğin kimliğine göre adet; `normal` süt sayılmaz). Kasada bunlar
@@ -140,17 +140,17 @@ online satış ModPOS satışını şişirmez):
 ### Genel bakış
 
 Genel bakışın reçeteye göre rakamları da (net satış, brüt kâr, "Para nereye gitti?", başlıktaki **net kâr / zarar**)
-Gelir-gider gibi ModPOS + online'dır (`dashboard().theoretical`, `model.onlineMonth`):
+Gelir-gider gibi eski kasa + online'dır (`dashboard().theoretical`, `model.onlineMonth`):
 
-- **Net satış** = ModPOS satış listesi (KDV hariç) + üç online satır (KDV hariç, Gelir-gider'deki tutarlar). Kartın
+- **Net satış** = eski kasa satış listesi (KDV hariç) + üç online satır (KDV hariç, Gelir-gider'deki tutarlar). Kartın
   dökümünde ayrı "laffogato.net online" bölümü; "Para nereye gitti?" çubuğunun tabanı ikisinin toplamı.
 - **Malzeme + ambalaj** (online kısmı): ürüne eşlenen kafe satırları ve ürünü olan seçenekler adet × ürünün reçete
   maliyeti; menüye bağlı olmayan kafe satırları (liste fiyatı), reçetesi boş ürüne eşlenen satırlar (liste fiyatı;
   seçenekte ürünün menü fiyatı) ve mağaza kolileri (kargo ücreti hizmet KDV'siyle düşülerek) KDV hariç tutar × ayın
-  ortalama maliyet oranı (ModPOS'ta eşleşmeyen ve reçetesi boş satırın kuralı; ayın satış listesi yoksa son satış
+  ortalama maliyet oranı (eski kasada eşleşmeyen ve reçetesi boş satırın kuralı; ayın satış listesi yoksa son satış
   ayınınki). Reçetesi boş ürün sıfır maliyet sayılmaz, ortalama orana da girmez (denetim E-47). Karaokenin malzemesi yoktur. Online ödemenin komisyonu bu görünümde yok: faturası gelince
   Gelir-gider'de komisyon olarak.
-- **Brüt kâr** = ModPOS brüt kârı + online (gelir − malzeme); **net kâr** = brüt kâr − indirimler − sabit giderler.
+- **Brüt kâr** = eski kasa brüt kârı + online (gelir − malzeme); **net kâr** = brüt kâr − indirimler − sabit giderler.
   Kategoriler kutusunda online ayrı satır.
 - **Olağan bir ayda günlük başabaş** = (standart aylık sabit gider + her ay girilen harcamalar − online brüt kârı) ÷ brüt kâr
   oranı ÷ ayda açık gün; tek kural `breakEvenOf` (Genel bakış, Sabit giderler, Analiz, Ayarlar ve Claude; denetim
@@ -172,7 +172,7 @@ Gelir-gider gibi ModPOS + online'dır (`dashboard().theoretical`, `model.onlineM
   girilen sipariş (ikisi POS cirosunda olduğu için eklenmez). Bölüm kasadan geçmediği için kartın toplamına girmez
   (`apart`), kendi ara toplamıyla durur: POS cirosu rakamı ve karşılaştırmaları değişmez (`onlineGroups`,
   `src/app/panel/dashboard-breakdowns.ts`).
-- Çekilmemiş ayda eskisi gibi yalnız ModPOS.
+- Çekilmemiş ayda eskisi gibi yalnız eski kasa.
 - **Analiz › Senaryo** "Şu an"ı Genel bakış'taki reçeteye göre net kârla aynıdır (denetim E-12): sabit gider o ayın
   tutarları (liste kasa raporlarından kısaysa o döneme düşen payı), indirim listenin döneminden, online brüt kârı ayrı
   satır. Kaydırıcılar yalnız kasanın satış karmasını değiştirir; online brüt kârı sabit kalır (zam / adet kaydırıcılarına
@@ -193,7 +193,7 @@ kayıt (kâr-zarar) şubesiz istenir: site şube verilmezse **her şubenin** top
 işletme genelidir (Marina'nın masa siparişi de dahil); fiziksel şube seçiliyken zaten okunmaz. Satır:
 
 > **laffogato.net · 21 Ekim Çarşamba:** Online (site + uygulama) 1.331,02 ₺ · Karaoke ön ödeme 410 ₺ — kasadan geçmez.
-> Bilgi için: kasa farkına ve Z raporuna girmez; ModPOS'un "Online" ödemesi (Yemeksepeti, Getir…) ayrı. Sitenin günü
+> Bilgi için: kasa farkına ve Z raporuna girmez; eski kasanın "Online" ödemesi (Yemeksepeti, Getir…) ayrı. Sitenin günü
 > gece yarısında biter.
 
 - Tutarlar KDV dahil, iadeler düşülmüş (`netMinor`): online = kafe + mağaza. Personel ve müdür karaoke tutarını
@@ -248,7 +248,7 @@ aydan eski iade için ayın satırındaki ↻ ya da **Başka bir ay**.
 
 1. **`counter`** (laffogato #246; sitede `cafe` / `shop` ile aynı sekiz alan, panel `orders`, `grossMinor`,
    `netMinor`'ı okur): başarılı ödemesi `manual:nakit` ya da `manual:kart`
-   olan uygulama / web siparişleri (kasada ödendi, ModPOS'ta çalındı); `cafe` / `shop` toplamlarından ve `cafe.lines`'tan
+   olan uygulama / web siparişleri (kasada ödendi, eski kasada çalındı); `cafe` / `shop` toplamlarından ve `cafe.lines`'tan
    çıkmış gelir. `manual:havale` ve `manual:diger` online kalır. Kural sitenin `docs/PANEL-SALES.md`'sinde.
 2. **`cafe.lines[].extraShots`**, **`syrups`** ve **`milks`** (laffogato #247): satırın seçenekleri, adetle çarpılmış.
    Panel bunları "Seçenekler"de yazılan ürünlere işler (alternatif süt inek sütünü azaltmaz).
@@ -297,7 +297,7 @@ bilgidir; yokluğu raporu etkilemez.
 | `src/lib/calc/engine.ts`, `insights.ts` | Kâr-zarar satırları ve toplam ciro; online tüketim; uyarı |
 | `src/server/data/dataset.ts` | Kayıtların hesap motoruna verilmesi |
 | `src/app/panel/gelir-gider/site-sales-card.tsx` | laffogato.net online satışları kartı |
-| `src/app/panel/tutarlilik/` | Online tüketim kartı, "ModPOS · online" ayrımı |
+| `src/app/panel/tutarlilik/` | Online tüketim kartı, "Eski kasa · online" ayrımı |
 | `src/app/panel/kasa/page.tsx`, `src/server/actions/cash-report.ts`, `src/server/notify/cash-report-template.ts` | Kasa raporu satırı, gönderim, e-posta |
 | `tests/site-satis.test.ts` | Şema, KDV hariç formül, aylar, eşleme, kasa satırının zaman sınırı, motor satırları, kasada ödenen siparişler, seçenekler, okumanın imza vektörü (site aynısını tutar, laffogato #270) |
 | `tests/genel-bakis-online.test.ts` | Genel bakış: online satışın reçeteye göre kârı, başabaş, kategoriler, zam etkisi |

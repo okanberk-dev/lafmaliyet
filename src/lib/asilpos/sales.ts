@@ -389,7 +389,7 @@ export function modposOverZText(revenue: number, z: number | null, from: string,
   if (z === null || !(z > 0) || net <= z * (1 + MODPOS_OVER_Z)) return null;
   const total = discounts > 0 ? `indirimden sonraki toplamı (${money(net)}: liste ${money(revenue)} − indirim ${money(discounts)})` : `toplamı (${tl(revenue)})`;
   const zText = discounts > 0 ? money(z) : tl(z);
-  return `ModPOS listesinin ${total} ${dayRangeTR(from, through)} kasa raporlarının Z toplamından (${zText}) ${pct(net / z - 1, 0)} fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır. Listeyi yalnız ${dayRangeTR(from, through)} için alıp yeniden yükleyin.`;
+  return `Eski kasa ürün listesinin ${total} ${dayRangeTR(from, through)} kasa raporlarının Z toplamından (${zText}) ${pct(net / z - 1, 0)} fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır. Listeyi yalnız ${dayRangeTR(from, through)} için alıp yeniden yükleyin.`;
 }
 
 export interface AsilposMonthNotes {
@@ -414,7 +414,7 @@ function salesZChecks(st: AsilposSalesMonth): { checks: AsilposMonthNotes["check
     const disc = st.modposDiscounts ?? 0;
     const diff = r2(st.modpos.revenue - disc - st.modposZ);
     const range = dayRangeTR(st.modpos.from ?? `${st.month}-01`, st.modpos.through);
-    const head = `ModPOS listesi ${range}: liste ${tl(st.modpos.revenue, 2)} − indirim ${tl(disc, 2)} = ${tl(r2(st.modpos.revenue - disc), 2)}, Z ${tl(st.modposZ, 2)}`;
+    const head = `Eski kasa ürün listesi ${range}: liste ${tl(st.modpos.revenue, 2)} − indirim ${tl(disc, 2)} = ${tl(r2(st.modpos.revenue - disc), 2)}, Z ${tl(st.modposZ, 2)}`;
     checks.push(
       Math.abs(diff) < 1
         ? { ok: true, text: `${head} · tutuyor` }
@@ -458,18 +458,18 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
     if (missing) warnings.push(missing);
     if (st.modpos) {
       warnings.push(
-        `Bu aya yüklenmiş ModPOS listesi (${st.modpos.lines} satır) sayılmıyor: ${name} AsilPOS'tan geliyor. Silmek için "Ayı temizle".`,
+        `Bu aya yüklenmiş eski kasa ürün listesi (${st.modpos.lines} satır) sayılmıyor: ${name} AsilPOS'tan geliyor. Silmek için "Ayı temizle".`,
       );
     }
     return {
-      info: `${name} AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir${days}. ModPOS listesi yüklenmez.`,
+      info: `${name} AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir${days}. Eski kasa ürün listesi yüklenmez.`,
       warnings: [...warnings, ...z.warnings],
       checks: z.checks,
     };
   }
   const first = `${st.month}-01`;
   const lastModpos = addDays(switchDay, -1);
-  const info = `${name} geçiş ayı: ModPOS listesi ${dayRangeTR(first, lastModpos)}, AsilPOS ${dayAblativeTR(switchDay)} itibaren${days}.`;
+  const info = `${name} geçiş ayı: eski kasa ürün listesi ${dayRangeTR(first, lastModpos)}, AsilPOS ${dayAblativeTR(switchDay)} itibaren${days}.`;
   if (st.overlap) {
     const whole = st.modpos && st.modpos.through >= monthEnd(first);
     warnings.push(
@@ -479,8 +479,8 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
   if (st.gap) {
     warnings.push(
       st.modpos
-        ? `${dayRangeTR(st.gap.from, st.gap.to)} satışı hiçbir kaynakta yok: ModPOS listesi ${dayMonthTR(st.modpos.through)} gününe kadar, AsilPOS ${dayAblativeTR(switchDay)} itibaren. ${dayRangeTR(first, lastModpos)} listesini yükleyin.`
-        : `${dayRangeTR(st.gap.from, st.gap.to)} ModPOS satışı yüklenmedi: AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılıyor. ${dayRangeTR(first, lastModpos)} listesini yükleyin.`,
+        ? `${dayRangeTR(st.gap.from, st.gap.to)} satışı hiçbir kaynakta yok: eski kasa ürün listesi ${dayMonthTR(st.modpos.through)} gününe kadar, AsilPOS ${dayAblativeTR(switchDay)} itibaren. ${dayRangeTR(first, lastModpos)} listesini yükleyin.`
+        : `${dayRangeTR(st.gap.from, st.gap.to)} eski kasa satışı yüklenmedi: AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılıyor. ${dayRangeTR(first, lastModpos)} listesini yükleyin.`,
     );
   }
   if (missing) warnings.push(missing);
@@ -500,7 +500,7 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
  */
 export function modposImportRule(month: string, switchDay: string | null, today: string, given?: string | null): { ok: true; through: string | null } | { ok: false; error: string } {
   const src = monthSource(month, switchDay);
-  if (src === "asilpos") return { ok: false, error: `${monthLabel(month)} AsilPOS'tan geliyor; ModPOS listesi yüklenmez. Satışlar her gün sonunda AsilPOS'tan kendiliğinden gelir.` };
+  if (src === "asilpos") return { ok: false, error: `${monthLabel(month)} AsilPOS'tan geliyor; eski kasa ürün listesi yüklenmez. Satışlar her gün sonunda AsilPOS'tan kendiliğinden gelir.` };
   if (src === "modpos" || switchDay === null) return { ok: true, through: coverageFor(month, today, given) };
   const max = addDays(switchDay, -1);
   const running = coverageFor(month, today, given);

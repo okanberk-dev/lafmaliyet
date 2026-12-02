@@ -186,7 +186,7 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
     await onlyAna(() => branches.createBranch(bodrumYeni), "subeAcma", "şube açma");
     assert.equal(await branchRow("bodrum"), undefined, "reddedilen eylem şube yazmadı");
     await konsol();
-    assert.deepEqual(await branches.createBranch(bodrum), { ok: false, error: "ModPOS artık seçilemez: şubenin kasa programı AsilPOS" });
+    assert.deepEqual(await branches.createBranch(bodrum), { ok: false, error: "Eski kasa artık seçilemez: şubenin kasa programı AsilPOS" });
     const created = await branches.createBranch(bodrumYeni);
     assert.equal(created.ok, true, JSON.stringify(created));
     await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, "bodrum"));
@@ -213,7 +213,7 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
     // Asıl yönetici kasa programını konsoldan AsilPOS'a çevirir; ModPOS'a geri dönülemez (eski kayda doğrudan döndürülür)
     await konsol();
     assert.equal((await update({ posSource: "asilpos" })()).ok, true);
-    assert.deepEqual(await update({ posSource: "modpos" })(), { ok: false, error: "ModPOS artık seçilemez: şubenin kasa programı AsilPOS" });
+    assert.deepEqual(await update({ posSource: "modpos" })(), { ok: false, error: "Eski kasa artık seçilemez: şubenin kasa programı AsilPOS" });
     await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, "bodrum"));
 
     // Silme: boş şube

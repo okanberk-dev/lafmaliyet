@@ -10,13 +10,13 @@ uygulama ve web siparişinde kullanılır (kasada bozdurulmaz): sipariş bar ekr
 online satış olarak sayılır ([SITE-SATIS.md](SITE-SATIS.md), [SITE-SIPARIS.md](SITE-SIPARIS.md)). Buraya da girilirse
 malzemesi tutarlılıkta iki kez düşülür. Form ikram seçilince bunu hatırlatır.
 
-ModPOS'ta bunlar ödenmez ya da hiç girilmez, bu yüzden satış raporunda görünmezler. Panele girilmeleri gerekir.
+Eski kasada bunlar ödenmez ya da hiç girilmez, bu yüzden satış raporunda görünmezler. Panele girilmeleri gerekir.
 
 ## AsilPOS'a geçildikten sonra: ürün ikramı AsilPOS'tan (denetim E-38)
 
 Ayarlar › AsilPOS › **AsilPOS'a geçiş günü** seçilince ([ASILPOS.md](ASILPOS.md) › İkram) o günden itibaren ürün ikramı
 kasada, AsilPOS'ta işaretlenir ve gün sonuyla gelir (`pos_day_reports.ikram`). Her gün tek kaynak
-(`src/lib/asilpos/ikram.ts`). Geçiş günü yalnız AsilPOS'un kurulu olduğu şubenin (Marina) kasasınındır: Tuzla'da (ModPOS) ürün
+(`src/lib/asilpos/ikram.ts`). Geçiş günü yalnız AsilPOS'un kurulu olduğu şubenin (Marina) kasasınındır: Tuzla'da (eski kasa) ürün
 ikramı panelde girilmeye ve sayılmaya devam eder; Marina'nın gün sonu yalnız Marina'ya girilmiş ürün ikramını düşürür
 (kaydın şubesiyle; denetim 21 Kasım #5, [ASILPOS.md](ASILPOS.md) › Şubeler):
 
@@ -53,7 +53,7 @@ ikramı panelde girilmeye ve sayılmaya devam eder; Marina'nın gün sonu yalnı
   kalem satış listesine düşmez). Bugünün gün sonu henüz gelmediyse "AsilPOS'un bu günün sonu gelmedi; ikram ve zayi gün
   sonuyla gelir."; geçmiş günse ürün ikramının panele girilebileceğini söyler.
 - **Kasa e-postası** AsilPOS gününde "Panelde kayıtlı ikram" yerine "AsilPOS'taki ikram" (ve varsa "AsilPOS'ta zayi
-  yazılan") yazar ve ModPOS'un uyarısı ("ödenmez tutarı panelde kayıtlı ikramdan fazla") yerine AsilPOS'un iki rakamını
+  yazılan") yazar ve eski kasanın uyarısı ("ödenmez tutarı panelde kayıtlı ikramdan fazla") yerine AsilPOS'un iki rakamını
   karşılaştırır: Z'deki ödenmez tutarı (AsilPOS'ta zayi yazılanı da kapsar) ile listenin tamamının menü değeri ayrıysa
   bilgi satırı (Z fazlaysa listeye girmeyen ödenmez satır, azsa listede kalmış iptal edilen adisyonun ikramı); panele
   girilip sayılmayan ürün ikramı varsa o da yazılır.
@@ -62,7 +62,7 @@ ikramı panelde girilmeye ve sayılmaya devam eder; Marina'nın gün sonu yalnı
 - **Personelin metinleri** AsilPOS gününde ürün ikramını anmaz: Bugün'ün Zayi & ikram satırı, Zayi'nin başlığı ve boş
   listesi, Kasa'nın özeti "Atılan bir şey ya da hammadde ikramı olduysa … girin; ürün ikramı AsilPOS'ta işaretlenir" der;
   personelin Yardım'ı aynı cümleyi koşullu yazar.
-- Ay özetindeki ödenmez tutarının etiketi ayın kasasına göre: "ModPOS ödenmez / ikram", geçiş ayında "Kasa ödenmez /
+- Ay özetindeki ödenmez tutarının etiketi ayın kasasına göre: "Eski kasa ödenmez / ikram", geçiş ayında "Kasa ödenmez /
   ikram", sonra "AsilPOS ödenmez / ikram".
 
 Geçiş günü boşken bunların hiçbiri yoktur: ekran, kayıt, Tutarlılık ve e-posta bugünkü gibi yalnız panelden çalışır.
@@ -153,7 +153,7 @@ Personel hiçbir yerde tutar görmez.
 | Tutarlılık (`/panel/tutarlilik`) | Her malzemenin sayım sapmasından kayıtlı zayi ve ikram düşülür. Satırda "zayi + ikram … · kalan …", özette "kayıtlı zayi + ikram … · açıklanamayan …" görünür. Sapma, kullanım ve fatura farkının kendisi değişmez |
 | Kasa raporu (`/panel/kasa`) | Günün zayi ve ikramı ekrana, e-postaya ve WhatsApp metnine eklenir. E-postada kayıtlı ikramın menü değeri, Z raporundaki ödenmez tutarıyla karşılaştırılır (AsilPOS gününde AsilPOS'un ikramı ve kendi ödenmez tutarı, yukarıda) |
 | Bugün (`/panel/bugun`, personel) | Günün kayıt sayısı ve özeti. Akşam (20:00'den sonra) kasa raporu gönderilmeden "Rapordan önce" der: özet rapora geçtiği için eksik kayıt rapordan önce girilir; rapor gönderilince tamam ([BUGUN.md](BUGUN.md)) |
-| Satışlar (`/panel/satislar`) | Ayın "Ödenmez / ikram" alanının altında panelde kayıtlı ikram ve menü değeri görünür; "Bunu yaz" ile alana yazılır. ModPOS'un rakamı esastır, kendiliğinden değişmez |
+| Satışlar (`/panel/satislar`) | Ayın "Ödenmez / ikram" alanının altında panelde kayıtlı ikram ve menü değeri görünür; "Bunu yaz" ile alana yazılır. Eski kasanın rakamı esastır, kendiliğinden değişmez |
 | Yönetici ay özeti (`/panel/zayi`) | (Yalnız yönetici; müdürde yok.) Zayi ve ikramın malzeme maliyeti (KDV hariç), ikramın menü değeri, kasanın ödenmez tutarı ve en çok giden kalemler (geçiş gününden itibaren AsilPOS'un ikramı da) |
 
 **Çift sayım yok.** Gelir-giderdeki mal maliyeti stok farkından gelir (geçen ay sayımı + alınan − bu ay sayımı). Zayi

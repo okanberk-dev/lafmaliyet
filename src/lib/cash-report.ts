@@ -1,3 +1,4 @@
+import { kasaHal, kasaIc } from "./asilpos/kasa-adi";
 import { DEFAULT_BRANCH_ID } from "./branches";
 import { CASH_OUT_LINES_SHOWN, cashOutShortLine, type CashOutLine } from "./cash-outs";
 import { dayRevenue } from "./cash-revenue";
@@ -739,7 +740,7 @@ export interface CashReportExtras {
    * Günün kasası (docs/ASILPOS.md › Kasa raporu): "AsilPOS" geçiş gününden sonraki günlerde (Z bölümünün adı "AsilPOS gün
    * sonu (Z)"); verilmezse ModPOS. Geçiş günü boşken hep ModPOS: metin bugünkü gibi
    */
-  kasa?: "ModPOS" | "AsilPOS";
+  kasa?: "Eski kasa" | "AsilPOS";
   /** AsilPOS'un gün sonundan farklı yazılan alanlar (denetim E-09; src/lib/asilpos/diffs.ts), yalnız AsilPOS günlerinde */
   asilposDiffs?: AsilposDiff[] | null;
   /** AsilPOS gününde kartla bahşiş + kartla cari tahsilatı (G11): kart karşılaştırmaları bunu düşer (withCardExtra) */
@@ -763,7 +764,7 @@ export function withCardExtra<T extends object>(
   f: T,
   cardExtra: number | null | undefined,
   offDevice?: CashOffDevice | null,
-  kasa?: "ModPOS" | "AsilPOS",
+  kasa?: "Eski kasa" | "AsilPOS",
 ): T & { cardExtra?: number; offDevice?: CashOffDevice; cardBank?: boolean } {
   const extra = cardExtra && cardExtra > 0 ? { cardExtra } : null;
   const off = offDevice && (offDevice.card > 0 || offDevice.cash > 0 || offDevice.okcCard != null) ? { offDevice } : null;
@@ -801,13 +802,13 @@ export function cardExtraSuffix(extra: number | null | undefined, audience: Cash
 
 /** Z bölümünün adı: "ModPOS Z raporu", AsilPOS günlerinde "AsilPOS gün sonu (Z)" */
 export function zSectionTitle(kasa: CashReportExtras["kasa"]): string {
-  return kasa === "AsilPOS" ? "AsilPOS gün sonu (Z)" : "ModPOS Z raporu";
+  return kasa === "AsilPOS" ? "AsilPOS gün sonu (Z)" : "Eski kasa Z raporu";
 }
 
 /** Fotoğrafların adları, formdaki sırayla: "ModPOS Z", "banka POS Z", eski "banka fişi" (e-postanın satırı da bunlar) */
 export function photoNames(p: CashReportExtras["photos"]): string[] {
   if (!p) return [];
-  return [p.z ? "ModPOS Z" : null, p.okc ? "banka POS Z" : null, p.pos ? "banka fişi" : null].filter((n): n is string => n !== null);
+  return [p.z ? "Eski kasa Z" : null, p.okc ? "banka POS Z" : null, p.pos ? "banka fişi" : null].filter((n): n is string => n !== null);
 }
 
 /** Fotoğraf okundu ve yazılanlarla tutuyor (yöneticinin e-postası; sahibin isteği, 25 Kasım 2026) */
@@ -909,9 +910,9 @@ const moreLess = (d: number) => `${money(Math.abs(d))} ${d > 0 ? "fazla" : "az"}
 export function okcTextBlock(
   f: CashTextFields & { cardExtra?: number | null; offDevice?: CashOffDevice | null },
   audience: CashTextAudience,
-  kasa: CashReportExtras["kasa"] = "ModPOS",
+  kasa: CashReportExtras["kasa"] = "Eski kasa",
 ): string[] {
-  const k = kasa ?? "ModPOS";
+  const k = kasa ?? "Eski kasa";
   const c = computeCash(f);
   const same = (d: number) => Math.abs(d) < CASH_TOLERANCE;
   // AsilPOS'un kartla bahşiş ve cari tahsilatı (G11) ya da yazarkasadan geçmeyen kartı (Faz 2) düşüldüyse kart satırı
@@ -919,7 +920,7 @@ export function okcTextBlock(
   const extra = cardExtraSuffix(f.cardExtra, audience, f.offDevice?.card);
   if (!okcHasFigures(f)) {
     if (c.cardDiff === null) return [];
-    return ["*Kart*", `Banka POS: ${money(f.bankPos)} ${same(c.cardDiff) ? `✅ ${k} ile aynı` : `⚠️ ${k}'tan ${moreLess(c.cardDiff)}`}${extra}`];
+    return ["*Kart*", `Banka POS: ${money(f.bankPos)} ${same(c.cardDiff) ? `✅ ${kasaIc(k)} ile aynı` : `⚠️ ${kasaHal(k, "tan")} ${moreLess(c.cardDiff)}`}${extra}`];
   }
   const admin = audience === "admin";
   const out = ["*Banka POS Z raporu*"];
@@ -933,7 +934,7 @@ export function okcTextBlock(
   if (admin && f.okcMealCard) out.push(`• Yemek kartı: ${money(f.okcMealCard)}`);
   if (admin && f.okcOther) out.push(`• Diğer: ${money(f.okcOther)}`);
   if (c.cardDiff !== null) {
-    out.push(`${same(c.cardDiff) ? `✅ Kart ${k} ile aynı` : `⚠️ ${c.cardSource === "okc" ? "Yazarkasa kartı" : "Banka gün sonu"} ${k}'tan ${moreLess(c.cardDiff)}`}${extra}`);
+    out.push(`${same(c.cardDiff) ? `✅ Kart ${kasaIc(k)} ile aynı` : `⚠️ ${c.cardSource === "okc" ? "Yazarkasa kartı" : "Banka gün sonu"} ${kasaHal(k, "tan")} ${moreLess(c.cardDiff)}`}${extra}`);
   }
   if (f.bankPos !== null) out.push(`Banka gün sonu: ${money(f.bankPos)}`);
   // Yöneticinin satırları (kart satırı yukarıda kısa hâliyle)

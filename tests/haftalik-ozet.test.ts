@@ -413,16 +413,16 @@ test("komisyon: geciken hakediş, %6 aşımı, komisyon dışı ücret; en büy�
   assert.equal(group.title, `Yemek kartları Ekim: ortalama kesinti %6,5 · sınırın üstünde 300${NB}₺`);
 });
 
-test("ModPOS'ta eski fiyat: KDV hariç fark × ayda adet; indirim yalnız sayıda; değersiz hatırlatma 3 günden", () => {
+test("Eski kasada eski fiyat: KDV hariç fark × ayda adet; indirim yalnız sayıda; değersiz hatırlatma 3 günden", () => {
   const latte = { label: "Latte M", price: 195, posPrice: 185, since: "2026-10-20", perMonth: 310 };
   const cookie = { label: "Cookie", price: 50, posPrice: 55, since: "2026-10-22", perMonth: 120 };
   const p = posPriceItem({ today: "2026-10-26", kdv: 0.1, rows: [latte, cookie] })!;
-  assert.equal(p.title, `ModPOS'ta 2 ürün eski fiyatla: ayda ≈ 2.818${NB}₺ kâr kaybı`);
+  assert.equal(p.title, `Eski kasada 2 ürün eski fiyatla: ayda ≈ 2.818${NB}₺ kâr kaybı`);
   assert.equal(p.detail, `En çok Latte M: kasada 185${NB}₺, menüde 195${NB}₺ · 6 gündür bekliyor`);
   assert.equal(Math.round(p.tl!), 2818);
   assert.equal(p.href, "/panel/urunler/fiyatlar?sekme=kasa");
   const plain = posPriceItem({ today: "2026-10-26", kdv: 0.1, rows: [{ ...latte, perMonth: null, since: "2026-10-22" }, { ...cookie, perMonth: null }] })!;
-  assert.equal(plain.title, "ModPOS'ta 2 fiyat değişecek");
+  assert.equal(plain.title, "Eski kasada 2 fiyat değişecek");
   assert.equal(plain.tl, null);
   assert.equal(posPriceItem({ today: "2026-10-26", kdv: 0.1, rows: [{ ...latte, perMonth: null, since: "2026-10-24" }] }), null);
   assert.equal(posPriceItem({ today: "2026-10-26", kdv: 0.1, rows: [] }), null);

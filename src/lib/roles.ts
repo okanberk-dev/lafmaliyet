@@ -394,7 +394,7 @@ export const ROLE_PERMISSIONS: readonly { label: string; admin: boolean; manager
   { label: "Karaoke ve bar ekranı: oda sayacı, rezervasyonlar (personel tutarları görmez)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/karaoke"] },
   {
     label:
-      "Gün sonu kasa raporu; Z raporu ve fişler fotoğraftan, kasadan çıkanlar; ModPOS'ta değişecek satış fiyatları; ertesi gün kasa düzeltmesi, kilitli ve eski güne ekleme, 14 güne kadar geç rapor, silme ve fotoğraf kaldırma isteği (yönetici onaylar)",
+      "Gün sonu kasa raporu; Z raporu ve fişler fotoğraftan, kasadan çıkanlar; eski kasada değişecek satış fiyatları; ertesi gün kasa düzeltmesi, kilitli ve eski güne ekleme, 14 güne kadar geç rapor, silme ve fotoğraf kaldırma isteği (yönetici onaylar)",
     admin: true,
     manager: true,
     staff: true,

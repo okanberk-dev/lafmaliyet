@@ -32,7 +32,7 @@ test("1. personel: Kasadaki fiyatlar satırı; Listeyi aç; zayi satırından ö
   assert.equal(r.title, "Kasadaki fiyatlar");
   assert.equal(r.status, "todo");
   assert.equal(r.badge, "3 fiyat");
-  assert.equal(r.detail, "ModPOS'ta değişecek 3 fiyat; değiştirdikçe işaretleyin. En eskisi 2 gündür bekliyor.");
+  assert.equal(r.detail, "Eski kasada değişecek 3 fiyat; değiştirdikçe işaretleyin. En eskisi 2 gündür bekliyor.");
   assert.equal(r.href, "/panel/kasa/fiyatlar");
   assert.equal(r.action, "Listeyi aç");
   const keys = tasks.map((t) => t.key);
@@ -52,7 +52,7 @@ test("2. yönetici: bekleyen fiyat + son 48 saatte personel işareti; bekleyen y
   assert.equal(withPending.status, "todo");
   assert.equal(withPending.href, "/panel/urunler/fiyatlar?sekme=kasa");
   assert.equal(withPending.action, "Kasaya işle");
-  assert.match(withPending.detail, /^Kasada değişecek 3 fiyat: ModPOS'ta elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin\. En eskisi 2 gündür bekliyor\. Ayşe dün 3 fiyatı kasada işaretledi\.$/);
+  assert.match(withPending.detail, /^Kasada değişecek 3 fiyat: eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin\. En eskisi 2 gündür bekliyor\. Ayşe dün 3 fiyatı kasada işaretledi\.$/);
   const done = row(dayTasks(admin(NOON, { pos: { count: 0, oldest: null }, ops: { posMarks: marks } })));
   assert.ok(done);
   assert.equal(done.status, "done");
@@ -90,7 +90,7 @@ test("4. zil: kimlik iki rolde en yeni geri kalıştan (işaret yeniden okunmam�
     id: `kasa-fiyat-${newest.getTime()}`,
     kind: "info",
     title: "Kasada değişecek 3 fiyat",
-    body: "ModPOS'ta değiştirip Kasadaki fiyatlar'da işaretleyin",
+    body: "Eski kasada değiştirip Kasadaki fiyatlar'da işaretleyin",
     timeLabel: "2 gün önce",
     unread: true,
     href: "/panel/kasa/fiyatlar",
@@ -100,7 +100,7 @@ test("4. zil: kimlik iki rolde en yeni geri kalıştan (işaret yeniden okunmam�
   assert.equal(a?.id, `kasa-fiyat-${newest.getTime()}`);
   assert.equal(a?.href, "/panel/urunler/fiyatlar?sekme=kasa");
   assert.equal(a?.group, "uyari");
-  assert.equal(a?.body, "ModPOS'ta elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin");
+  assert.equal(a?.body, "Eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin");
   // Bir fiyat işaretlendi (sayı düştü, en yeni aynı): kimlik aynı, zil yeniden yanmaz
   assert.equal(posBell("admin", { ...summary, count: 2 }, NOON)?.id, a?.id);
   // Yeni bir fiyat girdi: kimlik değişir

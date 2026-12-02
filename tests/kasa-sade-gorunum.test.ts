@@ -36,7 +36,7 @@ test("Fold: kapalıyken başlıkta dolu değerlerin özeti; turuncu / hata varsa
   assert.match(read("src/app/panel/kasa/fold.tsx"), /pointer-coarse:min-h-11/);
 });
 
-test("ModPOS Z: üç alan açık, seyrek alanlar katlı; geç raporda Z no zorunlu ve katın dışında", () => {
+test("Eski kasa Z: üç alan açık, seyrek alanlar katlı; geç raporda Z no zorunlu ve katın dışında", () => {
   assert.match(form, /const Z_EXTRA = \["zNo", "mealCard", "online", "other", "offRevenue", "discounts", "receipts"\] as const/);
   assert.match(form, /const zExtra = Z_EXTRA\.filter\(\(k\) => !\(isLate && k === "zNo"\)\);/);
   // Ödeme türleri Z'yi tutmuyorsa (hata katın içinde olabilir) kat açılır
@@ -108,7 +108,7 @@ test("Gönderilmiş rapor: fark bir kez, döküm katlı (devir tutmuyorsa açık
   assert.match(saved, /Rapor dökümü<\/span> · Z \{money\(report\.zTotal\)\}/);
 });
 
-test("Sayfa: personelin AsilPOS gününde fotoğraf kartı en üstte, sayımsız günde tek uyarı; ModPOS'ta zayi formdan önce", () => {
+test("Sayfa: personelin AsilPOS gününde fotoğraf kartı en üstte, sayımsız günde tek uyarı; eski kasada zayi formdan önce", () => {
   assert.match(page, /\{asilposState\.asilpos \? \(\n\s+<>\n\s+\{photoCard\}/);
   assert.match(page, /\{report \? form : null\}\n\s+\{outsCard\}\n\s+\{wasteCard\}\n\s+\{report \? null : form\}/);
   assert.doesNotMatch(page, /title="Kasa raporu AsilPOS'tan gelecek" text=\{ASILPOS_NO_COUNT_TEXT\}/, "alt başlığı tekrarlamaz");

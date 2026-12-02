@@ -119,7 +119,7 @@ export const STAFF_ROUTINE: { title: string; body: ReactNode; href: string; icon
     body: (
       <>
         <ModposOnly>
-          Kapanışta ModPOS&apos;tan ve banka POS&apos;tan (yazarkasa) Z raporunu alın, kasadaki nakdi sayın ve <StaffPath href="/panel/kasa" /> ekranına girin.
+          Kapanışta eski kasadan ve banka POS&apos;tan (yazarkasa) Z raporunu alın, kasadaki nakdi sayın ve <StaffPath href="/panel/kasa" /> ekranına girin.
           Kasada AsilPOS kullanılıyorsa </ModposOnly>
         AsilPOS&apos;ta <B>Günü kapat</B>&apos;a basın; rapor panele kendisi yazılır, siz Pavo&apos;dan gün sonu fişini (detaylı Z) alıp
         fotoğrafını <B>Gün sonu fotoğrafı</B> kartına eklersiniz.{" "}
@@ -176,7 +176,7 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: (
           <>
             <ModposOnly>
-              <StaffPath href="/panel/kasa" /> ekranında ModPOS Z raporunun ve banka POS Z raporunun (yazarkasa) fotoğrafını çekin; ModPOS&apos;un rakamları
+              <StaffPath href="/panel/kasa" /> ekranında eski kasa Z raporunun ve banka POS Z raporunun (yazarkasa) fotoğrafını çekin; eski kasanın rakamları
               forma dolar. Turuncu alanları fişle karşılaştırın; hiçbir şey kendiliğinden kaydedilmez, <B>Raporu gönder</B>&apos;e siz basarsınız. Sayılan
               nakdi, teslim edileni ve kasayı kimin saydığını yazın; satış dışında kasaya konan parayı (bozuk para, tahsilat, nakit bahşiş){" "}
               <B>Kasaya giren ekle</B> ile girin. Kasa farkı varsa nedenini nota yazın. Kasada AsilPOS kullanılıyorsa bunların hiçbiri yok:{" "}
@@ -205,7 +205,7 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             )}{" "}
             Elle yazarken <B>Günlük toplam</B> NET SATIŞ ya da TOPLAM satırıdır, <B>Z no</B> fiş no değildir, <B>Kredi kartı</B> K.KARTI satırıdır.{" "}
             <ModposOnly>
-              Kartın altında yazarkasanın kartı ModPOS&apos;taki kartla karşılaştırılır; farklıysa bir kart ödemesi başka türle girilmiş olabilir.{" "}
+              Kartın altında yazarkasanın kartı eski kasadaki kartla karşılaştırılır; farklıysa bir kart ödemesi başka türle girilmiş olabilir.{" "}
             </ModposOnly>
             Kasada AsilPOS kullanılıyorsa bu kart çıkmaz: Pavo&apos;nun gün sonu fişi{" "}
             <B>Gün sonu fotoğrafı</B> kartına eklenir.
@@ -328,8 +328,8 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: (
           <>
             <ModposOnly>
-              Kasada ModPOS kullanılıyorsa menüde satış fiyatı değişince ModPOS&apos;ta da elle değiştirilir. Bekleyenler{" "}
-              <StaffPath href="/panel/kasa/fiyatlar" /> ekranında, kasadaki adlarıyla durur; Bugün&apos;de satır olarak da çıkar. ModPOS&apos;ta değiştirdikçe
+              Kasada eski kasa kullanılıyorsa menüde satış fiyatı değişince eski kasada da elle değiştirilir. Bekleyenler{" "}
+              <StaffPath href="/panel/kasa/fiyatlar" /> ekranında, kasadaki adlarıyla durur; Bugün&apos;de satır olarak da çıkar. Eski kasada değiştirdikçe
               ürüne tek tek dokunun: satır listeden düşer, bildirimde <B>Geri al</B> vardır. Son işaretledikleriniz listenin üstünde{" "}
               {minutes(POS_UNDO_WINDOW_MS)} kalır, oradan da geri alırsınız; sonrasını yönetici geri alır. Her işaret adınızla kaydedilir.{" "}
             </ModposOnly>

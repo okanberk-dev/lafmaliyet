@@ -315,7 +315,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
               <span className="inline-flex items-center gap-1.5">
                 Saat başına gelire girmez
                 <InfoTip
-                  text={`Uzatmaların, rezervasyonsuz oturumların ve odadaki siparişlerin parası kasada (${till?.kasa ?? "ModPOS"}) alınır; hangi oturuma ait olduğu ayrılmıyor. Uygulama siparişleri bar ekranına “Masa” olarak gelir ve panel sipariş geçmişi tutmaz.`}
+                  text={`Uzatmaların, rezervasyonsuz oturumların ve odadaki siparişlerin parası kasada (${till?.kasa ?? "Eski kasa"}) alınır; hangi oturuma ait olduğu ayrılmıyor. Uygulama siparişleri bar ekranına “Masa” olarak gelir ve panel sipariş geçmişi tutmaz.`}
                 />
               </span>
             </DataRow>

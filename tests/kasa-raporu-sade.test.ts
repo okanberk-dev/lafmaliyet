@@ -40,11 +40,11 @@ test("rapor numarası: iş gününden KR-YYYYAAGG; e-posta konusu ve WhatsApp ba
   assert.equal(reportNo("2027-01-09"), "KR-20270109");
   assert.match(plain(reportSubject(day)), /^Kasa raporu KR-20261103 · 3 Kasım Salı · 6,25 ₺ fazla$/);
   assert.match(whatsappText(day, { by: "Başak" }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261103\*\n3 Kasım Salı · Başak/);
-  // Panel: pencere başlığı, liste satırı, gün görünümünün kayıtlı rapor kartı ve ladmin bölümü
+  // Panel: pencere başlığı, liste satırı, gün görünümünün kayıtlı rapor kartı ve Panelde yazılan rapor bölümü
   assert.ok(read("src/app/panel/kasa/cash-history.tsx").includes("title={open ? `Kasa raporu · ${reportNo(open.date)}` : \"\"}"));
   assert.ok(read("src/app/panel/kasa/cash-history.tsx").includes('<span className="tabular">{reportNo(report.date)}</span> · {whoOf(report)}'));
   assert.ok(read("src/app/panel/kasa/cash-form.tsx").includes("title={`Kasa raporu · ${reportNo(date)}`}"));
-  assert.ok(read("src/app/panel/kasa/ladmin-report.tsx").includes("Panelde yazılan kasa raporu ${reportNo(report.date)}"));
+  assert.ok(read("src/app/panel/kasa/ladmin-report.tsx").includes("Kasa raporu ${reportNo(report.date)}"));
   assert.ok(read("src/server/notify/cash-report-template.ts").includes("Gün sonu kasa raporu · ${esc(`${reportNo(f.date)}${branchPart(branchName)}`)}"));
 });
 
@@ -53,7 +53,6 @@ test("kontrol listesi: sorunsuz raporda boş; her uyarı tek satır, e-posta hat
   const checks = reportChecks({
     report: { ...day, card: 16_000, bankPos: 16_150.5 },
     carry: { date: "2026-11-03", prevDate: "2026-11-02", carry: 6_950, opening: 400, diff: -6_550, gapDays: 0 },
-    modposDiffs: [{ field: "zTotal", label: "Toplam satış", saved: 28_450.5, modpos: 28_500 }],
     emailError: "adres geçersiz",
   });
   assert.deepEqual(
@@ -62,8 +61,7 @@ test("kontrol listesi: sorunsuz raporda boş; her uyarı tek satır, e-posta hat
       ["email", "bad", "E-posta gitmedi: adres geçersiz"],
       ["payments", "warn", "Ödeme türleri toplamı 28.330 ₺: Z toplamından 120,50 ₺ az"],
       ["carry", "warn", "Açılış 400 ₺, 2 Kasım devri 6.950 ₺: 6.550 ₺ az"],
-      ["card", "warn", "Banka POS ModPOS kartından 150,50 ₺ fazla"],
-      ["modpos:zTotal", "warn", "ModPOS API'den farklı: Toplam satış 28.450,50 ₺ (ModPOS API'de 28.500 ₺)"],
+      ["card", "warn", "Banka POS eski kasa kartından 150,50 ₺ fazla"],
     ],
   );
   // Müdürün ve muhasebecinin penceresi: sabit metin zaten tam cümle, "E-posta gitmedi:" iki kez yazılmaz (bulgu 9)
@@ -77,6 +75,9 @@ test("pencere sade: üç rakam, tek Kontrol, döküm, kapalı Ayrıntılar; sat�
   const sheet = read("src/app/panel/kasa/report-sheet.tsx");
   for (const t of ['label="Toplam satış"', 'label="Sayılan nakit"', 'label="Kasa"', "Kontrol edilecek ${checks.length} konu", "Kontroller tamam", "Ayrıntılar"]) assert.ok(sheet.includes(t), t);
   const history = read("src/app/panel/kasa/cash-history.tsx");
-  for (const t of ["<ReportSheet", "modposDiffs={modposDays[open.date]?.diffs}"]) assert.ok(history.includes(t), t);
+  assert.ok(history.includes("<ReportSheet"));
+  // MK4-b1: "Eski kasa kaydından farklı" uyarısı ve rozeti kalktı
+  assert.ok(!history.includes("modposDiffs"), "farklı yazılan alan uyarısı için prop yok");
+  assert.doesNotMatch(history, /Eski kasa kaydından farklı|ModPOS API/);
   for (const t of ["<ModposDiffList", "<AsilposDiffList", "<CashBreakdown", "<DiffHeadline"]) assert.ok(!history.includes(t), `pencerede yok: ${t}`);
 });

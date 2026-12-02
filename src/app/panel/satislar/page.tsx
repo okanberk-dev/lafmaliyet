@@ -45,18 +45,18 @@ export const metadata: Metadata = { title: "Satışlar" };
  * gelince (bugün hiçbir ay) dördüncü cümle kendiliğinden kullanılır
  */
 const DESCRIPTION: Record<SalesSourceKind, string> = {
-  "modpos-rapor": "Ay sonunda ModPOS ürün satış raporunu yükleyin, eşleşmeyen ürünleri bağlayın.",
+  "modpos-rapor": "Ay sonunda eski kasa ürün listesini yükleyin, eşleşmeyen ürünleri bağlayın.",
   asilpos: "AsilPOS'un gün sonları her gece gelir; eşleşmeyen ürünleri bağlayın.",
-  gecis: "Geçiş ayı: önce ModPOS raporu, sonra AsilPOS gün sonları; eşleşmeyenleri bağlayın.",
-  "modpos-baglanti": "ModPOS bağlantısından kendiliğinden gelir; eşleşmeyen ürünleri bağlayın.",
+  gecis: "Geçiş ayı: önce eski kasa ürün listesi, sonra AsilPOS gün sonları; eşleşmeyenleri bağlayın.",
+  "modpos-baglanti": "Eski kasa bağlantısından kendiliğinden gelir; eşleşmeyen ürünleri bağlayın.",
 };
 
 /** Eski uzun açıklamalar: başlıktaki ⓘ "Nasıl çalışır?", kaynağa göre (docs/ASILPOS.md › Günlük satış) */
 const MORE: Record<SalesSourceKind, string> = {
-  "modpos-rapor": `ModPOS ürün satış raporu. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır ve sonraki aylarda otomatik uygulanır. ${RECIPE_COST_NOTE}`,
+  "modpos-rapor": `Eski kasa ürün listesi. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır ve sonraki aylarda otomatik uygulanır. ${RECIPE_COST_NOTE}`,
   asilpos: `AsilPOS'un gün sonlarından gelen ürün satışları, ay toplamı. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
-  gecis: `Geçiş ayı: geçiş gününden önceki günler ModPOS ürün satış raporundan, sonrası AsilPOS'un gün sonlarından. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
-  "modpos-baglanti": `ModPOS bağlantısından gelen ürün satışları. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
+  gecis: `Geçiş ayı: geçiş gününden önceki günler eski kasa ürün listesinden, sonrası AsilPOS'un gün sonlarından. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
+  "modpos-baglanti": `Eski kasa bağlantısından gelen ürün satışları. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
 };
 
 export default function SalesPage({ searchParams }: PageProps<"/panel/satislar">) {
@@ -360,7 +360,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
           tone="neutral"
           className="mt-4"
           title={`${channel.name} kanalında kasa satışı yok`}
-          text="ModPOS listesi ve ay bilgisi şubelerde yazılır; yüklemek için şube seçiciden şubeyi seçin."
+          text="Eski kasa ürün listesi ve ay bilgisi şubelerde yazılır; yüklemek için şube seçiciden şubeyi seçin."
         />
       ) : (
         <div className="mt-4 grid gap-4 xl:grid-cols-12">
@@ -385,7 +385,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
                 : asilpos?.source === "gecis" && switchDay && lastModpos
                   ? {
                       source: "gecis",
-                      throughHint: `Geçiş ayı: ModPOS listesi en çok ${dayRangeTR(`${month}-01`, lastModpos)} günlerini kapsar, AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılır. Liste daha kısaysa son gününü seçin; aradaki günler hiçbir kaynakta olmaz.`,
+                      throughHint: `Geçiş ayı: eski kasa ürün listesi en çok ${dayRangeTR(`${month}-01`, lastModpos)} günlerini kapsar, AsilPOS ${dayAblativeTR(switchDay)} itibaren sayılır. Liste daha kısaysa son gününü seçin; aradaki günler hiçbir kaynakta olmaz.`,
                     }
                   : null
             }

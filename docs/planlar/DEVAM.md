@@ -36,6 +36,16 @@ hücreleri `String(v)` ile); eski `packageSummary` testte referans. Kapalı ay �
 "1 Aralık 2026" beklentisi biçim denetimine çevrildi. Sürüm 0.8.3. Göç yok. Sıradaki: EX1 PR 10; sürüm 2'nin etkinleştirilmesi
 sahibin onayıyla.
 
+## MK4-b1 (2 Aralık 2026): panelde eski kasa metinleri (dal mk4b1-eski-kasa-metinleri)
+
+Yalnız metin, sürüm 0.8.2: [modpos-veri-aktarimi.md](modpos-veri-aktarimi.md) §5.1 ve [envanter](modpos-veri-aktarimi-envanter.md) §1–§2.
+Kasa adı değişmezi `src/lib/asilpos/kasa-adi.ts`'te tek yerde ("Eski kasa"); kodu okuyarak doğrulandı: değer veritabanına yazılmıyor,
+kasaya, siteye, mobil uygulamaya, e-postaya ya da dışa aktarım dosyasına yapısal alan olarak gitmiyor (yalnız okunacak metin olarak
+e-posta, WhatsApp, Excel ve asistan cevabına giriyor), karşılaştırması yalnız `kasaNameFilter` ve `combineTillPos`'ta; bu yüzden iç
+değer de değişti, saklanan değerler (`pos_source = 'modpos'`, `source: "modpos"`, `kaynak` değerleri) olduğu gibi. Kalkanlar: Kasa gün
+görünümünün Karşılaştırma bölümü, "farklı" rozeti ve uyarısı, föy uyarı / belgede olmayan alan / ham XML / gün açıkken alındı kartları,
+Ayarlar'daki "dönemini çek" yönlendirmesi. Ölü kalan saf yardımcılar (`compare.ts`, `cash-modpos.ts`) b4'te silinir. Sıradaki: MK4-b2.
+
 ## MK4-b tasarımı (1 Aralık 2026): ModPOS'un görünen izleri ve verisinin panele alınması (dal mk4b-modpos-veri-tasarim)
 
 Yalnız belge: [modpos-veri-aktarimi.md](modpos-veri-aktarimi.md) ve [envanter eki](modpos-veri-aktarimi-envanter.md);

@@ -311,7 +311,7 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
   line("Harcamalar (adet)", s.expenses, "Harcamalar sekmesi");
   line("Harcamalar toplamı", s.expenseTotal, "", MONEY);
   line("Kasa raporu olan gün", s.cashDays, "Kasa raporları sekmesi (şube şube)");
-  line("ModPOS Z toplamı", s.zTotal, "", MONEY);
+  line("Kasa Z toplamı", s.zTotal, "", MONEY);
   line("Yazarkasa (banka POS) Z toplamı", s.okcTotal, "Girilen yazarkasa Z'lerinin toplamı", MONEY);
   for (const v of s.vatByRate) line(`Yazarkasa KDV %${v.rate}`, v.vat, `Satış (KDV dahil) ${tl(v.total, 2)}`, MONEY);
   line("Sabit giderlerin aylık karşılığı", s.fixedMonthly, "Sabit giderler sekmesi", MONEY);
@@ -391,8 +391,8 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
   const cashCols: Col[] = [
     { key: "date", header: "Gün", width: 12, fmt: DATE },
     { key: "branch", header: "Şube", width: 14 },
-    { key: "zNo", header: "ModPOS Z no", width: 10 },
-    { key: "zTotal", header: "ModPOS Z toplamı", fmt: MONEY },
+    { key: "zNo", header: "Kasa Z no", width: 10 },
+    { key: "zTotal", header: "Kasa Z toplamı", fmt: MONEY },
     { key: "cash", header: "Nakit", fmt: MONEY },
     { key: "card", header: "Kart", fmt: MONEY },
     { key: "mealCard", header: "Yemek kartı", fmt: MONEY },
@@ -473,7 +473,7 @@ export function packageMailLines(d: Pick<PackageData, "month" | "closed">, s: Pa
     `${s.invoices} fatura · ödenecek ${tl(s.invoicePayable, 2)} (KDV ${tl(s.invoiceVat, 2)})`,
     ...(s.heldInvoices ? [`${s.heldInvoices} fatura kapalı döneme düştü, karar bekliyor; toplama girmedi`] : []),
     `${s.expenses} harcama · ${tl(s.expenseTotal, 2)}`,
-    `${s.cashDays} günlük kasa raporu · ModPOS Z ${tl(s.zTotal, 2)} · yazarkasa Z ${tl(s.okcTotal, 2)}`,
+    `${s.cashDays} günlük kasa raporu · kasa Z ${tl(s.zTotal, 2)} · yazarkasa Z ${tl(s.okcTotal, 2)}`,
     ...s.vatByRate.map((v) => `Yazarkasa KDV %${v.rate}: ${tl(v.vat, 2)} (satış ${tl(v.total, 2)})`),
     `Sabit giderlerin aylık karşılığı ${tl(s.fixedMonthly, 2)}`,
     d.closed ? `Dönem panelde ${dateTR(d.closed.at.slice(0, 10))} tarihinde kapatıldı.` : "Dönem panelde henüz kapatılmadı.",

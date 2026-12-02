@@ -282,7 +282,7 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     assert.equal(await session.verifySession(String(r.body.belirtec)), null, "oturum yerine geçmez");
   });
 
-  test("Bilgisayara kur Tuzla'yı hazırlar: kasa programı ModPOS kalsa da listede, eski tek deneme günü 'boş'", async () => {
+  test("Bilgisayara kur Tuzla'yı hazırlar: kasa programı eski kasa kalsa da listede, eski tek deneme günü 'boş'", async () => {
     // ladmin'den reddedilir, hiçbir şey yazılmaz (K-C); konsoldan geçer
     await signIn("ana");
     assert.deepEqual(await branches.sendBranchInstall({ id: "tuzla", email: "tuzla@ornek.com" }), { ok: false, error: KONSOLDA_YAPILIR });
@@ -298,7 +298,7 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     assert.equal((await kasa.loadKasaDurumu("tuzla", db)).durum, "bekliyor");
   });
 
-  test("bağla: süresi geçmiş, başka amaçlı ya da başka kasanın belirteci 401; kapalı ve hazırlanmamış ModPOS şubesi 409", async () => {
+  test("bağla: süresi geçmiş, başka amaçlı ya da başka kasanın belirteci 401; kapalı ve hazırlanmamış eski kasa şubesi 409", async () => {
     const sv = (await db.select().from(s.users).where(eq(s.users.id, ids.ana)))[0].sessionVersion;
     const old = await session.signKasaAcilis({ sub: String(ids.ana), sv, kasa: KASA_A.kimlik }, new Date(Date.now() - 16 * 60_000));
     const pending = await session.signPending({ sub: String(ids.ana), sv, next: "" });
@@ -315,7 +315,7 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     const modpos = await call("bagla", { belirtec: g.body.belirtec, sube: "bodrum", kasa: KASA_A });
     assert.deepEqual([modpos.status, modpos.body.error], [409, "sube_hazir_degil"]);
     // Kasaya giden metin adres yazmaz, "Yönetim konsolu" der
-    assert.equal(modpos.body.mesaj, "Bodrum şubesinin kasa programı ModPOS ve şube kasa kurulumu için hazırlanmadı: Yönetim konsolu › Şubeler ve kasalar › Bilgisayara kur");
+    assert.equal(modpos.body.mesaj, "Bodrum şubesinin kasa programı eski kasa ve şube kasa kurulumu için hazırlanmadı: Yönetim konsolu › Şubeler ve kasalar › Bilgisayara kur");
     assert.equal((await call("bagla", { belirtec: g.body.belirtec, sube: "yok-boyle", kasa: KASA_A })).status, 404);
     assert.equal(await stateOf("asilpos.kasa:fethiye"), undefined, "hiçbir şey yazılmadı");
     // Oturum sürümü değişince (parola değişti, oturumlar kapatıldı) belirteç geçmez

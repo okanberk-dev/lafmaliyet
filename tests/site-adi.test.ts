@@ -36,7 +36,7 @@ test("eşleme listesi: kimlikler tekil, adlar boysuz ve birbirinden ayrı, öner
     assert.match(p.id, /^mnu-\d{4}$/);
     assert.equal(nameProblem(p.proposed), null, p.id);
     assert.ok(!p.proposed.split(/\s+/).some((w) => SIZE.has(w.toLocaleLowerCase("tr-TR"))), `${p.id}: boy adda olmaz (${p.proposed})`);
-    assert.ok(!p.modpos.split(/\s+/).some((w) => SIZE.has(w.toLocaleLowerCase("tr-TR"))), `${p.id}: ModPOS yazımı da boysuz`);
+    assert.ok(!p.modpos.split(/\s+/).some((w) => SIZE.has(w.toLocaleLowerCase("tr-TR"))), `${p.id}: eski kasa yazımı da boysuz`);
     assert.notEqual(p.proposed, p.current, p.id);
   }
   const keys = MODPOS_NAME_LIST.map((p) => siteNameKey(p.proposed));

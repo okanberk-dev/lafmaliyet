@@ -150,7 +150,7 @@ describe("şube ayarları 2. tur: veritabanında", { skip: !SERVER_URL && "SUBE_
     forgetPosBranches();
     try {
       assert.equal(await switchDayOf("tuzla", db), null, "Marina'nın günü Tuzla'ya geçmez");
-      assert.equal(await switchDayOf("marina", db), null, "kasası ModPOS olan şubenin günü sayılmaz");
+      assert.equal(await switchDayOf("marina", db), null, "kasası eski kasa olan şubenin günü sayılmaz");
       await assert.rejects(writeAsilposSwitchDay(db, users.ali, "marina", "2026-11-23", "2026-11-25"), /kasası AsilPOS değil/);
     } finally {
       await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, "tuzla"));
@@ -315,7 +315,7 @@ describe("şube ayarları 2. tur: veritabanında", { skip: !SERVER_URL && "SUBE_
     }
   });
 
-  test("ModPOS ay yedeği şube başına okunur: Tuzla kapalıyken 'aynı' Bodrum da kapalı; ayrılan Marina kendi değeriyle", async () => {
+  test("Eski kasa ay yedeği şube başına okunur: Tuzla kapalıyken 'aynı' Bodrum da kapalı; ayrılan Marina kendi değeriyle", async () => {
     // Ekrandaki anahtar ve yazan eylem kaldırıldı (docs/planlar/modpos-kaldirma.md › C1): değer doğrudan yazılır, okuma kalır
     const { putBranchSetting } = await import("../src/server/branch-settings");
     const { loadModposFallback, modposFallbackBranches } = await import("../src/server/modpos/fallback");
@@ -378,6 +378,6 @@ describe("şube ayarları 2. tur: veritabanında", { skip: !SERVER_URL && "SUBE_
       me = users.ali;
     }
     assert.deepEqual((await rowOf(TILL_DEVICE_GROUP.id, "marina"))?.value, { device: "tokenx", registerNo: "AB 123", bank: null });
-    assert.equal(await rowOf(MODPOS_GROUP.id, "bodrum"), null, "Bodrum'un ModPOS satırı yok (örtük aynı)");
+    assert.equal(await rowOf(MODPOS_GROUP.id, "bodrum"), null, "Bodrum'un eski kasa satırı yok (örtük aynı)");
   });
 });
