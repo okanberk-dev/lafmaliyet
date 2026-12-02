@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { startStockLedger, stopStockLedger } from "@/server/actions/stok-defteri";
+import { acceptInvoicesToStock, pullInvoicesNow, startStockLedger, stopStockLedger, undoZeroFill, zeroRemainingCounts } from "@/server/actions/stok-defteri";
 
 /**
  * Sürekli stoğu başlat (yönetici; docs/STOK-DEFTERI.md): onay penceresi başlangıç sayımını, ilk günü ve geri alınamaz
@@ -64,5 +64,120 @@ export function StopLedgerButton({ branchId, branchName }: { branchId: string; b
         pending={pending}
       />
     </>
+  );
+}
+
+/**
+ * "Kalan kalemleri 0 say" (yönetici, onaylı; ST1-5a): eksik sayımın boş kalemlerine 0 yazar. Onay penceresi kaç kalemin
+ * sıfırlanacağını, neden gerektiğini (boş "sayılmadı"dır, tam sayım olmadan sürekli stok başlamaz) ve geri alınabileceğini söyler.
+ */
+export function ZeroRemainingButton({ branchId, month, monthName, missing, names }: { branchId: string; month: string; monthName: string; missing: number; names: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useActionTransition();
+  function confirm() {
+    start(async () => {
+      const res = await zeroRemainingCounts({ branchId, month });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setOpen(false);
+      toast.success(`${res.data.count} kalem 0 sayıldı`, { description: "Yanlışsa Eldeki stok'tan boşa döndürebilirsiniz." });
+    });
+  }
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Kalan kalemleri 0 say
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={confirm}
+        title={`${monthName} sayımında kalan ${missing} kalem 0 sayılsın mı?`}
+        description={
+          <>
+            Boş kalan kalemlere 0 yazılır{names.length ? ` (${names.join(", ")}${missing > names.length ? " ve diğerleri" : ""})` : ""}. Boş “sayılmadı” demektir ve sürekli stok tam sayım olmadan başlamaz;
+            0 ise o kalem stokta yok sayılır, satışta eksiye düşebilir. Gerçekten bitmemiş kalem varsa önce onu sayın. Yazılan sıfırlar sürekli stok başlamadan
+            boşa döndürülebilir.
+          </>
+        }
+        confirmLabel="0 say"
+        pending={pending}
+      />
+    </>
+  );
+}
+
+/** "Kalan kalemleri 0 say"ı geri al (yönetici): sıfırlananlar boşa döner; sonradan düzeltilen satıra dokunulmaz */
+export function UndoZeroFillButton({ branchId, fillId }: { branchId: string; fillId: number }) {
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useActionTransition();
+  function confirm() {
+    start(async () => {
+      const res = await undoZeroFill({ branchId, fillId });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setOpen(false);
+      toast.success(`${res.data.removed} kalem boşa döndürüldü`);
+    });
+  }
+  return (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        Boşa döndür
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={confirm}
+        title="Sıfırlanan kalemler boşa dönsün mü?"
+        description="“Kalan kalemleri 0 say” ile yazılan 0'lar silinir, o kalemler yeniden “sayılmadı” olur. Sonradan sayılıp düzeltilmiş kaleme dokunulmaz."
+        confirmLabel="Boşa döndür"
+        pending={pending}
+      />
+    </>
+  );
+}
+
+/** Bekleyen faturayı stoğa ekle (yönetici): satır satır (`invoiceId`) ya da toplu (`null`: bekleyenlerin hepsi) */
+export function AcceptInvoiceButton({ branchId, invoiceId, count }: { branchId: string; invoiceId: number | null; count?: number }) {
+  const [pending, start] = useActionTransition();
+  function accept() {
+    start(async () => {
+      const res = await acceptInvoicesToStock({ branchId, invoiceIds: invoiceId === null ? null : [invoiceId] });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(res.data.added === 1 ? "Fatura stoğa eklendi" : `${res.data.added} fatura stoğa eklendi`);
+    });
+  }
+  return (
+    <Button variant="secondary" size="sm" onClick={accept} disabled={pending}>
+      {invoiceId === null ? `Hepsini stoğa ekle${count ? ` (${count})` : ""}` : "Stoğa ekle"}
+    </Button>
+  );
+}
+
+/** "Faturaları şimdi çek" (yönetici): şubenin Paraşüt hesabını bekletmeden eşitler; günlük otomatik çekim sürer */
+export function PullInvoicesButton({ branchId }: { branchId: string }) {
+  const [pending, start] = useActionTransition();
+  function pull() {
+    start(async () => {
+      const res = await pullInvoicesNow({ branchId });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Faturalar çekildi", { description: res.data.summary });
+    });
+  }
+  return (
+    <Button variant="secondary" onClick={pull} disabled={pending} title="Faturaları günlük otomatik çekimi beklemeden şimdi alır. Arka arkaya en az 2 dakika arayla.">
+      {pending ? "Çekiliyor…" : "Faturaları şimdi çek"}
+    </Button>
   );
 }

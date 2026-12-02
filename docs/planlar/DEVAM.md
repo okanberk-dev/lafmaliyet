@@ -9,6 +9,19 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ST1-5a (2 Aralık 2026): stok paketi 1, ortalama maliyet, fatura→stok şube ayarı, geçmiş dönem raporu (dal st1-5a-stok-paketi)
+
+Kaynak: `lafmaliyet-ekler/stok-sayim-kasim-kesif.md` §3.3, §4.2, §6 (PR-1 + PR-2 + ST1-6c). Saf: `src/lib/stok-defteri/kabul.ts` (ayarın
+tarihli kuralı, kabul ayrımı), `donem.ts` (rapor çekirdeği), `eldeki.ts` (`weightedAvgUnitCost`, `lastEntryCost`, `recipelessCounted`),
+`baslangic.ts` (`sheetCounts`, `incompleteCountOf`, eksik sayım iletisi). Okuyucu: `stok-defteri-giris.ts` (ayar + kabul; ayar hiç
+kapanmadıysa satırlar aynı dizi), `stok-defteri-donem.ts` (rapor; modelin ay satışı + reçete + zayi), `stok-defteri.ts` (görünüm
+alanları). Eylemler `src/server/actions/stok-defteri.ts` (`zeroRemainingCounts`, `undoZeroFill`, `acceptInvoicesToStock`,
+`pullInvoicesNow`) ve `branch-settings.ts` (`saveInvoiceToStock`). Kararlar: kabul edilen fatura **kabul gününden** girer (geçmiş zıplamaz);
+ayar tarihi **faturanın tarihine** bakar; ayar kartı "şubeye fatura geliyor" (`invoiceSourceOf`: hesap ayarlı VE hesap şubenin kendisi ya da
+şubeye seçilmiş fatura var) olunca görünür, bugünkü canlıda Marina'da görünmez; geçmiş dönem raporunda faturayla giren ayara bağlı değil.
+Göç 0112 (`stock_invoice_accepts`, `stock_count_zero_fills`; yalnız ekleme). Sürüm 0.11.0. Gelir-gider ve kapalı aylar değişmedi.
+Testler `tests/stok-defteri-paket.test.ts`, `tests/stok-defteri-paket-db.test.ts`.
+
 ## KALANLAR 1 Aralık (1 Aralık 2026): durum belgesi (dal kalanlar-1-aralik)
 
 Yalnız belge: [KALANLAR.md](../../KALANLAR.md) 1 Aralık 14:20 durumuna getirildi (30 Kasım 21:00'den beri birleşenler, açık PR yok,

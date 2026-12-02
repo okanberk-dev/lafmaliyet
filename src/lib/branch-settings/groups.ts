@@ -22,6 +22,7 @@ import { menuKaynagiOku, type MenuKaynagi } from "@/lib/menu/pos-menu";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU } from "@/lib/asilpos/eski-adlar";
 import { clockSuffixTR } from "@/lib/reminders";
+import { invoiceToStockOn, readInvoiceToStock, type InvoiceToStockChange } from "@/lib/stok-defteri/kabul";
 import { PRESET_KEYS, PRESET_LABELS, presetText, shiftPresetsError, validPresetMinutes, type SavedShiftPreset } from "@/lib/vardiya";
 
 type Env = Record<string, string | undefined>;
@@ -329,6 +330,36 @@ export const BLIND_COUNT_GROUP: BranchSettingGroup<BlindCountSetting> = {
   summary: (v) => (v.enabled === null ? "varsayılan" : v.enabled ? "açık" : "kapalı"),
 };
 
+/** Şubenin sürekli stok ayarı: faturayla stok girişi, günden itibaren (tarihli) */
+export interface StockLedgerSetting extends Record<string, unknown> {
+  /**
+   * Faturayla stok girişi değişiklikleri, gün sırasıyla ("şu günden itibaren aç / kapa"). Hiç değişiklik yoksa AÇIK: şubenin
+   * eşlenmiş fatura kalemleri kendi gününde stoğa girer (kural src/lib/stok-defteri/kabul.ts)
+   */
+  invoiceToStock: InvoiceToStockChange[];
+}
+
+/**
+ * Sürekli stok (docs/STOK-DEFTERI.md › Faturayla stok girişi; ST1-5a): şube sahibi (yönetici) faturanın stoğa otomatik
+ * girmesini açıp kapatır. Kapalı günün faturası "Bekleyen girişler"de "Stoğa ekle bekliyor" durur. Ayar TARİHLİ: değişince
+ * önceki girişler kalır, defterin geçmişi zıplamaz. Şubenin kendisinin, "aynı" sunulmaz; kart yalnız şubenin fatura
+ * bağlantısı varsa görünür. Aynı gruba sonraki sürümler (mal girişi kipi, ST1-4) eklenir
+ */
+export const STOCK_LEDGER_GROUP: BranchSettingGroup<StockLedgerSetting> = {
+  id: "stok.defter",
+  label: "Faturayla stok girişi",
+  description: "Faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi; kapatırsanız siz “Stoğa ekle” dersiniz.",
+  linkable: false,
+  legacy: "default",
+  legacyKey: null,
+  secretFields: [],
+  read: (raw) => ({ invoiceToStock: readInvoiceToStock(raw.invoiceToStock) }),
+  summary: (v) => (v.invoiceToStock.length ? (v.invoiceToStock.at(-1)!.on ? "açık" : "kapalı") : "açık (varsayılan)"),
+};
+
+/** Ayarın o günkü durumu (kısayol; kural kabul.ts) */
+export const stockLedgerInvoiceOn = (v: Pick<StockLedgerSetting, "invoiceToStock">, day: string) => invoiceToStockOn(v.invoiceToStock, day);
+
 /** Şubenin hazır vardiyaları (sabahçı / akşamcı) */
 export interface ShiftPresetSetting extends Record<string, unknown> {
   /**
@@ -406,6 +437,7 @@ export const BRANCH_SETTING_GROUPS = [
   BLIND_COUNT_GROUP,
   SHIFT_PRESET_GROUP,
   POS_MENU_GROUP,
+  STOCK_LEDGER_GROUP,
 ] as const;
 
 export type BranchSettingGroupId = (typeof BRANCH_SETTING_GROUPS)[number]["id"];

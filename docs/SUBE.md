@@ -492,6 +492,7 @@ yazma `src/server/branch-settings.ts`.
 | `kasa.kor` Kör sayım | açık / kapalı ([KASA-RAPORU.md](KASA-RAPORU.md#kör-sayım)): personel önce sayılan nakdi kilitler, fark sonra görünür | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan: eski kasa kullanan şubede açık, AsilPOS'un şubesinde kapalı |
 | `vardiya.hazir` Hazır vardiyalar | sabahçı ve akşamcı: kullanılıyor mu, başlangıç ve bitiş ([VARDIYA.md](VARDIYA.md#şube-ayarı-26-kasım-2026)); Vardiya ekranının S / A düğmeleri, "s" / "a" kısaltması, yazarak doldurma, PDF ve asistanın vardiya kartı | hayır: saatler şubenin açılışına bağlı (Tuzla ile Marina'nınki bugün de ayrı) | yok; seçilmemişken bugünkü sabit saatler (`SHIFT_PRESETS`: Tuzla 09:00–18:00 / 16:00–01:00, Marina 09:30–18:30 / 13:00–22:00, öbür şubede hazır vardiya yok) |
 | `pos.menu` Menünün kaynağı | kip: kasa ürünü ve fiyatı nereden alır (`site`, `karma`, `panel`; [ASILPOS.md](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)). Şube ayarları › AsilPOS › "Menünün kaynağı" kartında yalnız yönetici değiştirir: `site` ↔ `karma` serbest, `panel` kasanın engelsiz ve taze geçiş raporuyla ([ASILPOS.md › Kasanın geçiş raporu](ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026)) | hayır: bir şubenin kipi öbürünü izlemez | yok; satırı olmayan şube `site` (bugünkü davranış) |
+| `stok.defter` Faturayla stok girişi | faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi: **tarihli** değişiklik listesi ("şu günden itibaren aç / kapa"; [STOK-DEFTERI.md](STOK-DEFTERI.md#9-faturayla-stok-girişi-şube-ayarı)). Şube ayarları kartı yalnız şubeye fatura geliyorsa görünür; yalnız yönetici | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan AÇIK (bugünkü davranış: eşlenmiş kalem faturanın gününde girer) |
 
 - **"Diğer şubeyle aynı"**: açıkken şube kendi değerini tutmaz (satırda `same_as`), bağlandığı şubenin değerini kullanır;
   değer tek yerden düzenlenir. Kapatılınca o anki değer şubeye kopyalanır, sonra ayrı düzenlenir. Gizli alanlar
@@ -1385,7 +1386,7 @@ süzülmesini ve şube görünümünde maliyeti kurdu. Şube başına eski kasa 
 **Şube kapsamı ve şube başına ayarlar (24–25 Kasım 2026): bilerek sonraya kalanlar** (gerekçeleriyle):
 
 - **Şube başına ayar grupları**: `kasa.rapor`, `kasa.calisan`, `parasut`, `komisyon`, `pos.lafpos`, `modpos`,
-  `isletme.takvim`, `kasa.cihaz`, `kasa.kor` ve `vardiya.hazir` (hazır vardiya saatleri, 26 Kasım 2026) kuruldu
+  `isletme.takvim`, `kasa.cihaz`, `kasa.kor`, `vardiya.hazir` (hazır vardiya saatleri, 26 Kasım 2026) ve `stok.defter` (faturayla stok girişi, 2 Aralık 2026) kuruldu
   (yukarıda). Kalanlar: **uyarı sesi saatleri** (tarayıcıda ve `public/sw.js`'te
   sabit, 09:00–01:00: alt sınır 25 Kasım'da en erken açılışa çekildi, denetim bulguları 45 ve 99,
   [HATIRLATICILAR.md](HATIRLATICILAR.md#uyarı-seslerinin-sınırı-23-kasım-2026); şube başına olması Çalışma takvimine

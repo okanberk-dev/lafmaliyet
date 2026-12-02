@@ -9,6 +9,9 @@ import type { Unit } from "@/lib/calc/types";
 /** Eldeki stok ekranının adresi (Stok sayımı'nın alt ekranı; menüde ayrı satır yok, tasarım §11) */
 export const STOCK_LEDGER_PATH = "/panel/sayim/eldeki";
 
+/** Geçmiş dönem defter raporunun adresi (iki tam sayım arası; ST1-5a, yalnız yönetici) */
+export const STOCK_PERIOD_PATH = "/panel/sayim/gecmis-donem";
+
 /** Hareket türleri (tasarım §4.3). ST1-1 yalnız `baslangic` üretir; öbürleri sonraki PR'larda gelir */
 export const LEDGER_MOVE_KINDS = [
   "baslangic",

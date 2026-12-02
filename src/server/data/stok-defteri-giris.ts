@@ -8,7 +8,21 @@ import { GOODS_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
 import { LINKABLE_CATEGORIES } from "@/lib/invoice-linking";
 import { parseIgnored, parseIgnoredSuppliers } from "@/lib/product-ignore";
 import { addDays } from "@/lib/reminders";
-import { emptyPendingRaw, invoiceMoves, type InvoiceInfo, type InvoiceMoves, type PendingRaw, type PendingRawLine } from "@/lib/stok-defteri";
+import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
+import {
+  emptyPendingRaw,
+  invoiceMoves,
+  invoiceToStockAlwaysOn,
+  splitInvoiceEntries,
+  type InvoiceAccepts,
+  type InvoiceInfo,
+  type InvoiceMoves,
+  type InvoiceToStockChange,
+  type PendingRaw,
+  type PendingRawLine,
+  type WaitingInvoice,
+} from "@/lib/stok-defteri";
+import { resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { PRODUCT_IGNORE_KEY, SUPPLIER_IGNORE_KEY } from "@/server/parasut/keys";
 
@@ -40,21 +54,46 @@ async function stateValue(db: Reader, key: string): Promise<unknown> {
   return row?.value ?? null;
 }
 
+/** Şubenin kabul ettiği faturalar (fatura kimliği → kabul günü): "Faturayla stok girişi" kapalıyken yönetici "Stoğa ekle" demişti */
+export async function loadInvoiceAccepts(db: Reader, branchId: string): Promise<Map<number, string>> {
+  const rows = await db
+    .select({ invoiceId: s.stockInvoiceAccepts.invoiceId, acceptedOn: s.stockInvoiceAccepts.acceptedOn })
+    .from(s.stockInvoiceAccepts)
+    .where(eq(s.stockInvoiceAccepts.branchId, branchId));
+  return new Map(rows.map((r) => [r.invoiceId, r.acceptedOn]));
+}
+
 /**
  * Şubenin dönem içindeki (`startsOn`–`to`) fatura girişleri ve bekleyenleri. `open`: bekleyenler yalnız açık dönemde
- * okunur (durdurulan dönemin dondurulmuş görünümüne iş bekleyen satır eklenmez)
+ * okunur (durdurulan dönemin dondurulmuş görünümüne iş bekleyen satır eklenmez). `setting`: şubenin "Faturayla stok girişi"
+ * değişiklikleri (verilmezse şube ayarından okunur): faturanın gününde kapalıysa kalemler girmez, kabul edilmedikçe
+ * "Stoğa ekle bekliyor" durur (src/lib/stok-defteri/kabul.ts). Hiç kapanmamış ayarda satırlar AYNEN geçer: sonuç bit düzeyinde
+ * ayardan önceki okuyucunun sonucudur.
  */
-export async function loadLedgerInflows(a: { branchId: string; startsOn: string; to: string; open: boolean; db?: DB }): Promise<LedgerInflows> {
+export async function loadLedgerInflows(a: { branchId: string; startsOn: string; to: string; open: boolean; setting?: readonly InvoiceToStockChange[]; db?: DB }): Promise<LedgerInflows> {
   const db = a.db ?? getDb();
   const { branchId, startsOn, to } = a;
   const inv = s.invoices;
+  const changes = a.setting ?? (await resolveBranchSetting(STOCK_LEDGER_GROUP, branchId, db)).value.invoiceToStock;
   // Dönemin günleri ve şubenin faturaları: giriş sorgusunun ek koşulu (süzgeç ortak)
-  const rows = await queryLotRows(db, and(eq(inv.branchId, branchId), gte(inv.date, startsOn), lte(inv.date, to)));
-  const moves = invoiceMoves(rows);
-  const ids = [...new Set(rows.map((r) => r.invoiceId))];
+  const all = await queryLotRows(db, and(eq(inv.branchId, branchId), gte(inv.date, startsOn), lte(inv.date, to)));
+  const accepts: InvoiceAccepts = invoiceToStockAlwaysOn(changes) ? new Map() : await loadInvoiceAccepts(db, branchId);
+  const { entering, waiting } = splitInvoiceEntries(all, changes, accepts, to);
+  const moves = invoiceMoves(entering);
+  const ids = [...new Set([...entering.map((r) => r.invoiceId), ...waiting.map((w) => w.invoiceId)])];
   const infos = ids.length ? await db.select({ id: inv.id, supplier: inv.supplier, invoiceNo: inv.invoiceNo, date: inv.date }).from(inv).where(inArray(inv.id, ids)) : [];
   const invoiceInfo = new Map<number, InvoiceInfo>(infos.map((i) => [i.id, { supplier: i.supplier, invoiceNo: i.invoiceNo, date: i.date }]));
-  return { ...moves, invoiceInfo, pending: a.open ? await loadPendingInflows(db, branchId, startsOn, to) : emptyPendingRaw() };
+  const pending = a.open ? await loadPendingInflows(db, branchId, startsOn, to) : emptyPendingRaw();
+  if (a.open) pending.kabul = waitingLines(waiting, invoiceInfo);
+  return { ...moves, invoiceInfo, pending };
+}
+
+/** Kabul bekleyen faturaların ham satırları (Bekleyen girişler'in `kabul` türü): fatura başına bir satır */
+function waitingLines(waiting: readonly WaitingInvoice[], info: ReadonlyMap<number, InvoiceInfo>): PendingRawLine[] {
+  return waiting.map((w) => {
+    const i = info.get(w.invoiceId);
+    return { key: String(w.invoiceId), name: i?.supplier ?? `Fatura ${w.invoiceId}`, invoices: 1, lines: w.lines, first: w.date, last: w.date, invoiceNo: i?.invoiceNo ?? null };
+  });
 }
 
 /**

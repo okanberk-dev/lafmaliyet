@@ -127,13 +127,15 @@ export function supersedeManual<T extends InvoiceLinkedEntry>(manual: readonly T
  * `carpan` bağlantının çarpanı onay bekliyor ya da fiyatı reddedildi; `okunmadi` e-faturanın kalemleri henüz okunmadı;
  * `elle` elle girilmiş mal alışı faturasının kalemi yok; `birim` miktar malzemenin birimine çevrilemiyor (çarpan geçersiz
  * ya da malzemenin birimi sayımdan sonra başka aileye çevrildi); `gec` başlangıçtan önceki tarihli fatura başlangıçtan
- * sonra geldi (bilgi: mal o sayımda zaten sayıldı)
+ * sonra geldi (bilgi: mal o sayımda zaten sayıldı); `kabul` şubenin "Faturayla stok girişi" ayarı o günde kapalıydı: fatura
+ * "Stoğa ekle bekliyor" (yönetici kabul edince girer; src/lib/stok-defteri/kabul.ts)
  */
-export const PENDING_ENTRY_KINDS = ["eslesmedi", "sube-yok", "carpan", "okunmadi", "elle", "birim", "gec"] as const;
+export const PENDING_ENTRY_KINDS = ["kabul", "eslesmedi", "sube-yok", "carpan", "okunmadi", "elle", "birim", "gec"] as const;
 export type PendingEntryKind = (typeof PENDING_ENTRY_KINDS)[number];
 
 /** Türün ekrandaki adı */
 export const PENDING_ENTRY_LABEL: Record<PendingEntryKind, string> = {
+  kabul: "Stoğa ekle bekliyor",
   eslesmedi: "Hammaddeye bağlı değil",
   "sube-yok": "Faturanın şubesi seçilmedi",
   carpan: "Çarpan onayı bekliyor",
@@ -148,6 +150,8 @@ export const PENDING_ENTRY_LABEL: Record<PendingEntryKind, string> = {
  * fatura "kontrol bekleyen" değildir (o süzgeç yalnız kategorisi tahminle yazılanları tutar): süzgeçsiz listeye gider
  */
 export const PENDING_ENTRY_ACTION: Record<PendingEntryKind, { href: string; label: string } | null> = {
+  // Kabul düğmesi ekranda (satır satır ve toplu "Stoğa ekle"), başka ekrana gitmez
+  kabul: null,
   eslesmedi: { href: "/panel/parasut", label: "Paraşüt › hammaddeye bağla" },
   "sube-yok": { href: "/panel/faturalar?sube=hepsi#subesiz", label: "Faturanın şubesini seç" },
   carpan: { href: "/panel/parasut", label: "Paraşüt › fiyat onayı" },
@@ -182,11 +186,13 @@ export interface PendingRawLine {
 
 export type PendingRaw = Record<PendingEntryKind, PendingRawLine[]>;
 
-export const emptyPendingRaw = (): PendingRaw => ({ eslesmedi: [], "sube-yok": [], carpan: [], okunmadi: [], elle: [], birim: [], gec: [] });
+export const emptyPendingRaw = (): PendingRaw => ({ kabul: [], eslesmedi: [], "sube-yok": [], carpan: [], okunmadi: [], elle: [], birim: [], gec: [] });
 
 /** Ekranda bekleyen satır */
 export interface PendingEntry {
   kind: PendingEntryKind;
+  /** Satırın anahtarı (ham satırınki): `kabul` türünde fatura kimliği (kabul düğmesi bununla çağırır) */
+  key: string;
   /** Satır başlığı: ürün adı ya da fatura ("Kavurucu · 12 Aralık") */
   title: string;
   /** Ne olduğu ve ne yapılacağı (tek cümle) */
@@ -208,7 +214,14 @@ const days = (first: string, last: string) => (first === last ? dayMonthTR(first
 export function buildPendingEntries(raw: PendingRaw): PendingEntry[] {
   const out: PendingEntry[] = [];
   const add = (kind: PendingEntryKind, l: PendingRawLine, title: string, reason: string) =>
-    out.push({ kind, title, reason, invoices: l.invoices, lines: l.lines, first: l.first, last: l.last, info: kind === "gec" });
+    out.push({ kind, key: l.key, title, reason, invoices: l.invoices, lines: l.lines, first: l.first, last: l.last, info: kind === "gec" });
+  for (const l of raw.kabul)
+    add(
+      "kabul",
+      l,
+      invoiceTitle(l),
+      "Faturayla stok girişi o gün kapalıydı: kalemleri stoğa girmedi. “Stoğa ekle” deyince bugünden girer; eklemezseniz stok olduğundan düşük görünür.",
+    );
   for (const l of raw.eslesmedi)
     add("eslesmedi", l, l.name, "Paraşüt ürünü bir hammaddeye bağlı değil: kalemi stoğa girmedi. Bağlanınca kendi gününe girer.");
   for (const l of raw["sube-yok"])

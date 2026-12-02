@@ -9,6 +9,7 @@ import { MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { ButtonLink } from "@/components/ui/button";
+import { Notice, NoticeLink } from "@/components/ui/notice";
 import { PageSkeleton } from "@/components/ui/misc";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { countFactor, shiftMonth } from "@/lib/calc/engine";
@@ -231,6 +232,17 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
       />
       {/* Şube seçiliyken: Stok değeri alanının kipi (şube ayrımı D); yalnız yöneticide (çip bütün şubeleri görene) */}
       <BranchViewChip area="stok_degeri" className="mb-4" />
+      {/* Bu ayın sayımı ay sonunda yapılır; anlık stok Eldeki stok'ta (yalnız yönetici: Eldeki stok yöneticinin ekranı) */}
+      {isAdmin && month === model.currentMonth ? (
+        <Notice
+          tone="neutral"
+          size="sm"
+          className="mb-4"
+          title="Bu ayın sayımı ay sonunda yapılır"
+          text="Şu an ne kadar stok olduğunu görmek için Eldeki stok'a bakın."
+          action={<NoticeLink href={STOCK_LEDGER_PATH}>Eldeki stok</NoticeLink>}
+        />
+      ) : null}
       <StockCountForm
         key={`${branch.id}:${month}`}
         branchId={branch.id}

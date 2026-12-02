@@ -1,17 +1,21 @@
 "use server";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { countFactor } from "@/lib/calc/engine";
+import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
 import { dayAblativeTR } from "@/lib/reminders";
-import { startIssue, startsOnFor } from "@/lib/stok-defteri";
+import { sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
 import { requireAdmin } from "@/server/auth/dal";
-import { loadLedgerView } from "@/server/data/stok-defteri";
+import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
 import { getDb, schema as s } from "@/server/db";
+import { invoiceSourceOf } from "@/server/parasut/accounts";
 
 import { logActivity } from "./log";
+import { runParasutSync } from "./parasut";
 import { attempt, UserError, zMonth } from "./util";
 
 /**
@@ -86,5 +90,183 @@ export async function stopStockLedger(input: { branchId: string }) {
     await logActivity(me, "Sürekli stok durduruldu", `${branch?.name ?? branchId} · ${monthLabel(stopped[0].month)} sayımından açılan dönem`, { branchId });
     refresh();
     return { id: stopped[0].id };
+  });
+}
+
+// ---------------------------------------------------------------- ST1-5a: eksik sayım, fatura kabulü, "Faturaları şimdi çek"
+
+/** Bu aydan ileri bir sayım sıfırlanmaz (ileri tarihli deneme sayımı) */
+function assertCountMonth(month: string, now: Date) {
+  if (month > businessDate(now).slice(0, 7)) throw new UserError("İleri tarihli bir ayın sayımı sıfırlanmaz.");
+}
+
+/**
+ * "Kalan kalemleri 0 say" (yönetici, onaylı; ST1-5a): eksik bir sayımda (`stock_counts`) sayılmayan, boş kalan her arşivsiz
+ * kalemi 0 yazar. Boş "sayılmadı"dır; tam sayım yoksa sürekli stok başlamaz, 0 ise o kalem açılışa 0 ile girer (ilk satışta
+ * eksiye düşer, ilk faturayla kapanır). Yalnız BOŞ satırlara yazar (zaten sayılmışa ve bu arada başkasının yazdığına
+ * dokunmaz) ve neyin sıfırlandığını `stock_count_zero_fills`a yazar: "Geri al" yalnız bu satırları, hâlâ o anki sıfırken
+ * (sonradan düzeltilmemişken) boşa döndürür. Sayım hiç başlamamışsa (tek kalem sayılmamış) ve sürekli stok o sayımdan
+ * açıldıysa reddedilir.
+ */
+export async function zeroRemainingCounts(input: { branchId: string; month: string }) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const branchId = zBranch.parse(input.branchId);
+    const month = zMonth.parse(input.month);
+    const now = new Date();
+    assertCountMonth(month, now);
+    const model = await branchStockModel(branchId);
+    const counts = sheetCounts(model.stockSheet(month));
+    if (!counts.total) throw new UserError("Bu ayın sayım listesi boş.");
+    if (counts.counted === 0) throw new UserError("Bu ayın sayımı hiç başlamadı: önce sayımı yapın, kalanlar 0 sayılır.");
+    if (!counts.missing.length) throw new UserError("Bu ayın sayımı zaten tam: boş kalem yok.");
+    const db = getDb();
+    const filledAt = new Date();
+    const done = await db.transaction(async (tx) => {
+      await tx.execute(branchLock(branchId));
+      const [opened] = await tx
+        .select({ id: s.stockLedgerPeriods.id })
+        .from(s.stockLedgerPeriods)
+        .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.openingCountMonth, month)))
+        .limit(1);
+      if (opened) throw new UserError("Sürekli stok bu sayımdan açıldı; sayım artık değiştirilemez.");
+      const ids = counts.missing.map((m) => m.ingredientId);
+      const ings = await tx.select({ id: s.ingredients.id, countUnit: s.ingredients.countUnit }).from(s.ingredients).where(inArray(s.ingredients.id, ids));
+      await tx.insert(s.months).values({ month, branchId }).onConflictDoNothing();
+      // Yalnız hâlâ boş olan satırlara (arada başkası sayıp kaydettiyse çakışma o satırı atlar)
+      const inserted = await tx
+        .insert(s.stockCounts)
+        .values(ings.map((i) => ({ month, branchId, ingredientId: i.id, qty: 0, factor: countFactor(i.countUnit), countedBy: me.name, updatedAt: filledAt })))
+        .onConflictDoNothing({ target: [s.stockCounts.month, s.stockCounts.branchId, s.stockCounts.ingredientId] })
+        .returning({ id: s.stockCounts.ingredientId });
+      if (!inserted.length) throw new UserError("Boş kalem kalmadı (arada başkası kaydetti); sayfayı yenileyin.");
+      const [fill] = await tx
+        .insert(s.stockCountZeroFills)
+        .values({ branchId, month, ingredientIds: inserted.map((r) => r.id), filledAt, filledBy: me.name })
+        .returning({ id: s.stockCountZeroFills.id });
+      return { id: fill.id, count: inserted.length };
+    });
+    const name = (await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)))[0]?.name ?? branchId;
+    await logActivity(me, "Stok sayımı", `${name} · ${monthLabel(month)}: kalan ${done.count} kalem 0 sayıldı (boştular)`, { branchId });
+    refresh();
+    return done;
+  });
+}
+
+/**
+ * "Kalan kalemleri 0 say"ı geri al (yönetici): kaydın malzemelerinden hâlâ o anki sıfır kaydı olanları (sonradan değişmemiş:
+ * `updated_at` sıfırlama anında) siler, yani boşa döndürür. Sonradan sayılıp düzeltilmiş satıra dokunulmaz. Sürekli stok o
+ * aydan açıldıysa reddedilir (sayım açılışa girdi). Kayıt silinmez, `undone_at` dolar
+ */
+export async function undoZeroFill(input: { branchId: string; fillId: number }) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const branchId = zBranch.parse(input.branchId);
+    const fillId = z.number().int().positive().parse(input.fillId);
+    const db = getDb();
+    const res = await db.transaction(async (tx) => {
+      await tx.execute(branchLock(branchId));
+      const [fill] = await tx
+        .select()
+        .from(s.stockCountZeroFills)
+        .where(and(eq(s.stockCountZeroFills.id, fillId), eq(s.stockCountZeroFills.branchId, branchId), isNull(s.stockCountZeroFills.undoneAt)))
+        .for("update");
+      if (!fill) throw new UserError("Geri alınacak kayıt bulunamadı (zaten geri alınmış olabilir).");
+      const [opened] = await tx
+        .select({ id: s.stockLedgerPeriods.id })
+        .from(s.stockLedgerPeriods)
+        .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.openingCountMonth, fill.month)))
+        .limit(1);
+      if (opened) throw new UserError("Sürekli stok bu sayımdan açıldı; sıfırlananlar artık boşa döndürülemez.");
+      const removed = await tx
+        .delete(s.stockCounts)
+        .where(
+          and(
+            eq(s.stockCounts.month, fill.month),
+            eq(s.stockCounts.branchId, branchId),
+            inArray(s.stockCounts.ingredientId, fill.ingredientIds),
+            eq(s.stockCounts.qty, 0),
+            lte(s.stockCounts.updatedAt, fill.filledAt),
+          ),
+        )
+        .returning({ id: s.stockCounts.ingredientId });
+      await tx.update(s.stockCountZeroFills).set({ undoneAt: new Date(), undoneBy: me.name }).where(eq(s.stockCountZeroFills.id, fill.id));
+      return { month: fill.month, removed: removed.length, kept: fill.ingredientIds.length - removed.length };
+    });
+    const name = (await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)))[0]?.name ?? branchId;
+    await logActivity(me, "Stok sayımı", `${name} · ${monthLabel(res.month)}: 0 sayılan ${res.removed} kalem boşa döndürüldü${res.kept ? ` (${res.kept} kalem sonradan değiştiği için kaldı)` : ""}`, { branchId });
+    refresh();
+    return res;
+  });
+}
+
+/**
+ * Bekleyen faturayı stoğa ekle (yönetici; ST1-5a): şubenin "Faturayla stok girişi" ayarı faturanın gününde kapalıyken
+ * "Stoğa ekle bekliyor" duran faturaları KABUL eder (`stock_invoice_accepts`): kalemler kabul gününden deftere girer. Satır
+ * satır (`invoiceIds`) ya da toplu (`null`: bekleyenlerin hepsi). Kaynak tablolara (fatura, kalem) yazılmaz; yalnız açık
+ * dönemde. Aynı fatura iki kez kabul edilmez (ikinci istek boşa geçer)
+ */
+export async function acceptInvoicesToStock(input: { branchId: string; invoiceIds: number[] | null }) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const branchId = zBranch.parse(input.branchId);
+    const wanted = input.invoiceIds === null ? null : z.array(z.number().int().positive()).min(1).max(500).parse(input.invoiceIds);
+    const view = await loadLedgerView(branchId);
+    if (view.current?.status !== "acik") throw new UserError("Bu şubede açık sürekli stok yok.");
+    const waiting = view.pending.filter((e) => e.kind === "kabul");
+    const targets = waiting.filter((e) => wanted === null || wanted.includes(Number(e.key)));
+    if (!targets.length) throw new UserError("Stoğa eklenecek bekleyen fatura yok (sayfayı yenileyin).");
+    const today = businessDate(new Date());
+    const db = getDb();
+    const added = await db.transaction(async (tx) => {
+      await tx.execute(branchLock(branchId));
+      return tx
+        .insert(s.stockInvoiceAccepts)
+        .values(targets.map((e) => ({ invoiceId: Number(e.key), branchId, acceptedOn: today, acceptedBy: me.name })))
+        .onConflictDoNothing({ target: [s.stockInvoiceAccepts.invoiceId, s.stockInvoiceAccepts.branchId] })
+        .returning({ id: s.stockInvoiceAccepts.invoiceId });
+    });
+    const name = view.branch?.name ?? branchId;
+    const shown = targets.slice(0, 3).map((e) => e.title.split(" · ")[0]);
+    await logActivity(
+      me,
+      "Faturalar stoğa eklendi",
+      `${name} · ${added.length} fatura (${shown.join(", ")}${targets.length > 3 ? "…" : ""}), ${dayAblativeTR(today)} itibaren`,
+      { branchId },
+    );
+    refresh();
+    return { added: added.length };
+  });
+}
+
+/** Elle çekimler arasındaki en kısa süre (saniye): Paraşüt'ü kasmamak için (günlük cron aynen sürer) */
+const PULL_MIN_GAP_SECONDS = 120;
+
+/**
+ * "Faturaları şimdi çek" (yönetici; ST1-5a): şubenin Paraşüt hesabının eşitlemesini bekletmeden çalıştırır (mevcut `runParasutSync`
+ * eylemi, günlük cron'un çalıştırdığı eşitlemeyle aynı; cron aynen sürer). HIZ SINIRI: aynı hesabın iki elle çekimi arası
+ * en az 2 dakika; sürmekte olan bir eşitleme varsa Paraşüt'ün kendi "zaten sürüyor" iletisi. Şubede fatura bağlantısı
+ * yoksa reddedilir.
+ */
+export async function pullInvoicesNow(input: { branchId: string }) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const branchId = zBranch.parse(input.branchId);
+    const source = await invoiceSourceOf(branchId);
+    if (!source.linked) throw new UserError("Bu şubede fatura bağlantısı yok.");
+    const [last] = await getDb()
+      .select({ at: s.parasutSyncRuns.startedAt })
+      .from(s.parasutSyncRuns)
+      .where(and(eq(s.parasutSyncRuns.account, source.account), eq(s.parasutSyncRuns.trigger, "manual")))
+      .orderBy(desc(s.parasutSyncRuns.startedAt))
+      .limit(1);
+    const wait = last ? Math.ceil(PULL_MIN_GAP_SECONDS - (Date.now() - last.at.getTime()) / 1000) : 0;
+    if (wait > 0) throw new UserError(`Faturalar az önce çekildi; ${wait} saniye sonra yeniden deneyin.`);
+    const res = await runParasutSync(null, source.account);
+    if (!res.ok) throw new UserError(res.error);
+    const name = (await getDb().select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)))[0]?.name ?? branchId;
+    await logActivity(me, "Faturalar çekildi", `${name} · ${res.data.summary}`, { branchId });
+    refresh();
+    return res.data;
   });
 }

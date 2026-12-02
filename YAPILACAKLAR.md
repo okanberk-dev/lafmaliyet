@@ -11,6 +11,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **ST1-5a: stok paketi 1** (2 Aralık; dal `st1-5a-stok-paketi`; sürüm 0.11.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §8–§10): Eldeki stok'ta
+  ağırlıklı **ortalama birim maliyet** ve son giriş fiyatı (çıkış FIFO, yalnız gösterim); eksik sayımda başlatma iletisi "Kasım 2026 sayımı
+  N / M kalem; kalanlar boş" ve yönetici onaylı, geri alınabilir **Kalan kalemleri 0 say** (`zeroRemainingCounts`, `undoZeroFill`);
+  **reçetesi olmayan sayılan malzemeler** uyarısı; **Faturaları şimdi çek** (`pullInvoicesNow`, mevcut Paraşüt eşitlemesi, hız sınırı
+  2 dk); şube ayarı **Faturayla stok girişi** (`stok.defter`, tarihli, varsayılan açık, yalnız şubeye fatura geliyorsa görünür) ve
+  kapalıyken Bekleyenler'de "Stoğa ekle bekliyor" + satır satır / toplu kabul (`acceptInvoicesToStock`, `stock_invoice_accepts`); **Geçmiş
+  dönem** ekranı (`/panel/sayim/gecmis-donem`, ST1-6c: iki tam sayım arası beklenen / sayılan / fark, satış ay ay `sales_lines`'tan,
+  salt okur); Sayım ekranında "Bu ayın sayımı ay sonunda yapılır" notu ve "Geçen aydan doldur" açıklaması. Göç 0112 (iki küçük yalnız
+  ekleme iz tablosu). Gelir-gider, Stok sayımı tutarları, kapalı aylar ve kasa sözleşmeleri değişmedi. Sıradaki: ST1-4 (faturasız giriş), ST1-5b.
+
 - **MK4-c: eski kasa veri yükleme ekranları kalktı** (2 Aralık; dal `mk4c-eski-kasa-yukleme-kaldir`; sürüm 0.9.0; sahibin 2 Aralık isteği,
   [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) §5.4'ün yalnız ekran kısmı): Satışlar'ın eski kasa ürün
   listesi dosya yükleme ve yapıştırma kartı ile "Ayı temizle" (yerinde salt okunur `LegacyListNote`), Ayarlar › Eski kasa geçmişi

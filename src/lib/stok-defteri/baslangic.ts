@@ -6,6 +6,8 @@
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import { invoiceLayer } from "@/lib/calc/fifo";
 
+import { monthLabel } from "@/lib/format";
+
 import { countUnitAtCount, unitAtCount } from "./birim";
 import type { LedgerLayer, LedgerOpening, OpeningExtra, OpeningLine } from "./turler";
 
@@ -16,17 +18,62 @@ export function startsOnFor(countMonth: string): string {
   return `${shiftMonth(countMonth, 1)}-01`;
 }
 
-/** Sayım tamam mı: listedeki (arşivsiz) her kalem sayıldı (Stok sayımı'nın kuralı, sayim/logic.ts countStatus) */
-export function sheetComplete(sheet: Pick<StockSheet, "groups">): boolean {
+/**
+ * Sayımın durumu: listedeki (arşivsiz) kalem sayısı, sayılan ve sayılmayan (boş) kalemler. Tek kural: tam sayım, listedeki
+ * her kalemin sayılmış olmasıdır (Stok sayımı'nın kuralı, sayim/logic.ts countStatus)
+ */
+export function sheetCounts(sheet: Pick<StockSheet, "groups">): { total: number; counted: number; missing: { ingredientId: number; name: string }[] } {
   let total = 0;
   let counted = 0;
+  const missing: { ingredientId: number; name: string }[] = [];
   for (const g of sheet.groups)
     for (const l of g.lines) {
       if (l.archived) continue;
       total++;
       if (l.qty !== null) counted++;
+      else missing.push({ ingredientId: l.ingredient.id, name: l.ingredient.name });
     }
-  return total > 0 && counted >= total;
+  return { total, counted, missing };
+}
+
+/** Sayım tamam mı: listedeki (arşivsiz) her kalem sayıldı */
+export function sheetComplete(sheet: Pick<StockSheet, "groups">): boolean {
+  const c = sheetCounts(sheet);
+  return c.total > 0 && c.counted >= c.total;
+}
+
+/** Eksik sayım (başlatmayı engelleyen): ay, sayılan ve listedeki kalem sayısı */
+export interface IncompleteCount {
+  month: string;
+  counted: number;
+  total: number;
+}
+
+/** "Kasım sayımı 65 / 109 kalem; kalanlar boş" (başlatma iletisinin ilk yarısı, ekranlar aynı cümleyi kullanır) */
+export function incompleteCountText(c: IncompleteCount): string {
+  return `${monthLabel(c.month)} sayımı ${c.counted} / ${c.total} kalem; kalanlar boş`;
+}
+
+/**
+ * Başlatmayı geciktiren eksik sayım: şubenin sayım kaydı olan aylarından, en son tam sayımdan (`latest`; yoksa hepsi) yeni
+ * olan ve tam olmayan ay. Geçmiş aylar (bu aydan önce) önce bakılır: bu ay yeni yazılmaya başlanmış sayım, geçen ayın
+ * bitmemiş sayımını gölgelemesin. `status`: ayın sayım durumu; ay `upto`'dan ileri olamaz (ileri tarihli deneme sayımı
+ * seçilmez)
+ */
+export function incompleteCountOf(
+  months: Iterable<string>,
+  status: (month: string) => { counted: number; total: number },
+  latest: string | null,
+  upto: string,
+): IncompleteCount | null {
+  const sorted = [...new Set(months)].filter((m) => MONTH.test(m) && m <= upto && (!latest || m > latest)).sort();
+  const past = sorted.filter((m) => m < upto).reverse();
+  const order = [...past, ...sorted.filter((m) => m >= upto)];
+  for (const m of order) {
+    const st = status(m);
+    if (st.total > 0 && st.counted < st.total) return { month: m, counted: st.counted, total: st.total };
+  }
+  return null;
 }
 
 /**
@@ -53,6 +100,11 @@ export interface StartCheck {
   lastOpening: string | null;
   /** Şubenin kasasının AsilPOS'a geçtiği gün; AsilPOS değilse null */
   switchDay: string | null;
+  /**
+   * Başlatmayı geciktiren eksik sayım (en son tam sayımdan yeni, tam olmayan ay; okuyucu bulur). Varsa ve başlatma başka
+   * sebeple (en son tam sayımdan başlatılamıyor) kilitliyse ileti kalem sayısını söyler; verilmezse ileti eskisi gibi
+   */
+  incomplete?: IncompleteCount | null;
 }
 
 /**
@@ -62,11 +114,29 @@ export interface StartCheck {
 export function startIssue(c: StartCheck): string | null {
   if (!c.isTill) return "Sürekli stok yalnız kasası olan bir şubede açılır.";
   if (c.open) return "Bu şubede sürekli stok zaten açık.";
-  if (!c.latestComplete) return "Şubenin tam bir sayımı yok: sayım listesindeki bütün kalemler sayılınca başlatılabilir.";
-  if (!MONTH.test(c.month) || c.month !== c.latestComplete) return "Yalnız şubenin en son tam sayımından başlatılır.";
-  if (c.lastOpening && c.month <= c.lastOpening) return "Başlangıç geri alınamaz: yeniden başlatmak için son başlangıçtan daha yeni bir tam sayım gerekir.";
+  const rest = restIssue(c);
+  if (!rest) return null;
+  // Kilidin asıl sebebi çoğu zaman yeni ayın sayımının yarım kalması: kalem sayısını söyle (kullanıcı "tam sayım" ne demek
+  // bilmez, ekranın "N / M" sayacını görmüş olur). Yalnız o sayım tamamlansa kilit gerçekten kalkacaksa (başlangıç günü
+  // AsilPOS geçiş gününe yetişiyorsa); yanlış ay seçildiyse ya da geçiş günü zaten geçemiyorsa eski ileti
+  if (c.incomplete && rest.fixedByNewer(c.incomplete.month)) {
+    return `${incompleteCountText(c.incomplete)}. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak "Kalan kalemleri 0 say" deyin.`;
+  }
+  return rest.text;
+}
+
+/** Başlatılamamanın öbür sebepleri (şube ve açık dönem denetlendi); `fixedByNewer`: daha yeni bir tam sayım bunu çözer mi */
+function restIssue(c: StartCheck): { text: string; fixedByNewer: (newerMonth: string) => boolean } | null {
+  const yes = () => true;
+  const no = () => false;
+  if (!c.latestComplete) return { text: "Şubenin tam bir sayımı yok: sayım listesindeki bütün kalemler sayılınca başlatılabilir.", fixedByNewer: yes };
+  if (!MONTH.test(c.month) || c.month !== c.latestComplete) return { text: "Yalnız şubenin en son tam sayımından başlatılır.", fixedByNewer: no };
+  if (c.lastOpening && c.month <= c.lastOpening) return { text: "Başlangıç geri alınamaz: yeniden başlatmak için son başlangıçtan daha yeni bir tam sayım gerekir.", fixedByNewer: yes };
   const startsOn = startsOnFor(c.month);
-  if (!c.switchDay || c.switchDay > startsOn) return "Bu şubenin satışları başlangıç gününden itibaren AsilPOS'tan gün gün gelmiyor.";
+  if (!c.switchDay || c.switchDay > startsOn) {
+    const day = c.switchDay;
+    return { text: "Bu şubenin satışları başlangıç gününden itibaren AsilPOS'tan gün gün gelmiyor.", fixedByNewer: (m) => day !== null && day <= startsOnFor(m) };
+  }
   return null;
 }
 

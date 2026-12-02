@@ -1,9 +1,10 @@
 import "server-only";
 
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 import { resolvePosLine, siteSlotKey } from "@/lib/asilpos/day";
 import { siteBagli } from "@/lib/branch-features";
+import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
 import { tillBranches, type BranchRow } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import type { Model } from "@/lib/calc/engine";
@@ -16,30 +17,38 @@ import { addDays, monthEnd, shiftMonth } from "@/lib/reminders";
 import { buildSiteLinkIndex, siteBranchOf } from "@/lib/site-sales/calc";
 import {
   buildPendingEntries,
+  incompleteCountOf,
+  invoiceToStockState,
   latestCompleteCount,
   ledgerOutflows,
   mergeMoves,
   onHand,
   openingFromSheet,
+  recipelessCounted,
   sheetComplete,
+  sheetCounts,
   startIssue,
   startsOnFor,
   type InvoiceInfo,
+  type InvoiceToStockChange,
   type LedgerMoveInput,
   type LedgerOpening,
   type LedgerOutflows,
   type OnHandLine,
   type PendingEntry,
+  type RecipelessLine,
   type RecipeVersionInput,
   type StartCheck,
 } from "@/lib/stok-defteri";
 import { estimateOnlineMonth } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
 import { withBranchView } from "@/server/branch-scope";
+import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { closedDaysBetween } from "@/server/closed-days";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { invoiceSourceOf } from "@/server/parasut/accounts";
 import { switchDayOf } from "@/server/pos/tills";
 import { siteLinkSecret } from "@/server/site-link";
 import { loadBranchSiteSales } from "@/server/site-sales/sync";
@@ -116,8 +125,37 @@ export interface LedgerView {
   pending: PendingEntry[];
   /** Fatura girişlerinin faturaları (kimlik → tedarikçi, numara, tarih): hareket geçmişinde kaynak adı */
   invoiceInfo: Record<number, InvoiceInfo>;
+  /**
+   * Reçetesi olmayan sayılan malzemeler (ST1-5a): satış bunlardan düşmez, eldeki sayımdaki miktarda sabit kalır; yalnız
+   * dönem okunduysa
+   */
+  recipeless: RecipelessLine[];
+  /**
+   * Faturayla stok girişi (ST1-5a): şubeye fatura geliyor mu (kart ve "Faturaları şimdi çek" düğmesi yalnız o zaman), ayarın
+   * tarihli değişiklikleri ve bugünkü durumu, Paraşüt'ün son başarılı çekimi, kabul bekleyen fatura sayısı
+   */
+  invoiceFlow: {
+    linked: boolean;
+    changes: InvoiceToStockChange[];
+    state: { on: boolean; since: string | null; next: InvoiceToStockChange | null };
+    lastPull: Date | null;
+    waiting: number;
+  };
   /** Başlatma: seçilebilen tek ay (en son tam sayım), ilk günü, Stok sayımı tutarı ve başlatılamamanın sebebi */
-  start: { month: string | null; startsOn: string | null; value: number | null; issue: string | null; check: Omit<StartCheck, "month"> };
+  start: {
+    month: string | null;
+    startsOn: string | null;
+    value: number | null;
+    issue: string | null;
+    check: Omit<StartCheck, "month">;
+    /**
+     * Eksik sayım (ST1-5a): başlatmayı geciktiren, en son tam sayımdan yeni ay: "Kasım sayımı N / M kalem; kalanlar boş"; boş
+     * kalan kalem adları (en çok 8) ve sayısı "Kalan kalemleri 0 say" onayında
+     */
+    incomplete: { month: string; counted: number; total: number; missing: number; names: string[] } | null;
+    /** "Kalan kalemleri 0 say" ile sıfırlanmış, henüz geri alınmamış ve sürekli stok o sayımdan açılmamış son kayıt */
+    zeroFill: { id: number; month: string; count: number; at: Date; by: string | null } | null;
+  };
 }
 
 /**
@@ -126,10 +164,19 @@ export interface LedgerView {
  * yalnız başlatma şartlarına bakar).
  */
 export async function loadLedgerView(branchId: string, now: Date = new Date(), opts: { moves?: boolean } = {}): Promise<LedgerView> {
-  const [branches, periods, switchDay, model] = await Promise.all([listBranches(), loadLedgerPeriods(branchId), switchDayOf(branchId), branchStockModel(branchId)]);
+  const [branches, periods, switchDay, model, setting] = await Promise.all([
+    listBranches(),
+    loadLedgerPeriods(branchId),
+    switchDayOf(branchId),
+    branchStockModel(branchId),
+    resolveBranchSetting(STOCK_LEDGER_GROUP, branchId),
+  ]);
   const branch = tillBranches(branches).find((b) => b.id === branchId) ?? null;
   const months = model.ds.stockCounts.filter((c) => c.branchId === branchId).map((c) => c.month);
-  const latest = latestCompleteCount(months, (m) => sheetComplete(model.stockSheet(m)), businessDate(now).slice(0, 7));
+  const thisMonth = businessDate(now).slice(0, 7);
+  const latest = latestCompleteCount(months, (m) => sheetComplete(model.stockSheet(m)), thisMonth);
+  // Başlatmayı geciktiren eksik sayım (ST1-5a): iletide kalem sayısı, "Kalan kalemleri 0 say" onayında boş kalan kalemler
+  const incomplete = incompleteCountOf(months, (m) => sheetCounts(model.stockSheet(m)), latest, thisMonth);
   const open = periods.find((p) => p.status === "acik") ?? null;
   const current = open ?? periods[0] ?? null;
   const check: Omit<StartCheck, "month"> = {
@@ -138,6 +185,7 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
     latestComplete: latest,
     lastOpening: periods[0]?.openingCountMonth ?? null,
     switchDay,
+    incomplete,
   };
   const opening = current ? (current.openingLayers ?? openingFromSheet(model.stockSheet(current.openingCountMonth), current.startsOn)) : null;
   const through = current ? periodEnd(current, now) : null;
@@ -146,7 +194,7 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
   const [flows, inflows] = run
     ? await Promise.all([
         loadLedgerOutflows({ branch: branchRow, branchId, startsOn: run.current.startsOn, to: run.through, switchDay, model }),
-        loadLedgerInflows({ branchId, startsOn: run.current.startsOn, to: run.through, open: run.current.status === "acik" }),
+        loadLedgerInflows({ branchId, startsOn: run.current.startsOn, to: run.through, open: run.current.status === "acik", setting: setting.value.invoiceToStock }),
       ])
     : [null, null];
   // Çıkışlar ve girişler tek hareket kümesi: FIFO yürüyüşü hepsini tarih sırasıyla (aynı gün girişler önce) yürür
@@ -187,6 +235,12 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
       });
     }
   }
+  // ST1-5a: eksik sayımın boş kalemleri, geri alınabilir sıfırlama kaydı, fatura kaynağı
+  const incompleteView = incomplete ? { ...incomplete, ...missingOf(model.stockSheet(incomplete.month)) } : null;
+  const [zero, source] = await Promise.all([loadZeroFill(branchId, latest, periods), invoiceSourceOf(branchId)]);
+  const lastPull = source.linked ? await loadLastPull(source.account) : null;
+  const pendingList = rawPending ? buildPendingEntries(rawPending) : [];
+  const recipeIds = new Set(model.ds.recipeItems.map((r) => r.ingredientId));
   return {
     branch,
     periods,
@@ -196,8 +250,16 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
     through,
     outflows,
     untracked,
+    recipeless: opening ? recipelessCounted(lines, recipeIds) : [],
+    invoiceFlow: {
+      linked: source.linked,
+      changes: setting.value.invoiceToStock,
+      state: invoiceToStockState(setting.value.invoiceToStock, thisDay(now)),
+      lastPull,
+      waiting: pendingList.filter((e) => e.kind === "kabul").length,
+    },
     inflows: inflows ? { invoices: inflows.invoices, entries: inflows.entries, refunds: inflows.refunds, dropped: inflows.dropped } : null,
-    pending: rawPending ? buildPendingEntries(rawPending) : [],
+    pending: pendingList,
     invoiceInfo: inflows ? Object.fromEntries(inflows.invoiceInfo) : {},
     start: {
       month: latest,
@@ -205,8 +267,45 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
       value: latest ? model.stockSheet(latest).total : null,
       issue: latest ? startIssue({ ...check, month: latest }) : startIssue({ ...check, month: "" }),
       check,
+      incomplete: incompleteView,
+      zeroFill: zero,
     },
   };
+}
+
+/** İş günü (05:00 kuralı) */
+const thisDay = (now: Date) => businessDate(now);
+
+/** Sayımın boş kalan (arşivsiz) kalemleri: sayısı ve ilk sekizinin adı */
+function missingOf(sheet: Parameters<typeof sheetCounts>[0]): { missing: number; names: string[] } {
+  const c = sheetCounts(sheet);
+  return { missing: c.missing.length, names: c.missing.slice(0, 8).map((m) => m.name) };
+}
+
+/**
+ * "Kalan kalemleri 0 say" ile sıfırlanmış, geri alınmamış son kayıt: yalnız başlatmanın kullanacağı ayın kaydı ve sürekli
+ * stok o aydan açılmadıysa (açıldıktan sonra sayım açılışa girdi, geri alınamaz)
+ */
+async function loadZeroFill(branchId: string, month: string | null, periods: readonly LedgerPeriodRow[]): Promise<LedgerView["start"]["zeroFill"]> {
+  if (!month || periods.some((p) => p.openingCountMonth === month)) return null;
+  const [row] = await getDb()
+    .select()
+    .from(s.stockCountZeroFills)
+    .where(and(eq(s.stockCountZeroFills.branchId, branchId), eq(s.stockCountZeroFills.month, month), isNull(s.stockCountZeroFills.undoneAt)))
+    .orderBy(desc(s.stockCountZeroFills.filledAt))
+    .limit(1);
+  return row ? { id: row.id, month: row.month, count: row.ingredientIds.length, at: row.filledAt, by: row.filledBy } : null;
+}
+
+/** Paraşüt hesabının son başarılı eşitleme anı */
+async function loadLastPull(account: string): Promise<Date | null> {
+  const [row] = await getDb()
+    .select({ at: s.parasutSyncRuns.finishedAt })
+    .from(s.parasutSyncRuns)
+    .where(and(eq(s.parasutSyncRuns.account, account), eq(s.parasutSyncRuns.status, "ok")))
+    .orderBy(desc(s.parasutSyncRuns.startedAt))
+    .limit(1);
+  return row?.at ?? null;
 }
 
 /**

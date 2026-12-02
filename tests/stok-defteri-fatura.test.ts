@@ -265,8 +265,8 @@ test("çift sayım koruması: faturasının kalemleri gelen elle giriş yok say�
 
 const line = (over: Partial<PendingRawLine> = {}): PendingRawLine => ({ key: "k", name: "Ad", invoices: 1, lines: 1, first: "2026-12-02", last: "2026-12-02", ...over });
 
-test("Bekleyenler: yedi türün her biri nedeniyle ve çözümüyle gelir; türün adı ve çözüm bağlantısı tanımlı", () => {
-  assert.deepEqual([...PENDING_ENTRY_KINDS], ["eslesmedi", "sube-yok", "carpan", "okunmadi", "elle", "birim", "gec"]);
+test("Bekleyenler: yedi türün her biri nedeniyle ve çözümüyle gelir (sekizincisi `kabul` ST1-5a'da: tests/stok-defteri-paket.test.ts); türün adı ve çözüm bağlantısı tanımlı", () => {
+  assert.deepEqual([...PENDING_ENTRY_KINDS], ["kabul", "eslesmedi", "sube-yok", "carpan", "okunmadi", "elle", "birim", "gec"]);
   const raw = emptyPendingRaw();
   raw.eslesmedi = [line({ key: "p1", name: "Süt 1 LT", invoices: 3, lines: 5, first: "2026-12-02", last: "2026-12-09" })];
   raw["sube-yok"] = [line({ key: "7", name: "Kavurucu", invoiceNo: "A-1", companyWide: false }), line({ key: "8", name: "Muhasebe AŞ", companyWide: true })];
@@ -302,7 +302,7 @@ test("Bekleyenler: yedi türün her biri nedeniyle ve çözümüyle gelir; tür�
   for (const k of PENDING_ENTRY_KINDS) {
     assert.ok(PENDING_ENTRY_LABEL[k].length > 3, `${k}: ad`);
     const a = PENDING_ENTRY_ACTION[k];
-    if (k === "gec") assert.equal(a, null);
+    if (k === "gec" || k === "kabul") assert.equal(a, null, `${k}: başka ekrana gitmez (bilgi satırı ya da ekrandaki "Stoğa ekle" düğmesi)`);
     else assert.match(a!.href, /^\/panel\/(parasut|faturalar)/, `${k}: bağlantı`);
   }
   // Elle girilmiş kalemsiz fatura "kontrol bekleyen" değildir: o süzgeç bağlantıda olmaz (faturayı bulamazdı)

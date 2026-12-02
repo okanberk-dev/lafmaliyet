@@ -896,7 +896,7 @@ const ProgressCard = memo(function ProgressCard({
             <Button
               variant="secondary"
               onClick={onFill}
-              title={`Bu ay boş bırakılan satırlara ${prevMonthLabel} miktarını yazar${prevExtrasCount ? "; ek kalemler boşsa onları da getirir" : ""}. Kaydetmeden hiçbir şey değişmez.`}
+              title={`Boş satırlara geçen ayın miktarını yazar${prevExtrasCount ? "; ek kalemler boşsa onları da getirir" : ""}; kaydetmeden hiçbir şey değişmez. (Geçen ay: ${prevMonthLabel})`}
             >
               <ClipboardCopy size={16} /> Geçen aydan doldur
             </Button>
@@ -929,6 +929,12 @@ const ProgressCard = memo(function ProgressCard({
           <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-mute">
             <UserRound size={13} className="shrink-0 text-ink-quiet" aria-hidden="true" />
             <span className="min-w-0">{counter}</span>
+          </p>
+        ) : null}
+        {/* "Geçen aydan doldur" ne yapar: düğmenin ipucunu görmeyen (telefon) için sayfada da yazılı */}
+        {hasPrev ? (
+          <p className="no-print mt-2 text-xs text-ink-mute">
+            <span className="font-medium text-ink-soft">Geçen aydan doldur</span>: boş satırlara geçen ayın miktarını ({prevMonthLabel}) yazar; kaydetmeden hiçbir şey değişmez.
           </p>
         ) : null}
         <p className="mt-2 hidden text-xs text-ink print:block">

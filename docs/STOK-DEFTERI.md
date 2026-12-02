@@ -13,6 +13,14 @@ faturanın gününde ve kendi birim maliyetiyle yeni parti olur; iade faturası 
 olmayan alım (nakit, market, kalemsiz elle girilmiş fatura) stoğa girmez; mal girişi sonraki adımda eklenecek, o zamana dek
 o kalemlerde eldeki miktar olduğundan düşük, eksi de görünebilir.
 
+**Stok paketi 1 (2 Aralık 2026, sürüm 0.11.0).** Eldeki stok'ta her malzemenin yanında **ortalama maliyet** (eldeki
+partilerin miktar ağırlıklı ortalaması; çıkış yine en eski partiden, ortalama yalnız gösterim) ve **son giriş fiyatı** yazar.
+Sayım yarım kaldıysa başlatma iletisi "Kasım 2026 sayımı N / M kalem; kalanlar boş" der ve yönetici onayıyla **Kalan kalemleri
+0 say** düğmesi çıkar (boşa döndürülebilir). Hiçbir reçetede geçmeyen sayılmış malzemeler (satışla düşmez) ayrı uyarıda listelenir.
+**Faturaları şimdi çek** düğmesi günlük çekimi beklemez. Şube ayarlarındaki **Faturayla stok girişi** anahtarı faturanın stoğa
+kendiliğinden girip girmeyeceğini seçtirir (tarihli; kapalıyken faturalar "Stoğa ekle bekliyor" durur ve siz eklersiniz).
+**Geçmiş dönem** ekranı iki tam sayım arasında (ör. Ekim → Kasım) beklenen, sayılan ve farkı gösterir (§8–§11).
+
 Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md). İlgili belgeler: Stok sayımı ve değerleme
 [STOK-DEGERLEME.md](STOK-DEGERLEME.md), Marina'nın tahmini stoğu [STOK-TAHMINI.md](STOK-TAHMINI.md).
 
@@ -20,8 +28,9 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
 
 - **Ekran:** `/panel/sayim/eldeki` ("Eldeki stok"). Stok sayımı başlığındaki **Eldeki stok** düğmesiyle açılır. Menüye
   ayrı satır eklenmedi. "Tümü" seçiliyken ve birden çok şube açıkken önce şube sorulur.
-- **Yönetici:** başlatır, durdurur, eldeki stoğu (malzeme, başlangıç, giren, düşen, eldeki miktar, birim, değer), bekleyen
-  girişleri ve satışları ve malzemenin hareket geçmişini görür.
+- **Yönetici:** başlatır, durdurur, eldeki stoğu (malzeme, başlangıç, giren, düşen, eldeki miktar, ortalama maliyet, son giriş, birim,
+  değer), bekleyen girişleri ve satışları ve malzemenin hareket geçmişini görür; **Geçmiş dönem** düğmesiyle iki tam sayım arası raporu
+  (`/panel/sayim/gecmis-donem`, §10) açar.
 - **Personel ve müdür:** bu sürümde ekran yalnız "yalnız yöneticide" der, hiçbir miktar ya da tutar gönderilmez.
   Personelin miktarsız görünümü (yalnız "yeterli / azaldı / bitti") sonraki adımda gelir; sayım kör kalır (personel
   defterin beklediği miktarı hiçbir ekranda görmez).
@@ -38,6 +47,16 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
 - Onay penceresi ayı, ilk günü ve açılış değerini söyler. **Geri alınamaz:** daha eski bir ay hiçbir yoldan eklenemez
   (veritabanı da reddeder); yeniden başlatmak için son başlangıçtan daha yeni bir tam sayım gerekir.
 - Her başlatma ve durdurma işlem geçmişine şubesiyle yazılır.
+- **Sayım yarımsa** (en son tam sayımdan yeni bir ayın sayımı eksik) ileti sebebi söyler: "**Kasım 2026 sayımı 65 / 109 kalem;
+  kalanlar boş.** Sürekli stok tam sayımdan başlar…". Eskiden bu durumda yanıltıcı "satışlar gün gün gelmiyor" yazıyordu; o ileti
+  yalnız gerçekten AsilPOS geçiş günü sorunuysa kalır. Boş kalem "sayılmadı" demektir: sayılmayan kalem defterde izlenmez.
+- **Kalan kalemleri 0 say** (yalnız yönetici, onaylı): eksik sayımın boş kalan her kalemine 0 yazar (boş olmayana ve bu arada
+  başkasının kaydettiğine dokunmaz) ve işlem geçmişine yazar. 0, o kalemin stokta olmadığı demektir: açılışa 0 ile girer, ilk satışta
+  eksiye düşer, ilk faturayla kapanır. Gerçekten bitmemiş kalem varsa önce onu sayın. **Boşa döndür:** sıfırlananlar, sürekli stok
+  o sayımdan açılmadan, geri alınabilir; yalnız hâlâ o anki 0 olan satırlar boşa döner (sonradan sayılıp düzeltilmiş satıra
+  dokunulmaz). Sürekli stok o aydan açıldıktan sonra sayım açılışa girdiği için geri alınamaz. Hiç başlamamış (tek kalemi sayılmamış),
+  ileri tarihli ya da zaten tam sayımda düğme çalışmaz. İz `stock_count_zero_fills` tablosunda (hangi malzemeler, ne zaman, kim);
+  sayım satırları kendi tablosunda yazılır.
 
 ## 3. Açılış ve değer
 
@@ -87,6 +106,8 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
 
 ## 5. Faturalar (girişler)
 
+- **Ayara bağlı:** şubenin "Faturayla stok girişi" ayarı (varsayılan açık) faturanın gününde açıksa aşağıdaki kurallar aynen işler;
+  kapalıysa fatura "Stoğa ekle bekliyor" durur (§9).
 - **Ne girer:** şubenin faturalarında (`invoices.branch_id` = şube) Paraşüt kalemi bir hammaddeye bağlı olan her kalem; fatura
   tarihi başlangıç günü ile bugün (durdurulan dönemde durdurulduğu gün) arasındadır. Fatura **Paraşüt'ten çekilmiş de elle
   girilmiş de olabilir**: kaynağa bakılmaz, kalemi olan ve bağlı olan girer (elle girilen faturanın kalemi, faturası Paraşüt'e
@@ -121,6 +142,7 @@ ekrana bağlantıyı yazar; çözülünce kalem hiçbir şey yazmadan kendi gün
 
 | Tür | Ne zaman | Çözüm |
 | --- | --- | --- |
+| Stoğa ekle bekliyor | Şubenin "Faturayla stok girişi" ayarı faturanın gününde **kapalıydı**: kalemleri stoğa girmedi (§9) | Satır satır ya da toplu "Stoğa ekle" |
 | Hammaddeye bağlı değil | Şubenin faturasında bağlanabilir kategoride (mal alışı, Temizlik & Sarf, Diğer) hammaddeye bağlanmamış ürün ("hammadde değil" denenler ve tedarikçi kuralı olanlar düşer) | Paraşüt › hammaddeye bağla |
 | Faturanın şubesi seçilmedi | Kalemi hammaddeye bağlı fatura şubesiz ya da "İşletme geneli"; hangi şubeye gireceği bilinmediği için iki şubede de görünür | Faturalar › şubesini seç |
 | Çarpan onayı bekliyor | Bağlantının çarpanı fiyat onayı bekliyor ya da fiyatı reddedildi: kalem stoğa girmedi | Paraşüt › fiyat onayı |
@@ -137,10 +159,69 @@ bağlantısında yazar; bilgi satırı sayıya girmez.
 - **Durdur** (yönetici, onaylı): şubenin açık defteri kapanır ve okunur kalır; hiçbir kayıt silinmez. Ekran
   "durduruldu" der. Yeniden başlatma yalnız daha yeni bir tam sayımla.
 
-## 8. Değişmeyenler
+## 8. Eldeki stok'un eklemeleri (stok paketi 1)
+
+- **Ortalama maliyet:** her malzemede eldeki katmanların miktar ağırlıklı ortalama birim maliyeti (sayım biriminde, KDV hariç):
+  Σ(kalan miktar × parti maliyeti) ÷ Σ kalan miktar. **Yalnız gösterimdir:** çıkış FIFO kalır (en eski parti önce), eldeki
+  miktar ve FIFO değeri değişmez. Eldeki yoksa ya da eksideyse "–". **Son giriş fiyatı** en son giren parti (fatura; hiç giriş yoksa
+  başlangıç sayımının en yeni katmanı; tahmini fiyat "~" ile). İade giriş sayılmaz. Toplam satırı malzemelerin FIFO değerinin toplamıdır.
+- **Reçetesi olmayan sayılan malzemeler (N):** başlangıçta sayılmış (miktar > 0) ve hiçbir ürünün reçetesinde geçmeyen malzemelerin
+  listesi (kapalı gelir). Bu malzemeler satışla düşmez, eldeki miktar sayımda kaldığı gibi durur; reçeteye girince geçmiş günler de
+  düşer. Sıfır sayılan kalem uyarı sayılmaz.
+- **Faturaları şimdi çek** (yönetici, yalnız şubeye fatura geliyorsa): şubenin Paraşüt hesabının eşitlemesini bekletmeden çalıştırır
+  (Paraşüt ekranındaki "Şimdi eşitle"nin aynı eylemi; günlük otomatik çekim aynen sürer). **Hız sınırı:** aynı hesabın iki elle çekimi
+  arası en az 2 dakika; başka bir eşitleme sürüyorsa "zaten sürüyor". Son başarılı çekim Faturalar notunda yazar. Faturası olmayan
+  şubede ve sitesiz işletmede düğme görünmez.
+- **Sayım ekranı:** bu ay açıkken (yönetici) üstte "Bu ayın sayımı ay sonunda yapılır" notu ve Eldeki stok bağlantısı; **Geçen aydan
+  doldur** düğmesinin ipucu ve altındaki satır ne yaptığını söyler: boş satırlara geçen ayın miktarını yazar, kaydetmeden hiçbir şey
+  değişmez.
+
+## 9. Faturayla stok girişi (şube ayarı)
+
+- **Nerede:** Şubeler › şube ayarları › **Faturayla stok girişi** (şube ayarı `stok.defter`; yalnız yönetici; "diğer şubeyle aynı"
+  yok, şubenin kendisinin). Kart **yalnız şubeye fatura geliyorsa** görünür: şubenin Paraşüt hesabının ayarları tamam olmalı ve hesap
+  şubenin kendisinin ya da şubeye seçilmiş fatura olmalı. Faturasız ya da sitesiz işletmede (ve ortak hesabı kullanıp faturası
+  şubeye hiç yazılmamış şubede) kart ve "Faturaları şimdi çek" yoktur; Bekleyenler boştur; sunucu da aynı kurala bakar.
+- **Varsayılan açık:** hiç dokunulmamışken eşlenmiş kalemler bugünkü gibi faturanın gününde stoğa girer. Açıkken sonuç bit düzeyinde
+  ayardan öncekinin aynısıdır.
+- **Kapalıyken:** faturanın gününde ayar kapalıysa kalemleri stoğa girmez, Bekleyen girişler'de **Stoğa ekle bekliyor** türüyle durur.
+  Yönetici satır satır ya da toplu (**Hepsini stoğa ekle**) "Stoğa ekle" der: fatura **kabul gününden** (fatura daha yeniyse kendi gününden)
+  deftere girer. Kabul `stock_invoice_accepts` tablosuna eklenir (fatura, şube, kabul günü, kişi; yalnız ekleme, geri alınmaz); kaynak
+  tablolara (fatura, kalem) yazılmaz. Fatura başka şubeye taşınırsa kabul eski şubede kalır. Kabul yalnız açık dönemde. İşlem geçmişine yazılır.
+- **Ayar tarihlidir ("şu günden itibaren"):** değişiklik seçilen günden geçerlidir ve **geçmişe işlemez**: kapatınca o günden önceki
+  girişler kalır, defter geçmişi zıplamaz; geçmiş bir gün seçilemez (ileri bir gün seçilebilir, en çok bir yıl). Yeniden açınca o günden
+  sonrası kendiliğinden girer, kapalı günlerin kabul edilmemiş faturaları beklemeye devam eder ("Hepsini stoğa ekle" onları toplar).
+  Aynı güne ikinci talimat birincinin yerine geçer; ileri tarihli talimat, sonradan verilen bugünkü talimatla düşer. Her değişiklik
+  işlem geçmişine ("Şube ayarı · … Faturayla stok girişi: kapalı (5 Aralık'tan itibaren)") şubesiyle yazılır.
+- **Tarih faturanın tarihidir:** ayar kapalıyken günü kapalı olan fatura, ayar sonradan açılsa da (kabul edilmedikçe) girmez; kapanıştan
+  önce tarihli ama kapanıştan sonra panele düşen fatura kendi gününde (ayar o gün açıktı) girer.
+- **Personel** ayarı ve Bekleyenler'i görmez (Eldeki stok yöneticinin; eylemler `requireAdmin`).
+
+## 10. Geçmiş dönem raporu
+
+- **Ekran:** `/panel/sayim/gecmis-donem` ("Geçmiş dönem"); Eldeki stok başlığındaki düğmeyle açılır. Şubenin **ardışık iki tam
+  sayımı** için (ör. Ekim → Kasım; birden çok çift varsa üstte seçilir) Eldeki stok'la aynı biçimde **salt okur** rapor:
+  **açılış** (önceki sayım) + **faturayla giren** (şubenin, iade düşülmüş) − **satış × reçete** (fire payıyla) − **zayi ve ikram** =
+  **beklenen**; **sayılan** (sonraki sayım); **fark** = sayılan − beklenen (miktar ve TL). Eksi fark beklenenden az çıktığı demektir.
+- **TL farkı** = sayılanın değeri (Stok sayımı'nın FIFO tutarı) − beklenenin FIFO değeri. Beklenen, Eldeki stok'la aynı FIFO yürüyüşünden
+  geçer (açılış katmanları, fatura partileri, ayın tüketimi).
+- **Satış gün gün değil, ay ay** gelir: eski kasa ayında ay satış listesinden (`sales_lines`), AsilPOS günlerinde o günlerin ay toplamından
+  (modelin ay satışı: her gün tek kaynak; Gelir-gider'in ve Tutarlılık'ın kaynağı). Reçete bugünkü reçetedir (ayın ayarıyla formül,
+  ürüne özel ya da ayın fire oranı; Ambalaj'a ayar açıksa fire yok). Her ayın tüketimi ayın **son günü** düşer: TL farkı gün gün FIFO
+  kadar ince değildir. Ürüne bağlanmamış satır satırı düşemez; Satışlar'dan bağlanınca rapor kendiliğinden güncellenir.
+- Faturayla giren, "Faturayla stok girişi" ayarından **bağımsızdır** (ayar yalnız açık dönemin defterindedir, geçmişi yeniden yazmaz).
+  Kapanış sayımında olup açılışta olmayan kalem açılışı 0 sayılır; kapanışta boş kalan kalem "sayılmadı" yazar ve farka girmez;
+  birimi sayımdan sonra değişen malzeme "Yeniden sayılmalı"dır ve fark yazmaz.
+- **Hiçbir şeyi değiştirmez:** hiçbir tabloya yazılmaz; **Gelir-gider, Stok sayımı tutarları ve kapalı aylar aynı kalır** (rapor
+  yalnız okur, hesap kuralı sürümü değişmedi). Yalnız yönetici (personele miktar ve tutar gitmez). Şubenin iki tam sayımı yoksa rapor
+  "karşılaştırılacak iki tam sayım yok" der.
+
+## 11. Değişmeyenler
 
 - Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, sonraki adım) ve
-  işlem geçmişine yazar; satış düşüşü ve fatura girişi yalnız okur (göç yok: hareketler kaynaktan türetilir). Stok sayımı,
+  işlem geçmişine yazar; satış düşüşü ve fatura girişi yalnız okur (göç yok: hareketler kaynaktan türetilir). Stok paketi 1 iki küçük
+  **yalnız ekleme** iz tablosu ekledi: `stock_invoice_accepts` (§9) ve `stock_count_zero_fills` (§2; göç 0112, geri almak için tablolar
+  düşürülür, veri kaybı yok). "Kalan kalemleri 0 say" sayım satırlarını (`stock_counts`) yalnız boş yerlere yazar. Stok sayımı,
   faturalar, Paraşüt kalemleri ve bağlantıları, fiyat onayı, gün sonu satırları, zayi ve ikram, ay bazlı ayarlar ve
   Gelir-gider tablolarına hiçbir şey yazmaz; Gelir-gider'in mal maliyeti bugünkü yöntemle kalır.
 - Tahmini stok ve Kaçak raporu (Marina) aynen çalışır; aynı girdilerde defterin miktarı Tahmini stok'unkine eşittir (fark
@@ -148,7 +229,7 @@ bağlantısında yazar; bilgi satırı sayıya girmez.
 - Kasa (AsilPOS), AsilPOS Uzaktan ve sitenin hiçbir sözleşmesi değişmedi. Site bağlantısı olmayan işletmede de aynı çalışır.
 - Defteri açılmış şube silinemez (Şubeler › sil, kayıt sayısına girer).
 
-## 9. Sonraki adımlar
+## 12. Sonraki adımlar
 
 Faturasız şube için mal girişi ve transfer, eldeki stoğun tam listesi ve asgari seviye uyarısı, sayım farkı raporu ve dönem mührü sırayla
 gelir ([planlar/surekli-stok.md](planlar/surekli-stok.md) §18).
