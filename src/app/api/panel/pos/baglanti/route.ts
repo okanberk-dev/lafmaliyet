@@ -2,6 +2,7 @@ import { after, connection, type NextRequest } from "next/server";
 
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { baglantiRaporu, dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
+import { baglantiOzellikler } from "@/lib/asilpos/baglanti-ozellikler";
 import { pdurumCoz, pdurumYaz, psurumCoz } from "@/lib/asilpos/paket-servis";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { siteBagli } from "@/lib/branch-features";
@@ -43,6 +44,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * menüyü ayrı uçtan çeker (`GET /api/panel/pos/menu`). Yalnız eklemedir: bağlantı özetine (`surum`) ve `platform`'a girmez,
  * eski kasa bilinmeyen alanı okumaz. Okunamazsa alan gitmez (kasa kipini değiştirmez), yanıtın gerisi aynen döner
  *
+ * Şube özellikleri (docs/ASILPOS.md › Şube özellikleri; Ş-E6): yanıta `ozellikler: { garson }` eklenir; imzadaki kasa anahtarının
+ * şubesinin (sorgudaki `sube` değil) `garson` özelliği. `garson: false` iken kasa masa çağrısı zilini, şeridini, masa rozetini
+ * ve Uzaktan özetindeki çağrıları gizler. Yalnız eklemedir: özete (`surum`), `baglanti`ya ve günlük satırına girmez, yeni sorgu
+ * yok (yukarıda okunan şube kullanılır); şube bulunamazsa alan gitmez, alan hiç gelmezse (eski panel) kasa bugünkü gibi davranır
+ *
  * ModPOS dönemi (docs/ASILPOS.md › ModPOS dönemi › Kasanın son çekimi: işaret ve günlük): yanıta `modpos: { isaret }`
  * eklenir; yalnız imzadaki kasa anahtarının şubesinin ve yalnız geçiş günü olan şubede. İşaret dönemin içeriği değişince
  * (yeni içe aktarma, Geri al, penceredeki kasa raporu ya da föy, dönemin listesi) değişir; kasa son çektiğinden farklıysa
@@ -83,5 +89,7 @@ export async function GET(request: NextRequest) {
   const menu = await baglantiMenu(db, branchId);
   // ModPOS dönemi işareti: yardımcı alan; geçiş günü yoksa ya da okunamazsa null (alan gitmez)
   const modpos = await baglantiModpos(db, branchId);
-  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}) }, { headers: NO_STORE });
+  // Şube özellikleri: yukarıda okunan şubeden (yeni sorgu yok); şube yoksa null (alan gitmez)
+  const ozellikler = baglantiOzellikler(branch);
+  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}) }, { headers: NO_STORE });
 }
