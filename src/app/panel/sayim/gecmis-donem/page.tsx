@@ -130,7 +130,7 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
             tone="warn"
             size="sm"
             title="Online siparişler düşülmedi"
-            text="Bu şube siteye bağlı: kasadan geçmeyen online siparişlerin tüketimi bu raporda yok. Varsa beklenen miktar o kadar fazla, fark o kadar eksi çıkar. Eldeki stok defteri bunları ayrıca düşer."
+            text="Kasadan geçmeyen online siparişler bu raporda düşülmedi; beklenen miktar o kadar fazla, fark o kadar eksi çıkabilir."
           />
         ) : null}
         <LinesCard report={report} />
