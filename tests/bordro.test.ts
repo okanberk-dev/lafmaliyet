@@ -307,7 +307,7 @@ test("B8: kümülatif matrah yılbaşında sıfırlanır", () => {
   assert.equal(late.get("2026-06")!.people[0].cumBase, 42253.26);
 });
 
-test("B9: modelden bordro Ayarlar'dan bağımsız (yasal %19,75); Gelir-gider'in staffCost'u değişmez", () => {
+test("B9: modelden bordro Ayarlar'dan bağımsız (yasal %19,75); Gelir-gider'in staffCost'u hesap kuralı sürümü 1'de (basit netten brüt) değişmez", () => {
   assert.equal(ds.settings.isverenSgk, 0.1575);
   const model = createModel(ds);
   const p = payrollFromModel(model, 2026, DEFAULT_PAYROLL_SETTINGS);
@@ -318,7 +318,8 @@ test("B9: modelden bordro Ayarlar'dan bağımsız (yasal %19,75); Gelir-gider'in
   assert.equal(sep.totals.isverenSgk, r2(2 * 6974.62));
   assert.equal(sep.totals.sgkTotal, 25956.18);
   assert.equal(sep.totals.cost, 85990.86);
-  // Gelir-gider Ayarlar'ın oranıyla kalır: Eylül 60.000 + 23.117,65
+  // Sürüm 1 (basit netten brüt): Gelir-gider Ayarlar'ın oranıyla kalır: Eylül 60.000 + 23.117,65. Sürüm 3'te yasal bordrodan
+  // (tests/personel-bordro-surum3.test.ts)
   const pnl = model.pnlMonth("2026-09");
   assert.equal(r2(pnl.cells.get("personnel:net")!.value! + pnl.cells.get("personnel:employer")!.value!), 83117.65);
   // Elle oran ve destek ayardan

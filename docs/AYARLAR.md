@@ -58,7 +58,8 @@ oranı kaldırılınca ya da geri alınınca şubenin sütunu bu ayın oranına 
 Ek teşvik yok: işveren SGK oranı yasal **%19,75**'tir (%21,75 − imalat dışı işyerinde 2 puan Hazine indirimi). Eski
 tablodan gelen oran %15,75'ti. Kodun varsayılanı değişmez; bu bir veri adımıdır: birleşmeden sonra Maaşlar › SGK
 oranları'nda açık en eski ay seçilip "şu aydan itibaren" %19,75 girilir. Kapalı aylar %15,75 ile kalır. Nakit planının SGK
-satırı yasal bordroyla zaten %19,75'i kullanır. Son kapalı aydan (§5: ekranın kapalı ayları) sonraki açık aylardan
+satırı yasal bordroyla zaten %19,75'i kullanır. Hesap kuralı sürümü 3 aylarında (§7) Gelir-gider ve Maaşlar da yasal bordroyu
+kullanır; o aylarda Maaşlar › SGK oranları salt okunurdur. Son kapalı aydan (§5: ekranın kapalı ayları) sonraki açık aylardan
 birinin oranı yasal orandan farklıysa Ayarlar ve Maaşlar en eski o ayı ve farkı ("4 puan") yazar. Kapalı aylar ve
 öncesindeki açık aylar uyarıya girmez: o aylardan "şu aydan itibaren" girilen değişiklik kapalı ayların rakamını
 değiştirirdi. Örnek (1 Aralık 2026): Temmuz–Kasım kapalı, Aralık %19,75 → uyarı yok; Aralık %15,75 kalsaydı "Açık Aralık
@@ -117,7 +118,7 @@ yönetici ekranındadır (Ayarlar'ı açabilen roller); kasa, site ve AsilPOS Uz
 ekler; CI'daki "sürüm uyarısı" işi `src/` değişip sürüm artmadıysa ya da notlar değişmediyse uyarır, işi düşürmez
 (`scripts/ci/surum-uyarisi.mjs`, testi `tests/surum.test.ts`).
 
-## 7. Hesap kuralı sürümü (EX1 PR 8, PR 9; 1 Aralık 2026)
+## 7. Hesap kuralı sürümü (EX1 PR 8, PR 9, PR 10; 1–2 Aralık 2026)
 
 Rakam değiştiren her hesap kuralı (EX1 PR 9 ve 10) ay bazlı bir sürümle yürürlüğe girer: `hesapSurumu`, ay bazlı ayarlardan
 biri (aynı `setting_versions` düzeneği; kod `src/lib/month-settings.ts` `CALC_VERSION_KEY`). **Sürüm 1 aylar (sürüm satırı
@@ -153,13 +154,35 @@ itibaren girilince değişir.
     sabittir; sürüm dalları kodda kalır, silinmez.
   - Etkinleştirme ayrı bir veri adımıdır (sahibin onayıyla, açık en eski aydan, günlüğe yazılarak); bu PR'da girilmedi.
 
+- **Sürüm 3: personel maliyeti yasal bordrodan (EX1 PR 10; `tests/personel-bordro-surum3.test.ts`).** Sürüm 2'nin bütün
+  kurallarını taşır; yalnız ayın sürümü ≥ 3 ise (motorda tek kapı: `createModel › yasalBordro`) tam zamanlı kişinin maliyeti
+  değişir:
+  - Brüt, işçi kesintileri ve işveren payları Maaşlar › SGK oranları'yla değil, yılın bordro kuralıyla (§4) hesaplanır:
+    `src/lib/bordro/payroll.ts` `legalPayslip` (netten brüt; gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası,
+    damga vergisi, PEK sınırı, işçi %14 + %1, işveren %19,75 + %2; SGK işveren payının elle değeri `tax.settings`'ten, nakit
+    planı gibi). Nakit planının bordrosuyla aynı işlev ve aynı tutar. İşçi kesintileri = brüt − net (SGK, işsizlik, gelir ve
+    damga vergisi); yol, prim ve yemek kartı brütleştirilmeden maliyete eklenir.
+  - Tam ay bordrosu hesaplanır, Gelir-gider bugünkü gün oranıyla (açık gün ÷ ayın günü) ölçekler; Maaşlar tam ayı gösterir.
+  - Kümülatif matrah (`legalCumPrev`) yılbaşında sıfırlanır ve kişinin ilk ayından başlar: işe başlama ayı, boşsa şubesinin ilk
+    satış ayı (cirosu girilmiş ilk ay; "Tümü"de ve şube seçiliyken aynı ay), ikisi de hesap döneminin başından önce olamaz.
+    İşe başlama ayı boş kişide Gelir-gider'in personel hücresi uyarır. Önceki ayların (kapalı ve sürüm 1/2 aylar dahil) tam ay
+    bordrosu yalnız kümülatif için hesaplanır; o ayların Gelir-gider'i kendi sürümünde kalır. Part-time ay matrahı artırmaz.
+  - Maaşlar'ın Brüt, kesinti, işveren payı ve maliyet sütunları aynı işlevden (`model.legalInputOf`, `staffCost › legal`).
+    Maaşlar › SGK oranları sürüm 3 aylarında salt okunur ve "Bordro kuralından" der; sürüm 1 ve 2 ayları için düzenlenebilir.
+    Varsayılan işveren SGK oranı (%15,75) değişmez.
+  - Part-time (günlük ücret × gün) ve yemek kartı aynı kalır. "Tümü" şubelerin toplamıdır (her kişinin maliyeti iki görünümde
+    aynı).
+  - Etki: asgari ücret netinde fark yalnız SGK oranındandır (Maaşlar'daki oran %15,75 iken kişi başı ayda ~1.321 ₺); asgari
+    ücretin üstündeki maaşlarda personel gideri yükselir, fark yıl içinde büyür (net 35.000: Ocak brüt 42.715,82, Aralık
+    47.534,21). Etkinleştirme sahibin onayıyla, sürüm 2'den sonra, açık en eski aydan; bu PR'da girilmedi.
+
 - **Değer:** tamsayı, en az 1, en çok 3. **Taban 1** = bugünkü kurallar: sürüm satırı olmayan her ay (kapalı aylar dahil) 1'dir.
   Yeni kurulum ve testler 1'de. `settings` tablosundaki bir `hesapSurumu` satırı okunmaz (taban hep 1; sürüm yalnız sürüm
-  satırlarından gelir). 2 = motorda tek kuruş politikası (EX1 PR 9), 3 = personel maliyeti yasal bordrodan (sonraki PR;
-  o zamana dek 3 de sürüm 2'nin kuralını taşır).
+  satırlarından gelir). 2 = motorda tek kuruş politikası (EX1 PR 9), 3 = sürüm 2 + personel maliyeti yasal bordrodan
+  (EX1 PR 10).
 - **Ekran:** Ayarlar › Hesap kuralı sürümü. Ayarlar sayfasının tamamı yöneticiye açıktır; müdür, personel ve muhasebeci
   göremez ve eylem (`saveCalcRuleVersion`) `requireAdmin` ile başlar. Kart ve eylem genel ayar formunun (`saveSettings`) dışındadır.
-  Açıklama metni sürüm 2'yi anlatır ve muhasebe paketinin henüz bu kurala geçmediğini söyler; 2'yi yalnız duyurulduğunda girin.
+  Açıklama metni sürüm 2'yi ve sürüm 3'ü sade dille anlatır (ne değişir, kapanmış aylar değişmez).
 - **Yalnız "şu aydan itibaren":** "yalnız bu ay" kipi bu anahtar için kapalıdır (seçicide yok, sunucu da reddeder; `fromOnlyKey`).
 - **Geriye dönmez:** önceki aydaki değerden küçük değer reddedilir; sonraki kayıtlı sürümden büyük değer de reddedilir (araya
   girince sonraki ay geriye dönerdi; önce o değişiklik kaldırılır). Saf denetim `versionChangeProblem`, sunucuda
@@ -169,7 +192,7 @@ itibaren girilince değişir.
   yüzden etkinleştirme (PR 9, PR 10) bir veri adımıdır: sahibin onayıyla, önce kapanış kontrol edilerek girilir.
 - **Kaldırma:** girilen sürüm Ay bazlı değişiklikler'den kaldırılır; o aylar tabana (1) döner. İşlem geçmişinde "Hesap kuralı
   sürümü sürüm 1 → sürüm 2 (Aralık 2026'dan itibaren)".
-- **Motor:** `createModel` `stOf(ay).hesapSurumu`'nu `hesapSurumuAt(ay)` olarak dışarı verir; kural koduna tek kapıdan,
-  `tekKurus(ay)` (sürüm ≥ 2) bayrağından bakar (test, kaynakta kullanım yerlerini sayar ve src'de sürümü anan dosya listesini
+- **Motor:** `createModel` `stOf(ay).hesapSurumu`'nu `hesapSurumuAt(ay)` olarak dışarı verir; kural koduna iki bayraktan,
+  `tekKurus(ay)` (sürüm ≥ 2) ve `yasalBordro(ay)` (sürüm ≥ 3; dışarıya `yasalBordroAt`) bakar (test, kaynakta kullanım yerlerini sayar ve src'de sürümü anan dosya listesini
   sabitler).
 - Göç yoktur: `setting_versions.key` serbest metindir.

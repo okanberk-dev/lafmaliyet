@@ -9,6 +9,25 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1-PR10 (2 Aralık 2026): hesap kuralı sürümü 3, personel maliyeti yasal bordrodan (dal ex1-pr10-personel-bordrodan)
+
+Plan §3 PR 10 (H1, H9). Sürüm 3 = sürüm 2 + personel maliyeti yasal bordrodan. `src/lib/bordro/payroll.ts`: `legalPayslip(net, ay,
+cumPrev, { extras, overrides })` (yılın kural tablosuyla `payslipFromNet`; oranlar yıl ve elle değer başına önbellekte) ve
+`legalCumPrev(önceki aylar, ay)` (aynı yılın tam ay bordroları sırayla). Motor: `yasalBordro(ay) = calcVersionOf(ay) >= 3`;
+`legalInputOf(kişi, ay)` sürüm 3 ayında tam zamanlıya `{ ay, cumPrev, overrides }` verir, `personnelSummary` ve `staffCost`
+`legal` seçeneğiyle brütü, kesintiyi (brüt − net), işveren paylarını ve maliyeti (`slip.cost`, ek ödeme ve yemek kartı dahil)
+bordrodan alır; sürüm 1/2 nesnesi bit düzeyinde aynı (`legal` alanı yok). Kümülatifin ilk ayı: yılbaşı, hesap dönemi başı
+(`tax.settings` › periodStart; veri kümesine `payrollSettings`) ve kişinin işe başlama ayından en geç olanı; işe başlama ayı boşsa
+şubesinin ilk satış ayı (Tümü'de `byBranch`, şubede şubenin ayı: Tümü = Σ şube) ve `personnel:employer` hücresine uyarı
+(`legalStartAssumed`). Gelir-gider hücre bileşimi sürüm 3'te "gelir ve damga vergisi kesintisi" ve kural notunu yazar. Maaşlar:
+satıra `legal` bağlamı, ekran `staffCost`'u aynı bağlamla çağırır; SGK oranları sürüm 3 ayında salt okunur; çalışma kitabının
+Personel sekmesi notu sürüm 3'te kuralı söyler. Ayarlar kartı ve PAST_NOTE sürüm 3'ü anlatır; "Muhasebe paketi bu kurala henüz
+geçmedi" cümlesi kalktı (PR 11c ile eskidi). Testler: `tests/personel-bordro-surum3.test.ts` (planın referans tutarları, gün oranı,
+yıl ortası başlama, Maaşlar Brüt = motor brüt, sürüm 1/2 bit düzeyinde aynı, Tümü = Σ şube); `hesap-kurali-surumu.test.ts`
+(calcVersionOf dört kullanım; "yalnız sürüm 2 ve üstü değişir" testi sürüm 2'yle), `tek-kurus-surum2.test.ts` (sürüm 3 personel
+dışı sürüm 2'yle aynı ve kuruş kuralları). Ölçüm (salt okur) `scripts/olcum/ex1-pr10-personel.ts`; sonuç depo dışında. Göç yok;
+hesap sözleşmesi değişmedi. Sürüm 0.13.0. Etkinleştirme (Aralık'tan `hesapSurumu = 3`) sahibin onayıyla ayrı veri adımı.
+
 ## SE6-panel (2 Aralık 2026): kasa bağlantı yanıtına şube özellikleri, garson (dal se6-baglanti-ozellikler)
 
 Kasa hattı Ş-E6 için panel payı. `src/lib/asilpos/baglanti-ozellikler.ts` › `baglantiOzellikler(şube)` (saf; `hasFeature(şube, "garson")`,

@@ -1685,7 +1685,11 @@ function addPeople(wb: ExcelJS.Workbook, model: Model, month: string, investment
     const r = pr.addRow({ n: k, net: v });
     r.getCell("net").numFmt = RATE;
   }
-  pr.addRow({ n: "Brüt = net ÷ (1 − işçi SGK − işçi işsizlik). SGK oranları tahminidir; bordrodaki toplam işveren maliyetiyle kontrol edin." });
+  pr.addRow({
+    n: model.yasalBordroAt(month)
+      ? "Hesap kuralı sürümü 3: tam zamanlı kişilerin brütü, kesintileri (SGK, işsizlik, gelir ve damga vergisi) ve işveren payı yasal bordrodan (yıl içi kümülatif matrah, asgari ücret istisnası, yılın SGK oranları); yukarıdaki oranlar bu ayda kullanılmaz."
+      : "Brüt = net ÷ (1 − işçi SGK − işçi işsizlik). SGK oranları tahminidir; bordrodaki toplam işveren maliyetiyle kontrol edin.",
+  });
   // Yalnızca bu ayın listesinde görünmeyen bilgi varsa: ayrılan / başlamayan kişi, başlangıç-bitiş ayı ya da maaş değişikliği
   const staffMore = model.staffList.filter((x) => x.history.length > 1 || x.startMonth || x.endMonth || !inRange(x, month));
   if (staffMore.length) {

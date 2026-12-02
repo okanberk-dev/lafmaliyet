@@ -421,7 +421,7 @@ test("sürüm 1 aylar aynen: sürüm 2 M ayından açılınca öncesi (ve hiç s
   }
 });
 
-test("sürümde ay ay: M'den önceki ay sürüm 1 (ham), M ve sonrası sürüm 2 (kuruş); sürüm 3 de sürüm 2'nin kuralını taşır", () => {
+test("sürümde ay ay: M'den önceki ay sürüm 1 (ham), M ve sonrası sürüm 2 (kuruş); sürüm 3 de sürüm 2'nin kuralını taşır (personel dışı aynı)", () => {
   const ds = withMonth(manualMonth(287_433.41, 0.8137));
   const m = modelOf(ds, 2, "2026-09");
   assert.equal(m.hesapSurumuAt("2026-08"), 1);
@@ -429,8 +429,17 @@ test("sürümde ay ay: M'den önceki ay sürüm 1 (ham), M ve sonrası sürüm 2
   const aug = m.pnlMonth("2026-08");
   assert.notEqual(kurus(aug.profit), aug.profit, "Ağustos (sürüm 1) ham");
   assert.equal(kurus(m.pnlMonth(M).profit), m.pnlMonth(M).profit, "Eylül (sürüm 2) kuruş");
+  // Sürüm 3 yalnız personel satırını değiştirir (EX1 PR 10; tests/personel-bordro-surum3.test.ts): öbür her hücre ve bölüm
+  // sürüm 2'yle bit düzeyinde aynı, tek kuruş kuralları sürüm 3'te de geçerli
   const m3 = modelOf(ds, 3, "2026-09");
-  assert.equal(ser({ ...m3.pnlMonth(M), cells: [...m3.pnlMonth(M).cells] }), ser({ ...m.pnlMonth(M), cells: [...m.pnlMonth(M).cells] }));
+  const p2 = m.pnlMonth(M);
+  const p3 = m3.pnlMonth(M);
+  const personel = (k: string) => k === "personnel:employer";
+  assert.equal(ser([...p3.cells].filter(([k]) => !personel(k))), ser([...p2.cells].filter(([k]) => !personel(k))));
+  for (const k of ["faturalar", "kira", "genel", "komisyon"] as const) assert.equal(p3.sections[k], p2.sections[k], k);
+  assert.equal(p3.cogs, p2.cogs);
+  assert.notEqual(p3.cells.get("personnel:employer")!.value, p2.cells.get("personnel:employer")!.value, "personel satırı yasal bordroyla");
+  degismezler(m3, "sürüm 3");
 });
 
 test("sürüm 1'de Satışlar'ın kartsız ay komisyonu bugünkü satır formülü (ham), kuruşa paylaştırılmaz", () => {

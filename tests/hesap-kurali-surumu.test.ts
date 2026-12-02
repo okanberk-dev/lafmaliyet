@@ -165,8 +165,8 @@ test("motor stOf(ay).hesapSurumu'nu okur: sürümsüz her ay 1, sürüm satırı
 
 test("sürüm yükselince yalnız sürüm 2 ve üstü aylar değişir: sürüm 1 aylarda Gelir-gider, Satışlar ve Genel bakış aynı kalır", () => {
   const base = modelOf();
-  // Sürüm 2'ye çıkan ilk ay Ekim: Temmuz–Eylül sürüm 1'de kalır
-  const raised = modelOf([v(BASE_MONTH, 1), v("2026-10", 3)]);
+  // Sürüm 2'ye çıkan ilk ay Ekim: Temmuz–Eylül sürüm 1'de kalır (sürüm 3'ün personel kuralı tests/personel-bordro-surum3.test.ts'te)
+  const raised = modelOf([v(BASE_MONTH, 1), v("2026-10", 2)]);
   for (const ay of AYLAR) {
     const pb = base.pnlMonth(ay);
     const pr = raised.pnlMonth(ay);
@@ -179,7 +179,7 @@ test("sürüm yükselince yalnız sürüm 2 ve üstü aylar değişir: sürüm 1
       assert.notEqual(ser({ ...pr, cells: [...pr.cells] }), ser({ ...pb, cells: [...pb.cells] }), `${ay} Gelir-gider sürüm 2'de değişir`);
       assert.ok(Math.abs(pr.profit - pb.profit) < 0.1, `${ay}: kâr farkı kuruş düzeyinde`);
     }
-    // Maaşlar (personel maliyeti) sürüm 3'ün konusu: bu sürümde hiçbir ayda değişmez
+    // Maaşlar (personel maliyeti) sürüm 3'ün konusu: sürüm 2'de hiçbir ayda değişmez
     assert.equal(ser(raised.personnelFor(ay)), ser(base.personnelFor(ay)), `${ay} Maaşlar`);
   }
 });
@@ -189,10 +189,12 @@ test("motor sürüme tek yerden bakar: okuyucu (calcVersionOf), kural bayrağı 
   const code = src.split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l));
   const uses = code.filter((l) => /hesapSurumu/.test(l));
   assert.equal(uses.length, 2, `beklenmedik kullanım:\n${uses.join("\n")}`);
-  // calcVersionOf: tanım, tekKurus ve dışa verilen ad; kural koduna sürüm numarası sızmaz (yalnız `tekKurus(ay)` bayrağı)
+  // calcVersionOf: tanım, tekKurus, yasalBordro ve dışa verilen ad; kural koduna sürüm numarası sızmaz (yalnız `tekKurus(ay)`
+  // ve `yasalBordro(ay)` bayrakları; EX1 PR 10)
   const readers = code.filter((l) => /calcVersionOf/.test(l));
-  assert.equal(readers.length, 3, `calcVersionOf kullanımı:\n${readers.join("\n")}`);
+  assert.equal(readers.length, 4, `calcVersionOf kullanımı:\n${readers.join("\n")}`);
   assert.ok(readers.some((l) => /const tekKurus = .*calcVersionOf\(month\) >= 2/.test(l)));
+  assert.ok(readers.some((l) => /const yasalBordro = .*calcVersionOf\(month\) >= 3/.test(l)));
   assert.ok(code.filter((l) => /tekKurus\(/.test(l)).length >= 8, "kural dalları tekKurus ile");
   // Sürüm 2'nin kodu da motordadır: bu listeye başka dosya eklenmedi (kural kodu sürümü yalnız engine.ts'ten alır)
   const allowed = new Set([
@@ -256,7 +258,10 @@ test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, 
   const card = read("src/app/panel/ayarlar/calc-version-card.tsx");
   assert.match(card, /modes=\{FROM_ONLY\}/, "kart yalnız 'şu aydan itibaren' kipini sunar");
   assert.match(card, /Sürüm 2 tek kuruş politikasıdır/);
-  assert.match(card, /Muhasebe paketi bu kurala henüz geçmedi/);
+  // Sürüm 3: personel gideri yasal bordrodan (EX1 PR 10); kapanmış aylar değişmez
+  assert.match(card, /Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini yasal bordrodan hesaplar/);
+  assert.match(card, /kapanmış aylar değişmez/);
+  assert.doesNotMatch(card, /şimdilik sürüm 2 gibi/);
   // Kullanıcıya görünen metinde eski adlar geçmez
   assert.doesNotMatch(card, /lafmaliyet|ladmin/i);
 });

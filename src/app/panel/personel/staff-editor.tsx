@@ -19,6 +19,7 @@ import { Avatar } from "@/components/ui/icon-tile";
 import { EmptyState, InfoTip } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
+import type { LegalSlipInput } from "@/lib/bordro/payroll";
 import { BRANCH_REQUIRED } from "@/lib/branches";
 import { shiftMonth, staffCost, type RangeStatus, type StaffCost, type StaffHistoryEntry } from "@/lib/calc/engine";
 import { extrasLookLikeMealCard, type StaffWarning } from "@/lib/calc/personnel";
@@ -53,6 +54,11 @@ export type StaffRow = {
   personRef: string | null;
   /** Part-time: gösterilen ayda Vardiya'da çağrıldığı gün (bağlantısızsa null) */
   calledDays: number | null;
+  /**
+   * Hesap kuralı sürümü 3 ayında tam zamanlı kişinin bordro bağlamı (model.legalInputOf): brüt ve maliyet yasal bordrodan,
+   * Gelir-gider'le aynı işlevle (staffCost › legal). Sürüm 1/2 ayda ve part-time'da null (Maaşlar'daki SGK oranlarıyla)
+   */
+  legal: LegalSlipInput | null;
   /**
    * Gösterilen ayda AsilPOS'ta çalıştığı gün (LM-4b): ayın her sayılan AsilPOS günü çalışan listesini taşıyorsa (süren ayda
    * bugüne kadar). Yalnız bilgi; bilinmiyorsa null
@@ -188,6 +194,9 @@ export function StaffEditor({
   ratesByMonth = {},
   sgkLegal,
   payrollNotices = [],
+  legalMonths = {},
+  legalRates = null,
+  legalNew = null,
 }: {
   staff: StaffRow[];
   rates: Rates;
@@ -216,6 +225,12 @@ export function StaffEditor({
   sgkLegal: { year: number; rate: number; full: number };
   /** Bordro kurallarının "henüz girilmedi" uyarıları (src/lib/bordro/rules.ts pendingRulesNotice) */
   payrollNotices?: string[];
+  /** SGK oranlarının seçilebilir aylarından hesap kuralı sürümü 3'te olanlar (personel maliyeti yasal bordrodan; oranlar salt okunur) */
+  legalMonths?: Record<string, boolean>;
+  /** Bu yılın bordro kuralındaki SGK oranları (sürüm 3 ayında alanların yerine gösterilir) */
+  legalRates?: Rates | null;
+  /** Bu ay sürüm 3'teyse yeni tam zamanlı kişinin bordro bağlamı (yıl içi matrah 0); değilse null */
+  legalNew?: LegalSlipInput | null;
 }) {
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   const reduce = useCalmMotion();
@@ -286,7 +301,11 @@ export function StaffEditor({
   const st: Settings = check.ok
     ? { ...settings, isciSgk: check.values.isciSgk!, isciIssizlik: check.values.isciIssizlik!, isverenSgk: check.values.isverenSgk!, isverenIssizlik: check.values.isverenIssizlik! }
     : settings;
-  const costOf = (x: StaffRow) => staffCost(staffOf(x), st, x.kind === "part_time" ? { calledDays: x.calledDays, asilposDays: x.asilposMealDays } : { asilposDays: x.asilposMealDays });
+  const costOf = (x: StaffRow) =>
+    staffCost(staffOf(x), st, x.kind === "part_time" ? { calledDays: x.calledDays, asilposDays: x.asilposMealDays } : { asilposDays: x.asilposMealDays, legal: x.legal });
+  // Sürüm 3 ayı (seçilen "hangi aydan" ayı): SGK oranları bordro kuralından, alanlar salt okunur
+  const ratesLegal = legalMonths[eff.month] === true;
+  const anyLegal = staff.some((x) => x.legal !== null);
 
   const live = staff.filter((x) => x.status !== "ended");
   const ended = staff.filter((x) => x.status === "ended");
@@ -530,7 +549,10 @@ export function StaffEditor({
           title="Personel maliyeti"
           description={
             <>
-              Satıra tıklayınca düzenlenir. Brüt = net ÷ (1 − işçi SGK − işçi işsizlik).{" "}
+              Satıra tıklayınca düzenlenir.{" "}
+              {anyLegal
+                ? "Hesap kuralı sürümü 3: tam zamanlı kişinin brütü yasal bordrodan (gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası, damga vergisi, yılın SGK oranları)."
+                : "Brüt = net ÷ (1 − işçi SGK − işçi işsizlik)."}{" "}
               <InfoTip text="Asgari ücret istisnası nedeniyle kaba bir tahmindir. Maaş değişikliği seçtiğiniz aydan itibaren geçerli olur; önceki aylar eski maaşla kalır." />
             </>
           }
@@ -880,9 +902,18 @@ export function StaffEditor({
                 className="px-5 pb-5"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!ratesBusy && ratesDirty) void saveRates();
+                  if (!ratesBusy && ratesDirty && !ratesLegal) void saveRates();
                 }}
               >
+                {ratesLegal ? (
+                  <Notice tone="neutral" size="sm" className="mb-3" title="Bordro kuralından (hesap kuralı sürümü 3)">
+                    {fromMonthText(eff.month)} ayında tam zamanlı personelin maliyeti yasal bordrodan hesaplanır
+                    {legalRates
+                      ? `: işçi ${pct(legalRates.isciSgk, 2)} + ${pct(legalRates.isciIssizlik, 2)}, işveren ${pct(legalRates.isverenSgk, 2)} + ${pct(legalRates.isverenIssizlik, 2)}`
+                      : ""}
+                    . Bu alanlar o ay için kullanılmaz, değiştirilemez; sürüm 1 ve 2 ayları için düzenlenebilir.
+                  </Notice>
+                ) : null}
                 <Well className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {RATE_FIELDS.map((fd) => {
                     const v = check.values[fd.key];
@@ -906,6 +937,8 @@ export function StaffEditor({
                           id={`rate-${fd.key}`}
                           value={r[fd.key]}
                           onChange={(e) => setR({ ...r, [fd.key]: e.target.value })}
+                          readOnly={ratesLegal}
+                          aria-readonly={ratesLegal || undefined}
                           aria-invalid={err ? true : undefined}
                           data-warn={warn ? true : undefined}
                           className="cell-input"
@@ -939,7 +972,7 @@ export function StaffEditor({
                       <RotateCcw size={16} /> Vazgeç
                     </Button>
                   ) : null}
-                  <Button type="submit" disabled={ratesBusy || !ratesDirty} className="max-sm:flex-1">
+                  <Button type="submit" disabled={ratesBusy || !ratesDirty || ratesLegal} className="max-sm:flex-1">
                     <Save size={16} /> {ratesBusy ? "Kaydediliyor…" : "Oranları kaydet"}
                   </Button>
                 </div>
@@ -963,6 +996,7 @@ export function StaffEditor({
           links={links}
           warnings={warnings}
           settings={st}
+          legalNew={legalNew}
           currentMonth={currentMonth}
           closed={closed}
           months={months}
@@ -1061,6 +1095,7 @@ function StaffDialog({
   links,
   warnings,
   settings,
+  legalNew,
   currentMonth,
   closed,
   months,
@@ -1080,6 +1115,8 @@ function StaffDialog({
   warnings: StaffWarning[];
   /** Hesapta kullanılan oranlar (yazılan geçerli oranlar ya da kayıtlı oranlar) */
   settings: Settings;
+  /** Sürüm 3 ayında yeni tam zamanlı kişinin bordro bağlamı; değilse null */
+  legalNew: LegalSlipInput | null;
   currentMonth: string;
   closed: string[];
   months: string[];
@@ -1131,8 +1168,10 @@ function StaffDialog({
 
   // AsilPOS'ta çalıştığı gün (LM-4b): satırın bu ayki günü (kişinin kimliğine bağlı; tür ve maaş değişse de aynı)
   const asilposDays = row?.asilposMealDays ?? null;
-  const cost = staffCost(staffOf(draft), settings, partTime ? { calledDays, asilposDays } : { asilposDays });
-  const before = row ? staffCost(staffOf(row), settings, row.kind === "part_time" ? { calledDays: row.calledDays, asilposDays } : { asilposDays }) : null;
+  // Sürüm 3 ayında brüt ve maliyet yasal bordrodan (satırın bağlamı; yeni kişide yıl içi matrah 0)
+  const legal = row ? row.legal : legalNew;
+  const cost = staffCost(staffOf(draft), settings, partTime ? { calledDays, asilposDays } : { asilposDays, legal });
+  const before = row ? staffCost(staffOf(row), settings, row.kind === "part_time" ? { calledDays: row.calledDays, asilposDays } : { asilposDays, legal: row.legal }) : null;
   const pay = { netSalary: netValue ?? 0, extras: extValue ?? 0, mealCard: meal, dailyWage: dailyValue ?? 0 };
 
   const effect: EffectText | null = !row

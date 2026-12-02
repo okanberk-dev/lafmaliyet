@@ -18,13 +18,13 @@ import { SectionCard } from "./section-card";
 /** Yalnız "şu aydan itibaren" girilir: "yalnız bu ay" bu ayarda yoktur (sürüm geriye dönmez) */
 const FROM_ONLY = ["from"] as const;
 /** Geçmiş açık ay seçilince seçicinin genel "rakam yeniden hesaplanır" metni yerine: değişen yalnız sürüm 2 ve üstüdür */
-const PAST_NOTE = "Geçmiş açık aylar dahil: sürüm 2 ve üstünde bu aylardaki tutarlar kuruş düzeyinde yeniden hesaplanır; sürüm 1 bugünkü hesaptır.";
+const PAST_NOTE = "Geçmiş açık aylar dahil: sürüm 2 ve üstünde bu aylardaki tutarlar kuruş düzeyinde yeniden hesaplanır, sürüm 3'te personel gideri de yasal bordroyla; sürüm 1 bugünkü hesaptır.";
 
 /**
  * Ayarlar › Hesap kuralı sürümü (EX1 PR 8; yalnız yönetici: Ayarlar sayfası requireAdmin ister): rakam değiştiren
  * hesap kurallarının ay ay hangi sürümle çalışacağı. Sürüm 1 bugünkü kurallardır (taban); sürüm 2 tek kuruş politikasıdır
- * (EX1 PR 9; açık aylarda tutarlar kuruş düzeyinde değişir); 3 ileride personel maliyeti kuralı içindir ve şimdilik 2 gibi
- * çalışır. Değişiklik Ay bazlı değişiklikler'de listelenir ve oradan kaldırılır
+ * (EX1 PR 9; açık aylarda tutarlar kuruş düzeyinde değişir); sürüm 3 sürüm 2'nin kurallarına ek olarak personel maliyetini
+ * yasal bordrodan hesaplar (EX1 PR 10). Değişiklik Ay bazlı değişiklikler'de listelenir ve oradan kaldırılır
  */
 export function CalcVersionCard({
   months,
@@ -57,7 +57,12 @@ export function CalcVersionCard({
     if (!res.ok) return void toast.error(res.error);
     setDraft(null);
     toast.success(res.data.change ?? "Değişiklik yok", {
-      description: value >= 2 ? "Seçilen aydan itibaren Gelir-gider tutarları kuruşa yuvarlanır; açık aylarda rakamlar kuruş düzeyinde değişti." : "Sürüm 1: bugünkü hesap, rakamlar bugünkü hâline döndü.",
+      description:
+        value >= 3
+          ? "Seçilen aydan itibaren personel gideri yasal bordrodan hesaplanır ve Gelir-gider tutarları kuruşa yuvarlanır; açık aylarda rakamlar değişti."
+          : value >= 2
+            ? "Seçilen aydan itibaren Gelir-gider tutarları kuruşa yuvarlanır; açık aylarda rakamlar kuruş düzeyinde değişti."
+            : "Sürüm 1: bugünkü hesap, rakamlar bugünkü hâline döndü.",
     });
     router.refresh();
   }
@@ -69,7 +74,7 @@ export function CalcVersionCard({
       title="Hesap kuralı sürümü"
       summary={`Bu ay: sürüm ${now}`}
       dirty={dirty}
-      description="Rakam değiştiren hesap kuralları ay ay bir sürümle açılır. Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Sürüm 2 tek kuruş politikasıdır: Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı ile toplam her zaman tutar, kartsız ayda Satışlar komisyonu Gelir-gider'e eşit olur; ay kârı birkaç kuruş değişir (kartsız ayda, ciro elle yazılıp kartlı oran kasa raporundan geliyorsa komisyon birkaç on kuruş oynayabilir). Muhasebe paketi bu kurala henüz geçmedi, sürüm 2'yi yalnız duyurulduğunda ve ne zaman girileceği söylendiğinde girin. Sürüm 3 sonraki bir kural içindir; şimdilik sürüm 2 gibi çalışır."
+      description="Rakam değiştiren hesap kuralları ay ay bir sürümle açılır. Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Sürüm 2 tek kuruş politikasıdır: Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı ile toplam her zaman tutar, kartsız ayda Satışlar komisyonu Gelir-gider'e eşit olur; ay kârı birkaç kuruş değişir (kartsız ayda, ciro elle yazılıp kartlı oran kasa raporundan geliyorsa komisyon birkaç on kuruş oynayabilir). Muhasebe paketi ve çalışma kitabı Gelir-gider'deki tutarları olduğu gibi yazar. Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini yasal bordrodan hesaplar: tam zamanlı kişinin brütü ve işveren payı gelir vergisi (yıl içi birikimli matrahla), asgari ücret istisnası, damga vergisi ve yılın SGK oranlarıyla bulunur, Maaşlar'daki SGK oranları o aylarda kullanılmaz. Asgari ücretin üstündeki maaşlarda personel gideri yükselir, fark yıl içinde büyür. Sürüm 3 yalnız seçilen aydan itibaren geçer; kapanmış aylar değişmez."
       actions={
         dirty ? (
           <>
