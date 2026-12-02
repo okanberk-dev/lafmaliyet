@@ -27,6 +27,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useOptimistic, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { LineAiSlot } from "@/components/panel/line-ai";
 import { PageHeader } from "@/components/panel/page-header";
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,7 @@ import type { ParasutSettingsView } from "@/lib/parasut/settings";
 import type { ReadingState } from "@/lib/photo-rules";
 import { evidenceLead, factorText, HOLDS_HREF } from "@/lib/price-hold";
 import { guessLinkFactor, packEvidence, packPairChoices, sameFactor, type PackEvidence } from "@/lib/product-match";
+import type { LineSuggestionView } from "@/lib/invoice-line-ai";
 import { MATCH_DAILY_CAP, matchView, preselected, unitPriceText, type AiMatchState, type MatchView } from "@/lib/product-match-ai";
 import { REASON_HINT, REASON_LABEL, type NotIngredientReason } from "@/lib/invoice-split";
 import type { IgnoredProduct, IgnoredSupplier } from "@/lib/product-ignore";
@@ -192,6 +194,11 @@ const STOCK_ONLY_HREF = "/panel/faturalar?durum=kontrol#fatura-listesi";
 
 /** AI önerisinin bilgisi gelmezse (eski sayfa, test): bölüm bugünkü gibi, düğme kapalı */
 const NO_AI_MATCH: AiMatchState = { state: "nokey", usedToday: 0, cap: MATCH_DAILY_CAP, monthCalls: 0, monthUsd: 0, items: {}, askable: 0, batchSize: 1 };
+/** Fatura kalemine öneri (ST1-AI) verilmediyse: kart yok, "Öner" yok */
+const NO_LINE_AI: LineAiState = { state: "nokey", items: {} };
+
+/** Fatura kalemine önerinin ekrana gelen kısmı (src/server/invoice-line-ai.ts lineAiPage) */
+type LineAiState = { state: ReadingState; items: Record<string, LineSuggestionView> };
 
 /** Adresten gelen değer beklenenlerden biri değilse varsayılan kullanılır */
 function oneOf<T extends string>(value: string, allowed: readonly T[], fallback: T): T {
@@ -215,6 +222,7 @@ export function ParasutClient({
   unlinked,
   unlinkedTotal,
   aiMatch = NO_AI_MATCH,
+  lineAi = NO_LINE_AI,
   ignored = [],
   supplierRules = [],
   lineReads,
@@ -264,6 +272,7 @@ export function ParasutClient({
   unlinkedTotal: number;
   /** "AI ile öner": düğmenin durumu, saklı öneriler, sorulacak ürün sayısı (docs/PARASUT.md § 5e) */
   aiMatch?: AiMatchState;
+  lineAi?: LineAiState;
   /** "Hammadde değil" denen ürünler (en yeni önce) */
   ignored?: IgnoredProduct[];
   /** "Hep hammadde değil" kuralı açık tedarikçiler (src/lib/product-ignore.ts IgnoredSupplier) */
@@ -616,6 +625,7 @@ export function ParasutClient({
         unlinked={unlinked}
         unlinkedTotal={unlinkedTotal}
         aiMatch={aiMatch}
+        lineAi={lineAi}
         ignored={ignored}
         supplierRules={supplierRules}
         ingredients={ingredients}
@@ -699,6 +709,7 @@ function ProductLinks({
   unlinked,
   unlinkedTotal,
   aiMatch,
+  lineAi,
   ignored,
   supplierRules,
   ingredients,
@@ -714,6 +725,7 @@ function ProductLinks({
   unlinked: Unlinked[];
   unlinkedTotal: number;
   aiMatch: AiMatchState;
+  lineAi: LineAiState;
   ignored: IgnoredProduct[];
   supplierRules: IgnoredSupplier[];
   ingredients: Ingredient[];
@@ -1160,6 +1172,12 @@ function ProductLinks({
                           readState={readState}
                         />
                       </form>
+                      {/* Fatura kalemine yapay zekâ önerisi (ST1-AI): Uygula onaylı ve Bağla ile aynı eylem */}
+                      {lineAi.items[u.productKey] || lineAi.state === "on" ? (
+                        <div className="mt-2">
+                          <LineAiSlot key={`${u.productKey}:${lineAi.items[u.productKey]?.text ?? ""}`} productKey={u.productKey} initial={lineAi.items[u.productKey] ?? null} state={lineAi.state} />
+                        </div>
+                      ) : null}
                     </li>
                   );
                 })}

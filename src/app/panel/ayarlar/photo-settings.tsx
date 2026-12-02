@@ -7,7 +7,7 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Field, NumberInput } from "@/components/ui/form";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { updatePhotoReading } from "@/server/actions/photos";
+import { updateInvoiceLineAi, updatePhotoReading } from "@/server/actions/photos";
 
 /**
  * Fotoğraftan (ve faturadan) okumayı aç / kapat (dokununca kaydedilir) ve günlük sınır (Kaydet ile). Yalnız yönetici.
@@ -63,5 +63,35 @@ export function PhotoReadingForm({ enabled: initialEnabled, dailyCap: initialCap
         <p className="mt-1.5 text-xs text-ink-mute">Sınır dolunca o gün okuma durur.</p>
       </div>
     </div>
+  );
+}
+
+/**
+ * Fatura kalemi önerisi aç / kapat (dokununca kaydedilir; ST1-AI). Kapalıyken Bekleyen girişler ve Paraşüt'te kalemler
+ * modele gitmez, ekran addaki paket kanıtıyla yetinir. Yalnız yönetici
+ */
+export function InvoiceLineAiToggle({ enabled: initial, disabled }: { enabled: boolean; disabled?: boolean }) {
+  const [enabled, setEnabled] = useState(initial);
+  const [pending, start] = useActionTransition();
+  function toggle(v: boolean) {
+    setEnabled(v);
+    start(async () => {
+      const res = await updateInvoiceLineAi(v);
+      if (!res.ok) {
+        setEnabled(!v);
+        return void toast.error(res.error);
+      }
+      toast.success(`Fatura kalemi önerisi ${res.data ? "açık" : "kapalı"}`);
+    });
+  }
+  return (
+    <ToggleRow
+      title="Fatura kalemi önerisi"
+      description="Bekleyen girişler'de ve Paraşüt'te bağlanmamış kaleme hammadde, paket çarpanı ve birim fiyat önerir (önce Claude Haiku, emin değilse Claude Opus). Siz Uygula demedikçe hiçbir şey yazılmaz."
+      label="Fatura kalemi önerisi"
+      checked={enabled}
+      onChange={toggle}
+      disabled={pending || disabled}
+    />
   );
 }

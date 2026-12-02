@@ -116,7 +116,7 @@ interface Recorded {
 }
 
 /** Türe ve görsele göre kayıtlı yanıt (fotoğraflar) */
-export function replayAnswer(feature: Exclude<AiFeature, "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama">, size: { width: number; height: number } | null): Recorded {
+export function replayAnswer(feature: Exclude<AiFeature, "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem">, size: { width: number; height: number } | null): Recorded {
   const image = size ? IMAGES[`${size.width}x${size.height}`] : undefined;
   const key = image ? `${feature}:${image}` : feature;
   const usage = { input_tokens: 4000, output_tokens: 300, iterations: [{ type: "message", model: null, input_tokens: 4000, output_tokens: 300 }] };
@@ -201,6 +201,45 @@ export function replayMatchAnswer(system: string, task: string): Recorded {
   return { json: { oneriler }, usage, ms: 1500, model: "claude-sonnet-5-5" };
 }
 
+/**
+ * Fatura kalemine önerinin geliştirmedeki yanıtı (sentetik; canlı istek yapılmaz): sistem istemindeki hammadde
+ * listesinden adı kalemin adında geçen hammadde "bagla" (addaki paket kanıtı varsa onun çarpanıyla, yüksek güven; yoksa
+ * formun tahminiyle, orta güven), yoksa "emin_degil". Ekranın akışını (kart, Uygula, Hepsini tara) denemeye yeter.
+ */
+export function replayLineAnswer(system: string, task: string, model: string): Recorded {
+  const ingredients = [...system.matchAll(/^(\d+) \| ([^|\n]+?) \| (gram|millilitre|piece|slice)\b/gm)].map((m) => ({ id: Number(m[1]), name: m[2], unit: UNIT_OF[m[3]] }));
+  const json = task.match(/<invoice_line>\n(.*)\n<\/invoice_line>/)?.[1];
+  const line = json ? (JSON.parse(json) as { name: string; invoice_unit: string }) : { name: "", invoice_unit: "Adet" };
+  const hit = suggestIngredient(line.name, ingredients);
+  const ing = hit ? ingredients.find((i) => i.id === hit.ingredientId) : undefined;
+  const usage = { input_tokens: 1800, output_tokens: 90, iterations: [{ type: "message", model: null, input_tokens: 1800, output_tokens: 90 }] };
+  if (!ing) {
+    return {
+      json: { karar: "emin_degil", hammadde_id: null, yeni_hammadde_adi: null, yeni_hammadde_birimi: null, carpan: null, guven: "dusuk", gerekce: "Kayıtlı yanıt: listede uyan hammadde bulunamadı" },
+      usage,
+      ms: 900,
+      model,
+    };
+  }
+  const pack = { name: line.name, unit: line.invoice_unit };
+  const ev = packEvidence(pack, ing.unit);
+  const guess = guessLinkFactor(pack, ing.unit);
+  return {
+    json: {
+      karar: "bagla",
+      hammadde_id: ing.id,
+      yeni_hammadde_adi: null,
+      yeni_hammadde_birimi: null,
+      carpan: ev ? ev.factor : guess ? Number(guess.replace(",", ".")) : 1,
+      guven: ev ? "yuksek" : "orta",
+      gerekce: `Kayıtlı yanıt: ad ${ing.name} ile örtüşüyor`,
+    },
+    usage,
+    ms: 900,
+    model,
+  };
+}
+
 /** Kayıtlı yanıtı gerçek bir çağrı gibi (kısa bir beklemeyle) döndüren istemci (asistanınki akışlı: replayAssistantClient) */
 export function replayClient(feature: Exclude<AiFeature, "asistan">): AiClient {
   return {
@@ -221,6 +260,8 @@ export function replayClient(feature: Exclude<AiFeature, "asistan">): AiClient {
                   ? replayMatchAnswer(system, task)
                   : feature === "tarama"
                     ? replayScanHintAnswer()
+                    : feature === "kalem"
+                      ? replayLineAnswer(system, task, params.model)
                     : replayAnswer(feature, imageSize(new Uint8Array(Buffer.from(data, "base64"))));
           await new Promise((r) => setTimeout(r, Math.min(rec.ms, 2500)));
           return { model: rec.model, stop_reason: "end_turn", stop_details: null, content: [{ type: "text", text: JSON.stringify(rec.json) }], usage: rec.usage, _request_id: "kayitli-yanit" };

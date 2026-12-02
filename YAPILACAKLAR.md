@@ -11,6 +11,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **ST1-AI: stok paketi 2, fatura kalemine yapay zekâ önerisi** (2 Aralık; dal `st1-ai-fatura-kalemi-onerisi`; sürüm 0.12.0;
+  [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §6a): Bekleyen girişler'deki eşleşmeyen / çarpan / birim kalemine ve Paraşüt'ün bekleyen
+  ürününe hammadde (yalnız panelin listesinden), paket çarpanı, birim fiyat, güven ve gerekçe önerisi; önce Claude Haiku 5.5, şema geçersiz,
+  ret, güven düşük ya da aday yoksa bir kez Claude Opus 5.5 (efor medium, sunucu tarafı yedek model). Onaysız yazım yok: **Uygula**
+  Paraşüt `saveProductLink`'i saklı önerinin değerleriyle çağırır (fiyat onayı akışı aynen), **Yok say** kartı kaldırır, **Hepsini tara**
+  sırayla sorar. Kalem başına bir kez (`invoice_line_suggestions`, göç 0113, yalnız ekleme), günlük sınır 80 çağrı (`ai_calls` feature
+  "kalem"), Ayarlar › Fotoğraftan okuma › Fatura kalemi önerisi (varsayılan açık). Testler `tests/fatura-kalemi-ai.test.ts`,
+  `tests/fatura-kalemi-ai-db.test.ts`. Gelir-gider, stok değerleri, kapalı aylar ve kasa sözleşmeleri değişmedi.
+
 - **ST1-5a: stok paketi 1** (2 Aralık; dal `st1-5a-stok-paketi`; sürüm 0.11.0; [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §8–§10): Eldeki stok'ta
   ağırlıklı **ortalama birim maliyet** ve son giriş fiyatı (çıkış FIFO, yalnız gösterim); eksik sayımda başlatma iletisi "Kasım 2026 sayımı
   N / M kalem; kalanlar boş" ve yönetici onaylı, geri alınabilir **Kalan kalemleri 0 say** (`zeroRemainingCounts`, `undoZeroFill`);
