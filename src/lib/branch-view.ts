@@ -422,6 +422,12 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
   },
   // Bütünlük ve ortak veri
   { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
+  {
+    id: "costs.kapaliAySurum3",
+    where: "src/server/staff-legal-lock.ts#assertLegalClosedKept",
+    kind: "butunluk",
+    reason: "Kapanmış hesap kuralı sürümü 3 ayının personel koruması: ayın sürümü, şubenin ilk satış ayı ve bordro ayarı işletme genelinden okunur",
+  },
   { id: "dataset.companyMonths", where: "src/server/data/dataset.ts#loadDataset", kind: "ortak-veri", reason: "İşletmenin günü: işletme geneli giderler Tümü'nün açık günüyle oranlanır" },
   { id: "asistan.isletme-geneli", where: "src/server/assistant-ops/resolve.ts#expenseBranch", kind: "yazim", reason: "Okuma değil: asistanın yazdığı gider ve hatırlatıcının işletme geneli hedefi" },
   // Alanlar (kişinin tercihi; areaScope): parça 4 Ödemeler, Nakit planı, Tedarikçiler, Komisyon

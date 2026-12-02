@@ -67,6 +67,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   kalktı. `src` altında yorum dışı satırda "ModPOS" yok (tek istisna fotoğraf okuma istemleri; `tests/modpos-gorunmez.test.ts`).
   Sıradaki: MK4-b2 (tablolar, kopya, çift yazma).
 
+- **EX1 PR 10-b: sürüm 3'te kapanmış ayın personeli korunur, metinler** (2 Aralık; dal `ex1-pr10b-surum3-koruma`; sürüm 0.14.1,
+  rakam değişmez): Maaşlar'ın yazan eylemleri (`saveStaff`, `endStaff`, `deleteStaffVersion`) kişinin hâlini işlem başında alır,
+  yazdıktan sonra aynı işlemde karşılaştırır (`src/server/staff-legal-lock.ts`; saf kural `src/lib/calc/legal-lock.ts`): kapanmış bir
+  sürüm 3 ayının yasal bordrosu (motorla aynı `legalCumPrev` / `legalPayslip`, aynı matrah başlangıcı) ya da kişinin o ayki girdisi
+  değişecekse UserError, işlem geri alınır. Kapalı ay yoksa hiçbir şey okunmaz; kaba ön eleme motorsuz, şüphelide motor yüklenir
+  (`yasalBordroAt`, `firstSalesMonthOf`, `payrollSettings`; işaret `costs.kapaliAySurum3`). Sürüm 1/2 kapalı ayda bugünkü gibi.
+  Ayarlar kartının sürüm 3 önizlemesi personel giderini söyler; Maaşlar'ın kesinti notu, kişi penceresi ve SGK oranı cümleleri sürüm 3
+  ayında bordro kuralını söyler. `settings-client.tsx`'in "o oranla hesaplar" cümlesi #284'ün dosyası olduğu için değişmedi; `docs/*.md`
+  değişmedi (asistan bilgisi #284'le çakışmasın). Testler `tests/surum3-kapali-ay.test.ts`, `tests/surum3-kapali-ay-db.test.ts`.
+
 - **EX1 PR 10: hesap kuralı sürümü 3, personel maliyeti yasal bordrodan** (2 Aralık; dal `ex1-pr10-personel-bordrodan`; sürüm
   0.13.0, rakam değişmez: hiçbir ayda sürüm 3 seçili değil): `payroll.ts`'e tek saf işlev `legalPayslip` (net, ay, yıl içi
   kümülatif matrah; `payslipFromNet`, nakit planıyla aynı) ve `legalCumPrev`; motor `yasalBordro` (sürüm ≥ 3) ayında tam zamanlı
