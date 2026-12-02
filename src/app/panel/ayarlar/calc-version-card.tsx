@@ -9,6 +9,7 @@ import { tryAction } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/form";
+import { Terim } from "@/components/ui/terim";
 import { CALC_VERSION_KEY, CALC_VERSION_MAX, fromMonthAblative, valueAt, versionChangeProblem, type SettingVersion } from "@/lib/month-settings";
 import { saveCalcRuleVersion } from "@/server/actions/settings";
 
@@ -17,6 +18,9 @@ import { SectionCard } from "./section-card";
 
 /** Yalnız "şu aydan itibaren" girilir: "yalnız bu ay" bu ayarda yoktur (sürüm geriye dönmez) */
 const FROM_ONLY = ["from"] as const;
+/** Sürüm seçicisinde numaranın yanındaki kısa ad (sürümün ne değiştirdiği; numara tek başına anlaşılmıyordu) */
+const SURUM_ADI: Record<number, string> = { 1: "bugünkü hesap", 2: "tek kuruş", 3: "tek kuruş ve yasal bordro" };
+
 /** Geçmiş açık ay seçilince seçicinin genel "rakam yeniden hesaplanır" metni yerine: değişen yalnız sürüm 2 ve üstüdür */
 const PAST_NOTE = "Geçmiş açık aylar dahil: sürüm 2 ve üstünde bu aylardaki tutarlar kuruş düzeyinde yeniden hesaplanır, sürüm 3'te personel gideri de yasal bordroyla; sürüm 1 bugünkü hesaptır.";
 
@@ -86,7 +90,17 @@ export function CalcVersionCard({
       title="Hesap kuralı sürümü"
       summary={`Bu ay: sürüm ${now}`}
       dirty={dirty}
-      description="Rakam değiştiren hesap kuralları ay ay bir sürümle açılır. Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Sürüm 2 tek kuruş politikasıdır: Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı ile toplam her zaman tutar, kartsız ayda Satışlar komisyonu Gelir-gider'e eşit olur; ay kârı birkaç kuruş değişir (kartsız ayda, ciro elle yazılıp kartlı oran kasa raporundan geliyorsa komisyon birkaç on kuruş oynayabilir). Muhasebe paketi ve çalışma kitabı da Gelir-gider'in bu yuvarlanmış tutarlarını kullanır. Yeni bir sürümü yalnız size duyurulduğunda ve ne zaman girileceği söylendiğinde girin. Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini yasal bordrodan hesaplar: tam zamanlı kişinin brütü ve işveren payı gelir vergisi (yıl içi birikimli matrahla), asgari ücret istisnası, damga vergisi ve yılın SGK oranlarıyla bulunur, Maaşlar'daki SGK oranları o aylarda kullanılmaz. Asgari ücretin üstündeki maaşlarda personel gideri yükselir, fark yıl içinde büyür. Sürüm 3 yalnız seçilen aydan itibaren geçer; kapanmış aylar değişmez."
+      description={
+        <>
+          {"Rakamlar ay ay bir hesap yöntemiyle hesaplanır; yöntemin numarası "}
+          <Terim ad="hesap kuralı sürümü">hesap kuralı sürümüdür</Terim>
+          {". Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Sürüm 2 "}
+          <Terim ad="tek kuruş">tek kuruş politikasıdır</Terim>
+          {": Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı ile toplam her zaman tutar, kartsız ayda Satışlar komisyonu Gelir-gider'e eşit olur; ay kârı birkaç kuruş değişir (kartsız ayda, ciro elle yazılıp kartlı oran kasa raporundan geliyorsa komisyon birkaç on kuruş oynayabilir). Muhasebe paketi ve çalışma kitabı da Gelir-gider'in bu yuvarlanmış tutarlarını kullanır. Yeni bir sürümü yalnız size duyurulduğunda ve ne zaman girileceği söylendiğinde girin. Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini "}
+          <Terim ad="yasal bordro">yasal bordrodan</Terim>
+          {" hesaplar: tam zamanlı kişinin brütü ve işveren payı; gelir vergisi (yıl içinde biriken matrahla ve asgari ücret istisnasıyla), damga vergisi ve yılın SGK oranlarıyla bulunur, Maaşlar'daki SGK oranları o aylarda kullanılmaz. Asgari ücretin üstündeki maaşlarda personel gideri yükselir, fark yıl içinde büyür. Sürüm 3 yalnız seçilen aydan itibaren geçer; kapanmış aylar değişmez."}
+        </>
+      }
       actions={
         dirty ? (
           <>
@@ -108,10 +122,11 @@ export function CalcVersionCard({
           hint={`Seçilen ayda geçerli: sürüm ${here}. Yalnız "şu aydan itibaren" girilir ve sürüm geriye dönmez; kapalı aya girilemez. Yanlış girilen sürüm Ay bazlı değişiklikler'den kaldırılır.`}
           error={problem ?? undefined}
         >
-          <Select id="s-hesap-surumu" value={String(value)} onChange={(e) => setDraft(Number(e.target.value))} className="max-w-40" aria-invalid={problem ? true : undefined}>
+          <Select id="s-hesap-surumu" value={String(value)} onChange={(e) => setDraft(Number(e.target.value))} className="max-w-72" aria-invalid={problem ? true : undefined}>
             {Array.from({ length: CALC_VERSION_MAX }, (_, i) => i + 1).map((v) => (
               <option key={v} value={v}>
                 Sürüm {v}
+                {SURUM_ADI[v] ? ` · ${SURUM_ADI[v]}` : ""}
               </option>
             ))}
           </Select>

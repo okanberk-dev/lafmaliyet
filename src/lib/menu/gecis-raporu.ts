@@ -32,26 +32,26 @@ export const posMenuRaporKey = (branchId: string) => `pos_menu_rapor:${branchId}
 export const GECIS_SAYI_ALANLARI = ["eslesen", "alanFarki", "kasadaVar", "eskiSite", "paneldeVar", "cakisan", "yerel", "zatenPanel"] as const;
 export type GecisSayiAlani = (typeof GECIS_SAYI_ALANLARI)[number];
 
-/** Sayıların ekrandaki adı */
+/** Sayıların ekrandaki adı (sade Türkçe, TERİM-1; iç alan adları `GECIS_SAYI_ALANLARI` aynen kalır) */
 export const GECIS_SAYI_ADI: Record<GecisSayiAlani, string> = {
-  eslesen: "Eşleşen",
-  alanFarki: "Alan farkı",
+  eslesen: "Kasada ve panelde aynı olan",
+  alanFarki: "Ad ya da fiyatı farklı olan",
   kasadaVar: "Kasada var, panelde yok",
   eskiSite: "Kasada kalmış eski site ürünü",
   paneldeVar: "Panelde var, kasada yok",
-  cakisan: "Çakışan",
+  cakisan: "Aynı adla iki kaydı olan",
   yerel: "Yalnız kasada",
-  zatenPanel: "Zaten panelden",
+  zatenPanel: "Zaten panelden gelen",
 };
 
-/** Satır türlerinin ekrandaki adı (kasa `GecisSatirTuru`); tanınmayan tür adıyla gösterilir */
+/** Satır türlerinin ekrandaki adı (kasa `GecisSatirTuru`; tür değerleri aynen kalır); tanınmayan tür adıyla gösterilir */
 export const GECIS_SATIR_ADI: Record<string, string> = {
-  eslesen: "Eşleşen",
-  "alan-farki": "Alan farkı",
+  eslesen: "Aynı",
+  "alan-farki": "Bilgisi farklı",
   "kasada-var": "Kasada var, panelde yok",
   "eski-site": "Eski site ürünü",
   "panelde-var": "Kasada açılacak",
-  cakisan: "Çakışan",
+  cakisan: "Aynı ad, iki kayıt",
   yerel: "Yalnız kasada",
 };
 
@@ -218,7 +218,7 @@ const DENE = "kasada Yönetim › Site ve Asil paneli › \"Panele geçişi dene
 export function panelKipiEngeli(input: { mevcut: MenuKaynagi; rapor: SaklananGecisRaporu | null; now: Date }): string | null {
   const { mevcut, rapor, now } = input;
   if (mevcut === "panel") return null;
-  if (mevcut !== "karma") return "Önce geçiş dönemine alın (Karma'ya al): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır.";
+  if (mevcut !== "karma") return "Önce geçiş dönemine alın (\"Geçiş dönemine al\" düğmesi): kasa karşılaştırma raporunu yalnız geçiş döneminde çıkarır.";
   if (!rapor) return `Kasanın karşılaştırma raporu yok: ${DENE}; rapor buraya gelir.`;
   if (rapor.kip !== "karma") return `Son rapor kasa geçiş dönemindeyken çıkarılmamış: ${DENE}.`;
   const yas = raporYasi(rapor, now);

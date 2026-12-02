@@ -169,11 +169,11 @@ test("tarama: Şube ayarları › Menünün kaynağı sitesiz şubede site söz�
       yasakYok(html(MenuKaynagiCard, { view: view({ kaynak, raporsuz, kasa }), branchName: "Kadıköy", site: false }), `kip ${kaynak}, raporsuz ${raporsuz}`);
     }
   }
-  // Raporsuzken "Panel'e al" açık; kasa kuruluyken kapalı ve nedeni yazılı
+  // Raporsuzken "Menüyü tamamen panelden al" (eski adı "Panel'e al") açık; kasa kuruluyken kapalı ve nedeni yazılı
   const acik = renderToStaticMarkup(createElement(MenuKaynagiCard, { view: view(), branchName: "Kadıköy", site: false }));
-  assert.match(acik, /<button[^>]*>Panel&#x27;e al<\/button>/, "panel düğmesi açık");
+  assert.match(acik, /<button[^>]*>Menüyü tamamen panelden al<\/button>/, "panel düğmesi açık");
   const kapali = renderToStaticMarkup(createElement(MenuKaynagiCard, { view: view({ raporsuz: false }), branchName: "Kadıköy", site: false }));
-  assert.match(kapali, /<button[^>]*disabled=""[^>]*>Panel&#x27;e al<\/button>/, "kasa kurulu: kapalı");
+  assert.match(kapali, /<button[^>]*disabled=""[^>]*>Menüyü tamamen panelden al<\/button>/, "kasa kurulu: kapalı");
   // Karşılaştırma: siteli şubenin kartı bugünkü gibi site sözünü ve geçiş raporunu taşır
   const siteli = html(MenuKaynagiCard, { view: view({ branchId: "marina", raporsuz: false, panelEngeli: "Önce geçiş dönemine alın" }), branchName: "Marina", site: true });
   assert.match(siteli, /laffogato\.net \(bugünkü gibi\)/);
