@@ -112,6 +112,7 @@ export const sesOturumDeps: OturumDeps = {
 /** Webhook ucunun gerçek bağımlılıkları (src/server/asistan-ses/webhook.ts): SDK'nın imza doğrulaması ve kayıt */
 export const sesWebhookDeps: WebhookDeps = {
   env: process.env,
+  ayar: loadAsistanSesAyari,
   dogrula: webhookDogrula,
   oturumBul: (kimlik) => oturumBul(getDb(), kimlik),
   kaydet: (k) => gorusmeKaydet(getDb(), k),

@@ -1,5 +1,6 @@
 import { errorTag } from "@/lib/assistant/error-tag";
 
+import { asistanSesAyariOku, type AsistanSesAyari } from "./bayrak";
 import type { AsistanKanali } from "./belirtec";
 
 /*
@@ -8,14 +9,17 @@ import type { AsistanKanali } from "./belirtec";
  * bağımlılıkla çağırır).
  *
  * Sıra:
- * 1. ELEVENLABS_WEBHOOK_SECRET ya da ELEVENLABS_PANEL_AGENT_ID tanımlı değilse 404 (uç yokmuş gibi; hiçbir iş yok).
+ * 1. Uç ancak oturum ucuyla aynı koşulda açık: ELEVENLABS_WEBHOOK_SECRET ve ELEVENLABS_PANEL_AGENT_ID tanımlı, ortamın
+ *    geri kalanı hazır (asistanSesAyariOku: API anahtarı, iki gizli değer) ve Ayarlar'da asistan AÇIK. Değilse 404 (uç
+ *    yokmuş gibi; gövde okunmaz, hiçbir şey saklanmaz). Asistan kapalıyken gelen dökümler böylece birikmez.
  * 2. Gövde HAM okunur (en çok GOVDE_EN_UZUN); `ElevenLabs-Signature` başlığı SDK'nın `constructEvent`'iyle doğrulanır
  *    (HMAC-SHA256 ve zaman damgası; elle HMAC yazılmaz). İmzasız, bozuk imzalı ya da zaman damgası eski istek 401.
  * 3. Yalnız `post_call_transcription` işlenir; başka olay (ses, başlatma hatası) 200 ile yok sayılır, ses saklanmaz.
  * 4. Yalnız `agent_id === ELEVENLABS_PANEL_AGENT_ID` saklanır: başka ajanın (telefon ajanının müşteri görüşmeleri)
  *    dökümü ASLA saklanmaz, 200 ile yok sayılır.
  * 5. Saklanan: tarih, kişi (oturum kaydından; modele giden zararsız `oturum_kimligi` ile), rol, kanal, süre, araç
- *    çağrılarının sayısı ve adları, maliyet (kredi; varsa LLM kredisi ve USD), durum ve hata, döküm (yalnız rol, metin
+ *    çağrılarının sayısı ve adları, maliyet (kredi; varsa LLM kredisi ve USD), durum ve hata (yalnız metadata.error ya da
+ *    "failed" durumundan; olağan bitiş nedeni, ör. "Client disconnected: 1000", hata sayılmaz), döküm (yalnız rol, metin
  *    ve araç adı). Dinamik değişkenler, `secret__` önekliler ve başlatma verisi (conversation_initiation_client_data)
  *    SAKLANMAZ; metinde `secret__…` ya da belirtece benzeyen dize geçerse "[gizli]" olur.
  * 6. `conversation_id` ile tekilleşir (aynı olay iki kez gelirse tek satır). Yanıt hızlı 200.
@@ -67,6 +71,8 @@ export interface WebhookOturumu {
 
 export interface WebhookDeps {
   env: Record<string, string | undefined>;
+  /** Ayarlar › Asistan (asistan.settings): kapalıysa uç 404 */
+  ayar: () => Promise<AsistanSesAyari>;
   /** SDK'nın constructEvent'i: imza ya da zaman damgası geçersizse hata fırlatır */
   dogrula: (hamGovde: string, imza: string, gizli: string) => Promise<unknown>;
   oturumBul: (kimlik: string) => Promise<WebhookOturumu | null>;
@@ -131,7 +137,14 @@ export function gorusmeKaydiOf(data: Json): Omit<GorusmeKaydi, "oturumId" | "use
   const platformPrice = sayi(charging.platform_price);
   const usd = fiat ?? (llmPrice !== null || platformPrice !== null ? (llmPrice ?? 0) + (platformPrice ?? 0) : null);
   const err = nesne(meta.error);
-  const hata = err ? [sayi(err.code), metin(err.reason, 300)].filter((x) => x !== null).join(" ") || "hata" : null;
+  const durum = metin(data.status, 40);
+  // Hata yalnız metadata.error'dan; o yoksa ve durum "failed" ise bitiş nedeni (ya da "hata"). Olağan bitişin nedeni
+  // (termination_reason: "Client disconnected: 1000", "end_call tool was called." gibi) hata değildir, saklanmaz
+  const hata = err
+    ? [sayi(err.code), metin(err.reason, 300)].filter((x) => x !== null).join(" ") || "hata"
+    : durum === "failed"
+      ? (metin(meta.termination_reason, 300) ?? "hata")
+      : null;
   return {
     conversationId: String(data.conversation_id),
     baslangic: bas !== null ? new Date(bas * 1000) : null,
@@ -141,8 +154,8 @@ export function gorusmeKaydiOf(data: Json): Omit<GorusmeKaydi, "oturumId" | "use
     kredi: sayi(meta.cost),
     llmKredi: sayi(charging.llm_charge),
     usd,
-    durum: metin(data.status, 40),
-    hata: hata ?? metin(meta.termination_reason, 300) ?? null,
+    durum,
+    hata,
     dokum,
     yaziMi: typeof meta.text_only === "boolean" ? meta.text_only : null,
   };
@@ -170,6 +183,8 @@ export async function webhookIstegi(req: Request, deps: WebhookDeps): Promise<Re
   const gizli = deps.env.ELEVENLABS_WEBHOOK_SECRET?.trim();
   const ajan = deps.env.ELEVENLABS_PANEL_AGENT_ID?.trim();
   if (!gizli || !ajan) return yanit(404, { error: "not_found" });
+  // Ortamın tamamı hazır ve Ayarlar'da asistan açık değilse uç yok (oturum ucuyla aynı bayrak; ayar okunamazsa kapalı)
+  if (!(await asistanSesAyariOku(deps.env, deps.ayar))) return yanit(404, { error: "not_found" });
   const uyar = deps.uyar ?? ((neden, bilgi) => console.warn("[asistan-ses webhook]", neden, bilgi ? JSON.stringify(bilgi) : ""));
   const imza = req.headers.get(IMZA_BASLIGI);
   if (!imza) {

@@ -10,7 +10,7 @@
 //
 // --kuru: hiçbir yazma çağrısı yapmaz (yalnız GET), yapacağı her yazmayı (yöntem, yol, ajan kimliği, alan adları) listeler.
 // Gizli değerler (API anahtarı, AGENT_TOOL_SECRET, webhook'un gizli değeri) STDOUT'a, günlüğe ve dosyaya yazılmaz; webhook'un
-// gizli değeri yalnız --gizli-cikti verilirse o dosyaya (0600, depo dışı). Çıkış kodu: 0 tamam, 1 durdu, 3 telefon
+// gizli değeri yalnız --gizli-cikti verilirse o dosyaya (0600, depo dışı; verilmezse webhook oluşturulmaz). Çıkış kodu: 0 tamam, 1 durdu, 3 telefon
 // ajanının yapılandırması önce/sonra farklı.
 
 import { chmodSync, writeFileSync } from "node:fs";

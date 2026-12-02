@@ -454,6 +454,7 @@ function webhookDunyasi(over: Partial<WebhookDeps> = {}) {
   const w = { kayitlar: [] as GorusmeKaydi[], idler: new Set<string>(), uyarilar: [] as string[], deps: undefined as unknown as WebhookDeps };
   w.deps = {
     env: ENV,
+    ayar: async () => DENEME,
     dogrula: gercekDogrula,
     oturumBul: async (kimlik) => (kimlik === OTURUM_KIMLIGI ? { id: 7, userId: 1, userName: "Yönetici Ayşe", rol: "admin", kanal: "sesli" } : null),
     kaydet: async (k) => {
@@ -487,6 +488,51 @@ test("webhook: gizli değer ya da ajan kimliği yoksa 404; imzasız, sahte ya da
   const eski = Math.floor(Date.now() / 1000) - 31 * 60;
   assert.equal((await webhookIstegi(webhookIstek(govde, imzala(govde, WEBHOOK_GIZLI, eski)), w.deps)).status, 401, "31 dakikalık zaman damgası");
   assert.equal(w.kayitlar.length, 0);
+});
+
+test("webhook: Ayarlar'da asistan kapalıyken, ortamın geri kalanı eksikken ya da ayar okunamazken 404; geçerli imzalı döküm saklanmaz", async () => {
+  const govde = JSON.stringify(ornekOlay());
+  const orijinal = console.error;
+  console.error = () => {};
+  try {
+    for (const over of [
+      { ayar: async () => ({ ...DENEME, enabled: false }) },
+      { ayar: async () => asistanSesAyariOf({ enabled: false }) },
+      { ayar: async () => asistanSesAyariOf(undefined) },
+      { ayar: async () => Promise.reject(new Error("db")) },
+      { env: { ...ENV, ELEVENLABS_API_KEY: undefined } },
+      { env: { ...ENV, AGENT_TOOL_SECRET: undefined } },
+      { env: { ...ENV, AGENT_SESSION_SECRET: "kisa" } },
+    ] as Partial<WebhookDeps>[]) {
+      let cagri = 0;
+      const w = webhookDunyasi({ ...over, oturumBul: async () => (cagri++, null) });
+      const res = await webhookIstegi(webhookIstek(govde, imzala(govde)), w.deps);
+      assert.equal(res.status, 404, JSON.stringify(over.env ?? "ayar"));
+      assert.equal(w.kayitlar.length, 0);
+      assert.equal(cagri, 0);
+    }
+  } finally {
+    console.error = orijinal;
+  }
+  // Aynı olay asistan açıkken saklanır (eski { enabled: true } kaydı da açar)
+  const w = webhookDunyasi({ ayar: async () => asistanSesAyariOf({ enabled: true }) });
+  assert.equal((await webhookIstegi(webhookIstek(govde, imzala(govde)), w.deps)).status, 200);
+  assert.equal(w.kayitlar.length, 1);
+});
+
+test("webhook: olağan bitiş nedeni (termination_reason) hata sayılmaz; failed durumunda bitiş nedeni hata olur", () => {
+  for (const neden of ["Client disconnected: 1000", "end_call tool was called."]) {
+    const k = gorusmeKaydiOf({ conversation_id: "c1", status: "done", transcript: [], metadata: { termination_reason: neden } });
+    assert.equal(k.hata, null, neden);
+    assert.equal(k.durum, "done");
+    assert.equal(JSON.stringify(k).includes(neden), false, "olağan bitiş nedeni saklanmaz");
+  }
+  assert.equal(gorusmeKaydiOf({ conversation_id: "c2", status: "failed", metadata: { termination_reason: "LLM zaman aşımı" } }).hata, "LLM zaman aşımı");
+  assert.equal(gorusmeKaydiOf({ conversation_id: "c3", status: "failed", metadata: {} }).hata, "hata");
+  assert.equal(gorusmeKaydiOf({ conversation_id: "c4", status: "done", metadata: { error: { code: 1011, reason: "x" }, termination_reason: "y" } }).hata, "1011 x");
+  // Görüşmeler sayfasının rozeti yalnız hata ya da failed'da kırmızı
+  const sayfa = read("src/app/panel/ayarlar/asistan-gorusmeleri/page.tsx");
+  assert.match(sayfa, /if \(hata \|\| durum === "failed"\) return <Badge tone="red">Hata<\/Badge>;/);
 });
 
 test("webhook: gerçek örnek bir kez saklanır (conversation_id ile tekilleşir); kişi oturum kaydından, döküm yalnız rol + metin + araç adı", async () => {
@@ -899,6 +945,7 @@ test("kurulum: gizli değerler hiçbir çıktıda yok; --gizli-cikti depo içind
   assert.equal(JSON.stringify(r.yazmalar).includes(ARAC_GIZLI), false);
   assert.equal(s.dosyalar.size, 0, "depo içine yazılmaz");
   assert.match(metin, /--gizli-cikti deponun içinde/);
+  assert.equal(el.webhooklarListesi.length, 0, "gizlisi yazılamayacak webhook oluşturulmaz");
   assert.match(metin, /ELEVENLABS_PANEL_AGENT_ID = agent_/);
   assert.match(metin, /sensitive DEĞİL/);
   // Gizli çıktı verilmezse: "alınamadı/yazılmadı"
@@ -906,6 +953,8 @@ test("kurulum: gizli değerler hiçbir çıktıda yok; --gizli-cikti depo içind
   const s2 = secenek();
   await kur(e2, s2);
   assert.ok(s2.satirlar.includes("webhook gizli değeri alınamadı/yazılmadı"));
+  assert.equal(e2.webhooklarListesi.length, 0, "--gizli-cikti yoksa webhook oluşturulmaz");
+  assert.ok(s2.satirlar.some((l) => /webhook oluşturulmadı: .*--gizli-cikti/.test(l)));
   // Webhook izni yok: adım atlanır, ajan yine kurulur (webhook bağlantısı olmadan), çıktıda ElevenLabs ekranının adımları
   const e3 = new SahteElevenLabs();
   e3.webhookIzniYok = true;
@@ -930,6 +979,32 @@ test("kurulum: gizli değerler hiçbir çıktıda yok; --gizli-cikti depo içind
   assert.match(betik, /writeFileSync\(yol, icerik, \{ mode: 0o600 \}\)/);
   assert.match(betik, /chmodSync\(yol, 0o600\)/);
   assert.doesNotMatch(betik, /console\.\w+\([^)]*(apiKey|AGENT_TOOL_SECRET|webhookSecret|gizli\b|e\.message)/);
+});
+
+test("kurulum: webhook'un gizli değeri oluşturulur oluşturulmaz dosyaya yazılır (ajan adımı düşse de); aynı ad ve adresle iki webhook varsa durur", async () => {
+  // Ajan oluşturma düşer: gizli değer yine dosyada
+  const el = new SahteElevenLabs();
+  el.ajanOlustur = async () => Promise.reject(Object.assign(new Error("unprocessable"), { statusCode: 422 }));
+  const s = secenek({ gizliCikti: "/disari/webhook.env" });
+  const r = await kur(el, s);
+  assert.equal(r.kod, 1);
+  assert.equal(el.webhooklarListesi.length, 1);
+  assert.equal(s.dosyalar.get("/disari/webhook.env"), `ELEVENLABS_WEBHOOK_SECRET=${WEBHOOK_GIZLI}\n`);
+  assert.equal(s.satirlar.join("\n").includes(WEBHOOK_GIZLI), false);
+  // Yeniden çalıştırma var olan webhook'u kullanır, yenisini oluşturmaz; kurtarma adımı "silin, sonra --gizli-cikti ile"
+  el.ajanOlustur = SahteElevenLabs.prototype.ajanOlustur.bind(el);
+  const s2 = secenek();
+  assert.equal((await kur(el, s2)).kod, 0, s2.satirlar.join("\n"));
+  assert.equal(el.webhooklarListesi.length, 1);
+  assert.ok(s2.satirlar.some((l) => /webhook: var .*silin, sonra betiği --gizli-cikti/.test(l)));
+  // Aynı ad ve adresle iki webhook: hangisinin bağlanacağı belirsiz, ajana yazmadan durur
+  const e2 = new SahteElevenLabs();
+  const url = "https://panel.ornek.test/api/asistan-ses/webhook";
+  e2.webhooklarListesi.push({ webhookId: "wh_a", name: WEBHOOK_ADI, webhookUrl: url }, { webhookId: "wh_b", name: WEBHOOK_ADI, webhookUrl: url });
+  const s3 = secenek({ gizliCikti: "/disari/webhook.env" });
+  assert.equal((await kur(e2, s3)).kod, 1);
+  assert.equal(e2.ajanlar.size, 1, "yalnız telefon ajanı; panel ajanı oluşturulmadı");
+  assert.ok(s3.satirlar.some((l) => /DURDU: .*2 webhook var/.test(l)));
 });
 
 test("kurulum: alt küme karşılaştırması (sunucunun eklediği alanlar fark sayılmaz; dizi sırası metinde önemsiz)", () => {

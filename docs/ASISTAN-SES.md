@@ -198,8 +198,11 @@ değişirse (deneme açıldı, şube değişti, rol listeden çıktı) eski beli
 `POST /api/asistan-ses/webhook` (`src/server/asistan-ses/webhook.ts`): ElevenLabs'in görüşme sonrası webhook'u. Çerez
 okunmaz.
 
-- `ELEVENLABS_WEBHOOK_SECRET` ya da `ELEVENLABS_PANEL_AGENT_ID` tanımlı değilse 404 (Ayarlar'daki aç / kapat beklenmez:
-  kapatılmadan önce başlayan görüşmenin kaydı da düşer).
+- Oturum ucuyla aynı bayrak: `ELEVENLABS_WEBHOOK_SECRET` ve `ELEVENLABS_PANEL_AGENT_ID` tanımlı, ortamın geri kalanı hazır
+  (API anahtarı, iki gizli değer) ve Ayarlar'da asistan **açık** değilse 404; gövde okunmaz, hiçbir şey saklanmaz. Asistan
+  kapalıyken döküm birikmez; kapatılmadan hemen önce biten görüşmenin kaydı da düşer (bilerek). ElevenLabs ardışık
+  hatalarda webhook'u durdurabilir: asistan uzun süre kapalı kalacaksa ElevenLabs'te ajanın post-call webhook'u da
+  kapatılabilir; açınca betik yeniden bağlar.
 - HAM gövde ve `ElevenLabs-Signature` SDK'nın `webhooks.constructEvent`'iyle doğrulanır (HMAC-SHA256, `t=…,v0=…`, 30
   dakikalık zaman damgası; elle HMAC yok). İmzasız, bozuk ya da eski imzalı istek 401.
 - Yalnız `post_call_transcription` işlenir; ses (`post_call_audio`) ve başlatma hatası 200 ile yok sayılır, saklanmaz.
@@ -209,7 +212,8 @@ okunmaz.
   yazılamazsa 500 (ElevenLabs yeniden dener).
 - Saklanan: tarih, kişi (oturum kaydından), rol, kanal, süre, araç çağrısı sayısı ve adları, maliyet (`metadata.cost`
   kredi; varsa `charging.llm_charge` ve USD: `metadata.cost_fiat`, yoksa `charging.llm_price + platform_price`), durum ve
-  hata, döküm (yalnız rol, metin ve araç adı; satırda en çok 4.000 karakter, en çok 400 satır). **Saklanmayan**: dinamik
+  hata (yalnız `metadata.error`'dan, o yoksa `status = "failed"` iken bitiş nedeninden; olağan bitişin nedeni, ör.
+  "Client disconnected: 1000", hata sayılmaz ve saklanmaz), döküm (yalnız rol, metin ve araç adı; satırda en çok 4.000 karakter, en çok 400 satır). **Saklanmayan**: dinamik
   değişkenler, `secret__` önekliler, başlatma verisi (`conversation_initiation_client_data`), araç parametreleri ve
   sonuçları, analiz; metinde `secret__…` ya da belirtece benzeyen dize "[gizli]" olur.
 
@@ -272,15 +276,19 @@ alanlar karşılaştırılır ve **fark yoksa hiçbir yazma çağrısı yapılma
 - Görüşme sonrası webhook **yalnız bu ajana** (ajan düzeyi `platform_settings.workspace_overrides.webhooks`: olay yalnız
   `transcript`, `send_audio = false`). Çalışma alanı geneli ayara (convai settings) **hiç yazılmaz** (telefon ajanını
   etkiler). Webhook nesnesi (çalışma alanı webhook'u, HMAC) "Panel asistanı görüşme kaydı" adıyla bulunur ya da
-  oluşturulur; anahtarın izni yoksa adım atlanır ve çıktı sahibe ElevenLabs ekranındaki adımları yazar.
+  oluşturulur; anahtarın izni yoksa adım atlanır ve çıktı sahibe ElevenLabs ekranındaki adımları yazar. Webhook'un gizli
+  değeri yalnız oluşturulurken bir kez verilir: bu yüzden webhook **yalnız depo dışı bir `--gizli-cikti` ile** oluşturulur
+  ve gizli değer oluşturulur oluşturulmaz o dosyaya yazılır (sonraki adım düşse de kaybolmaz). Aynı ad ve adresle birden
+  çok webhook varsa betik durur. Gizli değer elde değilse kurtarma: ElevenLabs › Settings › Webhooks'ta eskisini silin,
+  sonra betiği `--gizli-cikti` ile yeniden çalıştırın.
 
 **Güvenlik**: telefon ajanının kimliği betikte sabit (`TELEFON_AJANI`); bütün yazma çağrıları tek kapıdan (`YazmaKapisi`)
 geçer: hedef kimlik, yol ya da gövde o kimliği taşıyorsa betik durur. Başta ve sonda telefon ajanının yapılandırması okunup
 özeti (sha256) karşılaştırılır: "telefon ajanı: dokunulmadı (önce/sonra aynı)"; farklıysa çıkış kodu 3. `--kuru` yalnız
 GET yapar ve yapacağı her yazmayı (yöntem, yol, ajan kimliği, değişen alan adları; değer yok) listeler. Ajan kimliği
 yazdırılır; API anahtarı, `AGENT_TOOL_SECRET` ve webhook'un gizli değeri STDOUT'a, günlüğe ve dosyaya yazılmaz; webhook'un
-gizli değeri yalnız `--gizli-cikti <yol>` verilirse o dosyaya (izin 0600, depo dışı), yoksa "webhook gizli değeri
-alınamadı/yazılmadı". Çıkış kodu: 0 tamam, 1 durdu, 3 telefon ajanının yapılandırması değişti.
+gizli değeri yalnız `--gizli-cikti <yol>` verilirse o dosyaya (izin 0600, depo dışı; oluşturulur oluşturulmaz), yoksa
+webhook oluşturulmaz ve "webhook gizli değeri alınamadı/yazılmadı". Çıkış kodu: 0 tamam, 1 durdu, 3 telefon ajanının yapılandırması değişti.
 
 **Sahibin adımları** (betik sonunda da yazar): (1) Vercel'de panelin projesine `ELEVENLABS_PANEL_AGENT_ID` (betiğin
 yazdığı kimlik) ve `ELEVENLABS_WEBHOOK_SECRET` (`--gizli-cikti` dosyasından ya da ElevenLabs'ten) girilir; ikisi de
@@ -294,7 +302,7 @@ yazdığı kimlik) ve `ELEVENLABS_WEBHOOK_SECRET` (`--gizli-cikti` dosyasından 
 | `AGENT_SESSION_SECRET` | Oturum belirtecinin imza anahtarı |
 | `ELEVENLABS_API_KEY` | ElevenLabs hesabı: oturum ucunun imzalı adresi ve kurulum betiği |
 | `ELEVENLABS_PANEL_AGENT_ID` | Panelin ajanı: oturum ucu (yoksa 404), webhook'ta yalnız bu ajan saklanır, betik bununla bulur |
-| `ELEVENLABS_WEBHOOK_SECRET` | Görüşme sonrası webhook'un imza gizlisi (yoksa webhook 404) |
+| `ELEVENLABS_WEBHOOK_SECRET` | Görüşme sonrası webhook'un imza gizlisi (yoksa ya da asistan kapalıysa webhook 404) |
 | `ASISTAN_SES_KOKU`, `ELEVENLABS_ARAC_GIZLI_KIMLIGI` | Yalnız betikler (isteğe bağlı; kök yoksa `APP_URL`) |
 
 İlk üçünden biri yoksa özellik kapalıdır; site yokken de çalışır (siteye araç yok). Vercel'de hiçbiri "sensitive"

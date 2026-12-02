@@ -358,19 +358,34 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
     }
     yaz(`araçlar: ${aracKimlikleri.length} (${kapi.yazmalar.filter((x) => x.yol.startsWith("/v1/convai/tools")).length} yazma)`);
 
-    // 5. Webhook nesnesi (çalışma alanı webhook'u, HMAC): adla bulunur ya da oluşturulur. Ajana bağlanması ajan düzeyinde
+    // 5. Webhook nesnesi (çalışma alanı webhook'u, HMAC): adla bulunur ya da oluşturulur. Ajana bağlanması ajan düzeyinde.
+    // Gizli değeri YALNIZ oluşturulurken bir kez verilir: bu yüzden oluşturulur oluşturulmaz --gizli-cikti dosyasına
+    // yazılır; depo dışı bir --gizli-cikti yoksa webhook hiç oluşturulmaz (gizlisi kaybolan webhook doğmasın)
     let webhookId: string | null = null;
-    let webhookGizli: string | null = null;
+    let gizliYazildi = false;
     if (!s.webhooksuz) {
       try {
         const url = webhookYolu(s.kok);
         const adli = (await istemci.webhooklar()).filter((w) => w.name === WEBHOOK_ADI);
-        const ayni = adli.find((w) => w.webhookUrl === url);
-        if (ayni) {
-          webhookId = ayni.webhookId;
-          yaz("webhook: var (gizli değeri yalnız oluşturulurken verilir; elinizde değilse ElevenLabs'te yenisini oluşturun)");
+        const ayni = adli.filter((w) => w.webhookUrl === url);
+        if (ayni.length > 1) {
+          throw new KurulumDurdu(
+            `"${WEBHOOK_ADI}" adlı ve ${url} adresli ${ayni.length} webhook var: hangisinin gizli değeri elinizdeyse onu bırakıp ötekileri ElevenLabs › Settings › Webhooks'ta silin, sonra yeniden çalıştırın`,
+          );
+        }
+        if (ayni.length === 1) {
+          webhookId = ayni[0].webhookId;
+          yaz(
+            "webhook: var (gizli değeri yalnız oluşturulurken verilir). Gizli değeri elinizde değilse ElevenLabs › Settings › Webhooks'ta bu webhook'u silin, sonra betiği --gizli-cikti <depo dışı dosya> ile yeniden çalıştırın",
+          );
         } else if (adli.length) {
           yaz(`uyarı: "${WEBHOOK_ADI}" adlı webhook başka bir adrese gidiyor; değiştirilmedi. ElevenLabs › Settings › Webhooks'ta adresi ${url} yapın ya da silin, sonra yeniden çalıştırın`);
+        } else if (!s.gizliCikti || s.depoIcinde(s.gizliCikti)) {
+          yaz(
+            s.gizliCikti
+              ? "webhook oluşturulmadı: --gizli-cikti deponun içinde (gizli değeri yalnız oluşturulurken bir kez verilir; depo dışında bir yol verip yeniden çalıştırın)"
+              : "webhook oluşturulmadı: gizli değeri yalnız oluşturulurken bir kez verilir; betiği --gizli-cikti <depo dışı dosya> ile yeniden çalıştırın",
+          );
         } else {
           const r = await kapi.yaz(
             { yontem: "POST", yol: "/v1/workspace/webhooks", ajanKimligi: null, alanlar: ["settings.name", "settings.webhookUrl", "settings.authType"], govde: { name: WEBHOOK_ADI, url } },
@@ -378,8 +393,13 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
             { webhookId: "(kuru: oluşturulacak webhook)", gizli: null },
           );
           webhookId = r.webhookId;
-          webhookGizli = r.gizli;
           yaz("webhook: oluşturuldu");
+          // Gizli değer hemen dosyaya (sonraki adım düşse de kaybolmasın); değişkende tutulmaz
+          if (r.gizli && !s.kuru) {
+            s.dosyaYaz(s.gizliCikti, `ELEVENLABS_WEBHOOK_SECRET=${r.gizli}\n`);
+            gizliYazildi = true;
+            yaz(`webhook gizli değeri ${s.gizliCikti} dosyasına yazıldı (izin 0600; değeri burada gösterilmez)`);
+          }
         }
       } catch (e) {
         if (e instanceof TelefonAjaniHatasi || e instanceof KurulumDurdu) throw e;
@@ -432,15 +452,8 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
       } else yaz("ajan: fark yok, yazılmadı");
     }
 
-    // 7. Webhook'un gizli değeri: yalnız --gizli-cikti dosyasına (0600, depo dışı)
-    if (webhookGizli && s.gizliCikti && !s.kuru) {
-      if (s.depoIcinde(s.gizliCikti)) yaz("webhook gizli değeri yazılmadı: --gizli-cikti deponun içinde (depo dışında bir yol verin; ElevenLabs'te webhook'u silip yeniden oluşturmanız gerekir)");
-      else {
-        s.dosyaYaz(s.gizliCikti, `ELEVENLABS_WEBHOOK_SECRET=${webhookGizli}\n`);
-        yaz(`webhook gizli değeri ${s.gizliCikti} dosyasına yazıldı (izin 0600; değeri burada gösterilmez)`);
-      }
-    } else yaz("webhook gizli değeri alınamadı/yazılmadı");
-    webhookGizli = null;
+    // 7. Webhook'un gizli değeri adım 5'te (oluşturulur oluşturulmaz) yazıldı; yazılmadıysa söylenir
+    if (!gizliYazildi) yaz("webhook gizli değeri alınamadı/yazılmadı");
   } catch (e) {
     if (e instanceof TelefonAjaniHatasi) yaz(`DURDU: ${e.message}`);
     else if (e instanceof KurulumDurdu) yaz(`DURDU: ${e.message}`);
