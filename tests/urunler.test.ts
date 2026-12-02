@@ -292,7 +292,7 @@ test("Yeni ürünün zayi oranı: kategorideki en sık oran; eşitlikte en yeni 
   assert.equal(newProductFireHint(null), "Zayi oranı Ayarlar'daki genel oran olur; ürün kartından değiştirebilirsiniz.");
 });
 
-test("ürün silme: satışı (ModPOS ya da AsilPOS), zayi kaydı, fiyat geçmişi ya da online satışı olan ürün silinmez, pasif yapılır", () => {
+test("ürün silme: satışı (eski kasa ya da AsilPOS), zayi kaydı, fiyat geçmişi ya da online satışı olan ürün silinmez, pasif yapılır", () => {
   const none = { salesLines: 0, posDailySales: 0, waste: 0, priceChanges: 0, onlineMonths: 0 };
   // Geçmişi yok (yalnız ilk fiyat kaydı): silinebilir
   assert.equal(productDeleteBlocker(none), null);

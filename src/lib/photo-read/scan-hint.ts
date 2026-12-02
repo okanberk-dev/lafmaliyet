@@ -12,7 +12,7 @@ import type { DocumentTop } from "../scan";
 
 export const SCAN_HINT_TOPS = ["up", "right", "down", "left"] as const satisfies readonly DocumentTop[];
 
-export const SCAN_HINT_SYSTEM = `Telefonla çekilmiş bir fotoğrafı belge tarayıcısı için inceliyorsun (bir kafenin kasası: ModPOS ve yazarkasa Z raporu, banka gün sonu fişi, alışveriş fişi, e-Arşiv ya da fatura; termal rulo fişler dar ve uzun olabilir). Görevin belgenin yerini ve yönünü söylemek; içeriğini okuman gerekmez.
+export const SCAN_HINT_SYSTEM = `Telefonla çekilmiş bir fotoğrafı belge tarayıcısı için inceliyorsun (bir kafenin kasası: eski kasa ve yazarkasa Z raporu, banka gün sonu fişi, alışveriş fişi, e-Arşiv ya da fatura; termal rulo fişler dar ve uzun olabilir). Görevin belgenin yerini ve yönünü söylemek; içeriğini okuman gerekmez.
 
 document: fotoğrafın asıl konusu kâğıt bir belge mi? Tezgâhta, elde, eğik ya da gölgede çekilmiş olabilir; buruşuk, kıvrık, katlanmış termal fiş de belgedir. Konu ürün, kutu, etiket, ekran (POS cihazının ya da bilgisayarın ekranı), kişi ya da mekân ise false.
 

@@ -37,8 +37,8 @@ const input = (kaynak: ModposDayInput["kaynak"], date: string, card: number, o: 
   ...o,
 });
 
-test("pencere: ay ile ModPOS günlerinin kesişimi; geçiş günü ve sonrası AsilPOS'un", () => {
-  assert.deepEqual(kasaImportWindow("2026-07-01", "2026-07-31", null), { from: "2026-07-01", to: "2026-07-31" }, "geçiş günü yok: her gün ModPOS günü");
+test("pencere: ay ile eski kasa günlerinin kesişimi; geçiş günü ve sonrası AsilPOS'un", () => {
+  assert.deepEqual(kasaImportWindow("2026-07-01", "2026-07-31", null), { from: "2026-07-01", to: "2026-07-31" }, "geçiş günü yok: her gün eski kasa günü");
   assert.deepEqual(kasaImportWindow("2026-07-01", "2026-07-31", "2026-11-29"), { from: "2026-07-01", to: "2026-07-31" });
   assert.deepEqual(kasaImportWindow("2026-11-01", "2026-11-30", "2026-11-29"), { from: "2026-11-01", to: "2026-11-28" });
   assert.equal(kasaImportWindow("2026-12-01", "2026-12-31", "2026-11-29"), null);
@@ -72,7 +72,7 @@ test("Kasa raporu'nun önceliği (MP5'te değişmedi; uç içe aktarılanı öne
 });
 
 test("satır: ciro, nakit, kart, yemek kartı, online, diğer, indirim, ödenmez / ikram, fiş, Z no, KDV dökümü; etiket", () => {
-  assert.equal(IMPORTED_LABEL, "ModPOS'tan içe aktarıldı");
+  assert.equal(IMPORTED_LABEL, "Eski kasadan içe aktarıldı");
   const d = modposDay(input("ice_aktarim", "2026-07-09", 1_000, { vat: [{ rate: 10, total: 1_175, vat: 106.82 }] }))!;
   const v = importedDayView(d);
   assert.equal(v.date, "2026-07-09");
@@ -92,7 +92,7 @@ test("satır: ciro, nakit, kart, yemek kartı, online, diğer, indirim, ödenmez
 
 test("ay başlığı: içe aktarılanlar ayrı tek satır; yoksa satır yok", () => {
   assert.equal(importedMonthLine([]), null);
-  assert.equal(importedMonthLine([{ ciro: 1_175.1 }, { ciro: 2_000.2 }]), `ModPOS'tan içe aktarılan: 2 gün, ${money(3_175.3)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
+  assert.equal(importedMonthLine([{ ciro: 1_175.1 }, { ciro: 2_000.2 }]), `Eski kasadan içe aktarılan: 2 gün, ${money(3_175.3)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
 });
 
 test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarılan gün günlerin listesine rapor olarak girmez", () => {
@@ -117,7 +117,7 @@ test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarıla
   assert.doesNotMatch(month, /monthImported|importedDays/);
 });
 
-test("ay rakamı ve öbür ekranlar içe aktarılan günü okumaz: yalnız ModPOS dönemi ucu, Kasa'nın listesi, içe aktarma ve şube silme", () => {
+test("ay rakamı ve öbür ekranlar içe aktarılan günü okumaz: yalnız eski kasa dönemi ucu, Kasa'nın listesi, içe aktarma ve şube silme", () => {
   const readers = walk("src").filter((f) => /\bs\.modposImportDays\b|\bloadImportedDays\(|\bloadKasaImportedDays\(/.test(read(f)));
   assert.deepEqual(readers.sort(), ["src/app/panel/kasa/page.tsx", "src/server/asilpos/modpos-gecmis.ts", "src/server/asilpos/modpos-gunler.ts", "src/server/branches.ts"]);
   for (const f of ["src/server/data/cash-reports.ts", "src/lib/cash-month.ts"]) assert.doesNotMatch(read(f), /modposImportDays|modpos_import_days|loadKasaImportedDays/, f);
@@ -191,12 +191,12 @@ test("başlıktaki sayı listedeki etiketli satırlarla tutar: onay bekleyen ge�
     ["2026-07-09", "2026-07-12"],
     "10 Temmuz bekleyen geç rapor ('Onay bekliyor' satırı), 11 Temmuz rapor; 1 Ağustos ayın listesinde yok",
   );
-  assert.equal(importedMonthLine(shown), `ModPOS'tan içe aktarılan: 2 gün, ${money(200)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
+  assert.equal(importedMonthLine(shown), `Eski kasadan içe aktarılan: 2 gün, ${money(200)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
   // Satırın koşulu da aynı: bekleyen geç rapor satırı önce gelir
   assert.match(read("src/app/panel/kasa/cash-history.tsx"), /if \(!report && !latePending\[date\]\?\.\[0\] && imported\[date\]\)/);
 });
 
-test("KDV: saklanan döküm yoksa ya da ciroyu tutmuyorsa satır %10 varsayımını söyler (ModPOS'un dökümü sanılmasın)", () => {
+test("KDV: saklanan döküm yoksa ya da ciroyu tutmuyorsa satır %10 varsayımını söyler (eski kasanın dökümü sanılmasın)", () => {
   const window = { from: "2026-07-01", to: "2026-07-31" };
   // Ciro 1.175 TL: 100 + 1.000 + 50 + 20 + 5
   const days = kasaImportedDays(

@@ -14,6 +14,7 @@ import { MONTH_NAMES } from "@/lib/constants";
 import { monthLabel, pct, tl } from "@/lib/format";
 import { percentText, WEEKDAY_NAMES } from "@/lib/karaoke/occupancy-text";
 import { cellReader, comparePairs, type KiyasBranch } from "@/lib/kiyas";
+import { kasaHal } from "@/lib/asilpos/kasa-adi";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import type { SwitchDays } from "@/lib/pos/tills";
 import { addDays, daysBetween, longDateTR } from "@/lib/reminders";
@@ -352,7 +353,7 @@ export interface PosPriceIn {
  */
 export function posPriceItem(i: PosPriceIn): WeeklyItem | null {
   if (!i.rows.length) return null;
-  const kasa = i.kasa ?? "ModPOS";
+  const kasa = i.kasa ?? "Eski kasa";
   const href = "/panel/urunler/fiyatlar?sekme=kasa";
   const action = "Kasadaki fiyatlara bak";
   const losses = i.rows
@@ -367,7 +368,7 @@ export function posPriceItem(i: PosPriceIn): WeeklyItem | null {
     return {
       key: "kasa-fiyat",
       source: "kasa-fiyat",
-      title: `${kasa}'ta ${n} ürün eski fiyatla: ayda ≈ ${tl(total)} kâr kaybı`,
+      title: `${kasaHal(kasa, "ta", true)} ${n} ürün eski fiyatla: ayda ≈ ${tl(total)} kâr kaybı`,
       detail: `En çok ${top.label}: kasada ${tl(top.posPrice)}, menüde ${tl(top.price)} · ${days ? `${days} gündür bekliyor` : "bugün değişti"}`,
       tl: total,
       href,
@@ -376,7 +377,7 @@ export function posPriceItem(i: PosPriceIn): WeeklyItem | null {
   }
   const oldest = i.rows.map((r) => r.since).sort()[0];
   if (daysBetween(oldest, i.today) < WEEKLY_POS_MIN_DAYS) return null;
-  return { key: "kasa-fiyat", source: "kasa-fiyat", title: `${kasa}'ta ${n} fiyat değişecek`, detail: "Kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin.", tl: null, href, action };
+  return { key: "kasa-fiyat", source: "kasa-fiyat", title: `${kasaHal(kasa, "ta", true)} ${n} fiyat değişecek`, detail: "Kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin.", tl: null, href, action };
 }
 
 // ---------------------------------------------------------------- Zayi ve ikram (kayıtlar)

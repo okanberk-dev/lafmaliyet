@@ -14,8 +14,8 @@ ve kalemlerini okur.
 
 ## 1. Ekran
 
-**Şube** (23 Kasım 2026; [SUBE.md](SUBE.md)): satış seçili şubenin kasa raporlarından, AsilPOS gün sonlarından ve ModPOS
-föyünden okunur (ilk rapor, açılış günü ve kapalı günler de şubenin; ModPOS'ta kalan şube seçiliyken AsilPOS okunmaz). Komisyon
+**Şube** (23 Kasım 2026; [SUBE.md](SUBE.md)): satış seçili şubenin kasa raporlarından, AsilPOS gün sonlarından ve eski kasa
+föyünden okunur (ilk rapor, açılış günü ve kapalı günler de şubenin; eski kasada kalan şube seçiliyken AsilPOS okunmaz). Komisyon
 faturaları, oran, beklenen hakediş ve uyarılar işletmenindir: faturalar şubeye bölünmez, oran bütün şubelerin satışıyla
 hesaplanır. Şube seçiliyken ekran işletmenin raporunu gösterir; üstte "Marina seçili: satış yalnız bu şubenin, faturalar
 ve hakediş işletmenin" notu ve **Marina payı** kartı (kanal kanal şubenin satışı, işletmenin oranı, pay = satış × oran;
@@ -29,8 +29,8 @@ Sabah e-postasının önizlemesi (Ödemeler › E-posta bildirimleri) şube seç
 (şube ayrımı parça 6): komisyon kutusu şubenin grubunun kutusu; firmaya giden e-posta için soldan Tümü.
 Şubenin payı "Tümü"yle aynı kuralla sayılır, payların toplamı işletmenin faturasını aşmaz:
 
-- **ModPOS'ta kalan şube** (Tuzla) seçiliyken de geçiş ayından itibaren Z'deki yemek kartı ve online tek kanala yazılmaz
-  (`modposScope`, `commissionScopeDays`): föyde markası olan kısım kanalına ("ModPOS föyünden"), kalan **Marka belirsiz**.
+- **Eski kasada kalan şube** (Tuzla) seçiliyken de geçiş ayından itibaren Z'deki yemek kartı ve online tek kanala yazılmaz
+  (`modposScope`, `commissionScopeDays`): föyde markası olan kısım kanalına ("Eski kasa kaydından"), kalan **Marka belirsiz**.
   Önceden şube görünümünde `tek` kuralı sürüyordu: Tuzla'nın bütün Z'si tek karta yazılır, "Tuzla payı" işletmenin bütün
   faturasından büyük çıkabilirdi. Geçiş ayından önceki aylar eski kuralla (tek kanal). **Geçiş günü sonra olan kasa**
   (çok şube, inceleme 27 Kasım 2026; ör. Kadıköy 10 Aralık'ta, Marina 22 Kasım'da geçer) seçiliyken de kasaların ilk
@@ -83,7 +83,7 @@ faturası ve Z'de yemek kartı / online yoksa yalnız "Henüz komisyon faturası
 **Hakediş penceresi** (`{Pluxee} · {Ekim 2026}`): *Geldi* / *Henüz gelmedi*; geldiği gün (ayın başından yarına kadar)
 ve gelen tutar (beklenenle dolu gelir; formülü altında); **Bu ayki satış (isteğe bağlı)**: kanalın kendi ekranındaki
 (ekstre, hakediş raporu) satış, KDV dahil; boş bırakılırsa AsilPOS'tan önceki aylarda Z toplamı (grupta tek kanal
-varsa), AsilPOS'un girdiği ayda kanalın AsilPOS ödemeleri ve ModPOS föyündeki markalı ödemeleri, yoksa bilinmez; not.
+varsa), AsilPOS'un girdiği ayda kanalın AsilPOS ödemeleri ve eski kasa kaydındaki markalı ödemeleri, yoksa bilinmez; not.
 Kaydet'e basınca önce pencere kapanır; bildirimdeki **Geri al** (10 sn) önceki değerleri yazar. Haftalık ödeyen
 platformda ayın havalelerinin toplamı ve son havalenin günü yazılır: ayda tek işaret.
 
@@ -123,7 +123,7 @@ satışı (KDV dahil, müşterinin o kanaldan ödediği), sırayla:
 | Kaynak | Kural | Ekranda |
 |---|---|---|
 | `elle` | Hakediş penceresinde yazılan aylık satış (kanalın ekstresi) | Kanalın ekstresinden (elle) |
-| `asilpos` | AsilPOS'a geçiş günü seçili ve ay o günden itibaren AsilPOS'un gün sonlarını içeriyor (aşağıda, "AsilPOS'tan kart kart"): kanalın AsilPOS ödemeleri + ModPOS föyünde markası bulunan ödemeleri (geçiş gününden önceki günler, ModPOS'ta kalan şube); markası belirsiz tutar tek kanala da yazılmaz | AsilPOS ödemelerinden / AsilPOS ödemeleri ve ModPOS föyünden / ModPOS föyünden |
+| `asilpos` | AsilPOS'a geçiş günü seçili ve ay o günden itibaren AsilPOS'un gün sonlarını içeriyor (aşağıda, "AsilPOS'tan kart kart"): kanalın AsilPOS ödemeleri + Eski kasa kaydında markası bulunan ödemeleri (geçiş gününden önceki günler, eski kasada kalan şube); markası belirsiz tutar tek kanala da yazılmaz | AsilPOS ödemelerinden / AsilPOS ödemeleri ve eski kasa kaydından / eski kasa kaydından |
 | `tek` | Yalnız AsilPOS'un girmediği aylarda (geçiş ayından önce ya da geçiş günü yokken): o ay grubunda (yemek kartı ya da platform) etkin tek kanal bu ve faturası var; ayın kasa raporu var, ay ortasında başlamadı, Z'de grubun tutarı > 0 → grubun bütün Z toplamı | Z'deki yemek kartı toplamı (tek kart) / Z'deki online (platformlar) toplamı (tek platform) |
 | – | Yoksa | *Satış bilinmiyor* ve nedeni: bu ay kasa raporu yok; kasa raporları 16 Ekim'de başladı; Z'de yemek kartları tek toplam ve bu ay 2 kart var; Z'deki online (platformlar) tek toplam ve 14 Kasım tarihli Yemeksepeti faturası Ekim satışlarını da kapsıyor olabilir; bu ayın kasa raporlarında yemek kartı tutarı yok. Hepsinin sonu: "Kanalın ekstresindeki satışı yazarsanız oran hesaplanır." |
 
@@ -161,20 +161,20 @@ ekran ve uyarılar bugünkü gibi; geçiş gününden önceki AsilPOS günleri (
 - **Geçiş ayı:** geçiş gününden önceki günlerin Z'si (grubun tek toplamı) hiçbir kanala yazılmaz, tek kanal olsa da
   (23 Kasım 2026; eskiden tek kanalda kanalın AsilPOS ödemelerine eklenirdi, birden çok kanalda ay bilinmezdi): grubun
   **Marka belirsiz** satırında durur, kanalın satışı AsilPOS ödemeleridir ve `kasa-eksik` bilgisi "Z'de markası belirsiz
-  900 ₺ var; satış eksik kaldıysa oran yüksek görünür." der. O günlerin ModPOS föyünde markası olan ödeme (Pluxee,
+  900 ₺ var; satış eksik kaldıysa oran yüksek görünür." der. O günlerin eski kasa kaydında markası olan ödeme (Pluxee,
   Multinet, Yemeksepeti …; `modposChannels`) kanalına yazılır. Önceki günlerin hiç kasa raporu yoksa "AsilPOS 10
   Kasım'da başladı, öncesinin kasa raporu yok"; kasa raporları geç başladıysa bugünkü "kasa raporları … başladı".
-- **ModPOS'ta kalan şube** (Tuzla; geçiş günü yalnız Marina'nın kasasınındır, [ASILPOS.md](ASILPOS.md) › Şubeler):
+- **Eski kasada kalan şube** (Tuzla; geçiş günü yalnız Marina'nın kasasınındır, [ASILPOS.md](ASILPOS.md) › Şubeler):
   kasa raporları AsilPOS'un girdiği ayda da sayılır, geçiş gününden önceki günler gibi (Z'de grubun tek toplamı;
   `asilposMonth` `modpos`): grubun Z toplamına eklenir; hiçbir kanala yazılmaz, tek kanal olsa da (23 Kasım 2026;
-  eskiden tek kanalda kanalın AsilPOS ödemelerine eklenirdi): **Marka belirsiz** satırında durur. Tuzla'nın ModPOS
+  eskiden tek kanalda kanalın AsilPOS ödemelerine eklenirdi): **Marka belirsiz** satırında durur. Tuzla'nın eski kasa
   föyünde markası olan ödeme kanalına yazılır (föyün markalı tutarı o günün Z'sini aşıyorsa o gün bölünmez). Marina'nın
   raporu yalnız gün sonu gelmeyen günün yedeğidir (denetim 21 Kasım #5: önceden Tuzla'nın raporu bu yedeğin yerine
   geçiyor ya da hiç sayılmıyordu).
 - **Marka belirsiz** (`GroupMonth.unbranded`; yalnız AsilPOS'un girdiği ayda): geçiş gününden önceki günlerin ve
-  ModPOS'ta kalan şubenin Z'sinden föyde markası bulunmayan kısım, AsilPOS'ta kanalı seçilmemiş ödeme ve gün sonu
+  eski kasada kalan şubenin Z'sinden föyde markası bulunmayan kısım, AsilPOS'ta kanalı seçilmemiş ödeme ve gün sonu
   gelmemiş günün kasa raporu. Yemek kartları kartının ve Platformlar satırının altında: "Marka belirsiz: 6.300 ₺
-  (ModPOS'ta kalan şubenin Z'si 6.000 ₺, AsilPOS'ta kanalı seçilmemiş ödeme 300 ₺). Hiçbir karta yazılmaz; kartın oranı
+  (eski kasada kalan şubenin Z'si 6.000 ₺, AsilPOS'ta kanalı seçilmemiş ödeme 300 ₺). Hiçbir karta yazılmaz; kartın oranı
   yalnız markası bilinen satışla hesaplanır." Grubun Z toplamı ve ortalama oranı onu da içerir.
 - **Eksik gün:** gün sonu gelmeyen gün kasa raporu varsa grubun toplamına rapordan girer (kart kart bilinmez), ikisi de
   yoksa eksik sayılır (kapalı işaretli gün değil). Günler takvim günüdür: "Tümü"de iki kasanın aynı eksik günü "N gün"
@@ -196,7 +196,7 @@ ekran ve uyarılar bugünkü gibi; geçiş gününden önceki AsilPOS günleri (
   Z'sindeki yemek kartı / online (gün sonu gelmeyen raporlu günde rapordan). Alt satır "30 / 30 gün kayıtlı ·
   AsilPOS'tan", geçiş ayında "… · 10 Kasım'dan AsilPOS", eksikte "2 gün kayıt yok · AsilPOS'tan".
 - Hakediş penceresinde satış boşsa kullanılacak tutar: "Boş bırakırsanız AsilPOS'taki ödemeler kullanılır: 1.550 ₺.";
-  ModPOS föyünden markalı ödeme de varsa "Boş bırakırsanız AsilPOS ödemeleri ve ModPOS föyündeki markalı ödemeler
+  eski kasa kaydından markalı ödeme de varsa "Boş bırakırsanız AsilPOS ödemeleri ve eski kasa kaydındaki markalı ödemeler
   kullanılır: 29.000 ₺ (föyden 9.000 ₺)." (`autoSales.foy`). Markası belirsiz tutar hiçbir zaman kanala yazılmaz.
   "Kurallar ve hesap"ın Gerçek oran maddesi geçiş günü seçiliyken AsilPOS'u da anar.
 
@@ -402,7 +402,7 @@ metni mevzuat.gov.tr'den denetleyin; "Kurallar ve hesap" kartındaki cümleler o
 |---|---|
 | `src/lib/commission/channels.ts` | Kanal kaydı, adın kanalı, kalemin sınıfı |
 | `src/lib/commission/report.ts` | Rapor (satış, oran, uyarılar, hakediş, gruplar), zil ve e-posta uyarıları, e-posta kutusu ve daha önce gönderilenlerin elenmesi, kanal ayarları, sorgunun satırlarından faturalar, hakediş kaydının farkı (Geri al ve işlem geçmişi) |
-| `src/server/data/commission.ts` | Okuma (ekran ve hafif yol; seçili şubenin satışı, işletmenin faturaları; geçiş günü seçiliyse AsilPOS'un ödemeleri ve ModPOS föyünün markalı ödemeleri de), sabah e-postası kaynağı, takibin başlangıcı |
+| `src/server/data/commission.ts` | Okuma (ekran ve hafif yol; seçili şubenin satışı, işletmenin faturaları; geçiş günü seçiliyse AsilPOS'un ödemeleri ve eski kasa kaydının markalı ödemeleri de), sabah e-postası kaynağı, takibin başlangıcı |
 | `src/server/actions/commission.ts` | `saveChannelMonth` (hakediş, satış, not; Geri al için öncekiler), `saveCommissionSettings` |
 | `src/app/panel/komisyonlar/` | Ekran: `page.tsx`, kanal kartı, yemek kartları toplamı, bekleyen hakedişler, hakediş penceresi, şubenin payı (`branch-share-card.tsx`), Kanallar, `texts.ts` (saf metinler) |
 | `src/server/notify/digest-extras.ts`, `src/server/actions/notifications.ts`, `src/server/data/today.ts`, `src/app/panel/bugun/logic.ts` | Sabah e-postası kutusu, zil, Bugün satırı |

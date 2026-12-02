@@ -10,7 +10,7 @@ varken "Kasa 12" der ve doğrudan o listeyi açar; ürün listesinin **Toplu fiy
 ## Geliştirilmiş istek (prompt)
 
 > Sahibin önerisi (11): menüye zam yaparken fiyatlar tek tek değişiyor; bir fiyatın **ne zaman** ve **kim** tarafından
-> değiştiği bilinmiyor; kasadaki (ModPOS) fiyatı değiştirmeyi hatırlatan tek şey kaybolup giden bir bildirim.
+> değiştiği bilinmiyor; kasadaki (eski kasa) fiyatı değiştirmeyi hatırlatan tek şey kaybolup giden bir bildirim.
 >
 > - **Toplu değiştir:** ürünleri seç (kategori, boy, arama, tek tek çıkar), kuralı seç (yüzde, tutar ya da "önerilen
 >   fiyata çek") ve yuvarlamayı; önizlemede her ürünün yeni fiyatı, maliyet oranı, birim kârı, durumu ve ayda kâra
@@ -60,7 +60,7 @@ elle değiştirilmediyse eksi yazınca kendiliğinden döner; D4), **10 ₺'ye y
 - Özet: **Değişecek** (kaçı sitede de), **Ortalama değişim**, **Maliyet oranı (ort.)** (reçeteli satırların basit
   ortalaması, ürün listesinin ORTALAMA satırıyla aynı kural), **Aylık brüt kâr**.
 - **Aylık etki** = (yeni birim kâr − bugünkü) × ayda satılan adet. Adet zam etkisiyle aynı dayanaktan gelir
-  (`salesBasis`, `src/lib/calc/price-loss.ts`): son satış ayının ürüne eşlenen ModPOS adedi + online kafe adedi,
+  (`salesBasis`, `src/lib/calc/price-loss.ts`): son satış ayının ürüne eşlenen eski kasa adedi + online kafe adedi,
   Ayarlar'daki ayda açık güne ölçekli. Dayanak cümlesi de aynı ("Eylül 2026 satışlarına göre (ayda 30 açık gün).
   Ürüne eşleşmeyen satışlar sayılmadı."). Satış verisi yoksa "–". Satış adedinin fiyatla değişmediği varsayılır.
 - Yuvarlamayla aynı fiyatta kalan ürünler listelenmez; altta "Değişmeyen 5 ürün" açılır.
@@ -107,9 +107,9 @@ Değişiklik bütünüyle atomik değildir (site dışarıda): yazılanlar kalı
 Her site yazımı sitenin pingini ve panelin bir çekmesini doğurur; site saati koruması eski listenin yeniyi ezmesini
 önler, yazımdan sonraki çekme fark bulmaz (geçmişe ikinci satır düşmez).
 
-## Kasaya işle (ModPOS)
+## Kasaya işle (eski kasa)
 
-Panelde ya da sitede değişen fiyat ModPOS'a kendiliğinden geçmez; kasada elle değiştirilir. Panel bunu **şube başına**
+Panelde ya da sitede değişen fiyat eski kasaya kendiliğinden geçmez; kasada elle değiştirilir. Panel bunu **şube başına**
 tutar (`pos_stale`, kural `src/lib/prices/pos.ts` `posAfterPriceChange`; şube kapsamı A3, 24 Kasım 2026): satır varsa
 o şubenin kasasında ürünün eski fiyatı duruyor, yoksa kasa panelle aynı.
 
@@ -132,18 +132,18 @@ Yayından önce bütün fiyatların kasayla aynı olduğu varsayılır; eski iş
 Sitede değişen fiyat da listeye girer: kasa siteyle aynı olmalı (D7).
 
 Liste kategori kategori (menü sırasıyla): "Latte · Medium  ~~195 ₺~~ → **205 ₺**", altında "Kasada: LATTE MEDİUM"
-(satış raporunda eşleşmiş ModPOS adları; yoksa "Kasada adı bilinmiyor"), ne zamandır ve son değişikliğin kaynağı.
+(satış raporunda eşleşmiş eski kasa adları; yoksa "Kasada adı bilinmiyor"), ne zamandır ve son değişikliğin kaynağı.
 **Metni kopyala** panoya düz metin yazar (WhatsApp'a yapıştırılır):
 
 ```
-Kasada (ModPOS) değişecek fiyatlar · 22 Ekim 2026
+Kasada (eski kasa) değişecek fiyatlar · 22 Ekim 2026
 Espresso Bazlı
 - LATTE MEDİUM: 195 → 205 ₺
 Tatlılar
 - Marlenka (Tek): 270 → 285 ₺
 ```
 
-Tek fiyat değişikliğinden sonra bildirim kasayı söyler: bağlı olmayan üründe "Kasadaki (ModPOS) fiyatı da değiştir;
+Tek fiyat değişikliğinden sonra bildirim kasayı söyler: bağlı olmayan üründe "Kasadaki (eski kasa) fiyatı da değiştir;
 Fiyatlar › Kasaya işle listesine eklendi.", bağlı üründe sitenin hatırlatmasıyla birlikte; fiyat kasadakine döndüyse
 kasa yazılmaz. **Zil** (iki rolde): "Kasada değişecek N fiyat"; yöneticide Uyarılar'da, Kasaya işle'ye götürür,
 personelde Kasa grubunda, Kasadaki fiyatlar'a. Kimlik iki rolde `kasa-fiyat-<en yeni geri kalış>`: bir fiyatın
@@ -174,7 +174,7 @@ ile o kasaya iner: "Tümü"de birden çok kasa açıkken kasası gelmeyen istek 
 açıkken şubeyi yazar ("Marina: Latte M 205 ₺").
 
 Göç (`0078_kasa_fiyat_sube`, veri adımı `0079_kasa_fiyat_sube_veri`): şubeler öncesi tek kasanın durumu
-(`products.pos_stale_*`) Tuzla'ya ve kasası ModPOS olan öbür etkin fiziksel şubelere olduğu gibi, Marina'ya (AsilPOS'un
+(`products.pos_stale_*`) Tuzla'ya ve eski kasa kullanan öbür etkin fiziksel şubelere olduğu gibi, Marina'ya (AsilPOS'un
 şubesi) okuyucunun süzgeciyle (geçiş günü gelmişse yalnız siteye bağlı olmayan ve fiyatı AsilPOS başladıktan sonra
 panelde değişen ürünler) kopyalandı; eski işaretler Tuzla'nın oldu. Ürünün `pos_stale_*` sütunları bir sürüm geri
 dönüş güvenliği için durur, hiçbir kod okumaz ya da yazmaz (`tests/fiyatlar.test.ts`), sonraki göçle kalkar.
@@ -188,22 +188,22 @@ yoksa yedek 15 dakikalık çekme (AsilPOS deposunda `server/jobs.ts`). Sitenin h
 çekilmez; gece yapılan değişiklik gün açılınca geçer (AsilPOS 03-ENTEGRASYON §2.1). Kural tek yerde (`src/lib/asilpos/kasa.ts` `tillScope`, `tillPriceManual`;
 okuyucu `src/server/data/till-scope.ts` `tillProductFilter`, `tillSince`):
 
-| | ModPOS günü (geçiş günü boş ya da bugün ondan önce) | AsilPOS günü |
+| | Eski kasa günü (geçiş günü boş ya da bugün ondan önce) | AsilPOS günü |
 |---|---|---|
-| Siteye bağlı ürünün fiyatı değişti (her yol: hücre, kart, toplu, geri alma, sitenin çekmesi) | Listeye girer (bugünkü gibi) | Kasanın (ModPOS) durumu yine yazılır ama hiçbir okuyucuda görünmez; fiyat geçmişine yazılır; bildirim "AsilPOS yeni fiyatı siteden alır" (`posPending` false) |
+| Siteye bağlı ürünün fiyatı değişti (her yol: hücre, kart, toplu, geri alma, sitenin çekmesi) | Listeye girer (bugünkü gibi) | Kasanın (eski kasa) durumu yine yazılır ama hiçbir okuyucuda görünmez; fiyat geçmişine yazılır; bildirim "AsilPOS yeni fiyatı siteden alır" (`posPending` false) |
 | Siteye bağlı olmayan ürünün fiyatı panelde değişti | Listeye girer | Girer; tarihi en erken AsilPOS'un başladığı an. Bildirim: "AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin" (AsilPOS siteden gelen ürünün fiyatını değiştirtmez) |
-| Bekleyen eski (ModPOS) işaret: siteye bağlı ürünün, geçiş gününden sonra siteden ayrılan ürünün ya da fiyatı geçiş gününden beri panelde değişmeyen bağlı olmayan ürünün | Görünür | Hiçbir okuyucuda görünmez (Kasaya işle, Kasadaki fiyatlar, zil, Bugün, haftalık özetin kâr kaybı, ürün kartı, Ürünler'in "Kasa N"si); **silinmez**, geçiş günü kaldırılır ya da ileri alınırsa geri gelir |
+| Bekleyen eski (eski kasa) işaret: siteye bağlı ürünün, geçiş gününden sonra siteden ayrılan ürünün ya da fiyatı geçiş gününden beri panelde değişmeyen bağlı olmayan ürünün | Görünür | Hiçbir okuyucuda görünmez (Kasaya işle, Kasadaki fiyatlar, zil, Bugün, haftalık özetin kâr kaybı, ürün kartı, Ürünler'in "Kasa N"si); **silinmez**, geçiş günü kaldırılır ya da ileri alınırsa geri gelir |
 | Görev kimde | Yönetici ve personel (Kasadaki fiyatlar, zil, Bugün) | Yalnız yönetici: AsilPOS'ta ürün fiyatını yalnız menüyü yöneten (`menu.yonet`: patron, müdür) değiştirir, kasiyer değiştiremez. Personelin zilinde ve Bugün'ünde satır yok, Kasadaki fiyatlar "Fiyatları yönetici değiştirir" der, `markPosDone` personeli reddeder (kendi işaretini geri alması sürer) |
-| "Kasada: …" adı | ModPOS listelerinde geçen ad | AsilPOS'un gün sonlarında geçen ad |
+| "Kasada: …" adı | Eski kasa listelerinde geçen ad | AsilPOS'un gün sonlarında geçen ad |
 
 AsilPOS gününde listede görünme kuralı: ürün siteye bağlı değil **ve** geçmişinde geçiş gününün 05:00'inden sonra
 yalnız panelde (`on_site` olmayan) bir fiyat değişikliği var. Marina'nın kasasının durumu da her fiyat değişikliğinde
 yazılır (`pos_stale`, şube başına); AsilPOS'un yerel ürünü kurulurken fiyat panelden alındığı varsayılır. Bilinen sınır: geçiş gününden önce
-ModPOS'ta kalmış bir işaretin üstüne AsilPOS günü fiyat yeniden değişirse listede ModPOS'un eski fiyatı yazar (yapılacak
-iş doğrudur: AsilPOS'ta yeni fiyat); fiyat AsilPOS günü ModPOS'taki eski fiyata geri dönerse işaret kalkar.
+Eski kasada kalmış bir işaretin üstüne AsilPOS günü fiyat yeniden değişirse listede eski kasanın eski fiyatı yazar (yapılacak
+iş doğrudur: AsilPOS'ta yeni fiyat); fiyat AsilPOS günü eski kasadaki eski fiyata geri dönerse işaret kalkar.
 
 **Şube:** kasa, kasanın şubesinindir (seçili fiziksel şube; "Tümü"de ve istek dışında, ör. haftalık özette, Tuzla):
-geçiş günü yalnız Marina'nın (AsilPOS) kasasınındır, Tuzla seçiliyken ya da Tuzla'ya bağlı personelde liste ModPOS'a
+geçiş günü yalnız Marina'nın (AsilPOS) kasasınındır, Tuzla seçiliyken ya da Tuzla'ya bağlı personelde liste eski kasaya
 göredir (`loadTillScope`; denetim 21 Kasım #5). Kasanın durumu ve işaret şube başınadır (`pos_stale`, `pos_marks.branch_id`;
 yukarıda "Şube başına kasa"): bir şubede işaretlenen ürün öbürünün listesinde kalır.
 
@@ -213,10 +213,10 @@ farklı bir şey saklamaz (yalnız bildirimin metni değişir). Metinlerin hepsi
 
 ### Personel: Kasadaki fiyatlar ve işaret kaydı (dalga 10 §2.2)
 
-Fiyatı ModPOS'ta zaten personel değiştirir; onay ModPOS'u denetleyemez, yalnız listeyi bekletirdi. Bu yüzden personel
+Fiyatı eski kasada zaten personel değiştirir; onay eski kasayı denetleyemez, yalnız listeyi bekletirdi. Bu yüzden personel
 onaysız işaretler, her işaret kişinin adıyla kayıtlıdır ve geri alınabilir. Tek tek işaretleme bir sürtünmedir,
 denetim değildir: denetim satır satır kayıt (`pos_marks`, İşlem geçmişi) ve yöneticinin Bugün'deki Tamamlananlar
-satırıdır. Kalan risk: personel ModPOS'ta değiştirmeden işaretleyebilir; bu görünür ve geri alınır (panelden ModPOS
+satırıdır. Kalan risk: personel eski kasada değiştirmeden işaretleyebilir; bu görünür ve geri alınır (panelden eski kasa
 görünmez, onay da bunu yakalayamazdı).
 
 - **Ekran** (`/panel/kasa/fiyatlar`; yönetici açarsa Kasaya işle'ye gider): kategori kategori "Latte · Medium
@@ -226,7 +226,7 @@ görünmez, onay da bunu yakalayamazdı).
   Geri al). "Metni kopyala" var, "Hepsini işaretle" yok (bir seferde bir ürün, `posMarkMax`). Boşken "Kasa güncel".
 - **Girişler:** Bugün'de personel satırı "Kasadaki fiyatlar" (zayiden önce, "Listeyi aç"), zil.
 - **Yükleyici** `src/server/data/pos-staff.ts`: sabit sütun beyaz listesi (ürünün kimliği, adı, boyu, satış fiyatı,
-  kasadaki eski fiyat ve anı, sırası, etkinliği; kategorinin adı ve sırası; ModPOS adı; kişinin kendi işaretleri).
+  kasadaki eski fiyat ve anı, sırası, etkinliği; kategorinin adı ve sırası; eski kasa adı; kişinin kendi işaretleri).
   Fiyat geçmişi, kaynak, not, site alanları, reçete ve maliyet okunmaz (`tests/fiyatlar.test.ts` sabitler).
 - **İşaret kaydı** `pos_marks`: ürün, kasaya yazılan fiyat, işaretten önce kasada duran fiyat ve anı, işaretleyen
   (hesap ve o anki adı), an; geri alınınca an ve geri alanın adı. Yöneticinin işaretleri de yazılır.
@@ -280,7 +280,7 @@ fiyat `site` kaynağıyla girer.
   (süre sınırı yok; D9). Sonradan değişen ürüne dokunulmaz ("Sonradan değişti (şimdi 210 ₺)"); geri alma da bir toplu
   değişikliktir (kaynak "Geri alındı", siteye aynı kalem kalem yolla) ve kendisi geri alınmaz. Kasa henüz
   değişmemişse geri alınan fiyat kasadakine döner ve listeden düşer; kasa değişmişse ürün yeniden listeye girer.
-- **Ürün kartı:** son 20 değişiklik; kasada eski fiyat duruyorsa "Kasada (ModPOS) hâlâ 195 ₺, panelde 205 ₺ · 2
+- **Ürün kartı:** son 20 değişiklik; kasada eski fiyat duruyorsa "Kasada (eski kasa) hâlâ 195 ₺, panelde 205 ₺ · 2
   gündür" ve **Kasada değiştirdim** (panelin fiyatı o arada değiştiyse işaretlenmez, uyarı yeni fiyatla kalır).
 
 ## Şube fiyatı (24 Kasım 2026)

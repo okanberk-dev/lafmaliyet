@@ -31,7 +31,7 @@ test("gün: bütün şubeler bugünü kapattıysa bugün, biri eksikse dün", ()
   assert.equal(pickDay([], [], TODAY), YESTERDAY);
 });
 
-test("kaynak: kasa raporu AsilPOS gün sonunu, o da ModPOS föyünü ezer", () => {
+test("kaynak: kasa raporu AsilPOS gün sonunu, o da eski kasa kaydını ezer", () => {
   const rows = [src("tuzla", YESTERDAY, { source: "asilpos", zTotal: 900 }), src("tuzla", YESTERDAY, { zTotal: 1000 })];
   assert.equal(pickSource(rows, "tuzla", YESTERDAY)?.source, "rapor");
   assert.equal(pickSource([rows[0]], "tuzla", YESTERDAY)?.source, "asilpos");
@@ -42,7 +42,7 @@ test("kaynak: kasa raporu AsilPOS gün sonunu, o da ModPOS föyünü ezer", () =
   assert.equal(pickSource([foy], "tuzla", YESTERDAY)?.source, "modpos");
 });
 
-test("ModPOS föyünden sayılan gün çizgide ve satırda: Genel bakış'ın günlük grafiğiyle aynı (denetim 13 Kasım HM-09)", () => {
+test("Eski kasa kaydından sayılan gün çizgide ve satırda: Genel bakış'ın günlük grafiğiyle aynı (denetim 13 Kasım HM-09)", () => {
   // 3 Kasım: Tuzla'nın raporu yok, kapanmış föyü var (ay rakamına yedek açık); Marina raporlu
   const rows = [src("tuzla", "2026-11-03", { source: "modpos", zTotal: 900, cash: 300, card: 600, cashDiff: null }), src("marina", "2026-11-03")];
   const trend = dailyTrend(branches, rows, "2026-11-03");
@@ -62,7 +62,7 @@ test("ModPOS föyünden sayılan gün çizgide ve satırda: Genel bakış'ın g�
   const loader = readFileSync(join(process.cwd(), "src/server/data/branch-day.ts"), "utf8");
   assert.match(loader, /withBranchScope\(compareScope, \(\) => modposFallbackSheets\(db, from, today\)\)/);
   assert.match(loader, /const row = modposTillRow\(sh\);/);
-  assert.match(readFileSync(join(process.cwd(), "src/app/panel/bugun/today-branches.tsx"), "utf8"), /row\.source === "modpos" \? "ModPOS API'den"/);
+  assert.match(readFileSync(join(process.cwd(), "src/app/panel/bugun/today-branches.tsx"), "utf8"), /row\.source === "modpos" \? "Eski kasa kaydından"/);
 });
 
 test("özet: ödenmez Z toplamının içindeyse ciroya girmez; eksik şube toplamı bozmaz", () => {

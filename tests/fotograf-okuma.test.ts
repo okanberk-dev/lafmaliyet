@@ -244,12 +244,12 @@ test("Z bölümüne POS fişi: belge türü yanlışsa hiçbir alan dolmaz, Bank
   const receipt = clone(Z);
   receipt.documentType = "purchase_receipt";
   const x = normalizeZ(receipt, { day: "2026-10-21", prevZNo: null });
-  assert.equal(x.error, "Bu bir alışveriş fişi gibi görünüyor. ModPOS Z raporunun fotoğrafını çekin.");
+  assert.equal(x.error, "Bu bir alışveriş fişi gibi görünüyor. Eski kasa Z raporunun fotoğrafını çekin.");
   assert.equal(x.switchTo, null);
   // Tanınmayan belge: "Bu bir başka bir belge" değil
   const other = clone(Z);
   other.documentType = "other";
-  assert.equal(normalizeZ(other, { day: "2026-10-21", prevZNo: null }).error, "Bu başka bir belge gibi görünüyor. ModPOS Z raporunun fotoğrafını çekin.");
+  assert.equal(normalizeZ(other, { day: "2026-10-21", prevZNo: null }).error, "Bu başka bir belge gibi görünüyor. Eski kasa Z raporunun fotoğrafını çekin.");
   const otherPos = clone(POS);
   otherPos.documentType = "other";
   assert.equal(normalizePos(otherPos, { day: "2026-10-21" }).error, "Bu başka bir belge gibi görünüyor. Banka POS gün sonu fişinin fotoğrafını çekin.");
@@ -276,11 +276,11 @@ function fiscalPos(): KasaPos {
   return r;
 }
 
-test("yazarkasa Z'si ModPOS bölümüne: hiçbir alan dolmaz, Banka POS Z bölümüne okutulur (banka gün sonu fişi de)", () => {
+test("yazarkasa Z'si eski kasa bölümüne: hiçbir alan dolmaz, Banka POS Z bölümüne okutulur (banka gün sonu fişi de)", () => {
   const empty = { zTotal: "", cash: "", card: "", mealCard: "", online: "", other: "", offRevenue: "", discounts: "", zNo: "", receipts: "", bankPos: "" };
   const r = normalizeZ(fiscalZ(), { day: "2026-10-21", prevZNo: "0187" });
   assert.equal(r.ok, false);
-  assert.equal(r.error, "Bu yazarkasanın (banka POS) Z raporu gibi görünüyor, ModPOS'unki değil.");
+  assert.equal(r.error, "Bu yazarkasanın (banka POS) Z raporu gibi görünüyor, eski kasanınki değil.");
   assert.equal(r.switchTo, "kasa-pos");
   assert.ok(!r.advice, "kırmızı hata ve düğme");
   assert.deepEqual([r.values, r.missing, r.checks, r.printedDay], [{}, [], [], null]);
@@ -347,8 +347,8 @@ test("banka POS: net toplam; satış − iade tutmazsa uyarı; Z raporu Z bölü
   z.documentType = "z_report";
   const w = normalizePos(z, { day: "2026-10-21" });
   assert.equal(w.switchTo, "kasa-z");
-  assert.equal(w.error, "Bu ModPOS'un Z raporu gibi görünüyor, banka POS'unki değil.");
-  assert.ok(!w.advice, "ModPOS'un Z'si kırmızı hata, ModPOS bölümüne okutulur");
+  assert.equal(w.error, "Bu eski kasanın Z raporu gibi görünüyor, banka POS'unki değil.");
+  assert.ok(!w.advice, "Eski kasanın Z'si kırmızı hata, eski kasa bölümüne okutulur");
   const nothing = clone(POS);
   nothing.netTotal = { text: null, value: null, confidence: "low" };
   nothing.salesTotal = { text: null, value: null, confidence: "low" };

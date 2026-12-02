@@ -80,7 +80,7 @@ const imported = (branchId: string, date: string, card: number, o: Partial<typeo
   ...o,
 });
 
-describe("Kasa raporu › Günden güne: içe aktarılan ModPOS günleri, veritabanında", { skip: !SERVER_URL && "KASA_MODPOS_GUNLERI_TEST_DATABASE_URL yok" }, () => {
+describe("Kasa raporu › Günden güne: içe aktarılan eski kasa günleri, veritabanında", { skip: !SERVER_URL && "KASA_MODPOS_GUNLERI_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
   let db: DB;
   let modpos: typeof import("../src/server/asilpos/modpos-gunler");
@@ -218,7 +218,7 @@ describe("Kasa raporu › Günden güne: içe aktarılan ModPOS günleri, verita
     assert.deepEqual(await modpos.loadKasaImportedDays(db, ASILPOS_SUBE, "2026-11-01", "2026-11-30"), []);
   });
 
-  test("şube ayrımı: Tuzla'nın günü Marina'da, Marina'nınki Tuzla'da görünmez; geçiş günü olmayan şubede her gün ModPOS günü", async () => {
+  test("şube ayrımı: Tuzla'nın günü Marina'da, Marina'nınki Tuzla'da görünmez; geçiş günü olmayan şubede her gün eski kasa günü", async () => {
     await db.insert(s.modposImportDays).values([
       imported(MODPOS_SUBE, "2026-07-09", 2_000),
       imported(MODPOS_SUBE, "2026-07-10", 2_100),
@@ -264,6 +264,6 @@ describe("Kasa raporu › Günden güne: içe aktarılan ModPOS günleri, verita
     assert.deepEqual(totalsAfter, totalsBefore);
     assert.deepEqual(totalsAfter, { zTotal: 1_000, cash: 400, card: 600, short: 0, over: 0, reported: 1, days: 31 });
     const tuzla = await modpos.loadKasaImportedDays(db, MODPOS_SUBE, "2026-07-01", "2026-07-31");
-    assert.equal(importedMonthLine(tuzla), `ModPOS'tan içe aktarılan: 2 gün, ${money(2_175 + 2_375)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
+    assert.equal(importedMonthLine(tuzla), `Eski kasadan içe aktarılan: 2 gün, ${money(2_175 + 2_375)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
   });
 });

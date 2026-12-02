@@ -425,7 +425,7 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
     }
     if (c.secretProblem !== "missing") lines.push(`${capital(problem)}: bağlantı kapalı. Ayrı, en az 32 karakterlik bir anahtar üretin.`);
     if (c.totalDays) lines.push(`Daha önce gelen ${c.totalDays} gün saklanıyor, hiçbir hesaba girmiyor.`);
-    return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: "Kurulmadı", headline: "Henüz kurulmadı · kasada ModPOS kullanılıyor.", lines };
+    return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: "Kurulmadı", headline: "Henüz kurulmadı · eski kasa kullanılıyor.", lines };
   }
 
   let tone: CardTone;
@@ -436,13 +436,13 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
     badge = "Bağlı";
     headline = c.totalDays
       ? "Bağlı · geçiş günü seçilmedi: AsilPOS günleri saklanıyor, hesaplara girmiyor."
-      : "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Kasa ModPOS.";
+      : "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi. Eski kasa geçerli.";
     if (last) lines.push(last);
     if (c.totalDays) lines.push(`${c.totalDays} deneme günü (sayılmıyor).`);
   } else if (c.switchDay > c.today) {
     tone = "blue";
     badge = "Geçiş bekliyor";
-    headline = `Geçiş günü ${dayMonthYearTR(c.switchDay)} (${daysUntilText(c.switchDay, c.today)}). O güne kadar kasa ModPOS.`;
+    headline = `Geçiş günü ${dayMonthYearTR(c.switchDay)} (${daysUntilText(c.switchDay, c.today)}). O güne kadar eski kasa geçerli.`;
     if (last) lines.push(last);
     if (c.trialDays) lines.push(`${c.trialDays} deneme günü (sayılmıyor).`);
   } else {

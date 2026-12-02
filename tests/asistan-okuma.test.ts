@@ -299,13 +299,13 @@ test("gun_sonu: varsayılan dün; Z, ödeme türleri, kasa farkı, ikram (gerek�
   assert.match(json!.kaynak, /Ürün ve fiyat siteden, maliyet panelden/);
 });
 
-test("gun_sonu: 'Tümü'de şube şube (Tuzla ModPOS → kasa_raporlari); gelmeyen gün; aralık sınırı ve gelecek gün; şube adı", async () => {
+test("gun_sonu: 'Tümü'de şube şube (Tuzla eski kasa → kasa_raporlari); gelmeyen gün; aralık sınırı ve gelecek gün; şube adı", async () => {
   const st: FakeState = { scope: ALL_BRANCHES, calls: [] };
   const tools = toolsOf(fakeDeps(st));
   const { json } = await call(tools, "gun_sonu", { baslangic: "2026-11-22", bitis: "2026-11-23" });
   const rows = json!.gunSonlari as Record<string, Json>[];
   const tuzla = rows.find((r) => r.sube === "Tuzla")!;
-  assert.equal(tuzla.kasa, "ModPOS");
+  assert.equal(tuzla.kasa, "Eski kasa");
   assert.deepEqual(tuzla.gunler, ["2026-11-22", "2026-11-23"]);
   assert.match(tuzla.not, /kasa_raporlari/);
   const missing = rows.find((r) => r.sube === "Marina" && r.gun === "2026-11-22")!;
@@ -316,7 +316,7 @@ test("gun_sonu: 'Tümü'de şube şube (Tuzla ModPOS → kasa_raporlari); gelmey
   assert.equal(st.calls.some((c) => c.endsWith(":tuzla")), false);
   // Geçiş gününden önceki Marina günü de ModPOS günüdür (deneme sayılmaz)
   const before = await call(tools, "gun_sonu", { baslangic: "2026-11-20", sube: "marina" });
-  assert.equal(before.json!.gunSonlari[0].kasa, "ModPOS");
+  assert.equal(before.json!.gunSonlari[0].kasa, "Eski kasa");
   for (const bad of [{ baslangic: "2026-11-01", bitis: "2026-11-20" }, { baslangic: "2026-11-26" }, { baslangic: "2026-11-23", bitis: "2026-11-22" }]) {
     const r = await call(tools, "gun_sonu", bad);
     assert.equal(r.isError, true, JSON.stringify(bad));

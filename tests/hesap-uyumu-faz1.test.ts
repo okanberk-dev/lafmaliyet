@@ -108,7 +108,7 @@ function marinaNovember(o: { till?: TillRow[]; month?: (till: ReturnType<typeof 
 
 // --- 1. −90 ₺: AsilPOS günlerinde indirim satırlardan bir daha düşülmez ---------------------------------------------
 
-test("−90 ₺: kasa ayının AsilPOS günündeki indirim (90) listeden bir daha düşülmez; ModPOS günlerininki (2.066,25) düşülür", () => {
+test("−90 ₺: kasa ayının AsilPOS günündeki indirim (90) listeden bir daha düşülmez; eski kasa günlerininki (2.066,25) düşülür", () => {
   const { model, till, nov } = marinaNovember();
   const c = consistency(model, "2026-11");
   assert.equal(c.sales.listTotal, 35_700);
@@ -137,7 +137,7 @@ test("−90 ₺: elle yazılmış ay indirimi geçiş ayında AsilPOS günlerini
   // Aralık bütünüyle AsilPOS: elle yazılan 1.500 indirim de satırlarda; liste − 0 − POS
   const dec: Month = { month: "2026-12", openDays: 31, posRevenue: 50_000, discounts: 1500, offRevenue: 0, cardShare: null, note: null };
   assert.equal(listDiscountOf(dec, { marina: S }), 0);
-  assert.equal(listDiscountOf(dec, null), 1500, "geçiş günü yok (ModPOS şubesi): indirim listeden düşülür");
+  assert.equal(listDiscountOf(dec, null), 1500, "geçiş günü yok (eski kasa şubesi): indirim listeden düşülür");
   // "Tümü": şube şube; Tuzla'nın (ModPOS) indirimi düşülür, Marina'nınki satırlarda
   const all: Month = { ...dec, discounts: 1800, byBranch: { marina: dec, tuzla: { ...dec, discounts: 300, posRevenue: 10_000 } } };
   assert.equal(listDiscountOf(all, { marina: S }), 300);
@@ -170,7 +170,7 @@ test("−90 ₺: AsilPOS ayında indirim ≥ 1.000 iken 'Satış listesi ile POS
   assert.equal(consistency(model, "2026-12").sales.diff, 0);
 });
 
-test("−90 ₺: süren ayda listenin dönemi (listPeriod) de yalnız ModPOS günlerinin indirimini taşır", () => {
+test("−90 ₺: süren ayda listenin dönemi (listPeriod) de yalnız eski kasa günlerinin indirimini taşır", () => {
   // Kasım sürüyor (bugün 30 Kasım): satırlar 22 Kasım'a kadar, kasa raporları 30 Kasım'a kadar aranıyor
   const { ds } = marinaNovember({ through: "2026-11-30" });
   const [upto] = tillMonths(marinaTill(), S, undefined, undefined, undefined, undefined, undefined, true, { froms: { marina: S }, tills: ["marina"] });
@@ -197,7 +197,7 @@ import { asilposMonthNotes, asilposMonthStatus, modposOverZText, modposZBetween 
 /** Bölünmez boşluk ve sözcük birleştirici düz metne */
 const plain = (t: string) => t.replace(/ /g, " ").replace(/⁠/g, "");
 
-test("%8 fazla: ModPOS listesi (29.415,00) − indirim (2.066,25) = Z (27.348,75): uyarı yok", () => {
+test("%8 fazla: eski kasa ürün listesi (29.415,00) − indirim (2.066,25) = Z (27.348,75): uyarı yok", () => {
   // Eskiden liste indirimden önce Z ile karşılaştırılıyordu: 29.415 > 27.348,75 × 1,05 → "%8 fazla"
   const text = modposOverZText(29_415, 27_348.75, "2026-11-13", "2026-11-21", 2_066.25);
   assert.equal(text && plain(text), null);
@@ -218,7 +218,7 @@ test("%8 fazla: ModPOS listesi (29.415,00) − indirim (2.066,25) = Z (27.348,75
   const over = modposOverZText(31_000, 27_348.75, "2026-11-13", "2026-11-21", 2_066.25);
   assert.equal(
     over && plain(over),
-    "ModPOS listesinin indirimden sonraki toplamı (28.933,75 ₺: liste 31.000 ₺ − indirim 2.066,25 ₺) 13–21 Kasım kasa raporlarının Z toplamından (27.348,75 ₺) %6 fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır. Listeyi yalnız 13–21 Kasım için alıp yeniden yükleyin.",
+    "Eski kasa ürün listesinin indirimden sonraki toplamı (28.933,75 ₺: liste 31.000 ₺ − indirim 2.066,25 ₺) 13–21 Kasım kasa raporlarının Z toplamından (27.348,75 ₺) %6 fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır. Listeyi yalnız 13–21 Kasım için alıp yeniden yükleyin.",
   );
 });
 
@@ -459,13 +459,13 @@ test("Marka belirsiz: Tuzla'nın Z'deki yemek kartı (6.000) tek karta (Pluxee) 
   assert.equal(groupOf(r, "meal", "2026-10")?.unbranded, null);
 });
 
-test("Marka belirsiz: Tuzla'nın markası ModPOS föyünden (modposChannels) bulunursa kanalına yazılır, kalan belirsiz", () => {
+test("Marka belirsiz: Tuzla'nın markası eski kasa kaydından (modposChannels) bulunursa kanalına yazılır, kalan belirsiz", () => {
   // Tuzla'nın föyünde her gün Pluxee 120, Multinet 50 (Z'deki 200'ün 30'u föyde markasız)
   const brands = days("2026-11-01", "2026-11-30").map((date) => ({ date, branchId: "tuzla", byChannel: { pluxee: 120, multinet: 50 } }));
   const r = buildCommissionReport(commissionInput({ modposBrands: brands }));
   assert.deepEqual(rowOf(r, "pluxee", "2026-11")?.sales, { amount: 1500 + 3600, source: "asilpos", foy: 3600 });
   assert.deepEqual(rowOf(r, "multinet", "2026-11")?.sales, { amount: 1500, source: "asilpos", foy: 1500 });
-  assert.equal(sourceLabel(rowOf(r, "multinet", "2026-11")!.sales!, "meal"), "ModPOS föyünden");
+  assert.equal(sourceLabel(rowOf(r, "multinet", "2026-11")!.sales!, "meal"), "Eski kasa kaydından");
   assert.deepEqual(groupOf(r, "meal", "2026-11")?.unbranded, { amount: 900, modpos: 900, pre: 0, loose: 0, fallback: 0 });
   // Föy Z'den fazlasını söylüyorsa (föy ile kasa raporu tutmuyor) o gün föye güvenilmez: hepsi belirsiz
   const wrong = days("2026-11-01", "2026-11-30").map((date) => ({ date, branchId: "tuzla", byChannel: { pluxee: 250 } }));
@@ -498,7 +498,7 @@ test("şube görünümü: satış şubenin, oran işletmenin (faturalar ortak); 
   assert.deepEqual(p, { channel: "pluxee", label: "Pluxee", kind: "meal", sales: 1500, rate: 0.008, commission: 12 });
 });
 
-test("şube görünümü: ModPOS'ta kalan şube (Tuzla) seçiliyken de geçiş ayından itibaren Z tek karta yığılmaz", () => {
+test("şube görünümü: eski kasada kalan şube (Tuzla) seçiliyken de geçiş ayından itibaren Z tek karta yığılmaz", () => {
   // Loader'ın Tuzla kapsamı: yalnız Tuzla'nın kasa raporları, AsilPOS okunmaz; geçiş günü Marina'nın (commissionScopeDays)
   assert.deepEqual(commissionScopeDays({ marina: "2026-11-01" }, "tuzla"), { asilpos: null, modpos: "2026-11-01" });
   assert.deepEqual(commissionScopeDays({ marina: "2026-11-01" }, "marina"), { asilpos: "2026-11-01", modpos: null });
@@ -510,7 +510,7 @@ test("şube görünümü: ModPOS'ta kalan şube (Tuzla) seçiliyken de geçiş a
   const tuzla = buildCommissionReport(tuzlaInput());
   // Eskiden: Tuzla'nın Kasım Z'si (6.000) Pluxee'nin (`tek`), payı 6.000 × %4 = 240 ₺ (işletmenin bütün faturası 60 ₺)
   assert.equal(rowOf(tuzla, "pluxee", "2026-11")?.sales, null);
-  assert.equal(plain(rowOf(tuzla, "pluxee", "2026-11")?.salesReason ?? ""), "Satış bilinmiyor: ModPOS föyünde bu ay Pluxee ödemesi yok. Z'de markası belirsiz 6.000 ₺ var. Kanalın ekstresindeki satışı yazarsanız oran hesaplanır.");
+  assert.equal(plain(rowOf(tuzla, "pluxee", "2026-11")?.salesReason ?? ""), "Satış bilinmiyor: eski kasa kaydında bu ay Pluxee ödemesi yok. Z'de markası belirsiz 6.000 ₺ var. Kanalın ekstresindeki satışı yazarsanız oran hesaplanır.");
   assert.deepEqual(groupOf(tuzla, "meal", "2026-11")?.unbranded, { amount: 6000, pre: 0, modpos: 6000, loose: 0, fallback: 0 });
   assert.equal(groupOf(tuzla, "meal", "2026-11")?.asilposFrom, null, "Tuzla'nın ayı AsilPOS'tan sayılmaz");
   assert.equal(groupOf(tuzla, "meal", "2026-11")?.zTotal, 6000);
@@ -522,7 +522,7 @@ test("şube görünümü: ModPOS'ta kalan şube (Tuzla) seçiliyken de geçiş a
   const allB = buildCommissionReport(commissionInput({ modposBrands: brands }));
   const tuzlaB = buildCommissionReport(tuzlaInput({ modposBrands: brands }));
   assert.deepEqual(rowOf(tuzlaB, "pluxee", "2026-11")?.sales, { amount: 3600, source: "asilpos", foy: 3600 });
-  assert.equal(sourceLabel(rowOf(tuzlaB, "pluxee", "2026-11")!.sales!, "meal"), "ModPOS föyünden");
+  assert.equal(sourceLabel(rowOf(tuzlaB, "pluxee", "2026-11")!.sales!, "meal"), "Eski kasa kaydından");
   assert.deepEqual(groupOf(tuzlaB, "meal", "2026-11")?.unbranded, groupOf(allB, "meal", "2026-11")?.unbranded);
   const marinaB = buildCommissionReport(commissionInput({ till: tillDays("2026-10-01", "2026-10-31", { mealCard: 500, online: 0, branchId: "marina" }), modposBrands: brands }));
   const fee = rowOf(allB, "pluxee", "2026-11")!.feesTotal;
@@ -581,7 +581,7 @@ test("Komisyon ekranı: markası belirsiz satırı ve şube görünümünün not
   assert.equal(unbrandedLine({ amount: 0, pre: 0, modpos: 0, loose: 0, fallback: 0 }, "meal"), null);
   assert.equal(
     plain(unbrandedLine({ amount: 6300, pre: 0, modpos: 6000, loose: 300, fallback: 0 }, "meal") ?? ""),
-    "Marka belirsiz: 6.300 ₺ (ModPOS'ta kalan şubenin Z'si 6.000 ₺, AsilPOS'ta kanalı seçilmemiş ödeme 300 ₺). Hiçbir karta yazılmaz; kartın oranı yalnız markası bilinen satışla hesaplanır.",
+    "Marka belirsiz: 6.300 ₺ (eski kasada kalan şubenin Z'si 6.000 ₺, AsilPOS'ta kanalı seçilmemiş ödeme 300 ₺). Hiçbir karta yazılmaz; kartın oranı yalnız markası bilinen satışla hesaplanır.",
   );
   assert.equal(
     plain(unbrandedLine({ amount: 900, pre: 900, modpos: 0, loose: 0, fallback: 0 }, "platform") ?? ""),

@@ -145,7 +145,7 @@ export const zatenKuruluMesaji = (ad: string) => `${ad} şubesinde kurulu bir ka
 
 /** 409 `sube_hazir_degil`'in cümlesi: ModPOS şubesi kasa kurulumu için hazırlanmadı */
 export const hazirDegilMesaji = (ad: string) =>
-  `${ad} şubesinin kasa programı ModPOS ve şube kasa kurulumu için hazırlanmadı: Yönetim konsolu › Şubeler ve kasalar › Bilgisayara kur`;
+  `${ad} şubesinin kasa programı eski kasa ve şube kasa kurulumu için hazırlanmadı: Yönetim konsolu › Şubeler ve kasalar › Bilgisayara kur`;
 
 /** Asıl yöneticiye giden e-postanın konusu */
 export const baglandiKonusu = (ad: string) => `${ad} kasası yeni bir bilgisayara bağlandı`;

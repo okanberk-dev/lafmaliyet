@@ -16,6 +16,7 @@ import type { PastelTone } from "@/components/ui/icon-tile";
 import { EmptyState, InfoTip, KeyValue, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
+import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { ALL_BRANCHES } from "@/lib/branches";
 import { createModel } from "@/lib/calc/engine";
 import { alerts, consistency, listDaysText, type Alert } from "@/lib/calc/insights";
@@ -125,7 +126,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
       note:
         [
           listDays ? `${listDays} kasa raporları: satış listesi bu günleri kapsıyor` : null,
-          c.sales.asilposLines ? "Yalnız ModPOS listesinin günleri: AsilPOS satırları indirimden sonradır, indirimi bir daha düşülmez" : null,
+          c.sales.asilposLines ? "Yalnız eski kasa ürün listesinin günleri: AsilPOS satırları indirimden sonradır, indirimi bir daha düşülmez" : null,
         ]
           .filter(Boolean)
           .join(". ") || undefined,
@@ -470,7 +471,7 @@ function OnlineSalesCard({
       <CardHeader
         icon={<Globe />}
         title="Online kafe siparişleri (laffogato.net)"
-        description={`${ml} · uygulama ve web siparişlerinin tüketimi; ${kasa} satışlarından ayrı sayılır, tabloda "online" diye görünür`}
+        description={`${ml} · uygulama ve web siparişlerinin tüketimi; ${kasaIc(kasa)} satışlarından ayrı sayılır, tabloda "online" diye görünür`}
         actions={
           online?.unmapped.length ? (
             <ButtonLink href="/panel/urunler/site" variant="secondary" size="sm">

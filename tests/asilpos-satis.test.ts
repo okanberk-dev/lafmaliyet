@@ -42,7 +42,7 @@ const plain = (s: string) => s.replace(/\u00a0/g, " ").replace(/\u2060/g, "");
 const line = (o: Partial<SalesLine> & Pick<SalesLine, "id" | "month" | "posName">): SalesLine => ({ qty: 1, revenue: 100, productId: null, isService: false, note: null, branchId: "marina", ...o });
 const laf = (o: Partial<AsilposMonthLine> & Pick<AsilposMonthLine, "month" | "posName">): AsilposMonthLine => ({ productId: null, isService: false, qty: 1, revenue: 100, days: 1, ...o });
 
-test("geçiş günü: ayın AsilPOS'u hangi günden sayılır, ModPOS listesi sayılır mı", () => {
+test("geçiş günü: ayın AsilPOS'u hangi günden sayılır, eski kasa ürün listesi sayılır mı", () => {
   const S = "2026-11-10";
   assert.equal(asilposSalesFrom("2026-10", S, null), null, "geçişten önceki ay: AsilPOS sayılmaz");
   assert.equal(asilposSalesFrom("2026-11", S, null), S, "geçiş ayı, liste yok: geçiş gününden");
@@ -197,7 +197,7 @@ test("birleştirme: geçiş ayında liste + AsilPOS, sonraki ayda yalnız AsilPO
   assert.deepEqual(early.salesLines.map((l) => l.id), [1, 2]);
 });
 
-test("birleştirme: geçiş günü yalnız Marina'nın listesini düşürür; Tuzla'nın ModPOS listesi her ay sayılır (21 Kasım kararı)", () => {
+test("birleştirme: geçiş günü yalnız Marina'nın listesini düşürür; Tuzla'nın eski kasa ürün listesi her ay sayılır (21 Kasım kararı)", () => {
   const S = "2026-11-10";
   const lines = [
     line({ id: 1, month: "2026-12", posName: "ARALIK MARINA (sayılmaz)", branchId: "marina" }),
@@ -231,7 +231,7 @@ test("birleştirme: geçiş günü yalnız Marina'nın listesini düşürür; Tu
   assert.equal(modposImportRule("2026-12", switchDayFor({ marina: S }, "marina"), "2027-01-05").ok, false);
 });
 
-test("Tümü'nün ortak dönemi: ModPOS'ta kalan şubenin listeleri ve kasa raporları, en kısa liste (bulgu 62)", () => {
+test("Tümü'nün ortak dönemi: eski kasada kalan şubenin listeleri ve kasa raporları, en kısa liste (bulgu 62)", () => {
   const S = "2026-11-21";
   const coverage: Record<string, Record<string, string>> = { tuzla: { "2026-12": "2026-12-15" } };
   const others = otherBranchLists({
@@ -310,7 +310,7 @@ test("birleştirme: Tümü'de Tuzla'nın yarım listesi ve Marina'nın AsilPOS g
   assert.deepEqual(early.short, { "2026-12": { branchId: "tuzla", through: "2026-12-15" } });
 });
 
-test("model: yalnız AsilPOS olan ayda satır, reçeteye göre tüketim ve karaoke payı (KDV %20) ModPOS listesindekiyle aynı", () => {
+test("model: yalnız AsilPOS olan ayda satır, reçeteye göre tüketim ve karaoke payı (KDV %20) eski kasa ürün listesindekiyle aynı", () => {
   const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
   const base: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-11" };
   const sept = base.salesLines.filter((l) => l.month === "2026-09");
@@ -332,7 +332,7 @@ test("model: yalnız AsilPOS olan ayda satır, reçeteye göre tüketim ve karao
   const sep = model.monthSales("2026-09");
   assert.ok(nov.lines.length > 0 && nov.lines.every((l) => l.line.asilpos), "satırlar AsilPOS'tan");
   assert.equal(nov.lines.length, sep.lines.length);
-  assert.equal(Math.round(nov.revenue), Math.round(sep.revenue), "ModPOS listesi iki kez sayılmaz");
+  assert.equal(Math.round(nov.revenue), Math.round(sep.revenue), "Eski kasa ürün listesi iki kez sayılmaz");
   assert.ok(model.salesMonths.includes("2026-11"));
   assert.deepEqual([...model.ingredientUsage("2026-11")].sort(), [...model.ingredientUsage("2026-09")].sort(), "reçeteye göre tüketim");
   assert.ok(model.ingredientUsage("2026-11").size > 0);
@@ -353,18 +353,18 @@ test("Satışlar bandı: geçiş ayı, eksik günler, sayılmayan AsilPOS günle
   const ok = st({ modpos: { lines: 80, revenue: 100_000, through: "2026-11-09" }, modposZ: 98_000 });
   assert.deepEqual([ok.source, ok.from, ok.gap, ok.overlap, ok.modpos?.counted], ["gecis", S, null, null, true]);
   const okNotes = asilposMonthNotes(ok, S);
-  assert.equal(plain(okNotes.info), "Kasım geçiş ayı: ModPOS listesi 1–9 Kasım, AsilPOS 10 Kasım'dan itibaren (10 gün geldi, son gün 19 Kasım).");
+  assert.equal(plain(okNotes.info), "Kasım geçiş ayı: eski kasa ürün listesi 1–9 Kasım, AsilPOS 10 Kasım'dan itibaren (10 gün geldi, son gün 19 Kasım).");
   assert.deepEqual(okNotes.warnings, []);
   // Liste kısa: aradaki günler hiçbir kaynakta yok
   const short = st({ modpos: { lines: 30, revenue: 40_000, through: "2026-11-04" } });
   assert.deepEqual(short.gap, { from: "2026-11-05", to: "2026-11-09" });
   assert.deepEqual(asilposMonthNotes(short, S).warnings.map(plain), [
-    "5–9 Kasım satışı hiçbir kaynakta yok: ModPOS listesi 4 Kasım gününe kadar, AsilPOS 10 Kasım'dan itibaren. 1–9 Kasım listesini yükleyin.",
+    "5–9 Kasım satışı hiçbir kaynakta yok: eski kasa ürün listesi 4 Kasım gününe kadar, AsilPOS 10 Kasım'dan itibaren. 1–9 Kasım listesini yükleyin.",
   ]);
   // Liste yok: geçiş günü geldiyse 1-9 Kasım eksik; gelmediyse ayın ModPOS kısmı sürüyor, uyarı yok
   const none = st();
   assert.deepEqual(none.gap, { from: "2026-11-01", to: "2026-11-09" });
-  assert.deepEqual(asilposMonthNotes(none, S).warnings.map(plain), ["1–9 Kasım ModPOS satışı yüklenmedi: AsilPOS 10 Kasım'dan itibaren sayılıyor. 1–9 Kasım listesini yükleyin."]);
+  assert.deepEqual(asilposMonthNotes(none, S).warnings.map(plain), ["1–9 Kasım eski kasa satışı yüklenmedi: AsilPOS 10 Kasım'dan itibaren sayılıyor. 1–9 Kasım listesini yükleyin."]);
   assert.equal(st({ today: "2026-11-05", asilpos: null }).gap, null);
   // Liste geçiş gününü aşıyor (geçiş günü sonradan seçildi): AsilPOS'un o günleri sayılmaz
   const over = st({ modpos: { lines: 90, revenue: 150_000, through: "2026-11-20" } });
@@ -378,7 +378,7 @@ test("Satışlar bandı: geçiş ayı, eksik günler, sayılmayan AsilPOS günle
   // Liste toplamı listenin günlerinin Z toplamını %5'ten fazla aşıyor
   const big = st({ modpos: { lines: 80, revenue: 120_000, through: "2026-11-09" }, modposZ: 100_000 });
   assert.deepEqual(asilposMonthNotes(big, S).warnings.map(plain), [
-    "ModPOS listesinin toplamı (120.000 ₺) 1–9 Kasım kasa raporlarının Z toplamından (100.000 ₺) %20 fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır. Listeyi yalnız 1–9 Kasım için alıp yeniden yükleyin.",
+    "Eski kasa ürün listesinin toplamı (120.000 ₺) 1–9 Kasım kasa raporlarının Z toplamından (100.000 ₺) %20 fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır. Listeyi yalnız 1–9 Kasım için alıp yeniden yükleyin.",
   ]);
   assert.equal(modposOverZText(105_000, 100_000, "2026-11-01", "2026-11-09"), null, "%5'e kadar olağan (liste indirimden önce)");
   assert.equal(modposOverZText(105_001, null, "2026-11-01", "2026-11-09"), null, "Z yok");
@@ -386,14 +386,14 @@ test("Satışlar bandı: geçiş ayı, eksik günler, sayılmayan AsilPOS günle
   const dec = asilposMonthStatus({ month: "2026-12", switchDay: S, today: "2026-12-04", modpos: { lines: 84, revenue: 1, through: "2026-12-31" }, asilpos: { days: 3, last: "2026-12-03" } })!;
   assert.deepEqual([dec.source, dec.from, dec.modpos?.counted, dec.gap, dec.overlap], ["asilpos", "2026-12-01", false, null, null]);
   const decNotes = asilposMonthNotes(dec, S);
-  assert.equal(plain(decNotes.info), "Aralık AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir (3 gün geldi, son gün 3 Aralık). ModPOS listesi yüklenmez.");
-  assert.deepEqual(decNotes.warnings, ['Bu aya yüklenmiş ModPOS listesi (84 satır) sayılmıyor: Aralık AsilPOS\'tan geliyor. Silmek için "Ayı temizle".']);
+  assert.equal(plain(decNotes.info), "Aralık AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir (3 gün geldi, son gün 3 Aralık). Eski kasa ürün listesi yüklenmez.");
+  assert.deepEqual(decNotes.warnings, ['Bu aya yüklenmiş eski kasa ürün listesi (84 satır) sayılmıyor: Aralık AsilPOS\'tan geliyor. Silmek için "Ayı temizle".']);
   // Kasa raporunu bekleyen günler bilgi satırında (uyarı değil)
   const held = asilposMonthStatus({ month: "2026-12", switchDay: S, today: "2026-12-04", modpos: null, asilpos: { days: 4, last: "2026-12-04" }, held: { from: "2026-12-04", to: "2026-12-04" } })!;
   assert.deepEqual(held.held, { from: "2026-12-04", to: "2026-12-04" });
   assert.equal(
     plain(asilposMonthNotes(held, S).info),
-    "Aralık AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir (4 gün geldi, son gün 4 Aralık; 4 Aralık kasa raporu girilince sayılır). ModPOS listesi yüklenmez.",
+    "Aralık AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir (4 gün geldi, son gün 4 Aralık; 4 Aralık kasa raporu girilince sayılır). Eski kasa ürün listesi yüklenmez.",
   );
   assert.equal("held" in dec, false, "bekleyen gün yoksa alan yok");
   // Çok şube (inceleme 27 Kasım): iki kasa kendi raporunu bekliyorsa "Tümü"nün metni kasa kasa; şube adı yoksa aralık
@@ -412,7 +412,7 @@ test("Satışlar bandı: geçiş ayı, eksik günler, sayılmayan AsilPOS günle
   assert.equal(heldText(null), "");
   assert.equal(
     plain(asilposMonthNotes(asilposMonthStatus({ month: "2027-01", switchDay: S, today: "2026-12-04", modpos: null, asilpos: null })!, S).info),
-    "Ocak AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir. ModPOS listesi yüklenmez.",
+    "Ocak AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir. Eski kasa ürün listesi yüklenmez.",
   );
   assert.equal(plain(dayRangeTR("2026-11-09", "2026-11-09")), "9 Kasım");
   assert.equal(dayRangeTR("2026-11-01", "2026-11-19"), "1–\u206019\u00a0Kasım", "telefonda çizgiden sonra kırılmaz");
@@ -423,7 +423,7 @@ test("içe aktarma kuralı: AsilPOS ayında red; geçiş ayında liste en çok g
   const S = "2026-11-10";
   const asilpos = modposImportRule("2026-12", S, "2026-12-05");
   assert.equal(asilpos.ok, false);
-  assert.match(asilpos.ok ? "" : asilpos.error, /^Aralık 2026 AsilPOS'tan geliyor; ModPOS listesi yüklenmez\./);
+  assert.match(asilpos.ok ? "" : asilpos.error, /^Aralık 2026 AsilPOS'tan geliyor; eski kasa ürün listesi yüklenmez\./);
   // Geçiş ayı sürerken: verilen ya da dün, en çok geçiş gününden önceki gün
   assert.deepEqual(modposImportRule("2026-11", S, "2026-11-06"), { ok: true, through: "2026-11-05" }, "geçiş günü gelmedi: dün");
   assert.deepEqual(modposImportRule("2026-11", S, "2026-11-20"), { ok: true, through: "2026-11-09" }, "dün geçiş gününden sonra: kırpılır");

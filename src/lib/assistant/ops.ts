@@ -19,7 +19,7 @@ export const OP_UNDO_MS = 60 * 60_000;
 export const OP_EFFECTS = {
   site: "Site / QR menü",
   asilpos: "AsilPOS",
-  modpos: "ModPOS kasası",
+  modpos: "Eski kasa",
   // Eski kartların etkisi (ad değişikliği; assistant_ops.preview ve cihazdaki sohbetler): aynı rozet
   [ESKI_ETKI]: "AsilPOS",
   eposta: "E-posta",

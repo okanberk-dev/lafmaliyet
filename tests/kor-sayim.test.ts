@@ -27,11 +27,11 @@ import { renderCashReport } from "../src/server/notify/cash-report-template";
 const plain = (t: string) => t.replace(/ /g, " ");
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
-test("ayar: seçilmemişken ModPOS'taki şubede açık, kasası AsilPOS olan şubede kapalı; şubenin AsilPOS gününde hiçbir zaman", () => {
+test("ayar: seçilmemişken eski kasadaki şubede açık, kasası AsilPOS olan şubede kapalı; şubenin AsilPOS gününde hiçbir zaman", () => {
   assert.equal(blindCountOn({ setting: null, till: false, asilposDay: false }), true, "Tuzla varsayılan açık");
   assert.equal(blindCountOn({ setting: null, till: true, asilposDay: false }), false, "Marina varsayılan kapalı");
   assert.equal(blindCountOn({ setting: false, till: false, asilposDay: false }), false, "kapatılan kapalı");
-  assert.equal(blindCountOn({ setting: true, till: true, asilposDay: false }), true, "Marina'nın ModPOS günü açılabilir");
+  assert.equal(blindCountOn({ setting: true, till: true, asilposDay: false }), true, "Marina'nın eski kasa günü açılabilir");
   // Şubenin kendi AsilPOS gününde sayım AsilPOS'ta kör: panelin kör sayımı yok (çok şube: asilposDay çağıranın şubenin
   // geçiş günüyle hesapladığı; kasası ModPOS olan şubede hep false)
   assert.equal(blindCountOn({ setting: true, till: true, asilposDay: true }), false, "AsilPOS günü");

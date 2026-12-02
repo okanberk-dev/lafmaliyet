@@ -71,7 +71,7 @@ export function AsilposSwitchDayForm({
         label="AsilPOS'a geçiş günü"
         htmlFor={`asilpos-gecis-${branchId}`}
         error={problem}
-        hint="Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş bırakın: her şey bugünkü gibi ModPOS'a göre çalışır. Tercihen ayın 1'i (ModPOS'un o ayki listesi bölünmez)."
+        hint="Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş bırakın: her şey bugünkü gibi eski kasaya göre çalışır. Tercihen ayın 1'i (eski kasanın o ayki listesi bölünmez)."
       >
         <Input
           id={`asilpos-gecis-${branchId}`}
@@ -128,7 +128,7 @@ export function AsilposSwitchDayForm({
               {!linked ? <Notice tone="warn" size="sm" title="Bağlantı kurulmadı: anahtar girilene kadar AsilPOS günleri gelmez" /> : null}
             </>
           ) : (
-            <p>Kasa yeniden ModPOS sayılır; AsilPOS&apos;tan gelen bütün günler deneme olur ve hiçbir hesaba girmez.</p>
+            <p>Eski kasa yeniden geçerli olur; AsilPOS&apos;tan gelen bütün günler deneme olur ve hiçbir hesaba girmez.</p>
           )}
           <p className="text-[13px] text-ink-mute">
             {months.length

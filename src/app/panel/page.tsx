@@ -864,7 +864,7 @@ function DailyRevenueCard({ month, days }: { month: string; days: { date: string
         description={
           <span className="inline-flex items-center gap-1.5">
             Kasa raporlarından, KDV dahil · {days.length} açık gün
-            <InfoTip text="Her açık günün cirosu: Z toplamı, ödenmez / ikram hariç (raporu girilmemiş günde AsilPOS gün sonu ya da ModPOS föyü). Günlerin toplamı ayın POS cirosudur. Yatay çizgi açık günlerin ortalaması; çubuğa gelin ya da dokunun, o günün cirosu yazar." />
+            <InfoTip text="Her açık günün cirosu: Z toplamı, ödenmez / ikram hariç (raporu girilmemiş günde AsilPOS gün sonu ya da eski kasa kaydı). Günlerin toplamı ayın POS cirosudur. Yatay çizgi açık günlerin ortalaması; çubuğa gelin ya da dokunun, o günün cirosu yazar." />
           </span>
         }
         actions={

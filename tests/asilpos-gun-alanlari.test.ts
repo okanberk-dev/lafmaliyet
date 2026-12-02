@@ -451,7 +451,7 @@ const marinaRows = (vat: TillRow["vat"] = KABUL_VAT, branchId = "marina"): TillR
   { date: "2026-11-22", zTotal: 6285, card: 5030, mealCard: 0, discounts: 90, offRevenue: 1065, payments: 6285, branchId, vat },
 ];
 
-test("KDV hariç ciro: AsilPOS gününün KDV'si AsilPOS'un dökümünden, ModPOS günleri günün oranıyla (%10) ayrı ayrı; ay = günlerin toplamı (30.576,15)", () => {
+test("KDV hariç ciro: AsilPOS gününün KDV'si AsilPOS'un dökümünden, eski kasa günleri günün oranıyla (%10) ayrı ayrı; ay = günlerin toplamı (30.576,15)", () => {
   const { model, till } = novemberModel(marinaRows());
   assert.equal(till.posRevenue, 33633.75);
   assert.deepEqual(till.dayVat?.known, { days: 1, revenue: 6285, base: 5713.64, vat: 571.36 });
@@ -505,7 +505,7 @@ test("KDV hariç ciro: AsilPOS'un şubesi olmayan ay (Tuzla, eski satırlar) bug
 
 // ---------------------------------------------------------------- Satışlar: indirimden önce ve sonra, satırlar ↔ Z
 
-test("Satışlar: indirimden önceki (brüt) ve sonraki tutar ayrı sütun; ModPOS listesinin satırı indirimden önce, AsilPOS'unki ikisi de", () => {
+test("Satışlar: indirimden önceki (brüt) ve sonraki tutar ayrı sütun; eski kasa ürün listesinin satırı indirimden önce, AsilPOS'unki ikisi de", () => {
   // ModPOS listesi indirimden öncedir: satır başına indirim bilinmez
   assert.deepEqual(discountColumns({ asilposDays: null, revenue: 20_000, gross: null }), { before: 20_000, after: null });
   // AsilPOS: brüt ve ciro (indirimden sonra)
@@ -538,7 +538,7 @@ test("Satışlar: indirimden önceki (brüt) ve sonraki tutar ayrı sütun; ModP
   assert.deepEqual([merged.salesLines[0].gross, merged.salesLines[0].isAddon], [585, false]);
 });
 
-test("Satışlar: AsilPOS gününün ürün satırları Z'yi tutmuyorsa uyarı; ModPOS listesinde liste − indirim = Z denetimi", () => {
+test("Satışlar: AsilPOS gününün ürün satırları Z'yi tutmuyorsa uyarı; eski kasa ürün listesinde liste − indirim = Z denetimi", () => {
   const kasaDays = [...MODPOS_DAYS.map(([d]) => d), "2026-11-22"];
   const base = { month: "2026-11", switchDay: "2026-11-22", today: "2026-12-10", asilpos: { days: 1, last: "2026-11-22" }, kasaDays, asilposDates: ["2026-11-22"] };
   const modpos = { lines: 31, revenue: 29_415, through: "2026-11-21" };
@@ -548,7 +548,7 @@ test("Satışlar: AsilPOS gününün ürün satırları Z'yi tutmuyorsa uyarı; 
   assert.deepEqual(
     notes.checks.map((c) => [c.ok, plain(c.text)]),
     [
-      [true, "ModPOS listesi 13–21 Kasım: liste 29.415,00 ₺ − indirim 2.066,25 ₺ = 27.348,75 ₺, Z 27.348,75 ₺ · tutuyor"],
+      [true, "Eski kasa ürün listesi 13–21 Kasım: liste 29.415,00 ₺ − indirim 2.066,25 ₺ = 27.348,75 ₺, Z 27.348,75 ₺ · tutuyor"],
       [true, "AsilPOS: her günün ürün satırları Z'yi tutuyor (1 gün)"],
     ].map(([o, t]) => [o, String(t).replace("13–21", "13–\u206021")]),
   );
@@ -566,7 +566,7 @@ test("Satışlar: AsilPOS gününün ürün satırları Z'yi tutmuyorsa uyarı; 
   assert.match(plain(nearNotes.checks[0].text), /liste − indirim Z'den 85,00 ₺ fazla/);
 });
 
-test("Satışlar bandı: tutmayan ModPOS denetimi bilgi kutusu (uyarı tonu yalnız %5'i aşan farkın kendi uyarısında), tutanlar tek satır", () => {
+test("Satışlar bandı: tutmayan eski kasa denetimi bilgi kutusu (uyarı tonu yalnız %5'i aşan farkın kendi uyarısında), tutanlar tek satır", () => {
   const page = read("src/app/panel/satislar/page.tsx");
   const band = page.slice(page.indexOf("function AsilposBand"));
   assert.match(band, /\{off\.map\(\(c\) => \(\s*<Notice key=\{c\.text\} tone="neutral" title=\{c\.text\} \/>/, "tutmayan denetim bilgi tonunda");

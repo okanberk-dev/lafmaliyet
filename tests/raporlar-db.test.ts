@@ -166,14 +166,14 @@ describe("raporlar: veritabanında", { skip: !SERVER_URL && "RAPOR_TEST_DATABASE
     assert.equal((await leak.loadLeakReport(current)).state, "ay-bitmedi");
   });
 
-  test("Kayıp önleme: kasa farkı sayana; Vardiya'dan çalışanlar; ModPOS'ta iptal gelmiyor", async () => {
+  test("Kayıp önleme: kasa farkı sayana; Vardiya'dan çalışanlar; eski kasada iptal gelmiyor", async () => {
     const data = await loss.loadLossSummary(PREV, 1);
     assert.ok(data, "rapor var");
     const [row] = data.summary.cash.rows;
     assert.deepEqual([row.person.key, row.person.name, row.reports, row.total], [`u:${aliId}`, "Ali", 3, -50]);
     const days = data.summary.days.branches.find((b) => b.branchId === "tuzla")!;
     assert.equal(days.vardiyaDays, 3);
-    assert.ok(days.missingMetrics.includes("iptal"), "ModPOS iptal göndermez");
+    assert.ok(days.missingMetrics.includes("iptal"), "Eski kasa iptal göndermez");
     assert.ok(data.summary.days.rows.some((r) => r.person.name === "Can"), "Vardiya'daki ad");
     const [recount] = data.summary.recount.rows;
     assert.deepEqual([recount.person.key, recount.locks, recount.changes, recount.net], [`u:${aliId}`, 1, 1, 50], "kör sayımı kilitten sonra değiştiren");

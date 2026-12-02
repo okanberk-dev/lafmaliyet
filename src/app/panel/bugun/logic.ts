@@ -28,6 +28,7 @@ import { isPlayable, phase, sessionEnd, sessionStart, trClock, type KaraokeSessi
 import { ASILPOS_PHOTO_TEXT, staffBeforeDayEndTextOf } from "@/lib/asilpos/foto";
 import { ASILPOS_NO_COUNT_ADMIN_TEXT, STAFF_NO_COUNT_TEXT } from "@/lib/asilpos/gun-sonu";
 import type { KasaName } from "@/lib/asilpos/kasa";
+import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { kasaName } from "@/lib/asilpos/switch";
 import { holdAlert, HOLDS_HREF } from "@/lib/price-hold";
 import { pendingSummary } from "@/lib/recipe-change";
@@ -440,7 +441,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null): Day
           title,
           status: "todo",
           badge: "Onay bekliyor",
-          detail: `${closed.by} ${longDateTR(c.yesterday)} için kafe kapalıydı dedi. Onaylamadan önce o günün ${kasaName(c.yesterday, f.asilposSwitch ?? null)} / banka POS'una bakın.`,
+          detail: `${closed.by} ${longDateTR(c.yesterday)} için kafe kapalıydı dedi. Onaylamadan önce o günün ${kasaIc(kasaName(c.yesterday, f.asilposSwitch ?? null))} / banka POS'una bakın.`,
           href: closed.requestId ? `/panel/onaylar#istek-${closed.requestId}` : "/panel/onaylar",
           action: "Onaya bak",
         }
@@ -493,7 +494,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null): Day
  */
 export function eveningCashText(kasa: KasaName, beko?: boolean): string {
   // AsilPOS gününde rapor AsilPOS'un gün sonundan kendiliğinden yazılır; personel rakam girmez (son denetim, 24 Kasım 2026)
-  return kasa === "AsilPOS" ? staffBeforeDayEndTextOf(beko) : "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.";
+  return kasa === "AsilPOS" ? staffBeforeDayEndTextOf(beko) : "Kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayıp girin.";
 }
 
 /**

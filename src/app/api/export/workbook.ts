@@ -656,7 +656,7 @@ export function buildWorkbook(model: Model, month: string, extras: ExportExtras)
 export const GUIDE_SHEET = "Nasıl Okunur";
 
 /** Sekme adının başına göre bir satırlık açıklama (seçili ay ve yıl adlarda) */
-function sheetPurpose(name: string, label: string, kasa: MonthKasa["both"] = "ModPOS", branchFile = false): string {
+function sheetPurpose(name: string, label: string, kasa: MonthKasa["both"] = "Eski kasa", branchFile = false): string {
   const year = name.match(/^Gelir-Gider (\d{4})$/)?.[1];
   if (name === "Özet") return `Yönetim özeti: ${label} para nereye gitti, net kâr / zarar, başabaş cirosu, süren ayın tahmini, en kârlı ürün, kategori ortalamaları (sağda).`;
   if (year) return `Gelir-gider tablosu: Ocak–Aralık ve ${year} YILI toplamı. Elle düzeltilen hücrelerde not var.`;
@@ -835,7 +835,7 @@ function addOverview(wb: ExcelJS.Workbook, model: Model, month: string, d: Retur
     { k: "Satışlar (net ciro)", v: t?.netSales ?? null, note: t?.online ? `${kasaSales} + laffogato.net online satışı, KDV hariç.` : undefined },
     ...(t?.online
       ? [
-          { k: `   ${mk.source === "modpos" ? "ModPOS satış listesi" : `${mk.short} satışları`}`, v: t.posNetSales },
+          { k: `   ${mk.source === "modpos" ? "Eski kasa satış listesi" : `${mk.short} satışları`}`, v: t.posNetSales },
           {
             k: "   laffogato.net online (kafe, mağaza, karaoke)",
             v: t.online.revenue,

@@ -215,7 +215,7 @@ test("banka POS Z (yazarkasa): ayırt edici cümle, doldurma kapısı; yönetici
   for (const t of [okc, ALL_TEXT]) {
     assert.doesNotMatch(fold(t), /kümülatif|zincir|küm\.|matrah|cihaz açılışından|toplam farkı|nakit farkı|toplam dışı|yazarkasa dışı/);
   }
-  assert.match(okc, /yazarkasanın kartı ModPOS'taki kartla karşılaştırılır/);
+  assert.match(okc, /yazarkasanın kartı eski kasadaki kartla karşılaştırılır/);
   // Akşamın ilk sorusu yazarkasa Z'sini ayrı bölüm olarak anar, eski PR-a yönergesi ("Banka POS'a K.KARTI yazın") kalktı
   const aksam = FAQ_TEXTS.find((t) => t.id === "kasa-aksam")?.text ?? "";
   assert.match(aksam, /banka POS Z raporunun \(yazarkasa\)/);
@@ -263,12 +263,12 @@ test("Rapora yanlış fotoğraf: düğme fotoğraf rapordan farklı okunduğunda
   assert.match(foto, /farklı okunduysa/);
 });
 
-test("Kasadaki satış fiyatları: Marina'nın ModPOS dönemi kapandı (CONTRACT §9), soru ModPOS'a bağlı değil", () => {
-  assert.doesNotMatch(CONTENT, /Kasadaki \(ModPOS\)/);
+test("Kasadaki satış fiyatları: Marina'nın eski kasa dönemi kapandı (CONTRACT §9), soru eski kasaya bağlı değil", () => {
+  assert.doesNotMatch(CONTENT, /Kasadaki \(eski kasa\)/);
   const item = STAFF_FAQ_GROUPS.flatMap((g) => g.items).find((f) => f.id === "kasa-fiyatlar");
   assert.ok(item);
-  assert.doesNotMatch(item.q, /ModPOS/);
+  assert.doesNotMatch(item.q, /eski kasa/);
   const text = FAQ_TEXTS.find((t) => t.id === "kasa-fiyatlar")?.text ?? "";
-  assert.match(text, /Kasada ModPOS kullanılıyorsa/);
+  assert.match(text, /Kasada eski kasa kullanılıyorsa/);
   assert.match(text, /Kasada AsilPOS kullanılıyorsa/);
 });

@@ -751,7 +751,7 @@ export async function saveLine(input: { id: number | null; month: string; posNam
       : await salesBranch(input.branchId);
     const switchDay = await loadBranchSwitchDay(lineBranch);
     if (monthSource(month, switchDay) === "asilpos") {
-      throw new UserError(`${monthLabel(month)} AsilPOS'tan geliyor; satırlar her gün sonunda AsilPOS'tan gelir, elle ModPOS satırı eklenmez.`);
+      throw new UserError(`${monthLabel(month)} AsilPOS'tan geliyor; satırlar her gün sonunda AsilPOS'tan gelir, elle eski kasa satırı eklenmez.`);
     }
     const note = zOptText(300).parse(input.note);
     if (isSummaryRow(data.posName)) {

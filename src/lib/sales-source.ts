@@ -39,9 +39,9 @@ export function salesSourceOf(
   if (connectedMonths?.has(month)) {
     return {
       kind: "modpos-baglanti",
-      label: "ModPOS bağlantısı",
-      line: "Satışlar: ModPOS bağlantısı (kendiliğinden)",
-      missing: "ModPOS bağlantısı bu ayı henüz getirmedi",
+      label: "Eski kasa bağlantısı",
+      line: "Satışlar: eski kasa bağlantısı (kendiliğinden)",
+      missing: "Eski kasa bağlantısı bu ayı henüz getirmedi",
       manual: false,
     };
   }
@@ -53,16 +53,16 @@ export function salesSourceOf(
     // Geçiş ayı: geçiş gününden önceki günlerin ModPOS raporu elle yüklenir, sonrası AsilPOS'tan gelir
     return {
       kind: "gecis",
-      label: "ModPOS raporu + AsilPOS",
+      label: "Eski kasa raporu + AsilPOS",
       line: `Satışlar: ${kasa.long}`,
-      missing: "Satışlar'a geçiş gününden önceki günlerin ModPOS raporunu yükleyin; AsilPOS gün sonları her gece gelir",
+      missing: "Satışlar'a geçiş gününden önceki günlerin eski kasa raporunu yükleyin; AsilPOS gün sonları her gece gelir",
       manual: true,
     };
   }
   return {
     kind: "modpos-rapor",
-    label: "ModPOS raporu",
-    line: "Satışlar: ModPOS raporu (ay sonunda elle yüklenir)",
+    label: "Eski kasa raporu",
+    line: "Satışlar: eski kasa raporu (ay sonunda elle yüklenir)",
     missing: "Satışlar'a ürün satış raporunu yükleyin",
     manual: true,
   };

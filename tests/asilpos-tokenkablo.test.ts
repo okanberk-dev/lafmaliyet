@@ -271,7 +271,7 @@ test("Gün sonundan önceki personel metni: Beko'lu şubede Pavo anılmaz, öbü
   assert.match(ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO, /Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz/);
   assert.equal(eveningCashText("AsilPOS", true), ASILPOS_STAFF_BEFORE_DAY_END_TEXT_BEKO);
   assert.equal(eveningCashText("AsilPOS"), ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
-  assert.equal(eveningCashText("ModPOS", true), "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.", "ModPOS Beko'dan etkilenmez");
+  assert.equal(eveningCashText("Eski kasa", true), "Kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayıp girin.", "Eski kasa Beko'dan etkilenmez");
   // Bugün'ün akşam satırı: kasanın beko olgusu (CashTill / cash.beko) metni seçer
   const evening = new Date("2026-11-24T21:00:00+03:00");
   const base = { role: "staff", now: evening, waste: { count: 0, zayi: null, ikram: null }, asilposSwitch: "2026-11-23", stock: { month: "2026-11", counted: 40, total: 40, prevMonth: "2026-10", prevHasData: true, prevCounted: 40, prevTotal: 40 } } as const;

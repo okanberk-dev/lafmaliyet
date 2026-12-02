@@ -34,7 +34,7 @@ function foyOn(day: string): KasaFoyu {
   return { ...p.foy, kasaGunu: day };
 }
 
-describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SERVER_URL && "MODPOS_TEST_DATABASE_URL yok" }, () => {
+describe("Kasa ekranının eski kasa kaydı okuyucusu: veritabanında", { skip: !SERVER_URL && "MODPOS_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
   let db: DB;
   let day: typeof import("../src/server/data/modpos-day");
@@ -64,7 +64,7 @@ describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SE
     // Okuyucu ağa çıkmaz: her istek sayılır ve reddedilir
     globalThis.fetch = (async () => {
       fetches++;
-      throw new Error("Kasa ekranı ModPOS'a istek göndermemeli");
+      throw new Error("Kasa ekranı eski kasaya istek göndermemeli");
     }) as typeof fetch;
   });
 
@@ -81,7 +81,7 @@ describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SE
     fetches = 0;
   });
 
-  test("ModPOS günü: föy varsa Z özetiyle, yoksa sheet ve z boş", async () => {
+  test("Eski kasa günü: föy varsa Z özetiyle, yoksa sheet ve z boş", async () => {
     assert.deepEqual(await day.loadKasaModpos("2026-11-01", db), { modpos: true, sheet: null, z: null });
     await storeFoy(db, foyOn("2026-11-01"), new Date("2026-11-02T08:02:00+03:00"));
     const got = await day.loadKasaModpos("2026-11-01", db);
@@ -97,7 +97,7 @@ describe("Kasa ekranının ModPOS föyü okuyucusu: veritabanında", { skip: !SE
     assert.equal(fetches, 0);
   });
 
-  test("AsilPOS geçiş gününden itibaren gün AsilPOS: föy okunmaz; öncesi ModPOS", async () => {
+  test("AsilPOS geçiş gününden itibaren gün AsilPOS: föy okunmaz; öncesi eski kasa", async () => {
     // İki şubenin de föyü var: AsilPOS'un şubesi (Marina; ModPOS'u yedek olarak çekilmeye devam eder) ve Tuzla
     for (const sube of [ASILPOS_SUBE, MODPOS_SUBE]) {
       await storeFoy(db, foyOn("2026-11-01"), new Date("2026-11-02T08:02:00+03:00"), null, sube);

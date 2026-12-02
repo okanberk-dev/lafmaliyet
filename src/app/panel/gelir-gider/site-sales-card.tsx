@@ -13,6 +13,7 @@ import { InfoTip } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { dateTimeTR, monthLabel, money, num, pct, tl } from "@/lib/format";
 import { monthKasa } from "@/lib/asilpos/kasa";
+import { kasaHal } from "@/lib/asilpos/kasa-adi";
 import { cn } from "@/lib/utils";
 import { refreshSiteSales } from "@/server/actions/site-sales";
 
@@ -92,11 +93,11 @@ export function SiteSalesCard({ data, readOnly = false }: { data: SiteSalesCardD
         ? { tone: "green" as const, text: "Bağlı" }
         : { tone: "amber" as const, text: "Henüz çekilmedi" };
 
-  // Ayın kasası: geçiş günü boşken her metin ModPOS der; sonra AsilPOS, geçiş ayında "kasada"
+  // Ayın kasası: geçiş günü boşken her metin eski kasa der; sonra AsilPOS, geçiş ayında "kasada"
   const headKasa = monthKasa(data.current, data.switchDay).both;
   const tillIn = (month: string) => {
     const k = monthKasa(month, data.switchDay);
-    return k.source === "gecis" ? "kasada" : `${k.short}'ta`;
+    return k.source === "gecis" ? "kasada" : kasaHal(k.short, "ta");
   };
 
   function pull(months: string[]) {

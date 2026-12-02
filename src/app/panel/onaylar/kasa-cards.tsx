@@ -362,11 +362,11 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
       {card.unread ? <Notice tone="warn" size="sm" title="Fotoğraf okunmadı: tarihi ve rakamları fotoğraftan kontrol edin" /> : null}
       <p className={cn("text-sm break-words tabular", z.ok === false ? "font-medium text-bad" : "text-ink-soft")}>
         {z.text}
-        {zOtherTill ? " · komşu rapor öteki kasanın (ModPOS / AsilPOS), Z no karşılaştırılmaz" : ""}
+        {zOtherTill ? " · komşu rapor öteki kasanın (eski kasa / AsilPOS), Z no karşılaştırılmaz" : ""}
       </p>
       {/* Yazarkasa Z'si iki komşusuyla: Z no sırası ve kümülatif zinciri (docs/planlar/okc-z.md §3.8) */}
       {card.okcChain ? <p className={cn("text-sm break-words tabular", card.okcChain.ok === false ? "font-medium text-bad" : "text-ink-soft")}>{card.okcChain.text}</p> : null}
-      <CashBreakdown report={f} carry={prevCheck} next={nextCheck} audience="admin" kasa={card.asilpos.asilpos ? "AsilPOS" : "ModPOS"} cardExtra={card.asilpos.day?.cardExtra ?? null} offDevice={card.asilpos.day?.offDevice ?? null} />
+      <CashBreakdown report={f} carry={prevCheck} next={nextCheck} audience="admin" kasa={card.asilpos.asilpos ? "AsilPOS" : "Eski kasa"} cardExtra={card.asilpos.day?.cardExtra ?? null} offDevice={card.asilpos.day?.offDevice ?? null} />
       {handover ? (
         <p className="text-sm text-ink">
           Teslim edilen {money(f.handedOver)}

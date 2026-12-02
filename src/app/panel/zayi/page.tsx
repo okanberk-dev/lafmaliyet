@@ -234,7 +234,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
 }
 
 /** Ayın kasası, ödenmez tutarının etiketi için: geçiş ayında iki kasa birden */
-const OFF_LABEL = { modpos: "ModPOS ödenmez / ikram", gecis: "Kasa ödenmez / ikram", asilpos: "AsilPOS ödenmez / ikram" } as const;
+const OFF_LABEL = { modpos: "Eski kasa ödenmez / ikram", gecis: "Kasa ödenmez / ikram", asilpos: "AsilPOS ödenmez / ikram" } as const;
 
 /** Yöneticinin ay özeti (yalnız yönetici; müdürde yok): zayi ve ikramın malzeme maliyeti, ikramın menü değeri ve kasanın
  * ödenmez tutarı, en çok giden kalemler. Geçiş gününden itibaren AsilPOS'un ikram ve zayi satırları da sayılır (adın

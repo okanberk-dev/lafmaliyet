@@ -74,7 +74,7 @@ const SECRETS = ["1234.5", "1.234,50", "3333.25", "3.333,25", "751.25", "751,25"
 test("kural: yalnız personel, yalnız AsilPOS'un şubesinin AsilPOS günü", () => {
   assert.equal(staffBlindDay({ admin: false, asilposDay: true }), true);
   assert.equal(staffBlindDay({ admin: true, asilposDay: true }), false, "yönetici görür");
-  assert.equal(staffBlindDay({ admin: false, asilposDay: false }), false, "ModPOS'taki şube eskisi gibi (şubenin günü AsilPOS günü değil)");
+  assert.equal(staffBlindDay({ admin: false, asilposDay: false }), false, "Eski kasadaki şube eskisi gibi (şubenin günü AsilPOS günü değil)");
   assert.equal(staffBlindDay({ admin: false, asilposDay: false }), false, "geçiş gününden önce eskisi gibi");
 });
 
@@ -132,7 +132,7 @@ test("döküm: kör raporda kasa bölümü yalnız nakit satış ve çıkan; yö
   for (const w of ["Açılış", "Olması gereken", "Sayılan", "751,25 ₺ eksik"]) assert.ok(adminHtml.includes(w), `yöneticide ${w} yok`);
 });
 
-test("Bugün: personelin AsilPOS günü satırı farkı yazmaz; ModPOS günü ve yönetici eskisi gibi", () => {
+test("Bugün: personelin AsilPOS günü satırı farkı yazmaz; eski kasa günü ve yönetici eskisi gibi", () => {
   const now = new Date("2026-11-24T22:00:00+03:00");
   const lite = (o: Partial<CashLite>): CashLite => ({ date: "2026-11-24", cashDiff: 0, zTotal: 9_000, cash: 3_000, card: 6_000, submittedByName: ASILPOS_AUTO_BY, revision: 1, note: null, ...o });
   const facts = (r: CashLite, role: "staff" | "admin" = "staff"): DayFacts =>

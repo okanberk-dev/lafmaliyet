@@ -290,16 +290,16 @@ test("tel: uç ucun sırasıyla, Kasa raporu Kasa'nın sırasıyla okur; sıra b
 test("görünen metin: önizleme ve işlem geçmişi yeni kuralı söyler; 'lafmaliyet' ve 'ladmin' yok", () => {
   const ui = read("src/app/panel/ayarlar/modpos-gecmis-client.tsx");
   assert.match(ui, /Kasa raporu da var \(rapor değişmez, kasaya içe aktarılan gider\)/);
-  assert.match(ui, /ModPOS föyü de var \(föy değişmez, kasaya içe aktarılan gider\)/);
+  assert.match(ui, /Eski kasa kaydı da var \(kayıt değişmez, kasaya içe aktarılan gider\)/);
   assert.doesNotMatch(ui, /kasaya rapor gider|kasaya föy gider/);
   const action = read("src/server/actions/modpos-gecmis.ts");
   assert.match(action, /günde kasa raporu ya da föy de var, kasaya içe aktarılan gider/);
   for (const t of [ui, action]) assert.doesNotMatch(t, /lafmaliyet|ladmin/i);
 });
 
-test("görünen metin: ModPOS geçmişi kartı ve Geri al yeni kuralı söyler, eski 'onlar geçer' kalmadı", () => {
+test("görünen metin: eski kasa geçmişi kartı ve Geri al yeni kuralı söyler, eski 'onlar geçer' kalmadı", () => {
   const card = read("src/app/panel/ayarlar/modpos-gecmis-card.tsx");
-  assert.match(card, /Kasaya giden ModPOS döneminde içe aktarılan gün esastır: kasa raporu ya da ModPOS föyü olan günde de kasaya\s+içe aktarılan gider/);
+  assert.match(card, /Kasaya giden eski dönemde içe aktarılan gün esastır: kasa raporu ya da eski kasa kaydı olan günde de kasaya\s+içe aktarılan gider/);
   assert.doesNotMatch(card, /onlar geçer/);
   const ui = read("src/app/panel/ayarlar/modpos-gecmis-client.tsx");
   assert.match(ui, /Kasa bir sonraki çekimde bu günleri yeniden alır: kasa raporu ya da föyü olan gün onların rakamıyla gelir, ikisi de olmayan gün bırakılır\./);

@@ -22,7 +22,7 @@ Dosyalar: `src/lib/kiyas.ts` (saf hesap), `src/server/data/kiyas.ts` (yükleyici
 ## Kaynak
 
 Ay bilgisinin okuduğu kasa satırları (`src/server/data/cash-reports.ts` `tillRows`), şube başına günde bir satır:
-**kasa raporu > AsilPOS gün sonu > ModPOS föyü** (föy yalnız ay rakamına yedek ayarı açıkken; Ayarlar'daki anahtarı 29 Kasım 2026'da kaldırıldı, kayıtlı değer okunur). Fiş sayısı
+**kasa raporu > AsilPOS gün sonu > eski kasa kaydı** (föy yalnız ay rakamına yedek ayarı açıkken; Ayarlar'daki anahtarı 29 Kasım 2026'da kaldırıldı, kayıtlı değer okunur). Fiş sayısı
 kasa raporundan (rapor satırı), AsilPOS gün sonundan ya da föyden. Satış varken fiş sayısı 0 ise "bilinmiyor" sayılır
 (girilmemiştir): "Fiş 40 → 0" ve şişkin ortalama yazılmaz. Genel bakış zaten okuduğu satırları verir (yeniden
 okunmaz); Bugün'de yükleyici kendisi okur (`tillRows`'un tarih aralığı yok, geçmişin tamamı gelir) ve son 70 güne
@@ -74,7 +74,7 @@ Gösterilen günde açılmamış şube kıyasın konusu değildir (notta yok).
 
 Marina'nın kasası AsilPOS'a geçiş gününden (Ayarlar › AsilPOS › AsilPOS'a geçiş günü; canlıda 22 Kasım 2026) itibaren
 AsilPOS'tur ([ASILPOS.md › Geçiş günü](ASILPOS.md#geçiş-günü)). Geçiş gününden önceki AsilPOS gün sonları deneme günüdür,
-hiç sayılmaz (`tillRows` zaten süzer; kart da ayrıca süzer); o günler Marina'nın ModPOS föyüyle sayılır. Geçiş günü
+hiç sayılmaz (`tillRows` zaten süzer; kart da ayrıca süzer); o günler Marina'nın eski kasa kaydıyla sayılır. Geçiş günü
 boşken AsilPOS günleri hiç sayılmaz. Geçiş günü yalnız Marina'nın kasasınındır: Tuzla'nın raporları her gün sayılır.
 
 ## Gösterilen gün

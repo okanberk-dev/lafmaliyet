@@ -775,7 +775,7 @@ describe("compare.ts: kasa raporu ile föy", () => {
     assert.deepEqual(modposDiffs({ ...same, zNo: "000" }, { ...z, zNo: "0" }), []);
   });
 
-  test("açılış ModPOS'ta yok (önceki günün devri): karşılaştırılmaz; beklenen nakit raporun açılışıyla; girilmemiş sayım 'ModPOS'ta girilmedi'", () => {
+  test("açılış eski kasada yok (önceki günün devri): karşılaştırılmaz; beklenen nakit raporun açılışıyla; girilmemiş sayım 'Eski kasada girilmedi'", () => {
     // 3 Kasım: ModPOS'a başlangıç nakdi girilmez, sayım girilmeden Z alınmış; raporda açılış 400, sayılan 2.075
     const empty = { ...z, openingCash: 0, countedCash: 0, expectedCash: 7340, cashDiff: -7340 };
     assert.deepEqual([...modposNotEntered(empty)], ["countedCash"]);
@@ -855,15 +855,15 @@ describe("compare.ts: kasa raporu ile föy", () => {
 
   test("modposDiffText / modposDiffsLine: tutar para biçiminde, Z no ve fiş sayısı olduğu gibi", () => {
     const [cash] = modposDiffs({ ...same, cash: 8190 }, z);
-    assert.equal(plain(modposDiffText(cash)), "Nakit 8.190 ₺ (ModPOS API'de 8.210 ₺)");
+    assert.equal(plain(modposDiffText(cash)), "Nakit 8.190 ₺ (eski kasa kaydında 8.210 ₺)");
     const [zNo] = modposDiffs({ ...same, zNo: "313" }, z);
-    assert.equal(modposDiffText(zNo), "Z no 313 (ModPOS API'de 0312)");
+    assert.equal(modposDiffText(zNo), "Z no 313 (eski kasa kaydında 0312)");
     const [rec] = modposDiffs({ ...same, receipts: 1200 }, z);
-    assert.equal(modposDiffText(rec), "Fiş sayısı 1200 (ModPOS API'de 214)");
+    assert.equal(modposDiffText(rec), "Fiş sayısı 1200 (eski kasa kaydında 214)");
     const [card2] = modposDiffs({ ...same, card: 16120 }, z);
-    assert.equal(plain(modposDiffText(card2)), "Kart 16.120 ₺ (ModPOS API'de 16.120,50 ₺)");
+    assert.equal(plain(modposDiffText(card2)), "Kart 16.120 ₺ (eski kasa kaydında 16.120,50 ₺)");
     assert.equal(modposDiffsLine([]), null);
-    assert.equal(plain(modposDiffsLine([cash, zNo])!), "ModPOS API'den farklı: Nakit 8.190 ₺ (ModPOS API'de 8.210 ₺); Z no 313 (ModPOS API'de 0312)");
+    assert.equal(plain(modposDiffsLine([cash, zNo])!), "Eski kasa kaydından farklı: Nakit 8.190 ₺ (eski kasa kaydında 8.210 ₺); Z no 313 (eski kasa kaydında 0312)");
   });
 
   test("modposCompare raporsuz: yalnız föyün sütunu dolu, hepsi 'none'", () => {

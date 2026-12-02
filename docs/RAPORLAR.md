@@ -40,7 +40,7 @@ rakamı biliniyor ve eşit değilse.
 |---|---|
 | Ciro (KDV dahil), Açık gün | Gelir-gider'in ay hücresi (şubenin görünümü; `pnlMonth.revenue`, ayın açık günü) |
 | Açık gün başına ciro | Ciro ÷ açık gün |
-| Fiş sayısı, Ortalama sepet | Kıyas'ın şube-gün hücresi (`src/lib/kiyas.ts` `cellReader`: kasa raporu > AsilPOS gün sonu > ModPOS föyü; satış varken 0 fiş bilinmiyor). Sepet yalnız fişi bilinen günlerin cirosundan |
+| Fiş sayısı, Ortalama sepet | Kıyas'ın şube-gün hücresi (`src/lib/kiyas.ts` `cellReader`: kasa raporu > AsilPOS gün sonu > eski kasa kaydı; satış varken 0 fiş bilinmiyor). Sepet yalnız fişi bilinen günlerin cirosundan |
 | Kasa farkı | Kasa raporlarının `cash_diff` toplamı (eksik eksi, fazla artı; AsilPOS'un yazdığı raporlar dahil) |
 | Ödenmez / ikram (Z), İndirim (Z) | Ayın bilgisi (Gelir-gider / Satışlar); alan girilmemişse (kaynağı "none") bilinmiyor |
 | Zayi, İkram (malzeme maliyeti) | Zayi & ikram'ın ay özeti (`wasteSummary`; KDV hariç) |
@@ -126,7 +126,7 @@ TL = fark × malzemenin ay sonu birim maliyeti (Stok sayımı'nın fiyatı, `uni
 
 **AsilPOS'tan gelmeyenler** (ekranda ve bu belgede açıkça): iptali yapan, ikramı ve ödenmezi veren (ödenmezde yalnız
 kişinin türü: personel, müşteri, patron), indirimi yapan, AsilPOS'ta kasayı sayan (AsilPOS'un kendiliğinden yazdığı kasa
-raporlarında `submitted_by` ve `counted_by` boş; vardiya devri sayımlarında da kişi yok). ModPOS (föy ve kasa raporu)
+raporlarında `submitted_by` ve `counted_by` boş; vardiya devri sayımlarında da kişi yok). Eski kasa (föy ve kasa raporu)
 iptal göndermez: Tuzla'nın iptal sütunu "gelmiyor". Bu yüzden iptal, ikram ve indirim kişiye **yazılmaz**; üçüncü bölüm
 yalnız "bu kişinin çalıştığı günlerde ne oluyor" sorusunu cevaplar, tek başına kanıt değildir (aynı gün çalışanların
 hepsi aynı sapmayı alır). AsilPOS'un otomatik kasa raporları birinci bölümde "kasayı sayan bilinmiyor" satırında,

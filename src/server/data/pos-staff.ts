@@ -43,7 +43,7 @@ export async function modposNameFilter(db: DB): Promise<(posName: string) => boo
  * itibaren; denetim E-39) yalnız AsilPOS'un gün sonlarında geçen adlar (ModPOS'un adı AsilPOS'ta aranmaz)
  */
 export async function kasaNameFilter(db: DB, kasa: KasaName): Promise<(posName: string) => boolean> {
-  if (kasa === "ModPOS") return modposNameFilter(db);
+  if (kasa === "Eski kasa") return modposNameFilter(db);
   const rows = await db.select({ posName: s.posDailySales.posName }).from(s.posDailySales).groupBy(s.posDailySales.posName);
   const inAsilpos = new Set(rows.map((r) => posMatchKey(r.posName)));
   return (posName) => inAsilpos.has(posMatchKey(posName));

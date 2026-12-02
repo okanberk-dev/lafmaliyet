@@ -80,7 +80,7 @@ export type SerbestBilgisi = { canli: boolean; anahtarOrtamda: boolean };
 /** Yön gösteren metinler: konsolun kendi adları (ladmin'e gönderme yok) */
 const YON_METNI = {
   kasaProgrami:
-    "Gün sonu hangi programdan gelir. Şube bugün ModPOS'la çalışıyorsa ModPOS seçin: AsilPOS kurulsa da deneme modunda çalışır, ModPOS çekimi durmaz; AsilPOS'a geçiş sonra şubenin Şube işlemleri sayfasında.",
+    "Gün sonu hangi programdan gelir. Şube bugün eski kasayla çalışıyorsa eski kasa seçin: AsilPOS kurulsa da deneme modunda çalışır, eski kasa çekimi durmaz; AsilPOS'a geçiş sonra şubenin Şube işlemleri sayfasında.",
   posOrani: "Bankanın kart satışından kestiği oran; sonradan değiştirilebilir.",
 } as const;
 

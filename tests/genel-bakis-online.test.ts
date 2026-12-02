@@ -84,10 +84,10 @@ test("Genel bakış: net satış, malzeme, brüt kâr ve başlıktaki net kâr o
   close(o.avgCostRatio, model.monthSales("2026-09").avgCostRatio, "Eylül'ün ortalama maliyet oranı");
   close(o.material, o.mappedCost + o.estimatedBase * o.avgCostRatio, "online malzeme");
   // Teorik görünüm
-  close(t.posNetSales, p.netSales, "ModPOS net satışı değişmez");
+  close(t.posNetSales, p.netSales, "Eski kasa net satışı değişmez");
   close(t.netSales, p.netSales + o.revenue.total, "net satış");
   close(t.material, p.material + o.material, "malzeme");
-  close(t.commission, p.commission, "POS komisyonu yalnız ModPOS'tan");
+  close(t.commission, p.commission, "POS komisyonu yalnız eski kasadan");
   close(t.grossProfit, p.grossProfit + o.grossProfit, "brüt kâr");
   close(t.netProfit, p.netProfit + o.grossProfit, "başlıktaki net kâr online brüt kârı kadar artar");
   close(t.netProfitStandard, p.netProfitStandard + o.grossProfit, "Excel temeli de");

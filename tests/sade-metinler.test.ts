@@ -16,7 +16,7 @@ const code = (p: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
 
-test("Ayarlar › AsilPOS (kasa): anahtar talimatı yok; geçiş günü seçildikten sonra 'ModPOS sayılır' cümlesi yok", () => {
+test("Ayarlar › AsilPOS (kasa): anahtar talimatı yok; geçiş günü seçildikten sonra 'Eski kasa sayılır' cümlesi yok", () => {
   const card = code("src/app/panel/ayarlar/asilpos-card.tsx");
   assert.doesNotMatch(card, /LAFMALIYET_SYNC_SECRET|Açılış sırası|docs\/ASILPOS\.md/);
   assert.match(card, /anySwitch\s*\?\s*"Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir\."/);
