@@ -21,6 +21,15 @@ tabanla satar; tek şubeli kalem kuralı yalnız Tuzla satırı olmayan Marina'y
 taşındı ("Müşteriye görünen ad"); Site menüsü › Kaldırılanlar sekmesi bu PR'da yok (kapsam ürün kartı). Belge
 [SITE-MENU.md › Ürün kartı › Menüde](../SITE-MENU.md).
 
+## TERİM-1 (2 Aralık 2026): sade adlar ve terim açıklaması (dal terim-1-sade-adlar)
+
+Sahibin isteği: panelde "Karma nedir bu?" gibi teknik terimler sadeleşir, kalanlar üzerine gelince (telefonda dokununca) açıklanır. Sürüm 0.16.0, göç yok.
+`src/lib/terimler.ts` (tek kaynak sözlük; `docs/TERIMLER.md` ondan üretilir), `src/components/ui/terim.tsx` (balon) ve `terim-core.ts` (yerleşim). **Kararlar:**
+yalnız görünen metin değişti, iç değerler ve kasa sözleşmesi aynen (kasadaki "Panele geç", "Panele geçişi dene" adları tırnakta anılır); açıklama balonu sayfaya yalnız
+açıkken yazılır (kapalıyken etiket adı ve sayfa metni kirlenmez; kapalıyken `aria-describedby` yok, klavyeyle odaklanınca balon açıldığı için okunur); `InfoTip`'e
+dokunulmadı (simge balonu; `Terim` sözcüğün kendisi); EL1 (#284) ile aynı dosya olan `settings-client.tsx`'te yalnız İşlem geçmişi kartının açıklama satırı ve
+içe aktarma satırı değişti. Sonraki: Z no, kümülatif, zayi/ikram ve KDV'li alt başlıklar gibi kalan terimler (PR açıklamasındaki envanter).
+
 ## GEÇ-Marina-b + c (2 Aralık 2026): şube fiyatı aynası ve sitenin kopyasının işareti (dal gec-marina-bc-ayna-isaret)
 
 Tasarım `kasa-menu-panelden.md` §2.2 (ayna `source = 'site'`, her çekmede ve yazımın yanıtıyla), §2.3 madde 5, §5.3; P2'den ve P6'dan

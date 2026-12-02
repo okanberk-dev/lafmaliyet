@@ -12,6 +12,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui/info-tip";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
+import { Terim } from "@/components/ui/terim";
 import { pavoView } from "@/lib/asilpos/bank-pos";
 import { dayDetailNotes } from "@/lib/asilpos/gun-ayrinti";
 import { kasaMonthLine, resolveMonth, tillMonths, tillOpenedOn } from "@/lib/cash-month";
@@ -623,7 +624,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       <Notice
         tone={countWarn ? "warn" : "neutral"}
         size="sm"
-        title={countWarn ?? "Kör sayım"}
+        title={countWarn ?? <Terim ad="kör sayım">Kör sayım</Terim>}
         text={countLines(countState.rows).map((l, i) => (
           <span key={i} className="block">
             {l}

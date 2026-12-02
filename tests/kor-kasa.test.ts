@@ -125,11 +125,13 @@ test("döküm: kör raporda kasa bölümü yalnız nakit satış ve çıkan; yö
   const { CashBreakdown } = await import("../src/app/panel/kasa/cash-summary");
   const b = blindReport(report);
   const staffHtml = plain(renderToStaticMarkup(createElement(CashBreakdown, { report: b, audience: "staff", kasa: "AsilPOS", blind: true })));
+  // "Ertesi güne devir" düz metindir (balon yalnız ilk geçişte), bölünmez: olumsuz denetim dizeyi gerçekten yakalar
   for (const w of ["Açılış", "Olması gereken", "Sayılan", "Fark", "Ertesi güne devir", "Kasa tutuyor"]) assert.ok(!staffHtml.includes(w), `personelde ${w} var`);
+  assert.ok(!staffHtml.includes('data-terim="devir"'), "personelde devir balonu var");
   assert.ok(staffHtml.includes(BLIND_TEXT.breakdown));
   assert.match(staffHtml, /Nakit satış[\s\S]*3\.000 ₺/);
   const adminHtml = plain(renderToStaticMarkup(createElement(CashBreakdown, { report, audience: "admin", kasa: "AsilPOS" })));
-  for (const w of ["Açılış", "Olması gereken", "Sayılan", "751,25 ₺ eksik"]) assert.ok(adminHtml.includes(w), `yöneticide ${w} yok`);
+  for (const w of ["Açılış", "Olması gereken", "Sayılan", "Ertesi güne devir", "751,25 ₺ eksik"]) assert.ok(adminHtml.includes(w), `yöneticide ${w} yok`);
 });
 
 test("Bugün: personelin AsilPOS günü satırı farkı yazmaz; eski kasa günü ve yönetici eskisi gibi", () => {

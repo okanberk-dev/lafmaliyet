@@ -9,6 +9,14 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Ürünler**
 - Ürün kartında yeni "Menüde" kartı: ürünü "Menüden kaldır" ile her şubede menüden çıkarabilir, "Menüye geri koy" ile eski hâline döndürebilirsiniz. Siteye bağlı üründe değişiklik önce laffogato.net'e yazılır; ürün uygulamadan, webden, masa QR'ından ve kasalardan birkaç dakikada kalkar, geri koyunca döner. Sitede ürün silinmez. Yalnız panelde olan üründe (siteye bağlı olmayan şubeler dahil) kaldırma panelde kalır ve kasalara gider. Ürün, reçetesi, fiyatı, geçmiş satışlar ve raporlar değişmez. Siteye bağlı üründe müşteriye görünen ad ve menü kategorisi de bu karttan değişir; site kabul etmezse ya da desteklemiyorsa hiçbir şey değişmez ve nedeni yazar. Aynı kartta "Bu şubede satılmasın" ile ürünü yalnız bir şubeden (Tuzla dahil) kaldırabilir, "Bu şubede satılsın" ile geri getirebilirsiniz; öbür şubeler ve fiyat değişmez. Yalnız Tuzla'da satılan ürünü tümden kaldırmak için "Menüden kaldır" kullanılır. Menüden kaldırılan ürün panelin QR menüsünde de görünmez. Hepsi yalnız yöneticinin ve İşlem geçmişi'ne şubesiyle yazılır.
 
+## 0.16.0 (2 Aralık 2026)
+
+**Panelde anlaşılır adlar**
+- Panelde "Karma" gibi iç adlar kalktı. Şube ayarları › AsilPOS › Menünün kaynağı'nda düğmeler artık "Geçiş dönemine al", "Menüyü tamamen panelden al" ve "Menüyü yine siteden al" (sitesi olmayan şubede "Menüyü yine kasadan al"); satırlar "Panelde seçili olan" ve "Kasada şu an geçerli olan"; kasanın deneme raporundaki sayılar ("Panelle eşlenen", "Aynı site ürününe iki kez bağlı" gibi) kendini anlatıyor. Hiçbir ayar ya da rakam değişmedi; kasadaki düğme adları ("Panele geç", "Panele geçişi dene") kasada yazdığı gibi anılıyor.
+- Çevrilemeyen ya da kısa kalması gereken sözcüklerin altı kesik çizgili: bilgisayarda üzerine gelince, telefonda dokununca (klavyede odaklanınca) iki cümlelik açıklaması açılıyor; Esc ya da başka yere dokunmak kapatır. İlk durakları: geçiş dönemi, geçiş raporu, engel (Menünün kaynağı), hesap kuralı sürümü, tek kuruş, yasal bordro (Ayarlar), sürekli stok, ilk giren ilk çıkar, ortalama maliyet, bekleyen girişler (Eldeki stok), çarpan (Paraşüt), kör sayım, devir, yazarkasa (Kasa) ve "asistan aracılığıyla" (İşlem geçmişi).
+- Ayarlar › Hesap kuralı sürümü'nde sürüm seçicisi numaranın yanında ne değiştirdiğini de yazıyor ("Sürüm 2 · tek kuruş"), açıklama daha sade.
+- Panel asistanı bu terimleri sorulunca ekrandakiyle aynı açıklamayı verir.
+
 ## 0.15.0 (2 Aralık 2026)
 
 **AsilPOS**

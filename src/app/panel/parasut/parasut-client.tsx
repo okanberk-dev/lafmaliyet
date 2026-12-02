@@ -43,10 +43,12 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { Switch } from "@/components/ui/switch";
+import { Terim } from "@/components/ui/terim";
 import { SortButton, Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import type { BreakdownGroup } from "@/lib/breakdown";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { dateTimeTR, dateTR, num, tl, tl2 } from "@/lib/format";
+import { TERIMLER } from "@/lib/terimler";
 import type { ParasutSettingsView } from "@/lib/parasut/settings";
 import type { ReadingState } from "@/lib/photo-rules";
 import { evidenceLead, factorText, HOLDS_HREF } from "@/lib/price-hold";
@@ -701,8 +703,8 @@ type LinkPatch = { type: "remove"; id: number } | { type: "update"; id: number; 
 /** Birimin ekrandaki adı (ml, gr, adet) */
 const unitLabel = (u: string) => UNIT_LABEL[u] ?? u;
 
-const FACTOR_TIP =
-  "Faturadaki 1 birimin kaç hammadde birimi ettiği. Ör. 1 kg = 1000 gr, 1 L = 1000 ml, 1 koli = 12 adet. Alınan miktar bu çarpanla hesaplanır, birim fiyat da buna bölünür.";
+/** Çarpanın açıklaması (tek kaynak: src/lib/terimler.ts; sütun başlığında `Terim`, formda bilgi simgesi) */
+const FACTOR_TIP: string = TERIMLER.çarpan.aciklama;
 
 function ProductLinks({
   links,
@@ -1330,10 +1332,7 @@ function ProductLinks({
                         </SortButton>
                       </TH>
                       <TH numeric>
-                        <span className="inline-flex items-center gap-1.5">
-                          Çarpan
-                          <InfoTip text={FACTOR_TIP} />
-                        </span>
+                        <Terim ad="çarpan">Çarpan</Terim>
                       </TH>
                       <TH>
                         <span className="inline-flex items-center gap-1.5">

@@ -5,6 +5,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
+import { Terim } from "@/components/ui/terim";
 import { okcFormChecks, okcReconcile, type OkcField } from "@/lib/okc-z";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +129,7 @@ export function OkcCard({
 
   return (
     <Card>
-      <CardHeader icon={<ScrollText />} title="Yazarkasa Z raporu" description={description} />
+      <CardHeader icon={<ScrollText />} title={<Terim ad="yazarkasa">Yazarkasa Z raporu</Terim>} description={description} />
       <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2">
         {/*
           Fişteki satırın adı yer tutucuda; doğruluk ipucu (en büyük rakam / banka satırları değil) ve "isteğe bağlı" alanın

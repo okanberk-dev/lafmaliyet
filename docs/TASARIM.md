@@ -200,10 +200,15 @@ kendi hata satırı (`Field`), rozetler, toast'lar, `ErrorView` ve `ConfirmDialo
 1. **Her şey kalır, gürültü gider.** Her alan, hesap ve eylem yerinde kalır; tekrar eden açıklamalar
    `InfoTip`'e, nadir ayrıntı sekmeye ya da `<details>`'e.
 2. **Bir ekranda bir soru**: en üstte o ekranın asıl cevabı.
-3. **Liste = AkmanOS tablosu**: başlıkta ikon + ad + sayaç, sağda küçük düğmeler, tek satır arama/filtre, satır sonu
+3. **Teknik terim: önce sade Türkçe, çevrilemeyen sözcük `Terim`le.** Ekranda iç ad ya da muhasebe/yazılım sözcüğü kullanılmaz
+   (iç değer, API ve kasa sözleşmesi değişmez; yalnız görünen metin). Sade karşılığı bulunamayan ya da kısa kalması gereken
+   sözcük `<Terim ad="…">` (`src/components/ui/terim.tsx`) ile kesik alt çizgili yazılır; açıklaması `src/lib/terimler.ts`'de
+   (tek kaynak, 1–2 cümle) durur, masaüstünde üzerine gelince, telefonda dokununca, klavyeyle odaklanınca açılır, Esc kapatır.
+   Etiketin, düğmenin ve bağlantının içine konmaz; bir ekranda ilk geçişi işaretlenir. Genel bilgi notu için `InfoTip`.
+4. **Liste = AkmanOS tablosu**: başlıkta ikon + ad + sayaç, sağda küçük düğmeler, tek satır arama/filtre, satır sonu
    ikon eylemleri, sayfalama, boş durum.
-4. **Hareket ölçülü**: yaylı vurgu, açılış dolması, sırayla belirme; `prefers-reduced-motion`'a uyulur.
-5. **Erişilebilirlik**: ikon düğmelerinde `label`, alanlarda etiket, görünür odak (`ring-ink/30`).
+5. **Hareket ölçülü**: yaylı vurgu, açılış dolması, sırayla belirme; `prefers-reduced-motion`'a uyulur.
+6. **Erişilebilirlik**: ikon düğmelerinde `label`, alanlarda etiket, görünür odak (`ring-ink/30`).
 
 ## 6. Telefon desenleri
 
