@@ -15,9 +15,9 @@ import { branchPriceAt, defaultEffectiveFrom, HOME_BRANCH_ID } from "@/lib/price
 import { productBranchPrice } from "@/lib/prices/branch-view";
 import { productDeleteBlocker } from "@/lib/product-delete";
 import { existingSiteRows, siteCreateOption, siteFaceFor } from "@/lib/site-menu/create";
-import { LISTED_UNSUPPORTED, planListed } from "@/lib/site-menu/listed";
+import { LAST_BRANCH_TEXT, LISTED_UNSUPPORTED, ownPricedBranches, planListed } from "@/lib/site-menu/listed";
 import { suggestLinks } from "@/lib/site-menu/names";
-import type { SiteMenuItem } from "@/lib/site-menu/schema";
+import type { SiteBranchPrice, SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
 import { soldOutWhen } from "@/lib/site-menu/sold-out";
 import { requireAdmin } from "@/server/auth/dal";
@@ -32,7 +32,7 @@ import { productHistoryCounts } from "@/server/data/product-history";
 import { loadRecipeVersions } from "@/server/data/recipe-versions";
 import { getDb } from "@/server/db";
 import { karmaSiteBlock, loadItemBranchesForProduct } from "@/server/menu/sale-items";
-import { syncSiteMenuForPage } from "@/server/site-menu/sync";
+import { readBranchPrices, syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import type { ProductBranchesInfo } from "./branches-card";
@@ -157,6 +157,7 @@ async function RecipeContent({
     state: siteLinks.state,
     branchList,
     siteItem: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
+    branchPriceRows: link ? (await readBranchPrices().catch(() => null))?.rows ?? [] : [],
     categories: model.categories,
   }).catch(() => null);
 
@@ -382,6 +383,8 @@ async function productMenuInfo(
     };
     branchList: Awaited<ReturnType<typeof listBranches>>;
     siteItem: SiteMenuItem | null;
+    /** Sitenin şube fiyatı kopyası (fiyat bağı kuralı); bağsız üründe boş */
+    branchPriceRows: readonly SiteBranchPrice[];
     categories: readonly { id: number; name: string }[];
   },
 ): Promise<ProductMenuInfo | null> {
@@ -395,6 +398,7 @@ async function productMenuInfo(
     .join(" ve ");
   const home = ctx.state.homeBranch;
   if (!link) {
+    const sellingIds = selling.filter((b) => item.branches.some((r) => r.branchId === b.id && r.onMenu)).map((b) => b.id);
     return {
       productId: product.id,
       name: product.name,
@@ -402,13 +406,12 @@ async function productMenuInfo(
       removed: item.removed,
       branchNames,
       // Tek şubeden kaldır (bağsız): panelin kaydı, her açık şubede (sitesiz şube dahil)
-      branches: selling.map((b) => ({
-        id: b.id,
-        name: b.name,
-        home: b.id === home,
-        selling: item.branches.some((r) => r.branchId === b.id && r.onMenu),
-        reason: item.removed ? REMOVED_BRANCHES_TEXT : null,
-      })),
+      branches: selling.map((b) => {
+        const on = sellingIds.includes(b.id);
+        // Son şube (P10): kalem hiçbir şubede kalmazdı; eylem (setSaleItemBranches) aynısını reddeder
+        const last = on && sellingIds.length === 1;
+        return { id: b.id, name: b.name, home: b.id === home, selling: on, reason: item.removed ? REMOVED_BRANCHES_TEXT : last ? LAST_BRANCH_TEXT : null };
+      }),
       displayName: item.name,
       categoryLabel: ctx.categories.find((c) => c.id === item.categoryId)?.name ?? "",
       site: null,
@@ -417,7 +420,8 @@ async function productMenuInfo(
   const si = ctx.siteItem;
   // Tek şubeden kaldır (bağlı): sitenin şubeleri, önce sitede (`listed`); kural planListed'in (eylem aynısını yeniden sorar)
   const names = Object.fromEntries(ctx.branchList.map((b) => [b.id, b.name]));
-  const homeReturn = home !== null && item.branches.some((r) => r.branchId === home);
+  // Fiyat bağı kuralı (P10): kendi geçerli fiyatı olan şubeler sitenin şube fiyatı kopyasından (eylem aynısını yeniden okur)
+  const ownPriced = si ? ownPricedBranches(si, ctx.branchPriceRows, home, Date.now()) : [];
   const listedOff = !ctx.configured
     ? "Site bağlantısı kurulmamış: siteye bağlı ürünün şubeleri buradan değişmez."
     : !ctx.state.writesListed || !home
@@ -429,7 +433,7 @@ async function productMenuInfo(
       const on = si?.branches ? si.branches.includes(b.id) : item.branches.some((r) => r.branchId === b.id && r.onMenu);
       let reason = listedOff;
       if (!reason) {
-        const plan = planListed({ item: si, branch: b.id, listed: !on, homeBranch: home, writesListed: true, names, homeReturn });
+        const plan = planListed({ item: si, branch: b.id, listed: !on, homeBranch: home, writesListed: true, names, ownPriced });
         if (plan.kind === "refuse") reason = plan.error;
       }
       return { id: b.id, name: b.name, home: b.id === home, selling: on, reason };
@@ -439,6 +443,7 @@ async function productMenuInfo(
     name: product.name,
     bound: true,
     removed: si?.archived === true,
+    siteClosed: si !== null && si.archived !== true && si.onMenu === false,
     branchNames,
     branches: siteBranches,
     displayName: si?.name || item.name,

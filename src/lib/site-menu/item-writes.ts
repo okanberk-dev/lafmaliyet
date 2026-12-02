@@ -25,10 +25,27 @@ export const ARCHIVE_UNSUPPORTED = "Menüden kaldırmak için sitenin güncel ol
 export const CATEGORY_UNSUPPORTED =
   "Menü kategorisini buradan değiştirmek için sitenin güncel olması gerekiyor (laffogato.net bunu henüz desteklemiyor ya da menü çekilmedi).";
 
+/**
+ * Bağlı kalemi menüye geri koymanın sonucu (sitenin kuralı): site kalemi bütün şubelerinde yeniden satışa açar ve sitede
+ * Tükendi yapılmışsa onu da kaldırır; panelin Tükendi kaydı (Siparişler › Tükenenler) ayrıdır, korunur
+ */
+export const RESTORE_NOTE =
+  "Menüye geri koyunca ürün sitenin bütün şubelerinde yeniden satışa açılır (sitede Tükendi yapılmışsa o da kalkar); panelde Tükendi yaptıklarınız korunur.";
+
+/** Kaldırılmamış bağlı kalemde sitenin menü bayrağı her şubede kapalı (`onMenu: false`): kart bunu bir satırla söyler */
+export const SITE_CLOSED_NOTE =
+  "Bu ürün sitede şu an her şubede kapalı (sitenin menü bayrağı kapalı). Menüden kaldırıp geri koyarsanız bütün şubelerde satışa açılır.";
+
 /** Onay penceresinin metni: ne olur, ne değişmez, nasıl geri alınır */
 export function archiveConfirmText(name: string, opts: { bound: boolean; branches: string }): string {
   const where = opts.bound ? "uygulamada, webde, masa QR'ında ve bütün kasalarda" : `${opts.branches || "şubelerin"} kasasında`;
-  return `${name} menüden kalkar: ${where} satılmaz. Geçmiş satışlar, maliyet ve raporlar değişmez; ürün panelde kalır. İstediğiniz an "Menüye geri koy" ile eskisi gibi döner.`;
+  const back = opts.bound ? RESTORE_NOTE : `İstediğiniz an "Menüye geri koy" ile eskisi gibi döner.`;
+  return `${name} menüden kalkar: ${where} satılmaz. Geçmiş satışlar, maliyet ve raporlar değişmez; ürün panelde kalır. ${back}`;
+}
+
+/** Bağlı kalemi menüye geri koymanın onay metni */
+export function restoreConfirmText(name: string): string {
+  return `${name} menüye döner: uygulamada, webde, masa QR'ında ve kasalarda yeniden satılır. ${RESTORE_NOTE}`;
 }
 
 /**

@@ -1061,11 +1061,13 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   olurdu); yönetici şubesini kartından seçer. **Bağsız ürün siteye bağlanınca** panelin anı gelmemiş şube fiyatı
   satırları silinir; yürürlüktekiler geçmiş olarak kalır, bağlı ürünün menü ucundaki fiyatına karışmaz.
   **P10'dan beri** (2 Ara 2026) ürün kartında **"Menüde"** kartı: "Menüden kaldır / Menüye geri koy" her şubede (bağlıda
-  önce sitede, bağsızda panelde; şube satırları yerinde kalır, geri koyunca eski hâliyle döner), müşteriye görünen ad ve
+  önce sitede, bağsızda panelde; şube satırları yerinde kalır; bağlıda geri koyunca site kalemi bütün şubelerinde
+  yeniden satışa açar), müşteriye görünen ad ve
   menü kategorisi ([SITE-MENU.md](SITE-MENU.md) › Ürün kartı › Menüde). Tek şubeden kaldırmak da bu kartta: **"Bu şubede
   satılmasın / satılsın"** (bağsız üründe panelin kaydı, her açık şubede; bağlı üründe önce sitede `listed`, **Tuzla
-  dahil**: kalem başka şubede satılıyorsa Tuzla'dan çıkarılır, fiyat değişmez; yalnız Tuzla'da satılanı her yerden
-  kaldırmak "Menüden kaldır"ın işi).
+  dahil**). Son şube reddedilir (her yerden kaldırmak "Menüden kaldır"ın işi). Fiyat bağı kuralı: Tuzla dışındaki şube
+  kendi geçerli fiyatı yoksa tabanla satar; Tuzla'dan çıkarma ve Tuzla satmazken ekleme, öbür şubelerin kendi fiyatı
+  varken yapılır ([SITE-MENU.md](SITE-MENU.md) › Kalemin şubeleri › Fiyat bağı kuralı).
 - **Ürünler listesi şube kapsamlı:** şube seçiliyken yalnız o şubenin menüsündeki ürünler ve **Şubesiz** ürünler
   (hiçbir şubenin menüsünde olmayan; satırda "Şubesiz" etiketi); "Tümü"de hepsi, satırın ikinci satırında şubeler.
   **"Şubesiz" süzgeci** (`?subesiz=1`) yalnız yöneticiye. *Karar:* tasarım §2.5 Şubesiz ürünü yalnız "Tümü"de ve

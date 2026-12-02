@@ -15,7 +15,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   [docs/SITE-MENU.md](docs/SITE-MENU.md) › Ürün kartı › Menüde): "Menüde" kartı; bağlı üründe menüden kaldır / geri koy
   (`archived`), müşteriye görünen ad (`name`) ve menü kategorisi (`categoryKey`) önce siteye, yanıtla kopya, satış kalemi ve
   işaret; bağsız üründe ve sitesiz şubede panelin kaydı. Göç 0114 (yalnız ekleme, `sale_items.menu_removed_at`; kopyada
-  BEGIN…ROLLBACK denendi). "Bu şubede satılmasın" (tek şubeden kaldır) Menüde kartında, bağlı üründe Tuzla dahil.
+  BEGIN…ROLLBACK denendi). "Bu şubede satılmasın" (tek şubeden kaldır) Menüde kartında, bağlı üründe Tuzla dahil; son
+  şubede reddedilir; fiyat bağı kuralı (Tuzla'dan çıkarma ve Tuzla satmazken ekleme öbür şubelerin kendi fiyatı varken).
 - **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
   3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
 - **TERİM-1: teknik terimler sade Türkçe, açıklama balonu** (2 Aralık; dal `terim-1-sade-adlar`; sürüm 0.16.0; sahibin isteği "Karma nedir bu?

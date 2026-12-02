@@ -16,9 +16,11 @@ import {
   categoryFailureMessage,
   planArchive,
   planCategory,
+  RESTORE_NOTE,
+  restoreConfirmText,
 } from "../src/lib/site-menu/item-writes";
-import { ARCHIVED_LISTED_TEXT, planListed, singleBranchPriceRefusal } from "../src/lib/site-menu/listed";
-import { parseSiteMenuAnswer, parseSiteMenuList } from "../src/lib/site-menu/schema";
+import { ARCHIVED_LISTED_TEXT, LAST_BRANCH_TEXT, ownPricedBranches, ownsBranchPrice, planListed } from "../src/lib/site-menu/listed";
+import { parseSiteMenuAnswer, parseSiteMenuList, type SiteBranchPrice } from "../src/lib/site-menu/schema";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -201,35 +203,86 @@ test("menüden kaldırılmış kalemde şube şube müşteri menüsü değişmez
   );
 });
 
-test("tek şubeden kaldır: Tuzla (ana şube) da; yalnız Tuzla'da satılan kalem çıkarılmaz; Tuzla'ya geri koyma yalnız daha önce orada satıldıysa", () => {
+test("tek şubeden kaldır: son şube reddedilir; Tuzla'dan çıkarma ve Tuzla'ya ekleme fiyat bağı kuralıyla", () => {
   const names = { tuzla: "Tuzla", marina: "Marina" };
   const plan = (o: Partial<Parameters<typeof planListed>[0]> = {}) =>
     planListed({ item: { id: "mnu-0100", branches: ["tuzla", "marina"] }, branch: "tuzla", listed: false, homeBranch: "tuzla", writesListed: true, names, ...o });
-  // İki şubede satılan kalem Tuzla'dan çıkarılır (expect: Tuzla'da listeli)
-  assert.deepEqual(plan(), { kind: "write", current: true });
-  // Yalnız Tuzla'da: çıkarılmaz, "Menüden kaldır"a yönlendirir
-  const only = plan({ item: { id: "mnu-0100", branches: ["tuzla"] } });
-  assert.equal(only.kind, "refuse");
-  assert.match((only as { error: string }).error, /^Bu ürün yalnız Tuzla'da satılıyor: Tuzla'dan çıkarınca hiçbir şubede kalmaz\. Her yerden kaldırmak için "Menüden kaldır"ı kullanın\.$/);
-  // Tuzla'dan çıkarılmış kalem (panelde Tuzla satırı var) geri konur
-  assert.deepEqual(plan({ item: { id: "mnu-0100", branches: ["marina"] }, listed: true, homeReturn: true }), { kind: "write", current: false });
-  // Marina'ya özel kalem (Tuzla'da hiç satılmadı): tek şubeli kalem kuralı sürer
-  const marinaOnly = plan({ item: { id: "mnu-0100", branches: ["marina"] }, listed: true });
-  assert.match((marinaOnly as { error: string }).error, /yalnız Marina'da satılıyor/);
+  const error = (p: ReturnType<typeof planListed>) => (p as { error: string }).error;
+  // İki şubeli kalem: Marina'nın kendi fiyatı yokken Tuzla'dan çıkarılmaz (Marina Tuzla'nın tabanıyla kalırdı)
+  assert.equal(error(plan()), "Önce Marina için kendi fiyatını girin (Fiyatlar), sonra Tuzla'dan kaldırın.");
+  // Marina'nın kendi geçerli fiyatı varken çıkarılır (expect: Tuzla'da listeli)
+  assert.deepEqual(plan({ ownPriced: ["marina"] }), { kind: "write", current: true });
+  // Son şubeden çıkarma reddedilir: Tuzla, Marina, fark etmez
+  assert.equal(error(plan({ item: { id: "mnu-0100", branches: ["tuzla"] } })), LAST_BRANCH_TEXT);
+  assert.equal(error(plan({ item: { id: "mnu-0100", branches: ["marina"] }, branch: "marina" })), LAST_BRANCH_TEXT);
+  assert.equal(error(plan({ item: { id: "mnu-0100", branches: ["marina"] }, branch: "marina", ownPriced: ["marina"] })), LAST_BRANCH_TEXT);
+  assert.equal(LAST_BRANCH_TEXT, 'Ürün başka şubede satılmıyor; tamamen kaldırmak için "Menüden kaldır"ı kullanın.');
+  // Marina'ya özel kalem (0106'dan kalan kapalı Tuzla satırı kanıt değil): Marina'nın kendi fiyatı yokken Tuzla'ya eklenmez
+  const marinaOnly = { item: { id: "mnu-0100", branches: ["marina"] }, listed: true };
+  assert.equal(error(plan(marinaOnly)), "Önce Marina için kendi fiyatını girin (Fiyatlar), sonra Tuzla menüsüne ekleyin.");
+  // Marina'nın kendi fiyatı varken eklenir: Tuzla tabanla, Marina kendi satırıyla (fiyatlar ayrı)
+  assert.deepEqual(plan({ ...marinaOnly, ownPriced: ["marina"] }), { kind: "write", current: false });
+  // Hiç satılmayan kalem (branches boş): Tuzla eklemek serbest (kimse tabanla satmıyor)
+  assert.deepEqual(plan({ item: { id: "mnu-0100", branches: [] }, listed: true }), { kind: "write", current: false });
+  // Tuzla satarken Marina eklemek serbest (Marina Tuzla'nın tabanını izler)
+  assert.deepEqual(plan({ item: { id: "mnu-0100", branches: ["tuzla"] }, branch: "marina", listed: true }), { kind: "write", current: false });
+  // İki şubeli kalemde Marina'dan çıkarma serbest (Tuzla kalır)
+  assert.deepEqual(plan({ branch: "marina" }), { kind: "write", current: true });
   // Zaten öyle: istek yok; menüden kaldırılmış kalemde ve eski sitede ret
   assert.deepEqual(plan({ item: { id: "mnu-0100", branches: ["marina"] } }), { kind: "none" });
   assert.deepEqual(plan({ item: { id: "mnu-0100", branches: ["tuzla", "marina"], archived: true } }), { kind: "refuse", error: ARCHIVED_LISTED_TEXT });
   assert.equal(plan({ writesListed: false }).kind, "refuse");
-  // Marina yolu değişmedi
-  assert.deepEqual(plan({ branch: "marina" }), { kind: "write", current: true });
 });
 
-test("Tuzla'dan çıkarılmış kalemde Marina'nın kendi fiyat satırı varsa şube fiyatı yazılır; satırı yoksa (taban) bugünkü ret", () => {
-  assert.match(singleBranchPriceRefusal({ branches: ["marina"] }, "marina", "tuzla", "Marina") ?? "", /^Bu ürün yalnız Marina'da satılıyor/);
-  assert.equal(singleBranchPriceRefusal({ branches: ["marina"] }, "marina", "tuzla", "Marina", true), null);
-  const write = read("src/server/prices/branch-write.ts");
-  assert.match(write, /const ownRow = branchPriceAt\(item, rows, Date\.now\(\)\)\.from !== null;/);
-  assert.match(write, /singleBranchPriceRefusal\(item, input\.branch, state\.homeBranch, [^\n]*, ownRow\)/);
+test("kendi geçerli fiyat: M ve (iki boyluda) L kendi satırından; taban satırı, L'si 0 ve anı gelmemiş satır sayılmaz", () => {
+  const item = { id: "mnu-0100", branches: ["tuzla", "marina"], priceMinor: 20000, priceMinorL: 22000 };
+  const now = Date.parse("2026-12-02T12:00:00Z");
+  const row = (o: Partial<SiteBranchPrice>): SiteBranchPrice => ({
+    id: "mnu-0100",
+    branch: "marina",
+    priceMinor: 21000,
+    priceMinorL: 23000,
+    effectiveFrom: "2026-12-01T02:00:00.000Z",
+    createdAt: "2026-12-01T02:00:00.000Z",
+    ...o,
+  });
+  assert.deepEqual(ownPricedBranches(item, [row({})], "tuzla", now), ["marina"]);
+  assert.deepEqual(ownPricedBranches(item, [], "tuzla", now), []);
+  assert.deepEqual(ownPricedBranches(item, [row({ priceMinorL: 0 })], "tuzla", now), [], "L tabanı izliyor");
+  assert.deepEqual(ownPricedBranches({ ...item, priceMinorL: 0 }, [row({ priceMinorL: 0 })], "tuzla", now), ["marina"], "tek boy");
+  assert.deepEqual(ownPricedBranches(item, [row({}), row({ priceMinor: null, effectiveFrom: "2026-12-02T02:00:00.000Z" })], "tuzla", now), [], "taban fiyata döndü");
+  assert.deepEqual(ownPricedBranches(item, [row({ effectiveFrom: "2026-12-03T02:00:00.000Z" })], "tuzla", now), [], "anı gelmedi");
+  assert.deepEqual(ownPricedBranches(item, [row({ branch: "tuzla" })], "tuzla", now), [], "ana şube hariç");
+  assert.equal(ownsBranchPrice(item, [row({})], now), true);
+});
+
+test("fiyat bağı: Tuzla satırının varlığı kanıt değil; eylem ve kart kendi fiyatı sitenin şube fiyatı kopyasından okur", () => {
+  const server = read("src/server/site-menu/listed.ts");
+  assert.doesNotMatch(server, /homeReturn|hasBranchRow/);
+  assert.match(server, /const ownPriced = item \? ownPricedBranches\(item, \(await readBranchPrices\(\)\)\.rows, state\.homeBranch, Date\.now\(\)\) : \[\];/);
+  const page = read("src/app/panel/urunler/[id]/page.tsx");
+  assert.doesNotMatch(page, /homeReturn/);
+  assert.match(page, /const ownPriced = si \? ownPricedBranches\(si, ctx\.branchPriceRows, home, Date\.now\(\)\) : \[\];/);
+  // Bağsız kalemde son şube kartta kapalı, eylem de reddeder
+  assert.match(page, /const last = on && sellingIds\.length === 1;/);
+  const sale = read("src/server/menu/sale-items.ts");
+  assert.match(sale, /if \(onBefore\.length && !onAfter\.length\) throw new UserError\(LAST_BRANCH_TEXT\);/);
+});
+
+test("menüye geri koy: onay metni sitenin bütün şubelerini ve Tükendi'yi söyler; sitede kapalı kalem kartta bir satır", () => {
+  assert.equal(
+    RESTORE_NOTE,
+    "Menüye geri koyunca ürün sitenin bütün şubelerinde yeniden satışa açılır (sitede Tükendi yapılmışsa o da kalkar); panelde Tükendi yaptıklarınız korunur.",
+  );
+  assert.ok(archiveConfirmText("Latte", { bound: true, branches: "Tuzla" }).endsWith(RESTORE_NOTE));
+  assert.ok(restoreConfirmText("Latte").endsWith(RESTORE_NOTE));
+  assert.doesNotMatch(archiveConfirmText("Kurabiye", { bound: false, branches: "Kadıköy" }), /sitenin/);
+  const card = read("src/app/panel/urunler/[id]/menu-card.tsx");
+  assert.match(card, /onClick=\{\(\) => \(info\.bound \? setRestoring\(true\) : void setRemoved\(false\)\)\}/);
+  assert.match(card, /description=\{restoreConfirmText\(info\.displayName\)\}/);
+  assert.match(card, /\{info\.siteClosed && !info\.removed \? <p className="text-xs leading-5 text-ink-mute">\{SITE_CLOSED_NOTE\}<\/p> : null\}/);
+  const page = read("src/app/panel/urunler/[id]/page.tsx");
+  assert.match(page, /siteClosed: si !== null && si\.archived !== true && si\.onMenu === false,/);
 });
 
 test("Bu şubede satılmasın: onay metni şubeyi, yüzleri ve geri alınabildiğini söyler", () => {
@@ -243,7 +296,7 @@ test("Bu şubede satılmasın: onay metni şubeyi, yüzleri ve geri alınabildi�
   assert.match(card, /description=\{branchOff \? branchOffConfirmText\(/);
   assert.match(card, /setProductCustomerMenu\(\{ productId: info\.productId, branchId: b\.id, listed: selling \}\)/);
   const page = read("src/app/panel/urunler/[id]/page.tsx");
-  assert.match(page, /planListed\(\{ item: si, branch: b\.id, listed: !on, homeBranch: home, writesListed: true, names, homeReturn \}\)/);
+  assert.match(page, /planListed\(\{ item: si, branch: b\.id, listed: !on, homeBranch: home, writesListed: true, names, ownPriced \}\)/);
 });
 
 test("kasanın menüsü: menüden kaldırılan kalem her şubede onMenu false, fiyat ve satır yerinde; alan verilmezse bugünkü gibi", () => {

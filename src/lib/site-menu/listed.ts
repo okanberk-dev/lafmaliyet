@@ -1,5 +1,7 @@
+import { branchSlotFacts, rowsOf, type BranchPriceRule } from "@/lib/prices/branch";
+
 import { pushActor, SITE_UNREACHABLE, type PushFailure } from "./push";
-import type { SiteMenuItem } from "./schema";
+import type { SiteBranchPrice, SiteMenuItem } from "./schema";
 
 /**
  * Siteyle şube üyeliği (P5; tasarım docs/planlar/kasa-menu-panelden.md §8.1, sitenin docs/PANEL-MENU.md › Kalemin
@@ -9,16 +11,19 @@ import type { SiteMenuItem } from "./schema";
  *   Marina) ve Menüde › "Bu şubede satılmasın / satılsın" (P10; ana şube dahil) bağlı kalemi o şubenin menüsüne koyar
  *   ya da çıkarır: `POST /api/panel/menu {id, branch, listed, actor, expect: {listed}}` (yalnız panelin anahtarı;
  *   `branch` zorunlu; `listed` tek başına gelir).
- * - **Ana şube (Tuzla, P10):** web ve şubesiz uygulama onun listesidir. Kalem başka bir şubede de satılıyorsa Tuzla'dan
- *   çıkarılabilir (fiyat değişmez: Tuzla'nın fiyatı taban, öbür şube kendi satırıyla ya da tabanla satmaya devam eder).
- *   Yalnız Tuzla'da satılan kalem Tuzla'dan çıkarılmaz: her yerden kaldırmak "Menüden kaldır"ın işi. Tuzla'ya geri koyma
- *   (`homeReturn`: panelde kalemin Tuzla satırı var, yani daha önce orada satıldı) tek şubeli kalem kuralına takılmaz:
- *   Tuzla tabanla satar, öbür şubenin fiyatı yerinde kalır. Tuzla'da hiç satılmamış tek şubeli kaleme (Marina'ya özel
- *   kalem) Tuzla eklemek bugünkü gibi reddedilir (fiyatın şube satırına taşınması henüz yok).
+ * - **Son şube (P10):** "Bu şubede satılmasın" kalemin son şubesinde reddedilir (Tuzla, Marina ya da başka şube fark
+ *   etmez): kalem hiçbir şubede kalmazdı. Her yerden kaldırmak "Menüden kaldır"ın işi (LAST_BRANCH_TEXT).
+ * - **Fiyat bağı kuralı (P10):** bağlı kalemde ana şube (Tuzla) dışındaki bir şube, kendi geçerli şube fiyatı satırı
+ *   yoksa tabanla (ürünün satış fiyatı) satar. Taban Tuzla'nındır: Tuzla satarken öbür şubeler onu izleyebilir; Tuzla
+ *   satmazken iki şube asla aynı taban üzerinden birbirine bağlanmaz. Bu yüzden:
+ *   - Tuzla'dan çıkarma, satışta kalan her öbür şubenin kendi geçerli fiyat satırı varsa yapılır (yoksa o şube
+ *     Tuzla'nın fiyatıyla kalırdı ve Tuzla'nın sonraki fiyatı onu da değiştirirdi).
+ *   - Tuzla satmazken bir şube eklemek (Tuzla'ya geri koyma, Marina'ya özel kaleme Tuzla, hiç satılmamış kalem
+ *     dahil), satışta olan her öbür şubenin kendi geçerli fiyat satırı varken yapılır (yoksa yeni şube onun fiyatıyla
+ *     satardı). Panelde Tuzla satırının olması kanıt sayılmaz (göç 0106 her bağlı kaleme Tuzla satırı açtı).
+ *   Ret metni şubeyi ve yolu söyler: "Önce Marina için kendi fiyatını girin (Fiyatlar), sonra Tuzla'dan kaldırın".
+ *   Şube fiyatı yazımı aynı kuralı izler (branchPriceLinkRefusal; yazım hep o şubenin kendi satırına).
  * - **Bayrak:** site okumada `writes.listed` duyurmadıysa (eski site) seçenek yok, eylem de reddeder.
- * - **Tek şubeli kalem** (§8.1): yalnız bir şubede satılan bağlı kalemin fiyatı sitede tabandadır. Ana şube dışındaki
- *   tek şubenin kalemi başka bir şubeye eklenirse ilk şubenin fiyatı o şubenin satırına taşınmalıdır; o adım henüz yok,
- *   panel bu yazımı reddeder (bugün iki şubede olamaz: Tuzla buradan değişmez).
  */
 
 /** Sitenin yazma ucu (fiyat ve durumla aynı uç) */
@@ -44,40 +49,59 @@ export function buildListedBody(input: { id: string; branch: string; listed: boo
 export const LISTED_UNSUPPORTED = "Müşteri menüsünü şube şube değiştirmek için sitenin güncel olması gerekiyor (laffogato.net bunu henüz desteklemiyor ya da menü çekilmedi).";
 
 /** Menüden kaldırılmış kalemde şube şube menü değişmez (P10) */
-export const ARCHIVED_LISTED_TEXT = "Bu ürün menüden kaldırılmış: şubelerin menüsü değişmez. Önce Menüye geri koyun; ürün eski şubelerinde döner.";
+export const ARCHIVED_LISTED_TEXT = "Bu ürün menüden kaldırılmış: şubelerin menüsü değişmez. Önce Menüye geri koyun.";
 
 /** Ana şubenin müşteri menüsü (web ve şubesiz uygulama) buradan değişmez (P5; P10'dan beri planListed kullanmaz) */
 export function homeListedText(homeName: string): string {
   return `${homeName} müşteri menüsü (web ve uygulama) buradan değişmez: ürün sitenin menüsünde durdukça ${homeName}'da da listelidir.`;
 }
 
-/** P10: yalnız ana şubede satılan kalem oradan tek başına çıkarılmaz (her şubeden kaldırmak "Menüden kaldır"ın işi) */
-export function homeOnlyText(homeName: string): string {
-  return `Bu ürün yalnız ${homeName}'da satılıyor: ${homeName}'dan çıkarınca hiçbir şubede kalmaz. Her yerden kaldırmak için "Menüden kaldır"ı kullanın.`;
-}
+/** P10: kalemin son şubesinden "Bu şubede satılmasın" (hiçbir şubede kalmazdı; her yerden kaldırmak "Menüden kaldır") */
+export const LAST_BRANCH_TEXT = 'Ürün başka şubede satılmıyor; tamamen kaldırmak için "Menüden kaldır"ı kullanın.';
 
-/** Ana şube dışındaki tek şubenin kalemi başka şubeye eklenemez (fiyatın şube satırına taşınması henüz yok) */
-export function singleBranchMoveText(onlyName: string): string {
-  return `Bu ürün yalnız ${onlyName}'da satılıyor ve sitedeki fiyatı ${onlyName}'nın fiyatı (taban). Başka şubeye eklemek için önce fiyatın ${onlyName} satırına taşınması gerekir; bu adım henüz yok.`;
+/**
+ * Fiyat bağı kuralının ret metni: `missing` kendi geçerli fiyatı olmayan şubelerin adları, `then` ardından yapılacak
+ * ("Tuzla'dan kaldırın", "Tuzla menüsüne ekleyin")
+ */
+export function ownPriceFirstText(missing: readonly string[], then: string): string {
+  return `Önce ${missing.join(" ve ")} için kendi fiyatını girin (Fiyatlar), sonra ${then}.`;
 }
 
 /**
- * Yalnız bir şubede (ana şube dışında) satılan bağlı kalemin fiyatı tabandır (§8.1): o şube için şube fiyatı yazılmaz.
- * Kalemin şube listesi `branches`; değilse null (yazılabilir)
+ * Şubenin şu an (`t`) geçerli kendi fiyat satırı var mı: M ve (kalem sitede iki boyluysa) L kendi satırından. Yoksa ya
+ * da bir boyu tabanı izliyorsa (L'si 0, "Taban fiyata dön" satırı) şube o boyu tabanla satar
  */
-export function singleBranchPriceRefusal(
-  item: Pick<SiteMenuItem, "branches">,
-  branch: string,
+export function ownsBranchPrice(base: { priceMinor: number; priceMinorL: number }, rows: readonly BranchPriceRule[], t: number): boolean {
+  if (!branchSlotFacts(base, rows, t, "M").own) return false;
+  return base.priceMinorL > 0 ? branchSlotFacts(base, rows, t, "L").own : true;
+}
+
+/** Kalemi listeleyen şubelerden kendi geçerli fiyatı olanlar (ana şube hariç: Tuzla'nın fiyatı tabandır) */
+export function ownPricedBranches(
+  item: Pick<SiteMenuItem, "id" | "branches" | "priceMinor" | "priceMinorL">,
+  rows: readonly SiteBranchPrice[],
   homeBranch: string | null,
-  branchName: string,
-  /**
-   * Şubenin şu an geçerli kendi fiyat satırı var (P10: Tuzla'dan çıkarılmış kalemde Marina kendi satırıyla satar; tabanı
-   * değiştirmek onun fiyatını değiştirmez, şube fiyatı yazılabilir)
-   */
-  ownRow = false,
+  t: number,
+): string[] {
+  return (item.branches ?? []).filter((b) => b !== homeBranch && ownsBranchPrice(item, rowsOf(rows, item.id, b), t));
+}
+
+/**
+ * Şube fiyatı yazımının fiyat bağı kuralı (P10): yazım hep `branch`'in kendi satırına gider, tabanı değiştirmez. Tuzla
+ * kalemi satmazken yazımdan sonra `branch` tabanla satacaksa (Taban fiyata dön, L'si tabanı izleyen satır) ve satışta
+ * olan başka bir şube de tabanla satıyorsa iki şube aynı taban üzerinden bağlanırdı: reddedilir. Değilse null.
+ * `ownPriced`: şu an kendi geçerli fiyatı olan şubeler; `ownsAfter`: yazımdan sonra `branch`'in kendi fiyatı var mı
+ */
+export function branchPriceLinkRefusal(
+  item: Pick<SiteMenuItem, "branches">,
+  input: { branch: string; homeBranch: string | null; ownPriced: readonly string[]; ownsAfter: boolean; names?: Readonly<Record<string, string>> },
 ): string | null {
-  if (ownRow || !item.branches || item.branches.length !== 1 || item.branches[0] !== branch || branch === homeBranch) return null;
-  return `Bu ürün yalnız ${branchName}'da satılıyor: sitedeki fiyatı ${branchName}'nın fiyatıdır (taban). Fiyatı ürünün satış fiyatından değiştirin; şube fiyatı yazılmaz.`;
+  const branches = item.branches;
+  if (input.ownsAfter || !branches || !input.homeBranch || branches.includes(input.homeBranch)) return null;
+  const onBase = branches.filter((b) => b !== input.branch && !input.ownPriced.includes(b));
+  if (!onBase.length) return null;
+  const name = (id: string) => input.names?.[id] ?? id;
+  return `${onBase.map(name).join(" ve ")} bu ürünü tabanla (ürünün satış fiyatıyla) satıyor ve ${name(input.homeBranch)} satmıyor: ${name(input.branch)} da tabana dönerse iki şubenin fiyatı birbirine bağlanır. ${name(input.branch)} için kendi fiyatını girin ya da önce ${onBase.map(name).join(" ve ")} için kendi fiyatını girin.`;
 }
 
 export type ListedPlan =
@@ -88,7 +112,7 @@ export type ListedPlan =
   | { kind: "refuse"; error: string };
 
 /**
- * Yazımın planı: bayrak, ana şube, kopyadaki kalem ve tek şubeli kalem kuralı. `item` panelin kopyasındaki kalem
+ * Yazımın planı: bayrak, ana şube, kopyadaki kalem, son şube ve fiyat bağı kuralı. `item` panelin kopyasındaki kalem
  * (ana şubenin okuması; `branches` kalemi listeleyen şubeler). Kopyada `branches` yoksa (eski kopya) reddedilir:
  * neyin değiştiği bilinmeden yazılmaz.
  */
@@ -100,27 +124,36 @@ export function planListed(input: {
   writesListed: boolean;
   /** Şube adları (metinler için); yoksa kimlik */
   names?: Readonly<Record<string, string>>;
-  /** P10: panelde kalemin ana şube satırı var (kalem daha önce Tuzla'da satıldı): Tuzla'ya geri koyma serbest */
-  homeReturn?: boolean;
+  /** P10: kalemi listeleyen şubelerden kendi geçerli fiyat satırı olanlar (ownPricedBranches); verilmezse hiçbiri */
+  ownPriced?: readonly string[];
 }): ListedPlan {
   const name = (id: string) => input.names?.[id] ?? id;
   if (!input.writesListed || !input.homeBranch) return { kind: "refuse", error: LISTED_UNSUPPORTED };
   if (!input.item) return { kind: "refuse", error: "Kalem sitenin son listesinde yok; Siteyle eşitleyip tekrar deneyin." };
-  // P10: menüden kaldırılmış kalemin şubeleri değişmez (geri konunca eski şubelerinde döner)
+  // P10: menüden kaldırılmış kalemin şubeleri değişmez (önce Menüye geri koy)
   if (input.item.archived === true) return { kind: "refuse", error: ARCHIVED_LISTED_TEXT };
   const branches = input.item.branches;
   if (!branches) return { kind: "refuse", error: "Panelin site kopyası eski (kalemin şubeleri yok); Siteyle eşitleyip tekrar deneyin." };
   const current = branches.includes(input.branch);
   if (current === input.listed) return { kind: "none" };
-  if (input.branch === input.homeBranch) {
-    // Tuzla'dan çıkarma: kalem başka bir şubede kalmalı
-    if (!input.listed && !branches.some((b) => b !== input.homeBranch)) return { kind: "refuse", error: homeOnlyText(name(input.homeBranch)) };
-    // Tuzla'ya ekleme: Marina'ya özel kalemin tabanı Marina'nın fiyatıdır; yalnız daha önce Tuzla'da satılmışsa döner
-    if (input.listed && branches.length === 1 && !input.homeReturn) return { kind: "refuse", error: singleBranchMoveText(name(branches[0]!)) };
+  const home = input.homeBranch;
+  const own = new Set(input.ownPriced ?? []);
+  if (!input.listed) {
+    const rest = branches.filter((b) => b !== input.branch);
+    // Son şube: kalem hiçbir şubede kalmazdı
+    if (!rest.length) return { kind: "refuse", error: LAST_BRANCH_TEXT };
+    // Tuzla'dan çıkarma: kalan her şube kendi fiyatıyla satmalı (yoksa Tuzla'nın tabanıyla kalırdı)
+    if (input.branch === home) {
+      const missing = rest.filter((b) => b !== home && !own.has(b));
+      if (missing.length) return { kind: "refuse", error: ownPriceFirstText(missing.map(name), `${name(home)}'dan kaldırın`) };
+    }
     return { kind: "write", current };
   }
-  if (input.listed && branches.length === 1 && branches[0] !== input.homeBranch && branches[0] !== input.branch) {
-    return { kind: "refuse", error: singleBranchMoveText(name(branches[0])) };
+  // Ekleme: Tuzla satarken öbür şubeler Tuzla'nın tabanını izleyebilir. Tuzla satmazken tabanla satan bir şube varsa
+  // eklenen şube (Tuzla dahil) onun fiyatına bağlanırdı
+  if (!branches.includes(home)) {
+    const missing = branches.filter((b) => !own.has(b));
+    if (missing.length) return { kind: "refuse", error: ownPriceFirstText(missing.map(name), `${name(input.branch)} menüsüne ekleyin`) };
   }
   return { kind: "write", current };
 }

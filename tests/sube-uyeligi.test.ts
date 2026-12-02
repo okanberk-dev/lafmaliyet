@@ -14,7 +14,7 @@ import {
   LISTED_UNSUPPORTED,
   listedFailureMessage,
   planListed,
-  singleBranchPriceRefusal,
+  branchPriceLinkRefusal,
 } from "../src/lib/site-menu/listed";
 import { isStaleFailure, NOT_LISTED_VISIBILITY_ERROR, planPush, pushFailureMessage } from "../src/lib/site-menu/push";
 import { parseSiteMenuAnswer, parseSiteMenuList } from "../src/lib/site-menu/schema";
@@ -81,13 +81,14 @@ test("listed yazımı: gövde sözleşmedeki sırayla; bayrak, ana şube, kopya 
   assert.deepEqual(plan(), { kind: "write", current: false });
   assert.deepEqual(plan({ listed: false }), { kind: "none" });
   assert.deepEqual(plan({ writesListed: false }), { kind: "refuse", error: LISTED_UNSUPPORTED });
-  // P10: yalnız Tuzla'da satılan kalem Tuzla'dan çıkarılmaz (iki şubede satılan çıkarılır: tests/urun-karti-menu.test.ts)
-  assert.match((plan({ branch: "tuzla", listed: false }) as { error: string }).error, /^Bu ürün yalnız Tuzla'da satılıyor: Tuzla'dan çıkarınca hiçbir şubede kalmaz/);
+  // P10: son şubeden çıkarılmaz (iki şubede satılan, kuralla çıkarılır: tests/urun-karti-menu.test.ts)
+  assert.match((plan({ branch: "tuzla", listed: false }) as { error: string }).error, /^Ürün başka şubede satılmıyor; tamamen kaldırmak için "Menüden kaldır"ı kullanın\.$/);
   assert.equal(plan({ item: null }).kind, "refuse");
   assert.equal(plan({ item: { id: "mnu-0100" } }).kind, "refuse", "kopyada şube yok (eski)");
-  // Marina'ya özel kalem başka şubeye eklenmez (fiyat tabanda; taşıma adımı yok)
+  // Marina'ya özel kalem (Marina tabanla satıyor) başka şubeye eklenmez: iki şube aynı tabana bağlanırdı (P10 fiyat bağı)
   const move = plan({ item: { id: "mnu-0100", branches: ["marina"] }, branch: "kadikoy" });
-  assert.match((move as { error: string }).error, /yalnız Marina'da satılıyor/);
+  assert.match((move as { error: string }).error, /^Önce Marina için kendi fiyatını girin \(Fiyatlar\), sonra kadikoy menüsüne ekleyin\.$/);
+  assert.equal(plan({ item: { id: "mnu-0100", branches: ["marina"] }, branch: "kadikoy", ownPriced: ["marina"] }).kind, "write");
   // Ana şubeye bağlı tek şubeli kalemde (yalnız Tuzla) Marina eklenir
   assert.equal(plan({ item: { id: "mnu-0100", branches: ["tuzla"] } }).kind, "write");
   assert.deepEqual(branchesAfter(["tuzla"], "marina", true), ["tuzla", "marina"]);
@@ -172,12 +173,25 @@ test("ana şubede listesiz kalem: panelin QR menüde göster / Menüde aktif'i s
   assert.equal(planPush({ link, before: row, after: { ...row, showOnMenu: false }, actor: "Selin", siteItem: { ...marinaOnly, listed: true }, expect: true }).kind, "push");
 });
 
-test("tek şubeli bağlı kalemde şube fiyatı yazılmaz; ana şube ya da iki şubeli kalemde engel yok", () => {
-  assert.match(singleBranchPriceRefusal({ branches: ["marina"] }, "marina", "tuzla", "Marina") ?? "", /^Bu ürün yalnız Marina'da satılıyor/);
-  assert.equal(singleBranchPriceRefusal({ branches: ["tuzla", "marina"] }, "marina", "tuzla", "Marina"), null);
-  assert.equal(singleBranchPriceRefusal({}, "marina", "tuzla", "Marina"), null, "eski site");
+test("şube fiyatı yazımı fiyat bağı kuralıyla: kendi fiyatı hep yazılır; Tuzla satmazken iki şube tabanda buluşmaz", () => {
+  const names = { tuzla: "Tuzla", marina: "Marina", kadikoy: "Kadıköy" };
+  const base = { branch: "marina", homeBranch: "tuzla", names };
+  // Marina'ya özel kalem: Marina'nın kendi fiyatını girmek serbest (Tuzla'ya eklemenin ön koşulu)
+  assert.equal(branchPriceLinkRefusal({ branches: ["marina"] }, { ...base, ownPriced: [], ownsAfter: true }), null);
+  // Tek başına tabana dönmek de serbest (kimseyle bağlanmaz)
+  assert.equal(branchPriceLinkRefusal({ branches: ["marina"] }, { ...base, ownPriced: ["marina"], ownsAfter: false }), null);
+  // Tuzla satarken öbür şube tabanı (Tuzla'nın fiyatını) izleyebilir
+  assert.equal(branchPriceLinkRefusal({ branches: ["tuzla", "marina"] }, { ...base, ownPriced: [], ownsAfter: false }), null);
+  // Tuzla satmazken Kadıköy tabanla satıyor: Marina tabana dönerse ikisi bağlanırdı
+  assert.match(
+    branchPriceLinkRefusal({ branches: ["marina", "kadikoy"] }, { ...base, ownPriced: ["marina"], ownsAfter: false }) ?? "",
+    /^Kadıköy bu ürünü tabanla .* iki şubenin fiyatı birbirine bağlanır/,
+  );
+  assert.equal(branchPriceLinkRefusal({}, { ...base, ownPriced: [], ownsAfter: false }), null, "eski site");
   const write = read("src/server/prices/branch-write.ts");
-  assert.match(write, /singleBranchPriceRefusal\(item, input\.branch, state\.homeBranch/);
+  assert.doesNotMatch(write, /singleBranchPriceRefusal/);
+  assert.match(write, /branchPriceLinkRefusal\(item, \{\n\s+branch: input\.branch,/);
+  assert.match(write, /ownsAfter: ownsBranchPrice\(item, rowsAfter, when\)/);
 });
 
 test("ürün kartı ve eylem: anahtar yalnız bağlı kalemde ve bayrakla; eylem yalnız yöneticinin; önce site", () => {

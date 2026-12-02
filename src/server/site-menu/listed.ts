@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { siteBagli } from "@/lib/branch-features";
-import { branchesAfter, buildListedBody, listedFailureMessage, planListed, SITE_LISTED_PATH, type ListedBody } from "@/lib/site-menu/listed";
+import { branchesAfter, buildListedBody, listedFailureMessage, ownPricedBranches, planListed, SITE_LISTED_PATH, type ListedBody } from "@/lib/site-menu/listed";
 import type { PushFailure } from "@/lib/site-menu/push";
 import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { UserError } from "@/server/actions/util";
@@ -13,7 +13,7 @@ import { mirrorSiteBranches } from "@/server/menu/sale-items";
 import { siteLinkSecret } from "@/server/site-link";
 
 import { pullSoon } from "./push";
-import { callSite, lockMenu, readMenuSyncState, readSiteSnapshot, replaceSnapshotBranches, SiteRequestError } from "./sync";
+import { callSite, lockMenu, readBranchPrices, readMenuSyncState, readSiteSnapshot, replaceSnapshotBranches, SiteRequestError } from "./sync";
 
 /**
  * Siteyle şube üyeliği, sunucu (P5; kurallar src/lib/site-menu/listed.ts; tasarım docs/planlar/kasa-menu-panelden.md
@@ -44,16 +44,6 @@ export async function storeSiteBranches(siteMenuId: string, branches: readonly s
   });
 }
 
-/** Kalemin şubede satırı var mı (P10: kalem daha önce o şubede satıldı; Tuzla'ya geri koyma) */
-async function hasBranchRow(saleItemId: number, branchId: string): Promise<boolean> {
-  const rows = await getDb()
-    .select({ id: s.saleItemBranches.saleItemId })
-    .from(s.saleItemBranches)
-    .where(and(eq(s.saleItemBranches.saleItemId, saleItemId), eq(s.saleItemBranches.branchId, branchId)))
-    .limit(1);
-  return rows.length > 0;
-}
-
 export interface ListedWriteResult {
   /** Sitede bir şey değişti (false: zaten öyleydi) */
   changed: boolean;
@@ -67,8 +57,8 @@ export interface ListedWriteResult {
 /**
  * Ürün kartı › Satıldığı şubeler › "Müşteri menüsünde de göster" ve Menüde › "Bu şubede satılmasın / satılsın" (P10):
  * ürünün bağlı olduğu kalemi `branch`'ın menüsüne koyar (`listed: true`) ya da çıkarır. Çağıran yöneticiyi denetlemiştir.
- * Ret (bayrak yok, yalnız Tuzla'da satılan kalemi Tuzla'dan çıkarma, site şubesi değil, bağsız ürün, tek şubeli kalem
- * kuralı) siteye istek göndermeden UserError'dur.
+ * Ret (bayrak yok, son şubeden çıkarma, fiyat bağı kuralı, site şubesi değil, bağsız ürün; src/lib/site-menu/listed.ts)
+ * siteye istek göndermeden UserError'dur.
  */
 export async function writeSiteListed(user: { name: string }, input: { productId: number; branch: string; listed: boolean }): Promise<ListedWriteResult> {
   const secret = siteLinkSecret();
@@ -80,7 +70,7 @@ export async function writeSiteListed(user: { name: string }, input: { productId
     throw new UserError("Bu şubenin müşteri menüsü yok (laffogato.net'e bağlı açık bir şube değil); sayfayı yenileyin.");
   }
   const [product] = await getDb()
-    .select({ id: s.products.id, name: s.products.name, siteMenuId: s.products.siteMenuId, saleItemId: s.products.saleItemId })
+    .select({ id: s.products.id, name: s.products.name, siteMenuId: s.products.siteMenuId })
     .from(s.products)
     .where(eq(s.products.id, input.productId))
     .limit(1);
@@ -89,8 +79,9 @@ export async function writeSiteListed(user: { name: string }, input: { productId
   const [state, snapshot] = await Promise.all([readMenuSyncState(), readSiteSnapshot()]);
   const item = snapshot.items.find((i) => i.id === product.siteMenuId) ?? null;
   const names = Object.fromEntries(branches.map((b) => [b.id, b.name]));
-  const homeReturn = state.homeBranch && input.branch === state.homeBranch && product.saleItemId !== null ? await hasBranchRow(product.saleItemId, state.homeBranch) : false;
-  const plan = planListed({ item, branch: input.branch, listed: input.listed, homeBranch: state.homeBranch, writesListed: state.writesListed, names, homeReturn });
+  // Fiyat bağı kuralı (P10): kendi geçerli fiyatı olan şubeler sitenin şube fiyatı kopyasından (panelin Tuzla satırı kanıt değil)
+  const ownPriced = item ? ownPricedBranches(item, (await readBranchPrices()).rows, state.homeBranch, Date.now()) : [];
+  const plan = planListed({ item, branch: input.branch, listed: input.listed, homeBranch: state.homeBranch, writesListed: state.writesListed, names, ownPriced });
   if (plan.kind === "refuse") throw new UserError(plan.error);
   if (plan.kind === "none") {
     // Sitede zaten öyle: panelin satırı ayrışmışsa yine sitenin dediğine çekilir (kopya zaten sitenin)

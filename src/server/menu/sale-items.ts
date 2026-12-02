@@ -16,6 +16,7 @@ import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
 import type { BranchPriceSet, SlotPrices } from "@/lib/prices/branch";
+import { LAST_BRANCH_TEXT } from "@/lib/site-menu/listed";
 import { siteBranchPriceSchema, type SiteBranchPrice } from "@/lib/site-menu/schema";
 import { toMinor } from "@/lib/site-menu/slot";
 import { menuIsaretiniTasi } from "@/server/asilpos/menu-isareti-tasiyici";
@@ -797,8 +798,8 @@ async function sellingBranchIds(tx: Pick<Tx, "select">): Promise<string[]> {
  * Bağsız kalemin şube üyeliği (tasarım §2.4: yalnız panel; bağlı kalemde UserError, §8.1). `onMenu: true` şubenin
  * menüsüne alır (satır yoksa açılır), `false` şubenin menüsünden çıkarır (satır silinmez: kasa "kaldırıldı"yı satırdan
  * okur; satırı olmayan şubede hiçbir şey yazılmaz). Değişen şubelerin sayacı artar; var olan satır değiştiyse onun
- * `rev`'i de (yeni açılan satır 0 ile doğar). Çağıranın işleminde, menü kilidi alındıktan sonra çağrılır.
- * Döner: değişen şubeler (açılan ya da on_menu'su dönen)
+ * `rev`'i de (yeni açılan satır 0 ile doğar). Kalemi son açık şubesinden çıkarmak reddedilir (P10, LAST_BRANCH_TEXT).
+ * Çağıranın işleminde, menü kilidi alındıktan sonra çağrılır. Döner: değişen şubeler (açılan ya da on_menu'su dönen)
  */
 export async function setSaleItemBranches(
   tx: Tx,
@@ -815,6 +816,10 @@ export async function setSaleItemBranches(
     .select({ branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu })
     .from(s.saleItemBranches)
     .where(eq(s.saleItemBranches.saleItemId, item.id));
+  // Son şube (P10): açık şubelerin hiçbirinde kalmayacaksa reddedilir; her yerden kaldırmak "Menüden kaldır"ın işi
+  const onBefore = allowed.filter((id) => current.some((r) => r.branchId === id && r.onMenu));
+  const onAfter = allowed.filter((id) => (wanted.has(id) ? wanted.get(id)! : onBefore.includes(id)));
+  if (onBefore.length && !onAfter.length) throw new UserError(LAST_BRANCH_TEXT);
   const added: string[] = [];
   const flipped: string[] = [];
   for (const branchId of [...wanted.keys()].sort()) {

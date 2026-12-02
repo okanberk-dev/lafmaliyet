@@ -131,6 +131,12 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
     if (url.pathname === "/api/panel/menu" && method === "POST") {
       posts.push({ path: url.pathname, body: b, signed });
       const i = site.get(String(b.id));
+      // Şube fiyatı (P10: Marina'ya özel kalemde Marina'nın kendi satırı): yanıt kalemin o şubedeki satırları
+      if (b.branchPrice !== undefined && i) {
+        const bp = b.branchPrice as { priceMinor: number | null; priceMinorL: number; effectiveFrom: string };
+        const row = { id: i.id, branch: String(b.branch), priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL, effectiveFrom: new Date(bp.effectiveFrom).toISOString(), createdAt: new Date().toISOString() };
+        return json(200, { branchPrices: [row] });
+      }
       if (b.listed !== undefined) {
         if (!p5) return json(400, { error: "invalid", field: "body" });
         if (listedMode === "500") return json(500, { error: "unavailable" });
@@ -325,10 +331,13 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
     assert.equal(p.showOnMenu, true, "ana şubede listesiz kalem Tükendi sayılmaz (menü bayrağı)");
     assert.deepEqual(await memberRows(p.saleItemId!), { marina: true });
     assert.deepEqual(r.face, { home: null, others: ["Yan Şube"] });
-    // Tek şubeli kalemde şube fiyatı yazılmaz (fiyat tabanda, §8.1)
+    // P10 fiyat bağı kuralı: tek şubeli kalemde de Marina'nın kendi fiyatı yazılır (Tuzla'ya eklemenin ön koşulu); yazım
+    // Marina'nın satırına gider, taban (ürünün satış fiyatı) değişmez
     const price = await priceActions.setBranchPrice({ branch: "marina", siteMenuId: r.siteMenuId, effectiveFrom: new Date(Date.now() + 86_400_000).toISOString(), M: 230 });
-    assert.equal(price.ok, false);
-    assert.match(price.ok ? "" : price.error, /yalnız Yan Şube'da satılıyor/);
+    assert.equal(price.ok, true, JSON.stringify(price));
+    const sent = posts.filter((x) => x.path === "/api/panel/menu" && x.body.branchPrice !== undefined);
+    assert.deepEqual(sent.map((x) => [x.body.branch, (x.body.branchPrice as { priceMinor: number }).priceMinor]), [["marina", 23_000]]);
+    assert.equal((await product("Marina Tatlısı")).price, 210, "taban değişmez");
     // Ürün kartında "QR menüde göster" kapatılamaz: Tuzla'nın satırıdır (Marina'nın Tükendi'si kasadan)
     const n = posts.length;
     const sold = await actions.syncSiteMenuNow();
@@ -518,13 +527,15 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
     assert.match(plan.card.title, /Tükendi yapılacak/);
   });
 
-  test("reddedilenler siteye gitmez: yalnız ana şubede (Tuzla) satılanı oradan çıkarma, bağsız ürün, yönetici olmayan", async () => {
+  test("reddedilenler siteye gitmez: son şubeden (Tuzla) çıkarma, Marina'nın kendi fiyatı yokken Tuzla'dan çıkarma, bağsız ürün, yönetici olmayan", async () => {
     const b = await boundProduct("Ret Latte");
-    // P10: iki şubede satılan kalem Tuzla'dan çıkarılabilir (tests/urun-karti-menu-db.test.ts); yalnız Tuzla'da satılan çıkarılmaz
+    // P10: son şubeden çıkarılmaz; iki şubeli kalem Marina'nın kendi fiyatı yokken Tuzla'dan çıkarılmaz (tests/urun-karti-menu-db.test.ts)
     const tuzlaOnly = await boundProduct("Ret Köşk Latte", ["marina"]);
     const home = await branchActions.setProductCustomerMenu({ productId: tuzlaOnly.id, branchId: "tuzla", listed: false });
     assert.equal(home.ok, false);
-    assert.match(home.ok ? "" : home.error, /yalnız Ana Köşk'da satılıyor: Ana Köşk'dan çıkarınca hiçbir şubede kalmaz/);
+    assert.match(home.ok ? "" : home.error, /^Ürün başka şubede satılmıyor; tamamen kaldırmak için "Menüden kaldır"ı kullanın\.$/);
+    const linked = await branchActions.setProductCustomerMenu({ productId: b.id, branchId: "tuzla", listed: false });
+    assert.match(linked.ok ? "" : linked.error, /^Önce Yan Şube için kendi fiyatını girin \(Fiyatlar\), sonra Ana Köşk'dan kaldırın\.$/);
     const [unbound] = await db.insert(s.products).values({ categoryId: category, name: "Bağsız Çay", size: "Tek", price: 50, sortOrder: 9 }).returning({ id: s.products.id });
     const ub = await branchActions.setProductCustomerMenu({ productId: unbound.id, branchId: "marina", listed: true });
     assert.equal(ub.ok, false);

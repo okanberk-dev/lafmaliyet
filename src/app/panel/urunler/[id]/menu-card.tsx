@@ -13,7 +13,16 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { KeyValue } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { ARCHIVE_UNSUPPORTED, archiveConfirmText, branchOffConfirmText, CATEGORY_OPTIONS_NOTE, CATEGORY_UNSUPPORTED } from "@/lib/site-menu/item-writes";
+import {
+  ARCHIVE_UNSUPPORTED,
+  archiveConfirmText,
+  branchOffConfirmText,
+  CATEGORY_OPTIONS_NOTE,
+  CATEGORY_UNSUPPORTED,
+  RESTORE_NOTE,
+  restoreConfirmText,
+  SITE_CLOSED_NOTE,
+} from "@/lib/site-menu/item-writes";
 import { nameProblem } from "@/lib/site-menu/rename";
 import type { SiteCategory } from "@/lib/site-menu/schema";
 import { setProductBranch, setProductCustomerMenu } from "@/server/actions/sale-item-branches";
@@ -40,6 +49,8 @@ export interface ProductMenuInfo {
   bound: boolean;
   /** Menüden kaldırılmış (her şube); bağlı üründe sitenin kopyası */
   removed: boolean;
+  /** Bağlı, kaldırılmamış kalemde sitenin menü bayrağı her şubede kapalı (`onMenu: false`) */
+  siteClosed?: boolean;
   /** Menüsünde olduğu şubelerin adları ("Tuzla ve Marina"); hiçbiri yoksa boş */
   branchNames: string;
   /**
@@ -76,6 +87,7 @@ const LINK_OFF_TEXT = "Site bağlantısı kurulmamış: siteye bağlı ürünün
 export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
   const [branchOff, setBranchOff] = useState<ProductMenuBranch | null>(null);
@@ -93,13 +105,14 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
     setBusy(false);
     if (!res) return;
     setConfirm(false);
+    setRestoring(false);
     if (!res.ok) return void toast.error(res.error);
     if (!res.data.changed) return void toast.info(removed ? `${info.displayName} zaten menüden kaldırılmış` : `${info.displayName} zaten menüde`);
     toast.success(removed ? `${info.displayName} menüden kaldırıldı` : `${info.displayName} menüye geri kondu`, {
       description: info.bound
         ? removed
           ? "Uygulamadan, webden ve kasalardan birkaç dakika içinde kalkar."
-          : "Uygulamada, webde ve kasalarda birkaç dakika içinde eski hâliyle döner."
+          : "Uygulamada, webde ve kasalarda (sitenin bütün şubelerinde) birkaç dakika içinde yeniden satışa açılır."
         : removed
           ? "Kasalardan bir sonraki menü güncellemesinde kalkar."
           : "Kasalara bir sonraki menü güncellemesinde eski hâliyle döner.",
@@ -237,6 +250,8 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
           </p>
         )}
 
+        {info.siteClosed && !info.removed ? <p className="text-xs leading-5 text-ink-mute">{SITE_CLOSED_NOTE}</p> : null}
+
         {info.removed ? (
           <Notice
             tone="warn"
@@ -244,7 +259,7 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
             title="Bu ürün menüden kaldırıldı"
             text={
               info.bound
-                ? "Uygulamada, webde, masa QR'ında ve kasalarda satılmıyor. Ürün, reçetesi ve geçmiş satışları yerinde; geri koyunca her şubede eski hâliyle döner."
+                ? `Uygulamada, webde, masa QR'ında ve kasalarda satılmıyor. Ürün, reçetesi ve geçmiş satışları yerinde. ${RESTORE_NOTE}`
                 : "Kasalarda satılmıyor. Ürün, reçetesi ve geçmiş satışları yerinde; geri koyunca her şubede eski hâliyle döner."
             }
           />
@@ -252,7 +267,12 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {info.removed ? (
-            <Button size="sm" variant="secondary" onClick={() => void setRemoved(false)} disabled={busy || !!archiveReason}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => (info.bound ? setRestoring(true) : void setRemoved(false))}
+              disabled={busy || !!archiveReason}
+            >
               <RotateCcw size={15} aria-hidden="true" /> Menüye geri koy
             </Button>
           ) : (
@@ -281,6 +301,17 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
           bound: info.bound,
           branches: info.branchNames,
         })}
+      />
+
+      <ConfirmDialog
+        open={restoring}
+        onClose={() => setRestoring(false)}
+        onConfirm={() => void setRemoved(false)}
+        pending={busy}
+        title="Menüye geri konsun mu?"
+        confirmLabel="Menüye geri koy"
+        tone="primary"
+        description={restoreConfirmText(info.displayName)}
       />
 
       <ConfirmDialog

@@ -247,12 +247,21 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
   gösterir), "… menüsündeki yeri sitede bu arada değişti; güncel durum panele yüklendi" denir. Zaman aşımı: "değişiklik sitede yapılmış olabilir", panel yanıttan sonra siteyi
   yeniden okur (`pullSoon`). Ağ hatası, 4xx ve 5xx: "Marina müşteri menüsü değişmedi". Kopyaya göre zaten öyleyse istek
   gitmez. Tek kalemlik yazım olduğundan toplu değişikliğin devre kesicisi burada yok.
-- **Tek şubeli bağlı kalem** (§8.1): fiyatı sitede tabandadır (Marina'ya özel kalemde taban Marina'nın fiyatı); Fiyatlar
-  › Şube fiyatı o şube için yazmaz ("yalnız Marina'da satılıyor: … fiyatı taban"). Ana şube dışındaki tek şubenin
-  kalemi başka bir şubeye eklenmez (ilk şubenin fiyatını o şubenin satırına taşıma adımı henüz yok). P10: Tuzla'dan
-  çıkarılmış kalem (panelde Tuzla satırı var) Tuzla'ya geri konabilir: Tuzla tabanla satar, öbür şubenin fiyatı yerinde
-  kalır. O sırada Marina'nın şu an geçerli kendi fiyat satırı varsa Şube fiyatı Marina için yazılır (taban onun fiyatı
-  değil); yoksa bugünkü ret.
+- **Fiyat bağı kuralı** (P10, 2 Ara 2026; `src/lib/site-menu/listed.ts` › `planListed`, `branchPriceLinkRefusal`):
+  bağlı kalemde ana şube (Tuzla) dışındaki bir şube, kendi geçerli şube fiyatı satırı yoksa tabanla (ürünün satış
+  fiyatı) satar. Taban Tuzla'nındır: Tuzla satarken öbür şubeler onu izleyebilir; Tuzla satmazken iki şube asla aynı
+  taban üzerinden birbirine bağlanmaz. "Kendi geçerli fiyat": şu an yürürlükte, M ve (iki boylu kalemde) L kendi
+  satırından (sitenin şube fiyatı kopyası, `ownPricedBranches`); panelde Tuzla satırının olması kanıt sayılmaz (göç 0106
+  her bağlı kaleme Tuzla satırı açtı).
+  - **Tuzla'dan çıkarma** satışta kalan her öbür şubenin kendi geçerli fiyatı varsa yapılır; yoksa "Önce Marina için
+    kendi fiyatını girin (Fiyatlar), sonra Tuzla'dan kaldırın".
+  - **Tuzla satmazken şube ekleme** (Tuzla'ya geri koyma, Marina'ya özel kaleme Tuzla, Marina'ya özel kaleme başka şube)
+    satışta olan her öbür şubenin kendi geçerli fiyatı varken yapılır; yoksa aynı yönlendirme ("… sonra Tuzla menüsüne
+    ekleyin"). Hiç satılmayan kaleme (şubesiz) ekleme serbest.
+  - **Şube fiyatı** (Fiyatlar › Şube fiyatı) yazımı hep o şubenin kendi satırına gider, tabanı değiştirmez; Marina'ya
+    özel kalemde de Marina'nın kendi fiyatı yazılır (Tuzla'ya eklemenin ön koşulu; eski "yalnız Marina'da satılıyor:
+    fiyatı taban" reddi kalktı). Reddedilen tek yazım: Tuzla satmazken bu şube tabana dönecek (Taban fiyata dön, L'si
+    tabanı izleyen satır) ve başka bir şube de tabanla satıyorsa.
 - **Yeni ürün › "Müşteri menüsünde de göster":** site `writes.createBranches` duyurduysa seçilen her site şubesi için
   açılır; yalnız Marina seçiliyse gövde `"branches":["marina"]` taşır (etiket "Marina: uygulama ve masa QR'ı; web
   menüsünde görünmez"), Tuzla ve Marina birlikte `["tuzla","marina"]`, yalnız Tuzla seçiliyse gövde bugünkü gibi
@@ -288,7 +297,10 @@ kasada ve uygulamada birkaç dakikada görünsün. Tasarım [planlar/kasa-menu-p
   işlemde (`storeAnsweredItem`, menü kilidi altında): bağlı satırların menü durumu (kaldırılan kalem sitede kapalı: QR
   menüden kalkar), kopya, satış kaleminin `menu_removed_at`'i (`mirrorSiteArchived`; her çekmede de) ve kalemin üyesi
   olduğu şubelerin kasaya giden işareti; site saati ilerler. Kasa menü ucunda kalem `onMenu: false` (satır, fiyat ve
-  geçmiş satışlar yerinde). Geri koy `archived: false` ile aynı yoldan; kalem şubelerine eski hâliyle döner. **Sitede
+  geçmiş satışlar yerinde). Geri koy `archived: false` ile aynı yoldan, onay penceresiyle: "Menüye geri koyunca ürün
+  sitenin bütün şubelerinde yeniden satışa açılır (sitede Tükendi yapılmışsa o da kalkar); panelde Tükendi yaptıklarınız
+  korunur." (kaldırma penceresi de aynı cümleyi söyler). Kaldırılmamış kalemde sitenin menü bayrağı her şubede kapalıysa
+  (`onMenu: false`) kart bunu bir satırla söyler: geri koyma onu da açar. **Sitede
   silme yok.** Ret: 409 `duplicate_name` (geri koymada aynı adlı başka kalem), 400 `field: "id"` (seçenek kalemi), 403,
   404, 5xx, ağ: hiçbir şey yazılmaz, metin nedeni ve "ürün menüde kaldı / menüye dönmedi" der; zaman aşımında panel siteyi
   yeniden okur. Kaldırılmış kalemde "Müşteri menüsünde de göster" reddedilir (`planListed`), Satıldığı şubeler kartı
@@ -302,10 +314,11 @@ kasada ve uygulamada birkaç dakikada görünsün. Tasarım [planlar/kasa-menu-p
   **Tuzla dahil**: önce `POST /api/panel/menu {"id","branch","listed":false,"actor","expect":{"listed":true}}` (P5'in
   `writeSiteListed`'i, eylem `setProductCustomerMenu`); site kabul edince kopyanın `branches`'ı ve kalemin şube satırı,
   yalnız o şubenin işareti. Fiyat değişmez: Tuzla'nın fiyatı taban, Marina kendi satırıyla ya da tabanla satmaya devam
-  eder. Yalnız Tuzla'da satılan kalem Tuzla'dan çıkarılmaz ("Menüden kaldır"a yönlendirir); Marina'ya özel kaleme (Tuzla'da
-  hiç satılmamış: panelde Tuzla satırı yok) Tuzla eklemek P5'in tek şubeli kalem kuralıyla reddedilir. Bağsız üründe her
-  açık şube (sitesiz dahil): panelin kaydı (`setProductBranch`), siteye istek yok. Kapalı düğmenin nedeni satırda yazılı
-  (bayrak yok, bağlantı yok, menüden kaldırılmış, kural). İşlem geçmişine o şubenin kaydı olarak.
+  eder. **Son şube** reddedilir (Tuzla, Marina ya da bağsız tek şubeli kalem fark etmez): "Ürün başka şubede satılmıyor;
+  tamamen kaldırmak için "Menüden kaldır"ı kullanın" (kalem hiçbir şubede kalmazdı). Tuzla'dan çıkarma ve Tuzla'ya ekleme
+  yukarıdaki **fiyat bağı kuralıyla**. Bağsız üründe her açık şube (sitesiz dahil): panelin kaydı (`setProductBranch`;
+  son şube kuralı `setSaleItemBranches`'ta), siteye istek yok. Kapalı düğmenin nedeni satırda yazılı (bayrak yok,
+  bağlantı yok, menüden kaldırılmış, son şube, fiyat bağı). İşlem geçmişine o şubenin kaydı olarak.
 - **Müşteriye görünen ad** (bağlı ürün): eski "Sitedeki adı" (aşağıda; aynı yazım `renameSiteItem`) bu karta taşındı;
   Site menüsü kartında ad yalnız gösterilir. Bağsız üründe "Kasada görünen ad" ürünün kendi adıdır (ürün bilgilerinden).
 - **Menü kategorisi** (bağlı ürün): sitenin kategorilerinden biri; pencere uygulamadaki seçeneklerin kategoriyle
