@@ -4,14 +4,18 @@
  *
  * - **Satış iadesi:** kafenin (ya da sitenin, laffogato.net e-Arşiv / e-Fatura) sattığı malın iadesi. Paraşüt satış
  *   faturasına karşı kesilen iadeyi Giderler'e yazar, şirket müşterisinin iadesi gelen iade e-faturası olarak gelir.
- *   Gider sayılmaz: online satış zaten iadesi düşülmüş gelir, iade bir de gider olsaydı iki kez sayılırdı. Müşterinin
- *   adı saklanmaz (site panele yalnız ilk adı verir; KVKK).
+ *   Gider ve indirilecek KDV sayılmaz. Ciro ve satış KDV'si sitenin satış dökümünden gelir ve sitede iade edilen siparişi
+ *   zaten düşer: panel tutarı ayrıca düşmez (iki kez düşerdi), siparişin sitede iade edildiği elle kontrol edilir.
+ *   Müşterinin adı saklanmaz (site panele yalnız ilk adı verir; KVKK).
+ * - **Tedarikçiden gelen iade e-faturası** (EA-9.4; `sender: "supplier"`): göndereni Tedarikçiler'de bir kart. Kayıt satış
+ *   iadesiyle aynı (gider sayılmaz) ama elle incelensin diye ayrı uyarıdır: kartın adı ve vergi nosu saklanır, Faturalar'a
+ *   eksi tutarla girilince (tedarikçiye iadeyle aynı kural) listeden düşer.
  * - **Tedarikçiye iade:** kafenin tedarikçiye iadesi (giden iade e-faturası). Paraşüt bunu satış faturası olarak tutar,
  *   panel satış faturalarını okumaz: tutar panele girmez. Paraşüt sayfası listeler; Faturalar'a aynı tedarikçiye eksi
  *   tutarlı fatura girilince (±31 gün, tutar ±1 ₺) listeden düşer.
  */
 
-import { sameSupplier } from "./mapping";
+import { sameSupplier, type ReturnSender } from "./mapping";
 
 export interface ReturnEntry {
   /** Gider faturası ya da e-fatura kimliği ("ei:<kimlik>") */
@@ -20,9 +24,13 @@ export interface ReturnEntry {
   /** KDV dahil, artı */
   amount: number;
   invoiceNo: string | null;
-  /** Yalnız tedarikçiye iadede: tedarikçinin adı ve vergi nosu */
+  /** Yalnız tedarikçiye iadede ve tedarikçiden gelen satış iadesinde: tedarikçinin adı ve vergi nosu */
   supplier?: string;
   taxNumber?: string | null;
+  /**
+   * Yalnız satış iadesinde: kim kesti (salesReturnSender). Eski kayıtta yok: satış carisi sayılır (o günkü davranış)
+   */
+  sender?: ReturnSender;
   /** İlk görüldüğü an (ISO) */
   seenAt: string;
 }
@@ -52,6 +60,35 @@ export function parseReturnLog(v: unknown): ReturnLog {
 }
 
 /**
+ * Satış iadesinin kaydı. Müşterinin adı yazılmaz (KVKK); yalnız tedarikçiden gelende kartın adı ve vergi nosu
+ * (Faturalar'a eksi tutarla girilince listeden düşsün: supplierReturnEntered)
+ */
+export function salesReturnEntry(
+  base: Pick<ReturnEntry, "id" | "date" | "amount" | "invoiceNo">,
+  sender: ReturnSender,
+  who?: { supplier: string; taxNumber: string | null },
+): Omit<ReturnEntry, "seenAt"> {
+  const e: Omit<ReturnEntry, "seenAt"> = { id: base.id, date: base.date, amount: base.amount, invoiceNo: base.invoiceNo, sender };
+  if (sender === "supplier" && who) {
+    e.supplier = who.supplier;
+    e.taxNumber = who.taxNumber;
+  }
+  return e;
+}
+
+/**
+ * Aynı iade bir çalışmada iki yoldan görülür (içeri alınmış gelen iade e-faturası: gider faturası ve e-fatura listesi).
+ * Gider faturası önce yazılır ve daha çok bilgi taşır (kişi kartının türü, sitenin ürünü): ilk görülenin göndereni kalır
+ */
+export function keepFirstSender(prev: Omit<ReturnEntry, "seenAt"> | undefined, next: Omit<ReturnEntry, "seenAt">): Omit<ReturnEntry, "seenAt"> {
+  if (!prev?.sender || !next.sender || prev.sender === next.sender) return next;
+  return salesReturnEntry(next, prev.sender, prev.supplier ? { supplier: prev.supplier, taxNumber: prev.taxNumber ?? null } : undefined);
+}
+
+/** Satış iadesi tedarikçiden mi geldi (EA-9.4); eski kayıtta gönderen yok: satış carisi */
+export const fromSupplier = (e: Pick<ReturnEntry, "sender">) => e.sender === "supplier";
+
+/**
  * Bu çalışmada görülen iadeler saklanan listeye katılır: ilk görülme anı korunur, `cutoff`tan (YYYY-MM-DD) eskiler ve
  * fazlası düşer, en yeni önce. `fresh`: ilk kez görülenlerin sayısı (eşitleme özeti yalnız yenileri söyler)
  */
@@ -59,14 +96,16 @@ export function mergeReturns(
   stored: ReturnLog,
   seen: Record<keyof ReturnLog, Iterable<Omit<ReturnEntry, "seenAt">>>,
   opts: { now: string; cutoff: string },
-): { log: ReturnLog; fresh: Record<keyof ReturnLog, number> } {
+): { log: ReturnLog; fresh: Record<keyof ReturnLog, number>; freshFromSupplier: number } {
   const fresh = { sales: 0, supplier: 0 };
+  let freshFromSupplier = 0;
   const log: ReturnLog = { sales: [], supplier: [] };
   for (const kind of ["sales", "supplier"] as const) {
     const byId = new Map(stored[kind].map((e) => [e.id, e]));
     for (const e of seen[kind]) {
       const old = byId.get(e.id);
       if (!old) fresh[kind]++;
+      if (!old && kind === "sales" && fromSupplier(e)) freshFromSupplier++;
       byId.set(e.id, { ...e, seenAt: old?.seenAt ?? opts.now });
     }
     log[kind] = [...byId.values()]
@@ -74,7 +113,7 @@ export function mergeReturns(
       .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))
       .slice(0, RETURN_KEEP);
   }
-  return { log, fresh };
+  return { log, fresh, freshFromSupplier };
 }
 
 const dayDiff = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;

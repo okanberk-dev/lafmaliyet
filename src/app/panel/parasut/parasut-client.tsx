@@ -288,9 +288,15 @@ export function ParasutClient({
   readState?: ReadingState;
   /**
    * Panele girmeyen iadeler (son 4 ay; docs/PARASUT.md §2a): gider sayılmayan satış iadeleri (yalnız sayı ve tutar;
-   * müşterinin adı saklanmaz) ve Faturalar'a henüz girilmemiş tedarikçiye iadeler
+   * müşterinin adı saklanmaz), Faturalar'a henüz girilmemiş tedarikçiye iadeler ve Tedarikçiler'de kartı olan bir firmadan
+   * gelen iade e-faturaları (EA-9.4; elle incelensin)
    */
-  returns?: { sales: { count: number; total: number }; supplier: { id: string; date: string; amount: number; invoiceNo: string | null; supplier: string }[] } | null;
+  returns?: {
+    sales: { count: number; total: number };
+    supplier: ReturnRow[];
+    /** Eski sürümün verisinde yok */
+    fromSupplier?: ReturnRow[];
+  } | null;
 }) {
   // Her eylemin kendi bekleme durumu: "Bağlantıyı dene" sürerken eşitleme düğmesi dönmez
   const [testing, startTest] = useActionTransition();
@@ -645,12 +651,32 @@ export function ParasutClient({
   );
 }
 
+type ReturnRow = { id: string; date: string; amount: number; invoiceNo: string | null; supplier: string };
+
+/** İade satırları (en çok beş, kalanı sayıyla) */
+function ReturnRows({ rows }: { rows: ReturnRow[] }) {
+  const shown = rows.slice(0, 5);
+  return (
+    <ul className="space-y-0.5">
+      {shown.map((r) => (
+        <li key={r.id} className="break-words">
+          {r.supplier} · {dateTR(r.date)} · <span className="font-medium whitespace-nowrap tabular">{tl(r.amount)}</span>
+          {r.invoiceNo ? <span className="text-ink-mute"> · {r.invoiceNo}</span> : null}
+        </li>
+      ))}
+      {rows.length > shown.length ? <li>ve {num(rows.length - shown.length)} iade daha</li> : null}
+    </ul>
+  );
+}
+
 /**
  * Panele girmeyen iadeler. Tedarikçiye iade: Paraşüt satış faturası tutar, panel okumaz; eksi tutarlı fatura girilince
- * listeden düşer. Satış iadesi: bilgi (gider sayılmadı; online satış zaten iadesi düşülmüş gelir).
+ * listeden düşer. Tedarikçiden gelen iade e-faturası (EA-9.4): gider sayılmadı, satış iadesi mi tedarikçinin alacağı mı
+ * elle incelenir; eksi tutarlı fatura girilince listeden düşer. Satış iadesi: bilgi (gider ve indirilecek KDV sayılmadı;
+ * ciro ve satış KDV'si sitedeki siparişin iadesiyle düşer, panel ayrıca düşmez).
  */
 function ReturnsNotice({ returns }: { returns: NonNullable<Parameters<typeof ParasutClient>[0]["returns"]> }) {
-  const shown = returns.supplier.slice(0, 5);
+  const fromSupplier = returns.fromSupplier ?? [];
   return (
     <>
       {returns.supplier.length ? (
@@ -663,16 +689,25 @@ function ReturnsNotice({ returns }: { returns: NonNullable<Parameters<typeof Par
           text="Faturalar'da aynı tedarikçiye eksi tutarlı fatura ekleyin; eklenince buradan kalkar."
           action={<NoticeLink href="/panel/faturalar">Faturalara git</NoticeLink>}
         >
-          <ul className="space-y-0.5">
-            {shown.map((r) => (
-              <li key={r.id} className="break-words">
-                {r.supplier} · {dateTR(r.date)} · <span className="font-medium whitespace-nowrap tabular">{tl(r.amount)}</span>
-                {r.invoiceNo ? <span className="text-ink-mute"> · {r.invoiceNo}</span> : null}
-              </li>
-            ))}
-            {returns.supplier.length > shown.length ? <li>ve {num(returns.supplier.length - shown.length)} iade daha</li> : null}
-          </ul>
+          <ReturnRows rows={returns.supplier} />
           <p className="break-words">Paraşüt tedarikçiye iadeyi satış faturası olarak tutar, panel okumaz; eksi tutarlı fatura maliyeti düzeltir.</p>
+        </Notice>
+      ) : null}
+      {fromSupplier.length ? (
+        <Notice
+          tone="warn"
+          risk="para"
+          live="polite"
+          className="mb-4"
+          title={`Tedarikçiden ${num(fromSupplier.length)} iade e-faturası geldi, gider sayılmadı`}
+          text="Muhasebecinizle kontrol edin: alıştan düşülecekse Faturalar'a aynı tedarikçiye eksi tutarlı fatura ekleyin; eklenince buradan kalkar."
+          action={<NoticeLink href="/panel/faturalar">Faturalara git</NoticeLink>}
+        >
+          <ReturnRows rows={fromSupplier} />
+          <p className="break-words">
+            İade e-faturasını GİB kuralıyla malı geri veren keser; bu belgeleri Tedarikçiler&apos;de kartı olan firmalar kesti. Kafenin ya da laffogato.net&apos;in
+            onlara sattığı bir malın iadesiyse bir şey yapmayın. Panel tutarı kendiliğinden gidere ya da indirilecek KDV&apos;ye yazmaz.
+          </p>
         </Notice>
       ) : null}
       {returns.sales.count ? (
@@ -682,8 +717,9 @@ function ReturnsNotice({ returns }: { returns: NonNullable<Parameters<typeof Par
           className="mb-4"
           title={`Son 4 ayda ${num(returns.sales.count)} satış iadesi gider sayılmadı (toplam ${tl(returns.sales.total)})`}
         >
-          laffogato.net&apos;in ya da kafenin faturaladığı bir satışın iadesi Paraşüt&apos;te gider listesine düşer; panel onu tedarikçi faturası saymaz. Online
-          satış zaten iadesi düşülmüş gelir.
+          laffogato.net&apos;in ya da kafenin faturaladığı bir satışın iadesi (şirket müşterisinin iade e-faturası da) Paraşüt&apos;te gider listesine düşer;
+          panel onu gider ve indirilecek KDV saymaz. Ciro ve satış KDV&apos;si sitedeki siparişin iadesiyle düşer: siparişin sitede iade edildiğini kontrol
+          edin. Panel tutarı ayrıca düşmez, iki kez düşmesin.
         </Notice>
       ) : null}
     </>

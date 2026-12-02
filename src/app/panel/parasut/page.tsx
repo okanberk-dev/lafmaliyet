@@ -26,7 +26,7 @@ import { parasutConnection } from "@/server/parasut/client";
 import { parasutConnectQuestion } from "@/server/parasut/connect";
 import { configFrom, hasParasutInvoices, loadInvoiceScope, loadParasutSettings, parasutRedirectUri } from "@/server/parasut/config";
 import { CURSOR_KEY, PENDING_KEY } from "@/server/parasut/keys";
-import { parseReturnLog, RETURNS_KEY, supplierReturnEntered } from "@/server/parasut/returns";
+import { fromSupplier, parseReturnLog, RETURNS_KEY, supplierReturnEntered } from "@/server/parasut/returns";
 import { ignoredProducts, ignoredSuppliers, unlinkedProducts } from "@/server/parasut/sync";
 
 import { invoiceBreakdown, invoiceStats, type InvoiceMix } from "./breakdowns";
@@ -205,6 +205,8 @@ async function ParasutContent() {
     return line && ev && !sameFactor(ev.factor, l.factor) ? [{ linkId: l.id, lineUnit: line.unit, evidence: ev }] : [];
   });
   const returnLog = parseReturnLog(returnsRow[0]?.value);
+  // Satış iadesi: satış carisinden (gönderen yoksa eski kayıt, satış carisi) ve Tedarikçiler'de kartı olandan (EA-9.4)
+  const customerReturns = returnLog.sales.filter((e) => !fromSupplier(e));
   const invoiceMix: InvoiceMix[] = invoiceRows.map((r) => ({
     month: r.month,
     origin: r.origin,
@@ -309,7 +311,11 @@ async function ParasutContent() {
         lineReads={{ read: lineReads?.read ?? 0, pending: lineReads?.pending ?? 0 }}
         categories={INVOICE_CATEGORIES}
         returns={{
-          sales: { count: returnLog.sales.length, total: returnLog.sales.reduce((a, e) => a + e.amount, 0) },
+          sales: { count: customerReturns.length, total: customerReturns.reduce((a, e) => a + e.amount, 0) },
+          // Tedarikçiden gelen iade e-faturası: Faturalar'a eksi tutarla girilince listede kalmaz (tedarikçiye iadeyle aynı)
+          fromSupplier: returnLog.sales
+            .filter((e) => fromSupplier(e) && !supplierReturnEntered(e, negatives))
+            .map((e) => ({ id: e.id, date: e.date, amount: e.amount, invoiceNo: e.invoiceNo, supplier: e.supplier ?? "Tedarikçi" })),
           // Faturalar'a eksi tutarla girilmiş tedarikçi iadesi listede kalmaz
           supplier: returnLog.supplier
             .filter((e) => !supplierReturnEntered(e, negatives))

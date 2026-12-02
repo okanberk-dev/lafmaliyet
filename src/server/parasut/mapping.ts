@@ -102,6 +102,23 @@ export function isSalesReturn(d: Pick<BillDraft, "itemType" | "contactType" | "s
 }
 
 /**
+ * Satış iadesini kim kesti (EA-9.4): satış carisi mi, panelin tanıdığı bir tedarikçi mi. Satış carisi: Paraşüt'te müşteri
+ * kartı (sitenin laffogato.net e-Arşiv / e-Fatura için açtığı her cari müşteri kartıdır) ya da kalemleri sitenin ürünü.
+ * Tedarikçi: göndereni (vergi no ya da ad) Tedarikçiler'de bir kart; Paraşüt'ün kendi kart türü yetmez, "içeri al" şirket
+ * müşterisine tedarikçi kartı seçtirebilir. İkisi de değilse (içeri alınmamış gelen iade e-faturası, gönderen panelde
+ * tanınmıyor) GİB kuralı geçerli: gelen iadeyi malı geri veren keser, satış carisidir.
+ *
+ * Kayıt ikisinde de aynıdır (gider ve indirilecek KDV sayılmaz; tutar tahmin edilip başka yere yazılmaz). Tedarikçiden
+ * gelen iade elle incelensin diye Paraşüt sayfasında ayrı uyarı olur: satış iadesi mi, tedarikçinin alacağı mı belgeden
+ * anlaşılmaz.
+ */
+export type ReturnSender = "customer" | "supplier";
+export function salesReturnSender(d: { siteProducts?: boolean; contactType?: string | null; knownSupplier: boolean }): ReturnSender {
+  if (d.siteProducts || d.contactType === "customer") return "customer";
+  return d.knownSupplier ? "supplier" : "customer";
+}
+
+/**
  * Müşteri kartıyla girilmiş (iade türünde olmayan) gider faturası: gerçek bir alış da olabilir, elle girilmiş bir satış
  * iadesi (gider pusulası) de. Sessizce atılmaz; yeni kayıt kontrol bekleyen açılır, notu bunu söyler.
  */

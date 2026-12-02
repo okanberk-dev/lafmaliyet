@@ -11,6 +11,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **EA-9.4: gelen İADE e-faturası, satış carisi ve tedarikçi ayrımı** (3 Aralık; dal `ea-9-4-iade-efatura`; sürüm 0.18.1; tamlık denetimi
+  S-19; sitenin #318'i): gelen İADE e-faturası (gider faturası yolunda `isSalesReturn`, e-fatura yolunda `shouldImportEInvoice`) zaten
+  gider ve indirilecek KDV sayılmıyordu; değişmedi. Yeni: satış iadesinin göndereni (`salesReturnSender`, `mapping.ts`): müşteri kartı ya da
+  sitenin ürünü → satış carisi; Tedarikçiler'de kartı olan (vergi no ya da ad) → tedarikçi; ikisi de değilse GİB kuralıyla satış carisi.
+  Kayıt `integration_state` › `parasut.returns` girdisinde isteğe bağlı `sender` (eski girdi satış carisi sayılır; göç yok). Paraşüt sayfası
+  tedarikçiden geleni ayrı uyarıyla gösterir (elle incelensin; eksi tutarlı fatura girilince düşer), satış iadesi notu ciro ve satış
+  KDV'sinin sitedeki sipariş iadesiyle düştüğünü ve kontrol edilmesi gerektiğini söyler; eşitleme özetinde "N tedarikçiden iade
+  e-faturası gider sayılmadı, kontrol edin". Tutar hiçbir yere yazılmaz. **Sonra:** docs/PARASUT.md §2a ve §6'ya not (#294 birleşince).
 - **EL1 PEL-1: asistan araç arka ucu çekirdeği, kapalı** (2 Aralık; dal `el1-pel1-cekirdek`; sürüm artmaz, kullanıcıya dönük değil;
   sözleşme [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md), plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` §10): `src/server/asistan-ses/`
   (imzalı oturum belirteci `AGENT_SESSION_SECRET`, kapı: `X-Agent-Secret` sabit sürede, kişi veritabanından yeniden okunur, rol
