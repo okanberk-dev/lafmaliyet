@@ -318,7 +318,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
         month={month}
         monthLabel={ml}
         kasa={mk.short}
-        salesSource={{ missing: source.missing, manual: source.manual }}
+        salesSource={{ missing: source.missing }}
         readOnly={branchMode ? "Elle alım firmanın: Tümü'de ya da firma geneli görünümde yazılır." : null}
         rows={c.rows.map((r) => ({
           ingredientId: r.ingredient.id,
@@ -387,7 +387,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
                   description={`Satış verisi gelince ciro karşılaştırması burada çıkar. ${source.missing}.`}
                   action={
                     <ButtonLink href={`/panel/satislar?ay=${month}`} variant="secondary">
-                      {source.manual ? "Satışlar sayfasından yükleyin" : "Satışlar'a git"}
+                      Satışlar&apos;a git
                     </ButtonLink>
                   }
                 />

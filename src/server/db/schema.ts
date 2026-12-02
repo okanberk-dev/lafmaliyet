@@ -3142,7 +3142,7 @@ export const asilposDayEnds = pgTable(
   (t) => [primaryKey({ columns: [t.date, t.branchId] })],
 );
 
-// ---------------------------------------------------------------- ModPOS kasa föyü (docs/MODPOS-API.md)
+// ---------------------------------------------------------------- ModPOS kasa föyü (docs/arsiv/MODPOS-API.md)
 /**
  * ModPOS'un (Gafdigi) kasa föyü, kasa günü başına bir satır (geçmiş): panel 3–29 Kasım 2026 arasında her sabah dünün
  * föyünü API'den çekti; canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md), satırlar yalnız okunur. `sheet` föyün okunmuş hâlidir (src/lib/modpos/foy.ts KasaFoyu): kişi adları (personel,

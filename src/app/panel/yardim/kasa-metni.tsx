@@ -3,7 +3,7 @@ import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { namesText } from "@/lib/modpos/kapsam";
 
 /**
- * Yardım metinlerinde ModPOS'a ait parçalar (docs/MODPOS-API.md › Hangi şubede görünür; kural src/lib/modpos/kapsam.ts).
+ * Yardım metinlerinde ModPOS'a ait parçalar (docs/arsiv/MODPOS-API.md › Hangi şubede görünür; kural src/lib/modpos/kapsam.ts).
  * Metin bir kez yazılır; sayfa onu okuyanın kasasına göre süzer (`forKasa`):
  *
  * - Yöneticinin Yardım'ı firma genelidir: en az bir açık şubenin kasası ModPOS'taysa ModPOS parçaları görünür ve

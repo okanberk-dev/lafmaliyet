@@ -67,7 +67,7 @@ Code path:
 - In `onNextReport` (src/server/closed-days.ts:248-275), `prev` comes from `.where(lt(s.cashReports.date, day)).orderBy(desc(date)).limit(1)`. That query has no branch filter and no tie-breaker.
 - `zGapOf` then compares the new report's Z no with whichever branch's report came back. A red result leads to `dropClosedMark`, which deletes the approved `kapali` row, revokes the approving request and writes the activity log. A non-red result leads to `openingText`, which can compare one branch's carry with the other branch's opening.
 - `closedDayEvidence` (lines 119-130) has the same unscoped prev/next. It feeds `proposeClosedDay`, where a red Z gap means `hasPanelEvidence` refuses the staff request, and `reviewClosedDayCore`, where red means it throws `CLOSED_TEXT.red`.
-- Nothing upstream guards against this. Closed days are global (`special_days` has no `branch_id`), so one `kapali` row covers both branches. Tuzla and Marina each have their own ModPOS with its own key (docs/MODPOS-API.md §1a), so their Z counters are independent.
+- Nothing upstream guards against this. Closed days are global (`special_days` has no `branch_id`), so one `kapali` row covers both branches. Tuzla and Marina each have their own ModPOS with its own key (docs/arsiv/MODPOS-API.md §1a), so their Z counters are independent.
 
 Concrete failure:
 1. A global closed day D is approved.

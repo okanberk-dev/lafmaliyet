@@ -96,7 +96,7 @@ function Kbd({ children }: { children: string }) {
 
 /**
  * Her ayın adımları. `modpos`: yalnız ModPOS'lu şube varken (firma geneli kural, src/lib/modpos/kapsam.ts); başlığın
- * sonuna şubelerin adı eklenir ("Satış raporunu yükleyin (Tuzla)")
+ * sonuna şubelerin adı eklenir. MK4-c: "Satış raporunu yükleyin" adımı kalktı (eski kasa ürün listesi artık yüklenmez)
  */
 const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon; modpos?: true }[] = [
   {
@@ -111,19 +111,6 @@ const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon;
     ),
     href: "/panel/sayim",
     icon: ClipboardList,
-  },
-  {
-    title: "Satış raporunu yükleyin",
-    body: (
-      <>
-        Eski kasa programının Raporlar › Satış ekranındaki ürün listesini <Path href="/panel/satislar" /> ekranındaki İçe aktar kartına yapıştırın ya da dosyasını
-        seçin; eşleşmeyen satırları bir kez eşleştirin, sonraki aylar hatırlanır. AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan gelir, ona
-        liste yüklenmez.
-      </>
-    ),
-    href: "/panel/satislar",
-    icon: Receipt,
-    modpos: true,
   },
   {
     title: "Ay bilgilerini girin",
@@ -841,17 +828,12 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
       },
       {
         id: "ay-ortasi-liste",
-        q: "Ay bitmeden satış listesi yüklemek",
+        q: "Eski kasanın ürün listesi neden yüklenmiyor?",
         a: (
           <>
-            <ModposOnly>
-              Ay sürerken eski kasanın satış raporunu
-              <ModposNames /> <Path href="/panel/satislar" /> ekranına yüklerken Liste hangi güne kadar? alanına raporun son gününü yazın (varsayılan dün); Genel
-              bakış günlük ortalamayı, indirimi ve sabit gideri listenin günleriyle hesaplar. Ay bitince ayın tamamının listesini Yenisiyle değiştir ile
-              yükleyin.{" "}
-            </ModposOnly>
-            AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan gelir; geçiş ayında eski kasa ürün listesi yalnız geçiş gününden
-            önceki günleri sayar (fazlası iki kez sayılırdı).
+            Eski kasanın ürün satış listesi artık yüklenmez; önceden yüklenen aylar <Path href="/panel/satislar" /> ekranında salt okunur durur ve hesaplara
+            girmeye devam eder. AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan kendiliğinden gelir; geçiş ayında eski kasa ürün listesi
+            yalnız geçiş gününden önceki günleri sayar (fazlası iki kez sayılırdı).
           </>
         ),
         icon: CalendarCheck,
@@ -1150,7 +1132,7 @@ export default function HelpPage() {
 
 async function HelpContent() {
   await requireAdmin();
-  // ModPOS'a ait adımlar ve cevaplar yalnız ModPOS'lu şube varken, adlarıyla (docs/MODPOS-API.md › Hangi şubede görünür)
+  // ModPOS'a ait adımlar ve cevaplar yalnız ModPOS'lu şube varken, adlarıyla (docs/arsiv/MODPOS-API.md › Hangi şubede görünür)
   const kasa = await companyKasa();
   const faq = faqFor(kasa);
   const routine = ROUTINE.filter((r) => !r.modpos || kasa.modpos);

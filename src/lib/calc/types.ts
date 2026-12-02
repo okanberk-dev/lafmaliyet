@@ -208,7 +208,7 @@ export interface TillMonth {
   dayVat?: { known: { days: number; revenue: number; base: number; vat: number }; days: number[] };
   /**
    * [from, to] içinde raporu olmayan günler. Yalnız ilk kasa raporundan (ya da AsilPOS gün sonundan) itibaren aranır:
-   * raporlar başlamadan önceki ModPOS föy günleri eksik değildir (docs/MODPOS-API.md › Ay rakamına yedek)
+   * raporlar başlamadan önceki ModPOS föy günleri eksik değildir (docs/arsiv/MODPOS-API.md › Ay rakamına yedek)
    */
   missing: string[];
   /**
@@ -235,7 +235,7 @@ export interface TillMonth {
   asilpos?: string[];
   /**
    * Kasa raporu (ve AsilPOS gün sonu) olmayan ama rakamları kapanmış ModPOS kasa föyünden sayılan günler (ModPOS ay rakamına
-   * yedeği açıkken; yalnız AsilPOS'a geçiş gününden önce; docs/MODPOS-API.md › Ay rakamına yedek). İlk kasa
+   * yedeği açıkken; yalnız AsilPOS'a geçiş gününden önce; docs/arsiv/MODPOS-API.md › Ay rakamına yedek). İlk kasa
    * raporundan sonrakiler eksik günlerin içindedir ("ModPOS föyünden sayıldı"); öncekiler eksik aranmaz. O günlerin
    * indirimi bilinmez (föyde yok). Yoksa alan yok
    */
@@ -711,7 +711,7 @@ export interface Dataset {
   commonLists?: { month: string; branch: string; through: string | null }[];
   /**
    * Satışlar'ın içe aktarmasının yazdığı şubenin (currentWriteBranch: seçili şube, "Tümü"de Tuzla) listelerinin son günü,
-   * ay ay (src/lib/sales-coverage.ts readCoverage; ay yoksa liste ayın tamamı): içe aktarma kartının "… tarihine kadar"ı
+   * ay ay (src/lib/sales-coverage.ts readCoverage; ay yoksa liste ayın tamamı): eski kasa notunun "… tarihine kadar"ı
    * yeni yüklemenin değiştireceği ya da ekleneceği listenin günüdür. "Tümü"de Marina'nın listesinin günü ya da son
    * yükleyenin ortak kaydı değil
    */

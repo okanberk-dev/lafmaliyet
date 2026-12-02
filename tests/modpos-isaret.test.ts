@@ -4,7 +4,7 @@
 // - uç her istekte (200, 400, 401, 409, 503, 500) tek günlük satırı yazar; sır yok; yanıtın biçimi değişmez;
 // - işaretin biçimi kasa sözleşmesine uyar, kararlıdır, girdilerden biri değişince değişir;
 // - bağlantı yanıtına `modpos` yalnız eklenir, özete (`surum`) girmez, okunamazsa alan gitmez;
-// - Ayarlar › ModPOS geçmişi kartının şube satırı (aldı / henüz almadı / yeni içe aktarmayı henüz almadı).
+// (MK4-c: Ayarlar › Eski kasa geçmişi kartının "kasaların aldığı" satırı kalktı; kasanın son çekimi hâlâ yazılır.)
 // Veritabanında: tests/modpos-isaret-db.test.ts.
 // Çalıştırma: npx tsx --test tests/modpos-isaret.test.ts
 
@@ -21,9 +21,7 @@ import {
   modposIsaret,
   modposKapsamOzeti,
   modposKasaKey,
-  modposKasaSatiri,
   readModposKasa,
-  saatEki,
   type ModposIsaretGirdisi,
 } from "../src/lib/asilpos/modpos-isaret";
 import type { ModposDaysData } from "../src/lib/asilpos/modpos-gunler";
@@ -91,42 +89,6 @@ test("günlük satırı: kalıp, kaynak sayıları; boş değer '-' ya da 0", ()
     modposGunlukSatiri({ anahtar: null, sube: null, durum: 401 }),
     "[asilpos modpos] anahtar=- sube=- durum=401 gun=0 kaynak=kasa_raporu:0,foy:0,ice_aktarim:0 gecis=- urun=0",
   );
-});
-
-test("saatin bulunma eki", () => {
-  const cases: [string, string][] = [
-    ["23:15", "'te"],
-    ["10:30", "'da"],
-    ["09:00", "'da"],
-    ["00:00", "'da"],
-    ["12:00", "'de"],
-    ["23:00", "'te"],
-    ["07:40", "'ta"],
-    ["08:20", "'de"],
-    ["08:50", "'de"],
-    ["08:06", "'da"],
-    ["08:01", "'de"],
-    ["08:04", "'te"],
-    ["08:07", "'de"],
-    ["08:09", "'da"],
-  ];
-  for (const [hhmm, ek] of cases) assert.equal(saatEki(hhmm), ek, hhmm);
-});
-
-test("kartın şube satırı: aldı, henüz almadı, yeni içe aktarmayı henüz almadı; panelin iç adı geçmez", () => {
-  const kayit = { at: "2026-11-29T20:20:00.000Z", gun: 143, isaret: "aaaaaaaaaaaaaaaa" };
-  const aldi = modposKasaSatiri({ name: "Tuzla", kayit, isaret: "aaaaaaaaaaaaaaaa", zaman: "29.11.2026 23:20" });
-  assert.deepEqual(aldi, { tone: "ok", text: "Tuzla kasası bu geçmişi 29.11.2026 23:20'de aldı (143 gün)" });
-  assert.deepEqual(modposKasaSatiri({ name: "Marina", kayit: null, isaret: "aaaaaaaaaaaaaaaa", zaman: "" }), { tone: "mute", text: "Marina: Kasa henüz almadı" });
-  const yeni = modposKasaSatiri({ name: "Tuzla", kayit, isaret: "bbbbbbbbbbbbbbbb", zaman: "29.11.2026 23:15" });
-  assert.equal(yeni.tone, "warn");
-  assert.equal(yeni.text, "Tuzla kasası bu geçmişi 29.11.2026 23:15'te aldı (143 gün). Kasa yeni içe aktarmayı henüz almadı; en geç 10 dakika içinde alır");
-  // İşaretlerden biri okunamadıysa son alım olduğu gibi
-  assert.equal(modposKasaSatiri({ name: "Tuzla", kayit, isaret: null, zaman: "29.11.2026 23:20" }).tone, "ok");
-  assert.equal(modposKasaSatiri({ name: "Tuzla", kayit: { ...kayit, isaret: null }, isaret: "bbbbbbbbbbbbbbbb", zaman: "29.11.2026 23:20" }).tone, "ok");
-  const src = read("src/lib/asilpos/modpos-isaret.ts") + read("src/app/panel/ayarlar/modpos-gecmis-card.tsx");
-  // Görünen metinlerde panelin iç adı yok (yalnız kod yorumları ve yollar dışında: metin dizgilerinde)
-  for (const s of src.match(/"[^"\n]*"|`[^`\n]*`/g) ?? []) assert.doesNotMatch(s, /lafmaliyet|ladmin/i, s);
 });
 
 test("uç: her istekte tek günlük satırı (200, 400, 401, 409, 503, 500); sır yok; yanıtın biçimi aynı; işaret yalnız kasa kaydında", async () => {

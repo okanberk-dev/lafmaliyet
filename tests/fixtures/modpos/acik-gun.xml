@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Kitapçığın (docs/modpos-kasa-foyu-api.md §5) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
+  Kitapçığın (docs/arsiv/modpos-kasa-foyu-api.md §5) öğe yapısına göre ELLE yazıldı; kafenin verisi değil.
   Açık gün: bugünün tarihi istenmiş, kasa henüz kapanmamış (durum ACIK, kapanış boş), nakit mutabakatı anlık
   (dayanak CANLI, sayım yok), uyarı GUN_ACIK. Z no henüz yok (boş öğe), kişi sayısı boş, defter girilmemiş.
 -->

@@ -1,10 +1,10 @@
 // Satışlar ekranının saf yardımcıları (tarayıcıda ve testlerde çalışır; sunucu ya da React gerekmez).
-// Açık gün sınırı, kâr marjı renk ölçeği (en düşük, ortanca, en yüksek), içe aktarma önizlemesi ve
+// Açık gün sınırı, kâr marjı renk ölçeği (en düşük, ortanca, en yüksek) ve
 // eşleştirme önerileri burada; sales-client.tsx yalnızca bunları gösterir.
 
 import { daysInMonth } from "@/lib/calc/engine";
 import { parseNumberTR } from "@/lib/calc/expr";
-import { createPosMappingIndex, posMatchKey } from "@/lib/calc/pos-paste";
+import { posMatchKey } from "@/lib/calc/pos-paste";
 import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { listDiscount, type AsilposListPart } from "@/lib/cash-month";
 import { money, monthLabel, num, pct } from "@/lib/format";
@@ -150,7 +150,7 @@ export function kasaHint(f: MonthField, kasa: { values: Record<MonthField, numbe
   if (!kasa || v === null) return null;
   const t = kasa.till;
   if (mode === "kasa") {
-    // Yedek günler de rakam verir (AsilPOS gün sonu G6, ModPOS föyü; docs/MODPOS-API.md › Ay rakamına yedek): payda
+    // Yedek günler de rakam verir (AsilPOS gün sonu G6, ModPOS föyü; docs/arsiv/MODPOS-API.md › Ay rakamına yedek): payda
     // raporlu gün + AsilPOS günü + föy günü. Föyde indirim yok: o günler indirimin paydasında girilmemiş görünür. Ayın
     // bütün satırları föyse (raporlar başlamadan önceki ay) kaynak "ModPOS föyünden"
     const asilpos = t.asilpos?.length ?? 0;
@@ -248,7 +248,7 @@ export function marginLevelLabel(v: number, s: MarginScale): string | null {
   return null;
 }
 
-// ---------------------------------------------------------------- İçe aktarma önizlemesi
+// ---------------------------------------------------------------- Eşleme ve ürün tipleri
 
 export interface MappingLite {
   posName: string;
@@ -264,38 +264,6 @@ export interface ProductLite {
   name: string;
   size: string;
   active: boolean;
-}
-
-export type PreviewStatus = "matched" | "service" | "legacy" | "new";
-
-/**
- * Yüklenecek satırların hafızadaki eşleşmesi. Anahtar posMatchKey: büyük/küçük harf ve I/İ farkı
- * yok sayılır ("Iced Americano Medium" = "ICED AMERICANO MEDİUM"). Sunucudaki importSales aynısını yapar.
- */
-export function previewMatches<R extends { posName: string }>(rows: R[], mappings: MappingLite[], products: ProductLite[]) {
-  const index = createPosMappingIndex(mappings);
-  const byId = new Map(products.map((p) => [p.id, p]));
-  return rows.map((r) => {
-    const m = index.get(r.posName);
-    const p = m?.productId ? byId.get(m.productId) : undefined;
-    const status: PreviewStatus = m?.isService ? "service" : p ? "matched" : m?.legacy ? "legacy" : "new";
-    return { ...r, status, label: m?.isService ? "HİZMET" : p ? `${p.name} · ${p.size}` : m?.legacy && !p ? "Eski ürün" : null };
-  });
-}
-
-/**
- * "Yenisiyle değiştir" kipinde yüklemeden önce sorulacak onay: ayın mevcut satırları silinir. Eklemede ya da boş
- * ayda soru yok (null). Tek dokunuşla 125 satırın gitmesin diye telefonda da masaüstünde de sorulur.
- */
-export function replaceConfirm(o: { mode: "replace" | "append"; lineCount: number; newCount: number; label: string }) {
-  if (o.mode !== "replace" || o.lineCount <= 0) return null;
-  return {
-    title: `${o.label}: ${num(o.lineCount)} satır değiştirilsin mi?`,
-    description:
-      `Bu aydaki ${num(o.lineCount)} satış satırı silinir, yerine okunan ${num(o.newCount)} satır yüklenir. Satırlarda elle yapılan ` +
-      "düzeltmeler ve notlar da gider; eşleştirme hafızası ve ay bilgileri (POS ciro, açık gün) kalır. Eklemek için “Koru, üstüne ekle”yi seçin.",
-    confirmLabel: `${num(o.lineCount)} satırı değiştir`,
-  };
 }
 
 // ---------------------------------------------------------------- Eşleştirme önerisi
@@ -392,23 +360,6 @@ export function collectSuggestions<R extends { id: number; posName: string; matc
     out.push({ row, product });
   }
   return out;
-}
-
-// ---------------------------------------------------------------- Dosya yükleme
-
-/**
- * Satış raporu dosyasının üst sınırı. Dosya Server Action ile gider: next.config'teki serverActions.bodySizeLimit
- * (4,5 MB; varsayılan 1 MB) ve Vercel'in 4,5 MB istek sınırı içinde form payı kalsın. İstemci göndermeden, sunucu
- * okumadan bakar; sınırı aşan istek sunucuya hiç gitmez (yoksa eylem 413 ile düşer, alan "Okunuyor…"da kalırdı).
- */
-export const SALES_FILE_MAX_MB = 4;
-export const SALES_FILE_MAX_BYTES = SALES_FILE_MAX_MB * 1024 * 1024;
-
-/** Dosya gönderilemezse nedeni (boş ya da sınırı aşıyor), gönderilebilirse null */
-export function salesFileProblem(size: number): string | null {
-  if (!size) return "Dosya boş";
-  if (size > SALES_FILE_MAX_BYTES) return `Dosya ${SALES_FILE_MAX_MB} MB'tan büyük olamaz. Satırları kopyalayıp “Yapıştır” ile de ekleyebilirsiniz.`;
-  return null;
 }
 
 /**

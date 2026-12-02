@@ -135,7 +135,7 @@ test("sade metin: her cevap en çok 800, her adım en çok 500 harf (hesap yönt
     const len = answer(id).length;
     assert.ok(len <= 800, `${id}: ${len} harf`);
   }
-  assert.equal(ROUTINE_BODIES.length, 6);
+  assert.equal(ROUTINE_BODIES.length, 5);
   for (const r of ROUTINE_BODIES) assert.ok(r.text.length <= 500, `${r.title}: ${r.text.length} harf`);
 });
 

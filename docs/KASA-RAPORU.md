@@ -777,7 +777,7 @@ silinen rapor ayın rakamını hemen değiştirir.
 - **Eski kasa föyü yedeği** (isteğe bağlı, varsayılan kapalı; şube ayarı `modpos`; ekrandaki anahtarı 29 Kasım 2026'da kaldırıldı, değer okunur):
   açıkken raporu ve AsilPOS gün sonu olmayan günün kapanmış eski kasa kaydı aynı kuralla aya girer (ciro, kart, yemek
   kartı, ödenmez; indirim föyde yok). Raporlar başlamadan önceki föy günleri "rapor yok" sayılmaz. Ayrıntı:
-  [MODPOS-API.md](MODPOS-API.md) › Ay rakamına yedek.
+  [MODPOS-API.md](arsiv/MODPOS-API.md) › Ay rakamına yedek.
 - laffogato.net'in online satırı (kasadan geçmez) hiçbir rakama girmez.
 - **Sabit giderin günü:** açık gün kasadan geldiğinde kira, maaş ve öteki aylık kalemler Gelir-gider'de açık gün
   sayısıyla değil, raporların kapsadığı takvim günüyle bölünür (biten ayda ayın tamamı, süren ayda dünün sonuna kadar):
@@ -785,18 +785,18 @@ silinen rapor ayın rakamını hemen değiştirir.
   kalemler (personel yemeği) açık günle çarpılır. Açık gün elle yazıldıysa açık gün ÷ ayın gün sayısı.
   Oran hiçbir zaman 1'i aşmaz (iki şube aynı gün açıkken de). Biten ay ayın sonuna kadar sayılır: ayın 1'inde 00:00 ile
   05:00 arasında son günün raporu daha beklenirken de kira ve maaş tam ay (denetim 13 Kasım HM-10). Genel bakış'ta "Bu ay düşülen sabit gider" kutusu "Ayın geçen günü (16 / 31 gün)" yazar.
-- **Ay ortasında yüklenen satış listesi:** Satışlar'da liste yüklerken süren ayda "Liste hangi güne kadar?" sorulur
+- **Ay ortasında yüklenmiş satış listesi** (eski kasa listesi dosya yüklemesi MK4-c'de, 2 Aralık 2026'da kalktı; yüklenmiş
+  listeler ve kapsam kayıtları durur, okunur): süren ayda listenin son günü "Liste hangi güne kadar?" ile kaydedilmişti
   (varsayılan dün; `integration_state › sales.coverage`). Kasa raporları o günden ileri gittiyse listeye dayanan
   hesaplar listenin günleriyle yapılır: liste ↔ POS karşılaştırması (Satışlar'ın ay bilgisi kutusu, Tutarlılık, uyarı)
   o günlerin Z toplamı ve indirimiyle, Genel bakış'ın günlük ortalaması listenin açık günüyle, reçeteye göre kârın
   sabit gideri ve online satışı o günlere düşen payla, "ayda …" adetleri listenin açık günüyle. Ay bitince ayın
-  tamamının listesi yüklenir; biten aya yüklenen liste ayın tamamı sayılır (kayıt silinir), Ayı temizle de siler
-  (yalnız ayda hiçbir şubenin listesi kalmadıysa: Ayı temizle gösterilen şubenin listesini siler; [SUBE.md](SUBE.md)). Listenin
-  son günü şube şube de yazılır (`sales.coverage.sube`): şube seçiliyken bu hesaplar şubenin kendi listesinin son gününü
+  tamamının listesi yüklenirdi; biten aya yüklenen liste ayın tamamı sayılırdı (kayıt silinirdi). Listenin
+  son günü şube şube de tutulur (`sales.coverage.sube`): şube seçiliyken bu hesaplar şubenin kendi listesinin son gününü
   okur, öteki şubenin aynı aya yüklemesi onu ezmez; ortak kayıt yalnız "Tümü" içindir ([ASILPOS.md](ASILPOS.md) › Günlük
   satış › Şubenin kendi kaydı).
   **AsilPOS'a geçildiyse** (Ayarlar › AsilPOS › geçiş günü) bu kural geçiş gününden önceki aylar içindir: geçiş ayında
-  liste ay bittikten sonra da en çok geçiş gününden önceki güne kadar sayılır, sonraki aylara liste yüklenmez (satışlar
+  liste ay bittikten sonra da en çok geçiş gününden önceki güne kadar sayılır, sonraki aylar için liste yoktur (satışlar
   her gün sonunda AsilPOS'tan gelir). Ayrıntı: [ASILPOS.md › Günlük satış](ASILPOS.md#günlük-satış-aylık-model).
 - Kasa sayfasının ay görünümünde tek satır: "Bu ayın açık gün ve cirosu kasa raporlarından → Satışlar". Genel
   bakış'ta POS cirosu "· kasa raporlarından"; dışa aktarımın (.xlsx) Ay Bilgileri sayfasında "Kartlı satış oranı" ve "Kasa
@@ -993,8 +993,8 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   içinde kalır (`kasaMonthOptions`). Seçici panelin ortak ay seçicisidir (`MonthPicker`: telefonda 16px yazı, dokunmatikte
   44px; öbür parametreler korunur). Şubenin en eski günü okunamazsa seçici gizlenir, önceki ay oku eskisi gibi sınırsız
   kalır (`kasaPrevMonth`). "Tümü"de her şubenin bölümü kendi listesiyle; ay ikisinde de aynı `?ay=`.
-- **Eski kasadan içe aktarılan günler (30 Kasım 2026; sahibin isteği: "detaylı içerikleri görünsün"):** Ayarlar › eski kasa
-  geçmişi ile içe aktarılan gün ([ASILPOS.md › eski kasa geçmişini içe aktarma](ASILPOS.md#modpos-geçmişini-içe-aktarma-29-kasım-2026)),
+- **Eski kasadan içe aktarılan günler (30 Kasım 2026; sahibin isteği: "detaylı içerikleri görünsün"):** Eski kasadan
+  içe aktarılmış gün (içe aktarma ekranı MK4-c'de kalktı, veri ve bu okuma durur; [ASILPOS.md › eski kasa geçmişini içe aktarma](ASILPOS.md#eski-kasa-geçmişini-içe-aktarma-29-kasım-2026-ekran-mk4-cde-kalktı)),
   kasa raporu ve kapanmış föyü olmayan günde "Rapor girilmedi" yerine **salt okunur** satır olarak çizilir: ciro, nakit,
   kart, yemek kartı, online, diğer, indirim (bilinmiyorsa "bilinmiyor"), ödenmez / ikram, fiş sayısı, Z no ve KDV dökümü
   (oran, matrah, KDV), **Eski kasadan içe aktarıldı** etiketiyle. Saklanan KDV dökümü yoksa ya da ciroyu kuruşu kuruşuna
@@ -1015,7 +1015,7 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   (mali) toplamı: 381.809 ₺ · 28 / 30 gün · eski kasa toplamından %11 az" ve "KDV: %10 34.710 ₺ · %20 0 ₺" (KDV dökümü
   eksik günler "Yazarkasa KDV dökümü eksik: 2 gün"). Yalnız bilgidir; ay bilgisine ve hiçbir hesaba girmez (`okcMonth`;
   muhasebeci paketinin Z KDV dökümü de buradan). Nakit planının KDV tahmini 27 Kasım 2026'da Vergi bölümüyle kalktı.
-- **Eski kasa kaydı** (föy; [MODPOS-API.md](MODPOS-API.md) › Nerede görünür): eski kasa günlerinde gün görünümünde (`?gun=`),
+- **Eski kasa kaydı** (föy; [MODPOS-API.md](arsiv/MODPOS-API.md) › Nerede görünür): eski kasa günlerinde gün görünümünde (`?gun=`),
   kasa raporu formunun altında iki bölüm: **Eski kasa kaydı** (föyün ayrıntısı: ciro, adisyon ve ortalaması, kişi başı, ödeme
   dağılımı, nakit kasa, ödeme yöntemleri ve banka kırılımı, giderler, cari tahsilatlar, ara kasalar) ve **Panelde yazılan
   rapor** (panelde yazılan raporun ayrıntısı: Z, ödemeler, nakit kasa ve devir zinciri, kart ve yazarkasa, kasadan çıkanlar,

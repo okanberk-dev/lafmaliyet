@@ -283,7 +283,7 @@ test("AsilPOS'tan doldur: personelin okuyucusu yalnız Z, yazarkasadan geçmeyen
 });
 
 /**
- * ModPOS kasa föyü (docs/MODPOS-API.md › Nerede görünür) yalnız yöneticinin Kasa ekranında: personele giden kaynaklarda
+ * ModPOS kasa föyü (docs/arsiv/MODPOS-API.md › Nerede görünür) yalnız yöneticinin Kasa ekranında: personele giden kaynaklarda
  * föyün anahtarları yok. Kasa sayfası (yönetici dalı) ve zil (yönetici dalı) iki role çizer: sayfanın dalları
  * tests/modpos-kasa.test.ts'te, çalışan sunucunun yükü scripts/personel-sizinti.ts'te aynı listeyle taranır
  */

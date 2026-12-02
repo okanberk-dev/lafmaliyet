@@ -102,8 +102,8 @@ test("kaynak: Satışlar'ın ay bilgisi 'Tümü'de birden çok kasa açıkken ş
   const ask = page.indexOf("{model.ds.monthTotalsLocked && tills.length > 1 ? (");
   assert.ok(ask > 0 && ask < page.indexOf("<MonthInfoForm"), "soru formdan önce");
   assert.match(page, /title="Hangi şubenin ay bilgisi\?"/);
-  // Ayı temizle onayı sunucunun denetlediği sayıyı gösterir
-  assert.match(read("src/app/panel/satislar/sales-client.tsx"), /\{num\(clearCount\)\} \{asilpos \? "eski kasa" : "satış"\} satırı silinecek\./);
+  // MK4-c: "Ayı temizle" ve onay penceresi kalktı
+  assert.doesNotMatch(read("src/app/panel/satislar/sales-client.tsx"), /clearCount|satırı silinecek/);
 });
 
 test("kaynak: Dışa aktar düğmesi ekranın şubesini gönderir; dosya kapsamı yazar, sekmeler alanlarının kipiyle", () => {

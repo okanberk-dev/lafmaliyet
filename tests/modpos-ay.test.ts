@@ -1,4 +1,4 @@
-// ModPOS kasa föyü ay rakamına yedek (docs/MODPOS-API.md › Ay rakamına yedek; src/lib/cash-month.ts): ayar açıkken kasa
+// ModPOS kasa föyü ay rakamına yedek (docs/arsiv/MODPOS-API.md › Ay rakamına yedek; src/lib/cash-month.ts): ayar açıkken kasa
 // raporu (ve AsilPOS gün sonu) olmayan günün kapanmış föyü ayın açık gün, ciro, ödenmez ve kart payına girer; gün yine
 // "rapor yok" sayılır, rapor ve AsilPOS kazanır, indirim bilinmez, raporlar başlamadan önceki föy günleri eksik aranmaz.
 // ModPOS satırı yokken (ayar kapalı) çıktı bugünküyle birebir aynıdır: altın dosya

@@ -207,7 +207,7 @@ test("G6: raporsuz AsilPOS günü ayın rakamına girer, gün yine 'rapor yok'; 
   // Çok şube: her kasa kendi geçiş gününden (R1)
   assert.match(loader, /const tills = Object\.entries\(await loadSwitchDays\(db\)\)\.filter\(/);
   assert.match(loader, /if \(!tills\.length\) return \[\];/);
-  // ModPOS föyü (ay rakamına yedek) AsilPOS'tan da sonra gelir: rapor > AsilPOS > ModPOS (docs/MODPOS-API.md › Ay rakamına yedek)
+  // ModPOS föyü (ay rakamına yedek) AsilPOS'tan da sonra gelir: rapor > AsilPOS > ModPOS (docs/arsiv/MODPOS-API.md › Ay rakamına yedek)
   // Öncelik şube içinde (tillKey: şube, gün): "Tümü"de bir şubenin raporu öteki şubenin aynı günkü yedek satırını düşürmez
   assert.match(loader, /\.\.\.asilpos\.filter\(\(r\) => !have\.has\(tillKey\(r\)\)\),\n\s+\.\.\.modpos\.filter\(\(r\) => !taken\.has\(tillKey\(r\)\) && r\.date >= \(runFrom\.get\(r\.branchId \?\? ""\) \?\? ""\)\),/);
   const dataset = read("src/server/data/dataset.ts");

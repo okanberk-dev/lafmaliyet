@@ -136,7 +136,8 @@ test("kasa kartları: tek şubede o şubenin kasası, kullanmayan şubede 'Bu ş
 
 test("kaynak: Ayarlar kasa kartlarına seçimi ve kütüğü verir; kullanılmayan kartta durum okunmaz", () => {
   const page = read("src/app/panel/ayarlar/page.tsx");
-  assert.match(page, /scope=\{scope\}\n\s+branches=\{branches\}\n\s+\/>\n\s+<ModposHistoryCard branches=\{branches\} \/>/);
+  assert.match(page, /scope=\{scope\}\n\s+branches=\{branches\}\n\s+\/>\n\s+<PhotoReadingCard \/>/);
+  assert.doesNotMatch(page, /ModposHistoryCard|modpos-gecmis/, "MK4-c: Eski kasa geçmişi kartı kalktı");
   assert.doesNotMatch(page, /<ModposCard\b|modposCardView/);
   const asilpos = read("src/app/panel/ayarlar/asilpos-card.tsx");
   assert.ok(asilpos.indexOf('if (view.kind === "elsewhere") return <PosElsewhereCard id="asilpos"') < asilpos.indexOf("loadAsilposCard("), "satıra inen kart AsilPOS'u okumaz");

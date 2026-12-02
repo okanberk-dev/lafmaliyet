@@ -3,8 +3,9 @@ import { periodKasa, salesMonthKasa } from "@/lib/asilpos/kasa";
 
 /*
  * Ayın ürün satışlarının kaynağı, tek yerden (docs/planlar/ux-sade.md §10, K20): ekranların hiçbiri "satış = ay sonunda
- * elle yüklenen ModPOS raporu" varsaymaz; "yükleyin" diyen her metin `missing`'i, Satışlar'ın yükleme kartı ve Genel
- * bakış'ın "Satış raporu" işi `manual`'ı okur. Bugün `salesMonthKasa` üstüne kurulur (ModPOS raporu, AsilPOS, geçiş ayı).
+ * elle yüklenen ModPOS raporu" varsaymaz; satış verisi yokken söylenen her metin `missing`'i, Satışlar'ın eski kasa notu ve
+ * Genel bakış'ın "Satış raporu" işi `manual`'ı okur. MK4-c: eski kasa ürün listesi artık yüklenmez; yüklenmiş aylar
+ * salt okunur durur (`manual` "ayın kaynağı eski kasa listesi" demek, yüklemek değil). Bugün `salesMonthKasa` üstüne kurulur (ModPOS raporu, AsilPOS, geçiş ayı).
  *
  * ModPOS bağlantısı (API) geldiğinde (docs/planlar/KALAN-ISLER.md "ModPOS bağlantısı"): bağlantının yazdığı aylar
  * `connectedMonths` olarak verilir, o aylar "ModPOS bağlantısı" olur ve bütün ekranlar kendiliğinden ona döner. Aynı ay
@@ -18,11 +19,11 @@ export interface SalesSource {
   kind: SalesSourceKind;
   /** Kısa ad: "ModPOS raporu" · "AsilPOS" · "ModPOS raporu + AsilPOS" · "ModPOS bağlantısı" */
   label: string;
-  /** Başlığın altındaki tek satır (PageHeader `meta`): "Satışlar: ModPOS raporu (ay sonunda elle yüklenir)" … */
+  /** Başlığın altındaki tek satır (PageHeader `meta`): "Satışlar: eski kasa raporu (salt okunur)" … */
   line: string;
-  /** Satış verisi yokken ne yapılır (cümle, sonda nokta yok): "Satışlar'a ürün satış raporunu yükleyin" … */
+  /** Satış verisi yokken durum (cümle, sonda nokta yok): "bu ayın eski kasa ürün listesi yok ve artık yüklenmez" … */
   missing: string;
-  /** Elle yükleme bu ayın kaynağı mı (Satışlar'ın yükleme kartı, Genel bakış'ın "Satış raporu" işi, düğme etiketleri) */
+  /** Ayın kaynağı eski kasa ürün listesi mi (Genel bakış'ın "Satış raporu" işi, düğme etiketleri; liste artık yüklenmez) */
   manual: boolean;
 }
 
@@ -50,20 +51,20 @@ export function salesSourceOf(
     return { kind: "asilpos", label: "AsilPOS", line: "Satışlar: AsilPOS (her gece kendiliğinden)", missing: "AsilPOS gün sonları her gece gelir", manual: false };
   }
   if (kasa.source === "gecis") {
-    // Geçiş ayı: geçiş gününden önceki günlerin ModPOS raporu elle yüklenir, sonrası AsilPOS'tan gelir
+    // Geçiş ayı: geçiş gününden önceki günlerin eski kasa listesi (yüklenmişse), sonrası AsilPOS'tan gelir
     return {
       kind: "gecis",
       label: "Eski kasa raporu + AsilPOS",
       line: `Satışlar: ${kasa.long}`,
-      missing: "Satışlar'a geçiş gününden önceki günlerin eski kasa raporunu yükleyin; AsilPOS gün sonları her gece gelir",
+      missing: "geçiş gününden önceki günlerin eski kasa listesi yok ve artık yüklenmez; AsilPOS gün sonları her gece gelir",
       manual: true,
     };
   }
   return {
     kind: "modpos-rapor",
     label: "Eski kasa raporu",
-    line: "Satışlar: eski kasa raporu (ay sonunda elle yüklenir)",
-    missing: "Satışlar'a ürün satış raporunu yükleyin",
+    line: "Satışlar: eski kasa raporu (salt okunur)",
+    missing: "bu ayın eski kasa ürün listesi yok ve artık yüklenmez",
     manual: true,
   };
 }

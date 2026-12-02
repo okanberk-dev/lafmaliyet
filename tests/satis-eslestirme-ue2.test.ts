@@ -13,7 +13,7 @@ import { netSalesBreakdown } from "../src/app/panel/dashboard-breakdowns";
 import { dashboard } from "../src/lib/calc/insights";
 import { salesBreakdowns, salesListHref, type SalesMonth } from "../src/app/panel/satislar/breakdowns";
 import { matchInfo, MATCH_INFO_LABEL, salesSiteBound } from "../src/app/panel/satislar/match-info";
-import { collectSuggestions, previewMatches, suggestNewProduct } from "../src/app/panel/satislar/sales-logic";
+import { collectSuggestions, suggestNewProduct } from "../src/app/panel/satislar/sales-logic";
 import { resolvePosLine, siteSlotKey } from "../src/lib/asilpos/day";
 import { ALL_BRANCHES, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { createModel, type SalesLineCalc } from "../src/lib/calc/engine";
@@ -94,15 +94,6 @@ test("Yeni ürün önerisi: büyük harfle gelen ad düzgün yazıma, sondaki bo
   assert.deepEqual(suggestNewProduct({ posName: "M", qty: 1, revenue: 10 }).name, "M");
   // AsilPOS satırında indirimden önceki liste değeri (brüt) fiyatın dayanağı
   assert.equal(suggestNewProduct({ posName: "HİNDİ FÜMELİ SANDVİÇ", qty: 4, revenue: 1_260, gross: 1_400 }).price, 350);
-});
-
-test("İçe aktarma önizlemesi: eski ürün olarak bırakılan ad 'yeni ad' sayılmaz", () => {
-  const rows = [{ posName: "L'AF CHOCOLATE LARGE" }, { posName: "WAFFLE" }];
-  const mappings = [{ posName: "L'AF CHOCOLATE LARGE", productId: null, isService: false, legacy: true }];
-  const [legacy, fresh] = previewMatches(rows, mappings, []);
-  assert.equal(legacy.status, "legacy");
-  assert.equal(legacy.label, "Eski ürün");
-  assert.equal(fresh.status, "new");
 });
 
 test("Toplu öneri eski ürün olarak bırakılan satıra uygulanmaz", () => {

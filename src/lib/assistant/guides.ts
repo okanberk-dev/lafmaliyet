@@ -265,12 +265,12 @@ export const OP_GUIDES: readonly OpGuide[] = [
   {
     id: "ciro-satis",
     kind: "rehber",
-    topic: "Ayın cirosu, satış içe aktarma, elle satış satırı",
-    keywords: ["ciroyu değiştir", "satış içe aktar", "modpos dosyası", "ay bilgileri", "açık gün sayısı"],
+    topic: "Ayın cirosu, açık gün, elle satış satırı",
+    keywords: ["ciroyu değiştir", "ay bilgileri", "açık gün sayısı", "elle satır"],
     why: "Ciroyu ve kârı doğrudan değiştirir; şube çerezden gelir; toplu ya da silmeli işler.",
     path: "/panel/satislar",
-    steps: ["Satışlar › ayı ve şubeyi seçin.", "Ay bilgileri / Satır ekle / İçe aktar › Kaydet."],
-    actions: ["setMonthField", "saveMonthInfo", "saveLine", "importSales", "parseSalesFile"],
+    steps: ["Satışlar › ayı ve şubeyi seçin.", "Ay bilgileri / Satır ekle › Kaydet. (Eski kasa ürün listesi artık yüklenmez; yüklenmiş aylar salt okunur durur.)"],
+    actions: ["setMonthField", "saveMonthInfo", "saveLine"],
   },
   {
     id: "onay-kararlari",

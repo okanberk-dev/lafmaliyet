@@ -379,7 +379,7 @@ export function pickFormBranch(o: {
 
 /**
  * Formun gösterdiği kapsam (sayfa çizilirken seçili olan: şube kimliği ya da "hepsi") ile eylem anındaki seçim tutuyor
- * mu. Kapsamla silen yazımlar (Satışlar › Ayı temizle) bunu sorar: çerez sekmeler arasında ortaktır, Marina'nın
+ * mu. Kapsamla silen yazımlar (Satışlar › Ayı temizle, MK4-c'de kalktı; `assertShownScope`) bunu sorardı: çerez sekmeler arasında ortaktır, Marina'nın
  * penceresi "Tümü"de onaylanınca iki şubenin listesi giderdi. Tutarsa null
  */
 export function shownScopeError(shown: unknown, current: BranchScope): string | null {

@@ -1,11 +1,10 @@
 // Satışlar ve Gelir-gider'in ay yazımları formun şubesine (24 Kasım 2026 şube kapsamı, plan › A1.1 ve A1.2;
 // docs/SUBE.md › Yazarken hangi şube), gerçek Postgres'te:
 //
-// - ay bilgisi, satış listesi ve elle satır formun gönderdiği şubeye iner; gönderim anındaki seçim (çerez; testte
-//   withBranchScope) yazımın şubesini seçmez;
+// - ay bilgisi ve elle satır formun gönderdiği şubeye iner; gönderim anındaki seçim (çerez; testte
+//   withBranchScope) yazımın şubesini seçmez (eski kasa liste yüklemesi ve "Ayı temizle" MK4-c'de kalktı);
 // - "Tümü"de birden çok kasa açıkken şubeyi göndermeyen yazım reddedilir (sessizce Tuzla'ya inmez);
 // - online kanal seçiliyken kasa satışı yazılmaz (ay "online" şubesine inmez);
-// - "Ayı temizle" pencerenin gösterdiği kapsamla siler: seçim başka sekmede değiştiyse ya da liste bu arada değiştiyse red;
 // - Gelir-gider'in ciro, açık gün ve ay notu hücreleri de aynı kapıdan (formun şubesi; Tümü'de not da kilitli).
 //
 // SATIS_SUBE_TEST_DATABASE_URL verilmezse atlanır. Bir Postgres sunucusunun adresi (veritabanı oluşturabilen kullanıcı):
@@ -22,8 +21,9 @@ import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { ALL_BRANCHES, BRANCH_REQUIRED, MONTH_TOTALS_LOCKED_TEXT, SCOPE_CHANGED } from "../src/lib/branches";
+import { ALL_BRANCHES, BRANCH_REQUIRED, MONTH_TOTALS_LOCKED_TEXT } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
+import { eskiListeYaz } from "./helpers/eski-liste";
 import { seedBranches } from "./helpers/subeler";
 
 const SERVER_URL = process.env.SATIS_SUBE_TEST_DATABASE_URL;
@@ -83,20 +83,20 @@ describe("Satışlar ve Gelir-gider: formun şubesi (veritabanında)", { skip: !
   const info = { month: MONTH, openDays: 30, posRevenue: 100_000, discounts: null, offRevenue: null, cardShare: null, note: null };
   const list = (name: string) => [{ posName: name, qty: 10, revenue: 1_000 }];
 
-  test("ay bilgisi, liste ve elle satır formun şubesine; seçim başka şubedeyken de", async () => {
+  test("ay bilgisi ve elle satır formun şubesine; seçim başka şubedeyken de", async () => {
     // Çerez Marina'da (başka sekmede değişti), form Tuzla'nın: hepsi Tuzla'ya
     const saved = await withBranchScope("marina", () => sales.saveMonthInfo({ ...info, branchId: "tuzla" }));
     assert.ok(saved.ok, JSON.stringify(saved));
-    const imported = await withBranchScope("marina", () => sales.importSales({ month: MONTH, lines: list("TUZLA LATTE"), mode: "replace", branchId: "tuzla" }));
+    const imported = await eskiListeYaz(db, { month: MONTH, lines: list("TUZLA LATTE"), branchId: "tuzla" });
     assert.ok(imported.ok, JSON.stringify(imported));
     const line = await withBranchScope("marina", () => sales.saveLine({ id: null, month: MONTH, posName: "TUZLA MOCHA", qty: 1, revenue: 100, branchId: "tuzla" }));
     assert.ok(line.ok, JSON.stringify(line));
     assert.deepEqual(await monthRows(), [{ b: "tuzla", pos: 100_000, days: 30, note: null }]);
     assert.deepEqual(await linesOf("tuzla"), ["TUZLA LATTE", "TUZLA MOCHA"]);
     assert.deepEqual(await linesOf("marina"), [], "Marina'ya liste inmedi");
-    // "Yenisiyle değiştir" yalnız formun şubesinin listesini değiştirir
-    assert.ok((await withBranchScope(ALL_BRANCHES, () => sales.importSales({ month: MONTH, lines: list("MARINA LATTE"), mode: "replace", branchId: "marina" }))).ok);
-    assert.ok((await withBranchScope("marina", () => sales.importSales({ month: MONTH, lines: list("TUZLA FLAT WHITE"), mode: "replace", branchId: "tuzla" }))).ok);
+    // Bir şubenin listesini yeniden yazmak öteki şubenin listesine dokunmaz
+    assert.ok((await eskiListeYaz(db, { month: MONTH, lines: list("MARINA LATTE"), branchId: "marina" })).ok);
+    assert.ok((await eskiListeYaz(db, { month: MONTH, lines: list("TUZLA FLAT WHITE"), branchId: "tuzla" })).ok);
     assert.deepEqual(await linesOf("tuzla"), ["TUZLA FLAT WHITE"]);
     assert.deepEqual(await linesOf("marina"), ["MARINA LATTE"]);
     // Şubeyi göndermeyen eski sekme tek şube seçiliyken o şubeye yazar
@@ -106,15 +106,13 @@ describe("Satışlar ve Gelir-gider: formun şubesi (veritabanında)", { skip: !
 
   test("'Tümü'de şubesiz yazım reddedilir; kanal ve bilinmeyen şube de", async () => {
     for (const run of <(() => Promise<unknown>)[]>[
-      () => sales.importSales({ month: MONTH, lines: list("X"), mode: "replace" }),
       () => sales.saveMonthInfo(info),
       () => sales.saveLine({ id: null, month: MONTH, posName: "X", qty: 1, revenue: 1 }),
     ]) {
       assert.deepEqual(await withBranchScope(ALL_BRANCHES, run), { ok: false, error: BRANCH_REQUIRED });
     }
-    // Online kanal seçiliyken dört yazım (liste, ay bilgisi, elle satır, Gelir-gider cirosu) reddedilir
+    // Online kanal seçiliyken üç yazım (ay bilgisi, elle satır, Gelir-gider cirosu) reddedilir
     for (const run of <(() => Promise<unknown>)[]>[
-      () => sales.importSales({ month: MONTH, lines: list("X"), mode: "replace" }),
       () => sales.saveMonthInfo(info),
       () => sales.saveLine({ id: null, month: MONTH, posName: "X", qty: 1, revenue: 1 }),
     ]) {
@@ -124,33 +122,11 @@ describe("Satışlar ve Gelir-gider: formun şubesi (veritabanında)", { skip: !
     assert.equal(pnlOnline.ok, false);
     // Form kanalı gönderse de
     assert.deepEqual(await sales.saveMonthInfo({ ...info, branchId: "online" }), { ok: false, error: ONLINE_SALES });
-    assert.deepEqual(await sales.importSales({ month: MONTH, lines: list("X"), mode: "replace", branchId: "yok" }), {
+    assert.deepEqual(await sales.saveLine({ id: null, month: MONTH, posName: "X", qty: 1, revenue: 1, branchId: "yok" }), {
       ok: false,
       error: "Formun şubesi bulunamadı ya da kapalı; sayfayı yenileyin",
     });
     assert.deepEqual(await monthRows(), [], "hiçbir ay satırı açılmadı");
-    assert.equal((await db.select().from(s.salesLines)).length, 0);
-  });
-
-  test("Ayı temizle pencerenin kapsamıyla: seçim değiştiyse ya da satır sayısı tutmazsa red", async () => {
-    await sales.importSales({ month: MONTH, lines: list("TUZLA LATTE"), mode: "replace", branchId: "tuzla" });
-    await sales.importSales({ month: MONTH, lines: [...list("MARINA LATTE"), ...list("MARINA MOCHA")], mode: "replace", branchId: "marina" });
-    // Marina'nın penceresi açık, başka sekmede Tümü seçildi: hiçbir şey silinmez
-    assert.deepEqual(await withBranchScope(ALL_BRANCHES, () => sales.clearMonthSales(MONTH, { scope: "marina", count: 2 })), { ok: false, error: SCOPE_CHANGED });
-    // Pencerenin saydığı satır sayısı tutmuyor (liste bu arada değişti)
-    assert.deepEqual(await withBranchScope("marina", () => sales.clearMonthSales(MONTH, { scope: "marina", count: 1 })), {
-      ok: false,
-      error: "Ayın satırları bu arada değişti; sayfayı yenileyin.",
-    });
-    assert.deepEqual(await linesOf("marina"), ["MARINA LATTE", "MARINA MOCHA"]);
-    // Tutunca yalnız Marina'nınki gider; boşalan ay satırı kalkar, Tuzla'nınki kalır
-    const ok = await withBranchScope("marina", () => sales.clearMonthSales(MONTH, { scope: "marina", count: 2 }));
-    assert.deepEqual(ok, { ok: true, data: { deleted: 2, monthRemoved: true } });
-    assert.deepEqual(await linesOf("marina"), []);
-    assert.deepEqual(await linesOf("tuzla"), ["TUZLA LATTE"]);
-    assert.deepEqual((await monthRows()).map((r) => r.b), ["tuzla"]);
-    // "Tümü"de bütün şubeler (ekran da hepsini gösterir)
-    assert.ok((await withBranchScope(ALL_BRANCHES, () => sales.clearMonthSales(MONTH, { scope: ALL_BRANCHES, count: 1 }))).ok);
     assert.equal((await db.select().from(s.salesLines)).length, 0);
   });
 

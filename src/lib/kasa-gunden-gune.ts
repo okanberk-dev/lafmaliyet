@@ -8,7 +8,7 @@ import { addDays, shiftMonth } from "@/lib/reminders";
  * tests/kasa-modpos-gunleri.test.ts): ayın günleri, ay özeti, ay seçicinin ayları ve ModPOS'tan içe aktarılan günlerin
  * metinleri.
  *
- * İçe aktarılan ModPOS günü (Ayarlar › ModPOS geçmişi; docs/ASILPOS.md › ModPOS geçmişini içe aktarma) yalnız kasa raporu
+ * İçe aktarılmış ModPOS günü (Ayarlar › ModPOS geçmişi ekranı MK4-c'de kalktı, veri durur; docs/ASILPOS.md › Eski kasa geçmişini içe aktarma) yalnız kasa raporu
  * ve kapanmış föyü olmayan günde, salt okunur bilgi satırı olarak çizilir. Ay özetine (Z toplamı, kasa farkı, eksik /
  * fazla, rapor girilen gün) ve ay rakamına GİRMEZ: özet yalnız ayın kasa raporlarından (monthTotals), ay rakamı
  * Satışlar'dan (tillRows; ModPOS'un ay rakamı). İçe aktarılanlar ay başlığında ayrı tek satırdır (importedMonthLine).

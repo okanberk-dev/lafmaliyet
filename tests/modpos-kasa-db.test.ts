@@ -1,4 +1,4 @@
-// Yöneticinin Kasa ekranının ModPOS föyü okuyucusu, gerçek Postgres'te (docs/MODPOS-API.md › Nerede görünür;
+// Yöneticinin Kasa ekranının ModPOS föyü okuyucusu, gerçek Postgres'te (docs/arsiv/MODPOS-API.md › Nerede görünür;
 // src/server/data/modpos-day.ts): saklanan föy günün Z özetiyle okunur, föyü olmayan ModPOS günü "henüz alınmadı" olur,
 // AsilPOS geçiş gününden itibaren gün AsilPOS'tur (o güne çekilmiş föy de okunmaz), ayın listesi tek sorguyla aynı sonucu
 // verir ve okuyucu ModPOS'a hiçbir zaman istek göndermez (günde 2 hak).

@@ -36,6 +36,20 @@ hücreleri `String(v)` ile); eski `packageSummary` testte referans. Kapalı ay �
 "1 Aralık 2026" beklentisi biçim denetimine çevrildi. Sürüm 0.8.3. Göç yok. Sıradaki: EX1 PR 10; sürüm 2'nin etkinleştirilmesi
 sahibin onayıyla.
 
+## MK4-c (2 Aralık 2026): eski kasa veri yükleme ekranları kalktı (dal mk4c-eski-kasa-yukleme-kaldir)
+
+Sürüm 0.9.0 (kaldırılan ekranlar kullanıcıya dönük). Tasarım: [modpos-veri-aktarimi.md](modpos-veri-aktarimi.md) §1.2 (R/W tablosu),
+§5.4 (b4'ün yalnız ekran kısmı öne alındı), §8-5. Kalkanlar: Satışlar › dosya yükleme / yapıştırma / "Ayı temizle" (`importSales`,
+`parseSalesFile`, `clearMonthSales`, `ImportCard`, `previewMatches`, `replaceConfirm`, `salesFileProblem`; yerine salt okunur
+`LegacyListNote`), Ayarlar › Eski kasa geçmişi (`modpos-gecmis-card/-client`, `actions/modpos-gecmis.ts`, `parseModposImport` ve
+yazma/geri alma işlevleri, `modposKasaSatiri`, `loadModposKasaDurumlari`), Site menüsü › Eski kasa adları (`site-names.tsx`,
+`applySiteNames`, `undoSiteNames`, toplu kayıt okuyucusu ve geri alma; tek kalemlik `renameSiteItem` kaldı). Kalanlar: veri ve
+okumalar (`loadImportedDays`, `listModposImports`), uç, Kasa ekranı, Komisyonlar, ay yedeği ayarı, Günlük işler'in eski adımı.
+Testler: yazıcı yardımcıları `tests/helpers/eski-liste.ts` ve `eski-gun.ts` (DB testleri eski eylem yerine veriyi doğrudan kurar),
+`tests/mk4c-yukleme-kalkti.test.ts` (kaynak taraması), `tests/mk4c-modpos-gunler-bayt-db.test.ts` (uç gövdesi SHA-256, kaldırma
+öncesi kodla alınmış). Karar: sözleşme gereği `MODPOS_NAME_LIST` ve `planRenames` yerinde (çağıranı yok; sitenin menü sözleşmesinde
+`modpos` alanı yok, kod doğrulandı: yalnız bu liste taşıyor). Göç yok. Sıradaki: MK4-b2.
+
 ## MK4-b1 (2 Aralık 2026): panelde eski kasa metinleri (dal mk4b1-eski-kasa-metinleri)
 
 Yalnız metin, sürüm 0.8.2: [modpos-veri-aktarimi.md](modpos-veri-aktarimi.md) §5.1 ve [envanter](modpos-veri-aktarimi-envanter.md) §1–§2.

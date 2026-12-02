@@ -7,56 +7,42 @@ import {
   ChevronDown,
   CircleCheck,
   CircleHelp,
-  ClipboardPaste,
   Coffee,
-  Eraser,
-  FileUp,
   ListChecks,
-  LoaderCircle,
   Mic,
   Pencil,
   Plus,
-  RotateCcw,
   Store,
   Trash2,
   Upload,
   Wand2,
-  X,
 } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { useMemo, useOptimistic, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { useMemo, useOptimistic, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { TlCounter } from "@/components/ui/animated-counter";
-import { EASE_OUT, SPRING_PRESS, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
+import { EASE_OUT, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { clearQuery, FilterBar, FilterChip, keepScroll, matches, SearchField, useQueryState, useQueryText, useSettleScroll } from "@/components/ui/filters";
-import { Checkbox, Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
+import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { EmptyState, InfoTip } from "@/components/ui/misc";
 import { ActiveFilters, BIG_FIELDS, ChoiceList, FilterButton, SHEET_BTN, type ActiveFilter } from "@/components/ui/mobile-filters";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Pagination, usePaged } from "@/components/ui/pagination";
-import { Segmented } from "@/components/ui/segmented";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { BRANCH_REQUIRED } from "@/lib/branches";
 import { daysInMonth } from "@/lib/calc/engine";
 import { parseNumberTR } from "@/lib/calc/expr";
-import {
-  createPosMappingIndex,
-  describeSkipped,
-  isSummaryRow,
-  parsePastedSales,
-  suspectTotalRows,
-  type SalesParseResult,
-} from "@/lib/calc/pos-paste";
+import { createPosMappingIndex, isSummaryRow } from "@/lib/calc/pos-paste";
 import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { missingSentence, MONTH_FIELDS, partialSentence, type AsilposListPart } from "@/lib/cash-month";
 import { num, pct, tl } from "@/lib/format";
@@ -66,11 +52,8 @@ import { cn } from "@/lib/utils";
 import {
   applyAsilposMatches,
   applyLineMatches,
-  clearMonthSales,
   deleteLine,
-  importSales,
   matchAsilposName,
-  parseSalesFile,
   saveLine,
   openSiteProductForSalesLine,
   saveMonthInfo,
@@ -99,10 +82,6 @@ import {
   monthSavedToast,
   openDaysHint,
   openDaysProblem,
-  previewMatches,
-  replaceConfirm,
-  SALES_FILE_MAX_MB,
-  salesFileProblem,
   suggestProduct,
   discountColumns,
   discountTotals,
@@ -116,7 +95,7 @@ import { ProductPicker, type ProductOption } from "./product-picker";
 
 export type { ProductOption } from "./product-picker";
 
-/** Yazımın seçilebilen şubesi (Satır ekle, İçe aktar) */
+/** Yazımın seçilebilen şubesi (Satır ekle) */
 export interface BranchOption {
   id: string;
   name: string;
@@ -431,7 +410,7 @@ export function MonthInfoForm({
   ) : (
     {
       tone: "info" as const,
-      // Raporlar başlamadan önceki ModPOS föy günleri eksik sayılmaz; kaç günün föyden sayıldığı burada (docs/MODPOS-API.md › Ay rakamına yedek)
+      // Raporlar başlamadan önceki ModPOS föy günleri eksik sayılmaz; kaç günün föyden sayıldığı burada (docs/arsiv/MODPOS-API.md › Ay rakamına yedek)
       text: `Kasa raporları: ${num(t.reported)} gün raporlu${t.modpos?.length ? `, ${num(t.modpos.length)} gün eski kasa kaydından` : ""} (son: ${dayMonthTR(t.lastDate)}). Boş bıraktığınız alanlar her raporla kendiliğinden dolar.`,
       link: false,
     }
@@ -1492,7 +1471,7 @@ export function SalesTable({
           title="Bu ay için satış raporu yok"
           description={
             canAdd
-              ? "Patron > Raporlar > Satış ekranındaki ürün listesini yukarıdaki İçe aktar bölümüne dosya olarak bırakın ya da yapıştırın. Tek tek eklemek için “Satır ekle”."
+              ? "Eski kasa ürün listesi artık yüklenmez; AsilPOS ayları her gün sonunda kendiliğinden gelir. Düzeltme için tek tek eklemek isterseniz “Satır ekle”."
               : "Bu ayda bu seçimde eski kasa satırı yok."
           }
           action={
@@ -1760,678 +1739,85 @@ function LineDialog({
   );
 }
 
-// ---------------------------------------------------------------- İçe aktarma
+// ---------------------------------------------------------------- Eski kasa listesi (salt okunur)
 
-type ParsedLine = { posName: string; qty: number; revenue: number };
-type Parsed = Pick<SalesParseResult, "skipped" | "skippedRows"> & { rows: ParsedLine[]; source: "file" | "paste" };
-
-const SKIP_REASON: Record<SalesParseResult["skippedRows"][number]["reason"], string> = {
-  summary: "toplam satırı",
-  header: "başlık",
-  invalid: "adet / ciro okunamadı",
-};
-
-/** AkmanOS yüzeyi gibi bırakma alanı: beyaz, kesik çizgili; dosya üstüne gelince yayla hafifçe büyür */
-function DropZone({ busy, onFile }: { busy: boolean; onFile: (f: File) => void }) {
-  const reduce = useCalmMotion();
-  const [dragging, setDragging] = useState(false);
-
-  function onDrop(e: DragEvent<HTMLLabelElement>) {
-    e.preventDefault();
-    setDragging(false);
-    const f = e.dataTransfer.files?.[0];
-    if (f && !busy) onFile(f);
-  }
-
-  return (
-    <motion.div className="flex flex-1" animate={{ scale: dragging && !reduce ? 1.015 : 1 }} transition={SPRING_PRESS}>
-      <label
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!dragging) setDragging(true);
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-        }}
-        onDrop={onDrop}
-        aria-busy={busy || undefined}
-        className={cn(
-          "flex min-h-48 flex-1 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed bg-surface px-6 py-8 text-center max-sm:min-h-40",
-          "transition-[border-color,box-shadow] duration-200 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ink/30",
-          dragging ? "border-ink/40 shadow-[0_12px_40px_rgba(0,0,0,0.10)]" : "border-line-strong hover:border-ink/20",
-          busy && "pointer-events-none",
-        )}
-      >
-        <input
-          type="file"
-          accept=".xlsx,.csv,.txt,.tsv"
-          className="sr-only"
-          disabled={busy}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onFile(f);
-            e.target.value = "";
-          }}
-        />
-        <motion.span
-          animate={{ y: dragging && !reduce ? -3 : 0 }}
-          transition={SPRING_PRESS}
-          className={cn(
-            "flex size-12 items-center justify-center rounded-2xl border transition-colors duration-200 [&>svg]:size-5 [&>svg]:stroke-[1.75]",
-            dragging ? "border-ink bg-ink text-on-solid" : "border-line-strong bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.06)]",
-          )}
-          aria-hidden="true"
-        >
-          {busy ? <LoaderCircle className="motion-safe:animate-spin" /> : <FileUp />}
-        </motion.span>
-        <span className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-ink">
-            {busy ? (
-              "Okunuyor…"
-            ) : dragging ? (
-              "Bırakın, dosya okunsun"
-            ) : (
-              <>
-                {/* Dokunmatikte sürükle-bırak yok: doğrudan "Dosya seçin" */}
-                <span className="pointer-coarse:hidden">
-                  Dosyayı buraya bırakın ya da <span className="underline decoration-ink/30 underline-offset-2">seçin</span>
-                </span>
-                <span className="pointer-fine:hidden">
-                  Rapor dosyasını <span className="underline decoration-ink/30 underline-offset-2">seçin</span>
-                </span>
-              </>
-            )}
-          </span>
-          <span className="text-xs text-ink-mute">Patron&apos;dan indirdiğiniz satış raporu</span>
-        </span>
-        <span className="flex flex-wrap items-center justify-center gap-1.5 text-xs text-ink-mute">
-          <Badge tone="gray">.xlsx</Badge>
-          <Badge tone="gray">.csv</Badge>
-          <span>· en fazla {SALES_FILE_MAX_MB} MB</span>
-        </span>
-      </label>
-    </motion.div>
-  );
-}
-
-export function ImportCard({
-  month,
+/**
+ * Eski kasa ürün listesi artık yüklenmez (MK4-c): AsilPOS ayları her gün sonunda kendiliğinden gelir, eski aylarda yüklenmiş
+ * satırlar tabloda durur ve hesaba girer. Kart bunu söyler ve ayın durumunu özetler; hiçbir yazma düğmesi yoktur
+ */
+export function LegacyListNote({
   label,
   lineCount,
   asilposLines = 0,
-  mappings,
-  products,
-  hasInfo,
-  running,
-  coveredThrough,
-  listDays,
+  coveredThrough = null,
+  listDays = null,
   asilpos = null,
-  branches,
-  scope,
-  clearCount,
   className,
 }: {
-  month: string;
-  /** Hedef ayın adı, ör. "Eylül 2026" (önizleme açıkken ay değiştirilirse hedef görünür kalsın) */
+  /** Ayın adı, ör. "Eylül 2026" */
   label: string;
-  /**
-   * Listenin yüklenebileceği şubeler ve her birinin bu ayki ModPOS satırları ("Yenisiyle değiştir" yalnız o şubenin
-   * listesini değiştirir). Tek şubede o şube; "Tümü"de birden çoksa kart şubeyi sorar (varsayılan yok). Ayı AsilPOS'tan
-   * gelen şube listede yok
-   */
-  branches: (BranchOption & { lines: number })[];
-  /**
-   * Sayfanın kapsamı (şube kimliği ya da "hepsi") ve o kapsamda silinecek satır sayısı: "Ayı temizle" ikisini gönderir,
-   * seçim başka sekmede değiştiyse ya da liste bu arada değiştiyse sunucu reddeder (clearMonthSales)
-   */
-  scope: string;
-  clearCount: number;
-  /** Ayın ModPOS (Satışlar'a yüklenen) satırları; yükleme ve "Ayı temizle" yalnız bunlara dokunur */
+  /** Ayın eski kasa (daha önce yüklenmiş) satırları */
   lineCount: number;
-  /** Tablodaki AsilPOS satırları (geçiş ayı): metinler iki kaynağı ayrı söyler, yükleme ve temizleme onlara dokunmaz */
+  /** Tablodaki AsilPOS satırları (geçiş ayı) */
   asilposLines?: number;
-  mappings: MappingLite[];
-  products: ProductOption[];
-  /** Ayda ciro / açık gün / not gibi bilgi var mı ("Ayı temizle" penceresinde seçenek olarak) */
-  hasInfo: boolean;
-  /**
-   * Hedef ay süren aysa bugün ve listenin varsayılan son günü (dün; ayın 1'inde bugün): liste o güne kadardır
-   * (src/lib/sales-coverage.ts). Biten ayda null: liste ayın tamamı
-   */
-  running?: { today: string; defaultThrough: string } | null;
-  /** Yüklü listenin son günü (süren ayda yüklendiyse; "Tümü"de yüklemenin yazdığı şubenin listesi, Tuzla); yoksa null */
+  /** Yüklü listenin son günü (süren ayda yüklendiyse); yoksa null */
   coveredThrough?: string | null;
   /** Liste kasa raporlarından kısa bir dönemi kapsıyorsa dönemi ("1–15 Kasım"); yoksa null */
   listDays?: string | null;
-  /**
-   * AsilPOS'a geçildiyse ayın kaynağı (docs/ASILPOS.md › Günlük satış): geçiş ayında liste en çok geçiş gününden önceki
-   * güne kadardır (`running` o sınırla gelir, `throughHint` gün alanının açıklaması); AsilPOS ayında liste yüklenmez,
-   * kart gelen günleri söyler (`lineCount` sayılmayan eski listenin satırları). Geçiş günü yoksa null
-   */
-  asilpos?: { source: "gecis"; throughHint: string } | { source: "asilpos"; days: number; last: string | null } | null;
+  /** AsilPOS'a geçildiyse ayın kaynağı: geçiş ayında listenin kapsadığı günler, AsilPOS ayında gelen günler */
+  asilpos?: { source: "gecis"; note: string } | { source: "asilpos"; days: number; last: string | null } | null;
   className?: string;
 }) {
-  const reduce = useCalmMotion();
   const hasLines = lineCount > 0;
-  const asilposOnly = asilpos?.source === "asilpos" ? asilpos : null;
-  const [source, setSource] = useState<"file" | "paste">("file");
-  const [text, setText] = useState("");
-  const [parsed, setParsed] = useState<Parsed | null>(null);
-  const [mode, setMode] = useState<"replace" | "append">("replace");
-  const [busy, setBusy] = useState(false);
-  /** Listenin şubesi: tek seçenekte o, birden çoksa seçilene kadar boş */
-  const [branchPick, setBranchPick] = useState<string | null>(null);
-  // Ay değişince (kart yeniden kurulmaz) seçilen şube o ayın seçeneklerinde değilse yeniden sorulur
-  const branchId = branches.length === 1 ? branches[0].id : branches.some((b) => b.id === branchPick) ? branchPick : null;
-  const askBranch = branches.length > 1;
-  const target = branches.find((b) => b.id === branchId) ?? null;
-  const [confirmClear, setConfirmClear] = useState(false);
-  const [clearing, setClearing] = useState(false);
-  const [withInfo, setWithInfo] = useState(false);
-  /** "Yenisiyle değiştir": ayın satırları silinmeden önce sorulur */
-  const [confirmingReplace, setConfirmingReplace] = useState(false);
-  /**
-   * Süren ayda listenin son günü (Patron'un raporu genelde dünün sonuna kadar). Kart ay değişince yeniden kurulmaz
-   * (önizleme açık kalır): elle seçilen gün yalnız seçildiği ayda geçerlidir, başka ayda varsayılana döner
-   */
-  const [throughEdit, setThroughEdit] = useState<{ month: string; value: string } | null>(null);
-  const through = throughEdit?.month === month ? throughEdit.value : (running?.defaultThrough ?? "");
-  const throughBad = Boolean(running) && (!/^\d{4}-\d{2}-\d{2}$/.test(through) || through.slice(0, 7) !== month || through > (running?.today ?? ""));
-
-  const rows = useMemo(() => parsed?.rows ?? [], [parsed]);
-  const preview = useMemo(() => previewMatches(rows, mappings, products), [rows, mappings, products]);
-  // Adı "TOPLAM" olmayan ama cirosu diğerlerinin toplamına eşit satır: otomatik atlanmaz, sorulur
-  const suspects = useMemo(() => new Set(suspectTotalRows(rows)), [rows]);
-  const totals = preview.reduce((a, r) => ({ qty: a.qty + r.qty, revenue: a.revenue + r.revenue }), { qty: 0, revenue: 0 });
-  const skippedText = parsed ? describeSkipped(parsed.skipped) : null;
-  const counts = {
-    matched: preview.filter((p) => p.status === "matched").length,
-    service: preview.filter((p) => p.status === "service").length,
-    legacy: preview.filter((p) => p.status === "legacy").length,
-    fresh: preview.filter((p) => p.status === "new").length,
-  };
-  // Sunucu HTML'i ve hidrasyon sırasında useCalmMotion true döner: kart ilk boyamada görünür gelir,
-  // yalnızca sonradan değişen görünüm (dosya ↔ yapıştır ↔ önizleme) yumuşakça belirir
-  const fade = {
-    initial: reduce ? (false as const) : { opacity: 0, y: 6 },
-    animate: { opacity: 1, y: 0 },
-    transition: reduce ? { duration: 0 } : { duration: 0.24, ease: EASE_OUT },
-  };
-
-  /** Okunan listeyi önizlemeye alır; atlanan satırları sessizce yutmaz, sayısını söyler */
-  function accept(res: SalesParseResult, from: "file" | "paste") {
-    setParsed({ rows: res.rows, skipped: res.skipped, skippedRows: res.skippedRows, source: from });
-    const why = describeSkipped(res.skipped);
-    toast.success(`${num(res.rows.length)} satır okundu`, {
-      description: [why, res.suspectTotals.length ? "Toplam satırı olabilecek bir satır var; önizlemede kontrol edin." : null].filter(Boolean).join(" · ") || undefined,
-    });
+  if (asilpos?.source === "asilpos") {
+    return (
+      <Card className={className}>
+        <CardHeader icon={<Store />} title="AsilPOS'tan geliyor" description={`${label.split(" ")[0]} satışları her gün sonunda AsilPOS'tan kendiliğinden gelir; eski kasa ürün listesi yüklenmez.`} />
+        <CardContent className="flex flex-1 flex-col gap-3 text-sm text-ink-soft">
+          <Notice
+            tone="neutral"
+            title={
+              asilpos.days && asilpos.last
+                ? `${num(asilpos.days)} gün sonu geldi, son gün ${dayMonthTR(asilpos.last)}. Satırlar aşağıda; eşleşmeyen adları ürüne bağlayın.`
+                : "Bu ay için henüz gün sonu gelmedi; geldikçe satırlar aşağıda görünür."
+            }
+          />
+          <p className="text-[13px] text-ink-mute">
+            Gelen ve gelmeyen günler, retler:{" "}
+            <Link href="/panel/ayarlar#asilpos" className="font-medium text-ink underline-offset-2 hover:underline">
+              Ayarlar › AsilPOS (kasa)
+            </Link>
+            .
+          </p>
+        </CardContent>
+        {hasLines ? (
+          <CardFooter className="mt-auto">
+            <span>Bu aya daha önce yüklenmiş {num(lineCount)} satırlık eski kasa ürün listesi sayılmıyor (ay AsilPOS&apos;tan); veri silinmedi, durur.</span>
+          </CardFooter>
+        ) : null}
+      </Card>
+    );
   }
-
-  async function onFile(f: File) {
-    // Sınırı aşan dosya gönderilmez: sunucu isteği okumadan reddeder, yanıt toast'a hiç ulaşmazdı
-    const problem = salesFileProblem(f.size);
-    if (problem) return toast.error(problem);
-    const fd = new FormData();
-    fd.set("file", f);
-    setBusy(true);
-    try {
-      const res = await parseSalesFile(fd);
-      if (!res.ok) return toast.error(res.error);
-      accept(res.data, "file");
-    } catch {
-      // Bağlantı koptu ya da istek reddedildi: alan "Okunuyor…"da kalmasın, kişi nedenini görsün
-      toast.error("Dosya gönderilemedi. Bağlantıyı kontrol edip yeniden deneyin.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function readPasted() {
-    const r = parsePastedSales(text);
-    if (!r.rows.length) {
-      const why = describeSkipped(r.skipped);
-      return toast.error("Satır okunamadı. Her satırda ürün adı, adet ve ciro olmalı.", { description: why ?? undefined });
-    }
-    accept(r, "paste");
-  }
-
-  function dropRow(i: number) {
-    setParsed((p) => (p ? { ...p, rows: p.rows.filter((_, j) => j !== i) } : p));
-  }
-
-  function restart() {
-    setParsed(null);
-  }
-
-  // "Yenisiyle değiştir" yalnız seçilen şubenin listesini değiştirir: onay onun satırlarını sayar
-  const targetLines = askBranch ? (target?.lines ?? 0) : lineCount;
-  const replaceAsk = targetLines > 0 ? replaceConfirm({ mode, lineCount: targetLines, newCount: rows.length, label: askBranch && target ? `${label} · ${target.name}` : label }) : null;
-
-  async function submit() {
-    setBusy(true);
-    keepScroll();
-    // Ekleme kipinde yanıt yolda kaybolursa satırlar yazılmış olabilir; ikinci "Yükle" hepsini iki kez ekler
-    const res = await tryAction(() => importSales({ month, lines: rows, mode, through: running ? through : null, branchId }), { maybeSaved: mode === "append" });
-    setBusy(false);
-    setConfirmingReplace(false);
-    // Atılan eylem (E-51): düğme bırakılır, yapıştırılan liste yerinde kalır
-    if (!res) return;
-    if (!res.ok) return toast.error(res.error);
-    const d = res.data;
-    // Geçiş ayı: liste toplamı listenin günlerinin Z toplamını aşıyor (sonraki günleri de içeriyor olabilir)
-    if (d.warning) toast.warning("Liste kasa raporlarından büyük", { description: d.warning, duration: 15_000 });
-    const left = d.count - d.matched;
-    toast.success(`${num(d.count)} satır ${label} ayına yüklendi${askBranch && target ? ` (${target.name})` : ""}`, {
-      description: [
-        `${num(d.matched)} tanesi hafızadan eşleşti${left ? `, ${num(left)} satırı aşağıdan eşleştirin` : ""}.`,
-        d.replaced ? `Önceki ${num(d.replaced)} satır değiştirildi.` : null,
-        skippedText,
-        d.skippedSummary ? `${num(d.skippedSummary)} toplam satırı atlandı.` : null,
-      ]
-        .filter(Boolean)
-        .join(" "),
-    });
-    setParsed(null);
-    setText("");
-  }
-
-  async function clearMonth() {
-    setClearing(true);
-    keepScroll();
-    const res = await tryAction(() => clearMonthSales(month, { withInfo, scope, count: clearCount }));
-    setClearing(false);
-    if (!res) return;
-    setConfirmClear(false);
-    setWithInfo(false);
-    if (!res.ok) return toast.error(res.error);
-    toast.success(`${num(res.data.deleted)} satır silindi`, {
-      description: res.data.monthRemoved
-        ? `${label} artık tamamen boş.`
-        : withInfo
-          ? "Ay bilgileri de silindi."
-          : "Ay bilgileri (ciro, açık gün) duruyor.",
-    });
-  }
-
   return (
     <Card className={className}>
-      {asilposOnly ? (
-        // Ayın tamamı AsilPOS'tan: liste yüklenmez; sayılmayan eski liste "Ayı temizle" ile silinir
-        <motion.div key="asilpos" {...fade} className="flex flex-1 flex-col">
-          <CardHeader icon={<Store />} title="AsilPOS'tan geliyor" description={`${label.split(" ")[0]} satışları her gün sonunda AsilPOS'tan kendiliğinden gelir; eski kasa ürün listesi yüklenmez.`} />
-          <CardContent className="flex flex-1 flex-col gap-3 text-sm text-ink-soft">
-            <Notice
-              tone="neutral"
-              title={
-                asilposOnly.days && asilposOnly.last
-                  ? `${num(asilposOnly.days)} gün sonu geldi, son gün ${dayMonthTR(asilposOnly.last)}. Satırlar aşağıda; eşleşmeyen adları ürüne bağlayın.`
-                  : "Bu ay için henüz gün sonu gelmedi; geldikçe satırlar aşağıda görünür."
-              }
-            />
-            <p className="text-[13px] text-ink-mute">
-              Gelen ve gelmeyen günler, retler:{" "}
-              <Link href="/panel/ayarlar#asilpos" className="font-medium text-ink underline-offset-2 hover:underline">
-                Ayarlar › AsilPOS (kasa)
-              </Link>
-              .
-            </p>
-          </CardContent>
-          {hasLines || hasInfo ? (
-            <CardFooter className="mt-auto">
-              <span>
-                {hasLines
-                  ? `Bu aya daha önce yüklenmiş ${num(lineCount)} satırlık eski kasa ürün listesi sayılmıyor (ay AsilPOS'tan); silebilirsiniz.`
-                  : "Bu ayda elle yazılmış ay bilgileri var."}
-              </span>
-              <Button variant="ghost" size="sm" className="text-bad hover:bg-bad-soft hover:text-bad pointer-coarse:h-11" onClick={() => setConfirmClear(true)}>
-                <Eraser size={15} /> Ayı temizle
-              </Button>
-            </CardFooter>
-          ) : null}
-        </motion.div>
-      ) : !parsed ? (
-        <motion.div key="pick" {...fade} className="flex flex-1 flex-col">
-          <CardHeader
-            icon={<Upload />}
-            title="İçe aktar"
-            description="Patron > Raporlar > Satış: ürün adı, adet ve ciro (KDV dahil) sütunları."
-            actions={
-              <Segmented
-                label="Kaynak"
-                value={source}
-                onChange={setSource}
-                options={[
-                  { value: "file", label: "Dosya" },
-                  { value: "paste", label: "Yapıştır" },
-                ]}
-              />
-            }
-          />
-          <CardContent className="flex flex-1 flex-col">
-            {source === "file" ? (
-              <motion.div key="file" {...fade} className="flex flex-1 flex-col">
-                <DropZone busy={busy} onFile={onFile} />
-              </motion.div>
-            ) : (
-              <motion.div key="paste" {...fade} className="flex flex-1 flex-col gap-3">
-                <Textarea
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && text.trim()) {
-                      e.preventDefault();
-                      readPasted();
-                    }
-                  }}
-                  rows={7}
-                  autoFocus
-                  aria-label="Satış listesini yapıştırın"
-                  // Satırlar sarılmaz (bir rapor satırı ekranda tek satır, yana kayar); örnek 375px'e sığar
-                  placeholder={"LATTE MEDIUM\t265\t79.500\nICED AMERICANO\t172\t29.770\n…"}
-                  wrap="off"
-                  className="min-h-44 flex-1 overflow-x-auto font-mono text-base whitespace-pre [tab-size:4] sm:text-xs"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-ink-mute">
-                    Her satırda ürün adı, adet, ciro. Başlık ve TOPLAM satırları otomatik atlanır.{" "}
-                    {/* Klavye kısayolu dokunmatikte anlamsız */}
-                    <span className="pointer-coarse:hidden">
-                      <kbd className="rounded-md bg-surface px-1.5 py-0.5 text-[11px] text-ink-soft ring-1 ring-line-strong">Ctrl/⌘ + Enter</kbd> ile
-                      okuyun.
-                    </span>
-                  </p>
-                  <Button variant="primary" onClick={readPasted} disabled={!text.trim()} className="max-sm:min-h-12 max-sm:w-full">
-                    <ClipboardPaste size={16} /> Yapıştırılanı oku
-                  </Button>
-                </div>
-              </motion.div>
-            )}
-          </CardContent>
-          {hasLines || hasInfo ? (
-            <CardFooter className="mt-auto">
-              <span>
-                {hasLines
-                  ? `Bu ayda ${num(lineCount)} ${asilposLines ? "eski kasa satırı" : "satır"} var${coveredThrough ? ` (${dayMonthTR(coveredThrough)} tarihine kadar)` : ""}${asilposLines ? `, ayrıca AsilPOS'tan ${num(asilposLines)} satır` : ""}. Yeni rapor yüklerken değiştirmeyi ya da eklemeyi seçersiniz.`
-                  : asilposLines
-                    ? `Bu ayda eski kasa ürün listesi yok; AsilPOS'tan ${num(asilposLines)} satır var (yükleme ve "Ayı temizle" onlara dokunmaz).`
-                    : "Bu ayda satış satırı yok; yalnızca ay bilgileri var."}
-                {hasLines && listDays
-                  ? ` Kasa raporları daha ileride: Genel bakış ve Tutarlılık listeye dayanan hesapları (günlük ortalama, POS cirosuyla karşılaştırma, sabit gider) ${listDays} günleriyle yapar.`
-                  : null}
-              </span>
-              <Button variant="ghost" size="sm" className="text-bad hover:bg-bad-soft hover:text-bad pointer-coarse:h-11" onClick={() => setConfirmClear(true)}>
-                <Eraser size={15} /> Ayı temizle
-              </Button>
-            </CardFooter>
-          ) : null}
-        </motion.div>
-      ) : (
-        <motion.div key="preview" {...fade} className="flex flex-1 flex-col">
-          <CardHeader
-            icon={<Upload />}
-            title="İçe aktar · önizleme"
-            description={`${num(rows.length)} satır ${parsed.source === "file" ? "dosyadan" : "yapıştırılandan"} okundu. Kontrol edip ${label} ayına yükleyin.`}
-            actions={
-              <Button variant="ghost" size="sm" onClick={restart} disabled={busy} className="pointer-coarse:h-11">
-                <RotateCcw size={15} /> Baştan başla
-              </Button>
-            }
-          />
-          <CardContent className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="green" dot>
-                {counts.matched} eşleşti
-              </Badge>
-              {counts.service ? (
-                <Badge tone="blue" dot>
-                  {counts.service} hizmet
-                </Badge>
-              ) : null}
-              {counts.legacy ? (
-                <Badge tone="gray" dot>
-                  {counts.legacy} eski ürün
-                </Badge>
-              ) : null}
-              <Badge tone="amber" dot>
-                {counts.fresh} yeni ad
-              </Badge>
-              <span className="text-[13px] text-ink-mute tabular">
-                Toplam {num(totals.qty)} adet · {tl(totals.revenue)}
-              </span>
-            </div>
-            {skippedText ? (
-              <Notice tone="neutral" size="sm" live="polite" title={`${skippedText}: ürün sayılmaz`}>
-                <p>Ay cirosu iki kez sayılmasın diye yüklenmez.</p>
-                {parsed.skippedRows.length ? (
-                  <ul className="space-y-0.5">
-                    {parsed.skippedRows.map((r) => (
-                      <li key={r.line} className="break-words">
-                        <span className="text-ink-mute tabular">{r.line}. satır</span> · {SKIP_REASON[r.reason]} · <span className="font-mono text-[11px]">{r.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </Notice>
-            ) : null}
-            {[...suspects].map((i) => (
-              <Notice
-                key={`s${i}`}
-                tone="warn"
-                size="sm"
-                risk="para"
-                live="assertive"
-                title={`“${rows[i].posName}” toplam satırı olabilir`}
-                text={`Cirosu (${tl(rows[i].revenue)}) diğer satırların toplamına eşit; ürün değilse çıkarın, yoksa ay cirosu iki kat görünür.`}
-                action={
-                  <Button size="xs" variant="secondary" onClick={() => dropRow(i)}>
-                    <X size={14} /> Listeden çıkar
-                  </Button>
-                }
-              />
-            ))}
-            {/* Telefon: liste (tablo 375px'te yana kayardı); sm'den itibaren tablo */}
-            <ul className="scroll-thin max-h-80 divide-y divide-line overflow-y-auto overscroll-contain rounded-2xl bg-surface ring-1 ring-line-strong sm:hidden">
-              {preview.map((r, i) => (
-                <li key={`${i}|${r.posName}`} className={cn("flex items-start gap-2 py-2 pr-1.5 pl-3", suspects.has(i) && "bg-warn-soft/60")}>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium break-words text-ink">{r.posName}</p>
-                    <p className="text-[13px] text-ink-mute tabular">
-                      {num(r.qty, 2)} adet · {tl(r.revenue, 2)}
-                    </p>
-                    {r.status === "new" ? (
-                      <p className="text-xs text-warn">Yükledikten sonra eşleştirin</p>
-                    ) : (
-                      <p className={cn("flex items-center gap-1 text-xs break-words", r.status === "service" ? "text-info" : "text-good")}>
-                        {r.status === "service" ? <Mic size={12} className="shrink-0" aria-hidden="true" /> : <Check size={12} className="shrink-0" aria-hidden="true" />}
-                        {r.label}
-                      </p>
-                    )}
-                  </div>
-                  <IconButton label={`${r.posName} satırını listeden çıkar`} onClick={() => dropRow(i)} disabled={busy}>
-                    <X size={15} />
-                  </IconButton>
-                </li>
-              ))}
-            </ul>
-            <div className="scroll-thin max-h-72 overflow-auto rounded-2xl bg-surface px-1 ring-1 ring-line-strong max-sm:hidden">
-              <Table>
-                <THead className="sticky top-0 z-10 bg-surface [&_th]:pt-3">
-                  <tr>
-                    <TH>POS ürün adı</TH>
-                    <TH numeric>Adet</TH>
-                    <TH numeric>Ciro</TH>
-                    <TH>Eşleşme</TH>
-                    <TH className="w-px px-1">
-                      <span className="sr-only">Çıkar</span>
-                    </TH>
-                  </tr>
-                </THead>
-                <tbody>
-                  {preview.map((r, i) => (
-                    <TR key={`${i}|${r.posName}`} className={cn("hover:bg-panel/60", suspects.has(i) && "bg-warn-soft/60")}>
-                      <TD className="min-w-40">{r.posName}</TD>
-                      <TD numeric>{num(r.qty, 2)}</TD>
-                      <TD numeric>{tl(r.revenue, 2)}</TD>
-                      <TD className="min-w-40">
-                        {r.status === "new" ? (
-                          <span className="text-xs text-warn">Yükledikten sonra eşleştirin</span>
-                        ) : r.status === "service" ? (
-                          <span className="inline-flex items-center gap-1 text-xs text-info">
-                            <Mic size={12} aria-hidden="true" /> {r.label}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs text-good">
-                            <Check size={12} aria-hidden="true" /> {r.label}
-                          </span>
-                        )}
-                      </TD>
-                      <TD className="px-1">
-                        <IconButton label={`${r.posName} satırını listeden çıkar`} onClick={() => dropRow(i)} disabled={busy}>
-                          <X size={14} />
-                        </IconButton>
-                      </TD>
-                    </TR>
-                  ))}
-                </tbody>
-              </Table>
-            </div>
-            {askBranch ? (
-              // "Tümü" seçili ve birden çok kasa açık: liste hangi şubenin, varsayılan yok (sessizce Tuzla'ya inmez)
-              <Field label="Hangi şubenin listesi" htmlFor="sales-branch" hint="Liste ve “Yenisiyle değiştir” yalnız bu şubenin satırlarına dokunur.">
-                <Select id="sales-branch" value={branchId ?? ""} onChange={(e) => setBranchPick(e.target.value || null)} aria-invalid={!branchId || undefined}>
-                  {branchId ? null : <option value="">Şube seçin</option>}
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : null}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              {targetLines > 0 ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] text-ink-mute">
-                    {askBranch && target ? `${target.name} şubesinin bu aydaki` : "Bu aydaki"} {num(targetLines)} {asilposLines ? "eski kasa satırı (AsilPOS'unkiler kalır)" : "satır"}:
-                  </span>
-                  <Segmented
-                    label="Mevcut satırlar"
-                    value={mode}
-                    onChange={setMode}
-                    options={[
-                      { value: "replace", label: "Yenisiyle değiştir" },
-                      { value: "append", label: "Koru, üstüne ekle" },
-                    ]}
-                  />
-                </div>
-              ) : (
-                <span className="text-[13px] text-ink-mute">
-                  {askBranch && !target
-                    ? "Önce şubeyi seçin."
-                    : askBranch && target
-                      ? `${target.name} şubesinin bu ay listesi yok; satırlar doğrudan yüklenir.`
-                      : asilposLines
-                        ? `Bu ayda eski kasa ürün listesi yok; satırlar doğrudan yüklenir (AsilPOS'un ${num(asilposLines)} satırına dokunulmaz).`
-                        : "Bu ay boş; satırlar doğrudan yüklenir."}
-                </span>
-              )}
-              {running ? (
-                // Süren ay: liste o güne kadardır; kasa raporları ilerledikçe hesaplar listenin günleriyle yapılır
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Bilgi simgesi etiketle birlikte sarılır (telefonda tek başına alt satıra düşmez) */}
-                  <span className="inline-flex items-center gap-1.5">
-                    <label htmlFor="sales-through" className="text-[13px] text-ink-mute">
-                      Liste hangi güne kadar?
-                    </label>
-                    <InfoTip
-                      text={
-                        asilpos?.source === "gecis"
-                          ? asilpos.throughHint
-                          : "Ay sürerken yüklenen satış listesi o güne kadardır; kasa raporları her akşam ilerler. Genel bakış günlük ortalamayı, POS cirosuyla karşılaştırmayı ve reçeteye göre kârın sabit giderini listenin günleriyle hesaplar. Ay bitince ayın tamamının listesini yükleyin."
-                      }
-                    />
-                  </span>
-                  <Input
-                    id="sales-through"
-                    type="date"
-                    value={through}
-                    min={`${month}-01`}
-                    max={running.today}
-                    onChange={(e) => setThroughEdit({ month, value: e.target.value })}
-                    aria-invalid={throughBad || undefined}
-                    className="w-auto"
-                  />
-                </div>
-              ) : null}
-              <Button
-                onClick={() => (replaceAsk ? setConfirmingReplace(true) : void submit())}
-                disabled={busy || !rows.length || throughBad || !branchId}
-                className="max-sm:min-h-12 max-sm:w-full"
-              >
-                {busy ? "Yükleniyor…" : `${num(rows.length)} satırı yükle`}
-              </Button>
-            </div>
-          </CardContent>
-        </motion.div>
-      )}
-
-      <ConfirmDialog
-        open={confirmingReplace && replaceAsk !== null}
-        onClose={() => {
-          if (!busy) setConfirmingReplace(false);
-        }}
-        onConfirm={() => void submit()}
-        pending={busy}
-        title={replaceAsk?.title}
-        description={replaceAsk?.description}
-        confirmLabel={replaceAsk?.confirmLabel}
+      <CardHeader
+        icon={<Archive />}
+        title="Eski kasa listesi salt okunur"
+        description="Eski kasanın ürün satış listesi artık yüklenmez. AsilPOS ayları her gün sonunda kendiliğinden gelir; eski aylarda yüklenmiş satırlar aşağıda durur ve hesaba girer."
       />
-
-      <Dialog
-        open={confirmClear}
-        onClose={() => {
-          if (!clearing) setConfirmClear(false);
-        }}
-        title={`${label} temizlensin mi?`}
-        size="sm"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setConfirmClear(false)} disabled={clearing} data-autofocus>
-              Vazgeç
-            </Button>
-            <Button variant="danger" onClick={clearMonth} disabled={clearing || (!clearCount && !withInfo)}>
-              {clearing ? "Siliniyor…" : clearCount ? `${num(clearCount)} satırı${withInfo ? " ve bilgileri" : ""} sil` : "Ay bilgilerini sil"}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-3 pb-2 text-sm text-ink-mute">
-          <p>
-            {/* Sayı sunucunun sileceği ve denetlediği satırlar (clearCount: kapsamdaki bütün liste satırları, sayılmayan
-                eski kasa ürün listesi dahil); AsilPOS'un satırları ayrı tabloda, silinmez */}
-            {clearCount ? (
-              <>
-                <span className="font-medium text-ink">
-                  {num(clearCount)} {asilpos ? "eski kasa" : "satış"} satırı silinecek.
-                </span>{" "}
-                Eşleştirme hafızası ve Gelir-gider girişleri silinmez{asilpos ? "; AsilPOS'tan gelen satırlar kalır" : ""}.
-              </>
-            ) : asilposLines ? (
-              `Bu ayda eski kasa satırı yok; AsilPOS'tan gelen ${num(asilposLines)} satır silinmez.`
-            ) : (
-              "Bu ayda satış satırı yok."
-            )}
-          </p>
-          {hasInfo ? (
-            <Checkbox
-              label="Ay bilgilerini de sil (POS ciro, açık gün, indirim, ödenmez, not)"
-              checked={withInfo}
-              onChange={(e) => setWithInfo(e.target.checked)}
-              disabled={clearing}
-            />
-          ) : null}
-        </div>
-      </Dialog>
+      <CardContent className="flex flex-1 flex-col gap-3 text-sm text-ink-soft">
+        {asilpos?.source === "gecis" ? <Notice tone="neutral" size="sm" title={asilpos.note} /> : null}
+        <p>
+          {hasLines
+            ? `Bu ayda ${num(lineCount)} ${asilposLines ? "eski kasa satırı" : "satır"} var${coveredThrough ? ` (${dayMonthTR(coveredThrough)} tarihine kadar)` : ""}${asilposLines ? `, ayrıca AsilPOS'tan ${num(asilposLines)} satır` : ""}.`
+            : asilposLines
+              ? `Bu ayda eski kasa ürün listesi yok; AsilPOS'tan ${num(asilposLines)} satır var.`
+              : "Bu ayda satış satırı yok."}
+          {hasLines && listDays
+            ? ` Kasa raporları daha ileride: Genel bakış ve Tutarlılık listeye dayanan hesapları (günlük ortalama, POS cirosuyla karşılaştırma, sabit gider) ${listDays} günleriyle yapar.`
+            : null}
+        </p>
+      </CardContent>
     </Card>
   );
 }

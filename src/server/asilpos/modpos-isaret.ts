@@ -1,11 +1,11 @@
 import "server-only";
 
-import { inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 import { modposWindow } from "@/lib/asilpos/modpos-gunler";
-import { modposIsaret, modposKapsamOzeti, modposKasaKey, readModposKasa, type ModposKasaKaydi } from "@/lib/asilpos/modpos-isaret";
+import { modposIsaret, modposKapsamOzeti, modposKasaKey, type ModposKasaKaydi } from "@/lib/asilpos/modpos-isaret";
 import { SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
-import { schema as s, type DB } from "@/server/db";
+import type { DB } from "@/server/db";
 
 import { loadBranchSwitchDay } from "./branch";
 
@@ -90,29 +90,4 @@ export async function noteModposKasa(db: Pick<DB, "execute">, branchId: string, 
     console.error("[asilpos modpos] kasanın son çekimi yazılamadı:", e instanceof Error ? e.message : e);
     return false;
   }
-}
-
-/** Ayarlar › ModPOS geçmişi kartında bir şube: geçiş günü, bugünkü işaret ve kasanın son çekimi */
-export interface ModposKasaDurumu {
-  branchId: string;
-  switchDay: string | null;
-  isaret: string | null;
-  kayit: ModposKasaKaydi | null;
-}
-
-/** Şubelerin durumları (verilen sırayla); işaret okunamazsa null (kart son alımı olduğu gibi söyler) */
-export async function loadModposKasaDurumlari(db: Reader, branchIds: readonly string[]): Promise<ModposKasaDurumu[]> {
-  if (!branchIds.length) return [];
-  const kayitlar = await db
-    .select({ key: s.integrationState.key, value: s.integrationState.value })
-    .from(s.integrationState)
-    .where(inArray(s.integrationState.key, branchIds.map(modposKasaKey)));
-  return Promise.all(
-    branchIds.map(async (branchId) => {
-      const switchDay = await loadBranchSwitchDay(branchId, db);
-      const isaret = switchDay === null ? null : await loadModposIsaret(db, branchId).catch(() => null);
-      const kayit = readModposKasa(kayitlar.find((k) => k.key === modposKasaKey(branchId))?.value);
-      return { branchId, switchDay, isaret, kayit };
-    }),
-  );
 }

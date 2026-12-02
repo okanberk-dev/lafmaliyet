@@ -138,7 +138,7 @@ bilgileri ve firma numarası panelden de girilebilir) için [PARASUT.md](PARASUT
 
 İki günlük iş `vercel.json`'da tanımlı (Vercel Cron, Türkiye saatiyle): `/api/cron/parasut` 07:00–08:00 arasında
 Paraşüt'ü eşitler, `/api/cron/gunluk` 08:00–09:00 arasında sabah e-postasını gönderir (eski kasa föy çekimi 29 Kasım 2026'da
-kaldırıldı; [MODPOS-API.md](MODPOS-API.md)). Vercel → Settings → Cron Jobs
+kaldırıldı; [MODPOS-API.md](arsiv/MODPOS-API.md)). Vercel → Settings → Cron Jobs
 ekranında görünür, **Run** ile elle çalıştırılır. Her çalışma panelde **Ayarlar › Günlük işler**'de görünür; çalışmayan
 ya da hata veren iş zilde, Genel bakış'ta ve e-postayla bildirilir ([BILDIRIMLER.md](BILDIRIMLER.md) › Sistem
 uyarıları; iki iş birden durursa diye isteğe bağlı dış izleme: `/api/health?isler=1`).

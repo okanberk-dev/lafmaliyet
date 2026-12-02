@@ -110,7 +110,7 @@ const KEY_RE = keyRe(COST_KEYS);
 const LIRA_RE = /₺|\\u20ba/i;
 /** Kasa sayfalarında yazarkasa Z'sinin yönetici anahtarları da (kümülatif, toplam dışı tahsilat; okc-z.md D17) */
 const OKC_RE = keyRe(OKC_ADMIN_KEYS);
-/** ModPOS kasa föyünün yönetici anahtarları: föy personelin hiçbir ekranına gitmez (docs/MODPOS-API.md › Nerede görünür) */
+/** ModPOS kasa föyünün yönetici anahtarları: föy personelin hiçbir ekranına gitmez (docs/arsiv/MODPOS-API.md › Nerede görünür) */
 const MODPOS_RE = keyRe(MODPOS_ADMIN_KEYS);
 /** Karaoke tutarı canlı uçta personele yalnız null gider (src/server/karaoke/board.ts › toSessionDTO) */
 const LIVE_AMOUNT_RE = /"(totalMinor|refundMinor)"\s*:\s*(?!null\b)[^\s,}\]]/g;

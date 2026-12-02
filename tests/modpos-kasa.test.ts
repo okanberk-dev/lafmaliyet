@@ -146,7 +146,7 @@ test("kasa sayfası: föy yalnız yönetici dalında okunur; ortak kısım, pers
   const calls = [...page.matchAll(/loadKasaModpos(?:Days)?\(/g)];
   assert.equal(calls.length, 2);
   for (const c of calls) assert.ok(c.index > adminStart, "okuyucu yönetici dalında");
-  // Föy ekrandaki raporun şubesinin (şube, gün; docs/MODPOS-API.md › Şubeler)
+  // Föy ekrandaki raporun şubesinin (şube, gün; docs/arsiv/MODPOS-API.md › Şubeler)
   assert.match(admin, /showForm \? loadKasaModpos\(date, undefined, report\?\.branchId\)\.catch\(\(\) => null\) : Promise\.resolve\(null\)/);
   assert.match(admin, /const m = modposOf\(d\.date, d\.report\?\.branchId\);/);
   assert.match(admin, /loadKasaModposDays\(`\$\{month\}-01`, monthEnd\)\.catch\(\(\) => \(\) => NO_MODPOS\)/);

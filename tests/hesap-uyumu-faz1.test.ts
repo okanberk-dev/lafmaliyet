@@ -218,7 +218,7 @@ test("%8 fazla: eski kasa ürün listesi (29.415,00) − indirim (2.066,25) = Z 
   const over = modposOverZText(31_000, 27_348.75, "2026-11-13", "2026-11-21", 2_066.25);
   assert.equal(
     over && plain(over),
-    "Eski kasa ürün listesinin indirimden sonraki toplamı (28.933,75 ₺: liste 31.000 ₺ − indirim 2.066,25 ₺) 13–21 Kasım kasa raporlarının Z toplamından (27.348,75 ₺) %6 fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır. Listeyi yalnız 13–21 Kasım için alıp yeniden yükleyin.",
+    "Eski kasa ürün listesinin indirimden sonraki toplamı (28.933,75 ₺: liste 31.000 ₺ − indirim 2.066,25 ₺) 13–21 Kasım kasa raporlarının Z toplamından (27.348,75 ₺) %6 fazla: liste sonraki günlerin satışını da içeriyor olabilir, o günler AsilPOS'tan da sayılır.",
   );
 });
 

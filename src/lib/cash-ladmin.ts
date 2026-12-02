@@ -2,7 +2,7 @@ import { carryCheck, carryDiffText, CASH_TOLERANCE, changesText, computeCash, di
 import { money, num, pct } from "@/lib/format";
 
 /**
- * Yöneticinin Kasa gün görünümündeki "ladmin" bölümü (saf; docs/MODPOS-API.md › Nerede görünür; tests/modpos-kasa.test.ts):
+ * Yöneticinin Kasa gün görünümündeki "ladmin" bölümü (saf; docs/arsiv/MODPOS-API.md › Nerede görünür; tests/modpos-kasa.test.ts):
  * panelde yazılan kasa raporunun ayrıntısı, ModPOS bölümünün yanında aynı düzenle okunsun diye. Yalnız raporun
  * kendisinden okur (föyü bilmez); ModPOS bölümü aynı satır türlerini kullanır (src/lib/cash-modpos.ts).
  */

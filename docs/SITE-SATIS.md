@@ -165,7 +165,7 @@ Gelir-gider gibi eski kasa + online'dır (`dashboard().theoretical`, `model.onli
   içerir. Online adet ayın açık günüyle standart aya çevrilir. Ürünler sayfası (adet, brüt kâr), ürün kartı (ayın adedi
   ve Satışlar geçmişi; yalnız online satılan ay da görünür, `productSalesHistory`) ve dışa aktarımın Ürün Kârlılık / Reçete
   Kartları sekmeleri de aynı adedi gösterir: Claude aracının açtığı kart aynı sayıyı söyler.
-- Süren ayda satış listesi kasa raporlarından kısa bir dönemi kapsıyorsa (Satışlar › "Liste hangi güne kadar?")
+- Süren ayda satış listesi kasa raporlarından kısa bir dönemi kapsıyorsa (Satışlar'da eskiden yüklenmiş listenin son günü, "Liste hangi güne kadar?" kaydı)
   online satış o günlere düşen payla girer (`listShareOf`), sabit gider gibi.
 - **POS cirosu kartının dökümünde** ayrı bir **laffogato.net online (KDV dahil)** bölümü: kafe / mağaza / karaoke
   (sipariş ve rezervasyon sayılarıyla), altında KDV, varsa iade, kasada ödenen uygulama siparişi ve panelden elle

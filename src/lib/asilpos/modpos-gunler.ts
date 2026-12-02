@@ -27,7 +27,7 @@ import { modposThroughOf } from "./sales";
  * - `indirim` bilinmiyorsa null (0 değil): föyde indirim yoktur, kasa raporunda alan isteğe bağlıdır (yazılmamışsa null;
  *   panelin ayı da yalnız yazılan günlerin indirimini sayar). AsilPOS null'ı "indirim bilinmiyor" diye gösterir.
  * - KDV: günün saklanan dökümü günün cirosunu kuruşu kuruşuna tutuyorsa oran oran o. Kasa raporunda bu yazarkasa
- *   dökümüdür (`okc_vat`); ModPOS föyü KDV dökümü vermez, panel de saklamaz (docs/MODPOS-API.md). Yoksa ya da tutmuyorsa
+ *   dökümüdür (`okc_vat`); ModPOS föyü KDV dökümü vermez, panel de saklamaz (docs/arsiv/MODPOS-API.md). Yoksa ya da tutmuyorsa
  *   tek satır %10, matrah = round(ciro × 100 / 110) (kafenin satışı; AsilPOS'un `splitKdv`'si ile aynı yuvarlama). %20
  *   (Marina'da yalnız karaoke) hiç varsayılmaz: yalnız döküm söylerse gelir.
  * - Tutarlar TL, iki ondalık (hesap kuruşla), sıfırdan küçük değil. Satışı, indirimi, ödenmezi ve fişi olmayan gün gitmez.

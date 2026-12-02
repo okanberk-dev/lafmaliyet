@@ -1,20 +1,11 @@
-// Site menüsü › "ModPOS adları" ve ürün kartı › "Sitedeki adı" (docs/SITE-MENU.md › Sitedeki ad), saf kısım: sitenin
-// `writes.name` duyurusu, eşleme listesinin kuralları (boysuz, tekil, kimlikle), önizleme planı, aynı ad denetimi,
-// gövde, hata metinleri ve geri alma planı.
+// Ürün kartı › "Sitedeki adı" (docs/SITE-MENU.md › Sitedeki ad), saf kısım: sitenin `writes.name` duyurusu, gövde, ad kuralı
+// ve hata metinleri. MK4-c: Site menüsü › "Eski kasa adları" aracı (toplu uygulama, aynı ad denetimi, geri alma) kalktı;
+// eşleme listesi (MODPOS_NAME_LIST) ve onu okuyan planRenames sözleşme gereği yerinde durur, kuralları burada sabitlenir.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-  buildRenameBody,
-  MODPOS_NAME_LIST,
-  nameClashes,
-  nameProblem,
-  planRenames,
-  planUndo,
-  renameFailureMessage,
-  type RenameBatch,
-} from "../src/lib/site-menu/rename";
+import { buildRenameBody, MODPOS_NAME_LIST, nameProblem, planRenames, renameFailureMessage } from "../src/lib/site-menu/rename";
 import { siteNameKey } from "../src/lib/site-menu/create";
 import { parseSiteMenuList } from "../src/lib/site-menu/schema";
 
@@ -73,22 +64,6 @@ test("önizleme: yalnız adı farklı kalemler, sitenin sırasıyla; düşük g�
   assert.ok(r.missing.includes("mnu-0014"));
 });
 
-test("aynı ad: yeni adlar arasında ve sitenin değişmeyen kalemleriyle (harf ve boşluk farkı sayılmaz)", () => {
-  const items = [
-    { id: "mnu-0083", name: "Çilek" },
-    { id: "mnu-0051", name: "Çilek" },
-    { id: "mnu-0058", name: "San Sebastian" },
-  ];
-  assert.deepEqual(nameClashes([{ id: "mnu-0083", name: "Strawberry Smoothie" }, { id: "mnu-0051", name: "Strawberry Frozen" }], items), []);
-  assert.deepEqual(nameClashes([{ id: "mnu-0083", name: "Strawberry" }, { id: "mnu-0051", name: "STRAWBERRY " }], items), [
-    { id: "mnu-0083", name: "Strawberry", with: "mnu-0051" },
-    { id: "mnu-0051", name: "STRAWBERRY", with: "mnu-0083" },
-  ]);
-  assert.deepEqual(nameClashes([{ id: "mnu-0083", name: "san  sebastian" }], items), [{ id: "mnu-0083", name: "san sebastian", with: "mnu-0058" }]);
-  // Bir kalemin adı yalnız başka birinden alınmıyorsa serbest (biri Çilek'ten çıkınca öbürü Çilek kalır)
-  assert.deepEqual(nameClashes([{ id: "mnu-0083", name: "Strawberry Smoothie" }], items), []);
-});
-
 test("gövde ve ad kuralı", () => {
   assert.deepEqual(buildRenameBody({ id: "mnu-0022", name: "  Iced   Americano ", actor: " Selin ", expectName: "Buzlu Americano" }), {
     id: "mnu-0022",
@@ -106,21 +81,4 @@ test("hata metinleri: aynı ad, bayat, kasa anahtarı, ağ", () => {
   assert.match(renameFailureMessage({ kind: "http", status: 409, error: "stale" }), /bu arada değişti/);
   assert.match(renameFailureMessage({ kind: "http", status: 403, error: "forbidden", field: "name" }), /reddetti/);
   assert.match(renameFailureMessage({ kind: "network" }), /ad değişmedi/);
-});
-
-test("geri alma: yalnız adı hâlâ uygulanan olan kalem eski adına döner", () => {
-  const batch: RenameBatch = {
-    at: "2026-11-29T21:00:00.000Z",
-    by: "Okan",
-    rows: [
-      { id: "mnu-0022", from: "Buzlu Americano", to: "Iced Americano" },
-      { id: "mnu-0038", from: "Sıcak Çikolata", to: "Hot Chocolate" },
-    ],
-  };
-  const r = planUndo(batch, [
-    { id: "mnu-0022", name: "Iced Americano" },
-    { id: "mnu-0038", name: "Hot Chocolate (büyük kupa)" },
-  ]);
-  assert.deepEqual(r.changes, [{ id: "mnu-0022", name: "Buzlu Americano", expectName: "Iced Americano" }]);
-  assert.deepEqual(r.skipped, [{ id: "mnu-0038", now: "Hot Chocolate (büyük kupa)" }]);
 });

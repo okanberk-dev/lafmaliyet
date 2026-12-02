@@ -1,50 +1,37 @@
 "use server";
 
-import { and, eq, gte, inArray, isNull, lte, max, ne, or, sql, sum } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, max, ne, or, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { salesFileProblem } from "@/app/panel/satislar/sales-logic";
 import { daysInMonth } from "@/lib/calc/engine";
-import { createPosMappingIndex, describeSkipped, extractSalesRows, isSummaryRow, posMatchKey, samePosName } from "@/lib/calc/pos-paste";
+import { createPosMappingIndex, isSummaryRow, posMatchKey, samePosName } from "@/lib/calc/pos-paste";
 import { monthRowEmpty } from "@/lib/cash-month";
 import { cleanName, nameKey } from "@/lib/count-item";
 import { pendingProposalIssue } from "@/lib/recipe-change";
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
-import { dateTR, monthLabel, num, tl } from "@/lib/format";
-import { modposImportRule, modposOverZText, modposZBetween } from "@/lib/asilpos/sales";
+import { monthLabel, num, tl } from "@/lib/format";
+import { modposImportRule } from "@/lib/asilpos/sales";
 import { monthSource } from "@/lib/asilpos/switch";
 import { todayTR } from "@/lib/reminders";
-import { ALL_BRANCHES, zFormBranch } from "@/lib/branches";
-import { SALES_COVERAGE_BRANCH_KEY } from "@/lib/sales-coverage";
+import { zFormBranch } from "@/lib/branches";
 import { requireAdmin } from "@/server/auth/dal";
 import { hasTillRowsIn } from "@/server/data/cash-reports";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
-import { andWhere, assertShownScope, branchWhere, currentBranchScope, formBranch, withBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { andWhere, branchWhere, currentBranchScope, formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
 import { createLinkedProducts } from "@/server/site-menu/link";
 import { lockMenu } from "@/server/site-menu/sync";
-import { setCoverage, writeCoverage } from "@/server/sales-coverage";
+import { writeCoverage } from "@/server/sales-coverage";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMoney, zMonth, zOptText, zText } from "./util";
 
 type Db = ReturnType<typeof getDb>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-
-/** Listesi temizlenen şubelerin o ayki kendi kaydı silinir (liste yok: kapsam yok) */
-async function dropBranchCoverage(db: Db | Tx, month: string, branchIds: readonly string[]) {
-  for (const branchId of new Set(branchIds)) {
-    await db.execute(sql`
-      update integration_state
-         set value = value #- array[${branchId}::text, ${month}::text], updated_at = now()
-       where key = ${SALES_COVERAGE_BRANCH_KEY} and jsonb_typeof(value) = 'object'`);
-  }
-}
 
 /** Şubenin ay satırını açar; alanları boş (indirim ve ödenmez dahil): boş alan kasa raporlarından dolar (src/lib/cash-month.ts) */
 async function ensureMonth(month: string, branchId: string) {
@@ -150,110 +137,6 @@ const lineSchema = z.object({
   qty: z.number().finite(),
   revenue: z.number().finite(),
 });
-
-/**
- * Şubenin kasa raporlarının `from`–`through` günlerindeki Z ve indirim toplamı (iki uç dahil; indirimi girilmemiş gün 0);
- * rapor yoksa null. Yalnız listenin şubesi: başka şubenin Z'si listenin Z'sini şişirip uyarıyı saklamasın ("%8 fazla",
- * 23 Kasım 2026); veri kümesinin bandıyla aynı kural (modposZBetween)
- */
-async function zTotalBetween(from: string, through: string, branchId: string): Promise<{ z: number; discounts: number } | null> {
-  const t = s.cashReports;
-  const rows = await getDb()
-    .select({ date: t.date, zTotal: t.zTotal, discounts: t.discounts })
-    .from(t)
-    .where(and(gte(t.date, from), lte(t.date, through), eq(t.branchId, branchId)));
-  return modposZBetween(rows, from, through);
-}
-
-/**
- * Satış listesini aya yükler. Toplam satırları ("TOPLAM", "Genel toplam (KDV dahil)") istemcide zaten
- * atlanır; buraya gelirse de ürün satırı olarak yazılmaz ve kaç tane atlandığı döner (ciro iki kez sayılmasın).
- * AsilPOS'a geçiş günü seçiliyse (docs/ASILPOS.md › Günlük satış): ayın tamamı geçiş gününden sonraysa liste
- * reddedilir (satışlar AsilPOS'tan gelir); geçiş ayında liste en çok geçiş gününden önceki güne kadardır ve toplamı o
- * günlerin kasa raporu Z toplamını %5'ten fazla aşarsa uyarı döner (liste sonraki günleri de içeriyor olabilir).
- */
-export async function importSales(input: {
-  month: string;
-  lines: z.input<typeof lineSchema>[];
-  mode: "replace" | "append";
-  through?: string | null;
-  /** Listenin şubesi: formda seçilen (salesBranch); "Tümü"de birden çok kasa açıkken zorunlu */
-  branchId?: string | null;
-}) {
-  return attempt(async () => {
-    const me = await requireAdmin();
-    const month = zMonth.parse(input.month);
-    const sube = await salesBranch(input.branchId);
-    return withBranchScope(sube, async () => {
-      // Geçiş günü listenin şubesininki (branchSwitchDay): ModPOS'ta kalan şubenin (Tuzla) listesi her ay yüklenir
-      const switchDay = await loadBranchSwitchDay(sube);
-      // Süren ayda listenin son günü (verilmezse dün); biten aya yüklenen liste ayın tamamı (src/lib/sales-coverage.ts);
-      // geçiş ayında en çok geçiş gününden önceki gün, AsilPOS'un ayında red (src/lib/asilpos/sales.ts)
-      const rule = modposImportRule(month, switchDay, todayTR(), z.string().max(10).nullish().parse(input.through));
-      if (!rule.ok) throw new UserError(rule.error);
-      const through = rule.through;
-      const parsed = z.array(lineSchema).max(2000, "En fazla 2000 satır yüklenebilir").parse(input.lines);
-      const lines = parsed.filter((l) => !isSummaryRow(l.posName));
-      const skippedSummary = parsed.length - lines.length;
-      if (!lines.length) throw new UserError(skippedSummary ? "Yalnızca toplam satırı var; ürün satırı bulunamadı" : "Satır bulunamadı");
-      const mode = z.enum(["replace", "append"]).parse(input.mode);
-      const db = getDb();
-      const index = createPosMappingIndex(await db.select().from(s.posMappings));
-      let matched = 0;
-      let replaced = 0;
-      await ensureMonth(month, sube);
-      await db.transaction(async (tx) => {
-        if (mode === "replace") {
-          const gone = await tx
-            .delete(s.salesLines)
-            .where(and(eq(s.salesLines.month, month), eq(s.salesLines.branchId, sube)))
-            .returning({ id: s.salesLines.id });
-          replaced = gone.length;
-        }
-        const [{ m }] = await tx
-          .select({ m: max(s.salesLines.sortOrder) })
-          .from(s.salesLines)
-          .where(and(eq(s.salesLines.month, month), eq(s.salesLines.branchId, sube)));
-        const base = mode === "replace" ? 0 : (m ?? 0);
-        await tx.insert(s.salesLines).values(
-          lines.map((l, i) => {
-            const mp = index.get(l.posName);
-            if (mp && (mp.productId || mp.isService)) matched++;
-            return {
-              month,
-              branchId: sube,
-              posName: l.posName.trim().replace(/\s+/g, " "),
-              qty: l.qty,
-              revenue: l.revenue,
-              productId: mp?.productId ?? null,
-              isService: mp?.isService ?? false,
-              sortOrder: base + i + 1,
-            };
-          }),
-        );
-        await writeCoverage(tx, sube, month, through);
-    });
-    // Geçiş ayı: liste toplamı indirimden sonra listenin günlerinin Z toplamını aşıyorsa (liste geçiş gününden sonrasını
-    // da içerebilir). Liste ve kasa raporları yalnız listenin şubesinin
-    let warning: string | null = null;
-    if (through && monthSource(month, switchDay) === "gecis") {
-      const [{ total }] = await db
-        .select({ total: sum(s.salesLines.revenue).mapWith(Number) })
-        .from(s.salesLines)
-        .where(and(eq(s.salesLines.month, month), eq(s.salesLines.branchId, sube)));
-      const zr = await zTotalBetween(`${month}-01`, through, sube);
-      warning = modposOverZText(total ?? 0, zr?.z ?? null, `${month}-01`, through, zr?.discounts ?? 0);
-    }
-    await logActivity(
-      me,
-      "Satış raporu yüklendi",
-      `${monthLabel(month)}: ${lines.length} satır, ${matched} eşleşti${replaced ? `, önceki ${replaced} satır değiştirildi` : ""}${skippedSummary ? `, ${skippedSummary} toplam satırı atlandı` : ""}${through ? ` · ${dateTR(through)} tarihine kadar` : ""}`,
-    );
-    refresh();
-    return { count: lines.length, matched, replaced, skippedSummary, through, warning };
-    });
-  });
-}
 
 /**
  * Bir satırı ürünle (ya da HİZMET ile) eşleştirir, aynı aydaki aynı adlı eşleşmemiş satırlara uygular ve
@@ -813,101 +696,5 @@ export async function deleteLine(id: number) {
     if (l) await logActivity(me, "Satış satırı silindi", `${l.posName} (${monthLabel(l.month)})`);
     refresh();
     return null;
-  });
-}
-
-/**
- * Ayın satış satırlarını siler. withInfo: elle yazılan ay bilgilerini (ciro, açık gün, indirim, ödenmez, kartlı oran,
- * not) da siler; kasa raporlarından gelenler kalır (raporlar silinmez).
- * Eşleştirme hafızası ve Gelir-gider girişleri kalır. Ay tamamen boşaldıysa ay kaydı da kalkar.
- *
- * Sayfanın gösterdiği şubeyle sınırlıdır (docs/SUBE.md › Neyi süzer): Marina seçiliyken yalnız Marina'nın listesi ve ay
- * bilgisi gider, pencerenin saydığı satırlar silinenlerle aynıdır; "Tümü"nde bütün şubeler (ekran da hepsini gösterir).
- * Önceden şubesiz siliyordu: Tuzla'nın listesi ve ay bilgisi de gidiyordu (denetim 21 Kasım #7). Kapsam çerezden değil
- * pencerenin gösterdiğinden kurulur (`scope`, assertShownScope): seçim başka sekmede değiştiyse red; pencerenin saydığı
- * satır sayısı (`count`) silinecek satırlarla tutmazsa da red (liste bu arada değişti). Listenin son günü (kapsam kaydı)
- * ayın tek kaydıdır, şubesizdir: yalnız ayda hiçbir şubenin listesi kalmadıysa silinir, öteki şubenin süren ay dönemi
- * kaybolmasın.
- */
-export async function clearMonthSales(month: string, opts: { withInfo?: boolean; scope: string; count: number }) {
-  return attempt(async () => {
-    const me = await requireAdmin();
-    const m = zMonth.parse(month);
-    const db = getDb();
-    const withInfo = opts?.withInfo === true;
-    const count = z.number().int().min(0).parse(opts?.count);
-    const scope = await assertShownScope(opts?.scope);
-    const lines = branchWhere(s.salesLines.branchId, scope);
-    const info = branchWhere(s.months.branchId, scope);
-    const { gone, monthRemoved } = await db.transaction(async (tx) => {
-      const [seen] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.salesLines).where(andWhere(eq(s.salesLines.month, m), lines));
-      if ((seen?.n ?? 0) !== count) throw new UserError("Ayın satırları bu arada değişti; sayfayı yenileyin.");
-      const gone = await tx
-        .delete(s.salesLines)
-        .where(andWhere(eq(s.salesLines.month, m), lines))
-        .returning({ id: s.salesLines.id, branchId: s.salesLines.branchId });
-      const [left] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.salesLines).where(eq(s.salesLines.month, m));
-      if (!left?.n) await setCoverage(tx, m, null);
-      await dropBranchCoverage(tx, m, gone.map((g) => g.branchId));
-      if (withInfo) {
-        await tx
-          .update(s.months)
-          .set({ openDays: null, posRevenue: null, discounts: null, offRevenue: null, cardShare: null, note: null, updatedAt: new Date() })
-          .where(andWhere(eq(s.months.month, m), info));
-      }
-      // Kapsamdaki şubelerin içi boşalan ay satırları kalkar ("Tümü"de her şubeninki)
-      const rows = await tx.select({ branchId: s.months.branchId }).from(s.months).where(andWhere(eq(s.months.month, m), info));
-      let monthRemoved = false;
-      for (const r of rows) if (await dropEmptyMonth(tx, m, r.branchId)) monthRemoved = true;
-      return { gone, monthRemoved };
-    });
-    const where = scope === ALL_BRANCHES ? "" : ` · ${(await listBranches()).find((b) => b.id === scope)?.name ?? scope}`;
-    await logActivity(me, "Ay satışları silindi", `${monthLabel(m)}${where}: ${gone.length} satır${withInfo ? ", ay bilgileri de" : ""}`);
-    refresh();
-    return { deleted: gone.length, monthRemoved };
-  });
-}
-
-/** Yüklenen .xlsx / .csv dosyasından (ürün adı, adet, ciro) satırlarını çıkarır; önizleme için döner. */
-export async function parseSalesFile(formData: FormData) {
-  return attempt(async () => {
-    await requireAdmin();
-    const file = formData.get("file");
-    if (!(file instanceof File) || !file.size) throw new UserError("Dosya seçin");
-    const tooBig = salesFileProblem(file.size);
-    if (tooBig) throw new UserError(tooBig);
-    const name = file.name.toLowerCase();
-    let table: unknown[][] = [];
-    if (name.endsWith(".xlsx")) {
-      const ExcelJS = (await import("exceljs")).default;
-      const wb = new ExcelJS.Workbook();
-      await wb.xlsx.load(Buffer.from(await file.arrayBuffer()) as unknown as ArrayBuffer);
-      const ws = wb.worksheets[0];
-      if (!ws) throw new UserError("Dosyada sayfa yok");
-      ws.eachRow({ includeEmpty: false }, (row) => {
-        const vals = (row.values as unknown[]).slice(1).map((v) => {
-          if (v && typeof v === "object") {
-            const o = v as { result?: unknown; text?: unknown; richText?: { text: string }[] };
-            if (o.result !== undefined) return o.result;
-            if (o.richText) return o.richText.map((r) => r.text).join("");
-            if (o.text !== undefined) return o.text;
-          }
-          return v;
-        });
-        table.push(vals);
-      });
-    } else if (name.endsWith(".csv") || name.endsWith(".txt") || name.endsWith(".tsv")) {
-      const text = await file.text();
-      const sep = text.includes("\t") ? "\t" : text.split("\n")[0].includes(";") ? ";" : ",";
-      table = text.split(/\r?\n/).map((l) => l.split(sep).map((c) => c.replace(/^"|"$/g, "").trim()));
-    } else {
-      throw new UserError("Desteklenen dosyalar: .xlsx, .csv");
-    }
-    const res = extractSalesRows(table);
-    if (!res.rows.length) {
-      const why = describeSkipped(res.skipped);
-      throw new UserError(`Dosyada 'ürün adı, adet, ciro' sütunları bulunamadı${why ? ` (${why})` : ""}`);
-    }
-    return res;
   });
 }

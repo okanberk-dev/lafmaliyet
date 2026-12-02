@@ -2,13 +2,13 @@ import { XMLParser, XMLValidator } from "fast-xml-parser";
 
 /**
  * ModPOS (Gafdigi) Kasa Föyü API'sinin yanıtı (saf; sunucu, betik ve testler paylaşır; tests/modpos-foy.test.ts).
- * Belge: docs/modpos-kasa-foyu-api.md; panelin kurgusu: docs/MODPOS-API.md.
+ * Belge: docs/arsiv/modpos-kasa-foyu-api.md; panelin kurgusu: docs/arsiv/MODPOS-API.md.
  *
  * Yanıt bir kasa gününün XML föyüdür (`<kasaFoyu>`) ya da hatadır (`<hata>`). Burada okunur, doğrulanır ve panelin
  * biçimine çevrilir:
  * - Tutarlar TL, iki ondalığa yuvarlanır (ondalık ayırıcı nokta; "28450.5"). Biçimi bozuk tutar reddedilir (alanın yolu
  *   hatada), boş öğe (`<defter/>`) null'dır.
- * - **Kişi adları okunur** (sahibin kararı, 3 Kasım 2026; docs/MODPOS-API.md › Ne çekilir): açılışı, kapanışı ve ara
+ * - **Kişi adları okunur** (sahibin kararı, 3 Kasım 2026; docs/arsiv/MODPOS-API.md › Ne çekilir): açılışı, kapanışı ve ara
  *   kasayı yapan personel, cari tahsilatın müşterisi. Föy yalnız yöneticinin ekranlarına gider (personele hiçbir yolla
  *   gitmez; tests/modpos-kasa.test.ts, tests/personel-sizinti-kasa.test.ts). Eski saklanan föylerde bu alanlar yoktur.
  * - **Kitapçıkta olmayan alan kaybolmaz**: tanınmayan her öğe yoluyla ve değeriyle `ekAlanlar`'a yazılır (ModPOS ileride

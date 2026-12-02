@@ -12,7 +12,7 @@
  * uygulanır; elle yazılanlar şube şube çözülüp toplanır (resolveBranchMonths).
  *
  * Raporu olmayan gün yedek satırla gelebilir: AsilPOS'un gün sonu (geçiş gününden sonra, G6) ya da ayar açıkken kapanmış
- * ModPOS kasa föyü (geçiş gününden önce; docs/MODPOS-API.md › Ay rakamına yedek). Yedek satır ayın rakamına girer, gün
+ * ModPOS kasa föyü (geçiş gününden önce; docs/arsiv/MODPOS-API.md › Ay rakamına yedek). Yedek satır ayın rakamına girer, gün
  * yine "rapor yok" sayılır; raporlar başlamadan önceki föy günleri eksik aranmaz.
  */
 
@@ -43,14 +43,14 @@ export interface TillRow {
    * sayılır; aynı günde rapor > AsilPOS > ModPOS (tillMonths; yükleyici zaten tek satır verir):
    * - "asilpos": kasa raporu girilmemiş AsilPOS gününün yedek satırı, AsilPOS'un Z'sinden (docs/ASILPOS.md › Kasa raporu,
    *   G6; yalnız geçiş gününden sonra, src/server/data/cash-reports.ts tillRows).
-   * - "modpos": kasa raporu (ve AsilPOS gün sonu) olmayan günün kapanmış ModPOS kasa föyü (docs/MODPOS-API.md › Ay
+   * - "modpos": kasa raporu (ve AsilPOS gün sonu) olmayan günün kapanmış ModPOS kasa föyü (docs/arsiv/MODPOS-API.md › Ay
    *   rakamına yedek; yalnız Ayarlar'daki anahtar açıkken ve AsilPOS'a geçiş gününden önce, modposTillRows). Föyde indirim
    *   olmadığı için `discounts` null.
    */
   source?: "asilpos" | "modpos";
   /**
    * Satırın şubesi (docs/SUBE.md). Aynı günün öncelik ayıklaması (rapor > AsilPOS > ModPOS) şube içindedir: "Tümü"de
-   * Tuzla'nın raporu Marina'nın aynı günkü föyünü düşürmez (docs/MODPOS-API.md › Şubeler). Verilmezse (eski kayıt,
+   * Tuzla'nın raporu Marina'nın aynı günkü föyünü düşürmez (docs/arsiv/MODPOS-API.md › Şubeler). Verilmezse (eski kayıt,
    * test) bütün satırlar tek şubeden sayılır.
    */
   branchId?: string;
@@ -86,7 +86,7 @@ export function dayVatOf(rows: readonly TillRow[]): NonNullable<TillMonth["dayVa
 
 /**
  * Satır kasa raporu mu (kaynağı yok). Yedek satırlar (AsilPOS gün sonu, ModPOS föyü) rapor sayılmaz: günü "girildi"
- * yapmaz, raporlu gün sayısına, son rapor gününe ve AsilPOS satışlarının sınırlarına girmez (docs/MODPOS-API.md › Ay
+ * yapmaz, raporlu gün sayısına, son rapor gününe ve AsilPOS satışlarının sınırlarına girmez (docs/arsiv/MODPOS-API.md › Ay
  * rakamına yedek; G6). Raporu ayırmanın tek yolu budur: `source !== "asilpos"` gibi bir sınama üçüncü kaynağı (ModPOS)
  * rapor sanırdı
  */
@@ -189,7 +189,7 @@ export function tillOpenedOn(branch: { id: string; openedOn: string | null } | n
  * yalnız bir ayın satırları verilince ay ortasında başlayan ilk ay (partialFrom) buna göre tanınır.
  *
  * `firstReport`: eksik (ve kapalı işaretli) günlerin arandığı ilk gün, yani ilk kasa raporu ya da AsilPOS gün sonu
- * (docs/MODPOS-API.md › Ay rakamına yedek): ModPOS föyleri raporlar başlamadan önceye uzanınca o günler "eksik rapor"
+ * (docs/arsiv/MODPOS-API.md › Ay rakamına yedek): ModPOS föyleri raporlar başlamadan önceye uzanınca o günler "eksik rapor"
  * sayılmaz; null: hiç rapor yok, eksik gün aranmaz. Verilmezse `firstEver`, o da yoksa satırların ModPOS olmayan en
  * eskisi; ModPOS satırı yokken bu ilk satırla aynıdır, sonuç bugünküyle birebir aynı kalır. Yalnız bir ayın satırlarını
  * ModPOS'la birlikte veren çağıran bunu da vermelidir.
@@ -609,7 +609,7 @@ export function missingText(days: string[], max = 5, pending: readonly string[] 
 /**
  * "3 gün rapor yok: 5, 12, 20 Kasım. O günler açıksanız ciro ve açık gün eksik kalır." Kapalı işaretli günler ayrı
  * cümle: "2 gün kapalı işaretli: 3, 4 Kasım." (eksik gün yoksa yalnız o). Eksik günlerin yedekten sayılanları
- * söylenir: "… AsilPOS'un gün sonundan sayıldı", "… ModPOS föyünden sayıldı" (docs/MODPOS-API.md › Ay rakamına yedek)
+ * söylenir: "… AsilPOS'un gün sonundan sayıldı", "… ModPOS föyünden sayıldı" (docs/arsiv/MODPOS-API.md › Ay rakamına yedek)
  */
 export function missingSentence(t: Pick<TillMonth, "missing" | "pending" | "closed" | "asilpos" | "modpos">): string {
   const parts: string[] = [];
@@ -642,7 +642,7 @@ export function closedSentence(days: readonly string[]): string {
 
 /**
  * "Kasa raporları 20 Ekim'de başladı; bu ayın ciro, açık gün, indirim ve ödenmezi elle girilir. Kartlı oran kasadan."
- * İlk satır ModPOS föyüyse (ay rakamına yedek; föyler dünden geriye doğru tamamlanırken, docs/MODPOS-API.md › Kota ve
+ * İlk satır ModPOS föyüyse (ay rakamına yedek; föyler dünden geriye doğru tamamlanırken, docs/arsiv/MODPOS-API.md › Kota ve
  * çekme sırası): "ModPOS föyleri 12 Eylül'den itibaren var; …"
  */
 export function partialSentence(t: Pick<TillMonth, "partialFrom" | "modpos">): string {
@@ -658,7 +658,7 @@ function partialHead(t: Pick<TillMonth, "partialFrom" | "modpos">): string {
 /**
  * Kasa sayfasındaki tek satır: ayın açık günü ve cirosu nereden geliyor (Satışlar'a bağlantının metni). Ayın kasa
  * raporu yoksa null. Ayda ModPOS föyünden sayılan gün varsa söylenir: "… kasa raporlarından (15 gün ModPOS föyünden
- * sayıldı)"; ayın bütün satırları föyse "… ModPOS föyünden" (docs/MODPOS-API.md › Ay rakamına yedek).
+ * sayıldı)"; ayın bütün satırları föyse "… ModPOS föyünden" (docs/arsiv/MODPOS-API.md › Ay rakamına yedek).
  */
 export function kasaMonthLine(info: Month | undefined): string | null {
   const t = info?.kasa?.till;

@@ -1,4 +1,4 @@
-import { cleanSiteName, SITE_ITEM_NAME_MAX, siteNameKey } from "./create";
+import { cleanSiteName, SITE_ITEM_NAME_MAX } from "./create";
 import { pushActor, pushFailureMessage, type PushFailure } from "./push";
 import type { SiteMenuItem } from "./schema";
 
@@ -9,11 +9,15 @@ import type { SiteMenuItem } from "./schema";
  * kalemin boyudur). Ad yalnız sitenin `writes.name` duyurusundan sonra gönderilir; gövde
  * `{"id","name","actor","expect":{"name"}}`: site, panelin gördüğü ad sitede değiştiyse yazmaz (409 `stale`).
  *
+ * MK4-c: Site menüsü › "Eski kasa adları" aracı (önizleme, toplu uygulama, geri al) kalktı; ürün kartının "Sitedeki adı" tek
+ * kalemlik yazımı kalır. `MODPOS_NAME_LIST` ve onu okuyan `planRenames` sözleşme gereği (veri alanı `modpos` ve okuyucu
+ * tipler değişmez) yerinde durur, çağıranı yoktur (rapor: aday).
+ *
  * `MODPOS_NAME_LIST`: sahibin onayına sunulan eşleme listesi (ModPOS arşivi `urun-eslesme.csv`, sitenin 22 Eylül
  * Türkçeleştirme göçlerindeki eski adlar kalem kimliğiyle ve sitenin 29 Kasım menüsü; tam liste ve kaynakları
  * `lafmaliyet-ekler/urun-adlari/urun-adlari.csv`). Yalnız değişecek kalemler; ModPOS'ta da Türkçe olan adlar listede
- * yok (aynen kalır). Hiçbiri kendiliğinden uygulanmaz: Site menüsü › "ModPOS adları" önizlemesinde satır satır seçilir
- * ve düzeltilir. Düşük güvenli satır önizlemede seçili gelmez.
+ * yok (aynen kalır). Hiçbiri kendiliğinden uygulanmazdı: önizlemede satır satır seçilir ve düzeltilirdi. Düşük güvenli
+ * satır önizlemede seçili gelmezdi.
  */
 
 /** Önerinin güveni: high = kalem kimlikle ya da ad ve fiyatla belli; medium = kalem belli, yazım seçimi; low = yalnız fiyat tutuyor */
@@ -85,8 +89,6 @@ export const MODPOS_NAME_LIST: readonly ModposName[] = [
   { id: "mnu-0081", current: "Ekstra Shot", modpos: "EXTRA SHOT", proposed: "Extra Shot", confidence: "high", note: "Kasada ek olarak da kullanılır; eşleşme kimlikle" },
 ];
 
-export const CONFIDENCE_TEXT: Record<NameConfidence, string> = { high: "Kesin", medium: "Yazımı seç", low: "Emin değil" };
-
 /** Önizlemenin bir satırı: sitedeki şimdiki ad, ModPOS yazımı ve önerilen yeni ad */
 export interface RenameRow {
   id: string;
@@ -142,23 +144,6 @@ export function nameProblem(name: string): string | null {
   return null;
 }
 
-/**
- * Uygulanacak yeni adlar içinde ya da sitenin başka bir kaleminde aynı ad (sitenin kuralı: büyük / küçük harf ve
- * boşluk farkı gözetilmez; sitede i ailesi de). Gönderilmeden önce uyarı: kalem ve çakıştığı ad. Değişmeyen kalemlerin
- * adları da sayılır (sitede durdukları için).
- */
-export function nameClashes(changes: readonly { id: string; name: string }[], items: readonly Pick<SiteMenuItem, "id" | "name">[]): { id: string; name: string; with: string }[] {
-  const next = new Map(items.map((i) => [i.id, i.name]));
-  for (const c of changes) next.set(c.id, cleanSiteName(c.name));
-  const out: { id: string; name: string; with: string }[] = [];
-  for (const c of changes) {
-    const key = siteNameKey(c.name);
-    const other = [...next].find(([id, name]) => id !== c.id && siteNameKey(name) === key);
-    if (other) out.push({ id: c.id, name: cleanSiteName(c.name), with: other[0] });
-  }
-  return out;
-}
-
 export interface RenameBody {
   id: string;
   name: string;
@@ -187,34 +172,3 @@ export function renameFailureMessage(failure: PushFailure, sameName?: string | n
 }
 
 export const SITE_RENAME_UNSUPPORTED = "Sitenin bu sürümü panelden ad değiştirmeyi desteklemiyor (laffogato.net güncellenince açılır).";
-
-/** Bir toplu uygulamanın kaydı: geri almak için eski adlar saklanır (integration_state › `menu_site_renames`) */
-export interface RenameBatch {
-  /** Kimlik: uygulandığı an (ISO) */
-  at: string;
-  by: string;
-  rows: { id: string; from: string; to: string }[];
-  /** Bu uygulama başka bir uygulamanın geri alınmasıysa onun anı */
-  undoOf?: string | null;
-  /** Geri alındıysa geri alan uygulamanın anı */
-  undoneAt?: string | null;
-}
-
-/** Saklanan son uygulama sayısı */
-export const RENAME_BATCH_KEEP = 10;
-
-/**
- * Geri alma planı: uygulamanın her satırı için sitede adı hâlâ uygulananla aynıysa eski ada döner (`expect` uygulanan
- * ad); adı sonradan başka biçimde değişmişse atlanır (başkasının değişikliği geri alınmaz).
- */
-export function planUndo(batch: RenameBatch, items: readonly Pick<SiteMenuItem, "id" | "name">[]): { changes: { id: string; name: string; expectName: string }[]; skipped: { id: string; now: string | null }[] } {
-  const byId = new Map(items.map((i) => [i.id, i.name]));
-  const changes: { id: string; name: string; expectName: string }[] = [];
-  const skipped: { id: string; now: string | null }[] = [];
-  for (const r of batch.rows) {
-    const now = byId.get(r.id) ?? null;
-    if (now === r.to) changes.push({ id: r.id, name: r.from, expectName: r.to });
-    else skipped.push({ id: r.id, now });
-  }
-  return { changes, skipped };
-}

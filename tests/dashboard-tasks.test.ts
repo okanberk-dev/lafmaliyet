@@ -78,11 +78,12 @@ test("Eylül (bitmiş, satış listesi var): eşleşmeyen satır, açık gün, f
   assert.equal(t.odeme.status, "done");
 });
 
-test("Temmuz (bitmiş, satış listesi yok): yüklenmeli, kâr oranının Eylül'den geldiği söylenir", () => {
+test("Temmuz (bitmiş, satış listesi yok): liste artık yüklenmez, kâr oranının Eylül'den geldiği söylenir", () => {
   const t = byKey(tasksFor(model, "2026-07"));
   assert.equal(t.satis.status, "todo");
   assert.match(t.satis.detail, /Eylül 2026 satışlarından/);
-  assert.equal(t.satis.action, "Satış raporu yükle");
+  assert.equal(t.satis.action, "Satışları aç");
+  assert.match(t.satis.detail, /artık yüklenmez/);
   assert.match(t.gun.detail, /23 \/ 31 gün açık/);
 });
 
@@ -244,7 +245,7 @@ test("AsilPOS'a geçilen ay: Satışlar bandının uyarısı Genel bakış'ta da
   assert.deepEqual(facts.sales.asilpos && [facts.sales.asilpos.source, facts.sales.asilpos.days], ["gecis", 12]);
   const satis = monthTasks(facts).find((t) => t.key === "satis")!;
   assert.equal(satis.status, "warn");
-  assert.equal(satis.detail.replace(/\u00a0/g, " ").replace(/\u2060/g, ""), "1–14 Ekim eski kasa satışı yüklenmedi: AsilPOS 15 Ekim'den itibaren sayılıyor. 1–14 Ekim listesini yükleyin.");
+  assert.equal(satis.detail.replace(/\u00a0/g, " ").replace(/\u2060/g, ""), "1–14 Ekim eski kasa satışı yüklenmedi: AsilPOS 15 Ekim'den itibaren sayılıyor.");
   assert.equal(satis.href, "/panel/satislar?ay=2026-10");
   assert.equal(taskSummary(monthTasks(facts)).allDone, false);
   // AsilPOS'un gün sonu gelmemiş raporlu günü (ayın tamamı AsilPOS): uyarı

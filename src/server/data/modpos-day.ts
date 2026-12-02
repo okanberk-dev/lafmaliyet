@@ -10,7 +10,7 @@ import { loadSwitchDays } from "@/server/pos/tills";
 import { loadModposSheet, loadModposSheets, type ModposSheet } from "@/server/modpos/store";
 
 /**
- * Yöneticinin Kasa ekranının ModPOS kasa föyü (geçmiş; docs/MODPOS-API.md › Nerede görünür): günün kasası ModPOS mu ve
+ * Yöneticinin Kasa ekranının ModPOS kasa föyü (geçmiş; docs/arsiv/MODPOS-API.md › Nerede görünür): günün kasası ModPOS mu ve
  * o günün saklanan föyü. Yalnız veritabanını okur; ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md),
  * yeni föy gelmez. Yalnız yönetici dalında çağrılır: föyün tutarları, giderleri ve notları personele gitmez
  * (tests/modpos-kasa.test.ts).
@@ -39,7 +39,7 @@ const withZ = (sheet: ModposSheet | null): KasaModpos => ({ modpos: true, sheet,
 
 /**
  * Bir günün ModPOS föyü (yöneticinin gün görünümü, `?gun=`): AsilPOS gününde `{ modpos: false }` ve föy okunmaz. Föy
- * tek şubenindir (docs/MODPOS-API.md › Şubeler): verilen şube (ekranda duran raporun şubesi), yoksa seçili şube;
+ * tek şubenindir (docs/arsiv/MODPOS-API.md › Şubeler): verilen şube (ekranda duran raporun şubesi), yoksa seçili şube;
  * "Tümü"de Tuzla (store.ts gunSubesi). Başka şubenin föyü bu günün raporuyla karşılaştırılmaz.
  */
 export async function loadKasaModpos(date: string, db: DB = getDb(), branchId?: string): Promise<KasaModpos> {

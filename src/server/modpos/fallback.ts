@@ -6,7 +6,7 @@ import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings"
 import { getDb, type DB } from "@/server/db";
 
 /*
- * ModPOS ay rakamına yedeğin okunması, şube başına (docs/MODPOS-API.md › Ay rakamına yedek; şube ayarı `modpos`,
+ * ModPOS ay rakamına yedeğin okunması, şube başına (docs/arsiv/MODPOS-API.md › Ay rakamına yedek; şube ayarı `modpos`,
  * docs/SUBE.md › Şube başına ayarlar). Satırı yokken Tuzla eski genel kaydı (settings › modposAyYedegi) okur, öbür
  * şubeler örtük olarak Tuzla'yla "aynı" başlar: bugünkü tek anahtar hiçbir şey yapmadan bütün föylere uygulanır.
  */

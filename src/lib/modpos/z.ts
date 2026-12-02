@@ -4,9 +4,9 @@ import { asilposChannel, type ChannelKey } from "@/lib/commission/channels";
 import type { FoyKasa, FoyOdeme, KasaFoyu } from "./foy";
 
 /**
- * Kasa föyü → kasa raporunun ModPOS Z ve kasa alanları (saf; docs/MODPOS-API.md › Eşleme; tests/modpos-foy.test.ts).
+ * Kasa föyü → kasa raporunun ModPOS Z ve kasa alanları (saf; docs/arsiv/MODPOS-API.md › Eşleme; tests/modpos-foy.test.ts).
  *
- * Ödeme kodları (docs/modpos-kasa-foyu-api.md §6) formun beş ödeme alanına dağılır; ciroya dahil olmayanlar (ikram,
+ * Ödeme kodları (docs/arsiv/modpos-kasa-foyu-api.md §6) formun beş ödeme alanına dağılır; ciroya dahil olmayanlar (ikram,
  * ödenmez, hediye kartı, sadakat ikramı, değişim mahsubu, zayi) ödeme değildir, "Ödenmez / ikram" föyün `ciroDisi`'sidir.
  * Tanınmayan kod belgenin dediği gibi "diğer" sayılır (ciroya dahilse Diğer'e, değilse hiçbir alana). Bir günde birden
  * çok kasa (ya da şube) varsa tutarlar toplanır, Z no yalnız tek kasada yazılır.
@@ -199,7 +199,7 @@ export function foyZ(foy: KasaFoyu): ModposZ | null {
 
 /**
  * Föyün kendi içinde tutmama farkı: ödemeler − günün cirosu. Ciro ödenmezi içeriyorsa (ödemeler = ciro − ödenmez;
- * docs/MODPOS-API.md § 4) gün tutarlıdır, form ve kayıtlı rapor gibi (src/lib/cash-revenue.ts dayRevenue; KP-08)
+ * docs/arsiv/MODPOS-API.md § 4) gün tutarlıdır, form ve kayıtlı rapor gibi (src/lib/cash-revenue.ts dayRevenue; KP-08)
  */
 function paymentsGap(payments: number, zTotal: number, offRevenue: number): number {
   return round2(payments - dayRevenue({ zTotal, offRevenue, payments: round2(payments) }).revenue);

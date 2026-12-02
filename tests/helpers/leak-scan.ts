@@ -36,7 +36,7 @@ export const COST_KEYS = [
 export const OKC_ADMIN_KEYS = ["okcCumTotal", "okcCumVat", "okcOutside", "cumTotal", "cumVat", "cumulativeTotal", "cumulativeVat", "outside", "okcAdmin"] as const;
 
 /**
- * ModPOS kasa föyünün yalnız yöneticiye giden anahtarları (docs/MODPOS-API.md › Nerede görünür): günden güne listesinin
+ * ModPOS kasa föyünün yalnız yöneticiye giden anahtarları (docs/arsiv/MODPOS-API.md › Nerede görünür): günden güne listesinin
  * föy prop'u ve föyün kendi alanları (KasaFoyu, ModposZ). Föy personele hiç gitmez (personelin formu, WhatsApp ve
  * e-posta onu bilmez); maliyet değildir (COST_KEYS'te yok). Genel adlar (`zTotal`, `diffs`, `modpos`) bilerek yok:
  * personelin yükünde başka anlamla geçer
