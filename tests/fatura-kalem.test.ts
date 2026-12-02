@@ -109,7 +109,9 @@ test("Gelir-gider: mal faturasında 'Sarf' denmiş kalem sarfa, 'Demirbaş' denm
 
 test("dışa aktarım ve stoğa giren fatura kontrolü aynı payları okur", () => {
   const wb = read("src/app/api/export/workbook.ts");
-  assert.match(wb, /model\.goodsPurchases\(m\) - sum\(GOODS_CATEGORIES/);
+  // Panelin mal alımı: sürüm 1 ayında motorun goodsPurchases'ı, tek kuruş ayında motorun purchase:* hücreleri (EX1 PR 11c)
+  assert.match(wb, /: model\.goodsPurchases\(m\),/);
+  assert.match(wb, /panelMal\[j\] - sum\(GOODS_CATEGORIES/);
   assert.match(wb, /Kalem kalem: mal alışına geçen/);
   // Bağlı kalemi olan Diğer / Hizmet / Temizlik & Sarf faturası artık "mal alışı sayılmıyor" diye kontrole düşmez
   const so = read("src/server/data/stock-only-invoices.ts");

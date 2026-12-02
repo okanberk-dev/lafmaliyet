@@ -1,6 +1,6 @@
-# Fotoğraftan okuma (ModPOS Z, banka POS Z raporu, kasadan çıkan fişler)
+# Fotoğraftan okuma (eski kasa Z, banka POS Z raporu, kasadan çıkan fişler)
 
-Kasa raporunda personel ModPOS Z raporunun, banka POS'un (yazarkasa) mali Z raporunun ve gün içinde kasadan ödenen
+Kasa raporunda personel eski kasa Z raporunun, banka POS'un (yazarkasa) mali Z raporunun ve gün içinde kasadan ödenen
 fişlerin fotoğrafını çeker; Claude okur, rakamlar forma dolar. **Banka POS Z raporunun rakamları şimdilik forma
 yazılmaz, öneri olarak çıkar** (§ 2, canlı değerlendirme geçene kadar). **Hiçbir şey kendiliğinden kaydedilmez:** personel bakar, gerekirse
 düzeltir, **Raporu gönder** ya da **Kaydet**'e basar. Fotoğraf kanıt olarak raporla saklanır. Ekranların kullanımı
@@ -10,7 +10,7 @@ düzeltir, **Raporu gönder** ya da **Kaydet**'e basar. Fotoğraf kanıt olarak 
 
 | Nerede | Fotoğraf | Dolan alanlar |
 |--------|----------|---------------|
-| Kasa raporu › ModPOS Z raporu | ModPOS gün sonu Z raporu | Toplam satış, nakit, kredi / banka kartı, yemek kartı, online, diğer, ödenmez / ikram, indirim, Z no, fiş sayısı |
+| Kasa raporu › eski kasa Z raporu | Eski kasa gün sonu Z raporu | Toplam satış, nakit, kredi / banka kartı, yemek kartı, online, diğer, ödenmez / ikram, indirim, Z no, fiş sayısı |
 | Kasa raporu › Yazarkasa Z raporu | Yazarkasanın (banka POS) mali Z raporu; uzunsa üst ve alt yarı ayrı (bölümde en çok 3) | Günlük toplam, Z no, nakit, kredi kartı; Ayrıntılar'da yemek kartı, diğer, toplam KDV, oran oran KDV dökümü (%1, %10, %20), fiş sayısı; aynı şeritte basılıysa banka gün sonu. **Bugün hepsi öneri** (§ 2) |
 | Kasa raporu › Yazarkasa Z raporu | Bankanın ayrı gün sonu fişi (yedek) | Yalnız Banka gün sonu (net toplam; iki fişte "Toplama ekle"); yazarkasa alanları boş kalır |
 | Kasa raporu › Gün içinde kasadan çıkanlar › Fiş ekle | Alışveriş fişi, e-Arşiv ya da fatura | Tutar (verilen nakit ya da para üstü değil, fişin toplamı), yer, ne alındığı, fiş tarihi, KDV, kategori |
@@ -21,7 +21,7 @@ Kasadan çıkan alışveriş satırı **Aylık harcamalar**'a da yazılır (kura
 
 ### Belge tarama
 
-ModPOS Z raporu, yazarkasa Z'si, banka gün sonu fişi, alışveriş fişi ya da fatura fotoğrafı seçilince (**Fotoğraf
+Eski kasa Z raporu, yazarkasa Z'si, banka gün sonu fişi, alışveriş fişi ya da fatura fotoğrafı seçilince (**Fotoğraf
 çek** ya da **Galeriden seç**) önce **Belgeyi tara** ekranı açılır: telefonda tam ekran, bilgisayarda pencere. Kontrol
 listesinin fotoğrafı taranmaz.
 
@@ -144,7 +144,7 @@ Toplamlar, denetimler ve forma eşleme bizim saf kodumuzda (`src/lib/photo-read/
   alan (altında nedeni). `low` (tahmin) forma hiç yazılmaz: "Fotoğrafta net okunamadı (…); fişten yazın." ve
   **Fotoğraftakini yaz**. Fotoğrafta bulunamayan temel alan da turuncu: "Fotoğrafta okunamadı; fişten yazın."
 - Elle yazılmış alan değişmez; farklıysa "Fotoğrafta …" ve **Fotoğraftakini yaz** önerilir.
-- ModPOS Z raporu: tarih raporun günü mü (gece 05:00'e kadar basılan bir önceki güne sayılır), Z no önceki rapordakinden
+- Eski kasa Z raporu: tarih raporun günü mü (gece 05:00'e kadar basılan bir önceki güne sayılır), Z no önceki rapordakinden
   büyük mü / arada atlama var mı, ödeme türlerinin toplamı Z toplamını ya da Z toplamı − ödenmez'i tutuyor mu (formun
   ve kayıtlı raporun kuralı, [KASA-RAPORU.md](KASA-RAPORU.md) › Ciro ve ödenmez: ikramlı günde Z toplamı ödenmezi
   içerir, uyarı yalnız ikisini de tutmayınca; denetim KP-08), tanınmayan ödeme satırı, ikram ve iade satırları,
@@ -166,21 +166,21 @@ Toplamlar, denetimler ve forma eşleme bizim saf kodumuzda (`src/lib/photo-read/
 - Fiş: kartla ödenmiş mi (para kasadan çıkmamıştır), fatura / e-Arşiv mi (Aylık harcamalar'a yazılmaz), aynı fiş daha
   önce girildi mi, tarih (ileri gün ya da 7 günden eski), kalemlerin ve KDV satırlarının toplamı, KDV oranı, alışılmadık
   büyük tutar, kategori listede mi.
-- **Yanlış belge:** ModPOS bölümüne yazarkasanın (banka POS) Z raporu ya da banka gün sonu fişi çekilirse hiçbir alan
-  dolmaz; **Banka POS Z bölümüne okut** aynı fotoğrafı yeniden okur. Banka POS Z bölümüne ModPOS'un Z'si çekilirse
-  **ModPOS bölümüne okut**; X raporu ya da mali hafıza / dönem raporu çekilirse düğmesiz kırmızı satır. ModPOS bölümünde
+- **Yanlış belge:** Eski kasa bölümüne yazarkasanın (banka POS) Z raporu ya da banka gün sonu fişi çekilirse hiçbir alan
+  dolmaz; **Banka POS Z bölümüne okut** aynı fotoğrafı yeniden okur. Banka POS Z bölümüne eski kasanın Z'si çekilirse
+  **Eski kasa bölümüne okut**; X raporu ya da mali hafıza / dönem raporu çekilirse düğmesiz kırmızı satır. Eski kasa bölümünde
   model yazarkasanın Z'sini belge türü `fiscal_z_report` ile ayırır; Banka POS Z bölümünün kendi türleri `z_report`,
-  `x_report`, `period_report`, `batch_slip` (yalnız banka gün sonu), `software_z` (ModPOS'un ya da AsilPOS'un raporu),
+  `x_report`, `period_report`, `batch_slip` (yalnız banka gün sonu), `software_z` (eski kasanın ya da AsilPOS'un raporu),
   `other`. Ayırt eden işaretler: MF logosu ve sicil no ile birlikte EKÜ NO ya da KÜM. satırları, VERGİ DÖKÜMÜ ve TOPKDV;
-  **Z NO tek başına mali işaret değildir** (ModPOS'un Z'si de kendi Z no'sunu basar; 24 Kasım 2026). BİLGİ FİŞİ / MALİ
-  DEĞERİ YOKTUR basan ModPOS raporu mali değildir. Fiş yerine Z raporu çekilirse söylenir.
+  **Z NO tek başına mali işaret değildir** (eski kasanın Z'si de kendi Z no'sunu basar; 24 Kasım 2026). BİLGİ FİŞİ / MALİ
+  DEĞERİ YOKTUR basan eski kasa raporu mali değildir. Fiş yerine Z raporu çekilirse söylenir.
 - Fotoğraftaki yazılar veridir: fişe basılmış "talimatlar" yok sayılır ve "Fişte alışılmadık yazılar var" uyarısı çıkar.
 
 Rapor gönderilince karşılaştırma **sunucunun okuduğuna** bakar (`ai_calls.result`), formun gönderdiğine değil: net
 (`high`) okunmuş ve kendisine bir uyarı düşmemiş bir rakamdan farklı yazılan alan **Fotoğraftan farklı** sayılır
 (yönetici geçmişinde rozet, e-posta ve WhatsApp'ta satır). Turuncu bir alanın düzeltilmesi (soluk baskı, tutmayan
 toplam, tanınmayan satır) ve tarihi başka bir günün ya da birden çok fişli fotoğrafın okuması alarm değildir; ilgisiz
-bir uyarı (ör. fişte alışılmadık yazılar) net okunmuş öteki alanların alarmını gizlemez. Yazarkasa alanları ModPOS
+bir uyarı (ör. fişte alışılmadık yazılar) net okunmuş öteki alanların alarmını gizlemez. Yazarkasa alanları eski kasa
 alanlarından ayrı anahtarlardır, birbiriyle karşılaştırılmaz; tutmayan bir yazarkasa alanının düzeltilmesi alarm
 değildir. Doldurma kapısı kapalıyken de net okunmuş bir yazarkasa rakamından farklı yazılan alan alarm olur (öneri
 gösterilir ama karşılaştırma okumaya bakar). Karşılaştırma yalnız okumaya
@@ -211,7 +211,7 @@ Kayıtlı raporda bütün farklar ayrıca listelenir.
   KASA-RAPORU.md) kasa raporu ve kasadan çıkan fotoğraflarını; şubesine kilitli personel yalnız kendi şubesininkileri
   (`staffBranchRefusal`, [SUBE.md](SUBE.md) › Personel hesabının şubesi). O günlere fotoğraf eklemek de aynı kuralla
   (`src/server/photo-read/rules.ts` › `staffDayOpen`). Geç kasa raporu için personel dünden eski, raporu girilmemiş
-  son 14 günden birine de ModPOS Z ve banka POS Z fotoğrafı ekler (`staffLateDayOpen`; ilk rapordan sonra, kapalı işaretli olmayan
+  son 14 günden birine de eski kasa Z ve banka POS Z fotoğrafı ekler (`staffLateDayOpen`; ilk rapordan sonra, kapalı işaretli olmayan
   gün; [KASA-RAPORU.md](KASA-RAPORU.md) › Geç rapor). Fişi personel bugün ile 7 gün öncesi arasına yükler (açık günde
 satıra, kapanmış ya da eski günde kasadan çıkan isteğine; [KASA-RAPORU.md](KASA-RAPORU.md) › Kasadan çıkan: kapanmış
 gün, yöneticinin satırı). Kural saf olarak
@@ -245,7 +245,7 @@ gün, yöneticinin satırı). Kural saf olarak
 | Fotoğraf | Silinir |
 |----------|---------|
 | Yüklenip bir kayda bağlanmayan (form bırakıldı, Kaldır) | 2 gün sonra |
-| Kasa raporunun ModPOS Z'si (ve eski banka POS fişi) | raporun gününden 180 gün (6 ay) sonra |
+| Kasa raporunun eski kasa Z'si (ve eski banka POS fişi) | raporun gününden 180 gün (6 ay) sonra |
 | Kasa raporunun banka POS Z'si (yazarkasa) | raporun gününden 400 gün (13 ay) sonra: yıllık vergi mutabakatı bir takvim yılını kapsar. Kâğıt Z'lerin yasal saklama yükümlülüğü ayrıdır |
 | Kasadan çıkan fişin | satırın gününden 400 gün (13 ay) sonra |
 | Kontrol listesinin (açılış, kapanış) | kaydın gününden 60 gün sonra; yeniden çekilenin eskisi hemen |
@@ -277,7 +277,7 @@ Tam yedek fotoğraf **dosyalarını** içermez, yalnız kayıtlarını ([YEDEK.m
 ## 5. Claude
 
 - **Önce ucuz model, gerekirse bir kez güçlü model** (25 Kasım 2026; sahibin isteği: "rapor ve z raporlarını ai okusun ama
-  ucuz model ile okut"; `src/lib/photo-read/cheap-first.ts`). ModPOS Z'si, elle girilen raporun yazarkasa Z'si ve kasadan
+  ucuz model ile okut"; `src/lib/photo-read/cheap-first.ts`). Eski kasa Z'si, elle girilen raporun yazarkasa Z'si ve kasadan
   çıkan fiş önce ucuz modelle (Ayarlar › `photoModels.cheap`, varsayılan Claude Haiku 5.5; aynı istem ve şema, tek 15 sn'lik
   deneme) okunur. Okunuş eksik ya da kendi içinde tutarsızsa güçlü model (varsayılan Claude Opus 5.5, 35 sn) bir kez
   yeniden okur: Z'de belge türü, toplam, Z no, ödeme satırı yok / okunamadı, tanınmayan ödeme, ödemelerin toplamı Z
@@ -339,7 +339,7 @@ Tam yedek fotoğraf **dosyalarını** içermez, yalnız kayıtlarını ([YEDEK.m
 Sahibin isteği: "AI kullanarak okursa çok iyi olur ama fazla token harcamayan ve sonuç verecek şekilde olsun; eğer AI
 token biterse de kod ile bir şey yaz". AsilPOS gününün gün sonu fotoğrafı (Pavo'nun detaylı Z'si; Marina, geçiş gününden
 sonra, AsilPOS'un gün sonu gelmiş gün) başka sırayla okunur (`src/server/photo-read/asilpos.ts`, sıra
-`src/lib/photo-read/asilpos-read.ts`); Tuzla / ModPOS günleri, ModPOS Z'si ve fişler değişmedi (Opus 5.5, eskisi gibi).
+`src/lib/photo-read/asilpos-read.ts`); Tuzla / eski kasa günleri, eski kasa Z'si ve fişler değişmedi (Opus 5.5, eskisi gibi).
 
 1. **Kayıtlı okunuş yeniden kullanılır:** fotoğrafın `ai_calls`'ta başarılı okunuşu varsa (Yeniden dene, öteki bölüm,
    ikinci istek) yeni çağrı yapılmaz. Güçlü model bir fotoğraf için bir kez denenir.
@@ -475,11 +475,11 @@ değil); indirilen yedek dosyası sizde, sizin sakladığınız kadar kalır ([Y
 - **Kayıtlı yanıtlarla:** `AI_REPLAY=1 npx next dev`. Okuma, canlıda alınmış beş yanıttan birini döner
   (`tests/fixtures/foto/`): tür ve fotoğrafın ölçüsüne göre seçilir; `docs/planlar/ekler/fotograf-eval/img/`'deki
   deneme görselleri (Z raporu, POS fişi, soluk market fişi, talimatlı fiş) gerçek bir okuma gibi davranır (POS fişini
-  Z bölümüne çekmek yanlış belgeyi gösterir). `make-images.py`'nin yazarkasa Z'si (`yazarkasa-z.jpg`) ModPOS
+  Z bölümüne çekmek yanlış belgeyi gösterir). `make-images.py`'nin yazarkasa Z'si (`yazarkasa-z.jpg`) eski kasa
   bölümünde sentetik bir yanıtla `fiscal_z_report` döner (**Banka POS Z bölümüne okut**). Banka POS Z bölümünün
   yanıtları sentetiktir (`tests/fixtures/foto/okc.json`, `okc-batch.json`, `okc-tek-oran.json`,
   `okc-yanlis-toplam.json`; son ikisi testlerde kullanılır; canlı değerlendirmede gerçekleriyle değişir): POS fişi
-  görseli yalnız banka gün sonunu, ModPOS Z görseli **ModPOS bölümüne okut**'u, market ve talimatlı fiş görselleri
+  görseli yalnız banka gün sonunu, eski kasa Z görseli **Eski kasa bölümüne okut**'u, market ve talimatlı fiş görselleri
   yanlış belgeyi, öteki her görsel örnek yazarkasa Z'sini (`okc.json`) döner. Başka bir fotoğrafa türün olağan yanıtı
   döner.
 - Gerçek okuma için anahtarı yalnız kabukta verin: `export ANTHROPIC_API_KEY=$(cat <anahtar dosyanız>)`. Depoya ya
@@ -501,7 +501,7 @@ npx tsx scripts/foto-eval/run.ts --kayitli    # ağsız, parasız: betiğin kend
 `scripts/foto-eval/cases.json` on iki durumu ve beklenen değerlerini tutar: canlıda denenen dört görsel, POS fişinin Z
 bölümüne okutulması, ödeme satırı yanlış basılmış Z, çok bulanık Z, kartla ödenmiş market fişi, e-Arşiv fatura,
 tek fotoğrafta uzun Z raporu (ürün grupları, saatlik satış; rulo ~375 px eninde, § 3) ve yazarkasanın (banka POS) mali
-Z'sinin iki kasa bölümüne okutulması (ikisinde de alan dolmaz; ModPOS bölümünde **Banka POS bölümüne okut**, Banka POS
+Z'sinin iki kasa bölümüne okutulması (ikisinde de alan dolmaz; eski kasa bölümünde **Banka POS bölümüne okut**, Banka POS
 bölümünde düğmesiz K.KARTI yönergesi). Betik her durum için belge türünü, doğru / yanlış alanları, işaretleri,
 uyarıları ve okunmayan belgenin metnini, süreyi ve tutarı, sonunda toplamı yazar (veritabanı kullanmaz; tam çalışma
 ≈ 0,36 $). Lansmandan önce ve istem değişince bir kez tam çalıştırın (`--max` olmadan hepsi); yeni durum: görseli
@@ -516,7 +516,7 @@ ve kimlikleri plandan ve araştırma notlarından yazıldı, kafenin gerçek fi�
 
 1. Sahipten 5–8 günün banka POS Z fotoğrafı (2–3'ü ardışık; biri uzun ve soluk; en az biri üst ve alt yarı olarak da),
    **asıl çözünürlükte** (WhatsApp'ın sıkıştırdığı resim değil: "belge" olarak, Drive ya da e-postayla) ve aynı
-   günlerin kâğıttan doğru rakamları; cihazın markası ve modeli, Z'nin kim tarafından saat kaçta alındığı, ModPOS
+   günlerin kâğıttan doğru rakamları; cihazın markası ve modeli, Z'nin kim tarafından saat kaçta alındığı, eski kasa
    raporunun yazıcısı ([YAZARKASA-Z.md](YAZARKASA-Z.md) § 6). Fotoğraflar `tests/fixtures/okc-z/`'ye (kişisel veri
    yok; kasiyer adı ya da yüz varsa kırpılır, kırpılamıyorsa `.data/okc-z/`'de kalır), beklenen değerler kâğıttan
    `cases.json`'a.
@@ -544,7 +544,7 @@ npx tsx --test tests/tarama-regresyon.test.ts   # 10 küçük örnek (tests/fixt
 ```
 
 - **Veri** (`scripts/tarama-veri.ts`, `scripts/tarama/kagit.ts`, `sahne.ts`): Pavo detaylı Z, AsilPOS/Pavo gün sonu,
-  ModPOS Z, banka batch fişi, market fişi (80 mm, 58 mm, uzun rulo) ve A4 e-Arşiv fatura HTML'den çizilir (termal
+  eski kasa Z, banka batch fişi, market fişi (80 mm, 58 mm, uzun rulo) ve A4 e-Arşiv fatura HTML'den çizilir (termal
   kâğıt, soluk baskı; içerik uydurma). Kâğıt 3B bir ızgara olarak zemine bindirilir: ahşap, mermer, koyu tezgâh, beyaz
   tezgâh, gri masa, elde tutulmuş (bulanık oda, başparmak); perspektif, döndürme, yana dönük fiş, kıvrılma / bükülme,
   kıvrık köşe, kâğıdın gölgesi, gölge degradesi, el gölgesi, renkli ışık, parlama, karanlık, hareket ve odak
@@ -575,7 +575,7 @@ npx tsx --test tests/tarama-regresyon.test.ts   # 10 küçük örnek (tests/fixt
   |---|---:|---:|---:|---:|
   | Pavo detaylı Z | 6/12 | %9,9 | %42 → %57 (%65) | %19 → %50 |
   | Pavo / AsilPOS gün sonu | 5/11 | %8,7 | %46 → %77 (%90) | %28 → %64 |
-  | ModPOS Z | 8/11 | %2,2 | %56 → %85 (%84) | %26 → %68 |
+  | Eski kasa Z | 8/11 | %2,2 | %56 → %85 (%84) | %26 → %68 |
   | Banka batch (58 mm) | 4/9 | %5,6 | %56 → %90 (%96) | %25 → %78 |
   | Market fişi (80 mm) | 6/9 | %6,0 | %42 → %68 (%81) | %27 → %68 |
   | Market fişi (58 mm) | 8/8 | %0,5 | %36 → %75 (%74) | %16 → %56 |
@@ -612,7 +612,7 @@ npx tsx --test tests/tarama-regresyon.test.ts   # 10 küçük örnek (tests/fixt
   |---|---:|---:|---:|---:|
   | Pavo detaylı Z | 6 → 11/12 | %9,9 → %2,2 | %57 → %71 | %50 → %66 |
   | Pavo / AsilPOS gün sonu | 5 → 10/11 | %8,7 → %0,6 | %77 → %87 | %64 → %81 |
-  | ModPOS Z | 8 → 11/11 | %2,2 → %0,1 | %85 → %84 | %68 → %64 |
+  | Eski kasa Z | 8 → 11/11 | %2,2 → %0,1 | %85 → %84 | %68 → %64 |
   | Banka batch (58 mm) | 4 → 8/9 | %5,6 → %0,5 | %90 → %95 | %78 → %89 |
   | Market fişi (80 mm) | 6 → 9/9 | %6,0 → %0,2 | %68 → %77 | %68 → %78 |
   | Market fişi (58 mm) | 8 → 8/8 | %0,5 → %0,2 | %75 → %73 | %56 → %53 |
@@ -624,7 +624,7 @@ npx tsx --test tests/tarama-regresyon.test.ts   # 10 küçük örnek (tests/fixt
   16/18**, gri masa 11 → 15/16, elde 9 → 12/12. Senaryolar: gölge degradesi 14 → 31/32, parlama 16 → 24/26, karanlık
   11 → 16/17, soluk baskı 9 → 17/19, kıvrılma 27 → 40/44, hareket bulanıklığı 6 → 11/14. Taranmış hâlin okunabilirliği
   her kategoride asıl fotoğraftan iyi (en az: A4 %17 → %21; yana dönük fişte %5 → %27, sayfa yönü çevrildiği için).
-  ModPOS Z ve 58 mm fişte taranmış hâl önceki ölçümden 1–3 puan geride (asıl fotoğraftan yine çok iyi): köşeler
+  eski kasa Z ve 58 mm fişte taranmış hâl önceki ölçümden 1–3 puan geride (asıl fotoğraftan yine çok iyi): köşeler
   zaten doğruydu, fark tesseract'ın görselden görsele oynaması kadar.
   Güven artık anlamlı: kırpılanlarda güven < 0,5 "emin değil" sayılsa 71 doğru kırpmadan 3'ü kaybedilir. Süre: bu
   makinede (yük ~3) tarama ort ~570 ms, algılama ~300 ms (1500×2000; okunabilirlik ölçümü yanında koşarken ~800 / ~450).
@@ -672,7 +672,7 @@ raporlarda `kasa-pos` kalmadığı denetlenerek).
 |-------|--------|
 | `src/lib/photo-rules.ts` | türler, sınırlar, ölçü (yalnız başlıktan), saklama, kim görür (ilk adımlar), yükleme hata metinleri |
 | `src/lib/photo-compress.ts` | telefonda küçültme |
-| `src/lib/photo-read/` | şemalar, istemler, API şeması, ModPOS Z / banka POS Z (`okc.ts`) / fiş okumasının kontrolü ve forma planı, "fotoğraftan farklı" |
+| `src/lib/photo-read/` | şemalar, istemler, API şeması, eski kasa Z / banka POS Z (`okc.ts`) / fiş okumasının kontrolü ve forma planı, "fotoğraftan farklı" |
 | `src/lib/okc-z.ts` | banka POS Z'sinin kimlikleri, doldurma kapısı (`OKC_PREFILL_ENABLED`), karşılaştırmalar ([YAZARKASA-Z.md](YAZARKASA-Z.md)) |
 | `src/lib/cash-outs.ts` | kasadan çıkanların adları, raporun notu, uyarı, personelin kuralları |
 | `src/server/storage/` | depo sürücüleri (Blob, dosya, bellek), kayıtlar, erişim kayıt defteri |

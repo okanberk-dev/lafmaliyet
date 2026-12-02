@@ -221,7 +221,7 @@ test("tarama: Siparişler'in 'bu şubede kullanılmıyor' ekranı site sözü ta
 });
 
 test("tarama: metinler (satış adedinin kaynağı, fiyat bildirimi, Yeni ürün'ün müşteri menüsü) sitesiz kapsamda site sözü taşımaz", () => {
-  for (const kasa of ["ModPOS", "AsilPOS", "ModPOS / AsilPOS"]) {
+  for (const kasa of ["Eski kasa", "AsilPOS", "Eski kasa / AsilPOS"]) {
     for (const t of Object.values(soldSourceTexts(false, kasa))) yasakYok(t, `satış kaynağı ${kasa}`);
     // Siteli kapsamda metin bugünküyle bayt bayt aynı
     assert.deepEqual(soldSourceTexts(true, kasa), {
@@ -232,7 +232,7 @@ test("tarama: metinler (satış adedinin kaynağı, fiyat bildirimi, Yeni ürün
   }
   for (const site of [true, false]) {
     for (const posPending of [true, false]) {
-      for (const kasa of ["ModPOS", "AsilPOS"] as const) {
+      for (const kasa of ["Eski kasa", "AsilPOS"] as const) {
         const r = { site, posPending, kasa };
         const t = priceReminder(r, { siteVisible: false });
         if (t) yasakYok(t, JSON.stringify(r));
@@ -242,10 +242,10 @@ test("tarama: metinler (satış adedinin kaynağı, fiyat bildirimi, Yeni ürün
   }
   assert.equal(priceReminder({ site: false, posPending: true, kasa: "AsilPOS" }, { siteVisible: false }), POS_PRICE_REMINDER_SITESIZ);
   // Ortak (siteye bağlı) ürün: yazım öbür şubelere de gitti; bildirim yan etkiyi site sözü geçmeden söyler (inceleme bulgusu)
-  assert.equal(priceReminder({ site: true, posPending: true, kasa: "ModPOS" }, { siteVisible: false }), `${SHARED_PRICE_NOTE} ${POS_PRICE_REMINDER}`);
+  assert.equal(priceReminder({ site: true, posPending: true, kasa: "Eski kasa" }, { siteVisible: false }), `${SHARED_PRICE_NOTE} ${POS_PRICE_REMINDER}`);
   assert.equal(priceReminder({ site: true, posPending: false, kasa: "AsilPOS" }, { siteVisible: false }), SHARED_PRICE_NOTE);
-  assert.equal(priceReminder({ site: true, posPending: false, kasa: "ModPOS" }, { siteVisible: false }), SHARED_PRICE_NOTE);
-  assert.equal(priceReminder({ site: false, posPending: false, kasa: "ModPOS" }, { siteVisible: false }), null, "bağsız üründe ortaklık sözü yok");
+  assert.equal(priceReminder({ site: true, posPending: false, kasa: "Eski kasa" }, { siteVisible: false }), SHARED_PRICE_NOTE);
+  assert.equal(priceReminder({ site: false, posPending: false, kasa: "Eski kasa" }, { siteVisible: false }), null, "bağsız üründe ortaklık sözü yok");
   for (const t of [SHARED_PRICE_NOTE, SHARED_ITEM_LABEL, SHARED_ITEM_TITLE]) yasakYok(t, "ortak ürün metni");
   // Yeni ürün: sitesiz kapsamda hiçbir şube "site şubesi" sayılmaz → müşteri menüsü seçeneği ve cümlesi yok
   const branches = BRANCHES.filter((b) => b.kind === "fiziksel").map((b) => ({ id: b.id, name: b.name, site: false }));

@@ -12,6 +12,7 @@
  * (posBell). `kasa` verilmezse (ya da "ModPOS") her metin bugünkü gibidir.
  */
 
+import { kasaIc } from "../asilpos/kasa-adi";
 import type { KasaName } from "../asilpos/kasa";
 import { MONTH_NAMES } from "../constants";
 import { money, num } from "../format";
@@ -54,7 +55,7 @@ export function staleForText(since: Date | string, now: Date = new Date()): stri
 }
 
 /** Bağlı olmayan ürünün fiyatı değişince bildirimin açıklaması */
-export const POS_PRICE_REMINDER = "Kasadaki (ModPOS) fiyatı da değiştir; Fiyatlar › Kasaya işle listesine eklendi.";
+export const POS_PRICE_REMINDER = "Kasadaki (eski kasa) fiyatı da değiştir; Fiyatlar › Kasaya işle listesine eklendi.";
 
 /**
  * AsilPOS gününde bağlı olmayan ürün: AsilPOS ürünü siteden alıyorsa fiyatı AsilPOS'ta değişmez (ürünü bağlamak ya da
@@ -111,16 +112,16 @@ export function priceReminder(r: { site: boolean; posPending: boolean; kasa?: Ka
  * döner ve listeden düşer: o zaman bu fiyatlar için kasada bir şey yapılmayacağı söylenir (sahibi kasayı boşuna geri
  * çevirmesin). Cümle yalnız bu değişikliğin ürünlerini anlatır: listede başka ürünler bekliyor olabilir.
  */
-export function batchPosNote(kind: "bulk" | "undo", applied: readonly { posPending: boolean; site?: boolean }[], kasa: KasaName = "ModPOS"): string | undefined {
+export function batchPosNote(kind: "bulk" | "undo", applied: readonly { posPending: boolean; site?: boolean }[], kasa: KasaName = "Eski kasa"): string | undefined {
   if (applied.some((a) => a.posPending)) {
     return kasa === "AsilPOS"
       ? "Siteye bağlı olmayanlar Kasaya işle listesinde: AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin."
-      : "Kasadaki (ModPOS) fiyatlar Kasaya işle listesinde.";
+      : "Kasadaki (eski kasa) fiyatlar Kasaya işle listesinde.";
   }
   // AsilPOS gününde siteye bağlı ürünün fiyatını AsilPOS siteden alır: kasada yapılacak bir şey yok
   if (kasa === "AsilPOS" && applied.some((a) => a.site)) return "AsilPOS yeni fiyatları siteden alır; kasada bir şey yapmanız gerekmez.";
   if (kind !== "undo" || !applied.length) return undefined;
-  return `${applied.length === 1 ? "Bu fiyat" : "Bu fiyatlar"} kasada (${kasa}) henüz değişmemişti; kasada bir şey yapmanız gerekmez.`;
+  return `${applied.length === 1 ? "Bu fiyat" : "Bu fiyatlar"} kasada (${kasaIc(kasa)}) henüz değişmemişti; kasada bir şey yapmanız gerekmez.`;
 }
 
 /**
@@ -200,9 +201,9 @@ export const posLabel = (it: Pick<PosItem, "name" | "size" | "posNames">) => (it
  *
  * `date` Türkiye günü (YYYY-MM-DD); `kasa` bugünün kasası (AsilPOS gününde başlık "Kasada (AsilPOS)").
  */
-export function posChecklistText(items: readonly PosItem[], date: string, kasa: KasaName = "ModPOS"): string {
+export function posChecklistText(items: readonly PosItem[], date: string, kasa: KasaName = "Eski kasa"): string {
   const [y, m, d] = date.split("-").map(Number);
-  const lines = [`Kasada (${kasa}) değişecek fiyatlar · ${d} ${MONTH_NAMES[m - 1]} ${y}`];
+  const lines = [`Kasada (${kasaIc(kasa)}) değişecek fiyatlar · ${d} ${MONTH_NAMES[m - 1]} ${y}`];
   for (const g of groupByCategory(items)) {
     lines.push(g.category);
     for (const it of g.items) lines.push(`- ${posLabel(it)}: ${price(it.stalePrice)} → ${price(it.price)} ₺`);
@@ -313,7 +314,7 @@ export function combineTillPos(list: readonly TillPosSummary[]): PosSummaryLite 
     count: pending.reduce((n, t) => n + t.count, 0),
     oldest: oldest.length ? new Date(Math.min(...oldest)) : null,
     newest: newest.length ? new Date(Math.max(...newest)) : null,
-    kasa: pending.some((t) => t.kasa === "ModPOS") ? "ModPOS" : (pending[0]?.kasa ?? list[0]?.kasa ?? "ModPOS"),
+    kasa: pending.some((t) => t.kasa === "Eski kasa") ? "Eski kasa" : (pending[0]?.kasa ?? list[0]?.kasa ?? "Eski kasa"),
     byBranch: list.length > 1 ? pending.map((t) => ({ name: t.name ?? "", count: t.count })) : null,
   };
 }
@@ -341,16 +342,16 @@ export interface PosBellItem {
  * işle'ye (Uyarılar). Bekleyen yoksa satır yok. AsilPOS gününde yalnız yöneticide: AsilPOS'ta ürün fiyatını kasiyer
  * değiştiremez (menüyü yöneten değiştirir), personele görev düşmez.
  */
-export function posBell(role: "admin" | "staff", p: PosSummaryLite, now: Date, kasa: KasaName = "ModPOS"): PosBellItem | null {
+export function posBell(role: "admin" | "staff", p: PosSummaryLite, now: Date, kasa: KasaName = "Eski kasa"): PosBellItem | null {
   if (!p.count) return null;
   if (role !== "admin" && kasa === "AsilPOS") return null;
   const base = { id: `kasa-fiyat-${p.newest?.getTime() ?? 0}`, kind: "info" as const, title: `Kasada değişecek ${num(p.count)} fiyat`, timeLabel: p.oldest ? agoLabel(p.oldest, now) : "", unread: true as const };
-  if (role !== "admin") return { ...base, body: "ModPOS'ta değiştirip Kasadaki fiyatlar'da işaretleyin", href: "/panel/kasa/fiyatlar", group: "kasa" };
+  if (role !== "admin") return { ...base, body: "Eski kasada değiştirip Kasadaki fiyatlar'da işaretleyin", href: "/panel/kasa/fiyatlar", group: "kasa" };
   // AsilPOS gününde listede yalnız siteye bağlı olmayan ürünler var: yerelse AsilPOS'ta elle, siteden geliyorsa bağlanır
   const body =
     kasa === "AsilPOS"
       ? "Siteye bağlı olmayan ürün: AsilPOS'ta yerelse orada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin; AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın"
-      : "ModPOS'ta elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin";
+      : "Eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin";
   return { ...base, body, href: "/panel/urunler/fiyatlar?sekme=kasa", group: "uyari" };
 }
 

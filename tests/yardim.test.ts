@@ -74,7 +74,7 @@ test("adımlardaki ve sık sorulanlardaki bağlantılar var olan ekranlara gider
   }
 });
 
-test("yöneticinin yardımı: ModPOS Z ve banka POS Z (yazarkasa) karşılaştırmaları, kümülatif ve doldurma kapısı (docs/planlar/okc-z.md §14)", () => {
+test("yöneticinin yardımı: eski kasa Z ve banka POS Z (yazarkasa) karşılaştırmaları, kümülatif ve doldurma kapısı (docs/planlar/okc-z.md §14)", () => {
   const start = PAGE.indexOf('id: "yazarkasa-z"');
   assert.ok(start > 0, "yazarkasa-z sorusu yok");
   const item = PAGE.slice(start, PAGE.indexOf("icon: ScanText", start));
@@ -158,12 +158,12 @@ test("sade metin: geliştirici notu ve kalkmış özellik anlatılmaz", () => {
   }
 });
 
-test("sade metin: Marina'nın ModPOS dönemi kapandı (CONTRACT §9); kasa şubeye göre anlatılır, Tuzla ModPOS'ta", () => {
-  for (const s of ["Kasadaki (ModPOS)", "AsilPOS&apos;a geçildiyse", "AsilPOS&apos;a geçiş günü seçildiyse", "ModPOS raporuyla çalışan aylarda", "ModPOS fiyatları", "ModPOS için kayıt sürer"]) {
+test("sade metin: Marina'nın eski kasa dönemi kapandı (CONTRACT §9); kasa şubeye göre anlatılır, Tuzla eski kasada", () => {
+  for (const s of ["Kasadaki (eski kasa)", "AsilPOS&apos;a geçildiyse", "AsilPOS&apos;a geçiş günü seçildiyse", "Eski kasa raporuyla çalışan aylarda", "Eski kasa fiyatları", "Eski kasa için kayıt sürer"]) {
     assert.ok(!PAGE.includes(s), s);
   }
   const kasa = answer("kasa-fiyat");
-  assert.match(kasa, /ModPOS'lu şubede/);
+  assert.match(kasa, /Eski kasa kullanan şubede/);
   assert.match(kasa, /AsilPOS'lu şubede/);
   assert.match(PAGE, /q: "Kasadaki fiyatlar \(Kasaya işle\)"/);
   assert.match(answer("zam"), /Kasaya işle/);
@@ -183,7 +183,7 @@ test("sade metin: AsilPOS'lu şubenin gün sonu (#132): rapor AsilPOS'tan, perso
   assert.match(foto, /Gün sonu fotoğrafı/);
   assert.doesNotMatch(foto, /yalnız banka POS Z'si çekilir/);
   const z = answer("yazarkasa-z");
-  assert.match(z, /ModPOS'lu şubede banka POS Z'si isteğe bağlıdır/);
+  assert.match(z, /Eski kasada banka POS Z'si isteğe bağlıdır/);
   assert.match(z, /AsilPOS'lu şubede/);
   assert.match(z, /batch/);
 });

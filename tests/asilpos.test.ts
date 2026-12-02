@@ -579,8 +579,8 @@ test("kurulum: .env.example'da ASILPOS_SYNC_SECRET, belgeler bağlantılı", () 
 
 // ---------------------------------------------------------------- Geçiş günü, durum ve onarım (denetim B07)
 
-test("geçiş günü: kayıtlı değerin okunması (settingsFromRows); boş, bozuk ya da 1 Ekim 2026'dan önce null = ModPOS", () => {
-  assert.equal(DEFAULT_SETTINGS.asilposGecisGunu, null, "varsayılan kapalı: kasa ModPOS");
+test("geçiş günü: kayıtlı değerin okunması (settingsFromRows); boş, bozuk ya da 1 Ekim 2026'dan önce null = eski kasa", () => {
+  assert.equal(DEFAULT_SETTINGS.asilposGecisGunu, null, "varsayılan kapalı: kasa eski kasa");
   assert.equal(settingsFromRows([]).asilposGecisGunu, null);
   const read1 = (value: unknown) => settingsFromRows([{ key: "asilposGecisGunu", value }]).asilposGecisGunu;
   assert.equal(read1("2026-11-10"), "2026-11-10");
@@ -594,7 +594,7 @@ test("geçiş günü: kayıtlı değerin okunması (settingsFromRows); boş, boz
 test("geçiş günü: kaydederken takvimde olan gün, 1 Ekim 2026'dan önce değil, en çok 90 gün ileride", () => {
   const today = "2026-10-26";
   assert.equal(switchDayProblem("2026-11-01", today), null);
-  assert.equal(switchDayProblem("2026-10-01", today), null, "geçmiş gün olabilir (ModPOS'la girilmiş günler yeniden okunur)");
+  assert.equal(switchDayProblem("2026-10-01", today), null, "geçmiş gün olabilir (eski kasayla girilmiş günler yeniden okunur)");
   assert.equal(switchDayProblem("2027-01-24", today), null, "tam 90 gün");
   assert.match(switchDayProblem("2027-01-25", today) ?? "", /en çok 90 gün ileride/);
   assert.match(switchDayProblem("2026-09-30", today) ?? "", /en erken 1\u00a0Ekim 2026/);
@@ -602,15 +602,15 @@ test("geçiş günü: kaydederken takvimde olan gün, 1 Ekim 2026'dan önce değ
   assert.match(switchDayProblem("kasım", today) ?? "", /Geçerli bir gün/);
 });
 
-test("geçiş günü: gün ve ayın kaynağı; boşken her gün ModPOS", () => {
+test("geçiş günü: gün ve ayın kaynağı; boşken her gün eski kasa", () => {
   const S = "2026-11-10";
   assert.equal(isAsilposDay("2026-11-10", S), true);
   assert.equal(isAsilposDay("2026-11-09", S), false);
   assert.equal(isAsilposDay("2026-12-01", S), true);
   assert.equal(isAsilposDay("2030-01-01", null), false, "geçiş günü yokken hiçbir gün AsilPOS değil");
-  assert.equal(kasaName("2026-11-09", S), "ModPOS");
+  assert.equal(kasaName("2026-11-09", S), "Eski kasa");
   assert.equal(kasaName("2026-11-10", S), "AsilPOS");
-  assert.equal(kasaName("2026-11-10", null), "ModPOS");
+  assert.equal(kasaName("2026-11-10", null), "Eski kasa");
   assert.equal(monthSource("2026-10", S), "modpos");
   assert.equal(monthSource("2026-11", S), "gecis");
   assert.equal(monthSource("2026-12", S), "asilpos");
@@ -629,7 +629,7 @@ test("geçiş günü: gün ve ayın kaynağı; boşken her gün ModPOS", () => {
   }
 });
 
-test("geçiş günü şubenin kendi kasasınındır (çok şube, 27 Kasım kararı): kasası ModPOS olan şube ve online kanal ModPOS'ta kalır", () => {
+test("geçiş günü şubenin kendi kasasınındır (çok şube, 27 Kasım kararı): kasası eski kasa olan şube ve online kanal eski kasada kalır", () => {
   const S = "2026-12-01";
   const days = { marina: S };
   assert.equal(LEGACY_POS_BRANCH_ID, "marina");
@@ -637,10 +637,10 @@ test("geçiş günü şubenin kendi kasasınındır (çok şube, 27 Kasım karar
   assert.equal(switchDayFor(days, "tuzla"), null);
   assert.equal(switchDayFor(days, null), null, "şubesiz kayıt Tuzla'nın");
   assert.equal(switchDayFor({ marina: null }, "marina"), null);
-  assert.equal(isAsilposDay("2026-12-02", switchDayFor(days, "tuzla")), false, "Tuzla'nın her günü ModPOS günü");
-  assert.equal(kasaName("2026-12-02", switchDayFor(days, "tuzla")), "ModPOS");
+  assert.equal(isAsilposDay("2026-12-02", switchDayFor(days, "tuzla")), false, "Tuzla'nın her günü eski kasa günü");
+  assert.equal(kasaName("2026-12-02", switchDayFor(days, "tuzla")), "Eski kasa");
   assert.equal(kasaName("2026-12-02", switchDayFor(days, "marina")), "AsilPOS");
-  assert.equal(kasaName("2026-11-30", switchDayFor(days, "marina")), "ModPOS", "geçişten önce Marina da ModPOS");
+  assert.equal(kasaName("2026-11-30", switchDayFor(days, "marina")), "Eski kasa", "geçişten önce Marina da eski kasa");
   // İki kasa: her biri kendi günüyle
   const two = { marina: S, tuzla: "2027-01-10" };
   assert.deepEqual([isCountedPosDay(two, "tuzla", "2027-01-09"), isCountedPosDay(two, "tuzla", "2027-01-10"), isCountedPosDay(two, "marina", "2027-01-09")], [false, true, true]);
@@ -706,14 +706,14 @@ test("geçiş günü: kaynağı değişen günlerin ayları (onay penceresi), bu
   assert.match(ASILPOS_SWITCH_EFFECTS[7], /deneme sayılır/);
   // Denetim B11 (E-39): kasadaki fiyatlar ve metinler
   assert.match(ASILPOS_SWITCH_EFFECTS[8], /siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır/);
-  assert.match(ASILPOS_SWITCH_EFFECTS[9], /ModPOS yerine AsilPOS der/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[9], /eski kasa yerine AsilPOS der/);
   // Marina'nın tahmini stoğu AsilPOS'un günlerini okur (docs/STOK-TAHMINI.md)
   assert.match(ASILPOS_SWITCH_EFFECTS[10], /Marina'nın tahmini stoğu .* bu günden itibaren AsilPOS'un satışlarını/);
   // 21 Kasım kararı: geçiş günü yalnız Marina'nın kasasınındır, Tuzla ModPOS'ta kalır
   assert.match(ASILPOS_SWITCH_EFFECTS[11], /yalnız Marina'nın kasası içindir/);
-  assert.match(ASILPOS_SWITCH_EFFECTS[11], /Tuzla'nın kasası ModPOS'ta kalır/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[11], /Tuzla'nın kasası eski kasa olarak kalır/);
   // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föy çekilmez, saklanan eski föyler okunur
-  assert.match(ASILPOS_SWITCH_EFFECTS[11], /ModPOS föyü artık çekilmez \(canlı bağlantı kaldırıldı\), saklanan eski föyler Kasa'da okunur/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[11], /eski kasa kaydı artık çekilmez \(canlı bağlantı kaldırıldı\), saklanan eski kayıtlar Kasa'da okunur/);
   assert.doesNotMatch(ASILPOS_SWITCH_EFFECTS[11], /çekilmeye/);
 });
 
@@ -937,7 +937,7 @@ test("Ayarlar kartı: sakin durumlar (kurulmadı / bağlı, deneme / geçiş bek
 
   // Bugünkü canlı: anahtar yok, geçiş günü yok → hata değil
   const off = asilposCardSummary({ ...base, secretProblem: "missing" });
-  assert.deepEqual([off.tone, off.badge, off.headline, off.alerts], ["gray", "Kurulmadı", "Henüz kurulmadı · kasada ModPOS kullanılıyor.", 0]);
+  assert.deepEqual([off.tone, off.badge, off.headline, off.alerts], ["gray", "Kurulmadı", "Henüz kurulmadı · eski kasa kullanılıyor.", 0]);
   assert.deepEqual(off.lines, []);
   assert.equal(off.short, off.headline);
   const same = asilposCardSummary({ ...base, secretProblem: "same_as_site", totalDays: 2 });
@@ -961,7 +961,7 @@ test("Ayarlar kartı: sakin durumlar (kurulmadı / bağlı, deneme / geçiş bek
   // Bağlı, geçiş günü yok
   const fresh = asilposCardSummary(base);
   assert.deepEqual([fresh.tone, fresh.badge], ["green", "Bağlı"]);
-  assert.match(fresh.headline, /henüz gün sonu gelmedi\. Kasa ModPOS/);
+  assert.match(fresh.headline, /henüz gün sonu gelmedi\. Eski kasa geçerli/);
   const trial = asilposCardSummary({ ...base, lastDay, totalDays: 3, trialDays: 3 });
   assert.match(trial.headline, /AsilPOS günleri saklanıyor, hesaplara girmiyor/);
   assert.match(trial.lines[0], /^Son gün sonu 11 Kasım \(Z 22\), alındı 12\.11\.2026 01:40\.$/);
@@ -970,7 +970,7 @@ test("Ayarlar kartı: sakin durumlar (kurulmadı / bağlı, deneme / geçiş bek
   // Geçiş günü ileride
   const soon = asilposCardSummary({ ...base, switchDay: "2026-11-16", lastDay, totalDays: 3, trialDays: 3 });
   assert.deepEqual([soon.tone, soon.badge], ["blue", "Geçiş bekliyor"]);
-  assert.equal(soon.headline, "Geçiş günü 16 Kasım 2026 (4 gün sonra). O güne kadar kasa ModPOS.");
+  assert.equal(soon.headline, "Geçiş günü 16 Kasım 2026 (4 gün sonra). O güne kadar eski kasa geçerli.");
 
   // Kasa AsilPOS
   const live = asilposCardSummary({ ...base, switchDay: "2026-11-10", lastDay, totalDays: 4, trialDays: 2 });

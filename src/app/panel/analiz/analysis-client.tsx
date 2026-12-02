@@ -38,6 +38,7 @@ import { Pagination, usePaged } from "@/components/ui/pagination";
 import { Segmented } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
+import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import type { BreakdownRow } from "@/lib/breakdown";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
@@ -843,7 +844,7 @@ export function ScenarioSimulator({
   monthLabel,
   fixedItems,
   breakEvenItems,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
 }: {
   base: ScenarioBase;
   acikGun: number;
@@ -908,7 +909,7 @@ export function ScenarioSimulator({
           }
           // Senaryo kasanın satış listesinin karmasıyladır; "Şu an" Genel bakış'taki net kârla aynı taban (denetim E-12):
           // liste döneminin sabit gideri ve indirimi, online brüt kâr ayrı satır (kaydırıcılar değiştirmez)
-          description={`${base.listPeriod ? `${base.listPeriod} ${kasa} listesinin` : `${monthLabel} ${kasa} satış`} karmasından yola çıkar. laffogato.net online brüt kârı ayrı satırda; kaydırıcılar onu değiştirmez.`}
+          description={`${base.listPeriod ? `${base.listPeriod} ${kasaIc(kasa)} listesinin` : `${monthLabel} ${kasaIc(kasa)} satış`} karmasından yola çıkar. laffogato.net online brüt kârı ayrı satırda; kaydırıcılar onu değiştirmez.`}
           actions={
             <Button
               variant="secondary"

@@ -14,6 +14,7 @@
  * ve bu Z'yi içerdiğini doğrulamazsa çağıran onu vermez (plan §1 adım 0 madde 1).
  */
 
+import { kasaHal, kasaIc } from "./asilpos/kasa-adi";
 import { money, numPossessive } from "./format";
 import { dayMonthTR } from "./reminders";
 
@@ -818,7 +819,7 @@ function selfCheck(f: OkcReportFields): OkcFormCheck | null {
  * tahsilatı içermez. Yazarkasa ↔ AsilPOS satırı onları düşmez; banka gün sonu yazarkasa kartı + bahşiş + tahsilatla
  * karşılaştırılır (Pavo onları da çeker)
  */
-export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", kasa: "ModPOS" | "AsilPOS" = "ModPOS"): OkcReconcileLine[] {
+export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", kasa: "Eski kasa" | "AsilPOS" = "Eski kasa"): OkcReconcileLine[] {
   const out: OkcReconcileLine[] = [];
   const okcCard = isNum(f.okcCard) ? f.okcCard : null;
   const hasOkc = isNum(f.okcTotal) || okcCard !== null;
@@ -837,22 +838,22 @@ export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", ka
   const card = r2(f.card - offCard);
   // Yazarkasa kartı AsilPOS'un cihaz belgelerinden (otomatik rapor): bahşiş / tahsilat onda yok, banka satırında var
   const asilpos = kasa === "AsilPOS" && okcFromDevice(okcCard, f.offDevice);
-  // Kart: yazarkasa kartı varsa o, yoksa banka gün sonu − ModPOS kart
+  // Kart: yazarkasa kartı varsa o, yoksa banka gün sonu − eski kasa kart
   if (okcCard !== null) {
     const d = r2(okcCard - card - (asilpos ? 0 : extra));
     const note = asilpos ? offNote("kart", offCard) : extraNote;
     out.push(
       same(d)
-        ? { key: "okc-card", tone: "good", text: `Kart: yazarkasa ile ${kasa} aynı.${note}`, diff: d }
-        : { key: "okc-card", tone: "warn", text: `Yazarkasa kartı, ${kasa}'taki karttan ${moreLess(d)}. Kartla alınan bir ödeme ${kasa}'ta başka ödeme türüyle girilmiş olabilir.${note}`, diff: d },
+        ? { key: "okc-card", tone: "good", text: `Kart: yazarkasa ile ${kasaIc(kasa)} aynı.${note}`, diff: d }
+        : { key: "okc-card", tone: "warn", text: `Yazarkasa kartı, ${kasaHal(kasa, "taki")} karttan ${moreLess(d)}. Kartla alınan bir ödeme ${kasaHal(kasa, "ta")} başka ödeme türüyle girilmiş olabilir.${note}`, diff: d },
     );
   } else if (isNum(f.bankPos)) {
     const d = r2(f.bankPos - card - extra);
     const label = hasOkc ? "Banka gün sonu" : "Banka POS";
     out.push(
       same(d)
-        ? { key: "okc-card", tone: "good", text: `Kart: ${label.toLocaleLowerCase("tr-TR")} ile ${kasa} aynı.${extraNote}`, diff: d }
-        : { key: "okc-card", tone: "warn", text: `${label}, ${kasa}'taki karttan ${moreLess(d)}.${extraNote}`, diff: d },
+        ? { key: "okc-card", tone: "good", text: `Kart: ${label.toLocaleLowerCase("tr-TR")} ile ${kasaIc(kasa)} aynı.${extraNote}`, diff: d }
+        : { key: "okc-card", tone: "warn", text: `${label}, ${kasaHal(kasa, "taki")} karttan ${moreLess(d)}.${extraNote}`, diff: d },
     );
   }
   // Kendi içinde: personele tek satır, yöneticiye ayrıntılı
@@ -866,8 +867,8 @@ export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", ka
     const note = offNote("nakit", offCash);
     out.push(
       same(d)
-        ? { key: "okc-cash", tone: "good", text: `Nakit: yazarkasa ile ${kasa} aynı.${note}`, diff: d }
-        : { key: "okc-cash", tone: "info", text: `Yazarkasa nakdi, ${kasa}'taki nakitten ${moreLess(d)}.${note}`, diff: d },
+        ? { key: "okc-cash", tone: "good", text: `Nakit: yazarkasa ile ${kasaIc(kasa)} aynı.${note}`, diff: d }
+        : { key: "okc-cash", tone: "info", text: `Yazarkasa nakdi, ${kasaHal(kasa, "taki")} nakitten ${moreLess(d)}.${note}`, diff: d },
     );
   }
   if (isNum(f.okcTotal)) {
@@ -886,7 +887,7 @@ export function okcReconcile(f: OkcReportFields, audience: "staff" | "admin", ka
   }
   if (isNum(f.okcMealCard) && f.okcMealCard > 0 && f.mealCard > 0) {
     const d = r2(f.okcMealCard - f.mealCard);
-    if (!same(d)) out.push({ key: "okc-meal", tone: "info", text: `Yazarkasa yemek kartı, ${kasa}'takinden ${moreLess(d)}.`, diff: d });
+    if (!same(d)) out.push({ key: "okc-meal", tone: "info", text: `Yazarkasa yemek kartı, ${kasaHal(kasa, "takinden")} ${moreLess(d)}.`, diff: d });
   }
   if (okcCard !== null && isNum(f.bankPos)) {
     const d = r2(f.bankPos - okcCard - (asilpos ? extra : 0));

@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
+import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { stampTR } from "@/lib/cash-report";
 import { closedEvidenceText } from "@/lib/closed-days";
 import { genitive } from "@/lib/recipe-change";
@@ -85,7 +86,7 @@ export function ClosedDayItem({ card, site }: { card: ClosedDayCard; site?: Reac
           <ExternalLink size={14} aria-hidden="true" /> Günü aç
         </Link>
       </section>
-      <p className="text-[13px] leading-5 text-ink-mute">Onaylamadan önce o günün {card.kasa} / banka POS&apos;una bakın; satış varsa reddedin.</p>
+      <p className="text-[13px] leading-5 text-ink-mute">Onaylamadan önce o günün {kasaIc(card.kasa)} / banka POS&apos;una bakın; satış varsa reddedin.</p>
       <Field label="Not (bütün personele görünür; tutar yazmayın)" htmlFor={`not-${card.id}`}>
         <Textarea id={`not-${card.id}`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} />
       </Field>

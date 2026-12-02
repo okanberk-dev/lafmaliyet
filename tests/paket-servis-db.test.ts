@@ -368,7 +368,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     await db.update(s.branches).set({ posSource: "modpos" }).where(eq(s.branches.id, "tuzla"));
     try {
       const r = await actions.savePaketServisOtomatik({ branchId: "tuzla", otomatik: false });
-      assert.ok(!r.ok && /kasası AsilPOS değil/.test(r.error), "ModPOS'lu şubede reddedilir");
+      assert.ok(!r.ok && /kasası AsilPOS değil/.test(r.error), "Eski kasalı şubede reddedilir");
     } finally {
       await db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, "tuzla"));
     }

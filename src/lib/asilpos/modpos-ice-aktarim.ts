@@ -138,7 +138,7 @@ export function parseModposImport(text: string): ModposImportParse {
   } catch {
     return {
       ok: false,
-      error: "Dosya JSON değil (ModPOS geçmişinin gunler.json dosyası beklenir)",
+      error: "Dosya JSON değil (eski kasa geçmişinin gunler.json dosyası beklenir)",
     };
   }
   const file = fileSchema.safeParse(raw);

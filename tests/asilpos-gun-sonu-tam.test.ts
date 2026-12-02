@@ -313,7 +313,7 @@ test("Yazarkasa ↔ AsilPOS (AsilPOS günü): Z − yazarkasadan geçmeyen − c
   assert.equal(byKey["okc-cash"].tone, "good", byKey["okc-cash"].text);
   assert.equal(byKey["okc-bank"].tone, "good", byKey["okc-bank"].text);
   // ModPOS (Tuzla) eskisi gibi: yazarkasa kartı Z kartı + bahşiş / tahsilatla
-  const modpos = okcReconcile({ ...Z, bankPos: 995, okcTotal: 1_283, okcCash: 1_315, okcCard: 1_283, cardExtra: 195 }, "admin", "ModPOS");
+  const modpos = okcReconcile({ ...Z, bankPos: 995, okcTotal: 1_283, okcCash: 1_315, okcCard: 1_283, cardExtra: 195 }, "admin", "Eski kasa");
   assert.equal(modpos.find((l) => l.key === "okc-card")?.tone, "good");
 });
 
@@ -580,7 +580,7 @@ test("Pavo detaylı Z: kart farkı yöneticinin uyarısıdır; personel yalnız 
   assert.equal(bySub.state, "uyumlu", JSON.stringify(bySub.issues));
 });
 
-test("Personel AsilPOS'un otomatik gününde fotoğraf ↔ rapor farkını görmez (eski 'Fotoğraftan farklı yazılan' yolu); yönetici ve ModPOS günü eskisi gibi", () => {
+test("Personel AsilPOS'un otomatik gününde fotoğraf ↔ rapor farkını görmez (eski 'Fotoğraftan farklı yazılan' yolu); yönetici ve eski kasa günü eskisi gibi", () => {
   const diffs = [{ field: "bankPos" }];
   assert.deepEqual(staffPhotoDiffs(diffs, { admin: false, asilposAuto: true }), []);
   assert.equal(staffPhotoDiffs(null, { admin: false, asilposAuto: true }), null);
@@ -701,7 +701,7 @@ test("Personelden gizleme kapalı kalır: fotoğraf durumu okunamazsa otomatik r
   assert.equal(staffAsilposAutoOf({ admin: false, hasReport: true, photoAuto: true, reportAuto: false }), true);
   assert.equal(staffAsilposAutoOf({ admin: false, hasReport: true, photoAuto: null, reportAuto: true }), true, "fotoğraf durumu düştü, rapor otomatik");
   assert.equal(staffAsilposAutoOf({ admin: false, hasReport: true, photoAuto: null, reportAuto: "error" }), true, "okunamadı: gizli");
-  assert.equal(staffAsilposAutoOf({ admin: false, hasReport: true, photoAuto: null, reportAuto: false }), false, "elle girilen / ModPOS günü");
+  assert.equal(staffAsilposAutoOf({ admin: false, hasReport: true, photoAuto: null, reportAuto: false }), false, "elle girilen / eski kasa günü");
   const page = readFileSync(join(process.cwd(), "src/app/panel/kasa/page.tsx"), "utf8");
   assert.ok(page.includes("staffAsilposAutoOf("), "sayfa kuralı kullanır");
   assert.ok(page.includes("asilposAutoReport("), "raporun kendi kaydı");

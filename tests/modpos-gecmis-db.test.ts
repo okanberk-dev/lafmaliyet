@@ -84,7 +84,7 @@ const gun = (date: string, kart: number, o: Record<string, unknown> = {}) => ({
   ...o,
 });
 
-describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL && "MODPOS_GECMIS_TEST_DATABASE_URL yok" }, () => {
+describe("Eski kasa geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL && "MODPOS_GECMIS_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
   let db: DB;
   let modpos: typeof import("../src/server/asilpos/modpos-gunler");
@@ -229,7 +229,7 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
     // İşlem geçmişi
     const log = await db.select().from(s.activityLog);
     assert.equal(log.length, 1);
-    assert.equal(log[0].action, "ModPOS geçmişi içe aktarıldı");
+    assert.equal(log[0].action, "Eski kasa geçmişi içe aktarıldı");
     assert.match(log[0].detail ?? "", /6 gün \(4 yeni, 2 günde kasa raporu ya da föy de var, kasaya içe aktarılan gider, geçiş günü ve sonrası 1 gün alınmadı\)/);
     assert.equal(log[0].branchId, ASILPOS_SUBE);
   });
@@ -265,7 +265,7 @@ describe("ModPOS geçmişini içe aktarma: veritabanında", { skip: !SERVER_URL 
       "ilk içe aktarmanın günü kalır; ikincinin yazdığı 17 Kasım da gider",
     );
     assert.equal((await actions.undoModposHistory(b.data.batch)).ok, false, "ikinci kez geri alınamaz");
-    assert.equal((await db.select().from(s.activityLog).where(eq(s.activityLog.action, "ModPOS içe aktarması geri alındı"))).length, 1);
+    assert.equal((await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Eski kasa içe aktarması geri alındı"))).length, 1);
   });
 
   test("şube denetimi ve geçiş günü: başka şubenin dosyası reddedilir; geçiş günü olmayan şubeye yazılır ama uç vermez", async () => {

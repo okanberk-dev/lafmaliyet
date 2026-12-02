@@ -59,6 +59,46 @@ export function sumKurus(list: Iterable<number>): number {
   return fromKurus(n);
 }
 
+/**
+ * Sürüm 1 dalı: hesap kuralı sürümü 1 olan ayların kuruşa yuvarlaması, düz `Math.round(v × 100) / 100` (tolerans yok,
+ * yarım kuruş +∞ yönüne, −0 korunur). Bu aylar kapanıştaki kurala sabit: dışa aktarım ve muhasebe paketi o ayların
+ * dosyasını bugünkü gibi bit düzeyinde aynı yazar (EX1 PR 11c; tests/paket-kitap-yuvarlama.test.ts). Yalnız sürüm
+ * denetimiyle çağrılır (`ayKurus`, `ayToplam`; motorun `tekKurusAt` bayrağı); yeni kodda `kurus` kullanılır.
+ */
+export function surum1Kurus(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+/**
+ * Ayın kuralıyla tek tutarı kuruşa yuvarlar: tek kuruş ayında (hesap kuralı sürümü ≥ 2; motorun `tekKurusAt(ay)`)
+ * `kurus`, sürüm 1 ayında `surum1Kurus`
+ */
+export function ayKurus(tekKurus: boolean, v: number): number {
+  return tekKurus ? kurus(v) : surum1Kurus(v);
+}
+
+/**
+ * Ayın kuralıyla toplam: tek kuruş ayında `sumKurus` (tamsayı kuruşta, satırların toplamı toplama tam eşit); sürüm 1
+ * ayında ham toplamın `surum1Kurus`'u (sıra korunur: bugünkü `r2(xs.reduce((a, b) => a + b, 0))` ile bit düzeyinde aynı)
+ */
+export function ayToplam(tekKurus: boolean, list: readonly number[]): number {
+  return tekKurus ? sumKurus(list) : surum1Kurus(list.reduce((a, b) => a + b, 0));
+}
+
+/**
+ * Ayların tutarlarının toplamı (Gelir-gider'in yıl sütunu; ekran ve çalışma kitabı aynı yardımcıdan, EX1 PR 11c): sürüm 1
+ * aylarının tutarları bugünkü gibi ham toplanır (o aylar yalnızsa sonuç `xs.reduce((a, b) => a + b, 0)` ile bit düzeyinde
+ * aynı), tek kuruş aylarının (sürüm ≥ 2; motorun `tekKurusAt(ay)`) motorda yuvarlanmış hücreleri tamsayı kuruşta
+ * (`sumKurus`); ikisi birden varsa ikisinin toplamı
+ */
+export function aylarToplami(tekKurusAt: (ay: string) => boolean, parts: readonly { month: string; v: number }[]): number {
+  const eski = parts.filter((p) => !tekKurusAt(p.month)).map((p) => p.v);
+  const ham = eski.reduce((a, b) => a + b, 0);
+  if (eski.length === parts.length) return ham;
+  const tek = sumKurus(parts.filter((p) => tekKurusAt(p.month)).map((p) => p.v));
+  return eski.length ? ham + tek : tek;
+}
+
 /** İki tutar yarım kuruştan az farklıysa aynıdır: |a − b| < 0,005 */
 export function ayniTutar(a: number, b: number): boolean {
   return Math.abs(a - b) < KURUS_ESIGI;

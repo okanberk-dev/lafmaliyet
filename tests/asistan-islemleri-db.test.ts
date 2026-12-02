@@ -425,7 +425,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.match(again.warnings.join(" "), /aynı tutarda/);
   });
 
-  test("ürün fiyatı: siteye bağlı değil → ModPOS rozeti; boy sorulur; geri al eski fiyatı yazar", async () => {
+  test("ürün fiyatı: siteye bağlı değil → eski kasa rozeti; boy sorulur; geri al eski fiyatı yazar", async () => {
     const m = await product("Mocha", "M", 110);
     await product("Mocha", "L", 130);
     await assert.rejects(open("urun_fiyati_degistir", { urun: "Mocha", yeniFiyat: 120 }), /hangi boy/);

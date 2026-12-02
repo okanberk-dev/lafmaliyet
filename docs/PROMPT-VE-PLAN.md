@@ -81,7 +81,7 @@
 | **Hammaddeler** | 74 malzeme: kategori, tedarikçi, paket, paket fiyatı (KDV hariç, iskontolu), paket içeriği, birim, alış KDV'si. 21'i tahmini (sarı) | `Birim maliyet = Paket fiyatı ÷ Paket içeriği` |
 | **Reçete Kartları** | 129 kart (ürün × boy). Her kart: malzemeler, miktarlar (bir kısmı Ayarlar'a bağlı: `=ShotTek`, `=2*ShotCift`, `=200*PotGr/PotMl`), ürüne özel fire oranı, satış fiyatı | `Toplam = Σ miktar × birim maliyet`; `Fire = Toplam × (ürün fire oranı ya da genel oran)`; `Maliyet = Toplam + Fire`; `Net = Fiyat ÷ 1,10`; `Komisyon = Fiyat × %2,5 × %85,6`; `Birim kâr = Net − Maliyet − Komisyon` |
 | **Ürün Kârlılık** | 13 kategoride 129 satır | `Marj = Birim kâr ÷ Net`; `Maliyet oranı = Maliyet ÷ Net`; `Önerilen fiyat = TAVAN(Maliyet ÷ %30 × 1,10; 5)`; `Durum`: İyi (≤ %30) / Dikkat (≤ %40) / Düşük kâr |
-| **Satış Raporu** | Patron (ModPOS) Eylül 2026: 125 POS ürünü, 2.543 adet, 441.955 ₺. Her satır bir ürün anahtarıyla eşleşiyor (`Ürün\|Boy`), HİZMET (karaoke) ya da eşleşmemiş | Eşleşen satırda `maliyet = adet × birim maliyet`. Eşleşmeyende (panelde reçetesi boş ürüne bağlı satırda da; oran yalnız reçeteli ürünlerden) `net ciro × eşleşenlerin ortalama maliyet oranı` (%25,5). HİZMET satırında 0. Komisyon ve brüt kâr |
+| **Satış Raporu** | Eski kasa raporu Eylül 2026: 125 POS ürünü, 2.543 adet, 441.955 ₺. Her satır bir ürün anahtarıyla eşleşiyor (`Ürün\|Boy`), HİZMET (karaoke) ya da eşleşmemiş | Eşleşen satırda `maliyet = adet × birim maliyet`. Eşleşmeyende (panelde reçetesi boş ürüne bağlı satırda da; oran yalnız reçeteli ürünlerden) `net ciro × eşleşenlerin ortalama maliyet oranı` (%25,5). HİZMET satırında 0. Komisyon ve brüt kâr |
 | **Faturalar** | Paraşüt'ten 81 fatura, 9 kategori. Kategori × ay özeti | `Net = Tutar − İskonto`; `KDV = Ödenecek − Net`; mal maliyeti = ilk 3 kategori |
 | **Personel** | 2 personel, net 30.000 ₺. SGK oranları | `Brüt = Net ÷ (1 − %14 − %1)`; `İşveren maliyeti = Brüt + %15,75 SGK + %2 işsizlik + ekler` (kişi başı 41.559 ₺) |
 | **Sabit Giderler** | Kira 160.000 ₺, personel, yemek (330 ₺ × gün), part-time, reklam, elektrik, muhasebe … Toplam 377.813 ₺/ay. Tek seferlik yatırımlar (~1,04 M ₺) ayrıca listelenmiş | `Toplam = Σ` |
@@ -292,7 +292,7 @@ yanlış sonuç verdiği durumlarda devreye girer. Hesaplar `src/lib/calc/insigh
 
 ## 8. Geliştirme önerileri (ileride)
 
-- Patron (ModPOS) API'si varsa satışların günlük otomatik çekilmesi.
+- Eski kasa raporu API'si varsa satışların günlük otomatik çekilmesi.
 - Stok seviyesi düşünce sipariş hatırlatması (sayım + reçete tüketimi ile tahmin).
 - Gün sonu kasa raporu (nakit / kart / yemek kartı) ve kart oranının her ay gerçek değerle güncellenmesi.
 - Birden fazla şube (Tuzla dışında) için şube alanı.

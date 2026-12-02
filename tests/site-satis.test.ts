@@ -150,14 +150,14 @@ function linked(overSales: Record<string, unknown> = {}): { ds: Dataset; latteM:
   };
 }
 
-test("kâr-zarar: online satış ayrı gelir satırları (KDV hariç); ModPOS cirosu ve komisyonu değişmez, kâr ikisinin toplamından", () => {
+test("kâr-zarar: online satış ayrı gelir satırları (KDV hariç); eski kasa cirosu ve komisyonu değişmez, kâr ikisinin toplamından", () => {
   const plain = createModel(base);
   const { ds } = linked();
   const model = createModel(ds);
   const before = plain.pnlMonth("2026-10");
   const pm = model.pnlMonth("2026-10");
   const r = siteRevenue(ds.siteSales![0], base.settings.kdv);
-  assert.equal(pm.revenue, before.revenue, "ModPOS cirosu");
+  assert.equal(pm.revenue, before.revenue, "Eski kasa cirosu");
   assert.equal(pm.revenueNet, before.revenueNet);
   close(pm.cells.get("commission:pos")!.value!, before.cells.get("commission:pos")!.value!, "POS komisyonu");
   close(pm.expenses, before.expenses, "giderler");
@@ -168,7 +168,7 @@ test("kâr-zarar: online satış ayrı gelir satırları (KDV hariç); ModPOS ci
   close(pm.profit, before.profit + r.total, "kâr online kadar artar");
   for (const k of ["cafe", "shop", "karaoke"] as const) close(model.pnlValue(pm, `site:${k}`).value, r[k], k);
   close(model.pnlValue(pm, "revenue:total").value, pm.revenueTotalNet!, "toplam satırı");
-  close(model.pnlValue(pm, "revenueNet").value, before.revenueNet!, "AYLIK CİRO (KDV hariç) yalnız ModPOS");
+  close(model.pnlValue(pm, "revenueNet").value, before.revenueNet!, "AYLIK CİRO (KDV hariç) yalnız eski kasa");
   close(model.pnlValue(pm, "ratio:profit").value, pm.profit / pm.revenueTotalNet!, "oran bütün ciroyla");
   // Çekilmemiş ay: satır boş (0 değil), kâr ModPOS'la aynı
   const sep = model.pnlMonth("2026-09");
@@ -245,7 +245,7 @@ test("tüketim: eşlenen satırlar reçeteyle ayrı kaynak; tutarlılıkta bekle
   const plainRows = new Map(consistency(createModel(base), "2026-10").rows.map((r) => [r.ingredient.id, r]));
   for (const r of c.rows) {
     close(r.usage, r.posUsage + r.onlineUsage, r.ingredient.name);
-    close(r.posUsage, plainRows.get(r.ingredient.id)?.usage ?? 0, `${r.ingredient.name} ModPOS`);
+    close(r.posUsage, plainRows.get(r.ingredient.id)?.usage ?? 0, `${r.ingredient.name} eski kasa`);
     close(r.onlineUsage, online.get(r.ingredient.id) ?? 0, `${r.ingredient.name} online`);
   }
   assert.ok(c.rows.some((r) => r.onlineUsage > 0));
@@ -363,7 +363,7 @@ test("sunucu: ay başına tek kayıt (üzerine yazılır, eski yanıt yazılmaz)
   assert.match(read("src/app/api/export/workbook.ts"), /c\.revenueTotalNet \?\? 0/);
   // Kasa sayfası: satır ayrı Suspense'te (sayfa beklemez); personele karaoke tutarı yok
   const kasa = read("src/app/panel/kasa/page.tsx");
-  assert.match(kasa, /<Suspense fallback=\{null\}>\s*<SiteDayRow date=\{date\} till=\{view\.till\} karaoke=\{can\(user\.role, "karaoke\.tutar"\)\} kasa=\{asilposState\.asilpos \? "AsilPOS" : "ModPOS"\} \/>/);
+  assert.match(kasa, /<Suspense fallback=\{null\}>\s*<SiteDayRow date=\{date\} till=\{view\.till\} karaoke=\{can\(user\.role, "karaoke\.tutar"\)\} kasa=\{asilposState\.asilpos \? "AsilPOS" : "Eski kasa"\} \/>/);
   // Satır kasanın şubesinin (site #279: &branch=tuzla|marina); e-posta ve gönderim de raporun şubesiyle sorar
   assert.match(kasa, /fetchTillOnlineRow\(date, till\)/);
   assert.match(read("src/server/cash/report-email.ts"), /fetchTillOnlineRow\(row\.date, row\.branchId\)/);

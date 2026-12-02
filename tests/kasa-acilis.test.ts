@@ -76,7 +76,7 @@ test("kasa kaydı ve durum: açık kayıt ölçütün yerine geçer; kayıtsız 
 test("şube listesi: açık + fiziksel + (hazırlanmış ya da AsilPOS); kurulu ve bu kasa değilse seçilemez", () => {
   const b = (o: Partial<{ active: boolean; kind: string; posSource: string }>) => ({ active: true, kind: "fiziksel", posSource: "asilpos", ...o });
   assert.equal(acilistaListelenir(b({}), false), true);
-  assert.equal(acilistaListelenir(b({ posSource: "modpos" }), false), false, "hazırlanmamış ModPOS şubesi görünmez");
+  assert.equal(acilistaListelenir(b({ posSource: "modpos" }), false), false, "hazırlanmamış eski kasa şubesi görünmez");
   assert.equal(acilistaListelenir(b({ posSource: "modpos" }), true), true, "Bilgisayara kur denmiş");
   assert.equal(acilistaListelenir(b({ active: false }), true), false);
   assert.equal(acilistaListelenir(b({ kind: "online", posSource: "yok" }), true), false);
@@ -181,7 +181,7 @@ test("kasaya giden metinler adres yazmaz, \"Yönetim konsolu\" der (docs/planlar
   assert.equal(zatenKuruluMesaji("Marina"), "Marina şubesinde kurulu bir kasa var. Bilgisayar değişecekse Yönetim konsolu › Şubeler ve kasalar › Kasayı serbest bırak.");
   assert.equal(
     hazirDegilMesaji("Bodrum"),
-    "Bodrum şubesinin kasa programı ModPOS ve şube kasa kurulumu için hazırlanmadı: Yönetim konsolu › Şubeler ve kasalar › Bilgisayara kur",
+    "Bodrum şubesinin kasa programı eski kasa ve şube kasa kurulumu için hazırlanmadı: Yönetim konsolu › Şubeler ve kasalar › Bilgisayara kur",
   );
   const m = baglandiMail({ sube: "Marina", kim: "asil@ornek.com", zaman: "28 Kasım 2026 14:05", kasa: "kasa-a" });
   assert.ok(m.text.includes("Bunu siz yapmadıysanız Yönetim konsolu › Şubeler ve kasalar'da şubenin kasasını serbest bırakın ve parolanızı değiştirin."), m.text);

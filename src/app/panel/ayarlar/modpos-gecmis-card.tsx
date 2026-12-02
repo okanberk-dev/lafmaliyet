@@ -34,14 +34,14 @@ function batchText(name: string, b: ModposImportBatch): string {
 export async function ModposHistoryCard({ branches }: { branches: readonly BranchRow[] }) {
   const physical = branches.filter((b) => b.kind === "fiziksel");
   const batches = await listModposImports(getDb()).catch((e) => {
-    console.error("ModPOS içe aktarmaları okunamadı", e);
+    console.error("Eski kasa içe aktarmaları okunamadı", e);
     return null;
   });
   const kasalar = await loadModposKasaDurumlari(
     getDb(),
     physical.map((b) => b.id),
   ).catch((e) => {
-    console.error("Kasaların ModPOS dönemi çekimi okunamadı", e);
+    console.error("Kasaların eski kasa dönemi çekimi okunamadı", e);
     return null;
   });
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
@@ -52,13 +52,13 @@ export async function ModposHistoryCard({ branches }: { branches: readonly Branc
     <SectionCard
       id="modpos-gecmis"
       icon={<FileUp />}
-      title="ModPOS geçmişi"
+      title="Eski kasa geçmişi"
       summary={batches?.length ? `${batches.length} içe aktarma` : "İçe aktarma yok"}
       description={
         <>
-          ModPOS Patron&apos;dan çıkarılan günler (ciro, ödeme türleri, indirim, ödenmez, fiş, Z no, KDV) ve aylık ürün listeleri kasanın ModPOS dönemine
-          buradan eklenir. Kasaya giden ModPOS döneminde içe aktarılan gün esastır: kasa raporu ya da ModPOS föyü olan günde de kasaya
-          içe aktarılan gider (rapor ve föy değişmez, Kasa raporu&apos;nda onlar görünür); listesi olan ay değişmez; ürünler panelin ürünlerine bağlanır.
+          Eski kasanın raporlarından çıkarılan günler (ciro, ödeme türleri, indirim, ödenmez, fiş, Z no, KDV) ve aylık ürün listeleri kasanın eski
+          dönemine buradan eklenir. Kasaya giden eski dönemde içe aktarılan gün esastır: kasa raporu ya da eski kasa kaydı olan günde de kasaya
+          içe aktarılan gider (rapor ve kayıt değişmez, Kasa raporu&apos;nda onlar görünür); listesi olan ay değişmez; ürünler panelin ürünlerine bağlanır.
         </>
       }
     >

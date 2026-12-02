@@ -401,26 +401,26 @@ test("kasa: güncel kasa eski fiyatı tutar; kasadaki fiyata dönen fiyat listed
 test("bildirim metni: sitede de değiştiyse tarih ve kasa; yalnız panelde kasa; kasada bekleyen yoksa kasa yazılmaz", () => {
   assert.equal(
     priceReminder({ site: true, posPending: true }),
-    "Fiyat sitede de değişti. Fiyat listesinin tarihini sitede (Ayarlar → Vergi) güncellemeyi unutma; kasadaki (ModPOS) fiyat Fiyatlar › Kasaya işle listesinde.",
+    "Fiyat sitede de değişti. Fiyat listesinin tarihini sitede (Ayarlar → Vergi) güncellemeyi unutma; kasadaki (eski kasa) fiyat Fiyatlar › Kasaya işle listesinde.",
   );
   assert.equal(priceReminder({ site: true, posPending: false }), "Fiyat sitede de değişti. Fiyat listesinin tarihini sitede (Ayarlar → Vergi) güncellemeyi unutma.");
   assert.equal(priceReminder({ site: true, posPending: true }), PRICE_PUSH_REMINDER, "site menüsünün hatırlatmasıyla tek metin");
   assert.equal(priceReminder({ site: false, posPending: true }), POS_PRICE_REMINDER);
-  assert.equal(POS_PRICE_REMINDER, "Kasadaki (ModPOS) fiyatı da değiştir; Fiyatlar › Kasaya işle listesine eklendi.");
+  assert.equal(POS_PRICE_REMINDER, "Kasadaki (eski kasa) fiyatı da değiştir; Fiyatlar › Kasaya işle listesine eklendi.");
   assert.equal(priceReminder({ site: false, posPending: false }), null);
 });
 
 test("toplu değişikliğin kasa cümlesi: kasada değişecek varsa liste; geri almada kalmadıysa yalnız bu fiyatları anlatır", () => {
   const a = (posPending: boolean) => ({ posPending });
-  assert.equal(batchPosNote("bulk", [a(true), a(false)]), "Kasadaki (ModPOS) fiyatlar Kasaya işle listesinde.");
+  assert.equal(batchPosNote("bulk", [a(true), a(false)]), "Kasadaki (eski kasa) fiyatlar Kasaya işle listesinde.");
   assert.equal(batchPosNote("bulk", [a(false)]), undefined);
-  assert.equal(batchPosNote("undo", [a(false), a(true)]), "Kasadaki (ModPOS) fiyatlar Kasaya işle listesinde.", "kasadaki fiyat önceki değişiklikten de kalmış olabilir");
+  assert.equal(batchPosNote("undo", [a(false), a(true)]), "Kasadaki (eski kasa) fiyatlar Kasaya işle listesinde.", "kasadaki fiyat önceki değişiklikten de kalmış olabilir");
   assert.equal(
     batchPosNote("undo", [a(false), a(false)]),
-    "Bu fiyatlar kasada (ModPOS) henüz değişmemişti; kasada bir şey yapmanız gerekmez.",
+    "Bu fiyatlar kasada (eski kasa) henüz değişmemişti; kasada bir şey yapmanız gerekmez.",
     "kasa henüz değişmemişti: geri alınan fiyatlar kasadakine döndü",
   );
-  assert.equal(batchPosNote("undo", [a(false)]), "Bu fiyat kasada (ModPOS) henüz değişmemişti; kasada bir şey yapmanız gerekmez.");
+  assert.equal(batchPosNote("undo", [a(false)]), "Bu fiyat kasada (eski kasa) henüz değişmemişti; kasada bir şey yapmanız gerekmez.");
   assert.equal(batchPosNote("undo", []), undefined);
   // Kasaya işle listesinde başka ürünler bekliyor olabilir: cümle bütün kasayı anlatmaz ("kalmadı" demez)
   assert.doesNotMatch(batchPosNote("undo", [a(false)])!, /kalmadı/);
@@ -510,7 +510,7 @@ test("kasa metni: başlıkta gün, kategori menü sırasıyla, kasadaki ad varsa
   assert.equal(
     posChecklistText(items, "2026-10-22"),
     [
-      "Kasada (ModPOS) değişecek fiyatlar · 22 Ekim 2026",
+      "Kasada (eski kasa) değişecek fiyatlar · 22 Ekim 2026",
       "Espresso Bazlı",
       "- AMERICANO M / AMERİKANO: 259,90 → 269,90 ₺",
       "- LATTE MEDİUM: 195 → 205 ₺",

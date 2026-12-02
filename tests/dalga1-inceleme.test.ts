@@ -27,7 +27,7 @@ const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslan
 
 test("kör kasa: AsilPOS okunamayınca (null) AsilPOS'un şubesinde personele kör; Tuzla ve yönetici değişmez", () => {
   assert.equal(staffBlindView({ admin: false, till: true, asilposDay: null }), true, "okuma düştü: kapalı");
-  assert.equal(staffBlindView({ admin: false, till: false, asilposDay: null }), false, "ModPOS şubesi kör değil");
+  assert.equal(staffBlindView({ admin: false, till: false, asilposDay: null }), false, "Eski kasa şubesi kör değil");
   assert.equal(staffBlindView({ admin: true, till: true, asilposDay: null }), false, "yönetici görür");
   // Kütükten gelen AsilPOS şubesi geri düşüşün yerine geçer
   assert.equal(staffBlindView({ admin: false, till: true, asilposDay: null }), true);
@@ -92,7 +92,7 @@ test("fişsiz çıkış: Kasadan çıkanlar'dan (23 Ekim 2026) önceki gün say�
 
 test("fişsiz çıkış: AsilPOS gününde gün sonu gelmeden hesaplanmaz (hareketler bekleniyor)", () => {
   assert.equal(asilposMovesPending({ asilpos: true, day: null }), true);
-  assert.equal(asilposMovesPending({ asilpos: false, day: null }), false, "ModPOS günü");
+  assert.equal(asilposMovesPending({ asilpos: false, day: null }), false, "Eski kasa günü");
   assert.equal(asilposMovesPending(null), false);
   assert.equal(asilposMovesPending(undefined), false);
 });

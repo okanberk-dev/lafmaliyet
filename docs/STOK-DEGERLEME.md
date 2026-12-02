@@ -196,7 +196,7 @@ Kâr-zararın (Gelir-gider) mal maliyeti sayımsız ayda artık "kapanış 0" de
   sayılsın diye ürün fire payı çıkarılır (eşleşen reçeteli satırların malzeme toplamı ÷ maliyeti), genel fire eklenir.
   Satış listesi yoksa KDV hariç ciro × son satış ayının maliyet oranı. Tahmini kapanış = açılış + alınan − tahmini
   maliyet. Ay sonu sayımı girilince aralık dağıtımına döner.
-- **Reçeteye göre tüketim**: malzeme + ambalaj (ModPOS satış listesi + laffogato.net online) + ödenmezlerin tahmini
+- **Reçeteye göre tüketim**: malzeme + ambalaj (eski kasa satış listesi + laffogato.net online) + ödenmezlerin tahmini
   malzeme maliyeti (ödenmez ÷ (1 + KDV) × ortalama maliyet oranı; Tutarlılık'taki gibi). Ödenmezler ciro dışıdır:
   ciroya yazılmaz, yalnız malzeme maliyeti olarak tüketime girer.
 - **Hiç bilinen kapanış yokken** (ilk aktarılan veri) ve bu aydan sonraki aylarda eski kural: kapanış 0.

@@ -468,7 +468,7 @@ export function ProductsTable({
   target,
   siteConfigured = false,
   siteVisible = true,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
   newSite = null,
   newBranches = null,
   allProducts = null,

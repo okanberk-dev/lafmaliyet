@@ -58,7 +58,7 @@ const MODPOS_DAYS: [string, number, number, number, number, number, number, stri
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const kabul = () => readFileSync(join(process.cwd(), "tests/fixtures/kabul-gunu-2026-11-22.json"), "utf8");
 
-describe("kabul: Marina Kasım 2026 (ModPOS 13–21 + AsilPOS 22 Kasım)", { skip: !SERVER_URL && "KABUL_TEST_DATABASE_URL yok" }, () => {
+describe("kabul: Marina Kasım 2026 (eski kasa 13–21 + AsilPOS 22 Kasım)", { skip: !SERVER_URL && "KABUL_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
   let db: DB;
   let dataset: typeof import("../src/server/data/dataset");
@@ -158,7 +158,7 @@ describe("kabul: Marina Kasım 2026 (ModPOS 13–21 + AsilPOS 22 Kasım)", { ski
     assert.deepEqual([r2(Number(t.cash)), Number(t.receipts), Number(t.n)], [8_859.5, 161, 10]);
   });
 
-  test("KDV hariç ciro 30.576,15 (gün gün: AsilPOS gününün kendi dökümü + ModPOS günleri %10'la), KDV 3.057,60; Satışlar ve Gelir-gider'de banka POS komisyonu 495,49", async () => {
+  test("KDV hariç ciro 30.576,15 (gün gün: AsilPOS gününün kendi dökümü + eski kasa günleri %10'la), KDV 3.057,60; Satışlar ve Gelir-gider'de banka POS komisyonu 495,49", async () => {
     for (const scope of [ASILPOS_SUBE, "hepsi"] as const) {
       const model = await branchScope.withBranchScope(scope, () => dataset.loadModel());
       const pm = model.pnlMonth("2026-11");
@@ -169,7 +169,7 @@ describe("kabul: Marina Kasım 2026 (ModPOS 13–21 + AsilPOS 22 Kasım)", { ski
     }
   });
 
-  test("Satışlar: ModPOS listesi − indirim = Z (29.415,00 − 2.066,25 = 27.348,75), AsilPOS gününün satırları Z'yi tutuyor; AsilPOS satırı brütle", async () => {
+  test("Satışlar: eski kasa ürün listesi − indirim = Z (29.415,00 − 2.066,25 = 27.348,75), AsilPOS gününün satırları Z'yi tutuyor; AsilPOS satırı brütle", async () => {
     const model = await inMarina(() => dataset.loadModel());
     const st = model.ds.asilposSales?.months.find((m) => m.month === "2026-11");
     assert.ok(st, "geçiş ayının özeti");

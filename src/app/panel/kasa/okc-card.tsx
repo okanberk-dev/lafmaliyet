@@ -67,7 +67,7 @@ export function OkcCard({
   day,
   audience,
   modpos,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
 }: {
   values: OkcValues & { bankPos: string };
   /** Tutar alanı (cash-form'un `field`ı: etiket, fotoğraf işareti, hata) */
@@ -89,7 +89,7 @@ export function OkcCard({
   audience: "staff" | "admin";
   modpos: ModposFigures | null;
   /** Günün kasası (karşılaştırma satırları onun adıyla; geçiş gününden itibaren AsilPOS, denetim E-39) */
-  kasa?: "ModPOS" | "AsilPOS";
+  kasa?: "Eski kasa" | "AsilPOS";
 }) {
   const uid = useId();
   const f = okcFigures(values);

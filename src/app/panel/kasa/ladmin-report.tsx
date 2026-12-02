@@ -19,8 +19,8 @@ import { diffKind, diffText, reportNo, type CashRevisionRow } from "@/lib/cash-r
 import { FactGrid, H3, LineList, MutedLines } from "./day-parts";
 
 /**
- * Yöneticinin gün görünümündeki "ladmin" bölümü (docs/MODPOS-API.md › Nerede görünür): panelde yazılan kasa raporunun
- * ayrıntısı, ModPOS bölümüyle aynı düzende: karolar (Z, fiş, ödenmez, indirim, kasa farkı, devreden), ödemeler ve
+ * Yöneticinin gün görünümündeki "Panelde yazılan rapor" bölümü (docs/KASA-RAPORU.md): panelde yazılan kasa raporunun
+ * ayrıntısı, eski kasa kaydı bölümüyle aynı düzende: karolar (Z, fiş, ödenmez, indirim, kasa farkı, devreden), ödemeler ve
  * payları, nakit kasanın hesabı (devir zinciriyle), kart kanıtı (banka POS, yazarkasa), yazarkasanın Z'si, kasadan
  * çıkanlar, not ve künye (gönderen, sayan, sürüm, fotoğraf, e-posta). Sunucu bileşenidir ve föyü bilmez: yalnız raporu
  * okur (yönetici dalında çizilir).
@@ -48,10 +48,10 @@ export function LadminReportCard({
   const wasteBlock = <WasteBlock waste={waste} />;
   if (!report) {
     return (
-      <Card aria-label="ladmin kasa raporu">
-        <CardHeader icon={<NotebookPen />} title="ladmin" description="Panelde yazılan kasa raporu" actions={<Badge tone="gray">Rapor yok</Badge>} />
+      <Card aria-label="Panelde yazılan rapor">
+        <CardHeader icon={<NotebookPen />} title="Panelde yazılan rapor" description="Kasa raporu" actions={<Badge tone="gray">Rapor yok</Badge>} />
         <CardContent className="space-y-4">
-          <p className="text-sm text-ink-mute">Bu gün için ladmin&apos;de kasa raporu girilmedi.</p>
+          <p className="text-sm text-ink-mute">Bu gün için panelde kasa raporu girilmedi.</p>
           {wasteBlock}
         </CardContent>
       </Card>
@@ -61,11 +61,11 @@ export function LadminReportCard({
   const okc = ladminOkc(report);
   const outLines = ladminOuts(outs);
   return (
-    <Card aria-label="ladmin kasa raporu">
+    <Card aria-label="Panelde yazılan rapor">
       <CardHeader
         icon={<NotebookPen />}
-        title="ladmin"
-        description={`Panelde yazılan kasa raporu ${reportNo(report.date)} · ${ladminHeadline(report)}`}
+        title="Panelde yazılan rapor"
+        description={`Kasa raporu ${reportNo(report.date)} · ${ladminHeadline(report)}`}
         actions={
           <Badge tone={kind === "even" ? "green" : "amber"} dot>
             {diffText(report.cashDiff)}
@@ -73,7 +73,7 @@ export function LadminReportCard({
         }
       />
       <CardContent className="space-y-4">
-        <FactGrid facts={ladminFacts(report)} label="ladmin özeti" />
+        <FactGrid facts={ladminFacts(report)} label="Panelde yazılan rapor özeti" />
         <div className="grid gap-5 sm:grid-cols-2">
           <LineList title="Ödemeler (Z raporu)" lines={ladminPayments(report)} />
           <LineList title="Nakit kasa" lines={ladminCash(report, prev, next)} />

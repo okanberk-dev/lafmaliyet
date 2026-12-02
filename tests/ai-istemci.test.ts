@@ -410,7 +410,7 @@ test("AI_REPLAY: kasa-okc görsele göre yanıt seçer; yalnız next dev'de aç�
   const doc = (size: { width: number; height: number } | null) => (replayAnswer("kasa-okc", size).json as { documentType: string }).documentType;
   assert.equal(doc({ width: 731, height: 1600 }), "z_report"); // yazarkasa-z.jpg
   assert.equal(doc({ width: 768, height: 965 }), "batch_slip"); // banka gün sonu fişi: yedek alan
-  assert.equal(doc({ width: 864, height: 1390 }), "software_z"); // ModPOS Z'si: ModPOS bölümüne okut
+  assert.equal(doc({ width: 864, height: 1390 }), "software_z"); // eski kasa Z'si: eski kasa bölümüne okut
   assert.equal(doc({ width: 864, height: 1069 }), "other");
   assert.equal(doc(null), "z_report");
   // İstemcinin kendisi: görselin ölçüsü istekteki base64'ten okunur, yanıt şemadan geçer

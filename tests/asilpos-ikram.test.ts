@@ -206,8 +206,8 @@ test("kasa e-postası: AsilPOS gününde ikram AsilPOS'un iki rakamıyla karşı
   };
   const meta = { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-12T22:00:00+03:00"), kasa: "AsilPOS" as const };
   // Bugünkü (ModPOS) kural: ödenmez tutarı paneldeki ikramla
-  const modpos = renderCashReport(f, { ...meta, kasa: "ModPOS", ikramValue: 170 });
-  assert.match(plain(modpos.html), /ModPOS'un ödenmez tutarı panelde kayıtlı ikramdan 170 ₺ fazla: kaydı eksik ikram olabilir\./);
+  const modpos = renderCashReport(f, { ...meta, kasa: "Eski kasa", ikramValue: 170 });
+  assert.match(plain(modpos.html), /Eski kasanın ödenmez tutarı panelde kayıtlı ikramdan 170 ₺ fazla: kaydı eksik ikram olabilir\./);
   assert.match(plain(modpos.html), /Panelde kayıtlı ikram/);
   // AsilPOS günü: AsilPOS'un ikramı, tutar aynı, panele girilen 1 ürün ikramı sayılmadı
   const same = renderCashReport(f, { ...meta, ikramValue: 340, asilposIkram: { offRevenue: 340, ikramValue: 340, notCounted: 1 } });

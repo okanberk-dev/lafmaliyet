@@ -9,6 +9,18 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Giderler, ödemeler ve şubeler**
 - Tümü seçiliyken eklenen gider, sabit gider, yatırım ve ödeme artık hangi şubenin olduğunu soruyor (işletme geneli yalnız siz seçerseniz yazılıyor); tek şubeli işletmede kayıtlar o şubeye yazılıyor. Paraşüt'ten gelen yeni faturada tedarikçinin şubesi önce geliyor. Ayarlar'a "Açılış öncesi kayıtlar" eklendi: ikinci şube açılmadan önce şubesiz kalmış kayıtları tek tek görüp ilk şubeye toplu atayabilir, dilerseniz Geri al diyebilirsiniz; Tümü'nün rakamı değişmiyor. Kasadan çıkan harcamaların şubesi kasanın şubesine eşitlendi. Açılış öncesi listesinde, açılış ayında başlayan ya da tarihi olmayan kayıtlar işaretsiz geliyor, nedeni yanlarında yazıyor. Giderler'de açık kalmış bir pencerenin sayfaya dönünce başka kaleme ait bilgiyle görünme ihtimaline karşı pencereler sayfadan çıkınca kapanıyor ve alanları birbirine karışmıyor; bu sorunun nedeni gerçek ekranda yeniden üretilemedi, bu yüzden tam çözüldüğünü söyleyemiyoruz, tekrar görürseniz bildirin.
 
+## 0.8.3 (2 Aralık 2026)
+
+**İç düzenleme; rakam değişmez**
+- Muhasebe paketi ve Excel çalışma kitabı toplamlarını artık ekranla aynı yerden alıyor: ileride bir ayda kuruş kuralı (hesap kuralı sürümü 2) seçilince bu iki dosya da o ayda ekrandakiyle kuruşu kuruşuna aynı kalacak; bugün hiçbir ayda sürüm 2 seçili olmadığı için hiçbir rakam değişmedi.
+
+## 0.8.2 (2 Aralık 2026)
+
+**Eski kasa**
+- Eski kasa döneminin günleri artık eski programın adı yerine sade bir dille, "Eski kasa" diye görünüyor; Kasa'daki gün
+  ayrıntısı "Eski kasa kaydı" ve "Panelde yazılan rapor" olarak ikiye ayrıldı. Eski kayıtla rapor arasındaki "farklı" uyarıları ve
+  karşılaştırma bölümü kalktı. Muhasebe paketindeki Z sütunlarının başlığı "Kasa Z no" ve "Kasa Z toplamı" oldu. Rakamlar aynı.
+
 ## 0.8.1 (1 Aralık 2026)
 
 **İç düzenleme; Ayarlar'da sürüm 2 seçilmedikçe rakam değişmez**

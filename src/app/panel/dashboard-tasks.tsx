@@ -334,7 +334,7 @@ export function monthTasks(f: MonthTaskFacts): MonthTask[] {
         s.asilpos?.source === "asilpos"
           ? `AsilPOS'tan ${num(s.asilpos.days)} gün geldi (${num(s.lines)} satır), hepsi reçeteyle eşleşti.`
           : s.asilpos
-            ? `ModPOS listesi ve AsilPOS'tan ${num(s.asilpos.days)} gün (${num(s.lines)} satır), hepsi reçeteyle eşleşti.`
+            ? `Eski kasa ürün listesi ve AsilPOS'tan ${num(s.asilpos.days)} gün (${num(s.lines)} satır), hepsi reçeteyle eşleşti.`
             : `${num(s.lines)} satır yüklendi, hepsi reçeteyle eşleşti.`;
       out.push({ key: "satis", title: "Satış raporu", status: "done", detail, href, action: "Satışları aç" });
     } else if (s.source?.kind === "modpos-baglanti") {

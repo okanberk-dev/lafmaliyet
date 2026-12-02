@@ -35,39 +35,39 @@ const S = "2026-11-10";
 
 // ---------------------------------------------------------------- Günün ve ayın kasası
 
-test("günün kasası: geçiş günü boşken ve öncesinde ModPOS, geçiş gününden itibaren AsilPOS", () => {
-  assert.deepEqual(tillScope("2026-11-20", null), { kasa: "ModPOS", asilpos: false, switchDay: null });
-  assert.deepEqual(tillScope("2026-11-09", S), { kasa: "ModPOS", asilpos: false, switchDay: null }, "geçiş günü yalnız AsilPOS gününde taşınır");
+test("günün kasası: geçiş günü boşken ve öncesinde eski kasa, geçiş gününden itibaren AsilPOS", () => {
+  assert.deepEqual(tillScope("2026-11-20", null), { kasa: "Eski kasa", asilpos: false, switchDay: null });
+  assert.deepEqual(tillScope("2026-11-09", S), { kasa: "Eski kasa", asilpos: false, switchDay: null }, "geçiş günü yalnız AsilPOS gününde taşınır");
   assert.deepEqual(tillScope(S, S), { kasa: "AsilPOS", asilpos: true, switchDay: S });
   assert.deepEqual(tillScope("2026-12-01", S), { kasa: "AsilPOS", asilpos: true, switchDay: S });
-  assert.equal(kasaName("2026-11-09", S), "ModPOS");
+  assert.equal(kasaName("2026-11-09", S), "Eski kasa");
   assert.equal(kasaName(S, S), "AsilPOS");
 });
 
 test("kasada elle değişen fiyat: AsilPOS gününde yalnız siteye bağlı olmayan ürününki (AsilPOS siteden alır)", () => {
   const modpos = tillScope("2026-11-09", S);
   const asilpos = tillScope(S, S);
-  assert.equal(tillPriceManual(modpos, true), true, "ModPOS gününde bağlı ürün de kasada elle");
+  assert.equal(tillPriceManual(modpos, true), true, "Eski kasa gününde bağlı ürün de kasada elle");
   assert.equal(tillPriceManual(modpos, false), true);
   assert.equal(tillPriceManual(asilpos, true), false, "AsilPOS fiyatı siteden alır");
   assert.equal(tillPriceManual(asilpos, false), true, "AsilPOS'ta yerel ürün elle");
   assert.equal(tillPriceManual(tillScope("2026-12-01", null), true), true, "geçiş günü boş");
 });
 
-test("ayın kasası: önce ModPOS (Patron), sonra AsilPOS; geçiş ayında iki kasa günleriyle", () => {
-  const modpos = { source: "modpos", short: "ModPOS", both: "ModPOS", long: "ModPOS", report: "Patron (ModPOS)" };
+test("ayın kasası: önce eski kasa (Patron), sonra AsilPOS; geçiş ayında iki kasa günleriyle", () => {
+  const modpos = { source: "modpos", short: "Eski kasa", both: "Eski kasa", long: "Eski kasa", report: "Eski kasa raporu" };
   assert.deepEqual(monthKasa("2026-11", null), modpos, "geçiş günü boş: bugünkü metinler");
   assert.deepEqual(monthKasa("2026-10", S), modpos);
   assert.deepEqual(monthKasa("2026-12", S), { source: "asilpos", short: "AsilPOS", both: "AsilPOS", long: "AsilPOS", report: "AsilPOS" });
   const gecis = monthKasa("2026-11", S);
   assert.equal(gecis.source, "gecis");
   assert.equal(gecis.short, "Kasa");
-  assert.equal(gecis.both, "ModPOS / AsilPOS");
-  assert.equal(plain(gecis.long), "Kasa (ModPOS 1–9 Kasım · AsilPOS 10–30 Kasım)");
+  assert.equal(gecis.both, "Eski kasa / AsilPOS");
+  assert.equal(plain(gecis.long), "Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–30 Kasım)");
   assert.equal(gecis.report, gecis.long);
   // Ayın 1'i: ay bütünüyle AsilPOS; 2'si: ModPOS'un tek günü
   assert.equal(monthKasa("2026-11", "2026-11-01").source, "asilpos");
-  assert.equal(plain(monthKasa("2026-11", "2026-11-02").long), "Kasa (ModPOS 1 Kasım · AsilPOS 2–30 Kasım)");
+  assert.equal(plain(monthKasa("2026-11", "2026-11-02").long), "Kasa (Eski kasa 1 Kasım · AsilPOS 2–30 Kasım)");
   // Ürün satışlarının etiketi: modelin saydığı bölünme (asilposSalesFrom), geçiş günü değil (denetim B11 incelemesi D3)
   const month = (over: Partial<AsilposSalesMonth>): AsilposSalesMonth => ({
     month: "2026-11",
@@ -80,59 +80,59 @@ test("ayın kasası: önce ModPOS (Patron), sonra AsilPOS; geçiş ayında iki k
     overlap: null,
     ...over,
   });
-  assert.equal(plain(monthKasa("2026-11", S, month({})).long), "Kasa (ModPOS 1–9 Kasım · AsilPOS 10–30 Kasım)", "liste geçiş gününe kadar");
+  assert.equal(plain(monthKasa("2026-11", S, month({})).long), "Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–30 Kasım)", "liste geçiş gününe kadar");
   // Liste 12 Kasım'a kadar (overlap): AsilPOS 13'ünden sayılır
   const overlap = monthKasa("2026-11", S, month({ from: "2026-11-13", modpos: { lines: 40, revenue: 99_000, through: "2026-11-12", counted: true }, overlap: { from: S, to: "2026-11-12" } }));
-  assert.equal(plain(overlap.long), "Kasa (ModPOS 1–12 Kasım · AsilPOS 13–30 Kasım)");
+  assert.equal(plain(overlap.long), "Kasa (Eski kasa 1–12 Kasım · AsilPOS 13–30 Kasım)");
   assert.equal(overlap.report, overlap.long);
   assert.equal(overlap.short, "Kasa");
   // Liste yok (gap): ModPOS günleri sayılmıyor
-  assert.equal(plain(monthKasa("2026-11", S, month({ modpos: null, gap: { from: "2026-11-01", to: "2026-11-09" } })).long), "Kasa (ModPOS listesi yok · AsilPOS 10–30 Kasım)");
+  assert.equal(plain(monthKasa("2026-11", S, month({ modpos: null, gap: { from: "2026-11-01", to: "2026-11-09" } })).long), "Kasa (Eski kasa ürün listesi yok · AsilPOS 10–30 Kasım)");
   // Süren ay: AsilPOS'un sayılan son günü; kasa raporunu bekleyen günler sayılmaz
-  assert.equal(plain(monthKasa("2026-11", S, month({ asilpos: { days: 5, last: "2026-11-14" }, held: { from: "2026-11-14", to: "2026-11-14" } })).long), "Kasa (ModPOS 1–9 Kasım · AsilPOS 10–13 Kasım)");
+  assert.equal(plain(monthKasa("2026-11", S, month({ asilpos: { days: 5, last: "2026-11-14" }, held: { from: "2026-11-14", to: "2026-11-14" } })).long), "Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–13 Kasım)");
   // Geçiş günü henüz gelmedi (5 Kasım): AsilPOS'tan sayılan gün yok
-  assert.equal(plain(monthKasa("2026-11", S, month({ asilpos: null, modpos: null })).long), "Kasa (ModPOS listesi yok · AsilPOS 10 Kasım'dan itibaren)");
+  assert.equal(plain(monthKasa("2026-11", S, month({ asilpos: null, modpos: null })).long), "Kasa (Eski kasa ürün listesi yok · AsilPOS 10 Kasım'dan itibaren)");
   // Liste ayın tamamı (AsilPOS sayılmıyor): ay ModPOS
   assert.deepEqual(monthKasa("2026-11", S, month({ from: null, modpos: { lines: 40, revenue: 120_000, through: "2026-11-30", counted: true } })), modpos);
   // Ayın özeti yoksa geçiş günündeki bölünme; geçiş ayı dışında `sales` hiçbir şey değiştirmez
-  assert.equal(plain(monthKasa("2026-11", S, null).long), "Kasa (ModPOS 1–9 Kasım · AsilPOS 10–30 Kasım)");
+  assert.equal(plain(monthKasa("2026-11", S, null).long), "Kasa (Eski kasa 1–9 Kasım · AsilPOS 10–30 Kasım)");
   assert.deepEqual(monthKasa("2026-12", S, month({ month: "2026-12", source: "asilpos" })).source, "asilpos");
   assert.deepEqual(salesMonthKasa("2026-11", S, { months: [month({ modpos: null })] }), monthKasa("2026-11", S, month({ modpos: null })));
   assert.deepEqual(salesMonthKasa("2026-11", null, undefined), modpos, "geçiş günü boş: bugünkü metinler");
   // Birden çok ay (Gelir-gider'in yılı, Claude'un yıl özeti)
-  assert.deepEqual(periodKasa(["2026-09", "2026-10"], S), { short: "ModPOS", both: "ModPOS" });
+  assert.deepEqual(periodKasa(["2026-09", "2026-10"], S), { short: "Eski kasa", both: "Eski kasa" });
   assert.deepEqual(periodKasa(["2026-12"], S), { short: "AsilPOS", both: "AsilPOS" });
-  assert.deepEqual(periodKasa(["2026-10", "2026-12"], S), { short: "Kasa", both: "ModPOS / AsilPOS" });
-  assert.deepEqual(periodKasa([], S), { short: "ModPOS", both: "ModPOS" });
-  assert.deepEqual(periodKasa(["2027-01"], null), { short: "ModPOS", both: "ModPOS" });
+  assert.deepEqual(periodKasa(["2026-10", "2026-12"], S), { short: "Kasa", both: "Eski kasa / AsilPOS" });
+  assert.deepEqual(periodKasa([], S), { short: "Eski kasa", both: "Eski kasa" });
+  assert.deepEqual(periodKasa(["2027-01"], null), { short: "Eski kasa", both: "Eski kasa" });
 });
 
 // ---------------------------------------------------------------- Kasadaki fiyatlar
 
 const ITEM: PosItem = { productId: 1, name: "Latte", size: "M", category: "Espresso Bazlı", categoryOrder: 1, sortOrder: 1, posNames: [], stalePrice: 195, price: 205 };
 
-test("fiyat metinleri: kasa verilmezse (ya da ModPOS) bugünkü metnin aynısı", () => {
+test("fiyat metinleri: kasa verilmezse (ya da eski kasa) bugünkü metnin aynısı", () => {
   assert.equal(priceReminder({ site: false, posPending: true }), POS_PRICE_REMINDER);
-  assert.equal(priceReminder({ site: false, posPending: true, kasa: "ModPOS" }), "Kasadaki (ModPOS) fiyatı da değiştir; Fiyatlar › Kasaya işle listesine eklendi.");
-  assert.equal(priceReminder({ site: true, posPending: true, kasa: "ModPOS" }), PRICE_PUSH_REMINDER);
+  assert.equal(priceReminder({ site: false, posPending: true, kasa: "Eski kasa" }), "Kasadaki (eski kasa) fiyatı da değiştir; Fiyatlar › Kasaya işle listesine eklendi.");
+  assert.equal(priceReminder({ site: true, posPending: true, kasa: "Eski kasa" }), PRICE_PUSH_REMINDER);
   assert.equal(priceReminder({ site: true, posPending: false }), "Fiyat sitede de değişti. Fiyat listesinin tarihini sitede (Ayarlar → Vergi) güncellemeyi unutma.");
-  assert.equal(priceReminder({ site: false, posPending: false, kasa: "ModPOS" }), null);
-  assert.equal(batchPosNote("bulk", [{ posPending: true, site: true }]), "Kasadaki (ModPOS) fiyatlar Kasaya işle listesinde.");
+  assert.equal(priceReminder({ site: false, posPending: false, kasa: "Eski kasa" }), null);
+  assert.equal(batchPosNote("bulk", [{ posPending: true, site: true }]), "Kasadaki (eski kasa) fiyatlar Kasaya işle listesinde.");
   assert.equal(batchPosNote("bulk", [{ posPending: false, site: true }]), undefined);
-  assert.equal(batchPosNote("undo", [{ posPending: false }]), "Bu fiyat kasada (ModPOS) henüz değişmemişti; kasada bir şey yapmanız gerekmez.");
-  assert.match(posChecklistText([ITEM], "2026-10-22"), /^Kasada \(ModPOS\) değişecek fiyatlar · 22 Ekim 2026\n/);
+  assert.equal(batchPosNote("undo", [{ posPending: false }]), "Bu fiyat kasada (eski kasa) henüz değişmemişti; kasada bir şey yapmanız gerekmez.");
+  assert.match(posChecklistText([ITEM], "2026-10-22"), /^Kasada \(eski kasa\) değişecek fiyatlar · 22 Ekim 2026\n/);
   const now = tr("2026-10-22T14:00");
   const p = { count: 3, oldest: tr("2026-10-19T10:00"), newest: tr("2026-10-22T10:00") };
-  assert.equal(posBell("admin", p, now)?.body, "ModPOS'ta elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin");
-  assert.equal(posBell("staff", p, now)?.body, "ModPOS'ta değiştirip Kasadaki fiyatlar'da işaretleyin");
-  assert.deepEqual(posBell("staff", p, now, "ModPOS"), posBell("staff", p, now));
+  assert.equal(posBell("admin", p, now)?.body, "Eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin");
+  assert.equal(posBell("staff", p, now)?.body, "Eski kasada değiştirip Kasadaki fiyatlar'da işaretleyin");
+  assert.deepEqual(posBell("staff", p, now, "Eski kasa"), posBell("staff", p, now));
 });
 
 test("fiyat metinleri AsilPOS gününde: siteye bağlı ürünü AsilPOS siteden alır, bağlı olmayan AsilPOS'ta elle", () => {
   // Siteye bağlı ürün kasa listesine girmez (posPending false): bildirim kasada bir şey istemez
   assert.equal(priceReminder({ site: true, posPending: false, kasa: "AsilPOS" }), "Fiyat sitede de değişti; AsilPOS yeni fiyatı siteden alır. Fiyat listesinin tarihini sitede (Ayarlar → Vergi) güncellemeyi unutma.");
   assert.equal(priceReminder({ site: false, posPending: true, kasa: "AsilPOS" }), POS_PRICE_REMINDER_ASILPOS);
-  assert.doesNotMatch(POS_PRICE_REMINDER_ASILPOS, /ModPOS/);
+  assert.doesNotMatch(POS_PRICE_REMINDER_ASILPOS, /eski kasa/i);
   assert.equal(priceReminder({ site: false, posPending: false, kasa: "AsilPOS" }), null);
   assert.equal(batchPosNote("bulk", [{ posPending: false, site: true }], "AsilPOS"), "AsilPOS yeni fiyatları siteden alır; kasada bir şey yapmanız gerekmez.");
   assert.match(batchPosNote("bulk", [{ posPending: true, site: false }], "AsilPOS")!, /^Siteye bağlı olmayanlar Kasaya işle listesinde: AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın/);
@@ -147,7 +147,7 @@ test("fiyat metinleri AsilPOS gününde: siteye bağlı ürünü AsilPOS siteden
     admin.body,
     "Siteye bağlı olmayan ürün: AsilPOS'ta yerelse orada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin; AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın",
   );
-  assert.doesNotMatch(`${admin.title} ${admin.body}`, /ModPOS/);
+  assert.doesNotMatch(`${admin.title} ${admin.body}`, /eski kasa/i);
   // Personele görev yok: AsilPOS'ta ürün fiyatını kasiyer değiştiremez (menüyü yöneten değiştirir; B11 incelemesi K1)
   assert.equal(posBell("staff", p, now, "AsilPOS"), null);
   // Bekleyen yoksa satır yok (AsilPOS gününde siteye bağlı ürünler sayılmaz: çoğu gün hiç çıkmaz)
@@ -157,11 +157,11 @@ test("fiyat metinleri AsilPOS gününde: siteye bağlı ürünü AsilPOS siteden
 test("haftalık özetin kasa fiyatı maddesi günün kasasıyla", () => {
   const rows = [{ label: "Latte M", price: 205, posPrice: 195, since: "2026-11-01", perMonth: 300 }];
   const modpos = posPriceItem({ today: "2026-11-12", kdv: 0.1, rows })!;
-  assert.match(modpos.title, /^ModPOS'ta 1 ürün eski fiyatla: ayda ≈ /);
+  assert.match(modpos.title, /^Eski kasada 1 ürün eski fiyatla: ayda ≈ /);
   const asilpos = posPriceItem({ today: "2026-11-12", kdv: 0.1, rows, kasa: "AsilPOS" })!;
   assert.match(asilpos.title, /^AsilPOS'ta 1 ürün eski fiyatla/);
   const plainRows = [{ label: "Su (PET)", price: 25, posPrice: 20, since: "2026-11-01", perMonth: null }];
-  assert.equal(posPriceItem({ today: "2026-11-12", kdv: 0.1, rows: plainRows })?.title, "ModPOS'ta 1 fiyat değişecek");
+  assert.equal(posPriceItem({ today: "2026-11-12", kdv: 0.1, rows: plainRows })?.title, "Eski kasada 1 fiyat değişecek");
   assert.equal(posPriceItem({ today: "2026-11-12", kdv: 0.1, rows: plainRows, kasa: "AsilPOS" })?.title, "AsilPOS'ta 1 fiyat değişecek");
 });
 
@@ -178,8 +178,8 @@ function adminFacts(now: Date, o: Partial<DayFacts> = {}): DayFacts {
 
 test("Bugün: personelin akşam kasa satırı günün kasasıyla (geçiş günü boşken bugünkü metin)", () => {
   const evening = tr("2026-11-12T21:00");
-  assert.equal(byKey(dayTasks(staffFacts(evening))).kasa.detail, "Kapanışta ModPOS'tan Z raporunu alın, kasadaki nakdi sayıp girin.");
-  assert.equal(byKey(dayTasks(staffFacts(evening, { asilposSwitch: "2026-11-13" }))).kasa.detail, eveningCashText("ModPOS"), "geçiş günü yarın");
+  assert.equal(byKey(dayTasks(staffFacts(evening))).kasa.detail, "Kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayıp girin.");
+  assert.equal(byKey(dayTasks(staffFacts(evening, { asilposSwitch: "2026-11-13" }))).kasa.detail, eveningCashText("Eski kasa"), "geçiş günü yarın");
   const laf = byKey(dayTasks(staffFacts(evening, { asilposSwitch: S }))).kasa.detail;
   // AsilPOS gününde rapor AsilPOS'tan gelir; personel rakam girmez (son denetim, 24 Kasım 2026; tests/son-kontrol.test.ts)
   assert.equal(laf, "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Pavo'nun gün sonu fişinin (detaylı Z) fotoğrafını eklersiniz.");
@@ -190,16 +190,16 @@ test("Bugün: yöneticinin kapalı gün satırı dünün kasasını söyler", ()
   const noon = tr("2026-11-12T14:00");
   const facts = (asilposSwitch: string | null) =>
     adminFacts(noon, { cash: { today: null, yesterday: null, firstDate: "2026-10-01" }, closed: { yesterday: { state: "pending", by: "Ayşe", requestId: 4 } }, asilposSwitch });
-  assert.match(byKey(dayTasks(facts(null)))["kasa-dun"].detail, /Onaylamadan önce o günün ModPOS \/ banka POS'una bakın\.$/);
+  assert.match(byKey(dayTasks(facts(null)))["kasa-dun"].detail, /Onaylamadan önce o günün eski kasa \/ banka POS'una bakın\.$/);
   assert.match(byKey(dayTasks(facts(S)))["kasa-dun"].detail, /Onaylamadan önce o günün AsilPOS \/ banka POS'una bakın\.$/);
-  assert.match(byKey(dayTasks(facts("2026-11-12")))["kasa-dun"].detail, /o günün ModPOS \//, "dün geçiş gününden önce");
+  assert.match(byKey(dayTasks(facts("2026-11-12")))["kasa-dun"].detail, /o günün eski kasa \//, "dün geçiş gününden önce");
 });
 
 test("Bugün: kasadaki fiyatlar satırı AsilPOS gününde yalnız yöneticide (yalnız siteye bağlı olmayanlar)", () => {
   const noon = tr("2026-11-12T14:00");
-  const pos = (kasa?: "ModPOS" | "AsilPOS") => ({ count: 2, oldest: tr("2026-11-10T10:00").toISOString(), ...(kasa ? { kasa } : {}) });
+  const pos = (kasa?: "Eski kasa" | "AsilPOS") => ({ count: 2, oldest: tr("2026-11-10T10:00").toISOString(), ...(kasa ? { kasa } : {}) });
   const modpos = byKey(dayTasks(staffFacts(noon, { pos: pos() }))).modpos;
-  assert.equal(modpos.detail, "ModPOS'ta değişecek 2 fiyat; değiştirdikçe işaretleyin. En eskisi 2 gündür bekliyor.");
+  assert.equal(modpos.detail, "Eski kasada değişecek 2 fiyat; değiştirdikçe işaretleyin. En eskisi 2 gündür bekliyor.");
   assert.equal(modpos.href, "/panel/kasa/fiyatlar");
   // Personele görev yok: AsilPOS'ta ürün fiyatını kasiyer değiştiremez (B11 incelemesi K1)
   assert.equal(byKey(dayTasks(staffFacts(noon, { pos: pos("AsilPOS") }))).modpos, undefined);
@@ -209,8 +209,8 @@ test("Bugün: kasadaki fiyatlar satırı AsilPOS gününde yalnız yöneticide (
     "Kasada değişecek 2 fiyat (siteye bağlı olmayan ürünler): AsilPOS'ta yerel ürünse orada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin; AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın. En eskisi 2 gündür bekliyor.",
   );
   assert.equal(
-    byKey(dayTasks(adminFacts(noon, { pos: pos("ModPOS") }))).modpos.detail,
-    "Kasada değişecek 2 fiyat: ModPOS'ta elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin. En eskisi 2 gündür bekliyor.",
+    byKey(dayTasks(adminFacts(noon, { pos: pos("Eski kasa") }))).modpos.detail,
+    "Kasada değişecek 2 fiyat: eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin. En eskisi 2 gündür bekliyor.",
   );
   // Bekleyen yoksa satır yok (AsilPOS'ta siteye bağlı ürün sayılmaz)
   assert.equal(byKey(dayTasks(staffFacts(noon, { pos: { count: 0, oldest: null, kasa: "AsilPOS" } }))).modpos, undefined);
@@ -242,54 +242,54 @@ const report = (o: Partial<CashReportFields> = {}): CashReportFields => ({
 });
 const OKC = { okcZNo: "88", okcTotal: 19_500, okcCash: 11_900, okcCard: 7_900, okcMealCard: 0, okcOther: 0, okcReceipts: 60 };
 
-test("yazarkasa karşılaştırmaları: ModPOS gününde bugünkü metin, AsilPOS gününde AsilPOS'un adıyla", () => {
+test("yazarkasa karşılaştırmaları: eski kasa gününde bugünkü metin, AsilPOS gününde AsilPOS'un adıyla", () => {
   const f = { ...report({ bankPos: 7_900 }), ...OKC };
   const modpos = okcReconcile(f, "admin");
-  assert.deepEqual(okcReconcile(f, "admin", "ModPOS"), modpos);
-  assert.ok(modpos.some((l) => /ModPOS'taki karttan/.test(l.text)));
-  assert.ok(modpos.some((l) => /ModPOS toplamı/.test(l.text)));
+  assert.deepEqual(okcReconcile(f, "admin", "Eski kasa"), modpos);
+  assert.ok(modpos.some((l) => /eski kasadaki karttan/.test(l.text)));
+  assert.ok(modpos.some((l) => /Eski kasa toplamı/.test(l.text)));
   const asilpos = okcReconcile(f, "admin", "AsilPOS");
   assert.equal(asilpos.length, modpos.length);
-  for (const l of asilpos) assert.doesNotMatch(l.text, /ModPOS/, l.text);
+  for (const l of asilpos) assert.doesNotMatch(l.text, /eski kasa/i, l.text);
   assert.ok(asilpos.some((l) => /AsilPOS'taki karttan/.test(l.text)));
   assert.ok(asilpos.some((l) => /AsilPOS toplamı yazarkasadan/.test(l.text)));
   assert.ok(asilpos.some((l) => /AsilPOS'taki nakitten/.test(l.text)));
 });
 
-test("WhatsApp ve e-posta: AsilPOS gününde ModPOS hiç geçmez; günün kasası verilmezse bugünkü metin", () => {
+test("WhatsApp ve e-posta: AsilPOS gününde eski kasa hiç geçmez; günün kasası verilmezse bugünkü metin", () => {
   const f = { ...report({ bankPos: 8_100 }) };
   const modposWa = whatsappText(f, { by: "Ayşe" });
-  assert.match(modposWa, /\*ModPOS Z raporu\*/);
-  assert.match(plain(modposWa), /Banka POS: 8\.100 ₺ ⚠️ ModPOS'tan 100 ₺ fazla/);
+  assert.match(modposWa, /\*Eski kasa Z raporu\*/);
+  assert.match(plain(modposWa), /Banka POS: 8\.100 ₺ ⚠️ eski kasadan 100 ₺ fazla/);
   const wa = plain(whatsappText(f, { by: "Ayşe", kasa: "AsilPOS" }));
-  assert.doesNotMatch(wa, /ModPOS/);
+  assert.doesNotMatch(wa, /eski kasa/i);
   assert.match(wa, /\*AsilPOS gün sonu \(Z\)\*/);
   assert.match(wa, /Banka POS: 8\.100 ₺ ⚠️ AsilPOS'tan 100 ₺ fazla/);
   // Yazarkasa bölümüyle (yöneticinin metni karşılaştırmaların hepsini taşır)
   const okc = { ...report({ bankPos: 7_900 }), ...OKC };
-  assert.doesNotMatch(cashReportText(okc, { by: "Ayşe", kasa: "AsilPOS" }, "admin"), /ModPOS/);
-  assert.match(cashReportText(okc, { by: "Ayşe" }, "admin"), /Kart ModPOS ile aynı|ModPOS'tan/);
+  assert.doesNotMatch(cashReportText(okc, { by: "Ayşe", kasa: "AsilPOS" }, "admin"), /eski kasa/i);
+  assert.match(cashReportText(okc, { by: "Ayşe" }, "admin"), /Kart eski kasa ile aynı|eski kasadan/);
   // E-posta: Kart bölümünün satırı, uyarısı ve ikram denetimi
   const at = new Date("2026-11-11T20:00:00Z");
   const modposMail = renderCashReport({ ...f, offRevenue: 300 }, { by: "Ayşe", revision: 1, submittedAt: at, ikramValue: 100 });
-  assert.match(html(modposMail.html), /ModPOS kart/);
-  assert.match(html(modposMail.html), /Banka POS ModPOS'taki karttan 100 ₺ fazla/);
-  assert.match(html(modposMail.html), /ModPOS'un ödenmez tutarı panelde kayıtlı ikramdan 200 ₺ fazla/);
+  assert.match(html(modposMail.html), /Eski kasa kart/);
+  assert.match(html(modposMail.html), /Banka POS eski kasadaki karttan 100 ₺ fazla/);
+  assert.match(html(modposMail.html), /Eski kasanın ödenmez tutarı panelde kayıtlı ikramdan 200 ₺ fazla/);
   const mail = renderCashReport({ ...f, offRevenue: 300 }, { by: "Ayşe", revision: 1, submittedAt: at, ikramValue: 100, kasa: "AsilPOS" });
-  for (const part of [mail.html, mail.text]) assert.doesNotMatch(part, /ModPOS/);
+  for (const part of [mail.html, mail.text]) assert.doesNotMatch(part, /eski kasa/i);
   assert.match(html(mail.html), /AsilPOS kart/);
   assert.match(html(mail.html), /Banka POS AsilPOS'taki karttan 100 ₺ fazla/);
   assert.match(html(mail.html), /AsilPOS'un ödenmez tutarı panelde kayıtlı ikramdan 200 ₺ fazla/);
   const okcMail = renderCashReport(okc, { by: "Ayşe", revision: 1, submittedAt: at, kasa: "AsilPOS" });
-  assert.doesNotMatch(okcMail.html, /ModPOS/);
+  assert.doesNotMatch(okcMail.html, /eski kasa/i);
 });
 
-test("yazarkasa bölümüne çekilen kasa çıktısı: AsilPOS gününde ModPOS bölümüne okutma önerilmez", () => {
-  const wrong = failed("kasa-okc", "Bu ModPOS'un Z raporu gibi görünüyor.", "kasa-z");
+test("yazarkasa bölümüne çekilen kasa çıktısı: AsilPOS gününde eski kasa bölümüne okutma önerilmez", () => {
+  const wrong = failed("kasa-okc", "Bu eski kasanın Z raporu gibi görünüyor.", "kasa-z");
   const laf = okcReadingOnAsilposDay(wrong);
   assert.equal(laf.switchTo, null);
   assert.equal(laf.error, OKC_SOFTWARE_Z_ASILPOS_TEXT);
-  assert.doesNotMatch(OKC_SOFTWARE_Z_ASILPOS_TEXT, /ModPOS/);
+  assert.doesNotMatch(OKC_SOFTWARE_Z_ASILPOS_TEXT, /eski kasa/i);
   // Öteki hatalar ve başarılı okuma olduğu gibi
   const x = failed("kasa-okc", "Bu bir X raporu (gün içi) gibi görünüyor; yazarkasadan Z raporunu alıp çekin.");
   assert.equal(okcReadingOnAsilposDay(x), x);
@@ -298,7 +298,7 @@ test("yazarkasa bölümüne çekilen kasa çıktısı: AsilPOS gününde ModPOS 
   // Pavo gününde (ayrı mali Z yok) yazarkasanın Z'si istenmez, Pavo'nun gün sonu fişi istenir
   const pavo = okcReadingOnAsilposDay(wrong, { provider: "pavo", zReport: false });
   assert.equal(pavo.error, OKC_SOFTWARE_Z_PAVO_TEXT);
-  assert.doesNotMatch(OKC_SOFTWARE_Z_PAVO_TEXT, /ModPOS|yazarkasa/i);
+  assert.doesNotMatch(OKC_SOFTWARE_Z_PAVO_TEXT, /eski kasa|yazarkasa/i);
   assert.equal(okcReadingOnAsilposDay(wrong, { provider: "tokenx", zReport: true }).error, OKC_SOFTWARE_Z_ASILPOS_TEXT);
   // Okuyucu yalnız AsilPOS gününde uygular (cihazla)
   const src = read("src/server/photo-read/read.ts");

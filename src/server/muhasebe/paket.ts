@@ -124,6 +124,8 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
     ...(scope === ALL_BRANCHES ? {} : { branchFile: true }),
     createdAt: now,
     closed: closed ? { at: closed.at, by: closed.by } : null,
+    // Ayın yuvarlama kuralı (EX1 PR 11c): tek kuruş ayında toplamlar tamsayı kuruşta, sürüm 1 ayında bugünkü gibi
+    tekKurus: model.tekKurusAt(month),
     invoices: invoices.map((i) => {
       const p = periodOf(i);
       return {

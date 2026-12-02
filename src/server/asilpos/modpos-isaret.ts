@@ -70,7 +70,7 @@ export async function baglantiModpos(db: Reader, branchId: string): Promise<{ is
     const isaret = await loadModposIsaret(db, branchId);
     return isaret === null ? null : { isaret };
   } catch (e) {
-    console.error("[asilpos baglanti] ModPOS işareti okunamadı:", e instanceof Error ? e.message : e);
+    console.error("[asilpos baglanti] eski kasa işareti okunamadı:", e instanceof Error ? e.message : e);
     return null;
   }
 }

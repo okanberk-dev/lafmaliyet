@@ -154,7 +154,7 @@ function ChannelMonthDialog({ data, mode, onClose, onSave }: { data: ChannelMont
       ? "Boş bırakırsanız satış bilinmez."
       : data.autoSales.source === "asilpos"
         ? data.autoSales.foy
-          ? `Boş bırakırsanız AsilPOS ödemeleri ve ModPOS föyündeki markalı ödemeler kullanılır: ${money(data.autoSales.amount)} (föyden ${money(data.autoSales.foy)}).`
+          ? `Boş bırakırsanız AsilPOS ödemeleri ve eski kasa kaydındaki markalı ödemeler kullanılır: ${money(data.autoSales.amount)} (föyden ${money(data.autoSales.foy)}).`
           : `Boş bırakırsanız AsilPOS'taki ödemeler kullanılır: ${money(data.autoSales.amount)}.`
         : `Boş bırakırsanız Z'deki toplam kullanılır: ${money(data.autoSales.amount)}.`
   }`;

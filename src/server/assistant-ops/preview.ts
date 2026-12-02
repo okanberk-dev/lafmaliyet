@@ -677,12 +677,12 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
     const warnings = linked
       ? [
           "Önce siteye yazılır; site kabul etmezse hiçbir şey değişmez.",
-          "AsilPOS fiyatı siteden alır (en geç 15 dakika). ModPOS kullanan kasada fiyatı elle değiştirin: Fiyatlar › Kasaya işle listesine düşer.",
+          "AsilPOS fiyatı siteden alır (en geç 15 dakika). Eski kasa kullanan kasada fiyatı elle değiştirin: Fiyatlar › Kasaya işle listesine düşer.",
         ]
       : asilposTill
         ? [
             modposTill
-              ? "Sitede değişmez. ModPOS kullanan kasada elle değiştirin; AsilPOS ürünü siteden alıyorsa fiyat AsilPOS'ta da değişmez: Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Her kasanın Kasaya işle listesine düşer."
+              ? "Sitede değişmez. Eski kasa kullanan kasada elle değiştirin; AsilPOS ürünü siteden alıyorsa fiyat AsilPOS'ta da değişmez: Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Her kasanın Kasaya işle listesine düşer."
               : "Sitede değişmez. AsilPOS ürünü siteden alıyorsa fiyat AsilPOS'ta da değişmez: Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Fiyatlar › Kasaya işle listesine düşer.",
           ]
         : ["Sitede değişmez. Kasada elle değiştirilecek: Fiyatlar › Kasaya işle listesine düşer."];

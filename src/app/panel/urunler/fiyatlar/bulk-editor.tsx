@@ -120,7 +120,7 @@ export function BulkEditor({
   siteConfigured,
   basis,
   salesMissing,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
   branchPrice = null,
 }: {
   rows: BulkRow[];
@@ -704,7 +704,7 @@ export function BulkEditor({
             ? summary.count > summary.linked
               ? `AsilPOS siteye bağlı ürünlerin fiyatını siteden alır. Bağlı olmayan ${num(summary.count - summary.linked)} ürün Kasaya işle sekmesinde: AsilPOS onları siteden alıyorsa Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin, AsilPOS'ta yerelse orada elle değiştirin.`
               : "AsilPOS yeni fiyatları siteden alır; kasada bir şey yapmanız gerekmez."
-            : "Kasadaki (ModPOS) fiyatları elle değiştirmeniz gerekecek; liste Kasaya işle sekmesinde.",
+            : "Kasadaki (eski kasa) fiyatları elle değiştirmeniz gerekecek; liste Kasaya işle sekmesinde.",
           summary.decreases ? `${num(summary.decreases)} ürünün fiyatı düşüyor.` : null,
             ]
         )

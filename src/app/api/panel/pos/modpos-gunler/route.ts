@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
   } catch (e) {
     // Anahtarlar okunamadıysa serveModposDays hiç çağrılmadı: günlük satırı (durum=500) burada; yazdıysa yinelenmez
     modposHataGunlugu(url, e);
-    console.error("[asilpos] ModPOS dönemi okunamadı:", e);
+    console.error("[asilpos] eski kasa dönemi okunamadı:", e);
     return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

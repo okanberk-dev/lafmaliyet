@@ -88,7 +88,7 @@ test("kimlik önerisi: Türkçe harfler sadeleşir, boşluk tireye döner", () =
   assert.equal(branchIdError(suggestBranchId("34 Kadıköy")), null);
 });
 
-test("tür ↔ kasa kaynağı: online kanalın kasası olmaz, şube kasasız kalmaz; ModPOS yeniden seçilemez", () => {
+test("tür ↔ kasa kaynağı: online kanalın kasası olmaz, şube kasasız kalmaz; eski kasa yeniden seçilemez", () => {
   // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): yalnız kayıtlı değer kalır
   assert.notEqual(branchSourceError("fiziksel", "modpos"), null);
   assert.notEqual(branchSourceError("fiziksel", "modpos", "asilpos"), null);

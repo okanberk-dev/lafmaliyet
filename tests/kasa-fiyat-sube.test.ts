@@ -15,13 +15,13 @@ import { combineTillPos, tillPosCounts, type TillPosSummary } from "../src/lib/p
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const at = (iso: string) => new Date(iso);
 
-const tuzla = (o: Partial<TillPosSummary> = {}): TillPosSummary => ({ count: 3, oldest: at("2026-11-20T10:00:00Z"), newest: at("2026-11-23T10:00:00Z"), kasa: "ModPOS", name: "Tuzla", ...o });
+const tuzla = (o: Partial<TillPosSummary> = {}): TillPosSummary => ({ count: 3, oldest: at("2026-11-20T10:00:00Z"), newest: at("2026-11-23T10:00:00Z"), kasa: "Eski kasa", name: "Tuzla", ...o });
 const marina = (o: Partial<TillPosSummary> = {}): TillPosSummary => ({ count: 1, oldest: at("2026-11-22T02:00:00Z"), newest: at("2026-11-24T10:00:00Z"), kasa: "AsilPOS", name: "Marina", ...o });
 
 test("toplam: tek kasada bugünkü gibi (kasa başına sayı yok)", () => {
   const one = combineTillPos([{ ...tuzla(), name: null }]);
   assert.equal(one.count, 3);
-  assert.equal(one.kasa, "ModPOS");
+  assert.equal(one.kasa, "Eski kasa");
   assert.equal(one.byBranch, null);
   assert.equal(one.oldest?.toISOString(), "2026-11-20T10:00:00.000Z");
   const empty = combineTillPos([{ ...marina(), count: 0, oldest: null, newest: null, name: null }]);
@@ -30,12 +30,12 @@ test("toplam: tek kasada bugünkü gibi (kasa başına sayı yok)", () => {
   assert.equal(empty.oldest, null);
 });
 
-test("toplam: Tümü'de iki kasa; sayı toplanır, en eski ve en yeni kasalar arasında, ModPOS kasası öne geçer", () => {
+test("toplam: Tümü'de iki kasa; sayı toplanır, en eski ve en yeni kasalar arasında, eski kasa kasası öne geçer", () => {
   const both = combineTillPos([tuzla(), marina()]);
   assert.equal(both.count, 4);
   assert.equal(both.oldest?.toISOString(), "2026-11-20T10:00:00.000Z");
   assert.equal(both.newest?.toISOString(), "2026-11-24T10:00:00.000Z");
-  assert.equal(both.kasa, "ModPOS", "elle işlenecek iş ModPOS'ta");
+  assert.equal(both.kasa, "Eski kasa", "elle işlenecek iş eski kasada");
   assert.deepEqual(both.byBranch, [
     { name: "Tuzla", count: 3 },
     { name: "Marina", count: 1 },
@@ -56,14 +56,14 @@ test("Bugün: Tümü'de kasa başına sayı satırın açıklamasında; tek kasa
   const both = combineTillPos([tuzla(), marina()]);
   const r = row({ count: both.count, oldest: both.oldest!.toISOString(), kasa: both.kasa, byBranch: both.byBranch });
   assert.ok(r, "satır var");
-  assert.match(r.detail, /^Kasada değişecek 4 fiyat \(Tuzla 3, Marina 1\): ModPOS'ta elle değiştirip/);
-  const single = row({ count: 3, oldest: tuzla().oldest!.toISOString(), kasa: "ModPOS", byBranch: null });
-  assert.match(single!.detail, /^Kasada değişecek 3 fiyat: ModPOS'ta elle/);
+  assert.match(r.detail, /^Kasada değişecek 4 fiyat \(Tuzla 3, Marina 1\): eski kasada elle değiştirip/);
+  const single = row({ count: 3, oldest: tuzla().oldest!.toISOString(), kasa: "Eski kasa", byBranch: null });
+  assert.match(single!.detail, /^Kasada değişecek 3 fiyat: eski kasada elle/);
   // Personel: yalnız ModPOS kasaları (today-ops süzer), sayı yine kasa başına
-  const staff = dayTasks({ role: "staff", now: NOON, cash: { today: null, yesterday: null, firstDate: null }, stock, waste: { count: 0, zayi: null, ikram: null }, pos: { count: 3, oldest: null, kasa: "ModPOS", byBranch: [{ name: "Tuzla", count: 3 }] } }).find(
+  const staff = dayTasks({ role: "staff", now: NOON, cash: { today: null, yesterday: null, firstDate: null }, stock, waste: { count: 0, zayi: null, ikram: null }, pos: { count: 3, oldest: null, kasa: "Eski kasa", byBranch: [{ name: "Tuzla", count: 3 }] } }).find(
     (t) => t.key === "modpos",
   );
-  assert.equal(staff?.detail, "ModPOS'ta değişecek 3 fiyat (Tuzla 3); değiştirdikçe işaretleyin.");
+  assert.equal(staff?.detail, "Eski kasada değişecek 3 fiyat (Tuzla 3); değiştirdikçe işaretleyin.");
 });
 
 test("kaynak: okuyucular bir şubenin kasasına bakar (pos_stale ve şube), işaretler kasanın şubesini yazar", () => {

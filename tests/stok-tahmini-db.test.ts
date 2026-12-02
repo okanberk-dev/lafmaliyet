@@ -99,7 +99,7 @@ describe("Tahmini stok: AsilPOS'un sayıldığı ilk gün", { skip: !SERVER_URL 
     await admin?.end();
   });
 
-  test("geçiş ayında ModPOS listesi 20 Kasım'da bitiyorsa AsilPOS 21 Kasım'dan sayılır", async () => {
+  test("geçiş ayında eski kasa ürün listesi 20 Kasım'da bitiyorsa AsilPOS 21 Kasım'dan sayılır", async () => {
     await db.insert(s.settings).values({ key: "asilposGecisGunu", value: "2026-11-21" });
     await db.insert(s.months).values({ month: "2026-11", branchId: ASILPOS_SUBE }).onConflictDoNothing();
     await db.insert(s.salesLines).values({ month: "2026-11", branchId: ASILPOS_SUBE, posName: "LATTE", qty: 10, revenue: 1_000 });

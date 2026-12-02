@@ -82,7 +82,7 @@ function foy(day: string, o: { kart: number; nakit: number; odenmez?: number; fi
 /** Kuruş toplamı (kayan nokta artığı olmadan) */
 const sumK = (xs: number[]) => xs.reduce((a, v) => a + Math.round(v * 100), 0);
 
-describe("AsilPOS ModPOS dönemi ucu: veritabanında", { skip: !SERVER_URL && "ASILPOS_TEST_DATABASE_URL yok" }, () => {
+describe("AsilPOS eski kasa dönemi ucu: veritabanında", { skip: !SERVER_URL && "ASILPOS_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
   let db: DB;
   let modpos: typeof import("../src/server/asilpos/modpos-gunler");
@@ -266,7 +266,7 @@ describe("AsilPOS ModPOS dönemi ucu: veritabanında", { skip: !SERVER_URL && "A
       ["Latte", "M"],
       ["Tiramisu", null],
     ]);
-    assert.ok(p.rows.some((x) => x.ad === "ÜRÜN 31" && x.boy === null && x.adet === 7 && x.tutar === 915), "bağlanmamış satır ModPOS adıyla");
+    assert.ok(p.rows.some((x) => x.ad === "ÜRÜN 31" && x.boy === null && x.adet === 7 && x.tutar === 915), "bağlanmamış satır eski kasa adıyla");
     // Kişi adı gitmez (raporu gönderen, föydeki personel ve cari müşteri)
     const json = JSON.stringify(r.body);
     for (const name of ["Ayşe", "Mehmet", "Yıldız", "TUZLA", "FOY-"]) assert.doesNotMatch(json, new RegExp(name), name);
@@ -483,7 +483,7 @@ describe("AsilPOS ModPOS dönemi ucu: veritabanında", { skip: !SERVER_URL && "A
     }
   });
 
-  test("geçiş günü boşken: gün yok, ürün listesi yok (her gün ModPOS; AsilPOS'un çekeceği dönem yok)", async () => {
+  test("geçiş günü boşken: gün yok, ürün listesi yok (her gün eski kasa; AsilPOS'un çekeceği dönem yok)", async () => {
     await setting("asilposGecisGunu", undefined);
     const r = await get("?sube=marina");
     assert.equal(r.status, 200);

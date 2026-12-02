@@ -20,6 +20,7 @@ import { isCountable } from "../ingredient-usage";
 import { ikramTillDays, panelWasteCounts } from "../asilpos/ikram";
 import { salesFroms } from "../pos/tills";
 import { periodKasa } from "../asilpos/kasa";
+import { kasaHal } from "../asilpos/kasa-adi";
 import { asilposWorkedDays, asilposWorkedUnseen } from "../asilpos/personel";
 import { dayRangeTR } from "../asilpos/sales";
 import { buildSiteLinkIndex, mapSiteLines, OPTION_KINDS, optionProductId, optionTotals, siteRevenue, type OptionKind, type SiteRevenue } from "../site-sales/calc";
@@ -3459,7 +3460,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       const yk = periodKasa(months, st.asilposGecisGunu);
       const from = "laffogato.net'ten çekilir (Gelir-gider › laffogato.net online satışları, her sabah ve Siteden yenile).";
       const vat = (what: string, r: string) => `KDV hariç: net − KDV − oranı bilinmeyen ${what} ${r} KDV'si. Kasadan (${yk.both}) geçmez; AYLIK CİRO'ya eklenmez.`;
-      sonuc({ key: "site:cafe", label: "KAFE ONLİNE (SİTE + UYGULAMA)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Uygulama ve web kafe siparişleri (masa, gel-al, kurye), iadeler düşülmüş. Panelden elle girilen siparişler ${yk.short === "Kasa" ? "kasada" : `${yk.short}'ta`} olduğu için girmez. ${vat("siparişlerin", ratesOf("kdv"))} ${from}` });
+      sonuc({ key: "site:cafe", label: "KAFE ONLİNE (SİTE + UYGULAMA)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Uygulama ve web kafe siparişleri (masa, gel-al, kurye), iadeler düşülmüş. Panelden elle girilen siparişler ${yk.short === "Kasa" ? "kasada" : kasaHal(yk.short, "ta")} olduğu için girmez. ${vat("siparişlerin", ratesOf("kdv"))} ${from}` });
       sonuc({ key: "site:shop", label: "MAĞAZA (ONLİNE)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Sitenin mağaza kolileri (kargo ücreti dahil), iadeler düşülmüş. ${vat("siparişlerin", ratesOf("kdv"))} ${from}` });
       sonuc({ key: "site:karaoke", label: "KARAOKE (ÖN ÖDEMELİ)", sub: "laffogato.net · KDV hariç", kind: "auto", editable: false, hint: `Sitede ödenen karaoke rezervasyonlarının köşkte kalan tutarı, parasının alındığı ayda. ${vat("rezervasyonların", ratesOf("kdvHizmet"))} ${from}` });
       sonuc({ key: "revenue:total", label: "TOPLAM CİRO (KDV hariç)", kind: "total", editable: false, hint: `${yk.short} cirosu + online satışlar (KDV hariç). Kâr / zarar ve oranlar bununla hesaplanır.` });
@@ -3553,6 +3554,11 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     settingsAt: stOf,
     /** Ayın hesap kuralı sürümü (şimdilik hiçbir kural bakmaz; ilk kullanan EX1 PR 9) */
     hesapSurumuAt: calcVersionOf,
+    /**
+     * Ay tek kuruş politikasında mı (sürüm ≥ 2): kural kodunun baktığı tek bayrak. Dışa aktarım ve muhasebe paketi kendi
+     * toplamlarını bununla `money.ts`'in `ayKurus` / `ayToplam`'ından alır (EX1 PR 11c): sürüm 1 ayında bugünkü çıktı aynen
+     */
+    tekKurusAt: tekKurus,
     /** Şubenin ayda geçerli banka POS oranı (kütükte olmayan şube Ayarlar'daki komisyonla) */
     posRateAt: posRateOf,
     ds,

@@ -381,7 +381,7 @@ test("alan durumu: tutmadı > doğrulandı > denetlenemedi; tutmayan dolmaz, ned
   assert.equal(okcNeedsHalves(normalizeOkc(z({ dailyTotal: A(9350, "low") }), { day: DAY, prev: PREV })), true);
 });
 
-test("kaydedilen rapor: yazarkasa alanları kendi anahtarlarıyla karşılaştırılır, ModPOS'unkilerle değil; tutmayan alan özürlü", () => {
+test("kaydedilen rapor: yazarkasa alanları kendi anahtarlarıyla karşılaştırılır, eski kasanınkilerle değil; tutmayan alan özürlü", () => {
   const r = normalizeOkc(z(), { day: DAY, prev: PREV });
   const base = { zTotal: 10_785.5, cash: 2450, card: 6900, mealCard: 0, online: 1000, other: 435.5, offRevenue: null, zNo: "0412", receipts: 52, bankPos: null };
   const same = savedFields({ ...base, okcZNo: "101", okcReceipts: 40, okcTotal: 9350, okcVatTotal: 943.94, okcCash: 2450, okcCard: 6900, okcVat: [{ rate: 10, total: 8110, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] });
@@ -506,14 +506,14 @@ test("tarih: gece 00:30 Z'si önceki güne; ertesi sabah yalnız istisna açıkk
 
 // ---------------------------------------------------------------- belge türleri
 
-test("belge türü: X raporu, dönem raporu, ModPOS Z'si (BİLGİ FİŞİ dahil) ve başka belge alan doldurmaz", () => {
+test("belge türü: X raporu, dönem raporu, eski kasa Z'si (BİLGİ FİŞİ dahil) ve başka belge alan doldurmaz", () => {
   const x = normalizeOkc(z({ documentType: "x_report" }), { day: DAY, prev: PREV });
   assert.equal(x.ok, false);
   assert.equal(x.error, "Bu bir X raporu (gün içi) gibi görünüyor; yazarkasadan Z raporunu alıp çekin.");
   assert.deepEqual(x.values, {});
   assert.equal(normalizeOkc(z({ documentType: "period_report" }), { day: DAY, prev: PREV }).error, "Bu bir mali hafıza / dönem raporu gibi görünüyor; günün Z raporunu çekin.");
   const sw = normalizeOkc(z({ documentType: "software_z", title: "BİLGİ FİŞİ" }), { day: DAY, prev: PREV });
-  assert.equal(sw.error, "Bu ModPOS'un Z raporu gibi görünüyor.");
+  assert.equal(sw.error, "Bu eski kasanın Z raporu gibi görünüyor.");
   assert.equal(sw.switchTo, "kasa-z");
   assert.equal(normalizeOkc(z({ documentType: "other" }), { day: DAY, prev: PREV }).error, "Bu başka bir belge gibi görünüyor. Yazarkasanın Z raporunun fotoğrafını çekin.");
   assert.equal(normalizeOkc(z({ readable: false }), { day: DAY, prev: PREV }).ok, false);
@@ -689,13 +689,13 @@ test("okcReconcile: tolerans sınırı, online + diğer açıklaması, banka sat
   assert.equal(okcReconcile(report({ okcCard: 6900.99 }), "admin").find((l) => l.key === "okc-card")?.tone, "good");
   const over = okcReconcile(report({ okcCard: 6901 }), "admin").find((l) => l.key === "okc-card");
   assert.equal(over?.tone, "warn");
-  assert.equal(over?.text, "Yazarkasa kartı, ModPOS'taki karttan 1\u00a0₺ fazla. Kartla alınan bir ödeme ModPOS'ta başka ödeme türüyle girilmiş olabilir.");
+  assert.equal(over?.text, "Yazarkasa kartı, eski kasadaki karttan 1\u00a0₺ fazla. Kartla alınan bir ödeme eski kasada başka ödeme türüyle girilmiş olabilir.");
   const admin = okcReconcile(report({ bankPos: 6940 }), "admin");
-  assert.equal(admin.find((l) => l.key === "okc-total")?.text, "ModPOS toplamı 1.435,50\u00a0₺ fazla; online ve diğer satışlar kadar (yazarkasadan geçmez).");
-  assert.equal(admin.find((l) => l.key === "okc-cash")?.text, "Nakit: yazarkasa ile ModPOS aynı.");
+  assert.equal(admin.find((l) => l.key === "okc-total")?.text, "Eski kasa toplamı 1.435,50\u00a0₺ fazla; online ve diğer satışlar kadar (yazarkasadan geçmez).");
+  assert.equal(admin.find((l) => l.key === "okc-cash")?.text, "Nakit: yazarkasa ile eski kasa aynı.");
   assert.equal(admin.find((l) => l.key === "okc-bank")?.text, "Banka gün sonu, yazarkasa kartından 40\u00a0₺ fazla (bir gün gün sonu alınmadıysa iki günü kapsar).");
-  assert.equal(okcReconcile(report({ zTotal: 11_450 }), "admin").find((l) => l.key === "okc-total")?.text, "ModPOS toplamı yazarkasadan 2.100\u00a0₺ fazla.");
-  assert.equal(okcReconcile(report({ okcMealCard: 450, mealCard: 500 }), "admin").find((l) => l.key === "okc-meal")?.text, "Yazarkasa yemek kartı, ModPOS'takinden 50\u00a0₺ az.");
+  assert.equal(okcReconcile(report({ zTotal: 11_450 }), "admin").find((l) => l.key === "okc-total")?.text, "Eski kasa toplamı yazarkasadan 2.100\u00a0₺ fazla.");
+  assert.equal(okcReconcile(report({ okcMealCard: 450, mealCard: 500 }), "admin").find((l) => l.key === "okc-meal")?.text, "Yazarkasa yemek kartı, eski kasadakinden 50\u00a0₺ az.");
 
   // Personel yalnız Kart ve Kendi içinde
   const staff = okcReconcile(report({ bankPos: 6940, okcCard: 6780, zTotal: 11_450 }), "staff");
@@ -708,9 +708,9 @@ test("okcReconcile: tolerans sınırı, online + diğer açıklaması, banka sat
 
   // Eski rapor (yazarkasa yok, Banka POS dolu): bugünkü metin
   const old = okcReconcile({ zTotal: 10_000, cash: 3000, card: 6900, mealCard: 0, online: 0, other: 100, bankPos: 7020 }, "staff");
-  assert.deepEqual(old, [{ key: "okc-card", tone: "warn", text: "Banka POS, ModPOS'taki karttan 120\u00a0₺ fazla.", diff: 120 }]);
+  assert.deepEqual(old, [{ key: "okc-card", tone: "warn", text: "Banka POS, eski kasadaki karttan 120\u00a0₺ fazla.", diff: 120 }]);
   // Yazarkasa kartı yok ama yazarkasa toplamı var: banka gün sonu
-  assert.equal(okcReconcile(report({ okcCard: null, bankPos: 6900 }), "staff")[0].text, "Kart: banka gün sonu ile ModPOS aynı.");
+  assert.equal(okcReconcile(report({ okcCard: null, bankPos: 6900 }), "staff")[0].text, "Kart: banka gün sonu ile eski kasa aynı.");
 });
 
 // ---------------------------------------------------------------- sameVat
@@ -768,7 +768,7 @@ test("okcMonth: KDV dökümü olmayan günü olan ay complete değil; tahmin ayr
   assert.deepEqual(m.byRateEstimated, [{ rate: 10, total: 5000, vat: 454.54, base: 4545.46 }]);
 });
 
-test("okcMonth: zincir; ModPOS'ta satışı olan ama yazarkasası girilmemiş gün zincirle kapsanırsa ay tam", () => {
+test("okcMonth: zincir; eski kasada satışı olan ama yazarkasası girilmemiş gün zincirle kapsanırsa ay tam", () => {
   const rows: OkcRow[] = [
     { date: "2026-09-30", zTotal: 8000, okcZNo: "0089", okcTotal: 7000, okcVatTotal: 636.36, okcVat: v10(7000), okcCumTotal: 1_000_000, okcCumVat: 90_000 },
     { date: "2026-10-01", zTotal: 10_000, okcZNo: "0090", okcTotal: 9000, okcVatTotal: 818.18, okcVat: v10(9000) },

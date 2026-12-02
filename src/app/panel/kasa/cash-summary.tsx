@@ -123,7 +123,7 @@ export function CashBreakdown({
   next = null,
   audience = "staff",
   okcAdmin = null,
-  kasa = "ModPOS",
+  kasa = "Eski kasa",
   cardExtra = null,
   offDevice = null,
   blind = false,
@@ -138,7 +138,7 @@ export function CashBreakdown({
   /** Yalnız yönetici: kümülatif ve "Kümülatifi temizle" */
   okcAdmin?: OkcAdminView | null;
   /** Günün kasası: AsilPOS gününde Z bölümü "AsilPOS gün sonu (Z)" */
-  kasa?: "ModPOS" | "AsilPOS";
+  kasa?: "Eski kasa" | "AsilPOS";
   /** AsilPOS gününde kartla bahşiş + cari tahsilatı (G11): kart karşılaştırması düşer */
   cardExtra?: number | null;
   /** AsilPOS gününde yazarkasadan geçmeyen satış ödemeleri (Faz 2): kart karşılaştırması düşer */
@@ -250,7 +250,7 @@ export function CardDetail({
   report: CashReportFields;
   audience: "staff" | "admin";
   okcAdmin: OkcAdminView | null;
-  kasa: "ModPOS" | "AsilPOS";
+  kasa: "Eski kasa" | "AsilPOS";
   cardExtra: number | null;
   offDevice?: CashOffDevice | null;
 }) {
@@ -293,7 +293,7 @@ function OkcBreakdown({
   audience: "staff" | "admin";
   okcAdmin: OkcAdminView | null;
   /** Günün kasası (karşılaştırma satırları onun adıyla; denetim E-39) */
-  kasa: "ModPOS" | "AsilPOS";
+  kasa: "Eski kasa" | "AsilPOS";
 }) {
   const lines = okcReconcile({ ...f, bankPos: f.bankPos ?? null }, audience, kasa);
   const head = [f.okcZNo ? `Z no ${f.okcZNo}` : null, f.okcReceipts ? `${f.okcReceipts} fiş` : null].filter(Boolean).join(" · ");

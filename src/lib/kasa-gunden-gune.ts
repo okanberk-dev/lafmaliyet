@@ -15,7 +15,7 @@ import { addDays, shiftMonth } from "@/lib/reminders";
  */
 
 /** Günden güne satırının etiketi */
-export const IMPORTED_LABEL = "ModPOS'tan içe aktarıldı";
+export const IMPORTED_LABEL = "Eski kasadan içe aktarıldı";
 
 /** Ay özetinin rakamları (yalnız kasa raporlarından) */
 export interface CashMonthTotals {
@@ -98,7 +98,7 @@ export function shownImportedDays<D extends { date: string }>(
 export function importedMonthLine(days: readonly Pick<ModposDay, "ciro">[]): string | null {
   if (!days.length) return null;
   const ciro = Math.round(days.reduce((a, d) => a + Math.round(d.ciro * 100), 0)) / 100;
-  return `ModPOS'tan içe aktarılan: ${days.length} gün, ${money(ciro)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`;
+  return `Eski kasadan içe aktarılan: ${days.length} gün, ${money(ciro)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`;
 }
 
 /** İçe aktarılan günün satırı: ciro, ödeme türleri, indirim, ödenmez / ikram, fiş, Z no ve KDV dökümü */

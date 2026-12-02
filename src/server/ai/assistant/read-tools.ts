@@ -83,7 +83,7 @@ export interface MenuRead {
   configured: boolean;
   entries: { name: string; category: string; sizes: string[]; state: "on" | "card" | "closed" | "drifted"; marker: { by: string; at: string; staff: boolean } | null }[];
   /** Seçimin kasaları (şube kapsamı A3): toplam; "Tümü"de birden çok kasa açıkken `byBranch` kasa başına sayı */
-  pos: { count: number; oldest: string | null; kasa: "ModPOS" | "AsilPOS"; byBranch?: { name: string; count: number }[] | null };
+  pos: { count: number; oldest: string | null; kasa: "Eski kasa" | "AsilPOS"; byBranch?: { name: string; count: number }[] | null };
 }
 
 /** Bir haftanın planı (vardiya/store.ts loadShiftWeek; notlar okunmaz) */
@@ -292,7 +292,7 @@ export function gunSonu(deps: ReadToolDeps): AssistantTool<typeof gunSonuInput> 
     title: "AsilPOS gün sonu",
     label: "Gün sonu",
     description:
-      "Bir günün (ya da en çok 14 günün) AsilPOS gün sonu: Z no, fiş sayısı, Z toplamı, nakit / kart / yemek kartı / online, indirim, ödeme türleri (Multinet, Pluxee, Yemeksepeti…), kasa sayımı (açılış, olması gereken, sayılan, kasa farkı), ikram / ödenmez / zayi ve iptaller (gerekçesiz), Pavo kart karşılaştırması, otomatik kasa raporunun eksikleri, dün ve geçen haftanın aynı günüyle kıyas. Varsayılan gün dün. ModPOS'ta kalan şubenin günü için kasa_raporlari'nı kullan. Örnek: 'Dünkü gün sonu nasıldı?', 'Cumartesi kasa tuttu mu?', 'Dün kaç Multinet geldi?'" +
+      "Bir günün (ya da en çok 14 günün) AsilPOS gün sonu: Z no, fiş sayısı, Z toplamı, nakit / kart / yemek kartı / online, indirim, ödeme türleri (Multinet, Pluxee, Yemeksepeti…), kasa sayımı (açılış, olması gereken, sayılan, kasa farkı), ikram / ödenmez / zayi ve iptaller (gerekçesiz), Pavo kart karşılaştırması, otomatik kasa raporunun eksikleri, dün ve geçen haftanın aynı günüyle kıyas. Varsayılan gün dün. Eski kasada kalan şubenin günü için kasa_raporlari'nı kullan. Örnek: 'Dünkü gün sonu nasıldı?', 'Cumartesi kasa tuttu mu?', 'Dün kaç Multinet geldi?'" +
       TAIL,
     inputSchema: gunSonuInput,
     run: async (args, ctx) => {
@@ -314,9 +314,9 @@ export function gunSonu(deps: ReadToolDeps): AssistantTool<typeof gunSonuInput> 
         if (modDays.length) {
           out.push({
             sube: b.name,
-            kasa: "ModPOS",
+            kasa: "Eski kasa",
             gunler: modDays,
-            not: "Bu günlerde şubenin kasası ModPOS: AsilPOS gün sonu yok. Z, kasa farkı ve ödemeler için kasa_raporlari aracına bak.",
+            not: "Bu günlerde şube eski kasada: AsilPOS gün sonu yok. Z, kasa farkı ve ödemeler için kasa_raporlari aracına bak.",
           });
         }
         if (!lafDays.length) continue;
@@ -338,7 +338,7 @@ export function gunSonu(deps: ReadToolDeps): AssistantTool<typeof gunSonuInput> 
           out.push(dayEndRow(d, b, end, ikram, totals));
         });
       }
-      if (earliestSwitchDay(switchDays) === null) uyarilar.push("AsilPOS'a geçiş günü seçilmemiş: bütün şubelerin kasası ModPOS.");
+      if (earliestSwitchDay(switchDays) === null) uyarilar.push("AsilPOS'a geçiş günü seçilmemiş: bütün şubeler eski kasada.");
       return {
         donem: from === to ? from : `${from} – ${to}`,
         gunSonlari: out,
@@ -384,12 +384,12 @@ export function gunlukSatislar(deps: ReadToolDeps): AssistantTool<typeof gunlukS
         return {
           donem: `${from} – ${to}`,
           satislar: null,
-          not: "Bu şubenin kasası ModPOS: gün gün ürün satışı yalnız AsilPOS'tan gelir. Ayın ürün satışları ve kârı için urun_karliligi.",
+          not: "Bu şube eski kasada: gün gün ürün satışı yalnız AsilPOS'tan gelir. Ayın ürün satışları ve kârı için urun_karliligi.",
         };
       }
       const branch = lafBranches[0];
       const sw = switchDayFor(switchDays, branch.id)!;
-      if (from < sw) uyarilar.push(`AsilPOS'a geçiş günü ${sw}: ondan önceki günler sayılmadı (deneme ya da ModPOS günleri).`);
+      if (from < sw) uyarilar.push(`AsilPOS'a geçiş günü ${sw}: ondan önceki günler sayılmadı (deneme ya da eski kasa günleri).`);
       const all = (await deps.dailySales(from < sw ? sw : from, to, branch.id)).filter((r) => isAsilposDay(r.date, sw));
       const products = all.filter((r) => !r.isService);
       const service = all.filter((r) => r.isService);
@@ -470,7 +470,7 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
       const { scope, rows } = await deps.branches();
       const chosen = scope !== ALL_BRANCHES ? rows.find((b) => b.id === scope) : undefined;
       if (chosen && chosen.posSource !== "asilpos") {
-        return { sube: chosen.name, durum: "AsilPOS yok", ozet: `Bu şubede AsilPOS yok: ${chosen.name} ${chosen.kind === "online" ? "bir online kanal, kasası yok" : "kasası ModPOS"}.` };
+        return { sube: chosen.name, durum: "AsilPOS yok", ozet: `Bu şubede AsilPOS yok: ${chosen.name} ${chosen.kind === "online" ? "bir online kanal, kasası yok" : "eski kasa kullanıyor"}.` };
       }
       const card = await deps.asilposCard();
       const s = asilposCardSummary(card);
@@ -517,7 +517,7 @@ export function menuDurumu(deps: ReadToolDeps): AssistantTool<typeof menuDurumuI
     title: "Menü durumu: Tükendi ve kasaya işlenecek fiyatlar",
     label: "Menü durumu",
     description:
-      "Sitedeki menünün durumu: Tükendi kartıyla kapatılan ürünler (kim, ne zaman), sitede kapalı duran öteki ürünler, satışta olan sayısı ve kasada (AsilPOS ya da ModPOS) eski fiyatı duran ürün sayısı. Siteye gitmez, son kopyayı okur. Tükendi yapmak ya da satışa açmak için onay kartlı urun_tukendi_yap / urun_satisa_ac. Örnek: 'Ne tükendi?', 'Tiramisu satışta mı?'" +
+      "Sitedeki menünün durumu: Tükendi kartıyla kapatılan ürünler (kim, ne zaman), sitede kapalı duran öteki ürünler, satışta olan sayısı ve kasada (AsilPOS ya da eski kasa) eski fiyatı duran ürün sayısı. Siteye gitmez, son kopyayı okur. Tükendi yapmak ya da satışa açmak için onay kartlı urun_tukendi_yap / urun_satisa_ac. Örnek: 'Ne tükendi?', 'Tiramisu satışta mı?'" +
       TAIL,
     inputSchema: menuDurumuInput,
     run: async (_args, ctx) => {
@@ -546,7 +546,7 @@ export function menuDurumu(deps: ReadToolDeps): AssistantTool<typeof menuDurumuI
         not:
           m.pos.kasa === "AsilPOS"
             ? "AsilPOS ürün ve fiyatı siteden alır: siteye bağlı ürünün fiyatı ve Tükendi'si AsilPOS'a kendiliğinden gider; listede yalnız siteye bağlı olmayan, panelde değişen fiyatlar kalır."
-            : "Kasa ModPOS: panelde değişen fiyatlar ModPOS'a elle işlenir (Kasaya işle listesi).",
+            : "Eski kasa kullanılıyor: panelde değişen fiyatlar eski kasaya elle işlenir (Kasaya işle listesi).",
         kaynak: "Sitenin menüsünün son kopyası ve Tükendi kayıtları; ürünlerin kasa fiyatı işaretleri.",
         panelAdresi: "/panel/siparisler#tukenenler",
         fiyatListesi: "/panel/kasa/fiyatlar",

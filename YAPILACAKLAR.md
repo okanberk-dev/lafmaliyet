@@ -9,7 +9,28 @@ Etiketler:
 
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
-## Bitenler (25 Kasım – 1 Aralık 2026)
+## Bitenler (25 Kasım – 2 Aralık 2026)
+
+- **MK4-b1: panelde eski kasa metinleri sade "Eski kasa" diline** (2 Aralık; dal `mk4b1-eski-kasa-metinleri`; sürüm 0.8.2, yalnız
+  metin: veri, uç ve rakam değişmedi; [docs/planlar/modpos-veri-aktarimi.md](docs/planlar/modpos-veri-aktarimi.md) §5.1):
+  kasa adı değişmezi tek yerde (`src/lib/asilpos/kasa-adi.ts`, `ESKI_KASA`; yalnız gösterim etiketi, veritabanına ve kasaya giden
+  hiçbir değer değil; hâl ekleri `kasaHal`, `kasaIc`), ekranlar, Ayarlar › Eski kasa geçmişi, Site menüsü "Eski kasa adları",
+  Günlük işler "Eski kasa verisi (kaldırıldı)", muhasebe paketi "Kasa Z no / Kasa Z toplamı", asistan istemi ve okuma araçları,
+  `docs/*.md` ve `npm run asistan:bilgi`; Kasa gün görünümünde "Eski kasa kaydı" ve "Panelde yazılan rapor" (ladmin yazısı gitti),
+  Karşılaştırma bölümü, "farklı" rozeti ve uyarı kartları (föy uyarıları, belgede olmayan alanlar, ham XML, gün açıkken alındı)
+  kalktı. `src` altında yorum dışı satırda "ModPOS" yok (tek istisna fotoğraf okuma istemleri; `tests/modpos-gorunmez.test.ts`).
+  Sıradaki: MK4-b2 (tablolar, kopya, çift yazma).
+
+- **EX1 PR 11c: muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerinden** (2 Aralık; dal `ex1-pr11c-paket-motor`; sürüm 0.8.3,
+  iç düzenleme, rakam değişmez): `src/lib/muhasebe/paket.ts` ve `src/app/api/export/workbook.ts`'in yerel `r2` / `round2`'si kalktı;
+  ikisi `money.ts`'in `ayKurus` / `ayToplam`'ından (yeni `surum1Kurus` sürüm 1 dalı) ayın kuralıyla yuvarlar, sürüm bayrağı motorun
+  yeni `tekKurusAt(ay)`'ı (paket `PackageData.tekKurus`). Sürüm 1 aylarında iki dosyanın bütün sayı hücreleri eski kodla bit
+  düzeyinde aynı (eski kodla üretilmiş `tests/fixtures/paket-kitap-surum1.json`); sürüm 2 ayında Gelir-Gider hücreleri motorun
+  değeri, yıl sütunu ve bütün TOPLAM'lar tamsayı kuruşta (`sumKurus`). Kopya yasağının izin listesinden iki dosya çıktı. Yeni
+  `tests/paket-kitap-yuvarlama.test.ts`; PR 9 fikstürleri `tests/helpers/tek-kurus-fikstur.ts`'e taşındı. Göç yok, canlıda hiçbir ay
+  sürüm 2 değil. İnceleme düzeltmesi: Aylık Alımlar'ın mal maliyeti sürüm 2'de motorun yuvarlanmış mal alımından; ekranın Gelir-gider
+  yıl sütunu da kitapla aynı `aylarToplami`'dan. Sürüm 2 etkinleşmeden önce: Gelir-gider kartlarının yıl toplamı (`yearTotals`) ham
+  toplam, ona da bakılacak. Sürüm 2'nin etkinleştirilmesi ayrı veri adımı, sahibin onayıyla. Sıradaki: EX1 PR 10.
 
 - **SA-1: şube ayrımı 1, yeni kaydın şubesi ve açılış öncesi kayıtların toplu ataması** (2 Aralık; dal `sa1-yeni-kaydin-subesi`; panel 0.8.4;
   [docs/SUBE.md › Yeni kaydın şubesi](docs/SUBE.md#yeni-kaydın-şubesi-2-aralık-2026), denetim `sube-ayrimi-denetim-2-aralik.md` PR-1):

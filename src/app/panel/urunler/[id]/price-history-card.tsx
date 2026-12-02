@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { money } from "@/lib/format";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { historyWhen, PRICE_SOURCE_LABEL, type HistoryRow } from "@/lib/prices/history";
@@ -102,7 +103,7 @@ export function PriceHistoryCard({ product, history }: { product: { id: number; 
             key={t.branchId}
             tone="warn"
             live="polite"
-            title={`${t.name ? `${t.name} kasasında` : "Kasada"} (${t.kasa}) hâlâ ${money(t.stalePrice)}, panelde ${money(history.price!)}`}
+            title={`${t.name ? `${t.name} kasasında` : "Kasada"} (${kasaIc(t.kasa)}) hâlâ ${money(t.stalePrice)}, panelde ${money(history.price!)}`}
             text={upperFirst(staleForText(t.since))}
             action={
               <Button size="sm" variant="secondary" onClick={() => markDone(t)} disabled={pending}>

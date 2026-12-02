@@ -10,7 +10,7 @@ Kaynak: dalga 13'ün araştırma notları ([planlar/okc-z-notlar.md](planlar/okc
 özetlerinden görülebildi; tam okunan tek somut kaynak açık kaynaklı bir Z raporu okuyucusudur (§8).
 
 > **Durum (26 Ekim 2026): kafenin kendi cihazıyla henüz doğrulanmadı.** Aşağıdaki düzen ve etiketler genel bilgidir;
-> KÜM. satırlarının basılıp basılmadığı, Z'nin kim tarafından ve saat kaçta alındığı ve ModPOS raporunun hangi
+> KÜM. satırlarının basılıp basılmadığı, Z'nin kim tarafından ve saat kaçta alındığı ve eski kasa raporunun hangi
 > yazıcıdan çıktığı gerçek fişlerle doğrulanınca §6 doldurulur. O zamana kadar fotoğraftan okunan yazarkasa rakamları
 > forma **yazılmaz**, her alanın altında öneri olarak çıkar (`OKC_PREFILL_ENABLED = false`, §7).
 
@@ -21,7 +21,7 @@ Kaynak: dalga 13'ün araştırma notları ([planlar/okc-z-notlar.md](planlar/okc
   sıfırlanır. Müşterinin kişisel verisi yoktur; başlıkta şirketin unvanı, adresi, VKN'si, altta cihazın sicil no'su
   (MF logosu) basılıdır. Z'nin verisi GİB'e elektronik olarak da bildirilir; kâğıt Z'lerin saklanması ayrı bir
   yükümlülüktür (muhasebeciye sorulur).
-- **ModPOS Z raporu başka bir sayaçtır:** adisyon programının gün sonu raporu (masa, ürün, ikram / ödenmez, garson).
+- **Eski kasa Z raporu başka bir sayaçtır:** adisyon programının gün sonu raporu (masa, ürün, ikram / ödenmez, garson).
   MF logosu, EKÜ NO, KÜM. satırı yoktur; yazarkasadan basılıyorsa başlıkta VKN ve MF görünebilir ama "BİLGİ FİŞİ" ya da
   "MALİ DEĞERİ YOKTUR" yazar. İki Z'nin toplamı meşru olarak farklıdır: online ve diğer satışlar yazarkasadan geçmez, Z
   kapanıştan önce alınırsa geç satışlar ertesi Z'ye düşer.
@@ -87,7 +87,7 @@ kopyasında KÜM. satırı yoktur (yazılıma ve ayara bağlı). Hugin'in X rapo
 
 | Anlam | Görülen etiketler | Günlük mü |
 |---|---|---|
-| Başlık | Z RAPORU, Z GÜNLÜK RAPORU, Z-GÜN SONU RAPORU; GÜN SONU RAPORU da olabilir (banka fişi ve ModPOS da kullanır) | — |
+| Başlık | Z RAPORU, Z GÜNLÜK RAPORU, Z-GÜN SONU RAPORU; GÜN SONU RAPORU da olabilir (banka fişi ve eski kasa da kullanır) | — |
 | Z değil | X RAPORU, MALİ HAFIZA / MALİ BELLEK RAPORU, İKİ Z ARASI, İKİ TARİH ARASI, GÜNLÜK / AYLIK SATIŞ RAPORU, EKÜ RAPORU, KASİYER RAPORU, BİLGİ FİŞİ | — |
 | Z no | Z NO, Z SAYAÇ, Z SAYACI, Z-NO | her Z'de 1 artar |
 | Z no **olmayan** numaralar | FİŞ NO (Z'nin belge no'su; çoğu cihazda her gün sıfırlanır), EKÜ NO, SİCİL NO / MF satırı, BATCH NO (banka), X raporundaki SON Z-SAYISI | — |
@@ -131,7 +131,7 @@ tutmazsa yine "tutmadı" yapar, tutarsa yalnız "çelişki yok" verir. K3'ün pa
 | K8 | Eski oran (%8, %18) satırında tutar olmaz; oran {0, 1, 8, 10, 18, 20} dışında olmaz | hayır | o oran |
 | K9 | Fiş sayısı tam sayı, 0–5.000 | hayır | fiş sayısı |
 | Z no | Önceki yazarkasa Z'si + 1 | evet | aynıysa okumanın bütünü durur ("dünkü Z raporu olabilir"); küçükse Z no tutmadı (okunan kümülatif de son saklanandan küçükse yalnız bilgi: yeni cihaz ya da sıfırlanmış sayaç); aradaki boşluk bilgi (önceki gün ise uyarı) |
-| Büyüklük | Günlük toplam son 28 günün (yoksa ModPOS'un) ortancasının 5 katından **ve** 50.000 ₺'den büyük değil. 28 gün formun kasasının şubesinin raporlarıdır (docs/SUBE.md; iki şubenin toplamı karışmaz) | hayır | günlük toplam ("cihaz toplamı okunmuş olabilir") |
+| Büyüklük | Günlük toplam son 28 günün (yoksa eski kasanın) ortancasının 5 katından **ve** 50.000 ₺'den büyük değil. 28 gün formun kasasının şubesinin raporlarıdır (docs/SUBE.md; iki şubenin toplamı karışmaz) | hayır | günlük toplam ("cihaz toplamı okunmuş olabilir") |
 | Kümülatif eşitliği | Günlük toplam kümülatife eşit değil (önceki kümülatif biliniyorsa) | hayır | günlük toplam |
 | GENEL TOPLAM | Günlük toplam GENEL TOPLAM satırından okunduysa ancak iki ayrı rakamla doğrulanırsa kabul | hayır | günlük toplam |
 
@@ -159,7 +159,7 @@ tutmazsa yine "tutmadı" yapar, tutarsa yalnız "çelişki yok" verir. K3'ün pa
 | Tuzak | Ne olur | Yakalayan |
 |---|---|---|
 | Günlük yerine kümülatif | KÜM. TOPLAM (milyonlar) günün toplamı, KÜM. TOPKDV günün KDV'si diye okunur | büyüklük, K1, K5, K6, kümülatif eşitliği |
-| GENEL TOPLAM | ModPOS'ta günün toplamı; bazı mali cihazlarda kümülatif olabilir | NET SATIŞ / MALİ VERİ TOPLAM / TOPSAT tercih edilir; GENEL TOPLAM kuralı, K6 |
+| GENEL TOPLAM | Eski kasada günün toplamı; bazı mali cihazlarda kümülatif olabilir | NET SATIŞ / MALİ VERİ TOPLAM / TOPSAT tercih edilir; GENEL TOPLAM kuralı, K6 |
 | KDV dahil / hariç | MATRAH grup toplamı diye ya da grup toplamı MATRAH diye okunur | K3 (MATRAH + KDV = toplam), K1 |
 | Oranın KDV'si ile toplamı | küçük TOPKDV satırı grup toplamı diye (ya da tersi) | K3 |
 | Kart toplam diye | K.KARTI (ya da banka satırı) günlük toplam diye; banka satırı karta ikinci kez | K4, K7 |
@@ -172,7 +172,7 @@ tutmazsa yine "tutmadı" yapar, tutarsa yalnız "çelişki yok" verir. K3'ün pa
 | Uzun şerit tek fotoğrafta | 57 mm şerit telefon fotoğrafında ~375 px eninde, harf 8–11 px | üst ve alt yarı ayrı fotoğraf (bölümde en çok 3) |
 | Bir fotoğrafta iki belge | Z ve ardından banka gün sonu aynı şeritte; dünün ve bugünün Z'si; ikinci cihaz | belge başına bir okuma, başlık + Z no + tarih; "birden çok belge" uyarısı |
 | X raporu, dönem raporu, EKÜ raporu | gün içi ya da birden çok gün | başlık; belge türü (hiçbir alan dolmaz) |
-| ModPOS Z'si yazarkasa Z'si diye (ya da tersi) | ModPOS'ta masa, ürün, ikram, garson; MF, EKÜ NO, KÜM. yok | belge türü; **ModPOS bölümüne okut** / **Banka POS Z bölümüne okut** |
+| Eski kasa Z'si yazarkasa Z'si diye (ya da tersi) | Eski kasada masa, ürün, ikram, garson; MF, EKÜ NO, KÜM. yok | belge türü; **Eski kasa bölümüne okut** / **Banka POS Z bölümüne okut** |
 | Eski KDV grupları | 0,00'lı %8 / %18 satırı canlı grup sanılır | sıfır gruplar alınmaz; K8 |
 | Yanlış tarih | gece yarısından sonra alınan Z ertesi günü basar | 05:00 kuralı |
 
@@ -185,14 +185,14 @@ doğrulanacak üç gerçek. Cevap gelene kadar panel varsayılanla çalışır.
 |---|---|---|
 | KÜM. satırları basılıyor mu ve bu Z'yi içeriyor mu? Ardışık iki günde KÜM. TOPLAM(bugün) − KÜM. TOPLAM(dün) = bugünün toplamı mı? | K6 ve kümülatif sütunları; basılmıyorsa PR-b'den çıkar, bir önceki Z'ye kadar ise formül bir gün kayar | Okunursa saklanır (yalnız inandırıcıysa), K6 yalnız önceki saklanan kümülatif varsa çalışır |
 | Z'yi kim, saat kaçta alıyor? Elle kapanışta mı, cihaz kendiliğinden (ör. 23:59) mı? Bazen ertesi sabah mı? (S12) | 05:00 kuralı ve "Z ertesi sabah" istisnası | Elle, kapanışta; ertesi sabah istisnası kapalı (`nextMorningZ`) |
-| ModPOS raporu hangi yazıcıdan çıkıyor? Yazarkasadan "bilgi fişi" olarak mı? (S13) | Belge türü ayrımının dayandığı işaretler | Ayrı yazıcı; aynı cihazdansa "BİLGİ FİŞİ / MALİ DEĞERİ YOKTUR" yazısı |
+| Eski kasa raporu hangi yazıcıdan çıkıyor? Yazarkasadan "bilgi fişi" olarak mı? (S13) | Belge türü ayrımının dayandığı işaretler | Ayrı yazıcı; aynı cihazdansa "BİLGİ FİŞİ / MALİ DEĞERİ YOKTUR" yazısı |
 | Cihazın markası ve modeli; Z alınınca banka gün sonu aynı şeride basılıyor mu? | Etiketler, banka gün sonunun okunması | Aynı şeritte olabilir: Z'nin alanları ve Banka gün sonu birlikte okunur |
 
 ## 7. Kod
 
 | Dosya | İçerik |
 |---|---|
-| `src/lib/okc-z.ts` | kimlikler (`okcChecks`), formun canlı denetimi (`okcFormChecks`), zorunluluk (`okcFormError`), kümülatifin saklanması (`okcCumulativeToStore`), geç raporun iki yanlı zinciri (`okcLateChain`), ModPOS ↔ yazarkasa ↔ banka satırları (`okcReconcile`), ayın kapsamı (`okcMonth`), doldurma kapısı `OKC_PREFILL_ENABLED` |
+| `src/lib/okc-z.ts` | kimlikler (`okcChecks`), formun canlı denetimi (`okcFormChecks`), zorunluluk (`okcFormError`), kümülatifin saklanması (`okcCumulativeToStore`), geç raporun iki yanlı zinciri (`okcLateChain`), eski kasa ↔ yazarkasa ↔ banka satırları (`okcReconcile`), ayın kapsamı (`okcMonth`), doldurma kapısı `OKC_PREFILL_ENABLED` |
 | `src/lib/photo-read/okc.ts` | okumanın forma hâli (`normalizeOkc`), personelin okuması (`toStaffReading`), eski sayfaya yanıt (`okcToLegacyPos`) |
 | `src/lib/photo-read/schemas.ts`, `prompts.ts` | `KasaOkcRaw`, `OKC_TASK` (taslak: gerçek fişlerle yeniden denetlenecek) |
 | `src/app/panel/kasa/okc-card.tsx`, `okc-form.ts` | formdaki kart ve saf form mantığı |

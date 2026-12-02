@@ -10,6 +10,7 @@ import { SalesSourceLine } from "@/components/panel/sales-source-line";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
+import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { canFilterUnassigned, defaultNewProductBranches, inBranchList, isUnassigned, menuBranchIds, productListScope, type ItemMembership } from "@/lib/menu/branches";
@@ -240,7 +241,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
             <ButtonLink
               href={pos?.count ? "/panel/urunler/fiyatlar?sekme=kasa" : "/panel/urunler/fiyatlar"}
               variant="secondary"
-              title={pos?.count ? `Kasada (${pos.kasa}) değişecek ${num(pos.count)} fiyat` : "Menü fiyatlarını toplu değiştirin; fiyat geçmişi"}
+              title={pos?.count ? `Kasada (${kasaIc(pos.kasa)}) değişecek ${num(pos.count)} fiyat` : "Menü fiyatlarını toplu değiştirin; fiyat geçmişi"}
             >
               <Tags size={16} aria-hidden="true" /> Fiyatlar
               {pos?.count ? (

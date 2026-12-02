@@ -33,7 +33,7 @@ export const BRANCH_KIND_LABEL: Record<BranchKind, string> = { fiziksel: "Şube"
 export type BranchPosSource = (typeof BRANCH_POS_SOURCES)[number];
 export const BRANCH_POS_SOURCES = ["modpos", "asilpos", "yok"] as const;
 export const BRANCH_POS_SOURCE_LABEL: Record<BranchPosSource, string> = {
-  modpos: "ModPOS (Gafdigi)",
+  modpos: "Eski kasa (Gafdigi)",
   asilpos: "AsilPOS",
   yok: "Kasa yok",
 };
@@ -135,7 +135,7 @@ export function posSourceOptions(current?: BranchPosSource | null): BranchPosSou
 export function branchSourceError(kind: BranchKind, posSource: BranchPosSource, current?: BranchPosSource | null): string | null {
   if (kind === "online" && posSource !== "yok") return "Online kanalın kasası olmaz; kasa kaynağını “Kasa yok” seçin";
   if (kind === "fiziksel" && posSource === "yok") return "Şubenin kasa kaynağını seçin (AsilPOS)";
-  if (posSource === "modpos" && current !== "modpos") return "ModPOS artık seçilemez: şubenin kasa programı AsilPOS";
+  if (posSource === "modpos" && current !== "modpos") return "Eski kasa artık seçilemez: şubenin kasa programı AsilPOS";
   return null;
 }
 
