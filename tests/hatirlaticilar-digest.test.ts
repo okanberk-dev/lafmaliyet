@@ -274,7 +274,7 @@ const preheaderOf = (html: string) => /<div style="display:none;[^"]*">([^<]*?)(
 test("e-posta kabuğu: alt not verilmezse bildirim adresleri notu, verilirse o (kaçışlı); esc ve FONT dışa açık", () => {
   const shell = { subject: "Haftalık özet: 3 konu", preheader: "19–25 Ekim · 3 konu", brandSub: "Haftalık özet", today: "2026-10-26", card: "<p>kart</p>" };
   const plain = emailLayout(shell);
-  assert.ok(plain.includes(">Bu e-posta ladmin.laffogato.net bildirim adreslerine gönderildi. Adresleri Ödemeler sayfasından değiştirebilirsiniz.</td>"));
+  assert.ok(plain.includes(">Bu e-posta Asil yönetim panelinin bildirim adreslerine gönderildi. Adresleri Ödemeler sayfasından değiştirebilirsiniz.</td>"));
   assert.ok(plain.includes("<p>kart</p>"));
   assert.ok(plain.includes("26 Ekim Pazartesi"));
   assert.ok(plain.includes("<title>Haftalık özet: 3 konu</title>"));
@@ -362,14 +362,15 @@ test("kutusuz sabah e-postasının içeriği korunur: konu ve düz metnin özeti
   // özeti) birebir aynı kaldı; HTML'deki görünen metin, bağlantılar ve ön metin de aynı (bu dosyanın öteki testleri).
   // 26 Kas 2026: rozetlerin arasında boşluk (Outlook) ve fatura başlığında bölünmez boşluk; yalnız ilkinin HTML özeti değişti
   // 26 Kas 2026 (2): başta şirketin logosu ve sade kabuk (ince çerçeveli kart, açık zemin); yalnız HTML'in özetleri değişti
+  // 2 Ara 2026 (M-A3): alt notta "ladmin.laffogato.net" yerine "Asil yönetim paneli"; yalnız HTML'in özetleri değişti, konu ve düz metin aynı
   const hash = (parts: string[]) => createHash("sha256").update(parts.join("\u0000").replaceAll(APP_URL, "{APP_URL}")).digest("hex").slice(0, 16);
   const content = (r: { subject: string; text: string }) => hash([r.subject, r.text]);
   const sha = (r: { subject: string; html: string; text: string }) => hash([r.subject, r.html, r.text]);
   const cases = [
-    { r: renderDigest(rows, "2026-10-22", { ...invoices, priceHolds: holds(1).priceHolds }, prices, system), content: "0d90646efcacffef", sha: "5455043dcf1707bf" },
-    { r: renderDigest([], "2026-10-22", holds(1)), content: "dcc37a632772f9ef", sha: "713592105973f5f7" },
-    { r: renderDigest([], "2026-10-22", { items: [], reviewCount: 0, syncError: "401" }, prices), content: "04a29ea7f09a312f", sha: "3a81b037c0fe09be" },
-    { r: renderDigest([], "2026-10-22"), content: "faafe460fd049918", sha: "329078f0539fce94" },
+    { r: renderDigest(rows, "2026-10-22", { ...invoices, priceHolds: holds(1).priceHolds }, prices, system), content: "0d90646efcacffef", sha: "ccda8fb9d3018bf1" },
+    { r: renderDigest([], "2026-10-22", holds(1)), content: "dcc37a632772f9ef", sha: "872a25f595b315cd" },
+    { r: renderDigest([], "2026-10-22", { items: [], reviewCount: 0, syncError: "401" }, prices), content: "04a29ea7f09a312f", sha: "207f8d3bdc1341d2" },
+    { r: renderDigest([], "2026-10-22"), content: "faafe460fd049918", sha: "198ad9769c5d1881" },
   ];
   for (const c of cases) {
     assert.equal(content(c.r), c.content, `içerik değişti: ${c.r.subject}`);

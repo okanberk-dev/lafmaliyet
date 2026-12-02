@@ -6,6 +6,7 @@ import { addDays, longDateTR } from "@/lib/reminders";
 
 import { pavoSectionHtml, pavoSectionText, pavoState } from "./bank-pos";
 import { BILDIRIM_ONEKI, ESKI_KASA_KAYNAGI, OTOMATIK_YAZAR } from "./eski-adlar";
+import { KASA_BANKA_GUN_SONU } from "./kasa-yollari";
 import { isBekoOkc, type BankPos, type OkcProvider, type PosDayZ, type PosIkram, type PosOffDevice, type PosOkc, type PosPayment } from "./day";
 import { asilposPhotoDone, asilposPhotoNeed, photoCheckText, photoSourceText, photoUnsureText, type AsilposPhotoCheck, type AsilposPhotoNeed, type AsilposPhotoReport } from "./foto";
 import type { AsilposDayDetail } from "./gun-ayrinti";
@@ -108,9 +109,9 @@ export function missingLabelOf(key: string, okc?: Pick<PosOkc, "provider"> | nul
 /** Cihaz boşluklarının tam metinleri (raporun notu ve e-posta söyler; personel bunları değil fotoğrafı görür) */
 export const GAP_TEXT = {
   bankMissing: "Banka POS: AsilPOS'tan Pavo gün sonu gelmedi",
-  bankUnknown: "Banka POS: Pavo gün sonunun sonucu belirsiz; AsilPOS'ta Yönetim › Yazarkasa POS › Doğrula",
+  bankUnknown: `Banka POS: Pavo gün sonunun sonucu belirsiz; AsilPOS'ta ${KASA_BANKA_GUN_SONU} › Doğrula`,
   bankNoTotal: "Banka POS: Pavo gün sonunda tutar okunamadı",
-  bankNotClosed: "Banka POS: Pavo'nun kapanış gün sonu gelmedi (yalnız gün içinde alınan var); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al",
+  bankNotClosed: `Banka POS: Pavo'nun kapanış gün sonu gelmedi (yalnız gün içinde alınan var); AsilPOS'ta ${KASA_BANKA_GUN_SONU} › Cihazda gün sonu al`,
   okcMissing: "Yazarkasa: AsilPOS'ta cihaz belgesi yok",
   okcZNo: "Yazarkasa: Z no AsilPOS'ta yok",
   /** Tuzla'nın Beko'su (tokenkablo): Z ve banka gün sonu komutu yok, rakamlar AsilPOS'ta; Z raporu fotoğrafla gelir */
@@ -121,7 +122,7 @@ export const GAP_TEXT = {
 /** "Banka POS: Pavo gün sonu alınamadı (hata 5085: Günsonu alınamadı (kod 5085)); AsilPOS'ta Yönetim › …" */
 export function bankFailedText(b: Pick<BankPos, "errorCode" | "message">): string {
   const why = [b.errorCode ? `hata ${b.errorCode}` : null, b.message].filter(Boolean).join(": ");
-  return `Banka POS: Pavo gün sonu alınamadı${why ? ` (${why})` : ""}; AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al`;
+  return `Banka POS: Pavo gün sonu alınamadı${why ? ` (${why})` : ""}; AsilPOS'ta ${KASA_BANKA_GUN_SONU} › Cihazda gün sonu al`;
 }
 
 /**

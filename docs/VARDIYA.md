@@ -6,7 +6,7 @@ ekranda düzenlenir. Personel planı kendi ekranında görür, PDF'ini alır; de
 
 ## Geliştirilmiş istek (prompt)
 
-Sahibin isteği (22 Kasım 2026): "ladmine de vardiya ayarlama diye ayrı sekme yap ve yazınca otomatik pdf olarak
+Sahibin isteği (22 Kasım 2026): "Asil yönetim paneline de vardiya ayarlama diye ayrı sekme yap ve yazınca otomatik pdf olarak
 çıkarsın ayarlayıp sonra düzenlenebilir olsun (bunu bağlantılı yapasın gereken yerler ile)".
 
 > Panele haftalık vardiya planı ekle. Yönetici haftayı (Pazartesi–Pazar) kişi × gün ızgarasına **yazarak** doldursun:

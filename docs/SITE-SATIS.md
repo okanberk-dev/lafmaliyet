@@ -14,7 +14,7 @@ Saklama, [STOK-TAHMINI.md](STOK-TAHMINI.md) § 2). Sözleşmenin sitedeki kopyas
 
 ## Geliştirilmiş istek (prompt)
 
-> Operatör (22 Eki 2026): _"laffogato admin ile lafmaliyette paralel çalışabilecek neler varsa ... beraber
+> Operatör (22 Eki 2026): _"laffogato admin ile Asil yönetim panelinde paralel çalışabilecek neler varsa ... beraber
 > çalışsın"_.
 >
 > Panelin cirosu kasanınkidir (eski kasa). Sitenin aldığı para (uygulama ve web kafe siparişleri, mağaza kolileri, ön

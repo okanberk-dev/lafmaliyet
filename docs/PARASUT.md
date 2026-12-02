@@ -72,7 +72,7 @@ yanında kaynağını yazar: *panelde kayıtlı*, *Vercel'den* ya da *eksik* (`s
   olmayan kurulumda değişir ve eşitleme imleci sıfırlanır.
 - Değişiklik işlem geçmişine “Paraşüt bağlantı ayarları” olarak düşer; secret'ın değeri yazılmaz.
 
-Ortam değişkenleri (Vercel → lafmaliyet → Settings → Environment Variables, Production); adres ve izin ayarları yalnız
+Ortam değişkenleri (Vercel → Asil yönetim panelinin projesi → Settings → Environment Variables, Production); adres ve izin ayarları yalnız
 burada:
 
 | Değişken | Değer |
@@ -957,7 +957,7 @@ o kararların ("Kalsın") yerini kalem kalem sayma aldı (`tests/fatura-stok-db.
   saatlik penceresinde çalışır): `GET /api/cron/parasut` 07:00–08:00 (04:30 UTC) Paraşüt'ü eşitler;
   `GET /api/cron/gunluk` 08:00–09:00 (05:00 UTC) sabah e-postasını gönderir. Paraşüt işi o sabah başarıyla
   çalışmadıysa e-posta işi önce bir kez daha eşitler; böylece e-postaya o sabahın faturaları girer.
-- Vercel → lafmaliyet → Settings → Cron Jobs ekranında iki iş görünür; **Run** ile elle çalıştırılabilir,
+- Vercel → Asil yönetim panelinin projesi → Settings → Cron Jobs ekranında iki iş görünür; **Run** ile elle çalıştırılabilir,
   **View Logs** son çalışmaları gösterir. Panelde **Ayarlar › Günlük işler** iki işin son çalışmasını ve adımlarını
   gösterir; çalışmayan ya da hata veren iş zilde ("Sistem"), Genel bakış'ta ve e-postayla bildirilir. Paraşüt işi
   eşitlemeden önce dünkü sabah işine de bakar (bekçi; [BILDIRIMLER.md](BILDIRIMLER.md) › Sistem uyarıları).

@@ -103,7 +103,7 @@ Yalnız siteye bağlı şubede çıkar ([ASILPOS.md](ASILPOS.md) › Eşleştirm
 > **P5 (30 Kasım 2026):** site `writes.createBranches` duyurduysa yalnız Marina seçiliyken de açılır ve kalem sitede
 > yalnız Marina'da listelenir (aşağıda "Kalemin şubeleri").
 
-Sahibin sözü (29 Kasım 2026): _"ladmin'den ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı
+Sahibin sözü (29 Kasım 2026): _"Asil yönetim panelinden ürün ekleyince yansımadı AsilPOS'a; anlık yansısın, güncelleme ihtiyacı
 olmadan."_ Kasa menüyü siteden aldığı için yalnız panelde açılan ürün kasaya gitmez. **Ürünler › Yeni ürün**'deki
 **"Sitede de satılsın (uygulama, web ve AsilPOS kasaları)"** anahtarı ürünü sitede de açar ve panel ürününe bağlar;
 kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
@@ -159,7 +159,7 @@ kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
 
 ### Var olan ürünü sitede açmak ("Sitede aç ve bağla", 29 Kasım 2026)
 
-Sahibin sözü (29 Kasım 2026): _"ladminden … ürünü ekledim Tuzla şubeye ama lafpos.laffogato.net'te gözükmüyor."_ Ürün
+Sahibin sözü (29 Kasım 2026): _"Asil yönetim panelinden … ürünü ekledim Tuzla şubeye ama lafpos.laffogato.net'te gözükmüyor."_ Ürün
 "Sitede de satılsın" görünmeden önce eklenmişti: yalnız panelde kaldı, sitede, kasada ve Uzaktan'da yoktu.
 
 - **Nerede:** ürün kartı › **Site menüsü** kartı, ürün bağlı değilken (Siteye bağla'nın altında) **"Sitede aç ve

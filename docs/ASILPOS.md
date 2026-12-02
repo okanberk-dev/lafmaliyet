@@ -333,7 +333,7 @@ saf: `src/lib/asilpos/cash-moves.ts` › `planAsilposCashOuts`):
   alışverişi "Ödemeye çevir"le Teslim'e çevrilmez. Fiş fotoğrafı (onaysız "Fiş fotoğrafı ekle"), yer, belge, açıklama
   ve kategori panelden eklenir. Kasa kartında satır "AsilPOS" rozetini, pencerede "AsilPOS'tan geldi" notunu taşır, tutar
   salt okunur, Sil düğmesi yoktur.
-- **Personel AsilPOS gününe satır eklemez** (sahibin kararı, 24 Kasım 2026: "sadece gün sonu ladmin'e personel foto
+- **Personel AsilPOS gününe satır eklemez** (sahibin kararı, 24 Kasım 2026: "sadece gün sonu Asil yönetim paneline personel foto
   atsın"; saf kural `staffAsilposEntryClosed`): AsilPOS'un şubesinde geçiş gününden itibaren Kasa sayfasında personelin
   "Fiş ekle / Fişsiz ekle" ve "Zayi / ikram ekle" düğmelerinin yerinde "AsilPOS günü: harcama ve ikram/zayi AsilPOS'tan
   girilir" yazar (geç rapor görünümünde de). Sunucu: personelin ekleme yolu (doğrudan, ekleme isteği, satırı başka güne
@@ -884,7 +884,7 @@ bloğuyla aynı girdilerden (Satışlar satırları, bağlı ürünlerin adı ve
 `tests/asilpos-modpos-db.test.ts`, `tests/modpos-isaret-db.test.ts`.
 
 **Bütçe:** AsilPOS kendiliğinden **iş günü başına en çok bir kez** çeker (gün açıldıktan sonraki ilk turda ya da
-05:00'ten sonra); Yönetim › Entegrasyon'daki "Eski kasa dönemini çek" elle, **5 dakikada bir**den sık değil. AsilPOS'ta
+05:00'ten sonra); elle çekim düğmesi kasada MK4-a'dan beri yok (uç `POST /api/sync/lafmaliyet/modpos/pull` durur, **5 dakikada bir**den sık değil). AsilPOS'ta
 `LAFMALIYET_URL` yoksa hiç istek gitmez; hata olursa kasa son iyi veriyi tutar. Panel hiçbir şey itmez ve dönemin
 verisini saklamaz: her istek o anki kasa raporlarını, föyleri, içe aktarılan günleri ve listeyi okur (düzeltilen rapor
 ertesi çekimde gider). 30 Kasım 2026'dan beri bağlantı yanıtındaki işaret değişince de çekilir (kasanın bu sözleşmeyi
@@ -896,7 +896,7 @@ gitmez; yalnız yukarıdaki alanlar.
 #### Kasanın son çekimi: işaret ve günlük (30 Kasım 2026)
 
 **Neden (sahibin 30 Kasım 2026 bildirimi):** Tuzla kasası, Ayarlar › eski kasa geçmişi (MK4-c'de kalktı) ile 29 Kasım 23:15'te içe aktarılan
-143 günü kendiliğinden almadı; kasadaki "Eski kasa dönemini çek" düğmesi kasiyer oturumunda pasifti, patron girişiyle
+143 günü kendiliğinden almadı; kasadaki "Eski kasa dönemini çek" düğmesi (MK4-a ile kalktı) kasiyer oturumunda pasifti, patron girişiyle
 basınca geçmiş indi. Panelden kasanın alıp almadığı görülemiyordu: uç başarıda ve 4xx'te günlüğe satır yazmıyordu. Bu
 bölüm panel tarafıdır; kasa aynı sözleşmeyi ayrı PR'da okur. Uçların yanıt biçimi, imza ve bağlantı özeti (`surum`)
 değişmedi.
@@ -982,8 +982,8 @@ Kasa raporu'nun sırasıyla (`loadKasaImportedDays`, `loadModposDayInputs`: rapo
 değişmedi; geçiş günü ve sonrası yok, yalnız sayfanın şubesi). Ayın
 özetine ve ay rakamına girmez; ay başlığında ayrı satır "Eski kasadan içe aktarılan: N gün, X ₺". Ayrıntı
 [KASA-RAPORU.md › Yönetici](KASA-RAPORU.md#yönetici). Geçiş günü girilmemiş şubeye de yazılabilir; uç geçiş
-günü girilene kadar o şube için gün vermez. Kasa günleri bir sonraki çekimde alır (iş günü başına bir kez ya da Yönetim
-› Site ve Asil paneli › "Eski kasa dönemini çek").
+günü girilene kadar o şube için gün vermez. Kasa günleri bir sonraki çekimde alır (iş günü başına bir kez, panelin işareti değişince ya da hatadan 30 dakika sonra;
+elle çekim düğmesi yok).
 
 ## Gün sonu otomasyonu (22 Kasım 2026)
 
@@ -1015,7 +1015,7 @@ geçmez).
   edilen 0, sayılan nakit AsilPOS'un sayımı; Faz 2'de gövdede varsa yazarkasa Z no'su; gün sonu tamda Banka POS ve
   yazarkasa alanları, aşağıda). Gönderen "AsilPOS (otomatik)" (veritabanında eski adıyla). Not: "AsilPOS gün sonundan otomatik yazıldı." ve yalnız
   cihazların boşlukları, tam metniyle ("Eksik: Banka POS: Pavo gün sonu alınamadı (hata 5085: …); AsilPOS'ta Yönetim ›
-  Yazarkasa POS › Cihazda gün sonu al."); "panelden ekleyin" yok. AsilPOS'un kapanış notu (`z.closeNote`) da nota
+  Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al."); "panelden ekleyin" yok. AsilPOS'un kapanış notu (`z.closeNote`) da nota
   eklenir. Açılış önceki raporun devrinden farklıysa nota yazılır, AsilPOS'taki
   açılış kalır; Faz 3'te AsilPOS'ta yazılan açılış farkının nedeni de (yukarıda "Faz 3: kasa zinciri"). Gün içinde çıkan,
   AsilPOS'un kasa hareketleri satır satır geldiyse o satırların toplamıdır. Rapor kapalı gün işaretini kaldırır ve günün bekleyen geç rapor isteğini kapatır (elle girilen rapor gibi).
@@ -1028,12 +1028,12 @@ geçmez).
   göndermediyse personelin gün sonu fotoğrafında (Pavo'nun detaylı Z'si) okunan Z no boş alana yazılır (aşağıda); AsilPOS
   sonradan gönderirse onunki geçer. Kümülatif, KDV kümülatifi ve yazarkasa dışı tahsilat yalnız fotoğraftan (yönetici). **Cihazın rakamı yoksa
   alan boş kalır** ve not tam olarak nedenini söyler: Pavo alınamadı ("Banka POS: Pavo gün sonu alınamadı (hata {kod}:
-  {mesaj}); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al"), sonuç belirsiz ("Banka POS: Pavo gün sonunun sonucu belirsiz;
-  AsilPOS'ta Yönetim › Yazarkasa POS › Doğrula"), Pavo sonucu gelmedi ("Banka POS: AsilPOS'tan Pavo gün sonu gelmedi"),
+  {mesaj}); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al"), sonuç belirsiz ("Banka POS: Pavo gün sonunun sonucu belirsiz;
+  AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Doğrula"), Pavo sonucu gelmedi ("Banka POS: AsilPOS'tan Pavo gün sonu gelmedi"),
   batch'in tutarı okunamadı ("Banka POS: Pavo gün sonunda tutar okunamadı"), cihaz belgesi yok ("Yazarkasa: AsilPOS'ta
   cihaz belgesi yok"). Son sonuç başarılı değilse önceki batch'lerin toplamı da yazılmaz (kapanıştan sonraki kart henüz
   hiçbir batch'te değil); başarılı sonuç yalnız gün içinde alınmışsa da (hiçbir batch `dayClosed` değil) boş kalır: "Banka POS:
-  Pavo'nun kapanış gün sonu gelmedi (yalnız gün içinde alınan var); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu
+  Pavo'nun kapanış gün sonu gelmedi (yalnız gün içinde alınan var); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu
   al" (uçtan uca günde kapanıştaki son başarılı sonuç gün ortasındaki 000278 = 240'tı). Föyde personelin yazdığı kart sayımı (`z.methodCounts`) Banka POS'u doldurmaz (yalnız bilgi;
   sahibin sorusu (b)). Rapor kapanışta, Pavo sonucundan önce yazılır; Pavo sonucu aynı günün ikinci gönderimiyle gelince
   boş Banka POS dolar (birleştirme). Boş gelen değer kayıtlı değeri hiç silmez: sonradan alınamayan bir gün sonu, elle
@@ -1053,7 +1053,7 @@ geçmez).
   karşılaştırması ve yazarkasa KDV dökümü sessizce kayboluyordu. Yönetici otomatik raporu silerse yeniden yazılmaz.
   Geçiş gününden 7 günden eski güne rapor yazılmaz (geç rapor yöneticinin işi).
 
-**Personelin tek işi: gün sonu fotoğrafı** (sahibin isteği, 24 Kasım 2026: "sadece gün sonu ladmine personel foto
+**Personelin tek işi: gün sonu fotoğrafı** (sahibin isteği, 24 Kasım 2026: "sadece gün sonu Asil yönetim paneline personel foto
 atsın"; `src/server/asilpos/foto.ts`, kurallar `src/lib/asilpos/foto.ts`):
 
 - **Pavo detaylı Z basar** (sahibin yanıtı, 24 Kasım 2026: "Pavo cihazdan fiş isteyince veriyor, Z olarak detaylı"):
@@ -1086,7 +1086,7 @@ atsın"; `src/server/asilpos/foto.ts`, kurallar `src/lib/asilpos/foto.ts`):
   "Pavo gün sonu fişi" ("Banka POS Z" değil; "Yazarkasa Z" yalnız ayrı mali Z basan cihazda). Personel fotoğraf ↔ rapor
   farkını hiç görmez: eski "Fotoğraftan farklı yazılan: …" kutusu ve WhatsApp metnindeki satırı AsilPOS'un otomatik
   gününde personelden süzülür (`staffPhotoDiffs`); notun yönetici yönergesi ("Eksik: Banka POS … AsilPOS'ta Yönetim ›
-  Yazarkasa POS › Cihazda gün sonu al") personele kısa nötr satırdır: "Banka POS henüz gelmedi; yönetici ilgileniyor"
+  Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al") personele kısa nötr satırdır: "Banka POS henüz gelmedi; yönetici ilgileniyor"
   (`staffAutoNote`; yönetici yazdıysa yok). Kasadan çıkan satırlarındaki "Fiş fotoğrafı ekle" eskisi gibi (isteğe bağlı).
   Tuzla / eski kasa ve elle girilen günler değişmedi. Yönetici Düzenle'yi görür; elle düzelttiği alanı sonraki otomatik
   güncelleme ezmez.
@@ -1118,7 +1118,7 @@ atsın"; `src/server/asilpos/foto.ts`, kurallar `src/lib/asilpos/foto.ts`):
     nakit satış, gün içinde giren ve çıkan, altında "Kör sayım: açılış, sayılan nakit ve kasa farkı yalnız yöneticide."
     Rapor salt okunur (Düzenle, Silinmesini iste ve Düzeltme öner yok). Eski AsilPOS günü kartı (dünden eski 14 gün) da
     aynı dökümü gösterir.
-  - **WhatsApp metni sayımsız** (sahibin isteği, 28 Kasım 2026: "WhatsApp kopyala gitmiş ladmin'de, o olsun"): kayıtlı
+  - **WhatsApp metni sayımsız** (sahibin isteği, 28 Kasım 2026: "WhatsApp kopyala gitmiş Asil yönetim panelinde, o olsun"): kayıtlı
     rapor kartında **WhatsApp ile gönder** ve **Metni kopyala** personelde yine var (24 ve 25 Kasım'dan beri yoktu). Metin
     dökümün gösterdiği kadardır (`whatsappText(…, { blind: true })`): başlık (numara, şube, gün, gönderen ve sayan), Z no
     ve fiş sayısı, fotoğraf satırı, Z bölümü (satış, ödeme türleri, indirim), kasa bölümünde yalnız nakit satış, gün
@@ -1348,7 +1348,7 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   `null`). Geçiş gününü okuyan her yer bu yardımcılardan geçer.
 - **Kim, nasıl:** yalnız asıl yönetici, yalnız Yönetim konsolunda (şube › Şube işlemleri; 28 Kasım 2026, K-C;
   `saveAsilposSwitchDay({ branchId, day })`, `src/server/actions/asilpos.ts`, `requireAnaAdmin("gecisGunu")`; rol
-  çekirdekte de denetlenir, `src/server/asilpos/admin.ts`), yalnız kasası AsilPOS olan şubeye. ladmin'in Ayarlar ›
+  çekirdekte de denetlenir, `src/server/asilpos/admin.ts`), yalnız kasası AsilPOS olan şubeye. Asil yönetim panelinin Ayarlar ›
   AsilPOS kartı günü yalnız gösterir. Kaydetmeden önce onay
   penceresi: neyin değiştiği (`switchEffects`, şubenin adıyla; son madde hangi kasaların eski kasada kaldığını söyler) ve
   kaynağı değişen günlerin ayları. Etkilenen aylardan biri kapalı dönemdeyse ([DONEM-KAPANISI.md](DONEM-KAPANISI.md))
@@ -1357,7 +1357,7 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   günü siler (şube ayarına `null`).
 - **Her kasanın kendi anahtarı** (çok şube, 27 Kasım 2026): anahtar Yönetim konsolunda şubenin Şube işlemleri
   sayfasındaki AsilPOS bağlantısı kartında (kasası AsilPOS olan ya da AsilPOS kurulumu yapılmış şube; yalnız asıl
-  yönetici, **parolasıyla**; ladmin'in Şube ayarları › AsilPOS bağlantısı kartı yalnız durumu gösterir, K-C) `secret-box`
+  yönetici, **parolasıyla**; Asil yönetim panelinin Şube ayarları › AsilPOS bağlantısı kartı yalnız durumu gösterir, K-C) `secret-box`
   ile şifreli saklanır.
   Panel kasanın şubesini **anahtardan** tanır (`resolvePosCaller`, `src/server/asilpos/branch.ts`): imza hangi şubenin
   anahtarıyla tutuyorsa istek o şubenindir; kurulu kasa devir, ürün ve gider kategorisi isteklerinde şube göndermeyebilir.
@@ -1397,7 +1397,7 @@ günü çift sayılmaz (`tests/asilpos-sube-db.test.ts`). Liste indirimi kasa ba
 (`Dataset.asilposSales.froms`). Ay ekranlarının tek geçiş günü (`Settings.asilposGecisGunu`) yalnız metinler içindir:
 tek şubede o şubenin, "Tümü"de kasaların en erkeni.
 
-**Gün sonu ve şube:** kasanın şubesi anahtardır. Gövdedeki `sube` (AsilPOS › Yönetim › Ayarlar ve yedek › Şube)
+**Gün sonu ve şube:** kasanın şubesi anahtardır. Gövdedeki `sube` (AsilPOS › Yönetim › Ayarlar ve yedek › Şube kimliği)
 anahtarın şubesi değilse gün yazılmaz: 409 `{ error: "wrong_branch", sube, expected }` (gövde değişmedi; kasa bunu
 okur). Şube göndermeyen eski kasanın günü anahtarın şubesine yazılır. Devir, personel ve eski kasa dönemi uçları da
 beklenen şubeyi anahtardan alır; isteğe bağlı `?sube` (devir, ürünler, gider kategorileri; AsilPOS PR #188) farklıysa
@@ -1537,7 +1537,7 @@ okunamayan 400) son başarılı gönderimden yeniyse kırmızı, değilse gri "�
 - Geçiş günü alanı ve onay penceresi.
 - Gelen günler (en yeni 14): Z, fiş, ciro, satır, geliş anı, **Sayılıyor** ya da **Deneme**, satır sonunda sil.
 - Geçiş gününden düne gün sonu gelmeyen günler (onaylı kapalı günler hariç, en çok son 60 gün), ipucuyla: AsilPOS'ta
-  Yönetim › Entegrasyon'daki giden kutusu; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider.
+  Yönetim › Site ve Asil paneli ekranındaki giden kutusu; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider.
 - Ürüne bağlanamayan POS adları (hizmet satırları hariç, en çok satılan 10 ad): ad, adet, gün ve **Bağla** (ürün ya da
   HİZMET seçilir; `matchAsilposName`, ay olmadan). Ad Satışlar'ın POS adı hafızasına yazılır, bu adla gelmiş bütün
   ürünsüz satırlar (deneme günleri dahil) hemen bağlanır, sonraki gün sonları da tanır; hiçbir hesap değişmez (geçiş
@@ -1576,11 +1576,11 @@ Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsu
 1. **Şubeyi yalnız asıl yönetici açar ve kasasını kurar** (`info@nextgenlab.com.tr`; ortamda `LADMIN_ANA_ADMIN` ile
    değişir; `isAnaAdmin`, `requireAnaAdmin`; [ROLLER.md › Asıl yönetici](ROLLER.md#asıl-yönetici)). 28 Kasım 2026'dan
    beri şubeyi kapatmak, silmek, kasa programını değiştirmek, kasa anahtarını döndürmek ya da silmek ve geçiş gününü
-   değiştirmek de yalnız onda, hepsi yalnız **Yönetim konsolunda** (K-C): asıl yönetici ladmin'in oturumuyla gelirse
+   değiştirmek de yalnız onda, hepsi yalnız **Yönetim konsolunda** (K-C): asıl yönetici Asil yönetim panelinin oturumuyla gelirse
    "Bu iş Yönetim konsolunda yapılır". Öbür yöneticiler Şubeler'i görür, ad, POS oranı ve e-posta gibi alanları
    düzenler; eylemler sunucuda reddeder (`createBranch`, `sendBranchInstall`, `deleteBranch`, `updateBranch`'in
    `active` ve `posSource` değişikliği, `saveAsilposSecret`, `saveAsilposSwitchDay`).
-2. Yönetim konsolu › **Şubeler ve kasalar**'da ([SUBE.md › Şube ekleme](SUBE.md#şube-ekleme); ladmin'deki eski adres
+2. Yönetim konsolu › **Şubeler ve kasalar**'da ([SUBE.md › Şube ekleme](SUBE.md#şube-ekleme); Asil yönetim panelindeki eski adres
    `/panel/sube-ekleme` asıl yöneticiyi oraya yönlendirir) yeni fiziksel şubeye **e-posta** yazılırsa (`branches.email`):
    - şubenin panel hesabı açılır (personel, şubede kilitli, ad "<Şube> şubesi"; davetle, 72 saat; adres zaten şubesiz
      ya da aynı şubedeki bir personel hesabındaysa hesap yeniden açılmaz; başka şubedeki personelde, yöneticide,
@@ -1630,7 +1630,7 @@ Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsu
    28 Kasım 2026'dan beri başarıda şubenin kasa kaydı da yazılır; yeni kasa isteğe bağlı `kimlik` ve `acikAnahtar`
    gönderebilir, ilk personel ayarlıysa yanıta `personel` girer (aşağıda [Kasa açılışı](#kasa-açılışı-28-kasım-2026);
    eski kasanın yanıtı aynı).
-6. Gerçek kullanıma geçerken yeni kasa asıl yöneticinin ladmin hesabıyla girer ve şubesini seçer; kurulu şube kasadan
+6. Gerçek kullanıma geçerken yeni kasa asıl yöneticinin Asil yönetim paneli hesabıyla girer ve şubesini seçer; kurulu şube kasadan
    seçilemez, bilgisayar değişikliği **Kasayı serbest bırak** ile ([Kasa açılışı](#kasa-açılışı-28-kasım-2026)).
 
 Kurallar `src/lib/asilpos/kurulum.ts` ve `kurulum-mail.ts` (saf, `tests/asilpos-kurulum.test.ts`), sunucu
@@ -1674,7 +1674,7 @@ ayarlarını yeniden yazmaz; `tests/asilpos-kurulum.test.ts` özeti main'in eski
 değişmez, böyle bir kasa kendi özetini uyguladıysa güncel değerleri uygulamış sayılır (`baglantiRaporu`).
 
 **Paket servis bağlantıları (29 Kasım 2026; PS1).** Sahibin sözleri: "Yemeksepeti, Uber ve Migros gibi API key, client
-secret vs. yazabileceklerimizi ladmin üzerinden yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez
+secret vs. yazabileceklerimizi Asil yönetim paneli üzerinden yazalım, bağlantı kursun, otomatik yansısın" ve "API'sini girer girmez
 aktifleştir". Sahibin "Uber" dediği Trendyol Go Yemek'tir. Şube ayarları › **Paket servis bağlantıları** (yalnız yönetici;
 yalnız kasası AsilPOS olan fiziksel şubede, eski kasalı şubede kart yok, eylem de reddeder) şubenin Trendyol Go Yemek ve
 Yemeksepeti bilgilerini alır; kasa onları var olan 10 dakikalık bağlantı sorusuyla alır, bağlantıyı sınar ve sınama geçerse
@@ -1804,7 +1804,7 @@ panelle başlamak kasayı gece keser (26 Kasım). Önce o sürümler yayına ç�
    (`LAFPOS_SYNC_SECRET`; panelin `ASILPOS_SYNC_SECRET`'ı değil) yeni değeri yazın, Redeploy. Bu arada kart (sınanırsa)
    turuncu "Panelin Uzaktan anahtarı eski" / "Panelin site anahtarı eski" der: uç panelin değerini yalnız önceki değer
    olarak kabul ediyor, beklenen durum; 4. adım kaldırır.
-4. **Panel** (Vercel › `lafmaliyet` projesi): `ASILPOS_CLOUD_SECRET` ve `ASILPOS_SITE_SECRET`'a yeni değerleri yazın
+4. **Panel** (Vercel › Asil yönetim panelinin projesi): `ASILPOS_CLOUD_SECRET` ve `ASILPOS_SITE_SECRET`'a yeni değerleri yazın
    (eski adlarıyla duruyorsa onlara), Redeploy. Ayarlar › AsilPOS (kasa) › **Anahtarları sına**: iki uç da "anahtarı
    kabul ediyor" demeli ("yalnız önceki değer olarak" değil); demiyorsa uyarının adımları.
 5. Kasalar yeni değerleri 10 dakika içinde alır, gün kapanınca uygular; kartta "Marina güncel değerleri uyguladı"
@@ -1856,7 +1856,7 @@ kalır. Kasa tarafında şubeyi değiştirmek (başka şubeye taşımak) yeni bi
 
 Sahibin isteği ([planlar/istek-28-kasim.md](planlar/istek-28-kasim.md) › C; tasarım
 [planlar/kasa-acilis-ve-asil-yonetici.md](planlar/kasa-acilis-ve-asil-yonetici.md) › P-B2): yeni kurulan kasa deneme
-modunda açılır; "Denemeyi bitir, gerçek kullanıma başla" derken **asıl yöneticinin ladmin hesabıyla** girilir, şube
+modunda açılır; "Denemeyi bitir, gerçek kullanıma başla" derken **asıl yöneticinin Asil yönetim paneli hesabıyla** girilir, şube
 seçilir, kasa şubeye bağlanır ve ilk personelin PIN'leri kasaya iner. **Kasası kurulu şube kasadan seçilemez**
 ("Kurulu: değiştirmek için Yönetim konsolu"); kasadan devralma yoktur. Bilgisayar değişecekse önce Yönetim konsolu ›
 Şubeler ve kasalar › **Kasayı serbest bırak** (yalnız orada; K-C). Kasaya giden metinler adres
@@ -1910,7 +1910,7 @@ geçmez).
 | 401 | `error: "hatali"`, mesaj "E-posta ya da parola hatalı" | Yanlış parola ya da kayıtsız e-posta (ayırt edilmez; iki adımlı söylenmez) |
 | 401 | `error: "kod_hatali", ikiAdim: true` | İki adımlı kod ya da kurtarma kodu tutmadı |
 | 403 | `error: "asil_yonetici_degil"`, mesaj "Kasayı yalnız asıl yönetici açar" | Parola doğru ama hesap asıl yönetici değil |
-| 403 | `error: "iki_adim_kurulmali"` | İki adımlı zorunlu (`ADMIN_2FA_REQUIRED=1`) ama hesapta kurulu değil: önce ladmin › Hesabım |
+| 403 | `error: "iki_adim_kurulmali"` | İki adımlı zorunlu (`ADMIN_2FA_REQUIRED=1`) ama hesapta kurulu değil: önce Asil yönetim paneli › Hesabım |
 | 429 | `error: "cok_deneme"` | IP sınırı |
 | 429 | `error: "kilitli"` (kod adımında `ikiAdim: true`) | Hesap kilitli; `mesaj` kaç dakika sonra yeniden denenebileceğini söyler |
 | 500 | `error: "sunucu"` | Panel yanıt veremedi; yeniden denenir |
@@ -2056,10 +2056,10 @@ ekleme eylemiyle açılan sitesiz şube `site: false, kip: "panel"`; açılış 
 
 ### Kasayı serbest bırak
 
-Yönetim konsolu › Şubeler ve kasalar › şube satırı › **Kasayı serbest bırak** (`releaseBranchTill`; ladmin'de yok,
+Yönetim konsolu › Şubeler ve kasalar › şube satırı › **Kasayı serbest bırak** (`releaseBranchTill`; Asil yönetim panelinde yok,
 K-C): yalnız asıl yönetici, yalnız konsol oturumuyla (`requireAnaAdmin("kasaSerbest")`), yalnız kasası kurulu şubede
 (düğme yalnız orada görünür); şubenin adı yazılır ve parolayla onaylanır (`requireStepUp`, "AsilPOS"). Onay cümlesi:
-"Bu şubenin kasası ladmin bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir." Son 7 günde gün sonu gelen
+"Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir." Son 7 günde gün sonu gelen
 (canlı) şubede pencere kırmızı uyarı gösterir. Tek işlemde:
 
 1. şubenin kasa anahtarı yeniden üretilir: eski kasanın imzası 401 alır, panelle bağlantısını kaybeder;
@@ -2105,10 +2105,10 @@ birleşip yayına çıkmak hiçbir şeyi açmaz: anahtar ve geçiş günü yokke
 
 ### Personel bağlantısı: `GET /api/panel/pos/personel` ve `workedStaffRefs` (LM-4b, 24 Kasım 2026)
 
-Sahibin kararı 2 (23 Kasım 2026): "ladmin'de zaten hesapları var; doğru hesabı bağladığından emin ol". AsilPOS kullanıcısı
-lafmaliyet'in **maaş satırına** (`staff.id`, kimliği `s:<id>`; yemek kartı, maaş ve şube orada) yalnız AsilPOS'ta, Yönetim ›
+Sahibin kararı 2 (23 Kasım 2026): "Asil yönetim panelinde zaten hesapları var; doğru hesabı bağladığından emin ol". AsilPOS kullanıcısı
+Asil yönetim panelinin **maaş satırına** (`staff.id`, kimliği `s:<id>`; yemek kartı, maaş ve şube orada) yalnız AsilPOS'ta, Yönetim ›
 Personel'de iki tarafı gösteren onayla, elle bağlanır; hiçbir şey kendiliğinden bağlanmaz (AsilPOS docs/03-ENTEGRASYON.md
-§4.8). lafmaliyet gelen her kimliği kendi satırına göre doğrular. Kurallar `src/lib/asilpos/personel.ts`; testleri
+§4.8). Asil yönetim paneli gelen her kimliği kendi satırına göre doğrular. Kurallar `src/lib/asilpos/personel.ts`; testleri
 `tests/personel-asilpos.test.ts`, `tests/personel-asilpos-db.test.ts`.
 
 - **Liste:** imzalı `GET /api/panel/pos/personel?sube=marina` (`src/server/asilpos/personel.ts` servePosStaff; eski kasa dönemi
@@ -2129,7 +2129,7 @@ Personel'de iki tarafı gösteren onayla, elle bağlanır; hiçbir şey kendili�
   değişmez). **Sayılan**: satır AsilPOS'un şubesinde ve günün ayında maaş hesabında. **Başka şube**: satır başka şubede
   (o günler o satıra girmez). **Bilinmeyen**: satır yok (silinmiş) ya da günün ayında aralık dışı (biten satır: "Devam
   ettir"den sonra AsilPOS'taki bağlantı yeni satıra taşınmalı). AsilPOS bilinmeyen ve başka şubenin kimliklerini
-  Entegrasyon'da kendi adıyla gösterir. Sınıf günün sayılıp sayılmamasından bağımsızdır (yanıtın `counted` alanı ayrıca
+  Yönetim › Site ve Asil paneli'nde kendi adıyla gösterir. Sınıf günün sayılıp sayılmamasından bağımsızdır (yanıtın `counted` alanı ayrıca
   söyler); okunamazsa `staff` yazılmaz, yanıt yine 200.
 - **Yemek kartının günü ve Maaşlar:** tam zamanlı, yemek kartı işaretli kişide gün Ayarlar'dakidir (26). Şunların hepsi
   tutunca **AsilPOS'ta çalıştığı gün** kullanılır (`asilposWorkedDays`; engine `asilposMealDaysOf`): **ay bitti** (süren ve
@@ -2149,9 +2149,9 @@ Personel'de iki tarafı gösteren onayla, elle bağlanır; hiçbir şey kendili�
 - **Maaşlar:** kişinin altında "AsilPOS'ta çalıştığı gün: N" yazar (veri varsa; süren ayda "(bugüne kadar)" ve yemek kartı
   yine 26; yemek kartı işaretsiz kişide ve part-time'da yalnız bilgi: part-time'ın yemek kartı Vardiya'da çağrıldığı
   günle). Biten ayın satırında yemek kartı sütunu "N gün · AsilPOS".
-- **KVKK:** ad gitmez; yalnız personel kimliği ve o gün var olup olmadığı (saat yok). Kimlik takma addır (lafmaliyet
+- **KVKK:** ad gitmez; yalnız personel kimliği ve o gün var olup olmadığı (saat yok). Kimlik takma addır (Asil yönetim paneli
   kişiyi bulur): amaç bordro ve yemek kartı; günler yalnız yöneticinin ekranlarında (Maaşlar, Gelir-gider). Adlar yalnız
-  lafmaliyet → AsilPOS yönünde, seçicinin listesinde gider.
+  Asil yönetim paneli → AsilPOS yönünde, seçicinin listesinde gider.
 - İmza vektörü (`GET /api/panel/pos/personel?sube=marina`, zaman 1760000000, testlerin anahtarı) `tests/asilpos.test.ts`'te;
   AsilPOS `tests/signature.test.ts` aynısını sabitler. İkinci altın gövde `tests/fixtures/asilpos-gun-personel.golden.json`
   AsilPOS'un `tests/fixtures/lafmaliyet-gun-personel.golden.json`'ının bayt bayt kopyasıdır (ilki + yalnız `workedStaffRefs`).
@@ -2775,7 +2775,7 @@ reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'
 | Kasa raporunda bant yok | Geçiş günü seçilmedi ya da gün ondan önce (bilerek: deneme günü Kasa'ya girmez); o günün gönderimi gelmedi (AsilPOS'un giden kutusu; kart gelmeyen günleri listeler) ya da gün başka (05:00 kuralı) |
 | Satışlar'da AsilPOS satırı yok | Geçiş günü seçilmedi ya da ay ondan önce (deneme satırları yalnız Ayarlar kartında); geçiş ayında liste ayın sonuna kadarsa AsilPOS o ay sayılmaz (Satışlar'ın uyarısı; listeyi artık yüklemek mümkün değil, MK4-c) |
 | Satışlar "Eski kasa ürün listesi sayılmıyor" | Ayın tamamı geçiş gününden sonra: o aya eskiden yüklenmiş liste hesaba girmez (silinmez, durur) |
-| AsilPOS'ta eski kasa günü eksik (`modpos-gunler`) | Geçiş günü boşsa dönem yok (`days: []`). Gün geçiş gününden önce olmalı. Marina seçiliyken o günün kasa raporu ya da kapanmış föyü olmalı (Ay rakamına yedek'e bakılmaz). Kasası açık kalmış föy gitmez; ertesi sabahın kesin föyü gelince gider. Föy gününde indirim `null`'dır ("indirim bilinmiyor"). Ürün bloğu yalnız eski aylarda yüklenmiş listelerden gelir; eski kasa ürün listesi yüklemesi MK4-c'de kalktı, yeni liste yüklenemez. Bloğun son günü yanlışsa (liste şubenin kendi kaydından önce yüklendi, öteki şube aynı aya bu kayıttan önce yükledi: ortak kayıt artık onun günü) panelden düzeltilemez; kayıt değeri sahibin onayıyla tek seferlik veri düzeltmesi ister (aynı kayıt AsilPOS'un sayıldığı ilk günü de belirler). Kasa iş günü başına bir kez çeker; hemen görmek için AsilPOS'ta Yönetim › Entegrasyon › eski kasa dönemini çek |
+| AsilPOS'ta eski kasa günü eksik (`modpos-gunler`) | Geçiş günü boşsa dönem yok (`days: []`). Gün geçiş gününden önce olmalı. Marina seçiliyken o günün kasa raporu ya da kapanmış föyü olmalı (Ay rakamına yedek'e bakılmaz). Kasası açık kalmış föy gitmez; ertesi sabahın kesin föyü gelince gider. Föy gününde indirim `null`'dır ("indirim bilinmiyor"). Ürün bloğu yalnız eski aylarda yüklenmiş listelerden gelir; eski kasa ürün listesi yüklemesi MK4-c'de kalktı, yeni liste yüklenemez. Bloğun son günü yanlışsa (liste şubenin kendi kaydından önce yüklendi, öteki şube aynı aya bu kayıttan önce yükledi: ortak kayıt artık onun günü) panelden düzeltilemez; kayıt değeri sahibin onayıyla tek seferlik veri düzeltmesi ister (aynı kayıt AsilPOS'un sayıldığı ilk günü de belirler). Kasa iş günü başına bir kez ve panelin işareti değişince çeker; kasada elle çekim düğmesi yok |
 | AsilPOS satırı ürünsüz | Ayarlar › AsilPOS kartında Bağla, Satışlar'da eşleştir ya da ürünü Ürünler › Site menüsü'nde sitenin kalemine bağla; kayıtlı günler yeniden gönderim olmadan bağlanır |
 
 ## Dosyalar
@@ -2805,7 +2805,7 @@ reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'
 | `src/server/asilpos/admin.ts` | Geçiş gününün yazımı ve günün silinmesi (çekirdekler, rol denetimi) |
 | `src/server/actions/asilpos.ts` | Ayarlar'ın iki eylemi (yönetici; silme parolayla) |
 | `src/app/panel/ayarlar/asilpos-card.tsx`, `asilpos-client.tsx` | Ayarlar › AsilPOS (kasa) |
-| `src/components/sube-islemleri/gecis-gunu.tsx`, `kasa-anahtari.tsx` | Geçiş günü formu ve şubenin kasa anahtarı kartı: ladmin (Ayarlar › AsilPOS, Şube ayarları) ve Yönetim konsolu (Şube işlemleri) aynı bileşeni kullanır |
+| `src/components/sube-islemleri/gecis-gunu.tsx`, `kasa-anahtari.tsx` | Geçiş günü formu ve şubenin kasa anahtarı kartı: Asil yönetim paneli (Ayarlar › AsilPOS, Şube ayarları) ve Yönetim konsolu (Şube işlemleri) aynı bileşeni kullanır |
 | `src/server/asilpos/ingest.ts` | Gün sonunun denetimi ve tek işlemde yazımı |
 | `src/server/asilpos/products.ts` | Maliyet ucunun çekirdeği (maliyet modeli) |
 | `src/lib/menu/pos-menu.ts`, `src/server/asilpos/menu.ts`, `src/app/api/panel/pos/menu/route.ts` | Kasanın menü ucu: kip, menü işareti, sorgu, içerik (saf); çekirdek ve kendini onarma; bağlantı yanıtının `menu` alanı |

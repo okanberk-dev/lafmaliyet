@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.16.1 (2 Aralık 2026)
+
+**Adlar ve AsilPOS bağlantıları**
+- Panelde kalan eski adlar kalktı: Yönetim konsolundaki "Asil yönetim paneline git" ve "Hesabım" yönergeleri, kasa açılışı ve kasayı serbest bırakma metinleri, sabah e-postasının alt notu, Yardım ve asistanın bilgileri artık hep "Asil yönetim paneli" diyor. Hiçbir adres, ayar ya da rakam değişmedi; kasa ve AsilPOS Uzaktan eskisi gibi çalışır.
+- Panelin AsilPOS'ta gösterdiği menü yolları kasadaki ekran adlarıyla birebir aynı oldu: eski "Yönetim › Entegrasyon" yerine "Yönetim › Site ve Asil paneli", şube düzeltme için "Ayarlar ve yedek › Şube kimliği", banka gün sonu için "Yazarkasa POS › Gün sonu (banka)". Kasada artık olmayan "Eski kasa dönemini çek" düğmesi anlatımdan çıktı.
+- AsilPOS'ta ürün satırındaki "Asil yönetim panelinde aç" bağlantısı artık doğrudan ürünün kartını açıyor (panelden gelen ürün ve siteden gelen ürün; şube seçimi de bağlantıyla geliyor). Panelde karşılığı olmayan site ürünü Site menüsü sayfasına, silinmiş bir ürün Ürünler listesine ve kısa bir nota düşer.
+
 ## 0.16.0 (2 Aralık 2026)
 
 **Panelde anlaşılır adlar**

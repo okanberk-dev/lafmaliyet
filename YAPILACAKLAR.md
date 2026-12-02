@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **M-A3: panelde görünen eski adlar ve kasa menü yolları, derin bağlantı** (2 Aralık; dal `m-a3-gorunen-eski-adlar`; sürüm 0.16.1; sahibin isteği #10 "lafmaliyet yazan yerler
+  Asil yönetim paneli olsun"; menü yönetimi A3 + M-A4'ün kalanı): yalnız görünen metin ve belge, eski ad DEĞERLERİ (adresler, ortam değişkenleri, saklanan anahtarlar, iç değerler,
+  günlük satırları, kasa sözleşmesi) aynen. Kalan "ladmin" ve "lafmaliyet" yazıları (konsol yönergeleri, kasa açılışı, e-posta alt notu, Yardım, asistan istemi ve bilgisi) "Asil yönetim
+  paneli"; AsilPOS'ta gösterilen yollar kasanın ekran adlarıyla (`src/lib/asilpos/kasa-yollari.ts`: "Yönetim › Site ve Asil paneli", "Ayarlar ve yedek › Şube kimliği", "Yazarkasa POS › Gün sonu
+  (banka)"; "Entegrasyon" ve kalkmış "Eski kasa dönemini çek" yok); `docs/ASILPOS.md` ve asistan bilgisi güncel. Derin bağlantı: kasa ve Uzaktan "Asil yönetim panelinde aç" ile `/panel/urunler?kalem=`,
+  `?site=` ve `?sube=` gönderir; Ürünler sayfası ürünün kartına ya da Site menüsüne yönlendirir, bulunamazsa not (`src/lib/urun-baglantisi.ts`, `src/server/urun-baglantisi.ts`). Koruma:
+  `tests/gorunen-adlar.test.ts`, `tests/urun-baglantisi.test.ts`, `tests/urun-baglantisi-db.test.ts`.
 - **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
   3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
 - **TERİM-1: teknik terimler sade Türkçe, açıklama balonu** (2 Aralık; dal `terim-1-sade-adlar`; sürüm 0.16.0; sahibin isteği "Karma nedir bu?

@@ -355,7 +355,7 @@ function adimlar(hedef: Hedef, durum: UyariDurumu, kind: AnahtarUyarisi["kind"],
   const a = adlar(hedef, env);
   const degisken = a.ucYeni ? `${a.uc} (${a.ucYeni} eklediyseniz onu)` : a.uc;
   const ucVercel = `Vercel › ${a.proje} projesi › Settings › Environment Variables`;
-  const panelVercel = `Vercel › lafmaliyet projesi › Settings › Environment Variables › ${a.panel}`;
+  const panelVercel = `Vercel › Asil yönetim panelinin projesi › Settings › Environment Variables › ${a.panel}`;
   const kopyala = `Panelin değeri: ${panelVercel} (Sensitive ise Vercel göstermez: anahtarı üretirken sakladığınız değer).`;
   const yayinla = `Aynı projede Deployments › son yayın › Redeploy ile yeniden yayınlayın.`;
   const sina = "Sonra burada Ayarlar › AsilPOS › Anahtarları sına'ya basın; uyarı kalkar.";

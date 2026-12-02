@@ -9,6 +9,17 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## M-A3 (2 Aralık 2026): görünen eski adlar, kasa menü yolları ve derin bağlantı (dal m-a3-gorunen-eski-adlar)
+
+Sahibin isteği #10 ve menü yönetimi A3: panelde "lafmaliyet" ve "ladmin" görünmez, AsilPOS'ta anılan menü yolları kasanın bugünkü ekran adlarıyla aynı olur. Sürüm 0.16.1, göç yok.
+**Kararlar:** (1) yalnız görünen metin ve belge değişti; adresler (ladmin.laffogato.net), ortam değişkenleri (`LAFMALIYET_*`), tarayıcıdaki tema anahtarı, `yer: "ladmin"` gibi iç değerler,
+günlük satırları ve kasa sözleşmesi aynen. (2) Kasa yolları tek yerde (`src/lib/asilpos/kasa-yollari.ts`), kasanın `sections.ts`, `IntegrationAdmin` ve `OkcAdmin` adlarından: Entegrasyon →
+"Site ve Asil paneli", Şube → "Şube kimliği", Doğrula ve Cihazda gün sonu al → "Yazarkasa POS › Gün sonu (banka)". Kasada MK4-a'dan beri olmayan "Eski kasa dönemini çek" düğmesi
+anlatımdan çıktı (çekim kendiliğinden). (3) Vercel'deki projenin gerçek adı eskisi gibi kalsa da metinler "Asil yönetim panelinin projesi" der. (4) Derin bağlantı kasanın
+`panelUrunAdresi` sözleşmesine göre okunur (`kalem` = satış kalemi kimliği, `site` = site kalemi, `sube`); kalemin iki boyundan M boyu açılır; panelde olmayan kalem Ürünler listesinde
+nota düşer; eski Uzaktan'ın `site-kalemi/<id>` yolu kasadan hiç gönderilmediği için eklenmedi. (5) Sabah e-postasının HTML alt notu değişti (konu ve düz metin aynı; test özetleri yenilendi).
+Koruma: `tests/gorunen-adlar.test.ts` (görünen metinde eski ad ve eski kasa yolu yok; her "Yönetim › …" yolu kasadaki bölümlerden biri), derin bağlantı testleri.
+
 ## TERİM-1 (2 Aralık 2026): sade adlar ve terim açıklaması (dal terim-1-sade-adlar)
 
 Sahibin isteği: panelde "Karma nedir bu?" gibi teknik terimler sadeleşir, kalanlar üzerine gelince (telefonda dokununca) açıklanır. Sürüm 0.16.0, göç yok.

@@ -3,6 +3,7 @@
 // (GET /api/panel/pos/baglanti › `platform`). Saf; tarayıcıda da (Şube ayarları kartı) kullanılır.
 
 import { KANAL_ALANI } from "./eski-adlar";
+import { yonetimYolu } from "./kasa-yollari";
 
 /** POS kimliğinin (remoteId) yazımı: kasanın ve AsilPOS Uzaktan'ın kuralıyla aynı (kasa deposu shared/yemeksepeti-mw.ts) */
 export const YS_REMOTE_ID = /^[A-Za-z0-9._-]{3,64}$/;
@@ -293,7 +294,7 @@ export function kasaRaporuSatiri(o: {
   if (!d) return { metin: `Kasa aldı · bu platformun durumunu henüz bildirmedi ${zaman}`, ton: "gray" };
   if (d.sonuc === "ok") {
     if (d.mod === "canli") return { metin: `Kasa aldı · bağlantı kuruldu, platform açık ${zaman}`, ton: "green" };
-    const neden = d.mod === "deneme" ? "deneme modundaki platform kendiliğinden açılmaz" : o.otomatik ? "kasada Yönetim › Paket platformları'ndan açılır" : "kendiliğinden açma kapalı; kasada Yönetim › Paket platformları'ndan açılır";
+    const neden = d.mod === "deneme" ? "deneme modundaki platform kendiliğinden açılmaz" : o.otomatik ? `kasada ${yonetimYolu("paketPlatformlari")}'ndan açılır` : `kendiliğinden açma kapalı; kasada ${yonetimYolu("paketPlatformlari")}'ndan açılır`;
     return { metin: `Kasa aldı · bağlantı kuruldu, ${MOD_METNI[d.mod]}: ${neden} ${zaman}`, ton: "amber" };
   }
   // Sınama geçmedi: mod değişmez. Kapalı platformda modu yazmaya gerek yok; açık ya da denemedeyse söylenir
