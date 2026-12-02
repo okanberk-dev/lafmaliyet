@@ -644,10 +644,10 @@ export interface Dataset {
    */
   payrollSettings?: Pick<PayrollSettings, "periodStart" | "overrides">;
   /**
-   * İşletmenin ilk satış ayı ("YYYY-MM"; hesap kuralı sürümü 3'te işe başlama ayı boş kişinin yasal bordrosu buradan). Yalnız
-   * ay bilgisi kırpılmış veride (Ayarlar önizlemesi, src/app/panel/ayarlar/impact.ts) verilir; yoksa motor ay bilgisinden bulur
+   * Şube → ilk satış ayı ("YYYY-MM"; hesap kuralı sürümü 3'te işe başlama ayı boş kişinin yasal bordrosu buradan). Yalnız ay
+   * bilgisi kırpılmış veride (Ayarlar önizlemesi, src/app/panel/ayarlar/impact.ts) verilir; yoksa motor ay bilgisinden bulur
    */
-  firstSalesMonth?: string | null;
+  firstSalesMonths?: Record<string, string | null>;
   /**
    * Vardiya planının çalışma günleri (shifts.kind = work; Faz 5): part-time kişinin çağrıldığı gün bunlardan sayılır
    * (şube + kişi anahtarı + ay). Şube seçiliyken o şubenin. Yoksa boş

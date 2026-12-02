@@ -890,13 +890,13 @@ export const PERSONNEL_LEGAL_NOTE =
   "Hesap kuralı sürümü 3: tam zamanlı kişilerin brütü ve işveren payı yasal bordrodan (gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası, damga vergisi, yılın SGK oranları); Maaşlar'daki SGK oranları bu ayda kullanılmaz.";
 
 /**
- * Sürüm 3 ayında işe başlama ayı boş kişilerin uyarısı: yıl içi matrah varsayımla (işletmenin ilk satış ayından). Yalnız
+ * Sürüm 3 ayında işe başlama ayı boş kişilerin uyarısı: yıl içi matrah varsayımla (şubesinin ilk satış ayından). Yalnız
  * varsayım ayın rakamını etkilediğinde gösterilir (engine legalStartAssumed). İşe başlama ayını girmek kapanmış sürüm 3
  * aylarının kümülatifini de değiştirir: metin bunu söyler
  */
 export function legalStartAssumedText(people: readonly Pick<Staff, "name">[], names = true): string {
   const who = names ? `${people.map((p) => p.name).join(", ")}: işe başlama ayı boş` : `${people.length} kişinin işe başlama ayı boş`;
-  return `${who}; yasal bordronun yıl içi matrahı işletmenin ilk satış ayından sayıldı (varsayım). Maaşlar'da işe başlama ayını girin (aynı yılın kapanmış aylarının personel gideri de değişebilir).`;
+  return `${who}; yasal bordronun yıl içi matrahı şubesinin ilk satış ayından sayıldı (varsayım). Maaşlar'da işe başlama ayını girin (aynı yılın kapanmış aylarının personel gideri de değişebilir).`;
 }
 
 /** Sürüm 3 ayında yılın bordro değerleri tabloda yok ya da açıklanmamış: son bilinen yılın değerleriyle (tahmin) */
@@ -2211,21 +2211,28 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
   /** Bordronun saklı ayarları (hesap döneminin başı, SGK işveren payının elle değeri); yoksa varsayılan, nakit planı gibi */
   const payrollSettings = ds.payrollSettings ?? DEFAULT_PAYROLL_SETTINGS;
   const payrollPeriodMonth = payrollSettings.periodStart.slice(0, 7);
+  const firstSalesCache = new Map<string, string | null>();
   /**
-   * İşletmenin ilk satış ayı (cirosu girilmiş ilk ay): işe başlama ayı boş kişinin yasal bordrosu buradan başlar (nakit
-   * planının varsayımı ve işlevi, payroll.ts firstSalesMonth). Kişinin şubesinin değil işletmenin ayı: "Tümü"de ayın kendisi,
-   * şube seçiliyken Tümü'nün ay bilgisi (`companyMonths`; yoksa şubenin ayları). İki görünüm aynı ayı bulur, Tümü = Σ şube.
-   * Ay bilgisi kırpılmış veri (Ayarlar önizlemesi, src/app/panel/ayarlar/impact.ts) ayı `ds.firstSalesMonth`'ta taşır
+   * Şubenin ilk satış ayı (cirosu girilmiş ilk ay): işe başlama ayı boş kişinin yasal bordrosu buradan başlar (nakit planının
+   * varsayımı, payroll.ts firstSalesMonth; burada kişinin şubesinin ayı). "Tümü"de şubenin ay bilgisi (byBranch; yoksa ayın
+   * kendisi), şube seçiliyken şubenin ayları: iki görünüm aynı ayı bulur, Tümü = Σ şube. İşletme geneli ay (companyMonths)
+   * bilerek kullanılmaz: şube seçiliyken Marina'nın rakamı Tuzla'nın satışına bağlanırdı (şube ayrımı,
+   * tests/sube-ayrimi-db.test.ts). Ay bilgisi kırpılmış veri (Ayarlar önizlemesi, src/app/panel/ayarlar/impact.ts) şubelerin
+   * ayını `ds.firstSalesMonths`'ta taşır
    */
-  const firstSalesMonth: string | null =
-    ds.firstSalesMonth !== undefined
-      ? ds.firstSalesMonth
-      : ([...(ds.branchView && ds.companyMonths ? ds.companyMonths : ds.months)]
-          .filter((m) => (m.posRevenue ?? 0) > 0)
-          .map((m) => m.month)
-          .sort()[0] ?? null);
-  /** Kişinin yasal bordrosunun ilk ayı: işe başlama ayı, boşsa işletmenin ilk satış ayı, o da yoksa hesap döneminin başı */
-  const legalStartOf = (x: Staff): string => x.startMonth ?? firstSalesMonth ?? payrollPeriodMonth;
+  function firstSalesMonthOf(branchId: string | null | undefined): string | null {
+    const id = branchId ?? DEFAULT_BRANCH_ID;
+    if (ds.firstSalesMonths && id in ds.firstSalesMonths) return ds.firstSalesMonths[id];
+    if (!firstSalesCache.has(id)) {
+      const hit = [...ds.months]
+        .sort((a, b) => a.month.localeCompare(b.month))
+        .find((m) => ((ds.branchView || !m.byBranch ? m : m.byBranch[id])?.posRevenue ?? 0) > 0);
+      firstSalesCache.set(id, hit?.month ?? null);
+    }
+    return firstSalesCache.get(id)!;
+  }
+  /** Kişinin yasal bordrosunun ilk ayı: işe başlama ayı, boşsa şubesinin ilk satış ayı, o da yoksa hesap döneminin başı */
+  const legalStartOf = (x: Staff): string => x.startMonth ?? firstSalesMonthOf(x.branchId) ?? payrollPeriodMonth;
   /** Kümülatif matrahın başı: yılbaşı, hesap döneminin başı ve kişinin ilk ayından en geç olanı */
   const legalFromOf = (x: Staff, month: string): string => [`${month.slice(0, 4)}-01`, payrollPeriodMonth, legalStartOf(x)].reduce((a, b) => (a > b ? a : b));
   const legalCumCache = new Map<string, number>();
@@ -2255,7 +2262,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     return { month, cumPrev, overrides: payrollSettings.overrides };
   }
   /**
-   * Sürüm 3 ayında işe başlama ayı boş tam zamanlı kişiler (uyarı): yasal bordronun yıl içi matrahı işletmenin ilk satış
+   * Sürüm 3 ayında işe başlama ayı boş tam zamanlı kişiler (uyarı): yasal bordronun yıl içi matrahı şubesinin ilk satış
    * ayından sayıldı (varsayım). Yalnız varsayım ayın rakamını etkiliyorsa: ilk satış ayı yılbaşından ve hesap döneminin
    * başından sonraysa (örneğin ertesi yıl yılbaşı baskın: uyarı yok). Sürüm 1/2 ayda boş
    */
@@ -3712,8 +3719,8 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     /** Sürüm 3 ayında tam zamanlı kişinin bordro bağlamı (Maaşlar ekranı aynı tutarı staffCost › legal ile bulur); yoksa null */
     legalInputOf,
     legalStartAssumed,
-    /** İşletmenin ilk satış ayı (sürüm 3'te işe başlama ayı boş kişinin yasal bordrosunun başı; Ayarlar önizlemesine gider) */
-    firstSalesMonth,
+    /** Şubenin ilk satış ayı (sürüm 3'te işe başlama ayı boş kişinin yasal bordrosunun başı; Ayarlar önizlemesine gider) */
+    firstSalesMonthOf,
     /**
      * Ay tek kuruş politikasında mı (sürüm ≥ 2): kural kodunun baktığı tek bayrak. Dışa aktarım ve muhasebe paketi kendi
      * toplamlarını bununla `money.ts`'in `ayKurus` / `ayToplam`'ından alır (EX1 PR 11c): sürüm 1 ayında bugünkü çıktı aynen

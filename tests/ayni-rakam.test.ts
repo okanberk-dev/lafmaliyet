@@ -132,7 +132,7 @@ test("E-13: kural: biten ay kendi tutarı; süren ay geçen aydan azsa geçen ay
 // ---------------------------------------------------------------- Hesap kuralı sürümü 3: Ayarlar etkisi = Genel bakış
 
 test("sürüm 3: Ayarlar önizlemesi (kırpılmış ay bilgisi) Genel bakış'la aynı personel maliyetini ve başabaşı bulur", () => {
-  // EX1 PR 10 inceleme bulgusu 1: önizleme bordro ayarlarını ve işletmenin ilk satış ayını taşımazsa işe başlama ayı boş
+  // EX1 PR 10 inceleme bulgusu 1: önizleme bordro ayarlarını ve şubelerin ilk satış ayını taşımazsa işe başlama ayı boş
   // kişinin yıl içi matrahı ve elle SGK işveren payı farklı çıkıyordu. Netler dilimi geçecek kadar yüksek
   const versions: SettingVersion[] = [
     { key: CALC_VERSION_KEY, branchId: "", fromMonth: BASE_MONTH, value: 1 },
@@ -152,8 +152,9 @@ test("sürüm 3: Ayarlar önizlemesi (kırpılmış ay bilgisi) Genel bakış'la
     const model = createModel(ds);
     assert.equal(model.yasalBordroAt("2026-10"), true);
     const preview = impactModel(impactData(model));
-    assert.equal(preview.firstSalesMonth, model.firstSalesMonth);
-    assert.ok(model.firstSalesMonth && model.firstSalesMonth < "2026-10", "ilk satış ayı kırpılan aylardan");
+    const branch = staff[0].branchId;
+    assert.equal(preview.firstSalesMonthOf(branch), model.firstSalesMonthOf(branch));
+    assert.ok((model.firstSalesMonthOf(branch) ?? "9999") < "2026-10", "ilk satış ayı kırpılan aylardan");
     assert.equal(preview.personnelFor("2026-10").total, model.personnelFor("2026-10").total, "personel maliyeti");
     close(requiredDailyRevenue(preview, "2026-10", 0), dashboard(model, "2026-10").breakEvenDaily, "Ayarlar etkisi = Genel bakış");
     close(settingsImpact(preview, preview).breakEvenDaily!.before, dashboard(model, "2026-10").breakEvenDaily, "Ayarlar önizlemesi");

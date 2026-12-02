@@ -2,7 +2,7 @@
 // tam zamanlı kişinin brütü, işçi kesintileri ve işveren payları Ayarlar'daki (Maaşlar › SGK oranları) oranlarla değil,
 // src/lib/bordro/payroll.ts legalPayslip ile (nakit planının bordrosuyla aynı hesap: gelir vergisi yıl içi kümülatif matrahla,
 // asgari ücret istisnası, damga vergisi, PEK sınırı, yılın SGK oranları) bulunur. Tam ay bordrosu hesaplanır, Gelir-gider
-// bugünkü gün oranıyla ölçekler; kümülatif yılbaşında sıfırlanır; işe başlama ayı boşsa işletmenin ilk satış ayı (uyarıyla).
+// bugünkü gün oranıyla ölçekler; kümülatif yılbaşında sıfırlanır; işe başlama ayı boşsa şubenin ilk satış ayı (uyarıyla).
 // Sürüm 3 sürüm 2'nin bütün kurallarını taşır, yalnız personel satırını değiştirir; sürüm 1 ve 2 aylar bit düzeyinde aynı
 // kalır (çıpa ve golden: tests/kapali-ay-cipasi.test.ts, tests/calc.test.ts DEĞİŞMEDEN). Part-time yolu değişmez.
 // Çalıştırma: npx tsx --test tests/personel-bordro-surum3.test.ts
@@ -158,7 +158,7 @@ test("gün oranı: tam ay bordrosu hesaplanır, Gelir-gider bugünkü gün oran�
   assert.equal(tem.cells.get("personnel:employer")!.value, kurus((2 * julSlip.cost - 60_000) * (23 / 31)));
 });
 
-test("yıl ortası işe başlama: kümülatif kişinin ilk ayından; işe başlama ayı boşsa işletmenin ilk satış ayı ve uyarı; yılbaşında sıfırlanır", () => {
+test("yıl ortası işe başlama: kümülatif kişinin ilk ayından; işe başlama ayı boşsa şubenin ilk satış ayı ve uyarı; yılbaşında sıfırlanır", () => {
   const ds: Dataset = {
     ...referansDs(),
     months: ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01"].map((m) => tamAy(m)),
@@ -282,13 +282,13 @@ function subeDs(view: "tumu" | "tuzla" | "marina"): Dataset {
     ...base,
     staff: staff.filter((x) => x.branchId === view),
     months: aylar.map(view === "tuzla" ? tuzla : marina),
-    // Şube seçiliyken Tümü'nün ay bilgisi de gelir (src/server/data/dataset.ts companyMonths)
+    // Şube seçiliyken Tümü'nün ay bilgisi de gelir (src/server/data/dataset.ts companyMonths); yasal bordro onu okumaz
     companyMonths: all,
     branchView: { id: view, name: view === "tuzla" ? "Tuzla" : "Marina", kind: "fiziksel" },
   };
 }
 
-test("Tuzla, Marina ve Tümü ayrı doğru: Tümü = Σ şube kuruşu kuruşuna (tam ay); işe başlama ayı boş kişi işletmenin ilk satış ayından", () => {
+test("Tuzla, Marina ve Tümü ayrı doğru: Tümü = Σ şube kuruşu kuruşuna (tam ay); işe başlama ayı boş kişi kendi şubesinin ilk satış ayından", () => {
   const steps: [string, number][] = [["2026-07", 2], ["2026-10", 3]];
   const tumu = withVersions(subeDs("tumu"), steps);
   const tuzla = withVersions(subeDs("tuzla"), steps);
@@ -305,16 +305,16 @@ test("Tuzla, Marina ve Tümü ayrı doğru: Tümü = Σ şube kuruşu kuruşuna 
     const all = byId(tumu);
     for (const [id, total] of [...byId(tuzla), ...byId(marina)]) assert.equal(all.get(id), total, `${ay} kişi ${id}`);
   }
-  // Başlangıcı boş kişi kendi şubesinin değil işletmenin ilk satış ayından (Temmuz; Marina'nın ilk satışı Eylül), nakit
-  // planının varsayımı: Marina'nın kişisi iki görünümde ve nakit planında aynı (inceleme bulgusu 2)
+  // Başlangıcı boş kişi kendi şubesinin ilk satış ayından (Marina Eylül, Tuzla Temmuz). Şube görünümünde Tümü'nün ay bilgisi
+  // (companyMonths) olsa da okunmaz: Marina'nın rakamı Tuzla'nın satışına bağlanmaz (şube ayrımı; inceleme bulgusu 2)
   const kasim = (m: Model, id: number) => m.personnelFor("2026-11").rows.find((r) => r.staff.id === id)!.total;
-  assert.equal(kasim(tumu, 3), zincir(45_000, "2026-11", "2026-07").cost);
-  assert.equal(kasim(marina, 3), zincir(45_000, "2026-11", "2026-07").cost);
+  assert.equal(kasim(tumu, 3), zincir(45_000, "2026-11", "2026-09").cost);
+  assert.equal(kasim(marina, 3), zincir(45_000, "2026-11", "2026-09").cost);
   assert.equal(kasim(tumu, 1), zincir(30_000, "2026-11", "2026-07").cost);
   assert.equal(kasim(tuzla, 1), zincir(30_000, "2026-11", "2026-07").cost);
-  assert.equal(marina.firstSalesMonth, "2026-07");
-  const plan = payrollFromModel(tumu, 2026, { ...DEFAULT_PAYROLL_SETTINGS, minWageSupport: false });
-  assert.equal(plan.get("2026-11")!.people.find((p) => p.staffId === 3)!.cost, kasim(marina, 3), "nakit planı (Tümü) = Marina'nın Gelir-gider'i");
+  assert.equal(marina.firstSalesMonthOf("marina"), "2026-09");
+  const tuzlaYok = withVersions({ ...subeDs("marina"), companyMonths: subeDs("marina").months }, steps);
+  assert.equal(kasim(tuzlaYok, 3), kasim(marina, 3), "Tuzla'nın satışı Marina'nın rakamını değiştirmez");
   // Yemek kartı ve ek ödeme brütleştirilmez, maliyete aynen eklenir
   const r4 = tumu.personnelFor("2026-11").rows.find((r) => r.staff.id === 4)!;
   assert.equal(r4.total, kurus(zincir(32_000, "2026-11", "2026-10").cost + 2_000 + r4.mealCard));
