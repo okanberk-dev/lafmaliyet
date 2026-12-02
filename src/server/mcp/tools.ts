@@ -17,7 +17,7 @@ import { searchResults } from "@/lib/mcp/answers/search";
 import { sharedCariAnswer, supplierSummary } from "@/lib/mcp/answers/suppliers";
 import { araInput, ayOzetiInput, kasaRaporlariInput, odemelerInput, tedarikciOzetiInput, urunKarliligiInput, zamEtkisiInput } from "@/lib/mcp/schemas";
 import { addDays, daysBetween, todayTR } from "@/lib/reminders";
-import { areaScope, currentBranchScope, sharedShownFor, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
+import { areaScope, currentBranchScope, staffBranchLock, withAreaView, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { cashReportsBetween, firstCashReportDate, previousCarryOver, previousCarryOverByBranch } from "@/server/data/cash-reports";
@@ -195,7 +195,7 @@ export const TOOLS = [
           const shared =
             payArea === ALL_BRANCHES
               ? null
-              : (await sharedShownFor(payArea))
+              : up.sharedShown
                 ? sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null)
                 : sharedPaymentsAnswer([], up.unassigned, null, { hidden: up.sharedHidden });
           return {

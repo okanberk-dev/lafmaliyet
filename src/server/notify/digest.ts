@@ -132,6 +132,8 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
     shared: scoped.shared,
     /** "Yalnız not" kipinde şubenin listesine girmeyen işletme geneli kalem sayısı (tek satır not; tutar ve ad yok) */
     sharedHidden: scoped.hidden,
+    /** İşletme geneli kayıtlar bu okumada listede mi ("Tümü"de ve "Tutarla göster"de evet; şube ayrımı 2) */
+    sharedShown: shared,
     unassigned: scoped.unassigned,
     invoiceBranches,
     cari: cariSummary(index, single),
