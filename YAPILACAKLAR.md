@@ -60,6 +60,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   kalktı. `src` altında yorum dışı satırda "ModPOS" yok (tek istisna fotoğraf okuma istemleri; `tests/modpos-gorunmez.test.ts`).
   Sıradaki: MK4-b2 (tablolar, kopya, çift yazma).
 
+- **EX1 PR 10: hesap kuralı sürümü 3, personel maliyeti yasal bordrodan** (2 Aralık; dal `ex1-pr10-personel-bordrodan`; sürüm
+  0.13.0, rakam değişmez: hiçbir ayda sürüm 3 seçili değil): `payroll.ts`'e tek saf işlev `legalPayslip` (net, ay, yıl içi
+  kümülatif matrah; `payslipFromNet`, nakit planıyla aynı) ve `legalCumPrev`; motor `yasalBordro` (sürüm ≥ 3) ayında tam zamanlı
+  kişinin `staffCost`'unu `legal` bağlamıyla alır (tam ay bordrosu, Gelir-gider gün oranıyla ölçekler; kümülatif yılbaşında sıfır,
+  kişinin ilk ayından: işe başlama ayı, boşsa şubesinin ilk satış ayı ve hücre uyarısı; önceki ayların bordrosu yalnız kümülatif
+  için). Maaşlar'ın Brüt'ü aynı işlevden (`model.legalInputOf`), SGK oranları sürüm 3 ayında salt okunur "Bordro kuralından".
+  Veri kümesine bordronun saklı ayarı (`payrollSettings`). Part-time, `DEFAULT_SETTINGS.isverenSgk` ve golden değişmedi (golden
+  personel bloğu ve B9 "sürüm 1" diye etiketlendi). Yeni `tests/personel-bordro-surum3.test.ts`; ölçüm betiği
+  `scripts/olcum/ex1-pr10-personel.ts` (salt okur). Etkinleştirme ayrı veri adımı, sahibin onayıyla (Aralık tutarı ölçümden).
+
 - **EX1 PR 11c: muhasebe paketi ve çalışma kitabı motorun yuvarlanmış değerinden** (2 Aralık; dal `ex1-pr11c-paket-motor`; sürüm 0.8.3,
   iç düzenleme, rakam değişmez): `src/lib/muhasebe/paket.ts` ve `src/app/api/export/workbook.ts`'in yerel `r2` / `round2`'si kalktı;
   ikisi `money.ts`'in `ayKurus` / `ayToplam`'ından (yeni `surum1Kurus` sürüm 1 dalı) ayın kuralıyla yuvarlar, sürüm bayrağı motorun

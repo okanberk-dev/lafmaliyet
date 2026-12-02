@@ -5,6 +5,7 @@ import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 import { channelNameResolver } from "@/app/panel/tedarikciler/logic";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
 import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, monthWriteLock, tillBranches, type BranchScope } from "@/lib/branches";
+import { parsePayrollSettings, PAYROLL_SETTINGS_KEY } from "@/lib/bordro/settings";
 import { TILL_RECENT_DAYS } from "@/lib/calc/ay-sonu";
 import { activeFromRange, createModel, currentMonthTR, type ModelOptions } from "@/lib/calc/engine";
 import { defaultMonthOf } from "@/lib/calc/insights";
@@ -201,7 +202,8 @@ async function readDataset(): Promise<Dataset> {
     db
       .select({ key: s.integrationState.key, value: s.integrationState.value })
       .from(s.integrationState)
-      .where(inArray(s.integrationState.key, [SALES_COVERAGE_KEY, SALES_COVERAGE_BRANCH_KEY])),
+      // Bordronun saklı ayarları (tax.settings; hesap kuralı sürümü 3'ün yasal bordrosu, nakit planıyla aynı kayıt)
+      .where(inArray(s.integrationState.key, [SALES_COVERAGE_KEY, SALES_COVERAGE_BRANCH_KEY, PAYROLL_SETTINGS_KEY])),
     // Kasa raporlarının ay bilgisine giden sütunları (src/lib/cash-month.ts)
     tillRows(),
     // Personelin onay bekleyen geç kasa raporlarının günleri: ay bilgisinde eksik sayılmaya devam eder, "onay bekliyor".
@@ -510,6 +512,7 @@ async function readDataset(): Promise<Dataset> {
     })),
     shifts: shiftDays,
     staffVersions: staffVersions.map((v) => ({ id: v.id, staffId: v.staffId, fromMonth: v.fromMonth, netSalary: v.netSalary, extras: v.extras, mealCard: v.mealCard, dailyWage: v.dailyWage })),
+    payrollSettings: (({ periodStart, overrides }) => ({ periodStart, overrides }))(parsePayrollSettings(storedCoverage(PAYROLL_SETTINGS_KEY))),
     fixedExpenses: fixedInScope.map((f) => ({
       id: f.id,
       name: f.name,

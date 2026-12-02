@@ -15,6 +15,7 @@ import { createModel } from "../src/lib/calc/engine";
 import { applyScenario, breakEvenOf, dashboard, expensePlanSub, requiredDailyRevenue, scenarioBase } from "../src/lib/calc/insights";
 import type { Dataset, ExpenseCategory, ExpenseEntry, Invoice, SalesLine } from "../src/lib/calc/types";
 import { FIXED_ESTIMATE_DESCRIPTION } from "../src/lib/constants";
+import { BASE_MONTH, CALC_VERSION_KEY, settingsAt, type SettingVersion } from "../src/lib/month-settings";
 import { buildCashPlan, EXCLUDABLE_KEY, fixedReminderDrifts, planInputFromModel, planNotes, reminderDriftText, type CashPlan, type CashPlanInput } from "../src/lib/cash-plan";
 import { resolveMonth, tillMonths, type TillRow } from "../src/lib/cash-month";
 import { addDays, fixedReminderFollow, fixedReminderFollows, fixedReminderNextAmount, type ReminderRow } from "../src/lib/reminders";
@@ -126,6 +127,38 @@ test("E-13: kural: biten ay kendi tutarı; süren ay geçen aydan azsa geçen ay
   // Kategori yokken başabaşın sabit gideri Excel temeliyle aynı (Excel uyumu)
   const plain = createModel(base);
   close(plain.breakEvenFixedFor("2026-10"), plain.fixedStandardTotalFor("2026-10"), "kategori yok");
+});
+
+// ---------------------------------------------------------------- Hesap kuralı sürümü 3: Ayarlar etkisi = Genel bakış
+
+test("sürüm 3: Ayarlar önizlemesi (kırpılmış ay bilgisi) Genel bakış'la aynı personel maliyetini ve başabaşı bulur", () => {
+  // EX1 PR 10 inceleme bulgusu 1: önizleme bordro ayarlarını ve şubelerin ilk satış ayını taşımazsa işe başlama ayı boş
+  // kişinin yıl içi matrahı ve elle SGK işveren payı farklı çıkıyordu. Netler dilimi geçecek kadar yüksek
+  const versions: SettingVersion[] = [
+    { key: CALC_VERSION_KEY, branchId: "", fromMonth: BASE_MONTH, value: 1 },
+    { key: CALC_VERSION_KEY, branchId: "", fromMonth: "2026-07", value: 3 },
+  ];
+  const staff = base.staff.slice(0, 2).map((x) => ({ ...x, netSalary: 60_000, startMonth: null, endMonth: null, active: true, kind: "full_time" as const }));
+  for (const overrides of [{}, { "sgk.isverenOran": { value: 0.1475 } }] as Record<string, { value: number }>[]) {
+    const ds: Dataset = {
+      ...base,
+      staff,
+      staffVersions: [],
+      payrollSettings: { periodStart: "2026-01-01", overrides },
+      settings: settingsAt(base.settings, versions, "2026-10"),
+      settingsBase: base.settings,
+      settingVersions: versions,
+    };
+    const model = createModel(ds);
+    assert.equal(model.yasalBordroAt("2026-10"), true);
+    const preview = impactModel(impactData(model));
+    const branch = staff[0].branchId;
+    assert.equal(preview.firstSalesMonthOf(branch), model.firstSalesMonthOf(branch));
+    assert.ok((model.firstSalesMonthOf(branch) ?? "9999") < "2026-10", "ilk satış ayı kırpılan aylardan");
+    assert.equal(preview.personnelFor("2026-10").total, model.personnelFor("2026-10").total, "personel maliyeti");
+    close(requiredDailyRevenue(preview, "2026-10", 0), dashboard(model, "2026-10").breakEvenDaily, "Ayarlar etkisi = Genel bakış");
+    close(settingsImpact(preview, preview).breakEvenDaily!.before, dashboard(model, "2026-10").breakEvenDaily, "Ayarlar önizlemesi");
+  }
 });
 
 // ---------------------------------------------------------------- E-59: tek başabaş

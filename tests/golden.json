@@ -2841,6 +2841,7 @@
   }
  },
  "personnel": {
+  "kural": "hesap kuralı sürümü 1 (basit netten brüt; yasal bordro değil)",
   "net": 60000,
   "gross": 70588.23529,
   "total": 83117.64706
