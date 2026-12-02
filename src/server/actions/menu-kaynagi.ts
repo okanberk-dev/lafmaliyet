@@ -24,7 +24,7 @@ const input = z.object({ branchId: z.string().trim().min(1).max(BRANCH_ID_MAX), 
 
 /**
  * Şube ayarları › AsilPOS › "Menünün kaynağı" (tasarım docs/planlar/kasa-menu-panelden.md §5.1, §5.3; P3, P6): yalnız
- * yönetici. "Karma'ya al", "Panel'e al", "Siteye geri al". `site` ↔ `karma` serbest (geri alma yolu: `panel` → `karma`);
+ * yönetici. "Geçiş dönemine al", "Menüyü tamamen panelden al", "Menüyü yine siteden al" (iç değerler `karma`, `panel`, `site`). `site` ↔ `karma` serbest (geri alma yolu: `panel` → `karma`);
  * **`panel`'e almak kasanın raporu şartıyla**: şube `karma`da, kasanın son raporu var, 24 saatten eski değil ve engelsiz
  * (panelKipiEngeli; rapor ve kip menü kilidinin altında okunur: ekranda temiz görünen rapor bu arada değiştiyse eylem
  * yine reddeder). Sitesi olmayan şube `karma` alamaz; `panel`'i yalnız kasası kurulu değilken (kasada ürün yok) ve
