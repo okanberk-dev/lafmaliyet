@@ -165,6 +165,7 @@ const NOT_SECRET: Record<string, string> = {
   "parasut_product_links.product_key": "Paraşüt ürününün adından anahtar",
   "ingredient_price_holds.product_key": "Paraşüt ürününün adından anahtar (onay bekleyen fiyatın ürünü)",
   "invoice_readings.product_key": "Paraşüt ürününün adından anahtar (okunan fatura kalemi)",
+  "invoice_line_suggestions.product_key": "Paraşüt ürününün adından anahtar (fatura kalemine yapay zekâ önerisi)",
   "pnl_entries.row_key": "gelir-gider tablosundaki satırın adı",
   "photos.storage_key": "özel Blob deposundaki dosyanın yolu; okumak için BLOB_READ_WRITE_TOKEN gerekir",
   "photos.original_key": "taranan belgenin asıl fotoğrafının özel Blob deposundaki yolu; okumak için BLOB_READ_WRITE_TOKEN gerekir",

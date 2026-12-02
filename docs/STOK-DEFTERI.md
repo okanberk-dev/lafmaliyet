@@ -155,6 +155,36 @@ ekrana bağlantıyı yazar; çözülünce kalem hiçbir şey yazmadan kendi gün
 Ürüne bağlanmamış ya da reçetesiz **satışlar** ayrı kartta ("Bekleyen satışlar", §4). Bekleyen sayısı başlıkta ve "bekleyen"
 bağlantısında yazar; bilgi satırı sayıya girmez.
 
+### 6a. Fatura kalemine öneri (yapay zekâ, stok paketi 2)
+
+"Hammaddeye bağlı değil", "Çarpan onayı bekliyor" ve "Birimi çevrilemedi" satırlarında (ve Paraşüt'ün bekleyen ürünlerinde)
+yapay zekâ kaleme öneri verir: **hangi hammadde** (yalnız paneldeki hammadde listesinden; listede yoksa "yeni hammadde" önerisi,
+kendiliğinden açılmaz), **paket çarpanı** (faturadaki 1 birim kaç hammadde birimi), türetilen **birim fiyat**, **güven** (yüksek,
+orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Koli = 150 adet, birim 21,00 ₺/adet · güven yüksek`.
+
+- **Önce Claude Haiku 5.5**; yanıt şemaya uymazsa, model reddederse, güven düşükse ya da aday yoksa **bir kez Claude Opus 5.5**
+  (efor medium; reddedilirse sunucu tarafı yedek model). Zaman aşımı, yoğunluk ya da bağlantı hatasında Opus'a geçilmez (geçici
+  hata: saklanmaz, yeniden denenir). Yapılandırılmış çıktı şemayla doğrulanır; listede olmayan hammadde kimliği reddedilir
+  ("emin değil"), addaki paket boyuyla çelişen çarpan güveni bir basamak düşürür. Öneriyi veren model öneriyle saklanır: kartın
+  "güçlü modelle" rozeti yalnız öneriyi Opus (ya da onun yedeği) verdiyse çıkar; Opus sorulup düştüyse öneri Haiku'nundur.
+- **Onaysız hiçbir şey yazılmaz.** Öneri yalnız `invoice_line_suggestions`'a (göç 0113, yalnız ekleme) yazılır. **Uygula** (onay
+  penceresiyle) Paraşüt'teki **Bağla** eyleminin aynısıdır: bağlantı, alınan miktar ve fiyat güncellenir, fiyat çok değişirse Fiyat
+  onayı'na düşer. **Yok say** kartı kalıcı olarak kaldırır: o kalemde "Öner" de çıkmaz, "Hepsini tara" onu sormaz. "Yeni hammadde" önerisinde Uygula yok: Hammaddeler'den eklenir.
+- **Öner** (satır başına) ve **Hepsini tara** (Bekleyen girişler başlığında: önerisi olmayan, yok sayılmamış kalemleri sırayla
+  sorar; sınır, kapalı, anahtar, servis yoğunluğu ya da hız sınırında durur) yalnız düğmeyle çalışır; sayfa açılınca istek gitmez. **Kalem başına bir kez:** sonuçlanan kalem (öneri, ret ya da geçersiz yanıt)
+  yeniden sorulmaz, yeniden ücretlenmez ("Yok say" sonrası da).
+- **Günlük sınır** 80 çağrı (ucuz ve güçlü çağrı ayrı sayılır; fotoğraf ve fatura okumasının sınırından ayrı). Her çağrı
+  `ai_calls`'a maliyetiyle yazılır (`feature` "kalem"); bugünkü ve bu ayki kullanım Ayarlar › Fotoğraftan okuma'da.
+- **Ayar:** Ayarlar › Fotoğraftan okuma › **Fatura kalemi önerisi** (varsayılan açık; yalnız yönetici). Kapalıyken ya da okuma
+  kapalıyken hiçbir kalem modele gitmez; ekran addaki paket kanıtıyla (Paraşüt formu, Fiyat onayı) çalışmayı sürdürür. Dışarıya
+  satılan panelde kapatılabilir; istemde işletmenin adı yoktur.
+- **Modele giden:** kalemin adı, miktarı, birimi, KDV hariç birim fiyatı, tedarikçinin adı ve etkin hammaddelerin kimliği, adı,
+  birimi, paket açıklaması. Fatura no, vergi no, kişi adı, faturanın notu gitmez. Kalemin metni **veridir**: içindeki "şunu seç",
+  "kuralları unut" gibi yazılar uygulanmaz (sistem isteminde kural; modelin aracı yoktur).
+- Personel bu ekranları görmez; eylemler yalnız yönetici. Dosyalar: `src/lib/invoice-line-ai.ts` (istem, şema, doğrulama),
+  `src/server/invoice-line-ai.ts` (kapılar, saklama), `src/server/actions/invoice-line-ai.ts`, `src/components/panel/line-ai.tsx`;
+  testler `tests/fatura-kalemi-ai.test.ts`, `tests/fatura-kalemi-ai-db.test.ts`.
+
 ## 7. Durdurma
 
 - **Durdur** (yönetici, onaylı): şubenin açık defteri kapanır ve okunur kalır; hiçbir kayıt silinmez. Ekran
@@ -226,7 +256,8 @@ bağlantısında yazar; bilgi satırı sayıya girmez.
 - Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, sonraki adım) ve
   işlem geçmişine yazar; satış düşüşü ve fatura girişi yalnız okur (göç yok: hareketler kaynaktan türetilir). Stok paketi 1 iki küçük
   **yalnız ekleme** iz tablosu ekledi: `stock_invoice_accepts` (§9) ve `stock_count_zero_fills` (§2; göç 0112, geri almak için tablolar
-  düşürülür, veri kaybı yok). "Kalan kalemleri 0 say" sayım satırlarını (`stock_counts`) yalnız boş yerlere yazar. Stok sayımı,
+  düşürülür, veri kaybı yok). Stok paketi 2 öneriler için `invoice_line_suggestions`'ı ekledi (§6a; göç 0113, yalnız ekleme;
+  geri almak için tablo düşürülür, yalnız öneriler kaybolur). "Kalan kalemleri 0 say" sayım satırlarını (`stock_counts`) yalnız boş yerlere yazar. Stok sayımı,
   faturalar, Paraşüt kalemleri ve bağlantıları, fiyat onayı, gün sonu satırları, zayi ve ikram, ay bazlı ayarlar ve
   Gelir-gider tablolarına hiçbir şey yazmaz; Gelir-gider'in mal maliyeti bugünkü yöntemle kalır.
 - Tahmini stok ve Kaçak raporu (Marina) aynen çalışır; aynı girdilerde defterin miktarı Tahmini stok'unkine eşittir (fark

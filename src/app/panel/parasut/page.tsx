@@ -19,6 +19,7 @@ import { getDb, schema as s } from "@/server/db";
 import { unassignedInvoiceCount } from "@/server/data/invoice-branch";
 import { invoiceReadingState } from "@/server/invoice-reading/read";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { lineAiPage } from "@/server/invoice-line-ai";
 import { aiMatchPage } from "@/server/parasut/ai-match";
 import { invoiceAccountWhere, loadParasutAccounts, parasutAccountForScope } from "@/server/parasut/accounts";
 import { parasutConnection } from "@/server/parasut/client";
@@ -215,7 +216,7 @@ async function ParasutContent() {
   }));
   const pending = pendingRow[0]?.value as { count: number; total?: number; ingested?: boolean; sample?: { from: string | null; date: string | null }[]; at: string } | undefined;
   const configured = missingSettings(settings.resolved).length === 0;
-  const [connection, aiMatch, invoiceScope, held] = await Promise.all([
+  const [connection, aiMatch, invoiceScope, held, lineAi] = await Promise.all([
     // Paraşüt hesabı tarayıcıdan yetkilendirildi mi (belirteçlerin kendisi panele hiç gelmez)
     parasutConnection(undefined, configured ? configFrom(settings.resolved, account) : null, account),
     // "AI ile öner": düğmenin durumu ve saklı öneriler (sayfa açılınca servise istek gitmez; docs/PARASUT.md § 5e)
@@ -223,6 +224,8 @@ async function ParasutContent() {
     loadInvoiceScope(account),
     // "Aynı vergi numarası mı?": bu yöneticinin Paraşüt dönüşünde onaya bekletilen bağlantısı (hangi hesap olursa olsun)
     parasutConnectQuestion(me.id),
+    // Fatura kalemine yapay zekâ önerisi (ST1-AI; Bekleyen girişler'deki "Öner" / "Hepsini tara" ile aynı saklı öneriler)
+    lineAiPage(unlinked.items.map((u) => u.productKey)),
   ]);
   // Birden çok kasa açıkken hangi hesabın gösterildiği ve faturaların şubesi seçimi (tek kasada ikisi de çizilmez)
   const many = tillBranches(branches).length > 1;
@@ -300,6 +303,7 @@ async function ParasutContent() {
         unlinked={unlinked.items}
         unlinkedTotal={unlinked.total}
         aiMatch={aiMatch}
+        lineAi={lineAi}
         ignored={ignored}
         supplierRules={supplierRules}
         lineReads={{ read: lineReads?.read ?? 0, pending: lineReads?.pending ?? 0 }}

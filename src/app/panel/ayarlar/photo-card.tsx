@@ -5,10 +5,11 @@ import { Notice } from "@/components/ui/notice";
 import { formatBytes } from "@/lib/documents";
 import { modelName } from "@/lib/photo-read/models";
 import { KEEP_DAYS } from "@/lib/photo-rules";
-import { aiConfigured, aiUsageSummary, loadAiSettings } from "@/server/ai/claude";
+import { lineUsageText } from "@/lib/invoice-line-ai";
+import { aiConfigured, aiUsageSummary, invoiceLineAiStatus, loadAiSettings } from "@/server/ai/claude";
 import { photoStorage, photoStorageStats } from "@/server/storage/photos";
 
-import { PhotoReadingForm } from "./photo-settings";
+import { InvoiceLineAiToggle, PhotoReadingForm } from "./photo-settings";
 import { SectionCard } from "./section-card";
 import { photoReadingSummary, usdText } from "./summaries";
 
@@ -23,9 +24,10 @@ const STORAGE_WARN_BYTES = 800 * 1024 * 1024;
  */
 export async function PhotoReadingCard() {
   const storage = photoStorage();
-  const [settings, usage, stats] = await Promise.all([
+  const [settings, usage, lineUsage, stats] = await Promise.all([
     loadAiSettings(),
     aiUsageSummary(),
+    invoiceLineAiStatus(),
     photoStorageStats().catch((e) => {
       console.error("Fotoğraf deposu sayılamadı", e);
       return null;
@@ -59,7 +61,11 @@ export async function PhotoReadingCard() {
               <p className="text-ink">
                 <span className="text-ink-mute">Bugün:</span> {usage.today} / {settings.dailyCap}
               </p>
+              <p className="text-ink">
+                <span className="text-ink-mute">Fatura kalemi önerisi:</span> {lineUsageText(lineUsage)} · {usdText(lineUsage.monthUsd)}
+              </p>
             </div>
+            <InvoiceLineAiToggle enabled={settings.invoiceLineAi} disabled={!settings.enabled} />
           </>
         ) : (
           <Notice

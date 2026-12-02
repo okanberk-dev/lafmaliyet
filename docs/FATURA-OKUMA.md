@@ -144,6 +144,9 @@ yanlış olabilir, bir dokunuş bekler.
   sayı varsa ve birimden hangisi olduğu belli değilse ("50'Lİ X 20", 1 Adet) kutu boşalır, iki olasılık düğmeyle
   gösterilir (1). **Hazır olanları bağla** penceresi de farkı söyler, çarpanı boş kalanı listelemez. **Faturadan oku**
   (3).
+- **Fatura kalemine öneri** (yapay zekâ, [STOK-DEFTERI.md](STOK-DEFTERI.md) §6a): bekleyen ürünün altında **Öner** ya da
+  Bekleyen girişler'de sorulmuş önerinin kartı (hammadde, çarpan, birim fiyat, güven); **Uygula** onayla Bağla'nın aynısını
+  yapar, **Yok say** kartı kalıcı olarak kaldırır. Önce Claude Haiku 5.5, emin değilse bir kez Claude Opus 5.5 (geçici hatada geçilmez).
 - **Kontrol edilecek bağlantılar** (yalnız yönetici): bağlı ürünün en yeni kalemindeki kanıt bağlantının çarpanından
   farklıysa listelenir, ör. "LİVİ YENİLEBİLİR BARDAK 150 AD. → Yenilebilir bardak: 1 Adet = 1 adet; adında 150 AD.".
   **Düzelt** bağlantıyı listede açar. Kendiliğinden hiçbir şey değişmez; çarpan doğruysa olduğu gibi bırakın (ör.
@@ -201,6 +204,7 @@ Hepsi aynı kapılardan geçer (`src/server/ai/claude.ts`: anahtar, **Ayarlar �
 | Faturayı oku (bu belge) | `claude-haiku-5-5` | medium | yok (Haiku 5.5'te sunucu tarafı yedek yok) | fatura okuma sınırı (kendi havuzu) |
 | Vardiyayı yazarak doldurma ([VARDIYA.md](VARDIYA.md)) | `claude-opus-5-5` | low | `fallbacks: "default"` | kendi sınırı (40) |
 | Ürün → hammadde AI önerisi ([PARASUT.md](PARASUT.md) 5e) | `claude-sonnet-5-5` | medium | `fallbacks: "default"` (Claude Sonnet 5) | kendi sınırı (40 parti, 10 ürünlük) |
+| Fatura kalemine öneri ([STOK-DEFTERI.md](STOK-DEFTERI.md) §6a) | önce `claude-haiku-5-5`, gerekirse bir kez `claude-opus-5-5` | medium (ikisinde de) | Haiku'da yok; Opus'ta `fallbacks: "default"` | kendi sınırı (80 çağrı) ve kendi aç / kapası |
 
 Ürün önerisi faturayı okumaz: yalnız kalemin adını, birimini ve fiyatını hammadde listesiyle karşılaştırır. Çarpan
 ondan sonra da emin değilse bağlama formundaki **Faturadan oku** bu belgedeki okumayı yapar.
