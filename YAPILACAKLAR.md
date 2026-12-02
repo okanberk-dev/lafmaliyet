@@ -20,6 +20,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   kırpma ve kişisel alan maskeleme, ElevenLabs araç JSON'u üreten betik (`scripts/elevenlabs-araclar.ts`, ağ yok), İşlem geçmişinde
   "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
 
+- **Hesap kuralı sürümü metni** (2 Aralık; dal `hesap-kurali-metni`; sürüm 0.12.1): Ayarlar › Hesap kuralı sürümü açıklamasındaki
+  "Muhasebe paketi bu kurala henüz geçmedi" cümlesi kalktı (EX1 PR 11c, #276 ile paket ve çalışma kitabı motorun yuvarlanmış değerini
+  kullanıyor). Yalnız metin; rakam değişmez.
 - **ST1-AI: stok paketi 2, fatura kalemine yapay zekâ önerisi** (2 Aralık; dal `st1-ai-fatura-kalemi-onerisi`; sürüm 0.12.0;
   [docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §6a): Bekleyen girişler'deki eşleşmeyen / çarpan / birim kalemine ve Paraşüt'ün bekleyen
   ürününe hammadde (yalnız panelin listesinden), paket çarpanı, birim fiyat, güven ve gerekçe önerisi; önce Claude Haiku 5.5, şema geçersiz,

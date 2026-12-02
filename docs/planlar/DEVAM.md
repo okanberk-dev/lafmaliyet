@@ -21,6 +21,11 @@ Plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` (sahip 2 Aralık'ta 6 kararla ona
 ona kapalı; `asilpos_durumu`, `urun_karliligi`, `zam_etkisi` yalnız yönetici; `ara` muhasebe.oku; çok şubeli daraltılmış kapsamda
 şube adı zorunlu; bu kanalda zil okunmaz. Sürüm artmadı. Testler `tests/asistan-ses.test.ts`, `tests/asistan-ses-db.test.ts`.
 
+## Hesap kuralı sürümü metni (2 Aralık 2026; dal hesap-kurali-metni)
+
+`src/app/panel/ayarlar/calc-version-card.tsx` açıklamasından "Muhasebe paketi bu kurala henüz geçmedi" kalktı (EX1 PR 11c, #276);
+`tests/hesap-kurali-surumu.test.ts` yeni cümleyi ve eskisinin yokluğunu denetler. Sürüm 0.12.1; rakam değişmez.
+
 ## ST1-AI (2 Aralık 2026): stok paketi 2, fatura kalemine yapay zekâ önerisi (dal st1-ai-fatura-kalemi-onerisi)
 
 Sahibin 2 Aralık isteği ("sistem faturaları tarayıp fiyatları falan bulsun"); model seçimi ana oturumun: önce `claude-haiku-5-5`,
