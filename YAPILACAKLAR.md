@@ -24,7 +24,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   Bugün'ün Ödemeler satırı yalnız sayı, kasa raporu notu ve kasa çıkışı yok; ortak süzgeç (`bicim.ts`) not / açıklama alanlarını ve
   kasadan çıkan tutarı her araçta düşürür; ay özeti yalnız ciro, mal maliyeti, toplam gider, kâr ve marj; hatırlatıcılar sayı ve saat.
   Panel asistanı ve Claude bağlantısı değişmedi. Sıradaki: PEL-2.
-
+- **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
+  3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
 - **GEÇ-Marina-b + c: şube fiyatı aynası her çekmede, site kopyası değişince menü işareti** (2 Aralık; dal
   `gec-marina-bc-ayna-isaret`; sürüm 0.15.0; [docs/ASILPOS.md](docs/ASILPOS.md) › Kasanın menü ucu › Sitenin kopyasının
   aynası): sitenin her çekmesinde bağlı kalemin şube fiyatı `sale_item_branch_prices`'a `source = 'site'` ile (yalnız
