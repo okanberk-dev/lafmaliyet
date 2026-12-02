@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.14.1 (2 Aralık 2026)
+
+**Personel ve hesap kuralı**
+- Hiçbir rakam değişmedi. Hesap kuralı sürümü 3'te personel gideri yıl içinde biriken matrahla hesaplandığı için, sürüm 3'teki bir ay Dönem kapanışı'yla kapandıktan sonra Maaşlar'da o ayın personel rakamını değiştirecek kayıt (işe başlama ayı, bitiş ayı, şube, çalışma türü, kapanmış aya ya da öncesine dokunan maaş, yeni kişinin kapanmış aydan başlaması, eski bir maaş değişikliğini geri almak) artık kaydedilmez: hangi ayın kapalı olduğu ve ne yapılacağı yazar (maaşı kapanmış aydan sonraki bir aydan itibaren girin ya da önce dönemi açın). Kapanmış ayın rakamını değiştirmeyen kayıt (ör. asgari ücretli kişinin işe başlama ayını düzeltmek) eskisi gibi kaydedilir. Kapanmış ay sürüm 1 ya da 2'deyse her şey eskisi gibi. Gelir-gider'in "işe başlama ayı boş" uyarısı da kapanmış sürüm 3 ayı değişecekse önce dönemin açılmasını söylüyor.
+- Ayarlar › Hesap kuralı sürümü'nde sürüm 3 seçilince çıkan açıklama artık personel giderinin yasal bordroya göre değişeceğini söylüyor (kişi başı aylık yüzlerce lira, yüksek maaşlarda daha fazla); eskiden "kuruş düzeyinde değişir" yazıyordu. Sürüm 2'deki bir aydan sürüm 3'e geçerken öteki tutarların değişmediğini söylüyor. Sürüm 2'nin açıklaması aynı.
+- Maaşlar'da sürüm 3 ayında işçi kesintileri "SGK, işsizlik, gelir ve damga vergisi" diye yazıyor; SGK oranları bölümü o ay oranların değil bordro kuralının kullanıldığını söylüyor ve sürüm 3 ayına oran girmeyi önermiyor.
+
 ## 0.14.0 (2 Aralık 2026)
 
 **AsilPOS**
