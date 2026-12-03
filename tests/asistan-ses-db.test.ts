@@ -106,11 +106,12 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     return POST(req, { params: Promise.resolve({ ad }) });
   }
 
-  const ayar = (enabled: boolean) =>
-    db
-      .insert(s.integrationState)
-      .values({ key: "asistan.settings", value: { enabled } })
-      .onConflictDoUpdate({ target: s.integrationState.key, set: { value: { enabled } } });
+  // PEL-2: deneme modu varsayılan açık (yalnız yönetici); bu dosya PEL-1'in rol matrisini sınar: deneme kapalı, üç rol
+  // (deneme modu ve ikinci kilit tests/asistan-ses-pel2.test.ts'te)
+  const ayar = (enabled: boolean) => {
+    const value = { enabled, deneme: false, roller: ["admin", "manager", "accountant"] };
+    return db.insert(s.integrationState).values({ key: "asistan.settings", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  };
 
   const logRows = () => db.select().from(s.activityLog).where(eq(s.activityLog.action, "Asistan okuması"));
 

@@ -26,6 +26,13 @@ export const CSP_REPORT_GROUP = "csp";
 /** Paraşüt'ün kimlik sunucusunun öntanımlı kökeni (src/server/parasut/config.ts DEFAULT_ISSUER) */
 const PARASUT_ID_ORIGIN = "https://id.parasut.com";
 
+/**
+ * Sesli ve yazılı asistanın (ElevenLabs; docs/ASISTAN-SES.md) tarayıcıdan bağlandığı uçlar: imzalı adresin websocket'i ve
+ * istemci kitaplığının HTTPS ucu. Yalnız ana bölge (sunucu SDK'sının öntanımlı ortamı `https://api.elevenlabs.io`; panel
+ * imzalı adresi oradan alır). Ses için WebRTC / LiveKit uçları arayüz adımında (PEL-3) eklenir; başka yönerge gevşemez
+ */
+export const ELEVENLABS_CONNECT = ["https://api.elevenlabs.io", "wss://api.elevenlabs.io"] as const;
+
 /** Ortamdaki adresin https kökeni (yoksa, bozuksa ya da https değilse null) */
 function httpsOrigin(raw: string | undefined): string | null {
   if (!raw?.trim()) return null;
@@ -62,7 +69,7 @@ export function coreDirectives(env: Record<string, string | undefined>): Record<
 }
 
 /**
- * Tam politika: her şey kendi kökeninden. `blob:` ve `data:` görseller (fotoğraf önizlemesi, sıkıştırma, QR), `blob:`
+ * Tam politika: her şey kendi kökeninden; bağlantıda (connect-src) yalnız asistanın ElevenLabs uçları ek. `blob:` ve `data:` görseller (fotoğraf önizlemesi, sıkıştırma, QR), `blob:`
  * çerçeve (fatura belgesinin PDF önizlemesi) ve işçi; servis çalışanı `/sw.js`. Geliştirmede React hata ayıklaması
  * `eval` ve sıcak yenileme websocket'i ister. `frame-ancestors` yalnız uygulanan başlıkta geçerlidir (Report-Only'de
  * tarayıcı yok sayıp uyarı yazar): çekirdekte
@@ -75,7 +82,7 @@ export function fullDirectives(opts: { dev: boolean; env: Record<string, string 
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "blob:", "data:"],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", ...(opts.dev ? ["ws:", "wss:"] : [])],
+    "connect-src": ["'self'", ...ELEVENLABS_CONNECT, ...(opts.dev ? ["ws:", "wss:"] : [])],
     "media-src": ["'self'", "blob:", "data:"],
     "worker-src": ["'self'", "blob:"],
     "frame-src": ["'self'", "blob:"],

@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.18.0 (3 Aralık 2026)
+
+**Asistan (sesli ve yazılı)**
+- Ayarlar'a "Asistan" bölümü eklendi: panelde konuşarak ya da yazarak soru sorulan asistanın aç / kapat ayarı (varsayılan kapalı), deneme modu (yalnız yönetici, yalnız seçilen deneme şubesi), deneme bittikten sonra kullanabilecek roller (personel hiçbir zaman), kişi başı günlük görüşme sınırı, mikrofon, bu ayın maliyeti (aylık 100 $ uyarısıyla) ve kurulumun hazır olup olmadığı. Asistan yalnız okur; maaş, ödeme, tedarikçi ayrıntısı ve kasadan çıkan para ona gitmez.
+- Asistanla yapılan görüşmelerin yazısı yeni "Asistan görüşmeleri" ekranında (Ayarlar › Asistan'dan) yalnız yöneticiye görünür ve 90 gün saklanır; ses kaydı saklanmaz. Sohbet ekranı sonraki sürümde gelecek.
+
 ## 0.17.2 (3 Aralık 2026)
 
 **AsilPOS menü geçişi**

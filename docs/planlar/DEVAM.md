@@ -9,6 +9,17 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EL1 PEL-2 (2 Aralık 2026): asistan kurulumu, oturum ve görüşme kaydı, varsayılan kapalı (dal el1-pel2-kurulum)
+
+Plan §10 PEL-2; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) (Oturum ucu, Görüşme kaydı, Ayarlar › Asistan, Kurulum
+betiği). Bağımlılık `@elevenlabs/elevenlabs-js` 2.80.0 (tam sürüm). Saf modüller: `oturum.ts`, `webhook.ts`, `kurulum.ts`
+(tek yazma kapısı `YazmaKapisi`, `TELEFON_AJANI` sabit, alt küme karşılaştırması, telefon ajanının sha256 özeti), `maliyet.ts`;
+veritabanı `kayit.ts` (danışma kilidiyle günlük sınır, tekil görüşme, 90 gün temizliği); SDK `elevenlabs-istemci.ts` (imzalı
+adres, `webhooks.constructEvent`) ve `scripts/elevenlabs-sdk-istemci.ts`. Ayar `bayrak.ts` genişledi (deneme modu varsayılan
+açık; eski `{ enabled }` okunur), ikinci kilit `kapi.ts`'te. Kararlar: dil modeli `claude-haiku-4-5`, ses modeli
+`eleven_flash_v2_5`; gizli değer varsa yalnız `--gizli-yenile` ile güncellenir (değeri okunamaz; ikinci çalıştırma yazmasın);
+işletme adı Ayarlar › Asistan'da (işletme profili yok). Testler `tests/asistan-ses-pel2.test.ts` (gerçek SDK + sahte fetch
+dahil), `tests/asistan-ses-kayit-db.test.ts`. Betik canlı hesapta çalıştırılmadı (ana oturum birleştirmeden sonra).
 ## P10 (2 Aralık 2026): ürün kartında menüden kaldır, menü kategorisi ve görünen ad (dal p10-menuden-kaldir-kategori)
 
 Tasarım `kasa-menu-panelden.md` §8.3 (M-C2, M-E1), §2.4; site S4 (#317) ve S5 (#322) canlı. Saf kurallar

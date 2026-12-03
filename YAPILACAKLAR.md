@@ -11,6 +11,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **EL1 PEL-2: asistan kurulumu, oturum ve görüşme kaydı (varsayılan kapalı)** (2 Aralık; dal `el1-pel2-kurulum`; sürüm
+  0.17.0; [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md)): `scripts/elevenlabs-setup.ts` (ElevenLabs JS SDK; tekrar çalıştırılabilir,
+  tek yazma kapısı telefon ajanına yazmayı durdurur, önce/sonra özeti, `--kuru`, gizli değer yalnız `--gizli-cikti` dosyasına;
+  webhook yalnız ajan düzeyinde), `POST /api/asistan-ses/oturum` (personel hiçbir koşulda; deneme modunda yalnız yönetici ve
+  deneme şubesi; kişi başı günlük sınır veritabanında; imzalı adres + belirteç), `POST /api/asistan-ses/webhook` (SDK imzası,
+  yalnız panelin ajanı, conversation_id ile tekil, döküm yalnız rol + metin + araç adı), kapının ikinci kilidi, göç 0114
+  (`asistan_oturumlari`, `asistan_gorusmeleri`; yalnız ekleme), Ayarlar › Asistan, Asistan görüşmeleri ekranı (90 gün; günlük
+  işte temizlik), CSP `connect-src` ElevenLabs. PEL-1 küçükleri: `menu_durumu` ve `vardiya` açıklaması bu kanala özel,
+  süzgeçte ölü `notlar` / `aciklama` çıktı. **[Sahip]** Birleştirmeden sonra betik canlı hesapta (önce `--kuru`), Vercel'e
+  `ELEVENLABS_PANEL_AGENT_ID` ve `ELEVENLABS_WEBHOOK_SECRET` (sensitive değil), yeniden yayın. Sıradaki: PEL-3 (sohbet ekranı).
 - **P10: ürün kartında menüden kaldır, kategori ve görünen ad** (2 Aralık; dal `p10-menuden-kaldir-kategori`; sürüm 0.17.0;
   [docs/SITE-MENU.md](docs/SITE-MENU.md) › Ürün kartı › Menüde): "Menüde" kartı; bağlı üründe menüden kaldır / geri koy
   (`archived`), müşteriye görünen ad (`name`) ve menü kategorisi (`categoryKey`) önce siteye, yanıtla kopya, satış kalemi ve
@@ -22,8 +32,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   (imzalı oturum belirteci `AGENT_SESSION_SECRET`, kapı: `X-Agent-Secret` sabit sürede, kişi veritabanından yeniden okunur, rol
   matrisi `can()` ile, müdür yalnız kendi şubesi, araç başına hız sınırı, zod; herhangi biri düşerse 403 "bu işlem için yetkin yok"),
   `POST /api/asistan-ses/arac/[ad]` (dar ilk sürüm: 13 okuma aracı, mevcut tanımlar sarılır; ödemeler ve tedarikçi ayrıntısı,
-  maaş, fiyat yazma ve yazma aracı yok), bayrak
-  (üç ortam değişkeni + Ayarlar `asistan.settings`, varsayılan kapalı; değilse 404), yanıtta makine değeri + "12.450,50 ₺", enjeksiyon
+  maaş, fiyat yazma ve yazma aracı yok), bayrak (üç ortam değişkeni + Ayarlar `asistan.settings`, varsayılan kapalı; değilse
+  404), yanıtta makine değeri + "12.450,50 ₺", enjeksiyon
   kırpma ve kişisel alan maskeleme, ElevenLabs araç JSON'u üreten betik (`scripts/elevenlabs-araclar.ts`, ağ yok), İşlem geçmişinde
   "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Kişi başı ücret ve kullanıcının yazdığı serbest metin bu kanala
   gitmez (beşinci tur, dar sürüm): `odemeler` ve `tedarikci_ozeti` (nakit planı dahil) bu kanalda yok, Panel asistanında kalır;
@@ -70,7 +80,6 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   yutulur ve tek günlük satırı; şube başına ilk tur 1 sn, turlar arası en az 10 sn; Tuzla ve Marina ayrı. Test
   `tests/menu-isareti-tasiyici.test.ts`. **[Sahip]** Vercel'de Asil yönetim panelinin ve AsilPOS Uzaktan'ın projelerine aynı değerle `ASILPOS_UZAKTAN_PANEL_SECRET`
   (en az 32 karakter, sensitive değil); girilene dek yalnız site yolu (A) ve 10 dakikalık bağlantı sorusu (C) çalışır.
-
 - **Hesap kuralı sürümü metni** (2 Aralık; dal `hesap-kurali-metni`; sürüm 0.12.1): Ayarlar › Hesap kuralı sürümü açıklamasındaki
   "Muhasebe paketi bu kurala henüz geçmedi" cümlesi kalktı (EX1 PR 11c, #276 ile paket ve çalışma kitabı motorun yuvarlanmış değerini
   kullanıyor). Yalnız metin; rakam değişmez.

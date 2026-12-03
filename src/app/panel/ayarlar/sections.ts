@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Bug, Building2, CalendarRange, Database, FileArchive, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, AudioLines, Bug, Building2, CalendarRange, Database, FileArchive, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -40,6 +40,8 @@ export const SETTINGS_SECTIONS = [
   { id: "asilpos", label: "AsilPOS (kasa)", icon: Store },
   // Z raporu, POS fişi ve kasadan çıkan fişlerin fotoğraftan okunması (Claude): aç / kapat, günlük sınır, tutar
   { id: "foto", label: "Fotoğraftan okuma", icon: ScanText },
+  // Sesli ve yazılı asistan (ElevenLabs; docs/ASISTAN-SES.md): aç / kapat, deneme modu, roller, günlük sınır, maliyet
+  { id: "asistan", label: "Asistan", icon: AudioLines },
   // Veritabanının boyutu ve kotası (Neon; %70 ve %90'da zil ve e-posta, docs/YEDEK.md › Veritabanı kotası)
   { id: "veritabani", label: "Veritabanı", icon: Database },
   // Elle indirilen tam yedek ve otomatik haftalık yedekler (docs/YEDEK.md)
