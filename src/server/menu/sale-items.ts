@@ -21,7 +21,7 @@ import { siteBranchPriceSchema, type SiteBranchPrice } from "@/lib/site-menu/sch
 import { toMinor } from "@/lib/site-menu/slot";
 import { menuIsaretiniTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { getDb, schema as s } from "@/server/db";
-import { UserError } from "@/server/user-error";
+import { GoneError, UserError } from "@/server/user-error";
 
 /**
  * Satış kalemi, sunucu tarafı (docs/planlar/kasa-menu-panelden.md §2.2–2.3; saf kurallar src/lib/menu/sale-items.ts).
@@ -781,8 +781,8 @@ async function itemForBranchWrite(tx: Pick<Tx, "select">, saleItemId: number): P
     .from(s.saleItems)
     .where(eq(s.saleItems.id, saleItemId))
     .limit(1);
-  if (!item) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
-  if (item.archivedAt !== null) throw new UserError("Bu ürün menüden kaldırılmış; sayfayı yenileyin");
+  if (!item) throw new GoneError("Ürün bulunamadı; sayfayı yenileyin");
+  if (item.archivedAt !== null) throw new GoneError("Bu ürün menüden kaldırılmış; sayfayı yenileyin");
   // Bağlı kalemin şubeleri ve şube fiyatı sitenin (tasarım §2.4, §8.1): panelden yazılmaz
   if (item.siteMenuId !== null) throw new UserError(BOUND_BRANCHES_TEXT);
   return { id: item.id, name: item.name, bound: false };
@@ -865,15 +865,19 @@ async function branchPriceRows(tx: Pick<Tx, "select">, saleItemId: number, branc
   return rows.map((r) => ({ ...r, effectiveFrom: iso(r.effectiveFrom) })).sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom));
 }
 
-/** Şubenin menüsünde (satırı olan) mı; değilse UserError */
-async function requireMember(tx: Pick<Tx, "select">, saleItemId: number, branchId: string): Promise<void> {
+/** Şubenin menüsünde (satırı olan) mı; değilse UserError (GoneError). Satırın `onMenu`'su (şubede menüden kaldırılmışsa false) */
+async function requireMember(tx: Pick<Tx, "select">, saleItemId: number, branchId: string): Promise<{ onMenu: boolean }> {
   const [row] = await tx
-    .select({ branchId: s.saleItemBranches.branchId })
+    .select({ onMenu: s.saleItemBranches.onMenu })
     .from(s.saleItemBranches)
     .where(and(eq(s.saleItemBranches.saleItemId, saleItemId), eq(s.saleItemBranches.branchId, branchId)))
     .limit(1);
-  if (!row) throw new UserError("Ürün bu şubenin menüsünde değil: önce Satıldığı şubeler kartından şubeye ekleyin");
+  if (!row) throw new GoneError("Ürün bu şubenin menüsünde değil: önce Satıldığı şubeler kartından şubeye ekleyin");
+  return { onMenu: row.onMenu };
 }
+
+/** Aynı anda şubenin başka satırı var (iki yazım aynı saniyede): bir saniye sonra yeniden denenir */
+export const BRANCH_ROW_BUSY = "Bu anda şubenin başka bir fiyat satırı var; bir saniye sonra tekrar deneyin";
 
 /**
  * Bağsız kalemin şube fiyatı (tasarım §2.2, §2.4: satırın sahibi panel, `source = 'panel'`): bir andan itibaren, saf
@@ -924,21 +928,22 @@ export async function writePanelBranchRow(
     make: (
       base: { priceMinor: number; priceMinorL: number },
       rows: { priceMinor: number | null; priceMinorL: number; effectiveFrom: string }[],
+      member: { onMenu: boolean },
     ) => { priceMinor: number | null; priceMinorL: number };
   },
 ): Promise<{ name: string }> {
   const now = input.now ?? new Date();
   const item = await itemForBranchWrite(tx, input.saleItemId);
-  await requireMember(tx, item.id, input.branchId);
+  const member = await requireMember(tx, item.id, input.branchId);
   const base = await itemBase(tx, item.id);
-  const row = input.make(base, await branchPriceRows(tx, item.id, input.branchId));
+  const row = input.make(base, await branchPriceRows(tx, item.id, input.branchId), member);
   const priceMinorL = row.priceMinor !== null && base.priceMinorL > 0 ? row.priceMinorL : 0;
   const written = await tx
     .insert(s.saleItemBranchPrices)
     .values({ saleItemId: item.id, branchId: input.branchId, priceMinor: row.priceMinor, priceMinorL, effectiveFrom: new Date(input.effectiveFrom), source: "panel", createdBy: input.by, createdAt: now })
     .onConflictDoNothing()
     .returning({ effectiveFrom: s.saleItemBranchPrices.effectiveFrom });
-  if (!written.length) throw new UserError("Bu anda şubenin başka bir fiyat satırı var; bir saniye sonra tekrar deneyin");
+  if (!written.length) throw new UserError(BRANCH_ROW_BUSY);
   await bumpBranchRevs(tx, item.id, [input.branchId], now);
   return { name: item.name };
 }

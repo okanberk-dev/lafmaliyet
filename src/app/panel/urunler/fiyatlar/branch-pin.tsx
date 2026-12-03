@@ -13,7 +13,7 @@ import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { locativeTR, num } from "@/lib/format";
 import { effectiveText } from "@/lib/prices/branch";
-import { pinCandidates, pinCountText, pinPriceText, type PinRecord } from "@/lib/prices/pin";
+import { pinCountText, pinPlanList, pinPriceText, type PinRecord } from "@/lib/prices/pin";
 import { toMinor } from "@/lib/site-menu/slot";
 import { pinBranch, undoBranchPin } from "@/server/actions/prices";
 import type { BranchPriceItem, BranchTarget, PanelBranchPriceItem } from "@/server/data/branch-prices";
@@ -60,12 +60,16 @@ export function BranchPin({
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [pending, start] = useActionTransition();
   const t = Date.parse(now);
-  const candidates = useMemo(
+  // Bağsız kalemde "satılıyor": şubenin menüsünde (kaldırılmışsa sabitlenmez); siteye bağlı kalemde Tuzla'nın zamanlı
+  // fiyatı panele gelmemişse (homeAhead) kalem eşitlemeyi bekler
+  const { candidates, waiting } = useMemo(
     () =>
-      pinCandidates<Key>(
+      pinPlanList<Key>(
         [
-          ...(siteWritable ? items.map((i) => ({ key: { kind: "site", id: i.id } as Key, name: i.name, siteMenuId: i.id, base: minor(i.base), rows: i.rows, sold: i.sold })) : []),
-          ...(panelItems ?? []).map((i) => ({ key: { kind: "panel", saleItemId: i.saleItemId } as Key, name: i.name, base: minor(i.base), rows: i.rows })),
+          ...(siteWritable
+            ? items.map((i) => ({ key: { kind: "site", id: i.id } as Key, name: i.name, siteMenuId: i.id, base: minor(i.base), rows: i.rows, sold: i.sold, homeAhead: i.homeAhead }))
+            : []),
+          ...(panelItems ?? []).map((i) => ({ key: { kind: "panel", saleItemId: i.saleItemId } as Key, name: i.name, base: minor(i.base), rows: i.rows, sold: i.onMenu })),
         ],
         t,
       ),
@@ -73,7 +77,8 @@ export function BranchPin({
   );
   const site = candidates.filter((c) => c.key.kind === "site");
   const panel = candidates.filter((c) => c.key.kind === "panel");
-  const open = record && !record.undoneAt ? record : null;
+  const open = record && !record.undoneAt && record.site.length + record.panel.length > 0 ? record : null;
+  const openCount = open ? pinCountText(open.site.length, open.panel.length) : "";
 
   function apply() {
     start(async () => {
@@ -101,7 +106,7 @@ export function BranchPin({
     });
   }
 
-  if (!candidates.length && !open) return null;
+  if (!candidates.length && !waiting.length && !open) return null;
 
   return (
     <Card>
@@ -109,8 +114,24 @@ export function BranchPin({
         icon={<Lock />}
         title="Bugünkü fiyatları bu şubeye sabitle"
         description="Kendi fiyatı olmayan kalemler Tuzla'nın fiyatını izler: Tuzla'da fiyat değişince bu şubede de değişir. Sabitleme bu kalemlere bugünkü fiyatlarını şubenin kendi fiyatı olarak yazar; hiçbir fiyat değişmez, kalemler yalnız Tuzla'yı izlemeyi bırakır."
-        meta={<span className="tabular">{candidates.length ? `${num(candidates.length)} kalem Tuzla'yı izliyor` : "Hepsinin kendi fiyatı var"}</span>}
+        meta={
+          <span className="tabular">
+            {candidates.length + waiting.length ? `${num(candidates.length + waiting.length)} kalem Tuzla'yı izliyor` : "Hepsinin kendi fiyatı var"}
+          </span>
+        }
       />
+      {waiting.length ? (
+        <div className="px-5 pb-3">
+          <Notice
+            tone="warn"
+            size="sm"
+            title={`${num(waiting.length)} kalem şimdi sabitlenmez`}
+            text="Tuzla'nın zamanlı fiyatı panele henüz gelmedi. Birkaç dakika sonra sayfayı yenileyin."
+          >
+            {`Tuzla'nın zamanlı fiyatı yürürlüğe girdi ama panel bunu siteden henüz almadı: şimdi sabitlenseler şubeye eski fiyat yazılabilirdi. Panel siteyle eşitleniyor; eşitlenince bu kalemler de sabitlenebilir. Kalemler: ${waiting.map((w) => w.name).join(", ")}.`}
+          </Notice>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3 px-5 pb-4">
         {candidates.length ? (
           <Button onClick={() => setPreview(true)} disabled={pending} className="pointer-coarse:h-11">
@@ -119,8 +140,8 @@ export function BranchPin({
         ) : null}
         {open ? (
           <span className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
-            Son sabitleme {effectiveText(open.at)}
-            {open.by ? ` · ${open.by}` : ""} · {pinCountText(open.siteIds.length, open.panelIds.length)}
+            Sabitlenen {openCount} · son {effectiveText(open.at)}
+            {open.by ? ` · ${open.by}` : ""}
             <Button size="sm" variant="ghost" onClick={() => setConfirmUndo(true)} disabled={pending}>
               Geri al
             </Button>
@@ -148,7 +169,9 @@ export function BranchPin({
             <Notice
               tone="neutral"
               title="Fiyat değişmez"
-              text={`Tuzla'nın fiyatı sonradan değişirse ${locativeTR(branch.name)} bu fiyatlar kalır. Bir kalemi yine Tuzla'ya bağlamak için o kalemde Değiştir › "Taban fiyata dön"; hepsini geri almak için bu karttaki "Geri al".`}
+              text={`Tuzla'nın fiyatı sonradan değişirse ${locativeTR(branch.name)} bu fiyatlar kalır. Bir kalemi yine Tuzla'ya bağlamak için o kalemde Değiştir › "Taban fiyata dön"; hepsini geri almak için bu karttaki "Geri al".${
+                open ? ` Geri alınmamış önceki sabitleme (${openCount}) de kalır: "Geri al" ikisini birlikte geri alır.` : ""
+              }`}
             />
             <TableWrap>
               <Table>
@@ -186,7 +209,7 @@ export function BranchPin({
         title="Sabitleme geri alınsın mı?"
         description={
           open
-            ? `${pinCountText(open.siteIds.length, open.panelIds.length)} sabitlemeden önceki gibi yeniden Tuzla'nın fiyatını izler: Tuzla'nın fiyatı bu arada değiştiyse bu şubede de o fiyat geçerli olur. Sabitlemeden sonra fiyatı değiştirilen kaleme dokunulmaz.`
+            ? `${openCount} sabitlemeden önceki gibi yeniden Tuzla'nın fiyatını izler: Tuzla'nın fiyatı bu arada değiştiyse bu şubede de o fiyat geçerli olur. Sabitlemeden sonra fiyatı değiştirilen kaleme dokunulmaz.`
             : undefined
         }
       />

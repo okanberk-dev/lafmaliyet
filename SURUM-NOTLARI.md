@@ -8,6 +8,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 **Fiyatlar: Marina'nın fiyatlarını olduğu gibi sabitleme**
 - Fiyatlar › Şube fiyatı'nda Marina seçiliyken "Bugünkü fiyatları bu şubeye sabitle" kartı var. Kendi fiyatı olmayan ürünler bugüne dek Tuzla'nın fiyatını izliyordu: Tuzla'da fiyat değişince Marina'da da değişiyordu. Kart bu ürünleri bugünkü fiyatlarıyla listeler; onaylayınca hepsi o fiyatla Marina'nın kendi fiyatı olur. Hiçbir fiyat değişmez, ürün adları da aynı kalır; yalnız Tuzla'nın fiyatı değişince Marina artık değişmez. Yanlışlıkla yaptıysanız aynı karttaki "Geri al" ürünleri yeniden Tuzla'ya bağlar. Tuzla'da bu kart yok: Tuzla'nın fiyatı zaten temel fiyattır.
+- Tuzla'da ileri tarihli yeni fiyatı başlamış bir ürün, panel bu fiyatı siteden alana dek birkaç dakika beklemeye alınır; böylece Marina'ya eski fiyat yazılmaz. Birkaç kez sabitlediyseniz "Geri al" hepsini birlikte geri alır.
 
 ## 0.29.0 (3 Aralık 2026)
 

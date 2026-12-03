@@ -6,6 +6,8 @@
 //   yenilenir), aynı yazımın yeniden gönderimi, anı gelmemiş satırın iptali, toplu yazım (kalem başına tek istek);
 //   ürünün panel fiyatı ve satış fiyatı geçmişi değişmez
 // - Eski fiyattan satılanlar: değişikliğin durumu ve eski fiyattan satış gün sonunun liste fiyatlarından
+// - sabitleme: Tuzla'nın panele gelmemiş zamanlı fiyatı olan kalem yazılmaz; sabitlemeler tek kayıtta birikir; zaman
+//   aşımındaki yazım kayda girer (geri alma önce eşitler); listeden düşen kalem kaydı açık tutmaz; geri alma tam
 //
 // SUBE_FIYAT_TEST_DATABASE_URL verilmezse atlanır (npm run test:db bağlar). Test kendi geçici veritabanını açar,
 // migration'ları uygular, sonunda siler.
@@ -54,12 +56,16 @@ describe("Şube fiyatı: veritabanında, sahte siteyle", { skip: !SERVER_URL && 
     isActive: true,
     sortOrder: 1,
     updatedAt: "2026-10-01T10:00:00.000Z",
+    // Kalemi satan şubeler (siteSellsAt): sabitleme yalnız şubede satılan kalemi yazar
+    branches: ["tuzla", "marina"],
     ...o,
   });
   const items = [item("mnu-0007", "Latte"), item("mnu-0058", "San Sebastian", { priceMinor: 29_000, priceMinorL: 0 }), item("mnu-0081", "Extra Shot", { priceMinor: 5_000, priceMinorL: 0 })];
   // Sitenin şube satırları (bellekte); anahtar kalem + şube + an
   let rows: SiteBranchPrice[] = [];
   let announce = true;
+  // Bu kalemin yazımı sitede yapılır ama yanıt gelmez (zaman aşımı)
+  let timeoutFor: string | null = null;
   const posts: Record<string, unknown>[] = [];
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const rowsOf = (id: string, branch: string) => rows.filter((r) => r.id === id && r.branch === branch);
@@ -96,6 +102,7 @@ describe("Şube fiyatı: veritabanında, sahte siteyle", { skip: !SERVER_URL && 
     }
     if (held) return held.priceMinor === bp.priceMinor && held.priceMinorL === bp.priceMinorL ? answer(200) : answer(409, { error: "stale" });
     rows.push({ id: req.id, branch: req.branch, priceMinor: bp.priceMinor ?? null, priceMinorL: bp.priceMinorL ?? 0, effectiveFrom: from, createdAt: new Date().toISOString() });
+    if (req.id === timeoutFor) throw Object.assign(new Error("yanıt gelmedi"), { name: "TimeoutError" });
     return answer(200);
   }
 
@@ -309,5 +316,107 @@ describe("Şube fiyatı: veritabanında, sahte siteyle", { skip: !SERVER_URL && 
     // San Sebastian 20 Eki'den 300; 26 Eki'de 290'dan: eski fiyat
     assert.ok(report.sales.some((x) => x.siteMenuId === "mnu-0058" && x.price === 290 && x.expected === 300));
     assert.equal(report.hasListPrices, true);
+  });
+  test("sabitleme: Tuzla'nın panele gelmemiş zamanlı fiyatı beklenir; sabitlemeler birikir, zaman aşımı kayda girer, geri alma hepsini tam döndürür", async () => {
+    // Önceki testin geri alma satırıyla aynı saniyeye düşmesin
+    await new Promise((res) => setTimeout(res, 1100));
+    const hourAgo = new Date(Math.floor(Date.now() / 1000) * 1000 - 3_600_000).toISOString();
+    items.push(
+      item("mnu-0090", "Mocha", { priceMinor: 20_000, priceMinorL: 0 }),
+      item("mnu-0091", "Cortado", { priceMinor: 17_000, priceMinorL: 0 }),
+      item("mnu-0092", "Gidecek", { priceMinor: 9_000, priceMinorL: 0 }),
+    );
+    // Tuzla'nın Mocha satırı bir saat önce yürürlüğe girdi (220); site tabana işlediğini henüz bildirmedi
+    rows.push({ id: "mnu-0090", branch: "tuzla", priceMinor: 22_000, priceMinorL: 0, effectiveFrom: hourAgo, createdAt: hourAgo });
+    await sync.syncSiteMenu("manual");
+    const marina = async () => new Map((await data.loadBranchPrices("marina")).items.map((i) => [i.id, i]));
+    let m = await marina();
+    assert.equal(m.get("mnu-0090")?.homeAhead, true, "Mocha eşitlemeyi bekler");
+    assert.deepEqual(m.get("mnu-0090")?.current, { M: 200, L: 0, from: null }, "panelin kopyası eski tabanı gösterir");
+    assert.equal(m.get("mnu-0007")?.homeAhead, false);
+    const n = posts.length;
+    const first = await actions.pinBranch({
+      branch: "marina",
+      site: [
+        { id: "mnu-0007", M: 195, L: 210 },
+        { id: "mnu-0090", M: 200, L: 0 },
+        { id: "mnu-0092", M: 90, L: 0 },
+      ],
+      panel: [],
+    });
+    assert.ok(first.ok, first.ok ? "" : first.error);
+    assert.deepEqual(first.ok && first.data.applied.map((a) => a.name).sort(), ["Gidecek", "Latte"], JSON.stringify(first));
+    assert.deepEqual(first.ok && first.data.failed.map((f) => f.name), ["Mocha"]);
+    assert.match(first.ok ? first.data.failed[0].reason : "", /siteyle eşitlenince/);
+    assert.equal(posts.length, n + 2, "Mocha'ya eski taban yazılmadı (siteye gidilmedi)");
+    assert.equal(
+      rows.some((r) => r.id === "mnu-0090" && r.branch === "marina"),
+      false,
+    );
+    const at1 = first.ok ? first.data.at : "";
+
+    // Site satırı tabana işler, panel eşitlenir: Mocha artık 220'den sabitlenir. Cortado'nun yazımı zaman aşımına uğrar
+    items[items.findIndex((i) => i.id === "mnu-0090")] = item("mnu-0090", "Mocha", { priceMinor: 22_000, priceMinorL: 0 });
+    rows = rows.map((r) => (r.id === "mnu-0090" && r.branch === "tuzla" ? { ...r, appliedAt: hourAgo } : r));
+    await sync.syncSiteMenu("manual");
+    m = await marina();
+    assert.equal(m.get("mnu-0090")?.homeAhead, false);
+    assert.deepEqual(m.get("mnu-0090")?.current, { M: 220, L: 0, from: null });
+    await new Promise((res) => setTimeout(res, 1100));
+    timeoutFor = "mnu-0091";
+    const second = await actions.pinBranch({
+      branch: "marina",
+      site: [
+        { id: "mnu-0090", M: 220, L: 0 },
+        { id: "mnu-0091", M: 170, L: 0 },
+      ],
+      panel: [],
+    });
+    timeoutFor = null;
+    assert.ok(second.ok, second.ok ? "" : second.error);
+    assert.deepEqual(second.ok && second.data.applied.map((a) => a.name), ["Mocha"]);
+    assert.deepEqual(second.ok && second.data.failed.map((f) => f.name), ["Cortado"]);
+    const at2 = second.ok ? second.data.at : "";
+    assert.equal(
+      rows.some((r) => r.id === "mnu-0091" && r.branch === "marina" && r.effectiveFrom === at2),
+      true,
+      "Cortado sitede yazıldı (yanıt gelmedi)",
+    );
+    // Kayıt birikti: ilk sabitlemenin kalemleri korunur, Cortado belirsiz olarak girer
+    const { loadPinRecord } = await import("../src/server/prices/pin");
+    const record = await loadPinRecord("marina");
+    assert.deepEqual(
+      record && [...record.site].sort((a, b) => a.id.localeCompare(b.id)),
+      [
+        { id: "mnu-0007", ats: [at1] },
+        { id: "mnu-0090", ats: [at2] },
+        { id: "mnu-0091", ats: [at2], unsure: true },
+        { id: "mnu-0092", ats: [at1] },
+      ],
+    );
+    assert.equal(record?.at, at2);
+
+    // Gidecek sitenin listesinden düşer: geri alma onu yazamaz ama kaydı açık tutmaz
+    items.splice(
+      items.findIndex((i) => i.id === "mnu-0092"),
+      1,
+    );
+    await sync.syncSiteMenu("manual");
+    // Panelin kopyası Cortado'nun satırını henüz bilmiyor; geri alma önce eşitler
+    rows.push({ id: "mnu-0091", branch: "tuzla", priceMinor: 18_000, priceMinorL: 0, effectiveFrom: new Date(Date.parse(at2) + 1).toISOString(), createdAt: at2, appliedAt: at2 });
+    items[items.findIndex((i) => i.id === "mnu-0091")] = item("mnu-0091", "Cortado", { priceMinor: 18_000, priceMinorL: 0 });
+    await new Promise((res) => setTimeout(res, 1100));
+    const undo = await actions.undoBranchPin({ branch: "marina" });
+    assert.ok(undo.ok, undo.ok ? "" : undo.error);
+    assert.deepEqual(undo.ok && undo.data.applied.map((a) => a.name).sort(), ["Cortado", "Latte", "Mocha"]);
+    assert.deepEqual(undo.ok && undo.data.failed.map((f) => f.name), ["mnu-0092"]);
+    assert.equal(await loadPinRecord("marina").then((r) => Boolean(r?.undoneAt)), true, "kayıt kapandı (düşen kalem yeniden denenmez)");
+    // Hepsi yeniden Tuzla'yı izler: Tuzla'nın fiyatı sonradan değişince Marina da değişir
+    m = await marina();
+    assert.deepEqual(m.get("mnu-0007")?.current, { M: 195, L: 210, from: null });
+    assert.deepEqual(m.get("mnu-0090")?.current, { M: 220, L: 0, from: null });
+    assert.deepEqual(m.get("mnu-0091")?.current, { M: 180, L: 0, from: null }, "zaman aşımındaki sabitleme de geri alındı");
+    const second2 = await actions.undoBranchPin({ branch: "marina" });
+    assert.equal(second2.ok, false, "ikinci kez geri alınmaz");
   });
 });

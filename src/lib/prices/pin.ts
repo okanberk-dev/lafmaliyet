@@ -47,6 +47,20 @@ export function pinRow(base: { priceMinor: number; priceMinorL: number }, rows: 
   return { priceMinor: p.priceMinor, priceMinorL: hasL ? p.priceMinorL : 0 };
 }
 
+/**
+ * Tuzla'nın (tabanın) `t` anında geçerli zamanlı satırı tabanın panel kopyasındaki değerinden farklı mı: satırın anı
+ * gelmiş ama site onu tabana işlediğini (`appliedAt`) panele henüz bildirmemiş. Tabanı izleyen şube sitede satırın
+ * anından beri yeni fiyattan satar (foldHomeRows), panelin kopyası ise eşitlemeye dek eski tabanı gösterir: bu kalem
+ * sabitlenirse şubeye eski fiyat yazılırdı. `homeRows`: kalemin Tuzla satırları, işlenmişler hariç (rowsOf)
+ */
+export function homeAhead(base: { priceMinor: number; priceMinorL: number }, homeRows: readonly BranchPriceRule[], t: number): boolean {
+  const p = branchPriceAt(base, homeRows, t);
+  return p.priceMinor !== base.priceMinor || (base.priceMinorL > 0 && p.priceMinorL !== base.priceMinorL);
+}
+
+/** Sabitleme bu kalemi siteyle eşitlemeden yazmaz (homeAhead): ekranın ve sunucunun metni */
+export const HOME_AHEAD_TEXT = "Tuzla'nın zamanlı fiyatı yürürlüğe girdi, panel bunu siteden henüz almadı; siteyle eşitlenince tekrar deneyin";
+
 /** Sabitlenecek kalem (ekranın önizlemesi ve sunucunun yazımı aynı listeyi kurar) */
 export interface PinCandidate<K> {
   key: K;
@@ -56,23 +70,39 @@ export interface PinCandidate<K> {
   row: PinRow;
 }
 
+/** Önizlemenin bir kalemi: `sold` verilmezse satılıyor sayılır; `homeAhead` (homeAhead) ise eşitlemeyi bekler */
+export interface PinItem<K> {
+  key: K;
+  name: string;
+  siteMenuId?: string;
+  base: { priceMinor: number; priceMinorL: number };
+  rows: readonly BranchPriceRule[];
+  sold?: boolean;
+  homeAhead?: boolean;
+}
+
 /**
- * Şubenin sabitlenecek kalemleri: şubede satılan (`sold`), seçenek olmayan ve tabanı izleyen boyu olan kalemler, adına
- * göre. `sold` verilmezse satılıyor sayılır (bağsız kalemler: şubenin menüsündeki satır).
+ * Şubenin sabitlenecek kalemleri: şubede satılan (`sold`; bağsız kalemde şubenin menüsünde), seçenek olmayan ve tabanı
+ * izleyen boyu olan kalemler, adına göre. Tuzla'nın zamanlı fiyatı panele henüz gelmemiş kalemler (`homeAhead`)
+ * `waiting`'dedir: siteyle eşitlenene dek sabitlenmez (fiyatı değişebilirdi)
  */
-export function pinCandidates<K>(
-  items: readonly { key: K; name: string; siteMenuId?: string; base: { priceMinor: number; priceMinorL: number }; rows: readonly BranchPriceRule[]; sold?: boolean }[],
-  t: number,
-): PinCandidate<K>[] {
-  const out: PinCandidate<K>[] = [];
+export function pinPlanList<K>(items: readonly PinItem<K>[], t: number): { candidates: PinCandidate<K>[]; waiting: PinCandidate<K>[] } {
+  const candidates: PinCandidate<K>[] = [];
+  const waiting: PinCandidate<K>[] = [];
   for (const i of items) {
     if (i.sold === false) continue;
     if (i.siteMenuId && OPTION_MENU_ITEM_IDS.includes(i.siteMenuId)) continue;
     const row = pinRow(i.base, i.rows, t);
     if (!row) continue;
-    out.push({ key: i.key, name: i.name, price: { M: fromMinor(row.priceMinor), L: fromMinor(row.priceMinorL) }, row });
+    (i.homeAhead ? waiting : candidates).push({ key: i.key, name: i.name, price: { M: fromMinor(row.priceMinor), L: fromMinor(row.priceMinorL) }, row });
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name, "tr"));
+  const byName = (a: PinCandidate<K>, b: PinCandidate<K>) => a.name.localeCompare(b.name, "tr");
+  return { candidates: candidates.sort(byName), waiting: waiting.sort(byName) };
+}
+
+/** Sabitlenecek kalemler (pinPlanList'in `candidates`'ı) */
+export function pinCandidates<K>(items: readonly PinItem<K>[], t: number): PinCandidate<K>[] {
+  return pinPlanList(items, t).candidates;
 }
 
 /** Önizlemede görülen fiyat sunucudakiyle aynı mı (kuruş kuruş): değilse o kalem yazılmaz (bu arada fiyat değişti) */
@@ -88,19 +118,21 @@ export type UnpinPlan =
   | { kind: "skip"; reason: string };
 
 /**
- * Bir kalemin sabitlemesinin geri alınması (`pinAt`: sabitleme satırının anı, `now`: geri alma anı). Sabitleme satırı şu an
- * hâlâ geçerli satırsa sabitlemeden önceki satır (`pinAt`'ten önce geçerli olan) yeniden yazılır: şube sabitlemeden
- * önceki gibi tabanı izler (ya da yalnız L'si). Arada başka satır yürürlüğe girdiyse o fiyat korunur. Anı gelmemiş
- * (planlı) satırlar olduğu gibi kalır.
+ * Bir kalemin sabitlemesinin geri alınması (`pinAts`: kalemin bu kayıttaki sabitleme satırlarının anları, `now`: geri
+ * alma anı). Şu an geçerli satır sabitleme satırlarından biriyse, ondan önce geçerli olan sabitleme dışı satır yeniden
+ * yazılır: şube sabitlemeden önceki gibi tabanı izler (ya da yalnız L'si). Aynı kalem iki kez sabitlendiyse (ör. ilk
+ * yazım zaman aşımına uğradı ama sitede yazılmıştı) ikisi de atlanır: geri alma bir sabitlemeye dönmez. Arada başka
+ * satır yürürlüğe girdiyse o fiyat korunur. Anı gelmemiş (planlı) satırlar olduğu gibi kalır.
  */
-export function unpinPlan(rows: readonly BranchPriceRule[], pinAt: string, now: number): UnpinPlan {
-  const pinMs = at(pinAt);
-  const pin = rows.find((r) => at(r.effectiveFrom) === pinMs);
-  if (!pin) return { kind: "skip", reason: "Sabitleme satırı yok (sayfayı yenileyin)" };
-  if (ruleAt(rows, now) !== pin) return { kind: "skip", reason: "Sabitlemeden sonra fiyatı değişmiş; dokunulmadı" };
+export function unpinPlan(rows: readonly BranchPriceRule[], pinAts: string | readonly string[], now: number): UnpinPlan {
+  const pinMs = new Set((typeof pinAts === "string" ? [pinAts] : pinAts).map(at).filter(Number.isFinite));
+  const pins = rows.filter((r) => pinMs.has(at(r.effectiveFrom)));
+  if (!pins.length) return { kind: "skip", reason: "Sabitleme satırı sitede yok; dokunulmadı" };
+  const current = ruleAt(rows, now);
+  if (!current || !pins.includes(current)) return { kind: "skip", reason: "Sabitlemeden sonra fiyatı değişmiş; dokunulmadı" };
   const prev = ruleAt(
-    rows.filter((r) => r !== pin),
-    pinMs,
+    rows.filter((r) => !pins.includes(r)),
+    at(current.effectiveFrom),
   );
   if (!prev || prev.priceMinor === null) return { kind: "revert", row: { priceMinor: null, priceMinorL: 0 } };
   return { kind: "revert", row: { priceMinor: prev.priceMinor, priceMinorL: prev.priceMinorL } };
@@ -116,33 +148,95 @@ export const pinPriceText = (p: SlotPrices) => `${money(p.M)}${p.L > 0 ? ` / ${m
 
 // ---------------------------------------------------------------- Son sabitleme (geri almanın kaydı)
 
-/** Şubenin son sabitlemesi (integration_state › `sube_fiyat_sabitleme:<şube>`): geri alma bununla kalemleri bulur */
+/** Kaydın bir kalemi: kimliği ve bu kayıttaki sabitleme satırlarının anları; `unsure`: bir yazım zaman aşımına uğradı (sitede yazılmış olabilir) */
+export interface PinEntry<Id> {
+  id: Id;
+  ats: string[];
+  unsure?: boolean;
+}
+
+/**
+ * Şubenin geri alınmamış sabitlemeleri (integration_state › `sube_fiyat_sabitleme:<şube>`): geri alma bununla kalemleri
+ * bulur. Geri alınmamış kayıt varken yeni sabitleme kayda eklenir (mergePinRecord), üstüne yazılmaz: "Geri al" hepsini
+ * birlikte geri alır
+ */
 export interface PinRecord {
-  /** Sabitleme satırlarının anı (hepsi aynı an) */
+  /** Son sabitlemenin anı */
   at: string;
   by: string;
   /** Siteye bağlı kalemler (site kimliği) */
-  siteIds: string[];
+  site: PinEntry<string>[];
   /** Bağsız kalemler (panelin kalem kimliği) */
-  panelIds: number[];
+  panel: PinEntry<number>[];
   /** Geri alındıysa anı */
   undoneAt?: string | null;
 }
 
 export const pinRecordKey = (branchId: string) => `sube_fiyat_sabitleme:${branchId}`;
 
+const validAt = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
+
+function parseEntries<Id>(value: unknown, legacy: unknown, isId: (x: unknown) => x is Id, recordAt: string): PinEntry<Id>[] {
+  const out: PinEntry<Id>[] = [];
+  if (Array.isArray(value)) {
+    for (const e of value) {
+      if (!e || typeof e !== "object") continue;
+      const v = e as Record<string, unknown>;
+      if (!isId(v.id)) continue;
+      const ats = Array.isArray(v.ats) ? v.ats.filter(validAt) : [];
+      if (!ats.length) continue;
+      out.push({ id: v.id, ats, ...(v.unsure === true ? { unsure: true } : {}) });
+    }
+  }
+  // Önceki biçim (`siteIds`/`panelIds`): kalemlerin hepsi kaydın anında
+  if (Array.isArray(legacy)) for (const id of legacy) if (isId(id) && !out.some((e) => e.id === id)) out.push({ id, ats: [recordAt] });
+  return out;
+}
+
+const isSiteId = (x: unknown): x is string => typeof x === "string" && x.length > 0;
+const isPanelId = (x: unknown): x is number => Number.isInteger(x);
+
 /** Kayıt okunamazsa null (bozuk kayıt geri alma önermez) */
 export function parsePinRecord(value: unknown): PinRecord | null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
-  if (typeof v.at !== "string" || !Number.isFinite(Date.parse(v.at))) return null;
-  const siteIds = Array.isArray(v.siteIds) ? v.siteIds.filter((x): x is string => typeof x === "string") : [];
-  const panelIds = Array.isArray(v.panelIds) ? v.panelIds.filter((x): x is number => Number.isInteger(x)) : [];
+  if (!validAt(v.at)) return null;
   return {
     at: v.at,
     by: typeof v.by === "string" ? v.by : "",
-    siteIds,
-    panelIds,
+    site: parseEntries(v.site, v.siteIds, isSiteId, v.at),
+    panel: parseEntries(v.panel, v.panelIds, isPanelId, v.at),
     undoneAt: typeof v.undoneAt === "string" ? v.undoneAt : null,
+  };
+}
+
+function mergeEntries<Id>(prev: readonly PinEntry<Id>[], next: readonly { id: Id; unsure?: boolean }[], at: string): PinEntry<Id>[] {
+  const out = prev.map((e) => ({ ...e, ats: [...e.ats] }));
+  for (const n of next) {
+    const e = out.find((x) => x.id === n.id);
+    if (!e) out.push({ id: n.id, ats: [at], ...(n.unsure ? { unsure: true } : {}) });
+    else {
+      if (!e.ats.includes(at)) e.ats.push(at);
+      if (n.unsure) e.unsure = true;
+    }
+  }
+  return out;
+}
+
+/**
+ * Yeni sabitlemenin kalemleri kayda eklenir: geri alınmamış kayıt varsa onun kalemleri ve anları korunur (yeniden
+ * sabitlenen kalemin anları birikir), yoksa (hiç yok ya da geri alınmış) yeni kayıt başlar
+ */
+export function mergePinRecord(
+  prev: PinRecord | null,
+  next: { at: string; by: string; site: readonly { id: string; unsure?: boolean }[]; panel: readonly { id: number; unsure?: boolean }[] },
+): PinRecord {
+  const open = prev && !prev.undoneAt ? prev : null;
+  return {
+    at: next.at,
+    by: next.by,
+    site: mergeEntries(open?.site ?? [], next.site, next.at),
+    panel: mergeEntries(open?.panel ?? [], next.panel, next.at),
+    undoneAt: null,
   };
 }

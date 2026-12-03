@@ -14,7 +14,8 @@
 // - alanı göndermeyen istemcide (Ürünü kopyala) var olan kaleme giren boy kalemin üyeliğini devralır;
 // - bugünkü fiyatları şubeye sabitle: Marina'nın tabanı izleyen bağsız kalemi bugünkü fiyatıyla kendi satırını alır, kasaya
 //   giden fiyat değişmez, Tuzla'nın fiyatı sonra değişince Marina değişmez; görülen fiyat farklıysa yazılmaz; Tuzla'da yok;
-//   geri alma kalemi yeniden tabana bağlar (sabitlenmemiş gibi), ikinci kez geri alınmaz;
+//   geri alma kalemi yeniden tabana bağlar (sabitlenmemiş gibi), ikinci kez geri alınmaz; şubenin menüsünden kaldırılmış
+//   kalem sabitlenmez; arşivlenen kalem "Geri al"ı açık tutmaz;
 // - kilit sırası: yeni ürün menü kilidini bekler; yeni ürün, reçete kaydı ve fiyat yazımı eşzamanlı: kilitlenme yok.
 //
 // SUBE_SECIMI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_sube_secimi_<pid>)
@@ -568,5 +569,34 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
     assert.deepEqual([last.priceMinor, last.priceMinorL, last.createdBy], [null, 0, `${me.name} (Sabitleme geri alındı)`]);
     assert.equal((await priceActions.undoBranchPin({ branch: "marina" })).ok, false, "ikinci kez geri alınmaz");
     assert.deepEqual((await logs("Şube fiyatı sabitlemesi geri alındı")).map((l) => l.branchId), ["marina"]);
+  });
+  test("sabitleme: şubenin menüsünden kaldırılmış kalem yazılmaz; arşivlenen kalem geri almayı açık tutmaz", async () => {
+    await newProduct({ name: "Filtre", size: "M", price: 120, branches: ["tuzla", "marina"] });
+    await newProduct({ name: "Kurabiye", size: "M", price: 60, branches: ["tuzla", "marina"] });
+    const filtre = await itemOf((await productId("Filtre", "M"))!);
+    const kurabiye = await itemOf((await productId("Kurabiye", "M"))!);
+    await db
+      .update(s.saleItemBranches)
+      .set({ onMenu: false })
+      .where(and(eq(s.saleItemBranches.saleItemId, filtre), eq(s.saleItemBranches.branchId, "marina")));
+    await new Promise((r) => setTimeout(r, 1100));
+    const pin = await priceActions.pinBranch({
+      branch: "marina",
+      site: [],
+      panel: [
+        { saleItemId: filtre, M: 120, L: 0 },
+        { saleItemId: kurabiye, M: 60, L: 0 },
+      ],
+    });
+    assert.equal(pin.ok, true, JSON.stringify(pin));
+    assert.deepEqual(pin.ok && [pin.data.applied.map((a) => a.name), pin.data.skipped.map((x) => x.name)], [["Kurabiye"], ["Filtre"]]);
+    assert.equal((await db.select().from(s.saleItemBranchPrices).where(eq(s.saleItemBranchPrices.saleItemId, filtre))).length, 0, "menüde olmayan kaleme satır yazılmadı");
+    // Kurabiye arşivlenir: geri alma onu yazamaz, kayıt yine kapanır
+    await db.update(s.saleItems).set({ archivedAt: new Date() }).where(eq(s.saleItems.id, kurabiye));
+    await new Promise((r) => setTimeout(r, 1100));
+    const undo = await priceActions.undoBranchPin({ branch: "marina" });
+    assert.equal(undo.ok, true, JSON.stringify(undo));
+    assert.deepEqual(undo.ok && [undo.data.applied.length, undo.data.failed.map((f) => f.name)], [0, ["Kurabiye"]]);
+    assert.equal((await priceActions.undoBranchPin({ branch: "marina" })).ok, false, "kayıt kapandı: Geri al yeniden önerilmez");
   });
 });

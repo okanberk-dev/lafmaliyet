@@ -4,3 +4,9 @@
  * (src/server/staff-requests/core.ts) aynı sınıfı fırlatır, eylemler ayrıca çevirmez.
  */
 export class UserError extends Error {}
+
+/**
+ * Kalem artık yok (silinmiş, menüden kaldırılmış ya da sitenin listesinden düşmüş): yeniden denemek işe yaramaz. Toplu
+ * işler (sabitlemenin geri alması, src/server/prices/pin.ts) bu kalemi yeniden denenecekler listesinde tutmaz
+ */
+export class GoneError extends UserError {}

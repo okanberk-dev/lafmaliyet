@@ -3,22 +3,25 @@ import "server-only";
 import { eq, inArray } from "drizzle-orm";
 
 import { runSiteGroups, pushFailureOf, type SiteWriteOutcome } from "@/lib/prices/bulk";
-import { pinRecordKey, pinRow, parsePinRecord, samePin, unpinPlan, type PinRecord } from "@/lib/prices/pin";
-import type { SlotPrices } from "@/lib/prices/branch";
+import { siteSellsAt, type SlotPrices } from "@/lib/prices/branch";
+import { HOME_AHEAD_TEXT, homeAhead, mergePinRecord, pinRecordKey, pinRow, parsePinRecord, samePin, unpinPlan, type PinRecord } from "@/lib/prices/pin";
 import { UserError } from "@/server/actions/util";
 import { getDb, schema as s } from "@/server/db";
-import { writePanelBranchRow } from "@/server/menu/sale-items";
-import { lockMenu } from "@/server/site-menu/sync";
+import { BRANCH_ROW_BUSY, writePanelBranchRow } from "@/server/menu/sale-items";
+import { lockMenu, syncSiteMenu } from "@/server/site-menu/sync";
+import { GoneError } from "@/server/user-error";
 
 import { CHANGED_ERROR } from "./batch";
 import { writeBranchRow } from "./branch-write";
 
 /**
  * Bugünkü fiyatları şubeye sabitle ve geri alması (Fiyatlar › Şube fiyatı; docs/FIYATLAR.md › Sabitleme; saf kural
- * src/lib/prices/pin.ts). Siteye bağlı kalemin satırı önce siteye gider (şube fiyatı yazımının yolu,
- * src/server/prices/branch-write.ts › writeBranchRow), bağsız kalemin satırı panelde (`sale_item_branch_prices`). Bütün
- * satırlar aynı anda ("Hemen", sunucunun saati) yazılır; şubenin son sabitlemesi integration_state'te tutulur, geri alma
- * onunla kalemleri bulur. Kısmi sonuç hata değildir: yazılanlar, yazılamayanlar (nedeniyle) ve atlananlar döner.
+ * src/lib/prices/pin.ts). Bağsız kalemin satırı panelde (`sale_item_branch_prices`), siteye bağlı kalemin satırı siteye
+ * gider (şube fiyatı yazımının yolu, src/server/prices/branch-write.ts › writeBranchRow). Önce hızlı olan panel aşaması
+ * çalışır ve kaydı yazılır, sonra site aşaması; site aşamasının kaydı `finally`'de yazılır (beklenmedik hatada da
+ * siteye yazılmış satırlar geri alınabilir kalır). Bütün satırlar aynı anda ("Hemen", sunucunun saati) yazılır. Şubenin
+ * geri alınmamış sabitlemeleri integration_state'te tek kayıtta birikir (mergePinRecord), geri alma onunla kalemleri
+ * bulur. Kısmi sonuç hata değildir: yazılanlar, yazılamayanlar (nedeniyle) ve atlananlar döner.
  */
 
 export interface PinSeen {
@@ -37,6 +40,10 @@ export interface PinResult {
 /** Kalem artık sabitlenecek durumda değil (kendi fiyatı yazılmış) ya da geri alınmayacak: atlanır, hata sayılmaz */
 class Skip extends UserError {}
 
+/**
+ * Site aşamasında yeni kalem bu süreden sonra başlamaz (işin başından; yoldaki son istek en çok 8 sn sürer): panel
+ * aşaması ve geri almanın eşitlemesiyle birlikte sayfanın 60 saniyelik süresinde biter
+ */
 const DEADLINE_MS = 40_000;
 const SITE_CONCURRENCY = 4;
 
@@ -55,53 +62,62 @@ async function savePinRecord(branchId: string, value: PinRecord): Promise<void> 
     .onConflictDoUpdate({ target: s.integrationState.key, set: { value, updatedAt: new Date() } });
 }
 
+/** Sitenin zaman aşımı: yazım sitede yapılmış olabilir (yanıt gelmedi) */
+const timedOut = (e: unknown) => pushFailureOf(e)?.kind === "timeout";
+
 /**
  * Siteye bağlı kalemlerin yazımı: her kalem tek istek, sıra ve devre kesici toplu değişikliğinkiyle aynı (runSiteGroups).
- * `make` hata atarsa (Skip ya da UserError) kalem yazılmaz
+ * `write` hata atarsa (Skip ya da UserError) kalem yazılmaz. `onFailed`'in hatası denenmeyen kalemde null
  */
 async function runSite<T extends { id: string }>(
   items: readonly T[],
   write: (item: T) => Promise<{ name: string }>,
   out: PinResult,
   names: Map<string, string>,
-  onApplied: (item: T, name: string) => void,
-  onFailed: (item: T) => void,
+  on: { applied: (item: T, name: string) => void; skipped?: (item: T, e: Skip) => void; failed: (item: T, e: unknown) => void },
+  deadline: number,
 ): Promise<void> {
-  const started = Date.now();
+  if (!items.length) return;
+  const errors = new Map<T, unknown>();
   const run = await runSiteGroups(
     items.map((i) => [i]),
     async (item): Promise<SiteWriteOutcome> => {
       try {
         const w = await write(item);
-        onApplied(item, w.name);
+        on.applied(item, w.name);
         return { ok: true };
       } catch (e) {
         const name = names.get(item.id) ?? item.id;
         if (e instanceof Skip) {
           out.skipped.push({ name, reason: e.message });
+          on.skipped?.(item, e);
           return { ok: true };
         }
         const reason = e instanceof UserError ? e.message : "İşlem tamamlanamadı; tekrar deneyin";
         if (!(e instanceof UserError)) console.error("[sube-sabitle] site yazımı", e);
+        errors.set(item, e);
         return { ok: false, reason, failure: pushFailureOf(e) };
       }
     },
-    { concurrency: SITE_CONCURRENCY, deadline: started + DEADLINE_MS },
+    { concurrency: SITE_CONCURRENCY, deadline },
   );
+  // Yazılamayanlar ve denenmeyenler (devre kesici ya da süre; hatası yok)
   for (const f of run.failed) {
     out.failed.push({ name: names.get(f.item.id) ?? f.item.id, reason: f.reason });
-    onFailed(f.item);
+    on.failed(f.item, errors.has(f.item) ? errors.get(f.item) : null);
   }
   out.siteDown = run.siteDown;
 }
 
-/** Bağsız kalemlerin yazımı: tek işlemde, menü kilidi altında; kaleme özgü hata öteki kalemleri durdurmaz */
+/**
+ * Bağsız kalemlerin yazımı: tek işlemde, menü kilidi altında; kaleme özgü hata öteki kalemleri durdurmaz. Yazılanlar
+ * işlem kaydedildikten sonra bildirilir (işlem geri dönerse hiçbiri yazılmamıştır)
+ */
 async function runPanel<T extends { saleItemId: number }>(
   items: readonly T[],
   write: (tx: Parameters<typeof writePanelBranchRow>[0], item: T) => Promise<{ name: string }>,
   out: PinResult,
-  onApplied: (item: T, name: string) => void,
-  onFailed: (item: T) => void,
+  on: { applied: (item: T, name: string) => void; skipped?: (item: T, e: Skip) => void; failed: (item: T, e: UserError) => void },
 ): Promise<void> {
   if (!items.length) return;
   const named = await getDb()
@@ -114,65 +130,56 @@ async function runPanel<T extends { saleItemId: number }>(
       ),
     );
   const nameOf = (id: number) => named.find((n) => n.id === id)?.name ?? `Ürün #${id}`;
+  const applied: { item: T; name: string }[] = [];
+  const skipped: { item: T; e: Skip }[] = [];
+  const failed: { item: T; e: UserError }[] = [];
   await getDb().transaction(async (tx) => {
     await lockMenu(tx);
     for (const item of items) {
       try {
-        const w = await write(tx, item);
-        onApplied(item, w.name);
+        applied.push({ item, name: (await write(tx, item)).name });
       } catch (e) {
         // UserError yazımdan önce atılır (okuma ve denetim): işlem bozulmaz, öteki kalemler sürer
         if (!(e instanceof UserError)) throw e;
-        if (e instanceof Skip) out.skipped.push({ name: nameOf(item.saleItemId), reason: e.message });
-        else {
-          out.failed.push({ name: nameOf(item.saleItemId), reason: e.message });
-          onFailed(item);
-        }
+        if (e instanceof Skip) skipped.push({ item, e });
+        else failed.push({ item, e });
       }
     }
   });
+  for (const a of applied) on.applied(a.item, a.name);
+  for (const x of skipped) {
+    out.skipped.push({ name: nameOf(x.item.saleItemId), reason: x.e.message });
+    on.skipped?.(x.item, x.e);
+  }
+  for (const f of failed) {
+    out.failed.push({ name: nameOf(f.item.saleItemId), reason: f.e.message });
+    on.failed(f.item, f.e);
+  }
 }
 
 /**
  * Şubenin tabanı izleyen kalemlerini bugünkü fiyatlarıyla sabitler. Yalnız önizlemede görülen (`seen`) kalemler yazılır;
  * sunucu şubenin şu anki fiyatını yeniden hesaplar: görülenden farklıysa (bu arada Tuzla'nın fiyatı değişti) o kalem
- * yazılmaz, artık tabanı izlemiyorsa atlanır. Fiyat hiçbir kalemde değişmez (pinRow)
+ * yazılmaz, artık tabanı izlemiyorsa, şubede satılmıyorsa (menüden kaldırılmış) atlanır. Tuzla'nın zamanlı fiyatı
+ * panele henüz gelmemiş kalem (homeAhead) yazılmaz: şubeye eski taban yazılırdı. Fiyat hiçbir kalemde değişmez (pinRow).
+ * Zaman aşımına uğrayan site yazımı da kayda girer (`unsure`: sitede yapılmış olabilir; geri alma önce siteyle eşitler)
  */
 export async function pinBranchPrices(user: { name: string }, branchId: string, seen: PinSeen): Promise<PinResult> {
+  const deadline = Date.now() + DEADLINE_MS;
   const at = serverNow();
   const t = Date.parse(at);
   const out: PinResult = { at, applied: [], failed: [], skipped: [], siteDown: false };
-  const siteIds: string[] = [];
-  const panelIds: number[] = [];
   const actor = `${user.name} (Sabitleme)`;
   const names = new Map<string, string>();
-  await runSite(
-    seen.site,
-    (item) =>
-      writeBranchRow(
-        actor,
-        {
-          siteMenuId: item.id,
-          branch: branchId,
-          effectiveFrom: at,
-          make: (siteItem, rows) => {
-            names.set(item.id, siteItem.name);
-            const row = pinRow(siteItem, rows, t);
-            if (!row) throw new Skip("Şubenin kendi fiyatı zaten var");
-            if (!samePin(item, row)) throw new UserError(CHANGED_ERROR);
-            return row;
-          },
-        },
-        "sabitlenmedi",
-      ),
-    out,
-    names,
-    (item, name) => {
-      siteIds.push(item.id);
-      out.applied.push({ name, price: { M: item.M, L: item.L } });
-    },
-    () => {},
-  );
+  let record = await loadPinRecord(branchId);
+  const save = async (site: { id: string; unsure?: boolean }[], panel: { id: number }[]) => {
+    if (!site.length && !panel.length) return;
+    record = mergePinRecord(record, { at, by: user.name, site, panel });
+    await savePinRecord(branchId, record);
+  };
+
+  // Panel aşaması (tek işlem, hızlı): kaydı hemen yazılır
+  const panelDone: { id: number }[] = [];
   await runPanel(
     seen.panel,
     (tx, item) =>
@@ -181,7 +188,8 @@ export async function pinBranchPrices(user: { name: string }, branchId: string, 
         branchId,
         effectiveFrom: at,
         by: actor,
-        make: (base, rows) => {
+        make: (base, rows, member) => {
+          if (!member.onMenu) throw new Skip("Şubenin menüsünden kaldırılmış");
           const row = pinRow(base, rows, t);
           if (!row) throw new Skip("Şubenin kendi fiyatı zaten var");
           if (!samePin(item, row)) throw new UserError(CHANGED_ERROR);
@@ -189,66 +197,155 @@ export async function pinBranchPrices(user: { name: string }, branchId: string, 
         },
       }),
     out,
-    (item, name) => {
-      panelIds.push(item.saleItemId);
-      out.applied.push({ name, price: { M: item.M, L: item.L } });
+    {
+      applied: (item, name) => {
+        panelDone.push({ id: item.saleItemId });
+        out.applied.push({ name, price: { M: item.M, L: item.L } });
+      },
+      failed: () => {},
     },
-    () => {},
   );
-  if (siteIds.length || panelIds.length) await savePinRecord(branchId, { at, by: user.name, siteIds, panelIds, undoneAt: null });
+  await save([], panelDone);
+
+  // Site aşaması: yazılanlar (ve zaman aşımına uğrayanlar) ne olursa olsun kayda girer
+  const siteDone: { id: string; unsure?: boolean }[] = [];
+  try {
+    await runSite(
+      seen.site,
+      (item) =>
+        writeBranchRow(
+          actor,
+          {
+            siteMenuId: item.id,
+            branch: branchId,
+            effectiveFrom: at,
+            make: (siteItem, rows, homeRows) => {
+              names.set(item.id, siteItem.name);
+              if (!siteSellsAt(siteItem, branchId)) throw new Skip("Kalem bu şubede satılmıyor");
+              const row = pinRow(siteItem, rows, t);
+              if (!row) throw new Skip("Şubenin kendi fiyatı zaten var");
+              if (homeAhead(siteItem, homeRows, t)) throw new UserError(HOME_AHEAD_TEXT);
+              if (!samePin(item, row)) throw new UserError(CHANGED_ERROR);
+              return row;
+            },
+          },
+          "sabitlenmedi",
+        ),
+      out,
+      names,
+      {
+        applied: (item, name) => {
+          siteDone.push({ id: item.id });
+          out.applied.push({ name, price: { M: item.M, L: item.L } });
+        },
+        failed: (item, e) => {
+          if (e && timedOut(e)) siteDone.push({ id: item.id, unsure: true });
+        },
+      },
+      deadline,
+    );
+  } finally {
+    await save(siteDone, []);
+  }
   return out;
 }
 
 /**
- * Şubenin son sabitlemesini geri alır: sabitleme satırı hâlâ geçerli satırsa sabitlemeden önceki satır şimdi yeniden
- * yazılır (unpinPlan; kalem yine tabanı izler). Arada fiyatı değişen kaleme dokunulmaz. Geri alma kendisi geri alınmaz
+ * Yeniden denemek işe yarar mı: sitenin hatası (ağ, zaman aşımı, 5xx, 409), bağlantı ya da duyuru eksikliği, aynı
+ * saniyede iki satır. Kalem artık yoksa (GoneError) ya da kural reddettiyse hayır: kayıttan düşer, "Geri al" onu
+ * yeniden denemez
+ */
+function retryable(e: unknown): boolean {
+  if (e === null) return true;
+  if (e instanceof GoneError) return false;
+  if (!(e instanceof UserError)) return true;
+  return pushFailureOf(e) !== null || e.message === BRANCH_ROW_BUSY || e.message.startsWith("Site ");
+}
+
+/**
+ * Şubenin geri alınmamış sabitlemelerini geri alır: kalemin geçerli satırı sabitleme satırıysa sabitlemeden önceki
+ * satır şimdi yeniden yazılır (unpinPlan; kalem yine tabanı izler). Arada fiyatı değişen kaleme dokunulmaz. Zaman
+ * aşımına uğramış yazımı olan kayıtta önce siteyle eşitlenir (satır sitede yazıldıysa kopyaya gelir). Yeniden denenebilir
+ * hatası olan kalem kayıtta kalır ("Geri al" yalnız onları yeniden dener); kalmayınca kayıt geri alınmış olur. Geri alma
+ * kendisi geri alınmaz
  */
 export async function unpinBranchPrices(user: { name: string }, branchId: string): Promise<PinResult & { record: PinRecord }> {
+  const deadline = Date.now() + DEADLINE_MS;
   const record = await loadPinRecord(branchId);
-  if (!record || record.undoneAt) throw new UserError("Geri alınacak sabitleme yok; sayfayı yenileyin");
+  if (!record || record.undoneAt || (!record.site.length && !record.panel.length)) throw new UserError("Geri alınacak sabitleme yok; sayfayı yenileyin");
   const now = serverNow();
   const t = Date.parse(now);
   if (!(t > Date.parse(record.at))) throw new UserError("Sabitleme az önce yazıldı; bir saniye sonra tekrar deneyin");
+  if (record.site.some((e) => e.unsure)) {
+    try {
+      await syncSiteMenu("manual");
+    } catch (e) {
+      console.error("[sube-sabitle] geri alma öncesi eşitleme", e);
+    }
+  }
   const out: PinResult = { at: now, applied: [], failed: [], skipped: [], siteDown: false };
   const actor = `${user.name} (Sabitleme geri alındı)`;
   const names = new Map<string, string>();
-  const failedSite: string[] = [];
-  const failedPanel: number[] = [];
-  const plan = <R extends { priceMinor: number | null; priceMinorL: number; effectiveFrom: string }>(rows: readonly R[]) => {
-    const p = unpinPlan(rows, record.at, t);
+  // Kayıtta kalanlar: başta hepsi; yazılan, atlanan ve yeniden denenmeyecek kalem düşer (beklenmedik hatada kalanlar korunur)
+  const leftSite = new Map(record.site.map((e) => [e.id, e]));
+  const leftPanel = new Map(record.panel.map((e) => [e.id, e]));
+  const plan = <R extends { priceMinor: number | null; priceMinorL: number; effectiveFrom: string }>(rows: readonly R[], ats: readonly string[]) => {
+    const p = unpinPlan(rows, ats, t);
     if (p.kind === "skip") throw new Skip(p.reason);
     return p.row;
   };
-  await runSite(
-    record.siteIds.map((id) => ({ id })),
-    (item) =>
-      writeBranchRow(
-        actor,
-        {
-          siteMenuId: item.id,
-          branch: branchId,
-          effectiveFrom: now,
-          make: (siteItem, rows) => {
-            names.set(item.id, siteItem.name);
-            return plan(rows);
-          },
+  const finish = async () => {
+    const done = !leftSite.size && !leftPanel.size;
+    await savePinRecord(branchId, done ? { ...record, undoneAt: now } : { ...record, site: [...leftSite.values()], panel: [...leftPanel.values()] });
+  };
+  try {
+    await runPanel(
+      record.panel.map((e) => ({ saleItemId: e.id, ats: e.ats })),
+      (tx, item) => writePanelBranchRow(tx, { saleItemId: item.saleItemId, branchId, effectiveFrom: now, by: actor, make: (_base, rows) => plan(rows, item.ats) }),
+      out,
+      {
+        applied: (item, name) => {
+          leftPanel.delete(item.saleItemId);
+          out.applied.push({ name });
         },
-        "geri alınmadı",
-      ),
-    out,
-    names,
-    (_item, name) => out.applied.push({ name }),
-    (item) => failedSite.push(item.id),
-  );
-  await runPanel(
-    record.panelIds.map((saleItemId) => ({ saleItemId })),
-    (tx, item) => writePanelBranchRow(tx, { saleItemId: item.saleItemId, branchId, effectiveFrom: now, by: actor, make: (_base, rows) => plan(rows) }),
-    out,
-    (_item, name) => out.applied.push({ name }),
-    (item) => failedPanel.push(item.saleItemId),
-  );
-  // Yazılamayan kalem varsa kayıt yalnız onlarla açık kalır: "Geri al" yeniden denenebilir, geri alınmış kalem ikinci kez yazılmaz
-  const done = !failedSite.length && !failedPanel.length;
-  await savePinRecord(branchId, done ? { ...record, undoneAt: now } : { ...record, siteIds: failedSite, panelIds: failedPanel });
+        skipped: (item) => leftPanel.delete(item.saleItemId),
+        failed: (item, e) => {
+          if (!retryable(e)) leftPanel.delete(item.saleItemId);
+        },
+      },
+    );
+    await runSite(
+      record.site.map((e) => ({ id: e.id, ats: e.ats })),
+      (item) =>
+        writeBranchRow(
+          actor,
+          {
+            siteMenuId: item.id,
+            branch: branchId,
+            effectiveFrom: now,
+            make: (siteItem, rows) => {
+              names.set(item.id, siteItem.name);
+              return plan(rows, item.ats);
+            },
+          },
+          "geri alınmadı",
+        ),
+      out,
+      names,
+      {
+        applied: (item, name) => {
+          leftSite.delete(item.id);
+          out.applied.push({ name });
+        },
+        skipped: (item) => leftSite.delete(item.id),
+        failed: (item, e) => {
+          if (!retryable(e)) leftSite.delete(item.id);
+        },
+      },
+      deadline,
+    );
+  } finally {
+    await finish();
+  }
   return { ...out, record };
 }
