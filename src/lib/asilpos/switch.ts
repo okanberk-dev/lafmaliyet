@@ -128,7 +128,7 @@ export function daysUntilText(day: string, today: string): string | null {
 /**
  * Geçiş gününün bugün etkilediği yerler (onay penceresi ve belge bunu yazar). Her AsilPOS partisi kendi okuyucusunu
  * buraya ekler: liste kodun yaptığından fazlasını söylemez. Çok şube: geçiş günü bir kasanındır (`branchName`), son madde
- * hangi kasaların ModPOS'ta kaldığını söyler (`modposNames`); tahmini stok yalnız Marina'nın (`stockEstimate`)
+ * hangi kasaların ModPOS'ta kaldığını söyler (`modposNames`); tahmini stok her AsilPOS kasasında vardır (`stockEstimate`)
  */
 export function switchEffects(o: { branchName: string; modposNames: readonly string[]; stockEstimate: boolean }): string[] {
   const own = genitive(o.branchName);
@@ -156,7 +156,7 @@ const ASILPOS_SWITCH_COMMON: readonly string[] = [
   "Metinler bu günden itibaren eski kasa yerine AsilPOS der: Bugün'ün ve zilin akşam kasa satırı (AsilPOS'ta Günü kapat), Kasa raporu, e-posta ve WhatsApp karşılaştırmaları, kapalı gün kartı; aylık rapor etiketleri (Genel bakış, Gelir-gider, Tutarlılık, Ürünler, Analiz, dışa aktarım, Claude) ayın kasasıyla, geçiş ayında \"Kasa (eski kasa 1–9 · AsilPOS 10–30)\".",
 ];
 
-/** Tahmini stok (yalnız Marina'nın; src/lib/stock-estimate.ts) */
+/** Tahmini stok (her AsilPOS kasasının; metindeki ad kasanın adıyla değişir; src/lib/stock-estimate.ts) */
 const STOCK_EFFECT =
   "Marina'nın tahmini stoğu (Stok sayımı › Tahmini stok) bu günden itibaren AsilPOS'un satışlarını, ikram ve zayisini son ay sonu sayımından düşer; kritik eşiğe inen malzeme Genel bakış ve Bugün'de söylenir.";
 

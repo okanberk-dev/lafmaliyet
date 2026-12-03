@@ -401,6 +401,7 @@ test("'Yeniden sayılmalı' sayım anındaki birimle: KG sayılıp sonra adet'e 
 /** Tahmini stoğun testindeki Marina örneği (tests/stok-tahmini.test.ts base), faturasız (defter ST1-2'de fatura almaz) */
 function marina(): StockEstimateInput {
   return {
+    branchId: "marina",
     today: "2026-12-10",
     asilposFrom: "2026-11-22",
     receivedDays: ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-06", "2026-12-08", "2026-12-09"],

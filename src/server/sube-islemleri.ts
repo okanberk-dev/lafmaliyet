@@ -10,7 +10,6 @@ import type { KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { businessDate } from "@/lib/cash-report";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { addDays } from "@/lib/reminders";
-import { STOCK_ESTIMATE_BRANCH } from "@/lib/stock-estimate";
 import { posKeyState } from "@/server/asilpos/branch";
 import { loadKasaDurumu, loadSerbestBilgileri } from "@/server/asilpos/kasa-durumu";
 import { branchSettingsCloseError, resolveBranchSetting } from "@/server/branch-settings";
@@ -93,7 +92,7 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
           effects: switchEffects({
             branchName: branch.name,
             modposNames: rows.filter((b) => b.active && b.kind === "fiziksel" && b.posSource === "modpos").map((b) => b.name),
-            stockEstimate: id === STOCK_ESTIMATE_BRANCH,
+            stockEstimate: true,
           }),
           value: setting.value.switchDay,
           today,

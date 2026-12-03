@@ -243,16 +243,22 @@ describe("şube ayrımı parça 2: sızıntılar veritabanında", { skip: !SERVE
     assert.equal(await inScope(ALL_BRANCHES, () => handoverFirstDate()), "2026-10-03");
   });
 
-  test("raporlar: kaçak raporu yalnız Marina'da ya da Tümü'de; kayıp önleme seçili şubenin, kanalda yok", async () => {
+  test("raporlar: kaçak raporu seçili şubenin, Tümü'de şube sorulur; kayıp önleme seçili şubenin, kanalda yok", async () => {
     const { loadLeakReport } = await import("../src/server/data/kacak");
     const { loadLossSummary } = await import("../src/server/data/kayip-onleme");
     await signIn("tuzla");
     const leak = await loadLeakReport("2026-10", new Date("2026-11-27T12:00:00Z"));
-    assert.equal(leak.state, "baska-sube");
-    assert.equal(leak.selectedName, "Tuzla");
+    // Tuzla'nın kasası bu veritabanında eski kasa (geçiş günü yok): kendi raporu, "Bu şube için tahmini stok yok"
+    assert.equal(leak.state, "asilpos-yok");
+    assert.equal(leak.branchName, "Tuzla");
     assert.equal(STOCK_ESTIMATE_OTHER_BRANCH, "Bu şube için tahmini stok yok");
     await signIn("marina");
-    assert.notEqual((await loadLeakReport("2026-10", new Date("2026-11-27T12:00:00Z"))).state, "baska-sube");
+    const marinaLeak = await loadLeakReport("2026-10", new Date("2026-11-27T12:00:00Z"));
+    assert.equal(marinaLeak.branchName, "Marina");
+    assert.notEqual(marinaLeak.state, "sube-sec");
+    await signIn(ALL_BRANCHES);
+    assert.equal((await loadLeakReport("2026-10", new Date("2026-11-27T12:00:00Z"))).state, "sube-sec", "Tümü, iki kasa: şube sorulur");
+    await signIn("marina");
     const now = new Date("2026-11-27T12:00:00Z");
     assert.deepEqual((await loadLossSummary("2026-11", 1, now))?.branches.map((b) => b.id), ["marina"]);
     await signIn(ALL_BRANCHES);

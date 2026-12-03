@@ -332,6 +332,7 @@ test("fatura kaynağı: invoiceRef ve invoiceIdOfRef birbirinin tersi; fatura ol
 test("çapraz denetim (Marina): faturalı girdilerde defterin miktarı Tahmini stok'un miktarına eşit (iade dahil)", () => {
   const settings = { ...DEFAULT_SETTINGS, fire: 0.05, fireExcludesPackaging: true };
   const e: StockEstimateInput = {
+    branchId: "marina",
     today: "2026-12-10",
     asilposFrom: "2026-11-22",
     receivedDays: ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-06", "2026-12-08", "2026-12-09"],

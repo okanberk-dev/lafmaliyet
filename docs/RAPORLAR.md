@@ -3,7 +3,7 @@
 **Sahibe kısa özet.** Kenar çubuğunda Kâr & ödemeler'in altında **Raporlar** grubu var: dört ekran, hepsi yalnız
 yöneticinin. **Şube karşılaştırma** şubeleri ay ay yan yana koyar (ciro, fiş, ortalama sepet, kasa farkı, ikram, zayi,
 mal maliyeti, işçilik, gider, kâr). **İşçilik / ciro** personel maliyetinin ciroya oranını günlük, haftalık ve şube şube
-verir. **Kaçak raporu** Marina'nın ay sonu sayımını tahmini stokla karşılaştırır, farkı TL olarak ve en çok kaçan
+verir. **Kaçak raporu** seçili şubenin (Tuzla ve Marina aynı kuralla) ay sonu sayımını tahmini stokla karşılaştırır, farkı TL olarak ve en çok kaçan
 kalemlerle yazar. **Kayıp önleme** kasa farkını, kör sayımın sonradan değişmesini, iptali, ikramı ve indirimi kişiye göre
 gösterir. Hiçbir rapor yeni rakam
 uydurmaz: her rakam başka bir ekranın rakamıdır ve veri yoksa "bilinmiyor" yazar, sıfır değil.
@@ -85,20 +85,20 @@ hafta part-time'ın günleriyle sayılsaydı tek hücrenin öncesi ve sonrası (
 hafta) o kişinin günlük ücretini verirdi (`tests/iscilik-mudur-db.test.ts`). Ücreti yazılmamış tam zamanlı uyarıda
 kalır; part-time'ın vardiya bağlantısı müdürün oranını değiştirmediği için sorulmaz.
 
-## Kaçak raporu (Marina)
+## Kaçak raporu (şube başına)
 
-`/panel/raporlar/kacak`. Ayın son günündeki tahmini stok ([STOK-TAHMINI.md](STOK-TAHMINI.md); `loadStockEstimate(db,
+`/panel/raporlar/kacak`. Ayın son günündeki tahmini stok ([STOK-TAHMINI.md](STOK-TAHMINI.md); `loadStockEstimate(şube, db,
 now, { asOf })` ayın son günüyle: o ayın sayımı başlangıç sayılmaz, önceki ayların en yenisi sayılır) ile **ayın sayımı**
 karşılaştırılır.
 
 ```
 fark = ayın sayımı − tahmini stok
-tahmini = önceki sayım + Marina'ya gelen faturalı alış − AsilPOS satışının reçeteye göre tüketimi × (1 + genel fire) − zayi ve ikram
+tahmini = önceki sayım + şubeye gelen faturalı alış − AsilPOS satışının reçeteye göre tüketimi × (1 + genel fire) − zayi ve ikram
 TL = fark × malzemenin ay sonu birim maliyeti (Stok sayımı'nın fiyatı, `unitCostAtMonthEnd`, KDV hariç)
 ```
 
 - Eksi fark **kaçaktır** (rafta olması gerekenden az); genel fire tahminin içinde olduğundan kaçak, olağan firenin
-  üstündeki kayıptır. Artı fark **fazla**: çoğu kez Marina'ya işaretlenmemiş fatura ya da Tuzla'dan getirilen mal.
+  üstündeki kayıptır. Artı fark **fazla**: çoğu kez şubeye işaretlenmemiş fatura ya da öbür şubeden getirilen mal.
 - Ekranda kaçak, fazla ve net TL; **En çok kaçan kalemler** (ilk 10), **Fazla çıkanlar** ve bütün kalemler (açılır).
   Her satırda tahmini, sayılan, fark, birim maliyet, TL, tahmine oranı ve tahminin dökümü (hangi ayın sayımından, alış,
   satış, zayi / ikram).
@@ -106,9 +106,11 @@ TL = fark × malzemenin ay sonu birim maliyeti (Stok sayımı'nın fiyatı, `uni
   önce başlıyor) ve fiyatı olmayan (fark miktarla yazılır, TL toplamına girmez).
 - "Kaçak olduğundan büyük görünebilir" uyarısı: dönemde AsilPOS gün sonu gelmeyen gün (ayın son günü dahil; o günlerin
   satışı düşülmedi) ya da ürüne bağlanmamış / reçetesi boş satış ve zayi satırı (tüketimi düşülmedi).
-- Durumlar: Marina AsilPOS'a geçmediyse rapor yok; ay bitmediyse yok (ay sonu sayımı ay bitince); seçilen ay Marina'da
-  sayılmadıysa "sayım yok" ve Stok sayımı'na bağlantı; soldan Marina dışında bir şube seçiliyse "Bu şube için tahmini
-  stok yok" (`baska-sube`, ay seçicisi yok; şube ayrımı, 27 Kasım 2026). Seçicide Marina'nın sayıldığı bitmiş aylar.
+- **Şube** (3 Aralık 2026, TUT-1 PR-7): rapor seçili şubenin sayımı, tahmini stoğu ve faturalarıyla; önceden yalnız
+  Marina'nındı. "Tümü" ya da online kanal seçiliyken iki kasa açıksa önce şube sorulur (`sube-sec`, Stok sayımı gibi).
+- Durumlar: şube AsilPOS'a geçmediyse (geçiş günü yok) rapor yok, "Bu şube için tahmini stok yok" (`asilpos-yok`); ay
+  bitmediyse yok (ay sonu sayımı ay bitince); seçilen ay şubede sayılmadıysa "sayım yok" ve Stok sayımı'na bağlantı.
+  Seçicide şubenin sayıldığı bitmiş aylar.
 - **İlk rapor:** tahmin, AsilPOS satışlarının sayıldığı ilk günden sonra başlayan dönemde var. Marina 22 Kasım 2026'da
   AsilPOS'a geçtiği için Kasım sonu sayımı ilk başlangıçtır; ilk kaçak raporu **Aralık 2026** sonu sayımıyla çıkar.
 - Yalnız okur: stok sayımına, tahmine, FIFO'ya ve mal maliyetine yazmaz.

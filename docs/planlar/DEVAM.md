@@ -9,6 +9,17 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## TUT-1 PR-7 (3 Aralık 2026): tahmini stok ve Kaçak raporu şube başına (dal tut1-pr7-stok-sube-basina)
+
+Plan [tut-1-tutarlilik.md](tut-1-tutarlilik.md) F13 ve PR-7; belge [docs/STOK-TAHMINI.md](../STOK-TAHMINI.md); sürüm 0.24.0. `STOCK_ESTIMATE_BRANCH` ve
+`showsStockEstimate` kalktı: `loadStockEstimate(şube, db, now, opts)`, şube seçimi `pickStockBranch` (seçili şube; tek kasa açıksa o; "Tümü" ya da online kanalda
+iki kasa varsa `ask` → `BranchChooser`, Stok sayımı gibi). Tahmini stok ekranı, Kaçak raporu (`sube-sec`, `asilpos-yok`; `baska-sube` kalktı), kart
+(`loadStockAlert`: şube seçiliyse onun, "Tümü"de tahmini olan şubelerin kritik kalemleri şube adıyla), asistan `stok_tahmini` (`sube` parametresi, "Tümü"de şube
+istenir), eşik (`saveStockThreshold`/`refreshStockOnline` formun şubesini alır, `formBranch(…, "count", { requireExplicit })`), günlük site çekimi
+(`syncSiteSales` geçiş günü seçilmiş her kasanın ay kaydını çeker). Göç yok. Karar notları: Tuzla'nın stok defteriyle birleşmesi (ST1 hattı) bu PR'da
+yok; Tuzla'nın online siparişi site `branch=tuzla` demezse eski site kuralıyla (hepsi Tuzla'nın) sayılır. Testler: `tests/stok-tahmini-sube-db.test.ts` (yeni),
+`stok-tahmini.test.ts`, `kacak.test.ts`, `raporlar-db.test.ts` (Marina kapsamında), `asistan-okuma.test.ts`, `sube-ayrimi-*` güncellendi.
+
 ## EA-9.4 (3 Aralık 2026): gelen İADE e-faturası, satış carisi ve tedarikçi ayrımı (dal ea-9-4-iade-efatura)
 
 Tamlık denetimi S-19 (sitenin #318'i: kurumsal alıcıya TEMELFATURA). Bugünkü davranış kodla doğrulandı: gelen İADE / TEVKIFATIADE
