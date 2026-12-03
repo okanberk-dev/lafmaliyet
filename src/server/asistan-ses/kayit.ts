@@ -132,6 +132,39 @@ export async function ayMaliyeti(db: DB, now: Date): Promise<AyMaliyeti> {
   return { gorusme: Number(r?.n ?? 0), kredi: Number(r?.kredi ?? 0), usd: Number(r?.usd ?? 0), usdsuz: Number(r?.usdsuz ?? 0) };
 }
 
+/** Kırılımın ham satırı: İstanbul günü, kişi ve kanal başına toplam (Ayarlar › Asistan'ın maliyet ayrıntısı) */
+export interface KirilimSatiri {
+  /** YYYY-MM-DD (İstanbul) */
+  gun: string;
+  /** Kişinin adı (görüşmedeki; yoksa null) */
+  kisi: string | null;
+  kanal: "sesli" | "yazili" | null;
+  gorusme: number;
+  kredi: number;
+  usd: number;
+  usdsuz: number;
+}
+
+/** Bu ayın (İstanbul) görüşmeleri gün, kişi ve kanal başına; yalnız asistan_gorusmeleri (dış çağrı yok) */
+export async function ayKirilimSatirlari(db: DB, now: Date): Promise<KirilimSatiri[]> {
+  const g = s.asistanGorusmeleri;
+  const gun = sql<string>`to_char(${g.createdAt} at time zone 'Europe/Istanbul', 'YYYY-MM-DD')`;
+  const rows = await db
+    .select({
+      gun,
+      kisi: g.userName,
+      kanal: g.kanal,
+      n: count(),
+      kredi: sum(g.kredi),
+      usd: sum(g.usd),
+      usdsuz: sql<number>`count(*) filter (where ${g.usd} is null)`,
+    })
+    .from(g)
+    .where(gte(g.createdAt, ayBasi(now)))
+    .groupBy(gun, g.userName, g.kanal);
+  return rows.map((r) => ({ gun: r.gun, kisi: r.kisi, kanal: r.kanal, gorusme: Number(r.n ?? 0), kredi: Number(r.kredi ?? 0), usd: Number(r.usd ?? 0), usdsuz: Number(r.usdsuz ?? 0) }));
+}
+
 export type GorusmeSatiri = Omit<typeof s.asistanGorusmeleri.$inferSelect, "dokum">;
 
 /** Görüşmeler sayfasının listesi (en yeni önce; döküm yok) */
@@ -169,9 +202,15 @@ export async function gorusme(db: DB, id: number): Promise<typeof s.asistanGorus
   return r ?? null;
 }
 
-/** Saklama süresi (90 gün) dolan görüşme ve oturum satırlarını siler; silinen sayılar */
+/** Saklama sınırı: bu andan eski görüşme ve oturum satırları silinir (tam 90 × 24 saat önce) */
+export const saklamaSiniri = (now: Date) => new Date(now.getTime() - SAKLAMA_GUN * 24 * 60 * 60 * 1000);
+
+/**
+ * Saklama süresi (90 gün) dolan görüşme ve oturum satırlarını siler; silinen sayılar. Satır bütünüyle silinir: döküm, kişi
+ * adı ve rol de gider (ayın maliyeti için 90 gün yeter: kart yalnız bu ayı okur). Ses zaten hiç saklanmaz
+ */
 export async function asistanKayitlariniTemizle(db: DB, now: Date): Promise<{ gorusme: number; oturum: number }> {
-  const sinir = new Date(now.getTime() - SAKLAMA_GUN * 24 * 60 * 60 * 1000);
+  const sinir = saklamaSiniri(now);
   const g = await db.delete(s.asistanGorusmeleri).where(lt(s.asistanGorusmeleri.createdAt, sinir)).returning({ id: s.asistanGorusmeleri.id });
   const o = await db.delete(s.asistanOturumlari).where(lt(s.asistanOturumlari.createdAt, sinir)).returning({ id: s.asistanOturumlari.id });
   return { gorusme: g.length, oturum: o.length };
