@@ -344,7 +344,9 @@ istemci güvenli). İki yerde aynı metin görünür: **Ayarlar › Asistan** ka
 panonun "Sesli asistan" sekmesi; görüşme başlamadan tanıtım metninin altında katlanır not, tarayıcı deposu yok). Metin:
 yazılan ve söylenen ile panelden okunan yanıtların üçüncü taraf ses hizmetine (ElevenLabs) ve dil modeline gittiği; yazı
 dökümünün 90 gün saklanıp kendiliğinden silindiği, sesin saklanmadığı, dökümleri yalnız yöneticinin gördüğü; kişi başı
-ücret, maaş, PIN, ödemeler ve kasadan çıkan paranın asistana hiç verilmediği; ayrıntılı analiz için Panel asistanı. Görünen
+ücret, maaş ve maaş ödemeleri, PIN, ödeme listesi ve kasadan çıkan paranın asistana hiç verilmediği; kira ve fatura
+hatırlatıcıları ile tedarikçi faturalarının (tutar, vade, ödendi; `hatirlaticilar`, `faturalar` araçları) yöneticiye yanıt
+verirken asistana gittiği; ayrıntılı analiz için Panel asistanı. Görünen
 metinde işletme adı ve eski panel adı yok (testle kilitli: `tests/asistan-ses-pel5.test.ts`).
 
 ## Telaffuz sözlüğü
@@ -359,21 +361,28 @@ adımı). Ajanın Türkçe sesi İngilizce / İtalyanca menü sözcüklerini do�
 - **Biçim**: W3C PLS (`.pls`, `xml:lang="tr-TR"`), yalnız **alias** (Türkçe için phoneme güvenilir değil). Sözcük büyük-küçük
   harften bağımsız tekilleşir; her maddede verideki yazılışlar ile küçük ve baş harfi büyük biçimi bulunur; madde ve
   yazılış sırası verinin sırasından bağımsızdır (kod noktası sırası). Metin XML kaçışından geçer.
-- **Sabah işi** (`/api/cron/gunluk`, en çok 20 sn; sonucu yalnız yanıtta `body.telaffuz`: `kapali`, `bos`, `ayni`,
+- **Sabah işi** (`/api/cron/gunluk`, en çok 20 sn, kuyruğun 55 sn sınırını aşmadan; sonucu yalnız yanıtta `body.telaffuz`: `kapali`, `bos`, `ayni`,
   `yuklendi`, `hata`): `.pls` içeriğinin özeti (sha256) son yüklenenle aynıysa **ElevenLabs'e hiç çağrı yapılmaz** (istemci
-  bile kurulmaz). Farklıysa **tek sürüm** yüklenir: ilk kez `.pls` dosyasıyla yeni sözlük
+  bile kurulmaz). Farklıysa önce panelin ajanı okunur (ElevenLabs'te yoksa hiçbir şey yazılmaz, `hata`), sonra **tek sürüm**
+  yüklenir: ilk kez `.pls` dosyasıyla yeni sözlük
   (`POST /v1/pronunciation-dictionaries/add-from-file`), sonra aynı sözlüğe kuralların yeni sürümü
   (`POST /v1/pronunciation-dictionaries/{id}/set-rules`; sözlük ElevenLabs'te silinmişse yeniden oluşturulur). Ardından
   **yalnız panelin ajanının** (`ELEVENLABS_PANEL_AGENT_ID`) `conversation_config.tts.pronunciation_dictionary_locators` alanı
   yazılır (`PATCH /v1/convai/agents/{id}`): öteki sözlük bağları korunur, bu sözlüğün eski sürümü yenisiyle değişir; dil
   modeli ve ses modeli gönderilmez. Durum `integration_state` `asistan.telaffuz`'da (özet, sözlük ve sürüm kimliği, ajan,
-  madde sayısı, zaman; göç yok).
+  madde sayısı, zaman; göç yok). Sözlüğün kimliği **bağlamadan önce** boş özetle saklanır (ara durum): bağlama düşer ya da
+  adım kesilirse ertesi sabah aynı sözlüğe yeni sürüm yüklenir ve bu sözlüğün bağı yenisiyle değişir; ikinci sözlük
+  açılmaz, ajanda bağ birikmez.
 - **Atlanır**: asistan kapalıysa ya da ortam eksikse (`asistanSesAyariOku`) veya ajan kimliği yoksa `kapali`; bilinen
   sözcük yoksa `bos`. **Telefon ajanına hiçbir koşulda yazılmaz**: yazmalar kurulum betiğinin tek kapısından (`YazmaKapisi`)
   geçer; ajan kimliği yanlışlıkla telefon ajanınınkiyse hiçbir çağrı yapılmaz (`hata`).
-- **Hata fırlatmaz**: sonuç `hata` (durum kodu, hata adı ve ElevenLabs'in kısa iletisi; anahtar ve gövde yazılmaz), durum
-  yazılmaz, ertesi sabah yeniden denenir; sabah işinin geri kalanı etkilenmez.
-- Adlar değişince ElevenLabs'e üç çağrı gider (sürüm, ajanı okuma, ajana bağlama; sözlük ElevenLabs'te silinmişse dört); ajanın her güncellenmesi ajanın
+- **Hata fırlatmaz**: sonuç `hata` (durum kodu, hata adı ve ElevenLabs'in kısa iletisi; anahtar ve gövde yazılmaz), son
+  durum yazılmaz (yalnız yüklenen sözlüğün ara durumu), ertesi sabah yeniden denenir; sabah işinin geri kalanı etkilenmez.
+  Sonuç yalnız sabah işinin yanıtında (`body.telaffuz`) ve Vercel günlüğünde görünür; panelde uyarı yok.
+- **Anahtarın izni**: `ELEVENLABS_API_KEY` kısıtlı izinliyse sözlük için **Pronunciation Dictionaries: yazma** ve ajana
+  bağlamak için **Agents (ElevenLabs Agents): yazma** izni gerekir. İzin yoksa adım her sabah `HTTP 401` ya da `403` ile
+  `hata` döner ve sözlük hiç yüklenmez (asistan yine çalışır, yalnız sözcükleri düz okur).
+- Adlar değişince ElevenLabs'e üç çağrı gider (ajanı okuma, sürüm, ajana bağlama; sözlük ElevenLabs'te silinmişse dört); ajanın her güncellenmesi ajanın
   sürüm geçmişine bir satır ekler.
 
 ## Kurulum betiği
@@ -451,7 +460,7 @@ yazdığı kimlik) ve `ELEVENLABS_WEBHOOK_SECRET` (`--gizli-cikti` dosyasından 
 |---|---|
 | `AGENT_TOOL_SECRET` | Araç çağrısının gizli değeri (`X-Agent-Secret`); kurulum betiği ElevenLabs'e gizli değer olarak yükler |
 | `AGENT_SESSION_SECRET` | Oturum belirtecinin imza anahtarı |
-| `ELEVENLABS_API_KEY` | ElevenLabs hesabı: oturum ucunun imzalı adresi, sabah işinin telaffuz sözlüğü ve kurulum betiği |
+| `ELEVENLABS_API_KEY` | ElevenLabs hesabı: oturum ucunun imzalı adresi, sabah işinin telaffuz sözlüğü ve kurulum betiği. Kısıtlı anahtarda gereken izinler: Agents yazma, Pronunciation Dictionaries yazma (sözlük için; yoksa telaffuz adımı her sabah `hata`) |
 | `ELEVENLABS_PANEL_AGENT_ID` | Panelin ajanı: oturum ucu (yoksa 404), webhook'ta yalnız bu ajan saklanır, betik bununla bulur, telaffuz sözlüğü yalnız buna bağlanır (yoksa adım atlanır) |
 | `ELEVENLABS_WEBHOOK_SECRET` | Görüşme sonrası webhook'un imza gizlisi (yoksa ya da asistan kapalıysa webhook 404) |
 | `ASISTAN_SES_KOKU`, `ELEVENLABS_ARAC_GIZLI_KIMLIGI` | Yalnız betikler (isteğe bağlı; kök yoksa `APP_URL`) |

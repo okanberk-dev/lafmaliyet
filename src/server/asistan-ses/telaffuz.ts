@@ -15,7 +15,8 @@ import { hataIletisi, TELEFON_AJANI, YazmaKapisi, type Json } from "./kurulum";
  * - Sabah işi (`telaffuzEsitle`): özet son yüklenenle aynıysa ElevenLabs'e HİÇ çağrı yapılmaz; farklıysa tek sürüm yüklenir
  *   (ilk kez .pls dosyasıyla yeni sözlük, sonra aynı sözlüğe kuralların yeni sürümü), yalnız panelin ajanının
  *   (ELEVENLABS_PANEL_AGENT_ID) `conversation_config.tts.pronunciation_dictionary_locators` alanı güncellenir ve özet
- *   saklanır. Telefon ajanına (TELEFON_AJANI) hiçbir koşulda yazılmaz: kurulum betiğinin yazma kapısı (YazmaKapisi).
+ *   saklanır. Ajan önce okunur (yoksa hiçbir şey yazılmaz); sözlüğün kimliği bağlamadan önce boş özetle saklanır, böylece
+ *   yarıda kalan bir yükleme ertesi sabah yeni sözlük açmaz ve ajanda bağ biriktirmez. Telefon ajanına (TELEFON_AJANI) hiçbir koşulda yazılmaz: kurulum betiğinin yazma kapısı (YazmaKapisi).
  */
 
 /** ElevenLabs'teki sözlüğün adı (işletmeye özel değil) */
@@ -149,6 +150,7 @@ export function aliasKurallari(maddeler: readonly TelaffuzMaddesi[]): AliasKural
 
 /** Saklanan durum (integration_state `asistan.telaffuz`) */
 export interface TelaffuzDurumu {
+  /** Son bağlanan .pls'in özeti; boşsa ara durum (sözlük yüklendi, ajana bağlama bitmedi) */
   ozet: string;
   sozlukId: string;
   surumId: string;
@@ -163,7 +165,9 @@ export function telaffuzDurumuOf(v: unknown): TelaffuzDurumu | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const r = v as Record<string, unknown>;
   const metin = (x: unknown) => typeof x === "string" && x.length > 0 && x.length <= 200;
-  if (!metin(r.ozet) || !metin(r.sozlukId) || !metin(r.surumId) || !metin(r.ajanKimligi) || !metin(r.yuklendi)) return null;
+  // Özet boş olabilir: ara durum (sözlük yüklendi, bağlama bitmedi)
+  const ozetGecerli = typeof r.ozet === "string" && r.ozet.length <= 200;
+  if (!ozetGecerli || !metin(r.sozlukId) || !metin(r.surumId) || !metin(r.ajanKimligi) || !metin(r.yuklendi)) return null;
   return { ozet: r.ozet as string, sozlukId: r.sozlukId as string, surumId: r.surumId as string, ajanKimligi: r.ajanKimligi as string, adet: typeof r.adet === "number" ? r.adet : 0, yuklendi: r.yuklendi as string };
 }
 
@@ -227,6 +231,10 @@ export async function telaffuzEsitle(d: TelaffuzDeps): Promise<TelaffuzSonucu> {
 
     const istemci = d.istemci();
     const kapi = new YazmaKapisi(false);
+    // Önce ajan (okuma): yoksa hiçbir şey yazılmaz; yoksa her sabah yeni bir sözlük açılırdı
+    const mevcut = await istemci.ajaninSozlukleri(agentId);
+    if (!mevcut) return { durum: "hata", hata: "panelin ajanı bulunamadı (ELEVENLABS_PANEL_AGENT_ID)" };
+
     // Tek sürüm: sözlük varsa kuralların yeni sürümü; yoksa (ya da ElevenLabs'te silinmişse) .pls ile yeni sözlük
     let surum: { sozlukId: string; surumId: string } | null = null;
     let yeniSozluk = false;
@@ -246,10 +254,12 @@ export async function telaffuzEsitle(d: TelaffuzDeps): Promise<TelaffuzSonucu> {
       );
       yeniSozluk = true;
     }
+    // Ara durum: sözlüğün kimliği bağlamadan ÖNCE saklanır (özet boş: sonraki sabah "aynı" sayılmaz). Bağlama düşer ya da
+    // adım kesilirse ertesi sabah aynı sözlüğe yeni sürüm yüklenir ve bu sözlüğün bağı yenisiyle değişir: ikinci sözlük ve
+    // biriken bağ olmaz
+    await d.durumYaz({ ozet: "", sozlukId: surum.sozlukId, surumId: surum.surumId, ajanKimligi: agentId, adet: maddeler.length, yuklendi: d.now().toISOString() });
 
     // Yalnız panelin ajanı: öteki sözlük bağları korunur, bu sözlüğün eski sürümü yenisiyle değişir
-    const mevcut = await istemci.ajaninSozlukleri(agentId);
-    if (!mevcut) return { durum: "hata", hata: "panelin ajanı bulunamadı (ELEVENLABS_PANEL_AGENT_ID)" };
     const eskiKimlikler = new Set([surum.sozlukId, onceki?.sozlukId].filter(Boolean));
     const baglar = [
       ...mevcut.filter((x) => !eskiKimlikler.has(x.pronunciationDictionaryId)).map((x) => ({ pronunciationDictionaryId: x.pronunciationDictionaryId, ...(x.versionId ? { versionId: x.versionId } : {}) })),

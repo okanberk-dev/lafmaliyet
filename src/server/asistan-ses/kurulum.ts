@@ -292,7 +292,8 @@ export const HATA_ILETISI_EN_UZUN = 200;
 /**
  * ElevenLabs doğrulama hatasının kısa iletisi (DURDU satırında teşhis için; gövdenin geri kalanı yazılmaz): `detail` metinse
  * o, `detail.message` varsa o, FastAPI'nin `detail: [{ loc, msg }]` listesiyse alan ve ileti. İlk 200 karakter; 32 ve daha
- * uzun anahtara benzeyen dizi (ElevenLabs kimlikleri dışında) ve verilen gizli değerler "[gizli]" olur. Yoksa null
+ * uzun anahtara benzeyen dizi (ElevenLabs kimlikleri ve snake_case alan adları dışında; `sk_` her zaman) ve verilen gizli
+ * değerler "[gizli]" olur. Yoksa null
  */
 export function hataIletisi(e: unknown, gizliler: readonly (string | undefined)[] = []): string | null {
   const body = (e as { body?: unknown })?.body;
@@ -313,7 +314,12 @@ export function hataIletisi(e: unknown, gizliler: readonly (string | undefined)[
   }
   if (!m) return null;
   for (const g of gizliler) if (g && g.length >= 8) m = m.split(g).join("[gizli]");
-  m = m.replace(/[A-Za-z0-9_-]{32,}/g, (x) => (/^(agent|tool|sec|wh|pd)_/.test(x) ? x : "[gizli]"));
+  m = m.replace(/[A-Za-z0-9_-]{32,}/g, (x) => {
+    if (/^sk_/.test(x)) return "[gizli]";
+    // ElevenLabs kimlikleri ve snake_case alan adları (pronunciation_dictionary_locators gibi: yalnız küçük harf ve alt çizgi) kalır
+    if (/^(agent|tool|sec|wh|pd)_/.test(x) || /^[a-z]+(?:_[a-z]+)+$/.test(x)) return x;
+    return "[gizli]";
+  });
   m = m.replace(/\s+/g, " ").trim();
   return m.length > HATA_ILETISI_EN_UZUN ? `${m.slice(0, HATA_ILETISI_EN_UZUN - 1)}…` : m;
 }

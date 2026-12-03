@@ -1330,6 +1330,14 @@ test("kurulum (PEL-5): DURDU satırında ElevenLabs doğrulama hatasının kısa
   assert.ok(!m.includes(ARAC_GIZLI) && !m.includes("SIZMAMALI"), m);
   assert.match(m, /agent_2101m8x97jbdfdkv1at8k61tn7pf/);
   assert.match(m, /\[gizli\]/);
+  // ElevenLabs'in uzun snake_case alan adları maskelenmez (teşhis); sk_ anahtarı küçük harf ve alt çizgiyle de maskelenir
+  assert.equal(
+    hataIletisi(e({ detail: [{ loc: ["body", "conversation_config", "tts", "pronunciation_dictionary_locators", 0, "version_id"], msg: "Field required" }] }, 422)),
+    "conversation_config.tts.pronunciation_dictionary_locators.0.version_id: Field required",
+  );
+  assert.equal(hataIletisi(e({ detail: { message: "Too many pronunciation_dictionary_locators" } })), "Too many pronunciation_dictionary_locators");
+  assert.equal(hataIletisi(e({ detail: { message: `bad key sk_${"a".repeat(48)}` } })), "bad key [gizli]");
+  assert.equal(hataIletisi(e({ detail: { message: `bad key sk_${"0123456789abcdef".repeat(3)}` } })), "bad key [gizli]");
   // Kurulumun DURDU satırı bu iletiyi kullanır; betiğin son yakalayıcısı gövde yazmaz
   assert.match(read("src/server/asistan-ses/kurulum.ts"), /const ileti = hataIletisi\(e, \[s\.aracGizlisi\]\);/);
 });

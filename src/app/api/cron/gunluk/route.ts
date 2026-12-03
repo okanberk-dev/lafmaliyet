@@ -169,7 +169,8 @@ export async function GET(request: NextRequest) {
     );
   // Asistanın telaffuz sözlüğü (docs/ASISTAN-SES.md › Telaffuz sözlüğü): adlar (şube, işletme, ürün, kategori) değiştiyse
   // sözlüğün tek sürümü yüklenir ve yalnız panelin ajanına bağlanır; aynıysa ElevenLabs'e hiç çağrı yok. Asistan kapalıysa ya
-  // da ortam eksikse sessizce atlanır. En çok 20 sn, sonucu yalnız yanıtta (body.telaffuz); iş adımı değil, aksarsa ertesi gün
+  // da ortam eksikse sessizce atlanır. En çok 20 sn (kuyruğun 55 sn sınırından ölçülür; tailStepDeadline 8 sn'ye keserdi: ilk
+  // yükleme ElevenLabs'e art arda üç çağrı yapar), sonucu yalnız yanıtta (body.telaffuz); iş adımı değil, aksarsa ertesi gün
   const telaffuzTask = () =>
     capped<string>(
       asistanTelaffuzGuncelle(new Date())
@@ -182,7 +183,7 @@ export async function GET(request: NextRequest) {
           console.error("[asistan-ses] telaffuz", e.name);
           return "hata";
         }),
-      Math.min(20_000, tailStepDeadline(jobStart) - Date.now()),
+      Math.min(20_000, jobStart + JOB_TAIL_DEADLINE_MS - Date.now()),
       "süre doldu",
     );
   // Anahtar uyumu (docs/ASILPOS.md › Anahtar değişimi): Uzaktan ve site panelin kasalara dağıttığı anahtarı kabul ediyor

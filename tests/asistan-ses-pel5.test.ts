@@ -100,6 +100,8 @@ test("telaffuz: saklanan durum bozuksa null (ilk yükleme gibi)", () => {
   assert.equal(telaffuzDurumuOf([]), null);
   assert.equal(telaffuzDurumuOf({ ...iyi, sozlukId: "" }), null);
   assert.equal(telaffuzDurumuOf({ ...iyi, ozet: 5 }), null);
+  // Boş özet: ara durum (sözlük yüklendi, bağlama bitmedi); sözlüğün kimliği korunur
+  assert.deepEqual(telaffuzDurumuOf({ ...iyi, ozet: "" }), { ...iyi, ozet: "" });
   assert.equal(telaffuzDurumuOf({ ...iyi, adet: "x" })?.adet, 0);
 });
 
@@ -177,9 +179,10 @@ test("telaffuz adımı: ilk yükleme .pls ile tek sözlük; yalnız panelin ajan
   assert.deepEqual(r, { durum: "yuklendi", adet: 4, yeniSozluk: true });
   assert.deepEqual(
     el.cagrilar.map((c) => `${c.yontem} ${c.hedef}`),
-    [`sozlukOlustur ${SOZLUK_ADI}`, `ajaninSozlukleri ${AJAN}`, `ajanaBagla ${AJAN}`],
+    [`ajaninSozlukleri ${AJAN}`, `sozlukOlustur ${SOZLUK_ADI}`, `ajanaBagla ${AJAN}`],
+    "önce ajan okunur (yoksa hiçbir şey yazılmaz)",
   );
-  assert.match(el.cagrilar[0].govde as string, /<grapheme>Cappuccino<\/grapheme>\n {4}<grapheme>cappuccino<\/grapheme>\n {4}<alias>kapuçino<\/alias>/);
+  assert.match(el.cagrilar[1].govde as string, /<grapheme>Cappuccino<\/grapheme>\n {4}<grapheme>cappuccino<\/grapheme>\n {4}<alias>kapuçino<\/alias>/);
   assert.deepEqual(el.ajanlar.get(AJAN), [
     { pronunciationDictionaryId: "pd_baska", versionId: "v_baska" },
     { pronunciationDictionaryId: "pd_1", versionId: "pd_1_v1" },
@@ -187,7 +190,8 @@ test("telaffuz adımı: ilk yükleme .pls ile tek sözlük; yalnız panelin ajan
   assert.deepEqual(el.cagrilar[2].govde, { conversationConfig: { tts: { pronunciationDictionaryLocators: el.ajanlar.get(AJAN) } } }, "ajanın yalnız sözlük bağları yazılır");
   assert.deepEqual(el.ajanlar.get(TELEFON_AJANI), [{ pronunciationDictionaryId: "pd_tel", versionId: "v_tel" }]);
   assert.ok(!JSON.stringify(el.cagrilar).includes(TELEFON_AJANI));
-  assert.equal(durum.yazma, 1);
+  assert.equal(durum.yazma, 2, "ara durum (boş özet, bağlamadan önce) ve son durum");
+  assert.match(durum.d!.ozet, /^[0-9a-f]{64}$/);
   assert.deepEqual({ ...durum.d!, ozet: "" }, { ozet: "", sozlukId: "pd_1", surumId: "pd_1_v1", ajanKimligi: AJAN, adet: 4, yuklendi: "2026-12-03T03:00:00.000Z" });
 });
 
@@ -202,13 +206,13 @@ test("telaffuz adımı: adlar değişmeyince ElevenLabs'e HİÇ çağrı yok (is
   assert.deepEqual(await telaffuzEsitle(d), { durum: "ayni", adet: 4 });
   assert.equal(el.cagrilar.length, ilk);
   assert.equal(durum.kurulum, kurulum, "istemci kurulmaz");
-  assert.equal(durum.yazma, 1);
+  assert.equal(durum.yazma, 2);
   // Bilinen bir sözcük eklendi: aynı sözlüğe kuralların yeni sürümü (yeni sözlük yok), tek bağlama
   menuyuDegistir([...MENU, "Mocha Frappe"]);
   const r = await telaffuzEsitle(d);
   assert.deepEqual(r, { durum: "yuklendi", adet: 6, yeniSozluk: false });
   const yeni = el.cagrilar.slice(ilk);
-  assert.deepEqual(yeni.map((c) => `${c.yontem} ${c.hedef}`), ["kurallariYaz pd_1", `ajaninSozlukleri ${AJAN}`, `ajanaBagla ${AJAN}`]);
+  assert.deepEqual(yeni.map((c) => `${c.yontem} ${c.hedef}`), [`ajaninSozlukleri ${AJAN}`, "kurallariYaz pd_1", `ajanaBagla ${AJAN}`]);
   assert.deepEqual(el.ajanlar.get(AJAN), [
     { pronunciationDictionaryId: "pd_baska", versionId: "v_baska" },
     { pronunciationDictionaryId: "pd_1", versionId: "pd_1_v2" },
@@ -256,19 +260,31 @@ test("telaffuz adımı: kapalıyken, ajan kimliği yokken ya da bilinen ad yokke
   assert.equal(b.durum.kurulum, 0);
 });
 
-test("telaffuz adımı: hata fırlatmaz, 'hata' döner (durum kodu ve kısa ileti; anahtar yok); durum yazılmaz, ertesi gün yeniden denenir", async () => {
+test("telaffuz adımı: hata fırlatmaz, 'hata' döner (durum kodu ve kısa ileti; anahtar yok); ertesi gün yeniden denenir, ikinci sözlük ve biriken bağ yok", async () => {
   const hata = Object.assign(new Error(`Status code: 400 ${API_ANAHTARI}`), { statusCode: 400, body: { detail: { status: "invalid", message: "Dictionary rules are invalid" } } });
-  for (const yontem of ["sozlukOlustur", "ajaninSozlukleri", "ajanaBagla"]) {
+  for (const yontem of ["ajaninSozlukleri", "sozlukOlustur", "ajanaBagla"]) {
     const el = new SahteTelaffuz();
     el.hata = { yontem, e: hata };
     const { d, durum } = deps(el);
     const r = await telaffuzEsitle(d);
     assert.deepEqual(r, { durum: "hata", hata: "HTTP 400 Error: Dictionary rules are invalid" }, yontem);
-    assert.equal(durum.yazma, 0, yontem);
     assert.ok(!JSON.stringify(r).includes(API_ANAHTARI));
-    // Hata kalkınca ertesi çalıştırma yükler
+    if (yontem === "ajanaBagla") {
+      // Sözlük yüklendi, bağlama düştü: kimliği boş özetle saklandı (ertesi sabah "aynı" sayılmaz)
+      assert.equal(durum.yazma, 1, yontem);
+      assert.equal(durum.d!.ozet, "", yontem);
+      assert.equal(durum.d!.sozlukId, "pd_1", yontem);
+    } else {
+      assert.equal(durum.yazma, 0, yontem);
+      assert.equal(el.sozlukler.size, 0, `${yontem}: sözlük açılmadı`);
+    }
+    // Hata kalkınca ertesi çalıştırma yükler; ElevenLabs'te tek sözlük, ajanda bu sözlükten tek bağ
     el.hata = null;
     assert.equal((await telaffuzEsitle(d)).durum, "yuklendi", yontem);
+    assert.equal(el.sozlukler.size, 1, `${yontem}: sözlük sayısı 1`);
+    const bag = el.ajanlar.get(AJAN)!;
+    assert.deepEqual(bag.map((x) => x.pronunciationDictionaryId), ["pd_baska", "pd_1"], yontem);
+    assert.equal((await telaffuzEsitle(d)).durum, "ayni", yontem);
   }
   // Veritabanı okunamazsa da fırlatmaz
   const el = new SahteTelaffuz();
@@ -284,13 +300,54 @@ test("telaffuz adımı: hata fırlatmaz, 'hata' döner (durum kodu ve kısa ilet
   assert.match((r3 as { hata: string }).hata, /panelin ajanı bulunamadı/);
 });
 
+test("telaffuz adımı: yarıda kalan yükleme birikmez (ajan yokken sözlük açılmaz; son durum yazılamazsa sonraki sabahlar aynı sözlüğe sürüm yükler)", async () => {
+  // Ajan kimliği yanlış: beş sabah boyunca hiç sözlük açılmaz, yalnız ajan okunur
+  const e1 = new SahteTelaffuz();
+  e1.ajanlar.delete(AJAN);
+  const t1 = deps(e1);
+  for (let i = 0; i < 5; i++) assert.equal((await telaffuzEsitle(t1.d)).durum, "hata");
+  assert.equal(e1.sozlukler.size, 0);
+  assert.deepEqual([...new Set(e1.cagrilar.map((c) => c.yontem))], ["ajaninSozlukleri"]);
+  assert.equal(t1.durum.yazma, 0);
+
+  // Bağlama başarılı ama son durum yazılamıyor (adım kesildi, veritabanı hatası): ara durum sözlüğü tanıtır
+  const e2 = new SahteTelaffuz();
+  const t2 = deps(e2);
+  const yazilan: TelaffuzDurumu[] = [];
+  let durum: TelaffuzDurumu | null = null;
+  t2.d.durumOku = async () => durum;
+  t2.d.durumYaz = async (x) => {
+    yazilan.push(x);
+    if (x.ozet) throw new Error("veritabanı yok");
+    durum = x;
+  };
+  for (let i = 0; i < 3; i++) assert.equal((await telaffuzEsitle(t2.d)).durum, "hata");
+  assert.equal(e2.sozlukler.size, 1, "tek sözlük");
+  assert.deepEqual(e2.ajanlar.get(AJAN), [
+    { pronunciationDictionaryId: "pd_baska", versionId: "v_baska" },
+    { pronunciationDictionaryId: "pd_1", versionId: "pd_1_v3" },
+  ], "bu sözlükten tek bağ (en yeni sürüm)");
+  assert.deepEqual(e2.cagrilar.filter((c) => c.yontem === "sozlukOlustur").length, 1);
+  assert.ok(yazilan.filter((x) => x.ozet === "").length === 3);
+  // Durum yeniden yazılabilince adım biter, ertesi sabah çağrı yok
+  t2.d.durumYaz = async (x) => void (durum = x);
+  assert.equal((await telaffuzEsitle(t2.d)).durum, "yuklendi");
+  const n = e2.cagrilar.length;
+  assert.deepEqual(await telaffuzEsitle(t2.d), { durum: "ayni", adet: 4 });
+  assert.equal(e2.cagrilar.length, n);
+  assert.equal(e2.sozlukler.size, 1);
+  assert.ok(!JSON.stringify(e2.cagrilar).includes(TELEFON_AJANI));
+});
+
 test("sabah işi: telaffuz adımı süre sınırlı, hatası yakalanır (işin geri kalanı sürer); adlar panelin verisinden; ajan kimliği ortamdan", () => {
   const cron = read("src/app/api/cron/gunluk/route.ts");
   assert.match(cron, /import \{ asistanTelaffuzGuncelle \} from "@\/server\/asistan-ses\/telaffuz-sunucu";/);
   const gorev = cron.slice(cron.indexOf("const telaffuzTask"), cron.indexOf("const telaffuzTask") + 700);
   assert.match(gorev, /capped<string>\(/);
   assert.match(gorev, /\.catch\(\(e: Error\) => \{/);
-  assert.match(gorev, /Math\.min\(20_000, tailStepDeadline\(jobStart\) - Date\.now\(\)\)/);
+  // 20 sn kuyruğun 55 sn sınırından ölçülür (tailStepDeadline adımı 8 sn'ye keserdi)
+  assert.match(gorev, /Math\.min\(20_000, jobStart \+ JOB_TAIL_DEADLINE_MS - Date\.now\(\)\)/);
+  assert.doesNotMatch(gorev, /tailStepDeadline/);
   assert.match(cron, /telaffuzTask\(\),\n\s*asistanTask\(\),/);
   assert.match(cron, /hatalar, anahtar, asistan, telaffuz, mutabakat/);
   const sunucu = read("src/server/asistan-ses/telaffuz-sunucu.ts");
@@ -382,7 +439,8 @@ test("telaffuz SDK katmanı (gerçek SDK, sahte fetch): yollar ve alan adları; 
   assert.deepEqual(await telaffuzEsitle(d), { durum: "yuklendi", adet: 1, yeniSozluk: true });
   assert.deepEqual(
     istekler.map((i) => `${i.yontem} ${i.yol}`),
-    ["POST /v1/pronunciation-dictionaries/add-from-file", `GET /v1/convai/agents/${AJAN}`, `PATCH /v1/convai/agents/${AJAN}`],
+    [`GET /v1/convai/agents/${AJAN}`, "POST /v1/pronunciation-dictionaries/add-from-file", `PATCH /v1/convai/agents/${AJAN}`],
+    "önce ajan okunur",
   );
   assert.deepEqual(istekler[2].govde, { conversation_config: { tts: { pronunciation_dictionary_locators: [{ pronunciation_dictionary_id: "pd_baska", version_id: "v_b" }, { pronunciation_dictionary_id: "pd_1", version_id: "v_1" }] } } });
   istekler.length = 0;
@@ -485,6 +543,10 @@ test("aydınlatma metni: tek kaynak; Ayarlar › Asistan'da ve asistan sekmesind
   assert.match(metin, /ses kaydı saklanmaz/);
   assert.match(metin, /üçüncü taraf ses hizmetine \(ElevenLabs\)/);
   assert.match(metin, /maaş/);
+  // Paylaşılan veri olduğundan az gösterilmez: "ödemeler" toptan verilmez denmez (hatırlatıcılar ve faturalar tutarıyla gider)
+  assert.doesNotMatch(metin, /ödemeler(?![a-zçğıöşü])/i);
+  assert.match(metin, /Kira ve fatura hatırlatıcıları/);
+  assert.match(metin, /tedarikçi faturaları/);
   assert.ok(Object.isFrozen(ASISTAN_KVKK_METNI));
   const kaynak = read("src/lib/asistan-kvkk.ts");
   assert.doesNotMatch(kaynak, /^import /m, "istemci güvenli: hiçbir modül içe aktarmaz");

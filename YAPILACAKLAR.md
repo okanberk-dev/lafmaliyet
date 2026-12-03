@@ -20,7 +20,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   `saklamaSiniri` ile kilitli (90 gün; ses saklanmaz). Aydınlatma metni tek kaynak (`src/lib/asistan-kvkk.ts`), Ayarlar ›
   Asistan'da ve sesli asistan sekmesinde. Kurulum betiği: var olan ajanın dil modeli ve ses modeli yalnız `--llm` / `--tts`
   ile değişir; ajan adımı düşünce kalan yetim araçlar yeniden kullanılır; `DURDU` satırında ElevenLabs'in kısa iletisi.
-  **[Sahip]** Yayından sonra kurulum betiği gerekmez (sözlük sabah işiyle gelir); betik yeniden çalıştırılırsa önce `--kuru`.
+  **[Sahip]** Yayından sonra kurulum betiği gerekmez (sözlük sabah işiyle gelir); ancak `ELEVENLABS_API_KEY` kısıtlı
+  olduğu için ElevenLabs'te anahtara **Pronunciation Dictionaries: yazma** izni verilmeli (yoksa adım her sabah `hata`,
+  yalnız `body.telaffuz`'da görünür); betik yeniden çalıştırılırsa önce `--kuru`.
 - **EL1 PEL-4: asistanın eksik okuma araçları ve Onaylar'a fiyat önerisi** (3 Aralık; dal `el1-pel4-araclar`; sürüm 0.26.0;
   [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Rol matrisi, Fiyat önerisi): 10 okuma aracı (`gelir_gider`, `faturalar`, `receteler`,
   `kacak_kayip`, `hammadde_stok`, `zayi`, `onaylar_bekleyen`, `hatirlaticilar`, `ozel_gunler`, `neden_dustu`; mevcut okuma işlevlerini
