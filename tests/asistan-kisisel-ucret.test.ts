@@ -228,16 +228,12 @@ const ORNEK = {
   ad: "Kaya Un Değirmeni",
   kisi: "Efe",
   not: "Bu gün için planlı çalışan yok.",
-  notlar: ["Ali Yıldız avans 2.222"],
-  aciklama: "Selin Ak 1.500",
-  açıklama: "Selin Ak 1.500",
-  Aciklama: "Selin Ak 1.500",
   ayrinti: "Efe · Z 12.400 ₺ · Not: Mehmet Kaya'ya 2.500 TL avans",
   kasaSayimi: { acilis: 500, acilisFarki: 0, nakitSatis: 3_100, girenNakit: 0, harcama: 2_222, teslim: 1_000, olmasiGerekenNakit: 378, sayilanNakit: 378, kasaFarki: 0, durum: "tuttu" },
   toplam: { zToplam: 12_400, gunIcindeGiren: 0, gunIcindeCikan: 2_222, teslimEdilen: 1_000 },
   basliklar: [{ baslik: "Onaylar", satirlar: [] }],
   hatirlaticilarim: [{ baslik: "Mehmet'e 3.000 ₺ avans", gun: TODAY, saat: "10:30" }],
-  ic: [{ urun: "Mocha", aciklama: "Ali Yıldız avans" }],
+  ic: [{ urun: "Mocha", harcama: 2_222 }],
 };
 
 test("ortak süzgeç: her araçta serbest metin alanları ve kasa çıkışı düşer; ürün, hammadde, kategori, şube, tedarikçi adları kalır", () => {
@@ -246,7 +242,8 @@ test("ortak süzgeç: her araçta serbest metin alanları ve kasa çıkışı d�
     const text = JSON.stringify(v);
     for (const k of ["urun", "hammadde", "kategori", "sube", "tedarikci", "ad", "kisi"] as const) assert.equal(v[k], ORNEK[k], `${arac} ${k}`);
     assert.equal(v.ic[0].urun, "Mocha", arac);
-    for (const k of ["notlar", "aciklama", "açıklama", "Aciklama"]) assert.equal(k in v, false, `${arac} ${k}`);
+    // İç nesnede de kasa çıkışı düşer
+    assert.deepEqual(Object.keys(v.ic[0]), ["urun"], `${arac} iç nesne`);
     assert.equal(v.ayrinti, "Efe · Z 12.400 ₺", `${arac}: ayrıntıdaki not`);
     // Kasa sayımından yalnız kasa farkı ve durumu (açılış zinciri de düşer); toplamda yalnız Z
     assert.deepEqual(Object.keys(v.kasaSayimi).sort(), ["durum", "kasaFarki", "kasaFarkiOkunur"], arac);
@@ -291,18 +288,23 @@ test("ortak süzgeç: her araçta serbest metin alanları ve kasa çıkışı d�
 });
 
 test("ortak süzgeç: ölü alan adı yok; her ad panelin okuma araçlarının çıktısında geçer", () => {
+  // Yalnız bu kanalın araçlarının kaynağı: ödemeler ve tedarikçi ayrıntısı (payments.ts, suppliers.ts) bu kanalda yok
+  // (PANELDE_KALAN). Ay özeti bu kanalda dar (kisisel-ucret.ts › sesAyOzeti): month.ts'in tahmin notları gelmez
   const kaynak = [
     "src/server/ai/assistant/read-tools.ts",
     "src/lib/mcp/answers/cash.ts",
-    "src/lib/mcp/answers/month.ts",
-    "src/lib/mcp/answers/payments.ts",
-    "src/lib/mcp/answers/suppliers.ts",
+    "src/lib/mcp/answers/search.ts",
+    "src/lib/mcp/answers/products.ts",
+    "src/lib/mcp/answers/prices.ts",
+    "src/lib/kisisel-ucret.ts",
   ]
     .map(read)
     .join("\n");
   const anahtarlar = new Set([...kaynak.matchAll(/(?<![\p{L}\w.])([A-Za-zçğıöşüÇĞİÖŞÜ]+)\??:\s/gu)].map((m) => m[1].toLocaleLowerCase("tr-TR").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
   for (const k of [...SERBEST_METIN_ALANLARI, ...KASA_CIKIS_ALANLARI, ...Object.keys(BAGLAMLI_SERBEST_METIN), ...Object.values(BAGLAMLI_SERBEST_METIN).flat()]) assert.ok(anahtarlar.has(k), `ölü ad: ${k}`);
-  assert.deepEqual([...SERBEST_METIN_ALANLARI], ["not", "notlar", "aciklama"]);
+  // PEL-2: `notlar` ve `aciklama` çıktı (bu kanalın hiçbir aracı döndürmüyor: yalnız ödemeler, tedarikçi ayrıntısı, Paraşüt
+  // bekleyenleri ve dar ay özetinin vermediği tahmin notları); gerçekten dönen hiçbir alan süzgeçten çıkmadı
+  assert.deepEqual([...SERBEST_METIN_ALANLARI], ["not"]);
   assert.deepEqual([...KASA_CIKIS_ALANLARI].sort(), ["acilis", "acilisfarki", "girennakit", "gunicindecikan", "gunicindegiren", "harcama", "nakitsatis", "olmasigerekennakit", "sayilannakit", "teslim", "teslimedilen"]);
 });
 

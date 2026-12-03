@@ -404,7 +404,7 @@ function SerbestDialog({ branch, bilgi, releaseAction, onClose }: { branch: Bran
             tone="bad"
             size="sm"
             title={canliBaslik(branch.name)}
-            text="Serbest bırakınca bugünkü kasa gün sonunu ladmin'e gönderemez. Yalnız kasa bilgisayarı değişiyorsa ya da kasa kayıpsa devam edin."
+            text="Serbest bırakınca bugünkü kasa gün sonunu Asil yönetim paneline gönderemez. Yalnız kasa bilgisayarı değişiyorsa ya da kasa kayıpsa devam edin."
           />
         ) : null}
         {bilgi.anahtarOrtamda ? (
@@ -640,7 +640,7 @@ export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: Kur
           <li>Bağlantıyı kasa bilgisayarında açın ve dosyayı indirin.</li>
           <li>İnen dosyayı çalıştırın; AsilPOS kurulur ve açılır.</li>
           <li>Kasa ilk açılışta bu şubeye kendiliğinden bağlanır ve deneme modunda başlar.</li>
-          <li>Gerçek kullanıma geçerken kasa ladmin girişi isterse {giris} hesabıyla girin.</li>
+          <li>Gerçek kullanıma geçerken kasa Asil yönetim paneli girişi isterse {giris} hesabıyla girin.</li>
         </ol>
         {sonuc.account === "acildi" ? <p className="text-[13px] text-ink-mute">Şubenin panel hesabı açıldı; davet bağlantısı aynı e-postada.</p> : null}
       </div>

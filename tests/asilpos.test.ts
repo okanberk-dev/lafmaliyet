@@ -907,7 +907,7 @@ test("Zil: sayılan AsilPOS gününün açık reddi bir satır (gün ve neden ba
   // Gövde: gün, ne oldu, ne yapılacağı (AsilPOS'tan elle Gönder)
   assert.equal(rows[0].body.replace(/\s/g, " "), "25 Kasım: panelde Z 127 kayıtlı, AsilPOS Z 128 gönderdi. AsilPOS'taki doğruysa Ayarlar › AsilPOS'ta bu günün kaydını silin, sonra AsilPOS'tan o günü Gönder'e basın.");
   assert.match(rows[1].body, /^24\sKasım: ilk sorunlu alan lines\.0\.qty\. .*Gönder'e basın\.$/);
-  assert.match(rows[2].body, /^23\sKasım: AsilPOS "tuzla" için gönderdi, panel "marina" bekliyor\. AsilPOS'ta Yönetim › Ayarlar ve yedek › Şube'yi düzeltin/);
+  assert.match(rows[2].body, /^23\sKasım: AsilPOS "tuzla" için gönderdi, panel "marina" bekliyor\. AsilPOS'ta Yönetim › Ayarlar ve yedek › Şube kimliğini düzeltin/);
   // Aynı gün aynı nedenle yeniden reddedilince (yeni an) kimlik aynı: satır yinelenmez; başka neden yeni satır
   const again = rejectionBells({ rejections: { ...rejections, "2026-11-25": rej("2026-11-25", "2026-11-26T05:00:00.000Z", { sentZNo: 129 }) }, switchDay: "2026-11-15", received, branchName: "Marina", today: "2026-11-26", now });
   assert.equal(again[0].id, rows[0].id);
@@ -987,7 +987,7 @@ test("Ayarlar kartı: sakin durumlar (kurulmadı / bağlı, deneme / geçiş bek
   assert.equal(gaps.tone, "amber");
   assert.match(
     gaps.lines.join(" "),
-    /Gün sonu gelmeyen 7 gün: 3 Kasım, .* 8 Kasım ve 1 gün daha\. AsilPOS'ta Yönetim › Entegrasyon'daki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider\./,
+    /Gün sonu gelmeyen 7 gün: 3 Kasım, .* 8 Kasım ve 1 gün daha\. AsilPOS'ta Yönetim › Site ve Asil paneli \(siteye bağlı olmayan kasada Yönetim › Asil paneli\) ekranındaki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider\./,
   );
 
   // Güne bağlanamayan ret (500): son başarılı gönderimden sonraysa kırmızı; rozet bağlantıyı söylemeye devam eder,

@@ -759,6 +759,20 @@ Ek olarak sitenin panel okumasına içerik alanları (S2): kalemde `taxRatePct` 
 `allergens`, `tags`. Panel bunları kopyasında tutar ve kasaya geçirir; onlarsız `panel` kipine geçilmez (§5.3).
 Görselin panelden siteye yazımı (yazımda `image`) M-E1'in devamıdır, ayrı küçük PR.
 
+**P10 uygulandı (2 Aralık 2026):** ürün kartında "Menüde" kartı ([SITE-MENU.md](../SITE-MENU.md) › Ürün kartı › Menüde).
+Karar: menüden kaldırma `sale_items.archived_at`'e değil yeni `sale_items.menu_removed_at`'e yazılır (göç 0114, yalnız
+ekleme): kodda `archived_at` satırı kalmayan (emekli) kalem anlamına oturdu ve eşitleme ona satır taşımaz; aynı sütun
+menüden kaldırma için kullanılsaydı kaldırılan kalemin satırı ilk eşitlemede yeni kaleme taşınırdı (kasada yeni kimlik).
+Tek şubeden kaldırma ("Bu şubede satılmasın") P5'in yoludur (bağlı üründe sitenin `listed`'ı, bağsızda `on_menu`) ve
+ana şubeyi (Tuzla) de kapsar. Son şubede reddedilir (her yerden kaldırmak "Menüden kaldır"). **Fiyat bağı kuralı:**
+Tuzla dışındaki şube kendi geçerli fiyat satırı yoksa tabanla satar; taban Tuzla'nındır, Tuzla satmazken iki şube aynı
+taban üzerinden bağlanmaz. Tuzla'dan çıkarma, kalan her şubenin kendi geçerli fiyatı varken; Tuzla satmazken şube ekleme
+(Tuzla'ya geri koyma dahil), satıştaki her şubenin kendi geçerli fiyatı varken yapılır; yoksa "Önce Marina için kendi
+fiyatını girin (Fiyatlar), sonra …". Panelin Tuzla satırı kanıt sayılmaz (göç 0106 her bağlı kaleme açtı: ilk sürüm buna
+bakıyordu ve Marina'ya özel kalemi Tuzla'ya Marina'nın tabanıyla ekleyip iki şubenin fiyatını bağlıyordu). Şube fiyatı
+yazımı hep o şubenin satırına; Marina'ya özel kalemde de Marina'nın kendi fiyatı yazılır (tek şubeli kalemin eski reddi
+kalktı).
+
 Kabul ölçütü (sahibin 6. sözü): panelde fiyatı, adı ya da menüde olup olmadığı değişen ürün uygulamada birkaç dakika
 içinde değişir (CDN 60 + 60 sn, uygulamanın önbelleği 2 dk; site `docs/API-MOBILE.md` › Tazelik penceresi).
 

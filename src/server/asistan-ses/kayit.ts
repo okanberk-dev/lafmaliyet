@@ -1,0 +1,178 @@
+import { and, count, desc, eq, gte, lt, sql, sum } from "drizzle-orm";
+
+import { todayTR } from "@/lib/reminders";
+import type { DB } from "@/server/db";
+import * as s from "@/server/db/schema";
+
+import type { AsistanKanali } from "./belirtec";
+import type { GorusmeKaydi } from "./webhook";
+
+/*
+ * Asistanın oturum ve görüşme kayıtları (docs/ASISTAN-SES.md › Oturum ucu, Görüşme kaydı). Veritabanı dışarıdan verilir
+ * (testler kendi geçici veritabanıyla çağırır); "server-only" yok, yalnız sunucu modülleri içe aktarır.
+ *
+ * - Kişi başı günlük görüşme sınırı asistan_oturumlari'ndan sayılır (İstanbul günü). Sayma ve yazma tek işlemde, kişiye
+ *   özel danışma kilidiyle: aynı anda gelen iki istek sınırı aşamaz (çok örnekli sunucuda da).
+ * - Görüşme `conversation_id` ile tekildir: aynı olay iki kez gelirse ikincisi yazılmaz.
+ * - Saklama 90 gün: günlük iş eski görüşme ve oturum satırlarını siler.
+ */
+
+/** Görüşme ve oturum satırlarının saklama süresi (gün; sahibin kararı, EL1 planı §12 karar 6) */
+export const SAKLAMA_GUN = 90;
+
+/** İstanbul'da bugünün başı */
+export const gunBasi = (now: Date) => new Date(`${todayTR(now)}T00:00:00+03:00`);
+/** İstanbul'da bu ayın başı */
+export const ayBasi = (now: Date) => new Date(`${todayTR(now).slice(0, 7)}-01T00:00:00+03:00`);
+
+export interface OturumKaydiGirdisi {
+  kimlik: string;
+  userId: number;
+  userName: string;
+  rol: string;
+  kanal: AsistanKanali;
+  /** "hepsi" ya da şube kimlikleri */
+  kapsam: "hepsi" | readonly string[];
+}
+
+/** Kişinin bugünkü oturum sayısı */
+export async function bugunkuOturumSayisi(db: DB, userId: number, now: Date): Promise<number> {
+  const [r] = await db
+    .select({ n: count() })
+    .from(s.asistanOturumlari)
+    .where(and(eq(s.asistanOturumlari.userId, userId), gte(s.asistanOturumlari.createdAt, gunBasi(now))));
+  return Number(r?.n ?? 0);
+}
+
+/**
+ * Oturum satırını yazar; kişinin bugünkü oturumu `sinir`e ulaştıysa yazmaz. Sayma ve yazma kişiye özel kilitle tek
+ * işlemde
+ */
+export async function oturumKaydet(db: DB, g: OturumKaydiGirdisi, sinir: number, now: Date): Promise<{ ok: true; id: number } | { ok: false }> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`asistan-oturum:${g.userId}`}))`);
+    const [r] = await tx
+      .select({ n: count() })
+      .from(s.asistanOturumlari)
+      .where(and(eq(s.asistanOturumlari.userId, g.userId), gte(s.asistanOturumlari.createdAt, gunBasi(now))));
+    if (Number(r?.n ?? 0) >= sinir) return { ok: false as const };
+    const [row] = await tx
+      .insert(s.asistanOturumlari)
+      .values({ kimlik: g.kimlik, userId: g.userId, userName: g.userName, rol: g.rol, kanal: g.kanal, kapsam: g.kapsam === "hepsi" ? "hepsi" : g.kapsam.join(","), createdAt: now })
+      .returning({ id: s.asistanOturumlari.id });
+    return { ok: true as const, id: row.id };
+  });
+}
+
+export interface BulunanOturum {
+  id: number;
+  userId: number | null;
+  userName: string;
+  rol: string;
+  kanal: AsistanKanali;
+}
+
+/** Oturum kimliğinden oturum (webhook görüşmeyi kişiye bağlar); yoksa null */
+export async function oturumBul(db: DB, kimlik: string): Promise<BulunanOturum | null> {
+  const [r] = await db
+    .select({ id: s.asistanOturumlari.id, userId: s.asistanOturumlari.userId, userName: s.asistanOturumlari.userName, rol: s.asistanOturumlari.rol, kanal: s.asistanOturumlari.kanal })
+    .from(s.asistanOturumlari)
+    .where(eq(s.asistanOturumlari.kimlik, kimlik))
+    .limit(1);
+  return r ?? null;
+}
+
+/** Görüşmeyi yazar; aynı conversation_id varsa yazmaz ("vardi") */
+export async function gorusmeKaydet(db: DB, k: GorusmeKaydi): Promise<"yeni" | "vardi"> {
+  const rows = await db
+    .insert(s.asistanGorusmeleri)
+    .values({
+      conversationId: k.conversationId,
+      oturumId: k.oturumId,
+      userId: k.userId,
+      userName: k.userName,
+      rol: k.rol,
+      kanal: k.kanal,
+      baslangic: k.baslangic,
+      sureSn: k.sureSn,
+      aracSayisi: k.aracSayisi,
+      aracAdlari: k.aracAdlari,
+      kredi: k.kredi,
+      llmKredi: k.llmKredi,
+      usd: k.usd,
+      durum: k.durum,
+      hata: k.hata,
+      dokum: k.dokum,
+    })
+    .onConflictDoNothing({ target: s.asistanGorusmeleri.conversationId })
+    .returning({ id: s.asistanGorusmeleri.id });
+  return rows.length ? "yeni" : "vardi";
+}
+
+export interface AyMaliyeti {
+  gorusme: number;
+  kredi: number;
+  /** ElevenLabs'in bildirdiği USD toplamı (bildirilen satırlarda) */
+  usd: number;
+  /** USD bildirmeyen görüşme sayısı */
+  usdsuz: number;
+}
+
+/** Bu ayın (İstanbul) görüşme sayısı, kredi ve USD toplamı */
+export async function ayMaliyeti(db: DB, now: Date): Promise<AyMaliyeti> {
+  const [r] = await db
+    .select({
+      n: count(),
+      kredi: sum(s.asistanGorusmeleri.kredi),
+      usd: sum(s.asistanGorusmeleri.usd),
+      usdsuz: sql<number>`count(*) filter (where ${s.asistanGorusmeleri.usd} is null)`,
+    })
+    .from(s.asistanGorusmeleri)
+    .where(gte(s.asistanGorusmeleri.createdAt, ayBasi(now)));
+  return { gorusme: Number(r?.n ?? 0), kredi: Number(r?.kredi ?? 0), usd: Number(r?.usd ?? 0), usdsuz: Number(r?.usdsuz ?? 0) };
+}
+
+export type GorusmeSatiri = Omit<typeof s.asistanGorusmeleri.$inferSelect, "dokum">;
+
+/** Görüşmeler sayfasının listesi (en yeni önce; döküm yok) */
+export async function gorusmeListesi(db: DB, limit = 100, offset = 0): Promise<GorusmeSatiri[]> {
+  const g = s.asistanGorusmeleri;
+  return db
+    .select({
+      id: g.id,
+      conversationId: g.conversationId,
+      oturumId: g.oturumId,
+      userId: g.userId,
+      userName: g.userName,
+      rol: g.rol,
+      kanal: g.kanal,
+      baslangic: g.baslangic,
+      sureSn: g.sureSn,
+      aracSayisi: g.aracSayisi,
+      aracAdlari: g.aracAdlari,
+      kredi: g.kredi,
+      llmKredi: g.llmKredi,
+      usd: g.usd,
+      durum: g.durum,
+      hata: g.hata,
+      createdAt: g.createdAt,
+    })
+    .from(g)
+    .orderBy(desc(g.createdAt), desc(g.id))
+    .limit(limit)
+    .offset(offset);
+}
+
+/** Tek görüşme (döküm dahil); yoksa null */
+export async function gorusme(db: DB, id: number): Promise<typeof s.asistanGorusmeleri.$inferSelect | null> {
+  const [r] = await db.select().from(s.asistanGorusmeleri).where(eq(s.asistanGorusmeleri.id, id)).limit(1);
+  return r ?? null;
+}
+
+/** Saklama süresi (90 gün) dolan görüşme ve oturum satırlarını siler; silinen sayılar */
+export async function asistanKayitlariniTemizle(db: DB, now: Date): Promise<{ gorusme: number; oturum: number }> {
+  const sinir = new Date(now.getTime() - SAKLAMA_GUN * 24 * 60 * 60 * 1000);
+  const g = await db.delete(s.asistanGorusmeleri).where(lt(s.asistanGorusmeleri.createdAt, sinir)).returning({ id: s.asistanGorusmeleri.id });
+  const o = await db.delete(s.asistanOturumlari).where(lt(s.asistanOturumlari.createdAt, sinir)).returning({ id: s.asistanOturumlari.id });
+  return { gorusme: g.length, oturum: o.length };
+}

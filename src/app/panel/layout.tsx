@@ -14,7 +14,7 @@ import { branchScope, userBranchView } from "@/server/branch-scope";
 import { loadSearchIndex } from "@/server/data/search";
 
 export const metadata: Metadata = {
-  title: { default: "Panel", template: "%s · L'Affogato" },
+  title: { default: "Asil yönetim paneli", template: "%s · Asil yönetim paneli" },
   robots: { index: false, follow: false },
 };
 

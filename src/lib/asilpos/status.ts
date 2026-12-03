@@ -3,6 +3,7 @@ import { z } from "zod";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 
 import { DURUM_ANAHTARI, ZIL_ONEKI } from "./eski-adlar";
+import { KASA_GIDEN_KUTUSU, KASA_SUBE_KIMLIGI } from "./kasa-yollari";
 
 import { dateTimeTR } from "@/lib/format";
 import { addDays, dayLocativeTR, dayMonthTR } from "@/lib/reminders";
@@ -181,7 +182,7 @@ export function rejectionText(e: AsilposRejection, today: string): string {
     case "invalid":
       return `Gün sonu sözleşmeye uymadı${day ? ` (${day})` : ""}: ilk sorunlu alan ${e.field ?? "bilinmiyor"}. Hiçbir şey yazılmadı; AsilPOS'un sürümü panelle uyumlu mu? Düzeltilince ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
     case "wrong_branch":
-      return `AsilPOS'un kasası${e.sube ? ` "${e.sube}"` : " başka bir"} şubeye ayarlı${day ? ` (${day})` : ""}; panel AsilPOS'un gün sonunu ${e.expected ? `"${e.expected}"` : "AsilPOS'un"} şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS'ta Yönetim › Ayarlar ve yedek › Şube'yi düzeltin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
+      return `AsilPOS'un kasası${e.sube ? ` "${e.sube}"` : " başka bir"} şubeye ayarlı${day ? ` (${day})` : ""}; panel AsilPOS'un gün sonunu ${e.expected ? `"${e.expected}"` : "AsilPOS'un"} şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
     case "server_error":
       return `Panel gün sonunu yazamadı${day ? ` (${day})` : ""}: veritabanı hatası. AsilPOS kendisi yeniden dener; sürerse Vercel günlüğünde [asilpos].`;
     default:
@@ -229,7 +230,7 @@ function rejectionBellBody(e: AsilposRejection & { date: string }, today: string
     case "invalid":
       return `${day}: ilk sorunlu alan ${e.field ?? "bilinmiyor"}. AsilPOS'un sürümünü panelle uyumlu yapın, sonra AsilPOS'tan o günü Gönder'e basın.`;
     case "wrong_branch":
-      return `${day}: AsilPOS ${e.sube ? `"${e.sube}"` : "başka bir şube"} için gönderdi, panel ${e.expected ? `"${e.expected}"` : "AsilPOS'un şubesini"} bekliyor. AsilPOS'ta Yönetim › Ayarlar ve yedek › Şube'yi düzeltin, sonra o günü Gönder'e basın.`;
+      return `${day}: AsilPOS ${e.sube ? `"${e.sube}"` : "başka bir şube"} için gönderdi, panel ${e.expected ? `"${e.expected}"` : "AsilPOS'un şubesini"} bekliyor. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra o günü Gönder'e basın.`;
     default:
       return `${day}: hiçbir şey yazılmadı. Ayarlar › AsilPOS'a bakın.`;
   }
@@ -461,7 +462,7 @@ function summaryOf(c: AsilposCardInput): Omit<AsilposCardSummary, "dayRejections
     const shown = c.missing.slice(-6).map((d) => dayText(d, c.today));
     const more = c.missing.length - shown.length;
     lines.push(
-      `Gün sonu gelmeyen ${c.missing.length} gün: ${shown.join(", ")}${more > 0 ? ` ve ${more} gün daha` : ""}. AsilPOS'ta Yönetim › Entegrasyon'daki giden kutusuna bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider.`,
+      `Gün sonu gelmeyen ${c.missing.length} gün: ${shown.join(", ")}${more > 0 ? ` ve ${more} gün daha` : ""}. AsilPOS'ta ${KASA_GIDEN_KUTUSU}na bakın; reddedilen gün Kasa › Geçmiş günler › Z raporu › Gönder ile yeniden gider.`,
     );
   }
   return { tone, badge, headline, lines };

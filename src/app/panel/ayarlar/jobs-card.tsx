@@ -147,7 +147,7 @@ export async function JobsCard() {
           <Notice tone="bad" size="sm" title="İşlerin durumu okunamadı; sayfayı yenileyin" />
         )}
         <p className="text-[13px] leading-5 text-pretty text-ink-mute">
-          Elle çalıştırmak için: Vercel › lafmaliyet › Settings › Cron Jobs › Run; uyarıyı bu kaldırır. Paraşüt&apos;ü{" "}
+          Elle çalıştırmak için: Vercel › Asil yönetim panelinin projesi › Settings › Cron Jobs › Run; uyarıyı bu kaldırır. Paraşüt&apos;ü{" "}
           <Link href="/panel/parasut" className="font-medium text-ink underline underline-offset-2">
             Paraşüt entegrasyonu
           </Link>{" "}

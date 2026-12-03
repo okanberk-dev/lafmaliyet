@@ -33,7 +33,7 @@ ${para(uyari, { top: 16 })}`,
 export function baglandiMail(m: KasaMailBilgisi): { subject: string; html: string; text: string } {
   return mail(
     baglandiKonusu(m.sube),
-    `${m.sube} şubesinin kasası ${m.zaman} tarihinde ${m.kim} hesabıyla ladmin'e bağlandı.`,
+    `${m.sube} şubesinin kasası ${m.zaman} tarihinde ${m.kim} hesabıyla Asil yönetim paneline bağlandı.`,
     m.kasa ? `Kasa kimliği: ${m.kasa}` : "Kasa kimliği bildirilmedi.",
     "Bunu siz yapmadıysanız Yönetim konsolu › Şubeler ve kasalar'da şubenin kasasını serbest bırakın ve parolanızı değiştirin.",
   );
@@ -43,7 +43,7 @@ export function baglandiMail(m: KasaMailBilgisi): { subject: string; html: strin
 export function serbestMail(m: KasaMailBilgisi): { subject: string; html: string; text: string } {
   return mail(
     `${m.sube} kasası serbest bırakıldı`,
-    `${m.sube} şubesinin kasası ${m.zaman} tarihinde ${m.kim} hesabıyla serbest bırakıldı: eski kasa ladmin bağlantısını kaybetti.`,
+    `${m.sube} şubesinin kasası ${m.zaman} tarihinde ${m.kim} hesabıyla serbest bırakıldı: eski kasa Asil yönetim paneli bağlantısını kaybetti.`,
     "Şubenin kasa anahtarı yenilendi, bekleyen kurulum bağlantıları iptal edildi. Yeni bilgisayar şubeyi kasa açılışında seçebilir.",
     "Bunu siz yapmadıysanız hemen parolanızı değiştirin.",
   );

@@ -491,8 +491,17 @@ export const saleItems = pgTable(
     requestId: text("request_id"),
     /** Kasaya giden alanlardan biri değişince artar (çakışma denetimi, tasarım §4.4; touchSaleItems) */
     rev: integer("rev").notNull().default(1),
-    /** Menüden kaldırıldı (her şube) ya da satırı kalmadı */
+    /**
+     * Satırı kalmadı (kalem emekli; eşitleme ona satır taşımaz). Adı tasarımda "menüden kaldırıldı" idi; kodda emeklilik
+     * anlamına oturdu, menüden kaldırma `menu_removed_at`'tedir
+     */
     archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /**
+     * Menüden kaldırıldı, her şube (P10, M-C2; tasarım docs/planlar/kasa-menu-panelden.md §8.3): kasaya `onMenu: false`
+     * gider, şube satırları ve fiyatları yerinde kalır ("Menüye geri koy" eski hâline döndürür). Bağlı kalemde sitenin
+     * `archived`'ının aynası (önce sitede yazılır), bağsız kalemde panelin kendi kaydı. Boş: menüde
+     */
+    menuRemovedAt: timestamp("menu_removed_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     updatedBy: text("updated_by"),
@@ -2885,6 +2894,68 @@ export const mcpCalls = pgTable(
     chars: integer("chars"),
   },
   (t) => [index("mcp_calls_at_idx").on(t.at), index("mcp_calls_user_idx").on(t.userId, t.at)],
+);
+
+// ---------------------------------------------------------------- Sesli ve yazılı asistan (ElevenLabs; docs/ASISTAN-SES.md)
+/**
+ * Asistanın oturumları: POST /api/asistan-ses/oturum her başarılı istekte bir satır yazar. Kişi başı günlük görüşme
+ * sınırı buradan sayılır (çok örnekli sunucuda da doğru); görüşme sonrası webhook görüşmeyi kişiye `kimlik` ile bağlar
+ * (modele giden zararsız oturum kimliği, dinamik değişken `oturum_kimligi`). Oturum belirteci SAKLANMAZ. 90 günden
+ * eski satırlar günlük işte silinir
+ */
+export const asistanOturumlari = pgTable(
+  "asistan_oturumlari",
+  {
+    id: serial("id").primaryKey(),
+    /** Rastgele oturum kimliği (webhook bağlantısı); belirteç değil */
+    kimlik: text("kimlik").notNull(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    /** Kişinin o anki adı (kişi silinse de görüşmeler sayfasında görünsün) */
+    userName: text("user_name").notNull(),
+    rol: text("rol").notNull(),
+    kanal: text("kanal", { enum: ["sesli", "yazili"] }).notNull(),
+    /** Belirtecin şube kapsamı: "hepsi" ya da virgülle şube kimlikleri */
+    kapsam: text("kapsam").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("asistan_oturumlari_kimlik_uq").on(t.kimlik), index("asistan_oturumlari_kisi_idx").on(t.userId, t.createdAt)],
+);
+
+/**
+ * Asistanın görüşmeleri: ElevenLabs'in görüşme sonrası webhook'u (post_call_transcription) yalnız panelin ajanı için
+ * yazar; `conversation_id` tekil (aynı olay iki kez gelirse tek satır). Döküm yalnız rol, metin ve araç adı (dinamik
+ * değişkenler, `secret__` önekliler ve başlatma verisi saklanmaz); ses saklanmaz. 90 gün sonra günlük işte silinir
+ */
+export const asistanGorusmeleri = pgTable(
+  "asistan_gorusmeleri",
+  {
+    id: serial("id").primaryKey(),
+    conversationId: text("conversation_id").notNull(),
+    oturumId: integer("oturum_id").references(() => asistanOturumlari.id, { onDelete: "set null" }),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    userName: text("user_name"),
+    rol: text("rol"),
+    kanal: text("kanal", { enum: ["sesli", "yazili"] }),
+    /** Görüşmenin başladığı an (ElevenLabs'in bildirdiği) */
+    baslangic: timestamp("baslangic", { withTimezone: true }),
+    sureSn: integer("sure_sn"),
+    aracSayisi: integer("arac_sayisi").notNull().default(0),
+    /** Çağrılan araçların adları, çağrı sırasıyla */
+    aracAdlari: jsonb("arac_adlari").$type<string[]>().notNull().default([]),
+    /** ElevenLabs kredisi (metadata.cost) */
+    kredi: doublePrecision("kredi"),
+    /** LLM kredisi (metadata.charging.llm_charge) */
+    llmKredi: doublePrecision("llm_kredi"),
+    /** ElevenLabs'in bildirdiği USD tutarı (varsa) */
+    usd: doublePrecision("usd"),
+    /** ElevenLabs'in durumu ("done", "failed") */
+    durum: text("durum"),
+    hata: text("hata"),
+    /** Döküm: yalnız rol ("kullanici" | "asistan"), metin ve araç adları */
+    dokum: jsonb("dokum").$type<{ rol: "kullanici" | "asistan"; metin: string; araclar?: string[] }[]>().notNull().default([]),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("asistan_gorusmeleri_conversation_uq").on(t.conversationId), index("asistan_gorusmeleri_created_idx").on(t.createdAt), index("asistan_gorusmeleri_kisi_idx").on(t.userId, t.createdAt)],
 );
 
 // ---------------------------------------------------------------- Satış tahmini
