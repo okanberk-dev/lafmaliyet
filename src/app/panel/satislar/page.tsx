@@ -28,6 +28,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { branchWhere, currentBranchScope, currentWriteBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
+import { loadProductAliases } from "@/server/data/product-aliases";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
 import { loadSiteLinks } from "@/server/site-menu/view";
@@ -108,6 +109,8 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
       .where(and(gte(d.date, `${month}-01`), lte(d.date, `${month}-31`), isNull(d.productId), eq(d.isService, false), isNotNull(d.siteMenuId), branchWhere(d.branchId, scope)));
     for (const r of siteRows) if (r.siteMenuId && !siteByName.has(r.posName)) siteByName.set(r.posName, { siteMenuId: r.siteMenuId, slot: r.slot });
   }
+  // Sitedeki ve kasadaki ad ("tea" → Çay): ürün seçicide aranır ve görünür
+  const aliases = await loadProductAliases();
   const products: ProductOption[] = model.products.map((p) => ({
     id: p.product.id,
     name: p.product.name,
@@ -116,6 +119,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     cost: p.cost,
     price: p.price,
     active: p.product.active,
+    aliases: aliases.get(p.product.id),
   }));
   const rows: SalesRow[] = sales.lines.map((l) => ({
     id: l.line.id,

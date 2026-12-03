@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { bulkHref, filterBulkRows, parseCategoryParam, parseSizeParam, productSearchText, tabHref, tabOf } from "../src/app/panel/urunler/fiyatlar/logic";
+import { bulkHref, filterBulkRows, parseCategoryParam, parseSizeParam, productSearchText, siteSearchText, tabHref, tabOf } from "../src/app/panel/urunler/fiyatlar/logic";
 import { createModel, priceProduct } from "../src/lib/calc/engine";
 import { DEFAULT_SETTINGS } from "../src/lib/constants";
 import { numPossessive } from "../src/lib/format";
@@ -694,8 +694,14 @@ test("süzgeçler: kategori listesi, boy, arama (boyun adı da), pasifler yalnı
   // Ürün listesiyle aynı arama metni (not ve site işareti de): "Toplu fiyat" listenin gösterdiği ürünlerle açılır
   assert.equal(filterBulkRows(rows, { ...f, q: "8oz" }).length, 1, "not");
   assert.equal(filterBulkRows(rows, { ...f, q: "bağlı değil" }).length, 2, "site işareti");
+  // Öteki ad (ARA-AD): panelde "Çay", sitede ve kasada "Tea"
+  assert.equal(filterBulkRows([{ ...rows[3], name: "Çay", aliases: ["Tea"] }], { ...f, q: "tea" }).length, 1, "sitedeki ad");
+  // Düz "Sitede" işareti aranmaz ("sitede" yazınca bağlı her ürün eşleşmesin); sorunlu işaret aranır
+  assert.equal(siteSearchText({ kind: "linked", text: "Sitede" }), null);
+  assert.equal(siteSearchText({ kind: "none", text: "Bağlı değil" }), "Bağlı değil");
+  assert.equal(siteSearchText(null), null);
   const table = read("src/app/panel/urunler/products-table.tsx");
-  assert.match(table, /const searchText = \(r: ProductRow\) => productSearchText\(\{ \.\.\.r, siteText: r\.site\?\.text \}\);/);
+  assert.match(table, /const searchText = \(r: ProductRow\) => productSearchText\(\{ \.\.\.r, siteText: siteSearchText\(r\.site\) \}\);/);
   // Arama yalnız pasiflerle eşleştiği için listenin gösterdiği pasifler de gider (includeInactive, showInactive değil)
   assert.match(table, /bulkHref\(\{ categoryId: category, size, q, includeInactive \}\)/);
   assert.equal(productSearchText({ name: "Latte", size: "L", category: "Espresso Bazlı" }), "Latte L Large Espresso Bazlı  ");

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import { cache } from "react";
 
 import { siteKopyaFarki } from "@/lib/menu/site-aynasi";
 import { sitePriceRecord } from "@/lib/prices/history";
@@ -84,6 +85,11 @@ export interface MenuSyncState {
    */
   writesBranchPrice: boolean;
   /**
+   * Son başarılı çekmede site ana şubeye (Tuzla) de zamanlı fiyat satırını duyurdu (`writes.homeBranchPrice`, site
+   * #337): Fiyatlar › Şube fiyatı Tuzla'da ileri bir an önerir. Eski sitede false: Tuzla'da yalnız "Hemen" (taban)
+   */
+  writesHomeBranchPrice: boolean;
+  /**
    * Son başarılı çekmede site kalem açma ucunu duyurdu (`writes.create`): Ürünler › Yeni ürün "Sitede de satılsın"ı
    * gösterir (src/server/site-menu/create.ts). Eski sitede false: seçenek yok, eylem de reddeder
    */
@@ -140,6 +146,7 @@ const EMPTY: MenuSyncState = {
   writesArchive: false,
   writesCategory: false,
   writesBranchPrice: false,
+  writesHomeBranchPrice: false,
   pushed: {},
   writesExpect: false,
 };
@@ -149,7 +156,7 @@ function listFlags(
   list: SiteMenuList,
 ): Pick<
   MenuSyncState,
-  "writesExpect" | "writesBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories" | "writesListed" | "writesCreateBranches" | "writesArchive" | "writesCategory"
+  "writesExpect" | "writesBranchPrice" | "writesHomeBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories" | "writesListed" | "writesCreateBranches" | "writesArchive" | "writesCategory"
 > {
   return {
     writesArchive: list.writesArchive,
@@ -158,6 +165,7 @@ function listFlags(
     writesCreateBranches: list.writesCreateBranches,
     writesExpect: list.writesExpect,
     writesBranchPrice: list.writesBranchPrice,
+    writesHomeBranchPrice: list.writesHomeBranchPrice,
     writesCreate: list.writesCreate,
     writesName: list.writesName,
     homeBranch: list.homeBranch,
@@ -195,6 +203,13 @@ export async function readSiteSnapshot(db?: Pick<ReturnType<typeof getDb>, "sele
   const v = await readKey<SiteItemsSnapshot>(ITEMS_KEY, db);
   return { now: v?.now ?? null, at: v?.at ?? null, items: Array.isArray(v?.items) ? v.items : [] };
 }
+
+/**
+ * Sayfa işlemesinde istek başına tek okuma (React cache): panelin düzeni (⌘K'nın öteki adları), Fiyatlar ve Ürünler aynı
+ * büyük kopyayı bir kez okur. Yazım yolları (eylemler, eşitleme) readSiteSnapshot'ı doğrudan okur: kopya yazımdan sonra
+ * güncel okunmalı
+ */
+export const readSiteSnapshotOnce = cache((): Promise<SiteItemsSnapshot> => readSiteSnapshot());
 
 export async function readBranchPrices(db?: Pick<ReturnType<typeof getDb>, "select">): Promise<BranchPricesSnapshot> {
   const v = await readKey<BranchPricesSnapshot>(BRANCH_PRICES_KEY, db);

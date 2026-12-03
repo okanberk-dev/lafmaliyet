@@ -107,6 +107,8 @@ const priceInput = z.object({
   M: zMoney.positive("Fiyat 0'dan büyük olmalı").optional(),
   L: zMoney.positive("Fiyat 0'dan büyük olmalı").optional(),
   base: z.boolean().optional(),
+  /** Geçerlilik "Hemen": an sunucunun saatidir (tabletin saati geri ya da ileriyse kayıt düşmesin, gecikmesin) */
+  immediate: z.boolean().optional(),
 });
 
 /** Bağsız kalemin şube fiyatı: bir andan itibaren, panelde (`source = 'panel'`) */
@@ -117,7 +119,8 @@ export async function setPanelBranchPrice(input: z.input<typeof priceInput>) {
     const set = d.base ? ({ base: true } as const) : { ...(d.M !== undefined ? { M: d.M } : {}), ...(d.L !== undefined ? { L: d.L } : {}) };
     const w = await getDb().transaction(async (tx) => {
       await lockMenu(tx);
-      return writePanelBranchPrice(tx, { saleItemId: d.saleItemId, branchId: d.branchId, effectiveFrom: d.effectiveFrom, set, by: me.name });
+      const effectiveFrom = d.immediate ? new Date(Math.floor(Date.now() / 1000) * 1000).toISOString() : d.effectiveFrom;
+      return writePanelBranchPrice(tx, { saleItemId: d.saleItemId, branchId: d.branchId, effectiveFrom, set, by: me.name });
     });
     if (w.kind === "none") throw new UserError("Şubenin o andaki fiyatı zaten bu");
     const name = await branchName(d.branchId);

@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.29.0 (3 Aralık 2026)
+
+**Fiyatlar: şube seçimi, Hemen ve aramada ikinci ad**
+- Fiyatlar'daki Şube fiyatı, Eski fiyattan satılanlar ve Geçmiş sekmeleri artık soldan hangi şube seçiliyse onu açıyor: Tuzla seçiliyken Marina açılmıyor. Tuzla listede kendi adıyla duruyor; "Değiştir" Marina'daki gibi çalışıyor (Tuzla'nın fiyatı aynı zamanda temel fiyattır, kendi fiyatı olmayan şubeler de onu izler). Tuzla için de ileri bir tarih seçilebiliyor. Tuzla'nın fiyatını değiştirince kendi fiyatı olmayan Marina'da da değişecekse pencere bunu adıyla ve yeni fiyatıyla söylüyor ve onayınızı istiyor; Tuzla'nın satmadığı üründe (ör. yalnız Marina'da satılan) Tuzla'dan değiştirme yok.
+- Fiyat değiştirme penceresinde Geçerlilik artık varsayılan olarak "Hemen"; ileri bir an isterseniz "Yarın 05:00" ya da "Başka an"ı seçin.
+- Toplu değiştir'deki şube seçiminde "Tümü (taban fiyat)" yerine "Tuzla (ana şube · taban)" yazıyor.
+- Ürünler, Fiyatlar, Satışlar, Analiz ve arama kutusu ürünü sitedeki ve kasadaki adıyla da buluyor: "tea" yazınca panelde adı "Çay" olan ürün çıkıyor; ürünün altında öteki adı görünüyor.
+
 ## 0.28.0 (3 Aralık 2026)
 
 **Kasa ve satışlar**

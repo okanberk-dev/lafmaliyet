@@ -38,6 +38,7 @@ import { Pagination, usePaged } from "@/components/ui/pagination";
 import { Segmented } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { SortButton, Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
+import { aliasSearchText } from "@/lib/product-aliases";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import type { BreakdownRow } from "@/lib/breakdown";
 import { parseNumberTR } from "@/lib/calc/expr";
@@ -172,6 +173,8 @@ interface Item {
   margin: number;
   price: number;
   suggestedPrice: number;
+  /** Öteki adları (sitedeki ve kasadaki; src/lib/product-aliases.ts): aranır */
+  aliases?: string[];
 }
 
 const ORDER: MenuClass[] = ["star", "plowhorse", "puzzle", "dog"];
@@ -323,7 +326,7 @@ export function MenuEngineering({
         (!cls || i.cls === cls) &&
         (!lowPrice || i.price < i.suggestedPrice) &&
         (!unsold || i.qty === 0) &&
-        matches(`${i.name} ${i.size} ${i.category}`, q),
+        matches(`${i.name}${aliasSearchText(i.aliases)} ${i.size} ${i.category}`, q),
     )
     .sort((a, b) => sign * compare(a, b, sort.key) || b.totalCm - a.totalCm);
   const paged = usePaged(shown, PAGE_SIZE, `${cat}|${cls}|${q}|${lowPrice}|${unsold}|${sortParam}`);
