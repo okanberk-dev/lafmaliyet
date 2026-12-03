@@ -146,7 +146,7 @@ export async function saveBranchCalendar(input: z.input<typeof calendarInput>) {
 
 const deviceInput = z.object({
   branchId: zBranch,
-  device: z.enum(["pavo", "tokenx", "diger"] as const satisfies readonly TillDevice[]).nullable(),
+  device: z.enum(["pavo", "tokenx", "tokenkablo", "diger"] as const satisfies readonly TillDevice[]).nullable(),
   registerNo: z.string().trim().max(40, "Sicil no en çok 40 karakter").nullable(),
   bank: z.string().trim().max(60, "Banka adı en çok 60 karakter").nullable(),
 });
