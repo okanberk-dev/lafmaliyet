@@ -30,6 +30,7 @@ import {
   homePinnedNote,
   homePlannedNote,
 } from "@/lib/prices/branch";
+import type { PinRecord } from "@/lib/prices/pin";
 import { batchPosNote } from "@/lib/prices/pos";
 import type { SiteBranchPrice } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
@@ -37,6 +38,7 @@ import { cancelBranchPriceRow, setBranchPrice } from "@/server/actions/prices";
 import { cancelPanelBranchPriceRow } from "@/server/actions/sale-item-branches";
 import type { BranchPriceContext, BranchPriceItem, BranchTarget, PanelBranchPriceItem } from "@/server/data/branch-prices";
 
+import { BranchPin } from "./branch-pin";
 import { EffectiveChoice, useEffectiveChoice } from "./effective-choice";
 import { PanelBranchPriceDialog } from "./panel-branch-price-dialog";
 
@@ -65,6 +67,7 @@ export function BranchPrices({
   panelItems = null,
   now,
   kasa = "Eski kasa",
+  pin = null,
 }: {
   ctx: BranchPriceContext;
   branch: BranchTarget;
@@ -74,6 +77,8 @@ export function BranchPrices({
   now: string;
   /** Şubenin bugünkü kasası: Tuzla'nın Hemen'i eski kasada Kasaya işle'ye düşen fiyatı söyler */
   kasa?: KasaName;
+  /** Şubenin son sabitlemesi (Bugünkü fiyatları bu şubeye sabitle; Tuzla'da yok) */
+  pin?: PinRecord | null;
 }) {
   const [q, setQ] = useQueryText("ara");
   const [editing, setEditing] = useState<BranchPriceItem | null>(null);
@@ -113,13 +118,14 @@ export function BranchPrices({
           text="laffogato.net şube fiyatını duyurunca (menü eşitlemesinde) burada değiştirebilirsiniz. Şimdilik yalnız okunur."
         />
       ) : null}
+      {home ? null : <BranchPin branch={branch} items={items} panelItems={panelItems} siteWritable={ctx.configured && ctx.writes} now={now} record={pin} />}
       <Card>
         <CardHeader
           icon={<Store />}
           title={`${branch.name} fiyatları`}
           description={
             home
-              ? `${branch.name} ana şubedir: fiyatı sitenin taban fiyatıdır, kendi fiyatı olmayan her şube de onu izler. "Değiştir" hemen ya da seçtiğiniz anda değiştirir; AsilPOS fiyatı siteden alır.`
+              ? `${branch.name} ana şubedir: fiyatı sitenin taban fiyatıdır, kendi fiyatı olmayan her şube de onu izler. "Değiştir" hemen ya da seçtiğiniz anda değiştirir; AsilPOS fiyatı siteden alır. Öteki şubenin fiyatı ${locativeTR(branch.name)} değişince değişmesin isterseniz o şubeyi seçip "Bugünkü fiyatları bu şubeye sabitle"yi kullanın (${locativeTR(branch.name)} sabitleme yok: fiyatı tabanın kendisidir).`
               : "Taban sitenin fiyatıdır (ana şube ve kendi fiyatı olmayan her şube). Şube fiyatı bir andan itibaren geçerli olur; AsilPOS o anda fiyatı siteden alır."
           }
           meta={<span className="tabular">{planned ? `${num(planned)} planlanan değişiklik` : `${num(items.length)} kalem`}</span>}

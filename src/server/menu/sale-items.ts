@@ -908,6 +908,41 @@ export async function writePanelBranchPrice(
   return { kind: "written", before: plan.before, after: plan.after, name: item.name, effectiveFrom: row.effectiveFrom };
 }
 
+/**
+ * Bağsız kalemin hazır şube fiyatı satırı (sabitleme ve geri alması, src/server/prices/pin.ts): fiyatı değiştirmeyen satır
+ * da yazılır (planPanelBranchPrice onu "değişmiyor" diye yazmazdı). Satırı `make` kalemin tabanı ve satırlarıyla kurar;
+ * hata atarsa yazılmaz. Aynı anda satır varsa UserError. Çağıranın işleminde, menü kilidi alındıktan sonra
+ */
+export async function writePanelBranchRow(
+  tx: Tx,
+  input: {
+    saleItemId: number;
+    branchId: string;
+    effectiveFrom: string;
+    by: string;
+    now?: Date;
+    make: (
+      base: { priceMinor: number; priceMinorL: number },
+      rows: { priceMinor: number | null; priceMinorL: number; effectiveFrom: string }[],
+    ) => { priceMinor: number | null; priceMinorL: number };
+  },
+): Promise<{ name: string }> {
+  const now = input.now ?? new Date();
+  const item = await itemForBranchWrite(tx, input.saleItemId);
+  await requireMember(tx, item.id, input.branchId);
+  const base = await itemBase(tx, item.id);
+  const row = input.make(base, await branchPriceRows(tx, item.id, input.branchId));
+  const priceMinorL = row.priceMinor !== null && base.priceMinorL > 0 ? row.priceMinorL : 0;
+  const written = await tx
+    .insert(s.saleItemBranchPrices)
+    .values({ saleItemId: item.id, branchId: input.branchId, priceMinor: row.priceMinor, priceMinorL, effectiveFrom: new Date(input.effectiveFrom), source: "panel", createdBy: input.by, createdAt: now })
+    .onConflictDoNothing()
+    .returning({ effectiveFrom: s.saleItemBranchPrices.effectiveFrom });
+  if (!written.length) throw new UserError("Bu anda şubenin başka bir fiyat satırı var; bir saniye sonra tekrar deneyin");
+  await bumpBranchRevs(tx, item.id, [input.branchId], now);
+  return { name: item.name };
+}
+
 /** Bağsız kalemin anı gelmemiş şube fiyatı satırını geri alır (iptal); yürürlüğe girmiş satır geri alınmaz */
 export async function cancelPanelBranchPrice(tx: Tx, input: { saleItemId: number; branchId: string; effectiveFrom: string; now?: Date }): Promise<{ name: string }> {
   const now = input.now ?? new Date();

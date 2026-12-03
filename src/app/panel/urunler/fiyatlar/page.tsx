@@ -26,6 +26,7 @@ import { loadBranchBulk, loadBranchPriceHistory, loadBranchPrices, loadOldPriceR
 import { loadProductAliases } from "@/server/data/product-aliases";
 import { loadPosChecklist, loadPriceHistory, loadRecentPosMarks, posPendingSummary } from "@/server/data/prices";
 import { loadTillScopes } from "@/server/data/till-scope";
+import { loadPinRecord } from "@/server/prices/pin";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { BranchPrices } from "./branch-prices";
@@ -143,6 +144,8 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     const data = tab === "sube" ? await loadBranchPrices(chosen, now, { aliases: true }) : null;
     // Bağsız kalemler (Ş-E4; satırın sahibi panel): şubenin menüsündeki siteye bağlı olmayan ürünler; okunamazsa kart yok
     const panelItems = data?.branch ? await loadPanelBranchPrices(data.branch.id, now).catch(() => null) : null;
+    // Şubenin son sabitlemesi (Bugünkü fiyatları bu şubeye sabitle; Tuzla'da yok); okunamazsa "Geri al" görünmez
+    const pin = data?.branch && !data.branch.home ? await loadPinRecord(data.branch.id).catch(() => null) : null;
     const report = tab === "eski" ? await loadOldPriceReport(chosen, now) : null;
     const ctx = data?.ctx ?? report!.ctx;
     const branch = pickBranch(ctx.branches, chosen);
@@ -164,6 +167,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
                 items={data.items}
                 panelItems={panelItems}
                 now={now.toISOString()}
+                pin={pin}
                 kasa={tills.find((t) => t.branchId === data.branch!.id)?.kasa ?? scope.kasa}
               />
             ) : (

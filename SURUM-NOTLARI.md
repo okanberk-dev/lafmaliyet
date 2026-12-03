@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.30.0 (3 Aralık 2026)
+
+**Fiyatlar: Marina'nın fiyatlarını olduğu gibi sabitleme**
+- Fiyatlar › Şube fiyatı'nda Marina seçiliyken "Bugünkü fiyatları bu şubeye sabitle" kartı var. Kendi fiyatı olmayan ürünler bugüne dek Tuzla'nın fiyatını izliyordu: Tuzla'da fiyat değişince Marina'da da değişiyordu. Kart bu ürünleri bugünkü fiyatlarıyla listeler; onaylayınca hepsi o fiyatla Marina'nın kendi fiyatı olur. Hiçbir fiyat değişmez, ürün adları da aynı kalır; yalnız Tuzla'nın fiyatı değişince Marina artık değişmez. Yanlışlıkla yaptıysanız aynı karttaki "Geri al" ürünleri yeniden Tuzla'ya bağlar. Tuzla'da bu kart yok: Tuzla'nın fiyatı zaten temel fiyattır.
+
 ## 0.29.0 (3 Aralık 2026)
 
 **Fiyatlar: şube seçimi, Hemen ve aramada ikinci ad**

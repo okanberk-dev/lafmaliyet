@@ -265,6 +265,36 @@ describe("Şube fiyatı: veritabanında, sahte siteyle", { skip: !SERVER_URL && 
     assert.deepEqual(await panelPrices(), [195, 210]);
   });
 
+  test("sabitleme: tabanı izleyen kalem bugünkü fiyatıyla siteye yazılır (fiyat değişmez); görülen farklıysa gidilmez; geri alma tabana bağlar", async () => {
+    const latteNow = async () => (await data.loadBranchPrices("marina")).items.find((i) => i.id === "mnu-0007")!.current;
+    assert.deepEqual(await latteNow(), { M: 195, L: 210, from: null }, "Latte Marina'da tabanı izliyor");
+    const n = posts.length;
+    const stale = await actions.pinBranch({ branch: "marina", site: [{ id: "mnu-0007", M: 200, L: 210 }], panel: [] });
+    assert.ok(stale.ok, stale.ok ? "" : stale.error);
+    assert.match(stale.ok ? stale.data.failed[0].reason : "", /değişti/);
+    assert.equal(posts.length, n, "görülen fiyat farklı: siteye gidilmez");
+    // San Sebastian'ın kendi fiyatı var: atlanır, gidilmez
+    const r = await actions.pinBranch({ branch: "marina", site: [{ id: "mnu-0007", M: 195, L: 210 }, { id: "mnu-0058", M: 300, L: 0 }], panel: [] });
+    assert.ok(r.ok, r.ok ? "" : r.error);
+    assert.deepEqual(r.ok && [r.data.applied.length, r.data.skipped.length, r.data.failed.length], [1, 1, 0]);
+    assert.equal(posts.length, n + 1, "yalnız Latte siteye gitti");
+    const pinAt = r.ok ? r.data.at : "";
+    assert.deepEqual(posts.at(-1), { id: "mnu-0007", branch: "marina", actor: "Ali (Sabitleme)", branchPrice: { priceMinor: 19_500, priceMinorL: 21_000, effectiveFrom: pinAt } });
+    assert.deepEqual(await latteNow(), { M: 195, L: 210, from: pinAt }, "fiyat değişmedi, artık şubenin kendi satırı");
+    assert.deepEqual(await panelPrices(), [195, 210]);
+    // Geri alma: tabana dönüş satırı; planlı satırlar kalır
+    await new Promise((res) => setTimeout(res, 1100));
+    const u = await actions.undoBranchPin({ branch: "marina" });
+    assert.ok(u.ok, u.ok ? "" : u.error);
+    assert.deepEqual(u.ok && [u.data.applied.length, u.data.failed.length], [1, 0]);
+    const back = posts.at(-1) as { actor: string; branchPrice: { priceMinor: number | null; priceMinorL: number } };
+    assert.deepEqual([back.actor, back.branchPrice.priceMinor, back.branchPrice.priceMinorL], ["Ali (Sabitleme geri alındı)", null, 0]);
+    assert.deepEqual(await latteNow(), { M: 195, L: 210, from: null }, "yeniden tabanı izliyor");
+    assert.equal((await stored()).filter((r) => r.id === "mnu-0007" && Date.parse(r.effectiveFrom) > Date.now()).length, 3, "planlı satırlar yerinde");
+    const twice = await actions.undoBranchPin({ branch: "marina" });
+    assert.equal(twice.ok, false);
+  });
+
   test("Eski fiyattan satılanlar: durum ve eski fiyattan satış gün sonunun liste fiyatından", async () => {
     // 26 Eki 05:00'ten Marina latte M 205: o günün gün sonunda 3 latte 195'ten
     rows.push({ id: "mnu-0007", branch: "marina", priceMinor: 20_500, priceMinorL: 0, effectiveFrom: "2026-10-26T02:00:00.000Z", createdAt: "2026-10-25T10:00:00.000Z" });

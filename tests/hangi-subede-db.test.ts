@@ -12,6 +12,9 @@
 // - site bağı kalkınca kalem Şubesiz olur (karma kasasına yeni panel ürünü olarak gitmez); bağlanınca panelin anı
 //   gelmemiş şube fiyatı silinir, yürürlüktekiler bağlı kalemin fiyatına karışmaz;
 // - alanı göndermeyen istemcide (Ürünü kopyala) var olan kaleme giren boy kalemin üyeliğini devralır;
+// - bugünkü fiyatları şubeye sabitle: Marina'nın tabanı izleyen bağsız kalemi bugünkü fiyatıyla kendi satırını alır, kasaya
+//   giden fiyat değişmez, Tuzla'nın fiyatı sonra değişince Marina değişmez; görülen fiyat farklıysa yazılmaz; Tuzla'da yok;
+//   geri alma kalemi yeniden tabana bağlar (sabitlenmemiş gibi), ikinci kez geri alınmaz;
 // - kilit sırası: yeni ürün menü kilidini bekler; yeni ürün, reçete kaydı ve fiyat yazımı eşzamanlı: kilitlenme yok.
 //
 // SUBE_SECIMI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_sube_secimi_<pid>)
@@ -58,6 +61,7 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
   let products: typeof import("../src/server/actions/products");
   let branchActions: typeof import("../src/server/actions/sale-item-branches");
   let kip: typeof import("../src/server/actions/menu-kaynagi");
+  let priceActions: typeof import("../src/server/actions/prices");
   let withBranchScope: typeof import("../src/server/branch-scope").withBranchScope;
   let categoryId = 0;
   const me = { id: 0, name: "Deneme Yönetici", email: "yonetici@ornek.test", role: "admin" as string, branchId: null };
@@ -148,6 +152,7 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
     products = await import("../src/server/actions/products");
     branchActions = await import("../src/server/actions/sale-item-branches");
     kip = await import("../src/server/actions/menu-kaynagi");
+    priceActions = await import("../src/server/actions/prices");
     withBranchScope = (await import("../src/server/branch-scope")).withBranchScope;
     const { putBranchSetting } = await import("../src/server/branch-settings");
     for (const [id, key] of [["marina", KEY_M], ["tuzla", KEY_T], ["kadikoy", KEY_K]] as const) await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, id, { secret: key }, "test"));
@@ -513,5 +518,55 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
       }
       assert.equal(await itemOf((await productId(name, "L"))!), await itemOf(mId), "L aynı kalemde");
     }
+  });
+  test("bugünkü fiyatları şubeye sabitle: fiyat değişmez, Tuzla değişince Marina kalır; geri alma tam; Tuzla'da yok", async () => {
+    await db.execute(sql`DELETE FROM integration_state WHERE key LIKE 'sube_fiyat_sabitleme:%'`);
+    await newProduct({ name: "Mocha", size: "M", price: 200, branches: ["tuzla", "marina"] });
+    await newProduct({ name: "Mocha", size: "L", price: 220, branches: ["tuzla", "marina"] });
+    const m = (await productId("Mocha", "M"))!;
+    const item = await itemOf(m);
+    await setKip("marina", "karma");
+    await setKip("tuzla", "karma");
+    const priceAt = async (key: string) => {
+      const i = (await askMenu(key)).body!.items!.find((x) => x.id === String(item))!;
+      return [i.priceMinor, i.priceMinorL];
+    };
+    assert.deepEqual(await priceAt(KEY_M), [20000, 22000]);
+    // Görülen fiyat sunucudakinden farklı: yazılmaz
+    const stale = await priceActions.pinBranch({ branch: "marina", site: [], panel: [{ saleItemId: item, M: 210, L: 220 }] });
+    assert.equal(stale.ok, true, JSON.stringify(stale));
+    assert.deepEqual(stale.ok && [stale.data.applied.length, stale.data.failed.length], [0, 1]);
+    assert.equal((await db.select().from(s.saleItemBranchPrices).where(eq(s.saleItemBranchPrices.saleItemId, item))).length, 0, "satır yazılmadı");
+    // Tuzla'da sabitleme yok
+    assert.equal((await priceActions.pinBranch({ branch: "tuzla", site: [], panel: [{ saleItemId: item, M: 200, L: 220 }] })).ok, false);
+    // Sabitleme: kendi satırı, aynı fiyat
+    const c = await counters();
+    const pin = await priceActions.pinBranch({ branch: "marina", site: [], panel: [{ saleItemId: item, M: 200, L: 220 }] });
+    assert.equal(pin.ok, true, JSON.stringify(pin));
+    assert.deepEqual(pin.ok && pin.data.applied, [{ name: "Mocha", price: { M: 200, L: 220 } }]);
+    const rows = await db.select().from(s.saleItemBranchPrices).where(eq(s.saleItemBranchPrices.saleItemId, item));
+    assert.deepEqual(
+      rows.map((r) => [r.branchId, r.priceMinor, r.priceMinorL, r.source, r.createdBy]),
+      [["marina", 20000, 22000, "panel", `${me.name} (Sabitleme)`]],
+    );
+    assert.deepEqual(await counters(), { ...c, marina: c.marina + 1 }, "yalnız Marina'nın işareti");
+    assert.deepEqual(await priceAt(KEY_M), [20000, 22000], "kasaya giden fiyat değişmedi");
+    assert.deepEqual((await logs("Şube fiyatı sabitlendi")).map((l) => l.branchId), ["marina"]);
+    assert.match((await logs("Şube fiyatı sabitlendi"))[0].detail ?? "", /^Marina · Sabitleme: .*1 kalem$/);
+    // Tuzla'nın (tabanın) fiyatı değişir: Marina kalır
+    const up = await priceActions.applyBulkPrices({ items: [{ productId: m, from: 200, to: 250 }], note: "deneme" });
+    assert.equal(up.ok, true, JSON.stringify(up));
+    assert.deepEqual(await priceAt(KEY_T), [25000, 22000]);
+    assert.deepEqual(await priceAt(KEY_M), [20000, 22000], "sabitlenen Marina değişmez");
+    // Geri alma: sabitleme anından en az bir saniye sonra; kalem yeniden tabanı izler
+    await new Promise((r) => setTimeout(r, 1100));
+    const undo = await priceActions.undoBranchPin({ branch: "marina" });
+    assert.equal(undo.ok, true, JSON.stringify(undo));
+    assert.deepEqual(undo.ok && [undo.data.applied.length, undo.data.failed.length, undo.data.skipped.length], [1, 0, 0]);
+    assert.deepEqual(await priceAt(KEY_M), [25000, 22000], "sabitlenmemiş gibi: tabanı izler");
+    const last = (await db.select().from(s.saleItemBranchPrices).where(eq(s.saleItemBranchPrices.saleItemId, item))).sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime())[0];
+    assert.deepEqual([last.priceMinor, last.priceMinorL, last.createdBy], [null, 0, `${me.name} (Sabitleme geri alındı)`]);
+    assert.equal((await priceActions.undoBranchPin({ branch: "marina" })).ok, false, "ikinci kez geri alınmaz");
+    assert.deepEqual((await logs("Şube fiyatı sabitlemesi geri alındı")).map((l) => l.branchId), ["marina"]);
   });
 });
