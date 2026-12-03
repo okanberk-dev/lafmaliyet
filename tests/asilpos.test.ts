@@ -19,7 +19,7 @@ import { money } from "../src/lib/format";
 import { sign, signedHeaders } from "../src/lib/karaoke/signature";
 import { posCostItems } from "../src/lib/asilpos/costs";
 import { TEL_KAYNAK, ZIL_ONEKI } from "../src/lib/asilpos/eski-adlar";
-import { parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, siteSlotKey, type PosDayZ } from "../src/lib/asilpos/day";
+import { buildSaleItemIndex, parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, saleItemSlotKey, siteSlotKey, type PosDayZ } from "../src/lib/asilpos/day";
 import { ASILPOS_NO_COUNT_TEXT, asilposPrefill, asilposSummary } from "../src/lib/asilpos/prefill";
 import { checkAsilposRequest, asilposSecretFrom, asilposSecretProblem } from "../src/lib/asilpos/request";
 import {
@@ -258,6 +258,81 @@ test("ürün: hizmet ürüne bağlanmaz; önce sitenin kalemi ve boyu, yoksa POS
   assert.deepEqual(line({ posName: "LATTE MEDIUM", siteMenuId: "mnu-0003", slot: "M", isService: true }), { productId: null, isService: true, via: "hizmet" });
   // Hiçbiri: ürünsüz satır (Satışlar'daki gibi sonra eşlenir)
   assert.deepEqual(line({ posName: "YENİ ÜRÜN", siteMenuId: "mnu-0500", slot: "M" }), { productId: null, isService: false, via: null });
+});
+
+test("POS-KİMLİK: satırın panel satış kalemi (saleItemId) ilk adım; yoksa ya da panelde bulunmazsa bugünkü sıra", () => {
+  // Kalem 184: siteye bağlı M ve L; kalem 207: bağsız tek boy (Tek); kalem 300: bağsız yalnız L satırı (tek fiyatı M yuvası)
+  const bySaleItem = buildSaleItemIndex([
+    { id: 11, name: "Latte", size: "M", siteMenuId: "mnu-0003", siteMenuSlot: "M", saleItemId: 184 },
+    { id: 12, name: "Latte", size: "L", siteMenuId: "mnu-0003", siteMenuSlot: "L", saleItemId: 184 },
+    { id: 31, name: "Yeni Kurabiye", size: "Tek", siteMenuId: null, saleItemId: 207 },
+    { id: 41, name: "Limonata", size: "L", siteMenuId: null, saleItemId: 300 },
+    { id: 51, name: "Kalemsiz", size: "Tek", siteMenuId: null, saleItemId: null },
+  ]);
+  assert.deepEqual(
+    [...bySaleItem.entries()].sort(),
+    [
+      [saleItemSlotKey(184, "L"), 12],
+      [saleItemSlotKey(184, "M"), 11],
+      [saleItemSlotKey(207, "M"), 31],
+      [saleItemSlotKey(300, "M"), 41],
+    ].sort(),
+  );
+  const bySite = new Map([[siteSlotKey("mnu-0003", "M"), 11]]);
+  const index = createPosMappingIndex([
+    { posName: "MOCHA", productId: 21, isService: false, updatedAt: new Date("2026-10-01") },
+    { posName: "ESKİ KURABİYE ADI", productId: 99, isService: false, updatedAt: new Date("2026-10-01") },
+  ]);
+  const line = (o: Partial<Parameters<typeof resolvePosLine>[0]>, withIndex = true) =>
+    resolvePosLine({ posName: "X", siteMenuId: null, slot: null, isService: false, ...o }, bySite, (n) => index.get(n), withIndex ? bySaleItem : undefined);
+  // Kimlik ve boy: adı ne olursa olsun (yeni ya da adı değişmiş ürün "Eşleşmedi" düşmez), ad eşleştirmesini ve site kalemini yener
+  assert.deepEqual(line({ posName: "BAMBAŞKA AD", saleItemId: 207 }), { productId: 31, isService: false, via: "kalem" });
+  assert.deepEqual(line({ posName: "ESKİ KURABİYE ADI", saleItemId: 207 }), { productId: 31, isService: false, via: "kalem" });
+  assert.deepEqual(line({ posName: "LATTE LARGE", siteMenuId: "mnu-0003", slot: "L", saleItemId: 184 }), { productId: 12, isService: false, via: "kalem" });
+  assert.deepEqual(line({ posName: "LATTE", slot: "M", saleItemId: 184 }), { productId: 11, isService: false, via: "kalem" });
+  // Boysuz satır M yuvası (tek boy); bağsız kalemin tek L satırı kalemin tek fiyatıdır
+  assert.deepEqual(line({ saleItemId: 184 }), { productId: 11, isService: false, via: "kalem" });
+  assert.deepEqual(line({ saleItemId: 300 }), { productId: 41, isService: false, via: "kalem" });
+  // Kalemin o boyu yok (tek boy kalemde L) ya da kalem panelde yok: bugünkü sıra (site kalemi, sonra ad), sessizce başka boya gitmez
+  assert.deepEqual(line({ posName: "KURABİYE L", slot: "L", saleItemId: 207 }), { productId: null, isService: false, via: null });
+  assert.deepEqual(line({ posName: "Mocha", slot: "L", saleItemId: 207 }), { productId: 21, isService: false, via: "eslestirme" });
+  assert.deepEqual(line({ posName: "Mocha", saleItemId: 999999 }), { productId: 21, isService: false, via: "eslestirme" });
+  assert.deepEqual(line({ posName: "LATTE", siteMenuId: "mnu-0003", slot: "M", saleItemId: 999999 }), { productId: 11, isService: false, via: "site" });
+  // AsilPOS'un hizmet işareti yine önce
+  assert.deepEqual(line({ posName: "KARAOKE", saleItemId: 207, isService: true }), { productId: null, isService: true, via: "hizmet" });
+  // Kimliği göndermeyen eski kasa ve kalem araması verilmeyen okuyucu: bugünkü gibi
+  assert.deepEqual(line({ posName: "Mocha" }), { productId: 21, isService: false, via: "eslestirme" });
+  assert.deepEqual(line({ posName: "Mocha", saleItemId: 207 }, false), { productId: 21, isService: false, via: "eslestirme" });
+  assert.deepEqual(line({ posName: "Mocha", saleItemId: null }), { productId: 21, isService: false, via: "eslestirme" });
+});
+
+test("POS-KİMLİK: saleItemId isteğe bağlı (yalnız ekleme): metin ya da sayı okunur; bozuksa yalnız alan düşer, gün 400 almaz", () => {
+  const withIds = (ids: unknown[]) => {
+    const b: Record<string, unknown> = { ...sample() };
+    b.lines = ids.map((id, i) => ({ posName: `ÜRÜN ${i}`, siteMenuId: null, slot: null, qty: 1, revenue: 10, isService: false, ...(id === "yok" ? {} : { saleItemId: id }) }));
+    b.ikram = [{ ...sample().ikram[0], saleItemId: "184" }];
+    b.iptal = [{ posName: "LATTE", siteMenuId: null, slot: "M", saleItemId: 184, qty: 1, listValue: 195, prepared: true, reason: null, refund: false }];
+    return JSON.stringify(b);
+  };
+  const r = parsePosDay(withIds(["184", 207, null, "yok", " 12 "]), NOW);
+  assert.ok(r.ok);
+  assert.deepEqual(
+    r.data.lines.map((l) => l.saleItemId),
+    [184, 207, null, undefined, 12],
+  );
+  assert.equal(r.data.ikram[0].saleItemId, 184);
+  assert.equal(r.data.iptal?.[0].saleItemId, 184);
+  // Bozuk kimlik (sıfır, eksi, ondalık, harf, taşan, nesne): satır ve gün yazılır, yalnız kimlik yok (bugünkü sıra)
+  const bad = parsePosDay(withIds([0, -3, 1.5, "abc", "0184", 2_147_483_648, "99999999999", { id: 1 }]), NOW);
+  assert.ok(bad.ok);
+  assert.deepEqual(
+    bad.data.lines.map((l) => l.saleItemId),
+    Array(8).fill(undefined),
+  );
+  // Kimliği göndermeyen eski kasanın gövdesi aynen okunur (alan hiç yazılmaz)
+  const old = parsePosDay(JSON.stringify(sample()), NOW);
+  assert.ok(old.ok);
+  assert.equal("saleItemId" in old.data.lines[0], false);
 });
 
 const Z = (over: Partial<PosDayZ> = {}): PosDayZ => ({ ...sample().z, ...over });

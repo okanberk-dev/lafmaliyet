@@ -4,7 +4,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 
 import { createPosMappingIndex } from "@/lib/calc/pos-paste";
 import { ESKI_KASA_KAYNAGI, GUN_KILIDI_ONEKI } from "@/lib/asilpos/eski-adlar";
-import { parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, siteSlotKey, type PosDayPush } from "@/lib/asilpos/day";
+import { buildSaleItemIndex, parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, siteSlotKey, type PosDayPush } from "@/lib/asilpos/day";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { onAsilposDaySaved } from "@/server/closed-days";
@@ -71,10 +71,17 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
     const bySite = new Map<string, number>();
     for (const p of linked) if (p.siteMenuId && p.slot) bySite.set(siteSlotKey(p.siteMenuId, p.slot), p.id);
     const index = createPosMappingIndex(mappings);
+    // POS-KİMLİK: satırın panel satış kalemi (kasa gönderirse) ilk adım; yalnız satış kalemi gelen gün okunur
+    const bySaleItem = day.lines.some((l) => l.saleItemId) ? buildSaleItemIndex(
+          await tx
+            .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, saleItemId: s.products.saleItemId })
+            .from(s.products)
+            .where(isNotNull(s.products.saleItemId)),
+        ) : undefined;
     // Sitenin kalemi ve boyu satırla saklanır: ürün sonradan siteye bağlanınca satır yeniden gönderim olmadan bulunur
     // (src/server/asilpos/rematch.ts)
     const rows = day.lines.map((l) => {
-      const m = resolvePosLine(l, bySite, (n) => index.get(n));
+      const m = resolvePosLine(l, bySite, (n) => index.get(n), bySaleItem);
       return {
         date: day.date,
         posName: l.posName,
