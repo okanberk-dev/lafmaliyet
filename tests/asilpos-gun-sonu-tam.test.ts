@@ -181,16 +181,16 @@ test("Banka POS: Pavo'nun bütün gün sonlarının toplamı (995), son batch'in
 test("Banka POS: cihaz rakamı yoksa boş kalır ve not tam olarak nedenini söyler (uydurulmaz)", () => {
   assert.deepEqual(bankPosAuto(FAILED), {
     value: null,
-    gap: "Banka POS: Pavo gün sonu alınamadı (hata 5085: Günsonu alınamadı (kod 5085)); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al",
+    gap: "Banka POS: Pavo gün sonu alınamadı (hata 5085: Günsonu alınamadı (kod 5085)); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al",
   });
-  assert.deepEqual(bankPosAuto({ ...OK, status: "unknown" }), { value: null, gap: "Banka POS: Pavo gün sonunun sonucu belirsiz; AsilPOS'ta Yönetim › Yazarkasa POS › Doğrula" });
+  assert.deepEqual(bankPosAuto({ ...OK, status: "unknown" }), { value: null, gap: "Banka POS: Pavo gün sonunun sonucu belirsiz; AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Doğrula" });
   assert.deepEqual(bankPosAuto(null), { value: null, gap: "Banka POS: AsilPOS'tan Pavo gün sonu gelmedi" });
   assert.deepEqual(bankPosAuto({ ...OK, batches: [batch("000278", 240, "elle", false), batch("000279", null, "elle", true)] }), { value: null, gap: "Banka POS: Pavo gün sonunda tutar okunamadı" });
   // Uçtan uca günde görüldü (24.11): kapanışta son başarılı sonuç gün ortasında elle alınan 000278 (240); kapanıştan sonraki
   // kart henüz hiçbir batch'te değil: 240 yazılmaz (sonra gelen alınamayan sonuç da onu tutardı)
   assert.deepEqual(bankPosAuto({ ...OK, batchNo: "000278", pavoCard: 240, batches: [batch("000278", 240, "elle", false)] }), {
     value: null,
-    gap: "Banka POS: Pavo'nun kapanış gün sonu gelmedi (yalnız gün içinde alınan var); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al",
+    gap: "Banka POS: Pavo'nun kapanış gün sonu gelmedi (yalnız gün içinde alınan var); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al",
   });
   // Eski AsilPOS (batch listesi yok): son sonucun Pavo kartı
   assert.deepEqual(bankPosAuto({ ...OK, batches: undefined, dayCard: undefined }), { value: 755, gap: null });
@@ -198,7 +198,7 @@ test("Banka POS: cihaz rakamı yoksa boş kalır ve not tam olarak nedenini söy
   assert.equal(v.bankPos, null);
   assert.equal(
     v.note,
-    "AsilPOS gün sonundan otomatik yazıldı. Eksik: Banka POS: Pavo gün sonu alınamadı (hata 5085: Günsonu alınamadı (kod 5085)); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al.",
+    "AsilPOS gün sonundan otomatik yazıldı. Eksik: Banka POS: Pavo gün sonu alınamadı (hata 5085: Günsonu alınamadı (kod 5085)); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al.",
   );
   assert.doesNotMatch(String(v.note), /panelden/);
 });
@@ -592,7 +592,7 @@ test("Personelin AsilPOS günü metinleri: yalnız fotoğraf; notun yönetici y�
   assert.equal(ASILPOS_STAFF_DESCRIPTION, "Rakamlar AsilPOS'tan geldi; Pavo'dan gün sonu fişini (detaylı Z) alıp fotoğrafını ekleyin.");
   assert.equal(ASILPOS_PHOTO_TEXT.slip, "Pavo'dan gün sonu fişini (detaylı Z) alın ve fotoğrafını ekleyin");
   const note =
-    "AsilPOS gün sonundan otomatik yazıldı. Kapanış notu (AsilPOS): Kasa föyü sayıldı. Eksik: Banka POS: Pavo gün sonu alınamadı (hata 5085: Günsonu alınamadı (kod 5085)); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al.";
+    "AsilPOS gün sonundan otomatik yazıldı. Kapanış notu (AsilPOS): Kasa föyü sayıldı. Eksik: Banka POS: Pavo gün sonu alınamadı (hata 5085: Günsonu alınamadı (kod 5085)); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al.";
   const staff = staffAutoNote(note, { bankPos: null, okcTotal: 1_190 })!;
   assert.equal(staff, "AsilPOS gün sonundan otomatik yazıldı. Kapanış notu (AsilPOS): Kasa föyü sayıldı. Banka POS henüz gelmedi; yönetici ilgileniyor.");
   assert.doesNotMatch(staff, /Yönetim ›|Cihazda gün sonu|hata 5085/);
@@ -691,7 +691,7 @@ test("Ödeme bölümü okunmayan Z sahte nakit / kart farkı vermez; yazdırılm
 });
 
 test("Personelin notu: AsilPOS kapanış notundaki 'Eksik:' kesilmez (otomatik eksik bölümü notun sonundadır)", () => {
-  const note = "AsilPOS gün sonundan otomatik yazıldı. Kapanış notu (AsilPOS): Eksik: 2 bardak kırıldı. Eksik: Banka POS: Pavo gün sonu alınamadı; AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al.";
+  const note = "AsilPOS gün sonundan otomatik yazıldı. Kapanış notu (AsilPOS): Eksik: 2 bardak kırıldı. Eksik: Banka POS: Pavo gün sonu alınamadı; AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al.";
   assert.equal(staffAutoNote(note, { bankPos: null, okcTotal: 1_190 }), "AsilPOS gün sonundan otomatik yazıldı. Kapanış notu (AsilPOS): Eksik: 2 bardak kırıldı. Banka POS henüz gelmedi; yönetici ilgileniyor.");
 });
 

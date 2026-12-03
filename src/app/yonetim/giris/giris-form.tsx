@@ -73,7 +73,7 @@ export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum
                   <>
                     {" "}
                     <a href={ladminGiris} className={authLink}>
-                      ladmin girişi
+                      Asil yönetim paneli girişi
                     </a>
                   </>
                 ) : null}

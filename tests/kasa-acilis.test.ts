@@ -165,7 +165,7 @@ test("ilk personel kaydı: tembel temizlik (gönderimden 24 saat sonra mühür, 
 });
 
 test("metinler: onay cümlesi, 409 cümlesi, e-postalar sır içermez; uzun tire yok", () => {
-  assert.equal(SERBEST_ONAY, "Bu şubenin kasası ladmin bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir.");
+  assert.equal(SERBEST_ONAY, "Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir.");
   assert.match(zatenKuruluMesaji("Marina"), /^Marina şubesinde kurulu bir kasa var\. .*Kasayı serbest bırak\.$/);
   const m = baglandiMail({ sube: "Tuzla <x>", kim: "asil@ornek.com", zaman: "28 Kasım 2026 14:05", kasa: "kasa-a" });
   assert.equal(m.subject, "Tuzla <x> kasası yeni bir bilgisayara bağlandı");
@@ -186,10 +186,10 @@ test("kasaya giden metinler adres yazmaz, \"Yönetim konsolu\" der (docs/planlar
   const m = baglandiMail({ sube: "Marina", kim: "asil@ornek.com", zaman: "28 Kasım 2026 14:05", kasa: "kasa-a" });
   assert.ok(m.text.includes("Bunu siz yapmadıysanız Yönetim konsolu › Şubeler ve kasalar'da şubenin kasasını serbest bırakın ve parolanızı değiştirin."), m.text);
   for (const t of [KURULU_NEDEN, zatenKuruluMesaji("Marina"), hazirDegilMesaji("Bodrum"), m.text]) {
-    assert.doesNotMatch(t, /ladmin ›|Şube ekleme/, t);
+    assert.doesNotMatch(t, /(?:ladmin|Asil yönetim paneli) ›|Şube ekleme/, t);
     assert.doesNotMatch(t, /https?:\/\/|yonetim\.laffogato|\.net\b/, `adres yazılmaz: ${t}`);
   }
-  assert.doesNotMatch(m.html, /ladmin ›|Şube ekleme/);
+  assert.doesNotMatch(m.html, /(?:ladmin|Asil yönetim paneli) ›|Şube ekleme/);
   // 409 sube_hazir_degil de aynı cümleyi kullanır (uç adres yazmaz)
   assert.match(read("src/server/asilpos/acilis.ts"), /return hata\(409, "sube_hazir_degil", hazirDegilMesaji\(branch\.name\)\);/);
   assert.equal(canliBaslik("Marina"), "Marina canlı: son 7 günde kasadan gün sonu geldi");

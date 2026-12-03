@@ -64,7 +64,7 @@ async function Kisi() {
       </span>
       <a href={ladmin} className={buttonClass("ghost", "sm")}>
         <ExternalLink className="size-3.5" aria-hidden />
-        ladmin&apos;e git
+        Asil yönetim paneline git
       </a>
       <form action={yonetimCikisAction}>
         <button type="submit" className={buttonClass("secondary", "sm")}>

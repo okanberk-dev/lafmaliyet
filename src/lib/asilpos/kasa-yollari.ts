@@ -1,0 +1,49 @@
+/**
+ * Panelin kullanıcıya söylediği AsilPOS (kasa) menü yolları, TEK KAYNAK (M-A3). Yollar kasanın kendi ekranlarındaki
+ * adlarla birebir aynıdır (kasa deposu `src/components/admin/sections.ts`, `IntegrationAdmin`, `OkcAdmin`, `SettingsAdmin`);
+ * kasada bir ekranın adı değişirse yalnız burası değişir. tests/gorunen-adlar.test.ts her "Yönetim › …" yolunun burada
+ * olduğunu ve eski adların (Entegrasyon, "Site ve lafmaliyet") geri gelmediğini sınar.
+ *
+ * Yalnız görünen metin: ekran adı değişse de iç adlar, uç yolları ve kasa sözleşmesi aynen kalır (docs/ASILPOS.md).
+ * Saf modül: istemcide de okunur.
+ */
+
+/** Kasanın Yönetim bölümleri (kenar çubuğundaki adlarıyla) */
+export const KASA_YONETIM = {
+  siteVePanel: "Site ve Asil paneli",
+  /** Aynı ekran, siteye bağlı olmayan kasada (kasa `SITESIZ.entegrasyon`: etiket "Asil paneli") */
+  siteVePanelSitesiz: "Asil paneli",
+  yazarkasa: "Yazarkasa POS",
+  paketPlatformlari: "Paket platformları",
+  baglantiBilgileri: "Bağlantı bilgileri",
+  ayarlarVeYedek: "Ayarlar ve yedek",
+  musteriEkrani: "Müşteri ekranı",
+  personel: "Personel",
+} as const;
+
+/** `Yönetim › <bölüm>` */
+export const yonetimYolu = (bolum: keyof typeof KASA_YONETIM, ...alt: string[]): string => ["Yönetim", KASA_YONETIM[bolum], ...alt].join(" › ");
+
+/** Kasanın Yönetim bölümlerinin adları (test için: yeni yol bu listeden çıkamaz) */
+export const KASA_YONETIM_ADLARI: readonly string[] = Object.values(KASA_YONETIM);
+
+/** Site ve Asil paneli ekranındaki kartlardan: günlük satış, Z ve maliyetin gittiği yer (giden kutusu burada) */
+export const KASA_GIDEN_KUTUSU_KARTI = "Asil yönetim paneli · günlük satış, Z ve maliyet";
+
+/** Banka POS gün sonunun elle alındığı ve doğrulandığı yer (Yazarkasa POS › Gün sonu (banka) kartı) */
+export const KASA_BANKA_GUN_SONU = yonetimYolu("yazarkasa", "Gün sonu (banka)");
+
+/** Kasanın şube kimliği alanı: gün sonu yanlış şubeye yazılmasın diye panelin beklediği şubeyle aynı olmalı */
+export const KASA_SUBE_KIMLIGI = yonetimYolu("ayarlarVeYedek", "Şube kimliği");
+
+/**
+ * Giden kutusunun ve son günün durumunun görüldüğü yer. Her şubede söylenir ve kasa bu ekranı siteye bağlı olmayan şubede
+ * "Asil paneli" diye gösterir: iki adı birlikte yazarız (çağıran cümle "…kutusu" + "na bakın" diye ek getirir)
+ */
+export const KASA_GIDEN_KUTUSU = `${yonetimYolu("siteVePanel")} (siteye bağlı olmayan kasada ${yonetimYolu("siteVePanelSitesiz")}) ekranındaki giden kutusu`;
+
+/** Menünün kaynağı kartı: geçiş dönemindeki deneme ve panele geçiş düğmeleri */
+export const KASA_PANELE_GECIS = {
+  dene: `kasada ${yonetimYolu("siteVePanel")} › "Panele geçişi dene"ye basın`,
+  gec: `${yonetimYolu("siteVePanel")} › "Panele geç"`,
+} as const;

@@ -1,3 +1,4 @@
+import { KASA_PANELE_GECIS } from "../asilpos/kasa-yollari";
 import { BRANCH_ID_PATTERN } from "../branches";
 import { MENU_ISARET_DESENI, MENU_KAYNAKLARI, type MenuKaynagi } from "./pos-menu";
 
@@ -208,7 +209,7 @@ export function sureMetni(ms: number): string {
   return `${Math.floor(sa / 24)} gün`;
 }
 
-const DENE = "kasada Yönetim › Site ve Asil paneli › \"Panele geçişi dene\"ye basın";
+const DENE = KASA_PANELE_GECIS.dene;
 
 /**
  * `panel` kipine almanın şartı (tasarım §5.3: "Engelleyen satır varken panelde kip `panel`'e alınamaz"). Ekran ve eylem aynı

@@ -438,7 +438,7 @@ Pencere sonundan 30 dakika sonra (Hobby planında saat esnek) o günün çalış
   her işin başında yalnız yoksa yazılır; canlı derlemede işler son 26 saatte hiç kayıt yazmadıysa (ilk yayın, bozulan
   bir derleme ya da eski sürüme dönüş sonrası kayıt yazmayan kod çalıştı) o yayının anıyla değiştirilir. Bedeli: iki
   iş birden bir günden uzun süredir çalışmıyorsa yeni bir yayın "çalışmadı" uyarısını bir sonraki pencereye erteler.
-- Elle çalıştırma: Vercel › lafmaliyet › Settings › Cron Jobs › **Run** (kayda geçer, uyarıyı kaldırır). Paraşüt için
+- Elle çalıştırma: Vercel › Asil yönetim panelinin projesi › Settings › Cron Jobs › **Run** (kayda geçer, uyarıyı kaldırır). Paraşüt için
   Paraşüt entegrasyonu › Şimdi eşitle, sabah e-postası için Ödemeler › Bugünküleri şimdi gönder de olur; bunlar iş
   kaydı yazmaz, uyarıyı kaldırmaz (panel uyarısını ertesi günün çalışması kaldırır, ama bekçi o sabah dünkü hatayı yine
   e-postayla söyler). Ayarlar › Günlük işler kartı da bunu söyler.
@@ -572,7 +572,7 @@ bu bilgisayardan çalsın**'ı da bir kez açın (varsayılan yalnız Tuzla seç
 ## Resend kurulumu
 
 laffogato.net sitesiyle **aynı Resend hesabı** ve doğrulanmış `laffogato.net` alan adı kullanılır (laffogato
-deposu, `docs/EMAIL-RESEND.md`). Vercel → lafmaliyet → Settings → Environment Variables:
+deposu, `docs/EMAIL-RESEND.md`). Vercel → Asil yönetim panelinin projesi → Settings → Environment Variables:
 
 | Değişken | Değer |
 |----------|-------|
@@ -584,5 +584,5 @@ deposu, `docs/EMAIL-RESEND.md`). Vercel → lafmaliyet → Settings → Environm
 Gönderen sırası: ekrandaki ayar → `EMAIL_FROM` → `L'Affogato Panel <bildirim@laffogato.net>`. Alan adı Resend'de
 doğrulanmış olduğu için `@laffogato.net` ile biten her adres gönderebilir.
 
-> Resend'in Vercel entegrasyonu takımda kuruluysa `RESEND_API_KEY`'i lafmaliyet projesine de bağlayabilirsiniz;
+> Resend'in Vercel entegrasyonu takımda kuruluysa `RESEND_API_KEY`'i Asil yönetim panelinin projesine de bağlayabilirsiniz;
 > ya da team düzeyinde "Shared Environment Variable" olarak iki projeye birden verin.

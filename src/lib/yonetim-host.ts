@@ -34,7 +34,7 @@ export const YONETIM_OTURUM_BITTI = "/yonetim/oturum-bitti";
 export const PANEL_VARSAYILAN = "https://ladmin.laffogato.net";
 
 /** Konsol girişi: iki adımlı zorunluyken (ADMIN_2FA_REQUIRED) kurmamış asıl yönetici; kurulum panelde (panel oturumu ister) */
-export const YONETIM_KURULUM_GEREKLI = "İki adımlı doğrulama zorunlu. Önce ladmin'e girip kurun, sonra buradan girin.";
+export const YONETIM_KURULUM_GEREKLI = "İki adımlı doğrulama zorunlu. Önce Asil yönetim paneline girip kurun, sonra buradan girin.";
 
 /** Kasa yanlışlıkla konsol adresine ayarlanırsa `/api/*` yanıtının gövdesi (404) */
 export const YANLIS_ADRES = { error: "yanlis_adres" } as const;
@@ -144,7 +144,7 @@ export function sekmeAcik(href: string, yol: string): boolean {
 
 /** Lisans ve güncelleme sekmesinin sabit açıklaması */
 export const LISANS_ACIKLAMA =
-  "Lisans, dükkânlar ve güncelleme gönderme AsilPOS Merkez'de; AsilPOS Uzaktan'daki üye girişinizle girilir, ladmin parolasıyla değil.";
+  "Lisans, dükkânlar ve güncelleme gönderme AsilPOS Merkez'de; AsilPOS Uzaktan'daki üye girişinizle girilir, Asil yönetim paneli parolasıyla değil.";
 
 /**
  * AsilPOS Uzaktan'ın kökü: ortamdaki adres (`ASILPOS_CLOUD_URL` ya da eski adı, src/lib/asilpos/env.ts), yoksa kanalın

@@ -73,7 +73,7 @@ const close = (...cumleler: string[]) => [...cumleler, STEP_UP_CLOSING].join(" "
 export function HesapDurumu({ ikiAdim, kalanKod, hesabim }: { ikiAdim: boolean; kalanKod: number; hesabim: string }) {
   const baglanti = (
     <a href={hesabim} className={buttonClass("secondary", "sm")}>
-      ladmin › Hesabım <ExternalLink className="size-3.5" aria-hidden />
+      Asil yönetim paneli › Hesabım <ExternalLink className="size-3.5" aria-hidden />
     </a>
   );
   return (
@@ -81,7 +81,7 @@ export function HesapDurumu({ ikiAdim, kalanKod, hesabim }: { ikiAdim: boolean; 
       <CardHeader
         icon={<ShieldCheck />}
         title="Hesabınız"
-        description="Parola, iki adımlı doğrulama, kurtarma kodları ve oturumlarınız ladmin › Hesabım'da."
+        description="Parola, iki adımlı doğrulama, kurtarma kodları ve oturumlarınız Asil yönetim paneli › Hesabım'da."
         actions={baglanti}
         actionsClassName="max-sm:w-full"
       />
@@ -91,14 +91,14 @@ export function HesapDurumu({ ikiAdim, kalanKod, hesabim }: { ikiAdim: boolean; 
             tone="warn"
             size="sm"
             title="İki adımlı doğrulama kapalı"
-            text="Yönetici hesaplarını yalnız siz yönettiğiniz için hesabınızda açmanız önerilir: ladmin › Hesabım › İki adımlı doğrulama."
+            text="Yönetici hesaplarını yalnız siz yönettiğiniz için hesabınızda açmanız önerilir: Asil yönetim paneli › Hesabım › İki adımlı doğrulama."
           />
         ) : kalanKod <= 2 ? (
           <Notice
             tone="warn"
             size="sm"
             title={`İki adımlı doğrulama açık · ${kalanKod} kurtarma kodu kaldı`}
-            text="Telefonunuz kaybolursa girişte bu kodlar kullanılır. ladmin › Hesabım'dan yeni kodlar alın."
+            text="Telefonunuz kaybolursa girişte bu kodlar kullanılır. Asil yönetim paneli › Hesabım'dan yeni kodlar alın."
           />
         ) : (
           <Notice tone="good" size="sm" title={`İki adımlı doğrulama açık · ${kalanKod} kurtarma kodu kaldı`} />
@@ -318,7 +318,7 @@ export function Yoneticiler({
                 </div>
                 {ben ? (
                   <a href={hesabim} className={buttonClass("ghost", "sm", "max-sm:w-full")}>
-                    Kendi hesabınız: ladmin › Hesabım <ExternalLink className="size-3.5" aria-hidden />
+                    Kendi hesabınız: Asil yönetim paneli › Hesabım <ExternalLink className="size-3.5" aria-hidden />
                   </a>
                 ) : (
                   <Button variant="secondary" size="sm" className={`${TAP} max-sm:w-full sm:pointer-fine:h-9`} onClick={() => setSecili(u.id)} aria-label={`${u.name}: işlemler`}>
@@ -618,7 +618,7 @@ function YoneticiEkle({ onClose, onSoru }: { onClose: () => void; onSoru: (q: So
         <Field label="Ad" htmlFor="ye-ad" error={hata.name}>
           <Input id="ye-ad" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" maxLength={80} className={TAP} />
         </Field>
-        <Field label="Giriş e-postası" htmlFor="ye-eposta" error={hata.email} hint={hata.email ? undefined : "Kişi ladmin'e bu adresle girer."}>
+        <Field label="Giriş e-postası" htmlFor="ye-eposta" error={hata.email} hint={hata.email ? undefined : "Kişi Asil yönetim paneline bu adresle girer."}>
           <Input id="ye-eposta" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" className={TAP} />
         </Field>
         <Segmented<"password" | "invite">
