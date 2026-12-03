@@ -606,7 +606,7 @@ export const productPrices = pgTable(
     /** Önceki fiyat (TL, KDV dahil); yeni üründe boş */
     priceBefore: doublePrecision("price_before"),
     price: doublePrecision("price").notNull(),
-    source: text("source", { enum: ["manual", "suggestion", "bulk", "undo", "site", "create"] }).notNull(),
+    source: text("source", { enum: ["manual", "suggestion", "bulk", "undo", "site", "create", "uzaktan"] }).notNull(),
     /** Panelin değişikliği laffogato.net'e de yazıldı */
     onSite: boolean("on_site").notNull().default(false),
     /** Aynı toplu değişikliğin (ve geri almasının) satırları; uuid */

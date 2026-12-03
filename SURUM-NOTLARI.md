@@ -9,6 +9,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Asistan (sesli ve yazılı)**
 - Asistan artık şunları da yanıtlıyor: aylara göre gelir-gider, gelen faturalar, bir ürünün reçetesi ve maliyeti, ayın stok kaçağı, eldeki hammadde, zayi ve ikram kayıtları, onay bekleyen istekler, ödeme hatırlatıcıları, yaklaşan özel günler ve "ciro neden düştü" (dönemi öncekiyle kıyaslayıp farkın hangi gün, şube, ödeme türü ve üründen geldiğini sayıyla söyler, neden uydurmaz). Asistan fiyat değiştiremez; istenirse yalnız bir fiyat önerisi bırakır, öneri Onaylar'da yöneticiye görünür ve fiyatı yönetici ürünün sayfasında kendisi değiştirir. Maaş, kişi adı, not ve kasadan çıkan para asistana yine gitmez; kira ve fatura dışındaki ödemeler yalnız sayı olarak söylenir.
 
+## 0.20.0 (3 Aralık 2026)
+
+**AsilPOS Uzaktan'dan fiyat**
+- Asil yönetim paneli artık AsilPOS Uzaktan'dan (telefondan) gelen fiyat değişikliklerini kabul ediyor: sahip ya da yönetici bir şubedeki ürünün fiyatını "Hemen" ya da "Yarın 05:00"ten itibaren değiştirebilecek; değişiklik panele yazılır, siteye bağlı üründe önce laffogato.net'e gider, kasa fiyatı her zamanki gibi alır. Fiyat geçmişinde ve İşlem geçmişinde kimin yaptığı "Selin (Uzaktan)" diye görünür, kaynağı "Uzaktan'dan". Tuzla'da siteden gelen ürünün fiyatı hemen geçerli olur; Marina'nın kendi fiyatı olmayan ürününü de etkileyecekse önce sorulur. Bunu yapabilmek için kişinin panelde de yönetici olması gerekir. Uzaktan'daki ekran ayrı bir AsilPOS güncellemesiyle gelecek; bugün hiçbir fiyat değişmedi.
+
 ## 0.19.0 (3 Aralık 2026)
 
 **Genel bakış**
