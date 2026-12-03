@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.20.0 (3 Aralık 2026)
 
 **AsilPOS kasaları**
-- Bir şubenin kasası güncel sürümden bir günden uzun geride kalırsa yöneticinin zilinde uyarı çıkıyor: "Marina kasası eski sürümde (0.7.0)", güncel sürümle ve ne yapılacağıyla. Kasanın sürümünü panel kasanın kendisinden öğreniyor; bu yüzden uyarı kasalar bir sonraki güncellemeyi aldıktan sonra başlar. Tuzla ve Marina için aynı kural. Hiçbir rakam değişmedi.
+- Bir şubenin kasası güncel sürümden iki günden uzun geride kalırsa yöneticinin zilinde uyarı çıkıyor: "Marina kasası eski sürümde (0.7.0)", güncel sürümle ve ne yapılacağıyla. Kasanın sürümünü panel kasanın kendisinden öğreniyor; bu yüzden uyarı kasalar bir sonraki güncellemeyi aldıktan sonra başlar. Tuzla ve Marina için aynı kural. Hiçbir rakam değişmedi.
 
 ## 0.19.0 (3 Aralık 2026)
 

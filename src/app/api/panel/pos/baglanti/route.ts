@@ -3,7 +3,7 @@ import { after, connection, type NextRequest } from "next/server";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { baglantiRaporu, dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
 import { baglantiOzellikler } from "@/lib/asilpos/baglanti-ozellikler";
-import { ksurumCoz } from "@/lib/asilpos/kasa-surum";
+import { kbuildCoz, ksurumCoz } from "@/lib/asilpos/kasa-surum";
 import { pdurumCoz, pdurumYaz, psurumCoz } from "@/lib/asilpos/paket-servis";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { siteBagli } from "@/lib/branch-features";
@@ -83,6 +83,7 @@ export async function GET(request: NextRequest) {
   const psurum = kasaRaporu.psurum === null ? "-" : kasaRaporu.psurum === dagitim?.surum ? "guncel" : "eski";
   // Kasanın kendi sürümü (TUT-1 PR-6; yalnız ekleme: eski kasa göndermez): geride kalan kasa zilde uyarılır
   const ksurum = ksurumCoz(url.searchParams.get("ksurum"));
+  const kbuild = kbuildCoz(url.searchParams.get("kbuild"));
   // Günlükte yalnız kasa gönderdiyse (eski kasanın satırı bayt bayt aynı); sürüm gizli değil
   const ksurumLog = ksurum ? ` ksurum=${ksurum}` : "";
   console.info(
@@ -91,7 +92,7 @@ export async function GET(request: NextRequest) {
   const rapor = baglantiRaporu({ uygulanan, sube: out.surum, guncel: site ? out.surum : dagitilanBaglantilar(process.env).surum });
   if (rapor.guncel) after(() => noteBaglantiRaporu(db, branchId, rapor));
   if (paketServisRaporuVar(kasaRaporu)) after(() => notePaketServisRaporu(db, branchId, kasaRaporu));
-  if (ksurum) after(() => noteKasaSurum(db, branchId, ksurum));
+  if (ksurum) after(() => noteKasaSurum(db, branchId, ksurum, kbuild));
   // Menü işareti ve kip: yardımcı alan; okunamazsa null (alan gitmez, kasa kipini değiştirmez), bağlantı yanıtı yine döner
   const menu = await baglantiMenu(db, branchId);
   // ModPOS dönemi işareti: yardımcı alan; geçiş günü yoksa ya da okunamazsa null (alan gitmez)

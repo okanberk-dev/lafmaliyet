@@ -134,7 +134,7 @@ test("uç: kasanın raporu katı desenle çözülür, yanıttan sonra ve yalnız
   assert.match(route, /if \(paketServisRaporuVar\(kasaRaporu\)\) after\(\(\) => notePaketServisRaporu\(db, branchId, kasaRaporu\)\);/);
   assert.doesNotMatch(route, /await notePaketServisRaporu/);
   // Sorgudan okunan alanlar: var olanlar, paket servisin iki alanı ve kasanın sürümü (TUT-1 PR-6); başka alan okunmaz
-  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["ksurum", "pdurum", "psurum", "sube", "uygulanan"]);
+  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["kbuild", "ksurum", "pdurum", "psurum", "sube", "uygulanan"]);
   // Yazan işlev hata fırlatmaz; günlüğe hatanın iletisi değil kodu düşer (sürücünün iletisi sorgunun değerlerini taşır)
   const server = read("src/server/asilpos/paket-servis.ts");
   const note = server.slice(server.indexOf("export async function notePaketServisRaporu"), server.indexOf("/** Kasaya giden bölüm"));

@@ -2,10 +2,11 @@ import { dayLocativeTR } from "@/lib/reminders";
 
 /**
  * Geride kalan kasa sürümü (TUT-1 PR-6, panel payı; docs/ASILPOS.md › Kasanın sürümü). Kasa 10 dakikalık bağlantı
- * sorusunda kendi sürümünü söyler (`ksurum=0.12.0`; yalnız ekleme: eski kasa göndermez, o zaman hiçbir uyarı yok). Panel
- * şubenin son bildirdiği sürümü saklar, güncelleme kanalının son sürümüyle karşılaştırır (AsilPOS Uzaktan'ın
- * `/guncelleme/surum.json`'u, herkese açık). Kanalın sürümü bir günden eskiyse (her kasanın en az bir gece kapanışı
- * geçti) ve kasa ondan gerideyse zilde uyarı olur: "Marina kasası eski sürümde (0.7.0)". Tuzla ve Marina aynı kural.
+ * sorusunda kendi sürümünü ve derlemesini söyler (`ksurum=0.12.0&kbuild=1796251939`; kasa 0.13.0, lafpos#263; yalnız
+ * ekleme). Karar derlemeye bakar (sürüm adı yalnız görünür): kasanın derlemesi güncelleme kanalının son derlemesinden
+ * (AsilPOS Uzaktan'ın herkese açık `/guncelleme/surum.json`'u, `build`) eskiyse ve kanalın derlemesi iki günden eskiyse
+ * (Uzaktan'ın eşiğiyle aynı) zilde uyarı olur: "Marina kasası eski sürümde (0.7.0)". Derlemeyi göndermeyen (eski) kasa için
+ * "geride" denmez. Tuzla ve Marina aynı kural.
  * Saf modül; sunucu src/server/asilpos/kasa-surum.ts, testi tests/kasa-surum.test.ts.
  */
 
@@ -28,9 +29,16 @@ export function surumKarsilastir(a: string, b: string): number {
   return 0;
 }
 
-/** Kanalın son derlemesi: sürüm ve tarihi; okunamazsa null */
+/** Kasanın derlemesi (commit zamanı, saniye); bozuksa null */
+export function kbuildCoz(v: string | null | undefined): number | null {
+  const t = (v ?? "").trim();
+  return /^\d{9,11}$/.test(t) ? Number(t) : null;
+}
+
+/** Kanalın son derlemesi: sürüm, derleme ve tarihi; okunamazsa null */
 export interface KanalSurumu {
   version: string;
+  build: number;
   /** Kanala çıkış anı (ISO) */
   date: string;
 }
@@ -40,16 +48,19 @@ export function kanalCoz(json: unknown): KanalSurumu | null {
   const o = json as Record<string, unknown>;
   const version = typeof o.version === "string" ? ksurumCoz(o.version) : null;
   const date = typeof o.date === "string" && Number.isFinite(Date.parse(o.date)) ? o.date : null;
-  return version && date ? { version, date } : null;
+  const build = typeof o.build === "number" && Number.isInteger(o.build) && o.build > 0 ? o.build : null;
+  return version && date && build ? { version, build, date } : null;
 }
 
-/** Kanala çıkan sürüm bu kadar eskiyse geride kalan kasa uyarılır (her kasa bir gece kapanışında güncellenebildi) */
-export const GERIDE_ESIK_MS = 24 * 3_600_000;
+/** Kanala çıkan derleme bu kadar eskiyse geride kalan kasa uyarılır (Uzaktan'ın eşiğiyle aynı: iki gün) */
+export const GERIDE_ESIK_MS = 48 * 3_600_000;
 
 export interface KasaSurumRaporu {
   branchId: string;
   name: string;
   surum: string;
+  /** Kasanın derlemesi; eski kasa göndermez (null: "geride" denmez) */
+  build: number | null;
   /** Kasanın bu sürümü son bildirdiği an */
   at: string;
 }
@@ -58,10 +69,10 @@ export interface GerideKalanKasa extends KasaSurumRaporu {
   guncel: string;
 }
 
-/** Kanalın sürümünden geride kalan kasalar (kanal yoksa ya da bir günden yeniyse hiçbiri) */
+/** Kanalın derlemesinden geride kalan kasalar (kanal yoksa, iki günden yeniyse ya da kasa derlemesini söylemiyorsa hiçbiri) */
 export function gerideKalanlar(raporlar: readonly KasaSurumRaporu[], kanal: KanalSurumu | null, now: Date): GerideKalanKasa[] {
   if (!kanal || now.getTime() - Date.parse(kanal.date) < GERIDE_ESIK_MS) return [];
-  return raporlar.filter((r) => surumKarsilastir(r.surum, kanal.version) < 0).map((r) => ({ ...r, guncel: kanal.version }));
+  return raporlar.filter((r) => r.build !== null && r.build < kanal.build).map((r) => ({ ...r, guncel: kanal.version }));
 }
 
 /** Zil satırı: başlık ve gövde (sade Türkçe) */

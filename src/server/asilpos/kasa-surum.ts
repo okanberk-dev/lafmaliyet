@@ -13,9 +13,9 @@ import { loadPosTills } from "@/server/pos/tills";
 
 /**
  * Kasanın sürümü (TUT-1 PR-6, panel payı; saf kurallar src/lib/asilpos/kasa-surum.ts). Bağlantı sorusunun `ksurum`'u
- * yanıttan sonra şubenin satırına yazılır (integration_state › `pos_kasa_surum:<şube>` = `{ surum, at }`); aynı sürüm en
+ * yanıttan sonra şubenin satırına yazılır (integration_state › `pos_kasa_surum:<şube>` = `{ surum, build, at }`); aynı sürüm en
  * çok 6 saatte bir yeniden yazılır (her 10 dakikalık soru veritabanına yazmasın). Zil (yalnız yönetici, Sistem) kanalın
- * son sürümünden geride kalan kasayı söyler. Kanal (`ASILPOS_GUNCELLEME_URL`, varsayılan AsilPOS Uzaktan'ın
+ * son derlemesinden geride kalan kasayı söyler. Kanal (`ASILPOS_GUNCELLEME_URL`, varsayılan AsilPOS Uzaktan'ın
  * `/guncelleme/surum.json`'u) 15 dakika önbellekte; okunamazsa uyarı yok.
  */
 
@@ -23,14 +23,15 @@ export const kasaSurumKey = (branchId: string) => `pos_kasa_surum:${branchId}`;
 const YENIDEN_YAZ_MS = 6 * 3_600_000;
 
 /** Kasanın bildirdiği sürüm (yanıttan sonra; hata yanıtı bozmaz) */
-export async function noteKasaSurum(db: Pick<DB, "execute">, branchId: string, surum: string, now: Date = new Date()): Promise<void> {
+export async function noteKasaSurum(db: Pick<DB, "execute">, branchId: string, surum: string, build: number | null, now: Date = new Date()): Promise<void> {
   try {
-    const value = JSON.stringify({ surum, at: now.toISOString() });
+    const value = JSON.stringify({ surum, build, at: now.toISOString() });
     const eski = new Date(now.getTime() - YENIDEN_YAZ_MS).toISOString();
     await db.execute(sql`
       insert into integration_state (key, value) values (${kasaSurumKey(branchId)}, ${value}::jsonb)
       on conflict (key) do update set value = excluded.value, updated_at = now()
-        where integration_state.value ->> 'surum' is distinct from ${surum} or (integration_state.value ->> 'at') < ${eski}`);
+        where integration_state.value ->> 'surum' is distinct from ${surum} or integration_state.value ->> 'build' is distinct from ${build === null ? null : String(build)}
+          or (integration_state.value ->> 'at') < ${eski}`);
   } catch (e) {
     console.error("[asilpos baglanti] kasa sürümü yazılamadı:", e instanceof Error ? e.message : e);
   }
@@ -46,10 +47,10 @@ export async function readKasaSurumleri(db: DB = getDb()): Promise<KasaSurumRapo
   ]);
   const names = new Map(branches.map((b) => [b.id, b.name]));
   return rows.flatMap((r) => {
-    const v = r.value as { surum?: unknown; at?: unknown } | null;
+    const v = r.value as { surum?: unknown; build?: unknown; at?: unknown } | null;
     const branchId = r.key.slice(kasaSurumKey("").length);
     if (!v || typeof v.surum !== "string" || typeof v.at !== "string") return [];
-    return [{ branchId, name: names.get(branchId) ?? branchId, surum: v.surum, at: v.at }];
+    return [{ branchId, name: names.get(branchId) ?? branchId, surum: v.surum, build: typeof v.build === "number" ? v.build : null, at: v.at }];
   });
 }
 
@@ -91,7 +92,7 @@ export async function kasaSurumBell(db: DB = getDb(), now: Date = new Date(), fe
   return gerideKalanlar(raporlar, kanal, now).map((k) => {
     const day = todayTR(new Date(k.at));
     return {
-      id: `kasa-surum-${k.branchId}-${k.surum}-${kanal.version}`,
+      id: `kasa-surum-${k.branchId}-${k.build}-${kanal.build}`,
       kind: "warning" as const,
       ...gerideKalanMetni(k, kanal),
       timeLabel: day === today ? "Bugün" : day === addDays(today, -1) ? "Dün" : dateTR(day),
