@@ -121,7 +121,7 @@ test("uç: platform yalnız imzadaki kasanın şubesinin, sorgudaki şubenin de�
   for (const l of logs) {
     assert.doesNotMatch(l, /dagitim|anahtarlar|kasaRaporu\.psurum|searchParams/, l);
     const vars = [...l.matchAll(/\$\{([^}]+)\}/g)].map((m) => m[1]);
-    assert.deepEqual(vars, ["branchId", "sube", 'site ? "1" : "0"', 'uygulanan || "-"', 'out.surum || "-"', "psurum", 'pdurumYaz(kasaRaporu.durum) || "-"'], l);
+    assert.deepEqual(vars, ["branchId", "sube", 'site ? "1" : "0"', 'uygulanan || "-"', 'out.surum || "-"', "psurum", 'pdurumYaz(kasaRaporu.durum) || "-"', "ksurumLog"], l);
   }
   // Günlükteki `psurum` özet değil, üç sabit sözcükten biri
   assert.match(route, /const psurum = kasaRaporu\.psurum === null \? "-" : kasaRaporu\.psurum === dagitim\?\.surum \? "guncel" : "eski";/);
@@ -133,8 +133,8 @@ test("uç: kasanın raporu katı desenle çözülür, yanıttan sonra ve yalnız
   // Yazım yanıtı bekletmez (after) ve şube sorgudan değil imzadan (branchId = caller.branchId)
   assert.match(route, /if \(paketServisRaporuVar\(kasaRaporu\)\) after\(\(\) => notePaketServisRaporu\(db, branchId, kasaRaporu\)\);/);
   assert.doesNotMatch(route, /await notePaketServisRaporu/);
-  // Sorgudan okunan alanlar: var olanlar ve iki yeni alan; başka alan okunmaz
-  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["pdurum", "psurum", "sube", "uygulanan"]);
+  // Sorgudan okunan alanlar: var olanlar, paket servisin iki alanı ve kasanın sürümü (TUT-1 PR-6); başka alan okunmaz
+  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["ksurum", "pdurum", "psurum", "sube", "uygulanan"]);
   // Yazan işlev hata fırlatmaz; günlüğe hatanın iletisi değil kodu düşer (sürücünün iletisi sorgunun değerlerini taşır)
   const server = read("src/server/asilpos/paket-servis.ts");
   const note = server.slice(server.indexOf("export async function notePaketServisRaporu"), server.indexOf("/** Kasaya giden bölüm"));

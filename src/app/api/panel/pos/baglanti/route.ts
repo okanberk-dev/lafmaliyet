@@ -3,6 +3,7 @@ import { after, connection, type NextRequest } from "next/server";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { baglantiRaporu, dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
 import { baglantiOzellikler } from "@/lib/asilpos/baglanti-ozellikler";
+import { ksurumCoz } from "@/lib/asilpos/kasa-surum";
 import { pdurumCoz, pdurumYaz, psurumCoz } from "@/lib/asilpos/paket-servis";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { siteBagli } from "@/lib/branch-features";
@@ -10,6 +11,7 @@ import { noteBaglantiRaporu } from "@/server/asilpos/anahtar-uyumu";
 import { posRequestCaller } from "@/server/asilpos/ingest";
 import { baglantiMenu } from "@/server/asilpos/menu";
 import { baglantiModpos } from "@/server/asilpos/modpos-isaret";
+import { noteKasaSurum } from "@/server/asilpos/kasa-surum";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
@@ -79,12 +81,17 @@ export async function GET(request: NextRequest) {
   // Kasanın paket servis raporu: yalnız sabit kodlar; günlüğe özet değil, güncel mi eski mi yazılır
   const kasaRaporu = { psurum: psurumCoz(url.searchParams.get("psurum")), durum: pdurumCoz(url.searchParams.get("pdurum")) };
   const psurum = kasaRaporu.psurum === null ? "-" : kasaRaporu.psurum === dagitim?.surum ? "guncel" : "eski";
+  // Kasanın kendi sürümü (TUT-1 PR-6; yalnız ekleme: eski kasa göndermez): geride kalan kasa zilde uyarılır
+  const ksurum = ksurumCoz(url.searchParams.get("ksurum"));
+  // Günlükte yalnız kasa gönderdiyse (eski kasanın satırı bayt bayt aynı); sürüm gizli değil
+  const ksurumLog = ksurum ? ` ksurum=${ksurum}` : "";
   console.info(
-    `[asilpos baglanti] anahtar=${branchId} sube=${sube} site=${site ? "1" : "0"} uygulanan=${uygulanan || "-"} guncel=${out.surum || "-"} psurum=${psurum} pdurum=${pdurumYaz(kasaRaporu.durum) || "-"}`,
+    `[asilpos baglanti] anahtar=${branchId} sube=${sube} site=${site ? "1" : "0"} uygulanan=${uygulanan || "-"} guncel=${out.surum || "-"} psurum=${psurum} pdurum=${pdurumYaz(kasaRaporu.durum) || "-"}${ksurumLog}`,
   );
   const rapor = baglantiRaporu({ uygulanan, sube: out.surum, guncel: site ? out.surum : dagitilanBaglantilar(process.env).surum });
   if (rapor.guncel) after(() => noteBaglantiRaporu(db, branchId, rapor));
   if (paketServisRaporuVar(kasaRaporu)) after(() => notePaketServisRaporu(db, branchId, kasaRaporu));
+  if (ksurum) after(() => noteKasaSurum(db, branchId, ksurum));
   // Menü işareti ve kip: yardımcı alan; okunamazsa null (alan gitmez, kasa kipini değiştirmez), bağlantı yanıtı yine döner
   const menu = await baglantiMenu(db, branchId);
   // ModPOS dönemi işareti: yardımcı alan; geçiş günü yoksa ya da okunamazsa null (alan gitmez)

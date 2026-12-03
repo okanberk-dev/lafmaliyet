@@ -1,0 +1,103 @@
+import "server-only";
+
+import { sql } from "drizzle-orm";
+
+import { KANAL_ALANI } from "@/lib/asilpos/eski-adlar";
+import { gerideKalanlar, gerideKalanMetni, kanalCoz, type KanalSurumu, type KasaSurumRaporu } from "@/lib/asilpos/kasa-surum";
+import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
+import { addDays, todayTR } from "@/lib/reminders";
+import { dateTR } from "@/lib/format";
+import type { PanelNotification } from "@/server/actions/notifications";
+import { getDb, schema as s, type DB } from "@/server/db";
+import { loadPosTills } from "@/server/pos/tills";
+
+/**
+ * Kasanın sürümü (TUT-1 PR-6, panel payı; saf kurallar src/lib/asilpos/kasa-surum.ts). Bağlantı sorusunun `ksurum`'u
+ * yanıttan sonra şubenin satırına yazılır (integration_state › `pos_kasa_surum:<şube>` = `{ surum, at }`); aynı sürüm en
+ * çok 6 saatte bir yeniden yazılır (her 10 dakikalık soru veritabanına yazmasın). Zil (yalnız yönetici, Sistem) kanalın
+ * son sürümünden geride kalan kasayı söyler. Kanal (`ASILPOS_GUNCELLEME_URL`, varsayılan AsilPOS Uzaktan'ın
+ * `/guncelleme/surum.json`'u) 15 dakika önbellekte; okunamazsa uyarı yok.
+ */
+
+export const kasaSurumKey = (branchId: string) => `pos_kasa_surum:${branchId}`;
+const YENIDEN_YAZ_MS = 6 * 3_600_000;
+
+/** Kasanın bildirdiği sürüm (yanıttan sonra; hata yanıtı bozmaz) */
+export async function noteKasaSurum(db: Pick<DB, "execute">, branchId: string, surum: string, now: Date = new Date()): Promise<void> {
+  try {
+    const value = JSON.stringify({ surum, at: now.toISOString() });
+    const eski = new Date(now.getTime() - YENIDEN_YAZ_MS).toISOString();
+    await db.execute(sql`
+      insert into integration_state (key, value) values (${kasaSurumKey(branchId)}, ${value}::jsonb)
+      on conflict (key) do update set value = excluded.value, updated_at = now()
+        where integration_state.value ->> 'surum' is distinct from ${surum} or (integration_state.value ->> 'at') < ${eski}`);
+  } catch (e) {
+    console.error("[asilpos baglanti] kasa sürümü yazılamadı:", e instanceof Error ? e.message : e);
+  }
+}
+
+/** Açık kasaların son bildirdiği sürümler (bildirmeyen kasa listede yok) */
+export async function readKasaSurumleri(db: DB = getDb()): Promise<KasaSurumRaporu[]> {
+  const { active } = await loadPosTills(db);
+  if (!active.length) return [];
+  const [rows, branches] = await Promise.all([
+    db.execute(sql`select key, value from integration_state where key in (${sql.join(active.map((id) => sql`${kasaSurumKey(id)}`), sql`, `)})`) as unknown as Promise<{ key: string; value: unknown }[]>,
+    db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches),
+  ]);
+  const names = new Map(branches.map((b) => [b.id, b.name]));
+  return rows.flatMap((r) => {
+    const v = r.value as { surum?: unknown; at?: unknown } | null;
+    const branchId = r.key.slice(kasaSurumKey("").length);
+    if (!v || typeof v.surum !== "string" || typeof v.at !== "string") return [];
+    return [{ branchId, name: names.get(branchId) ?? branchId, surum: v.surum, at: v.at }];
+  });
+}
+
+export const GUNCELLEME_KANALI_VARSAYILAN = `https://${KANAL_ALANI}/guncelleme/surum.json`;
+const KANAL_ONBELLEK_MS = 15 * 60_000;
+let kanalOnbellek: { at: number; kanal: KanalSurumu | null } | null = null;
+
+/** Güncelleme kanalının son sürümü (önbellekli; okunamazsa null) */
+export async function kanalSurumu(fetchImpl: typeof fetch = fetch, now: number = Date.now(), env: Record<string, string | undefined> = process.env): Promise<KanalSurumu | null> {
+  if (kanalOnbellek && now - kanalOnbellek.at < KANAL_ONBELLEK_MS) return kanalOnbellek.kanal;
+  const url = (env.ASILPOS_GUNCELLEME_URL ?? "").trim() || GUNCELLEME_KANALI_VARSAYILAN;
+  let kanal: KanalSurumu | null = null;
+  try {
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(4_000), cache: "no-store" });
+    if (res.ok) kanal = kanalCoz(await res.json());
+  } catch {
+    kanal = null;
+  }
+  kanalOnbellek = { at: now, kanal };
+  return kanal;
+}
+
+/** Önbelleği düşürür (testler) */
+export const kanalOnbellegiSifirla = () => {
+  kanalOnbellek = null;
+};
+
+/**
+ * Zilin Sistem başlığında geride kalan kasa (yalnız yönetici): "Marina kasası eski sürümde (0.7.0)". Kimlik şube, kasanın
+ * sürümü ve kanalın sürümünden: kasa güncellenince satır kalkar, yeni bir sürümde yeniden okunmamış olur. Şube seçimine
+ * bakılmaz (kasa sürümü işletme geneli bir bakım işidir). Ayarlar › AsilPOS'a, kasanın şubesi seçili götürür
+ */
+export async function kasaSurumBell(db: DB = getDb(), now: Date = new Date(), fetchImpl: typeof fetch = fetch): Promise<PanelNotification[]> {
+  const raporlar = await readKasaSurumleri(db);
+  if (!raporlar.length) return [];
+  const kanal = await kanalSurumu(fetchImpl, now.getTime());
+  if (!kanal) return [];
+  const today = todayTR(now);
+  return gerideKalanlar(raporlar, kanal, now).map((k) => {
+    const day = todayTR(new Date(k.at));
+    return {
+      id: `kasa-surum-${k.branchId}-${k.surum}-${kanal.version}`,
+      kind: "warning" as const,
+      ...gerideKalanMetni(k, kanal),
+      timeLabel: day === today ? "Bugün" : day === addDays(today, -1) ? "Dün" : dateTR(day),
+      unread: true,
+      href: `/panel/ayarlar?sube=${encodeURIComponent(k.branchId || LEGACY_POS_BRANCH_ID)}#asilpos`,
+      group: "sistem" as const,
+    };
+  });
+}
