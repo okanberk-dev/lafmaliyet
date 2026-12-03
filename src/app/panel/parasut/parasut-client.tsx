@@ -744,13 +744,15 @@ function ReturnsNotice({ returns, account }: { returns: NonNullable<Parameters<t
           live="polite"
           className="mb-4"
           title={`Tedarikçiden ${num(fromSupplier.length)} iade e-faturası geldi, gider sayılmadı`}
-          text="Muhasebecinizle kontrol edin. Faturalar'a eksi tutarlı fatura yalnız mal gerçekten tedarikçiye geri verildiyse girilir; yoksa gideriniz ve indirilecek KDV'niz eksik görünür. Yapılacak bir şey yoksa satırdaki Kapat ile listeden çıkarın."
+          text="Muhasebecinizle kontrol edin; yapılacak bir şey yoksa satırdaki Kapat ile listeden çıkarın."
           action={<NoticeLink href="/panel/faturalar">Faturalara git</NoticeLink>}
         >
           <ReturnRows rows={fromSupplier} onDismiss={(r) => setDismissed(r, true)} pending={pending} />
           <p className="break-words">
             İade e-faturasını malı geri veren keser; bu belgeleri Tedarikçiler&apos;de kartı ya da panelde faturası olan firmalar kesti. Kafenin ya da laffogato.net&apos;in
             onlara sattığı bir malın iadesiyse bir şey yapmayın, Kapat deyin. Panel tutarı kendiliğinden gidere ya da indirilecek KDV&apos;ye yazmaz.
+            Faturalar&apos;a eksi tutarlı fatura yalnız mal gerçekten tedarikçiye geri verildiyse girilir; yoksa gideriniz ve indirilecek
+            KDV&apos;niz eksik görünür.
           </p>
         </Notice>
       ) : null}
