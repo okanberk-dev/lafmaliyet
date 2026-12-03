@@ -1,3 +1,4 @@
+import { surumKarsilastir } from "@/lib/asilpos/kasa-surum";
 import { BRANCH_IDENTITY_FIELDS, type BranchIdentitySetting, identityText } from "@/lib/branch-settings/groups";
 
 /**
@@ -17,4 +18,16 @@ export function baglantiKimlik(value: Partial<Record<keyof BranchIdentitySetting
     if (v !== null) out[k] = v;
   }
   return Object.keys(out).length ? out : null;
+}
+
+/** Kimlik bindirmesini okuyan ilk kasa sürümü (AsilPOS 0.14.0, kasa deposunun PR 264) */
+export const KIMLIK_KASA_SURUMU = "0.14.0";
+
+/**
+ * Kasa bu sürümde kimliği alır mı: bildirdiği sürüm 0.14.0'dan eskiyse false (eski kasa alanı yok sayar, fişi değişmez).
+ * Sürüm bilinmiyorsa (kasa 0.13.0'dan eski ya da henüz sormadı) null: kart kesin konuşmaz
+ */
+export function kasaKimlikAlir(surum: string | null | undefined): boolean | null {
+  if (!surum) return null;
+  return surumKarsilastir(surum, KIMLIK_KASA_SURUMU) >= 0;
 }

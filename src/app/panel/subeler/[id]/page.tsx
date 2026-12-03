@@ -26,6 +26,7 @@ import { branchSettingView } from "@/server/branch-settings-view";
 import { listBranches } from "@/server/branches";
 import { cashSettingsCardData } from "@/server/cash/settings-card";
 import { posKeyState } from "@/server/asilpos/branch";
+import { readKasaSurumu } from "@/server/asilpos/kasa-surum";
 import { menuGecisGorunumu } from "@/server/asilpos/menu-rapor";
 import { paketServisGorunumu } from "@/server/asilpos/paket-servis";
 import { getDb, schema as dbs } from "@/server/db";
@@ -112,7 +113,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   // Paket servis bağlantıları (Trendyol, Yemeksepeti) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
   // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
   const paketServisHere = tillHere && branch.posSource === "asilpos";
-  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity] = await Promise.all([
+  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity, kasaSurum] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
     branchSettingView(COMMISSION_GROUP, branch.id),
@@ -129,6 +130,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     invoiceSourceOf(branch.id),
     // Kasanın fişindeki ad, adres, telefon ve fiş yazıları (TUT-1 PR-4): her fiziksel şubede aynı kart
     branchSettingView(BRANCH_IDENTITY_GROUP, branch.id),
+    // Kasanın bildirdiği sürüm: 0.14.0'dan eski kasa kimliği almaz, kart bunu söyler
+    asilposHere ? readKasaSurumu(branch.id) : Promise.resolve(null),
   ]);
   // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu, Kasanın geçiş raporu): AsilPOS kartının altında ayrı kart;
   // panelin istediği ve kasanın uyguladığı kip, kasanın son geçiş raporu, yöneticinin eylemleri (P3 karma, P6 panel)
@@ -178,7 +181,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         ) : null}
         {menuGecis ? <MenuKaynagiCard view={menuGecis} branchName={branch.name} site={hasFeature(branch, "site")} /> : null}
         {paketServis ? <PaketServisCard view={paketServis} /> : null}
-        <BranchIdentityCard branchId={branch.id} branchName={branch.name} value={identity.value} asilpos={asilposHere} />
+        <BranchIdentityCard branchId={branch.id} branchName={branch.name} value={identity.value} asilpos={asilposHere} kasaSurum={kasaSurum} />
         <TillDeviceCard view={device} asilpos={tillHere} />
         <BlindCountCard
           branchId={branch.id}

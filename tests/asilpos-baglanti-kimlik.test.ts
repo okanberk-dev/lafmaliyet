@@ -5,7 +5,9 @@
 // - grup: şubenin kendisinin ("aynı" yok), eski kayıt yok, boşken her alan null;
 // - temizleme: denetim karakteri düşer, fiş üstü ve altında satır sonu kalır, uzunluk sınıra kesilir;
 // - alan: hiçbiri dolu değilse null (alan gitmez: kasa kendi ayarını kullanır);
-// - uçlar: bağlantı yanıtı, kurulum kodu ve kasa açılışı aynı yardımcıdan; özete ve günlüğe girmez.
+// - uçlar: bağlantı yanıtı, kurulum kodu ve kasa açılışı aynı yardımcıdan; özete ve günlüğe girmez; kurulumda üst düzey
+//   `isletme` yok (kasa onu yerel ayarına kalıcı yazar, DS-8'e ayrılmış);
+// - kasa sürümü: 0.14.0'dan eski kasa kimliği almaz, kart bunu söyler.
 //
 // Çalıştırma: npx tsx --test tests/asilpos-baglanti-kimlik.test.ts
 
@@ -14,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { baglantiKimlik } from "../src/lib/asilpos/baglanti-kimlik";
+import { KIMLIK_KASA_SURUMU, baglantiKimlik, kasaKimlikAlir } from "../src/lib/asilpos/baglanti-kimlik";
 import { BRANCH_IDENTITY_GROUP, BRANCH_IDENTITY_MAX, BRANCH_SETTING_GROUPS, branchSettingGroup, identityText } from "../src/lib/branch-settings/groups";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
@@ -77,11 +79,33 @@ test("bağlantı ucu: alan imzadaki şubeden, yalnız doluysa; özete ve günlü
   assert.doesNotMatch(read("src/lib/asilpos/baglanti-dagitim.ts"), /kimlik/);
 });
 
-test("kurulum kodu ve kasa açılışı aynı yardımcıdan: `kimlik` ve doluysa `isletme`; boşsa yanıt bugünkü", () => {
+test("kurulum kodu ve kasa açılışı aynı yardımcıdan: yalnız `kimlik`; üst düzey `isletme` yok; boşsa yanıt bugünkü", () => {
   const kurulum = read("src/server/asilpos/kurulum.ts");
-  assert.match(kurulum, /export async function kurulumKimligi/);
+  assert.match(kurulum, /export async function kurulumKimligi\(db: DB, branchId: string\): Promise<\{ kimlik\?: BaglantiKimlik \}>/);
+  assert.match(kurulum, /return kimlik \? \{ kimlik \} : \{\};/);
   assert.match(kurulum, /\.\.\.kipi, \.\.\.kimlik \}/);
   assert.match(read("src/server/asilpos/acilis.ts"), /\.\.\.kipi, \.\.\.kimlik \}/);
+  // Kasa (AsilPOS sitesiz-kurulum.ts) üst düzey `isletme`'yi yerel ayarına kalıcı yazar ve fiş başlığını ezer: DS-8'in
+  // işletme profiline ayrılmış alan; ne kurulum yanıtının türünde ne de değerinde bulunur
+  const fn = kurulum.slice(kurulum.indexOf("export async function kurulumKimligi"), kurulum.indexOf("/** Kurulum yanıtının DS-1 alanları"));
+  assert.doesNotMatch(fn.replace(/^\s*\/\/.*$/gm, ""), /isletme/);
+  assert.doesNotMatch(kurulum.slice(kurulum.indexOf("export type RedeemResult"), kurulum.indexOf("/** Kapalı şubenin kodu")), /isletme/);
   // Okunamazsa null (yanıtın gerisi döner)
   assert.match(read("src/server/asilpos/kimlik.ts"), /catch \(e\)[\s\S]*return null/);
+});
+
+test("kasa sürümü: 0.14.0 ve üstü kimliği alır, eskisi almaz; bilinmiyorsa kart kesin konuşmaz", () => {
+  assert.equal(KIMLIK_KASA_SURUMU, "0.14.0");
+  assert.equal(kasaKimlikAlir("0.14.0"), true);
+  assert.equal(kasaKimlikAlir("0.14.3"), true);
+  assert.equal(kasaKimlikAlir("1.0.0"), true);
+  assert.equal(kasaKimlikAlir("0.13.9"), false);
+  assert.equal(kasaKimlikAlir("0.9.0"), false);
+  assert.equal(kasaKimlikAlir(null), null);
+  assert.equal(kasaKimlikAlir(""), null);
+  // Kart sürümü sayfadan alır ve eski kasada notu gösterir; sayfa sürümü yalnız AsilPOS şubesinde okur
+  const kart = read("src/app/panel/subeler/[id]/kimlik-card.tsx");
+  assert.match(kart, /kasaKimlikAlir\(kasaSurum\)/);
+  assert.match(kart, /alir === false \?/);
+  assert.match(read("src/app/panel/subeler/[id]/page.tsx"), /asilposHere \? readKasaSurumu\(branch\.id\) : Promise\.resolve\(null\)/);
 });

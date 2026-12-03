@@ -126,7 +126,7 @@ export async function installForDownload(raw: string, db: DB = getDb(), now = ne
 }
 
 export type RedeemResult =
-  | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli; kimlik?: BaglantiKimlik; isletme?: string } & KurulumKipi }
+  | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli; kimlik?: BaglantiKimlik } & KurulumKipi }
   | { status: 404 | 410; body: { ok: false; error: string } };
 
 /** Kapalı şubenin kodu (kasaya 410, "geçersiz / süresi geçmiş kod"la aynı biçim; kasa 404 ve 410'u kalıcı sayar) */
@@ -209,14 +209,15 @@ export async function redeemInstallCode(
 }
 
 /**
- * Kurulum yanıtının kimlik alanları (TUT-1 PR-4; yalnız ekleme): bağlantı yanıtıyla aynı `kimlik` (şube ayarı İşletme adı ve
- * fiş, yalnız dolu alanlar) ve işletme adı doluysa üst düzeyde `isletme` (kasanın sitesiz kurulumu bununla adını ve fiş
- * başlığını yazar; AsilPOS `server/sync/sitesiz-kurulum.ts`). Boş ya da okunamazsa ikisi de gitmez (bugünkü yanıt)
+ * Kurulum yanıtının kimlik alanı (TUT-1 PR-4; yalnız ekleme): bağlantı yanıtıyla aynı `kimlik` (şube ayarı İşletme adı ve
+ * fiş, yalnız dolu alanlar). Boş ya da okunamazsa gitmez (bugünkü yanıt). Üst düzey `isletme` BİLEREK gönderilmez: kasa o
+ * alanı (AsilPOS `server/sync/sitesiz-kurulum.ts`) sitesiz kurulumda yerel ayarına kalıcı yazar (işletme adı ve varsayılan
+ * fiş başlığı) ve DS-8'in işletme profiline ayrılmıştır. Kimlik bindirmesi kasaya ilk bağlantı sorusunda gelir (en geç 10
+ * dakika); kart boşaltılınca kasa kendi değerine döner
  */
-export async function kurulumKimligi(db: DB, branchId: string): Promise<{ kimlik?: BaglantiKimlik; isletme?: string }> {
+export async function kurulumKimligi(db: DB, branchId: string): Promise<{ kimlik?: BaglantiKimlik }> {
   const kimlik = await kasaKimligi(db, branchId);
-  if (!kimlik) return {};
-  return { kimlik, ...(kimlik.isletme ? { isletme: kimlik.isletme } : {}) };
+  return kimlik ? { kimlik } : {};
 }
 
 /** Kurulum yanıtının DS-1 alanları (yalnız ekleme): `site` her zaman, `kip` okunabildiyse */

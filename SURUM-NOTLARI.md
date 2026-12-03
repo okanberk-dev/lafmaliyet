@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.30.0 (3 Aralık 2026)
 
 **Şubeler ve kasa**
-- Şube ayarlarında yeni "İşletme adı ve fiş" kartı: kasanın fişinde ve başlığında görünen işletme adı, adres, telefon, fiş üstü ve fiş altı artık her şube için buradan yazılıyor. Kaydedince kasa en geç 10 dakikada alır ve o alanı kendi ayarında kilitli gösterir; boş bırakılan alan kasanın kendi ayarında kalır. Tuzla ve Marina'da aynı kart, değerler şubenin kendisinin.
+- Şube ayarlarında yeni "İşletme adı ve fiş" kartı: kasanın fişinde ve başlığında görünen işletme adı, adres, telefon, fiş üstü ve fiş altı artık her şube için buradan yazılıyor. Kaydedince kasa (AsilPOS 0.14.0 ve üstü) en geç 10 dakikada alır ve o alanı kendi ayarında kilitli gösterir; boş bırakılan alan kasanın kendi ayarında kalır, alan boşaltılınca kasa kendi değerine döner. Kasa daha eski bir sürümdeyse kart bunu söyler; o kasanın fişi güncellenene kadar değişmez. Tuzla ve Marina'da aynı kart, değerler şubenin kendisinin.
 
 ## 0.29.0 (3 Aralık 2026)
 

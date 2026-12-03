@@ -8,6 +8,7 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/form";
+import { KIMLIK_KASA_SURUMU, kasaKimlikAlir } from "@/lib/asilpos/baglanti-kimlik";
 import { BRANCH_IDENTITY_FIELDS, BRANCH_IDENTITY_MAX, type BranchIdentitySetting } from "@/lib/branch-settings/groups";
 import { saveBranchIdentity } from "@/server/actions/branch-settings";
 
@@ -17,10 +18,12 @@ const toForm = (v: BranchIdentitySetting): Form => ({ isletme: v.isletme ?? "", 
 
 /**
  * Şube ayarları › İşletme adı ve fiş (şube ayarı sube.kimlik; TUT-1 PR-4, docs/ASILPOS.md › Kimlik): AsilPOS kasasının
- * fişinde ve başlığında görünen ad, adres, telefon, fiş üstü ve fiş altı tek yerden. Kasa en geç 10 dakikada alır; dolu
- * alan kasada kilitli görünür, boş alan kasanın kendi ayarında kalır. Tuzla ve Marina aynı kart, ayrı değer
+ * fişinde ve başlığında görünen ad, adres, telefon, fiş üstü ve fiş altı tek yerden. AsilPOS 0.14.0 ve üstü kasa en geç 10
+ * dakikada alır; dolu alan kasada kilitli görünür, boş alan kasanın kendi ayarında kalır. Kasanın bildirdiği sürüm
+ * (`kasaSurum`) 0.14.0'dan eskiyse kart "bu kasa sürümü almaz" der. Tuzla ve Marina aynı kart, ayrı değer
  */
-export function BranchIdentityCard({ branchId, branchName, value, asilpos }: { branchId: string; branchName: string; value: BranchIdentitySetting; asilpos: boolean }) {
+export function BranchIdentityCard({ branchId, branchName, value, asilpos, kasaSurum = null }: { branchId: string; branchName: string; value: BranchIdentitySetting; asilpos: boolean; kasaSurum?: string | null }) {
+  const alir = asilpos ? kasaKimlikAlir(kasaSurum) : null;
   const [saved, setSaved] = useState<Form>(toForm(value));
   const [form, setForm] = useState<Form>(saved);
   const [pending, start] = useActionTransition();
@@ -35,7 +38,8 @@ export function BranchIdentityCard({ branchId, branchName, value, asilpos }: { b
       const next = toForm(res.data.value);
       setSaved(next);
       setForm(next);
-      toast.success(res.data.changed ? `${branchName}: işletme adı ve fiş kaydedildi; kasa en geç 10 dakikada alır` : "Değişiklik yok");
+      if (!res.data.changed) return void toast.success("Değişiklik yok");
+      toast.success(alir === false ? `${branchName}: işletme adı ve fiş kaydedildi; kasa güncellenince alır` : `${branchName}: işletme adı ve fiş kaydedildi; kasa en geç 10 dakikada alır`);
     });
   }
 
@@ -66,6 +70,11 @@ export function BranchIdentityCard({ branchId, branchName, value, asilpos }: { b
           </Field>
         </div>
         {asilpos ? null : <p className="text-sm text-ink-mute">Bu şubede AsilPOS kasası yok: değerler kasa kurulunca gider.</p>}
+        {alir === false ? (
+          <p className="text-sm text-ink-mute">
+            Bu kasa sürümü ({kasaSurum}) bu alanları almaz, fişi değişmez: AsilPOS {KIMLIK_KASA_SURUMU} ve üstü gerekir. Kasa güncellenince kaydedilen değerler kendiliğinden gider.
+          </p>
+        ) : null}
         <Button onClick={save} disabled={pending || !dirty} className="max-sm:w-full">
           {pending ? "Kaydediliyor…" : "Kaydet"}
         </Button>

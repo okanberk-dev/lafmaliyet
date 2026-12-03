@@ -235,7 +235,7 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   const baglanti = kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) });
   // DS-1 (yalnız ekleme): kurulum kodunun yanıtıyla aynı `site` ve `kip` alanları; bugünkü kasa yok sayar
   const kipi = await kurulumKipi(db, branch);
-  // TUT-1 PR-4 (yalnız ekleme): kurulum koduyla aynı `kimlik` ve `isletme`; boşsa gitmez
+  // TUT-1 PR-4 (yalnız ekleme): kurulum koduyla aynı `kimlik` (üst düzey `isletme` yok); boşsa gitmez
   const kimlik = await kurulumKimligi(db, branch.id);
   return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi, ...kimlik } };
 }
