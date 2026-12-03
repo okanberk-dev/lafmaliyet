@@ -4,13 +4,19 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.30.0 (3 Aralık 2026)
+## 0.31.0 (3 Aralık 2026)
 
 **Küçük iyileştirmeler: kasa açılışı, öneri onayı, ay başı gecesi, sitenin ret nedeni**
 - Kasada ya da Uzaktan'dan düzeltilen açılış nakdi artık panelde de görünüyor: Kasa raporunun notunda "Düzeltme (AsilPOS): Açılış ₺1.500,00 yazılmıştı, ₺150,00 olarak düzeltildi." yazıyor, gün sonu ayrıntısında ve e-postasında "Açılış düzeltmesi" satırı var.
 - Personelin yeni ürün önerisini onaylarken ürünün hangi şubede satılacağını seçiyorsunuz (Yeni ürün'deki gibi); ürün doğrudan o şubenin menüsüne giriyor. Önerinin öteki boyu, ilk boyun şubelerini alıyor.
 - Ayın ilk gecesi 00:00–05:00 arasında kasa hâlâ önceki ayın son gününde çalışırken, tedarikçi kayıtlarında o ayın kaydı "geçmiş ay" onayı istemiyor.
 - Site bir ürünü kendi kuralıyla reddettiğinde (ör. adında alkollü ürün geçen ürün menüye eklenemez) panel nedenini sitenin cümlesiyle gösteriyor.
+
+## 0.30.0 (3 Aralık 2026)
+
+**Fiyatlar: Marina'nın fiyatlarını olduğu gibi sabitleme**
+- Fiyatlar › Şube fiyatı'nda Marina seçiliyken "Bugünkü fiyatları bu şubeye sabitle" kartı var. Kendi fiyatı olmayan ürünler bugüne dek Tuzla'nın fiyatını izliyordu: Tuzla'da fiyat değişince Marina'da da değişiyordu. Kart bu ürünleri bugünkü fiyatlarıyla listeler; onaylayınca hepsi o fiyatla Marina'nın kendi fiyatı olur. Hiçbir fiyat değişmez, ürün adları da aynı kalır; yalnız Tuzla'nın fiyatı değişince Marina artık değişmez. Yanlışlıkla yaptıysanız aynı karttaki "Geri al" ürünleri yeniden Tuzla'ya bağlar. Tuzla'da bu kart yok: Tuzla'nın fiyatı zaten temel fiyattır.
+- Tuzla'da ileri tarihli yeni fiyatı başlamış bir ürün, panel bu fiyatı siteden alana dek birkaç dakika beklemeye alınır; böylece Marina'ya eski fiyat yazılmaz. Birkaç kez sabitlediyseniz "Geri al" hepsini birlikte geri alır.
 
 ## 0.29.0 (3 Aralık 2026)
 

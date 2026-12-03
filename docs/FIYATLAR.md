@@ -363,6 +363,49 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   `homeReportRows`). Sitede tabana işlenmiş Tuzla satırı tabanın zaman çizgisine kendi anında girer, panelin eşitleme
   anındaki aynı değişiklik düşer (`foldHomeRows`): satırın anı ile eşitleme arasındaki satışlar doğru sınıflanır.
 
+### Sabitleme: bugünkü fiyatları şubeye sabitle (3 Aralık 2026)
+
+Sahibin kararı (3 Aralık 2026): "Marina'da fiyatlar olduğu gibi kalsın"; ürün adları Tuzla'yla aynı kalabilir. Kendi
+fiyatı olmayan şube tabanı (Tuzla'nın fiyatını) izler: Tuzla'nın fiyatı değişince o da değişir. **Şube fiyatı**
+sekmesinde Tuzla dışındaki şubenin üstünde **"Bugünkü fiyatları bu şubeye sabitle"** kartı vardır (saf kural
+`src/lib/prices/pin.ts`, sunucu `src/server/prices/pin.ts`, ekran `branch-pin.tsx`).
+
+- **Hangi kalemler:** şubede satılan, seçenek olmayan ve tabanı izleyen boyu olan kalemler: kendi satırı yok, satırı
+  "tabana dön" ya da yalnız L'si tabanı izliyor (satırın L'si 0, kalem iki boylu). Yalnız panelde olan (bağsız) kalemler
+  de girer (taban panelin fiyatıdır), şubenin menüsünden kaldırılmış olanlar girmez (sunucu da atlar). Anı gelmemiş
+  (planlı) satırlar sabitlemeye girmez, yerinde kalır.
+- **Tuzla'nın panele gelmemiş zamanlı fiyatı:** Tuzla'nın zamanlı satırının anı geldiyse tabanı izleyen şube sitede o
+  andan beri yeni fiyattan satar, panelin taban kopyası ise site satırı tabana işlediğini (`appliedAt`) bildirene dek eski
+  fiyatı gösterir. Böyle kalem (`homeAhead`) sabitlenmez: kart onları "şimdi sabitlenmez" diye ayrı sayar, sayfa siteyle
+  eşitlemeyi başlatır (en çok beş dakikada bir, yanıttan sonra); sunucu da yazmaz. Eşitlenince kalem sabitlenebilir.
+- **Önizleme ve onay:** "Önizle ve sabitle" kalemleri ve bugünkü fiyatlarını (kalan fiyat) listeler, sayısını söyler;
+  onaylanınca hepsi aynı anda (**Hemen**, sunucunun saati) şubenin kendi satırını alır: M ve L bugünkü değerleriyle.
+  **Fiyat değişmez** (`pinRow`; testler hiçbir kalemin fiyatının değişmediğini sınar). Sunucu bugünkü fiyatı yeniden
+  hesaplar: önizlemede görülenden farklıysa (bu arada Tuzla değişti) o kalem yazılmaz, artık tabanı izlemiyorsa ya da
+  şubede satılmıyorsa atlanır.
+- **Yol:** siteye bağlı kalemin satırı önce siteye gider, şube fiyatı yazımının yolundan (`writeBranchRow`: imzalı POST,
+  fiyat bağı kuralı, kopya sitenin yanıtıyla yenilenir; sıra ve devre kesici toplu değişikliğinki). Bağsız kalemin
+  satırı panelde (`sale_item_branch_prices`, `source = 'panel'`), menü kilidi altında, şubenin menü işaretini oynatır.
+  Site şube fiyatını duyurmadıysa yalnız bağsız kalemler sabitlenir. Önce panel aşaması çalışır ve kaydı yazılır, sonra
+  site aşaması; onun kaydı beklenmedik hatada da yazılır (siteye giden satır geri alınabilir kalır). Site 8 saniyede
+  yanıt vermezse yazım sitede yapılmış olabilir: kalem "yazılamadı" sayılır ama kayda "belirsiz" girer.
+- **Kim:** satırın "Kim"i "Ad (Sabitleme)", geri almada "Ad (Sabitleme geri alındı)". İşlem geçmişinde "Şube fiyatı
+  sabitlendi" (şubesiyle; "Marina · Sabitleme: bugünkü fiyatlar şubenin kendi fiyatı oldu (fiyat değişmedi) · 42
+  kalem") ve "Şube fiyatı sabitlemesi geri alındı".
+- **Kayıt:** şubenin geri alınmamış sabitlemeleri tek kayıttadır (integration_state `sube_fiyat_sabitleme:<şube>`; her
+  kalemin sabitleme anları). Geri alınmamış kayıt varken yeni sabitleme kayda eklenir, üstüne yazılmaz (`mergePinRecord`):
+  "Süre doldu" kalan kalemleri ya da site kapalıyken kalan siteye bağlı kalemleri sonra sabitlemek öncekilerin geri
+  almasını silmez. Kart sabitlenen kalem sayısını, son anı ve kimi gösterir.
+- **Geri al:** onaylanınca her kalemin sabitlemeden önceki satırı şimdi yeniden yazılır (`unpinPlan`; satır yoksa "tabana
+  dön"): kalem sabitlemeden önceki gibi Tuzla'yı izler (Tuzla bu arada değiştiyse o fiyatı alır). Aynı kalem iki kez
+  sabitlendiyse (ör. ilk yazım zaman aşımına uğradı ama sitede yapılmıştı) iki sabitleme satırı da atlanır. Kayıtta
+  belirsiz kalem varsa önce siteyle eşitlenir. Yürürlükteki satır silinmez (sitenin kuralı). Sabitlemeden sonra fiyatı
+  yazılan kaleme dokunulmaz. Yeniden denenebilir hatayla yazılamayan kalem (site kapalı, zaman aşımı) kayıtta kalır,
+  "Geri al" yalnız onları yeniden dener; artık olmayan kalem (sitenin listesinden düşmüş, arşivlenmiş) kayıttan düşer.
+  Geri alma geri alınmaz.
+- **Tuzla'da yok:** Tuzla'nın fiyatı tabanın kendisidir; sekme Tuzla'da bunu söyler ve öteki şubeyi seçmeyi önerir.
+  Sunucu da Tuzla'yı reddeder.
+
 ### Durum ve eski fiyat (`src/lib/prices/branch.ts`)
 
 Kaynak yalnız AsilPOS gün sonunun `lines[].listPrices`'ıdır (satılan parçaların dondurulan liste fiyatları;
@@ -424,9 +467,11 @@ kapsar.
 | `src/server/data/prices.ts` | `posPendingSummary`, kasa listesi, Son işaretlenenler (`loadRecentPosMarks`), Bugün'ün personel işaretleri (`staffPosMarksRecent`), menünün ve ürünün fiyat geçmişi, toplu değişikliğin satırları |
 | `src/server/data/pos-staff.ts` | Personelin Kasadaki fiyatlar okumaları (sabit sütunlar, yalnız etkin ürünler) |
 | `src/server/prices/pos-marks.ts` | `markPos`, `undoPos`: işaret kaydı ve geri alma (kilit sırası, son işaret kuralı) |
-| `src/server/actions/prices.ts` | `applyBulkPrices`, `undoPriceBatch`, şube fiyatı: `setBranchPrice`, `cancelBranchPriceRow`, `applyBranchPrices` (yönetici) |
+| `src/server/actions/prices.ts` | `applyBulkPrices`, `undoPriceBatch`, şube fiyatı: `setBranchPrice`, `cancelBranchPriceRow`, `applyBranchPrices`, sabitleme: `pinBranch`, `undoBranchPin` (yönetici) |
 | `src/lib/prices/branch.ts` | Şube fiyatı: şubedeki fiyat (sitenin kuralı), Geçerlilik, yazımın gövdesi, toplu önizleme, durum ve eski fiyattan satılanlar (saf) |
-| `src/server/prices/branch-write.ts` | Şube fiyatı yazımı, iptali ve toplu hâli (siteye, kopyayı yanıtla yeniler) |
+| `src/server/prices/branch-write.ts` | Şube fiyatı yazımı, iptali ve toplu hâli (siteye, kopyayı yanıtla yeniler); sabitlemenin hazır satırı (`writeBranchRow`) |
+| `src/lib/prices/pin.ts` | Sabitleme: tabanı izleyen kalemin satırı, önizleme, geri alma planı, son sabitlemenin kaydı (saf) |
+| `src/server/prices/pin.ts` | Sabitleme ve geri alması: siteye bağlı kalemler siteye, bağsızlar panelde; son sabitlemenin kaydı |
 | `src/server/data/branch-prices.ts` | Şube fiyatı ve Eski fiyattan satılanlar sekmelerinin verisi, Toplu değiştir'in Şube seçimi |
 | `src/server/actions/pos-marks.ts` | `markPosDone`, `undoPosMarks` (iki rol, `requireUser`) |
 | `src/components/panel/pos-checklist.tsx` | Kasaya işle listesi, iki yüz (yönetici; personel `staff`) |
@@ -434,5 +479,6 @@ kapsar.
 | `src/app/panel/urunler/fiyatlar/` | Sayfa (`maxDuration = 60`), Toplu değiştir, Kasaya işle ve Son işaretlenenler, Geçmiş, süzgeç yardımcıları |
 | `src/app/panel/urunler/[id]/price-history-card.tsx` | Ürün kartındaki Fiyat geçmişi |
 | `src/server/actions/products.ts`, `src/server/data/product-create.ts`, `src/server/site-menu/sync.ts` | Var olan yazım yolları geçmişe yazar (`updateProductPrice`, `saveRecipe`, `insertProduct`, `applyPlan`) |
-| `tests/sube-fiyat.test.ts`, `tests/sube-fiyat-db.test.ts` | Şube fiyatı: okuma ve duyuru, listPrices, Geçerlilik, gövde, engeller, durum, eski fiyat; sahte siteyle yazım, 409, yeniden gönderim, iptal, toplu, rapor |
+| `tests/sube-sabitle.test.ts` | Sabitleme: fiyat değişmez, taban değişince sabitlenen şube kalır, geri alma tam (rastgele kalemlerle), arada yazılan fiyata dokunulmaz; Tuzla'nın panele gelmemiş zamanlı fiyatı beklenir; kayıtlar birikir, iki kez sabitlenen kalem tam geri alınır |
+| `tests/sube-fiyat.test.ts`, `tests/sube-fiyat-db.test.ts` | Şube fiyatı: okuma ve duyuru, listPrices, Geçerlilik, gövde, engeller, durum, eski fiyat; sahte siteyle yazım, 409, yeniden gönderim, iptal, toplu, rapor; sabitleme (panele gelmemiş Tuzla fiyatı, biriken kayıt, zaman aşımı, listeden düşen kalem) |
 | `tests/fiyatlar.test.ts` | Kural ve yuvarlama, ekonominin `priceProduct`'la eşitliği, engeller, önizleme, metinler, siteye yazım sırası (sahte yazımla), kasa ve işaretleme, geçmiş, geri alma, süzgeçler, kaynak kuralları |

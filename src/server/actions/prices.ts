@@ -28,6 +28,7 @@ import { getDb, schema as s } from "@/server/db";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { applyPriceBatch, CHANGED_ERROR, type BatchResult } from "@/server/prices/batch";
 import { applyBranchPriceBatch, cancelBranchPrice, writeBranchPrice } from "@/server/prices/branch-write";
+import { pinBranchPrices, unpinBranchPrices, type PinResult } from "@/server/prices/pin";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMoney } from "./util";
@@ -295,5 +296,59 @@ export async function applyBranchPrices(input: z.input<typeof branchBulkSchema>)
     );
     refresh();
     return result;
+  });
+}
+
+// ---------------------------------------------------------------- Bugünkü fiyatları şubeye sabitle
+
+const zSeenPrice = { M: zMoney.min(0), L: zMoney.min(0) };
+const pinSchema = z.object({
+  branch: z.string().max(24),
+  /** Önizlemede görülen kalemler ve bugünkü fiyatları: yalnız bunlar yazılır, fiyat bu arada değiştiyse o kalem yazılmaz */
+  site: z.array(z.object({ id: zSiteMenuId, ...zSeenPrice })).max(1000),
+  panel: z.array(z.object({ saleItemId: zId, ...zSeenPrice })).max(1000),
+});
+
+/** İşlem geçmişinin özeti: "42 kalem; 1 yazılamadı; 2 atlandı" */
+function pinLog(r: PinResult): string {
+  return [`${r.applied.length} kalem`, r.failed.length ? `${r.failed.length} yazılamadı` : "", r.skipped.length ? `${r.skipped.length} atlandı` : ""].filter(Boolean).join("; ");
+}
+
+/**
+ * Bugünkü fiyatları şubeye sabitle (Fiyatlar › Şube fiyatı; docs/FIYATLAR.md › Sabitleme): kendi fiyatı olmayan (Tuzla'yı
+ * izleyen) kalemler bugünkü fiyatlarıyla şubenin kendi satırını alır ("Hemen"); fiyat değişmez, Tuzla'nın fiyatı
+ * değişince bu şube artık değişmez. Tuzla'da yok (fiyatı tabanın kendisidir). Geri alınır (undoBranchPin)
+ */
+export async function pinBranch(input: z.input<typeof pinSchema>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = pinSchema.parse(input);
+    const branch = await branchOf(data.branch);
+    if (!data.site.length && !data.panel.length) throw new UserError("Sabitlenecek kalem yok: bütün kalemlerin kendi fiyatı var");
+    const result = await pinBranchPrices(me, branch.id, { site: data.site, panel: data.panel });
+    if (!result.applied.length && !result.failed.length) throw new UserError("Sabitlenecek kalem kalmadı; sayfayı yenileyin");
+    // Hiçbir kalem yazılmadıysa (hepsi bu arada değişti ya da site kapalı) kayıt yok: sonuç ekranda söylenir
+    if (result.applied.length) {
+      await logActivity(me, "Şube fiyatı sabitlendi", `${branch.name} · Sabitleme: bugünkü fiyatlar şubenin kendi fiyatı oldu (fiyat değişmedi) · ${pinLog(result)}`, {
+        branchId: branch.id,
+      });
+    }
+    refresh();
+    return result;
+  });
+}
+
+/** Şubenin son sabitlemesini geri alır: kalemler yeniden Tuzla'yı izler (arada fiyatı değişen kaleme dokunulmaz) */
+export async function undoBranchPin(input: { branch: string }) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const data = z.object({ branch: z.string().max(24) }).parse(input);
+    const branch = await branchOf(data.branch);
+    const result = await unpinBranchPrices(me, branch.id);
+    if (result.applied.length) {
+      await logActivity(me, "Şube fiyatı sabitlemesi geri alındı", `${branch.name} · Sabitleme ${effectiveText(result.record.at)} geri alındı · ${pinLog(result)}`, { branchId: branch.id });
+    }
+    refresh();
+    return { applied: result.applied, failed: result.failed, skipped: result.skipped, siteDown: result.siteDown };
   });
 }
