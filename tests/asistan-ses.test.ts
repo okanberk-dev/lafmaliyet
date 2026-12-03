@@ -632,7 +632,8 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
     const alanlar = Object.keys(json.properties ?? {});
     const govde = t.api_schema.request_body_schema;
     if (!alanlar.length) {
-      assert.equal(govde, undefined, `${arac.name}: gövdesiz`);
+      // ElevenLabs POST'ta gövde şeması ister (yoksa 422): girdisiz araçta boş nesne
+      assert.deepEqual({ type: govde.type, properties: govde.properties }, { type: "object", properties: {} }, `${arac.name}: boş gövde şeması`);
       continue;
     }
     assert.ok(govde, `${arac.name}: gövde şeması`);

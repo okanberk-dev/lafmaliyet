@@ -194,7 +194,7 @@ export function sdkAracGovdesi(t: ElevenLabsAraci): Json {
         url: t.api_schema.url,
         method: t.api_schema.method,
         requestHeaders: basliklar,
-        ...(t.api_schema.request_body_schema ? { requestBodySchema: t.api_schema.request_body_schema } : {}),
+        requestBodySchema: t.api_schema.request_body_schema,
       },
     },
   };
