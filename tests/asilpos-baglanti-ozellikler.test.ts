@@ -58,6 +58,6 @@ test("uç: şube bir kez okunur, ozellikler o şubeden hesaplanır ve yanıta ya
   assert.doesNotMatch(govde.slice(0, govde.indexOf("const ozellikler")), /ozellikler|garson/);
   assert.doesNotMatch(read("src/lib/asilpos/baglanti-dagitim.ts"), /ozellik|garson/i);
   for (const l of govde.match(/console\.\w+\([^;]*\);/g) ?? []) assert.doesNotMatch(l, /ozellik|garson/, l);
-  // Sorgudan okunan alanlar değişmedi
-  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["pdurum", "psurum", "sube", "uygulanan"]);
+  // Sorgudan okunan alanlar: özellikler yeni alan istemez (`ksurum` kasanın sürümü, TUT-1 PR-6)
+  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["kbuild", "ksurum", "pdurum", "psurum", "sube", "uygulanan"]);
 });

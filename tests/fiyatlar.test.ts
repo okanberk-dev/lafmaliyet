@@ -626,7 +626,7 @@ test("geçmiş: toplu değişiklik tek kayıt, en yeni önce, gün Türkiye saat
   assert.equal(historyDayLabel("2026-10-21", "2026-10-22"), "Dün");
   assert.equal(historyDayLabel("2026-10-02", "2026-10-22"), "2 Eki 2026");
   assert.equal(timeTR("2026-10-21T23:30:00.000Z"), "02:30");
-  assert.deepEqual(Object.keys(PRICE_SOURCE_LABEL).sort(), ["bulk", "create", "manual", "site", "suggestion", "undo"]);
+  assert.deepEqual(Object.keys(PRICE_SOURCE_LABEL).sort(), ["bulk", "create", "manual", "site", "suggestion", "undo", "uzaktan"]);
 });
 
 test("geri alma: hâlâ toplu fiyatındaki ürün döner; sonradan değişen, geri alınmış ve silinmiş atlanır", () => {

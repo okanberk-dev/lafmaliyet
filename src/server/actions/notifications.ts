@@ -25,6 +25,7 @@ import { dueGroup, whenLabel } from "@/lib/user-reminders";
 import { adminLevel } from "@/lib/roles";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/dal";
 import { kasaBell } from "@/server/bell/kasa";
+import { kasaSurumBell } from "@/server/asilpos/kasa-surum";
 import { asilposAnahtarBell, asilposRejectionBell } from "@/server/bell/asilpos";
 import { opsBell } from "@/server/bell/ops";
 import { vardiyaBell } from "@/server/bell/vardiya";
@@ -608,6 +609,8 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
     safe("alici", recipientNotifications()),
     safe("asilpos", asilposRejectionBell()),
     safe("asilpos", asilposAnahtarBell()),
+    // Geride kalan kasa sürümü (TUT-1 PR-6): kanalın son sürümünden bir günden uzun geride kalan kasa
+    safe("asilpos", kasaSurumBell()),
     // Gelecek haftanın vardiyası yazılmadıysa (Perşembe 18:00'den Pazar'a; docs/VARDIYA.md › Bildirimler)
     safe("vardiya", currentBranchScope().then((scope) => vardiyaBell(scope))),
     safe("belge", staffDocNotifications()),

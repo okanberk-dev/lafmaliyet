@@ -49,7 +49,10 @@ yarım rakam gürültü olmasın diye. **Hedef** personel / ciro için `ICGORU_E
 değildir); ileride ayar olacaksa tek yerden okunur.
 
 **Sıra:** önem (Önemli, Dikkat, Bilgi), sonra şiddet (değerin ilgili "Dikkat" eşiğine oranı, büyük önce), sonra tür sırası (kasa farkı,
-ciro, fiş, ödenmez / ikram, zayi, personel / ciro, geçen yıl, ürün maliyeti, marj), sonra şubenin ekrandaki sırası.
+ciro, fiş, ödenmez / ikram, zayi, personel / ciro, geçen yıl, ürün maliyeti, marj), sonra şubenin ekrandaki sırası. Marjı düşen
+ürünlerin şiddeti ürün sayısı değil, en çok düşen marj puanının maliyet oranının "Dikkat" puanına oranıdır (3 Aralık 2026; marjın
+düşüşü maliyet oranının artışıdır): öbür içgörülerle aynı ölçek. Kasa satırları bütün geçmişten okunur: geçen yılın aynı günleri
+(400 günlük pencere) kıyası için gereklidir. Yükleyicinin veritabanı testi `tests/icgoruler-db.test.ts`.
 
 ## Kaynaklar ve maliyet
 
