@@ -23,6 +23,10 @@ import { z } from "zod";
  * Ana şubede listesiz kalem (yalnız öbür şubede satılan, ör. Marina'ya özel) okumada `isActive: false` gelir; panel onu
  * "Tükendi" saymaz: durumu `onMenu`'dur (normalizeListed).
  *
+ * P10 (2 Ara 2026): kalemde `archived` (S4, menüden kaldırıldı; yalnız `true` saklanır), `writes.archive` (yazım
+ * `archived`'ı alır) ve `writes.category` (S5, yazım var olan kalemin `categoryKey`'ini alır). Üçü de isteğe bağlıdır;
+ * eski sitede yok: ürün kartında "Menüden kaldır" ve "Menü kategorisi" kapalı, nedeni yazılı.
+ *
  * Fiyat ve durum alanları (id, priceMinor, priceMinorL, isActive) katıdır: biri bozuksa liste bütünüyle reddedilir
  * (bozuk satırı atlamak onu "sitede silinmiş" gösterip bağlantıyı kaldırırdı). Ad, kategori, sıra ve zaman gösterim
  * içindir; bozuksa boş ya da 0 sayılır, metinler kısaltılır. Bilinmeyen yeni alanlar atılır (site v1'e alan ekleyebilir).
@@ -61,6 +65,11 @@ export interface SiteMenuItem {
   branches?: string[];
   /** Sitenin menü bayrağı (her şube; taslak ya da sitede menüden kaldırılmış: false); eski sitede yok */
   onMenu?: boolean;
+  /**
+   * Menüden kaldırıldı (S4, sitenin "Menüden kaldır"; her şube, uygulama, web, kasalar). Yalnız `true` gelince alanda
+   * durur; eski sitede ya da kaldırılmamış kalemde yok (kopyanın eski biçimi aynı kalır). P10
+   */
+  archived?: boolean;
 }
 
 /** Şube anahtarı (tuzla, marina): sitenin `SITE_BRANCHES`'ı, panelin şube kimliğiyle aynı */
@@ -101,6 +110,8 @@ export const siteMenuItemSchema = z.object({
     .optional()
     .catch(undefined),
   onMenu: z.boolean().optional().catch(undefined),
+  // S4: isteğe bağlı; bozuksa yok sayılır (kaldırılmamış sayılır)
+  archived: z.boolean().optional().catch(undefined),
 });
 
 type ParsedItem = z.output<typeof siteMenuItemSchema>;
@@ -126,6 +137,7 @@ export function normalizeListed(item: ParsedItem): SiteMenuItem {
   if (item.listed !== undefined) out.listed = item.listed;
   if (item.branches !== undefined) out.branches = item.branches;
   if (item.onMenu !== undefined) out.onMenu = item.onMenu;
+  if (item.archived === true) out.archived = true;
   return out;
 }
 
@@ -174,6 +186,8 @@ const writesSchema = z
     name: z.boolean().catch(false),
     listed: z.boolean().catch(false),
     createBranches: z.boolean().catch(false),
+    archive: z.boolean().catch(false),
+    category: z.boolean().catch(false),
   })
   .partial()
   .optional()
@@ -254,6 +268,10 @@ export interface SiteMenuList {
   writesListed: boolean;
   /** Site kalem açma ucunda `branches`'ı kabul ediyor (`writes.createBranches`, P5); yoksa false: yalnız ana şube için açılır */
   writesCreateBranches: boolean;
+  /** Site yazma ucunda `archived`'ı kabul ediyor (`writes.archive`, S4); yoksa false: "Menüden kaldır" kapalı (P10) */
+  writesArchive: boolean;
+  /** Site yazma ucunda var olan kalemin `categoryKey`'ini kabul ediyor (`writes.category`, S5); yoksa false: "Menü kategorisi" kapalı (P10) */
+  writesCategory: boolean;
 }
 
 /** Okuma ucunun yanıtı. Tanınmayan sürüm, bozuk fiyat / durum alanı ya da iki kez geçen kimlik: hata */
@@ -283,6 +301,8 @@ export function parseSiteMenuList(json: unknown): SiteMenuList {
     categories: parsed.data.categories ?? [],
     writesListed: parsed.data.writes?.listed === true,
     writesCreateBranches: parsed.data.writes?.createBranches === true,
+    writesArchive: parsed.data.writes?.archive === true,
+    writesCategory: parsed.data.writes?.category === true,
   };
 }
 

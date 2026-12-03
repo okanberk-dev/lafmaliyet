@@ -5,6 +5,7 @@ import { buildRenameBody, nameProblem, renameFailureMessage, SITE_RENAME_UNSUPPO
 import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { logActivity } from "@/server/actions/log";
 import { UserError } from "@/server/actions/util";
+import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 
@@ -63,6 +64,18 @@ async function postRename(secret: string, body: RenameBody): Promise<{ ok: true;
     error: renameFailureMessage({ kind: "http", status: res.status, field: errorField(res.json), error }, typeof same === "string" ? same.slice(0, 120) : null),
     stale: res.status === 409 && error === "stale",
   };
+}
+
+/**
+ * Ad yazımının şubeleri: kalemlerin (sitenin `branches`'ı) birleşimi. Hepsi bilinip tek şubeyse kaydın şubesi o; birden
+ * çok ya da bilinmiyorsa (eski site) işletme geneli. `text` şube adları ("Tuzla ve Marina"; bilinmiyorsa boş)
+ */
+async function renameScope(lists: readonly (readonly string[] | null)[]): Promise<{ text: string; branchId: string | null }> {
+  if (lists.some((l) => l === null)) return { text: "", branchId: null };
+  const ids = [...new Set(lists.flatMap((l) => l ?? []))];
+  const all = await listBranches();
+  const ordered = all.filter((b) => ids.includes(b.id));
+  return { text: ordered.map((b) => b.name).join(" ve "), branchId: ids.length === 1 ? ids[0]! : null };
 }
 
 /**
@@ -128,7 +141,12 @@ export async function renameSiteItems(user: { id?: number; name: string }, chang
   if (result.done.length) {
     const lines = result.done.map((d) => `${d.id}: ${d.from || "?"} → ${d.to}`);
     const action = result.done.length > 1 ? "Sitedeki adlar değişti" : "Sitedeki ad değişti";
-    await logActivity(user, action, `${result.done.length} kalem · ${lines.join("; ")}`);
+    // Kaydın şubesi adın değiştiği şubeler (P10): kalemleri tek şubede satılıyorsa o şube, değilse işletme geneli (seçili
+    // kapsam değil: Marina'da da satılan kalemin adı Tuzla seçiliyken değişse kayıt Marina'nın geçmişinde de görünür)
+    const scope = await renameScope(
+      result.done.map((d) => answered.find((a) => a.id === d.id)?.branches ?? byId.get(d.id)?.branches ?? null),
+    );
+    await logActivity(user, action, `${result.done.length} kalem · ${lines.join("; ")}${scope.text ? ` · ${scope.text}` : ""}`, { branchId: scope.branchId });
   }
   return result;
 }

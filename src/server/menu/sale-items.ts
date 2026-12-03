@@ -16,6 +16,7 @@ import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
 import type { BranchPriceSet, SlotPrices } from "@/lib/prices/branch";
+import { LAST_BRANCH_TEXT } from "@/lib/site-menu/listed";
 import { siteBranchPriceSchema, type SiteBranchPrice } from "@/lib/site-menu/schema";
 import { toMinor } from "@/lib/site-menu/slot";
 import { menuIsaretiniTasi } from "@/server/asilpos/menu-isareti-tasiyici";
@@ -36,7 +37,8 @@ import { UserError } from "@/server/user-error";
  *   kategoriden ona varır. Çağıranlar: `syncSaleItems` (ad, kategori, site bağı, boylar, şube üyeliği, arşiv; yalnız
  *   gerçekten değişen kalemde: değiştirmeyen eşitleme, örneğin her reçete kaydı, kalemin hiçbir sütununu yazmaz),
  *   satış fiyatı yazımı (`recordPriceChange`, src/server/prices/record.ts), ürün silme (`deleteProduct`), kategori adı
- *   ve sırası (`saveCategories`, `deleteCategory`) ve kip yazımı (`writeMenuKaynagi`, src/server/asilpos/menu.ts).
+ *   ve sırası (`saveCategories`, `deleteCategory`), kip yazımı (`writeMenuKaynagi`, src/server/asilpos/menu.ts) ve
+ *   menüden kaldırma (P10: bağlıda sitenin aynası `mirrorSiteArchived`, bağsızda `setSaleItemMenuRemoved`).
  *   Unutulan yol olmasın diye tests/kasa-menu-ucu.test.ts kaynağı tarar; kaçan değişikliği uç kendisi de yakalar
  *   (içerik özeti).
  * - **Kilit sırası:** işareti oynatan panel yazımı işleminin başında, hiçbir satıra dokunmadan önce menü kilidini alır
@@ -126,7 +128,7 @@ export async function touchCategoryMenus(tx: Tx, categoryIds: readonly number[],
 
 /**
  * Kalemlerin kasaya giden hâlinin imzası (eşitlemeden önce ve sonra karşılaştırılır): ad, kategori, site bağı, arşiv,
- * satırları (boy ve yuva) ve şubeleri (menüde, müşteri menüsünde). Fiyat burada yok: fiyat yazımı kendi yolundan işaretler (recordPriceChange)
+ * menüden kaldırılma (P10), satırları (boy ve yuva) ve şubeleri (menüde, müşteri menüsünde). Fiyat burada yok: fiyat yazımı kendi yolundan işaretler (recordPriceChange)
  */
 async function menuSignatures(tx: Tx, ids: readonly number[]): Promise<Map<number, string>> {
   const out = new Map<number, string>();
@@ -134,7 +136,14 @@ async function menuSignatures(tx: Tx, ids: readonly number[]): Promise<Map<numbe
   const list = [...ids];
   // Sırayla: aynı işlemin bağlantısı
   const items = await tx
-    .select({ id: s.saleItems.id, name: s.saleItems.name, categoryId: s.saleItems.categoryId, siteMenuId: s.saleItems.siteMenuId, archivedAt: s.saleItems.archivedAt })
+    .select({
+      id: s.saleItems.id,
+      name: s.saleItems.name,
+      categoryId: s.saleItems.categoryId,
+      siteMenuId: s.saleItems.siteMenuId,
+      archivedAt: s.saleItems.archivedAt,
+      menuRemovedAt: s.saleItems.menuRemovedAt,
+    })
     .from(s.saleItems)
     .where(inArray(s.saleItems.id, list));
   const rows = await tx
@@ -148,7 +157,7 @@ async function menuSignatures(tx: Tx, ids: readonly number[]): Promise<Map<numbe
   for (const i of items) {
     const r = rows.filter((x) => x.saleItemId === i.id).sort((a, b) => a.id - b.id).map((x) => [x.id, x.size, x.slot, x.siteMenuId]);
     const b = branches.filter((x) => x.saleItemId === i.id).sort((a, c) => a.branchId.localeCompare(c.branchId)).map((x) => [x.branchId, x.onMenu, x.customerMenu]);
-    out.set(i.id, JSON.stringify([i.name, i.categoryId, i.siteMenuId, i.archivedAt !== null, r, b]));
+    out.set(i.id, JSON.stringify([i.name, i.categoryId, i.siteMenuId, i.archivedAt !== null, r, b, i.menuRemovedAt !== null]));
   }
   return out;
 }
@@ -176,6 +185,29 @@ async function siteItemName(tx: Tx, siteMenuId: string): Promise<string | null> 
     where st.key = 'menu_site_items' and e ->> 'id' = ${siteMenuId}
     limit 1`);
   return (rows as unknown as { name: string | null }[])[0]?.name ?? null;
+}
+
+/**
+ * Sitenin son listesinin kopyasında kalem menüden kaldırılmış mı (P10, `archived`; yalnız `true` saklanır). Bağ kurulurken
+ * satış kaleminin `menu_removed_at`'i bundan yazılır: yoksa ayna bir sonraki çekmeye kadar yanlış kalırdı
+ */
+async function siteItemArchived(tx: Tx, siteMenuId: string): Promise<boolean> {
+  const rows = await tx.execute<{ archived: boolean | null }>(sql`
+    select (e ->> 'archived') = 'true' as archived
+    from integration_state st,
+      jsonb_array_elements(case when jsonb_typeof(st.value -> 'items') = 'array' then st.value -> 'items' else '[]'::jsonb end) e
+    where st.key = 'menu_site_items' and e ->> 'id' = ${siteMenuId}
+    limit 1`);
+  return (rows as unknown as { archived: boolean | null }[])[0]?.archived === true;
+}
+
+/** Bağlanan kalemin `menu_removed_at`'i kopyanın `archived`'ına (P10); zaten aynıysa dokunulmaz (damga korunur) */
+async function mirrorArchivedOnLink(tx: Tx, saleItemId: number, siteMenuId: string, at: Date): Promise<void> {
+  const removed = await siteItemArchived(tx, siteMenuId);
+  await tx
+    .update(s.saleItems)
+    .set({ menuRemovedAt: removed ? at : null })
+    .where(and(eq(s.saleItems.id, saleItemId), removed ? isNull(s.saleItems.menuRemovedAt) : isNotNull(s.saleItems.menuRemovedAt)));
 }
 
 async function itemStates(tx: Tx, ids: number[]): Promise<SaleItemState<Row>[]> {
@@ -460,6 +492,60 @@ export async function touchSiteCopy(tx: Tx, diff: SiteKopyaFarki, at: Date = new
 }
 
 /**
+ * Menüden kaldırma (P10, M-C2; tasarım §8.3): bağlı kalemde sitenin `archived`'ının aynası. Sitenin kopyası (çekme ya da
+ * yazımın yanıtı) bir bağlı kalemi menüden kaldırdıysa ya da geri koyduysa satış kaleminin `menu_removed_at`'i yazılır;
+ * kalemin `rev`'i ve üyesi olduğu bütün şubelerin sayacı aynı işlemde artar (kaldırma her şubenindir). Durumu zaten aynı
+ * olan kaleme dokunulmaz (her pingde koşar, değişmeyen kopya hiçbir şey yazmaz). Eski site alanı göndermez: kaldırılmamış
+ * sayılır. Çağıranın işleminde, menü kilidi altında. Döner: durumu değişen kalemler
+ */
+export async function mirrorSiteArchived(tx: Tx, items: readonly { id: string; archived?: boolean }[], at: Date = new Date()): Promise<number[]> {
+  const want = new Map(items.map((i) => [i.id, i.archived === true]));
+  if (!want.size) return [];
+  const bound = await tx
+    .select({ id: s.saleItems.id, siteMenuId: s.saleItems.siteMenuId, menuRemovedAt: s.saleItems.menuRemovedAt })
+    .from(s.saleItems)
+    .where(and(inArray(s.saleItems.siteMenuId, [...want.keys()]), isNull(s.saleItems.archivedAt)));
+  const changed: number[] = [];
+  for (const b of bound.sort((x, y) => x.id - y.id)) {
+    const removed = want.get(b.siteMenuId!) === true;
+    if (removed === (b.menuRemovedAt !== null)) continue;
+    await tx.update(s.saleItems).set({ menuRemovedAt: removed ? at : null }).where(eq(s.saleItems.id, b.id));
+    changed.push(b.id);
+  }
+  await touchSaleItems(tx, changed, at);
+  return changed;
+}
+
+/**
+ * Bağsız kalemi menüden kaldırır ya da geri koyar (P10; tasarım §2.4 "Taban fiyat, ad, kategori, menüden kaldır: bağlı
+ * olmayan kalemde yalnız panel"): `menu_removed_at`. Şube satırları ve fiyatları yerinde kalır; kasaya `onMenu: false`
+ * gider ve geri koyunca kalem her şubede eski hâliyle döner. Bağlı kalemde UserError (önce sitede yazılır:
+ * src/server/site-menu/item-writes.ts). Değiştiyse kalemin `rev`'i ve üyesi olduğu şubelerin sayacı aynı işlemde artar.
+ * Çağıranın işleminde, menü kilidi alındıktan sonra. Döner: değişti mi, kalemin adı ve üyesi olduğu şubeler
+ */
+export async function setSaleItemMenuRemoved(
+  tx: Tx,
+  input: { saleItemId: number; removed: boolean; by: string; at?: Date },
+): Promise<{ changed: boolean; name: string; branches: string[] }> {
+  const at = input.at ?? new Date();
+  const [item] = await tx
+    .select({ id: s.saleItems.id, name: s.saleItems.name, siteMenuId: s.saleItems.siteMenuId, archivedAt: s.saleItems.archivedAt, menuRemovedAt: s.saleItems.menuRemovedAt })
+    .from(s.saleItems)
+    .where(eq(s.saleItems.id, input.saleItemId))
+    .limit(1);
+  if (!item || item.archivedAt !== null) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+  if (item.siteMenuId !== null) throw new UserError("Bu ürün laffogato.net'e bağlı: menüden kaldırma önce sitede yazılır; sayfayı yenileyin.");
+  const branches = (await saleItemBranchIds(tx, [item.id])).sort();
+  if (input.removed === (item.menuRemovedAt !== null)) return { changed: false, name: item.name, branches };
+  await tx
+    .update(s.saleItems)
+    .set({ menuRemovedAt: input.removed ? at : null, updatedBy: input.by })
+    .where(eq(s.saleItems.id, item.id));
+  await touchSaleItems(tx, [item.id], at);
+  return { changed: true, name: item.name, branches };
+}
+
+/**
  * Kalemin site bağı kalktı (bağlantı kaldırıldı ya da kalem sitede silindi; `retarget` → bağsız): sitenin kuralıyla
  * açılmış şube satırları kapanır (`on_menu = false`, `customer_menu = false`; satır silinmez, kasa "kaldırıldı"yı okur).
  * Kalem bağsız var olan ürünlerin geri doldurma kuralındaki gibi Şubesiz olur (tasarım §2.3 madde 4): kendiliğinden
@@ -577,6 +663,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       await tx.update(s.saleItems).set({ siteMenuId: choice.siteMenuId, name, updatedAt: now, updatedBy: opts.by ?? null }).where(eq(s.saleItems.id, target));
       if (choice.siteMenuId) {
         await addSiteBranches(tx, target, choice.siteMenuId, now);
+        await mirrorArchivedOnLink(tx, target, choice.siteMenuId, now);
         await dropFuturePanelPrices(tx, target, now);
         await mirrorBoundItemPrices(tx, choice.siteMenuId, now);
       } else {
@@ -593,6 +680,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       created.add(target);
       if (row.siteMenuId) {
         await addSiteBranches(tx, target, row.siteMenuId, now);
+        await mirrorArchivedOnLink(tx, target, row.siteMenuId, now);
         await mirrorBoundItemPrices(tx, row.siteMenuId, now);
       }
     }
@@ -641,6 +729,7 @@ export async function loadBranchMenu(branchId: string, at: Date = new Date(), db
         siteMenuId: s.saleItems.siteMenuId,
         rev: s.saleItems.rev,
         archivedAt: s.saleItems.archivedAt,
+        menuRemovedAt: s.saleItems.menuRemovedAt,
         updatedAt: s.saleItems.updatedAt,
       })
       .from(s.saleItems)
@@ -709,8 +798,8 @@ async function sellingBranchIds(tx: Pick<Tx, "select">): Promise<string[]> {
  * Bağsız kalemin şube üyeliği (tasarım §2.4: yalnız panel; bağlı kalemde UserError, §8.1). `onMenu: true` şubenin
  * menüsüne alır (satır yoksa açılır), `false` şubenin menüsünden çıkarır (satır silinmez: kasa "kaldırıldı"yı satırdan
  * okur; satırı olmayan şubede hiçbir şey yazılmaz). Değişen şubelerin sayacı artar; var olan satır değiştiyse onun
- * `rev`'i de (yeni açılan satır 0 ile doğar). Çağıranın işleminde, menü kilidi alındıktan sonra çağrılır.
- * Döner: değişen şubeler (açılan ya da on_menu'su dönen)
+ * `rev`'i de (yeni açılan satır 0 ile doğar). Kalemi son açık şubesinden çıkarmak reddedilir (P10, LAST_BRANCH_TEXT).
+ * Çağıranın işleminde, menü kilidi alındıktan sonra çağrılır. Döner: değişen şubeler (açılan ya da on_menu'su dönen)
  */
 export async function setSaleItemBranches(
   tx: Tx,
@@ -727,6 +816,10 @@ export async function setSaleItemBranches(
     .select({ branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu })
     .from(s.saleItemBranches)
     .where(eq(s.saleItemBranches.saleItemId, item.id));
+  // Son şube (P10): açık şubelerin hiçbirinde kalmayacaksa reddedilir; her yerden kaldırmak "Menüden kaldır"ın işi
+  const onBefore = allowed.filter((id) => current.some((r) => r.branchId === id && r.onMenu));
+  const onAfter = allowed.filter((id) => (wanted.has(id) ? wanted.get(id)! : onBefore.includes(id)));
+  if (onBefore.length && !onAfter.length) throw new UserError(LAST_BRANCH_TEXT);
   const added: string[] = [];
   const flipped: string[] = [];
   for (const branchId of [...wanted.keys()].sort()) {
@@ -922,7 +1015,14 @@ export async function loadProductMemberships(db: ReadDb = getDb()): Promise<Map<
 /** Kalemin şubeleri ve (bağsız kalemde panelin) şube fiyatı satırları: ürün kartının "Satıldığı şubeler" kartı */
 export async function loadItemBranches(saleItemId: number, db: ReadDb = getDb()) {
   const [item] = await db
-    .select({ id: s.saleItems.id, name: s.saleItems.name, siteMenuId: s.saleItems.siteMenuId, archivedAt: s.saleItems.archivedAt })
+    .select({
+      id: s.saleItems.id,
+      name: s.saleItems.name,
+      categoryId: s.saleItems.categoryId,
+      siteMenuId: s.saleItems.siteMenuId,
+      archivedAt: s.saleItems.archivedAt,
+      menuRemovedAt: s.saleItems.menuRemovedAt,
+    })
     .from(s.saleItems)
     .where(eq(s.saleItems.id, saleItemId))
     .limit(1);
@@ -943,6 +1043,9 @@ export async function loadItemBranches(saleItemId: number, db: ReadDb = getDb())
     name: item.name,
     bound: item.siteMenuId !== null,
     archived: item.archivedAt !== null,
+    /** Menüden kaldırıldı, her şube (P10) */
+    removed: item.menuRemovedAt !== null,
+    categoryId: item.categoryId,
     base,
     branches,
     prices: prices.map((p) => ({ ...p, effectiveFrom: iso(p.effectiveFrom) })).sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom)),

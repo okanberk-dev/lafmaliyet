@@ -34,6 +34,8 @@ export interface ProductBranchesInfo {
    * eski sitede false: kart bugünkü gibi salt okunur)
    */
   customerSwitch?: boolean;
+  /** P10: ürün menüden kaldırılmış (her şube); şubeler değişmez, "Menüde" kartından geri konur. Verilmezse menüde */
+  removed?: boolean;
   /** Sitenin ana şubesinin adı (web ve şubesiz uygulama onun); bilinmiyorsa null */
   homeName?: string | null;
   /** Taban (panelin fiyatı), TL; L yoksa 0 */
@@ -117,11 +119,14 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
             ? info.customerSwitch
               ? "laffogato.net'e bağlı ürün: şubeleri sitenin durumunu izler; öbür şubenin müşteri menüsü buradan."
               : "laffogato.net'e bağlı ürün: şubeleri sitenin durumunu izler."
-            : "Ürün işaretli şubelerin menüsünde; menünün kaynağı geçiş dönemindeki şubenin kasası onu panelden alır."
+            : "Ürün işaretli şubelerin menüsünde; bir şubede satılmasın diye o şubenin anahtarını kapatın, öbür şubeler etkilenmez."
         }
         meta={<span className="tabular">{menuCount ? `${menuCount} şubede menüde` : "Hiçbir şubede değil"}</span>}
       />
       <CardContent className="space-y-3">
+        {info.removed ? (
+          <Notice tone="neutral" size="sm" title="Ürün menüden kaldırıldı" text="Şubeler kaldırılmadan önceki gibi duruyor ve burada değişmez; Menüde kartından Menüye geri koyunca ürün bu şubelerde döner." />
+        ) : null}
         {!siteVisible ? null : info.bound && info.customerSwitch ? (
           <Notice
             tone="neutral"
@@ -191,7 +196,7 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
                     <Switch
                       checked={b.member && b.onMenu}
                       onChange={(v) => toggle(b, v)}
-                      disabled={info.bound || pending}
+                      disabled={info.bound || info.removed || pending}
                       label={`${info.name} ${b.name} menüsünde`}
                       showText
                       onText="Menüde"
@@ -201,7 +206,7 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
                     <Switch
                       checked={b.customerListed}
                       onChange={(v) => toggleCustomer(b, v)}
-                      disabled={pending}
+                      disabled={info.removed || pending}
                       label={`${info.name} ${b.name} müşteri menüsünde de göster`}
                       showText
                       onText="Müşteri menüsünde de göster"

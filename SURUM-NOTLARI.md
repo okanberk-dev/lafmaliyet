@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.17.0 (2 Aralık 2026)
+
+**Ürünler**
+- Ürün kartında yeni "Menüde" kartı: ürünü "Menüden kaldır" ile her şubede menüden çıkarabilir, "Menüye geri koy" ile geri getirebilirsiniz. Siteye bağlı üründe değişiklik önce laffogato.net'e yazılır; ürün uygulamadan, webden, masa QR'ından ve kasalardan birkaç dakikada kalkar, geri koyunca döner. Sitede ürün silinmez. Yalnız panelde olan üründe (siteye bağlı olmayan şubeler dahil) kaldırma panelde kalır ve kasalara gider. Ürün, reçetesi, fiyatı, geçmiş satışlar ve raporlar değişmez. Siteye bağlı üründe müşteriye görünen ad ve menü kategorisi de bu karttan değişir; site kabul etmezse ya da desteklemiyorsa hiçbir şey değişmez ve nedeni yazar. Menüye geri koyunca siteye bağlı ürün sitenin bütün şubelerinde yeniden satışa açılır (sitede Tükendi yapılmışsa o da kalkar); panelde Tükendi yaptıklarınız korunur. Aynı kartta "Bu şubede satılmasın" ile ürünü yalnız bir şubeden (Tuzla dahil) kaldırabilir, "Bu şubede satılsın" ile geri getirebilirsiniz; öbür şubeler etkilenmez. Ürünün satıldığı son şubede bu düğme kapalıdır: tümden kaldırmak için "Menüden kaldır" kullanılır. İki şubenin fiyatı birbirine bağlanmasın diye Tuzla'dan kaldırmadan ya da Tuzla'ya eklemeden önce öbür şube için kendi fiyatını (Fiyatlar › Şube fiyatı) girmeniz istenebilir; yalnız Marina'da satılan ürüne de artık Marina fiyatı girilebilir. Menüden kaldırılan ürün panelin QR menüsünde de görünmez. Hepsi yalnız yöneticinin ve İşlem geçmişi'ne şubesiyle yazılır.
+
 ## 0.16.0 (2 Aralık 2026)
 
 **Panelde anlaşılır adlar**
