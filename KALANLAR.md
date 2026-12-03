@@ -373,7 +373,7 @@ başına tek yazan; aynı anda en çok iki yazan görev); bir hat beklerken sır
    raporları, Uzaktan, site/uygulama); her fark "kasıtlı" ya da "hata"; hatalar düzelir; geride kalan kasa sürümü uyarı verir.
 3. **EA-9.4** (#297) bitir → **AI1-a küçükleri** (Bugün'de kasa satırlarının sınırsız okunması, marj-düşen sıralama şiddeti, yükleyici
    testi) → asistan-ses-db testini iş gününe bağla → Dependabot cross-spawn → aşağıdaki sıra (MK4-b2 …, panel küçükleri L3 …).
-4. Kasa: Y1 (#260) → U2, UG1, GS1 → DS-2 kalanları → KEL-1…3 (PEL-2 birleşti; lafpos `ELEVENLABS_API_KEY` sahipte) → §4.7.
+4. Kasa: Y1 (#260) → U2, UG1, GS1 → DS-2 kalanları → KEL-1…3 (PEL-2 birleşti; kasanın Vercel projesindeki `ELEVENLABS_API_KEY` sahipte) → §4.7.
 5. EL1: PEL-3…5 (asistan-hatti).
 
 Biten (§1): ŞA-2, STOK paketi (ST1-5a, ST1-AI), EX1 PR 10 ve 10-b, P4, KT1-PR2, Ş-E6, KASA-24S, site küçükleri. Sıra gerekçesi:
