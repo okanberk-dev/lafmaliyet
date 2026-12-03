@@ -47,6 +47,14 @@ export interface LeakData {
  */
 export async function loadLeakReport(month: string | null, now: Date = new Date()): Promise<LeakData> {
   await requireAdmin();
+  return leakReportOf(month, now);
+}
+
+/**
+ * loadLeakReport'un oturumsuz gövdesi: rol denetimi çağıranda (Raporlar sayfası requireAdmin; asistanın kapısı yalnız
+ * yöneticiye, src/server/asistan-ses). Kapsam seçili şubeden (withBranchScope ile verilir). Yalnız okur
+ */
+export async function leakReportOf(month: string | null, now: Date = new Date()): Promise<LeakData> {
   const db = getDb();
   const current = businessDate(now).slice(0, 7);
   const pick = await pickStockBranch(db);

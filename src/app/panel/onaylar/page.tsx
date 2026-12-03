@@ -23,6 +23,7 @@ import { pendingOutOfScope } from "@/server/staff-requests/branch";
 
 import { categoryFireDefault } from "../urunler/logic";
 
+import { FiyatOnerileri } from "./fiyat-section";
 import { KaraokeRequests } from "./karaoke-section";
 import { KasaRequests } from "./kasa-section";
 import { OpsRequests } from "./ops-section";
@@ -59,8 +60,8 @@ export default function ApprovalsPage() {
 
 /**
  * Rolün bölümleri (docs/ROLLER.md): müdür yalnız şubesinin kasa ve zayi / ikram isteklerini karara bağlar (bölümler
- * kendi `requireCan("onay")`'ıyla, kartlar şubesine süzülür); öbür şubelerin sayısı, karaoke istekleri, reçete önerileri
- * ve son kararlar yöneticinin
+ * kendi `requireCan("onay")`'ıyla, kartlar şubesine süzülür); öbür şubelerin sayısı, karaoke istekleri, asistanın fiyat
+ * önerileri (docs/ASISTAN-SES.md › Fiyat önerisi), reçete önerileri ve son kararlar yöneticinin
  */
 async function ApprovalSections() {
   const me = await requireCan("onay");
@@ -82,6 +83,9 @@ async function ApprovalSections() {
         <>
           <Suspense fallback={null}>
             <KaraokeRequests />
+          </Suspense>
+          <Suspense fallback={null}>
+            <FiyatOnerileri />
           </Suspense>
           <Suspense fallback={<PageSkeleton rows={6} />}>
             <ApprovalsContent />

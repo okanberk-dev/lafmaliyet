@@ -15,6 +15,8 @@ import { sameOrigin } from "@/server/same-origin";
 
 import { sesAraclari } from "./araclar";
 import { loadAsistanSesAyari } from "./ayar";
+import type { AsistanKanali } from "./belirtec";
+import { ekOkuyucular } from "./ek-okuyucular";
 import { imzaliAdres, webhookDogrula } from "./elevenlabs-istemci";
 import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type SesAraci, type SesKullanici } from "./kapi";
 import { kullanici } from "./kisi";
@@ -36,8 +38,11 @@ import type { WebhookDeps } from "./webhook";
 
 const sinirlar = sesSinirlari();
 
-/** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle; gün sonu ve bekleyen işler bu kanalın dar biçimiyle */
-function araclar(k: SesKullanici): SesAraci[] {
+/**
+ * Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle; gün sonu ve bekleyen işler
+ * bu kanalın dar biçimiyle. PEL-4'ün araçları kendi okuyucularıyla (ek-okuyucular.ts; fiyat önerisi kişi ve kanalla yazılır)
+ */
+function araclar(k: SesKullanici, kanal: AsistanKanali): SesAraci[] {
   const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId };
   const list = sesAraclari(
     {
@@ -46,6 +51,7 @@ function araclar(k: SesKullanici): SesAraci[] {
       pending: async () => pendingFor(ben, async () => []),
     },
     TOOLS as unknown as readonly ToolDef[],
+    ekOkuyucular(k, kanal),
   );
   return list.map((t) => {
     const dar = SES_DAR_CIKTI[t.name];

@@ -1,6 +1,7 @@
 import { readTools, type ReadToolDeps } from "@/server/ai/assistant/read-tools";
 import type { ToolDef } from "@/server/mcp/tools";
 
+import { ekAraclar, type EkOkuyucular } from "./ek-araclar";
 import type { SesAraci } from "./kapi";
 import { SES_ARAC_ADLARI, type SesAracAdi } from "./matris";
 
@@ -9,7 +10,8 @@ import { SES_ARAC_ADLARI, type SesAracAdi } from "./matris";
  * ElevenLabs tanımını üreten betik scripts/elevenlabs-araclar.ts). Araçlar yeniden yazılmaz: panel asistanının okuma
  * araçları (src/server/ai/assistant/read-tools.ts) ve Claude bağlantısının araçları (src/server/mcp/tools.ts) olduğu
  * gibi sarılır; yalnız rol matrisindeki (matris.ts) adlar, matrisin sırasıyla alınır. Onay kartlı işlem araçları
- * (op-tools.ts) ve işlem rehberi buraya hiç gelmez.
+ * (op-tools.ts) ve işlem rehberi buraya hiç gelmez. PEL-4'ün araçları (eksik okuma araçları ve tek yazma aracı
+ * `fiyat_onerisi`) bu kanala özeldir: src/server/asistan-ses/ek-araclar.ts (okuyucuları ek-okuyucular.ts).
  *
  * Açıklama: çıktısı bu kanalda daraltılan araçların ve açıklaması bu kanalda olmayan yazma araçlarını anan araçların
  * (menu_durumu, vardiya) açıklaması bu kanala özeldir (SES_ACIKLAMALARI; ElevenLabs tanımına bu gider, ajan olmayan alanı
@@ -37,9 +39,19 @@ export const SES_ACIKLAMALARI: Readonly<Partial<Record<SesAracAdi, string>>> = {
     KUYRUK,
 };
 
-/** Matristeki adlarla araçlar: okuma araçları (verilen okuyucularla) + Claude bağlantısının araçları; açıklama bu kanalınki */
-export function sesAraclari(deps: ReadToolDeps, mcp: readonly ToolDef[]): SesAraci[] {
-  const hepsi = [...readTools(deps), ...mcp] as unknown as SesAraci[];
+/** Okuyucusu verilmeyen PEL-4 araçları (tanım üreten betikler ve testler): çağrılırsa hata */
+const ekOkuyucusuz = new Proxy({}, {
+  get: () => () => {
+    throw new Error("asistan aracının okuyucusu verilmedi");
+  },
+}) as EkOkuyucular;
+
+/**
+ * Matristeki adlarla araçlar: okuma araçları (verilen okuyucularla) + Claude bağlantısının araçları + PEL-4'ün araçları;
+ * açıklama bu kanalınki
+ */
+export function sesAraclari(deps: ReadToolDeps, mcp: readonly ToolDef[], ek: EkOkuyucular = ekOkuyucusuz): SesAraci[] {
+  const hepsi = [...(readTools(deps) as unknown as SesAraci[]), ...(mcp as unknown as SesAraci[]), ...ekAraclar(ek)];
   return SES_ARAC_ADLARI.map((ad) => {
     const t = hepsi.find((x) => x.name === ad);
     if (!t) throw new Error(`Asistan aracı bulunamadı: ${ad}`);
