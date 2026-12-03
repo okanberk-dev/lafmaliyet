@@ -4,10 +4,26 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.20.0 (3 Aralık 2026)
+## 0.22.0 (3 Aralık 2026)
 
 **AsilPOS kasaları**
 - Bir şubenin kasası güncel sürümden iki günden uzun geride kalırsa yöneticinin zilinde uyarı çıkıyor: "Marina kasası eski sürümde (0.7.0)", güncel sürümle ve ne yapılacağıyla. Kasanın sürümünü panel kasanın kendisinden öğreniyor; bu yüzden uyarı kasalar bir sonraki güncellemeyi aldıktan sonra başlar. Tuzla ve Marina için aynı kural. Hiçbir rakam değişmedi.
+
+## 0.21.1 (3 Aralık 2026)
+
+**Kasa raporu (Tuzla ve Marina aynı)**
+- Kasa raporunun WhatsApp metni artık her yerde aynı: Kasa sayfasındaki "WhatsApp ile gönder", Günden güne'deki WhatsApp düğmesi ve kaydettikten sonraki metin aynı yerden geliyor. Günden güne'den gönderilen metinde eksik olan "Zayi & ikram" bölümü geldi. AsilPOS günlerinde fotoğraflar "gün sonu" ve "yazarkasa Z", yazarkasanın bölümü "Yazarkasa Z raporu" diye yazılıyor (eski "banka POS" adı yerine). Rakamlar değişmedi.
+- Asistan artık Tuzla'nın da 29 Kasım'dan beri AsilPOS'ta olduğunu biliyor ("Tuzla eski kasada" demiyor). Teslim defterinin açıklaması iki şubeyi de kapsıyor; e-postalarda şube adı bulunamazsa yanlışlıkla "Marina" yazılmıyor.
+
+## 0.21.0 (3 Aralık 2026)
+
+**Şube fiyatı**
+- Şube fiyatı değiştirirken "Geçerlilik" artık üç düğmeyle açıkça seçiliyor: "Hemen", "Yarın 05:00 (4 Ara)" ve "Başka an". Gece 05:00'ten önce düğme "Bugün 05:00" der; böylece fiyatın ne zaman geçeceği yanlış anlaşılmaz. Varsayılan eskisi gibi Yarın 05:00 (gün içinde satılmış ürünün fiyatı değişmez). Fiyatlar › Şube fiyatı, ürün kartındaki şube fiyatı penceresi ve Toplu değiştir › Şube aynı seçimi kullanıyor. Hiçbir fiyat değişmedi.
+
+## 0.20.0 (3 Aralık 2026)
+
+**AsilPOS Uzaktan'dan fiyat**
+- Asil yönetim paneli artık AsilPOS Uzaktan'dan (telefondan) gelen fiyat değişikliklerini kabul ediyor: sahip ya da yönetici bir şubedeki ürünün fiyatını "Hemen" ya da "Yarın 05:00"ten itibaren değiştirebilecek; değişiklik panele yazılır, siteye bağlı üründe önce laffogato.net'e gider, kasa fiyatı her zamanki gibi alır. Fiyat geçmişinde ve İşlem geçmişinde kimin yaptığı "Selin (Uzaktan)" diye görünür, kaynağı "Uzaktan'dan". Tuzla'da siteden gelen ürünün fiyatı hemen geçerli olur; Marina'nın kendi fiyatı olmayan ürününü de etkileyecekse önce sorulur. Bunu yapabilmek için kişinin panelde de yönetici olması gerekir. Uzaktan'daki ekran ayrı bir AsilPOS güncellemesiyle gelecek; bugün hiçbir fiyat değişmedi.
 
 ## 0.19.0 (3 Aralık 2026)
 

@@ -154,6 +154,32 @@ export function parseEffectiveLocal(text: string, now: Date = new Date()): { ok:
   return { ok: true, iso };
 }
 
+/**
+ * Formlardaki "Geçerlilik" seçimi (P7-b): Hemen, Yarın 05:00 (sonraki iş günü başı; gece 05:00'ten önce aynı sabah) ya da
+ * başka bir an (saat alanı). Varsayılan "Yarın 05:00": gün içinde satılmış ürünün fiyatı değişmez. Seçim formda açıkça
+ * görünür; "Hemen" kaydetme anında hesaplanır.
+ */
+export type EffectiveMode = "hemen" | "yarin" | "baska";
+
+/** "Yarın 05:00 (4 Ara)"; gece 05:00'ten önce "Bugün 05:00 (3 Ara)" (İstanbul) */
+export function nextDayStartLabel(now: Date = new Date()): string {
+  const local = effectiveLocalValue(defaultEffectiveFrom(now)).slice(0, 10);
+  const today = new Date(now.getTime() + 3 * 3_600_000).toISOString().slice(0, 10);
+  const day = dayMonthTR(local).replace(/^(\d+)\s(\S{3})\S*$/u, "$1 $2");
+  return `${local === today ? "Bugün" : "Yarın"} 05:00 (${day})`;
+}
+
+/** Seçimin anı: Hemen şimdiki an (saniyeye yuvarlı), Yarın 05:00 sonraki iş günü başı, Başka an saat alanından (sınırlarıyla) */
+export function resolveEffective(mode: EffectiveMode, custom: string, now: Date = new Date()): { ok: true; iso: string; hemen: boolean } | { ok: false; error: string } {
+  if (mode === "hemen") return { ok: true, iso: new Date(Math.floor(now.getTime() / 1000) * 1000).toISOString(), hemen: true };
+  if (mode === "yarin") return { ok: true, iso: defaultEffectiveFrom(now), hemen: false };
+  const r = parseEffectiveLocal(custom, now);
+  return r.ok ? { ...r, hemen: false } : r;
+}
+
+/** Bildirimdeki geçerlilik: "hemen" ya da "4 Aralık 05:00'ten" */
+export const effectiveChoiceText = (e: { iso: string; hemen: boolean }) => (e.hemen ? "hemen" : effectiveFromText(e.iso));
+
 // ---------------------------------------------------------------- Yazım
 
 export interface BranchPriceBody {

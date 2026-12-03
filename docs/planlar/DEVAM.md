@@ -14,6 +14,29 @@ Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: e
 Kasa bağlantı sorusunda `ksurum` gönderir (kasa-hatti-3, yalnız ekleme); panel saklar ve güncelleme kanalının sürümü bir
 günden eskiyken geride kalan kasayı zilde söyler. Merkez'de güncelleme modunun "otomatik" olması kasa payıdır.
 
+## TUT-1 panel PR-1 + PR-2 (3 Aralık 2026): WhatsApp metni tek kaynak, bayat bilgiler (dal tut1-panel-whatsapp-bayat)
+
+Kayıtlı raporun WhatsApp metni sunucuda tek işlevden (`src/server/cash/whatsapp.ts`; Günden güne istemcide kendi kopyasını
+kuruyordu, Zayi & ikram eksikti). Hedef biçim panelin ayrıntılı metni (sahibe soru önerilenle: tek ve ayrıntılı); kasanın
+"WhatsApp için kopyala"sı kasa deposunda bu biçime eşitlenir (kasa-hatti-3'e örnek metin ortak notlarda
+`tut1-whatsapp-bicimi.md`). Asistanın ve belgelerin "Tuzla eski kasada" bilgisi düzeldi. Sıradaki panel payı: PR-6 (geride
+kalan kasa sürümü uyarısı), PR-7 (tahmini stok ve Kaçak raporu şube başına).
+
+## P7-b (3 Aralık 2026): şube fiyatı formlarında Geçerlilik seçimi (dal p7b-gecerlilik-secimi)
+
+Gece 01:50'de yazılan fiyatın "sonraki iş günü 05:00" varsayılanıyla aynı sabah geçmesi (3 Aralık gözlemi) anlaşılmıyordu:
+Geçerlilik artık üç düğmeli (Hemen, Yarın 05:00 ya da gece "Bugün 05:00", Başka an), seçim görünür; varsayılan aynı.
+Uzaktan'ın penceresi (K5-b) aynı iki düğmeyi ve etiketi kullanır (panel `oku`'su `yarin0500Etiket` verir, P7-a).
+
+## P7-a (3 Aralık 2026): AsilPOS Uzaktan'ın fiyat ucu (dal p7a-uzaktan-fiyat-ucu)
+
+Uzaktan'ın bulutu telefondan girilen fiyatı panele yazar (`POST /api/asilpos/uzaktan/menu`, `oku` ve `fiyat`); panel
+bugünkü yazım çekirdeklerinden geçirir, kasa bugünkü yollarla alır. Sözleşme docs/ASILPOS.md › Uzaktan'ın fiyat ucu;
+tasarım docs/planlar/k5-p7-tasarim.md. Kararlar (önerilenle): yetki sahip + yönetici (panelde etkin yönetici şart);
+sitesiz kalemde Tuzla da Marina gibi zamanlı satır alır; Tuzla'da siteli kalem tabandır ve yalnız Hemen (site ana şubeye
+şube fiyatı yazdırmaz: zamanlı taban için sitede ayrı iş); taban başka şubeyi etkilerse onay (`tabanOnay`). Göç yok
+(`product_prices.source`'a `uzaktan`, veritabanında kısıt yok). Sıradaki: P7-b, kasa K5-a/b.
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel
