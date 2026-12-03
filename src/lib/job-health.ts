@@ -604,4 +604,4 @@ export function emailProblems(i: { now: Date; mode: "digest" | "watchdog"; runs:
 
 /** Sistem uyarısı e-postasında ne yapılacağı */
 export const SYSTEM_ALERT_HELP =
-  "Ne yapmalı: Vercel › lafmaliyet › Settings › Cron Jobs ekranında işi \"Run\" ile çalıştırın; sorun sürerse Vercel › Logs'a bakın. Paneldeki durum: Ayarlar › Günlük işler.";
+  "Ne yapmalı: Vercel › Asil yönetim panelinin projesi › Settings › Cron Jobs ekranında işi \"Run\" ile çalıştırın; sorun sürerse Vercel › Logs'a bakın. Paneldeki durum: Ayarlar › Günlük işler.";

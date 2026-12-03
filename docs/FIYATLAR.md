@@ -285,7 +285,7 @@ fiyat `site` kaynağıyla girer.
 
 ## Şube fiyatı (24 Kasım 2026)
 
-Sahibin kararı (4 Kasım 2026, [SUBE.md](SUBE.md); yapımı 23 Kasım 2026'da onaylandı, hesap sözleşmesi §8 "ladmin
+Sahibin kararı (4 Kasım 2026, [SUBE.md](SUBE.md); yapımı 23 Kasım 2026'da onaylandı, hesap sözleşmesi §8 "Asil yönetim paneli
 (LM-5)"): satış fiyatı şubeye göre değişebilir. Fiyat sitede tutulur (laffogato.net'in docs/PANEL-MENU.md "Şube
 fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
 

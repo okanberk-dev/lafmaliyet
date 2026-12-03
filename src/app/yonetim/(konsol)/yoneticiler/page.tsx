@@ -23,7 +23,7 @@ export default function YoneticilerPage() {
       <div className="mb-6">
         <h1 className="text-xl font-semibold tracking-tight text-ink">Yöneticiler</h1>
         <p className="mt-1 max-w-[60ch] text-sm leading-6 text-ink-mute">
-          Yönetici hesaplarını yalnız asıl yönetici açar ve yönetir. Müdür, muhasebeci ve personel hesapları ladmin › Kullanıcılar&apos;da kalır.
+          Yönetici hesaplarını yalnız asıl yönetici açar ve yönetir. Müdür, muhasebeci ve personel hesapları Asil yönetim paneli › Kullanıcılar&apos;da kalır.
         </p>
       </div>
       <Suspense fallback={<PageSkeleton rows={3} />}>
