@@ -9,6 +9,42 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EA-9.4 (3 Aralık 2026): gelen İADE e-faturası, satış carisi ve tedarikçi ayrımı (dal ea-9-4-iade-efatura)
+
+Tamlık denetimi S-19 (sitenin #318'i: kurumsal alıcıya TEMELFATURA). Bugünkü davranış kodla doğrulandı: gelen İADE / TEVKIFATIADE
+e-faturası iki yolda da gider değildir (`isSalesReturn` bağlı e-belgenin türüyle, `shouldImportEInvoice` `refund` ile; neden "satış
+iadesi"), `parasut.returns`'e yazılır, Paraşüt sayfasında bilgi olarak sayılır; panelde "sitenin carisi" Paraşüt'ün müşteri kartıdır
+(site her cariyi `account_type: customer` açar). Ciro ve satış KDV'si sitenin satış dökümünden (`/api/panel/sales`, iade düşülmüş)
+gelir; panel iadeyi ayrıca düşmez. **Değişen:** `salesReturnSender` (mapping.ts) göndereni ayırır (tedarikçi: Tedarikçiler kartı ya da
+panelde faturası, `invoicedFrom`; iadenin kendi kaydı sayılmaz), `salesReturnEntry` / `preferBillSender` (returns.ts) kaydı yazar,
+gider faturası yolunun göndereni (`senderBy: "bill"`) aynı çalışmada ve sonraki çalışmalarda e-fatura yolunca ezilmez, `mergeReturns`
+içeri alınan belgenin `ei:<kimlik>` girdisini gider faturasının girdisine katar (`eInvoiceId`; ilk görülme anı korunur, yeniden yeni
+sayılmaz), özet tedarikçiden geleni ayrı sayar, Paraşüt sayfası ayrı uyarı (warn, para) gösterir. **Kararlar:** Paraşüt'ün tedarikçi kartı tek başına tedarikçi yapmaz
+("içeri al" şirket müşterisine tedarikçi kartı seçtirebilir); tedarikçiden gelen İADE'nin muhasebesi bugünkü gibi (gider değil), yalnız
+elle incelenir; satış carisinin iadesi için tutar tahmin edilip ciroya yazılmaz, siparişin sitede iade edildiği kontrol edilir.
+**Açık kalan:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış İADE eksi gider yazılır (eski
+davranış; içeri alınmamışsa e-fatura yolu yakalar). Var olan kayıtlara dokunulmadı; PR açıklamasında salt okur tespit sorgusu.
+docs/PARASUT.md notu #294'ten sonra. Testler `tests/parasut-iade.test.ts`, `tests/parasut-esitleme-db.test.ts`.
+
+**Bağımsız inceleme sonrası (sürüm 0.20.0, yeni uyarı özellik sayıldı):** (1) tedarikçiden gelen iade uyarısı yalnız eksi faturayla
+kapanıyordu (gideri ve indirilecek KDV'yi eksik gösteren girişe iterdi): satıra "Kapat" eklendi (`dismissSupplierReturn`, yönetici,
+`logActivity`; `parasut.returns` girdisinde `dismissedAt` / `dismissedBy`, `mergeReturns` korur, göç yok), metin eksi faturanın yalnız
+mal gerçekten tedarikçiye geri verildiyse girileceğini söyler; reddedilen (`answered`) ve içeri alınmadan arşivlenen İADE e-faturası
+listelenmez, saklanan `ei:` girdisi `drop` ile çıkar (`shouldImportEInvoice`'ın sırası değişmedi; muhasebe aynı). (2) `invoicedFrom`:
+iki yanda geçerli ve farklı vergi no (taxKey) varken ad eşleşmesi sayılmaz, "Paraşüt tedarikçisi" adından eşleşmez, eksi tutarlı kayıt
+alış sayılmaz. (3) `returnKeys`: aynı belge e-fatura kimliği ya da tam numara + tarih + tutarla (GİB portalı numarası hariç) tek
+girdi; yeniden içeri alınan gider faturası iki kat tutar göstermez. (5) satış iadesi notu: site satışında siparişin sitede iade
+edildiği kontrol edilir, kafe satışında ciro bu belgeyle değişmez; içeri alınmamış e-fatura için "gider listesine düşer" denmez.
+Liste yazımı satır kilidiyle (`updateReturnLog`; eşitleme ile "Kapat" birbirini ezmez).
+**Açık kalan (izleme):** `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla
+çelişse de tedarikçi sayar (yalnız `invoicedFrom`'a kural kondu); kartın vergi nosunu `CardOf` döndürmüyor, ayrı iş. Satış carisi
+girdisinde gönderen saklanmadığı için yinelenen belge kimliği gönderensiz (numara + tarih + tutar). İncelemenin düzeltilmeyen maddeleri (izleme):
+(4) tek eksi fatura eşleşen bütün kayıtları kapatır (aynı tedarikçi, ±31 gün, ±1 ₺; eşleşen fatura tüketilmiyor; kural eskiden vardı);
+(6) döviz iade e-faturası ham tutarıyla ₺ diye gösterilir ve ±1 ₺ kuralıyla kapanmaz (eskiden vardı);
+(7) iadenin etiketi sonraki eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz;
+(8) bu PR'dan değil: `sync.ts` kapalı ayı denetlemiyor, eskiden gider olarak alınmış İADE'nin kaldırılması (`retire`) kapalı ayı
+değiştirebilir (ayrı iş, para).
+
 ## AI1-a küçükleri (3 Aralık 2026; dal ai1a-kucukler)
 
 İncelemede bırakılan üç küçükten ikisi yapıldı: marj-düşen şiddeti eşik ölçeğinde, yükleyici testi. "Bugün'de kasa satırlarının

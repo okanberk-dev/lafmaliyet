@@ -11,6 +11,23 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **EA-9.4: gelen İADE e-faturası, satış carisi ve tedarikçi ayrımı** (3 Aralık; dal `ea-9-4-iade-efatura`; sürüm 0.23.0; tamlık denetimi
+  S-19; sitenin #318'i): gelen İADE e-faturası (gider faturası yolunda `isSalesReturn`, e-fatura yolunda `shouldImportEInvoice`) zaten
+  gider ve indirilecek KDV sayılmıyordu; değişmedi. Yeni: satış iadesinin göndereni (`salesReturnSender`, `mapping.ts`): müşteri kartı ya da
+  sitenin ürünü → satış carisi; Tedarikçiler'de kartı olan ya da panelde faturası bulunan (vergi no ya da ad; `invoicedFrom`) → tedarikçi;
+  ikisi de değilse GİB kuralıyla satış carisi.
+  Kayıt `integration_state` › `parasut.returns` girdisinde isteğe bağlı `sender`, `senderBy`, `eInvoiceId` (eski girdi satış carisi
+  sayılır; göç yok); gider faturası yolunun göndereni sonraki çalışmalarda da kalır, içeri alınan belgenin `ei:` girdisi gider faturasının
+  girdisine katılır (iki kez sayılmaz). Paraşüt sayfası
+  tedarikçiden geleni ayrı uyarıyla gösterir (elle incelensin; eksi tutarlı fatura girilince düşer), satış iadesi notu ciro ve satış
+  KDV'sinin sitedeki sipariş iadesiyle düştüğünü ve kontrol edilmesi gerektiğini söyler; eşitleme özetinde "N tedarikçiden iade
+  e-faturası gider sayılmadı, kontrol edin". Tutar hiçbir yere yazılmaz. **İnceleme sonrası:** uyarı yalnız eksi faturayla
+  kapanmıyor: satırda "Kapat" (yönetici, `dismissSupplierReturn`; girdide `dismissedAt`/`dismissedBy`, işlem geçmişine yazılır, geri
+  alınır), metin eksi faturanın yalnız mal gerçekten tedarikçiye geri verildiyse girileceğini söyler; reddedilen ve içeri alınmadan
+  arşivlenen İADE listelenmez (saklanan `ei:` girdisi de çıkar); `invoicedFrom` farklı geçerli vergi nolu aynı adı, "Paraşüt
+  tedarikçisi"ni ve eksi kayıtları saymaz; yeniden içeri alınan iade (yeni gider faturası kimliği) e-fatura kimliği ya da tam numara +
+  tarih + tutarla tek satır (`returnKeys`); satış iadesi notu kafe satışında ciro düştü demez. Liste yazımı kilitli (`updateReturnLog`).
+  **Sonra:** docs/PARASUT.md §2a ve §6'ya not (#294 birleşince).
 - **AI1-a küçükleri** (3 Aralık; dal `ai1a-kucukler`; sürüm 0.22.1): marjı düşen ürünlerin şiddeti eşiğe oranla (ürün sayısı değil);
   yükleyicinin veritabanı testi (`tests/icgoruler-db.test.ts`: şube seçimi, veri yok, online kanal, yalnız okur). Kasa satırlarının bütün
   geçmişten okunması kaldı: geçen yılın aynı günleri kıyası için gerekli (docs/ICGORULER.md).
