@@ -43,7 +43,7 @@ export interface ElevenLabsAraci {
     method: "POST";
     /** Başlık değeri: düz metin, gizli değer (`secret_id`) ya da dinamik değişken (`variable_name`) */
     request_headers: Record<string, string | { secret_id: string } | { variable_name: string }>;
-    request_body_schema?: ElevenLabsAlan & { type: "object" };
+    request_body_schema: ElevenLabsAlan & { type: "object" };
   };
 }
 
@@ -82,13 +82,15 @@ function alan(raw: Json, ad: string): ElevenLabsAlan {
   return out;
 }
 
-/** zod girdi şeması → ElevenLabs gövde şeması (alanı yoksa undefined: gövdesiz araç) */
-export function elevenLabsGovdeSemasi(schema: z.ZodType, aciklama: string): (ElevenLabsAlan & { type: "object" }) | undefined {
+/**
+ * zod girdi şeması → ElevenLabs gövde şeması. Alanı olmayan araçta da boş nesne şeması döner: ElevenLabs POST'lu
+ * webhook aracında gövde şeması ister ("POST method requires request_body_schema", 422; 3 Aralık 2026 canlı kurulum).
+ */
+export function elevenLabsGovdeSemasi(schema: z.ZodType, aciklama: string): ElevenLabsAlan & { type: "object" } {
   const json = z.toJSONSchema(schema, { target: "draft-2020-12", io: "input" }) as Json;
   const kok = alan(json, "girdi");
   if (kok.type !== "object") throw new Error("Araç girdisi nesne olmalı");
-  if (!kok.properties || Object.keys(kok.properties).length === 0) return undefined;
-  return { ...kok, type: "object", description: aciklama };
+  return { ...kok, type: "object", description: aciklama, properties: kok.properties ?? {} };
 }
 
 export interface TanimSecenekleri {
@@ -120,7 +122,7 @@ export function elevenLabsAraci(arac: { name: string; description: string; input
         [GIZLI_BASLIK]: { secret_id: s.gizliKimlik?.trim() || GIZLI_KIMLIK_YER_TUTUCU },
         [OTURUM_BASLIGI]: { variable_name: OTURUM_DEGISKENI },
       },
-      ...(govde ? { request_body_schema: govde } : {}),
+      request_body_schema: govde,
     },
   };
 }
