@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { MonthPicker } from "@/components/panel/month-picker";
-import { useActionTransition } from "@/components/ui/action-error";
+import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -186,8 +186,9 @@ export function CashHistory({
   useEffect(() => {
     if (!open || !waKey) return;
     let live = true;
-    void cashReportWhatsapp(open.date, open.branchId).then((res) => {
-      if (live && res.ok) setWa({ key: waKey, link: res.data.link });
+    // Reddi yakalanır (E-51): bağlantı yoksa düğme kapalı kalır
+    void tryAction(() => cashReportWhatsapp(open.date, open.branchId)).then((res) => {
+      if (live && res?.ok) setWa({ key: waKey, link: res.data.link });
     });
     return () => {
       live = false;
