@@ -1,4 +1,4 @@
-# Kalanlar ve devam (2 Aralık 2026, 14:45)
+# Kalanlar ve devam (3 Aralık 2026, 05:30)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım sayaçları §2'deki eşiğe varmadan) bu dosyayı güncel duruma getir: biten iş §4'ten çıkar ve PR numarasıyla
@@ -33,7 +33,7 @@ hesap, limit yenilenince kendiliğinden devam istiyorsa §2'deki "Otomatik devam
 yürür, panel işleri ana oturumda kalır; depo başına tek yazan, ayrıntı her deponun kendi belgesinde (kasada `docs/KALANLAR.md`, sitede
 CLAUDE.md). **Uzaktan Denetim turundan yeni oturum başlatılamaz** (kart gösterilemez): alt oturumu sahip masaüstü uygulamasından başlatır;
 o zamana dek ana oturum aynı hattı iş akışıyla kendisi yürütür. Ana oturum oturum içi **sayaç zamanlayıcısı** kurar (20 dakikada bir,
-sessiz); **5 saatlik sayaç %95'e** gelince yeni iş başlatılmaz, alt oturumlara "güvenli noktada dur" yazılır, limit yenilendikten birkaç
+sessiz); **5 saatlik sayaç %90'a** (sahip, 3 Ara) gelince yeni iş başlatılmaz, alt oturumlara "güvenli noktada dur" yazılır, limit yenilendikten birkaç
 dakika sonra **otomatik devam** eder ve alt oturumlara "devam" iletisi gider (§2).
 
 Yeni oturuma yapıştırılacak başlangıç metni:
@@ -43,7 +43,7 @@ okanberk-dev/lafmaliyet (panel, "ladmin"), okanberk-dev/lafpos (kasa "AsilPOS" v
 okanberk-dev/laffogato (site ve mobil uygulamanın arka ucu) depolarında kaldığımız yerden devam et.
 
 Önce ~/Downloads altındaki lafmaliyet ve `lafpos` klasörlerinde main'e geç ve `git pull` yap; KALANLAR.md'nin
-başlangıç metnindeki tarih 2 Aralık 2026 14:45'ten eskiyse dur ve bana yaz. Sonra oku ve işe başla:
+başlangıç metnindeki tarih 3 Aralık 2026 05:30'dan eskiyse dur ve bana yaz. Sonra oku ve işe başla:
 1. ~/Downloads/lafmaliyet/KALANLAR.md (kurallar, durum, sıralı görev listesi; baştan sona)
 2. ~/Downloads/lafmaliyet-ekler/PLAN-1-ARALIK.md (güncel plan; KALANLAR §4 bunu izler, çelişkide KALANLAR geçerli)
 3. Tasarımlar (~/Downloads/lafmaliyet/docs/planlar/): disariya-satis.md (DS-1…DS-13), surekli-stok.md (ST1-1…ST1-9),
@@ -64,12 +64,60 @@ KALANLAR.md §2'de (commit kimliği RiosenBeq <okanberk16@gmail.com>; commit ve 
 CI işi yakalar; sır değeri yazdırma; panelde göçlü ya da kod içeren PR 22:00-03:00 arası birleşmez, ben açıkça izin
 vermedikçe; canlı şubede plansız kesinti yok; aynı anda en çok iki ajan, yerelde tam derleme yok; her iş "site yokken de
 çalışır"; kullanıcıya dönük her PR sürümü artırır). Kararları önerdiğin gibi al ve günlüğe yaz; yalnız geri alınamayan,
-canlı şubeyi kesen, para ya da parola gerektiren adımda bana sor. 5 saatlik sayaç %95'e (durup yenilenmeden sonra kendiliğinden
-devam et, alt oturumlara da devam iletisi gönder), haftalık sayaç %99'a gelince yarım işi "ARA KAYIT (yarım)" diye commit'le, push'la, günlüğü ve KALANLAR.md'yi güncelle, limit yenilenince devam edecek
+canlı şubeyi kesen, para ya da parola gerektiren adımda bana sor. 5 saatlik sayaç %90'a (durup yenilenmeden sonra kendiliğinden
+devam et, alt oturumlara da devam iletisi gönder), haftalık sayaç %98'e gelince KAPANIŞ: her işi PR'a aç, yeşil ve incelenmiş olanı birleştir, yarım işi "ARA KAYIT (yarım)" diye commit'le, push'la, günlüğü ve KALANLAR.md'yi eksiksiz güncelle, limit yenilenince devam edecek
 zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne yapmam gerekiyor.
 ```
 
-## 1. Güncel durum (2 Aralık 2026, 14:45)
+## 1. Güncel durum (3 Aralık 2026, 05:30)
+
+**Sürümler:** panel (Asil yönetim paneli) **0.19.0**, kasa (AsilPOS) **0.12.0** (güncelleme kanalında), site **0.5.0**, uygulama
+lafmobil #49'a kadar. Marina kasası **0.7.0** (2 Ara 21:47'den beri kapalı; açılınca gün kapalıyken 0.12.0'a güncellenmeli), Tuzla kasası 0.11.0.
+
+**2 Ara 14:45 – 3 Ara 05:30 main'e girenler** (saatli kayıt `DURUM.md`; panel PR'ları canlıda yoklandı):
+
+| Depo / iş | Ne |
+| --- | --- |
+| Panel #288 **GEÇ-Marina-b + c** (0.15.0) | Sitenin şube fiyatı ve adı her çekimde panele; panelde girilen fiyat ezilmez |
+| Panel #292 **TERİM-1** (0.16.0) | Sade terimler ("Karma" → "Geçiş dönemi"), kalanlarda açıklama balonu; sözlük `src/lib/terimler.ts`, `docs/TERIMLER.md` |
+| Panel #284 **EL1 PEL-1** | Ses kanalı araç çekirdeği (canlıda KAPALI; dar ilk sürüm: 13 araç, ödeme/tedarikçi yok; `docs/ASISTAN-SES.md`) |
+| Panel #293 **P10** (0.17.0, göç 0114) | Ürün kartında Menüden kaldır / geri koy, Bu şubede satılmasın, görünen ad, menü kategorisi; son şubeden çıkarma yok; fiyat bağı kuralı |
+| Panel #294 **M-A3** (0.17.1) | Görünen eski adlar kalktı; kasa menü yolları tek kaynak `src/lib/asilpos/kasa-yollari.ts`; derin bağlantı `?kalem=&site=&sube=`; sekme adı "Asil yönetim paneli" |
+| Panel #298 (0.17.2) | Kasanın yeni düğme adları panelde (eski kasada parantezde eski ad; `KASA_MENU_DUGMELERI`); kart, kasanın raporu ve geçişi kendiliğinden yaptığını söyler |
+| Panel #295 **EL1 PEL-2** (0.18.0, göç 0115) | Asistan kurulumu, oturum ve webhook uçları, Ayarlar › Asistan, asistan görüşmeleri (varsayılan KAPALI) |
+| Panel #296 **AI1-a** (0.19.0) | Genel bakış'ta "İçgörüler" kartı (kurallı, yapay zekâsız, yalnız okur; kendi Suspense'inde; `docs/ICGORULER.md`) |
+| Kasa #256, #257 (0.9.0), #258 **MERKEZ-SURUM** (0.10.0) | Açılış titremesi; fotoğrafsız kartta logo; Merkez penceresi + sürüm seçimi ve eski sürüme dönüş |
+| Kasa #259 **TERİM-1 kasa** (0.11.0) | Kasa ve Uzaktan'da sade terimler; düğme adları "Menüyü panelden almayı dene", "Menüyü tamamen panelden al", "Menüyü yine siteden al" |
+| Kasa #261 **GEÇ-OTO** (0.12.0) | Geçiş döneminde rapor kendiliğinden (gün açılınca ilk menü çekiminden sonra, işaret değişince, en geç 20 saatte bir); panel kipinde gün kapanınca engel yoksa kasa kendisi geçer; Uzaktan › Kasa › "Menünün kaynağı" (`menu.panel` komutu, sahip + yönetici) |
+| Kasa #262 | Kasa `docs/KALANLAR.md` "Şu anki durum" |
+| Uygulama lafmobil #49 **Ş-E7 + Ş-E5a** | Şube seçici ve masanın şube menüsü (`BUILD_FEATURES.branchMenus=false`; açan mağaza sürümü GEÇİŞ Marina + Tuzla sonrası, sahibin hesabı) |
+
+**Açık PR ve yarım işler (3 Ara 05:30):**
+
+| PR | Dal / ağaç | Durum | Ne kaldı |
+| --- | --- | --- | --- |
+| Panel **#297 EA-9.4** (gelen iade e-Faturası satış iadesi) | `ea-9-4-iade-efatura`, baş 00ec3b5d (site-hatti) | İş akışı `wf_a30798e8-492` inceleme/düzeltmede durdu; CI kırmızı | CI'ı düzelt, ayrı salt okur xhigh doğrulama (para), sonra toplu birleştirme |
+| Kasa **#260 Y1** (yemek kartı kalanları) | kasa-hatti-2 | Yarım, incelenmedi; iş akışı `wf_bb8c98d9-49f` | resumeFromRunId ile sürdür, incele, squash |
+| Site **#297** (eski taslak, karaoke ciro) | site-hatti | "Claude" kimlikli commit + iz satırı + kırmızı CI | RiosenBeq kimliğiyle yeniden yaz ya da kapat |
+
+**Alt oturumlar (3 Ara; ana oturum koordine eder, depo başına tek yazan):** ana-oturum-5 `local_8c65af4c-bf35-4f25-86f6-466ac87ca3a3`
+(panel, toplu birleştirme, zamanlanmış denetimler); asistan-hatti `local_5d259980-0061-433d-841b-735a4bb4aa0f` (EL1 PEL-3…5);
+site-hatti `local_74e7468c-5a5a-4449-918b-6f4ea1427e0b` (EA-9.4 → panel küçükleri, site #297); kasa-hatti-2
+`local_40ac798d-3ca1-4370-9dc9-2e5b54446b0e` (K5/P7, TUT-1 keşfi, Y1 → kasa sırası). Başlatan ana-oturum-2 (`local_42d1be88…`) boşta,
+alt oturumlar çalışırken arşivlenmez. Ortak not klasörü `~/Library/Application Support/Claude/side-session-notes/local_42d1be88-3e02-4191-8c35-fdb66e3d6b17/`
+(`tut-1-is-tanimi.md`, `<ad>-kapanis.md`, `k5-p7-tasarim.md`). Oturumlar kapalıysa yeni oturum bu dosyadan devam eder.
+
+**Zamanlanmış denetimler:** **3 Ara 09:13** GEÇİŞ Marina (ana-5 oturumuna bağlı; oturum yoksa elle): Marina kasası 0.12.0'a güncellendi mi,
+Uzaktan'da çay (Tea) Marina M 75 ₺ / L 100 ₺ görünüyor mu (03.12 05:00'ten geçerli fiyat), kasa raporu engelsiz ve 24 saatten tazeyse
+panelde **"Menüyü tamamen panelden al"** (yalnız Marina) — kasa gün kapanınca kendisi geçer; rapor yoksa sahibe yazılmaz, 3 saat sonra
+yeniden bakılır. Haftalık sayaç **3 Ara 17:00**'de yenilenir: "kalanlardan devam". Sahibin uygulamasında 05:12 yedek devam görevi vardı
+(ana-oturum-2 kurdu; DURUM'da "05:05 DEVAM" satırını görünce bir şey yapmaz).
+
+**Bilinen:** `tests/asistan-ses-db.test.ts` (#284'ten) tarih ve gece saatine bağlıydı (00:00–05:00 arası Bugün'ün ödeme sayısı;
+ayın 2'sinden sonra ay özetinin hesap satırı boş): 3 Ara'da #294 ile tarihten bağımsız yapıldı. Dependabot #5 (cross-spawn 7.0.x,
+yalnız Windows'ta) → 7.1.0 (küçük bağımlılık PR'ı).
+
+### Önceki durum (2 Aralık 2026, 14:45)
 
 **Sürümler** (her kullanıcıya dönük PR artırır; kural §2): kasa (AsilPOS) **0.8.0** (kasa-hatti'nin sonraki PR'ları 0.8.1 ve 0.9.0), Asil yönetim paneli **0.14.1**, site **0.5.0** (site hattı alt oturumu yürüttü). Sürüm kasada "AsilPOS 0.8.x (commit)"
 ve Uzaktan'da "sürüm 0.8.x", panelde Ayarlar'ın altında, sitenin yönetim panelinde Ayarlar'ın altında görünür; notlar kasada
@@ -237,7 +285,22 @@ işler §4'e girdi; E7 site #297 sahibe soru (§5).
   uç (`POST /api/sync/lafmaliyet/modpos/pull`) eski kasalar için duruyor.
 
 **Limit, ajanlar, makine**
-- **Eşikler (sahip, 1 Ara; 5 saatlik 2 Ara'da %95):** **5 saatlik sayaç %95'e** gelince yeni iş başlatılmaz ve durulur; yenilenme saatinden birkaç
+- **GÜNCEL EŞİKLER (sahip, 3 Ara; aşağıdaki eski eşiklerin yerine geçer):** **5 saatlik sayaç %90**'da yeni iş başlatılmaz, güvenli
+  noktada durulur, yenilenince kendiliğinden devam edilir (alt oturumlara da "devam"). **Haftalık sayaç %98**'de TAM KAPANIŞ: bütün
+  oturumlar her işi PR'a açar; CI yeşil ve incelenmiş olanlar birleşir (panelde 22:00–03:00 kod yasağı sürer: o aralıkta PR açık
+  kalır, bu dosyaya "birleşmeye hazır" yazılır); yarım iş "ARA KAYIT (yarım)" commit'iyle itilip PR'da kalır; bu dosya EKSİKSİZ
+  güncellenip belge PR'ıyla main'e girer (başka bir Claude hesabı sıfırdan devam edebilsin). Ana oturum %95'te hazırlığa başlar.
+  **Durum e-postası** (sahibin 3 Ara onayı): toplu birleştirme bitince ve 5 saatlik ya da haftalık sayaç %95'e ulaşınca
+  info@hizlakirala.com'a sade Türkçe özet, sahibin Chrome'undaki Gmail'den (Claude in Chrome; parola girilmez).
+- **Toplu birleştirme düzeni (sahip, 3 Ara ~01:00):** işler biriktirilir → tek seferde toplu birleştirilir (her birinde main alınır,
+  sürüm ve SURUM-NOTLARI başlığı bir üste çekilir, göç numarası çakışırsa main'in ardına yeniden üretilir) → bu dosya güncellenir →
+  devam. Sıradaki PR'ı bir öncekinin dalının üstüne almak CI'ı paralel koşturur (3 Ara gecesi böyle yapıldı).
+- **Sahibe düğme bırakılmaz (sahip, 2 Ara gece: "hepsinde sen bas, erişimim yok"):** kasada ya da panelde sahibin basması gereken
+  adım kodla otomatikleştirilir ya da ajanla yapılır (ör. kasa GEÇ-OTO); yalnız parola ve anahtar girişi sahipte kalır.
+- **Effort ilkesi (sahip, 3 Ara):** koordinasyon ve bekleme oturumu medium, canlıya/paraya/güvenliğe dokunan işi yürüten oturum high,
+  inceleme xhigh. 1 saatten uzun boşta kalmış ya da bağlamı %40'ı geçmiş oturuma ileti yerine taze halef açılır.
+- **Tutarlılık (sahip, 3 Ara ~02:15):** Tuzla ve Marina'da rapor, biçim ve davranış aynıdır; veriler ayrı (TUT-1).
+- **Eski eşikler (tarihçe; artık geçerli değil) (sahip, 1 Ara; 5 saatlik 2 Ara'da %95):** **5 saatlik sayaç %95'e** gelince yeni iş başlatılmaz ve durulur; yenilenme saatinden birkaç
   dakika sonraya otomatik devam kurulur; yarım iş "ARA KAYIT (yarım)" diye commit'lenir ve push'lanır, günlüğe ve bu
   dosyaya yazılır. **Haftalık sayaç** (sahip, 1 Ara 19:40: "%99 haftalık olunca kalanları
   kaybetmemek için main'e gönder"): **%97'de** bu dosyanın güncellemesi bir dalda hazırlanır (PR açık, birleşmez);
@@ -297,6 +360,22 @@ başına tek yazan; aynı anda en çok iki yazan görev); bir hat beklerken sır
 
 ### 4.1 Sıra (2 Aralık 14:45; panel hattı; kasa ve site alt oturumlarda)
 
+**3 Aralık 17:00'den (haftalık yenilenme) sonra önce bunlar, bu sırayla:**
+1. **K5 + P7 — Uzaktan'da fiyat düzenleme iki yönlü** (sahip 3 Ara ~02:10: "Uzaktan › Menü'de fiyat düzenleme gitmiş; oraya da gelsin,
+   ladmin'de değişince orada, orada değişince ladmin'de değişsin"). Kasa-hatti-2: önce salt okur keşif (neden kalktı: Marina'da satırda
+   Düzenle var, site kipindeki Tuzla'da yok), tasarım notu `k5-p7-tasarim.md`. Öneri: tek doğruluk kaynağı panel; Uzaktan'da fiyat →
+   imzalı panel ucu (P7, ör. `POST /api/asilpos/uzaktan/menu`, `ASILPOS_UZAKTAN_PANEL_SECRET`) → panelin fiyat yazım yolu (şube fiyatı,
+   işaret, bağlı kalemde önce site) → P4 işareti → kasa; geleceğe tarihli fiyatın geçerlilik anında işaret yeniden gider; Uzaktan'da
+   "Kasada şu an" ve "Panelde bekleyen (… itibarıyla)"; panel formunda geçerlilik varsayılanı açık ("Hemen" / "Yarın 05:00"). Yalnız
+   sahip + yönetici, Tuzla ve Marina ayrı, işlem geçmişi iki tarafta, kasa sözleşmesi yalnız ekleme. İnceleme xhigh (canlı fiyat).
+2. **TUT-1 — şubeler arası tutarlılık** (sahip 3 Ara ~02:15; iş tanımı `tut-1-is-tanimi.md`): Marina'nın WhatsApp gün sonu ve genel
+   raporu Tuzla'yla aynı olsun; benzer farklar taranır (kasa ayarları, fiş başlığı, yazıcı şablonu, KDV, kategori sırası, panel
+   raporları, Uzaktan, site/uygulama); her fark "kasıtlı" ya da "hata"; hatalar düzelir; geride kalan kasa sürümü uyarı verir.
+3. **EA-9.4** (#297) bitir → **AI1-a küçükleri** (Bugün'de kasa satırlarının sınırsız okunması, marj-düşen sıralama şiddeti, yükleyici
+   testi) → Dependabot cross-spawn → aşağıdaki sıra (MK4-b2 …, panel küçükleri L3 …).
+4. Kasa: Y1 (#260) → U2, UG1, GS1 → DS-2 kalanları → KEL-1…3 (PEL-2 birleşti; kasanın Vercel projesindeki `ELEVENLABS_API_KEY` sahipte) → §4.7.
+5. EL1: PEL-3…5 (asistan-hatti).
+
 Biten (§1): ŞA-2, STOK paketi (ST1-5a, ST1-AI), EX1 PR 10 ve 10-b, P4, KT1-PR2, Ş-E6, KASA-24S, site küçükleri. Sıra gerekçesi:
 sahibin açık istekleri önce (asistan, bordro, MK4), sonra stok hattı, sonra geçiş ön şartları.
 
@@ -354,7 +433,9 @@ onayıyla). **Gelir-gider mal maliyeti değişmez.** Personel defterin miktarın
 
 **GEÇİŞ Marina başladı (2 Ara 15:05, sahip: "hemen olsun her şey ya da ilk güncellemede"):** Şube ayarları › Marina › Menünün kaynağı "Karma'ya al" (geçiş dönemi) yapıldı; geri alma "Siteye geri al" (anında). Takvim:
 1. **2 Ara gece (gün sonundan sonra):** Marina kasası geçiş dönemini kendiliğinden uygular (gün kapalıyken). **3 Ara 01:47** ana oturum Vercel günlüğünden ve kartın "Kasanın uyguladığı" alanından denetler; sorun yoksa sessiz kalır.
-2. **3 Ara sabah, kasa açılınca:** Marina'da kasada bir kez **Yönetim › Site ve Asil paneli › "Panele geçişi dene"** (sahip ya da personel; kasa hiçbir şeyi değiştirmeden karşılaştırır ve raporu panele gönderir).
+2. **3 Ara sabah, kasa açılınca:** kasa 0.12.0'a (GEÇ-OTO) güncellenmişse raporu kendiliğinden çıkarıp panele gönderir (düğme gerekmez;
+   sahibin kasaya erişimi yok). 3 Ara 01:5x gece denetimi: Marina kasası 2 Ara 21:48'de günü kapatıp kapanmıştı, karma henüz uygulanmamıştı
+   (beklenen); personel günü hemen açarsa güncelleme bir sonraki kapanışa kayar.
 3. **3 Ara 09:13:** ana oturum raporu okur. Engelsiz ve 24 saatten tazeyse **"Panel'e al"** (sahibin 2 Ara onayıyla, bir haftalık karma beklenmez); kasa panel kipini sonraki gün kapanışında uygular. Engel varsa nedenleri sahibe sade Türkçe yazılır, çözülür, rapor yeniden istenir. Rapor yoksa sahibe 2. adım hatırlatılır.
 4. **Marina panelde 1–2 gün sorunsuz (≈ 5 Ara):** GEÇİŞ Tuzla aynı yoldan (Karma → rapor → Panel); uygulama ve web Tuzla'nın menüsünü kullandığı için Marina'dan sonra.
 
@@ -599,6 +680,13 @@ gelince satır eklenir. #101–#113 numaraları DURUM.md'deki sahip isteklerinde
 | 123 | İşleri alt oturumlara dağıt, effort'u sen seç, 5 saatlik sınırda dur ve yenilenince kendiliğinden devam et (2 Ara) | KURAL | §0, §2 |
 | 124 | Vercel'e anahtarları sen gir (2 Ara 10:32) | Ajan anahtar girmez (kural, §2); üç anahtarın değerleri sahibin açık isteğiyle sohbette verildi ve sahip girdi (10:58); ileride döndürülebilir | §2 |
 | 125 | Fotoğrafsız ürün kartında işletmenin logosu görünsün; fotoğraf eklenince kartlar bozulmasın (2 Ara 10:43) | SÜRÜYOR (kasa #257, LOGO-KART) | kasa hattı |
+| 126 | Hepsinde sen bas, erişimim yok; her şeyi en iyi şekilde sen ayarla (2 Ara gece) | KURAL (§2 "Sahibe düğme bırakılmaz"); kasa GEÇ-OTO (#261, 0.12.0) rapor ve geçişi kendiliğinden yapar | §2, §4.5 |
+| 127 | Eski oturumları arşivle, yarım alt oturumlar için yenilerini başlat; her şeyin yapıldığından emin ol, birleştirilmesi gerekenleri birleştir (2 Ara 23:53) | BİTTİ: ana-oturum-5, kasa-hatti-2 açıldı; toplu birleştirme 3 Ara gecesi (§1) | §1 |
+| 128 | Haftalık %90 / sonra %98'de tam kapanış, 5 saatlik %90'da dur ve devam (3 Ara 00:30 ve sonrası) | KURAL (güncel: 5 saatlik %90, haftalık %98) | §2 |
+| 129 | PR'ları tek seferde birleştir, KALANLAR'ı güncelle, öyle devam et (3 Ara ~01:00) | KURAL (toplu birleştirme düzeni) | §2 |
+| 130 | 04:25'te otomatik devam, alt oturumlar da; işler bitince ya da limit %95'te e-posta (3 Ara ~01:30–02:00) | Devam 04:29'da başladı; durum e-postası onaylandı (info@hizlakirala.com, ilk gönderim 03.12 01:50) | §2 |
+| 131 | Uzaktan › Menü'de fiyat düzenleme geri gelsin, panelle iki yönlü (3 Ara ~02:10) | SIRADA (K5 + P7, §4.1 madde 1) | §4.1 |
+| 132 | Marina'nın WhatsApp raporu ve genel raporu Tuzla'yla aynı, her yerde aynı; benzer farklara bak (3 Ara ~02:15) | SIRADA (TUT-1, §4.1 madde 2); kural §2 | §4.1 |
 
 **Biten istekler (özet)**
 
