@@ -3181,6 +3181,13 @@ export const posDailySales = pgTable(
     /** AsilPOS'un gönderdiği sitenin kalemi ve boyu (yoksa null): ürün sonradan siteye bağlanınca satır bununla bulunur */
     siteMenuId: text("site_menu_id"),
     slot: text("slot", { enum: ["M", "L"] }),
+    /**
+     * POS-KİMLİK (3 Aralık 2026): kasanın gönderdiği panel satış kalemi kimliği (`lines[].saleItemId`; ek parçası satırında
+     * ve göndermeyen eski kasada null). Satır her gün sonunda önce bununla bulunur (resolvePosLine); Satışlar'daki
+     * eşleştirme bu satırı kalemin ürününden başka ürüne bağlayamaz (refuseUnstableMatch). Yabancı anahtar yok: kasanın
+     * eski menüsündeki silinmiş kalem de saklanır, bulunmazsa bugünkü sıra çalışır
+     */
+    saleItemId: integer("sale_item_id"),
     qty: doublePrecision("qty").notNull(),
     /** TL, KDV dahil */
     revenue: doublePrecision("revenue").notNull(),

@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.28.0 (3 Aralık 2026)
+
+**Kasa ve satışlar**
+- Kasa ürünün paneldeki kimliğini gönderdiğinde gün sonundaki satış, ürünün adı kasada farklı olsa da doğru ürüne ve boya bağlanır: panelde yeni açılan ya da adı değişen ürün artık "Eşleşmedi"ye düşmez. Kimliği göndermeyen kasa bugünkü gibi çalışır.
+- Kasa iki boylu ürünün boyunu yazmadığında satış küçük boya yazılmaz; eskisi gibi adıyla bulunur. Kimlikle gelen satış Satışlar'da başka ürüne bağlanmak istenirse panel düzeltmenin yerini (Ürünler) söyler: düzeltme ertesi gün sessizce geri dönmez.
+
 ## 0.27.0 (3 Aralık 2026)
 
 **Asistan (sesli ve yazılı)**

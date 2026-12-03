@@ -11,6 +11,7 @@ import { cleanName, nameKey } from "@/lib/count-item";
 import { pendingProposalIssue } from "@/lib/recipe-change";
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { monthLabel, num, tl } from "@/lib/format";
+import { buildSaleItemIndex, saleItemProduct } from "@/lib/asilpos/day";
 import { modposImportRule } from "@/lib/asilpos/sales";
 import { monthSource } from "@/lib/asilpos/switch";
 import { todayTR } from "@/lib/reminders";
@@ -264,16 +265,18 @@ const asilposMatchSchema = z.object({
 });
 
 /**
- * Gün sonu satırı her yazışta (sonraki gün, düzeltme gönderimi) önce AsilPOS'un hizmet işaretiyle, sonra sitenin kalemi
- * ve boyuyla, en son POS adı eşleştirmesiyle bulunur (src/lib/asilpos/day.ts resolvePosLine). Hizmet işaretli ya da sitenin
- * bağlı kalemiyle gelen satırı Satışlar'da başka ürüne bağlamak kalıcı olmaz: sonraki gün sonu eski ürüne yazar, ad
- * hafızası da aynı adlı ModPOS satırlarını yeni ürüne bağlardı. Bu yüzden reddedilir, düzeltmenin yeri söylenir
- * (denetim B08 incelemesi)
+ * Gün sonu satırı her yazışta (sonraki gün, düzeltme gönderimi) önce AsilPOS'un hizmet işaretiyle, sonra panelin satış
+ * kalemi ve boyuyla (POS-KİMLİK, `pos_daily_sales.sale_item_id`), sonra sitenin kalemi ve boyuyla, en son POS adı
+ * eşleştirmesiyle bulunur (src/lib/asilpos/day.ts resolvePosLine). Hizmet işaretli, panelin kalemiyle ya da sitenin bağlı
+ * kalemiyle gelen satırı Satışlar'da başka ürüne bağlamak kalıcı olmaz: sonraki gün sonu (Pavo sonucuyla gelen yeniden
+ * gönderim dahil) eski ürüne yazar, ad hafızası da aynı adlı ürünsüz satırları yeni ürüne bağlardı. Bu yüzden reddedilir,
+ * düzeltmenin yeri söylenir (denetim B08 incelemesi). Siteye bağsız kalem satırını HİZMET yapmak kalıcıdır (adın HİZMET
+ * eşleştirmesi kalem adımını atlatır), reddedilmez
  */
 async function refuseUnstableMatch(
   tx: Tx,
   posName: string,
-  rows: readonly { siteMenuId: string | null; slot: "M" | "L" | null; asilposService: boolean }[],
+  rows: readonly { siteMenuId: string | null; slot: "M" | "L" | null; asilposService: boolean; saleItemId: number | null }[],
   productId: number | null,
   isService: boolean,
 ) {
@@ -281,6 +284,22 @@ async function refuseUnstableMatch(
     throw new UserError(
       `“${posName}” AsilPOS'tan hizmet (karaoke) olarak geliyor; gün sonları onu hep HİZMET yazar, burada ürüne bağlanamaz. Değiştirmek için kalemin hizmet işaretini AsilPOS'ta kaldırın.`,
     );
+  }
+  const itemIds = [...new Set(rows.flatMap((x) => (x.saleItemId ? [x.saleItemId] : [])))];
+  if (itemIds.length) {
+    const itemRows = await tx
+      .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, saleItemId: s.products.saleItemId })
+      .from(s.products)
+      .where(inArray(s.products.saleItemId, itemIds));
+    const bySaleItem = buildSaleItemIndex(itemRows);
+    for (const x of rows) {
+      const id = saleItemProduct(bySaleItem, x);
+      if (id === undefined || (isService && x.siteMenuId === null) || (!isService && id === productId)) continue;
+      const p = itemRows.find((r) => r.id === id)!;
+      throw new UserError(
+        `“${posName}” kasadan panelin satış kalemiyle geliyor ve ${p.name} · ${p.size} ürününe bağlı; gün sonları onu hep bu ürüne yazar. Kalıcı değiştirmek için Ürünler'de kalemin satırını (boyunu ya da kalemini) düzeltin.`,
+      );
+    }
   }
   const keys = new Set(rows.flatMap((x) => (x.siteMenuId && x.slot ? [`${x.siteMenuId}|${x.slot}`] : [])));
   if (!keys.size) return;
@@ -322,7 +341,7 @@ async function matchAsilposRows(
     const unmatched = and(isNull(t.productId), eq(t.isService, false));
     const same = cur ? and(cur.productId === null ? isNull(t.productId) : eq(t.productId, cur.productId), eq(t.isService, cur.isService)) : undefined;
     const rows = await tx
-      .select({ id: t.id, posName: t.posName, productId: t.productId, isService: t.isService, siteMenuId: t.siteMenuId, slot: t.slot, asilposService: t.asilposService })
+      .select({ id: t.id, posName: t.posName, productId: t.productId, isService: t.isService, siteMenuId: t.siteMenuId, slot: t.slot, asilposService: t.asilposService, saleItemId: t.saleItemId })
       .from(t)
       .where(and(gte(t.date, `${o.month}-01`), lte(t.date, `${o.month}-31`), same ? or(same, unmatched) : unmatched));
     const key = posMatchKey(posName);
@@ -347,8 +366,9 @@ async function matchAsilposRows(
  * adı aynı anahtara düşen ürünsüz AsilPOS satırları her ayda, yeniden gönderim olmadan bağlanır. `month` verilirse
  * (Satışlar) ModPOS satırındaki gibi: tıklanan ay toplamının satırları (bu ad, `current` eşleşmesi; bağlıysa da) ve o ayın
  * aynı adlı ürünsüz satırları seçilene geçer; aynı adın başka ürüne bağlı satırı (ör. sitenin öteki boyu) değişmez. Ürün
- * seçilmez ve hizmet değilse tıklanan satırlar ürünsüz kalır, ad hafızadan silinir. AsilPOS'un hizmet işaretli ya da
- * sitenin bağlı kalemiyle gelen satırı başka ürüne geçmez (refuseUnstableMatch): sonraki gün sonu geri alırdı.
+ * seçilmez ve hizmet değilse tıklanan satırlar ürünsüz kalır, ad hafızadan silinir. AsilPOS'un hizmet işaretli, panelin
+ * satış kalemiyle ya da sitenin bağlı kalemiyle gelen satırı başka ürüne geçmez (refuseUnstableMatch): sonraki gün sonu
+ * geri alırdı.
  */
 export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>) {
   return attempt(async () => {
