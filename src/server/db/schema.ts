@@ -2958,6 +2958,48 @@ export const asistanGorusmeleri = pgTable(
   (t) => [uniqueIndex("asistan_gorusmeleri_conversation_uq").on(t.conversationId), index("asistan_gorusmeleri_created_idx").on(t.createdAt), index("asistan_gorusmeleri_kisi_idx").on(t.userId, t.createdAt)],
 );
 
+/**
+ * Asistanın fiyat önerileri (docs/ASISTAN-SES.md › Fiyat önerisi; EL1 planı §3.4, §6): ajanın TEK yazma aracı
+ * `fiyat_onerisi` yalnız buraya bir öneri satırı yazar; ürünün fiyatına DOKUNMAZ. Yönetici Onaylar'da öneriyi görür,
+ * fiyatı ürünün sayfasında mevcut akışla kendisi değiştirir ya da öneriyi "okundu" yapar. Ürün ve kapsam ("hepsi" ya da
+ * şube kimliği) başına tek bekleyen öneri: yenisi onu günceller (`surum` artar). Kişi başı günlük sınır bu tablodan
+ * sayılır (src/server/fiyat-onerileri.ts). Yalnız ekleme: başka tabloya dokunmaz
+ */
+export const fiyatOnerileri = pgTable(
+  "fiyat_onerileri",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    /** Önerinin kapsamı: "hepsi" ya da şube kimliği (şube seçiliyken şubenin fiyatı) */
+    kapsam: text("kapsam").notNull(),
+    /** Önerilen fiyat (TL, KDV dahil) */
+    oneri: doublePrecision("oneri").notNull(),
+    /** Öneri anındaki fiyat (TL, KDV dahil; şubenin fiyatı varsa o) */
+    mevcutFiyat: doublePrecision("mevcut_fiyat").notNull(),
+    /** Önerinin gerekçesi (asistanın yazdığı; en çok 300 karakter) */
+    gerekce: text("gerekce").notNull(),
+    status: text("status", { enum: ["bekliyor", "okundu"] }).notNull().default("bekliyor"),
+    kanal: text("kanal", { enum: ["sesli", "yazili"] }).notNull(),
+    /** Aynı ürüne gelen her yeni öneri bekleyen satırı günceller ve bunu artırır */
+    surum: integer("surum").notNull().default(1),
+    requestedBy: integer("requested_by").references(() => users.id, { onDelete: "set null" }),
+    requestedByName: text("requested_by_name").notNull(),
+    reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    reviewedByName: text("reviewed_by_name"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    // Ürün ve kapsam başına tek bekleyen öneri (yenisi onu günceller)
+    uniqueIndex("fiyat_onerileri_bekleyen_uq").on(t.productId, t.kapsam).where(sql`status = 'bekliyor'`),
+    index("fiyat_onerileri_durum_idx").on(t.status, t.updatedAt),
+    index("fiyat_onerileri_kisi_idx").on(t.requestedBy, t.updatedAt),
+  ],
+);
+
 // ---------------------------------------------------------------- Satış tahmini
 /**
  * Yöneticinin tahmine eklediği özel günler (derbi, AVM etkinliği, kampanya, kafe kapalı). effect −0,30 … +0,30
@@ -3139,6 +3181,13 @@ export const posDailySales = pgTable(
     /** AsilPOS'un gönderdiği sitenin kalemi ve boyu (yoksa null): ürün sonradan siteye bağlanınca satır bununla bulunur */
     siteMenuId: text("site_menu_id"),
     slot: text("slot", { enum: ["M", "L"] }),
+    /**
+     * POS-KİMLİK (3 Aralık 2026): kasanın gönderdiği panel satış kalemi kimliği (`lines[].saleItemId`; ek parçası satırında
+     * ve göndermeyen eski kasada null). Satır her gün sonunda önce bununla bulunur (resolvePosLine); Satışlar'daki
+     * eşleştirme bu satırı kalemin ürününden başka ürüne bağlayamaz (refuseUnstableMatch). Yabancı anahtar yok: kasanın
+     * eski menüsündeki silinmiş kalem de saklanır, bulunmazsa bugünkü sıra çalışır
+     */
+    saleItemId: integer("sale_item_id"),
     qty: doublePrecision("qty").notNull(),
     /** TL, KDV dahil */
     revenue: doublePrecision("revenue").notNull(),

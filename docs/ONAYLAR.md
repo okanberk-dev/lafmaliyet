@@ -26,9 +26,12 @@ Bölümler sırasıyla, her biri kendi yükleme alanında (biri düşerse öteki
    birlikte kalktı; [MAL-SIPARISI.md](MAL-SIPARISI.md).)
 3. **Karaoke:** açılışından 10 dakika sonra silinmesi istenen panel sayacı: sayacın saati, kimin açtığı, bugünkü
    durumu, istekten sonra ne değiştiği, isteyen ve neden ([KARAOKE.md](KARAOKE.md) › Sayacı silmek; denetim E-15).
-4. **Reçete önerileri:** değişiklik ve yeni ürün (eskisi gibi; önce / sonra farkı, maliyet etkisi, "Reçete: son
+4. **Fiyat önerileri** (yalnız yönetici; 3 Aralık 2026): sesli ve yazılı asistanın `fiyat_onerisi` aracıyla yazdığı
+   öneriler, `#fiyat-onerileri`: ürün, bugünkü → önerilen fiyat, gerekçe, kimin adına. Fiyat buradan değişmez: "Ürünü aç"
+   ürünün sayfasındaki fiyat akışına gider, "Okundu" öneriyi kapatır ([ASISTAN-SES.md](ASISTAN-SES.md) › Fiyat önerisi).
+5. **Reçete önerileri:** değişiklik ve yeni ürün (eskisi gibi; önce / sonra farkı, maliyet etkisi, "Reçete: son
    kararlar").
-5. **Son kararlar:** personel isteklerinin son 30 günü: tür, başlık, isteyen, karar veren, not, durum.
+6. **Son kararlar:** personel isteklerinin son 30 günü: tür, başlık, isteyen, karar veren, not, durum.
 
 Tek şube seçiliyken (şube kapsamı C, 24 Kasım 2026; [SUBE.md](SUBE.md)) Kasa, Zayi ve ikram ve Karaoke bölümleri
 yalnız o şubenin isteklerini gösterir (isteğin şubesi konudan, yükten ya da kaydından; şubesi bilinmeyen her yerde);

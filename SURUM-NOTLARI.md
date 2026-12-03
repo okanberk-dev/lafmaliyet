@@ -4,13 +4,29 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.26.0 (3 Aralık 2026)
+## 0.29.0 (3 Aralık 2026)
 
 **Fiyatlar: şube seçimi, Hemen ve aramada ikinci ad**
 - Fiyatlar'daki Şube fiyatı, Eski fiyattan satılanlar ve Geçmiş sekmeleri artık soldan hangi şube seçiliyse onu açıyor: Tuzla seçiliyken Marina açılmıyor. Tuzla listede kendi adıyla duruyor; "Değiştir" Marina'daki gibi çalışıyor (Tuzla'nın fiyatı aynı zamanda temel fiyattır, kendi fiyatı olmayan şubeler de onu izler). Tuzla için de ileri bir tarih seçilebiliyor. Tuzla'nın fiyatını değiştirince kendi fiyatı olmayan Marina'da da değişecekse pencere bunu adıyla ve yeni fiyatıyla söylüyor ve onayınızı istiyor; Tuzla'nın satmadığı üründe (ör. yalnız Marina'da satılan) Tuzla'dan değiştirme yok.
 - Fiyat değiştirme penceresinde Geçerlilik artık varsayılan olarak "Hemen"; ileri bir an isterseniz "Yarın 05:00" ya da "Başka an"ı seçin.
 - Toplu değiştir'deki şube seçiminde "Tümü (taban fiyat)" yerine "Tuzla (ana şube · taban)" yazıyor.
 - Ürünler, Fiyatlar, Satışlar, Analiz ve arama kutusu ürünü sitedeki ve kasadaki adıyla da buluyor: "tea" yazınca panelde adı "Çay" olan ürün çıkıyor; ürünün altında öteki adı görünüyor.
+
+## 0.28.0 (3 Aralık 2026)
+
+**Kasa ve satışlar**
+- Kasa ürünün paneldeki kimliğini gönderdiğinde gün sonundaki satış, ürünün adı kasada farklı olsa da doğru ürüne ve boya bağlanır: panelde yeni açılan ya da adı değişen ürün artık "Eşleşmedi"ye düşmez. Kimliği göndermeyen kasa bugünkü gibi çalışır.
+- Kasa iki boylu ürünün boyunu yazmadığında satış küçük boya yazılmaz; eskisi gibi adıyla bulunur. Kimlikle gelen satış Satışlar'da başka ürüne bağlanmak istenirse panel düzeltmenin yerini (Ürünler) söyler: düzeltme ertesi gün sessizce geri dönmez.
+
+## 0.27.0 (3 Aralık 2026)
+
+**Asistan (sesli ve yazılı)**
+- Asistan menüdeki İngilizce ve İtalyanca adları (latte, cappuccino, croissant gibi) artık Türkçe okunuşuyla söylüyor; adlar değiştikçe her sabah kendiliğinden güncellenir. Ayarlar › Asistan'daki maliyet kartında bu ayın gün, kişi ve sesli / yazılı ayrıntısı ile 100 dolarlık aylık eşiğe ne kadar yaklaşıldığı (bu hızla ay sonu tahmini dahil) görünüyor. Asistanın kişisel verileri nasıl işlediğini anlatan kısa bilgi notu hem Ayarlar › Asistan'da hem asistan sekmesinde var: yazı dökümleri 90 gün sonra kendiliğinden silinir, ses hiç saklanmaz.
+
+## 0.26.0 (3 Aralık 2026)
+
+**Asistan (sesli ve yazılı)**
+- Asistan artık şunları da yanıtlıyor: aylara göre gelir-gider, gelen faturalar, bir ürünün reçetesi ve maliyeti, ayın stok kaçağı, eldeki hammadde, zayi ve ikram kayıtları, onay bekleyen istekler, ödeme hatırlatıcıları, yaklaşan özel günler ve "ciro neden düştü" (dönemi öncekiyle kıyaslayıp farkın hangi gün, şube, ödeme türü ve üründen geldiğini sayıyla söyler, neden uydurmaz). Asistan fiyat değiştiremez; istenirse yalnız bir fiyat önerisi bırakır, öneri Onaylar'da yöneticiye görünür ve fiyatı yönetici ürünün sayfasında kendisi değiştirir. Maaş, kişi adı, not ve kasadan çıkan para asistana yine gitmez; kira ve fatura dışındaki ödemeler yalnız sayı olarak söylenir.
 
 ## 0.25.0 (3 Aralık 2026)
 

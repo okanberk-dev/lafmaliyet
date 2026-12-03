@@ -11,7 +11,7 @@ import { clientIp, createLimiter } from "@/server/auth/rate-limit";
 import { asistanRoluIzinli, asistanSesAyariOku, denemeKapsamindaMi, type AsistanSesAyari } from "./bayrak";
 import { belirtecDogrula, sabitSureliEsit, type AsistanKanali, type OturumKapsami } from "./belirtec";
 import { adaylarOf, donemOf, sesVerisi, temizMetin } from "./bicim";
-import { sesAraciIzinli, sesAraciMi, type SesAracAdi } from "./matris";
+import { sesAraciIzinli, sesAraciMi, sesYazmaAraciMi, type SesAracAdi } from "./matris";
 
 /*
  * Asistanın (ElevenLabs ajanı) araç ucunun kapısı ve çalıştırıcısı (docs/ASISTAN-SES.md; EL1 planı §4). Veritabanı,
@@ -21,7 +21,8 @@ import { sesAraciIzinli, sesAraciMi, type SesAracAdi } from "./matris";
  * 1. Bayrak: üç ortam değişkeni ve Ayarlar'daki "asistan açık" (varsayılan kapalı). Değilse 404, hiçbir iş yok.
  * 2. `X-Agent-Secret` başlığı AGENT_TOOL_SECRET ile sabit sürede karşılaştırılır.
  * 3. `X-Asistan-Oturum` belirteci doğrulanır (imza, süre, biçim; src/server/asistan-ses/belirtec.ts).
- * 4. Araç listede mi (yalnız okuma araçları; yoksa 404).
+ * 4. Araç listede mi (okuma araçları ve TEK yazma aracı `fiyat_onerisi`; yoksa 404). Yazma aracı yalnız matristeki
+ *    SES_YAZMA_ARACLARI'nda ve tanımı `yazma` taşıyorsa çalışır; o da yalnız Onaylar'a öneri yazar, fiyatı değiştirmez.
  * 5. Kullanıcı veritabanından YENİDEN okunur: var, etkin, rolü ve oturum sürümü belirteçtekiyle aynı; müdürün şubesi
  *    etkin.
  * 6. Rol izni: aracın yeteneği (src/server/asistan-ses/matris.ts; src/lib/roles.ts › can).
@@ -77,6 +78,11 @@ export interface SesAraci {
   label?: string;
   description: string;
   inputSchema: z.ZodType;
+  /**
+   * Yazan araç (yalnız `fiyat_onerisi`; matris.ts › SES_YAZMA_ARACLARI): kapı yalnız listedeki araca izin verir, işlem
+   * geçmişi satırını aracın okuyucusu yazar ("Asistan fiyat önerisi")
+   */
+  yazma?: true;
   run: (args: never, ctx: SesAracBaglami) => Promise<Record<string, unknown>>;
 }
 
@@ -105,8 +111,8 @@ export interface AracDeps {
   ayar: () => Promise<AsistanSesAyari>;
   kullanici: (id: number) => Promise<SesKullanici | null>;
   subeler: () => Promise<BranchRow[]>;
-  /** Kişinin araçları (bugün ve bekleyen işler kişiyle okunur) */
-  araclar: (k: SesKullanici) => readonly SesAraci[];
+  /** Kişinin araçları (bugün ve bekleyen işler kişiyle okunur; fiyat önerisi kişi ve kanalla yazılır) */
+  araclar: (k: SesKullanici, kanal: AsistanKanali) => readonly SesAraci[];
   /** Aracı kişinin şube görünümü ve verilen kapsamla çalıştırır */
   calistir: (g: CalistirGirdisi) => Promise<Record<string, unknown>>;
   /** İşlem geçmişine kısa okuma satırı (hata ana işi bozmaz) */
@@ -234,8 +240,10 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   if (!denemeKapsamindaMi(ayar, yuk.kapsam)) return reddet("deneme-kapsam", { uid: k.id });
   if (!deps.sinir.hit(`${k.id}:${arac}`, now)) return reddet("hiz-siniri", { uid: k.id });
 
-  const tanim = deps.araclar(k).find((t) => t.name === arac);
+  const tanim = deps.araclar(k, yuk.kanal).find((t) => t.name === arac);
   if (!tanim) return yok();
+  // Yazma kanalı dar: yalnız SES_YAZMA_ARACLARI'ndaki araç ve yalnız tanımı `yazma` taşıyorsa (biri tutmazsa araç yok sayılır)
+  if (sesYazmaAraciMi(arac) !== (tanim.yazma === true)) return yok();
   const govde = await govdeOku(req);
   if (!govde.ok) return reddet("govde", { uid: k.id });
   const parsed = tanim.inputSchema.safeParse(govde.value ?? {});
@@ -257,7 +265,8 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
     const veri = sesVerisi(ham, arac) as Record<string, unknown>;
     const adaylar = adaylarOf(arac, args, ham).map((a) => temizMetin(a, 80));
     try {
-      await deps.gunluk({ kullanici: k, kanal: yuk.kanal, arac: tanim.label ?? tanim.title, donem: donemOf(args), sube: secim.kapsam === ALL_BRANCHES ? null : secim.kapsam });
+      // Yazan aracın satırını okuyucusu yazar (ürün ve öneriyle); okuma satırı yalnız okuyan araçlarda
+      if (!tanim.yazma) await deps.gunluk({ kullanici: k, kanal: yuk.kanal, arac: tanim.label ?? tanim.title, donem: donemOf(args), sube: secim.kapsam === ALL_BRANCHES ? null : secim.kapsam });
     } catch (e) {
       console.error("[asistan-ses] işlem geçmişi", errorTag(e));
     }

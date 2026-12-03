@@ -13,10 +13,14 @@ import { can, type Capability } from "@/lib/roles";
  * - Gelir-gider özeti ve arama: "muhasebe.oku" (yönetici, muhasebeci).
  * - Ürün kârlılığı, zam etkisi (maliyet), AsilPOS bağlantısı (Ayarlar kartı): "yonetim" (yalnız yönetici).
  * - Personel (staff): hiçbir yetenek burada personele açık değil; asistan personelde kapalı.
- * - Maaş, kişisel ücret, PIN, fiyat yazma ve HİÇBİR yazma aracı listede yok (ASLA_VERILMEYEN; testle kilitli).
- * - İlk sürüm dar (plan §3.6; sahibin "ilk sürümde az araç" kararı 4): ödemeler ve tedarikçi ayrıntısı (odemeler,
- *   tedarikci_ozeti; nakit planı onunla birlikte) bu kanalda YOK, Claude Panel asistanında ve ekranda kalır
- *   (PANELDE_KALAN; uç 404, ElevenLabs tanımında yok).
+ * - Maaş, kişisel ücret, PIN ve fiyat yazma aracı listede yok (ASLA_VERILMEYEN; testle kilitli). Tek yazma aracı
+ *   `fiyat_onerisi` (SES_YAZMA_ARACLARI): yalnız Onaylar'a öneri satırı yazar, fiyatı değiştirmez.
+ * - PEL-4'ün okuma araçları (plan §3.4): gelir-gider ve faturalar "muhasebe.oku"; reçete ve kaçak raporu "yonetim"
+ *   (Kaçak ve Kayıp önleme ekranları müdüre kapalı; kişi bazında kayıp önleme bu kanalda hiç yok); eldeki stok ve zayi
+ *   "isletme.yonet"; bekleyen onaylar, hatırlatıcılar ve özel günler "onay"; "neden düştü" "kasa.rakam".
+ * - İlk sürüm dar (plan §3.6; sahibin "ilk sürümde az araç" kararı 4): ödemeler, tedarikçi ayrıntısı ve nakit planı
+ *   (odemeler, tedarikci_ozeti, nakit_plani) bu kanalda YOK, Claude Panel asistanında ve ekranda kalır (PANELDE_KALAN; uç
+ *   404, ElevenLabs tanımında yok). Nakit planının kalemleri maaş ödemelerini taşır ve izin listesinde değil (PEL-4).
  */
 
 export interface SesAracKurali {
@@ -40,12 +44,36 @@ export const SES_OKUMA_ARACLARI = {
   ara: { yetenek: "muhasebe.oku", grup: "Gelir-gider özeti ve arama" },
   urun_karliligi: { yetenek: "yonetim", grup: "Ürün kârlılığı, maliyet, zam etkisi" },
   zam_etkisi: { yetenek: "yonetim", grup: "Ürün kârlılığı, maliyet, zam etkisi" },
+  // PEL-4: eksik okuma araçları (plan §3.4; src/server/asistan-ses/ek-araclar.ts)
+  gelir_gider: { yetenek: "muhasebe.oku", grup: "Gelir-gider özeti ve arama" },
+  faturalar: { yetenek: "muhasebe.oku", grup: "Gelir-gider özeti ve arama" },
+  receteler: { yetenek: "yonetim", grup: "Ürün kârlılığı, maliyet, zam etkisi" },
+  kacak_kayip: { yetenek: "yonetim", grup: "Ürün kârlılığı, maliyet, zam etkisi" },
+  hammadde_stok: { yetenek: "isletme.yonet", grup: "Stok, menü, vardiya" },
+  zayi: { yetenek: "isletme.yonet", grup: "Stok, menü, vardiya" },
+  onaylar_bekleyen: { yetenek: "onay", grup: "Bekleyen onaylar ve hatırlatıcılar" },
+  hatirlaticilar: { yetenek: "onay", grup: "Bekleyen onaylar ve hatırlatıcılar" },
+  ozel_gunler: { yetenek: "onay", grup: "Bekleyen onaylar ve hatırlatıcılar" },
+  neden_dustu: { yetenek: "kasa.rakam", grup: "Günlük satış ve kasa rakamları" },
 } as const satisfies Record<string, SesAracKurali>;
 
-export type SesAracAdi = keyof typeof SES_OKUMA_ARACLARI;
+/**
+ * Bu kanalın TEK yazma aracı (PEL-4; plan §3.4, §6): `fiyat_onerisi` yalnız Onaylar'a bir öneri satırı yazar
+ * (src/server/fiyat-onerileri.ts), ürünün fiyatını DEĞİŞTİRMEZ. Kapı bu listedeki araca yalnız tanımı `yazma: true`
+ * taşıyorsa izin verir; listede olmayan araç `yazma` taşıyorsa 404 (testle kilitli). Fiyat yazan araç yok (ASLA_VERILMEYEN)
+ */
+export const SES_YAZMA_ARACLARI = {
+  fiyat_onerisi: { yetenek: "onay", grup: "Fiyat önerisi (Onaylar'a)" },
+} as const satisfies Record<string, SesAracKurali>;
 
-/** Araçların sabit sırası (ElevenLabs tanımı ve uç aynı listeyi kullanır) */
-export const SES_ARAC_ADLARI = Object.keys(SES_OKUMA_ARACLARI) as SesAracAdi[];
+export type SesOkumaAracAdi = keyof typeof SES_OKUMA_ARACLARI;
+export type SesYazmaAracAdi = keyof typeof SES_YAZMA_ARACLARI;
+export type SesAracAdi = SesOkumaAracAdi | SesYazmaAracAdi;
+
+const SES_ARACLARI: Readonly<Record<SesAracAdi, SesAracKurali>> = { ...SES_OKUMA_ARACLARI, ...SES_YAZMA_ARACLARI };
+
+/** Araçların sabit sırası (ElevenLabs tanımı ve uç aynı listeyi kullanır): önce okuma, en sonda tek yazma aracı */
+export const SES_ARAC_ADLARI = Object.keys(SES_ARACLARI) as SesAracAdi[];
 
 /**
  * Ajana HİÇBİR ZAMAN verilmeyecek araçlar (plan §3.4): fiyat yazma, maaş ve kişisel ücret, onay kartlı yazma araçları,
@@ -75,13 +103,18 @@ export const ASLA_VERILMEYEN = [
  * Panel asistanında ve ekranda kalan, bu kanalda OLMAYAN okuma araçları (ilk sürüm dar; plan §3.6): ödeme listesi, nakit
  * planı ve tedarikçi ayrıntısı. Testler SES_OKUMA_ARACLARI ile kesişmediğini ve uçta 404 olduğunu denetler
  */
-export const PANELDE_KALAN = ["odemeler", "tedarikci_ozeti"] as const;
+export const PANELDE_KALAN = ["odemeler", "tedarikci_ozeti", "nakit_plani"] as const;
 
 export function sesAraciMi(ad: string): ad is SesAracAdi {
-  return Object.hasOwn(SES_OKUMA_ARACLARI, ad);
+  return Object.hasOwn(SES_ARACLARI, ad);
+}
+
+/** Bu kanalın yazma aracı mı (yalnız fiyat_onerisi) */
+export function sesYazmaAraciMi(ad: string): ad is SesYazmaAracAdi {
+  return Object.hasOwn(SES_YAZMA_ARACLARI, ad);
 }
 
 /** Rol bu aracı kullanabilir mi (tabloda olmayan araç ve rol için hayır) */
 export function sesAraciIzinli(rol: Role | null | undefined, ad: string): boolean {
-  return sesAraciMi(ad) && can(rol, SES_OKUMA_ARACLARI[ad].yetenek);
+  return sesAraciMi(ad) && can(rol, SES_ARACLARI[ad].yetenek);
 }

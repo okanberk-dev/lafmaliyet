@@ -616,6 +616,63 @@ describe("AsilPOS satışları aylık modele: veritabanında", { skip: !SERVER_U
     assert.deepEqual((await rowsOf("SAHLEP")).map((x) => x.productId), [ids.mocha, ids.mocha]);
   });
 
+  asilposTest("POS-KİMLİK: panelin satış kalemiyle gelen satır Satışlar'da başka ürüne bağlanmaz; boysuz satır M'ye gitmez; HİZMET kararı kalıcı", async () => {
+    await setSwitch(S);
+    const push = async (date: string, zNo: number, lines: { posName: string; slot?: "M" | "L" | null; saleItemId?: number; isAddon?: boolean; qty: number; revenue: number }[]) => {
+      const parsed = parsePosDay(
+        JSON.stringify({
+          version: 1,
+          source: "asilpos",
+          date,
+          z: z(lines.reduce((a, l) => a + l.revenue, 0), zNo),
+          lines: lines.map((l) => ({ siteMenuId: null, slot: null, isService: false, ...l })),
+          ikram: [],
+          payments: [],
+        }),
+        new Date(NOW),
+      );
+      assert.ok(parsed.ok);
+      assert.equal((await ingest.storePosDay(db, parsed.data, new Date(NOW), "marina")).ok, true);
+    };
+    // Panel kaynaklı, siteye bağsız iki boylu kalem
+    const [item] = await db.insert(s.saleItems).values({ name: "Panel Latte", origin: "panel" }).returning({ id: s.saleItems.id });
+    const row = async (size: "M" | "L") =>
+      (await db.insert(s.products).values({ categoryId: ids.cat, name: "Panel Latte", size, price: 200, saleItemId: item.id }).returning({ id: s.products.id }))[0].id;
+    const pm = await row("M");
+    const pl = await row("L");
+    await push("2026-12-05", 305, [
+      { posName: "PANEL LATTE ORTA", slot: "M", saleItemId: item.id, qty: 3, revenue: 600 },
+      { posName: "PANEL LATTE BÜYÜK", slot: "L", saleItemId: item.id, qty: 2, revenue: 500 },
+      // Bugünkü kasa bağsız üründe boy yazmaz: boysuz satır kalemle bulunmaz (L satışı M'ye yazılmaz), ürünsüz kalır
+      { posName: "PANEL LATTE BOYSUZ", saleItemId: item.id, qty: 1, revenue: 250 },
+    ]);
+    assert.deepEqual((await rowsOf("PANEL LATTE ORTA")).map((x) => x.productId), [pm]);
+    assert.deepEqual((await rowsOf("PANEL LATTE BÜYÜK")).map((x) => x.productId), [pl]);
+    assert.deepEqual((await rowsOf("PANEL LATTE BOYSUZ")).map((x) => x.productId), [null]);
+    // Kalemle gelen satırı başka ürüne bağlamak ya da eşleşmeyi kaldırmak reddedilir; düzeltmenin yeri söylenir, hafızaya yazılmaz
+    const moved = await sales.matchAsilposName({ month: "2026-12", posName: "PANEL LATTE BÜYÜK", productId: pm, isService: false, current: { productId: pl, isService: false } });
+    assert.equal(moved.ok, false);
+    assert.match(!moved.ok ? moved.error : "", /panelin satış kalemiyle geliyor ve Panel Latte · L ürününe bağlı; .*Ürünler'de kalemin satırını/);
+    const cleared = await sales.matchAsilposName({ month: "2026-12", posName: "PANEL LATTE BÜYÜK", productId: null, isService: false, current: { productId: pl, isService: false } });
+    assert.equal(cleared.ok, false, "eşleşmeyi kaldırmak da kalıcı olmaz");
+    assert.deepEqual((await rowsOf("PANEL LATTE BÜYÜK")).map((x) => x.productId), [pl]);
+    assert.equal((await db.select().from(s.posMappings)).length, 0);
+    // Kalemin kendi ürünü seçilirse ret yok
+    assert.ok((await sales.matchAsilposName({ month: "2026-12", posName: "PANEL LATTE BÜYÜK", productId: pl, isService: false, current: { productId: pl, isService: false } })).ok);
+    // Boysuz satır kalemle bulunmadığı için adla bağlanabilir ve kalıcıdır: düzeltme gönderimi aynı ürüne yazar
+    assert.ok((await sales.matchAsilposName({ month: "2026-12", posName: "PANEL LATTE BOYSUZ", productId: pl, isService: false, current: { productId: null, isService: false } })).ok);
+    // Siteye bağsız kalem satırını HİZMET yapmak kalıcıdır: adın HİZMET eşleştirmesi kalem adımını atlatır
+    assert.ok((await sales.matchAsilposName({ month: "2026-12", posName: "PANEL LATTE ORTA", productId: null, isService: true, current: { productId: pm, isService: false } })).ok);
+    await push("2026-12-05", 305, [
+      { posName: "PANEL LATTE ORTA", slot: "M", saleItemId: item.id, qty: 3, revenue: 600 },
+      { posName: "PANEL LATTE BÜYÜK", slot: "L", saleItemId: item.id, qty: 2, revenue: 500 },
+      { posName: "PANEL LATTE BOYSUZ", saleItemId: item.id, qty: 1, revenue: 250 },
+    ]);
+    assert.deepEqual((await rowsOf("PANEL LATTE ORTA")).map((x) => [x.productId, x.isService]), [[null, true]]);
+    assert.deepEqual((await rowsOf("PANEL LATTE BÜYÜK")).map((x) => x.productId), [pl]);
+    assert.deepEqual((await rowsOf("PANEL LATTE BOYSUZ")).map((x) => x.productId), [pl]);
+  });
+
   asilposTest("sonradan eşleştirme: POS adı (Satışlar'ın eski kasa satırı ya da AsilPOS adı) ve site kalemi ürünsüz satırları yeniden gönderimsiz bağlar", async () => {
     await setSwitch(S);
     // ModPOS satırının eşleştirmesi: aynı adlı ürünsüz AsilPOS satırları her ayda (deneme günü dahil) bağlanır
