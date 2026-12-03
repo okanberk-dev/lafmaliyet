@@ -27,6 +27,7 @@ import {
   type OldPriceSale,
   type PriceSources,
 } from "@/lib/prices/branch";
+import { homeAhead } from "@/lib/prices/pin";
 import { addDays } from "@/lib/reminders";
 import type { SiteBranchPrice, SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
@@ -70,6 +71,11 @@ export interface BranchPriceItem {
    * bunlarla hesaplar (homeFollowers) ve onay ister
    */
   others?: HomeOther[];
+  /**
+   * Tuzla dışında: Tuzla'nın zamanlı fiyatı yürürlüğe girdi ama panelin taban kopyasına henüz gelmedi (src/lib/prices/pin.ts
+   * › homeAhead). Sabitleme bu kalemi siteyle eşitlenene dek yazmaz
+   */
+  homeAhead?: boolean;
 }
 
 export interface BranchPriceContext {
@@ -158,7 +164,7 @@ export async function loadBranchPrices(
         rows: own,
         aliases: aliasesOf.get(i.id),
         sold: siteSellsAt(i, branch.id),
-        ...(home ? { others: homeOthers(i, rows, branchList) } : {}),
+        ...(home ? { others: homeOthers(i, rows, branchList) } : { homeAhead: homeAhead(i, rowsOf(rows, i.id, HOME_BRANCH_ID), t) }),
       };
     });
   return { ctx, branch, items: list };

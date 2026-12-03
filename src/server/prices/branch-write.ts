@@ -8,6 +8,7 @@ import {
   branchPriceAt,
   cancelBranchBody,
   HOME_BRANCH_ID,
+  OPTION_MENU_ITEM_IDS,
   planBranchPrice,
   rowsOf,
   storedRowsOf,
@@ -15,11 +16,12 @@ import {
   type BranchPriceSet,
   type SlotPrices,
 } from "@/lib/prices/branch";
-import type { PushFailure } from "@/lib/site-menu/push";
+import { pushActor, type PushFailure } from "@/lib/site-menu/push";
 import { branchPriceLinkRefusal, ownPricedBranches, ownsBranchPrice } from "@/lib/site-menu/listed";
-import { errorCode, errorField, parseBranchPriceAnswer, type SiteBranchPrice } from "@/lib/site-menu/schema";
+import { errorCode, errorField, parseBranchPriceAnswer, type SiteBranchPrice, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
+import { GoneError } from "@/server/user-error";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
@@ -126,6 +128,27 @@ export async function writeBranchPrice(user: { name: string }, input: BranchWrit
   if (plan.kind === "none") return { kind: "none" };
   if (plan.kind === "refuse") throw new UserError(plan.error);
   const sent = plan.body.branchPrice as { priceMinor: number | null; priceMinorL: number; effectiveFrom: string };
+  await pushRow(secret, { item, rows, allRows: prices.rows, branch: input.branch, body: plan.body, sent, consequence });
+  return { kind: "written", before: plan.before, after: plan.after, name: item.name };
+}
+
+/**
+ * Hazır satırı siteye yazar (şube fiyatı yazımı ve sabitleme): fiyat bağı kuralı, imzalı POST, yanıtın satırlarını
+ * kopyaya yazma. Hata UserError
+ */
+async function pushRow(
+  secret: string,
+  input: {
+    item: SiteMenuItem;
+    rows: SiteBranchPrice[];
+    allRows: SiteBranchPrice[];
+    branch: string;
+    body: BranchPriceBody;
+    sent: { priceMinor: number | null; priceMinorL: number; effectiveFrom: string };
+    consequence: string;
+  },
+): Promise<void> {
+  const { item, rows, sent, consequence } = input;
   // Fiyat bağı kuralı (P10, src/lib/site-menu/listed.ts): yazım hep input.branch'in kendi satırına gider, taban
   // değişmez. Tuzla kalemi satmazken bu şube tabana dönecekse ve başka bir şube de tabanla satıyorsa iki şube aynı
   // taban üzerinden bağlanırdı: reddedilir. Şubenin kendi fiyatını girmek (Marina'ya özel kalem dahil) hep serbest:
@@ -136,19 +159,48 @@ export async function writeBranchPrice(user: { name: string }, input: BranchWrit
   const linkRefusal = branchPriceLinkRefusal(item, {
     branch: input.branch,
     homeBranch: state.homeBranch,
-    ownPriced: ownPricedBranches(item, prices.rows, state.homeBranch, Date.now()),
+    ownPriced: ownPricedBranches(item, input.allRows, state.homeBranch, Date.now()),
     ownsAfter: ownsBranchPrice(item, rowsAfter, when),
     names: Object.fromEntries(branches.map((b) => [b.id, b.name])),
   });
   if (linkRefusal) throw new UserError(linkRefusal);
-  const res = await post(secret, plan.body, consequence, false);
+  const res = await post(secret, input.body, consequence, false);
   if (!res.ok) await refuse(res, item.id, input.branch, consequence, false);
   // Yedek kopyanın ham satırlarından (işlenmiş Tuzla satırları dahil; replaceBranchRows kalemin o şubedeki bütün satırlarını yeniler)
   await storeRows(item.id, input.branch, parseBranchPriceAnswer(res.json).branchPrices, () => [
-    ...storedRowsOf(prices.rows, item.id, input.branch).filter((r) => Date.parse(r.effectiveFrom) !== Date.parse(sent.effectiveFrom)),
+    ...storedRowsOf(input.allRows, item.id, input.branch).filter((r) => Date.parse(r.effectiveFrom) !== Date.parse(sent.effectiveFrom)),
     { id: item.id, branch: input.branch, ...sent, effectiveFrom: new Date(sent.effectiveFrom).toISOString(), createdAt: new Date().toISOString() },
   ]);
-  return { kind: "written", before: plan.before, after: plan.after, name: item.name };
+}
+
+/**
+ * Şubenin hazır satırını siteye yazar (sabitleme ve geri alması, src/server/prices/pin.ts): fiyatı değiştirmeyen satır da
+ * gider (planBranchPrice onu "değişmiyor" diye göndermezdi). Tuzla'ya ve seçenek kalemine yazılmaz. Satırı `make` kalemin
+ * son satırlarıyla (ve Tuzla'nın işlenmemiş satırlarıyla) kurar; hata atarsa yazılmaz (ör. fiyat bu arada değişti).
+ * Kalem sitenin son listesinde yoksa GoneError. `actor` sitedeki satırın "Kim"i
+ */
+export async function writeBranchRow(
+  actor: string,
+  input: {
+    siteMenuId: string;
+    branch: string;
+    effectiveFrom: string;
+    make: (item: SiteMenuItem, rows: SiteBranchPrice[], homeRows: SiteBranchPrice[]) => { priceMinor: number | null; priceMinorL: number };
+  },
+  consequence: string,
+): Promise<{ name: string }> {
+  if (input.branch === HOME_BRANCH_ID) throw new UserError("Tuzla'nın fiyatı tabanın kendisidir; sabitlenmez");
+  const secret = await requireBranchWrites(consequence, input.branch);
+  const [snapshot, prices] = await Promise.all([readSiteSnapshot(), readBranchPrices()]);
+  const item = snapshot.items.find((i) => i.id === input.siteMenuId);
+  if (!item) throw new GoneError(`Kalem sitenin son listesinde yok; ${consequence}.`);
+  if (OPTION_MENU_ITEM_IDS.includes(item.id)) throw new UserError("Seçenek fiyatı şubeye göre değişmez (her şubede sitenin tabanı)");
+  const rows = rowsOf(prices.rows, item.id, input.branch);
+  const row = input.make(item, rows, rowsOf(prices.rows, item.id, HOME_BRANCH_ID));
+  const sent = { priceMinor: row.priceMinor, priceMinorL: row.priceMinor !== null && item.priceMinorL > 0 ? row.priceMinorL : 0, effectiveFrom: input.effectiveFrom };
+  const body: BranchPriceBody = { id: item.id, branch: input.branch, actor: pushActor(actor), branchPrice: sent };
+  await pushRow(secret, { item, rows, allRows: prices.rows, branch: input.branch, body, sent, consequence });
+  return { name: item.name };
 }
 
 /** Anı gelmemiş bir şube fiyatı satırını geri alır (iptal); yürürlükteki satır geri alınmaz, yerine yeni satır yazılır */
