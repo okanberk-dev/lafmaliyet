@@ -762,7 +762,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           <>
             Şube açmak, kapatmak, silmek, türü ve kasa programını değiştirmek, kasayı bilgisayara kurmak, kasa anahtarı, AsilPOS&apos;a geçiş günü
             ve yönetici hesapları asıl yöneticinin işidir ve yalnız Yönetim konsolunda (yonetim.laffogato.net, kendi girişiyle) yapılır: Şubeler ve
-            kasalar, şubenin Şube işlemleri sayfası ve Yöneticiler. ladmin&apos;de bu alanlar salt okunurdur, yerlerinde &quot;Bu iş Yönetim
+            kasalar, şubenin Şube işlemleri sayfası ve Yöneticiler. Asil yönetim panelinde bu alanlar salt okunurdur, yerlerinde &quot;Bu iş Yönetim
             konsolunda yapılır&quot; yazar. <Path href="/panel/subeler" /> ekranında her yönetici şubenin adını, açılış gününü, POS oranını ve
             e-postasını düzenler; <Path href="/panel/kullanicilar" /> ekranında müdür, muhasebeci ve personel hesaplarını yönetir.
           </>
@@ -778,9 +778,9 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Kasanın gerçek açılışı, ilk personel ve kasayı serbest bırakma",
         a: (
           <>
-            Yeni kasa gerçek kullanıma geçerken asıl yöneticinin ladmin e-postası ve parolasıyla girip şubesini seçer; kasası kurulu şube kasada
+            Yeni kasa gerçek kullanıma geçerken asıl yöneticinin Asil yönetim paneli e-postası ve parolasıyla girip şubesini seçer; kasası kurulu şube kasada
             seçilemez. Bilgisayar değişecekse Yönetim konsolu › Şubeler ve kasalar › şubenin satırı › Kasayı serbest bırak (şubenin adı ve
-            parolanızla): eski kasa ladmin bağlantısını kaybeder, yeni bilgisayar şubeyi seçebilir. İlk personeli ayarla (aynı satırda) ile patron,
+            parolanızla): eski kasa Asil yönetim paneli bağlantısını kaybeder, yeni bilgisayar şubeyi seçebilir. İlk personeli ayarla (aynı satırda) ile patron,
             müdür ve baristanın adı ve PIN&apos;i girilir; PIN&apos;ler şifreli durur, kasa aldığını onaylayınca silinir.
           </>
         ),

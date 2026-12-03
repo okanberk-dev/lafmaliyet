@@ -12,12 +12,14 @@ import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { loadBranchDay } from "@/server/data/branch-day";
+import { loadIcgoruler } from "@/server/data/icgoruler";
 import { loadStockAlert } from "@/server/data/stock-estimate";
 import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { todayShifts } from "@/server/vardiya/store";
 
 import { DashboardPayments } from "../dashboard-payments";
+import { IcgoruKarti } from "../icgoruler-card";
 import { StockAlertCard } from "../stock-alert-card";
 import { cafeLines, dayTasks, daySummary, eveningHours, nextRefreshAt, type CafeLine } from "./logic";
 import { soldOutLine } from "./rows-ops";
@@ -62,11 +64,14 @@ async function TodayContent() {
   // Kıyas (dün / geçen hafta / geçen ay) da yalnız yöneticide, seçili şubeyle
   // Kritik stok (Marina, tahmini; docs/STOK-TAHMINI.md): iki rolde, yalnız Marina ya da "Tümü" seçiliyken okunur
   // Bugünün vardiyası (docs/VARDIYA.md): iki rolde, seçili şubenin planı; plan yoksa ya da okunamazsa satır yok
-  const [data, branchDay, stockAlert, shifts] = await Promise.all([
+  // İçgörülerin kısa hâli (AI1-a, docs/ICGORULER.md) yalnız yöneticide (tutar taşır) ve yalnız kasa satırlarından çıkanlarla
+  // (hesap motoru yüklenmez: Bugün hızlı açılsın); öteki içgörüler Genel bakış'ta
+  const [data, branchDay, stockAlert, shifts, icgoruler] = await Promise.all([
     loadToday(user),
     can(user.role, "rapor.sube") ? safe(loadBranchDay()) : Promise.resolve(null),
     safe(loadStockAlert()),
     safe(todayShifts()),
+    user.role === "admin" ? safe(loadIcgoruler()) : Promise.resolve(null),
   ]);
   const now = data.facts.now;
   const tasks = dayTasks(data.facts);
@@ -89,6 +94,7 @@ async function TodayContent() {
         <TodayTasks tasks={tasks} admin={user.role === "admin"} />
         <div className="min-w-0 space-y-4">
           {branchDay ? <TodayBranches data={branchDay} /> : null}
+          {icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} kisa /> : null}
           {stockAlert ? <StockAlertCard data={stockAlert} /> : null}
           <TodayReminders items={data.reminders} renderedAt={data.renderedAt} />
           {data.payments ? (

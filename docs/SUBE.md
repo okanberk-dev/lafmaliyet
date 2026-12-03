@@ -53,20 +53,20 @@ silmek, türü ve kasa programını değiştirmek asıl yöneticinin işidir ve 
 Pencerede tür, kasa programı ve açık / kapalı salt okunur, silme düğmesi yok; yerlerinde "Bu iş Yönetim konsolunda
 yapılır" (asıl yöneticiye şubenin konsoldaki sayfasına bağlantı). Listenin başlığında da aynı cümle, şube açmak ve kasa
 kurmak için (asıl yöneticiye konsolun Şubeler ve kasalar sayfasına bağlantı). Sunucu da reddeder: asıl yönetici
-ladmin'in oturumuyla gelirse "Bu iş Yönetim konsolunda yapılır", öteki yönetici "Bu işlemi yalnız asıl yönetici yapar:
+Asil yönetim panelinin oturumuyla gelirse "Bu iş Yönetim konsolunda yapılır", öteki yönetici "Bu işlemi yalnız asıl yönetici yapar:
 …". Düzenleme penceresinin e-postası şubenin kendi kaydından dolar; kaydetmek hesap açmaz, bağlantı göndermez. Her
 değişiklik işlem geçmişine yazılır. Pencere açık / kapalı durumu, türü ve kasa programını hiç göndermez; `updateBranch`
-verilmeyen alanın eskisini korur, konsolda kapatılan şube ladmin'deki ad düzenlemesiyle yeniden açılmaz.
+verilmeyen alanın eskisini korur, konsolda kapatılan şube Asil yönetim panelindeki ad düzenlemesiyle yeniden açılmaz.
 
 ### Şube ekleme
 
 **Yönetim konsolu › Şubeler ve kasalar** (`https://yonetim.laffogato.net/yonetim`, 28 Kasım 2026; yalnız asıl
 yönetici, konsolun kendi girişiyle): bileşen `src/components/sube-ekleme`, veri `src/server/sube-ekleme.ts`, eylemler
-`requireAnaAdmin` ister (yalnız konsol oturumu). Yön gösteren metin konsolun kendi adlarını kullanır (ladmin'e
+`requireAnaAdmin` ister (yalnız konsol oturumu). Yön gösteren metin konsolun kendi adlarını kullanır (Asil yönetim paneline
 göndermez) ve her şube satırında **Şube işlemleri** vardır (aşağıda). Konsolun öteki sekmeleri **Yöneticiler** ve
 **Lisans ve güncelleme** (AsilPOS Merkez'e bağlantı ve şubelerin kasa durumu özeti, salt okunur).
 
-**ladmin'deki eski adres** (`/panel/sube-ekleme`, eskiden Ayarlar › Şube ekleme; K-C ile kalktı): menüde ve komut
+**Asil yönetim panelindeki eski adres** (`/panel/sube-ekleme`, eskiden Ayarlar › Şube ekleme; K-C ile kalktı): menüde ve komut
 paletinde yok. Eski bağlantılar kırılmasın diye adres durur: asıl yönetici konsolun Şubeler ve kasalar sayfasına
 yönlenir (`YONETIM_URL` tanımlıysa konsolun adresi, değilse aynı adresteki `/yonetim`), öteki yönetici tek cümle görür
 ("Bu iş Yönetim konsolunda yapılır").
@@ -96,7 +96,7 @@ Konsoldaki ekranın bölümleri:
    değerler eskisinin yerine geçer, hepsi boş kaydedilirse kayıt silinir. İşlem geçmişine yalnız roller yazılır.
 5. **Kasayı serbest bırak** (`releaseBranchTill`, yalnız kasası kurulu şubede): bilgisayar değişecekse kasa bağını
    çözer. Şubenin adı yazılır, parolayla onaylanır; son 7 günde gün sonu gelen şubede uyarı kırmızı, anahtarı ortam
-   değişkeninde olan şubede (Marina) bunu söyleyen not. Kasa anahtarı yenilenir (eski kasa ladmin bağlantısını kaybeder),
+   değişkeninde olan şubede (Marina) bunu söyleyen not. Kasa anahtarı yenilenir (eski kasa Asil yönetim paneli bağlantısını kaybeder),
    bekleyen kurulum bağlantıları iptal olur, kasa kaydı "boş" yazılır; işlem geçmişi ve asıl yöneticiye e-posta.
 
 Kasası kurulu şube kasada seçilemez; yeni kasa gerçek kullanıma geçerken asıl yöneticinin hesabıyla girer ve boş ya da
@@ -111,23 +111,23 @@ değişmez.
 **Yönetim konsolu › Şubeler ve kasalar › şube** (`/yonetim/sube/[id]`, 28 Kasım 2026; yalnız asıl yönetici, sayfa
 `requireYonetim` ister): fiziksel şubenin satırındaki ve "Online kanallar" listesindeki **Şube işlemleri** düğmesiyle
 açılır (kapalı şubede de). Tasarımdaki K-A'nın ikinci yarısı ([planlar/yonetim-konsolu.md](planlar/yonetim-konsolu.md)).
-Var olan sunucu eylemleri, aynı kurallar ve aynı onaylar. K-C'den (28 Kasım 2026) beri bu işler yalnız burada: ladmin'de
+Var olan sunucu eylemleri, aynı kurallar ve aynı onaylar. K-C'den (28 Kasım 2026) beri bu işler yalnız burada: Asil yönetim panelinde
 düğmelerin yerinde salt okunur durum ve "Bu iş Yönetim konsolunda yapılır".
 
 | Kart | Eylem ve kural |
 |---|---|
 | Açık / kapalı | `updateBranch({id, active})`; onay penceresi. Sabit kayıt (Tuzla, laffogato.net) ve son açık şube kapatılmaz (`branchChangeError`, ekran önceden söyler) |
 | Tür ve kasa programı | `updateBranch({id, kind, posSource})`; onay penceresi ne değişeceğini söyler. AsilPOS'tan eski kasaya dönüşte şube AsilPOS'u kullanıyorsa sunucunun onayı (`posOffConfirmText`), onaylanınca geçiş günü silinir |
-| AsilPOS'a geçiş günü | Yalnız kasa programı AsilPOS olan şubede; form `src/components/sube-islemleri/gecis-gunu.tsx` (`saveAsilposSwitchDay`); onay penceresi etkileri ve ayları sayar, kapalı dönemi etkileyen değişiklik yazılmaz. ladmin'in Ayarlar › AsilPOS'u günü yalnız gösterir |
-| AsilPOS bağlantısı (kasa anahtarı) | Kasası AsilPOS olan ya da kurulumu yapılmış şubede; kart `src/components/sube-islemleri/kasa-anahtari.tsx` (`saveAsilposSecret`). Döndürme ve silme parolayla (`requireStepUp`, konsol oturumuyla). ladmin'in Şube ayarları kartı yalnız durumu gösterir |
+| AsilPOS'a geçiş günü | Yalnız kasa programı AsilPOS olan şubede; form `src/components/sube-islemleri/gecis-gunu.tsx` (`saveAsilposSwitchDay`); onay penceresi etkileri ve ayları sayar, kapalı dönemi etkileyen değişiklik yazılmaz. Asil yönetim panelinin Ayarlar › AsilPOS'u günü yalnız gösterir |
+| AsilPOS bağlantısı (kasa anahtarı) | Kasası AsilPOS olan ya da kurulumu yapılmış şubede; kart `src/components/sube-islemleri/kasa-anahtari.tsx` (`saveAsilposSecret`). Döndürme ve silme parolayla (`requireStepUp`, konsol oturumuyla). Asil yönetim panelinin Şube ayarları kartı yalnız durumu gösterir |
 | Eski AsilPOS anahtarı | Kasası artık AsilPOS olmayan şubede panelde kalan anahtar: yalnız silinir, parolayla |
 | Şubeyi sil | `deleteBranch`; yalnız hiç kaydı olmayan şube. Silinemezse neden önceden yazılı, düğme kapalı |
 
 **Canlı şube:** son 7 günde kasadan gün sonu gelen şubede (bugün Marina) sayfanın başında kırmızı uyarı; kapatma,
 kasa programı, kasa anahtarı ve silme pencerelerinde de aynı uyarı (`canliBaslik`, `src/lib/asilpos/kasa-acilis.ts`).
 Veri `src/server/sube-islemleri.ts`'ten (anahtarın değeri dönmez, yalnız kaynağı ve sorunu). Bileşenler
-`src/components/sube-islemleri/`'de; kasa anahtarı kartı ladmin'de salt okunur çizilir (`yer="ladmin"`), konsolda yön
-gösteren metin ladmin'e göndermez. Testler: `tests/konsol-sube-db.test.ts` (`KONSOL_SUBE_TEST_DATABASE_URL`),
+`src/components/sube-islemleri/`'de; kasa anahtarı kartı Asil yönetim panelinde salt okunur çizilir (`yer="ladmin"`), konsolda yön
+gösteren metin Asil yönetim paneline göndermez. Testler: `tests/konsol-sube-db.test.ts` (`KONSOL_SUBE_TEST_DATABASE_URL`),
 `tests/ladmin-ayirma-db.test.ts` (`LADMIN_AYIRMA_TEST_DATABASE_URL`), `tests/yonetim-host.test.ts`.
 
 ## Dalga 2'nin kararları (4 Kasım 2026)
@@ -549,13 +549,13 @@ yazma `src/server/branch-settings.ts`.
     29 Kasım 2026'da kaldırıldı).
   - **AsilPOS**: her kasanın (şubenin) kendi geçiş günü ve anahtarı (çok şube, 27 Kasım 2026; okuyucu
     `src/server/pos/tills.ts` `loadPosTills` / `switchDayOf`, eski kayıt doğrudan okunmaz: `tests/sube-ayarlari-2.test.ts`).
-    Geçiş günü bu satıra yazılır (Yönetim konsolu › şube › Şube işlemleri; ladmin'in Ayarlar › AsilPOS'u yalnız
+    Geçiş günü bu satıra yazılır (Yönetim konsolu › şube › Şube işlemleri; Asil yönetim panelinin Ayarlar › AsilPOS'u yalnız
     gösterir); kasa kaynağı başka şubeye geçerse Marina'nın günü ona geçmez. Anahtar şubeyi tanıtır: panel isteğin şubesini imzanın tuttuğu anahtardan bulur (`resolvePosCaller`);
     iki şubenin anahtarı aynı olamaz, ortamdaki anahtar yalnız Marina'nın ve yalnız Marina'nın saklanan anahtarı yokken.
     Anahtarlar önbellekli (kayıtta düşer; önbellek ön süzgeç: imza tutunca anahtarlar veritabanından yeniden okunur,
     döndürülen eski anahtar başka sunucu örneğinde de hemen geçmez, [ASILPOS.md](ASILPOS.md); veritabanı okunamazsa uç
     503), tarayıcıya, işlem geçmişine ve yedeğe gitmez. Kaydetme ve silme asıl yöneticinin parolasıyla, yalnız Yönetim
-    konsolunda (anahtar gün sonu yazımlarının güven kökü). ladmin'de kart kasası AsilPOS olan ya da AsilPOS kurulumu
+    konsolunda (anahtar gün sonu yazımlarının güven kökü). Asil yönetim panelinde kart kasası AsilPOS olan ya da AsilPOS kurulumu
     yapılmış şubede durumu ve geçiş gününü gösterir, alan ve düğme yerine "Bu iş Yönetim konsolunda yapılır". Ayarlar ›
     AsilPOS anahtarın nereden okunduğunu yazar, şube sayfasına bağlanır. Kasa kaynağı başka şubeye geçerse eski şubede
     kalan anahtar konsoldaki şube sayfasından silinir ("Eski AsilPOS anahtarı").
@@ -832,7 +832,7 @@ bilgisayarda anahtar bir kez elle açılır; seçim o bilgisayarda saklanır. Ku
 
 ## Şube ayrımı (27 Kasım 2026)
 
-Sahibin isteği (27 Kasım 2026): "ladmin'de bir şube seçince sadece o şubeye ait bilgiler çıksın, diğerleri çıkmasın; tüm
+Sahibin isteği (27 Kasım 2026): "Asil yönetim panelinde bir şube seçince sadece o şubeye ait bilgiler çıksın, diğerleri çıkmasın; tüm
 her yerde bu ayrımı yap." Bugün bilerek firma geneli olan ekranlar için (Vergi, Nakit planı, Tutarlılık, Mutabakat,
 tedarikçi bakiyeleri, stok değeri, Ödemeler; [yukarıda](#neyi-süzer-neyi-süzmez)): "bunu kullanıcının ayarlarından duruma
 göre değiştirilebilir yap, isteyen istediği gibi ayarlasın." Şube kapsamı A–C'nin devamı (**D**); altı parçada kuruldu
@@ -1060,6 +1060,14 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   kasaya gitmez (karma kasası onu yeni panel ürünü olarak açar, siteden gelenin ikizi ya da silinen ürünün geri gelmesi
   olurdu); yönetici şubesini kartından seçer. **Bağsız ürün siteye bağlanınca** panelin anı gelmemiş şube fiyatı
   satırları silinir; yürürlüktekiler geçmiş olarak kalır, bağlı ürünün menü ucundaki fiyatına karışmaz.
+  **P10'dan beri** (2 Ara 2026) ürün kartında **"Menüde"** kartı: "Menüden kaldır / Menüye geri koy" her şubede (bağlıda
+  önce sitede, bağsızda panelde; şube satırları yerinde kalır; bağlıda geri koyunca site kalemi bütün şubelerinde
+  yeniden satışa açar), müşteriye görünen ad ve
+  menü kategorisi ([SITE-MENU.md](SITE-MENU.md) › Ürün kartı › Menüde). Tek şubeden kaldırmak da bu kartta: **"Bu şubede
+  satılmasın / satılsın"** (bağsız üründe panelin kaydı, her açık şubede; bağlı üründe önce sitede `listed`, **Tuzla
+  dahil**). Son şube reddedilir (her yerden kaldırmak "Menüden kaldır"ın işi). Fiyat bağı kuralı: Tuzla dışındaki şube
+  kendi geçerli fiyatı yoksa tabanla satar; Tuzla'dan çıkarma ve Tuzla satmazken ekleme, öbür şubelerin kendi fiyatı
+  varken yapılır ([SITE-MENU.md](SITE-MENU.md) › Kalemin şubeleri › Fiyat bağı kuralı).
 - **Ürünler listesi şube kapsamlı:** şube seçiliyken yalnız o şubenin menüsündeki ürünler ve **Şubesiz** ürünler
   (hiçbir şubenin menüsünde olmayan; satırda "Şubesiz" etiketi); "Tümü"de hepsi, satırın ikinci satırında şubeler.
   **"Şubesiz" süzgeci** (`?subesiz=1`) yalnız yöneticiye. *Karar:* tasarım §2.5 Şubesiz ürünü yalnız "Tümü"de ve

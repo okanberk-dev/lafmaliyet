@@ -12,7 +12,7 @@ import { money, num } from "@/lib/format";
  * - Kişisel veri maskelenir: ücret, maaş, PIN, telefon, e-posta, kimlik ve banka numarası alanları yanıttan atılır
  *   (araçlar bunları zaten döndürmez; bu ikinci kilit).
  * - Kullanıcının yazdığı serbest metin bu kanala gitmez (docs/ASISTAN-SES.md › Kişisel ücret; tek yer burası, alan adına
- *   göre): araçların gerçekten döndürdüğü not / açıklama alanları (`not`, `notlar`, `aciklama`) ve hatırlatıcının başlığı
+ *   göre): araçların gerçekten döndürdüğü not alanı (`not`) ve hatırlatıcının başlığı
  *   (`hatirlaticilarim[].baslik`; zilin başlıkları kalır) düşer; metinlerdeki "Not: …" parçası (Bugün'ün kasa satırı)
  *   sonuna kadar atılır. Kasadan çıkan paranın tutarı da düşer (avans ve maaş kasadan çıkabilir; tek satırlı günde
  *   kişinin avansı olur): harcama, gün içinde çıkan ve ondan geri hesaplanabilen her kasa akışı alanı (olması gereken ve
@@ -63,10 +63,11 @@ const katla = (k: string) =>
     .replace(/[\u0300-\u036f]/g, "");
 
 /**
- * Kullanıcının yazdığı serbest metin alanları (katlanmış ad): bu kanalda düşer. Yalnız panelin okuma araçlarının gerçekten
- * döndürdüğü adlar (ölü ad yok; testle kilitli)
+ * Kullanıcının yazdığı serbest metin alanları (katlanmış ad): bu kanalda düşer. Yalnız bu kanalın araçlarının gerçekten
+ * döndürdüğü adlar (ölü ad yok; testle kilitli). `notlar` ve `aciklama` PEL-2'de çıktı: yalnız bu kanalda olmayan
+ * araçlar (odemeler, tedarikci_ozeti, parasut_bekleyenler) ve dar ay özetinin vermediği tahmin notları döndürüyordu
  */
-export const SERBEST_METIN_ALANLARI = ["not", "notlar", "aciklama"] as const;
+export const SERBEST_METIN_ALANLARI = ["not"] as const;
 
 /**
  * Bağlamına göre düşen alanlar: üst alanın (katlanmış ad) altındaki nesnelerde. Hatırlatıcının başlığı kişinin yazdığı

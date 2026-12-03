@@ -70,6 +70,7 @@ import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/d
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { tillRows } from "@/server/data/cash-reports";
+import { loadIcgoruler } from "@/server/data/icgoruler";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { pendingHoldSummary } from "@/server/data/price-holds";
 import { loadStockAlert } from "@/server/data/stock-estimate";
@@ -82,6 +83,7 @@ import { isParasutConfigured } from "@/server/parasut/config";
 import { AySonuCard } from "./ay-sonu-card";
 import { DashboardAlerts } from "./dashboard-alerts";
 import { DashboardCashPlan } from "./dashboard-cash-plan";
+import { IcgoruKarti } from "./icgoruler-card";
 import {
   actualProfitBreakdown,
   breakEvenBreakdown,
@@ -233,8 +235,9 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // (bildirimlerde alerts() olduğu gibi kalır)
   // Hammadde zammı yüzünden fiyatı hedefin altına düşen ürünler (Ürünler sayfasındaki zam bölümüne götürür) ve 6
   // haftalık nakit planı (model ve ödemeler paylaşılır; yüklenemezse kart görünmez, sayfa açılır)
+  const priceAlertsP = loadPriceAlerts(model).catch(() => null);
   const [priceAlerts, cashPlan, stockAlert, aySonu] = await Promise.all([
-    loadPriceAlerts(model).catch(() => null),
+    priceAlertsP,
     // Nakit planı alanı (şube ayrımı parça 4; Nakit planı sayfası gibi): firma kipinde ve "Tümü"de firmanın planı (bütün
     // şubelerin modeli ve ödemeleri; ikinci kez okunmaz), şube kipinde şubenin nakit akışı
     upcoming
@@ -680,6 +683,10 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
               />
             ) : null}
             {cashPlan?.view.plan.hasData ? <DashboardCashPlan plan={cashPlan.view.plan} flow={cashPlan.flow} /> : null}
+            {/* İçgörüler kendi Suspense'inde: "Tümü"de şube modelleri kurulurken sayfanın geri kalanı beklemez */}
+            <Suspense fallback={null}>
+              <IcgoruBolumu model={model} till={till} priceAlerts={priceAlertsP} />
+            </Suspense>
             <DashboardAlerts items={shownAlerts} className="flex-1" />
           </div>
           <CostCard
@@ -1402,4 +1409,17 @@ function YearTotals({ totals }: { totals: YearTotalsData }) {
       </dl>
     </div>
   );
+}
+
+/**
+ * İçgörüler (AI1-a, docs/ICGORULER.md): kurallarla, yapay zekâsız; seçili şubeye uyar, "Tümü"de şube şube ayrı. Kendi
+ * Suspense sınırında yüklenir: "Tümü"de her şubenin modeli ve zam okuması ayrıca kurulduğu için Genel bakış'ın geri kalanını
+ * bekletmez. Okunamazsa kart çizilmez
+ */
+async function IcgoruBolumu(props: NonNullable<Parameters<typeof loadIcgoruler>[0]>) {
+  const icgoruler = await loadIcgoruler(props).catch((e: unknown) => {
+    console.error("[icgoruler]", e);
+    return null;
+  });
+  return icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} /> : null;
 }

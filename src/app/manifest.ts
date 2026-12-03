@@ -10,8 +10,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/panel",
-    name: "L'Affogato Yönetim",
-    short_name: "L'Affogato",
+    name: "Asil yönetim paneli",
+    short_name: "Asil panel",
     description: "L'Affogato maliyet, kârlılık ve stok yönetim paneli",
     lang: "tr",
     dir: "ltr",

@@ -23,7 +23,7 @@ import { logActivity } from "@/server/actions/log";
 import { isaretleriIslemdenSonraTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
-import { mirrorSiteBranches, mirrorSiteBranchPrices, mirrorSiteNames, syncSaleItems, touchSiteCopy } from "@/server/menu/sale-items";
+import { mirrorSiteArchived, mirrorSiteBranches, mirrorSiteBranchPrices, mirrorSiteNames, syncSaleItems, touchSiteCopy } from "@/server/menu/sale-items";
 import { recordPriceChange } from "@/server/prices/record";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
@@ -107,6 +107,16 @@ export interface MenuSyncState {
    * özel ürünü sitede yalnız Marina'da açar. Eski sitede false: seçenek yalnız ana şube seçiliyken
    */
   writesCreateBranches: boolean;
+  /**
+   * Son başarılı çekmede site yazma ucunda `archived`'ı duyurdu (`writes.archive`, S4): ürün kartı "Menüden kaldır" /
+   * "Menüye geri koy"u bağlı kalem için açar (src/server/site-menu/item-writes.ts, P10). Eski sitede false
+   */
+  writesArchive: boolean;
+  /**
+   * Son başarılı çekmede site yazma ucunda kalemin kategorisini duyurdu (`writes.category`, S5): ürün kartı "Menü
+   * kategorisi"ni bağlı kalem için açar (P10). Eski sitede false
+   */
+  writesCategory: boolean;
 }
 
 const EMPTY: MenuSyncState = {
@@ -127,6 +137,8 @@ const EMPTY: MenuSyncState = {
   siteCategories: [],
   writesListed: false,
   writesCreateBranches: false,
+  writesArchive: false,
+  writesCategory: false,
   writesBranchPrice: false,
   pushed: {},
   writesExpect: false,
@@ -135,8 +147,13 @@ const EMPTY: MenuSyncState = {
 /** Listenin yetenek bayrakları ve sitenin kategorileri: her başarılı çekmede (liste uygulanmasa da) yazılır */
 function listFlags(
   list: SiteMenuList,
-): Pick<MenuSyncState, "writesExpect" | "writesBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories" | "writesListed" | "writesCreateBranches"> {
+): Pick<
+  MenuSyncState,
+  "writesExpect" | "writesBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories" | "writesListed" | "writesCreateBranches" | "writesArchive" | "writesCategory"
+> {
   return {
+    writesArchive: list.writesArchive,
+    writesCategory: list.writesCategory,
     writesListed: list.writesListed,
     writesCreateBranches: list.writesCreateBranches,
     writesExpect: list.writesExpect,
@@ -255,7 +272,8 @@ export async function replaceSnapshotBranches(tx: Tx, id: string, branches: read
 
 /**
  * Panelin yazımından sonra son listenin kopyasında tek kalemi yeniler (liste hiç alınmadıysa dokunmaz). Kopyanın kasaya
- * giden alanı (ad, sitedeki kategori ya da sıra) değiştiyse aynı işlemde satış kalemine yazılır ve işaret oynar (GEÇ-Marina-c)
+ * giden alanı (ad, sitedeki kategori ya da sıra; P10'dan beri menüden kaldırılma) değiştiyse aynı işlemde satış kalemine
+ * yazılır ve işaret oynar (GEÇ-Marina-c)
  */
 export async function replaceSnapshotItem(tx: Tx, item: SiteMenuItem): Promise<void> {
   const snapshot = await readSiteSnapshot(tx);
@@ -264,6 +282,7 @@ export async function replaceSnapshotItem(tx: Tx, item: SiteMenuItem): Promise<v
   await writeSnapshot({ ...snapshot, items }, tx);
   const at = new Date();
   await mirrorSiteNames(tx, [item], at);
+  await mirrorSiteArchived(tx, [item], at);
   const before = snapshot.items.filter((i) => i.id === item.id);
   await touchSiteCopy(tx, siteKopyaFarki({ items: before, categories: [] }, { items: [item], categories: [] }), at);
 }
@@ -403,6 +422,8 @@ export async function applySiteList(tx: Tx, list: SiteMenuList, at: Date, tryAt:
   // Kopyanın kasaya giden alanları (GEÇ-Marina-c): bağlı kalemin adı satış kalemine; sitedeki kategorisi, sırası ve
   // sitenin kategorileri değiştiyse ilgili şubelerin işareti. Değişmeyen çekim hiçbir şey yazmaz
   await mirrorSiteNames(tx, items, at);
+  // Menüden kaldırılan ve geri konan bağlı kalem (P10; sitenin `archived`'ı): satış kaleminin aynası, işaret her şubede
+  await mirrorSiteArchived(tx, items, at);
   await touchSiteCopy(tx, siteKopyaFarki({ items: previous.items, categories: cur.siteCategories }, { items, categories: list.categories }), at);
   // Şube fiyatı satırları: site gönderdiyse (eski site göndermez; kopya ve ayna olduğu gibi kalır). Aynası
   // sale_item_branch_prices'a `source = 'site'` ile (GEÇ-Marina-b; panelin satırı ezilmez)

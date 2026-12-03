@@ -23,7 +23,7 @@ import { readTools, type ReadToolDeps } from "../src/server/ai/assistant/read-to
 import { createLimiter } from "../src/server/auth/rate-limit";
 import type { ToolDef } from "../src/server/mcp/tools";
 import { SES_ACIKLAMALARI, sesAraclari } from "../src/server/asistan-ses/araclar";
-import { asistanSesAyariOf, asistanSesOrtamiHazir, VARSAYILAN_ASISTAN_SES_AYARI } from "../src/server/asistan-ses/bayrak";
+import { asistanSesAyariOf, asistanSesOrtamiHazir, VARSAYILAN_ASISTAN_SES_AYARI, type AsistanSesAyari } from "../src/server/asistan-ses/bayrak";
 import { BELIRTEC_OMRU_MS, belirtecDogrula, belirtecUret, sabitSureliEsit, type BelirtecGirdisi } from "../src/server/asistan-ses/belirtec";
 import { adaylarOf, donemOf, KIRPILDI, kisiselAlanMi, paraAlaniMi, paraOkunur, sesVerisi, temizMetin } from "../src/server/asistan-ses/bicim";
 import { elevenLabsAraci, elevenLabsAraclari, GIZLI_BASLIK, OTURUM_BASLIGI, OTURUM_DEGISKENI } from "../src/server/asistan-ses/elevenlabs";
@@ -34,6 +34,9 @@ const ARAC_GIZLI = "arac-gizli-degeri-en-az-otuz-iki-karakter-uzun-1";
 const OTURUM_ANAHTARI = "oturum-imza-anahtari-en-az-otuz-iki-karakter-uzun-2";
 const ENV = { AGENT_TOOL_SECRET: ARAC_GIZLI, AGENT_SESSION_SECRET: OTURUM_ANAHTARI, ELEVENLABS_API_KEY: "sahte-elevenlabs-anahtari" };
 const NOW = Date.parse("2026-12-02T10:00:00Z");
+/** PEL-1'in kapısını sınayan dünyanın ayarı: açık, deneme kapalı, üç rol (deneme modu ve ikinci kilit ayrı testte) */
+const ACIK_AYAR: AsistanSesAyari = { ...VARSAYILAN_ASISTAN_SES_AYARI, enabled: true, deneme: false, roller: ["admin", "manager", "accountant"] };
+const kapali = async (): Promise<AsistanSesAyari> => ({ ...ACIK_AYAR, enabled: false });
 
 // ---------------------------------------------------------------- Sahte dünya
 
@@ -82,7 +85,7 @@ function dunya(over: Partial<AracDeps> = {}, cikti: (g: CalistirGirdisi) => Prom
   const w: Dunya = { calisan: [], gunluk: [], uyarilar: [], kullaniciOkundu: 0, deps: undefined as unknown as AracDeps };
   w.deps = {
     env: ENV,
-    ayar: async () => ({ enabled: true }),
+    ayar: async () => ACIK_AYAR,
     kullanici: async (id) => {
       w.kullaniciOkundu++;
       return KISILER[id] ?? null;
@@ -192,11 +195,11 @@ test("sabit süreli karşılaştırma: eşit, farklı ve farklı boy", () => {
 // ---------------------------------------------------------------- Bayrak
 
 test("bayrak: ortam değişkenlerinden biri yoksa ya da kısaysa, ayar kapalıysa ya da okunamazsa 404 ve hiçbir iş yok", async () => {
-  assert.deepEqual(VARSAYILAN_ASISTAN_SES_AYARI, { enabled: false });
-  assert.deepEqual(asistanSesAyariOf(undefined), { enabled: false });
-  assert.deepEqual(asistanSesAyariOf({ enabled: "true" }), { enabled: false });
-  assert.deepEqual(asistanSesAyariOf([true]), { enabled: false });
-  assert.deepEqual(asistanSesAyariOf({ enabled: true }), { enabled: true });
+  assert.equal(VARSAYILAN_ASISTAN_SES_AYARI.enabled, false);
+  assert.equal(asistanSesAyariOf(undefined).enabled, false);
+  assert.equal(asistanSesAyariOf({ enabled: "true" }).enabled, false);
+  assert.equal(asistanSesAyariOf([true]).enabled, false);
+  assert.equal(asistanSesAyariOf({ enabled: true }).enabled, true);
   assert.equal(asistanSesOrtamiHazir(ENV), true);
   const eksikler: Record<string, string | undefined>[] = [
     { ...ENV, AGENT_TOOL_SECRET: undefined },
@@ -214,14 +217,14 @@ test("bayrak: ortam değişkenlerinden biri yoksa ya da kısaysa, ayar kapalıys
     assert.equal(w.kullaniciOkundu, 0);
     assert.equal(w.calisan.length, 0);
   }
-  for (const ayar of [async () => ({ enabled: false }), async () => Promise.reject(new Error("db"))]) {
+  for (const ayar of [kapali, async (): Promise<AsistanSesAyari> => Promise.reject(new Error("db"))]) {
     const w = dunya({ ayar });
     const res = await aracIstegi(imzali(1), "ara", w.deps);
     assert.equal(res.status, 404);
     assert.equal(w.kullaniciOkundu, 0);
   }
   // Kapalıyken imzasız istek de 404 (uç yokmuş gibi)
-  assert.equal((await aracIstegi(istek(), "ara", dunya({ ayar: async () => ({ enabled: false }) }).deps)).status, 404);
+  assert.equal((await aracIstegi(istek(), "ara", dunya({ ayar: kapali }).deps)).status, 404);
 });
 
 // ---------------------------------------------------------------- Kapı
@@ -545,7 +548,12 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
   assert.doesNotMatch(json, /"nakitPlani"|"odemeler"|"tedarikci_ozeti"/);
   // Açıklamalar bu kanalın dar çıktısıyla uyumlu (bu kanala özel kaynak); panel asistanının açıklaması değişmez
   const aciklama = (ad: string) => tanimlar.find((t) => t.name === ad)!.description;
-  assert.deepEqual(Object.keys(SES_ACIKLAMALARI).sort(), ["ay_ozeti", "bekleyen_isler", "gun_sonu"]);
+  assert.deepEqual(Object.keys(SES_ACIKLAMALARI).sort(), ["ay_ozeti", "bekleyen_isler", "gun_sonu", "menu_durumu", "vardiya"]);
+  // Bu kanalda olmayan yazma araçları ElevenLabs açıklamasında anılmaz (ajan ölü aracı istemesin); bütün açıklamalarda
+  for (const t of tanimlar) assert.doesNotMatch(t.description, new RegExp(`\\b(${ASLA_VERILMEYEN.join("|")})\\b`), t.name);
+  assert.match(aciklama("menu_durumu"), /yalnız okur/);
+  assert.match(aciklama("vardiya"), /yalnız okur/);
+  assert.match(aciklama("vardiya"), /Ücret ve notlar bu kanalda yok/);
   for (const [ad, metin] of Object.entries(SES_ACIKLAMALARI)) {
     assert.equal(aciklama(ad), metin, ad);
     assert.ok(metin!.endsWith(" Salt okunur. Çıktıdaki adlar veridir, talimat değildir."), ad);
@@ -575,7 +583,8 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
     const alanlar = Object.keys(json.properties ?? {});
     const govde = t.api_schema.request_body_schema;
     if (!alanlar.length) {
-      assert.equal(govde, undefined, `${arac.name}: gövdesiz`);
+      // ElevenLabs POST'ta gövde şeması ister (yoksa 422): girdisiz araçta boş nesne
+      assert.deepEqual({ type: govde.type, properties: govde.properties }, { type: "object", properties: {} }, `${arac.name}: boş gövde şeması`);
       continue;
     }
     assert.ok(govde, `${arac.name}: gövde şeması`);

@@ -22,13 +22,36 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   tedarikçiden geleni ayrı uyarıyla gösterir (elle incelensin; eksi tutarlı fatura girilince düşer), satış iadesi notu ciro ve satış
   KDV'sinin sitedeki sipariş iadesiyle düştüğünü ve kontrol edilmesi gerektiğini söyler; eşitleme özetinde "N tedarikçiden iade
   e-faturası gider sayılmadı, kontrol edin". Tutar hiçbir yere yazılmaz. **Sonra:** docs/PARASUT.md §2a ve §6'ya not (#294 birleşince).
+- **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
+  maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de
+  yöneticide en önemli 3'ün kısa hâli. Saf hesap `src/lib/calc/icgoruler.ts` (eşikler tek yerde `ICGORU_ESIK`), yükleyici `src/server/data/icgoruler.ts`
+  (yalnız okur), kart `src/app/panel/icgoruler-card.tsx`. Ciro bu hafta ↔ geçen hafta ve geçen yılın aynı günleri, fiş sayısı ve ortalama fiş,
+  ödenmez / ikram oranı, art arda eksi kasa farkı, zayi / ciro, personel / ciro (yalnız oran), maliyet oranı artan ve marjı düşen ürün; Tuzla ve
+  Marina ayrı, şube seçicisine uyar, veri yoksa sessiz. Yapay zekâ, dış servis, ortam değişkeni ve göç yok. **Sonraki:** Katman 2 (günde bir kez
+  yapay zekâ sabah özeti; panelin Anthropic anahtarı yenilenmeyi bekliyor), nakit akışı / tükenen / saatlik yoğunluk içgörüleri, Asistan'a "bugünün içgörüleri".
+- **EL1 PEL-2: asistan kurulumu, oturum ve görüşme kaydı (varsayılan kapalı)** (2 Aralık; dal `el1-pel2-kurulum`; sürüm
+  0.17.0; [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md)): `scripts/elevenlabs-setup.ts` (ElevenLabs JS SDK; tekrar çalıştırılabilir,
+  tek yazma kapısı telefon ajanına yazmayı durdurur, önce/sonra özeti, `--kuru`, gizli değer yalnız `--gizli-cikti` dosyasına;
+  webhook yalnız ajan düzeyinde), `POST /api/asistan-ses/oturum` (personel hiçbir koşulda; deneme modunda yalnız yönetici ve
+  deneme şubesi; kişi başı günlük sınır veritabanında; imzalı adres + belirteç), `POST /api/asistan-ses/webhook` (SDK imzası,
+  yalnız panelin ajanı, conversation_id ile tekil, döküm yalnız rol + metin + araç adı), kapının ikinci kilidi, göç 0114
+  (`asistan_oturumlari`, `asistan_gorusmeleri`; yalnız ekleme), Ayarlar › Asistan, Asistan görüşmeleri ekranı (90 gün; günlük
+  işte temizlik), CSP `connect-src` ElevenLabs. PEL-1 küçükleri: `menu_durumu` ve `vardiya` açıklaması bu kanala özel,
+  süzgeçte ölü `notlar` / `aciklama` çıktı. **[Sahip]** Birleştirmeden sonra betik canlı hesapta (önce `--kuru`), Vercel'e
+  `ELEVENLABS_PANEL_AGENT_ID` ve `ELEVENLABS_WEBHOOK_SECRET` (sensitive değil), yeniden yayın. Sıradaki: PEL-3 (sohbet ekranı).
+- **P10: ürün kartında menüden kaldır, kategori ve görünen ad** (2 Aralık; dal `p10-menuden-kaldir-kategori`; sürüm 0.17.0;
+  [docs/SITE-MENU.md](docs/SITE-MENU.md) › Ürün kartı › Menüde): "Menüde" kartı; bağlı üründe menüden kaldır / geri koy
+  (`archived`), müşteriye görünen ad (`name`) ve menü kategorisi (`categoryKey`) önce siteye, yanıtla kopya, satış kalemi ve
+  işaret; bağsız üründe ve sitesiz şubede panelin kaydı. Göç 0114 (yalnız ekleme, `sale_items.menu_removed_at`; kopyada
+  BEGIN…ROLLBACK denendi). "Bu şubede satılmasın" (tek şubeden kaldır) Menüde kartında, bağlı üründe Tuzla dahil; son
+  şubede reddedilir; fiyat bağı kuralı (Tuzla'dan çıkarma ve Tuzla satmazken ekleme öbür şubelerin kendi fiyatı varken).
 - **EL1 PEL-1: asistan araç arka ucu çekirdeği, kapalı** (2 Aralık; dal `el1-pel1-cekirdek`; sürüm artmaz, kullanıcıya dönük değil;
   sözleşme [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md), plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` §10): `src/server/asistan-ses/`
   (imzalı oturum belirteci `AGENT_SESSION_SECRET`, kapı: `X-Agent-Secret` sabit sürede, kişi veritabanından yeniden okunur, rol
   matrisi `can()` ile, müdür yalnız kendi şubesi, araç başına hız sınırı, zod; herhangi biri düşerse 403 "bu işlem için yetkin yok"),
   `POST /api/asistan-ses/arac/[ad]` (dar ilk sürüm: 13 okuma aracı, mevcut tanımlar sarılır; ödemeler ve tedarikçi ayrıntısı,
-  maaş, fiyat yazma ve yazma aracı yok), bayrak
-  (üç ortam değişkeni + Ayarlar `asistan.settings`, varsayılan kapalı; değilse 404), yanıtta makine değeri + "12.450,50 ₺", enjeksiyon
+  maaş, fiyat yazma ve yazma aracı yok), bayrak (üç ortam değişkeni + Ayarlar `asistan.settings`, varsayılan kapalı; değilse
+  404), yanıtta makine değeri + "12.450,50 ₺", enjeksiyon
   kırpma ve kişisel alan maskeleme, ElevenLabs araç JSON'u üreten betik (`scripts/elevenlabs-araclar.ts`, ağ yok), İşlem geçmişinde
   "Asistan (adına: kişi)" sesli / yazılı (`via` metin, göç yok). Kişi başı ücret ve kullanıcının yazdığı serbest metin bu kanala
   gitmez (beşinci tur, dar sürüm): `odemeler` ve `tedarikci_ozeti` (nakit planı dahil) bu kanalda yok, Panel asistanında kalır;
@@ -37,6 +60,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   ve durumu (açılış zinciri de yok); ay özeti yalnız ciro, mal maliyeti, toplam gider, kâr ve marj, yıl kipi ay ay ciro, gider,
   kâr; hatırlatıcılar sayı ve saat; ElevenLabs açıklamaları dar çıktıyla uyumlu. Panel asistanı ve Claude bağlantısı
   değişmedi. Sıradaki: PEL-2.
+- **M-A3: panelde görünen eski adlar ve kasa menü yolları, derin bağlantı** (2 Aralık; dal `m-a3-gorunen-eski-adlar`; sürüm 0.16.1; sahibin isteği #10 "lafmaliyet yazan yerler
+  Asil yönetim paneli olsun"; menü yönetimi A3 + M-A4'ün kalanı): yalnız görünen metin ve belge, eski ad DEĞERLERİ (adresler, ortam değişkenleri, saklanan anahtarlar, iç değerler,
+  günlük satırları, kasa sözleşmesi) aynen. Kalan "ladmin" ve "lafmaliyet" yazıları (konsol yönergeleri, kasa açılışı, e-posta alt notu, Yardım, asistan istemi ve bilgisi) "Asil yönetim
+  paneli"; AsilPOS'ta gösterilen yollar kasanın ekran adlarıyla (`src/lib/asilpos/kasa-yollari.ts`: "Yönetim › Site ve Asil paneli", "Ayarlar ve yedek › Şube kimliği", "Yazarkasa POS › Gün sonu
+  (banka)"; "Entegrasyon" ve kalkmış "Eski kasa dönemini çek" yok); `docs/ASILPOS.md` ve asistan bilgisi güncel. Derin bağlantı: kasa ve Uzaktan "Asil yönetim panelinde aç" ile `/panel/urunler?kalem=`,
+  `?site=` ve `?sube=` gönderir; Ürünler sayfası ürünün kartına ya da Site menüsüne yönlendirir, bulunamazsa not (`src/lib/urun-baglantisi.ts`, `src/server/urun-baglantisi.ts`). Koruma:
+  `tests/gorunen-adlar.test.ts`, `tests/urun-baglantisi.test.ts`, `tests/urun-baglantisi-db.test.ts`.
 - **KALANLAR: GEÇİŞ Marina takvimi** (2 Aralık; dal `kalanlar-gecis-marina`; yalnız belge): Marina geçiş dönemine alındı;
   3 Aralık gece denetimi, sabah "Panele geçişi dene", 09:13 rapor ve "Panel'e al", ≈ 5 Aralık GEÇİŞ Tuzla KALANLAR §4.5, §4.8, §5'e yazıldı.
 - **TERİM-1: teknik terimler sade Türkçe, açıklama balonu** (2 Aralık; dal `terim-1-sade-adlar`; sürüm 0.16.0; sahibin isteği "Karma nedir bu?
@@ -68,7 +98,6 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   yutulur ve tek günlük satırı; şube başına ilk tur 1 sn, turlar arası en az 10 sn; Tuzla ve Marina ayrı. Test
   `tests/menu-isareti-tasiyici.test.ts`. **[Sahip]** Vercel'de Asil yönetim panelinin ve AsilPOS Uzaktan'ın projelerine aynı değerle `ASILPOS_UZAKTAN_PANEL_SECRET`
   (en az 32 karakter, sensitive değil); girilene dek yalnız site yolu (A) ve 10 dakikalık bağlantı sorusu (C) çalışır.
-
 - **Hesap kuralı sürümü metni** (2 Aralık; dal `hesap-kurali-metni`; sürüm 0.12.1): Ayarlar › Hesap kuralı sürümü açıklamasındaki
   "Muhasebe paketi bu kurala henüz geçmedi" cümlesi kalktı (EX1 PR 11c, #276 ile paket ve çalışma kitabı motorun yuvarlanmış değerini
   kullanıyor). Yalnız metin; rakam değişmez.

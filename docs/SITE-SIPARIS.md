@@ -11,7 +11,7 @@ sitenin kuralı `src/lib/panel/orders-feed-core.ts`). Kartın aşama düğmeleri
 
 ## Geliştirilmiş istek (prompt)
 
-> Operatör (22 Eki 2026): _"laffogato admin ile lafmaliyette paralel çalışabilecek neler varsa ... beraber
+> Operatör (22 Eki 2026): _"laffogato admin ile Asil yönetim panelinde paralel çalışabilecek neler varsa ... beraber
 > çalışsın"_.
 >
 > Uygulamadan ve web'den gelen, ödenmiş kafe siparişleri barın hep açık duran ekranına (Karaoke) düşsün; barista
@@ -42,7 +42,7 @@ sitenin kuralı `src/lib/panel/orders-feed-core.ts`). Kartın aşama düğmeleri
 > - **Eşzamanlılık:** panel son gördüğü aşamayı gönderir; sipariş arada değiştiyse site reddeder, ekran yenilenir.
 > - İade ve iptal yine yalnız sitenin panelinde (**Sitede aç**).
 
-> Operatör (6 Kas 2026): _"mobil uygulamadan gelen siparişler lafmaliyette kendi Siparişler bölümünde olsun,
+> Operatör (6 Kas 2026): _"mobil uygulamadan gelen siparişler Asil yönetim panelinde kendi Siparişler bölümünde olsun,
 > laffogato.net'e bağlı olsun, orada da görünsün ve zil çalsın."_
 >
 > - **Kendi ekranı:** sipariş panosu Karaoke'den **Siparişler**'e taşınır (aynı kartlar, aşama düğmeleri, notlar,

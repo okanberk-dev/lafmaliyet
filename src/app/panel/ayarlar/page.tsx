@@ -40,6 +40,7 @@ import { readOrdersState, syncSiteOrders } from "@/server/site-orders/sync";
 import { readSalesState, syncSiteSales } from "@/server/site-sales/sync";
 
 import { AppearanceCard } from "./appearance-card";
+import { AsistanCard } from "./asistan-card";
 import { CalcVersionCard } from "./calc-version-card";
 import { BackupDownload, StoredBackupList } from "./backup-client";
 import { BackfillCard } from "./backfill-card";
@@ -588,6 +589,7 @@ async function SettingsContent() {
         branches={branches}
       />
       <PhotoReadingCard />
+      <AsistanCard />
       <DatabaseCard />
       <BackupCard />
       {/* Yayındaki sürüm ve commit'i (package.json, SURUM-NOTLARI.md): yalnız bu yönetici ekranında, hiçbir kasa ya da site yanıtında değil */}
