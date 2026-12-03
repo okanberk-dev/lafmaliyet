@@ -9,9 +9,9 @@ Etiketler:
 
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
-## Bitenler (25 Kasım – 2 Aralık 2026)
+## Bitenler (25 Kasım – 3 Aralık 2026)
 
-- **EL1 PEL-4: asistanın eksik okuma araçları ve Onaylar'a fiyat önerisi** (3 Aralık; dal `el1-pel4-araclar`; sürüm 0.21.0;
+- **EL1 PEL-4: asistanın eksik okuma araçları ve Onaylar'a fiyat önerisi** (3 Aralık; dal `el1-pel4-araclar`; sürüm 0.26.0;
   [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Rol matrisi, Fiyat önerisi): 10 okuma aracı (`gelir_gider`, `faturalar`, `receteler`,
   `kacak_kayip`, `hammadde_stok`, `zayi`, `onaylar_bekleyen`, `hatirlaticilar`, `ozel_gunler`, `neden_dustu`; mevcut okuma işlevlerini
   ince sarar, `src/server/asistan-ses/ek-araclar.ts` + `ek-okuyucular.ts`) ve tek yazma aracı `fiyat_onerisi` (yalnız Onaylar'a öneri
@@ -21,6 +21,50 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   kira / fatura hatırlatıcıları (yöneticiye); gerisi sayı. `nakit_plani` bu kanala alınmadı (maaş ödemeleri; `PANELDE_KALAN`), kişi
   bazında kayıp önleme yok, "neden düştü"de saat kırılımı yok (kasa göndermiyor). Panel asistanı ve Claude bağlantısı değişmedi.
   **[Sahip]** Canlıda araç tanımı için kurulum betiği yeniden çalıştırılır (önce `--kuru`); girdisiz araçların gövde şeması #301'de.
+- **EL1 PEL-3: sağ panoda sesli ve yazılı asistan sekmesi** (3 Aralık; dal `el1-pel3-arayuz`; sürüm 0.25.0;
+  [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Ekran): Panel asistanının panosunda "Sesli asistan" sekmesi (birlikte, yerine değil);
+  görünürlük oturum ucunun kurallarıyla aynı (`gorunum.ts` › `sesliSekmeKarari`, `oturum.ts` › `oturumIzni`; personel hiç, deneme
+  modunda yalnız yönetici ve deneme şubesi); `@elevenlabs/client` 1.37.1 (tam sürüm) yalnız görüşmede yüklenir; yazılı varsayılan,
+  bas-konuş yalnız mikrofon ayarı açıkken, 10 dakikada kapanır; istemci araçları `sayfaAc` (rolün açabildiği panel yolu),
+  `formDoldur` (kaydetmez; parola / PIN / gizli alan yok), `kartiGoster`; kurulum betiği bu üç aracı ajana bağlar; CSP'de yeni uç
+  yok (imzalı adres = websocket), ses işleme modülleri `public/asistan-ses/`'ten (script-src gevşemedi). **Ertelenen (PEL-3b):**
+  dosya ekleme (belge okuma), müdür ve muhasebeci için pano (deneme kapalıyken). **[Sahip]** Yayından sonra kurulum betiği bir
+  kez yeniden çalıştırılır (önce `--kuru`): üç istemci aracı ve istemin 9. kuralı ajana yazılır.
+- **TUT-1 PR-7: tahmini stok ve Kaçak raporu şube başına** (3 Aralık; dal `tut1-pr7-stok-sube-basina`; sürüm 0.24.0; [docs/STOK-TAHMINI.md](docs/STOK-TAHMINI.md)):
+  `STOCK_ESTIMATE_BRANCH` kalktı; geçiş günü seçilmiş her AsilPOS kasası (Tuzla, Marina) kendi sayımı, satışı, zayisi, faturası ve online siparişiyle
+  aynı kuralla tahmin eder; eşik formun şubesine yazılır; "Tümü"de şube sorulur; asistanın `stok_tahmini` aracı `sube` alır. Göç yok; Marina'nın rakamı aynı.
+
+- **EA-9.4: gelen İADE e-faturası, satış carisi ve tedarikçi ayrımı** (3 Aralık; dal `ea-9-4-iade-efatura`; sürüm 0.23.0; tamlık denetimi
+  S-19; sitenin #318'i): gelen İADE e-faturası (gider faturası yolunda `isSalesReturn`, e-fatura yolunda `shouldImportEInvoice`) zaten
+  gider ve indirilecek KDV sayılmıyordu; değişmedi. Yeni: satış iadesinin göndereni (`salesReturnSender`, `mapping.ts`): müşteri kartı ya da
+  sitenin ürünü → satış carisi; Tedarikçiler'de kartı olan ya da panelde faturası bulunan (vergi no ya da ad; `invoicedFrom`) → tedarikçi;
+  ikisi de değilse GİB kuralıyla satış carisi.
+  Kayıt `integration_state` › `parasut.returns` girdisinde isteğe bağlı `sender`, `senderBy`, `eInvoiceId` (eski girdi satış carisi
+  sayılır; göç yok); gider faturası yolunun göndereni sonraki çalışmalarda da kalır, içeri alınan belgenin `ei:` girdisi gider faturasının
+  girdisine katılır (iki kez sayılmaz). Paraşüt sayfası
+  tedarikçiden geleni ayrı uyarıyla gösterir (elle incelensin; eksi tutarlı fatura girilince düşer), satış iadesi notu ciro ve satış
+  KDV'sinin sitedeki sipariş iadesiyle düştüğünü ve kontrol edilmesi gerektiğini söyler; eşitleme özetinde "N tedarikçiden iade
+  e-faturası gider sayılmadı, kontrol edin". Tutar hiçbir yere yazılmaz. **İnceleme sonrası:** uyarı yalnız eksi faturayla
+  kapanmıyor: satırda "Kapat" (yönetici, `dismissSupplierReturn`; girdide `dismissedAt`/`dismissedBy`, işlem geçmişine yazılır, geri
+  alınır), metin eksi faturanın yalnız mal gerçekten tedarikçiye geri verildiyse girileceğini söyler; reddedilen ve içeri alınmadan
+  arşivlenen İADE listelenmez (saklanan `ei:` girdisi de çıkar); `invoicedFrom` farklı geçerli vergi nolu aynı adı, "Paraşüt
+  tedarikçisi"ni ve eksi kayıtları saymaz; yeniden içeri alınan iade (yeni gider faturası kimliği) e-fatura kimliği ya da tam numara +
+  tarih + tutarla tek satır (`returnKeys`); satış iadesi notu kafe satışında ciro düştü demez. Liste yazımı kilitli (`updateReturnLog`).
+  **Sonra:** docs/PARASUT.md §2a ve §6'ya not (#294 birleşince).
+- **AI1-a küçükleri** (3 Aralık; dal `ai1a-kucukler`; sürüm 0.22.1): marjı düşen ürünlerin şiddeti eşiğe oranla (ürün sayısı değil);
+  yükleyicinin veritabanı testi (`tests/icgoruler-db.test.ts`: şube seçimi, veri yok, online kanal, yalnız okur). Kasa satırlarının bütün
+  geçmişten okunması kaldı: geçen yılın aynı günleri kıyası için gerekli (docs/ICGORULER.md).
+- **TUT-1 PR-6 (panel payı): geride kalan kasa sürümü uyarısı** (3 Aralık; dal `tut1-pr6-geride-kalan-kasa`; sürüm 0.22.0;
+  [docs/ASILPOS.md › Kasanın sürümü](docs/ASILPOS.md#kasanın-sürümü-tut-1-3-aralık-2026)): bağlantı sorusunda `ksurum` ve `kbuild`, şubenin
+  satırına yazım, zilde "<Şube> kasası eski sürümde" (derleme kanalınkinden eski ve kanal iki günden eskiyse). Kasa 0.13.0 (kasa deposunun PR 263) gönderir.
+- **TUT-1 PR-1 + PR-2 (panel): WhatsApp metni tek kaynak ve bayat bilgiler** (3 Aralık; dal `tut1-panel-whatsapp-bayat`; sürüm 0.21.1;
+  docs/planlar/tut-1-tutarlilik.md F1, F2, F4, F5, F12, F14, F15): sunucuda tek işlev `src/server/cash/whatsapp.ts` (Günden güne,
+  kayıtlı rapor yolu, kaydın yanıtı), Günden güne'de Zayi & ikram; AsilPOS gününde "Yazarkasa Z raporu" ve fotoğraf adları; asistanın
+  "Tuzla eski kasada" bilgisi, e-postalarda yedek "Marina" adı, Teslim defteri metni. **Sonraki:** kasada "WhatsApp için kopyala" bu
+  biçime (kasa PR-3), PR-6 panel payı (geride kalan kasa uyarısı), PR-7 (tahmini stok şube başına).
+- **P7-b: şube fiyatı formlarında Geçerlilik seçimi** (3 Aralık; dal `p7b-gecerlilik-secimi`; sürüm 0.21.0; tasarım
+  docs/planlar/k5-p7-tasarim.md §5): Hemen / Yarın 05:00 (gerçek günüyle, gece "Bugün") / Başka an; üç formda ortak bileşen
+  `src/app/panel/urunler/fiyatlar/effective-choice.tsx`, saf kural `resolveEffective`. Varsayılan değişmedi (Yarın 05:00).
 - **P7-a: AsilPOS Uzaktan'ın fiyat ucu** (3 Aralık; dal `p7a-uzaktan-fiyat-ucu`; sürüm 0.20.0; sahibin isteği "Uzaktan'da da fiyat
   değişsin, iki yönlü"; [docs/ASILPOS.md › Uzaktan'ın fiyat ucu](docs/ASILPOS.md#uzaktanın-fiyat-ucu-p7-a)): `POST /api/asilpos/uzaktan/menu`
   (`oku`, `fiyat`), `ASILPOS_UZAKTAN_PANEL_SECRET` ile imzalı, kasa anahtarı 403; panelde etkin yönetici e-postası; sitesiz kalemde her

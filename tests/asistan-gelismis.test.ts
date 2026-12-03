@@ -157,7 +157,7 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   assert.match(service, /withBranchScope\(branch\.scope, fn\)/);
   assert.match(service, /contextBlock\(\{ today: businessDate\(now\), calendarDay: todayTR\(now\)/);
   // Kabuk ekranın şubesini asistana verir (kenar çubuğunun seçicisiyle aynı çizim)
-  assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant userId=\{user\.id\} branch=\{scope\} \/>/);
+  assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant userId=\{user\.id\} branch=\{scope\} sesli=\{sesli\} \/>/);
 });
 
 test("sayfa: bağlam satırı ekranın menüdeki adıyla; bozuk sayfa satır yazmaz, istek reddedilmez", () => {

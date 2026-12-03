@@ -21,6 +21,7 @@ const LATTE = 10;
 function december(over: Partial<StockEstimateInput> = {}): StockEstimateInput {
   const days = Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, "0")}`);
   return {
+    branchId: "marina",
     today: "2026-12-31",
     asilposFrom: "2026-11-22",
     // 15 Aralık gün sonu gelmedi
@@ -116,11 +117,11 @@ test("AsilPOS öncesi başlayan dönemde tahmin yok: kalem rapora girmez", () =>
   assert.equal(r.noEstimate, 4);
 });
 
-test("yükleyici: yalnız yönetici, ayın son günüyle tahmin, Marina'nın sayımı; sayfa requireAdmin", () => {
+test("yükleyici: yalnız yönetici, ayın son günüyle tahmin, seçili şubenin sayımı; sayfa requireAdmin", () => {
   const src = readFileSync(join(process.cwd(), "src/server/data/kacak.ts"), "utf8");
   assert.match(src, /await requireAdmin\(\);/);
-  assert.match(src, /loadStockEstimate\(db, now, \{ asOf: monthEnd \}\)/);
-  assert.match(src, /eq\(s\.stockCounts\.branchId, STOCK_ESTIMATE_BRANCH\)/);
+  assert.match(src, /loadStockEstimate\(branchId, db, now, \{ asOf: monthEnd \}\)/);
+  assert.match(src, /eq\(s\.stockCounts\.branchId, branchId\)/);
   assert.match(src, /model\.unitCostAtMonthEnd\(id, chosen\)/);
   const est = readFileSync(join(process.cwd(), "src/server/data/stock-estimate.ts"), "utf8");
   assert.match(est, /const today = opts.asOf \?\? businessDate\(now\);/);

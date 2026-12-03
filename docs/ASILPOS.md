@@ -1378,7 +1378,7 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   boşaltmaktır. Tercihen ayın 1'i (eski kasanın o ayki ürün listesi bölünmez).
 - **AsilPOS kendi tarihini tutmaz:** bütün gerçek günleri gönderir; neyin sayıldığına panel karar verir ve yanıtta söyler
   (`counted`, `switchDay`).
-- **Kasa başına** (aşağıda, "Şubeler"): bir kasanın geçiş günü öteki şubeleri etkilemez; Tuzla'nın eski kasa kullananda kalır.
+- **Kasa başına** (aşağıda, "Şubeler"): bir kasanın geçiş günü öteki şubeleri etkilemez (Tuzla 29 Kasım 2026'ya dek eski kasada kaldı; o günden beri iki şube de AsilPOS'ta).
 
 ### Şubeler (çok şube, 27 Kasım 2026)
 
@@ -1412,7 +1412,7 @@ yaptı (geçiş günü varsa); föyü çekilmez, eski kasa kartı ve anahtar uya
 kaldırıldı), föy şubelere ayrılırken
 eski kasa kullanan olmayan şubeye föy yazılmaz. Saklanan föy satırları kalır: Marina'nın eski kasa dönemi 13–21 Kasım 2026, bu
 günler ay yedeğinde sayılmaya devam eder, 22 Kasım'dan sonrası şubenin geçiş günüyle düşer. Marina'nın eski kasa farkı zili,
-Kasa'nın eski kasa istemleri ve föy karşılaştırması geçiş gününden itibaren yok. Tuzla eski kasada kalır. Kalan eski kasa izleri
+Kasa'nın eski kasa istemleri ve föy karşılaştırması geçiş gününden itibaren yok. Tuzla 29 Kasım 2026'dan beri AsilPOS'ta. Kalan eski kasa izleri
 de (28 Kasım 2026) tek kuraldan kalktı ([MODPOS-API.md › Hangi şubede görünür](arsiv/MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)):
 Marina'nın anahtarı ortamda dursa da föyü çekilmez; Yardım, Personelin Yardım'ı, asistanın kılavuzu ve Ayarlar › eski kasa
 API eski kasayı yalnız eski kasalı şube için ve adıyla anardı ("Tuzla için"). 29 Kasım 2026'da föy çekimi, Ayarlar › eski kasa kaydı
@@ -1568,6 +1568,23 @@ Z raporu › **Gönder**'e basılır; o güne kadar kart "AsilPOS'tan Gönder be
 geçmişi: "AsilPOS günü silindi · 26 Ekim 2026 · Z 127 · 42 satır". Deneme günlerini temizlemek için de kullanılır (aynı
 kural: yeniden gelmesi için Gönder). Günün Kasadan çıkanlar'daki AsilPOS satırları da aynı işlemde AsilPOS'tan ayrılır
 (yukarıda "Kasadan çıkanlar AsilPOS'tan"): deneme gününde AsilPOS'un açtıkları kalkar, sayılan günde hepsi kalır.
+
+## Kasanın sürümü (TUT-1, 3 Aralık 2026)
+
+Sahibin isteği: Tuzla ve Marina'da her şey aynı olsun; Marina kasası 2 Aralık'ta 0.7.0'da kaldı (Tuzla 0.11.0) ve bunu
+yalnız Uzaktan › Merkez gösteriyordu. Kasa 10 dakikalık bağlantı sorusunda (`GET /api/panel/pos/baglanti`) kendi sürümünü
+ve derlemesini söyler: `ksurum=0.13.0&kbuild=1796251939` (kasa 0.13.0, kasa deposunun PR 263; yalnız ekleme). Panel ikisini katı
+desenle çözer (sürüm `^\d{1,3}\.\d{1,3}\.\d{1,4}$`, derleme 9–11 hane saniye), yanıttan sonra şubenin satırına yazar
+(integration_state › `pos_kasa_surum:<şube>` = `{ surum, build, at }`; aynı değerler en çok 6 saatte bir) ve günlük
+satırının sonuna ` ksurum=0.13.0` ekler (eski kasanın satırı aynen).
+
+**Zil (yalnız yönetici, Sistem):** karar derlemeye bakar (sürüm adı yalnız görünür): kasanın derlemesi güncelleme kanalının
+son derlemesinden (AsilPOS Uzaktan'ın herkese açık `/guncelleme/surum.json`'unun `build`'i; isteğe bağlı ortam adı
+`ASILPOS_GUNCELLEME_URL`, sır değil; 15 dakika önbellek) eskiyse ve kanalın derlemesi iki günden eskiyse (Uzaktan'ın
+eşiğiyle aynı): "Marina kasası eski sürümde (0.7.0)" ve ne yapılacağı (kasa güncellemeyi gün kapalıyken kurar;
+kurmuyorsa Uzaktan › Merkez'de güncelleme modu "otomatik" ya da "Şimdi güncelle"). Derlemesini söylemeyen (eski) kasa için
+"geride" denmez; kanal okunamazsa uyarı yok. Tuzla ve Marina aynı kural. Saf kurallar `src/lib/asilpos/kasa-surum.ts`,
+sunucu `src/server/asilpos/kasa-surum.ts`; testler `tests/kasa-surum.test.ts`, `tests/kasa-surum-db.test.ts`.
 
 ## Şube kurulumu (26 Kasım 2026)
 

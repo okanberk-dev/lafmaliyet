@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { anahtarHazir } from "./belirtec";
 import { GORUSME_EN_COK_SN } from "./bayrak";
 import type { ElevenLabsAraci } from "./elevenlabs";
+import type { ElevenLabsIstemciAraci } from "./istemci-tanimi";
 import { OTURUM_KIMLIGI_DEGISKENI } from "./webhook";
 
 /*
@@ -62,6 +63,7 @@ export const SISTEM_ISTEMI = [
   "6. Araç \"bu işlem için yetkin yok\" derse kişinin bu bilgiyi görme yetkisi yoktur; zorlamadan söyle.",
   "7. Yanıtta \"adaylar\" varsa kişiye hangisini kastettiğini sor, tahmin etme.",
   "8. Emin olmadığın şeyde \"emin değilim\" de; nedeni ve yorumu araç yanıtındaki olgulara dayandır.",
+  "9. Ekranda yalnız şu üç araçla iş yaparsın: sayfaAc panelde bir ekranı açar, formDoldur görünen formdaki bir alana yazar, kartiGoster bir kartı gösterir. formDoldur KAYDETMEZ: yazdıktan sonra kişiye kaydetmek için Kaydet'e kendisinin basması gerektiğini söyle.",
 ].join("\n");
 
 /** Ajan oluşturulurken dinamik değişkenlerin yer tutucuları (istemde geçenler; `secret__oturum` yer tutucu almaz) */
@@ -200,6 +202,20 @@ export function sdkAracGovdesi(t: ElevenLabsAraci): Json {
   };
 }
 
+/** İstemci aracının tanımı (snake_case) → SDK'nın araç gövdesi (camelCase; "client" türü, yanıt beklenir) */
+export function sdkIstemciAracGovdesi(t: ElevenLabsIstemciAraci): Json {
+  return {
+    toolConfig: {
+      type: "client",
+      name: t.name,
+      description: t.description,
+      parameters: t.parameters,
+      expectsResponse: t.expects_response,
+      responseTimeoutSecs: t.response_timeout_secs,
+    },
+  };
+}
+
 /** Bütün mantıksal (boolean) yaprakları `false` (yalnız text_only açık kalsın diye gerçek yapıdan kurulur) */
 function hepsiKapali(v: unknown): unknown {
   if (typeof v === "boolean") return false;
@@ -231,6 +247,8 @@ export interface KurulumSecenekleri {
   webhooksuz?: boolean;
   /** Araç tanımları (PEL-1 üreticisiyle, scripts/elevenlabs-araclar.ts'in kaynağı); gizli kimlik yer tutucusu kurulumda değişir */
   araclar: (gizliKimlik: string) => ElevenLabsAraci[];
+  /** Ekranın istemci araçları (sayfaAc, formDoldur, kartiGoster; src/server/asistan-ses/istemci-tanimi.ts); verilmezse yok */
+  istemciAraclari?: ElevenLabsIstemciAraci[];
   /** Webhook'un gizli değerinin yazılacağı dosya (depo dışı; 0600) */
   gizliCikti?: string;
   dosyaYaz: (yol: string, icerik: string) => void;
@@ -332,7 +350,7 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
     gizli = undefined;
 
     // 4. Araçlar: bu ajanın araçları adla eşleşir; başka ajanla paylaşılan araca yazılmaz (yenisi oluşturulur değil, durur)
-    const istenenler = s.araclar(gizliKimlik).map(sdkAracGovdesi);
+    const istenenler = [...s.araclar(gizliKimlik).map(sdkAracGovdesi), ...(s.istemciAraclari ?? []).map(sdkIstemciAracGovdesi)];
     const mevcut = agentId ? await istemci.ajaninAraclari(agentId) : [];
     const aracKimlikleri: string[] = [];
     for (const g of istenenler) {

@@ -2,6 +2,7 @@ import { Boxes, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
+import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +11,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
-import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
+import type { BranchRow } from "@/lib/branches";
 import { dateTR, monthLabel, monthShort, num } from "@/lib/format";
 import { addDays, dayAblativeTR, dayMonthTR, shiftMonth } from "@/lib/reminders";
 import { siteBranchOf } from "@/lib/site-sales/calc";
@@ -22,7 +23,7 @@ import {
   receiptListNote,
   receiptsElsewhereText,
   SAFETY_DAYS,
-  STOCK_ESTIMATE_BRANCH,
+  STOCK_ESTIMATE_OTHER_BRANCH,
   STOCK_ESTIMATE_PATH,
   stockQty,
   thresholdInputValue,
@@ -31,13 +32,11 @@ import {
   type StockEstimateLine,
 } from "@/lib/stock-estimate";
 import { INVOICE_SHARED } from "@/lib/invoice-branch";
-import { genitive } from "@/lib/recipe-change";
 import { cn } from "@/lib/utils";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope, staffBranchLock } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { loadReceiptInvoices, loadStockEstimate, type ReceiptList } from "@/server/data/stock-estimate";
+import { loadReceiptInvoices, loadStockEstimate, pickStockBranch, type ReceiptList } from "@/server/data/stock-estimate";
 import { readBranchSalesState, type BranchSalesSyncState } from "@/server/site-sales/sync";
 
 import { OnlineRefresh } from "./online-refresh";
@@ -46,20 +45,20 @@ import { ThresholdInput } from "./threshold-input";
 
 export const metadata: Metadata = { title: "Tahmini stok" };
 
-/** Tek cümle, 100 harfi geçmez (docs/planlar/ux-sade.md §8) */
-const DESCRIPTION = "Marina'da son sayımdan bu yana gelen mal, AsilPOS ve online satış, zayi ve ikramla hesaplanan stok.";
+/** Tek cümle, şube adıyla birlikte 100 harfi geçmez (docs/planlar/ux-sade.md §8) */
+const DESCRIPTION = "Son sayımdan beri gelen mal, AsilPOS ve online satış, zayi ve ikramla hesaplanan stok.";
 
 /**
  * Başlık ve Stok sekmeleri (ekran Stok sayımı'nın alt ekranı: sekmede Sayım seçili). Rol bilinmeden (yükleniyor)
  * personelin sekmeleri çizilir; yöneticinin Tutarlılık'ı içerik gelince eklenir.
  */
-function Header({ role, meta }: { role: "admin" | "staff"; meta?: ReactNode }) {
+function Header({ role, meta, branch }: { role: "admin" | "staff"; meta?: ReactNode; branch?: string }) {
   return (
     <PageHeader
       path={STOCK_ESTIMATE_PATH}
       role={role}
       title="Tahmini stok"
-      description={DESCRIPTION}
+      description={branch ? `${branch} · ${DESCRIPTION}` : DESCRIPTION}
       meta={meta}
       tabs={<SectionTabs section="stok" current="/panel/sayim" role={role} />}
     />
@@ -67,7 +66,8 @@ function Header({ role, meta }: { role: "admin" | "staff"; meta?: ReactNode }) {
 }
 
 /**
- * Tahmini stok (docs/STOK-TAHMINI.md): yalnız Marina, yalnız AsilPOS'a geçildiyse. İki rol açar (Stok sayımı'nın alt
+ * Tahmini stok (docs/STOK-TAHMINI.md): seçili şubenin (Tuzla ve Marina aynı kuralla, kendi verisiyle), AsilPOS'a geçildiyse.
+ * "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa önce şube sorulur (Stok sayımı gibi). İki rol açar (Stok sayımı'nın alt
  * ekranı); eşik, eşik önerisi, online siparişleri yenileme ve faturanın şubesi yalnız yöneticide. Ekranda para yok: tutar,
  * fiyat ve fatura tutarı gösterilmez. `?tedarik=` eşik önerisinin tedarik süresidir (gün; LEAD_DAY_CHOICES).
  */
@@ -90,50 +90,46 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
   const user = adminActor(await requireCan("kayit.yaz"));
   const leadDays = parseLeadDays((await searchParams).tedarik);
   const admin = user.role === "admin";
-  // Başka şubeye kilitli personel Marina'nın stoğunu görmez (docs/SUBE.md › Personel hesabının şubesi)
-  const lock = admin ? null : await staffBranchLock();
-  if (lock !== null && lock !== STOCK_ESTIMATE_BRANCH) {
+  // Şube: seçili şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sorulur. Şubesine kilitli personelin
+  // seçimi zaten kendi şubesidir (docs/SUBE.md › Personel hesabının şubesi): başka şubenin stoğunu görmez
+  const pick = await pickStockBranch();
+  if ("ask" in pick) {
     return (
       <>
         <Header role={user.role} />
-        <Notice tone="neutral" title="Tahmini stok yalnız Marina için tutulur" text="Hesabınız başka bir şubede." />
+        <BranchChooser
+          title="Hangi şubenin tahmini stoğu?"
+          description="Tahmini stok şube başına hesaplanır. Şubeyi seçin; tahmin o şubenin sayımı, satışı ve faturalarıyla açılır."
+          path={STOCK_ESTIMATE_PATH}
+          params={{ tedarik: String(leadDays) }}
+          branches={pick.tills}
+        />
       </>
     );
   }
-  // Başka şube seçiliyken (ör. Tuzla) Marina'nın rakamları gösterilmez (çok şube, 27 Kasım 2026: seçili şube yalnız kendi
-  // bilgisini görür; tahmin yalnız Marina'nın)
-  const [selected, all] = await Promise.all([currentBranchScope(), listBranches()]);
-  const chosen = selected !== ALL_BRANCHES && selected !== STOCK_ESTIMATE_BRANCH ? all.find((b) => b.id === selected) : undefined;
-  if (chosen) {
-    const marina = all.find((b) => b.id === STOCK_ESTIMATE_BRANCH)?.name ?? "Marina";
-    return (
-      <>
-        <Header role={user.role} />
-        <Notice tone="neutral" title={`${chosen.name} için tahmin yok`} text={`Tahmini stok yalnız ${marina} için tutulur; ${marina} ya da Tümü seçiliyken görünür.`} />
-      </>
-    );
-  }
-  const data = await loadStockEstimate(undefined, undefined, { leadDays });
+  const branchId = pick.id;
+  const data = await loadStockEstimate(branchId, undefined, undefined, { leadDays });
   if (!data) {
     return (
       <>
-        <Header role={user.role} />
-        <Notice tone="neutral" title="Marina AsilPOS'a geçmedi: tahmin yok" text="Satışlar AsilPOS'tan gün gün gelmeye başlayınca tahmin açılır." />
+        <Header role={user.role} branch={pick.name} />
+        <Notice
+          tone="neutral"
+          title={STOCK_ESTIMATE_OTHER_BRANCH}
+          text={`${pick.name} AsilPOS'a geçmedi (ya da geçiş günü seçilmedi). Satışlar AsilPOS'tan gün gün gelmeye başlayınca tahmin açılır.`}
+        />
       </>
     );
   }
   const { estimate, today, asilposFrom } = data;
   // Faturanın şubesi kartı yalnız yöneticide ve tahmin başladıysa (dönemin faturaları)
-  const siteBranch = siteBranchOf(STOCK_ESTIMATE_BRANCH);
-  const [receipts, branches, scope, onlineState] = await Promise.all([
-    // Seçimle (şube ayrımı parça 5): Marina seçiliyken Marina'nın ve şubesi seçilmemiş faturalar, öbürü sayı olarak
-    admin && estimate.from ? loadReceiptInvoices(estimate.from, today, undefined, undefined, selected) : Promise.resolve<ReceiptList>({ invoices: [], total: 0, unassigned: 0 }),
+  const siteBranch = siteBranchOf(branchId);
+  const [receipts, branches, onlineState] = await Promise.all([
+    // Şubenin (şube ayrımı parça 5): şubenin ve şubesi seçilmemiş faturalar, öbürü sayı olarak
+    admin && estimate.from ? loadReceiptInvoices(estimate.from, today, undefined, undefined, branchId) : Promise.resolve<ReceiptList>({ invoices: [], total: 0, unassigned: 0 }),
     admin ? listBranches() : Promise.resolve<BranchRow[]>([]),
-    currentBranchScope(),
     admin && estimate.online?.missingMonths.length && siteBranch ? readBranchSalesState(siteBranch) : Promise.resolve<BranchSalesSyncState | null>(null),
   ]);
-  // Başka şube seçiliyken (ör. Tuzla) ekran yine Marina'nın tahminidir: söylenir (şube kapsamı tarama #78)
-  const otherScope = scope !== ALL_BRANCHES && scope !== STOCK_ESTIMATE_BRANCH ? (branches.find((b) => b.id === STOCK_ESTIMATE_BRANCH)?.name ?? "Marina") : null;
   const physical = branches.filter((b) => b.active && b.kind === "fiziksel").map((b) => ({ id: b.id, name: b.name }));
   // Sayaç bütün dönemden (liste en çok 100 faturayı gösterir; bulgu 42)
   const unassigned = receipts.unassigned;
@@ -155,9 +151,8 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
 
   return (
     <>
-      <Header role={user.role} meta={meta} />
+      <Header role={user.role} meta={meta} branch={pick.name} />
       <div className="space-y-4">
-        {otherScope ? <Notice tone="neutral" size="sm" title={`Tahmini stok yalnız ${otherScope} için tutulur`} text={`Seçili şubenin değil, ${genitive(otherScope)} tahmini görünüyor.`} /> : null}
         {estimate.counts.tahmin === 0 ? (
           <Notice
             tone="neutral"
@@ -173,7 +168,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
           <Notice
             tone="neutral"
             title={`${num(unassigned)} faturanın şubesi seçilmedi`}
-            text="Marina'ya gelen faturayı seçin; seçilmeyen fatura tahmine girmez. Faturalar'daki “Şubesi seçilmemiş” kutusu da aynı seçimdir."
+            text="Bu şubeye gelen faturayı seçin; seçilmeyen fatura tahmine girmez. Faturalar'daki “Şubesi seçilmemiş” kutusu da aynı seçimdir."
             action={<NoticeLink href="#faturalar">Faturalara git</NoticeLink>}
           />
         ) : null}
@@ -189,7 +184,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
             tone="neutral"
             title={`Online siparişler alınmadı: ${online.missingMonths.map(monthLabel).join(", ")}`}
             text="O ayların kasadan geçmeyen online siparişi düşülmedi; stok olduğundan fazla görünür."
-            action={<OnlineRefresh months={online.missingMonths.slice(-6)} />}
+            action={<OnlineRefresh months={online.missingMonths.slice(-6)} branchId={branchId} />}
           >
             <p>
               Günlük iş bu ayı ve önceki iki ayı her sabah laffogato.net&apos;ten alır; Gelir-gider&apos;deki Siteden yenile de alır.
@@ -275,7 +270,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
                       <TD numeric>
                         <DaysLeft line={l} />
                       </TD>
-                      <TD>{admin ? <Threshold line={l} /> : thresholdText(l)}</TD>
+                      <TD>{admin ? <Threshold line={l} branchId={branchId} /> : thresholdText(l)}</TD>
                     </TR>
                   ))}
                 </tbody>
@@ -306,7 +301,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
                   ) : null}
                   <div className="flex items-center gap-2 text-[13px] text-ink-mute">
                     <span>Kritik eşik</span>
-                    {admin ? <Threshold line={l} /> : <span className="text-ink tabular">{thresholdText(l)}</span>}
+                    {admin ? <Threshold line={l} branchId={branchId} /> : <span className="text-ink tabular">{thresholdText(l)}</span>}
                   </div>
                 </li>
               ))}
@@ -318,8 +313,8 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
           <Card id="faturalar" className="scroll-mt-20">
             <CardHeader
               icon={<ReceiptText />}
-              title="Marina'ya gelen faturalar"
-              description="Faturanın şubesi: Marina'ya geleni seçin. Seçim Faturalar'daki şubeyle aynıdır; fatura o şubenin görünümüne geçer."
+              title="Bu şubeye gelen faturalar"
+              description="Faturanın şubesi: bu şubeye geleni seçin. Seçim Faturalar'daki şubeyle aynıdır; fatura o şubenin görünümüne geçer."
               meta={<span className="tabular">{`${dayAblativeTR(estimate.from)} bugüne · ${num(receipts.total)} fatura`}</span>}
             />
             <CardContent className="px-3 sm:px-5">
@@ -414,8 +409,8 @@ function DaysLeft({ line }: { line: StockEstimateLine }) {
   return <span className={cn("tabular", line.critical || line.daysLeft < 3 ? "font-medium text-bad" : "text-ink")}>{daysLeftText(line.daysLeft)}</span>;
 }
 
-function Threshold({ line }: { line: StockEstimateLine }) {
+function Threshold({ line, branchId }: { line: StockEstimateLine; branchId: string }) {
   const initial = thresholdInputValue(line.threshold, line.factor);
   const suggestion = line.suggestedThreshold !== null ? thresholdInputValue(line.suggestedThreshold, line.factor) : null;
-  return <ThresholdInput key={initial} ingredientId={line.ingredientId} name={line.name} unit={line.unit} initial={initial} suggestion={suggestion} />;
+  return <ThresholdInput key={initial} branchId={branchId} ingredientId={line.ingredientId} name={line.name} unit={line.unit} initial={initial} suggestion={suggestion} />;
 }

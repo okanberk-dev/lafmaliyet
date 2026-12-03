@@ -8,7 +8,7 @@ laffogato.net** (bağlantının durumu).
 **Kullananlar** (sözleşmeye dokunan bir değişiklik bunların hepsine bakar): kâr-zarar, Genel bakış ve tüketim (hesap
 motoru, `src/lib/calc/engine.ts`), kasa raporunun günlük bilgi satırı (`src/server/site-sales/sync.ts`),
 Gelir-gider'in KDV hariç online geliri (`siteRevenue` ve içindeki KDV `siteVat`, `src/lib/site-sales/calc.ts`; nakit
-planının KDV tahmini de okuyordu, 27 Kasım 2026'da Vergi bölümüyle kalktı), **Marina'nın tahmini stoğu** (şubenin ayrı ay kaydı; aşağıda
+planının KDV tahmini de okuyordu, 27 Kasım 2026'da Vergi bölümüyle kalktı), **Şubelerin tahmini stoğu** (her AsilPOS şubesinin ayrı ay kaydı; aşağıda
 Saklama, [STOK-TAHMINI.md](STOK-TAHMINI.md) § 2). Sözleşmenin sitedeki kopyası: laffogato deposunda
 `docs/PANEL-SALES.md` (uç, alanlar, KDV kuralı, hata kodları; sitenin kuralı `src/lib/panel/sales-export-core.ts`).
 
@@ -228,7 +228,7 @@ işlem geçmişine yazılır ("laffogato.net online satışları çekildi · Eki
 | Günlük iş (`/api/cron/gunluk`, sabah; ayrı ve yalıtılmış bir adım, hata öteki adımları durdurmaz) | Bu ay ve önceki iki ay, her gün (`salesMonthsToPull`) |
 | Gelir-gider › **Siteden yenile** | Aynı üç ay |
 | Ay satırındaki ↻ ya da **Başka bir ay › Siteden çek** | O ay (bu yılın Ocak 2026'dan bu aya kadarki ayları; istek başına en çok 3) |
-| Tahmini stok › **Siteden al** (yalnız Marina'nın kaydı) | Tahminin gerektirdiği ama kaydı olmayan aylar (en çok 6; `refreshStockOnline`) |
+| Tahmini stok › **Siteden al** (ekranın şubesinin kaydı) | Tahminin gerektirdiği ama kaydı olmayan aylar (en çok 6; `refreshStockOnline`) |
 
 Günlük iş ve **Siteden yenile** aynı üç ayı Marina için de ayrıca, aynı anda sorar (`syncBranchSiteSales`, `&branch=marina`;
 üç küçük istek daha). Onun hatası işletmenin çekmesinin sonucunu ve durumunu değiştirmez, kendi durumuna yazılır.
@@ -291,7 +291,7 @@ bilgidir; yokluğu raporu etkilemez.
 |-------|-------|
 | `src/lib/site-sales/schema.ts` | Sitenin yanıtının doğrulanması, ayın dönemi, saklanan kaydın okunması (saf) |
 | `src/lib/site-sales/calc.ts` | KDV hariç gelir, çekilecek aylar, satır → ürün eşlemesi, kasa satırı ve zaman sınırı (saf) |
-| `src/server/site-sales/sync.ts` | Ayları çekme ve saklama, durum, kasa satırının isteği; Marina'nın ayrı ay kaydı (tahmini stok) |
+| `src/server/site-sales/sync.ts` | Ayları çekme ve saklama, durum, kasa satırının isteği; Şubelerin ayrı ay kaydı (tahmini stok; Tuzla ve Marina) |
 | `src/server/actions/site-sales.ts` | Siteden yenile (yönetici) |
 | `src/app/api/cron/gunluk/route.ts` | Günlük işin online satış adımı |
 | `src/lib/calc/engine.ts`, `insights.ts` | Kâr-zarar satırları ve toplam ciro; online tüketim; uyarı |

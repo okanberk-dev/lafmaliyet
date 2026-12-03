@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, defaultTill, tillBranches, type BranchScope } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { SEPARATE_CATEGORIES, settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
@@ -22,8 +22,6 @@ import {
   stockQty,
   receiptsInScope,
   recipePerUnit,
-  showsStockEstimate,
-  STOCK_ESTIMATE_BRANCH,
   stockAlertItems,
   type EstimateIngredient,
   type StockAlertItem,
@@ -33,6 +31,7 @@ import { productLabel } from "@/lib/waste";
 import { currentBranchScope } from "@/server/branch-scope";
 import { closedDaysBetween } from "@/server/closed-days";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { listBranches } from "@/server/branches";
 import { switchDayOf } from "@/server/pos/tills";
 import { siteLinkSecret } from "@/server/site-link";
 import { loadBranchSiteSales } from "@/server/site-sales/sync";
@@ -42,16 +41,16 @@ import { loadAsilposIkram } from "./asilpos-ikram";
 import { suspectFactorLine } from "./purchase-lots-query";
 
 /**
- * Tahmini stoğun okuyucusu (docs/STOK-TAHMINI.md; hesap src/lib/stock-estimate.ts). Yalnız okur ve yalnız Marina'nın
- * (AsilPOS'un şubesi) satırlarını: sayım, AsilPOS gün sonları ve satırları, zayi ve ikram, eşikler, Marina'ya geldiği
- * işaretli faturalar. Stok sayımına, faturalara, FIFO'ya ve mal maliyetine yazmaz. Geçiş günü boşken (kasa ModPOS)
- * null: tahmin yok.
+ * Tahmini stoğun okuyucusu (docs/STOK-TAHMINI.md; hesap src/lib/stock-estimate.ts). Yalnız okur ve yalnız verilen
+ * şubenin (AsilPOS kasası olan her şube; Tuzla ve Marina aynı kuralla) satırlarını: sayım, AsilPOS gün sonları ve
+ * satırları, zayi ve ikram, eşikler, şubeye geldiği işaretli faturalar, şubenin online siparişleri. Stok sayımına,
+ * faturalara, FIFO'ya ve mal maliyetine yazmaz. Şubenin geçiş günü boşken (kasa ModPOS ya da gün seçilmemiş) null: tahmin yok.
  */
 
 export interface StockEstimateData {
   /** İş günü (05:00 kuralı) */
   today: string;
-  /** AsilPOS'a geçiş günü (Marina) */
+  /** AsilPOS'a geçiş günü (şubenin) */
   switchDay: string;
   /** AsilPOS satışlarının sayıldığı ilk gün */
   asilposFrom: string;
@@ -59,13 +58,13 @@ export interface StockEstimateData {
 }
 
 /**
-/**
- * Marina'nın tahmini stoğu; geçiş günü yoksa null. `asOf` (YYYY-MM-DD) verilirse tahmin o günün sonundaki stoktur: o
+ * Şubenin tahmini stoğu; geçiş günü yoksa null. `asOf` (YYYY-MM-DD) verilirse tahmin o günün sonundaki stoktur: o
  * ayın sayımı başlangıç sayılmaz (yalnız önceki ayların), dönem o güne kadar. Kaçak raporu (docs/RAPORLAR.md) ayın son
  * günüyle okur ve ayın sayımıyla karşılaştırır. `leadDays`: eşik önerisinin tedarik süresi (Tahmini stok › Tedarik
  * süresi; verilmezse DEFAULT_LEAD_DAYS)
  */
 export async function loadStockEstimate(
+  branchId: string,
   db: DB = getDb(),
   now: Date = new Date(),
   opts: { asOf?: string; leadDays?: number } = {},
@@ -94,16 +93,16 @@ export async function loadStockEstimate(
     db
       .select({ month: s.stockCounts.month, ingredientId: s.stockCounts.ingredientId, qty: s.stockCounts.qty, factor: s.stockCounts.factor })
       .from(s.stockCounts)
-      .where(eq(s.stockCounts.branchId, STOCK_ESTIMATE_BRANCH)),
+      .where(eq(s.stockCounts.branchId, branchId)),
     db
       .select({ ingredientId: s.stockThresholds.ingredientId, qty: s.stockThresholds.qty })
       .from(s.stockThresholds)
-      .where(eq(s.stockThresholds.branchId, STOCK_ESTIMATE_BRANCH)),
+      .where(eq(s.stockThresholds.branchId, branchId)),
   ]);
   const settings = settingsAt(settingsFromRows(settingRows), settingVersions, today.slice(0, 7));
   // Tahmin Marina'nın AsilPOS gün sonlarıyla: Marina'nın kasası AsilPOS değilse tahmin yok (öteki kasalar için tahmin ayrı
   // dilim; docs/SUBE.md › Sırada ne var). Geçiş günü Marina'nın şube ayarından (switchDayOf; çok şube)
-  const switchDay = await switchDayOf(STOCK_ESTIMATE_BRANCH, db);
+  const switchDay = await switchDayOf(branchId, db);
   if (!switchDay) return null;
 
   // AsilPOS'un sayıldığı ilk gün: geçiş ayında Marina'nın ModPOS listesi varsa onun son gününden sonra (veri kümesiyle
@@ -112,7 +111,7 @@ export async function loadStockEstimate(
   const switchList = await db
     .select({ month: s.salesLines.month, branchId: s.salesLines.branchId })
     .from(s.salesLines)
-    .where(and(eq(s.salesLines.month, switchMonth), eq(s.salesLines.branchId, STOCK_ESTIMATE_BRANCH)))
+    .where(and(eq(s.salesLines.month, switchMonth), eq(s.salesLines.branchId, branchId)))
     .limit(1);
   // Ayın satış listesinin son günü integration_state'te (src/server/actions/sales.ts writeCoverage; veri kümesi de oradan
   // okur, src/server/data/dataset.ts): settings'te aranırsa hep boş kalır ve "AsilPOS satışları şu günden beri" yanlış görünür.
@@ -123,26 +122,26 @@ export async function loadStockEstimate(
     .from(s.integrationState)
     .where(inArray(s.integrationState.key, [SALES_COVERAGE_KEY, SALES_COVERAGE_BRANCH_KEY]));
   const stored = (key: string) => coverageRows.find((r) => r.key === key)?.value;
-  const coverage = readCoverage(stored(SALES_COVERAGE_KEY), stored(SALES_COVERAGE_BRANCH_KEY), STOCK_ESTIMATE_BRANCH);
+  const coverage = readCoverage(stored(SALES_COVERAGE_KEY), stored(SALES_COVERAGE_BRANCH_KEY), branchId);
   // Tahminin şubesi burada AsilPOS'un şubesidir (switchDay yalnız öyleyse dolu)
-  const asilposFrom = asilposSalesCountFrom(switchDay, switchList, coverage, STOCK_ESTIMATE_BRANCH) ?? switchDay;
+  const asilposFrom = asilposSalesCountFrom(switchDay, switchList, coverage, branchId) ?? switchDay;
 
   // Dönem en erken AsilPOS'un sayıldığı ilk günde başlar (öncesi "AsilPOS öncesi sayım"): okumalar oradan bugüne
   const range = (col: PgColumn) => and(gte(col, asilposFrom), lte(col, today));
   // Online siparişin ayları: dönem en erken AsilPOS'un sayıldığı ilk günde, ortalamanın penceresi dünden geriye
   // AVG_DAYS gün önce başlar; hangisi eskiyse onun ayından bu aya (gerekenleri ve eksikleri saf hesap ayırır)
-  const branch = siteBranchOf(STOCK_ESTIMATE_BRANCH);
+  const branch = siteBranchOf(branchId);
   const onlineOn = Boolean(siteLinkSecret()) && branch !== null;
   const onlineFrom = [asilposFrom, addDays(today, -AVG_DAYS)].reduce((a, b) => (b < a ? b : a));
   const [days, sales, panelWaste, ikram, purchases, closed, onlineRecords] = await Promise.all([
     db
       .select({ date: s.posDayReports.date })
       .from(s.posDayReports)
-      .where(and(eq(s.posDayReports.branchId, STOCK_ESTIMATE_BRANCH), range(s.posDayReports.date))),
+      .where(and(eq(s.posDayReports.branchId, branchId), range(s.posDayReports.date))),
     db
       .select({ date: s.posDailySales.date, posName: s.posDailySales.posName, productId: s.posDailySales.productId, isService: s.posDailySales.isService, qty: s.posDailySales.qty })
       .from(s.posDailySales)
-      .where(and(eq(s.posDailySales.branchId, STOCK_ESTIMATE_BRANCH), range(s.posDailySales.date))),
+      .where(and(eq(s.posDailySales.branchId, branchId), range(s.posDailySales.date))),
     db
       .select({
         date: s.wasteEntries.date,
@@ -154,10 +153,10 @@ export async function loadStockEstimate(
         factor: s.wasteEntries.factor,
       })
       .from(s.wasteEntries)
-      .where(and(eq(s.wasteEntries.branchId, STOCK_ESTIMATE_BRANCH), range(s.wasteEntries.date))),
-    loadAsilposIkram(db, singleTill(STOCK_ESTIMATE_BRANCH, switchDay), { from: asilposFrom, to: today }, STOCK_ESTIMATE_BRANCH),
-    receiptLots(db, asilposFrom, today),
-    closedDaysBetween(asilposFrom, addDays(today, -1), db, STOCK_ESTIMATE_BRANCH),
+      .where(and(eq(s.wasteEntries.branchId, branchId), range(s.wasteEntries.date))),
+    loadAsilposIkram(db, singleTill(branchId, switchDay), { from: asilposFrom, to: today }, branchId),
+    receiptLots(db, asilposFrom, today, branchId),
+    closedDaysBetween(asilposFrom, addDays(today, -1), db, branchId),
     onlineOn && branch ? loadBranchSiteSales(branch, onlineMonthsNeeded(onlineFrom, today, 0), db) : Promise.resolve([]),
   ]);
 
@@ -172,6 +171,7 @@ export async function loadStockEstimate(
   const listed: EstimateIngredient[] = ingredients.filter((i) => isCountable(i, inActiveRecipe.has(i.id)));
 
   const estimate = estimateStock({
+    branchId,
     today,
     asilposFrom,
     receivedDays: days.map((d) => d.date),
@@ -194,11 +194,11 @@ export async function loadStockEstimate(
 }
 
 /**
- * Marina'ya geldiği işaretli faturaların hammaddeye düşen miktarları, fatura ve hammadde başına (kendi biriminde; iade
+ * Şubeye geldiği işaretli faturaların hammaddeye düşen miktarları, fatura ve hammadde başına (kendi biriminde; iade
  * faturasında eksi). Süzgeç stok değerlemenin partileriyle aynı: Paraşüt kaleminin bağlantısı, kafe dışı fatura ve
  * çarpanı şüpheli kalem girmez (src/server/data/purchase-lots-query.ts).
  */
-async function receiptLots(db: DB, from: string, to: string) {
+async function receiptLots(db: DB, from: string, to: string, branchId: string) {
   const bl = s.parasutBillLines;
   const inv = s.invoices;
   const ln = s.parasutProductLinks;
@@ -216,7 +216,7 @@ async function receiptLots(db: DB, from: string, to: string) {
       and(
         // Faturanın şubesi tek kaynak (invoices.branch_id; docs/SUBE.md › Faturanın şubesi): işletme geneli ve şubesi
         // seçilmemiş fatura hiçbir şubenin tahminine girmez
-        eq(inv.branchId, STOCK_ESTIMATE_BRANCH),
+        eq(inv.branchId, branchId),
         gte(inv.date, from),
         lte(inv.date, to),
         notInArray(inv.category, SEPARATE_CATEGORIES),
@@ -227,19 +227,51 @@ async function receiptLots(db: DB, from: string, to: string) {
   return rows.filter((r) => Number.isFinite(r.qty));
 }
 
-/** Kartın verisi (Genel bakış, Bugün): Marina ya da "Tümü" seçiliyken ve kritik kalem varsa; yoksa null */
-export interface StockAlertData {
-  items: StockAlertItem[];
-  more: number;
-  total: number;
+/**
+ * Tahmini stok ekranının, Kaçak raporunun ve asistanın şubesi (şube başına, docs/STOK-TAHMINI.md): seçili şube; tek kasa
+ * açıksa o; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa şube sorulur (`ask`; Stok sayımı'yla aynı kural,
+ * `defaultTill`). Şubesine kilitli personelin seçimi zaten kendi şubesidir.
+ */
+export type StockBranchPick = { id: string; name: string } | { ask: true; tills: { id: string; name: string }[] };
+
+export async function pickStockBranch(db: DB = getDb()): Promise<StockBranchPick> {
+  const [scope, branches] = await Promise.all([currentBranchScope(), listBranches(db)]);
+  const id = defaultTill(scope, branches);
+  if (id === null) return { ask: true, tills: tillBranches(branches).map((b) => ({ id: b.id, name: b.name })) };
+  return { id, name: branches.find((b) => b.id === id)?.name ?? id };
 }
 
+/** Kartın satırı: hangi şubenin malzemesi (tek şubede null) */
+export type StockAlertCardItem = StockAlertItem & { branch: string | null };
+
+/** Kartın verisi (Genel bakış, Bugün): kritik kalem varsa; yoksa null */
+export interface StockAlertData {
+  items: StockAlertCardItem[];
+  more: number;
+  total: number;
+  /** Kartın altındaki şube adı: "Marina", birden çok şubede "Tuzla ve Marina" */
+  label: string;
+}
+
+/**
+ * Kart seçime göre: şube seçiliyken şubenin; "Tümü"de geçiş günü seçilmiş bütün kasaların kritik kalemleri (satırda şube
+ * adıyla). Online kanal seçiliyken (kanalın stoğu yoktur) hiçbir şey okunmaz. Tahmini olmayan şube (geçiş günü yok)
+ * karta girmez.
+ */
 export async function loadStockAlert(): Promise<StockAlertData | null> {
-  // Tuzla ve online kanal seçiliyken (Tuzla'ya kilitli personelde de) hiçbir şey okunmaz
-  if (!showsStockEstimate(await currentBranchScope())) return null;
-  const data = await loadStockEstimate();
-  if (!data || !data.estimate.critical.length) return null;
-  return { ...stockAlertItems(data.estimate.critical), total: data.estimate.critical.length };
+  const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+  const tills = tillBranches(branches);
+  const chosen = scope === ALL_BRANCHES ? tills : tills.filter((b) => b.id === scope);
+  if (!chosen.length) return null;
+  const reads = await Promise.all(chosen.map(async (b) => ({ name: b.name, data: await loadStockEstimate(b.id) })));
+  const withData = reads.flatMap((r) => (r.data && r.data.estimate.critical.length ? [{ name: r.name, critical: r.data.estimate.critical }] : []));
+  if (!withData.length) return null;
+  const many = withData.length > 1;
+  const total = withData.reduce((n, r) => n + r.critical.length, 0);
+  const items = withData.flatMap((r) => stockAlertItems(r.critical).items.map((i) => ({ ...i, branch: many ? r.name : null }))).slice(0, 4);
+  const names = withData.map((r) => r.name);
+  const label = names.length > 1 ? `${names.slice(0, -1).join(", ")} ve ${names[names.length - 1]}` : names[0];
+  return { items, more: Math.max(0, total - items.length), total, label };
 }
 
 /** Faturanın şubesi kartının satırı (yönetici; tutar yok) */

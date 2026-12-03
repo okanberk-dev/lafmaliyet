@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { clearQuery, FilterChip, releaseScroll, SearchField, useQueryState, useQueryText } from "@/components/ui/filters";
 import { FloatingBar } from "@/components/ui/floating-bar";
-import { Field, Input, NumberInput, Select } from "@/components/ui/form";
+import { Field, NumberInput, Select } from "@/components/ui/form";
 import { EmptyState, InfoTip, Signed, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
@@ -39,7 +39,7 @@ import {
   type RoundingId,
 } from "@/lib/prices/bulk";
 import type { KasaName } from "@/lib/asilpos/kasa";
-import { branchBulkRows, effectiveFromText, effectiveLocalValue, parseEffectiveLocal } from "@/lib/prices/branch";
+import { branchBulkRows, effectiveChoiceText } from "@/lib/prices/branch";
 import { batchPosNote } from "@/lib/prices/pos";
 import type { SiteBranchPrice } from "@/lib/site-menu/schema";
 import { toMinor } from "@/lib/site-menu/slot";
@@ -49,6 +49,7 @@ import { applyBranchPrices, applyBulkPrices, undoPriceBatch } from "@/server/act
 import { FilterSheet, FilterSheetButton, FilterSummaryLine, SHEET_CHIP, SheetSection, SheetToggle } from "../filter-sheet";
 import { filterSummary } from "../filter-text";
 import { priceText } from "../price-text";
+import { EffectiveChoice, useEffectiveChoice } from "./effective-choice";
 import { filterBulkRows, parseCategoryParam, parseSizeParam, tabHref } from "./logic";
 
 type Kind = "percent" | "amount" | "suggested";
@@ -158,9 +159,9 @@ export function BulkEditor({
   // Şube: boşsa taban (Tümü: sitenin fiyatı ve kendi fiyatı olmayan her şube); seçilince bugünkü fiyat şubenin Geçerlilik
   // anındaki fiyatıdır ve yalnız siteye bağlı ürünler değişir
   const [branchId, setBranchId] = useState(branchPrice?.defaultBranch ?? "");
-  const [when, setWhen] = useState(() => (branchPrice ? effectiveLocalValue(branchPrice.defaultEffective) : ""));
+  const choice = useEffectiveChoice(branchPrice?.defaultEffective ?? "");
   const branch = branchPrice?.branches.find((b) => b.id === branchId) ?? null;
-  const effective = parseEffectiveLocal(when);
+  const effective = choice.effective;
   const effectiveAt = effective.ok ? Date.parse(effective.iso) : branchPrice ? Date.parse(branchPrice.defaultEffective) : 0;
   const baseRows = useMemo(
     () => (branch && branchPrice ? branchBulkRows(rows, { items: branchPrice.items, rows: branchPrice.rows, branch: branch.id, at: effectiveAt }) : rows),
@@ -274,17 +275,18 @@ export function BulkEditor({
     setLinkedRun(summary.linked > 0);
     const sent = { items, note };
     if (branch) {
-      if (!effective.ok) return void toast.error(effective.error);
-      const target = { branch: branch.id, effectiveFrom: effective.iso };
+      const at = choice.atSave();
+      if (!at.ok) return void toast.error(at.error);
+      const target = { branch: branch.id, effectiveFrom: at.iso };
       return start(async () => {
         const r = await applyBranchPrices({ ...target, ...sent });
         if (!r.ok) return void toast.error(r.error);
         const res = r.data;
-        const label = `${branch.name} · ${effectiveFromText(target.effectiveFrom)} · ${sent.note}`;
+        const label = `${branch.name} · ${effectiveChoiceText(at)} · ${sent.note}`;
         setOutcome({ kind: "branch", batchId: "", note: label, applied: res.applied.map((a) => ({ ...a, site: true, posPending: false })), failed: res.failed, skipped: [], target });
         setShowApplied(false);
         resetRule();
-        if (res.applied.length) toast.success(`${num(res.applied.length)} şube fiyatı yazıldı`, { description: `${branch.name}, ${effectiveFromText(target.effectiveFrom)}; AsilPOS o anda siteden alır` });
+        if (res.applied.length) toast.success(`${num(res.applied.length)} şube fiyatı yazıldı`, { description: `${branch.name}, ${effectiveChoiceText(at)}; AsilPOS o anda siteden alır` });
         else toast.error("Hiçbir şube fiyatı yazılmadı", { description: res.failed[0]?.reason });
       });
     }
@@ -387,9 +389,7 @@ export function BulkEditor({
         </Select>
       </Field>
       {branch ? (
-        <Field label="Geçerlilik" htmlFor="bulk-effective" error={effective.ok ? null : effective.error} hint="Varsayılan sonraki iş günü 05:00 (İstanbul).">
-          <Input id="bulk-effective" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="h-11 sm:h-9" />
-        </Field>
+        <EffectiveChoice id="bulk-effective" state={choice} compact />
       ) : null}
     </div>
   ) : null;
@@ -694,7 +694,7 @@ export function BulkEditor({
         description={(branch && effective.ok
           ? [
               `${note}.`,
-              `${locativeTR(branch.name)} ${effectiveFromText(effective.iso)} geçerli; taban (Tuzla) değişmez. Fiyatlar siteye kalem kalem yazılır, AsilPOS o anda siteden alır.`,
+              `${locativeTR(branch.name)} ${effectiveChoiceText(effective)} geçerli; taban (Tuzla) değişmez. Fiyatlar siteye kalem kalem yazılır, AsilPOS o anda siteden alır.`,
               "Anı gelmeden Şube fiyatı sekmesinden iptal edebilirsiniz.",
             ]
           : [
