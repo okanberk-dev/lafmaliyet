@@ -14,7 +14,7 @@ import { gunBasi } from "./asistan-ses/kayit";
  *   (tests/asistan-ses-fiyat-db.test.ts). Ürün ve kapsam başına tek bekleyen öneri: aynı ürüne yeni öneri gelirse bekleyen
  *   satır güncellenir (`surum` artar), yeni satır açılmaz.
  * - Kişi başı günlük sınır: bir İstanbul gününde en çok `GUNLUK_ONERI_SINIRI` farklı ürüne öneri (güncellenen satır yeni
- *   öneri sayılmaz). Sayma ve yazma kişiye özel danışma kilidiyle tek işlemde.
+ *   öneri sayılmaz). Sayma ve yazma tek işlemde, önce ürün + kapsam, sonra kişi danışma kilidiyle.
  * - Onaylar'da yönetici öneriyi görür; "Okundu" yalnız durumu değiştirir, fiyatı ürünün sayfasında kendisi değiştirir.
  */
 
@@ -41,6 +41,9 @@ export type FiyatOnerisiSonucu = { ok: true; id: number; guncellendi: boolean; s
 export async function fiyatOnerisiYaz(db: DB, g: FiyatOnerisiGirdisi, now: Date): Promise<FiyatOnerisiSonucu> {
   const t = s.fiyatOnerileri;
   return db.transaction(async (tx) => {
+    // İki kilit, her zaman bu sırayla (kilitlenme olmasın): ürün + kapsam (iki kişi aynı ürüne aynı anda öneri yazarsa
+    // ikincisi birincinin satırını görüp günceller; tekillik kuralına takılıp hata vermez), sonra kişi (günlük sınır)
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`fiyat-onerisi-urun:${g.productId}:${g.kapsam}`}))`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`fiyat-onerisi:${g.userId}`}))`);
     const [var_] = await tx
       .select({ id: t.id, surum: t.surum })

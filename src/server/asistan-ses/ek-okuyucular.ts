@@ -2,11 +2,13 @@ import "server-only";
 
 import { and, gte, lte } from "drizzle-orm";
 
+import { isAsilposDay } from "@/lib/asilpos/switch";
 import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, tillBranches } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { sesAyOzeti } from "@/lib/kisisel-ucret";
 import { costIncomplete, pctNum, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthSummary } from "@/lib/mcp/answers/month";
+import { switchDayFor } from "@/lib/pos/tills";
 import { todayTR } from "@/lib/reminders";
 import { logActivity } from "@/server/actions/log";
 import { runViaAsistanSes } from "@/server/activity-via";
@@ -24,6 +26,7 @@ import { getDb, schema as s } from "@/server/db";
 import { bekleyenFiyatOnerisiSayisi, fiyatOnerisiYaz, GUNLUK_ONERI_SINIRI } from "@/server/fiyat-onerileri";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { loadUpcoming } from "@/server/notify/digest";
+import { loadSwitchDays } from "@/server/pos/tills";
 import { loadSpecialDays } from "@/server/special-days";
 import { pendingByKindInScope } from "@/server/staff-requests/branch";
 
@@ -46,7 +49,8 @@ import { subeGorunumu, type SesKullanici } from "./kapi";
  * - onaylar: Bugün'ün Onaylar satırının sayımı (pendingByKindInScope), reçete önerileri ve fiyat önerileri;
  * - hatırlatıcılar: Ödemeler'in listesi (loadUpcoming), yalnız hatırlatıcı satırları; müdürde yalnız şubesininkiler;
  * - özel günler: Özel günler ekranının okuması (loadSpecialDays), başlık ve not okunmaz;
- * - neden düştü: kasa raporları (cashReportsBetween) ve AsilPOS'un gün gün ürün satışı (panel asistanının okuyucusu).
+ * - neden düştü: kasa raporları (cashReportsBetween) ve AsilPOS'un gün gün ürün satışı (panel asistanının okuyucusu,
+ *   geçiş gününden sonraki günler).
  * Fiyat önerisi yalnız fiyat_onerileri'ne yazar (src/server/fiyat-onerileri.ts) ve İşlem geçmişi'ne "Asistan fiyat
  * önerisi" satırı düşer; ürünün fiyatına dokunmaz.
  */
@@ -170,13 +174,25 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
       return rows.map((r) => ({ gun: r.date, sube: adOf.get(r.branchId) ?? r.branchId, zToplam: r.zTotal, fis: r.receipts, nakit: r.cash, kart: r.card, yemekKarti: r.mealCard, online: r.online, diger: r.other }));
     },
 
+    // Panel asistanının gunluk_satislar kuralı: yalnız kasası AsilPOS'a geçmiş şubeler ve geçiş gününden sonraki günler
+    // (öncesindeki deneme satırları sayılmaz). Kapsama hangi günlerin girdiğini hesap (nedenDustuHesapla) kasa günleriyle denetler
     urunSatislari: async (from, to) => {
-      const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-      const asilpos = tillBranches(branches).filter((b) => b.posSource === "asilpos" && (scope === ALL_BRANCHES || b.id === scope));
+      const [scope, branches, switchDays] = await Promise.all([currentBranchScope(), listBranches(), loadSwitchDays()]);
+      const asilpos = tillBranches(branches)
+        .filter((b) => scope === ALL_BRANCHES || b.id === scope)
+        .map((b) => ({ b, sw: switchDayFor(switchDays, b.id) }))
+        .filter((x): x is { b: (typeof x)["b"]; sw: string } => x.sw !== null);
       if (!asilpos.length) return null;
-      const rows = (await Promise.all(asilpos.map((b) => assistantReads.dailySales(from, to, b.id)))).flat();
-      const satis = rows.filter((r) => !r.isService).map((r) => ({ gun: r.date, urun: r.name, ciro: r.revenue }));
-      return satis.length ? satis : null;
+      const satislar = (
+        await Promise.all(
+          asilpos.map(async ({ b, sw }) => {
+            if (sw > to) return [];
+            const rows = await assistantReads.dailySales(from < sw ? sw : from, to, b.id);
+            return rows.filter((r) => !r.isService && isAsilposDay(r.date, sw)).map((r) => ({ gun: r.date, sube: b.name, urun: r.name, ciro: r.revenue }));
+          }),
+        )
+      ).flat();
+      return { subeler: asilpos.map((x) => x.b.name), satislar };
     },
 
     fiyatOnerisiYaz: async (g, now) => {

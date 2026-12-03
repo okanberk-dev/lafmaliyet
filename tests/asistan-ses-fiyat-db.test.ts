@@ -1,6 +1,6 @@
 // Asistanın fiyat önerisi gerçek Postgres'te (src/server/fiyat-onerileri.ts; docs/ASISTAN-SES.md › Fiyat önerisi):
 // öneri yalnız fiyat_onerileri'ne yazılır, ürünün fiyatı ve şube fiyatları DEĞİŞMEZ; aynı ürüne (ve kapsama) yeni öneri
-// bekleyen satırı günceller (tek satır, sürüm artar); kişi başı günlük sınır aynı anda gelen isteklerde de aşılmaz;
+// bekleyen satırı günceller (tek satır, sürüm artar; iki kişi aynı anda yazsa da); kişi başı günlük sınır aynı anda gelen isteklerde de aşılmaz;
 // "okundu" yalnız gösterilen sürümü kapatır ve fiyata dokunmaz; kapsamın bekleyenleri ve sayısı. Migration 0116 boş
 // veritabanına uygulanır.
 //
@@ -109,6 +109,24 @@ describe("Asistanın fiyat önerisi: yalnız öneri satırı, fiyat değişmez",
     const r = await fiyatOnerisiYaz(db, girdi(urunler[0]), now);
     assert.ok(r.ok && !r.guncellendi && r.id !== hedef.id, "yeni satır");
     assert.deepEqual(await fiyatlar(), once);
+  });
+
+  test("aynı ürüne ve kapsama iki kişi aynı anda öneri yazarsa ikisi de yazılır: biri açar, öbürü günceller (tekillik hatası yok)", async () => {
+    // Önceki bir gün: günlük sınır testinin sayımına girmesin
+    const now = new Date("2026-11-30T09:00:00Z");
+    const urun = urunler[GUNLUK_ONERI_SINIRI + 1];
+    for (let tur = 0; tur < 5; tur++) {
+      const kapsam = `yaris-${tur}`;
+      const sonuc = await Promise.all([
+        fiyatOnerisiYaz(db, girdi(urun, { kapsam, oneri: 130 }), now),
+        fiyatOnerisiYaz(db, girdi(urun, { kapsam, oneri: 135, userId: mudur, userName: "Müdür Ali" }), now),
+      ]);
+      assert.ok(sonuc.every((r) => r.ok), "ikisi de yazıldı");
+      assert.deepEqual(sonuc.map((r) => r.ok && r.guncellendi).sort(), [false, true]);
+      const satirlar = await db.select().from(s.fiyatOnerileri).where(eq(s.fiyatOnerileri.kapsam, kapsam));
+      assert.equal(satirlar.length, 1);
+      assert.equal(satirlar[0].surum, 2);
+    }
   });
 
   test("günlük sınır: aynı anda gelen isteklerde de kişi başı farklı ürün sınırı aşılmaz; güncelleme sayılmaz; ertesi gün açılır", async () => {

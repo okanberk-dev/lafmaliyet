@@ -151,8 +151,17 @@ export interface KasaGunuOku {
 
 export interface UrunSatisiOku {
   gun: string;
+  /** Şubenin adı (kasa günlerindeki adla aynı) */
+  sube: string;
   urun: string;
   ciro: number;
+}
+
+/** Kapsamın AsilPOS'lu şubelerinin gün gün ürün satışı (yalnız geçiş gününden sonraki günler) */
+export interface UrunSatislariOku {
+  /** Ürün satışı okunan şubeler (kasası AsilPOS'a geçmiş; o dönemde satırı olmasa da listede) */
+  subeler: string[];
+  satislar: UrunSatisiOku[];
 }
 
 export type FiyatYazSonucu = { ok: true; guncellendi: boolean } | { ok: false; mesaj: string };
@@ -175,8 +184,8 @@ export interface EkOkuyucular {
   hatirlaticilar(now: Date): Promise<HatirlaticiOku[]>;
   ozelGunler(now: Date): Promise<OzelGunOku[]>;
   kasaGunleri(from: string, to: string): Promise<KasaGunuOku[]>;
-  /** Gün gün ürün satışı (yalnız AsilPOS şubeleri); hiç yoksa null */
-  urunSatislari(from: string, to: string): Promise<UrunSatisiOku[] | null>;
+  /** Gün gün ürün satışı (yalnız AsilPOS şubeleri, geçiş gününden sonra); kapsamda AsilPOS'lu şube yoksa null */
+  urunSatislari(from: string, to: string): Promise<UrunSatislariOku | null>;
   /** Onaylar'a öneri satırı yazar (fiyata dokunmaz) */
   fiyatOnerisiYaz(g: { productId: number; urun: string; oneri: number; mevcutFiyat: number; gerekce: string }, now: Date): Promise<FiyatYazSonucu>;
 }
@@ -282,15 +291,19 @@ function faturalar(d: EkOkuyucular): SesAraci {
     run: async (raw, ctx) => {
       const args = raw as z.output<typeof faturalarInput>;
       const { baslangic, bitis } = aralik(args.baslangic, args.bitis, ctx.now, { maxDays: 92, varsayilanGun: 31 });
-      let rows = await d.faturalar(baslangic, bitis);
+      const rows = await d.faturalar(baslangic, bitis);
+      // İzin listesi: ad yalnız Paraşüt'ten gelen faturada. Tedarikçi araması (adaylar, tam eşleşme) yalnız onlarda yapılır;
+      // elle / Excel'le girilenler tedarikçiye göre hiç ayrılmaz (dönemin toplam sayısı), adları bu kanala çıkmaz
+      const elleGirilenAdet = rows.filter((r) => r.kaynak !== "parasut").length;
+      let parasut = rows.filter((r) => r.kaynak === "parasut");
       if (args.tedarikci) {
-        rows = rows.filter((r) => nameMatches(r.tedarikci, args.tedarikci!));
-        const adlar = [...new Set(rows.map((r) => ad(r.tedarikci)))];
+        parasut = parasut.filter((r) => nameMatches(r.tedarikci, args.tedarikci!));
+        const adlar = [...new Set(parasut.map((r) => ad(r.tedarikci)))];
         const tam = adlar.filter((a) => foldName(a) === foldName(args.tedarikci!));
-        if (adlar.length > 1 && tam.length !== 1) return { donem: { baslangic, bitis }, adaylar: adlar.slice(0, 8), bilgi: "Birden çok tedarikçi uyuyor." };
-        if (tam.length === 1) rows = rows.filter((r) => ad(r.tedarikci) === tam[0]);
+        if (adlar.length > 1 && tam.length !== 1) return { donem: { baslangic, bitis }, adaylar: adlar.slice(0, 8), bilgi: "Paraşüt faturalarında birden çok tedarikçi uyuyor." };
+        if (tam.length === 1) parasut = parasut.filter((r) => ad(r.tedarikci) === tam[0]);
       }
-      const parasut = rows.filter((r) => r.kaynak === "parasut").sort((a, b) => b.tarih.localeCompare(a.tarih) || b.tutar - a.tutar);
+      parasut.sort((a, b) => b.tarih.localeCompare(a.tarih) || b.tutar - a.tutar);
       const odenmemis = parasut.filter((r) => r.odenmedi);
       const byTedarikci = new Map<string, { tedarikci: string; adet: number; toplamTutar: number }>();
       for (const r of parasut) {
@@ -311,8 +324,8 @@ function faturalar(d: EkOkuyucular): SesAraci {
           ...(parasut.length > FATURA_EN_COK ? { kalanFatura: parasut.length - FATURA_EN_COK } : {}),
         },
         enCokFatura: [...byTedarikci.values()].sort((a, b) => b.toplamTutar - a.toplamTutar || a.tedarikci.localeCompare(b.tedarikci, "tr")).slice(0, 5),
-        elleGirilenAdet: rows.length - parasut.length,
-        bilgi: "Ad ve tutar yalnız Paraşüt'ten gelen tedarikçi faturalarında; elle girilenler yalnız sayı. Ayrıntı panelde Faturalar'da.",
+        elleGirilenAdet,
+        bilgi: "Ad ve tutar yalnız Paraşüt'ten gelen tedarikçi faturalarında; elle girilenler yalnız dönemin toplam sayısı (tedarikçiye göre ayrılmaz). Ayrıntı panelde Faturalar'da.",
         panelAdresi: "/panel/faturalar",
       };
     },
@@ -525,7 +538,8 @@ function onaylarBekleyen(d: EkOkuyucular): SesAraci {
       // Müdür Onaylar'da yalnız şubesinin kasa ve zayi / ikram isteklerini görür (karaoke, reçete ve fiyat önerisi yöneticinin)
       const personel = b.personel.filter((x) => yonetici || x.kind !== "karaoke-sil");
       const turler = [
-        ...personel.map((x) => ({ tur: KIND_LABEL[x.kind], adet: x.count, enEskiGun: x.oldestAt.slice(0, 10) })),
+        // En eskisinin İstanbul günü (ISO zaman damgası UTC: gece yarısından sonraki üç saat bir önceki günde kalırdı)
+        ...personel.map((x) => ({ tur: KIND_LABEL[x.kind], adet: x.count, enEskiGun: todayTR(new Date(x.oldestAt)) })),
         ...(yonetici && b.recete ? [{ tur: "Reçete önerisi", adet: b.recete, enEskiGun: null }] : []),
         ...(yonetici && b.fiyat ? [{ tur: "Fiyat önerisi", adet: b.fiyat, enEskiGun: null }] : []),
       ].sort((a, b2) => b2.adet - a.adet || a.tur.localeCompare(b2.tur, "tr"));
@@ -670,6 +684,12 @@ export interface NedenSonucu {
   olgular: NedenOlgusu[];
   kirilimYok: string[];
   gunSayisi: { onceki: number; simdi: number };
+  /**
+   * Ürün olgularının kapsadığı şubeler; ürün kırılımı yoksa null. Kasa raporu olan öteki şubeler de varsa ürün olgularının
+   * katkısı yalnız bu şubelerin farkına göredir (`urunKatkiTabani: "subeler"`)
+   */
+  urunSubeleri: string[] | null;
+  urunKatkiTabani: "toplam" | "subeler" | null;
 }
 
 /** En çok kaç olgu */
@@ -681,10 +701,12 @@ const yuzde1 = (oran: number) => Math.round(oran * 1000) / 10;
 /**
  * "Neden düştü"nün deterministik hesabı: önceki ve şimdiki dönemin toplamı, ve her boyutta (hafta günü, şube, ödeme
  * kanalı, ürün) anahtar başına fark ve farkın toplam farka katkısı. Olgular katkıya göre sıralı (toplamla aynı yönde en
- * büyük önce; eşitlikte mutlak fark, sonra ad). Neden yorumu yok: ajan olguları anlatır. Kanal ve ürün yalnız ciroda; ürün
- * yalnız iki dönemde de gün gün ürün satışı varsa; saat kırılımı kasada yok
+ * büyük önce; eşitlikte mutlak fark, sonra ad). Neden yorumu yok: ajan olguları anlatır. Kanal ve ürün yalnız ciroda; saat
+ * kırılımı kasada yok. Ürün kırılımı yalnız iki dönemde de kasa raporu olan HER günün ürün satışı gelmiş şubelerden
+ * (gün kümeleri aynı): geçiş gününden önceki ya da ürün satışı eksik günler bir dönemi yarım bırakıp sahte bir artış ya
+ * da düşüş gösterirdi. Ürün olgularının katkısı bu şubelerin kasa farkına göredir (hepsiyse toplam farka eşit)
  */
-export function nedenDustuHesapla(a: { simdi: NedenAraligi; onceki: NedenAraligi; donem: NedenDonemi; olcu: NedenOlcusu }, kasa: readonly KasaGunuOku[], urun: readonly UrunSatisiOku[] | null): NedenSonucu {
+export function nedenDustuHesapla(a: { simdi: NedenAraligi; onceki: NedenAraligi; donem: NedenDonemi; olcu: NedenOlcusu }, kasa: readonly KasaGunuOku[], urun: UrunSatislariOku | null): NedenSonucu {
   const icinde = (g: string, p: NedenAraligi) => g >= p.baslangic && g <= p.bitis;
   const deger = (k: KasaGunuOku) => (a.olcu === "ciro" ? k.zToplam : (k.fis ?? 0));
   const once = kasa.filter((k) => icinde(k.gun, a.onceki));
@@ -693,7 +715,7 @@ export function nedenDustuHesapla(a: { simdi: NedenAraligi; onceki: NedenAraligi
   const tS = r2(simdi.reduce((x, k) => x + deger(k), 0));
   const fark = r2(tS - tO);
   const olgular: NedenOlgusu[] = [];
-  const boyut = (boyutAdi: NedenOlgusu["boyut"], parca: (push: (anahtar: string, donem: "o" | "s", v: number) => void) => void) => {
+  const boyut = (boyutAdi: NedenOlgusu["boyut"], parca: (push: (anahtar: string, donem: "o" | "s", v: number) => void) => void, taban = fark) => {
     const m = new Map<string, { o: number; s: number }>();
     parca((anahtar, donem, v) => {
       const g = m.get(anahtar) ?? { o: 0, s: 0 };
@@ -703,7 +725,7 @@ export function nedenDustuHesapla(a: { simdi: NedenAraligi; onceki: NedenAraligi
     for (const [anahtar, v] of m) {
       const f = r2(v.s - v.o);
       if (f === 0) continue;
-      olgular.push({ boyut: boyutAdi, ad: anahtar, onceki: r2(v.o), simdi: r2(v.s), fark: f, katkiYuzde: fark === 0 ? null : yuzde1(f / fark) });
+      olgular.push({ boyut: boyutAdi, ad: anahtar, onceki: r2(v.o), simdi: r2(v.s), fark: f, katkiYuzde: taban === 0 ? null : yuzde1(f / taban) });
     }
   };
   const her = (fn: (k: KasaGunuOku, donem: "o" | "s") => void) => {
@@ -713,6 +735,8 @@ export function nedenDustuHesapla(a: { simdi: NedenAraligi; onceki: NedenAraligi
   if (a.donem !== "gun") boyut("gün", (push) => her((k, dn) => push(haftaGunu(k.gun), dn, deger(k))));
   if (new Set(kasa.map((k) => k.sube)).size > 1) boyut("şube", (push) => her((k, dn) => push(k.sube, dn, deger(k))));
   const kirilimYok = ["saat: kasa saatlik satış göndermiyor"];
+  let urunSubeleri: string[] | null = null;
+  let urunKatkiTabani: NedenSonucu["urunKatkiTabani"] = null;
   if (a.olcu === "ciro") {
     boyut("kanal", (push) =>
       her((k, dn) => {
@@ -723,14 +747,33 @@ export function nedenDustuHesapla(a: { simdi: NedenAraligi; onceki: NedenAraligi
         push("diğer", dn, k.diger);
       }),
     );
-    const uO = (urun ?? []).filter((u) => icinde(u.gun, a.onceki));
-    const uS = (urun ?? []).filter((u) => icinde(u.gun, a.simdi));
-    if (uO.length && uS.length)
-      boyut("ürün", (push) => {
-        for (const u of uO) push(u.urun, "o", u.ciro);
-        for (const u of uS) push(u.urun, "s", u.ciro);
-      });
-    else kirilimYok.push("ürün: bu dönemde gün gün ürün satışı yok (yalnız AsilPOS kasası gönderir)");
+    // Şube başına: iki dönemde de kasa raporu olan günlerle ürün satışı olan günler aynı mı
+    const gunler = (xs: readonly { gun: string; sube: string }[], sube: string, p: NedenAraligi) => new Set(xs.filter((x) => x.sube === sube && icinde(x.gun, p)).map((x) => x.gun));
+    const ayni = (x: Set<string>, y: Set<string>) => x.size > 0 && x.size === y.size && [...x].every((g) => y.has(g));
+    const kasaSubeleri = [...new Set(kasa.map((k) => k.sube))];
+    const adaySubeler = (urun?.subeler ?? []).filter((sb) => kasaSubeleri.includes(sb));
+    const tam = adaySubeler.filter((sb) => [a.onceki, a.simdi].every((p) => ayni(gunler(kasa, sb, p), gunler(urun!.satislar, sb, p)))).sort((x, y) => x.localeCompare(y, "tr"));
+    const eksik = adaySubeler.filter((sb) => !tam.includes(sb)).sort((x, y) => x.localeCompare(y, "tr"));
+    if (tam.length) {
+      const tamda = (xs: readonly KasaGunuOku[]) => xs.filter((k) => tam.includes(k.sube)).reduce((x, k) => x + k.zToplam, 0);
+      const herkes = kasaSubeleri.every((sb) => tam.includes(sb));
+      const taban = herkes ? fark : r2(tamda(simdi) - tamda(once));
+      urunSubeleri = tam;
+      urunKatkiTabani = herkes ? "toplam" : "subeler";
+      boyut(
+        "ürün",
+        (push) => {
+          for (const u of urun!.satislar) {
+            if (!tam.includes(u.sube)) continue;
+            if (icinde(u.gun, a.onceki)) push(u.urun, "o", u.ciro);
+            else if (icinde(u.gun, a.simdi)) push(u.urun, "s", u.ciro);
+          }
+        },
+        taban,
+      );
+    }
+    if (!urun || !adaySubeler.length) kirilimYok.push("ürün: bu dönemde gün gün ürün satışı yok (yalnız AsilPOS kasası gönderir)");
+    else if (eksik.length) kirilimYok.push(`ürün: ${eksik.join(", ")} için bazı günlerin ürün satışı yok (AsilPOS'a geçişten önceki ya da ürün satışı gelmemiş günler)`);
   } else kirilimYok.push("kanal ve ürün: yalnız ciroda");
   const yonlu = (o: NedenOlgusu) => (fark === 0 ? Math.abs(o.fark) : fark < 0 ? -o.fark : o.fark);
   olgular.sort((x, y) => yonlu(y) - yonlu(x) || Math.abs(y.fark) - Math.abs(x.fark) || x.boyut.localeCompare(y.boyut, "tr") || x.ad.localeCompare(y.ad, "tr"));
@@ -740,6 +783,8 @@ export function nedenDustuHesapla(a: { simdi: NedenAraligi; onceki: NedenAraligi
     olgular: olgular.slice(0, NEDEN_OLGU_EN_COK),
     kirilimYok,
     gunSayisi: { onceki: new Set(once.map((k) => k.gun)).size, simdi: new Set(simdi.map((k) => k.gun)).size },
+    urunSubeleri,
+    urunKatkiTabani,
   };
 }
 
@@ -773,7 +818,8 @@ function nedenDustu(d: EkOkuyucular): SesAraci {
         kirilimYok: r.kirilimYok,
         bilgi:
           "Olgular hesaptır, neden değildir: katkı, farkın ne kadarının o kalemden geldiğini söyler. Boyutlar birbirine eklenmez. İki dönemde kasa raporu olan gün sayısı farklıysa fark eksik günden de gelebilir." +
-          (r.gunSayisi.onceki !== r.gunSayisi.simdi ? ` Önceki dönemde ${r.gunSayisi.onceki}, bu dönemde ${r.gunSayisi.simdi} günün raporu var.` : ""),
+          (r.gunSayisi.onceki !== r.gunSayisi.simdi ? ` Önceki dönemde ${r.gunSayisi.onceki}, bu dönemde ${r.gunSayisi.simdi} günün raporu var.` : "") +
+          (r.urunKatkiTabani === "subeler" ? ` Ürün olguları yalnız ${r.urunSubeleri!.map((x) => ad(x)).join(", ")} satışıdır; katkıları yalnız bu şubelerin farkına göredir.` : ""),
         panelAdresi: "/panel/kasa",
       };
     },

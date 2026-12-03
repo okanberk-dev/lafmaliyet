@@ -29,6 +29,7 @@ import {
   type EkOkuyucular,
   type KasaGunuOku,
   type UrunOku,
+  type UrunSatislariOku,
   type UrunSatisiOku,
 } from "../src/server/asistan-ses/ek-araclar";
 import { elevenLabsAraclari } from "../src/server/asistan-ses/elevenlabs";
@@ -107,7 +108,8 @@ function okuyucular(rol: Role, w: Dunya): EkOkuyucular {
     bekleyenOnaylar: async () => ({
       personel: [
         { kind: "kasa-duzeltme", count: 2, oldestAt: "2026-11-30T08:00:00.000Z" },
-        { kind: "karaoke-sil", count: 1, oldestAt: "2026-12-01T20:00:00.000Z" },
+        // İstanbul'da 2 Aralık 00:30 (UTC'de hâlâ 1 Aralık)
+        { kind: "karaoke-sil", count: 1, oldestAt: "2026-12-01T21:30:00.000Z" },
       ],
       recete: 3,
       fiyat: 1,
@@ -128,7 +130,7 @@ function okuyucular(rol: Role, w: Dunya): EkOkuyucular {
       { baslangic: "2026-10-01", bitis: "2026-10-02", tur: "kampanya", etki: 0.1, sube: null },
     ],
     kasaGunleri: async () => KASA,
-    urunSatislari: async () => URUN_SATIS,
+    urunSatislari: async () => ({ subeler: ["Doğu"], satislar: URUN_SATIS }),
     fiyatOnerisiYaz: async (g) => {
       if (w.sinirDoldu) return { ok: false, mesaj: "Bugün en çok 10 farklı ürüne fiyat önerisi yazılabilir" };
       const var_ = w.oneriler.findIndex((o) => o.productId === g.productId);
@@ -147,7 +149,7 @@ const tumAraclar = () => sesAraclari(new Proxy({}, { get: () => () => ({}) }) as
 const yeniDunya = (): Dunya => ({ fiyatlar: new Map(URUNLER.map((u) => [u.id, u.fiyat])), oneriler: [], sinirDoldu: false, subeler: [] });
 
 // "Neden düştü" örneği: önceki hafta her gün 10.000 ₺; bu hafta Cumartesi −4.000, Pazar −1.000 (toplam −5.000). Kanal:
-// kart −4.500, nakit −500. Ürün: Latte M −3.000, Cookie −500, Tiramisu +200
+// kart −4.500, nakit −500. Ürün (her günün ürün satışı var): Latte M −3.000, Cookie −500, Tiramisu +200
 const onceki = ["2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23"];
 const simdi = ["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"];
 const gun = (g: string, z: number, kart: number, nakit: number): KasaGunuOku => ({ gun: g, sube: "Doğu", zToplam: z, fis: Math.round(z / 100), nakit, kart, yemekKarti: 0, online: 0, diger: 0 });
@@ -155,14 +157,18 @@ const KASA: KasaGunuOku[] = [
   ...onceki.map((g) => gun(g, 10_000, 6_000, 4_000)),
   ...simdi.map((g) => (g === "2026-11-28" ? gun(g, 6_000, 2_000, 4_000) : g === "2026-11-29" ? gun(g, 9_000, 5_500, 3_500) : gun(g, 10_000, 6_000, 4_000))),
 ];
+const satis = (g: string, urun: string, ciro: number, sube = "Doğu"): UrunSatisiOku => ({ gun: g, sube, urun, ciro });
 const URUN_SATIS: UrunSatisiOku[] = [
-  { gun: "2026-11-21", urun: "Latte M", ciro: 5_000 },
-  { gun: "2026-11-21", urun: "Cookie", ciro: 1_000 },
-  { gun: "2026-11-21", urun: "Tiramisu", ciro: 800 },
-  { gun: "2026-11-28", urun: "Latte M", ciro: 2_000 },
-  { gun: "2026-11-28", urun: "Cookie", ciro: 500 },
-  { gun: "2026-11-28", urun: "Tiramisu", ciro: 1_000 },
+  // Öteki günler iki dönemde aynı (fark yok)
+  ...[...onceki, ...simdi].filter((g) => g !== "2026-11-21" && g !== "2026-11-28").map((g) => satis(g, "Latte M", 1_000)),
+  satis("2026-11-21", "Latte M", 5_000),
+  satis("2026-11-21", "Cookie", 1_000),
+  satis("2026-11-21", "Tiramisu", 800),
+  satis("2026-11-28", "Latte M", 2_000),
+  satis("2026-11-28", "Cookie", 500),
+  satis("2026-11-28", "Tiramisu", 1_000),
 ];
+const URUN: UrunSatislariOku = { subeler: ["Doğu"], satislar: URUN_SATIS };
 
 // ---------------------------------------------------------------- Kapı dünyası (araçlar gerçekten çalışır)
 
@@ -380,15 +386,18 @@ test("rol: müdür yalnız kendi şubesi; başka şube ve 'hepsi' 403; ad verilm
 const YASAK_METIN = /41\.?234|Ahmet|Selin|avans|Avans|9\.?876|Muhtasar|Efe|Yönetici Ayşe|Müdür Ali/;
 
 test("gizlilik: her yeni aracın ses yanıtında kişisel ücret, serbest metin, kasa çıkışı ve izin listesi dışı ad + tutar yok", async () => {
-  for (const ad of YENI) {
-    for (const uid of [1, 2]) {
+  // Gövdesiz çağrıya ek olarak arama girdili çağrılar (faturalarda tedarikçi araması adaylar üretir)
+  const cagrilar: [string, Record<string, unknown>][] = [...YENI.map((ad): [string, Record<string, unknown>] => [ad, GOVDE[ad] ?? {}]), ["faturalar", { tedarikci: "ah" }], ["faturalar", { tedarikci: "Ahmet" }], ["faturalar", { tedarikci: "Ahmet Usta Avans" }]];
+  for (const [ad, govde] of cagrilar) {
+    for (const uid of [1, 2, 3]) {
       const rol = KISILER[uid].role;
       const k = kapi();
-      const res = await aracIstegi(imzali(uid, GOVDE[ad] ?? {}), ad, k.deps);
+      const res = await aracIstegi(imzali(uid, govde), ad, k.deps);
       if (res.status === 403) continue;
       const body = (await res.json()) as { tamam: boolean; veri: unknown };
       assert.equal(body.tamam, true, `${rol} ${ad}`);
-      const text = JSON.stringify(body.veri);
+      // Bütün yanıt (kapı adayları üst düzeye de koyar)
+      const text = JSON.stringify(body);
       assert.doesNotMatch(text, YASAK_METIN, `${rol} ${ad}`);
       for (const key of anahtarlar(body.veri)) {
         assert.equal(kisiselAlanMi(key), false, `${ad}: kişisel alan ${key}`);
@@ -439,6 +448,19 @@ test("gizlilik: faturalarda ad + tutar yalnız Paraşüt'ten gelende; elle giril
   assert.doesNotMatch(JSON.stringify(veri), /Ahmet|41\.?234/);
   const tek = await oku({ baslangic: "2026-11-01", bitis: "2026-11-30", tedarikci: "kaldi" });
   assert.equal((tek.veri.parasut as { adet: number }).adet, 1);
+  // Tedarikçi araması yalnız Paraşüt faturalarında: elle girilenin adı adaylara ve yanıta çıkmaz, sayısı tedarikçiye göre ayrılmaz
+  // "ah" hem "Kaldi Kahve"ye hem elle girilen "Ahmet Usta Avans"a uyar: aday listesi açılmaz, yalnız Paraşüt'teki tek tedarikçi
+  const aday = await oku({ baslangic: "2026-11-01", bitis: "2026-11-30", tedarikci: "ah" });
+  assert.equal(aday.adaylar, undefined);
+  assert.equal("adaylar" in aday.veri, false);
+  assert.deepEqual((aday.veri.parasut as { faturalar: { tedarikci: string }[] }).faturalar.map((f) => f.tedarikci), ["Kaldi Kahve"]);
+  assert.doesNotMatch(JSON.stringify(aday), /Ahmet|Avans|41\.?234/);
+  const elle = await oku({ baslangic: "2026-11-01", bitis: "2026-11-30", tedarikci: "Ahmet Usta Avans" });
+  assert.equal((elle.veri.parasut as { adet: number }).adet, 0);
+  assert.equal(elle.veri.elleGirilenAdet, 1, "dönemin toplamı");
+  assert.doesNotMatch(JSON.stringify(elle), /Ahmet|Avans|41\.?234/);
+  const kaldiyla = await oku({ baslangic: "2026-11-01", bitis: "2026-11-30", tedarikci: "Kaldi Kahve" });
+  assert.equal(kaldiyla.veri.elleGirilenAdet, 1, "tedarikçi seçilse de elle girilenler dönemin toplam sayısı");
   // Aralık kuralı: en çok 92 gün, bugünden sonrası yok
   const uzun = (await (await aracIstegi(imzali(3, { baslangic: "2026-01-01", bitis: "2026-11-30" }), "faturalar", kapi().deps)).json()) as { tamam: boolean };
   assert.equal(uzun.tamam, false);
@@ -480,7 +502,7 @@ test("onaylar_bekleyen: müdüre karaoke, reçete ve fiyat önerisi yok; yöneti
 test("neden_dustu: örnek veriyle toplam ve olgular katkıya göre doğru sıralanır (deterministik)", () => {
   const a = nedenAraliklari("hafta", "2026-11-30");
   assert.deepEqual(a, { simdi: { baslangic: "2026-11-24", bitis: "2026-11-30" }, onceki: { baslangic: "2026-11-17", bitis: "2026-11-23" } });
-  const r = nedenDustuHesapla({ ...a, donem: "hafta", olcu: "ciro" }, KASA, URUN_SATIS);
+  const r = nedenDustuHesapla({ ...a, donem: "hafta", olcu: "ciro" }, KASA, URUN);
   assert.deepEqual(r.toplam, { onceki: 70000, simdi: 65000, fark: -5000, degisimYuzde: -7.1 });
   assert.equal(r.yon, "düştü");
   assert.deepEqual(
@@ -498,9 +520,11 @@ test("neden_dustu: örnek veriyle toplam ve olgular katkıya göre doğru sıral
   assert.deepEqual(r.gunSayisi, { onceki: 7, simdi: 7 });
   assert.ok(r.kirilimYok.some((x) => x.startsWith("saat")), "saat kırılımı yok");
   // Aynı girdi aynı çıktı (sıra karışık verilse de)
-  assert.deepEqual(nedenDustuHesapla({ ...a, donem: "hafta", olcu: "ciro" }, [...KASA].reverse(), [...URUN_SATIS].reverse()), r);
+  assert.deepEqual(nedenDustuHesapla({ ...a, donem: "hafta", olcu: "ciro" }, [...KASA].reverse(), { subeler: ["Doğu"], satislar: [...URUN_SATIS].reverse() }), r);
   // Fiş ölçüsünde kanal ve ürün yok
-  const fis = nedenDustuHesapla({ ...a, donem: "hafta", olcu: "fis" }, KASA, URUN_SATIS);
+  assert.deepEqual([r.urunSubeleri, r.urunKatkiTabani], [["Doğu"], "toplam"]);
+  assert.equal(r.kirilimYok.some((x) => x.startsWith("ürün")), false);
+  const fis = nedenDustuHesapla({ ...a, donem: "hafta", olcu: "fis" }, KASA, URUN);
   assert.deepEqual(new Set(fis.olgular.map((o) => o.boyut)), new Set(["gün"]));
   assert.equal(fis.toplam.fark, -50);
   // Dönem aralıkları
@@ -523,6 +547,51 @@ test("neden_dustu uçta: alan adları ölçüyle (ciroda okunur TL, fişte sayı
   assert.equal("farkFisOkunur" in tf, false, "fiş sayısı para değil");
   const ileri = (await (await aracIstegi(imzali(1, { tarih: "2026-12-30" }), "neden_dustu", kapi().deps)).json()) as { tamam: boolean };
   assert.equal(ileri.tamam, false);
+});
+
+test("neden_dustu: ürün satışı dönemin bütün kasa günlerini kapsamıyorsa (geçiş günü dönemi kesiyor) ürün olgusu yok", () => {
+  // Doğu'nun AsilPOS'a geçişi 22.11: önceki dönemde (19-25.11) ürün satışı yalnız 22-25.11'de. Latte M her gün %5 düşmüş;
+  // eksik günlerle kıyaslansa "arttı" görünürdü
+  const a = nedenAraliklari("hafta", "2026-12-02");
+  const tumGunler = [...Array(14)].map((_, i) => `2026-11-${String(19 + i).padStart(2, "0")}`.replace("2026-11-31", "2026-12-01").replace("2026-11-32", "2026-12-02"));
+  const kasa = tumGunler.map((g) => gun(g, g < "2026-11-26" ? 5_000 : 4_750, 3_000, 2_000));
+  const kismi: UrunSatislariOku = { subeler: ["Doğu"], satislar: tumGunler.filter((g) => g >= "2026-11-22").map((g) => satis(g, "Latte M", g < "2026-11-26" ? 5_000 : 4_750)) };
+  const r = nedenDustuHesapla({ ...a, donem: "hafta", olcu: "ciro" }, kasa, kismi);
+  assert.equal(r.yon, "düştü");
+  assert.equal(r.olgular.some((o) => o.boyut === "ürün"), false, "eksik günlü ürün kıyası olgu üretmez");
+  assert.equal(r.urunSubeleri, null);
+  assert.ok(r.kirilimYok.some((x) => /^ürün: Doğu için bazı günlerin ürün satışı yok/.test(x)), r.kirilimYok.join(" | "));
+  // Gün sonu gelmiş ama ürün satışı gelmemiş tek gün de yeter
+  const birGunEksik: UrunSatislariOku = { subeler: ["Doğu"], satislar: tumGunler.filter((g) => g !== "2026-11-29").map((g) => satis(g, "Latte M", 1_000)) };
+  assert.equal(nedenDustuHesapla({ ...a, donem: "hafta", olcu: "ciro" }, kasa, birGunEksik).urunSubeleri, null);
+  // Bütün günler varsa ürün olgusu doğru yönde
+  const tamGun: UrunSatislariOku = { subeler: ["Doğu"], satislar: tumGunler.map((g) => satis(g, "Latte M", g < "2026-11-26" ? 5_000 : 4_750)) };
+  const t = nedenDustuHesapla({ ...a, donem: "hafta", olcu: "ciro" }, kasa, tamGun);
+  assert.deepEqual(t.olgular.find((o) => o.boyut === "ürün"), { boyut: "ürün", ad: "Latte M", onceki: 35000, simdi: 33250, fark: -1750, katkiYuzde: 100 });
+});
+
+test("neden_dustu: \"Tümü\"de ürün kırılımı yalnız AsilPOS şubesini kapsıyorsa katkı o şubenin farkına göre; uçta bilgi notu söyler", async () => {
+  const a = nedenAraliklari("hafta", "2026-11-30");
+  // Batı ModPOS'ta (ürün satışı yok) ve −5.000 düştü; Doğu −1.000 (Latte M −1.000)
+  const bati = [...onceki.map((g) => ({ ...gun(g, 10_000, 6_000, 4_000), sube: "Batı" })), ...simdi.map((g) => ({ ...gun(g, g === "2026-11-28" ? 5_000 : 10_000, 6_000, 4_000), sube: "Batı" }))];
+  const dogu = [...onceki.map((g) => gun(g, 3_000, 2_000, 1_000)), ...simdi.map((g) => gun(g, g === "2026-11-28" ? 2_000 : 3_000, 2_000, 1_000))];
+  const urun: UrunSatislariOku = { subeler: ["Doğu"], satislar: [...onceki, ...simdi].map((g) => satis(g, "Latte M", g === "2026-11-28" ? 2_000 : 3_000)) };
+  const r = nedenDustuHesapla({ ...a, donem: "hafta", olcu: "ciro" }, [...bati, ...dogu], urun);
+  assert.equal(r.toplam.fark, -6000);
+  assert.deepEqual([r.urunSubeleri, r.urunKatkiTabani], [["Doğu"], "subeler"]);
+  assert.deepEqual(r.olgular.find((o) => o.boyut === "ürün"), { boyut: "ürün", ad: "Latte M", onceki: 21000, simdi: 20000, fark: -1000, katkiYuzde: 100 });
+  assert.equal(r.olgular.find((o) => o.boyut === "şube" && o.ad === "Batı")?.katkiYuzde, 83.3, "şube katkısı toplam farka göre");
+  // Uçta: bilgi notu ürün olgularının kapsamını söyler
+  const w = yeniDunya();
+  const k = kapi({ araclar: (kisi) => ekAraclar({ ...okuyucular(kisi.role, w), kasaGunleri: async () => [...bati, ...dogu], urunSatislari: async () => urun }) }, w);
+  const veri = ((await (await aracIstegi(imzali(1, { donem: "hafta", tarih: "2026-11-30" }), "neden_dustu", k.deps)).json()) as { veri: Record<string, unknown> }).veri;
+  assert.match(String(veri.bilgi), /Ürün olguları yalnız Doğu satışıdır; katkıları yalnız bu şubelerin farkına göredir/);
+});
+
+test("onaylar_bekleyen: en eskisinin günü İstanbul günü (gece yarısından sonraki istek bir önceki güne kaymaz)", async () => {
+  const veri = ((await (await aracIstegi(imzali(1), "onaylar_bekleyen", kapi().deps)).json()) as { veri: { turler: { tur: string; enEskiGun: string | null }[] } }).veri;
+  assert.equal(veri.turler.find((t) => t.tur === "Karaoke sayacı silme")?.enEskiGun, "2026-12-02");
+  assert.equal(veri.turler.find((t) => t.tur === "Kasa düzeltmesi")?.enEskiGun, "2026-11-30");
 });
 
 test("receteler, kaçak, stok, zayi: okunur biçim ve adaylar", async () => {
