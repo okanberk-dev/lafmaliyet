@@ -3,7 +3,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { siteBagli } from "@/lib/branch-features";
-import { branchesAfter, buildListedBody, listedFailureMessage, planListed, SITE_LISTED_PATH, type ListedBody } from "@/lib/site-menu/listed";
+import { branchesAfter, buildListedBody, listedFailureMessage, ownPricedBranches, planListed, SITE_LISTED_PATH, type ListedBody } from "@/lib/site-menu/listed";
 import type { PushFailure } from "@/lib/site-menu/push";
 import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { UserError } from "@/server/actions/util";
@@ -13,7 +13,7 @@ import { mirrorSiteBranches } from "@/server/menu/sale-items";
 import { siteLinkSecret } from "@/server/site-link";
 
 import { pullSoon } from "./push";
-import { callSite, lockMenu, readMenuSyncState, readSiteSnapshot, replaceSnapshotBranches, SiteRequestError } from "./sync";
+import { callSite, lockMenu, readBranchPrices, readMenuSyncState, readSiteSnapshot, replaceSnapshotBranches, SiteRequestError } from "./sync";
 
 /**
  * Siteyle şube üyeliği, sunucu (P5; kurallar src/lib/site-menu/listed.ts; tasarım docs/planlar/kasa-menu-panelden.md
@@ -55,9 +55,10 @@ export interface ListedWriteResult {
 }
 
 /**
- * Ürün kartı › Satıldığı şubeler › "Müşteri menüsünde de göster": ürünün bağlı olduğu kalemi `branch`'ın menüsüne koyar
- * (`listed: true`) ya da çıkarır. Çağıran yöneticiyi denetlemiştir. Ret (bayrak yok, ana şube, site şubesi değil,
- * bağsız ürün, tek şubeli kalem kuralı) siteye istek göndermeden UserError'dur.
+ * Ürün kartı › Satıldığı şubeler › "Müşteri menüsünde de göster" ve Menüde › "Bu şubede satılmasın / satılsın" (P10):
+ * ürünün bağlı olduğu kalemi `branch`'ın menüsüne koyar (`listed: true`) ya da çıkarır. Çağıran yöneticiyi denetlemiştir.
+ * Ret (bayrak yok, son şubeden çıkarma, fiyat bağı kuralı, site şubesi değil, bağsız ürün; src/lib/site-menu/listed.ts)
+ * siteye istek göndermeden UserError'dur.
  */
 export async function writeSiteListed(user: { name: string }, input: { productId: number; branch: string; listed: boolean }): Promise<ListedWriteResult> {
   const secret = siteLinkSecret();
@@ -78,7 +79,9 @@ export async function writeSiteListed(user: { name: string }, input: { productId
   const [state, snapshot] = await Promise.all([readMenuSyncState(), readSiteSnapshot()]);
   const item = snapshot.items.find((i) => i.id === product.siteMenuId) ?? null;
   const names = Object.fromEntries(branches.map((b) => [b.id, b.name]));
-  const plan = planListed({ item, branch: input.branch, listed: input.listed, homeBranch: state.homeBranch, writesListed: state.writesListed, names });
+  // Fiyat bağı kuralı (P10): kendi geçerli fiyatı olan şubeler sitenin şube fiyatı kopyasından (panelin Tuzla satırı kanıt değil)
+  const ownPriced = item ? ownPricedBranches(item, (await readBranchPrices()).rows, state.homeBranch, Date.now()) : [];
+  const plan = planListed({ item, branch: input.branch, listed: input.listed, homeBranch: state.homeBranch, writesListed: state.writesListed, names, ownPriced });
   if (plan.kind === "refuse") throw new UserError(plan.error);
   if (plan.kind === "none") {
     // Sitede zaten öyle: panelin satırı ayrışmışsa yine sitenin dediğine çekilir (kopya zaten sitenin)

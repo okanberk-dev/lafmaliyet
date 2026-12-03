@@ -21,6 +21,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   işte temizlik), CSP `connect-src` ElevenLabs. PEL-1 küçükleri: `menu_durumu` ve `vardiya` açıklaması bu kanala özel,
   süzgeçte ölü `notlar` / `aciklama` çıktı. **[Sahip]** Birleştirmeden sonra betik canlı hesapta (önce `--kuru`), Vercel'e
   `ELEVENLABS_PANEL_AGENT_ID` ve `ELEVENLABS_WEBHOOK_SECRET` (sensitive değil), yeniden yayın. Sıradaki: PEL-3 (sohbet ekranı).
+- **P10: ürün kartında menüden kaldır, kategori ve görünen ad** (2 Aralık; dal `p10-menuden-kaldir-kategori`; sürüm 0.17.0;
+  [docs/SITE-MENU.md](docs/SITE-MENU.md) › Ürün kartı › Menüde): "Menüde" kartı; bağlı üründe menüden kaldır / geri koy
+  (`archived`), müşteriye görünen ad (`name`) ve menü kategorisi (`categoryKey`) önce siteye, yanıtla kopya, satış kalemi ve
+  işaret; bağsız üründe ve sitesiz şubede panelin kaydı. Göç 0114 (yalnız ekleme, `sale_items.menu_removed_at`; kopyada
+  BEGIN…ROLLBACK denendi). "Bu şubede satılmasın" (tek şubeden kaldır) Menüde kartında, bağlı üründe Tuzla dahil; son
+  şubede reddedilir; fiyat bağı kuralı (Tuzla'dan çıkarma ve Tuzla satmazken ekleme öbür şubelerin kendi fiyatı varken).
 - **EL1 PEL-1: asistan araç arka ucu çekirdeği, kapalı** (2 Aralık; dal `el1-pel1-cekirdek`; sürüm artmaz, kullanıcıya dönük değil;
   sözleşme [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md), plan `lafmaliyet-ekler/el1-elevenlabs-plan.md` §10): `src/server/asistan-ses/`
   (imzalı oturum belirteci `AGENT_SESSION_SECRET`, kapı: `X-Agent-Secret` sabit sürede, kişi veritabanından yeniden okunur, rol

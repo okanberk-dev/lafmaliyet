@@ -20,6 +20,18 @@ açık; eski `{ enabled }` okunur), ikinci kilit `kapi.ts`'te. Kararlar: dil mod
 `eleven_flash_v2_5`; gizli değer varsa yalnız `--gizli-yenile` ile güncellenir (değeri okunamaz; ikinci çalıştırma yazmasın);
 işletme adı Ayarlar › Asistan'da (işletme profili yok). Testler `tests/asistan-ses-pel2.test.ts` (gerçek SDK + sahte fetch
 dahil), `tests/asistan-ses-kayit-db.test.ts`. Betik canlı hesapta çalıştırılmadı (ana oturum birleştirmeden sonra).
+## P10 (2 Aralık 2026): ürün kartında menüden kaldır, menü kategorisi ve görünen ad (dal p10-menuden-kaldir-kategori)
+
+Tasarım `kasa-menu-panelden.md` §8.3 (M-C2, M-E1), §2.4; site S4 (#317) ve S5 (#322) canlı. Saf kurallar
+`src/lib/site-menu/item-writes.ts`; sunucu `src/server/site-menu/item-writes.ts` (önce site, yanıtla `storeAnsweredItem`);
+eylemler `src/server/actions/urun-menusu.ts`; kart `src/app/panel/urunler/[id]/menu-card.tsx`. Satış kalemine yine yalnız
+`src/server/menu/sale-items.ts` yazar (`mirrorSiteArchived`, `setSaleItemMenuRemoved`). Göç 0114 (`menu_removed_at`, yalnız
+ekleme). Sürüm 0.17.0. **Kararlar:** `archived_at` emekli kalem anlamında kaldığı için ayrı sütun; "Bu şubede
+satılmasın" Menüde kartında, bağlı üründe Tuzla dahil; son şubede reddedilir; fiyat bağı kuralı (Tuzla dışındaki şube
+kendi geçerli fiyatı yoksa tabanla satar: Tuzla'dan çıkarma ve Tuzla satmazken ekleme öbür şubelerin kendi fiyatı varken;
+panelin Tuzla satırı kanıt değil, göç 0106 her kaleme açtı; şube fiyatı hep o şubenin satırına); "Sitedeki adı" düğmesi "Menüde" kartına
+taşındı ("Müşteriye görünen ad"); Site menüsü › Kaldırılanlar sekmesi bu PR'da yok (kapsam ürün kartı). Belge
+[SITE-MENU.md › Ürün kartı › Menüde](../SITE-MENU.md).
 
 ## EL1 PEL-1 (2 Aralık 2026): asistan (ElevenLabs) araç arka ucu çekirdeği, kapalı (dal el1-pel1-cekirdek)
 

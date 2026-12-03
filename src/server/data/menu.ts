@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 
 import { getDb, schema as s } from "@/server/db";
 
@@ -22,7 +22,9 @@ export async function loadPublicMenu(): Promise<PublicMenu> {
     db
       .select({ name: s.products.name, size: s.products.size, price: s.products.price, categoryId: s.products.categoryId, sortOrder: s.products.sortOrder })
       .from(s.products)
-      .where(and(eq(s.products.active, true), eq(s.products.showOnMenu, true)))
+      // Menüden kaldırılmış ürün (P10, `menu_removed_at`; bağsızda products.showOnMenu'ya dokunulmaz) burada da görünmez
+      .leftJoin(s.saleItems, eq(s.saleItems.id, s.products.saleItemId))
+      .where(and(eq(s.products.active, true), eq(s.products.showOnMenu, true), isNull(s.saleItems.menuRemovedAt)))
       .orderBy(asc(s.products.sortOrder), asc(s.products.id)),
   ]);
   return {
