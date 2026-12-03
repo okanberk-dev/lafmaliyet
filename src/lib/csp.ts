@@ -27,9 +27,14 @@ export const CSP_REPORT_GROUP = "csp";
 const PARASUT_ID_ORIGIN = "https://id.parasut.com";
 
 /**
- * Sesli ve yazılı asistanın (ElevenLabs; docs/ASISTAN-SES.md) tarayıcıdan bağlandığı uçlar: imzalı adresin websocket'i ve
- * istemci kitaplığının HTTPS ucu. Yalnız ana bölge (sunucu SDK'sının öntanımlı ortamı `https://api.elevenlabs.io`; panel
- * imzalı adresi oradan alır). Ses için WebRTC / LiveKit uçları arayüz adımında (PEL-3) eklenir; başka yönerge gevşemez
+ * Sesli ve yazılı asistanın (ElevenLabs; docs/ASISTAN-SES.md › Güvenlik başlıkları) tarayıcıdan bağlandığı uçlar: imzalı
+ * adresin websocket'i ve istemci kitaplığının HTTPS ucu. Yalnız ana bölge (sunucu SDK'sının öntanımlı ortamı
+ * `https://api.elevenlabs.io`; panel imzalı adresi oradan alır). PEL-3'te `@elevenlabs/client` 1.37.1'in kaynağından
+ * doğrulandı: imzalı adresle bağlantı yalnız websocket (`utils/ConnectionFactory.js`: signedUrl → WebSocketConnection),
+ * sesli görüşme de aynı websocket'ten gider; LiveKit / WebRTC (`livekit.rtc.elevenlabs.io`) yalnız konuşma belirteciyle
+ * (conversationToken) kullanılır, panel kullanmaz. Bölge uçları (`api.us…`, `api.eu.residency…`) yalnız sunucu başka
+ * ortama ayarlanırsa gerekir. Ses işleme modülleri (AudioWorklet) panelin kendi kökeninden (public/asistan-ses/,
+ * `workletPaths`): script-src'ye `blob:` / `data:` eklenmez. Başka yönerge gevşemez
  */
 export const ELEVENLABS_CONNECT = ["https://api.elevenlabs.io", "wss://api.elevenlabs.io"] as const;
 

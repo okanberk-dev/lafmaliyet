@@ -11,6 +11,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 3 Aralık 2026)
 
+- **EL1 PEL-3: sağ panoda sesli ve yazılı asistan sekmesi** (3 Aralık; dal `el1-pel3-arayuz`; sürüm 0.25.0;
+  [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Ekran): Panel asistanının panosunda "Sesli asistan" sekmesi (birlikte, yerine değil);
+  görünürlük oturum ucunun kurallarıyla aynı (`gorunum.ts` › `sesliSekmeKarari`, `oturum.ts` › `oturumIzni`; personel hiç, deneme
+  modunda yalnız yönetici ve deneme şubesi); `@elevenlabs/client` 1.37.1 (tam sürüm) yalnız görüşmede yüklenir; yazılı varsayılan,
+  bas-konuş yalnız mikrofon ayarı açıkken, 10 dakikada kapanır; istemci araçları `sayfaAc` (rolün açabildiği panel yolu),
+  `formDoldur` (kaydetmez; parola / PIN / gizli alan yok), `kartiGoster`; kurulum betiği bu üç aracı ajana bağlar; CSP'de yeni uç
+  yok (imzalı adres = websocket), ses işleme modülleri `public/asistan-ses/`'ten (script-src gevşemedi). **Ertelenen (PEL-3b):**
+  dosya ekleme (belge okuma), müdür ve muhasebeci için pano (deneme kapalıyken). **[Sahip]** Yayından sonra kurulum betiği bir
+  kez yeniden çalıştırılır (önce `--kuru`): üç istemci aracı ve istemin 9. kuralı ajana yazılır.
 - **TUT-1 PR-7: tahmini stok ve Kaçak raporu şube başına** (3 Aralık; dal `tut1-pr7-stok-sube-basina`; sürüm 0.24.0; [docs/STOK-TAHMINI.md](docs/STOK-TAHMINI.md)):
   `STOCK_ESTIMATE_BRANCH` kalktı; geçiş günü seçilmiş her AsilPOS kasası (Tuzla, Marina) kendi sayımı, satışı, zayisi, faturası ve online siparişiyle
   aynı kuralla tahmin eder; eşik formun şubesine yazılır; "Tümü"de şube sorulur; asistanın `stok_tahmini` aracı `sube` alır. Göç yok; Marina'nın rakamı aynı.

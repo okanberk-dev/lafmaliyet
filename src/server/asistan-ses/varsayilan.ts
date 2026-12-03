@@ -1,7 +1,5 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
-
 import { SES_DAR_CIKTI } from "@/lib/kisisel-ucret";
 import { logActivity } from "@/server/actions/log";
 import { runViaAsistanSes } from "@/server/activity-via";
@@ -10,7 +8,7 @@ import { userBranchViewOf, withBranchScope, withBranchView } from "@/server/bran
 import { listBranches } from "@/server/branches";
 import { getCurrentUser } from "@/server/auth/dal";
 import { createLimiter } from "@/server/auth/rate-limit";
-import { getDb, schema as s } from "@/server/db";
+import { getDb } from "@/server/db";
 import { mcpBase } from "@/server/mcp/base";
 import { TOOLS, type ToolDef } from "@/server/mcp/tools";
 import { sameOrigin } from "@/server/same-origin";
@@ -19,6 +17,7 @@ import { sesAraclari } from "./araclar";
 import { loadAsistanSesAyari } from "./ayar";
 import { imzaliAdres, webhookDogrula } from "./elevenlabs-istemci";
 import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type SesAraci, type SesKullanici } from "./kapi";
+import { kullanici } from "./kisi";
 import { bugunkuOturumSayisi, gorusmeKaydet, oturumBul, oturumKaydet } from "./kayit";
 import { OTURUM_SINIRI, type OturumDeps } from "./oturum";
 import type { WebhookDeps } from "./webhook";
@@ -36,26 +35,6 @@ import type { WebhookDeps } from "./webhook";
  */
 
 const sinirlar = sesSinirlari();
-
-export async function kullanici(id: number): Promise<SesKullanici | null> {
-  const [u] = await getDb()
-    .select({
-      id: s.users.id,
-      name: s.users.name,
-      email: s.users.email,
-      role: s.users.role,
-      active: s.users.active,
-      sessionVersion: s.users.sessionVersion,
-      branchId: s.users.branchId,
-      branchActive: s.branches.active,
-    })
-    .from(s.users)
-    .leftJoin(s.branches, eq(s.branches.id, s.users.branchId))
-    .where(eq(s.users.id, id))
-    .limit(1);
-  if (!u) return null;
-  return { id: u.id, name: u.name, role: u.role, active: u.active, sessionVersion: u.sessionVersion, branchId: u.branchId, branchActive: u.branchActive };
-}
 
 /** Kişinin araçları: okuyucular panel asistanınınkiler, yalnız Bugün ve bekleyen işler kişiyle; gün sonu ve bekleyen işler bu kanalın dar biçimiyle */
 function araclar(k: SesKullanici): SesAraci[] {
