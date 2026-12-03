@@ -57,6 +57,17 @@ export function sdkIstemcisi(el: ElevenLabsClient): KurulumIstemcisi {
       }
       return out;
     },
+    async adliAraclar(ad) {
+      const out: { id: string; toolConfig: Json }[] = [];
+      let cursor: string | undefined;
+      for (let i = 0; i < 20; i++) {
+        const r = await c.tools.list({ search: ad, pageSize: 100, cursor });
+        out.push(...r.tools.map((t) => ({ id: t.id, toolConfig: duz(t.toolConfig) })));
+        if (!r.hasMore || !r.nextCursor) break;
+        cursor = r.nextCursor;
+      }
+      return out;
+    },
     async gizliDegerler() {
       const out: { secretId: string; name: string; ajanlar: string[]; araclar: string[] }[] = [];
       let cursor: string | undefined;

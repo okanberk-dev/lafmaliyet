@@ -1,7 +1,8 @@
 // Asistanın oturum ve görüşme kayıtları gerçek Postgres'te (src/server/asistan-ses/kayit.ts; docs/ASISTAN-SES.md):
 // kişi başı günlük sınır aynı anda gelen isteklerde de aşılmaz (danışma kilidi), görüşme conversation_id ile tekilleşir
 // (aynı olay iki kez gelirse tek satır), oturum kimliğiyle kişiye bağlanır, ayın maliyeti toplanır, 90 günden eski
-// görüşme ve oturum satırları silinir (yenileri kalır). Migration 0114 boş veritabanına uygulanır.
+// görüşme ve oturum satırları silinir (yenileri kalır; sınır tam 90 gün), ayın maliyet kırılımı gün, kişi ve kanal başına
+// toplanır (İstanbul günü). Migration 0114 boş veritabanına uygulanır.
 //
 // ASISTAN_SES_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_asistan_kayit_<pid>)
 // açar, migration'ları uygular, sonunda siler.
@@ -17,7 +18,7 @@ import postgres from "postgres";
 
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
-import { asistanKayitlariniTemizle, ayMaliyeti, bugunkuOturumSayisi, gorusmeKaydet, oturumBul, oturumKaydet } from "../src/server/asistan-ses/kayit";
+import { asistanKayitlariniTemizle, ayKirilimSatirlari, ayMaliyeti, bugunkuOturumSayisi, gorusmeKaydet, oturumBul, oturumKaydet, saklamaSiniri } from "../src/server/asistan-ses/kayit";
 import type { GorusmeKaydi } from "../src/server/asistan-ses/webhook";
 
 const SERVER_URL = process.env.ASISTAN_SES_TEST_DATABASE_URL;
@@ -110,5 +111,34 @@ describe("Asistan kayıtları: günlük sınır, tekilleşme, maliyet, saklama",
     assert.ok(!kalan.includes("conv_eski") && kalan.includes("conv_bu_ay"));
     assert.equal(await oturumBul(db, "eski-oturum-kimligi-000000"), null);
     assert.deepEqual(await asistanKayitlariniTemizle(db, now), { gorusme: 0, oturum: 0 });
+  });
+
+  test("saklama sınırı: 90 günden bir dakika yeni satır kalır, bir dakika eski satır silinir", async () => {
+    const now = new Date();
+    const sinir = saklamaSiniri(now);
+    await db.insert(s.asistanGorusmeleri).values({ conversationId: "conv_sinir_yeni", kredi: 1, createdAt: new Date(sinir.getTime() + 60_000) });
+    await db.insert(s.asistanGorusmeleri).values({ conversationId: "conv_sinir_eski", kredi: 1, createdAt: new Date(sinir.getTime() - 60_000) });
+    assert.deepEqual(await asistanKayitlariniTemizle(db, now), { gorusme: 1, oturum: 0 });
+    const kalan = (await db.select({ c: s.asistanGorusmeleri.conversationId }).from(s.asistanGorusmeleri)).map((r) => r.c);
+    assert.ok(kalan.includes("conv_sinir_yeni") && !kalan.includes("conv_sinir_eski"), "sınırın yenisi kalır, eskisi gider");
+    await db.delete(s.asistanGorusmeleri).where(eq(s.asistanGorusmeleri.conversationId, "conv_sinir_yeni"));
+  });
+
+  test("ayın maliyet kırılımı: İstanbul günü, kişi ve kanal başına toplam; geçen ay ve USD bildirmeyen ayrı sayılır", async () => {
+    await db.delete(s.asistanGorusmeleri);
+    const now = new Date("2026-12-10T12:00:00Z");
+    await db.insert(s.asistanGorusmeleri).values([
+      // İstanbul'da 10 Aralık 01:30 (UTC'de 9 Aralık 22:30)
+      { conversationId: "k1", userName: "Ayşe", kanal: "sesli", kredi: 100, usd: 0.1, createdAt: new Date("2026-12-09T22:30:00Z") },
+      { conversationId: "k2", userName: "Ayşe", kanal: "sesli", kredi: 50, usd: null, createdAt: new Date("2026-12-10T08:00:00Z") },
+      { conversationId: "k3", userName: "Ali", kanal: "yazili", kredi: 30, usd: 0.03, createdAt: new Date("2026-12-02T08:00:00Z") },
+      // Geçen ay (İstanbul'da 30 Kasım 23:00): sayılmaz
+      { conversationId: "k4", userName: "Ali", kanal: "yazili", kredi: 999, usd: 1, createdAt: new Date("2026-11-30T20:00:00Z") },
+    ]);
+    const r = (await ayKirilimSatirlari(db, now)).sort((a, b) => (a.gun + a.kisi < b.gun + b.kisi ? -1 : 1));
+    assert.deepEqual(r, [
+      { gun: "2026-12-02", kisi: "Ali", kanal: "yazili", gorusme: 1, kredi: 30, usd: 0.03, usdsuz: 0 },
+      { gun: "2026-12-10", kisi: "Ayşe", kanal: "sesli", gorusme: 2, kredi: 150, usd: 0.1, usdsuz: 1 },
+    ]);
   });
 });

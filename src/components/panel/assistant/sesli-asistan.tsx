@@ -4,6 +4,7 @@ import { ArrowUp, LoaderCircle, Mic, PhoneOff, Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
+import { ASISTAN_KVKK_BASLIGI, ASISTAN_KVKK_METNI } from "@/lib/asistan-kvkk";
 import { istemciAraclari } from "@/lib/asistan-ses/istemci-araclari";
 import {
   baslatSecenekleri,
@@ -38,6 +39,8 @@ import { alanaYaz, gorunurFormAlanlari, kartiVurgula } from "./sesli-dom";
  * - Belirteç yalnız `Conversation.startSession`'a gider: durumda, konsolda ve tarayıcı deposunda yok (istemci.ts).
  * - İstemci araçları (sayfa aç, form doldur, kart göster) kaydetmez; yaptığı her şey sohbette kısa notla görünür.
  * - Ekran okuyucu: gelen yanıt `aria-live` ile okunur; düğmelerin etiketi var.
+ * - Kısa aydınlatma metni (KVKK; tek kaynak src/lib/asistan-kvkk.ts, Ayarlar › Asistan'la aynı): görüşme başlamadan önce
+ *   tanıtım metninin altında katlanır not; tarayıcı deposu kullanılmaz (her açılışta katlı gelir).
  */
 
 type Satir = { tur: "kisi" | "asistan" | "not"; metin: string; hata?: boolean } | { tur: "arac"; kartId: string; ad: string; hata: boolean };
@@ -276,6 +279,14 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
               {sesli.kapsamAdi ? `Yalnız ${sesli.kapsamAdi} şubesinin verisine bakar. ` : ""}
               Hiçbir kaydı değiştirmez; yalnız Kaydet düğmeli formlara yazar ve siz Kaydet&apos;e basmadan kaydedilmez. Görüşme en çok 10 dakika.
             </p>
+            <details className="group rounded-xl px-3 py-2 text-[12.5px] leading-5 text-ink-mute ring-1 ring-line max-lg:text-[14px]" data-kvkk="asistan">
+              <summary className="cursor-pointer font-medium text-ink-soft">{ASISTAN_KVKK_BASLIGI}</summary>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-pretty">
+                {ASISTAN_KVKK_METNI.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </details>
           </div>
         ) : null}
         {satirlar.map((s, i) =>
