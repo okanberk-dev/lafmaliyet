@@ -153,7 +153,9 @@ const at = (iso: string) => Date.parse(iso);
 
 /** Kalemin şubedeki fiyat durumunun özeti: taban ve satırların hepsi (an sırasıyla); 12 hex */
 export function fiyatSurumu(base: { priceMinor: number; priceMinorL: number }, rows: readonly BranchPriceRule[]): string {
-  const sorted = [...rows].map((r) => [new Date(at(r.effectiveFrom)).toISOString(), r.priceMinor, r.priceMinorL]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  // Okunamayan an (bozuk satır) özeti bozmasın: metniyle girer
+  const iso = (v: string) => (Number.isFinite(at(v)) ? new Date(at(v)).toISOString() : v);
+  const sorted = [...rows].map((r) => [iso(r.effectiveFrom), r.priceMinor, r.priceMinorL]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   return createHash("sha256")
     .update(JSON.stringify([base.priceMinor, base.priceMinorL > 0 ? base.priceMinorL : 0, sorted]))
     .digest("hex")
@@ -165,7 +167,7 @@ export function kalemGorunumu(k: KalemGirdisi, now: Date): KalemGorunumu {
   const t = now.getTime();
   const p = branchPriceAt(k.base, k.rows, t);
   const bekleyen = k.rows
-    .filter((r) => at(r.effectiveFrom) > t)
+    .filter((r) => Number.isFinite(at(r.effectiveFrom)) && at(r.effectiveFrom) > t)
     .sort((a, b) => at(a.effectiveFrom) - at(b.effectiveFrom))
     .map((r) => ({ effectiveFrom: new Date(at(r.effectiveFrom)).toISOString(), priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, kim: r.createdBy ?? null }));
   return {

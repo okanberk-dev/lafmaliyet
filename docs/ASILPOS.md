@@ -2472,7 +2472,8 @@ yönetici** olmalı (panel her istekte yeniden denetler, Uzaktan'a güvenmez). �
 | Siteli | ana şube (Tuzla) | taban: M sonra L, her biri önce site (`writeSalePrice`, kaynak "Uzaktan'dan") | yalnız Hemen (422 `home_timed`) |
 
 Tuzla'da siteli kalemin fiyatı sitenin kalemidir; site ana şubeye şube fiyatı yazdırmaz (zamanlı fiyat için sitede ayrı
-iş gerekir). Taban değişince kendi fiyatı olmayan şube de etkilenir: `tabanOnay` yoksa 409 `taban_etkiler` ve
+iş gerekir). Taban değişince değişen boyu kendi fiyatıyla tutmayan şube de etkilenir (yalnız M'si kendi olan satırın L'si
+tabanı izler; planlı "tabana dön" satırı da sayılır): `tabanOnay` yoksa 409 `taban_etkiler` ve
 `subeler: [{ id, ad }]` döner, kullanıcı onaylarsa aynı istek `tabanOnay: true` ile yeniden gönderilir. Bütün yollar
 şubenin menü işaretini oynatır (P4 taşıyıcıları siteye ve Uzaktan'a haber verir).
 
@@ -2487,19 +2488,21 @@ değişikliği de yakalar (`expectFrom`, menü kilidi).
 
 **Yeniden gönderim:** aynı `requestId` 48 saat içinde ilk **başarılı** yanıtı aynen döner, ikinci satır yazmaz
 (`integration_state` › `uzaktan_fiyat:<id>`; eski kayıtlar yeni istekte silinir). Başarısız istek saklanmaz: site
-kapalıyken aynı kimlikle sonra yeniden denenebilir. Aynı kimlik başka gövdeyle 409 `duplicate`; işlenmekteyse 409
+kapalıyken aynı kimlikle sonra yeniden denenebilir. Hemen'de sitenin zaman aşımından sonra yeniden deneme, site ilk
+yazımı yapmışsa aynı fiyatla yeni bir an yazabilir (fiyat değişmez, geçmişte iki satır görünür). Aynı kimlik başka gövdeyle 409 `duplicate`; işlenmekteyse 409
 `in_progress` (2 dakikadan eskisi devralınır).
 
 ### Hata kodları
 
 Gövde Uzaktan'ın menü işareti ucuyla aynı biçimde: `{ "error": "<Türkçe, ekranda gösterilir>", "code": "…", …ek }`.
-Hepsinde hiçbir şey yazılmamıştır (tek istisna: Tuzla'da M yazılıp L yazılamazsa `kismi: { M }` ile söylenir).
+Hepsinde hiçbir şey yazılmamıştır (tek istisna: Tuzla'da M yazılıp L yazılamazsa `kismi: { priceMinor }` ve güncel
+`item` ile söylenir, İşlem geçmişine de düşer). Boyların panel satırları yazımdan önce denetlenir.
 
 | Durum | `code` | Ne zaman |
 | --- | --- | --- |
 | 405 | `method_not_allowed` | POST değil |
 | 503 | `not_configured` | Anahtar tanımsız ya da kısa; siteli kalemde site bağlantısı kurulu değil |
-| 503 | `panel_key_invalid` | Anahtar kasaların ortam anahtarıyla aynı |
+| 503 | `panel_key_invalid` | Anahtar kasaların ortam anahtarıyla ya da sitenin anahtarıyla aynı |
 | 413 | `too_large` | Gövde 4 KB'tan büyük |
 | 401 | `unauthorized` | İmza tutmuyor |
 | 403 | `forbidden` | Kasanın anahtarıyla imzalı |
@@ -2507,7 +2510,7 @@ Hepsinde hiçbir şey yazılmamıştır (tek istisna: Tuzla'da M yazılıp L yaz
 | 403 | `not_admin` | Panelde etkin yönetici değil ya da Uzaktan'da sahip/yönetici değil |
 | 429 | `rate_limited` | E-posta başına saatte 60 yazım (sunucu örneği başına; asıl sayaç Uzaktan'da) |
 | 404 | `item_not_found` | Kalem bu şubenin menüsünde yok |
-| 409 | `stale` (+ `item`), `taban_etkiler` (+ `subeler`), `duplicate`, `in_progress` | Yukarıda |
+| 409 | `stale` (+ `item`), `taban_etkiler` (+ `subeler`), `duplicate`, `in_progress` | Yukarıda; `stale` sitenin "bu arada değişti" yanıtında da |
 | 422 | `rule`, `home_timed` | Kural (0 ₺, tavan, tek boya L, geçmiş ya da 90 gün, seçenek kalemi); Tuzla siteli kalemde zamanlı |
 | 502 | `site` (+ `item`) | Siteli kalemde laffogato.net'e ulaşılamadı ya da reddetti; zaman aşımında site yazmış olabilir, aynı `requestId` ile yeniden denemek güvenli |
 | 500 | `server_error` | Beklenmeyen hata |

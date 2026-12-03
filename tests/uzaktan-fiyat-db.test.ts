@@ -353,4 +353,25 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
     assert.equal((up.body.item as Kalem).fiyat.priceMinor, 19_000);
     assert.equal((up.body.item as Kalem).kendi, true);
   });
+
+  test("Tuzla tabanı: Marina'nın yalnız M'si kendi (L tabanı izliyor) iken L değişimi onaysız 409; L satırı bağlı değilse hiçbir boy yazılmaz", async () => {
+    // Önceki testte Marina'ya yalnız M yazıldı: satırın L'si 0 (L tabanı izler)
+    const ref = { siteMenuId: "mnu-0001" };
+    const latte = await kalem("tuzla", ref);
+    posts.length = 0;
+    const onlyL = await fiyat("tuzla", ref, latte.surum, { set: { priceMinorL: 23_000 } });
+    assert.deepEqual([onlyL.status, onlyL.body.code, onlyL.body.subeler], [409, "taban_etkiler", [{ id: "marina", ad: "Marina" }]], "Marina'nın L'si sessiz değişmez");
+    assert.equal(posts.length, 0);
+    // L ürünü panelde bağlı değil: M de yazılmaz (yarım yazım yok)
+    await db.update(s.products).set({ siteMenuId: null, siteMenuSlot: null }).where(eq(s.products.id, ids.latteL));
+    try {
+      const before = (await db.select({ price: s.products.price }).from(s.products).where(eq(s.products.id, ids.latteM)))[0].price;
+      const r = await fiyat("tuzla", ref, latte.surum, { set: { priceMinor: 21_500, priceMinorL: 23_500 }, tabanOnay: true });
+      assert.deepEqual([r.status, r.body.code], [422, "rule"]);
+      assert.equal(posts.length, 0, "siteye hiçbir boy gitmedi");
+      assert.equal((await db.select({ price: s.products.price }).from(s.products).where(eq(s.products.id, ids.latteM)))[0].price, before, "M değişmedi");
+    } finally {
+      await db.update(s.products).set({ siteMenuId: "mnu-0001", siteMenuSlot: "L" }).where(eq(s.products.id, ids.latteL));
+    }
+  });
 });
