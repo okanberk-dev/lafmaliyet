@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.28.0 (3 Aralık 2026)
+
+**Şubeler ve kasa**
+- Şube ayarlarında yeni "İşletme adı ve fiş" kartı: kasanın fişinde ve başlığında görünen işletme adı, adres, telefon, fiş üstü ve fiş altı artık her şube için buradan yazılıyor. Kaydedince kasa en geç 10 dakikada alır ve o alanı kendi ayarında kilitli gösterir; boş bırakılan alan kasanın kendi ayarında kalır. Tuzla ve Marina'da aynı kart, değerler şubenin kendisinin.
+
 ## 0.27.0 (3 Aralık 2026)
 
 **Asistan (sesli ve yazılı)**

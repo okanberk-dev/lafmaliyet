@@ -12,7 +12,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { BRANCH_FEATURES, type BranchFeature, branchFeatures, featureBranches, hasFeature } from "@/lib/branch-features";
-import { BLIND_COUNT_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
+import { BLIND_COUNT_GROUP, BRANCH_IDENTITY_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate } from "@/lib/cash-report";
 import { BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
 import { effectiveSettings } from "@/lib/commission/report";
@@ -39,6 +39,7 @@ import { ChannelSettingsCard } from "../../komisyonlar/channel-settings";
 import { BlindCountCard } from "./blind-count-card";
 import { StockInvoiceCard } from "./stock-invoice-card";
 import { CalendarCard } from "./calendar-card";
+import { BranchIdentityCard } from "./kimlik-card";
 import { BranchFeaturesCard } from "./features-card";
 import { MenuKaynagiCard } from "./menu-kaynagi-card";
 import { PaketServisCard } from "./paket-servis-card";
@@ -111,7 +112,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   // Paket servis bağlantıları (Trendyol, Yemeksepeti) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
   // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
   const paketServisHere = tillHere && branch.posSource === "asilpos";
-  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource] = await Promise.all([
+  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
     branchSettingView(COMMISSION_GROUP, branch.id),
@@ -126,6 +127,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     branchSettingView(STOCK_LEDGER_GROUP, branch.id),
     // "Faturayla stok girişi" kartı yalnız şubeye fatura geliyorsa (faturasız, sitesiz işletmede görünmez)
     invoiceSourceOf(branch.id),
+    // Kasanın fişindeki ad, adres, telefon ve fiş yazıları (TUT-1 PR-4): her fiziksel şubede aynı kart
+    branchSettingView(BRANCH_IDENTITY_GROUP, branch.id),
   ]);
   // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu, Kasanın geçiş raporu): AsilPOS kartının altında ayrı kart;
   // panelin istediği ve kasanın uyguladığı kip, kasanın son geçiş raporu, yöneticinin eylemleri (P3 karma, P6 panel)
@@ -175,6 +178,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         ) : null}
         {menuGecis ? <MenuKaynagiCard view={menuGecis} branchName={branch.name} site={hasFeature(branch, "site")} /> : null}
         {paketServis ? <PaketServisCard view={paketServis} /> : null}
+        <BranchIdentityCard branchId={branch.id} branchName={branch.name} value={identity.value} asilpos={asilposHere} />
         <TillDeviceCard view={device} asilpos={tillHere} />
         <BlindCountCard
           branchId={branch.id}
