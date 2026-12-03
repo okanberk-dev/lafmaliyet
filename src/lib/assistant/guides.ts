@@ -95,9 +95,9 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Şube fiyatı sitede geçerlilik anıyla yazılır, silinmez; yanlış an ya da şube müşteriye görünen fiyatı değiştirir. Asistanın fiyat kartı yalnız tabanı değiştirir.",
     path: "/panel/urunler/fiyatlar",
     steps: [
-      "Ürünler › Fiyatlar'ı açın, Şube fiyatı sekmesine geçin ve şubeyi seçin.",
+      "Ürünler › Fiyatlar'ı açın, Şube fiyatı sekmesine geçin; sol menüde seçili şube açılır (Tuzla dahil).",
       "Kalemin satırında Değiştir'e basın; M ve L'yi yazın (ya da Taban fiyata dön'ü seçin).",
-      "Geçerlilik'te Hemen, Yarın 05:00 (varsayılan) ya da Başka an'ı seçin ve kaydedin.",
+      "Geçerlilik'te Hemen (varsayılan), Yarın 05:00 ya da Başka an'ı seçin ve kaydedin.",
       "Anı gelmemiş değişikliği aynı sekmede İptal ile geri alın.",
     ],
     instead: "Tabanı (Tuzla ve kendi fiyatı olmayan şubeler) asistan onay kartıyla değiştirebilir; kart kendi fiyatı olan şubeyi ayrıca gösterir.",

@@ -141,9 +141,11 @@ export interface BulkRow {
   suggestedPrice: number;
   /** laffogato.net işareti; bağlı değilse null */
   site: SiteMarkerKind | null;
-  /** Aramada (Ürün listesiyle aynı metin): ürünün notu ve site işaretinin yazısı ("Sitede", "Bağlı değil") */
+  /** Aramada (Ürün listesiyle aynı metin): ürünün notu ve site işaretinin yazısı ("Bağlı değil"; düz "Sitede" değil) */
   note: string | null;
   siteText: string | null;
+  /** Öteki adları (sitedeki ve kasadaki; src/lib/product-aliases.ts): aranır, satırda ikinci ad olarak görünür */
+  aliases?: string[];
   /** Ayda satılan adet (salesBasis, standart aya ölçekli); satış verisi yoksa 0 */
   monthlyQty: number;
   /** Bağlı olduğu site kalemi ve boyu (şube fiyatının önizlemesi ve engeli; src/lib/prices/branch.ts); bağlı değilse null */

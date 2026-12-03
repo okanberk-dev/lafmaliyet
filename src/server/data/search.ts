@@ -6,6 +6,7 @@ import { groupSuppliers, supplierHref } from "@/app/panel/tedarikciler/logic";
 import { SIZE_LABELS } from "@/lib/constants";
 import { getDb, schema as s } from "@/server/db";
 
+import { loadProductAliases } from "./product-aliases";
 import { loadSupplierCards, loadSupplierRefs } from "./suppliers";
 
 export interface SearchEntry {
@@ -18,7 +19,7 @@ export interface SearchEntry {
 /** Komut paletinin (⌘K) ürün, hammadde ve tedarikçi listesi: yalnızca adlar (ve unvan, vergi no), tutar yok */
 export async function loadSearchIndex(): Promise<SearchEntry[]> {
   const db = getDb();
-  const [products, ingredients, cards, supplierRefs] = await Promise.all([
+  const [products, ingredients, cards, supplierRefs, aliases] = await Promise.all([
     db
       .select({ id: s.products.id, name: s.products.name, size: s.products.size, active: s.products.active })
       .from(s.products)
@@ -26,6 +27,7 @@ export async function loadSearchIndex(): Promise<SearchEntry[]> {
     db.select({ name: s.ingredients.name, category: s.ingredients.category }).from(s.ingredients).orderBy(asc(s.ingredients.sortOrder)),
     loadSupplierCards(),
     loadSupplierRefs(),
+    loadProductAliases(),
   ]);
   // Tedarikçiler ekranındaki gibi: kartlar ve faturalardaki (ad, vergi no) çiftleri (adres parçası aynı atamayla);
   // tarih ve tutar gerekmez
@@ -38,7 +40,8 @@ export async function loadSearchIndex(): Promise<SearchEntry[]> {
     ...products.map((p) => ({
       kind: "product" as const,
       label: p.size === "Tek" ? p.name : `${p.name} · ${SIZE_LABELS[p.size as keyof typeof SIZE_LABELS] ?? p.size}`,
-      hint: p.active ? "Ürün" : "Ürün · pasif",
+      // Sitedeki ve kasadaki ad da (alt satırda görünür, aranır: "tea" → Çay; src/lib/product-aliases.ts)
+      hint: [p.active ? "Ürün" : "Ürün · pasif", ...(aliases.get(p.id) ?? [])].join(" · "),
       href: `/panel/urunler/${p.id}`,
     })),
     ...ingredients.map((i) => ({

@@ -291,19 +291,26 @@ Sahibin kararı (4 Kasım 2026, [SUBE.md](SUBE.md); yapımı 23 Kasım 2026'da o
 fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
 
 - **Taban** sitenin kalemindeki fiyattır: Tuzla'nın (ana şube) ve kendi fiyatı olmayan her şubenin. Toplu değiştir'in
-  "Tümü" seçimi ve ürün kartı bugünkü gibi tabanı (ve `products.price`'ı) yazar.
+  "Tuzla (ana şube · taban)" seçimi (değeri boş; 3 Aralık 2026'ya dek "Tümü (taban fiyat)") ve ürün kartı bugünkü gibi
+  tabanı (ve `products.price`'ı) yazar.
+- **Tuzla zamanlı fiyatı** (3 Aralık 2026; site #337 `writes.homeBranchPrice`): Şube fiyatı sekmesinde Tuzla kendi
+  adıyla açılır, **Değiştir** Marina'yla aynı penceredir. **Hemen** tabanı yazar (sitenin düz taban yazımı; panelde bağlı
+  ürünlerin fiyatı, toplu değişikliğin yolundan, geçmişte "Tuzla fiyatı" başlığıyla); ileri bir an Tuzla satırı olarak
+  siteye yazılır, anı gelince site tabana bir kez işler (`appliedAt`; işlenmiş satır panelde hesaba girmez, sonradan
+  elle yazılan taban onu ezer). Tuzla'da "Taban fiyata dön" yoktur. Site duyurmadıysa (eski site) Tuzla'da yalnız Hemen
+  seçilir; Tuzla satırı gönderilmez.
 - **Şubenin fiyatı** sitede eklenen, silinmeyen bir satırdır: "25 Kas 05:00'ten Marina'da latte 205 / 225 ₺". Satır
   sonraki satırın anına dek geçerlidir; "Taban fiyata dön" satırı (`priceMinor: null`) şubeyi yeniden tabana bağlar.
   Anı gelmemiş satır **İptal** ile geri alınır; yürürlükteki satır geri alınmaz, yerine yeni satır yazılır. Panel
   ürünün fiyatına (`products.price`) ve satış fiyatı geçmişine dokunmaz: şube fiyatının geçmişi sitenin satırlarıdır.
 - **Geçerlilik** üç seçenekli ve seçim formda açıkça görünür (P7-b, 3 Aralık 2026; `effective-choice.tsx`, saf kural
-  `resolveEffective`): **Hemen** (kayıt anı), **Yarın 05:00** (varsayılan; sonraki iş günü 05:00 İstanbul; gece 05:00'ten
-  önce iş günü dündür, düğme o zaman "Bugün 05:00 (3 Ara)" der) ve **Başka an** (saat alanı). Üç form aynı seçimi
-  kullanır: Şube fiyatı'nın Değiştir'i, bağsız kalemin şube fiyatı penceresi, Toplu değiştir › Şube. En çok 5 dakika
+  `resolveEffective`): **Hemen** (kayıt anı), **Yarın 05:00** (sonraki iş günü 05:00 İstanbul; gece 05:00'ten
+  önce iş günü dündür, düğme o zaman "Bugün 05:00 (3 Ara)" der) ve **Başka an** (saat alanı). Varsayılan **Hemen** (sahibin kararı, 3 Aralık 2026: değiştirilen fiyat
+  hemen geçerli olsun, Tuzla ve Marina aynı; önceden Yarın 05:00). Üç form aynı seçimi kullanır: Şube fiyatı'nın Değiştir'i, bağsız kalemin şube fiyatı penceresi, Toplu değiştir › Şube. En çok 5 dakika
   geçmişte (iki sunucunun saat farkı), en çok 90 gün ileride (sitenin kuralı).
 - **Yalnız site duyurunca.** Site menü okumasında `writes.branchPrice` duyurmadıysa (eski site) Şube seçimi ve yazım
   yok, sekmeler yalnız okunur; eylem de yeniden denetler.
-- **Seçenekler** (şurup, ekstra shot, alternatif süt) şubeye göre fiyatlanmaz; Tuzla şube fiyatı almaz.
+- **Seçenekler** (şurup, ekstra shot, alternatif süt) şubeye göre fiyatlanmaz.
 - Bir kalemin M ve L'si tek istekte gider. Değişmeyen boy şubenin o anki kendi değerini taşır (kendi L'si yoksa taban
   L); kendi satırı yokken yalnız L değişirse M o anki fiyatında sabitlenir (satırın M'si boş olamaz).
 - **Çakışma:** site aynı kalem, şube ve anda başka fiyatlı satır görürse 409 `stale` ve kalemin satırlarıyla döner;
@@ -312,11 +319,14 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
 
 ### Ekranlar
 
-- **Toplu değiştir › Şube** (Değişiklik kartının üstünde): "Tümü (taban fiyat)" ya da bir şube. Şube seçilince
+- **Toplu değiştir › Şube** (Değişiklik kartının üstünde): "Tuzla (ana şube · taban)" ya da bir şube. Şube seçilince
   **Geçerlilik** alanı çıkar, önizlemenin bugünkü fiyatı şubenin o andaki fiyatıdır, yalnız siteye bağlı ürünler
   değişir (bağlı olmayan ve seçenek "engelli"). Uygulama kalem kalem siteye (devre kesici ve 40 sn sınırı tabanla
   aynı, `runSiteGroups`); sonuçta geri alma yok, "Şube fiyatı'nda gör (iptal)".
-- **Şube fiyatı** (`?sekme=sube`, iki şube olunca `&sube=`): kalemler (seçenekler hariç), taban, şubede şu an geçerli
+- **Şube fiyatı**, **Eski fiyattan satılanlar** ve **Geçmiş › Şube fiyatları** sol menüde seçili şubeyle açılır (Tuzla
+  dahil; "Tümü"de Tuzla, Geçmiş'te hepsi). Önceden yalnız yazılabilen şubelerden seçiliyor, Tuzla seçiliyken Marina
+  açılıyordu. Sayfa içi seçicide Tuzla ve Marina hep görünür (`&sube=` panelin seçimini değiştirir).
+- **Şube fiyatı** (`?sekme=sube`): kalemler (seçenekler hariç), taban, şubede şu an geçerli
   fiyat ve anı, planlanan değişiklikler (İptal). **Değiştir**: M, L (kalem iki boyluysa), Geçerlilik, "Taban fiyata
   dön". Alanlar şubenin Geçerlilik anındaki fiyatını gösterir (arada planlı satır olabilir); yalnız kullanıcının yazdığı
   boy gönderilir, dokunulmayan boy yukarıdaki kuralla kalır (taban L'yi izleyen L sabitlenmez, planlı L ezilmez).

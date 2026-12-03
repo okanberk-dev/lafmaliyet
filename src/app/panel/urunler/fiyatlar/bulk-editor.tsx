@@ -38,6 +38,7 @@ import {
   type PriceSettings,
   type RoundingId,
 } from "@/lib/prices/bulk";
+import { aliasCaption } from "@/lib/product-aliases";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { branchBulkRows, effectiveChoiceText } from "@/lib/prices/branch";
 import { batchPosNote } from "@/lib/prices/pos";
@@ -140,8 +141,10 @@ export function BulkEditor({
    */
   branchPrice?: {
     branches: { id: string; name: string }[];
-    /** Açılıştaki şube: panelin seçili şubesi (yazılabilense); boş taban */
+    /** Açılıştaki şube: panelin seçili şubesi (yazılabilense); boş taban (Tuzla) */
     defaultBranch?: string;
+    /** Ana şubenin adı (boş seçimin etiketi: "Tuzla (ana şube · taban)") */
+    homeName?: string;
     defaultEffective: string;
     items: Record<string, { priceMinor: number; priceMinorL: number }>;
     rows: SiteBranchPrice[];
@@ -366,9 +369,10 @@ export function BulkEditor({
 
   // ---------------------------------------------------------------- Görünüm
 
+  const homeName = branchPrice?.homeName ?? "Ana şube";
   const branchField = branchPrice ? (
     <div className="space-y-3">
-      <Field label="Şube" htmlFor="bulk-branch" hint={branch ? "Yalnız siteye bağlı ürünler; taban (Tuzla) değişmez." : "Tümü: sitenin fiyatı (Tuzla ve kendi fiyatı olmayan her şube)."}>
+      <Field label="Şube" htmlFor="bulk-branch" hint={branch ? `Yalnız siteye bağlı ürünler; taban (${homeName}) değişmez.` : `Taban: ${homeName} ve kendi fiyatı olmayan her şube.`}>
         <Select
           id="bulk-branch"
           value={branchId}
@@ -380,7 +384,7 @@ export function BulkEditor({
           }}
           className="h-11 sm:h-9"
         >
-          <option value="">Tümü (taban fiyat)</option>
+          <option value="">{homeName} (ana şube · taban)</option>
           {branchPrice.branches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -889,6 +893,7 @@ function PreviewTable({ rows, target, onToggle, onOverride, hasBasis }: RowsProp
                       <span className="block text-[13px] leading-5 text-ink-mute">
                         {sizeLabel(p.size)} · {p.category}
                       </span>
+                      {p.aliases?.length ? <span className="block text-xs leading-5 text-ink-mute">{aliasCaption(p.aliases)}</span> : null}
                       <BlockText p={p} />
                     </span>
                   </label>
@@ -966,6 +971,7 @@ function PreviewCards({ rows, target, onToggle, onOverride }: RowsProps) {
               <div className="flex items-start justify-between gap-2">
                 <p className={cn("min-w-0 text-[15px] leading-6 font-semibold break-words", dim ? "text-ink-mute" : "text-ink")}>
                   {p.name} <span className="font-normal text-ink-mute">· {p.size}</span>
+                  {p.aliases?.length ? <span className="block text-xs leading-5 font-normal text-ink-mute">{aliasCaption(p.aliases)}</span> : null}
                 </p>
                 <p className="flex shrink-0 items-center gap-1 text-sm whitespace-nowrap tabular">
                   <span className="text-ink-mute">{money(p.price)}</span>

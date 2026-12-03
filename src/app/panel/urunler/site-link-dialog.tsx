@@ -125,16 +125,23 @@ export function SiteLinkDialog({
     for (const l of choices?.links ?? []) m.set(`${l.siteMenuId}:${l.slot}`, { productId: l.productId, label: l.label });
     return m;
   }, [choices]);
+  // Kaleme bağlı panel ürünlerinin adı da aranır (sitede "Tea", panelde "Çay": "çay" yazınca kalem bulunur;
+  // src/lib/product-aliases.ts ile aynı amaç)
+  const panelNames = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const l of choices?.links ?? []) m.set(l.siteMenuId, [...(m.get(l.siteMenuId) ?? []), l.label]);
+    return m;
+  }, [choices]);
   const groups = useMemo(() => {
     const out: { label: string; items: SiteMenuItem[] }[] = [];
     for (const item of items) {
-      if (!matches(`${item.name} ${item.categoryLabel} ${item.id}`, query)) continue;
+      if (!matches(`${item.name} ${(panelNames.get(item.id) ?? []).join(" ")} ${item.categoryLabel} ${item.id}`, query)) continue;
       const g = out.find((x) => x.label === item.categoryLabel);
       if (g) g.items.push(item);
       else out.push({ label: item.categoryLabel || "Diğer", items: [item] });
     }
     return out;
-  }, [items, query]);
+  }, [items, query, panelNames]);
 
   const item = items.find((i) => i.id === selected) ?? null;
   const effectiveSlot: SiteMenuSlot = item && isSingleSize(item) ? "M" : slot;

@@ -84,6 +84,11 @@ export interface MenuSyncState {
    */
   writesBranchPrice: boolean;
   /**
+   * Son başarılı çekmede site ana şubeye (Tuzla) de zamanlı fiyat satırını duyurdu (`writes.homeBranchPrice`, site
+   * #337): Fiyatlar › Şube fiyatı Tuzla'da ileri bir an önerir. Eski sitede false: Tuzla'da yalnız "Hemen" (taban)
+   */
+  writesHomeBranchPrice: boolean;
+  /**
    * Son başarılı çekmede site kalem açma ucunu duyurdu (`writes.create`): Ürünler › Yeni ürün "Sitede de satılsın"ı
    * gösterir (src/server/site-menu/create.ts). Eski sitede false: seçenek yok, eylem de reddeder
    */
@@ -140,6 +145,7 @@ const EMPTY: MenuSyncState = {
   writesArchive: false,
   writesCategory: false,
   writesBranchPrice: false,
+  writesHomeBranchPrice: false,
   pushed: {},
   writesExpect: false,
 };
@@ -149,7 +155,7 @@ function listFlags(
   list: SiteMenuList,
 ): Pick<
   MenuSyncState,
-  "writesExpect" | "writesBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories" | "writesListed" | "writesCreateBranches" | "writesArchive" | "writesCategory"
+  "writesExpect" | "writesBranchPrice" | "writesHomeBranchPrice" | "writesCreate" | "writesName" | "homeBranch" | "siteCategories" | "writesListed" | "writesCreateBranches" | "writesArchive" | "writesCategory"
 > {
   return {
     writesArchive: list.writesArchive,
@@ -158,6 +164,7 @@ function listFlags(
     writesCreateBranches: list.writesCreateBranches,
     writesExpect: list.writesExpect,
     writesBranchPrice: list.writesBranchPrice,
+    writesHomeBranchPrice: list.writesHomeBranchPrice,
     writesCreate: list.writesCreate,
     writesName: list.writesName,
     homeBranch: list.homeBranch,

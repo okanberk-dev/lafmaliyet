@@ -51,6 +51,7 @@ import { num, pct, tl } from "@/lib/format";
 import type { MonthKasa } from "@/lib/asilpos/kasa";
 import { UNASSIGNED_LABEL } from "@/lib/menu/branches";
 import { priceReminder, SHARED_ITEM_LABEL, SHARED_ITEM_TITLE } from "@/lib/prices/pos";
+import { aliasCaption } from "@/lib/product-aliases";
 import type { SiteMarker } from "@/lib/site-menu/view";
 import { cn, slugify } from "@/lib/utils";
 import { downloadCsv } from "@/lib/csv";
@@ -59,7 +60,7 @@ import { updateProductPrice } from "@/server/actions/products";
 import { compareBy, LIST_QUERY_KEY, menuAverages, NO_RECIPE_LAST_KEYS, productHref, soldProfit, soldSourceTexts, STATUS_CHIPS, statusChips, visibleProfit } from "./logic";
 import { FilterSheet, FilterSheetButton, FilterSummaryLine, SHEET_CHIP, SheetSection, SheetToggle } from "./filter-sheet";
 import { filterSummary } from "./filter-text";
-import { bulkHref, productSearchText } from "./fiyatlar/logic";
+import { bulkHref, productSearchText, siteSearchText } from "./fiyatlar/logic";
 import { NewProductDialog, type NewProductBranches, type NewProductSite, type ProductOption } from "./new-product";
 import { priceText } from "./price-text";
 import { productCsv } from "./csv";
@@ -91,6 +92,8 @@ export interface ProductRow {
   hasEstimate: boolean;
   /** laffogato.net menü bağlantısı (bağlantı kapalıysa ve ürün bağlı değilse null); ref: "mnu-0007 M" */
   site?: (SiteMarker & { ref: string | null }) | null;
+  /** Öteki adları (sitedeki ve kasadaki; src/lib/product-aliases.ts): aranır ("tea" → Çay), adın altında görünür */
+  aliases?: string[];
   /**
    * Sitesiz şube seçiliyken siteye bağlı ürün (Ş-E9, DS-1): site işareti yok ama yazımı öbür şubelere de gider; satırda
    * site sözü geçmeyen "Ortak" işareti (src/lib/prices/pos.ts › SHARED_ITEM_TITLE)
@@ -179,7 +182,7 @@ const sizeLabel = (s: string) => SIZE_LABELS[s as Size] ?? s;
 
 // Aramada boyun kodu da (M) tabloda görünen adı da (Medium) eşleşir; ürün notu ("varsayıldı") ve site işareti
 // ("sitede", "bağlı değil") da aranır. Toplu değiştir de aynı metinde arar: "Toplu fiyat" listenin gösterdiği ürünlerle açılır
-const searchText = (r: ProductRow) => productSearchText({ ...r, siteText: r.site?.text });
+const searchText = (r: ProductRow) => productSearchText({ ...r, siteText: siteSearchText(r.site) });
 
 /** Site işaretinin rengi ve ikonu: bağlı bilgi mavisi, sorunlu kırmızı / turuncu, bağlı değil soluk */
 const SITE_MARK: Record<SiteMarker["kind"], { icon: LucideIcon; tone: string; badge: "blue" | "gray" | "red" | "amber" }> = {
@@ -436,6 +439,7 @@ function ProductName({ r, compact, month, branchColumn }: { r: ProductRow; compa
           {/* Hangi şubede satılıyor: "Tümü"de şubeler; şube seçiliyken yalnız Şubesiz (Ş-E4) */}
           {r.branches && branchColumn && !r.branches.unassigned ? <> · {r.branches.names.join(", ")}</> : null}
         </span>
+        {r.aliases?.length ? <span className="block text-xs leading-5 text-pretty text-ink-mute">{aliasCaption(r.aliases)}</span> : null}
         {r.branches?.unassigned ? (
           <span className="mt-0.5 flex">
             <Badge tone="gray" title="Hiçbir şubenin menüsünde değil: reçete kartında Satıldığı şubeler'den seçin">

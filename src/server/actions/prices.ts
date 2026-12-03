@@ -1,15 +1,18 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { money, numPossessive } from "@/lib/format";
-import { branchPriceTargets, effectiveFromText, effectiveText, type SlotPrices } from "@/lib/prices/branch";
+import { branchPriceTargets, effectiveFromText, effectiveText, HOME_BRANCH_ID, type SlotPrices } from "@/lib/prices/branch";
 import { nothingToUndoText, undoPlan } from "@/lib/prices/history";
-import { toMinor } from "@/lib/site-menu/slot";
+import { fromMinor, toMinor } from "@/lib/site-menu/slot";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadBatch } from "@/server/data/prices";
 import { listBranches } from "@/server/branches";
+import { getDb, schema as s } from "@/server/db";
+import { readSiteSnapshot } from "@/server/site-menu/sync";
 import { applyPriceBatch, type BatchResult } from "@/server/prices/batch";
 import { applyBranchPriceBatch, cancelBranchPrice, writeBranchPrice } from "@/server/prices/branch-write";
 
@@ -101,11 +104,46 @@ const zEffective = z
   .refine((v) => Number.isFinite(Date.parse(v)), "Geçerlilik tarihini ve saatini seçin");
 const zSiteMenuId = z.string().regex(/^[a-z0-9][a-z0-9-]{1,63}$/, "Kalem bulunamadı");
 
-/** Şube kimliği: açık, fiziksel, ana şube (Tuzla) dışı */
-async function branchOf(id: string): Promise<{ id: string; name: string }> {
-  const branch = branchPriceTargets(await listBranches()).find((b) => b.id === id);
+/**
+ * Şube kimliği: açık, fiziksel; `home` verilmezse ana şube (Tuzla) dışı. Tek kalemin "Değiştir"i ve iptali Tuzla'yı da
+ * alır (Hemen: taban yazımı; ileri an: sitenin `writes.homeBranchPrice`'ı, src/server/prices/branch-write.ts denetler)
+ */
+async function branchOf(id: string, opts: { home?: boolean } = {}): Promise<{ id: string; name: string }> {
+  const branch = branchPriceTargets(await listBranches(), opts).find((b) => b.id === id);
   if (!branch) throw new UserError("Bu şubeye şube fiyatı yazılmaz; şubeyi seçin");
   return branch;
+}
+
+/**
+ * Tuzla'nın "Hemen"i (Fiyatlar › Şube fiyatı): Tuzla'nın fiyatı sitenin tabanıdır, satır değil taban yazılır (sitenin
+ * sözleşmesi: "Hemen" düz taban yazımıdır). Kalemin boyları panelde bağlı ürünlerin fiyatıyla, toplu değişikliğin yolundan
+ * (src/server/prices/batch.ts; geçmişte "Tuzla fiyatı" başlığıyla, geri alınabilir). Kendi fiyatı olmayan şubeler de bu
+ * tabanı izler. Boyu panelde bağlı ürünü yoksa reddedilir
+ */
+async function writeHomeBase(me: { name: string }, siteMenuId: string, set: { M?: number; L?: number }): Promise<{ before: SlotPrices; after: SlotPrices; name: string }> {
+  const [snapshot, linked] = await Promise.all([
+    readSiteSnapshot(),
+    getDb()
+      .select({ id: s.products.id, price: s.products.price, slot: s.products.siteMenuSlot })
+      .from(s.products)
+      .where(eq(s.products.siteMenuId, siteMenuId)),
+  ]);
+  const item = snapshot.items.find((i) => i.id === siteMenuId);
+  if (!item) throw new UserError("Kalem sitenin son listesinde yok; Siteyle eşitleyip tekrar deneyin.");
+  if (set.L !== undefined && !(item.priceMinorL > 0)) throw new UserError("Kalem sitede tek boy: L fiyatı yalnız sitede açılır");
+  const items: { productId: number; from: number; to: number }[] = [];
+  for (const slot of ["M", "L"] as const) {
+    const to = set[slot];
+    if (to === undefined) continue;
+    const p = linked.find((x) => x.slot === slot);
+    if (!p) throw new UserError(`${item.name} (${slot}) panelde bir ürüne bağlı değil; Ürünler › Site menüsü'nden bağlayın ya da ileri bir an seçin.`);
+    if (toMinor(to) !== toMinor(p.price)) items.push({ productId: p.id, from: p.price, to });
+  }
+  if (!items.length) throw new UserError("Tuzla'nın fiyatı zaten bu");
+  const before = { M: fromMinor(item.priceMinor), L: fromMinor(item.priceMinorL) };
+  const result = await applyPriceBatch(me, items, { source: "bulk", note: `Tuzla fiyatı · ${item.name}`.slice(0, 200), batchId: crypto.randomUUID() });
+  if (result.failed.length) throw new UserError(result.failed[0].reason);
+  return { before, after: { M: set.M ?? before.M, L: set.L ?? before.L }, name: item.name };
 }
 
 const priceText = (p: SlotPrices) => `${money(p.M)}${p.L > 0 ? ` / ${money(p.L)}` : ""}`;
@@ -118,6 +156,8 @@ const branchSetSchema = z.object({
   M: zMoney.positive("Fiyat 0'dan büyük olmalı").optional(),
   L: zMoney.positive("Fiyat 0'dan büyük olmalı").optional(),
   base: z.boolean().optional(),
+  /** Geçerlilik "Hemen" seçildi: Tuzla'da satır değil taban yazılır (öteki şubelerde anı şimdi olan satır) */
+  immediate: z.boolean().optional(),
 });
 
 /** Tek kalemin şube fiyatı (Fiyatlar › Şube fiyatı): bir andan itibaren, siteye yazılır */
@@ -125,8 +165,15 @@ export async function setBranchPrice(input: z.input<typeof branchSetSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const data = branchSetSchema.parse(input);
-    const branch = await branchOf(data.branch);
+    const branch = await branchOf(data.branch, { home: true });
     const set = data.base ? ({ base: true } as const) : { ...(data.M !== undefined ? { M: data.M } : {}), ...(data.L !== undefined ? { L: data.L } : {}) };
+    if (branch.id === HOME_BRANCH_ID && data.immediate) {
+      if ("base" in set) throw new UserError("Tuzla'nın fiyatı tabanın kendisidir; tabana dönülmez, yeni fiyat yazın");
+      const h = await writeHomeBase(me, data.siteMenuId, set);
+      await logActivity(me, "Şube fiyatı", `${branch.name} · ${h.name} · hemen ${priceText(h.before)} → ${priceText(h.after)}`);
+      refresh();
+      return { before: h.before, after: h.after };
+    }
     const w = await writeBranchPrice(me, { siteMenuId: data.siteMenuId, branch: branch.id, effectiveFrom: data.effectiveFrom, set });
     if (w.kind === "none") throw new UserError("Şubenin o andaki fiyatı zaten bu");
     await logActivity(me, "Şube fiyatı", `${branch.name} · ${w.name} · ${effectiveFromText(data.effectiveFrom)} ${priceText(w.before)} → ${priceText(w.after)}`);
@@ -140,7 +187,7 @@ export async function cancelBranchPriceRow(input: { branch: string; siteMenuId: 
   return attempt(async () => {
     const me = await requireAdmin();
     const data = z.object({ branch: z.string().max(24), siteMenuId: zSiteMenuId, effectiveFrom: zEffective }).parse(input);
-    const branch = await branchOf(data.branch);
+    const branch = await branchOf(data.branch, { home: true });
     const r = await cancelBranchPrice(me, { siteMenuId: data.siteMenuId, branch: branch.id, effectiveFrom: data.effectiveFrom });
     await logActivity(me, "Şube fiyatı iptal edildi", `${branch.name} · ${r.name} · ${effectiveText(data.effectiveFrom)}`);
     refresh();

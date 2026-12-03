@@ -25,7 +25,7 @@ const STATUS_TITLE: Record<ChangeStatus["kind"], string> = {
  */
 export function OldPriceReportView({ report }: { report: OldPriceReport }) {
   const { branch, changes, sales, names } = report;
-  if (!branch) return <EmptyState title="Şube yok" description="Şube fiyatı Tuzla dışındaki açık bir şubede yazılır (Ayarlar › Şubeler)." />;
+  if (!branch) return <EmptyState title="Şube yok" description="Rapor açık bir şube için okunur (Ayarlar › Şubeler)." />;
   const name = (id: string) => names[id] ?? id;
   const loss = sales.reduce((a, s) => a + s.loss, 0);
   return (

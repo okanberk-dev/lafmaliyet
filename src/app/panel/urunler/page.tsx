@@ -29,6 +29,7 @@ import { urunBaglantisiCoz } from "@/server/urun-baglantisi";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadBranchPrices, loadPanelBranchProductPrices } from "@/server/data/branch-prices";
+import { loadProductAliases } from "@/server/data/product-aliases";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { posPendingSummaries } from "@/server/data/prices";
@@ -96,7 +97,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
     loadProductMemberships(),
   ]);
   // Bağsız ürünün şubedeki fiyatı (panelin satırı; Ş-E4): şube seçiliyken kâr ve oran onunla, siteye bağlıdaki gibi
-  const [scope, branchList] = await Promise.all([currentBranchScope(), listBranches()]);
+  const [scope, branchList, aliases] = await Promise.all([currentBranchScope(), listBranches(), loadProductAliases()]);
   const panelPrices = scope === ALL_BRANCHES ? new Map<number, number>() : await loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>());
   const month = resolveMonth(sp.ay, model);
   // Ş-E9 (DS-1): sitesiz şube seçiliyken site öğeleri yok (Site menüsü düğmesi, site işaretleri, Yeni ürün'ün "Müşteri
@@ -151,6 +152,8 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       hasEstimate: p.lines.some((l) => l.ingredient?.isEstimate),
       // Bağlantı kapalıysa (anahtar yok) işaret yok; bağlı kalmış ürün yine gösterilir
       site: siteVisible && (site.configured || link) ? { ...siteMarker(link, siteItems), ref: link ? `${link.siteMenuId} ${link.slot}` : null } : null,
+      // Sitedeki ve kasadaki ad (panelde "Çay", sitede "Tea"): aranır, adın altında görünür
+      aliases: aliases.get(pc.product.id),
       // Sitesiz şube seçiliyken bağlı ürünün yazımı öbür şubelere de gider: site sözü geçmeyen "Ortak" işareti (DS-1)
       shared: !siteVisible && !!link,
       branches: (() => {

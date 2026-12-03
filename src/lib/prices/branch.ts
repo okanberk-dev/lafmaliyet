@@ -33,9 +33,30 @@ export const BRANCH_PRICE_PAST_SLACK_MS = 5 * 60_000;
 /** En çok bu kadar ileride */
 export const BRANCH_PRICE_MAX_AHEAD_MS = 90 * 86_400_000;
 
-/** Şube fiyatı yazılabilen şubeler: açık, fiziksel, ana şube dışı (online kanalın menüsü sitenin tabanıdır) */
-export function branchPriceTargets<T extends { id: string; kind: string; active: boolean }>(branches: readonly T[]): T[] {
-  return branches.filter((b) => b.active && b.kind === "fiziksel" && b.id !== HOME_BRANCH_ID);
+/**
+ * Şube fiyatı yazılabilen şubeler: açık, fiziksel, ana şube dışı (online kanalın menüsü sitenin tabanıdır). `home`: site
+ * ana şubeye de zamanlı satır kabul ediyorsa (`writes.homeBranchPrice`, site #337) Tuzla da yazılır
+ */
+export function branchPriceTargets<T extends { id: string; kind: string; active: boolean }>(branches: readonly T[], opts: { home?: boolean } = {}): T[] {
+  return branches.filter((b) => b.active && b.kind === "fiziksel" && (opts.home === true || b.id !== HOME_BRANCH_ID));
+}
+
+/**
+ * Fiyatlar › Şube fiyatı, Eski fiyattan satılanlar ve Geçmiş'in okuduğu şubeler: açık, fiziksel, ana şube (Tuzla) dahil
+ * ve başta. Sol menüde hangi şube seçiliyse o açılır (pickViewBranch); Tuzla "taban" diye gizlenmez (sahibin kuralı:
+ * Tuzla ve Marina aynı davranır)
+ */
+export function branchViewList<T extends { id: string; kind: string; active: boolean }>(branches: readonly T[]): T[] {
+  const list = branches.filter((b) => b.active && b.kind === "fiziksel");
+  return [...list.filter((b) => b.id === HOME_BRANCH_ID), ...list.filter((b) => b.id !== HOME_BRANCH_ID)];
+}
+
+/**
+ * Sekmenin şubesi: panelin seçili şubesi listedeyse o; değilse ("Tümü", online kanal) ana şube (Tuzla), o da yoksa ilki.
+ * Önceden yalnız yazılabilen şubelerden seçiliyordu: Tuzla seçiliyken ilk hedefe, Marina'ya düşüyordu
+ */
+export function pickViewBranch<T extends { id: string }>(branches: readonly T[], wanted: string | string[] | undefined): T | null {
+  return branches.find((b) => b.id === wanted) ?? branches.find((b) => b.id === HOME_BRANCH_ID) ?? branches[0] ?? null;
 }
 
 export interface BranchPriceRule {
@@ -104,9 +125,14 @@ export function branchSlotFacts(base: { priceMinor: number; priceMinorL: number 
   return { priceMinor, own, from: own ? p.from : null, planned };
 }
 
-/** Bir kalemin bir şubedeki satırları, eskiden yeniye */
-export function rowsOf<T extends { id: string; branch: string; effectiveFrom: string }>(rows: readonly T[], id: string, branch: string): T[] {
-  return rows.filter((r) => r.id === id && r.branch === branch).sort((a, b) => at(a.effectiveFrom) - at(b.effectiveFrom));
+/**
+ * Bir kalemin bir şubedeki satırları, eskiden yeniye. Ana şubenin (Tuzla) sitede tabana işlenmiş satırı (`appliedAt`,
+ * site #337) artık tabandır: hesaba girmez, sonradan elle yazılan taban onu ezer
+ */
+export function rowsOf<T extends { id: string; branch: string; effectiveFrom: string; appliedAt?: string | null }>(rows: readonly T[], id: string, branch: string): T[] {
+  return rows
+    .filter((r) => r.id === id && r.branch === branch && !(branch === HOME_BRANCH_ID && r.appliedAt))
+    .sort((a, b) => at(a.effectiveFrom) - at(b.effectiveFrom));
 }
 
 // ---------------------------------------------------------------- Geçerlilik
@@ -116,7 +142,7 @@ export function dayStartMs(date: string): number {
   return Date.parse(`${date}T${String(DAY_TURN_HOUR).padStart(2, "0")}:00:00${TR_OFFSET}`);
 }
 
-/** "Geçerlilik"in varsayılanı: sonraki iş günü 05:00 İstanbul (gece 05:00'ten önce iş günü dündür: aynı sabah 05:00) */
+/** "Yarın 05:00" seçeneği ve "Başka an"ın ilk değeri: sonraki iş günü 05:00 İstanbul (gece 05:00'ten önce iş günü dündür: aynı sabah 05:00) */
 export function defaultEffectiveFrom(now: Date = new Date()): string {
   return `${addDays(businessDate(now), 1)}T${String(DAY_TURN_HOUR).padStart(2, "0")}:00:00${TR_OFFSET}`;
 }
@@ -156,8 +182,9 @@ export function parseEffectiveLocal(text: string, now: Date = new Date()): { ok:
 
 /**
  * Formlardaki "Geçerlilik" seçimi (P7-b): Hemen, Yarın 05:00 (sonraki iş günü başı; gece 05:00'ten önce aynı sabah) ya da
- * başka bir an (saat alanı). Varsayılan "Yarın 05:00": gün içinde satılmış ürünün fiyatı değişmez. Seçim formda açıkça
- * görünür; "Hemen" kaydetme anında hesaplanır.
+ * başka bir an (saat alanı). Varsayılan "Hemen" (sahibin kararı, 3 Ara: fiyat değiştirince hemen geçerli olsun; Tuzla ve
+ * Marina aynı); "Yarın 05:00" gün içinde satılmış ürünün fiyatını değiştirmemek için seçilir. Seçim formda açıkça görünür;
+ * "Hemen" kaydetme anında hesaplanır.
  */
 export type EffectiveMode = "hemen" | "yarin" | "baska";
 
@@ -210,7 +237,8 @@ const slotsOf = (p: { priceMinor: number; priceMinorL: number }): SlotPrices => 
  * Şube fiyatı yazımının gövdesi (bir kalem, M ve L birlikte; sitenin sözleşmesindeki sırayla id, branch, actor,
  * branchPrice). Değişmeyen boy şubenin o anda geçerli kendi değerini taşır: kendi L'si yoksa 0 (taban L); kendi satırı
  * yokken yalnız L değişirse M o anki fiyatında sabitlenir (satırın M'si boş olamaz; boş "tabana dön" demektir).
- * Reddedilir: ana şube (Tuzla'nın fiyatı kalemin kendisi), seçenek kalemi, tek boylu kaleme L, 0 ya da tavan üstü fiyat.
+ * Reddedilir: ana şube (site `writes.homeBranchPrice` duyurmadıysa; duyurduysa Tuzla'da tabana dönüş), seçenek kalemi, tek
+ * boylu kaleme L, 0 ya da tavan üstü fiyat.
  */
 export function planBranchPrice(input: {
   item: Pick<SiteMenuItem, "id" | "priceMinor" | "priceMinorL">;
@@ -219,9 +247,14 @@ export function planBranchPrice(input: {
   effectiveFrom: string;
   set: BranchPriceSet;
   actor: string;
+  /** Site ana şubeye zamanlı satır kabul ediyor (`writes.homeBranchPrice`); yoksa Tuzla reddedilir */
+  homeTimed?: boolean;
 }): BranchPricePlan {
   const { item, rows, branch, effectiveFrom, set } = input;
-  if (branch === HOME_BRANCH_ID) return { kind: "refuse", error: "Tuzla ana şube: fiyatı sitenin kendi fiyatıdır, Toplu değiştir'in Tümü seçimiyle değişir" };
+  if (branch === HOME_BRANCH_ID) {
+    if (!input.homeTimed) return { kind: "refuse", error: "Site Tuzla için ileri tarihli fiyatı henüz kabul etmiyor; Tuzla'nın fiyatı Hemen seçimiyle değişir" };
+    if ("base" in set) return { kind: "refuse", error: "Tuzla'nın fiyatı tabanın kendisidir; tabana dönülmez, yeni fiyat yazın" };
+  }
   if (OPTION_MENU_ITEM_IDS.includes(item.id)) return { kind: "refuse", error: "Seçenek fiyatı şubeye göre değişmez (her şubede sitenin tabanı)" };
   const t = at(effectiveFrom);
   const current = branchPriceAt(item, rows, t);
@@ -279,10 +312,10 @@ export function cancelBranchBody(input: { id: string; branch: string; effectiveF
 }
 
 const BRANCH_FIELD: Record<string, string> = {
-  branch: "Tuzla ana şube; onun fiyatı sitenin kendi fiyatıdır",
+  branch: "Site bu şubeye zamanlı fiyat yazdırmıyor (Tuzla için site güncel değil)",
   id: "Seçenek fiyatı şubeye göre değişmez",
   branchPrice: "şube fiyatı başka bir alanla birlikte gönderilemez",
-  "branchPrice.priceMinor": "M fiyatı 0'dan büyük, kuruşu tam ve sitenin üst sınırının altında olmalı",
+  "branchPrice.priceMinor": "M fiyatı 0'dan büyük, kuruşu tam ve sitenin üst sınırının altında olmalı (Tuzla'da tabana dönülmez)",
   "branchPrice.priceMinorL": "L fiyatı kuruşu tam ve sitenin üst sınırının altında olmalı",
   "branchPrice.effectiveFrom": "Geçerlilik 5 dakikadan eski ya da 90 günden ileri olamaz",
   "branchPrice.cancel": "iptal fiyatla birlikte gönderilemez",

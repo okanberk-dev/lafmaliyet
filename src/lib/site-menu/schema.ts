@@ -158,19 +158,29 @@ export interface SiteBranchPrice {
   priceMinorL: number;
   effectiveFrom: string;
   createdAt: string;
+  /**
+   * Ana şubenin (Tuzla) zamanlı satırı anı gelince sitenin tabanına bir kez işlenir; işlendiği an (site #337, isteğe
+   * bağlı). İşlenmiş Tuzla satırı artık tabandadır, fiyat hesabına girmez (src/lib/prices/branch.ts › rowsOf). Eski
+   * site göndermez
+   */
+  appliedAt?: string | null;
 }
 
-export const siteBranchPriceSchema = z.object({
-  id: z.string().regex(SITE_MENU_ID),
-  branch: z.string().regex(/^[a-z][a-z0-9-]{1,23}$/),
-  priceMinor: z.number().int().min(1).max(SITE_MONEY_MAX_MINOR).nullable(),
-  priceMinorL: minor,
-  effectiveFrom: isoTime,
-  createdAt: z
-    .string()
-    .catch("")
-    .transform((v) => (Number.isFinite(Date.parse(v)) ? v.slice(0, 40) : "")),
-});
+export const siteBranchPriceSchema = z
+  .object({
+    id: z.string().regex(SITE_MENU_ID),
+    branch: z.string().regex(/^[a-z][a-z0-9-]{1,23}$/),
+    priceMinor: z.number().int().min(1).max(SITE_MONEY_MAX_MINOR).nullable(),
+    priceMinorL: minor,
+    effectiveFrom: isoTime,
+    createdAt: z
+      .string()
+      .catch("")
+      .transform((v) => (Number.isFinite(Date.parse(v)) ? v.slice(0, 40) : "")),
+    appliedAt: z.string().nullish().catch(null),
+  })
+  // `appliedAt` yalnız işlenmiş (Tuzla) satırda saklanır; yoksa ya da bozuksa alan hiç yok (eski satırla aynı biçim)
+  .transform(({ appliedAt, ...r }): SiteBranchPrice => (appliedAt && Number.isFinite(Date.parse(appliedAt)) ? { ...r, appliedAt: appliedAt.slice(0, 40) } : r));
 
 /** Sitenin şube fiyatı satırları en çok bu kadar (fazlası bozuk sayılır, satırlar yok sayılır) */
 export const SITE_BRANCH_PRICES_MAX = 20_000;
@@ -182,6 +192,7 @@ const writesSchema = z
   .object({
     expect: z.boolean().catch(false),
     branchPrice: z.boolean().catch(false),
+    homeBranchPrice: z.boolean().catch(false),
     create: z.boolean().catch(false),
     name: z.boolean().catch(false),
     listed: z.boolean().catch(false),
@@ -254,6 +265,11 @@ export interface SiteMenuList {
   writesExpect: boolean;
   /** Site yazma ucunda şube fiyatını (`branchPrice`) kabul ediyor (`writes.branchPrice`); yoksa false: panel önermez */
   writesBranchPrice: boolean;
+  /**
+   * Site ana şubeye (Tuzla) de zamanlı fiyat satırı kabul ediyor (`writes.homeBranchPrice`, site #337): ileri bir an
+   * Tuzla'da satır olarak yazılır, anı gelince site tabana işler. Yoksa false: Tuzla'da yalnız "Hemen" (taban yazımı)
+   */
+  writesHomeBranchPrice: boolean;
   /** Bütün şubelerin fiyat satırları; site göndermediyse (eski site) ya da bozuksa null */
   branchPrices: SiteBranchPrice[] | null;
   /** Site kalem açma ucunu duyurdu (`writes.create`; POST /api/panel/menu/items); yoksa false: "Sitede de satılsın" yok */
@@ -294,6 +310,7 @@ export function parseSiteMenuList(json: unknown): SiteMenuList {
     items: parsed.data.items.map(normalizeListed),
     writesExpect: parsed.data.writes?.expect === true,
     writesBranchPrice: parsed.data.writes?.branchPrice === true,
+    writesHomeBranchPrice: parsed.data.writes?.branchPrice === true && parsed.data.writes?.homeBranchPrice === true,
     branchPrices: parsed.data.branchPrices ?? null,
     writesCreate: parsed.data.writes?.create === true,
     writesName: parsed.data.writes?.name === true,

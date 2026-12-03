@@ -19,6 +19,7 @@ import { money, num, numPossessive, pct } from "@/lib/format";
 import { groupHistory, historyDayLabel, PRICE_SOURCE_LABEL, timeTR, undoPlan, type HistoryEntry, type HistoryRow } from "@/lib/prices/history";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { batchPosNote } from "@/lib/prices/pos";
+import { aliasSearchText } from "@/lib/product-aliases";
 import { todayTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { undoPriceBatch } from "@/server/actions/prices";
@@ -27,7 +28,8 @@ import { productHref } from "../logic";
 
 const PAGE_SIZE = 50;
 const sizeLabel = (s: string) => SIZE_LABELS[s as Size] ?? s;
-const rowText = (r: HistoryRow) => `${r.name} ${r.size} ${sizeLabel(r.size)}`;
+/** Aramanın metni: ad, öteki adları (sitedeki ve kasadaki: "tea" → Çay) ve boy */
+const rowText = (r: HistoryRow, aliases?: readonly string[]) => `${r.name}${aliasSearchText(aliases)} ${r.size} ${sizeLabel(r.size)}`;
 
 /** "195 ₺ → 205 ₺ (+%5,1)"; yeni üründe yalnız fiyat */
 function Change({ r }: { r: HistoryRow }) {
@@ -54,7 +56,7 @@ export function PriceHistory({
   kasa = "Eski kasa",
 }: {
   rows: HistoryRow[];
-  products: { id: number; price: number; linked: boolean }[];
+  products: { id: number; price: number; linked: boolean; aliases?: string[] }[];
   /** Bugünün kasası (geri almanın kasa cümlesi; src/lib/asilpos/kasa.ts) */
   kasa?: KasaName;
 }) {
@@ -64,14 +66,15 @@ export function PriceHistory({
   const [pending, start] = useActionTransition();
   const current = useMemo(() => new Map(products.map((p) => [p.id, p.price])), [products]);
   const linked = useMemo(() => new Set(products.filter((p) => p.linked).map((p) => p.id)), [products]);
+  const aliasesOf = useMemo(() => new Map(products.map((p) => [p.id, p.aliases])), [products]);
   const entries = useMemo(() => groupHistory(rows), [rows]);
   const shown = useMemo<Shown[]>(() => {
     if (!q.trim()) return entries.map((entry) => ({ entry, rows: entry.kind === "batch" ? entry.rows : [entry.row] }));
     return entries.flatMap((entry) => {
-      const list = (entry.kind === "batch" ? entry.rows : [entry.row]).filter((r) => matches(rowText(r), q));
+      const list = (entry.kind === "batch" ? entry.rows : [entry.row]).filter((r) => matches(rowText(r, aliasesOf.get(r.productId)), q));
       return list.length ? [{ entry, rows: list }] : [];
     });
-  }, [entries, q]);
+  }, [entries, q, aliasesOf]);
   const paged = usePaged(shown, PAGE_SIZE, q);
   const today = todayTR();
 
