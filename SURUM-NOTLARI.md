@@ -8,6 +8,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 **Kasa ve satışlar**
 - Kasa ürünün paneldeki kimliğini gönderdiğinde gün sonundaki satış, ürünün adı kasada farklı olsa da doğru ürüne ve boya bağlanır: panelde yeni açılan ya da adı değişen ürün artık "Eşleşmedi"ye düşmez. Kimliği göndermeyen kasa bugünkü gibi çalışır.
+- Kasa iki boylu ürünün boyunu yazmadığında satış küçük boya yazılmaz; eskisi gibi adıyla bulunur. Kimlikle gelen satış Satışlar'da başka ürüne bağlanmak istenirse panel düzeltmenin yerini (Ürünler) söyler: düzeltme ertesi gün sessizce geri dönmez.
 
 ## 0.27.0 (3 Aralık 2026)
 

@@ -4,7 +4,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 
 import { createPosMappingIndex } from "@/lib/calc/pos-paste";
 import { ESKI_KASA_KAYNAGI, GUN_KILIDI_ONEKI } from "@/lib/asilpos/eski-adlar";
-import { buildSaleItemIndex, parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, siteSlotKey, type PosDayPush } from "@/lib/asilpos/day";
+import { buildSaleItemIndex, lineSaleItemId, parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, siteSlotKey, type PosDayPush } from "@/lib/asilpos/day";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { onAsilposDaySaved } from "@/server/closed-days";
@@ -45,8 +45,9 @@ export type StorePosDayResult = { ok: true; lines: number; matched: number; unma
  * Bir iş gününü yazar, idempotent: günün danışma kilidi altında özet (pos_day_reports) yenilenir, günün satırları
  * silinip yenisi yazılır; hepsi tek işlem. Aynı gün aynı Z no ile yeniden gelirse (düzeltme) öncekinin yerine geçer, aynı
  * anda iki gönderim sırayla yazılır. O güne başka bir Z no ile yazılmış özet varsa hiçbir şey yazılmaz (`ok: false`):
- * önceki Z'yi ve günün satırlarını sessizce silmek yerine uç 409 döner. Ürün: önce sitenin kalemi ve boyu, yoksa POS
- * eşleştirmesi (resolvePosLine). Gün AsilPOS günüyse ve satış varsa o günün kapalı işareti kalkar (onAsilposDaySaved).
+ * önceki Z'yi ve günün satırlarını sessizce silmek yerine uç 409 döner. Ürün (resolvePosLine): AsilPOS'un hizmet işareti,
+ * sonra panelin satış kalemi ve boyu (POS-KİMLİK; kimlik satırla `sale_item_id` olarak saklanır), sonra sitenin kalemi ve
+ * boyu, yoksa POS eşleştirmesi. Gün AsilPOS günüyse ve satış varsa o günün kapalı işareti kalkar (onAsilposDaySaved).
  * Sayılan AsilPOS gününde kasa hareketleri "Kasadan çıkanlar"a satır satır yazılır (Faz 3; cash-moves.ts), aynı işlemde;
  * sayılmayan günde o günün AsilPOS satırları AsilPOS'tan ayrılır (detachAsilposCashOuts "drop"). `branchId`: kasanın şubesi
  * (imzanın tuttuğu anahtarın şubesi; çok şube). Gün her şubeye saklanır, yalnız şubenin kasası AsilPOS ve gün şubenin
@@ -72,7 +73,7 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
     for (const p of linked) if (p.siteMenuId && p.slot) bySite.set(siteSlotKey(p.siteMenuId, p.slot), p.id);
     const index = createPosMappingIndex(mappings);
     // POS-KİMLİK: satırın panel satış kalemi (kasa gönderirse) ilk adım; yalnız satış kalemi gelen gün okunur
-    const bySaleItem = day.lines.some((l) => l.saleItemId) ? buildSaleItemIndex(
+    const bySaleItem = day.lines.some((l) => lineSaleItemId(l)) ? buildSaleItemIndex(
           await tx
             .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, saleItemId: s.products.saleItemId })
             .from(s.products)
@@ -88,6 +89,8 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
         productId: m.productId,
         siteMenuId: l.siteMenuId,
         slot: l.slot,
+        // POS-KİMLİK: Satışlar'daki eşleştirme kalemle gelen satırı başka ürüne bağlayamaz (refuseUnstableMatch)
+        saleItemId: lineSaleItemId(l),
         qty: l.qty,
         revenue: l.revenue,
         // Faz 2: indirimden önceki liste değeri ve ek işareti (eski AsilPOS göndermez: brüt boş, ek değil)

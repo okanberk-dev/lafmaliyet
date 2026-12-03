@@ -19,7 +19,7 @@ import { money } from "../src/lib/format";
 import { sign, signedHeaders } from "../src/lib/karaoke/signature";
 import { posCostItems } from "../src/lib/asilpos/costs";
 import { TEL_KAYNAK, ZIL_ONEKI } from "../src/lib/asilpos/eski-adlar";
-import { buildSaleItemIndex, parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, saleItemSlotKey, siteSlotKey, type PosDayZ } from "../src/lib/asilpos/day";
+import { buildSaleItemIndex, lineSaleItemId, parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, saleItemSlotKey, siteSlotKey, type PosDayZ } from "../src/lib/asilpos/day";
 import { ASILPOS_NO_COUNT_TEXT, asilposPrefill, asilposSummary } from "../src/lib/asilpos/prefill";
 import { checkAsilposRequest, asilposSecretFrom, asilposSecretProblem } from "../src/lib/asilpos/request";
 import {
@@ -261,27 +261,37 @@ test("ürün: hizmet ürüne bağlanmaz; önce sitenin kalemi ve boyu, yoksa POS
 });
 
 test("POS-KİMLİK: satırın panel satış kalemi (saleItemId) ilk adım; yoksa ya da panelde bulunmazsa bugünkü sıra", () => {
-  // Kalem 184: siteye bağlı M ve L; kalem 207: bağsız tek boy (Tek); kalem 300: bağsız yalnız L satırı (tek fiyatı M yuvası)
+  // Kalem 184: siteye bağlı M ve L; kalem 207: bağsız tek boy (Tek); kalem 300: bağsız yalnız L satırı (tek fiyatı);
+  // kalem 400: bağsız (panel kaynaklı) M ve L
   const bySaleItem = buildSaleItemIndex([
     { id: 11, name: "Latte", size: "M", siteMenuId: "mnu-0003", siteMenuSlot: "M", saleItemId: 184 },
     { id: 12, name: "Latte", size: "L", siteMenuId: "mnu-0003", siteMenuSlot: "L", saleItemId: 184 },
     { id: 31, name: "Yeni Kurabiye", size: "Tek", siteMenuId: null, saleItemId: 207 },
     { id: 41, name: "Limonata", size: "L", siteMenuId: null, saleItemId: 300 },
     { id: 51, name: "Kalemsiz", size: "Tek", siteMenuId: null, saleItemId: null },
+    { id: 61, name: "Panel Latte", size: "M", siteMenuId: null, saleItemId: 400 },
+    { id: 62, name: "Panel Latte", size: "L", siteMenuId: null, saleItemId: 400 },
   ]);
+  // İki boylu kalemde boysuz (`tek`) anahtar yok; bağsız tek L satırı yalnız L ve tek, M değil
   assert.deepEqual(
     [...bySaleItem.entries()].sort(),
     [
       [saleItemSlotKey(184, "L"), 12],
       [saleItemSlotKey(184, "M"), 11],
       [saleItemSlotKey(207, "M"), 31],
-      [saleItemSlotKey(300, "M"), 41],
+      [saleItemSlotKey(207, "tek"), 31],
+      [saleItemSlotKey(300, "L"), 41],
+      [saleItemSlotKey(300, "tek"), 41],
+      [saleItemSlotKey(400, "L"), 62],
+      [saleItemSlotKey(400, "M"), 61],
     ].sort(),
   );
   const bySite = new Map([[siteSlotKey("mnu-0003", "M"), 11]]);
   const index = createPosMappingIndex([
     { posName: "MOCHA", productId: 21, isService: false, updatedAt: new Date("2026-10-01") },
     { posName: "ESKİ KURABİYE ADI", productId: 99, isService: false, updatedAt: new Date("2026-10-01") },
+    { posName: "PANEL LATTE MEDIUM", productId: 61, isService: false, updatedAt: new Date("2026-10-01") },
+    { posName: "ÖZEL HİZMET", productId: null, isService: true, updatedAt: new Date("2026-10-01") },
   ]);
   const line = (o: Partial<Parameters<typeof resolvePosLine>[0]>, withIndex = true) =>
     resolvePosLine({ posName: "X", siteMenuId: null, slot: null, isService: false, ...o }, bySite, (n) => index.get(n), withIndex ? bySaleItem : undefined);
@@ -290,14 +300,32 @@ test("POS-KİMLİK: satırın panel satış kalemi (saleItemId) ilk adım; yoksa
   assert.deepEqual(line({ posName: "ESKİ KURABİYE ADI", saleItemId: 207 }), { productId: 31, isService: false, via: "kalem" });
   assert.deepEqual(line({ posName: "LATTE LARGE", siteMenuId: "mnu-0003", slot: "L", saleItemId: 184 }), { productId: 12, isService: false, via: "kalem" });
   assert.deepEqual(line({ posName: "LATTE", slot: "M", saleItemId: 184 }), { productId: 11, isService: false, via: "kalem" });
-  // Boysuz satır M yuvası (tek boy); bağsız kalemin tek L satırı kalemin tek fiyatıdır
-  assert.deepEqual(line({ saleItemId: 184 }), { productId: 11, isService: false, via: "kalem" });
+  // Bağsız M+L kalem: boyu yazılı satır kendi boyuna
+  assert.deepEqual(line({ posName: "PANEL LATTE LARGE", slot: "L", saleItemId: 400 }), { productId: 62, isService: false, via: "kalem" });
+  assert.deepEqual(line({ posName: "PANEL LATTE MEDIUM", slot: "M", saleItemId: 400 }), { productId: 61, isService: false, via: "kalem" });
+  // İki boylu kalemin boysuz satırı (bugünkü kasa bağsız üründe boy yazmaz): kalemle bulunmaz, L satışı M ürününe GİTMEZ;
+  // bugünkü sıra (site kalemi, sonra ad) çalışır
+  assert.deepEqual(line({ posName: "PANEL LATTE LARGE", saleItemId: 400 }), { productId: null, isService: false, via: null });
+  assert.deepEqual(line({ posName: "PANEL LATTE MEDIUM", saleItemId: 400 }), { productId: 61, isService: false, via: "eslestirme" });
+  assert.deepEqual(line({ saleItemId: 184 }), { productId: null, isService: false, via: null });
+  // Tek boylu kalemin boysuz satırı; bağsız kalemin tek L satırı kalemin tek fiyatıdır
   assert.deepEqual(line({ saleItemId: 300 }), { productId: 41, isService: false, via: "kalem" });
+  assert.deepEqual(line({ slot: "L", saleItemId: 300 }), { productId: 41, isService: false, via: "kalem" });
+  // Kalem yalnız L satırına indiyse kasanın eski menüsünden gelen M satışı L ürününe gitmez (bugünkü sıra)
+  assert.deepEqual(line({ posName: "LIMONATA MEDIUM", slot: "M", saleItemId: 300 }), { productId: null, isService: false, via: null });
   // Kalemin o boyu yok (tek boy kalemde L) ya da kalem panelde yok: bugünkü sıra (site kalemi, sonra ad), sessizce başka boya gitmez
   assert.deepEqual(line({ posName: "KURABİYE L", slot: "L", saleItemId: 207 }), { productId: null, isService: false, via: null });
   assert.deepEqual(line({ posName: "Mocha", slot: "L", saleItemId: 207 }), { productId: 21, isService: false, via: "eslestirme" });
   assert.deepEqual(line({ posName: "Mocha", saleItemId: 999999 }), { productId: 21, isService: false, via: "eslestirme" });
   assert.deepEqual(line({ posName: "LATTE", siteMenuId: "mnu-0003", slot: "M", saleItemId: 999999 }), { productId: 11, isService: false, via: "site" });
+  // Ek parçası satırı kimliği yok sayar (kasa ana kalemin kimliğini eke koysa da ek ana ürüne bağlanmaz)
+  assert.deepEqual(line({ posName: "EXTRA SHOT", saleItemId: 207, isAddon: true }), { productId: null, isService: false, via: null });
+  assert.equal(lineSaleItemId({ saleItemId: 207, isAddon: true }), null);
+  assert.equal(lineSaleItemId({ saleItemId: 207, isAddon: false }), 207);
+  assert.equal(lineSaleItemId({}), null);
+  // Siteye bağsız satırın adı HİZMET'e eşleştirildiyse yöneticinin kararı kimlikle ezilmez; site kalemli satırda kalem önce
+  assert.deepEqual(line({ posName: "ÖZEL HİZMET", saleItemId: 207 }), { productId: null, isService: true, via: "eslestirme" });
+  assert.deepEqual(line({ posName: "ÖZEL HİZMET", siteMenuId: "mnu-0003", slot: "M", saleItemId: 184 }), { productId: 11, isService: false, via: "kalem" });
   // AsilPOS'un hizmet işareti yine önce
   assert.deepEqual(line({ posName: "KARAOKE", saleItemId: 207, isService: true }), { productId: null, isService: true, via: "hizmet" });
   // Kimliği göndermeyen eski kasa ve kalem araması verilmeyen okuyucu: bugünkü gibi
@@ -329,6 +357,23 @@ test("POS-KİMLİK: saleItemId isteğe bağlı (yalnız ekleme): metin ya da say
     bad.data.lines.map((l) => l.saleItemId),
     Array(8).fill(undefined),
   );
+  // Bozuk kimlik günlüğe düşer: satır, ikram ve iptal (değer değil, alanın yolu)
+  const warned: string[] = [];
+  const warn = console.warn;
+  console.warn = (...a: unknown[]) => void warned.push(a.map(String).join(" "));
+  try {
+    const b: Record<string, unknown> = { ...sample() };
+    b.lines = [{ posName: "ÜRÜN", siteMenuId: null, slot: null, qty: 1, revenue: 10, isService: false, saleItemId: "abc" }];
+    b.ikram = [{ ...sample().ikram[0], saleItemId: -1 }];
+    b.iptal = [{ posName: "LATTE", siteMenuId: null, slot: "M", saleItemId: "x", qty: 1, listValue: 195, prepared: true, reason: null, refund: false }];
+    const r2 = parsePosDay(JSON.stringify(b), NOW);
+    assert.ok(r2.ok);
+    assert.equal(r2.data.iptal?.[0].saleItemId, undefined);
+  } finally {
+    console.warn = warn;
+  }
+  const log = warned.find((w) => w.includes("okunamayan alanlar")) ?? "";
+  for (const k of ["lines.0.saleItemId", "ikram.0.saleItemId", "iptal.0.saleItemId"]) assert.ok(log.includes(k), `${k} günlükte yok: ${log}`);
   // Kimliği göndermeyen eski kasanın gövdesi aynen okunur (alan hiç yazılmaz)
   const old = parsePosDay(JSON.stringify(sample()), NOW);
   assert.ok(old.ok);

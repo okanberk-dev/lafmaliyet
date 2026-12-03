@@ -134,7 +134,7 @@ Gövde katı JSON, en çok 256 KB. Tutarlar TL (iki ondalık; fazlası yuvarlan�
 | `iptal[]` | Faz 2: `posName`, `siteMenuId`, `slot`, `qty`, `listValue`, `prepared`, `reason` (200 karakter), `refund`; günün iptal edilen kalemleri (ana ürün ve ek ayrı parça, satırla aynı ad), en çok 2000. Hazırlanmış (`prepared`) iptal zayi tüketimidir (aşağıda "Faz 2 alanları") |
 | `z` (Faz 2) | `listValue` (liste değeri: satılan + ikram + ödenmez, servis dahil, zayi hariç), `ikramTotal`, `odenmezTotal`, `zayiTotal` (türe göre liste değeri), `vat[]` (`{ rate, base, vat }`, günün KDV dökümü), `openedAt`, `closedAt` (ISO), `okcZNo` (yazarkasanın mali Z no'su, metin; yoksa `null`) |
 | `lines[]` (Faz 2) | `gross` (indirimden önceki liste değeri; Σ(`gross` − `revenue`) = `z.discounts`), `isAddon` (birleşen satırda ek parçası var), `listPrices` (şube fiyatı, 24 Kasım 2026: satılan parçaların dondurulan liste birim fiyatları ve adetleri, en çok 20) |
-| `lines[]`, `ikram[]`, `iptal[]` (POS-KİMLİK, 3 Aralık 2026) | `saleItemId`: panelin satış kalemi kimliği (menü ucunun `items[].id`'si; metin `"184"` ya da sayı `184`; yoksa `null` ya da hiç yazılmaz). Ürün önce bununla ve satırın `slot`'uyla bulunur (boysuz satır M yuvası, tek boy); kimliği göndermeyen eski kasa ve panelde bulunmayan kimlik (olmayan L boyu dahil) bugünkü sırayla çözülür. Bozuk gelirse yalnız alan düşer, gün 400 almaz |
+| `lines[]`, `ikram[]`, `iptal[]` (POS-KİMLİK, 3 Aralık 2026) | `saleItemId`: panelin satış kalemi kimliği (menü ucunun `items[].id`'si; metin `"184"` ya da sayı `184`; yoksa `null` ya da hiç yazılmaz). Ürün önce bununla ve satırın `slot`'uyla bulunur; kimliği göndermeyen eski kasa ve panelde bulunmayan kimlik (olmayan boy dahil) bugünkü sırayla çözülür. Bozuk gelirse yalnız alan düşer, günlüğe yolu yazılır (`lines.N.saleItemId`, `ikram.N.…`, `iptal.N.…`), gün 400 almaz. **Kimlik gönderen kasanın kuralları:** (1) iki boylu üründe (menü ucunda `productIdL` dolu) `slot`'u (`M` / `L`) site bağı olmasa da yazar; boysuz (`slot: null`) satır yalnız tek boylu kalemde kalemle bulunur, iki boylu kalemde bugünkü sıraya düşer (boy bilinmeden L satışı M'ye yazılmaz). (2) Ek parçası satırına (EXTRA SHOT, SYRUP, ALTERNATİF SÜT; `isAddon`) ana kalemin kimliği yazılmaz; panel `isAddon` satırında kimliği yok sayar. (3) Aynı adla birleşen parçalar farklı kalemlerden geliyorsa birleşen satıra kimlik yazılmaz (`null`); kimlik yalnız tüm parçalar aynı kalemse taşınır |
 | `ikram[]` (Faz 2) | `kind` (`ikram`, `odenmez`, `zayi`), `personKind` (yalnız ödenmezde: `personel`, `musteri`, `patron`; yoksa `null`) |
 | `z` (Faz 3) | `expectedOpening` (açılışta beklenen nakit, önceki gerçek günün devri; bilinmiyorsa `null`), `openingDiff` (açılış − beklenen, **işaretli**; beklenen yoksa `null`), `openingReason` (farkın nedeni, en çok 200 karakter; yoksa `null`). Aşağıda "Faz 3: kasa zinciri" |
 | `cashMoves[]` | Faz 3: `id` (hareketin ULID'i, 26 karakter Crockford base32; aynı gün yeniden gönderilince aynı), `kind` (`harcama`, `teslim`, `giris`), `amount` (> 0), `description` (en çok 200, boş olabilir), `at` (ISO; takvimde olan an, "…T25:99" listeyi düşürür), `categoryId` (harcamanın panel gider kategorisi ya da `null`), `recipient` (25 Kasım 2026; yalnız teslimde ve yazılmışsa: paranın verildiği kişi ya da yer, yalnız ad; satırın "Kime"si olur, en çok 60; bozuk gelen yalnız bu alanı düşürür); günün kasa hareketleri yazıldığı sırayla, hareketsiz günde `[]`, en çok 2000; aynı kimlik iki kez geçemez. Hareketi yazan kişi gelmez. Harcama ve teslim "Kasadan çıkanlar"a satır olur, giriş olmaz (aşağıda "Kasadan çıkanlar AsilPOS'tan") |
@@ -173,17 +173,25 @@ Gövde katı JSON, en çok 256 KB. Tutarlar TL (iki ondalık; fazlası yuvarlan�
   gün açmaz; bu ikinci kilittir.
 - **Ürün** satır satır bulunur (`src/lib/asilpos/day.ts` › `resolvePosLine`): AsilPOS'un hizmet satırı (karaoke) ürüne
   bağlanmaz; sonra panelin satış kalemi ve boyu (POS-KİMLİK: `saleItemId` + `slot`; `buildSaleItemIndex`, menü ucunun
-  yuva kuralı `slotRows`; ad ne olursa olsun bulunur, yeni ya da adı değişen ürün "Eşleşmedi" düşmez); sonra sitenin kalemi ve boyu (`products.site_menu_id` + `site_menu_slot`, [SITE-MENU.md](SITE-MENU.md));
+  yuva kuralı `slotRows`; ad ne olursa olsun bulunur, yeni ya da adı değişen ürün "Eşleşmedi" düşmez. Boysuz satır yalnız
+  tek boylu kalemde; bağsız kalem yalnız L satırına indiyse `M` satırı kalemle bulunmaz; ek parçası satırı kimliği yok
+  sayar; siteye bağsız satırın adı Satışlar'da HİZMET'e eşleştirildiyse kalem adımı atlanır, yöneticinin kararı ezilmez);
+  sonra sitenin kalemi ve boyu (`products.site_menu_id` + `site_menu_slot`, [SITE-MENU.md](SITE-MENU.md));
   bulunmazsa POS adı eşleştirmesi (`pos_mappings`, `posMatchKey`: büyük / küçük harf ve I / İ farkı yok; eski kasadan
   öğrenilmiş eşleştirmeler ve HİZMET işareti çalışmaya devam eder). Hiçbiri yoksa satır ürünsüz kalır; sitenin kalemi
   ve boyu satırla saklanır. **Sonradan bağlama** (denetim E-33, `src/server/asilpos/rematch.ts`): ürün Ürünler › Site
   menüsü'nde o kaleme bağlanınca ya da POS adı bir ürüne eşleştirilince (Satışlar'ın eski kasa ya da AsilPOS satırı,
   Ayarlar › AsilPOS › **Bağla**) o kalemle ya da adla (posMatchKey) gelmiş ürünsüz satırlar, AsilPOS günü yeniden
   göndermeden bağlanır. Bağlı satırın ürünü bu yolla değişmez (Satışlar'da bir ayın adla bağlanmış AsilPOS satırının
-  ürünü elle değiştirilir, aşağıda). AsilPOS'un hizmet işaretiyle ya da sitenin bağlı kalemiyle gelen satır her gün
-  sonunda (düzeltme gönderimi dahil) yine öyle yazılır; bu yüzden Satışlar'da başka ürüne bağlanmaz, eylem düzeltmenin
-  yerini söyler (Ürünler › Site menüsü ya da AsilPOS'taki hizmet işareti).
-- **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, adet, ciro, Faz 2'den brüt ve ek
+  ürünü elle değiştirilir, aşağıda). AsilPOS'un hizmet işaretiyle, panelin satış kalemiyle (kimlik satırla
+  `pos_daily_sales.sale_item_id` olarak saklanır; göç 0117, yalnız ekleme) ya da sitenin bağlı kalemiyle gelen satır her
+  gün sonunda (düzeltme ve Pavo sonucuyla gelen yeniden gönderim dahil) yine öyle yazılır; bu yüzden Satışlar'da başka
+  ürüne bağlanmaz, eylem düzeltmenin yerini söyler (Ürünler'de kalemin satırı, Ürünler › Site menüsü ya da AsilPOS'taki
+  hizmet işareti; `src/server/actions/sales.ts` › `refuseUnstableMatch`). Siteye bağsız kalem satırını HİZMET yapmak
+  kalıcıdır, reddedilmez. Zaman kuralı: gün sonu satışının ürünü yazım anında sabitlenir; ikram ve iptal (zayi) satırı
+  ise her okumada güncel kalem ve site bağıyla çözülür (`src/server/data/asilpos-ikram.ts`), satır sonradan başka kaleme
+  geçerse geçmiş günün ikram ve zayi tüketimi de değişir.
+- **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
   işareti, hizmet; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten
   `cash_moves`; `source`, `received_at`). Faz 2'nin migration'ı `drizzle/0070_lafpos_gun_alanlari.sql` (yalnız ekleme:

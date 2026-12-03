@@ -205,15 +205,30 @@ describe("AsilPOS bağlantısı: veritabanında", { skip: !URL_ && "ASILPOS_TEST
       line(posNames.mocha, { saleItemId: 2_000_000_000 }),
       // Bozuk kimlik: gün yine yazılır, satır adıyla
       line(`BOZUK KİMLİK ${tag}`, { saleItemId: "abc" }),
+      // İki boylu bağsız kalemin boysuz satırı (bugünkü kasa bağsız üründe boy yazmaz): L satışı M ürününe GİTMEZ
+      line(`KASADAKİ BOYSUZ ${tag}`, { saleItemId: item.id }),
+      // Ek parçası satırı kimliği yok sayar, saklamaz
+      line(`EK PARÇASI ${tag}`, { saleItemId: item.id, slot: "M", isAddon: true }),
     ]);
     (body.ikram as Record<string, unknown>[])[0].saleItemId = String(item.id);
     const r = await send(body);
-    assert.deepEqual(r, { status: 200, body: { ok: true, date: D6, lines: 4, matched: 3, unmatched: [`BOZUK KİMLİK ${tag}`] } });
+    assert.deepEqual(r, { status: 200, body: { ok: true, date: D6, lines: 6, matched: 3, unmatched: [`BOZUK KİMLİK ${tag}`, `EK PARÇASI ${tag}`, `KASADAKİ BOYSUZ ${tag}`] } });
     const rows = new Map((await rowsOf(D6)).map((x) => [x.posName, x.productId]));
     assert.equal(rows.get(`KASADAKİ YENİ AD ${tag}`), kimlikM);
     assert.equal(rows.get(`KASADAKİ YENİ AD L ${tag}`), kimlikL);
     assert.equal(rows.get(posNames.mocha), ids.mocha);
     assert.equal(rows.get(`BOZUK KİMLİK ${tag}`), null);
+    assert.equal(rows.get(`KASADAKİ BOYSUZ ${tag}`), null);
+    assert.equal(rows.get(`EK PARÇASI ${tag}`), null);
+    // Kimlik satırla saklanır (Satışlar'daki eşleştirmenin koruması); ek parçasında ve bozukta yok
+    const stored = new Map(
+      (await db.select({ posName: s.posDailySales.posName, saleItemId: s.posDailySales.saleItemId }).from(s.posDailySales).where(eq(s.posDailySales.date, D6))).map((x) => [x.posName, x.saleItemId]),
+    );
+    assert.equal(stored.get(`KASADAKİ YENİ AD L ${tag}`), item.id);
+    assert.equal(stored.get(`KASADAKİ BOYSUZ ${tag}`), item.id);
+    assert.equal(stored.get(posNames.mocha), 2_000_000_000);
+    assert.equal(stored.get(`BOZUK KİMLİK ${tag}`), null);
+    assert.equal(stored.get(`EK PARÇASI ${tag}`), null);
     // İkram satırının kimliği gün sonuyla saklanır (ikram ve zayi okuyucusu aynı sırayla çözer)
     const [rep] = await db.select({ ikram: s.posDayReports.ikram }).from(s.posDayReports).where(eq(s.posDayReports.date, D6));
     assert.equal((rep.ikram[0] as { saleItemId?: number }).saleItemId, item.id);

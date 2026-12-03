@@ -15,8 +15,10 @@ import { loadSwitchDays } from "@/server/pos/tills";
 /**
  * AsilPOS'un ikramları (denetim E-38; kural src/lib/asilpos/ikram.ts, docs/ASILPOS.md › İkram). Yalnız geçiş günü
  * seçiliyken ve geçiş gününden itibaren okunur: pos_day_reports.ikram satırları panel ürününe gün sonu satırlarıyla
- * aynı sırayla bağlanır (sitenin kalemi ve boyu, sonra POS adı eşleştirmesi; okuma anındaki bağla: ürün sonradan
- * bağlanınca geçmiş ikram da bulunur). Geçiş günü boşken bu dosyadaki hiçbir okuma yapılmaz.
+ * aynı sırayla bağlanır (resolvePosLine: panelin satış kalemi ve boyu, sitenin kalemi ve boyu, sonra POS adı
+ * eşleştirmesi; okuma anındaki bağla: ürün sonradan bağlanınca geçmiş ikram da bulunur). Okuma anı kuralı: satır sonradan
+ * başka kaleme geçer ya da kalem arşivlenirse geçmiş günün ikram ve zayi tüketimi de güncel yapıyla çözülür (gün sonu
+ * satışları ise yazım anında sabitlenir, pos_daily_sales). Geçiş günü boşken bu dosyadaki hiçbir okuma yapılmaz.
  */
 
 const ikramSchema = posDaySchema.shape.ikram;
