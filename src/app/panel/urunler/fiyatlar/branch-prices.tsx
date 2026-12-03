@@ -17,9 +17,22 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { locativeTR, money, num } from "@/lib/format";
 import { aliasCaption, aliasSearchText } from "@/lib/product-aliases";
-import { branchDialogSeed, branchDialogSet, effectiveChoiceText, effectiveFromText, effectiveText } from "@/lib/prices/branch";
+import type { KasaName } from "@/lib/asilpos/kasa";
+import {
+  branchDialogSeed,
+  branchDialogSet,
+  branchPriceAt,
+  effectiveChoiceText,
+  effectiveFromText,
+  effectiveText,
+  homeChangedSlots,
+  homeFollowers,
+  homePinnedNote,
+  homePlannedNote,
+} from "@/lib/prices/branch";
+import { batchPosNote } from "@/lib/prices/pos";
 import type { SiteBranchPrice } from "@/lib/site-menu/schema";
-import { fromMinor } from "@/lib/site-menu/slot";
+import { fromMinor, toMinor } from "@/lib/site-menu/slot";
 import { cancelBranchPriceRow, setBranchPrice } from "@/server/actions/prices";
 import { cancelPanelBranchPriceRow } from "@/server/actions/sale-item-branches";
 import type { BranchPriceContext, BranchPriceItem, BranchTarget, PanelBranchPriceItem } from "@/server/data/branch-prices";
@@ -51,6 +64,7 @@ export function BranchPrices({
   items,
   panelItems = null,
   now,
+  kasa = "Eski kasa",
 }: {
   ctx: BranchPriceContext;
   branch: BranchTarget;
@@ -58,6 +72,8 @@ export function BranchPrices({
   /** Şubenin menüsündeki bağsız kalemler (Ş-E4); okunamazsa null */
   panelItems?: PanelBranchPriceItem[] | null;
   now: string;
+  /** Şubenin bugünkü kasası: Tuzla'nın Hemen'i eski kasada Kasaya işle'ye düşen fiyatı söyler */
+  kasa?: KasaName;
 }) {
   const [q, setQ] = useQueryText("ara");
   const [editing, setEditing] = useState<BranchPriceItem | null>(null);
@@ -162,10 +178,16 @@ export function BranchPrices({
                         )}
                       </TD>
                       <TD className="text-right">
-                        {canWrite ? (
+                        {/* Tuzla'nın satmadığı kalemde taban yalnız öteki şubelerin fiyatıdır: oradan değiştirilir */}
+                        {canWrite && (i.sold || !home) ? (
                           <Button size="sm" variant="secondary" onClick={() => setEditing(i)} className="pointer-coarse:h-11">
                             Değiştir
                           </Button>
+                        ) : null}
+                        {!i.sold ? (
+                          <span className="block text-xs whitespace-nowrap text-ink-mute">
+                            {home && i.others?.length ? `${locativeTR(branch.name)} satılmıyor; ${i.others.map((o) => o.name).join(", ")}'dan değiştirin` : `${locativeTR(branch.name)} satılmıyor`}
+                          </span>
                         ) : null}
                       </TD>
                     </TR>
@@ -178,7 +200,9 @@ export function BranchPrices({
           <EmptyState title="Kalem yok" description={items.length ? "Aramayı kısaltın." : "Sitenin menüsü henüz alınmadı."} />
         )}
       </Card>
-      {editing ? <EditDialog key={editing.id} item={editing} branch={branch} defaultEffective={ctx.defaultEffective} timed={!home || ctx.writesHome} onClose={() => setEditing(null)} /> : null}
+      {editing ? (
+        <EditDialog key={editing.id} item={editing} branch={branch} defaultEffective={ctx.defaultEffective} timed={!home || ctx.writesHome} kasa={kasa} onClose={() => setEditing(null)} />
+      ) : null}
       {panelItems ? <PanelBranchPrices branch={branch} items={panelItems} q={q} now={now} defaultEffective={ctx.defaultEffective} /> : null}
     </div>
   );
@@ -300,6 +324,7 @@ function EditDialog({
   branch,
   defaultEffective,
   timed,
+  kasa,
   onClose,
 }: {
   item: BranchPriceItem;
@@ -307,6 +332,7 @@ function EditDialog({
   defaultEffective: string;
   /** İleri an seçilebilir (Tuzla'da site `writes.homeBranchPrice` duyurduysa); değilse yalnız Hemen */
   timed: boolean;
+  kasa: KasaName;
   onClose: () => void;
 }) {
   const home = branch.home === true;
@@ -316,8 +342,10 @@ function EditDialog({
   const [l, setL] = useState<string | null>(null);
   const choice = useEffectiveChoice(defaultEffective);
   const [toBase, setToBase] = useState(false);
+  const [followersOk, setFollowersOk] = useState(false);
   const [pending, start] = useActionTransition();
-  const effective = choice.effective;
+  // Seçim yalnız Hemen'se (Tuzla, eski site) an hep şimdi
+  const effective = timed ? choice.effective : ({ ok: true, iso: new Date(choice.now).toISOString(), hemen: true } as const);
   const seed = branchDialogSeed(item, effective.ok ? effective.iso : defaultEffective);
   const mValue = m === null ? null : parseNumberTR(m);
   const lValue = hasL && l !== null ? parseNumberTR(l) : null;
@@ -325,15 +353,36 @@ function EditDialog({
   const lError = !toBase && hasL && l !== null && !(lValue !== null && lValue > 0) ? "Fiyat 0'dan büyük olmalı" : null;
   const set = branchDialogSet({ toBase, hasL, M: mValue, L: lValue });
   const empty = !("base" in set) && set.M === undefined && set.L === undefined;
+  // Tuzla: fiyatı tabandır; kendi fiyatı olmayan (ya da planlı olarak tabana dönecek) şubeler de değişir. Adıyla
+  // gösterilir, onay istenir (sunucu da onaysız yazmaz; kasanın Uzaktan ucuyla aynı kural)
+  const baseMinor = { priceMinor: toMinor(item.base.M), priceMinorL: toMinor(item.base.L) };
+  const at = effective.ok ? Date.parse(effective.iso) : choice.now.getTime();
+  const current = effective.ok && effective.hemen ? baseMinor : branchPriceAt(baseMinor, item.rows, at);
+  const slots = home ? homeChangedSlots(current, set) : [];
+  const next = { priceMinor: "M" in set && set.M !== undefined ? toMinor(set.M) : current.priceMinor, priceMinorL: "L" in set && set.L !== undefined ? toMinor(set.L) : current.priceMinorL };
+  const followers = home ? homeFollowers({ base: baseMinor, others: item.others ?? [], slots, at, next }) : [];
+  const followerNames = followers.map((f) => f.name).join(", ");
+  const hemen = effective.ok && effective.hemen;
+  const notes = home
+    ? [
+        homePinnedNote({ set, hemen, seedM: seed.M, when: effective.ok ? effectiveFromText(effective.iso) : "" }),
+        hemen ? homePlannedNote(item.rows, choice.now.getTime()) : null,
+      ].filter((n): n is string => n !== null)
+    : [];
+  const needsOk = followers.length > 0 && !followersOk;
 
   function save() {
-    const at = choice.atSave();
-    if (!at.ok) return void toast.error(at.error);
-    if (mError || lError || empty) return;
+    const when = timed ? choice.atSave() : ({ ok: true, iso: new Date().toISOString(), hemen: true } as const);
+    if (!when.ok) return void toast.error(when.error);
+    if (mError || lError || empty || needsOk) return;
+    // Pencerenin gösterdiği fiyat (yalnız değişen boylar): bu arada değiştiyse yazılmaz
+    const expectFrom = "base" in set ? undefined : { ...(set.M !== undefined ? { M: seed.M } : {}), ...(set.L !== undefined ? { L: seed.L } : {}) };
     start(async () => {
-      const res = await setBranchPrice({ branch: branch.id, siteMenuId: item.id, effectiveFrom: at.iso, immediate: at.hemen, ...set });
+      const res = await setBranchPrice({ branch: branch.id, siteMenuId: item.id, effectiveFrom: when.iso, immediate: when.hemen, expectFrom, followersOk: followers.length > 0 && followersOk, ...set });
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`${item.name}: ${locativeTR(branch.name)} ${effectiveChoiceText(at)} ${pair(res.data.after)}`);
+      toast.success(`${item.name}: ${locativeTR(branch.name)} ${effectiveChoiceText(when)} ${pair(res.data.after)}`, {
+        description: res.data.applied.length ? batchPosNote("bulk", res.data.applied, kasa) : undefined,
+      });
       onClose();
     });
   }
@@ -349,7 +398,7 @@ function EditDialog({
           <Button variant="ghost" onClick={onClose}>
             Vazgeç
           </Button>
-          <Button onClick={save} disabled={pending || !effective.ok || !!mError || !!lError || empty}>
+          <Button onClick={save} disabled={pending || !effective.ok || !!mError || !!lError || empty || needsOk}>
             {pending ? "Siteye yazılıyor…" : "Kaydet"}
           </Button>
         </>
@@ -372,12 +421,24 @@ function EditDialog({
           id="sube-gecerlilik"
           state={choice}
           onlyNow={timed ? undefined : "Site bu şube için ileri tarihli fiyatı henüz kabul etmiyor."}
-          extraHint={
-            home
-              ? "Ana şubenin fiyatı tabandır: kendi fiyatı olmayan şubeler de değişir. Yalnız değiştirdiğiniz boy yazılır."
-              : "Alanlar şubenin bu andaki fiyatını gösterir; yalnız değiştirdiğiniz boy yazılır."
-          }
+          extraHint={home ? "Yalnız değiştirdiğiniz boy yazılır." : "Alanlar şubenin bu andaki fiyatını gösterir; yalnız değiştirdiğiniz boy yazılır."}
         />
+        {notes.map((n) => (
+          <p key={n} className="text-xs text-ink-mute">
+            {n}
+          </p>
+        ))}
+        {followers.length ? (
+          <Notice
+            tone="warn"
+            title={`${followerNames} şubesinde de değişir`}
+            text={followers
+              .map((f) => (f.now ? `${f.name} kendi fiyatını tutmuyor: orada da ${pair(f.after)} olur.` : `${f.name} planlı olarak tabana dönüyor: döndüğünde bu fiyatı alır.`))
+              .join(" ")}
+          >
+            <Checkbox label={`${followerNames} şubesinde de değişsin`} checked={followersOk} onChange={(e) => setFollowersOk(e.target.checked)} />
+          </Notice>
+        ) : null}
         {home ? null : <Checkbox label="Taban fiyata dön (şubenin kendi fiyatı biter)" checked={toBase} onChange={(e) => setToBase(e.target.checked)} />}
       </div>
     </Dialog>

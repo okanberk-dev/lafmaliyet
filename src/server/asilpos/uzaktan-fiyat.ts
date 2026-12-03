@@ -36,7 +36,7 @@ import { verifySignature } from "@/lib/karaoke/signature";
 import { slotRows } from "@/lib/menu/sale-items";
 import { menuIsaret, posMenuKasaKey } from "@/lib/menu/pos-menu";
 import { UZAKTAN_PANEL_ANAHTARI_ENV, ISARET_ANAHTARI_MIN } from "@/lib/menu/isaret-tasiyici";
-import { branchPriceAt, branchSlotFacts, HOME_BRANCH_ID, OPTION_MENU_ITEM_IDS, rowsOf, type BranchPriceRule } from "@/lib/prices/branch";
+import { branchPriceAt, HOME_BRANCH_ID, homeFollowers, homeOthers, OPTION_MENU_ITEM_IDS, rowsOf, siteSellsAt } from "@/lib/prices/branch";
 import { pushFailureOf } from "@/lib/prices/bulk";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
@@ -148,7 +148,8 @@ export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env
 // ---------------------------------------------------------------- Okuma
 
 /** Ana şubede siteli kalemin satılıp satılmadığı sitenin kalemindedir; eski sitede (alan yok) yalnız ana şube */
-const siteSatiyor = (item: SiteMenuItem, branchId: string) => !item.archived && (item.branches ? item.branches.includes(branchId) : branchId === HOME_BRANCH_ID);
+/** Sitenin kalemi şubede satılıyor mu (Fiyatlar › Şube fiyatı ile ortak kural, src/lib/prices/branch.ts › siteSellsAt) */
+const siteSatiyor = (item: SiteMenuItem, branchId: string) => siteSellsAt(item, branchId);
 
 /** Şubenin kalemleri (yazımın gördüğü kaynaklardan: siteli kalemde sitenin kopyası, sitesizde panelin satırları) */
 export async function subeKalemleri(db: DB, branchId: string, ref?: KalemRef): Promise<KalemGirdisi[]> {
@@ -435,18 +436,11 @@ async function tabanYaz(
   if (!istek.tabanOnay) {
     const [snapshot, prices, branches] = await Promise.all([readSiteSnapshot(db), readBranchPrices(db), listBranches(db)]);
     const item = snapshot.items.find((i) => i.id === k.siteMenuId);
-    const t = Date.now();
     // Boy boy: şubenin o boyda kendi fiyatı yoksa (L'si 0 olan satır L'de tabanı izler) ya da planlı bir satırla tabana
-    // dönecekse taban o şubeyi de değiştirir
-    const izler = (rows: readonly BranchPriceRule[]) =>
-      degisecek.some((slot) => {
-        const f = branchSlotFacts(k.base, rows, t, slot);
-        return !f.own || f.planned.some((p) => p.priceMinor === null);
-      });
-    const etkilenen = branches
-      .filter((b) => b.active && b.kind === "fiziksel" && b.id !== HOME_BRANCH_ID && item && siteSatiyor(item, b.id))
-      .filter((b) => izler(rowsOf(prices.rows, k.siteMenuId!, b.id)))
-      .map((b) => ({ id: b.id, ad: b.name }));
+    // dönecekse taban o şubeyi de değiştirir (Fiyatlar › Şube fiyatı ile ortak kural, homeFollowers)
+    const etkilenen = item
+      ? homeFollowers({ base: k.base, others: homeOthers(item, prices.rows, branches), slots: degisecek, at: Date.now(), next: { priceMinor: want.M, priceMinorL: want.L } }).map((b) => ({ id: b.id, ad: b.name }))
+      : [];
     if (etkilenen.length) {
       const adlar = etkilenen.map((b) => b.ad).join(", ");
       return {

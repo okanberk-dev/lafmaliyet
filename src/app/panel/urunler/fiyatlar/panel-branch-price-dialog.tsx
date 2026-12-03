@@ -66,7 +66,7 @@ export function PanelBranchPriceDialog({
     if (!at.ok) return void toast.error(at.error);
     if (mError || lError || empty) return;
     start(async () => {
-      const res = await setPanelBranchPrice({ saleItemId: item.saleItemId, branchId: branch.id, effectiveFrom: at.iso, ...set });
+      const res = await setPanelBranchPrice({ saleItemId: item.saleItemId, branchId: branch.id, effectiveFrom: at.iso, immediate: at.hemen, ...set });
       if (!res.ok) return void toast.error(res.error);
       toast.success(`${item.name}: ${locativeTR(branch.name)} ${effectiveChoiceText(at)} ${pricePair(res.data.after)}`);
       onClose();

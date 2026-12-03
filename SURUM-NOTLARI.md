@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.26.0 (3 Aralık 2026)
 
 **Fiyatlar: şube seçimi, Hemen ve aramada ikinci ad**
-- Fiyatlar'daki Şube fiyatı, Eski fiyattan satılanlar ve Geçmiş sekmeleri artık soldan hangi şube seçiliyse onu açıyor: Tuzla seçiliyken Marina açılmıyor. Tuzla listede kendi adıyla duruyor; "Değiştir" Marina'daki gibi çalışıyor (Tuzla'nın fiyatı aynı zamanda temel fiyattır, kendi fiyatı olmayan şubeler de onu izler). Tuzla için de ileri bir tarih seçilebiliyor.
+- Fiyatlar'daki Şube fiyatı, Eski fiyattan satılanlar ve Geçmiş sekmeleri artık soldan hangi şube seçiliyse onu açıyor: Tuzla seçiliyken Marina açılmıyor. Tuzla listede kendi adıyla duruyor; "Değiştir" Marina'daki gibi çalışıyor (Tuzla'nın fiyatı aynı zamanda temel fiyattır, kendi fiyatı olmayan şubeler de onu izler). Tuzla için de ileri bir tarih seçilebiliyor. Tuzla'nın fiyatını değiştirince kendi fiyatı olmayan Marina'da da değişecekse pencere bunu adıyla ve yeni fiyatıyla söylüyor ve onayınızı istiyor; Tuzla'nın satmadığı üründe (ör. yalnız Marina'da satılan) Tuzla'dan değiştirme yok.
 - Fiyat değiştirme penceresinde Geçerlilik artık varsayılan olarak "Hemen"; ileri bir an isterseniz "Yarın 05:00" ya da "Başka an"ı seçin.
 - Toplu değiştir'deki şube seçiminde "Tümü (taban fiyat)" yerine "Tuzla (ana şube · taban)" yazıyor.
 - Ürünler, Fiyatlar, Satışlar, Analiz ve arama kutusu ürünü sitedeki ve kasadaki adıyla da buluyor: "tea" yazınca panelde adı "Çay" olan ürün çıkıyor; ürünün altında öteki adı görünüyor.

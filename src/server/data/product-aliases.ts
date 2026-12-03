@@ -1,17 +1,19 @@
 import "server-only";
 
 import { and, eq, isNotNull } from "drizzle-orm";
+import { cache } from "react";
 
 import { productAliases } from "@/lib/product-aliases";
 import { getDb, schema as s } from "@/server/db";
-import { readSiteSnapshot } from "@/server/site-menu/sync";
+import { readSiteSnapshotOnce } from "@/server/site-menu/sync";
 
 /**
  * Ürünlerin öteki adları (src/lib/product-aliases.ts): bağlı site kaleminin adı (sitenin son okumasının kopyası, siteye
  * gidilmez) ve kasanın adları (`pos_mappings`, hizmet satırı değil). Ürün kimliği → adlar; öteki adı olmayan ürün haritada
- * yok. Okunamazsa boş harita: arama yalnız panel adıyla çalışır, ekran düşmez.
+ * yok. Okunamazsa boş harita: arama yalnız panel adıyla çalışır, ekran düşmez. İstek başına bir kez okunur (React cache):
+ * panelin düzeni (⌘K) her işlemede, Fiyatlar › Şube fiyatı iki kez çağırır.
  */
-export async function loadProductAliases(): Promise<Map<number, string[]>> {
+export const loadProductAliases = cache(async function loadProductAliases(): Promise<Map<number, string[]>> {
   try {
     const db = getDb();
     const [products, maps, snapshot] = await Promise.all([
@@ -20,7 +22,7 @@ export async function loadProductAliases(): Promise<Map<number, string[]>> {
         .select({ posName: s.posMappings.posName, productId: s.posMappings.productId })
         .from(s.posMappings)
         .where(and(isNotNull(s.posMappings.productId), eq(s.posMappings.isService, false))),
-      readSiteSnapshot(),
+      readSiteSnapshotOnce(),
     ]);
     const siteName = new Map(snapshot.items.map((i) => [i.id, i.name]));
     const posOf = new Map<number, string[]>();
@@ -36,4 +38,4 @@ export async function loadProductAliases(): Promise<Map<number, string[]>> {
     console.error("[urun-adlari] öteki adlar okunamadı", e);
     return new Map();
   }
-}
+});

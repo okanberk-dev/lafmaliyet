@@ -135,6 +135,103 @@ export function rowsOf<T extends { id: string; branch: string; effectiveFrom: st
     .sort((a, b) => at(a.effectiveFrom) - at(b.effectiveFrom));
 }
 
+/**
+ * Kalemin bir şubedeki ham satırları (`appliedAt`'li Tuzla satırı dahil): kopyanın o kalem ve şubedeki satırlarını
+ * yenileyen yazımın yedeği bununla kurulur (rowsOf'la kurulsaydı işlenmiş satırlar kopyadan düşerdi)
+ */
+export function storedRowsOf<T extends { id: string; branch: string }>(rows: readonly T[], id: string, branch: string): T[] {
+  return rows.filter((r) => r.id === id && r.branch === branch);
+}
+
+// ---------------------------------------------------------------- Tuzla (taban) değişince etkilenen şubeler
+
+/** Sitenin kalemi şubede satılıyor mu: menüden kaldırılmamış ve `branches` şubeyi içeriyor (eski site: yalnız ana şube) */
+export function siteSellsAt(item: { archived?: boolean; branches?: readonly string[] }, branchId: string): boolean {
+  return item.archived !== true && (item.branches ? item.branches.includes(branchId) : branchId === HOME_BRANCH_ID);
+}
+
+/** Tuzla dışında kalemi satan bir şube ve kalemin o şubedeki satırları (rowsOf) */
+export interface HomeOther {
+  id: string;
+  name: string;
+  rows: BranchPriceRule[];
+}
+
+/** Kalemi satan öteki şubeler (açık, fiziksel, Tuzla dışı): Tuzla'nın fiyatı değişince etkilenebilecekler */
+export function homeOthers(
+  item: { id: string; archived?: boolean; branches?: readonly string[] },
+  rows: readonly SiteBranchPrice[],
+  branches: readonly { id: string; name: string; kind: string; active: boolean }[],
+): HomeOther[] {
+  return branches
+    .filter((b) => b.active && b.kind === "fiziksel" && b.id !== HOME_BRANCH_ID && siteSellsAt(item, b.id))
+    .map((b) => ({ id: b.id, name: b.name, rows: rowsOf(rows, item.id, b.id).map((r) => ({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: r.effectiveFrom })) }));
+}
+
+/** Tuzla'nın yeni fiyatının değiştirdiği boylar: verilen ve o anki fiyattan farklı (L yalnız kalem iki boyluysa) */
+export function homeChangedSlots(current: { priceMinor: number; priceMinorL: number }, set: BranchPriceSet): SiteMenuSlot[] {
+  if ("base" in set) return [];
+  const out: SiteMenuSlot[] = [];
+  if (set.M !== undefined && toMinor(set.M) !== current.priceMinor) out.push("M");
+  if (set.L !== undefined && current.priceMinorL > 0 && toMinor(set.L) !== current.priceMinorL) out.push("L");
+  return out;
+}
+
+/** Tuzla'nın fiyatı değişince değişecek şube: `now` o anda tabanı izliyor (yoksa planlı satırla tabana dönecek), `after` o andaki yeni fiyatı */
+export interface HomeFollower {
+  id: string;
+  name: string;
+  now: boolean;
+  after: SlotPrices;
+}
+
+/**
+ * Tuzla'nın fiyatı (taban) `at` anında değişirse fiyatı da değişecek şubeler (kasanın Uzaktan ucuyla aynı kural,
+ * src/server/asilpos/uzaktan-fiyat.ts › tabanYaz): değişen boylardan birinde o anda kendi fiyatı yok ya da sonradan
+ * planlı bir satırla tabana dönecek. Fiyatlar › Şube fiyatı penceresi bunları adıyla gösterir ve onay ister; sunucu
+ * onaysız yazımı reddeder.
+ */
+export function homeFollowers(input: {
+  base: { priceMinor: number; priceMinorL: number };
+  others: readonly HomeOther[];
+  slots: readonly SiteMenuSlot[];
+  at: number;
+  /** Yeni taban (kuruş) */
+  next: { priceMinor: number; priceMinorL: number };
+}): HomeFollower[] {
+  if (!input.slots.length) return [];
+  const out: HomeFollower[] = [];
+  for (const b of input.others) {
+    const facts = input.slots.map((slot) => branchSlotFacts(input.base, b.rows, input.at, slot));
+    if (!facts.some((f) => !f.own || f.planned.some((p) => p.priceMinor === null))) continue;
+    out.push({ id: b.id, name: b.name, now: facts.some((f) => !f.own), after: slotsOf(branchPriceAt(input.next, b.rows, input.at)) });
+  }
+  return out;
+}
+
+/** Onaysız Tuzla yazımının ret metni (sunucu) ve pencerenin onay sorusu: etkilenen şubeler adıyla */
+export function homeFollowersText(followers: readonly { name: string }[], homeName: string): string {
+  const names = followers.map((f) => f.name).join(", ");
+  return `${names} şubesinde bu ürünün kendi fiyatı yok: ${homeName} fiyatı değişirse ${names} şubesinde de değişir. Pencerede onaylayıp yeniden kaydedin.`;
+}
+
+/**
+ * Tuzla'nın ileri anlı satırında yalnız L değişiyorsa M satırda bugünkü değerinde sabitlenir (satırın M'si boş olamaz):
+ * arada Tuzla'nın M'si Hemen ile değişirse satırın anında site eski M'yi tabana geri yazar. Uyarı metni ya da null
+ */
+export function homePinnedNote(input: { set: BranchPriceSet; hemen: boolean; seedM: number; when: string }): string | null {
+  if (input.hemen || "base" in input.set || input.set.M !== undefined || input.set.L === undefined) return null;
+  return `Satır M fiyatını da ${money(input.seedM)} olarak taşır: ${input.when} M yeniden ${money(input.seedM)} olur. Arada M'yi değiştirecekseniz M'yi de bu pencerede yazın.`;
+}
+
+/** Tuzla'da Hemen yazılırken anı gelmemiş Tuzla satırları: anları gelince tabanı yeniden yazar. Uyarı metni ya da null */
+export function homePlannedNote(rows: readonly BranchPriceRule[], now: number): string | null {
+  const future = rows.filter((r) => at(r.effectiveFrom) > now && r.priceMinor !== null).sort((a, b) => at(a.effectiveFrom) - at(b.effectiveFrom));
+  if (!future.length) return null;
+  const first = future[0];
+  return `Planlanan ${effectiveText(first.effectiveFrom)} fiyatı (${money(fromMinor(first.priceMinor as number))}) anı gelince bu fiyatın yerine geçer${future.length > 1 ? ` (${future.length} planlı satır)` : ""}.`;
+}
+
 // ---------------------------------------------------------------- Geçerlilik
 
 /** İş günü D'nin başı (D 05:00 İstanbul, ms); iş günü [D 05:00, D+1 05:00) (Kasa raporunun 05:00 kuralı) */
@@ -395,6 +492,57 @@ export function baseAt(tl: BaseTimeline, t: number): number {
   if (price !== null) return price;
   const first = sorted[0];
   return first && first.before !== null ? first.before : (sorted.length ? first.after : tl.current);
+}
+
+/** Panelin eşitlemede yazdığı taban değişikliği sitenin işlemesinden en çok bu kadar sonra gelir (foldHomeRows) */
+const FOLD_SYNC_SLACK_MS = 86_400_000;
+
+/**
+ * Sitede tabana işlenmiş Tuzla satırları (`appliedAt`, site #337) tabanın zaman çizgisinde: taban satırın anında
+ * değişti (panelin fiyat geçmişi onu eşitleme anında yazar). Panelin aynı değerli değişikliği (satırın anı ile
+ * işlenmesinden bir gün sonrası arasında) düşer, satırın anında değişiklik eklenir. Satırın L'si 0 ise L değişmez.
+ * Böylece Eski fiyattan satılanlar satırın anı ile eşitleme arasındaki satışları doğru sınıflar (Tuzla ve tabanı
+ * izleyen şubeler)
+ */
+export function foldHomeRows(base: PriceSources["base"], homeRows: readonly SiteBranchPrice[]): PriceSources["base"] {
+  const applied = homeRows.filter((r) => r.branch === HOME_BRANCH_ID && r.appliedAt && r.priceMinor !== null).sort((a, b) => at(a.effectiveFrom) - at(b.effectiveFrom));
+  if (!applied.length) return base;
+  const fold = (tl: BaseTimeline, slot: SiteMenuSlot): BaseTimeline => {
+    if (slot === "L" && !(tl.current > 0) && !tl.changes.length) return tl;
+    let changes = [...tl.changes].sort((a, b) => a.at - b.at);
+    for (const r of applied) {
+      const value = slot === "M" ? (r.priceMinor as number) : r.priceMinorL > 0 ? r.priceMinorL : null;
+      const t = at(r.effectiveFrom);
+      if (value === null || !Number.isFinite(t)) continue;
+      const after = fromMinor(value);
+      const before = baseAt({ current: tl.current, changes }, t - 1);
+      const until = Math.max(t, Date.parse(r.appliedAt as string)) + FOLD_SYNC_SLACK_MS;
+      const synced = changes.findIndex((c) => c.at >= t && c.at <= until && sameTl(c.after, after));
+      if (synced >= 0) changes = changes.filter((_, i) => i !== synced);
+      changes = [...changes, { at: t, before, after }].sort((a, b) => a.at - b.at);
+    }
+    return { current: tl.current, changes };
+  };
+  return { M: fold(base.M, "M"), L: fold(base.L, "L") };
+}
+
+/**
+ * Tuzla'nın Eski fiyattan satılanlar satırları: sitenin Tuzla satırları (işlenmiş dahil) ve tabanın `since`'ten sonraki
+ * değişiklikleri (Hemen, Toplu değiştir, siteden gelen; Tuzla'nın fiyatı tabandır). Aynı anda satırı olan değişiklik
+ * eklenmez. Durumu ve önce/sonra fiyatı branchChangeReports kaynaklardan hesaplar
+ */
+export function homeReportRows(rows: readonly SiteBranchPrice[], bases: ReadonlyMap<string, PriceSources["base"]>, since: number): SiteBranchPrice[] {
+  const out = rows.filter((r) => r.branch === HOME_BRANCH_ID);
+  const seen = new Set(out.map((r) => `${r.id}|${at(r.effectiveFrom)}`));
+  for (const [id, base] of bases) {
+    for (const t of [...base.M.changes, ...base.L.changes].map((c) => c.at)) {
+      if (!(t >= since) || seen.has(`${id}|${t}`)) continue;
+      seen.add(`${id}|${t}`);
+      const iso = new Date(t).toISOString();
+      out.push({ id, branch: HOME_BRANCH_ID, priceMinor: toMinor(baseAt(base.M, t)), priceMinorL: 0, effectiveFrom: iso, createdAt: iso });
+    }
+  }
+  return out;
 }
 
 /** Boyun şubedeki fiyatı `t` anında (TL; L yoksa 0) */

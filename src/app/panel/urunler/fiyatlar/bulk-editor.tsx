@@ -106,7 +106,7 @@ interface Outcome {
   failed: { productId: number; label: string; from: number; to: number; reason: string }[];
   skipped: { productId: number; label: string; reason: string }[];
   /** Şube fiyatının şubesi ve anı ("Tekrar dene" aynısını gönderir) */
-  target?: { branch: string; effectiveFrom: string };
+  target?: { branch: string; effectiveFrom: string; immediate?: boolean };
 }
 
 /**
@@ -280,7 +280,7 @@ export function BulkEditor({
     if (branch) {
       const at = choice.atSave();
       if (!at.ok) return void toast.error(at.error);
-      const target = { branch: branch.id, effectiveFrom: at.iso };
+      const target = { branch: branch.id, effectiveFrom: at.iso, immediate: at.hemen };
       return start(async () => {
         const r = await applyBranchPrices({ ...target, ...sent });
         if (!r.ok) return void toast.error(r.error);

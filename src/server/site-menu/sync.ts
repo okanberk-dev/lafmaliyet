@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import { cache } from "react";
 
 import { siteKopyaFarki } from "@/lib/menu/site-aynasi";
 import { sitePriceRecord } from "@/lib/prices/history";
@@ -202,6 +203,13 @@ export async function readSiteSnapshot(db?: Pick<ReturnType<typeof getDb>, "sele
   const v = await readKey<SiteItemsSnapshot>(ITEMS_KEY, db);
   return { now: v?.now ?? null, at: v?.at ?? null, items: Array.isArray(v?.items) ? v.items : [] };
 }
+
+/**
+ * Sayfa işlemesinde istek başına tek okuma (React cache): panelin düzeni (⌘K'nın öteki adları), Fiyatlar ve Ürünler aynı
+ * büyük kopyayı bir kez okur. Yazım yolları (eylemler, eşitleme) readSiteSnapshot'ı doğrudan okur: kopya yazımdan sonra
+ * güncel okunmalı
+ */
+export const readSiteSnapshotOnce = cache((): Promise<SiteItemsSnapshot> => readSiteSnapshot());
 
 export async function readBranchPrices(db?: Pick<ReturnType<typeof getDb>, "select">): Promise<BranchPricesSnapshot> {
   const v = await readKey<BranchPricesSnapshot>(BRANCH_PRICES_KEY, db);

@@ -298,7 +298,25 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   ürünlerin fiyatı, toplu değişikliğin yolundan, geçmişte "Tuzla fiyatı" başlığıyla); ileri bir an Tuzla satırı olarak
   siteye yazılır, anı gelince site tabana bir kez işler (`appliedAt`; işlenmiş satır panelde hesaba girmez, sonradan
   elle yazılan taban onu ezer). Tuzla'da "Taban fiyata dön" yoktur. Site duyurmadıysa (eski site) Tuzla'da yalnız Hemen
-  seçilir; Tuzla satırı gönderilmez.
+  seçilir; Tuzla satırı gönderilmez. Satırın L'si 0 ise site tabanın L'sini korur (sitenin `homePriceWrite`'ı ve
+  testi "L 0: tabanın L'si kalır").
+  - **Etkilenen şubeler onaylanır** (kasanın Uzaktan ucuyla aynı kural, `homeFollowers`): Tuzla'nın değişen boyunda o
+    anda kendi fiyatı olmayan ya da planlı satırla tabana dönecek, kalemi satan (`item.branches`) her şube de değişir.
+    Pencere bunları adıyla ve yeni fiyatıyla gösterir ("Marina kendi fiyatını tutmuyor: orada da 210 ₺ olur") ve
+    "Marina şubesinde de değişsin" onayı ister; sunucu onaysız yazımı (Hemen ve ileri an) reddeder.
+  - **Tuzla'nın satmadığı kalemde** (`item.branches` Tuzla'yı içermiyor; ör. yalnız Marina'nın sattığı) "Değiştir" yoktur:
+    taban orada yalnız öteki şubenin fiyatıdır, fiyat o şubeden değiştirilir; sunucu da reddeder.
+  - **Görülen fiyat** (`expectFrom`, yalnız değişen boylar): pencere açıkken başka biri fiyatı değiştirdiyse yazılmaz
+    (Tuzla'da Hemen panelin fiyatıyla, ötekilerde şubenin o andaki fiyatıyla karşılaştırılır).
+  - **Hemen'de M yazılıp L yazılamazsa** yazılan söylenir, İşlem geçmişine düşer ve sayfa yenilenir. Tuzla eski
+    kasadaysa bildirim Kasaya işle'yi söyler (Toplu değiştir'deki cümle).
+  - **Uyarılar:** ileri anlı Tuzla satırında yalnız L değişiyorsa M satırda bugünkü değeriyle taşınır (satırın M'si boş
+    olamaz): arada M Hemen ile değişirse satırın anında eski M geri yazılır; pencere bunu söyler. Hemen seçiliyken anı
+    gelmemiş Tuzla satırı varsa anı gelince yerine geçeceği söylenir.
+  - **Açık işler (GEÇİŞ'ten önce):** Tuzla'nın zamanlı satırları kasa aynasına (`mirrorSiteBranchPrices`, ana şube
+    hariç) girmez: panel kipindeki bir kasa, ör. kendi fiyatı olmayan Marina, yeni fiyatı site tabana işleyip panel
+    eşitleyince alır (bugün Marina siteden aldığı için etkisi yok). Kasanın Uzaktan ucu (P7-a) Tuzla'da ileri anı hâlâ
+    422 `home_timed` ile reddeder; panel kabul eder.
 - **Şubenin fiyatı** sitede eklenen, silinmeyen bir satırdır: "25 Kas 05:00'ten Marina'da latte 205 / 225 ₺". Satır
   sonraki satırın anına dek geçerlidir; "Taban fiyata dön" satırı (`priceMinor: null`) şubeyi yeniden tabana bağlar.
   Anı gelmemiş satır **İptal** ile geri alınır; yürürlükteki satır geri alınmaz, yerine yeni satır yazılır. Panel
@@ -307,7 +325,8 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   `resolveEffective`): **Hemen** (kayıt anı), **Yarın 05:00** (sonraki iş günü 05:00 İstanbul; gece 05:00'ten
   önce iş günü dündür, düğme o zaman "Bugün 05:00 (3 Ara)" der) ve **Başka an** (saat alanı). Varsayılan **Hemen** (sahibin kararı, 3 Aralık 2026: değiştirilen fiyat
   hemen geçerli olsun, Tuzla ve Marina aynı; önceden Yarın 05:00). Üç form aynı seçimi kullanır: Şube fiyatı'nın Değiştir'i, bağsız kalemin şube fiyatı penceresi, Toplu değiştir › Şube. En çok 5 dakika
-  geçmişte (iki sunucunun saat farkı), en çok 90 gün ileride (sitenin kuralı).
+  geçmişte (iki sunucunun saat farkı), en çok 90 gün ileride (sitenin kuralı). **Hemen**'de an sunucunun saatidir
+  (`immediate`): tabletin saati geri ya da ileriyse kayıt düşmez, gecikmez.
 - **Yalnız site duyurunca.** Site menü okumasında `writes.branchPrice` duyurmadıysa (eski site) Şube seçimi ve yazım
   yok, sekmeler yalnız okunur; eylem de yeniden denetler.
 - **Seçenekler** (şurup, ekstra shot, alternatif süt) şubeye göre fiyatlanmaz.
@@ -340,7 +359,9 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   odur ([ASILPOS.md › Sitenin kopyasının aynası](ASILPOS.md#sitenin-kopyasının-aynası-geç-marina-b-ve-c-2-aralık-2026)). [SUBE.md](SUBE.md) › Hangi şubede satılacak.
 - **Eski fiyattan satılanlar** (`?sekme=eski`): şubenin fiyat değişiklikleri, boy boy (yalnız değişen boy), durumuyla;
   altında son 90 günde o gün geçerli fiyattan farklı liste fiyatıyla satılanlar (gün, kalem, satılan, olması gereken,
-  adet, fark).
+  adet, fark). Tuzla'da değişiklikler Tuzla satırları ve tabanın değişiklikleridir (Hemen, Toplu değiştir, siteden;
+  `homeReportRows`). Sitede tabana işlenmiş Tuzla satırı tabanın zaman çizgisine kendi anında girer, panelin eşitleme
+  anındaki aynı değişiklik düşer (`foldHomeRows`): satırın anı ile eşitleme arasındaki satışlar doğru sınıflanır.
 
 ### Durum ve eski fiyat (`src/lib/prices/branch.ts`)
 

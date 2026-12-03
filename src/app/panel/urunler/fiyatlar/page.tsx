@@ -158,7 +158,14 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
           {picker}
           {data ? (
             data.branch ? (
-              <BranchPrices ctx={data.ctx} branch={data.branch} items={data.items} panelItems={panelItems} now={now.toISOString()} />
+              <BranchPrices
+                ctx={data.ctx}
+                branch={data.branch}
+                items={data.items}
+                panelItems={panelItems}
+                now={now.toISOString()}
+                kasa={tills.find((t) => t.branchId === data.branch!.id)?.kasa ?? scope.kasa}
+              />
             ) : (
               <EmptyState title="Şube yok" description="Şube fiyatı açık bir şubede yazılır (Ayarlar › Şubeler)." />
             )
