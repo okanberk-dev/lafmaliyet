@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **AI1-a küçükleri** (3 Aralık; dal `ai1a-kucukler`; sürüm 0.22.1): marjı düşen ürünlerin şiddeti eşiğe oranla (ürün sayısı değil);
+  yükleyicinin veritabanı testi (`tests/icgoruler-db.test.ts`: şube seçimi, veri yok, online kanal, yalnız okur). Kasa satırlarının bütün
+  geçmişten okunması kaldı: geçen yılın aynı günleri kıyası için gerekli (docs/ICGORULER.md).
 - **TUT-1 PR-6 (panel payı): geride kalan kasa sürümü uyarısı** (3 Aralık; dal `tut1-pr6-geride-kalan-kasa`; sürüm 0.22.0;
   [docs/ASILPOS.md › Kasanın sürümü](docs/ASILPOS.md#kasanın-sürümü-tut-1-3-aralık-2026)): bağlantı sorusunda `ksurum` ve `kbuild`, şubenin
   satırına yazım, zilde "<Şube> kasası eski sürümde" (derleme kanalınkinden eski ve kanal iki günden eskiyse). Kasa 0.13.0 (kasa deposunun PR 263) gönderir.

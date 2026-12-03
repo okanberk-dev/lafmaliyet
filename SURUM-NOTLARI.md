@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.22.1 (3 Aralık 2026)
+
+**İçgörüler**
+- "Kâr marjı hedefin altına indi" notu artık kaç ürün olduğuna göre değil, en çok düşen marjın büyüklüğüne göre sıralanıyor: çok sayıda küçük düşüş, aynı önemdeki kasa farkı gibi notların önüne geçmiyor. Rakamlar değişmedi.
+
 ## 0.22.0 (3 Aralık 2026)
 
 **AsilPOS kasaları**
