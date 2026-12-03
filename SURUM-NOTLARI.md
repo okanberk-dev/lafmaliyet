@@ -4,13 +4,18 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.16.1 (2 Aralık 2026)
+## 0.17.1 (3 Aralık 2026)
 
 **Adlar ve AsilPOS bağlantıları**
 - Panelde kalan eski adlar kalktı: Yönetim konsolundaki "Asil yönetim paneline git" ve "Hesabım" yönergeleri, kasa açılışı ve kasayı serbest bırakma metinleri, sabah e-postasının alt notu, Yardım ve asistanın bilgileri artık hep "Asil yönetim paneli" diyor. Hiçbir adres, ayar ya da rakam değişmedi; kasa ve AsilPOS Uzaktan eskisi gibi çalışır.
 - Panelin AsilPOS'ta gösterdiği menü yolları kasadaki ekran adlarıyla birebir aynı oldu: eski "Yönetim › Entegrasyon" yerine "Yönetim › Site ve Asil paneli", şube düzeltme için "Ayarlar ve yedek › Şube kimliği", banka gün sonu için "Yazarkasa POS › Gün sonu (banka)". Kasada artık olmayan "Eski kasa dönemini çek" düğmesi anlatımdan çıktı.
 - AsilPOS'ta ürün satırındaki "Asil yönetim panelinde aç" bağlantısı artık doğrudan ürünün kartını açıyor (panelden gelen ürün ve siteden gelen ürün; şube seçimi de bağlantıyla geliyor). Panelde karşılığı olmayan site ürünü Site menüsü sayfasına, silinmiş bir ürün Ürünler listesine ve kısa bir nota düşer.
 - Tarayıcı sekmesinde ve ana ekrana eklenen uygulamanın adında artık "Asil yönetim paneli" yazıyor. Siteye bağlı olmayan şubede AsilPOS'taki ekranın adı "Asil paneli" olduğu için gün sonu yönergesi iki adı da söylüyor.
+
+## 0.17.0 (2 Aralık 2026)
+
+**Ürünler**
+- Ürün kartında yeni "Menüde" kartı: ürünü "Menüden kaldır" ile her şubede menüden çıkarabilir, "Menüye geri koy" ile geri getirebilirsiniz. Siteye bağlı üründe değişiklik önce laffogato.net'e yazılır; ürün uygulamadan, webden, masa QR'ından ve kasalardan birkaç dakikada kalkar, geri koyunca döner. Sitede ürün silinmez. Yalnız panelde olan üründe (siteye bağlı olmayan şubeler dahil) kaldırma panelde kalır ve kasalara gider. Ürün, reçetesi, fiyatı, geçmiş satışlar ve raporlar değişmez. Siteye bağlı üründe müşteriye görünen ad ve menü kategorisi de bu karttan değişir; site kabul etmezse ya da desteklemiyorsa hiçbir şey değişmez ve nedeni yazar. Menüye geri koyunca siteye bağlı ürün sitenin bütün şubelerinde yeniden satışa açılır (sitede Tükendi yapılmışsa o da kalkar); panelde Tükendi yaptıklarınız korunur. Aynı kartta "Bu şubede satılmasın" ile ürünü yalnız bir şubeden (Tuzla dahil) kaldırabilir, "Bu şubede satılsın" ile geri getirebilirsiniz; öbür şubeler etkilenmez. Ürünün satıldığı son şubede bu düğme kapalıdır: tümden kaldırmak için "Menüden kaldır" kullanılır. İki şubenin fiyatı birbirine bağlanmasın diye Tuzla'dan kaldırmadan ya da Tuzla'ya eklemeden önce öbür şube için kendi fiyatını (Fiyatlar › Şube fiyatı) girmeniz istenebilir; yalnız Marina'da satılan ürüne de artık Marina fiyatı girilebilir. Menüden kaldırılan ürün panelin QR menüsünde de görünmez. Hepsi yalnız yöneticinin ve İşlem geçmişi'ne şubesiyle yazılır.
 
 ## 0.16.0 (2 Aralık 2026)
 

@@ -135,6 +135,8 @@ export interface SaleItemRecord {
   siteMenuId: string | null;
   rev: number;
   archivedAt: Date | string | null;
+  /** Menüden kaldırıldı, her şube (P10; `menu_removed_at`): kasaya `onMenu: false` gider. Verilmezse menüde */
+  menuRemovedAt?: Date | string | null;
   /** Kalemin son değiştiği an (kasaya giden alanlar; touchSaleItems da yazar) */
   updatedAt?: Date | string | null;
 }
@@ -172,7 +174,7 @@ export interface BranchMenuItem {
   siteMenuId: string | null;
   /** Bu şubenin kasasına giden sürüm: kalemin `rev`'i + şubenin satırının `rev`'i (yalnız o şubeyi değiştiren yazımlar) */
   rev: number;
-  /** Şubenin menüsünde (kalem arşivliyse false) */
+  /** Şubenin menüsünde (kalem arşivliyse ya da menüden kaldırılmışsa false) */
   onMenu: boolean;
   customerMenu: boolean;
   sortOrder: number | null;
@@ -239,7 +241,7 @@ export function branchMenu(input: {
       imageKey: item.imageKey,
       siteMenuId: item.siteMenuId,
       rev: item.rev + (b.rev ?? 0),
-      onMenu: b.onMenu && item.archivedAt === null,
+      onMenu: b.onMenu && item.archivedAt === null && !item.menuRemovedAt,
       customerMenu: b.customerMenu,
       sortOrder: b.sortOrder,
       productId: slots.M.id,
