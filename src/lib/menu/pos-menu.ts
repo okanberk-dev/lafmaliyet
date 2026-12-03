@@ -86,7 +86,7 @@ export function menuKaynagiSecenekleri(site: boolean, raporsuz = false): MenuKay
       kaynak: "panel",
       label: menuKaynagiMetni("panel", site),
       text: site
-        ? "Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu kendiliğinden uygulamaz: gün kapalıyken kasada yetkili kullanıcı \"Panele geç\"e basar."
+        ? "Kasa ürünleri ve fiyatları yalnız Asil yönetim panelinden alır. Kasa bunu gün kapalıyken uygular: güncel kasa engel yoksa kendiliğinden geçer; eski kasada yetkili kullanıcı \"Panele geç\"e basar."
         : "Ürünler ve fiyatlar Asil yönetim panelinde tutulur; şubenin kasası güncel sürümdeyse menüyü buradan alır.",
       disabled: site || raporsuz ? null : MENU_KAYNAGI_PANEL_SITESIZ,
     },

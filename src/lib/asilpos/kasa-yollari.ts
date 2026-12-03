@@ -43,7 +43,22 @@ export const KASA_SUBE_KIMLIGI = yonetimYolu("ayarlarVeYedek", "Şube kimliği")
 export const KASA_GIDEN_KUTUSU = `${yonetimYolu("siteVePanel")} (siteye bağlı olmayan kasada ${yonetimYolu("siteVePanelSitesiz")}) ekranındaki giden kutusu`;
 
 /** Menünün kaynağı kartı: geçiş dönemindeki deneme ve panele geçiş düğmeleri */
+/**
+ * Kasanın menü geçişi düğmeleri: kasa 0.11.0'dan (TERİM-1) beri yeni adlarıyla; eski kasa sürümünde parantezdeki adla
+ * görünür. Kasa 0.12.0'dan (GEÇ-OTO) beri geçiş dönemindeki rapor ve gün kapanınca geçiş kendiliğindendir; düğmeler kalır
+ */
+export const KASA_MENU_DUGMELERI = {
+  dene: "Menüyü panelden almayı dene",
+  deneEski: "Panele geçişi dene",
+  gec: "Menüyü tamamen panelden al",
+  gecEski: "Panele geç",
+  siteyeDon: "Menüyü yine siteden al",
+  siteyeDonEski: "Menüyü yeniden siteden al",
+} as const;
+
+const D = KASA_MENU_DUGMELERI;
+
 export const KASA_PANELE_GECIS = {
-  dene: `kasada ${yonetimYolu("siteVePanel")} › "Panele geçişi dene"ye basın`,
-  gec: `${yonetimYolu("siteVePanel")} › "Panele geç"`,
+  dene: `kasada ${yonetimYolu("siteVePanel")} › "${D.dene}"ye basın (eski kasada "${D.deneEski}"; güncel kasa raporu kendiliğinden de gönderir)`,
+  gec: `${yonetimYolu("siteVePanel")} › "${D.gec}" (eski kasada "${D.gecEski}")`,
 } as const;

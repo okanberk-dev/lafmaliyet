@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.17.2 (3 Aralık 2026)
+
+**AsilPOS menü geçişi**
+- Şube ayarlarındaki "Menünün kaynağı" kartı kasanın yeni düğme adlarını kullanıyor: "Menüyü panelden almayı dene", "Menüyü tamamen panelden al", "Menüyü yine siteden al" (henüz güncellenmemiş kasada parantezdeki eski adlar). Kart artık güncel kasanın geçiş raporunu kendiliğinden gönderdiğini ve menüyü panelden almaya gün kapanınca kendiliğinden geçtiğini söylüyor; kasada kimsenin düğmeye basması gerekmiyor. Hiçbir ayar ya da rakam değişmedi.
+
 ## 0.17.1 (3 Aralık 2026)
 
 **Adlar ve AsilPOS bağlantıları**

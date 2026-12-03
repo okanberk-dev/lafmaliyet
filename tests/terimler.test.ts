@@ -266,9 +266,11 @@ test("iç değerler değişmedi: kip değerleri, kasa sözleşmesinin sayı ve s
   for (const mevcut of ["site", "karma", "panel"] as const) assert.doesNotMatch(panelKipiEngeli({ mevcut, rapor: null, now: new Date(NOW) }) ?? "", /Karma'ya al|\(Karma\)/);
   assert.match(panelKipiEngeli({ mevcut: "site", rapor: null, now: new Date(NOW) }) ?? "", /Önce geçiş dönemine alın \("Geçiş dönemine al" düğmesi\)/);
   assert.match(panelKipiEngeli({ mevcut: "karma", rapor: eskiRapor, now: new Date(NOW) }) ?? "", /çok eski/);
-  // Kasada yazan adlar ("Panele geç", "Panele geçişi dene") kartta tırnak içinde aynen anılır
-  assert.match(card, /\\"Panele geç\\"/);
+  // Kasada yazan adlar kartta tırnak içinde anılır; eski kasa sürümünün adı ("Panele geç", "Panele geçişi dene") parantezde
+  assert.match(card, /\\"Menüyü yine siteden al\\" \(eski kasada \\"Menüyü yeniden siteden al\\"\)/);
+  assert.match(card, /eski kasada \\"Panele geçişi dene\\"/);
   assert.match(card, /&quot;Panele geçişi dene&quot;/);
+  assert.match(card, /kendiliğinden geçer/);
 });
 
 test("sade ad listesi: sayı ve satır adları iç alan adı taşımaz, kasaya ve eski adlara dokunulmadı", () => {

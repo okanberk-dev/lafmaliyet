@@ -2693,11 +2693,17 @@ aldığı an, panelin saati); sonraki rapor üzerine yazar. Göç yok. Bozuk sat
 
 - **Sade adlar (TERİM-1, sürüm 0.16.0):** ekranda iç adlar ("karma", "panel", "site" kipleri) görünmez; kipin değeri, kasa
   sözleşmesi, uçlar ve İşlem geçmişi yazımı aynen kalır. "Geçiş dönemi", "geçiş raporu" ve "engel" sözcüklerinin üzerine
-  gelince (telefonda dokununca) kısa açıklaması açılır ([Terimler](TERIMLER.md)). Kasadaki düğme adları ("Panele geç",
-  "Panele geçişi dene", "Menüyü yeniden siteden al") kasada yazdığı gibi anılır.
+  gelince (telefonda dokununca) kısa açıklaması açılır ([Terimler](TERIMLER.md)). Kasadaki düğme adları kasada yazdığı gibi anılır:
+  kasa 0.11.0'dan beri "Menüyü panelden almayı dene", "Menüyü tamamen panelden al", "Menüyü yine siteden al"; eski kasada
+  parantezde eski adları ("Panele geçişi dene", "Panele geç", "Menüyü yeniden siteden al"). Tek kaynak
+  `src/lib/asilpos/kasa-yollari.ts` › `KASA_MENU_DUGMELERI` (sürüm 0.17.2).
+- **Kendiliğinden rapor ve geçiş (kasa 0.12.0, GEÇ-OTO; 3 Aralık 2026):** geçiş dönemindeki kasa raporu kendiliğinden çıkarır
+  (gün açılınca ilk menü çekiminden sonra, işaret değişince ve en geç 20 saatte bir); şube `panel`'e alınınca kasa gün
+  kapanınca raporu yeniden çıkarır ve engel yoksa kendiliğinden geçer (engelde geçmez, gece saatte bir yeniden dener).
+  Uzaktan › Kasa › "Menünün kaynağı" kartı da tetikler. Kart metinleri bunu söyler; eski kasada düğmeler aynen geçerlidir.
 - **Panelde seçili olan** (şubenin kipi) ve **kasada şu an geçerli olan** (menü ucunun sorgusundaki `kip` ve `uygulanan`, son
   bildirim anı; `pos_menu_kasa:<şube>`). Kasa hiç sormadıysa "Bilinmiyor" (menü siteden geldiği sürece sormaz ya da kasa güncel değil);
-  istenenle uygulanan farklıysa neyin beklendiği (kasa gün kapanınca uygular; kasada "Panele geç" bekleniyor).
+  istenenle uygulanan farklıysa neyin beklendiği (kasa gün kapanınca uygular; güncel kasa gün kapanınca kendiliğinden geçer, eski kasada "Panele geç" bekleniyor).
 - **Kasanın geçiş raporu:** anı, "Engel yok" ya da "N engel", sayılar, genel engeller, satırlar (türü, adı, ayrıntısı;
   engelleyenler kırmızı). Rapordan sonra menü değiştiyse not düşer (kasa geçmeden önce raporu yeniden çıkarır).
 - **Eylemler** (yalnız yönetici, onay penceresiyle; `setMenuKaynagi`, `src/server/actions/menu-kaynagi.ts`):
