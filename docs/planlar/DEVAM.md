@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## AI1-a küçükleri (3 Aralık 2026; dal ai1a-kucukler)
+
+İncelemede bırakılan üç küçükten ikisi yapıldı: marj-düşen şiddeti eşik ölçeğinde, yükleyici testi. "Bugün'de kasa satırlarının
+sınırsız okunması" bilerek kaldı: 400 günlük pencere (geçen yılın aynı günleri) bütün satırları ister; istek içi önbellek şube
+kapsamına bağlı olduğu ve yazım sonrası okumayı bayatlatabileceği için eklenmedi.
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel
