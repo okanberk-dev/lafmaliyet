@@ -38,8 +38,13 @@ edildiği kontrol edilir, kafe satışında ciro bu belgeyle değişmez; içeri 
 Liste yazımı satır kilidiyle (`updateReturnLog`; eşitleme ile "Kapat" birbirini ezmez).
 **Açık kalan (izleme):** `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla
 çelişse de tedarikçi sayar (yalnız `invoicedFrom`'a kural kondu); kartın vergi nosunu `CardOf` döndürmüyor, ayrı iş. Satış carisi
-girdisinde gönderen saklanmadığı için yinelenen belge kimliği gönderensiz (numara + tarih + tutar). İncelemenin 4, 6, 7, 8. maddeleri
-bu turda düzeltilmedi; ayrıntısı inceleme notunda.
+girdisinde gönderen saklanmadığı için yinelenen belge kimliği gönderensiz (numara + tarih + tutar). İncelemenin düzeltilmeyen maddeleri (izleme):
+(4) tek eksi fatura eşleşen bütün kayıtları kapatır (aynı tedarikçi, ±31 gün, ±1 ₺; eşleşen fatura tüketilmiyor; kural eskiden vardı);
+(6) döviz iade e-faturası ham tutarıyla ₺ diye gösterilir ve ±1 ₺ kuralıyla kapanmaz (eskiden vardı);
+(7) iadenin etiketi sonraki eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz;
+(8) bu PR'dan değil: `sync.ts` kapalı ayı denetlemiyor, eskiden gider olarak alınmış İADE'nin kaldırılması (`retire`) kapalı ayı
+değiştirebilir (ayrı iş, para).
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel
