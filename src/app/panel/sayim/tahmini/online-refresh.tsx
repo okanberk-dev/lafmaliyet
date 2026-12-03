@@ -9,16 +9,16 @@ import { monthLabel } from "@/lib/format";
 import { refreshStockOnline } from "@/server/actions/stock-estimate";
 
 /**
- * Tahmini stok › "Online siparişleri yenile" (yönetici; docs/STOK-TAHMINI.md § 2): Marina'nın verilen aylarının online
+ * Tahmini stok › "Online siparişleri yenile" (yönetici; docs/STOK-TAHMINI.md § 2): şubenin verilen aylarının online
  * siparişlerini siteden çeker. Sonra sayfa sunucudan yenilenir (eylem refresh() çağırır). Kâr-zarar ve tüketim değişmez.
  */
-export function OnlineRefresh({ months }: { months: string[] }) {
+export function OnlineRefresh({ months, branchId }: { months: string[]; branchId: string }) {
   const [pending, start] = useActionTransition();
 
   function run() {
     if (pending || !months.length) return;
     start(async () => {
-      const res = await refreshStockOnline({ months });
+      const res = await refreshStockOnline({ months, branchId });
       if (!res.ok) {
         toast.error(res.error);
         return;

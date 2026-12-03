@@ -63,6 +63,7 @@ import { readProductInvoice } from "@/server/actions/invoice-readings";
 import {
   deleteCategoryRule,
   deleteProductLink,
+  dismissSupplierReturn,
   readParasutLines,
   runParasutSync,
   saveCategoryRule,
@@ -288,9 +289,15 @@ export function ParasutClient({
   readState?: ReadingState;
   /**
    * Panele girmeyen iadeler (son 4 ay; docs/PARASUT.md §2a): gider sayılmayan satış iadeleri (yalnız sayı ve tutar;
-   * müşterinin adı saklanmaz) ve Faturalar'a henüz girilmemiş tedarikçiye iadeler
+   * müşterinin adı saklanmaz), Faturalar'a henüz girilmemiş tedarikçiye iadeler ve Tedarikçiler'de kartı ya da panelde
+   * faturası olan bir firmadan gelen iade e-faturaları (EA-9.4; elle incelensin)
    */
-  returns?: { sales: { count: number; total: number }; supplier: { id: string; date: string; amount: number; invoiceNo: string | null; supplier: string }[] } | null;
+  returns?: {
+    sales: { count: number; total: number };
+    supplier: ReturnRow[];
+    /** Eski sürümün verisinde yok */
+    fromSupplier?: ReturnRow[];
+  } | null;
 }) {
   // Her eylemin kendi bekleme durumu: "Bağlantıyı dene" sürerken eşitleme düğmesi dönmez
   const [testing, startTest] = useActionTransition();
@@ -539,7 +546,7 @@ export function ParasutClient({
         />
       ) : null}
 
-      {returns ? <ReturnsNotice returns={returns} /> : null}
+      {returns ? <ReturnsNotice returns={returns} account={account} /> : null}
 
       {connectQuestion ? <ConnectQuestionDialog key={`${connectQuestion.account}:${connectQuestion.kind}`} question={connectQuestion} /> : null}
 
@@ -645,12 +652,75 @@ export function ParasutClient({
   );
 }
 
+type ReturnRow = { id: string; date: string; amount: number; invoiceNo: string | null; supplier: string };
+
+/** İade satırları (en çok beş, kalanı sayıyla); `onDismiss`: satırda "Kapat" (bir şey yapılmayacak) */
+function ReturnRows({ rows, onDismiss, pending }: { rows: ReturnRow[]; onDismiss?: (r: ReturnRow) => void; pending?: boolean }) {
+  const shown = rows.slice(0, 5);
+  return (
+    <ul className="space-y-0.5">
+      {shown.map((r) => (
+        <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 break-words">
+          <span className="min-w-0 flex-1">
+            {r.supplier} · {dateTR(r.date)} · <span className="font-medium whitespace-nowrap tabular">{tl(r.amount)}</span>
+            {r.invoiceNo ? <span className="text-ink-mute"> · {r.invoiceNo}</span> : null}
+          </span>
+          {onDismiss ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => onDismiss(r)}
+              aria-label={`${r.supplier} ${dateTR(r.date)} iadesi: bir şey yapılmayacak, listeden kapat`}
+              title="Bu iade için bir şey yapılmayacak"
+            >
+              <X className="size-3.5" aria-hidden />
+              Kapat
+            </Button>
+          ) : null}
+        </li>
+      ))}
+      {rows.length > shown.length ? <li>ve {num(rows.length - shown.length)} iade daha</li> : null}
+    </ul>
+  );
+}
+
 /**
  * Panele girmeyen iadeler. Tedarikçiye iade: Paraşüt satış faturası tutar, panel okumaz; eksi tutarlı fatura girilince
- * listeden düşer. Satış iadesi: bilgi (gider sayılmadı; online satış zaten iadesi düşülmüş gelir).
+ * listeden düşer. Tedarikçiden gelen iade e-faturası (EA-9.4): gider sayılmadı, elle incelenir; eksi tutarlı fatura
+ * (yalnız mal gerçekten tedarikçiye geri verildiyse) girilince ya da satırdaki "Kapat"la (bir şey yapılmayacak;
+ * dismissSupplierReturn) listeden düşer. Satış iadesi: bilgi (gider ve indirilecek KDV sayılmadı, ciroya yazılmadı; site
+ * satışında ciro sitedeki siparişin iadesiyle düşer, kafe satışında bu belgeyle değişmez).
  */
-function ReturnsNotice({ returns }: { returns: NonNullable<Parameters<typeof ParasutClient>[0]["returns"]> }) {
-  const shown = returns.supplier.slice(0, 5);
+function ReturnsNotice({ returns, account }: { returns: NonNullable<Parameters<typeof ParasutClient>[0]["returns"]>; account?: string }) {
+  const [pending, start] = useActionTransition();
+  // Kapatılan satır yanıt beklemeden gizlenir; hata olursa geri gelir
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const fromSupplier = (returns.fromSupplier ?? []).filter((r) => !hidden.has(r.id));
+  const setDismissed = (r: ReturnRow, dismissed: boolean) =>
+    start(async () => {
+      setHidden((h) => {
+        const next = new Set(h);
+        if (dismissed) next.add(r.id);
+        else next.delete(r.id);
+        return next;
+      });
+      const x = await dismissSupplierReturn({ id: r.id, dismissed }, account);
+      if (!x.ok) {
+        setHidden((h) => {
+          const next = new Set(h);
+          if (dismissed) next.delete(r.id);
+          else next.add(r.id);
+          return next;
+        });
+        return void toast.error(x.error);
+      }
+      if (dismissed)
+        toast.success(`${r.supplier}: iade listeden kapatıldı`, {
+          description: "Panel bu tutarı hiçbir yere yazmadı.",
+          action: { label: "Geri al", onClick: () => setDismissed(r, false) },
+        });
+    });
   return (
     <>
       {returns.supplier.length ? (
@@ -663,16 +733,27 @@ function ReturnsNotice({ returns }: { returns: NonNullable<Parameters<typeof Par
           text="Faturalar'da aynı tedarikçiye eksi tutarlı fatura ekleyin; eklenince buradan kalkar."
           action={<NoticeLink href="/panel/faturalar">Faturalara git</NoticeLink>}
         >
-          <ul className="space-y-0.5">
-            {shown.map((r) => (
-              <li key={r.id} className="break-words">
-                {r.supplier} · {dateTR(r.date)} · <span className="font-medium whitespace-nowrap tabular">{tl(r.amount)}</span>
-                {r.invoiceNo ? <span className="text-ink-mute"> · {r.invoiceNo}</span> : null}
-              </li>
-            ))}
-            {returns.supplier.length > shown.length ? <li>ve {num(returns.supplier.length - shown.length)} iade daha</li> : null}
-          </ul>
+          <ReturnRows rows={returns.supplier} />
           <p className="break-words">Paraşüt tedarikçiye iadeyi satış faturası olarak tutar, panel okumaz; eksi tutarlı fatura maliyeti düzeltir.</p>
+        </Notice>
+      ) : null}
+      {fromSupplier.length ? (
+        <Notice
+          tone="warn"
+          risk="para"
+          live="polite"
+          className="mb-4"
+          title={`Tedarikçiden ${num(fromSupplier.length)} iade e-faturası geldi, gider sayılmadı`}
+          text="Muhasebecinizle kontrol edin; yapılacak bir şey yoksa satırdaki Kapat ile listeden çıkarın."
+          action={<NoticeLink href="/panel/faturalar">Faturalara git</NoticeLink>}
+        >
+          <ReturnRows rows={fromSupplier} onDismiss={(r) => setDismissed(r, true)} pending={pending} />
+          <p className="break-words">
+            İade e-faturasını malı geri veren keser; bu belgeleri Tedarikçiler&apos;de kartı ya da panelde faturası olan firmalar kesti. Kafenin ya da laffogato.net&apos;in
+            onlara sattığı bir malın iadesiyse bir şey yapmayın, Kapat deyin. Panel tutarı kendiliğinden gidere ya da indirilecek KDV&apos;ye yazmaz.
+            Faturalar&apos;a eksi tutarlı fatura yalnız mal gerçekten tedarikçiye geri verildiyse girilir; yoksa gideriniz ve indirilecek
+            KDV&apos;niz eksik görünür.
+          </p>
         </Notice>
       ) : null}
       {returns.sales.count ? (
@@ -682,8 +763,9 @@ function ReturnsNotice({ returns }: { returns: NonNullable<Parameters<typeof Par
           className="mb-4"
           title={`Son 4 ayda ${num(returns.sales.count)} satış iadesi gider sayılmadı (toplam ${tl(returns.sales.total)})`}
         >
-          laffogato.net&apos;in ya da kafenin faturaladığı bir satışın iadesi Paraşüt&apos;te gider listesine düşer; panel onu tedarikçi faturası saymaz. Online
-          satış zaten iadesi düşülmüş gelir.
+          Bunlar laffogato.net&apos;in ya da kafenin sattığı malın iadesi (şirket müşterisinin kestiği iade e-faturası ya da Paraşüt&apos;e girilmiş iade). Panel
+          bunları gider ve indirilecek KDV saymaz, tutarı ciroya da yazmaz. Site satışıysa siparişin sitede iade edildiğini kontrol edin: ciro ve satış
+          KDV&apos;si sitedeki iadeyle düşer. Kafe (kasa) satışıysa ciro bu belgeyle değişmez; muhasebecinizle kontrol edin.
         </Notice>
       ) : null}
     </>

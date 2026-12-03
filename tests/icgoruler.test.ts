@@ -399,6 +399,18 @@ test("marj düşen ürün: İyi iken Dikkat ya da Düşük kâr'a geçenler; zat
   assert.equal(f([urun("A", { sonrakiDurum: "Dikkat", kapali: true })]), null);
 });
 
+test("marj düşen ürün: şiddet ürün sayısı değil, en çok düşen marjın eşiğe oranı (öbür içgörülerle aynı ölçek)", () => {
+  const sube = { id: "tuzla", name: "Tuzla" };
+  const cok = Array.from({ length: 12 }, (_, i) => urun(`U${i}`, { sonrakiDurum: "Dikkat", oncekiMarj: 0.72, sonrakiMarj: 0.7 }));
+  const az = [urun("A", { sonrakiDurum: "Dikkat", oncekiMarj: 0.8, sonrakiMarj: 0.7 })];
+  const s12 = marjHam({ sube, onek: false }, cok)?.siddet ?? NaN;
+  const s1 = marjHam({ sube, onek: false }, az)?.siddet ?? NaN;
+  assert.ok(Math.abs(s12 - 0.4) < 1e-9, `12 ürün, 2 puan: ${s12}`);
+  assert.ok(Math.abs(s1 - 2) < 1e-9, `1 ürün, 10 puan: ${s1}`);
+  // Aynı önemde 10 puanlık tek düşüş 2 puanlık on iki düşüşün önüne geçer
+  assert.ok(s1 > s12);
+});
+
 test("urunEtkisiOf: ürün adı 'Latte|Medium' → 'Latte Medium', onaylı ürün kapalı", () => {
   const u = urunEtkisiOf({ key: "Latte|Medium", ratioBefore: 0.2, ratioAfter: 0.25, marginBefore: 0.8, marginAfter: 0.75, statusBefore: "İyi", statusAfter: "Dikkat", acknowledged: true });
   assert.equal(u.ad, "Latte Medium");

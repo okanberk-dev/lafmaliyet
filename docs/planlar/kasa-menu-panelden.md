@@ -558,6 +558,10 @@ Seçenek gruplarının panele taşınması bu işin dışında tutuldu (§12.1 K
 
 ## 6. Uzaktan'ın Menü sekmesi panele yazar (adım 5) ve fotoğraf (Ş-E10)
 
+> **3 Aralık 2026:** fiyat kısmı öne alındı ve daraltıldı (yalnız `oku` ve `fiyat`; şube fiyatı, taban, zamanlı fiyat): tasarım
+> `docs/planlar/k5-p7-tasarim.md`, uç P7-a ile canlı ([ASILPOS.md › Uzaktan'ın fiyat ucu](../ASILPOS.md#uzaktanın-fiyat-ucu-p7-a)). Bu
+> bölümün `ekle`, `kaldir`, `gorsel` işlemleri sonraki PR'lar.
+
 ### 6.1 Yol ve yetki
 
 ```

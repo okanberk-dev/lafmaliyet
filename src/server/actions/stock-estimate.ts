@@ -7,15 +7,19 @@ import { z } from "zod";
 import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
 import { siteBranchOf } from "@/lib/site-sales/calc";
-import { displayUnit, parseThresholdInput, stockQty, STOCK_ESTIMATE_BRANCH } from "@/lib/stock-estimate";
+import { displayUnit, parseThresholdInput, stockQty } from "@/lib/stock-estimate";
 import { logActivity } from "@/server/actions/log";
 import { attempt, UserError, zMonth } from "@/server/actions/util";
 import { requireAdmin } from "@/server/auth/dal";
+import { formBranch } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { SITE_SALES_FIRST_MONTH, syncBranchSiteSales } from "@/server/site-sales/sync";
 
 /**
- * Tahmini stoğun yazımı (docs/STOK-TAHMINI.md): kritik eşik ve Marina'nın online siparişlerini siteden yenileme. Yalnız
+ * Tahmini stoğun yazımı (docs/STOK-TAHMINI.md): şube başına kritik eşik ve şubenin online siparişlerini siteden yenileme.
+ * `branchId` formun gösterdiği şubedir (sunucu doğrular, formBranch: etkin fiziksel şube; şubesine kilitli personelde
+ * kendi şubesi): gönderim anındaki seçime değil ona yazılır; şube gelmediyse ve "Tümü"de birden çok kasa açıksa reddedilir. Yalnız
  * yönetici; eşik yalnız kendi tablosuna yazar (stock_thresholds). Eşik önerisi kendiliğinden yazılmaz: yönetici öneriyi
  * alana alır ve Kaydet'e basar (aynı eylem). Stok sayımı, faturalar, FIFO ve mal maliyeti değişmez. Her değişiklik işlem
  * geçmişine düşer. Faturanın geldiği şube faturanın şubesidir (setInvoiceBranch).
@@ -25,13 +29,23 @@ const thresholdSchema = z.object({
   ingredientId: z.number().int().positive(),
   /** Sayım biriminde yazılan eşik ("2,5"); boş: eşik silinir */
   value: z.string().max(40),
+  /** Formun gösterdiği şube */
+  branchId: z.string().max(40).nullish(),
 });
 
-/** Malzemenin Marina'daki kritik eşiği (sayım biriminde yazılır, kendi biriminde saklanır) */
+/** Formun şubesi: sayım şubesiyle aynı doğrulama (etkin fiziksel şube); şubesiz istek "Tümü"de birden çok kasada reddedilir */
+async function stockBranch(raw: string | null | undefined): Promise<{ id: string; name: string }> {
+  const id = await formBranch(raw, "count", { requireExplicit: true });
+  const name = (await listBranches()).find((b) => b.id === id)?.name ?? id;
+  return { id, name };
+}
+
+/** Malzemenin şubedeki kritik eşiği (sayım biriminde yazılır, kendi biriminde saklanır) */
 export async function saveStockThreshold(input: z.input<typeof thresholdSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
-    const { ingredientId, value } = thresholdSchema.parse(input);
+    const { ingredientId, value, branchId } = thresholdSchema.parse(input);
+    const branch = await stockBranch(branchId);
     const db = getDb();
     const [ing] = await db
       .select({ name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
@@ -42,7 +56,7 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
     const unit = displayUnit(ing);
     const parsed = parseThresholdInput(value, unit.factor);
     if ("error" in parsed) throw new UserError(parsed.error);
-    const where = and(eq(s.stockThresholds.branchId, STOCK_ESTIMATE_BRANCH), eq(s.stockThresholds.ingredientId, ingredientId));
+    const where = and(eq(s.stockThresholds.branchId, branch.id), eq(s.stockThresholds.ingredientId, ingredientId));
     const [prev] = await db.select({ qty: s.stockThresholds.qty }).from(s.stockThresholds).where(where).limit(1);
     const before = prev?.qty ?? null;
     if (parsed.value === null) {
@@ -50,7 +64,7 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
     } else {
       await db
         .insert(s.stockThresholds)
-        .values({ branchId: STOCK_ESTIMATE_BRANCH, ingredientId, qty: parsed.value, updatedByName: me.name })
+        .values({ branchId: branch.id, ingredientId, qty: parsed.value, updatedByName: me.name })
         .onConflictDoUpdate({
           target: [s.stockThresholds.branchId, s.stockThresholds.ingredientId],
           set: { qty: parsed.value, updatedByName: me.name, updatedAt: new Date() },
@@ -58,32 +72,34 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
     }
     if (before !== parsed.value) {
       const text = (v: number | null) => (v === null ? "yok" : stockQty(v, unit));
-      await logActivity(me, "Kritik stok eşiği", `Marina · ${ing.name}: ${text(before)} → ${text(parsed.value)}`);
+      await logActivity(me, "Kritik stok eşiği", `${branch.name} · ${ing.name}: ${text(before)} → ${text(parsed.value)}`);
     }
     refresh();
     return { value: parsed.value };
   });
 }
 
-const onlineSchema = z.object({ months: z.array(zMonth).min(1).max(6) });
+const onlineSchema = z.object({ months: z.array(zMonth).min(1).max(6), branchId: z.string().max(40).nullish() });
 
 /**
- * Tahmini stok › "Online siparişleri yenile": Marina'nın verilen aylarının online siparişlerini siteden yeniden çeker
+ * Tahmini stok › "Online siparişleri yenile": formun şubesinin verilen aylarının online siparişlerini siteden yeniden çeker
  * (`&branch=marina`; docs/STOK-TAHMINI.md § 2). Günlük iş ve Gelir-gider'deki "Siteden yenile" bu ayı ve önceki iki ayı
  * zaten çeker; düğme eksik ya da eski ayı hemen getirir. Kâr-zarar, KDV ve tüketim değişmez (ayrı kayıt). Yalnız yönetici.
  */
 export async function refreshStockOnline(input: z.input<typeof onlineSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
-    const months = [...new Set(onlineSchema.parse(input).months)].sort();
+    const parsed = onlineSchema.parse(input);
+    const months = [...new Set(parsed.months)].sort();
+    const target = await stockBranch(parsed.branchId);
     if (months.some((m) => m > currentMonthTR())) throw new UserError("İleri bir ayın siparişi çekilemez");
     if (months.some((m) => m < SITE_SALES_FIRST_MONTH)) throw new UserError(`${monthLabel(SITE_SALES_FIRST_MONTH)} öncesinde sitede online sipariş yok`);
-    const branch = siteBranchOf(STOCK_ESTIMATE_BRANCH);
+    const branch = siteBranchOf(target.id);
     if (!branch) throw new UserError("Tahminin şubesinin sitede karşılığı yok");
     const r = await syncBranchSiteSales(branch, months);
     if (r.status === "off") throw new UserError("laffogato.net bağlantısı kurulmamış (KARAOKE_SYNC_SECRET)");
     const ok = r.results.filter((x) => x.status === "ok").map((x) => monthLabel(x.month));
-    if (ok.length) await logActivity(me, "Marina'nın online siparişleri çekildi (tahmini stok)", ok.join(", "));
+    if (ok.length) await logActivity(me, `${target.name} şubesinin online siparişleri çekildi (tahmini stok)`, ok.join(", "));
     refresh();
     const failed = r.results.filter((x): x is Extract<typeof x, { status: "error" }> => x.status === "error");
     if (failed.length && !ok.length) throw new UserError(failed.map((x) => `${monthLabel(x.month)}: ${x.error}`).join(" · "));

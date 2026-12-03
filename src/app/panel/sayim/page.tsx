@@ -16,7 +16,7 @@ import { countFactor, shiftMonth } from "@/lib/calc/engine";
 import { stockVatSummary } from "@/lib/calc/insights";
 import { countGroupOptions } from "@/lib/count-item";
 import { monthLabel, monthShort } from "@/lib/format";
-import { STOCK_ESTIMATE_BRANCH, STOCK_ESTIMATE_PATH } from "@/lib/stock-estimate";
+import { STOCK_ESTIMATE_PATH } from "@/lib/stock-estimate";
 import { STOCK_LEDGER_PATH } from "@/lib/stok-defteri/turler";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
@@ -210,12 +210,12 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
         month={month}
         role={user.role}
         branch={branchLabel}
-        // Kaydedilmemiş sayım varken ay geçişi önce sorulur (form ay değişince baştan kurulur). Tahmini stok yalnız
-        // Marina'nın (AsilPOS'un şubesi, geçiş günü seçiliyken; docs/STOK-TAHMINI.md): Tuzla'nın başlığı aynı kalır.
+        // Kaydedilmemiş sayım varken ay geçişi önce sorulur (form ay değişince baştan kurulur). Tahmini stok sayılan şubenin
+        // (AsilPOS'a geçiş günü seçiliyken, her şubede aynı; docs/STOK-TAHMINI.md).
         // Kaydedilmemiş sayım varken bağlantıyı da form durdurup sorar (useLeaveGuard)
         picker={
           <>
-            {branch.id === STOCK_ESTIMATE_BRANCH && model.settings.asilposGecisGunu ? (
+            {model.settings.asilposGecisGunu ? (
               <ButtonLink href={STOCK_ESTIMATE_PATH} variant="secondary">
                 Tahmini stok
               </ButtonLink>

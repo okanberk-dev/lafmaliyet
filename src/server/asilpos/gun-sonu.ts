@@ -558,7 +558,7 @@ export async function sendStaffDayEnd(db: DB, date: string, branchId: string, no
   if (opts?.retryOnly && !prev) return "skipped";
   if (!isEmailConfigured()) return "skipped";
   const [branch] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-  const msg = renderStaffDayEnd({ branchName: branch?.name ?? "Marina", date, kind, z: day.z, amounts: cash.staffAmounts === true });
+  const msg = renderStaffDayEnd({ branchName: branch?.name ?? branchId, date, kind, z: day.z, amounts: cash.staffAmounts === true });
   // Anahtar gün ve tür başına sabit: aynı anda iki tetik aynı e-postayı iki kez göndermez (Resend 24 saat hatırlar)
   const res = await sendEmail({ from: resolveFrom((await loadNotifySettings()).from), to, ...msg, idempotencyKey: key.replace(/:/g, "-") }, opts);
   await db
@@ -660,7 +660,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
     const parts = photoIds.length ? await photoMailParts(db, date, photoIds) : null;
     const photo = auto || !rep[0] ? { need: asilposPhotoNeed(day), attached: photoIds.length, check: photoCheck, reads: parts?.reads ?? [] } : null;
     const msg = renderDayEnd({
-      branchName: branch?.name ?? "Marina",
+      branchName: branch?.name ?? branchId,
       date,
       z: day.z,
       payments: day.payments,
@@ -749,7 +749,7 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
       return "failed";
     }
     const [branch] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-    const msg = renderPavoMail({ branchName: branch?.name ?? "Marina", date, bankPos: day.bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}` });
+    const msg = renderPavoMail({ branchName: branch?.name ?? branchId, date, bankPos: day.bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}` });
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: resolveFrom(notify.from), to, ...msg, idempotencyKey: `${RESEND_ONEKI.pavo}${branchId}-${date}-${hash}` }, opts);
     await db
@@ -839,7 +839,7 @@ export async function sendPhotoEmail(db: DB, date: string, branchId: string, now
     }
     const [[branch], parts] = await Promise.all([db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1), photoMailParts(db, date, ids)]);
     const msg = renderPhotoMail({
-      branchName: branch?.name ?? "Marina",
+      branchName: branch?.name ?? branchId,
       date,
       check: check!,
       link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}`,

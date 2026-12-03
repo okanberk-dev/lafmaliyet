@@ -134,7 +134,7 @@ test("kaynak: kayıt parça 5'in alanlarını taşır, parça 5'in bekleyenleri 
 });
 
 test("kaynak: seçimle okunanlar (tahmini stoğun faturaları, öneriler, tedarikçi fiyatları, şube fiyatı)", () => {
-  assert.match(read("src/app/panel/sayim/tahmini/page.tsx"), /loadReceiptInvoices\(estimate\.from, today, undefined, undefined, selected\)/);
+  assert.match(read("src/app/panel/sayim/tahmini/page.tsx"), /loadReceiptInvoices\(estimate\.from, today, undefined, undefined, branchId\)/);
   assert.match(read("src/app/panel/hammaddeler/page.tsx"), /loadPriceHolds\(scope\)/);
   assert.match(read("src/server/actions/notifications.ts"), /pendingHoldSummary\(await currentBranchScope\(\)\)/);
   assert.match(read("src/server/data/today.ts"), /pendingHoldSummary\(scope\)/);

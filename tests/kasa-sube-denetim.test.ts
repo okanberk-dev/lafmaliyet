@@ -90,10 +90,12 @@ test("#2 e-postayı, WhatsApp metnini ve denemeyi kuran yollar raporun şubesini
   assert.match(email, /branch: namedTill\(branches, row\.branchId\)/);
   assert.match(email, /key: cashLogKey\(row\)/);
   const actions = read("src/server/actions/cash-report.ts");
-  assert.equal(actions.match(/whatsappText\([^)]*branchName/g)?.length, 3, "gönderim ve cashReportWhatsapp (kör kasanın sayımsız metni ve öteki günler)");
+  // WhatsApp metni tek işlevde (TUT-1, src/server/cash/whatsapp.ts): kör kasanın sayımsız metni ve öteki günler, şubenin adıyla
+  assert.equal(read("src/server/cash/whatsapp.ts").match(/whatsappText\([^)]*branchName/g)?.length, 2, "kör ve kör olmayan metin");
   assert.match(actions, /renderCashReport\(sample, \{[^}]*branch \}\)/);
   assert.match(read("src/app/panel/kasa/page.tsx"), /branchName: view\.branch\?\.name \?\? null/);
-  assert.match(read("src/app/panel/kasa/cash-history.tsx"), /branchName: branch\?\.name \?\? null/);
+  // Günden güne metni sunucudan, raporun şubesiyle
+  assert.match(read("src/app/panel/kasa/cash-history.tsx"), /cashReportWhatsapp\(open\.date, open\.branchId\)/);
   // Zil aynı kuralla: birden çok kasa açıkken &sube=
   assert.match(read("src/server/bell/kasa.ts"), /&sube=\$\{encodeURIComponent\(t\.id\)\}/);
 });

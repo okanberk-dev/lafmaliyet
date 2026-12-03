@@ -467,7 +467,7 @@ test("kaynak: veri kümesi geçiş günü yokken AsilPOS'u hiç okumaz; Satışl
   assert.match(dataset, /const tillCoverage = \(branchId: string\) => coverageOf\(branchId\);/);
   assert.match(dataset, /loadPosTills\(db\)/, "AsilPOS kasaları kütükten");
   assert.match(dataset, /readCoverage\(storedCoverage\(SALES_COVERAGE_KEY\), storedCoverage\(SALES_COVERAGE_BRANCH_KEY\), branchId\)/);
-  assert.match(read("src/server/data/stock-estimate.ts"), /readCoverage\(stored\(SALES_COVERAGE_KEY\), stored\(SALES_COVERAGE_BRANCH_KEY\), STOCK_ESTIMATE_BRANCH\)/);
+  assert.match(read("src/server/data/stock-estimate.ts"), /readCoverage\(stored\(SALES_COVERAGE_KEY\), stored\(SALES_COVERAGE_BRANCH_KEY\), branchId\)/);
   assert.doesNotMatch(dataset + read("src/server/data/stock-estimate.ts"), /parseCoverage\(/, "ortak kayıt yalnız readCoverage'dan");
   // İçe aktarma kartının "… tarihine kadar"ı yazılan şubenin (currentWriteBranch; "Tümü"de Tuzla) listesinden: "Tümü"de
   // Marina'nın listesinin günü (asilpos.modpos) ya da son yükleyenin ortak kaydı gösterilmez

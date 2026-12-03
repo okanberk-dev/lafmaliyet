@@ -160,8 +160,9 @@ test("kaynak: kasa raporu ayarını okuyan her yer şubeyi verir; eski kayda yal
   assert.deepEqual(legacy, [], "eski genel kayıt yalnız src/lib/branch-settings/groups.ts'te (legacyKey)");
   // Okuyucular raporun / kasanın / gün sonunun şubesiyle
   assert.match(read("src/server/cash/report-email.ts"), /loadCashSettings\(row\.branchId\)/);
-  assert.match(read("src/server/actions/cash-report.ts"), /loadCashSettings\(saved\.branchId\)/);
-  assert.match(read("src/server/actions/cash-report.ts"), /loadCashSettings\(r\.branchId\)/);
+  // WhatsApp metni (kayıt yanıtı ve kayıtlı rapor) tek işlevde, raporun şubesiyle (TUT-1, src/server/cash/whatsapp.ts)
+  assert.match(read("src/server/cash/whatsapp.ts"), /loadCashSettings\(r\.branchId\)/);
+  assert.match(read("src/server/actions/cash-report.ts"), /cashWhatsapp\(dto, me, \{ blind \}\)/);
   const dayEnd = read("src/server/asilpos/gun-sonu.ts");
   assert.match(dayEnd, /dayEndRecipients\(db: DB, branchId: string\)/, "şube zorunlu: varsayılan Marina'ya düşmez");
   assert.doesNotMatch(dayEnd, /dayEndRecipients\(db\)/, "gün sonu, Pavo ve fotoğraf e-postası kendi şubesinin alıcılarına");
