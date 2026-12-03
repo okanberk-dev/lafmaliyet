@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.30.0 (3 Aralık 2026)
+
+**Ürünler: kasadaki ve sitedeki her ürün panelde**
+- Ürünler › Site menüsü › "Yalnız sitede"de "Hepsini panelde aç ve bağla" düğmesi var: listedeki ürünler sitenin adı ve fiyatıyla tek seferde panelde açılır ve bağlanır, fiyat hiçbir yerde değişmez. Kategorisi tahmin edilemeyen ya da panelde aynı adla olan ürün atlanır ve nedeni yazılır; onları tek tek açarsınız.
+- Kasada elle açılmış, panelde karşılığı olmayan ürünler (bitki çayları gibi) artık Ürünler'deki "Kasada var" düğmesiyle görünüyor. Kasa bu listeyi her gün sonunda gönderir (kasanın yeni sürümüyle). "Panele al" ürünü kasanın adı ve fiyatıyla panelde açar ve satışlarını ona bağlar, geçmişte eşleşmeden kalan satışlar da bağlanır. Panelde aynı adla varsa "Bağla" yeterli. Kasada kopyası (ikizi) olan ürün buradan alınmaz.
+- Ürünler'deki "Şubesiz" sayısı artık listede gördüğünüz kadar: pasif ürünler yalnız "Pasifleri göster" açıkken sayılır.
+
 ## 0.29.0 (3 Aralık 2026)
 
 **Fiyatlar: şube seçimi, Hemen ve aramada ikinci ad**

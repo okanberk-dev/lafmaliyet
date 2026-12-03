@@ -12,7 +12,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 import { createSiteProduct, openExistingSiteProduct } from "@/server/site-menu/create";
-import { createLinkedProducts, LINK_OFF_ERROR, linkProducts, unlinkProduct } from "@/server/site-menu/link";
+import { createLinkedProducts, fetchListOrFail, LINK_OFF_ERROR, linkProducts, unlinkProduct } from "@/server/site-menu/link";
 import { renameSiteItems } from "@/server/site-menu/rename";
 import { fetchSiteMenu, loadLinkedRows, SiteRequestError, syncSiteMenu } from "@/server/site-menu/sync";
 
@@ -114,6 +114,41 @@ export async function createProductsFromSite(input: z.input<typeof zNewFromSite>
     const r = await createLinkedProducts(me, data);
     refresh();
     return r;
+  });
+}
+
+/** Toplu açmada en çok bu kadar kalem (bir istek; her kalem kendi işleminde) */
+const BULK_NEW_FROM_SITE_MAX = 40;
+
+/**
+ * "Hepsini panelde aç ve bağla" (HER-ÜRÜN; Site menüsü › Yalnız sitede): ekranın gösterdiği listedeki her kalem
+ * "Panelde aç ve bağla"nın çekirdeğiyle (createLinkedProducts) sitenin adı, fiyatı ve menü durumuyla açılır ve bağlanır.
+ * Fiyat değişmez (sitenin fiyatı). Sitenin listesi bir kez çekilir; her kalem kendi işleminde ve kilidinde denetlenir:
+ * açılamayan (aynı ad + boy, bekleyen öneri, yuva bu arada bağlandı) atlanır, nedeni yanıtta; öbürleri açılır. Her
+ * açılan kalem İşlem geçmişine ayrı satır yazar.
+ */
+export async function createAllProductsFromSite(input: z.input<typeof zNewFromSite>[]) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const list = z.array(zNewFromSite).min(1, "Açılacak kalem yok").max(BULK_NEW_FROM_SITE_MAX, `Bir seferde en çok ${BULK_NEW_FROM_SITE_MAX} kalem`).parse(input);
+    const site = await fetchListOrFail("hiçbir ürün açılmadı");
+    const created: { siteMenuId: string; name: string; sizes: string[] }[] = [];
+    const skipped: { siteMenuId: string; name: string; reason: string }[] = [];
+    try {
+      for (const data of list) {
+        try {
+          const r = await createLinkedProducts(me, data, { list: site, action: "Yeni ürün (siteden, toplu)" });
+          created.push({ siteMenuId: data.siteMenuId, name: data.name, sizes: r.created.map((c) => c.size) });
+        } catch (e) {
+          if (!(e instanceof UserError)) throw e;
+          skipped.push({ siteMenuId: data.siteMenuId, name: data.name, reason: e.message });
+        }
+      }
+    } finally {
+      // Beklenmeyen hatada da o ana dek açılanlar ekranda görünsün
+      if (created.length) refresh();
+    }
+    return { created, skipped };
   });
 }
 

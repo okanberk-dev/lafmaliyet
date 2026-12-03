@@ -88,6 +88,14 @@ bağlama çekirdeğiyle (`linkUnderLock`: liste uygulanır, sitede Tükendi kale
 sonra Öneriler'den bağlanır; Ürünler › Yeni ürün de aynı kuralla), yuva bu arada dolduysa, kalem sitede yoksa ya da
 siteye ulaşılamıyorsa hiçbir ürün açılmaz. İstek sürerken pencere kapanmaz. İşlem geçmişinde "Yeni ürün (siteden)". Ön dolum `src/lib/site-menu/new-product.ts`;
 testler `tests/site-urun-acma.test.ts` ve `tests/site-urun-acma-db.test.ts` (sahte siteyle).
+**Hepsini panelde aç ve bağla** (HER-ÜRÜN, 3 Aralık 2026): "Yalnız sitede" kartının başlığında, ön dolumu eksiksiz en az
+iki kalem varken. Onay penceresi açılacak kalemleri ad, boy, sitenin fiyatı ve kategori tahminiyle listeler; fiyat hiçbir
+yerde değişmez. Atlananlar nedeniyle yazar ve tek tek pencereden açılır: kategorisi tahmin edilemeyen, sitede fiyatı
+olmayan, panelde aynı ad + boyda ürünü ya da bekleyen yeni ürün önerisi olan, toplu listede aynı ad + boyu daha önce alan
+kalem (`src/lib/site-menu/new-product.ts` › `bulkNewFromSite`). Eylem (`createAllProductsFromSite`, en çok 40 kalem)
+sitenin listesini bir kez çeker ve her kalemi `createLinkedProducts`'ın çekirdeğiyle kendi işleminde ve kilidinde açar:
+açılamayan atlanır, nedeni bildirimde; öbürleri açılır. İşlem geçmişinde her kalem için "Yeni ürün (siteden, toplu)".
+Testler `tests/her-urun.test.ts` ve `tests/site-urun-acma-db.test.ts`.
 **Satışlar'dan da açılır** (ÜE2, 1 Aralık 2026): site kaleminden gelen ürünsüz AsilPOS satırının "Ürünle eşleştir" penceresindeki
 "Panelde ürün aç (siteden)" aynı pencereyi (`SiteNewProductDialog`, `onCreated`: reçete kartına geçmez, satır yerinde kalır) ve aynı
 çekirdeği (`openSiteProductForSalesLine` → `createLinkedProducts`) kullanır; ek olarak satırın POS adı açılan ürüne hatırlanır.

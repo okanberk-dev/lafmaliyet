@@ -1,4 +1,4 @@
-import { Coffee, Globe, ShoppingBag, Tags, Target, TrendingUp } from "lucide-react";
+import { Coffee, Globe, ShoppingBag, Store, Tags, Target, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -24,6 +24,7 @@ import { combineTillPos } from "@/lib/prices/pos";
 import { salesSourceOf } from "@/lib/sales-source";
 import { siteCreateOptionForDialog } from "@/lib/site-menu/create";
 import { siteMarker } from "@/lib/site-menu/view";
+import { kasadaVarSayisi } from "@/server/asilpos/yerel-urunler";
 import { requireAdmin } from "@/server/auth/dal";
 import { urunBaglantisiCoz } from "@/server/urun-baglantisi";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -114,6 +115,8 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   const siteItems = site.snapshot.at ? site.snapshot.items : null;
 
   const selling = tillBranches(branchList);
+  // Kasada açılmış, panelde karşılığı olmayan ürünler (HER-ÜRÜN; kasa K7): düğmenin sayacı, seçimin kasaları (okunamazsa 0)
+  const kasadaVar = await kasadaVarSayisi(selling.filter((b) => scope === ALL_BRANCHES || b.id === scope).map((b) => b.id));
   const branchName = new Map(branchList.map((b) => [b.id, b.name]));
   const NO_ITEM: ItemMembership = { saleItemId: null, bound: false, branches: [] };
   const allRows: ProductRow[] = model.products.map((pc) => {
@@ -247,6 +250,13 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
               <Globe size={16} aria-hidden="true" /> Site menüsü
               {site.configured && (siteProblems || site.state.lastError) ? <span className="size-2 rounded-full bg-bad" aria-label="sorun var" /> : null}
             </ButtonLink>
+            ) : null}
+            {/* Kasada açılmış, panelde olmayan ürünler: yalnız varken (HER-ÜRÜN) */}
+            {kasadaVar ? (
+              <ButtonLink href="/panel/urunler/kasada" variant="secondary" title="Kasada açılmış, panelde karşılığı olmayan ürünler: panele alın ya da bağlayın">
+                <Store size={16} aria-hidden="true" /> Kasada var
+                <span className="-mr-1 rounded-full bg-warn-soft px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-warn tabular">{num(kasadaVar)}</span>
+              </ButtonLink>
             ) : null}
             {/* Toplu fiyat, kasaya (ModPOS) işle, fiyat geçmişi; kasada bekleyen varsa doğrudan o liste */}
             <ButtonLink

@@ -1,4 +1,5 @@
 import { cleanName, nameKey } from "@/lib/count-item";
+import { pendingProposalIssue } from "@/lib/recipe-change";
 
 import { menuNameKey, similarNames, type SiteGap } from "./names";
 import type { SiteMenuItem } from "./schema";
@@ -115,4 +116,60 @@ export function newFromSiteTaken(name: string, sizes: readonly string[], product
   const hit = products.find((p) => sizes.includes(p.size) && nameKey(p.name) === key);
   if (!hit) return null;
   return `“${hit.name} · ${hit.size}” panelde zaten var: yenisini açmak yerine onu bağlayın (Öneriler ya da Panelde bağlı değil sekmesi)`;
+}
+
+/** Toplu açılacak kalem: ön dolumun önerdiği ad, kategori ve boylarla (fiyatlar sitenin) */
+export interface BulkNewFromSiteRow {
+  siteMenuId: string;
+  siteName: string;
+  name: string;
+  categoryId: number;
+  rows: NewFromSiteRow[];
+}
+
+/** Toplu açmada atlanan kalem ve nedeni (tek tek "Panelde aç ve bağla"yla açılır) */
+export interface BulkNewFromSiteSkip {
+  siteMenuId: string;
+  siteName: string;
+  reason: string;
+}
+
+/**
+ * "Hepsini panelde aç ve bağla" (HER-ÜRÜN): "Yalnız sitede" kalemlerinden ön dolumu eksiksiz olanlar, pencerede
+ * değiştirilmeden açılacak hâliyle. Fiyat ve menü durumu sitenindir (değişmez). Atlanır (nedeniyle; tek tek pencereden
+ * açılır): fiyatı olmayan, kategorisi tahmin edilemeyen, panelde aynı ad + boyda ürünü olan, aynı ad + boyda bekleyen
+ * yeni ürün önerisi olan ve toplu listede aynı ad + boyu daha önce alan kalem. Sunucu her kalemi yine tek tek, kilit
+ * altında aynı kuralla denetler.
+ */
+export function bulkNewFromSite(
+  drafts: readonly NewFromSiteDraft[],
+  items: readonly Pick<SiteMenuItem, "id" | "name">[],
+  products: readonly { name: string; size: string }[],
+  pendingNew: readonly { name: string; size: PanelSize; by: string | null }[],
+): { ready: BulkNewFromSiteRow[]; skipped: BulkNewFromSiteSkip[] } {
+  const siteName = new Map(items.map((i) => [i.id, i.name]));
+  const ready: BulkNewFromSiteRow[] = [];
+  const skipped: BulkNewFromSiteSkip[] = [];
+  const claimed: { name: string; size: string }[] = [];
+  for (const d of drafts) {
+    const base = { siteMenuId: d.siteMenuId, siteName: siteName.get(d.siteMenuId) ?? d.name };
+    const name = cleanName(d.name);
+    const sizes = d.rows.map((r) => r.size);
+    const reason = !d.rows.length
+      ? "sitede fiyatı yok"
+      : d.categoryId === null
+        ? "kategorisi tahmin edilemedi; tek tek açıp kategorisini seçin"
+        : name.length < 2
+          ? "adı çok kısa"
+          : (newFromSiteTaken(name, sizes, products) ??
+            pendingProposalIssue(name, sizes, pendingNew, NEW_FROM_SITE_PENDING_THEN) ??
+            (claimed.some((c) => sizes.includes(c.size as PanelSize) && nameKey(c.name) === nameKey(name)) ? "toplu listede aynı ad ve boyda bir kalem daha var; tek tek açın" : null));
+    if (reason || d.categoryId === null) {
+      skipped.push({ ...base, reason: reason ?? "kategorisi yok" });
+      continue;
+    }
+    for (const size of sizes) claimed.push({ name, size });
+    ready.push({ ...base, name, categoryId: d.categoryId, rows: d.rows });
+  }
+  return { ready, skipped };
 }
