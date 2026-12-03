@@ -81,9 +81,13 @@ export class NeedsPastConfirm extends Error {
   }
 }
 
-/** Gider değişimlerinin geçmiş aylara etkisi; onaylanmamış ay varsa işlem durur (NeedsPastConfirm) */
-export function checkPast(changes: readonly { date: string; delta: number }[], confirmed: readonly string[]): MonthEffect[] {
-  const effects = pastMonthEffects(changes, todayTR());
+/**
+ * Gider değişimlerinin geçmiş aylara etkisi; onaylanmamış ay varsa işlem durur (NeedsPastConfirm). "Bu ay" kasanın iş
+ * gününün ayıdır (TA1-a; 05:00 dönüşü, businessDate): ayın 1'i 00:00–05:00 arasında kasa hâlâ önceki ayın son gününde
+ * çalışırken o günün kaydı "geçmiş ay" onayı istemez (Kasa raporu, Satışlar ve kaçak raporu da iş gününe bakar)
+ */
+export function checkPast(changes: readonly { date: string; delta: number }[], confirmed: readonly string[], now: Date = new Date()): MonthEffect[] {
+  const effects = pastMonthEffects(changes, businessDate(now));
   if (missingPastConfirm(effects, confirmed)) throw new NeedsPastConfirm(effects);
   return effects;
 }

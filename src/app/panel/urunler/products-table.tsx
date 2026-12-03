@@ -540,7 +540,6 @@ export function ProductsTable({
   const size = SIZES.includes(boy as Size) ? (boy as Size) : null;
   const statuses = useMemo(() => durum.split(",").filter((s): s is ProductStatus => STATUSES.includes(s as ProductStatus)), [durum]);
   const showInactive = pasif === "1";
-  const unassignedCount = unassignedFilter ? rows.filter((r) => r.branches?.unassigned).length : 0;
   const onlyUnassigned = unassignedFilter && subesiz === "1";
   const sort = useMemo(() => parseSort(sira), [sira]);
   // Sade görünümde gizli bir sütuna göre sıralanınca o sütun da görünür (sıra açıklamasız kalmasın)
@@ -553,6 +552,8 @@ export function ProductsTable({
   const onlyInactiveMatch =
     !showInactive && q.trim() !== "" && !rows.some((r) => r.active && matches(searchText(r), q)) && rows.some((r) => !r.active && matches(searchText(r), q));
   const includeInactive = showInactive || onlyInactiveMatch;
+  // Şubesiz sayacı listenin göstereceği kadar: pasifler "Pasifleri göster" açıkken sayılır (ŞUBESİZ-40: sayı ile liste aynı)
+  const unassignedCount = unassignedFilter ? rows.filter((r) => r.branches?.unassigned && (includeInactive || r.active)).length : 0;
 
   // Durum dışındaki süzgeçler; durum sayaçları bunun üzerinden sayılır
   const base = useMemo(

@@ -5,6 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 
 import { accessLink, formatExpiry } from "@/app/panel/kullanicilar/access";
+import type { BaglantiKimlik } from "@/lib/asilpos/baglanti-kimlik";
 import { KURULUM_SIFRE_AMACI } from "@/lib/asilpos/eski-adlar";
 import { isBranchAccount, kurulumBaglantilari, kurulumDurumu, kurulumLink, KURULUM_GUN, type KurulumDurumu } from "@/lib/asilpos/kurulum";
 import { kurulumMail } from "@/lib/asilpos/kurulum-mail";
@@ -17,6 +18,7 @@ import { loadNotifySettings } from "@/server/notify/settings";
 import { ensurePosKey, forgetPosKeys } from "@/server/asilpos/branch";
 import { personelForKasa, type KasaPersoneli } from "@/server/asilpos/ilk-personel";
 import { writeKasaKaydi } from "@/server/asilpos/kasa-durumu";
+import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { baglantiMenu } from "@/server/asilpos/menu";
 import type { MenuKaynagi } from "@/lib/menu/pos-menu";
 
@@ -124,7 +126,7 @@ export async function installForDownload(raw: string, db: DB = getDb(), now = ne
 }
 
 export type RedeemResult =
-  | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli } & KurulumKipi }
+  | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli; kimlik?: BaglantiKimlik } & KurulumKipi }
   | { status: 404 | 410; body: { ok: false; error: string } };
 
 /** Kapalı şubenin kodu (kasaya 410, "geçersiz / süresi geçmiş kod"la aynı biçim; kasa 404 ve 410'u kalıcı sayar) */
@@ -202,7 +204,20 @@ export async function redeemInstallCode(
     console.error("[asilpos] kurulum kodu: kasa kaydı ya da ilk personel yazılamadı", e);
   }
   const kipi = await kurulumKipi(db, branch);
-  return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi } };
+  const kimlik = await kurulumKimligi(db, branch.id);
+  return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi, ...kimlik } };
+}
+
+/**
+ * Kurulum yanıtının kimlik alanı (TUT-1 PR-4; yalnız ekleme): bağlantı yanıtıyla aynı `kimlik` (şube ayarı İşletme adı ve
+ * fiş, yalnız dolu alanlar). Boş ya da okunamazsa gitmez (bugünkü yanıt). Üst düzey `isletme` BİLEREK gönderilmez: kasa o
+ * alanı (AsilPOS `server/sync/sitesiz-kurulum.ts`) sitesiz kurulumda yerel ayarına kalıcı yazar (işletme adı ve varsayılan
+ * fiş başlığı) ve DS-8'in işletme profiline ayrılmıştır. Kimlik bindirmesi kasaya ilk bağlantı sorusunda gelir (en geç 10
+ * dakika); kart boşaltılınca kasa kendi değerine döner
+ */
+export async function kurulumKimligi(db: DB, branchId: string): Promise<{ kimlik?: BaglantiKimlik }> {
+  const kimlik = await kasaKimligi(db, branchId);
+  return kimlik ? { kimlik } : {};
 }
 
 /** Kurulum yanıtının DS-1 alanları (yalnız ekleme): `site` her zaman, `kip` okunabildiyse */

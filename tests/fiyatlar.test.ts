@@ -745,7 +745,7 @@ test("satış fiyatını yazan her yol geçmişe ve kasanın durumuna yazar", ()
   const walk = (dir: string): string[] =>
     readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
   const updaters = walk("src").filter((f) => read(f).includes(".update(s.products)"));
-  const noPrice = ["src/server/actions/recipe-requests.ts", "src/server/site-menu/link.ts", "src/server/actions/prices.ts", "src/server/site-menu/sold-out-core.ts", "src/server/menu/sale-items.ts"];
+  const noPrice = ["src/server/actions/recipe-requests.ts", "src/server/site-menu/link.ts", "src/server/actions/prices.ts", "src/server/site-menu/sold-out-core.ts", "src/server/menu/sale-items.ts", "src/server/asilpos/yerel-urunler.ts"];
   for (const f of updaters) {
     if (noPrice.includes(f)) {
       for (const m of read(f).matchAll(/\.update\(s\.products\)\s*\.set\(\{([^}]*)\}/g)) assert.doesNotMatch(m[1], /\bprice\b|\.\.\./, `${f}: fiyat yazıyor`);
@@ -767,7 +767,7 @@ test("panel → site yazımı: önce site, sonra tek işlemde yazım ve geçmiş
   const push = read("src/server/site-menu/push.ts");
   assert.match(push, /\{ cause: \{ kind: "off" \} \}/);
   assert.match(push, /\{ cause: e\.failure \}/);
-  assert.match(push, /const failure: PushFailure = \{ kind: "http", status: res\.status, field: errorField\(res\.json\), error: errorCode\(res\.json\) \};/);
+  assert.match(push, /const failure: PushFailure = \{ kind: "http", status: res\.status, field: errorField\(res\.json\), error: errorCode\(res\.json\), message: errorMessage\(res\.json\) \};/);
   assert.match(push, /throw new UserError\(pushFailureMessage\(failure, consequence\), \{ cause: failure \}\);/);
   // Panelde yazım da koşullu: okumadan sonra fiyat değiştiyse ya da ürün siteye bağlandıysa yazılmaz (denetim E-11)
   const local = write.slice(write.indexOf("} else {"), write.indexOf("recordPriceChange("));

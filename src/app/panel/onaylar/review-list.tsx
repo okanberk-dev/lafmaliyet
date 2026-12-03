@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { priceProduct } from "@/lib/calc/engine";
 import { parseNumberTR } from "@/lib/calc/expr";
@@ -20,6 +20,7 @@ import type { Settings } from "@/lib/calc/types";
 import { SIZE_LABELS } from "@/lib/constants";
 import { nameKey } from "@/lib/count-item";
 import { dateTimeTR, money, pct, tl } from "@/lib/format";
+import { NEW_PRODUCT_BRANCHES_REQUIRED } from "@/lib/menu/branches";
 import {
   genitive,
   inactiveIngredientsIssue,
@@ -118,6 +119,12 @@ export interface NewProductEnv {
   settings: Settings;
   /** Var olan ürünler (pasif de): aynı ad + boy varsa onay olmaz, kart o ürünün kartına bağlantı verir */
   taken: { id: number; name: string; size: ProductSize }[];
+  /**
+   * Hangi şubede satılacak (P3-kalan-b; Ürünler › Yeni ürün ile aynı): satılabilen şubeler (açık, fiziksel) ve varsayılan
+   * seçim (seçili şube; "Tümü"de boş). Şube yoksa alan görünmez, ürün bugünkü gibi şubesiz açılır
+   */
+  branches: { id: string; name: string }[];
+  defaultBranches: string[];
 }
 
 export interface RecentItem {
@@ -403,6 +410,10 @@ function NewProductCard({
   const proposed = item.proposedPrice;
   const [price, setPrice] = useState(proposed !== null ? priceText(proposed) : "");
   const [priceError, setPriceError] = useState<string | null>(null);
+  // Hangi şubede satılacak: önerinin öteki boyu önce eklendiyse yeni boy onun kalemine girer, şubeleri devralır (seçim yok)
+  const pickBranches = env.branches.length > 0 && !item.pair;
+  const [branches, setBranches] = useState<string[]>(env.defaultBranches);
+  const [branchError, setBranchError] = useState<string | null>(null);
   const typed = parseNumberTR(price);
   const priceValue = typed !== null && typed > 0 ? typed : null;
   const fire = env.fireByCategory[categoryId] ?? null;
@@ -433,12 +444,17 @@ function NewProductCard({
       return;
     }
     if (taken) return void toast.error(taken);
+    if (pickBranches && !branches.length) {
+      setBranchError(NEW_PRODUCT_BRANCHES_REQUIRED);
+      document.getElementById(`yeni-sube-${item.id}-${env.branches[0].id}`)?.focus();
+      return;
+    }
     startTransition(async () => {
-      const res = await approveNewProduct({ id: item.id, name, categoryId, price: priceValue });
+      const res = await approveNewProduct({ id: item.id, name, categoryId, price: priceValue, ...(pickBranches ? { branches } : {}) });
       if (!res.ok) return void toast.error(res.error);
       const productId = res.data.productId;
       toast.success(`${res.data.name} · ${SIZE_LABELS[item.size]} eklendi`, {
-        description: `${genitive(item.requestedByName)} önerisi onaylandı; ürün reçetesiyle Ürünler'de.${
+        description: `${genitive(item.requestedByName)} önerisi onaylandı; ürün reçetesiyle Ürünler'de${res.data.branches.length ? ` (${res.data.branches.join(", ")} menüsünde)` : ""}.${
           siblings.length ? ` ${capFirst(sizePhrase(siblings))} da aynı adla bekliyor.` : ""
         }`,
         action: { label: "Ürün kartı", onClick: () => router.push(`/panel/urunler/${productId}`) },
@@ -648,6 +664,31 @@ function NewProductCard({
             </div>
           </Field>
         </div>
+
+        {pickBranches ? (
+          <Field
+            label="Hangi şubede satılacak"
+            error={branchError}
+            hint={branches.length ? "Ürün seçilen şubelerin menüsüne girer; şubeleri sonra ürün kartından değiştirirsiniz." : "En az bir şube seçin."}
+          >
+            <div className="flex flex-wrap gap-x-5 gap-y-1" role="group" aria-label="Hangi şubede satılacak">
+              {env.branches.map((b) => (
+                <Checkbox
+                  key={b.id}
+                  id={`yeni-sube-${item.id}-${b.id}`}
+                  label={b.name}
+                  checked={branches.includes(b.id)}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    setBranches((cur) => (on ? env.branches.filter((x) => x.id === b.id || cur.includes(x.id)).map((x) => x.id) : cur.filter((x) => x !== b.id)));
+                    setBranchError(null);
+                  }}
+                />
+              ))}
+            </div>
+          </Field>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button onClick={approve} disabled={busy || blocked} className="max-sm:flex-1">

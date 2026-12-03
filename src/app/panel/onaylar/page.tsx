@@ -6,12 +6,13 @@ import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { ALL_BRANCHES, BRANCH_PARAM, branchScopeLabel } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_PARAM, branchScopeLabel, tillBranches } from "@/lib/branches";
 import { priceProduct } from "@/lib/calc/engine";
 import { evaluateExpression } from "@/lib/calc/expr";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { num } from "@/lib/format";
 import { isUnpriced } from "@/lib/count-item";
+import { defaultNewProductBranches } from "@/lib/menu/branches";
 import { estimateNames, negativeQtyIssue, proposalGroupKey, qtyLabel, sameRecipe, type RecipeSnapshot } from "@/lib/recipe-change";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -182,7 +183,10 @@ function economics(model: Model, productId: number, snap: RecipeSnapshot) {
 async function ApprovalsContent() {
   await requireAdmin();
   // Reçete önerileri önerenin şubesine göre (şube ayrımı; "Tümü"de hepsi)
-  const [model, queue] = await Promise.all([loadModelOnce(), currentBranchScope().then((scope) => loadReviewQueue(30, scope))]);
+  const scope = await currentBranchScope();
+  const [model, queue, branchRows] = await Promise.all([loadModelOnce(), loadReviewQueue(30, scope), listBranches()]);
+  // Yeni ürün önerisinin onayında "Hangi şubede satılacak" (P3-kalan-b; Yeni ürün ile aynı seçenekler ve varsayılan)
+  const selling = tillBranches(branchRows);
   // Yeni ürün önerisinin daha önce eklenmiş öteki boyu: bu boy onun adını alır (denetim E-55)
   const pairs = await approvedNewPairs(
     getDb(),
@@ -293,6 +297,8 @@ async function ApprovalsContent() {
     ),
     settings: model.settings,
     taken: model.ds.products.map((p) => ({ id: p.id, name: p.name, size: p.size })),
+    branches: selling.map((b) => ({ id: b.id, name: b.name })),
+    defaultBranches: defaultNewProductBranches(scope, selling),
   };
   return <ReviewList pending={pending} recent={recent} env={env} />;
 }
