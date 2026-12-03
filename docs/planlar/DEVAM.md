@@ -9,6 +9,14 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## TUT-1 panel PR-1 + PR-2 (3 Aralık 2026): WhatsApp metni tek kaynak, bayat bilgiler (dal tut1-panel-whatsapp-bayat)
+
+Kayıtlı raporun WhatsApp metni sunucuda tek işlevden (`src/server/cash/whatsapp.ts`; Günden güne istemcide kendi kopyasını
+kuruyordu, Zayi & ikram eksikti). Hedef biçim panelin ayrıntılı metni (sahibe soru önerilenle: tek ve ayrıntılı); kasanın
+"WhatsApp için kopyala"sı kasa deposunda bu biçime eşitlenir (kasa-hatti-3'e örnek metin ortak notlarda
+`tut1-whatsapp-bicimi.md`). Asistanın ve belgelerin "Tuzla eski kasada" bilgisi düzeldi. Sıradaki panel payı: PR-6 (geride
+kalan kasa sürümü uyarısı), PR-7 (tahmini stok ve Kaçak raporu şube başına).
+
 ## P7-b (3 Aralık 2026): şube fiyatı formlarında Geçerlilik seçimi (dal p7b-gecerlilik-secimi)
 
 Gece 01:50'de yazılan fiyatın "sonraki iş günü 05:00" varsayılanıyla aynı sabah geçmesi (3 Aralık gözlemi) anlaşılmıyordu:

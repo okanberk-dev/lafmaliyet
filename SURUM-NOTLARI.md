@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.21.1 (3 Aralık 2026)
+
+**Kasa raporu (Tuzla ve Marina aynı)**
+- Kasa raporunun WhatsApp metni artık her yerde aynı: Kasa sayfasındaki "WhatsApp ile gönder", Günden güne'deki WhatsApp düğmesi ve kaydettikten sonraki metin aynı yerden geliyor. Günden güne'den gönderilen metinde eksik olan "Zayi & ikram" bölümü geldi. AsilPOS günlerinde fotoğraflar "gün sonu" ve "yazarkasa Z", yazarkasanın bölümü "Yazarkasa Z raporu" diye yazılıyor (eski "banka POS" adı yerine). Rakamlar değişmedi.
+- Asistan artık Tuzla'nın da 29 Kasım'dan beri AsilPOS'ta olduğunu biliyor ("Tuzla eski kasada" demiyor). Teslim defterinin açıklaması iki şubeyi de kapsıyor; e-postalarda şube adı bulunamazsa yanlışlıkla "Marina" yazılmıyor.
+
 ## 0.21.0 (3 Aralık 2026)
 
 **Şube fiyatı**

@@ -1378,7 +1378,7 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   boşaltmaktır. Tercihen ayın 1'i (eski kasanın o ayki ürün listesi bölünmez).
 - **AsilPOS kendi tarihini tutmaz:** bütün gerçek günleri gönderir; neyin sayıldığına panel karar verir ve yanıtta söyler
   (`counted`, `switchDay`).
-- **Kasa başına** (aşağıda, "Şubeler"): bir kasanın geçiş günü öteki şubeleri etkilemez; Tuzla'nın eski kasa kullananda kalır.
+- **Kasa başına** (aşağıda, "Şubeler"): bir kasanın geçiş günü öteki şubeleri etkilemez (Tuzla 29 Kasım 2026'ya dek eski kasada kaldı; o günden beri iki şube de AsilPOS'ta).
 
 ### Şubeler (çok şube, 27 Kasım 2026)
 
@@ -1412,7 +1412,7 @@ yaptı (geçiş günü varsa); föyü çekilmez, eski kasa kartı ve anahtar uya
 kaldırıldı), föy şubelere ayrılırken
 eski kasa kullanan olmayan şubeye föy yazılmaz. Saklanan föy satırları kalır: Marina'nın eski kasa dönemi 13–21 Kasım 2026, bu
 günler ay yedeğinde sayılmaya devam eder, 22 Kasım'dan sonrası şubenin geçiş günüyle düşer. Marina'nın eski kasa farkı zili,
-Kasa'nın eski kasa istemleri ve föy karşılaştırması geçiş gününden itibaren yok. Tuzla eski kasada kalır. Kalan eski kasa izleri
+Kasa'nın eski kasa istemleri ve föy karşılaştırması geçiş gününden itibaren yok. Tuzla 29 Kasım 2026'dan beri AsilPOS'ta. Kalan eski kasa izleri
 de (28 Kasım 2026) tek kuraldan kalktı ([MODPOS-API.md › Hangi şubede görünür](arsiv/MODPOS-API.md#1b-hangi-şubede-görünür-28-kasım-2026)):
 Marina'nın anahtarı ortamda dursa da föyü çekilmez; Yardım, Personelin Yardım'ı, asistanın kılavuzu ve Ayarlar › eski kasa
 API eski kasayı yalnız eski kasalı şube için ve adıyla anardı ("Tuzla için"). 29 Kasım 2026'da föy çekimi, Ayarlar › eski kasa kaydı

@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **TUT-1 PR-1 + PR-2 (panel): WhatsApp metni tek kaynak ve bayat bilgiler** (3 Aralık; dal `tut1-panel-whatsapp-bayat`; sürüm 0.21.1;
+  docs/planlar/tut-1-tutarlilik.md F1, F2, F4, F5, F12, F14, F15): sunucuda tek işlev `src/server/cash/whatsapp.ts` (Günden güne,
+  kayıtlı rapor yolu, kaydın yanıtı), Günden güne'de Zayi & ikram; AsilPOS gününde "Yazarkasa Z raporu" ve fotoğraf adları; asistanın
+  "Tuzla eski kasada" bilgisi, e-postalarda yedek "Marina" adı, Teslim defteri metni. **Sonraki:** kasada "WhatsApp için kopyala" bu
+  biçime (kasa PR-3), PR-6 panel payı (geride kalan kasa uyarısı), PR-7 (tahmini stok şube başına).
 - **P7-b: şube fiyatı formlarında Geçerlilik seçimi** (3 Aralık; dal `p7b-gecerlilik-secimi`; sürüm 0.21.0; tasarım
   docs/planlar/k5-p7-tasarim.md §5): Hemen / Yarın 05:00 (gerçek günüyle, gece "Bugün") / Başka an; üç formda ortak bileşen
   `src/app/panel/urunler/fiyatlar/effective-choice.tsx`, saf kural `resolveEffective`. Varsayılan değişmedi (Yarın 05:00).
