@@ -1,6 +1,10 @@
 import { assistantEnabled } from "@/lib/assistant/protocol";
+import { loadAsistanSesAyari } from "@/server/asistan-ses/ayar";
+import { sesliSekmeKarari } from "@/server/asistan-ses/gorunum";
+import { kullanici } from "@/server/asistan-ses/kisi";
 import { getCurrentUser } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 
 import { PanelAssistant } from "./panel-assistant";
 
@@ -12,11 +16,15 @@ import { PanelAssistant } from "./panel-assistant";
  * Ekranın şubesi (`branch`): kabuk bu çizimde kenar çubuğunun seçicisiyle aynı seçimi okur; asistan her soruda onu
  * gönderir, araçlar açık ekranın şubesiyle okur (src/server/ai/assistant/service.ts). Seçici değişince kabuk yeniden
  * çizilir (chooseBranchScope › refresh), değer güncellenir.
+ *
+ * Sesli asistan sekmesi (`sesli`; docs/ASISTAN-SES.md › Ekran): oturum ucunun kurallarıyla aynı karar
+ * (src/server/asistan-ses/gorunum.ts); izin yoksa null ve sekme hiç çizilmez, ElevenLabs kodu istemciye gitmez.
  */
 export async function PanelAssistantGate() {
   if (!assistantEnabled()) return null;
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") return null;
   const { scope } = await branchScope();
-  return <PanelAssistant userId={user.id} branch={scope} />;
+  const sesli = await sesliSekmeKarari({ env: process.env, ayar: loadAsistanSesAyari, kullanici, subeler: () => listBranches() }, user.id);
+  return <PanelAssistant userId={user.id} branch={scope} sesli={sesli} />;
 }

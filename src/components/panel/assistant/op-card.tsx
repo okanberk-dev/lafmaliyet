@@ -96,7 +96,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   const shownStatus = expired ? "expired" : status;
 
   return (
-    <section aria-label={`Onay kartı: ${card.title}`} className="rounded-2xl bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px]" data-component="op-card">
+    <section aria-label={`Onay kartı: ${card.title}`} className="rounded-2xl bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
       <div className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-500" aria-hidden="true" />
         <div className="min-w-0 flex-1">

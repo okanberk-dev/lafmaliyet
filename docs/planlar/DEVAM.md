@@ -9,6 +9,22 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EL1 PEL-3 (3 Aralık 2026): sağ panoda sesli ve yazılı asistan sekmesi (dal el1-pel3-arayuz)
+
+Plan §3.4, §3.6, §4, §10 madde 3; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Ekran (PEL-3) ve Güvenlik başlıkları.
+Bağımlılık `@elevenlabs/client` 1.37.1 (tam sürüm; 18 Kasım). Yeni: `src/lib/asistan-ses/istemci.ts` (oturum yanıtı, hata
+metinleri, başlatma seçenekleri; belirteç yalnız `startSession`'a), `istemci-araclari.ts` (zod'lu `sayfaAc`, `formDoldur`,
+`kartiGoster`; saf), `src/components/panel/assistant/sesli-asistan.tsx` (next/dynamic; paket `import()` ile), `sesli-dom.ts`,
+`src/server/asistan-ses/gorunum.ts` (sekme kararı), `istemci-tanimi.ts` (ElevenLabs "client" araç tanımı), `kisi.ts`
+(`kullanici` okuyucusu `varsayilan.ts`'ten taşındı). `oturum.ts`'te 4–6. adımlar `oturumIzni`'ye ayrıldı (davranış aynı;
+PEL-2 testleri geçer). Kararlar: sekme bugün yalnız yöneticinin panosunda (alt menü ve masaüstü düğmesi yöneticiye özel,
+ortak dosyalara dokunulmadı); deneme kapalıyken müdür / muhasebeci panosu ve dosya ekleme PEL-3b; CSP `connect-src`
+değişmedi (kaynak: `ConnectionFactory.js`, imzalı adres yalnız websocket; LiveKit yalnız conversationToken'la), AudioWorklet
+modülleri `public/asistan-ses/`'te kendi kökenimizden (`workletPaths`; kopyalar kurulu paketle aynı, test kilitler);
+Firefox'ta (örnekleme kısıtı yok) yeniden örnekleme modülü CDN'den istenir: CSP uygulanınca orada yalnız yazılı. Sistem
+istemine 9. kural (istemci araçları, formDoldur kaydetmez). Doğrulanmadı: gerçek tarayıcıda mikrofon (iPhone Safari,
+Android Chrome) ve canlı ajanla uçtan uca görüşme.
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel

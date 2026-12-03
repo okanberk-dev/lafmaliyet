@@ -11,6 +11,15 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **EL1 PEL-3: sağ panoda sesli ve yazılı asistan sekmesi** (3 Aralık; dal `el1-pel3-arayuz`; sürüm 0.20.0;
+  [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Ekran): Panel asistanının panosunda "Sesli asistan" sekmesi (birlikte, yerine değil);
+  görünürlük oturum ucunun kurallarıyla aynı (`gorunum.ts` › `sesliSekmeKarari`, `oturum.ts` › `oturumIzni`; personel hiç, deneme
+  modunda yalnız yönetici ve deneme şubesi); `@elevenlabs/client` 1.37.1 (tam sürüm) yalnız görüşmede yüklenir; yazılı varsayılan,
+  bas-konuş yalnız mikrofon ayarı açıkken, 10 dakikada kapanır; istemci araçları `sayfaAc` (rolün açabildiği panel yolu),
+  `formDoldur` (kaydetmez; parola / PIN / gizli alan yok), `kartiGoster`; kurulum betiği bu üç aracı ajana bağlar; CSP'de yeni uç
+  yok (imzalı adres = websocket), ses işleme modülleri `public/asistan-ses/`'ten (script-src gevşemedi). **Ertelenen (PEL-3b):**
+  dosya ekleme (belge okuma), müdür ve muhasebeci için pano (deneme kapalıyken). **[Sahip]** Yayından sonra kurulum betiği bir
+  kez yeniden çalıştırılır (önce `--kuru`): üç istemci aracı ve istemin 9. kuralı ajana yazılır.
 - **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
   maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de
   yöneticide en önemli 3'ün kısa hâli. Saf hesap `src/lib/calc/icgoruler.ts` (eşikler tek yerde `ICGORU_ESIK`), yükleyici `src/server/data/icgoruler.ts`

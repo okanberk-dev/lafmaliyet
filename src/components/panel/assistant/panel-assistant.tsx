@@ -1,10 +1,12 @@
 "use client";
 
 import { ArrowUp, Brain, Camera, Check, Copy, History, LoaderCircle, RefreshCw, RotateCcw, Sparkles, Square, X } from "lucide-react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
 import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
+import type { SesliSekme } from "@/lib/asistan-ses/istemci";
 import { useMediaQuery } from "@/components/ui/use-media";
 import type { OpCardState } from "@/lib/assistant/ops";
 import { restoreFollowups, splitFollowups } from "@/lib/assistant/followups";
@@ -23,6 +25,12 @@ import { HistoryList } from "./history-list";
 import { MarkdownView } from "./markdown-view";
 import { OpCardView } from "./op-card";
 import { VoiceButton } from "./voice-button";
+
+/**
+ * Sesli asistan sekmesi (docs/ASISTAN-SES.md › Ekran): yalnız sunucu izin verdiyse (`sesli`, assistant-gate.tsx) ve sekme
+ * seçilince yüklenir; ElevenLabs'in tarayıcı kitaplığı da yalnız görüşme başlarken (sesli-asistan.tsx)
+ */
+const SesliAsistan = dynamic(() => import("./sesli-asistan").then((m) => m.SesliAsistan), { ssr: false });
 
 /**
  * Panel asistanı (docs/ASISTAN.md): masaüstünde (lg+) sağ altta küçük yuvarlak düğme ve 400×560'lık pencere; telefon
@@ -63,6 +71,9 @@ import { VoiceButton } from "./voice-button";
  * - İşlemler (docs/ASISTAN-ISLEMLER.md): asistan risksiz bir işi onay kartıyla önerir (`card` olayı; op-card.tsx).
  *   Kart yanıtın altında durur; Onayla'ya basılmadıkça hiçbir şey değişmez. Kartların son durumu da sekmede saklanır ve
  *   sonraki sorunun geçmişine kısa bir satır olarak gider.
+ * - Sesli asistan (docs/ASISTAN-SES.md › Ekran): sunucu izin verdiyse (`sesli`) başlığın altında iki sekme: "Panel
+ *   asistanı" (bu sohbet) ve "Sesli asistan" (ElevenLabs ajanı; sesli-asistan.tsx). Sekme değişince Claude sohbeti
+ *   gizlenir ama durur; sesli görüşme pano kapanınca kapanır. Telefonda sesli asistan bir ekran açınca pano açık kalır.
  */
 
 
@@ -158,8 +169,14 @@ function answerAnnouncement(text: string): string {
   return `Yanıt hazır: ${first}`;
 }
 
-export function PanelAssistant({ userId, branch }: { userId: number; branch?: string }) {
+export function PanelAssistant({ userId, branch, sesli = null }: { userId: number; branch?: string; sesli?: SesliSekme | null }) {
   const open = useAssistantOpen();
+  /** Sağ panonun sekmesi: Panel asistanı (Claude) ya da Sesli asistan (yalnız `sesli` doluyken) */
+  const [sekme, setSekme] = useState<"claude" | "sesli">("claude");
+  /** Sesli asistan bir kez seçilince pano açık kaldıkça çizili kalır (sekme değişince görüşme kapanmaz) */
+  const [sesliYuklendi, setSesliYuklendi] = useState(false);
+  /** Sesli asistanın açtığı ekran: telefonda pano bu gezintide kapanmaz */
+  const sesliGezinme = useRef(false);
   const pathname = usePathname();
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(userId));
   /** Etkin sohbetin geçmişteki kimliği; "Yeni sohbet" yenisini açar */
@@ -270,8 +287,22 @@ export function PanelAssistant({ userId, branch }: { userId: number; branch?: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // Sesli asistan sekmesi seçiliyken açılınca odak başlığa (Claude'un yazı alanı gizli)
+  useEffect(() => {
+    if (!open || sekme !== "sesli") return;
+    const t = requestAnimationFrame(() => requestAnimationFrame(() => headingRef.current?.focus()));
+    return () => cancelAnimationFrame(t);
+    // Yalnız açılışta
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
   // Telefonda başka bir ekrana geçilince (alt menü, yanıttaki bağlantı) sayfa kapanır; masaüstünde pencere açık kalır
   useEffect(() => {
+    // Sesli asistanın açtığı ekranda pano açık kalır (görüşme sürsün)
+    if (sesliGezinme.current) {
+      sesliGezinme.current = false;
+      return;
+    }
     if (sheet) setAssistantOpen(false);
     // Yalnız adres değişince
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -557,6 +588,20 @@ export function PanelAssistant({ userId, branch }: { userId: number; branch?: st
     requestAnimationFrame(() => (sheet ? listRef.current : inputRef.current)?.focus({ preventScroll: true }));
   };
 
+  const sekmeSec = (t: "claude" | "sesli") => {
+    setSekme(t);
+    if (t === "sesli") setSesliYuklendi(true);
+  };
+
+  /** Sekme listesinde sol / sağ ok ile geçiş (seçilen sekme odak alır) */
+  const onSekmeKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    const t = sekme === "claude" ? "sesli" : "claude";
+    sekmeSec(e.key === "Home" ? "claude" : e.key === "End" ? "sesli" : t);
+    requestAnimationFrame(() => document.getElementById(`${titleId}-${e.key === "Home" ? "claude" : e.key === "End" ? "sesli" : t}`)?.focus());
+  };
+
   const onPanelKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -635,6 +680,7 @@ export function PanelAssistant({ userId, branch }: { userId: number; branch?: st
               </h2>
               <p className="truncate text-[12px] leading-4 text-ink-mute max-lg:hidden">Panelin verisine bakar; onayınızla küçük işleri yapar</p>
             </div>
+            {sekme === "claude" ? (
             <button
               type="button"
               onClick={showHistory}
@@ -648,7 +694,8 @@ export function PanelAssistant({ userId, branch }: { userId: number; branch?: st
             >
               <History className="size-4 max-lg:size-5" aria-hidden="true" />
             </button>
-            {messages.length ? (
+            ) : null}
+            {messages.length && sekme === "claude" ? (
               <button
                 type="button"
                 onClick={reset}
@@ -670,7 +717,44 @@ export function PanelAssistant({ userId, branch }: { userId: number; branch?: st
             </button>
           </header>
 
-          <div ref={listRef} tabIndex={-1} aria-label="Konuşma" className="min-h-0 flex-1 space-y-4 overflow-y-auto focus:outline-none overscroll-contain px-4 py-4 max-lg:space-y-7 max-lg:px-5 max-lg:pt-2 max-lg:pb-6">
+          {sesli ? (
+            <div role="tablist" aria-label="Asistan" className="flex shrink-0 gap-1 border-b border-line px-3 py-1.5 max-lg:border-b-0 max-lg:px-4 max-lg:pb-2">
+              {(["claude", "sesli"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  id={`${titleId}-${t}`}
+                  aria-selected={sekme === t}
+                  aria-controls={`${titleId}-${t}-pano`}
+                  tabIndex={sekme === t ? 0 : -1}
+                  onClick={() => sekmeSec(t)}
+                  onKeyDown={onSekmeKey}
+                  data-asistan-sekme={t}
+                  className={cn(
+                    "inline-flex h-8 cursor-pointer items-center rounded-lg px-3 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none max-lg:h-11 max-lg:px-4 max-lg:text-[15px] pointer-coarse:h-11",
+                    sekme === t ? "bg-panel text-ink" : "text-ink-mute hover:text-ink",
+                  )}
+                >
+                  {t === "claude" ? "Panel asistanı" : "Sesli asistan"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {sesli && sesliYuklendi ? (
+            <div role="tabpanel" id={`${titleId}-sesli-pano`} aria-labelledby={`${titleId}-sesli`} hidden={sekme !== "sesli"} className="flex min-h-0 flex-1 flex-col">
+              <SesliAsistan
+                sesli={sesli}
+                sheet={sheet}
+                onGezinme={() => {
+                  sesliGezinme.current = true;
+                }}
+              />
+            </div>
+          ) : null}
+
+          <div ref={listRef} tabIndex={-1} aria-label="Konuşma" hidden={sekme !== "claude"} {...(sesli ? { role: "tabpanel", id: `${titleId}-claude-pano`, "aria-labelledby": `${titleId}-claude` } : {})} className="min-h-0 flex-1 space-y-4 overflow-y-auto focus:outline-none overscroll-contain px-4 py-4 max-lg:space-y-7 max-lg:px-5 max-lg:pt-2 max-lg:pb-6">
             {view === "history" ? (
               <HistoryList items={history} activeId={convId} onOpen={openConversation} onDelete={deleteConversation} onBack={() => setView("chat")} disabled={busy} />
             ) : (
@@ -793,11 +877,11 @@ export function PanelAssistant({ userId, branch }: { userId: number; branch?: st
             )}
           </div>
 
-          <p className="sr-only" role="status" aria-live="polite">
+          <p className="sr-only" role="status" aria-live="polite" hidden={sekme !== "claude"}>
             {announce}
           </p>
 
-          <div className="shrink-0 border-t border-line px-3 pt-2.5 pb-3 max-lg:border-t-0 max-lg:px-4 max-lg:pt-1 max-lg:in-data-[keyboard=open]:pb-2">
+          <div hidden={sekme !== "claude"} className="shrink-0 border-t border-line px-3 pt-2.5 pb-3 max-lg:border-t-0 max-lg:px-4 max-lg:pt-1 max-lg:in-data-[keyboard=open]:pb-2">
             {blocked ? (
               <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6">{gate?.message ?? "Asistan şu an kapalı."}</p>
             ) : null}
