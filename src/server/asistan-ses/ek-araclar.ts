@@ -293,7 +293,7 @@ function faturalar(d: EkOkuyucular): SesAraci {
       const { baslangic, bitis } = aralik(args.baslangic, args.bitis, ctx.now, { maxDays: 92, varsayilanGun: 31 });
       const rows = await d.faturalar(baslangic, bitis);
       // İzin listesi: ad yalnız Paraşüt'ten gelen faturada. Tedarikçi araması (adaylar, tam eşleşme) yalnız onlarda yapılır;
-      // elle / Excel'le girilenler tedarikçiye göre hiç ayrılmaz (dönemin toplam sayısı), adları bu kanala çıkmaz
+      // Paraşüt dışındakiler (elle girilenler) tedarikçiye göre hiç ayrılmaz (dönemin toplam sayısı), adları bu kanala çıkmaz
       const elleGirilenAdet = rows.filter((r) => r.kaynak !== "parasut").length;
       let parasut = rows.filter((r) => r.kaynak === "parasut");
       if (args.tedarikci) {

@@ -93,7 +93,7 @@ muhasebeci) verilen şube aracın içinde çözülür; müdürde kapı adı şub
 | Araç | Ne okur (mevcut işlev) | Bu kanalda |
 | --- | --- | --- |
 | `gelir_gider` | Maliyet modeli + ayın özeti (Gelir-gider ile aynı hesap) | En çok 12 ay; ay ay ve toplam yalnız ciro, mal maliyeti, toplam gider, kâr; en kârlı ve en zayıf ay. Gider kırılımı yok |
-| `faturalar` | Faturalar (faturanın şube kuralı; şube seçiliyken yalnız şubenin kendi faturaları) | En çok 92 gün; Paraşüt'ten gelen tedarikçi faturaları tarih, tedarikçi, tutar, ödendi, vade; elle ya da Excel'le girilenler yalnız dönemin toplam sayısı (tedarikçiye göre ayrılmaz, adları ne listede ne adaylarda). Açıklama ve not yok; tedarikçi araması ve adaylar yalnız Paraşüt faturalarında |
+| `faturalar` | Faturalar (faturanın şube kuralı; şube seçiliyken yalnız şubenin kendi faturaları) | En çok 92 gün; Paraşüt'ten gelen tedarikçi faturaları tarih, tedarikçi, tutar, ödendi, vade; Paraşüt dışındakiler (elle girilenler) yalnız dönemin toplam sayısı (tedarikçiye göre ayrılmaz, adları ne listede ne adaylarda). Açıklama ve not yok; tedarikçi araması ve adaylar yalnız Paraşüt faturalarında |
 | `receteler` | Maliyet modeli (bugünkü fiyatlarla reçete) | Hammadde, miktar, birim, satır maliyeti; birim maliyet, satış fiyatı (şube fiyatı farklıysa o da), maliyet oranı; belirsiz adda adaylar |
 | `kacak_kayip` | Raporlar › Kaçak'ın gövdesi (`leakReportOf`) | Kaçak, fazla ve net TL; en çok kaçan 5 ve fazla çıkan 3 hammadde; sayılmayan kalem ve gün sonu gelmeyen gün sayısı. Kişi bazında kayıp önleme yok |
 | `hammadde_stok` | Stok defteri (eldeki stok) | Şube başına malzeme, grup, miktar (sayım biriminde); defteri başlamamış şubede "başlatılmamış"; belirsiz adda adaylar |
