@@ -17,7 +17,7 @@ import {
 } from "@/lib/prices/branch";
 import type { PushFailure } from "@/lib/site-menu/push";
 import { branchPriceLinkRefusal, ownPricedBranches, ownsBranchPrice } from "@/lib/site-menu/listed";
-import { errorCode, errorField, parseBranchPriceAnswer, type SiteBranchPrice } from "@/lib/site-menu/schema";
+import { errorCode, errorField, errorMessage, parseBranchPriceAnswer, type SiteBranchPrice } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
 import { listBranches } from "@/server/branches";
@@ -96,7 +96,7 @@ async function storeRows(id: string, branch: string, rows: SiteBranchPrice[] | n
 
 /** Sitenin hata yanıtı: 409 `stale`'de kalemin satırları kopyaya yazılır; her durumda UserError */
 async function refuse(res: { status: number; json: unknown }, id: string, branch: string, consequence: string, cancel: boolean): Promise<never> {
-  const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json) };
+  const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json), message: errorMessage(res.json) };
   if (res.status === 409 && failure.error === "stale") {
     const rows = parseBranchPriceAnswer(res.json).branchPrices;
     if (rows) await storeRows(id, branch, rows, () => []);

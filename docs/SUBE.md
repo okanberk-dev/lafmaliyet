@@ -1036,6 +1036,10 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   (tek şubede kaydın şubesi o, birden çokta işletme geneli). Alanı göndermeyen eski sekme seçili şubeyle açar ("Tümü"de
   şubesiz, bugünkü gibi). Ürün kartının **"Ürünü kopyala"**sı şube göstermez: kopya var olan kaleme (aynı adın öbür boyu)
   girerse kalemin şubelerini devralır, hiçbir şube eklenmez; yeni adda seçili şube (bugünkü kural).
+- **Öneri onayı** (Onaylar › personelin yeni ürün önerisi; P3-kalan-b, 3 Aralık 2026): kartta aynı "Hangi şubede
+  satılacak" seçimi (aynı varsayılan, en az biri). Önerinin öteki boyu önce onaylandıysa yeni boy onun kalemine girer ve
+  kalemin şubelerini devralır (kartta seçim yok). Alanı göndermeyen eski sekme ürünü bugünkü gibi şubesiz açar. İşlem
+  geçmişi "Yeni ürün (öneriden) · … · satıldığı şube: Marina".
 - **"Müşteri menüsünde de göster"** (eski adı "Sitede de satılsın"; [SITE-MENU.md](SITE-MENU.md)): yalnız `site`
   özelliği açık bir şube seçiliyken görünür, sitenin ana şubesi (Tuzla) seçiliyken açılır. Davranış bugünkü gibi: siteye,
   uygulamaya ve Tuzla kasasına gider; siteye bağlı ürünün şubeleri sitenin kuralıyla yazılır (öbür seçilen şubeler

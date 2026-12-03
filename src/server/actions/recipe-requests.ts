@@ -4,6 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
 import { evaluateExpression } from "@/lib/calc/expr";
 import { PACKAGING_CATEGORY } from "@/lib/constants";
 import { cleanName, countItemLogDetail, nameKey } from "@/lib/count-item";
@@ -24,8 +25,11 @@ import {
   summarizeDiff,
   type RecipeSnapshot,
 } from "@/lib/recipe-change";
+import { resolveNewProductBranches } from "@/lib/menu/branches";
 import { adminActor } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
+import { currentBranchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { CountItemExists, countItemSchema, createCountItem } from "@/server/data/count-item";
 import { loadSettings } from "@/server/data/dataset";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
@@ -411,6 +415,12 @@ const approveNewSchema = z.object({
   categoryId: z.number().int().positive("Kategori seçin"),
   price: zMoney.positive("Satış fiyatını yazın"),
   note: zOptText(500),
+  /**
+   * Hangi şubede satılacak (P3-kalan-b; Yeni ürün ile aynı kural, src/lib/menu/branches.ts › resolveNewProductBranches):
+   * seçilen açık fiziksel şubelerin menüsüne girer, en az biri. Alanı göndermeyen eski istemcide ürün bugünkü gibi
+   * şubesiz açılır (kartından seçilir)
+   */
+  branches: z.array(z.string().max(BRANCH_ID_MAX)).max(20).nullish(),
 });
 
 /**
@@ -430,6 +440,14 @@ export async function approveNewProduct(input: z.input<typeof approveNewSchema>)
     if (data.name.length < NEW_PRODUCT_NAME_MIN) throw new UserError(`Ürün adı en az ${NEW_PRODUCT_NAME_MIN} harf olmalı`);
     if (data.name.length > NEW_PRODUCT_NAME_MAX) throw new UserError("Ürün adı çok uzun");
     const settings = await loadSettings();
+    // Şube seçimi verildiyse satılabilen şubelerde ve en az biri olmalı; verilmediyse (eski istemci) şubesiz
+    const selling = tillBranches(await listBranches());
+    let branches: string[] | undefined;
+    if (data.branches !== undefined && data.branches !== null) {
+      const chosen = resolveNewProductBranches(data.branches, await currentBranchScope(), selling);
+      if (!chosen.ok) throw new UserError(chosen.error);
+      branches = chosen.branches;
+    }
     const db = getDb();
     const outcome = await db.transaction(async (tx) => {
       // Kilit sırası (src/server/menu/sale-items.ts): önce menü kilidi, sonra yeni ürün önerisinin kilidi. Yeni satır
@@ -472,18 +490,28 @@ export async function approveNewProduct(input: z.input<typeof approveNewSchema>)
         if (negative) throw new UserError(negative);
         return { ingredientId: line.ingredientId, qty, qtyExpr: line.qtyExpr, note: line.note };
       });
-      const created = await insertProduct(tx, { name, size, categoryId: data.categoryId, price: data.price }, { items, note: req.after.note, changedBy: me.name, changedById: me.id, requestedByName: req.requestedByName });
+      // Önerinin öteki boyu (ya da aynı adın var olan boyu) önce açıldıysa yeni boy onun kalemine girer ve kalemin
+      // şubelerini devralır (inheritIfJoined): seçim yalnız yeni kalemde uygulanır, var olan kalem sessizce başka şubeye
+      // eklenmez (siteye bağlı kalemin şubeleri sitenin kuralıyla)
+      const created = await insertProduct(tx, { name, size, categoryId: data.categoryId, price: data.price }, { items, note: req.after.note, changedBy: me.name, changedById: me.id, requestedByName: req.requestedByName, branches, inheritIfJoined: true });
       const now = new Date();
       await tx
         .update(s.recipeChangeRequests)
         .set({ productId: created.id, status: "approved", reviewNote: data.note, reviewedBy: me.id, reviewedByName: me.name, reviewedAt: now, updatedAt: now })
         .where(eq(s.recipeChangeRequests.id, req.id));
-      return { productId: created.id, name, size, who: req.requestedByName, proposedPrice: req.proposed.price ?? null };
+      return { productId: created.id, name, size, who: req.requestedByName, proposedPrice: req.proposed.price ?? null, branches: created.branches };
     });
     // Personelin önerdiği fiyat değiştirildiyse o da yazılır: "Çilekli Matcha M · 190 ₺ (önerilen 185 ₺) · Ayşe'nin önerisi"
     const proposed = outcome.proposedPrice !== null && Math.abs(outcome.proposedPrice - data.price) >= 0.005 ? ` (önerilen ${money(outcome.proposedPrice)})` : "";
-    await logActivity(me, "Yeni ürün (öneriden)", `${outcome.name} ${outcome.size} · ${money(data.price)}${proposed} · ${genitive(outcome.who)} önerisi`);
+    const names = outcome.branches.map((id) => selling.find((b) => b.id === id)?.name ?? id);
+    await logActivity(
+      me,
+      "Yeni ürün (öneriden)",
+      `${outcome.name} ${outcome.size} · ${money(data.price)}${proposed} · ${genitive(outcome.who)} önerisi${names.length ? ` · satıldığı şube: ${names.join(", ")}` : ""}`,
+      // Tek şubeyse kaydın şubesi o; birden çoksa işletme geneli (Yeni ürün ile aynı)
+      outcome.branches.length === 1 ? { branchId: outcome.branches[0] } : outcome.branches.length > 1 ? { branchId: null } : {},
+    );
     refresh();
-    return { productId: outcome.productId, name: outcome.name };
+    return { productId: outcome.productId, name: outcome.name, branches: names };
   });
 }
