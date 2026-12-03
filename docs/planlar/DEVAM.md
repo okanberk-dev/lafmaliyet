@@ -9,6 +9,22 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
+
+Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,
+Ayarlar › Asistan, Kurulum betiği; sürüm 0.27.0. Yeni: `src/server/asistan-ses/telaffuz.ts` (saf: `BILINEN_OKUNUSLAR`,
+`telaffuzMaddeleri`, `plsUret`, `sozlukOzeti`, `aliasKurallari`, `telaffuzEsitle`), `telaffuz-sdk.ts` (SDK 2.80.0:
+`pronunciationDictionaries.createFromFile`, `rules.set`, `conversationalAi.agents.get` / `update`), `telaffuz-sunucu.ts`
+(sabah işinin adımı, en çok 20 sn, `body.telaffuz`), `src/lib/asistan-kvkk.ts`; `kayit.ts` › `ayKirilimSatirlari`,
+`saklamaSiniri`; `maliyet.ts` › `maliyetKirilimi`. Kurulum (`kurulum.ts` › `kur`): `llm` / `tts` isteğe bağlı (var olan
+ajanda bayraksız korunur; sahibin claude-haiku-5-5 + akıl yürütme ve eleven_v4_turbo seçimi betiğin eski varsayılanıyla 400
+vermişti), istemciye `adliAraclar` (yetim araç araması), `hataIletisi`. Kararlar: hammadde adları da sözlüğe kaynak (plan
+§7); yalnız bilinen menü sözcükleri sözlüğe girer, Türkçe adlar girmez (bilinmeyen ad eklenince özet değişmez, yükleme
+olmaz); aydınlatma notu sekmede tarayıcı deposu olmadan katlanır (PEL-3'ün "depo yok" kuralı). Testler
+`tests/asistan-ses-pel5.test.ts`, `asistan-ses-pel2.test.ts` (kurulum), `asistan-ses-kayit-db.test.ts` (kırılım, sınır).
+Doğrulanmadı: canlı ElevenLabs'te sözlük yükleme ve ajana bağlama (ilk sabah işi gösterir), Türkçe sesin alias'ları
+okuyuşu; kurulum betiği canlıya karşı çalıştırılmadı.
+
 ## EL1 PEL-3 (3 Aralık 2026): sağ panoda sesli ve yazılı asistan sekmesi (dal el1-pel3-arayuz)
 
 Plan §3.4, §3.6, §4, §10 madde 3; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Ekran (PEL-3) ve Güvenlik başlıkları.

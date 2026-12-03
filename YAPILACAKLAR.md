@@ -11,6 +11,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 3 Aralık 2026)
 
+- **EL1 PEL-5: telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği düzeltmesi** (3 Aralık; dal
+  `el1-pel5-telaffuz`; sürüm 0.27.0; [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,
+  Ayarlar › Asistan, Kurulum betiği): sabah işi panelin adlarından (şube, işletme, kategori, ürün, hammadde) yalnız alias'lı
+  `.pls` üretir; özet aynıysa ElevenLabs'e hiç çağrı yok, farklıysa tek sürüm ve yalnız panelin ajanının sözlük bağı (telefon
+  ajanına yazma kapısı); kapalıyken atlanır, hatası işi bozmaz (`integration_state` `asistan.telaffuz`, göç yok). Maliyet
+  kartında gün / kişi / kanal kırılımı ve 100 USD eşiğine yakınlık (ay sonu tahmini; yeni dış çağrı yok). Saklama sınırı
+  `saklamaSiniri` ile kilitli (90 gün; ses saklanmaz). Aydınlatma metni tek kaynak (`src/lib/asistan-kvkk.ts`), Ayarlar ›
+  Asistan'da ve sesli asistan sekmesinde. Kurulum betiği: var olan ajanın dil modeli ve ses modeli yalnız `--llm` / `--tts`
+  ile değişir; ajan adımı düşünce kalan yetim araçlar yeniden kullanılır; `DURDU` satırında ElevenLabs'in kısa iletisi.
+  **[Sahip]** Yayından sonra kurulum betiği gerekmez (sözlük sabah işiyle gelir); betik yeniden çalıştırılırsa önce `--kuru`.
 - **EL1 PEL-3: sağ panoda sesli ve yazılı asistan sekmesi** (3 Aralık; dal `el1-pel3-arayuz`; sürüm 0.25.0;
   [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Ekran): Panel asistanının panosunda "Sesli asistan" sekmesi (birlikte, yerine değil);
   görünürlük oturum ucunun kurallarıyla aynı (`gorunum.ts` › `sesliSekmeKarari`, `oturum.ts` › `oturumIzni`; personel hiç, deneme

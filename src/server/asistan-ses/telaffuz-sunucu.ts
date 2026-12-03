@@ -12,7 +12,7 @@ import { TELAFFUZ_DURUM_ANAHTARI, telaffuzDurumuOf, telaffuzEsitle, type Telaffu
 
 /*
  * Sabah işinin telaffuz adımı (src/app/api/cron/gunluk/route.ts; docs/ASISTAN-SES.md › Telaffuz sözlüğü). Adlar panelin
- * verisinden: etkin şubeler, Ayarlar › Asistan'daki işletme adı, kategoriler ve etkin ürünler. Durum integration_state
+ * verisinden: etkin şubeler, Ayarlar › Asistan'daki işletme adı, kategoriler, etkin ürünler ve hammaddeler. Durum integration_state
  * `asistan.telaffuz`'da (göç yok). API anahtarı yalnız sunucuda; hiçbir yanıta ve günlüğe yazılmaz.
  */
 
@@ -21,13 +21,14 @@ const ISTEK_SURESI_SN = 8;
 
 async function panelAdlari(): Promise<string[]> {
   const db = getDb();
-  const [subeler, kategoriler, urunler, ayar] = await Promise.all([
+  const [subeler, kategoriler, urunler, hammaddeler, ayar] = await Promise.all([
     db.select({ ad: s.branches.name }).from(s.branches).where(eq(s.branches.active, true)),
     db.select({ ad: s.categories.name }).from(s.categories),
     db.select({ ad: s.products.name }).from(s.products).where(eq(s.products.active, true)),
+    db.select({ ad: s.ingredients.name }).from(s.ingredients),
     loadAsistanSesAyari(),
   ]);
-  return [...subeler, ...kategoriler, ...urunler].map((x) => x.ad).concat(ayar.isletmeAdi ? [ayar.isletmeAdi] : []);
+  return [...subeler, ...kategoriler, ...urunler, ...hammaddeler].map((x) => x.ad).concat(ayar.isletmeAdi ? [ayar.isletmeAdi] : []);
 }
 
 export async function asistanTelaffuzGuncelle(now = new Date()): Promise<TelaffuzSonucu> {

@@ -6,7 +6,10 @@
 // ASISTAN_SES_KOKU / APP_URL):
 //   npx tsx --env-file=<ortam dosyası> scripts/elevenlabs-setup.ts --kuru
 //   npx tsx --env-file=<ortam dosyası> scripts/elevenlabs-setup.ts [--kok https://…] [--ad "Panel Asistanı"] [--ses <ses kimliği>]
-//       [--llm claude-haiku-4-5] [--gizli-yenile] [--webhooksuz] [--gizli-cikti <depo dışı dosya>]
+//       [--llm <dil modeli>] [--tts <konuşma sesi modeli>] [--gizli-yenile] [--webhooksuz] [--gizli-cikti <depo dışı dosya>]
+//
+// --llm / --tts: var olan ajanda yalnız verilirse yazılır (verilmezse ElevenLabs ekranındaki seçim korunur); ajan
+// oluşturulurken verilmezse varsayılanlar (claude-haiku-4-5, eleven_flash_v2_5).
 //
 // --kuru: hiçbir yazma çağrısı yapmaz (yalnız GET), yapacağı her yazmayı (yöntem, yol, ajan kimliği, alan adları) listeler.
 // Gizli değerler (API anahtarı, AGENT_TOOL_SECRET, webhook'un gizli değeri) STDOUT'a, günlüğe ve dosyaya yazılmaz; webhook'un
@@ -46,7 +49,7 @@ async function main() {
   const { sesAraclari } = await import("../src/server/asistan-ses/araclar");
   const { elevenLabsAraclari } = await import("../src/server/asistan-ses/elevenlabs");
   const { istemciAracTanimlari } = await import("../src/server/asistan-ses/istemci-tanimi");
-  const { kur, VARSAYILAN_AJAN_ADI, VARSAYILAN_LLM } = await import("../src/server/asistan-ses/kurulum");
+  const { kur, VARSAYILAN_AJAN_ADI } = await import("../src/server/asistan-ses/kurulum");
   const cagrilmaz = () => {
     throw new Error("Tanım üretilirken okuyucu çağrılmaz");
   };
@@ -61,7 +64,8 @@ async function main() {
     aracGizlisi: process.env.AGENT_TOOL_SECRET,
     gizliYenile: bayrak("--gizli-yenile"),
     ses: arg("--ses"),
-    llm: arg("--llm") ?? VARSAYILAN_LLM,
+    llm: arg("--llm"),
+    tts: arg("--tts"),
     webhooksuz: bayrak("--webhooksuz"),
     araclar: (gizliKimlik) => elevenLabsAraclari(araclar, { kok, gizliKimlik }),
     istemciAraclari: istemciAracTanimlari(),

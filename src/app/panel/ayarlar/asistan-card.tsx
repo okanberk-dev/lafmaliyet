@@ -157,7 +157,6 @@ export async function AsistanCard() {
               <li key={m}>{m}</li>
             ))}
           </ul>
-          <p className="text-[13px] leading-5 text-pretty text-ink-mute">Görüşme dökümlerini yalnız yönetici görür; ödeme ve kasadan çıkan para da asistana gitmez.</p>
         </div>
       </CardContent>
     </SectionCard>

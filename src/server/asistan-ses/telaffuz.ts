@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 
-import { TELEFON_AJANI, YazmaKapisi, type Json } from "./kurulum";
+import { hataIletisi, TELEFON_AJANI, YazmaKapisi, type Json } from "./kurulum";
 
 /*
  * Asistanın telaffuz sözlüğü (docs/ASISTAN-SES.md › Telaffuz sözlüğü). Saf: ağ ve veritabanı dışarıdan verilir (sunucu
  * tarafı src/server/asistan-ses/telaffuz-sunucu.ts, SDK katmanı telaffuz-sdk.ts); testler doğrudan çağırır.
  *
  * - Sözlük panelin verisinden üretilir: şube adları, işletme adı, ürün ve kategori adları. Hiçbir işletme adı koda
- *   gömülmez. Adlar sözcüklere bölünür; yalnız aşağıdaki listede Türkçe okunuşu bilinen İngilizce / İtalyanca menü
+ *   gömülmez (hammadde adları da okunur). Adlar sözcüklere bölünür; yalnız aşağıdaki listede Türkçe okunuşu bilinen İngilizce / İtalyanca menü
  *   sözcükleri sözlüğe girer (alias). Bilinmeyen sözcük sözlüğe girmez (Türkçe ad zaten doğru okunur; phoneme yok:
  *   Türkçe için ElevenLabs'te yalnız alias güvenilir, EL1 planı §2).
  * - Çıktı kararlıdır: sözcükler tekilleşir (büyük-küçük harf farkı tek madde), madde ve yazılış sırası verinin sırasından
@@ -200,10 +200,12 @@ export type TelaffuzSonucu =
   | { durum: "yuklendi"; adet: number; yeniSozluk: boolean }
   | { durum: "hata"; hata: string };
 
-/** Hata özeti: yalnız durum kodu ve kısa ad (yanıt gövdesi ve anahtar yazılmaz) */
+/** Hata özeti: durum kodu, kısa ad ve varsa ElevenLabs'in kısa doğrulama iletisi (yanıt gövdesinin geri kalanı ve anahtar yazılmaz) */
 function hataOzeti(e: unknown): string {
   const kod = (e as { statusCode?: unknown })?.statusCode;
-  return [typeof kod === "number" ? `HTTP ${kod}` : null, e instanceof Error ? e.name : "hata"].filter(Boolean).join(" ");
+  const ozet = [typeof kod === "number" ? `HTTP ${kod}` : null, e instanceof Error ? e.name : "hata"].filter(Boolean).join(" ");
+  const ileti = hataIletisi(e);
+  return ileti ? `${ozet}: ${ileti}` : ozet;
 }
 
 /**
