@@ -36,6 +36,7 @@ const D2 = "2029-03-02";
 const D3 = "2029-03-03";
 const D4 = "2029-03-04";
 const D5 = "2029-03-05";
+const D6 = "2029-03-06";
 
 describe("AsilPOS bağlantısı: veritabanında", { skip: !URL_ && "ASILPOS_TEST_DATABASE_URL yok" }, () => {
   let db: DB;
@@ -46,6 +47,7 @@ describe("AsilPOS bağlantısı: veritabanında", { skip: !URL_ && "ASILPOS_TEST
   const tag = `${process.pid}-${randomBytes(3).toString("hex")}`;
   const site = (k: string) => `asilpos-${tag}-${k}`;
   const ids = { category: 0, ingredient: 0, latteM: 0, latteL: 0, mocha: 0, cay: 0 };
+  const saleItemIds: number[] = [];
   const posNames = { mocha: `ASILPOS MOCHA ${tag}`, cay: `ASILPOS ÇAY ${tag}`, karaoke: `ASILPOS KARAOKE ${tag}` };
 
   const push = (date: string, lines: Record<string, unknown>[], z: Record<string, unknown> = {}) => ({
@@ -130,11 +132,12 @@ describe("AsilPOS bağlantısı: veritabanında", { skip: !URL_ && "ASILPOS_TEST
 
   after(async () => {
     if (!db) return;
-    await db.delete(s.posDailySales).where(inArray(s.posDailySales.date, [D1, D2, D3, D4, D5]));
-    await db.delete(s.posDayReports).where(inArray(s.posDayReports.date, [D1, D2, D3, D4, D5]));
+    await db.delete(s.posDailySales).where(inArray(s.posDailySales.date, [D1, D2, D3, D4, D5, D6]));
+    await db.delete(s.posDayReports).where(inArray(s.posDayReports.date, [D1, D2, D3, D4, D5, D6]));
     await db.delete(s.posMappings).where(inArray(s.posMappings.posName, Object.values(posNames)));
     await db.delete(s.recipeItems).where(eq(s.recipeItems.ingredientId, ids.ingredient));
     await db.delete(s.products).where(eq(s.products.categoryId, ids.category));
+    if (saleItemIds.length) await db.delete(s.saleItems).where(inArray(s.saleItems.id, saleItemIds));
     await db.delete(s.ingredients).where(eq(s.ingredients.id, ids.ingredient));
     await db.delete(s.categories).where(eq(s.categories.id, ids.category));
     await db.$client.end();
@@ -183,6 +186,52 @@ describe("AsilPOS bağlantısı: veritabanında", { skip: !URL_ && "ASILPOS_TEST
     assert.deepEqual(rep.payments, [{ name: "Pluxee", zField: "meal_card", channel: "pluxee", count: 7, amount: 1850 }]);
     assert.deepEqual(rep.ikram, [{ posName: "TIRAMISU", siteMenuId: null, slot: null, qty: 1, menuValue: 260, reason: "Doğum günü" }]);
     assert.equal(rep.receivedAt.getTime(), NOW.getTime());
+  });
+
+  test("POS-KİMLİK: satırın saleItemId'si ve boyu ilk adım (ad ne olursa olsun); bulunmazsa ya da bozuksa bugünkü sıra", async () => {
+    // Panel kaynaklı bağsız kalem: M ve L satırı, adı kasadakinden farklı, ad eşleştirmesi yok
+    const [item] = await db.insert(s.saleItems).values({ name: `AsilPOS Kimlik ${tag}`, origin: "panel" }).returning({ id: s.saleItems.id });
+    saleItemIds.push(item.id);
+    const row = async (size: "M" | "L") => {
+      const [p] = await db.insert(s.products).values({ categoryId: ids.category, name: `AsilPOS Kimlik ${tag}`, size, price: 150, saleItemId: item.id }).returning({ id: s.products.id });
+      return p.id;
+    };
+    const kimlikM = await row("M");
+    const kimlikL = await row("L");
+    const body = push(D6, [
+      line(`KASADAKİ YENİ AD ${tag}`, { slot: "M", saleItemId: String(item.id) }),
+      line(`KASADAKİ YENİ AD L ${tag}`, { slot: "L", saleItemId: item.id }),
+      // Panelde olmayan kimlik: ad eşleştirmesine düşer
+      line(posNames.mocha, { saleItemId: 2_000_000_000 }),
+      // Bozuk kimlik: gün yine yazılır, satır adıyla
+      line(`BOZUK KİMLİK ${tag}`, { saleItemId: "abc" }),
+      // İki boylu bağsız kalemin boysuz satırı (bugünkü kasa bağsız üründe boy yazmaz): L satışı M ürününe GİTMEZ
+      line(`KASADAKİ BOYSUZ ${tag}`, { saleItemId: item.id }),
+      // Ek parçası satırı kimliği yok sayar, saklamaz
+      line(`EK PARÇASI ${tag}`, { saleItemId: item.id, slot: "M", isAddon: true }),
+    ]);
+    (body.ikram as Record<string, unknown>[])[0].saleItemId = String(item.id);
+    const r = await send(body);
+    assert.deepEqual(r, { status: 200, body: { ok: true, date: D6, lines: 6, matched: 3, unmatched: [`BOZUK KİMLİK ${tag}`, `EK PARÇASI ${tag}`, `KASADAKİ BOYSUZ ${tag}`] } });
+    const rows = new Map((await rowsOf(D6)).map((x) => [x.posName, x.productId]));
+    assert.equal(rows.get(`KASADAKİ YENİ AD ${tag}`), kimlikM);
+    assert.equal(rows.get(`KASADAKİ YENİ AD L ${tag}`), kimlikL);
+    assert.equal(rows.get(posNames.mocha), ids.mocha);
+    assert.equal(rows.get(`BOZUK KİMLİK ${tag}`), null);
+    assert.equal(rows.get(`KASADAKİ BOYSUZ ${tag}`), null);
+    assert.equal(rows.get(`EK PARÇASI ${tag}`), null);
+    // Kimlik satırla saklanır (Satışlar'daki eşleştirmenin koruması); ek parçasında ve bozukta yok
+    const stored = new Map(
+      (await db.select({ posName: s.posDailySales.posName, saleItemId: s.posDailySales.saleItemId }).from(s.posDailySales).where(eq(s.posDailySales.date, D6))).map((x) => [x.posName, x.saleItemId]),
+    );
+    assert.equal(stored.get(`KASADAKİ YENİ AD L ${tag}`), item.id);
+    assert.equal(stored.get(`KASADAKİ BOYSUZ ${tag}`), item.id);
+    assert.equal(stored.get(posNames.mocha), 2_000_000_000);
+    assert.equal(stored.get(`BOZUK KİMLİK ${tag}`), null);
+    assert.equal(stored.get(`EK PARÇASI ${tag}`), null);
+    // İkram satırının kimliği gün sonuyla saklanır (ikram ve zayi okuyucusu aynı sırayla çözer)
+    const [rep] = await db.select({ ikram: s.posDayReports.ikram }).from(s.posDayReports).where(eq(s.posDayReports.date, D6));
+    assert.equal((rep.ikram[0] as { saleItemId?: number }).saleItemId, item.id);
   });
 
   test("aynı gün yeniden gelince öncekinin yerine geçer (idempotent); öteki günler kalır; aynı anda iki gönderim sırayla", async () => {

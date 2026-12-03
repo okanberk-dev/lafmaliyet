@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { businessDate } from "@/lib/cash-report";
+import { slotRows, type SaleRow } from "@/lib/menu/sale-items";
 import { isCalendarDate } from "@/lib/reminders";
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 
@@ -39,6 +40,8 @@ const posName = z
   .transform((v) => v.replace(/\s+/g, " "));
 const siteMenuId = z.string().regex(SITE_MENU_ID).nullable();
 const slot = z.enum(["M", "L"]).nullable();
+/** Postgres `integer`'ın üst sınırı (sale_items.id serial) */
+const SALE_ITEM_ID_MAX = 2_147_483_647;
 
 /**
  * Faz 2 alanı (23 Kasım 2026; docs/ASILPOS.md › Faz 2 alanları): isteğe bağlı, eski AsilPOS ve saklanmış eski gün
@@ -46,6 +49,16 @@ const slot = z.enum(["M", "L"]).nullable();
  * kalıcıdır. Saklanan jsonb aynı şemayla yeniden okunur; zorunlu bir alan eski günleri sessizce düşürürdü
  */
 const soft = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
+/**
+ * POS-KİMLİK (3 Aralık 2026): satırın panel satış kalemi kimliği (`sale_items.id`; kasanın menü ucunda `items[].id`,
+ * metin). Metin ("184") ya da tam sayı (184) kabul edilir, sayıya döner; `null` yok demektir. İsteğe bağlı (yalnız
+ * ekleme): eski kasa göndermez, bozuk gelen yalnız bu alanı düşürür (soft)
+ */
+const saleItemId = soft(
+  z
+    .union([z.number().int().min(1).max(SALE_ITEM_ID_MAX), z.string().trim().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(z.number().max(SALE_ITEM_ID_MAX))])
+    .nullable(),
+);
 /** `lines[].listPrices` en çok bu kadar fiyat (AsilPOS docs/03-ENTEGRASYON.md §4) */
 export const LIST_PRICES_MAX = 20;
 /** Serbest metin neden: kırpılır, en çok 200 karakter, boşsa null (KVKK: AsilPOS da 200'de keser) */
@@ -145,6 +158,8 @@ const lineSchema = z.object({
   posName,
   siteMenuId,
   slot,
+  /** POS-KİMLİK: panelin satış kalemi; ürün önce bununla ve `slot`'la bulunur (resolvePosLine) */
+  saleItemId,
   qty,
   /** TL, KDV dahil */
   revenue: tl,
@@ -166,6 +181,8 @@ const ikramSchema = z.object({
   posName,
   siteMenuId,
   slot,
+  /** POS-KİMLİK (satırdaki gibi) */
+  saleItemId,
   qty,
   /** İkram edilenin menü değeri, TL, KDV dahil */
   menuValue: tl,
@@ -199,6 +216,8 @@ const iptalSchema = z.object({
   posName,
   siteMenuId,
   slot,
+  /** POS-KİMLİK (satırdaki gibi) */
+  saleItemId,
   qty,
   /** Adet × liste fiyatı, TL, KDV dahil */
   listValue: tl,
@@ -589,6 +608,7 @@ function droppedSoftFields(json: unknown, data: PosDayPush): string[] {
     z?: Record<string, unknown>;
     lines?: Record<string, unknown>[];
     ikram?: Record<string, unknown>[];
+    iptal?: Record<string, unknown>[];
     payments?: Record<string, unknown>[];
     bankPos?: Record<string, unknown> | null;
     offDevice?: Record<string, unknown> | null;
@@ -598,10 +618,13 @@ function droppedSoftFields(json: unknown, data: PosDayPush): string[] {
   for (const k of TOP_SOFT) if (sent(raw, k) && data[k] === undefined) out.push(k);
   for (const k of Z_SOFT) if (sent(raw.z, k) && data.z[k] === undefined) out.push(`z.${k}`);
   data.lines.forEach((l, i) => {
-    for (const k of ["gross", "isAddon", "listPrices"] as const) if (sent(raw.lines?.[i], k) && l[k] === undefined) out.push(`lines.${i}.${k}`);
+    for (const k of ["gross", "isAddon", "listPrices", "saleItemId"] as const) if (sent(raw.lines?.[i], k) && l[k] === undefined) out.push(`lines.${i}.${k}`);
   });
   data.ikram.forEach((l, i) => {
-    for (const k of ["kind", "personKind"] as const) if (sent(raw.ikram?.[i], k) && l[k] === undefined) out.push(`ikram.${i}.${k}`);
+    for (const k of ["kind", "personKind", "saleItemId"] as const) if (sent(raw.ikram?.[i], k) && l[k] === undefined) out.push(`ikram.${i}.${k}`);
+  });
+  (data.iptal ?? []).forEach((l, i) => {
+    if (sent(raw.iptal?.[i], "saleItemId") && l.saleItemId === undefined) out.push(`iptal.${i}.saleItemId`);
   });
   data.payments.forEach((p, i) => {
     if (sent(raw.payments?.[i], "kind") && p.kind === undefined) out.push(`payments.${i}.kind`);
@@ -630,25 +653,85 @@ export function sentWorkedStaffRefs(body: string): string[] | undefined {
 /** Sitenin kalemi ve boyu → panel ürünü aramasının anahtarı */
 export const siteSlotKey = (siteMenuId: string, slot: "M" | "L") => `${siteMenuId}|${slot}`;
 
+/**
+ * Satış kalemi ve yuvası → panel ürünü aramasının anahtarı (POS-KİMLİK). `tek`: boysuz satırın yuvası; yalnız L yuvası
+ * olmayan (tek boylu) kalemde vardır
+ */
+export const saleItemSlotKey = (saleItemId: number, slot: "M" | "L" | "tek") => `${saleItemId}|${slot}`;
+
+/**
+ * Satış kalemi kimliğiyle arama (POS-KİMLİK): kalemin satırları yuvalarına (src/lib/menu/sale-items.ts › slotRows; kasanın
+ * menü ucuyla aynı kural: M ya da Tek satırı M, L satırı L) dağıtılır, anahtar `saleItemSlotKey`. Kalemsiz satır girmez.
+ * - `M` / `L`: boyu yazılı satır (kasa iki boylu üründe boyu site bağı olmasa da yazar; docs/ASILPOS.md). Bağsız kalem
+ *   yalnız L satırına indiyse (slotRows onu tek fiyat olarak M yuvasına koyar) `M` anahtarı YOK, `L` var: kasanın eski
+ *   menüsünden gelen M satışı L ürününe gitmez, bugünkü sıraya düşer.
+ * - `tek`: boysuz satır yalnız tek boylu kalemde (L yuvası yok) bulunur. Kalemde L varken boysuz satır hangi boy olduğu
+ *   bilinmediğinden kalemle bulunmaz (bugünkü kasa bağsız üründe boy yazmaz; L satışı M'ye yazılırdı)
+ */
+export function buildSaleItemIndex(rows: readonly (SaleRow & { saleItemId: number | null })[]): Map<string, number> {
+  const byItem = new Map<number, (SaleRow & { saleItemId: number | null })[]>();
+  for (const r of rows) if (r.saleItemId !== null) byItem.set(r.saleItemId, [...(byItem.get(r.saleItemId) ?? []), r]);
+  const out = new Map<string, number>();
+  for (const [id, list] of byItem) {
+    const slots = slotRows(list);
+    if (slots.L) {
+      if (slots.M) out.set(saleItemSlotKey(id, "M"), slots.M.id);
+      out.set(saleItemSlotKey(id, "L"), slots.L.id);
+    } else if (slots.M) {
+      // Tek boylu kalem. Bağsız tek L satırı (slotRows'un M yuvasına koyduğu) boyu yazılı gelirse yalnız L'dir
+      const loneL = !slots.M.siteMenuId && slots.M.size === "L";
+      out.set(saleItemSlotKey(id, loneL ? "L" : "M"), slots.M.id);
+      out.set(saleItemSlotKey(id, "tek"), slots.M.id);
+    }
+  }
+  return out;
+}
+
+/** Satırın satış kalemiyle bulunan ürünü (POS-KİMLİK; buildSaleItemIndex): boysuz satır `tek` yuvası; yoksa undefined */
+export function saleItemProduct(
+  bySaleItem: ReadonlyMap<string, number>,
+  line: { saleItemId?: number | null; slot: "M" | "L" | null },
+): number | undefined {
+  if (!line.saleItemId) return undefined;
+  return bySaleItem.get(saleItemSlotKey(line.saleItemId, line.slot ?? "tek"));
+}
+
 export interface PosLineMatch {
   productId: number | null;
   isService: boolean;
-  /** Nereden bulundu: sitenin kalemi, POS adı eşleştirmesi, AsilPOS'un hizmet işareti; bulunmadıysa null */
-  via: "site" | "eslestirme" | "hizmet" | null;
+  /** Nereden bulundu: panelin satış kalemi, sitenin kalemi, POS adı eşleştirmesi, AsilPOS'un hizmet işareti; bulunmadıysa null */
+  via: "kalem" | "site" | "eslestirme" | "hizmet" | null;
 }
 
 /**
- * Satırın panel ürünü (docs/03-ENTEGRASYON.md §4): AsilPOS'un hizmet satırı (karaoke) ürüne bağlanmaz; sonra sitenin
- * kalemi ve boyu (`products.site_menu_id` + `site_menu_slot`); bulunmazsa POS adı eşleştirmesi (`pos_mappings`,
- * posMatchKey: büyük / küçük harf ve I / İ farkı yok; ModPOS'tan öğrenilmiş eşleştirmeler çalışmaya devam eder;
- * HİZMET eşleştirmesi de). Hiçbiri yoksa ürünsüz satır.
+ * Satırın kalem kimliği kullanılır mı (POS-KİMLİK): ek parçası satırı (`isAddon`) kimliği yok sayar (kasa ana kalemin
+ * kimliğini eke de koyarsa ek ana ürüne bağlanırdı); gün sonu satırla `pos_daily_sales.sale_item_id` olarak bunu saklar
+ */
+export const lineSaleItemId = (line: { saleItemId?: number | null; isAddon?: boolean }): number | null =>
+  line.isAddon ? null : (line.saleItemId ?? null);
+
+/**
+ * Satırın panel ürünü (docs/03-ENTEGRASYON.md §4): AsilPOS'un hizmet satırı (karaoke) ürüne bağlanmaz; sonra panelin
+ * satış kalemi ve boyu (POS-KİMLİK: `saleItemId` + `slot`; `bySaleItem` buildSaleItemIndex'ten: boysuz satır yalnız tek
+ * boylu kalemde bulunur, ek parçası satırı kimliği yok sayar); sonra sitenin kalemi ve boyu (`products.site_menu_id` +
+ * `site_menu_slot`); bulunmazsa POS adı eşleştirmesi (`pos_mappings`, posMatchKey: büyük / küçük harf ve I / İ farkı yok;
+ * ModPOS'tan öğrenilmiş eşleştirmeler çalışmaya devam eder; HİZMET eşleştirmesi de). Hiçbiri yoksa ürünsüz satır.
+ * Kimliği göndermeyen eski kasa ve kimliği panelde bulunmayan satır (silinmiş satır, olmayan boy, iki boylu kalemin boysuz
+ * satırı) bugünkü sırayla çözülür. Siteye bağsız satırın adı Satışlar'da HİZMET'e eşleştirildiyse kalem adımı atlanır:
+ * yöneticinin hizmet kararı kimlik gelince ezilmez
  */
 export function resolvePosLine(
-  line: Pick<PosDayLine, "posName" | "siteMenuId" | "slot" | "isService">,
+  line: Pick<PosDayLine, "posName" | "siteMenuId" | "slot" | "isService"> & { saleItemId?: number | null; isAddon?: boolean },
   bySite: ReadonlyMap<string, number>,
   mapping: (posName: string) => { productId: number | null; isService: boolean } | undefined,
+  bySaleItem?: ReadonlyMap<string, number>,
 ): PosLineMatch {
   if (line.isService) return { productId: null, isService: true, via: "hizmet" };
+  const saleItemId = lineSaleItemId(line);
+  if (bySaleItem && saleItemId && !(line.siteMenuId === null && mapping(line.posName)?.isService)) {
+    const id = saleItemProduct(bySaleItem, { saleItemId, slot: line.slot });
+    if (id !== undefined) return { productId: id, isService: false, via: "kalem" };
+  }
   if (line.siteMenuId && line.slot) {
     const id = bySite.get(siteSlotKey(line.siteMenuId, line.slot));
     if (id !== undefined) return { productId: id, isService: false, via: "site" };

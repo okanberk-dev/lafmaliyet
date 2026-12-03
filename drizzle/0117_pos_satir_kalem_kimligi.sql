@@ -1,0 +1,1 @@
+ALTER TABLE "pos_daily_sales" ADD COLUMN "sale_item_id" integer;
