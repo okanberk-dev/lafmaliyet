@@ -11,7 +11,21 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { ISTEMCI_ARAC_ADLARI, ISTEMCI_ARAC_TANIMLARI, ARAC_METINLERI, alanSec, alanYasakMi, istemciAraclari, sayfaAcKarari, type FormAlani, type IstemciOrtami } from "../src/lib/asistan-ses/istemci-araclari";
-import { baslatSecenekleri, kalanSure, oturumHataMetni, oturumIste, oturumOzeti, SES_ISLEME_YOLLARI, SESLI_AG_HATASI, SESLI_HATA_METINLERI } from "../src/lib/asistan-ses/istemci";
+import {
+  baslatSecenekleri,
+  gezinmeHedefi,
+  kalanSure,
+  MIKROFON_HATA_METINLERI,
+  mikrofonHataMetni,
+  mikrofonIzniAl,
+  oturumHataMetni,
+  oturumIste,
+  oturumOzeti,
+  SES_ISLEME_YOLLARI,
+  SESLI_AG_HATASI,
+  SESLI_HATA_METINLERI,
+  sesliDestekli,
+} from "../src/lib/asistan-ses/istemci";
 import type { BranchRow } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { VARSAYILAN_ASISTAN_SES_AYARI, type AsistanSesAyari } from "../src/server/asistan-ses/bayrak";
@@ -180,17 +194,17 @@ test("sayfaAc aracı: girdi zod'la; ret yönlendirmez, geçerli yol yönlendiric
 // ---------------------------------------------------------------- formDoldur
 
 const ALANLAR: FormAlani[] = [
-  { kimlik: 1, tur: "number", ad: "amount", etiket: "Tutar", salt: false },
-  { kimlik: 2, tur: "text", ad: "note", etiket: "Açıklama", salt: false },
-  { kimlik: 3, tur: "password", ad: "password", etiket: "Parola", salt: false },
-  { kimlik: 4, tur: "hidden", ad: "token", etiket: "", salt: false },
-  { kimlik: 5, tur: "text", ad: "pin", etiket: "PIN kodu", salt: false },
-  { kimlik: 6, tur: "file", ad: "belge", etiket: "Belge", salt: false },
-  { kimlik: 7, tur: "text", ad: "kdv", etiket: "KDV oranı", salt: true },
-  { kimlik: 8, tur: "select", ad: "kategori", etiket: "Kategori", salt: false },
-  { kimlik: 9, tur: "text", ad: "tedarikci_ad", etiket: "Tedarikçi adı", salt: false },
-  { kimlik: 10, tur: "text", ad: "tedarikci_not", etiket: "Tedarikçi notu", salt: false },
-  { kimlik: 11, tur: "text", ad: "iban", etiket: "IBAN", salt: false },
+  { kimlik: 1, tur: "number", ad: "amount", etiket: "Tutar", salt: false, formda: true },
+  { kimlik: 2, tur: "text", ad: "note", etiket: "Açıklama", salt: false, formda: true },
+  { kimlik: 3, tur: "password", ad: "password", etiket: "Parola", salt: false, formda: true },
+  { kimlik: 4, tur: "hidden", ad: "token", etiket: "", salt: false, formda: true },
+  { kimlik: 5, tur: "text", ad: "pin", etiket: "PIN kodu", salt: false, formda: true },
+  { kimlik: 6, tur: "file", ad: "belge", etiket: "Belge", salt: false, formda: true },
+  { kimlik: 7, tur: "text", ad: "kdv", etiket: "KDV oranı", salt: true, formda: true },
+  { kimlik: 8, tur: "select", ad: "kategori", etiket: "Kategori", salt: false, formda: true },
+  { kimlik: 9, tur: "text", ad: "tedarikci_ad", etiket: "Tedarikçi adı", salt: false, formda: true },
+  { kimlik: 10, tur: "text", ad: "tedarikci_not", etiket: "Tedarikçi notu", salt: false, formda: true },
+  { kimlik: 11, tur: "text", ad: "iban", etiket: "IBAN", salt: false, formda: true },
 ];
 
 /** Sahte ortam: yazılanı kaydeder; kaydetme / gönderme işlevi yok (arayüzde de yok) */
@@ -265,6 +279,33 @@ test("formDoldur: tarayıcı tarafı formu göndermez, düğmeye basmaz; yalnız
   assert.match(dom, /el\.dispatchEvent\(new Event\("input", \{ bubbles: true \}\)\)/);
   assert.match(dom, /document\.getElementById\("icerik"\)/, "yalnız sayfanın içeriği (asistanın penceresi değil)");
   assert.deepEqual([...dom.matchAll(/dispatchEvent\(new Event\("(\w+)"/g)].map((m) => m[1]), ["input", "change"]);
+});
+
+test("formDoldur: Kaydet düğmeli formun dışındaki alana (kendiliğinden kaydeden seçim kutusu) yazmaz", async () => {
+  // Ör. tedarikçinin "Hep hammadde değil kuralı" seçim kutusu: formun dışında, değişince sunucu eylemiyle kaydeder
+  const alanlar: FormAlani[] = [
+    { kimlik: 1, tur: "select", ad: "", etiket: "Hep hammadde değil kuralı", salt: false, formda: false },
+    { kimlik: 2, tur: "select", ad: "", etiket: "Şube seçimi", salt: false, formda: false },
+    { kimlik: 3, tur: "text", ad: "sube_not", etiket: "Şube notu", salt: false, formda: true },
+    { kimlik: 4, tur: "password", ad: "parola", etiket: "Parola", salt: false, formda: false },
+  ];
+  const o = ortam({ alanlar: () => alanlar });
+  const araclar = istemciAraclari(o);
+  assert.equal(await araclar.formDoldur({ alan: "Hep hammadde değil kuralı", deger: "Sarf" }), ARAC_METINLERI.alanFormDisi);
+  assert.equal(await araclar.formDoldur({ alan: "hammadde", deger: "Sarf" }), ARAC_METINLERI.alanFormDisi);
+  assert.equal(await araclar.formDoldur({ alan: "Parola", deger: "x" }), ARAC_METINLERI.alanYasak, "yasak alan önce yasak olarak döner");
+  assert.deepEqual(o.yazilan, [], "formun dışındaki alana hiç yazılmadı");
+  // Biri formda, öteki değilse yalnız formdaki aday sayılır
+  assert.deepEqual(alanSec(alanlar, "Şube"), { tur: "bulundu", alan: alanlar[2] });
+  assert.equal(await araclar.formDoldur({ alan: "Şube", deger: "A" }), ARAC_METINLERI.yazildi);
+  assert.deepEqual(o.yazilan, [[3, "A"]]);
+  // Tarayıcı tarafı: formda bilgisi Kaydet (gönder) düğmesinden; yazarken yeniden denetlenir; işaretli alan hiçbir zaman
+  const dom = kod("src/components/panel/assistant/sesli-dom.ts");
+  assert.match(dom, /if \(el\.closest\('\[data-asistan-yazma="hayir"\]'\)\) return false;/);
+  assert.match(dom, /const f = el\.form;\s*if \(!f\) return false;/, "formun dışındaki alan yazılmaz");
+  assert.match(dom, /x instanceof HTMLButtonElement && x\.type === "submit"/, "düğmesiz form da yazılmaz");
+  assert.match(dom, /formda: gonderilenFormda\(el\),/);
+  assert.match(dom, /if \(!el \|\| !el\.isConnected \|\| !gonderilenFormda\(el\)\) return false;/);
 });
 
 // ---------------------------------------------------------------- kartiGoster
@@ -391,7 +432,8 @@ test("ekran: süre dolunca görüşme kapanır; bas-konuş yalnız mikrofon ayar
   const s = kod("src/components/panel/assistant/sesli-asistan.tsx");
   assert.match(s, /bitisRef\.current = Date\.now\(\) \+ ozet\.enCokSureSn \* 1000;/);
   assert.match(s, /if \(sn <= 0\) void bitir\("Görüşme süresi doldu/);
-  assert.match(s, /\{sesli\.mikrofon && !sesliAcik \? \(/, "Sesli başlat yalnız mikrofon ayarı açıkken");
+  assert.match(s, /const sesliDugme = sesli\.mikrofon && sesDestek;/, "Sesli başlat yalnız mikrofon ayarı açıkken ve tarayıcı destekliyse");
+  assert.match(s, /\{sesliDugme && !sesliAcik \? \(/);
   assert.match(s, /const sesliAcik = durum === "bagli" && kanal === "sesli";/, "bas-konuş yalnız sunucunun verdiği sesli kanalda");
   assert.match(s, /if \(ozet\.kanal === "sesli"\) g\.setMicMuted\(true\);/, "sesli görüşme mikrofon kapalı başlar");
   assert.match(s, /if \(e\.key !== " " && e\.key !== "Enter"\) return;/);
@@ -400,6 +442,47 @@ test("ekran: süre dolunca görüşme kapanır; bas-konuş yalnız mikrofon ayar
   assert.match(s, /baslat\("yazili"\)/, "yazılı varsayılan");
   // Pano kapanınca görüşme kapanır
   assert.match(s, /etkin\.current = false;\s*const g = gorusmeRef\.current;\s*gorusmeRef\.current = null;\s*void g\?\.endSession\(\)/);
+});
+
+test("ekran: sesli görüşmeden önce mikrofon izni (yoksa oturum istenmez, günlük hak düşmez); mikrofon hatası sade metin", async () => {
+  // İzin reddedilince sade metin; akış alındıysa hemen bırakılır
+  const red = { getUserMedia: async () => Promise.reject(Object.assign(new Error("x"), { name: "NotAllowedError" })) } as unknown as MediaDevices;
+  assert.equal(await mikrofonIzniAl(red), MIKROFON_HATA_METINLERI.izin);
+  let durdu = 0;
+  const iyi = { getUserMedia: async () => ({ getTracks: () => [{ stop: () => durdu++ }, { stop: () => durdu++ }] }) } as unknown as MediaDevices;
+  assert.equal(await mikrofonIzniAl(iyi), null);
+  assert.equal(durdu, 2, "izin için alınan akış bırakılır");
+  assert.equal(await mikrofonIzniAl(undefined), MIKROFON_HATA_METINLERI.yok);
+  assert.equal(mikrofonHataMetni({ name: "NotFoundError" }), MIKROFON_HATA_METINLERI.yok);
+  assert.equal(mikrofonHataMetni({ name: "NotReadableError" }), MIKROFON_HATA_METINLERI.mesgul);
+  assert.equal(mikrofonHataMetni(new Error("ağ")), null, "mikrofonla ilgisiz hata genel bağlantı metnine düşer");
+  const s = kod("src/components/panel/assistant/sesli-asistan.tsx");
+  assert.match(s, /const izin = await mikrofonIzniAl\(navigator\.mediaDevices\);\s*if \(izin\) \{\s*setHata\(izin\);\s*return;\s*\}[\s\S]*?await baslat\("sesli"\);/, "izin oturumdan önce");
+  assert.match(s, /setHata\(mikrofonHataMetni\(e\) \?\? SESLI_BAGLANTI_HATASI\);/);
+});
+
+test("ekran: örnekleme hızı kısıtı olmayan tarayıcıda (Firefox) sesli düğme yok; iPhone için kitaplık sekmede önden yüklenir", () => {
+  assert.equal(sesliDestekli({ getSupportedConstraints: () => ({ sampleRate: true }) } as unknown as MediaDevices), true);
+  assert.equal(sesliDestekli({ getSupportedConstraints: () => ({}) } as unknown as MediaDevices), false, "Firefox: yeniden örnekleme üçüncü taraf adresten yüklenirdi");
+  assert.equal(sesliDestekli(undefined), false);
+  const s = kod("src/components/panel/assistant/sesli-asistan.tsx");
+  assert.match(s, /if \(sesliDugme\) void import\("@elevenlabs\/client"\)\.catch\(\(\) => \{\}\);/, "ses kilidi dinleyicisi dokunuştan önce kurulur");
+  // Kitaplık yeniden örnekleme modülünü yalnız bu kısıt yokken cdn.jsdelivr.net'ten yükler (girişte); kural bu varsayıma dayanır
+  const giris = read("node_modules/@elevenlabs/client/dist/platform/web/input.js");
+  assert.match(giris, /if \(!supportsSampleRateConstraint\) \{\s*await addLibsamplerateModule/);
+});
+
+test("pano: sesli sekme kalkınca (Ayarlar'dan kapatıldı, şube değişti) Claude sohbeti görünür; sesli gezinti işareti adresle", () => {
+  const pano = kod("src/components/panel/assistant/panel-assistant.tsx");
+  assert.match(pano, /const sekme = sesli \? secilenSekme : "claude";/, "etkin sekme `sesli` yokken Claude");
+  assert.doesNotMatch(pano, /const \[sekme, setSekme\]/, "seçim durumu doğrudan kullanılmaz");
+  assert.match(pano, /hidden=\{sekme !== "claude"\}/);
+  assert.match(pano, /sesliGezinme\.current = gezinmeHedefi\(yol, window\.location\.pathname\);/);
+  assert.match(pano, /sesliGezinme\.current = null;\s*if \(hedef !== null && hedef === pathname\) return;/);
+  // Aynı ekranda yalnız sorgu değişiyorsa işaret kurulmaz (adres değişmez, sonraki gezintide pano kapanmalı)
+  assert.equal(gezinmeHedefi("/panel/harcamalar?ay=2026-11", "/panel/harcamalar"), null);
+  assert.equal(gezinmeHedefi("/panel/harcamalar#ozet", "/panel/harcamalar"), null);
+  assert.equal(gezinmeHedefi("/panel/kasa?gun=1", "/panel/harcamalar"), "/panel/kasa");
 });
 
 // ---------------------------------------------------------------- ses işleme ve ElevenLabs tanımı

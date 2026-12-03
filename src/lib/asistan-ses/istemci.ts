@@ -156,3 +156,60 @@ const ARAC_ETIKETLERI: Record<string, string> = {
 export function sesAracEtiketi(ad: string): string {
   return ARAC_ETIKETLERI[ad] ?? ad.replace(/_/g, " ").slice(0, 40);
 }
+
+/**
+ * Bu tarayıcıda sesli görüşme açılabilir mi. Mikrofonun örnekleme hızı kısıtı desteklenmiyorsa (ör. Firefox) ElevenLabs
+ * kitaplığı yeniden örnekleme modülünü üçüncü taraf bir adresten (cdn.jsdelivr.net) yükler: CSP bunu engeller ve
+ * panelin kendi kökeninden sunulmuyor. Bu tarayıcılarda "Sesli başlat" çizilmez, görüşme yazılı sürer
+ */
+export function sesliDestekli(md: Pick<MediaDevices, "getSupportedConstraints"> | undefined | null): boolean {
+  try {
+    return typeof md?.getSupportedConstraints === "function" && md.getSupportedConstraints().sampleRate === true;
+  } catch {
+    return false;
+  }
+}
+
+export const MIKROFON_HATA_METINLERI = {
+  izin: "Mikrofon izni verilmedi. Tarayıcının site ayarlarından bu panele mikrofon izni verin ya da yazarak sorun.",
+  yok: "Mikrofon bulunamadı. Bir mikrofon bağlayıp yeniden deneyin ya da yazarak sorun.",
+  mesgul: "Mikrofon şu an başka bir uygulamada kullanılıyor. Onu kapatıp yeniden deneyin ya da yazarak sorun.",
+} as const;
+
+/** Mikrofon hatasının sade metni (getUserMedia'nın hata adları); mikrofonla ilgili değilse null */
+export function mikrofonHataMetni(e: unknown): string | null {
+  const ad = e && typeof e === "object" && "name" in e ? String((e as { name: unknown }).name) : "";
+  if (ad === "NotAllowedError" || ad === "SecurityError" || ad === "PermissionDeniedError") return MIKROFON_HATA_METINLERI.izin;
+  if (ad === "NotFoundError" || ad === "OverconstrainedError" || ad === "DevicesNotFoundError") return MIKROFON_HATA_METINLERI.yok;
+  if (ad === "NotReadableError" || ad === "TrackStartError" || ad === "AbortError") return MIKROFON_HATA_METINLERI.mesgul;
+  return null;
+}
+
+/**
+ * Sesli görüşmeden ÖNCE mikrofon izni alınır ve akış hemen bırakılır: izin yoksa oturum ucu çağrılmaz (günlük
+ * görüşme hakkı düşmez) ve ekranda neden yazar. Sorun yoksa null, varsa sade metin
+ */
+export async function mikrofonIzniAl(md: Pick<MediaDevices, "getUserMedia"> | undefined | null): Promise<string | null> {
+  if (!md || typeof md.getUserMedia !== "function") return MIKROFON_HATA_METINLERI.yok;
+  try {
+    const akis = await md.getUserMedia({ audio: true });
+    for (const t of akis.getTracks()) t.stop();
+    return null;
+  } catch (e) {
+    return mikrofonHataMetni(e) ?? MIKROFON_HATA_METINLERI.izin;
+  }
+}
+
+/**
+ * Sesli asistanın açtığı yolun adres kısmı (pano bu gezintide kapanmasın diye işaret). Şimdiki ekranla aynıysa (yalnız
+ * sorgu ya da çapa değişiyor) null: adres değişmez, işaret kurulursa sonraki gezintide pano kapanmazdı
+ */
+export function gezinmeHedefi(yol: string, simdiki: string): string | null {
+  let hedef: string;
+  try {
+    hedef = new URL(yol, "https://panel.invalid").pathname;
+  } catch {
+    return null;
+  }
+  return hedef === simdiki ? null : hedef;
+}

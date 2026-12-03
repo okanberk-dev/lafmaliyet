@@ -4,6 +4,10 @@ import type { FormAlani } from "@/lib/asistan-ses/istemci-araclari";
  * Sesli asistanın istemci araçlarının tarayıcı işleri (kurallar src/lib/asistan-ses/istemci-araclari.ts'te). Yalnız
  * sayfanın içeriğine (`main#icerik`) bakar; asistanın kendi penceresine ve kenar çubuğuna dokunmaz. Alana yazmak dışında
  * hiçbir şey yapmaz: formu göndermez, düğmeye basmaz, kaydetmez.
+ *
+ * Yazmak `input` ve `change` olayı gönderir; değişince kendiliğinden kaydeden bir alan (formun dışındaki seçim kutusu,
+ * onChange içinden sunucu eylemi) bu olayla kaydederdi. Bu yüzden yalnız Kaydet (gönder) düğmeli bir formun alanı
+ * yazılabilir sayılır (`formda`); `data-asistan-yazma="hayir"` işaretli alan ya da kapsayıcı da yazılmaz.
  */
 
 type Girdi = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -27,6 +31,14 @@ function etiketOf(el: Girdi): string {
   return (label || aria || bagli || yerTutucu || "").replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
+/** Alan Kaydet (gönder) düğmeli bir formun içinde mi; işaretli (`data-asistan-yazma="hayir"`) alan hiçbir zaman */
+function gonderilenFormda(el: Girdi): boolean {
+  if (el.closest('[data-asistan-yazma="hayir"]')) return false;
+  const f = el.form;
+  if (!f) return false;
+  return [...f.elements].some((x) => (x instanceof HTMLButtonElement && x.type === "submit") || (x instanceof HTMLInputElement && (x.type === "submit" || x.type === "image")));
+}
+
 /** Görünen sayfadaki form alanları (değerleri okunmaz) */
 export function gorunurFormAlanlari(): FormAlani[] {
   const kok = document.getElementById("icerik");
@@ -44,6 +56,7 @@ export function gorunurFormAlanlari(): FormAlani[] {
       ad: (el.name || el.id || "").slice(0, 80),
       etiket: etiketOf(el),
       salt: el.disabled || ("readOnly" in el && el.readOnly),
+      formda: gonderilenFormda(el),
     });
   }
   return out;
@@ -52,7 +65,8 @@ export function gorunurFormAlanlari(): FormAlani[] {
 /** Değeri React'in kontrollü girdisinin göreceği biçimde yazar (yerel setter + input ve change olayları); göndermez */
 export function alanaYaz(kimlik: number, deger: string): boolean {
   const el = sonAlanlar.get(kimlik);
-  if (!el || !el.isConnected) return false;
+  // Okumadan bu yana formdan çıkmış ya da işaretlenmiş alan da yazılmaz (olay onu kaydedebilir)
+  if (!el || !el.isConnected || !gonderilenFormda(el)) return false;
   if (el instanceof HTMLSelectElement) {
     const q = deger.trim().toLocaleLowerCase("tr-TR");
     const secenek = [...el.options].find((o) => o.value === deger || o.text.trim().toLocaleLowerCase("tr-TR") === q);

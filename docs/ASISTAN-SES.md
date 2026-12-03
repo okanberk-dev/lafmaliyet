@@ -328,9 +328,13 @@ doğrulandı ve **yeni uç eklenmedi**:
   olmazsa `data:` adresinden yükler. Panel bunun yerine kendi kökeninden verir (`public/asistan-ses/rawAudioProcessor.js`,
   `audioConcatProcessor.js`; `workletPaths`), bu yüzden `script-src` gevşemedi (`'unsafe-eval'`, `blob:`, `data:` yok).
   Kopyalar kurulu paketin `worklets/` dosyalarıyla aynıdır (test kilitler); paket güncellenince yeniden kopyalanır.
-- Bilinen sınır: mikrofonun örnekleme hızı kısıtını desteklemeyen tarayıcıda (Firefox) kitaplık yeniden örnekleme modülünü
-  cdn.jsdelivr.net'ten ister; CSP uygulanırken (CSP_ENFORCE=1) orada sesli görüşme açılmaz, yazılı çalışır. Hedef
-  tarayıcılar (iPhone Safari, Android Chrome, masaüstü Chrome / Safari / Edge) bu modülü istemez.
+- Üçüncü taraf betik yüklenmez: mikrofonun örnekleme hızı kısıtını desteklemeyen tarayıcıda (Firefox) kitaplık yeniden
+  örnekleme modülünü cdn.jsdelivr.net'ten isterdi. Bu modül panelin kökeninden sunulmuyor (paketi kurulu değil); bu yüzden
+  o tarayıcılarda "Sesli görüşmeyi başlat" hiç çizilmez, görüşme yazılı sürer (`istemci.ts` › `sesliDestekli`; test
+  kitaplığın bu koşulunu kilitler). Report-Only'de ihlal raporu düşmez, Hata kaydının CSP kararı bozulmaz. Hedef
+  tarayıcılar (iPhone Safari, Android Chrome, masaüstü Chrome / Safari / Edge) bu modülü istemez. Kalan küçük durum: çıkış
+  sesi için tarayıcı ajanın örnekleme hızında ses bağlamı açamazsa kitaplık aynı modülü yine ister; CSP uygulanırken o
+  görüşme "bağlanılamadı" ile düşer.
 - Permissions-Policy: mikrofon panelde `(self)` (değişmedi; `next.config.ts` › `PANEL_PERMISSIONS`), panel dışında kapalı.
 
 Başka yönerge gevşemedi.
@@ -361,6 +365,13 @@ ayrı bir adımda (PEL-3b) gelir; oturum ucu onlara zaten açıktır. Deneme mod
   ister; kanal **oturum yanıtındakidir** (mikrofon kapalıysa sunucu "yazili" döner, ekran "görüşme yazılı sürüyor" der).
   Sesli görüşme mikrofon kapalı başlar; "Basılı tutun ve konuşun" düğmesi basılıyken (fare, dokunma ya da klavyede Boşluk /
   Enter) mikrofon açılır, bırakınca kapanır. Açık yazılı görüşme varsa önce kapanır.
+- Sesli görüşmeden önce mikrofon izni alınır (akış hemen bırakılır): izin yoksa oturum ucu çağrılmaz, günlük görüşme hakkı
+  düşmez; ekranda "Mikrofon izni verilmedi…" (mikrofon yok ya da meşgulse ona göre) yazar. Bağlantı sırasında mikrofon
+  hatası olursa da aynı metin; genel "bağlanılamadı" değil.
+- Mikrofon ayarı açıkken kitaplık sekme açılınca önden yüklenir: iPhone Safari'nin ses kilidini açan dinleyicisi kitaplık
+  yüklenince kurulur ve "Sesli başlat" dokunuşundan önce hazır olmalıdır (yoksa ilk ses duyulmayabilir). Sekme kapalıyken
+  yine hiçbir şey yüklenmez.
+- Sesli sekme kalkarsa (Ayarlar'dan kapatıldı, şube değişti, karar okunamadı) pano Claude sohbetine döner; boş kalmaz.
 - Dinamik değişkenler oturum yanıtındaki `dinamikDegiskenler` aynen (`secret__oturum` dahil). Belirteç yalnız
   `Conversation.startSession`'a gider: ekranın durumuna, konsola ve tarayıcı deposuna yazılmaz; ham olay dinleyicileri
   (`onDebug`, `onIncomingEvent`, `onOutgoingEvent`) kullanılmaz (test kilitler; `src/lib/asistan-ses/istemci.ts`).
@@ -381,7 +392,7 @@ istek atmaz. Her aracın girdisi tarayıcıda zod'la doğrulanır; hata ajana k�
 | Araç | Ne yapar | Reddedilen |
 |---|---|---|
 | `sayfaAc({ yol })` | Panelin içindeki yolu Next yönlendiricisiyle açar (telefonda pano açık kalır) | `/panel` dışı her yol, dış adres, protokol, `//`, ters bölü, `..`, `/api`; rolün açamadığı ekran (`src/lib/roles.ts` › `openableHref`) |
-| `formDoldur({ alan, deger })` | Sayfanın içeriğindeki (`main#icerik`) görünen bir alana etiketi ya da adıyla yazar (yerel setter + `input` / `change` olayı: React'in kontrollü girdisi görür). **Kaydetmez**: sonuç "yazıldı (kaydedilmedi…)" ya da "alan bulunamadı" | Parola, gizli (hidden), dosya, onay kutusu ve seçenek düğmesi; adı / etiketi parola, PIN, kart, IBAN, kimlik no gibi olan alan; salt okunur ya da kapalı alan; birden çok eşleşme (adaylar söylenir) |
+| `formDoldur({ alan, deger })` | Sayfanın içeriğindeki (`main#icerik`) görünen ve **Kaydet (gönder) düğmeli bir formun içindeki** bir alana etiketi ya da adıyla yazar (yerel setter + `input` / `change` olayı: React'in kontrollü girdisi görür). **Kaydetmez**: sonuç "yazıldı (kaydedilmedi…)" ya da "alan bulunamadı" | Parola, gizli (hidden), dosya, onay kutusu ve seçenek düğmesi; adı / etiketi parola, PIN, kart, IBAN, kimlik no gibi olan alan; salt okunur ya da kapalı alan; **formun dışındaki ya da düğmesiz formdaki alan** (ör. değişince sunucu eylemiyle kendiliğinden kaydeden seçim kutusu: `change` olayı onu kaydederdi) ve `data-asistan-yazma="hayir"` işaretli alan / kapsayıcı; birden çok eşleşme (adaylar söylenir) |
 | `kartiGoster({ kartId })` | `data-kart-id`'li kartı (Panel asistanının onay kartı, sesli asistanın araç satırı) kaydırıp kısa süre vurgular | Bilinmeyen ya da biçimsiz kimlik ("bulunamadı") |
 
 **Dosya ekleme (belge okuma, plan §3.4)**: bu adımda yok, **PEL-3b'ye ertelendi**. Gerekçe: okuma hattı (`/api/foto`,

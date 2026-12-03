@@ -5,7 +5,19 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { istemciAraclari } from "@/lib/asistan-ses/istemci-araclari";
-import { baslatSecenekleri, kalanSure, oturumIste, oturumOzeti, SESLI_BAGLANTI_HATASI, sesAracEtiketi, type SesliKanal, type SesliSekme } from "@/lib/asistan-ses/istemci";
+import {
+  baslatSecenekleri,
+  kalanSure,
+  mikrofonHataMetni,
+  mikrofonIzniAl,
+  oturumIste,
+  oturumOzeti,
+  SESLI_BAGLANTI_HATASI,
+  sesAracEtiketi,
+  sesliDestekli,
+  type SesliKanal,
+  type SesliSekme,
+} from "@/lib/asistan-ses/istemci";
 import { cn } from "@/lib/utils";
 
 import { alanaYaz, gorunurFormAlanlari, kartiVurgula } from "./sesli-dom";
@@ -18,6 +30,10 @@ import { alanaYaz, gorunurFormAlanlari, kartiVurgula } from "./sesli-dom";
  * - Yazılı varsayılan: ilk soru gönderilince oturum ucundan `{ kanal: "yazili" }` ile imzalı adres alınır ve yalnız metin
  *   kipinde bağlanılır. Bas-konuş yalnız mikrofon ayarı açıkken: "Sesli başlat" sesli görüşmeyi açar (mikrofon kapalı
  *   başlar), düğme basılı tutulunca (fare, dokunma ya da Boşluk / Enter) mikrofon açılır. Kanal oturum yanıtındakidir.
+ * - Sesli başlamadan önce mikrofon izni alınır: izin yoksa oturum ucu çağrılmaz (günlük hak düşmez), ekranda nedeni yazar.
+ *   Mikrofonun örnekleme hızı kısıtını desteklemeyen tarayıcıda (Firefox) "Sesli başlat" yok (istemci.ts › sesliDestekli).
+ * - Mikrofon ayarı açıkken ElevenLabs kitaplığı sekme açılınca önden yüklenir: iPhone Safari'nin ses kilidini açan
+ *   dinleyicisi kitaplık yüklenince kurulur ve "Sesli başlat" dokunuşundan önce hazır olmalıdır (yoksa ilk ses duyulmaz).
  * - Görüşme `enCokSureSn` dolunca kapanır; pano kapanınca ya da sekmeden çıkılınca da kapanır (mikrofon açık kalmaz).
  * - Belirteç yalnız `Conversation.startSession`'a gider: durumda, konsolda ve tarayıcı deposunda yok (istemci.ts).
  * - İstemci araçları (sayfa aç, form doldur, kart göster) kaydetmez; yaptığı her şey sohbette kısa notla görünür.
@@ -35,7 +51,7 @@ interface Gorusme {
   setMicMuted(muted: boolean): void;
 }
 
-export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; sheet: boolean; onGezinme?: () => void }) {
+export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; sheet: boolean; onGezinme?: (yol: string) => void }) {
   const router = useRouter();
   const [satirlar, setSatirlar] = useState<Satir[]>([]);
   const [durum, setDurum] = useState<Durum>("bos");
@@ -56,6 +72,9 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const id = useId();
+  /** Bu tarayıcıda sesli görüşme açılabilir mi (bileşen yalnız tarayıcıda çizilir: next/dynamic, ssr: false) */
+  const [sesDestek] = useState(() => sesliDestekli(typeof navigator === "undefined" ? null : navigator.mediaDevices));
+  const sesliDugme = sesli.mikrofon && sesDestek;
 
   const ekle = useCallback((s: Satir) => setSatirlar((l) => [...l, s].slice(-80)), []);
 
@@ -82,6 +101,11 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
       void g?.endSession().catch(() => {});
     };
   }, []);
+
+  // iPhone Safari: kitaplık yüklenince kurulan ses kilidi dinleyicisi "Sesli başlat" dokunuşundan önce hazır olsun
+  useEffect(() => {
+    if (sesliDugme) void import("@elevenlabs/client").catch(() => {});
+  }, [sesliDugme]);
 
   // Kalan süre: her saniye; dolunca görüşme kapanır
   useEffect(() => {
@@ -116,7 +140,7 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
     const araclar = istemciAraclari({
       rol: sesli.rol,
       git: (yol) => {
-        onGezinme?.();
+        onGezinme?.(yol);
         router.push(yol);
       },
       alanlar: gorunurFormAlanlari,
@@ -174,9 +198,9 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
       if (ozet.kanal === "sesli") g.setMicMuted(true);
       if (istenen === "sesli" && ozet.kanal !== "sesli") ekle({ tur: "not", metin: "Mikrofon ayarı kapalı: görüşme yazılı sürüyor." });
       return g;
-    } catch {
+    } catch (e) {
       setDurum("bos");
-      setHata(SESLI_BAGLANTI_HATASI);
+      setHata(mikrofonHataMetni(e) ?? SESLI_BAGLANTI_HATASI);
       return null;
     }
   };
@@ -198,6 +222,13 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
 
   const sesliBaslat = async () => {
     if (durum === "baglaniyor") return;
+    // Önce mikrofon izni: yoksa oturum istenmez (günlük görüşme hakkı düşmez)
+    setHata(null);
+    const izin = await mikrofonIzniAl(navigator.mediaDevices);
+    if (izin) {
+      setHata(izin);
+      return;
+    }
     // Yazılı görüşme açıksa kapanır: sesli görüşme yeni bir oturumdur
     if (gorusmeRef.current) await bitir("Yazılı görüşme kapandı; sesli görüşme açılıyor.");
     await baslat("sesli");
@@ -236,11 +267,14 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
       <div ref={listRef} tabIndex={-1} aria-label="Sesli asistanla konuşma" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 focus:outline-none max-lg:space-y-5 max-lg:px-5 max-lg:pt-2">
         {!satirlar.length ? (
           <div className="space-y-2 text-[14px] leading-6 text-ink-soft max-lg:text-[16px] max-lg:leading-7">
-            <p>Sorunuzu yazın; asistan panelin rakamlarını araçlarla okuyup yanıtlar.{sesli.mikrofon ? " Sesli konuşmak için Sesli başlat'a basın, sonra düğmeyi basılı tutup konuşun." : ""}</p>
+            <p>
+              Sorunuzu yazın; asistan panelin rakamlarını araçlarla okuyup yanıtlar.
+              {sesliDugme ? " Sesli konuşmak için Sesli başlat'a basın, sonra düğmeyi basılı tutup konuşun." : sesli.mikrofon ? " Bu tarayıcıda sesli görüşme açılamıyor; yazarak sorabilirsiniz." : ""}
+            </p>
             <p className="text-[12.5px] leading-5 text-ink-mute max-lg:text-[14px]">
               {sesli.deneme ? "Deneme sürecinde. " : ""}
               {sesli.kapsamAdi ? `Yalnız ${sesli.kapsamAdi} şubesinin verisine bakar. ` : ""}
-              Hiçbir kaydı değiştirmez; bir alana yazarsa siz Kaydet&apos;e basmadan kaydedilmez. Görüşme en çok 10 dakika.
+              Hiçbir kaydı değiştirmez; yalnız Kaydet düğmeli formlara yazar ve siz Kaydet&apos;e basmadan kaydedilmez. Görüşme en çok 10 dakika.
             </p>
           </div>
         ) : null}
@@ -329,7 +363,7 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
             void gonder();
           }}
         >
-          {sesli.mikrofon && !sesliAcik ? (
+          {sesliDugme && !sesliAcik ? (
             <button
               type="button"
               onClick={() => void sesliBaslat()}

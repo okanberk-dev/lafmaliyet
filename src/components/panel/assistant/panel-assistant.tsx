@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
 import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
-import type { SesliSekme } from "@/lib/asistan-ses/istemci";
+import { gezinmeHedefi, type SesliSekme } from "@/lib/asistan-ses/istemci";
 import { useMediaQuery } from "@/components/ui/use-media";
 import type { OpCardState } from "@/lib/assistant/ops";
 import { restoreFollowups, splitFollowups } from "@/lib/assistant/followups";
@@ -171,12 +171,17 @@ function answerAnnouncement(text: string): string {
 
 export function PanelAssistant({ userId, branch, sesli = null }: { userId: number; branch?: string; sesli?: SesliSekme | null }) {
   const open = useAssistantOpen();
-  /** Sağ panonun sekmesi: Panel asistanı (Claude) ya da Sesli asistan (yalnız `sesli` doluyken) */
-  const [sekme, setSekme] = useState<"claude" | "sesli">("claude");
+  /** Seçilen sekme: Panel asistanı (Claude) ya da Sesli asistan */
+  const [secilenSekme, setSekme] = useState<"claude" | "sesli">("claude");
+  /**
+   * Etkin sekme: `sesli` yokken (Ayarlar'dan kapatıldı, şube değişti, karar okunamadı) her zaman Claude. Seçim durumda
+   * kalsa da pano boş kalmaz; sekme listesi ve sesli pano çizilmediği için geri dönülecek düğme de gerekmez
+   */
+  const sekme = sesli ? secilenSekme : "claude";
   /** Sesli asistan bir kez seçilince pano açık kaldıkça çizili kalır (sekme değişince görüşme kapanmaz) */
   const [sesliYuklendi, setSesliYuklendi] = useState(false);
-  /** Sesli asistanın açtığı ekran: telefonda pano bu gezintide kapanmaz */
-  const sesliGezinme = useRef(false);
+  /** Sesli asistanın açtığı ekranın adresi: telefonda pano yalnız bu adrese gelince kapanmaz (istemci.ts › gezinmeHedefi) */
+  const sesliGezinme = useRef<string | null>(null);
   const pathname = usePathname();
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadMessages(userId));
   /** Etkin sohbetin geçmişteki kimliği; "Yeni sohbet" yenisini açar */
@@ -298,11 +303,10 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
 
   // Telefonda başka bir ekrana geçilince (alt menü, yanıttaki bağlantı) sayfa kapanır; masaüstünde pencere açık kalır
   useEffect(() => {
-    // Sesli asistanın açtığı ekranda pano açık kalır (görüşme sürsün)
-    if (sesliGezinme.current) {
-      sesliGezinme.current = false;
-      return;
-    }
+    // Sesli asistanın açtığı ekranda pano açık kalır (görüşme sürsün); başka adrese geçilince işaret düşer
+    const hedef = sesliGezinme.current;
+    sesliGezinme.current = null;
+    if (hedef !== null && hedef === pathname) return;
     if (sheet) setAssistantOpen(false);
     // Yalnız adres değişince
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -747,8 +751,8 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
               <SesliAsistan
                 sesli={sesli}
                 sheet={sheet}
-                onGezinme={() => {
-                  sesliGezinme.current = true;
+                onGezinme={(yol) => {
+                  sesliGezinme.current = gezinmeHedefi(yol, window.location.pathname);
                 }}
               />
             </div>

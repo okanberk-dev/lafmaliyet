@@ -12,7 +12,10 @@ import { openableHref } from "@/lib/roles";
  *   protokol, "//" ile başlayan, ters bölü, "..", /api ve /panel dışı her yol reddedilir. Gezinti Next yönlendiricisiyle.
  * - `formDoldur({ alan, deger })`: o an görünen sayfadaki bir form alanına adı ya da etiketiyle yazar; Kaydet'e basmaz,
  *   formu göndermez. Parola, PIN, gizli (hidden), dosya, onay kutusu ve salt okunur alanlar ve adı/etiketi parola, PIN,
- *   kart ya da IBAN gibi olan alanlar reddedilir. Birden çok alan eşleşirse yazmaz, adayları söyler.
+ *   kart ya da IBAN gibi olan alanlar reddedilir. Yalnız Kaydet (gönder) düğmesiyle kaydedilen bir formun alanına yazar:
+ *   formun dışındaki alanlar (ör. değişince kendiliğinden kaydeden seçim kutuları) ve `data-asistan-yazma="hayir"`
+ *   işaretli alanlar reddedilir, çünkü yazınca giden değişiklik olayı onları kaydedebilir. Birden çok alan eşleşirse
+ *   yazmaz, adayları söyler.
  * - `kartiGoster({ kartId })`: panodaki ya da sayfadaki bilinen bir kartı (onay kartı, araç sonucu kartı;
  *   `data-kart-id`) kaydırıp vurgular.
  *
@@ -45,7 +48,7 @@ export const ISTEMCI_ARAC_TANIMLARI: readonly { name: IstemciAracAdi; descriptio
   {
     name: "formDoldur",
     description:
-      "O an ekranda görünen formdaki bir alana (etiketi ya da adıyla) değer yazar. KAYDETMEZ ve göndermez: kaydetmek için kişi Kaydet'e kendisi basar. Parola, PIN ve gizli alanlara yazmaz. Sonuç: 'yazıldı' ya da 'alan bulunamadı'.",
+      "O an ekranda görünen ve Kaydet düğmeli bir formdaki alana (etiketi ya da adıyla) değer yazar. KAYDETMEZ ve göndermez: kaydetmek için kişi Kaydet'e kendisi basar. Parola, PIN ve gizli alanlara, formun dışındaki (kendiliğinden kaydeden) seçimlere yazmaz. Sonuç: 'yazıldı' ya da 'alan bulunamadı'.",
     inputSchema: FORM_DOLDUR_SEMASI,
   },
   {
@@ -63,6 +66,7 @@ export const ARAC_METINLERI = {
   alanYok: "alan bulunamadı",
   alanYasak: "bu alana yazılamaz (parola, PIN, gizli ya da dosya alanı)",
   alanSalt: "bu alan değiştirilemiyor (salt okunur ya da kapalı)",
+  alanFormDisi: "bu alan değişince kendiliğinden kaydedilebilir (Kaydet düğmeli bir formun içinde değil); yazılmadı, kişi kendisi seçsin",
   alanBirdenCok: (adlar: string[]) => `birden çok alan eşleşti: ${adlar.join(", ")}; hangisi olduğunu sor`,
   gosterildi: "gösterildi",
   kartYok: "bulunamadı",
@@ -104,6 +108,11 @@ export interface FormAlani {
   etiket: string;
   /** readonly ya da disabled */
   salt: boolean;
+  /**
+   * Kaydet (gönder) düğmeli bir formun içinde mi. Değilse (formun dışındaki alan, düğmesiz form ya da
+   * `data-asistan-yazma="hayir"`) yazılmaz: değişiklik olayı alanı kendiliğinden kaydedebilir
+   */
+  formda: boolean;
 }
 
 /** Yazılamayan alan türleri */
@@ -138,15 +147,21 @@ export function alanYasakMi(a: Pick<FormAlani, "tur" | "ad" | "etiket">): boolea
  * İstenen alanı seçer: önce etiket ya da ad tam eşleşir, yoksa etiket/ad istenenle başlar ya da onu içerir. Birden çok
  * aday varsa seçmez. Yasak alanlar hiç aday sayılmaz ama tek eşleşen yasaksa "yasak" döner (ajan nedenini bilsin)
  */
-export function alanSec(alanlar: readonly FormAlani[], istenen: string): { tur: "bulundu"; alan: FormAlani } | { tur: "yok" } | { tur: "yasak" } | { tur: "salt" } | { tur: "birden-cok"; adlar: string[] } {
+export function alanSec(
+  alanlar: readonly FormAlani[],
+  istenen: string,
+): { tur: "bulundu"; alan: FormAlani } | { tur: "yok" } | { tur: "yasak" } | { tur: "form-disi" } | { tur: "salt" } | { tur: "birden-cok"; adlar: string[] } {
   const q = sadeMetin(istenen);
   if (!q) return { tur: "yok" };
   const adlari = (a: FormAlani) => [sadeMetin(a.etiket), sadeMetin(a.ad)].filter(Boolean);
   const tam = alanlar.filter((a) => adlari(a).some((x) => x === q));
   const yakin = tam.length ? tam : alanlar.filter((a) => adlari(a).some((x) => x.startsWith(q) || x.includes(q)));
   if (!yakin.length) return { tur: "yok" };
-  const yazilabilir = yakin.filter((a) => !alanYasakMi(a));
-  if (!yazilabilir.length) return { tur: "yasak" };
+  const izinli = yakin.filter((a) => !alanYasakMi(a));
+  if (!izinli.length) return { tur: "yasak" };
+  // Kaydet düğmeli formun dışındaki alan kendiliğinden kaydedebilir: hiç aday sayılmaz
+  const yazilabilir = izinli.filter((a) => a.formda);
+  if (!yazilabilir.length) return { tur: "form-disi" };
   if (yazilabilir.length > 1) return { tur: "birden-cok", adlar: yazilabilir.slice(0, 5).map((a) => a.etiket || a.ad) };
   const secilen = yazilabilir[0];
   if (secilen.salt) return { tur: "salt" };
@@ -164,7 +179,7 @@ export interface IstemciOrtami {
   rol: Role;
   /** Next yönlendiricisiyle gider */
   git: (yol: string) => void;
-  /** Görünen sayfadaki form alanları (asistanın kendi penceresi hariç) */
+  /** Görünen sayfadaki form alanları (asistanın kendi penceresi hariç; `formda` Kaydet düğmeli formda mı) */
   alanlar: () => FormAlani[];
   /** Alana değeri yazar (React'in kontrollü girdisi için doğru olayla); yazamazsa false */
   yaz: (kimlik: number, deger: string) => boolean;
@@ -201,6 +216,7 @@ export function istemciAraclari(o: IstemciOrtami): Record<IstemciAracAdi, AracIs
       const s = alanSec(o.alanlar(), alan);
       if (s.tur === "yok") return ARAC_METINLERI.alanYok;
       if (s.tur === "yasak") return ARAC_METINLERI.alanYasak;
+      if (s.tur === "form-disi") return ARAC_METINLERI.alanFormDisi;
       if (s.tur === "salt") return ARAC_METINLERI.alanSalt;
       if (s.tur === "birden-cok") return ARAC_METINLERI.alanBirdenCok(s.adlar);
       if (!o.yaz(s.alan.kimlik, deger)) return ARAC_METINLERI.alanYok;

@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.20.0 (3 Aralık 2026)
 
 **Asistan (sesli ve yazılı)**
-- Ayarlar › Asistan'dan açıldığında, panel asistanının sağ panosunda yeni bir "Sesli asistan" sekmesi var: soruyu yazarak (varsayılan) ya da mikrofon ayarı açıksa düğmeyi basılı tutup konuşarak sorabilirsiniz; rakamları panelden okur, bir ekranı açabilir ya da görünen bir forma yazabilir ama siz Kaydet'e basmadan hiçbir şey kaydedilmez. Görüşme en çok 10 dakika sürer. Deneme sürecinde yalnız yönetici ve yalnız deneme şubesinde görünür; personel hiçbir zaman görmez.
+- Ayarlar › Asistan'dan açıldığında, panel asistanının sağ panosunda yeni bir "Sesli asistan" sekmesi var: soruyu yazarak (varsayılan) ya da mikrofon ayarı açıksa düğmeyi basılı tutup konuşarak sorabilirsiniz; rakamları panelden okur, bir ekranı açabilir ya da görünen bir formun Kaydet düğmeli alanlarına yazabilir ama siz Kaydet'e basmadan hiçbir şey kaydedilmez; değişince kendiliğinden kaydeden seçimlere hiç dokunmaz. Görüşme en çok 10 dakika sürer. Deneme sürecinde yalnız yönetici ve yalnız deneme şubesinde görünür; personel hiçbir zaman görmez.
 
 ## 0.19.0 (3 Aralık 2026)
 
