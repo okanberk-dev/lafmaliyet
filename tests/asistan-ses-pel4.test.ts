@@ -90,7 +90,7 @@ function okuyucular(rol: Role, w: Dunya): EkOkuyucular {
       { tarih: "2026-11-22", tedarikci: "Ahmet Usta Avans", tutar: 41_234, odenmedi: true, vade: null, kaynak: "manual" },
     ],
     urunler: async () => URUNLER.map((u) => ({ ...u, fiyat: w.fiyatlar.get(u.id) ?? u.fiyat })),
-    kacak: async (ay) => ({
+    kacak: async (ay) => ay === "2026-10" ? { ay, durum: "sube-sec", sube: "", subeler: ["Doğu", "Batı"], rapor: null } : ({
       ay: ay ?? "2026-11",
       durum: "ok",
       sube: "Doğu",
@@ -605,6 +605,12 @@ test("receteler, kaçak, stok, zayi: okunur biçim ve adaylar", async () => {
   const kc = await oku("kacak_kayip");
   assert.equal(kc.veri.kacakTutariOkunur, "1.500 ₺");
   assert.deepEqual(kc.veri.enCokKacan, [{ malzeme: "Süt", eksikMiktar: 3.5, birim: "LT", tutar: 150, tutarOkunur: "150 ₺" }]);
+  assert.equal(kc.veri.subeler, undefined);
+  // "Tümü" seçiliyken birden çok kasa: şube sorulur, seçenekler gider
+  const kcSor = await oku("kacak_kayip", { ay: "2026-10" });
+  assert.deepEqual(kcSor.veri.subeler, ["Doğu", "Batı"]);
+  assert.match(String(kcSor.veri.durum), /hangi şube/);
+  assert.equal(kcSor.veri.kacakTutari, undefined);
   const st = await oku("hammadde_stok", { malzeme: "süt" });
   assert.deepEqual((st.veri.subeler as { kalemler: { malzeme: string }[] }[])[0].kalemler.map((x) => x.malzeme), ["Süt"]);
   const stAday = await oku("hammadde_stok", { malzeme: "sü" });

@@ -82,8 +82,11 @@ export interface KacakKalemi {
 /** Kaçak raporu (src/lib/kacak.ts; Marina'nın ay sonu sayımı) */
 export interface KacakOku {
   ay: string;
-  durum: "ok" | "asilpos-yok" | "sayim-yok" | "ay-bitmedi" | "baska-sube";
+  durum: "ok" | "asilpos-yok" | "sayim-yok" | "ay-bitmedi" | "sube-sec";
+  /** Raporun şubesi ("sube-sec"te boş) */
   sube: string;
+  /** "sube-sec": seçilebilecek şubeler; kullanıcıya hangisi sorulur */
+  subeler?: string[];
   rapor: {
     kacakToplam: number;
     fazlaToplam: number;
@@ -384,7 +387,7 @@ const KACAK_DURUM: Record<KacakOku["durum"], string> = {
   "asilpos-yok": "Bu şube AsilPOS'a geçmediği için tahmin yok",
   "sayim-yok": "Bu ay sayılmamış",
   "ay-bitmedi": "Ay bitmedi; ay sonu sayımı ay bitince",
-  "baska-sube": "Kaçak raporu yalnız tahmini stoğu olan şubede",
+  "sube-sec": "Kaçak raporu şube şube; hangi şubenin raporu isteniyor, sorun",
 };
 
 function kacakKayip(d: EkOkuyucular): SesAraci {
@@ -409,6 +412,7 @@ function kacakKayip(d: EkOkuyucular): SesAraci {
         ayAdi: monthLabel(k.ay),
         sube: ad(k.sube),
         durum: KACAK_DURUM[k.durum],
+        ...(k.subeler ? { subeler: k.subeler.map((x) => ad(x)) } : {}),
         ...(k.rapor
           ? {
               kacakTutari: r2(Math.abs(k.rapor.kacakToplam)),

@@ -116,7 +116,8 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
       return {
         ay: d.month,
         durum: d.state,
-        sube: d.state === "baska-sube" ? (d.selectedName ?? d.branchName) : d.branchName,
+        sube: d.branchName,
+        ...(d.state === "sube-sec" ? { subeler: (d.tills ?? []).map((t) => t.name) } : {}),
         rapor: d.report
           ? {
               kacakToplam: d.report.leakTotal,
