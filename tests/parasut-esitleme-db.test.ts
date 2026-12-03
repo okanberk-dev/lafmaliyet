@@ -640,6 +640,66 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.doesNotMatch(again.summary, /iade/);
   });
 
+  /** Faturaların ayını kapatır (Ayarlar › Dönem kapanışı); `at` kapanış anı: bundan önce açılan kayıt ayın rakamındadır */
+  async function closeMonth(month: string, at: Date) {
+    const value = { months: { [month]: { at: at.toISOString(), by: "Test" } } };
+    await db.insert(s.integrationState).values({ key: "donem.kapali", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  }
+  const KEPT = /dönemi kapalı olduğu için panelde silinmedi, ayın rakamı değişmedi/;
+  const keptLogs = () => db.select().from(s.activityLog).where(eq(s.activityLog.action, "Sistem · Kapalı aydaki fatura korundu"));
+
+  test("kapalı ay: Paraşüt'te iptal edilen, silinen ya da satış iadesi çıkan fatura silinmez, not düşülür; ay açılınca kalkar", async () => {
+    const day = daysAgo(3);
+    fake.bills.set("103", bill("103", { date: day, invoiceNo: "SUT2026000000103", amount: 500, vat: 50 }));
+    fake.bills.set("104", bill("104", { date: day, invoiceNo: "SUT2026000000104", amount: 700, vat: 70 }));
+    await run();
+    await db.insert(s.invoices).values([
+      { date: day, supplier: "Ayşe Yılmaz", category: "Diğer", amount: -1000, vat: -200, payable: -1200, source: "parasut", origin: "parasut", externalId: "201" },
+      { date: day, supplier: "ÖRNEK GIDA A.Ş.", category: "Diğer", amount: -500, vat: -100, payable: -600, source: "parasut", origin: "parasut", eInvoiceId: "802" },
+    ]);
+    // Kapanış kayıtlardan sonra: dördü de ayın rakamında
+    await closeMonth(day.slice(0, 7), new Date(Date.now() + 3_600_000));
+    const before = await rows();
+    assert.equal(before.length, 4);
+    fake.bills.get("103")!.itemType = "cancelled";
+    fake.bills.delete("104");
+    fake.bills.set("201", bill("201", { itemType: "refund", contact: CUSTOMER, date: day, invoiceNo: null, lines: [{ ...milk("201"), name: "Mağaza ürünü (KDV %20)", code: "LAF-MAGAZA-20" }] }));
+    fake.eInvoices.set("802", eInvoice("802", { type: "IADE", date: day, contactName: "ÖRNEK GIDA A.Ş.", fromVkn: "1234567891", net: 600 }));
+    await run();
+    const kept = await rows();
+    assert.deepEqual(
+      kept.map((x) => [x.id, x.payable, x.externalId]),
+      before.map((x) => [x.id, x.payable, x.externalId]),
+      "kapalı ayın kayıtları silinmedi, tutarları ve Paraşüt bağları yerinde",
+    );
+    for (const r of kept) {
+      assert.match(r.note ?? "", KEPT, `${r.supplier}: not düşüldü`);
+      assert.equal(r.needsReview, true);
+    }
+    assert.match(kept.find((x) => x.externalId === "103")!.note!, /Paraşüt'te iptal edildi/);
+    assert.match(kept.find((x) => x.externalId === "104")!.note!, /Paraşüt'te silindi/);
+    assert.match(kept.find((x) => x.externalId === "201")!.note!, /satış iadesi/);
+    assert.equal((await keptLogs()).length, 4, "işlem geçmişine birer kez yazıldı");
+    // Sonraki eşitleme notu ve işlem geçmişini çoğaltmaz
+    await run();
+    for (const r of await rows()) assert.equal((r.note ?? "").split("dönemi kapalı").length, 2, "not bir kez");
+    assert.equal((await keptLogs()).length, 4);
+    // Ay yeniden açılınca eşitleme kayıtları kaldırır
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    await run();
+    assert.deepEqual(await rows(), [], "ay açıkken dördü de kalktı");
+  });
+
+  test("kapalı ay: kapanıştan sonra düşmüş, karar bekleyen kayıt hesapta değil; Paraşüt'te kalkınca eşitleme kaldırır", async () => {
+    const day = daysAgo(3);
+    await closeMonth(day.slice(0, 7), new Date(Date.now() - 3_600_000));
+    await db.insert(s.invoices).values({ date: day, supplier: "Ayşe Yılmaz", category: "Diğer", amount: -1000, vat: -200, payable: -1200, source: "parasut", origin: "parasut", externalId: "201" });
+    fake.bills.set("201", bill("201", { itemType: "refund", contact: CUSTOMER, date: day, invoiceNo: null, lines: [{ ...milk("201"), name: "Mağaza ürünü (KDV %20)", code: "LAF-MAGAZA-20" }] }));
+    await run();
+    assert.deepEqual(await rows(), []);
+    assert.equal((await keptLogs()).length, 0);
+  });
+
   test("EA-9.4: Tedarikçiler'de kartı olandan gelen İADE e-faturası gider sayılmaz, elle incelensin diye ayrı listelenir", async () => {
     const [card] = await db.insert(s.suppliers).values({ name: "Sütaş", key: "sütaş", taxNumber: SUTAS.taxNumber }).returning();
     try {
