@@ -2864,11 +2864,14 @@ aynı adlı siteli ya da panelli kopyası). **Kasa hiçbir ürünü değiştirme
   `src/lib/asilpos/yerel-urunler.ts`) ve şubenin son listesini `integration_state` › `pos_yerel_urunler:<şube>`'ye yazar
   (`src/server/asilpos/yerel-urunler-kayit.ts`); daha eski anlı liste yenisini ezmez. Alan yoksa (eski kasa) saklanan liste
   kalır; bozuksa gün yine 200, liste yazılmaz, günlükte uyarı. Boş liste "yerel ürün yok" demektir. Göç yok.
-- **Ekran:** Ürünler › **Kasada var** (yalnız yönetici; düğme yalnız panele alınacak ya da bağlanacak ürün varken, sayıyla;
+- **Ekran:** Ürünler › **Kasada var** (`/panel/urunler/kasada`; yalnız yönetici; düğme yalnız panele alınacak ya da bağlanacak ürün varken, sayıyla;
   ⌘K'da "Kasada var, panelde yok"). Seçili şubenin (Tümü'de her kasalı şubenin) listesi panelle karşılaştırılır
   (`kasadaVarSatirlari`): bütün satır adları POS adı hafızasında bir ürüne ya da HİZMET'e bağlı ürün listede yok (sayılır);
-  ikizli ürün eylemsiz ("İkizi var": kasada yerel kopya gizlenince düşer); panelde aynı adlı ürün varsa **Bağla**; yoksa
-  **Panele al**. Kasanın geçiş raporundaki "Kasada var, panelde yok" satırları (siteden gelmiş, panelin şubeye listesinde
+  ikizli ürün eylemsiz ("İkizi var": satır adları Satışlar › Ürünle eşleştir'den ikizin panel ürününe bağlanınca düşer;
+  kasada yerel kopyayı gizlemek düşürmez, çünkü kasa gizli yerel ürünü de listeye koyar ve ikiz bilgisi gizlilikten
+  bağımsızdır: MARINA-İKİZ'den sonra Marina'da bu satırlar kalabilir); panelde aynı adlı ürün varsa **Bağla** (pasif ürün
+  "(pasif)" diye yazılır, onay penceresi uyarır); yoksa **Panele al** (panelde benzer adlı ürün varsa, "Magnolya" ↔
+  "Magnolia", pencere uyarır). Kasanın geçiş raporundaki "Kasada var, panelde yok" satırları (siteden gelmiş, panelin şubeye listesinde
   olmayanlar) aynı kartta, Site menüsü › Yalnız sitede bağlantısıyla. Liste gelmemiş şubede boş durum.
 - **Panele al** (`paneleAl`): ad (büyük harfli kasa adı sözcük başı büyük önerilir, değiştirilebilir), kategori (kasanın
   kategori adıyla aynı ya da benzer panel kategorisi; yoksa seçilir), boylar (iki adlıda M ve L, tek adlıda Tek;
@@ -2877,7 +2880,19 @@ aynı adlı siteli ya da panelli kopyası). **Kasa hiçbir ürünü değiştirme
   ürüne bağlanır. **Şube:** kasası menüyü siteden (sitesiz şubede kendisinden) alan şubede ürün o şubenin menüsüne girer
   (kasa panelin listesini okumaz, hiçbir şey değişmez); menüyü panelden de alan (geçiş dönemi ya da panel) şubede şubesiz
   açılır: menüye girseydi kasada aynı ürünün panelli ikizi açılırdı. Alınmaz: ikizli ürün, panelde aynı adla (boyu ne
-  olursa olsun) olan ürün, listede olmayan ürün, değişmiş satır adı. İşlem geçmişinde "Yeni ürün (kasadan)".
+  olursa olsun) olan ürün, listede olmayan ürün, değişmiş satır adı ve **POS adı hafızasında zaten bir ürüne ya da
+  HİZMET'e bağlı satır adı** (kilit altında yeniden okunur: hafızası yeni ürüne taşınır, aynı ürün ikiye bölünürdü; bayat
+  sayfa, iki sekme, Tümü'de iki şubenin aynı adı). Pencere yalnız bağsız satır adlarını gönderir; bir satırı bağlıysa
+  uyarır. Kasada Tükendi ya da gizli ürün panelde aktif açılır ama müşteri menüsünde (QR, `showOnMenu`) gösterilmez.
+  İşlem geçmişinde "Yeni ürün (kasadan)".
+- **Tuzla ve Marina:** POS adı hafızası tektir (şubeye göre değil). Panele al ve Bağla o adla gelmiş **her şubenin**
+  ürünsüz satırını bağlar; bildirim ve İşlem geçmişi "N tanesi başka şubenin" diye yazar. Öbür şubenin aynı adlı yerel
+  ürünü de bundan sonra "bağlı" sayılır ve onun listesinden düşer, ama ürün o şubenin menüsüne girmez ve fiyatı ilk
+  alındığı şubenin kasa fiyatıdır: öbür şubede satılıyorsa ürün kartından şubesi ve fiyatı eklenir.
+- **Kip geçişi:** menüyü siteden alan şubede Panele al ürünü o şubenin menüsüne koyar. Şube ileride karma ya da panel
+  kipine geçince kasa bu ürünü "Panelde var, kasada yok" diye açar ve yerel ürünün panelli ikizi olur (karma şubede
+  şubesiz açmanın gerekçesiyle aynı); geçişten önce kasanın geçiş raporundaki ikizler yerel kopya ile birleştirilir
+  (MARINA-İKİZ'deki gibi).
 - **Bağla** (`yereliBagla`): bağsız satır adları aynı adlı panel ürününe (M adı M'ye, L adı L'ye; tek adlıda o adın tek
   ürünü ya da Tek boyu); bulunamazsa Satışlar › Ürünle eşleştir'den elle. İşlem geçmişinde "Kasa ürünü bağlandı".
 - **Sürüm uyumu ve geri alma:** eski kasa alanı göndermez (ekran boş durum); eski panel alanı atar. Kod geri alınır,

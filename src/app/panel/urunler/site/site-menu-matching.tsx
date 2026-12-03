@@ -18,7 +18,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { dateTimeTR, num, tl } from "@/lib/format";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { CONFIDENCE_LABEL, type LinkSuggestion, type SiteGap } from "@/lib/site-menu/names";
-import { bulkNewFromSite, type NewFromSiteDraft } from "@/lib/site-menu/new-product";
+import { BULK_NEW_FROM_SITE_CHUNK, bulkNewFromSite, type NewFromSiteDraft } from "@/lib/site-menu/new-product";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, linkStatus, slotLabel, slotPriceMinor, toMinor, visibilityFromSite, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cn } from "@/lib/utils";
@@ -119,7 +119,8 @@ export function SiteMenuMatching({
   const [openFor, setOpenFor] = useState<string | null>(null);
   const draftOf = useMemo(() => new Map(drafts.map((d) => [d.siteMenuId, d])), [drafts]);
   // "Hepsini panelde aç ve bağla": ön dolumu eksiksiz kalemler (fiyat sitenin); atlananlar nedeniyle (HER-ÜRÜN)
-  const bulk = useMemo(() => bulkNewFromSite(drafts, items, products, pendingNew), [drafts, items, products, pendingNew]);
+  // Önerisi olan ya da sitede aynı adlı başka kalemi panelde bağlı olan kalem toplu açılmaz (çift ürün olurdu)
+  const bulk = useMemo(() => bulkNewFromSite(drafts, items, products, pendingNew, suggestions), [drafts, items, products, pendingNew, suggestions]);
   const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
   const [bulkOpen, setBulkOpen] = useState(false);
   /** Kalemin boş fiyatlarına önerilen panel ürünleri: "Ice Latte · M" */
@@ -171,12 +172,26 @@ export function SiteMenuMatching({
   function openAll() {
     if (!bulk.ready.length) return;
     start(async () => {
-      const res = await createAllProductsFromSite(bulk.ready.map((r) => ({ siteMenuId: r.siteMenuId, name: r.name, categoryId: r.categoryId, rows: r.rows.map((x) => ({ slot: x.slot, size: x.size })) })));
+      // Parça parça (sunucuda her istek en çok BULK_NEW_FROM_SITE_CHUNK kalem): uzun tek istek süre sınırına takılıp
+      // bildirimi kaybetmesin; bir parça düşerse o ana dek açılanlar yine yazılır
+      const created: { name: string }[] = [];
+      const skipped: { name: string; reason: string }[] = [];
+      let failed: string | null = null;
+      for (let i = 0; i < bulk.ready.length; i += BULK_NEW_FROM_SITE_CHUNK) {
+        const part = bulk.ready.slice(i, i + BULK_NEW_FROM_SITE_CHUNK);
+        const res = await createAllProductsFromSite(part.map((r) => ({ siteMenuId: r.siteMenuId, name: r.name, categoryId: r.categoryId, rows: r.rows.map((x) => ({ slot: x.slot, size: x.size })) })));
+        if (!res.ok) {
+          failed = res.error;
+          break;
+        }
+        created.push(...res.data.created);
+        skipped.push(...res.data.skipped);
+      }
       setBulkOpen(false);
-      if (!res.ok) return void toast.error(res.error);
-      const { created, skipped } = res.data;
       const why = skipped.length ? `Açılamayan ${num(skipped.length)}: ${skipped.map((x) => `${x.name} (${x.reason})`).join("; ")}` : null;
-      if (created.length) {
+      if (failed) {
+        toast.error(created.length ? `${num(created.length)} kalem açıldı, sonrası durdu: ${failed}` : failed, why ? { description: why } : undefined);
+      } else if (created.length) {
         toast.success(`${num(created.length)} kalem panelde açıldı ve bağlandı`, {
           description: why ?? "Fiyatlar sitenin; reçetelerini Ürünler'de girin (Reçete yok süzgeci).",
         });

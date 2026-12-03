@@ -134,18 +134,61 @@ export interface BulkNewFromSiteSkip {
   reason: string;
 }
 
+/** Toplu açmanın panel ürünü: ad, boy ve (varsa) site bağı; önerinin adı için kimlik */
+export interface BulkProduct {
+  id?: number;
+  name: string;
+  size: string;
+  link?: { siteMenuId: string } | null;
+}
+
+/**
+ * Toplu açmada kalemi atlatan site ve bağ durumu (HER-ÜRÜN inceleme düzeltmesi; ekran ve sunucu aynı kuralla). Toplu açma
+ * yalnız gerçekten panelde olmayan kalemi açar; tek tek pencere bunları ya uyarır ya da açmaz:
+ * - sitede menüden kaldırılmış (`archived`) ya da menüde değil (`onMenu: false`): açılsa şubesiz ürün olurdu;
+ * - Öneriler sekmesinde kaleme önerilen panel ürünü var (eski ad, benzer ad ya da aynı adın başka boyu: sitede tek boy
+ *   "Protein Shake", panelde "Protein Shake · L"): yenisini açmak eskisini bağsız bırakıp ürünü ikiye bölerdi;
+ * - sitede aynı adlı başka bir kalem panelde zaten bağlı (iki "Elma"dan biri): bağlar düzelmeden açılırsa aynı ürünün
+ *   reçetesiz kopyası olurdu (BAĞ-DÜZ).
+ */
+export function bulkSiteIssue(
+  siteMenuId: string,
+  items: readonly Pick<SiteMenuItem, "id" | "name" | "archived" | "onMenu">[],
+  products: readonly BulkProduct[],
+  suggestions: readonly { siteMenuId: string; productId: number }[],
+): string | null {
+  const item = items.find((i) => i.id === siteMenuId);
+  if (item?.archived) return "sitede menüden kaldırılmış; açılmaz";
+  if (item?.onMenu === false) return "sitede menüde değil; gerekiyorsa tek tek açın";
+  const byId = new Map(products.flatMap((p) => (p.id === undefined ? [] : [[p.id, p] as const])));
+  const suggested = suggestions.filter((sg) => sg.siteMenuId === siteMenuId).map((sg) => byId.get(sg.productId));
+  if (suggested.length) {
+    const names = suggested.map((p) => (p ? `${p.name} · ${p.size}` : "panel ürünü")).join(", ");
+    return `önerisi var: ${names}; aynı ürünse yenisini açmak yerine Öneriler sekmesinden bağlayın`;
+  }
+  const key = item ? menuNameKey(item.name) : "";
+  if (key) {
+    const twins = new Set(items.filter((i) => i.id !== siteMenuId && menuNameKey(i.name) === key).map((i) => i.id));
+    const bound = products.find((p) => p.link && twins.has(p.link.siteMenuId));
+    if (bound) return `sitede aynı adlı başka kalem (${bound.link!.siteMenuId}) panelde “${bound.name} · ${bound.size}” ürününe bağlı; önce bağları düzeltin, sonra tek tek açın`;
+  }
+  return null;
+}
+
 /**
  * "Hepsini panelde aç ve bağla" (HER-ÜRÜN): "Yalnız sitede" kalemlerinden ön dolumu eksiksiz olanlar, pencerede
  * değiştirilmeden açılacak hâliyle. Fiyat ve menü durumu sitenindir (değişmez). Atlanır (nedeniyle; tek tek pencereden
- * açılır): fiyatı olmayan, kategorisi tahmin edilemeyen, panelde aynı ad + boyda ürünü olan, aynı ad + boyda bekleyen
- * yeni ürün önerisi olan ve toplu listede aynı ad + boyu daha önce alan kalem. Sunucu her kalemi yine tek tek, kilit
- * altında aynı kuralla denetler.
+ * açılır ya da bağlanır): sitede menüden kaldırılmış ya da menüde olmayan, önerisi olan, sitede aynı adlı başka kalemi
+ * panelde bağlı olan (bulkSiteIssue), fiyatı olmayan, kategorisi tahmin edilemeyen, panelde aynı ad + boyda ürünü olan,
+ * aynı ad + boyda bekleyen yeni ürün önerisi olan ve toplu listede aynı ad + boyu daha önce alan kalem. Sunucu her kalemi
+ * yine tek tek, kilit altında aynı kuralla denetler.
  */
 export function bulkNewFromSite(
   drafts: readonly NewFromSiteDraft[],
-  items: readonly Pick<SiteMenuItem, "id" | "name">[],
-  products: readonly { name: string; size: string }[],
+  items: readonly Pick<SiteMenuItem, "id" | "name" | "archived" | "onMenu">[],
+  products: readonly BulkProduct[],
   pendingNew: readonly { name: string; size: PanelSize; by: string | null }[],
+  suggestions: readonly { siteMenuId: string; productId: number }[],
 ): { ready: BulkNewFromSiteRow[]; skipped: BulkNewFromSiteSkip[] } {
   const siteName = new Map(items.map((i) => [i.id, i.name]));
   const ready: BulkNewFromSiteRow[] = [];
@@ -155,15 +198,17 @@ export function bulkNewFromSite(
     const base = { siteMenuId: d.siteMenuId, siteName: siteName.get(d.siteMenuId) ?? d.name };
     const name = cleanName(d.name);
     const sizes = d.rows.map((r) => r.size);
-    const reason = !d.rows.length
-      ? "sitede fiyatı yok"
-      : d.categoryId === null
-        ? "kategorisi tahmin edilemedi; tek tek açıp kategorisini seçin"
-        : name.length < 2
-          ? "adı çok kısa"
-          : (newFromSiteTaken(name, sizes, products) ??
-            pendingProposalIssue(name, sizes, pendingNew, NEW_FROM_SITE_PENDING_THEN) ??
-            (claimed.some((c) => sizes.includes(c.size as PanelSize) && nameKey(c.name) === nameKey(name)) ? "toplu listede aynı ad ve boyda bir kalem daha var; tek tek açın" : null));
+    const reason =
+      bulkSiteIssue(d.siteMenuId, items, products, suggestions) ??
+      (!d.rows.length
+        ? "sitede fiyatı yok"
+        : d.categoryId === null
+          ? "kategorisi tahmin edilemedi; tek tek açıp kategorisini seçin"
+          : name.length < 2
+            ? "adı çok kısa"
+            : (newFromSiteTaken(name, sizes, products) ??
+              pendingProposalIssue(name, sizes, pendingNew, NEW_FROM_SITE_PENDING_THEN) ??
+              (claimed.some((c) => sizes.includes(c.size as PanelSize) && nameKey(c.name) === nameKey(name)) ? "toplu listede aynı ad ve boyda bir kalem daha var; tek tek açın" : null)));
     if (reason || d.categoryId === null) {
       skipped.push({ ...base, reason: reason ?? "kategorisi yok" });
       continue;
@@ -173,3 +218,9 @@ export function bulkNewFromSite(
   }
   return { ready, skipped };
 }
+
+/**
+ * Toplu açmanın bir isteğindeki en çok kalem: ekran listeyi bu büyüklükte parçalarla sırayla gönderir (her kalem kendi
+ * işleminde; uzun tek istek sunucunun süre sınırına takılıp bildirimi kaybetmesin)
+ */
+export const BULK_NEW_FROM_SITE_CHUNK = 10;

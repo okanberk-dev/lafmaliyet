@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 
 import {
   baglaHedefleri,
@@ -9,7 +9,7 @@ import {
   type PanelBoy,
   type SaklananYerelUrunler,
 } from "@/lib/asilpos/yerel-urunler";
-import { createPosMappingIndex } from "@/lib/calc/pos-paste";
+import { createPosMappingIndex, posMatchKey } from "@/lib/calc/pos-paste";
 import { cleanName, nameKey } from "@/lib/count-item";
 import { tl } from "@/lib/format";
 import { pendingProposalIssue } from "@/lib/recipe-change";
@@ -79,11 +79,26 @@ async function kasaUrunu(db: DB, branchId: string, kasaId: string) {
   return urun;
 }
 
-/** Satır adının hafızası ve o adla gelmiş ürünsüz satırların bağlanması (işlemin içinde); dönen: bağlanan satır sayısı */
-async function bindPosName(tx: Tx, posName: string, productId: number, storedNames: string[]): Promise<number> {
+/**
+ * Satır adının hafızası ve o adla gelmiş ürünsüz satırların bağlanması (işlemin içinde). POS adı hafızası tektir (şubeye
+ * göre değil): aynı adla gelmiş öbür şubenin ürünsüz satırları da bağlanır; dönen `diger` onların sayısıdır (bildirim
+ * söyler). Dönen: bağlanan satır sayısı
+ */
+async function bindPosName(tx: Tx, posName: string, productId: number, storedNames: string[], branchId: string): Promise<{ lines: number; diger: number }> {
   await writePosMapping(tx, posName, productId, false, storedNames);
-  return rematchPosSalesByName(tx, posName, { productId, isService: false });
+  const d = s.posDailySales;
+  const key = posMatchKey(posName);
+  const open = await tx
+    .select({ posName: d.posName, branchId: d.branchId })
+    .from(d)
+    .where(and(isNull(d.productId), eq(d.isService, false), ne(d.branchId, branchId)));
+  const diger = open.filter((r) => posMatchKey(r.posName) === key).length;
+  const lines = await rematchPosSalesByName(tx, posName, { productId, isService: false });
+  return { lines, diger: Math.min(diger, lines) };
 }
+
+/** POS adı hafızasında bir ürüne ya da HİZMET'e bağlı mı */
+const bagliMi = (m: { productId: number | null; isService: boolean } | undefined) => Boolean(m && (m.productId !== null || m.isService));
 
 export interface PaneleAlInput {
   branchId: string;
@@ -100,6 +115,10 @@ export interface PaneleAlResult {
   onMenu: boolean;
   /** Bağlanan geçmiş satır sayısı */
   lines: number;
+  /** Bunlardan öbür şubelerin satırı (POS adı hafızası tek; aynı adla gelen her şubenin ürünsüz satırı bağlanır) */
+  digerSube: number;
+  /** Kasada Tükendi ya da gizli: ürün panelin müşteri menüsünde (QR) gösterilmeden açıldı */
+  menudeGizli: boolean;
 }
 
 /**
@@ -108,11 +127,17 @@ export interface PaneleAlResult {
  * adlarla gelmiş ürünsüz satırlar da. Fiyat kasanın listesindendir. **Şube:** kasası menüyü siteden (ya da sitesiz şubede
  * kendisinden) alan şubede ürün o şubenin menüsüne girer (kasa panelin listesini okumaz, hiçbir şey değişmez). Kasası menüyü
  * panelden de alan şubede (geçiş dönemi ya da panel) ürün şubesiz açılır: menüye girseydi kasada aynı ürünün panelli ikizi
- * açılırdı; şubesi, kasa yerel ürünü panele bağlayabilince yazılır. İkizli ürün alınmaz (çift ürün olurdu)
+ * açılırdı; şubesi, kasa yerel ürünü panele bağlayabilince yazılır. İkizli ürün alınmaz (çift ürün olurdu); POS adı
+ * hafızasında zaten bir ürüne ya da HİZMET'e bağlı satır adı da (kilit altında okunur; hafızası yeni ürüne taşınır, aynı
+ * ürün ikiye bölünürdü). Kasada Tükendi ya da gizli ürün müşteri menüsünde (showOnMenu) gösterilmeden açılır. Hafıza
+ * tektir: aynı adla gelmiş öbür şubenin ürünsüz satırları da bağlanır (sonuçta `digerSube`).
  */
 export async function paneleAl(user: { name: string; id?: number }, input: PaneleAlInput, db: DB = getDb()): Promise<PaneleAlResult> {
   const urun = await kasaUrunu(db, input.branchId, input.kasaId);
-  if (urun.twin) throw new UserError(`“${urun.name}” kasada ${urun.twin.source === "panel" ? "panelden" : "siteden"} gelen “${urun.twin.name}” ile ikiz: panele alınırsa çift ürün olur. Önce kasada yerel kopya gizlenir (AsilPOS Uzaktan › Yerel ikizler)`);
+  if (urun.twin)
+    throw new UserError(
+      `“${urun.name}” kasada ${urun.twin.source === "panel" ? "panelden" : "siteden"} gelen “${urun.twin.name}” ile ikiz: panele alınırsa çift ürün olur. Satır adlarını Satışlar › Ürünle eşleştir'den ikizin panel ürününe bağlayın (kasada yerel kopyayı gizlemek bu satırı düşürmez)`,
+    );
   const name = cleanName(input.name);
   if (name.length < 2) throw new UserError("Ürün adı en az 2 harf olmalı");
   const rows = input.rows.map((r) => {
@@ -127,11 +152,21 @@ export async function paneleAl(user: { name: string; id?: number }, input: Panel
   const scope = await currentBranchScope();
   const [branch] = await db.select({ id: s.branches.id, active: s.branches.active }).from(s.branches).where(eq(s.branches.id, input.branchId)).limit(1);
   if (!branch?.active) throw new UserError("Şube bulunamadı ya da kapalı");
-  const mappings = createPosMappingIndex(await db.select().from(s.posMappings));
   const result = await db.transaction(async (tx) => {
     // Kilit sırası (src/server/menu/sale-items.ts): önce menü kilidi, sonra yeni ürün önerisinin kilidi
     await lockMenu(tx);
     await lockNewProducts(tx);
+    // İstenen satır adı zaten bir ürüne ya da HİZMET'e bağlıysa açılmaz: hafızası yeni ürüne taşınır, aynı ürün ikiye
+    // bölünürdü (bayat sayfa, iki sekme, Tümü'de iki şubenin aynı adı, adı değiştirilmiş istek). Kilit altında okunur
+    const mappings = createPosMappingIndex(await tx.select().from(s.posMappings));
+    const bagli = rows.find((r) => bagliMi(mappings.get(r.posName)));
+    if (bagli) {
+      const m = mappings.get(bagli.posName)!;
+      const hedef = m.productId !== null ? (await tx.select({ name: s.products.name, size: s.products.size }).from(s.products).where(eq(s.products.id, m.productId)).limit(1))[0] : undefined;
+      throw new UserError(
+        `Kasanın “${bagli.posName}” satırı panelde zaten ${m.isService ? "HİZMET'e" : hedef ? `“${hedef.name} · ${hedef.size}” ürününe` : "bir ürüne"} bağlı: Panele al yalnız bağsız satırları açar. Sayfayı yenileyin; aynı ürünse öbür satırı Satışlar › Ürünle eşleştir'den ona bağlayın`,
+      );
+    }
     const [category] = await tx.select({ id: s.categories.id }).from(s.categories).where(eq(s.categories.id, input.categoryId)).limit(1);
     if (!category) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
     const sizes = rows.map((r) => r.size);
@@ -142,27 +177,30 @@ export async function paneleAl(user: { name: string; id?: number }, input: Panel
     if (pending) throw new UserError(pending);
     const { kaynak } = await readMenuDurumu(tx, input.branchId);
     const onMenu = kaynak === "site";
+    // Kasada Tükendi ya da gizli ürün panelin müşteri menüsünde (QR) görünmesin; ürün yine aktif (satışları yazılır)
+    const menudeGizli = urun.hidden || !urun.active;
     const created: PaneleAlResult["created"] = [];
     let lines = 0;
+    let digerSube = 0;
     for (const r of rows) {
       const p = await insertProduct(tx, { name, size: r.size, categoryId: input.categoryId, price: r.price }, { changedBy: user.name, changedById: user.id ?? null, branches: onMenu ? [input.branchId] : [] });
+      if (menudeGizli) await tx.update(s.products).set({ showOnMenu: false }).where(eq(s.products.id, p.id));
       created.push({ productId: p.id, size: r.size, price: r.price });
-      lines += await bindPosName(tx, r.posName, p.id, mappings.storedNames(r.posName));
+      const b = await bindPosName(tx, r.posName, p.id, mappings.storedNames(r.posName), input.branchId);
+      lines += b.lines;
+      digerSube += b.diger;
     }
-    return { created, onMenu, lines };
+    return { created, onMenu, lines, digerSube, menudeGizli };
   });
   return result;
 }
 
 /** "Bağla": kasanın bağsız satır adları panelde aynı adla var olan ürünlere (baglaHedefleri); dönen: bağlanan ad ve satır sayısı */
-export async function yereliBagla(input: { branchId: string; kasaId: string }, db: DB = getDb()): Promise<{ names: { posName: string; product: string }[]; lines: number }> {
+export async function yereliBagla(input: { branchId: string; kasaId: string }, db: DB = getDb()): Promise<{ names: { posName: string; product: string }[]; lines: number; digerSube: number }> {
   const urun = await kasaUrunu(db, input.branchId, input.kasaId);
   const mappingRows = await db.select().from(s.posMappings);
   const index = createPosMappingIndex(mappingRows);
-  const acik = urun.posNames.filter((n) => {
-    const m = index.get(n);
-    return !(m && (m.productId !== null || m.isService));
-  });
+  const acik = urun.posNames.filter((n) => !bagliMi(index.get(n)));
   if (!acik.length) throw new UserError("Bu ürünün satırları zaten bağlı; sayfayı yenileyin");
   const urunler = await db.select({ id: s.products.id, name: s.products.name, size: s.products.size, active: s.products.active }).from(s.products);
   const key = nameKey(urun.name);
@@ -170,16 +208,21 @@ export async function yereliBagla(input: { branchId: string; kasaId: string }, d
   const eksik = hedef.find((h) => h.productId === null);
   if (eksik) throw new UserError(`“${eksik.posName}” için panelde aynı ad ve boyda ürün bulunamadı: Satışlar › Ürünle eşleştir'den elle bağlayın`);
   const byId = new Map(urunler.map((p) => [p.id, p]));
-  const lines = await db.transaction(async (tx) => {
+  const { lines, digerSube } = await db.transaction(async (tx) => {
     let n = 0;
-    for (const h of hedef) n += await bindPosName(tx, h.posName, h.productId!, index.storedNames(h.posName));
-    return n;
+    let diger = 0;
+    for (const h of hedef) {
+      const b = await bindPosName(tx, h.posName, h.productId!, index.storedNames(h.posName), input.branchId);
+      n += b.lines;
+      diger += b.diger;
+    }
+    return { lines: n, digerSube: diger };
   });
-  return { names: hedef.map((h) => ({ posName: h.posName, product: `${byId.get(h.productId!)!.name} · ${byId.get(h.productId!)!.size}` })), lines };
+  return { names: hedef.map((h) => ({ posName: h.posName, product: `${byId.get(h.productId!)!.name} · ${byId.get(h.productId!)!.size}` })), lines, digerSube };
 }
 
 /** İşlem geçmişinin satırı: "Papatya Çayı Tek 90 ₺ (Tuzla kasasından; menüde)" */
 export function paneleAlDetay(name: string, branchName: string, r: PaneleAlResult): string {
   const boylar = r.created.map((c) => `${c.size} ${tl(c.price)}`).join(", ");
-  return `${name} ${boylar} · ${branchName} kasasından${r.onMenu ? `; ${branchName} menüsünde` : "; şubesiz (kasa menüyü panelden de alıyor)"}${r.lines ? `; ${r.lines} geçmiş satır bağlandı` : ""}; reçete boş`;
+  return `${name} ${boylar} · ${branchName} kasasından${r.onMenu ? `; ${branchName} menüsünde` : "; şubesiz (kasa menüyü panelden de alıyor)"}${r.menudeGizli ? "; kasada Tükendi ya da gizli, müşteri menüsünde gösterilmiyor" : ""}${r.lines ? `; ${r.lines} geçmiş satır bağlandı${r.digerSube ? ` (${r.digerSube} tanesi başka şubenin)` : ""}` : ""}; reçete boş`;
 }

@@ -99,6 +99,10 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   ]);
   // Bağsız ürünün şubedeki fiyatı (panelin satırı; Ş-E4): şube seçiliyken kâr ve oran onunla, siteye bağlıdaki gibi
   const [scope, branchList, aliases] = await Promise.all([currentBranchScope(), listBranches(), loadProductAliases()]);
+  const selling = tillBranches(branchList);
+  // Kasada açılmış, panelde karşılığı olmayan ürünler (HER-ÜRÜN; kasa K7): düğmenin sayacı, seçimin kasaları. Ötekilerle
+  // birlikte başlar, düğmeye gelince beklenir (okunamazsa 0; reddetmez)
+  const kasadaVarSayaci = kasadaVarSayisi(selling.filter((b) => scope === ALL_BRANCHES || b.id === scope).map((b) => b.id));
   const panelPrices = scope === ALL_BRANCHES ? new Map<number, number>() : await loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>());
   const month = resolveMonth(sp.ay, model);
   // Ş-E9 (DS-1): sitesiz şube seçiliyken site öğeleri yok (Site menüsü düğmesi, site işaretleri, Yeni ürün'ün "Müşteri
@@ -114,9 +118,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   const linkOf = new Map(site.links.map((l) => [l.productId, l]));
   const siteItems = site.snapshot.at ? site.snapshot.items : null;
 
-  const selling = tillBranches(branchList);
-  // Kasada açılmış, panelde karşılığı olmayan ürünler (HER-ÜRÜN; kasa K7): düğmenin sayacı, seçimin kasaları (okunamazsa 0)
-  const kasadaVar = await kasadaVarSayisi(selling.filter((b) => scope === ALL_BRANCHES || b.id === scope).map((b) => b.id));
+  const kasadaVar = await kasadaVarSayaci;
   const branchName = new Map(branchList.map((b) => [b.id, b.name]));
   const NO_ITEM: ItemMembership = { saleItemId: null, bound: false, branches: [] };
   const allRows: ProductRow[] = model.products.map((pc) => {

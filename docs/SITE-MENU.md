@@ -90,11 +90,19 @@ siteye ulaşılamıyorsa hiçbir ürün açılmaz. İstek sürerken pencere kapa
 testler `tests/site-urun-acma.test.ts` ve `tests/site-urun-acma-db.test.ts` (sahte siteyle).
 **Hepsini panelde aç ve bağla** (HER-ÜRÜN, 3 Aralık 2026): "Yalnız sitede" kartının başlığında, ön dolumu eksiksiz en az
 iki kalem varken. Onay penceresi açılacak kalemleri ad, boy, sitenin fiyatı ve kategori tahminiyle listeler; fiyat hiçbir
-yerde değişmez. Atlananlar nedeniyle yazar ve tek tek pencereden açılır: kategorisi tahmin edilemeyen, sitede fiyatı
-olmayan, panelde aynı ad + boyda ürünü ya da bekleyen yeni ürün önerisi olan, toplu listede aynı ad + boyu daha önce alan
-kalem (`src/lib/site-menu/new-product.ts` › `bulkNewFromSite`). Eylem (`createAllProductsFromSite`, en çok 40 kalem)
-sitenin listesini bir kez çeker ve her kalemi `createLinkedProducts`'ın çekirdeğiyle kendi işleminde ve kilidinde açar:
-açılamayan atlanır, nedeni bildirimde; öbürleri açılır. İşlem geçmişinde her kalem için "Yeni ürün (siteden, toplu)".
+yerde değişmez. Atlananlar nedeniyle yazar ve tek tek pencereden açılır ya da bağlanır: sitede menüden kaldırılmış
+(`archived`) ya da menüde olmayan (`onMenu: false`; açılsa şubesiz ürün olurdu), **Öneriler sekmesinde önerisi olan**
+(eski ad, benzer ad ya da aynı adın başka boyu: sitede tek boy "Protein Shake", panelde "Protein Shake · L"; açılsa eski
+ürün bağsız kalır, reçetesiz ikinci ürün olurdu), **sitede aynı adlı başka kalemi panelde bağlı olan** (iki "Elma"dan
+biri), kategorisi tahmin edilemeyen, sitede fiyatı olmayan, panelde aynı ad + boyda ürünü ya da bekleyen yeni ürün önerisi
+olan, toplu listede aynı ad + boyu daha önce alan kalem (`src/lib/site-menu/new-product.ts` › `bulkNewFromSite`,
+`bulkSiteIssue`). **Ön koşul:** yanlış bağlar (BAĞ-DÜZ) düzeltilmeden bu düğmeye basılmaz; yanlış bağlı bir ürün öneri
+almaz ve kopyası açılabilir. Ekran listeyi 10'arlık parçalarla sırayla gönderir (`BULK_NEW_FROM_SITE_CHUNK`; uzun tek
+istek süre sınırına takılıp bildirimi kaybetmesin). Eylem (`createAllProductsFromSite`, istekte en çok 10 kalem)
+sitenin listesini bir kez çeker, öneri ve aynı ad kuralını panelin güncel ürünleriyle yeniden denetler
+(`unlinkedSuggestions`, ekranın Öneriler'iyle aynı) ve her kalemi `createLinkedProducts`'ın çekirdeğiyle kendi işleminde
+ve kilidinde açar: açılamayan atlanır, nedeni bildirimde; öbürleri açılır. İşlem geçmişinde her kalem için "Yeni ürün
+(siteden, toplu)".
 Testler `tests/her-urun.test.ts` ve `tests/site-urun-acma-db.test.ts`.
 **Satışlar'dan da açılır** (ÜE2, 1 Aralık 2026): site kaleminden gelen ürünsüz AsilPOS satırının "Ürünle eşleştir" penceresindeki
 "Panelde ürün aç (siteden)" aynı pencereyi (`SiteNewProductDialog`, `onCreated`: reçete kartına geçmez, satır yerinde kalır) ve aynı

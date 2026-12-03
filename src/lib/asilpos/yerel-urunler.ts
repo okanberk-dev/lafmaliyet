@@ -119,8 +119,10 @@ export interface KasadaVarSatiri {
   durum: Exclude<YerelDurum, "bagli">;
   /** Bağlanmamış satır adları */
   acik: string[];
-  /** "ayni-ad": aynı adlı panel ürünleri (boylarıyla) */
+  /** "ayni-ad": aynı adlı panel ürünleri (boylarıyla; pasifler de: ekran "pasif" yazar) */
   ayniAd: PanelUrunu[];
+  /** "yok": panelde benzer adlı ürünler ("Lotus Magnolya" ↔ "Lotus Magnolia"); Panele al penceresi uyarır */
+  benzer: PanelUrunu[];
 }
 
 /**
@@ -148,7 +150,9 @@ export function kasadaVarSatirlari(
     const key = nameKey(urun.name);
     const ayniAd = urunler.filter((p) => nameKey(p.name) === key);
     const durum = urun.twin ? "ikiz" : ayniAd.length ? "ayni-ad" : "yok";
-    satirlar.push({ branchId, urun, durum, acik, ayniAd });
+    const menuKey = menuNameKey(urun.name);
+    const benzer = durum === "yok" && menuKey ? urunler.filter((p) => similarNames(menuNameKey(p.name), menuKey)) : [];
+    satirlar.push({ branchId, urun, durum, acik, ayniAd, benzer });
   }
   return { satirlar, bagli };
 }
@@ -217,3 +221,6 @@ export function baglaHedefleri(
     return { posName, productId: hit?.id ?? null };
   });
 }
+
+/** Panel ürününün etiketi: "Ihlamur · Tek", pasifse "(pasif)" eklenir (Bağla pasif ürüne uyarısız bağlamasın) */
+export const panelUrunEtiketi = (p: Pick<PanelUrunu, "name" | "size" | "active">) => `${p.name} · ${p.size}${p.active ? "" : " (pasif)"}`;

@@ -14,7 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { baglaHedefleri, paneleAlTaslagi, type KasadaVarSatiri, type PanelBoy } from "@/lib/asilpos/yerel-urunler";
+import { baglaHedefleri, panelUrunEtiketi, paneleAlTaslagi, type KasadaVarSatiri, type PanelBoy } from "@/lib/asilpos/yerel-urunler";
 import { cleanName, nameKey } from "@/lib/count-item";
 import { dateTimeTR, num, tl } from "@/lib/format";
 import { bindLocalProduct, takeLocalProduct } from "@/server/actions/kasada-var";
@@ -42,7 +42,8 @@ const DURUM_ADI: Record<KasadaVarSatiri["durum"], string> = { yok: "Panelde yok"
 /**
  * Ürünler › "Kasada var, panelde yok" (HER-ÜRÜN; kasa K7): kasada açılmış, panelde karşılığı olmayan ürünler şube şube.
  * "Panele al" ürünü panelde açar (kasanın adı, fiyatı ve satır adlarıyla; reçete boş), "Bağla" aynı adlı panel ürününe
- * bağlar. İkizli ürünün eylemi yok (kasada yerel kopya gizlenince listeden düşer). Kasaya hiçbir şey yazılmaz.
+ * bağlar. İkizli ürünün eylemi yok: satır adları Satışlar › Ürünle eşleştir'den ikizin panel ürününe bağlanınca listeden
+ * düşer (kasada yerel kopyayı gizlemek düşürmez; gizli kopya da listede gelir). Kasaya hiçbir şey yazılmaz.
  */
 export function KasadaVar({ bolumler, categories, siteVisible }: { bolumler: KasadaVarBolum[]; categories: { id: number; name: string }[]; siteVisible: boolean }) {
   const [alFor, setAlFor] = useState<{ bolum: KasadaVarBolum; satir: KasadaVarSatiri } | null>(null);
@@ -58,7 +59,7 @@ export function KasadaVar({ bolumler, categories, siteVisible }: { bolumler: Kas
     setBaglaFor(null);
     if (!res.ok) return void toast.error(res.error);
     toast.success(`${baglaFor.satir.urun.name} bağlandı`, {
-      description: `${res.data.names.map((n) => `${n.posName} → ${n.product}`).join(", ")}${res.data.lines ? ` · ${num(res.data.lines)} geçmiş satır bağlandı` : ""}`,
+      description: `${res.data.names.map((n) => `${n.posName} → ${n.product}`).join(", ")}${res.data.lines ? ` · ${num(res.data.lines)} geçmiş satır bağlandı${res.data.digerSube ? ` (${num(res.data.digerSube)} tanesi başka şubenin)` : ""}` : ""}`,
     });
   }
 
@@ -95,8 +96,10 @@ export function KasadaVar({ bolumler, categories, siteVisible }: { bolumler: Kas
                       <span className="font-medium text-ink">{r.urun.name}</span>
                       <span className="block text-xs text-ink-mute">
                         {r.urun.category ?? "Kategorisiz"} · kasada {r.acik.join(", ")}
-                        {r.durum === "ikiz" && r.urun.twin ? ` · ${r.urun.twin.source === "panel" ? "panelden" : "siteden"} gelen “${r.urun.twin.name}” ile ikiz` : null}
-                        {r.durum === "ayni-ad" ? ` · panelde ${r.ayniAd.map((p) => `${p.name} · ${p.size}`).join(", ")}` : null}
+                        {r.durum === "ikiz" && r.urun.twin
+                          ? ` · ${r.urun.twin.source === "panel" ? "panelden" : "siteden"} gelen “${r.urun.twin.name}” ile ikiz; satır adlarını Satışlar › Ürünle eşleştir'den onun panel ürününe bağlayın`
+                          : null}
+                        {r.durum === "ayni-ad" ? ` · panelde ${r.ayniAd.map(panelUrunEtiketi).join(", ")}` : null}
                       </span>
                     </span>
                     <span className="text-xs text-ink-mute tabular">{fiyatlar(r.urun)}</span>
@@ -166,23 +169,32 @@ export function KasadaVar({ bolumler, categories, siteVisible }: { bolumler: Kas
 function baglaMetni(satir: KasadaVarSatiri): string {
   const ad = (id: number | null) => {
     const p = satir.ayniAd.find((x) => x.id === id);
-    return p ? `${p.name} · ${p.size}` : "bulunamadı (Satışlar › Ürünle eşleştir'den elle)";
+    return p ? panelUrunEtiketi(p) : "bulunamadı (Satışlar › Ürünle eşleştir'den elle)";
   };
-  const hedef = baglaHedefleri(satir.urun, satir.acik, satir.ayniAd).map((h) => `“${h.posName}” → ${ad(h.productId)}`);
-  return `${hedef.join(", ")}. Bu adla gelen gün sonu satırları (geçmişte ürünsüz kalanlar da) bu ürüne yazılır. Fiyat, menü ve kasa değişmez.`;
+  const hedefler = baglaHedefleri(satir.urun, satir.acik, satir.ayniAd);
+  const hedef = hedefler.map((h) => `“${h.posName}” → ${ad(h.productId)}`);
+  const pasif = hedefler.some((h) => satir.ayniAd.find((x) => x.id === h.productId)?.active === false);
+  return `${hedef.join(", ")}. Bu adla gelen gün sonu satırları (geçmişte ürünsüz kalanlar da, başka şubeninkiler de) bu ürüne yazılır. Fiyat, menü ve kasa değişmez.${
+    pasif ? " Dikkat: hedef ürün panelde pasif; satılıyorsa Ürünler'den yeniden açın." : ""
+  }`;
 }
 
 /** "Panele al" penceresi: ad (düzeltilebilir), kategori, boylar; fiyat kasanın */
 function PaneleAlDialog({ bolum, satir, categories, onClose }: { bolum: KasadaVarBolum; satir: KasadaVarSatiri; categories: { id: number; name: string }[]; onClose: () => void }) {
   const formId = useId();
-  const draft = useMemo(() => paneleAlTaslagi(satir.urun, categories), [satir, categories]);
+  // Yalnız bağsız satır adları açılır (bağlı ad gönderilirse sunucu reddeder: hafızası yeni ürüne taşınırdı)
+  const draft = useMemo(() => {
+    const d = paneleAlTaslagi(satir.urun, categories);
+    return { ...d, rows: d.rows.filter((r) => satir.acik.includes(r.posName)) };
+  }, [satir, categories]);
+  const bagliAdlar = satir.urun.posNames.filter((n) => !satir.acik.includes(n));
   const [name, setName] = useState(draft.name);
   const [categoryId, setCategoryId] = useState<number | null>(draft.categoryId);
   const [sizes, setSizes] = useState<PanelBoy[]>(draft.rows.map((r) => r.size));
   const [busy, setBusy] = useState(false);
   const clean = cleanName(name);
   const dup = new Set(sizes).size !== sizes.length;
-  const ready = !busy && clean.length >= 2 && categoryId !== null && !dup && nameKey(clean) !== "";
+  const ready = !busy && draft.rows.length > 0 && clean.length >= 2 && categoryId !== null && !dup && nameKey(clean) !== "";
   const close = () => {
     if (!busy) onClose();
   };
@@ -192,16 +204,25 @@ function PaneleAlDialog({ bolum, satir, categories, onClose }: { bolum: KasadaVa
     if (!ready || categoryId === null) return;
     setBusy(true);
     const res = await tryAction(
-      () => takeLocalProduct({ branchId: bolum.branchId, kasaId: satir.urun.id, name: clean, categoryId, rows: draft.rows.map((r, i) => ({ posName: r.posName, size: sizes[i] })) }),
+      () =>
+        takeLocalProduct({
+          branchId: bolum.branchId,
+          kasaId: satir.urun.id,
+          name: clean,
+          categoryId,
+          // Yalnız bağsız satırlar (draft.rows, satir.acik'ten)
+          rows: draft.rows.map((r, i) => ({ posName: r.posName, size: sizes[i] })),
+        }),
       { maybeSaved: true },
     );
     setBusy(false);
     if (!res) return;
     if (!res.ok) return void toast.error(res.error);
+    const r = res.data;
     toast.success(`${clean} panelde açıldı`, {
-      description: `${res.data.created.map((c) => `${c.size} ${money(c.price)}`).join(", ")}: kasanın fiyatı. ${res.data.onMenu ? `${bolum.branchName} menüsünde.` : "Şubesiz açıldı."}${
-        res.data.lines ? ` ${num(res.data.lines)} geçmiş satır bağlandı.` : ""
-      } Reçetesini ürün kartında girin.`,
+      description: `${r.created.map((c) => `${c.size} ${money(c.price)}`).join(", ")}: kasanın fiyatı. ${r.onMenu ? `${bolum.branchName} menüsünde.` : "Şubesiz açıldı."}${
+        r.menudeGizli ? " Kasada Tükendi ya da gizli olduğu için müşteri menüsünde gösterilmiyor." : ""
+      }${r.lines ? ` ${num(r.lines)} geçmiş satır bağlandı${r.digerSube ? `; ${num(r.digerSube)} tanesi başka şubenin (aynı adla geldi)` : ""}.` : ""} Reçetesini ürün kartında girin.`,
       action: { label: "Ürüne git", onClick: () => window.location.assign(productHref(res.data.created[0].productId)) },
     });
     onClose();
@@ -252,13 +273,29 @@ function PaneleAlDialog({ bolum, satir, categories, onClose }: { bolum: KasadaVa
             </div>
           ))}
         </div>
+        {bagliAdlar.length ? (
+          <Notice
+            tone="warn"
+            size="sm"
+            title="Bir satırı zaten bağlı"
+            text={`Kasanın “${bagliAdlar.join(", ")}” satırı panelde bir ürüne bağlı; yalnız öbürü açılır. Aynı ürünse açmak yerine Satışlar › Ürünle eşleştir'den onu da aynı ürüne bağlayın.`}
+          />
+        ) : null}
+        {satir.benzer.length ? (
+          <Notice
+            tone="warn"
+            size="sm"
+            title="Panelde benzer adlı ürün var"
+            text={`${satir.benzer.map(panelUrunEtiketi).join(", ")}. Aynı ürünse panele almak yerine Satışlar › Ürünle eşleştir'den ona bağlayın; yoksa çift ürün olur.`}
+          />
+        ) : null}
         <Notice
           tone="neutral"
           size="sm"
           title="Reçetesiz açılır"
           text={
             bolum.menuyeGirer
-              ? `Ürün ${bolum.branchName} menüsüne girer. Kasa menüyü siteden aldığı için kasada hiçbir şey değişmez. Reçeteyi ürün kartında girin.`
+              ? `Ürün ${bolum.branchName} menüsüne girer. Kasa menüyü siteden aldığı için kasada şimdilik hiçbir şey değişmez; şube ileride menüyü panelden almaya geçerse kasa bu ürünü yerel ürünün ikizi olarak açar (geçişte yerel kopya ona bağlanır). Reçeteyi ürün kartında girin.`
               : `Ürün şubesiz açılır: ${bolum.branchName} kasası menüyü panelden de alıyor, menüye girseydi kasada aynı ürünün ikizi açılırdı. Satışlar yine bu ürüne yazılır; reçeteyi ürün kartında girin.`
           }
         />

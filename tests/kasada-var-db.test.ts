@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -181,6 +181,8 @@ describe("Kasada var, panelde yok: veritabanında", { skip: !SERVER_URL && "KASA
     await refused({ branchId: "tuzla", kasaId: "01LATTE", name: "latte", categoryId: category, rows: [{ posName: "LATTE KASA M", size: "Tek" }] }, /“Latte · M” panelde zaten var/);
     await refused({ branchId: "tuzla", kasaId: "01YOK", name: "Yok", categoryId: category, rows: [{ posName: "YOK", size: "Tek" }] }, /kasanın son listesinde yok/);
     await refused({ branchId: "tuzla", kasaId: "01IHLAMUR", name: "Ihlamur 2", categoryId: category, rows: [{ posName: "BAŞKA AD", size: "Tek" }] }, /satır adı değişmiş/);
+    // Satır adı zaten bir ürüne bağlı: adı değiştirilmiş istek de reddedilir (hafızası yeni ürüne taşınır, ürün ikiye bölünürdü)
+    await refused({ branchId: "tuzla", kasaId: "01IHLAMUR", name: "Ihlamur 2", categoryId: category, rows: [{ posName: "IHLAMUR", size: "Tek" }] }, /“IHLAMUR” satırı panelde zaten “Ihlamur · Tek” ürününe bağlı/);
     assert.equal((await db.select({ id: s.products.id }).from(s.products)).length, before, "hiçbir ürün açılmadı");
   });
 
@@ -198,5 +200,44 @@ describe("Kasada var, panelde yok: veritabanında", { skip: !SERVER_URL && "KASA
     );
     const again = await actions.bindLocalProduct({ branchId: "tuzla", kasaId: "01LATTE" });
     assert.equal(again.ok, false);
+  });
+
+  test("Panele al: bağlı satır adı yeni ürüne taşınmaz; öbür şubenin aynı adlı satırı sayılır; kasada gizli ürün müşteri menüsünde gösterilmez", async () => {
+    const [ihlamur] = await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.name, "Ihlamur"));
+    // İki boylu üründe M adı başka adlı panel ürününe bağlı, L bağsız: ürün "yok" görünür; M yeniden istenirse reddedilir
+    await db.insert(s.posMappings).values({ posName: "NANE LİMON M", productId: ihlamur.id, isService: false });
+    const nane = urun("01NANE", "Nane Limon", { posNames: ["NANE LİMON M", "NANE LİMON L"], price: 95, priceL: 115 });
+    const adacayi = urun("01ADACAYI", "ADAÇAYI", { posNames: ["ADAÇAYI"], price: 85, hidden: true });
+    assert.equal(await kayit.saveYerelUrunler(db, "tuzla", liste("2026-12-04T21:00:00.000Z", [...items, nane, adacayi])), true);
+    const [tuzla] = await core.loadKasadaVar(["tuzla"], db);
+    assert.deepEqual(tuzla.satirlar.find((r) => r.urun.id === "01NANE")?.acik, ["NANE LİMON L"]);
+    const both = await actions.takeLocalProduct({
+      branchId: "tuzla",
+      kasaId: "01NANE",
+      name: "Nane Limon",
+      categoryId: category,
+      rows: [
+        { posName: "NANE LİMON M", size: "M" },
+        { posName: "NANE LİMON L", size: "L" },
+      ],
+    });
+    assert.equal(both.ok, false, JSON.stringify(both));
+    assert.match(!both.ok ? both.error : "", /“NANE LİMON M” satırı panelde zaten “Ihlamur · Tek” ürününe bağlı/);
+    const [kept] = await db.select({ productId: s.posMappings.productId }).from(s.posMappings).where(eq(s.posMappings.posName, "NANE LİMON M"));
+    assert.equal(kept.productId, ihlamur.id, "eşleşme yerinde");
+    assert.deepEqual(await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.name, "Nane Limon")), []);
+
+    // POS adı hafızası tek: Marina'nın aynı adlı ürünsüz satırı da bağlanır, bildirim söyler
+    await db.insert(s.posDailySales).values([
+      { date: "2026-12-02", posName: "ADAÇAYI", qty: 1, revenue: 85, branchId: "tuzla" },
+      { date: "2026-12-02", posName: "ADAÇAYI", qty: 3, revenue: 255, branchId: "marina" },
+    ]);
+    const res = await actions.takeLocalProduct({ branchId: "tuzla", kasaId: "01ADACAYI", name: "Adaçayı", categoryId: category, rows: [{ posName: "ADAÇAYI", size: "Tek" }] });
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.deepEqual(res.ok ? [res.data.lines, res.data.digerSube, res.data.menudeGizli] : null, [2, 1, true]);
+    const [p] = await db.select({ active: s.products.active, showOnMenu: s.products.showOnMenu }).from(s.products).where(eq(s.products.name, "Adaçayı"));
+    assert.deepEqual(p, { active: true, showOnMenu: false });
+    const [log] = await db.select({ detail: s.activityLog.detail }).from(s.activityLog).where(and(eq(s.activityLog.action, "Yeni ürün (kasadan)"), eq(s.activityLog.branchId, "tuzla"))).orderBy(desc(s.activityLog.id)).limit(1);
+    assert.match(log.detail ?? "", /müşteri menüsünde gösterilmiyor; 2 geçmiş satır bağlandı \(1 tanesi başka şubenin\)/);
   });
 });

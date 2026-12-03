@@ -7,8 +7,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.30.0 (3 Aralık 2026)
 
 **Ürünler: kasadaki ve sitedeki her ürün panelde**
-- Ürünler › Site menüsü › "Yalnız sitede"de "Hepsini panelde aç ve bağla" düğmesi var: listedeki ürünler sitenin adı ve fiyatıyla tek seferde panelde açılır ve bağlanır, fiyat hiçbir yerde değişmez. Kategorisi tahmin edilemeyen ya da panelde aynı adla olan ürün atlanır ve nedeni yazılır; onları tek tek açarsınız.
-- Kasada elle açılmış, panelde karşılığı olmayan ürünler (bitki çayları gibi) artık Ürünler'deki "Kasada var" düğmesiyle görünüyor. Kasa bu listeyi her gün sonunda gönderir (kasanın yeni sürümüyle). "Panele al" ürünü kasanın adı ve fiyatıyla panelde açar ve satışlarını ona bağlar, geçmişte eşleşmeden kalan satışlar da bağlanır. Panelde aynı adla varsa "Bağla" yeterli. Kasada kopyası (ikizi) olan ürün buradan alınmaz.
+- Ürünler › Site menüsü › "Yalnız sitede"de "Hepsini panelde aç ve bağla" düğmesi var: listedeki ürünler sitenin adı ve fiyatıyla tek seferde panelde açılır ve bağlanır, fiyat hiçbir yerde değişmez. Kategorisi tahmin edilemeyen, panelde aynı adla ya da başka adla (Öneriler'de) karşılığı olan, sitede menüden kaldırılmış ürün atlanır ve nedeni yazılır; onları tek tek açar ya da bağlarsınız.
+- Kasada elle açılmış, panelde karşılığı olmayan ürünler (bitki çayları gibi) artık Ürünler'deki "Kasada var" düğmesiyle görünüyor. Kasa bu listeyi her gün sonunda gönderir (kasanın yeni sürümüyle). "Panele al" ürünü kasanın adı ve fiyatıyla panelde açar ve satışlarını ona bağlar, geçmişte eşleşmeden kalan satışlar da bağlanır. Panelde aynı adla varsa "Bağla" yeterli. Kasada kopyası (ikizi) olan ya da satışı zaten başka bir ürüne bağlı olan ürün buradan alınmaz; kasada tükendi ya da gizli olan ürün müşteri menüsünde gösterilmeden açılır.
 - Ürünler'deki "Şubesiz" sayısı artık listede gördüğünüz kadar: pasif ürünler yalnız "Pasifleri göster" açıkken sayılır.
 
 ## 0.29.0 (3 Aralık 2026)

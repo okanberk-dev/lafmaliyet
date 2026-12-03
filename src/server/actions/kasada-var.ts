@@ -54,7 +54,7 @@ export async function bindLocalProduct(input: { branchId: string; kasaId: string
     await logActivity(
       me,
       "Kasa ürünü bağlandı",
-      `${r.names.map((n) => `“${n.posName}” → ${n.product}`).join(", ")} · ${await branchName(data.branchId)} kasası${r.lines ? `; ${r.lines} geçmiş satır bağlandı` : ""}`,
+      `${r.names.map((n) => `“${n.posName}” → ${n.product}`).join(", ")} · ${await branchName(data.branchId)} kasası${r.lines ? `; ${r.lines} geçmiş satır bağlandı${r.digerSube ? ` (${r.digerSube} tanesi başka şubenin)` : ""}` : ""}`,
       { branchId: data.branchId },
     );
     refresh();
