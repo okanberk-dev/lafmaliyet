@@ -1,0 +1,93 @@
+// AsilPOS Uzaktan'ın fiyat ucu, saf kurallar (P7-a; src/lib/asilpos/uzaktan-fiyat.ts): gövdenin biçimi, "Yarın 05:00"ın
+// etiketi (gece "Bugün"), geçerlilik sınırları, kalemin görünümü ve özeti. Veritabanıyla uç tests/uzaktan-fiyat-db.test.ts.
+
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import { fiyatHatasi, fiyatOzeti, fiyatSurumu, gecerlilik, kalemGorunumu, kalemTutar, parseUzaktanIstek, yarin0500 } from "../src/lib/asilpos/uzaktan-fiyat";
+
+const actor = { email: "Selin@Ornek.Test", name: "Selin", role: "sahip" };
+
+describe("Uzaktan'ın fiyat ucu: saf kurallar", () => {
+  test("gövde: oku ve fiyat; bozuk JSON, bilinmeyen işlem, eksik alan", () => {
+    const oku = parseUzaktanIstek(JSON.stringify({ v: 1, op: "oku", branch: "marina", actor }));
+    assert.ok(oku.ok, "oku geçer");
+    assert.equal(oku.ok && oku.istek.actor.email, "selin@ornek.test", "e-posta küçük harfe");
+    assert.deepEqual(parseUzaktanIstek("{x").ok ? null : parseUzaktanIstek("{x"), { ok: false, hata: { status: 400, body: { error: "Gövde okunamadı", code: "bad_body" } } });
+    const op = parseUzaktanIstek(JSON.stringify({ v: 1, op: "sil" }));
+    assert.equal(!op.ok && op.hata.body.field, "op");
+    const base = { v: 1, op: "fiyat", requestId: "0b6f2c1e-7a3d-4e5f-8b9c-1d2e3f4a5b6c", branch: "marina", actor, item: { id: "211" }, set: { priceMinor: 7500 }, surum: "a1b2c3d4e5f6" };
+    assert.ok(parseUzaktanIstek(JSON.stringify(base)).ok);
+    assert.ok(parseUzaktanIstek(JSON.stringify({ ...base, item: { siteMenuId: "mnu-0001" }, effectiveFrom: "2026-12-04T05:00:00+03:00" })).ok);
+    for (const [bad, field] of [
+      [{ ...base, requestId: "x" }, "requestId"],
+      [{ ...base, set: { priceMinor: 0 } }, "set"],
+      [{ ...base, set: { priceMinor: 12.5 } }, "set"],
+      [{ ...base, surum: "kisa" }, "surum"],
+      [{ ...base, item: {} }, "item"],
+      [{ ...base, effectiveFrom: "yarin" }, "effectiveFrom"],
+      [{ ...base, branch: "Marina!" }, "branch"],
+    ] as const) {
+      const r = parseUzaktanIstek(JSON.stringify(bad));
+      assert.equal(!r.ok && r.hata.body.field, field, JSON.stringify(bad));
+    }
+  });
+
+  test("Yarın 05:00: gece 05:00'ten önce aynı sabah (Bugün), gündüz ertesi sabah (Yarın)", () => {
+    assert.deepEqual(yarin0500(new Date("2026-12-02T22:50:00Z")), { iso: "2026-12-03T05:00:00+03:00", etiket: "Bugün 05:00 (3 Ara)" });
+    assert.deepEqual(yarin0500(new Date("2026-12-03T09:00:00Z")), { iso: "2026-12-04T05:00:00+03:00", etiket: "Yarın 05:00 (4 Ara)" });
+    assert.equal(yarin0500(new Date("2026-12-31T12:00:00Z")).etiket, "Yarın 05:00 (1 Oca)");
+  });
+
+  test("geçerlilik: yok Hemen (saniyeye yuvarlı), 5 dakika geçmiş ve 90 gün sınırı", () => {
+    const now = new Date("2026-12-03T09:00:00.700Z");
+    assert.deepEqual(gecerlilik(null, now), { ok: true, iso: "2026-12-03T09:00:00.000Z", hemen: true });
+    assert.deepEqual(gecerlilik("2026-12-04T05:00:00+03:00", now), { ok: true, iso: "2026-12-04T02:00:00.000Z", hemen: false });
+    assert.equal(gecerlilik("2026-12-03T08:56:00Z", now).ok, true, "4 dakika geçmiş: saat farkı payı");
+    assert.equal(gecerlilik("2026-12-03T08:54:00Z", now).ok, false);
+    assert.equal(gecerlilik("2027-03-10T00:00:00Z", now).ok, false);
+  });
+
+  test("kalemin görünümü: taban, kendi satırı, bekleyen, özet; özet satır sırasından bağımsız, değişince değişir", () => {
+    const now = new Date("2026-12-03T09:00:00Z");
+    const rows = [
+      { priceMinor: 6_000, priceMinorL: 0, effectiveFrom: "2026-12-01T02:00:00Z", createdBy: "Ali" },
+      { priceMinor: 7_500, priceMinorL: 10_000, effectiveFrom: "2026-12-04T02:00:00Z", createdBy: "Selin (Uzaktan)" },
+    ];
+    const k = { saleItemId: 211, siteMenuId: null, ad: "Tea", base: { priceMinor: 5_000, priceMinorL: 7_500 }, rows, engel: null, zamanEngeli: null };
+    const g = kalemGorunumu(k, now);
+    assert.deepEqual(
+      { ...g, surum: g.surum.length },
+      {
+        id: "211",
+        siteMenuId: null,
+        ad: "Tea",
+        kaynak: "panel",
+        tekBoy: false,
+        fiyat: { priceMinor: 6_000, priceMinorL: 7_500 },
+        kendi: true,
+        bekleyen: [{ effectiveFrom: "2026-12-04T02:00:00.000Z", priceMinor: 7_500, priceMinorL: 10_000, kim: "Selin (Uzaktan)" }],
+        surum: 12,
+        can: true,
+        zamanli: true,
+      },
+    );
+    assert.equal(fiyatSurumu(k.base, [...rows].reverse()), g.surum);
+    assert.notEqual(fiyatSurumu({ priceMinor: 5_100, priceMinorL: 7_500 }, rows), g.surum);
+    assert.notEqual(fiyatSurumu(k.base, rows.slice(0, 1)), g.surum);
+    const engelli = kalemGorunumu({ ...k, siteMenuId: "mnu-0080", engel: "Seçenek", zamanEngeli: "Ana" }, now);
+    assert.deepEqual([engelli.kaynak, engelli.can, engelli.zamanli], ["site", "Seçenek", "Seçenek"]);
+    assert.equal(kalemGorunumu({ ...k, zamanEngeli: "Ana" }, now).zamanli, "Ana");
+  });
+
+  test("kalem eşleşmesi, fiyat hatası ve özet metni", () => {
+    assert.equal(kalemTutar({ id: "211" }, { saleItemId: 211, siteMenuId: null }), true);
+    assert.equal(kalemTutar({ siteMenuId: "mnu-0001" }, { saleItemId: 5, siteMenuId: "mnu-0001" }), true);
+    assert.equal(kalemTutar({ siteMenuId: "mnu-0001", id: "5" }, { saleItemId: 5, siteMenuId: "mnu-0002" }), false, "site kimliği önce");
+    assert.equal(fiyatHatasi({}, false), "Yeni fiyatı girin");
+    assert.equal(fiyatHatasi({ priceMinorL: 100 }, true), "Ürün tek boy: L fiyatı yok");
+    assert.equal(fiyatHatasi({ priceMinor: 100 }, true), null);
+    const ozet = fiyatOzeti({ sube: "Marina", ad: "Tea", hemen: false, iso: "2026-12-04T02:00:00.000Z", onceki: { priceMinor: 5_000, priceMinorL: 7_500 }, sonraki: { priceMinor: 7_500, priceMinorL: 10_000 } });
+    assert.match(ozet, /^Marina · Tea: 4\sAralık 05:00'ten 50\s₺ \/ 75\s₺ → 75\s₺ \/ 100\s₺$/u);
+  });
+});

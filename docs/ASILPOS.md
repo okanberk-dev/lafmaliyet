@@ -2431,6 +2431,96 @@ kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat an
 değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın
 raporu, maliyet ucunda `id`).
 
+## Uzaktan'ın fiyat ucu (P7-a)
+
+3 Aralık 2026. Sahibin isteği: AsilPOS Uzaktan › Menü'de de fiyat değişsin; panelde değişince orada, orada değişince
+panelde. Fiyatın tek yazanı paneldir: Uzaktan'ın bulutu telefondan girilen fiyatı bu uca yazar, panel bugünkü yazım
+yollarından geçirir (gerekirse önce siteye), kasa fiyatı bugünkü yollarla alır (menü işareti, fiyat anı sayacı, gün
+açılışı). Tasarım `docs/planlar/k5-p7-tasarim.md`; Uzaktan'ın ekranı kasa deposunda K5. Çekirdek
+`src/server/asilpos/uzaktan-fiyat.ts`, saf kurallar `src/lib/asilpos/uzaktan-fiyat.ts`, uç
+`src/app/api/asilpos/uzaktan/menu/route.ts`.
+
+### İstek
+
+`POST /api/asilpos/uzaktan/menu`, JSON, gövde en çok 4 KB. İmza panelin her yerdeki kuralı (`x-laf-timestamp`,
+`x-laf-signature: v1=<hex>`, 300 sn); anahtar menü işaretinin ters yönüyle aynı: **`ASILPOS_UZAKTAN_PANEL_SECRET`**
+(değişimde `_ONCEKI` de kabul edilir). Anahtar kasaya hiç gitmez; bir kasanın (ortak ya da şube) anahtarıyla imzalı istek
+403 alır, gövde okunmaz. Uzaktan panelin adresini kendi projesinde bilir (`ASILPOS_PANEL_URL`, varsayılan canlı adres).
+
+Ortak alanlar: `{ "v": 1, "op": "oku" | "fiyat", "branch": "marina", "actor": { "email", "name", "role" } }`.
+`actor.role` Uzaktan'daki rol (`sahip` ya da `yonetici`; "yalnız görür" yazamaz); `actor.email` panelde **etkin bir
+yönetici** olmalı (panel her istekte yeniden denetler, Uzaktan'a güvenmez). Şube açık ve fiziksel olmalı.
+
+- **`oku`** (isteğe bağlı `item: { id } | { siteMenuId }` ile tek kalem): şubenin kalemleri. Her kalemde `id` (panelin
+  satış kalemi), `siteMenuId`, `ad`, `kaynak` (`site` | `panel`), `tekBoy`, `fiyat { priceMinor, priceMinorL }` (şu an
+  geçerli, kuruş), `kendi` (şubenin kendi fiyatı mı, yoksa tabanı mı izliyor), `bekleyen` (anı gelmemiş satırlar:
+  `effectiveFrom`, fiyatlar, `kim`), `surum` (kalemin şubedeki fiyat durumunun 12 haneli özeti), `can` (`true` ya da
+  neden), `zamanli` (`true` ya da neden). Yanıtta ayrıca `isaret` (şubenin menü işareti), `kasa` (kasanın son bildirdiği
+  `uygulanan`, `kip`, `at`; yoksa null), `home`, `yarin0500` ve `yarin0500Etiket` ("Yarın 05:00 (4 Ara)", gece 05:00'ten
+  önce "Bugün 05:00 (3 Ara)"). Maliyet, reçete ve kişisel veri gitmez.
+- **`fiyat`**: `requestId` (uuid), `item`, `set { priceMinor?, priceMinorL? }` (verilmeyen boy değişmez),
+  `effectiveFrom` (null ya da yok = **Hemen**; doluysa saat dilimli ISO, en çok 5 dakika geçmiş, en çok 90 gün ileri),
+  `surum` (okumadaki), `tabanOnay` (aşağıda). Yanıt: `degisti`, `mesaj`, `onceki`, `sonraki`, `effectiveFrom`, `hemen`,
+  `siteyeYazildi`, `isaret`, güncel `item`.
+
+### Yazım yolu
+
+| Kalem | Şube | Yol | Geçerlilik |
+| --- | --- | --- | --- |
+| Sitesiz (panel kalemi) | her şube, Tuzla dahil | panelin şube fiyatı satırı (`writePanelBranchPrice`, menü kilidi altında, özet yeniden denetlenir) | Hemen ya da bir andan |
+| Siteli | ana şube dışı (Marina) | önce sitenin şube fiyatı, sonra panelin kopyası (`writeBranchPrice`, görülen değerle) | Hemen ya da bir andan |
+| Siteli | ana şube (Tuzla) | taban: M sonra L, her biri önce site (`writeSalePrice`, kaynak "Uzaktan'dan") | yalnız Hemen (422 `home_timed`) |
+
+Tuzla'da siteli kalemin fiyatı sitenin kalemidir; site ana şubeye şube fiyatı yazdırmaz (zamanlı fiyat için sitede ayrı
+iş gerekir). Taban değişince değişen boyu kendi fiyatıyla tutmayan şube de etkilenir (yalnız M'si kendi olan satırın L'si
+tabanı izler; planlı "tabana dön" satırı da sayılır): `tabanOnay` yoksa 409 `taban_etkiler` ve
+`subeler: [{ id, ad }]` döner, kullanıcı onaylarsa aynı istek `tabanOnay: true` ile yeniden gönderilir. Bütün yollar
+şubenin menü işaretini oynatır (P4 taşıyıcıları siteye ve Uzaktan'a haber verir).
+
+**Kim ve geçmiş:** kişi panelin kullanıcısının adıdır, sonuna " (Uzaktan)" eklenir ("Selin Kaya (Uzaktan)"). Şube
+fiyatı satırında `created_by`, tabanın geçmişinde (`product_prices`) kaynak `uzaktan` ("Uzaktan'dan") ve `changed_by`;
+sitede yazımın `actor`'u. İşlem geçmişinde "Uzaktan'dan fiyat", şubeyle: "Marina · Tea: 4 Aralık 05:00'ten 50 ₺ / 75 ₺
+→ 75 ₺ / 100 ₺". Göç yok (kaynak alanında veritabanı kısıtı yok).
+
+**Çakışma:** `surum` tutmazsa hiçbir şey yazılmaz: 409 `stale` ve güncel `item` (Uzaktan "Panelde bu arada değişti"
+der; kullanıcı onaylarsa yeni `surum`la yeniden gönderir: son yazan kazanır, ama bilerek). Çekirdekler okumadan sonraki
+değişikliği de yakalar (`expectFrom`, menü kilidi).
+
+**Yeniden gönderim:** aynı `requestId` 48 saat içinde ilk **başarılı** yanıtı aynen döner, ikinci satır yazmaz
+(`integration_state` › `uzaktan_fiyat:<id>`; eski kayıtlar yeni istekte silinir). Başarısız istek saklanmaz: site
+kapalıyken aynı kimlikle sonra yeniden denenebilir. Hemen'de sitenin zaman aşımından sonra yeniden deneme, site ilk
+yazımı yapmışsa aynı fiyatla yeni bir an yazabilir (fiyat değişmez, geçmişte iki satır görünür). Aynı kimlik başka gövdeyle 409 `duplicate`; işlenmekteyse 409
+`in_progress` (2 dakikadan eskisi devralınır).
+
+### Hata kodları
+
+Gövde Uzaktan'ın menü işareti ucuyla aynı biçimde: `{ "error": "<Türkçe, ekranda gösterilir>", "code": "…", …ek }`.
+Hepsinde hiçbir şey yazılmamıştır (tek istisna: Tuzla'da M yazılıp L yazılamazsa `kismi: { priceMinor }` ve güncel
+`item` ile söylenir, İşlem geçmişine de düşer). Boyların panel satırları yazımdan önce denetlenir.
+
+| Durum | `code` | Ne zaman |
+| --- | --- | --- |
+| 405 | `method_not_allowed` | POST değil |
+| 503 | `not_configured` | Anahtar tanımsız ya da kısa; siteli kalemde site bağlantısı kurulu değil |
+| 503 | `panel_key_invalid` | Anahtar kasaların ortam anahtarıyla ya da sitenin anahtarıyla aynı |
+| 413 | `too_large` | Gövde 4 KB'tan büyük |
+| 401 | `unauthorized` | İmza tutmuyor |
+| 403 | `forbidden` | Kasanın anahtarıyla imzalı |
+| 400 | `bad_body`, `invalid` + `field` | Gövde okunamadı; alan biçimi (ör. `branch`: açık fiziksel şube değil) |
+| 403 | `not_admin` | Panelde etkin yönetici değil ya da Uzaktan'da sahip/yönetici değil |
+| 429 | `rate_limited` | E-posta başına saatte 60 yazım (sunucu örneği başına; asıl sayaç Uzaktan'da) |
+| 404 | `item_not_found` | Kalem bu şubenin menüsünde yok; kasada açılmış (kaynağı boş) ürünün panelde karşılığı yoktur, fiyatı kasanın kendi komutuyla değişir (Uzaktan bu ürünü panele göndermez). Marina'daki ikiz ürünlerde (yerel `TEA` ↔ siteli `Tea`) yalnız siteli olan panelde |
+| 409 | `stale` (+ `item`), `taban_etkiler` (+ `subeler`), `duplicate`, `in_progress` | Yukarıda; `stale` sitenin "bu arada değişti" yanıtında da |
+| 422 | `rule`, `home_timed` | Kural (0 ₺, tavan, tek boya L, geçmiş ya da 90 gün, seçenek kalemi); Tuzla siteli kalemde zamanlı |
+| 502 | `site` (+ `item`) | Siteli kalemde laffogato.net'e ulaşılamadı ya da reddetti; zaman aşımında site yazmış olabilir, aynı `requestId` ile yeniden denemek güvenli |
+| 500 | `server_error` | Beklenmeyen hata |
+
+### Dosyalar ve testler
+
+`tests/uzaktan-fiyat.test.ts` (saf: gövde, "Yarın 05:00" etiketi, geçerlilik, kalemin görünümü ve özeti) ve
+`tests/uzaktan-fiyat-db.test.ts` (gerçek Postgres ve sahte site: imza, yetki, oku, Marina siteli ve sitesiz yazım, Tuzla
+sitesiz zamanlı satır, Tuzla taban ve onay, yeniden gönderim, çakışma, site kapalı).
+
 ## Kasanın gün sonu fotoğrafı (1 Aralık 2026)
 
 **Neden.** Sahibin isteği (30 Kasım 2026, 23:00; GF1): "Gün sonu alınınca bilgisayardan da Pavo'nun fişinin fotosunu
