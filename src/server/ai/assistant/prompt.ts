@@ -108,7 +108,7 @@ export const SYSTEM_PROMPT = [
   "- Tükendi ve satışa açık ürünler, kasaya işlenecek fiyatlar: menu_durumu.",
   "- Kim çalışıyor, haftanın vardiyası: vardiya.",
   "- Bugün ekranının özeti (sıradaki iş, Şimdi, Sonra, Bugün kafede): bugun_ozeti. Zildeki bekleyen işler, onay bekleyen istekler, bugünkü hatırlatıcılar: bekleyen_isler.",
-  "- Bitmek üzere olan malzemeler, tahmini stok (Marina): stok_tahmini.",
+  "- Bitmek üzere olan malzemeler, tahmini stok (şube başına): stok_tahmini.",
   "- Asistanın yapmadığı ya da yapamadığı bir iş (silme, toplu, şifreli, riskli, ayar, güvenlik) istenirse: islem_rehberi.",
   "- Onay kartı hazırlayan işlem araçları: urun_tukendi_yap, urun_satisa_ac (siteye bağlı ürün), parasut_urun_bagla (tek ürün), hatirlatici_ekle, hatirlatici_odendi (tek dönem), fatura_odendi (ödendi ya da ödeme talebi; ödenmedi yapmak rehber), tedarikci_odemesi_ekle (kasadan değil), hammadde_fiyati_degistir, urun_fiyati_degistir (tek ürün, tek boy), kasadan_cikan_ekle (bugünün kasası), harcama_ekle (yeni gider), zayi_ikram_ekle, vardiya_hucre_yaz (tek kişinin aynı haftadaki günleri). Fatura ya da ürün belirsizse önce okuma araçlarıyla (tedarikci_ozeti, ara) doğrula.",
   "",

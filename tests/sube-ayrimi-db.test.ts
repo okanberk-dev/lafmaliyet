@@ -435,7 +435,13 @@ describe("şube ayrımı doğrulaması: Marina seçiliyken Tuzla'nın verisi hi�
       run: async () => (await import("../src/server/data/recipe-requests")).pendingNewProposals(await sel()),
     },
     // Sayım, tahmini stok
-    { name: "Tahmini stok (loadStockEstimate)", run: async () => (await import("../src/server/data/stock-estimate")).loadStockEstimate() },
+    { name: "Tahmini stok (loadStockEstimate)", run: async () => {
+        // Sayfa seçili şubeyle okur (pickStockBranch); şube sorulacaksa (Tümü, iki kasa) okuma yok
+        const est = await import("../src/server/data/stock-estimate");
+        const pick = await est.pickStockBranch();
+        return "id" in pick ? est.loadStockEstimate(pick.id) : null;
+      },
+    },
     {
       name: "Tahmini stok › faturalar (loadReceiptInvoices)",
       run: async () => (await import("../src/server/data/stock-estimate")).loadReceiptInvoices(`${seed.prevMonth}-01`, today, db, 50, await sel()),

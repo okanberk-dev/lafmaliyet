@@ -260,7 +260,7 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   geri almak için tablo düşürülür, yalnız öneriler kaybolur). "Kalan kalemleri 0 say" sayım satırlarını (`stock_counts`) yalnız boş yerlere yazar. Stok sayımı,
   faturalar, Paraşüt kalemleri ve bağlantıları, fiyat onayı, gün sonu satırları, zayi ve ikram, ay bazlı ayarlar ve
   Gelir-gider tablolarına hiçbir şey yazmaz; Gelir-gider'in mal maliyeti bugünkü yöntemle kalır.
-- Tahmini stok ve Kaçak raporu (Marina) aynen çalışır; aynı girdilerde defterin miktarı Tahmini stok'unkine eşittir (fark
+- Tahmini stok ve Kaçak raporu (şube başına) aynen çalışır; aynı girdilerde defterin miktarı Tahmini stok'unkine eşittir (fark
   yalnız reçete geçmişi, ürüne özel fire ve ayın fire oranından).
 - Kasa (AsilPOS), AsilPOS Uzaktan ve sitenin hiçbir sözleşmesi değişmedi. Site bağlantısı olmayan işletmede de aynı çalışır.
 - Defteri açılmış şube silinemez (Şubeler › sil, kayıt sayısına girer).

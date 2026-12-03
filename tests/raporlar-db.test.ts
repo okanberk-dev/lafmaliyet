@@ -31,6 +31,8 @@ describe("raporlar: veritabanında", { skip: !SERVER_URL && "RAPOR_TEST_DATABASE
   let compare: typeof import("../src/server/data/sube-karsilastirma");
   let labor: typeof import("../src/server/data/iscilik");
   let leak: typeof import("../src/server/data/kacak");
+  // Kaçak raporu şube başınadır (TUT-1 PR-7): bu testte kimse seçici seçmediğinden ("Tümü", iki kasa: şube sorulur) Marina'nın kapsamında okunur
+  const marinaLeak = async (month: string | null, now?: Date) => (await import("../src/server/branch-scope")).withBranchScope("marina", () => leak.loadLeakReport(month, now));
   let loss: typeof import("../src/server/data/kayip-onleme");
   let aliId = 0;
 
@@ -160,10 +162,10 @@ describe("raporlar: veritabanında", { skip: !SERVER_URL && "RAPOR_TEST_DATABASE
     // Kaçak raporu ayı kasanın gününden sayar (05:00'te döner), takvimden değil: ayın ilk gecesi 00:00–05:00 arası
     // takvim ayı bir ileridedir ve geçen takvim ayı henüz "bitmedi" (TA1)
     const current = businessDate().slice(0, 7);
-    const data = await leak.loadLeakReport(shiftMonth(current, -1));
+    const data = await marinaLeak(shiftMonth(current, -1));
     assert.equal(data.state, "asilpos-yok");
     assert.equal(data.report, null);
-    assert.equal((await leak.loadLeakReport(current)).state, "ay-bitmedi");
+    assert.equal((await marinaLeak(current)).state, "ay-bitmedi");
   });
 
   test("Kayıp önleme: kasa farkı sayana; Vardiya'dan çalışanlar; eski kasada iptal gelmiyor", async () => {
@@ -199,7 +201,7 @@ describe("raporlar: veritabanında", { skip: !SERVER_URL && "RAPOR_TEST_DATABASE
     ]);
     await db.insert(s.posDailySales).values({ date: `${K1}-10`, branchId: "marina", posName: "LATTE", productId: latte.id, qty: 20, revenue: 2_000 });
 
-    const data = await leak.loadLeakReport(K1, NOW);
+    const data = await marinaLeak(K1, NOW);
     assert.equal(data.state, "ok", `durum: ${data.state}`);
     assert.ok(data.report, "rapor var");
     assert.deepEqual(data.months, [K0, K1], "Marina'nın sayıldığı bitmiş aylar");
@@ -217,10 +219,10 @@ describe("raporlar: veritabanında", { skip: !SERVER_URL && "RAPOR_TEST_DATABASE
     );
     assert.ok(data.report.missingDays.includes(`${K1}-31`), "gün sonu gelmeyen günler (ayın son günü dahil) uyarıda: kaçak büyük görünebilir");
     // Kasım'ın başlangıcı yok (Ekim sonu sayılmadı): Kasım sayımı karşılaştırılamaz, sıfır kaçak da yazılmaz
-    const first = await leak.loadLeakReport(K0, NOW);
+    const first = await marinaLeak(K0, NOW);
     assert.deepEqual([first.state, first.report?.lines.length, first.report?.noEstimate, first.report?.leakTotal], ["ok", 0, 1, 0]);
     // Ayın sayımı girilmemişse rapor değil "sayım yok"
     await db.delete(s.stockCounts).where(eq(s.stockCounts.month, K1));
-    assert.equal((await leak.loadLeakReport(K1, NOW)).state, "sayim-yok");
+    assert.equal((await marinaLeak(K1, NOW)).state, "sayim-yok");
   });
 });

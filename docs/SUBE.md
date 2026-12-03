@@ -211,8 +211,8 @@ ve kipleri yazar, dosya adı şubeyle biter.
 görünümüyle (`loadModel({ scope: şube })`; Gelir-gider'de o şube seçiliyken görünen rakamlar). 27 Kasım'dan beri Şube
 karşılaştırma, İşçilik / ciro ve Bugün'ün "Şubelerde gün" kartı **Şubeleri yan yana** alanının kipiyle: varsayılan yalnız
 seçili şube, "Yan yana" kipinde bütün şubeler ([parça 6](#alanlar-şubeleri-yan-yana-i̇şletme-geneli-giderler-dışa-aktarım-parça-6)). **Kayıp önleme** 27 Kasım'dan beri seçimle
-okur, **Kaçak raporu** yalnız Marina ya da "Tümü" seçiliyken (tahmini stoğun şubesi; öbür şubede "Bu şube için tahmini
-stok yok"): [Şube ayrımı › Ayarsız sızıntılar](#ayarsız-sızıntılar-parça-2).
+okur, **Kaçak raporu** seçili şubenin (Tuzla ve Marina aynı kuralla, kendi verisiyle; "Tümü"de ya da online kanalda iki
+kasa açıkken şube sorulur; geçiş günü olmayan şubede "Bu şube için tahmini stok yok"): [Şube ayrımı › Ayarsız sızıntılar](#ayarsız-sızıntılar-parça-2).
 
 **Komisyon & hakediş** (23 Kasım 2026, [KOMISYON.md](KOMISYON.md) › Şube): satış seçili şubenin kasa raporlarından,
 AsilPOS'undan ve eski kasa kaydından; komisyon faturaları, oran ve hakediş işletmenin (faturalar şubeye bölünmez). Şube
@@ -469,8 +469,8 @@ veri). Kurallar saf dosyada (`src/lib/branch-features.ts`), okuma `src/server/br
   uygulama yalnız Tuzla ve Marina'da. Sütunun varsayılanı ve `NEW_BRANCH_FEATURES` yalnız yemek kartı: yeni şube uygulama
   siparişi, garson çağır, karaoke ve site bağı olmadan başlar (siparişi ve garsonu yönetici sonra açabilir; site bağını
   açamaz). Var olan şubelerin kayıtlı özelliklerine dokunulmadı; göç yalnız Tuzla ve Marina'ya `site` ekler.
-- **Henüz özellik değil**: tahmini stok AsilPOS'un şubesine bağlı kalır (`STOCK_ESTIMATE_BRANCH`; AsilPOS şubesinin
-  türetilmesiyle birlikte taşınacak). Komisyon kanallarının ödeme süreleri 25 Kasım 2026'dan beri şube başına (aşağıda,
+- **Tahmini stok** şube başına (3 Aralık 2026, TUT-1 PR-7; eski `STOCK_ESTIMATE_BRANCH` sabiti kalktı): geçiş günü seçilmiş her AsilPOS kasası kendi
+  verisiyle tahmin eder. Komisyon kanallarının ödeme süreleri 25 Kasım 2026'dan beri şube başına (aşağıda,
   Şube başına ayarlar; varsayılan "Tuzla ile aynı").
 
 ## Şube başına ayarlar (25 Kasım 2026)
@@ -898,8 +898,8 @@ yürütür)"; ürünün ve faturanın KDV'si bu listede değil: şubenin kayıtl
 (firmanın hesabı ve parası; banka ve cari ekstresi Mutabakat bölümüyle 28 Kasım 2026'da listeden çıktı); Paraşüt eşitlemesi (hesap başına, ortak hesap "hesap
 geneli"); hammadde fiyatı, menü, reçete, tedarikçi kütüğü (ortak veri); silme engelleri (bütünlük, veri olarak görünmez); Tükendi, uygulama siparişleri, masa çağrıları (site şubeyi
 göndermiyor: "Bütün şubeler"); firmaya giden sabah ve haftalık e-postası, aylık muhasebeci paketi e-postası (alıcı firma);
-Tutarlılık bulguları (şube sütunu yok). Kaçak raporu şimdilik yalnız Marina'nın (tahmini stok; öbür şubede "Bu şube için
-tahmini stok yok"). Hesabım'daki liste `ALWAYS_COMPANY_WIDE`. Ekranda nasıl söylendiği (parça 6): Siparişler'in kartları
+Tutarlılık bulguları (şube sütunu yok). Kaçak raporu ve tahmini stok şube başına (3 Aralık 2026, TUT-1 PR-7; geçiş günü
+olmayan şubede "Bu şube için tahmini stok yok"). Hesabım'daki liste `ALWAYS_COMPANY_WIDE`. Ekranda nasıl söylendiği (parça 6): Siparişler'in kartları
 (Uygulama siparişleri, Masa çağrıları, Tükenenler) tek şube seçili ve birden çok şube açıkken **Bütün şubeler** rozetiyle
 (`siteWideBadge`); dışa aktarımın şube dosyasında Bulgular ve Alım Miktarları "Firma geneli" yazar; Bildirim ayarları'nın haftalık özet önizlemesi "firmaya giden e-posta" notunu, Muhasebeci paketi kartı
 "aylık e-posta bütün şubeler" açıklamasını taşır.
@@ -963,10 +963,10 @@ seçimle okur ("Tümü"de değişen bir şey yok). Kural: şubesi bilinen kayıt
 | **Genel bakış** ve **Gelir-gider**'in ay bilgisi: "onay bekliyor" günleri | Bütün şubelerin bekleyen geç raporu → şubenin; "Tümü"de her şube kendi bekleyen günleriyle (`pendingLateDays`) |
 | **Paraşüt**: e-faturadan okunan kalemlerin sayısı, elle girilmiş eksi faturalar | Hesabın bütün faturaları → şubenin ve işletme genelinin. Panel asistanının "Paraşüt bekleyenleri" ve "AI ile öner" de Paraşüt ekranının listesini okur (kapsamla) |
 | **Panel asistanı**: AsilPOS durumu | Tuzla seçiliyken Marina'nın AsilPOS'u anlatılıyordu → "Bu şubede AsilPOS yok: Tuzla eski kasada"; yanıt okunan şubenin adını taşır |
-| **Panel asistanı**: tahmini stok | Tuzla seçiliyken uyarıyla Marina'nın stoğu → "Bu şube için tahmini stok yok" |
+| **Panel asistanı**: tahmini stok | Tuzla seçiliyken uyarıyla Marina'nın stoğu → "Bu şube için tahmini stok yok"; 3 Aralık 2026'dan beri her AsilPOS şubesinin kendi tahmini (`sube` ya da seçili şube; "Tümü"de şube istenir) |
 | **Panel asistanı**: gün sonu, günlük satış, vardiya (şube adı verilmezse) | Online kanal seçiliyken bütün şubeler → "Panelde laffogato.net (online kanal) seçili: … şubenin adını verin" |
 | **Kayıp önleme** | Soldaki seçimden bağımsız, firmanın modeliyle → seçili şubenin kasa raporu, kör sayım, zayi, AsilPOS günü, vardiya ve personeli, görünümün modeli; online kanalda "Bu kanalın kasası ve stoğu yok". "Bu ekran firma geneli" notu kalktı |
-| **Kaçak raporu** | Hep Marina'nın → Marina ya da "Tümü" seçiliyken; öbür şubede "Bu şube için tahmini stok yok" |
+| **Kaçak raporu** | Hep Marina'nın → seçili şubenin (3 Aralık 2026'dan beri her AsilPOS şubesi; "Tümü"de şube sorulur); geçiş günü olmayan şubede "Bu şube için tahmini stok yok" |
 | **Gelir-gider**: "Faturası beklenen alımlar" bilgi satırı | Firmanın cari kayıtları → şube seçiliyken satır yok (cari kaydının şubesi yok; `supplier_entries.branch_id` gelene kadar) |
 | **Sabit giderler** › Tek seferlik yatırımlar | Not yoktu → "Firma geneli" rozeti ve açıklaması; parça 3'ten beri yatırımın şubesi var ([aşağıda](#şube-sütunu-gelen-tablolar-parça-3)) |
 
@@ -1382,7 +1382,7 @@ tohumda iki şubenin yazarkasa KDV dökümü de var).
 
 Kalan bilinen sınırlar (şube ayrımının dışında, sebebiyle): cari kayıtların şubesi yok (`supplier_entries.branch_id`:
 Gelir-gider'in "Faturası beklenen alımlar" satırı şube kipinde çizilmez, faturasız borç İşletme geneli); Tutarlılık
-bulgularının şubesi yok; site siparişi, masa çağrısı ve Tükendi şubesiz (sözleşme); tahmini stok ve Kaçak raporu yalnız Marina'nın (`STOCK_ESTIMATE_BRANCH`).
+bulgularının şubesi yok; site siparişi, masa çağrısı ve Tükendi şubesiz (sözleşme); tahmini stok ve Kaçak raporu şube başına (3 Aralık 2026'dan beri; eskiden yalnız Marina'nın).
 
 ## Sırada ne var
 
@@ -1405,8 +1405,7 @@ süzülmesini ve şube görünümünde maliyeti kurdu. Şube başına eski kasa 
   "en kısası" kuralıyla girer; hakedişi şube payına bölmek faturanın şubesi bilinince.
 - **Çok şubeli AsilPOS kuruldu** (27 Kasım 2026, [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026)): her
   şubenin kendi kasası, geçiş günü, anahtarı, gün sonu otomasyonu ve durumu; Ayarlar'daki AsilPOS kartı seçili şubenin
-  bölümünü, "Tümü"de her kasanın bölümünü gösterir. Kalanlar: `stok_tahmini` yalnız Marina'nın (`STOCK_ESTIMATE_BRANCH`;
-  başka şube seçiliyken "<şube> için tahmin yok"), **kasa kaynağı değişince** eski şubenin kayıtlı AsilPOS günleri
+  bölümünü, "Tümü"de her kasanın bölümünü gösterir. Kalanlar: **kasa kaynağı değişince** eski şubenin kayıtlı AsilPOS günleri
   yerinde kalır (taşınmaz, sayılmaz), kasayı başka şubeye taşımak yeni kurulum kodu ister (anahtar şubeyi tanıtır).
   "Tümü"de iki kasanın son günleri farklıysa süren ayın satış dönemi en geç gelen günle biter (eski kasa listelerinin
   ortak dönemi gibi en kısasıyla kesilmez). **Şube kapsamı D** ("şube seçiliyken her ekranda yalnız o şubenin bilgisi")

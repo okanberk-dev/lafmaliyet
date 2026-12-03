@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.20.0 (3 Aralık 2026)
+
+**Stok**
+- Tahmini stok ve Kaçak raporu artık her şubede, şubenin kendi sayımı, satışı, faturası ve zayisiyle çalışıyor: Tuzla ve Marina aynı kuralla ayrı ayrı hesaplanıyor. Soldan şube seçiliyse o şubenin tahmini görünüyor; "Tümü" seçiliyken hangi şube olduğu soruluyor. Kritik eşik de şube başına yazılıyor. AsilPOS'a geçiş günü seçilmemiş şubede "Bu şube için tahmini stok yok" yazıyor. Marina'nın rakamları değişmedi.
+
 ## 0.19.0 (3 Aralık 2026)
 
 **Genel bakış**

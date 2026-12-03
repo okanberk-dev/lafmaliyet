@@ -9,7 +9,11 @@ Etiketler:
 
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
-## Bitenler (25 Kasım – 2 Aralık 2026)
+## Bitenler (25 Kasım – 3 Aralık 2026)
+
+- **TUT-1 PR-7: tahmini stok ve Kaçak raporu şube başına** (3 Aralık; dal `tut1-pr7-stok-sube-basina`; sürüm 0.20.0; [docs/STOK-TAHMINI.md](docs/STOK-TAHMINI.md)):
+  `STOCK_ESTIMATE_BRANCH` kalktı; geçiş günü seçilmiş her AsilPOS kasası (Tuzla, Marina) kendi sayımı, satışı, zayisi, faturası ve online siparişiyle
+  aynı kuralla tahmin eder; eşik formun şubesine yazılır; "Tümü"de şube sorulur; asistanın `stok_tahmini` aracı `sube` alır. Göç yok; Marina'nın rakamı aynı.
 
 - **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
   maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de

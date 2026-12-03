@@ -22,7 +22,7 @@ import { compareDays, missingLabelOf } from "@/lib/asilpos/gun-sonu";
 import { clearedText, isUnverifiedAfterOk, ASILPOS_RESEND_HINT, asilposCardSummary, rejectionText, unverifiedText, type AsilposCardInput } from "@/lib/asilpos/status";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { earliestSwitchDay, switchDayFor, type SwitchDays } from "@/lib/pos/tills";
-import { STOCK_ESTIMATE_BRANCH, STOCK_ESTIMATE_OTHER_BRANCH } from "@/lib/stock-estimate";
+import { STOCK_ESTIMATE_OTHER_BRANCH } from "@/lib/stock-estimate";
 import { checkRange, cleanName, foldName, r2, r2n, spanDays, ToolInputError } from "@/lib/mcp/answers/common";
 import { zGun, zLimit } from "@/lib/mcp/schemas";
 import { addDays } from "@/lib/reminders";
@@ -130,7 +130,7 @@ export interface PendingRead {
   reminders: { title: string; dueDate: string; dueTime: string | null }[];
 }
 
-/** Marina'nın tahmini stoğu (stock-estimate.ts loadStockEstimate) */
+/** Şubenin tahmini stoğu (stock-estimate.ts loadStockEstimate) */
 export interface StockRead {
   today: string;
   switchDay: string;
@@ -152,7 +152,7 @@ export interface ReadToolDeps {
   shiftWeek(branch: { id: string; name: string }, monday: string): Promise<ShiftWeekRead>;
   today(): Promise<TodayRead>;
   pending(): Promise<PendingRead>;
-  stock(): Promise<StockRead | null>;
+  stock(branchId: string): Promise<StockRead | null>;
 }
 
 /** Okuma aracının bağlamı: soran (yalnız yönetici; uç zaten 403 döner) */
@@ -700,6 +700,7 @@ export function bekleyenIsler(deps: ReadToolDeps): AssistantTool<typeof bekleyen
 
 export const stokTahminiInput = z
   .object({
+    sube: zSube,
     malzeme: z.string().trim().min(2).max(60).optional().describe("Tek malzemenin ayrıntısı için adı (ör. 'süt', 'espresso çekirdeği')"),
     hepsi: z.boolean().optional().describe("true: kritik olmayanlar dahil bütün malzemeler (varsayılan yalnız kritikler)"),
   })
@@ -733,23 +734,24 @@ function stockLine(l: StockEstimateLine, detail: boolean) {
 export function stokTahmini(deps: ReadToolDeps): AssistantTool<typeof stokTahminiInput> {
   return {
     name: "stok_tahmini",
-    title: "Tahmini stok (Marina)",
+    title: "Tahmini stok",
     label: "Stok tahmini",
     description:
-      "Marina'nın (AsilPOS şubesi) tahmini stoğu: son sayım + alınan − AsilPOS satışı ve kasadan geçmeyen laffogato.net online siparişinin tüketimi (reçeteye göre) − zayi ve ikram. Son 14 günün ortalamasıyla kaç gün yeteceği ve tedarik süresine göre önerilen eşik (öneri; eşiği yönetici Tahmini stok ekranında kaydeder). Eşiğin altına inen kritik malzemeler, tek malzemenin ayrıntısı (`malzeme`), gün sonu gelmeyen günler, ürüne bağlı olmadığı için atlanan satırlar, çekilmemiş online aylar. Yaklaşıktır; tutar ve tedarikçi vermez. Örnek: 'Ne bitmek üzere?', 'Süt kaç gün yeter?'" +
+      "Bir şubenin (AsilPOS kasası olan Tuzla ya da Marina; `sube`, verilmezse seçili şube) tahmini stoğu: son sayım + alınan − AsilPOS satışı ve kasadan geçmeyen laffogato.net online siparişinin tüketimi (reçeteye göre) − zayi ve ikram. Son 14 günün ortalamasıyla kaç gün yeteceği ve tedarik süresine göre önerilen eşik (öneri; eşiği yönetici Tahmini stok ekranında kaydeder). Eşiğin altına inen kritik malzemeler, tek malzemenin ayrıntısı (`malzeme`), gün sonu gelmeyen günler, ürüne bağlı olmadığı için atlanan satırlar, çekilmemiş online aylar. Yaklaşıktır; tutar ve tedarikçi vermez. Örnek: 'Ne bitmek üzere?', 'Süt kaç gün yeter?'" +
       TAIL,
     inputSchema: stokTahminiInput,
     run: async (args, ctx) => {
       requireAdmin(ctx);
-      const [data, { scope, rows }] = await Promise.all([deps.stock(), deps.branches()]);
+      const { scope, rows } = await deps.branches();
       const uyarilar: string[] = [];
-      const chosen = rows.find((b) => b.id === scope);
-      // Başka şube seçiliyken Marina'nın tahmini verilmez (şube ayrımı, 27 Kasım 2026; Tahmini stok ekranı da öyle der):
-      // önceden yalnız uyarı yazılıp Marina'nın stoğu anlatılıyordu
-      if (chosen && chosen.id !== STOCK_ESTIMATE_BRANCH) {
-        return { tahmin: null, sube: chosen.name, not: `${STOCK_ESTIMATE_OTHER_BRANCH}: tahmini stok yalnız Marina (AsilPOS) için hesaplanır. Marina'yı ya da Tümü'nü seçin.` };
+      // Şube: `sube`, yoksa seçili şube; "Tümü" ya da kanal seçiliyken birden çok kasa varsa şube belirtilir (tahmin şube başınadır)
+      const tills = readBranches(args.sube, scope, rows);
+      if (tills.length !== 1) {
+        return { tahmin: null, not: `Tahmini stok şube başına hesaplanır: sube parametresiyle ${tills.map((b) => b.name).join(" ya da ")} şubesini belirtin.` };
       }
-      if (!data) return { tahmin: null, not: "AsilPOS'a geçiş günü seçilmemiş: tahmini stok yok (yalnız AsilPOS'un gün sonlarıyla hesaplanır).", ...(uyarilar.length ? { uyarilar } : {}) };
+      const branch = tills[0];
+      const data = await deps.stock(branch.id);
+      if (!data) return { tahmin: null, sube: branch.name, not: `${STOCK_ESTIMATE_OTHER_BRANCH}: ${branch.name} AsilPOS'a geçmedi (geçiş günü seçilmemiş); tahmini stok yalnız AsilPOS'un gün sonlarıyla hesaplanır.` };
       const e = data.estimate;
       let lines: StockEstimateLine[] = args.hepsi ? e.lines : e.critical;
       if (args.malzeme) {
@@ -761,7 +763,7 @@ export function stokTahmini(deps: ReadToolDeps): AssistantTool<typeof stokTahmin
       if (e.missingDays.length) uyarilar.push(`Gün sonu gelmeyen ${e.missingDays.length} gün var: o günlerin satışı tahmine girmedi.`);
       if (e.online?.missingMonths.length) uyarilar.push(`Online siparişler şu aylar için alınmadı: ${e.online.missingMonths.join(", ")}; o ayların online tüketimi düşülmedi.`);
       return {
-        sube: "Marina",
+        sube: branch.name,
         gun: data.today,
         sonGunSonu: e.lastDay,
         kritikSayisi: e.critical.length,
@@ -785,7 +787,7 @@ export function stokTahmini(deps: ReadToolDeps): AssistantTool<typeof stokTahmin
           urunsuz: { satir: e.unmatched.lines, adet: r2(e.unmatched.qty), ilkler: e.unmatched.top.map((n) => cleanName(n, 60)) },
           recetesiz: { satir: e.noRecipe.lines, adet: r2(e.noRecipe.qty), ilkler: e.noRecipe.top.map((n) => cleanName(n, 60)) },
         },
-        kaynak: "Son sayım, Marina'ya gelen faturalar, AsilPOS gün sonu satışları ve kasadan geçmeyen online siparişler (reçeteyle), zayi ve ikram. Yaklaşıktır: sayımla doğrulayın.",
+        kaynak: "Son sayım, şubeye gelen faturalar, AsilPOS gün sonu satışları ve kasadan geçmeyen online siparişler (reçeteyle), zayi ve ikram. Yaklaşıktır: sayımla doğrulayın.",
         panelAdresi: STOCK_ESTIMATE_PATH,
         ...(uyarilar.length ? { uyarilar } : {}),
       };

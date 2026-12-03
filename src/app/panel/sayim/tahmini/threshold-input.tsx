@@ -17,12 +17,15 @@ import { saveStockThreshold } from "@/server/actions/stock-estimate";
  * kaydedilmez; yönetici Kaydet'e basınca (onay) eşik olur. Öneri alandaki değerle aynıysa düğme çıkmaz.
  */
 export function ThresholdInput({
+  branchId,
   ingredientId,
   name,
   unit,
   initial,
   suggestion,
 }: {
+  /** Tahminin şubesi (sunucu doğrular) */
+  branchId: string;
   ingredientId: number;
   name: string;
   unit: string;
@@ -37,7 +40,7 @@ export function ThresholdInput({
   function save() {
     if (!dirty || pending) return;
     start(async () => {
-      const res = await saveStockThreshold({ ingredientId, value });
+      const res = await saveStockThreshold({ ingredientId, value, branchId });
       if (!res.ok) {
         setInvalid(true);
         toast.error(`${name}: ${res.error}`);

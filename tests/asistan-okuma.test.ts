@@ -242,7 +242,8 @@ function fakeDeps(state: FakeState = { scope: "marina", calls: [] }, over: Parti
       ],
       reminders: [{ title: "Sigorta", dueDate: "2026-11-24", dueTime: "10:00" }],
     }),
-    stock: async () => STOCK,
+    // Şube başına: yalnız Marina'nın geçiş günü var (Tuzla eski kasada); testler başkasını `over` ile verir
+    stock: async (branchId) => (branchId === "marina" ? STOCK : null),
     ...over,
   };
 }
@@ -448,18 +449,31 @@ test("bugun_ozeti ve bekleyen_isler: ekranın satırları ve bağlantıları; ha
   assert.equal(p.json!.basliklar[0].satirlar[0].onem, "acil");
 });
 
-test("stok_tahmini: kritikler yaklaşık ve birimiyle, malzeme ayrıntısı, Tuzla seçiliyken tahmin yok, geçiş günü yoksa tahmin yok", async () => {
+test("stok_tahmini: kritikler yaklaşık ve birimiyle, malzeme ayrıntısı, şube başına (geçiş günü yoksa tahmin yok)", async () => {
   const tools = toolsOf(fakeDeps({ scope: "marina", calls: [] }));
   const { json } = await call(tools, "stok_tahmini");
   assert.equal(json!.kritikSayisi, 1);
   assert.equal(json!.malzemeler[0].malzeme, "Süt");
   assert.match(json!.malzemeler[0].tahmin, /^≈ 1,8 LT$/);
-  // Şube ayrımı (27 Kasım 2026): Tuzla seçiliyken Marina'nın stoğu anlatılmaz
+  assert.equal(json!.sube, "Marina");
+  // Tuzla seçiliyken Tuzla'nın tahmini sorulur (Marina'nın stoğu anlatılmaz); geçiş günü yoksa "yok" metni
   const tuzla = await call(toolsOf(fakeDeps({ scope: "tuzla", calls: [] })), "stok_tahmini");
   assert.equal(tuzla.json!.tahmin, null);
   assert.equal(tuzla.json!.sube, "Tuzla");
-  assert.match(tuzla.json!.not, /^Bu şube için tahmini stok yok: tahmini stok yalnız Marina/);
+  assert.match(tuzla.json!.not, /^Bu şube için tahmini stok yok: Tuzla AsilPOS'a geçmedi/);
   assert.equal(tuzla.json!.malzemeler, undefined);
+  // Tuzla da AsilPOS'a geçtiyse kendi verisiyle aynı alanlar; `sube` seçimden önce gelir
+  const asked: string[] = [];
+  const both = fakeDeps({ scope: "hepsi", calls: [] }, { stock: async (id) => (asked.push(id), STOCK) });
+  const tuzlaNamed = await call(toolsOf(both), "stok_tahmini", { sube: "Tuzla" });
+  assert.deepEqual(asked, ["tuzla"]);
+  assert.equal(tuzlaNamed.json!.sube, "Tuzla");
+  assert.equal(tuzlaNamed.json!.kritikSayisi, 1);
+  // Tümü ve şube verilmedi: iki şube var, hangisi sorulur (hiçbir şeye bakılmaz)
+  const ask = await call(toolsOf(both), "stok_tahmini");
+  assert.equal(ask.json!.tahmin, null);
+  assert.match(ask.json!.not, /sube parametresiyle/);
+  assert.deepEqual(asked, ["tuzla"]);
   assert.match(json!.uyarilar.join(" "), /Gün sonu gelmeyen 1 gün/);
   assert.equal(json!.panelAdresi, "/panel/sayim/tahmini");
   // Kaç gün yeter, günlük kullanım ve önerilen eşik (öneri; eşiği yönetici kaydeder)

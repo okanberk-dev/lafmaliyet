@@ -152,5 +152,5 @@ export const assistantReads: ReadToolDeps = {
     if (!user || user.role !== "admin") throw new Error("Bekleyen işler yalnız yöneticiye");
     return pendingFor(user, loadPanelNotifications);
   },
-  stock: () => loadStockEstimate(),
+  stock: (branchId) => loadStockEstimate(branchId),
 };
