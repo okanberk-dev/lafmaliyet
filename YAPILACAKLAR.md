@@ -1,6 +1,6 @@
 # Yapılacaklar (ladmin)
 
-Son güncelleme: 2 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
+Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
 - **[Ladmin]**: yalnız panelde değişiklik.
@@ -11,6 +11,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **EL1 PEL-4: asistanın eksik okuma araçları ve Onaylar'a fiyat önerisi** (3 Aralık; dal `el1-pel4-araclar`; sürüm 0.21.0;
+  [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Rol matrisi, Fiyat önerisi): 10 okuma aracı (`gelir_gider`, `faturalar`, `receteler`,
+  `kacak_kayip`, `hammadde_stok`, `zayi`, `onaylar_bekleyen`, `hatirlaticilar`, `ozel_gunler`, `neden_dustu`; mevcut okuma işlevlerini
+  ince sarar, `src/server/asistan-ses/ek-araclar.ts` + `ek-okuyucular.ts`) ve tek yazma aracı `fiyat_onerisi` (yalnız Onaylar'a öneri
+  satırı, fiyat değişmez; göç 0116 `fiyat_onerileri`, yalnız ekleme; Onaylar'da yöneticiye "Fiyat önerileri" bölümü: "Ürünü aç" /
+  "Okundu"). Rol `can()` ile (reçete ve kaçak yalnız yönetici; gelir-gider ve faturalar yönetici + muhasebeci; stok, zayi, onaylar,
+  hatırlatıcılar, özel günler, fiyat önerisi yönetici + müdür kendi şubesi). İzin listesi: ad + tutar yalnız Paraşüt faturaları ve
+  kira / fatura hatırlatıcıları (yöneticiye); gerisi sayı. `nakit_plani` bu kanala alınmadı (maaş ödemeleri; `PANELDE_KALAN`), kişi
+  bazında kayıp önleme yok, "neden düştü"de saat kırılımı yok (kasa göndermiyor). Panel asistanı ve Claude bağlantısı değişmedi.
+  **[Sahip]** Canlıda araç tanımı için kurulum betiği yeniden çalıştırılır (önce `--kuru`); girdisiz araçların gövde şeması #301'de.
 - **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
   maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de
   yöneticide en önemli 3'ün kısa hâli. Saf hesap `src/lib/calc/icgoruler.ts` (eşikler tek yerde `ICGORU_ESIK`), yükleyici `src/server/data/icgoruler.ts`

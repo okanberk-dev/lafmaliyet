@@ -9,6 +9,19 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EL1 PEL-4 (3 Aralık 2026): asistanın eksik okuma araçları ve Onaylar'a fiyat önerisi (dal el1-pel4-araclar)
+
+Plan §3.4, §5, §6, §10 madde 4; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) (Rol matrisi, Veri ve gizlilik, Fiyat
+önerisi). Saf araçlar `src/server/asistan-ses/ek-araclar.ts` (`EkOkuyucular`; `nedenDustuHesapla` deterministik), gerçek
+okuyucular `ek-okuyucular.ts` (mevcut işlevler: `loadModel` + `monthSummary` + `sesAyOzeti`, faturalar `invoiceScopeWhere`,
+`leakReportOf` (kacak.ts'ten oturumsuz gövde ayrıldı), `loadLedgerView`, `wasteEntriesBetween`, `pendingByKindInScope`,
+`loadUpcoming`, `loadSpecialDays`, `cashReportsBetween`, panel asistanının `dailySales`). Matris `SES_YAZMA_ARACLARI`
+(yalnız `fiyat_onerisi`; kapı `yazma` bayrağıyla eşleşmezse 404). Yazıcı `src/server/fiyat-onerileri.ts` (ürün + kapsam başına tek
+bekleyen, kişi başı günde 10 farklı ürün, danışma kilidi); göç 0116. Kararlar: `nakit_plani` alınmadı (maaş ödemeleri, izin
+listesi dışı); `kacak_kayip` yalnız yönetici ve yalnız kaçak (kişi bazında kayıp önleme yok; ekranları müdüre kapalı);
+hatırlatıcılarda tutar yalnız yöneticiye, müdüre yalnız şubesinin sayısı; Onaylar'da "Ürünü aç" (ön doldurma yok) + "Okundu";
+özel günlerin başlığı gitmez. Testler `tests/asistan-ses-pel4.test.ts`, `tests/asistan-ses-fiyat-db.test.ts`.
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel

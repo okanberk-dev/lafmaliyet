@@ -28,7 +28,7 @@ import { BELIRTEC_OMRU_MS, belirtecDogrula, belirtecUret, sabitSureliEsit, type 
 import { adaylarOf, donemOf, KIRPILDI, kisiselAlanMi, paraAlaniMi, paraOkunur, sesVerisi, temizMetin } from "../src/server/asistan-ses/bicim";
 import { elevenLabsAraci, elevenLabsAraclari, GIZLI_BASLIK, OTURUM_BASLIGI, OTURUM_DEGISKENI } from "../src/server/asistan-ses/elevenlabs";
 import { aracIstegi, ARAC_SINIRI, gecerliKapsam, subeGorunumu, subeSecimi, YETKISIZ_METNI, type AracDeps, type CalistirGirdisi, type GunlukGirdisi, type SesKullanici } from "../src/server/asistan-ses/kapi";
-import { ASLA_VERILMEYEN, PANELDE_KALAN, SES_ARAC_ADLARI, SES_OKUMA_ARACLARI, sesAraciIzinli } from "../src/server/asistan-ses/matris";
+import { ASLA_VERILMEYEN, PANELDE_KALAN, SES_ARAC_ADLARI, SES_OKUMA_ARACLARI, SES_YAZMA_ARACLARI, sesAraciIzinli } from "../src/server/asistan-ses/matris";
 
 const ARAC_GIZLI = "arac-gizli-degeri-en-az-otuz-iki-karakter-uzun-1";
 const OTURUM_ANAHTARI = "oturum-imza-anahtari-en-az-otuz-iki-karakter-uzun-2";
@@ -278,8 +278,25 @@ test("kapı: kullanıcı veritabanından yeniden okunur: yok, pasif, rolü deği
 /** Plan §5'in kilidi: rol → izinli araçlar */
 const BEKLENEN: Record<Role, readonly string[]> = {
   admin: SES_ARAC_ADLARI,
-  manager: ["bugun_ozeti", "gunluk_satislar", "gun_sonu", "kasa_raporlari", "menu_durumu", "vardiya", "stok_tahmini", "bekleyen_isler"],
-  accountant: ["gunluk_satislar", "gun_sonu", "kasa_raporlari", "ay_ozeti", "ara"],
+  manager: [
+    "bugun_ozeti",
+    "gunluk_satislar",
+    "gun_sonu",
+    "kasa_raporlari",
+    "menu_durumu",
+    "vardiya",
+    "stok_tahmini",
+    "bekleyen_isler",
+    // PEL-4: stok, zayi kendi şubesi; onaylar, hatırlatıcılar, özel günler kendi şubesi; neden düştü (kasa rakamı); fiyat önerisi
+    "hammadde_stok",
+    "zayi",
+    "onaylar_bekleyen",
+    "hatirlaticilar",
+    "ozel_gunler",
+    "neden_dustu",
+    "fiyat_onerisi",
+  ],
+  accountant: ["gunluk_satislar", "gun_sonu", "kasa_raporlari", "ay_ozeti", "ara", "gelir_gider", "faturalar", "neden_dustu"],
   staff: [],
 };
 
@@ -291,9 +308,24 @@ test("rol matrisi (plan §5): her araç her rol için kilitli; personel hiçbir 
   // Ürün kârlılığı, maliyet, zam etkisi yalnız yönetici; muhasebe yalnız yönetici ve muhasebeci
   for (const a of ["urun_karliligi", "zam_etkisi", "asilpos_durumu"]) assert.deepEqual(["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a)), ["admin"], a);
   for (const a of ["ay_ozeti", "ara"]) assert.deepEqual(["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a)), ["admin", "accountant"], a);
+  // PEL-4 (plan §5): reçete ve kaçak yalnız yönetici; gelir-gider ve faturalar yönetici + muhasebeci; stok, zayi, onaylar,
+  // hatırlatıcılar, özel günler ve fiyat önerisi yönetici + müdür; neden düştü kasa rakamı (muhasebeci de)
+  const kim = (a: string) => ["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a));
+  for (const a of ["receteler", "kacak_kayip"]) assert.deepEqual(kim(a), ["admin"], a);
+  for (const a of ["gelir_gider", "faturalar"]) assert.deepEqual(kim(a), ["admin", "accountant"], a);
+  for (const a of ["hammadde_stok", "zayi", "onaylar_bekleyen", "hatirlaticilar", "ozel_gunler", "fiyat_onerisi"]) assert.deepEqual(kim(a), ["admin", "manager"], a);
+  assert.deepEqual(kim("neden_dustu"), ["admin", "manager", "accountant"]);
   assert.equal(sesAraciIzinli(null, "ara"), false);
   assert.equal(sesAraciIzinli("admin", "yok_boyle"), false);
 });
+
+/** Zorunlu girdisi olan araçların geçerli gövdesi (izinli rolde şema reddi de 403 olurdu) */
+const GECERLI_GOVDE: Record<string, Record<string, unknown>> = {
+  kasa_raporlari: { baslangic: "2026-11-01", bitis: "2026-11-02" },
+  ara: { metin: "süt" },
+  receteler: { urun: "Latte M" },
+  fiyat_onerisi: { urun: "Latte M", oneri: 95, gerekce: "Süt zammı maliyet oranını yükseltti" },
+};
 
 test("rol matrisi uçta: her rol × her araç için izinli 200, izinsiz 403; personel her araçta 403", async () => {
   const kim: Record<Role, number> = { admin: 1, manager: 2, accountant: 3, staff: 4 };
@@ -305,7 +337,7 @@ test("rol matrisi uçta: her rol × her araç için izinli 200, izinsiz 403; per
       // Bazı araçlar zorunlu girdi ister (kasa_raporlari tarihleri, ara metni): izinli rolde şema reddi de 403 olur;
       // bu yüzden izinli rolde geçerli gövdeyle yeniden dene
       if (izinli) {
-        const govde = arac === "kasa_raporlari" ? { baslangic: "2026-11-01", bitis: "2026-11-02" } : arac === "ara" ? { metin: "süt" } : {};
+        const govde = GECERLI_GOVDE[arac] ?? {};
         const ok = await aracIstegi(imzali(kim[rol], govde), arac, dunya().deps);
         assert.equal(ok.status, 200, `${rol} ${arac}`);
       } else {
@@ -317,12 +349,13 @@ test("rol matrisi uçta: her rol × her araç için izinli 200, izinsiz 403; per
   }
 });
 
-test("araç listesi: yalnız okuma araçları; maaş, kişisel ücret, fiyat yazma ve hiçbir yazma aracı yok", async () => {
+test("araç listesi: okuma araçları ve tek yazma aracı fiyat_onerisi; maaş, kişisel ücret ve fiyat yazan araç yok", async () => {
   assert.deepEqual(
     ARACLAR.map((t) => t.name),
     SES_ARAC_ADLARI,
   );
-  // İlk sürüm dar (plan §3.6): 13 araç; ödemeler ve tedarikçi ayrıntısı Panel asistanında
+  // İlk sürüm dar (plan §3.6): 13 araç; PEL-4 (plan §3.4) 10 okuma aracı ve tek yazma aracı fiyat_onerisi ekledi (24);
+  // ödemeler, tedarikçi ayrıntısı ve nakit planı Panel asistanında
   assert.deepEqual(SES_ARAC_ADLARI, [
     "bugun_ozeti",
     "gunluk_satislar",
@@ -337,7 +370,23 @@ test("araç listesi: yalnız okuma araçları; maaş, kişisel ücret, fiyat yaz
     "ara",
     "urun_karliligi",
     "zam_etkisi",
+    "gelir_gider",
+    "faturalar",
+    "receteler",
+    "kacak_kayip",
+    "hammadde_stok",
+    "zayi",
+    "onaylar_bekleyen",
+    "hatirlaticilar",
+    "ozel_gunler",
+    "neden_dustu",
+    "fiyat_onerisi",
   ]);
+  assert.equal(SES_ARAC_ADLARI.length, 24);
+  // Tek yazma aracı fiyat_onerisi; öteki hiçbir araç `yazma` taşımaz; fiyat yazan araç yok
+  assert.deepEqual(ARACLAR.filter((t) => t.yazma).map((t) => t.name), ["fiyat_onerisi"]);
+  assert.deepEqual(Object.keys(SES_YAZMA_ARACLARI), ["fiyat_onerisi"]);
+  for (const t of ARACLAR) assert.doesNotMatch(t.name, /fiyati?_(degistir|yaz|guncelle)|_fiyat(i)?$/, t.name);
   // Bu kanalın hiçbir aracı görünüm (şube / firma) girdisi almaz: tek şubelik okuma "Tümü"ye açılamaz
   for (const t of ARACLAR) assert.equal("gorunum" in ((z.toJSONSchema(t.inputSchema, { io: "input" }) as { properties?: object }).properties ?? {}), false, t.name);
   for (const ad of [...OP_NAMES, ...ASLA_VERILMEYEN, ...PANELDE_KALAN, "panel_rehberi", "parasut_bekleyenler"]) {
@@ -350,7 +399,7 @@ test("araç listesi: yalnız okuma araçları; maaş, kişisel ücret, fiyat yaz
   for (const ad of SES_ARAC_ADLARI) assert.doesNotMatch(ad, /maas|ucret|fiyati?_degistir|pin|personel/, ad);
   assert.ok(ASLA_VERILMEYEN.includes("urun_fiyati_degistir") && ASLA_VERILMEYEN.includes("hammadde_fiyati_degistir"));
   // Çekirdek op-tools'u (onay kartı, planOp) hiç içe aktarmaz
-  for (const f of ["araclar", "kapi", "varsayilan", "matris", "bicim", "belirtec", "bayrak", "elevenlabs", "ayar"]) {
+  for (const f of ["araclar", "kapi", "varsayilan", "matris", "bicim", "belirtec", "bayrak", "elevenlabs", "ayar", "ek-araclar", "ek-okuyucular"]) {
     const imports = [...readFileSync(`src/server/asistan-ses/${f}.ts`, "utf8").matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]);
     for (const i of imports) assert.doesNotMatch(i, /op-tools|assistant-ops|ai\/assistant\/tools$|actions\/(?!log$)/, `${f}: ${i}`);
   }
@@ -597,7 +646,7 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
     }
     // ElevenLabs tanımına uyan gövde uçtaki şemadan da geçer (zorunlular dolu örnek)
     const ornek: Record<string, unknown> = {};
-    for (const r of govde.required ?? []) ornek[r] = r === "metin" ? "süt" : r === "baslangic" ? "2026-11-01" : r === "bitis" ? "2026-11-02" : undefined;
+    for (const r of govde.required ?? []) ornek[r] = (GECERLI_GOVDE[arac.name] ?? {})[r];
     assert.equal(arac.inputSchema.safeParse(ornek).success, true, `${arac.name}: örnek gövde`);
   }
   // Gizli değer kimliği verilmezse yer tutucu; kök http(s) olmalı; sır değeri tanımda yok

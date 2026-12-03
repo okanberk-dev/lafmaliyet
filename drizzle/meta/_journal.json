@@ -813,6 +813,13 @@
       "when": 1796261692382,
       "tag": "0115_asistan_gorusmeleri",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796279718094,
+      "tag": "0116_asistan_fiyat_onerileri",
+      "breakpoints": true
     }
   ]
 }
