@@ -2855,7 +2855,7 @@ reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'
 
 **Neden.** Sahibin isteği: "kasalardaki her ürün Asil yönetim panelinde görünsün, her şey bağlı olsun". Kasada elle
 açılmış (kaynağı boş) ürün panelde bilinmez: adı ve fiyatı yalnız kasadadır, gün sonu satırı panelde ancak adla eşlenir.
-Kasa (K7, lafpos `docs/03-ENTEGRASYON.md` §4.13) bu ürünlerin listesini gün sonu gövdesinin yalnız ekleme alanı
+Kasa (K7, kasa deposunun `docs/03-ENTEGRASYON.md` §4.13) bu ürünlerin listesini gün sonu gövdesinin yalnız ekleme alanı
 `localProducts` ile gönderir: `{ version: 1, at, total, truncated, twins, items: [{ id, name, category, posNames, price,
 priceL, kdv, active, hidden, twin }] }` (fiyatlar TL; `posNames` gün sonu satırının adları, iki boyluda M ve L; `twin`
 aynı adlı siteli ya da panelli kopyası). **Kasa hiçbir ürünü değiştirmez, panel de kasaya hiçbir şey yazmaz.**

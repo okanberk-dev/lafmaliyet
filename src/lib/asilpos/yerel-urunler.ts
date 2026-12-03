@@ -5,7 +5,7 @@ import { cleanName, nameKey } from "@/lib/count-item";
 import { menuNameKey, similarNames } from "@/lib/site-menu/names";
 
 /**
- * "Kasada var, panelde yok" (HER-ÜRÜN panel payı; kasa K7, lafpos `docs/03-ENTEGRASYON.md` §4.13; tasarım
+ * "Kasada var, panelde yok" (HER-ÜRÜN panel payı; kasa K7, kasa deposunun `docs/03-ENTEGRASYON.md` §4.13; tasarım
  * docs/planlar/kasa-menu-panelden.md §7, P9). Kasa gün sonu gövdesine (`POST /api/pos/gun`) yalnız ekleme alanı
  * `localProducts` koyar: kasada elle açılmış (kaynağı boş) ürünlerin listesi, gönderim anının hâli. Panel şubenin son
  * listesini saklar (integration_state › `pos_yerel_urunler:<şube>`) ve Ürünler › "Kasada var, panelde yok"ta gösterir;
