@@ -97,7 +97,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     steps: [
       "Ürünler › Fiyatlar'ı açın, Şube fiyatı sekmesine geçin ve şubeyi seçin.",
       "Kalemin satırında Değiştir'e basın; M ve L'yi yazın (ya da Taban fiyata dön'ü seçin).",
-      "Geçerlilik varsayılan olarak sonraki iş günü 05:00'tir; gerekirse değiştirin ve kaydedin.",
+      "Geçerlilik'te Hemen, Yarın 05:00 (varsayılan) ya da Başka an'ı seçin ve kaydedin.",
       "Anı gelmemiş değişikliği aynı sekmede İptal ile geri alın.",
     ],
     instead: "Tabanı (Tuzla ve kendi fiyatı olmayan şubeler) asistan onay kartıyla değiştirebilir; kart kendi fiyatı olan şubeyi ayrıca gösterir.",

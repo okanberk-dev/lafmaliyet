@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## P7-b (3 Aralık 2026): şube fiyatı formlarında Geçerlilik seçimi (dal p7b-gecerlilik-secimi)
+
+Gece 01:50'de yazılan fiyatın "sonraki iş günü 05:00" varsayılanıyla aynı sabah geçmesi (3 Aralık gözlemi) anlaşılmıyordu:
+Geçerlilik artık üç düğmeli (Hemen, Yarın 05:00 ya da gece "Bugün 05:00", Başka an), seçim görünür; varsayılan aynı.
+Uzaktan'ın penceresi (K5-b) aynı iki düğmeyi ve etiketi kullanır (panel `oku`'su `yarin0500Etiket` verir, P7-a).
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel

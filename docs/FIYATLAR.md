@@ -295,8 +295,11 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   sonraki satırın anına dek geçerlidir; "Taban fiyata dön" satırı (`priceMinor: null`) şubeyi yeniden tabana bağlar.
   Anı gelmemiş satır **İptal** ile geri alınır; yürürlükteki satır geri alınmaz, yerine yeni satır yazılır. Panel
   ürünün fiyatına (`products.price`) ve satış fiyatı geçmişine dokunmaz: şube fiyatının geçmişi sitenin satırlarıdır.
-- **Geçerlilik** varsayılanı sonraki iş günü 05:00 (İstanbul; gece 05:00'ten önce iş günü dündür, aynı sabahın
-  05:00'i). En çok 5 dakika geçmişte (iki sunucunun saat farkı), en çok 90 gün ileride (sitenin kuralı).
+- **Geçerlilik** üç seçenekli ve seçim formda açıkça görünür (P7-b, 3 Aralık 2026; `effective-choice.tsx`, saf kural
+  `resolveEffective`): **Hemen** (kayıt anı), **Yarın 05:00** (varsayılan; sonraki iş günü 05:00 İstanbul; gece 05:00'ten
+  önce iş günü dündür, düğme o zaman "Bugün 05:00 (3 Ara)" der) ve **Başka an** (saat alanı). Üç form aynı seçimi
+  kullanır: Şube fiyatı'nın Değiştir'i, bağsız kalemin şube fiyatı penceresi, Toplu değiştir › Şube. En çok 5 dakika
+  geçmişte (iki sunucunun saat farkı), en çok 90 gün ileride (sitenin kuralı).
 - **Yalnız site duyurunca.** Site menü okumasında `writes.branchPrice` duyurmadıysa (eski site) Şube seçimi ve yazım
   yok, sekmeler yalnız okunur; eylem de yeniden denetler.
 - **Seçenekler** (şurup, ekstra shot, alternatif süt) şubeye göre fiyatlanmaz; Tuzla şube fiyatı almaz.
