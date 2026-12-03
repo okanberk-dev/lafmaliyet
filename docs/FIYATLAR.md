@@ -262,6 +262,7 @@ güncelleyen bütün dosyaları tarar: fiyat yazan ama geçmişe yazmayan yeni b
 | `undo` | Geri alındı | Toplu değişikliğin geri alması |
 | `site` | laffogato.net | Sitenin çekmesi, bağlanan ürünün aldığı fiyat, bağlı yazımda aynı kalemin öteki boyu (`applyPlan`; yalnız fiyat değiştiyse ve satır gerçekten yazıldıysa: yalnız Satışta / Tükendi değişen satır geçmişe girmez) |
 | `create` | Yeni ürün | Yeni ürün ve personelin yeni ürün önerisinin onayı (`insertProduct`; fiyat 0'dan büyükse, önceki fiyat boş) |
+| `uzaktan` | Uzaktan'dan | AsilPOS Uzaktan'dan sahip ya da yönetici, ana şubede (Tuzla) siteli ürünün fiyatı (`POST /api/asilpos/uzaktan/menu`; kim "Selin Kaya (Uzaktan)"; [ASILPOS.md › Uzaktan'ın fiyat ucu](ASILPOS.md#uzaktanın-fiyat-ucu-p7-a)). Şube fiyatında aynı yazım şubenin satırına gider, satırın "Kim"i "… (Uzaktan)" |
 
 Açık kalmış ürün kartı, fiyat hücresi ve zam önerisi gördükleri fiyatı da gönderir (denetim E-11,
 [SENKRON.md](SENKRON.md) › Çakışma): kartta dokunulmayan fiyat bu arada sitede, eşitlemede ya da burada toplu

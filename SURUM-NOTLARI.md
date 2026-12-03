@@ -9,6 +9,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Şube fiyatı**
 - Şube fiyatı değiştirirken "Geçerlilik" artık üç düğmeyle açıkça seçiliyor: "Hemen", "Yarın 05:00 (4 Ara)" ve "Başka an". Gece 05:00'ten önce düğme "Bugün 05:00" der; böylece fiyatın ne zaman geçeceği yanlış anlaşılmaz. Varsayılan eskisi gibi Yarın 05:00 (gün içinde satılmış ürünün fiyatı değişmez). Fiyatlar › Şube fiyatı, ürün kartındaki şube fiyatı penceresi ve Toplu değiştir › Şube aynı seçimi kullanıyor. Hiçbir fiyat değişmedi.
 
+## 0.20.0 (3 Aralık 2026)
+
+**AsilPOS Uzaktan'dan fiyat**
+- Asil yönetim paneli artık AsilPOS Uzaktan'dan (telefondan) gelen fiyat değişikliklerini kabul ediyor: sahip ya da yönetici bir şubedeki ürünün fiyatını "Hemen" ya da "Yarın 05:00"ten itibaren değiştirebilecek; değişiklik panele yazılır, siteye bağlı üründe önce laffogato.net'e gider, kasa fiyatı her zamanki gibi alır. Fiyat geçmişinde ve İşlem geçmişinde kimin yaptığı "Selin (Uzaktan)" diye görünür, kaynağı "Uzaktan'dan". Tuzla'da siteden gelen ürünün fiyatı hemen geçerli olur; Marina'nın kendi fiyatı olmayan ürününü de etkileyecekse önce sorulur. Bunu yapabilmek için kişinin panelde de yönetici olması gerekir. Uzaktan'daki ekran ayrı bir AsilPOS güncellemesiyle gelecek; bugün hiçbir fiyat değişmedi.
+
 ## 0.19.0 (3 Aralık 2026)
 
 **Genel bakış**

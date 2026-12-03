@@ -14,6 +14,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 - **P7-b: şube fiyatı formlarında Geçerlilik seçimi** (3 Aralık; dal `p7b-gecerlilik-secimi`; sürüm 0.21.0; tasarım
   docs/planlar/k5-p7-tasarim.md §5): Hemen / Yarın 05:00 (gerçek günüyle, gece "Bugün") / Başka an; üç formda ortak bileşen
   `src/app/panel/urunler/fiyatlar/effective-choice.tsx`, saf kural `resolveEffective`. Varsayılan değişmedi (Yarın 05:00).
+- **P7-a: AsilPOS Uzaktan'ın fiyat ucu** (3 Aralık; dal `p7a-uzaktan-fiyat-ucu`; sürüm 0.20.0; sahibin isteği "Uzaktan'da da fiyat
+  değişsin, iki yönlü"; [docs/ASILPOS.md › Uzaktan'ın fiyat ucu](docs/ASILPOS.md#uzaktanın-fiyat-ucu-p7-a)): `POST /api/asilpos/uzaktan/menu`
+  (`oku`, `fiyat`), `ASILPOS_UZAKTAN_PANEL_SECRET` ile imzalı, kasa anahtarı 403; panelde etkin yönetici e-postası; sitesiz kalemde her
+  şubede (Tuzla dahil) şube fiyatı satırı, Marina'da siteli kalemde önce site, Tuzla'da siteli kalemde taban (yalnız Hemen, etkilenen şube
+  onayı); özetle çakışma (409), `requestId` ile yeniden gönderim. Göç yok. **Sonraki:** P7-b (formda Hemen / Yarın 05:00), kasa K5-a/b
+  (Uzaktan ekranı), sitede ana şube için zamanlı fiyat (Tuzla'da siteli kalem).
+- **Dependabot #5: cross-spawn 7.0.6 → 7.1.0** (3 Aralık; dal `dependabot-cross-spawn-7-1`; yalnız kilit dosyası, geçişli bağımlılık; açık yalnız Windows'ta toplu dosya çağrısında, panel Vercel'de Linux): sürüm artmaz.
 - **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
   maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de
   yöneticide en önemli 3'ün kısa hâli. Saf hesap `src/lib/calc/icgoruler.ts` (eşikler tek yerde `ICGORU_ESIK`), yükleyici `src/server/data/icgoruler.ts`
