@@ -9,6 +9,15 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## P7-a (3 Aralık 2026): AsilPOS Uzaktan'ın fiyat ucu (dal p7a-uzaktan-fiyat-ucu)
+
+Uzaktan'ın bulutu telefondan girilen fiyatı panele yazar (`POST /api/asilpos/uzaktan/menu`, `oku` ve `fiyat`); panel
+bugünkü yazım çekirdeklerinden geçirir, kasa bugünkü yollarla alır. Sözleşme docs/ASILPOS.md › Uzaktan'ın fiyat ucu;
+tasarım docs/planlar/k5-p7-tasarim.md. Kararlar (önerilenle): yetki sahip + yönetici (panelde etkin yönetici şart);
+sitesiz kalemde Tuzla da Marina gibi zamanlı satır alır; Tuzla'da siteli kalem tabandır ve yalnız Hemen (site ana şubeye
+şube fiyatı yazdırmaz: zamanlı taban için sitede ayrı iş); taban başka şubeyi etkilerse onay (`tabanOnay`). Göç yok
+(`product_prices.source`'a `uzaktan`, veritabanında kısıt yok). Sıradaki: P7-b, kasa K5-a/b.
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel
