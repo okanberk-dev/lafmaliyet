@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.27.0 (3 Aralık 2026)
+
+**Asistan (sesli ve yazılı)**
+- Asistan menüdeki İngilizce ve İtalyanca adları (latte, cappuccino, croissant gibi) artık Türkçe okunuşuyla söylüyor; adlar değiştikçe her sabah kendiliğinden güncellenir. Ayarlar › Asistan'daki maliyet kartında bu ayın gün, kişi ve sesli / yazılı ayrıntısı ile 100 dolarlık aylık eşiğe ne kadar yaklaşıldığı (bu hızla ay sonu tahmini dahil) görünüyor. Asistanın kişisel verileri nasıl işlediğini anlatan kısa bilgi notu hem Ayarlar › Asistan'da hem asistan sekmesinde var: yazı dökümleri 90 gün sonra kendiliğinden silinir, ses hiç saklanmaz.
+
 ## 0.26.0 (3 Aralık 2026)
 
 **Asistan (sesli ve yazılı)**

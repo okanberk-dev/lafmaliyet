@@ -18,7 +18,10 @@ import { OTURUM_KIMLIGI_DEGISKENI } from "./webhook";
  * görüşme sonrası webhook yalnız bu ajanın kendi ayarında (platform_settings.workspace_overrides.webhooks).
  *
  * Tekrar çalıştırılabilir: ajan ELEVENLABS_PANEL_AGENT_ID'den, yoksa tam adla bulunur (birden çok eşleşirse durur), yoksa
- * oluşturulur; varsa yalnız yönetilen alanlar karşılaştırılır, fark yoksa yazma çağrısı yapılmaz. Araç gizli değeri
+ * oluşturulur; varsa yalnız yönetilen alanlar karşılaştırılır, fark yoksa yazma çağrısı yapılmaz. Var olan ajanın dil
+ * modeli ve konuşma sesi modeli yalnız `--llm` / `--tts` verilirse yazılır (sahibin ElevenLabs ekranındaki seçimi
+ * korunur). Ajanda olmayan araç için önce çalışma alanında aynı adlı ve hiçbir ajana bağlı olmayan (yetim) araç aranır:
+ * ajan adımı düştüğü bir önceki çalıştırmanın aracı yeniden kullanılır, ikinci kez oluşturulmaz. Araç gizli değeri
  * (AGENT_TOOL_SECRET) adlı bir convai gizli değeri olarak yoksa oluşturulur; varsa değeri okunamadığı için yalnız
  * `--gizli-yenile` ile güncellenir (yoksa ikinci çalıştırma her seferinde yazardı). Gizli değerler hiçbir çıktıya
  * yazılmaz; webhook'un gizli değeri yalnız `--gizli-cikti` dosyasına (0600, depo dışı).
@@ -79,6 +82,8 @@ export interface KurulumIstemcisi {
   ajaninAraclari(agentId: string): Promise<{ id: string; toolConfig: Json }[]>;
   /** Aracı kullanan ajanlar (erişilemeyen ajan "?") */
   aracinAjanlari(toolId: string): Promise<string[]>;
+  /** Çalışma alanında adı bu metinle başlayan araçlar (yetim aracı bulmak için; tam ad eşleşmesi çağıranda) */
+  adliAraclar(ad: string): Promise<{ id: string; toolConfig: Json }[]>;
   gizliDegerler(): Promise<{ secretId: string; name: string; ajanlar: string[]; araclar: string[] }[]>;
   webhooklar(): Promise<{ webhookId: string; name: string; webhookUrl: string }[]>;
   llmler(): Promise<{ llm: string; eskiyor: boolean }[]>;
@@ -242,7 +247,10 @@ export interface KurulumSecenekleri {
   gizliYenile: boolean;
   /** Verilirse ajanın sesi bu olur; verilmezse var olan ses korunur (oluştururken VARSAYILAN_SES) */
   ses?: string;
-  llm: string;
+  /** Verilirse ajanın dil modeli bu olur; verilmezse var olan değer korunur (oluştururken VARSAYILAN_LLM) */
+  llm?: string;
+  /** Verilirse konuşma sesi modeli bu olur; verilmezse var olan değer korunur (oluştururken TTS_MODELI) */
+  tts?: string;
   /** Webhook adımı atlanır */
   webhooksuz?: boolean;
   /** Araç tanımları (PEL-1 üreticisiyle, scripts/elevenlabs-araclar.ts'in kaynağı); gizli kimlik yer tutucusu kurulumda değişir */
@@ -278,6 +286,52 @@ function hataOzeti(e: unknown): string {
   return [typeof kod === "number" ? `HTTP ${kod}` : null, e instanceof Error ? e.name : "hata"].filter(Boolean).join(" ");
 }
 
+/** Hata iletisinin en uzun boyu (DURDU satırı) */
+export const HATA_ILETISI_EN_UZUN = 200;
+
+/**
+ * ElevenLabs doğrulama hatasının kısa iletisi (DURDU satırında teşhis için; gövdenin geri kalanı yazılmaz): `detail` metinse
+ * o, `detail.message` varsa o, FastAPI'nin `detail: [{ loc, msg }]` listesiyse alan ve ileti. İlk 200 karakter; 32 ve daha
+ * uzun anahtara benzeyen dizi (ElevenLabs kimlikleri ve snake_case alan adları dışında; `sk_` her zaman) ve verilen gizli
+ * değerler "[gizli]" olur. Yoksa null
+ */
+export function hataIletisi(e: unknown, gizliler: readonly (string | undefined)[] = []): string | null {
+  const body = (e as { body?: unknown })?.body;
+  const detail = body && typeof body === "object" ? (body as Json).detail : undefined;
+  let m: string | null = null;
+  if (typeof detail === "string") m = detail;
+  else if (detail && typeof detail === "object" && !Array.isArray(detail) && typeof (detail as Json).message === "string") m = (detail as Json).message as string;
+  else if (Array.isArray(detail)) {
+    const parcalar = detail
+      .map((d) => {
+        if (!d || typeof d !== "object") return null;
+        const msg = typeof (d as Json).msg === "string" ? ((d as Json).msg as string) : null;
+        const loc = Array.isArray((d as Json).loc) ? ((d as Json).loc as unknown[]).filter((x) => x !== "body").join(".") : "";
+        return msg ? (loc ? `${loc}: ${msg}` : msg) : null;
+      })
+      .filter((x): x is string => !!x);
+    if (parcalar.length) m = parcalar.join("; ");
+  }
+  if (!m) return null;
+  for (const g of gizliler) if (g && g.length >= 8) m = m.split(g).join("[gizli]");
+  m = m.replace(/[A-Za-z0-9_-]{32,}/g, (x) => {
+    if (/^sk_/.test(x)) return "[gizli]";
+    // ElevenLabs kimlikleri ve snake_case alan adları (pronunciation_dictionary_locators gibi: yalnız küçük harf ve alt çizgi) kalır
+    if (/^(agent|tool|sec|wh|pd)_/.test(x) || /^[a-z]+(?:_[a-z]+)+$/.test(x)) return x;
+    return "[gizli]";
+  });
+  m = m.replace(/\s+/g, " ").trim();
+  return m.length > HATA_ILETISI_EN_UZUN ? `${m.slice(0, HATA_ILETISI_EN_UZUN - 1)}…` : m;
+}
+
+/** Ajanın yapılandırmasından dil modeli ve konuşma sesi modeli (yalnız çıktı için; yoksa null) */
+function ajanModelleri(a: Json | null): { llm: string | null; tts: string | null } {
+  const cc = (a?.conversationConfig ?? {}) as Json;
+  const llm = (((cc.agent as Json | undefined)?.prompt as Json | undefined)?.llm ?? null) as unknown;
+  const tts = ((cc.tts as Json | undefined)?.modelId ?? null) as unknown;
+  return { llm: typeof llm === "string" ? llm : null, tts: typeof tts === "string" ? tts : null };
+}
+
 /** Kurulum: ajan, araçlar, gizli değer, webhook; başta ve sonda telefon ajanının özeti */
 export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Promise<KurulumSonucu> {
   const kapi = new YazmaKapisi(s.kuru);
@@ -310,15 +364,24 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
     }
     yaz(agentId ? `ajan: ${agentId} (var)` : `ajan: "${s.ad}" yok, oluşturulacak`);
 
-    // 2. Dil modeli ElevenLabs'in listesinde mi (okunamazsa uyarı)
-    try {
-      const llmler = await istemci.llmler();
-      const bulunan = llmler.find((x) => x.llm === s.llm);
-      if (!bulunan) throw new KurulumDurdu(`Dil modeli ElevenLabs'in listesinde yok: ${s.llm} (--llm ile başka model verin)`);
-      if (bulunan.eskiyor) throw new KurulumDurdu(`Dil modeli kullanımdan kalkıyor: ${s.llm} (--llm ile yenisini verin)`);
-    } catch (e) {
-      if (e instanceof KurulumDurdu) throw e;
-      yaz(`uyarı: dil modeli listesi okunamadı (${hataOzeti(e)}); ${s.llm} doğrulanmadan kullanılıyor`);
+    // 2. Dil modeli ve konuşma sesi modeli: var olan ajanda yalnız --llm / --tts verilirse yazılır (sahibin ElevenLabs
+    // ekranındaki seçimi, ör. akıl yürütme ayarlı bir model, korunur); oluştururken varsayılanlar. Yazılacak dil modeli
+    // ElevenLabs'in listesinden doğrulanır (okunamazsa uyarı)
+    const llm = s.llm?.trim() || (ajan ? null : VARSAYILAN_LLM);
+    const tts = s.tts?.trim() || (ajan ? null : TTS_MODELI);
+    const varolan = ajanModelleri(ajan);
+    if (!llm) yaz(`dil modeli: var olan korunur (${varolan.llm ?? "okunamadı"}; değiştirmek için --llm)`);
+    if (!tts) yaz(`konuşma sesi modeli: var olan korunur (${varolan.tts ?? "okunamadı"}; değiştirmek için --tts)`);
+    if (llm) {
+      try {
+        const llmler = await istemci.llmler();
+        const bulunan = llmler.find((x) => x.llm === llm);
+        if (!bulunan) throw new KurulumDurdu(`Dil modeli ElevenLabs'in listesinde yok: ${llm} (--llm ile başka model verin)`);
+        if (bulunan.eskiyor) throw new KurulumDurdu(`Dil modeli kullanımdan kalkıyor: ${llm} (--llm ile yenisini verin)`);
+      } catch (e) {
+        if (e instanceof KurulumDurdu) throw e;
+        yaz(`uyarı: dil modeli listesi okunamadı (${hataOzeti(e)}); ${llm} doğrulanmadan kullanılıyor`);
+      }
     }
 
     // 3. Araç gizli değeri (adıyla); başka ajan ya da telefon ajanı kullanıyorsa durur
@@ -349,10 +412,22 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
     }
     gizli = undefined;
 
-    // 4. Araçlar: bu ajanın araçları adla eşleşir; başka ajanla paylaşılan araca yazılmaz (yenisi oluşturulur değil, durur)
+    // 4. Araçlar: bu ajanın araçları adla eşleşir; başka ajanla paylaşılan araca yazılmaz (yenisi oluşturulur değil, durur).
+    // Ajanda olmayan ad için önce çalışma alanındaki aynı adlı YETİM araç (hiçbir ajana bağlı değil: ajan adımı düşen bir
+    // önceki çalıştırmanın aracı) aranır ve yeniden kullanılır (gerekirse güncellenir); yoksa oluşturulur
     const istenenler = [...s.araclar(gizliKimlik).map(sdkAracGovdesi), ...(s.istemciAraclari ?? []).map(sdkIstemciAracGovdesi)];
     const mevcut = agentId ? await istemci.ajaninAraclari(agentId) : [];
     const aracKimlikleri: string[] = [];
+    let yetimSayisi = 0;
+    const aracYaz = async (id: string, g: Json, mevcutTanim: Json) => {
+      const f = farklar(g.toolConfig, mevcutTanim);
+      if (!f.length) return;
+      await kapi.yaz(
+        { yontem: "PATCH", yol: `/v1/convai/tools/${id}`, ajanKimligi: agentId, alanlar: alanAdlari(f).map((x) => `toolConfig.${x}`), govde: g },
+        () => istemci.aracGuncelle(id, g),
+        undefined,
+      );
+    };
     for (const g of istenenler) {
       const ad = (g.toolConfig as Json).name as string;
       const var_ = mevcut.find((t) => t.toolConfig.name === ad);
@@ -360,21 +435,30 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
         const ajanlar = await istemci.aracinAjanlari(var_.id);
         if (ajanlar.includes(TELEFON_AJANI)) throw new TelefonAjaniHatasi();
         if (ajanlar.some((a) => a !== agentId)) throw new KurulumDurdu(`"${ad}" aracı başka bir ajanla paylaşılıyor: güncellenmedi, kurulum durdu`);
-        const f = farklar(g.toolConfig, var_.toolConfig);
-        if (f.length) {
-          await kapi.yaz(
-            { yontem: "PATCH", yol: `/v1/convai/tools/${var_.id}`, ajanKimligi: agentId, alanlar: alanAdlari(f).map((x) => `toolConfig.${x}`), govde: g },
-            () => istemci.aracGuncelle(var_.id, g),
-            undefined,
-          );
-        }
+        await aracYaz(var_.id, g, var_.toolConfig);
         aracKimlikleri.push(var_.id);
-      } else {
-        const r = await kapi.yaz({ yontem: "POST", yol: "/v1/convai/tools", ajanKimligi: null, alanlar: ["toolConfig"], govde: g }, () => istemci.aracOlustur(g), { id: `(kuru: ${ad})` });
-        aracKimlikleri.push(r.id);
+        continue;
       }
+      // Yetim araç: aynı tam ad, bu çalıştırmada başka ada verilmemiş ve hiçbir ajana bağlı değil (telefon ajanınınki asla)
+      let yetim: { id: string; toolConfig: Json } | null = null;
+      for (const t of (await istemci.adliAraclar(ad)).filter((x) => x.toolConfig.name === ad && !aracKimlikleri.includes(x.id)).sort((a, b) => (a.id < b.id ? -1 : 1))) {
+        if ((await istemci.aracinAjanlari(t.id)).length === 0) {
+          yetim = t;
+          break;
+        }
+      }
+      if (yetim) {
+        await aracYaz(yetim.id, g, yetim.toolConfig);
+        aracKimlikleri.push(yetim.id);
+        yetimSayisi++;
+        continue;
+      }
+      const r = await kapi.yaz({ yontem: "POST", yol: "/v1/convai/tools", ajanKimligi: null, alanlar: ["toolConfig"], govde: g }, () => istemci.aracOlustur(g), { id: `(kuru: ${ad})` });
+      aracKimlikleri.push(r.id);
     }
-    yaz(`araçlar: ${aracKimlikleri.length} (${kapi.yazmalar.filter((x) => x.yol.startsWith("/v1/convai/tools")).length} yazma)`);
+    yaz(
+      `araçlar: ${aracKimlikleri.length} (${kapi.yazmalar.filter((x) => x.yol.startsWith("/v1/convai/tools")).length} yazma${yetimSayisi ? `; ${yetimSayisi} yetim araç yeniden kullanıldı` : ""})`,
+    );
 
     // 5. Webhook nesnesi (çalışma alanı webhook'u, HMAC): adla bulunur ya da oluşturulur. Ajana bağlanması ajan düzeyinde.
     // Gizli değeri YALNIZ oluşturulurken bir kez verilir: bu yüzden oluşturulur oluşturulmaz --gizli-cikti dosyasına
@@ -438,11 +522,11 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
       conversationConfig: {
         agent: {
           language: DIL,
-          prompt: { prompt: SISTEM_ISTEMI, llm: s.llm, toolIds: aracKimlikleri, timezone: SAAT_DILIMI },
+          prompt: { prompt: SISTEM_ISTEMI, ...(llm ? { llm } : {}), toolIds: aracKimlikleri, timezone: SAAT_DILIMI },
           // SDK'da `dynamicVariables` türsüz (unknown): içi çevrilmeden gider, bu yüzden API'nin adıyla (snake_case)
           ...(ajan ? {} : { firstMessage: "", dynamicVariables: { dynamic_variable_placeholders: { ...DEGISKEN_YER_TUTUCULARI } } }),
         },
-        tts: { modelId: TTS_MODELI, ...(s.ses || !ajan ? { voiceId: s.ses || VARSAYILAN_SES } : {}) },
+        tts: { ...(tts ? { modelId: tts } : {}), ...(s.ses || !ajan ? { voiceId: s.ses || VARSAYILAN_SES } : {}) },
         conversation: { maxDurationSeconds: GORUSME_EN_COK_SN },
       },
       platformSettings: {
@@ -475,7 +559,10 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
   } catch (e) {
     if (e instanceof TelefonAjaniHatasi) yaz(`DURDU: ${e.message}`);
     else if (e instanceof KurulumDurdu) yaz(`DURDU: ${e.message}`);
-    else yaz(`DURDU: beklenmeyen hata (${hataOzeti(e)})`);
+    else {
+      const ileti = hataIletisi(e, [s.aracGizlisi]);
+      yaz(`DURDU: beklenmeyen hata (${hataOzeti(e)})${ileti ? `: ${ileti}` : ""}`);
+    }
     return await bitir(1);
   }
   return bitir(0);

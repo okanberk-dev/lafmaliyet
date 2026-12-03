@@ -33,6 +33,8 @@ import type { OturumKaydiGirdisi } from "../src/server/asistan-ses/kayit";
 import {
   ajanOzeti,
   ARAC_GIZLI_ADI,
+  HATA_ILETISI_EN_UZUN,
+  hataIletisi,
   farklar,
   kur,
   TELEFON_AJANI,
@@ -693,6 +695,9 @@ class SahteElevenLabs implements KurulumIstemcisi {
     for (const a of this.ajanlar.values()) if ((((((a.conversationConfig as Json)?.agent as Json)?.prompt as Json)?.toolIds ?? []) as string[]).includes(toolId)) ids.push(a.agentId);
     return ids;
   }
+  async adliAraclar(ad: string) {
+    return [...this.araclar.values()].filter((t) => String(t.toolConfig.name ?? "").startsWith(ad)).map((t) => ({ id: t.id, toolConfig: JSON.parse(JSON.stringify(t.toolConfig)) as Json }));
+  }
   async gizliDegerler() {
     return [...this.gizliler.values()].map((g) => ({ secretId: g.secretId, name: g.name, ajanlar: [], araclar: [] }));
   }
@@ -1048,6 +1053,8 @@ test("kurulum gerçek SDK ile (sahte fetch): API'ye giden alan adları snake_cas
     if (yontem === "POST" && p === "/v1/convai/tools")
       return yanit({ id: `tool_${++n}`, tool_config: govde!.tool_config, access_info: { is_creator: true, creator_name: "x", creator_email: "x@ornek.test", role: "admin" }, usage_stats: { avg_latency_secs: 0 } });
     if (yontem === "GET" && p === "/v1/workspace/webhooks") return yanit({ webhooks: [] });
+    // Yetim araç araması (ajanda olmayan her ad için; çalışma alanında araç yok)
+    if (yontem === "GET" && p === "/v1/convai/tools") return yanit({ tools: [], has_more: false });
     if (yontem === "POST" && p === "/v1/workspace/webhooks") return yanit({ webhook_id: "wh_1", webhook_secret: WEBHOOK_GIZLI });
     if (yontem === "POST" && p === "/v1/convai/agents/create") return yanit({ agent_id: "agent_yeni" });
     return yanit({ detail: "yok" }, 404);
@@ -1182,4 +1189,170 @@ test("kurulum (PEL-3): istemci araçları (sayfaAc, formDoldur, kartiGoster) 'cl
   assert.equal(el.yazmaSayisi, once);
   assert.ok(!el.yazilanAjanlar.includes(TELEFON_AJANI));
   assert.ok(s2.satirlar.includes("telefon ajanı: dokunulmadı (önce/sonra aynı)"));
+});
+
+// ---------------------------------------------------------------- Kurulum betiği düzeltmeleri (PEL-5)
+
+const ajanAyari = (el: SahteElevenLabs, id: string) => {
+  const cc = el.ajanlar.get(id)!.conversationConfig as Json;
+  return { prompt: (cc.agent as Json).prompt as Json, tts: cc.tts as Json };
+};
+
+test("kurulum (PEL-5): var olan ajanın dil modeli ve konuşma sesi modeli bayraksız korunur; --llm / --tts verilince yazılır; oluştururken varsayılanlar", async () => {
+  const el = new SahteElevenLabs();
+  const s1 = secenek({ llm: undefined, gizliCikti: "/disari/webhook.env" });
+  const r1 = await kur(el, s1);
+  assert.equal(r1.kod, 0, s1.satirlar.join("\n"));
+  const id = r1.agentId!;
+  assert.equal(ajanAyari(el, id).prompt.llm, "claude-haiku-4-5", "oluştururken varsayılan dil modeli");
+  assert.equal(ajanAyari(el, id).tts.modelId, "eleven_flash_v2_5", "oluştururken varsayılan ses modeli");
+  // Sahip ElevenLabs ekranında başka model ve akıl yürütme ayarı seçti (betiğin listesinde olmayan model)
+  Object.assign(ajanAyari(el, id).prompt, { llm: "claude-haiku-5-5", reasoningEffort: "low" });
+  ajanAyari(el, id).tts.modelId = "eleven_v4_turbo";
+  const once = el.yazmaSayisi;
+  const s2 = secenek({ agentId: id, llm: undefined });
+  const r2 = await kur(el, s2);
+  assert.equal(r2.kod, 0, s2.satirlar.join("\n"));
+  assert.deepEqual(r2.yazmalar, [], "bayraksız ikinci çalıştırma yazmaz");
+  assert.equal(el.yazmaSayisi, once);
+  assert.ok(s2.satirlar.includes("dil modeli: var olan korunur (claude-haiku-5-5; değiştirmek için --llm)"), s2.satirlar.join("\n"));
+  assert.ok(s2.satirlar.includes("konuşma sesi modeli: var olan korunur (eleven_v4_turbo; değiştirmek için --tts)"));
+  // İstem değişince ajan güncellenir ama gövdede dil modeli ve ses modeli yok
+  ajanAyari(el, id).prompt.prompt = "eski istem";
+  const govdeler: Json[] = [];
+  const guncelle = el.ajanGuncelle.bind(el);
+  el.ajanGuncelle = async (aid: string, g: Json) => {
+    govdeler.push(g);
+    return guncelle(aid, g);
+  };
+  const r3 = await kur(el, secenek({ agentId: id, llm: undefined }));
+  assert.deepEqual(r3.yazmalar.map((y) => y.alanlar), [["conversationConfig.agent.prompt.prompt"]]);
+  assert.equal(govdeler.length, 1);
+  const g = JSON.stringify(govdeler[0]);
+  assert.ok(!g.includes('"llm"') && !g.includes('"modelId"'), `dil modeli ve ses modeli gönderilmez: ${g}`);
+  assert.equal(ajanAyari(el, id).prompt.llm, "claude-haiku-5-5");
+  assert.equal(ajanAyari(el, id).prompt.reasoningEffort, "low");
+  assert.equal(ajanAyari(el, id).tts.modelId, "eleven_v4_turbo");
+  // Bayrakla verilince yazılır (dil modeli listeden doğrulanır)
+  const r4 = await kur(el, secenek({ agentId: id, llm: "claude-haiku-4-5", tts: "eleven_flash_v2_5" }));
+  assert.deepEqual(r4.yazmalar.map((y) => y.alanlar), [["conversationConfig.agent.prompt.llm", "conversationConfig.tts.modelId"]]);
+  assert.equal(ajanAyari(el, id).tts.modelId, "eleven_flash_v2_5");
+  // Yalnız --tts: dil modeli listesine bakılmaz, dil modeli korunur
+  ajanAyari(el, id).prompt.llm = "claude-haiku-5-5";
+  const s5 = secenek({ agentId: id, llm: undefined, tts: "eleven_v4_turbo" });
+  const r5 = await kur(el, s5);
+  assert.deepEqual(r5.yazmalar.map((y) => y.alanlar), [["conversationConfig.tts.modelId"]]);
+  assert.equal(ajanAyari(el, id).prompt.llm, "claude-haiku-5-5");
+  // Betik bayrağı yalnız verilince geçirir; varsayılanı betik değil kurulum seçer
+  const betik = read("scripts/elevenlabs-setup.ts");
+  assert.match(betik, /llm: arg\("--llm"\),\n\s*tts: arg\("--tts"\),/);
+  assert.doesNotMatch(betik, /VARSAYILAN_LLM/);
+});
+
+test("kurulum (PEL-5): ajan adımı düşünce kalan yetim araçlar yeniden çalıştırmada kullanılır (ikinci kez oluşturulmaz); başka ajana bağlı aynı adlı araç kullanılmaz", async () => {
+  const el = new SahteElevenLabs();
+  const olustur = el.ajanOlustur.bind(el);
+  el.ajanOlustur = async () => {
+    throw Object.assign(new Error("Status code: 400"), { statusCode: 400, body: { detail: { status: "invalid_request", message: "Reasoning effort is not supported for this LLM" } } });
+  };
+  const s1 = secenek({ webhooksuz: true });
+  const r1 = await kur(el, s1);
+  assert.equal(r1.kod, 1);
+  assert.ok(s1.satirlar.includes("DURDU: beklenmeyen hata (HTTP 400 Error): Reasoning effort is not supported for this LLM"), s1.satirlar.join("\n"));
+  const yetimler = [...el.araclar.values()].filter((t) => t.id !== "tool_tel");
+  assert.equal(yetimler.length, TANIM_ARACLARI.length, "araçlar ajandan önce oluştu, yetim kaldı");
+  // Bir yetimin tanımı eskimiş: yeniden kullanılırken güncellenir
+  yetimler[0].toolConfig.description = "eski açıklama";
+  el.ajanOlustur = olustur;
+  const s2 = secenek({ webhooksuz: true });
+  const r2 = await kur(el, s2);
+  assert.equal(r2.kod, 0, s2.satirlar.join("\n"));
+  assert.equal(el.araclar.size, 1 + TANIM_ARACLARI.length, "aynı adla ikinci araç oluşmadı");
+  assert.deepEqual(
+    r2.yazmalar.map((y) => `${y.yontem} ${y.yol}`),
+    [`PATCH /v1/convai/tools/${yetimler[0].id}`, "POST /v1/convai/agents/create"],
+  );
+  assert.deepEqual(ajanAyari(el, r2.agentId!).prompt.toolIds, yetimler.map((t) => t.id));
+  assert.ok(s2.satirlar.some((l) => /araçlar: 2 \(1 yazma; 2 yetim araç yeniden kullanıldı\)/.test(l)), s2.satirlar.join("\n"));
+  // Üçüncü çalıştırma: araçlar artık ajanın, yazma yok
+  const r3 = await kur(el, secenek({ agentId: r2.agentId!, webhooksuz: true }));
+  assert.deepEqual(r3.yazmalar, []);
+
+  // Aynı adlı araç başka bir ajana (telefon ajanı) bağlı: kullanılmaz, ona yazılmaz, yenisi oluşturulur
+  const e2 = new SahteElevenLabs();
+  e2.araclar.set("tool_tel_ara", { id: "tool_tel_ara", toolConfig: { type: "webhook", name: "ara", description: "telefon araması" }, ajanlar: [] });
+  ((((e2.ajanlar.get(TELEFON_AJANI)!.conversationConfig as Json).agent as Json).prompt as Json).toolIds as string[]).push("tool_tel_ara");
+  const tel = ajanOzeti(await e2.ajanGetir(TELEFON_AJANI));
+  const s3 = secenek({ webhooksuz: true });
+  const r4 = await kur(e2, s3);
+  assert.equal(r4.kod, 0, s3.satirlar.join("\n"));
+  assert.ok(!ajanAyari(e2, r4.agentId!).prompt.toolIds!.toString().includes("tool_tel_ara"));
+  assert.equal(e2.araclar.get("tool_tel_ara")!.toolConfig.description, "telefon araması");
+  assert.equal(r4.yazmalar.filter((y) => y.yol === "/v1/convai/tools").length, TANIM_ARACLARI.length);
+  assert.equal(ajanOzeti(await e2.ajanGetir(TELEFON_AJANI)), tel);
+  // Benzer adla başlayan başka araç (ad tam eşleşmeli) kullanılmaz
+  const e3 = new SahteElevenLabs();
+  e3.araclar.set("tool_arama", { id: "tool_arama", toolConfig: { type: "webhook", name: "ara_genis", description: "x" }, ajanlar: [] });
+  const r5 = await kur(e3, secenek({ webhooksuz: true }));
+  assert.ok(!(ajanAyari(e3, r5.agentId!).prompt.toolIds as string[]).includes("tool_arama"));
+  // --kuru: yetim yeniden kullanımı yazmasız listelenir
+  const e4 = new SahteElevenLabs();
+  e4.ajanOlustur = async () => {
+    throw Object.assign(new Error("x"), { statusCode: 500 });
+  };
+  await kur(e4, secenek({ webhooksuz: true }));
+  e4.ajanOlustur = SahteElevenLabs.prototype.ajanOlustur.bind(e4);
+  const yazma = e4.yazmaSayisi;
+  const r6 = await kur(e4, secenek({ webhooksuz: true, kuru: true }));
+  assert.deepEqual(r6.yazmalar.map((y) => `${y.yontem} ${y.yol}`), ["POST /v1/convai/agents/create"]);
+  assert.equal(e4.yazmaSayisi, yazma);
+});
+
+test("kurulum (PEL-5): DURDU satırında ElevenLabs doğrulama hatasının kısa iletisi (ilk 200 karakter; anahtar ve gizli değer yok)", () => {
+  const e = (body: unknown, statusCode = 400) => Object.assign(new Error("Status code"), { statusCode, body });
+  assert.equal(hataIletisi(e({ detail: { status: "invalid", message: "Reasoning effort is not supported for this LLM" } })), "Reasoning effort is not supported for this LLM");
+  assert.equal(hataIletisi(e({ detail: "Agent not found" }, 404)), "Agent not found");
+  assert.equal(
+    hataIletisi(e({ detail: [{ loc: ["body", "conversation_config", "tts", "model_id"], msg: "Input should be a valid model", type: "x" }, { loc: ["body"], msg: "Missing field" }] }, 422)),
+    "conversation_config.tts.model_id: Input should be a valid model; Missing field",
+  );
+  // Gövde yoksa ya da bilinmeyen biçimdeyse ileti yok
+  assert.equal(hataIletisi(new Error("x")), null);
+  assert.equal(hataIletisi(e({ detail: { status: "x" } })), null);
+  assert.equal(hataIletisi(e("düz metin gövde")), null);
+  assert.equal(hataIletisi(null), null);
+  // En çok 200 karakter, satır sonları tek boşluk
+  const uzun = hataIletisi(e({ detail: { message: `a\n\n${"b ".repeat(300)}` } }))!;
+  assert.equal(uzun.length, HATA_ILETISI_EN_UZUN);
+  assert.ok(uzun.endsWith("…") && !uzun.includes("\n"));
+  // Anahtara benzeyen dizi ve verilen gizli değer maskelenir; ElevenLabs kimlikleri kalır
+  const m = hataIletisi(e({ detail: { message: `key ${API_ANAHTARI.replace(/-/g, "")}0123456789abcdef0123 secret ${ARAC_GIZLI} agent agent_2101m8x97jbdfdkv1at8k61tn7pf` } }), [ARAC_GIZLI])!;
+  assert.ok(!m.includes(ARAC_GIZLI) && !m.includes("SIZMAMALI"), m);
+  assert.match(m, /agent_2101m8x97jbdfdkv1at8k61tn7pf/);
+  assert.match(m, /\[gizli\]/);
+  // ElevenLabs'in uzun snake_case alan adları maskelenmez (teşhis); sk_ anahtarı küçük harf ve alt çizgiyle de maskelenir
+  assert.equal(
+    hataIletisi(e({ detail: [{ loc: ["body", "conversation_config", "tts", "pronunciation_dictionary_locators", 0, "version_id"], msg: "Field required" }] }, 422)),
+    "conversation_config.tts.pronunciation_dictionary_locators.0.version_id: Field required",
+  );
+  assert.equal(hataIletisi(e({ detail: { message: "Too many pronunciation_dictionary_locators" } })), "Too many pronunciation_dictionary_locators");
+  assert.equal(hataIletisi(e({ detail: { message: `bad key sk_${"a".repeat(48)}` } })), "bad key [gizli]");
+  assert.equal(hataIletisi(e({ detail: { message: `bad key sk_${"0123456789abcdef".repeat(3)}` } })), "bad key [gizli]");
+  // Kurulumun DURDU satırı bu iletiyi kullanır; betiğin son yakalayıcısı gövde yazmaz
+  assert.match(read("src/server/asistan-ses/kurulum.ts"), /const ileti = hataIletisi\(e, \[s\.aracGizlisi\]\);/);
+});
+
+test("kurulum SDK katmanı (PEL-5): yetim araç araması adıyla (search) ve sayfalı", async () => {
+  const istekler: string[] = [];
+  const sahteFetch = (async (girdi: string | URL | Request) => {
+    const url = new URL(typeof girdi === "string" ? girdi : girdi instanceof URL ? girdi.href : girdi.url);
+    istekler.push(`${url.pathname}?${url.searchParams.toString()}`);
+    const sayfa2 = url.searchParams.get("cursor") === "c2";
+    const arac = (id: string, name: string) => ({ id, tool_config: { type: "client", name, description: "d", parameters: { type: "object", properties: {} } }, access_info: { is_creator: true, creator_name: "x", creator_email: "x@ornek.test", role: "admin" }, usage_stats: { avg_latency_secs: 0 } });
+    return new Response(JSON.stringify(sayfa2 ? { tools: [arac("tool_2", "ara")], has_more: false } : { tools: [arac("tool_1", "ara_genis")], has_more: true, next_cursor: "c2" }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  const ist = sdkIstemcisi(new ElevenLabsClient({ apiKey: API_ANAHTARI, fetch: sahteFetch, maxRetries: 0 }));
+  const r = await ist.adliAraclar("ara");
+  assert.deepEqual(r.map((x) => [x.id, x.toolConfig.name]), [["tool_1", "ara_genis"], ["tool_2", "ara"]]);
+  assert.deepEqual(istekler, ["/v1/convai/tools?search=ara&page_size=100", "/v1/convai/tools?search=ara&page_size=100&cursor=c2"]);
 });
