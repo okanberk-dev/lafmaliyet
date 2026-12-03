@@ -700,6 +700,104 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.equal((await keptLogs()).length, 0);
   });
 
+  test("kapalı ay: e-faturalı gider faturası Paraşüt'te silinir ya da iptal edilir: kayıt kalır, silme öğüdü yok; ay açılınca yalnız bağ çözülür", async () => {
+    const day = daysAgo(3);
+    // İki gelen e-fatura, ikisi de Paraşüt'e içeri alınmış (gider faturası + e-fatura aynı kayıtta)
+    fake.eInvoices.set("801", eInvoice("801", { date: day }));
+    fake.eInvoices.set("805", eInvoice("805", { date: day, invoiceNo: "SUT2026000000805" }));
+    await run();
+    fake.bills.set("101", bill("101", { date: day, eInvoiceId: "801" }));
+    fake.bills.set("105", bill("105", { date: day, eInvoiceId: "805", invoiceNo: "SUT2026000000805" }));
+    fake.eInvoices.get("801")!.importedBillId = "101";
+    fake.eInvoices.get("805")!.importedBillId = "105";
+    await run();
+    const byBill = async () => (await rows()).sort((a, b) => (a.externalId ?? "").localeCompare(b.externalId ?? "") || (a.eInvoiceId ?? "").localeCompare(b.eInvoiceId ?? ""));
+    const before = await byBill();
+    assert.deepEqual(
+      before.map((x) => [x.externalId, x.eInvoiceId]),
+      [
+        ["101", "801"],
+        ["105", "805"],
+      ],
+    );
+    const lines = () => db.select().from(s.parasutBillLines).orderBy(s.parasutBillLines.id);
+    const linesBefore = await lines();
+    assert.ok(linesBefore.length > 0);
+    await closeMonth(day.slice(0, 7), new Date(Date.now() + 3_600_000));
+    // 101 Paraşüt'te silinir (e-fatura içeri alınmamış hâline döner), 105 iptal edilir
+    fake.bills.delete("101");
+    delete fake.eInvoices.get("801")!.importedBillId;
+    fake.bills.get("105")!.itemType = "cancelled";
+    await run();
+    const kept = await byBill();
+    assert.deepEqual(
+      kept.map((x) => [x.id, x.payable, x.externalId, x.eInvoiceId, x.unpaid, x.needsReview]),
+      before.map((x) => [x.id, x.payable, x.externalId, x.eInvoiceId, x.unpaid, x.needsReview]),
+      "kayıtlar, tutarları, bağları, ödeme durumu yerinde; kontrol istenmez (geçerli borç)",
+    );
+    assert.deepEqual(await lines(), linesBefore, "kalemlere dokunulmadı");
+    const n101 = kept.find((x) => x.externalId === "101")!.note ?? "";
+    const n105 = kept.find((x) => x.externalId === "105")!.note ?? "";
+    assert.match(n101, /Paraşüt'te gider faturası silindi; e-fatura duruyor, kayıt kalıyor\. .+ dönemi kapalı olduğu için Paraşüt bağına ve kalemlere dokunulmadı/);
+    assert.match(n105, /Paraşüt'te gider faturası iptal edildi; e-fatura duruyor, kayıt kalıyor/);
+    for (const n of [n101, n105]) assert.doesNotMatch(n, /silinmedi|kaydı silin|ödemeyin/, "geçerli bir gideri sildirmeyi öğütlemez");
+    assert.equal((await keptLogs()).length, 2);
+    // Sonraki eşitleme notu ve işlem geçmişini çoğaltmaz
+    await run();
+    for (const r of await rows()) assert.equal((r.note ?? "").split("e-fatura duruyor").length, 2, "not bir kez");
+    assert.equal((await keptLogs()).length, 2);
+    // Ay yeniden açılınca kayıtlar silinmez: yalnız gider faturasının bağı çözülür (ay açıkkenki davranış)
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    await run();
+    const open = (await rows()).sort((a, b) => (a.eInvoiceId ?? "").localeCompare(b.eInvoiceId ?? ""));
+    assert.deepEqual(
+      open.map((x) => [x.id, x.externalId, x.eInvoiceId, x.payable]),
+      before.map((x) => [x.id, null, x.eInvoiceId, x.payable]),
+    );
+  });
+
+  test("kapalı ay: elle girilmiş kaydın Paraşüt faturası iptal edilir: yalnız 'kontrol edin' yazılır, bağ ay açılınca çözülür", async () => {
+    const day = daysAgo(3);
+    const m = await manual({ date: day, invoiceNo: "SUT2026000000106", payable: 1100, source: "parasut", externalId: "106" });
+    await closeMonth(day.slice(0, 7), new Date(Date.now() + 3_600_000));
+    fake.bills.set("106", bill("106", { date: day, itemType: "cancelled" }));
+    await run();
+    let [r] = await rows();
+    assert.deepEqual([r.id, r.externalId, r.source, r.payable], [m.id, "106", "parasut", 1100], "kapalı ayda bağ ve tutar yerinde");
+    assert.match(r.note ?? "", /Paraşüt'te iptal edildi — kontrol edin \(.+ dönemi kapalı olduğu için Paraşüt bağına ve kalemlere dokunulmadı\)/);
+    assert.doesNotMatch(r.note ?? "", /kaydı silin/);
+    assert.equal(r.needsReview, true);
+    await run();
+    [r] = await rows();
+    assert.equal((r.note ?? "").split("kontrol edin").length, 2, "not bir kez");
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    await run();
+    [r] = await rows();
+    assert.deepEqual([r.id, r.externalId, r.source], [m.id, null, "manual"], "ay açıkken elle kayıt silinmez, bağı çözülür");
+  });
+
+  test("kapalı ay: 'Bu aya al' kararı verilmiş kayıt açık ayda sayılır, kalkar; 'Kapalı aya işle' kararı verilmiş kayıt korunur", async () => {
+    // 40 gün önce her zaman bugünden önceki bir ayda; karar günü bugün (açık ay)
+    const day = daysAgo(40);
+    await closeMonth(day.slice(0, 7), new Date(Date.now() - 3_600_000));
+    // İkisi de kapanıştan sonra açıldı (kapalı döneme düştü), yönetici karar verdi
+    await db.insert(s.invoices).values([
+      { date: day, periodDate: daysAgo(0), supplier: "Sütaş", category: "Diğer", amount: -1000, vat: -100, payable: 1100, source: "parasut", origin: "parasut", externalId: "107" },
+      { date: day, periodDate: day, supplier: "Sütaş", category: "Diğer", amount: -1000, vat: -100, payable: 1100, source: "parasut", origin: "parasut", externalId: "108" },
+    ]);
+    fake.bills.set("107", bill("107", { date: day, itemType: "cancelled" }));
+    fake.bills.set("108", bill("108", { date: day, itemType: "cancelled" }));
+    await run();
+    const list = await rows();
+    assert.deepEqual(
+      list.map((x) => x.externalId),
+      ["108"],
+      "açık aya alınan kalktı, kapalı aya işlenen kaldı",
+    );
+    assert.match(list[0].note ?? "", KEPT);
+    assert.equal((await keptLogs()).length, 1);
+  });
+
   test("EA-9.4: Tedarikçiler'de kartı olandan gelen İADE e-faturası gider sayılmaz, elle incelensin diye ayrı listelenir", async () => {
     const [card] = await db.insert(s.suppliers).values({ name: "Sütaş", key: "sütaş", taxNumber: SUTAS.taxNumber }).returning();
     try {

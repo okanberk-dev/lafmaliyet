@@ -378,42 +378,76 @@ async function deleteWithLinks(match: Existing): Promise<boolean> {
 /**
  * Kaydın hesaplarda sayıldığı ay kapalıysa o ay (YYYY-MM), değilse null. Kapanıştan sonra düşmüş, karar bekleyen kayıt
  * hiçbir hesapta değildir (null: eşitleme onu kaldırabilir); "Bu aya al" kararı verilmiş kayıt karar gününün ayındadır.
- * Elle düzeltme kilidiyle (assertPeriodOpen) aynı kural.
+ * Elle düzeltme kilidiyle (assertPeriodOpen) aynı kural. Kapalı aylar her seferinde yeniden okunur: eşitleme sürerken
+ * (en çok 45 sn) kapatılan ay da korunur (ay kapatma eşitleme kilidini almaz). Bu yol seyrek çalışır (yalnız Paraşüt'te
+ * kalkan faturada), sorgu ucuzdur.
  */
-function closedMonthOf(match: Existing, ctx: Ctx): string | null {
+async function closedMonthOf(match: Existing, ctx: Ctx): Promise<string | null> {
+  ctx.closed = await loadClosedPeriods(getDb());
   if (!Object.keys(ctx.closed.months).length) return null;
   const month = accountDate(match, ctx.closed)?.slice(0, 7);
   return month && ctx.closed.months[month] ? month : null;
 }
 
-/** Kalkma nedeninin sade cümlesi ("iptal" → "Paraşüt'te iptal edildi") */
-function retiredWhat(reason: string): string {
-  if (reason === "iptal") return "Paraşüt'te iptal edildi";
-  if (reason === "silinmiş") return "Paraşüt'te silindi";
+/**
+ * Gider faturasının kalkma nedeninin sade cümlesi ("iptal" → "Paraşüt'te iptal edildi"). `bill`: kayıt e-faturayla
+ * kalıyor, kalkan yalnız gider faturası ("Paraşüt'te gider faturası iptal edildi")
+ */
+function retiredWhat(reason: string, bill = false): string {
+  const doc = bill ? "gider faturası " : "";
+  if (reason === "iptal") return `Paraşüt'te ${doc}iptal edildi`;
+  if (reason === "silinmiş") return `Paraşüt'te ${doc}silindi`;
   if (reason === SALES_RETURN) return "Paraşüt'te satış iadesi olduğu görüldü, gider sayılmaz";
-  return `Paraşüt'te ${reason}`;
+  if (reason === "tekrarlayan şablon") return `Paraşüt'te ${doc}tekrarlayan fatura şablonuna döndü, gider sayılmaz`;
+  if (reason === "tarihsiz") return `Paraşüt'te ${doc}tarihsiz kaldı, gider sayılmaz`;
+  return `Paraşüt'te ${doc}gider sayılmıyor (${reason})`;
+}
+
+/** Gelen e-faturanın gider sayılmama nedeninin sade cümlesi ("reddedildi" → "Paraşüt'te e-fatura reddedildi") */
+function eInvoiceRetiredWhat(reason: string): string {
+  if (reason === SALES_RETURN) return retiredWhat(SALES_RETURN);
+  if (reason === "reddedildi" || reason === "arşivlendi") return `Paraşüt'te e-fatura ${reason}`;
+  if (reason === "giden fatura") return "Paraşüt'te e-fatura giden fatura çıktı, gider sayılmaz";
+  if (reason === "tarih yok") return "Paraşüt'te e-faturanın tarihi yok, gider sayılmaz";
+  const currency = /^döviz \((.+)\)$/.exec(reason)?.[1];
+  if (currency) return `Paraşüt'te e-fatura dövizli (${currency}), gider sayılmaz`;
+  return `Paraşüt'te e-fatura gider sayılmıyor (${reason})`;
 }
 
 /**
- * Paraşüt'te kalkan (iptal edilen, silinen, satış iadesi çıkan) fatura kapalı ayda sayılıyor: eşitleme kaydı silmez,
- * bağını çözmez, kalemlerine dokunmaz; ayın beyan edilmiş rakamı değişmez. Kayda bir kez not düşülür, kontrol bekler
- * ve işlem geçmişine yazılır. Ay yeniden açılınca kayıt elle silinebilir; Paraşüt bağı durduğu için sonraki eşitlemeler
- * de faturayı yeniden görünce kaldırır.
+ * Kapalı ayda sayılan kayda eşitlemenin dokunmadığını söyleyen not. Kayda bir kez düşülür (`marker` notta varsa yalnız
+ * eşitleme anı ilerler; yeniden denetim sırası öbür faturalara geçer), işlem geçmişine bir kez yazılır. `review`: kayıt
+ * kontrol bekler
  */
-async function keepInClosedMonth(match: Existing, what: string, month: string, ctx: Ctx): Promise<void> {
-  const add = `${what}; ${monthTitle(month)} dönemi kapalı olduğu için panelde silinmedi, ayın rakamı değişmedi. Kaldırmak için Ayarlar › Dönem kapanışı'ndan ayı açıp kaydı silin`;
-  const note = appendNote(match.note, add);
+async function noteInClosedMonth(match: Existing, marker: string, add: string, month: string, ctx: Ctx, review: boolean): Promise<void> {
   const syncedAt = new Date();
-  // Not zaten düşülmüşse yalnız eşitleme anı ilerler (yeniden denetim sırası öbür faturalara geçer)
-  if (note === match.note) {
+  if (match.note?.includes(marker)) {
     await getDb().update(s.invoices).set({ syncedAt }).where(eq(s.invoices.id, match.id));
     match.syncedAt = syncedAt;
     return;
   }
-  await getDb().update(s.invoices).set({ note, needsReview: true, syncedAt }).where(eq(s.invoices.id, match.id));
+  const note = appendNote(match.note, add);
+  await getDb()
+    .update(s.invoices)
+    .set({ note, syncedAt, ...(review ? { needsReview: true } : {}) })
+    .where(eq(s.invoices.id, match.id));
   Object.assign(match, { note, syncedAt });
   ctx.counts.updated++;
-  await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", `${match.supplier} · ${match.invoiceNo ?? match.date} · ${what}; ${monthTitle(month)} kapalı, kayıt silinmedi`);
+  await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", `${match.supplier} · ${match.invoiceNo ?? match.date} · ${marker}, kayda dokunulmadı`);
+}
+
+/**
+ * Paraşüt'te kalkan (iptal edilen, silinen, satış iadesi çıkan) ve panelde silinecek olan fatura kapalı ayda sayılıyor:
+ * eşitleme kaydı silmez, bağını çözmez, kalemlerine dokunmaz; ayın beyan edilmiş rakamı değişmez. Kayda bir kez not
+ * düşülür, kontrol bekler ve işlem geçmişine yazılır. Ödenmemiş görünüyorsa ödenecekler listesinde kalır: not
+ * ödenmemesini söyler. Ay yeniden açılınca kayıt elle silinebilir; Paraşüt bağı durduğu için eşitleme faturayı yeniden
+ * görürse (son 75 gün ya da ödenmemiş eski fatura) kendisi de kaldırır.
+ */
+async function keepInClosedMonth(match: Existing, what: string, month: string, ctx: Ctx): Promise<void> {
+  const marker = `${what}; ${monthTitle(month)} dönemi kapalı`;
+  const pay = match.unpaid ? " Ödenecekler listesinde görünse de ödemeyin." : "";
+  const add = `${marker} olduğu için panelde silinmedi, ayın rakamı değişmedi.${pay} Kaldırmak için Ayarlar › Dönem kapanışı'ndan ayı açıp kaydı silin`;
+  await noteInClosedMonth(match, marker, add, month, ctx, true);
 }
 
 /**
@@ -428,11 +462,25 @@ async function keepInClosedMonth(match: Existing, what: string, month: string, c
  */
 async function retire(match: Existing, reason: string, ctx: Ctx, billOnly = false) {
   const db = getDb();
-  const closedMonth = closedMonthOf(match, ctx);
-  if (closedMonth) return keepInClosedMonth(match, retiredWhat(reason), closedMonth, ctx);
+  const keepsEInvoice = billOnly && Boolean(match.eInvoiceId);
+  const closedMonth = await closedMonthOf(match, ctx);
+  if (closedMonth) {
+    // Kapalı ayda kayda hiç dokunulmaz (bağ, kalemler, ödeme durumu). Ay açıkken de silinmeyecek kayıtlarda not silme
+    // öğütlemez: e-faturası duran kayıt geçerli bir borçtur; elle girilmiş ya da içe aktarılmış kayıt yöneticinindir
+    const title = monthTitle(closedMonth);
+    if (keepsEInvoice) {
+      const marker = `${retiredWhat(reason, true)}; e-fatura duruyor, kayıt kalıyor`;
+      return noteInClosedMonth(match, marker, `${marker}. ${title} dönemi kapalı olduğu için Paraşüt bağına ve kalemlere dokunulmadı`, closedMonth, ctx, false);
+    }
+    if (match.origin !== "parasut") {
+      const marker = `${retiredWhat(reason)} — kontrol edin`;
+      return noteInClosedMonth(match, marker, `${marker} (${title} dönemi kapalı olduğu için Paraşüt bağına ve kalemlere dokunulmadı)`, closedMonth, ctx, true);
+    }
+    return keepInClosedMonth(match, retiredWhat(reason), closedMonth, ctx);
+  }
   ctx.touchedMonths.add(match.date.slice(0, 7));
   if (match.externalId) rememberDue(ctx, match.externalId, null, false);
-  if (billOnly && match.eInvoiceId) {
+  if (keepsEInvoice) {
     const syncedAt = new Date();
     await db.delete(s.parasutBillLines).where(billLinesOf(match.id));
     const keepsLines = ctx.ublLines.has(match.id);
@@ -1553,9 +1601,9 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     // edilirse o eşitleme kaldırır
     if (match?.externalId) return "skipped";
     if (match && match.eInvoiceId === d.eInvoiceId) {
-      const closedMonth = match.origin === "parasut" && !match.externalId ? closedMonthOf(match, ctx) : null;
+      const closedMonth = match.origin === "parasut" && !match.externalId ? await closedMonthOf(match, ctx) : null;
       if (closedMonth) {
-        await keepInClosedMonth(match, verdict.reason === SALES_RETURN ? retiredWhat(SALES_RETURN) : `Paraşüt'te e-fatura ${verdict.reason}`, closedMonth, ctx);
+        await keepInClosedMonth(match, eInvoiceRetiredWhat(verdict.reason), closedMonth, ctx);
         return "skipped";
       }
       ctx.touchedMonths.add(match.date.slice(0, 7));

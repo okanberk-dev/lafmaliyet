@@ -7,7 +7,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.30.1 (3 Aralık 2026)
 
 **Kapalı aydaki faturalar Paraşüt eşitlemesiyle silinmiyor**
-- Ayarlar › Dönem kapanışı'ndan kapattığınız bir ayın faturası Paraşüt'te iptal edilir, silinir ya da sonradan satış iadesi olduğu anlaşılırsa panel artık onu kendiliğinden silmiyor; kapalı ayın rakamı değişmiyor. Faturanın notuna "dönemi kapalı olduğu için panelde silinmedi" yazılıyor ve fatura kontrol bekleyenlere düşüyor. Gerçekten kaldırmak isterseniz önce ayı açın, sonra faturayı silin (ay açıkken sonraki eşitleme de kaldırır).
+- Ayarlar › Dönem kapanışı'ndan kapattığınız bir ayın faturası Paraşüt'te iptal edilir, silinir ya da sonradan satış iadesi olduğu anlaşılırsa panel artık ona kendiliğinden dokunmuyor; kapalı ayın rakamı değişmiyor. Faturanın notuna ne olduğu yazılıyor. Panelde silinecek bir faturaysa not "dönemi kapalı olduğu için panelde silinmedi" der, fatura kontrol bekleyenlere düşer; gerçekten kaldırmak isterseniz önce ayı açın, sonra faturayı silin. Ödenmemiş görünüyorsa ödeme listesinde kalır, not ödenmemesini söyler.
+- E-faturası duran ya da elle girdiğiniz bir faturada not silmenizi istemez: e-faturalı fatura geçerli borç olarak kalır, elle girdiğiniz faturada yalnız "kontrol edin" yazar.
 
 ## 0.30.0 (3 Aralık 2026)
 
