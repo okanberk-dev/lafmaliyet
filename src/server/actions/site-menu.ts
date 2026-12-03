@@ -5,14 +5,16 @@ import { z } from "zod";
 
 import { cleanName } from "@/lib/count-item";
 import { SITE_ITEM_NAME_MAX, SITE_TAX_CHOICES, validSitePrice } from "@/lib/site-menu/create";
+import { unlinkedSuggestions } from "@/lib/site-menu/names";
+import { BULK_NEW_FROM_SITE_CHUNK, bulkSiteIssue } from "@/lib/site-menu/new-product";
 import { rowLabel } from "@/lib/site-menu/plan";
 import { SITE_CATEGORY_KEY, SITE_MENU_ID, type SiteMenuItem } from "@/lib/site-menu/schema";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { requireAdmin } from "@/server/auth/dal";
-import { getDb } from "@/server/db";
+import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 import { createSiteProduct, openExistingSiteProduct } from "@/server/site-menu/create";
-import { createLinkedProducts, LINK_OFF_ERROR, linkProducts, unlinkProduct } from "@/server/site-menu/link";
+import { createLinkedProducts, fetchListOrFail, LINK_OFF_ERROR, linkProducts, unlinkProduct } from "@/server/site-menu/link";
 import { renameSiteItems } from "@/server/site-menu/rename";
 import { fetchSiteMenu, loadLinkedRows, SiteRequestError, syncSiteMenu } from "@/server/site-menu/sync";
 
@@ -114,6 +116,66 @@ export async function createProductsFromSite(input: z.input<typeof zNewFromSite>
     const r = await createLinkedProducts(me, data);
     refresh();
     return r;
+  });
+}
+
+/**
+ * "Hepsini panelde aç ve bağla" (HER-ÜRÜN; Site menüsü › Yalnız sitede): ekranın gösterdiği listedeki her kalem
+ * "Panelde aç ve bağla"nın çekirdeğiyle (createLinkedProducts) sitenin adı, fiyatı ve menü durumuyla açılır ve bağlanır.
+ * Fiyat değişmez (sitenin fiyatı). Ekran listeyi parça parça gönderir (bir istekte en çok BULK_NEW_FROM_SITE_CHUNK).
+ * Sitenin listesi bir kez çekilir; ekranın kuralı (bulkSiteIssue: sitede menüden kaldırılmış ya da menüde değil, önerisi
+ * var, sitede aynı adlı başka kalemi panelde bağlı) sunucuda panelin güncel ürünleriyle yeniden denetlenir (bayat sayfa,
+ * iki sekme). Her kalem kendi işleminde ve kilidinde denetlenir: açılamayan (aynı ad + boy, bekleyen öneri, yuva bu arada
+ * bağlandı) atlanır, nedeni yanıtta; öbürleri açılır. Her açılan kalem İşlem geçmişine ayrı satır yazar.
+ */
+export async function createAllProductsFromSite(input: z.input<typeof zNewFromSite>[]) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const list = z
+      .array(zNewFromSite)
+      .min(1, "Açılacak kalem yok")
+      .max(BULK_NEW_FROM_SITE_CHUNK, `Bir seferde en çok ${BULK_NEW_FROM_SITE_CHUNK} kalem; sayfayı yenileyin`)
+      .parse(input);
+    const site = await fetchListOrFail("hiçbir ürün açılmadı");
+    const rows = await getDb()
+      .select({
+        id: s.products.id,
+        name: s.products.name,
+        size: s.products.size,
+        price: s.products.price,
+        active: s.products.active,
+        siteMenuId: s.products.siteMenuId,
+        siteMenuSlot: s.products.siteMenuSlot,
+      })
+      .from(s.products);
+    const products = rows.map((r) => ({ ...r, link: r.siteMenuId && r.siteMenuSlot ? { siteMenuId: r.siteMenuId, slot: r.siteMenuSlot } : null }));
+    const suggestions = unlinkedSuggestions(
+      products,
+      site.items,
+      products.flatMap((p) => (p.link ? [p.link] : [])),
+    );
+    const created: { siteMenuId: string; name: string; sizes: string[] }[] = [];
+    const skipped: { siteMenuId: string; name: string; reason: string }[] = [];
+    try {
+      for (const data of list) {
+        const issue = bulkSiteIssue(data.siteMenuId, site.items, products, suggestions);
+        if (issue) {
+          skipped.push({ siteMenuId: data.siteMenuId, name: data.name, reason: issue });
+          continue;
+        }
+        try {
+          const r = await createLinkedProducts(me, data, { list: site, action: "Yeni ürün (siteden, toplu)" });
+          created.push({ siteMenuId: data.siteMenuId, name: data.name, sizes: r.created.map((c) => c.size) });
+        } catch (e) {
+          if (!(e instanceof UserError)) throw e;
+          skipped.push({ siteMenuId: data.siteMenuId, name: data.name, reason: e.message });
+        }
+      }
+    } finally {
+      // Beklenmeyen hatada da o ana dek açılanlar ekranda görünsün
+      if (created.length) refresh();
+    }
+    return { created, skipped };
   });
 }
 
