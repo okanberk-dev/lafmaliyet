@@ -106,11 +106,12 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     return POST(req, { params: Promise.resolve({ ad }) });
   }
 
-  const ayar = (enabled: boolean) =>
-    db
-      .insert(s.integrationState)
-      .values({ key: "asistan.settings", value: { enabled } })
-      .onConflictDoUpdate({ target: s.integrationState.key, set: { value: { enabled } } });
+  // PEL-2: deneme modu varsayılan açık (yalnız yönetici); bu dosya PEL-1'in rol matrisini sınar: deneme kapalı, üç rol
+  // (deneme modu ve ikinci kilit tests/asistan-ses-pel2.test.ts'te)
+  const ayar = (enabled: boolean) => {
+    const value = { enabled, deneme: false, roller: ["admin", "manager", "accountant"] };
+    return db.insert(s.integrationState).values({ key: "asistan.settings", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  };
 
   const logRows = () => db.select().from(s.activityLog).where(eq(s.activityLog.action, "Asistan okuması"));
 
@@ -239,8 +240,9 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     const text = await bugun.text();
     assert.equal(bugun.status, 200, text);
     assert.doesNotMatch(text, /Zeynep|28000|28\.000|aidat|1\.500|2\.500|4\.000/i, "Bugün ad ve tutar taşımamalı");
-    // Zeynep maaşı + iki şubenin aidatı, hepsi bugün: yalnız sayı
-    assert.match(text, /Bugün 3 ödeme var; ayrıntı panelde\./);
+    // Zeynep maaşı + iki şubenin aidatı, hepsi bugün: yalnız sayı. Gece 00:00–05:00 arası iş günü takvim gününden bir geridir:
+    // aynı üç ödeme "gecikti" sayılır (saat bağımlı kalmasın diye iki biçim de kabul)
+    assert.match(text, /Bugün 3 ödeme var; ayrıntı panelde\.|Bugün 0 ödeme var, 3 ödeme gecikti; ayrıntı panelde\./);
   });
 
   test("sızıntılar: önceki turların kalemleri, kasa raporu notu ve kasa çıkışı asistan kanalında görünmez; MCP ve panel asistanı aynen", async () => {
@@ -380,7 +382,9 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       const mKasa = (await mcp("kasa_raporlari", kasaRaporlariInput.parse({ baslangic: yesterday, bitis: yesterday }))) as { toplam: { gunIcindeCikan: number } };
       assert.equal(mKasa.toplam.gunIcindeCikan, 2_222, "MCP kasa çıkışı aynen");
       const mAy = (await mcp("ay_ozeti", ayOzetiInput.parse({ sube: branch() }))) as { hesap: string[]; gerceklesen: Record<string, unknown> | null };
-      assert.ok(mAy.hesap.length > 0, "MCP ay özeti hesap satırları aynen");
+      // Ayın 2'sinden sonra "dünkü" kasa raporu ayın ilk günü olmadığından ay kasa raporlarıyla kapsanmaz (gerceklesen null,
+      // gider yok): hesap satırı çıkmayabilir. Kanalın aynen verdiği yapı denetlenir; satır varsa boş değildir
+      assert.ok(Array.isArray(mAy.hesap) && (mAy.hesap.length > 0 || mAy.gerceklesen === null), "MCP ay özeti hesap satırları aynen");
       if (mAy.gerceklesen) assert.equal("personel" in mAy.gerceklesen, true);
       const mYil = (await mcp("ay_ozeti", ayOzetiInput.parse({ sube: branch(), yil }))) as { hesap: string[]; kaynak: string[]; aylar: Record<string, unknown>[] };
       assert.ok(mYil.hesap.length > 0 && mYil.kaynak.length > 0, "MCP yıl özeti hesap ve kaynak aynen");

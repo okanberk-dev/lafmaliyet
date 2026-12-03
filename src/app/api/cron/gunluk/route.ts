@@ -15,6 +15,7 @@ import { pruneErrorLog } from "@/server/errors/store";
 import { finishJobRun, parasutSyncedToday, startJobRun } from "@/server/jobs/runs";
 import { dailyKaraoke } from "@/server/karaoke/history";
 import { sinaAnahtarlar } from "@/server/asilpos/anahtar-uyumu";
+import { asistanKayitlariniTemizle } from "@/server/asistan-ses/kayit";
 import { catchUpAsilposDayEnds } from "@/server/asilpos/gun-sonu";
 import { pruneMcp } from "@/server/mcp/store";
 import { purgeExpiredStatements } from "@/server/mutabakat/store";
@@ -39,7 +40,8 @@ import { runWeeklyStep } from "@/server/weekly/send";
 // önceki iki ay: geç iadeler; salesMonthsToPull, docs/SITE-SATIS.md), süresi dolan fotoğrafların silinmesi (docs/FOTOGRAF.md),
 // Claude bağlantısının eski kod, anahtar ve kayıtlarının temizliği (docs/CLAUDE-BAGLANTISI.md), saklama süresi dolan
 // mutabakat ekstrelerinin silinmesi (bölüm kaldırıldı, süre işler; docs/arsiv/MUTABAKAT.md), hata kaydının 30 günden
-// eski satırları (docs/HATA-KAYDI.md), ayın son günü ay sonu stok sayımı bildirimi (tamamlanmadıysa). Pazartesi (gönderilemezse salı, çarşamba) yöneticilere haftalık özet
+// eski satırları (docs/HATA-KAYDI.md), sesli ve yazılı asistanın 90 günden eski görüşme ve oturum satırları
+// (docs/ASISTAN-SES.md › Saklama), ayın son günü ay sonu stok sayımı bildirimi (tamamlanmadıysa). Pazartesi (gönderilemezse salı, çarşamba) yöneticilere haftalık özet
 // (docs/HAFTALIK-OZET.md). Süresi dolan personel istekleri (kasadan
 // çıkan) kapanır ve tuttukları fotoğraflar bırakılır (docs/ONAYLAR.md). Cuma–Pazar gelecek haftanın vardiyası yazılmamış
 // şube için yöneticilere bildirim (docs/VARDIYA.md › Bildirimler). (ModPOS kasa föyünün çekimi 29 Kasım 2026'da
@@ -153,6 +155,17 @@ export async function GET(request: NextRequest) {
       Math.min(3_000, tailStepDeadline(jobStart) - Date.now()),
       "süre doldu" as const,
     );
+  // Sesli ve yazılı asistanın saklama süresi (docs/ASISTAN-SES.md › Saklama): 90 günden eski görüşme dökümleri ve oturum
+  // satırları silinir. En çok 3 sn, sonucu yalnız yanıtta (body.asistan); iş adımı değil, aksarsa ertesi gün yeniden
+  const asistanTask = () =>
+    capped<{ gorusme: number; oturum: number } | "error" | "süre doldu">(
+      asistanKayitlariniTemizle(getDb(), new Date()).catch((e: Error) => {
+        console.error("[asistan-ses] saklama süresi", e.message);
+        return "error" as const;
+      }),
+      Math.min(3_000, tailStepDeadline(jobStart) - Date.now()),
+      "süre doldu" as const,
+    );
   // Anahtar uyumu (docs/ASILPOS.md › Anahtar değişimi): Uzaktan ve site panelin kasalara dağıttığı anahtarı kabul ediyor
   // mu (iki imzalı GET, her biri en çok 8 sn). Sonucu yalnız yanıtta (body.anahtar: uç başına durum); iş adımı değil,
   // uyarısı Ayarlar › AsilPOS'ta ve zilde. Panel uç dağıtmıyorsa istek yok ("yok")
@@ -224,7 +237,7 @@ export async function GET(request: NextRequest) {
     );
   };
   const extras = async () => {
-    const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, mutabakat, muhasebe, hatalar, anahtar] = await Promise.all([
+    const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, mutabakat, muhasebe, hatalar, anahtar, asistan] = await Promise.all([
       pushReminderSummaries().catch((e: Error) => ({ error: e.message })),
       // Karaoke eşitlemesi ve KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (docs/KARAOKE.md › KVKK); ardından
       // karaoke e-postaları (misafirin hatırlatması, personelin sabah listesi), kuyruğun 55 sn'sini aşmadan
@@ -244,6 +257,7 @@ export async function GET(request: NextRequest) {
       muhasebeTask(),
       errorsTask(),
       anahtarTask(),
+      asistanTask(),
     ]);
     const vardiyaResult = vardiyaStep(vardiya);
     const countResult = countStep(count);
@@ -268,7 +282,7 @@ export async function GET(request: NextRequest) {
       ...(quotaResult ? { quota: quotaResult } : {}),
       ...(muhasebeResult ? { muhasebe: muhasebeResult } : {}),
     };
-    return { body: { reminders, karaoke: karaoke.status, menu: menu.status, sales: sales.status, photos, mcp, requests, backup: backup.status, quota: quota.status === "ok" ? { pct: Math.floor(quota.pct), level: quota.level } : "error", hatalar, anahtar, mutabakat }, steps, weekly: weekly.status };
+    return { body: { reminders, karaoke: karaoke.status, menu: menu.status, sales: sales.status, photos, mcp, requests, backup: backup.status, quota: quota.status === "ok" ? { pct: Math.floor(quota.pct), level: quota.level } : "error", hatalar, anahtar, asistan, mutabakat }, steps, weekly: weekly.status };
   };
   let outcome: JobOutcome = { status: "error", steps: {}, message: "İş yarıda kaldı" };
   try {

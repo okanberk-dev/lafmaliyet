@@ -1,5 +1,6 @@
 import { Coffee, Globe, ShoppingBag, Tags, Target, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { Suspense } from "react";
 
@@ -9,6 +10,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
+import { Notice } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
@@ -23,6 +25,7 @@ import { salesSourceOf } from "@/lib/sales-source";
 import { siteCreateOptionForDialog } from "@/lib/site-menu/create";
 import { siteMarker } from "@/lib/site-menu/view";
 import { requireAdmin } from "@/server/auth/dal";
+import { urunBaglantisiCoz } from "@/server/urun-baglantisi";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadBranchPrices, loadPanelBranchProductPrices } from "@/server/data/branch-prices";
@@ -33,6 +36,7 @@ import { loadProductMemberships } from "@/server/menu/sale-items";
 import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
+import { BaglantiTemizle } from "./baglanti-temizle";
 import { productBreakdowns } from "./breakdowns";
 import { menuAverages, soldProfit, soldSourceTexts } from "./logic";
 import { NewProductButton, type NewProductBranches, type NewProductSite } from "./new-product";
@@ -62,11 +66,15 @@ export default function ProductsPage({ searchParams }: PageProps<"/panel/urunler
 
 async function ProductsContent({ searchParams }: { searchParams: PageProps<"/panel/urunler">["searchParams"] }) {
   const me = await requireAdmin();
+  // Derin bağlantı (AsilPOS ve Uzaktan "Asil yönetim panelinde aç": `?kalem=`, `?site=`, `?sube=`; src/lib/urun-baglantisi.ts):
+  // ürünün kartına (ya da Site menüsüne) götürür; panelde olmayan kalemde liste kalır ve not çıkar
+  const sp = await searchParams;
+  const baglanti = await urunBaglantisiCoz(sp);
+  if (baglanti.tur === "kart" || baglanti.tur === "site-menusu") redirect(baglanti.href);
   // laffogato.net menüsü: ping kaçtıysa diye site en çok beş dakikada bir sorulur; sayfa beklemez, değişen fiyat
   // ve menü durumu sonraki açılışta görünür (docs/SITE-MENU.md). Panelin kopyasında sitenin kalem açma duyurusu
   // yokken (güncellemeden sonraki ilk açılış) sayfa eşitlemeyi bekler: "Sitede de satılsın" ilk açılışta da görünür
   await syncSiteMenuForPage(after);
-  const sp = await searchParams;
   // Kasada (ModPOS) değişecek fiyatlar: Fiyatlar düğmesinin rozeti (okunamazsa rozet yok); seçimin kasalarının toplamı
   // (şube kapsamı A3: "Tümü"de birden çok kasa açıkken hepsi)
   const [model, site, pos, branchPrices, memberships] = await Promise.all([
@@ -252,6 +260,12 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
           </>
         }
       />
+      {baglanti.tur === "bulunamadi" ? (
+        <>
+          <BaglantiTemizle />
+          <Notice tone="neutral" className="mb-6" title="Bu ürün panelde bulunamadı" text="AsilPOS'taki bağlantının işaret ettiği ürün silinmiş ya da başka bir şubeye taşınmış olabilir. Aşağıdaki listeden arayın." />
+        </>
+      ) : null}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatBreakdown
           title="Menüdeki ürünler"

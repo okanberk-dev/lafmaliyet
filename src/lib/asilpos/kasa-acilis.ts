@@ -24,10 +24,10 @@ export const YALNIZ_ASIL_ACAR = "Kasayı yalnız asıl yönetici açar";
 export const KURULU_NEDEN = "Kurulu: değiştirmek için Yönetim konsolu";
 export const OTURUM_DOLDU = "Giriş süresi doldu ya da hesap değişti; yeniden giriş yapın";
 export const IKI_ADIM_GEREKLI = "İki adımlı doğrulama kodunu girin";
-export const IKI_ADIM_KURULMALI = "Bu hesapta iki adımlı doğrulama zorunlu: önce ladmin › Hesabım'dan kurun";
+export const IKI_ADIM_KURULMALI = "Bu hesapta iki adımlı doğrulama zorunlu: önce Asil yönetim paneli › Hesabım'dan kurun";
 
 /** "Kasayı serbest bırak" penceresinin onay cümlesi */
-export const SERBEST_ONAY = "Bu şubenin kasası ladmin bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir.";
+export const SERBEST_ONAY = "Bu şubenin kasası Asil yönetim paneli bağlantısını kaybeder; yeni bilgisayar şubeyi kasada seçebilir.";
 /**
  * Son bu kadar günde gün sonu gelen şube canlı sayılır: serbest bırakma ve Yönetim konsolunun yıkıcı şube işlemleri
  * (kapatma, silme, kasa programı, kasa anahtarı) uyarıyı belirgin gösterir

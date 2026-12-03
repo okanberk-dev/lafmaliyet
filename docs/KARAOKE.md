@@ -159,7 +159,7 @@ doluluktan ve aylık özetten çıkar: ikisi de iz bırakır.
 
 ## Elle rezervasyon ve saati kapatma (22 Kasım 2026)
 
-Operatör: "Ladminden de girilebilsin aynı şekilde". Telefonla ya da kasada gelen grup ve köşkün kapattığı saatler
+Operatör: "Asil yönetim panelinden de girilebilsin aynı şekilde". Telefonla ya da kasada gelen grup ve köşkün kapattığı saatler
 (etkinlik, bakım) bar ekranından laffogato.net'in odasının takvimine yazılır; saatler **sitede, uygulamada ve kasada
 (AsilPOS) hemen dolu** görünür. Sitenin kendi panelindeki **Karaoke › Elle ekle** ile aynı iş, aynı kural (sitede
 `src/lib/mobile/karaoke-desk.ts`; sözleşme laffogato `docs/PANEL-KARAOKE.md` › Elle rezervasyon ve kapalı saat).
@@ -222,7 +222,7 @@ Kapatma bir rezervasyon değildir, ama oda o saatlerde doludur:
 
 ### Sayaç saatinde kendiliğinden başlar, bitişte öter
 
-Operatör, 22 Kasım 2026: "karaoke saatinde ladminde otomatik süre başlasın ve bitince de ötsün" ve "Kendiliğinden
+Operatör, 22 Kasım 2026: "karaoke saatinde Asil yönetim panelinde otomatik süre başlasın ve bitince de ötsün" ve "Kendiliğinden
 karaoke rez saatinde başlamıyordu". Sitedeki her geçerli rezervasyon (elle eklenen dahil) hiçbir düğmeye basmadan
 açık her panel sekmesinde aynı yoldan geçer (`alert-center.tsx`, `alarmPlan`, `phase`, `isPlayable`): saatinde kısa
 ses, "Karaoke başladı" ve sayaç; bitime az kala uyarı; bitişte alarm döngüsü ve kırmızı şerit, **Haber verdim**'e

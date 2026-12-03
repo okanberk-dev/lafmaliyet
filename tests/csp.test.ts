@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { coreDirectives, cspEnforced, cspHeaders, cspLogLine, fullDirectives, parasutFormOrigins, parseCspReports } from "../src/lib/csp";
+import { coreDirectives, cspEnforced, ELEVENLABS_CONNECT, cspHeaders, cspLogLine, fullDirectives, parasutFormOrigins, parseCspReports } from "../src/lib/csp";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -23,7 +23,7 @@ test("öntanımlı: çekirdek uygulanır, tam politika Report-Only; ikisi de ayn
   const full = directives(header(h, "Content-Security-Policy-Report-Only")!);
   assert.deepEqual(full.get("default-src"), ["'self'"]);
   assert.deepEqual(full.get("script-src"), ["'self'", "'unsafe-inline'"], "üretimde eval yok");
-  assert.deepEqual(full.get("connect-src"), ["'self'"], "başka kökene istek yok");
+  assert.deepEqual(full.get("connect-src"), ["'self'", "https://api.elevenlabs.io", "wss://api.elevenlabs.io"], "başka kökene istek yok; yalnız asistanın ElevenLabs uçları");
   assert.deepEqual(full.get("img-src"), ["'self'", "blob:", "data:"]);
   assert.deepEqual(full.get("frame-src"), ["'self'", "blob:"], "PDF önizlemesi (blob)");
   assert.deepEqual(full.get("object-src"), ["'none'"]);
@@ -167,4 +167,17 @@ test("tarayıcı bileşenleri node:crypto'ya ulaşmaz: paketleyicinin crypto-bro
   assert.deepEqual(clients.map((f) => pathToCrypto(f, new Set())).filter(Boolean), [], "tarayıcı bileşeninden node:crypto'ya giden yol");
   // Denetimin kendisi: AsilPOS isteğinin denetimi imza modülü üzerinden node:crypto'ya ulaşır
   assert.equal(pathToCrypto(join(src, "lib/asilpos/request.ts"), new Set()), "lib/asilpos/request.ts → lib/karaoke/signature.ts → node:crypto");
+});
+
+test("asistan (ElevenLabs): connect-src yalnız iki uçla genişler; öteki yönergeler aynen, joker ve http yok", () => {
+  assert.deepEqual([...ELEVENLABS_CONNECT], ["https://api.elevenlabs.io", "wss://api.elevenlabs.io"]);
+  const full = fullDirectives({ dev: false, env: {} });
+  assert.deepEqual(full["connect-src"], ["'self'", ...ELEVENLABS_CONNECT]);
+  for (const [k, v] of Object.entries(full)) {
+    if (k === "connect-src") continue;
+    assert.ok(!v.some((x) => /elevenlabs/.test(x)), `${k}: ElevenLabs yalnız connect-src'de`);
+  }
+  for (const x of full["connect-src"]) assert.doesNotMatch(x, /\*|^http:|^ws:$|^wss:$/, x);
+  // Uygulanan çekirdek değişmedi
+  assert.deepEqual(Object.keys(coreDirectives({})), ["frame-ancestors", "base-uri", "form-action"]);
 });

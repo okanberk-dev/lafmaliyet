@@ -48,7 +48,7 @@ export async function girisPOST(request: NextRequest) {
     return json(await acilisGiris({ body: body.value, ip: clientIp(request.headers), imzaSubesi: await signedBranch(request, body.text) }));
   } catch (e) {
     console.error("[asilpos] kasa açılışı girişi:", e instanceof Error ? e.message : "hata");
-    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "ladmin şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
+    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
   }
 }
 
@@ -63,7 +63,7 @@ export async function baglaPOST(request: NextRequest) {
     return json(await acilisBagla({ body: body.value, imzaSubesi: await signedBranch(request, body.text) }));
   } catch (e) {
     console.error("[asilpos] kasa açılışı bağlama:", e instanceof Error ? e.message : "hata");
-    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "ladmin şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
+    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
   }
 }
 
@@ -81,6 +81,6 @@ export async function teslimPOST(request: NextRequest) {
     return json(await acilisTeslim(caller.branchId, getDb()));
   } catch (e) {
     console.error("[asilpos] ilk personel teslimi:", e instanceof Error ? e.message : "hata");
-    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "ladmin şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
+    return json({ status: 500, body: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
   }
 }

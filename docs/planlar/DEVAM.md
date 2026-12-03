@@ -9,6 +9,27 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
+
+Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel
+bakış'ın hesap motoru (`alerts` uyarıları, `dashboard`); Kıyas kartı kalktı ama `src/lib/kiyas.ts` (şube-gün hücreleri, `comparePairs`) duruyor ve ciro
+kıyasının kaynağı oldu. Yeni: `src/lib/calc/icgoruler.ts` (saf; eşikler `ICGORU_ESIK`, sıra `ONEM_SIRASI` / `TUR_SIRASI` / `icgoruSirala`,
+şubeler arası birleştirme `icgoruBirlestir`), `src/server/data/icgoruler.ts` (`loadIcgoruler`; kasa satırları, kasa raporlarının fişi ve farkı, kapalı
+günler; Genel bakış hesap motoru ve zam etkisi verir; "Tümü"de şube modelleri `loadBranchModelOnce` ile, 8 sn sınırlı), `src/app/panel/icgoruler-card.tsx`.
+Kararlar: pencere haftanın ≥ 3. gününden sonra pazartesiden, değilse son 7 gün; geçen yıl = 364 gün önce; zayi ve personel / ciro için ayın 8'inden önce
+önceki ay; personel / ciro hedefi %30 (Ayarlar'da değil, sabit); ürün maliyeti içgörüsü iki şubede aynıysa "Tüm şubeler" olur; Bugün'ün kısa hâli
+hesap motorunu yüklemez (yalnız kasa satırlarından çıkanlar). Göç, ortam değişkeni, dış servis yok. Katman 2 ayrı iş.
+## EL1 PEL-2 (2 Aralık 2026): asistan kurulumu, oturum ve görüşme kaydı, varsayılan kapalı (dal el1-pel2-kurulum)
+
+Plan §10 PEL-2; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) (Oturum ucu, Görüşme kaydı, Ayarlar › Asistan, Kurulum
+betiği). Bağımlılık `@elevenlabs/elevenlabs-js` 2.80.0 (tam sürüm). Saf modüller: `oturum.ts`, `webhook.ts`, `kurulum.ts`
+(tek yazma kapısı `YazmaKapisi`, `TELEFON_AJANI` sabit, alt küme karşılaştırması, telefon ajanının sha256 özeti), `maliyet.ts`;
+veritabanı `kayit.ts` (danışma kilidiyle günlük sınır, tekil görüşme, 90 gün temizliği); SDK `elevenlabs-istemci.ts` (imzalı
+adres, `webhooks.constructEvent`) ve `scripts/elevenlabs-sdk-istemci.ts`. Ayar `bayrak.ts` genişledi (deneme modu varsayılan
+açık; eski `{ enabled }` okunur), ikinci kilit `kapi.ts`'te. Kararlar: dil modeli `claude-haiku-4-5`, ses modeli
+`eleven_flash_v2_5`; gizli değer varsa yalnız `--gizli-yenile` ile güncellenir (değeri okunamaz; ikinci çalıştırma yazmasın);
+işletme adı Ayarlar › Asistan'da (işletme profili yok). Testler `tests/asistan-ses-pel2.test.ts` (gerçek SDK + sahte fetch
+dahil), `tests/asistan-ses-kayit-db.test.ts`. Betik canlı hesapta çalıştırılmadı (ana oturum birleştirmeden sonra).
 ## P10 (2 Aralık 2026): ürün kartında menüden kaldır, menü kategorisi ve görünen ad (dal p10-menuden-kaldir-kategori)
 
 Tasarım `kasa-menu-panelden.md` §8.3 (M-C2, M-E1), §2.4; site S4 (#317) ve S5 (#322) canlı. Saf kurallar
@@ -43,6 +64,18 @@ izin listesi (tam ad, Paraşüt, hatırlatıcı türü) ölü kod olarak kaldır
 kendi `not` metni yalnız `SES_METIN_ISTISNALARI`'ndaki araçlarda kalır (testle kilitli). MCP ve panel asistanının çıktısı ve
 ekrandaki `reminderCategory` aynen (`isPayrollItem` / `maskPayroll` kalktı). Sürüm artmadı. Testler `tests/asistan-ses.test.ts`,
 `tests/asistan-kisisel-ucret.test.ts`, `tests/asistan-ses-db.test.ts`.
+## M-A3 (2 Aralık 2026): görünen eski adlar, kasa menü yolları ve derin bağlantı (dal m-a3-gorunen-eski-adlar)
+
+Sahibin isteği #10 ve menü yönetimi A3: panelde "lafmaliyet" ve "ladmin" görünmez, AsilPOS'ta anılan menü yolları kasanın bugünkü ekran adlarıyla aynı olur. Sürüm 0.16.1, göç yok.
+**Kararlar:** (1) yalnız görünen metin ve belge değişti; adresler (ladmin.laffogato.net), ortam değişkenleri (`LAFMALIYET_*`), tarayıcıdaki tema anahtarı, `yer: "ladmin"` gibi iç değerler,
+günlük satırları ve kasa sözleşmesi aynen. (2) Kasa yolları tek yerde (`src/lib/asilpos/kasa-yollari.ts`), kasanın `sections.ts`, `IntegrationAdmin` ve `OkcAdmin` adlarından: Entegrasyon →
+"Site ve Asil paneli", Şube → "Şube kimliği", Doğrula ve Cihazda gün sonu al → "Yazarkasa POS › Gün sonu (banka)". Kasada MK4-a'dan beri olmayan "Eski kasa dönemini çek" düğmesi
+anlatımdan çıktı (çekim kendiliğinden). (3) Vercel'deki projenin gerçek adı eskisi gibi kalsa da metinler "Asil yönetim panelinin projesi" der. (4) Derin bağlantı kasanın
+`panelUrunAdresi` sözleşmesine göre okunur (`kalem` = satış kalemi kimliği, `site` = site kalemi, `sube`); kalemin iki boyundan M boyu açılır; panelde olmayan kalem Ürünler listesinde
+nota düşer; eski Uzaktan'ın `site-kalemi/<id>` yolu kasadan hiç gönderilmediği için eklenmedi. (5) Sabah e-postasının HTML alt notu değişti (konu ve düz metin aynı; test özetleri yenilendi).
+(6) İnceleme düzeltmeleri: giden kutusu yolu iki adı birlikte söyler (kasa o ekranı siteye bağlı olmayan şubede "Asil paneli" diye gösterir; geçiş raporu ve "Panele geç" yalnız siteli şubede olduğundan "Site ve Asil paneli" kalır); siteye bağlı olmayan iki boylu kalemde M boyu `products.size` ile seçilir (slot yoksa boy belirler); bulunamadı notu çıkınca adresteki `kalem` ve `site` sorgusu düşer (`baglanti-temizle.tsx`, `history.replaceState`); sekme, uygulama ve manifest adı "Asil yönetim paneli" (tasarım A3; giriş ekranı ve e-posta konularındaki "L'Affogato" işletmenin adı olarak kaldı).
+Koruma: `tests/gorunen-adlar.test.ts` (görünen metinde eski ad ve eski kasa yolu yok; her "Yönetim › …" yolu kasadaki bölümlerden biri), derin bağlantı testleri.
+
 
 ## TERİM-1 (2 Aralık 2026): sade adlar ve terim açıklaması (dal terim-1-sade-adlar)
 

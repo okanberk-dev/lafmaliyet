@@ -8,7 +8,7 @@ import { fitOutput, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { can, managerWithoutBranch } from "@/lib/roles";
 import { clientIp, createLimiter } from "@/server/auth/rate-limit";
 
-import { asistanSesAcik, type AsistanSesAyari } from "./bayrak";
+import { asistanRoluIzinli, asistanSesAyariOku, denemeKapsamindaMi, type AsistanSesAyari } from "./bayrak";
 import { belirtecDogrula, sabitSureliEsit, type AsistanKanali, type OturumKapsami } from "./belirtec";
 import { adaylarOf, donemOf, sesVerisi, temizMetin } from "./bicim";
 import { sesAraciIzinli, sesAraciMi, type SesAracAdi } from "./matris";
@@ -28,6 +28,9 @@ import { sesAraciIzinli, sesAraciMi, type SesAracAdi } from "./matris";
  * 7. Hız sınırı: kişi + araç başına dakikada `ARAC_SINIRI`.
  * 8. Gövde aracın zod şemasından geçer.
  * 9. Şube kapsamı: müdür yalnız kendi şubesi; belirteçteki kapsam dışı şube (adı ya da kimliği) istenirse ret.
+ * 10. Ayarın ikinci kilidi (oturum ucuyla aynı kural, bayrak.ts): rol ayarda izinli olmalı (personel hiç; deneme modunda
+ *    yalnız yönetici) ve deneme modunda belirtecin kapsamı yalnız deneme şubesi olmalı. Ayar sonradan değişirse (deneme
+ *    açıldı, şube değişti, rol listeden çıktı) eski belirteç genişlemez.
  *
  * 2-9'dan biri düşerse 403 ve "bu işlem için yetkin yok": hangi denetimin düştüğü yanıtta söylenmez, sunucu günlüğüne
  * yalnız kısa neden yazılır (başlık, belirteç, gövde yazılmaz). Yanlış gizli değer IP başına sayılır; sınırı aşan IP'nin
@@ -201,7 +204,8 @@ async function govdeOku(req: Request): Promise<{ ok: true; value: unknown } | { 
 
 /** POST /api/asistan-ses/arac/<ad> */
 export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Promise<Response> {
-  if (!(await asistanSesAcik(deps.env, deps.ayar))) return yok();
+  const ayar = await asistanSesAyariOku(deps.env, deps.ayar);
+  if (!ayar) return yok();
   const uyar = deps.uyar ?? ((neden, bilgi) => console.warn("[asistan-ses] ret", neden, JSON.stringify(bilgi)));
   const ip = clientIp(req.headers);
   const arac = sesAraciMi(ad) ? ad : null;
@@ -225,6 +229,9 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   const k = await deps.kullanici(yuk.uid);
   if (!k || !k.active || k.role !== yuk.rol || k.sessionVersion !== yuk.sv || managerWithoutBranch(k)) return reddet("kullanici", { uid: yuk.uid });
   if (!sesAraciIzinli(k.role, arac)) return reddet("rol", { uid: k.id, rol: k.role });
+  // Ayarın ikinci kilidi: rol ayarda izinli mi, deneme modunda belirtecin kapsamı yalnız deneme şubesi mi
+  if (!asistanRoluIzinli(ayar, k.role)) return reddet("ayar-rol", { uid: k.id, rol: k.role });
+  if (!denemeKapsamindaMi(ayar, yuk.kapsam)) return reddet("deneme-kapsam", { uid: k.id });
   if (!deps.sinir.hit(`${k.id}:${arac}`, now)) return reddet("hiz-siniri", { uid: k.id });
 
   const tanim = deps.araclar(k).find((t) => t.name === arac);

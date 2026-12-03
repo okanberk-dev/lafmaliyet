@@ -1,0 +1,197 @@
+import { randomBytes } from "node:crypto";
+
+import { errorTag } from "@/lib/assistant/error-tag";
+import type { BranchRow } from "@/lib/branches";
+import { managerWithoutBranch } from "@/lib/roles";
+import type { createLimiter } from "@/server/auth/rate-limit";
+
+import { asistanRoluIzinli, asistanSesAyariOku, GORUSME_EN_COK_SN, type AsistanSesAyari } from "./bayrak";
+import { BELIRTEC_OMRU_MS, belirtecUret, type AsistanKanali, type OturumKapsami } from "./belirtec";
+import { OTURUM_DEGISKENI } from "./elevenlabs";
+import type { SesKullanici } from "./kapi";
+import type { OturumKaydiGirdisi } from "./kayit";
+import { OTURUM_KIMLIGI_DEGISKENI } from "./webhook";
+
+/*
+ * Asistanın oturum ucu: POST /api/asistan-ses/oturum (docs/ASISTAN-SES.md › Oturum ucu; EL1 planı §4 madde 1–3). Saf:
+ * panel oturumu, veritabanı, ElevenLabs ve kayıt dışarıdan verilir (gerçekleri src/server/asistan-ses/varsayilan.ts;
+ * testler sahte bağımlılıkla bütün kapıyı sınar). Sıra:
+ *
+ * 1. Bayrak: üç ortam değişkeni, ELEVENLABS_PANEL_AGENT_ID ve Ayarlar'da "asistan açık". Değilse 404, hiçbir iş yok.
+ * 2. Aynı köken (panelin kendi sayfası; tarayıcı POST'ta Origin'i hep yollar) yoksa 403.
+ * 3. Panel çerez oturumu yoksa 401. Kişi başı dakikada `OTURUM_SINIRI` istek (429).
+ * 4. Kişi veritabanından yeniden okunur (etkin, müdürün şubesi etkin).
+ * 5. Rol: personel HİÇBİR koşulda; deneme modunda yalnız yönetici; deneme kapalıyken ayardaki roller (403).
+ * 6. Kapsam: deneme modunda yalnız ayardaki deneme şubesi (seçilmemiş ya da kapalıysa açık Türkçe hata, 409); deneme
+ *    kapalıyken müdür kendi şubesi, yönetici ve muhasebeci bütün şubeler.
+ * 7. Kişi başı günlük görüşme sınırı (veritabanından sayılır; 429).
+ * 8. ElevenLabs'ten imzalı adres (signed URL; API anahtarı yalnız sunucuda). Hata anlaşılır Türkçe metinle 502; anahtar
+ *    ve ElevenLabs'in yanıtı sızmaz.
+ * 9. Oturum satırı (kişi, rol, kanal, kapsam, rastgele oturum kimliği; belirteç SAKLANMAZ) günlük sınırla tek işlemde
+ *    yazılır; sonra imzalı oturum belirteci (belirtec.ts). Kanal: mikrofon ayarı kapalıysa yalnız "yazili".
+ *
+ * Yanıt `Cache-Control: no-store`: imzalı adres, belirteç, kanal, kişinin adı, işletme adı (ayardan; koda gömülü ad yok),
+ * bitiş, görüşme başına en çok süre ve tarayıcının ajana vereceği dinamik değişkenler.
+ */
+
+/** Kişi başı dakikada en çok oturum isteği */
+export const OTURUM_SINIRI = { limit: 6, windowMs: 60_000 } as const;
+/** Gövdenin en uzun boyu (bayt) */
+export const OTURUM_GOVDE_EN_UZUN = 1_024;
+/** İşletme adı ayarda yoksa ajana giden genel ifade */
+export const GENEL_ISLETME_ADI = "işletmeniz";
+
+export const OTURUM_METINLERI = {
+  koken: "Geçersiz istek",
+  oturumYok: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın.",
+  hiz: "Çok sık denendi; bir dakika sonra yeniden deneyin.",
+  personel: "Asistan personel hesaplarına kapalı.",
+  deneme: "Asistan deneme modunda: şimdilik yalnız yönetici kullanabilir.",
+  rol: "Asistan sizin rolünüz için açılmamış (Ayarlar › Asistan).",
+  kullanici: "Hesabınız asistanı kullanamıyor; yöneticinize başvurun.",
+  denemeSubesiYok: "Deneme şubesi seçilmemiş: Ayarlar › Asistan'dan deneme şubesini seçin.",
+  denemeSubesiKapali: "Deneme şubesi bulunamadı ya da kapalı: Ayarlar › Asistan'dan başka bir şube seçin.",
+  govde: "Geçersiz istek",
+  gunlukSinir: (n: number) => `Bugünkü görüşme sınırınız doldu (${n}). Yarın yeniden deneyebilirsiniz.`,
+  elevenlabs: "Asistan şu an başlatılamadı (ses hizmeti yanıt vermedi). Biraz sonra yeniden deneyin.",
+  kayit: "Asistan şu an başlatılamadı. Biraz sonra yeniden deneyin.",
+} as const;
+
+type Limiter = ReturnType<typeof createLimiter>;
+
+export interface OturumDeps {
+  env: Record<string, string | undefined>;
+  ayar: () => Promise<AsistanSesAyari>;
+  sameOrigin: (req: Request) => boolean;
+  /** Panel çerez oturumunun kişisi (kimlik); yoksa null */
+  oturum: () => Promise<{ id: number } | null>;
+  /** Kişi veritabanından yeniden okunur */
+  kullanici: (id: number) => Promise<SesKullanici | null>;
+  subeler: () => Promise<BranchRow[]>;
+  bugunkuSayi: (userId: number, now: Date) => Promise<number>;
+  /** Oturum satırını günlük sınırla tek işlemde yazar */
+  kaydet: (g: OturumKaydiGirdisi, sinir: number, now: Date) => Promise<{ ok: true; id: number } | { ok: false }>;
+  /** ElevenLabs'ten imzalı adres (hata fırlatabilir) */
+  signedUrl: (agentId: string) => Promise<string>;
+  now: () => number;
+  sinir: Limiter;
+  /** Sunucu günlüğü (testte susturulur) */
+  uyar?: (neden: string, bilgi?: Record<string, string | number | null>) => void;
+}
+
+export interface OturumYaniti {
+  signedUrl: string;
+  belirtec: string;
+  oturumKimligi: string;
+  kanal: AsistanKanali;
+  kullaniciAdi: string;
+  isletmeAdi: string;
+  /** Belirtecin bitişi (ISO) */
+  bitis: string;
+  /** Görüşme başına en çok süre (sn) */
+  enCokSureSn: number;
+  /** Tarayıcının ajana vereceği dinamik değişkenler (`secret__oturum` modele gitmez, yalnız araç başlığında) */
+  dinamikDegiskenler: Record<string, string>;
+}
+
+const BASLIK = { "Cache-Control": "no-store" } as const;
+const hata = (status: number, metin: string) => Response.json({ hata: metin }, { status, headers: BASLIK });
+
+/** Kişinin oturum kapsamı; kapsam kurulamıyorsa Türkçe hata (409) */
+export function oturumKapsami(ayar: AsistanSesAyari, k: SesKullanici, subeler: readonly BranchRow[]): { kapsam: OturumKapsami } | { hata: string } {
+  if (ayar.deneme) {
+    if (!ayar.denemeSubesi) return { hata: OTURUM_METINLERI.denemeSubesiYok };
+    const sube = subeler.find((b) => b.id === ayar.denemeSubesi);
+    if (!sube || !sube.active) return { hata: OTURUM_METINLERI.denemeSubesiKapali };
+    return { kapsam: [sube.id] };
+  }
+  if (k.role === "manager") return k.branchId && k.branchActive === true ? { kapsam: [k.branchId] } : { hata: OTURUM_METINLERI.kullanici };
+  return { kapsam: "hepsi" };
+}
+
+async function kanalOku(req: Request): Promise<{ ok: true; kanal: AsistanKanali | null } | { ok: false }> {
+  const len = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(len) && len > OTURUM_GOVDE_EN_UZUN) return { ok: false };
+  let text: string;
+  try {
+    text = await req.text();
+  } catch {
+    return { ok: false };
+  }
+  if (text.length > OTURUM_GOVDE_EN_UZUN) return { ok: false };
+  if (!text.trim()) return { ok: true, kanal: null };
+  try {
+    const v = JSON.parse(text) as unknown;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return { ok: false };
+    const k = (v as Record<string, unknown>).kanal;
+    if (k === undefined || k === null) return { ok: true, kanal: null };
+    return k === "sesli" || k === "yazili" ? { ok: true, kanal: k } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** POST /api/asistan-ses/oturum */
+export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Response> {
+  const agentId = deps.env.ELEVENLABS_PANEL_AGENT_ID?.trim();
+  const ayar = agentId ? await asistanSesAyariOku(deps.env, deps.ayar) : null;
+  if (!agentId || !ayar) return Response.json({ error: "not_found" }, { status: 404, headers: BASLIK });
+  const uyar = deps.uyar ?? ((neden, bilgi) => console.warn("[asistan-ses oturum] ret", neden, bilgi ? JSON.stringify(bilgi) : ""));
+  if (!deps.sameOrigin(req)) return hata(403, OTURUM_METINLERI.koken);
+  const ben = await deps.oturum();
+  if (!ben) return hata(401, OTURUM_METINLERI.oturumYok);
+  const nowMs = deps.now();
+  if (!deps.sinir.hit(String(ben.id), nowMs)) return hata(429, OTURUM_METINLERI.hiz);
+
+  const k = await deps.kullanici(ben.id);
+  if (!k || !k.active || managerWithoutBranch(k)) {
+    uyar("kullanici", { uid: ben.id });
+    return hata(403, OTURUM_METINLERI.kullanici);
+  }
+  if (k.role === "staff") return hata(403, OTURUM_METINLERI.personel);
+  if (!asistanRoluIzinli(ayar, k.role)) return hata(403, ayar.deneme ? OTURUM_METINLERI.deneme : OTURUM_METINLERI.rol);
+  const kapsam = oturumKapsami(ayar, k, await deps.subeler());
+  if ("hata" in kapsam) return hata(409, kapsam.hata);
+
+  const now = new Date(nowMs);
+  if ((await deps.bugunkuSayi(k.id, now)) >= ayar.gunlukSinir) return hata(429, OTURUM_METINLERI.gunlukSinir(ayar.gunlukSinir));
+  const govde = await kanalOku(req);
+  if (!govde.ok) return hata(400, OTURUM_METINLERI.govde);
+  // Mikrofon kapalıyken yalnız yazılı; açıkken istenen (varsayılan yazılı)
+  const kanal: AsistanKanali = ayar.mikrofon && govde.kanal === "sesli" ? "sesli" : "yazili";
+
+  let signedUrl: string;
+  try {
+    signedUrl = await deps.signedUrl(agentId);
+    if (typeof signedUrl !== "string" || !/^wss:\/\//.test(signedUrl)) throw new Error("imzalı adres biçimsiz");
+  } catch (e) {
+    // ElevenLabs'in yanıtı ve anahtar günlüğe de yanıta da yazılmaz: yalnız hata türü
+    console.error("[asistan-ses oturum] imzalı adres alınamadı", errorTag(e));
+    return hata(502, OTURUM_METINLERI.elevenlabs);
+  }
+
+  const oturumKimligi = randomBytes(18).toString("base64url");
+  let kayit: { ok: true; id: number } | { ok: false };
+  try {
+    kayit = await deps.kaydet({ kimlik: oturumKimligi, userId: k.id, userName: k.name, rol: k.role, kanal, kapsam: kapsam.kapsam }, ayar.gunlukSinir, now);
+  } catch (e) {
+    console.error("[asistan-ses oturum] kayıt", errorTag(e));
+    return hata(500, OTURUM_METINLERI.kayit);
+  }
+  if (!kayit.ok) return hata(429, OTURUM_METINLERI.gunlukSinir(ayar.gunlukSinir));
+
+  const belirtec = belirtecUret({ uid: k.id, rol: k.role, sv: k.sessionVersion, kapsam: kapsam.kapsam, kanal }, deps.env.AGENT_SESSION_SECRET ?? "", nowMs);
+  const isletmeAdi = ayar.isletmeAdi || GENEL_ISLETME_ADI;
+  const body: OturumYaniti = {
+    signedUrl,
+    belirtec,
+    oturumKimligi,
+    kanal,
+    kullaniciAdi: k.name,
+    isletmeAdi,
+    bitis: new Date(nowMs + BELIRTEC_OMRU_MS).toISOString(),
+    enCokSureSn: GORUSME_EN_COK_SN,
+    dinamikDegiskenler: { [OTURUM_DEGISKENI]: belirtec, kullanici_adi: k.name, isletme: isletmeAdi, [OTURUM_KIMLIGI_DEGISKENI]: oturumKimligi },
+  };
+  return Response.json(body, { headers: BASLIK });
+}

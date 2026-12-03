@@ -4,6 +4,31 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.19.0 (3 Aralık 2026)
+
+**Genel bakış**
+- Genel bakış'ta yeni bir "İçgörüler" kartı var: son günlerin rakamlarından kendiliğinden çıkan kısa notlar. Her notta başlık, rakam, nedeni (nasıl hesaplandığı) ve "nereye bak" bağlantısı yazıyor; en önemli beşi görünüyor, "Tümü" ile hepsi açılıyor. Notlar: bu haftanın cirosu geçen haftaya (ve varsa geçen yılın aynı günlerine) göre, fiş sayısı ve ortalama fiş, ödenmez ve ikram oranı, kasanın art arda eksik çıkması, zayi maliyetinin ciroya oranı, personel giderinin ciroya oranı (yalnız yüzde; ad ya da maaş yazılmaz), maliyet oranı artan ve kâr marjı hedefin altına inen ürünler. Eşiği geçmeyen ya da verisi olmayan not hiç çıkmaz. Tuzla ve Marina ayrı hesaplanır; şube seçiliyken yalnız o şubenin notları görünür. Yapay zekâ kullanılmaz, rakamlar mevcut rakamlardan kurallarla çıkar; hiçbir rakam ya da ayar değişmedi.
+- Bugün ekranında (yönetici) bu notların en önemli üçü kısa hâliyle görünüyor.
+
+## 0.18.0 (3 Aralık 2026)
+
+**Asistan (sesli ve yazılı)**
+- Ayarlar'a "Asistan" bölümü eklendi: panelde konuşarak ya da yazarak soru sorulan asistanın aç / kapat ayarı (varsayılan kapalı), deneme modu (yalnız yönetici, yalnız seçilen deneme şubesi), deneme bittikten sonra kullanabilecek roller (personel hiçbir zaman), kişi başı günlük görüşme sınırı, mikrofon, bu ayın maliyeti (aylık 100 $ uyarısıyla) ve kurulumun hazır olup olmadığı. Asistan yalnız okur; maaş, ödeme, tedarikçi ayrıntısı ve kasadan çıkan para ona gitmez.
+- Asistanla yapılan görüşmelerin yazısı yeni "Asistan görüşmeleri" ekranında (Ayarlar › Asistan'dan) yalnız yöneticiye görünür ve 90 gün saklanır; ses kaydı saklanmaz. Sohbet ekranı sonraki sürümde gelecek.
+
+## 0.17.2 (3 Aralık 2026)
+
+**AsilPOS menü geçişi**
+- Şube ayarlarındaki "Menünün kaynağı" kartı kasanın yeni düğme adlarını kullanıyor: "Menüyü panelden almayı dene", "Menüyü tamamen panelden al", "Menüyü yine siteden al" (henüz güncellenmemiş kasada parantezdeki eski adlar). Kart artık güncel kasanın geçiş raporunu kendiliğinden gönderdiğini ve menüyü panelden almaya gün kapanınca kendiliğinden geçtiğini söylüyor; kasada kimsenin düğmeye basması gerekmiyor. Hiçbir ayar ya da rakam değişmedi.
+
+## 0.17.1 (3 Aralık 2026)
+
+**Adlar ve AsilPOS bağlantıları**
+- Panelde kalan eski adlar kalktı: Yönetim konsolundaki "Asil yönetim paneline git" ve "Hesabım" yönergeleri, kasa açılışı ve kasayı serbest bırakma metinleri, sabah e-postasının alt notu, Yardım ve asistanın bilgileri artık hep "Asil yönetim paneli" diyor. Hiçbir adres, ayar ya da rakam değişmedi; kasa ve AsilPOS Uzaktan eskisi gibi çalışır.
+- Panelin AsilPOS'ta gösterdiği menü yolları kasadaki ekran adlarıyla birebir aynı oldu: eski "Yönetim › Entegrasyon" yerine "Yönetim › Site ve Asil paneli", şube düzeltme için "Ayarlar ve yedek › Şube kimliği", banka gün sonu için "Yazarkasa POS › Gün sonu (banka)". Kasada artık olmayan "Eski kasa dönemini çek" düğmesi anlatımdan çıktı.
+- AsilPOS'ta ürün satırındaki "Asil yönetim panelinde aç" bağlantısı artık doğrudan ürünün kartını açıyor (panelden gelen ürün ve siteden gelen ürün; şube seçimi de bağlantıyla geliyor). Panelde karşılığı olmayan site ürünü Site menüsü sayfasına, silinmiş bir ürün Ürünler listesine ve kısa bir nota düşer.
+- Tarayıcı sekmesinde ve ana ekrana eklenen uygulamanın adında artık "Asil yönetim paneli" yazıyor. Siteye bağlı olmayan şubede AsilPOS'taki ekranın adı "Asil paneli" olduğu için gün sonu yönergesi iki adı da söylüyor.
+
 ## 0.17.0 (2 Aralık 2026)
 
 **Ürünler**

@@ -322,7 +322,7 @@ describe("Gün sonu tam: veritabanında", { skip: !SERVER_URL && "ASILPOS_TEST_D
     assert.ok((await push({ bankPos: FAILED })).ok);
     assert.equal(await gun.writeAutoReport(db, DAY, "marina", NOW), "updated");
     assert.equal((await report())?.bankPos, null);
-    assert.match((await report())?.note ?? "", /Banka POS: Pavo gün sonu alınamadı \(hata 5085: Günsonu alınamadı \(kod 5085\)\); AsilPOS'ta Yönetim › Yazarkasa POS › Cihazda gün sonu al\.$/);
+    assert.match((await report())?.note ?? "", /Banka POS: Pavo gün sonu alınamadı \(hata 5085: Günsonu alınamadı \(kod 5085\)\); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu \(banka\) › Cihazda gün sonu al\.$/);
     assert.deepEqual((await state())?.missing, ["bankPos", "photo"]);
     // Elle yeniden alındı: Banka POS dolar, not temizlenir
     assert.ok((await push({ bankPos: okBank() })).ok);

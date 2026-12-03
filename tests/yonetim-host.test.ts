@@ -189,7 +189,7 @@ test("kabuk ve sekmeler: panelin kabuğu yok, noindex, üç sekme, her sayfa req
     ],
   );
   const layout = read("src/app/yonetim/(konsol)/layout.tsx");
-  assert.ok(layout.includes("Yönetim konsolu") && layout.includes("ladmin&apos;e git") && layout.includes("Çıkış"));
+  assert.ok(layout.includes("Yönetim konsolu") && layout.includes("Asil yönetim paneline git") && layout.includes("Çıkış"));
   assert.match(layout, /robots: \{ index: false, follow: false \}/);
   assert.match(layout, /action=\{yonetimCikisAction\}/);
   assert.ok(!layout.includes("@/components/panel/"), "panelin kabuğundan bileşen yok");
@@ -206,8 +206,8 @@ test("kabuk ve sekmeler: panelin kabuğu yok, noindex, üç sekme, her sayfa req
     assert.ok(!t.includes("sube-ekleme-client") && !t.includes("subeEklemeVerisi") && !t.includes("createBranch"), f);
   }
   const konsolSayfasi = read("src/app/yonetim/(konsol)/page.tsx") + read("src/components/sube-ekleme/sube-ekleme-client.tsx");
-  assert.ok(!/["'`>][^"'`<]*ladmin › Şube ekleme/.test(konsolSayfasi), "konsolun metinleri ladmin › Şube ekleme demez");
-  assert.equal(LISANS_ACIKLAMA, "Lisans, dükkânlar ve güncelleme gönderme AsilPOS Merkez'de; AsilPOS Uzaktan'daki üye girişinizle girilir, ladmin parolasıyla değil.");
+  assert.ok(!/["'`>][^"'`<]*(?:ladmin|Asil yönetim paneli) › Şube ekleme/.test(konsolSayfasi), "konsolun metinleri Asil yönetim paneli › Şube ekleme demez");
+  assert.equal(LISANS_ACIKLAMA, "Lisans, dükkânlar ve güncelleme gönderme AsilPOS Merkez'de; AsilPOS Uzaktan'daki üye girişinizle girilir, Asil yönetim paneli parolasıyla değil.");
   // Konsolun giriş kartı: sabit iki cümle
   const form = read("src/app/yonetim/giris/giris-form.tsx");
   assert.ok(form.includes("Bu adres yalnız asıl yöneticinin."));
@@ -287,7 +287,7 @@ test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan 
     ekleme.slice(ekleme.indexOf("const YON_METNI = {"), ekleme.indexOf("} as const;", ekleme.indexOf("const YON_METNI = {"))),
     anahtar.slice(anahtar.indexOf("  konsol: {"), anahtar.indexOf("} as const;", anahtar.indexOf("  konsol: {"))),
   ];
-  for (const t of konsolMetni) assert.doesNotMatch(t, /ladmin ›|Şubeler'de|Ayarlar ›/, t.slice(0, 80));
+  for (const t of konsolMetni) assert.doesNotMatch(t, /(?:ladmin|Asil yönetim paneli) ›|Şubeler'de|Ayarlar ›/, t.slice(0, 80));
   assert.ok(ekleme.includes("AsilPOS'a geçiş sonra şubenin Şube işlemleri sayfasında."), "konsolun metni");
   assert.ok(anahtar.includes(`title: "Kasa kaynağı Şubeler'de hâlâ eski kasa"`), "ladmin'in metni değişmedi");
   assert.match(anahtar, /\{yer === "ladmin" \? \(\s*<div[^>]*>\s*<span[^>]*>\s*<span className="text-ink-mute">Geçiş günü:<\/span>/, "Ayarlar › AsilPOS bağlantısı yalnız ladmin'de");
