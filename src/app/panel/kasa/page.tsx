@@ -885,7 +885,6 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             months={months}
             imported={Object.fromEntries(importedDays.map((d) => [d.date, importedDayView(d)]))}
             importedLine={importedMonthLine(importedDays)}
-            whatsappPhone={settings.whatsapp}
             photos={historyPhotos}
             // Pencereye yalnız satırın adı, tutarı ve fişi (beyaz liste): müdüre maaş, kira gibi kategorideki satırın yalnız tutarı
             cashOuts={sheetCashOutsByDate(shownMonthOuts)}
@@ -942,7 +941,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           {/* Teslim defteri (docs/KASA-RAPORU.md › Teslim defteri): "Tümü"de yalnız ilk şubenin bölümünde (defter seçiciye göre süzer) */}
           {view.settings === "rapor-alicilari" && can(user.role, "isletme.yonet") ? (
             <Card>
-              <CardHeader icon={<HandCoins />} title="Teslim defteri" description="Ayın teslimleri ve kimin aldığı; Marina'nın AsilPOS teslimleri dahil." />
+              <CardHeader icon={<HandCoins />} title="Teslim defteri" description="Ayın teslimleri ve kimin aldığı; AsilPOS kasalarının teslimleri dahil." />
               <div className="px-5 pb-5">
                 <ButtonLink href={`/panel/kasa/teslim?ay=${month}`} variant="secondary" className="w-full">
                   Teslim defterini aç

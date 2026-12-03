@@ -1,8 +1,9 @@
 # Sesli ve yazılı asistan (ElevenLabs): araç sözleşmesi
 
-Durum: 2 Aralık 2026, PEL-1 (çekirdek) ve PEL-2 (kurulum betiği, oturum ve webhook uçları, Ayarlar › Asistan, görüşme
-kaydı). **Kapalı bayrağın arkasında**: ortam değişkenleri tanımlı ve Ayarlar'da asistan açık olmadıkça uçlar 404 döner;
-ayarın varsayılanı kapalı, açılınca da deneme modu (yalnız yönetici, yalnız deneme şubesi). Ekran (sohbet paneli) PEL-3'te.
+Durum: 3 Aralık 2026, PEL-1 (çekirdek), PEL-2 (kurulum betiği, oturum ve webhook uçları, Ayarlar › Asistan, görüşme
+kaydı) ve PEL-3 (ekran: sağ panoda "Sesli asistan" sekmesi, aşağıda "Ekran (PEL-3)"). **Kapalı bayrağın arkasında**: ortam
+değişkenleri tanımlı ve Ayarlar'da asistan açık olmadıkça uçlar 404 döner ve sekme görünmez; ayarın varsayılanı kapalı,
+açılınca da deneme modu (yalnız yönetici, yalnız deneme şubesi).
 Panel asistanı (Claude, [ASISTAN.md](ASISTAN.md)) ve Claude bağlantısı ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md)) bu
 işten etkilenmez.
 
@@ -271,6 +272,10 @@ alanlar karşılaştırılır ve **fark yoksa hiçbir yazma çağrısı yapılma
   (`secret_id`): betik `AGENT_TOOL_SECRET`'ı ortamdan okur, `panel_asistani_arac_gizli` adlı convai gizli değeri yoksa
   oluşturur; varsa değeri okunamadığı için yalnız `--gizli-yenile` ile günceller (yoksa ikinci çalıştırma her seferinde
   yazardı). Araç yalnız bu ajanınsa güncellenir; başka ajanla paylaşılan araçta betik durur.
+- Ekranın 3 istemci aracı (`sayfaAc`, `formDoldur`, `kartiGoster`; "client" türü, yanıt beklenir, 10 sn; tanım
+  `src/server/asistan-ses/istemci-tanimi.ts`, kaynak `src/lib/asistan-ses/istemci-araclari.ts`). Panelin ucuna gitmezler,
+  gizli değer taşımazlar; aynı ad ve fark yoksa yazılmaz. Sistem isteminin 9. kuralı: `formDoldur` kaydetmez, kişi Kaydet'e
+  kendisi basar.
 - `platform_settings.auth.enable_auth = true` (yalnız imzalı adres), geçersiz kılmalarda yalnız `text_only` açık, görüşme
   başına en çok 600 sn, ses kaydı kapalı (`privacy.record_voice = false`).
 - Görüşme sonrası webhook **yalnız bu ajana** (ajan düzeyi `platform_settings.workspace_overrides.webhooks`: olay yalnız
@@ -311,5 +316,86 @@ değildir (kendi sunucuya taşınabilsin).
 ## Güvenlik başlıkları
 
 CSP `connect-src` yalnız `https://api.elevenlabs.io` ve `wss://api.elevenlabs.io` ile genişledi (`src/lib/csp.ts` ›
-`ELEVENLABS_CONNECT`; tarayıcının imzalı adresle bağlandığı ana bölge). Bölge uçları (`api.us.elevenlabs.io`,
-`api.eu.residency.elevenlabs.io`…) ve ses için WebRTC / LiveKit uçları PEL-3'te; başka yönerge gevşemedi.
+`ELEVENLABS_CONNECT`; tarayıcının imzalı adresle bağlandığı ana bölge). PEL-3'te `@elevenlabs/client` 1.37.1'in kaynağından
+doğrulandı ve **yeni uç eklenmedi**:
+
+- İmzalı adresle bağlantı yalnız websocket'tir (`utils/ConnectionFactory.js`: `signedUrl` → `WebSocketConnection`); sesli
+  görüşmenin sesi de aynı websocket'ten gider. LiveKit / WebRTC (`wss://livekit.rtc.elevenlabs.io`) yalnız konuşma
+  belirteciyle (`conversationToken`) kullanılır; panel kullanmaz. Tarayıcı `connectionType: "websocket"` ile başlatır.
+- Bölge uçları (`api.us.elevenlabs.io`, `api.eu.residency.elevenlabs.io`, `api.in.residency…`) yalnız sunucu SDK'sı başka
+  ortama ayarlanırsa gerekir; panel öntanımlı ortamdan imzalı adres alır.
+- Ses işleme modülleri (AudioWorklet; `addModule` CSP'de `script-src`'ye bağlıdır): kitaplık öntanımlı olarak `blob:`, o
+  olmazsa `data:` adresinden yükler. Panel bunun yerine kendi kökeninden verir (`public/asistan-ses/rawAudioProcessor.js`,
+  `audioConcatProcessor.js`; `workletPaths`), bu yüzden `script-src` gevşemedi (`'unsafe-eval'`, `blob:`, `data:` yok).
+  Kopyalar kurulu paketin `worklets/` dosyalarıyla aynıdır (test kilitler); paket güncellenince yeniden kopyalanır.
+- Üçüncü taraf betik yüklenmez: mikrofonun örnekleme hızı kısıtını desteklemeyen tarayıcıda (Firefox) kitaplık yeniden
+  örnekleme modülünü cdn.jsdelivr.net'ten isterdi. Bu modül panelin kökeninden sunulmuyor (paketi kurulu değil); bu yüzden
+  o tarayıcılarda "Sesli görüşmeyi başlat" hiç çizilmez, görüşme yazılı sürer (`istemci.ts` › `sesliDestekli`; test
+  kitaplığın bu koşulunu kilitler). Report-Only'de ihlal raporu düşmez, Hata kaydının CSP kararı bozulmaz. Hedef
+  tarayıcılar (iPhone Safari, Android Chrome, masaüstü Chrome / Safari / Edge) bu modülü istemez. Kalan küçük durum: çıkış
+  sesi için tarayıcı ajanın örnekleme hızında ses bağlamı açamazsa kitaplık aynı modülü yine ister; CSP uygulanırken o
+  görüşme "bağlanılamadı" ile düşer.
+- Permissions-Policy: mikrofon panelde `(self)` (değişmedi; `next.config.ts` › `PANEL_PERMISSIONS`), panel dışında kapalı.
+
+Başka yönerge gevşemedi.
+
+## Ekran (PEL-3)
+
+Panel asistanının (Claude) sağ panosunda ikinci sekme: **"Sesli asistan"** (EL1 planı §3.6: birlikte, yerine değil). Claude
+sohbeti, geçmişi ve testleri aynen; sekme değişince Claude sohbeti gizlenir ama durur.
+
+**Kim görür** (`src/server/asistan-ses/gorunum.ts` › `sesliSekmeKarari`; panel düzeninde `assistant-gate.tsx`): oturum
+ucunun kurallarıyla aynı yardımcılardan (`oturum.ts` › `oturumIzni`, bayrağı `asistanSesAyariOku`; `bayrak.ts` ›
+`asistanRoluIzinli`, `oturumKapsami`): ortam değişkenleri ve ajan kimliği tam, Ayarlar'da asistan açık, kişi etkin,
+**personel hiçbir koşulda**, rol ayarda izinli (deneme modunda yalnız yönetici) ve kapsam kurulabiliyor (deneme modunda deneme
+şubesi seçili ve etkin). Değilse sekme hiç çizilmez. Sağ pano bugün yalnız yöneticide (alt menünün ve masaüstünün asistan
+düğmesi yöneticiye özel; `ASISTAN_KAPALI=1` ikisini de gizler): deneme kapalıyken izin verilen müdür ve muhasebeci için sekme
+ayrı bir adımda (PEL-3b) gelir; oturum ucu onlara zaten açıktır. Deneme modunda sekmenin karşılamasında "Yalnız <deneme
+şubesi> şubesinin verisine bakar" yazar.
+
+**Yükleme**: sekme bileşeni (`src/components/panel/assistant/sesli-asistan.tsx`) yalnız sekme seçilince yüklenir
+(`next/dynamic`); ElevenLabs'in tarayıcı kitaplığı (`@elevenlabs/client`, tam sürüm) yalnız görüşme başlarken
+(`import("@elevenlabs/client")`). Sekme kapalıyken tarayıcıya ElevenLabs kodu gitmez.
+
+**Sohbet**:
+
+- Yazılı varsayılan: ilk soru gönderilince oturum ucuna `{ kanal: "yazili" }`; imzalı adresle yalnız metin kipinde
+  (`textOnly`) bağlanılır, soru `sendUserMessage` ile gider, yanıt `onMessage` ile gelir.
+- Bas-konuş yalnız mikrofon ayarı açıkken: "Sesli görüşmeyi başlat" (mikrofon simgesi) oturum ucuna `{ kanal: "sesli" }`
+  ister; kanal **oturum yanıtındakidir** (mikrofon kapalıysa sunucu "yazili" döner, ekran "görüşme yazılı sürüyor" der).
+  Sesli görüşme mikrofon kapalı başlar; "Basılı tutun ve konuşun" düğmesi basılıyken (fare, dokunma ya da klavyede Boşluk /
+  Enter) mikrofon açılır, bırakınca kapanır. Açık yazılı görüşme varsa önce kapanır.
+- Sesli görüşmeden önce mikrofon izni alınır (akış hemen bırakılır): izin yoksa oturum ucu çağrılmaz, günlük görüşme hakkı
+  düşmez; ekranda "Mikrofon izni verilmedi…" (mikrofon yok ya da meşgulse ona göre) yazar. Bağlantı sırasında mikrofon
+  hatası olursa da aynı metin; genel "bağlanılamadı" değil.
+- Mikrofon ayarı açıkken kitaplık sekme açılınca önden yüklenir: iPhone Safari'nin ses kilidini açan dinleyicisi kitaplık
+  yüklenince kurulur ve "Sesli başlat" dokunuşundan önce hazır olmalıdır (yoksa ilk ses duyulmayabilir). Sekme kapalıyken
+  yine hiçbir şey yüklenmez.
+- Sesli sekme kalkarsa (Ayarlar'dan kapatıldı, şube değişti, karar okunamadı) pano Claude sohbetine döner; boş kalmaz.
+- Dinamik değişkenler oturum yanıtındaki `dinamikDegiskenler` aynen (`secret__oturum` dahil). Belirteç yalnız
+  `Conversation.startSession`'a gider: ekranın durumuna, konsola ve tarayıcı deposuna yazılmaz; ham olay dinleyicileri
+  (`onDebug`, `onIncomingEvent`, `onOutgoingEvent`) kullanılmaz (test kilitler; `src/lib/asistan-ses/istemci.ts`).
+- Görüşme `enCokSureSn` (600) dolunca kapanır ("Görüşme süresi doldu"); kalan süre görünür. "Görüşmeyi bitir" düğmesi,
+  pano kapanması ve sekmenin çizilmemesi de kapatır (mikrofon açık kalmaz).
+- Hata metinleri sade Türkçe: 404 "Asistan şu an kapalı", 403 / 409 / 429 / 502'de sunucunun Türkçe metni (deneme şubesi
+  seçilmemiş, günlük sınır, ses hizmeti yanıt vermedi…), ağ hatası "Bağlantı kurulamadı". Kitaplığın ham hata metni
+  gösterilmez.
+- Sunucu aracı çağrıldıkça sohbette küçük bir satır ("Gün sonu okundu"; `data-kart-id` araç çağrısının kimliği).
+- Telefon (iPhone Safari, Android Chrome; tam ekran sayfa) ve masaüstü (400 × 560 pencere) düzeni Panel asistanıyla aynı;
+  dokunulan düğmeler en az 44 px, yazı kutusu 16 px. Erişilebilirlik: sekmeler `tablist` (sol / sağ ok), gelen yanıt
+  `aria-live`, düğmelerin etiketi, bas-konuş `aria-pressed`.
+
+**İstemci araçları** (`src/lib/asistan-ses/istemci-araclari.ts`; tarayıcı işleri `sesli-dom.ts`). Tarayıcı güvenilmez
+sayılır: araçlar yalnız gezinir, görünen alana yazar ve kart gösterir; hiçbiri kaydetmez, göndermez, onaylamaz, sunucuya
+istek atmaz. Her aracın girdisi tarayıcıda zod'la doğrulanır; hata ajana kısa metin döner. Yaptıkları sohbette notla görünür.
+
+| Araç | Ne yapar | Reddedilen |
+|---|---|---|
+| `sayfaAc({ yol })` | Panelin içindeki yolu Next yönlendiricisiyle açar (telefonda pano açık kalır) | `/panel` dışı her yol, dış adres, protokol, `//`, ters bölü, `..`, `/api`; rolün açamadığı ekran (`src/lib/roles.ts` › `openableHref`) |
+| `formDoldur({ alan, deger })` | Sayfanın içeriğindeki (`main#icerik`) görünen ve **Kaydet (gönder) düğmeli bir formun içindeki** bir alana etiketi ya da adıyla yazar (yerel setter + `input` / `change` olayı: React'in kontrollü girdisi görür). **Kaydetmez**: sonuç "yazıldı (kaydedilmedi…)" ya da "alan bulunamadı" | Parola, gizli (hidden), dosya, onay kutusu ve seçenek düğmesi; adı / etiketi parola, PIN, kart, IBAN, kimlik no gibi olan alan; salt okunur ya da kapalı alan; **formun dışındaki ya da düğmesiz formdaki alan** (ör. değişince sunucu eylemiyle kendiliğinden kaydeden seçim kutusu: `change` olayı onu kaydederdi) ve `data-asistan-yazma="hayir"` işaretli alan / kapsayıcı; birden çok eşleşme (adaylar söylenir) |
+| `kartiGoster({ kartId })` | `data-kart-id`'li kartı (Panel asistanının onay kartı, sesli asistanın araç satırı) kaydırıp kısa süre vurgular | Bilinmeyen ya da biçimsiz kimlik ("bulunamadı") |
+
+**Dosya ekleme (belge okuma, plan §3.4)**: bu adımda yok, **PEL-3b'ye ertelendi**. Gerekçe: okuma hattı (`/api/foto`,
+`readPhotoFor`) yeniden kullanılabilir, ama "Kaydet"in yazacağı yer Panel asistanının onay kartı akışıdır (`planOp`) ve bu
+kanalın taslak aracı (`taslak_olustur`) PEL-4'te. Kural değişmez: ElevenLabs'e dosya ve görsel gitmez, yalnız "belge
+okundu, önizleme ekranda, N kalem" gibi özet metin.

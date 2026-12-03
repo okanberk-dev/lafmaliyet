@@ -9,6 +9,103 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EL1 PEL-3 (3 Aralık 2026): sağ panoda sesli ve yazılı asistan sekmesi (dal el1-pel3-arayuz)
+
+Plan §3.4, §3.6, §4, §10 madde 3; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Ekran (PEL-3) ve Güvenlik başlıkları.
+Bağımlılık `@elevenlabs/client` 1.37.1 (tam sürüm; 18 Kasım). Yeni: `src/lib/asistan-ses/istemci.ts` (oturum yanıtı, hata
+metinleri, başlatma seçenekleri; belirteç yalnız `startSession`'a), `istemci-araclari.ts` (zod'lu `sayfaAc`, `formDoldur`,
+`kartiGoster`; saf), `src/components/panel/assistant/sesli-asistan.tsx` (next/dynamic; paket `import()` ile), `sesli-dom.ts`,
+`src/server/asistan-ses/gorunum.ts` (sekme kararı), `istemci-tanimi.ts` (ElevenLabs "client" araç tanımı), `kisi.ts`
+(`kullanici` okuyucusu `varsayilan.ts`'ten taşındı). `oturum.ts`'te 4–6. adımlar `oturumIzni`'ye ayrıldı (davranış aynı;
+PEL-2 testleri geçer). Kararlar: sekme bugün yalnız yöneticinin panosunda (alt menü ve masaüstü düğmesi yöneticiye özel,
+ortak dosyalara dokunulmadı); deneme kapalıyken müdür / muhasebeci panosu ve dosya ekleme PEL-3b; CSP `connect-src`
+değişmedi (kaynak: `ConnectionFactory.js`, imzalı adres yalnız websocket; LiveKit yalnız conversationToken'la), AudioWorklet
+modülleri `public/asistan-ses/`'te kendi kökenimizden (`workletPaths`; kopyalar kurulu paketle aynı, test kilitler);
+Firefox'ta (örnekleme kısıtı yok) yeniden örnekleme modülü CDN'den istenir: CSP uygulanınca orada yalnız yazılı. Sistem
+istemine 9. kural (istemci araçları, formDoldur kaydetmez). Doğrulanmadı: gerçek tarayıcıda mikrofon (iPhone Safari,
+Android Chrome) ve canlı ajanla uçtan uca görüşme.
+
+## TUT-1 PR-7 (3 Aralık 2026): tahmini stok ve Kaçak raporu şube başına (dal tut1-pr7-stok-sube-basina)
+
+Plan [tut-1-tutarlilik.md](tut-1-tutarlilik.md) F13 ve PR-7; belge [docs/STOK-TAHMINI.md](../STOK-TAHMINI.md); sürüm 0.24.0. `STOCK_ESTIMATE_BRANCH` ve
+`showsStockEstimate` kalktı: `loadStockEstimate(şube, db, now, opts)`, şube seçimi `pickStockBranch` (seçili şube; tek kasa açıksa o; "Tümü" ya da online kanalda
+iki kasa varsa `ask` → `BranchChooser`, Stok sayımı gibi). Tahmini stok ekranı, Kaçak raporu (`sube-sec`, `asilpos-yok`; `baska-sube` kalktı), kart
+(`loadStockAlert`: şube seçiliyse onun, "Tümü"de tahmini olan şubelerin kritik kalemleri şube adıyla), asistan `stok_tahmini` (`sube` parametresi, "Tümü"de şube
+istenir), eşik (`saveStockThreshold`/`refreshStockOnline` formun şubesini alır, `formBranch(…, "count", { requireExplicit })`), günlük site çekimi
+(`syncSiteSales` geçiş günü seçilmiş her kasanın ay kaydını çeker). Göç yok. Karar notları: Tuzla'nın stok defteriyle birleşmesi (ST1 hattı) bu PR'da
+yok; Tuzla'nın online siparişi site `branch=tuzla` demezse eski site kuralıyla (hepsi Tuzla'nın) sayılır. Testler: `tests/stok-tahmini-sube-db.test.ts` (yeni),
+`stok-tahmini.test.ts`, `kacak.test.ts`, `raporlar-db.test.ts` (Marina kapsamında), `asistan-okuma.test.ts`, `sube-ayrimi-*` güncellendi.
+
+## EA-9.4 (3 Aralık 2026): gelen İADE e-faturası, satış carisi ve tedarikçi ayrımı (dal ea-9-4-iade-efatura)
+
+Tamlık denetimi S-19 (sitenin #318'i: kurumsal alıcıya TEMELFATURA). Bugünkü davranış kodla doğrulandı: gelen İADE / TEVKIFATIADE
+e-faturası iki yolda da gider değildir (`isSalesReturn` bağlı e-belgenin türüyle, `shouldImportEInvoice` `refund` ile; neden "satış
+iadesi"), `parasut.returns`'e yazılır, Paraşüt sayfasında bilgi olarak sayılır; panelde "sitenin carisi" Paraşüt'ün müşteri kartıdır
+(site her cariyi `account_type: customer` açar). Ciro ve satış KDV'si sitenin satış dökümünden (`/api/panel/sales`, iade düşülmüş)
+gelir; panel iadeyi ayrıca düşmez. **Değişen:** `salesReturnSender` (mapping.ts) göndereni ayırır (tedarikçi: Tedarikçiler kartı ya da
+panelde faturası, `invoicedFrom`; iadenin kendi kaydı sayılmaz), `salesReturnEntry` / `preferBillSender` (returns.ts) kaydı yazar,
+gider faturası yolunun göndereni (`senderBy: "bill"`) aynı çalışmada ve sonraki çalışmalarda e-fatura yolunca ezilmez, `mergeReturns`
+içeri alınan belgenin `ei:<kimlik>` girdisini gider faturasının girdisine katar (`eInvoiceId`; ilk görülme anı korunur, yeniden yeni
+sayılmaz), özet tedarikçiden geleni ayrı sayar, Paraşüt sayfası ayrı uyarı (warn, para) gösterir. **Kararlar:** Paraşüt'ün tedarikçi kartı tek başına tedarikçi yapmaz
+("içeri al" şirket müşterisine tedarikçi kartı seçtirebilir); tedarikçiden gelen İADE'nin muhasebesi bugünkü gibi (gider değil), yalnız
+elle incelenir; satış carisinin iadesi için tutar tahmin edilip ciroya yazılmaz, siparişin sitede iade edildiği kontrol edilir.
+**Açık kalan:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış İADE eksi gider yazılır (eski
+davranış; içeri alınmamışsa e-fatura yolu yakalar). Var olan kayıtlara dokunulmadı; PR açıklamasında salt okur tespit sorgusu.
+docs/PARASUT.md notu #294'ten sonra. Testler `tests/parasut-iade.test.ts`, `tests/parasut-esitleme-db.test.ts`.
+
+**Bağımsız inceleme sonrası (sürüm 0.20.0, yeni uyarı özellik sayıldı):** (1) tedarikçiden gelen iade uyarısı yalnız eksi faturayla
+kapanıyordu (gideri ve indirilecek KDV'yi eksik gösteren girişe iterdi): satıra "Kapat" eklendi (`dismissSupplierReturn`, yönetici,
+`logActivity`; `parasut.returns` girdisinde `dismissedAt` / `dismissedBy`, `mergeReturns` korur, göç yok), metin eksi faturanın yalnız
+mal gerçekten tedarikçiye geri verildiyse girileceğini söyler; reddedilen (`answered`) ve içeri alınmadan arşivlenen İADE e-faturası
+listelenmez, saklanan `ei:` girdisi `drop` ile çıkar (`shouldImportEInvoice`'ın sırası değişmedi; muhasebe aynı). (2) `invoicedFrom`:
+iki yanda geçerli ve farklı vergi no (taxKey) varken ad eşleşmesi sayılmaz, "Paraşüt tedarikçisi" adından eşleşmez, eksi tutarlı kayıt
+alış sayılmaz. (3) `returnKeys`: aynı belge e-fatura kimliği ya da tam numara + tarih + tutarla (GİB portalı numarası hariç) tek
+girdi; yeniden içeri alınan gider faturası iki kat tutar göstermez. (5) satış iadesi notu: site satışında siparişin sitede iade
+edildiği kontrol edilir, kafe satışında ciro bu belgeyle değişmez; içeri alınmamış e-fatura için "gider listesine düşer" denmez.
+Liste yazımı satır kilidiyle (`updateReturnLog`; eşitleme ile "Kapat" birbirini ezmez).
+**Açık kalan (izleme):** `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla
+çelişse de tedarikçi sayar (yalnız `invoicedFrom`'a kural kondu); kartın vergi nosunu `CardOf` döndürmüyor, ayrı iş. Satış carisi
+girdisinde gönderen saklanmadığı için yinelenen belge kimliği gönderensiz (numara + tarih + tutar). İncelemenin düzeltilmeyen maddeleri (izleme):
+(4) tek eksi fatura eşleşen bütün kayıtları kapatır (aynı tedarikçi, ±31 gün, ±1 ₺; eşleşen fatura tüketilmiyor; kural eskiden vardı);
+(6) döviz iade e-faturası ham tutarıyla ₺ diye gösterilir ve ±1 ₺ kuralıyla kapanmaz (eskiden vardı);
+(7) iadenin etiketi sonraki eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz;
+(8) bu PR'dan değil: `sync.ts` kapalı ayı denetlemiyor, eskiden gider olarak alınmış İADE'nin kaldırılması (`retire`) kapalı ayı
+değiştirebilir (ayrı iş, para).
+
+## AI1-a küçükleri (3 Aralık 2026; dal ai1a-kucukler)
+
+İncelemede bırakılan üç küçükten ikisi yapıldı: marj-düşen şiddeti eşik ölçeğinde, yükleyici testi. "Bugün'de kasa satırlarının
+sınırsız okunması" bilerek kaldı: 400 günlük pencere (geçen yılın aynı günleri) bütün satırları ister; istek içi önbellek şube
+kapsamına bağlı olduğu ve yazım sonrası okumayı bayatlatabileceği için eklenmedi.
+
+## TUT-1 PR-6 panel payı (3 Aralık 2026): geride kalan kasa sürümü (dal tut1-pr6-geride-kalan-kasa)
+
+Kasa bağlantı sorusunda `ksurum` gönderir (kasa-hatti-3, yalnız ekleme); panel saklar ve güncelleme kanalının sürümü bir
+günden eskiyken geride kalan kasayı zilde söyler. Merkez'de güncelleme modunun "otomatik" olması kasa payıdır.
+
+## TUT-1 panel PR-1 + PR-2 (3 Aralık 2026): WhatsApp metni tek kaynak, bayat bilgiler (dal tut1-panel-whatsapp-bayat)
+
+Kayıtlı raporun WhatsApp metni sunucuda tek işlevden (`src/server/cash/whatsapp.ts`; Günden güne istemcide kendi kopyasını
+kuruyordu, Zayi & ikram eksikti). Hedef biçim panelin ayrıntılı metni (sahibe soru önerilenle: tek ve ayrıntılı); kasanın
+"WhatsApp için kopyala"sı kasa deposunda bu biçime eşitlenir (kasa-hatti-3'e örnek metin ortak notlarda
+`tut1-whatsapp-bicimi.md`). Asistanın ve belgelerin "Tuzla eski kasada" bilgisi düzeldi. Sıradaki panel payı: PR-6 (geride
+kalan kasa sürümü uyarısı), PR-7 (tahmini stok ve Kaçak raporu şube başına).
+
+## P7-b (3 Aralık 2026): şube fiyatı formlarında Geçerlilik seçimi (dal p7b-gecerlilik-secimi)
+
+Gece 01:50'de yazılan fiyatın "sonraki iş günü 05:00" varsayılanıyla aynı sabah geçmesi (3 Aralık gözlemi) anlaşılmıyordu:
+Geçerlilik artık üç düğmeli (Hemen, Yarın 05:00 ya da gece "Bugün 05:00", Başka an), seçim görünür; varsayılan aynı.
+Uzaktan'ın penceresi (K5-b) aynı iki düğmeyi ve etiketi kullanır (panel `oku`'su `yarin0500Etiket` verir, P7-a).
+
+## P7-a (3 Aralık 2026): AsilPOS Uzaktan'ın fiyat ucu (dal p7a-uzaktan-fiyat-ucu)
+
+Uzaktan'ın bulutu telefondan girilen fiyatı panele yazar (`POST /api/asilpos/uzaktan/menu`, `oku` ve `fiyat`); panel
+bugünkü yazım çekirdeklerinden geçirir, kasa bugünkü yollarla alır. Sözleşme docs/ASILPOS.md › Uzaktan'ın fiyat ucu;
+tasarım docs/planlar/k5-p7-tasarim.md. Kararlar (önerilenle): yetki sahip + yönetici (panelde etkin yönetici şart);
+sitesiz kalemde Tuzla da Marina gibi zamanlı satır alır; Tuzla'da siteli kalem tabandır ve yalnız Hemen (site ana şubeye
+şube fiyatı yazdırmaz: zamanlı taban için sitede ayrı iş); taban başka şubeyi etkilerse onay (`tabanOnay`). Göç yok
+(`product_prices.source`'a `uzaktan`, veritabanında kısıt yok). Sıradaki: P7-b, kasa K5-a/b.
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel

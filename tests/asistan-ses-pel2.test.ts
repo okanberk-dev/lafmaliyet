@@ -44,6 +44,7 @@ import {
   type KurulumIstemcisi,
   type KurulumSecenekleri,
 } from "../src/server/asistan-ses/kurulum";
+import { istemciAracTanimlari } from "../src/server/asistan-ses/istemci-tanimi";
 import { maliyetKarti } from "../src/server/asistan-ses/maliyet";
 import { sdkIstemcisi } from "../scripts/elevenlabs-sdk-istemci";
 import { GENEL_ISLETME_ADI, OTURUM_METINLERI, oturumIstegi, type OturumDeps, type OturumYaniti } from "../src/server/asistan-ses/oturum";
@@ -724,7 +725,11 @@ class SahteElevenLabs implements KurulumIstemcisi {
     const tc = govde.toolConfig as Json;
     const api = tc.apiSchema as Json;
     // Sunucu şemaya varsayılan alan ekler
-    this.araclar.set(id, { id, toolConfig: { ...tc, apiSchema: { ...api, contentType: "application/json", requestBodySchema: api.requestBodySchema ? { ...(api.requestBodySchema as Json), isSystemProvided: false } : undefined } }, ajanlar: [] });
+    // İstemci aracında (PEL-3, "client" türü) apiSchema yok; sunucu parametre şemasına varsayılan alan ekler
+    const toolConfig = api
+      ? { ...tc, apiSchema: { ...api, contentType: "application/json", requestBodySchema: api.requestBodySchema ? { ...(api.requestBodySchema as Json), isSystemProvided: false } : undefined } }
+      : { ...tc, parameters: { ...(tc.parameters as Json), isSystemProvided: false }, dynamicVariables: { dynamicVariablePlaceholders: {} } };
+    this.araclar.set(id, { id, toolConfig, ajanlar: [] });
     return { id };
   }
   async aracGuncelle(id: string, govde: Json) {
@@ -1144,4 +1149,32 @@ test("uçlar: oturum ve webhook yalnız POST; webhook çerez okumaz; yeni dosyal
   // Bağımlılık tam sürümle
   const pkg = JSON.parse(read("package.json")) as { dependencies: Record<string, string> };
   assert.match(pkg.dependencies["@elevenlabs/elevenlabs-js"], /^\d+\.\d+\.\d+$/);
+});
+
+test("kurulum (PEL-3): istemci araçları (sayfaAc, formDoldur, kartiGoster) 'client' türüyle bağlanır; ikinci çalıştırma yazmaz, telefon ajanına dokunulmaz", async () => {
+  const el = new SahteElevenLabs();
+  const istemci = istemciAracTanimlari();
+  const s1 = secenek({ gizliCikti: "/disari/webhook.env", istemciAraclari: istemci });
+  const r1 = await kur(el, s1);
+  assert.equal(r1.kod, 0, s1.satirlar.join("\n"));
+  const ajan = (await el.ajanGetir(r1.agentId!))!;
+  const toolIds = ((((ajan.conversationConfig as Json).agent as Json).prompt as Json).toolIds ?? []) as string[];
+  assert.equal(toolIds.length, TANIM_ARACLARI.length + istemci.length);
+  const istemciler = [...el.araclar.values()].filter((t) => t.toolConfig.type === "client");
+  assert.deepEqual(istemciler.map((t) => t.toolConfig.name), ["sayfaAc", "formDoldur", "kartiGoster"]);
+  for (const t of istemciler) {
+    assert.equal(t.toolConfig.expectsResponse, true);
+    assert.equal(t.toolConfig.apiSchema, undefined, "istemci aracı panelin ucuna gitmez");
+  }
+  assert.match((((ajan.conversationConfig as Json).agent as Json).prompt as Json).prompt as string, /formDoldur KAYDETMEZ/);
+  assert.ok(s1.satirlar.includes("telefon ajanı: dokunulmadı (önce/sonra aynı)"));
+  // İkinci çalıştırma: fark yok, yazma yok
+  const once = el.yazmaSayisi;
+  const s2 = secenek({ agentId: r1.agentId!, istemciAraclari: istemci });
+  const r2 = await kur(el, s2);
+  assert.equal(r2.kod, 0, s2.satirlar.join("\n"));
+  assert.deepEqual(r2.yazmalar, [], s2.satirlar.join("\n"));
+  assert.equal(el.yazmaSayisi, once);
+  assert.ok(!el.yazilanAjanlar.includes(TELEFON_AJANI));
+  assert.ok(s2.satirlar.includes("telefon ajanı: dokunulmadı (önce/sonra aynı)"));
 });

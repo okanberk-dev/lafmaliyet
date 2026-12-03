@@ -109,6 +109,23 @@ export function oturumKapsami(ayar: AsistanSesAyari, k: SesKullanici, subeler: r
   return { kapsam: "hepsi" };
 }
 
+export type OturumIzni = { ok: true; kullanici: SesKullanici; kapsam: OturumKapsami } | { ok: false; status: 403 | 409; metin: string; neden: "kullanici" | "personel" | "rol" | "kapsam" };
+
+/**
+ * Kişi asistanı açabilir mi (oturum ucunun 4–6. adımları; ekranın "Sesli asistan" sekmesi de aynı kararı okur:
+ * src/server/asistan-ses/gorunum.ts). Kişi etkin ve müdürün şubesi etkin olmalı; personel HİÇBİR koşulda; rol ayarda
+ * izinli (bayrak.ts › asistanRoluIzinli); kapsam kurulabilmeli (deneme modunda yalnız deneme şubesi). Şubeler yalnız rol
+ * geçerse okunur
+ */
+export async function oturumIzni(ayar: AsistanSesAyari, k: SesKullanici | null, subeler: () => Promise<BranchRow[]>): Promise<OturumIzni> {
+  if (!k || !k.active || managerWithoutBranch(k)) return { ok: false, status: 403, metin: OTURUM_METINLERI.kullanici, neden: "kullanici" };
+  if (k.role === "staff") return { ok: false, status: 403, metin: OTURUM_METINLERI.personel, neden: "personel" };
+  if (!asistanRoluIzinli(ayar, k.role)) return { ok: false, status: 403, metin: ayar.deneme ? OTURUM_METINLERI.deneme : OTURUM_METINLERI.rol, neden: "rol" };
+  const kapsam = oturumKapsami(ayar, k, await subeler());
+  if ("hata" in kapsam) return { ok: false, status: 409, metin: kapsam.hata, neden: "kapsam" };
+  return { ok: true, kullanici: k, kapsam: kapsam.kapsam };
+}
+
 async function kanalOku(req: Request): Promise<{ ok: true; kanal: AsistanKanali | null } | { ok: false }> {
   const len = Number(req.headers.get("content-length") ?? "0");
   if (Number.isFinite(len) && len > OTURUM_GOVDE_EN_UZUN) return { ok: false };
@@ -143,15 +160,12 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
   const nowMs = deps.now();
   if (!deps.sinir.hit(String(ben.id), nowMs)) return hata(429, OTURUM_METINLERI.hiz);
 
-  const k = await deps.kullanici(ben.id);
-  if (!k || !k.active || managerWithoutBranch(k)) {
-    uyar("kullanici", { uid: ben.id });
-    return hata(403, OTURUM_METINLERI.kullanici);
+  const izin = await oturumIzni(ayar, await deps.kullanici(ben.id), deps.subeler);
+  if (!izin.ok) {
+    if (izin.neden === "kullanici") uyar("kullanici", { uid: ben.id });
+    return hata(izin.status, izin.metin);
   }
-  if (k.role === "staff") return hata(403, OTURUM_METINLERI.personel);
-  if (!asistanRoluIzinli(ayar, k.role)) return hata(403, ayar.deneme ? OTURUM_METINLERI.deneme : OTURUM_METINLERI.rol);
-  const kapsam = oturumKapsami(ayar, k, await deps.subeler());
-  if ("hata" in kapsam) return hata(409, kapsam.hata);
+  const { kullanici: k, kapsam } = izin;
 
   const now = new Date(nowMs);
   if ((await deps.bugunkuSayi(k.id, now)) >= ayar.gunlukSinir) return hata(429, OTURUM_METINLERI.gunlukSinir(ayar.gunlukSinir));
@@ -173,14 +187,14 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
   const oturumKimligi = randomBytes(18).toString("base64url");
   let kayit: { ok: true; id: number } | { ok: false };
   try {
-    kayit = await deps.kaydet({ kimlik: oturumKimligi, userId: k.id, userName: k.name, rol: k.role, kanal, kapsam: kapsam.kapsam }, ayar.gunlukSinir, now);
+    kayit = await deps.kaydet({ kimlik: oturumKimligi, userId: k.id, userName: k.name, rol: k.role, kanal, kapsam }, ayar.gunlukSinir, now);
   } catch (e) {
     console.error("[asistan-ses oturum] kayıt", errorTag(e));
     return hata(500, OTURUM_METINLERI.kayit);
   }
   if (!kayit.ok) return hata(429, OTURUM_METINLERI.gunlukSinir(ayar.gunlukSinir));
 
-  const belirtec = belirtecUret({ uid: k.id, rol: k.role, sv: k.sessionVersion, kapsam: kapsam.kapsam, kanal }, deps.env.AGENT_SESSION_SECRET ?? "", nowMs);
+  const belirtec = belirtecUret({ uid: k.id, rol: k.role, sv: k.sessionVersion, kapsam, kanal }, deps.env.AGENT_SESSION_SECRET ?? "", nowMs);
   const isletmeAdi = ayar.isletmeAdi || GENEL_ISLETME_ADI;
   const body: OturumYaniti = {
     signedUrl,

@@ -104,7 +104,7 @@ describe("Tahmini stok: AsilPOS'un sayıldığı ilk gün", { skip: !SERVER_URL 
     await db.insert(s.months).values({ month: "2026-11", branchId: ASILPOS_SUBE }).onConflictDoNothing();
     await db.insert(s.salesLines).values({ month: "2026-11", branchId: ASILPOS_SUBE, posName: "LATTE", qty: 10, revenue: 1_000 });
     await db.insert(s.integrationState).values({ key: SALES_COVERAGE_KEY, value: { "2026-11": "2026-11-20" } });
-    const r = await estimate.loadStockEstimate(db, NOW);
+    const r = await estimate.loadStockEstimate(ASILPOS_SUBE, db, NOW);
     assert.ok(r, "geçiş günü var: tahmin döner");
     assert.equal(r.switchDay, "2026-11-21");
     assert.equal(r.asilposFrom, "2026-11-21");
@@ -119,7 +119,7 @@ describe("Tahmini stok: AsilPOS'un sayıldığı ilk gün", { skip: !SERVER_URL 
         { key: SALES_COVERAGE_KEY, value: shared },
         { key: SALES_COVERAGE_BRANCH_KEY, value: perBranch },
       ]);
-      return (await estimate.loadStockEstimate(db, NOW))?.asilposFrom;
+      return (await estimate.loadStockEstimate(ASILPOS_SUBE, db, NOW))?.asilposFrom;
     };
     // Tuzla'nın yüklemesi ortak kaydı 24 Kasım yaptı; Marina'nın kendi kaydı 20 Kasım
     assert.equal(await coverage({ "2026-11": "2026-11-24" }, { [ASILPOS_SUBE]: { "2026-11": "2026-11-20" }, [MODPOS_SUBE]: { "2026-11": "2026-11-24" } }), "2026-11-21");
@@ -233,7 +233,7 @@ describe("Tahmini stok: AsilPOS'un sayıldığı ilk gün", { skip: !SERVER_URL 
     await db.insert(s.stockCounts).values({ month: "2026-11", branchId: ASILPOS_SUBE, ingredientId: sut.id, qty: 10, factor: 1000 });
 
     const at = new Date("2026-12-10T12:00:00+03:00");
-    const e = await estimate.loadStockEstimate(db, at);
+    const e = await estimate.loadStockEstimate(ASILPOS_SUBE, db, at);
     assert.ok(e, "geçiş günü var: tahmin döner");
     const line = e.estimate.lines.find((l) => l.ingredientId === sut.id);
     assert.ok(line, "süt listede");
@@ -248,7 +248,7 @@ describe("Tahmini stok: AsilPOS'un sayıldığı ilk gün", { skip: !SERVER_URL 
 
     // Marina'nın Aralık kaydı yokken ay eksik görünür ve düşülmez
     await db.delete(s.integrationState).where(eq(s.integrationState.key, "site_sales_sube:marina:2026-12"));
-    const missing = await estimate.loadStockEstimate(db, at);
+    const missing = await estimate.loadStockEstimate(ASILPOS_SUBE, db, at);
     assert.deepEqual(missing?.estimate.online?.missingMonths, ["2026-12"]);
     assert.equal(missing?.estimate.lines.find((l) => l.ingredientId === sut.id)?.online, 0, "kayıt yokken düşülmez");
   });

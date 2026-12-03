@@ -45,6 +45,7 @@ async function main() {
   const { TOOLS } = await import("../src/server/mcp/tools");
   const { sesAraclari } = await import("../src/server/asistan-ses/araclar");
   const { elevenLabsAraclari } = await import("../src/server/asistan-ses/elevenlabs");
+  const { istemciAracTanimlari } = await import("../src/server/asistan-ses/istemci-tanimi");
   const { kur, VARSAYILAN_AJAN_ADI, VARSAYILAN_LLM } = await import("../src/server/asistan-ses/kurulum");
   const cagrilmaz = () => {
     throw new Error("Tanım üretilirken okuyucu çağrılmaz");
@@ -63,6 +64,7 @@ async function main() {
     llm: arg("--llm") ?? VARSAYILAN_LLM,
     webhooksuz: bayrak("--webhooksuz"),
     araclar: (gizliKimlik) => elevenLabsAraclari(araclar, { kok, gizliKimlik }),
+    istemciAraclari: istemciAracTanimlari(),
     gizliCikti: arg("--gizli-cikti"),
     depoIcinde: (yol) => {
       const tam = resolve(yol);

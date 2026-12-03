@@ -5,8 +5,8 @@ import { eq, inArray, like, sql, type SQL } from "drizzle-orm";
 import { salesMonthsToPull, siteBranchMatches, siteBranchOf, tillRowOrNull, type SiteBranch, type TillOnlineRow } from "@/lib/site-sales/calc";
 import { monthRange, parseSiteSales, readSalesRecord, SiteSalesFormatError, type SiteSales, type SiteSalesMonth } from "@/lib/site-sales/schema";
 import { todayTR } from "@/lib/reminders";
-import { STOCK_ESTIMATE_BRANCH } from "@/lib/stock-estimate";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { loadPosTills } from "@/server/pos/tills";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
 /**
@@ -205,21 +205,33 @@ export async function syncBranchSiteSales(branch: SiteBranch, months: readonly s
  * yeni bir yanıt (site saatine göre) zaten yazıldıysa eskisi yazılmaz. Bir ay çekilemezse önceki kaydı olduğu gibi
  * kalır, öteki aylar yine yazılır; durum (son deneme, son hata) bir kez yazılır.
  *
- * Aynı aylar tahmini stoğun şubesi (Marina) için de ayrıca, aynı anda çekilir (syncBranchSiteSales): onun hatası bu
- * sonucu değiştirmez, kendi durumuna yazılır (Tahmini stok ekranı söyler).
+ * Aynı aylar tahmini stoğu olan her şube (AsilPOS'a geçiş günü seçilmiş kasa: Tuzla, Marina) için de ayrıca, aynı anda
+ * çekilir (syncBranchSiteSales): onların hatası bu sonucu değiştirmez, kendi durumuna yazılır (Tahmini stok ekranı söyler).
  */
+/** Tahmini stoğu olan şubelerin sitedeki karşılıkları (geçiş günü seçilmiş AsilPOS kasaları; sitede karşılığı olmayan atlanır) */
+async function stockEstimateSiteBranches(): Promise<SiteBranch[]> {
+  try {
+    const { ids, switchDays } = await loadPosTills();
+    const out = ids.filter((id) => switchDays[id]).map((id) => siteBranchOf(id));
+    return [...new Set(out.filter((b): b is SiteBranch => b !== null))];
+  } catch (e) {
+    console.warn("[satis] tahmini stoğu olan şubeler okunamadı:", e instanceof Error ? e.message : "bilinmeyen hata");
+    return [];
+  }
+}
+
 export async function syncSiteSales(months: string[] = salesMonthsToPull(todayTR())): Promise<{ status: "off" } | { status: "ok" | "error"; results: SalesPullResult[] }> {
   const secret = siteLinkSecret();
   if (!secret) return { status: "off" };
   const tryAt = new Date().toISOString();
-  const stockBranch = siteBranchOf(STOCK_ESTIMATE_BRANCH);
+  const stockBranches = await stockEstimateSiteBranches();
   const [results] = await Promise.all([
     Promise.all(months.map((m) => pullMonth(secret, m))),
-    stockBranch
-      ? syncBranchSiteSales(stockBranch, months).catch((e: unknown) => {
-          console.warn("[satis] şubenin ay kaydı çekilemedi:", e instanceof Error ? e.message : "bilinmeyen hata");
-        })
-      : null,
+    ...stockBranches.map((b) =>
+      syncBranchSiteSales(b, months).catch((e: unknown) => {
+        console.warn("[satis] şubenin ay kaydı çekilemedi:", e instanceof Error ? e.message : "bilinmeyen hata");
+      }),
+    ),
   ]);
   const failed = results.filter((r): r is Extract<SalesPullResult, { status: "error" }> => r.status === "error");
   const ok = results.find((r) => r.status === "ok");

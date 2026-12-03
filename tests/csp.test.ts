@@ -181,3 +181,22 @@ test("asistan (ElevenLabs): connect-src yalnız iki uçla genişler; öteki yön
   // Uygulanan çekirdek değişmedi
   assert.deepEqual(Object.keys(coreDirectives({})), ["frame-ancestors", "base-uri", "form-action"]);
 });
+
+test("asistan ekranı (PEL-3): script-src gevşemez (blob:, data:, uzak köken, eval yok); LiveKit / WebRTC ucu yok; ses işleme modülleri kendi kökenimizden", () => {
+  for (const enforce of [false, true]) {
+    const h = cspHeaders({ enforce, dev: false, env: {} });
+    const full = directives(header(h, enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only")!);
+    assert.deepEqual(full.get("script-src"), ["'self'", "'unsafe-inline'"], "AudioWorklet modülleri script-src'ye bağlı: blob: / data: eklenmedi");
+    assert.deepEqual(full.get("connect-src"), ["'self'", ...ELEVENLABS_CONNECT]);
+    assert.ok(!full.get("connect-src")!.some((x) => /livekit|residency|api\.us\./.test(x)), "imzalı adresle yalnız websocket: LiveKit ve bölge uçları gerekmez");
+  }
+  // Tarayıcı imzalı adresle websocket'e bağlanır ve modülleri /asistan-ses/'ten yükler (src/lib/asistan-ses/istemci.ts)
+  const istemci = read("src/lib/asistan-ses/istemci.ts");
+  assert.match(istemci, /connectionType: "websocket" as const/);
+  assert.match(istemci, /rawAudioProcessor: "\/asistan-ses\/rawAudioProcessor\.js"/);
+  assert.match(istemci, /audioConcatProcessor: "\/asistan-ses\/audioConcatProcessor\.js"/);
+  assert.match(istemci, /workletPaths: \{ \.\.\.SES_ISLEME_YOLLARI \}/);
+  // Mikrofon panelde kendi kökenine açık (bas-konuş); panel dışında kapalı
+  const config = read("next.config.ts");
+  assert.match(config, /const PANEL_PERMISSIONS = \{ key: "Permissions-Policy", value: "camera=\(self\), microphone=\(self\)/);
+});

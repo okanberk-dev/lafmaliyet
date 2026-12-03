@@ -2,13 +2,14 @@ import { PackageSearch, TrendingDown, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { BranchChooser } from "@/components/panel/branch-chooser";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
-import { accusativeTR, dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit } from "@/lib/format";
+import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit } from "@/lib/format";
 import type { LeakLine, LeakReport } from "@/lib/kacak";
 import { STOCK_ESTIMATE_OTHER_BRANCH, stockQty } from "@/lib/stock-estimate";
 import { cn } from "@/lib/utils";
@@ -22,9 +23,9 @@ export const metadata: Metadata = { title: "Kaçak raporu" };
 
 const PATH = "/panel/raporlar/kacak";
 const TITLE = "Kaçak raporu";
-const DESCRIPTION = "Marina'nın ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak.";
+const DESCRIPTION = "Şubenin ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak.";
 const MORE =
-  "Tahmini stok (Stok sayımı › Tahmini stok'un hesabı): önceki ay sonu sayımı + Marina'ya gelen faturalı alış − AsilPOS satışının reçeteye göre tüketimi × (1 + genel fire) − girilen zayi ve ikram. Ayın sayımı bundan azsa fark kaçaktır (olağan firenin üstünde kayıp), fazlaysa çoğu kez Marina'ya işaretlenmemiş bir faturadır. TL, malzemenin ay sonu birim maliyetiyle (Stok sayımı'nın fiyatı, KDV hariç).";
+  "Tahmini stok (Stok sayımı › Tahmini stok'un hesabı): önceki ay sonu sayımı + şubeye gelen faturalı alış − AsilPOS satışının reçeteye göre tüketimi × (1 + genel fire) − girilen zayi ve ikram. Ayın sayımı bundan azsa fark kaçaktır (olağan firenin üstünde kayıp), fazlaysa çoğu kez şubeye işaretlenmemiş bir faturadır. TL, malzemenin ay sonu birim maliyetiyle (Stok sayımı'nın fiyatı, KDV hariç).";
 
 export default function LeakPage({ searchParams }: PageProps<"/panel/raporlar/kacak">) {
   return (
@@ -71,7 +72,7 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
       {r.lines.length ? (
         <div className="space-y-6">
           <LeakTable title="En çok kaçan kalemler" description="Sayımı tahminden en çok TL eksik çıkanlar." lines={r.leaks} empty="Eksik çıkan kalem yok." />
-          <LeakTable title="Fazla çıkanlar" description="Sayımı tahminden fazla: faturası Marina'ya işaretlenmemiş mal ya da Tuzla'dan getirilen." lines={r.surplus} empty="Fazla çıkan kalem yok." />
+          <LeakTable title="Fazla çıkanlar" description="Sayımı tahminden fazla: faturası bu şubeye işaretlenmemiş mal ya da öbür şubeden getirilen." lines={r.surplus} empty="Fazla çıkan kalem yok." />
           <details className="rounded-3xl bg-panel">
             <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-ink">Bütün kalemler ({num(r.lines.length)})</summary>
             <LeakRows lines={r.lines} />
@@ -85,13 +86,15 @@ async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/r
 }
 
 function LeakEmpty({ data }: { data: LeakData }) {
-  // Marina dışında bir şube seçili (şube ayrımı): kaçak raporu tahmini stoğun şubesinin
-  if (data.state === "baska-sube") {
+  // "Tümü" ya da online kanal seçili ve birden çok kasa açık: şube sorulur
+  if (data.state === "sube-sec") {
     return (
-      <EmptyState
-        icon={<PackageSearch />}
-        title={STOCK_ESTIMATE_OTHER_BRANCH}
-        description={`${data.selectedName ?? "Bu şube"} seçili. Kaçak raporu tahmini stokla çıkar; tahmini stok yalnız ${data.branchName} (AsilPOS) için hesaplanır. Soldan ${accusativeTR(data.branchName)} ya da Tümü'nü seçin.`}
+      <BranchChooser
+        title="Hangi şubenin Kaçak raporu?"
+        description="Kaçak raporu şube başına hesaplanır. Şubeyi seçin; rapor o şubenin sayımı ve tahmini stoğuyla açılır."
+        path={PATH}
+        params={{ ay: data.month }}
+        branches={data.tills ?? []}
       />
     );
   }
@@ -99,8 +102,8 @@ function LeakEmpty({ data }: { data: LeakData }) {
     return (
       <EmptyState
         icon={<PackageSearch />}
-        title="AsilPOS'a geçilmedi"
-        description={`Satış gün gün AsilPOS'tan gelmeden (${data.branchName}) tahmini stok, dolayısıyla kaçak raporu yok.`}
+        title={STOCK_ESTIMATE_OTHER_BRANCH}
+        description={`${data.branchName} AsilPOS'a geçmedi (ya da geçiş günü seçilmedi). Satış gün gün AsilPOS'tan gelmeden tahmini stok, dolayısıyla Kaçak raporu yok.`}
       />
     );
   }

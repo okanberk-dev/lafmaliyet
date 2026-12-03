@@ -575,7 +575,9 @@ export function marjDusenIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunle
     bak: "Ürünler › zamlar",
     onem: dusen.some((u) => u.sonrakiDurum === "Düşük kâr") ? "yuksek" : "orta",
     ton: "kotu",
-    siddet: dusen.length,
+    // Öbür içgörüler gibi eşiğe oranla (ürün sayısı değil): en çok düşen marj puanı ÷ maliyet oranının "orta" puanı (marjın
+    // düşüşü maliyet oranının artışıdır). Sayı şiddet olsaydı 12 ürünlük küçük bir düşüş aynı önemdeki kasa farkının önüne geçerdi
+    siddet: (top.oncekiMarj - top.sonrakiMarj) / ICGORU_ESIK.maliyetOrani.ortaPuan,
     anahtar: `marj-dusen|${konu}|${rakam}`,
   };
 }

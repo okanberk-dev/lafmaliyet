@@ -2,7 +2,7 @@
  * Tahmini stok ve kritik stok uyarısı (docs/STOK-TAHMINI.md). Saf: veritabanı yok; okuyucu
  * src/server/data/stock-estimate.ts, ekran src/app/panel/sayim/tahmini/, testler tests/stok-tahmini.test.ts.
  *
- * Yalnız AsilPOS'un şubesi (Marina) için: satış gün gün yalnız AsilPOS'tan gelir; ModPOS'un listesi aylıktır, gün gün
+ * AsilPOS kasası olan her şube için (Tuzla ve Marina aynı kuralla, kendi verisiyle): satış gün gün yalnız AsilPOS'tan gelir; ModPOS'un listesi aylıktır, gün gün
  * bölünemez. Her malzeme için, malzemenin kendi biriminde (gr, ml, adet, dilim):
  *
  *   tahmini = son sayım + şubeye gelen faturalı alış − (AsilPOS satışı + kasadan geçmeyen online sipariş) reçeteye
@@ -22,34 +22,20 @@ import { PACKAGING_CATEGORY } from "./constants";
 import { num } from "./format";
 import { panelWasteCounts } from "./asilpos/ikram";
 import { missingAsilposDays } from "./asilpos/status";
-import { LEGACY_POS_BRANCH_ID, tillDayKey } from "./pos/tills";
+import { tillDayKey } from "./pos/tills";
 import { addDays, shiftMonth, todayTR } from "./reminders";
 import { OPTION_KINDS, OPTION_PRODUCTS, optionProductId, optionTotals, productForLine, sizeLabel } from "./site-sales/calc";
 import type { SiteSalesMonth } from "./site-sales/schema";
 
 /**
- * Tahmini stoğun şubesi: Marina (ilk AsilPOS kasası). Öteki kasalar için tahmin henüz yok (ayrı iş; docs/SUBE.md); Tuzla
- * seçiliyken "Tuzla için tahmin yok"
- */
-export const STOCK_ESTIMATE_BRANCH = LEGACY_POS_BRANCH_ID;
-
-/**
- * Marina dışında bir şube seçiliyken tahminin ve kaçak raporunun yerindeki metin (şube ayrımı, 27 Kasım 2026; Kaçak
- * raporu, panel asistanının stok_tahmini aracı)
+ * Bir şubenin tahmini stoğu ve Kaçak raporu yokken yerindeki metin: şubenin kasası AsilPOS değil ya da AsilPOS'a geçiş günü
+ * seçilmemiş (tahmin yalnız AsilPOS'un gün sonlarıyla hesaplanır; panel asistanının stok_tahmini aracı ve Kaçak raporu da
+ * aynı metni söyler)
  */
 export const STOCK_ESTIMATE_OTHER_BRANCH = "Bu şube için tahmini stok yok";
 
 /** Ekranın adresi (Stok sayımı'nın alt ekranı: personel de açar, src/lib/roles.ts) */
 export const STOCK_ESTIMATE_PATH = "/panel/sayim/tahmini";
-
-/**
- * Kart ve okuma kapısı: tahmin yalnız Marina'nındır. Marina ya da "Tümü" seçiliyken görünür; Tuzla ve online kanal
- * seçiliyken (şubesine kilitli personelde seçim zaten kendi şubesidir) hiçbir şey okunmaz ve çizilmez: Tuzla'nın
- * ekranı ve davranışı değişmez.
- */
-export function showsStockEstimate(scope: BranchScope): boolean {
-  return scope === ALL_BRANCHES || scope === STOCK_ESTIMATE_BRANCH;
-}
 
 // ---------------------------------------------------------------- Girdi
 
@@ -146,6 +132,8 @@ export interface EstimateRecipeItem {
 }
 
 export interface StockEstimateInput {
+  /** Tahminin şubesi (AsilPOS kasası olan şube): gün sonu ve zayi günlerinin anahtarı */
+  branchId: string;
   /** İş günü (YYYY-MM-DD, 05:00 kuralı) */
   today: string;
   /** AsilPOS satışlarının sayıldığı ilk gün (asilposSalesCountFrom); null: geçiş günü yok, tahmin yok */
@@ -469,7 +457,7 @@ export function estimateStock(input: StockEstimateInput): StockEstimate {
   const { today, asilposFrom } = input;
   const running = today.slice(0, 7);
   const received = new Set(input.receivedDays);
-  const receivedKeys = new Set(input.receivedDays.map((d) => tillDayKey(STOCK_ESTIMATE_BRANCH, d)));
+  const receivedKeys = new Set(input.receivedDays.map((d) => tillDayKey(input.branchId, d)));
 
   // Son sayım: bitmiş ayların en yenisi (malzeme başına)
   const lastCount = new Map<number, EstimateCount>();
@@ -548,7 +536,7 @@ export function estimateStock(input: StockEstimateInput): StockEstimate {
 
   // Zayi ve ikram: panel (her gün tek kaynak) ve AsilPOS'un gün sonu
   for (const w of input.panelWaste) {
-    if (!panelWasteCounts({ ...w, branchId: STOCK_ESTIMATE_BRANCH }, receivedKeys)) continue;
+    if (!panelWasteCounts({ ...w, branchId: input.branchId }, receivedKeys)) continue;
     if (inAvg(w.date)) {
       if (w.productId !== null) recent(w.productId, w.qty, recentWasted);
       else if (w.ingredientId !== null) add(recentWasted, w.ingredientId, w.qty * w.factor);

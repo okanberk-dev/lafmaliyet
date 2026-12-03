@@ -1,5 +1,5 @@
-// Tahmini stok ve kritik stok uyarısı (docs/STOK-TAHMINI.md): saf hesap (src/lib/stock-estimate.ts) ve Tuzla'nın
-// etkilenmemesi (kapı, okuyucunun şube süzgeci, Stok sayımı'nın düğmesi, kartların yüklenmesi).
+// Tahmini stok ve kritik stok uyarısı (docs/STOK-TAHMINI.md): saf hesap (src/lib/stock-estimate.ts) ve şube başına
+// çalışması (okuyucunun şube süzgeci, eşiğin şubesi, Stok sayımı'nın düğmesi, kartların yüklenmesi).
 // Çalıştırma: npx tsx --test tests/stok-tahmini.test.ts
 
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { DEFAULT_SETTINGS } from "../src/lib/constants";
+import * as lib from "../src/lib/stock-estimate";
 import { buildSiteLinkIndex } from "../src/lib/site-sales/calc";
 import {
   daysLeftText,
@@ -23,8 +24,7 @@ import {
   receiptListNote,
   stockQty,
   recipePerUnit,
-  showsStockEstimate,
-  STOCK_ESTIMATE_BRANCH,
+  STOCK_ESTIMATE_OTHER_BRANCH,
   stockAlertItems,
   thresholdInputValue,
   type StockEstimateInput,
@@ -44,6 +44,7 @@ const COOKIE = 12;
 
 function base(over: Partial<StockEstimateInput> = {}): StockEstimateInput {
   return {
+    branchId: "marina",
     today: "2026-12-10",
     asilposFrom: "2026-11-22",
     // 5 Aralık gün sonu gelmedi, 7 Aralık kapalı işaretli
@@ -287,35 +288,56 @@ test("gün sonu gelmeyen gün: dönemin içinde, kapalı işaretli gün ve bugü
   assert.deepEqual(r.missingDays, ["2026-12-05"]);
 });
 
-test("Tuzla etkilenmez: tahmin yalnız Marina'nın; Tuzla ve online kanal seçiliyken hiçbir şey okunmaz ve çizilmez", () => {
-  assert.equal(STOCK_ESTIMATE_BRANCH, "marina");
-  assert.equal(showsStockEstimate("marina"), true);
-  assert.equal(showsStockEstimate("hepsi"), true);
-  assert.equal(showsStockEstimate("tuzla"), false);
-  assert.equal(showsStockEstimate("online"), false);
-
-  // Okuyucu yalnız Marina'nın satırlarını okur ve kartı kapıdan geçirir; sayım, fatura ve FIFO tablolarına yazmaz
-  const loader = read("src/server/data/stock-estimate.ts");
-  for (const table of ["stockCounts", "posDailySales", "posDayReports", "wasteEntries", "stockThresholds"]) {
-    assert.match(loader, new RegExp(`eq\\(s\\.${table}\\.branchId, STOCK_ESTIMATE_BRANCH\\)`), `${table} şubeyle süzülür`);
+test("şube başına: tahmin sabit bir şubeye bağlı değil; okuyucu verilen şubenin satırlarını okur, eylem yalnız kendi tablosuna yazar", () => {
+  // Tek şubeye bağlayan sabit ve kapı kalktı (TUT-1 PR-7)
+  assert.equal("STOCK_ESTIMATE_BRANCH" in lib, false);
+  assert.equal("showsStockEstimate" in lib, false);
+  assert.equal(STOCK_ESTIMATE_OTHER_BRANCH, "Bu şube için tahmini stok yok");
+  for (const f of ["src/server/data/stock-estimate.ts", "src/server/data/kacak.ts", "src/server/actions/stock-estimate.ts", "src/server/site-sales/sync.ts", "src/server/ai/assistant/read-tools.ts", "src/app/panel/sayim/tahmini/page.tsx", "src/app/panel/sayim/page.tsx"]) {
+    assert.doesNotMatch(read(f), /STOCK_ESTIMATE_BRANCH/, `${f}: şube sabiti yok`);
   }
-  // Marina'ya gelen faturalar: faturanın kendi şubesi (tek kaynak; stock_receipts kalktı, docs/SUBE.md › Faturanın şubesi)
-  assert.match(loader, /eq\(inv\.branchId, STOCK_ESTIMATE_BRANCH\)/);
+
+  // Okuyucu verilen şubenin satırlarını okur; sayım, fatura ve FIFO tablolarına yazmaz
+  const loader = read("src/server/data/stock-estimate.ts");
+  assert.match(loader, /export async function loadStockEstimate\(\s*branchId: string,/);
+  for (const table of ["stockCounts", "posDailySales", "posDayReports", "wasteEntries", "stockThresholds"]) {
+    assert.match(loader, new RegExp(`eq\\(s\\.${table}\\.branchId, branchId\\)`), `${table} şubeyle süzülür`);
+  }
+  // Şubeye gelen faturalar: faturanın kendi şubesi (tek kaynak; stock_receipts kalktı, docs/SUBE.md › Faturanın şubesi)
+  assert.match(loader, /eq\(inv\.branchId, branchId\)/);
   assert.doesNotMatch(loader, /stockReceipts/);
-  assert.match(loader, /showsStockEstimate\(await currentBranchScope\(\)\)/);
   assert.doesNotMatch(loader, /\.(insert|update|delete)\(/, "okuyucu yazmaz");
+  // Kart, seçimdeki şubelerin tahminini okur; online kanal seçiliyken hiçbir şey okunmaz
+  assert.match(loader, /const chosen = scope === ALL_BRANCHES \? tills : tills\.filter\(\(b\) => b\.id === scope\);/);
   const actions = read("src/server/actions/stock-estimate.ts");
   for (const m of actions.matchAll(/\.(insert|update|delete)\(s\.(\w+)\)/g)) {
     assert.ok(["stockThresholds"].includes(m[2]), `eylem yalnız kendi tablosuna yazar: ${m[2]}`);
   }
   assert.match(actions, /requireAdmin\(\)/);
+  // Eşik formun şubesine yazılır (sunucu doğrular: formBranch, sayım şubesiyle aynı kural)
+  assert.match(actions, /formBranch\(raw, "count", \{ requireExplicit: true \}\)/);
+  assert.match(actions, /eq\(s\.stockThresholds\.branchId, branch\.id\)/);
 
-  // Stok sayımı: düğme yalnız gösterilen şube Marina'yken
+  // Stok sayımı: düğme sayılan şubenin geçiş günü seçiliyse (her şubede aynı)
   const sayim = read("src/app/panel/sayim/page.tsx");
-  assert.match(sayim, /branch\.id === STOCK_ESTIMATE_BRANCH/);
-  // Genel bakış ve Bugün kartı okuyucunun kapısından geçer (Tuzla'da null)
+  assert.match(sayim, /model\.settings\.asilposGecisGunu \? \(/);
+  // Genel bakış ve Bugün kartı okuyucudan geçer
   assert.match(read("src/app/panel/page.tsx"), /loadStockAlert\(\)/);
   assert.match(read("src/app/panel/bugun/page.tsx"), /loadStockAlert\(\)/);
+  // Sayfa, Kaçak raporu ve asistan aynı metni söyler; şube sorulacaksa seçici gelir
+  assert.match(read("src/app/panel/sayim/tahmini/page.tsx"), /<BranchChooser/);
+  assert.match(read("src/app/panel/raporlar/kacak/page.tsx"), /<BranchChooser/);
+  assert.match(read("src/app/panel/raporlar/kacak/page.tsx"), /title=\{STOCK_ESTIMATE_OTHER_BRANCH\}/);
+});
+
+test("şube başına hesap: gün sonu ve zayi günleri şubenin anahtarıyla; aynı girdi iki şubede aynı sonucu verir", () => {
+  const marina = estimateStock(base());
+  const tuzla = estimateStock(base({ branchId: "tuzla" }));
+  assert.deepEqual(tuzla, marina, "şube adı sonucu değiştirmez: kural şubeler arasında aynı");
+  // Zayi: gün sonu gelen günde panele girilmiş ürün ikramı sayılmaz (şubenin anahtarıyla eşleşir)
+  const withWaste = (branchId: string) =>
+    estimateStock(base({ branchId, panelWaste: [{ date: "2026-12-02", kind: "ikram", productId: LATTE, ingredientId: null, name: "Latte", qty: 1, factor: 1 }] }));
+  assert.deepEqual(withWaste("tuzla"), withWaste("marina"));
 });
 
 test("Marina'ya gelen faturalar: liste kesilince not, kesilmezse yok (bulgu 42)", () => {
