@@ -7,8 +7,10 @@ import {
   branchFailureMessage,
   branchPriceAt,
   cancelBranchBody,
+  HOME_BRANCH_ID,
   planBranchPrice,
   rowsOf,
+  storedRowsOf,
   type BranchPriceBody,
   type BranchPriceSet,
   type SlotPrices,
@@ -52,12 +54,18 @@ export interface BranchWriteInput {
 
 export type BranchWriteResult = { kind: "none" } | { kind: "written"; before: SlotPrices; after: SlotPrices; name: string };
 
-/** Site şube fiyatını kabul ediyor mu ve bağlantı kurulu mu; değilse UserError */
-async function requireBranchWrites(consequence: string): Promise<string> {
+/**
+ * Site şube fiyatını kabul ediyor mu ve bağlantı kurulu mu; değilse UserError. Ana şube (Tuzla) için site ayrıca
+ * `writes.homeBranchPrice` duyurmuş olmalı (site #337; eski site Tuzla satırını 400 `branch` ile reddeder)
+ */
+async function requireBranchWrites(consequence: string, branch: string): Promise<string> {
   const secret = siteLinkSecret();
   if (!secret) throw new UserError(branchFailureMessage({ kind: "off" }, consequence), { cause: { kind: "off" } });
   const state = await readMenuSyncState();
   if (!state.writesBranchPrice) throw new UserError(`Site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi); ${consequence}.`);
+  if (branch === HOME_BRANCH_ID && !state.writesHomeBranchPrice) {
+    throw new UserError(`Site Tuzla için ileri tarihli fiyatı henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi); ${consequence}. Tuzla'nın fiyatını Hemen seçimiyle değiştirin.`);
+  }
   return secret;
 }
 
@@ -102,7 +110,7 @@ async function refuse(res: { status: number; json: unknown }, id: string, branch
  * `none`.
  */
 export async function writeBranchPrice(user: { name: string }, input: BranchWriteInput, consequence = "şube fiyatı yazılmadı"): Promise<BranchWriteResult> {
-  const secret = await requireBranchWrites(consequence);
+  const secret = await requireBranchWrites(consequence, input.branch);
   const [snapshot, prices] = await Promise.all([readSiteSnapshot(), readBranchPrices()]);
   const item = snapshot.items.find((i) => i.id === input.siteMenuId);
   if (!item) throw new UserError(`Kalem sitenin son listesinde yok; ${consequence}. Siteyle eşitleyip tekrar deneyin.`);
@@ -113,7 +121,8 @@ export async function writeBranchPrice(user: { name: string }, input: BranchWrit
     const want = input.expectFrom?.[slot];
     if (want !== undefined && toMinor(want) !== toMinor(seen[slot])) throw new UserError(CHANGED_ERROR);
   }
-  const plan = planBranchPrice({ item, rows, branch: input.branch, effectiveFrom: input.effectiveFrom, set: input.set, actor: user.name });
+  // Buraya Tuzla yalnız site `writes.homeBranchPrice` duyurduysa gelir (requireBranchWrites)
+  const plan = planBranchPrice({ item, rows, branch: input.branch, effectiveFrom: input.effectiveFrom, set: input.set, actor: user.name, homeTimed: true });
   if (plan.kind === "none") return { kind: "none" };
   if (plan.kind === "refuse") throw new UserError(plan.error);
   const sent = plan.body.branchPrice as { priceMinor: number | null; priceMinorL: number; effectiveFrom: string };
@@ -134,8 +143,9 @@ export async function writeBranchPrice(user: { name: string }, input: BranchWrit
   if (linkRefusal) throw new UserError(linkRefusal);
   const res = await post(secret, plan.body, consequence, false);
   if (!res.ok) await refuse(res, item.id, input.branch, consequence, false);
+  // Yedek kopyanın ham satırlarından (işlenmiş Tuzla satırları dahil; replaceBranchRows kalemin o şubedeki bütün satırlarını yeniler)
   await storeRows(item.id, input.branch, parseBranchPriceAnswer(res.json).branchPrices, () => [
-    ...rows.filter((r) => Date.parse(r.effectiveFrom) !== Date.parse(sent.effectiveFrom)),
+    ...storedRowsOf(prices.rows, item.id, input.branch).filter((r) => Date.parse(r.effectiveFrom) !== Date.parse(sent.effectiveFrom)),
     { id: item.id, branch: input.branch, ...sent, effectiveFrom: new Date(sent.effectiveFrom).toISOString(), createdAt: new Date().toISOString() },
   ]);
   return { kind: "written", before: plan.before, after: plan.after, name: item.name };
@@ -145,14 +155,16 @@ export async function writeBranchPrice(user: { name: string }, input: BranchWrit
 export async function cancelBranchPrice(user: { name: string }, input: { siteMenuId: string; branch: string; effectiveFrom: string }): Promise<{ name: string }> {
   const consequence = "iptal edilmedi";
   if (!(Date.parse(input.effectiveFrom) > Date.now())) throw new UserError("Yürürlüğe girmiş şube fiyatı geri alınmaz; yeni bir fiyat yazın.");
-  const secret = await requireBranchWrites(consequence);
+  const secret = await requireBranchWrites(consequence, input.branch);
   const [snapshot, prices] = await Promise.all([readSiteSnapshot(), readBranchPrices()]);
   const rows = rowsOf(prices.rows, input.siteMenuId, input.branch);
   const held = rows.find((r) => Date.parse(r.effectiveFrom) === Date.parse(input.effectiveFrom));
   if (!held) throw new UserError("Bu satır panelin kopyasında yok; sayfayı yenileyin.");
   const res = await post(secret, cancelBranchBody({ id: input.siteMenuId, branch: input.branch, effectiveFrom: held.effectiveFrom, actor: user.name }), consequence, true);
   if (!res.ok) await refuse(res, input.siteMenuId, input.branch, consequence, true);
-  await storeRows(input.siteMenuId, input.branch, parseBranchPriceAnswer(res.json).branchPrices, () => rows.filter((r) => r !== held));
+  await storeRows(input.siteMenuId, input.branch, parseBranchPriceAnswer(res.json).branchPrices, () =>
+    storedRowsOf(prices.rows, input.siteMenuId, input.branch).filter((r) => Date.parse(r.effectiveFrom) !== Date.parse(held.effectiveFrom)),
+  );
   return { name: snapshot.items.find((i) => i.id === input.siteMenuId)?.name ?? input.siteMenuId };
 }
 

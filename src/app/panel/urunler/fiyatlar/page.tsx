@@ -17,17 +17,20 @@ import type { BulkRow } from "@/lib/prices/bulk";
 import { todayTR } from "@/lib/reminders";
 import { salesSourceOf } from "@/lib/sales-source";
 import { siteMarker } from "@/lib/site-menu/view";
+import { HOME_BRANCH_ID } from "@/lib/prices/branch";
 import { requireAdmin } from "@/server/auth/dal";
+import { listBranches } from "@/server/branches";
 import { currentBranchScope } from "@/server/branch-scope";
 import { loadModel } from "@/server/data/dataset";
 import { loadBranchBulk, loadBranchPriceHistory, loadBranchPrices, loadOldPriceReport, loadPanelBranchPrices, pickBranch, type BranchPriceHistoryRow } from "@/server/data/branch-prices";
+import { loadProductAliases } from "@/server/data/product-aliases";
 import { loadPosChecklist, loadPriceHistory, loadRecentPosMarks, posPendingSummary } from "@/server/data/prices";
 import { loadTillScopes } from "@/server/data/till-scope";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { BranchPrices } from "./branch-prices";
 import { BulkEditor } from "./bulk-editor";
-import { tabHref, tabOf, type FiyatlarTab } from "./logic";
+import { siteSearchText, tabHref, tabOf, type FiyatlarTab } from "./logic";
 import { OldPriceReportView } from "./old-price-report";
 import { PriceHistory } from "./price-history";
 import { RecentPosMarks } from "./recent-marks";
@@ -45,13 +48,17 @@ const MORE = "Menü fiyatlarını toplu değiştirin, kasada (eski kasa) elle de
 const MORE_ASILPOS =
   "Menü fiyatlarını toplu değiştirin; AsilPOS siteye bağlı ürünlerin fiyatını siteden alır, bağlı olmayanlar Kasaya işle'de. Her fiyat değişikliği geçmişte kalır.";
 
-function Header({ tabs, kasa = "Eski kasa" }: { tabs?: ReactNode; kasa?: KasaName }) {
+/** "Tümü"de şubelerin kasası farklıyken (karma): metin şubenin kasasına göre */
+const MORE_MIXED =
+  "Menü fiyatlarını toplu değiştirin; her şubede kasaya gidiş şubenin kasasına göre: AsilPOS siteye bağlı ürünlerin fiyatını siteden alır, öteki kasada değiştirdiklerinizi Kasaya işle'de işaretleyin. Her fiyat değişikliği geçmişte kalır.";
+
+function Header({ tabs, kasa = "Eski kasa" }: { tabs?: ReactNode; kasa?: KasaName | null }) {
   return (
     <PageHeader
       path="/panel/urunler/fiyatlar"
       title={TITLE}
       description={DESCRIPTION}
-      more={kasa === "AsilPOS" ? MORE_ASILPOS : MORE}
+      more={kasa === null ? MORE_MIXED : kasa === "AsilPOS" ? MORE_ASILPOS : MORE}
       actions={
         <ButtonLink href="/panel/urunler" variant="ghost" size="sm">
           <ArrowLeft size={16} aria-hidden="true" /> Ürünler
@@ -97,6 +104,8 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
   const tills = await loadTillScopes();
   // Online kanal seçiliyken kasa yok (boş liste; şube ayrımı): metinler ModPOS'a göre, Kasaya işle "Bu kanalın kasası ve stoğu yok" der
   const scope = tills[0] ?? { kasa: "Eski kasa" as KasaName };
+  // Başlığın açıklaması: "Tümü"de kasalar farklıysa (karma) ilk kasanın kipine göre değil, nötr metin
+  const headerKasa: KasaName | null = tills.length > 1 && tills.some((t) => t.kasa !== scope.kasa) ? null : scope.kasa;
   const pending = (await Promise.all(tills.map((t) => posPendingSummary(t)))).reduce((n, p) => n + p.count, 0);
   const options: { value: FiyatlarTab; label: string; href: string; count?: number }[] = [
     { value: "toplu", label: "Toplu değiştir", href: tabHref("toplu", tab === "toplu" ? bulkQuery(sp) : undefined) },
@@ -107,7 +116,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     { value: "sube", label: "Şube fiyatı", href: tabHref("sube") },
     { value: "eski", label: "Eski fiyattan satılanlar", href: tabHref("eski") },
   ];
-  const header = <Header kasa={scope.kasa} tabs={<SegmentedLinks label="Fiyatlar" value={tab} options={options} />} />;
+  const header = <Header kasa={headerKasa} tabs={<SegmentedLinks label="Fiyatlar" value={tab} options={options} />} />;
 
   if (tab === "kasa") {
     const now = new Date();
@@ -128,16 +137,16 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
   if (tab === "sube" || tab === "eski") {
     const now = new Date();
     // Şube panelin seçicisinden (şube kapsamı C P2-5): seçici `?sube=`'yi çereze benimsetip adresten düşürür, sayfa adresi
-    // okumaz; önceden sekmenin `&sube=` bağlantısı bir an sonra ilk şubeye geri dönüyordu. Seçili şube yazılabilen bir şube
-    // değilse ("Tümü", Tuzla) ilki
+    // okumaz; önceden sekmenin `&sube=` bağlantısı bir an sonra ilk şubeye geri dönüyordu. Sol menüde hangi şube seçiliyse o
+    // (Tuzla dahil); "Tümü"de Tuzla
     const chosen = await currentBranchScope();
-    const data = tab === "sube" ? await loadBranchPrices(chosen, now) : null;
+    const data = tab === "sube" ? await loadBranchPrices(chosen, now, { aliases: true }) : null;
     // Bağsız kalemler (Ş-E4; satırın sahibi panel): şubenin menüsündeki siteye bağlı olmayan ürünler; okunamazsa kart yok
     const panelItems = data?.branch ? await loadPanelBranchPrices(data.branch.id, now).catch(() => null) : null;
     const report = tab === "eski" ? await loadOldPriceReport(chosen, now) : null;
     const ctx = data?.ctx ?? report!.ctx;
     const branch = pickBranch(ctx.branches, chosen);
-    // İki şube olunca seçici (bugün yalnız Marina): bağlantı panelin seçimini değiştirir
+    // İki şube olunca seçici (Tuzla ve Marina hep görünür): bağlantı panelin seçimini değiştirir
     const picker =
       ctx.branches.length > 1 && branch ? (
         <SegmentedLinks label="Şube" value={branch.id} options={ctx.branches.map((b) => ({ value: b.id, label: b.name, href: `${tabHref(tab)}&sube=${b.id}` }))} />
@@ -149,9 +158,16 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
           {picker}
           {data ? (
             data.branch ? (
-              <BranchPrices ctx={data.ctx} branch={data.branch} items={data.items} panelItems={panelItems} now={now.toISOString()} />
+              <BranchPrices
+                ctx={data.ctx}
+                branch={data.branch}
+                items={data.items}
+                panelItems={panelItems}
+                now={now.toISOString()}
+                kasa={tills.find((t) => t.branchId === data.branch!.id)?.kasa ?? scope.kasa}
+              />
             ) : (
-              <EmptyState title="Şube yok" description="Şube fiyatı Tuzla dışındaki açık bir şubede yazılır (Ayarlar › Şubeler)." />
+              <EmptyState title="Şube yok" description="Şube fiyatı açık bir şubede yazılır (Ayarlar › Şubeler)." />
             )
           ) : (
             <OldPriceReportView report={report!} />
@@ -175,9 +191,18 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     );
   }
 
-  const [model, site, bulk, chosenBranch] = await Promise.all([loadModel(), loadSiteLinks(), loadBranchBulk(), currentBranchScope()]);
+  const [model, site, bulk, chosenBranch, branchList, aliases] = await Promise.all([
+    loadModel(),
+    loadSiteLinks(),
+    loadBranchBulk(),
+    currentBranchScope(),
+    listBranches(),
+    loadProductAliases(),
+  ]);
+  // Toplu değiştir'in boş Şube seçimi Tuzla'dır (taban): adı şube kaydından, sabit yazılmaz
+  const homeBranchName = branchList.find((b) => b.id === HOME_BRANCH_ID)?.name ?? "Ana şube";
   // Toplu değiştir'in Şube seçimi panelin seçimiyle açılır (Marina seçiliyken Marina'nın fiyatı; "Tümü"de taban)
-  const branchBulk = bulk ? { ...bulk, defaultBranch: bulk.branches.some((b) => b.id === chosenBranch) ? chosenBranch : "" } : null;
+  const branchBulk = bulk ? { ...bulk, defaultBranch: bulk.branches.some((b) => b.id === chosenBranch) ? chosenBranch : "", homeName: homeBranchName } : null;
   // "Aylık etki": zam etkisiyle aynı dayanak (son satış ayı, standart aya ölçekli; price-loss.ts salesBasis)
   const month = latestSalesMonth(model);
   const sb = month ? salesBasis(model, month) : null;
@@ -199,7 +224,9 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
       suggestedPrice: p.suggestedPrice,
       site: link && marker ? marker.kind : null,
       note: p.product.note,
-      siteText: marker?.text ?? null,
+      siteText: siteSearchText(marker),
+      // Sitedeki ve kasadaki ad: arama "tea" ile Çay'ı bulur, satırda ikinci ad (Ürün listesiyle aynı arama)
+      aliases: aliases.get(p.product.id),
       monthlyQty: sb?.perMonth.get(p.product.id) ?? 0,
       siteMenuId: link?.siteMenuId ?? null,
       siteMenuSlot: link?.slot ?? null,

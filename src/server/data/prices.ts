@@ -10,6 +10,7 @@ import { todayTR } from "@/lib/reminders";
 import { getDb, schema as s } from "@/server/db";
 
 import { kasaNameFilter } from "./pos-staff";
+import { loadProductAliases } from "./product-aliases";
 import { type BranchTill, loadTillScope, loadTillScopes, posStaleJoin, tillProductFilter, tillSince } from "./till-scope";
 
 /**
@@ -249,8 +250,11 @@ const toHistoryRow = (r: Omit<HistoryRow, "changedAt"> & { changedAt: Date }): H
 
 export interface PriceHistoryData {
   rows: HistoryRow[];
-  /** Geçmişteki ürünlerin bugünkü fiyatı ve siteye bağlı olup olmadığı (geri alma planı ve onay metni) */
-  products: { id: number; price: number; linked: boolean }[];
+  /**
+   * Geçmişteki ürünlerin bugünkü fiyatı ve siteye bağlı olup olmadığı (geri alma planı ve onay metni); öteki adları
+   * (sitedeki ve kasadaki ad, aramada; src/lib/product-aliases.ts)
+   */
+  products: { id: number; price: number; linked: boolean; aliases?: string[] }[];
 }
 
 /**
@@ -276,10 +280,11 @@ export async function loadPriceHistory({ limit = 500 }: { limit?: number } = {})
       : [];
   const rows = [...head, ...rest].map(toHistoryRow);
   const ids = [...new Set(rows.map((r) => r.productId))];
-  const products = ids.length
-    ? await db.select({ id: s.products.id, price: s.products.price, siteMenuId: s.products.siteMenuId }).from(s.products).where(inArray(s.products.id, ids))
-    : [];
-  return { rows, products: products.map((p) => ({ id: p.id, price: p.price, linked: !!p.siteMenuId })) };
+  const [products, aliases] = await Promise.all([
+    ids.length ? db.select({ id: s.products.id, price: s.products.price, siteMenuId: s.products.siteMenuId }).from(s.products).where(inArray(s.products.id, ids)) : [],
+    ids.length ? loadProductAliases() : new Map<number, string[]>(),
+  ]);
+  return { rows, products: products.map((p) => ({ id: p.id, price: p.price, linked: !!p.siteMenuId, aliases: aliases.get(p.id) })) };
 }
 
 /** Bir kasada ürünün bekleyen fiyatı (ürün kartı) */

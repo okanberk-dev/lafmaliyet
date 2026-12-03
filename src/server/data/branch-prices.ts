@@ -7,11 +7,21 @@ import {
   branchChangeReports,
   branchPriceAt,
   branchPriceTargets,
+  branchViewList,
+  dayStartMs,
   defaultEffectiveFrom,
+  foldHomeRows,
+  HOME_BRANCH_ID,
+  homeOthers,
+  homeReportRows,
   OPTION_MENU_ITEM_IDS,
   oldPriceSales,
+  pickViewBranch,
   rowsOf,
+  siteSellsAt,
+  storedRowsOf,
   type BaseTimeline,
+  type HomeOther,
   type BranchChangeReport,
   type BranchSaleRow,
   type OldPriceSale,
@@ -20,11 +30,13 @@ import {
 import { addDays } from "@/lib/reminders";
 import type { SiteBranchPrice, SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
+import { productAliases } from "@/lib/product-aliases";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 import { loadPanelBranchItems, loadPanelBranchPriceHistory } from "@/server/menu/sale-items";
-import { readBranchPrices, readMenuSyncState, readSiteSnapshot } from "@/server/site-menu/sync";
+import { loadProductAliases } from "@/server/data/product-aliases";
+import { readBranchPrices, readMenuSyncState, readSiteSnapshotOnce } from "@/server/site-menu/sync";
 
 /**
  * Fiyatlar › Şube fiyatı ve Eski fiyattan satılanlar (docs/FIYATLAR.md › Şube fiyatı). Satırlar sitenin son okumasının
@@ -35,6 +47,8 @@ import { readBranchPrices, readMenuSyncState, readSiteSnapshot } from "@/server/
 export interface BranchTarget {
   id: string;
   name: string;
+  /** Ana şube (Tuzla): fiyatı sitenin tabanıdır; "Hemen" tabanı yazar, ileri an site duyurduysa satır olur */
+  home?: boolean;
 }
 
 export interface BranchPriceItem {
@@ -47,6 +61,15 @@ export interface BranchPriceItem {
   current: { M: number; L: number; from: string | null };
   /** Kalemin bu şubedeki satırları, eskiden yeniye */
   rows: SiteBranchPrice[];
+  /** Öteki adları: bağlı panel ürünlerinin ve kasanın adları (sitede "Tea", panelde "Çay"); aranır, adın altında görünür */
+  aliases?: string[];
+  /** Kalem bu şubede satılıyor (sitenin listesi, siteSellsAt). Tuzla'nın satmadığı kalemde "Değiştir" yok: taban yalnız öteki şubelerin fiyatıdır */
+  sold: boolean;
+  /**
+   * Yalnız Tuzla'da: kalemi satan öteki şubeler ve satırları. Pencere Tuzla'nın fiyatı değişince değişecek şubeleri
+   * bunlarla hesaplar (homeFollowers) ve onay ister
+   */
+  others?: HomeOther[];
 }
 
 export interface BranchPriceContext {
@@ -54,28 +77,38 @@ export interface BranchPriceContext {
   configured: boolean;
   /** Site son çekmede `writes.branchPrice` duyurdu: yazım önerilir */
   writes: boolean;
+  /** Site ana şubeye (Tuzla) zamanlı satır kabul ediyor (`writes.homeBranchPrice`, site #337); yoksa Tuzla'da yalnız Hemen */
+  writesHome: boolean;
   /** Satırlar hiç alındı mı (eski site ya da henüz çekilmedi: null) */
   rowsAt: string | null;
+  /** Sekmelerin okuduğu şubeler: açık, fiziksel, Tuzla dahil ve başta (branchViewList) */
   branches: BranchTarget[];
-  /** Varsayılan Geçerlilik: sonraki iş günü 05:00 İstanbul */
+  /** Toplu değiştir'in Şube seçimindeki yazılabilen şubeler (Tuzla hariç: orada "Tuzla (ana şube · taban)" boş değerdir) */
+  targets: BranchTarget[];
+  /** "Başka an"ın ilk değeri ve "Yarın 05:00": sonraki iş günü 05:00 İstanbul (seçimin varsayılanı Hemen) */
   defaultEffective: string;
 }
 
 async function context(now: Date) {
-  const [state, snapshot, prices, branches] = await Promise.all([readMenuSyncState(), readSiteSnapshot(), readBranchPrices(), listBranches()]);
+  const [state, snapshot, prices, branches] = await Promise.all([readMenuSyncState(), readSiteSnapshotOnce(), readBranchPrices(), listBranches()]);
   const ctx: BranchPriceContext = {
     configured: Boolean(siteLinkSecret()),
     writes: state.writesBranchPrice === true,
+    writesHome: state.writesBranchPrice === true && state.writesHomeBranchPrice === true,
     rowsAt: prices.at,
-    branches: branchPriceTargets(branches).map((b) => ({ id: b.id, name: b.name })),
+    branches: branchViewList(branches).map((b) => ({ id: b.id, name: b.name, home: b.id === HOME_BRANCH_ID })),
+    targets: branchPriceTargets(branches).map((b) => ({ id: b.id, name: b.name })),
     defaultEffective: defaultEffectiveFrom(now),
   };
-  return { ctx, items: snapshot.items, rows: prices.rows };
+  return { ctx, items: snapshot.items, rows: prices.rows, branchList: branches };
 }
 
-/** Seçilen şube: panelin seçimi (şube kapsamı C P2-5) yazılabilen şubeyse o, değilse ilki ("Tümü", Tuzla) */
+/**
+ * Seçilen şube: panelin seçimi (şube kapsamı C P2-5) açık bir fiziksel şubeyse o (Tuzla dahil), değilse ("Tümü", online
+ * kanal) Tuzla. Önceden yalnız yazılabilen şubelerden seçiliyor, Tuzla seçiliyken Marina açılıyordu
+ */
 export function pickBranch(branches: readonly BranchTarget[], wanted: string | string[] | undefined): BranchTarget | null {
-  return branches.find((b) => b.id === wanted) ?? branches[0] ?? null;
+  return pickViewBranch(branches, wanted);
 }
 
 /**
@@ -89,9 +122,9 @@ export async function loadBranchBulk(now: Date = new Date()): Promise<{
   rows: SiteBranchPrice[];
 } | null> {
   const { ctx, items, rows } = await context(now);
-  if (!ctx.configured || !ctx.writes || !ctx.branches.length) return null;
+  if (!ctx.configured || !ctx.writes || !ctx.targets.length) return null;
   return {
-    branches: ctx.branches,
+    branches: ctx.targets,
     defaultEffective: ctx.defaultEffective,
     items: Object.fromEntries(items.map((i) => [i.id, { priceMinor: i.priceMinor, priceMinorL: i.priceMinorL }])),
     rows,
@@ -99,11 +132,18 @@ export async function loadBranchBulk(now: Date = new Date()): Promise<{
 }
 
 /** Şube fiyatı sekmesi: şubenin kalemleri (seçenekler hariç), tabanı, şu anki fiyatı ve satırları */
-export async function loadBranchPrices(wanted: string | string[] | undefined, now: Date = new Date()): Promise<{ ctx: BranchPriceContext; branch: BranchTarget | null; items: BranchPriceItem[] }> {
-  const { ctx, items, rows } = await context(now);
+export async function loadBranchPrices(
+  wanted: string | string[] | undefined,
+  now: Date = new Date(),
+  /** `aliases`: kalemlerin öteki adları (yalnız Şube fiyatı sekmesinin araması; öteki okuyucular istemez) */
+  opts: { aliases?: boolean } = {},
+): Promise<{ ctx: BranchPriceContext; branch: BranchTarget | null; items: BranchPriceItem[] }> {
+  const { ctx, items, rows, branchList } = await context(now);
   const branch = pickBranch(ctx.branches, wanted);
   if (!branch) return { ctx, branch, items: [] };
   const t = now.getTime();
+  const aliasesOf = opts.aliases ? await siteItemAliases(items) : new Map<string, string[]>();
+  const home = branch.id === HOME_BRANCH_ID;
   const list = items
     .filter((i) => !OPTION_MENU_ITEM_IDS.includes(i.id))
     .map((i): BranchPriceItem => {
@@ -116,9 +156,36 @@ export async function loadBranchPrices(wanted: string | string[] | undefined, no
         base: { M: fromMinor(i.priceMinor), L: fromMinor(i.priceMinorL) },
         current: { M: fromMinor(p.priceMinor), L: fromMinor(p.priceMinorL), from: p.from },
         rows: own,
+        aliases: aliasesOf.get(i.id),
+        sold: siteSellsAt(i, branch.id),
+        ...(home ? { others: homeOthers(i, rows, branchList) } : {}),
       };
     });
   return { ctx, branch, items: list };
+}
+
+/**
+ * Site kaleminin öteki adları (Şube fiyatı araması): bağlı panel ürünlerinin adı ve onların kasa adları
+ * (src/server/data/product-aliases.ts). Okunamazsa boş: arama yalnız sitenin adıyla
+ */
+async function siteItemAliases(items: readonly SiteMenuItem[]): Promise<Map<string, string[]>> {
+  try {
+    const [linked, productAliasMap] = await Promise.all([
+      getDb().select({ id: s.products.id, name: s.products.name, siteMenuId: s.products.siteMenuId }).from(s.products).where(isNotNull(s.products.siteMenuId)),
+      loadProductAliases(),
+    ]);
+    const names = new Map<string, string[]>();
+    for (const p of linked) if (p.siteMenuId) names.set(p.siteMenuId, [...(names.get(p.siteMenuId) ?? []), p.name, ...(productAliasMap.get(p.id) ?? [])]);
+    const out = new Map<string, string[]>();
+    for (const i of items) {
+      const a = productAliases(i.name, names.get(i.id) ?? []);
+      if (a.length) out.set(i.id, a);
+    }
+    return out;
+  } catch (e) {
+    console.error("[sube-fiyati] öteki adlar okunamadı", e);
+    return new Map();
+  }
 }
 
 /**
@@ -135,12 +202,15 @@ export interface PanelBranchPriceItem {
   base: { M: number; L: number };
   current: { M: number; L: number; from: string | null };
   rows: { priceMinor: number | null; priceMinorL: number; effectiveFrom: string }[];
+  /** Öteki adları (kasanın adları; src/server/data/product-aliases.ts) */
+  aliases?: string[];
 }
 
 /** Şubenin bağsız kalemleri (Fiyatlar › Şube fiyatı'nın ikinci kartı) */
 export async function loadPanelBranchPrices(branchId: string, now: Date = new Date()): Promise<PanelBranchPriceItem[]> {
   const t = now.getTime();
-  return (await loadPanelBranchItems(branchId))
+  const [panelItems, aliases] = await Promise.all([loadPanelBranchItems(branchId), loadProductAliases()]);
+  return panelItems
     .map((i) => {
       const p = branchPriceAt(i.base, i.rows, t);
       return {
@@ -151,6 +221,7 @@ export async function loadPanelBranchPrices(branchId: string, now: Date = new Da
         base: { M: fromMinor(i.base.priceMinor), L: fromMinor(i.base.priceMinorL) },
         current: { M: fromMinor(p.priceMinor), L: fromMinor(p.priceMinorL), from: p.from },
         rows: i.rows,
+        aliases: productAliases(i.name, [...(aliases.get(i.productId) ?? []), ...(i.productIdL !== null ? (aliases.get(i.productIdL) ?? []) : [])]),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "tr"));
@@ -222,13 +293,18 @@ export async function loadOldPriceReport(wanted: string | string[] | undefined, 
   const from = addDays(businessDate(now), -OLD_PRICE_DAYS);
   const names = Object.fromEntries(items.map((i) => [i.id, i.name]));
   if (!branch) return { ctx, branch, names, changes: [], sales: [], from, hasListPrices: false };
-  const bases = await baseTimelines(items);
+  // Taban: panelin fiyat geçmişi, sitede tabana işlenmiş Tuzla satırları kendi anlarında (eşitleme anında değil)
+  const homeRows = rows.filter((r) => r.branch === HOME_BRANCH_ID);
+  const bases = new Map([...(await baseTimelines(items))].map(([id, b]) => [id, foldHomeRows(b, storedRowsOf(homeRows, id, HOME_BRANCH_ID))] as const));
   const branchRows = rows.filter((r) => r.branch === branch.id);
   const sources = new Map<string, PriceSources>();
   for (const i of items) {
     if (OPTION_MENU_ITEM_IDS.includes(i.id)) continue;
     sources.set(i.id, { base: bases.get(i.id)!, rows: rowsOf(branchRows, i.id, branch.id) });
   }
+  // Tuzla'nın değişiklikleri: kendi satırları ve tabanın değişiklikleri (Hemen ve Toplu değiştir de Tuzla'nın fiyatıdır)
+  const reportRows =
+    branch.id === HOME_BRANCH_ID ? homeReportRows(branchRows, new Map([...sources].map(([id, src]) => [id, src.base])), dayStartMs(from)) : branchRows;
   const raw = await getDb()
     .select({ date: s.posDailySales.date, siteMenuId: s.posDailySales.siteMenuId, slot: s.posDailySales.slot, qty: s.posDailySales.qty, listPrices: s.posDailySales.listPrices })
     .from(s.posDailySales)
@@ -249,7 +325,7 @@ export async function loadOldPriceReport(wanted: string | string[] | undefined, 
     ctx,
     branch,
     names,
-    changes: branchChangeReports({ rows: branchRows, sources, sales, now: now.getTime() }),
+    changes: branchChangeReports({ rows: reportRows, sources, sales, now: now.getTime() }),
     sales: oldPriceSales({ sales, sources }),
     from,
     hasListPrices: sales.some((x) => x.listPrices),
@@ -271,8 +347,8 @@ export interface BranchPriceHistoryRow {
 
 /**
  * Şube fiyatlarının geçmişi (Fiyatlar › Geçmiş; şube kapsamı C P2-8): panelin ürün fiyatı geçmişi (product_prices) şube
- * fiyatını taşımaz; sitenin şube fiyatı satırları burada, yeni önce, en çok `limit`. Seçili şube yazılabilen bir şubeyse
- * yalnız onunkiler, değilse ("Tümü", Tuzla) bütün şubelerin. Bağlantı kurulmamışsa ya da satır yoksa boş
+ * fiyatını taşımaz; sitenin şube fiyatı satırları burada, yeni önce, en çok `limit`. Seçili şube açık bir fiziksel şubeyse
+ * (Tuzla dahil) yalnız onunkiler, değilse ("Tümü") bütün şubelerin. Bağlantı kurulmamışsa ya da satır yoksa boş
  */
 export async function loadBranchPriceHistory(wanted: string, limit = 100, now: Date = new Date()): Promise<BranchPriceHistoryRow[]> {
   const { ctx, items, rows } = await context(now);
@@ -291,6 +367,7 @@ export async function loadBranchPriceHistory(wanted: string, limit = 100, now: D
     createdAt: r.createdAt,
   }));
   if (!ctx.configured || !rows.length) return panel;
+  // Seçili şube açık bir fiziksel şubeyse (Tuzla dahil) yalnız onunkiler; önceden Tuzla seçiliyken Marina'nınki de görünüyordu
   const only = ctx.branches.some((b) => b.id === wanted) ? wanted : null;
   const nameOf = new Map(items.map((i) => [i.id, i.name]));
   const site = rows

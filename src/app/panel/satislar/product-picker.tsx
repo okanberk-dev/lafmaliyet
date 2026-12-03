@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { matches, SearchField } from "@/components/ui/filters";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
+import { aliasCaption, aliasSearchText } from "@/lib/product-aliases";
 import { num, tl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,8 @@ export interface ProductOption {
   cost: number;
   price: number;
   active: boolean;
+  /** Öteki adları (sitedeki ve kasadaki; src/lib/product-aliases.ts): aranır ("tea" → Çay), adın altında görünür */
+  aliases?: string[];
 }
 
 const PICKER_LIMIT = 80;
@@ -68,7 +71,7 @@ export function ProductPicker({
   extras?: PickerExtras;
 }) {
   const [q, setQ] = useState("");
-  const found = products.filter((p) => matches(`${p.name} ${p.size} ${p.category}`, q));
+  const found = products.filter((p) => matches(`${p.name}${aliasSearchText(p.aliases)} ${p.size} ${p.category}`, q));
   // Arama yokken şu anki eşleşme en üstte (uzun listede aranmasın)
   const current = !isService && currentId ? found.find((p) => p.id === currentId) : undefined;
   const list = (current && !q.trim() ? [current, ...found.filter((p) => p !== current)] : found).slice(0, PICKER_LIMIT);
@@ -184,7 +187,10 @@ export function ProductPicker({
                       <Badge tone="gray">{p.size}</Badge>
                       {!p.active ? <Badge tone="amber">Pasif</Badge> : null}
                     </span>
-                    <span className="block text-xs text-ink-mute">{p.category}</span>
+                    <span className="block text-xs text-ink-mute">
+                      {p.category}
+                      {p.aliases?.length ? ` · ${aliasCaption(p.aliases)}` : ""}
+                    </span>
                   </span>
                   <span className="shrink-0 text-right text-xs text-ink-mute tabular">
                     <span className="text-ink-soft">{tl(p.price)}</span>

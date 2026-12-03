@@ -14,6 +14,7 @@ import { monthKasa } from "@/lib/asilpos/kasa";
 import { salesSourceOf } from "@/lib/sales-source";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadModel, resolveMonth } from "@/server/data/dataset";
+import { loadProductAliases } from "@/server/data/product-aliases";
 
 import { AnalysisTabs, MenuEngineering, ScenarioSimulator } from "./analysis-client";
 import { scenarioBreakEvenItems, scenarioFixedItems } from "./breakdowns";
@@ -81,8 +82,10 @@ async function AnalysisContent({ searchParams }: { searchParams: PageProps<"/pan
 }
 
 /** İki araç sekmeli; seçili sekme ?gorunum=senaryo ile adreste (AnalysisTabs okur) */
-function AnalysisReady({ model, month }: { model: Awaited<ReturnType<typeof loadModel>>; month: string }) {
+async function AnalysisReady({ model, month }: { model: Awaited<ReturnType<typeof loadModel>>; month: string }) {
   const me = menuEngineering(model, month);
+  // Sitedeki ve kasadaki ad ("tea" → Çay): tabloda aranır
+  const aliases = await loadProductAliases();
   return (
     <AnalysisTabs
       menu={
@@ -103,6 +106,7 @@ function AnalysisReady({ model, month }: { model: Awaited<ReturnType<typeof load
             margin: x.p.margin,
             price: x.p.price,
             suggestedPrice: x.p.suggestedPrice,
+            aliases: aliases.get(x.p.product.id),
           }))}
           popThreshold={me.popThreshold}
           avgCm={me.avgCm}

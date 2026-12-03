@@ -4,6 +4,7 @@
 import { matches } from "@/components/ui/filters";
 import type { Size } from "@/lib/calc/types";
 import { SIZE_LABELS, SIZES } from "@/lib/constants";
+import { aliasSearchText } from "@/lib/product-aliases";
 
 export const FIYATLAR_HREF = "/panel/urunler/fiyatlar";
 
@@ -37,14 +38,21 @@ export interface BulkFilters {
 }
 
 /**
- * Ürün aramasının metni: ad, boyun kodu (M) ve görünen adı (Medium), kategori, not ve site işareti ("Sitede", "Bağlı
- * değil"). Ürün listesi de bunu kullanır: "Toplu fiyat" listenin gösterdiği ürünlerle açılsın (aynı arama, aynı sonuç).
+ * Ürün aramasının metni: ad, öteki adları (sitedeki ve kasadaki ad: "tea" → Çay; src/lib/product-aliases.ts), boyun kodu
+ * (M) ve görünen adı (Medium), kategori, not ve site işaretinin yazısı (siteSearchText: "Bağlı değil", "Bağlantı kopuk";
+ * düz "Sitede" değil, yoksa "sitede" yazınca bağlı her ürün eşleşiyordu). Ürün listesi de bunu kullanır: "Toplu fiyat"
+ * listenin gösterdiği ürünlerle açılsın (aynı arama, aynı sonuç).
  */
-export const productSearchText = (r: { name: string; size: string; category: string; note?: string | null; siteText?: string | null }) =>
-  `${r.name} ${r.size} ${SIZE_LABELS[r.size as Size] ?? r.size} ${r.category} ${r.note ?? ""} ${r.siteText ?? ""}`;
+export const productSearchText = (r: { name: string; size: string; category: string; note?: string | null; siteText?: string | null; aliases?: readonly string[] | null }) =>
+  `${r.name}${aliasSearchText(r.aliases)} ${r.size} ${SIZE_LABELS[r.size as Size] ?? r.size} ${r.category} ${r.note ?? ""} ${r.siteText ?? ""}`;
+
+/** Site işaretinin aranan yazısı: sorunlu ve bağlı olmayan işaret ("Bağlı değil", "Sitede yok"); düz "Sitede" aranmaz */
+export const siteSearchText = (marker: { kind: string; text: string } | null | undefined) => (marker && marker.kind !== "linked" && marker.kind !== "pending" ? marker.text : null);
 
 /** Toplu değişikliğe giren ürünler: pasifler yalnız istenirse (sahibin kararı D5) */
-export function filterBulkRows<T extends { name: string; size: string; category: string; categoryId: number; active: boolean; note?: string | null; siteText?: string | null }>(
+export function filterBulkRows<
+  T extends { name: string; size: string; category: string; categoryId: number; active: boolean; note?: string | null; siteText?: string | null; aliases?: readonly string[] | null },
+>(
   rows: readonly T[],
   f: BulkFilters,
 ): T[] {
