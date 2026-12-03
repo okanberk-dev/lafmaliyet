@@ -159,7 +159,9 @@ test("kaynak: sunucu Tuzla'da onaysız ve satmadığı kalemde yazmaz; Hemen sun
   // Kısmi yazım: kayıt ve yenileme hatadan önce
   assert.match(actions, /yalnız bir boy; öteki yazılamadı[\s\S]{0,120}refresh\(\);\n\s+throw new UserError/);
   const write = read("src/server/prices/branch-write.ts");
-  assert.match(write, /\.\.\.storedRowsOf\(prices\.rows, item\.id, input\.branch\)/);
+  // Yazımın yedeği ham satırlardan (pushRow'a hep sitenin okumasının ham satırları gider; sabitleme de aynı yoldan)
+  assert.match(write, /\.\.\.storedRowsOf\(input\.allRows, item\.id, input\.branch\)/);
+  assert.equal([...write.matchAll(/await pushRow\(secret, \{[^}]*allRows: prices\.rows,/g)].length, 2);
   assert.match(write, /storedRowsOf\(prices\.rows, input\.siteMenuId, input\.branch\)\.filter/);
   assert.match(read("src/server/asilpos/uzaktan-fiyat.ts"), /homeFollowers\(\{ base: k\.base, others: homeOthers\(item, prices\.rows, branches\)/);
   const dialog = read("src/app/panel/urunler/fiyatlar/branch-prices.tsx");

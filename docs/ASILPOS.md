@@ -1685,6 +1685,24 @@ davranır, şube bulunamazsa alan gitmez. Yalnız eklemedir: özete (`surum`), `
 ve günlük satırına girmez; yeni sorgu yok (uçta zaten okunan şube kullanılır). Sitesiz şubede de alan vardır
 (`tests/asilpos-baglanti-ozellikler.test.ts`, `tests/kasa-baglanti-ozellikler-db.test.ts`).
 
+**Kimlik (3 Aralık 2026; TUT-1 PR-4).** Aynı yanıta `kimlik: { isletme, adres, telefon, fisUst, fisAlt }` eklenir: imzadaki
+kasa anahtarının şubesinin Şube ayarları › **İşletme adı ve fiş** kaydından (şube ayarı `sube.kimlik`, docs/SUBE.md; kart
+`src/app/panel/subeler/[id]/kimlik-card.tsx`, yazım `saveBranchIdentity`). Sözleşme AsilPOS 0.14.0'ın (kasa deposu
+`server/sync/panel-kimlik.ts`, `docs/03-ENTEGRASYON.md` §4b "Kimlik"): hepsi metin, her biri isteğe bağlı; yalnız dolu alanlar
+gider, hiçbiri dolu değilse alan hiç gitmez (kasa kendi ayarını kullanır: bugünkü davranış). Değer kasanın okuyucusuyla aynı
+kuralla temizlenir (`src/lib/branch-settings/groups.ts` › `identityText`): denetim karakterleri düşer, satır sonu yalnız fiş
+üstü ve altında kalır, uzunluk kasanın sınırına kesilir (ad 60, adres 200, telefon 30, fiş üstü ve altı 300). Kasa dolu alanı
+yerel ayarının üstüne bindirir ve Ayarlar'da kilitli gösterir; alan boşaltılınca (ya da kimlik gitmeyince) kasanın kendi değeri
+geri gelir. Gün kapanışını beklemez (en geç 10 dakika). Grup "Diğer şubeyle aynı" sunmaz: adres ve telefon şubenin; Tuzla ve
+Marina aynı kart ve aynı biçim, ayrı değer. Yalnız eklemedir: özete (`surum`), `baglanti`ya ve günlük satırına girmez; okunamazsa
+alan gitmez (`src/server/asilpos/kimlik.ts`). Kurulum kodu ve kasa açılışı yanıtları da aynı `kimlik`'i taşır (bugünkü kasa
+kurulumda okumaz, ilk bağlantı sorusunda alır). Üst düzey `isletme` bilerek **gönderilmez**: kasa o alanı sitesiz kurulumda
+yerel ayarına kalıcı yazar (işletme adı ve varsayılan fiş başlığı; kasa deposu `server/sync/sitesiz-kurulum.ts`) ve alan DS-8'in
+işletme profiline ayrılmıştır; gönderilseydi kartta boş bırakılan fiş üstü de değişir, kart boşaltılınca kasa kendi
+varsayılanına değil panelin eski adına dönerdi. Bindirme yalnız AsilPOS 0.14.0 ve üstündedir: eski kasa alanı yok sayar, fişi
+değişmez; kart, kasanın bildirdiği sürüm (Kasanın sürümü, `ksurum`) 0.14.0'dan eskiyse bunu söyler.
+Testler: `tests/asilpos-baglanti-kimlik.test.ts`, `tests/kasa-baglanti-ozellikler-db.test.ts`.
+
 **Eski kasa dönemi işareti (30 Kasım 2026).** Aynı yanıta `modpos: { isaret }` eklenir: yalnız imzadaki kasa anahtarının
 şubesinin ve yalnız geçiş günü olan şubede ([Kasanın son çekimi: işaret ve günlük](#kasanın-son-çekimi-işaret-ve-günlük-30-kasım-2026)).
 Sözleşme: `modpos?: { isaret: string }` (1–64 karakter, `[A-Za-z0-9._:-]`); yoksa eski panel ya da geçiş günü yok.
