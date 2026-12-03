@@ -113,9 +113,9 @@ panelde **"Menüyü tamamen panelden al"** (yalnız Marina) — kasa gün kapan�
 yeniden bakılır. Haftalık sayaç **3 Ara 17:00**'de yenilenir: "kalanlardan devam". Sahibin uygulamasında 05:12 yedek devam görevi vardı
 (ana-oturum-2 kurdu; DURUM'da "05:05 DEVAM" satırını görünce bir şey yapmaz).
 
-**Bilinen:** `tests/asistan-ses-db.test.ts:223` ("dar sürüm … Bugün 3 ödeme var") 00:00–05:00 İstanbul arası düşer (iş günü ≠ takvim
-günü): testin "today"i iş gününe bağlanmalı (asistan-hatti, küçük); o saatlerde CI'ı 05:00'ten sonra yeniden koş. Dependabot #5
-(cross-spawn 7.0.x, yalnız Windows'ta) → 7.1.0 (küçük bağımlılık PR'ı).
+**Bilinen:** `tests/asistan-ses-db.test.ts` (#284'ten) tarih ve gece saatine bağlıydı (00:00–05:00 arası Bugün'ün ödeme sayısı;
+ayın 2'sinden sonra ay özetinin hesap satırı boş): 3 Ara'da #294 ile tarihten bağımsız yapıldı. Dependabot #5 (cross-spawn 7.0.x,
+yalnız Windows'ta) → 7.1.0 (küçük bağımlılık PR'ı).
 
 ### Önceki durum (2 Aralık 2026, 14:45)
 
@@ -372,7 +372,7 @@ başına tek yazan; aynı anda en çok iki yazan görev); bir hat beklerken sır
    raporu Tuzla'yla aynı olsun; benzer farklar taranır (kasa ayarları, fiş başlığı, yazıcı şablonu, KDV, kategori sırası, panel
    raporları, Uzaktan, site/uygulama); her fark "kasıtlı" ya da "hata"; hatalar düzelir; geride kalan kasa sürümü uyarı verir.
 3. **EA-9.4** (#297) bitir → **AI1-a küçükleri** (Bugün'de kasa satırlarının sınırsız okunması, marj-düşen sıralama şiddeti, yükleyici
-   testi) → asistan-ses-db testini iş gününe bağla → Dependabot cross-spawn → aşağıdaki sıra (MK4-b2 …, panel küçükleri L3 …).
+   testi) → Dependabot cross-spawn → aşağıdaki sıra (MK4-b2 …, panel küçükleri L3 …).
 4. Kasa: Y1 (#260) → U2, UG1, GS1 → DS-2 kalanları → KEL-1…3 (PEL-2 birleşti; kasanın Vercel projesindeki `ELEVENLABS_API_KEY` sahipte) → §4.7.
 5. EL1: PEL-3…5 (asistan-hatti).
 
