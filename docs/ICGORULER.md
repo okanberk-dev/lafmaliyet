@@ -1,0 +1,73 @@
+# İçgörüler
+
+Kart: **İçgörüler** (Genel bakış'ta "Dikkat edilmesi gerekenler"in üstünde; Bugün'de yöneticinin sağ sütununda kısa hâli).
+"Son günlerde dikkat edilecek ne var?" sorusunun cevabı: kasa rakamlarından ve hesap motorundan **kurallarla** çıkan kısa
+notlar. **Yapay zekâ kullanılmaz, dış servis çağrılmaz, maliyeti sıfırdır** (AI1 Katman 1; yapay zekâlı sabah özeti Katman 2'dir,
+ayrı iştir). Yalnız yönetici görür (tutar taşır). Kenara bir şey yazmaz: yalnız okur.
+
+Dosyalar: `src/lib/calc/icgoruler.ts` (saf hesap ve eşikler), `src/server/data/icgoruler.ts` (yükleyici),
+`src/app/panel/icgoruler-card.tsx` (kart). Test: `tests/icgoruler.test.ts`.
+
+## Her içgörü
+
+Kısa **başlık**, **rakam**, **neden** (hesap tek cümle), **nereye bak** bağlantısı ve **önem** (Önemli, Dikkat, Bilgi). İyi haber
+(ciro ya da fiş artışı) hep en düşük önemde ve sırada sonda. Veri yoksa içgörü **sessizce çıkmaz**: sıfır uydurulmaz, "veri yok"
+gürültüsü yapılmaz. Metne **kişi adı ve maaş girmez**; personel yalnız cironun yüzdesi olarak anılır.
+
+Kartta en önemli **5** içgörü görünür, kalanı "Tümü (N not daha)" ile açılır; Bugün'de en önemli **3**, başlık ve rakamıyla
+(neden ve bağlantı satırı olmadan), altında "Genel bakış'ta" bağlantısı. Kart seçili aydan bağımsızdır (bugünün tarihine bakar).
+
+## Şube şube
+
+Kapsam şube seçicisine uyar (`currentBranchScope`): tek şube seçiliyse yalnız o şube, **"Tümü"de her etkin fiziksel şube ayrı
+hesaplanır** (Tuzla'nın rakamı Marina'nınkine, Marina'nın zayisi Tuzla'nın cirosuna karışmaz) ve başlıkta şube adı önek olur
+("Tuzla: …"). Online kanal seçiliyken kasa olmadığından kart çizilmez. Sitesiz işletmede de çalışır: hiçbir içgörü siteye ya da
+`siteBagli`'ya dayanmaz (kasa raporları ve hesap motoru).
+
+Reçete ve hammadde şubeler arasında ortaktır: **ürün maliyeti içgörüleri** (maliyet oranı artışı, marjı düşen ürün) iki şubede de
+aynı çıkarsa tek içgörü olur ("Tüm şubeler: …"); şubenin kendi fiyatıyla farklı çıkıyorsa her şubenin kendisi kalır.
+
+## İçgörüler ve eşikler
+
+Bütün eşikler `ICGORU_ESIK`'tedir (başka yerde sayı yazılmaz); sıra `ONEM_SIRASI`, `TUR_SIRASI` ve `icgoruSirala`'dadır. Oranlar
+yüzde. "Dikkat" = orta, "Önemli" = yüksek.
+
+| İçgörü | Ne söyler | Kaynak ve hesap | Dikkat | Önemli | Veri yoksa |
+|---|---|---|---|---|---|
+| **Ciro, bu hafta ↔ geçen hafta** | "bu haftanın cirosu geçen haftaya göre %14 düştü" | Kasa satırlarının günlük cirosu ([KIYAS.md](KIYAS.md) kuralı: KDV dahil, ödenmez ve ikram hariç, benzerle benzer). Pencere: haftanın en az 3 günü geçtiyse pazartesiden gösterilen güne, değilse son 7 gün; geçen haftanın aynı günleriyle | düşüş ≥ %10 | düşüş ≥ %20 | İki tarafta da en az 3 açık gün bilinmiyorsa çıkmaz; bilinmeyen gün sıfır sayılmaz |
+| **Ciro, geçen yılın aynı günleri** | "…geçen yılın aynı günlerine göre %50 düştü" | Aynı pencere, 364 gün (52 hafta) önceki günlerle | düşüş ≥ %15 | düşüş ≥ %30 | Geçen yıl verisi ya da şube yoksa (açılmamış) çıkmaz |
+| **Fiş sayısı ve ortalama fiş** | "fiş sayısı %18 azaldı" / "ortalama fiş %12 düştü" | Aynı haftalık pencere; fiş sayısı kasa raporundan, AsilPOS gün sonundan; ortalama fiş = ciro ÷ fiş | fiş sayısı düşüşü ≥ %12 ya da ortalama fiş düşüşü ≥ %10 | fiş sayısı ≥ %20 ya da ortalama fiş ≥ %20 | Fiş girilmemişse çıkmaz (satış varken 0 fiş "bilinmiyor" sayılır) |
+| **Ödenmez ve ikram oranı** | "ödenmez ve ikram oranı %4,2" | Son 14 günün kasa raporlarındaki ödenmez / ikram ÷ (ciro + ödenmez / ikram) | ≥ %3 | ≥ %6 | Tutarı girilmiş en az 5 gün yoksa çıkmaz; tutarı boş gün orana girmez |
+| **Kasa farkı eğilimi** | "kasa 4 gün üst üste eksik çıktı" | Kasa raporlarında sayılan nakit olması gerekenden eksik (1 ₺'den fazla), son rapordan geriye art arda; rapor girilmeyen gün seriyi bozmaz, sıfır ya da fazla gün keser | art arda 3 gün | art arda 5 gün | Son rapor 7 günden eskiyse çıkmaz |
+| **Zayi (fire) maliyeti** | "zayi maliyeti ciroya oranla %2,3" | Değerlendirilen ayın kayıtlı zayi malzeme maliyeti ÷ KDV hariç ciro (ay özeti: Zayi & ikram) | ≥ %1,5 | ≥ %3 | Ciro girilmemişse ya da zayi yoksa çıkmaz |
+| **Personel gideri / ciro** | "personel gideri ciroya oranla %34" | Gelir-gider'in personel bölümü ÷ KDV hariç ciro (İşçilik / ciro raporundaki ayın oranı). **Yalnız oran; tutar, ad ve maaş yok** | hedef üstü: > %30 | ≥ %38 | Ciro ya da personel gideri yoksa çıkmaz |
+| **Ürün maliyet oranı artışı** | "3 ürünün maliyet oranı arttı" | Son 30 günde hammadde zammı olan ürünlerin maliyet oranı, zamdan önceki hesapla (Ürünler › zamlar ile aynı kaynak); "Şimdilik böyle kalsın" denenler girmez | 3 puandan fazla artış (1 ürün: bilgi; 5 puan ya da 3 ürün: dikkat) | 8 puan ya da 5 ürün | Zam yoksa çıkmaz |
+| **Marjı düşen ürün** | "2 ürünün kâr marjı hedefin altına indi" | Aynı kaynak: zamdan önce "İyi" olup şimdi "Dikkat" ya da "Düşük kâr" olanlar | "Dikkat"e inen | "Düşük kâr"a inen | Yoksa çıkmaz |
+
+**Değerlendirilen ay** (zayi ve personel / ciro): ayın 8. günü geçtiyse bu ay (bugüne kadar), değilse önceki ay; ayın ilk günlerinde
+yarım rakam gürültü olmasın diye. **Hedef** personel / ciro için `ICGORU_ESIK.personelCiro.hedef`'tedir (şimdilik %30, Ayarlar'da
+değildir); ileride ayar olacaksa tek yerden okunur.
+
+**Sıra:** önem (Önemli, Dikkat, Bilgi), sonra şiddet (değerin ilgili "Dikkat" eşiğine oranı, büyük önce), sonra tür sırası (kasa farkı,
+ciro, fiş, ödenmez / ikram, zayi, personel / ciro, geçen yıl, ürün maliyeti, marj), sonra şubenin ekrandaki sırası.
+
+## Kaynaklar ve maliyet
+
+Yeni veritabanı yazısı, göç, dış servis ve ortam değişkeni yok. Yükleyici yalnız okur: kasa satırları (`tillRows`; Genel bakış zaten
+okuduğunu verir), kasa raporlarının fişi ve kasa farkı, kapalı günler (Özel günler), ve (Genel bakış'ta) hesap motoru ile zam etkisi
+(`loadPriceAlerts`; Genel bakış zaten okuduğunu verir). Tek şube seçiliyken Genel bakış'ın yüklü modeli kullanılır; **"Tümü"de her
+şubenin modeli ayrıca okunur** (istek başına bir kez) ve en çok 8 saniye beklenir: dolarsa ya da okunamazsa yalnız zayi, personel / ciro
+ve ürün maliyeti içgörüleri çıkmaz, kasa satırlarından çıkanlar ve sayfa etkilenmez. Bugün'ün kısa hâli hesap motorunu yüklemez
+(hızlı açılsın): yalnız kasa satırlarından çıkan içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) gösterir; ürün maliyeti, zayi ve
+personel / ciro Genel bakış'ta.
+
+## Boş durumlar
+
+- Kasa satırı var ama eşiği geçen bir şey yok: "Şu an öne çıkan bir değişiklik yok: son günler öncekilerle benzer."
+- Kasa verisi henüz yok (yeni şube): "Karşılaştırma yapacak kadar kasa verisi henüz yok; birkaç hafta rapor girilince notlar burada görünür."
+- Okunamayan kaynak ya da online kanal: kart çizilmez, sayfa açılır (hata sunucu günlüğüne yazılır).
+
+## Sonraki (bu belgenin dışında)
+
+Katman 2 (günde bir kez Anthropic ile 3–4 cümlelik sabah özeti, aylık harcama sınırı, Asistan'a "bugünün içgörüleri") ve nakit akışı
+uyarısı, tükenenler, saat saat yoğunluk içgörüleri bu işe girmedi.

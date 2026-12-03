@@ -9,6 +9,16 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
+
+Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel
+bakış'ın hesap motoru (`alerts` uyarıları, `dashboard`); Kıyas kartı kalktı ama `src/lib/kiyas.ts` (şube-gün hücreleri, `comparePairs`) duruyor ve ciro
+kıyasının kaynağı oldu. Yeni: `src/lib/calc/icgoruler.ts` (saf; eşikler `ICGORU_ESIK`, sıra `ONEM_SIRASI` / `TUR_SIRASI` / `icgoruSirala`,
+şubeler arası birleştirme `icgoruBirlestir`), `src/server/data/icgoruler.ts` (`loadIcgoruler`; kasa satırları, kasa raporlarının fişi ve farkı, kapalı
+günler; Genel bakış hesap motoru ve zam etkisi verir; "Tümü"de şube modelleri `loadBranchModelOnce` ile, 8 sn sınırlı), `src/app/panel/icgoruler-card.tsx`.
+Kararlar: pencere haftanın ≥ 3. gününden sonra pazartesiden, değilse son 7 gün; geçen yıl = 364 gün önce; zayi ve personel / ciro için ayın 8'inden önce
+önceki ay; personel / ciro hedefi %30 (Ayarlar'da değil, sabit); ürün maliyeti içgörüsü iki şubede aynıysa "Tüm şubeler" olur; Bugün'ün kısa hâli
+hesap motorunu yüklemez (yalnız kasa satırlarından çıkanlar). Göç, ortam değişkeni, dış servis yok. Katman 2 ayrı iş.
 ## EL1 PEL-2 (2 Aralık 2026): asistan kurulumu, oturum ve görüşme kaydı, varsayılan kapalı (dal el1-pel2-kurulum)
 
 Plan §10 PEL-2; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) (Oturum ucu, Görüşme kaydı, Ayarlar › Asistan, Kurulum

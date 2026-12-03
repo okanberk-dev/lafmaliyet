@@ -11,6 +11,13 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
+  maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de
+  yöneticide en önemli 3'ün kısa hâli. Saf hesap `src/lib/calc/icgoruler.ts` (eşikler tek yerde `ICGORU_ESIK`), yükleyici `src/server/data/icgoruler.ts`
+  (yalnız okur), kart `src/app/panel/icgoruler-card.tsx`. Ciro bu hafta ↔ geçen hafta ve geçen yılın aynı günleri, fiş sayısı ve ortalama fiş,
+  ödenmez / ikram oranı, art arda eksi kasa farkı, zayi / ciro, personel / ciro (yalnız oran), maliyet oranı artan ve marjı düşen ürün; Tuzla ve
+  Marina ayrı, şube seçicisine uyar, veri yoksa sessiz. Yapay zekâ, dış servis, ortam değişkeni ve göç yok. **Sonraki:** Katman 2 (günde bir kez
+  yapay zekâ sabah özeti; panelin Anthropic anahtarı yenilenmeyi bekliyor), nakit akışı / tükenen / saatlik yoğunluk içgörüleri, Asistan'a "bugünün içgörüleri".
 - **EL1 PEL-2: asistan kurulumu, oturum ve görüşme kaydı (varsayılan kapalı)** (2 Aralık; dal `el1-pel2-kurulum`; sürüm
   0.17.0; [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md)): `scripts/elevenlabs-setup.ts` (ElevenLabs JS SDK; tekrar çalıştırılabilir,
   tek yazma kapısı telefon ajanına yazmayı durdurur, önce/sonra özeti, `--kuru`, gizli değer yalnız `--gizli-cikti` dosyasına;

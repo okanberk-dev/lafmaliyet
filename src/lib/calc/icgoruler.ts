@@ -1,0 +1,646 @@
+/**
+ * İçgörüler, Katman 1 (AI1-a; docs/ICGORULER.md): Genel bakış'ın (ve Bugün'ün kısa hâlinin) "İçgörüler" kartı. Hesap
+ * motorunun ve kasa satırlarının var olan çıktılarından KURALLARLA çıkan kısa notlar; yapay zekâ çağrısı yok, maliyeti
+ * sıfır. Saf modül (sunucu, veritabanı ve ağ bağımlılığı yok): yükleyici src/server/data/icgoruler.ts, kart
+ * src/app/panel/icgoruler-card.tsx, testi tests/icgoruler.test.ts.
+ *
+ * Her içgörü: kısa başlık, rakam, neden (hesap tek cümle), "nereye bak" bağlantısı ve önem. Veri yoksa içgörü SESSİZCE
+ * çıkmaz (null döner): sıfır uydurulmaz, "veri yok" gürültüsü yapılmaz. Şube şube hesaplanır: bir şubenin rakamı ötekinin
+ * rakamına karışmaz; her içgörü bir şubenin (ya da, iki şubede de aynı çıkan ortak ürün maliyeti içgörüsü, "tüm
+ * şubelerin") olur. Metne kişi adı ve maaş girmez: personel yalnız cironun yüzdesi olarak anılır.
+ *
+ * **Eşikler ve sıra tek yerde:** `ICGORU_ESIK` (sayılar), `ONEM_SIRASI` ve `TUR_SIRASI` (sıralama), `icgoruSirala`. Başka
+ * yerde eşik yazılmaz; docs/ICGORULER.md tabloyu bu sabitlerden aktarır.
+ *
+ * Ciro kuralı ay rakamınınki (src/lib/cash-revenue.ts dayRevenue: KDV dahil, ödenmez ve ikram hariç); gün durumları
+ * Kıyas'ınki (src/lib/kiyas.ts: veri yok sıfır sayılmaz, benzerle benzer eşlenir).
+ */
+
+import { DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { isAsilposDay } from "@/lib/asilpos/switch";
+import type { TillRow } from "@/lib/cash-month";
+import { CASH_TOLERANCE } from "@/lib/cash-report";
+import { dayRevenue } from "@/lib/cash-revenue";
+import { monthLabel, num, pct, tl } from "@/lib/format";
+import { kurus } from "@/lib/money";
+import { cellReader, comparePairs, diffText, mondayOf, pickKiyasDay, type KiyasBranch, type KiyasInput } from "@/lib/kiyas";
+import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
+import { addDays, dayMonthTR, shiftMonth } from "@/lib/reminders";
+
+import type { Model, ProductStatus } from "./engine";
+
+// ============================================================================
+// Eşikler ve sıra (tek yer)
+// ============================================================================
+
+/**
+ * Bütün eşikler. Oranlar 0,10 = %10. "orta": kartta Dikkat, "yuksek": Önemli. İyi haber (ciro ya da fiş artışı) hep en düşük
+ * önemde ve sıranın sonunda.
+ */
+export const ICGORU_ESIK = {
+  /** Ciro, bu hafta ↔ geçen hafta (aynı günler); en az `enAzGun` açık gün iki tarafta da bilinmeli */
+  ciroHafta: { orta: 0.1, yuksek: 0.2, iyi: 0.15, enAzGun: 3 },
+  /** Ciro, bu hafta ↔ geçen yılın aynı günleri (52 hafta önce, aynı haftanın günleri); veri yoksa çıkmaz */
+  ciroYil: { orta: 0.15, yuksek: 0.3, iyi: 0.2, enAzGun: 3, gunFarki: 364 },
+  /** Fiş sayısı ve ortalama fiş (ciro ÷ fiş), bu hafta ↔ geçen hafta */
+  fis: { orta: 0.12, yuksek: 0.2, iyi: 0.15, ortalamaOrta: 0.1, ortalamaYuksek: 0.2 },
+  /** Ödenmez / ikram oranı: son `gun` gün, en az `enAzGun` günün tutarı girilmiş olmalı */
+  ikram: { gun: 14, enAzGun: 5, orta: 0.03, yuksek: 0.06 },
+  /** Kasa farkı: art arda eksi rapor günü (eksik, `CASH_TOLERANCE` TL'den fazla); son rapor en çok `tazeGun` gün önce */
+  kasaFarki: { orta: 3, yuksek: 5, tazeGun: 7 },
+  /** Zayi maliyeti ÷ KDV hariç ciro (değerlendirilen ay: `enAzAyGunu`) */
+  fire: { orta: 0.015, yuksek: 0.03 },
+  /** Personel gideri ÷ KDV hariç ciro (Gelir-gider'in ayı; İşçilik / ciro raporuyla aynı): hedef ve önemli sınır */
+  personelCiro: { hedef: 0.3, yuksek: 0.38 },
+  /** Değerlendirilen ay: ayın bu kadar günü geçmişse o ay, değilse önceki (tam) ay */
+  enAzAyGunu: 8,
+  /** Ürün maliyet oranı artışı (puan: 0,03 = 3 puan) ve çok artan ürün / sayı sınırları */
+  maliyetOrani: { enAzPuan: 0.03, ortaPuan: 0.05, yuksekPuan: 0.08, ortaSayi: 3, yuksekSayi: 5 },
+  /** Kartta ilk görünen sayı (kalanı "tümü" ile açılır) ve Bugün'deki kısa hâlin sayısı */
+  kartta: 5,
+  bugun: 3,
+} as const;
+
+export type IcgoruOnem = "yuksek" | "orta" | "dusuk";
+export type IcgoruTon = "kotu" | "iyi" | "bilgi";
+export type IcgoruTuru = "ciro-hafta" | "ciro-yil" | "fis" | "ikram" | "kasa-farki" | "fire" | "personel-ciro" | "maliyet-orani" | "marj-dusen";
+
+/** Önem sırası (küçük önce) */
+export const ONEM_SIRASI: Record<IcgoruOnem, number> = { yuksek: 0, orta: 1, dusuk: 2 };
+/** Aynı önemde ve şiddette olanların sırası: para ve kasa önce, ürün sonra */
+export const TUR_SIRASI: readonly IcgoruTuru[] = ["kasa-farki", "ciro-hafta", "fis", "ikram", "fire", "personel-ciro", "ciro-yil", "maliyet-orani", "marj-dusen"];
+
+export interface IcgoruSube {
+  id: string;
+  name: string;
+}
+
+export interface Icgoru {
+  /** `tur:şube` (ortak içgörüde `tur:hepsi`) */
+  id: string;
+  tur: IcgoruTuru;
+  /** Şube; iki şubede de aynı çıkan ortak ürün içgörüsünde null ("tüm şubeler") */
+  sube: IcgoruSube | null;
+  /** Başlık: şube önekiyle ("Tuzla: …"); tek şubeli kapsamda önek yok */
+  baslik: string;
+  /** Başlığın önek taşımayan hâli (ortak içgörüyü kurmak için) */
+  konu: string;
+  /** Rakam: tek satır, tutarlar ve oranlar */
+  rakam: string;
+  /** Neden: hesap, tek cümle */
+  neden: string;
+  /** "Nereye bak" bağlantısı ve adı */
+  href: string;
+  bak: string;
+  onem: IcgoruOnem;
+  ton: IcgoruTon;
+  /** Aynı önemdeki içgörüleri sıralar: değerin ilgili "orta" eşiğine oranı (büyük önce) */
+  siddet: number;
+  /** Ortak ürün içgörüsünün şubeler arası eşlik anahtarı (içerik imzası); öteki türlerde yok */
+  anahtar?: string;
+}
+
+// ============================================================================
+// Pencereler (Kıyas'ın kuralıyla)
+// ============================================================================
+
+function range(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+export interface Pencere {
+  gunler: string[];
+  mod: "hafta" | "son-7";
+  /** "bu haftanın", "geçen haftanın", "son 7 günün" (cümlede "…cirosu") */
+  ad: string;
+  /** "Bu hafta", "Geçen hafta", "Son 7 gün" (cümle başında) */
+  adi: string;
+  /** "geçen haftaya", "önceki haftaya", "önceki 7 güne" (cümlede "…göre") */
+  oncekine: string;
+  /** "geçen hafta", "önceki hafta", "önceki 7 gün" (rakam satırında) */
+  onceki: string;
+}
+
+/**
+ * Karşılaştırılan günler: gösterilen günün haftası (pazartesiden gösterilen güne) en az `enAzGun` gün sürdüyse o; değilse (pazartesi,
+ * salı) son 7 gün. Gösterilen gün Kıyas'ın günüdür (bugün kapandıysa bugün, değilse dün); pazartesi sabahı gösterilen pazar
+ * geçen haftanındır ("Geçen hafta").
+ */
+export function pencereOf(date: string, today: string): Pencere {
+  const week = range(mondayOf(date), date);
+  if (week.length >= ICGORU_ESIK.ciroHafta.enAzGun) {
+    const thisWeek = mondayOf(date) === mondayOf(today);
+    return thisWeek
+      ? { gunler: week, mod: "hafta", ad: "bu haftanın", adi: "Bu hafta", oncekine: "geçen haftaya", onceki: "geçen hafta" }
+      : { gunler: week, mod: "hafta", ad: "geçen haftanın", adi: "Geçen hafta", oncekine: "önceki haftaya", onceki: "önceki hafta" };
+  }
+  return { gunler: range(addDays(date, -6), date), mod: "son-7", ad: "son 7 günün", adi: "Son 7 gün", oncekine: "önceki 7 güne", onceki: "önceki 7 gün" };
+}
+
+/** Önem ve ton: yön kötüyse (düşüş) eşiklere göre, iyiyse (artış) yalnız en düşük önemde */
+function onemOf(buyukluk: number, kotu: boolean, orta: number, yuksek: number, iyi: number): { onem: IcgoruOnem; ton: IcgoruTon } | null {
+  if (kotu) {
+    if (buyukluk >= yuksek) return { onem: "yuksek", ton: "kotu" };
+    if (buyukluk >= orta) return { onem: "orta", ton: "kotu" };
+    return null;
+  }
+  return buyukluk >= iyi ? { onem: "dusuk", ton: "iyi" } : null;
+}
+
+const prefix = (sube: IcgoruSube, onek: boolean, konu: string) => (onek ? `${sube.name}: ${konu}` : konu);
+const pctText = (v: number) => pct(Math.abs(v), Math.abs(v) < 0.1 ? 1 : 0);
+
+// ============================================================================
+// Ciro, fiş, ödenmez / ikram (kasa satırlarından)
+// ============================================================================
+
+/** Bir şubenin kasa tarafı girdisi */
+export interface CiroGirdisi {
+  sube: KiyasBranch;
+  /** Birden çok şubede başlığa şube adı öneki gelir */
+  onek: boolean;
+  /** Bugünün iş günü (05:00 kuralı) */
+  today: string;
+  /** Kasa satırları (tillRows; başka şubelerin satırı olabilir, okuyucu süzer) */
+  rows: readonly TillRow[];
+  switchDays: SwitchDays;
+  /** Kasa raporlarının fiş sayısı, `şube|gün` anahtarıyla */
+  receipts?: ReadonlyMap<string, number | null>;
+  isClosed?: (branchId: string, date: string) => boolean;
+}
+
+const kiyasInput = (g: CiroGirdisi): KiyasInput => ({
+  rows: g.rows,
+  branches: [g.sube],
+  today: g.today,
+  switchDays: g.switchDays,
+  ...(g.receipts ? { receipts: g.receipts } : {}),
+  ...(g.isClosed ? { isClosed: g.isClosed } : {}),
+});
+
+type DonemKiyasi = ReturnType<typeof comparePairs>;
+
+/** İki dönemin ciro içgörüsü (hafta ya da yıl); kıyas yapılamıyorsa, tarafların açık günü azsa ya da değişim eşik altındaysa null */
+export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere, onceki: { from: string; to: string }): Icgoru | null {
+  const e = tur === "ciro-hafta" ? ICGORU_ESIK.ciroHafta : ICGORU_ESIK.ciroYil;
+  if (k.state !== "ok" || k.change === null || k.diff === null || !k.cur || !k.prev) return null;
+  if (k.cur.openDays < e.enAzGun || k.prev.openDays < e.enAzGun) return null;
+  const kotu = k.change < 0;
+  const o = onemOf(Math.abs(k.change), kotu, e.orta, e.yuksek, e.iyi);
+  if (!o) return null;
+  const yil = tur === "ciro-yil";
+  const from = p.gunler[0];
+  const to = p.gunler[p.gunler.length - 1];
+  const hepsi = k.cur.days < p.gunler.length || k.prev.days < p.gunler.length;
+  const konu = `${p.ad} cirosu ${yil ? "geçen yılın aynı günlerine" : p.oncekine} göre ${pctText(k.change)} ${kotu ? "düştü" : "arttı"}`;
+  return {
+    id: `${tur}:${g.sube.id}`,
+    tur,
+    sube: { id: g.sube.id, name: g.sube.name },
+    konu,
+    baslik: prefix(g.sube, g.onek, konu),
+    rakam: `${tl(k.cur.revenue)} (öncesi ${tl(k.prev.revenue)}, ${diffText(k.diff)})`,
+    neden: `${dayMonthTR(from)} – ${dayMonthTR(to)} günlerinin ciro toplamı, ${dayMonthTR(onceki.from)} – ${dayMonthTR(onceki.to)}${yil ? ` ${onceki.to.slice(0, 4)}` : ""} ile kıyaslandı${hepsi ? " (yalnız iki tarafı da bilinen günler)" : ""}; ciro KDV dahil, ödenmez ve ikram hariç.`,
+    href: "/panel/kasa",
+    bak: "Kasa raporları",
+    onem: o.onem,
+    ton: o.ton,
+    siddet: Math.abs(k.change) / e.orta,
+  };
+}
+
+/** Fiş sayısı ve ortalama fiş içgörüsü (haftalık kıyastan); ikisinden biri bilinmiyorsa ya da değişim eşik altındaysa null */
+export function fisIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere): Icgoru | null {
+  const e = ICGORU_ESIK.fis;
+  if (k.state !== "ok" || !k.cur || !k.prev) return null;
+  if (k.cur.openDays < ICGORU_ESIK.ciroHafta.enAzGun || k.prev.openDays < ICGORU_ESIK.ciroHafta.enAzGun) return null;
+  const sayi = k.receiptsChange;
+  const ort = k.avgReceiptChange;
+  if (sayi === null || ort === null || k.cur.receipts === null || k.prev.receipts === null || k.cur.avgReceipt === null || k.prev.avgReceipt === null) return null;
+  // Kötü: fiş sayısı düştü ya da (fiş sayısı artmadıysa) ortalama fiş düştü; hangisi eşiği geçtiyse, ikisi de geçtiyse büyük olan
+  // başlığı söyler. Fiş sayısı arttı ama ortalama fiş düştüyse bilgi (daha çok müşteri, daha küçük sepet); ikisi de iyiyse iyi haber
+  const sayiDus = sayi < 0 ? -sayi / e.orta : 0;
+  const ortDus = ort < 0 ? -ort / e.ortalamaOrta : 0;
+  let baslik: string | null = null;
+  let onem: IcgoruOnem = "orta";
+  let ton: IcgoruTon = "kotu";
+  let siddet = 0;
+  if (sayiDus >= 1 || (ortDus >= 1 && sayi < e.iyi)) {
+    const sayiBaskin = sayiDus >= ortDus;
+    baslik = sayiBaskin ? `fiş sayısı ${pctText(sayi)} azaldı` : `ortalama fiş ${pctText(ort)} düştü`;
+    onem = sayi <= -e.yuksek || ort <= -e.ortalamaYuksek ? "yuksek" : "orta";
+    siddet = Math.max(sayiDus, ortDus);
+  } else if (sayi >= e.iyi) {
+    onem = "dusuk";
+    siddet = sayi / e.orta;
+    if (ortDus >= 1) {
+      baslik = `fiş sayısı ${pctText(sayi)} arttı, ortalama fiş ${pctText(ort)} düştü`;
+      ton = "bilgi";
+    } else {
+      baslik = `fiş sayısı ${pctText(sayi)} arttı`;
+      ton = "iyi";
+    }
+  }
+  if (!baslik) return null;
+  return {
+    id: `fis:${g.sube.id}`,
+    tur: "fis",
+    sube: { id: g.sube.id, name: g.sube.name },
+    konu: baslik,
+    baslik: prefix(g.sube, g.onek, baslik),
+    rakam: `Fiş ${num(k.prev.receipts)} → ${num(k.cur.receipts)} · ortalama fiş ${tl(k.prev.avgReceipt)} → ${tl(k.cur.avgReceipt)}`,
+    neden: `${p.adi} fiş sayısı ve ortalama fiş (ciro ÷ fiş), ${p.onceki} ile aynı günlerde kıyaslandı.`,
+    href: "/panel/kasa",
+    bak: "Kasa raporları",
+    onem,
+    ton,
+    siddet,
+  };
+}
+
+const KAYNAK_ONCELIK = { undefined: 0, asilpos: 1, modpos: 2 } as const;
+const rankOf = (r: TillRow) => KAYNAK_ONCELIK[String(r.source) as keyof typeof KAYNAK_ONCELIK] ?? 3;
+
+export interface IkramOzeti {
+  /** Ödenmez / ikram tutarı (KDV dahil) ve oranı: ÷ (ciro + ödenmez / ikram) */
+  tutar: number;
+  oran: number;
+  /** Tutarı girilmiş gün sayısı ve pencerenin ilk / son günü */
+  gun: number;
+  from: string;
+  to: string;
+}
+
+/**
+ * Son `ICGORU_ESIK.ikram.gun` günün ödenmez / ikram oranı (şubenin kasa satırları, günde bir satır: rapor > AsilPOS > eski
+ * kasa). Tutarı girilmemiş (null) gün orana girmez (sıfır sayılmaz); `enAzGun`'den az günün tutarı varsa ya da satış yoksa null.
+ */
+export function ikramOzeti(rows: readonly TillRow[], sube: KiyasBranch, switchDays: SwitchDays, date: string): IkramOzeti | null {
+  const e = ICGORU_ESIK.ikram;
+  const from = addDays(date, -(e.gun - 1));
+  const best = new Map<string, TillRow>();
+  for (const r of rows) {
+    if ((r.branchId ?? DEFAULT_BRANCH_ID) !== sube.id || r.date < from || r.date > date) continue;
+    if (sube.openedOn !== null && r.date < sube.openedOn) continue;
+    // Geçiş gününden önceki AsilPOS gün sonu deneme günüdür: hiçbir hesaba girmez
+    if (r.source === "asilpos" && !isAsilposDay(r.date, switchDayFor(switchDays, sube.id))) continue;
+    const had = best.get(r.date);
+    if (!had || rankOf(r) < rankOf(had)) best.set(r.date, r);
+  }
+  let off = 0;
+  let gross = 0;
+  let gun = 0;
+  for (const r of best.values()) {
+    if (r.offRevenue === null || !(r.zTotal > 0)) continue;
+    const rev = dayRevenue({ zTotal: r.zTotal, offRevenue: r.offRevenue, payments: r.payments ?? null });
+    const o = Math.max(0, r.offRevenue);
+    off += o;
+    gross += rev.revenue + o;
+    gun += 1;
+  }
+  if (gun < e.enAzGun || !(gross > 0)) return null;
+  return { tutar: kurus(off), oran: off / gross, gun, from, to: date };
+}
+
+/** Ödenmez / ikram oranı içgörüsü */
+export function ikramIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, o: IkramOzeti | null): Icgoru | null {
+  const e = ICGORU_ESIK.ikram;
+  if (!o || o.oran < e.orta) return null;
+  const konu = `ödenmez ve ikram oranı ${pct(o.oran, 1)}`;
+  return {
+    id: `ikram:${g.sube.id}`,
+    tur: "ikram",
+    sube: { id: g.sube.id, name: g.sube.name },
+    konu,
+    baslik: prefix(g.sube, g.onek, konu),
+    rakam: `${tl(o.tutar)} (son ${o.gun} gün)`,
+    neden: `${dayMonthTR(o.from)} – ${dayMonthTR(o.to)} kasa raporlarındaki ödenmez ve ikram tutarı ÷ (ciro + ödenmez ve ikram); eşikler ${pct(e.orta, 0)} dikkat, ${pct(e.yuksek, 0)} önemli.`,
+    href: "/panel/zayi",
+    bak: "Zayi ve ikram",
+    onem: o.oran >= e.yuksek ? "yuksek" : "orta",
+    ton: "kotu",
+    siddet: o.oran / e.orta,
+  };
+}
+
+/** Bir şubenin ciro, fiş ve ödenmez / ikram içgörüleri (kasa satırlarından) */
+export function kasaIcgoruleri(g: CiroGirdisi): Icgoru[] {
+  const input = kiyasInput(g);
+  const read = cellReader(input);
+  const date = pickKiyasDay(input, read);
+  const p = pencereOf(date, g.today);
+  const ilk = p.gunler[0];
+  const son = p.gunler[p.gunler.length - 1];
+  const out: (Icgoru | null)[] = [];
+
+  const hafta = comparePairs(read, [g.sube], p.gunler.map((d) => [d, addDays(d, -7)] as const));
+  out.push(ciroIcgorusu("ciro-hafta", g, hafta, p, { from: addDays(ilk, -7), to: addDays(son, -7) }));
+  out.push(fisIcgorusu(g, hafta, p));
+
+  const fark = ICGORU_ESIK.ciroYil.gunFarki;
+  const yil = comparePairs(read, [g.sube], p.gunler.map((d) => [d, addDays(d, -fark)] as const));
+  out.push(ciroIcgorusu("ciro-yil", g, yil, p, { from: addDays(ilk, -fark), to: addDays(son, -fark) }));
+
+  out.push(ikramIcgorusu(g, ikramOzeti(g.rows, g.sube, g.switchDays, date)));
+  return out.filter((x): x is Icgoru => x !== null);
+}
+
+// ============================================================================
+// Kasa farkı eğilimi
+// ============================================================================
+
+export interface KasaFarkiGunu {
+  date: string;
+  /** Sayılan − olması gereken nakit (eksik eksi, fazla artı; kasa raporunun cashDiff'i) */
+  cashDiff: number;
+}
+
+export interface KasaFarkiSerisi {
+  /** Art arda eksi rapor günü sayısı (son rapordan geriye) */
+  gun: number;
+  /** Bu günlerin toplamı (eksi) */
+  toplam: number;
+  son: string;
+}
+
+/**
+ * Son rapor gününden geriye art arda eksi (`CASH_TOLERANCE` TL'den fazla eksik) rapor günleri. Rapor girilmeyen gün (kapalı ya da
+ * unutulmuş) seriyi bozmaz ve saymaz; sıfır ya da fazla gün seriyi keser. Son rapor `tazeGun` günden eskiyse null.
+ */
+export function kasaFarkiSerisi(gunler: readonly KasaFarkiGunu[], today: string): KasaFarkiSerisi | null {
+  const sorted = [...gunler].sort((a, b) => a.date.localeCompare(b.date));
+  const last = sorted.at(-1);
+  if (!last || last.date < addDays(today, -ICGORU_ESIK.kasaFarki.tazeGun)) return null;
+  let n = 0;
+  let toplam = 0;
+  for (let i = sorted.length - 1; i >= 0 && sorted[i].cashDiff < -CASH_TOLERANCE; i--) {
+    n += 1;
+    toplam += sorted[i].cashDiff;
+  }
+  return n ? { gun: n, toplam: kurus(toplam), son: last.date } : null;
+}
+
+export function kasaFarkiIcgorusu(g: { sube: IcgoruSube; onek: boolean }, s: KasaFarkiSerisi | null): Icgoru | null {
+  const e = ICGORU_ESIK.kasaFarki;
+  if (!s || s.gun < e.orta) return null;
+  const konu = `kasa ${s.gun} gün üst üste eksik çıktı`;
+  return {
+    id: `kasa-farki:${g.sube.id}`,
+    tur: "kasa-farki",
+    sube: g.sube,
+    konu,
+    baslik: prefix(g.sube, g.onek, konu),
+    rakam: `Toplam ${diffText(s.toplam)} · son rapor ${dayMonthTR(s.son)}`,
+    neden: `Son ${s.gun} kasa raporunda sayılan nakit olması gerekenden ${num(CASH_TOLERANCE)} ₺'den fazla eksikti; art arda ${e.orta} günden dikkat, ${e.yuksek} günden önemli sayılır.`,
+    href: "/panel/raporlar/kayip",
+    bak: "Kayıp önleme",
+    onem: s.gun >= e.yuksek ? "yuksek" : "orta",
+    ton: "kotu",
+    siddet: s.gun / e.orta,
+  };
+}
+
+// ============================================================================
+// Hesap motorundan: zayi, personel / ciro, ürün maliyeti
+// ============================================================================
+
+/** Değerlendirilen ay: ayın `enAzAyGunu`. günü geçmişse bu ay (bugüne kadar), değilse önceki ay (süren ayın ilk günleri gürültü olur) */
+export function degerlendirmeAyi(today: string): string {
+  return Number(today.slice(8, 10)) >= ICGORU_ESIK.enAzAyGunu ? today.slice(0, 7) : shiftMonth(today.slice(0, 7), -1);
+}
+
+/** Maliyeti zamdan etkilenen bir ürün (price-impact.ts ProductImpact'in dar hâli) */
+export interface UrunEtkisi {
+  /** Ekrandaki ad ("Latte Medium") */
+  ad: string;
+  oncekiOran: number;
+  sonrakiOran: number;
+  oncekiMarj: number;
+  sonrakiMarj: number;
+  oncekiDurum: ProductStatus;
+  sonrakiDurum: ProductStatus;
+  /** "Şimdilik böyle kalsın" denmiş: içgörüye girmez */
+  kapali: boolean;
+}
+
+/** price-impact.ts ProductImpact (+ onay) → dar hâl; reçete adı "Latte|Medium" → "Latte Medium" */
+export function urunEtkisiOf(i: {
+  key: string;
+  ratioBefore: number;
+  ratioAfter: number;
+  marginBefore: number;
+  marginAfter: number;
+  statusBefore: ProductStatus;
+  statusAfter: ProductStatus;
+  acknowledged?: boolean;
+}): UrunEtkisi {
+  return {
+    ad: i.key.replace("|", " "),
+    oncekiOran: i.ratioBefore,
+    sonrakiOran: i.ratioAfter,
+    oncekiMarj: i.marginBefore,
+    sonrakiMarj: i.marginAfter,
+    oncekiDurum: i.statusBefore,
+    sonrakiDurum: i.statusAfter,
+    kapali: i.acknowledged === true,
+  };
+}
+
+/** Bir şubenin hesap motorundan çıkan olguları (modelOlgulari) */
+export interface ModelOlgulari {
+  /** Değerlendirilen ay (YYYY-MM) */
+  ay: string;
+  /** KDV hariç ciro (ModPOS + online; Gelir-gider'in cirosu); girilmemişse null */
+  netCiro: number | null;
+  /** Kayıtlı zayi maliyeti (malzeme; ikram değil) */
+  zayiMaliyeti: number;
+  /** Personel gideri ÷ netCiro'nun payı olan tutar; ücret girilmemişse null. Metne tutar girmez, yalnız oran */
+  personelOrani: number | null;
+  /** Son 30 günde maliyeti artan ürünler */
+  urunler: readonly UrunEtkisi[];
+}
+
+/**
+ * Hesap motorundan olgular: değerlendirilen ayın (degerlendirmeAyi) Gelir-gider hücreleri ve zayi özeti. Personel için yalnız
+ * oran çıkar (Gelir-gider'in personel bölümü ÷ ciro; İşçilik / ciro raporundaki ayın oranı): ne kişi adı ne maaş taşınır.
+ */
+export function modelOlgulari(model: Model, today: string, urunler: readonly UrunEtkisi[] = []): ModelOlgulari {
+  const ay = degerlendirmeAyi(today);
+  const c = model.pnlMonth(ay);
+  const netCiro = c.revenueTotalNet !== null && c.revenueTotalNet > 0 ? c.revenueTotalNet : null;
+  const personel = c.sections.personel;
+  return {
+    ay,
+    netCiro,
+    zayiMaliyeti: model.wasteSummary(ay).zayi.cost,
+    personelOrani: netCiro !== null && personel > 0 ? personel / netCiro : null,
+    urunler,
+  };
+}
+
+/** Zayi (fire) maliyetinin ciroya oranı */
+export function fireIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: Pick<ModelOlgulari, "ay" | "netCiro" | "zayiMaliyeti">): Icgoru | null {
+  const e = ICGORU_ESIK.fire;
+  if (m.netCiro === null || !(m.zayiMaliyeti > 0)) return null;
+  const oran = m.zayiMaliyeti / m.netCiro;
+  if (oran < e.orta) return null;
+  const konu = `zayi maliyeti ciroya oranla ${pct(oran, 1)}`;
+  return {
+    id: `fire:${g.sube.id}`,
+    tur: "fire",
+    sube: g.sube,
+    konu,
+    baslik: prefix(g.sube, g.onek, konu),
+    rakam: `${tl(m.zayiMaliyeti)} · ${monthLabel(m.ay)}`,
+    neden: `${monthLabel(m.ay)} ayında kayıtlı zayi (atılan, dökülen, bozulan) malzemenin maliyeti ÷ KDV hariç ciro; eşikler ${pct(e.orta, 1)} dikkat, ${pct(e.yuksek, 0)} önemli.`,
+    href: "/panel/zayi",
+    bak: "Zayi ve ikram",
+    onem: oran >= e.yuksek ? "yuksek" : "orta",
+    ton: "kotu",
+    siddet: oran / e.orta,
+  };
+}
+
+/** Personel giderinin ciroya oranı hedefin üstündeyse (yalnız oran; kişi adı ve maaş metne girmez) */
+export function personelCiroIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: Pick<ModelOlgulari, "ay" | "personelOrani">): Icgoru | null {
+  const e = ICGORU_ESIK.personelCiro;
+  if (m.personelOrani === null || m.personelOrani <= e.hedef) return null;
+  const konu = `personel gideri ciroya oranla ${pct(m.personelOrani, 1)}`;
+  return {
+    id: `personel-ciro:${g.sube.id}`,
+    tur: "personel-ciro",
+    sube: g.sube,
+    konu,
+    baslik: prefix(g.sube, g.onek, konu),
+    rakam: `Hedef ${pct(e.hedef, 0)} · ${monthLabel(m.ay)}`,
+    neden: `${monthLabel(m.ay)} ayında Gelir-gider'deki personel gideri ÷ KDV hariç ciro (İşçilik / ciro raporuyla aynı oran); ${pct(e.yuksek, 0)} ve üstü önemli sayılır.`,
+    href: "/panel/raporlar/iscilik",
+    bak: "İşçilik / ciro",
+    onem: m.personelOrani >= e.yuksek ? "yuksek" : "orta",
+    ton: "kotu",
+    siddet: m.personelOrani / e.hedef,
+  };
+}
+
+const ratioText = (v: number) => pct(v, 0);
+
+/** Maliyet oranı artan ürünler (zam penceresinde; "böyle kalsın" denenler hariç) */
+export function maliyetOraniIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[]): Icgoru | null {
+  const e = ICGORU_ESIK.maliyetOrani;
+  const artan = urunler.filter((u) => !u.kapali && u.sonrakiOran - u.oncekiOran >= e.enAzPuan).sort((a, b) => b.sonrakiOran - b.oncekiOran - (a.sonrakiOran - a.oncekiOran));
+  if (!artan.length) return null;
+  const top = artan[0];
+  const puan = top.sonrakiOran - top.oncekiOran;
+  const konu = `${num(artan.length)} ürünün maliyet oranı arttı`;
+  const yuksek = puan >= e.yuksekPuan || artan.length >= e.yuksekSayi;
+  const orta = puan >= e.ortaPuan || artan.length >= e.ortaSayi;
+  const rakam = `En çok: ${top.ad} ${ratioText(top.oncekiOran)} → ${ratioText(top.sonrakiOran)}`;
+  return {
+    id: `maliyet-orani:${g.sube.id}`,
+    tur: "maliyet-orani",
+    sube: g.sube,
+    konu,
+    baslik: prefix(g.sube, g.onek, konu),
+    rakam,
+    neden: `Fiyatı son 30 günde artan hammaddelerin girdiği ürünlerin maliyet oranı, artıştan önceki hesapla kıyaslandı; ${num(e.enAzPuan * 100)} puandan fazla artanlar sayılır.`,
+    href: "/panel/urunler#zamlar",
+    bak: "Ürünler › zamlar",
+    onem: yuksek ? "yuksek" : orta ? "orta" : "dusuk",
+    ton: "kotu",
+    siddet: puan / e.ortaPuan,
+    anahtar: `maliyet-orani|${konu}|${rakam}`,
+  };
+}
+
+/** Marjı hedefin altına inen ürünler: zamdan önce "İyi" olup şimdi "Dikkat" ya da "Düşük kâr" olanlar */
+export function marjDusenIcgorusu(g: { sube: IcgoruSube; onek: boolean }, urunler: readonly UrunEtkisi[]): Icgoru | null {
+  const dusen = urunler
+    .filter((u) => !u.kapali && u.oncekiDurum === "İyi" && (u.sonrakiDurum === "Dikkat" || u.sonrakiDurum === "Düşük kâr"))
+    .sort((a, b) => b.oncekiMarj - b.sonrakiMarj - (a.oncekiMarj - a.sonrakiMarj));
+  if (!dusen.length) return null;
+  const top = dusen[0];
+  const konu = `${num(dusen.length)} ürünün kâr marjı hedefin altına indi`;
+  const rakam = `En çok: ${top.ad} marj ${ratioText(top.oncekiMarj)} → ${ratioText(top.sonrakiMarj)}`;
+  return {
+    id: `marj-dusen:${g.sube.id}`,
+    tur: "marj-dusen",
+    sube: g.sube,
+    konu,
+    baslik: prefix(g.sube, g.onek, konu),
+    rakam,
+    neden: "Maliyeti artan ürünlerden, artıştan önce hedefteyken şimdi “Dikkat” ya da “Düşük kâr” durumuna geçenler (hedef maliyet oranı Ayarlar'da).",
+    href: "/panel/urunler#zamlar",
+    bak: "Ürünler › zamlar",
+    onem: dusen.some((u) => u.sonrakiDurum === "Düşük kâr") ? "yuksek" : "orta",
+    ton: "kotu",
+    siddet: dusen.length,
+    anahtar: `marj-dusen|${konu}|${rakam}`,
+  };
+}
+
+// ============================================================================
+// Şube şube birleştirme ve sıralama
+// ============================================================================
+
+export interface SubeGirdisi extends Omit<CiroGirdisi, "onek"> {
+  /** Şubenin kasa raporları (kasa farkı eğilimi için); okunamadıysa verilmez */
+  kasaFarklari?: readonly KasaFarkiGunu[];
+  /** Hesap motorundan olgular; yüklenmediyse (hafif kip, okunamadı) verilmez */
+  model?: ModelOlgulari | null;
+}
+
+/** Bir şubenin bütün içgörüleri (sıralanmamış) */
+export function subeIcgoruleri(g: SubeGirdisi, onek: boolean): Icgoru[] {
+  const sube: IcgoruSube = { id: g.sube.id, name: g.sube.name };
+  const out: (Icgoru | null)[] = [...kasaIcgoruleri({ ...g, onek })];
+  if (g.kasaFarklari) out.push(kasaFarkiIcgorusu({ sube, onek }, kasaFarkiSerisi(g.kasaFarklari, g.today)));
+  if (g.model) {
+    out.push(fireIcgorusu({ sube, onek }, g.model));
+    out.push(personelCiroIcgorusu({ sube, onek }, g.model));
+    out.push(maliyetOraniIcgorusu({ sube, onek }, g.model.urunler));
+    out.push(marjDusenIcgorusu({ sube, onek }, g.model.urunler));
+  }
+  return out.filter((x): x is Icgoru => x !== null);
+}
+
+/**
+ * Sıra: önem (yüksek, orta, düşük), sonra şiddet (eşiğine oranı, büyük önce), sonra tür sırası, sonra şubelerin verilme
+ * sırası (ekrandaki şube sırası). İyi haber hep düşük önemde, yani sonda.
+ */
+export function icgoruSirala(list: readonly Icgoru[]): Icgoru[] {
+  const sira = new Map(list.map((x, i) => [x, i]));
+  return [...list].sort(
+    (a, b) =>
+      ONEM_SIRASI[a.onem] - ONEM_SIRASI[b.onem] ||
+      b.siddet - a.siddet ||
+      TUR_SIRASI.indexOf(a.tur) - TUR_SIRASI.indexOf(b.tur) ||
+      (sira.get(a) ?? 0) - (sira.get(b) ?? 0),
+  );
+}
+
+/**
+ * Şubelerin içgörülerini birleştirir ve sıralar. Reçete ve hammadde şubeler arasında ortaktır: ürün maliyeti içgörüsü bütün
+ * şubelerde aynı çıkıyorsa (aynı içerik imzası) tek içgörü olur ("Tüm şubeler: …"); şubenin kendi fiyatıyla farklı çıkıyorsa
+ * her şubenin kendisi kalır. Öteki içgörüler şube şube ayrıdır.
+ */
+export function icgoruBirlestir(perSube: readonly (readonly Icgoru[])[]): Icgoru[] {
+  const hepsi = perSube.flat();
+  const subeSayisi = perSube.length;
+  if (subeSayisi < 2) return icgoruSirala(hepsi);
+  const gruplar = new Map<string, Icgoru[]>();
+  for (const x of hepsi) if (x.anahtar) gruplar.set(x.anahtar, [...(gruplar.get(x.anahtar) ?? []), x]);
+  const birlesen = new Set<Icgoru>();
+  const ortak: Icgoru[] = [];
+  for (const [, grup] of gruplar) {
+    if (grup.length !== subeSayisi) continue;
+    for (const x of grup) birlesen.add(x);
+    const ilk = grup[0];
+    ortak.push({ ...ilk, id: `${ilk.tur}:hepsi`, sube: null, baslik: `Tüm şubeler: ${ilk.konu}` });
+  }
+  return icgoruSirala([...hepsi.filter((x) => !birlesen.has(x)), ...ortak]);
+}
+
+/** Kartın ilk görünen kısmı: en önemli `n` içgörü (sıralı listeden) */
+export const ilkIcgoruler = (list: readonly Icgoru[], n: number): Icgoru[] => list.slice(0, n);
