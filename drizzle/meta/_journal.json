@@ -799,13 +799,6 @@
       "when": 1796187163609,
       "tag": "0113_fatura_kalemi_onerisi",
       "breakpoints": true
-    },
-    {
-      "idx": 114,
-      "version": "7",
-      "when": 1796234820971,
-      "tag": "0114_asistan_gorusmeleri",
-      "breakpoints": true
     }
   ]
 }
