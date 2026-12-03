@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.20.0 (3 Aralık 2026)
+
+**AsilPOS Uzaktan'dan fiyat**
+- Asil yönetim paneli artık AsilPOS Uzaktan'dan (telefondan) gelen fiyat değişikliklerini kabul ediyor: sahip ya da yönetici bir şubedeki ürünün fiyatını "Hemen" ya da "Yarın 05:00"ten itibaren değiştirebilecek; değişiklik panele yazılır, siteye bağlı üründe önce laffogato.net'e gider, kasa fiyatı her zamanki gibi alır. Fiyat geçmişinde ve İşlem geçmişinde kimin yaptığı "Selin (Uzaktan)" diye görünür, kaynağı "Uzaktan'dan". Tuzla'da siteden gelen ürünün fiyatı hemen geçerli olur; Marina'nın kendi fiyatı olmayan ürününü de etkileyecekse önce sorulur. Bunu yapabilmek için kişinin panelde de yönetici olması gerekir. Uzaktan'daki ekran ayrı bir AsilPOS güncellemesiyle gelecek; bugün hiçbir fiyat değişmedi.
+
 ## 0.19.0 (3 Aralık 2026)
 
 **Genel bakış**
