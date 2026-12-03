@@ -1569,6 +1569,23 @@ geçmişi: "AsilPOS günü silindi · 26 Ekim 2026 · Z 127 · 42 satır". Denem
 kural: yeniden gelmesi için Gönder). Günün Kasadan çıkanlar'daki AsilPOS satırları da aynı işlemde AsilPOS'tan ayrılır
 (yukarıda "Kasadan çıkanlar AsilPOS'tan"): deneme gününde AsilPOS'un açtıkları kalkar, sayılan günde hepsi kalır.
 
+## Kasanın sürümü (TUT-1, 3 Aralık 2026)
+
+Sahibin isteği: Tuzla ve Marina'da her şey aynı olsun; Marina kasası 2 Aralık'ta 0.7.0'da kaldı (Tuzla 0.11.0) ve bunu
+yalnız Uzaktan › Merkez gösteriyordu. Kasa 10 dakikalık bağlantı sorusunda (`GET /api/panel/pos/baglanti`) kendi sürümünü
+ve derlemesini söyler: `ksurum=0.13.0&kbuild=1796251939` (kasa 0.13.0, kasa deposunun PR 263; yalnız ekleme). Panel ikisini katı
+desenle çözer (sürüm `^\d{1,3}\.\d{1,3}\.\d{1,4}$`, derleme 9–11 hane saniye), yanıttan sonra şubenin satırına yazar
+(integration_state › `pos_kasa_surum:<şube>` = `{ surum, build, at }`; aynı değerler en çok 6 saatte bir) ve günlük
+satırının sonuna ` ksurum=0.13.0` ekler (eski kasanın satırı aynen).
+
+**Zil (yalnız yönetici, Sistem):** karar derlemeye bakar (sürüm adı yalnız görünür): kasanın derlemesi güncelleme kanalının
+son derlemesinden (AsilPOS Uzaktan'ın herkese açık `/guncelleme/surum.json`'unun `build`'i; isteğe bağlı ortam adı
+`ASILPOS_GUNCELLEME_URL`, sır değil; 15 dakika önbellek) eskiyse ve kanalın derlemesi iki günden eskiyse (Uzaktan'ın
+eşiğiyle aynı): "Marina kasası eski sürümde (0.7.0)" ve ne yapılacağı (kasa güncellemeyi gün kapalıyken kurar;
+kurmuyorsa Uzaktan › Merkez'de güncelleme modu "otomatik" ya da "Şimdi güncelle"). Derlemesini söylemeyen (eski) kasa için
+"geride" denmez; kanal okunamazsa uyarı yok. Tuzla ve Marina aynı kural. Saf kurallar `src/lib/asilpos/kasa-surum.ts`,
+sunucu `src/server/asilpos/kasa-surum.ts`; testler `tests/kasa-surum.test.ts`, `tests/kasa-surum-db.test.ts`.
+
 ## Şube kurulumu (26 Kasım 2026)
 
 Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsun. Akış:

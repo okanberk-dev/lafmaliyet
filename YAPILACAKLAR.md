@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **TUT-1 PR-6 (panel payı): geride kalan kasa sürümü uyarısı** (3 Aralık; dal `tut1-pr6-geride-kalan-kasa`; sürüm 0.22.0;
+  [docs/ASILPOS.md › Kasanın sürümü](docs/ASILPOS.md#kasanın-sürümü-tut-1-3-aralık-2026)): bağlantı sorusunda `ksurum` ve `kbuild`, şubenin
+  satırına yazım, zilde "<Şube> kasası eski sürümde" (derleme kanalınkinden eski ve kanal iki günden eskiyse). Kasa 0.13.0 (kasa deposunun PR 263) gönderir.
 - **TUT-1 PR-1 + PR-2 (panel): WhatsApp metni tek kaynak ve bayat bilgiler** (3 Aralık; dal `tut1-panel-whatsapp-bayat`; sürüm 0.21.1;
   docs/planlar/tut-1-tutarlilik.md F1, F2, F4, F5, F12, F14, F15): sunucuda tek işlev `src/server/cash/whatsapp.ts` (Günden güne,
   kayıtlı rapor yolu, kaydın yanıtı), Günden güne'de Zayi & ikram; AsilPOS gününde "Yazarkasa Z raporu" ve fotoğraf adları; asistanın

@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## TUT-1 PR-6 panel payı (3 Aralık 2026): geride kalan kasa sürümü (dal tut1-pr6-geride-kalan-kasa)
+
+Kasa bağlantı sorusunda `ksurum` gönderir (kasa-hatti-3, yalnız ekleme); panel saklar ve güncelleme kanalının sürümü bir
+günden eskiyken geride kalan kasayı zilde söyler. Merkez'de güncelleme modunun "otomatik" olması kasa payıdır.
+
 ## TUT-1 panel PR-1 + PR-2 (3 Aralık 2026): WhatsApp metni tek kaynak, bayat bilgiler (dal tut1-panel-whatsapp-bayat)
 
 Kayıtlı raporun WhatsApp metni sunucuda tek işlevden (`src/server/cash/whatsapp.ts`; Günden güne istemcide kendi kopyasını
