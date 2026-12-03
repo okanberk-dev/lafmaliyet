@@ -13,7 +13,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 - **TUT-1 PR-6 (panel payı): geride kalan kasa sürümü uyarısı** (3 Aralık; dal `tut1-pr6-geride-kalan-kasa`; sürüm 0.20.0;
   [docs/ASILPOS.md › Kasanın sürümü](docs/ASILPOS.md#kasanın-sürümü-tut-1-3-aralık-2026)): bağlantı sorusunda `ksurum` ve `kbuild`, şubenin
-  satırına yazım, zilde "<Şube> kasası eski sürümde" (derleme kanalınkinden eski ve kanal iki günden eskiyse). Kasa 0.13.0 (lafpos#263) gönderir.
+  satırına yazım, zilde "<Şube> kasası eski sürümde" (derleme kanalınkinden eski ve kanal iki günden eskiyse). Kasa 0.13.0 (kasa deposunun PR 263) gönderir.
 - **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
   maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de
   yöneticide en önemli 3'ün kısa hâli. Saf hesap `src/lib/calc/icgoruler.ts` (eşikler tek yerde `ICGORU_ESIK`), yükleyici `src/server/data/icgoruler.ts`

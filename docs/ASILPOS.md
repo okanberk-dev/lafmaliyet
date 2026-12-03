@@ -1573,7 +1573,7 @@ kural: yeniden gelmesi için Gönder). Günün Kasadan çıkanlar'daki AsilPOS s
 
 Sahibin isteği: Tuzla ve Marina'da her şey aynı olsun; Marina kasası 2 Aralık'ta 0.7.0'da kaldı (Tuzla 0.11.0) ve bunu
 yalnız Uzaktan › Merkez gösteriyordu. Kasa 10 dakikalık bağlantı sorusunda (`GET /api/panel/pos/baglanti`) kendi sürümünü
-ve derlemesini söyler: `ksurum=0.13.0&kbuild=1796251939` (kasa 0.13.0, lafpos#263; yalnız ekleme). Panel ikisini katı
+ve derlemesini söyler: `ksurum=0.13.0&kbuild=1796251939` (kasa 0.13.0, kasa deposunun PR 263; yalnız ekleme). Panel ikisini katı
 desenle çözer (sürüm `^\d{1,3}\.\d{1,3}\.\d{1,4}$`, derleme 9–11 hane saniye), yanıttan sonra şubenin satırına yazar
 (integration_state › `pos_kasa_surum:<şube>` = `{ surum, build, at }`; aynı değerler en çok 6 saatte bir) ve günlük
 satırının sonuna ` ksurum=0.13.0` ekler (eski kasanın satırı aynen).

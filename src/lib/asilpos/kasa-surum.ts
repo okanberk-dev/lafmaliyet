@@ -2,7 +2,7 @@ import { dayLocativeTR } from "@/lib/reminders";
 
 /**
  * Geride kalan kasa sürümü (TUT-1 PR-6, panel payı; docs/ASILPOS.md › Kasanın sürümü). Kasa 10 dakikalık bağlantı
- * sorusunda kendi sürümünü ve derlemesini söyler (`ksurum=0.12.0&kbuild=1796251939`; kasa 0.13.0, lafpos#263; yalnız
+ * sorusunda kendi sürümünü ve derlemesini söyler (`ksurum=0.12.0&kbuild=1796251939`; kasa 0.13.0, kasa deposunun PR 263; yalnız
  * ekleme). Karar derlemeye bakar (sürüm adı yalnız görünür): kasanın derlemesi güncelleme kanalının son derlemesinden
  * (AsilPOS Uzaktan'ın herkese açık `/guncelleme/surum.json`'u, `build`) eskiyse ve kanalın derlemesi iki günden eskiyse
  * (Uzaktan'ın eşiğiyle aynı) zilde uyarı olur: "Marina kasası eski sürümde (0.7.0)". Derlemeyi göndermeyen (eski) kasa için
