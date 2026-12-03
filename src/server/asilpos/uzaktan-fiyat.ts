@@ -344,7 +344,9 @@ async function fiyat(db: DB, istek: UzaktanFiyat, branch: { id: string; name: st
 async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: string }, kisi: { id: number; name: string }, now: Date): Promise<UzaktanYaniti> {
   const home = branch.id === HOME_BRANCH_ID;
   const k = (await subeKalemleri(db, branch.id, istek.item))[0];
-  if (!k) return yanit(hata(404, "Ürün bu şubenin menüsünde yok", "item_not_found"));
+  // Kasada açılmış (kaynağı boş) ürünün panelde karşılığı yok: fiyatı kasada değişir (kasanın `urun.duzenle`'si). Kasa bu ürünü
+  // panele göndermez; gönderirse de burada hiçbir şey yazılmaz (Marina'daki ikiz ürünler: yerel TEA ↔ siteli Tea)
+  if (!k) return yanit(hata(404, "Bu ürünün Asil yönetim panelinde bu şubede karşılığı yok (kasada açılmış ürün olabilir): fiyatı kasada değişir", "item_not_found"));
   const gorunum = kalemGorunumu(k, now);
   if (gorunum.surum !== istek.surum) return yanit(hata(409, "Fiyat panelde bu arada değişti; güncel fiyata bakıp yeniden deneyin", "stale", { item: gorunum }));
   if (k.engel) return yanit(hata(422, k.engel, "rule"));

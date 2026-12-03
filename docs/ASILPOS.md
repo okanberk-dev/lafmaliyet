@@ -2509,7 +2509,7 @@ Hepsinde hiçbir şey yazılmamıştır (tek istisna: Tuzla'da M yazılıp L yaz
 | 400 | `bad_body`, `invalid` + `field` | Gövde okunamadı; alan biçimi (ör. `branch`: açık fiziksel şube değil) |
 | 403 | `not_admin` | Panelde etkin yönetici değil ya da Uzaktan'da sahip/yönetici değil |
 | 429 | `rate_limited` | E-posta başına saatte 60 yazım (sunucu örneği başına; asıl sayaç Uzaktan'da) |
-| 404 | `item_not_found` | Kalem bu şubenin menüsünde yok |
+| 404 | `item_not_found` | Kalem bu şubenin menüsünde yok; kasada açılmış (kaynağı boş) ürünün panelde karşılığı yoktur, fiyatı kasanın kendi komutuyla değişir (Uzaktan bu ürünü panele göndermez). Marina'daki ikiz ürünlerde (yerel `TEA` ↔ siteli `Tea`) yalnız siteli olan panelde |
 | 409 | `stale` (+ `item`), `taban_etkiler` (+ `subeler`), `duplicate`, `in_progress` | Yukarıda; `stale` sitenin "bu arada değişti" yanıtında da |
 | 422 | `rule`, `home_timed` | Kural (0 ₺, tavan, tek boya L, geçmiş ya da 90 gün, seçenek kalemi); Tuzla siteli kalemde zamanlı |
 | 502 | `site` (+ `item`) | Siteli kalemde laffogato.net'e ulaşılamadı ya da reddetti; zaman aşımında site yazmış olabilir, aynı `requestId` ile yeniden denemek güvenli |
