@@ -11,6 +11,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 3 Aralık 2026)
 
+- **FİYAT-EKRAN: Fiyatlar'da seçili şube, Hemen varsayılanı, aramada ikinci ad** (3 Aralık; PR #311; sürüm 0.29.0; sahibin isteği
+  "Fiyatlar › Şube fiyatı'nda Tuzla seçiliyken Marina görünüyor"): Şube fiyatı, Eski fiyattan satılanlar ve Geçmiş sekmeleri seçili
+  şubeyi açar (Tuzla kendi adıyla listede); şube fiyatı penceresinde varsayılan "Hemen"; aramada sitenin ve kasanın adı da eşleşir
+  ("tea" → Çay), kartta ikinci ad görünür.
+- **POS-KİMLİK: gün sonu satırının satış kalemi kimliği** (3 Aralık; PR #313; sürüm 0.28.0; göç 0117; kasa payı kasa #268): AsilPOS
+  gün sonu satırındaki isteğe bağlı `saleItemId` eşleştirmede ilk adım; boysuz satır iki boylu kalemde M'ye gitmez; kimlik
+  `pos_daily_sales.sale_item_id`'de saklanır. GEÇİŞ Marina panel kipinin ön şartı.
+- **3 Aralık PR numaraları** (aşağıdaki maddelerin): P7-a #302, P7-b #303, TUT-1 PR-1 + PR-2 #304, TUT-1 PR-6 panel #306, AI1-a
+  küçükleri #308, Dependabot cross-spawn #309, EA-9.4 #297, TUT-1 PR-7 #310, EL1 PEL-3 #305, PEL-4 #307, PEL-5 #312; asistan
+  kurulum düzeltmesi #301; KALANLAR devri #300.
 - **EL1 PEL-5: telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği düzeltmesi** (3 Aralık; dal
   `el1-pel5-telaffuz`; sürüm 0.27.0; [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,
   Ayarlar › Asistan, Kurulum betiği): sabah işi panelin adlarından (şube, işletme, kategori, ürün, hammadde) yalnız alias'lı

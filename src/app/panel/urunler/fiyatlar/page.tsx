@@ -1,5 +1,6 @@
 import { ArrowLeft, Store } from "lucide-react";
 import type { Metadata } from "next";
+import { after } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
@@ -26,6 +27,8 @@ import { loadBranchBulk, loadBranchPriceHistory, loadBranchPrices, loadOldPriceR
 import { loadProductAliases } from "@/server/data/product-aliases";
 import { loadPosChecklist, loadPriceHistory, loadRecentPosMarks, posPendingSummary } from "@/server/data/prices";
 import { loadTillScopes } from "@/server/data/till-scope";
+import { loadPinRecord } from "@/server/prices/pin";
+import { syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { BranchPrices } from "./branch-prices";
@@ -143,6 +146,11 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     const data = tab === "sube" ? await loadBranchPrices(chosen, now, { aliases: true }) : null;
     // Bağsız kalemler (Ş-E4; satırın sahibi panel): şubenin menüsündeki siteye bağlı olmayan ürünler; okunamazsa kart yok
     const panelItems = data?.branch ? await loadPanelBranchPrices(data.branch.id, now).catch(() => null) : null;
+    // Şubenin son sabitlemesi (Bugünkü fiyatları bu şubeye sabitle; Tuzla'da yok); okunamazsa "Geri al" görünmez
+    const pin = data?.branch && !data.branch.home ? await loadPinRecord(data.branch.id).catch(() => null) : null;
+    // Tuzla'nın zamanlı fiyatı yürürlüğe girmiş ama panele gelmemiş kalem varsa (sabitleme onu bekletir) site yanıttan
+    // sonra sorulur (en çok beş dakikada bir): sonraki açılışta kalem sabitlenebilir
+    if (data?.branch && !data.branch.home && data.items.some((i) => i.homeAhead)) await syncSiteMenuForPage(after);
     const report = tab === "eski" ? await loadOldPriceReport(chosen, now) : null;
     const ctx = data?.ctx ?? report!.ctx;
     const branch = pickBranch(ctx.branches, chosen);
@@ -164,6 +172,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
                 items={data.items}
                 panelItems={panelItems}
                 now={now.toISOString()}
+                pin={pin}
                 kasa={tills.find((t) => t.branchId === data.branch!.id)?.kasa ?? scope.kasa}
               />
             ) : (

@@ -119,6 +119,8 @@ test("gruplar: alıcılar 'aynı' sunulur ve Tuzla'nın, çalışan listesi şub
       ["pos.menu", false, "tuzla", null],
       // Faturayla stok girişi (ST1-5a): şubenin kendisinin, "aynı" yok; hiç değişiklik yokken AÇIK (bugünkü davranış)
       ["stok.defter", false, "tuzla", null],
+      // İşletme adı ve fiş (TUT-1 PR-4): kasaya giden kimlik; adres şubenin, "aynı" yok; boşken kasa kendi ayarını kullanır
+      ["sube.kimlik", false, "tuzla", null],
     ],
   );
   assert.equal(branchSettingGroup("kasa.rapor"), CASH_REPORT_GROUP);

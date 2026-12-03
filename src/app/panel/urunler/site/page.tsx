@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { siteScopeVisible } from "@/lib/branch-features";
-import { siteGaps, suggestLinks } from "@/lib/site-menu/names";
+import { siteGaps, unlinkedSuggestions } from "@/lib/site-menu/names";
 import { newFromSiteDraft } from "@/lib/site-menu/new-product";
 import { requireAdmin } from "@/server/auth/dal";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
@@ -117,11 +117,8 @@ async function SiteMenuContent() {
     showOnMenu: r.showOnMenu,
     link: r.siteMenuId && r.siteMenuSlot ? { siteMenuId: r.siteMenuId, slot: r.siteMenuSlot } : null,
   }));
-  // Öneri yalnız bağlı olmayan ürünlere; önce aktif ürünler (pasif bir ürün aktif olanın kalemini almasın)
-  const unlinked = products.filter((p) => !p.link);
-  const forActive = items.length ? suggestLinks(unlinked.filter((p) => p.active), items, site.links) : [];
-  const forInactive = items.length ? suggestLinks(unlinked.filter((p) => !p.active), items, [...site.links, ...forActive]) : [];
-  const suggestions = [...forActive, ...forInactive];
+  // Öneri yalnız bağlı olmayan ürünlere; önce aktif ürünler (toplu açmanın sunucu denetimiyle aynı liste)
+  const suggestions = unlinkedSuggestions(products, items, site.links);
   const gaps = siteGaps(items, site.links);
   // "Panelde aç ve bağla" penceresinin ön dolumu: ad, kategori tahmini, boylar ve sitenin fiyatları (denetim E-48)
   const drafts = gaps.map((g) => newFromSiteDraft(g, items, products, categories));

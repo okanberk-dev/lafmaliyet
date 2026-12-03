@@ -12,6 +12,7 @@ import { posRequestCaller } from "@/server/asilpos/ingest";
 import { baglantiMenu } from "@/server/asilpos/menu";
 import { baglantiModpos } from "@/server/asilpos/modpos-isaret";
 import { noteKasaSurum } from "@/server/asilpos/kasa-surum";
+import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
@@ -55,6 +56,11 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * eklenir; yalnız imzadaki kasa anahtarının şubesinin ve yalnız geçiş günü olan şubede. İşaret dönemin içeriği değişince
  * (yeni içe aktarma, Geri al, penceredeki kasa raporu ya da föy, dönemin listesi) değişir; kasa son çektiğinden farklıysa
  * ModPOS dönemini çeker. Yalnız eklemedir: özete (`surum`) girmez; okunamazsa alan gitmez, yanıtın gerisi aynen döner
+ *
+ * Kimlik (docs/ASILPOS.md › Kimlik; TUT-1 PR-4): yanıta `kimlik: { isletme, adres, telefon, fisUst, fisAlt }` eklenir; imzadaki
+ * kasa anahtarının şubesinin Şube ayarları › İşletme adı ve fiş kaydından, yalnız dolu alanlar (AsilPOS 0.14.0 bunları yerel
+ * ayarının üstüne bindirir). Hiçbiri dolu değilse alan gitmez (kasa kendi ayarını kullanır). Yalnız eklemedir: özete
+ * (`surum`), `baglanti`ya ve günlük satırına girmez; eski kasa bilinmeyen alanı okumaz
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -99,5 +105,7 @@ export async function GET(request: NextRequest) {
   const modpos = await baglantiModpos(db, branchId);
   // Şube özellikleri: yukarıda okunan şubeden (yeni sorgu yok); şube yoksa null (alan gitmez)
   const ozellikler = baglantiOzellikler(branch);
-  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}) }, { headers: NO_STORE });
+  // Kasanın fişindeki ad, adres, telefon ve fiş yazıları: şube ayarından, yalnız dolu alanlar; boş ya da okunamazsa null (alan gitmez)
+  const kimlik = branch === null ? null : await kasaKimligi(db, branchId);
+  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}), ...(kimlik ? { kimlik } : {}) }, { headers: NO_STORE });
 }

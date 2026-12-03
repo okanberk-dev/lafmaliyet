@@ -745,7 +745,7 @@ test("satış fiyatını yazan her yol geçmişe ve kasanın durumuna yazar", ()
   const walk = (dir: string): string[] =>
     readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
   const updaters = walk("src").filter((f) => read(f).includes(".update(s.products)"));
-  const noPrice = ["src/server/actions/recipe-requests.ts", "src/server/site-menu/link.ts", "src/server/actions/prices.ts", "src/server/site-menu/sold-out-core.ts", "src/server/menu/sale-items.ts"];
+  const noPrice = ["src/server/actions/recipe-requests.ts", "src/server/site-menu/link.ts", "src/server/actions/prices.ts", "src/server/site-menu/sold-out-core.ts", "src/server/menu/sale-items.ts", "src/server/asilpos/yerel-urunler.ts"];
   for (const f of updaters) {
     if (noPrice.includes(f)) {
       for (const m of read(f).matchAll(/\.update\(s\.products\)\s*\.set\(\{([^}]*)\}/g)) assert.doesNotMatch(m[1], /\bprice\b|\.\.\./, `${f}: fiyat yazıyor`);
@@ -798,7 +798,7 @@ test("toplu değişiklik: menü kilidi önce, iyimser denetim, kaleme göre sır
 test("eylemler: toplu fiyat ve şube fiyatı yöneticinin; kasaya işle iki rolde (requireUser); zil iki rolde, personelinki kendi özetinden; yeni ürün kasaya girmez (D3)", () => {
   const actions = read("src/server/actions/prices.ts");
   const exported = [...actions.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]);
-  assert.deepEqual(exported.sort(), ["applyBranchPrices", "applyBulkPrices", "cancelBranchPriceRow", "setBranchPrice", "undoPriceBatch"]);
+  assert.deepEqual(exported.sort(), ["applyBranchPrices", "applyBulkPrices", "cancelBranchPriceRow", "pinBranch", "setBranchPrice", "undoBranchPin", "undoPriceBatch"]);
   for (const name of exported) {
     const body = actions.slice(actions.indexOf(`export async function ${name}`));
     assert.match(body.slice(0, 300), /return attempt\(async \(\) => \{\s+const me = await requireAdmin\(\);/, name);

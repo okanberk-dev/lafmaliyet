@@ -20,6 +20,7 @@ import {
   type AsilposState,
 } from "@/lib/asilpos/status";
 import { sentWorkedStaffRefs } from "@/lib/asilpos/day";
+import { readLocalProducts } from "@/lib/asilpos/yerel-urunler";
 import type { NextOpening } from "@/lib/asilpos/devir";
 import type { WorkedStaffAnswer } from "@/lib/asilpos/personel";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -33,6 +34,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { posKeyState, switchDayOf } from "./branch";
 import { asilposNextOpening } from "./devir";
 import { workedStaffAnswer } from "./personel";
+import { saveYerelUrunler } from "./yerel-urunler-kayit";
 import { receivePosDay, type EndpointResult } from "./ingest";
 
 /**
@@ -208,6 +210,15 @@ export async function handlePosDay(db: DB, input: PosDayInput, now: Date = new D
     }
     const counted = isAsilposDay(date, switchDay);
     await noteOk(db, branchId, { at, date, zNo: sent.zNo, lines: Number(r.body.lines ?? 0), counted });
+    // K7 (HER-ÜRÜN): kasada açılmış ürünlerin listesi (`localProducts`, yalnız ekleme) şubenin satırına; alan yoksa (eski
+    // kasa) saklanan liste kalır. Okunamazsa ya da yazılamazsa gün yine 200 (src/lib/asilpos/yerel-urunler.ts)
+    try {
+      const yerel = readLocalProducts(input.body);
+      if (yerel) await saveYerelUrunler(db, branchId, yerel, now);
+      else if (yerel === null) console.warn("[asilpos] localProducts okunamadı, kasanın ürün listesi yazılmadı:", date);
+    } catch (e) {
+      console.error("[asilpos] kasanın ürün listesi yazılamadı:", e instanceof Error ? e.message : e);
+    }
     // Kasa zinciri (Faz 3): ertesi günün beklenen açılışı (devir.ts asilposNextOpening; gün az önce yazıldı). Okunamazsa
     // alan yazılmaz (AsilPOS "lafmaliyet söylemedi" sayar, kendi sayımına döner); yanıt yine 200
     let nextOpening: NextOpening | null | undefined;

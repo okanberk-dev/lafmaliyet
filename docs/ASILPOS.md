@@ -1685,6 +1685,24 @@ davranır, şube bulunamazsa alan gitmez. Yalnız eklemedir: özete (`surum`), `
 ve günlük satırına girmez; yeni sorgu yok (uçta zaten okunan şube kullanılır). Sitesiz şubede de alan vardır
 (`tests/asilpos-baglanti-ozellikler.test.ts`, `tests/kasa-baglanti-ozellikler-db.test.ts`).
 
+**Kimlik (3 Aralık 2026; TUT-1 PR-4).** Aynı yanıta `kimlik: { isletme, adres, telefon, fisUst, fisAlt }` eklenir: imzadaki
+kasa anahtarının şubesinin Şube ayarları › **İşletme adı ve fiş** kaydından (şube ayarı `sube.kimlik`, docs/SUBE.md; kart
+`src/app/panel/subeler/[id]/kimlik-card.tsx`, yazım `saveBranchIdentity`). Sözleşme AsilPOS 0.14.0'ın (kasa deposu
+`server/sync/panel-kimlik.ts`, `docs/03-ENTEGRASYON.md` §4b "Kimlik"): hepsi metin, her biri isteğe bağlı; yalnız dolu alanlar
+gider, hiçbiri dolu değilse alan hiç gitmez (kasa kendi ayarını kullanır: bugünkü davranış). Değer kasanın okuyucusuyla aynı
+kuralla temizlenir (`src/lib/branch-settings/groups.ts` › `identityText`): denetim karakterleri düşer, satır sonu yalnız fiş
+üstü ve altında kalır, uzunluk kasanın sınırına kesilir (ad 60, adres 200, telefon 30, fiş üstü ve altı 300). Kasa dolu alanı
+yerel ayarının üstüne bindirir ve Ayarlar'da kilitli gösterir; alan boşaltılınca (ya da kimlik gitmeyince) kasanın kendi değeri
+geri gelir. Gün kapanışını beklemez (en geç 10 dakika). Grup "Diğer şubeyle aynı" sunmaz: adres ve telefon şubenin; Tuzla ve
+Marina aynı kart ve aynı biçim, ayrı değer. Yalnız eklemedir: özete (`surum`), `baglanti`ya ve günlük satırına girmez; okunamazsa
+alan gitmez (`src/server/asilpos/kimlik.ts`). Kurulum kodu ve kasa açılışı yanıtları da aynı `kimlik`'i taşır (bugünkü kasa
+kurulumda okumaz, ilk bağlantı sorusunda alır). Üst düzey `isletme` bilerek **gönderilmez**: kasa o alanı sitesiz kurulumda
+yerel ayarına kalıcı yazar (işletme adı ve varsayılan fiş başlığı; kasa deposu `server/sync/sitesiz-kurulum.ts`) ve alan DS-8'in
+işletme profiline ayrılmıştır; gönderilseydi kartta boş bırakılan fiş üstü de değişir, kart boşaltılınca kasa kendi
+varsayılanına değil panelin eski adına dönerdi. Bindirme yalnız AsilPOS 0.14.0 ve üstündedir: eski kasa alanı yok sayar, fişi
+değişmez; kart, kasanın bildirdiği sürüm (Kasanın sürümü, `ksurum`) 0.14.0'dan eskiyse bunu söyler.
+Testler: `tests/asilpos-baglanti-kimlik.test.ts`, `tests/kasa-baglanti-ozellikler-db.test.ts`.
+
 **Eski kasa dönemi işareti (30 Kasım 2026).** Aynı yanıta `modpos: { isaret }` eklenir: yalnız imzadaki kasa anahtarının
 şubesinin ve yalnız geçiş günü olan şubede ([Kasanın son çekimi: işaret ve günlük](#kasanın-son-çekimi-işaret-ve-günlük-30-kasım-2026)).
 Sözleşme: `modpos?: { isaret: string }` (1–64 karakter, `[A-Za-z0-9._:-]`); yoksa eski panel ya da geçiş günü yok.
@@ -2850,6 +2868,56 @@ aldığı an, panelin saati); sonraki rapor üzerine yazar. Göç yok. Bozuk sat
 kaynaktan) ve `tests/menu-gecis-raporu-db.test.ts` (gerçek Postgres'te uçla ve eylemle: imzasız ve yanlış imza 401, başka
 şubenin anahtarı 409, bozuk gövde 400, 413, 429, saklama; raporsuz, engelli, eski raporda ve `karma` değilken "Menüyü tamamen panelden al"
 reddedilir, engelsiz ve taze raporda kabul; geri alma; ikiz engeli kasa `panel`'i bildirene dek sürer; kartın verisi).
+
+## Kasada var, panelde yok (HER-ÜRÜN, kasa K7; 3 Aralık 2026)
+
+**Neden.** Sahibin isteği: "kasalardaki her ürün Asil yönetim panelinde görünsün, her şey bağlı olsun". Kasada elle
+açılmış (kaynağı boş) ürün panelde bilinmez: adı ve fiyatı yalnız kasadadır, gün sonu satırı panelde ancak adla eşlenir.
+Kasa (K7, kasa deposunun `docs/03-ENTEGRASYON.md` §4.13) bu ürünlerin listesini gün sonu gövdesinin yalnız ekleme alanı
+`localProducts` ile gönderir: `{ version: 1, at, total, truncated, twins, items: [{ id, name, category, posNames, price,
+priceL, kdv, active, hidden, twin }] }` (fiyatlar TL; `posNames` gün sonu satırının adları, iki boyluda M ve L; `twin`
+aynı adlı siteli ya da panelli kopyası). **Kasa hiçbir ürünü değiştirmez, panel de kasaya hiçbir şey yazmaz.**
+
+- **Saklama:** gün sonu ucu (`handlePosDay`, gün yazıldıktan sonra) alanı okur (`readLocalProducts`,
+  `src/lib/asilpos/yerel-urunler.ts`) ve şubenin son listesini `integration_state` › `pos_yerel_urunler:<şube>`'ye yazar
+  (`src/server/asilpos/yerel-urunler-kayit.ts`); daha eski anlı liste yenisini ezmez. Alan yoksa (eski kasa) saklanan liste
+  kalır; bozuksa gün yine 200, liste yazılmaz, günlükte uyarı. Boş liste "yerel ürün yok" demektir. Göç yok.
+- **Ekran:** Ürünler › **Kasada var** (`/panel/urunler/kasada`; yalnız yönetici; düğme yalnız panele alınacak ya da bağlanacak ürün varken, sayıyla;
+  ⌘K'da "Kasada var, panelde yok"). Seçili şubenin (Tümü'de her kasalı şubenin) listesi panelle karşılaştırılır
+  (`kasadaVarSatirlari`): bütün satır adları POS adı hafızasında bir ürüne ya da HİZMET'e bağlı ürün listede yok (sayılır);
+  ikizli ürün eylemsiz ("İkizi var": satır adları Satışlar › Ürünle eşleştir'den ikizin panel ürününe bağlanınca düşer;
+  kasada yerel kopyayı gizlemek düşürmez, çünkü kasa gizli yerel ürünü de listeye koyar ve ikiz bilgisi gizlilikten
+  bağımsızdır: MARINA-İKİZ'den sonra Marina'da bu satırlar kalabilir); panelde aynı adlı ürün varsa **Bağla** (pasif ürün
+  "(pasif)" diye yazılır, onay penceresi uyarır); yoksa **Panele al** (panelde benzer adlı ürün varsa, "Magnolya" ↔
+  "Magnolia", pencere uyarır). Kasanın geçiş raporundaki "Kasada var, panelde yok" satırları (siteden gelmiş, panelin şubeye listesinde
+  olmayanlar) aynı kartta, Site menüsü › Yalnız sitede bağlantısıyla. Liste gelmemiş şubede boş durum.
+- **Panele al** (`paneleAl`): ad (büyük harfli kasa adı sözcük başı büyük önerilir, değiştirilebilir), kategori (kasanın
+  kategori adıyla aynı ya da benzer panel kategorisi; yoksa seçilir), boylar (iki adlıda M ve L, tek adlıda Tek;
+  değiştirilebilir). Fiyat kasanın listesindendir (istemciden alınmaz). Ürün Yeni ürün'ün kuralıyla açılır (menü kilidi,
+  sonra yeni ürün kilidi; reçete boş), kasanın satır adları POS adı hafızasına yazılır ve o adlarla gelmiş ürünsüz satırlar
+  ürüne bağlanır. **Şube:** kasası menüyü siteden (sitesiz şubede kendisinden) alan şubede ürün o şubenin menüsüne girer
+  (kasa panelin listesini okumaz, hiçbir şey değişmez); menüyü panelden de alan (geçiş dönemi ya da panel) şubede şubesiz
+  açılır: menüye girseydi kasada aynı ürünün panelli ikizi açılırdı. Alınmaz: ikizli ürün, panelde aynı adla (boyu ne
+  olursa olsun) olan ürün, listede olmayan ürün, değişmiş satır adı ve **POS adı hafızasında zaten bir ürüne ya da
+  HİZMET'e bağlı satır adı** (kilit altında yeniden okunur: hafızası yeni ürüne taşınır, aynı ürün ikiye bölünürdü; bayat
+  sayfa, iki sekme, Tümü'de iki şubenin aynı adı). Pencere yalnız bağsız satır adlarını gönderir; bir satırı bağlıysa
+  uyarır. Kasada Tükendi ya da gizli ürün panelde aktif açılır ama müşteri menüsünde (QR, `showOnMenu`) gösterilmez.
+  İşlem geçmişinde "Yeni ürün (kasadan)".
+- **Tuzla ve Marina:** POS adı hafızası tektir (şubeye göre değil). Panele al ve Bağla o adla gelmiş **her şubenin**
+  ürünsüz satırını bağlar; bildirim ve İşlem geçmişi "N tanesi başka şubenin" diye yazar. Öbür şubenin aynı adlı yerel
+  ürünü de bundan sonra "bağlı" sayılır ve onun listesinden düşer, ama ürün o şubenin menüsüne girmez ve fiyatı ilk
+  alındığı şubenin kasa fiyatıdır: öbür şubede satılıyorsa ürün kartından şubesi ve fiyatı eklenir.
+- **Kip geçişi:** menüyü siteden alan şubede Panele al ürünü o şubenin menüsüne koyar. Şube ileride karma ya da panel
+  kipine geçince kasa bu ürünü "Panelde var, kasada yok" diye açar ve yerel ürünün panelli ikizi olur (karma şubede
+  şubesiz açmanın gerekçesiyle aynı); geçişten önce kasanın geçiş raporundaki ikizler yerel kopya ile birleştirilir
+  (MARINA-İKİZ'deki gibi).
+- **Bağla** (`yereliBagla`): bağsız satır adları aynı adlı panel ürününe (M adı M'ye, L adı L'ye; tek adlıda o adın tek
+  ürünü ya da Tek boyu); bulunamazsa Satışlar › Ürünle eşleştir'den elle. İşlem geçmişinde "Kasa ürünü bağlandı".
+- **Sürüm uyumu ve geri alma:** eski kasa alanı göndermez (ekran boş durum); eski panel alanı atar. Kod geri alınır,
+  `integration_state` satırları zararsız durur. Panele alınan ürün sıradan panel ürünüdür (Ürünler'den pasifleştirilir).
+- Dosyalar: `src/lib/asilpos/yerel-urunler.ts` (saf), `src/server/asilpos/yerel-urunler.ts` (çekirdek),
+  `src/server/actions/kasada-var.ts` (eylemler), `src/app/panel/urunler/kasada/` (ekran). Testler: `tests/her-urun.test.ts`,
+  `tests/kasada-var-db.test.ts`, `tests/asilpos-durum-db.test.ts` (gün sonu ucundan saklama).
 
 ## Güvenlik ve KVKK
 
