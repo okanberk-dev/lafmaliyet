@@ -241,12 +241,12 @@ test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, 
     page,
     /Personelin onay isteyen önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete\. Reddederseniz notunuz personele görünür; tutar yazmayın\./,
   );
-  const order = ["<KasaRequests />", "<OpsRequests />", "<KaraokeRequests />", "<ApprovalsContent />", "<RecentDecisions />"].map((tag) => page.indexOf(tag));
+  const order = ["<KasaRequests />", "<OpsRequests />", "<KaraokeRequests />", "<FiyatOnerileri />", "<ApprovalsContent />", "<RecentDecisions />"].map((tag) => page.indexOf(tag));
   for (const [i, at] of order.entries()) assert.ok(at > 0, `bölüm ${i + 1} yok`);
   assert.deepEqual([...order].sort((a, b) => a - b), order, "bölüm sırası");
-  // Rolün bölümleri bir Suspense'te (müdür yalnız Kasa ve Zayi; docs/ROLLER.md), içinde beş bölüm ve tek şube seçiliyken
-  // "öbür şubelerde N istek daha" notu (şube kapsamı C P1-1)
-  assert.equal(page.match(/<Suspense /g)?.length, 7);
+  // Rolün bölümleri bir Suspense'te (müdür yalnız Kasa ve Zayi; docs/ROLLER.md), içinde altı bölüm (asistanın fiyat
+  // önerileri dahil; docs/ASISTAN-SES.md) ve tek şube seçiliyken "öbür şubelerde N istek daha" notu (şube kapsamı C P1-1)
+  assert.equal(page.match(/<Suspense /g)?.length, 8);
   assert.match(page, /async function ApprovalSections\(\) \{\s+const me = await requireCan\("onay"\);/);
   assert.ok(page.indexOf("<OtherBranchRequests />") < order[0], "şube notu bölümlerden önce");
   assert.match(page.slice(page.indexOf("async function ApprovalsContent")), /^async function ApprovalsContent\(\) \{\s+await requireAdmin\(\);/);
@@ -258,6 +258,7 @@ test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, 
   }
   for (const [file, fn] of [
     ["src/app/panel/onaylar/karaoke-section.tsx", "KaraokeRequests"],
+    ["src/app/panel/onaylar/fiyat-section.tsx", "FiyatOnerileri"],
     ["src/app/panel/onaylar/recent-decisions.tsx", "RecentDecisions"],
   ] as const) {
     const src = read(file);

@@ -1,6 +1,6 @@
 # Yapılacaklar (ladmin)
 
-Son güncelleme: 2 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
+Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
 - **[Ladmin]**: yalnız panelde değişiklik.
@@ -21,6 +21,16 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   Asistan'da ve sesli asistan sekmesinde. Kurulum betiği: var olan ajanın dil modeli ve ses modeli yalnız `--llm` / `--tts`
   ile değişir; ajan adımı düşünce kalan yetim araçlar yeniden kullanılır; `DURDU` satırında ElevenLabs'in kısa iletisi.
   **[Sahip]** Yayından sonra kurulum betiği gerekmez (sözlük sabah işiyle gelir); betik yeniden çalıştırılırsa önce `--kuru`.
+- **EL1 PEL-4: asistanın eksik okuma araçları ve Onaylar'a fiyat önerisi** (3 Aralık; dal `el1-pel4-araclar`; sürüm 0.26.0;
+  [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Rol matrisi, Fiyat önerisi): 10 okuma aracı (`gelir_gider`, `faturalar`, `receteler`,
+  `kacak_kayip`, `hammadde_stok`, `zayi`, `onaylar_bekleyen`, `hatirlaticilar`, `ozel_gunler`, `neden_dustu`; mevcut okuma işlevlerini
+  ince sarar, `src/server/asistan-ses/ek-araclar.ts` + `ek-okuyucular.ts`) ve tek yazma aracı `fiyat_onerisi` (yalnız Onaylar'a öneri
+  satırı, fiyat değişmez; göç 0116 `fiyat_onerileri`, yalnız ekleme; Onaylar'da yöneticiye "Fiyat önerileri" bölümü: "Ürünü aç" /
+  "Okundu"). Rol `can()` ile (reçete ve kaçak yalnız yönetici; gelir-gider ve faturalar yönetici + muhasebeci; stok, zayi, onaylar,
+  hatırlatıcılar, özel günler, fiyat önerisi yönetici + müdür kendi şubesi). İzin listesi: ad + tutar yalnız Paraşüt faturaları ve
+  kira / fatura hatırlatıcıları (yöneticiye); gerisi sayı. `nakit_plani` bu kanala alınmadı (maaş ödemeleri; `PANELDE_KALAN`), kişi
+  bazında kayıp önleme yok, "neden düştü"de saat kırılımı yok (kasa göndermiyor). Panel asistanı ve Claude bağlantısı değişmedi.
+  **[Sahip]** Canlıda araç tanımı için kurulum betiği yeniden çalıştırılır (önce `--kuru`); girdisiz araçların gövde şeması #301'de.
 - **EL1 PEL-3: sağ panoda sesli ve yazılı asistan sekmesi** (3 Aralık; dal `el1-pel3-arayuz`; sürüm 0.25.0;
   [docs/ASISTAN-SES.md](docs/ASISTAN-SES.md) › Ekran): Panel asistanının panosunda "Sesli asistan" sekmesi (birlikte, yerine değil);
   görünürlük oturum ucunun kurallarıyla aynı (`gorunum.ts` › `sesliSekmeKarari`, `oturum.ts` › `oturumIzni`; personel hiç, deneme

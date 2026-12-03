@@ -9,6 +9,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Asistan (sesli ve yazılı)**
 - Asistan menüdeki İngilizce ve İtalyanca adları (latte, cappuccino, croissant gibi) artık Türkçe okunuşuyla söylüyor; adlar değiştikçe her sabah kendiliğinden güncellenir. Ayarlar › Asistan'daki maliyet kartında bu ayın gün, kişi ve sesli / yazılı ayrıntısı ile 100 dolarlık aylık eşiğe ne kadar yaklaşıldığı (bu hızla ay sonu tahmini dahil) görünüyor. Asistanın kişisel verileri nasıl işlediğini anlatan kısa bilgi notu hem Ayarlar › Asistan'da hem asistan sekmesinde var: yazı dökümleri 90 gün sonra kendiliğinden silinir, ses hiç saklanmaz.
 
+## 0.26.0 (3 Aralık 2026)
+
+**Asistan (sesli ve yazılı)**
+- Asistan artık şunları da yanıtlıyor: aylara göre gelir-gider, gelen faturalar, bir ürünün reçetesi ve maliyeti, ayın stok kaçağı, eldeki hammadde, zayi ve ikram kayıtları, onay bekleyen istekler, ödeme hatırlatıcıları, yaklaşan özel günler ve "ciro neden düştü" (dönemi öncekiyle kıyaslayıp farkın hangi gün, şube, ödeme türü ve üründen geldiğini sayıyla söyler, neden uydurmaz). Asistan fiyat değiştiremez; istenirse yalnız bir fiyat önerisi bırakır, öneri Onaylar'da yöneticiye görünür ve fiyatı yönetici ürünün sayfasında kendisi değiştirir. Maaş, kişi adı, not ve kasadan çıkan para asistana yine gitmez; kira ve fatura dışındaki ödemeler yalnız sayı olarak söylenir.
+
 ## 0.25.0 (3 Aralık 2026)
 
 **Asistan (sesli ve yazılı)**
