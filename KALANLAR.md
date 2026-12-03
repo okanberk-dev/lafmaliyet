@@ -28,7 +28,7 @@ itilmemiş iş yoktu (29 Kas'tan PR'sız kalmış kasa dalı `yeni-giris-ekranla
 | Oturum | Depo | Effort | İş sırası |
 | --- | --- | --- | --- |
 | ana oturum | hepsi (koordinasyon) | medium | Bu dosyayı ve DURUM.md'yi okur, alt oturumları başlatır, toplu birleştirme, sayaç ve zamanlanmış denetimler, durum e-postası, bu dosyanın güncellenmesi |
-| kasa-hatti-3 | lafpos | high (inceleme xhigh) | TUT-1 kasa payı → K5 (P7'den sonra birleşir) → #260 Y1 bitir → U2, UG1, GS1 → DS-2 kalanları → KEL-1…3 → §4.7 kasa |
+| kasa-hatti-3 | `lafpos` | high (inceleme xhigh) | TUT-1 kasa payı → K5 (P7'den sonra birleşir) → #260 Y1 bitir → U2, UG1, GS1 → DS-2 kalanları → KEL-1…3 → §4.7 kasa |
 | panel-hatti | lafmaliyet | high (inceleme xhigh) | P7 → TUT-1 panel payı → #297 EA-9.4 bitir (para: xhigh doğrulama) → AI1-a küçükleri → Dependabot cross-spawn → MK4-b2 (taze tam yedek) → §4.1 tablosu ve panel küçükleri → §4.7 panel |
 | site-hatti-2 | laffogato + lafmobil | medium | site #297 taslağı (RiosenBeq kimliğiyle yeniden yaz ya da kapat) → TUT-1 site ve uygulama payı → §4.7 site ve uygulama → GEÇİŞ sonrası Ş-E5, S7 |
 | asistan-hatti-2 | lafmaliyet (EL1, kendi dalı) | medium | PEL-3 → PEL-4 → PEL-5 |

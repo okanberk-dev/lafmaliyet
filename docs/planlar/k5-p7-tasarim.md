@@ -3,7 +3,7 @@
 3 Aralık 2026 sabahı. Yalnız okuma: iki depoda dosya, dal, commit değişmedi; canlı sisteme yazılmadı, gizli değer okunmadı.
 Kod `origin/main`'den okundu: kasa + Uzaktan (AsilPOS, `lafpos`) `7e16aea`, Asil yönetim paneli (`lafmaliyet`) `27afedc0`
 (iki `git fetch` de başka oturumların kilidi yüzünden kısmen hata verdi; yerel `origin/main` işaretleri bunlardı).
-Göndermeler `kasa:` (lafpos) ve `panel:` (lafmaliyet) önekiyle `dosya:satır`. Sahibin sözü:
+Göndermeler `kasa:` (`lafpos`) ve `panel:` (lafmaliyet) önekiyle `dosya:satır`. Sahibin sözü:
 
 > "Uzaktan yönetimde menüye gelince fiyat düzenleme gitmiş, oraya da gelsin; ladmin'de (panelde) değişince orada da, orada değişince ladmin'de de değişsin."
 

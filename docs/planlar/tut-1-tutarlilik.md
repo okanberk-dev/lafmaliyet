@@ -38,24 +38,24 @@ olsun, farklılık olmasın; bu tutum önemli. Böyle başka şeyler de varsa ba
 
 | # | Yer | Ne zaman kullanılır | Kod |
 |---|---|---|---|
-| A | Kasada Z penceresinde "WhatsApp için kopyala" | Kasiyer/müdür günü kapatınca ya da Kasa › Geçmiş günler'de panoya alır | `lafpos:shared/gun-sonu-metni.ts:29` (`dayText`), çağıran `lafpos:src/pages/cash/ZView.tsx:63-70`, düğme `:109-110` |
-| B | Panelde Kasa raporu › "WhatsApp ile gönder" ve "Metni kopyala" | Personel/yönetici günün kayıtlı raporunu gruba gönderir | `lafmaliyet:src/lib/cash-report.ts:975` (`whatsappText`) → `:1006` (`cashReportText`); çağıranlar `lafmaliyet:src/app/panel/kasa/page.tsx:451,468`, `lafmaliyet:src/server/actions/cash-report.ts:96,389,400` |
-| C | Panelde Günden güne › gün penceresi › WhatsApp bağlantısı | Yönetici geçmiş günün metnini açar | `lafmaliyet:src/app/panel/kasa/cash-history.tsx:188` (metni kendisi kurar) |
-| D | E-posta (aynı rapor, biçimli) | Gün sonunda alıcılara kendiliğinden | `lafmaliyet:src/server/asilpos/gun-sonu.ts` (`sendDayEndEmail`), `lafmaliyet:src/server/notify/cash-report-template.ts` |
-| E | Patrona telefon bildirimi (kısa) | Kasa farkı, kapanış gibi olaylarda | `lafpos:server/sync/bildirim.ts:130-133` (başlık "işletme + şube") |
+| A | Kasada Z penceresinde "WhatsApp için kopyala" | Kasiyer/müdür günü kapatınca ya da Kasa › Geçmiş günler'de panoya alır | `kasa:shared/gun-sonu-metni.ts:29` (`dayText`), çağıran `kasa:src/pages/cash/ZView.tsx:63-70`, düğme `:109-110` |
+| B | Panelde Kasa raporu › "WhatsApp ile gönder" ve "Metni kopyala" | Personel/yönetici günün kayıtlı raporunu gruba gönderir | `panel:src/lib/cash-report.ts:975` (`whatsappText`) → `:1006` (`cashReportText`); çağıranlar `panel:src/app/panel/kasa/page.tsx:451,468`, `panel:src/server/actions/cash-report.ts:96,389,400` |
+| C | Panelde Günden güne › gün penceresi › WhatsApp bağlantısı | Yönetici geçmiş günün metnini açar | `panel:src/app/panel/kasa/cash-history.tsx:188` (metni kendisi kurar) |
+| D | E-posta (aynı rapor, biçimli) | Gün sonunda alıcılara kendiliğinden | `panel:src/server/asilpos/gun-sonu.ts` (`sendDayEndEmail`), `panel:src/server/notify/cash-report-template.ts` |
+| E | Patrona telefon bildirimi (kısa) | Kasa farkı, kapanış gibi olaylarda | `kasa:server/sync/bildirim.ts:130-133` (başlık "işletme + şube") |
 
 A kasada çalışır ve internetsiz de gider; B, C ve D panelde kurulur. İkisi birbirinden bağımsız iki metin: A başlığı
 `☕ *L'Affogato Marina · Gün sonu*`, B başlığı `*L'Affogato · Gün sonu kasa raporu KR-20261202 · Marina*`
-(`lafmaliyet:src/lib/cash-report.ts:1022`, "L'Affogato" kodda sabit). A ciro, fiş, ödeme grupları, ciro dışı, kasa ve en
+(`panel:src/lib/cash-report.ts:1022`, "L'Affogato" kodda sabit). A ciro, fiş, ödeme grupları, ciro dışı, kasa ve en
 çok satan 5'i yazar; B Z bölümü, kasa, banka POS/yazarkasa, zayi ve ikram, fotoğraf ve AsilPOS'tan farklı yazılanları
 yazar. Aynı günün aynı raporunun iki metni birbirine benzemez.
 
 ### 1.2 Hangi ayara bağlı
 
-- A: kasanın yerel işletme adı (`businessName`) ve şube adı; şubeye göre başka koşul yok (`lafpos:shared/sube.ts:23`,
-  `lafpos:server/lib/sube.ts:36-46`).
+- A: kasanın yerel işletme adı (`businessName`) ve şube adı; şubeye göre başka koşul yok (`kasa:shared/sube.ts:23`,
+  `kasa:server/lib/sube.ts:36-46`).
 - B ve C: raporun şubesi (başlıkta şube adı, birden çok kasa açıkken), gönderenin rolü (yönetici mi personel mi), günün AsilPOS
-  günü olup olmadığı (`lafmaliyet:src/lib/asilpos/kor-kasa.ts:24`), kasa cihazı (Pavo/Beko), rapora bağlı fotoğraf,
+  günü olup olmadığı (`panel:src/lib/asilpos/kor-kasa.ts:24`), kasa cihazı (Pavo/Beko), rapora bağlı fotoğraf,
   Şube ayarları › Rapor alıcıları › WhatsApp numarası (`kasa.rapor`; "Tuzla ile aynı" varsayılan, `docs/SUBE.md` "Şube başına ayarlar").
 - Hiçbirinde `tuzla`/`marina` metni koşul olarak yok (taranan tüm `src/`, `server/`, `shared/`).
 
@@ -65,7 +65,7 @@ yazar. Aynı günün aynı raporunun iki metni birbirine benzemez.
   10:27) bundan sonra. `ZView.tsx` farkı yalnız bir terim ipucu (`Terim`). Rapor hesabı (`server/services/reports.ts`,
   `server/sync/cloud-reports.ts`) 0.7.0 ile main arasında değişmedi.
 - Gün sonu paketine tek alan eklendi: `openingCorrection` ("Açılış 1.500 yazılmıştı, 150 olarak düzeltildi";
-  `lafpos:server/sync/lafmaliyet.ts:533`, 0.8.0). Panel bu alanı henüz göstermiyor (KALANLAR §4.1 madde 8 "panel payı").
+  `kasa:server/sync/lafmaliyet.ts:533`, 0.8.0). Panel bu alanı henüz göstermiyor (KALANLAR §4.1 madde 8 "panel payı").
   Yani Marina'nın raporu 0.7.0'da bu alanı hiç yollamıyor, Tuzla yolluyor, ama panelde ikisi de aynı görünüyor.
 - Sonuç: **Marina 0.7.0'dayken Tuzla 0.11.0'dayken WhatsApp metni sürüm yüzünden farklı çıkmaz.** Sürüm farkı kasada başka
   şeyleri farklı yapıyor (bölüm 3, F10).
@@ -82,9 +82,9 @@ yazar. Aynı günün aynı raporunun iki metni birbirine benzemez.
    banka gün sonu hiç gelmez, Z fotoğrafı ya da cihaz rakamı varsa `*Banka POS Z raporu*` bloğu (Z no, nakit, kredi kartı,
    "Yazarkasa kartı AsilPOS'tan … fazla") çıkar (`cash-report.ts:910-945`). Beko'nun mali Z'sine "Banka POS" denmesi yanlış etiket.
 5. **Fotoğraf adı:** `photosLine` hâlâ "Eski kasa Z / banka POS Z / banka fişi" yazar (`cash-report.ts:809-822`); AsilPOS gününde
-   ekranda "Pavo gün sonu fişi" / "Beko yazarkasa Z raporu" yazıyor (`lafmaliyet:src/lib/asilpos/foto.ts:107-110`). WhatsApp bu adı kullanmıyor.
+   ekranda "Pavo gün sonu fişi" / "Beko yazarkasa Z raporu" yazıyor (`panel:src/lib/asilpos/foto.ts:107-110`). WhatsApp bu adı kullanmıyor.
 6. **Başlıktaki ad:** A işletme adını kasanın yerel ayarından, B "L'Affogato" sabit yazıdan alır; Merkez'deki dükkân adı
-   ("Tuzla Köşk") ve kodu fişe ayrıca basılır (`lafpos:src/lib/print.tsx:253-269`). Üç ayrı ad kaynağı.
+   ("Tuzla Köşk") ve kodu fişe ayrıca basılır (`kasa:src/lib/print.tsx:253-269`). Üç ayrı ad kaynağı.
 7. **Numara ve alıcı:** WhatsApp numarası ve e-posta alıcıları şube ayarı; Marina "Tuzla ile aynı" ise Marina'nın raporu
    Tuzla'nın sohbetine/alıcılarına gider (kasıtlı varsayılan). Çalışan "gün sonu alındı" listesi yalnız Marina'da dolu (eski kayıt sahibi Marina).
 
@@ -92,13 +92,13 @@ yazar. Aynı günün aynı raporunun iki metni birbirine benzemez.
 
 | Ekran / çıktı | Şubeye göre değişen | Kanıt |
 |---|---|---|
-| Kasa Z penceresi ve gün sonu akışı | Yok (kod şubeyi anmaz). Cihaza göre: Pavo'da kart slibi satırı gizli, Beko'da "Beko slibi" ve "Z'yi cihazdan alın" metni | `lafpos:src/pages/cash/CashCount.tsx:196-228`, `DayCloseFlow.tsx:53-62`, `DayClosePhoto.tsx:62` |
-| Kasada Z fişi / adisyon başlığı | İşletme adı, adres, telefon, fiş üstü/altı kasanın yerel ayarı; Merkez'e bağlıysa "Şube <ad> · <kod>" | `lafpos:src/lib/print.tsx:253-269`, `server/lib/settings.ts:11-16` |
-| Uzaktan › Raporlar ve Tümü | Şube şube veri; kod şubeyi anmaz. "Tümü"nde satırda "sürüm X" yazar, geride olduğunu söylemez | `lafpos:src/pages/reports/ReportsPage.tsx`, `src/pages/patron/TumuPaneli.tsx:126` |
-| Panel Kasa raporu | AsilPOS günü mü (şubenin geçiş günü), rol, cihaz (Pavo/Beko), şube ayarları (alıcı, WhatsApp numarası, çalışan listesi, çalışma saati) | `lafmaliyet:src/lib/asilpos/switch.ts`, `kor-kasa.ts`, `docs/SUBE.md` |
-| Panel Bugün ve zil | Akşam rapor saati şube başına (varsayılan 20:00); Beko/Pavo metni kasadan öğrenilen cihaza göre | `lafmaliyet:src/server/data/today.ts:389`, `src/server/bell/kasa.ts:243` |
-| Panel e-postaları | Alıcı listesi şubeye; çalışan listesi şubeye; "Pavo karşılaştırması" yalnız Pavo'da | `lafmaliyet:src/server/asilpos/gun-sonu.ts:507-570` |
-| Panel Tahmini stok ve Kaçak raporu | **Yalnız Marina** (şubeye göre sabit kod) | `lafmaliyet:src/lib/stock-estimate.ts:34`, `src/server/data/kacak.ts:61-65` |
+| Kasa Z penceresi ve gün sonu akışı | Yok (kod şubeyi anmaz). Cihaza göre: Pavo'da kart slibi satırı gizli, Beko'da "Beko slibi" ve "Z'yi cihazdan alın" metni | `kasa:src/pages/cash/CashCount.tsx:196-228`, `DayCloseFlow.tsx:53-62`, `DayClosePhoto.tsx:62` |
+| Kasada Z fişi / adisyon başlığı | İşletme adı, adres, telefon, fiş üstü/altı kasanın yerel ayarı; Merkez'e bağlıysa "Şube <ad> · <kod>" | `kasa:src/lib/print.tsx:253-269`, `server/lib/settings.ts:11-16` |
+| Uzaktan › Raporlar ve Tümü | Şube şube veri; kod şubeyi anmaz. "Tümü"nde satırda "sürüm X" yazar, geride olduğunu söylemez | `kasa:src/pages/reports/ReportsPage.tsx`, `src/pages/patron/TumuPaneli.tsx:126` |
+| Panel Kasa raporu | AsilPOS günü mü (şubenin geçiş günü), rol, cihaz (Pavo/Beko), şube ayarları (alıcı, WhatsApp numarası, çalışan listesi, çalışma saati) | `panel:src/lib/asilpos/switch.ts`, `kor-kasa.ts`, `docs/SUBE.md` |
+| Panel Bugün ve zil | Akşam rapor saati şube başına (varsayılan 20:00); Beko/Pavo metni kasadan öğrenilen cihaza göre | `panel:src/server/data/today.ts:389`, `src/server/bell/kasa.ts:243` |
+| Panel e-postaları | Alıcı listesi şubeye; çalışan listesi şubeye; "Pavo karşılaştırması" yalnız Pavo'da | `panel:src/server/asilpos/gun-sonu.ts:507-570` |
+| Panel Tahmini stok ve Kaçak raporu | **Yalnız Marina** (şubeye göre sabit kod) | `panel:src/lib/stock-estimate.ts:34`, `src/server/data/kacak.ts:61-65` |
 
 ## 3. Farklar
 
@@ -107,37 +107,37 @@ Dayanak sütunu: **K** kasıtlı ve kalmalı (donanım ya da gerçek şube fark�
 
 | # | Konu | Tuzla | Marina | Neden | Kasıtlı mı / hata mı | Önerilen düzeltme | Depo ve dosya |
 |---|---|---|---|---|---|---|---|
-| F1 | WhatsApp metninin üç ayrı üretimi | A, B, C farklı | A, B, C farklı | İki depo iki metin yazmış; C üçüncü bir kopya | H (her yerde aynı sözüne aykırı) | Panelde tek üretici (`B`); C ve `submitCashReport` aynı işlevi çağırsın; kasadaki A aynı bölüm adları ve sırasıyla yazsın; iki depoda aynı altın dosya (golden) testi | lafmaliyet:`src/lib/cash-report.ts:975,1006`, `kasa/cash-history.tsx:188`, `actions/cash-report.ts:96`; lafpos:`shared/gun-sonu-metni.ts:29` |
-| F2 | Günden güne WhatsApp'ında "Zayi & ikram" yok | Yok | Yok | `waste` verilmiyor | H | C'yi sunucudaki ortak işlevden al | lafmaliyet:`kasa/cash-history.tsx:188-199` |
-| F3 | Kasa kopyasında hiç çıkmayan satırlar (dün/geçen hafta, banka gün sonu) | Çıkmaz | Çıkmaz | Alanlar tanımlı, çağıran vermiyor | H (ölü kod ya da yarım özellik) | Ya doldur (aynı gün kıyası kasada var) ya sil | lafpos:`shared/gun-sonu-metni.ts:16-21`, `src/pages/cash/ZView.tsx:65` |
-| F4 | Kart / yazarkasa bloğunun biçimi | `*Banka POS Z raporu*` (Beko cihaz rakamı, banka gün sonu hiç gelmez) | `*Kart*` (Pavo banka gün sonu) | Beko banka gün sonunu AsilPOS'a vermiyor, Pavo veriyor | K (donanım) ama etiket yanlış | Beko için "Yazarkasa Z (Beko)" başlığı; Pavo/Beko ortak sıra; Beko'da "Banka gün sonu cihazdan alınır" satırı | lafmaliyet:`src/lib/cash-report.ts:910-945`, `src/lib/asilpos/foto.ts:107-110` |
-| F5 | Personelin metni sayımsız, yöneticiniki tam | Aynı (AsilPOS günü) | Aynı | Sahibin 28 Kasım kararı (kör kasa) | K, ama "aynı olsun" ile birlikte sahibe teyit | İki şubede de aynı kalsın; belgeye açık yaz | lafmaliyet:`src/lib/cash-report.ts:1012-1048`, `src/lib/asilpos/kor-kasa.ts` |
-| F6 | Z no kaynağı | Fotoğraftan okunur | AsilPOS/Pavo'dan | Beko Z'yi AsilPOS'a göndermez | K (donanım) | Fotoğraf okunana dek metinde "Z no: bekleniyor" | lafmaliyet:`src/lib/asilpos/gun-sonu.ts:105,193` |
-| F7 | Banka gün sonu | Elle Z + fotoğraf (kasada hatırlatma) | Pavo kapanışta kendisi alır | Cihaz | K | Yok (kasıtlı); fotoğraf yoksa e-postada tek satır uyarı zaten var | lafpos:`src/pages/cash/DayCloseFlow.tsx:53-62`, `server/okc/` |
-| F8 | İşletme ve şube adı üç ayrı yerde | Kasa "Tuzla", panel "Tuzla", Merkez dükkânı "Tuzla Köşk" + kod | Marina | Her katman kendi adını tutuyor | T | Ad ve kod tek yerden (panel şube kaydı), kurulum kodu ve baglanti-dagitim ile kasaya ve Merkez'e insin; panel metnindeki sabit "L'Affogato" işletme ayarından gelsin | lafpos:`src/lib/print.tsx:253`, `server/sync/merkez.ts:148`, `shared/sube.ts:23`; lafmaliyet:`src/lib/cash-report.ts:1022` |
-| F9 | Fiş adresi, telefon, üst/alt yazı kasada elle | Yerel değer | Yerel değer; varsayılan **'Tuzla, İstanbul'** | Alanlar kasa ayarı; varsayılan Tuzla adresi | T, canlı değer yoklanmalı | Şube adresi/telefonu panelden dağıtılsın; varsayılan boş olsun | lafpos:`server/lib/settings.ts:11-16`, `src/lib/print.tsx:262-270` |
-| F10 | Kasa sürümü (Marina 0.7.0, Tuzla 0.11.0) | 0.11.0 | 0.7.0 | Marina kapalıydı, güncellemeyi kurmadı | Geçici (0.12.0 ile düzelir) | Bölüm 4 | lafpos:`CHANGELOG.md` |
-| F11 | Menü kaynağı ve fiyat düzenleme | Site kipi: Uzaktan'da fiyat düzenleme yok | Karma: Düzenle var | Geçiş dönemi (GEÇİŞ Marina, sonra Tuzla) | K, geçici | KALANLAR §4.1 madde 1 (K5+P7) zaten sırada | lafpos:`src/pages/kontrol/yardimci.ts:678-700`, `server/sync/panel-menu.ts` |
-| F12 | Yapay zekâ asistanı ve belgeler "Tuzla eski kasada" diyor | AsilPOS (29 Kasım'dan) | AsilPOS | Metin 21–29 Kasım'dan kalma | H | Asistan bilgi metnini ve ASILPOS.md/SUBE.md bayat satırlarını düzelt | lafmaliyet:`src/server/ai/assistant/prompt.ts:48,124,125`; `docs/ASILPOS.md:991,1091,1131,1139,1381,1415`; `docs/SUBE.md` karar tablosu |
-| F13 | Tahmini stok / Kaçak raporu yalnız Marina | Yok ("Eldeki stok" ayrı sistem) | Var | Marina'nın ilk AsilPOS şube olması (`LEGACY_POS_BRANCH_ID`) | H (yarım iş) | Şube başına çalışsın ya da stok defteriyle birleşsin (ST1 hattı); o zamana dek ekranda "yalnız Marina" açık yazılsın | lafmaliyet:`src/lib/pos/tills.ts:18`, `src/lib/stock-estimate.ts:34`, `src/app/panel/sayim/tahmini/page.tsx:99-121` |
-| F14 | Yedek şube adı "Marina" kodda sabit | Şube bulunamazsa e-postada "Marina" yazar | Doğru | `branch?.name ?? "Marina"` | H (düşük risk) | Yedek ad şubesiz boş ya da şube kimliği olsun | lafmaliyet:`src/server/asilpos/gun-sonu.ts:561,663,752,842`, `src/server/data/kacak.ts:65` |
-| F15 | "Teslim defteri: Marina'nın AsilPOS teslimleri dahil" | Tuzla'nın da dahil | Yazıda yalnız Marina | Bayat metin | H | "AsilPOS kasalarının teslimleri" | lafmaliyet:`src/app/panel/kasa/page.tsx:945` |
-| F16 | Varsayılan/tohum: Tuzla `modpos`, `DEFAULT_BRANCH_ID` = tuzla | Tohumda eski kasa | Tohumda AsilPOS | Eski tek-şube dönemi | H (canlıyı etkilemez, yeni kurulum ve geri yükleme yanıltır) | Tohumu AsilPOS yap, `modpos` değerini MK3 ile kaldır | lafmaliyet:`src/lib/branches.ts:12,66,68`, `src/lib/backup/format.ts:285` |
-| F17 | Hazır vardiya saatleri kodda sabit tablo | 09:00–18:00 / 16:00–01:00 | 09:30–18:30 / 13:00–22:00 | Açılış saati farkı | K (fark gerçek); tablo yeri yanlış | Şube ayarına taşı (zaten karta bağlı), sabit tabloyu yalnız tohum say | lafmaliyet:`src/lib/vardiya.ts:125`, `src/lib/audio-output.ts:138-144` |
-| F18 | Karaoke yalnız Tuzla | Var (oda, e-posta adresi sabit) | Yok | Oda Tuzla'nın | K | Yok | lafmaliyet:`src/lib/branch-features.ts`, `src/server/notify/karaoke-reminder-template.ts:52`; lafpos:`server/sync/laffogato-karaoke.ts:221` |
-| F19 | Garson çağırma | Kapalı; 0.11.0 kasa gizler | Kapalı; **0.7.0 kasa hâlâ gösterir/zil çalar** | Gizleme 0.7.1'de geldi | Sürümden (0.12.0 ile düzelir) | Yok | lafpos:`CHANGELOG.md` 0.7.1 |
-| F20 | Kontrol listeleri | "Açılış", "Kapanış", "Tuvalet çizelgesi" (saatlik) | "Marina Açılış/Kapanış" (derece + fotoğraf) | Mekân farkı | K (içerik sahibe sorulabilir) | Yok | lafmaliyet:`src/lib/checklist-seed.ts:80,104,169,210,256` |
-| F21 | Alıcı ve çalışan e-posta listeleri | Rapor alıcısı kayıtlı, çalışan listesi boş | Alıcı "Tuzla ile aynı", çalışan listesi dolu | Eski kayıt sahibi Tuzla (alıcı) ve Marina (çalışan) | T (politika aynı olmalı) | Çalışan "gün sonu alındı" listesi iki şubede de açık ya da kapalı | lafmaliyet:`src/lib/branch-settings/groups.ts:83,99`, `docs/SUBE.md` "Şube başına ayarlar" |
+| F1 | WhatsApp metninin üç ayrı üretimi | A, B, C farklı | A, B, C farklı | İki depo iki metin yazmış; C üçüncü bir kopya | H (her yerde aynı sözüne aykırı) | Panelde tek üretici (`B`); C ve `submitCashReport` aynı işlevi çağırsın; kasadaki A aynı bölüm adları ve sırasıyla yazsın; iki depoda aynı altın dosya (golden) testi | panel:`src/lib/cash-report.ts:975,1006`, `kasa/cash-history.tsx:188`, `actions/cash-report.ts:96`; kasa:`shared/gun-sonu-metni.ts:29` |
+| F2 | Günden güne WhatsApp'ında "Zayi & ikram" yok | Yok | Yok | `waste` verilmiyor | H | C'yi sunucudaki ortak işlevden al | panel:`kasa/cash-history.tsx:188-199` |
+| F3 | Kasa kopyasında hiç çıkmayan satırlar (dün/geçen hafta, banka gün sonu) | Çıkmaz | Çıkmaz | Alanlar tanımlı, çağıran vermiyor | H (ölü kod ya da yarım özellik) | Ya doldur (aynı gün kıyası kasada var) ya sil | kasa:`shared/gun-sonu-metni.ts:16-21`, `src/pages/cash/ZView.tsx:65` |
+| F4 | Kart / yazarkasa bloğunun biçimi | `*Banka POS Z raporu*` (Beko cihaz rakamı, banka gün sonu hiç gelmez) | `*Kart*` (Pavo banka gün sonu) | Beko banka gün sonunu AsilPOS'a vermiyor, Pavo veriyor | K (donanım) ama etiket yanlış | Beko için "Yazarkasa Z (Beko)" başlığı; Pavo/Beko ortak sıra; Beko'da "Banka gün sonu cihazdan alınır" satırı | panel:`src/lib/cash-report.ts:910-945`, `src/lib/asilpos/foto.ts:107-110` |
+| F5 | Personelin metni sayımsız, yöneticiniki tam | Aynı (AsilPOS günü) | Aynı | Sahibin 28 Kasım kararı (kör kasa) | K, ama "aynı olsun" ile birlikte sahibe teyit | İki şubede de aynı kalsın; belgeye açık yaz | panel:`src/lib/cash-report.ts:1012-1048`, `src/lib/asilpos/kor-kasa.ts` |
+| F6 | Z no kaynağı | Fotoğraftan okunur | AsilPOS/Pavo'dan | Beko Z'yi AsilPOS'a göndermez | K (donanım) | Fotoğraf okunana dek metinde "Z no: bekleniyor" | panel:`src/lib/asilpos/gun-sonu.ts:105,193` |
+| F7 | Banka gün sonu | Elle Z + fotoğraf (kasada hatırlatma) | Pavo kapanışta kendisi alır | Cihaz | K | Yok (kasıtlı); fotoğraf yoksa e-postada tek satır uyarı zaten var | kasa:`src/pages/cash/DayCloseFlow.tsx:53-62`, `server/okc/` |
+| F8 | İşletme ve şube adı üç ayrı yerde | Kasa "Tuzla", panel "Tuzla", Merkez dükkânı "Tuzla Köşk" + kod | Marina | Her katman kendi adını tutuyor | T | Ad ve kod tek yerden (panel şube kaydı), kurulum kodu ve baglanti-dagitim ile kasaya ve Merkez'e insin; panel metnindeki sabit "L'Affogato" işletme ayarından gelsin | kasa:`src/lib/print.tsx:253`, `server/sync/merkez.ts:148`, `shared/sube.ts:23`; panel:`src/lib/cash-report.ts:1022` |
+| F9 | Fiş adresi, telefon, üst/alt yazı kasada elle | Yerel değer | Yerel değer; varsayılan **'Tuzla, İstanbul'** | Alanlar kasa ayarı; varsayılan Tuzla adresi | T, canlı değer yoklanmalı | Şube adresi/telefonu panelden dağıtılsın; varsayılan boş olsun | kasa:`server/lib/settings.ts:11-16`, `src/lib/print.tsx:262-270` |
+| F10 | Kasa sürümü (Marina 0.7.0, Tuzla 0.11.0) | 0.11.0 | 0.7.0 | Marina kapalıydı, güncellemeyi kurmadı | Geçici (0.12.0 ile düzelir) | Bölüm 4 | kasa:`CHANGELOG.md` |
+| F11 | Menü kaynağı ve fiyat düzenleme | Site kipi: Uzaktan'da fiyat düzenleme yok | Karma: Düzenle var | Geçiş dönemi (GEÇİŞ Marina, sonra Tuzla) | K, geçici | KALANLAR §4.1 madde 1 (K5+P7) zaten sırada | kasa:`src/pages/kontrol/yardimci.ts:678-700`, `server/sync/panel-menu.ts` |
+| F12 | Yapay zekâ asistanı ve belgeler "Tuzla eski kasada" diyor | AsilPOS (29 Kasım'dan) | AsilPOS | Metin 21–29 Kasım'dan kalma | H | Asistan bilgi metnini ve ASILPOS.md/SUBE.md bayat satırlarını düzelt | panel:`src/server/ai/assistant/prompt.ts:48,124,125`; `docs/ASILPOS.md:991,1091,1131,1139,1381,1415`; `docs/SUBE.md` karar tablosu |
+| F13 | Tahmini stok / Kaçak raporu yalnız Marina | Yok ("Eldeki stok" ayrı sistem) | Var | Marina'nın ilk AsilPOS şube olması (`LEGACY_POS_BRANCH_ID`) | H (yarım iş) | Şube başına çalışsın ya da stok defteriyle birleşsin (ST1 hattı); o zamana dek ekranda "yalnız Marina" açık yazılsın | panel:`src/lib/pos/tills.ts:18`, `src/lib/stock-estimate.ts:34`, `src/app/panel/sayim/tahmini/page.tsx:99-121` |
+| F14 | Yedek şube adı "Marina" kodda sabit | Şube bulunamazsa e-postada "Marina" yazar | Doğru | `branch?.name ?? "Marina"` | H (düşük risk) | Yedek ad şubesiz boş ya da şube kimliği olsun | panel:`src/server/asilpos/gun-sonu.ts:561,663,752,842`, `src/server/data/kacak.ts:65` |
+| F15 | "Teslim defteri: Marina'nın AsilPOS teslimleri dahil" | Tuzla'nın da dahil | Yazıda yalnız Marina | Bayat metin | H | "AsilPOS kasalarının teslimleri" | panel:`src/app/panel/kasa/page.tsx:945` |
+| F16 | Varsayılan/tohum: Tuzla `modpos`, `DEFAULT_BRANCH_ID` = tuzla | Tohumda eski kasa | Tohumda AsilPOS | Eski tek-şube dönemi | H (canlıyı etkilemez, yeni kurulum ve geri yükleme yanıltır) | Tohumu AsilPOS yap, `modpos` değerini MK3 ile kaldır | panel:`src/lib/branches.ts:12,66,68`, `src/lib/backup/format.ts:285` |
+| F17 | Hazır vardiya saatleri kodda sabit tablo | 09:00–18:00 / 16:00–01:00 | 09:30–18:30 / 13:00–22:00 | Açılış saati farkı | K (fark gerçek); tablo yeri yanlış | Şube ayarına taşı (zaten karta bağlı), sabit tabloyu yalnız tohum say | panel:`src/lib/vardiya.ts:125`, `src/lib/audio-output.ts:138-144` |
+| F18 | Karaoke yalnız Tuzla | Var (oda, e-posta adresi sabit) | Yok | Oda Tuzla'nın | K | Yok | panel:`src/lib/branch-features.ts`, `src/server/notify/karaoke-reminder-template.ts:52`; kasa:`server/sync/laffogato-karaoke.ts:221` |
+| F19 | Garson çağırma | Kapalı; 0.11.0 kasa gizler | Kapalı; **0.7.0 kasa hâlâ gösterir/zil çalar** | Gizleme 0.7.1'de geldi | Sürümden (0.12.0 ile düzelir) | Yok | kasa:`CHANGELOG.md` 0.7.1 |
+| F20 | Kontrol listeleri | "Açılış", "Kapanış", "Tuvalet çizelgesi" (saatlik) | "Marina Açılış/Kapanış" (derece + fotoğraf) | Mekân farkı | K (içerik sahibe sorulabilir) | Yok | panel:`src/lib/checklist-seed.ts:80,104,169,210,256` |
+| F21 | Alıcı ve çalışan e-posta listeleri | Rapor alıcısı kayıtlı, çalışan listesi boş | Alıcı "Tuzla ile aynı", çalışan listesi dolu | Eski kayıt sahibi Tuzla (alıcı) ve Marina (çalışan) | T (politika aynı olmalı) | Çalışan "gün sonu alındı" listesi iki şubede de açık ya da kapalı | panel:`src/lib/branch-settings/groups.ts:83,99`, `docs/SUBE.md` "Şube başına ayarlar" |
 | F22 | Muhasebeci paketi e-postası | Tuzla görünümünde adres boş (2 Ara kaydı) | Tümü'nde dolu | Ayar | Yoklanacak | İşletme düzeyi tek adres | `lafmaliyet-ekler/DURUM.md` 2 Ara 20:36; `docs/BILDIRIMLER.md` |
-| F23 | "Banka POS ve yazarkasa" şube ayarı Beko'yu bilmiyor | Seçenek: Pavo, TokenX, Başka | Pavo | Ayar listesi eski; kasa cihazı kasadan öğreniliyor | H (düşük) | Seçeneklere "Beko (Token kablolu)" ekle ya da ayarı kasanın bildirdiğinden türet | lafmaliyet:`src/lib/branch-settings/groups.ts:253-255,277`; `src/server/asilpos/foto.ts:75` |
+| F23 | "Banka POS ve yazarkasa" şube ayarı Beko'yu bilmiyor | Seçenek: Pavo, TokenX, Başka | Pavo | Ayar listesi eski; kasa cihazı kasadan öğreniliyor | H (düşük) | Seçeneklere "Beko (Token kablolu)" ekle ya da ayarı kasanın bildirdiğinden türet | panel:`src/lib/branch-settings/groups.ts:253-255,277`; `src/server/asilpos/foto.ts:75` |
 | F24 | Beko'nun %20 KDV kısmı tanımsız | Var (cihazda) | Yok | Cihaz ayarı | K (donanım; kod kapandı) | Servis tanımlayınca kendiliğinden | KALANLAR §5 |
-| F25 | Fiyat tabanı Tuzla ("ana şube"), Marina şube satırı | Taban | İstisna | Mimari karar | K | Yok | lafmaliyet:`src/lib/prices/branch.ts:198,256`, `src/lib/site-sales/calc.ts:229-243` |
-| F26 | Roller ve yetki matrisi kasa başına yerel | Yerel | Yerel | Kör kasa ve rakam görme buna bağlı | T (yoklanmalı) | İki kasanın matrisini karşılaştıran okuma kartı; sonra işletme düzeyine | lafpos:`server/lib/settings.ts` (`rolePermissions`), `server/lib/auth.ts:448-452` |
-| F27 | Güncelleme modu kayıtta "elle" başlıyor | Merkez'de dükkân kaydı | Merkez'de dükkân kaydı | Yeni dükkân `mod: 'elle'` açılır; kasa yalnız gönderilen derlemeyi kurar | H (sürüm ayrışmasının olası kaynağı; canlı değer yoklanmalı) | Varsayılanı otomatik yap; iki dükkânı otomatik yap (Merkez; ajan yapar); uyarı ekle (bölüm 5) | lafpos:`api/_merkez.ts:52,301-311,475` |
+| F25 | Fiyat tabanı Tuzla ("ana şube"), Marina şube satırı | Taban | İstisna | Mimari karar | K | Yok | panel:`src/lib/prices/branch.ts:198,256`, `src/lib/site-sales/calc.ts:229-243` |
+| F26 | Roller ve yetki matrisi kasa başına yerel | Yerel | Yerel | Kör kasa ve rakam görme buna bağlı | T (yoklanmalı) | İki kasanın matrisini karşılaştıran okuma kartı; sonra işletme düzeyine | kasa:`server/lib/settings.ts` (`rolePermissions`), `server/lib/auth.ts:448-452` |
+| F27 | Güncelleme modu kayıtta "elle" başlıyor | Merkez'de dükkân kaydı | Merkez'de dükkân kaydı | Yeni dükkân `mod: 'elle'` açılır; kasa yalnız gönderilen derlemeyi kurar | H (sürüm ayrışmasının olası kaynağı; canlı değer yoklanmalı) | Varsayılanı otomatik yap; iki dükkânı otomatik yap (Merkez; ajan yapar); uyarı ekle (bölüm 5) | kasa:`api/_merkez.ts:52,301-311,475` |
 
 ## 4. Sürüm farkının etkisi (Marina 0.7.0 → 0.12.0)
 
-Kaynak `lafpos:CHANGELOG.md`. Marina kasa 0.12.0'a güncellenince **kendiliğinden düzelenler:**
+Kaynak `kasa:CHANGELOG.md`. Marina kasa 0.12.0'a güncellenince **kendiliğinden düzelenler:**
 
 - 0.7.1: Garson çağırma panelde kapalıyken masa çağrısı kasada zil çalmaz, uyarıda ve masa kartında görünmez (F19).
 - 0.8.0: Kapanış saati ve otomatik gün sonu saati listeden seçilir (gece saatleri dahil, Uzaktan'dan da değişir); yanlış
@@ -156,10 +156,10 @@ kapanışa kayar (KALANLAR §4.5 adım 2). 0.12.0 kurulduktan sonra aynı iki s�
 
 | Yer | Bugün | Eksik |
 |---|---|---|
-| Merkez (Uzaktan › Merkez) | Satırda "Güncelleme gönderilmedi" rozeti (`bekleyen`: kanalda yeni derleme var, kasa onu çalıştırmayacak); güncelleme durumu etiketleri; güncelleme sorun çıkarıp eski sürüme dönünce patrona bildirim (`lafpos:api/_merkez.ts:383,552-557`, `src/pages/MerkezPage.tsx:331`) | Rozet yalnız Merkez ekranında; sahibin o ekrana bakması gerekir. "Elle" modda kasa kendiliğinden güncellenmez (F27) |
+| Merkez (Uzaktan › Merkez) | Satırda "Güncelleme gönderilmedi" rozeti (`bekleyen`: kanalda yeni derleme var, kasa onu çalıştırmayacak); güncelleme durumu etiketleri; güncelleme sorun çıkarıp eski sürüme dönünce patrona bildirim (`kasa:api/_merkez.ts:383,552-557`, `src/pages/MerkezPage.tsx:331`) | Rozet yalnız Merkez ekranında; sahibin o ekrana bakması gerekir. "Elle" modda kasa kendiliğinden güncellenmez (F27) |
 | Uzaktan › Tümü | Şubenin satırında "sürüm 0.7.0" (`TumuPaneli.tsx:126`) | Güncel sürümle kıyas ve uyarı yok |
-| Panel (Konsol › Lisans ve güncelleme, zil, Bugün) | Kasa durumu "Kurulu/Bekliyor/Yok"; kasanın sürümü yalnız kurulum anında bir kez kaydedilir (`lafmaliyet:src/server/asilpos/acilis.ts:225`) | Sürüm karşılaştırması ve uyarı yok. Panel sürümü güncel tutmuyor (yalnız paket servis `psurum` işareti gelir) |
-| Kasa içi | Güncelleme önerisi penceresi (`lafpos:src/components/UpdateOffer.tsx`) | Yalnız kasiyere; geride kalmış kasa için patrona uyarı yok |
+| Panel (Konsol › Lisans ve güncelleme, zil, Bugün) | Kasa durumu "Kurulu/Bekliyor/Yok"; kasanın sürümü yalnız kurulum anında bir kez kaydedilir (`panel:src/server/asilpos/acilis.ts:225`) | Sürüm karşılaştırması ve uyarı yok. Panel sürümü güncel tutmuyor (yalnız paket servis `psurum` işareti gelir) |
+| Kasa içi | Güncelleme önerisi penceresi (`kasa:src/components/UpdateOffer.tsx`) | Yalnız kasiyere; geride kalmış kasa için patrona uyarı yok |
 
 Eklenecek yerler (öneri): Uzaktan Tümü satırına "güncel değil (X)" rozeti; Uzaktan patron bildirimi (`api/_bildirim.ts`)
 "Marina kasası 2 gündür eski sürümde"; panelde zil ve Konsol kartında aynı uyarı (kasa sürümünü bağlantı sorusuna
