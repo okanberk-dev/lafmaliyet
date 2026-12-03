@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **P7-b: şube fiyatı formlarında Geçerlilik seçimi** (3 Aralık; dal `p7b-gecerlilik-secimi`; sürüm 0.21.0; tasarım
+  docs/planlar/k5-p7-tasarim.md §5): Hemen / Yarın 05:00 (gerçek günüyle, gece "Bugün") / Başka an; üç formda ortak bileşen
+  `src/app/panel/urunler/fiyatlar/effective-choice.tsx`, saf kural `resolveEffective`. Varsayılan değişmedi (Yarın 05:00).
 - **P7-a: AsilPOS Uzaktan'ın fiyat ucu** (3 Aralık; dal `p7a-uzaktan-fiyat-ucu`; sürüm 0.20.0; sahibin isteği "Uzaktan'da da fiyat
   değişsin, iki yönlü"; [docs/ASILPOS.md › Uzaktan'ın fiyat ucu](docs/ASILPOS.md#uzaktanın-fiyat-ucu-p7-a)): `POST /api/asilpos/uzaktan/menu`
   (`oku`, `fiyat`), `ASILPOS_UZAKTAN_PANEL_SECRET` ile imzalı, kasa anahtarı 403; panelde etkin yönetici e-postası; sitesiz kalemde her

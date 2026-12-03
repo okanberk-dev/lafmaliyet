@@ -10,19 +10,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { matches, SearchField, useQueryText } from "@/components/ui/filters";
-import { Checkbox, Field, Input, NumberInput } from "@/components/ui/form";
+import { Checkbox, Field, NumberInput } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { locativeTR, money, num } from "@/lib/format";
-import { branchDialogSeed, branchDialogSet, effectiveFromText, effectiveLocalValue, effectiveText, parseEffectiveLocal } from "@/lib/prices/branch";
+import { branchDialogSeed, branchDialogSet, effectiveChoiceText, effectiveFromText, effectiveText } from "@/lib/prices/branch";
 import type { SiteBranchPrice } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
 import { cancelBranchPriceRow, setBranchPrice } from "@/server/actions/prices";
 import { cancelPanelBranchPriceRow } from "@/server/actions/sale-item-branches";
 import type { BranchPriceContext, BranchPriceItem, BranchTarget, PanelBranchPriceItem } from "@/server/data/branch-prices";
 
+import { EffectiveChoice, useEffectiveChoice } from "./effective-choice";
 import { PanelBranchPriceDialog } from "./panel-branch-price-dialog";
 
 import { priceText } from "../price-text";
@@ -280,10 +281,10 @@ function EditDialog({ item, branch, defaultEffective, onClose }: { item: BranchP
   // null: alana dokunulmadı (Geçerlilik anındaki fiyat gösterilir, gönderilmez)
   const [m, setM] = useState<string | null>(null);
   const [l, setL] = useState<string | null>(null);
-  const [when, setWhen] = useState(effectiveLocalValue(defaultEffective));
+  const choice = useEffectiveChoice(defaultEffective);
   const [toBase, setToBase] = useState(false);
   const [pending, start] = useActionTransition();
-  const effective = parseEffectiveLocal(when);
+  const effective = choice.effective;
   const seed = branchDialogSeed(item, effective.ok ? effective.iso : defaultEffective);
   const mValue = m === null ? null : parseNumberTR(m);
   const lValue = hasL && l !== null ? parseNumberTR(l) : null;
@@ -293,11 +294,13 @@ function EditDialog({ item, branch, defaultEffective, onClose }: { item: BranchP
   const empty = !("base" in set) && set.M === undefined && set.L === undefined;
 
   function save() {
-    if (!effective.ok || mError || lError || empty) return;
+    const at = choice.atSave();
+    if (!at.ok) return void toast.error(at.error);
+    if (mError || lError || empty) return;
     start(async () => {
-      const res = await setBranchPrice({ branch: branch.id, siteMenuId: item.id, effectiveFrom: effective.iso, ...set });
+      const res = await setBranchPrice({ branch: branch.id, siteMenuId: item.id, effectiveFrom: at.iso, ...set });
       if (!res.ok) return void toast.error(res.error);
-      toast.success(`${item.name}: ${locativeTR(branch.name)} ${effectiveFromText(effective.iso)} ${pair(res.data.after)}`);
+      toast.success(`${item.name}: ${locativeTR(branch.name)} ${effectiveChoiceText(at)} ${pair(res.data.after)}`);
       onClose();
     });
   }
@@ -332,9 +335,7 @@ function EditDialog({ item, branch, defaultEffective, onClose }: { item: BranchP
             ) : null}
           </div>
         ) : null}
-        <Field label="Geçerlilik" htmlFor="sube-gecerlilik" error={effective.ok ? null : effective.error} hint="Varsayılan sonraki iş günü 05:00 (İstanbul). Alanlar şubenin bu andaki fiyatını gösterir; yalnız değiştirdiğiniz boy yazılır. Bu andan önce satılanlar eski fiyatıyla kalır.">
-          <Input id="sube-gecerlilik" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="h-11 sm:h-10" />
-        </Field>
+        <EffectiveChoice id="sube-gecerlilik" state={choice} extraHint="Alanlar şubenin bu andaki fiyatını gösterir; yalnız değiştirdiğiniz boy yazılır." />
         <Checkbox label="Taban fiyata dön (şubenin kendi fiyatı biter)" checked={toBase} onChange={(e) => setToBase(e.target.checked)} />
       </div>
     </Dialog>
