@@ -225,6 +225,8 @@ interface Ctx {
   billState: (externalId: string) => Promise<BillState>;
   /** Bu çalışmada görülen, panele girmeyen iadeler (kimliğe göre) */
   returns: { sales: Map<string, Omit<ReturnEntry, "seenAt">>; supplier: Map<string, Omit<ReturnEntry, "seenAt">> };
+  /** Bu çalışmada reddedildiği ya da içeri alınmadan arşivlendiği görülen iade e-faturaları ("ei:<kimlik>"; mergeReturns `drop`) */
+  returnsDrop: Set<string>;
   /**
    * Cari (docs/TEDARIKCILER.md "Hesap hareketleri"): faturanın kartı takipliyse (ödeme kaydı var) kart ve takibin
    * başladığı gün; yeni faturası takip gününden önceki tarihliyse Paraşüt'te ödenen kısmı, değilse 0 taban alır
@@ -274,15 +276,36 @@ function salesReturnOf(
  * döner (eşitleme özeti yalnız yenileri söyler, aynı iade her sabah yeniden yazılmasın)
  */
 async function saveReturns(ctx: Ctx, today: string): Promise<Record<keyof ReturnLog, number> & { fromSupplier: number }> {
-  if (!ctx.returns.sales.size && !ctx.returns.supplier.size) return { sales: 0, supplier: 0, fromSupplier: 0 };
-  const stored = parseReturnLog(await getState(ak(ctx.account, RETURNS_KEY)));
-  const { log, fresh, freshFromSupplier } = mergeReturns(
-    stored,
-    { sales: ctx.returns.sales.values(), supplier: ctx.returns.supplier.values() },
-    { now: new Date().toISOString(), cutoff: addDays(today, -RETURN_KEEP_DAYS) },
-  );
-  await setState(ak(ctx.account, RETURNS_KEY), log);
-  return { ...fresh, fromSupplier: freshFromSupplier };
+  let out = { sales: 0, supplier: 0, fromSupplier: 0 };
+  if (!ctx.returns.sales.size && !ctx.returns.supplier.size && !ctx.returnsDrop.size) return out;
+  await updateReturnLog(ctx.account, (stored) => {
+    const { log, fresh, freshFromSupplier } = mergeReturns(
+      stored,
+      { sales: ctx.returns.sales.values(), supplier: ctx.returns.supplier.values() },
+      { now: new Date().toISOString(), cutoff: addDays(today, -RETURN_KEEP_DAYS), drop: ctx.returnsDrop },
+    );
+    out = { ...fresh, fromSupplier: freshFromSupplier };
+    return log;
+  });
+  return out;
+}
+
+/**
+ * Hesabın iade listesini (integration_state › parasut.returns) kilitleyip değiştirir: eşitlemenin yazması ile
+ * yöneticinin "Kapat"ı (dismissSupplierReturn) birbirini ezmesin. `change` null dönerse yazılmaz
+ */
+export async function updateReturnLog(account: string, change: (log: ReturnLog) => ReturnLog | null): Promise<ReturnLog | null> {
+  const key = ak(account, RETURNS_KEY);
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx.select().from(s.integrationState).where(eq(s.integrationState.key, key)).for("update").limit(1);
+    const value = change(parseReturnLog(row?.value));
+    if (!value) return null;
+    await tx
+      .insert(s.integrationState)
+      .values({ key, value })
+      .onConflictDoUpdate({ target: s.integrationState.key, set: { value, updatedAt: new Date() } });
+    return value;
+  });
 }
 
 /**
@@ -711,6 +734,7 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     listed: new Set(listed),
     billState: client ? (id) => billState(client, id) : async () => "present",
     returns: { sales: new Map(), supplier: new Map() },
+    returnsDrop: new Set(),
     trackedCard,
     cardOf,
     payableChanged: [],
@@ -1456,7 +1480,12 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
   let match: Existing | null = ctx.existing.find((e) => e.eInvoiceId === d.eInvoiceId) ?? null;
   if (!match && d.importedBillId) match = ctx.existing.find((e) => e.externalId === d.importedBillId) ?? null;
   // Gelen iade e-faturası (satış iadesi): içeri alınmışsa gider faturasının kimliğiyle (iki yoldan bir kez listelenir)
-  if (!verdict.ok && verdict.reason === SALES_RETURN) {
+  // Reddedilen (yanıtı "reddedildi" / "iade edildi") ya da içeri alınmadan arşivlenen iade e-faturası listelenmez, saklanan
+  // "ei:" girdisi de çıkar: gerçekleşmiş bir iade değil (öbür e-faturalarda olduğu gibi). İçeri alınmışsa gider faturası
+  // yolu listeler
+  const voided = d.answered || (d.archived && !d.importedBillId);
+  if (!verdict.ok && verdict.reason === SALES_RETURN && voided && !d.importedBillId) ctx.returnsDrop.add(key);
+  if (!verdict.ok && verdict.reason === SALES_RETURN && !voided) {
     const base = { id: d.importedBillId ?? key, date: d.date, amount: Math.abs(d.payable), invoiceNo: d.invoiceNo, senderBy: "einvoice" as const, eInvoiceId: d.eInvoiceId };
     const from = { supplier: d.supplier, taxNumber: cleanTaxNumber(d.supplierTaxNo) };
     noteReturn(ctx, "sales", salesReturnOf(ctx, base, from, { billId: d.importedBillId, eInvoiceId: d.eInvoiceId }));

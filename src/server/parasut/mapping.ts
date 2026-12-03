@@ -9,7 +9,7 @@
  * Fatura altı iskonto kalemlerin net tutarına oranla dağıtılır (birim maliyet doğru çıksın).
  */
 
-import { cleanTaxNumber, taxKey } from "@/app/panel/tedarikciler/logic";
+import { cleanTaxNumber, PLACEHOLDER_SUPPLIER_NAME, taxKey } from "@/app/panel/tedarikciler/logic";
 import { dateTR } from "@/lib/format";
 import { INVOICE_SOURCE_PHRASE } from "@/lib/import-labels";
 
@@ -115,25 +115,35 @@ export function isSalesReturn(d: Pick<BillDraft, "itemType" | "contactType" | "s
  */
 export type ReturnSender = "customer" | "supplier";
 
+/** Paraşüt'ün geçici adı ("Paraşüt tedarikçisi": ad okunamadı) kimseyle adından eşleşmez (supplierResolver gibi) */
+const isPlaceholderSupplier = (name: string) => supplierKey(name) === supplierKey(PLACEHOLDER_SUPPLIER_NAME);
+
 /**
  * Panelde bu göndericinin (vergi no ya da aynı ad: supplierKey) bir faturası var mı: Tedarikçiler'de kartı olmayan ama
- * bizim alış yaptığımız firma da tedarikçidir (EA-9.4; kart elle açılır, kartsız tedarikçi olağan). `self`: iadenin
- * kendisi (daha önce gider olarak alınmışsa panelde durabilir) sayılmaz
+ * bizim alış yaptığımız firma da tedarikçidir (EA-9.4; kart elle açılır, kartsız tedarikçi olağan). Sayılmayanlar:
+ * - `self`: iadenin kendisi (daha önce gider olarak alınmışsa panelde durabilir);
+ * - eksi tutarlı kayıt (daha önce gider olarak alınmış ya da elle girilmiş bir iade): alış değil;
+ * - Paraşüt'ün geçici adı ("Paraşüt tedarikçisi") ad eşleşmesinde iki yanda da;
+ * - ad aynı ama iki yanda da geçerli ve farklı vergi no (VKN / TCKN; taxKey): aynı adlı başka firma.
  */
 export function invoicedFrom(
   from: { supplier: string; taxNumber: string | null },
-  existing: readonly (Pick<ExistingInvoice, "externalId" | "supplier" | "supplierTaxNumber"> & { eInvoiceId?: string | null })[],
+  existing: readonly (Pick<ExistingInvoice, "externalId" | "supplier" | "supplierTaxNumber"> & { eInvoiceId?: string | null; payable?: number })[],
   self: { billId?: string | null; eInvoiceId?: string | null } = {},
 ): boolean {
   const tax = taxKey(from.taxNumber);
-  const name = supplierKey(from.supplier);
+  const name = isPlaceholderSupplier(from.supplier) ? "" : supplierKey(from.supplier);
   if (tax === null && !name) return false;
-  return existing.some(
-    (e) =>
-      !(self.billId && e.externalId === self.billId) &&
-      !(self.eInvoiceId && e.eInvoiceId === self.eInvoiceId) &&
-      ((tax !== null && taxKey(e.supplierTaxNumber) === tax) || (Boolean(name) && supplierKey(e.supplier) === name)),
-  );
+  return existing.some((e) => {
+    if (self.billId && e.externalId === self.billId) return false;
+    if (self.eInvoiceId && e.eInvoiceId === self.eInvoiceId) return false;
+    if ((e.payable ?? 0) < 0) return false;
+    const eTax = taxKey(e.supplierTaxNumber);
+    if (tax !== null && eTax === tax) return true;
+    if (!name || isPlaceholderSupplier(e.supplier)) return false;
+    if (tax !== null && eTax !== null) return false;
+    return supplierKey(e.supplier) === name;
+  });
 }
 
 export function salesReturnSender(d: { siteProducts?: boolean; contactType?: string | null; knownSupplier: boolean }): ReturnSender {

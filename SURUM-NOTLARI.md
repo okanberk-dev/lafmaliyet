@@ -4,12 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.19.1 (3 Aralık 2026)
+## 0.20.0 (3 Aralık 2026)
 
 **Paraşüt: gelen iade e-faturaları**
-- laffogato.net'in e-Fatura kestiği bir şirket malı iade edip iade e-faturası keserse panel onu eskisi gibi gider ve indirilecek KDV saymaz; Paraşüt sayfasındaki satış iadesi notu artık ciro ve satış KDV'sinin sitedeki siparişin iadesiyle düştüğünü, siparişin sitede iade edildiğinin kontrol edilmesi gerektiğini söylüyor. Panel tutarı ayrıca düşmez (iki kez düşmesin).
-- İade e-faturası Tedarikçiler'de kartı olan ya da panelde faturası bulunan bir firmadan geldiyse Paraşüt sayfasında ayrı bir uyarı çıkar ("Tedarikçiden N iade e-faturası geldi, gider sayılmadı"): satış iadesi mi tedarikçinin alacağı mı muhasebecinizle kontrol edin; alıştan düşülecekse Faturalar'a eksi tutarla girin, girilince uyarı kalkar. Panel bu tutarı kendiliğinden hiçbir yere yazmaz; var olan kayıtlar ve rakamlar değişmedi.
-- Paraşüt'te sonradan içeri alınan iade e-faturası Paraşüt sayfasında ve eşitleme özetinde artık iki kez sayılmıyor.
+- laffogato.net'in e-Fatura kestiği bir şirket malı iade edip iade e-faturası keserse panel onu eskisi gibi gider ve indirilecek KDV saymaz, tutarı ciroya da yazmaz. Paraşüt sayfasındaki satış iadesi notu artık açıkça söylüyor: site satışıysa siparişin sitede iade edildiğini kontrol edin (ciro ve satış KDV'si sitedeki iadeyle düşer); kafe satışıysa ciro bu belgeyle değişmez, muhasebecinizle kontrol edin.
+- İade e-faturası Tedarikçiler'de kartı olan ya da panelde faturası bulunan bir firmadan geldiyse Paraşüt sayfasında ayrı bir uyarı çıkar ("Tedarikçiden N iade e-faturası geldi, gider sayılmadı"). Muhasebecinizle kontrol edin: Faturalar'a eksi tutarlı fatura yalnız mal gerçekten tedarikçiye geri verildiyse girilir (girilince uyarı kalkar); yapılacak bir şey yoksa satırdaki "Kapat" ile listeden çıkarın (yöneticiler; geri alınabilir, işlem geçmişine yazılır). Reddedilen ya da arşivlenen iade e-faturası bu uyarıda görünmez. Aynı adlı ama vergi numarası farklı firmalar ve Paraşüt'ün adı okunamayan kayıtları ("Paraşüt tedarikçisi") tedarikçi sayılmaz. Panel bu tutarı kendiliğinden hiçbir yere yazmaz; var olan kayıtlar ve rakamlar değişmedi.
+- Paraşüt'te sonradan içeri alınan ya da silinip yeniden içeri alınan iade e-faturası Paraşüt sayfasında ve eşitleme özetinde artık iki kez sayılmıyor.
+
 ## 0.19.0 (3 Aralık 2026)
 
 **Genel bakış**

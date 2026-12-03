@@ -25,6 +25,21 @@ elle incelenir; satış carisinin iadesi için tutar tahmin edilip ciroya yazıl
 **Açık kalan:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış İADE eksi gider yazılır (eski
 davranış; içeri alınmamışsa e-fatura yolu yakalar). Var olan kayıtlara dokunulmadı; PR açıklamasında salt okur tespit sorgusu.
 docs/PARASUT.md notu #294'ten sonra. Testler `tests/parasut-iade.test.ts`, `tests/parasut-esitleme-db.test.ts`.
+
+**Bağımsız inceleme sonrası (sürüm 0.20.0, yeni uyarı özellik sayıldı):** (1) tedarikçiden gelen iade uyarısı yalnız eksi faturayla
+kapanıyordu (gideri ve indirilecek KDV'yi eksik gösteren girişe iterdi): satıra "Kapat" eklendi (`dismissSupplierReturn`, yönetici,
+`logActivity`; `parasut.returns` girdisinde `dismissedAt` / `dismissedBy`, `mergeReturns` korur, göç yok), metin eksi faturanın yalnız
+mal gerçekten tedarikçiye geri verildiyse girileceğini söyler; reddedilen (`answered`) ve içeri alınmadan arşivlenen İADE e-faturası
+listelenmez, saklanan `ei:` girdisi `drop` ile çıkar (`shouldImportEInvoice`'ın sırası değişmedi; muhasebe aynı). (2) `invoicedFrom`:
+iki yanda geçerli ve farklı vergi no (taxKey) varken ad eşleşmesi sayılmaz, "Paraşüt tedarikçisi" adından eşleşmez, eksi tutarlı kayıt
+alış sayılmaz. (3) `returnKeys`: aynı belge e-fatura kimliği ya da tam numara + tarih + tutarla (GİB portalı numarası hariç) tek
+girdi; yeniden içeri alınan gider faturası iki kat tutar göstermez. (5) satış iadesi notu: site satışında siparişin sitede iade
+edildiği kontrol edilir, kafe satışında ciro bu belgeyle değişmez; içeri alınmamış e-fatura için "gider listesine düşer" denmez.
+Liste yazımı satır kilidiyle (`updateReturnLog`; eşitleme ile "Kapat" birbirini ezmez).
+**Açık kalan (izleme):** `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli ve farklı vergi nosuyla
+çelişse de tedarikçi sayar (yalnız `invoicedFrom`'a kural kondu); kartın vergi nosunu `CardOf` döndürmüyor, ayrı iş. Satış carisi
+girdisinde gönderen saklanmadığı için yinelenen belge kimliği gönderensiz (numara + tarih + tutar). İncelemenin 4, 6, 7, 8. maddeleri
+bu turda düzeltilmedi; ayrıntısı inceleme notunda.
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel

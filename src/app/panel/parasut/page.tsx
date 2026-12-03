@@ -312,9 +312,10 @@ async function ParasutContent() {
         categories={INVOICE_CATEGORIES}
         returns={{
           sales: { count: customerReturns.length, total: customerReturns.reduce((a, e) => a + e.amount, 0) },
-          // Tedarikçiden gelen iade e-faturası: Faturalar'a eksi tutarla girilince listede kalmaz (tedarikçiye iadeyle aynı)
+          // Tedarikçiden gelen iade e-faturası: Faturalar'a eksi tutarla girilince (mal gerçekten tedarikçiye geri verildiyse;
+          // tedarikçiye iadeyle aynı kural) ya da yönetici "Kapat" deyince (bir şey yapılmayacak) listede kalmaz
           fromSupplier: returnLog.sales
-            .filter((e) => fromSupplier(e) && !supplierReturnEntered(e, negatives))
+            .filter((e) => fromSupplier(e) && !e.dismissedAt && !supplierReturnEntered(e, negatives))
             .map((e) => ({ id: e.id, date: e.date, amount: e.amount, invoiceNo: e.invoiceNo, supplier: e.supplier ?? "Tedarikçi" })),
           // Faturalar'a eksi tutarla girilmiş tedarikçi iadesi listede kalmaz
           supplier: returnLog.supplier

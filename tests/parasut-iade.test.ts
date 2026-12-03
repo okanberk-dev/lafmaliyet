@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { eInvoiceToDraft, isSupplierReturn, shouldImportEInvoice } from "../src/server/parasut/einvoice";
 import type { Resource } from "../src/server/parasut/jsonapi";
 import { billToDraft, customerContactBill, invoicedFrom, isSalesReturn, SALES_RETURN, salesReturnSender, shouldImport } from "../src/server/parasut/mapping";
-import { fromSupplier, mergeReturns, parseReturnLog, preferBillSender, salesReturnEntry, supplierReturnEntered } from "../src/server/parasut/returns";
+import { dismissReturn, fromSupplier, mergeReturns, parseReturnLog, preferBillSender, returnKeys, salesReturnEntry, supplierReturnEntered } from "../src/server/parasut/returns";
 
 /** Sitenin bir siparişinin iadesi: Paraşüt'te satış faturasından "İade oluştur" (gider listesine düşer) */
 function siteRefund(over: { itemType?: string; accountType?: string; code?: string; eDoc?: Record<string, unknown> } = {}) {
@@ -306,4 +306,96 @@ test("EA-9.4: içeri alınan iade e-faturası ei: girdisinin yerini alır, yeni 
   const run3 = mergeReturns(legacy, { sales: [bill], supplier: [] }, opts2);
   assert.deepEqual(run3.log.sales.map((e) => [e.id, e.seenAt]), [["5001", "2026-11-10T05:00:00.000Z"]]);
   assert.equal(run3.fresh.sales, 0);
+});
+
+// İnceleme (EA-9.4): ad eşleşmesi yanlış tedarikçi saymasın
+test("EA-9.4: invoicedFrom: farklı geçerli vergi no, Paraşüt'ün geçici adı ve eksi kayıt tedarikçi yapmaz", () => {
+  const SUTAS_VKN = "7810030532";
+  const OTHER_VKN = "4000000004"; // geçerli, başka firma
+  const existing = [{ externalId: "4001", supplier: "ÖRNEK GIDA A.Ş.", supplierTaxNumber: SUTAS_VKN, eInvoiceId: null, payable: 1100 }];
+  // Aynı ad, iki yanda da geçerli ve farklı vergi no: aynı adlı başka firma
+  assert.equal(invoicedFrom({ supplier: "Örnek Gıda", taxNumber: OTHER_VKN }, existing), false);
+  // Aynı ad, bir yanda vergi no yok ya da geçersiz: ad yeter
+  assert.equal(invoicedFrom({ supplier: "Örnek Gıda", taxNumber: null }, existing), true);
+  assert.equal(invoicedFrom({ supplier: "Örnek Gıda", taxNumber: "1234567891" }, existing), true, "kontrol hanesi tutmayan no ayırmaz");
+  assert.equal(invoicedFrom({ supplier: "Örnek Gıda", taxNumber: OTHER_VKN }, [{ ...existing[0], supplierTaxNumber: null }]), true);
+  // Aynı vergi no, ad farklı: tedarikçi
+  assert.equal(invoicedFrom({ supplier: "Başka Ad", taxNumber: SUTAS_VKN }, existing), true);
+  // Paraşüt'ün geçici adı ("Paraşüt tedarikçisi") adından kimseyle eşleşmez
+  const placeholder = [{ externalId: "4002", supplier: "Paraşüt tedarikçisi", supplierTaxNumber: null, eInvoiceId: null, payable: 500 }];
+  assert.equal(invoicedFrom({ supplier: "Paraşüt tedarikçisi", taxNumber: null }, placeholder), false);
+  assert.equal(invoicedFrom({ supplier: "Paraşüt tedarikçisi", taxNumber: null }, existing), false);
+  assert.equal(invoicedFrom({ supplier: "Paraşüt tedarikçisi", taxNumber: SUTAS_VKN }, existing), true, "vergi nosuyla yine tanınır");
+  // Eksi tutarlı kayıt (daha önce gider olarak alınmış bir iade) alış değil
+  const refundOnly = [{ externalId: "4003", supplier: "Ayşe Ticaret", supplierTaxNumber: null, eInvoiceId: null, payable: -600 }];
+  assert.equal(invoicedFrom({ supplier: "Ayşe Ticaret", taxNumber: null }, refundOnly), false);
+  assert.equal(invoicedFrom({ supplier: "Ayşe Ticaret", taxNumber: null }, [...refundOnly, { ...refundOnly[0], externalId: "4004", payable: 900 }]), true);
+});
+
+// İnceleme (EA-9.4): Paraşüt'te silinip yeniden içeri alınan iade yeni gider faturası kimliğiyle gelir
+test("EA-9.4: yeniden içeri alınan iade (yeni kimlik) tek satır: e-fatura kimliği ya da tam numara + tarih + tutar", () => {
+  const opts1 = { now: "2026-11-16T05:00:00.000Z", cutoff: "2026-07-20" };
+  const opts2 = { now: "2026-11-17T05:00:00.000Z", cutoff: "2026-07-20" };
+  const base = { date: "2026-11-15", amount: 1200, invoiceNo: "ABC2026000000811", senderBy: "bill" as const };
+  // Aynı e-fatura, yeni gider faturası kimliği
+  const run1 = mergeReturns({ sales: [], supplier: [] }, { sales: [salesReturnEntry({ ...base, id: "5001", eInvoiceId: "811" }, "customer")], supplier: [] }, opts1);
+  const run2 = mergeReturns(run1.log, { sales: [salesReturnEntry({ ...base, id: "5002", eInvoiceId: "811" }, "customer")], supplier: [] }, opts2);
+  assert.deepEqual(run2.log.sales.map((e) => [e.id, e.seenAt]), [["5002", opts1.now]]);
+  assert.equal(run2.fresh.sales, 0);
+  // E-fatura bağı okunamadı (eInvoiceId yok): tam numara, tarih ve tutar aynı
+  const n1 = mergeReturns({ sales: [], supplier: [] }, { sales: [salesReturnEntry({ ...base, id: "6001" }, "customer")], supplier: [] }, opts1);
+  const n2 = mergeReturns(n1.log, { sales: [salesReturnEntry({ ...base, id: "6002", invoiceNo: "abc-2026000000811" }, "customer")], supplier: [] }, opts2);
+  assert.deepEqual(n2.log.sales.map((e) => e.id), ["6002"]);
+  assert.equal(n2.fresh.sales, 0);
+  // Tutar ya da tarih farklı: başka iade
+  assert.equal(mergeReturns(n1.log, { sales: [salesReturnEntry({ ...base, id: "6003", amount: 1300 }, "customer")], supplier: [] }, opts2).log.sales.length, 2);
+  assert.equal(mergeReturns(n1.log, { sales: [salesReturnEntry({ ...base, id: "6003", date: "2026-11-14" }, "customer")], supplier: [] }, opts2).log.sales.length, 2);
+  // GİB portalının numarası mükellefler arasında çakışır: kimlik sayılmaz
+  assert.deepEqual(returnKeys({ id: "7001", invoiceNo: "GIB2026000000001", date: "2026-11-15", amount: 100 }), []);
+  const g1 = mergeReturns({ sales: [], supplier: [] }, { sales: [salesReturnEntry({ ...base, id: "7001", invoiceNo: "GIB2026000000001" }, "customer")], supplier: [] }, opts1);
+  assert.equal(mergeReturns(g1.log, { sales: [salesReturnEntry({ ...base, id: "7002", invoiceNo: "GIB2026000000001" }, "customer")], supplier: [] }, opts2).log.sales.length, 2);
+  // Aynı çalışmada iki kimlik birden (eski ve yeni gider faturası): tek satır, bir kez yeni
+  const both = mergeReturns(
+    { sales: [], supplier: [] },
+    { sales: [salesReturnEntry({ ...base, id: "5001", eInvoiceId: "811" }, "supplier", { supplier: "SÜTAŞ A.Ş.", taxNumber: "7810030532" }), salesReturnEntry({ ...base, id: "5002", eInvoiceId: "811" }, "supplier", { supplier: "SÜTAŞ A.Ş.", taxNumber: "7810030532" })], supplier: [] },
+    opts1,
+  );
+  assert.deepEqual(both.log.sales.map((e) => e.id), ["5002"]);
+  assert.deepEqual([both.fresh.sales, both.freshFromSupplier], [1, 1]);
+});
+
+test("EA-9.4: reddedilen / arşivlenen iade e-faturası (drop) saklanan listeden de çıkar", () => {
+  const who = { supplier: "SÜTAŞ A.Ş.", taxNumber: "7810030532" };
+  const e = salesReturnEntry({ id: "ei:831", date: "2026-11-15", amount: 600, invoiceNo: null, senderBy: "einvoice", eInvoiceId: "831" }, "supplier", who);
+  const run1 = mergeReturns({ sales: [], supplier: [] }, { sales: [e], supplier: [] }, { now: "2026-11-16T05:00:00.000Z", cutoff: "2026-07-20" });
+  assert.equal(run1.log.sales.length, 1);
+  const run2 = mergeReturns(run1.log, { sales: [], supplier: [] }, { now: "2026-11-17T05:00:00.000Z", cutoff: "2026-07-20", drop: ["ei:831"] });
+  assert.deepEqual(run2.log.sales, []);
+  // Aynı çalışmada görülse de yazılmaz
+  const run3 = mergeReturns({ sales: [], supplier: [] }, { sales: [e], supplier: [] }, { now: "2026-11-16T05:00:00.000Z", cutoff: "2026-07-20", drop: ["ei:831"] });
+  assert.deepEqual([run3.log.sales.length, run3.fresh.sales, run3.freshFromSupplier], [0, 0, 0]);
+});
+
+test("EA-9.4: Kapat yalnız tedarikçiden gelen iadede; geri alınır, eşitleme korur", () => {
+  const opts = { now: "2026-11-16T05:00:00.000Z", cutoff: "2026-07-20" };
+  const who = { supplier: "SÜTAŞ A.Ş.", taxNumber: "7810030532" };
+  const sup = salesReturnEntry({ id: "ei:851", date: "2026-11-15", amount: 600, invoiceNo: null, senderBy: "einvoice", eInvoiceId: "851" }, "supplier", who);
+  const cus = salesReturnEntry({ id: "ei:852", date: "2026-11-15", amount: 700, invoiceNo: null }, "customer");
+  const { log } = mergeReturns({ sales: [], supplier: [] }, { sales: [sup, cus], supplier: [] }, opts);
+  const by = { name: "Okan", at: "2026-11-16T09:00:00.000Z" };
+  assert.equal(dismissReturn(log, "ei:852", by), null, "satış carisinin iadesi kapatılmaz");
+  assert.equal(dismissReturn(log, "ei:yok", by), null);
+  const d = dismissReturn(log, "ei:851", by)!;
+  assert.deepEqual([d.entry.dismissedAt, d.entry.dismissedBy], [by.at, "Okan"]);
+  assert.equal(log.sales.find((e) => e.id === "ei:851")!.dismissedAt, undefined, "saklanan liste değişmeden kopyalanır");
+  // Sonraki eşitleme (aynı belge, e-fatura yolu ya da içeri alınınca gider faturası yolu) Kapat'ı korur
+  const again = mergeReturns(d.log, { sales: [sup], supplier: [] }, { ...opts, now: "2026-11-17T05:00:00.000Z" });
+  assert.equal(again.log.sales.find((e) => e.id === "ei:851")!.dismissedBy, "Okan");
+  const imported = salesReturnEntry({ id: "5851", date: "2026-11-15", amount: 600, invoiceNo: null, senderBy: "bill", eInvoiceId: "851" }, "supplier", who);
+  const after = mergeReturns(d.log, { sales: [imported], supplier: [] }, { ...opts, now: "2026-11-17T05:00:00.000Z" });
+  assert.deepEqual(after.log.sales.map((e) => [e.id, e.dismissedAt ?? null]), [["5851", by.at], ["ei:852", null]]);
+  // Geri al
+  const undo = dismissReturn(d.log, "ei:851", null)!;
+  assert.equal("dismissedAt" in undo.entry, false);
+  assert.equal("dismissedBy" in undo.entry, false);
 });
