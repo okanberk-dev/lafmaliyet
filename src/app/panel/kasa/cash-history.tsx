@@ -1,7 +1,7 @@
 "use client";
 
 import { Camera, CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Pencil, RotateCw, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { MonthPicker } from "@/components/panel/month-picker";
@@ -17,12 +17,9 @@ import {
   diffKind,
   diffText,
   historyOf,
-  lastRevision,
   nextCheckOf,
   reportNo,
   unreceiptedLabel,
-  whatsappLink,
-  whatsappText,
   type CarryCheck,
   type CashReportExtras,
   type CashRevisionRow,
@@ -34,7 +31,7 @@ import type { SheetCashOutRow } from "@/lib/cash-outs";
 import { okcHasFigures } from "@/lib/okc-z";
 import { IMPORTED_LABEL, type CashMonthTotals, type ImportedDayView } from "@/lib/kasa-gunden-gune";
 import { longDateTR } from "@/lib/reminders";
-import { deleteCashReport, resendCashReportEmail } from "@/server/actions/cash-report";
+import { cashReportWhatsapp, deleteCashReport, resendCashReportEmail } from "@/server/actions/cash-report";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
 import type { CashPhotoDTO } from "@/server/data/cash-photos";
 import type { CashReportDTO } from "@/server/data/cash-reports";
@@ -76,7 +73,6 @@ export function CashHistory({
   nextHref,
   days,
   totals,
-  whatsappPhone,
   photos = {},
   cashOuts = {},
   carry = {},
@@ -116,7 +112,6 @@ export function CashHistory({
   nextHref: string | null;
   days: { date: string; report: CashReportDTO | null }[];
   totals: CashMonthTotals;
-  whatsappPhone: string | null;
   photos?: CashHistoryPhotos;
   /** Günlerin kasadan çıkanları (tarihe göre): yalnız adı, tutarı ve fişi (sheetCashOutsByDate; kategori adı gelmez) */
   cashOuts?: Record<string, SheetCashOutRow[]>;
@@ -183,21 +178,24 @@ export function CashHistory({
 
   const openCarry = open ? (carry[open.date] ?? null) : null;
   const openNext = open ? nextCheckOf(checks, open.date) : null;
-  const wa = open
-    ? whatsappLink(
-        whatsappText(open, {
-          by: open.submittedByName,
-          revision: open.revision,
-          branchName: branch?.name ?? null,
-          ...photos[open.id]?.extras,
-          countedBy: open.countedByName,
-          carry: openCarry,
-          next: openNext,
-          changes: lastRevision(open, revisions[open.id] ?? [])?.changes ?? null,
-        }),
-        whatsappPhone,
-      )
-    : null;
+  // WhatsApp metni sunucuda, Kasa sayfasının "WhatsApp ile gönder"iyle aynı işlevden (TUT-1; src/server/cash/whatsapp.ts):
+  // zayi ve ikram, fotoğraflar, açılış ↔ devir, kör kasa kuralı aynı. Gün açılınca hazırlanır; bağlantı tıklamadan önce
+  // hazır olsun (telefonda beklemeden sonra açılan pencereyi tarayıcı engeller)
+  const [wa, setWa] = useState<{ key: string; link: string } | null>(null);
+  const waKey = open ? `${open.id}:${open.revision}` : null;
+  useEffect(() => {
+    if (!open || !waKey) return;
+    let live = true;
+    void cashReportWhatsapp(open.date, open.branchId).then((res) => {
+      if (live && res.ok) setWa({ key: waKey, link: res.data.link });
+    });
+    return () => {
+      live = false;
+    };
+    // Rapor (kimliği ve sürümü) değişince yeniden
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waKey]);
+  const waLink = wa && wa.key === waKey ? wa.link : null;
   const openPhotos = open ? photos[open.id] : undefined;
   const dayHref = (date: string) => `/panel/kasa?gun=${date}${branch ? `&sube=${encodeURIComponent(branch.id)}` : ""}`;
 
@@ -400,10 +398,16 @@ export function CashHistory({
                 {readOnly ? null : <Pencil size={15} />} {readOnly ? "Günü aç" : "Düzenle"}
               </ButtonLink>
             ) : null}
-            {wa ? (
-              <a href={wa} target="_blank" rel="noopener noreferrer" className={buttonClass("accent")}>
-                <MessageCircle size={16} /> WhatsApp
-              </a>
+            {open ? (
+              waLink ? (
+                <a href={waLink} target="_blank" rel="noopener noreferrer" className={buttonClass("accent")}>
+                  <MessageCircle size={16} /> WhatsApp
+                </a>
+              ) : (
+                <Button variant="accent" disabled>
+                  <MessageCircle size={16} /> WhatsApp
+                </Button>
+              )
             ) : null}
           </>
         }

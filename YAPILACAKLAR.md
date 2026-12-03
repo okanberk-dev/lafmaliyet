@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
+- **TUT-1 PR-1 + PR-2 (panel): WhatsApp metni tek kaynak ve bayat bilgiler** (3 Aralık; dal `tut1-panel-whatsapp-bayat`; sürüm 0.19.1;
+  docs/planlar/tut-1-tutarlilik.md F1, F2, F4, F5, F12, F14, F15): sunucuda tek işlev `src/server/cash/whatsapp.ts` (Günden güne,
+  kayıtlı rapor yolu, kaydın yanıtı), Günden güne'de Zayi & ikram; AsilPOS gününde "Yazarkasa Z raporu" ve fotoğraf adları; asistanın
+  "Tuzla eski kasada" bilgisi, e-postalarda yedek "Marina" adı, Teslim defteri metni. **Sonraki:** kasada "WhatsApp için kopyala" bu
+  biçime (kasa PR-3), PR-6 panel payı (geride kalan kasa uyarısı), PR-7 (tahmini stok şube başına).
 - **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
   maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de
   yöneticide en önemli 3'ün kısa hâli. Saf hesap `src/lib/calc/icgoruler.ts` (eşikler tek yerde `ICGORU_ESIK`), yükleyici `src/server/data/icgoruler.ts`

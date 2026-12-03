@@ -103,6 +103,21 @@ yazın." Unutulan dünü sonradan girmek serbesttir. Daha eski bir günü yalnı
 "güncellendi" diye işaretlenir ve önceki hâli saklanır ([Düzeltmeler](#düzeltmeler)). Arada başkası göndermişse
 üzerine yazılmaz: sayfa yenilenip onun girdikleri görülür.
 
+## WhatsApp metni
+
+TUT-1 (sahibin isteği, 3 Aralık 2026: "her yerde aynı olsun"). Kayıtlı raporun WhatsApp metni **tek işlevden** gelir:
+saf `whatsappText` (`src/lib/cash-report.ts`), sunucuda `cashWhatsapp` (`src/server/cash/whatsapp.ts`). Kasa sayfasının
+"WhatsApp ile gönder" ve "Metni kopyala"sı sayfanın okuduğu verilerle aynı işlevi aynı kurallarla çağırır; Günden güne'nin
+WhatsApp düğmesi, kayıtlı raporun yolu (`cashReportWhatsapp`) ve kaydın yanıtı `cashWhatsapp`'ı kullanır. Böylece her
+yolda aynı bölümler, aynı sırayla: başlık (rapor numarası, birden çok kasa açıkken şube), tarih ve kişi, Z no, fotoğraflar,
+farklı yazılanlar, Z bölümü (AsilPOS gününde "AsilPOS gün sonu (Z)"), kasa (nakit), kart ya da yazarkasa Z bölümü,
+kasadan çıkanlar, **Zayi & ikram**, not. Günden güne'deki eski kopyada Zayi & ikram yoktu. Tuzla ve Marina aynı kuraldan
+geçer; farklı olan yalnız veri ve cihaz (Marina'da Pavo'nun banka gün sonu, Tuzla'da Beko'nun yazarkasa Z'si). AsilPOS
+gününde fotoğraflar "gün sonu" ve "yazarkasa Z", yazarkasanın bölümü "Yazarkasa Z raporu" adıyla yazılır (eski kasa
+günlerinin metni değişmez). Personelin AsilPOS gününde metin sayımsızdır (kör kasa; iki şubede aynı). Kasadaki "WhatsApp
+için kopyala" bu biçime eşitlenir (kasa deposu, TUT-1 PR-3). `tests/whatsapp-tek-kaynak.test.ts` metnin başka yerde
+kurulmadığını denetler, `tests/whatsapp-kor.test.ts` altın metinleri sabitler.
+
 ## Rapor numarası ve yöneticinin rapor penceresi
 
 Sahibin kararı (4 Kasım 2026): her kasa raporunun numarası iş gününden, **KR-YYYYAAGG** (3 Kasım 2026 → `KR-20261103`;

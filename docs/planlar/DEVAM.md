@@ -9,6 +9,14 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## TUT-1 panel PR-1 + PR-2 (3 Aralık 2026): WhatsApp metni tek kaynak, bayat bilgiler (dal tut1-panel-whatsapp-bayat)
+
+Kayıtlı raporun WhatsApp metni sunucuda tek işlevden (`src/server/cash/whatsapp.ts`; Günden güne istemcide kendi kopyasını
+kuruyordu, Zayi & ikram eksikti). Hedef biçim panelin ayrıntılı metni (sahibe soru önerilenle: tek ve ayrıntılı); kasanın
+"WhatsApp için kopyala"sı kasa deposunda bu biçime eşitlenir (kasa-hatti-3'e örnek metin ortak notlarda
+`tut1-whatsapp-bicimi.md`). Asistanın ve belgelerin "Tuzla eski kasada" bilgisi düzeldi. Sıradaki panel payı: PR-6 (geride
+kalan kasa sürümü uyarısı), PR-7 (tahmini stok ve Kaçak raporu şube başına).
+
 ## AI1-a (2 Aralık 2026): Genel bakış'ta kurallı içgörüler, yapay zekâsız (dal ai1-icgoruler)
 
 Tanım `lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md` (Katman 1); belge [docs/ICGORULER.md](../ICGORULER.md); sürüm 0.18.0. Envanter: `insights.ts` Genel
