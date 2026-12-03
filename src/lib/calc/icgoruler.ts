@@ -22,6 +22,7 @@ import type { TillRow } from "@/lib/cash-month";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { dayRevenue } from "@/lib/cash-revenue";
 import { monthLabel, num, pct, tl } from "@/lib/format";
+import { kurus } from "@/lib/money";
 import { cellReader, comparePairs, diffText, mondayOf, pickKiyasDay, type KiyasBranch, type KiyasInput } from "@/lib/kiyas";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, dayMonthTR, shiftMonth } from "@/lib/reminders";
@@ -300,7 +301,7 @@ export function ikramOzeti(rows: readonly TillRow[], sube: KiyasBranch, switchDa
     gun += 1;
   }
   if (gun < e.enAzGun || !(gross > 0)) return null;
-  return { tutar: Math.round(off * 100) / 100, oran: off / gross, gun, from, to: date };
+  return { tutar: kurus(off), oran: off / gross, gun, from, to: date };
 }
 
 /** Ödenmez / ikram oranı içgörüsü */
@@ -378,7 +379,7 @@ export function kasaFarkiSerisi(gunler: readonly KasaFarkiGunu[], today: string)
     n += 1;
     toplam += sorted[i].cashDiff;
   }
-  return n ? { gun: n, toplam: Math.round(toplam * 100) / 100, son: last.date } : null;
+  return n ? { gun: n, toplam: kurus(toplam), son: last.date } : null;
 }
 
 export function kasaFarkiIcgorusu(g: { sube: IcgoruSube; onek: boolean }, s: KasaFarkiSerisi | null): Icgoru | null {

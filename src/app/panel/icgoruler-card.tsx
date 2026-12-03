@@ -1,12 +1,12 @@
 "use client";
 
-import { ChevronDown, ChevronRight, CircleAlert, Lightbulb, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, Lightbulb, TrendingDown, TrendingUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { TONE_TILE, type NoticeTone } from "@/components/ui/notice";
+import { TONE_ICON, TONE_TILE, type NoticeTone } from "@/components/ui/notice";
 import { ICGORU_ESIK, type Icgoru } from "@/lib/calc/icgoruler";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +15,10 @@ function look(x: Icgoru): { tone: NoticeTone; icon: ReactNode } {
   if (x.ton === "iyi") return { tone: "good", icon: <TrendingUp /> };
   const bad = x.onem === "yuksek";
   const down = x.tur === "ciro-hafta" || x.tur === "ciro-yil" || x.tur === "fis";
-  return { tone: bad ? "bad" : "warn", icon: down ? <TrendingDown /> : bad ? <CircleAlert /> : <TriangleAlert /> };
+  const tone: NoticeTone = bad ? "bad" : "warn";
+  // Uyarı ikonu ortak tondan (Notice ile aynı ikon; elle uyarı ikonu yazılmaz)
+  const ToneIcon = TONE_ICON[tone];
+  return { tone, icon: down ? <TrendingDown /> : <ToneIcon /> };
 }
 
 const ONEM_ETIKET = { yuksek: "Önemli", orta: "Dikkat", dusuk: "Bilgi" } as const;
