@@ -1,0 +1,494 @@
+import "server-only";
+
+import { createHash } from "node:crypto";
+
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+
+import { posEnv } from "@/lib/asilpos/env";
+import { envSyncSecret } from "@/lib/asilpos/request";
+import {
+  ANA_SUBE_ZAMAN_ENGELI,
+  fiyatHatasi,
+  fiyatOzeti,
+  gecerlilik,
+  hata,
+  kalemGorunumu,
+  kalemTutar,
+  parseUzaktanIstek,
+  SATIRSIZ_ENGELI,
+  SECENEK_ENGELI,
+  UZAKTAN_FIYAT_MAX_BODY,
+  UZAKTAN_FIYAT_RATE,
+  UZAKTAN_ISTEK_ISLENIYOR_MS,
+  UZAKTAN_ISTEK_SAKLAMA_MS,
+  UZAKTAN_ROLLERI,
+  uzaktanIstekKey,
+  uzaktanKisi,
+  yarin0500,
+  type KalemGirdisi,
+  type KalemGorunumu,
+  type KalemRef,
+  type UzaktanFiyat,
+  type UzaktanHata,
+  type UzaktanOku,
+} from "@/lib/asilpos/uzaktan-fiyat";
+import { verifySignature } from "@/lib/karaoke/signature";
+import { slotRows } from "@/lib/menu/sale-items";
+import { menuIsaret, posMenuKasaKey } from "@/lib/menu/pos-menu";
+import { UZAKTAN_PANEL_ANAHTARI_ENV, ISARET_ANAHTARI_MIN } from "@/lib/menu/isaret-tasiyici";
+import { branchPriceAt, branchSlotFacts, HOME_BRANCH_ID, OPTION_MENU_ITEM_IDS, rowsOf, type BranchPriceRule } from "@/lib/prices/branch";
+import { pushFailureOf } from "@/lib/prices/bulk";
+import type { SiteMenuItem } from "@/lib/site-menu/schema";
+import { fromMinor, toMinor } from "@/lib/site-menu/slot";
+import { logActivity } from "@/server/actions/log";
+import { resolvePosCaller } from "@/server/asilpos/branch";
+import { readMenuDurumu } from "@/server/asilpos/menu";
+import { createLimiter } from "@/server/auth/rate-limit";
+import { listBranches } from "@/server/branches";
+import { getDb, schema as s, type DB } from "@/server/db";
+import { writePanelBranchPrice } from "@/server/menu/sale-items";
+import { CHANGED_ERROR } from "@/server/prices/batch";
+import { writeBranchPrice } from "@/server/prices/branch-write";
+import { PriceChangedError, writeSalePrice } from "@/server/prices/write";
+import { lockMenu, readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
+import { UserError } from "@/server/user-error";
+
+/**
+ * AsilPOS Uzaktan'ın fiyat ucu `POST /api/asilpos/uzaktan/menu` (P7-a; docs/ASILPOS.md › Uzaktan'ın fiyat ucu; tasarım
+ * docs/planlar/k5-p7-tasarim.md §4). Uzaktan'ın bulutu panelin anahtarıyla (`ASILPOS_UZAKTAN_PANEL_SECRET`, menü işaretinin
+ * ters yönü) imzalı ister; kasa bu uca hiç gelmez (kasa anahtarıyla imzalı istek 403). Saf kurallar
+ * src/lib/asilpos/uzaktan-fiyat.ts.
+ *
+ * - `oku`: şubenin kalemleri; her kalemin şu anki fiyatı, kendi fiyatı mı, anı gelmemiş satırları ve özeti (`surum`).
+ * - `fiyat`: bir kalemin şubedeki fiyatı, Hemen ya da bir andan (ör. Yarın 05:00). Yazım panelin bugünkü çekirdekleriyle:
+ *   sitesiz (panel) kalemde her şubede (Tuzla dahil) panelin şube fiyatı satırı (`writePanelBranchPrice`, menü kilidi
+ *   altında); siteli kalemde ana şube dışı şubede önce sitenin şube fiyatı (`writeBranchPrice`); ana şubede (Tuzla) siteli
+ *   kalemin fiyatı tabandır: önce site, sonra panel (`writeSalePrice`, kaynak "Uzaktan'dan"), yalnız Hemen. Kim: panelin
+ *   kullanıcısının adı + " (Uzaktan)". Çekirdekler menü işaretini oynatır; kasa fiyatı bugünkü yollarla alır.
+ * - Yetki her istekte panelde yeniden denetlenir: `actor.email` etkin bir yönetici (`users.role = admin`) olmalı ve
+ *   Uzaktan'daki rolü sahip ya da yönetici. Uzaktan'a güvenilmez.
+ * - Çakışma: `surum` tutmazsa hiçbir şey yazılmaz (409 `stale` + güncel kalem); çekirdekler de okumadan sonraki değişikliği
+ *   yakalar (`expectFrom`, menü kilidi).
+ * - Aynı `requestId` (48 saat) ilk başarılı yanıtı aynen döner: zaman aşımından sonra "Tekrar dene" ikinci satır yazmaz.
+ */
+
+type Env = Readonly<Record<string, string | undefined>>;
+type Exec = Pick<DB, "execute">;
+
+export interface UzaktanIstegi {
+  method: string;
+  url: URL;
+  body: string;
+  timestamp: string | null;
+  signature: string | null;
+  contentLength?: string | null;
+}
+
+export interface UzaktanYaniti {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+const limiter = createLimiter(UZAKTAN_FIYAT_RATE);
+
+/** Sayacı sıfırlar (testler için) */
+export const uzaktanFiyatSayaciniSifirla = () => limiter.reset();
+
+/**
+ * Panelin anahtarları: şimdiki ve (geçerliyse) önceki. Şimdiki tanımsız ya da kısaysa `yok`; kasaların ortam anahtarıyla
+ * (ortak ya da eski tek kasa) aynıysa `gecersiz`. Şubelerin saklanan anahtarları istekte ayrıca denenir (aşağıda)
+ */
+export function panelAnahtarlari(env: Env = process.env): { durum: "yok" } | { durum: "gecersiz" } | { durum: "tamam"; anahtarlar: string[] } {
+  const simdiki = (env[UZAKTAN_PANEL_ANAHTARI_ENV] ?? "").trim();
+  if (simdiki.length < ISARET_ANAHTARI_MIN) return { durum: "yok" };
+  // Kasaların ortam anahtarları ve sitenin anahtarı: hiçbiriyle aynı olamaz
+  const kasa = new Set(
+    [posEnv("CLOUD_SECRET", env as Record<string, string | undefined>), envSyncSecret(env as Record<string, string | undefined>), env.KARAOKE_SYNC_SECRET].map((v) => (v ?? "").trim()).filter(Boolean),
+  );
+  if (kasa.has(simdiki)) return { durum: "gecersiz" };
+  const onceki = (env[`${UZAKTAN_PANEL_ANAHTARI_ENV}_ONCEKI`] ?? "").trim();
+  const gecerliOnceki = onceki.length >= ISARET_ANAHTARI_MIN && onceki !== simdiki && !kasa.has(onceki);
+  return { durum: "tamam", anahtarlar: gecerliOnceki ? [simdiki, onceki] : [simdiki] };
+}
+
+const yanit = (h: UzaktanHata): UzaktanYaniti => ({ status: h.status, body: h.body });
+
+/** İsteğin tamamı: imza, gövde, şube, kişi; sonra `oku` ya da `fiyat` */
+export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env: Env = process.env, now: Date = new Date()): Promise<UzaktanYaniti> {
+  if (req.method !== "POST") return yanit(hata(405, "Yalnız POST", "method_not_allowed"));
+  const anahtar = panelAnahtarlari(env);
+  if (anahtar.durum === "yok") return yanit(hata(503, `Uzaktan'ın fiyat ucu kapalı (${UZAKTAN_PANEL_ANAHTARI_ENV} tanımlı değil)`, "not_configured"));
+  if (anahtar.durum === "gecersiz") return yanit(hata(503, `${UZAKTAN_PANEL_ANAHTARI_ENV} bir kasa ya da sitenin anahtarıyla aynı olamaz`, "panel_key_invalid"));
+  if (Number(req.contentLength ?? "0") > UZAKTAN_FIYAT_MAX_BODY || Buffer.byteLength(req.body, "utf8") > UZAKTAN_FIYAT_MAX_BODY) return yanit(hata(413, "Gövde çok büyük", "too_large"));
+  const imza = { method: req.method, url: req.url, body: req.body, timestamp: req.timestamp, signature: req.signature, now: now.getTime() };
+  const panelinki = anahtar.anahtarlar.some((k) => verifySignature(k, imza));
+  // Kasanın anahtarıyla imzalı istek (ya da bir şubenin anahtarı panelinkiyle aynı): gövde okunmaz. Kasa fiyat yazamaz
+  const kasa = await resolvePosCaller(imza, db, env as Record<string, string | undefined>, now.getTime());
+  if (kasa.branchId !== null) return yanit(hata(403, "Bu uç yalnız AsilPOS Uzaktan'ın anahtarıyla", "forbidden"));
+  if (!panelinki) return yanit(hata(401, "İmza geçersiz", "unauthorized"));
+
+  const parsed = parseUzaktanIstek(req.body);
+  if (!parsed.ok) return yanit(parsed.hata);
+  const istek = parsed.istek;
+  const branch = (await listBranches(db)).find((b) => b.id === istek.branch && b.active && b.kind === "fiziksel");
+  if (!branch) return yanit(hata(400, "Şube açık bir şube değil", "invalid", { field: "branch" }));
+  if (!(UZAKTAN_ROLLERI as readonly string[]).includes(istek.actor.role)) return yanit(hata(403, "Fiyatı yalnız sahip ya da yönetici değiştirir", "not_admin"));
+  const [user] = await db
+    .select({ id: s.users.id, name: s.users.name })
+    .from(s.users)
+    .where(and(sql`lower(${s.users.email}) = ${istek.actor.email}`, eq(s.users.active, true), eq(s.users.role, "admin")))
+    .limit(1);
+  if (!user) return yanit(hata(403, "Bu e-posta Asil yönetim panelinde etkin bir yönetici değil: fiyat panelde yönetici olan kişiyle değişir", "not_admin"));
+
+  if (istek.op === "oku") return oku(db, istek, branch, now);
+  if (!limiter.hit(istek.actor.email, now.getTime())) return yanit(hata(429, "Çok sık fiyat değiştirildi; biraz sonra tekrar deneyin", "rate_limited", { retryAfter: 600 }));
+  return fiyat(db, istek, branch, { id: user.id, name: uzaktanKisi(user.name) }, now);
+}
+
+// ---------------------------------------------------------------- Okuma
+
+/** Ana şubede siteli kalemin satılıp satılmadığı sitenin kalemindedir; eski sitede (alan yok) yalnız ana şube */
+const siteSatiyor = (item: SiteMenuItem, branchId: string) => !item.archived && (item.branches ? item.branches.includes(branchId) : branchId === HOME_BRANCH_ID);
+
+/** Şubenin kalemleri (yazımın gördüğü kaynaklardan: siteli kalemde sitenin kopyası, sitesizde panelin satırları) */
+export async function subeKalemleri(db: DB, branchId: string, ref?: KalemRef): Promise<KalemGirdisi[]> {
+  const home = branchId === HOME_BRANCH_ID;
+  const [snapshot, prices, saleItems] = await Promise.all([
+    readSiteSnapshot(db),
+    readBranchPrices(db),
+    db
+      .select({ id: s.saleItems.id, name: s.saleItems.name, siteMenuId: s.saleItems.siteMenuId, menuRemovedAt: s.saleItems.menuRemovedAt })
+      .from(s.saleItems)
+      .where(isNull(s.saleItems.archivedAt)),
+  ]);
+  const bySite = new Map(saleItems.filter((i) => i.siteMenuId).map((i) => [i.siteMenuId!, i]));
+  const out: KalemGirdisi[] = [];
+
+  // Siteli kalemler: taban sitenin kalemi, satırlar sitenin (ana şubede satır yok: fiyat tabanın kendisi)
+  const siteItems = snapshot.items.filter((i) => siteSatiyor(i, branchId) && (!ref || kalemTutar(ref, { saleItemId: bySite.get(i.id)?.id ?? null, siteMenuId: i.id })));
+  const homeProducts = home && siteItems.length
+    ? await db
+        .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot })
+        .from(s.products)
+        .where(inArray(s.products.siteMenuId, siteItems.map((i) => i.id)))
+    : [];
+  for (const item of siteItems) {
+    const base = { priceMinor: item.priceMinor, priceMinorL: item.priceMinorL > 0 ? item.priceMinorL : 0 };
+    let engel: string | null = null;
+    if (!home && OPTION_MENU_ITEM_IDS.includes(item.id)) engel = SECENEK_ENGELI;
+    if (home && !slotRows(homeProducts.filter((p) => p.siteMenuId === item.id)).M) engel = SATIRSIZ_ENGELI;
+    out.push({
+      saleItemId: bySite.get(item.id)?.id ?? null,
+      siteMenuId: item.id,
+      ad: item.name,
+      base,
+      rows: home ? [] : rowsOf(prices.rows, item.id, branchId),
+      engel,
+      zamanEngeli: home ? ANA_SUBE_ZAMAN_ENGELI : null,
+    });
+  }
+
+  // Sitesiz (panel) kalemler: şubenin menüsünde, kaldırılmamış; taban panelin satırı, satırlar panelin
+  if (ref && ref.siteMenuId) return out;
+  const panelIds = saleItems.filter((i) => !i.siteMenuId && i.menuRemovedAt === null && (!ref || String(i.id) === ref.id)).map((i) => i.id);
+  if (!panelIds.length) return out;
+  const [members, products, rows] = await Promise.all([
+    db
+      .select({ saleItemId: s.saleItemBranches.saleItemId })
+      .from(s.saleItemBranches)
+      .where(and(eq(s.saleItemBranches.branchId, branchId), eq(s.saleItemBranches.onMenu, true), inArray(s.saleItemBranches.saleItemId, panelIds))),
+    db
+      .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, price: s.products.price, saleItemId: s.products.saleItemId })
+      .from(s.products)
+      .where(inArray(s.products.saleItemId, panelIds)),
+    db
+      .select({
+        saleItemId: s.saleItemBranchPrices.saleItemId,
+        priceMinor: s.saleItemBranchPrices.priceMinor,
+        priceMinorL: s.saleItemBranchPrices.priceMinorL,
+        effectiveFrom: s.saleItemBranchPrices.effectiveFrom,
+        createdBy: s.saleItemBranchPrices.createdBy,
+      })
+      .from(s.saleItemBranchPrices)
+      .where(and(eq(s.saleItemBranchPrices.branchId, branchId), inArray(s.saleItemBranchPrices.saleItemId, panelIds))),
+  ]);
+  const memberIds = new Set(members.map((m) => m.saleItemId));
+  for (const it of saleItems) {
+    if (!memberIds.has(it.id)) continue;
+    const slots = slotRows(products.filter((p) => p.saleItemId === it.id));
+    if (!slots.M) continue;
+    out.push({
+      saleItemId: it.id,
+      siteMenuId: null,
+      ad: it.name,
+      base: { priceMinor: toMinor(slots.M.price), priceMinorL: slots.L ? toMinor(slots.L.price) : 0 },
+      rows: rows
+        .filter((r) => r.saleItemId === it.id)
+        .map((r) => ({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: r.effectiveFrom.toISOString(), createdBy: r.createdBy })),
+      engel: null,
+      zamanEngeli: null,
+    });
+  }
+  return out;
+}
+
+/** Kasanın son raporu (menü ucunun sorgusundan: uyguladığı işaret ve kip); yoksa null */
+async function kasaRaporu(db: Exec, branchId: string): Promise<{ uygulanan: string | null; kip: string | null; at: string | null } | null> {
+  const rows = (await db.execute(sql`select value from integration_state where key = ${posMenuKasaKey(branchId)} limit 1`)) as unknown as { value: unknown }[];
+  const v = rows[0]?.value;
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  const str = (x: unknown) => (typeof x === "string" ? x : null);
+  return { uygulanan: str(o.uygulanan), kip: str(o.kip), at: str(o.at) };
+}
+
+async function isaretOf(db: Exec, branchId: string, now: Date): Promise<string> {
+  const d = await readMenuDurumu(db, branchId, now);
+  return menuIsaret(d.mark.n, d.p);
+}
+
+async function oku(db: DB, istek: UzaktanOku, branch: { id: string; name: string }, now: Date): Promise<UzaktanYaniti> {
+  const [kalemler, isaret, kasa] = await Promise.all([subeKalemleri(db, branch.id, istek.item), isaretOf(db, branch.id, now), kasaRaporu(db, branch.id)]);
+  const yarin = yarin0500(now);
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      v: 1,
+      branch: branch.id,
+      branchName: branch.name,
+      home: branch.id === HOME_BRANCH_ID,
+      now: now.toISOString(),
+      isaret,
+      kasa,
+      yarin0500: yarin.iso,
+      yarin0500Etiket: yarin.etiket,
+      items: kalemler.map((k) => kalemGorunumu(k, now)).sort((a, b) => a.ad.localeCompare(b.ad, "tr")),
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Yazım
+
+/** İsteğin özeti (aynı `requestId` başka bir gövdeyle gelirse yeniden kullanılmaz) */
+const govdeOzeti = (istek: UzaktanFiyat) => createHash("sha256").update(JSON.stringify([istek.branch, istek.actor.email, istek.item, istek.set, istek.effectiveFrom ?? null, istek.surum, istek.tabanOnay ?? false])).digest("hex");
+
+type IstekKaydi = { durum: "isleniyor"; ozet: string; at: string } | { durum: "tamam"; ozet: string; at: string; yanit: UzaktanYaniti };
+
+/**
+ * İstek kimliğini sahiplenir: yeni ise `yeni`; aynı gövdeyle tamamlanmışsa saklanan yanıt; işleniyorsa ya da başka gövdeyle
+ * kullanılmışsa 409. İki dakikadan eski "işleniyor" (çöken istek) devralınır. 48 saatten eski kayıtlar bu sırada silinir
+ */
+async function istegiSahiplen(db: Exec, istek: UzaktanFiyat, now: Date): Promise<{ yeni: true } | { yeni: false; yanit: UzaktanYaniti }> {
+  const key = uzaktanIstekKey(istek.requestId);
+  const ozet = govdeOzeti(istek);
+  await db.execute(sql`delete from integration_state where key like 'uzaktan_fiyat:%' and updated_at < ${new Date(now.getTime() - UZAKTAN_ISTEK_SAKLAMA_MS).toISOString()}::timestamptz`);
+  const kayit = JSON.stringify({ durum: "isleniyor", ozet, at: now.toISOString() });
+  const eski = new Date(now.getTime() - UZAKTAN_ISTEK_ISLENIYOR_MS).toISOString();
+  const rows = (await db.execute(sql`
+    insert into integration_state (key, value) values (${key}, ${kayit}::jsonb)
+    on conflict (key) do update set value = excluded.value, updated_at = now()
+      where integration_state.value ->> 'durum' = 'isleniyor' and integration_state.value ->> 'ozet' = ${ozet} and (integration_state.value ->> 'at') < ${eski}
+    returning key`)) as unknown as { key: string }[];
+  if (rows.length) return { yeni: true };
+  const cur = (await db.execute(sql`select value from integration_state where key = ${key}`)) as unknown as { value: IstekKaydi }[];
+  const v = cur[0]?.value;
+  if (!v) return istegiSahiplen(db, istek, now);
+  if (v.ozet !== ozet) return { yeni: false, yanit: yanit(hata(409, "Bu istek kimliği başka bir değişiklikte kullanıldı", "duplicate")) };
+  if (v.durum === "tamam") return { yeni: false, yanit: v.yanit };
+  return { yeni: false, yanit: yanit(hata(409, "Bu değişiklik şu an yazılıyor; birkaç saniye sonra yeniden bakın", "in_progress")) };
+}
+
+async function istegiBitir(db: Exec, requestId: string, ozet: string | null, sonuc: UzaktanYaniti | null, now: Date): Promise<void> {
+  const key = uzaktanIstekKey(requestId);
+  if (!sonuc || !ozet) {
+    await db.execute(sql`delete from integration_state where key = ${key} and value ->> 'durum' = 'isleniyor'`);
+    return;
+  }
+  const value = JSON.stringify({ durum: "tamam", ozet, at: now.toISOString(), yanit: sonuc });
+  await db.execute(sql`update integration_state set value = ${value}::jsonb, updated_at = now() where key = ${key}`);
+}
+
+/** Yazım çekirdeğinin hatası → yanıt: siteye ulaşılamadı 502, site kapalı 503, okumadan sonra değişti 409, kural 422 */
+async function cekirdekHatasi(e: unknown, db: DB, branchId: string, ref: KalemRef, now: Date): Promise<UzaktanYaniti> {
+  if (!(e instanceof UserError)) throw e;
+  const guncel = async () => {
+    const k = (await subeKalemleri(db, branchId, ref))[0];
+    return k ? kalemGorunumu(k, now) : null;
+  };
+  if (e instanceof PriceChangedError || e.message === CHANGED_ERROR) return yanit(hata(409, "Fiyat panelde bu arada değişti; güncel fiyata bakıp yeniden deneyin", "stale", { item: await guncel() }));
+  const f = pushFailureOf(e);
+  if (f?.kind === "off") return yanit(hata(503, e.message, "not_configured"));
+  // Sitede bu arada değişti (sitenin 409 `stale`'i; panel kopyasını yeniledi): güncel kalemle
+  if (f?.kind === "http" && f.status === 409) return yanit(hata(409, e.message, "stale", { item: await guncel() }));
+  if (f && (f.kind === "network" || f.kind === "timeout" || (f.kind === "http" && (f.status >= 500 || f.status === 401 || f.status === 403 || f.status === 429)))) {
+    return yanit(hata(502, e.message, "site", { item: await guncel() }));
+  }
+  return yanit(hata(422, e.message, "rule"));
+}
+
+async function fiyat(db: DB, istek: UzaktanFiyat, branch: { id: string; name: string }, kisi: { id: number; name: string }, now: Date): Promise<UzaktanYaniti> {
+  const sahip = await istegiSahiplen(db, istek, now);
+  if (!sahip.yeni) return sahip.yanit;
+  let sonuc: UzaktanYaniti | null = null;
+  try {
+    sonuc = await yaz(db, istek, branch, kisi, now);
+    return sonuc;
+  } finally {
+    // Yalnız başarılı yanıt saklanır: hata (site kapalı, çakışma) aynı kimlikle yeniden denenebilir
+    const ok = sonuc && sonuc.status === 200 ? sonuc : null;
+    await istegiBitir(db, istek.requestId, ok ? govdeOzeti(istek) : null, ok, now).catch((e: unknown) => console.error("[asilpos uzaktan-fiyat] istek kaydı yazılamadı:", e instanceof Error ? e.message : e));
+  }
+}
+
+async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: string }, kisi: { id: number; name: string }, now: Date): Promise<UzaktanYaniti> {
+  const home = branch.id === HOME_BRANCH_ID;
+  const k = (await subeKalemleri(db, branch.id, istek.item))[0];
+  // Kasada açılmış (kaynağı boş) ürünün panelde karşılığı yok: fiyatı kasada değişir (kasanın `urun.duzenle`'si). Kasa bu ürünü
+  // panele göndermez; gönderirse de burada hiçbir şey yazılmaz (Marina'daki ikiz ürünler: yerel TEA ↔ siteli Tea)
+  if (!k) return yanit(hata(404, "Bu ürünün Asil yönetim panelinde bu şubede karşılığı yok (kasada açılmış ürün olabilir): fiyatı kasada değişir", "item_not_found"));
+  const gorunum = kalemGorunumu(k, now);
+  if (gorunum.surum !== istek.surum) return yanit(hata(409, "Fiyat panelde bu arada değişti; güncel fiyata bakıp yeniden deneyin", "stale", { item: gorunum }));
+  if (k.engel) return yanit(hata(422, k.engel, "rule"));
+  const sinir = fiyatHatasi(istek.set, gorunum.tekBoy);
+  if (sinir) return yanit(hata(422, sinir, "rule"));
+  const gec = gecerlilik(istek.effectiveFrom, now);
+  if (!gec.ok) return yanit(hata(422, gec.error, "rule"));
+  if (!gec.hemen && k.zamanEngeli) return yanit(hata(422, k.zamanEngeli, "home_timed"));
+
+  const set = { ...(istek.set.priceMinor !== undefined ? { M: fromMinor(istek.set.priceMinor) } : {}), ...(istek.set.priceMinorL !== undefined ? { L: fromMinor(istek.set.priceMinorL) } : {}) };
+  const t = Date.parse(gec.iso);
+  const onceki = branchPriceAt(k.base, k.rows, t);
+  const oncekiP = { priceMinor: onceki.priceMinor, priceMinorL: onceki.priceMinorL };
+  let sonraki = oncekiP;
+  let siteyeYazildi = false;
+  let degisti = true;
+
+  try {
+    if (!k.siteMenuId) {
+      // Sitesiz kalem: panelin şube fiyatı satırı (her şubede, Tuzla dahil); özet menü kilidi altında yeniden denetlenir
+      const w = await db.transaction(async (tx) => {
+        await lockMenu(tx);
+        const again = (await subeKalemleri(tx as unknown as DB, branch.id, istek.item))[0];
+        if (!again || kalemGorunumu(again, now).surum !== istek.surum) throw new PriceChangedError("Fiyat bu arada değişti", 0);
+        return writePanelBranchPrice(tx, { saleItemId: k.saleItemId!, branchId: branch.id, effectiveFrom: gec.iso, set, by: kisi.name, now });
+      });
+      if (w.kind === "none") degisti = false;
+      else sonraki = { priceMinor: toMinor(w.after.M), priceMinorL: toMinor(w.after.L) };
+    } else if (!home) {
+      // Siteli kalem, ana şube dışı: önce site (görülen değer: şubenin o andaki fiyatı)
+      const w = await writeBranchPrice(kisi, { siteMenuId: k.siteMenuId, branch: branch.id, effectiveFrom: gec.iso, set, expectFrom: { M: fromMinor(oncekiP.priceMinor), L: fromMinor(oncekiP.priceMinorL) } }, "fiyat değişmedi");
+      if (w.kind === "none") degisti = false;
+      else {
+        sonraki = { priceMinor: toMinor(w.after.M), priceMinorL: toMinor(w.after.L) };
+        siteyeYazildi = true;
+      }
+    } else {
+      const r = await tabanYaz(db, istek, k, kisi, oncekiP, branch);
+      if ("yanit" in r) return r.yanit;
+      degisti = r.degisti;
+      sonraki = r.sonraki;
+      siteyeYazildi = r.site;
+    }
+  } catch (e) {
+    return cekirdekHatasi(e, db, branch.id, istek.item, now);
+  }
+
+  const mesaj = fiyatOzeti({ sube: branch.name, ad: k.ad, hemen: gec.hemen, iso: gec.iso, onceki: oncekiP, sonraki });
+  if (degisti) await logActivity(kisi, "Uzaktan'dan fiyat", mesaj, { branchId: branch.id });
+  const fresh = (await subeKalemleri(db, branch.id, istek.item))[0];
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      degisti,
+      mesaj: degisti ? mesaj : `${branch.name} · ${k.ad}: şubenin o andaki fiyatı zaten bu`,
+      onceki: oncekiP,
+      sonraki,
+      effectiveFrom: gec.iso,
+      hemen: gec.hemen,
+      siteyeYazildi,
+      isaret: await isaretOf(db, branch.id, new Date()),
+      item: fresh ? kalemGorunumu(fresh, now) : null,
+    },
+  };
+}
+
+/**
+ * Ana şubede siteli kalemin tabanı (Tuzla'nın fiyatı sitenin kalemidir): M sonra L, her biri önce siteye
+ * (`writeSalePrice`, kaynak "Uzaktan'dan"). Değişen boyu kendi fiyatıyla tutmayan başka şube de etkilenecekse (bugün ya
+ * da planlı "tabana dön" satırından sonra) `tabanOnay` gerekir (sessiz değişmesin). Boyların panel satırları yazımdan
+ * önce denetlenir; M yazılıp L yazılamazsa yanıt bunu söyler (`kismi`, güncel kalem) ve İşlem geçmişine düşer
+ */
+async function tabanYaz(
+  db: DB,
+  istek: UzaktanFiyat,
+  k: KalemGirdisi,
+  kisi: { id: number; name: string },
+  onceki: { priceMinor: number; priceMinorL: number },
+  sube: { id: string; name: string },
+): Promise<{ yanit: UzaktanYaniti } | { degisti: boolean; sonraki: { priceMinor: number; priceMinorL: number }; site: boolean }> {
+  const want = { M: istek.set.priceMinor ?? onceki.priceMinor, L: istek.set.priceMinorL ?? onceki.priceMinorL };
+  const degisecek = (["M", "L"] as const).filter((slot) => (slot === "M" ? want.M !== onceki.priceMinor : onceki.priceMinorL > 0 && want.L !== onceki.priceMinorL));
+  if (!degisecek.length) return { degisti: false, sonraki: onceki, site: false };
+
+  if (!istek.tabanOnay) {
+    const [snapshot, prices, branches] = await Promise.all([readSiteSnapshot(db), readBranchPrices(db), listBranches(db)]);
+    const item = snapshot.items.find((i) => i.id === k.siteMenuId);
+    const t = Date.now();
+    // Boy boy: şubenin o boyda kendi fiyatı yoksa (L'si 0 olan satır L'de tabanı izler) ya da planlı bir satırla tabana
+    // dönecekse taban o şubeyi de değiştirir
+    const izler = (rows: readonly BranchPriceRule[]) =>
+      degisecek.some((slot) => {
+        const f = branchSlotFacts(k.base, rows, t, slot);
+        return !f.own || f.planned.some((p) => p.priceMinor === null);
+      });
+    const etkilenen = branches
+      .filter((b) => b.active && b.kind === "fiziksel" && b.id !== HOME_BRANCH_ID && item && siteSatiyor(item, b.id))
+      .filter((b) => izler(rowsOf(prices.rows, k.siteMenuId!, b.id)))
+      .map((b) => ({ id: b.id, ad: b.name }));
+    if (etkilenen.length) {
+      const adlar = etkilenen.map((b) => b.ad).join(", ");
+      return {
+        yanit: yanit(
+          hata(409, `${adlar} şubesinde bu ürünün kendi fiyatı yok: ana şubenin fiyatı değişirse ${adlar} şubesinde de değişir. Yine de değiştirilsin mi?`, "taban_etkiler", { subeler: etkilenen }),
+        ),
+      };
+    }
+  }
+
+  // Değişecek her boyun panel satırı yazımdan önce (yarım yazım olmasın)
+  const slots = slotRows(await db.select().from(s.products).where(eq(s.products.siteMenuId, k.siteMenuId!)));
+  for (const slot of degisecek) {
+    if (!slots[slot]) return { yanit: yanit(hata(422, slot === "L" ? "Bu ürünün L boyu panelde bağlı değil" : "Bu ürünün Asil yönetim panelinde satırı yok", "rule")) };
+  }
+  const sonraki = { ...onceki };
+  let site = false;
+  const yazilan: ("M" | "L")[] = [];
+  for (const slot of degisecek) {
+    try {
+      // Yeniden okunur: öteki boy az önce yazıldıysa satır güncel olsun (docs/FIYATLAR.md › Site ile birlikte). Görülen
+      // değer panelin satırıdır (yazım onu koşullu günceller); istemcinin bayatlığını `surum` zaten yakaladı
+      const [row] = await db.select().from(s.products).where(eq(s.products.id, slots[slot]!.id));
+      if (!row) throw new UserError("Ürün bulunamadı");
+      const w = await writeSalePrice(kisi, row, fromMinor(want[slot]), { source: "uzaktan", consequence: "fiyat değişmedi", expectFrom: row.price });
+      if (slot === "M") sonraki.priceMinor = toMinor(w.price);
+      else sonraki.priceMinorL = toMinor(w.price);
+      site = site || w.site;
+      yazilan.push(slot);
+    } catch (e) {
+      if (!yazilan.length) throw e;
+      // M yazıldı, L yazılamadı: yazılanı söyle ve kaydet
+      const r = e instanceof UserError ? await cekirdekHatasi(e, db, HOME_BRANCH_ID, istek.item, new Date()) : yanit(hata(500, "İşlem tamamlanamadı", "server_error"));
+      if (!(e instanceof UserError)) console.error("[asilpos uzaktan-fiyat] L yazılamadı:", e instanceof Error ? e.message : e);
+      await logActivity(kisi, "Uzaktan'dan fiyat", `${fiyatOzeti({ sube: sube.name, ad: k.ad, hemen: true, iso: new Date().toISOString(), onceki, sonraki })} (yalnız M; L yazılamadı)`, { branchId: sube.id });
+      const fresh = (await subeKalemleri(db, sube.id, istek.item))[0];
+      return {
+        yanit: { status: r.status, body: { ...r.body, error: `M fiyatı yazıldı, L yazılamadı: ${String(r.body.error)}`, kismi: { priceMinor: sonraki.priceMinor }, item: fresh ? kalemGorunumu(fresh, new Date()) : null } },
+      };
+    }
+  }
+  return { degisti: true, sonraki, site };
+}
+
+export type { KalemGorunumu };

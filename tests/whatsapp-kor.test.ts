@@ -100,7 +100,7 @@ test("kör metin: açılış, sayılan, teslim, olması gereken, fark ve devir y
     "*L'Affogato · Gün sonu kasa raporu KR-20261127 · Marina* (güncellendi)",
     "27 Kasım Cuma · Ali · sayan Ayşe",
     "Z no: 4242 · 57 fiş",
-    "📷 banka POS Z fotoğrafı panelde",
+    "📷 yazarkasa Z fotoğrafı panelde",
     "*AsilPOS gün sonu (Z)*",
     "Toplam satış: 9.870 ₺",
     "• Nakit: 6.010 ₺",

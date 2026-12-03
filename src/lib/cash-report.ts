@@ -805,18 +805,33 @@ export function zSectionTitle(kasa: CashReportExtras["kasa"]): string {
   return kasa === "AsilPOS" ? "AsilPOS gün sonu (Z)" : "Eski kasa Z raporu";
 }
 
-/** Fotoğrafların adları, formdaki sırayla: "ModPOS Z", "banka POS Z", eski "banka fişi" (e-postanın satırı da bunlar) */
-export function photoNames(p: CashReportExtras["photos"]): string[] {
+/**
+ * Fotoğrafların adları, formdaki sırayla (e-postanın satırı da bunlar): eski kasa gününde "Eski kasa Z", "banka POS Z",
+ * eski "banka fişi"; AsilPOS gününde (TUT-1) "gün sonu", "yazarkasa Z", "banka fişi" (iki şubede aynı; cihazın adı
+ * fotoğraf kartında)
+ */
+export function photoNames(p: CashReportExtras["photos"], kasa?: CashReportExtras["kasa"]): string[] {
   if (!p) return [];
-  return [p.z ? "Eski kasa Z" : null, p.okc ? "banka POS Z" : null, p.pos ? "banka fişi" : null].filter((n): n is string => n !== null);
+  const asilpos = kasa === "AsilPOS";
+  return [p.z ? (asilpos ? "gün sonu" : "Eski kasa Z") : null, p.okc ? (asilpos ? "yazarkasa Z" : "banka POS Z") : null, p.pos ? "banka fişi" : null].filter(
+    (n): n is string => n !== null,
+  );
+}
+
+/**
+ * Yazarkasa (ÖKC) bölümünün adı: AsilPOS gününde "Yazarkasa Z raporu" (Marina'da Pavo, Tuzla'da Beko: ikisi de
+ * yazarkasa; TUT-1), eski kasa gününde "Banka POS Z raporu" (eski metinler değişmez)
+ */
+export function okcSectionTitle(kasa: CashReportExtras["kasa"]): string {
+  return kasa === "AsilPOS" ? "Yazarkasa Z raporu" : "Banka POS Z raporu";
 }
 
 /** Fotoğraf okundu ve yazılanlarla tutuyor (yöneticinin e-postası; sahibin isteği, 25 Kasım 2026) */
 export const PHOTO_OK_TEXT = "Z fotoğrafı okundu: yazılan rakamlarla tutuyor";
 
 /** "📷 ModPOS Z ve banka POS Z fotoğrafı panelde" (docs/planlar/okc-z.md §8) */
-export function photosLine(p: CashReportExtras["photos"]): string | null {
-  const names = photoNames(p);
+export function photosLine(p: CashReportExtras["photos"], kasa?: CashReportExtras["kasa"]): string | null {
+  const names = photoNames(p, kasa);
   if (!names.length) return null;
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} ve ${names[names.length - 1]}`;
   return `📷 ${list} fotoğrafı panelde`;
@@ -923,7 +938,7 @@ export function okcTextBlock(
     return ["*Kart*", `Banka POS: ${money(f.bankPos)} ${same(c.cardDiff) ? `✅ ${kasaIc(k)} ile aynı` : `⚠️ ${kasaHal(k, "tan")} ${moreLess(c.cardDiff)}`}${extra}`];
   }
   const admin = audience === "admin";
-  const out = ["*Banka POS Z raporu*"];
+  const out = [`*${okcSectionTitle(kasa)}*`];
   if (f.okcZNo) out.push(`Z no: ${f.okcZNo}`);
   if (admin && f.okcTotal != null) {
     out.push(`Günlük toplam: ${money(f.okcTotal)}${f.okcVatTotal != null ? ` (KDV ${money(f.okcVatTotal)})` : ""}${f.okcReceipts ? ` · ${f.okcReceipts} fiş` : ""}`);
@@ -1024,7 +1039,7 @@ export function cashReportText(
   ];
   const zMeta = [f.zNo ? `Z no: ${f.zNo}` : null, f.receipts ? `${f.receipts} fiş` : null].filter(Boolean).join(" · ");
   if (zMeta) head.push(zMeta);
-  const photos = photosLine(meta.photos);
+  const photos = photosLine(meta.photos, meta.kasa);
   if (photos) head.push(photos);
   if (meta.photoDiffs?.length) head.push(`⚠️ Fotoğraftan farklı yazılan: ${meta.photoDiffs.map((d) => diffLine(d, audience)).join("; ")}`);
   // AsilPOS'un gün sonundan farklı yazılan (E-09): yalnız formun rakamları (personel de yazdı), her iki metinde

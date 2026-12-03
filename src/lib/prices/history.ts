@@ -9,7 +9,7 @@ import { tl } from "../format";
 import { addDays, todayTR } from "../reminders";
 import { toMinor } from "../site-menu/slot";
 
-export type PriceSource = "manual" | "suggestion" | "bulk" | "undo" | "site" | "create";
+export type PriceSource = "manual" | "suggestion" | "bulk" | "undo" | "site" | "create" | "uzaktan";
 
 /** Geçmişte ve ürün kartında kaynağın adı */
 export const PRICE_SOURCE_LABEL: Record<PriceSource, string> = {
@@ -19,6 +19,8 @@ export const PRICE_SOURCE_LABEL: Record<PriceSource, string> = {
   undo: "Geri alındı",
   site: "laffogato.net",
   create: "Yeni ürün",
+  /** AsilPOS Uzaktan'dan (telefondan) sahip ya da yönetici; kim `changedBy`'da "Selin (Uzaktan)" */
+  uzaktan: "Uzaktan'dan",
 };
 
 /** Geçmişe yazılacak bir fiyat değişikliği (sunucu fiyatla aynı işlemde yazar: src/server/prices/record.ts) */

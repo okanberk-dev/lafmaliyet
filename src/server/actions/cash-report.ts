@@ -6,11 +6,9 @@ import { after } from "next/server";
 import { z } from "zod";
 
 import { BRANCH_ID_MAX, DEFAULT_BRANCH_ID, namedTill, tillBranches, zFormBranch } from "@/lib/branches";
-import { businessDate, carryCheck, changesText, diffText, parseEmails, staffCanReport, waPhone, whatsappLink, whatsappText, type CashReportFields } from "@/lib/cash-report";
+import { businessDate, carryCheck, changesText, diffText, parseEmails, staffCanReport, waPhone, type CashReportFields } from "@/lib/cash-report";
 import type { Role } from "@/lib/constants";
 import { money } from "@/lib/format";
-import { staffPhotoDiffs } from "@/lib/asilpos/foto";
-import { blindReport } from "@/lib/asilpos/kor-kasa";
 import { allDroppedSentence, droppedListText, recipientRefusal } from "@/lib/notify-recipients";
 import { longDateTR } from "@/lib/reminders";
 import { emailErrorFor } from "@/lib/staff-errors";
@@ -22,15 +20,14 @@ import { listBranches } from "@/server/branches";
 import { lockCashCountCore } from "@/server/cash/blind-count";
 import { emailReport, type CashEmailOutcome } from "@/server/cash/report-email";
 import { clearOkcCumulativeCore, isAsilposTillDay, removeCashReport, reportSchema, saveCashReport } from "@/server/cash/report-store";
-import { cashReportExtras } from "@/server/data/cash-photos";
+import { cashWhatsapp } from "@/server/cash/whatsapp";
 import { cashReportIntegrity, cashReportsBetween, getCashReport, loadCashSettings, nextReportAfter, saveCashSettings, toCashDTO } from "@/server/data/cash-reports";
-import { dayWaste } from "@/server/data/waste";
 import { getDb, schema as s } from "@/server/db";
 import { renderCashReport } from "@/server/notify/cash-report-template";
 import { blockedAccounts, sendableRecipients } from "@/server/notify/recipients";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
-import { asilposAutoReport, attachAsilposDayPhotoCore, refreshDayPhotoCheck, setAsilposBankPosCore } from "@/server/asilpos/foto";
+import { attachAsilposDayPhotoCore, refreshDayPhotoCheck, setAsilposBankPosCore } from "@/server/asilpos/foto";
 import { sendPhotoEmail } from "@/server/asilpos/gun-sonu";
 import { readUnreadDayPhotos } from "@/server/photo-read/asilpos";
 import { fetchTillOnlineRow } from "@/server/site-sales/sync";
@@ -82,25 +79,17 @@ export async function submitCashReport(input: z.input<typeof submitSchema>) {
     );
     refresh();
     const dto = toCashDTO(saved);
-    const [settings, waste, extras, integrity, nextReport, branches] = await Promise.all([
-      loadCashSettings(saved.branchId),
-      dayWaste(data.date, saved.branchId),
-      // Yanıttaki WhatsApp metni gönderene: müdüre yöneticinin kategorisindeki satır yalnız tutarıyla (docs/ROLLER.md)
-      cashReportExtras(dto, me.role),
-      cashReportIntegrity(dto),
-      nextReportAfter(data.date, saved.branchId),
-      listBranches(),
-    ]);
-    // Birden çok kasa açıkken metnin başlığında raporun şubesi (iki şubenin metni aynı sohbete düşer)
-    const branchName = namedTill(branches, saved.branchId)?.name ?? null;
-    const text = whatsappText(dto, { by: me.name, revision: saved.revision, waste, branchName, ...extras, ...integrity });
+    // Yanıttaki WhatsApp metni gönderene, kayıtlı rapor yoluyla aynı kuralla (src/server/cash/whatsapp.ts: kör kasa, müdüre
+    // yöneticinin kategorisindeki satır yalnız tutarıyla)
+    const blind = cashAudience(me.role) !== "admin" && (await isAsilposTillDay(getDb(), data.date, saved.branchId));
+    const [whatsapp, integrity, nextReport] = await Promise.all([cashWhatsapp(dto, me, { blind }), cashReportIntegrity(dto), nextReportAfter(data.date, saved.branchId)]);
     return {
       needsApproval: false as const,
       id: saved.id,
       revision: saved.revision,
       cashDiff,
       email: outcomeFor(me.role, email),
-      whatsapp: { text, link: whatsappLink(text, settings.whatsapp) },
+      whatsapp,
       next: integrity.next ?? null,
       // Bu düzeltmeyle mi bozuldu: sonraki raporun açılışı önceki sürümün devriyle tutuyordu
       nextBroken: Boolean(
@@ -374,30 +363,6 @@ export async function cashReportWhatsapp(date: string, branchId?: string | null)
     const blind = cashAudience(me.role) !== "admin" && (await isAsilposTillDay(getDb(), d, till));
     const r = await getCashReport(d, "staff", till);
     if (!r) throw new UserError("Bu günün raporu yok");
-    if (blind) {
-      const shown = blindReport(r);
-      const [settings, waste, extras, branches, auto] = await Promise.all([
-        loadCashSettings(r.branchId),
-        dayWaste(d, r.branchId),
-        cashReportExtras(shown, me.role, true),
-        listBranches(),
-        // Otomatik raporda fotoğraf farkı personele gitmez (staffPhotoDiffs); okunamazsa gitmez
-        asilposAutoReport(getDb(), r.id).catch(() => true),
-      ]);
-      const branchName = namedTill(branches, r.branchId)?.name ?? null;
-      const photoDiffs = staffPhotoDiffs(extras.photoDiffs ?? null, { admin: false, asilposAuto: auto });
-      const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, countedBy: r.countedByName }, { blind: true });
-      return { text, link: whatsappLink(text, settings.whatsapp) };
-    }
-    const [settings, waste, extras, integrity, branches] = await Promise.all([
-      loadCashSettings(r.branchId),
-      dayWaste(d, r.branchId),
-      cashReportExtras(r, me.role),
-      cashReportIntegrity(r),
-      listBranches(),
-    ]);
-    const branchName = namedTill(branches, r.branchId)?.name ?? null;
-    const text = whatsappText(r, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, ...integrity });
-    return { text, link: whatsappLink(text, settings.whatsapp) };
+    return cashWhatsapp(r, me, { blind });
   });
 }

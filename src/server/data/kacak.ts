@@ -62,7 +62,7 @@ export async function loadLeakReport(month: string | null, now: Date = new Date(
       .orderBy(asc(s.stockCounts.month)),
   ]);
   const months = countMonths.map((r) => r.month);
-  const branchName = branches.find((b) => b.id === STOCK_ESTIMATE_BRANCH)?.name ?? "Marina";
+  const branchName = branches.find((b) => b.id === STOCK_ESTIMATE_BRANCH)?.name ?? STOCK_ESTIMATE_BRANCH;
   // Varsayılan: Marina'nın sayıldığı son bitmiş ay; hiç yoksa geçen ay
   const chosen = month ?? months[months.length - 1] ?? shiftMonth(current, -1);
   const base = { month: chosen, branchName, months, asilposFrom: null, report: null };

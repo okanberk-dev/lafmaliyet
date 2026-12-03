@@ -11,9 +11,27 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 2 Aralık 2026)
 
-- **AI1-a küçükleri** (3 Aralık; dal `ai1a-kucukler`; sürüm 0.19.1): marjı düşen ürünlerin şiddeti eşiğe oranla (ürün sayısı değil);
+- **AI1-a küçükleri** (3 Aralık; dal `ai1a-kucukler`; sürüm 0.22.1): marjı düşen ürünlerin şiddeti eşiğe oranla (ürün sayısı değil);
   yükleyicinin veritabanı testi (`tests/icgoruler-db.test.ts`: şube seçimi, veri yok, online kanal, yalnız okur). Kasa satırlarının bütün
   geçmişten okunması kaldı: geçen yılın aynı günleri kıyası için gerekli (docs/ICGORULER.md).
+- **TUT-1 PR-6 (panel payı): geride kalan kasa sürümü uyarısı** (3 Aralık; dal `tut1-pr6-geride-kalan-kasa`; sürüm 0.22.0;
+  [docs/ASILPOS.md › Kasanın sürümü](docs/ASILPOS.md#kasanın-sürümü-tut-1-3-aralık-2026)): bağlantı sorusunda `ksurum` ve `kbuild`, şubenin
+  satırına yazım, zilde "<Şube> kasası eski sürümde" (derleme kanalınkinden eski ve kanal iki günden eskiyse). Kasa 0.13.0 (kasa deposunun PR 263) gönderir.
+- **TUT-1 PR-1 + PR-2 (panel): WhatsApp metni tek kaynak ve bayat bilgiler** (3 Aralık; dal `tut1-panel-whatsapp-bayat`; sürüm 0.21.1;
+  docs/planlar/tut-1-tutarlilik.md F1, F2, F4, F5, F12, F14, F15): sunucuda tek işlev `src/server/cash/whatsapp.ts` (Günden güne,
+  kayıtlı rapor yolu, kaydın yanıtı), Günden güne'de Zayi & ikram; AsilPOS gününde "Yazarkasa Z raporu" ve fotoğraf adları; asistanın
+  "Tuzla eski kasada" bilgisi, e-postalarda yedek "Marina" adı, Teslim defteri metni. **Sonraki:** kasada "WhatsApp için kopyala" bu
+  biçime (kasa PR-3), PR-6 panel payı (geride kalan kasa uyarısı), PR-7 (tahmini stok şube başına).
+- **P7-b: şube fiyatı formlarında Geçerlilik seçimi** (3 Aralık; dal `p7b-gecerlilik-secimi`; sürüm 0.21.0; tasarım
+  docs/planlar/k5-p7-tasarim.md §5): Hemen / Yarın 05:00 (gerçek günüyle, gece "Bugün") / Başka an; üç formda ortak bileşen
+  `src/app/panel/urunler/fiyatlar/effective-choice.tsx`, saf kural `resolveEffective`. Varsayılan değişmedi (Yarın 05:00).
+- **P7-a: AsilPOS Uzaktan'ın fiyat ucu** (3 Aralık; dal `p7a-uzaktan-fiyat-ucu`; sürüm 0.20.0; sahibin isteği "Uzaktan'da da fiyat
+  değişsin, iki yönlü"; [docs/ASILPOS.md › Uzaktan'ın fiyat ucu](docs/ASILPOS.md#uzaktanın-fiyat-ucu-p7-a)): `POST /api/asilpos/uzaktan/menu`
+  (`oku`, `fiyat`), `ASILPOS_UZAKTAN_PANEL_SECRET` ile imzalı, kasa anahtarı 403; panelde etkin yönetici e-postası; sitesiz kalemde her
+  şubede (Tuzla dahil) şube fiyatı satırı, Marina'da siteli kalemde önce site, Tuzla'da siteli kalemde taban (yalnız Hemen, etkilenen şube
+  onayı); özetle çakışma (409), `requestId` ile yeniden gönderim. Göç yok. **Sonraki:** P7-b (formda Hemen / Yarın 05:00), kasa K5-a/b
+  (Uzaktan ekranı), sitede ana şube için zamanlı fiyat (Tuzla'da siteli kalem).
+- **Dependabot #5: cross-spawn 7.0.6 → 7.1.0** (3 Aralık; dal `dependabot-cross-spawn-7-1`; yalnız kilit dosyası, geçişli bağımlılık; açık yalnız Windows'ta toplu dosya çağrısında, panel Vercel'de Linux): sürüm artmaz.
 - **AI1-a: Genel bakış'ta kurallı içgörüler, yapay zekâsız** (2 Aralık; dal `ai1-icgoruler`; sürüm 0.18.0; sahibin isteği "panelde içgörüler, çok
   maliyeti olmayan"; [docs/ICGORULER.md](docs/ICGORULER.md)): Genel bakış'ta "İçgörüler" kartı (en önemli 5, "Tümü" ile hepsi) ve Bugün'de
   yöneticide en önemli 3'ün kısa hâli. Saf hesap `src/lib/calc/icgoruler.ts` (eşikler tek yerde `ICGORU_ESIK`), yükleyici `src/server/data/icgoruler.ts`

@@ -413,7 +413,6 @@ test("Kasa raporu › günden güne: raporu girilmemiş günde 'Gir', onay bekle
       { date: "2026-11-11", report: null },
     ],
     totals: { zTotal: 0, cash: 0, card: 0, short: 0, over: 0, reported: 0, days: 2 },
-    whatsappPhone: null,
     latePending: { "2026-11-11": [{ id: 42, requestedByName: "Ayşe" }] },
   });
   const admin = html(CashHistory, props(false));
