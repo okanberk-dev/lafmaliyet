@@ -108,8 +108,8 @@ test("kasa yolu sabitleri ve onları kullanan cümleler (kasanın ekran adlarıy
   assert.equal(KASA_BANKA_GUN_SONU, "Yönetim › Yazarkasa POS › Gün sonu (banka)");
   assert.equal(KASA_SUBE_KIMLIGI, "Yönetim › Ayarlar ve yedek › Şube kimliği");
   assert.equal(KASA_GIDEN_KUTUSU, "Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusu");
-  assert.equal(KASA_PANELE_GECIS.dene, 'kasada Yönetim › Site ve Asil paneli › "Panele geçişi dene"ye basın');
-  assert.equal(KASA_PANELE_GECIS.gec, 'Yönetim › Site ve Asil paneli › "Panele geç"');
+  assert.equal(KASA_PANELE_GECIS.dene, 'kasada Yönetim › Site ve Asil paneli › "Menüyü panelden almayı dene"ye basın (eski kasada "Panele geçişi dene"; güncel kasa raporu kendiliğinden de gönderir)');
+  assert.equal(KASA_PANELE_GECIS.gec, 'Yönetim › Site ve Asil paneli › "Menüyü tamamen panelden al" (eski kasada "Panele geç")');
   assert.equal(Object.keys(KASA_YONETIM).length, KASA_YONETIM_ADLARI.length);
   // Gün sonu boşluğu notları ve reddin yönergeleri
   assert.equal(GAP_TEXT.bankUnknown, "Banka POS: Pavo gün sonunun sonucu belirsiz; AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Doğrula");
