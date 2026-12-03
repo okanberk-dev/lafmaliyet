@@ -21,6 +21,7 @@ import {
   nextWarning,
   paymentLines,
   PHOTO_OK_TEXT,
+  okcSectionTitle,
   photoNames,
   reportNo,
   reportSubject,
@@ -267,7 +268,7 @@ export function renderCashReport(
         ...(f.bankPos !== null ? [{ label: "Banka gün sonu", value: money(f.bankPos) }] : []),
       ]
     : [];
-  const photoList = photoNames(meta.photos).join(", ");
+  const photoList = photoNames(meta.photos, kasa).join(", ");
   // Fotoğraf okundu ve yazılanlarla tutuyor: yöneticiye olumlu satır (fark varsa yukarıdaki turuncu kutular)
   const photoOk = meta.photoRead && !(meta.photoDiffs ?? []).length ? PHOTO_OK_TEXT : null;
   // Raporun şubesi bağlantıda: seçici o şubeyi seçer, form o kasayı gösterir (yoksa çerezdeki şubenin raporu açılırdı)
@@ -285,7 +286,7 @@ export function renderCashReport(
   const sections = [
     block(zSectionTitle(meta.kasa), zRows, paymentsWarning ?? ikramWarning, { top: 30 }),
     block("Kasa (nakit)", cashRows, [meta.blindCount ?? null, unreceiptedWarning, meta.carry ? carryWarning(meta.carry) : null, meta.next ? nextWarning(meta.next) : null, photoWarning]),
-    okc ? block(`Banka POS Z raporu (yazarkasa)${okcHead ? ` · ${okcHead}` : ""}`, okcRows, null, { after: `${toneLines(okcReconcile(f, "admin", kasa))}${warnBox([okcPhotoWarning])}` }) : "",
+    okc ? block(`${kasa === "AsilPOS" ? okcSectionTitle(kasa) : "Banka POS Z raporu (yazarkasa)"}${okcHead ? ` · ${okcHead}` : ""}`, okcRows, null, { after: `${toneLines(okcReconcile(f, "admin", kasa))}${warnBox([okcPhotoWarning])}` }) : "",
     cardRows.length ? block("Kart", cardRows, cardWarning) : "",
     wasteRows.length ? block("Zayi & ikram", wasteRows) : "",
     onlineRows.length ? block("laffogato.net (kasadan geçmez)", onlineRows, null, { after: callout("neutral", ["Bilgi için: kasa farkına ve Z raporuna girmez."], { top: 12 }) }) : "",

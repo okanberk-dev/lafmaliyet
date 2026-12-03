@@ -10,7 +10,7 @@ Sahibin kararları (4 Kasım 2026):
 |---|---|
 | Menü, reçete, hammadde, tedarikçi | **Ortak**; şubeye göre değişen yalnız satış fiyatı ve "Satışta / Tükendi". **24 Kasım 2026:** şube fiyatı yapıldı (sitede satır, panelde Fiyatlar › Şube fiyatı ve Toplu değiştir › Şube, AsilPOS siteden alır; [FIYATLAR.md › Şube fiyatı](FIYATLAR.md#şube-fiyatı-24-kasım-2026)) |
 | Panel | **Tek panel** (`ladmin.laffogato.net`) + üstte şube / kanal seçici |
-| Marina'nın kasası | **AsilPOS** (22 Kasım 2026'dan beri; Tuzla eski kasada kalır). **23 ve 27 Kasım 2026:** Marina'da eski kasa tamamen bitti (eski kasa dönemi 13–21 Kasım 2026); göç 0099 kasa kaynağını AsilPOS yaptı, föyü çekilmez. **27 Kasım 2026, çok şube:** her fiziksel şubenin kendi AsilPOS kasası olabilir (kendi geçiş günü, anahtarı, gün sonu, kasa e-postası, komisyonu ve durumu; [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026)) |
+| Marina'nın kasası | **AsilPOS** (22 Kasım 2026'dan beri; Tuzla da 29 Kasım 2026'dan beri AsilPOS'ta). **23 ve 27 Kasım 2026:** Marina'da eski kasa tamamen bitti (eski kasa dönemi 13–21 Kasım 2026); göç 0099 kasa kaynağını AsilPOS yaptı, föyü çekilmez. **27 Kasım 2026, çok şube:** her fiziksel şubenin kendi AsilPOS kasası olabilir (kendi geçiş günü, anahtarı, gün sonu, kasa e-postası, komisyonu ve durumu; [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026)) |
 | Bugüne kadarki veri | Hepsi **Tuzla**'ya |
 
 ## Kütük

@@ -20,7 +20,8 @@ import { configFrom, envOf, hasParasutInvoices, loadInvoiceScope, loadPanelSetti
 import { confirmParasutConnect, dropParasutConnect, forgetParasutConnect, ParasutConnectError } from "@/server/parasut/connect";
 import { suggestNextBatch } from "@/server/parasut/ai-match";
 import { readEInvoiceLines } from "@/server/parasut/lines";
-import { applyProductLinks, parasutStateKeys, parasutSyncRunning, syncParasut, updateIgnoredProducts, updateIgnoredSuppliers } from "@/server/parasut/sync";
+import { dismissReturn, type ReturnEntry } from "@/server/parasut/returns";
+import { applyProductLinks, parasutStateKeys, parasutSyncRunning, syncParasut, updateIgnoredProducts, updateIgnoredSuppliers, updateReturnLog } from "@/server/parasut/sync";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zText } from "./util";
@@ -70,6 +71,37 @@ export async function runParasutSync(from: string | null, accountRaw?: string) {
     if (!r.ok) throw new UserError(r.error);
     refresh();
     return { summary: r.summary, partial: r.partial };
+  });
+}
+
+const dismissSchema = z.object({ id: z.string().min(1).max(200), dismissed: z.boolean() });
+
+/**
+ * Tedarikçiden gelen iade e-faturası için "Bu iade için bir şey yapılmayacak" (Paraşüt sayfası, EA-9.4): uyarının
+ * listesinden kalkar; `dismissed: false` geri alır. Kayıt iade girdisinde (integration_state › parasut.returns), göç
+ * yok; hiçbir tutar yazılmaz. Yalnız yönetici; işlem geçmişine yazılır
+ */
+export async function dismissSupplierReturn(input: z.input<typeof dismissSchema>, accountRaw?: string) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const { id, dismissed } = dismissSchema.parse(input);
+    const account = await parasutAccountInput(accountRaw);
+    let entry: ReturnEntry | null = null;
+    await updateReturnLog(account, (log) => {
+      const r = dismissReturn(log, id, dismissed ? { name: me.name, at: new Date().toISOString() } : null);
+      entry = r?.entry ?? null;
+      return r?.log ?? null;
+    });
+    const e = entry as ReturnEntry | null;
+    if (!e) throw new UserError("İade listede bulunamadı; sayfayı yenileyin");
+    const what = [e.supplier ?? "Tedarikçi", e.invoiceNo, `${e.amount.toLocaleString("tr-TR")} ₺`].filter(Boolean).join(" · ");
+    await logActivity(
+      me,
+      dismissed ? "Tedarikçiden gelen iade e-faturası kapatıldı" : "Tedarikçiden gelen iade e-faturası yeniden listede",
+      `${await accountLabel(account)}${what}${dismissed ? " · bir şey yapılmayacak" : ""}`,
+    );
+    refresh();
+    return { dismissed };
   });
 }
 

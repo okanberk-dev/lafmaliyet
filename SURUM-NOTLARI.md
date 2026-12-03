@@ -4,10 +4,43 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.20.0 (3 Aralık 2026)
+## 0.24.0 (3 Aralık 2026)
 
 **Stok**
 - Tahmini stok ve Kaçak raporu artık her şubede, şubenin kendi sayımı, satışı, faturası ve zayisiyle çalışıyor: Tuzla ve Marina aynı kuralla ayrı ayrı hesaplanıyor. Soldan şube seçiliyse o şubenin tahmini görünüyor; "Tümü" seçiliyken hangi şube olduğu soruluyor. Kritik eşik de şube başına yazılıyor. AsilPOS'a geçiş günü seçilmemiş şubede "Bu şube için tahmini stok yok" yazıyor. Marina'nın rakamları değişmedi.
+
+## 0.23.0 (3 Aralık 2026)
+
+**Paraşüt: gelen iade e-faturaları**
+- laffogato.net'in e-Fatura kestiği bir şirket malı iade edip iade e-faturası keserse panel onu eskisi gibi gider ve indirilecek KDV saymaz, tutarı ciroya da yazmaz. Paraşüt sayfasındaki satış iadesi notu artık açıkça söylüyor: site satışıysa siparişin sitede iade edildiğini kontrol edin (ciro ve satış KDV'si sitedeki iadeyle düşer); kafe satışıysa ciro bu belgeyle değişmez, muhasebecinizle kontrol edin.
+- İade e-faturası Tedarikçiler'de kartı olan ya da panelde faturası bulunan bir firmadan geldiyse Paraşüt sayfasında ayrı bir uyarı çıkar ("Tedarikçiden N iade e-faturası geldi, gider sayılmadı"). Muhasebecinizle kontrol edin: Faturalar'a eksi tutarlı fatura yalnız mal gerçekten tedarikçiye geri verildiyse girilir (girilince uyarı kalkar); yapılacak bir şey yoksa satırdaki "Kapat" ile listeden çıkarın (yöneticiler; geri alınabilir, işlem geçmişine yazılır). Reddedilen ya da arşivlenen iade e-faturası bu uyarıda görünmez. Aynı adlı ama vergi numarası farklı firmalar ve Paraşüt'ün adı okunamayan kayıtları ("Paraşüt tedarikçisi") tedarikçi sayılmaz. Panel bu tutarı kendiliğinden hiçbir yere yazmaz; var olan kayıtlar ve rakamlar değişmedi.
+- Paraşüt'te sonradan içeri alınan ya da silinip yeniden içeri alınan iade e-faturası Paraşüt sayfasında ve eşitleme özetinde artık iki kez sayılmıyor.
+
+## 0.22.1 (3 Aralık 2026)
+
+**İçgörüler**
+- "Kâr marjı hedefin altına indi" notu artık kaç ürün olduğuna göre değil, en çok düşen marjın büyüklüğüne göre sıralanıyor: çok sayıda küçük düşüş, aynı önemdeki kasa farkı gibi notların önüne geçmiyor. Rakamlar değişmedi.
+
+## 0.22.0 (3 Aralık 2026)
+
+**AsilPOS kasaları**
+- Bir şubenin kasası güncel sürümden iki günden uzun geride kalırsa yöneticinin zilinde uyarı çıkıyor: "Marina kasası eski sürümde (0.7.0)", güncel sürümle ve ne yapılacağıyla. Kasanın sürümünü panel kasanın kendisinden öğreniyor; bu yüzden uyarı kasalar bir sonraki güncellemeyi aldıktan sonra başlar. Tuzla ve Marina için aynı kural. Hiçbir rakam değişmedi.
+
+## 0.21.1 (3 Aralık 2026)
+
+**Kasa raporu (Tuzla ve Marina aynı)**
+- Kasa raporunun WhatsApp metni artık her yerde aynı: Kasa sayfasındaki "WhatsApp ile gönder", Günden güne'deki WhatsApp düğmesi ve kaydettikten sonraki metin aynı yerden geliyor. Günden güne'den gönderilen metinde eksik olan "Zayi & ikram" bölümü geldi. AsilPOS günlerinde fotoğraflar "gün sonu" ve "yazarkasa Z", yazarkasanın bölümü "Yazarkasa Z raporu" diye yazılıyor (eski "banka POS" adı yerine). Rakamlar değişmedi.
+- Asistan artık Tuzla'nın da 29 Kasım'dan beri AsilPOS'ta olduğunu biliyor ("Tuzla eski kasada" demiyor). Teslim defterinin açıklaması iki şubeyi de kapsıyor; e-postalarda şube adı bulunamazsa yanlışlıkla "Marina" yazılmıyor.
+
+## 0.21.0 (3 Aralık 2026)
+
+**Şube fiyatı**
+- Şube fiyatı değiştirirken "Geçerlilik" artık üç düğmeyle açıkça seçiliyor: "Hemen", "Yarın 05:00 (4 Ara)" ve "Başka an". Gece 05:00'ten önce düğme "Bugün 05:00" der; böylece fiyatın ne zaman geçeceği yanlış anlaşılmaz. Varsayılan eskisi gibi Yarın 05:00 (gün içinde satılmış ürünün fiyatı değişmez). Fiyatlar › Şube fiyatı, ürün kartındaki şube fiyatı penceresi ve Toplu değiştir › Şube aynı seçimi kullanıyor. Hiçbir fiyat değişmedi.
+
+## 0.20.0 (3 Aralık 2026)
+
+**AsilPOS Uzaktan'dan fiyat**
+- Asil yönetim paneli artık AsilPOS Uzaktan'dan (telefondan) gelen fiyat değişikliklerini kabul ediyor: sahip ya da yönetici bir şubedeki ürünün fiyatını "Hemen" ya da "Yarın 05:00"ten itibaren değiştirebilecek; değişiklik panele yazılır, siteye bağlı üründe önce laffogato.net'e gider, kasa fiyatı her zamanki gibi alır. Fiyat geçmişinde ve İşlem geçmişinde kimin yaptığı "Selin (Uzaktan)" diye görünür, kaynağı "Uzaktan'dan". Tuzla'da siteden gelen ürünün fiyatı hemen geçerli olur; Marina'nın kendi fiyatı olmayan ürününü de etkileyecekse önce sorulur. Bunu yapabilmek için kişinin panelde de yönetici olması gerekir. Uzaktan'daki ekran ayrı bir AsilPOS güncellemesiyle gelecek; bugün hiçbir fiyat değişmedi.
 
 ## 0.19.0 (3 Aralık 2026)
 
