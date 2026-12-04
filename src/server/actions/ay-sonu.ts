@@ -1,0 +1,46 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { refresh } from "next/cache";
+import { z } from "zod";
+
+import { PROFIT_TARGET_ERROR, PROFIT_TARGET_KEY, PROFIT_TARGET_MAX, profitTargetLog, profitTargetOf, profitTargetScopeName, withProfitTarget } from "@/lib/ay-sonu-hedef";
+import { ALL_BRANCHES } from "@/lib/branches";
+import { requireAdmin } from "@/server/auth/dal";
+import { listBranches } from "@/server/branches";
+import { readProfitTargets } from "@/server/data/ay-sonu";
+import { getDb, schema as s } from "@/server/db";
+
+import { logActivity } from "./log";
+import { attempt, UserError, type ActionResult } from "./util";
+
+// Ay sonu tahmininin hedef kârı (docs/planlar/ay-sonu-tahmini.md §9): yalnız yönetici. Kapsam gövdeden gelir ama şube
+// kütüğüyle doğrulanır ("hepsi" ya da var olan bir fiziksel şube). Tutar boşsa kapsamın hedefi kalkar.
+
+const targetSchema = z.object({
+  scope: z.string().trim().min(1).max(64),
+  amount: z.number().finite().gt(0, PROFIT_TARGET_ERROR).max(PROFIT_TARGET_MAX, PROFIT_TARGET_ERROR).nullable(),
+});
+
+export async function saveProfitTarget(input: z.input<typeof targetSchema>): Promise<ActionResult> {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const { scope, amount } = targetSchema.parse(input);
+    const branches = await listBranches();
+    if (scope !== ALL_BRANCHES && !branches.some((b) => b.id === scope && b.kind === "fiziksel")) throw new UserError("Şube bulunamadı");
+    const db = getDb();
+    const before = await db.transaction(async (tx) => {
+      const raw = await readProfitTargets(tx);
+      const prev = profitTargetOf(raw, scope);
+      if (prev === amount) return { changed: false, prev };
+      const value = withProfitTarget(raw, scope, amount);
+      if (Object.keys(value).length === 0) await tx.delete(s.settings).where(eq(s.settings.key, PROFIT_TARGET_KEY));
+      else await tx.insert(s.settings).values({ key: PROFIT_TARGET_KEY, value }).onConflictDoUpdate({ target: s.settings.key, set: { value, updatedAt: new Date() } });
+      return { changed: true, prev };
+    });
+    if (!before.changed) return null;
+    await logActivity(me, "Hedef kâr", profitTargetLog(profitTargetScopeName(scope, branches), before.prev, amount), { branchId: scope === ALL_BRANCHES ? null : scope });
+    refresh();
+    return null;
+  });
+}

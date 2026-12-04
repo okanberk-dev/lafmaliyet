@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.31.0 (4 Aralık 2026)
+
+**Ay sonu tahmini: hedef kâr, zil ve haftalık özet**
+- Ay sonu tahmini kartının başlığında yöneticiye "Hedef kâr" düğmesi var. Aylık kâr hedefinizi (KDV hariç) yazınca kart "Hedef kâr için kalan günlerde günde en az" ne kadar ciro gerektiğini gösterir; tempo yetiyorsa "Bu tempoyla hedefe ulaşılıyor" der. Tümü, Tuzla ve Marina'nın hedefi ayrı yazılır; her ay için aynıdır. "Hedefi kaldır" ile silinir. Muhasebeci hedef satırını görür, değiştiremez.
+- Ay böyle giderse zararla kapanacak gibiyse (ayın 7'sinden sonra) yöneticinin zilinde bir uyarı çıkar ve pazartesi gelen haftalık özete bir madde girer: ne kadar zarar beklendiği ve kalan günlerde günde en az ne kadar ciro gerektiği yazar.
+
 ## 0.30.0 (3 Aralık 2026)
 
 **Fiyatlar: Marina'nın fiyatlarını olduğu gibi sabitleme**

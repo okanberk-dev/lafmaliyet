@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L3: ay sonu tahmininde hedef kâr, zil ve haftalık özet** (4 Aralık; dal `l3-hedef-kar-zil`; sürüm 0.31.0; göç yok): kartın
+  başlığında yöneticiye "Hedef kâr" (kapsam başına, KDV hariç, her ay aynı; `settings` › `aySonuHedef`; işlem geçmişine satır),
+  zarar beklenirken yöneticinin zilinde satır (10.000 ₺'lik basamakla) ve haftalık özette "ay sonu tahmini" maddesi
+  ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §19 PR-3 ve PR-4). L3 bitti.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).
@@ -924,9 +928,8 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
   depo, rapor ve okuma; göç yok. Kalan: kasa payı (AsilPOS deposu), yalnız
   [docs/ASILPOS.md › Kasanın gün sonu fotoğrafı](docs/ASILPOS.md#kasanın-gün-sonu-fotoğrafı-1-aralık-2026) ile; eski
   panelde 404 = düğme gizli, ipucu metni.
-- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla. PR-1 motor ve saf modül bitti
-  (Bitenler'de); kalanlar PR-2 kart, PR-3 hedef kâr, PR-4 uyarılar
-  ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).
+- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR'ın hepsi bitti (PR-3 ve PR-4 4 Aralık'ta tek
+  PR'da; Bitenler'de) ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).
 - **[İkisi] Menü ve fiyat yönetimi her yerden, uygulama** (sahibin 28 Kasım gece istekleri): 12 PR, üç depoda, sırayla
   ([docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §12). Panelin payı: A3 adı ve derin bağlantı, B2
   "Sitede de satılsın", C2 menüden kaldır / geri koy, D1 Uzaktan'ın menü ucu, E1 sitedeki ad. İlk adım kasada (A1).

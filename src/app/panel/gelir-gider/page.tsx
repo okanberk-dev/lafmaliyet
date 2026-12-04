@@ -28,13 +28,14 @@ import { salesMonthsToPull, siteGross } from "@/lib/site-sales/calc";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { loadAySonu } from "@/server/data/ay-sonu";
+import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
 import { loadExpectedDebtsInYear } from "@/server/data/cari";
 import { loadModel } from "@/server/data/dataset";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 import { readSalesState, SITE_SALES_FIRST_MONTH } from "@/server/site-sales/sync";
 
 import { AySonuCard } from "../ay-sonu-card";
+import { ProfitTargetButton } from "../ay-sonu-hedef";
 import { pnlRowLabel, revenueBreakdown, yearBreakdowns } from "./breakdowns";
 import { CountUp, PnlGrid, YearPicker, type GridSection, type StripMonth } from "./pnl-grid";
 import { SiteSalesCard, type SiteSalesCardData } from "./site-sales-card";
@@ -416,7 +417,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
         </StatBreakdown>
       </div>
       {/* Süren ayın ay sonu tahmini: "Bugüne kadar net" bu tablonun aynı ayki KÂR / ZARAR hücresidir (aynı model) */}
-      {aySonu ? <AySonuCard data={aySonu} role={viewer.role} place="gelir-gider" className="mb-6" /> : null}
+      {aySonu ? <AySonuCard data={aySonu} role={viewer.role} place="gelir-gider" actions={viewer.role === "admin" ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : null} className="mb-6" /> : null}
       {/* "Tümü": şube kırılımı, işletme geneli ayrı sütunda bir kez (Faz 5) */}
       {branchSplit ? <BranchSplitCard year={year} months={yt.counted.length} split={branchSplit} /> : null}
       {/* Şube seçili (soldaki seçici): neyin şubenin, neyin işletme genelinin olduğu (docs/SUBE.md) */}
