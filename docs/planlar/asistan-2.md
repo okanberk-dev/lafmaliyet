@@ -205,6 +205,10 @@ eylemler hiçbir sözleşmede yok.
 ## 9. Dalgalar (PR planı)
 
 1. **AS1-1 sözleşme çekirdeği:** `OpContract`, katalog testi, bugünkü 13 işlemin sözleşmeye taşınması (davranış aynı; kart aynı).
+   **Yapıldı (4 Aralık, 0.39.0):** üst bilgi `src/lib/assistant/op-contract.ts`, kayıt `src/server/assistant-ops/contract.ts`
+   (yalnız onay tarafı), kartta para etkisi (vardiya hariç), tek Geri al çekirdeği `src/lib/assistant/plan-steps.ts`, katalog
+   testi `tests/asistan-sozlesme.test.ts` ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.14). `resolve`/`verify` ayrı
+   işlev olarak AS1-3'te; toplu işlem kuralı sahibin kararına dek önerilen biçimde (tek kart + tam fark + tek Geri al).
 2. **AS1-2 vardiya haftası** (§5): toplu kart, fark, part-time maliyeti, tek Geri al. (Sahibin toplu işlem onayıyla.)
 3. **AS1-3 netleştirme ve doğrulama** genel: `Question`, `verify` bütün sözleşmelerde.
 4. **AS1-4 çok adımlı plan** ve telafi.

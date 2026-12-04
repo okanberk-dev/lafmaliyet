@@ -715,3 +715,104 @@ Panel Vercel'in ücretsiz **Hobby** planında çalışıyor (26 Eki 2026 denetim
   kendi zaman bütçesiyle (`src/server/jobs/capped.ts`).
 - **Günde en çok 100 dağıtım** (§ 3) ve **geri alma yalnız bir önceki canlı sürüme** (Instant Rollback Hobby'de
   hemen önceki Production dağıtımına döner; daha eskisi için düzeltme ileri yayınlanır, § 7).
+
+## 9. Taşıma paketi ve anahtarlar (L8, 4 Aralık 2026)
+
+Panelin Vercel'den kendi sunucusuna (ya da başka bir barındırmaya) taşınması için gerekenler tek yerde: ortam
+değişkenlerinin **adları** ve nerede kullanıldıkları, zamanlanmış işler ve Vercel'e özgü özelliklerin taşınabilir
+karşılığı. **Bu belgeye hiçbir değer yazılmaz**; değerler yalnız sahipte ve barındırmanın gizli ayarlarındadır.
+"Vercel'de" sütunu 4 Aralık 2026'daki `vercel env ls` (proje `lafmaliyet`, takım kapsamı) çıktısından yalnız ad ve
+ortamdır; değer okunmadı.
+
+### 9.1 Ortam değişkenleri: tam ad listesi
+
+Kural (KALANLAR § 2): yeni değişken Vercel'e **"sensitive" türünde eklenmez** (sensitive değer sonradan okunamaz,
+taşınamaz). Eskiden sensitive eklenmiş olanlar taşımadan önce sahip tarafından okunabilir türde yeniden girilir ya da
+taşınırken yenisi üretilir (anahtar döndürme: `_ONCEKI` desteği olanlarda kesintisiz).
+
+**Zorunlu çekirdek**
+
+| Ad | Ne için (kodda nerede) | Vercel'de | Taşınırken |
+| --- | --- | --- | --- |
+| `DATABASE_URL` (yoksa `POSTGRES_URL`) | Postgres bağlantısı (`src/server/db/index.ts`) | Var (Neon entegrasyonu; Preview, Production) | Kendi Postgres'in adresi; `DATABASE_SSL`, `DB_POOL_MAX` (varsayılan 5) isteğe bağlı |
+| `DATABASE_URL_UNPOOLED` | Göç ve geri yükleme (`scripts/migrate.ts`, `scripts/restore.ts`) | Var (Neon) | Havuzsuz doğrudan adres; tek sunucuda `DATABASE_URL` ile aynı olabilir |
+| `AUTH_SECRET` | Oturum imzası ve veritabanındaki şifreli değerler (`src/server/secret-box.ts`) | Var (Production) | **Aynı değer taşınmalı**: değişirse şifreli değerler (Paraşüt, VAPID, iki adımlı doğrulama) açılamaz |
+| `CRON_SECRET` | Zamanlanmış işlerin anahtarı (`src/server/jobs/cron-auth.ts`; GitHub'da da gizli değer) | Var (Production) | Aynı ya da yeni (GitHub gizlisi de güncellenir) |
+| `APP_URL` | E-posta, davet ve bağlantılardaki adres | Var (Production) | Yeni alan adı |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Yalnız boş veritabanında ilk yönetici (`scripts/seed.ts`, `restore.ts`) | Var | Veri yedekten geliyorsa gerekmez |
+
+**AsilPOS (kasa), Uzaktan ve site** (yeni ad `ASILPOS_*`; eski `LAFPOS_*` adları da okunur, yeni önce: `src/lib/asilpos/env.ts`)
+
+| Ad | Ne için | Vercel'de | Not |
+| --- | --- | --- | --- |
+| `ASILPOS_SYNC_SECRET` (eski `LAFPOS_SYNC_SECRET`) | Kasanın panel uçları (`src/app/api/panel/pos/*`) | Eski adla var | Yeni adla eklenip eskisi L12'de silinir |
+| `ASILPOS_CLOUD_URL`, `ASILPOS_CLOUD_SECRET` (eski `LAFPOS_CLOUD_URL`, `LAFPOS_CLOUD_SECRET`) | Uzaktan'ın adresi ve kasa kurulumu (`src/lib/asilpos/kurulum.ts`, `src/lib/yonetim-host.ts`) | Eski adla var | Aynı |
+| `ASILPOS_SITE_URL`, `ASILPOS_SITE_SECRET` (eski `LAFPOS_SITE_URL`, `LAFPOS_SITE_SECRET`) | Kasanın sitesi | Eski adla var | Aynı |
+| `ASILPOS_KURUCU_URL` | Kurucunun indirme adresi | Yok (varsayılan) | İsteğe bağlı |
+| `ASILPOS_UZAKTAN_PANEL_SECRET` (+ `_ONCEKI`) | Uzaktan ↔ panel menü işareti ve fiyat ucu (`src/lib/menu/isaret-tasiyici.ts`, `src/app/api/asilpos/uzaktan/menu`) | Var (Production) | **Uzaktan projesindeki değerle aynı** olmalı |
+| `ASILPOS_GUNCELLEME_URL` | Kasanın güncelleme kanalı (`src/server/asilpos/kasa-surum.ts`) | Yok (varsayılan kanal) | İsteğe bağlı |
+| `KARAOKE_SYNC_SECRET`, `LAFFOGATO_URL` | Site (karaoke ve menü) bağlantısı | Anahtar var, adres yok (varsayılan) | Sitedeki değerle aynı; sitesiz işletmede yok |
+| `YONETIM_URL`, `LADMIN_ANA_ADMIN` | Yönetim konsolunun alan adı (`src/lib/yonetim-host.ts`), ana yönetici (`src/lib/asilpos/kurulum.ts`) | `YONETIM_URL` var | Yeni alan adı |
+
+**Dış servisler**
+
+| Ad | Ne için | Vercel'de | Not |
+| --- | --- | --- | --- |
+| `PARASUT_CLIENT_ID`, `PARASUT_CLIENT_SECRET`, `PARASUT_COMPANY_ID` | Paraşüt (panelden de girilebilir; `src/lib/parasut/settings.ts`) | Var (Production) | — |
+| `PARASUT_AUTHORIZE_URL`, `PARASUT_TOKEN_URL`, `PARASUT_ISSUER`, `PARASUT_BASE_URL`, `PARASUT_SCOPE` | Paraşüt'ün adresleri (`src/server/parasut/config.ts`) | İlk ikisi var, ötekiler varsayılan | Açık adres, gizli değil |
+| `RESEND_API_KEY`, `EMAIL_FROM` | E-posta (`src/server/notify/resend.ts`) | **Küçük harfle `resend_api_key`** var (kod ikisini de okur); `EMAIL_FROM` yok | Taşırken büyük harfli adla girilmesi önerilir |
+| `CASH_REPORT_RECIPIENTS` | Kasa raporu alıcıları (panelde kayıt yoksa) | Var | — |
+| `ANTHROPIC_API_KEY` | Fotoğraftan okuma, asistan, içgörü özeti | Var (Production) | — |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_PANEL_AGENT_ID`, `ELEVENLABS_WEBHOOK_SECRET` | Sesli asistan (`src/server/asistan-ses/*`) | Var (Production, Development) | — |
+| `AGENT_TOOL_SECRET`, `AGENT_SESSION_SECRET` (+ `_ONCEKI`) | Sesli asistanın araç ve oturum imzası | Var (Production) | ElevenLabs'taki araç ayarıyla aynı |
+| `BLOB_READ_WRITE_TOKEN`, `BLOB_STORE_ID` | Fotoğraf ve otomatik yedek deposu (`src/server/storage/photos.ts`, `src/server/backup/store.ts`) | Anahtar var | Taşınırken § 9.3 |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Telefon bildirimi | Yok (veritabanında şifreli üretilmiş) | `AUTH_SECRET` aynı kaldıkça gerekmez |
+
+**Davranış anahtarları (hepsi isteğe bağlı, yoksa varsayılan):** `DB_QUOTA_MB`, `MCP_DISABLED`, `MCP_ALLOW_LOCALHOST`,
+`CSP_ENFORCE`, `ERROR_LOG_DISABLED`, `ASISTAN_KAPALI`, `MIGRATE_ON_PREVIEW`, `ALLOW_BRANCH_PRODUCTION`, `SEED_ON_EMPTY`,
+`PHOTO_DIR`, `BACKUP_DIR` (§ 4'teki tablo). Yalnız geliştirme ve betik: `AI_REPLAY`, `ASISTAN_SES_KOKU`,
+`ELEVENLABS_ARAC_GIZLI_KIMLIGI`, `TEST_DATABASE_URL`, `PERSONEL_COOKIE`, `BASE_URL`, `CI_YEREL_SERVER_URL`. Barındırmanın
+kendi verdiği: `VERCEL`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF`, `NODE_ENV` (§ 9.3).
+
+Kullanılmayan, Vercel'de durabilir: eski `MODPOS_*` (§ 4) ve Neon entegrasyonunun öteki `DATABASE_*` adları
+(`DATABASE_PGHOST` vb.; kod yalnız `DATABASE_URL` ve `DATABASE_URL_UNPOOLED`'ı okur). Kasa ayarı olan `TRENDYOL_*` ve
+`YEMEKSEPETI_REMOTE_ID` ortam değişkeni değildir (veritabanında şube başına, `pos_platform_keys`).
+
+### 9.2 Zamanlanmış işler
+
+| İş | Bugün | Saat (Türkiye) | Taşınırken |
+| --- | --- | --- | --- |
+| Paraşüt eşitlemesi `GET /api/cron/parasut` | Vercel Cron (`vercel.json`, `30 4 * * *` UTC) | 07:00–08:00 (Hobby esnek) | Herhangi bir zamanlayıcı (crontab, systemd timer): `Authorization: Bearer <CRON_SECRET>` başlığıyla çağırır |
+| Sabah işi ve e-postası `GET /api/cron/gunluk` | Vercel Cron (`0 5 * * *` UTC) | 08:00–09:00 | Aynı; iş en çok 60 sn sürer (`maxDuration`) |
+| Kontrol listesi hatırlatması `GET /api/cron/kontrol` | GitHub Actions (`.github/workflows/kontrol-hatirlatma.yml`, `7,37 7,11,15,19 * * *` UTC; GitHub gizlisi `CRON_SECRET`, değişken `PANEL_URL`) | 10:07, 14:07, 18:07, 22:07 (+ :37 ikinci deneme) | Barındırmadan bağımsız; yalnız `PANEL_URL` yeni adrese çevrilir |
+
+Her çalışma panelde Ayarlar › Günlük işler'de görünür; çalışmayan iş zilde ve e-postada uyarılır (`src/lib/job-health.ts`).
+Dış izleme isteğe bağlı: `/api/health?isler=1`.
+
+### 9.3 Vercel'e özgü özellikler ve taşınabilir karşılığı
+
+| Özellik | Bugün | Taşınabilir karşılık |
+| --- | --- | --- |
+| Derleme ve yayın | Git'e gönderince Vercel derler; `npm run build` içinde göç (`scripts/predeploy.ts`) | `npm ci && npm run build && npm start` (Next.js `next start`); göç aynı betikle. Bölge Frankfurt (`vercel.json` `regions`) |
+| Zamanlanmış işler | Vercel Cron | § 9.2 |
+| Fotoğraf ve yedek deposu | `@vercel/blob` (özel depo) | Sürücü katmanı var (`src/server/storage/drivers.ts`): yerelde dosya sistemi (`PHOTO_DIR`, `BACKUP_DIR`). Başka nesne deposu (S3 uyumlu) için yeni sürücü yazılır; dosyalar Blob'dan indirilip taşınır |
+| İstek sonrası iş | Next.js `after()` ve hata kaydının `waitUntil`'i (`src/server/errors/store.ts`) | `next start`'ta `after()` çalışır; `waitUntil` yoksa kayıt isteğin içinde yazılır (kod ikisini de kaldırır) |
+| Sürüm ve commit | `VERCEL_GIT_COMMIT_SHA` (Ayarlar'ın altındaki sürüm, yedek) | `SOURCE_COMMIT` (`src/lib/version.ts` ikisini de okur) |
+| Ortam ayrımı | `VERCEL_ENV` (production / preview: uyarılar, MCP, göç koruması) | Canlıda `VERCEL_ENV=production` ya da eşdeğeri tanımlanır; yoksa önizleme korumaları devreye girmez, bilerek ayarlanmalı |
+| İstemci adresi | `x-forwarded-for`'un ilk değeri (`src/server/auth/rate-limit.ts`) | Ters vekil (nginx/Caddy) bu başlığı yazmalı ve dışarıdan geleni ezmeli |
+| Günlükler | Vercel Logs (1 saat), Observability | Sunucunun kendi günlüğü; panelin `error_log` kaydı zaten taşınabilir (§ 8) |
+| Önizleme dağıtımları | Dal başına önizleme (`claude/**` kapalı) | İsteğe bağlı; önizleme canlının veritabanını kullanmamalı (§ 3) |
+| Veritabanı | Neon (Vercel entegrasyonu) | Herhangi bir Postgres 16+; veri `npm run db:restore` ile yedekten ([YEDEK.md](YEDEK.md)) |
+
+### 9.4 Taşıma paketi (sahibin adımları; ajan anahtar girmez)
+
+1. Yedek: Ayarlar › Yedek'ten tam yedek indirilir (veritabanı + fotoğraf listesi) ve Blob'daki fotoğraflar indirilir.
+2. Anahtarlar: § 9.1'deki zorunlu ve kullanılan adların değerleri parola yöneticisinde tek kayıtta toplanır (şifreli
+   taşıma paketi; dosyaya düz metin yazılmaz). Sensitive girilmiş olanların değeri Vercel'den okunamaz: ya önceden
+   okunabilir türde yeniden girilir ya da taşırken yenisi üretilir (`AUTH_SECRET` hariç: o aynı kalmalı; bilinmiyorsa
+   şifreli ayarlar panelden yeniden girilir).
+3. Yeni sunucuda değişkenler girilir, `npm run db:restore` ile veri yüklenir, § 9.2'deki zamanlayıcılar kurulur, alan
+   adları (`ladmin`, `yonetim`) yeni sunucuya çevrilir; Uzaktan'ın ve sitenin panel adresi (`ASILPOS_PANEL_URL` vb.)
+   güncellenir.
+4. Denetim: `/api/health` 200, kasa bağlantısı (`/api/panel/pos/baglanti` imzasız 401), Ayarlar › Günlük işler'de ilk
+   çalışma.

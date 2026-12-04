@@ -106,7 +106,7 @@ test("#27 Genel bakış: 'Yaklaşan ödemeler' ve gecikme satırı şube seçimi
   assert.match(src, /paymentFacts\(shownPayments\.items, unpaidSummary\(model\.ds\.invoices\), debtFacts\(\[\.\.\.shownPayments\.items, \.\.\.shownPayments\.laterInvoices\]\)\)/);
   assert.doesNotMatch(src, /<DashboardPayments items=\{upcoming\.items\} \/>/);
   // Nakit planı kendi alanıyla (loadAreaCashPlan); cari uyarıları firmanın: şube kipinde yok (İşletme geneli)
-  assert.match(src, /loadAreaCashPlan\(area, \{ model: firmModel \?\? undefined, upcoming \}\)/);
+  assert.match(src, /loadAreaCashPlan\(area, \{\s*model: firmModel \?\? undefined,\s*upcoming,\s*own:/);
   assert.match(src, /const cari = upcoming && paymentsArea === ALL_BRANCHES \? cariAlerts\(upcoming\.cari\) : \[\];/);
   // Bugün'ün kartı da şubeyle
   // Bugün'ün kartı da şubeyle (adminFacts'in kapsamı: şube ayrımı, 27 Kasım 2026)
