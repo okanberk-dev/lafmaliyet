@@ -214,7 +214,7 @@ export interface CashPlanInput {
   settings: { komisyon: number; kartOrani: number; acikGun: number };
   /**
    * Banka POS oranı şube ve ay başına (Gelir-gider'in kuralı: model.posRateAt; anahtar "şube|ay"), kütükte olmayan şube
-   * ve şubesiz rapor için `fallback` (Ayarlar'daki genel oran). Verilince kasa raporu yolunda komisyon Gelir-gider gibi
+   * ve şubesiz rapor için ayın genel oranı (anahtar "|ay"), o da yoksa `fallback` (bugünkü Ayarlar oranı). Verilince kasa raporu yolunda komisyon Gelir-gider gibi
    * hesaplanır (banka kartı × şubenin o ayki oranı; yemek kartı hakedişten kesinti olarak ayrı, EX1 PR 12); verilmezse
    * eski formül (kartlı pay × Ayarlar'daki komisyon)
    */
@@ -593,10 +593,12 @@ export function paidFixedRatesOf<T extends PaidFixedInput>(f: T, year: number): 
  * Banka POS oranları (EX1 PR 12): kütükteki her şubenin son üç aydaki oranı, Gelir-gider'in kuralıyla (`model.posRateAt`:
  * Şubeler › POS oranı, "şu aydan itibaren" sürümleriyle). Kütükte olmayan şube ve şubesiz rapor Ayarlar'daki genel oranla
  */
-export function posRatesOf(model: Pick<Model, "posRateAt" | "settings" | "ds">, cur: string): NonNullable<CashPlanInput["posRates"]> {
+export function posRatesOf(model: Pick<Model, "posRateAt" | "settings" | "settingsAt" | "ds">, cur: string): NonNullable<CashPlanInput["posRates"]> {
   const byBranchMonth: Record<string, number> = {};
-  for (const b of model.ds.branchRates ?? []) {
-    for (let m = shiftMonth(cur, -2); m <= cur; m = shiftMonth(m, 1)) byBranchMonth[`${b.id}|${m}`] = model.posRateAt(b.id, m);
+  for (let m = shiftMonth(cur, -2); m <= cur; m = shiftMonth(m, 1)) {
+    for (const b of model.ds.branchRates ?? []) byBranchMonth[`${b.id}|${m}`] = model.posRateAt(b.id, m);
+    // Kütükte olmayan şube ve şubesiz rapor: raporun ayının genel oranı (motorun posRateOf'u gibi)
+    byBranchMonth[`|${m}`] = model.settingsAt(m).komisyon;
   }
   return { byBranchMonth, fallback: model.settings.komisyon };
 }
@@ -806,7 +808,8 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     // Komisyon Gelir-gider'in kuralıyla (EX1 PR 12): banka kartı × şubenin o ayki POS oranı; yemek kartı banka POS'una
     // girmez, hakedişten kesilir (en çok %6; sahibin sorusu ex1-plan §5 madde 4, önerilen "kesinti")
     const pr = input.posRates;
-    const bank = pr ? reports.reduce((a, r) => a + r.card * (pr.byBranchMonth[`${r.branchId ?? ""}|${r.date.slice(0, 7)}`] ?? pr.fallback), 0) : 0;
+    const rateOf = (branchId: string | undefined, month: string) => pr!.byBranchMonth[`${branchId ?? ""}|${month}`] ?? pr!.byBranchMonth[`|${month}`] ?? pr!.fallback;
+    const bank = pr ? reports.reduce((a, r) => a + r.card * rateOf(r.branchId, r.date.slice(0, 7)), 0) : 0;
     const meal = pr ? reports.reduce((a, r) => a + r.mealCard, 0) * MEAL_CARD_CUT : 0;
     sales = {
       kind: "kasa",

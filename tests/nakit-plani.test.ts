@@ -171,10 +171,11 @@ test("satışlar (EX1 PR 12): kasa raporu yolunda komisyon Gelir-gider'in kural�
 test("posRatesOf: kütükteki şubelerin son üç ayı model.posRateAt'tan (Gelir-gider'in oranı); planInputFromModel verir", () => {
   const m = createModel({ ...ds, branchRates: [{ id: "tuzla", name: "Tuzla", posRate: 0.02 }, { id: "marina", name: "Marina", posRate: 0.018 }] });
   const r = posRatesOf(m, "2026-10");
-  assert.deepEqual(Object.keys(r.byBranchMonth).sort(), ["marina|2026-08", "marina|2026-09", "marina|2026-10", "tuzla|2026-08", "tuzla|2026-09", "tuzla|2026-10"]);
+  assert.deepEqual(Object.keys(r.byBranchMonth).sort(), ["|2026-08", "|2026-09", "|2026-10", "marina|2026-08", "marina|2026-09", "marina|2026-10", "tuzla|2026-08", "tuzla|2026-09", "tuzla|2026-10"].sort());
   for (const [k, v] of Object.entries(r.byBranchMonth)) {
     const [b, month] = k.split("|");
-    assert.equal(v, m.posRateAt(b, month), k);
+    // Şubesiz anahtar: ayın genel oranı (motorun kütükte olmayan şube kuralı)
+    assert.equal(v, b ? m.posRateAt(b, month) : m.settingsAt(month).komisyon, k);
   }
   assert.equal(r.fallback, m.settings.komisyon);
   assert.deepEqual(planInputFromModel(m, "2026-10-22").posRates, r);
