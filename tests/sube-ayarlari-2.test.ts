@@ -98,6 +98,14 @@ test("okuma kuralları: bozuk ya da eksik alan varsayılana düşer; anahtar şi
   assert.equal(tillDeviceGenitive(null), "Pavo'nun");
   assert.equal(tillDeviceGenitive("tokenx"), "TokenX'in");
   assert.equal(tillDeviceGenitive("diger"), "banka POS'unun");
+  // Beko (TUT-1 PR-8): Tuzla'nın kablolu Token yazarkasası listede, kimliği AsilPOS'un sağlayıcı adıyla aynı
+  assert.deepEqual(TILL_DEVICE_GROUP.read({ device: "tokenkablo", registerNo: "BK 1" }, {}), { device: "tokenkablo", registerNo: "BK 1", bank: null });
+  assert.equal(tillDeviceLabel("tokenkablo"), "Beko (Token kablolu)");
+  assert.equal(TILL_DEVICE_GROUP.summary({ device: "tokenkablo", registerNo: "BK1", bank: null }), "Beko (Token kablolu) · sicil BK1");
+  assert.equal(tillDeviceGenitive("tokenkablo"), "Beko'nun");
+  assert.match(readFileSync("src/server/actions/branch-settings.ts", "utf8"), /z\.enum\(\["pavo", "tokenx", "tokenkablo", "diger"\]/);
+  // AsilPOS cihazı göndermediyse ayardaki Beko ayrı mali Z basan yazarkasa sayılır (Beko'nun fotoğraf metni ve hatırlatması)
+  assert.match(readFileSync("src/server/asilpos/foto.ts", "utf8"), /device === "tokenkablo" \? \{ provider: device, zReport: device !== "pavo" \}/);
 });
 
 test("kasa raporu saati şubenin: akşam kuralı, Bugün'ün günü ve yenilenme anı", () => {

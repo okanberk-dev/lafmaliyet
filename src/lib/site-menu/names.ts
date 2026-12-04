@@ -214,6 +214,23 @@ export function suggestLinks(
     }));
 }
 
+/**
+ * Site menüsü ekranının "Öneriler"i: yalnız bağlı olmayan ürünlere, önce aktif ürünler (pasif bir ürün aktif olanın
+ * kalemini almasın). Ekran (Ürünler › Site menüsü) ve toplu açmanın sunucu denetimi aynı listeyi kullanır.
+ */
+export function unlinkedSuggestions(
+  products: readonly (SuggestProduct & { active: boolean; link: { siteMenuId: string; slot: SiteMenuSlot } | null })[],
+  items: readonly SiteMenuItem[],
+  links: Iterable<{ siteMenuId: string; slot: SiteMenuSlot }>,
+): LinkSuggestion[] {
+  if (!items.length) return [];
+  const taken = [...links];
+  const unlinked = products.filter((p) => !p.link);
+  const forActive = suggestLinks(unlinked.filter((p) => p.active), items, taken);
+  const forInactive = suggestLinks(unlinked.filter((p) => !p.active), items, [...taken, ...forActive]);
+  return [...forActive, ...forInactive];
+}
+
 export interface SiteGap {
   item: SiteMenuItem;
   /** Panelde bağlı satırı olmayan yuvalar (tek boyda yalnız M) */

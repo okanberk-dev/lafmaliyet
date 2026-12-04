@@ -2,7 +2,7 @@ import "server-only";
 
 import { cleanSiteName } from "@/lib/site-menu/create";
 import { buildRenameBody, nameProblem, renameFailureMessage, SITE_RENAME_UNSUPPORTED, type RenameBody } from "@/lib/site-menu/rename";
-import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
+import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { logActivity } from "@/server/actions/log";
 import { UserError } from "@/server/actions/util";
 import { listBranches } from "@/server/branches";
@@ -61,7 +61,7 @@ async function postRename(secret: string, body: RenameBody): Promise<{ ok: true;
   const same = (res.json as { same?: { name?: unknown } } | null)?.same?.name;
   return {
     ok: false,
-    error: renameFailureMessage({ kind: "http", status: res.status, field: errorField(res.json), error }, typeof same === "string" ? same.slice(0, 120) : null),
+    error: renameFailureMessage({ kind: "http", status: res.status, field: errorField(res.json), error, message: errorMessage(res.json) }, typeof same === "string" ? same.slice(0, 120) : null),
     stale: res.status === 409 && error === "stale",
   };
 }

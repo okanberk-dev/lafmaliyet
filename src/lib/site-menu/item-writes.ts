@@ -1,4 +1,4 @@
-import { pushActor, SITE_UNREACHABLE, type PushFailure } from "./push";
+import { pushActor, SITE_UNREACHABLE, siteRefusalText, type PushFailure } from "./push";
 import type { SiteCategory, SiteMenuItem } from "./schema";
 
 /**
@@ -123,6 +123,7 @@ export function archiveFailureMessage(failure: PushFailure, archived: boolean, s
       if (failure.error === "not_found") return "Bu ürünün bağlı olduğu kalem sitede yok; bağlantıyı kaldırın ya da yeniden bağlayın.";
       return `Sitede panel menü ucu yok (laffogato.net güncel değil); ${consequence}.`;
     case 400:
+      if (failure.message) return siteRefusalText(failure, consequence)!;
       if (failure.field === "id") return `Bu kalem menüden kaldırılamaz (sitenin seçenek kalemi: şurup, ekstra shot, bitkisel süt); ${consequence}.`;
       if (failure.field === "archived" || failure.field === "body") return `Site bu isteği tanımadı (laffogato.net güncel değil); ${consequence}.`;
       return `Site değeri kabul etmedi (${failure.field ?? "geçersiz alan"}); ${consequence}.`;
@@ -202,6 +203,7 @@ export function categoryFailureMessage(failure: PushFailure): string {
       if (failure.error === "not_found") return "Bu ürünün bağlı olduğu kalem sitede yok; bağlantıyı kaldırın ya da yeniden bağlayın.";
       return `Sitede panel menü ucu yok (laffogato.net güncel değil); ${consequence}.`;
     case 400:
+      if (failure.message) return siteRefusalText(failure, consequence)!;
       if (failure.field === "categoryKey") return `Site bu kategoriyi tanımadı; ${consequence}. Siteyle eşitleyip yeniden deneyin.`;
       if (failure.field === "body") return `Site bu isteği tanımadı (laffogato.net güncel değil); ${consequence}.`;
       return `Site değeri kabul etmedi (${failure.field ?? "geçersiz alan"}); ${consequence}.`;

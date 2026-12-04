@@ -1,6 +1,6 @@
 import { branchSlotFacts, rowsOf, type BranchPriceRule } from "@/lib/prices/branch";
 
-import { pushActor, SITE_UNREACHABLE, type PushFailure } from "./push";
+import { pushActor, SITE_UNREACHABLE, siteRefusalText, type PushFailure } from "./push";
 import type { SiteBranchPrice, SiteMenuItem } from "./schema";
 
 /**
@@ -181,6 +181,7 @@ export function listedFailureMessage(failure: PushFailure, branchName: string): 
       if (failure.error === "not_found") return "Bu ürünün bağlı olduğu kalem sitede yok; bağlantıyı kaldırın ya da yeniden bağlayın.";
       return `Sitede panel menü ucu yok (laffogato.net güncel değil); ${consequence}.`;
     case 400:
+      if (failure.message) return siteRefusalText(failure, consequence)!;
       if (failure.field === "branch") return `Site şubeyi tanımadı; ${consequence}.`;
       if (failure.field === "id") return `Bu kalem şubeye göre listelenemez (sitenin seçenek kalemi); ${consequence}.`;
       return `Site değeri kabul etmedi (${failure.field ?? "geçersiz alan"}); ${consequence}.`;
