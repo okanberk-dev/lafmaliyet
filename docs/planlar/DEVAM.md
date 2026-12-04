@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## G1 (4 Aralık 2026): hız ölçümü (dal g1-hiz-olcumu)
+
+Yalnız belge: [HIZ-OLCUMU.md](HIZ-OLCUMU.md). Vercel Observability'den (27 Kas – 4 Ara) rota başına p50/p95 ve sayı; soğuk başlangıç
+p95'te, rotaya özgü yavaşlık p50'de. Sıra: Genel bakış → ürün kartı → Ayarlar (Fiyatlar'ın p95'i dördüncü aday).
+
 ## E5 (4 Aralık 2026): basılı gün sonu rehberi (dal e5-gun-sonu-rehberi)
 
 `scripts/gun-sonu-rehberi.ts` kasa deposunun `origin/main`'indeki `src/pages/cash/DayCloseGuide.tsx` › `DAY_CLOSE_STEPS`'i okur (kasa

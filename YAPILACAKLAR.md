@@ -22,6 +22,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   puanlama, sentez (var olan uyarlayıcı kataloğu → işlem sözleşmesi: resolve, dryRun, apply, verify, undo), para etkili fark, çok adımlı plan ve
   telafi, netleştirme, öneri modu, kalıcı izinler, hafıza, değerlendirme seti, 9 dalga. **Sahibe soru (önerilenle yürür):** "toplu işlem asla"
   kuralı tek kart + tam fark + tek Geri al koşuluyla açılsın mı (öneri: evet). İlk kod dalgası AS1-1 (sözleşme çekirdeği), sonra vardiya haftası.
+- **G1: hız ölçümü** (4 Aralık; dal `g1-hiz-olcumu`; yalnız belge): [docs/planlar/HIZ-OLCUMU.md](docs/planlar/HIZ-OLCUMU.md) — canlıdan
+  son 7 günün rota başına sunucu süreleri (p50, p95, sayı). En yavaş üç yer: Genel bakış (p50 477 ms), ürün kartı (446 ms), Ayarlar
+  (692 ms); her biri ayrı PR, önce/sonra ölçümüyle.
 - **E5: basılı gün sonu rehberi** (4 Aralık; dal `e5-gun-sonu-rehberi`; belge ve betik): [docs/Gun-Sonu-Rehberi.html](docs/Gun-Sonu-Rehberi.html)
   (kopyası `~/Downloads/Gun-Sonu-Rehberi.html`, sahip basacak) kasanın son gün sonu adımlarından (`DAY_CLOSE_STEPS`, kasa 0.24.0; 8 adım,
   şube/tarih/kapatan satırı, işaret kutuları). Yeniden üretmek: `npx tsx scripts/gun-sonu-rehberi.ts --kasa <kasa deposu> --kopya ~/Downloads/Gun-Sonu-Rehberi.html`.
