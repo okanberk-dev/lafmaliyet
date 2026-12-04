@@ -1,5 +1,5 @@
 import { cleanSiteName, SITE_ITEM_NAME_MAX } from "./create";
-import { pushActor, pushFailureMessage, type PushFailure } from "./push";
+import { pushActor, pushFailureMessage, siteRefusalText, type PushFailure } from "./push";
 import type { SiteMenuItem } from "./schema";
 
 /**
@@ -167,6 +167,8 @@ export function renameFailureMessage(failure: PushFailure, sameName?: string | n
     return "Bu kalemin adı sitede bu arada değişti; ad değişmedi. Önizlemeyi yenileyip yeniden dene";
   }
   if (failure.kind === "http" && failure.status === 403) return "Site panelin ad yazmasını reddetti (anahtar); ad değişmedi";
+  const refused = siteRefusalText(failure, "ad değişmedi");
+  if (refused) return refused;
   if (failure.kind === "http" && failure.status === 400 && failure.field === "name") return "Site adı kabul etmedi (1–120 karakter); ad değişmedi";
   return pushFailureMessage(failure, "ad değişmedi");
 }

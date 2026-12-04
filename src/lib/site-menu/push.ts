@@ -149,7 +149,17 @@ export type PushFailure =
   | { kind: "network" }
   | { kind: "timeout" }
   | { kind: "off" }
-  | { kind: "http"; status: number; field?: string | null; error?: string | null };
+  | { kind: "http"; status: number; field?: string | null; error?: string | null; message?: string | null };
+
+/**
+ * Site değeri kendi kuralıyla reddetti ve nedenini yazdı (400 `invalid` + `message`; ör. LM-S4 alkol kuralı: "Alkollü
+ * ürün menüye eklenemez: uygulama App Store'da 4+ yaş derecesinde. ("rakı")"): metin olduğu gibi, panelde ne olmadığıyla.
+ * Metin yoksa (eski site, öbür hatalar) null; çağıran kendi alan metnine düşer
+ */
+export function siteRefusalText(failure: PushFailure, consequence: string): string | null {
+  if (failure.kind !== "http" || failure.status !== 400 || !failure.message) return null;
+  return `Site kabul etmedi: ${failure.message.replace(/[.;\s]+$/, "")}; ${consequence}.`;
+}
 
 const FIELD_LABEL: Record<string, string> = {
   priceMinor: "M fiyatı 0'dan büyük, kuruşu tam ve sitenin üst sınırının altında olmalı",
@@ -187,6 +197,7 @@ export function pushFailureMessage(failure: PushFailure, consequence = "fiyat de
       // olur (planPush kopyada tek boyu görse göndermezdi); tekrar denemek işe yaramaz
       return `Bu ürünün site bağlantısı kopuk: kalemin sitede L fiyatı yok; ${consequence}. Bağlantıyı kaldır ya da ürünü kalemin M (tek) fiyatına bağla.`;
     case 400:
+      if (failure.message) return siteRefusalText(failure, consequence)!;
       return `Site değeri kabul etmedi (${FIELD_LABEL[failure.field ?? ""] ?? failure.field ?? "geçersiz alan"}); ${consequence}.`;
     case 401:
       return `Site isteği reddetti (imza: iki projedeki KARAOKE_SYNC_SECRET aynı mı, sunucu saatleri doğru mu?); ${consequence}.`;

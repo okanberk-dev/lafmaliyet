@@ -62,7 +62,7 @@ type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 type SiteList = Awaited<ReturnType<typeof fetchSiteMenu>>;
 
 /** Sitenin listesi imzalı çekilir; ulaşılamazsa Türkçe hata (`what`: "bağlantı kurulmadı" ya da "ürün açılmadı") */
-async function fetchListOrFail(what: string): Promise<SiteList> {
+export async function fetchListOrFail(what: string): Promise<SiteList> {
   const secret = siteLinkSecret();
   if (!secret) throw new UserError(LINK_OFF_ERROR);
   try {
@@ -262,10 +262,11 @@ export async function assertNewFromSite(db: Reader, input: { name: string; sizes
 export async function createLinkedProducts(
   user: { name: string; id?: number },
   input: NewFromSiteInput,
-  opts: { action?: string; note?: string } = {},
+  opts: { action?: string; note?: string; list?: SiteList } = {},
 ): Promise<NewFromSiteResult> {
   const name = cleanName(input.name);
-  const list = await fetchListOrFail("ürün açılmadı");
+  // Toplu açma ("Hepsini panelde aç ve bağla") sitenin listesini bir kez çeker, her kaleme verir
+  const list = opts.list ?? (await fetchListOrFail("ürün açılmadı"));
   const item = list.items.find((i) => i.id === input.siteMenuId);
   if (!item) throw new UserError(`${input.siteMenuId} sitede yok (silinmiş olabilir); sayfayı yenileyin`);
   const rows = input.rows.map((r) => {

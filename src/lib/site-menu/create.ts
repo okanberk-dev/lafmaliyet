@@ -1,7 +1,7 @@
 import { ALL_BRANCHES } from "@/lib/branches";
 
 import type { PanelSize } from "./new-product";
-import { pushActor, SITE_UNREACHABLE, type PushFailure } from "./push";
+import { pushActor, SITE_UNREACHABLE, siteRefusalText, type PushFailure } from "./push";
 import { SITE_MONEY_MAX_MINOR, type SiteCategory, type SiteMenuItem } from "./schema";
 import type { SiteMenuSlot } from "./slot";
 
@@ -231,6 +231,7 @@ export function createFailureMessage(failure: PushFailure): string {
   if (failure.kind === "network" || failure.kind === "off") return SITE_CREATE_UNREACHABLE;
   switch (failure.status) {
     case 400:
+      if (failure.message) return siteRefusalText(failure, "ürün eklenmedi")!;
       return `Site değeri kabul etmedi (${CREATE_FIELD_LABEL[failure.field ?? ""] ?? failure.field ?? "geçersiz alan"}); ürün eklenmedi.`;
     case 401:
       return "Site isteği reddetti (imza: iki projedeki KARAOKE_SYNC_SECRET aynı mı, sunucu saatleri doğru mu?); ürün eklenmedi.";

@@ -248,10 +248,14 @@ export const CALENDAR_GROUP: BranchSettingGroup<CalendarSetting> = {
   summary: (v) => `ayda ${v.openDays} gün · rapor ${clockSuffixTR(`${String(v.eveningHour).padStart(2, "0")}:00`, "abl")} sonra`,
 };
 
-/** Banka POS'unun (yazarkasa) türü */
+/**
+ * Banka POS'unun (yazarkasa) türü. `tokenkablo`: Tuzla'nın Beko'su (kablolu Token yazarkasa; AsilPOS'un sağlayıcı adıyla
+ * aynı kimlik, TUT-1 PR-8): ayrı mali Z basar, banka gün sonunu AsilPOS'a vermez
+ */
 export const TILL_DEVICES = [
   { id: "pavo", label: "Pavo" },
   { id: "tokenx", label: "TokenX" },
+  { id: "tokenkablo", label: "Beko (Token kablolu)" },
   { id: "diger", label: "Başka bir cihaz" },
 ] as const;
 
@@ -276,7 +280,7 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
 export const TILL_DEVICE_GROUP: BranchSettingGroup<TillDeviceSetting> = {
   id: "kasa.cihaz",
   label: "Banka POS ve yazarkasa",
-  description: "Şubenin banka POS'u (Pavo, TokenX…), yazarkasanın sicil numarası ve bankası.",
+  description: "Şubenin banka POS'u (Pavo, TokenX, Beko…), yazarkasanın sicil numarası ve bankası.",
   linkable: false,
   legacy: "default",
   legacyKey: null,
@@ -300,6 +304,7 @@ export function tillDeviceLabel(device: TillDevice): string {
  */
 export function tillDeviceGenitive(device: TillDevice | null): string {
   if (device === "tokenx") return "TokenX'in";
+  if (device === "tokenkablo") return "Beko'nun";
   if (device === "diger") return "banka POS'unun";
   return "Pavo'nun";
 }
@@ -424,6 +429,62 @@ export const POS_MENU_GROUP: BranchSettingGroup<PosMenuSetting> = {
   summary: (v) => v.kaynak,
 };
 
+/**
+ * Şubenin kasadaki kimliği (TUT-1 PR-4; docs/ASILPOS.md › Kimlik): fişte, kasanın başlığında ve bildiriminde görünen işletme
+ * adı, adres, telefon, fiş üstü ve fiş altı. Kasanın bağlantı sorusunun yanıtında `kimlik` olarak gider (yalnız dolu
+ * alanlar) ve kasanın yerel ayarının üstüne biner. Alan adları kasa sözleşmesinin adlarıdır
+ */
+export interface BranchIdentitySetting extends Record<string, unknown> {
+  isletme: string | null;
+  adres: string | null;
+  telefon: string | null;
+  fisUst: string | null;
+  fisAlt: string | null;
+}
+
+/** Alanların en çok uzunluğu: kasanın Yönetim › Ayarlar sınırları (kasa `server/sync/panel-kimlik.ts` ALANLAR) */
+export const BRANCH_IDENTITY_MAX: Readonly<Record<keyof BranchIdentitySetting, number>> = { isletme: 60, adres: 200, telefon: 30, fisUst: 300, fisAlt: 300 };
+/** Satır sonu kalan alanlar (fiş üstü ve altı); öbürlerinde satır sonu da düşer */
+export const BRANCH_IDENTITY_MULTILINE: readonly (keyof BranchIdentitySetting)[] = ["fisUst", "fisAlt"];
+export const BRANCH_IDENTITY_FIELDS = Object.keys(BRANCH_IDENTITY_MAX) as (keyof BranchIdentitySetting)[];
+
+/**
+ * Kimlik alanının temiz hâli (kasanın okuyucusuyla aynı kural): metin değilse ya da boşsa null; denetim karakterleri düşer
+ * (fiş üstü ve altında satır sonu kalır, Windows satır sonu tek satır sonuna iner), baştaki ve sondaki boşluk kırpılır,
+ * uzunluk sınıra kesilir
+ */
+export function identityText(field: keyof BranchIdentitySetting, v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const multi = BRANCH_IDENTITY_MULTILINE.includes(field);
+  const clean = (multi ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, "") : v.replace(/[\u0000-\u001f\u007f]/g, "")).trim().slice(0, BRANCH_IDENTITY_MAX[field]).trim();
+  return clean || null;
+}
+
+/**
+ * İşletme adı ve fiş (TUT-1 PR-4): şubenin kendisinin, "aynı" sunulmaz (adres ve telefon şubeye özgü; Tuzla ve Marina aynı
+ * biçimde, ayrı değerle). Eski kayıt yok: boşken hiçbir alan kasaya gitmez, kasa kendi ayarını kullanır (bugünkü davranış)
+ */
+export const BRANCH_IDENTITY_GROUP: BranchSettingGroup<BranchIdentitySetting> = {
+  id: "sube.kimlik",
+  label: "İşletme adı ve fiş",
+  description: "AsilPOS kasasının fişinde ve başlığında görünen işletme adı, adres, telefon, fiş üstü ve fiş altı.",
+  linkable: false,
+  legacy: "default",
+  legacyKey: null,
+  secretFields: [],
+  read: (raw) => ({
+    isletme: identityText("isletme", raw.isletme),
+    adres: identityText("adres", raw.adres),
+    telefon: identityText("telefon", raw.telefon),
+    fisUst: identityText("fisUst", raw.fisUst),
+    fisAlt: identityText("fisAlt", raw.fisAlt),
+  }),
+  summary: (v) => {
+    const dolu = BRANCH_IDENTITY_FIELDS.filter((k) => v[k] !== null).length;
+    return dolu ? `${v.isletme ?? "ad kasada"} · ${dolu} alan` : "kasanın kendi ayarı";
+  },
+};
+
 /** Şube başına tutulan gruplar (sıra Şube ayarları ekranının sırası) */
 export const BRANCH_SETTING_GROUPS = [
   CASH_REPORT_GROUP,
@@ -438,6 +499,7 @@ export const BRANCH_SETTING_GROUPS = [
   SHIFT_PRESET_GROUP,
   POS_MENU_GROUP,
   STOCK_LEDGER_GROUP,
+  BRANCH_IDENTITY_GROUP,
 ] as const;
 
 export type BranchSettingGroupId = (typeof BRANCH_SETTING_GROUPS)[number]["id"];

@@ -162,6 +162,14 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         roles: ["admin"],
         keywords: "laffogato.net site menü eşleştirme bağlantı bağla fiyat satışta tükendi eşitle",
       },
+      // Ürünler'in alt ekranı: kasada açılmış, panelde karşılığı olmayan ürünler (HER-ÜRÜN; kasa K7)
+      {
+        href: "/panel/urunler/kasada",
+        label: "Kasada var, panelde yok",
+        icon: Store,
+        roles: ["admin"],
+        keywords: "kasa yerel ürün panele al bağla eksik ürün asilpos bitki çayı",
+      },
       // Ürünler'in alt ekranı: toplu fiyat, kasaya (ModPOS) işle, fiyat geçmişi (docs/FIYATLAR.md)
       {
         href: "/panel/urunler/fiyatlar",
@@ -766,6 +774,7 @@ const SHORT_TITLES: Record<string, string> = {
   "/panel": "Genel bakış",
   "/panel/urunler": "Ürünler",
   "/panel/urunler/site": "Site menüsü",
+  "/panel/urunler/kasada": "Kasada var",
   "/panel/urunler/fiyatlar": "Fiyatlar",
   "/panel/giderler": "Sabit giderler",
   "/panel/personel": "Maaşlar",

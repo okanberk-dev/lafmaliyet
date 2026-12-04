@@ -18,11 +18,11 @@ import { Segmented } from "@/components/ui/segmented";
 import { dateTimeTR, num, tl } from "@/lib/format";
 import type { KasaName } from "@/lib/asilpos/kasa";
 import { CONFIDENCE_LABEL, type LinkSuggestion, type SiteGap } from "@/lib/site-menu/names";
-import type { NewFromSiteDraft } from "@/lib/site-menu/new-product";
+import { BULK_NEW_FROM_SITE_CHUNK, bulkNewFromSite, type NewFromSiteDraft } from "@/lib/site-menu/new-product";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, linkStatus, slotLabel, slotPriceMinor, toMinor, visibilityFromSite, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cn } from "@/lib/utils";
-import { linkSuggestedProducts, syncSiteMenuNow, unlinkProductFromSite } from "@/server/actions/site-menu";
+import { createAllProductsFromSite, linkSuggestedProducts, syncSiteMenuNow, unlinkProductFromSite } from "@/server/actions/site-menu";
 import type { MenuSyncState } from "@/server/site-menu/sync";
 
 import { productHref } from "../logic";
@@ -118,6 +118,11 @@ export function SiteMenuMatching({
   // "Yalnız sitede" kalemden ürün açma penceresi (kalemin kimliği)
   const [openFor, setOpenFor] = useState<string | null>(null);
   const draftOf = useMemo(() => new Map(drafts.map((d) => [d.siteMenuId, d])), [drafts]);
+  // "Hepsini panelde aç ve bağla": ön dolumu eksiksiz kalemler (fiyat sitenin); atlananlar nedeniyle (HER-ÜRÜN)
+  // Önerisi olan ya da sitede aynı adlı başka kalemi panelde bağlı olan kalem toplu açılmaz (çift ürün olurdu)
+  const bulk = useMemo(() => bulkNewFromSite(drafts, items, products, pendingNew, suggestions), [drafts, items, products, pendingNew, suggestions]);
+  const categoryName = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
+  const [bulkOpen, setBulkOpen] = useState(false);
   /** Kalemin boş fiyatlarına önerilen panel ürünleri: "Ice Latte · M" */
   const coveringOf = (g: SiteGap) =>
     suggestions
@@ -160,6 +165,38 @@ export function SiteMenuMatching({
         });
       } else {
         toast.error(`Hiçbiri bağlanamadı: ${skipped.map((x) => `${x.label ?? x.productId} (${x.reason})`).join("; ")}`);
+      }
+    });
+  }
+
+  function openAll() {
+    if (!bulk.ready.length) return;
+    start(async () => {
+      // Parça parça (sunucuda her istek en çok BULK_NEW_FROM_SITE_CHUNK kalem): uzun tek istek süre sınırına takılıp
+      // bildirimi kaybetmesin; bir parça düşerse o ana dek açılanlar yine yazılır
+      const created: { name: string }[] = [];
+      const skipped: { name: string; reason: string }[] = [];
+      let failed: string | null = null;
+      for (let i = 0; i < bulk.ready.length; i += BULK_NEW_FROM_SITE_CHUNK) {
+        const part = bulk.ready.slice(i, i + BULK_NEW_FROM_SITE_CHUNK);
+        const res = await createAllProductsFromSite(part.map((r) => ({ siteMenuId: r.siteMenuId, name: r.name, categoryId: r.categoryId, rows: r.rows.map((x) => ({ slot: x.slot, size: x.size })) })));
+        if (!res.ok) {
+          failed = res.error;
+          break;
+        }
+        created.push(...res.data.created);
+        skipped.push(...res.data.skipped);
+      }
+      setBulkOpen(false);
+      const why = skipped.length ? `Açılamayan ${num(skipped.length)}: ${skipped.map((x) => `${x.name} (${x.reason})`).join("; ")}` : null;
+      if (failed) {
+        toast.error(created.length ? `${num(created.length)} kalem açıldı, sonrası durdu: ${failed}` : failed, why ? { description: why } : undefined);
+      } else if (created.length) {
+        toast.success(`${num(created.length)} kalem panelde açıldı ve bağlandı`, {
+          description: why ?? "Fiyatlar sitenin; reçetelerini Ürünler'de girin (Reçete yok süzgeci).",
+        });
+      } else {
+        toast.error(why ?? "Hiçbiri açılamadı");
       }
     });
   }
@@ -437,6 +474,19 @@ export function SiteMenuMatching({
                 icon={<Globe />}
                 title="Yalnız sitede olan kalemler"
                 description="Panelde bağlı ürünü olmayan site kalemleri ve fiyatları. Panelde ürünü yoksa “Panelde aç ve bağla” her fiyatı bir boy olarak sitenin adı, fiyatı ve menü durumuyla açar ve bağlar; reçetesini sonra girin. Panelde başka adla varsa “Panelde bağlı değil” sekmesinden bağlayın."
+                actions={
+                  bulk.ready.length > 1 ? (
+                    <Button
+                      size="sm"
+                      onClick={() => setBulkOpen(true)}
+                      disabled={!configured || pending}
+                      title={configured ? "Listedeki kalemleri sitenin adı, fiyatı ve menü durumuyla panelde açar ve bağlar; fiyat değişmez" : "Site bağlantısı kurulmamış"}
+                    >
+                      <Plus size={14} aria-hidden="true" /> Hepsini panelde aç ve bağla ({num(bulk.ready.length)})
+                    </Button>
+                  ) : undefined
+                }
+                actionsClassName="max-sm:w-full"
               />
               {gaps.length ? (
                 <ul className="divide-y divide-line border-t border-line">
@@ -491,6 +541,34 @@ export function SiteMenuMatching({
           onClose={() => setOpenFor(null)}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        onConfirm={openAll}
+        pending={pending}
+        tone="primary"
+        title={`${num(bulk.ready.length)} kalem panelde açılıp bağlansın mı?`}
+        confirmLabel="Hepsini aç ve bağla"
+        description={
+          <div className="space-y-3">
+            <p>Her kalem sitenin adı, fiyatı ve menü durumuyla açılır ve bağlanır: fiyat hiçbir yerde değişmez. Reçeteleri boş açılır; sonra Ürünler&apos;de girin.</p>
+            <ul className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-line px-3 py-2 text-xs">
+              {bulk.ready.map((r) => (
+                <li key={r.siteMenuId}>
+                  <span className="font-medium text-ink">{r.name}</span> · {r.rows.map((x) => `${x.size} ${money(x.priceMinor)}`).join(", ")} ·{" "}
+                  {categoryName.get(r.categoryId) ?? "kategori"}
+                </li>
+              ))}
+            </ul>
+            {bulk.skipped.length ? (
+              <p className="text-xs">
+                Bunlar tek tek açılır: {bulk.skipped.map((x) => `${x.siteName} (${x.reason})`).join("; ")}.
+              </p>
+            ) : null}
+          </div>
+        }
+      />
 
       {dialogFor ? (
         <SiteLinkDialog
