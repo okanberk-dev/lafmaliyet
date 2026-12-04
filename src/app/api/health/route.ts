@@ -3,14 +3,14 @@ import { connection, type NextRequest } from "next/server";
 
 import { createTtlCache } from "@/lib/ttl-cache";
 import { getDb } from "@/server/db";
-import { loadJobsOverview } from "@/server/jobs/alerts";
 
 /** Veritabanı yanıt verdiyse bu kadar süre yeniden sorulmaz (işlev örneği başına) */
 const DB_CHECK_TTL_MS = 5 * 60_000;
 /** Günlük işlerin durumu günde iki kez değişir (07:30 ve 08:00 işleri): bu kadar süre aynı yanıt */
 const JOBS_CHECK_TTL_MS = 10 * 60_000;
 
-const dbCheck = createTtlCache<number>(DB_CHECK_TTL_MS);
+/** `ms`: ikinci (ısınmış) sorgunun süresi; `ilkMs`: ilk sorgu (bağlantı kurma ve uyuyan Neon'un uyanması dahil); `at`: ölçüm anı */
+const dbCheck = createTtlCache<{ ms: number; ilkMs: number; at: number }>(DB_CHECK_TTL_MS);
 const jobsCheck = createTtlCache<{ status: number; body: Record<string, unknown> }>(JOBS_CHECK_TTL_MS);
 
 /**
@@ -21,26 +21,39 @@ const jobsCheck = createTtlCache<{ status: number; body: Record<string, unknown>
  * Yanıt veren veritabanı 5 dakika, işlerin durumu 10 dakika yeniden sorulmaz (`cached: true`): adres giriş istemez,
  * sık yoklayan biri (ya da sık ayarlanmış bir izleme) Neon'u hiç uyutmayıp ücretsiz planın aylık kotasını yemesin.
  * Veritabanına ulaşılamazsa önbellek kullanılmaz, her yoklama yeniden dener.
+ *
+ * A13 (4 Aralık 2026; docs/planlar/HIZ-OLCUMU.md › Sağlık ucu): soğuk yoklama 1,9 sn ve önbellekte `ms: 1532` gösteriyordu.
+ * Isınmış ucun yanıtı 0,2–0,4 sn, `select 1` 30 ms civarı; 1,5 sn yeni işlev örneğinin ilk bağlantısı ve beş dakika boşta
+ * uyuyan Neon'un uyanmasıdır (bilerek uyanık tutulmaz: kota). Bu yüzden `ms` artık ikinci sorgunun süresi (veritabanının
+ * gecikmesi), `ilkMs` ilk sorgununki (bağlantı ve uyanma dahil); önbellekten dönen yanıt ölçümün yaşını da söyler
+ * (`yasSn`), eski ölçüm şimdiki gecikme sanılmasın. Günlük işlerin modülü (`loadJobsOverview`, e-posta ve bildirim
+ * zinciri) yalnız `?isler=1`'de yüklenir: düz yoklamanın soğuk başlangıcı onu beklemez.
  */
 export async function GET(request: NextRequest) {
   await connection();
   const isler = request.nextUrl.searchParams.get("isler") === "1";
   const hit = isler ? jobsCheck.get() : null;
   if (hit) return Response.json({ ...hit.body, cached: true }, { status: hit.status });
-  const ms = dbCheck.get();
-  if (!isler && ms !== null) return Response.json({ ok: true, db: "up", ms, cached: true });
+  const seen = dbCheck.get();
+  if (!isler && seen !== null) return Response.json({ ok: true, db: "up", ms: seen.ms, ilkMs: seen.ilkMs, cached: true, yasSn: Math.round((Date.now() - seen.at) / 1000) });
 
-  const started = Date.now();
+  let ilkMs: number;
+  let took: number;
   try {
+    const t0 = Date.now();
     await getDb().execute(sql`select 1`);
+    const t1 = Date.now();
+    await getDb().execute(sql`select 1`);
+    ilkMs = t1 - t0;
+    took = Date.now() - t1;
   } catch {
     dbCheck.clear();
     return Response.json({ ok: false, db: "down" }, { status: 503 });
   }
-  const took = Date.now() - started;
-  dbCheck.set(took);
-  if (!isler) return Response.json({ ok: true, db: "up", ms: took });
+  dbCheck.set({ ms: took, ilkMs, at: Date.now() });
+  if (!isler) return Response.json({ ok: true, db: "up", ms: took, ilkMs });
   try {
+    const { loadJobsOverview } = await import("@/server/jobs/alerts");
     const o = await loadJobsOverview();
     const danger = o.alerts.some((a) => a.level === "danger");
     const body = { ok: !danger, db: "up", ms: took, isler: { cronSecret: o.cronSecret, gunluk: o.health.gunluk.state, parasut: o.health.parasut.state } };
