@@ -12,8 +12,9 @@
  * - **Yeni dönem** sayımın kendi FIFO katmanlarıyla açılır (§6.3 ile aynı, sayım çıpadır); defterin farkla düzeltilmiş kapanış
  *   değeri ile yeni açılış değeri arasındaki ayrım "değerleme farkı"dır, gizlenmez (§10.2).
  *
- * Mühürlenen dönemin hareketleri gün + malzeme + tür + kaynak başına tek satıra toplanır ve saklanır (`stock_ledger_moves`);
- * özet `summary`'ye yazılır. Mühürden sonra kaynakta olan değişiklik kapanmış dönemi değiştirmez (§4.4).
+ * Mühürlenen dönemin hareketleri (farksız yürüyüş + tek sayım farkı satırı) gün + malzeme + tür + kaynak başına tek satıra
+ * toplanır ve saklanır (`stock_ledger_moves`); özet `summary`'ye yazılır. Satış gibi hareketler açık dönemde görünen değerleriyle
+ * kalır; artı fark eksiği kapatınca eksik parçanın yeniden değerlenmesi farkın değerindedir. Mühürden sonra kaynakta olan değişiklik kapanmış dönemi değiştirmez (§4.4).
  */
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import type { Unit } from "@/lib/calc/types";
@@ -88,7 +89,7 @@ export interface SealLine {
   countUnit: string;
   factor: number;
   opening: QtyValue;
-  /** Türe göre hareket toplamları (başlangıç ve sayım farkı hariç), mühürdeki yürüyüşten */
+  /** Türe göre hareket toplamları (başlangıç ve sayım farkı hariç), farksız yürüyüşten: açılış + türler = beklenen */
   kinds: Partial<Record<LedgerMoveKind, QtyValue>>;
   /** Beklenen: dönem sonundaki defter bakiyesi, farktan önce (eksi olabilir) */
   expected: QtyValue;
@@ -245,8 +246,10 @@ export function sealLedger(a: {
       throw new Error(`Mühür: ${l.name} kapanışı sayımla tutmadı (${l.qty} ≠ ${c!.base})`);
     }
     const next = nextById.get(l.ingredientId);
+    // Türler farksız yürüyüşten (beklenen de oradan): artı fark eksiği kapatınca farklı yürüyüşte satışın eksik parçası
+    // farkın fiyatına döner; o yeniden değerleme farkın değerindedir (kapanış − beklenen), türlere ikinci kez girmez
     const kinds: Partial<Record<LedgerMoveKind, QtyValue>> = {};
-    for (const m of l.moves) {
+    for (const m of b.moves) {
       if (m.kind === "baslangic" || m.kind === "sayim_farki") continue;
       const k = (kinds[m.kind] ??= { qty: 0, value: 0 });
       k.qty += m.qty;
@@ -315,7 +318,15 @@ export function sealLedger(a: {
     },
     warnings,
   };
-  return { closingMonth, endsOn, moves: sealMoveRows(after), summary, nextOpening };
+  // Saklanan satırlar özetle aynı yürüyüşten: farksız yürüyüşün hareketleri + değeri özetteki fark olan tek sayım farkı satırı
+  // (Σ satırlar = açılış + türler + fark = kapanış)
+  const stored = before.map((b, i) => {
+    const d = lines[i].diff;
+    if (!d || Math.abs(d.qty) <= EPS) return b;
+    const diffMove: LedgerMove = { date: endsOn, kind: "sayim_farki", qty: d.qty, value: d.value, shortQty: 0, ref: countDiffRef(closingMonth) };
+    return { ingredientId: b.ingredientId, moves: [...b.moves, diffMove] };
+  });
+  return { closingMonth, endsOn, moves: sealMoveRows(stored), summary, nextOpening };
 }
 
 /**

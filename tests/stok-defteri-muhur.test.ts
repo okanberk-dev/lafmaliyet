@@ -229,7 +229,7 @@ test("fazla (artı fark) son alış fiyatıyla (dönemin en son girişi)", () =>
   close(b.closing.value, b.expected.value + 12, "kapanış");
 });
 
-test("eksiyle kapanan dönem: artı fark önce eksiği kapatır, eksik parça son alış fiyatına döner", () => {
+test("eksiyle kapanan dönem: artı fark önce eksiği kapatır, eksik parçanın yeniden değerlenmesi farktadır", () => {
   const seal = sealDec();
   const s = lineOf(seal, SUGAR.id);
   assert.equal(s.short, true, "farktan önce eksi");
@@ -237,10 +237,65 @@ test("eksiyle kapanan dönem: artı fark önce eksiği kapatır, eksik parça so
   // Farktan önce: 1 KG @0,05 + 0,5 KG @0,06 + 2 KG eksik @0,05 (ay sonu fiyatı) = −180; açılış 50 + fatura 30
   close(s.expected.value, 50 + 30 - 180, "beklenenin değeri");
   close(s.diff!.qty, 2500, "fark 2,5 KG");
-  // Fark son alış fiyatıyla (0,06) girer, önce 2 KG eksiği kapatır: satışın eksik parçası 0,06'ya döner
+  // Fark son alış fiyatıyla (0,06) girer, önce 2 KG eksiği kapatır; kapanış 0,5 KG @0,06
   close(s.closing.value, 500 * 0.06, "kapanış 0,5 KG @0,06");
+  // Fark = kapanış − beklenen = 130: 2 KG eksiğin ay sonu fiyatıyla (0,05) geri alınması + 0,5 KG @0,06 (yeniden değerleme
+  // farkın içinde; satış açık dönemde görünen değeriyle kalır, iki kez sayılmaz)
   close(s.diff!.value, 30 - -100, "fark değeri = kapanış − beklenen (eksiğin yeniden değerlenmesi dahil)");
-  close(s.kinds.satis!.value, -(1000 * 0.05 + 500 * 0.06 + 2000 * 0.06), "satış eksik parçasıyla birlikte");
+  close(s.diff!.value, 2000 * 0.05 + 500 * 0.06, "fark = eksiğin geri alınması + kalan fazla");
+  close(s.kinds.satis!.value, -(1000 * 0.05 + 500 * 0.06 + 2000 * 0.05), "satış farksız yürüyüşün değeriyle (eksik parça ay sonu fiyatıyla)");
+  close(s.opening.value + s.kinds.fatura!.value + s.kinds.satis!.value, s.expected.value, "açılış + türler = beklenen");
+  const diffRow = rowsOf(seal, SUGAR.id).find((m) => m.kind === "sayim_farki")!;
+  close(diffRow.value, s.diff!.value, "saklanan fark satırı = özetteki fark");
+});
+
+test("özet kendi içinde tutar: açılış + türler = beklenen, beklenen + fark = kapanış, saklanan satırlar = özet (miktar ve değer)", () => {
+  // Hareketsiz iki kalem: biri aynen sayıldı, biri eksik sayıldı (hareketi yokken kaçak)
+  const CINNAMON = ing(7, "Tarçın", "gr", "KG");
+  const COCOA = ing(8, "Kakao", "gr", "KG");
+  const nov = sheet("2026-11", [...NOV.groups[0].lines, line(CINNAMON, 2, 1000, 200, 0.1), line(COCOA, 3, 1000, 600, 0.2)], [{ name: "Kağıt havlu", amount: 85 }]);
+  const dec = sheet("2026-12", [...DEC.groups[0].lines, line(CINNAMON, 2, 1000, 200, 0.1), line(COCOA, 2.5, 1000, 500, 0.2)], [{ name: "Kağıt havlu", amount: 90 }]);
+  const seal = sealLedger({ opening: openingFromSheet(nov), moves: decemberMoves(), closing: dec, ignore: new Set([WATER.id]) });
+  const seen = new Set<string>();
+  for (const l of seal.summary.lines) {
+    const rows = rowsOf(seal, l.ingredientId);
+    const kindsQ = Object.values(l.kinds).reduce((s, k) => s + (k?.qty ?? 0), 0);
+    const kindsV = Object.values(l.kinds).reduce((s, k) => s + (k?.value ?? 0), 0);
+    // (a) açılış + Σ türler = beklenen
+    close(l.opening.qty + kindsQ, l.expected.qty, `${l.name}: açılış + türler = beklenen (miktar)`);
+    close(l.opening.value + kindsV, l.expected.value, `${l.name}: açılış + türler = beklenen (değer)`);
+    // (b) beklenen + fark = kapanış
+    close(l.expected.qty + (l.diff?.qty ?? 0), l.closing.qty, `${l.name}: beklenen + fark = kapanış (miktar)`);
+    close(l.expected.value + (l.diff?.value ?? 0), l.closing.value, `${l.name}: beklenen + fark = kapanış (değer)`);
+    // (c) saklanan satırların türe göre toplamı = özetteki türler (başlangıç = açılış)
+    const byKind = new Map<string, { qty: number; value: number }>();
+    for (const r of rows) {
+      const k = byKind.get(r.kind) ?? { qty: 0, value: 0 };
+      k.qty += r.qty;
+      k.value += r.value;
+      byKind.set(r.kind, k);
+    }
+    close(byKind.get("baslangic")?.qty ?? 0, l.opening.qty, `${l.name}: başlangıç satırları (miktar)`);
+    close(byKind.get("baslangic")?.value ?? 0, l.opening.value, `${l.name}: başlangıç satırları (değer)`);
+    for (const kind of new Set([...byKind.keys(), ...Object.keys(l.kinds)])) {
+      if (kind === "baslangic" || kind === "sayim_farki") continue;
+      const k = l.kinds[kind as keyof typeof l.kinds];
+      close(byKind.get(kind)?.qty ?? 0, k?.qty ?? 0, `${l.name}: ${kind} satırları = özet (miktar)`);
+      close(byKind.get(kind)?.value ?? 0, k?.value ?? 0, `${l.name}: ${kind} satırları = özet (değer)`);
+    }
+    // (d) özetteki fark = saklanan sayim_farki satırı
+    close(byKind.get("sayim_farki")?.qty ?? 0, l.diff?.qty ?? 0, `${l.name}: sayim_farki satırı = fark (miktar)`);
+    close(byKind.get("sayim_farki")?.value ?? 0, l.diff?.value ?? 0, `${l.name}: sayim_farki satırı = fark (değer)`);
+    if (l.short) seen.add("eksi");
+    else if ((l.diff?.qty ?? 0) > 0) seen.add("fazla");
+    else if ((l.diff?.qty ?? 0) < 0) seen.add(rows.every((r) => r.kind === "baslangic" || r.kind === "sayim_farki") ? "hareketsiz-kacak" : "kacak");
+    else if (l.diff && rows.every((r) => r.kind === "baslangic")) seen.add("hareketsiz");
+  }
+  assert.deepEqual([...seen].sort(), ["eksi", "fazla", "hareketsiz", "hareketsiz-kacak", "kacak"], "her durum denendi");
+  // Toz şeker (eksiyle kapanan): satış farksız yürüyüşün değeriyle, fark kapanış − beklenen
+  const s = lineOf(seal, SUGAR.id);
+  close(s.kinds.satis!.value, -180, "satış: 1 KG @0,05 + 0,5 KG @0,06 + 2 KG eksik @0,05");
+  close(s.diff!.value, 130, "fark: kapanış 30 − beklenen −100");
 });
 
 test("sayım farkı günün en sonunda: aynı gün girişler, çıkışlar, sonra fark", () => {

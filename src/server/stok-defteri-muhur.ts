@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { businessDate } from "@/lib/cash-report";
 import type { Unit } from "@/lib/calc/types";
@@ -21,7 +22,8 @@ import {
 } from "@/lib/stok-defteri";
 import { closedDaysBetween } from "@/server/closed-days";
 import { loadClosedPeriods } from "@/server/closed-period";
-import { branchStockModel, loadLedger, loadLedgerPeriods, type LedgerPeriodRow } from "@/server/data/stok-defteri";
+import { listBranches } from "@/server/branches";
+import { branchStockModel, loadLedger, loadLedgerPeriods, periodEnd, type LedgerPeriodRow } from "@/server/data/stok-defteri";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
@@ -34,8 +36,11 @@ import { getDb, schema as s, type DB } from "@/server/db";
  * satış, zayi, ayar ve Gelir-gider tablolarına hiçbir şey yazılmaz; hiçbir ayın rakamı değişmez.
  *
  * Tek işlemde ve tekrar güvenli: şubenin defter kilidi (başlat / durdur eylemleriyle aynı anahtar) alınır, dönem kilidin
- * içinde yeniden okunur; dönem bu arada mühürlendiyse ya da değiştiyse hiçbir şey yazılmaz. İki kez çalışan mühür ikinci
- * bir şey yazmaz.
+ * içinde yeniden okunur; dönem bu arada mühürlendiyse, durdurulduysa ya da açılışı hesaptan sonra dondurulduysa hiçbir şey
+ * yazılmaz. İki kez çalışan mühür ikinci bir şey yazmaz.
+ *
+ * Dilim 1 koruması: gönderen şubenin o günü mühürlü olan gelen transfer varken mühür yazmaz (transferin maliyeti gönderen
+ * şubenin açık döneminden okunur; saklanan kayıttan okunması dilim 2'nin işi, plan §18).
  */
 
 /** Açık bir veritabanı işlemi */
@@ -96,6 +101,20 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
   if (!view.current || view.current.id !== open.id || !view.opening || view.through !== endsOn) {
     return { status: "bekliyor", reason: "Dönem okunurken değişti; yeniden deneyin." };
   }
+  /** Hesabın açılışı dondurulmuş muydu (kilidin içinde yeniden bakılır) */
+  const frozenAtRead = view.current.openingLayers !== null;
+  // Gelen transferin maliyeti gönderen şubenin AÇIK döneminden okunur (§9.3): gönderen şubenin o günü mühürlendiyse çıkış
+  // orada artık yok ve transfer tahmini fiyatla girerdi. Maliyet saklanan kayıttan okunana kadar (sonraki dilim) böyle bir
+  // dönem mühürlenmez. Okumadan SONRA bakılır: bu arada gönderen şube mühürlendiyse burada görülür
+  const blocked = await sealedSourceTransfers(branchId, open.startsOn, endsOn, now, db);
+  if (blocked.length) {
+    const names = new Map((await listBranches(db)).map((b) => [b.id, b.name]));
+    const first = blocked[0];
+    return {
+      status: "bekliyor",
+      reason: `Bu dönemde ${names.get(first.fromBranch) ?? first.fromBranch} şubesinden gelen transfer var (${dateTR(first.date)}${blocked.length > 1 ? ` ve ${blocked.length - 1} transfer daha` : ""}) ve gönderen şubenin o günü mühürlenmiş: transferin maliyeti henüz mühürlü kayıttan okunamıyor, bu dönem şimdilik mühürlenmez.`,
+    };
+  }
   // Gün sonu gelmeyen günler: okuyucu son günü "bugün" sayıp dışarıda bırakır; dönemin son günü de gelmediyse eklenir
   const missingDays = (view.outflows?.missingDays ?? []).filter((d) => d <= endsOn);
   const lastDay = view.outflows?.lastDay ?? null;
@@ -121,6 +140,11 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
     const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, open.id)).for("update");
     if (!row || row.status !== "acik" || row.branchId !== branchId) {
       return { status: "yok" as const, reason: "Bu dönem bu arada kapandı (mühürlendi ya da durduruldu); yeniden yazılmadı." };
+    }
+    // Hesap `view.opening` ile yapıldı: açılış o okunuşta dondurulmamışken bu arada dondurulduysa (finalizeLedgerOpening)
+    // saklanacak açılış hesaplanandan farklı olabilir; yazılmaz. Dondurulmuş açılış bir daha değişmez (yalnız boşken yazılır)
+    if ((row.openingLayers !== null) !== frozenAtRead) {
+      return { status: "bekliyor" as const, reason: "Dönem okunurken değişti; yeniden deneyin." };
     }
     const sealedAt = new Date();
     await insertMoves(tx, row, seal.moves);
@@ -156,6 +180,26 @@ async function insertMoves(tx: Tx, period: Pick<LedgerPeriodRow, "id" | "branchI
 }
 
 type LedgerPeriodMoveKind = (typeof s.stockLedgerMoves.$inferInsert)["kind"];
+
+/**
+ * Şubeye `[startsOn, endsOn]` içinde gelen (iptal edilmemiş) transferlerden, gönderen şubenin o günü kapsayan dönemi MÜHÜRLÜ
+ * olanlar (gönderen şube, gün), güne göre. Mühür bunlar varken yazmaz (ST1-6 dilim 1 koruması; tasarım §9.3, §18)
+ */
+export async function sealedSourceTransfers(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<{ fromBranch: string; date: string }[]> {
+  const inn = s.stockEntries;
+  const out = alias(s.stockEntries, "cikan");
+  const rows = await db
+    .select({ date: inn.date, fromBranch: out.branchId })
+    .from(inn)
+    .innerJoin(out, and(eq(out.transferKey, inn.transferKey), ne(out.id, inn.id), lt(out.qty, 0)))
+    .where(and(eq(inn.branchId, branchId), eq(inn.kind, "transfer"), gt(inn.qty, 0), gte(inn.date, startsOn), lte(inn.date, endsOn), isNull(inn.voidedAt)));
+  if (!rows.length) return [];
+  const sealed = new Map<string, LedgerPeriodRow[]>();
+  for (const from of new Set(rows.map((r) => r.fromBranch))) sealed.set(from, (await loadLedgerPeriods(from, db)).filter((p) => p.status === "muhurlu"));
+  return rows
+    .filter((r) => sealed.get(r.fromBranch)!.some((p) => p.startsOn <= r.date && r.date <= periodEnd(p, now)))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
 
 export type FinalizeOpeningResult = { status: "donduruldu"; periodId: number; month: string; finality: CountFinalReason; value: number } | { status: "yok" | "bekliyor" | "zaten"; reason: string };
 

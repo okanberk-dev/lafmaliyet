@@ -107,13 +107,25 @@ export async function sealStockLedger(input: { branchId: string }) {
     const branchId = zBranch.parse(input.branchId);
     const res = await sealLedgerPeriod(branchId, { by: me.name, manual: true });
     if (res.status !== "muhurlendi") throw new UserError(res.reason);
-    const [branch] = await getDb().select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId));
-    await logActivity(
-      me,
-      "Sürekli stok dönemi mühürlendi",
-      `${branch?.name ?? branchId} · ${monthLabel(res.openingMonth)} → ${monthLabel(res.closingMonth)} sayımı; yeni dönem ${dayAblativeTR(startsOnFor(res.closingMonth))} itibaren`,
-      { branchId },
-    );
+    // Mühür yazıldı: bundan sonrası (şube adı, işlem geçmişi) hata verse de kullanıcıya hata dönmez; şube adı okunamazsa
+    // geçmişe kimliğiyle yazılır
+    let name = branchId;
+    try {
+      const [branch] = await getDb().select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId));
+      name = branch?.name ?? branchId;
+    } catch (e) {
+      console.error("Sürekli stok mührü yazıldı; şube adı okunamadı", e);
+    }
+    try {
+      await logActivity(
+        me,
+        "Sürekli stok dönemi mühürlendi",
+        `${name} · ${monthLabel(res.openingMonth)} → ${monthLabel(res.closingMonth)} sayımı; yeni dönem ${dayAblativeTR(startsOnFor(res.closingMonth))} itibaren`,
+        { branchId },
+      );
+    } catch (e) {
+      console.error("Sürekli stok mührü yazıldı; işlem geçmişine yazılamadı", e);
+    }
     refresh();
     return { periodId: res.periodId, nextPeriodId: res.nextPeriodId, closingMonth: res.closingMonth, moves: res.moves };
   });

@@ -70,15 +70,25 @@
 > kuralı sabah gelen mal içindir); açık dönemde sayım farkı hiç üretilmediği için açık dönemin sırası değişmedi. (4) Fazlanın
 > "son alış fiyatı" ST1-4'ün tanımıdır (`withEntryCosts`: kendisinden önceki en yeni girişin birim maliyeti, yoksa ay sonu
 > fiyatı); dönem eksiyle kapanıyorsa artı fark önce eksiği kapatır ve eksik parça o fiyata döner (§5.3); özetteki fark değeri
-> = kapanış − beklenen (yeniden değerleme dahil). (5) Başlangıç sayımında olmayan malzemeye fark yazılmaz (ST1-2'nin "izlenmez"
+> = kapanış − beklenen (yeniden değerleme dahil). Özetin türleri ve saklanan hareket satırları **farksız** yürüyüşten
+> gelir (satış açık dönemde görünen değeriyle kalır), tek `sayim_farki` satırının değeri özetteki farktır; böylece her
+> malzemede açılış + türler = beklenen, beklenen + fark = kapanış ve saklanan satırlar = özet (bağımsız inceleme: eksiyle
+> kapanan kalemde yeniden değerleme iki kez sayılıyordu, düzeltildi). (5) Başlangıç sayımında olmayan malzemeye fark yazılmaz (ST1-2'nin "izlenmez"
 > kuralı), özette "izlenmeyen" listelenir; kapanış sayımında boş kalan kaleme fark yazılmaz, kapanış değeri "değerleme
 > farkı"na düşer; yeniden sayılmalı kaleme fark yazılmaz. (6) Mühür dönemin açılışını (dondurulmadıysa o anki hâliyle) ve yeni
 > dönemin açılışını (kapanış sayımının şube kipindeki FIFO katmanları) `opening_layers`'a yazar; ilk dönemin açılışı ayrıca 11
 > Aralık'ta `finalizeLedgerOpening` ile dondurulabilir (çağıran günlük iş dilim 2'de; o gelene dek açılış mühürde donar).
 > (7) Saklanan hareketler gün + malzeme + tür + kaynak başına bir satır; başlangıç katmanları da (`baslangic`) saklanır.
-> Güvence testleri: `tests/stok-defteri-muhur.test.ts` (saf, §16 test 6–7) ve `tests/stok-defteri-muhur-db.test.ts` (mühürlü
-> rakam sonradan değişmez; öncesi değişmez; Tuzla ve Marina ayrı; tekrar ve eşzamanlı mühür tek yazar; Marina'nın Tahmini
-> stok'u değişmez).
+> (8) Dilim 1 korumaları: gönderen şubenin o günü mühürlü olan gelen transfer varken mühür yazmaz ve sade sebep döner
+> (transferin maliyeti bugün gönderen şubenin AÇIK döneminden okunuyor; mühürlü günün çıkışı orada yok); açılış hesaptan
+> sonra kilitten önce dondurulduysa yazmaz ("Dönem okunurken değişti"); mühür yazıldıktan sonra şube adı ya da işlem geçmişi
+> hata verirse kullanıcıya hata dönmez. (9) "Yeniden sayılmalı" kararı bugünkü birimle kalır: okuyucular hareketleri bugünkü
+> çarpanlarla (fatura bağlantısı, zayi) verir ve birim geçmişi saklanmıyor; dönem bittikten sonra birim ailesi değişen
+> malzemenin hareketleri kapanış sayımının birimiyle güvenle yürütülemez.
+> Güvence testleri: `tests/stok-defteri-muhur.test.ts` (saf, §16 test 6–7; özetin kimlikleri eksiyle kapanan, fazla, kaçak ve
+> hareketsiz kalemde) ve `tests/stok-defteri-muhur-db.test.ts` (mühürlü rakam sonradan değişmez; öncesi değişmez; Tuzla ve
+> Marina ayrı; tekrar ve eşzamanlı mühür tek yazar; Marina'nın Tahmini stok'u değişmez; Ocak hareketleri mühre girmez;
+> eksiyle kapanan kalemin kimlikleri; transfer ve açılış korumaları).
 
 ## 0. Sahibe kısa özet
 
@@ -337,7 +347,9 @@ dondurur: mühürden sonra kaynakta olan değişiklik kapanmış dönemi değiş
 ## 5. FIFO kuralı ve birimler
 
 1. Katmanlar şube + malzeme başına tarih sırasıyla tutulur (aynı gün: girişler çıkışlardan önce; aynı türde fatura
-   kimliği sırası). Mal sabah gelir varsayımı: bir günün faturası o günün satışını karşılar.
+   kimliği sırası). Mal sabah gelir varsayımı: bir günün faturası o günün satışını karşılar. **İstisna: sayım farkı**
+   (ST1-6 mühür) artı da olsa o günün bütün hareketlerinden sonra yürür: sayım günün sonundaki stoktur, artı fark aynı
+   günün satışından önce eksiği kapatmaz (`orderMoves`). Açık dönemde sayım farkı üretilmez.
 2. Çıkış en eski katmandan düşer; katman biterse sıradakine geçer; her parça kendi birim maliyetiyle değerlenir.
 3. Katman kalmazsa çıkış **eksik parti** açar (eksi bakiye). Değeri o an son alış fiyatıdır (`unitCostAtMonthEnd` ile aynı
    fiyat kaynağı); dönem içinde sonradan gelen giriş önce eksiği kapatır ve eksik parçanın değeri o girişin birim
@@ -742,7 +754,16 @@ ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen m
 | 6-3 | **Yeniden mühürle** ve "Sayım mühürden sonra değişti" (§10.1); mühürlü dönemi koruyan tetik (`stock_ledger_moves` yalnız ekleme, mühürlü satırın özeti ve açılışı yalnız yeniden mühürle yolundan); mal girişi ve transfer yazımının defter kilidini alması (mühürle yarış) | M | 6-1 | Evet (tetik, yalnız ekleme) | Evet (kapalı ay, stok değeri) |
 | 6-4 | Raporlar › **Stok farkı** (§10.3; mühürlü dönem özetten, açık dönem geçici) ve Stok sayımı'nda "Beklenenle karşılaştır" (§11.4); personel sızıntı taraması | M | 6-1 (6-2 ile paralel) | Yok | Evet (K9, roller) |
 | 6-5 | **Mutabakat kartı** (§12.2) ve mühürlü dönem seçicisi, kayıttan hareket geçmişi (§11.2) | M | 6-4 | Yok | Evet (Gelir-gider okunur) |
-| 6-6 | Geç faturanın mühürlü döneme göre bilgi satırı (§8.3); transferde karşı şubenin mühürlü dönemi: maliyet kayıttan, yazım reddi (§9.3) | S | 6-1 | Yok | Evet (transfer maliyeti) |
+| 6-6 | Geç faturanın mühürlü döneme göre bilgi satırı (§8.3) | S | 6-1 | Yok | Evet |
+
+**Dilim 2'nin kendiliğinden mühür adımı ve Dönemi mühürle düğmesi şu üçü olmadan yayına çıkmaz** (aynı PR'da ya da önce;
+bağımsız inceleme, 5 Aralık 2026):
+
+1. **Gelen transferin maliyeti karşı şubenin saklanan kaydından okunur** (§9.3): gönderen şubenin o günü mühürlüyse eş
+   çıkışın değeri `stock_ledger_moves`'tan; o zaman dilim 1'in koruması (bu durumda mühür `bekliyor` döner) kalkar.
+2. **Tarihi şubenin mühürlü dönemi içinde olan mal girişi, düzeltme, transfer ve iptal yazımı reddedilir.** Karar: mühürlü
+   dönem donmuştur. Bugün ekran "kaydedildi" diyor ama kayıt hiçbir döneme girmiyor; düzeltme bugünün tarihiyle girilir.
+3. **Yönetici elle mühürlediyse personelin o aya sayım düzeltme penceresi kapanır** (kesinleşme "elle"; §10.1).
 
 Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal, YAPILACAKLAR.md ve
 docs/planlar/DEVAM.md'de kendi satırı; kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok

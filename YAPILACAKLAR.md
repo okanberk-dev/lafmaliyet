@@ -59,6 +59,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-6 dilim 1: sayımın kesinleşmesi ve dönem mührü** (5 Aralık; dal `st1-6-muhur`, PR #373; sürüm artmaz, göç yok; ekran düğmesi
+  ve günlük iş dilim 2'de): saf `src/lib/stok-defteri/muhur.ts`, sunucu `src/server/stok-defteri-muhur.ts`, yöneticinin `sealStockLedger`
+  eylemi. Bağımsız inceleme düzeltmeleri: özetin türleri ve saklanan satırlar farksız yürüyüşten, tek sayım farkı satırı = özetteki fark
+  (eksiyle kapanan kalemde yeniden değerleme iki kez sayılıyordu); gönderen şubenin o günü mühürlü gelen transfer varken ve açılış hesaptan
+  sonra dondurulduysa mühür yazmaz; mühür sonrası kayıt hatası kullanıcıya dönmez. Dilim 2'nin düğmesi ve kendiliğinden mührü üç şarta
+  bağlı (transfer maliyeti kayıttan, mühürlü döneme yazım reddi, elle mühürde personel penceresi): [plan §18](docs/planlar/surekli-stok.md).
 - **ST1-5b: azalan ve biten stok uyarısı** (4 Aralık; dal `st1-5b-uyarilar`, #348'in üstünde; sürüm 0.41.1 (özellik; 0.42.0 başka oturuma ayrıldı); göç yok): `src/lib/stok-defteri/uyari.ts`
   (durum, faturasız kural, sıralama, K9 metni), `LedgerView.alerts/thresholds`, Eldeki stok rozetleri ve özet, personelin durum listesi,
   Kritik stok kartı defterden (`loadStockAlert({ amounts })`). Kalan: zil ve sabah e-postası satırı, "kaç gün yeter", süzgeçler.

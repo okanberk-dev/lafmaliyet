@@ -12,6 +12,11 @@
 // - MÜHÜRLÜ RAKAM DEĞİŞMEZ: mühürden sonra fatura, satış, reçete ve iki sayım değişse de mühürlü dönemin satırı, özeti,
 //   hareketleri ve yeni dönemin açılışı aynen kalır.
 // - Tekrar güvenli: ikinci mühür bir şey yazmaz; aynı anda iki mühürden yalnız biri yazar. Personel mühürleyemez.
+// - Özet kendi içinde ve saklanan satırlarla tutar (eksiyle kapanan şeker dahil): açılış + türler = beklenen, beklenen + fark
+//   = kapanış, saklanan satırlar türe göre = özet, saklanan sayım farkı = özetteki fark.
+// - `through` okuyucularda keser: Ocak'ın gün sonu, faturası ve mal girişi mühürlü döneme girmez, yeni dönemde görünür.
+// - Gönderen şubenin o günü mühürlü olan gelen transfer varken mühür yazmaz; hesaptan sonra açılış dondurulursa yazmaz.
+// - Mühür yazıldıktan sonra şube adı okunamazsa kullanıcıya hata dönmez.
 //
 // Kendi geçici veritabanını açar (STOK_MUHUR_TEST_DATABASE_URL'in sunucusunda), sonunda siler. Değişken yoksa atlanır.
 // Çalıştırma: STOK_MUHUR_TEST_DATABASE_URL=postgres://localhost/postgres npx tsx --test tests/stok-defteri-muhur-db.test.ts
@@ -20,7 +25,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, afterEach, before, describe, mock, test } from "node:test";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -67,6 +72,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
   let users: { admin: typeof s.users.$inferSelect; staff: typeof s.users.$inferSelect };
   let coffee = 0;
   let cups = 0;
+  let sugar = 0;
   let latte = 0;
   /** Mühürlü dönemlerin kimliği ve mühür anındaki görüntüsü (sonraki testler karşılaştırır) */
   const sealed: { tuzla: number; marina: number; tuzlaJson: string; tuzlaNextOpening: string } = { tuzla: 0, marina: 0, tuzlaJson: "", tuzlaNextOpening: "" };
@@ -126,14 +132,21 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
       .insert(s.ingredients)
       .values({ name: "Karton bardak", category: "Ambalaj", unit: "adet", packagePrice: 120, packageSize: 24, priceSource: "manual", countUnit: "ADET", countGroup: "AMBALAJ", sortOrder: 2 })
       .returning({ id: s.ingredients.id });
+    // Toz şeker (ay sonu fiyatı 0,05 ₺/gr): Tuzla'da Aralık'ı eksiyle kapatır (satış sayılandan ve girenden fazla)
+    const [t] = await db
+      .insert(s.ingredients)
+      .values({ name: "Toz şeker", category: "Kuru gıda", unit: "gr", packagePrice: 50, packageSize: 1000, priceSource: "manual", countUnit: "KG", countGroup: "KURU GIDA", sortOrder: 3 })
+      .returning({ id: s.ingredients.id });
     coffee = c.id;
     cups = b.id;
+    sugar = t.id;
     const [cat] = await db.insert(s.categories).values({ name: "Mühür kahveleri", sortOrder: 1 }).returning({ id: s.categories.id });
     const [l] = await db.insert(s.products).values({ categoryId: cat.id, name: "Mühür latte", size: "M", price: 120 }).returning({ id: s.products.id });
     latte = l.id;
     await db.insert(s.recipeItems).values([
       { productId: latte, ingredientId: coffee, qty: 18, sortOrder: 1 },
       { productId: latte, ingredientId: cups, qty: 1, sortOrder: 2 },
+      { productId: latte, ingredientId: sugar, qty: 10, sortOrder: 3 },
     ]);
 
     const count = (month: string, branchId: string, ingredientId: number, qty: number, factor: number) => ({ month, branchId, ingredientId, qty, factor, countedBy: "Ayşe" });
@@ -148,6 +161,8 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
       count("2026-11", "tuzla", cups, 240, 1),
       count("2026-11", "marina", coffee, 3, 1000),
       count("2026-11", "marina", cups, 100, 1),
+      count("2026-11", "tuzla", sugar, 0.5, 1000),
+      count("2026-11", "marina", sugar, 1, 1000),
     ]);
 
     // Kasım ve Aralık faturaları (Paraşüt kalemi, 1 KG = 1000 gr): Tuzla'ya 6 KG @300 (10 Kas) ve 2 KG @320 (10 Ara);
@@ -156,6 +171,9 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     await bill("2026-11-10", 6, 1800, "tuzla");
     await bill("2026-12-10", 2, 640, "tuzla");
     await bill("2026-11-12", 2, 1000, "marina");
+
+    // Tuzla'ya 2 Aralık şeker mal girişi 200 gr @0,08 (16 ₺): 5 Aralık satışı (1000 gr) 500 + 200 gr'ı yer, 300 gr eksik açar
+    await db.insert(s.stockEntries).values({ branchId: "tuzla", date: "2026-12-02", kind: "giris", ingredientId: sugar, qty: 200, enteredQty: 200, enteredUnit: "gr", factor: 1, amount: 16 });
 
     // Aralık satışları: Tuzla 5 Aralık 100 latte, Marina 6 Aralık 50 latte (gün sonu geldi)
     await dayEnd("2026-12-05", "tuzla", 100);
@@ -219,6 +237,32 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
   /** Stok sayımı ekranının tutarı: şubenin modeli (Yalnız şube), ayın sayım tablosu */
   const countTotal = async (branchId: string, month: string) => (await reader.branchStockModel(branchId)).stockSheet(month).total;
   const sealedJson = async (id: number) => JSON.stringify(await core.loadSealedPeriod(id));
+  /**
+   * Özetin kendi içinde ve saklanan satırlarla tutması (her malzemede, miktar ve değer): açılış + Σ türler = beklenen,
+   * beklenen + fark = kapanış, saklanan satırların türe göre toplamı = özetteki türler, özetteki fark = saklanan sayım farkı
+   */
+  const assertIdentities = (summary: LedgerSealSummary, moves: readonly { ingredientId: number; kind: string; qty: number; value: number }[]) => {
+    for (const l of summary.lines) {
+      const byKind = new Map<string, { qty: number; value: number }>();
+      for (const m of moves.filter((x) => x.ingredientId === l.ingredientId)) {
+        const k = byKind.get(m.kind) ?? { qty: 0, value: 0 };
+        k.qty += m.qty;
+        k.value += m.value;
+        byKind.set(m.kind, k);
+      }
+      const kinds = Object.values(l.kinds);
+      for (const f of ["qty", "value"] as const) {
+        close(l.opening[f] + kinds.reduce((a, k) => a + (k?.[f] ?? 0), 0), l.expected[f], `${l.name}: açılış + türler = beklenen (${f})`);
+        close(l.expected[f] + (l.diff?.[f] ?? 0), l.closing[f], `${l.name}: beklenen + fark = kapanış (${f})`);
+        close(byKind.get("baslangic")?.[f] ?? 0, l.opening[f], `${l.name}: başlangıç satırları = açılış (${f})`);
+        for (const kind of new Set([...byKind.keys(), ...Object.keys(l.kinds)])) {
+          if (kind === "baslangic" || kind === "sayim_farki") continue;
+          close(byKind.get(kind)?.[f] ?? 0, l.kinds[kind as keyof typeof l.kinds]?.[f] ?? 0, `${l.name}: ${kind} satırları = özet (${f})`);
+        }
+        close(byKind.get("sayim_farki")?.[f] ?? 0, l.diff?.[f] ?? 0, `${l.name}: saklanan sayım farkı = özetteki fark (${f})`);
+      }
+    }
+  };
 
   test("açılış sayımı 11 Aralık 05:00'te kesinleşir: önce dondurulmaz, sonra dondurulur; dondurulan açılış sayım düzeltmesinden etkilenmez (yalnız Tuzla)", async () => {
     at("2026-12-10T12:00:00+03:00");
@@ -261,6 +305,8 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
       { month: "2026-12", branchId: "tuzla", ingredientId: cups, qty: 150, factor: 1 },
       { month: "2026-12", branchId: "marina", ingredientId: coffee, qty: 2, factor: 1000, countedBy: "Ayşe" },
       { month: "2026-12", branchId: "marina", ingredientId: cups, qty: 52, factor: 1 },
+      { month: "2026-12", branchId: "tuzla", ingredientId: sugar, qty: 0.3, factor: 1000 },
+      { month: "2026-12", branchId: "marina", ingredientId: sugar, qty: 0.5, factor: 1000 },
     ]);
     at("2026-12-31T20:00:00+03:00");
     const early = await actions.sealStockLedger({ branchId: "tuzla" });
@@ -281,17 +327,47 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     );
   });
 
-  test("yönetici Tuzla'yı mühürler: hareketler ve sayım farkı saklanır, yeni dönem Aralık sayımıyla açılır; öncesi değişmez; Marina'ya dokunulmaz", async () => {
+  test("yönetici Tuzla'yı mühürler: hareketler ve sayım farkı saklanır, yeni dönem Aralık sayımıyla açılır; Ocak hareketleri mühre girmez, yeni dönemdedir; öncesi değişmez; Marina'ya dokunulmaz", async () => {
     at("2027-01-05T12:00:00+03:00");
+    // Ocak hareketleri (mühürden önce girildi): 3 Ocak gün sonu (30 latte), 4 Ocak fatura 1 KG, 4 Ocak bardak mal girişi
+    await dayEnd("2027-01-03", "tuzla", 30);
+    const janBill = await bill("2027-01-04", 1, 330, "tuzla");
+    const [janEntry] = await db
+      .insert(s.stockEntries)
+      .values({ branchId: "tuzla", date: "2027-01-04", kind: "giris", ingredientId: cups, qty: 50, enteredQty: 50, enteredUnit: "ADET", factor: 1, amount: 250 })
+      .returning({ id: s.stockEntries.id });
+    const janRefs = [`gun-sonu:2027-01-03`, `fatura:${janBill}`, `giris:${janEntry.id}`];
+    // Sınırsız okuyucu (bugüne kadar) Ocak hareketlerini görür; `through` ile okunan görmez: kesen okuyucular
+    const full = (await reader.loadLedger("tuzla", new Date())).view;
+    const fullRefs = new Set(full.lines.flatMap((l) => l.moves.map((m) => m.ref)));
+    for (const ref of janRefs) assert.ok(fullRefs.has(ref), `sınırsız okuyucu ${ref} hareketini görür`);
     const before = await figures();
     const ds = await datasets();
     const marinaEstimate = JSON.stringify(await estimate.loadStockEstimate("marina", db, new Date()));
     // Mühürden önceki eldeki stok (Aralık sonuna kadar): mührün "beklenen"i bu olmalı
     const pre = (await reader.loadLedger("tuzla", new Date(), { through: "2026-12-31" })).view;
+    assert.equal(pre.through, "2026-12-31");
+    assert.ok(pre.lines.every((l) => l.moves.every((m) => m.date <= "2026-12-31")), "through: okuyucu Ocak hareketini vermez");
+    for (const ref of janRefs) assert.equal(pre.lines.some((l) => l.moves.some((m) => m.ref === ref)), false, `through: ${ref} kesildi`);
     const decTotal = await countTotal("tuzla", "2026-12");
 
-    const res = await actions.sealStockLedger({ branchId: "tuzla" });
+    // Mühür yazıldıktan sonra şube adı okunamazsa kullanıcıya hata dönmez (mühür yazılmıştır); geçmişe kimliğiyle yazılır
+    const realSelect = db.select.bind(db);
+    const failing = mock.method(db, "select", (fields?: Record<string, unknown>) => {
+      if (fields && Object.keys(fields).length === 1 && fields.name === s.branches.name) throw new Error("şube adı okunamadı (deneme)");
+      return realSelect(fields as never);
+    });
+    const errors = mock.method(console, "error", () => {});
+    let res: Awaited<ReturnType<typeof actions.sealStockLedger>>;
+    try {
+      res = await actions.sealStockLedger({ branchId: "tuzla" });
+    } finally {
+      failing.mock.restore();
+      errors.mock.restore();
+    }
     assert.equal(res.ok, true, !res.ok ? res.error : "");
+    assert.ok(failing.mock.calls.some((c) => c.error), "şube adı okuması gerçekten düştü");
+    assert.ok(errors.mock.calls.some((c) => String(c.arguments[0]).includes("şube adı okunamadı")), "yalnız console.error");
     const [old, next] = await periods("tuzla");
     assert.deepEqual([old.status, old.openingCountMonth, old.closingCountMonth, old.sealedBy], ["muhurlu", "2026-11", "2026-12", "Yönetici"]);
     assert.ok(old.sealedAt, "mühür anı");
@@ -306,8 +382,8 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     const summary = stored.summary as LedgerSealSummary;
     assert.equal(stored.moves.length, res.ok ? res.data.moves : -1);
     assert.ok(stored.moves.every((m) => m.branchId === "tuzla" && m.periodId === old.id && m.date >= "2026-12-01" && m.date <= "2026-12-31"));
-    const counted = { [coffee]: 8500, [cups]: 150 } as Record<number, number>;
-    for (const id of [coffee, cups]) {
+    const counted = { [coffee]: 8500, [cups]: 150, [sugar]: 300 } as Record<number, number>;
+    for (const id of [coffee, cups, sugar]) {
       const rows = stored.moves.filter((m) => m.ingredientId === id);
       const line = summary.lines.find((l) => l.ingredientId === id)!;
       const preLine = pre.lines.find((l) => l.ingredientId === id)!;
@@ -320,6 +396,24 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
       assert.deepEqual([diff[0].date, diff[0].ref], ["2026-12-31", "sayim:2026-12"]);
       close(diff[0].qty, counted[id] - preLine.qty, `${line.name}: fark = sayılan − beklenen`);
     }
+    // Özet kendi içinde ve saklanan satırlarla tutar (eksiyle kapanan şeker dahil)
+    assertIdentities(summary, stored.moves);
+    // Şeker: 500 gr açılış + 200 gr giriş − 1000 gr satış − 50 gr gün sonu firesi = −350 gr (eksik parti ay sonu fiyatı 0,05
+    // ile); sayılan 300 gr, fark +650 gr son alış fiyatıyla (0,08) önce eksiği kapatır. Satış ve fire açık dönemde görünen
+    // değerleriyle kalır, eksiğin yeniden değerlenmesi farktadır
+    const sg = summary.lines.find((l) => l.ingredientId === sugar)!;
+    const sgPre = pre.lines.find((l) => l.ingredientId === sugar)!;
+    assert.equal(sg.short, true, "şeker farktan önce eksi");
+    close(sg.expected.qty, -350, "şeker beklenen");
+    close(sg.expected.value, 25 + 16 - (500 * 0.05 + 200 * 0.08 + 350 * 0.05), "şeker beklenenin değeri");
+    for (const kind of ["satis", "fire"] as const) {
+      close(sg.kinds[kind]!.value, sgPre.moves.filter((m) => m.kind === kind).reduce((a, m) => a + m.value, 0), `şeker ${kind} = mühürden önceki eldeki stoktaki değeri`);
+    }
+    close(sg.diff!.qty, 650, "şeker fark");
+    close(sg.closing.value, 300 * 0.08, "şeker kapanış 300 gr @0,08");
+    close(sg.diff!.value, 300 * 0.08 - sg.expected.value, "şeker fark = kapanış − beklenen");
+    // Ocak hareketleri mühürlü döneme girmedi
+    for (const ref of janRefs) assert.equal(stored.moves.some((m) => m.ref === ref), false, `${ref} mühre girmedi`);
     // Gün sonu yalnız 5 Aralık'ta geldi: dönemin son günü dahil gelmeyen günler uyarıda
     assert.equal(summary.warnings.missingDays.includes("2026-12-05"), false);
     assert.ok(summary.warnings.missingDays.includes("2026-12-31"), "dönemin son günü de sayılır");
@@ -339,6 +433,9 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
       [view.lines.find((l) => l.ingredientId === coffee)!.openingCountQty, view.lines.find((l) => l.ingredientId === cups)!.openingCountQty],
       [8.5, 150],
     );
+    // Ocak hareketleri yeni dönemde
+    const nextRefs = new Set(view.lines.flatMap((l) => l.moves.map((m) => m.ref)));
+    for (const ref of janRefs) assert.ok(nextRefs.has(ref), `${ref} yeni dönemde`);
 
     // Öncesi değişmez; Marina'ya dokunulmadı; Marina'nın Tahmini stok'u (K10) aynı
     assert.deepEqual(await figures(), before, "rakam üreten tablolar aynı");
@@ -349,8 +446,16 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     );
     assert.equal(await moveCount("marina"), 0);
     assert.equal(JSON.stringify(await estimate.loadStockEstimate("marina", db, new Date())), marinaEstimate, "Marina'nın Tahmini stok'u aynı");
-    const log = await db.select({ action: s.activityLog.action, branchId: s.activityLog.branchId }).from(s.activityLog).orderBy(asc(s.activityLog.id));
-    assert.deepEqual(log.filter((r) => r.action === "Sürekli stok dönemi mühürlendi"), [{ action: "Sürekli stok dönemi mühürlendi", branchId: "tuzla" }]);
+    const log = await db
+      .select({ action: s.activityLog.action, branchId: s.activityLog.branchId, detail: s.activityLog.detail })
+      .from(s.activityLog)
+      .orderBy(asc(s.activityLog.id));
+    const sealLog = log.filter((r) => r.action === "Sürekli stok dönemi mühürlendi");
+    assert.deepEqual(
+      sealLog.map((r) => [r.action, r.branchId]),
+      [["Sürekli stok dönemi mühürlendi", "tuzla"]],
+    );
+    assert.match(sealLog[0].detail ?? "", /^tuzla · /, "şube adı okunamadı: geçmişe kimliğiyle");
 
     sealed.tuzla = old.id;
     sealed.tuzlaJson = await sealedJson(old.id);
@@ -393,8 +498,63 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     assert.equal(JSON.stringify(view.opening), sealed.tuzlaNextOpening, "ekranın açılışı dondurulmuş");
     // Aralık tarihli geç fatura yeni döneme de girmez (mal Aralık sayımında sayıldı; §8.3)
     const c = view.lines.find((l) => l.ingredientId === coffee)!;
-    assert.equal(c.moves.some((m) => m.kind === "fatura"), false, "Aralık faturası Ocak dönemine girmez");
+    assert.equal(c.moves.some((m) => m.kind === "fatura" && m.date < "2027-01-01"), false, "Aralık faturası Ocak dönemine girmez");
     assert.equal(c.openingCountQty, 8.5, "sayım düzeltmesi dondurulan açılışa girmez");
+  });
+
+  test("gelen transfer: gönderen şubenin (Tuzla) o günü mühürlüyse Marina mühürlenmez, hiçbir şey yazılmaz", async () => {
+    at("2027-01-11T05:30:00+03:00");
+    // 15 Aralık Tuzla → Marina 0,5 KG çekirdek: Tuzla'nın Aralık'ı mühürlü, çıkış artık açık dönemde değil
+    const key = "muhur-transfer-1";
+    const rows = await db
+      .insert(s.stockEntries)
+      .values([
+        { branchId: "tuzla", date: "2026-12-15", kind: "transfer" as const, ingredientId: coffee, qty: -500, enteredQty: 0.5, enteredUnit: "KG", factor: 1000, transferKey: key },
+        { branchId: "marina", date: "2026-12-15", kind: "transfer" as const, ingredientId: coffee, qty: 500, enteredQty: 0.5, enteredUnit: "KG", factor: 1000, transferKey: key },
+      ])
+      .returning({ id: s.stockEntries.id });
+    // Bugünkü okuyucu maliyeti bulamaz (tahmini fiyat): mühürlense yanlış rakam yazılırdı
+    const v = await reader.loadLedgerView("marina");
+    const tr = v.lines.find((l) => l.ingredientId === coffee)!.moves.find((m) => m.kind === "transfer_giris");
+    assert.equal(tr?.estimated, true, "transfer tahmini fiyatla");
+    const res = await core.sealLedgerPeriod("marina", { by: core.AUTO_SEALER });
+    assert.equal(res.status, "bekliyor");
+    assert.match(res.status === "bekliyor" ? res.reason : "", /Tuzla şubesinden gelen transfer var \(15\.12\.2026\)/);
+    assert.equal(await moveCount("marina"), 0, "hiçbir hareket yazılmadı");
+    assert.deepEqual(
+      (await periods("marina")).map((p) => [p.status, p.openingLayers]),
+      [["acik", null]],
+    );
+    // Transfer iptal edilince engel kalkar (sonraki test Marina'yı mühürler)
+    await db.update(s.stockEntries).set({ voidedAt: new Date(), voidedBy: "test" }).where(inArray(s.stockEntries.id, rows.map((r) => r.id)));
+    assert.deepEqual(await core.sealedSourceTransfers("marina", "2026-12-01", "2026-12-31", new Date(), db), []);
+  });
+
+  test("açılış yarışı: hesaptan sonra kilitten önce açılış dondurulursa mühür yazmaz ('Dönem okunurken değişti')", async () => {
+    at("2027-01-11T05:30:00+03:00");
+    const [mp] = await periods("marina");
+    assert.equal(mp.openingLayers, null, "Marina'nın açılışı henüz dondurulmadı");
+    const computed = (await reader.loadLedgerView("marina")).opening!;
+    // İşlem açılmadan hemen önce açılış dondurulur (finalizeLedgerOpening'in yazdığı gibi), hesap dondurulmamış açılışla yapıldı
+    const racing = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop !== "transaction") return Reflect.get(target, prop, receiver);
+        return async (fn: Parameters<DB["transaction"]>[0]) => {
+          await db.update(s.stockLedgerPeriods).set({ openingLayers: computed }).where(eq(s.stockLedgerPeriods.id, mp.id));
+          return db.transaction(fn);
+        };
+      },
+    });
+    const res = await core.sealLedgerPeriod("marina", { by: core.AUTO_SEALER, db: racing });
+    assert.equal(res.status, "bekliyor");
+    assert.match(res.status === "bekliyor" ? res.reason : "", /Dönem okunurken değişti; yeniden deneyin\./);
+    assert.equal(await moveCount("marina"), 0, "hiçbir hareket yazılmadı");
+    assert.deepEqual(
+      (await periods("marina")).map((p) => p.status),
+      ["acik"],
+    );
+    // Sonraki test dondurulmamış açılışla mühürler
+    await db.update(s.stockLedgerPeriods).set({ openingLayers: null }).where(eq(s.stockLedgerPeriods.id, mp.id));
   });
 
   test("Marina ayrı: 11 Ocak 05:00'ten sonra günlük iş gibi kendiliğinden mühürlenir; aynı anda iki mühürden yalnız biri yazar; Tuzla'nın mührü aynı", async () => {
@@ -419,6 +579,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     close(stored.moves.filter((m) => m.ingredientId === coffee).reduce((a, m) => a + m.qty, 0), 2000, "Marina çekirdek = Aralık sayımı");
     close(stored.moves.filter((m) => m.ingredientId === cups).reduce((a, m) => a + m.qty, 0), 52, "Marina bardak = Aralık sayımı");
     assert.equal(stored.moves.some((m) => m.kind === "fatura"), false, "Tuzla'nın faturası Marina'ya girmez");
+    assertIdentities(stored.summary!, stored.moves);
     assert.equal((next.openingLayers as LedgerOpening).value, await countTotal("marina", "2026-12"));
 
     assert.deepEqual(await figures(), before, "rakam üreten tablolar aynı");

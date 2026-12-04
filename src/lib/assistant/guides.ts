@@ -732,6 +732,19 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["requestCashOutChange", "requestPhotoRemoval", "requestCashCorrection", "requestCashDelete", "requestLateCashReport", "requestClosedDay", "requestLateWaste", "requestWasteDelete", "requestKaraokeTimerDelete", "saveStaffSpecialDay", "deleteStaffSpecialDay", "withdrawStaffRequest"],
   },
   {
+    id: "stok-donem-muhru",
+    kind: "haric",
+    topic: "Sürekli stok dönemini mühürlemek",
+    keywords: ["dönemi mühürle", "mühürle", "sürekli stok dönemi", "dönem mührü"],
+    why: "Mühür sayım farkını ve dönemin hareketlerini dondurur, yeni dönemi açar; geri alınamaz, stok değerini sabitler.",
+    path: "/panel/sayim/eldeki",
+    steps: [
+      "Eldeki stok › Dönemi mühürle (düğme sonraki adımda gelir; o zamana kadar ekrandan mühürlenmez).",
+      "Mühürden önce kapanış sayımını ve Eldeki stok'taki uyarıları (gelmeyen gün sonu, bekleyen girişler) kontrol edin.",
+    ],
+    actions: ["sealStockLedger"],
+  },
+  {
     id: "yeni-urun-onerisi",
     kind: "haric",
     topic: "Yeni ürün önerisi (personel akışı)",

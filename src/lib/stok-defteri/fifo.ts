@@ -2,6 +2,8 @@
  * Defterin FIFO yürüyüşü (tasarım §5): bir şube + malzemenin hareketleri tarih sırasıyla katman kuyruğundan geçer.
  *
  * 1. Aynı gün girişler çıkışlardan önce (mal sabah gelir); aynı türde verilen sıra korunur (fatura kimliği sırası).
+ *    İstisna: sayım farkı (ST1-6 mühür) artı da olsa o günün bütün hareketlerinden sonra yürür (sayım günün sonundaki
+ *    stoktur; artı fark aynı günün satışından önce eksiği kapatmaz). Açık dönemde sayım farkı yoktur.
  * 2. Çıkış en eski katmandan düşer; katman biterse sıradakine geçer; her parça kendi birim maliyetiyle değerlenir.
  * 3. Katman kalmazsa çıkış eksik parti açar (eksi bakiye; K6). Sonradan gelen giriş önce eksiği kapatır ve kapanan
  *    parçanın değeri o girişin birim maliyetine döner; kapanmayan kısım ay sonu fiyatıyla (`fallbackUnit`) kalır.
