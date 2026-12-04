@@ -329,7 +329,8 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
         assert.doesNotMatch(bugun, TUTARLAR, `${rol} Bugün tutarı taşımamalı`);
         assert.doesNotMatch(bugun, /Not:/i, `${rol} Bugün kasa notu`);
         // Ödemeler satırı yalnız yöneticinin Bugün'ünde (müdürün Bugün'ü personelinki gibi)
-        if (rol === "admin") assert.match(bugun, /Bugün \d+ ödeme var; ayrıntı panelde\./, "Ödemeler yalnız sayı");
+        // 00:00–05:00 arası testin "bugün"ü kasa günü (dün), ödemelerin durumu takvim günü: bugünkü kalemler "gecikti" sayılır
+        if (rol === "admin") assert.match(bugun, /Bugün \d+ ödeme var(, \d+ ödeme gecikti)?; ayrıntı panelde\./, "Ödemeler yalnız sayı");
       }
       const yBugun = JSON.parse(await (await cagir("bugun_ozeti", ids.admin, "admin")).text()) as { veri: { siradakiIs: unknown; simdi: unknown[] } };
       assert.match(JSON.stringify(yBugun.veri), /kasadan faturalı alım Faturalar'da yok \(ayrıntı panelde\)/, "kasa çıkışı satırı açıklamasız");
