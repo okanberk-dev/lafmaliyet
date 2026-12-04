@@ -251,8 +251,9 @@ test("kapalı şubenin kurulum kodu: koşullu güncellemede şube açık olmalı
   const redeem = src.slice(src.indexOf("export async function redeemInstallCode("));
   assert.match(redeem, /inArray\(s\.asilposInstalls\.branchId, openBranches\)/);
   assert.match(redeem, /return \{ status: 410, body: \{ ok: false, error: KURULUM_SUBE_KAPALI \} \};/);
-  // Yanıtın türü değişmedi: 200, 404, 410 (kasa 404 ve 410'u kalıcı sayar)
-  assert.match(src, /\| \{ status: 404 \| 410; body: \{ ok: false; error: string \} \};/);
+  // Yanıtın türü değişmedi: 200, 404, 410 (kasa 404 ve 410'u kalıcı sayar); G2 yalnız 410'a ek alan `kod` ekledi
+  assert.match(src, /\| \{ status: 404 \| 410; body: \{ ok: false; error: string \} \}\n/);
+  assert.match(src, /\| \{ status: 410; body: \{ ok: false; error: string; kod: "zaten_kurulu" \} \};/);
   // Anahtar üretimine ve kasanın imza çözümüne dokunulmadı
   const branch = read("src/server/asilpos/branch.ts");
   assert.ok(!branch.includes("anaAdmin") && !branch.includes("asil-yonetici"));

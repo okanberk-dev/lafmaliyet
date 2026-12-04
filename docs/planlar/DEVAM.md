@@ -23,8 +23,9 @@ yerine `neden` + işlem geçmişi; açılışla iptal edilen kod "kurulu kasa va
 `createdAt` uygulamanın saatiyle yazılır; doğrulanmamış Paraşüt açıklaması işlem geçmişine yazılmaz. **Kalan (canlı veri, sahip/ana
 oturum kararı):** bu düzeltmeden ÖNCE kasası açılışla kurulmuş ve sonra yerine geçirme kodu gönderilip aynı kasa açılışla yeniden
 bağlanmış şubede o kod hâlâ geçerli olabilir (`kayit.at` aynı kasada güncellenmiyor). Tek seferlik çözüm: kaydı `yol: "acilis"` ve
-`durum: "kurulu"` olan şubelerin bekleyen (`used_at`, `revoked_at` boş) kurulum kodlarını iptal etmek (`revokePendingInstalls`);
-kodlar 14 günde kendiliğinden de düşer.
+`durum: "kurulu"` olan şubelerin bekleyen (`used_at`, `revoked_at` boş) kurulum kodlarını iptal etmek; betik hazır, SAHİBİN
+ONAYIYLA çalışır: `DATABASE_URL=… npx tsx scripts/g2-kurulum-kodu-iptal.ts` (kuru; `lm_a1_canli`'da 0 kod) → `--uygula`.
+Kodlar 14 günde kendiliğinden de düşer.
 
 ## Şube açılış saatleri (4 Aralık 2026, dal sube-saatleri, 0.42.0)
 
