@@ -13,7 +13,7 @@ import {
 } from "@/lib/site-menu/item-writes";
 import { planMenuSync } from "@/lib/site-menu/plan";
 import type { PushFailure } from "@/lib/site-menu/push";
-import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
+import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { UserError } from "@/server/actions/util";
 import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
@@ -127,6 +127,7 @@ export async function archiveSiteItem(user: { name: string }, input: { productId
       status: res.status,
       field: errorField(res.json),
       error: errorCode(res.json),
+      message: errorMessage(res.json),
     };
     const same = (res.json as { same?: { name?: unknown } } | null)?.same?.name;
     throw new UserError(archiveFailureMessage(failure, input.archived, typeof same === "string" ? same.slice(0, 120) : null), { cause: failure });
@@ -187,6 +188,7 @@ export async function moveSiteItemCategory(user: { name: string }, input: { prod
       status: res.status,
       field: errorField(res.json),
       error: errorCode(res.json),
+      message: errorMessage(res.json),
     };
     // Sitede bu arada değişti: yanıtın kalemi panele (sitenin dediği), hiçbir şey yazılmadı
     if (res.status === 409 && failure.error === "stale" && answer) await storeAnsweredItem(answer);

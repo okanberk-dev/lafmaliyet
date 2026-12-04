@@ -29,7 +29,7 @@ import { createBranchesUnsettledMessage, extraCreateBranches } from "@/lib/site-
 import type { PanelSize } from "@/lib/site-menu/new-product";
 import type { SaleValues } from "@/lib/site-menu/plan";
 import type { PushFailure } from "@/lib/site-menu/push";
-import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
+import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -131,7 +131,7 @@ export async function createOnSite(body: SiteCreateBody): Promise<CreateOnSiteOu
     const closed = typeof answer?.otherBranchesClosed === "boolean" ? answer.otherBranchesClosed : null;
     return { kind: "created", item: parseSiteMenuAnswer(res.json), created, recovered: false, closed };
   }
-  const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json) };
+  const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json), message: errorMessage(res.json) };
   if (res.status === 409 && failure.error === "duplicate_name") {
     const item = parseSiteMenuAnswer(res.json);
     // Aynı `requestId`'nin sonucu bilinmeyen denemesinden sonra: kalem o denemede açılmış (site requestId'yi bulamadı)

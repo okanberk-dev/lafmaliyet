@@ -104,7 +104,11 @@ export function asilposDayDetail(
     const opening: [string, string][] = [["Beklenen açılış", d.z.expectedOpening === null ? "bilinmiyor" : money(d.z.expectedOpening)]];
     if (d.z.expectedOpening !== null && d.z.openingDiff != null) opening.push(["Açılış farkı", signedMoney(d.z.openingDiff)]);
     if (d.z.openingReason) opening.push(["Farkın nedeni", d.z.openingReason]);
+    if (d.z.openingCorrection) opening.push(["Açılış düzeltmesi", d.z.openingCorrection]);
     sections.push({ title: "Kasa açılışı (AsilPOS)", rows: opening });
+  } else if (d.z.openingCorrection) {
+    // Açılış nakdi düzeltmesi (kasa KASA-24S): beklenen açılışı göndermeyen kasada da satırı yazılır
+    sections.push({ title: "Kasa açılışı (AsilPOS)", rows: [["Açılış düzeltmesi", d.z.openingCorrection]] });
   }
   if (d.cashMoves) {
     const of = (kind: string) => {

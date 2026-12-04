@@ -393,3 +393,39 @@ test("gün görünümü: açılışın beklenen tutarı, farkı ve nedeni; harek
   const titles = asilposDayDetail(parse(old)).sections.map((x) => x.title);
   assert.ok(!titles.includes("Kasa açılışı (AsilPOS)") && !titles.includes("Kasa hareketleri (AsilPOS)"), titles.join(", "));
 });
+
+test("açılış nakdi düzeltmesi (kasa KASA-24S, z.openingCorrection): okunur, raporun notuna ve gün görünümüne yazılır; özeti değiştirmez", () => {
+  const TEXT = "Açılış ₺1.500,00 yazılmıştı, ₺150,00 olarak düzeltildi";
+  // Göndermeyen kasa (düzeltilmemiş gün ya da eski sürüm): alan yok
+  assert.equal(parse(golden()).z.openingCorrection, undefined);
+  const b = golden();
+  b.z.openingCorrection = `  ${TEXT}  `;
+  assert.equal(parse(b).z.openingCorrection, TEXT);
+  b.z.openingCorrection = "x".repeat(300);
+  assert.equal(parse(b).z.openingCorrection?.length, 200, "200 karaktere kırpılır");
+  // Bozuk gelen alan günü reddetmez, yalnız alan düşer
+  b.z.openingCorrection = 12;
+  const bad = quiet(() => parsePosDay(JSON.stringify(b), NOW));
+  assert.ok(bad.value.ok);
+  if (bad.value.ok) assert.equal(bad.value.data.z.openingCorrection, undefined);
+  assert.ok(bad.warned.some((w) => w.includes("z.openingCorrection")), bad.warned.join("\n"));
+
+  // Otomatik raporun notu: düzeltme ayrı cümle, öbür açılış notlarından sonra
+  const v = autoValuesOf("2026-11-23", fullZ({ openingCorrection: TEXT }), NO_OUTS, null);
+  assert.match(String(v.note), /Düzeltme \(AsilPOS\): Açılış ₺1\.500,00 yazılmıştı, ₺150,00 olarak düzeltildi\./);
+  const both = autoValuesOf("2026-11-23", fullZ({ openingCash: 1_300, expectedOpening: 1_279.5, openingDiff: 20.5, openingReason: "Bozuk para", openingCorrection: TEXT }), NO_OUTS, null);
+  assert.match(String(both.note), /neden: Bozuk para\. Düzeltme \(AsilPOS\): Açılış ₺1\.500,00/);
+  assert.equal(autoValuesOf("2026-11-23", fullZ({ openingCorrection: null }), NO_OUTS, null).note, autoValuesOf("2026-11-23", fullZ(), NO_OUTS, null).note, "düzeltilmemiş günde not aynı");
+
+  // Gün görünümü: Kasa açılışı bölümünde satır; beklenen açılışı göndermeyen kasada da
+  const sec = (d: ReturnType<typeof parse>) => Object.fromEntries(asilposDayDetail(d).sections.find((x) => x.title === "Kasa açılışı (AsilPOS)")?.rows ?? []);
+  const withFix = golden();
+  withFix.z.openingCorrection = TEXT;
+  assert.equal(sec(parse(withFix))["Açılış düzeltmesi"], TEXT);
+  for (const key of ["expectedOpening", "openingDiff", "openingReason"]) delete withFix.z[key];
+  assert.deepEqual(sec(parse(withFix)), { "Açılış düzeltmesi": TEXT });
+
+  // Gün sonu e-postasının özeti alanla değişmez (tutar zaten openingCash'te)
+  const z = fullZ();
+  assert.equal(dayHash({ z: { ...z, openingCorrection: TEXT }, payments: [], ikram: [] }), dayHash({ z, payments: [], ikram: [] }));
+});

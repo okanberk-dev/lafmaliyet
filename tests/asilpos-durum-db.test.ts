@@ -143,6 +143,32 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
     assert.deepEqual(warnings, []);
   });
 
+  test("K7 (HER-ÜRÜN): gün sonundaki localProducts şubenin satırına; alan yoksa saklanan kalır, bozuksa gün yine 200", async () => {
+    const yerel = (at: string, names: string[]) => ({
+      version: 1,
+      at,
+      total: names.length,
+      truncated: 0,
+      twins: 0,
+      items: names.map((n, i) => ({ id: `01K${i}`, name: n, category: null, posNames: [n.toLocaleUpperCase("tr-TR")], price: 90, priceL: null, kdv: 10, active: true, hidden: false, twin: null })),
+    });
+    const saved = async () => (await db.select().from(s.integrationState).where(eq(s.integrationState.key, "pos_yerel_urunler:marina")))[0]?.value as { at: string; items: { name: string }[] } | undefined;
+    assert.equal((await send({ ...push("2026-11-05", 31), localProducts: yerel("2026-11-05T21:00:00.000Z", ["Papatya Çayı", "Ihlamur"]) })).status, 200);
+    assert.deepEqual((await saved())?.items.map((x) => x.name), ["Papatya Çayı", "Ihlamur"]);
+    // Eski kasa (alan yok): saklanan liste kalır
+    assert.equal((await send(push("2026-11-05", 31), { now: later(1) })).status, 200);
+    assert.equal((await saved())?.at, "2026-11-05T21:00:00.000Z");
+    // Bozuk alan: gün yine 200, liste yazılmaz, günlükte uyarı
+    const bad = await send({ ...push("2026-11-05", 31), localProducts: { version: 9 } }, { now: later(2) });
+    assert.equal(bad.status, 200);
+    assert.equal((await saved())?.items.length, 2);
+    assert.ok(warnings.some((w) => String(w[0]).includes("localProducts okunamadı")), JSON.stringify(warnings));
+    // Boş liste "yerel ürün yok": yazılır
+    assert.equal((await send({ ...push("2026-11-05", 31), localProducts: yerel("2026-11-05T22:00:00.000Z", []) }, { now: later(3) })).status, 200);
+    assert.deepEqual((await saved())?.items, []);
+    warnings.length = 0;
+  });
+
   test("409: hiçbir şey yazılmaz; son ret gün, paneldeki ve gönderilen Z ile; gövdesiz günlük satırı", async () => {
     await send(push("2026-11-07", 127));
     const before = await reportOf("2026-11-07");

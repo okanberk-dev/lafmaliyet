@@ -88,6 +88,22 @@ bağlama çekirdeğiyle (`linkUnderLock`: liste uygulanır, sitede Tükendi kale
 sonra Öneriler'den bağlanır; Ürünler › Yeni ürün de aynı kuralla), yuva bu arada dolduysa, kalem sitede yoksa ya da
 siteye ulaşılamıyorsa hiçbir ürün açılmaz. İstek sürerken pencere kapanmaz. İşlem geçmişinde "Yeni ürün (siteden)". Ön dolum `src/lib/site-menu/new-product.ts`;
 testler `tests/site-urun-acma.test.ts` ve `tests/site-urun-acma-db.test.ts` (sahte siteyle).
+**Hepsini panelde aç ve bağla** (HER-ÜRÜN, 3 Aralık 2026): "Yalnız sitede" kartının başlığında, ön dolumu eksiksiz en az
+iki kalem varken. Onay penceresi açılacak kalemleri ad, boy, sitenin fiyatı ve kategori tahminiyle listeler; fiyat hiçbir
+yerde değişmez. Atlananlar nedeniyle yazar ve tek tek pencereden açılır ya da bağlanır: sitede menüden kaldırılmış
+(`archived`) ya da menüde olmayan (`onMenu: false`; açılsa şubesiz ürün olurdu), **Öneriler sekmesinde önerisi olan**
+(eski ad, benzer ad ya da aynı adın başka boyu: sitede tek boy "Protein Shake", panelde "Protein Shake · L"; açılsa eski
+ürün bağsız kalır, reçetesiz ikinci ürün olurdu), **sitede aynı adlı başka kalemi panelde bağlı olan** (iki "Elma"dan
+biri), kategorisi tahmin edilemeyen, sitede fiyatı olmayan, panelde aynı ad + boyda ürünü ya da bekleyen yeni ürün önerisi
+olan, toplu listede aynı ad + boyu daha önce alan kalem (`src/lib/site-menu/new-product.ts` › `bulkNewFromSite`,
+`bulkSiteIssue`). **Ön koşul:** yanlış bağlar (BAĞ-DÜZ) düzeltilmeden bu düğmeye basılmaz; yanlış bağlı bir ürün öneri
+almaz ve kopyası açılabilir. Ekran listeyi 10'arlık parçalarla sırayla gönderir (`BULK_NEW_FROM_SITE_CHUNK`; uzun tek
+istek süre sınırına takılıp bildirimi kaybetmesin). Eylem (`createAllProductsFromSite`, istekte en çok 10 kalem)
+sitenin listesini bir kez çeker, öneri ve aynı ad kuralını panelin güncel ürünleriyle yeniden denetler
+(`unlinkedSuggestions`, ekranın Öneriler'iyle aynı) ve her kalemi `createLinkedProducts`'ın çekirdeğiyle kendi işleminde
+ve kilidinde açar: açılamayan atlanır, nedeni bildirimde; öbürleri açılır. İşlem geçmişinde her kalem için "Yeni ürün
+(siteden, toplu)".
+Testler `tests/her-urun.test.ts` ve `tests/site-urun-acma-db.test.ts`.
 **Satışlar'dan da açılır** (ÜE2, 1 Aralık 2026): site kaleminden gelen ürünsüz AsilPOS satırının "Ürünle eşleştir" penceresindeki
 "Panelde ürün aç (siteden)" aynı pencereyi (`SiteNewProductDialog`, `onCreated`: reçete kartına geçmez, satır yerinde kalır) ve aynı
 çekirdeği (`openSiteProductForSalesLine` → `createLinkedProducts`) kullanır; ek olarak satırın POS adı açılan ürüne hatırlanır.
@@ -414,6 +430,11 @@ yazımı toplu değişikliğin `writeSalePrice`'ından geçer) ve `saveRecipe` (
      (`after()`) siteyi okur; site yazdıysa fiyat panele de gelir. Ağ hatası (istek gitmedi) eskisi gibi "Tekrar dene".
    - **404:** sitenin JSON `not_found`'u kalem yok demek; gövdesi JSON olmayan 404 uç yok demek ("Sitede panel menü
      ucu yok (laffogato.net güncel değil)").
+   - **400 ve `message`** (site kendi kuralıyla reddetti ve nedenini yazdı; ilk örnek LM-S4 alkol kuralı, laffogato
+     #327: adında ya da açıklamasında alkollü ürün geçen kalem açılmaz, adı değişmez): panel metni olduğu gibi gösterir,
+     ne olmadığını ekler: "Site kabul etmedi: Alkollü ürün menüye eklenemez: uygulama App Store'da 4+ yaş derecesinde.
+     ("rakı"); ürün eklenmedi." Bütün yazımlar aynı yolla (fiyat, kalem açma, ad, şube listesi, menüden kaldırma,
+     kategori, şube fiyatı; `src/lib/site-menu/push.ts` › `siteRefusalText`). `message`'sız 400 bugünkü alan metniyle.
 6. Başarılı fiyat yazımından sonra bildirim hatırlatır: _"Fiyat sitede de değişti. Fiyat listesinin tarihini sitede
    (Ayarlar → Vergi) güncellemeyi unutma; kasadaki (eski kasa) fiyat Fiyatlar › Kasaya işle listesinde."_ Fiyat listesi
    tarihini bağlantı değiştirmez (sitenin kararı); kasanın fiyatı üçüncü bir kopyadır, iki depo da ona ulaşamaz: panel

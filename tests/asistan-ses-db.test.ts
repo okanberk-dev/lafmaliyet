@@ -19,7 +19,7 @@ import postgres from "postgres";
 import { supplierMatchKey } from "../src/app/panel/faturalar/rules";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
-import { addDays } from "../src/lib/reminders";
+import { addDays, todayTR } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.ASISTAN_SES_TEST_DATABASE_URL;
@@ -37,6 +37,9 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
   const ids = { admin: 0, manager: 0, accountant: 0, staff: 0, passive: 0 };
   const today = businessDate(new Date());
   const yesterday = addDays(today, -1);
+  // Ödemeler ve hatırlatıcılar takvim gününe bakar; kasa günü (today) 00:00–05:00 arası dündür. Vadeler takvim günüyle
+  // yazılır ki gece koşan CI'da da "bugün" sayılsın
+  const takvim = todayTR(new Date());
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -79,9 +82,9 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     ]);
     // Ödemeler: kişi adlı maaş hatırlatıcısı (işletme geneli) ve iki şubenin aidatı (Tür=Kira), hepsi bugün
     await db.insert(s.reminders).values([
-      { title: "Zeynep maaşı", kind: "maas", amount: 28000, dueDate: today, anchorDate: today, repeat: "monthly" },
-      { title: "Birinci aidat", kind: "kira", amount: 1500, dueDate: today, anchorDate: today, branchId: branch },
-      { title: "Ikinci aidat", kind: "kira", amount: 2500, dueDate: today, anchorDate: today, branchId: otherBranch },
+      { title: "Zeynep maaşı", kind: "maas", amount: 28000, dueDate: takvim, anchorDate: takvim, repeat: "monthly" },
+      { title: "Birinci aidat", kind: "kira", amount: 1500, dueDate: takvim, anchorDate: takvim, branchId: branch },
+      { title: "Ikinci aidat", kind: "kira", amount: 2500, dueDate: takvim, anchorDate: takvim, branchId: otherBranch },
     ]);
     ({ belirtecUret } = await import("../src/server/asistan-ses/belirtec"));
     ({ POST } = (await import("../src/app/api/asistan-ses/arac/[ad]/route")) as unknown as { POST: Post });
@@ -280,7 +283,7 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     ];
     const eklenen = await db
       .insert(s.reminders)
-      .values(sizintilar.map((o) => ({ ...o, dueDate: today, anchorDate: today })))
+      .values(sizintilar.map((o) => ({ ...o, dueDate: takvim, anchorDate: takvim })))
       .returning({ id: s.reminders.id });
     const kartlar = await db
       .insert(s.suppliers)
@@ -302,7 +305,7 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       .returning({ id: s.supplierEntries.id });
     const [kisisel] = await db
       .insert(s.userReminders)
-      .values({ userId: ids.admin, title: "Mehmet'e 3.000 ₺ avans", dueDate: today, anchorDate: today })
+      .values({ userId: ids.admin, title: "Mehmet'e 3.000 ₺ avans", dueDate: takvim, anchorDate: takvim })
       .returning({ id: s.userReminders.id });
     // Bu turun örnekleri: dünün kasa raporu notunda avans (kasa eksik: satır Şimdi'de, ayrıntısıyla), kasadan çıkan tek
     // satır (kişinin avansı) ve kasadan faturalı alım satırı
