@@ -14,11 +14,6 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Kasa, tedarikçi hesabı ve harcamalarda kuruş yuvarlaması tek kurala bağlandı**
 - Kasa raporu, devir, kasadan çıkanlar, tedarikçi hesabı, faturalar ve nakit planındaki tutarlar artık panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır (yarım kuruş sıfırdan uzağa). Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
 
-## 0.32.4 (4 Aralık 2026)
-
-**Kasa, tedarikçi hesabı ve harcamalarda kuruş yuvarlaması tek kurala bağlandı**
-- Kasa raporu, devir, kasadan çıkanlar, tedarikçi hesabı, faturalar ve nakit planındaki tutarlar artık panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır (yarım kuruş sıfırdan uzağa). Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
-
 ## 0.32.3 (4 Aralık 2026)
 
 **Kapalı aydaki faturalar Paraşüt eşitlemesiyle silinmiyor**
