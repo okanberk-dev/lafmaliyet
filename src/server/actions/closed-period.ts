@@ -8,11 +8,18 @@ import { businessDate } from "@/lib/cash-report";
 import { closeRefusal, monthTitle, periodStateOf } from "@/lib/closed-period";
 import { dateTR } from "@/lib/format";
 import { requireAdmin } from "@/server/auth/dal";
-import { loadClosedPeriods, lockClosedPeriodsForChange, periodCheckOf, saveClosedPeriods } from "@/server/closed-period";
+import { isLockTimeout, loadClosedPeriods, lockClosedPeriodsForChange, PERIOD_BUSY_TEXT, periodCheckOf, saveClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth } from "./util";
+
+/** Kilit süresi dolan (decideHeldRecord'un satır kilidi dahil) işlem: anlaşılır ileti */
+const busy = (e: unknown): never => {
+  if (isLockTimeout(e)) throw new UserError(PERIOD_BUSY_TEXT);
+  throw e;
+};
+
 
 // Dönem kapanışı (docs/DONEM-KAPANISI.md): ayı kapatma, yeniden açma ve kapalı döneme düşen kaydın kararı. Yalnız
 // yönetici. Kurallar src/lib/closed-period.ts, okumalar src/server/closed-period.ts.
@@ -31,7 +38,7 @@ export async function closePeriod(month: string) {
       const check = await periodCheckOf(tx, m, p);
       await saveClosedPeriods(tx, { months: { ...p.months, [m]: { at: new Date().toISOString(), by: me.name, check } } });
       return check;
-    });
+    }).catch(busy);
     await logActivity(me, "Dönem kapatıldı", `${monthTitle(m)}: ${done.invoices} fatura, ${done.expenses} harcama`);
     refresh();
     return done;
@@ -55,7 +62,7 @@ export async function reopenPeriod(month: string, reason: string) {
       const months = { ...p.months };
       delete months[m];
       await saveClosedPeriods(tx, { months });
-    });
+    }).catch(busy);
     await logActivity(me, "Dönem yeniden açıldı", `${monthTitle(m)} · gerekçe: ${why}`);
     refresh();
     return null;
@@ -109,7 +116,7 @@ export async function decideHeldRecord(input: z.input<typeof decisionInput>) {
         }
       }
       return { month: st.month, label: row.label ?? "", amount: row.amount, date: row.date, periodDate };
-    });
+    }).catch(busy);
     const what = `${d.kind === "invoice" ? "Fatura" : "Harcama"} ${dateTR(out.date)} ${out.label}`.trim();
     await logActivity(
       me,

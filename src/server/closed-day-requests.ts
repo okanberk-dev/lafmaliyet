@@ -20,11 +20,9 @@ import { REQUEST_TEXT } from "@/lib/staff-requests";
 import { currentTillBranch } from "@/server/branch-scope";
 import { closedDayEvidence, isClosedDay, lockClosedDay, writeClosedDay } from "@/server/closed-days";
 import { schema as s, type DB } from "@/server/db";
+import type { WriteHooks } from "@/server/closed-period";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, type Actor, type StaffRequestRow } from "@/server/staff-requests/core";
 import { UserError } from "@/server/user-error";
-
-/** Açık bir veritabanı işlemi (panelin eylemi kapalı ay kilidini aynı işlemde alıp çekirdeği onunla çağırır) */
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /*
  * "Kafe kapalıydı" bildirimi ve kararı (plan docs/planlar/personel-yetki.md §2.9; docs/KASA-RAPORU.md › Kafe
@@ -49,7 +47,7 @@ const lockDay = lockClosedDay;
  * yok, kişinin son 30 günde 3'ten az bildirimi var ve panelde o güne ait iz yok (kasa raporu, kasadan çıkan, zayi,
  * kontrol listesi, karaoke, personelin işlem geçmişi, Z no boşluğu).
  */
-export async function proposeClosedDay(db: DB | Tx, me: Actor, input: { date: string; reason: string | null; clientKey: string | null }, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; payload: ClosedDayPayloadT }> {
+export async function proposeClosedDay(db: DB, me: Actor, input: { date: string; reason: string | null; clientKey: string | null }, now = new Date(), hooks: WriteHooks = {}): Promise<{ row: StaffRequestRow; created: boolean; payload: ClosedDayPayloadT }> {
   if (me.role === "admin") throw new UserError(CLOSED_TEXT.adminOnly);
   if (input.date !== addDays(businessDate(now), -1)) throw new UserError(CLOSED_TEXT.onlyYesterday);
   const reason = input.reason?.trim() || null;
@@ -57,6 +55,8 @@ export async function proposeClosedDay(db: DB | Tx, me: Actor, input: { date: st
   const subject = cashDaySubject(input.date, branchId);
   const payload = ClosedDayPayload.parse({ date: input.date, reason, branchId });
   return db.transaction(async (tx) => {
+    // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
+    await hooks.beforeWrite?.(tx);
     await lockDay(tx, input.date);
     if (await isClosedDay(input.date, tx, branchId)) throw new UserError(CLOSED_TEXT.approved);
     const prior = await tx
@@ -90,13 +90,16 @@ export async function proposeClosedDay(db: DB | Tx, me: Actor, input: { date: st
  * ret. Kapalı satırı onaylayan yöneticinin adıyla yazılır. Not bütün personele görünür.
  */
 export async function reviewClosedDayCore(
-  db: DB | Tx,
+  db: DB,
   me: Actor,
   input: { id: number; seenVersion: number; decision: "approve" | "reject"; note: string | null; site?: ClosedEvidence["site"] },
   now = new Date(),
+  hooks: WriteHooks = {},
 ): Promise<{ status: "approved" | "rejected"; request: StaffRequestRow; payload: ClosedDayPayloadT; specialId: number | null }> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
+    // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
+    await hooks.beforeWrite?.(tx);
     // Kilit sırası bildirimle ve yöneticinin doğrudan işaretiyle aynı (günün kilidi, sonra istek): onayda önce gün
     const peeked = await peekForReview(tx, me, input.id);
     if (peeked.kind !== "kapali-gun") throw new UserError("Bu istek kapalı gün bildirimi değil");
@@ -119,12 +122,15 @@ export async function reviewClosedDayCore(
  * olmamalı, gün ileri olmamalı. Kanıt engellemez (pencerede uyarıdır). Şubenin aynı günkü bekleyen bildirimleri
  * onaylanmış olur. Öteki şubenin raporu engel değildir (o şube açıktı, bu şube kapalı olabilir).
  */
-export async function markClosedDayCore(db: DB | Tx, me: Actor, input: { date: string; note: string | null }, now = new Date()): Promise<{ id: number; created: boolean; approved: number[] }> {
+export async function markClosedDayCore(db: DB, me: Actor, input: { date: string; note: string | null }, now = new Date(), hooks: WriteHooks = {}): Promise<{ id: number; created: boolean; approved: number[] }> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   if (input.date > businessDate(now)) throw new UserError(CLOSED_TEXT.future);
+  // Şube işlemden önce (ayrı havuz bağlantısı istemesin: işlem içinde beklerse havuz tükenebilir)
+  const branchId = await currentTillBranch();
   return db.transaction(async (tx) => {
+    // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
+    await hooks.beforeWrite?.(tx);
     await lockDay(tx, input.date);
-    const branchId = await currentTillBranch();
     const [report] = await tx
       .select({ id: s.cashReports.id })
       .from(s.cashReports)

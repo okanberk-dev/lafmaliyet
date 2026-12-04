@@ -17,8 +17,10 @@ Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: e
 ay bilgisi / satırları / eşleştirmeleri / ürün açma, kasa raporu yazma-silme-sayım-banka POS-ÖKC, kasa istekleri ve onayı, kapalı gün
 bildirimi / işareti / onayı, özel gün ve ileri tarihli kapalı gün) kilidi yazımla aynı işlemde alır; işlemsiz yazımlar işleme alındı
 (ay satırı açma dahil). Kasa çekirdekleri (`saveCashReport`, `lockCashCountCore`, `proposeCash*`, `proposeLateReport`,
-`reviewCashRequestCore`, `clearOkcCumulativeCore`, `setAsilposBankPosCore`, kapalı gün çekirdekleri) `DB | Tx` alır; kendi işlemleri
-savepoint olur. Kasanın imzalı gün paketi kilide bağlı değil (değişmedi). L5: personel dalında bildirim yokken `<span
+`reviewCashRequestCore`, `clearOkcCumulativeCore`, `setAsilposBankPosCore`, kapalı gün çekirdekleri) son argüman `WriteHooks`
+(`beforeWrite(tx)`) alır, kilit kendi işlemlerinin başında. İnceleme düzeltmesi: kapatma kilidi `lock_timeout` 5 sn (55P03 →
+UserError), `rematchPosSalesBy*` kapalı ayları dışarıda bırakır (`closedMonthsLocked`), `markClosedDayCore` şubeyi işlemden önce çözer,
+`openSiteProductForSalesLine` ara kapanışta "ürün açıldı; satır bağlanmadı". Kasanın imzalı gün paketi kilide bağlı değil (değişmedi). L5: personel dalında bildirim yokken `<span
 id="kapali-gunler">`. Sürüm 0.37.2.
 
 ## L5 (4 Aralık 2026): Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda (dal l5-ozel-gunler-kaldir)

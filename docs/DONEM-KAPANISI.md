@@ -91,8 +91,13 @@ kasa kapalı aya düşen günü yine gönderir ve panel kaydeder (eski sürüm k
 işlemdir; tip başka türlü çağrıya izin vermez). Önce `donem.kapali` anahtarında paylaşımlı danışma kilidi alır, kapalı ayları ondan
 sonra okur; ayı kapatan, yeniden açan ve kapalı aya karar yazan işlem aynı anahtarda özel kilidi alır (`lockClosedPeriodsForChange`).
 Böylece okuma ile yazım arasında ay kapanamaz: kapanış, açık yazımların bitmesini bekler; kapanış sürerken başlayan yazım onu bekler
-ve kapanmış ayı görüp reddedilir. Yazımlar birbirini beklemez. Kasa çekirdekleri (`saveCashReport`, istekler, kör sayım) panelin
-işlemiyle de çağrılabilir; kendi işlemleri o zaman iç işlem (savepoint) olur. Yarış testi aynı dosyada.
+ve kapanmış ayı görüp reddedilir. Yazımlar birbirini beklemez. Kapatan işlem kilidi en çok 5 saniye bekler (`lock_timeout`;
+Postgres'te bekleyen özel kilidin arkasına bütün yazımlar dizildiği için sınırsız beklese uzun bir yazım iki şubenin bütün
+kayıtlarını durdururdu); süre dolarsa "Şu an panelde kayıt yazılıyor; birkaç saniye sonra yeniden deneyin". Kasa çekirdekleri
+(`saveCashReport`, istekler, geç rapor, kör sayım, banka POS'u, ÖKC, kapalı gün) kilidi panelin verdiği `beforeWrite` kancasıyla
+kendi işlemlerinin başında alır (dış işlem yok: işlem açıkken havuzdan ikinci bağlantı istenmez); kasanın imzalı yolu kanca
+vermez. Ürünsüz AsilPOS satırlarının sonradan bağlanması (Satışlar'da eşleştirme, site kalemine bağlama) kapalı ayların
+satırlarına dokunmaz (aynı işlemde, kapanışla sıraya girerek okunur). Yarış ve kilit süresi testleri aynı dosyada.
 
 ## 3. Hesaplar nerede okur
 

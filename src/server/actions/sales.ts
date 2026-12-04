@@ -619,19 +619,25 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
     if (mine) {
       const db = getDb();
       const index = createPosMappingIndex(await db.select().from(s.posMappings));
-      await db.transaction(async (tx) => {
-        await assertMonthOpen(tx, data.month);
-        await writeMapping(tx, posName, mine.productId, false, index.storedNames(posName));
-        await rematchPosSalesByName(tx, posName, { productId: mine.productId, isService: false });
-        // Ad hatırlanırken aynı ayın aynı adlı ürünsüz ModPOS satırları da bağlanır (writeMatch ile aynı sınır: ay ve şube; başka
-        // aylar ModPOS içe aktarmasında hafızadan bağlanır)
-        const open = await tx
-          .select({ id: s.salesLines.id, posName: s.salesLines.posName })
-          .from(s.salesLines)
-          .where(andWhere(eq(s.salesLines.month, data.month), isNull(s.salesLines.productId), eq(s.salesLines.isService, false), branchWhere(s.salesLines.branchId, scope)));
-        const ids = open.filter((l) => samePosName(l.posName, posName)).map((l) => l.id);
-        if (ids.length) await tx.update(s.salesLines).set({ productId: mine.productId }).where(inArray(s.salesLines.id, ids));
-      });
+      await db
+        .transaction(async (tx) => {
+          await assertMonthOpen(tx, data.month);
+          await writeMapping(tx, posName, mine.productId, false, index.storedNames(posName));
+          await rematchPosSalesByName(tx, posName, { productId: mine.productId, isService: false });
+          // Ad hatırlanırken aynı ayın aynı adlı ürünsüz ModPOS satırları da bağlanır (writeMatch ile aynı sınır: ay ve şube; başka
+          // aylar ModPOS içe aktarmasında hafızadan bağlanır)
+          const open = await tx
+            .select({ id: s.salesLines.id, posName: s.salesLines.posName })
+            .from(s.salesLines)
+            .where(andWhere(eq(s.salesLines.month, data.month), isNull(s.salesLines.productId), eq(s.salesLines.isService, false), branchWhere(s.salesLines.branchId, scope)));
+          const ids = open.filter((l) => samePosName(l.posName, posName)).map((l) => l.id);
+          if (ids.length) await tx.update(s.salesLines).set({ productId: mine.productId }).where(inArray(s.salesLines.id, ids));
+        })
+        .catch((e: unknown) => {
+          // Ay bu arada kapandıysa ürün açılmış kalır (kendi işleminde), satır bağlanmaz: kişi neyin olduğunu bilsin
+          if (e instanceof UserError) throw new UserError(`${data.name} panelde açıldı; satır bağlanmadı: ${e.message}`);
+          throw e;
+        });
       productId = mine.productId;
     }
     await logActivity(me, "POS eşleştirmesi", `${posName} → ${data.name} (siteden açıldı)${productId ? "" : " · satır bu boya bağlanmadı"} · ${monthLabel(data.month)}`);
