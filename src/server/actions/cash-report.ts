@@ -370,7 +370,7 @@ export async function cashReportWhatsapp(date: string, branchId?: string | null)
   return attempt(async () => {
     const me = await requireUser();
     const d = zDate.parse(date);
-    // Salt okunur: rakam gören rol (yönetici, müdür şubesinin, muhasebeci) her günü, personel düzenleyebildiği günü
+    // Salt okunur: rakam gören rol (yönetici, müdür şubesinin) her günü, personel düzenleyebildiği günü
     if (cashAudience(me.role) !== "admin" && !staffCanReport(d)) throw new UserError("Bu raporu yalnız yönetici görebilir");
     const till = await formTillBranch(zFormBranch.parse(branchId));
     // Kör kasa (bulgu 0; sahibin isteği, 28 Kasım 2026): personel AsilPOS gününün metnini sayımsız alır (Kasa sayfasındaki

@@ -823,7 +823,7 @@ export function partTimeText(rows: readonly Pick<StaffCost, "staff" | "calledDay
 }
 
 /**
- * Part-time hücresinin kişisiz bileşimi (maaşı görmeyen rol; docs/ROLLER.md › Muhasebeci): yalnız kişi sayısı. Ad, gün,
+ * Part-time hücresinin kişisiz bileşimi (maaşı görmeyen okuma): yalnız kişi sayısı. Ad, gün,
  * günlük ücret ve ek ödeme yok (tek kişide gün ya da ücret, toplamla birlikte öbürünü verirdi)
  */
 export function partTimeCountText(rows: readonly Pick<StaffCost, "calledDays">[]): string {
@@ -1348,8 +1348,7 @@ export interface ModelOptions {
   /**
    * Gelir-gider'in personel hücrelerinin metni kişi kişi mi (part-time'ın adı, günü, günlük ücreti ve eki; yemek kartını
    * AsilPOS gününe göre alanların adı ve günü; bağlantısız part-time'ın adı). Varsayılan kapalı: yalnız maaşı gören rol
-   * (`can(rol, "maas")`, yönetici) için açılır; muhasebeci personel giderlerini toplam olarak görür (docs/ROLLER.md ›
-   * Muhasebeci). Tutarlar ve hesap aynı, yalnız metin kişisiz
+   * (`can(rol, "maas")`, yönetici) için açılır; öteki okumalar personel giderlerini toplam olarak görür. Tutarlar ve hesap aynı, yalnız metin kişisiz
    */
   personal?: boolean;
 }

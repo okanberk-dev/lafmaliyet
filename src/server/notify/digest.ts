@@ -30,9 +30,8 @@ import {
   digestHoldsPart,
   groupInvoiceSection,
   invoiceNewsOf,
+  mergeGroupExtras,
   renderDigest,
-  type DigestBox,
-  type DigestExtras,
   type DigestExtrasResult,
   type DigestInvoiceRefs,
   type DigestInvoices,
@@ -306,23 +305,12 @@ function cashOutPartOf({ pending, duplicates }: CashOutState): DigestInvoices["c
 
 /**
  * Şubeye bağlı alıcı grubunun ek kutuları (şube kapsamı C P1-11): her şubenin kutuları kendi kapsamıyla, yalnız okunarak
- * (önizleme gibi). Birden çok şubeli grupta (üç ve daha çok kasa) aynı kutunun satırları birleşir; başlık, bağlantı ve
- * konu parçası ilk şubeninki. Bütün şubeler grubunun kutuları bunu kullanmaz (bugünkü tek yükleme)
+ * (önizleme gibi). Birden çok şubeli grupta (üç ve daha çok kasa) aynı kutu bütün şubelerin verisinden yeniden kurulur
+ * (mergeGroupExtras): konu, başlık ve satır sınırı toplamı söyler. Bütün şubeler grubunun kutuları bunu kullanmaz (bugünkü
+ * tek yükleme)
  */
 async function branchGroupExtras(today: string, branchIds: readonly string[]): Promise<DigestExtrasResult> {
-  const results = await Promise.all(branchIds.map((id) => loadDigestExtras(today, { preview: true, scope: id })));
-  if (results.length === 1) return results[0];
-  const extras: DigestExtras = {};
-  for (const key of ["commission", "kontrol", "forecast", "approvals"] as const) {
-    const boxes = results.map((r) => r.extras[key]).filter((b): b is DigestBox => !!b);
-    if (boxes.length) extras[key] = boxes.length === 1 ? boxes[0] : { ...boxes[0], lines: boxes.flatMap((b) => b.lines) };
-  }
-  return {
-    extras,
-    news: results.some((r) => r.news),
-    logKeys: [...new Set(results.flatMap((r) => r.logKeys))],
-    parts: [...new Set(results.flatMap((r) => r.parts))],
-  };
+  return mergeGroupExtras(await Promise.all(branchIds.map((id) => loadDigestExtras(today, { preview: true, scope: id }))));
 }
 
 /** Zam bölümünün anahtarı: her gönderimde yeni satır; yalnız son zam e-postasından sonraki zamlar yeni sayılır */

@@ -65,7 +65,7 @@ export async function loadSettings(month?: string): Promise<Settings> {
 /** Veri kümesinin şube kapsamı: verilmezse seçicinin seçimi (docs/SUBE.md › Seçici) */
 export interface DatasetOptions {
   /**
-   * "hepsi" seçiciden bağımsız işletme geneli okur (firma geneli ödemeler ve nakit planı, muhasebeci paketi: para ve
+   * "hepsi" seçiciden bağımsız işletme geneli okur (firma geneli ödemeler ve nakit planı, muhasebe paketi: para ve
    * beyan işletmenindir); bir şube kimliği o şubeyi okur (stok sayımı yazdığı şubeyi gösterir)
    */
   scope?: BranchScope;
@@ -673,7 +673,7 @@ function mergeSales(
 
 /**
  * Veri + hesaplama motoru. `personal` (ModelOptions) varsayılan kapalı: Gelir-gider'in personel hücreleri kişi kişi metin
- * taşımaz; yalnız maaşı gören rolün ekranı `personal: can(rol, "maas")` ile açar (docs/ROLLER.md › Muhasebeci)
+ * taşımaz; yalnız maaşı gören rolün ekranı `personal: can(rol, "maas")` ile açar
  */
 export async function loadModel(opts: DatasetOptions & ModelOptions = {}) {
   const { personal, ...dataset } = opts;

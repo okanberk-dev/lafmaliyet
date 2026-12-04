@@ -20,7 +20,7 @@ import { missingRevenueText, yearTotals } from "@/lib/calc/insights";
 import { MONTH_NAMES } from "@/lib/constants";
 import { monthLabel, pct, tl } from "@/lib/format";
 import { periodKasa } from "@/lib/asilpos/kasa";
-import { can, isReadOnly, openableHref, removedNotice } from "@/lib/roles";
+import { can, openableHref, removedNotice } from "@/lib/roles";
 import { periodSalesSource } from "@/lib/sales-source";
 import { cn } from "@/lib/utils";
 import { salesMonthsToPull, siteGross } from "@/lib/site-sales/calc";
@@ -42,8 +42,6 @@ import { SiteSalesCard, type SiteSalesCardData } from "./site-sales-card";
 export const metadata: Metadata = { title: "Gelir-gider" };
 
 const DESCRIPTION = "Ay ay gelir, gider ve kâr / zarar (KDV hariç); su faturası gibi tutarları yazın.";
-/** Salt okunur hesabın açıklaması: tutar yazmayı önermez (bugün böyle bir rol yok; muhasebeci kaldırıldı) */
-const READ_ONLY_DESCRIPTION = "Ay ay gelir, gider ve kâr / zarar (KDV hariç).";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE = "Aylık gelir-gider tablosu (KDV hariç). Mal alışları faturalardan, sabit giderler ayın gün oranıyla otomatik gelir.";
 
@@ -81,10 +79,8 @@ export default function PnlPage({ searchParams }: PageProps<"/panel/gelir-gider"
 }
 
 async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/gelir-gider">["searchParams"] }) {
-  // Yalnız yönetici (docs/ROLLER.md; muhasebeci 4 Aralık 2026'da kaldırıldı). Salt okunur rol olursa tablo ona girilebilir
-  // hücre, ay notu, "Siteden yenile" ve açamayacağı ekrana bağlantı çizmez (isReadOnly, openableHref)
+  // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (openableHref)
   const viewer = await requireCan("muhasebe.oku");
-  const readOnly = isReadOnly(viewer.role);
   // Personel hücrelerinin kişi kişi metni (part-time'ın adı, günü, günlük ücreti; yemek kartının AsilPOS'lularının adı)
   // yalnız maaşı görenin (`maas`; bugün yalnız yönetici). Hücreler
   // istemciye (PnlGrid, ay görünümü) ipucu ve uyarısıyla gider, metin motorda kişisiz kurulur
@@ -156,10 +152,10 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
         console.error("[gelir-gider] faturası beklenen alımlar", e);
         return {};
       });
-  // Tutar herkese; tedarikçinin sayfasına bağlantı yalnız orayı açabilene (Tedarikçiler muhasebeciye kapalı)
+  // Tutar herkese; tedarikçinin sayfasına bağlantı yalnız orayı açabilene
   const expectedShown = Object.fromEntries(Object.entries(expected).map(([m, e]) => [m, { ...e, href: e.href ? openableHref(viewer.role, e.href) : null }]));
   // Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili yıl bu ayı içeriyorsa yıl kartlarının altında; online
-  // kanalda yok. Model rolün kişi seçeneğiyle (muhasebeciye kişisiz); hesaplanamazsa kart çizilmez, sayfa açılır
+  // kanalda yok. Model rolün kişi seçeneğiyle; hesaplanamazsa kart çizilmez, sayfa açılır
   const aySonu = months.includes(current)
     ? await loadAySonu(model).catch((e: unknown) => {
         console.error("[gelir-gider] ay sonu tahmini", e);
@@ -296,7 +292,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
     ),
   };
   // Yıl kartlarının notu: toplama girmeyen aylar ve sayımı olmayan aylar (tablo bu ayları yine gösterir)
-  // "Sayım gir" Stok sayımı'na götürür: yalnız orayı açabilene (muhasebeciye kapalı; uyarının kendisi kalır)
+  // "Sayım gir" Stok sayımı'na götürür: yalnız orayı açabilene (uyarının kendisi kalır)
   const countHref = yt.uncounted.length ? openableHref(viewer.role, `/panel/sayim?ay=${yt.uncounted[yt.uncounted.length - 1]}`) : null;
   const yearNotes = [
     ...yt.missingRevenue.map(missingRevenueText),
@@ -309,7 +305,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
         path="/panel/gelir-gider"
         role={viewer.role}
         title="Gelir-gider"
-        description={readOnly ? READ_ONLY_DESCRIPTION : DESCRIPTION}
+        description={DESCRIPTION}
         more={MORE}
         meta={<SalesSourceLine source={periodSalesSource(sourceMonths, model.settings.asilposGecisGunu, model.ds.asilposSales)} />}
         actions={
@@ -436,7 +432,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       {/* Online satış işletmenin cirosudur: fiziksel şube seçiliyken kart yok (docs/SUBE.md) */}
       {model.ds.branchView?.kind === "fiziksel" ? null : (
         <div className="mb-6">
-          <SiteSalesCard data={siteCard} readOnly={readOnly} />
+          <SiteSalesCard data={siteCard} />
         </div>
       )}
       {/* Yıl değişince tablo yeniden kurulur: "Aktif aylar / 12 ay" seçimi o yılın verisine göre baştan belirlenir */}

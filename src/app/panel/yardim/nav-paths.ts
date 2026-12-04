@@ -17,8 +17,7 @@ export function pathOf(href: string): string[] {
     const c = n.children?.find((ch) => ch.href === href);
     if (c) return [n.label, c.label];
   }
-  // Yöneticinin sekmeleri, öteki rollerin ağaçlarından önce: muhasebecinin "Aylık harcamalar"ı ayrı bir satır, yönetici
-  // onu Giderler & maaşlar'ın sekmesi olarak bulur
+  // Yöneticinin sekmeleri, öteki rollerin ağaçlarından önce: "Aylık harcamalar" Giderler & maaşlar'ın sekmesi olarak bulunur
   for (const tabs of TAB_LISTS) {
     const i = tabs.findIndex((t) => t.href === href);
     // i > 0: ilk sekme zaten menü öğesinin adresi (yukarıda bulunur), özyineleme döngüye girmez

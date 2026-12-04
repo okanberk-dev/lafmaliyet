@@ -182,7 +182,7 @@ export async function createBranch(input: z.input<typeof createInput>) {
 
 /**
  * Şubenin e-postası şubenin panel hesabı olabilir mi (src/lib/branches.ts › branchEmailTaken): adres bir hesaptaysa o
- * hesap yalnız şubesiz ya da bu şubedeki personel olabilir. Yönetici, müdür ya da muhasebecinin adresi reddedilir: kurulum
+ * hesap yalnız şubesiz ya da bu şubedeki personel olabilir. Personel olmayan hesabın adresi reddedilir: kurulum
  * bağlantısı oraya giderdi ve bağlantı kasanın eşitleme anahtarını verir. Dışa açık değil ("use server": dışa açık işlev uçtur)
  */
 async function assertBranchEmailFree(db: ReturnType<typeof getDb>, email: string, branchId: string): Promise<void> {
@@ -404,7 +404,7 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     if (hepsi.some((b) => b.id !== d.id && b.name.localeCompare(yeni.name, "tr", { sensitivity: "base" }) === 0)) {
       throw new UserError("Bu adda bir şube zaten var");
     }
-    // Şubenin e-postası şube hesabı olabilecek bir adres olmalı (yönetici, müdür ya da muhasebecinin değil)
+    // Şubenin e-postası şube hesabı olabilecek bir adres olmalı (personel olmayan hesabın değil)
     const [onceki] = emailChange ? await db.select({ email: s.branches.email }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1) : [];
     const yeniEposta = emailChange && (onceki?.email ?? null) !== d.email ? d.email : undefined;
     if (yeniEposta) await assertBranchEmailFree(db, yeniEposta, d.id);

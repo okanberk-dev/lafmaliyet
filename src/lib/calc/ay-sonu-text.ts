@@ -284,7 +284,7 @@ function lossText(a: AySonu, data: Record<string, string | number>): string {
 
 /**
  * Kartın uyarıları (§12.4), önem sırasıyla. `openable`: rolün açabildiği bağlantı (src/lib/roles.ts › openableHref; açamazsa
- * null): muhasebeci açamayacağı ekrana bağlantı görmez. Verilmezse bağlantıların hepsi
+ * null): rol açamadığı ekrana bağlantı görmez. Verilmezse bağlantıların hepsi
  */
 export function aySonuNotes(a: AySonu, opts: { openable?: (href: string) => string | null } = {}): AySonuNotice[] {
   const sube = a.scope.kind === "sube";

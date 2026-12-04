@@ -188,7 +188,7 @@ satışı "Tümü"de ve online kanal seçiliyken okunur, fiziksel şubede yoktur
 
 **İşletme geneli okumalar** seçiciden bağımsız, hep "Tümü"yle okur (`withBranchScope(ALL_BRANCHES, …)` ya da
 `loadModel({ scope: ALL_BRANCHES })`): Ayarlar'daki geri yüklenebilir tam yedek, nakit açılış bakiyesi, firmaya giden
-sabah ve haftalık e-postası (aylık muhasebeci paketi e-postası 4 Aralık 2026'da kaldırıldı). Para ve
+sabah ve haftalık e-postası (aylık muhasebe paketi e-postası 4 Aralık 2026'da kaldırıldı). Para ve
 beyan işletmenindir ([Her zaman firma geneli](#her-zaman-firma-geneli-ayarı-yok)). Şube kapsamı C'de bilerek firma geneli
 kalan ekranlar başlığın altında "Marina seçili: bu ekran firma geneli" notunu gösteriyordu (`CompanyWideNotice`); 27
 Kasım'dan beri (şube ayrımı) hepsi kişinin şube görünümüyle okur: şube kipinde yalnız şubenin ve işletme genelinin
@@ -277,7 +277,7 @@ gösterir, şubeye düşen bir pay değildir (`src/lib/calc/engine.ts` pnlMonth 
 | Günü | İşletmenin günü: şube seçiliyken veri kümesi "Tümü"nün ay bilgisini de taşır (`Dataset.companyMonths`), oranlanan kalem Tümü'deki tutarla görünür (Marina'nın açılış ayında da) |
 | "Tümü" | Bölümlerinde bir kez sayılır (bilgi satırı yok). Gelir-gider'de birden çok fiziksel şube açıkken **Şube kırılımı** kartı (`src/lib/branch-breakdown.ts`): her şubenin ciro, gider ve kârı kendi görünümündeki gibi; fiziksel şube olmayan kanala (online) yazılan sabit gider, harcama ve personel varsa kendi sütununda (`PnlMonthCalc.byBranch`; tek kanalsa onun adıyla, yoksa **Diğer kanallar**; inceleme bulgusu 5: önceden farka düşüyordu); **İşletme geneli** sütunu (giderler: işletme geneli toplamı; ciro: laffogato.net online satışı) ve Tümü. Kabul: Marina kârı + Tuzla kârı − işletme geneli = Tümü kârı. Mal maliyetinin yöntemi farklı olduğundan (Tümü sayımla, şube satışından reçeteye göre) ya da Tümü'de elle yazılan personel / POS komisyonu şubeye bölünmediğinden kalan fark kartın altında yazılır; hiçbir gider iki kez sayılmaz |
 | Başabaş ve standart aylık sabit gider | Şube seçiliyken kârın temeliyle aynı kalemlerden (inceleme bulgusu 3, sahibin kararı 4): standart sabit gider (`fixedStandardTotalFor`), Genel bakış'ın ve dışa aktarımın "standart sabit giderle" net kârı, başabaş (`breakEvenOf`; Genel bakış, Sabit giderler, Analiz) ve her ay girilen harcamaların payı (`monthlyExpensePlan`: şubenin kendi kayıtları) işletme genelini saymaz. Dışarıda kalan toplam (`fixedStandardSharedFor`) Sabit giderler'in özetinde ve başabaş dökümünde bilgi olarak yazılır. "Tümü" değişmez |
-| İşletme geneli giderler alanı (27 Kasım 2026, şube ayrımı parça 6) | Bilgi satırı ve tutarlar yalnız **Tutarla göster** kipinde (muhasebecinin varsayılanı). Yöneticinin varsayılanı **Yalnız not**: satır, bileşim, Genel bakış'ın ve Sabit giderler'in işletme geneli tutarı yok, yerinde "İşletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır)"; işletme geneli sabit gider kalemi, şubesiz harcama ve işletme geneli yatırım listede yok. Şubenin kârı iki kipte aynı ([parça 6](#alanlar-şubeleri-yan-yana-i̇şletme-geneli-giderler-dışa-aktarım-parça-6)) |
+| İşletme geneli giderler alanı (27 Kasım 2026, şube ayrımı parça 6) | Bilgi satırı ve tutarlar yalnız **Tutarla göster** kipinde. Yöneticinin varsayılanı **Yalnız not**: satır, bileşim, Genel bakış'ın ve Sabit giderler'in işletme geneli tutarı yok, yerinde "İşletme geneli giderler bu şubenin kârına girmez (Tümü'de sayılır)"; işletme geneli sabit gider kalemi, şubesiz harcama ve işletme geneli yatırım listede yok. Şubenin kârı iki kipte aynı ([parça 6](#alanlar-şubeleri-yan-yana-i̇şletme-geneli-giderler-dışa-aktarım-parça-6)) |
 | Değişmeyenler | Vergi her kipte "Tümü"yle: şubeye bölünmez (sahibin kararı 27 Kasım 2026). Nakit planı ve Tutarlılık 27 Kasım'dan beri kişinin şube görünümüyle ([Şube ayrımı](#şube-ayrımı-27-kasım-2026)); dışa aktarımın sekmeleri de (parça 6) |
 
 **Stok sayımı sayfası** hep bir şubenin sayımını gösterir ([Yazarken hangi şube](#yazarken-hangi-şube)). Gelir-giderde ("Tümü") elle yazılan devir
@@ -389,8 +389,7 @@ aşağıda "Şube özellikleri"). Başka şubeye kilitli personel:
 - karaoke Web Push bildirimini almaz (`announce` › `featureAudienceIds("karaoke")`).
 
 Bugün'ün karaoke satırı, karaoke sayfası ve canlı uç "Tümü"de ve karaokenin şubesi seçiliyken karaokeyi gösterir; başka
-şube seçiliyken (kilitli personelde ve müdürde hep kendi şubesi) yoktur. Muhasebeci sahada değil: canlı uç ona hiçbir
-seçimde karaoke, sipariş ve çağrı vermez ([ROLLER.md](ROLLER.md)). Karaoke hiçbir şubede açık değilse personel (şubesiz de)
+şube seçiliyken (kilitli personelde ve müdürde hep kendi şubesi) yoktur. Karaoke hiçbir şubede açık değilse personel (şubesiz de)
 karaoke eylemi çağıramaz, bildirim kimseye gitmez. Kapalı gün kanıtında karaoke birden çok kasa açıkken yalnız karaokenin şubesinin kanıtıdır.
 Yönetici serbesttir; şubesiz personel ve şubesi pasife alınmış personel karaoke bir şubede açıkken serbesttir.
 
@@ -483,7 +482,8 @@ Kaydet `POST /api/panel/hours`'a yazar (imza ve anahtar karaoke/menü bağlantı
 masa siparişi bu saati kullanır (masa siparişi ve site hemen, uygulama birkaç dakikada).
 
 - Kaynak cümlesi: "Sitedeki varsayılan" (henüz yazılmamış; Marina'nın kodu 10:00 - 23:00), "Panelden girildi",
-  Tuzla'da "Sitenin Ayarlar › Saatler'inden" (iki yerden düzenlenir, son kaydeden geçer).
+  Tuzla'da "Sitenin Ayarlar › Saatler'inde girilmiş. Saatler buradan değişir; site ve uygulama buradan alır." Saatin tek
+  yazanı bu kart: sitenin Ayarlar › Saatler sekmesi salt okunur (site #340), saati gösterir, düzenlemez.
 - **Sitenin varsayılanına dön** yalnız panelden girilmiş saatte (`weeklyHours: null`); Tuzla'da site bunu kabul etmez.
 - Kart kendi Suspense'inde: site yavaşsa ya da yanıt vermezse yalnız kart gecikir, hata kartın içinde yazılır; site
   bağlantısı kurulu değilse kart yok. Sitenin 400 yanıtındaki alan günün adıyla söylenir.
@@ -810,7 +810,7 @@ Yönetici şubeye bağlanmaz; bütün şubeleri görür ve seçiciyle süzer.
 - **Müdür** ([ROLLER.md](ROLLER.md)) de şubesine kilitlidir, şube onda ZORUNLUDUR (veritabanı kısıtı
   `users_manager_branch_ck`). Personelin kilidine ek olarak `withBranchScope` ile açılan işletme geneli ya da başka
   şubenin okumaları da şubesine daralır; şubesi pasife alınırsa kilit kalkmaz, oturumu yok sayılır (giriş de
-  reddedilir). (Muhasebeci rolü 4 Aralık 2026'da kaldırıldı; [ROLLER.md](ROLLER.md).)
+  reddedilir).
 - Kullanıcı listesinde personelin şubesi rozetle görünür. Şubeye bağlı hesap varken şube silinmez
   (`branchUsageCount`).
 
@@ -867,20 +867,19 @@ mi, firmanın tamamını mı göstersin? Tercih yalnız sizin hesabınızda sakl
 altında tek satır yardım; düğmeler **Hepsi yalnız şube**, **Hepsi firma geneli**, **Varsayılanlara dön**; en altta salt
 okunur **Her zaman firma geneli** listesi (gerekçeleriyle). Seçim hemen kaydedilir, hata olursa geri döner.
 
-| Alan (kimlik) | Yalnız şube kipinde | Firma geneli kalan | Muhasebecinin varsayılanı |
-|---|---|---|---|
-| Ödemeler ve faturalar (`odemeler`) | Şubenin hatırlatıcıları, şubeye seçilmiş faturalar; Bugün, zil, Genel bakış, e-posta. İşletme geneli olanlar İşletme geneli kayıtlar alanına göre | Faturasız cari borç, dağıtılmamış ödeme | Yalnız şube |
-| Nakit planı (`nakit`) | "Şubenin nakit akışı": şubenin satış tahmini, kasa devri, ödemeleri, faturaları, maaşları, sabit giderleri; işletme geneli tek satır ("Net akış"). Vergi ve SGK yok: "Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür" | Açılış bakiyesi, vergi ve SGK ödemeleri | Yalnız şube |
-| Tutarlılık (`tutarlilik`) | Şubenin satışı, Z'si, reçete kullanımı, sayımı, zayisi; alım yalnız şubeye seçilmiş faturalardan | Bulgular (şube sütunu yok; şube görünümünde yalnız sayısı) | Yalnız şube |
-| Tedarikçi bakiyeleri (`tedarikciler`) | Şubenin faturaları, onlara ödemeler, şubenin kasasından ödemeler; "İşletme geneli" satırı ("Yalnız not"ta yalnız sayı) | — | Yalnız şube |
-| Stok değeri, FIFO (`stok_degeri`) | Şubeye seçilmiş faturalardaki partiler (işletme geneli fatura "Tutarla göster"de) | — | Yalnız şube |
-| Komisyon ve hakediş (`komisyon`) | Şubenin payı ana görünüm; firmanın raporu "Tutarla göster"de katlı ekte, "Yalnız not"ta tek satır not | — | Yalnız şube (ekran kapalı) |
-| Şubeleri yan yana (`karsilastirma`) | Kipler **Yalnız seçili şube \| Yan yana** | — | Yalnız şube (ekran kapalı) |
-| İşletme geneli kayıtlar (`ortak_gider`; önceki adı "İşletme geneli giderler") | Kipler **Yalnız not \| Tutarla göster**; "Yalnız not": işletme geneli ödeme, fatura, harcama, sabit gider ve yatırım listede, toplamda ve sayıda yok, tek satır not; tutar yok | — | Yalnız şube (varsayılan "Yalnız not") |
+| Alan (kimlik) | Yalnız şube kipinde | Firma geneli kalan |
+|---|---|---|
+| Ödemeler ve faturalar (`odemeler`) | Şubenin hatırlatıcıları, şubeye seçilmiş faturalar; Bugün, zil, Genel bakış, e-posta. İşletme geneli olanlar İşletme geneli kayıtlar alanına göre | Faturasız cari borç, dağıtılmamış ödeme |
+| Nakit planı (`nakit`) | "Şubenin nakit akışı": şubenin satış tahmini, kasa devri, ödemeleri, faturaları, maaşları, sabit giderleri; işletme geneli tek satır ("Net akış"). Vergi ve SGK yok: "Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür" | Açılış bakiyesi, vergi ve SGK ödemeleri |
+| Tutarlılık (`tutarlilik`) | Şubenin satışı, Z'si, reçete kullanımı, sayımı, zayisi; alım yalnız şubeye seçilmiş faturalardan | Bulgular (şube sütunu yok; şube görünümünde yalnız sayısı) |
+| Tedarikçi bakiyeleri (`tedarikciler`) | Şubenin faturaları, onlara ödemeler, şubenin kasasından ödemeler; "İşletme geneli" satırı ("Yalnız not"ta yalnız sayı) | — |
+| Stok değeri, FIFO (`stok_degeri`) | Şubeye seçilmiş faturalardaki partiler (işletme geneli fatura "Tutarla göster"de) | — |
+| Komisyon ve hakediş (`komisyon`) | Şubenin payı ana görünüm; firmanın raporu "Tutarla göster"de katlı ekte, "Yalnız not"ta tek satır not | — |
+| Şubeleri yan yana (`karsilastirma`) | Kipler **Yalnız seçili şube \| Yan yana** | — |
+| İşletme geneli kayıtlar (`ortak_gider`; önceki adı "İşletme geneli giderler") | Kipler **Yalnız not \| Tutarla göster**; "Yalnız not": işletme geneli ödeme, fatura, harcama, sabit gider ve yatırım listede, toplamda ve sayıda yok, tek satır not; tutar yok | — |
 
 - **Yönetici**: her alanda varsayılan "Yalnız şube" (kart ve çip; 2 Aralık 2026'dan beri, önceden dört alan firma geneliydi,
-  tercihi yazılmış hesap değişmez). **Muhasebeci** rolü 4 Aralık 2026'da kaldırıldı: kartı, çipi ve varsayılanı yok
-  (`VIEW_AREAS` varsayılanları yalnız yöneticinin). **Müdür ve şubesine kilitli
+  tercihi yazılmış hesap değişmez). **Müdür ve şubesine kilitli
   personel**: kart yerine tek satır ("Hesabınız Marina şubesine bağlı: her ekran yalnız Marina'yı gösterir."), çip yok, her
   alan "Yalnız şube"; eylem reddeder ("Hesabınız şubenize bağlı"). **Şubesiz personel**: kart yok (para ekranı yok),
   varsayılan geçer. Tek şube açıkken kart yok (seçici de çizilmez).
@@ -901,8 +900,7 @@ okunur **Her zaman firma geneli** listesi (gerekçeleriyle). Seçim hemen kayded
   `viewChipText`); okuma `src/server/branch-scope.ts` › `userBranchView` (istek başına tek küçük okuma), `currentBranchView(alan)`,
   `areaScope(alan)` (firma kipinde "Tümü", şube kipinde seçim; alanın yükleyicisi `withBranchScope(ALL_BRANCHES, …)` yerine
   `withBranchScope(await areaScope("tutarlilik"), …)` ile okur), `withBranchView(tercih, fn)` (testler, bağlantı anahtarının
-  sahibi); yazma `src/server/actions/branch-view.ts` › `saveBranchView` (`requireUser` + `sube.tumu`; muhasebeci de yazar:
-  kendi hesabı). **Müdürün kilidi okumada kalır**: `areaScope` "Tümü" dönse de `currentBranchScope` onu şubesine daraltır.
+  sahibi); yazma `src/server/actions/branch-view.ts` › `saveBranchView` (`requireUser` + `sube.tumu`; kendi hesabı). **Müdürün kilidi okumada kalır**: `areaScope` "Tümü" dönse de `currentBranchScope` onu şubesine daraltır.
 - **Bağlantı ve panel asistanı** (parça 4): `odemeler` ve `tedarikci_ozeti` isteğe bağlı `gorunum: "sube" | "firma"` alır
   (`withAreaView`); verilmezse bağlantıda anahtar sahibinin tercihi (`userBranchViewOf` + `withBranchView`,
   src/server/mcp/server.ts), panel asistanında oturumun. Çıktının `kapsam` satırı alanın kipini yazar ("Marina ·
@@ -922,7 +920,7 @@ göndermiyor: "Bütün şubeler"); firmaya giden sabah ve haftalık e-postası (
 Tutarlılık bulguları (şube sütunu yok). Kaçak raporu ve tahmini stok şube başına (3 Aralık 2026, TUT-1 PR-7; geçiş günü
 olmayan şubede "Bu şube için tahmini stok yok"). Hesabım'daki liste `ALWAYS_COMPANY_WIDE`. Ekranda nasıl söylendiği (parça 6): Siparişler'in kartları
 (Uygulama siparişleri, Masa çağrıları, Tükenenler) tek şube seçili ve birden çok şube açıkken **Bütün şubeler** rozetiyle
-(`siteWideBadge`); dışa aktarımın şube dosyasında Bulgular ve Alım Miktarları "Firma geneli" yazar; Bildirim ayarları'nın haftalık özet önizlemesi "firmaya giden e-posta" notunu, Muhasebeci paketi kartı
+(`siteWideBadge`); dışa aktarımın şube dosyasında Bulgular ve Alım Miktarları "Firma geneli" yazar; Bildirim ayarları'nın haftalık özet önizlemesi "firmaya giden e-posta" notunu, Muhasebe paketi kartı
 "aylık e-posta bütün şubeler" açıklamasını taşır.
 
 ### Kayıt ve denetim
@@ -959,7 +957,7 @@ ya da `areaScope` yok), bu yüzden kayıtta değil; Hesabım'daki **Her zaman fi
   (`BEKLEYEN_ALANLAR` boş).
 - (d) Saf kurallar: yöneticinin varsayılanı her alanda şube, kilitli hesap her alanda şube, tanınmayan tercih düşer.
 
-Veritabanında: `tests/sube-gorunumu-db.test.ts` (yazım yalnız kendi satırına, birleşerek; muhasebecinin alanları; müdür ve
+Veritabanında: `tests/sube-gorunumu-db.test.ts` (yazım yalnız kendi satırına, birleşerek; kaldırılan muhasebeci yazamaz; müdür ve
 personel reddedilir; müdürde firma yazılı olsa da her alan şubesi ve okuma şubesine daralır). Saf kurallar ve ekran:
 `tests/sube-gorunumu.test.ts`.
 
@@ -1193,7 +1191,7 @@ okuması Marina seçiliyken de Tümü'yle aynı).
 
 ### Alanlar: Şubeleri yan yana, İşletme geneli giderler, dışa aktarım (parça 6)
 
-Son iki alan ekranlarına bağlandı; dışa aktarım, muhasebeci paketi ve e-posta önizlemeleri de kişinin şube görünümüyle.
+Son iki alan ekranlarına bağlandı; dışa aktarım, muhasebe paketi ve e-posta önizlemeleri de kişinin şube görünümüyle.
 "Tümü"de her şey bugünkü gibi; aşağıdakiler tek şube seçiliyken. Müdür ve şubesine kilitli hesap hep şube kipindedir
 (tercih okunmaz; okumanın kilidi ayrıca `currentBranchScope`'ta).
 
@@ -1206,7 +1204,7 @@ Son iki alan ekranlarına bağlandı; dışa aktarım, muhasebeci paketi ve e-po
 tutarını gösterir ya da gizler. Bu yüzden İşletme geneli giderler okumayı değiştirmez, kaydında `areaScope` yoktur:
 `readDataset` `currentBranchView("ortak_gider")` okur ve "Yalnız not"ta işletme geneli sabit gider kalemini görünüme
 almaz; elle yazılan hücreler ve işletme geneli faturalar (mal alımı bilgisi, vergi)
-okunmaya devam eder, motor yalnız tutarlarını yazmaz (`sharedHidden`). Muhasebecinin varsayılanı da "Yalnız not" (2 Aralık 2026'dan beri; önceden "Tutarla göster").
+okunmaya devam eder, motor yalnız tutarlarını yazmaz (`sharedHidden`).
 
 **Dışa aktarım** (Genel bakış'ın ve Ayarlar'ın **Dışa aktar** düğmesi; şube seçiliyken `?sube=`, Ayarlar'da yanında
 **Bütün şubeler**): satış, kasa, personel ve şubenin giderleri dosyanın şubesinin; öbür sekmeler alanlarının kipiyle
@@ -1226,7 +1224,7 @@ KDV sütunları ve TOPLAM'ı Tümü dosyasındaki gibi; şube dosyasında TOPLAM
 geneli: beyan için Tümü dosyası"** (`BRANCH_INVOICE_VAT_NOTE`). Kapağın Kapsam satırı kipleri yazar (`exportScopeText`).
 Dosya adı şubeyle biter.
 
-**Muhasebeci paketi**: elle indirme şube seçiliyken o şubenin paketi (`?sube=`; şubenin kasa raporları, şubeye seçilmiş
+**Muhasebe paketi**: elle indirme şube seçiliyken o şubenin paketi (`?sube=`; şubenin kasa raporları, şubeye seçilmiş
 faturalar, şubenin harcamaları ve sabit giderleri; işletme geneli olanlar İşletme geneli giderler kipiyle), yanında
 **Bütün şubeler**. Şubenin paketi bütün şubelerinkiyle aynı sekme ve sütunlarla: KDV sütunları, Özet'in KDV satırları
 ve **Z KDV dökümü** şubenin kendi faturalarından ve Z'lerinden; Özet'in, Faturalar'ın TOPLAM'ının ve Z KDV dökümünün
@@ -1248,7 +1246,7 @@ dışa aktarımla; `muhasebe.paket-eposta` yalnız e-postanın üstünde; bekley
 firma geneli notu kalktı (`CompanyWideScreen`'den düştü). Testler: `tests/sube-ayrimi-alanlar-6.test.ts` (saf kurallar,
 motorun "Yalnız not" kipi, dışa aktarımın sekmeleri, kaynağın biçimi), `tests/sube-ayrimi-alanlar-6-db.test.ts` (gerçek
 Postgres: Tuzla'nın "IZ-TUZLA" işaretli kasa raporu, personeli, faturası ve ödemesi ile "IZ-ORTAK" işletme geneli kalem
-Marina'nın varsayılan kiplerinde karşılaştırmada, işçilikte, Bugün'ün kartında, dışa aktarımda, muhasebeci paketinde ve
+Marina'nın varsayılan kiplerinde karşılaştırmada, işçilikte, Bugün'ün kartında, dışa aktarımda, muhasebe paketinde ve
 sabah e-postasının önizlemesinde görünmez; firma kipinde ve "Tümü"de görünür; müdürde firma tercihi yazılı olsa da
 görünmez), `tests/isletme-geneli-db.test.ts` (iki kipte kâr aynı).
 
@@ -1262,7 +1260,7 @@ gibi görünüyordu (Ödemeler, Faturalar, Tedarikçiler) ve hesabın görünüm
 kaydın şubesini soruyor ([Yeni kaydın şubesi](#yeni-kaydın-şubesi-2-aralık-2026)); bu parça (2 + 3) okumayı düzeltir.
 
 **Kural.** `ortak_gider` alanı **İşletme geneli kayıtlar** olur (anahtar aynı; önceki adı "İşletme geneli giderler"). Tek şube
-seçiliyken, **Yalnız not** kipinde (**varsayılan**, muhasebeci dahil) işletme geneli hatırlatıcı/ödeme, fatura, harcama, sabit
+seçiliyken, **Yalnız not** kipinde (**varsayılan**) işletme geneli hatırlatıcı/ödeme, fatura, harcama, sabit
 gider, yatırım ve faturasız borç şubenin listesine, toplamına, sayısına ve zil, Bugün, Genel bakış kartlarına **girmez**; yerinde
 tek satır not: "N işletme geneli kayıt · Tümü'de" (tutar ve ad yok). **Tutarla göster** bugünkü davranıştır (kendi satırında,
 "İşletme geneli" rozetiyle; Gelir-gider'de "İşletme geneli payı (bilgi)"). "Tümü"de kip yok, hepsi listede. Şubenin kârı ve
@@ -1301,7 +1299,7 @@ Dışa aktarımda bulgular yalnız Tutarlılık alanı şube kipindeyken sayıd�
 `companyWideMarkText`; ekran sayısı firma kipindeki alanların rolün açabildiği ekranları, ayrıntı sayfaları hariç, bir ekran bir
 kez). "Tümü"de, tek şube açıkken, kilitli hesapta ve para ekranı olmayan rolde yok.
 
-**Varsayılanlar.** Bütün alanlarda yönetici ve muhasebeci "Yalnız şube" (`VIEW_AREAS` varsayılanlarının hepsi `sube`);
+**Varsayılanlar.** Bütün alanlarda yönetici "Yalnız şube" (`VIEW_AREAS` varsayılanlarının hepsi `sube`);
 tercihi yazılmış hesap değişmez. **Dışarıya satış**: kip rolden geldiği için yeni işletmede de aynı; L'Affogato'ya özel ad yok,
 siteli ve sitesiz şubede aynı (şube görünümü siteyi okumaz).
 
@@ -1315,7 +1313,7 @@ Postgres: "IZ-ORTAK" tohumu Marina'nın varsayılan kipinde hiçbir yükleyicide
 
 Altı parçadan sonra bağımsız bir doğrulama (`tests/sube-ayrimi-db.test.ts`) şube sütunu olan her tabloya Marina'nın ve
 Tuzla'nın ayrı kaydını yazdı ("TZMARK" işaretli, tutarları 91.9xx) ve Marina seçiliyken yaklaşık 80 ekran yükleyicisini,
-zili, panel asistanını, bağlantıyı (MCP), dışa aktarımı, muhasebeci paketini ve sabah e-postasının önizlemesini okudu;
+zili, panel asistanını, bağlantıyı (MCP), dışa aktarımı, muhasebe paketini ve sabah e-postasının önizlemesini okudu;
 sonra Tuzla'nın satırlarını silip Marina'nın görünümünü yeniden okudu (fark varsa Tuzla'nın verisi Marina'nın ekranını
 etkiliyor). Bulduğu sekiz sızıntı kapandı ("Tümü"de değişen bir şey yok):
 
@@ -1372,7 +1370,7 @@ beyanla karıştırılabilir. İki ayrı şey:
   ciro: kafe ve hizmet oranı, AsilPOS gününün kendi KDV dökümü), şubenin faturalarının KDV sütunları ve toplamları
   (Faturalar, Tedarikçiler), kasa raporunun yazarkasa Z'si ve KDV dökümü, KDV'yi düşen maliyet hesapları (net alış, mal
   maliyeti), nakit planında faturanın KDV dahil ödenecek tutarı ve sabit giderin faturadaki KDV'si (tevkifatlı faturada
-  tedarikçiye ödenen kısım). Dışa aktarımın şube dosyasında ve şubenin muhasebeci paketinde de bu rakamlar durur; şubenin
+  tedarikçiye ödenen kısım). Dışa aktarımın şube dosyasında ve şubenin muhasebe paketinde de bu rakamlar durur; şubenin
   KDV toplamı beyan rakamıyla karışmasın diye altında kısa not: dışa aktarımda **"KDV beyanı firma geneli: beyan için
   Tümü dosyası"**, pakette **"KDV beyanı firma geneli: beyan için bütün şubelerin paketi"**.
 
@@ -1384,7 +1382,7 @@ beyanla karıştırılabilir. İki ayrı şey:
 | **Hesabım › Şube görünümü** | Vergi satırı kalktı; muhasebecinin kartında yalnız İşletme geneli giderler. "Her zaman firma geneli" listesinde: "Vergi ve SGK: Vergi'nin bütün sekmeleri, nakit planındaki vergi ve SGK ödemeleri, dışa aktarımın Vergi sekmesi" (gerekçe: "Vergi beyanı firmanın tek vergi numarasıyla; şubeye bölünmez."). Eski sürümün yazdığı `vergi` tercihi okunmaz (`parseBranchView` bilinmeyen anahtarı düşürür), yazılamaz |
 | **Nakit planı** (şube kipi), Genel bakış'ın kartı, bağlantının `odemeler` aracı | İşletme geneli satırında KDV, vergi, damga, SGK → yok. Şubenin akışında vergi ve SGK hatırlatıcısı (Ödemeler'deki "Vergi / SGK" türü ya da başlığı: KDV, KDV-2, muhtasar, kira stopajı, geçici ve kurumlar vergisi, damga, ÇTV, SGK; `isTaxPlanReminder`) → yok; şubesiz olanları da İşletme geneli satırına girmez. KDV tahmini kartı, "Tahmine katılanlar"ın KDV, vergi ve SGK satırları ve "Nasıl hesaplandı"nın KDV, SGK ve vergi notları → yok, yerinde tek not: **"Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür."** (`FIRM_TAX_NOTE`, `branchPlanWithoutTax`). KDV kartının yerinde kısa not (`#kdv` çapası; Vergi takviminin, Yardım'ın ve asistanın bağlantısı buraya iner): "KDV tahmini, devreden KDV ve Ödendi kayıtları firma geneli · Tümü'de ya da Firma geneli görünümde", "Firma geneline geç" düğmesiyle (`BRANCH_VAT_NOTE`). Stopajlı sabit gider şubenin akışında net (stopaj muhtasarla firmanın); bordronun neti Vergi › Kurallar'daki ayarlarla. Tümü ve firma kipi değişmedi |
 | **Dışa aktarım** (şube dosyası) | Vergi sekmesinin "6. Marina · Şubenin payı (bilgi)" bölümü → yok; sekme Tümü dosyasınınkiyle aynı, yalnız "Firma geneli · beyan" satırı. Kapağın Kapsam satırı: "Vergi firma geneli: vergi beyanı firmanın tek vergi numarasıyla, şubeye bölünmez." Faturalar sekmesi değişmedi: KDV, Tevkifat (KDV-2) ve Tedarikçiye ödenen KDV sütunları ve TOPLAM'ı dosyanın faturalarından; TOPLAM'ın altında yalnız not: "KDV beyanı firma geneli: beyan için Tümü dosyası" (`BRANCH_INVOICE_VAT_NOTE`) |
-| **Muhasebeci paketi** (şubenin paketi) | Değişmedi: KDV sütunları, Özet'in KDV satırları (faturaların KDV'si, yazarkasa KDV'si oran oran) ve Z KDV dökümü şubenin kendi faturalarından ve Z'lerinden. Özet'in, Faturalar'ın TOPLAM'ının ve Z KDV dökümünün oran oran toplamının altında not: "KDV beyanı firma geneli: beyan için bütün şubelerin paketi" (`BRANCH_PACKAGE_VAT_NOTE`). Bütün şubelerin paketi ve aylık e-posta notsuz |
+| **Muhasebe paketi** (şubenin paketi) | Değişmedi: KDV sütunları, Özet'in KDV satırları (faturaların KDV'si, yazarkasa KDV'si oran oran) ve Z KDV dökümü şubenin kendi faturalarından ve Z'lerinden. Özet'in, Faturalar'ın TOPLAM'ının ve Z KDV dökümünün oran oran toplamının altında not: "KDV beyanı firma geneli: beyan için bütün şubelerin paketi" (`BRANCH_PACKAGE_VAT_NOTE`). Bütün şubelerin paketi ve aylık e-posta notsuz |
 
 Ödemeler listesi değişmedi: şube kipinde şubenin ve işletme genelinin hatırlatıcıları (vergi ve SGK hatırlatıcısı da)
 tutarı bölünmeden görünür; bölünen bir rakam değil. Kayıt: `alan.vergi` kalktı, Vergi'nin okumaları `vergi.beyan`
@@ -1409,7 +1407,7 @@ tohumda iki şubenin yazarkasa KDV dökümü de var).
 | 3 | Şube sütunu olmayan tablolar: `checklist_runs`, `activity_log`, `notification_log`, `investments` (migration 0101) | Kuruldu (27 Kasım 2026) |
 | 4 | Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon | Kuruldu (27 Kasım 2026) |
 | 5 | Alanlar: Tutarlılık, Mutabakat, Stok değeri (Vergi sonradan çıktı, Mutabakat bölümüyle 28 Kasım 2026'da); seçimle: tahmini stoğun faturaları, öneriler, tedarikçi fiyatları, su dökümü, ürünün şube fiyatı | Kuruldu (27 Kasım 2026) |
-| 6 | Şubeleri yan yana, İşletme geneli giderler, dışa aktarım, muhasebeci paketi, e-posta önizlemeleri, Siparişler'in rozeti, kapanış | Kuruldu (27 Kasım 2026) |
+| 6 | Şubeleri yan yana, İşletme geneli giderler, dışa aktarım, muhasebe paketi, e-posta önizlemeleri, Siparişler'in rozeti, kapanış | Kuruldu (27 Kasım 2026) |
 | Şube ayrımı 2 ve 3 | İşletme geneli kayıtlar şube seçiliyken yalnız not (Ödemeler, Faturalar, Tedarikçiler, Nakit planı, stok değeri, komisyon, kapalı dönem, dışa aktarım); varsayılanların hepsi yalnız şube; kayıt defterleri ve Tutarlılık bulguları şube kipinde yalnız şubenin; sabah e-postasının şube grubu; seçicinin altında firma geneli işareti | Kuruldu (2 Aralık 2026) |
 | Doğrulama | Bağımsız doğrulamanın sekiz sızıntısı: Faturalar'ın cari bağları, sabah e-postasının Paraşüt bölümü, Mutabakat POS'un şube karoları ve yükleme penceresi, Maaşlar'ın seçicisi, Kullanıcılar & roller, Site menüsü ve Reçete defterinin önerileri | Kapandı (27 Kasım 2026) |
 | Vergi bölümü kaldırıldı | Sahibin kararı (vergiyi muhasebeci yürütüyor): Vergi'nin ekranları, vergi modülü, nakit planının vergi ve KDV tahmini, KDV kartı ve şube kipindeki `#kdv` notu, dışa aktarımın Vergi sekmesi, `vergi.beyan` kaydı ve "bu ekran firma geneli" notu kalktı; tablolar ve kayıtlar yerinde ([arsiv/VERGI.md](arsiv/VERGI.md)) | Kuruldu (27 Kasım 2026) |

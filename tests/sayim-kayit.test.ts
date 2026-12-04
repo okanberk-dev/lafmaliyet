@@ -279,9 +279,11 @@ test("geçen ayın sayımı yarım: yöneticinin zil ve sabah e-postası satır�
   // Sabah e-postası: personelden gelmeyen satır "Personelden" başlığıyla açılmaz (inceleme notu)
   const digest = read("src/server/staff-requests/digest.ts");
   assert.match(digest, /pastCountDigestLines\(now, scope\)/);
-  assert.match(digest, /\{ title: "Stok sayımı", lines, href: count\.href \?\? "\/panel\/sayim", link: "Sayımı aç"/);
+  // Kutunun saf kuruluşu (birden çok şubeli grup da aynısıyla kurar: groupApprovalsDigestBox)
+  const box = read("src/lib/staff-requests.ts");
+  assert.match(box, /\{ title: "Stok sayımı", lines, href: count\.href \?\? "\/panel\/sayim", link: "Sayımı aç"/);
   // Sayım satırı varken başlık "Operasyon" (ModPOS föyünün satırları canlı bağlantıyla birlikte kaldırıldı)
-  assert.match(digest, /title: count\.lines\.length \? "Operasyon" : "Personelden"/);
+  assert.match(box, /title: count\.lines\.length \? "Operasyon" : "Personelden"/);
   // Bugün, zil ve bildirim aynı sayım ilerlemesini okur
   assert.match(read("src/server/data/today.ts"), /import \{ countProgress \} from "@\/server\/data\/count-progress";/);
 });

@@ -29,7 +29,7 @@ export async function draftShiftWeek(db: DB, me: { id: number }, raw: DraftWeekI
   const branch = shiftBranches(await listBranches(db)).find((b) => b.id === data.branchId);
   if (!branch) throw new UserError("Şube bulunamadı ya da kapalı; sayfayı yenileyin.");
   const users = await db.select({ id: s.users.id, name: s.users.name, active: s.users.active, role: s.users.role, branchId: s.users.branchId }).from(s.users);
-  // Hesap satırı kaydetmeyle aynı kuralla (shiftAccounts): öteki şubeye kilitli ya da muhasebecinin hesabının adı modele
+  // Hesap satırı kaydetmeyle aynı kuralla (shiftAccounts): öteki şubeye kilitli ya da kaldırılan rolün eski hesabının adı modele
   // ve taslağın uyarılarına gitmez
   const { allowed, names } = await shiftAccounts(db, branch.id, data.rows.map((r) => r.ref));
   const seen = new Set<string>();

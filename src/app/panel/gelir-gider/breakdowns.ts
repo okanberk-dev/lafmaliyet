@@ -40,7 +40,7 @@ const monthRevenue = (c: Pick<PnlMonthCalc, "revenueNet"> & Partial<Pick<PnlMont
  * dokununca Satışlar'da o ay açılır. Kalemler kartın rakamını (cirosu girilmiş ayların KDV hariç cirosu toplamı,
  * yearTotals) tutar. Gideri, açık günü ya da online satışı olup POS cirosu girilmemiş aylar toplama girmeyen ayrı
  * bölümde. `calcs` bu aya kadarki aylar (sonrakiler sayfada kesilir). `role` bakanın rolü: Satışlar'ı açamayan role
- * (muhasebeci) aylar bağlantısızdır, "Satışlar'da ciro girilir" de denmez (src/lib/roles.ts › openableHref).
+ * aylar bağlantısızdır, "Satışlar'da ciro girilir" de denmez (src/lib/roles.ts › openableHref).
  */
 export function revenueBreakdown(calcs: RevenueMonthCalc[], activeMonths: string[], role: Role = "admin"): BreakdownGroup[] {
   const days = (c: RevenueMonthCalc) => (c.info?.openDays ? `${num(c.info.openDays)} açık gün` : null);

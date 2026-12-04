@@ -87,6 +87,20 @@ jobs:
             exit 1
           fi
 
+      # Asistan bilgisi güncel mi (L6 kalanı, A12; 4 Aralık 2026): panel asistanının bilgi tabanı (knowledge-data.ts) ve
+      # docs/TERIMLER.md docs/*.md ile src/lib/terimler.ts'den üretilir. Belge değişip `npm run asistan:bilgi` unutulursa
+      # üretim bayat bilgiyle çıkardı. Burada yeniden üretilir; commit'lenen dosyalardan fark çıkarsa adım düşer (uzun
+      # testlerden önce, saniyeler sürer; tests/panel-asistani.test.ts aynı tazeliği testle de sınar). Üretim derlemesine
+      # (Vercel: predeploy + next build) eklenmedi: derleme kaynak ağacına yazmasın, bilgi her zaman commit'teki ile aynı olsun
+      - name: Asistan bilgisi güncel mi
+        run: |
+          npm run asistan:bilgi
+          if [ -n "$(git status --porcelain -- src/lib/assistant/knowledge-data.ts docs/TERIMLER.md)" ]; then
+            git --no-pager diff --stat -- src/lib/assistant/knowledge-data.ts docs/TERIMLER.md
+            echo "::error::Asistan bilgisi docs/ ile tutarsız: yerelde npm run asistan:bilgi çalıştırıp src/lib/assistant/knowledge-data.ts ve docs/TERIMLER.md'yi commit'leyin"
+            exit 1
+          fi
+
       - name: Testler
         run: npm test
 

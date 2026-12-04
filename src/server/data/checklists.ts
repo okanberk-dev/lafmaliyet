@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { ALL_BRANCHES, type BranchScope, pickFormBranch, tillBranches } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { adminActor, adminLevel, can } from "@/lib/roles";
-import { kontrolDigestBox, photoAccess, rangeText, valueText, whoText } from "@/lib/checklists";
+import { groupKontrolDigestBox, kontrolDigestBox, photoAccess, rangeText, valueText, whoText } from "@/lib/checklists";
 import { closedDayDigestLists } from "@/lib/closed-days";
 import { KEEP_DAYS } from "@/lib/photo-rules";
 import { addDays, longDateTR } from "@/lib/reminders";
@@ -17,7 +17,7 @@ import * as store from "@/server/checklists/store";
 import { closedMarksOn } from "@/server/closed-days";
 import { cashReportsBetween, firstCashReportDate } from "@/server/data/cash-reports";
 import { getDb, schema as s } from "@/server/db";
-import type { DigestExtraLoad } from "@/server/notify/digest-template";
+import { regroupable, type DigestExtraLoad } from "@/server/notify/digest-template";
 import type { PhotoKindRules } from "@/server/storage/photo-access";
 import { keepPhoto, photoStorage } from "@/server/storage/photos";
 
@@ -164,7 +164,7 @@ export async function logAnswerActivity(me: CurrentUser, r: store.WriteResult): 
 export const kontrolPhotoRules: PhotoKindRules = {
   keepDays: KEEP_DAYS.kontrol,
   async canView(me, photo) {
-    // Muhasebeci kontrol listelerini görmez
+    // Yazamayan rol (`kayit.yaz` yok) kontrol listelerini görmez
     if (!can(me.role, "kayit.yaz")) return false;
     const [run, lock] = await Promise.all([store.photoRun(getDb(), photo.id), staffBranchLock()]);
     return photoAccess({ role: adminLevel(me.role), userId: me.id, createdBy: photo.createdBy, run, lock, now: new Date() });
@@ -193,5 +193,6 @@ export async function loadKontrolDigest(now: Date = new Date(), scope: BranchSco
   // listelerini düşürmez, öteki şubenin raporu bu şubenin kapalı gününü "açık" yapmaz
   const kept = closedDayDigestLists(lists, marks, new Set(reports.map((r) => r.branchId)));
   const box = kontrolDigestBox(day, kept, cashMissing);
-  return box ? { box, logKeys: [key] } : null;
+  // Birden çok şubeli grupta kutu bütün şubelerin listelerinden yeniden kurulur (sayılar toplamın)
+  return box ? { box, logKeys: [key], regroup: regroupable({ day, lists: kept, cashMissing }, groupKontrolDigestBox) } : null;
 }

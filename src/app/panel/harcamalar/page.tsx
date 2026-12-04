@@ -10,7 +10,7 @@ import { fixedMonthly, monthOfDate, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES, type Role } from "@/lib/constants";
 import { costBranchFormDefault, sortBranches, tillBranches } from "@/lib/branches";
-import { isReadOnly, openableHref } from "@/lib/roles";
+import { openableHref } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -29,15 +29,14 @@ const DESCRIPTION = "Her ay değişen ve faturasız giderler: reklam, influencer
 const MORE =
   "Her ay farklı olan (reklam, influencer) ve fatura dışı (nakit alım, bakım) giderler. Girdiğiniz tutar o ayın gelir-giderine ve Genel bakış'taki “Para nereye gitti”ye kendiliğinden yansır.";
 
-/** `role`: kişinin rolü (ekranı bugün yalnız yönetici açar; muhasebeci 4 Aralık 2026'da kaldırıldı) */
+/** `role`: kişinin rolü (ekranı yalnız yönetici açar) */
 function Header({ actions, role }: { actions?: React.ReactNode; role: Role }) {
   return (
     <PageHeader
       path="/panel/harcamalar"
       title="Aylık harcamalar"
       description={DESCRIPTION}
-      // "Girdiğiniz tutar…" yazan kişiye söylenir: salt okunur hesapta yok
-      more={isReadOnly(role) ? undefined : MORE}
+      more={MORE}
       role={role}
       tabs={<SectionTabs section="giderler" current="/panel/harcamalar" role={role} />}
       actions={actions}
@@ -65,8 +64,7 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
 const MAPPABLE = INVOICE_CATEGORIES.filter((c) => !GOODS_CATEGORIES.includes(c) && c !== COMMISSION_CATEGORY && !SEPARATE_CATEGORIES.includes(c));
 
 async function Content({ searchParams }: { searchParams: PageProps<"/panel/harcamalar">["searchParams"] }) {
-  // Yalnız yönetici (docs/ROLLER.md; muhasebeci 4 Aralık 2026'da kaldırıldı). Salt okunur rol olursa ekran ona ekleme
-  // formu ve düzenleme çizmez (isReadOnly, openableHref); sunucu eylemleri ayrıca reddeder
+  // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (openableHref)
   const viewer = await requireCan("muhasebe.oku");
   const sp = await searchParams;
   const model = await loadModel();
@@ -180,7 +178,6 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
         branches={branches}
         branchName={model.ds.branchView?.name ?? null}
         sharedHidden={sharedHidden}
-        role={viewer.role}
       />
     </>
   );

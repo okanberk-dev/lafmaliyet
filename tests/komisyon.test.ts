@@ -30,6 +30,7 @@ import {
   channelTill,
   commissionAlerts,
   commissionDigestBox,
+  groupCommissionDigestBox,
   commissionLogKey,
   coverMonth,
   effectiveSettings,
@@ -829,6 +830,10 @@ test("sabah e-postasının kutusu: başlık, satırlar, konu parçası (tek geci
   const warnings = commissionDigestBox(alerts.filter((a) => a.kind !== "gecikti"))!;
   assert.equal(warnings.subjectPart, "komisyon uyarısı");
   assert.equal(commissionDigestBox(alerts.slice(2, 3))!.headline, "Multinet Ekim: kesinti %6,4");
+  // Birden çok şubeli alıcı grubu (inceleme 4 Aralık): her şube aynı firma uyarılarını yükler; satırlar bir kez
+  assert.deepEqual(groupCommissionDigestBox([alerts, alerts]), box);
+  assert.equal(groupCommissionDigestBox([alerts.slice(0, 1), alerts.slice(1, 2)])!.subjectPart, "2 hakediş gecikti");
+  assert.equal(groupCommissionDigestBox([]), null);
 
   // E-postada: tek haber kutuysa konu ve başlık onun; ödemeyle konunun sonunda
   const mail = renderDigest([], "2026-12-02", null, null, null, { commission: one });

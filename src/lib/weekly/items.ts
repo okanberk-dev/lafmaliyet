@@ -12,7 +12,7 @@ import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { listTitle, lowerFirst, type ChecklistLite } from "@/lib/checklists";
 import { MONTH_NAMES } from "@/lib/constants";
 import { monthLabel, pct, tl } from "@/lib/format";
-import { percentText, WEEKDAY_NAMES } from "@/lib/karaoke/occupancy-text";
+import { percentText } from "@/lib/karaoke/occupancy-text";
 import { cellReader, comparePairs, type KiyasBranch } from "@/lib/kiyas";
 import { kasaHal } from "@/lib/asilpos/kasa-adi";
 import type { KasaName } from "@/lib/asilpos/kasa";
@@ -533,20 +533,4 @@ export function checklistItem(i: ChecklistIn): WeeklyItem | null {
     action: "Kontrol geçmişine bak",
     newsKeys: counted.map((d) => `kontrol:${d.day}`),
   };
-}
-
-// ---------------------------------------------------------------- Satış tahmini (tahmin)
-
-/**
- * Bağlam satırı: önümüzdeki 7 günün beklenen satışı (kapalı günler hariç) ve en yoğun gün; tahminin kendi verisi varsa
- * (kalite tam, karma ya da ortalama). "Bu hafta" değil "önümüzdeki 7 gün": salı yeniden denemesinde de doğru.
- */
-export function forecastLine(i: { quality: string; days: { date: string; amount: number; closed: boolean }[] }): string | null {
-  if (!["tam", "karma", "ortalama"].includes(i.quality)) return null;
-  const open = i.days.filter((d) => !d.closed && d.amount > 0);
-  if (!open.length) return null;
-  const total = Math.round(sum(open.map((d) => d.amount)) / 100) * 100;
-  const busiest = [...open].sort((a, b) => b.amount - a.amount || a.date.localeCompare(b.date))[0];
-  const weekday = WEEKDAY_NAMES[(new Date(`${busiest.date}T12:00:00Z`).getUTCDay() + 6) % 7];
-  return `Önümüzdeki 7 gün beklenen satış ≈ ${tl(total)} · en yoğun gün ${weekday}`;
 }

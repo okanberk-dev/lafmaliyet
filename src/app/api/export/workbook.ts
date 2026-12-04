@@ -1439,7 +1439,7 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       n: { formula: `F${r}-G${r}`, result: ayKurus(tek, net) },
       // İndirilecek KDV (src/lib/kdv.ts purchaseVat): KDV toplamı biliniyorsa o (tevkifatlı
       // faturada ödenecek − net KDV'yi eksik, ÖTV'li faturada fazla gösterirdi; bulgu 17), bilinmiyorsa formül. Hücrenin
-      // değeri roundedPurchaseVat: muhasebeci paketinin KDV sütunuyla tek kaynak
+      // değeri roundedPurchaseVat: muhasebe paketinin KDV sütunuyla tek kaynak
       v: Math.abs(vat - (inv.payable - net)) < 0.005 ? { formula: `J${r}-H${r}`, result: roundedPurchaseVat(inv) } : roundedPurchaseVat(inv),
       p: inv.payable,
       m: { formula: `DATE(YEAR(A${r}),MONTH(A${r}),1)`, result: excelDate(`${monthOfDate(inv.date)}-01`) },

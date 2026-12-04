@@ -97,13 +97,17 @@ export function hoursSourceText(h: Pick<BranchHours, "source" | "label">): strin
     case "panel":
       return "Panelden girildi.";
     case "settings":
-      return "Sitenin Ayarlar › Saatler'inden (buradan da değişir; son kaydeden geçer).";
+      // Sitenin Ayarlar › Saatler sekmesi salt okunur oldu (site #340): saatin tek yazanı bu kart
+      return "Sitenin Ayarlar › Saatler'inde girilmiş. Saatler buradan değişir; site ve uygulama buradan alır.";
     case "site":
       return `Sitedeki varsayılan${h.label ? `: ${h.label}` : ""}. Kaydedince bu şubenin saati olur.`;
     case "none":
       return "Site bu şubenin saatini bilmiyor; masa siparişi ana şubenin saatine bakar.";
   }
 }
+
+/** "Sitenin varsayılanına dön" (weeklyHours: null) yalnız panelden girilmiş saatte; Tuzla'nın haftası ("settings") için site 400 döner */
+export const canResetToSiteDefault = (h: Pick<BranchHours, "source"> | null | undefined) => h?.source === "panel";
 
 /** İki hafta aynı mı (kaydet düğmesi) */
 export const sameWeek = (a: WeeklyHours, b: WeeklyHours) => HOUR_DAYS.every((d) => a[d].closed === b[d].closed && (a[d].closed || (a[d].open === b[d].open && a[d].close === b[d].close)));

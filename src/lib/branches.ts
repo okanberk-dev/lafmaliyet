@@ -166,7 +166,7 @@ export const BRANCH_EMAIL_TAKEN = "Bu e-posta başka bir hesapta kayıtlı; şub
 /**
  * Şubenin e-postası var olan bir hesapta mı (kurulum o hesabı şubenin panel hesabı sayar, AsilPOS kurulum bağlantısı
  * oraya gider; docs/ASILPOS.md › Şube kurulumu). Beyaz liste: yalnız personel hesabı kabul edilir, o da şubesizse ya da
- * bu şubedeyse. Yönetici, müdür, muhasebeci ve tanınmayan rol hep reddedilir (varsayılan kapalı)
+ * bu şubedeyse. Yönetici, müdür, kaldırılan rol ve tanınmayan rol hep reddedilir (varsayılan kapalı)
  */
 export function branchEmailTaken(dup: { role: string; branchId: string | null } | null | undefined, branchId: string): boolean {
   return !!dup && (dup.role !== "staff" || (dup.branchId !== null && dup.branchId !== branchId));

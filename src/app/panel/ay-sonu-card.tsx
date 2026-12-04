@@ -31,11 +31,11 @@ import { cn } from "@/lib/utils";
  * tahmin. Sunucu bileşeni: hiçbir rakamı yeniden hesaplamaz, `aySonuOf`'un sonucunu ay-sonu-text'in metinleriyle çizer.
  * İstemciye yalnız ekranda yazan metin gider (bilgi ipuçları, dökümün satırları).
  *
- * `role`: uyarıların ve satırların bağlantıları rolün açabildiği ekranlara süzülür (muhasebeci açamayacağı ekrana
+ * `role`: uyarıların ve satırların bağlantıları rolün açabildiği ekranlara süzülür (açamadığı ekrana
  * bağlantı görmez; src/lib/roles.ts › openableHref). `place`: Gelir-gider'de "Gelir-gider'de aç" bağlantısı yok (zaten
  * oradayız). Çapa `#ay-sonu-tahmini` (zil ve haftalık özet buraya bağlanır). `actions`: başlığın sağındaki düğme;
- * sayfa yalnız yöneticiye "Hedef kâr" düğmesini (§9, ./ay-sonu-hedef.tsx) verir. Hedef satırı herkese görünür
- * (muhasebeciye düğmesiz)
+ * sayfa yalnız yöneticiye "Hedef kâr" düğmesini (§9, ./ay-sonu-hedef.tsx) verir. Hedef satırı düğme olmadan
+ * da görünür
  */
 export function AySonuCard({
   data: a,

@@ -37,6 +37,7 @@ import {
   historyRange,
   inRange,
   isStarted,
+  groupKontrolDigestBox,
   kontrolDigestBox,
   lateFinish,
   listState,
@@ -482,6 +483,20 @@ test("13. sabah e-postası: tam gün kutu yok; tek eksik liste, iki eksik liste,
   assert.equal(many.lines.length, 6);
   assert.deepEqual(many.lines.at(-1), { text: "ve 3 kayıt daha", tone: "muted" });
 
+  // Birden çok şubeli alıcı grubu (inceleme 4 Aralık): kutu bütün şubelerin listelerinden; konu ve başlık toplamın.
+  // Tuzla'da yalnız sorun, Marina'da tek eksik liste: önceden konu ve başlık ilk şubenin ("sorun var") kalıyordu
+  const tz = { day, lists: [list(1, "Açılış", "08:00", "11:00", { complete: true, done: 11, issues: Array.from({ length: 4 }, (_, i) => ({ ...ice, answerId: 50 + i })) })], cashMissing: false };
+  const mr = { day, lists: [kapanis, list(3, "Bar", "08:00", "11:00", { complete: true, done: 11, issues: Array.from({ length: 4 }, (_, i) => ({ ...ice, answerId: 60 + i })) })], cashMissing: true };
+  const group = groupKontrolDigestBox([tz, mr])!;
+  assert.equal(group.subjectPart, "dünkü kapanış listesi eksik");
+  assert.equal(group.headline, "Dünkü kontrol listelerinde eksik var");
+  // Sorun sınırı (5) ve "ve N kayıt daha" toplamın, bir kez ve sorunlardan sonra; kasa notu bir kez, en sonda
+  assert.deepEqual(group.lines.map((l) => l.text).filter((t) => /kayıt daha$/.test(t)), ["ve 3 kayıt daha"]);
+  assert.equal(group.lines.length, 1 + 5 + 1 + 1);
+  assert.deepEqual(group.lines.at(-1), { text: "Dün kasa raporu da girilmedi; kafe kapalıysa bu bölümü önemsemeyin.", tone: "muted" });
+  assert.equal(groupKontrolDigestBox([tz, { ...mr, lists: [list(1, "Açılış", "08:00", "11:00"), kapanis] }])!.subjectPart, "dünkü 2 kontrol listesi eksik");
+  assert.equal(groupKontrolDigestBox([]), null);
+
   // E-postada: konu, başlık, bağlantı; kullanıcı metni kaçışlı; fotoğraf adresi yok
   const mail = renderDigest([], "2026-10-22", null, null, null, { kontrol: kontrolDigestBox(day, [complete, kapanis], false) });
   assert.equal(mail.subject, "Sabah özeti: dünkü kapanış listesi eksik");
@@ -824,7 +839,7 @@ test("kaynak: kontrol listelerinde para ve maliyet modeli yok; istemci bileşenl
   assert.match(extras, /\{ key: "kontrol", news: true, load: \(_today, ctx\) => loadKontrolDigest\(undefined, ctx\.scope\) \}/);
   const data = read("src/server/data/checklists.ts");
   assert.match(data, /const key = `kontrol:\$\{day\}`;/);
-  assert.match(data, /return box \? \{ box, logKeys: \[key\] \} : null;/);
+  assert.match(data, /return box \? \{ box, logKeys: \[key\], regroup: regroupable\(\{ day, lists: kept, cashMissing \}, groupKontrolDigestBox\) \} : null;/);
 });
 
 test("kaynak: zil kontrol grubu kasadan sonra, iki rolde; personel dalı ilk Promise.all'da", () => {

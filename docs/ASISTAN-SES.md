@@ -119,8 +119,7 @@ Saat kırılımı yoktur (kasa saatlik satış göndermiyor); yanıt bunu `kiril
 iki dönemde kasa raporu olan gün sayısı farklıysa yanıt bunu da yazar. Ajan nedeni uydurmaz: açıklama ve sistem istemi
 "olgular nedeni açıklamıyorsa ya da emin değilsen söyle" der.
 
-Muhasebeci Bugün ekranını açamadığı için `bugun_ozeti` ona kapalıdır. Bu kanalda `bekleyen_isler` zilin satırlarını
-okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü hatırlatıcılarının sayısı ve saati gelir.
+Bu kanalda `bekleyen_isler` zilin satırlarını okuyamaz (zil panel oturumuna bağlı); yalnız kişinin geciken ve bugünkü hatırlatıcılarının sayısı ve saati gelir.
 
 ## Veri ve gizlilik
 

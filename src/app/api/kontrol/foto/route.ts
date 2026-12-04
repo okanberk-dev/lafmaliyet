@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   // Proxy /api/kontrol'ü kapsamaz: giriş burada
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
-  // Muhasebeci salt okur (docs/ROLLER.md): fotoğraf yükleyemez
+  // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez
   if (!can(me.role, "kayit.yaz")) return Response.json({ error: READ_ONLY_TEXT }, { status: 403 });
   // Gövde okunmadan: 2 MB'tan çok büyük istek belleğe alınmasın (form alanlarına pay bırakılır)
   if (Number(request.headers.get("content-length") ?? 0) > MAX_PHOTO_BYTES + 64 * 1024) return Response.json({ error: TOO_BIG }, { status: 413 });
