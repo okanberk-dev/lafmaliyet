@@ -1,4 +1,4 @@
-# Kalanlar ve devam (4 Aralık 2026, 08:15)
+# Kalanlar ve devam (4 Aralık 2026, 10:30)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım sayaçları §2'deki eşiğe varmadan) bu dosyayı güncel duruma getir: biten iş §4'ten çıkar ve PR numarasıyla
@@ -124,7 +124,34 @@ yeşil ve incelenmiş olanı birleştir, yarım işi "ARA KAYIT (yarım)" diye c
 eksiksiz güncelle, limit yenilenince devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne yapmam gerekiyor.
 ```
 
-## 1. Güncel durum (4 Aralık 2026, 08:15)
+## 1. Güncel durum (4 Aralık 2026, 10:30 — 5 saatlik sayaç %95 duruşu; 12:47'de otomatik devam)
+
+**Sahibin son kuralı (09:2x):** 5 saatlik ya da haftalık sayaç %95'te bütün oturum ve ajanlar güvenli noktada durur; yenilenince
+ana oturum hepsine devam iletir (oturuma bağlı tek seferlik görev, 12:47). Sahip uzaktayken ana oturum yeni alt oturum AÇAMAZ;
+var olan oturumlara ileti ve ana oturumun arka plan ajanları kullanılır.
+
+**Sürümler:** panel 0.41.1 (main; #348 ve #353 birleşiyorsa), kasa **0.26.2** (kanalda), site 0.8.0.
+
+**Bu sabah main'e girenler:** panel #340, #342 (kapalı ay kilidi işlem içinde, 0.40.0), #343, #344 (AS1-1, 0.39.0), #345–#347, #349–#352
+(G1 hız, 0.39.3), #348 (ST1-4c aktarım, göç 0119, 0.41.0) ve #353 (ST1-5b uyarılar, 0.41.1; birleşme zincirde); kasa #280 HARİÇ
+#281 (KK1, 0.26.1), #282 (İKİZ-OTO, 0.26.0), #287 (KAPANIŞTA-GÜNCELLE, 0.26.2; #283 yanlışlıkla KK1 dalına birleşmişti, #287 ile
+main'e taşındı); site #338 (şube süzgeci), #339 (Marina saatleri panelden, göç); lafmobil #51.
+
+**Kasalar (10:30):** ikisi çevrimiçi, gün açık; Tuzla 0.18.0, Marina 0.13.0; Merkez isteği "Kasa aldı · gün sonunda kurulacak".
+Marina 0.13.0 KAPANIŞTA-GÜNCELLE'yi bilmez: **gün sonundan sonra bilgisayar en az 10 dk açık kalmalı** (sahibe söylendi). Marina
+0.26+ olunca Uzaktan › Kasa (Marina) › Yerel ikizler'de İKİZ-OTO onayı verilir (HİNDİ FÜME BAGEL ve Limon Melisa hariç). İki kasa
+çevrimiçiyken uçtan uca fiyat testi (§4.1 madde 3) 12:47 sonrasına bırakıldı.
+
+**Açık PR'lar ve sıra:** kasa #284 O1 (0.28.0; main'le çakışıyor, kasa-hatti-5 uyduruyor) → #286 PS2-Getir (0.29.0) → #285 E1 (0.30.0)
+→ #280 ST1-4k kasadan mal girişi (0.31.0'a çekilecek; ana oturum uydurur) → kasa-hatti-5'in E2, KEL-2/3'ü (0.32.0'dan). Panel:
+panel-hatti-3'ün #354 (G2) ve #355 (0.42.0'dan; AS1-2, Marina saatlerinin panel payı, O1/PS2 panel payları). Üst üste PR'da
+birleştirmeden önce hedef dal main mi bak (`gh pr view N --json baseRefName`; panel betiği artık denetliyor).
+
+**Oturumlar:** kasa-hatti-4 (`local_cb26f506…`, sırası bitti), kasa-hatti-5 (`local_bdded019…`), panel-hatti-3 (`local_fc011233…`),
+site-hatti-3 (`local_02ee518e…`, sırası bitti); panel-hatti-2 arşivlendi. Saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`.
+
+### Önceki durum (4 Aralık 2026, 08:15)
+
 
 **Sürümler:** panel (Asil yönetim paneli) **0.37.0**, kasa (AsilPOS) **0.24.0** (kanalda; Tuzla ve Marina Merkez'de "Otomatik", gün
 kapalıyken kurar).
