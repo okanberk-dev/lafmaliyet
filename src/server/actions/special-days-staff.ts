@@ -15,8 +15,9 @@ import { deleteStaffSpecialCore, saveStaffSpecialCore } from "@/server/staff-spe
 import { logActivity } from "./log";
 import { attempt, UserError } from "./util";
 
-// Personelin özel günleri (/panel/ozel-gunler; docs/OZEL-GUNLER.md): onaysız, sınırlı;
-// yönetici bilgi alır (zil) ve Özel günler'de düzenleyebilir. Kuralların çekirdeği src/server/staff-special.ts.
+// Personelin özel günleri (docs/OZEL-GUNLER.md): onaysız, sınırlı; yönetici bilgi alır (zil). Kuralların çekirdeği
+// src/server/staff-special.ts. Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): bu eylemleri artık hiçbir ekran
+// çağırmıyor (kurallar ve testleri kalır, satırlar silinmedi).
 // "use server" dosyasındaki her dışa açık işlev bir uçtur: her biri kendi oturum ve rol denetimini yapar.
 
 /** Takvimde var olan gün (2027-02-30 değil) */

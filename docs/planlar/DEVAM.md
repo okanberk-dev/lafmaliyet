@@ -9,6 +9,20 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L5 (4 Aralık 2026): Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda (dal l5-ozel-gunler-kaldir)
+
+KALANLAR §4.7 L5; sürüm 0.33.0; göç yok, hiçbir satır silinmedi. Menüden (kenar çubuğu, palet, alt menü, yetki tablosu)
+Özel günler kalktı; ⌘K'da "kafe kapalı" Kasa raporu'nu bulur. `/panel/ozel-gunler` proxy'de `RETIRED_PATHS` ile, sayfa da
+`redirect` ile `/panel/kasa#kapali-gunler`'e gider. Yeni: `src/app/panel/kasa/closed-ahead.tsx` (yönetici ve müdür, günden
+güne görünümü), `closed-requests.tsx` (personelin Kapalı gün bildirimlerim), `loadClosedDaysAhead`, eylemler
+`saveClosedDayAhead` ve `deleteClosedDayAhead` (`isletme.yonet`, `formBranch(…, "till", { requireExplicit })`, işlem
+geçmişi "Kapalı gün eklendi" / "silindi"). Belge [KASA-RAPORU.md](../KASA-RAPORU.md) › İleri tarihli kapalı günler; test
+`tests/ozel-gunler-kaldirildi.test.ts`. Bağımsız inceleme (DÜZELT) düzeltildi: başlamış ya da bitmiş aralığın silinmesi kapalı
+ayda reddedilir (`assertMonthOpen(row.dateFrom)`); son 60 günde bitmiş çok günlük aralık kartta "bitti" ile görünür ve silinebilir
+(`closedRangeEditable`; önce bitmiş aralık hiçbir yerden düzeltilemiyordu). Özel günler'in eski eylemleri (`saveSpecialDay`,
+`deleteSpecialDay`) ekransız kaldı, kapalı gün için L7'nin kilidi onlarda da var. Kalan küçük: personelde `#kapali-gunler` çapası
+bildirim yoksa bölüme kaydırmaz.
+
 ## AS1 (4 Aralık 2026): Asistan 2 tasarımı (dal as1-tasarim)
 
 Yalnız belge: [asistan-2.md](asistan-2.md). Sıra §9: AS1-1 sözleşme çekirdeği (bugünkü 13 işlem davranış değişmeden `OpContract`'a) →

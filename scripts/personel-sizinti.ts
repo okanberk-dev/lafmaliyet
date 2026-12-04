@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 
 import { businessDate } from "../src/lib/cash-report";
 import { addDays } from "../src/lib/reminders";
-import { canOpen, RETIRED_PATHS, STAFF_HOME } from "../src/lib/roles";
+import { canOpen, RETIRED_PATHS, retiredRedirect, STAFF_HOME } from "../src/lib/roles";
 import { COST_KEYS, MODPOS_ADMIN_KEYS, OKC_ADMIN_KEYS } from "../tests/helpers/leak-scan";
 
 const PANEL_DIR = fileURLToPath(new URL("../src/app/panel", import.meta.url));
@@ -82,7 +82,9 @@ export function staffPages(routes: PanelRoute[], today: string): { path: string;
  * yolunun altındaki ADMIN_ONLY_PATHS: karaoke doluluğu, kontrol listelerini düzenleme): RSC isteği de Bugün'e döner.
  */
 export function adminPages(routes: PanelRoute[]): string[] {
-  return routes.filter((r) => !canOpen("staff", r.path)).map((r) => r.path);
+  // Kaldırılan ekranın yönlendirme sayfası (Özel günler, L5: src/app/panel/ozel-gunler/page.tsx) Bugün'e değil
+  // RETIRED_PATHS'in hedefine gider; aşağıdaki kaldırılan ekranlar döngüsü denetler
+  return routes.filter((r) => !canOpen("staff", r.path) && !retiredRedirect(r.path)).map((r) => r.path);
 }
 
 /** Dinamik personel sayfasının (kontrol/[id]) gövdedeki ilk bağlantısı; personelin açamadığı ya da sabit sayfa olan atlanır */

@@ -472,7 +472,6 @@ const NOTICE_FILES = [
   "sayim/add-item.tsx",
   "sayim/stock-form.tsx",
   "system-banner.tsx",
-  "ozel-gunler/special-days.tsx",
   "tedarikciler/[cari]/allocation-dialog.tsx",
   "tedarikciler/[cari]/cari-strips.tsx",
   "tedarikciler/[cari]/debt-dialog.tsx",
@@ -510,8 +509,8 @@ const ROLE_ALLOW: readonly [string, string][] = [
 
 test("her uyarı yeni bileşende: Ek A'nın N ve E dosyaları Notice'i içe aktarır, rolü elle yazmaz", () => {
   // Satış tahmini 4 Kas 2026'da kaldırıldı; Siparişler ekranı 6 Kas 2026'da geldi; Vergi'nin üç dosyası ve Gelir-gider'in
-  // SGK oranı uyarısı 27 Kas 2026'da gitti
-  assert.equal(NOTICE_FILES.length, 86);
+  // SGK oranı uyarısı 27 Kas 2026'da gitti; Özel günler ekranı (ozel-gunler/special-days.tsx) 4 Ara 2026'da (L5)
+  assert.equal(NOTICE_FILES.length, 85);
   const bad: string[] = [];
   for (const f of NOTICE_FILES) {
     const raw = read(f);

@@ -93,7 +93,7 @@ ana eylem `bg-primary text-on-primary` (açıkta ikisi de eski siyah / beyaz).
   içinde aynı anda **tek alt öğe** yanar: adresle eşleşenlerden en uzun `href` (`activeChildOf`; Nakit planı'nda
   Ödemeler, Fiyatlar'da Ürünler yanmaz). Etkin satır kenar çubuğunun kaydırma kutusunun içine getirilir (`revealDelta`).
   Bir grup iki ile beş alt sayfa tutar; yeni ekran uygun başlığın altına girer, sık açılmıyorsa yeni üst düzey öğe
-  açılmaz. Personelin ağacı: Bugün · Karaoke · Kasa raporu · Kontrol listeleri · Özel günler · Reçete defteri · Stok
+  açılmaz. Personelin ağacı: Bugün · Karaoke · Kasa raporu · Kontrol listeleri · Reçete defteri · Stok
   (Stok sayımı, Zayi & ikram) · Hatırlatıcılarım · Yardım; tek alt sayfası kalan grup o sayfanın bağlantısına döner
   (`navTreeFor`: personelde Menü → Reçete defteri), alt sayfası kalmayan başlık hiç çizilmez. Komut paleti
   (`NAV_GROUPS` + `NAV_FOOTER`) aynı başlıklarla aynı sırada; kare adresli kayıtlar ("Kâr / zarar", "SGK oranı", "KDV ve

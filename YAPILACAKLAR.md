@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L5: Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda** (4 Aralık; dal l5-ozel-gunler-kaldir; sürüm
+  0.33.0; göç yok, veri silinmedi): menüden Özel günler kalktı, eski adres Kasa raporu'nun `#kapali-gunler` bölümüne yönlenir
+  (proxy ve sayfa); yönetici ve müdür "İleri tarihli kapalı günler" kartında ekler ve siler (`saveClosedDayAhead`,
+  `deleteClosedDayAhead`; formun kasası, müdür kendi şubesi); personelin "Kapalı gün bildirimlerim" Kasa raporu'nda; zil ve
+  asistan bağlantıları yeni yerde (KALANLAR §4.7).
 - **AS1 tasarımı: Asistan 2** (4 Aralık; dal `as1-tasarim`; yalnız belge): [docs/planlar/asistan-2.md](docs/planlar/asistan-2.md) — üç yaklaşım ve
   puanlama, sentez (var olan uyarlayıcı kataloğu → işlem sözleşmesi: resolve, dryRun, apply, verify, undo), para etkili fark, çok adımlı plan ve
   telafi, netleştirme, öneri modu, kalıcı izinler, hafıza, değerlendirme seti, 9 dalga. **Sahibe soru (önerilenle yürür):** "toplu işlem asla"
