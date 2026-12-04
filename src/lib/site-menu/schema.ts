@@ -345,6 +345,17 @@ export function errorField(json: unknown): string | null {
 }
 
 /**
+ * Hata yanıtının Türkçe açıklaması ({"error":"invalid","field":"name","message":"Alkollü ürün menüye eklenemez: …"}; site
+ * LM-S4, 3 Aralık 2026): site bir değeri kuralıyla reddettiğinde ne olduğunu kendi söyler. Boşlukları sadeleşir, en çok 300
+ * karakter; yoksa, boşsa ya da metin değilse null (eski site göndermez)
+ */
+export function errorMessage(json: unknown): string | null {
+  const parsed = z.object({ message: z.string().max(2000) }).safeParse(json);
+  const text = parsed.success ? parsed.data.message.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  return text || null;
+}
+
+/**
  * Hata yanıtının kodu ({"error":"stale"}, "single_size", "not_found"…); JSON değilse ya da kod yoksa null. Sitenin
  * kendi 404'ü (`not_found`: kalem yok) uç yokken dönen 404'ten (gövde JSON değil: site güncel değil) böyle ayrılır.
  */

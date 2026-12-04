@@ -189,9 +189,12 @@ test("kilit sırası: yeni ürün açan her yol önce menü kilidini, sonra yeni
   // Satışlar › "Yeni ürün aç" (ÜE2): satırı eşlerken ürünü açar, aynı kilit sırasıyla
   const salesActions = read("src/server/actions/sales.ts");
   order(salesActions, "export async function createProductForSalesLine", "Satışlar'dan yeni ürün", ["await lockMenu(tx);", "await lockNewProducts(tx);", "await insertProduct(tx,"]);
+  // Ürünler › Kasada var, panelde yok › "Panele al" (HER-ÜRÜN): aynı kilit sırası
+  const yerel = read("src/server/asilpos/yerel-urunler.ts");
+  order(yerel, "export async function paneleAl", "kasadan panele al", ["await lockMenu(tx);", "await lockNewProducts(tx);", "await insertProduct(tx,"]);
   // insertProduct'ı başka dosya çağırmaz: yeni bir yol kilit sırasını da kurmalı
   const callers = walk("src").filter((f) => f !== "src/server/data/product-create.ts" && /\binsertProduct\(/.test(read(f)));
-  assert.deepEqual(callers.sort(), ["src/server/actions/products.ts", "src/server/actions/recipe-requests.ts", "src/server/actions/sales.ts", "src/server/site-menu/link.ts"]);
+  assert.deepEqual(callers.sort(), ["src/server/actions/products.ts", "src/server/actions/recipe-requests.ts", "src/server/actions/sales.ts", "src/server/asilpos/yerel-urunler.ts", "src/server/site-menu/link.ts"]);
   // insertProduct: satır kalemiyle doğar, sonra seçilen şubelere üye olur (aynı işlemde)
   const create = read("src/server/data/product-create.ts");
   assert.ok(create.indexOf("await syncSaleItems(tx, [created.id]") < create.indexOf("await setSaleItemBranches(tx, {"), "önce kalem, sonra şubeler");

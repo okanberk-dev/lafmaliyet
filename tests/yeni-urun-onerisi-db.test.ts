@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -176,5 +176,47 @@ describe("yeni ürün önerisinin onayı: veritabanında", { skip: !SERVER_URL &
     const [p] = await db.select({ id: s.products.id }).from(s.products).where(and(eq(s.products.name, "Çilekli Milkshake"), eq(s.products.size, "M")));
     const items = await db.select({ qty: s.recipeItems.qty, ingredientId: s.recipeItems.ingredientId }).from(s.recipeItems).where(eq(s.recipeItems.productId, p.id));
     assert.equal(items.find((i) => i.ingredientId === puree)?.qty, 20);
+  });
+  test("P3-kalan-b: onayda şube seçimi; seçilen şubenin menüsüne girer, boş seçim reddedilir, öteki boy kalemin şubelerini devralır, eski istemci şubesiz", async () => {
+    const { DEFAULT_BRANCHES } = await import("../src/lib/branches");
+    await db.insert(s.branches).values(DEFAULT_BRANCHES.map((b) => ({ ...b }))).onConflictDoNothing();
+    const { withBranchScope } = await import("../src/server/branch-scope");
+    const membership = async (name: string, size: "M" | "L") => {
+      const [p] = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(and(eq(s.products.name, name), eq(s.products.size, size)));
+      assert.ok(p?.saleItemId, `${name} ${size} satış kalemi yok`);
+      return { saleItemId: p.saleItemId, rows: (await db.select({ branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu }).from(s.saleItemBranches).where(eq(s.saleItemBranches.saleItemId, p.saleItemId))).filter((r) => r.onMenu).map((r) => r.branchId).sort() };
+    };
+    const ids = await propose("Fındıklı Mocha", [
+      { size: "M", items: [line(milk, 200)], price: 150 },
+      { size: "L", items: [line(milk, 280)], price: 170 },
+    ]);
+    // Boş seçim reddedilir, ürün açılmaz
+    const none = await withBranchScope("tuzla", () => actions.approveNewProduct({ id: ids.get("M")!, name: "Fındıklı Mocha", categoryId: category, price: 150, branches: [] }));
+    assert.equal(none.ok, false);
+    assert.equal(!none.ok && none.error, "Hangi şubede satılacağını seçin");
+    const unknown = await withBranchScope("tuzla", () => actions.approveNewProduct({ id: ids.get("M")!, name: "Fındıklı Mocha", categoryId: category, price: 150, branches: ["yok"] }));
+    assert.equal(unknown.ok, false);
+    assert.equal(await status(ids.get("M")!), "pending");
+    // Tuzla seçiliyken yalnız Marina seçildi: kalem yalnız Marina'nın menüsünde
+    const m = await withBranchScope("tuzla", () => actions.approveNewProduct({ id: ids.get("M")!, name: "Fındıklı Mocha", categoryId: category, price: 150, branches: ["marina"] }));
+    assert.equal(m.ok, true, JSON.stringify(m));
+    assert.deepEqual(m.ok && m.data.branches, ["Marina"]);
+    assert.deepEqual((await membership("Fındıklı Mocha", "M")).rows, ["marina"]);
+    const [log] = await db.select({ detail: s.activityLog.detail, branchId: s.activityLog.branchId }).from(s.activityLog).where(eq(s.activityLog.action, "Yeni ürün (öneriden)")).orderBy(desc(s.activityLog.id)).limit(1);
+    assert.match(log?.detail ?? "", /· satıldığı şube: Marina$/);
+    assert.equal(log?.branchId, "marina");
+    // L öteki boy: kardeş kalemine girer, Tuzla'yı seçse bile kalemin üyeliği (Marina) değişmez
+    const l = await withBranchScope("tuzla", () => actions.approveNewProduct({ id: ids.get("L")!, name: "Fındıklı Mocha", categoryId: category, price: 170, branches: ["tuzla"] }));
+    assert.equal(l.ok, true, JSON.stringify(l));
+    const lm = await membership("Fındıklı Mocha", "L");
+    assert.equal(lm.saleItemId, (await membership("Fındıklı Mocha", "M")).saleItemId, "iki boy tek kalem");
+    assert.deepEqual(lm.rows, ["marina"]);
+    // Alanı göndermeyen eski istemci: bugünkü gibi şubesiz
+    const old = await propose("Tarçınlı Süt", [{ size: "Tek", items: [line(milk, 250)], price: 90 }]);
+    const t = await withBranchScope("marina", () => actions.approveNewProduct({ id: old.get("Tek")!, name: "Tarçınlı Süt", categoryId: category, price: 90 }));
+    assert.equal(t.ok, true, JSON.stringify(t));
+    const [tp] = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.name, "Tarçınlı Süt"));
+    const rows = tp?.saleItemId ? await db.select().from(s.saleItemBranches).where(and(eq(s.saleItemBranches.saleItemId, tp.saleItemId), eq(s.saleItemBranches.onMenu, true))) : [];
+    assert.deepEqual(rows, [], "şubesiz");
   });
 });

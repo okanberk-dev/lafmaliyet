@@ -14,7 +14,9 @@ import { newInvoiceBranch, supplierDefaultValue, type InvoiceBranchValue } from 
 import { parseIgnored, parseIgnoredSuppliers, type IgnoredProduct, type IgnoredSupplier } from "@/lib/product-ignore";
 import { addDays, syncedDueDate, todayTR } from "@/lib/reminders";
 import { bulkPrice } from "@/lib/supplier-prices";
+import { accountDate, monthTitle, type ClosedPeriods } from "@/lib/closed-period";
 import { logActivity } from "@/server/actions/log";
+import { loadClosedPeriods } from "@/server/closed-period";
 import { supersedeHolds } from "@/server/data/price-holds";
 import { suspectFactorLine } from "@/server/data/purchase-lots-query";
 import { flagStockOnlyInvoices } from "@/server/data/stock-only-invoices";
@@ -185,6 +187,9 @@ type Existing = ExistingInvoice & {
   paidAt: string | null;
   paymentRequestedAt: string | null;
   supplierTaxNumber: string | null;
+  /** Dönem kapanışı (src/lib/closed-period.ts): kaydın açıldığı an ve yöneticinin kararı; hesap günü bunlarla bulunur */
+  createdAt: Date;
+  periodDate: string | null;
 };
 
 interface Ctx {
@@ -246,6 +251,8 @@ interface Ctx {
    * (applyCreditOnArrival; takesCreditOnArrival)
    */
   pesinTracked: { id: number; cardId: number }[];
+  /** Kapalı aylar (docs/DONEM-KAPANISI.md): kapalı ayda sayılan kayıt eşitlemeyle silinmez (closedMonthOf) */
+  closed: ClosedPeriods;
 }
 
 /**
@@ -370,6 +377,81 @@ async function deleteWithLinks(match: Existing): Promise<boolean> {
 }
 
 /**
+ * Kaydın hesaplarda sayıldığı ay kapalıysa o ay (YYYY-MM), değilse null. Kapanıştan sonra düşmüş, karar bekleyen kayıt
+ * hiçbir hesapta değildir (null: eşitleme onu kaldırabilir); "Bu aya al" kararı verilmiş kayıt karar gününün ayındadır.
+ * Elle düzeltme kilidiyle (assertPeriodOpen) aynı kural. Kapalı aylar her seferinde yeniden okunur: eşitleme sürerken
+ * (en çok 45 sn) kapatılan ay da korunur (ay kapatma eşitleme kilidini almaz). Bu yol seyrek çalışır (yalnız Paraşüt'te
+ * kalkan faturada), sorgu ucuzdur.
+ */
+async function closedMonthOf(match: Existing, ctx: Ctx): Promise<string | null> {
+  ctx.closed = await loadClosedPeriods(getDb());
+  if (!Object.keys(ctx.closed.months).length) return null;
+  const month = accountDate(match, ctx.closed)?.slice(0, 7);
+  return month && ctx.closed.months[month] ? month : null;
+}
+
+/**
+ * Gider faturasının kalkma nedeninin sade cümlesi ("iptal" → "Paraşüt'te iptal edildi"). `bill`: kayıt e-faturayla
+ * kalıyor, kalkan yalnız gider faturası ("Paraşüt'te gider faturası iptal edildi")
+ */
+function retiredWhat(reason: string, bill = false): string {
+  const doc = bill ? "gider faturası " : "";
+  if (reason === "iptal") return `Paraşüt'te ${doc}iptal edildi`;
+  if (reason === "silinmiş") return `Paraşüt'te ${doc}silindi`;
+  if (reason === SALES_RETURN) return "Paraşüt'te satış iadesi olduğu görüldü, gider sayılmaz";
+  if (reason === "tekrarlayan şablon") return `Paraşüt'te ${doc}tekrarlayan fatura şablonuna döndü, gider sayılmaz`;
+  if (reason === "tarihsiz") return `Paraşüt'te ${doc}tarihsiz kaldı, gider sayılmaz`;
+  return `Paraşüt'te ${doc}gider sayılmıyor (${reason})`;
+}
+
+/** Gelen e-faturanın gider sayılmama nedeninin sade cümlesi ("reddedildi" → "Paraşüt'te e-fatura reddedildi") */
+function eInvoiceRetiredWhat(reason: string): string {
+  if (reason === SALES_RETURN) return retiredWhat(SALES_RETURN);
+  if (reason === "reddedildi" || reason === "arşivlendi") return `Paraşüt'te e-fatura ${reason}`;
+  if (reason === "giden fatura") return "Paraşüt'te e-fatura giden fatura çıktı, gider sayılmaz";
+  if (reason === "tarih yok") return "Paraşüt'te e-faturanın tarihi yok, gider sayılmaz";
+  const currency = /^döviz \((.+)\)$/.exec(reason)?.[1];
+  if (currency) return `Paraşüt'te e-fatura dövizli (${currency}), gider sayılmaz`;
+  return `Paraşüt'te e-fatura gider sayılmıyor (${reason})`;
+}
+
+/**
+ * Kapalı ayda sayılan kayda eşitlemenin dokunmadığını söyleyen not. Kayda bir kez düşülür (`marker` notta varsa yalnız
+ * eşitleme anı ilerler; yeniden denetim sırası öbür faturalara geçer), işlem geçmişine bir kez yazılır. `review`: kayıt
+ * kontrol bekler
+ */
+async function noteInClosedMonth(match: Existing, marker: string, add: string, month: string, ctx: Ctx, review: boolean): Promise<void> {
+  const syncedAt = new Date();
+  if (match.note?.includes(marker)) {
+    await getDb().update(s.invoices).set({ syncedAt }).where(eq(s.invoices.id, match.id));
+    match.syncedAt = syncedAt;
+    return;
+  }
+  const note = appendNote(match.note, add);
+  await getDb()
+    .update(s.invoices)
+    .set({ note, syncedAt, ...(review ? { needsReview: true } : {}) })
+    .where(eq(s.invoices.id, match.id));
+  Object.assign(match, { note, syncedAt });
+  ctx.counts.updated++;
+  await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", `${match.supplier} · ${match.invoiceNo ?? match.date} · ${marker}, kayda dokunulmadı`);
+}
+
+/**
+ * Paraşüt'te kalkan (iptal edilen, silinen, satış iadesi çıkan) ve panelde silinecek olan fatura kapalı ayda sayılıyor:
+ * eşitleme kaydı silmez, bağını çözmez, kalemlerine dokunmaz; ayın beyan edilmiş rakamı değişmez. Kayda bir kez not
+ * düşülür, kontrol bekler ve işlem geçmişine yazılır. Ödenmemiş görünüyorsa ödenecekler listesinde kalır: not
+ * ödenmemesini söyler. Ay yeniden açılınca kayıt elle silinebilir; Paraşüt bağı durduğu için eşitleme faturayı yeniden
+ * görürse (son 75 gün ya da ödenmemiş eski fatura) kendisi de kaldırır.
+ */
+async function keepInClosedMonth(match: Existing, what: string, month: string, ctx: Ctx): Promise<void> {
+  const marker = `${what}; ${monthTitle(month)} dönemi kapalı`;
+  const pay = match.unpaid ? " Ödenecekler listesinde görünse de ödemeyin." : "";
+  const add = `${marker} olduğu için panelde silinmedi, ayın rakamı değişmedi.${pay} Kaldırmak için Ayarlar › Dönem kapanışı'ndan ayı açıp kaydı silin`;
+  await noteInClosedMonth(match, marker, add, month, ctx, true);
+}
+
+/**
  * Paraşüt'te kaldırılmış (iptal, silinmiş) ya da gider sayılmayan (satış iadesi) bir faturanın panel karşılığı.
  *
  * `billOnly`: yalnız gider faturası kalktı (silindi, iptal edildi). Kayıt gelen bir e-faturaya da bağlıysa silinmez:
@@ -381,9 +463,25 @@ async function deleteWithLinks(match: Existing): Promise<boolean> {
  */
 async function retire(match: Existing, reason: string, ctx: Ctx, billOnly = false) {
   const db = getDb();
+  const keepsEInvoice = billOnly && Boolean(match.eInvoiceId);
+  const closedMonth = await closedMonthOf(match, ctx);
+  if (closedMonth) {
+    // Kapalı ayda kayda hiç dokunulmaz (bağ, kalemler, ödeme durumu). Ay açıkken de silinmeyecek kayıtlarda not silme
+    // öğütlemez: e-faturası duran kayıt geçerli bir borçtur; elle girilmiş ya da içe aktarılmış kayıt yöneticinindir
+    const title = monthTitle(closedMonth);
+    if (keepsEInvoice) {
+      const marker = `${retiredWhat(reason, true)}; e-fatura duruyor, kayıt kalıyor`;
+      return noteInClosedMonth(match, marker, `${marker}. ${title} dönemi kapalı olduğu için Paraşüt bağına ve kalemlere dokunulmadı`, closedMonth, ctx, false);
+    }
+    if (match.origin !== "parasut") {
+      const marker = `${retiredWhat(reason)} — kontrol edin`;
+      return noteInClosedMonth(match, marker, `${marker} (${title} dönemi kapalı olduğu için Paraşüt bağına ve kalemlere dokunulmadı)`, closedMonth, ctx, true);
+    }
+    return keepInClosedMonth(match, retiredWhat(reason), closedMonth, ctx);
+  }
   ctx.touchedMonths.add(match.date.slice(0, 7));
   if (match.externalId) rememberDue(ctx, match.externalId, null, false);
-  if (billOnly && match.eInvoiceId) {
+  if (keepsEInvoice) {
     const syncedAt = new Date();
     await db.delete(s.parasutBillLines).where(billLinesOf(match.id));
     const keepsLines = ctx.ublLines.has(match.id);
@@ -579,7 +677,7 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
         note: [`Paraşüt'ten alındı · kategori: ${reason}`, ...doubt].join(" · "),
         ledgerBase: arrivalLedgerBase(trackedCard, { date: d.date, payable: d.payable, unpaid: pay.unpaid, outstanding: d.outstanding }),
       })
-      .returning({ id: s.invoices.id });
+      .returning({ id: s.invoices.id, createdAt: s.invoices.createdAt });
     // Peşin çalışılan takipli kart: hesaptaki para çalışmanın sonunda faturaya sayılır (K21); takipten önceki tarihli
     // fatura (Geçmiş faturaları al) kapıda ödenmişti, avans almaz (E-14)
     if (trackedCard !== null && takesCreditOnArrival({ date: d.date, unpaid: pay.unpaid }, trackedCard.since) && ctx.paidOnDelivery(supplier, taxRaw)) {
@@ -608,6 +706,8 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
       paymentRequestedAt: null,
       syncedAt: common.syncedAt,
       supplierTaxNumber,
+      createdAt: row.createdAt,
+      periodDate: null,
     });
     rememberDue(ctx, d.externalId, d.dueDate, pay.unpaid);
     ctx.counts.created++;
@@ -661,7 +761,7 @@ async function openRun(trigger: "cron" | "manual" | "history", started: number, 
  */
 async function loadCtx(account: string, listed: Iterable<string> = [], client: ParasutClient | null = null): Promise<Ctx> {
   const db = getDb();
-  const [existingRows, rules, ignoredList, dueSeen, ublRows, paidOnDelivery, paymentsSince, trackedCard, cardOf, invoiceBranch, cardDefaults] = await Promise.all([
+  const [existingRows, rules, ignoredList, dueSeen, ublRows, paidOnDelivery, paymentsSince, trackedCard, cardOf, invoiceBranch, cardDefaults, closed] = await Promise.all([
     db
       .select({
         id: s.invoices.id,
@@ -685,6 +785,8 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
         category: s.invoices.category,
         needsReview: s.invoices.needsReview,
         supplierTaxNumber: s.invoices.supplierTaxNumber,
+        createdAt: s.invoices.createdAt,
+        periodDate: s.invoices.periodDate,
       })
       .from(s.invoices)
       .where(invoiceAccountWhere(account)),
@@ -701,6 +803,7 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     cardResolver(db),
     accountInvoiceBranch(account),
     db.select({ id: s.suppliers.id, defaultBranchId: s.suppliers.defaultBranchId, defaultCompanyWide: s.suppliers.defaultCompanyWide }).from(s.suppliers),
+    loadClosedPeriods(db),
   ]);
   const defaultOf = new Map(cardDefaults.map((c) => [c.id, supplierDefaultValue(c)]));
   // Kısa adlar kaydı ilk açanın (origin) Paraşüt olmadığı faturalardan öğrenilir. Tedarikçi geçmişine eşitlemenin
@@ -740,6 +843,7 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     cardOf,
     payableChanged: [],
     pesinTracked: [],
+    closed,
   };
 }
 
@@ -1498,6 +1602,11 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     // edilirse o eşitleme kaldırır
     if (match?.externalId) return "skipped";
     if (match && match.eInvoiceId === d.eInvoiceId) {
+      const closedMonth = match.origin === "parasut" && !match.externalId ? await closedMonthOf(match, ctx) : null;
+      if (closedMonth) {
+        await keepInClosedMonth(match, eInvoiceRetiredWhat(verdict.reason), closedMonth, ctx);
+        return "skipped";
+      }
       ctx.touchedMonths.add(match.date.slice(0, 7));
       if (match.origin === "parasut" && !match.externalId) {
         if (!(await deleteWithLinks(match))) return "skipped";
@@ -1622,7 +1731,7 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
       // E-faturada ödeme bilgisi yok (kalan boş): taban 0
       ledgerBase: arrivalLedgerBase(trackedCard, { date: d.date, payable: d.payable, unpaid: pay.unpaid, outstanding: null }),
     })
-    .returning({ id: s.invoices.id });
+    .returning({ id: s.invoices.id, createdAt: s.invoices.createdAt });
   if (trackedCard !== null && takesCreditOnArrival({ date: d.date, unpaid: pay.unpaid }, trackedCard.since) && ctx.paidOnDelivery(supplier, d.supplierTaxNo)) {
     ctx.pesinTracked.push({ id: row.id, cardId: trackedCard.id });
   }
@@ -1647,6 +1756,8 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     paymentRequestedAt: null,
     syncedAt: now,
     supplierTaxNumber,
+    createdAt: row.createdAt,
+    periodDate: null,
   });
   ctx.touchedMonths.add(d.date.slice(0, 7));
   ctx.counts.created++;
