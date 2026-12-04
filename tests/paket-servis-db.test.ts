@@ -205,7 +205,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
       return true;
     });
     await assert.rejects(save("marina", "trendyol", { GETIR_APP_SECRET_KEY: "uydurma" }), /bilinmeyen alan: GETIR_APP_SECRET_KEY/);
-    await assert.rejects(save("marina", "getir", { X: "uydurma" }), /Platform bulunamadı/);
+    await assert.rejects(save("marina", "uber", { X: "uydurma" }), /Platform bulunamadı/);
     assert.equal((await rows()).length, 0);
     // Eylem yolu da aynı: iletide değer yok
     const r = await actions.savePaketServisBaglantisi({ branchId: "marina", platform: "trendyol", values: { TRENDYOL_API_KEY: "iki kelime-uydurma" } });
@@ -388,6 +388,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     assert.deepEqual(view.platforms.map((p) => p.rapor), [
       { metin: KASA_ALMADI_METNI, ton: "gray" },
       { metin: KASA_ALMADI_METNI, ton: "gray" },
+      null,
     ]);
 
     // Sonraki soru: kasa uyguladığı özeti ve platform başına durumu söyler
@@ -415,7 +416,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     // Değer değişince panelin özeti değişir: kasanın eski raporu "henüz almadı" olur
     await save("marina", "trendyol", { TRENDYOL_API_SECRET: "marina-yeni-uydurma-secret" });
     view = await ps.paketServisGorunumu("marina", db);
-    assert.deepEqual(view.platforms.map((p) => p.rapor?.metin), [KASA_ALMADI_METNI, KASA_ALMADI_METNI]);
+    assert.deepEqual(view.platforms.map((p) => p.rapor?.metin), [KASA_ALMADI_METNI, KASA_ALMADI_METNI, undefined]);
     // Kasa eski özetle sormayı sürdürürse de öyle kalır; yenisini bildirince güncellenir
     await ask(KEY_M, "marina", { psurum: surum, pdurum: "trendyol:canli:ok" });
     assert.equal((await ps.paketServisGorunumu("marina", db)).platforms[0].rapor?.metin, KASA_ALMADI_METNI);
@@ -449,7 +450,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     // Hiç geçerli alan yok: yanıt aynı, satır yok, yanıttan sonra iş yok
     for (const extra of [
       { psurum: "bozuk", pdurum: "trendyol:acik:ok" },
-      { psurum: surum.toUpperCase(), pdurum: "getir:canli:ok" },
+      { psurum: surum.toUpperCase(), pdurum: "uber:canli:ok" },
       { psurum: `${surum}0`, pdurum: "trendyol:canli:401 Unauthorized" },
       { psurum: "", pdurum: "" },
       { pdurum: `trendyol:canli:ok,${"x".repeat(200)}` },
@@ -462,7 +463,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
       assert.equal(await stateOf("marina"), null, `yazılmaz: ${JSON.stringify(Object.keys(extra))}`);
     }
     // Karışık: geçerli öğe yazılır, bozuk öğe ve bozuk özet atılır
-    const mixed = await ask(KEY_M, "marina", { psurum: "bozuk-ozet", pdurum: "getir:canli:ok,trendyol:kapali:ag,yemeksepeti:kapali:" + YS_REMOTE });
+    const mixed = await ask(KEY_M, "marina", { psurum: "bozuk-ozet", pdurum: "uber:canli:ok,trendyol:kapali:ag,yemeksepeti:kapali:" + YS_REMOTE });
     assert.equal(mixed.status, 200);
     const row = await stateOf("marina");
     assert.equal(row?.reportedSurum, null);
@@ -538,7 +539,7 @@ describe("Paket servis bağlantıları: veritabanında", { skip: !SERVER_URL && 
     assert.equal(errors[0], "[asilpos paket servis] kasa raporu yazılamadı (yok-boyle-sube, trendyol:canli:ok): 23503");
     for (const v of [...ALL_VALUES, surum]) assert.ok(!errors[0].includes(v), "hata satırında değer ve özet yok");
     // Tanınmayan kod çağıran çözmeden gelse de yazılmaz
-    await ps.notePaketServisRaporu(db, "marina", { psurum: surum, durum: { trendyol: { mod: "canli", sonuc: M_API_SECRET }, getir: { mod: "canli", sonuc: "ok" } } as never });
+    await ps.notePaketServisRaporu(db, "marina", { psurum: surum, durum: { trendyol: { mod: "canli", sonuc: M_API_SECRET }, uber: { mod: "canli", sonuc: "ok" } } as never });
     assert.deepEqual((await stateOf("marina"))?.reportedStatus, {});
   });
 
