@@ -305,8 +305,9 @@ function cashOutPartOf({ pending, duplicates }: CashOutState): DigestInvoices["c
 
 /**
  * Şubeye bağlı alıcı grubunun ek kutuları (şube kapsamı C P1-11): her şubenin kutuları kendi kapsamıyla, yalnız okunarak
- * (önizleme gibi). Birden çok şubeli grupta (üç ve daha çok kasa) aynı kutunun satırları birleşir; başlık, bağlantı ve
- * konu parçası ilk şubeninki. Bütün şubeler grubunun kutuları bunu kullanmaz (bugünkü tek yükleme)
+ * (önizleme gibi). Birden çok şubeli grupta (üç ve daha çok kasa) aynı kutu bütün şubelerin verisinden yeniden kurulur
+ * (mergeGroupExtras): konu, başlık ve satır sınırı toplamı söyler. Bütün şubeler grubunun kutuları bunu kullanmaz (bugünkü
+ * tek yükleme)
  */
 async function branchGroupExtras(today: string, branchIds: readonly string[]): Promise<DigestExtrasResult> {
   return mergeGroupExtras(await Promise.all(branchIds.map((id) => loadDigestExtras(today, { preview: true, scope: id }))));

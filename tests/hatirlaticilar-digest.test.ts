@@ -8,6 +8,7 @@ import { mock, test } from "node:test";
 import { EMAIL_LOGO_HTML, EMAIL_LOGO_URL } from "../src/lib/email-kit";
 import { SYSTEM_ALERT_HELP } from "../src/lib/job-health";
 import { digestSummary, type UpcomingItem } from "../src/lib/reminders";
+import { docAlerts, docDigestBox, groupDocDigestBox, type DocAlert, type DocFact } from "../src/lib/staff-docs";
 import {
   APP_URL,
   collectDigestExtras,
@@ -18,6 +19,7 @@ import {
   FONT,
   invoiceNewsOf,
   mergeGroupExtras,
+  regroupable,
   renderDigest,
   renderSystemAlert,
   type DigestBox,
@@ -733,4 +735,87 @@ test("birden çok şubeli alıcı grubu: bütün kutular birleşir (personel bel
   assert.deepEqual(m.logKeys, ["belge:1:2026-12-04:bitti", "belge:2:2027-01-03:30"]);
   assert.deepEqual(m.parts, ["belgeler", "onay"]);
   assert.equal(mergeGroupExtras([r1]), r1, "tek şube olduğu gibi");
+});
+
+// İnceleme 4 Aralık (PR 363): birleşen personel belgeleri kutusunun konusu, h1'i ve ön başlığı yalnız ilk şubenin sayısını
+// taşıyordu; her şubenin 8 satır sınırı kendi "ve N belge daha" satırını listenin ortasında bırakıyordu
+const DOC_TODAY = "2026-11-26";
+const docFact = (o: Partial<DocFact> & { id: number }): DocFact => ({ staffId: o.id, staffName: `Kişi ${o.id}`, kind: "saglik", validUntil: null, ...o });
+/** Şube şube personel belgeleri kaynağı (src/server/staff-docs.ts loadDocDigest'in kutusu ve yeniden kurma verisi) */
+const docSource = (byBranch: Record<string, DocAlert[]>): DigestExtraSource => ({
+  key: "staffDocs",
+  news: true,
+  load: async (today, ctx) => {
+    const alerts = byBranch[ctx.scope ?? ""] ?? [];
+    const box = docDigestBox(alerts, today);
+    return box ? { box, logKeys: alerts.map((a) => a.key), regroup: regroupable(alerts, (all) => groupDocDigestBox(all, today)) } : null;
+  },
+});
+const groupMail = async (byBranch: Record<string, DocAlert[]>) => {
+  const results = await Promise.all(Object.keys(byBranch).map((id) => collectDigestExtras([docSource(byBranch)], DOC_TODAY, { preview: true, scope: id })));
+  const m = mergeGroupExtras(results);
+  return { m, out: renderDigest([], DOC_TODAY, null, null, null, m.extras, "Tuzla, Marina") };
+};
+const h1Of = (html: string) => /<h1[^>]*>([^<]*)<\/h1>/.exec(html)?.[1];
+
+test("birden çok şubeli grup: personel belgeleri kutusunun konusu, h1'i ve ön başlığı bütün şubelerin toplamı", async () => {
+  // Tuzla 1 süresi dolmuş; Marina 2 dolmuş + 1 yakında → gövde 4 satır, konu 3 + 1 (önceden "1 personel belgesinin süresi doldu")
+  const tuzla = docAlerts([docFact({ id: 1, validUntil: "2026-11-20" })], DOC_TODAY);
+  const marina = docAlerts([docFact({ id: 2, validUntil: "2026-11-10" }), docFact({ id: 3, validUntil: "2026-11-22" }), docFact({ id: 4, validUntil: "2026-12-05" })], DOC_TODAY);
+  const { m, out } = await groupMail({ tuzla, marina });
+  const part = "3 personel belgesinin süresi doldu · 1 personel belgesi 30 gün içinde bitiyor";
+  assert.equal(m.extras.staffDocs?.subjectPart, part);
+  assert.equal(out.subject, `Tuzla, Marina: Sabah özeti: ${part}`);
+  assert.equal(h1Of(out.html), `3 personel belgesinin süresi doldu · 1 personel belgesi 30 gün içinde bitiyor`);
+  assert.equal(preheaderOf(out.html), `3 personel belgesinin süresi doldu · 1 personel belgesi 30 gün içinde bitiyor`);
+  assert.deepEqual(m.parts, [part], "özet satırında şubelerin parçaları yerine toplam");
+  // Satırlar tek sırada: önce bitenler (en eski bitiş başta, şubeden bağımsız), sonra yaklaşanlar; tonlar sayıyla tutarlı
+  const lines = m.extras.staffDocs!.lines;
+  assert.deepEqual(lines.map((l) => l.strong), ["Kişi 2 · Sağlık raporu", "Kişi 1 · Sağlık raporu", "Kişi 3 · Sağlık raporu", "Kişi 4 · Sağlık raporu"]);
+  assert.deepEqual(lines.map((l) => l.tone), ["bad", "bad", "bad", "warn"]);
+  // HTML ve düz metin aynı satırları aynı sırayla taşır; düz metnin konusu da toplam
+  const html = htmlText(out.html);
+  for (const [t, name] of [[html, "html"], [out.text, "text"]] as const) {
+    const pos = lines.map((l) => t.indexOf(l.strong!, t.indexOf("Personel belgeleri")));
+    assert.ok(pos.every((p) => p >= 0), `${name}: her satır var`);
+    assert.deepEqual([...pos].sort((a, b) => a - b), pos, `${name}: sıra aynı`);
+  }
+  assert.match(out.text, new RegExp(`Tuzla, Marina: Sabah özeti: ${part}`));
+  // Öbür tür: Tuzla'da yalnız yakında, Marina'da yalnız dolmuş → konu ikisini de söyler (önceden yalnız "yakında")
+  const two = await groupMail({ tuzla: docAlerts([docFact({ id: 5, validUntil: "2026-12-10" })], DOC_TODAY), marina: docAlerts([docFact({ id: 6, validUntil: "2026-11-01" })], DOC_TODAY) });
+  assert.equal(two.out.subject, "Tuzla, Marina: Sabah özeti: 1 personel belgesinin süresi doldu · 1 personel belgesi 30 gün içinde bitiyor");
+  assert.equal(h1Of(two.out.html), "1 personel belgesinin süresi doldu · 1 personel belgesi 30 gün içinde bitiyor");
+  assert.deepEqual(two.m.extras.staffDocs!.lines.map((l) => l.tone), ["bad", "warn"], "biten önce");
+});
+
+test("birden çok şubeli grup: 8 satır sınırı ve 've N belge daha' toplama, bir kez ve en sonda", async () => {
+  // Tuzla 10 yakında, Marina 3 dolmuş: önceden Tuzla'nın 8 satırı, "ve 2 belge daha", sonra Marina'nın 3 satırı
+  const tuzla = docAlerts(Array.from({ length: 10 }, (_, i) => docFact({ id: 10 + i, validUntil: "2026-12-05" })), DOC_TODAY);
+  const marina = docAlerts(Array.from({ length: 3 }, (_, i) => docFact({ id: 30 + i, validUntil: "2026-11-15" })), DOC_TODAY);
+  const { m, out } = await groupMail({ tuzla, marina });
+  const part = "3 personel belgesinin süresi doldu · 10 personel belgesi 30 gün içinde bitiyor";
+  assert.equal(out.subject, `Tuzla, Marina: Sabah özeti: ${part}`);
+  assert.equal(h1Of(out.html), part);
+  assert.equal(preheaderOf(out.html), part);
+  const lines = m.extras.staffDocs!.lines;
+  assert.equal(lines.length, 9, "8 satır ve bir 'daha' satırı");
+  assert.deepEqual(lines.slice(0, 3).map((l) => l.tone), ["bad", "bad", "bad"], "Marina'nın biten belgeleri başta");
+  assert.deepEqual(lines.at(-1), { text: "ve 5 belge daha", tone: "muted" });
+  assert.equal(lines.filter((l) => /belge daha$/.test(l.text)).length, 1);
+  for (const t of [htmlText(out.html), out.text]) {
+    assert.equal(t.match(/ve \d+ belge daha/g)?.length, 1, "tek 'daha' satırı");
+    assert.ok(t.indexOf("ve 5 belge daha") > t.lastIndexOf("Sağlık raporu"), "'daha' satırı kutunun son satırı");
+  }
+  // Aynı uyarı iki şubeden gelse de bir kez (şubesiz kişi her kapsamda görünebilir)
+  assert.equal(groupDocDigestBox([marina, marina], DOC_TODAY)!.subjectPart, "3 personel belgesinin süresi doldu");
+  assert.equal(groupDocDigestBox([], DOC_TODAY), null);
+});
+
+test("birden çok şubeli grup: yeniden kurma verisi olmayan kutu eskisi gibi yan yana birleşir", async () => {
+  const plain: DigestExtraSource = { key: "kontrol", news: true, load: async (_t, ctx) => ({ box: { ...kon, lines: [{ text: `${ctx.scope} eksik` }] }, logKeys: [] }) };
+  const results = await Promise.all(["tuzla", "marina"].map((id) => collectDigestExtras([plain], "2026-10-23", { preview: true, scope: id })));
+  assert.equal(results[0].regroup, undefined, "kaynak vermezse sonuçta yok");
+  const m = mergeGroupExtras(results);
+  assert.deepEqual(m.extras.kontrol?.lines.map((l) => l.text), ["tuzla eksik", "marina eksik"]);
+  assert.equal(m.extras.kontrol?.subjectPart, kon.subjectPart);
 });

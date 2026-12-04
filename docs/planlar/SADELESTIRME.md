@@ -79,13 +79,17 @@ işlem geçmişi ve sayfa günlüğü):
     kutuları birleştirirken `staffDocs`'u listeye almıyor (yalnız commission, kontrol, forecast, approvals); üç ve daha çok
     kasalı grupta personel belgesi kutusu düşüyor olabilir. Bugün iki kasa var; ayrı düzeltme PR'ı.
 
-- **4 Aralık, dal `l9-temizlik-a` (0.50.0):**
+- **4 Aralık, dal `l9-temizlik-a` (0.49.1):**
   - A1'in kalanı yapıldı: sabah e-postasının boş `forecast` yuvası kaldırıldı (şablonun türü, sıra, ton, metin ve düz metin
     satırı; "haber sayılmayan kutu" kuralı genel `news: false` ile sürüyor, testleri onay kutusu üzerinden). Haftalık
     özetin kullanılmayan `forecastLine`'ı ve testi silindi. `job-health.ts`'teki `forecast` adımı adı eski kayıtlar için
     kalır (o dosya açık muhasebeci PR'ında; ayrıca bakılır).
   - Yukarıdaki not düzeltildi: birden çok şubeli alıcı grubunun ek kutuları artık bütün kutularla birleşir
     (`mergeGroupExtras`, `DIGEST_EXTRA_KEYS`; personel belgeleri kutusu düşmez). Bugün iki kasa olduğu için görünür fark yok.
+  - İnceleme düzeltmesi (sürüm 0.49.1, düzeltme): birleşen kutunun konu parçası ve başlığı ilk şubeden kopyalanıyordu,
+    sayı ve tür eksik kalıyordu. Kaynak artık şubenin verisini (`regroup`) verir; grup kutusu toplamdan yeniden kurulur
+    (personel belgeleri, kontrol, onay bekleyenler; komisyon firmanın olduğu için uyarılar bir kez). Satır sınırı ve
+    "ve N … daha" satırı toplama, bir kez.
   - A2 tarandı: hızlı sayımın okuyan/yazan kodu kalmamış (yalnız tarihçe yorumları ve şemadaki tablo); tablo MK3 gibi
     ayrı onaylı iş.
   - **S27-sade (E) bu PR'da yok:** her aday için önce kullanım ölçülmeli ve sahibe ekran görüntüsüyle önerilmeli (yukarıdaki

@@ -3,8 +3,9 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
-- **L9 P9-temizlik-a** (4 Aralık; dal `l9-temizlik-a`; 0.50.0): sabah e-postasının boş `forecast` yuvası ve haftalık özetin ölü
-  `forecastLine`'ı kaldırıldı; çok şubeli alıcı grubunda personel belgeleri kutusu artık birleşir (`mergeGroupExtras`). S27-sade
+- **L9 P9-temizlik-a** (4 Aralık; dal `l9-temizlik-a`; 0.49.1): sabah e-postasının boş `forecast` yuvası ve haftalık özetin ölü
+  `forecastLine`'ı kaldırıldı; çok şubeli alıcı grubunda personel belgeleri kutusu artık birleşir ve birleşen kutular
+  bütün şubelerin verisinden yeniden kurulur (`mergeGroupExtras` + kaynağın `regroup`'u; konu ve başlık toplamın). S27-sade
   kullanım ölçümü ve sahibin onayını bekliyor. [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
 - **Muhasebeci erişimi kaldırıldı** (4 Aralık; dal `muhasebeci-kaldir`; 0.49.0; göç 0120 yalnız veri): sahibin kararı "Sistemi
   muhasebeciye vermek istemiyorum". Rol verilemez, oturumu ve girişi yok, var olan hesaplar pasif (silinmedi); Muhasebe ekranı,
