@@ -99,7 +99,11 @@ girer), o ayın ek kalemlerine götürür, fiyat girilince kalkar (kimlik sayı 
 başına olduğundan satır ay ve şube başınadır: birden çok şube açıkken "Kasım 2026 (Marina): 1 ek kalemin fiyatı yok" ve
 adres o şubenin sayımını açar (`&sube=`; [SUBE.md](SUBE.md#yazarken-hangi-şube)); personel geçen ayın
 sayımını ay bittikten sonra (ilk 10 günde) değiştirdiyse "Ayşe, Ekim 2026 sayımını değiştirdi" (kayıt ve kalem sayısı;
-kimlik en son kayıttan, yeni kayıt yeniden okunmamış yapar). İkisi personele hiç gösterilmez. Zilin
+kimlik en son kayıttan, yeni kayıt yeniden okunmamış yapar). İkisi personele hiç gösterilmez. Yine **Uyarılar**'da
+yöneticiye **ay sonu tahmini** satırı: süren ay seçili kapsamda zararla kapanacak gibiyse (ayın en az 7'si, zarar ≥ 1.000 ₺
+ve ay sonu cironun %1'i) "Kasım böyle giderse zararla kapanır: ≈ −18.000 ₺" ve kalan günlerde günde en az gereken ciro;
+ay sonu tahmini kartına götürür; kimlik ay ve zararın 10.000 ₺'lik basamağı (okunan satır basamak değişmedikçe yeniden
+okunmamış olmaz; [AY-SONU-TAHMINI.md](AY-SONU-TAHMINI.md) › Uyarılar). Zilin
 satırlarını alanların modülleri üretir ve iki rol dalında da çağrılır: kasa `src/server/bell/kasa.ts`, operasyon
 (kasadaki fiyatlar, zayi istekleri, Tükendi, geçen ayın sayımı, fiyatsız ek kalem, personelin geç sayım kaydı)
 `src/server/bell/ops.ts`, eski kasa föyünün anahtarı ve e-posta satırları (yalnız yönetici) `src/server/bell/modpos.ts`; toplayıcı

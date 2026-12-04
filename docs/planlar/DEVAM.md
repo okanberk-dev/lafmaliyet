@@ -9,6 +9,14 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L3 PR-3 ve PR-4 (4 Aralık 2026): hedef kâr, zil ve haftalık özet (dal l3-hedef-kar-zil)
+
+Plan [ay-sonu-tahmini.md](ay-sonu-tahmini.md) §9, §11, §19; kullanıcı belgesi [docs/AY-SONU-TAHMINI.md](../AY-SONU-TAHMINI.md);
+sürüm 0.31.0, göç yok. Yeni: `src/lib/ay-sonu-hedef.ts` (saf), `src/server/actions/ay-sonu.ts` › `saveProfitTarget` (yalnız
+yönetici), `src/app/panel/ay-sonu-hedef.tsx` (pencere; kart `actions` yuvasıyla alır), `loadProfitTarget` ve `aySonuScopeOf`
+(`src/server/data/ay-sonu.ts`); zil `modelNotifications`'ta, haftalık özet kaynağı `ay-sonu`. Testler
+`tests/ay-sonu-hedef.test.ts`, `tests/ay-sonu-db.test.ts` (hedefin kaydı, roller). Doğrulanmadı: canlıda pencerenin telefonda
+görünümü (390 px), ilk gerçek zarar uyarısı.
 ## EX1 PR 12 (4 Aralık 2026): nakit planı komisyonu (dal ex1-pr12-nakit-komisyon)
 
 Plan `ex1-plan.md` §3 PR 12. `CashPlanInput.posRates` (şube|ay → oran, `fallback` Ayarlar'daki genel oran) `planInputFromModel`

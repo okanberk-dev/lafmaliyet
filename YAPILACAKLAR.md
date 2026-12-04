@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L3: ay sonu tahmininde hedef kâr, zil ve haftalık özet** (4 Aralık; dal `l3-hedef-kar-zil`; sürüm 0.31.0; göç yok): kartın
+  başlığında yöneticiye "Hedef kâr" (kapsam başına, KDV hariç, her ay aynı; `settings` › `aySonuHedef`; işlem geçmişine satır),
+  zarar beklenirken yöneticinin zilinde satır (10.000 ₺'lik basamakla) ve haftalık özette "ay sonu tahmini" maddesi
+  ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §19 PR-3 ve PR-4). L3 bitti.
 - **EX1 PR 12: nakit planının kart komisyonu Gelir-gider'in kuralıyla** (4 Aralık; dal `ex1-pr12-nakit-komisyon`; sürüm 0.30.1; göç
   yok): kasa raporu yolunda banka kartı × şubenin ayın POS oranı (`posRatesOf` → `model.posRateAt`), yemek kartı hakediş kesintisi
   `MEAL_CARD_CUT` %6 ayrı; POS ayı yolu eski formülle. Sahibin sorusu (yemek kartı komisyonu faturayla mı, kesintiyle mi; KALANLAR §6.3)
@@ -956,9 +960,8 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
   depo, rapor ve okuma; göç yok. Kalan: kasa payı (AsilPOS deposu), yalnız
   [docs/ASILPOS.md › Kasanın gün sonu fotoğrafı](docs/ASILPOS.md#kasanın-gün-sonu-fotoğrafı-1-aralık-2026) ile; eski
   panelde 404 = düğme gizli, ipucu metni.
-- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla. PR-1 motor ve saf modül bitti
-  (Bitenler'de); kalanlar PR-2 kart, PR-3 hedef kâr, PR-4 uyarılar
-  ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).
+- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR'ın hepsi bitti (PR-3 ve PR-4 4 Aralık'ta tek
+  PR'da; Bitenler'de) ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).
 - **[İkisi] Menü ve fiyat yönetimi her yerden, uygulama** (sahibin 28 Kasım gece istekleri): 12 PR, üç depoda, sırayla
   ([docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §12). Panelin payı: A3 adı ve derin bağlantı, B2
   "Sitede de satılsın", C2 menüden kaldır / geri koy, D1 Uzaktan'ın menü ucu, E1 sitedeki ad. İlk adım kasada (A1).
