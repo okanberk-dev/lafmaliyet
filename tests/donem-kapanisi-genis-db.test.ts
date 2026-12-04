@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
+import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -71,6 +72,8 @@ describe("dönem kapanışı: kapalı aya panel yazımı", { skip: !SERVER_URL &
     refused(await sales.saveMonthInfo({ month: CLOSED, openDays: 30, posRevenue: 100_000, discounts: 0, offRevenue: 0, note: null, branchId: "tuzla" } as never));
     refused(await sales.saveLine({ id: null, month: CLOSED, posName: "LATTE M", qty: 10, revenue: 1_200, branchId: "tuzla" }));
     refused(await closedDays.markClosedDay({ date: `${CLOSED}-15`, note: null, branchId: "tuzla" }));
+    refused(await sales.createProductForSalesLine({ month: CLOSED, posName: "YENI KAHVE", lineId: null, name: "Yeni kahve", size: "M", categoryId: 1, price: 100 }));
+    assert.equal((await db.select().from(s.products)).length, 0, "kapalı ayda ürün açılmadı");
     assert.equal((await db.select().from(s.stockCounts)).length, 0);
     assert.equal((await db.select().from(s.salesLines)).length, 0);
     assert.equal((await db.select().from(s.months)).length, 0);
@@ -82,9 +85,19 @@ describe("dönem kapanışı: kapalı aya panel yazımı", { skip: !SERVER_URL &
     assert.equal(line.ok, true, JSON.stringify(line));
   });
 
+  test("dönem yeniden açılınca (Ayarlar › Dönem kapanışı) aynı yazım geçer", async () => {
+    await db.update(s.integrationState).set({ value: { months: {} } }).where(eq(s.integrationState.key, "donem.kapali"));
+    assert.equal((await stock.saveStockCounts(CLOSED, [{ ingredientId, qty: 3 }], "tuzla")).ok, true);
+  });
+
   test("kaynak: kilit panel eylemlerinde; kasanın imzalı gün paketi ucu kilide bağlı değil", () => {
     const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-    for (const f of ["src/server/actions/stock.ts", "src/server/actions/sales.ts", "src/server/actions/cash-report.ts", "src/server/actions/closed-days.ts"]) assert.match(read(f), /await assertMonthOpen\(/, f);
+    for (const f of ["src/server/actions/stock.ts", "src/server/actions/sales.ts", "src/server/actions/cash-report.ts", "src/server/actions/closed-days.ts", "src/server/actions/cash-requests.ts", "src/app/panel/sayim/actions.ts", "src/server/actions/stok-defteri.ts"]) assert.match(read(f), /await assertMonthOpen\(/, f);
+    // Satışlar'dan ürün açma ve kasa isteklerinin her yolu kilitli (bağımsız inceleme, 4 Aralık)
+    const salesSrc = read("src/server/actions/sales.ts");
+    for (const fn of ["createProductForSalesLine", "openSiteProductForSalesLine"]) assert.match(salesSrc.slice(salesSrc.indexOf(`function ${fn}`), salesSrc.indexOf(`function ${fn}`) + 600), /assertMonthOpen\(data\.month\)/, fn);
+    const reqSrc = read("src/server/actions/cash-requests.ts");
+    assert.equal(reqSrc.match(/await assertMonthOpen\(/g)?.length, 4, "üç öneri ve onay");
     assert.doesNotMatch(read("src/app/api/pos/gun/route.ts"), /assertMonthOpen|assertPeriodOpen/);
     assert.doesNotMatch(read("src/server/cash/report-store.ts"), /assertMonthOpen/);
   });
