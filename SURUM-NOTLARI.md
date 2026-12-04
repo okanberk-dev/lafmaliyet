@@ -22,6 +22,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Asistana "Mehmet Cuma 10-18, Ayşe Cumartesi izinli, Can Pazar 14-22" gibi birden çok kişiyi tek seferde söyleyebilirsiniz; ayrıca "geçen haftanın vardiyasını bu haftaya kopyala" ve "Pazartesi'yi boşalt" da olur.
 - Tek bir onay kartı çıkar: değişecek her hücrenin eskisi ve yenisi, kişi başı haftalık saat ve part-time çalışanların ücretine etkisi görünür. Onaylayınca hepsi birlikte yazılır, tek "Geri al" hepsini eski hâline döndürür.
 - Kapatılmış bir aya düşen gün değiştirilmez; tek kişilik vardiya kartı da artık part-time ücret farkını gösterir.
+- Vardiya ekranında da kapatılmış aya düşen günler artık değiştirilemez (part-time ücreti vardiyadan sayıldığı için); değiştirmek için önce Ayarlar › Dönem kapanışı'ndan dönemi açın.
+- Kopyalamada artık pasif ya da başka şubeye geçmiş kişiler kopyalanmaz; kart onları ayrıca yazar.
 
 ## 0.42.1 (4 Aralık 2026)
 

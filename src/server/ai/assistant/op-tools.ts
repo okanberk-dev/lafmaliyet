@@ -10,9 +10,9 @@
 import { z } from "zod";
 
 import { guideLink, guidesFor, searchGuides } from "@/lib/assistant/guides";
-import { moneyLines, signedTL } from "@/lib/assistant/op-contract";
+import { moneyLines, OP_META, signedTL } from "@/lib/assistant/op-contract";
 import type { OpCard } from "@/lib/assistant/ops";
-import { OP_INPUTS, OP_SPECS, OP_TAIL, type OpName } from "@/lib/assistant/op-specs";
+import { isOpName, OP_INPUTS, OP_SPECS, OP_TAIL, type OpName } from "@/lib/assistant/op-specs";
 import { lineText } from "@/lib/assistant/ops";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { BranchRow } from "@/lib/branches";
@@ -42,14 +42,17 @@ export interface OpToolDeps {
  * Claude'a dönen kart özeti: yalnız durum verisi (işlem yapılmadı, kullanıcı onaylayacak). Ne söyleneceği araç
  * çıktısında değil, sistem isteminde ve aracın açıklamasında (OP_TAIL): araç çıktısı veridir, talimat taşımaz.
  */
-function cardResult(card: OpCard): Record<string, unknown> {
+export function cardResult(card: OpCard): Record<string, unknown> {
+  const money = moneyLines(card.money);
+  // Kişiye bağlı tutar (vardiyada part-time ücreti) modele gitmez: kişi başına ücret yalnız kartta (docs/CLAUDE-BAGLANTISI.md)
+  const personal = isOpName(card.tool) && OP_META[card.tool].moneyPersonal === true;
   return {
     kart: "gösterildi",
     durum: "onay bekliyor; henüz hiçbir şey değişmedi",
     ozet: card.title,
     satirlar: card.lines.map((l) => `${l.label}: ${lineText(l)}`),
     // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
-    ...(moneyLines(card.money).length ? { paraEtkisi: moneyLines(card.money).map((m) => `${m.label}: ${signedTL(m.delta)}`) } : {}),
+    ...(money.length ? { paraEtkisi: personal ? ["Part-time ücret farkı kartta gösterildi (tutar yalnız kartta)"] : money.map((m) => `${m.label}: ${signedTL(m.delta)}`) } : {}),
     sube: card.branch,
     gecerlilik: "10 dakika",
   };

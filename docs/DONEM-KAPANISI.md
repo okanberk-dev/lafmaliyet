@@ -82,6 +82,9 @@ kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı
   kapandıysa onay reddedilir (ret ve kapatma serbest).
 - **Kapalı gün:** "Kafe kapalıydı" işareti, personelin bildirimi ve bildirimin onayı; Özel günler'den kapalı gün ekleme ve silme
   (aralığın ilk günü kapalı aydaysa).
+- **Vardiya planı (AS1-2, 4 Aralık 2026):** değişen hücresi kapalı aya düşen hafta kaydı bütünüyle reddedilir (Vardiya ekranı ve
+  asistanın vardiya kartları; `saveShiftWeek`, haftanın kilidinden sonra aynı işlemde). Part-time ücreti Vardiya'dan sayılır:
+  kapanmış ayın planı değişirse kapanıştaki rakamlar değişirdi.
 
 **Kasanın gün paketi kabul edilir:** AsilPOS'un imzalı gün sonu ucu (`/api/pos/gun`) ve eski kasa döneminin çekimi bu kilide bağlı değildir;
 kasa kapalı aya düşen günü yine gönderir ve panel kaydeder (eski sürüm kasalar da kopmaz). Kodda tek yardımcı:

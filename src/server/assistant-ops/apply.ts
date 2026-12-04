@@ -24,7 +24,7 @@ import { addWasteEntry } from "@/server/actions/waste";
 import { getDb, schema as s } from "@/server/db";
 
 import { createdReminderId, ingredientPrice, invoicePaymentState, personCells, productPrice, reminderState } from "./preview";
-import { changedDates, closedMonthRefusal, weekTexts } from "./shift-week";
+import { weekTexts } from "./shift-week";
 import type { ApplyResult, OpApplier, UndoResult } from "./types";
 
 /*
@@ -347,9 +347,6 @@ async function writeWeek(args: ShiftArgs, cells: string[], seen: string[]): Prom
   const [u] = uid ? await getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(eq(s.users.id, uid)).limit(1) : [];
   const name = u?.name ?? args.name;
   if (cells.some((t) => !parseShiftCell(t).ok)) return { ok: false, error: "Hücre okunamadı; Vardiya ekranından kaydedin." };
-  // Kapalı aya düşen gün yazılmaz (kart açılırken ve onayda da denetlendi; Geri al da aynı kurala bağlı)
-  const closed = await closedMonthRefusal(changedDates(args.monday, seen, cells));
-  if (closed) return { ok: false, error: closed };
   const r = await saveShiftWeekAction({ branchId: args.branchId, week: args.monday, rows: [{ ref: args.ref, name, cells, seen }] });
   return notOk(r) ? r : { ok: true, data: { written: r.data.written, removed: r.data.removed } };
 }
@@ -386,11 +383,14 @@ const EMPTY_WEEK = Array<string>(7).fill("");
  * günlere dokunur, o günü arada başkası değiştirdiyse bütün kayıt reddedilir (weekSaveDiff). Hesabın adı tazeden; hesabı
  * olmayan kişinin anahtarı adından türediği için ad anahtarla uyuşmalı
  */
-async function writeRows(branchId: string, monday: string, rows: { ref: string; name: string; cells: string[]; seen: string[] }[]): Promise<ActionResult<{ written: number; removed: number }>> {
+async function writeRows(
+  branchId: string,
+  monday: string,
+  rows: { ref: string; name: string; cells: string[]; seen: string[] }[],
+): Promise<ActionResult<{ written: number; removed: number; after: Map<string, string[]> }>> {
   if (rows.some((r) => r.cells.some((t) => !parseShiftCell(t).ok))) return { ok: false, error: "Hücre okunamadı; Vardiya ekranından kaydedin." };
   if (rows.some((r) => refUserId(r.ref) === null && nameRef(r.name) !== r.ref)) return { ok: false, error: "Kişinin adı plandakiyle uyuşmuyor; Vardiya ekranından kaydedin." };
-  const closed = await closedMonthRefusal([...new Set(rows.flatMap((r) => changedDates(monday, r.seen, r.cells)))]);
-  if (closed) return { ok: false, error: closed };
+  // Kapalı ay eylemin kendi işleminde (saveShiftWeek › assertMonthOpen): değişen gün kapalı aydaysa hiçbir şey yazılmaz
   const ids = rows.flatMap((r) => refUserId(r.ref) ?? []);
   const users = ids.length ? await getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, ids)) : [];
   const nameOf = new Map(users.map((u) => [u.id, u.name]));
@@ -399,7 +399,7 @@ async function writeRows(branchId: string, monday: string, rows: { ref: string; 
     week: monday,
     rows: rows.map((x) => ({ ref: x.ref, name: nameOf.get(refUserId(x.ref) ?? -1) ?? x.name, cells: x.cells, seen: x.seen })),
   });
-  return notOk(r) ? r : { ok: true, data: { written: r.data.written, removed: r.data.removed } };
+  return notOk(r) ? r : { ok: true, data: { written: r.data.written, removed: r.data.removed, after: new Map(r.data.after.map((x) => [x.ref, x.cells])) } };
 }
 
 const shiftBatch: OpApplier<BatchArgs, BatchBefore> = {
@@ -408,8 +408,8 @@ const shiftBatch: OpApplier<BatchArgs, BatchBefore> = {
     const r = await writeRows(args.branchId, args.monday, args.rows.map((x) => ({ ...x, seen: seen.get(x.ref) ?? EMPTY_WEEK })));
     if (notOk(r)) return r;
     if (!r.data.written && !r.data.removed) return fail("Değişiklik olmadı; hücreler zaten böyle.");
-    // Doğrulama (tasarım § 4.5): kayıttan yeniden okunur; Geri al kaydın bugünkü hâlinden döner
-    const now = await weekTexts(args.branchId, args.monday);
+    // Doğrulama (tasarım § 4.5): kaydın kendi işleminden okunan hâl; Geri al'ın anlık görüntüsü de odur (araya başka yazım girmez)
+    const now = (ref: string) => r.data.after.get(ref) ?? EMPTY_WEEK;
     const off = args.rows.filter((x) => now(x.ref).some((c, i) => c !== x.cells[i]));
     const counts = `${args.rows.length} kişi, ${r.data.written} hücre yazıldı${r.data.removed ? `, ${r.data.removed} boşaltıldı` : ""}`;
     const message = off.length
@@ -426,9 +426,8 @@ const shiftBatch: OpApplier<BatchArgs, BatchBefore> = {
     const r = await writeRows(args.branchId, args.monday, rows.map((x) => ({ ref: x.ref, name: name.get(x.ref) ?? "Kişi", cells: was.get(x.ref) ?? EMPTY_WEEK, seen: x.cells })));
     if (notOk(r)) return r;
     if (!r.data.written && !r.data.removed) return fail("Geri yazılacak değişiklik kalmamış; Vardiya ekranında bakın.");
-    // Geri almanın da doğrulaması: kartın gördüğü haftaya döndü mü
-    const back = await weekTexts(args.branchId, args.monday);
-    const off = rows.filter((x) => back(x.ref).some((c, i) => c !== (was.get(x.ref) ?? EMPTY_WEEK)[i]));
+    // Geri almanın da doğrulaması (kaydın işleminden): kartın gördüğü haftaya döndü mü
+    const off = rows.filter((x) => (r.data.after.get(x.ref) ?? EMPTY_WEEK).some((c, i) => c !== (was.get(x.ref) ?? EMPTY_WEEK)[i]));
     return {
       ok: true,
       message: off.length ? `Eski vardiya geri yazıldı ama ${off.length} kişinin hücreleri kartın gördüğüyle uyuşmuyor; Vardiya ekranında bakın.` : `Eski vardiya geri yazıldı (${rows.length} kişi).`,
