@@ -681,7 +681,7 @@ DATABASE_URL="<neon bağlantı adresi>" npm run db:reset -- --onay=<sunucu adı>
   düzeltmeleri, sayımlar, ay bilgileri, ayarlar, POS eşleştirmeleri, aylık harcama kayıtları, işlem geçmişi, Paraşüt
   eşitleme geçmişi, imleci ve ürün bağlantıları, ürünlerin laffogato.net menü bağlantıları ve eşitleme durumu,
   Ödemeler › Son ödenenler listesi ile bildirim günlüğü silinip başlangıç verisi yeniden yüklenir. Faturaların ödendi / talep edildi işaretleri de gider; ödeme takibinin başlangıcı
-  sıfırlanır. Ürünler zayi oranlarını kategorilerinden alır (kahve %5, tatlı %20, çay %40…; `src/lib/fire-defaults.ts`).
+  sıfırlanır. Ürünler zayi oranlarını kategorilerinden alır (kahve %5, tatlı %20, çay %40…; `scripts/fire-defaults.ts`).
   **Silinmeyenler:** kullanıcılar, aylık harcama kategorileri (kayıtları silinir), hatırlatıcılar,
   bildirim alıcıları ve e-posta ayarları, Paraşüt kategori kuralları, tedarikçi cari kartları, günlük işlerin çalışma kayıtları,
   fotoğraflar, kasadan çıkanlar ve okuma kayıtları, zayi ve ikram kayıtları (başlangıç verisinde aynı kimlik ve adla geri gelen ürüne

@@ -3,7 +3,7 @@
 // karşılaştırılır, değişen her rakam BİLİNÇLİ olarak burada kilitlidir. Eski kural src/lib/invoice-split-compare.ts
 // (main'in motoruyla birebir aynı sonucu verdiği 25 Kasım 2026'da denendi; betik: scripts/fatura-kalem-karsilastir.ts).
 //
-// Veri: başlangıç verisi (Excel tohumu) + örnek Paraşüt faturaları (betiğin --ornek verisiyle aynı):
+// Veri: başlangıç verisi (başlangıç tohumu) + örnek Paraşüt faturaları (betiğin --ornek verisiyle aynı):
 // 1. Avansas · Diğer · 1.000 − 100 iskonto · Marina: çay (bağlı) 400, çöp torbası (Sarf) 350, A4 kâğıt (nedensiz) 250
 // 2. Metro · Hammadde & İçecek · 12.000 · Tuzla: süt (bağlı) 1.500, tüplü ısıtıcı (Demirbaş) 10.000, deterjan (Sarf) 500
 // 3. Temizlik Dünyası (kural: hep Sarf) · Temizlik & Sarf · 800 · işletme geneli: çamaşır suyu 300, soda (bağlı) 500
@@ -33,7 +33,7 @@ import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
-const excel = datasetFromSeed(data);
+const baslangic = datasetFromSeed(data);
 const sarf: ExpenseCategory = { id: 90, name: "Temizlik & sarf malzemesi", section: "genel", panelGroup: "diger", invoiceCategory: SUPPLIES_CATEGORY, monthly: false, active: true, sortOrder: 90 };
 
 // ---------------------------------------------------------------- Örnek veri (yükleyicinin kuralıyla kalemler)
@@ -82,9 +82,9 @@ const sample: Invoice[] = [
   bill(900_005, "2026-08-22", "Migros", "Hizmet", 300, 0, null, [["sut", 200], ["kargo", 100]]),
   bill(900_006, "2026-10-20", "Temizlik Dünyası", SUPPLIES_CATEGORY, 400, 0, "marina", [["camasir", 400]]),
 ];
-// Excel tohumunun faturaları şubesi seçilmemiş (geçişten sonraki hâl)
-const all: Invoice[] = [...excel.invoices.map((i) => ({ ...i, branchId: null, companyWide: false })), ...sample];
-const whole: Dataset = { ...excel, invoices: all, expenseCategories: [sarf] };
+// Başlangıç tohumunun faturaları şubesi seçilmemiş (geçişten sonraki hâl)
+const all: Invoice[] = [...baslangic.invoices.map((i) => ({ ...i, branchId: null, companyWide: false })), ...sample];
+const whole: Dataset = { ...baslangic, invoices: all, expenseCategories: [sarf] };
 const MONTHS = ["2026-07", "2026-08", "2026-09", "2026-10"];
 
 /** Ay → anahtar → fark (yalnız değişenler) */
@@ -144,8 +144,8 @@ test("Tümü · Gelir-gider: değişen her rakam (bilinçli); kalemsiz aylar ayn
       "sube:marina": 400,
     },
   });
-  // Örnek fatura olmayan veri (Excel tohumu): hiçbir rakam değişmez
-  const plain = { ...excel, invoices: excel.invoices.map((i) => ({ ...i, branchId: null, companyWide: false })), expenseCategories: [sarf] };
+  // Örnek fatura olmayan veri (başlangıç tohumu): hiçbir rakam değişmez
+  const plain = { ...baslangic, invoices: baslangic.invoices.map((i) => ({ ...i, branchId: null, companyWide: false })), expenseCategories: [sarf] };
   assert.deepEqual(deltas(createModel(oldRuleDataset(plain, { all: plain.invoices, scope: "hepsi" })), createModel(plain)), {});
 });
 
@@ -154,7 +154,7 @@ test("Marina seçili: şubesi seçilmemiş faturalar görünmez, Marina'nın sar
     ...whole,
     invoices,
     branchView: { id: "marina", name: "Marina", kind: "fiziksel" },
-    companyMonths: excel.months,
+    companyMonths: baslangic.months,
   });
   const after = createModel(view(all.filter((i) => invoiceInScope(i, "marina"))));
   const before = createModel(oldRuleDataset(view([]), { all, scope: "marina" }));
@@ -174,7 +174,7 @@ test("Marina seçili: şubesi seçilmemiş faturalar görünmez, Marina'nın sar
   assert.equal(d["2026-07"]?.kar, undefined, "örnek faturası olmayan ayın kârı aynı");
   assert.equal(d["2026-08"]?.kar, undefined, "seçilmemiş Migros Marina'nın kârını değiştirmez");
   // İşletme geneli payı: seçilmemiş komisyon faturaları ve öbür şubenin payı artık yok
-  const commission = (m: string) => excel.invoices.filter((i) => i.category === "Komisyon" && monthOfDate(i.date) === m).reduce((a, i) => a + i.amount - i.discount, 0);
+  const commission = (m: string) => baslangic.invoices.filter((i) => i.category === "Komisyon" && monthOfDate(i.date) === m).reduce((a, i) => a + i.amount - i.discount, 0);
   assert.ok(Math.abs((d["2026-09"]["isletme-geneli"] ?? 0) + commission("2026-09")) < 0.01, "Eylül: komisyon faturaları bilgi satırından çıkar");
   assert.ok(Math.abs((d["2026-10"]["isletme-geneli"] ?? 0) + commission("2026-10") + 1_200 - 300) < 0.01, "Ekim: komisyon ve Marina'nın olmayan sarfı çıkar, işletme geneli 300 kalır");
 });

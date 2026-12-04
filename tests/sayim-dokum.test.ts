@@ -42,7 +42,7 @@ function formGroups(model: Model, month: string) {
 }
 const saved = (l: CountLineValue) => l.qty;
 
-test("Sayım dökümü: grup grup, kartın rakamını (engine.stockSheet ve liveTotals) tutar (Excel verisi)", () => {
+test("Sayım dökümü: grup grup, kartın rakamını (engine.stockSheet ve liveTotals) tutar (başlangıç verisi)", () => {
   // Her sayılabilir kalemden 2, bir ek kalem fiyatlı, biri fiyatsız
   const counts = ds.ingredients.filter((i) => i.countUnit && i.active).map((i) => ({ month: "2026-09", ingredientId: i.id, qty: 2, factor: countFactor(i.countUnit) }));
   const model = createModel({

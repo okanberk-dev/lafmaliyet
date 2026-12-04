@@ -84,7 +84,7 @@ test("kaydı olmayan veritabanı varsayılanı okur; kayıtlı değer ve bilinme
   assert.equal(Object.hasOwn(before, "constructor"), false);
   assert.equal(settingsFromRows([]).pompaPure, 30);
   assert.equal(settingsFromRows([{ key: "pompaPure", value: 25 }]).pompaPure, 25);
-  // Excel verisinde de yok: seed varsayılanı yazar
+  // Başlangıç verisinde de yok: seed varsayılanı yazar
   assert.equal(datasetFromSeed(data).settings.pompaPure, 30);
   // loadSettings bu kuralı kullanır
   assert.match(read("src/server/data/dataset.ts"), /return \{ \.\.\.settingsFromRows\(rows\), asilposGecisGunu: earliestSwitchDay\(switchDays\), acikGun: calendar\.value\.openDays \};/);
@@ -178,7 +178,7 @@ test("pompa karşılığı yok: 0 miktar, ml dışı birim, ambalaj, yazılmamı
   assert.equal(pumpHint(L({ qty: 2 }), st), "≈ 0,1 pompa");
 });
 
-test("Excel reçeteleri: püre satırları püre pompasıyla, formüllü şurup satırları şurup pompasıyla", () => {
+test("Başlangıç reçeteleri: püre satırları püre pompasıyla, formüllü şurup satırları şurup pompasıyla", () => {
   const model = createModel({ ...datasetFromSeed(data), currentMonth: "2026-10" });
   const hint = (key: string, ingredient: string) => {
     const p = model.products.find((x) => x.key === key)!;
@@ -238,7 +238,7 @@ test("pompayla verilmeyenler: limon özü ve kondanse süt Sos & Şurup'ta olsa 
   assert.equal(pumpOf({ qtyExpr: "2*Pompa", category: "Sos & Şurup", name: "Limon özü" }), "pompa");
   assert.equal(pumpHint(L({ qty: 80, category: "Sos & Şurup", name: "Limon özü" }), st), null, "Limonata'da '8 pompa' yazmaz");
 
-  // Excel reçeteleri: Limon özü ve Condensed milk satırlarında pompa yok, şuruplarda var
+  // Başlangıç reçeteleri: Limon özü ve Condensed milk satırlarında pompa yok, şuruplarda var
   const model = createModel({ ...datasetFromSeed(data), currentMonth: "2026-10" });
   const lines = model.products.flatMap((p) => p.lines.filter((l) => l.ingredient).map((l) => ({ p, l })));
   const hintOf = ({ l }: (typeof lines)[number]) =>
