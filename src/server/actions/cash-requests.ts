@@ -1,5 +1,6 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -19,7 +20,8 @@ import { emailReport, type CashEmailOutcome } from "@/server/cash/report-email";
 import { okcFieldsIn, reportSchema } from "@/server/cash/report-store";
 import { proposeCashCorrection, proposeCashDelete, reviewCashRequestCore } from "@/server/cash/requests";
 import { cashReportIntegrity, nextReportAfter, toCashDTO } from "@/server/data/cash-reports";
-import { getDb } from "@/server/db";
+import { assertMonthOpen } from "@/server/closed-period";
+import { getDb, schema as s } from "@/server/db";
 import { pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
@@ -71,6 +73,8 @@ export async function requestCashCorrection(input: z.input<typeof correctionSche
     // Yönetici ve müdür doğrudan düzeltir (src/lib/roles.ts › opsLevel)
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
     const parsed = correctionSchema.parse(input);
+    // Kapalı ayın raporu için öneri açılmaz (onayda da denetlenir; docs/DONEM-KAPANISI.md §2a)
+    await assertMonthOpen(parsed.date);
     // Yazarkasa alanları kayıtlı biçime (kural formla aynı metinle; dalga 13)
     const data = { ...parsed, fields: okcFieldsIn(parsed.fields) };
     const { row, changes, created } = await inFormTill(parsed.branchId, () => proposeCashCorrection(getDb(), asActor(me, "staff"), data));
@@ -95,6 +99,7 @@ export async function requestCashDelete(input: z.input<typeof deleteSchema>) {
     const me = await requireCan("kayit.yaz");
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
     const data = deleteSchema.parse(input);
+    await assertMonthOpen(data.date);
     const { row, created } = await inFormTill(data.branchId, () => proposeCashDelete(getDb(), asActor(me, "staff"), data));
     pushNewRequest({ row, created });
     await logActivity(me, "Kasa raporunun silinmesi istendi", [longDateTR(data.date), reasonLog(data.message)].filter(Boolean).join(" · "));
@@ -124,6 +129,7 @@ export async function requestLateCashReport(input: z.input<typeof lateSchema>) {
     const me = await requireCan("kayit.yaz");
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
     const { reason, requestVersion, photoIds, handedTo, clientKey: key, branchId, ...form } = lateSchema.parse(input);
+    await assertMonthOpen(form.date);
     const fields = okcFieldsIn(form);
     const out = await inFormTill(branchId, () => proposeLateReport(getDb(), asActor(me, "staff"), { fields, reason, requestVersion, photoIds, handedTo, clientKey: key }));
     pushNewRequest(out);
@@ -159,6 +165,11 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
     const parsed = reviewSchema.parse(input);
     const branchRefusal = await reviewBranchRefusal(getDb(), me, parsed.id);
     if (branchRefusal) throw new UserError(branchRefusal);
+    // Onay kapalı aya rapor yazar ya da siler: istek açıldıktan sonra kapanan ayda onay reddedilir (ret ve kapatma serbest)
+    if (parsed.decision === "approve") {
+      const [req] = await getDb().select({ day: s.staffRequests.day }).from(s.staffRequests).where(eq(s.staffRequests.id, parsed.id)).limit(1);
+      await assertMonthOpen(req?.day);
+    }
     const data = { ...parsed, fields: parsed.fields ? okcFieldsIn(parsed.fields) : parsed.fields };
     const out = await reviewCashRequestCore(getDb(), asActor(me, opsLevel(me.role)), data);
     const who = out.request.requestedByName;

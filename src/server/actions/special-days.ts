@@ -11,6 +11,7 @@ import { rangeTR } from "@/lib/takvim";
 import { addDays, daysBetween, isCalendarDate } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
+import { assertMonthOpen } from "@/server/closed-period";
 import { lockSpecialDays, recheckClosedRequests, revokeClosedRequests } from "@/server/closed-days";
 import { getDb, schema as s } from "@/server/db";
 import { SPECIAL_MAX_AHEAD_DAYS, SPECIAL_MAX_SPAN_DAYS, SPECIAL_PAST_DAYS } from "@/server/special-days";
@@ -79,6 +80,8 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
     const today = businessDate();
     if (dateTo < addDays(today, -SPECIAL_PAST_DAYS)) throw new UserError(`En çok ${SPECIAL_PAST_DAYS} gün geriye işaretlenebilir`);
     if (dateTo > addDays(today, SPECIAL_MAX_AHEAD_DAYS)) throw new UserError("En çok 1 yıl ileriye girilebilir");
+    // Kapalı gün kapalı ayın açık günlerini değiştirir (docs/DONEM-KAPANISI.md §2a)
+    if (d.kind === "kapali") await assertMonthOpen(d.dateFrom);
     const effect = d.kind === "kapali" ? -1 : d.effect;
     const values = { kind: d.kind, title: d.title, dateFrom: d.dateFrom, dateTo, effect, note: d.note };
     // Günün şubesi kasası olan (etkin, fiziksel) bir şube olmalı; boş = işletme geneli (bütün şubeler)
@@ -135,6 +138,7 @@ export async function deleteSpecialDay(id: number): Promise<ActionResult<Special
       await lockSpecialDays(tx);
       const [gone] = await tx.delete(s.specialDays).where(eq(s.specialDays.id, key)).returning();
       if (!gone) throw new UserError("Özel gün bulunamadı (sayfayı yenileyin)");
+      if (gone.kind === "kapali") await assertMonthOpen(gone.dateFrom, tx);
       // Onaylanmış kapalı gün bildiriminin satırı: istek "geri alındı" olur, eksik rapor uyarıları geri gelir
       if (gone.kind === "kapali") await revokeClosedRequests(tx, gone.id, "Yönetici kapalı işaretini kaldırdı");
       return gone;
