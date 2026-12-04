@@ -10,6 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, NumberInput } from "@/components/ui/form";
 import { PROFIT_TARGET_ERROR, PROFIT_TARGET_MAX } from "@/lib/ay-sonu-hedef";
 import { parseNumberTR } from "@/lib/calc/expr";
+import { kurus } from "@/lib/money";
 import { saveProfitTarget } from "@/server/actions/ay-sonu";
 
 const amountText = (v: number | null) => (v === null ? "" : new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(v));
@@ -44,7 +45,7 @@ export function ProfitTargetButton({ id: scope, name: scopeName, amount }: { id:
     if (!raw) return amount === null ? setOpen(false) : save(null);
     const value = parseNumberTR(raw);
     if (value === null || !(value > 0) || value > PROFIT_TARGET_MAX) return setError(PROFIT_TARGET_ERROR);
-    save(Math.round(value * 100) / 100);
+    save(kurus(value));
   };
 
   return (
