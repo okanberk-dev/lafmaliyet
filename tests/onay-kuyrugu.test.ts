@@ -12,7 +12,9 @@ import { test } from "node:test";
 
 import { staffRequests } from "../src/server/db/schema";
 import {
+  approvalsDigestBox,
   approvalsDigestLines,
+  groupApprovalsDigestBox,
   isExpired,
   KIND_COUNT_LABEL,
   KIND_GROUP,
@@ -323,6 +325,30 @@ test("sabah e-postası: Onay bekleyenler kutusu haberdir (konu, başlık, düğm
   const digest = read("src/server/staff-requests/digest.ts");
   assert.match(digest, /pendingRequests\(getDb\(\), \{ now \}\)/);
   assert.doesNotMatch(digest, /payload/);
+});
+
+test("sabah e-postası, birden çok şubeli grup: onay kutusu bütün şubelerin isteklerinden; şubesiz istek ve Tükendi bir kez", () => {
+  const now = tr("2026-10-24T08:30");
+  const req = (id: number, title: string) => ({ id, title, requestedByName: "Mehmet", createdAt: tr("2026-10-22T09:00") });
+  const ops = [{ text: "Tükendi: Limonata", tone: "warn" as const }];
+  const none = { lines: [], href: null };
+  // Tuzla 1 istek, Marina 2 istek; 9 numara şubesiz (iki kapsamda da görünür). Önceden konu "1 istek onay bekliyor"du
+  const tz = { rows: [req(1, "A"), req(9, "Şubesiz")], ops, count: none };
+  const mr = { rows: [req(2, "B"), req(3, "C"), req(9, "Şubesiz")], ops, count: { lines: [{ text: "Marina Ekim sayımı yarım" }], href: "/panel/sayim?ay=2026-10" } };
+  const box = groupApprovalsDigestBox([tz, mr], now)!;
+  assert.equal(box.subjectPart, "4 istek onay bekliyor");
+  assert.equal(box.headline, "4 personel isteği onay bekliyor");
+  assert.deepEqual(box.lines[0], { strong: "4 istek onay bekliyor", text: "En eskisi 2 gündür bekliyor." });
+  assert.equal(box.lines.filter((l) => l.text === "Tükendi: Limonata").length, 1);
+  assert.equal(box.lines.filter((l) => l.text.startsWith("Şubesiz")).length, 1);
+  assert.deepEqual(box.lines.at(-1), { text: "Marina Ekim sayımı yarım" });
+  // Tek şubede aynı kutu
+  assert.deepEqual(groupApprovalsDigestBox([tz], now), approvalsDigestBox(tz, now));
+  // İstek yokken yalnız sayım: "Stok sayımı" ve sayımın yolu
+  const count = groupApprovalsDigestBox([{ rows: [], ops: [], count: none }, { rows: [], ops: [], count: mr.count }], now)!;
+  assert.equal(count.title, "Stok sayımı");
+  assert.equal(count.href, "/panel/sayim?ay=2026-10");
+  assert.equal(groupApprovalsDigestBox([], now), null);
 });
 
 test("sabah işi: süresi dolan istekler adımı (yalnız bir istek kapanınca ya da hatada yazılır); db:reset bekleyenleri geri çeker", async () => {

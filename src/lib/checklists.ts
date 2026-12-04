@@ -865,6 +865,27 @@ export function kontrolDigestBox(day: string, lists: ChecklistLite[], cashMissin
   };
 }
 
+/** Kontrol kutusunun bir şubedeki verisi (birden çok şubeli alıcı grubu için; groupKontrolDigestBox) */
+export interface KontrolDigestFacts {
+  day: string;
+  lists: ChecklistLite[];
+  cashMissing: boolean;
+}
+
+/**
+ * Birden çok şubeli alıcı grubunun kontrol kutusu (src/server/notify/digest-template.ts mergeGroupExtras): şubelerin
+ * listeleri birleşir ve kutu toplamdan kurulur. Konu ("dünkü 2 kontrol listesi eksik"), başlık (eksik mi sorun mu),
+ * sorun sınırı ve "ve N kayıt daha" toplamı söyler; kasa raporu notu raporu girilmeyen bir şube varsa bir kez
+ */
+export function groupKontrolDigestBox(all: readonly KontrolDigestFacts[]): DigestBox | null {
+  if (!all.length) return null;
+  return kontrolDigestBox(
+    all[0].day,
+    all.flatMap((f) => f.lists),
+    all.some((f) => f.cashMissing),
+  );
+}
+
 // ---------------------------------------------------------------- Bugün
 
 /**

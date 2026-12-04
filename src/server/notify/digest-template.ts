@@ -204,22 +204,39 @@ export interface DigestBox {
 
 /**
  * renderDigest'in 6. bağımsız değişkeni: komisyon (komisyon grubu), kontrol (kontrol), onay bekleyen personel istekleri
- * (dalga 10; docs/ONAYLAR.md). `forecast` haber sayılmayan genel kutunun yuvasıdır (zamdan sonra, konuya ve başlığa
- * girmez): adı satış tahmininden kaldı (4 Kasım 2026'da kalktı), bugün onu dolduran kaynak yok
+ * (dalga 10; docs/ONAYLAR.md) ve personel belgeleri. (Satış tahmininin `forecast` yuvası, 4 Kasım 2026'da tahminle
+ * birlikte kaynağı kalkan boş kutu, L9'da kaldırıldı.)
  */
 export interface DigestExtras {
   commission?: DigestBox | null;
   kontrol?: DigestBox | null;
-  forecast?: DigestBox | null;
   approvals?: DigestBox | null;
   /** Personel belgeleri: bitişe 30 gün kala ve bitince, her aşama bir kez (docs/PERSONEL-BELGE.md) */
   staffDocs?: DigestBox | null;
+}
+
+/**
+ * Birden çok şubeli alıcı grubunda kutuyu yeniden kurmak için (mergeGroupExtras): şubenin kutuyu kurduğu veri (`facts`)
+ * ve bütün şubelerin verisinden tek kutu kuran saf işlev. Kutunun konu parçası ve başlığı sayı taşır ("3 personel
+ * belgesinin süresi doldu"); satırları yan yana koymak yetmez. Satır sınırı ve "ve N … daha" satırı da böylece toplama
+ * uygulanır. Gövdeye girmez; kurmak için regroupable()
+ */
+export interface DigestRegroup {
+  facts: unknown;
+  build(all: readonly unknown[]): DigestBox | null;
+}
+
+/** DigestRegroup'u türüyle kurar: `build` bütün şubelerin `facts`'ini grubun sırasıyla alır */
+export function regroupable<T>(facts: T, build: (all: readonly T[]) => DigestBox | null): DigestRegroup {
+  return { facts, build: build as (all: readonly unknown[]) => DigestBox | null };
 }
 
 /** Kaynağın bulduğu kutu ve gönderimden sonra notification_log'a yazılacak anahtarlar (ör. "komisyon:<uyarı>", "kontrol:<gün>") */
 export interface DigestExtraLoad {
   box: DigestBox;
   logKeys: string[];
+  /** Birden çok şubeli grupta kutuyu bütün şubelerin verisinden yeniden kurmak için; yoksa satırlar yan yana eklenir */
+  regroup?: DigestRegroup;
 }
 
 /**
@@ -234,12 +251,52 @@ export interface DigestExtraCtx {
 
 /**
  * Ek kutu kaynağı (DIGEST_EXTRA_SOURCES'ın bir satırı). `news`: kutu varsa e-posta gider (yeni bir şey var sayılır);
- * `forecast` yuvası hiçbir zaman haber değildir (yalnız zaten giden e-postaya eklenir; konuya ve başlığa da girmez). `load` boş
- * dönerse (null) kutu yok.
+ * `news: false` kutu yalnız zaten giden e-postaya eklenir (konuya ve başlığa da girmez). `load` boş dönerse (null) kutu yok.
  */
-export type DigestExtraSource =
-  | { key: "commission" | "kontrol" | "approvals" | "staffDocs"; news: boolean; load(today: string, ctx: DigestExtraCtx): Promise<DigestExtraLoad | null> }
-  | { key: "forecast"; news: false; load(today: string, ctx: DigestExtraCtx): Promise<DigestExtraLoad | null> };
+export interface DigestExtraSource {
+  key: keyof DigestExtras;
+  news: boolean;
+  load(today: string, ctx: DigestExtraCtx): Promise<DigestExtraLoad | null>;
+}
+
+/** Ek kutuların anahtarları, e-postadaki sırayla (birden çok şubeli alıcı grubu bunlarla birleştirir: mergeGroupExtras) */
+export const DIGEST_EXTRA_KEYS = ["commission", "kontrol", "approvals", "staffDocs"] as const satisfies readonly (keyof DigestExtras)[];
+
+/**
+ * Birden çok şubeli alıcı grubunun ek kutuları (digest.ts branchGroupExtras): şube şube yüklenen sonuçlarda aynı kutu
+ * bütün şubelerin verisinden yeniden kurulur (kaynağın `regroup`'u): konu parçası, başlık ve ön başlık toplamı söyler,
+ * satır sınırı ve "ve N … daha" satırı bir kez ve sonda. `regroup`'u olmayan kutunun satırları yan yana eklenir; başlık,
+ * bağlantı ve konu parçası ilk şubeninki. Özet satırının (`parts`) şube parçaları birleşen kutunun parçasıyla değişir.
+ * Bütün kutular (L9'a dek elle yazılmış listede personel belgeleri yoktu: üç ve daha çok kasalı işletmede o kutu düşüyordu)
+ */
+export function mergeGroupExtras(results: readonly DigestExtrasResult[]): DigestExtrasResult {
+  if (results.length === 1) return results[0];
+  const extras: DigestExtras = {};
+  let parts = [...new Set(results.flatMap((r) => r.parts))];
+  for (const key of DIGEST_EXTRA_KEYS) {
+    const own = results.filter((r) => r.extras[key]);
+    const boxes = own.map((r) => r.extras[key]!);
+    if (!boxes.length) continue;
+    if (boxes.length === 1) {
+      extras[key] = boxes[0];
+      continue;
+    }
+    const regroups = own.map((r) => r.regroup?.[key]);
+    const rebuilt = regroups.every((g) => g) ? regroups[0]!.build(regroups.map((g) => g!.facts)) : null;
+    const box = rebuilt ?? { ...boxes[0], lines: boxes.flatMap((b) => b.lines) };
+    extras[key] = box;
+    // Özet satırı: şubelerin parçaları yerine birleşen kutunun parçası (ilkinin yerinde)
+    const old = new Set(boxes.map((b) => b.subjectPart || b.title));
+    const at = parts.findIndex((p) => old.has(p));
+    if (at >= 0) parts = [...parts.slice(0, at), box.subjectPart || box.title, ...parts.slice(at).filter((p) => !old.has(p))];
+  }
+  return {
+    extras,
+    news: results.some((r) => r.news),
+    logKeys: [...new Set(results.flatMap((r) => r.logKeys))],
+    parts: [...new Set(parts)],
+  };
+}
 
 /** Kaynakların toplu sonucu: e-postanın kutuları, "yeni bir şey var mı"ya katkısı, tekil anahtara ve günlüğe giden anahtarlar */
 export interface DigestExtrasResult {
@@ -248,12 +305,12 @@ export interface DigestExtrasResult {
   logKeys: string[];
   /** Haber olan kutuların konu parçaları, parçası olmayanın adı (bildirimdeki ve önizlemedeki özet satırı için) */
   parts: string[];
+  /** Kutuyu yeniden kurmanın verisi (kaynak verdiyse; birden çok şubeli grup için, mergeGroupExtras) */
+  regroup?: Partial<Record<keyof DigestExtras, DigestRegroup>>;
 }
 
 /** Bir kaynağın en çok bekletebileceği süre; aşan ya da hata veren kutu e-postaya girmez, e-postayı bozmaz */
 export const DIGEST_EXTRA_MS = 4_000;
-/** Haber sayılmayan kutular (konuya ve başlığa da girmez) */
-const NEVER_NEWS: readonly (keyof DigestExtras)[] = ["forecast"];
 
 /**
  * Ek kutuları aynı anda yükler: her biri en çok `ms` (capped); hata veren ya da süresi dolan kaynak yok sayılır ve
@@ -277,26 +334,28 @@ export async function collectDigestExtras(sources: readonly DigestExtraSource[],
   const extras: DigestExtras = {};
   const keys = new Set<string>();
   const parts: string[] = [];
+  let regroup: DigestExtrasResult["regroup"];
   let news = false;
   sources.forEach((src, i) => {
     const r = loaded[i];
     if (!r?.box || extras[src.key]) return;
     extras[src.key] = r.box;
+    if (r.regroup) (regroup ??= {})[src.key] = r.regroup;
     for (const k of r.logKeys ?? []) if (k) keys.add(k);
-    const isNews = src.news && !NEVER_NEWS.includes(src.key);
+    const isNews = src.news;
     news ||= isNews;
     // Konu parçası olmayan haber kutusu özet satırına adıyla girer (tek haberse özet boş kalmasın: "Bugün: .")
     const part = r.box.subjectPart || r.box.title;
     if (isNews && part) parts.push(part);
   });
-  return { extras, news, logKeys: [...keys], parts };
+  return { extras, news, logKeys: [...keys], parts, ...(regroup ? { regroup } : {}) };
 }
 
 /**
  * Kutu tonları (email-kit): komisyon, kontrol, onay bekleyenler ve personel belgeleri turuncu (fiyat onayı kutusu gibi),
  * tahmin gri (bilgi)
  */
-const BOX_TONE: Record<keyof DigestExtras, Tone> = { commission: "warn", kontrol: "warn", forecast: "neutral", approvals: "warn", staffDocs: "warn" };
+const BOX_TONE: Record<keyof DigestExtras, Tone> = { commission: "warn", kontrol: "warn", approvals: "warn", staffDocs: "warn" };
 /** Kutu satırının rengi: kötü kırmızı, uyarı turuncu, sönük gri ve küçük (metin anlamı taşır, renk yalnız vurgu) */
 const LINE_STYLE: Record<NonNullable<DigestBox["lines"][number]["tone"]>, string> = {
   bad: `color:${TONE.bad.fg}`,
@@ -437,7 +496,6 @@ export function renderDigest(
   const kon = extras?.kontrol ?? null;
   const apv = extras?.approvals ?? null;
   const doc = extras?.staffDocs ?? null;
-  const fc = extras?.forecast ?? null;
   const comPart = com?.subjectPart || null;
   const konPart = kon?.subjectPart || null;
   const apvPart = apv?.subjectPart || null;
@@ -597,7 +655,6 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
     .filter((b): b is [keyof DigestExtras, DigestBox] => b !== null)
     .map(([key, b], i) => boxHtml(b, key, i === 0 ? 22 : 12))
     .join("\n");
-  const forecastBox = fc ? boxHtml(fc, "forecast", 22) : "";
   // Kapanış notu gövdenin asıl bölümüne göre; yalnız ek kutu varsa not yok (kutular kendi bağlantısını taşır)
   const note = rows.length
     ? "Ödediklerinizi panelde “Ödedim” ile işaretleyin; tekrar edenler sıradaki tarihe geçer."
@@ -631,7 +688,6 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
       invoiceSection,
       boxes,
       priceSection,
-      forecastBox,
       button(action.href, action.label, { top: 32 }),
       note ? centerNote(note) : "",
     ]
@@ -680,7 +736,6 @@ ${linkLine(`${APP_URL}/panel/urunler#zamlar`, "Önerilen fiyatlara bak")}`
           `Önerilen fiyatlar: ${APP_URL}/panel/urunler#zamlar`,
         ]
       : []),
-    ...(fc ? boxText(fc) : []),
     "",
     `${action.label}: ${action.href}`,
   ].join("\n");
