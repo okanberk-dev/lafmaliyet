@@ -15,4 +15,5 @@ export * from "./cikis";
 export * from "./giris";
 export * from "./kabul";
 export * from "./donem";
+export * from "./uyari";
 export * from "./mal-girisi";

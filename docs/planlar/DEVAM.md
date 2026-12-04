@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ST1-5b (4 Aralık 2026): azalan ve biten stok uyarısı (dal st1-5b-uyarilar)
+
+#348'in (st1-4c-transfer) dalından; sürüm 0.39.0 (panel-hatti-3'ün 0.39.0'ından önce birleşirse onlar bir artırır, sonra birleşirse bu
+dal artırır). Asgari seviye = `stock_thresholds` (Tahmini stok eşiği). Saf `uyari.ts`; okuyucu `loadLedgerView` (`alerts`,
+`thresholds`); `loadStockAlert` açık dönemli şubede defterden (`amounts: false` personelde). Personel Eldeki stok'u: yalnız ad + durum.
+Testler `tests/stok-defteri-uyari.test.ts`, `tests/stok-defteri-transfer-db.test.ts` (uyarı satırları).
+
 ## ST1-4c (4 Aralık 2026): transfer, elle faturaya bağlama, kip (dal st1-4c-transfer)
 
 #343'ün (l6b-sizinti-ci) dalından; sürüm 0.38.0; göç 0119 (`stock_entries.transfer_key`, `invoice_id`, kind'a `transfer`, iki kısıt,

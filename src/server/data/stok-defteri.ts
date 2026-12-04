@@ -44,6 +44,7 @@ import {
 import { estimateOnlineMonth } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
 import { effectiveKip, transferCostsFrom, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
+import { ledgerAlerts, type LedgerAlert } from "@/lib/stok-defteri/uyari";
 import { withBranchView } from "@/server/branch-scope";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -141,6 +142,10 @@ export interface LedgerView {
   kip: StockLedgerKip;
   /** Ayarda seçilmiş mi (null: varsayılan) */
   kipSet: StockLedgerKip | null;
+  /** Asgari seviye (malzeme → kendi biriminde; `stock_thresholds`, Tahmini stok'un eşiğiyle aynı kayıt) */
+  thresholds: Record<number, number>;
+  /** Azalan ve biten kalemler (ST1-5b, §11.3): yalnız açık dönemde; önce bitenler */
+  alerts: LedgerAlert[];
   invoiceFlow: {
     linked: boolean;
     changes: InvoiceToStockChange[];
@@ -261,7 +266,13 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
   }
   // ST1-5a: eksik sayımın boş kalemleri, geri alınabilir sıfırlama kaydı, fatura kaynağı
   const incompleteView = incomplete ? { ...incomplete, ...missingOf(model.stockSheet(incomplete.month)) } : null;
-  const [zero, source] = await Promise.all([loadZeroFill(branchId, latest, periods), invoiceSourceOf(branchId)]);
+  const [zero, source, thresholdRows] = await Promise.all([
+    loadZeroFill(branchId, latest, periods),
+    invoiceSourceOf(branchId),
+    getDb().select({ ingredientId: s.stockThresholds.ingredientId, qty: s.stockThresholds.qty }).from(s.stockThresholds).where(eq(s.stockThresholds.branchId, branchId)),
+  ]);
+  const thresholds = new Map(thresholdRows.map((r) => [r.ingredientId, r.qty]));
+  const kip = effectiveKip(setting.value.kip, source.linked);
   const lastPull = source.linked ? await loadLastPull(source.account) : null;
   const pendingList = rawPending ? buildPendingEntries(rawPending) : [];
   const recipeIds = new Set(model.ds.recipeItems.map((r) => r.ingredientId));
@@ -275,8 +286,10 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
     outflows,
     untracked,
     recipeless: opening ? recipelessCounted(lines, recipeIds) : [],
-    kip: effectiveKip(setting.value.kip, source.linked),
+    kip,
     kipSet: setting.value.kip,
+    thresholds: Object.fromEntries(thresholds),
+    alerts: open && run ? ledgerAlerts(lines, thresholds, kip) : [],
     invoiceFlow: {
       linked: source.linked,
       changes: setting.value.invoiceToStock,

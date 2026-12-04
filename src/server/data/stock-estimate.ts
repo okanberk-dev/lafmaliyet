@@ -251,6 +251,8 @@ export interface StockAlertData {
   total: number;
   /** Kartın altındaki şube adı: "Marina", birden çok şubede "Tuzla ve Marina" */
   label: string;
+  /** Satırlardan biri sürekli stoktan (defter) mi (ST1-5b): kart "tahmini" demez, Eldeki stok'a bağlanır */
+  ledger: boolean;
 }
 
 /**
@@ -258,20 +260,39 @@ export interface StockAlertData {
  * adıyla). Online kanal seçiliyken (kanalın stoğu yoktur) hiçbir şey okunmaz. Tahmini olmayan şube (geçiş günü yok)
  * karta girmez.
  */
-export async function loadStockAlert(): Promise<StockAlertData | null> {
+export async function loadStockAlert(opts: { amounts?: boolean } = {}): Promise<StockAlertData | null> {
+  const amounts = opts.amounts ?? true;
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const tills = tillBranches(branches);
   const chosen = scope === ALL_BRANCHES ? tills : tills.filter((b) => b.id === scope);
   if (!chosen.length) return null;
-  const reads = await Promise.all(chosen.map(async (b) => ({ name: b.name, data: await loadStockEstimate(b.id) })));
-  const withData = reads.flatMap((r) => (r.data && r.data.estimate.critical.length ? [{ name: r.name, critical: r.data.estimate.critical }] : []));
+  // Sürekli stoğu açık şube (ST1-5b, §11.3): uyarı defterden (eldeki ≤ asgari seviye, ya da bitti); öbür şube Tahmini stok'tan
+  const open = new Set(
+    (await getDb().select({ branchId: s.stockLedgerPeriods.branchId }).from(s.stockLedgerPeriods).where(and(eq(s.stockLedgerPeriods.status, "acik"), inArray(s.stockLedgerPeriods.branchId, chosen.map((b) => b.id))))).map(
+      (r) => r.branchId,
+    ),
+  );
+  const { loadLedgerView } = await import("./stok-defteri");
+  const { ledgerAlertText } = await import("@/lib/stok-defteri/uyari");
+  const reads = await Promise.all(
+    chosen.map(async (b) => {
+      if (open.has(b.id)) {
+        const alerts = (await loadLedgerView(b.id)).alerts;
+        return { name: b.name, ledger: true, total: alerts.length, items: alerts.map((a) => ({ ingredientId: a.ingredientId, name: a.name, text: ledgerAlertText(a, amounts) })) };
+      }
+      const data = await loadStockEstimate(b.id);
+      const critical = data?.estimate.critical ?? [];
+      return { name: b.name, ledger: false, total: critical.length, items: stockAlertItems(critical, critical.length).items };
+    }),
+  );
+  const withData = reads.filter((r) => r.total > 0);
   if (!withData.length) return null;
   const many = withData.length > 1;
-  const total = withData.reduce((n, r) => n + r.critical.length, 0);
-  const items = withData.flatMap((r) => stockAlertItems(r.critical).items.map((i) => ({ ...i, branch: many ? r.name : null }))).slice(0, 4);
+  const total = withData.reduce((n, r) => n + r.total, 0);
+  const items = withData.flatMap((r) => r.items.map((i) => ({ ...i, branch: many ? r.name : null }))).slice(0, 4);
   const names = withData.map((r) => r.name);
   const label = names.length > 1 ? `${names.slice(0, -1).join(", ")} ve ${names[names.length - 1]}` : names[0];
-  return { items, more: Math.max(0, total - items.length), total, label };
+  return { items, more: Math.max(0, total - items.length), total, label, ledger: withData.some((r) => r.ledger) };
 }
 
 /** Faturanın şubesi kartının satırı (yönetici; tutar yok) */

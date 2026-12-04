@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.39.0 (4 Aralık 2026)
+
+**Stok: azalan ve biten malzeme uyarısı**
+- Sürekli stoğu açık şubede Eldeki stok, asgari seviyeye inen malzemeyi "Azaldı", biteni "Bitti" diye işaretler ve üstte listeler. Asgari seviye Tahmini stok'taki kritik eşiktir.
+- Genel bakış ve Bugün'deki "Kritik stok" kartı bu şubelerde sürekli stoktan gelir. Personel yalnız malzemenin adını ve durumunu görür, miktar görmez.
+- Personel Eldeki stok'u açınca artık biten ve azalan malzemelerin listesini görür.
+
 ## 0.38.0 (4 Aralık 2026)
 
 **Stok: şubeler arası transfer, faturaya bağlama, faturalı / faturasız şube**
