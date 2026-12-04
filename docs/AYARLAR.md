@@ -190,7 +190,7 @@ itibaren girilince değişir.
   Yeni kurulum ve testler 1'de. `settings` tablosundaki bir `hesapSurumu` satırı okunmaz (taban hep 1; sürüm yalnız sürüm
   satırlarından gelir). 2 = motorda tek kuruş politikası (EX1 PR 9), 3 = sürüm 2 + personel maliyeti yasal bordrodan
   (EX1 PR 10).
-- **Ekran:** Ayarlar › Hesap kuralı sürümü. Ayarlar sayfasının tamamı yöneticiye açıktır; müdür, personel ve muhasebeci
+- **Ekran:** Ayarlar › Hesap kuralı sürümü. Ayarlar sayfasının tamamı yöneticiye açıktır; müdür ve personel
   göremez ve eylem (`saveCalcRuleVersion`) `requireAdmin` ile başlar. Kart ve eylem genel ayar formunun (`saveSettings`) dışındadır.
   Açıklama metni sürüm 2'yi ve sürüm 3'ü sade dille anlatır (ne değişir, kapanmış aylar değişmez).
 - **Yalnız "şu aydan itibaren":** "yalnız bu ay" kipi bu anahtar için kapalıdır (seçicide yok, sunucu da reddeder; `fromOnlyKey`).

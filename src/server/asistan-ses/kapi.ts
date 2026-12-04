@@ -132,7 +132,7 @@ const yasak = () => Response.json({ tamam: false, hata: YETKISIZ_METNI }, { stat
 
 /**
  * Kişinin geçerli şube kapsamı: müdür yalnız kendi (etkin) şubesi ve o şube belirteçteki kapsamda olmalı; bütün
- * şubeleri gören rol (yönetici, muhasebeci) belirteçteki kapsam; öteki roller hiçbir şube. Uymazsa null
+ * şubeleri gören rol (yönetici) belirteçteki kapsam; öteki roller hiçbir şube. Uymazsa null
  */
 export function gecerliKapsam(belirtec: OturumKapsami, k: SesKullanici): OturumKapsami | null {
   if (k.role === "manager") {

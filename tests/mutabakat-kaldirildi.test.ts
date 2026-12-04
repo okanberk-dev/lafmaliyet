@@ -39,7 +39,7 @@ test("eski adresler: /panel/mutabakat ve alt adresleri Gelir-gider'e notla; yol 
   // Kâr & ödemeler'in ana ekranı: grubun ilk ekranı Gelir-gider (yönetici ve muhasebeci açar)
   const finans = NAV_TREE.find((n) => n.id === "finans");
   assert.equal(finans?.children?.[0].href, "/panel/gelir-gider");
-  for (const r of ["admin", "accountant"] as const) assert.equal(canOpen(r, "/panel/gelir-gider"), true, r);
+  assert.equal(canOpen("admin", "/panel/gelir-gider"), true);
 });
 
 test("proxy: oturumdan önce, her rolde ve oturumsuz; sorgulu eski adres de (eski sorgu düşer)", async () => {
@@ -53,7 +53,6 @@ test("proxy: oturumdan önce, her rolde ve oturumsuz; sorgulu eski adres de (esk
   }
   // Gelir-gider'i açan rol notu orada görür; açamayan rolde not ana ekranına taşınır (Vergi'nin kalıbı)
   assert.equal(where(await req("admin", TARGET)), null);
-  assert.equal(where(await req("accountant", TARGET)), null);
   assert.equal(where(await req("manager", TARGET)), `${HOST}/panel/bugun?kaldirildi=mutabakat`);
   assert.equal(where(await req("staff", TARGET)), `${HOST}/panel/bugun?kaldirildi=mutabakat`);
   // Oturumsuz: giriş, dönüş adresi notuyla

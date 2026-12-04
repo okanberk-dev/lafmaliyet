@@ -15,7 +15,6 @@ import { updateAsistanSes } from "@/server/actions/asistan-ses";
 const ROLLER = [
   { id: "admin", ad: "Yönetici" },
   { id: "manager", ad: "Müdür (yalnız kendi şubesi)" },
-  { id: "accountant", ad: "Muhasebeci" },
 ] as const;
 
 type Rol = (typeof ROLLER)[number]["id"];

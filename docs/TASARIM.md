@@ -115,7 +115,7 @@ ana eylem `bg-primary text-on-primary` (açıkta ikisi de eski siyah / beyaz).
   boyda: açıklama ve ay seçicinin yeri iskeletle tutulur, sekme satırı içerik gelince kaymaz). Kaldırılan ekranların eski adresleri
   (`/panel/hizli-sayim/**`, `/panel/mal-siparisi/**`) Stok sayımı'na yönlenir (`src/lib/roles.ts` › `retiredRedirect`,
   proxy); Vergi bölümünün adresleri (`/panel/vergi/**`, bölüm 27 Kasım 2026'da kalktı) kısa bir notla
-  `/panel?kaldirildi=vergi`'ye (muhasebeci `/panel/muhasebe?kaldirildi=vergi`'ye) gider, 404 vermez. Kontrol listeleri bölüm
+  `/panel?kaldirildi=vergi`'ye gider, 404 vermez. Kontrol listeleri bölüm
   sekmesi yerine kendi sekmelerini taşır (`SegmentedLinks`: Bugün · Geçmiş · Listeler, yalnız yönetici). Personel
   yalnız kendi ekranlarını görür
   (`src/lib/roles.ts` STAFF_PATHS); ağacının ilk öğesi Bugün, girişte o açılır.

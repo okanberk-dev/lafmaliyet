@@ -11,7 +11,7 @@ import { test } from "node:test";
 import type ExcelJS from "exceljs";
 
 import { BRANCH_INVOICE_VAT_NOTE, buildWorkbook, exportScopeText, GUIDE_SHEET, type CariExportRow, type ExportExtras } from "../src/app/api/export/workbook";
-import { packageHref } from "../src/app/panel/muhasebe/package-download";
+import { packageHref } from "../src/app/panel/ayarlar/package-download";
 import {
   ALWAYS_COMPANY_WIDE,
   compareBranchesIn,
@@ -65,9 +65,8 @@ test("Şubeleri yan yana: Yan yana kipinde ve Tümü'de bütün şubeler, Yalnı
   assert.deepEqual(viewChipText("karsilastirma", "sube", "Marina"), { title: "Marina görünümü", switchLabel: "Şubeleri yan yana göster", switchTo: "firma", firmOnly: null });
 });
 
-test("İşletme geneli kayıtlar: Yalnız not yöneticinin ve muhasebecinin varsayılanı (şube ayrımı 2); Tümü'de gizlenecek bir şey yok", () => {
+test("İşletme geneli kayıtlar: Yalnız not yöneticinin varsayılanı (şube ayrımı 2); Tümü'de gizlenecek bir şey yok", () => {
   assert.equal(effectiveView("ortak_gider", "admin", false, {}), "sube");
-  assert.equal(effectiveView("ortak_gider", "accountant", false, {}), "sube");
   assert.equal(VIEW_AREAS.ortak_gider.label, "İşletme geneli kayıtlar");
   assert.equal(sharedCostsHidden(true, "sube"), true);
   assert.equal(sharedCostsHidden(true, "firma"), false);
@@ -98,14 +97,14 @@ test("site şubesiz: tek şube seçili ve birden çok şube açıkken Bütün ş
   assert.equal(weeklyPreviewNote(null), null);
 });
 
-test("muhasebeci paketi: şubenin paketinin adı ve indirme adresi; e-posta bütün şubeler", () => {
+test("muhasebe paketi: şubenin paketinin adı ve indirme adresi; e-postayla gönderim yok (4 Aralık 2026)", () => {
   assert.equal(packageFileName("2026-10"), "laffogato-muhasebe-2026-10.xlsx");
   assert.equal(packageFileName("2026-10", "marina"), "laffogato-muhasebe-2026-10-marina.xlsx");
   assert.equal(packageHref("2026-10", null), "/api/muhasebe/paket?ay=2026-10");
   assert.equal(packageHref("2026-10", "marina"), "/api/muhasebe/paket?ay=2026-10&sube=marina");
   const paket = read("src/server/muhasebe/paket.ts");
-  // Aylık e-posta "Tümü"yle, kayıtlı işaretiyle
-  assert.match(paket, /\/\/ şube-ayrımı: muhasebe\.paket-eposta\n\s+const \[file, notify\] = await Promise\.all\(\[withBranchScope\(ALL_BRANCHES, \(\) => packageFile\(month, now\)\)/);
+  // Muhasebeciye aylık e-posta kaldırıldı
+  assert.doesNotMatch(paket, /sendAccountingPackage|sendEmail/);
   // Şubenin paketi: kasa raporları şubenin, faturalar ve harcamalar İşletme geneli giderler alanının kipiyle
   assert.match(paket, /branchWhere\(s\.cashReports\.branchId, scope\)/);
   assert.match(paket, /invoiceScopeWhere\(scope, sharedShown\)/);

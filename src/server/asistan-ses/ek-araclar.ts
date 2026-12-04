@@ -175,7 +175,7 @@ export interface EkOkuyucular {
   rol(): Role;
   /**
    * Aracı gövdedeki şubeyle çalıştırır: kapı daraltılmış kapsamda (müdür) adı zaten şubenin kimliğine çevirip kapsamı
-   * kurmuştur; "Tümü" kapsamında (yönetici, muhasebeci) verilen şube burada çözülür (bilinmeyen ad ToolInputError)
+   * kurmuştur; "Tümü" kapsamında (yönetici) verilen şube burada çözülür (bilinmeyen ad ToolInputError)
    */
   kapsamla<T>(sube: string | undefined, fn: () => Promise<T>): Promise<T>;
   aylar(aylar: string[], ctx: SesAracBaglami): Promise<AyOku[]>;

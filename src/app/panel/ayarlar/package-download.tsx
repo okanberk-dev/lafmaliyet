@@ -7,9 +7,9 @@ import { buttonClass } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/form";
 
 /**
- * Muhasebe › Muhasebeci paketi: ay seçimi ve indirme (düz bağlantı; /api/muhasebe/paket). Alıcılar ve "Şimdi gönder"
- * Ayarlar'da, yalnız yöneticide. Adres seçicinin değerinden değil listedeki ayın kendisinden kurulur. Şube seçiliyken
- * (`branch`) bağlantı o şubenin paketini indirir (`&sube=`; şube ayrımı parça 6), yanında bütün şubelerin paketi.
+ * Ayarlar › Muhasebe paketi: ay seçimi ve indirme (düz bağlantı; /api/muhasebe/paket, yalnız yönetici). Adres seçicinin
+ * değerinden değil listedeki ayın kendisinden kurulur. Şube seçiliyken (`branch`) bağlantı o şubenin paketini indirir
+ * (`&sube=`; şube ayrımı parça 6), yanında bütün şubelerin paketi.
  */
 export function PackageDownload({ months, branch = null }: { months: { month: string; title: string }[]; branch?: { id: string; name: string } | null }) {
   const [month, setMonth] = useState(months[0]?.month ?? "");
@@ -37,7 +37,7 @@ export function PackageDownload({ months, branch = null }: { months: { month: st
   );
 }
 
-/** Paketin indirme adresi: ay ve (şube seçiliyken) şube; aylık e-posta hep bütün şubeler */
+/** Paketin indirme adresi: ay ve (şube seçiliyken) şube */
 export function packageHref(month: string, branchId: string | null): string {
   return `/api/muhasebe/paket?ay=${encodeURIComponent(month)}${branchId ? `&sube=${encodeURIComponent(branchId)}` : ""}`;
 }

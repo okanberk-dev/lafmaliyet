@@ -53,7 +53,7 @@ const kisi = (id: number, role: Role, over: Partial<SesKullanici> = {}): SesKull
 const KISILER: Record<number, SesKullanici> = { 1: kisi(1, "admin"), 2: kisi(2, "manager"), 3: kisi(3, "accountant"), 4: kisi(4, "staff"), 5: kisi(5, "admin", { active: false }) };
 
 const DENEME: AsistanSesAyari = { ...VARSAYILAN_ASISTAN_SES_AYARI, roller: ["admin"], enabled: true, deneme: true, denemeSubesi: "deneme" };
-const ACIK_ROLLU: AsistanSesAyari = { ...DENEME, deneme: false, roller: ["admin", "manager", "accountant"] };
+const ACIK_ROLLU: AsistanSesAyari = { ...DENEME, deneme: false, roller: ["admin", "manager"] };
 
 function deps(ayar: AsistanSesAyari, over: Partial<GorunumDeps> = {}): GorunumDeps {
   return { env: ENV, ayar: async () => ayar, kullanici: async (id) => KISILER[id] ?? null, subeler: async () => SUBELER, ...over };
@@ -62,7 +62,7 @@ function deps(ayar: AsistanSesAyari, over: Partial<GorunumDeps> = {}): GorunumDe
 // ---------------------------------------------------------------- görünürlük
 
 test("sekme: personel HİÇBİR koşulda görmez (deneme açık ya da kapalı, ayarda roller ne olursa olsun)", async () => {
-  const ayarlar: AsistanSesAyari[] = [DENEME, ACIK_ROLLU, { ...ACIK_ROLLU, roller: ["admin", "manager", "accountant", "staff" as never] }, { ...DENEME, mikrofon: true }];
+  const ayarlar: AsistanSesAyari[] = [DENEME, ACIK_ROLLU, { ...ACIK_ROLLU, roller: ["admin", "manager", "staff" as never] }, { ...DENEME, mikrofon: true }];
   for (const a of ayarlar) assert.equal(await sesliSekmeKarari(deps(a), 4), null, JSON.stringify(a));
 });
 
@@ -92,10 +92,10 @@ test("sekme: deneme modunda yalnız yönetici ve yalnız deneme şubesi; şube s
   assert.equal((await sesliSekmeKarari(deps({ ...DENEME, mikrofon: true }), 1))?.mikrofon, true);
 });
 
-test("sekme: deneme kapalıyken ayardaki roller; müdür kendi şubesi, yönetici ve muhasebeci bütün şubeler; şubesiz müdür yok", async () => {
+test("sekme: deneme kapalıyken ayardaki roller; müdür kendi şubesi, yönetici bütün şubeler; şubesiz müdür ve kaldırılan muhasebeci yok", async () => {
   assert.deepEqual(await sesliSekmeKarari(deps(ACIK_ROLLU), 2), { rol: "manager", mikrofon: false, deneme: false, kapsamAdi: "İkinci Şube" });
   assert.deepEqual(await sesliSekmeKarari(deps(ACIK_ROLLU), 1), { rol: "admin", mikrofon: false, deneme: false, kapsamAdi: null });
-  assert.equal((await sesliSekmeKarari(deps(ACIK_ROLLU), 3))?.rol, "accountant");
+  assert.equal(await sesliSekmeKarari(deps({ ...ACIK_ROLLU, roller: ["admin", "manager", "accountant" as "admin"] }), 3), null, "kaldırılan muhasebeci");
   assert.equal(await sesliSekmeKarari(deps({ ...ACIK_ROLLU, roller: ["admin"] }), 2), null, "müdür listede değil");
   assert.equal(await sesliSekmeKarari(deps({ ...ACIK_ROLLU, roller: ["manager"] }), 1), null, "yönetici listeden çıkarıldı");
   const subesiz = deps(ACIK_ROLLU, { kullanici: async () => kisi(2, "manager", { branchId: null, branchActive: null }) });

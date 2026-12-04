@@ -10,9 +10,8 @@ rakamı Gelir-gider'dedir; ay bitince kart kalkar.
 - Kapsam soldaki şube seçicisinin kapsamıdır: şube seçiliyse şubenin, "Tümü"de işletmenin. **Online kanal** seçiliyken kart
   yok (kasa satışı yok; laffogato.net satışı "Tümü"nün cirosuna girer).
 
-**Kim görür:** yönetici (Genel bakış ve Gelir-gider) ve muhasebeci (yalnız Gelir-gider, salt okur). Müdür ve personel kâr
-ve maliyet görmez: iki ekran da onlara kapalı. Muhasebecinin kartında kişi adı ve kişisel ücret yoktur (maaş "Sabit
-giderler"in içinde toplam olarak); açamadığı ekrana (Kasa raporu, Vardiya, Ürünler…) bağlantı çizilmez.
+**Kim görür:** yönetici (Genel bakış ve Gelir-gider). Müdür ve personel kâr ve maliyet görmez: iki ekran da onlara kapalı.
+Muhasebeci rolü 4 Aralık 2026'da kaldırıldı ([ROLLER.md](ROLLER.md)).
 
 Tasarım ve bütün kararlar: [planlar/ay-sonu-tahmini.md](planlar/ay-sonu-tahmini.md).
 
@@ -97,7 +96,7 @@ Hedef her ay için aynıdır ve kapsama aittir: "Tümü"nün, Tuzla'nın ve Mari
 şubelerin toplamı değildir (işletme geneli giderler yalnız Tümü'de). Hedef varsa "Zarar etmemek için" bloğunun altında
 "Hedef kâr {tutar} için günde en az ≈ …" satırı çıkar; orta tahmin hedefe ulaşıyorsa altında "Bu tempoyla hedefe
 ulaşılıyor". Katkı payı sıfır ya da eksiyken satır yoktur. Pencerede "Hedefi kaldır" ya da alanı boş bırakıp kaydetmek
-hedefi kaldırır. Muhasebeci hedef satırını görür, düğmeyi görmez; müdür kartı görmez. Her değişiklik İşlem geçmişine
+hedefi kaldırır. Müdür kartı görmez. Her değişiklik İşlem geçmişine
 "Hedef kâr · Tümü: 50.000 ₺ → 60.000 ₺" diye düşer. Hedef `settings` tablosunda `aySonuHedef` anahtarındadır (göç yok);
 Ayarlar'ın genel kaydı ona dokunmaz.
 

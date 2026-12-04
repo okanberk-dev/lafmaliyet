@@ -27,6 +27,7 @@ import postgres from "postgres";
 
 import { KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "../src/lib/asil-yonetici";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
+import { RETIRED_ROLE_REFUSAL } from "../src/lib/roles";
 import { STEP_UP_REQUIRED, WRONG_PASSWORD } from "../src/lib/step-up";
 import * as s from "../src/server/db/schema";
 
@@ -171,7 +172,7 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
   const veliHazir = () => db.update(s.users).set({ totpEnabled: true, totpSecret: "x", recoveryCodes: ["a"], failedLogins: 5, lockedUntil: new Date(Date.now() + 600_000) }).where(eq(s.users.id, ids.veli));
   const save = async (k: Key, o: Partial<{ name: string; email: string; role: Base["role"]; active: boolean; branchId: string | null; password: string }>, confirm?: { password: string }) => {
     const u = await row(k);
-    return settings.saveUser({ id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, branchId: u.branchId ?? null, seen: seenOf(u), ...o }, confirm);
+    return settings.saveUser({ id: u.id, name: u.name, email: u.email, role: u.role as "admin" | "manager" | "staff", active: u.active, branchId: u.branchId ?? null, seen: seenOf(u), ...o } as Parameters<typeof settings.saveUser>[0], confirm);
   };
 
   test("öteki yönetici: yönetici hesabına dokunan her işte okunur ret, parola sorusundan önce; hiçbir satır yazılmaz", async () => {
@@ -295,21 +296,27 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
     await assert.rejects(settings.unlockUser(ids.veli), (e: { to?: string }) => typeof e.to === "string" && e.to.startsWith("/giris"));
   });
 
-  test("öteki yönetici müdür, muhasebeci ve personel hesaplarında bugünkü her şeyi yapar (parolasız)", async () => {
+  test("öteki yönetici müdür ve personel hesaplarında bugünkü her şeyi yapar (parolasız); muhasebeci rolü verilemez", async () => {
     await signIn("ali");
     const before = (await logActions()).length;
     const staff = await settings.createUser({ mode: "password", name: "Yeni Personel", email: "personel@ornek.com", role: "staff", active: true, branchId: "marina", password: "Tuz-Biber-Deneme-4821" });
     assert.ok(staff.ok, JSON.stringify(staff));
     assert.ok((await settings.createUser({ mode: "invite", name: "Yeni Müdür", email: "mudur@ornek.com", role: "manager", active: true, branchId: "tuzla" })).ok);
-    assert.ok((await settings.createUser({ mode: "invite", name: "Yeni Muhasebeci", email: "muhasebe@ornek.com", role: "accountant", active: true, branchId: null })).ok);
+    // Muhasebeci rolü 4 Aralık 2026'da kaldırıldı: yeni hesaba verilemez
+    assert.deepEqual(
+      await settings.createUser({ mode: "invite", name: "Yeni Muhasebeci", email: "muhasebe@ornek.com", role: "accountant" as "staff", active: true, branchId: null }),
+      { ok: false, error: RETIRED_ROLE_REFUSAL },
+    );
     // Düzenleme: e-posta, parola, rol, şube, erişim
     assert.equal((await save("mehmet", { email: "mehmet.yeni@ornek.com", password: "Kasa-Defteri-Tuzla-91" })).ok, true);
     assert.equal((await save("ayse", { role: "manager", branchId: "tuzla" })).ok, true);
-    assert.equal((await save("ayse", { role: "accountant", branchId: null })).ok, true);
+    assert.deepEqual(await save("ayse", { role: "accountant" as "staff", branchId: null }), { ok: false, error: RETIRED_ROLE_REFUSAL });
+    assert.equal((await save("ayse", { role: "staff", branchId: null })).ok, true);
     assert.equal((await save("kemal", { active: false })).ok, true);
     assert.equal((await settings.setUserActive(ids.kemal, true)).ok, true);
     assert.equal((await settings.setUserActive(ids.zeynep, false)).ok, true);
-    assert.equal((await settings.setUserActive(ids.zeynep, true)).ok, true);
+    // Kaldırılan rolün (muhasebeci) hesabı yeniden aktif yapılamaz
+    assert.deepEqual(await settings.setUserActive(ids.zeynep, true), { ok: false, error: RETIRED_ROLE_REFUSAL });
     // Güvenlik: iki adımlı, kilit, oturumlar, bağlantı
     await db.update(s.users).set({ totpEnabled: true, totpSecret: "x" }).where(eq(s.users.id, ids.zeynep));
     assert.equal((await settings.resetUserTwoFactor(ids.zeynep)).ok, true);

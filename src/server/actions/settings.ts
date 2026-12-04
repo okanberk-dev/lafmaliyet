@@ -11,7 +11,7 @@ import { currentMonthTR } from "@/lib/calc/engine";
 import { monthLabel } from "@/lib/format";
 import { CALC_VERSION_KEY, CALC_VERSION_MAX, isMonthSettingKey, isVersionKey } from "@/lib/month-settings";
 import { blockReasonOf, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
-import { BRANCH_REQUIRED_ROLES, BRANCH_ROLES } from "@/lib/roles";
+import { ASSIGNABLE_ROLES, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, RETIRED_ROLE_REFUSAL } from "@/lib/roles";
 import { linkedDeleteText } from "@/lib/staff-link";
 import { needsStepUp, stepUpWhat, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import { accessMailHandle } from "@/server/auth/access-handle";
@@ -33,7 +33,7 @@ const numKey = z.number().finite();
 
 /**
  * Kaydedilen hesap e-posta almıyorsa (personel, müdür ya da pasif) ve adresi kasa raporu alıcılarında, sabah
- * e-postasının bildirim adreslerinde ya da muhasebeci paketinin alıcılarındaysa yöneticiye uyarı (E-53): gönderim o
+ * e-postasının bildirim adreslerindeyse yöneticiye uyarı (E-53): gönderim o
  * adresi zaten düşürür, liste temizlensin diye söylenir.
  * Dışa açılmaz ("use server" dosyasının her dışa verdiği bir uçtur).
  */
@@ -47,7 +47,7 @@ async function listNotice(user: { name: string; email: string; role: Role; activ
 /**
  * E-posta almayan hesabın eski adresi bir listede kaldı ve artık hiçbir hesaba ait değil (E-53): giriş e-postası
  * değişti (hesap önce ya da sonra personel / müdür / pasif) ya da hesap silindi. Gönderim o adresi hesabı olmayan adres
- * (muhasebeci gibi) sayar, kasa ve sabah e-postası ve muhasebeci paketi ona gider; yönetici istemiyorsa listeden
+ * sayar, kasa ve sabah e-postası ona gider; yönetici istemiyorsa listeden
  * kaldırsın diye söylenir.
  * Dışa açılmaz.
  */
@@ -278,7 +278,7 @@ export async function saveStockValuationStart(input: string | null) {
 // önceki ya da sonraki rol yönetici) yalnız asıl yöneticinindir ve yalnız Yönetim konsolunda yapılır:
 // requireAnaAdmin(yonetici…) yalnız konsol oturumunu kabul eder (K-C; asıl yönetici ladmin'den gelirse "Bu iş Yönetim
 // konsolunda yapılır"), hedef okunduktan hemen sonra, parola sorusundan ve ilk yazımdan önce. Öteki yöneticiler ve asıl
-// yönetici ladmin'de müdür, muhasebeci ve personel hesaplarını bugünkü gibi yönetir, başka bir yöneticinin yalnız adını
+// yönetici ladmin'de müdür ve personel hesaplarını bugünkü gibi yönetir, başka bir yöneticinin yalnız adını
 // değiştirebilir; kendi hesapları Hesabım'da (auth.ts) değişmez. Eylemler iki oturumu da kabul eder (konsol ›
 // Yöneticiler bu eylemleri çağırır; panel adresinde konsol çerezi yok): `(await getYonetimUser()) ?? (await requireAdmin())`.
 
@@ -291,7 +291,7 @@ const zUserBranch = z
 
 /**
  * Personelin ve müdürün şubesi kütükte etkin bir fiziksel şube mi (düzenlemede kişinin şimdiki şubesi pasif olsa da
- * kalabilir). Yönetici ve muhasebeci şubeye bağlanmaz: bütün şubeleri görür, seçiciyle süzer. Müdürde şube ZORUNLU
+ * kalabilir). Yönetici şubeye bağlanmaz: bütün şubeleri görür, seçiciyle süzer. Müdürde şube ZORUNLU
  * (docs/ROLLER.md; veritabanı kısıtı users_manager_branch_ck). Şubenin adı işlem geçmişi için döner.
  */
 async function userBranch(role: Role, branchId: string | null | undefined, keep?: string | null): Promise<{ id: string | null; name: string | null } | undefined> {
@@ -310,10 +310,16 @@ async function userBranch(role: Role, branchId: string | null | undefined, keep?
   return { id: b.id, name: b.name };
 }
 
-/** Rol seçimi (src/lib/constants.ts › ROLES) */
-const zRole = z.enum(["admin", "manager", "staff", "accountant"]);
+/**
+ * Rol seçimi: yalnız verilebilen roller (src/lib/roles.ts › ASSIGNABLE_ROLES). Muhasebeci 4 Aralık 2026'da kaldırıldı:
+ * yeni hesaba ve rol değişikliğine verilemez
+ */
+const zRole = z.enum(ASSIGNABLE_ROLES, { message: RETIRED_ROLE_REFUSAL });
 
-/** İşlem geçmişinde rolün adı: "müdür", "muhasebeci" */
+/** Pencere açılırken okunan rol (eski hesabın kaldırılan rolü de olabilir; yalnız karşılaştırılır) */
+const zSeenRole = z.enum(["admin", "manager", "staff", "accountant"]);
+
+/** İşlem geçmişinde rolün adı: "müdür", "personel" */
 const roleWord = (role: Role) => ROLES[role].toLocaleLowerCase("tr-TR");
 
 /** Müdürün şubesi seçilmeden kayıt */
@@ -331,7 +337,7 @@ const userSchema = z.object({
     .optional()
     .transform((v) => (v ? v : undefined)),
   /** Düzenleme penceresi açılırken kişinin hâli: veritabanındakiyle tutmazsa kayıt reddedilir (YO-01) */
-  seen: z.object({ name: z.string(), email: z.string(), role: zRole, active: z.boolean(), branchId: z.string().nullable() }),
+  seen: z.object({ name: z.string(), email: z.string(), role: zSeenRole, active: z.boolean(), branchId: z.string().nullable() }),
 });
 
 /** Pencere açıkken başka sekmede ya da başka bir yöneticinin yaptığı değişiklik eski formla geri yazılmasın */
@@ -465,6 +471,8 @@ export async function setUserActive(id: number, active: boolean, confirm?: StepU
       refresh();
       return { notice: null };
     }
+    // Kaldırılan rolün (muhasebeci) eski hesabı yeniden aktif yapılamaz: önce yeni bir rol seçilir (Düzenle)
+    if (next && isRetiredRole(before.role)) throw new UserError(RETIRED_ROLE_REFUSAL);
     if (!next && before.role === "admin") {
       const [{ n }] = await db
         .select({ n: count() })

@@ -68,7 +68,7 @@ panelin kasalara dağıttığı anahtarı reddediyorsa (ya da anahtarı yoksa) a
 yeni anahtarı uyguladı: kırmızı) ya da "Uzaktan yeni anahtarı kabul etmiyor" (kasa gün kapanınca geçecek: turuncu), uç
 panelin anahtarını yalnız önceki değer olarak kabul ediyorsa "Panelin Uzaktan anahtarı eski" (turuncu), bütün kasalar
 geçtiği hâlde Uzaktan'da önceki anahtar tanımlıysa "Uzaktan'da önceki anahtar hâlâ tanımlı" (bilgi), ne yapılacağı adım
-adım; sınama geçince kalkar ([ASILPOS.md](ASILPOS.md) › Şube kurulumu › Anahtar değişimi). Yöneticinin, müdürün ve muhasebecinin kendi hesabına yeni bir cihazdan giriş yapıldıysa yine **Sistem** başlığında 7 gün "Yeni cihazdan
+adım; sınama geçince kalkar ([ASILPOS.md](ASILPOS.md) › Şube kurulumu › Anahtar değişimi). Yöneticinin ve müdürün kendi hesabına yeni bir cihazdan giriş yapıldıysa yine **Sistem** başlığında 7 gün "Yeni cihazdan
 giriş: Chrome · Windows · IP 85.105.12.x" durur, Hesabım › Oturumlar'a götürür; aynı uyarı hesabın adresine e-postayla da
 gider ([DEPLOY.md](DEPLOY.md) › 6a). Yöneticinin **Uyarılar** başlığında bilgi olarak kapalı işaretin
 kanıtla kalkması, kapalı aralığa giren rapor ve personelin özel gün eklemesi ("Ayşe özel gün ekledi") son 3 gün durur
@@ -298,41 +298,37 @@ Alıcı sorguları yalnız etkinliğe bakarken panele giremeyen müdüre bildiri
 şubesi kapalı hesabı şubesiz saydığı için öbür şubelerin karaoke, sipariş ve sayım bildirimleri de. Personelde kural
 değişmedi (şubesi kapanınca kilidi kalkar, bildirim alır). Şube yeniden açılınca müdür kendiliğinden yeniden alıcıdır.
 
-Kasa raporu e-postası (Kasa › Rapor alıcıları), sabah e-postası, bekçi uyarısı, iki deneme e-postası ve muhasebeci
-paketi (Ayarlar › Muhasebeci paketi; bütün şubelerin faturaları, alış fiyatları, maaş ve kira harcamaları;
-[MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md)) ödemeler, fatura tutarları, maliyet, zam ve kâr rakamları, kasa farkı ve
-karaoke ön ödemesi taşır. Bu yüzden (denetim E-52, E-53; `src/lib/notify-recipients.ts`,
-`src/server/notify/recipients.ts`; üç liste: `RECIPIENT_LISTS`):
+Kasa raporu e-postası (Kasa › Rapor alıcıları), sabah e-postası, bekçi uyarısı ve iki deneme e-postası ödemeler, fatura
+tutarları, maliyet, zam ve kâr rakamları, kasa farkı ve karaoke ön ödemesi taşır. Bu yüzden (denetim E-52, E-53;
+`src/lib/notify-recipients.ts`, `src/server/notify/recipients.ts`; iki liste: `RECIPIENT_LISTS`). Muhasebe paketinin
+alıcı listesi (muhasebeciye aylık e-posta) 4 Aralık 2026'da kaldırıldı ([MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md) › 3):
 
 - **Gönderim anında süzülür.** Listedeki bir adres paneldeki bir hesaba aitse e-postayı yalnız **etkin bir
-  yöneticinin ya da muhasebecinin** hesabıysa alır: personel, **müdür** ve pasif hesabın adresi düşer. Hesabı olmayan
-  adres (muhasebeci, sahibin kişisel adresi) alır. Rollerin kararı ([ROLLER.md](ROLLER.md) › Kararlar): müdür kasa
+  yöneticinin** hesabıysa alır: personel, **müdür**, pasif hesabın ve kaldırılan muhasebeci rolünün hesabının adresi
+  düşer. Hesabı olmayan adres (sahibin kişisel adresi) alır. Rollerin kararı ([ROLLER.md](ROLLER.md) › Kararlar): müdür kasa
   raporunu panelde şubesinin rakamlarıyla görür, ama listeler şubeler arasında ortak olabilir ("Tuzla ile aynı"), kasa
   e-postası karaoke ön ödemesini, sabah e-postası işletmenin ödemelerini ve maliyetini taşır: tutucu seçenek, müdür
-  hesabına gitmez. Muhasebeci hesabı salt okunur rolüyle bunları zaten görür; hesabı olmayan muhasebeci adresi gibi
-  alır. Büyük-küçük harf fark etmez. Kayıttan sonra personele indirilen, pasif yapılan ya da
+  hesabına gitmez. Büyük-küçük harf fark etmez. Kayıttan sonra personele indirilen, pasif yapılan ya da
   personel hesabı açılan adres de düşer: kural kaydı beklemez. Sıra korunur. Kural adresin hesabına bakar: adres
   hiçbir hesaba ait değilse (giriş e-postası değişti, hesap silindi) yeniden alır; bu yüzden aşağıdaki iki kapı var.
-- **Kaydederken reddedilir.** Kasa alıcılarına, bildirim adreslerine ve muhasebeci paketinin alıcılarına personel,
+- **Kaydederken reddedilir.** Kasa alıcılarına ve bildirim adreslerine personel,
   müdür ya da pasif hesabın adresi yazılmaz ("ayse@… bir personel hesabının adresi; …", "mehmet@… bir müdür hesabının adresi; … Müdür kasa raporunu
   panelde görür; …", "eski@… pasif bir hesabın adresi; pasif hesaba e-posta gitmez. Hesabı
   Kullanıcılar'dan silerseniz adres alıcı olabilir."). Duraklatılmış bir adres böyle bir hesaba aitse yeniden açılmaz.
 - **Personel ve müdür Hesabım'da** giriş e-postasını bir listedeki adrese (kasa alıcıları, kapalıyken de; bildirim
-  adresleri, duraklatılmış da; muhasebeci paketinin alıcıları, "Ay kapanınca gönder" kapalıyken de) çeviremez: "Bu adres giriş e-postanız olamaz; başka bir adres yazın ya da yöneticiye sorun."
+  adresleri, duraklatılmış da) çeviremez: "Bu adres giriş e-postanız olamaz; başka bir adres yazın ya da yöneticiye sorun."
   Başka bir hesabın adresinde de aynı metin: personel adres deneyerek kimin listede olduğunu öğrenemez. Parola önce
   sorulur. Kendi adresi bir listedeyken giriş e-postasını hiç değiştiremez: "Giriş e-postanız bildirim listesinde;
   değiştirmek için yöneticiye yazın." (personele indirilen vardiya sorumlusu adresini değiştirince eski kutusu hesapsız
-  kalır, kasa ve sabah e-postası ona yeniden giderdi, zil susardı; paketin alıcısıyken müdüre indirilen yönetici de
-  böyle bütün şubelerin paketini eski kutusuna yeniden aldırırdı). Yönetici kendi adresini çevirebilir (alıcı olmaya
+  kalır, kasa ve sabah e-postası ona yeniden giderdi, zil susardı). Yönetici kendi adresini çevirebilir (alıcı olmaya
   devam eder).
 - **Kullanıcılar'da eski adres.** Yönetici personel, müdür ya da pasif hesabın (ya da personele indirdiği hesabın) giriş
   e-postasını değiştirince ya da böyle bir hesabı silince eski adres listede kaldıysa uyarı verir ("Mehmet hesabının
   eski adresi … kasa raporu alıcıları arasında; adres artık hiçbir hesaba ait değil, bu adrese e-posta gider.
-  Gerekmiyorsa listeden kaldırın."). Engellemez: pasif hesabı silmek muhasebecinin adresini alıcı yapmanın yolu.
+  Gerekmiyorsa listeden kaldırın."). Engellemez: pasif hesabı silmek adresi yeniden alıcı yapmanın yolu.
 - **Yönetici görür.** Zilde, Sistem başlığında: "Kasa raporu e-postası bir adrese gitmiyor" / "Sabah e-postası 2 adrese
-  gitmiyor" / "Muhasebeci paketi bir adrese gitmiyor" (adresler ve nedenleri; Rapor alıcıları kartına, bu kutuya ya da
-  Ayarlar › Muhasebeci paketi'ne götürür). Durumdan türer: adres listeden çıkınca ya da hesap yeniden yönetici olunca
-  kalkar. Rapor alıcıları kartında, Muhasebeci paketi kartında ve bildirim adresinin satırında aynı not. Kullanıcılar'da bir hesabı personele indirmek, pasif yapmak ya da listedeki bir adresle personel hesabı açmak
+  gitmiyor" (adresler ve nedenleri; Rapor alıcıları kartına ya da bu kutuya götürür). Durumdan türer: adres listeden
+  çıkınca ya da hesap yeniden yönetici olunca kalkar. Rapor alıcıları kartında ve bildirim adresinin satırında aynı not. Kullanıcılar'da bir hesabı personele indirmek, pasif yapmak ya da listedeki bir adresle personel hesabı açmak
   uyarı verir ("Mehmet (…) kasa raporu alıcıları arasında; personel hesabına bu e-posta gitmez. Gerekmiyorsa listeden
   kaldırın."). İşlem geçmişindeki "Sabah e-postası" ve "Sistem uyarısı e-postası" satırı atlananları sayar ("→ 2 adres
   · 1 adres atlandı (personel ya da pasif hesap)").
@@ -385,12 +381,11 @@ dener (adım "AsilPOS gün sonu"). Ayrıntı:
 
 Tetikleyiciler kontrol listesi hatırlatmalarınınki (açık sekmenin canlı yoklaması, saatlik iş) ve sabah işi.
 
-## Muhasebeci paketi ve dönem kapanışı (26 Kasım 2026)
+## Muhasebe paketi ve dönem kapanışı (26 Kasım 2026)
 
-- **Muhasebeci e-postası:** ayın 1'inde (sabah işi kaçarsa 2'si, 3'ü) geçen ayın paketi (.xlsx ekli) Ayarlar ›
-  Muhasebeci paketi'ndeki adreslere; adres yoksa ya da "Ay kapanınca gönder" kapalıysa gitmez. Personel ya da pasif
-  hesabın adresi düşer. Günlük işlerde adım "Muhasebe paketi" yalnız gönderilince ya da hata verince yazılır. Ayrıntı:
-  [MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md).
+- **Muhasebeci e-postası 4 Aralık 2026'da kaldırıldı** (sahibin kararı): ay kapanış e-postası, alıcılar ve günlük işin
+  "Muhasebe paketi" adımı yok; paketi yönetici Ayarlar › Muhasebe paketi'nden indirir
+  ([MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md)).
 - **Zil (yönetici, Fatura grubu):** "Kapalı döneme düşen kayıt var" (kapanmış aya sonradan gelen fatura ya da harcama,
   kararı bekliyor); Ayarlar › Dönem kapanışı'na götürür. Ayrıntı: [DONEM-KAPANISI.md](DONEM-KAPANISI.md).
 

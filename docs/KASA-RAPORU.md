@@ -530,7 +530,7 @@ personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayı
 (`/panel/ozel-gunler`) bu bölüme yönlenir (`#kapali-gunler`). Veriler silinmedi: aynı `special_days` satırı
 (`kind = 'kapali'`), göç yok.
 
-- **Kim:** yönetici ve müdür (`isletme.yonet`; Kasa'daki "Kafe kapalıydı" işaretinin yetkisi). Muhasebeci görmez.
+- **Kim:** yönetici ve müdür (`isletme.yonet`; Kasa'daki "Kafe kapalıydı" işaretinin yetkisi).
 - **Nerede:** Kasa raporu'nun günden güne görünümü, sağ sütunda **İleri tarihli kapalı günler** kartı (gün açıkken yok).
   "Tümü"de birden çok kasa açıkken her şubenin bölümünde kendi kartı (başlıkta şubenin adı); çapa ilk şubede
   `kapali-gunler`, ötekilerde `kapali-gunler-<şube>`.
@@ -693,7 +693,7 @@ değiştirmek doğrudan kaydedilir.
 - **Personel e-postanın neden gitmediğini görmez** (denetim E-64): Resend anahtarı ya da alıcı listesi yöneticinin
   işidir. Gönderimde, "Yeniden dene"de ve kayıtlı raporun satırında personel "E-posta gitmedi; yöneticiye haber verin.
   Raporu WhatsApp ile gönderebilirsiniz." görür (`src/lib/staff-errors.ts`; personelin DTO'sunda da bu metin);
-  yönetici ayrıntıyı. Kural okuyanın gerçek rolüne bakar, DTO'nun düzeyine değil: rakamları gören müdür ve muhasebeci
+  yönetici ayrıntıyı. Kural okuyanın gerçek rolüne bakar, DTO'nun düzeyine değil: rakamları gören müdür
   de (günün formu, ayın penceresi, müdürün Onaylar'daki kararının yanıtı) sabit metni görür ([ROLLER.md](ROLLER.md)).
 
 Dosyalar: `src/lib/cash-requests.ts` (yük, birleştirme, metinler), `src/server/cash/report-store.ts` (yazım yolu,
@@ -1053,7 +1053,7 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   sayfanın kasasının şubesi (Tuzla ile Marina ayrı) ve yalnız eski kasa günleri (şubenin geçiş gününden önce). Satırda
   düğme yok (Gir, Düzenle, sil), tıklanmaz; onay bekleyen geç rapor varsa o satır önce gelir ve o gün ay başlığının
   satırında da sayılmaz (`shownImportedDays`: sayı listedeki etiketli satırlarla tutar). Yalnız rakam gören rolün
-  görünümünde (yönetici, müdür, muhasebeci); personelin sayfası okumaz. **Hiçbir hesaba girmez:** ay özeti (Z toplamı,
+  görünümünde (yönetici, müdür); personelin sayfası okumaz. **Hiçbir hesaba girmez:** ay özeti (Z toplamı,
   kasa farkı, eksik / fazla, rapor girilen gün) yalnız kasa raporlarından, ay rakamı (Gelir-gider, Satışlar, Genel bakış,
   kartın ay satırı) `tillRows`'tan; ay başlığında ayrı tek satır: "Eski kasadan içe aktarılan: N gün, X ₺ (ay rakamına
   ayrıca girmez; ay rakamı Satışlar'dan)". Kurallar `src/lib/kasa-gunden-gune.ts`; testler `tests/kasa-modpos-gunleri.test.ts`

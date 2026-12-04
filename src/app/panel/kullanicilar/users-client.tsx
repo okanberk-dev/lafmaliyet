@@ -26,7 +26,7 @@ import { ASIL_EPOSTA_SABIT, ASIL_YONETICI, YONETICI_KONSOLDA, YONETICI_ROLU_KAPA
 import { ROLE_ORDER, ROLES, type Role } from "@/lib/constants";
 import { num } from "@/lib/format";
 import { PASSWORD_MIN, passwordProblem } from "@/lib/password-rules";
-import { ACCOUNTANT_ROLE_HINT, ADMIN_ROLE_HINT, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, MANAGER_ROLE_HINT, ROLE_PERMISSIONS, STAFF_ROLE_HINT } from "@/lib/roles";
+import { ADMIN_ROLE_HINT, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, MANAGER_ROLE_HINT, RETIRED_ROLE_REFUSAL, ROLE_PERMISSIONS, STAFF_ROLE_HINT, type AssignableRole } from "@/lib/roles";
 import { isStepUpError, needsStepUp, STEP_UP_REQUIRED, stepUpChanges, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import { cn } from "@/lib/utils";
 import { createAccessLink } from "@/server/actions/invites";
@@ -201,7 +201,7 @@ export function UsersEditor({
   emailConfigured: boolean;
   loginUrl: string;
   branches?: readonly UserBranchOption[];
-  /** Zorunluluk açık (ADMIN_2FA_REQUIRED=1; src/lib/admin-security.ts): hedef yönetici, müdür ya da muhasebeciyse sıfırlama penceresi kurulum ekranını söyler */
+  /** Zorunluluk açık (ADMIN_2FA_REQUIRED=1; src/lib/admin-security.ts): hedef yönetici ya da müdürse sıfırlama penceresi kurulum ekranını söyler */
   twoFactorRequired?: boolean;
   /**
    * Yönetim konsolunun Yöneticiler sekmesi (yalnız sayfayı açan asıl yöneticiyse; başkasına null): yönetici satırlarında
@@ -257,8 +257,8 @@ function UsersList({
 }) {
   /**
    * Yönetici satırı herkese (asıl yönetici dahil) salt okunur: yönetici hesaplarını yalnız asıl yönetici Yönetim
-   * konsolunda yönetir (docs/ROLLER.md › Yönetici hesapları; sunucu aynı kuralı denetler). Müdür, muhasebeci ve
-   * personel satırları bugünkü gibi
+   * konsolunda yönetir (docs/ROLLER.md › Yönetici hesapları; sunucu aynı kuralı denetler). Müdür ve personel satırları
+   * bugünkü gibi
    */
   const guardedRow = (u: UserRow) => u.role === "admin";
   const [editing, setEditing] = useState<UserRow | "new" | null>(null);
@@ -414,7 +414,7 @@ function UsersList({
                       </span>
                       <span className="block text-[13px] wrap-anywhere text-ink-mute">{u.email}</span>
                       <span className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                        <Badge tone={u.role === "admin" ? "solid" : "gray"}>{ROLES[u.role]}</Badge>
+                        <Badge tone={u.role === "admin" ? "solid" : "gray"}>{roleLabel(u.role)}</Badge>
                         {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
                         <BranchBadge user={u} />
                         <StatusBadge user={u} />
@@ -473,7 +473,7 @@ function UsersList({
                         </TD>
                         <TD>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge tone={u.role === "admin" ? "solid" : "gray"}>{ROLES[u.role]}</Badge>
+                            <Badge tone={u.role === "admin" ? "solid" : "gray"}>{roleLabel(u.role)}</Badge>
                             {u.anaAdmin ? <Badge tone="violet">{ASIL_YONETICI}</Badge> : null}
                             <BranchBadge user={u} />
                           </div>
@@ -689,12 +689,18 @@ function RowActions({
 
 // ---------------------------------------------------------------- Ortak form parçaları
 
-const ROLE_OPTIONS: { value: Role; label: string; hint: string }[] = [
+/** Verilebilen roller (src/lib/roles.ts › ASSIGNABLE_ROLES); muhasebeci 4 Aralık 2026'da kaldırıldı, seçenek değil */
+const ROLE_OPTIONS: { value: AssignableRole; label: string; hint: string }[] = [
   { value: "staff", label: ROLES.staff, hint: STAFF_ROLE_HINT },
   { value: "manager", label: ROLES.manager, hint: MANAGER_ROLE_HINT },
-  { value: "accountant", label: ROLES.accountant, hint: ACCOUNTANT_ROLE_HINT },
   { value: "admin", label: ROLES.admin, hint: ADMIN_ROLE_HINT },
 ];
+
+/** Listedeki rol adı: kaldırılan rolün eski hesabı (muhasebeci, pasif) "kaldırıldı" notuyla */
+const roleLabel = (role: Role) => (isRetiredRole(role) ? `${ROLES[role]} (kaldırıldı)` : ROLES[role]);
+
+/** Kaldırılan rolün eski hesabını düzenlerken: yeni bir rol seçilmeden kayıt olmaz (sunucu da reddeder) */
+const RETIRED_ROLE_TEXT = "Hesap pasif ve oturum açamaz. Kaydetmek için yeni bir rol seçin ya da hesabı olduğu gibi bırakın.";
 
 /** Büyük, dokunması kolay seçenek kartları (radyo grubu) */
 function ChoiceCards<T extends string>({
@@ -858,7 +864,7 @@ const NEW_IDS = { name: "nu-n", email: "nu-e", password: "nu-p" } as const;
 function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | null; onClose: () => void; onCreated: (info: AccessInfo) => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("staff");
+  const [role, setRole] = useState<AssignableRole>("staff");
   const [branchId, setBranchId] = useState("");
   const [mode, setMode] = useState<Mode>("password");
   // Pencere açılınca hazır, okunur güçlü parola: yönetici olduğu gibi kullanabilir ya da değiştirebilir
@@ -1103,12 +1109,15 @@ function UserDialog({
     const found = validateUser({ name, email, password, needPassword: false });
     setErrors(found);
     if (focusFirst(found, EDIT_IDS)) return;
+    // Kaldırılan rolün (muhasebeci) eski hesabı: yeni bir rol seçilmeden kaydedilmez (sunucu da reddeder)
+    if (isRetiredRole(role)) return void toast.error(RETIRED_ROLE_REFUSAL);
+    const nextRole = role as AssignableRole;
     await stepUp.guard(
       asksPassword ? stepUpText({ kind: "save", user, changes: stepUpChanges(change), name, email }) : null,
       async (confirm) => {
         setBusy(true);
         try {
-          return await saveUser({ id: user.id, name, email, role, active, branchId: hasBranch(role) ? branchId || null : null, password: password || undefined, seen }, confirm);
+          return await saveUser({ id: user.id, name, email, role: nextRole, active, branchId: hasBranch(nextRole) ? branchId || null : null, password: password || undefined, seen }, confirm);
         } finally {
           setBusy(false);
         }
@@ -1216,7 +1225,7 @@ function UserDialog({
   const confirmText: Record<Confirm, { title: string; description: string; label: string }> = {
     "2fa": {
       title: "İki adımlı doğrulama sıfırlansın mı?",
-      // Parola istemeyen sıfırlama (müdür, muhasebeci, personel): zorunluluk açıkken müdür ve muhasebeci kurulum ekranına gider
+      // Parola istemeyen sıfırlama (müdür, personel): zorunluluk açıkken müdür kurulum ekranına gider
       description: twoFactorResetTextFor(user.role, twoFactorRequired),
       label: "Sıfırla",
     },
@@ -1277,6 +1286,7 @@ function UserDialog({
           <fieldset>
             <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Rol</legend>
             {/* Yöneticilik burada verilmez: Yönetim konsolunda, yalnız asıl yönetici (sunucu da reddeder) */}
+            {isRetiredRole(role) ? <Notice tone="neutral" size="sm" className="mb-2" title="Muhasebeci rolü kaldırıldı" text={RETIRED_ROLE_TEXT} /> : null}
             <ChoiceCards name="u-role" value={role} onChange={setRole} options={ROLE_OPTIONS} disabled={(v) => v === "admin"} />
             <p className="mt-1.5">
               <KonsolNotu konsolUrl={konsolUrl} text={YONETICI_ROLU_KAPALI} />
@@ -1399,16 +1409,16 @@ function Mark({ on, label }: { on: boolean; label: string }) {
   );
 }
 
-/** `twoFactorRequired`: zorunluluk açık (yalnız ADMIN_2FA_REQUIRED=1 iken; yönetici, müdür, muhasebecide; src/lib/admin-security.ts) */
+/** `twoFactorRequired`: zorunluluk açık (yalnız ADMIN_2FA_REQUIRED=1 iken; yönetici ve müdürde; src/lib/admin-security.ts) */
 export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: boolean }) {
   return (
     <Card>
       <CardHeader
         icon={<ShieldCheck />}
         title="Roller"
-        description={`Her kullanıcının tek rolü vardır. Yetkiler hem menüde hem sunucuda denetlenir. Müdür yalnız şubesini görür (şubesi zorunlu); muhasebeci salt okur, hiçbir kaydı değiştiremez. Yönetici hesaplarını yalnız asıl yönetici Yönetim konsolunda açar ve yönetir.${
+        description={`Her kullanıcının tek rolü vardır. Yetkiler hem menüde hem sunucuda denetlenir. Müdür yalnız şubesini görür (şubesi zorunlu). Yönetici hesaplarını yalnız asıl yönetici Yönetim konsolunda açar ve yönetir.${
           twoFactorRequired
-            ? " Yönetici, müdür ve muhasebeci hesaplarında iki adımlı doğrulama zorunludur: kurmamış kişi girişten sonra kurulum ekranına gider."
+            ? " Yönetici ve müdür hesaplarında iki adımlı doğrulama zorunludur: kurmamış kişi girişten sonra kurulum ekranına gider."
             : " İki adımlı doğrulama herkeste isteğe bağlıdır."
         }`}
       />

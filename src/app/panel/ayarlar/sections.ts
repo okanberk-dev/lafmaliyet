@@ -26,8 +26,8 @@ export const SETTINGS_SECTIONS = [
   { id: "stok", label: "Stok değerleme", icon: Layers },
   // Beyan edilmiş ayı kapatma ve kapalı döneme düşen kayıtlar (docs/DONEM-KAPANISI.md)
   { id: "donem", label: "Dönem kapanışı", icon: LockKeyhole },
-  // Muhasebeciye aylık paket (.xlsx) ve ay kapanış e-postası (docs/MUHASEBE-PAKETI.md)
-  { id: "muhasebe", label: "Muhasebeci paketi", icon: FileArchive },
+  // Aylık muhasebe paketi (.xlsx) indirmesi (docs/MUHASEBE-PAKETI.md); muhasebeciye e-posta 4 Aralık 2026'da kaldırıldı
+  { id: "muhasebe", label: "Muhasebe paketi", icon: FileArchive },
   { id: "kategoriler", label: "Kategoriler", icon: Tags },
   { id: "gecmis", label: "İşlem geçmişi", icon: History },
   // Zamanlanmış işlerin (Paraşüt eşitlemesi, sabah işi) son çalışması; uyarılar buraya getirir
