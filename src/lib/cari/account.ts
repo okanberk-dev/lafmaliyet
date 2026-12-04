@@ -12,6 +12,7 @@
 import { dateTR, tl } from "../format";
 import { addDays, daysBetween } from "../reminders";
 import { coveredByAllocations, EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod, type InvoicePaidVia } from "./balance";
+import { kurus } from "../money";
 
 // ---------------------------------------------------------------- Türler
 
@@ -336,7 +337,7 @@ export function paidInMonthOf(events: readonly PaymentEvent[], month: string): {
     amount += e.amount;
     count++;
   }
-  return { amount: Math.round(amount * 100) / 100, count };
+  return { amount: kurus(amount), count };
 }
 
 /** Son ödeme günü ve o günün toplamı */

@@ -23,6 +23,7 @@ import { MONTH_NAMES } from "./constants";
 import { money } from "./format";
 import { posFromOf, type PosFroms } from "./pos/tills";
 import { addDays, dayAblativeTR, dayLocativeTR, monthEnd } from "./reminders";
+import { kurus } from "./money";
 
 /** Ay bilgisine giden alanlar (kasa raporundan bunlar okunur) */
 export interface TillRow {
@@ -81,7 +82,7 @@ export function dayVatOf(rows: readonly TillRow[]): NonNullable<TillMonth["dayVa
       known.vat += v.reduce((a, x) => a + x.vat, 0);
     } else days.push(rev);
   }
-  return { known: { days: known.days, revenue: r2(known.revenue), base: r2(known.base), vat: r2(known.vat) }, days };
+  return { known: { days: known.days, revenue: kurus(known.revenue), base: kurus(known.base), vat: kurus(known.vat) }, days };
 }
 
 /**
@@ -149,7 +150,6 @@ export interface MonthEntry {
 
 export const MONTH_FIELDS: readonly MonthField[] = ["openDays", "posRevenue", "discounts", "offRevenue", "cardShare"];
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Kasanın açılışı (tillMonths / partialStart `openedOn`): şubenin açılış günü (YYYY-MM-DD); `true` açılış günü
@@ -281,13 +281,13 @@ export function tillMonths(
     const closed: string[] = [];
     const missFrom = searchFrom === null ? null : searchFrom > from ? searchFrom : from;
     if (missFrom !== null) for (let d = missFrom; d <= to; d = addDays(d, 1)) if (!have.has(d)) (shut?.has(d) && !sold.has(d) ? closed : missing).push(d);
-    const sum = (xs: TillRow[], f: (r: TillRow) => number) => r2(xs.reduce((a, r) => a + f(r), 0));
+    const sum = (xs: TillRow[], f: (r: TillRow) => number) => kurus(xs.reduce((a, r) => a + f(r), 0));
     // Ciro = Z toplamı − Z toplamının içindeki ödenmez / ikram (src/lib/cash-revenue.ts; ödenmez ciroya girmez:
     // docs/KASA-RAPORU.md › Ciro ve ödenmez). Ödeme dökümü kanıtlamayan günde Z toplamı olduğu gibi kalır
     const revenues = list.map((r) => dayRevenue({ zTotal: r.zTotal, offRevenue: r.offRevenue ?? null, payments: r.payments ?? null }));
     const zTotalSum = sum(list, (r) => r.zTotal);
-    const offInPos = r2(revenues.reduce((a, d) => a + d.offInZTotal, 0));
-    const posRevenue = r2(zTotalSum - offInPos);
+    const offInPos = kurus(revenues.reduce((a, d) => a + d.offInZTotal, 0));
+    const posRevenue = kurus(zTotalSum - offInPos);
     const disc = list.filter((r) => r.discounts != null);
     // AsilPOS'un satırlarında zaten düşülmüş indirim: AsilPOS'un şubesinin satış sayılan günleri (rapor ya da gün sonu)
     const asilposDisc = froms
@@ -482,7 +482,7 @@ export function resolveBranchMonths(
 function combineMonths(month: string, parts: readonly [string, Month][], till: TillMonth | undefined, kasaDays: TillMonth | undefined): Month {
   const ms = parts.map(([, m]) => m);
   // Tek şubede değer olduğu gibi kalır; toplamda kuruşa yuvarlanır
-  const total = (xs: number[]) => (xs.length === 1 ? xs[0] : r2(xs.reduce((a, v) => a + v, 0)));
+  const total = (xs: number[]) => (xs.length === 1 ? xs[0] : kurus(xs.reduce((a, v) => a + v, 0)));
   const sources = {} as Record<MonthField, FieldSource>;
   for (const f of MONTH_FIELDS) {
     const of = ms.map((m) => m.sources?.[f] ?? "none");
@@ -538,7 +538,7 @@ export function asilposListPart(m: Pick<Month, "month" | "kasa">, asilposFrom: s
 export function listDiscount(discount: number, asilpos: AsilposListPart | null): number {
   if (!asilpos) return discount;
   if (asilpos.whole) return 0;
-  return Math.max(0, r2(discount - asilpos.inLines));
+  return Math.max(0, kurus(discount - asilpos.inLines));
 }
 
 /**
@@ -551,7 +551,7 @@ export function listDiscountOf(info: Month | undefined, froms: PosFroms | null):
   if (!info) return 0;
   if (info.byBranch) {
     const parts = Object.entries(info.byBranch).map(([id, m]) => listDiscount(m.discounts, asilposListPart(m, posFromOf(froms, id))));
-    return r2(parts.reduce((a, v) => a + v, 0));
+    return kurus(parts.reduce((a, v) => a + v, 0));
   }
   const only = Object.values(froms ?? {}).reduce<string | null>((a, d) => (a === null || d < a ? d : a), null);
   return listDiscount(info.discounts, asilposListPart(info, only));

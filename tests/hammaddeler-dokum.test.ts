@@ -27,7 +27,7 @@ function itemsOf(ds: Dataset): DokumIngredient[] {
 }
 
 test("Hammadde kartı: aktif malzemeler kategori kategori, toplam kartın sayısı; pasifler ayrı ve toplama girmez", () => {
-  // Excel'de pasif malzeme yok: birini pasife alıp ayrı bölümde göründüğünü de dene
+  // Başlangıç verisinde pasif malzeme yok: birini pasife alıp ayrı bölümde göründüğünü de dene
   const ds: Dataset = { ...base, ingredients: base.ingredients.map((i, n) => (n === 0 ? { ...i, active: false } : i)) };
   const items = itemsOf(ds);
   const active = items.filter((i) => i.active);
@@ -51,7 +51,7 @@ test("Tahmini değer kartı: aktif tahmini malzemeler tek tek, kategori altında
   const items = itemsOf(base);
   const active = items.filter((i) => i.active);
   const estimates = active.filter((i) => i.isEstimate);
-  assert.ok(estimates.length > 0, "Excel verisinde tahmini malzeme var");
+  assert.ok(estimates.length > 0, "başlangıç verisinde tahmini malzeme var");
   const b = ingredientBreakdowns(items);
   assert.equal(groupsSum(b.estimates), estimates.length);
   const rows = b.estimates.flatMap((g) => g.rows);

@@ -64,6 +64,24 @@ ve ürün maliyeti içgörüleri çıkmaz, kasa satırlarından çıkanlar ve sa
 (hızlı açılsın): yalnız kasa satırlarından çıkan içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) gösterir; ürün maliyeti, zayi ve
 personel / ciro Genel bakış'ta.
 
+## Günlük özet (yapay zekâ, AI1 Katman 2; 4 Aralık 2026)
+
+- **Ne:** Genel bakış'taki İçgörüler kartının üstünde, gün ve kapsam ("Tümü", Tuzla, Marina) başına bir kez yazılan 3-4 cümlelik
+  sade Türkçe sabah özeti ("Günün özeti · yapay zekâ, yalnız aşağıdaki notlardan yazdı"). Bugün'ün kısa kartında yoktur.
+- **Nasıl:** kapsamın bugünkü özeti yoksa Genel bakış sayfası gönderildikten **sonra** (`after`) bir kez yazılır ve saklanır
+  (`integration_state` › `icgoru.ozet`, kapsam → gün, metin); sonraki açılışta görünür. Gün içinde içgörüler değişse de yeniden
+  yazılmaz; ertesi gün yenisi yazılır. Sayfa beklemez, hata sayfayı etkilemez (sunucu günlüğü `[icgoru-ozeti]`).
+- **Model ve maliyet:** en küçük yeterli model, **Claude Haiku 5.5** (`claude-haiku-5-5`; girdi 0,10 $, çıktı 0,50 $ / milyon token).
+  Bir özet ≈ 1.000 girdi + 150 çıktı token ≈ 0,0002 $; üç kapsam × 30 gün ≈ 0,02 $ / ay. **Aylık sınır 1 $** (`INSIGHT_SUMMARY_MONTHLY_USD`):
+  dolunca o ay özet yazılmaz, kurallı içgörüler sürer. Günlük çağrı sınırı 8 (kapsamlar ve hatalı denemeler için). Her çağrı
+  `ai_calls`'a `ozet` türüyle maliyet satırı olarak düşer (istem ve yanıt yazılmaz).
+- **Giden veri:** yalnız içgörülerin başlığı, rakamı, nedeni ve önemi (en çok 8 not) ve kapsamın adı; bağlantı, kimlik, kişi adı,
+  maaş ya da ham kasa satırı gitmez. İstem modeli yalnız verilen rakamları kullanmaya bağlar. ElevenLabs kullanılmaz.
+- **Kapatmak:** Ayarlar › Fotoğraftan okuma › **İçgörü özeti** (varsayılan açık; okuma kapalıyken de yazılmaz). Anahtar
+  (`ANTHROPIC_API_KEY`) yoksa yazılmaz.
+- **Kod:** saf kurallar `src/lib/icgoru-ozeti.ts`, okuma/yazma `src/server/icgoru-ozeti.ts`, çağrı `src/server/ai/claude.ts ›
+  extractSummary`; testler `tests/icgoru-ozeti.test.ts`, `tests/icgoru-ozeti-db.test.ts` (sahte istemci, ağ yok).
+
 ## Boş durumlar
 
 - Kasa satırı var ama eşiği geçen bir şey yok: "Şu an öne çıkan bir değişiklik yok: son günler öncekilerle benzer."
@@ -72,5 +90,5 @@ personel / ciro Genel bakış'ta.
 
 ## Sonraki (bu belgenin dışında)
 
-Katman 2 (günde bir kez Anthropic ile 3–4 cümlelik sabah özeti, aylık harcama sınırı, Asistan'a "bugünün içgörüleri") ve nakit akışı
-uyarısı, tükenenler, saat saat yoğunluk içgörüleri bu işe girmedi.
+Katman 2'nin günlük özeti yukarıda (4 Aralık 2026). Kalan: Asistan'a "bugünün içgörüleri" sorusu, nakit akışı uyarısı,
+tükenenler ve saat saat yoğunluk içgörüleri.

@@ -449,7 +449,7 @@ test("zayi ve ikram: önceki dört haftanın ortalamasının 1,5 katı ve en az 
   assert.equal(wasteItem({ week: W44, entries: lastWeekWaste })!.detail, `Malzeme maliyeti · önceki 4 haftada kayıt yok · en çok Latte M: 180${NB}₺`);
 });
 
-test("zayi maliyeti motorun kuralıyla: bir ayın kayıtlarının toplamı wasteSummary'ninkiyle aynı (Excel verisi)", () => {
+test("zayi maliyeti motorun kuralıyla: bir ayın kayıtlarının toplamı wasteSummary'ninkiyle aynı (başlangıç verisi)", () => {
   const data: SeedData = JSON.parse(readFileSync(join(__dirname, "..", "tests/fixtures/baslangic/veri.json"), "utf8"));
   const base = datasetFromSeed(data);
   const product = base.products.find((p) => p.name === "Latte")!;

@@ -3,6 +3,8 @@
 // Çalıştırma: npx tsx --test tests/donem-kapanisi.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import {
@@ -17,6 +19,8 @@ import {
   monthLastDay,
   monthTitle,
   parseClosedPeriods,
+  sealRounding,
+  sealTotal,
   periodStateOf,
   prevMonth,
   redateLots,
@@ -150,4 +154,35 @@ test("FIFO partileri faturanın hesap gününe göre", () => {
     "bekleyen faturanın partisi çıkmalı, alınanınki karar gününe taşınmalı",
   );
   assert.equal(redateLots(lots, new Map()), lots, "taşınan fatura yoksa aynı dizi");
+});
+
+// ---------------------------------------------------------------- EX1 PR 11d: mührün yuvarlama kuralı
+
+test("mühür (EX1 PR 11d): yeni mühür kurus'la ve yuvarlama: 2; alanı olmayan eski mühür eski düz yuvarlamayla karşılaştırılır", () => {
+  // Yarım kuruş: 1,005 düz Math.round'da 1,00, kurus'ta 1,01
+  assert.equal(sealTotal(1.005, 1), 1);
+  assert.equal(sealTotal(1.005, 2), 1.01);
+  assert.equal(sealTotal(-0.125, 1), -0.12);
+  assert.equal(sealTotal(-0.125, 2), -0.13);
+  // Kayıtlı değer: yuvarlama alanı korunur, başka değer düşer
+  const p = parseClosedPeriods({
+    months: {
+      "2026-10": { at: "2026-11-02T08:00:00Z", by: "Ali", check: { invoices: 1, invoiceTotal: 1, expenses: 0, expenseTotal: 0 } },
+      "2026-11": { at: "2026-12-02T08:00:00Z", by: "Ali", check: { invoices: 1, invoiceTotal: 1.01, expenses: 0, expenseTotal: 0, yuvarlama: 2 } },
+      "2026-09": { at: "2026-10-02T08:00:00Z", by: "Ali", check: { invoices: 1, invoiceTotal: 1, expenses: 0, expenseTotal: 0, yuvarlama: 3 } },
+    },
+  });
+  assert.equal(sealRounding(p.months["2026-10"].check), 1, "eski mühür");
+  assert.equal(sealRounding(p.months["2026-11"].check), 2, "yeni mühür");
+  assert.equal(sealRounding(p.months["2026-09"].check), 1, "bilinmeyen değer eski sayılır");
+  assert.equal(p.months["2026-09"].check?.yuvarlama, undefined);
+  // Aynı fatura (1,005 ₺): eski mühür bugün de eski kuralla hesaplanınca tutar; yeni kuralla hesaplansaydı yalancı uyarı
+  const today = (y: 1 | 2) => ({ invoices: 1, invoiceTotal: sealTotal(1.005, y), expenses: 0, expenseTotal: 0, ...(y === 2 ? { yuvarlama: 2 as const } : {}) });
+  assert.equal(checkDrift(p.months["2026-10"].check, today(sealRounding(p.months["2026-10"].check))), null, "eski mühür: uyarı yok");
+  assert.equal(checkDrift(p.months["2026-11"].check, today(sealRounding(p.months["2026-11"].check))), null, "yeni mühür: uyarı yok");
+  assert.match(checkDrift(p.months["2026-10"].check, today(2)) ?? "", /Kapanıştan sonra değişti/, "kural karışsaydı yalancı uyarı çıkardı");
+  // Sunucu: mühürleme varsayılan kural 2; Ayarlar eski mührü kendi kuralıyla okur
+  const server = readFileSync(join(__dirname, "..", "src/server/closed-period.ts"), "utf8");
+  assert.match(server, /periodCheckOf\(db: Reader, month: string, p: ClosedPeriods, yuvarlama: 1 \| 2 = 2\)/);
+  assert.match(readFileSync(join(__dirname, "..", "src/app/panel/ayarlar/period-card.tsx"), "utf8"), /periodCheckOf\(db, m, p, sealRounding\(p\.months\[m\]\?\.check\)\)/);
 });

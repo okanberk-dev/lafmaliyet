@@ -56,6 +56,7 @@ import { loadBranchSiteSales } from "@/server/site-sales/sync";
 import { loadAsilposIkram } from "./asilpos-ikram";
 import { loadBranchDailySales, loadBranchDayReports, loadBranchPanelWaste } from "./stock-sources";
 import { loadLedgerInflows } from "./stok-defteri-giris";
+import { loadEntryMoves } from "./stok-girisleri";
 
 /**
  * Sürekli stok defterinin okuyucusu (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md). Defter yalnız kendi
@@ -191,14 +192,16 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
   const through = current ? periodEnd(current, now) : null;
   const run = current && opening && through && opts.moves !== false && through >= current.startsOn ? { current, through } : null;
   const branchRow = branch ?? branches.find((b) => b.id === branchId) ?? null;
-  const [flows, inflows] = run
+  const [flows, inflows, entries] = run
     ? await Promise.all([
         loadLedgerOutflows({ branch: branchRow, branchId, startsOn: run.current.startsOn, to: run.through, switchDay, model }),
         loadLedgerInflows({ branchId, startsOn: run.current.startsOn, to: run.through, open: run.current.status === "acik", setting: setting.value.invoiceToStock }),
+        // ST1-4: elle mal girişi ve düzeltme (iptal edilmemiş)
+        loadEntryMoves(branchId, run.current.startsOn, run.through),
       ])
-    : [null, null];
+    : [null, null, null];
   // Çıkışlar ve girişler tek hareket kümesi: FIFO yürüyüşü hepsini tarih sırasıyla (aynı gün girişler önce) yürür
-  const moves = flows && inflows ? mergeMoves(flows.moves, inflows.moves) : new Map<number, LedgerMoveInput[]>();
+  const moves = flows && inflows ? mergeMoves(flows.moves, inflows.moves, entries ?? new Map()) : new Map<number, LedgerMoveInput[]>();
   const units = new Map<number, Unit>(model.ds.ingredients.map((i) => [i.id, i.unit]));
   const lines = opening ? onHand(opening, moves, (id) => units.get(id)) : [];
   const tracked = new Set(opening?.lines.map((l) => l.ingredientId) ?? []);

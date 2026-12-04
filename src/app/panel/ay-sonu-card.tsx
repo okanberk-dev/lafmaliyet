@@ -33,9 +33,23 @@ import { cn } from "@/lib/utils";
  *
  * `role`: uyarıların ve satırların bağlantıları rolün açabildiği ekranlara süzülür (muhasebeci açamayacağı ekrana
  * bağlantı görmez; src/lib/roles.ts › openableHref). `place`: Gelir-gider'de "Gelir-gider'de aç" bağlantısı yok (zaten
- * oradayız). Çapa `#ay-sonu-tahmini` (zil ve haftalık özet buraya bağlanır)
+ * oradayız). Çapa `#ay-sonu-tahmini` (zil ve haftalık özet buraya bağlanır). `actions`: başlığın sağındaki düğme;
+ * sayfa yalnız yöneticiye "Hedef kâr" düğmesini (§9, ./ay-sonu-hedef.tsx) verir. Hedef satırı herkese görünür
+ * (muhasebeciye düğmesiz)
  */
-export function AySonuCard({ data: a, role, place, className }: { data: AySonu; role: Role; place: "genel-bakis" | "gelir-gider"; className?: string }) {
+export function AySonuCard({
+  data: a,
+  role,
+  place,
+  actions,
+  className,
+}: {
+  data: AySonu;
+  role: Role;
+  place: "genel-bakis" | "gelir-gider";
+  actions?: ReactNode;
+  className?: string;
+}) {
   const openable = (href: string) => openableHref(role, href);
   const header = aySonuHeader(a);
   const blocks = aySonuBlocks(a);
@@ -66,6 +80,7 @@ export function AySonuCard({ data: a, role, place, className }: { data: AySonu; 
           </span>
         }
         description={header.description}
+        actions={actions}
       />
       <CardContent className="space-y-3">
         {top.map((n) => (

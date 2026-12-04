@@ -21,7 +21,9 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
 
 - **Hangi ay kapanır:** yalnız bitmiş ay (iş günü 05:00'te döner; içinde bulunulan ay ve sonrası kapanmaz). Kapalı aylar
   `integration_state`'te (`donem.kapali`): ay → kapanış anı, kapatan, kapanıştaki **sağlama** (ayın fatura sayısı ve
-  ödenecek toplamı, harcama sayısı ve toplamı).
+  ödenecek toplamı, harcama sayısı ve toplamı). 4 Aralık 2026'dan (EX1 PR 11d) yeni mühürde toplamlar `money.ts › kurus` ile
+  yuvarlanır ve mühür `yuvarlama: 2` taşır; alanı olmayan eski mühür bugün de eski düz yuvarlamayla hesaplanıp karşılaştırılır,
+  böylece yalnız kural değişti diye "Kapanıştan sonra değişti" uyarısı çıkmaz.
 - **Bekleyen kayıt:** belgenin tarihi kapalı aydaysa ve kayıt panelde kapanış anından sonra açıldıysa (`created_at`),
   karar verilene kadar bekler. Kapanıştan önce açılmış kayıt ayın rakamındadır. Anı okunamayan kayıt tutucu davranır
   (bekler).

@@ -2,6 +2,7 @@ import { money } from "@/lib/format";
 
 import { asilposRecipient } from "./cash-moves";
 import type { PosDayPush, PosRefund } from "./day";
+import { kurus } from "../money";
 
 /**
  * AsilPOS gün sonunun Faz 2 ayrıntısı (23 Kasım 2026; docs/ASILPOS.md › Faz 2 alanları): yöneticinin Kasa gün görünümü
@@ -31,8 +32,7 @@ export interface AsilposDayDetail {
   correction: string | null;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
-const sum = (xs: readonly number[]) => r2(xs.reduce((a, v) => a + v, 0));
+const sum = (xs: readonly number[]) => kurus(xs.reduce((a, v) => a + v, 0));
 
 /** Düzeltmenin metni (yeniden açılış ya da kapandıktan sonra sayım) */
 export function correctionText(c: NonNullable<PosDayPush["correction"]>): string {

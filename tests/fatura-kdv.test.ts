@@ -66,15 +66,15 @@ test("alış KDV'si: KDV toplamı (tevkifat dahil), yoksa ödenecek − (tutar �
   // ÖİV'li fatura (ödenecek KDV'den fazlasını taşır): KDV toplamı yine geçerli
   assert.equal(purchaseVat({ amount: 1_000, discount: 0, payable: 1_275, vat: 200 }), 200);
   assert.equal(purchaseWithheld({ amount: 1_000, discount: 0, payable: 1_275, vat: 200 }), 0);
-  // Excel'den gelen faturalarda vat sütunu yok (0); KDV ödenecek ile net farkından
-  const excelInv = ds.invoices.find((i) => i.payable - (i.amount - i.discount) > 1)!;
-  assert.ok(excelInv);
-  assert.ok(purchaseVat(excelInv) > 0);
-  assert.equal(purchaseWithheld(excelInv), 0);
+  // İçe aktarılmış faturalarda vat sütunu yok (0); KDV ödenecek ile net farkından
+  const kayit = ds.invoices.find((i) => i.payable - (i.amount - i.discount) > 1)!;
+  assert.ok(kayit);
+  assert.ok(purchaseVat(kayit) > 0);
+  assert.equal(purchaseWithheld(kayit), 0);
 });
 
 test("Paraşüt bağı çözülen kayıt: tutar, iskonto ya da ödenecek değişince eski KDV silinir, olmayan KDV-2 çıkmaz", () => {
-  // Excel kaydı Paraşüt'e bağlandı (eşitleme vat 2.000 yazdı), fatura Paraşüt'te iptal edildi: retire bağı çözdü, vat kaldı
+  // İçe aktarılmış kayıt Paraşüt'e bağlandı (eşitleme vat 2.000 yazdı), fatura Paraşüt'te iptal edildi: retire bağı çözdü, vat kaldı
   const retired = { date: "2026-10-10", invoiceNo: "ABC2026000000001", amount: 10_000, discount: 0, payable: 12_000, vat: 2_000, source: "excel", externalId: null };
   assert.equal(isParasutLinked(retired), false);
   // saveInvoice'un bağsız dalı: formdaki alanlar yazılır, tutarlar değiştiyse vat 0

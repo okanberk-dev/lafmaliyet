@@ -1,4 +1,4 @@
-// Zam uyarısı: fiyatı artan hammaddeler ve kârı düşen ürünler. Excel verisinin üzerine küçük fiyat değişiklikleri.
+// Zam uyarısı: fiyatı artan hammaddeler ve kârı düşen ürünler. Başlangıç verisinin üzerine küçük fiyat değişiklikleri.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -53,7 +53,7 @@ test("zam: penceredeki değişiklik eski fiyatla karşılaştırılır; değişm
   // %5'in altındaki değişiklik zam sayılmaz
   const small = withPrices({ [milk.id]: milk.packagePrice * 1.03 });
   assert.equal(ingredientChanges(small.ingredients, [...history.slice(0, 2), row(milk.id, milk.packagePrice * 1.03, 1000, "2026-10-15T09:00:00.000Z")], SINCE).length, 0);
-  // Bütün geçmiş pencerede: tek satır (ör. yalnız Excel aktarımı) değişiklik değildir, iki satırda ilki başlangıçtır
+  // Bütün geçmiş pencerede: tek satır (ör. yalnız ilk veri aktarımı) değişiklik değildir, iki satırda ilki başlangıçtır
   assert.equal(ingredientChanges(now.ingredients, [row(milk.id, 60, 1000, "2026-10-01T09:00:00.000Z")], SINCE).length, 0);
   assert.equal(ingredientChanges(now.ingredients, [row(milk.id, 50, 1000, "2026-10-01T09:00:00.000Z"), row(milk.id, 60, 1000, "2026-10-15T09:00:00.000Z")], SINCE)[0].pct.toFixed(2), "0.20");
   // Su ve buz su faturasından hesaplanır, geçmişi zam sayılmaz

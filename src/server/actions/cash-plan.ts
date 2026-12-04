@@ -13,6 +13,7 @@ import { getDb, schema as s } from "@/server/db";
 
 import { logActivity } from "./log";
 import { attempt, zMoney } from "./util";
+import { kurus } from "@/lib/money";
 
 /**
  * Nakit planının ayarını satır kilidiyle değiştirir (aynı anda iki kayıt birbirinin alanını silmesin). Kayıttaki eski
@@ -36,7 +37,7 @@ export async function saveCashBalance(amount: number | null) {
   return attempt(async () => {
     const me = await requireAdmin();
     const value = zBalance.parse(amount);
-    const rounded = value === null ? null : Math.round(value * 100) / 100;
+    const rounded = value === null ? null : kurus(value);
     await updateState((st) => ({ ...st, balance: rounded, balanceDate: rounded === null ? null : todayTR(), balanceBy: rounded === null ? null : me.name }));
     await logActivity(me, "Nakit planı: bakiye", rounded === null ? "kaldırıldı" : money(rounded));
     refresh();
