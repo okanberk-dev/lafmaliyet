@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.39.1 (4 Aralık 2026)
+
+**Genel bakış daha hızlı açılır**
+- Genel bakış, bir şube seçiliyken nakit planı için o şubenin bütün verisini ikinci kez okumuyor; kritik stok ve onay bekleyen fiyatlar da sayfanın geri kalanıyla aynı anda okunuyor. Rakamlar aynı.
+
 ## 0.39.0 (4 Aralık 2026)
 
 **Asistanın onay kartı para etkisini gösteriyor**

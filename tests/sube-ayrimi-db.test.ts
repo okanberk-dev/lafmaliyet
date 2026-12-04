@@ -718,6 +718,16 @@ describe("şube ayrımı doğrulaması: Marina seçiliyken Tuzla'nın verisi hi�
         await signIn(seed.users.admin, "marina");
         const branch = await loadAreaCashPlan(await area("nakit"));
         assert.ok(branch.flow, "şube kipi");
+        // Genel bakış şubenin önceden okunmuş modelini ve ödemelerini verir (G1): sonuç aynı; başka şubenin verisi kullanılmaz
+        {
+          const { loadModel } = await import("../src/server/data/dataset");
+          const { loadUpcoming } = await import("../src/server/notify/digest");
+          const [model, upcoming] = await Promise.all([loadModel(), loadUpcoming(undefined, { branch: "marina" })]);
+          const reused = await loadAreaCashPlan(await area("nakit"), { own: { scope: "marina", model, upcoming } });
+          assert.deepEqual(JSON.parse(JSON.stringify({ v: reused.view, f: reused.flow })), JSON.parse(JSON.stringify({ v: branch.view, f: branch.flow })));
+          const other = await loadAreaCashPlan(await area("nakit"), { own: { scope: "tuzla", model, upcoming } });
+          assert.deepEqual(JSON.parse(JSON.stringify(other.view)), JSON.parse(JSON.stringify(branch.view)), "kapsamı farklı olan yok sayılır");
+        }
         const lines = branch.view.plan.weeks.flatMap((w) => w.lines);
         assert.deepEqual(lines.filter((l) => l.kind === "sgk" || /^(kdv|vergi|damga)/.test(l.key) || rems.some((r) => l.key.startsWith(`reminder:${r.id}@`))), []);
         assert.equal(tzLeaks(branch.flow), null, "İşletme geneli satırında KDV ve SGK hatırlatıcısı yok (tutarları 919xx)");

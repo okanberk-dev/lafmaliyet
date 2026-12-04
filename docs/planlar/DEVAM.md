@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## G1-1 (4 Aralık 2026): Genel bakış hızı (dal g1-genel-bakis, 0.39.1)
+
+`src/app/panel/page.tsx`: `loadStockAlert` ve `pendingHoldSummary` baştan başlar; nakit planına `own: { scope, model, upcoming }`
+(yalnız alan seçili şubeyse; ödemeler yalnız Ödemeler alanı da aynıysa). `loadAreaCashPlan` `own.scope === area` ise yeniden
+okumaz. Testler: `nakit-plani`, `sube-rapor` kaynak kalıpları, `sube-ayrimi-db` eşitlik. Sıradaki: ürün kartı, Ayarlar.
+
 ## G1 (4 Aralık 2026): hız ölçümü (dal g1-hiz-olcumu)
 
 Yalnız belge: [HIZ-OLCUMU.md](HIZ-OLCUMU.md). Vercel Observability'den (27 Kas – 4 Ara) rota başına p50/p95 ve sayı; soğuk başlangıç
