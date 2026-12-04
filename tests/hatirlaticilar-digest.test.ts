@@ -11,11 +11,13 @@ import { digestSummary, type UpcomingItem } from "../src/lib/reminders";
 import {
   APP_URL,
   collectDigestExtras,
+  DIGEST_EXTRA_KEYS,
   DIGEST_EXTRA_MS,
   emailLayout,
   esc,
   FONT,
   invoiceNewsOf,
+  mergeGroupExtras,
   renderDigest,
   renderSystemAlert,
   type DigestBox,
@@ -345,7 +347,7 @@ test("ek kutular: verilmezse ya da boşsa e-posta kutusuz hâliyle birebir aynı
       for (const pr of [null, prices]) {
         for (const sys of [null, system]) {
           const before = renderDigest(r, "2026-10-22", inv, pr, sys);
-          for (const ex of [undefined, null, {}, { commission: null, kontrol: null, forecast: null }, empty.extras]) {
+          for (const ex of [undefined, null, {}, { commission: null, kontrol: null, approvals: null, staffDocs: null }, empty.extras]) {
             assert.deepEqual(renderDigest(r, "2026-10-22", inv, pr, sys, ex), before);
           }
         }
@@ -390,8 +392,8 @@ test("kabuk: başta ortada şirketin logosu (bir kez, alt metinli, ölçülü, p
   assert.ok(at > r.html.indexOf("display:none;max-height:0") && at < r.html.indexOf('class="em-card"'));
 });
 
-test("ek kutular: gövde sırası sistem, ödemeler, faturalar, kontrol bekleyen, fiyat onayı, komisyon, kontrol, zam, karaoke, düğme", () => {
-  const all = renderDigest(rows, "2026-10-22", { ...invoices, priceHolds: holds(1).priceHolds }, prices, system, { commission: com, kontrol: kon, forecast: fc });
+test("ek kutular: gövde sırası sistem, ödemeler, faturalar, kontrol bekleyen, fiyat onayı, komisyon, kontrol, onay kutusu, zam, düğme", () => {
+  const all = renderDigest(rows, "2026-10-22", { ...invoices, priceHolds: holds(1).priceHolds }, prices, system, { commission: com, kontrol: kon, approvals: fc });
   const marks = [
     "Sistem uyarıları · 2",
     "Gecikenler · 1",
@@ -401,14 +403,14 @@ test("ek kutular: gövde sırası sistem, ödemeler, faturalar, kontrol bekleyen
     "hammadde fiyatı onay bekliyor (",
     ">Komisyon ve hakediş</div>",
     ">Kontrol listeleri · 21 Ekim Salı</div>",
-    "Hammadde zamları · 1",
     ">Karaoke</div>",
+    "Hammadde zamları · 1",
     ">Panelde aç</a>",
   ];
   const at = marks.map((m) => all.html.indexOf(m));
   assert.ok(at.every((i) => i > 0), JSON.stringify(at));
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  const textMarks = ["Sistem uyarıları (2)", "Gecikenler (1)", "Paraşüt'ten gelen yeni faturalar (2)", "1 fatura kontrol bekliyor:", "2 hammadde fiyatı onay bekliyor (", "Komisyon ve hakediş", "Kontrol listeleri · 21 Ekim Salı", "Hammadde zamları (1)", "Karaoke", "Panelde aç:"];
+  const textMarks = ["Sistem uyarıları (2)", "Gecikenler (1)", "Paraşüt'ten gelen yeni faturalar (2)", "1 fatura kontrol bekliyor:", "2 hammadde fiyatı onay bekliyor (", "Komisyon ve hakediş", "Kontrol listeleri · 21 Ekim Salı", "Karaoke", "Hammadde zamları (1)", "Panelde aç:"];
   const tat = textMarks.map((m) => all.text.indexOf(m));
   assert.ok(tat.every((i) => i > 0), JSON.stringify(tat));
   assert.deepEqual([...tat].sort((a, b) => a - b), tat);
@@ -446,7 +448,7 @@ test("ek kutu bağlantısı yalnız panel yolu: fotoğraf, Blob ya da dış adre
 
 test("konu sırası (R11): ödeme, sistem uyarısı, eşitleme hatası, sabah özeti; ek parçalar hep aynı sırada (fatura, fiyat onayı, zam, komisyon, kontrol)", () => {
   const withHolds: DigestInvoices = { ...invoices, priceHolds: holds(1).priceHolds };
-  const full = { commission: com, kontrol: kon, forecast: fc };
+  const full = { commission: com, kontrol: kon };
   // 1. Ödeme
   assert.equal(subj(one, null, null, null, { commission: com }), "Ödeme hatırlatması: 1 bugün · Hakediş gecikti: Pluxee (Ekim)");
   assert.equal(
@@ -474,9 +476,9 @@ test("konu sırası (R11): ödeme, sistem uyarısı, eşitleme hatası, sabah ö
   assert.equal(subj([], null, prices, null, { commission: com, kontrol: kon }), "Sabah özeti: Hakediş gecikti: Pluxee (Ekim) · 1 hammaddeye zam · dünkü kapanış listesi eksik");
   // Eski onay bekleyen fiyat konuya girmez, kutunun parçası girer
   assert.equal(subj([], holds(0), null, null, { kontrol: kon }), "Sabah özeti: dünkü kapanış listesi eksik");
-  // 5. Yalnız zam ya da hiçbir şey; tahmin konuya girmez
-  assert.equal(subj([], null, prices, null, { forecast: fc }), "Sabah özeti: 1 hammaddeye zam");
-  assert.equal(subj([], null, null, null, { forecast: fc }), "Sabah özeti: bugün yeni bir şey yok");
+  // 5. Yalnız zam ya da hiçbir şey
+  assert.equal(subj([], null, prices, null, {}), "Sabah özeti: 1 hammaddeye zam");
+  assert.equal(subj([], null, null, null, {}), "Sabah özeti: bugün yeni bir şey yok");
   // Konu parçası olmayan kutu konuya girmez
   assert.equal(subj([], null, prices, null, { commission: { ...com, subjectPart: null } }), "Sabah özeti: 1 hammaddeye zam");
   assert.equal(subj(one, null, null, null, { commission: { ...com, subjectPart: null } }), "Ödeme hatırlatması: 1 bugün");
@@ -540,9 +542,6 @@ test("başlığı ya da konu parçası olmayan kutu tek içerikse e-posta 'yeni 
   assert.deepEqual(mail({ commission: comBare }, prices), { subject: "Sabah özeti: 1 hammaddeye zam", h1: "1 hammaddenin fiyatı arttı", pre: "1 hammaddenin fiyatı arttı" });
   assert.equal(mail({ commission: comNoHead }, prices).h1, "1 hammaddenin fiyatı arttı");
   assert.equal(renderDigest(one, "2026-10-23", null, null, null, { commission: comBare }).subject, "Ödeme hatırlatması: 1 bugün");
-  // Tahmin kutusu yine hiçbir şey söylemez
-  assert.deepEqual(mail({ forecast: fc }), { subject: "Sabah özeti: bugün yeni bir şey yok", h1: "Bugün yeni bir şey yok", pre: "Bugün yeni bir şey yok" });
-  assert.deepEqual(mail({ forecast: { ...fc, title: "Tahmin", subjectPart: "tahmin", headline: "Tahmin başlığı" } }), mail({}));
 
   // Bildirimdeki ve önizlemedeki özet satırı: parçası olmayan haber kutusu adıyla (tek haberse "Bugün: ." olmasın)
   const r = await collectDigestExtras(
@@ -574,11 +573,11 @@ test("ek kutuların toplanması: aynı anda, her biri en çok 4 sn; hata ve sür
         },
       },
       { key: "kontrol", news: true, load: async () => Promise.reject(new Error("tablo yok")) },
-      { key: "forecast", news: false, load: async () => ({ box: fc, logKeys: [] }) },
+      { key: "approvals", news: false, load: async () => ({ box: fc, logKeys: [] }) },
     ];
     const r = await collectDigestExtras(sources, "2026-10-23", { preview: true });
     assert.deepEqual(seen, [["2026-10-23", { preview: true }]]);
-    assert.deepEqual(Object.keys(r.extras), ["commission", "forecast"]);
+    assert.deepEqual(Object.keys(r.extras), ["commission", "approvals"]);
     assert.equal(r.news, true);
     assert.deepEqual(r.logKeys, ["komisyon:gecikti:pluxee:2026-10"]);
     assert.deepEqual(r.parts, ["Hakediş gecikti: Pluxee (Ekim)"]);
@@ -597,7 +596,7 @@ test("ek kutuların toplanması: aynı anda, her biri en çok 4 sn; hata ve sür
             throw new Error("zaman uyumlu");
           },
         },
-        { key: "forecast", news: false, load: async () => null },
+        { key: "approvals", news: false, load: async () => null },
       ],
       "2026-10-23",
       { preview: false },
@@ -718,4 +717,20 @@ test("sabah e-postası seçiciden bağımsız: gönderim (sabah işi ve şimdi g
   // Şimdi gönder sabah işiyle aynı yoldan
   const now = actions.slice(actions.indexOf("export async function runDigestNow"));
   assert.match(now, /const r = await runReminderDigest\("manual"\);/);
+});
+
+test("birden çok şubeli alıcı grubu: bütün kutular birleşir (personel belgeleri dahil; L9 öncesi düşüyordu)", () => {
+  const box = (title: string, text: string): DigestBox => ({ title, lines: [{ text }], href: "/panel", link: "Aç", subjectPart: title.toLowerCase(), headline: null });
+  const r1 = { extras: { staffDocs: box("Belgeler", "Ayşe: hijyen belgesi bitti"), kontrol: box("Kontrol", "Tuzla eksik") }, news: true, logKeys: ["belge:1:2026-12-04:bitti"], parts: ["belgeler"] };
+  const r2 = { extras: { staffDocs: box("Belgeler (2)", "Can: sağlık raporu 30 gün"), approvals: box("Onay", "1 istek") }, news: true, logKeys: ["belge:2:2027-01-03:30"], parts: ["belgeler", "onay"] };
+  const r3 = { extras: {}, news: false, logKeys: [], parts: [] };
+  assert.deepEqual([...DIGEST_EXTRA_KEYS].sort(), ["approvals", "commission", "kontrol", "staffDocs"], "her ek kutu anahtarı birleşmede");
+  const m = mergeGroupExtras([r1, r2, r3]);
+  assert.deepEqual(m.extras.staffDocs?.lines.map((l) => l.text), ["Ayşe: hijyen belgesi bitti", "Can: sağlık raporu 30 gün"]);
+  assert.equal(m.extras.staffDocs?.title, "Belgeler", "başlık ilk şubeninki");
+  assert.deepEqual(Object.keys(m.extras).sort(), ["approvals", "kontrol", "staffDocs"]);
+  assert.equal(m.news, true);
+  assert.deepEqual(m.logKeys, ["belge:1:2026-12-04:bitti", "belge:2:2027-01-03:30"]);
+  assert.deepEqual(m.parts, ["belgeler", "onay"]);
+  assert.equal(mergeGroupExtras([r1]), r1, "tek şube olduğu gibi");
 });
