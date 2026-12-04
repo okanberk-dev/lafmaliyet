@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.30.1 (4 Aralık 2026)
+
+**Kasa, tedarikçi hesabı ve harcamalarda kuruş yuvarlaması tek kurala bağlandı**
+- Kasa raporu, devir, kasadan çıkanlar, tedarikçi hesabı, faturalar ve nakit planındaki tutarlar artık panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır (yarım kuruş sıfırdan uzağa). Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
+
 ## 0.30.0 (3 Aralık 2026)
 
 **Fiyatlar: Marina'nın fiyatlarını olduğu gibi sabitleme**

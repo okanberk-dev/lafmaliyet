@@ -39,6 +39,7 @@ import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
 import { switchDayOf } from "@/server/pos/tills";
 import { staffDayOpen } from "@/server/photo-read/rules";
+import { kurus } from "@/lib/money";
 
 /*
  * Kasadan çıkan istekleri ve fotoğraf kaldırmanın okuyucuları (docs/KASA-RAPORU.md › Kasadan çıkan: kapanmış gün,
@@ -437,7 +438,7 @@ async function cashOutCard(
         photo: l.photoId !== null,
         subject: l.id === p.cashOutId,
       })),
-      totals: { now: nowTotal, after: Math.round(after * 100) / 100 },
+      totals: { now: nowTotal, after: kurus(after) },
       duplicates,
       flags: cashOutFlags({ op: p.op, line: subjectLine, dayClosed: !dayOpen, reportDiff: report?.cashDiff ?? null }),
       monthWarning: expenseDay && expenseDay.slice(0, 7) < thisMonth ? `Gider ${monthGenitiveTR(expenseDay.slice(0, 7))} kaydına yazılır; o ayın kârı değişir` : null,
