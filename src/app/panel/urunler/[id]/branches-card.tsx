@@ -12,6 +12,7 @@ import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { BOUND_BRANCHES_TEXT, boundBranchesListedText } from "@/lib/menu/branches";
 import { effectiveFromText, effectiveText, type BranchPriceRule, type SlotPrices } from "@/lib/prices/branch";
+import { pinnedOnAddText as pinnedText } from "@/lib/prices/pin";
 import { fromMinor } from "@/lib/site-menu/slot";
 import { cancelPanelBranchPriceRow, setProductBranch, setProductCustomerMenu } from "@/server/actions/sale-item-branches";
 
@@ -80,7 +81,11 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
     start(async () => {
       const res = await setProductBranch({ productId: info.productId, branchId: b.id, onMenu });
       if (!res.ok) return void toast.error(res.error);
-      if (res.data.changed) toast.success(onMenu ? `${info.name} ${b.name} menüsüne eklendi` : `${info.name} ${b.name} menüsünden çıkarıldı`);
+      if (res.data.changed) {
+        toast.success(onMenu ? `${info.name} ${b.name} menüsüne eklendi` : `${info.name} ${b.name} menüsünden çıkarıldı`, {
+          description: res.data.pinned ? pinnedText(b.name, res.data.pinned) : undefined,
+        });
+      }
     });
   }
 

@@ -1072,6 +1072,17 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   kartının "Sitede aç ve bağla"sı kapalı ve nedeni yazılı; aynı adlı bağsız kalemi karma şubesinde olan yeni ürün de
   sitede açılmaz. İkisi de siteye istek gitmeden reddeder (önce açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz
   bırakır, site eşitlemesi onu karma kasasına da getirirdi).
+- **Başka şubeye eklerken fiyat şubenin kendi satırına (P5-Ş1, 4 Aralık 2026):** bağsız ürün başka bir açık şubede
+  satılırken bir şubenin menüsüne alınınca (Satıldığı şubeler'in anahtarı, Menüde'nin "Bu şubede satılsın", yeni boyun
+  var olan kaleme girmesi) o şubenin bugünkü fiyatı aynı işlemde **kendi fiyat satırına** yazılır
+  (`sale_item_branch_prices`, `source = 'panel'`, an eklemenin anı, Kim "Ad (şubeye eklenirken)"; siteye gitmez). Fiyat
+  değişmez (tabanın değeri, `pinRow`); yalnız ürünün satış fiyatı (taban) sonra değişince bu şubeninki onunla değişmez,
+  şubeler aynı taban üzerinden birbirine bağlanmaz. Kendi geçerli fiyatı olan şubeye (çıkarılıp yeniden eklenen) ve
+  ürünün ilk şubesine (yeni ürün, şubesiz ürünün ilk şubesi) yazılmaz; "tabana dön" satırlı şube yeniden eklenince
+  bugünkü taban kendi satırına geçer. Bildirim ve İşlem geçmişi fiyatı söyler ("… · fiyatı şubenin kendi fiyatı oldu:
+  200 ₺ (değişmedi)"). **Bağlı** üründe şube eklemek P10'un fiyat bağı kuralıyla ([SITE-MENU.md](SITE-MENU.md) › Fiyat
+  bağı kuralı): Tuzla satmazken öbür şubelerin kendi fiyatı şart; Tuzla satarken eklenen şube Tuzla'yı izler, sabitlemek
+  Fiyatlar › Şube fiyatı › "Bugünkü fiyatları bu şubeye sabitle" (siteye yazım; burada kendiliğinden yapılmaz).
 - **Ürün kartı › Satıldığı şubeler:** şube şube menüde mi, müşteri menüsünde mi, şubedeki fiyat. **Bağsız** üründe
   şubenin menüsüne alma ya da çıkarma (satır silinmez, `on_menu = false`: kasa "kaldırıldı"yı okur) ve **şube fiyatı**
   buradan, yalnız panelde (`sale_item_branch_prices`, `source = 'panel'`; Tuzla dahil her şube). **Bağlı** üründe salt

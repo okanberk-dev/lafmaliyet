@@ -281,7 +281,7 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
     const t3 = await askMenu(KEY_T);
     c = await counters();
     const off = await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: false });
-    assert.deepEqual(off, { ok: true, data: { changed: true, branch: "Marina" } });
+    assert.deepEqual(off, { ok: true, data: { changed: true, branch: "Marina", pinned: null } });
     assert.deepEqual(await counters(), { ...c, marina: c.marina + 1 });
     assert.deepEqual((await memberRows(item)).map((r) => [r.branchId, r.onMenu]), [["marina", false], ["tuzla", true]]);
     const m2 = (await askMenu(KEY_M)).body!.items![0];
@@ -289,7 +289,7 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
     assert.equal((await askMenu(KEY_T)).text, t3.text);
     assert.deepEqual((await logs("Ürün şubenin menüsünden çıkarıldı")).map((x) => [x.detail, x.branchId]), [["Mocha · Marina", "marina"]]);
     // Aynı değer yeniden: hiçbir şey yazılmaz
-    assert.deepEqual(await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: false }), { ok: true, data: { changed: false, branch: "Marina" } });
+    assert.deepEqual(await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: false }), { ok: true, data: { changed: false, branch: "Marina", pinned: null } });
     assert.deepEqual(await counters(), { ...c, marina: c.marina + 1 });
     // Sitesiz şubeye ekleme: o şubenin işareti
     assert.equal((await branchActions.setProductBranch({ productId: m, branchId: "kadikoy", onMenu: true })).ok, true);
@@ -570,6 +570,54 @@ describe("hangi şubede satılacak: veritabanında", { skip: !SERVER_URL && "SUB
     assert.equal((await priceActions.undoBranchPin({ branch: "marina" })).ok, false, "ikinci kez geri alınmaz");
     assert.deepEqual((await logs("Şube fiyatı sabitlemesi geri alındı")).map((l) => l.branchId), ["marina"]);
   });
+  test("P5-Ş1: başka şubede satılan ürünü şubeye eklemek bugünkü fiyatı o şubenin kendi satırına yazar; fiyat değişmez, taban değişince şube kalır", async () => {
+    await newProduct({ name: "Mocha", size: "M", price: 200, branches: ["tuzla"] });
+    await newProduct({ name: "Mocha", size: "L", price: 220, branches: ["tuzla"] });
+    const m = (await productId("Mocha", "M"))!;
+    const item = await itemOf(m);
+    await setKip("marina", "karma");
+    await setKip("tuzla", "karma");
+    const priceRows = async () =>
+      (await db.select().from(s.saleItemBranchPrices).where(eq(s.saleItemBranchPrices.saleItemId, item))).map((r) => [r.branchId, r.priceMinor, r.priceMinorL, r.source, r.createdBy]);
+    const priceAt = async (key: string) => {
+      const i = (await askMenu(key)).body!.items!.find((x) => x.id === String(item));
+      return i ? [i.priceMinor, i.priceMinorL] : null;
+    };
+    assert.deepEqual(await priceRows(), [], "yeni ürünün ilk şubesine satır yazılmaz");
+    assert.equal(await priceAt(KEY_M), null, "Marina'da yok");
+    const c = await counters();
+    const add = await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: true });
+    assert.deepEqual(add, { ok: true, data: { changed: true, branch: "Marina", pinned: { M: 200, L: 220 } } });
+    assert.deepEqual(await priceRows(), [["marina", 20000, 22000, "panel", `${me.name} (şubeye eklenirken)`]], "Marina'nın kendi satırı, tabanın değeriyle");
+    assert.deepEqual(await counters(), { ...c, marina: c.marina + 1 }, "yalnız Marina'nın işareti (Tuzla'nın satırı yok)");
+    assert.deepEqual(await priceAt(KEY_M), [20000, 22000], "Marina tabanla aynı fiyattan satar: fiyat değişmedi");
+    assert.match((await logs("Ürün şubenin menüsüne eklendi"))[0].detail ?? "", /^Mocha · Marina · fiyatı şubenin kendi fiyatı oldu: 200\s₺ \/ 220\s₺ \(değişmedi\)$/);
+    // Taban (Tuzla'nın kullandığı ürün fiyatı) değişir: Marina kalır
+    const up = await priceActions.applyBulkPrices({ items: [{ productId: m, from: 200, to: 250 }], note: "deneme" });
+    assert.equal(up.ok, true, JSON.stringify(up));
+    assert.deepEqual(await priceAt(KEY_T), [25000, 22000]);
+    assert.deepEqual(await priceAt(KEY_M), [20000, 22000], "Marina tabanı izlemez");
+    // Çıkar ve yeniden ekle: kendi fiyatı zaten var, yeni satır yazılmaz
+    assert.equal((await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: false })).ok, true);
+    const again = await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: true });
+    assert.deepEqual(again, { ok: true, data: { changed: true, branch: "Marina", pinned: null } });
+    assert.equal((await priceRows()).length, 1);
+    assert.deepEqual(await priceAt(KEY_M), [20000, 22000]);
+    // Tabanı izleyen satırı olan şube ("tabana dön"): yeniden eklenince bugünkü taban kendi satırına
+    await new Promise((r) => setTimeout(r, 1100));
+    assert.equal((await branchActions.setPanelBranchPrice({ saleItemId: item, branchId: "marina", effectiveFrom: new Date().toISOString(), base: true, immediate: true })).ok, true);
+    assert.deepEqual(await priceAt(KEY_M), [25000, 22000], "tabana döndü");
+    assert.equal((await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: false })).ok, true);
+    const back = await branchActions.setProductBranch({ productId: m, branchId: "marina", onMenu: true });
+    assert.deepEqual(back.ok && back.data.pinned, { M: 250, L: 220 });
+    assert.deepEqual(await priceAt(KEY_M), [25000, 22000], "fiyat değişmedi");
+    const up2 = await priceActions.applyBulkPrices({ items: [{ productId: m, from: 250, to: 260 }], note: "deneme" });
+    assert.equal(up2.ok, true, JSON.stringify(up2));
+    assert.deepEqual(await priceAt(KEY_M), [25000, 22000], "yeniden eklenen Marina da tabanı izlemez");
+    assert.deepEqual(await priceAt(KEY_T), [26000, 22000]);
+    assert.deepEqual(warns, []);
+  });
+
   test("sabitleme: şubenin menüsünden kaldırılmış kalem yazılmaz; arşivlenen kalem geri almayı açık tutmaz", async () => {
     await newProduct({ name: "Filtre", size: "M", price: 120, branches: ["tuzla", "marina"] });
     await newProduct({ name: "Kurabiye", size: "M", price: 60, branches: ["tuzla", "marina"] });

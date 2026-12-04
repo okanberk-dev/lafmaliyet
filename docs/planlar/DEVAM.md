@@ -9,7 +9,7 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
-## Muhasebeci kaldırıldı (4 Aralık 2026): dal muhasebeci-kaldir, 0.46.0, göç 0120
+## Muhasebeci kaldırıldı (4 Aralık 2026): dal muhasebeci-kaldir, 0.49.0, göç 0120
 
 Sahibin kararı: "Sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır." Rol değeri (`accountant`) veritabanında ve
 `users_role_ck`'de kalır; `src/lib/roles.ts` › `RETIRED_ROLES` / `isRetiredRole` / `ASSIGNABLE_ROLES` / `RETIRED_ROLE_REFUSAL`.
@@ -24,6 +24,27 @@ günlük işin `muhasebe` adımı (adı `job-health.ts`'te eski çalışmalar i�
 Testler: `tests/muhasebeci-kaldirildi.test.ts`, `tests/muhasebeci-kaldirildi-db.test.ts` (`MUHASEBECI_TEST_DATABASE_URL`);
 `muhasebeci-salt-okunur` ve `muhasebeci-ekran-db` silindi. Ekranlardaki `isReadOnly` / `readOnly` dalları yerinde (ölü ama
 zararsız; ayrı sadeleştirme işi). Kasa deposunda muhasebeci yok.
+
+## P5-Ş1: başka şubeye eklerken fiyat şube satırına (4 Aralık 2026; dal p5-s1-sube-fiyati, 0.48.0)
+
+`kasa-guncelleme-kucukler`'in üstünde. #319 "P10 fiyat bağı kuralı bunu karşılıyor" demişti: bağlı üründe doğru (Tuzla satmazken
+ekleme öbür şubelerin kendi fiyatını ister), ama **bağsız üründe** kural yoktu: başka şubede satılan bağsız ürünü bir şubeye eklemek
+(`setSaleItemBranches`: Satıldığı şubeler, Menüde "Bu şubede satılsın", yeni boyun var olan kaleme girmesi) şubeyi tabana bağlıyordu;
+GEÇİŞ Tuzla'dan sonra Tuzla'nın panel ürünleri böyle çoğalacaktı. Şimdi `pinOpenedBranches` aynı işlemde açılan şubeye `pinRow` satırı
+yazar (an eklemenin anı, `source = 'panel'`, Kim `pinOnAddActor`); ilk şubeye ve kendi fiyatı olan şubeye yazmaz. Siteye istek yok,
+fiyat değişmez. Eylem `pinned` döner (bildirim, işlem geçmişi). Bağlı üründe Tuzla satarken eklenen şubenin kendiliğinden
+sabitlenmesi bilerek yapılmadı (siteye şube fiyatı yazımı olurdu); yolu Fiyatlar › Şube fiyatı › Sabitleme. Test
+`tests/hangi-subede-db.test.ts` (P5-Ş1), sonuç biçimi `urun-karti-menu-db`.
+
+## #358/#359 incelemesinin küçükleri (4 Aralık 2026; dal kasa-guncelleme-kucukler, 0.47.0)
+
+main'den (0.46.0 başka oturumda). Saf `src/lib/asilpos/kasa-guncelleme.ts`: `kurulumlariEsle` (şube başına en son görülen güncel,
+eşitlikte küçük kimlik; öbürleri `eski`), `islemHedefi` (listede + şubeyle eşleşmiş + güncel; değilse cümle), `sabitlenebilirSurumler`
+(kasadakinden eski yok: kasa `api/_kontrol.ts` "eski sürüme bu yoldan inilmez"), `simdiGuncelleMetni().baslik`, `yenilemeli` (409, 404,
+zaman aşımı), kodsuz 404 → `UC_YOK_METNI`. Eylemler `hedefKasa` ile önce Merkez'in listesini okur (yalnız `kind === "fiziksel"` şubeler,
+sayfayla aynı), istemcinin `ad`/`surum`'u kalktı (günlükteki ad sunucudan). Bilinen sınır: eşleme yalnız şube koduyla; başka işletme
+Merkez'de aynı kodu kullanırsa bizim şubeye eşlenir (dışarıya satışta kod öneki gerekir; ASILPOS.md). Getir: 0.28 → 0.29 (kasa #285),
+karta "kasadaki değerin yerine geçer", ASILPOS.md'ye ayrı panel notu. Test `tests/kasa-guncelleme.test.ts`.
 
 ## PS2-Getir panel payı (4 Aralık 2026; dal ps2-getir-panel, 0.45.0)
 

@@ -4,13 +4,27 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.46.0 (4 Aralık 2026)
+## 0.49.0 (4 Aralık 2026)
 
 **Muhasebeci erişimi kaldırıldı**
 - Muhasebeci erişimi kaldırıldı: panel artık muhasebeciye açılmıyor. Yeni hesaba "Muhasebeci" rolü verilemiyor, Kullanıcılar ve Yönetim konsolunda bu seçenek yok.
 - Var olan muhasebeci hesapları silinmedi: pasif yapıldı ve oturumları kapandı; listede "Muhasebeci (kaldırıldı)" yazar, geçmiş kayıtlar aynen okunur. Böyle bir hesabı kullanmak isterseniz önce yeni bir rol (müdür ya da personel) seçin.
 - Muhasebeciye her ay giden muhasebe paketi e-postası ve muhasebeci alıcıları kaldırıldı; Muhasebe ekranı da kalktı.
 - Muhasebe paketini Ayarlar › Muhasebe paketi'nden kendiniz indirmeye devam edersiniz; Gelir-gider, Paraşüt ve dışa aktarım aynen.
+
+## 0.48.0 (4 Aralık 2026)
+
+**Ürünü başka şubeye eklerken fiyatı o şubede sabit kalır**
+- Yalnız panelde olan bir ürünü başka bir şubenin menüsüne eklediğinizde, o şubedeki bugünkü fiyatı şubenin kendi fiyatı olur. Fiyat değişmez; yalnız ürünün satış fiyatını sonra değiştirdiğinizde eklenen şubenin fiyatı onunla birlikte değişmez.
+- Ekleme bildirimi ve işlem geçmişi bu fiyatı gösterir. Şubede zaten kendi fiyatı varsa ona dokunulmaz.
+
+## 0.47.0 (4 Aralık 2026)
+
+**Kasaların güncellemesinde düzeltmeler**
+- Bir şubede birden çok kasa kaydı varsa yalnız en son görüleni işlem yapılabilir; öbürleri "Eski kurulum" diye düğmesiz görünür. İşlem sunucuda da denetlenir: panelin şubesiyle eşleşmeyen kasaya güncelleme gönderilmez.
+- Onay pencereleri kasanın adını, sürümünü ve son görülme saatini gösterir. Sürüm sabitlemede kasadakinden eski sürümler listelenmez; sabitleme gönderilince satırda "kasa bekleniyor" yazar.
+- İşlem geçmişinde "Güncelleme istendi" yalnız istek gerçekten gönderildiyse yazar. Bir işlem çakışır ya da zaman aşımına uğrarsa liste kendiliğinden yenilenir; AsilPOS Uzaktan güncel değilse bu açıkça söylenir.
+- Getir Yemek kartı, buraya girilen anahtarın kasadaki değerin yerine geçtiğini söyler.
 
 ## 0.45.0 (4 Aralık 2026)
 

@@ -498,6 +498,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     steps: [
       "Yönetim konsolu › Lisans ve güncelleme › Kasaların güncellemesi › kasanın satırı.",
       "Şimdi güncelle: kasa yeni sürümü yalnız gün kapalıyken kurar. Sürümü sabitle: kasa seçilen sürümde kalır; Sabitlemeyi kaldır ile olağan güncellemeye döner.",
+      "Eşleşmemiş kasada ve şubenin eski kurulumunda düğme yoktur; sabitlemeyle kasadakinden eski sürüme inilmez (geri dönüş kasanın Sürüm kartında).",
     ],
     actions: ["kasaSimdiGuncelle", "kasaSurumuSabitle", "kasaSabitlemeyiKaldir"],
   },

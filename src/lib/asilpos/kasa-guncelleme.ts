@@ -86,6 +86,48 @@ export function kurulumSubesi(k: Pick<KasaKurulumu, "sube">, subeler: readonly {
 /** İşlem düğmeleri yalnız lisansı aktif kurulumda (kasa ucu da reddeder: 409 license_inactive) */
 export const lisansAktif = (k: Pick<KasaKurulumu, "lisans">) => k.lisans?.durum === "aktif" && k.lisans?.state === "aktif";
 
+export interface EslenmisKurulum {
+  kurulum: KasaKurulumu;
+  /** Panel şubesinin kimliği; eşleşmeyen kasada null */
+  subeId: string | null;
+  /** Aynı şubede daha yakın zamanda görülmüş başka kurulum var (yedek ya da yeniden kurulum): işlem yapılmaz */
+  eski: boolean;
+}
+
+/**
+ * Kurulumlar panel şubesine eşlenir. Şube başına tek güncel kurulum: en son görülen (eşitse kimliği küçük olan); öbürleri
+ * "eski kurulum" (ekranda düğmesiz, eylemde reddedilir: yanlış kasaya güncelleme ya da sabitleme gitmesin)
+ */
+export function kurulumlariEsle(kurulumlar: readonly KasaKurulumu[], subeler: readonly { id: string }[]): EslenmisKurulum[] {
+  const satirlar = kurulumlar.map((kurulum) => ({ kurulum, subeId: kurulumSubesi(kurulum, subeler), eski: false }));
+  const guncel = new Map<string, KasaKurulumu>();
+  for (const { kurulum: k, subeId } of satirlar) {
+    if (!subeId) continue;
+    const g = guncel.get(subeId);
+    if (!g || (k.lastSeen ?? 0) > (g.lastSeen ?? 0) || ((k.lastSeen ?? 0) === (g.lastSeen ?? 0) && k.id < g.id)) guncel.set(subeId, k);
+  }
+  for (const s of satirlar) s.eski = s.subeId !== null && guncel.get(s.subeId) !== s.kurulum;
+  return satirlar;
+}
+
+/**
+ * Eylemin hedefi sunucuda yeniden denetlenir (istemcinin gönderdiği kurulum kimliğine güvenilmez): kurulum Merkez'in
+ * listesinde olmalı, bir panel şubesiyle eşleşmeli ve o şubenin güncel kurulumu olmalı. Merkez başka işletmelerin
+ * kasalarını da listeler; panel yalnız kendi şubesine eşleşen kasada işlem yapar
+ */
+export function islemHedefi(liste: KasaListesi, kurulumId: string, subeler: readonly { id: string }[]): { ok: true; satir: EslenmisKurulum } | { ok: false; error: string } {
+  const satir = kurulumlariEsle(liste.kurulumlar, subeler).find((s) => s.kurulum.id === kurulumId);
+  if (!satir) return { ok: false, error: "Bu kasa AsilPOS Merkez'in listesinde yok; listeyi yenileyin." };
+  if (satir.subeId === null) return { ok: false, error: "Bu kasa panelde bir şubeyle eşleşmiyor; işlem AsilPOS Merkez'den." };
+  if (satir.eski) return { ok: false, error: "Bu, şubenin eski kurulumu (aynı şubede daha yakın zamanda görülen kasa var); işlem yapılmaz." };
+  return { ok: true, satir };
+}
+
+/** Sabitlenebilecek sürümler: kasadakinden eski sürüme sabitlemeyle inilmez (kasa reddeder; geri dönüş kasanın Sürüm kartında) */
+export function sabitlenebilirSurumler(k: Pick<KasaKurulumu, "build">, surumler: readonly KanalSurumu[]): KanalSurumu[] {
+  return typeof k.build === "number" ? surumler.filter((v) => v.build >= k.build!) : [...surumler];
+}
+
 /** Kasa kanalın son sürümünün gerisinde mi (sabitse sabitlenen sürüm hedeftir; geride sayılmaz) */
 export function geride(k: Pick<KasaKurulumu, "build" | "sabit">, enYeni: KasaListesi["enYeni"]): boolean {
   if (k.sabit || !enYeni || k.build === null || k.build === undefined) return false;
@@ -93,20 +135,22 @@ export function geride(k: Pick<KasaKurulumu, "build" | "sabit">, enYeni: KasaLis
 }
 
 /** "Şimdi güncelle"nin sonucu (kasa ucu `sonuc`): kullanıcıya tek cümle */
-export function simdiGuncelleMetni(r: { sonuc?: unknown; not?: unknown; surum?: unknown }): { ok: boolean; metin: string } {
+export function simdiGuncelleMetni(r: { sonuc?: unknown; not?: unknown; surum?: unknown }): { ok: boolean; metin: string; baslik: string } {
   const not = typeof r.not === "string" && r.not.trim() ? r.not.trim() : null;
   const surum = typeof r.surum === "string" && r.surum.trim() ? r.surum.trim() : null;
+  // İşlem geçmişinin başlığı: "istendi" yalnız kasa ucu isteği gerçekten kaydettiyse
+  const gonderilmedi = "Kasaya güncelleme gönderilmedi (konsol)";
   switch (r.sonuc) {
     case "istendi":
-      return { ok: true, metin: `Güncelleme istendi${surum ? ` (${surum})` : ""}: kasa gün kapalıyken kurar, gün açıksa gün kapanınca.${not ? ` ${not}` : ""}` };
+      return { ok: true, baslik: "Kasaya güncelleme istendi (konsol)", metin: `Güncelleme istendi${surum ? ` (${surum})` : ""}: kasa gün kapalıyken kurar, gün açıksa gün kapanınca.${not ? ` ${not}` : ""}` };
     case "guncel":
-      return { ok: true, metin: "Kasa zaten en güncel sürümde." };
+      return { ok: true, baslik: "Kasa zaten güncel (konsol)", metin: "Kasa zaten en güncel sürümde." };
     case "kip":
-      return { ok: false, metin: not ?? "Kanalın son sürümü bu kasanın menü kipini bilmiyor; gönderilmedi." };
+      return { ok: false, baslik: gonderilmedi, metin: not ?? "Kanalın son sürümü bu kasanın menü kipini bilmiyor; gönderilmedi." };
     case "sabit":
-      return { ok: false, metin: not ?? "Kasanın sürümü sabit; güncellemek için önce sabitlemeyi kaldırın." };
+      return { ok: false, baslik: gonderilmedi, metin: not ?? "Kasanın sürümü sabit; güncellemek için önce sabitlemeyi kaldırın." };
     default:
-      return { ok: false, metin: not ?? "Kasa ucu güncellemeyi göndermedi." };
+      return { ok: false, baslik: gonderilmedi, metin: not ?? "Kasa ucu güncellemeyi göndermedi." };
   }
 }
 
@@ -116,18 +160,28 @@ const HATA_METNI: Record<string, string> = {
   panel_key_invalid: "AsilPOS Uzaktan'daki panel anahtarı geçersiz (bir kasa anahtarıyla aynı).",
   unauthorized: "AsilPOS Uzaktan panelin imzasını kabul etmedi (anahtarlar iki projede aynı mı?).",
   forbidden: "AsilPOS Uzaktan isteği reddetti.",
-  replay: "Bu istek zaten işlendi; listeyi yenileyip yeniden deneyin.",
-  not_found: "Kasa ya da sürüm bulunamadı; listeyi yenileyin.",
+  replay: "Bu istek zaten işlendi; liste yenilendi, denetleyip gerekirse yeniden deneyin.",
+  not_found: "Kasa ya da sürüm bulunamadı; liste yenilendi.",
   license_inactive: "Bu kasanın lisansı aktif değil; işlem yapılmaz (AsilPOS Merkez'de lisans).",
-  pin_changed: "Sabitleme bu arada değişti; listeyi yenileyip yeniden deneyin.",
+  pin_changed: "Sabitleme bu arada değişti; liste yenilendi, yeniden bakıp deneyin.",
   not_pinned: "Bu kasanın sürümü zaten sabit değil.",
 };
+
+export const UC_YOK_METNI = "AsilPOS Uzaktan bu ucu tanımıyor (güncel değil); kasa güncellemesi Uzaktan güncellenince buradan yapılır.";
+
+/**
+ * Hatadan sonra liste yenilensin mi: kasanın durumu ekrandakinden farklı olabilir (409: sabitleme değişti, istek zaten
+ * işlendi, kasa çevrimdışı; 404: kasa ya da sürüm artık yok; zaman aşımı: işlem yapılmış olabilir)
+ */
+export const yenilemeli = (status: number, zamanAsimi = false) => zamanAsimi || status === 409 || status === 404;
 
 /** Ucun hata yanıtından cümle */
 export function kasaUcuHatasi(status: number, body: unknown): string {
   const o = (body && typeof body === "object" ? body : {}) as { error?: unknown; code?: unknown };
   const kod = typeof o.code === "string" ? o.code : "";
   if (HATA_METNI[kod]) return HATA_METNI[kod];
+  // Ucun kendi 404'ü hep `code` taşır (not_found); kodsuz 404 ucun hiç olmadığı eski Uzaktan'dır
+  if (status === 404) return UC_YOK_METNI;
   if (typeof o.error === "string" && o.error.trim()) return o.error.trim().slice(0, 240);
   return `AsilPOS Uzaktan yanıt vermedi (${status || "bağlantı yok"}).`;
 }

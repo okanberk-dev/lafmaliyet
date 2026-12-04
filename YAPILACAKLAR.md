@@ -3,14 +3,22 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
-- **Muhasebeci erişimi kaldırıldı** (4 Aralık; dal `muhasebeci-kaldir`; 0.46.0; göç 0120 yalnız veri): sahibin kararı "Sistemi
+- **Muhasebeci erişimi kaldırıldı** (4 Aralık; dal `muhasebeci-kaldir`; 0.49.0; göç 0120 yalnız veri): sahibin kararı "Sistemi
   muhasebeciye vermek istemiyorum". Rol verilemez, oturumu ve girişi yok, var olan hesaplar pasif (silinmedi); Muhasebe ekranı,
   menüsü, asistan seçeneği, muhasebe paketi e-postası (alıcılar, ay kapanınca gönderim, Şimdi gönder, günlük işin adımı) kalktı;
   paket indirmesi Ayarlar › Muhasebe paketi'nde. [docs/ROLLER.md](docs/ROLLER.md) › Muhasebeci rolü kaldırıldı. Kasada rol yok (kasa
   PR'ı yok). Kalan küçük: ekranlardaki salt okunur dallar (`isReadOnly`, bileşenlerin `readOnly` özelliği) bugün hiçbir oturumda
   açılmıyor; istenirse ayrı bir sadeleştirme PR'ında silinir.
+- **P5-Ş1: başka şubeye eklerken fiyat şube satırına** (4 Aralık; dal `p5-s1-sube-fiyati`, `kasa-guncelleme-kucukler`'in üstünde; 0.48.0):
+  bağsız ürün başka şubede satılırken bir şubeye eklenince o şubenin bugünkü fiyatı aynı işlemde kendi satırına (`sale_item_branch_prices`,
+  panel, Kim "(şubeye eklenirken)"; fiyat değişmez, taban değişince şube kalır). Bağlı üründe P10 kuralı + Sabitleme (siteye yazım
+  kendiliğinden değil). [docs/SUBE.md](docs/SUBE.md) › Hangi şubede satılacak.
+- **#358/#359 incelemesinin küçükleri** (4 Aralık; dal `kasa-guncelleme-kucukler`; 0.47.0): kasa güncellemesinin hedefi sunucuda
+  Merkez'in listesinden denetlenir (yalnız fiziksel şubeyle eşleşen, şubenin en son görülen kurulumu); "Eski kurulum" rozeti, onayda kasa
+  adı ve son görülme, sabitlemede eski sürüm yok ve "kasa bekleniyor", geçmiş başlığı sonuca göre, hatada liste yenilenir, kodsuz 404
+  "Uzaktan bu ucu tanımıyor". Getir: kasa 0.29, kartta "kasadaki değerin yerine geçer", belgeye ayrı panel notu.
 - **PS2-Getir panel payı** (4 Aralık; dal `ps2-getir-panel`, #358'in üstünde; 0.45.0): Şube › Paket servis bağlantıları'nda Getir
-  (iki gizli anahtar; kasa 0.28 ve sonrası alır, sınar, açar). Restoran kimliği Uzaktan'da. [docs/ASILPOS.md](docs/ASILPOS.md) › Getir Yemek.
+  (iki gizli anahtar; kasa 0.29 ve sonrası alır, sınar, açar). Restoran kimliği Uzaktan'da. [docs/ASILPOS.md](docs/ASILPOS.md) › Getir Yemek.
 - **O1: konsoldan kasa güncellemesi** (4 Aralık; dal `o1-kasa-guncelleme`, #357'nin üstünde; 0.44.0): Konsol › Lisans ve güncelleme ›
   Kasaların güncellemesi (Merkez'in satırları, Şimdi güncelle, sürüm sabitle / kaldır), Uzaktan'ın imzalı kasa ucuyla (kasa deposunun #284).
   Yalnız asıl yönetici. [docs/ASILPOS.md](docs/ASILPOS.md) › Konsoldan kasa güncellemesi. Canlıda denetim: konsolda liste geliyor mu

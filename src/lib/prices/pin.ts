@@ -240,3 +240,11 @@ export function mergePinRecord(
     undoneAt: null,
   };
 }
+
+/**
+ * P5-Ş1 (src/server/menu/sale-items.ts › setSaleItemBranches): başka şubede satılan bağsız ürün bir şubeye alınınca o
+ * şubenin bugünkü fiyatı kendi satırına yazılır. Eklemenin bildirimindeki cümle
+ */
+export function pinnedOnAddText(branchName: string, p: SlotPrices): string {
+  return `${branchName} fiyatı ${pinPriceText(p)} olarak şubenin kendi fiyatı oldu (fiyat değişmedi): ürünün satış fiyatı sonra değişince bu şubenin fiyatı onunla değişmez.`;
+}
