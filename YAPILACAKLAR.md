@@ -25,7 +25,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 - **L8: taşıma paketi ve anahtarlar belgesi** (4 Aralık; dal `l8-deploy-belgesi`; yalnız belge): [docs/DEPLOY.md](docs/DEPLOY.md) § 9 — bütün
   ortam değişkenlerinin adları ve kodda nerede kullanıldıkları, Vercel'de var/yok (değer yok), zamanlanmış işler (iki Vercel Cron, bir
   GitHub Actions), Vercel'e özgü özelliklerin taşınabilir karşılığı, sahibin taşıma adımları. Bulgu: e-posta anahtarı Vercel'de küçük
-  harfle (`resend_api_key`); AsilPOS anahtarları hâlâ eski `LAFPOS_*` adlarıyla (L12'den önce yeni adlar eklenmeli).
+  harfle (`resend_api_key`); AsilPOS anahtarları hâlâ eski `LAFPOS_*` adlarıyla (L12'den önce yeni `ASILPOS_*` adları eklenmeli).
 - **L9 küçükleri** (4 Aralık; dal `l9-kucukler`; sürüm artmaz, görünür değişiklik yok): dokuz bayat plan belgesine tarihçe notu
   (SADELESTIRME B), Bugün kartında satış tahmininin ölü satır dalları kaldırıldı (A1'in ilk parçası). İlerleme ve kalanlar
   [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
