@@ -23,6 +23,7 @@ import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-re
 import { andWhere, branchWhere, currentBranchScope, formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
+import { writePosMapping } from "@/server/asilpos/pos-mapping";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
 import { createLinkedProducts } from "@/server/site-menu/link";
 import { lockMenu } from "@/server/site-menu/sync";
@@ -169,25 +170,8 @@ async function writeMatch(
   return others;
 }
 
-/**
- * POS adı hafızasını yazar (anahtar posMatchKey): aynı anahtara düşen eski kayıtlar tek kayıtta birleşir; ürün yoksa ve
- * hizmet değilse hafızadan silinir
- */
-async function writeMapping(tx: Tx, posName: string, productId: number | null, isService: boolean, storedNames: string[], legacy = false) {
-  const key = posMatchKey(posName);
-  const stale = storedNames.filter((n) => n !== key);
-  if (stale.length) await tx.delete(s.posMappings).where(inArray(s.posMappings.posName, stale));
-  // "Eski ürün" kaydı da yazılır: ürünü ve hizmeti yok, işareti var (pos_mappings.legacy); ürün ya da HİZMET seçilince işaret kalkar
-  if (productId || isService || legacy) {
-    const asLegacy = legacy && !productId && !isService;
-    await tx
-      .insert(s.posMappings)
-      .values({ posName: key, productId, isService, legacy: asLegacy, updatedAt: new Date() })
-      .onConflictDoUpdate({ target: s.posMappings.posName, set: { productId, isService, legacy: asLegacy, updatedAt: new Date() } });
-  } else {
-    await tx.delete(s.posMappings).where(eq(s.posMappings.posName, key));
-  }
-}
+/** POS adı hafızası: src/server/asilpos/pos-mapping.ts (Ürünler › Kasada var, panelde yok da yazar) */
+const writeMapping = writePosMapping;
 
 /** Satırı bir ürünle (ya da HİZMET ile) eşleştirir ve POS adını hatırlar. productId null + isService false = eşleşmeyi ve hafızayı kaldırır. */
 export async function setLineMatch(lineId: number, productId: number | null, isService: boolean, applyToSameName = true) {

@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { siteBagli } from "@/lib/branch-features";
 import { branchesAfter, buildListedBody, listedFailureMessage, ownPricedBranches, planListed, SITE_LISTED_PATH, type ListedBody } from "@/lib/site-menu/listed";
 import type { PushFailure } from "@/lib/site-menu/push";
-import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
+import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { UserError } from "@/server/actions/util";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -93,7 +93,7 @@ export async function writeSiteListed(user: { name: string }, input: { productId
   const res = await postListed(secret, body, branchName);
   const answer = parseSiteMenuAnswer(res.json);
   if (!res.ok) {
-    const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json) };
+    const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json), message: errorMessage(res.json) };
     // 409 `stale`: sitede bu arada değişti; yanıttaki kalemin şubeleri panele yazılır (kart güncel durumu görür)
     if (res.status === 409 && failure.error === "stale" && answer?.branches) await storeSiteBranches(siteMenuId, answer.branches);
     throw new UserError(listedFailureMessage(failure, branchName), { cause: failure });
@@ -114,6 +114,6 @@ export async function closeExtraBranch(secret: string, item: SiteMenuItem, branc
   if (res.ok) return { ...item, branches: answer?.branches ?? branchesAfter(item.branches ?? [], branch, false) };
   // Başka bir yazım arada aynısını yaptıysa 409 `stale` güncel şubelerle gelir
   if (res.status === 409 && errorCode(res.json) === "stale" && answer?.branches) return { ...item, branches: answer.branches };
-  const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json) };
+  const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json), message: errorMessage(res.json) };
   throw new UserError(listedFailureMessage(failure, branchName), { cause: failure });
 }

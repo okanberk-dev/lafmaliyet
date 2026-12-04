@@ -280,7 +280,8 @@ test("ürün açma kuralı tek yerde: Yeni ürün ve öneri onayı aynı yardım
   // Ürün tablosuna yazan başka ekleme yok (kopya kod kalmadı)
   assert.doesNotMatch(products, /\.insert\(s\.products\)/);
   assert.doesNotMatch(actions, /\.insert\(s\.products\)/);
-  assert.match(body("approveNewProduct"), /insertProduct\(tx, \{ name, size, categoryId: data\.categoryId, price: data\.price \}, \{ items, note: req\.after\.note, changedBy: me\.name, changedById: me\.id, requestedByName: req\.requestedByName \}\)/);
+  // P3-kalan-b: onay da seçilen şubeleri verir; var olan kaleme giren boy (önerinin öteki boyu) kalemin üyeliğini devralır
+  assert.match(body("approveNewProduct"), /insertProduct\(tx, \{ name, size, categoryId: data\.categoryId, price: data\.price \}, \{ items, note: req\.after\.note, changedBy: me\.name, changedById: me\.id, requestedByName: req\.requestedByName, branches, inheritIfJoined: true \}\)/);
 });
 
 test("öneri ve onay: kilit, durum ve aynı ad + boy yeniden denetlenir; formüller sunucuda; red ürünü açmaz", () => {
@@ -318,7 +319,7 @@ test("onay (denetim E-55): kardeş boy kilit altında aranır, adı ondan; pasif
   assert.match(approve, /inactiveIngredientsIssue\(req\.after\.items\.filter\(\(i\) => found\.some\(\(f\) => f\.id === i\.ingredientId && !f\.active\)\)/);
   assert.match(approve, /const negative = negativeQtyIssue\(line, qty\);\s+if \(negative\) throw new UserError\(negative\);/);
   assert.ok(approve.indexOf("negativeQtyIssue(") < approve.indexOf("insertProduct("), "ürün açılmadan önce");
-  assert.match(approve, /return \{ productId: outcome\.productId, name: outcome\.name \};/);
+  assert.match(approve, /return \{ productId: outcome\.productId, name: outcome\.name, branches: names \};/);
   // Değişiklik önerisinin onayı da eksi miktarı reddeder
   assert.match(body("reviewRecipeChange"), /const negative = negativeQtyIssue\(line, qty\);\s+if \(negative\) throw new UserError\(negative\);/);
   // Onaylar sayfası: kardeş boy ve satır sorunları kartta; Onayla düğmesi engelde kapalı, ad kardeşten salt okunur

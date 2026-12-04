@@ -2,7 +2,7 @@ import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { businessDate, DAY_TURN_HOUR } from "@/lib/cash-report";
 import { ablativeTR, money, timeAblative } from "@/lib/format";
 import { addDays, dayMonthTR, isCalendarDate } from "@/lib/reminders";
-import { pushActor, pushFailureMessage, type PushFailure } from "@/lib/site-menu/push";
+import { pushActor, pushFailureMessage, siteRefusalText, type PushFailure } from "@/lib/site-menu/push";
 import { SITE_MONEY_MAX_MINOR, type SiteBranchPrice, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import type { SiteMarkerKind } from "@/lib/site-menu/view";
@@ -430,6 +430,8 @@ export function branchFailureMessage(failure: PushFailure, consequence: string, 
         : `Bu kalemin şubede aynı anda başka bir fiyatı var; ${consequence}. Önce o satırı iptal edin ya da başka bir an seçin.`;
     }
     if (failure.status === 403) return `Site şube fiyatı yazımını reddetti (panelin anahtarı değil mi?); ${consequence}.`;
+    const refused = siteRefusalText(failure, consequence);
+    if (refused) return refused;
     if (failure.status === 400 && failure.field && BRANCH_FIELD[failure.field]) return `${BRANCH_FIELD[failure.field]}; ${consequence}.`;
   }
   return pushFailureMessage(failure, consequence);

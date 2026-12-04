@@ -52,7 +52,7 @@ test("uç: şube bir kez okunur, ozellikler o şubeden hesaplanır ve yanıta ya
   assert.match(route, /const ozellikler = baglantiOzellikler\(branch\);/);
   assert.doesNotMatch(route, /baglantiOzellikler\([^)]*(sube|searchParams)/);
   // Şube yoksa alan gitmez; yanıtın öbür alanları önce ve aynen
-  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\), \.\.\.\(kimlik \? \{ kimlik \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   // Özet yalnız `out` (bağlantı değerleri); günlük satırı ve rapor ozellikleri bilmez
   const govde = route.slice(route.indexOf("export async function GET"));
   assert.doesNotMatch(govde.slice(0, govde.indexOf("const ozellikler")), /ozellikler|garson/);

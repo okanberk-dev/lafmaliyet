@@ -288,4 +288,88 @@ describe("Yalnız sitede kalemden ürün açma: sahte siteyle", { skip: !SERVER_
     const [p] = await rows("Fıstıklı Kurabiye");
     assert.deepEqual([p.id, p.size, p.price, p.siteMenuId, p.slot], [productId, "Tek", 90, "mnu-0500", "M"]);
   });
+
+  test("HER-ÜRÜN: Hepsini panelde aç ve bağla: liste bir kez çekilir, her kalem sitenin fiyatıyla açılır; açılamayan atlanır, öbürleri açılır", async () => {
+    site.set("mnu-0600", item("mnu-0600", "Medine Tatlısı", { categoryKey: "tatli", categoryLabel: "Tatlılar", priceMinor: 16_000, priceMinorL: 0 }));
+    site.set("mnu-0700", item("mnu-0700", "Banana Smoothie", { priceMinor: 21_000, priceMinorL: 23_000 }));
+    // Önerisi olan kalem (panelde bağsız aynı adlı ürün) ve sitede aynı adlı başka kalemi bağlı olan kalem (iki "Elma")
+    // sunucuda da atlanır: bayat sayfa bunları gönderse de çift ürün açılmaz
+    site.set("mnu-0650", item("mnu-0650", "Portakal Suyu", { priceMinor: 12_000, priceMinorL: 0 }));
+    site.set("mnu-0660", item("mnu-0660", "Elma", { priceMinor: 25_000, priceMinorL: 27_000 }));
+    site.set("mnu-0670", item("mnu-0670", "Elma", { priceMinor: 25_000, priceMinorL: 27_000 }));
+    await db.insert(s.products).values([
+      { categoryId: category, name: "Portakal Suyu", size: "L", price: 120 },
+      { categoryId: category, name: "Apple", size: "M", price: 250, siteMenuId: "mnu-0660", siteMenuSlot: "M" },
+    ]);
+    const stale = await actions.createAllProductsFromSite([
+      { siteMenuId: "mnu-0650", name: "Portakal Suyu", categoryId: category, rows: [{ slot: "M", size: "Tek" }] },
+      { siteMenuId: "mnu-0670", name: "Elma", categoryId: category, rows: [{ slot: "M", size: "M" }, { slot: "L", size: "L" }] },
+    ]);
+    assert.equal(stale.ok, true, JSON.stringify(stale));
+    assert.deepEqual(stale.ok ? stale.data.created : null, []);
+    const staleWhy = stale.ok ? Object.fromEntries(stale.data.skipped.map((x) => [x.siteMenuId, x.reason])) : {};
+    assert.match(staleWhy["mnu-0650"] ?? "", /^önerisi var: Portakal Suyu · L/);
+    assert.match(staleWhy["mnu-0670"] ?? "", /sitede aynı adlı başka kalem \(mnu-0660\) panelde “Apple · M” ürününe bağlı/);
+    assert.equal((await rows("Portakal Suyu")).length, 1, "kopya açılmadı");
+    assert.deepEqual(await rows("Elma"), []);
+    // Bir istekte en çok 10 kalem (ekran parça parça gönderir)
+    const tooMany = await actions.createAllProductsFromSite(
+      Array.from({ length: 11 }, (_, i) => ({ siteMenuId: `mnu-09${String(i).padStart(2, "0")}`, name: `Kalem ${i}`, categoryId: category, rows: [{ slot: "M" as const, size: "Tek" as const }] })),
+    );
+    assert.equal(tooMany.ok, false, JSON.stringify(tooMany));
+    const calls = gets;
+    const res = await actions.createAllProductsFromSite([
+      { siteMenuId: "mnu-0600", name: "Medine Tatlısı", categoryId: category, rows: [{ slot: "M", size: "Tek" }] },
+      // Panelde aynı ad + boy (önceki testte açıldı): atlanır, nedeniyle
+      { siteMenuId: "mnu-0500", name: "Fıstıklı Kurabiye", categoryId: category, rows: [{ slot: "M", size: "Tek" }] },
+      {
+        siteMenuId: "mnu-0700",
+        name: "Banana Smoothie",
+        categoryId: category,
+        rows: [
+          { slot: "M", size: "M" },
+          { slot: "L", size: "L" },
+        ],
+      },
+    ]);
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.equal(gets, calls + 1, "sitenin listesi bir kez çekildi");
+    const data = res.ok ? res.data : { created: [], skipped: [] };
+    assert.deepEqual(
+      data.created.map((c) => [c.siteMenuId, c.sizes]),
+      [
+        ["mnu-0600", ["Tek"]],
+        ["mnu-0700", ["M", "L"]],
+      ],
+    );
+    assert.deepEqual(
+      data.skipped.map((x) => x.siteMenuId),
+      ["mnu-0500"],
+    );
+    assert.match(data.skipped[0].reason, /panelde zaten var/);
+    // Fiyat sitenin; bağlı
+    assert.deepEqual(
+      (await rows("Medine Tatlısı")).map((p) => [p.size, p.price, p.siteMenuId, p.slot]),
+      [["Tek", 160, "mnu-0600", "M"]],
+    );
+    assert.deepEqual(
+      (await rows("Banana Smoothie")).map((p) => [p.size, p.price, p.siteMenuId, p.slot]),
+      [
+        ["L", 230, "mnu-0700", "L"],
+        ["M", 210, "mnu-0700", "M"],
+      ],
+    );
+    const logs = await db.select({ detail: s.activityLog.detail }).from(s.activityLog).where(eq(s.activityLog.action, "Yeni ürün (siteden, toplu)"));
+    assert.equal(logs.length, 2, JSON.stringify(logs));
+    // Boş liste ve siteye ulaşılamaması: hiçbir şey açılmaz
+    const empty = await actions.createAllProductsFromSite([]);
+    assert.equal(empty.ok, false, JSON.stringify(empty));
+    down = true;
+    site.set("mnu-0800", item("mnu-0800", "Dubai Magnolia", { priceMinor: 25_000, priceMinorL: 0 }));
+    const off = await actions.createAllProductsFromSite([{ siteMenuId: "mnu-0800", name: "Dubai Magnolia", categoryId: category, rows: [{ slot: "M", size: "Tek" }] }]);
+    down = false;
+    assert.equal(off.ok, false, JSON.stringify(off));
+    assert.match(!off.ok ? off.error : "", /hiçbir ürün açılmadı\. Tekrar dene\.$/);
+    assert.deepEqual(await rows("Dubai Magnolia"), []);
+  });
 });
