@@ -162,6 +162,8 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.deepEqual(card.lines[0], { label: "Paket fiyatı", from: "40,00 ₺", to: "48,00 ₺" });
     assert.equal(card.note, "Faturadaki yeni fiyat");
     assert.equal(card.undoable, true);
+    // Para etkisi (kuru çalıştırma, AS1-1): paket fiyatının farkı
+    assert.deepEqual(card.money, [{ label: "Paket fiyatı", delta: 8 }]);
     assert.ok(Date.parse(card.expiresAt) - Date.now() > 9 * 60_000);
     // Kart açıldı: hiçbir şey değişmedi, işlem geçmişi boş
     assert.equal((await db.select().from(s.ingredients).where(eq(s.ingredients.id, ing.id)))[0].packagePrice, 40);
@@ -461,6 +463,8 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       assert.match(m.warnings.join(" "), /Marina'da .*210,00\s₺ planlı \(şube fiyatı\)/);
       // Açık ekran Tuzla: uyarı sonda, yine söylenir
       const t = await open("urun_fiyati_degistir", { urun: "Şube Latte", boy: "M", yeniFiyat: 195 }, { scope: "tuzla" });
+      // Para etkisi: adet başına fiyat farkı (reçetesiz üründe net kâr satırı yok)
+      assert.deepEqual(t.money, [{ label: "Satış fiyatı (adet başına)", delta: 5 }]);
       assert.doesNotMatch(t.warnings[0], /Açık ekranda/);
       assert.match(t.warnings.join(" "), /Marina kendi fiyatıyla kalır/);
       // L tabanı izliyor: Marina'da da değişir, şube satırı yok

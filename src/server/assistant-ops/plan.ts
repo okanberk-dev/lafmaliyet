@@ -1,6 +1,7 @@
 import "server-only";
 
 import { OP_TTL_MS, type OpCard } from "@/lib/assistant/ops";
+import { OP_META } from "@/lib/assistant/op-contract";
 import { OP_INPUTS, type OpName } from "@/lib/assistant/op-specs";
 import type { BranchScope } from "@/lib/branches";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
@@ -27,6 +28,7 @@ export interface PlanUser {
 export async function planOp(me: PlanUser, name: OpName, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal }): Promise<OpCard> {
   // Rol araç listesi kurulurken de denetlenir (uç yalnız yöneticiye açılır); burada ikinci kez
   if (me.role !== "admin") throw new ToolInputError("İşlem kartını yalnız yönetici açabilir.");
+  if (!(OP_META[name].roles as readonly string[]).includes(me.role)) throw new ToolInputError("Bu işlemin kartını bu rol açamaz.");
   const parsed = OP_INPUTS[name].safeParse(raw);
   if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
   const input = parsed.data;

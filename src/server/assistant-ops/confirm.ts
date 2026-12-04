@@ -8,8 +8,7 @@ import { isOpName, OP_INPUTS, type OpName } from "@/lib/assistant/op-specs";
 import { runViaAssistant } from "@/server/activity-via";
 import { withBranchScope } from "@/server/branch-scope";
 
-import { APPLIERS } from "./apply";
-import { PREVIEWS } from "./preview";
+import { canUse, CONTRACTS } from "./contract";
 import { cancelPlan, claimUndo, consumePlan, expirePlan, finishPlan, finishUndo, getPlan, parseOpId, settleStuck, type OpRow } from "./store";
 import type { ApplyCtx, OpApplier, OpPreview } from "./types";
 
@@ -46,12 +45,13 @@ function partsOf(row: OpRow): Parts | null {
   if (!isOpName(row.tool)) return null;
   const name = row.tool;
   if (!OP_INPUTS[name].safeParse(row.input).success) return null;
-  const preview = PREVIEWS[name] as OpPreview<OpName, unknown, unknown>;
+  const contract = CONTRACTS[name] as unknown as { dryRun: OpPreview<OpName, unknown, unknown>; run: OpApplier<unknown, unknown> };
+  const preview = contract.dryRun;
   const stored = (row.preview ?? {}) as { args?: unknown; before?: unknown };
   const args = preview.args.safeParse(stored.args);
   const before = preview.before.safeParse(stored.before);
   if (!args.success || !before.success) return null;
-  return { name, args: args.data, before: before.data, preview, applier: APPLIERS[name] as OpApplier<unknown, unknown> };
+  return { name, args: args.data, before: before.data, preview, applier: contract.run };
 }
 
 /** Planın şimdiki durumu ve (yapılmışsa) geri al süresi: kart bunu gösterir */
@@ -85,6 +85,10 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
     return already(existing, "; ikinci kez uygulanmaz.");
   }
   const parts = partsOf(row);
+  if (parts && !canUse(parts.name, me.role)) {
+    await finishPlan(id, "failed", { message: ADMIN_ONLY });
+    return { status: "failed", message: ADMIN_ONLY, undoUntil: null };
+  }
   if (!parts) {
     await finishPlan(id, "failed", { message: "Kartın verisi geçersiz" });
     return { status: "failed", message: "Kartın verisi geçersiz; hiçbir şey değişmedi. Asistandan yeniden isteyin.", undoUntil: null };

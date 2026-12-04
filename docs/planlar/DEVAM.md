@@ -9,6 +9,15 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## AS1-1 (4 Aralık 2026): Asistan 2 sözleşme çekirdeği (dal as1-1-sozlesme)
+
+Sürüm 0.39.0; göç yok. [asistan-2.md](asistan-2.md) §9 dalga 1. Bugünkü 13 işlemin davranışı aynı (var olan veritabanlı test
+değişmeden geçer); eklenenler: `OP_META` (risk, kapsam, roller, eylem, geri alma, para etkisi; ASISTAN-ISLEMLER.md § 2 ile eşleşir),
+`CONTRACTS` (onay tarafı; sohbet ucu uzanmaz, kaynak testi), kartın `money` alanı ve "Para etkisi" bölümü (aracın çıktısında
+`paraEtkisi`), `plan-steps.ts` (runPlan/undoPlan/checkPlan), `tests/asistan-sozlesme.test.ts` ve sınıflandırılmamış eylem tabanı
+`tests/fixtures/asistan-siniflanmamis.json` (115; yalnız kısalır). Toplu işlem kuralı sahibin kararına dek önerilen biçimde. Sıradaki:
+AS1-2 vardiya haftası (`vardiya_hafta_yaz`, `payrollFromModel` ile maliyet farkı, `runPlan` üstünde tek Geri al).
+
 ## L5 (4 Aralık 2026): Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda (dal l5-ozel-gunler-kaldir)
 
 KALANLAR §4.7 L5; sürüm 0.33.0; göç yok, hiçbir satır silinmedi. Menüden (kenar çubuğu, palet, alt menü, yetki tablosu)

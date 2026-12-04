@@ -8,11 +8,12 @@ import { priceEconomics } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import { tillBranches, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
-import { dateTR, locativeTR, num, pct, tl, tlUnit } from "@/lib/format";
+import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit } from "@/lib/format";
 import { branchPriceTargets, branchSlotFacts, effectiveFromText, OPTION_MENU_ITEM_IDS, rowsOf, type BranchSlotFacts } from "@/lib/prices/branch";
 import { genitive } from "@/lib/recipe-change";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
+import type { OpMoney } from "@/lib/assistant/op-contract";
 import type { OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
@@ -66,6 +67,8 @@ const yesNo = (v: boolean) => (v ? "Evet" : "Hayır");
 const today = (ctx: PreviewCtx) => businessDate(ctx.now);
 const latestDay = (ctx: PreviewCtx) => todayTR(ctx.now);
 const dayText = (date: string) => `${longDateTR(date)} ${date.slice(0, 4)}`;
+/** Para etkisinin ayı: "2026-11" → etiket "Kasım 2026" (satırın kendisi ayı ayrıca taşır) */
+const monthOf = (date: string) => date.slice(0, 7);
 
 /**
  * Modelin yazdığı serbest metin, kartta görünen ve yazılan AYNI olsun diye temizlenir (kırpılmaz; uzunluk girdi
@@ -340,6 +343,8 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
           { label: "Sıradaki dönem", to: next ? dayText(next) : "Yok (tek seferlik; kapanır)" },
         ],
         effects: ["nakit"],
+        // Kapanan dönemin tutarı bekleyen ödemelerden düşer (yalnız işaret; banka ödemesi yapılmaz)
+        money: r.amount === null ? [] : [{ label: `Bekleyen ödemeler (${monthLabel(monthOf(r.dueDate))})`, delta: -r.amount, month: monthOf(r.dueDate) }],
         undo: "Sonuç kartındaki Geri al eski hâline döndürür; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
         undoable: true,
         warnings,
@@ -479,6 +484,8 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         day: dayText(status === "paid" ? date : today(ctx)),
         lines,
         effects: ["nakit"],
+        // Ödendi: fatura ödenmemişlerden çıkar. Ödeme talebi parayı değiştirmez
+        money: status === "paid" ? [{ label: "Ödenmemiş faturalar", delta: -inv.payable }] : [],
         undo: "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
         undoable: true,
         warnings,
@@ -549,6 +556,7 @@ const supplierPayment: OpPreview<"tedarikci_odemesi_ekle", z.output<typeof suppl
         day: dayText(input.tarih),
         lines,
         effects: ["nakit"],
+        money: [{ label: `${cleanName(card.name, 40)} bakiyesi (borç)`, delta: -input.tutar, month: monthOf(input.tarih) }],
         undo: "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
         undoable: false,
         warnings,
@@ -600,6 +608,7 @@ const ingredientPriceChange: OpPreview<"hammadde_fiyati_degistir", z.output<type
         day: dayText(today(ctx)),
         lines,
         effects: ["maliyet"],
+        money: [{ label: "Paket fiyatı", delta: input.paketFiyati - ing.packagePrice }],
         undo: "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat geçmişinde iki satır kalır).",
         undoable: true,
         warnings,
@@ -661,6 +670,11 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
       const e = priceEconomics(price, calc.cost, st);
       return e.net > 0 ? e.margin : null;
     };
+    // Para etkisi: fiyat farkı ve (reçete varsa) satış başına net kâr farkı (KDV ve kart komisyonu sonrası), aynı motorla
+    const money: OpMoney[] = [{ label: "Satış fiyatı (adet başına)", delta: input.yeniFiyat - p.price }];
+    if (calc?.cost) {
+      money.push({ label: "Net kâr (adet başına, KDV ve komisyon sonrası)", delta: priceEconomics(input.yeniFiyat, calc.cost, st).unitProfit - priceEconomics(p.price, calc.cost, st).unitProfit });
+    }
     const change = p.price > 0 ? (input.yeniFiyat - p.price) / p.price : null;
     const linked = p.siteMenuId !== null;
     // Menü ortak, kasa şube başına (şube kapsamı A3): değişiklik her açık kasanın Kasaya işle listesine düşer. Kasaların
@@ -722,6 +736,7 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
         day: dayText(today(ctx)),
         lines,
         effects: linked ? ["site", "asilpos", "modpos"] : [...(asilposTill ? (["asilpos"] as const) : []), ...(modposTill ? (["modpos"] as const) : [])],
+        money,
         undo: "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat bu arada başka yerde değişmediyse).",
         undoable: true,
         warnings,
@@ -843,6 +858,10 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
         day: dayText(date),
         lines,
         effects: input.harcamalaraYaz ? ["kasa", "gelirGider"] : ["kasa"],
+        money: [
+          { label: `${b.name} kasasındaki nakit`, delta: -input.tutar, month: monthOf(date) },
+          ...(input.harcamalaraYaz ? [{ label: `${monthLabel(monthOf(date))} gideri`, delta: input.tutar, month: monthOf(date) }] : []),
+        ],
         undo: "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
         undoable: false,
         warnings: [...(receipt?.warnings ?? []), ...warnings],
@@ -917,6 +936,7 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
         day: dayText(input.tarih),
         lines,
         effects: ["gelirGider"],
+        money: [{ label: `${monthLabel(monthOf(input.tarih))} gideri (${eb.label})`, delta: input.tutar, month: monthOf(input.tarih) }],
         undo: "Asistan geri almaz (silmek gerekir): Aylık harcamalar › kayıt › Sil (bildirimde Geri al).",
         undoable: false,
         warnings: [...invoice, ...(receipt?.warnings ?? []), ...pastMonth],

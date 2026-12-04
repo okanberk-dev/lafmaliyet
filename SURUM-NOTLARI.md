@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.39.0 (4 Aralık 2026)
+
+**Asistanın onay kartı para etkisini gösteriyor**
+- Asistan bir harcama, kasadan çıkan, tedarikçi ödemesi, fatura ödendi, ödeme hatırlatıcısı, hammadde ya da ürün fiyatı kartı açtığında kartta "Para etkisi" bölümü var: ör. "Kasım 2026 gideri +1.250,00 ₺", "Tuzla kasasındaki nakit −85,00 ₺", ürün fiyatında adet başına fiyat ve net kâr farkı. Hesabı panel yapar, asistan tahmin etmez.
+- Asistanın işlemleri tek bir kurallar listesine bağlandı (hangi işlem ne kadar riskli, kim yapabilir, nasıl geri alınır). Toplu vardiya gibi çok adımlı işlerin "tek Geri al" altyapısı hazır; onlar sonraki sürümlerde gelecek. Bugünkü kartların davranışı değişmedi.
+
 ## 0.37.0 (4 Aralık 2026)
 
 **Özel günler bölümü kaldırıldı; kapalı günler Kasa raporu'nda**
