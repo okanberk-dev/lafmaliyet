@@ -78,6 +78,7 @@ import { CashBreakdown, DiffHeadline, AsilposDiffList, type OkcAdminView } from 
 import { Fold } from "./fold";
 import { OkcCard, type OkcFieldOptions } from "./okc-card";
 import { OKC_KEYS, okcFieldsOf, okcValuesOf, type OkcKey, type OkcMoneyKey } from "./okc-form";
+import { kurus } from "@/lib/money";
 
 type MoneyKey =
   | "zTotal"
@@ -144,7 +145,7 @@ type FormReadField = (typeof READ_FIELDS)[number];
 const MARK_FIELDS = [...READ_FIELDS, ...(["openingCash", "cashIn", "cashOut", "countedCash", "handedOver"] as const satisfies readonly (TillField & Key)[])];
 type MarkField = (typeof MARK_FIELDS)[number];
 
-const input = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(Math.round(v * 100) / 100).replace(".", ","));
+const input = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(kurus(v)).replace(".", ","));
 
 /** Taslağın okunuşu (useSyncExternalStore: sunucuda ve hidrasyonda null, sonra bu cihazdaki taslak) */
 const noopSubscribe = () => () => {};
@@ -218,7 +219,7 @@ function readValues(v: Values, date: string): { fields: CashReportFields | null;
       errors[k] = "Geçerli bir tutar yazın (ör. 1.250,50)";
       return null;
     }
-    return Math.round(n * 100) / 100;
+    return kurus(n);
   };
   const a = Object.fromEntries((Object.keys(LABELS) as MoneyKey[]).map((k) => [k, amount(k)])) as Record<MoneyKey, number | null>;
   const receiptsRaw = v.receipts.trim();
@@ -926,7 +927,7 @@ export function CashForm({
       return goToField(document.getElementById(fid("countedCash")));
     }
     startCount(async () => {
-      const res = await lockCashCount({ date, amount: Math.round(amount * 100) / 100, branchId });
+      const res = await lockCashCount({ date, amount: kurus(amount), branchId });
       if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
       setCountLock(res.data);
       setValues((v) => ({ ...v, countedCash: input(res.data.amount) }));
@@ -944,7 +945,7 @@ export function CashForm({
     if (err) return setRecount({ ...recount, error: err });
     const why = recount.reason.trim() || null;
     startCount(async () => {
-      const res = await lockCashCount({ date, amount: Math.round(amount * 100) / 100, reason: why, branchId });
+      const res = await lockCashCount({ date, amount: kurus(amount), reason: why, branchId });
       if (!res.ok) return void setRecount((r) => (r ? { ...r, error: res.error } : r));
       setCountLock(res.data);
       setValues((v) => ({ ...v, countedCash: input(res.data.amount) }));
@@ -1995,7 +1996,7 @@ export function CashForm({
                   <Notice
                     tone="neutral"
                     size="sm"
-                    title={`AsilPOS'taki teslim (${money(teslimMissing)}) Kasadan çıkanlar'da yok; eklenince fark: ${diffText(Math.round((live.cashDiff + teslimMissing) * 100) / 100)}.`}
+                    title={`AsilPOS'taki teslim (${money(teslimMissing)}) Kasadan çıkanlar'da yok; eklenince fark: ${diffText(kurus(live.cashDiff + teslimMissing))}.`}
                   />
                 ) : null}
                 <div className="divide-y divide-line text-sm">

@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { money } from "./format";
 import { daysBetween } from "./reminders";
+import { kurus } from "./money";
 
 export type CashOutKind = "harcama" | "teslim";
 export type CashOutDocType = "fis" | "e_arsiv" | "fatura" | "yok";
@@ -59,7 +60,7 @@ export function cashOutNoteVisible(i: { cashOut: number | null; outs: { amount: 
 
 /** Satırların toplamı (kuruş hassasiyetinde) */
 export function cashOutsTotal(lines: { amount: number }[]): number {
-  return Math.round(lines.reduce((a, l) => a + l.amount, 0) * 100) / 100;
+  return kurus(lines.reduce((a, l) => a + l.amount, 0));
 }
 
 /** Satırların "Teslim" olanlarının toplamı (AsilPOS'un tesliminin panele girilmiş kısmı; asilposHandedGap) */

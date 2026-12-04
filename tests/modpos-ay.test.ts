@@ -335,7 +335,7 @@ test("kaynak: yedek kapalıyken föy tablosu okunmaz; yükleyici rapor > AsilPOS
   assert.match(loader, /out\.set\(b, modposRunStart\(modpos\.filter\(\(r\) => \(r\.branchId \?\? ""\) === b\)\.map\(\(r\) => r\.date\), first\)\);/);
   assert.match(loader, /discounts: null,\n\s+offRevenue: z\.offRevenue,\n\s+receipts: z\.receipts,/);
   // Föyün satırı ciroya dahil ödemelerini de taşır: ödenmez Z toplamının içindeyse aya girmez (src/lib/cash-revenue.ts)
-  assert.match(loader, /payments: Math\.round\(\(z\.cash \+ z\.card \+ z\.mealCard \+ z\.online \+ z\.other\) \* 100\) \/ 100,\n\s+source: "modpos",/);
+  assert.match(loader, /payments: kurus\(z\.cash \+ z\.card \+ z\.mealCard \+ z\.online \+ z\.other\),\n\s+source: "modpos",/);
   assert.match(loader, /asilposTillRows\(db\),\n\s+modposTillRows\(db\),\n\s+\]\);/);
   // Rapor sınaması: `source !== "asilpos"` kalmadı (ModPOS satırını rapor sanardı)
   for (const f of ["src/lib/cash-month.ts", "src/server/data/dataset.ts", "src/server/data/cash-reports.ts"]) assert.doesNotMatch(read(f), /r\.source !== "asilpos"/, f);

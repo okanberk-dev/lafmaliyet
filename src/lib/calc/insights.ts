@@ -8,7 +8,7 @@ import {
 import { coveredByAllocations, isPartiallyPaid, openBalance, type BalanceInvoice } from "../cari/balance";
 import { isUnpriced } from "../count-item";
 import { DUPLICATE_ALERT_TITLE, duplicateAlertDetail } from "./duplicate-expense";
-import { currentMonthTR, fixedMonthly, MEAL_CARD_KEY, PART_TIME_KEY, RENT_STOPAJ_TWIN_TITLE, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
+import { currentMonthTR, fixedMonthly, ratioOrZero, MEAL_CARD_KEY, PART_TIME_KEY, RENT_STOPAJ_TWIN_TITLE, shiftMonth, uncountedCogsText, type ListPeriod, type Model, type MonthlyExpensePlan, type OnlineMonthCalc, type ProductCalc, type StockSheet } from "./engine";
 import { monthLabel, num, tl } from "../format";
 import { OPTION_PRODUCTS } from "../site-sales/calc";
 import { isSummaryRow } from "./pos-paste";
@@ -18,7 +18,6 @@ import { HOLDS_HREF } from "../price-hold";
 import type { FixedSection, Ingredient, Settings } from "./types";
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const safeDiv = (a: number, b: number) => (b ? a / b : 0);
 /** Kuruş altı kayan nokta gürültüsü sıfır sayılır */
 const nonZero = (v: number) => Math.abs(v) >= 0.005;
 
@@ -135,13 +134,13 @@ export function categoryStats(model: Model, month: string | null): CategoryStat[
       categoryId: c.id,
       name: c.name,
       count: ps.length,
-      avgMargin: safeDiv(sum(rp.map((p) => p.margin)), rp.length),
-      avgUnitProfit: safeDiv(sum(rp.map((p) => p.unitProfit)), rp.length),
-      avgCostRatio: safeDiv(sum(rp.map((p) => p.costRatio)), rp.length),
+      avgMargin: ratioOrZero(sum(rp.map((p) => p.margin)), rp.length),
+      avgUnitProfit: ratioOrZero(sum(rp.map((p) => p.unitProfit)), rp.length),
+      avgCostRatio: ratioOrZero(sum(rp.map((p) => p.costRatio)), rp.length),
       soldQty,
       revenueNet,
       profit,
-      weightedMargin: safeDiv(profit, revenueNet),
+      weightedMargin: ratioOrZero(profit, revenueNet),
     };
   });
 }
@@ -592,7 +591,7 @@ export interface BreakEven {
 export function breakEvenOf(model: Model, month: string): BreakEven {
   const refMonth = referenceSalesMonth(model, month);
   const ref = refMonth ? model.monthSales(refMonth) : null;
-  const grossRatio = ref ? safeDiv(ref.grossProfit, ref.revenue) : 0;
+  const grossRatio = ref ? ratioOrZero(ref.grossProfit, ref.revenue) : 0;
   const standard = model.fixedStandardTotalFor(month);
   const expenses = model.monthlyExpensePlan(month);
   const expensesTotal = sum(expenses.map((x) => x.amount));
@@ -805,9 +804,9 @@ export function dashboard(model: Model, month: string, opts?: DashboardOptions) 
     monthState,
     currentMonth,
     // Malzeme ve alınan mal online satışı da karşılar: oranlar ModPOS + online net satışa göre (kartta yazan tutarla aynı)
-    recipeCostRatio: theoretical ? safeDiv(theoretical.material, theoretical.netSales) : null,
+    recipeCostRatio: theoretical ? ratioOrZero(theoretical.material, theoretical.netSales) : null,
     // Şube seçiliyken yok: faturalar işletme genelinde, şubenin satışına bölünmez (profitBasisOf; bulgu 64)
-    invoiceCostRatio: theoretical && profitBasis.invoices ? safeDiv(model.goodsPurchases(month), theoretical.netSales) : null,
+    invoiceCostRatio: theoretical && profitBasis.invoices ? ratioOrZero(model.goodsPurchases(month), theoretical.netSales) : null,
     profitBasis,
     bestProduct: topProducts[0] ?? null,
     topProducts,
@@ -1455,10 +1454,10 @@ export function menuEngineering(model: Model, month: string, categoryId?: number
   const totalQty = sum(items.map((p) => sold.get(p.product.id) ?? 0));
   const n = items.length;
   const popThreshold = n ? (1 / n) * 0.7 : 0;
-  const avgCm = safeDiv(sum(items.map((p) => p.unitProfit * (sold.get(p.product.id) ?? 0))), totalQty);
+  const avgCm = ratioOrZero(sum(items.map((p) => p.unitProfit * (sold.get(p.product.id) ?? 0))), totalQty);
   const result: MenuEngItem[] = items.map((p) => {
     const qty = sold.get(p.product.id) ?? 0;
-    const mix = safeDiv(qty, totalQty);
+    const mix = ratioOrZero(qty, totalQty);
     const highPop = mix >= popThreshold;
     const highCm = p.unitProfit >= avgCm;
     const cls: MenuClass = highPop ? (highCm ? "star" : "plowhorse") : highCm ? "puzzle" : "dog";
@@ -1554,7 +1553,7 @@ export function applyScenario(base: ScenarioBase, input: ScenarioInput, acikGun:
   const finish = (x: ScenarioBase) => {
     const gross = x.net - x.material - x.commission;
     const profit = gross - x.discountsNet - x.fixed + x.online;
-    const grossRatio = safeDiv(gross, x.revenue);
+    const grossRatio = ratioOrZero(gross, x.revenue);
     /** Kasanın karşılaması gereken sabit gider: max(0, başabaşın sabit gideri − online brüt kâr) (breakEvenOf) */
     const toCover = Math.max(0, x.breakEvenFixed - x.onlineCover);
     return {
@@ -1564,7 +1563,7 @@ export function applyScenario(base: ScenarioBase, input: ScenarioInput, acikGun:
       grossRatio,
       toCover,
       breakEvenDaily: grossRatio > 0 ? toCover / grossRatio / acikGun : null,
-      materialRatio: safeDiv(x.material, x.net),
+      materialRatio: ratioOrZero(x.material, x.net),
     };
   };
   return { base: finish(base), scenario: finish(sc) };

@@ -94,7 +94,7 @@ test("ad anahtarı: düzeltme işareti sayılmaz (telefon klavyesinde â yok): k
   assert.notEqual(nameKey("Kose"), nameKey("Köse"));
 });
 
-test("formül gibi başlayan ad ve paket kabul edilmez (Hammaddeler / Ürünler CSV'si Excel'de çalıştırmasın)", () => {
+test("formül gibi başlayan ad ve paket kabul edilmez (Hammaddeler / Ürünler CSV'si tablo programında çalıştırmasın)", () => {
   for (const bad of ["=HYPERLINK(\"http://x\";\"Fatura\")", "+90 şurup", "-1 kutu", "@SUM(A1)", "  =1+2"]) assert.equal(startsLikeFormula(bad), true, bad);
   for (const ok of ["Çilek şurubu", "1+1 kampanya bardağı", "Kapak 8-12oz", "e-posta", "Şurup 750 ml"]) assert.equal(startsLikeFormula(ok), false, ok);
   assert.equal(formulaStartMessage("Ad"), "Ad =, +, - ya da @ ile başlayamaz");
@@ -175,7 +175,7 @@ test("grup seçenekleri: listedeki sırayla, olağan birimle; hiçbir hammaddede
   ]);
 });
 
-test("Excel verisinde grupların olağan birimi ve varsayılanları (sayım ekranının gördüğü)", () => {
+test("başlangıç verisinde grupların olağan birimi ve varsayılanları (sayım ekranının gördüğü)", () => {
   const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
   const ds = datasetFromSeed(data);
   const sorted = [...ds.ingredients].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
@@ -223,7 +223,7 @@ test("listeye girdiği ay: sonradan eklenen kalem önceki aylarda, o ay sayılma
     const sos = m.stockSheet(month).groups.find((g) => g.name === "SOS / ŞURUP / PÜRE")!;
     assert.equal(sos.lines.at(-1)?.ingredient.id, newId, month);
   }
-  // Excel'den gelenler (count_from boş) her ayda
+  // Başlangıç verisinden gelenler (count_from boş) her ayda
   assert.equal(lines(m, "2026-07").length, countable.length);
   // O ay sayılmışsa (ör. sonradan geriye alındı) değeriyle görünür
   const counted = createModel({ ...ds, stockCounts: [...ds.stockCounts, { month: "2026-09", ingredientId: newId, qty: 2 }] });
@@ -285,7 +285,7 @@ test("fiyatı girilmemiş malzeme kullanan ürün: 'maliyeti eksik' uyarısı; y
   assert.equal(missing.level, "warning");
   assert.equal(missing.href, "/panel/hammaddeler?durum=fiyatsiz");
   assert.equal(missing.detail, "Latte|M, Fındıklı Soda|Tek. Reçetesinde fiyatı girilmemiş hammadde var; Hammaddeler'den paket fiyatını girin.");
-  // Ürünler'deki durum Excel kuralıyla "Reçete yok" kalır ama reçetesi boş diye sayılmaz
+  // Ürünler'deki durum eski kuralla "Reçete yok" kalır ama reçetesi boş diye sayılmaz
   assert.equal(m.products.find((p) => p.product.id === sodaId)!.status, "Reçete yok");
   const before = alerts(createModel(base), month).find((x) => x.title.includes("reçetesi boş"))?.title ?? null;
   const empty = a.find((x) => x.title.includes("reçetesi boş"));
@@ -799,7 +799,7 @@ function migrationRows(sql: string): MigrationRow[] {
   }));
 }
 
-test("migration: sekiz kalem, korumalar, Excel usulü tahmin ve fiyat geçmişi", () => {
+test("migration: sekiz kalem, korumalar, başlangıç verisi usulü tahmin ve fiyat geçmişi", () => {
   assert.ok(migrationFile, "sayim_yeni_kalemler migration'ı yok");
   const sql = read(`drizzle/${migrationFile}`);
   const rows = migrationRows(sql);
@@ -811,7 +811,7 @@ test("migration: sekiz kalem, korumalar, Excel usulü tahmin ve fiyat geçmişi"
     rows.map((r) => r.ord),
     [1, 2, 3, 4, 5, 6, 7, 8],
   );
-  assert.match(sql, /WHERE EXISTS \(SELECT 1 FROM "ingredients"\)/, "boş veritabanına eklemez (db:seed Excel'i yükler)");
+  assert.match(sql, /WHERE EXISTS \(SELECT 1 FROM "ingredients"\)/, "boş veritabanına eklemez (db:seed başlangıç verisini yükler)");
   assert.match(sql, /AND NOT EXISTS \(/);
   assert.match(sql, /'\(faturada yok\)'/);
   // Birim, sayım birimi, grup ve KDV satırdan gelir (sabit yazılsa kapak şurup grubuna, ml'ye ve %1'e düşerdi); kalemler
@@ -823,20 +823,20 @@ test("migration: sekiz kalem, korumalar, Excel usulü tahmin ve fiyat geçmişi"
   assert.doesNotMatch(sql, /statement-breakpoint/);
 });
 
-test("migration satırları Excel'in gruplarıyla tutarlı: birim sayım birimine uyar, grup ve kategori var, KDV grubunki", () => {
+test("migration satırları başlangıç verisinin gruplarıyla tutarlı: birim sayım birimine uyar, grup ve kategori var, KDV grubunki", () => {
   const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-  const excel = datasetFromSeed(data).ingredients;
+  const malzemeler = datasetFromSeed(data).ingredients;
   const rows = migrationRows(read(`drizzle/${migrationFile}`));
   for (const r of rows) {
     assert.equal(BASE_UNIT[r.countUnit as CountUnit], r.unit, `${r.name}: birim`);
     assert.ok(countUnitsFor(r.unit as Unit).includes(r.countUnit as CountUnit), `${r.name}: sayım birimi`);
-    assert.ok(excel.some((i) => i.countGroup === r.group && i.category === r.category), `${r.name}: ${r.group} grubunda ${r.category} yok`);
-    assert.equal(groupDefaults(excel, r.group).vatRate, r.vat, `${r.name}: KDV`);
+    assert.ok(malzemeler.some((i) => i.countGroup === r.group && i.category === r.category), `${r.name}: ${r.group} grubunda ${r.category} yok`);
+    assert.equal(groupDefaults(malzemeler, r.group).vatRate, r.vat, `${r.name}: KDV`);
     assert.ok(r.size > 0 && r.price > 0, `${r.name}: paket`);
     assert.match(r.note, /^VARSAYIM: Faturada yok, .+ Gerçek fiyatı yazın\.$/, r.name);
   }
   // Klips kapak, Kapak 8-12oz gibi: ambalaj, adetle sayılır, 1.000'lik paket 1.165 ₺, KDV %20
-  const lid = excel.find((i) => i.name === "Kapak 8-12oz")!;
+  const lid = malzemeler.find((i) => i.name === "Kapak 8-12oz")!;
   const klips = rows.find((r) => r.name === "Klips kapak")!;
   assert.deepEqual(
     { category: klips.category, unit: klips.unit, countUnit: klips.countUnit, group: klips.group, vat: klips.vat, size: klips.size, price: klips.price },

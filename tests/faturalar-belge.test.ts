@@ -115,7 +115,7 @@ test("canHaveDocument: Paraşüt'e bağlı ya da dosya yüklenmiş faturada belg
   assert.equal(isParasutDocument({ eInvoiceId: null, externalId: null }), false);
   assert.equal(canHaveDocument({ eInvoiceId: "e1", externalId: null }, 0), true);
   assert.equal(canHaveDocument({ externalId: "9001" }, 0), true);
-  // Elle / Excel'le girilmiş: yalnız fotoğraf yüklenmişse
+  // Elle / içe aktarmayla girilmiş: yalnız fotoğraf yüklenmişse
   assert.equal(canHaveDocument({}, 0), false);
   assert.equal(canHaveDocument({}, 1), true);
 });

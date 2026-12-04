@@ -15,8 +15,8 @@ import { dateTR, money, num } from "@/lib/format";
 import { daysBetween } from "@/lib/reminders";
 
 import { splitSupplier, supplierMatchKey } from "../faturalar/rules";
+import { kurus } from "@/lib/money";
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ---------------------------------------------------------------- Ödeme şekli
 
@@ -1173,7 +1173,7 @@ export function emailDraftHref(subject: string, body: string): string {
 
 /** Banka uygulamasına yapıştırılacak tutar: binlik ayraçsız, virgüllü ("8450,50") */
 export function amountForBank(v: number): string {
-  return (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
+  return kurus(v).toFixed(2).replace(".", ",");
 }
 
 export interface RequestLine {
@@ -1233,11 +1233,11 @@ export function paymentRequestText(opts: {
   const debts = lines.filter((l) => l.amount > 0);
   const credits = lines.filter((l) => l.amount < 0);
   const purchases = opts.purchases ?? [];
-  const accountCredit = round2(Math.max(0, opts.accountCredit ?? 0));
-  const total = round2(lines.reduce((a, l) => a + l.amount, 0) + purchases.reduce((a, l) => a + l.amount, 0) - accountCredit);
+  const accountCredit = kurus(Math.max(0, opts.accountCredit ?? 0));
+  const total = kurus(lines.reduce((a, l) => a + l.amount, 0) + purchases.reduce((a, l) => a + l.amount, 0) - accountCredit);
   const recipient = card?.accountHolder?.trim() || card?.legalName?.trim() || opts.name;
   const bank = card?.bankName?.trim() || bankFromIban(card?.iban);
-  const credit = round2(credits.reduce((a, l) => a - l.amount, 0));
+  const credit = kurus(credits.reduce((a, l) => a - l.amount, 0));
   const taxNumber = card?.taxNumber || opts.taxNumber;
   const out = [
     opts.payer ? `Ödeme talebi · ${opts.payer}` : "Ödeme talebi",
@@ -1245,7 +1245,7 @@ export function paymentRequestText(opts: {
     card?.iban ? `IBAN: ${formatIban(card.iban)}` : "IBAN: (girilmemiş)",
     bank ? `Banka: ${bank}` : null,
     taxNumber ? `Vergi no: ${normalizeTaxNumber(taxNumber)}` : null,
-    `Tutar: ${money(total)}${credits.length && !purchases.length && !accountCredit ? ` (faturalar ${money(round2(total + credit))} − iade ${money(credit)})` : ""}`,
+    `Tutar: ${money(total)}${credits.length && !purchases.length && !accountCredit ? ` (faturalar ${money(kurus(total + credit))} − iade ${money(credit)})` : ""}`,
     debts.length ? `Açıklama: ${transferNote(debts)}` : purchases.length ? `Açıklama: ${purchases.length} faturasız alım` : null,
   ].filter((x): x is string => Boolean(x));
   const byDate = (list: readonly RequestLine[]) => [...list].sort((a, b) => a.date.localeCompare(b.date));

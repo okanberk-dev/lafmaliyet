@@ -1,6 +1,6 @@
 // Ay sonu tahmini kartı ve ekranlara bağlanması (docs/planlar/ay-sonu-tahmini.md §12, §16 PR-2; kullanıcı belgesi
 // docs/AY-SONU-TAHMINI.md): kart (src/app/panel/ay-sonu-card.tsx) sunucuda çizilir; "Bugüne kadar net" Gelir-gider'in aynı
-// ayki KÂR / ZARAR hücresidir, kart hiçbir rakamı yeniden hesaplamaz. Excel'in Özet satırları ve Claude'un ay özeti aynı
+// ayki KÂR / ZARAR hücresidir, kart hiçbir rakamı yeniden hesaplamaz. dışa aktarılan dosyanın Özet satırları ve Claude'un ay özeti aynı
 // hesaptan (aySonuOf). Eski tahmin (dashboard().forecast) ve başabaş KPI'ının eski adları hiçbir yerde kalmadı.
 // Bütün tutarlar ve adlar uydurmadır. Veritabanıyla: tests/ay-sonu-db.test.ts.
 // Çalıştırma: npx tsx --test tests/ay-sonu-kart.test.ts
@@ -206,7 +206,7 @@ test("Claude ay özeti: tahmin alanı kartla aynı hesaptan (temkinli / orta / i
   assert.equal(monthSummary(model, "2026-10", { base: "https://ornek.invalid", now: NOW }).tahmin, null);
 });
 
-test("Excel Özet: ay sonu tahmini satırları kartın rakamlarıyla; tahmin yoksa satır yok", () => {
+test("Dışa aktarılan Özet: ay sonu tahmini satırları kartın rakamlarıyla; tahmin yoksa satır yok", () => {
   const model = createModel(dataset());
   const a = aySonuOf(model, { today: TODAY, target: null })!;
   const lines = aySonuLines(a);

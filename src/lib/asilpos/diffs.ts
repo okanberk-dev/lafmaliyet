@@ -2,6 +2,7 @@ import { money } from "@/lib/format";
 import { fieldText, sameValue, type PrefillField } from "@/lib/photo-read/kasa";
 
 import type { AsilposDay } from "./prefill";
+import { kurus, toKurus } from "../money";
 
 /*
  * Gönderilmiş kasa raporu ile AsilPOS'un gün sonu (saf; denetim E-09, docs/ASILPOS.md › Kasa raporu): kayıtlı görünüm,
@@ -10,8 +11,6 @@ import type { AsilposDay } from "./prefill";
  * dosya cash-report.ts'i içe aktarmaz (döngü olmasın).
  */
 
-const round2 = (v: number) => Math.round(v * 100) / 100;
-const kurus = (v: number) => Math.round(v * 100);
 
 /** Kayıtlı raporun AsilPOS'tan farklı yazılan alanı (denetim E-09): "Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)" */
 export interface AsilposDiff {
@@ -79,13 +78,13 @@ export function asilposDiffs(saved: AsilposSavedFields, day: Pick<AsilposDay, "p
   };
   for (const f of ["zNo", "receipts", "zTotal", "cash", "card", "mealCard", "online", "other", "offRevenue", "discounts", "openingCash"] as const) cmp(f, saved[f]);
   cmp("cashIn", saved.cashIn ?? 0);
-  const asilposOut = round2(day.till.spent + day.till.handed);
+  const asilposOut = kurus(day.till.spent + day.till.handed);
   const counted = v.countedCash?.value;
-  const same = (a: number, b: number) => Math.abs(kurus(a) - kurus(b)) <= 1;
+  const same = (a: number, b: number) => Math.abs(toKurus(a) - toKurus(b)) <= 1;
   if (saved.handedOver > 0) {
-    const outflow = round2(saved.cashOut + saved.handedOver);
+    const outflow = kurus(saved.cashOut + saved.handedOver);
     if (!same(outflow, asilposOut)) push("outflow", outflow, asilposOut);
-    const carry = round2(saved.countedCash - saved.handedOver);
+    const carry = kurus(saved.countedCash - saved.handedOver);
     if (counted !== undefined && !same(carry, Number(counted))) push("carry", carry, Number(counted));
   } else {
     if (!same(saved.cashOut, asilposOut)) push("cashOut", saved.cashOut, asilposOut);

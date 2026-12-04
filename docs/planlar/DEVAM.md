@@ -14,6 +14,40 @@ Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: e
 Plan `ex1-plan.md` §3 PR 13. Bayrak `!(matchedNet > 0)` ve maliyeti ortalama oranla tahmin edilen (birim maliyeti yok, hizmet
 değil, net > 0) satır varken; satışsız ayda yok. Metin tek yerde (`insights.ts › COST_INCOMPLETE_TITLE / TEXT`). Test
 `tests/ex1-maliyet-eksik.test.ts` (başlangıç verisinin Eylül'ü Ekim'e kopyalanır, Eylül ürünsüzleştirilir).
+## EX1 PR 11b (4 Aralık 2026): satış, AsilPOS, ModPOS, MCP yuvarlamaları money.ts'e (dal ex1-pr11b-satis-asilpos)
+
+11a'nın dalının üstünde (izin listesi aynı dosyada). Aynı betik; ek olarak yerel tamsayı kuruş yardımcıları `toKurus`'a geçti
+(`modpos-gunler`'de eksi değeri 0'a çeken `kurusOf` kaldı), `modpos/z.ts`'in −0 düzelten `round2`'si silindi (`kurus` −0'ı zaten
+0 yapar). Karakterizasyon `tests/ex1-pr11-karakterizasyon.test.ts` (11a ile ortak).
+
+## EX1 PR 11a (4 Aralık 2026): kasa, cari, harcama yuvarlamaları money.ts'e (dal ex1-pr11a-kasa-cari)
+
+Plan `ex1-plan.md` §3 PR 11 (11a grubu). Dönüşüm betikle yapıldı (iç içe parantez sayılarak `Math.round(X * 100) / 100` →
+`kurus(X)`; yerel `r2`/`round2` tanımları silinip çağrılar `kurus`'a); kaynak denetimi yapan dört test (asilpos-kasa, modpos-ay,
+odenmez-ciro) yeni biçime göre güncellendi. Kalan: 11b (satış, asilpos, modpos, mcp), 11d (kapanış mührü, en son).
+## EX1 PR 14 (4 Aralık 2026): Aylık Alımlar iç denetimi (dal ex1-pr14-alimlar-denetim)
+
+Plan `ex1-plan.md` §3 PR 14. Eski denetim (`|panel − goodsVal| ≥ 0,01`) cebirsel olarak hiç tetiklenmiyordu. Yeni: `rawGap` (motor −
+mal kategorilerinin faturaları, ham) ile `expectedGap` (aynı faturaların `goodsPart − mal kategorisindeki net`) karşılaştırılır.
+Negatif test motoru bilerek bozar (`tests/ex1-alimlar-denetim.test.ts`). Sırada EX1 PR 15, 16, en son 11d.
+## EX1 PR 6 (4 Aralık 2026): tek kaynak, bit düzeyinde aynı (dal ex1-pr6-tek-kaynak)
+
+Plan `~/Downloads/lafmaliyet-ekler/ex1-plan.md` §3 PR 6. Rakam değişmez: eski kopyaların formülleri
+`tests/ex1-tek-kaynak.test.ts`'te birebir saklanır ve yenisiyle `assert.equal` (Object.is) karşılaştırılır (1.000 rastgele
+girdi + başlangıç ürünleri; her Gelir-gider satırının yıl toplamı). Planın adı `LEGACY_IMPORT_SOURCE` yerine
+`ESKI_AKTARIM_KAYNAGI` (Paraşüt dosyalarında "legacy" sözcüğü testle yasak). `drizzle-kit generate` göç üretmedi. Sırada
+EX1 PR 11a.
+## EX1 PR 15 (4 Aralık 2026): tohum kodunun yeri (dal ex1-pr15-tohum-yeri)
+
+Plan `ex1-plan.md` §3 PR 15. `scripts/fire-defaults.ts` (git mv), `scripts/seed.ts` içe aktarma ve yorumu, `docs/DEPLOY.md`
+§ tohum, `tests/zayi-oranlari.test.ts` yolu; `tests/parse.test.ts` eski biçimi sabit örneklerle ("LATTE MEDİUM") gösterir.
+Disk notu: makinede disk doldu (4 Ara); bitmiş çalışma kopyalarının `node_modules`'ü silindi, `npm ci` ile geri gelir.
+## EX1 PR4 (4 Aralık 2026): test adları davranışı söyler (dal ex1-pr4-test-adlari)
+
+Plan: `ex1-plan.md` › PR 4. Yalnız `tests/` ve `docs/YEDEK.md`: test adları, assert mesajları ve yorumlar eski tablonun hücre adreslerini ve adını
+anmaz; yerel değişkenler `baslangic` / `malzemeler` / `model` / `kayit`; `tests/fixtures/baslangic`'e `baslangicVeriKumesi()` (her çağrıda yeni
+nesne); `docs/YEDEK.md` § 12'ye dışa aktarım sözleşmesi. `tests/eski-veri-adlari.test.ts`'in bekleyen-dosya listesi boşaldı: testlerin yorumunda
+artık hiç izin yok. Sürüm artmadı. Dokunulmadı: `golden.json`, veri değeri olan "Excel" dizgeleri, `assert.match` kalıpları.
 
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 

@@ -1,6 +1,6 @@
 // Cari hesabın okuyucuları (docs/planlar: cari §5.5, §6.5–§6.10): Ödemeler listesi (upcomingWithCari: faturasız
 // borçlar, okuma anında mahsup, sessiz kalemler), sabah e-postası, Son ödenenler'in cari türü, nakit planı (cari
-// kalemleri, K19 mal tahmini), Genel bakış, Claude'un odemeler ve tedarikci_ozeti araçları, Excel ve geçmiş ay onayı.
+// kalemleri, K19 mal tahmini), Genel bakış, Claude'un odemeler ve tedarikci_ozeti araçları, dışa aktarım ve geçmiş ay onayı.
 // Örnek: §4.9 Sütaş (bugün 30.10.2026; SUT151 3.100,00 ₺, hesapta 99,50 ₺).
 // Çalıştırma: npx tsx --test tests/cari-odemeler.test.ts
 
@@ -681,7 +681,7 @@ test("Claude odemeler: kaynak 'cari', tür 'cari borç', mahsup notu; tedarikci_
   }
 });
 
-test("Excel: 'Cari hareketleri' sekmesi (yalnız kayıt varsa) ve Faturalar'da 'Panelde ödenen'", () => {
+test("Dışa aktarım: 'Cari hareketleri' sekmesi (yalnız kayıt varsa) ve Faturalar'da 'Panelde ödenen'", () => {
   const ds = seed();
   ds.currentMonth = "2026-10";
   ds.invoices[0] = {

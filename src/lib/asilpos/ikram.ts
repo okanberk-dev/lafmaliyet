@@ -6,6 +6,7 @@ import type { PosDayZ, PosIkram, PosIptal } from "./day";
 import { LEGACY_POS_BRANCH_ID, tillDayKey } from "@/lib/pos/tills";
 
 import { isAsilposDay } from "./switch";
+import { kurus } from "../money";
 
 /**
  * AsilPOS'un ikramları (denetim E-38; docs/ASILPOS.md › İkram, docs/ZAYI-IKRAM.md). Saf: veri kümesi, Zayi & ikram,
@@ -133,8 +134,7 @@ export function asilposListByKind(lines: readonly (Pick<PosIkram, "menuValue" | 
     if (l.iptal) continue;
     out[l.compKind ?? asilposCompKind(l.reason, l.kind)] += l.menuValue;
   }
-  const r2 = (v: number) => Math.round(v * 100) / 100;
-  return { ikram: r2(out.ikram), odenmez: r2(out.odenmez), zayi: r2(out.zayi) };
+  return { ikram: kurus(out.ikram), odenmez: kurus(out.odenmez), zayi: kurus(out.zayi) };
 }
 
 /**
@@ -254,7 +254,6 @@ export function asilposIkramCheck(
   listValue: number,
   byKind?: { z: AsilposZKinds | null; list: { ikram: number; odenmez: number; zayi: number } } | null,
 ): string | null {
-  const r2 = (v: number) => Math.round(v * 100) / 100;
   // Faz 2: AsilPOS'un Z'si türe göre toplamları da yollar (hesap sözleşmesi §5): tür tür karşılaştırılır, AsilPOS'un kendi
   // toplamları ödenmez tutarını tutmuyorsa o da söylenir. Yollamayan eski AsilPOS'ta tek karşılaştırma (aşağıda)
   if (byKind?.z) {
@@ -263,19 +262,19 @@ export function asilposIkramCheck(
     // Z'nin kendi eşitliği (sözleşme §5): bir satır listeden ya da satıştan düştüyse burada görünür
     if (z.sale) {
       const { listValue: list, discounts, zTotal } = z.sale;
-      const expected = r2(list - discounts - z.ikram - z.odenmez);
-      const gap = r2(zTotal - expected);
+      const expected = kurus(list - discounts - z.ikram - z.odenmez);
+      const gap = kurus(zTotal - expected);
       if (Math.abs(gap) >= 1) {
         out.push(
           `AsilPOS'un Z'si kendi içinde tutmuyor: liste ${money(list)} − indirim ${money(discounts)} − ikram ${money(z.ikram)} − ödenmez ${money(z.odenmez)} = ${money(expected)}, toplam satış ${money(zTotal)} (${money(Math.abs(gap))} ${gap > 0 ? "fazla" : "az"}).`,
         );
       }
     }
-    const own = r2(offRevenue - (z.ikram + z.odenmez + z.zayi));
-    if (Math.abs(own) >= 1) out.push(`AsilPOS'un ödenmez tutarı (Z) türlerin toplamından (${money(r2(z.ikram + z.odenmez + z.zayi))}) ${money(Math.abs(own))} ${own > 0 ? "fazla" : "az"}.`);
+    const own = kurus(offRevenue - (z.ikram + z.odenmez + z.zayi));
+    if (Math.abs(own) >= 1) out.push(`AsilPOS'un ödenmez tutarı (Z) türlerin toplamından (${money(kurus(z.ikram + z.odenmez + z.zayi))}) ${money(Math.abs(own))} ${own > 0 ? "fazla" : "az"}.`);
     const NAMES = { ikram: ["ikram", "ikramdan"], odenmez: ["ödenmez", "ödenmezden"], zayi: ["zayi", "zayiden"] } as const;
     for (const k of ["ikram", "odenmez", "zayi"] as const) {
-      const diff = r2(z[k] - byKind.list[k]);
+      const diff = kurus(z[k] - byKind.list[k]);
       if (Math.abs(diff) < 1) continue;
       const head = `AsilPOS'un ${NAMES[k][0]} toplamı (Z) ikram listesindeki ${NAMES[k][1]} ${money(Math.abs(diff))}`;
       out.push(
@@ -286,7 +285,7 @@ export function asilposIkramCheck(
     }
     return out.length ? out.join(" ") : null;
   }
-  const diff = r2(offRevenue - listValue);
+  const diff = kurus(offRevenue - listValue);
   if (Math.abs(diff) < 1) return null;
   const head = `AsilPOS'un ödenmez tutarı (Z) ikram ve zayi listesinden ${money(Math.abs(diff))}`;
   return diff > 0

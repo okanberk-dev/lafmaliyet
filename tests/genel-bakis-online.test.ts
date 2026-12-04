@@ -90,7 +90,7 @@ test("Genel bakış: net satış, malzeme, brüt kâr ve başlıktaki net kâr o
   close(t.commission, p.commission, "POS komisyonu yalnız eski kasadan");
   close(t.grossProfit, p.grossProfit + o.grossProfit, "brüt kâr");
   close(t.netProfit, p.netProfit + o.grossProfit, "başlıktaki net kâr online brüt kârı kadar artar");
-  close(t.netProfitStandard, p.netProfitStandard + o.grossProfit, "Excel temeli de");
+  close(t.netProfitStandard, p.netProfitStandard + o.grossProfit, "standart temel de");
   close(t.fixedTotal, p.fixedTotal, "sabit gider aynı");
   // Maliyet oranları kartta yazan tutarlarla: ModPOS + online
   const d = dashboard(model, "2026-09");
@@ -142,7 +142,7 @@ test("kategoriler, menü mühendisliği, en çok satanlar ve zam etkisi online a
   close(loss.grossProfit, model.monthSales("2026-09").grossProfit * loss.basis!.scale + model.onlineMonth("2026-09")!.grossProfit * loss.basis!.onlineScale, "zam etkisinin paydası");
 });
 
-test("ürün kartı, Ürünler ve Excel'in Ürün Kârlılık sekmesi online adedi de sayar (Genel bakış ve Claude aracıyla aynı sayı)", () => {
+test("ürün kartı, Ürünler ve dışa aktarımın Ürün Kârlılık sekmesi online adedi de sayar (Genel bakış ve Claude aracıyla aynı sayı)", () => {
   const plain = createModel(base);
   const model = createModel(withOnline());
   const pos = plain.soldByProduct("2026-09").get(latte.id) ?? 0;
@@ -161,7 +161,7 @@ test("ürün kartı, Ürünler ve Excel'in Ürün Kârlılık sekmesi online ade
     productSalesHistory(october, other).map((h) => h.month),
     plain.salesMonths,
   );
-  // Excel'in Ürün Kârlılık sekmesi: Eylül satış adedi ModPOS + online, brüt kâr o adetle
+  // Dışa aktarımın Ürün Kârlılık sekmesi: Eylül satış adedi ModPOS + online, brüt kâr o adetle
   const wb = buildWorkbook(model, "2026-09", { investments: [], findings: [], now: new Date("2026-10-20T10:00:00Z") });
   const uk = wb.getWorksheet("Ürün Kârlılık")!;
   const header = uk.getRow(1).values as unknown[];
@@ -200,7 +200,7 @@ test("seçenekler: ekstra shot Extra Shot ürününün reçetesiyle tüketime gi
   assert.ok(!noProduct.onlineSold("2026-09").has(extraShot.id));
 });
 
-test("ekranlar: Genel bakış, döküm, Excel ve Claude aracı online satırını gösterir; belge cümlesi doğru", () => {
+test("ekranlar: Genel bakış, döküm, dışa aktarım ve Claude aracı online satırını gösterir; belge cümlesi doğru", () => {
   const page = read("src/app/panel/page.tsx");
   // Ayın kasası (ModPOS; geçiş gününden itibaren AsilPOS, geçiş ayında modelin saydığı bölünmeyle:
   // src/lib/asilpos/kasa.ts salesMonthKasa, denetim E-39 ve B11 incelemesi D3)

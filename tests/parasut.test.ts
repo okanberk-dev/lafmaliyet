@@ -164,10 +164,10 @@ test("tam e-fatura numarası farklı yazılmış tedarikçi adında da eşleşir
     { ...bill, attributes: { ...bill.attributes, invoice_no: "M012026001165554", issue_date: "2026-10-14", gross_total: "171.6", total_vat: "17.16", net_total: "188.76" } },
     [{ ...included[0], attributes: { name: "YEMEKSEPETİ ELEKTRONİK İLETİŞİM PERAKENDE GIDA LOJİSTİK A.Ş." } }, ...included.slice(1)],
   );
-  const excel = { id: 11, externalId: null, invoiceNo: "M012026001165554", supplier: "Yemek Sepeti", date: "2026-10-14", payable: 188.76 };
-  assert.equal(findExisting(d, [excel])?.id, 11);
+  const kayit = { id: 11, externalId: null, invoiceNo: "M012026001165554", supplier: "Yemek Sepeti", date: "2026-10-14", payable: 188.76 };
+  assert.equal(findExisting(d, [kayit])?.id, 11);
   // Aynı numara ama tutar ve tarih uymuyor: başka firma, eşleşmez
-  assert.equal(findExisting(d, [{ ...excel, date: "2026-10-01", payable: 5000 }]), null);
+  assert.equal(findExisting(d, [{ ...kayit, date: "2026-10-01", payable: 5000 }]), null);
 });
 
 test("KDV tevkifatlı fatura: maliyet brüt − iskonto, ödenecek net", () => {
@@ -299,7 +299,7 @@ test("panelde silinen e-fatura içeri alınınca gider faturası olarak geri gel
   assert.equal(eInvoiceDeleted(billToDraft(bill, included), new Set(["ei:123"])), false);
 });
 
-test("tedarikçi geçmişi: Excel/elle kayıtlar ve kontrol edilmiş Paraşüt kayıtları, kontrol bekleyen tahminler değil", () => {
+test("tedarikçi geçmişi: içe aktarılmış/elle kayıtlar ve kontrol edilmiş Paraşüt kayıtları, kontrol bekleyen tahminler değil", () => {
   const rows = [
     { supplier: "Yeni Ambalaj Ltd.", category: "Ambalaj", origin: "parasut", needsReview: false },
     { supplier: "Yeni Ambalaj Ltd.", category: "Diğer", origin: "parasut", needsReview: true },
@@ -331,7 +331,7 @@ test("e-faturadan kalemsiz açılan kaydın kategorisi kalemler okununca yeniden
   // Kalem adında geçen anahtar kelime kuralı ipucundan önce gelir
   const rule = { matchType: "keyword" as const, pattern: "karton bardak", category: "Ambalaj", priority: 1 };
   assert.equal(recategorizeFromLines(row, [{ productName: "KARTON BARDAK 8 OZ" }], [rule], INVOICE_CATEGORIES)?.category, "Ambalaj");
-  // Kalem adlarından da bir şey çıkmazsa, kalem yoksa, kayıt onaylanmışsa/kategorisi değiştirilmişse, Excel kaydıysa
+  // Kalem adlarından da bir şey çıkmazsa, kalem yoksa, kayıt onaylanmışsa/kategorisi değiştirilmişse, içe aktarılmış kayıtsa
   // ya da kategori zaten bir nedene dayanıyorsa dokunulmaz
   assert.equal(recategorizeFromLines(row, [{ productName: "XYZ-42" }], [], INVOICE_CATEGORIES), null);
   assert.equal(recategorizeFromLines(row, [], [], INVOICE_CATEGORIES), null);
