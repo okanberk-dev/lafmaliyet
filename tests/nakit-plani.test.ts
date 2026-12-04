@@ -1,5 +1,5 @@
 // Nakit planı (docs/NAKIT-PLANI.md): 6 haftalık dilimler, satış ve online tahmini, faturalar ve hatırlatıcılar,
-// maaş / SGK / sabit gider / mal alımı tahminleri ve hatırlatıcı eşleşmesi, bakiye ve "gereken en az para", Excel
+// maaş / SGK / sabit gider / mal alımı tahminleri ve hatırlatıcı eşleşmesi, bakiye ve "gereken en az para", başlangıç
 // verisinden girdiler, metinler ve ekranın kuralları. Vergi ve KDV tahmini yok (Vergi bölümü 27 Kasım 2026'da kaldırıldı):
 // vergi hatırlatıcıları düz hatırlatıcıdır; bordro (SGK) ve stopaj src/lib/bordro'dan.
 // Çalıştırma: npx tsx --test tests/nakit-plani.test.ts
@@ -710,9 +710,9 @@ test("muhtasar ve kira stopajı aynı ayda: stopaj muhtasarın satırından dü�
   assert.deepEqual(lineAt(r, `reminder:${other.id}@`).map((l) => l.amount), [2_000]);
 });
 
-// ---------------------------------------------------------------- Excel verisinden girdiler ve metinler
+// ---------------------------------------------------------------- Başlangıç verisinden girdiler ve metinler
 
-test("girdiler (Excel, bugün 2026-10-22): POS yedeği Ekim, 2 kişi, sabit giderler", () => {
+test("girdiler (başlangıç verisi, bugün 2026-10-22): POS yedeği Ekim, 2 kişi, sabit giderler", () => {
   const base = planInputFromModel(model, TODAY);
   assert.deepEqual(base.posMonth, { month: "2026-10", posRevenue: 293_909, openDays: 16 });
   const oct = base.months["2026-10"];

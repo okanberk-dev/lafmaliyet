@@ -242,7 +242,7 @@ test("adres parçası: Türkçe harf ASCII'ye iner, aynı parçaya düşenler s�
   assert.deepEqual([...assignSlugs(["kaldi", "sutas 2", "sutas", "sütaş"])].sort(), [...slugs].sort());
 });
 
-test("seed: Excel faturaları tedarikçi tedarikçi toplanır, fatura kaybolmaz", () => {
+test("seed: başlangıç faturaları tedarikçi tedarikçi toplanır, fatura kaybolmaz", () => {
   const list = ds.invoices.map((i) => ({ ...i, outstanding: null }));
   const groups = groupSuppliers(list, [], { today: TODAY, termDays: 30 });
   assert.equal(
@@ -447,7 +447,7 @@ test("eşitleme kaynağı: ödeme durumunu kullanıcı işaretler, eşitleme var
     sync,
     /supplierFix\.supplier && match\.origin === "parasut" && match\.unpaid && !match\.paidAt && !match\.paymentRequestedAt \? ctx\.paidOnDelivery\(supplierFix\.supplier, taxRaw \?\? match\.supplierTaxNumber\)/,
   );
-  // Excel'i yeniden yükleme ödeme takibinin başlangıcını da siler (eski tarih kalsa faturalar "ödenmedi" yığılırdı)
+  // Başlangıç verisini yeniden yükleme ödeme takibinin başlangıcını da siler (eski tarih kalsa faturalar "ödenmedi" yığılırdı)
   const seed = readFileSync(join(root, "scripts/seed.ts"), "utf8");
   assert.match(seed, /key IN \('payments\.recent', 'payments\.since'\)/);
   const common = sync.slice(sync.indexOf("const common = {"), sync.indexOf("let invoiceId: number;"));
@@ -699,10 +699,10 @@ test("vergi no: aynı numaralı iki kartsız ad tek tedarikçi; anahtar en küç
   assert.deepEqual(g.sharedTax, []);
 });
 
-test("vergi no: ad köprüsü — vergi nosuz Excel satırı, aynı adla vergi nolu faturanın grubuna katılır", () => {
+test("vergi no: ad köprüsü — vergi nosuz içe aktarılmış satır, aynı adla vergi nolu faturanın grubuna katılır", () => {
   const list = [tinv("Kaldi", null, "2026-03-01"), tinv("Kaldi", X, "2026-10-01"), tinv("KALDI KAHVE TİC. A.Ş.", X, "2026-10-08")];
   const groups = groupSuppliers(list, [], { today: TODAY, termDays: 30 });
-  assert.equal(groups.length, 1, "Excel'deki Kaldi ayrılmaz (bugünkü ad gruplamasından geri gidiş olmaz)");
+  assert.equal(groups.length, 1, "başlangıçtaki Kaldi ayrılmaz (bugünkü ad gruplamasından geri gidiş olmaz)");
   assert.equal(groups[0].key, "kaldi");
   assert.equal(groups[0].invoices.length, 3);
   assert.deepEqual(groups[0].viaTax, ["KALDI KAHVE TİC. A.Ş."]);
@@ -842,7 +842,7 @@ test("vergi no: iki kartı bağlayan numarada adın vergi nolu kardeşleri tek k
   const list = [tinv("Pruva", X), tinv("Kaldi Kahve", X), tinv("Kaldi Kahve", null, "2026-01-01")];
   const groups = groupSuppliers(list, [a, b], { today: TODAY, termDays: 30 });
   const ga = groups.find((g) => g.card?.id === 1)!;
-  assert.deepEqual(ga.invoices.map((i) => i.supplierTaxNumber ?? null).sort(), [X, null].sort(), "Excel'deki Kaldi Kahve de Kaldi kartında");
+  assert.deepEqual(ga.invoices.map((i) => i.supplierTaxNumber ?? null).sort(), [X, null].sort(), "başlangıçtaki Kaldi Kahve de Kaldi kartında");
   assert.equal(groups.find((g) => g.card?.id === 2)!.invoices.length, 1);
   // Kardeşleri iki ayrı karta gitmişse vergi nosuz satır kendi adında kalır
   const c = card({ id: 3, name: "Erbak", taxNumber: Z });

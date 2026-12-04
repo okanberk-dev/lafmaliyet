@@ -9,6 +9,7 @@ import { addDays, dayAblativeTR, dayMonthTR, monthEnd } from "@/lib/reminders";
 import { countedTillIds, earliestSwitchDay, switchDayFor, type PosFroms, type SwitchDays } from "@/lib/pos/tills";
 
 import { asilposCountFrom, asilposSalesFrom, modposListCounts, monthSource } from "./switch";
+import { kurus } from "../money";
 
 /**
  * AsilPOS satışlarının aylık maliyet modeline girmesi (docs/ASILPOS.md › Günlük satış; denetim E-08). Model satışı ay ay
@@ -374,8 +375,7 @@ export function modposZBetween(
 ): { z: number; discounts: number } | null {
   const inRange = rows.filter((r) => r.date >= from && r.date <= through);
   if (!inRange.length) return null;
-  const r2 = (v: number) => Math.round(v * 100) / 100;
-  return { z: r2(inRange.reduce((a, r) => a + r.zTotal, 0)), discounts: r2(inRange.reduce((a, r) => a + (r.discounts ?? 0), 0)) };
+  return { z: kurus(inRange.reduce((a, r) => a + r.zTotal, 0)), discounts: kurus(inRange.reduce((a, r) => a + (r.discounts ?? 0), 0)) };
 }
 
 /**
@@ -385,7 +385,7 @@ export function modposZBetween(
  * kasa raporlarındaki indirim (verilmezse 0; eskiden hiç düşülmüyordu, Marina'nın doğru listesi "%8 fazla" görünürdü)
  */
 export function modposOverZText(revenue: number, z: number | null, from: string, through: string, discounts = 0): string | null {
-  const net = Math.round((revenue - discounts) * 100) / 100;
+  const net = kurus(revenue - discounts);
   if (z === null || !(z > 0) || net <= z * (1 + MODPOS_OVER_Z)) return null;
   const total = discounts > 0 ? `indirimden sonraki toplamı (${money(net)}: liste ${money(revenue)} − indirim ${money(discounts)})` : `toplamı (${tl(revenue)})`;
   const zText = discounts > 0 ? money(z) : tl(z);
@@ -409,12 +409,11 @@ export interface AsilposMonthNotes {
 function salesZChecks(st: AsilposSalesMonth): { checks: AsilposMonthNotes["checks"]; warnings: string[] } {
   const checks: AsilposMonthNotes["checks"] = [];
   const warnings: string[] = [];
-  const r2 = (v: number) => Math.round(v * 100) / 100;
   if (st.modpos?.counted && st.modposZ != null) {
     const disc = st.modposDiscounts ?? 0;
-    const diff = r2(st.modpos.revenue - disc - st.modposZ);
+    const diff = kurus(st.modpos.revenue - disc - st.modposZ);
     const range = dayRangeTR(st.modpos.from ?? `${st.month}-01`, st.modpos.through);
-    const head = `Eski kasa ürün listesi ${range}: liste ${tl(st.modpos.revenue, 2)} − indirim ${tl(disc, 2)} = ${tl(r2(st.modpos.revenue - disc), 2)}, Z ${tl(st.modposZ, 2)}`;
+    const head = `Eski kasa ürün listesi ${range}: liste ${tl(st.modpos.revenue, 2)} − indirim ${tl(disc, 2)} = ${tl(kurus(st.modpos.revenue - disc), 2)}, Z ${tl(st.modposZ, 2)}`;
     checks.push(
       Math.abs(diff) < 1
         ? { ok: true, text: `${head} · tutuyor` }
@@ -424,7 +423,7 @@ function salesZChecks(st: AsilposSalesMonth): { checks: AsilposMonthNotes["check
   if (st.zCheck && st.zCheck.days > 0) {
     if (!st.zCheck.off.length) checks.push({ ok: true, text: `AsilPOS: her günün ürün satırları Z'yi tutuyor (${st.zCheck.days} gün)` });
     for (const d of st.zCheck.off) {
-      const diff = r2(d.lines - d.z);
+      const diff = kurus(d.lines - d.z);
       warnings.push(
         `${dayMonthTR(d.date)}: AsilPOS'un ürün satırlarının toplamı (${tl(d.lines, 2)}) Z'den (${tl(d.z, 2)}) ${tl(Math.abs(diff), 2)} ${diff > 0 ? "fazla" : "az"}. Satır eksik gelmiş olabilir: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.`,
       );

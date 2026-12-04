@@ -29,6 +29,7 @@ import type { CashOutCategory, CashOutView } from "@/server/data/cash-outs";
 
 import { newClientKey } from "./cash-requests";
 import { CheckNotices } from "./check-notices";
+import { kurus } from "@/lib/money";
 
 /** Pencerenin taslağı (metin alanları formdaki gibi) */
 interface Draft {
@@ -47,7 +48,7 @@ interface Draft {
 
 type DraftField = "amount" | "store" | "description" | "receiptDate" | "vat" | "categoryId";
 
-const amountText = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(Math.round(v * 100) / 100).replace(".", ","));
+const amountText = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(kurus(v)).replace(".", ","));
 
 function draftOf(line: CashOutView | null, kind: CashOutKind): Draft {
   if (!line) return { kind, amount: "", store: "", description: "", receiptDate: "", vat: "", categoryId: "", toExpenses: true, docType: "yok", receiptNo: null };

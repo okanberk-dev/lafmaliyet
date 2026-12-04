@@ -1,6 +1,7 @@
 import { money } from "@/lib/format";
 
 import type { ModposZ } from "./z";
+import { kurus, toKurus } from "../money";
 
 /**
  * Kasa raporu ile ModPOS kasa föyü (saf; yöneticinin Kasa görünümü, zil ve Bugün aynı kuralı okur;
@@ -61,15 +62,14 @@ const LABELS: Record<ModposDiffField, string> = {
   countedCash: "Sayılan nakit",
 };
 
-const kurus = (v: number) => Math.round(v * 100);
-const sameMoney = (a: number, b: number) => Math.abs(kurus(a) - kurus(b)) <= 1;
+const sameMoney = (a: number, b: number) => Math.abs(toKurus(a) - toKurus(b)) <= 1;
 /** Z no baştaki sıfırlar olmadan karşılaştırılır ("0312" = "312") */
 const zKey = (v: string) => v.trim().replace(/^0+(?=\d)/, "");
 
 /** ModPOS'ta girilmediği için karşılaştırılmayan alan: beklenen nakit 0 değilken 0 gelen sayım */
 export function modposNotEntered(z: ModposZ): Set<"countedCash"> {
   const out = new Set<"countedCash">();
-  if (z.countedCash !== null && kurus(z.countedCash) === 0 && !(z.expectedCash !== null && kurus(z.expectedCash) === 0)) out.add("countedCash");
+  if (z.countedCash !== null && toKurus(z.countedCash) === 0 && !(z.expectedCash !== null && toKurus(z.expectedCash) === 0)) out.add("countedCash");
   return out;
 }
 
@@ -81,7 +81,7 @@ export const MODPOS_NO_OPENING = "Eski kasada yok (önceki günün devri)";
  * raporun açılışıyla tamamlanır (ModPOS'ta yazılıysa o)
  */
 export function modposOpening(z: ModposZ, reportOpening: number | null | undefined): number {
-  return kurus(z.openingCash) === 0 ? (reportOpening ?? 0) : z.openingCash;
+  return toKurus(z.openingCash) === 0 ? (reportOpening ?? 0) : z.openingCash;
 }
 
 /** "ModPOS'ta girilmedi" (karşılaştırma tablosunun fark hücresi) */
@@ -140,7 +140,7 @@ export function modposCompare(saved: (ModposSavedFields & { expectedCash?: numbe
   const notEntered: ReadonlySet<string> = modposNotEntered(z);
   const rows: ModposCompareRow[] = [];
   const row = (key: string, label: string, report: number | string | null, modpos: number | string | null, isMoney: boolean, kind: "check" | "info") => {
-    const diff = isMoney && typeof report === "number" && typeof modpos === "number" ? Math.round((modpos - report) * 100) / 100 : null;
+    const diff = isMoney && typeof report === "number" && typeof modpos === "number" ? kurus(modpos - report) : null;
     // ModPOS'ta girilmemiş alan: rapor da 0 değilse fark değil not (bilgi)
     const missing = notEntered.has(key) && diff !== null && Math.abs(diff) >= 0.01;
     const tone: CompareTone =
@@ -158,18 +158,18 @@ export function modposCompare(saved: (ModposSavedFields & { expectedCash?: numbe
   row("offRevenue", "Ödenmez / ikram (ciro dışı)", saved?.offRevenue ?? null, z.offRevenue, true, "check");
   if (!z.foysuz) {
     // Açılış ModPOS'ta tutulmaz (önceki günün devri): karşılaştırılmaz; ModPOS'ta yazılmışsa yalnız bilgi
-    const noOpening = kurus(z.openingCash) === 0;
+    const noOpening = toKurus(z.openingCash) === 0;
     if (noOpening) rows.push({ key: "openingCash", label: "Açılış", report: saved?.openingCash ?? null, modpos: null, diff: null, tone: "none", money: true, ...(saved ? { note: MODPOS_NO_OPENING } : {}) });
     else row("openingCash", "Açılış", saved?.openingCash ?? null, z.openingCash, true, "info");
     row("cashOut", "Gün içinde çıkan ↔ eski kasa kaydı gideri", saved?.cashOut ?? null, z.cashOut, true, "info");
     row("cashIn", "Gün içinde giren ↔ nakit cari tahsilat", saved ? (saved.cashIn ?? 0) : null, z.cashIn, true, "info");
     // ModPOS'un beklenen nakdi ve kasa farkı açılışsızdır: raporun açılışı eklenir (modposOpening)
     const add = noOpening ? (saved?.openingCash ?? 0) : 0;
-    const expected = z.expectedCash !== null ? Math.round((z.expectedCash + add) * 100) / 100 : null;
+    const expected = z.expectedCash !== null ? kurus(z.expectedCash + add) : null;
     row("expectedCash", noOpening && add ? "Olması gereken nakit (eski kasaya raporun açılışı eklendi)" : "Olması gereken nakit", saved?.expectedCash ?? null, expected, true, "info");
     row("countedCash", "Sayılan nakit", saved?.countedCash ?? null, z.countedCash, true, "check");
     const counted = z.countedCash !== null && !notEntered.has("countedCash");
-    const modposDiff = counted && expected !== null ? Math.round((z.countedCash! - expected) * 100) / 100 : z.cashDiff;
+    const modposDiff = counted && expected !== null ? kurus(z.countedCash! - expected) : z.cashDiff;
     row("cashDiff", "Kasa farkı", saved?.cashDiff ?? null, noOpening && add ? (counted && expected !== null ? modposDiff : null) : z.cashDiff, true, "info");
   }
   return rows;

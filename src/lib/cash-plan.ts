@@ -45,6 +45,7 @@ import {
   type UpcomingItem,
 } from "./reminders";
 import { unreachable } from "./unreachable";
+import { kurus } from "./money";
 
 export const PLAN_WEEKS = 6;
 /** 42 gün; Ödemeler'in ufkundan (UPCOMING_HORIZON_DAYS, 45) kısa: faturaların hepsi yükleyicinin listesinde (testli) */
@@ -171,7 +172,7 @@ export function planCashReports(
       online: r.online,
       // Ödenmez Z'nin içindeyse ciroya girmez (dayRevenue): ödeme dökümü de verilir (yoksa Z toplamı ciro sayılır)
       ...(r.offRevenue !== undefined ? { offRevenue: r.offRevenue } : {}),
-      ...(r.cash !== undefined ? { payments: Math.round((r.cash + r.card + r.mealCard + (r.online ?? 0) + (r.other ?? 0)) * 100) / 100 } : {}),
+      ...(r.cash !== undefined ? { payments: kurus(r.cash + r.card + r.mealCard + (r.online ?? 0) + (r.other ?? 0)) } : {}),
       branchId: r.branchId,
       branchName: of.get(r.branchId)?.name ?? r.branchId,
     }));
@@ -952,7 +953,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       /** Sabit giderin o ayki sürümü, hatırlatıcının döneminde ve KDV dahil (dönem tutmuyorsa ya da kalem o ay yoksa null) */
       const grossIn = (m: string) => {
         const f = fixedIn(m).find((x) => x.id === c.id);
-        return f && rep && f.period === CADENCE_OF[rep] ? Math.round(paidOut(f) * 100) / 100 : null;
+        return f && rep && f.period === CADENCE_OF[rep] ? kurus(paidOut(f)) : null;
       };
       // "Sabit giderlerden ekle" ile açılmış, tutarı sıradaki dönemin sürümü olan hatırlatıcı gideri izler: zamdan sonraki
       // dönemlerde sürümün tutarı ödenir, uyarı çıkmaz (fixedReminderFollows)

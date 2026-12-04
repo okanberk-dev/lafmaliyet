@@ -1,5 +1,5 @@
 // Genel bakış · "Bu ayın işleri" listesinin testleri (src/app/panel/dashboard-tasks.tsx).
-// Excel verisi (Temmuz–Ekim 2026) üzerinde, bugün = Ekim 2026; senaryolar küçük değişikliklerle.
+// Başlangıç verisi (Temmuz–Ekim 2026) üzerinde, bugün = Ekim 2026; senaryolar küçük değişikliklerle.
 // Çalıştırma: npx tsx --test tests/dashboard-tasks.test.ts
 
 import assert from "node:assert/strict";
@@ -71,7 +71,7 @@ test("Eylül (bitmiş, satış listesi var): eşleşmeyen satır, açık gün, f
   const count = ds.invoices.filter((i) => i.date.startsWith("2026-09")).length;
   assert.equal(t.fatura.status, count ? "done" : "todo");
   assert.match(t.fatura.detail, new RegExp(`^${count} fatura`));
-  // Excel verisinde SU GİDERİ ve sayım yok: bitmiş ayda ikisi de yapılacak
+  // Başlangıç verisinde SU GİDERİ ve sayım yok: bitmiş ayda ikisi de yapılacak
   assert.equal(t.su.status, "todo");
   assert.equal(t.sayim.status, "todo");
   assert.match(t.sayim.detail, /^Sayım yok: kapanış stoğu 0 sayıldı, alınan malın tamamı maliyet\.$/);
@@ -298,7 +298,7 @@ test("Sabit gider kutusu: standart, açık gün etkisi, bu aya özel gider ayrı
   assert.ok(f.manualRows.some((r) => r.key === "manual:su" && r.amount === 3000));
   const html = renderToStaticMarkup(createElement(FixedReconcile, { f })).replace(/ /g, " ");
   assert.match(html, /Standart aylık sabit gider</);
-  assert.ok(!/Excel/.test(html), "kutuda Excel adı yok");
+  assert.ok(!/Excel/.test(html), "kutuda eski tablonun adı yok");
   assert.match(html, /Açık gün etkisi \(28 \/ 30 gün\)/);
   assert.match(html, /Bu aya özel giderler \(Gelir-gider\)/);
   assert.match(html, /DOĞALGAZ/);
@@ -310,7 +310,7 @@ test("Sabit gider kutusu: standart, açık gün etkisi, bu aya özel gider ayrı
   assert.match(tip, /açık gün etkisi \(28 \/ 30 gün\) −/);
   assert.match(tip, /bu aya özel giderler \(Gelir-gider\) \+8\.000 ₺/);
   assert.match(tip, /= bu ay düşülen [\d.]+ ₺\.$/);
-  assert.ok(!/Excel/.test(tip), "ipucunda Excel adı yok");
+  assert.ok(!/Excel/.test(tip), "ipucunda eski tablonun adı yok");
   // Fark yoksa (tam açık Eylül) tek satırlık not
   const plain = renderToStaticMarkup(createElement(FixedReconcile, { f: dashboard(model, "2026-09").fixedMonth })).replace(/ /g, " ");
   assert.match(plain, /standart aylık tutarlarla düşüldü \(377\.813 ₺\)\./);
@@ -437,7 +437,7 @@ test("Açık gün ve POS cirosu kasa raporlarından: tamamsa kaynağı yazar; ka
   assert.doesNotMatch(typed.detail, /Kasa raporlarından/);
   // Modelden: yalnız kasa raporu olan ay da kaynağıyla gelir (sources ve till isteğe bağlı alanlar)
   const facts = monthTaskFacts(model, "2026-09", "closed", "2026-09", { payments: NO_PAYMENTS, parasut: null });
-  assert.equal(facts.info.source, undefined, "Excel verisinde kaynak yok");
+  assert.equal(facts.info.source, undefined, "başlangıç verisinde kaynak yok");
   assert.equal(facts.info.till, null);
 });
 

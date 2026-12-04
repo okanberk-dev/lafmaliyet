@@ -1,5 +1,5 @@
 import { categoryPart, GOODS_PART, goodsPart, invoiceParts } from "../invoice-split";
-import { dagit, kurus, sumKurus } from "../money";
+import { aylarToplami, dagit, kurus, sumKurus } from "../money";
 import {
   COMMISSION_CATEGORY,
   FIXED_SECTIONS,
@@ -91,19 +91,12 @@ export function ceilTo(x: number, step: number): number {
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const safeDiv = (a: number, b: number) => (b ? a / b : 0);
+/** Bölme; payda 0 ise 0 (oran ve pay hesapları; payda yoksa "oran yok" yerine 0 gösterilen yerler) */
+export const ratioOrZero = (a: number, b: number) => (b ? a / b : 0);
 
 /** Tedarikçi adından parantez içindeki açıklamayı atar: "Kaldi (ödenmedi)" -> "Kaldi" */
 export function normalizeSupplier(s: string): string {
   return s.replace(/\s*\(.*\)\s*$/, "").trim();
-}
-
-/**
- * Eski eşleştirme anahtarı (tr büyük harf, tek boşluk). Yalnızca eski kayıtlarla uyumluluk için duruyor: satış ekranları
- * ve eylemleri posMatchKey / createPosMappingIndex kullanır (src/lib/calc/pos-paste.ts), o da bu anahtarı tanır.
- */
-export function normalizePosName(s: string): string {
-  return s.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
 }
 
 // ============================================================================
@@ -171,12 +164,6 @@ export function priceProduct(
   const fire = fireBase * fireRate;
   const cost = ingredientTotal + fire;
   const price = input.price;
-  const net = price / (1 + st.kdv);
-  const commission = price * st.komisyon * st.kartOrani;
-  const totalCost = cost + commission;
-  const unitProfit = net - cost - commission;
-  const margin = safeDiv(unitProfit, net);
-  const costRatio = safeDiv(cost, net);
   const suggestedPrice = ceilTo((cost / st.hedefMaliyet) * (1 + st.kdv), 5);
   return {
     ingredientTotal,
@@ -187,21 +174,40 @@ export function priceProduct(
     fire,
     cost,
     price,
+    ...priceEconomics(price, cost, st),
+    suggestedPrice,
+  };
+}
+
+/** Birim ekonominin fiyata bağlı kısmı (priceEconomics'in sonucu) */
+export type PriceEconomics = Pick<ProductEconomics, "net" | "commission" | "totalCost" | "unitProfit" | "margin" | "costRatio" | "status">;
+
+/**
+ * Bir fiyatta ve maliyette birim ekonomi: priceProduct'ın fiyata bağlı kısmının TEK kaynağı (EX1 PR 6). Toplu fiyat
+ * (src/lib/prices/bulk.ts › economicsAt), şube fiyatı (src/lib/prices/branch-view.ts › economicsAtPrice) ve asistanın fiyat
+ * önizlemesi bunu çağırır; işlem sırası korunur (sonuç bit düzeyinde aynı):
+ * NET = Fiyat ÷ (1 + KDV); KOMİSYON = Fiyat × Komisyon × Kartlı oran; KÂR = NET − MALİYET − KOMİSYON.
+ * Reçeteli ürünün fiyatı 0 (fiyatı sonra girilecek): oran 0 ("İyi") değil, "Düşük kâr" (zararına satış)
+ */
+export function priceEconomics(price: number, cost: number, st: Pick<Settings, "kdv" | "komisyon" | "kartOrani" | "hedefMaliyet">): PriceEconomics {
+  const net = price / (1 + st.kdv);
+  const commission = price * st.komisyon * st.kartOrani;
+  const unitProfit = net - cost - commission;
+  const costRatio = ratioOrZero(cost, net);
+  return {
     net,
     commission,
-    totalCost,
+    totalCost: cost + commission,
     unitProfit,
-    margin,
+    margin: ratioOrZero(unitProfit, net),
     costRatio,
-    suggestedPrice,
-    // Reçeteli ürünün fiyatı 0 (fiyatı sonra girilecek, editörde boş alan): oran 0 ("İyi") değil, zararına satış.
     status: cost > 0 && !(net > 0) ? "Düşük kâr" : statusFor(cost, costRatio, st.hedefMaliyet),
   };
 }
 
 /** Hedef maliyet oranına ulaşmak için gereken KDV dahil fiyat (yuvarlanmamış) */
 export function priceForMargin(cost: number, targetCostRatio: number, st: Settings): number {
-  return safeDiv(cost, targetCostRatio) * (1 + st.kdv);
+  return ratioOrZero(cost, targetCostRatio) * (1 + st.kdv);
 }
 
 // ============================================================================
@@ -736,6 +742,12 @@ export interface MonthSales {
   matchedCost: number;
   /** matchedCost ÷ matchedNet: eşleşmeyen, reçetesi boş ve online tahmini satırlara uygulanır */
   avgCostRatio: number;
+  /**
+   * Maliyet eksik (EX1 PR 13): ayda reçeteli ürüne bağlı satış yok (`matchedNet` 0) ama maliyeti ortalama oranla tahmin
+   * edilen satır var (eşleşmeyen, eski ürün, reçetesi boş): oran 0 olduğu için o satırların maliyeti 0 sayıldı. Rakam
+   * değişmez (başka aydan oran tahmini yapılmaz); Satışlar, Genel bakış uyarısı ve dışa aktarım bunu söyler
+   */
+  costIncomplete: boolean;
   /** Ürüne ve HİZMET'e bağlı olmayan satırlar; "eski ürün" bırakılanlar (legacy) burada yok */
   unmatched: SalesLineCalc[];
   /** "Eski ürün" bırakılan satırlar (SalesLineCalc.legacy); eşleşmeyen sayısına girmez, maliyetleri ortalama oranla tahmini */
@@ -1272,6 +1284,29 @@ export interface ListPeriod {
 }
 
 export type Model = ReturnType<typeof createModel>;
+
+/** Yıl toplamı olmayan Gelir-gider satırları: stok bir andaki değerdir, toplanmaz */
+export const NO_YEAR_TOTAL: ReadonlySet<string> = new Set(["stock:opening", "stock:closing"]);
+
+/**
+ * Gelir-gider satırının verilen aylardaki toplamı (ekranın yıl sütunu ve çalışma kitabının "YILI" sütunu; tek kaynak, EX1
+ * PR 6). Hangi ayların sayılacağı çağıranın kararıdır. Oranlar (`ratio:*`) toplamların bütün ciroya (ModPOS + online)
+ * oranı; stok satırları toplanmaz (null); bütün aylar boşsa null. Toplama ayın kuralıyla: sürüm 1 ayları ham, tek kuruş
+ * ayları tamsayı kuruşta (EX1 PR 11c, src/lib/money.ts › aylarToplami)
+ */
+export function pnlYearValue(model: Pick<Model, "pnlValue" | "tekKurusAt">, calcs: readonly PnlMonthCalc[], key: string): number | null {
+  if (key.startsWith("ratio:")) {
+    const rn = aylarToplami(model.tekKurusAt, calcs.map((c) => ({ month: c.month, v: c.revenueTotalNet ?? 0 })));
+    if (!rn) return null;
+    const of = key.slice(6);
+    const numerator = pnlYearValue(model, calcs, of === "expenses" ? "total:expenses" : of === "profit" ? "profit" : `total:${of}`);
+    return numerator === null ? null : numerator / rn;
+  }
+  if (NO_YEAR_TOTAL.has(key)) return null;
+  const vals = calcs.map((c) => model.pnlValue(c, key).value);
+  if (vals.every((v) => v === null)) return null;
+  return aylarToplami(model.tekKurusAt, calcs.map((c, i) => ({ month: c.month, v: vals[i] ?? 0 })));
+}
 
 /** Sabit gider listesi satırı: tutar ve dönem bu aya (ya da kalemin son/ilk ayına) göre */
 export interface FixedItemView extends FixedExpense {
@@ -1968,7 +2003,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const costed = base.filter((b) => b.pc && !b.line.isService && b.pc.cost > 0);
     const matchedNet = sum(costed.map((b) => b.net));
     const matchedCost = sum(costed.map((b) => b.line.qty * costInMonth(b.pc!, sm)));
-    const avgCostRatio = safeDiv(matchedCost, matchedNet);
+    const avgCostRatio = ratioOrZero(matchedCost, matchedNet);
     const lines: SalesLineCalc[] = base.map(({ line, pc, net, commission }) => {
       const isMatched = !!pc && !line.isService;
       const legacy = !isMatched && !line.isService && line.legacy === true;
@@ -1987,7 +2022,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
         cost,
         commission,
         grossProfit,
-        margin: safeDiv(grossProfit, net),
+        margin: ratioOrZero(grossProfit, net),
       };
     });
     const revenue = sum(lines.map((l) => l.line.revenue));
@@ -2003,10 +2038,11 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       cost: sum(lines.map((l) => l.cost)),
       commission: kartsizPaylar ? sumKurus(lines.map((l) => l.commission)) : sum(lines.map((l) => l.commission)),
       grossProfit,
-      margin: safeDiv(grossProfit, net),
+      margin: ratioOrZero(grossProfit, net),
       matchedNet,
       matchedCost,
       avgCostRatio,
+      costIncomplete: !(matchedNet > 0) && lines.some((l) => !l.line.isService && l.unitCost === null && l.net > 0),
       unmatched: lines.filter((l) => !l.matched && !l.line.isService && !l.legacy),
       legacy: lines.filter((l) => l.legacy),
       noRecipe: lines.filter((l) => l.noRecipe),
@@ -2035,7 +2071,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
     const costed = ref.lines.filter((l) => l.unitCost !== null);
     const cost = sum(costed.map((l) => l.line.qty * costInMonth(l.product!, sm)));
     const net = sum(costed.map((l) => l.line.revenue / (1 + sm.kdv)));
-    return safeDiv(cost, net);
+    return ratioOrZero(cost, net);
   }
 
   // --- Online satış, reçeteye göre (OnlineMonthCalc) ------------------------------

@@ -1,5 +1,5 @@
 // Genel bakış (Panel), tutarlılık, sayım KDV'si ve fatura bakiyesi hesaplarının testleri.
-// Excel'in Eylül değerleri tests/golden.json'dan; diğer senaryolar Excel verisinin üzerine küçük değişikliklerle.
+// Eylül değerleri tests/golden.json'dan; diğer senaryolar başlangıç verisinin üzerine küçük değişikliklerle.
 // Çalıştırma: npx tsx --test tests/insights.test.ts
 
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
 const golden = JSON.parse(readFileSync(join(root, "tests/golden.json"), "utf8"));
-// Excel bütün satışa tek KDV oranı uyguluyordu (karaoke dahil %10): Excel'le karşılaştırma onun varsayımıyla (calc.test.ts)
+// Eski tablo bütün satışa tek KDV oranı uyguluyordu (karaoke dahil %10): altın değerle karşılaştırma onun varsayımıyla (calc.test.ts)
 const seed = datasetFromSeed(data);
 const ds = { ...seed, settings: { ...seed.settings, kdvHizmet: seed.settings.kdv } };
 const model = createModel(ds);
@@ -56,14 +56,14 @@ const ingId = (name: string) => {
 
 // ---------------------------------------------------------------- Sabit giderler
 
-test("Para nereye gitti: Excel Panel'in Kira / Personel / Reklam / Diğer satırları", () => {
+test("Para nereye gitti: Panel'in Kira / Personel / Reklam / Diğer satırları", () => {
   const d = dashboard(model, "2026-09");
   const flow = d.theoretical!.fixedFlow;
   const by = Object.fromEntries(flow.map((l) => [l.key, l]));
   close(by.kira.amount, -golden.panel.rent, "Kira (B9)");
-  close(by.personel.amount, -golden.panel.personnel, "Personel (B10)");
-  close(by.reklam.amount, -golden.panel.advertising, "Reklam (B11)");
-  close(by.diger.amount, -golden.panel.otherFixed, "Diğer sabit giderler (B12)");
+  close(by.personel.amount, -golden.panel.personnel, "Personel");
+  close(by.reklam.amount, -golden.panel.advertising, "Reklam");
+  close(by.diger.amount, -golden.panel.otherFixed, "Diğer sabit giderler");
   assert.equal(flow.length, 4, "Eylül'de bu aya özel gider satırı yok");
   close(
     flow.reduce((a, l) => a + l.amount, 0),
@@ -84,7 +84,7 @@ test("Panel grubu sınıflandırması (ad + Gelir-gider bölümü)", () => {
   assert.equal(panelGroupOf({ name: "Elektrik", section: "faturalar", panelGroup: "kira" }), "kira", "kayıttaki panelGroup önceliklidir");
 });
 
-test("Sabit gider ayrımı: Eylül tam ay, standart = Excel SabitGiderToplam", () => {
+test("Sabit gider ayrımı: Eylül tam ay, standart = altın sabit gider toplamı", () => {
   const f = fixedCostsForMonth(model, "2026-09");
   assert.equal(f.basis, "month");
   close(f.standard, golden.fixedTotal, "standart");
@@ -105,8 +105,8 @@ test("Açık gün ≠ ayın günü: ay temeli korunur, fark açık gün etkisi o
   close(f.standard + f.proration + f.overrides + f.manual, f.total, "standart + açık gün etkisi + bu aya özel = toplam");
   assert.ok(f.proration < 0, "28/30 gün açık: sabit gider azalır");
   close(f.standard, golden.fixedTotal, "standart değişmez");
-  // Excel Panel!B13 temeli (standart SabitGiderToplam) ayrıca verilir
-  close(t.netProfitStandard, golden.panel.netProfit, "Excel B13 temelinde net kâr");
+  // Standart temel (standart sabit gider toplamı) ayrıca verilir
+  close(t.netProfitStandard, golden.panel.netProfit, "standart temelde net kâr");
   close(t.netProfit, t.netProfitStandard - f.proration, "fark yalnızca açık gün etkisi");
   close(
     t.fixedFlow.reduce((a, l) => a + l.amount, 0),
@@ -128,7 +128,7 @@ test("Gelir-gider düzeltmesi ve o aya özel satır ayrı ayrı görünür", () 
   close(f.manual, 5000, "o aya özel satır");
   close(f.extras, 11000, "bu aya özel giderler");
   close(t.netProfit, base.netProfit - 11000, "net kâr");
-  close(t.netProfitStandard, base.netProfitStandard, "Excel temeli değişmez");
+  close(t.netProfitStandard, base.netProfitStandard, "standart temel değişmez");
   assert.deepEqual(
     f.overrideRows.map((r) => [r.key, r.delta]),
     [[`fixed:${elektrik.id}`, 6000]],
@@ -163,7 +163,7 @@ test("Açık gün sayısı girilmemiş ayda standart sabit gider kullanılır", 
   const t = dashboard(m, "2026-09").theoretical!;
   assert.equal(t.fixedBreakdown.basis, "standard");
   close(t.fixedTotal, golden.fixedTotal, "standart toplam");
-  close(t.netProfit, golden.panel.netProfit, "Excel B13");
+  close(t.netProfit, golden.panel.netProfit, "net kâr (altın değer)");
 });
 
 // ---------------------------------------------------------------- Ayın durumu (süren, biten)
@@ -193,7 +193,7 @@ test("Tarih verilmezse veri kümesinin ayı, o da yoksa en son veri ayı devam e
 test("Günlük ortalama rozeti iki ayda da POS cirosu ÷ açık gün ile karşılaştırır", () => {
   const oct = dashboard(model, "2026-10");
   const sep = dashboard(model, "2026-09");
-  close(sep.dailyAvg, golden.panel.dailyAvg, "Excel B17 gösterimi değişmez");
+  close(sep.dailyAvg, golden.panel.dailyAvg, "günlük ortalama gösterimi değişmez");
   const c = dailyChange(oct, sep);
   assert.equal(c.basis, "pos");
   close(c.growth, 293909 / 16 / (429698 / 30) - 1, "aynı temelde değişim");
@@ -248,7 +248,7 @@ test("Sayım sapması yalnızca alım miktarı girilmiş satırlarda; reçetesiz
   close(c.totalVariance, esp.varianceAmount!, "yalnızca Espresso tamam");
   assert.equal(c.needsPurchaseCount, 2);
   assert.equal(c.hasStockComparison, true);
-  // Excel'in Tutarlılık değerleri değişmez
+  // Başlangıç Tutarlılık değerleri değişmez
   close(c.totalDiff, golden.consistency.totalDiff, "toplam fark");
 });
 

@@ -4,10 +4,23 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.32.4 (4 Aralık 2026)
+## 0.32.7 (4 Aralık 2026)
 
 **Nakit planı: kart komisyonu Gelir-gider'deki gibi**
 - Nakit planı satışlardan kart komisyonunu artık Gelir-gider'deki kuralla düşer: banka kartıyla ödenen kısım için şubenin POS oranı (Tuzla ve Marina %2), yemek kartı için hakedişten kesilen pay (en çok %6) ayrı. Önceden kart ve yemek kartının hepsi Ayarlar'daki tek oranla düşülüyordu. Tahmini gelen para biraz değişir; geçmiş aylar ve Gelir-gider değişmez. Satışlar notu hangi tutarın düşüldüğünü yazar.
+## 0.32.6 (4 Aralık 2026)
+
+**Satışlar: "maliyet eksik" uyarısı**
+- Bir ayda hiçbir satış satırı reçetesi olan bir ürüne bağlı değilse, eşleşmeyen satırların maliyeti tahmin edilemez ve 0 sayılır; brüt kâr olduğundan yüksek görünür. Artık bu durumda Satışlar ekranında, Genel bakış'ın uyarılarında ve Excel dosyasında "Satış maliyeti eksik" yazar. Rakamlar değişmez; bugüne kadarki aylarda bu durum yok.
+## 0.32.5 (4 Aralık 2026)
+
+**Satışlar, AsilPOS gün sonu ve ModPOS'ta kuruş yuvarlaması tek kurala bağlandı**
+- Satışlar ekranı, AsilPOS'tan gelen gün sonu ve ikram hesapları, ModPOS föyü ve karşılaştırması ve Claude bağlantısının cevaplarındaki tutarlar panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır. Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
+
+## 0.32.4 (4 Aralık 2026)
+
+**Kasa, tedarikçi hesabı ve harcamalarda kuruş yuvarlaması tek kurala bağlandı**
+- Kasa raporu, devir, kasadan çıkanlar, tedarikçi hesabı, faturalar ve nakit planındaki tutarlar artık panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır (yarım kuruş sıfırdan uzağa). Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
 
 ## 0.32.3 (4 Aralık 2026)
 

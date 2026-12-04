@@ -11,12 +11,13 @@
  * Hiç cari kaydı yokken bütün faturalarda `ledgerBase` boş ve `allocated` 0'dır: sonuç bugünküyle aynıdır.
  */
 
-import { KURUS_ESIGI } from "../money";
+import { KURUS_ESIGI, kurus } from "../money";
 
 /** Kapanış toleransı: kalan bundan küçükse kapanmış sayılır (para kuruşa yuvarlanır); değeri `money.ts`'ten gelir */
 export const EPS = KURUS_ESIGI;
 
-export const round2 = (n: number) => Math.round(n * 100) / 100;
+/** Kuruşa yuvarlama: money.ts › kurus (EX1 PR 11a; eski adıyla, çağıranlar değişmesin) */
+export const round2 = kurus;
 
 export interface BalanceInvoice {
   /** Ödenecek, KDV dahil (iade eksi) */

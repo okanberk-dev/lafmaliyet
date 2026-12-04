@@ -38,6 +38,7 @@ import type { CashReportDTO } from "@/server/data/cash-reports";
 
 import { DIFF_TONE, type OkcAdminView } from "./cash-summary";
 import { ReportSheet } from "./report-sheet";
+import { kurus } from "@/lib/money";
 
 /** Raporların fotoğrafları (rapor kimliğine göre): fotoğraftan farklı yazılanlar, alarm sayılanlar, WhatsApp ekleri */
 export type CashHistoryPhotos = Record<
@@ -147,7 +148,7 @@ export function CashHistory({
   const [open, setOpen] = useState<CashReportDTO | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useActionTransition();
-  const net = Math.round((totals.over - totals.short) * 100) / 100;
+  const net = kurus(totals.over - totals.short);
   const checks = Object.values(carry);
   /** İş günü kapandıktan sonra kasa alanı değiştirilerek düzeltilen rapor */
   const lateEdited = (r: CashReportDTO) => r.revision > 1 && historyOf(r, revisions[r.id] ?? []).entries.some((e) => e.late);
