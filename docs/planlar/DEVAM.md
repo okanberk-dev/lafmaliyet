@@ -9,6 +9,10 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L9 (4 Aralık 2026): sadeleştirme envanteri (dal l9-sadelestirme-envanter)
+
+Yalnız belge: [SADELESTIRME.md](SADELESTIRME.md). Sıra: B (bayat belgelere tarihçe notu) → A1/A5 (metin) → A2 (ölü kod) → D (`engine.ts`,
+`schema.ts` bölme) → E (sade ekranlar, sahibe görsel öneri) → C ve A3 sahibin onayıyla.
 ## L6 (4 Aralık 2026): CI ve kod sağlığı (dal l6-ci-saglik)
 
 KALANLAR §4.7 L6'nın üç maddesinden: (1) şema/göç tutarlılığı CI'a girdi (`.github/workflows/ci.yml`, test `tests/ci-saglik.test.ts`;

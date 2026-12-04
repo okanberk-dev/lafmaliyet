@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L9: sadeleştirme envanteri** (4 Aralık; dal `l9-sadelestirme-envanter`; yalnız belge): [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md)
+  (kaldırılan özelliklerin kalıntıları, bayat plan belgeleri, 224 birleşmiş uzak dal, 1.750+ satırlık dosyalar, sade ekran adayları ve sıra).
+  Sonraki küçük PR'lar oradaki sırayla; dal silme ve mal siparişi kararı sahipte.
 - **L6: CI'da şema ve göç tutarlılığı** (4 Aralık; dal `l6-ci-saglik`; sürüm artmaz): CI'ın "Tip · Lint · Test · Derleme" işine testlerden önce
   "Şema ve göç tutarlılığı" adımı (`drizzle-kit generate` göç üretirse düşer). Asistan bilgisinin güncelliği zaten `tests/panel-asistani.test.ts`'te
   (derlemeden önce düşer); üretim derleme komutu dal bekçisiyle bağlı olduğu için değiştirilmedi. **Kalan L6-b:** personel sızıntı taramasının
