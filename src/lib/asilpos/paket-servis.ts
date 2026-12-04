@@ -40,13 +40,13 @@ export const PAKET_SERVIS_PLATFORMLARI = [
     ],
   },
   {
-    // PS2-Getir (4 Aralık 2026; kasa 0.28 ve sonrası, kasa deposu shared/platform-panel.ts): iki anahtar panelden. API adresi
+    // PS2-Getir (4 Aralık 2026; kasa 0.29 ve sonrası, kasa deposu shared/platform-panel.ts): iki anahtar panelden. API adresi
     // (GETIR_API_URL) bilerek yok: kasa sırları yalnız kendi `.env`'indeki ya da Getir'in canlı adresine gönderir. Restoran
     // kimliği ve webhook anahtarı AsilPOS Uzaktan'ın ortamında (sistemi kuranın işi)
     id: "getir",
     label: "Getir Yemek",
     desc: "Getir Yemek restoran entegrasyon bilgilerinden",
-    note: "Restoranın Getir kimliği AsilPOS Uzaktan'da durur (sistemi kuranın işi); burada yalnız iki anahtar girilir. Kasa anahtarları alınca Getir'e giriş yaparak sınar; sipariş okumaz.",
+    note: "Restoranın Getir kimliği AsilPOS Uzaktan'da durur (sistemi kuranın işi); burada yalnız iki anahtar girilir. Buraya girilen anahtar kasadaki değerin yerine geçer. Kasa anahtarları alınca Getir'e giriş yaparak sınar; sipariş okumaz.",
     fields: [
       { key: "GETIR_APP_SECRET_KEY", label: "Uygulama anahtarı", platformLabel: "App Secret Key", kind: "secret" },
       { key: "GETIR_RESTAURANT_SECRET_KEY", label: "Restoran anahtarı", platformLabel: "Restaurant Secret Key", kind: "secret" },
@@ -304,7 +304,7 @@ export function kasaRaporuSatiri(o: {
   if (!o.rapor || !o.rapor.guncel) return { metin: KASA_ALMADI_METNI, ton: "gray" };
   const zaman = `(${raporZamani(o.rapor.at, o.now)})`;
   const d = o.rapor.durum;
-  // Getir'i panelden almayan eski kasa (0.28'den önce) değerleri süzgeçte atar ve Getir'i .env'den okumayı sürdürür
+  // Getir'i panelden almayan eski kasa (0.29'dan önce) değerleri süzgeçte atar ve Getir'i .env'den okumayı sürdürür
   if (!d && o.platform === "getir") return { metin: `Kasa aldı · Getir durumunu bildirmedi: kasa programı Getir'i panelden almıyor olabilir, güncellenince sınar ${zaman}`, ton: "amber" };
   if (!d) return { metin: `Kasa aldı · bu platformun durumunu henüz bildirmedi ${zaman}`, ton: "gray" };
   if (d.sonuc === "ok") {

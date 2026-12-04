@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.47.0 (4 Aralık 2026)
+
+**Kasaların güncellemesinde düzeltmeler**
+- Bir şubede birden çok kasa kaydı varsa yalnız en son görüleni işlem yapılabilir; öbürleri "Eski kurulum" diye düğmesiz görünür. İşlem sunucuda da denetlenir: panelin şubesiyle eşleşmeyen kasaya güncelleme gönderilmez.
+- Onay pencereleri kasanın adını, sürümünü ve son görülme saatini gösterir. Sürüm sabitlemede kasadakinden eski sürümler listelenmez; sabitleme gönderilince satırda "kasa bekleniyor" yazar.
+- İşlem geçmişinde "Güncelleme istendi" yalnız istek gerçekten gönderildiyse yazar. Bir işlem çakışır ya da zaman aşımına uğrarsa liste kendiliğinden yenilenir; AsilPOS Uzaktan güncel değilse bu açıkça söylenir.
+- Getir Yemek kartı, buraya girilen anahtarın kasadaki değerin yerine geçtiğini söyler.
+
 ## 0.45.0 (4 Aralık 2026)
 
 **Getir Yemek anahtarları da panelden**

@@ -7,7 +7,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { kurulumSubesi } from "@/lib/asilpos/kasa-guncelleme";
+import { kurulumlariEsle } from "@/lib/asilpos/kasa-guncelleme";
 import { kasaDurumMetni, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { LISANS_ACIKLAMA, merkezUrl } from "@/lib/yonetim-host";
 import { kasaListesi } from "@/server/asilpos/kasa-guncelleme";
@@ -100,12 +100,15 @@ async function Icerik() {
 }
 
 /**
- * Kasaların güncellemesi (O1): AsilPOS Merkez'deki kurulumlar, panel şubesiyle şube koduyla eşlenmiş (`sube`); eşleşmeyen
- * kasa en sonda, düğmesiz. Uzaktan'a ulaşılamazsa yalnız bu kart nedenini söyler
+ * Kasaların güncellemesi (O1): AsilPOS Merkez'deki kurulumlar, panel şubesiyle şube koduyla eşlenmiş (`sube`); şube
+ * başına en son görülen kurulum güncel, öbürleri "Eski kurulum" (düğmesiz); eşleşmeyen kasa en sonda, düğmesiz. Eylem
+ * aynı eşlemeyi sunucuda yeniden yapar. Uzaktan'a ulaşılamazsa yalnız bu kart nedenini söyler
  */
 async function KasaGuncellemeleri() {
   await requireYonetim();
-  const [r, subeler] = await Promise.all([kasaListesi(), listBranches(getDb())]);
+  const [r, tum] = await Promise.all([kasaListesi(), listBranches(getDb())]);
+  // Eylemle aynı: kasası olan yalnız fiziksel şube (src/server/actions/kasa-guncelleme.ts hedefKasa)
+  const subeler = tum.filter((b) => b.kind === "fiziksel");
   const baslik = (
     <CardHeader
       icon={<MonitorDown />}
@@ -124,12 +127,15 @@ async function KasaGuncellemeleri() {
     );
   }
   const ad = new Map(subeler.map((b) => [b.id, b.name]));
-  const satirlar: KasaSatiri[] = r.liste.kurulumlar
-    .map((k) => {
-      const id = kurulumSubesi(k, subeler);
-      return { kurulum: k, sube: id ? (ad.get(id) ?? id) : null };
-    })
-    .sort((a, b) => Number(a.sube === null) - Number(b.sube === null) || (a.sube ?? "").localeCompare(b.sube ?? "", "tr") || (b.kurulum.lastSeen ?? 0) - (a.kurulum.lastSeen ?? 0));
+  const satirlar: KasaSatiri[] = kurulumlariEsle(r.liste.kurulumlar, subeler)
+    .map((e) => ({ kurulum: e.kurulum, sube: e.subeId ? (ad.get(e.subeId) ?? e.subeId) : null, eski: e.eski }))
+    .sort(
+      (a, b) =>
+        Number(a.sube === null) - Number(b.sube === null) ||
+        (a.sube ?? "").localeCompare(b.sube ?? "", "tr") ||
+        Number(a.eski) - Number(b.eski) ||
+        (b.kurulum.lastSeen ?? 0) - (a.kurulum.lastSeen ?? 0),
+    );
   return (
     <Card>
       {baslik}

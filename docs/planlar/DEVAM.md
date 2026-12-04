@@ -9,6 +9,16 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## #358/#359 incelemesinin küçükleri (4 Aralık 2026; dal kasa-guncelleme-kucukler, 0.47.0)
+
+main'den (0.46.0 başka oturumda). Saf `src/lib/asilpos/kasa-guncelleme.ts`: `kurulumlariEsle` (şube başına en son görülen güncel,
+eşitlikte küçük kimlik; öbürleri `eski`), `islemHedefi` (listede + şubeyle eşleşmiş + güncel; değilse cümle), `sabitlenebilirSurumler`
+(kasadakinden eski yok: kasa `api/_kontrol.ts` "eski sürüme bu yoldan inilmez"), `simdiGuncelleMetni().baslik`, `yenilemeli` (409, 404,
+zaman aşımı), kodsuz 404 → `UC_YOK_METNI`. Eylemler `hedefKasa` ile önce Merkez'in listesini okur (yalnız `kind === "fiziksel"` şubeler,
+sayfayla aynı), istemcinin `ad`/`surum`'u kalktı (günlükteki ad sunucudan). Bilinen sınır: eşleme yalnız şube koduyla; başka işletme
+Merkez'de aynı kodu kullanırsa bizim şubeye eşlenir (dışarıya satışta kod öneki gerekir; ASILPOS.md). Getir: 0.28 → 0.29 (kasa #285),
+karta "kasadaki değerin yerine geçer", ASILPOS.md'ye ayrı panel notu. Test `tests/kasa-guncelleme.test.ts`.
+
 ## PS2-Getir panel payı (4 Aralık 2026; dal ps2-getir-panel, 0.45.0)
 
 #358'in (o1-kasa-guncelleme) dalından. Kasa önkoşulu kasa main'inde (`PANEL_PLATFORMLARI` ve `CLOUD_KEY_GROUPS`'ta getir; #286

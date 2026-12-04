@@ -1620,9 +1620,22 @@ yok (kasa ucu da reddeder).
   yöntem, yol, sorgu ve gövdenin özeti imzada). İşlem isteğinin imzası kasada tek kullanımlık: her çağrı yeni zaman
   damgasıyla imzalanır, aynı istek yeniden gönderilmez. 8 saniye zaman aşımı.
 - **Eşleme:** satırdaki `sube` (Merkez'in şube kodunun küçük harflisi) panelin şube kimliğiyle; kodu boş ya da panelde
-  olmayan kasa "Eşleşmemiş kasa" diye düğmesiz listelenir (işlem Merkez'den). İstek her zaman kurulum kimliğiyle gider.
+  olmayan kasa "Eşleşmemiş kasa" diye düğmesiz listelenir (işlem Merkez'den). Aynı şubede birden çok kurulum varsa en son
+  görülen güncel, öbürleri **Eski kurulum** (düğmesiz). İstek her zaman kurulum kimliğiyle gider; eylem hedefi sunucuda
+  Merkez'in o anki listesinden yeniden denetler (`islemHedefi`: listede, panel şubesiyle eşleşmiş ve şubenin güncel
+  kurulumu; değilse reddeder ve listeyi yeniler). Merkez başka işletmelerin kasalarını da listeler: panel anahtarı
+  (`ASILPOS_UZAKTAN_PANEL_SECRET`) hepsine ulaşır, bu yüzden ayrı (dışarıya satış) panele bu anahtar verilmez. Eşleme
+  yalnız fiziksel şubeyle ve yalnız şube koduyla: başka bir işletme Merkez'de aynı şube kodunu (ör. `TUZLA`) kullanırsa
+  onun kasası bizim şubemize eşlenir; dışarıya satışta şube kodları işletme önekiyle verilmeli. İşlem geçmişindeki kasa
+  adı sunucunun listesinden.
+- **Onay pencereleri** kasanın adını, sürümünü ve son görülmesini gösterir. Sabitlemede yalnız kasadaki ve daha yeni
+  sürümler listelenir (eski sürüme sabitlemeyle inilmez, kasa reddeder; geri dönüş kasanın Sürüm kartında); sabitleme
+  gönderilince satırda "Sabitleme gönderildi, kasa bekleniyor" yazar, kasa bağlanıp uygulayınca sabit rozeti gelir.
 - **Sabitlemeyi kaldır** ekranın gördüğü sabitlemenin anını (`at`) gönderir: arada yeni sabitleme konduysa kasa ucu
-  reddeder (409 `pin_changed`), liste yenilenir.
+  reddeder (409 `pin_changed`). Durum değişmiş olabilecek her hatada (409, 404, zaman aşımı) liste yenilenir. Uzaktan
+  ucu hiç tanımıyorsa (kodsuz 404: Uzaktan eski) kart "Uzaktan bu ucu tanımıyor (güncel değil)" der. İşlem geçmişinin
+  başlığı sonuca göre: "Kasaya güncelleme istendi" yalnız kasa ucu isteği kaydettiyse; "zaten güncel" ya da
+  "gönderilmedi" ayrı.
 - Uzaktan'a ulaşılamazsa yalnız bu kart nedenini söyler (sayfanın kalanı ayrı Suspense'te). Anahtar, imza ve yanıt
   günlüğe yazılmaz; günlük satırı `[kasa-guncelleme] <işlem> <durum> <süre>`.
 - Dosyalar: saf `src/lib/asilpos/kasa-guncelleme.ts`, istek `src/server/asilpos/kasa-guncelleme.ts`, eylemler
@@ -1763,14 +1776,17 @@ platformu kendiliğinden açar. Alanlar kasanın `shared/baglanti.ts` › `CLOUD
 (`src/lib/asilpos/paket-servis.ts`; Trendyol'un kendi ekranındaki etiket parantez içinde); Trendyol ekranındaki Entegrasyon
 Referans Kodu ve Token kasada kullanılmaz, formda yok. Migros'un sürücüsü yok (PS2, ayrı iş).
 
-**Getir Yemek (PS2-Getir, 4 Aralık 2026).** Kasa 0.28 ve sonrası Getir'i de panelden alır (kasa deposu `shared/platform-panel.ts`
+**Getir Yemek (PS2-Getir, 4 Aralık 2026).** Kasa 0.29 ve sonrası Getir'i de panelden alır (kasa deposu `shared/platform-panel.ts`
 `PANEL_PLATFORMLARI`, `CLOUD_KEY_GROUPS`). Kartta üçüncü bölüm: **Uygulama anahtarı** (`GETIR_APP_SECRET_KEY`) ve **Restoran
 anahtarı** (`GETIR_RESTAURANT_SECRET_KEY`), ikisi de gizli. API adresi (`GETIR_API_URL`) bilerek yok: kasa sırları yalnız kendi
 `.env`'indeki ya da Getir'in canlı adresine gönderir. Restoran kimliği (`GETIR_<ŞUBE>_RESTAURANT_ID`) ve webhook anahtarı AsilPOS
 Uzaktan'ın ortamında (sistemi kuranın işi). Kasa anahtarları alınca Getir'e yalnız giriş yaparak sınar (sipariş okumaz),
-geçerse panelin işaretiyle platformu açar; rapor `getir:<mod>:<sonuç>`. Getir'i bildirmeyen eski kasada (0.28'den önce:
+geçerse panelin işaretiyle platformu açar; rapor `getir:<mod>:<sonuç>`. Getir'i bildirmeyen eski kasada (0.29'dan önce:
 değerleri süzgeçte atar, Getir'i `.env`'den okumayı sürdürür) kart "kasa programı Getir'i panelden almıyor olabilir,
-güncellenince sınar" der (sarı). Komisyon kanalı ve Paraşüt tedarikçisi olarak Getir zaten vardı.
+güncellenince sınar" der (sarı). Panelden girilen anahtar kasadaki değerin (kasanın `.env`'i ya da Yönetim › Bağlantılar)
+yerine geçer; kart bunu söyler. Uygulama anahtarı Getir'in entegrasyon uygulamasına verdiği anahtardır (restoran anahtarı
+restorana özgü): ayrı (dışarıya satış) panele bu anahtar verilmez. Komisyon kanalı ve Paraşüt tedarikçisi olarak Getir
+zaten vardı.
 
 **Yemeksepeti: çok restoranlı yapı (29 Kasım 2026).** Delivery Hero kullanıcı adını, parolayı ve plugin anahtarını (Secret)
 restorana değil entegratöre (NextGen Yazılım) verir; sistem başka restoranlara da satılacak. Bu yüzden üçü (ve middleware
