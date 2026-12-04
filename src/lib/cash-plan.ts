@@ -26,7 +26,7 @@ import { daysInMonth, officialRentGross, shiftMonth, type Model } from "./calc/e
 import type { FixedExpense, FixedPeriod, FixedSection, Withholding } from "./calc/types";
 import { dayRevenue } from "./cash-revenue";
 import { FIXED_ESTIMATE_DESCRIPTION, fixedVatRate, GOODS_CATEGORIES, MONTH_NAMES } from "./constants";
-import { monthLabel, num, pct, tl } from "./format";
+import { monthLabel, num, numPossessive, pct, tl } from "./format";
 import {
   addDays,
   daysBetween,
@@ -1466,7 +1466,7 @@ export function planNotes(plan: CashPlan, opts: { komisyon: number; acikGun: num
   const commission = (share: number) => `Kartla ödenen ${pct(share, 0)} için ${pct(opts.komisyon, 1)} komisyon düşüldü; ayda ${num(opts.acikGun)} açık gün (Ayarlar).`;
   // Kasa raporu yolunda Gelir-gider'in kuralı (EX1 PR 12)
   const kasaCommission = (c: { bank: number; meal: number; share: number }) =>
-    `Banka kartının POS komisyonu şubenin oranıyla (Gelir-gider'deki gibi, ${tl(c.bank)})${c.meal > 0.005 ? ` ve yemek kartının hakediş kesintisi (en çok ${pct(MEAL_CARD_CUT, 0)}, ${tl(c.meal)})` : ""} düşüldü: cironun ${pct(c.share, 1)}'i; ayda ${num(opts.acikGun)} açık gün (Ayarlar).`;
+    `Banka kartının POS komisyonu şubenin oranıyla (Gelir-gider'deki gibi, ${tl(c.bank)})${c.meal > 0.005 ? ` ve yemek kartının hakediş kesintisi (en çok ${pct(MEAL_CARD_CUT, 0)}, ${tl(c.meal)})` : ""} düşüldü: cironun %${numPossessive(c.share * 100, 1)}; ayda ${num(opts.acikGun)} açık gün (Ayarlar).`;
   const fromTomorrow = "Tahmin yarından başlar: bugünkü satış elinizdeki paraya dahil sayılır.";
   out.push({
     key: "sales",
