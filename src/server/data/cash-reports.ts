@@ -186,7 +186,7 @@ export function toCashDTO(r: Row, audience: CashAudience = "staff", viewer?: Rol
     countedByName: r.countedByName,
     emailStatus: r.emailStatus,
     // E-postanın neden gitmediği (Resend anahtarı, alıcı listesi) yalnız gerçek yöneticiye; personele sabit metin (E-64).
-    // Rakamları gören müdür ve muhasebeci "admin" DTO'sunu alsa da sabit metni görür (bulgu 9): düzey değil gerçek rol
+    // Rakamları gören müdür "admin" DTO'sunu alsa da sabit metni görür (bulgu 9): düzey değil gerçek rol
     emailError: emailErrorFor(viewer ?? "staff", r.emailError),
     emailedAt: r.emailedAt?.toISOString() ?? null,
     createdAt: r.createdAt.toISOString(),

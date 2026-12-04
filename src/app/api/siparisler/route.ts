@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   const headers = { "Cache-Control": "no-store" };
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "Giriş gerekli" }, { status: 401, headers });
-  // Muhasebeci salt okur (docs/ROLLER.md): siteyle eşitleme yazar
+  // Siteyle eşitleme yazar: yazamayan rol (`kayit.yaz` yok) reddedilir
   if (!can(me.role, "kayit.yaz")) return Response.json({ error: READ_ONLY_TEXT }, { status: 403, headers });
   let maxAgeMs: number;
   try {

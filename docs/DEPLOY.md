@@ -306,7 +306,7 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
 ## 6a. Kullanıcılar ve iki adımlı doğrulama
 
 - **Ayarlar › Kullanıcılar & roller** (`/panel/kullanicilar`; Ayarlar sayfasının en üstündeki kart da oraya gider):
-  **Kullanıcı ekle** → ad, giriş e-postası, rol (Personel, Müdür; Yönetici burada kapalı, aşağıda; Muhasebeci 4 Aralık 2026'da kaldırıldı,
+  **Kullanıcı ekle** → ad, giriş e-postası, rol (Personel, Müdür; Yönetici burada kapalı, aşağıda
   **Yönetici hesapları**) ve parola adımı:
   - **Parolayı ben belirleyeyim:** hazır gelen okunur güçlü parola (12 karakter, karışan harf yok; "Güçlü parola
     oluştur" ile yenisi), göster/gizle ve kopyala.

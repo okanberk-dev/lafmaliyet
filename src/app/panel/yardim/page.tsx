@@ -691,8 +691,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             o şubeye kilitlidir. Personelin her ekranına ek olarak kasa raporlarını rakamlarıyla görür ve onaysız düzeltir, şubesinin isteklerini Onaylar&apos;da
             karara bağlar, vardiyayı yazar, Teslim defterini ve İşçilik / ciro&apos;yu görür; maaş, Paraşüt, ayarlar ve öteki şubeler yok. İki adımlı
             doğrulama isteğe bağlıdır; zorunluluk açıksa (ADMIN_2FA_REQUIRED=1) müdür de yönetici gibi kurmadan paneli kullanamaz. Yeni bir cihazdan
-            girişleri bildirilir. Muhasebeci rolü 4 Aralık 2026&apos;da kaldırıldı: panel muhasebeciye açılmaz, eski muhasebeci hesapları pasiftir;
-            muhasebe paketini Ayarlar › Muhasebe paketi&apos;nden siz indirirsiniz.
+            girişleri bildirilir.
           </>
         ),
         icon: UserPlus,

@@ -29,7 +29,7 @@ export const ANA_ADMIN_ONLY = "Bu işlemi yalnız asıl yönetici yapar: şube a
 /**
  * Hesabım › AsilPOS kurulumu kartını gören tek hesap: şubenin kendi hesabı, yani bağlantının gittiği adresteki, o şubeye
  * kilitli personel hesabı (büyük-küçük harf ve boşluk fark etmez). Şubenin öbür personeli (ortak tablette sırayla giren
- * baristalar), müdürü, muhasebeci ve yönetici görmez: bağlantıdaki kod kasanın eşitleme anahtarını verir
+ * baristalar), müdürü ve yönetici görmez: bağlantıdaki kod kasanın eşitleme anahtarını verir
  * (POST /api/asilpos/kurulum) ve tek kullanımlıktır. Şube hesabı yalnız personel olabilir (`branchEmailTaken`); yönetici
  * bağlantıyı Yönetim konsolunun Şubeler ve kasalar sayfasında görür (yalnız asıl yönetici)
  */

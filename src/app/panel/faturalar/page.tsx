@@ -20,7 +20,6 @@ import { sharedRecordsNote } from "@/lib/branch-view";
 import { namedTill, tillBranches } from "@/lib/branches";
 import { invoiceBranchLabel, invoiceBranchOptions, invoiceBranchValue } from "@/lib/invoice-branch";
 import { DEFAULT_PARASUT_ACCOUNT } from "@/lib/parasut/accounts";
-import { isReadOnly } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -50,8 +49,6 @@ import { DELETED_BILLS_KEY, ignoredBills, UNPAID_VS_PAYMENTS, type InvoiceRow } 
 export const metadata: Metadata = { title: "Faturalar" };
 
 const DESCRIPTION = "Alış faturaları Paraşüt'ten her sabah gelir; elle de ekleyebilirsiniz.";
-/** Salt okunur hesabın açıklaması: fatura eklemeyi önermez (bugün böyle bir rol yok; muhasebeci kaldırıldı) */
-const READ_ONLY_DESCRIPTION = "Alış faturaları Paraşüt'ten her sabah gelir.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
   "Paraşüt'e gelen e-faturalar her sabah kendiliğinden gelir, Paraşüt'te “içeri al” gerekmez; elle eklediğiniz faturalar da burada. Mal alımları (hammadde, tatlı, ambalaj) gelir-gider tablosuna tedarikçi bazında, komisyon faturaları komisyon giderlerine otomatik gider.";
@@ -95,10 +92,8 @@ export default function InvoicesPage() {
 }
 
 async function InvoicesContent() {
-  // Yalnız yönetici (docs/ROLLER.md; muhasebeci 4 Aralık 2026'da kaldırıldı). Salt okunur rol olursa ekran ona yazma
-  // düğmesi ve açamayacağı ekrana bağlantı çizmez (isReadOnly, openableHref); sunucu eylemleri ayrıca reddeder
+  // Yalnız yönetici (docs/ROLLER.md)
   const viewer = await requireCan("muhasebe.oku");
-  const readOnly = isReadOnly(viewer.role);
   const db = getDb();
   const [model, state, docs, cards, taxRows, cariLinks, stockOnly, cashOutState, cashOutCats, parasutCompanies, scope, branches, accountRows, unassigned] = await Promise.all([
     loadModel(),
@@ -202,7 +197,7 @@ async function InvoicesContent() {
 
   return (
     <>
-      <PageHeader path="/panel/faturalar" role={viewer.role} title="Faturalar" description={readOnly ? READ_ONLY_DESCRIPTION : DESCRIPTION} more={readOnly ? undefined : MORE} />
+      <PageHeader path="/panel/faturalar" role={viewer.role} title="Faturalar" description={DESCRIPTION} more={MORE} />
       {/* Faturanın şubesi (docs/SUBE.md › Faturanın şubesi): tek şube seçiliyken o şubenin ve işletme genelinin faturaları;
           şubesi seçilmemişler "Tümü"deki kutuda */}
       <BranchViewChip area="ortak_gider" className="mb-4" />
@@ -214,7 +209,7 @@ async function InvoicesContent() {
           text={
             [
               unassigned.count
-                ? `${num(unassigned.count)} faturanın şubesi seçilmemiş (${tl(unassigned.total)}); burada görünmezler. ${readOnly ? "Tümü'de “Şubesi seçilmemiş” süzgecinde görünürler." : "Tümü'de “Şubesi seçilmemiş” kutusundan şubelerini seçin."}`
+                ? `${num(unassigned.count)} faturanın şubesi seçilmemiş (${tl(unassigned.total)}); burada görünmezler. Tümü'de “Şubesi seçilmemiş” kutusundan şubelerini seçin.`
                 : "Öbür şubelerin faturaları burada görünmez; Tümü'de hepsi.",
               sharedHiddenInvoices?.count ? `${sharedRecordsNote(sharedHiddenInvoices.count).replace("kayıt", "fatura")}; listeye ve toplamlara girmez.` : "",
             ]
@@ -222,11 +217,10 @@ async function InvoicesContent() {
               .join(" ")
           }
           action={
-            unassigned.count ? <NoticeLink href={readOnly ? "/panel/faturalar?sube=hepsi&durum=subesiz#fatura-listesi" : "/panel/faturalar?sube=hepsi#subesiz"}>Şubesi seçilmemişler</NoticeLink> : undefined
+            unassigned.count ? <NoticeLink href="/panel/faturalar?sube=hepsi#subesiz">Şubesi seçilmemişler</NoticeLink> : undefined
           }
         />
-      ) : box && !readOnly ? (
-        // Şube atama kutusu yazar: salt okunur hesapta yok (şubesi seçilmemişler listenin süzgecinde durur)
+      ) : box ? (
         <UnassignedBox box={box} options={branchOptions} />
       ) : null}
 
@@ -293,7 +287,7 @@ async function InvoicesContent() {
         </StatBreakdown>
       </div>
 
-      <ReviewNotice count={reviewCount} stockOnly={stockOnlyCount} cashOuts={cashOuts.pending.length} cashOutDuplicates={cashOuts.duplicates.length} readOnly={readOnly} />
+      <ReviewNotice count={reviewCount} stockOnly={stockOnlyCount} cashOuts={cashOuts.pending.length} cashOutDuplicates={cashOuts.duplicates.length} />
 
       {/* Süzgeçler (?ara, ?durum=odenmedi|kontrol, ?kategori, ?ay, ?sirala) adreste; istemci okur, sunucuya istek gitmez */}
       <InvoicesClient
@@ -500,14 +494,13 @@ async function InvoicesContent() {
             </Table>
           </TableWrap>
         ) : (
-          <EmptyState title="Henüz fatura yok" description={readOnly ? "Faturalar geldikçe aylık özet burada oluşur." : "Fatura ekledikçe aylık özet burada oluşur."} />
+          <EmptyState title="Henüz fatura yok" description="Fatura ekledikçe aylık özet burada oluşur." />
         )}
       </Card>
 
-      {/* Silinen Paraşüt faturalarını geri almak yazar: salt okunur hesapta kart yok */}
-      {ignored.length && !readOnly ? <DeletedBills bills={ignored} /> : null}
+      {ignored.length ? <DeletedBills bills={ignored} /> : null}
       {/* Telefon: sayfanın sonu yüzen "Fatura ekle" düğmesinin altında kalmasın (tablette düğme başlıkta) */}
-      {readOnly ? null : <div aria-hidden="true" className="h-16 sm:hidden" />}
+      <div aria-hidden="true" className="h-16 sm:hidden" />
     </>
   );
 }

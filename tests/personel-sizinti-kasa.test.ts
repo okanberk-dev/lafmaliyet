@@ -84,7 +84,7 @@ test("kasa: personelin istek okuyucuları sabit sütunla; başkasının isteğin
 test("kasa: yöneticinin kartları yalnız Onaylar'da; personel sayfası yönetici okuyucusunu çağırmaz", () => {
   const page = read("src/app/panel/kasa/page.tsx");
   assert.doesNotMatch(page, /loadCashRequestQueue|pendingCashBellRows/);
-  assert.match(page, /admin && showForm && !readOnly \? pendingCashForDayAdmin\(date\)/);
+  assert.match(page, /admin && showForm \? pendingCashForDayAdmin\(date\)/);
   assert.match(page, /!admin && report \? pendingCashForDay\(date, user\)/);
   const section = read("src/app/panel/onaylar/kasa-section.tsx");
   assert.match(section, /export async function KasaRequests\(\) \{\s*(?:\/\/[^\n]*\n\s*)?const me = await requireCan\("onay"\);/);

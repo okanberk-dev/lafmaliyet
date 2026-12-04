@@ -164,7 +164,7 @@ export async function logAnswerActivity(me: CurrentUser, r: store.WriteResult): 
 export const kontrolPhotoRules: PhotoKindRules = {
   keepDays: KEEP_DAYS.kontrol,
   async canView(me, photo) {
-    // Muhasebeci kontrol listelerini görmez
+    // Yazamayan rol (`kayit.yaz` yok) kontrol listelerini görmez
     if (!can(me.role, "kayit.yaz")) return false;
     const [run, lock] = await Promise.all([store.photoRun(getDb(), photo.id), staffBranchLock()]);
     return photoAccess({ role: adminLevel(me.role), userId: me.id, createdBy: photo.createdBy, run, lock, now: new Date() });

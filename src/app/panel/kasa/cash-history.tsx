@@ -87,7 +87,6 @@ export function CashHistory({
   okcFirst = null,
   okcLine = null,
   branch = null,
-  readOnly = false,
   month = null,
   months = [],
   imported = {},
@@ -106,8 +105,6 @@ export function CashHistory({
   imported?: Record<string, ImportedDayView>;
   /** Ay başlığının ayrı satırı: "ModPOS'tan içe aktarılan: N gün, X ₺ (ay rakamına ayrıca girmez; …)" */
   importedLine?: string | null;
-  /** Salt okunur (muhasebeci, docs/ROLLER.md): Sil, Düzenle ve e-postayı yeniden gönder yok */
-  readOnly?: boolean;
   monthLabel: string;
   prevHref: string | null;
   nextHref: string | null;
@@ -298,12 +295,9 @@ export function CashHistory({
                         Onay bekliyor · {waiting.requestedByName} girdi
                         {sheetLine}
                       </span>
-                      {/* Onaylar salt okunur hesaba kapalı: bekleyen istek bilgi olarak kalır */}
-                      {readOnly ? null : (
-                        <ButtonLink href={`/panel/onaylar#istek-${waiting.id}`} variant="ghost" size="xs">
-                          İncele
-                        </ButtonLink>
-                      )}
+                      <ButtonLink href={`/panel/onaylar#istek-${waiting.id}`} variant="ghost" size="xs">
+                        İncele
+                      </ButtonLink>
                     </>
                   ) : (
                     <>
@@ -311,12 +305,9 @@ export function CashHistory({
                         Rapor girilmedi
                         {sheetLine}
                       </span>
-                      {/* Salt okunur hesap rapor giremez */}
-                      {readOnly ? null : (
-                        <ButtonLink href={dayHref(date)} variant="ghost" size="xs">
-                          <Pencil size={13} /> Gir
-                        </ButtonLink>
-                      )}
+                      <ButtonLink href={dayHref(date)} variant="ghost" size="xs">
+                        <Pencil size={13} /> Gir
+                      </ButtonLink>
                     </>
                   )}
                 </li>
@@ -382,22 +373,20 @@ export function CashHistory({
         description={open ? `${longDateTR(open.date)} · ${whoOf(open)}${open.revision > 1 ? ` · ${open.revision - 1} kez düzeltildi` : ""}` : undefined}
         size="lg"
         footerStart={
-          readOnly ? undefined : (
-            <Button variant="ghost" onClick={() => setConfirmDelete(true)} disabled={pending} className="text-bad">
-              <Trash2 size={15} /> Sil
-            </Button>
-          )
+          <Button variant="ghost" onClick={() => setConfirmDelete(true)} disabled={pending} className="text-bad">
+            <Trash2 size={15} /> Sil
+          </Button>
         }
         footer={
           <>
-            {open?.emailStatus === "failed" && !readOnly ? (
+            {open?.emailStatus === "failed" ? (
               <Button variant="secondary" onClick={resend} disabled={pending}>
                 <RotateCw size={15} /> E-postayı yeniden gönder
               </Button>
             ) : null}
             {open ? (
               <ButtonLink href={dayHref(open.date)} variant="secondary">
-                {readOnly ? null : <Pencil size={15} />} {readOnly ? "Günü aç" : "Düzenle"}
+                <Pencil size={15} /> Düzenle
               </ButtonLink>
             ) : null}
             {open ? (

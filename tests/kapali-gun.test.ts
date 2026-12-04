@@ -428,9 +428,9 @@ test("kaynak: ileri tarihli kapalı günler (L5) Kasa raporu'nda; yetki markClos
   assert.match(del, /await logActivity\(me, "Kapalı gün silindi"/);
   // İşlem geçmişinin adları kapalı gün kanıtına girmez
   for (const a of ["Kapalı gün eklendi", "Kapalı gün silindi"]) assert.equal(isEvidenceAction(a), false, a);
-  // Kasa sayfası: kart günden güne görünümünde, kapalı günü işaretleyen rolde, muhasebecide yok; okuma şubenin
+  // Kasa sayfası: kart günden güne görünümünde, kapalı günü işaretleyen rolde; okuma şubenin
   const page = read("src/app/panel/kasa/page.tsx");
-  assert.match(page, /const closedAhead = !showForm && !readOnly && can\(user\.role, "isletme\.yonet"\);/);
+  assert.match(page, /const closedAhead = !showForm && can\(user\.role, "isletme\.yonet"\);/);
   assert.match(page, /closedAhead \? loadClosedDaysAhead\(view\.till, today\) : Promise\.resolve\(\[\]\),/);
   assert.match(page, /anchor=\{view\.settings === "rapor-alicilari" \? "kapali-gunler" : `kapali-gunler-\$\{view\.till\}`\}/);
   assert.match(page, /canDeleteShared=\{owner\}/);

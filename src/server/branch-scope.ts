@@ -155,7 +155,7 @@ export async function currentBranchScope(): Promise<BranchScope> {
 
 /**
  * Seçiciden bağımsız okuma: `fn` içindeki bütün okumalar (kasa raporu, ay, satış, ModPOS föyü, AsilPOS) verilen kapsamı
- * görür. İşletme geneli okumalar (firma geneli ödemeler ve nakit planı, muhasebeci paketi) "Tümü" ile, şube başına
+ * görür. İşletme geneli okumalar (firma geneli ödemeler ve nakit planı, muhasebe paketi) "Tümü" ile, şube başına
  * ekranlar (stok sayımı) yazdıkları şubeyle okur; okuma işlevlerinin imzası değişmez.
  */
 export function withBranchScope<T>(scope: BranchScope, fn: () => Promise<T>): Promise<T> {
@@ -269,7 +269,7 @@ export async function withAreaView<T>(area: ViewArea, mode: ViewMode | undefined
 
 /**
  * Seçili tek şube (kütükteki satırıyla); "Tümü"de null. İndirme bağlantıları şube seçiliyken o şubenin dosyasını sunar
- * (dışa aktarım, muhasebeci paketi; şube ayrımı parça 6)
+ * (dışa aktarım, muhasebe paketi; şube ayrımı parça 6)
  */
 export async function selectedBranchRow(): Promise<BranchRow | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);

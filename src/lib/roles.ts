@@ -73,16 +73,6 @@ export function can(role: Role | null | undefined, cap: Capability): boolean {
 }
 
 /**
- * Salt okunur hesap mı: hiçbir iş kaydı yazamaz (bugün oturum açabilen böyle bir rol yok; muhasebeci kaldırıldı).
- * Ekranlar yazma düğmesini, formunu ve satır içi düzenlemeyi buna bakarak çizmez (sunucu eylemleri ayrıca reddeder);
- * ekranın içindeki bağlantı için `openableHref`. Rol adıyla karşılaştırma yerine tek soru: yeni bir salt okunur rol
- * eklenince ekranlar kendiliğinden uyar
- */
-export function isReadOnly(role: Role | null | undefined): boolean {
-  return !can(role, "kayit.yaz");
-}
-
-/**
  * Kaldırılan roller: değeri veritabanında okunur kalır (eski hesap, İşlem geçmişi), hiçbir şey açmaz. Muhasebeci
  * (accountant) 4 Aralık 2026'da kaldırıldı; hesapları göçle pasif yapıldı (drizzle/0120_muhasebeci_kaldir.sql)
  */

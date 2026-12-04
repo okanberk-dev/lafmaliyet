@@ -63,7 +63,7 @@ import { ALL_BRANCHES, branchScopeLabel, sortBranches, tillBranches } from "@/li
 import { closedEvidenceText } from "@/lib/closed-days";
 import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
-import { isReadOnly, can, cashAudience } from "@/lib/roles";
+import { can, cashAudience } from "@/lib/roles";
 import { siteDayTitle } from "@/lib/site-sales/calc";
 import { requireUser, type CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentTillBranch, withBranchScope } from "@/server/branch-scope";
@@ -133,8 +133,6 @@ export const metadata: Metadata = { title: "Kasa raporu" };
 /** Açıklama role göre (docs/planlar/ux-sade.md §8): personel ne yapacağını, yönetici neye baktığını okur */
 const STAFF_DESCRIPTION = "Kapanışta Z raporunu alın, kasadaki nakdi sayın ve buraya girin.";
 const ADMIN_DESCRIPTION = "Personelin akşam raporları: eksik, fazla ve gelmeyen günler.";
-/** Muhasebeci (salt okunur, docs/ROLLER.md): raporları rakamlarıyla görür, değiştiremez */
-const READ_ONLY_DESCRIPTION = "Şubelerin akşam kasa raporları rakamlarıyla; salt okunur.";
 
 /**
  * Gönderilen raporun e-postasının gideceği adres sayısı: e-posta kapalıysa, gönderim kurulmamışsa (RESEND_API_KEY) ya da
@@ -163,7 +161,6 @@ function more(email: boolean) {
 async function CashDescription({ searchParams }: { searchParams: PageProps<"/panel/kasa">["searchParams"] }) {
   const user = await requireUser();
   if (!can(user.role, "kasa.rakam")) return (await staffAsilposDescription(searchParams)) ?? STAFF_DESCRIPTION;
-  if (isReadOnly(user.role)) return READ_ONLY_DESCRIPTION;
   // Açıklamanın kasası: tek şubede o şube; "Tümü"de birden çok kasa açıkken herhangi birinin e-postası gidiyorsa "e-posta
   // gider" (her şubenin kartı kendi alıcılarını ayrıca söyler; yalnız Tuzla'nınkine bakılmaz)
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
@@ -257,7 +254,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
   const tills = sortBranches(branches.filter((b) => b.kind === "fiziksel" && b.active));
   const many = tills.length > 1;
-  // "Tümü"de şube şube görünüm: bütün şubeleri gören ve rakam gören rol (yönetici, muhasebeci); müdür şubesine kilitli
+  // "Tümü"de şube şube görünüm: bütün şubeleri gören ve rakam gören rol (yönetici); müdür şubesine kilitli
   if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && scope === ALL_BRANCHES && many && !isDay(pick(sp.gun))) {
     const parts = await Promise.all(
       tills.map((b, i) => withBranchScope(b.id, () => cashContentFor(user, sp, { till: b.id, branch: { id: b.id, name: b.name }, scopeLabel: null, settings: i === 0 ? "rapor-alicilari" : `rapor-alicilari-${b.id}` }))),
@@ -307,13 +304,12 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
 
 /** Tek kasanın sayfası; çağıran `withBranchScope` içinde çağırır (bütün okumalar o şubenin) */
 async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/kasa">["searchParams"]>, view: KasaView) {
-  // Rakam gören rol yöneticinin görünümünü alır (docs/ROLLER.md): müdür şubesinde düzeltir, muhasebeci yalnız okur.
+  // Rakam gören rol yöneticinin görünümünü alır (docs/ROLLER.md): müdür şubesinde düzeltir.
   // Yalnız yöneticinin kalanlar (kasanın rapor ayarları, tedarikçi önerileri) `owner` ile
   const audience = cashAudience(user.role);
   const admin = audience === "admin";
-  const readOnly = isReadOnly(user.role);
   const owner = user.role === "admin";
-  // Kasadan çıkanın bütün kategorileri (maaş, kira, reklam): yönetici ve muhasebeci. Müdür personelin kategorilerini seçer,
+  // Kasadan çıkanın bütün kategorileri (maaş, kira, reklam): yönetici. Müdür personelin kategorilerini seçer,
   // öbür satırların kategori adını görmez (kişisel ücret; docs/ROLLER.md › Kararlar)
   const allCategories = can(user.role, "kategori.tum");
   const today = businessDate();
@@ -339,7 +335,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const storage = photoStorage();
   const [report, carry, recent, waste, ai, outs, categories, next, counters, prevOkc, asilposRead, asilposBranch] = await Promise.all([
     // Sunucu sütunları (yazarkasa kümülatifi, yazarkasa dışı tahsilat) yalnız yöneticinin DTO'sunda; e-postanın ham hatası
-    // yalnız gerçek yöneticiye (müdür ve muhasebeci sabit metni alır; bulgu 9)
+    // yalnız gerçek yöneticiye (müdür sabit metni alır; bulgu 9)
     showForm ? getCashReport(date, audience, undefined, user.role) : Promise.resolve(null),
     showForm ? previousCarryOver(date) : Promise.resolve(null),
     // Kör kasa (bulgu 0): AsilPOS günlerinin sayımı personelin listesine gelmez
@@ -367,7 +363,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     report && report.revision > 1 ? proposedByForReports([report.id]) : Promise.resolve(new Map<number, Map<number, string>>()),
     // Personel: bu raporun bekleyen istekleri (kendisininki tam, başkalarınınki yalnız adı); yönetici: formdaki bant
     !admin && report ? pendingCashForDay(date, user) : Promise.resolve(null),
-    admin && showForm && !readOnly ? pendingCashForDayAdmin(date) : Promise.resolve([]),
+    admin && showForm ? pendingCashForDayAdmin(date) : Promise.resolve([]),
     admin ? Promise.resolve([]) : myCashRequests(user.id),
     // Personel: dünden eski, raporu girilmemiş son 14 gün (geç rapor)
     admin ? Promise.resolve([]) : staffLateDays(user),
@@ -398,12 +394,11 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       storage={storage.available}
       reading={ai.state}
       admin={admin ? { check: asilposPhoto.check, bankPos: report?.bankPos ?? null } : null}
-      readOnly={readOnly}
     />
   ) : null;
   // Personel bugünü ve dünü düzenler; ertesi günün raporu girildiyse o gün kapanır (kasadan çıkanlar ve fotoğraflar da)
   const staffOpen = staffDayEditable(date, { hasReport: Boolean(report), laterReport: next !== null });
-  const canEdit = !readOnly && (admin || staffOpen);
+  const canEdit = admin || staffOpen;
   // Personel yalnız kendi seçebildiği kategorilerin adını görür (yöneticinin maaş, kira gibi seçimi adıyla görünmez)
   const staffCats = new Set(categories.map((c) => c.id));
   // Tedarikçi ödemesine bağlı satırlar (docs/TEDARIKCILER.md "Hesap hareketleri"): yönetici satırda tedarikçiyi ve
@@ -508,8 +503,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             <span className="font-semibold text-ink">Zayi &amp; ikram</span>
             {wasteItems.length ? null : <span className="text-ink-mute"> · {entryClosed || waste.asilpos?.received ? "yok" : "girilmedi"}</span>}
           </p>
-          {/* Salt okunur hesap (muhasebeci) zayi yazamaz, Zayi & ikram ekranını da açamaz: satır bilgi olarak kalır */}
-          {entryClosed || readOnly ? null : (
+          {entryClosed ? null : (
             <ButtonLink href={`/panel/zayi?gun=${date}`} variant="secondary" size="sm">
               <Gift size={14} /> Ekle
             </ButtonLink>
@@ -520,7 +514,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             <span className="font-medium text-ink">{w.label}:</span> <span className="text-ink-soft">{w.text}</span>
           </p>
         ))}
-        {!wasteItems.length && !entryClosed && !readOnly ? (
+        {!wasteItems.length && !entryClosed ? (
           <p className="text-[13px] leading-5 text-ink-mute">
             {waste.asilpos ? "Atılan ya da hammadde ikramı olduysa ekleyin; ürün ikramı AsilPOS'ta işaretlenir." : "Ödenmeden verilen ya da atılan bir şey olduysa raporu göndermeden ekleyin."}
           </p>
@@ -538,11 +532,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       <SiteDayRow date={date} till={view.till} karaoke={can(user.role, "karaoke.tutar")} kasa={asilposState.asilpos ? "AsilPOS" : "Eski kasa"} />
     </Suspense>
   ) : null;
-  // Salt okunur hesap (muhasebeci) rapor giremez: raporu olmayan günde form yerine tek satır (form "Gönder"le çizilirdi,
-  // sunucu reddederdi)
-  const form = showForm && readOnly && !report ? (
-    <Notice tone="neutral" title="Bu günün kasa raporu girilmedi" text="Rapor girilince rakamlarıyla burada görünür." />
-  ) : showForm ? (
+  const form = showForm ? (
     <CashForm
       // Kasa da anahtarda: seçici değişince yarım kalan form öbür kasanın formu olarak kalmasın
       key={`${view.till}:${date}:${report?.revision ?? 0}`}
@@ -553,7 +543,6 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       whatsapp={whatsapp}
       recipients={mailTo}
       canEdit={canEdit && !blind}
-      readOnly={readOnly}
       photoUi={photoUi}
       saved={report ? { photos: showPhotos ? (photoInfo?.photos ?? []) : [], readings: photoInfo?.readings ?? [] } : null}
       cashOuts={dayOuts}
@@ -577,7 +566,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       blindCount={!admin && countState?.on ? { lock: lockOf(countState.rows) } : null}
       handoverAdmins={kimeAdmins}
       // Kümülatif ve yazarkasa dışı tahsilat yalnız yöneticiye: personelin yükünde anahtarı da yok
-      {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null, !readOnly) } : {})}
+      {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null) } : {})}
     />
   ) : null;
   // Yönetici: bu gün için personelin bekleyen istekleri (Onaylar'daki karta götürür; yöneticinin düzeltmesi isteği kapatmaz)
@@ -639,7 +628,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     ) : null;
   const yesterday = addDays(today, -1);
   // Raporsuz geçmiş gün: "Kafe kapalıydı" (personel yalnız dün için, yöneticinin onayıyla; yönetici doğrudan)
-  const closedBar = showForm && !report && date < today && !readOnly ? await closedBarFor(date, admin, user, yesterday, view) : null;
+  const closedBar = showForm && !report && date < today ? await closedBarFor(date, admin, user, yesterday, view) : null;
   const dayChips = (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Rapor günü">
       {admin && isDay(gun) ? (
@@ -786,8 +775,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // ay rakamıyla aynı. Ay ortasında başlayan ilk ay ilk satırla (rapor ya da föy), eksik gün ilk kasa raporundan.
   // Sonradan açılan şubenin açılış ayı yarım sayılmaz (tillOpenedOn; Gelir-gider'deki şube görünümüyle aynı)
   // İleri tarihli kapalı günler (L5, 4 Aralık 2026; eskiden Özel günler'de): kapalı günü işaretleyen rol (yönetici, müdür
-  // şubesinde), günden güne görünümünde; muhasebeci salt okunur, görmez
-  const closedAhead = !showForm && !readOnly && can(user.role, "isletme.yonet");
+  // şubesinde), günden güne görünümünde
+  const closedAhead = !showForm && can(user.role, "isletme.yonet");
   const [monthModpos, firstModpos, tillScope, branchList, monthImported, firstDay, aheadRows] = await Promise.all([
     modposTillRows(getDb(), `${month}-01`, monthEnd),
     firstModposTillDay(getDb()),
@@ -824,7 +813,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const okcAdmin: Record<number, OkcAdminView> = {};
   let lastCum = okcBefore.cum ?? null;
   for (const r of [...monthReports].reverse()) {
-    const view = okcAdminView(r, infos.get(r.id)?.readings ?? [], lastCum, !readOnly);
+    const view = okcAdminView(r, infos.get(r.id)?.readings ?? [], lastCum);
     if (view) okcAdmin[r.id] = view;
     if (r.okcCumTotal != null && r.okcZNo) lastCum = { date: r.date, zNo: r.okcZNo, cumTotal: r.okcCumTotal, cumVat: r.okcCumVat ?? null };
   }
@@ -909,7 +898,6 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             modposDays={modposDays}
             okcFirst={okcFirst}
             branch={view.branch}
-            readOnly={readOnly}
             okcLine={okcMonthLine(
               okcBefore.cum ? [{ date: okcBefore.cum.date, zTotal: 0, okcZNo: okcBefore.cum.zNo, okcCumTotal: okcBefore.cum.cumTotal, okcCumVat: okcBefore.cum.cumVat }, ...monthOkc] : monthOkc,
               month,
@@ -942,11 +930,9 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
                 ) : (
                   <p className="text-sm text-ink-mute">Bugünün raporu henüz girilmedi; personel kapanışta girer.</p>
                 )}
-                {todays || !readOnly ? (
-                  <ButtonLink href={`/panel/kasa?gun=${today}${view.branch ? `&sube=${encodeURIComponent(view.branch.id)}` : ""}`} variant={todays ? "secondary" : "primary"} className="w-full">
-                    {todays ? "Raporu aç" : "Raporu gir"}
-                  </ButtonLink>
-                ) : null}
+                <ButtonLink href={`/panel/kasa?gun=${today}${view.branch ? `&sube=${encodeURIComponent(view.branch.id)}` : ""}`} variant={todays ? "secondary" : "primary"} className="w-full">
+                  {todays ? "Raporu aç" : "Raporu gir"}
+                </ButtonLink>
               </div>
             </Card>
           ) : null}
@@ -1146,7 +1132,7 @@ function ScopeNote({ view }: { view: KasaView }) {
  * laffogato.net'in o günkü online satışı (docs/SITE-SATIS.md): uygulama ve web siparişleri ve karaoke ön ödemesi,
  * kasadan geçmez. Bilgi satırıdır: kasa farkına, Z raporuna ve hiçbir kasa rakamına girmez. Sayfa açılınca sorulur;
  * bağlantı kapalıysa, site ulaşılamazsa ya da 8 saniyede yanıt vermezse satır görünmez (rapor beklemez). Online toplamı
- * herkese; karaoke ön ödemesi yalnız `karaoke.tutar` yeteneğinde (yönetici, muhasebeci): müdüre ve personele tutar
+ * herkese; karaoke ön ödemesi yalnız `karaoke.tutar` yeteneğinde (yönetici): müdüre ve personele tutar
  * gösterilmez ve tarayıcıya da gitmez (docs/ROLLER.md › Müdür; kasa e-postası da onlara gitmez).
  */
 async function SiteDayRow({ date, till, karaoke, kasa }: { date: string; till: string; karaoke: boolean; kasa: KasaName }) {
@@ -1183,7 +1169,7 @@ async function closedBarFor(date: string, admin: boolean, user: { id: number }, 
  * tahsilat; kümülatif saklı değilse ama okunduysa nedeni (önceki saklanan kümülatifle tutmadı ya da yönetici temizledi).
  * Yalnız yönetici dalında çağrılır (personelin DTO'sunda sunucu sütunları yok)
  */
-function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPrev["cum"], clearable = true): OkcAdminView | null {
+function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPrev["cum"]): OkcAdminView | null {
   if (!okcHasFigures(r)) return null;
   let note: string | null = null;
   const read = r.okcCumTotal == null ? okcReadFigures(readings) : null;
@@ -1203,7 +1189,7 @@ function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPre
     // Temizlenmiş de olabilir, yazıldığı an önceki bir kümülatifle tutmamış da: hangisi olduğu kayıtlı değil
     else if (res.cumTotal !== null) note = `Kümülatif saklı değil (okunan ${money(res.cumTotal)}). Yeni bir yazarkasa Z fotoğrafı okununca yeniden yazılır.`;
   }
-  return { reportId: r.id, cumTotal: r.okcCumTotal ?? null, cumVat: r.okcCumVat ?? null, outside: r.okcOutside ?? null, note, clearable };
+  return { reportId: r.id, cumTotal: r.okcCumTotal ?? null, cumVat: r.okcCumVat ?? null, outside: r.okcOutside ?? null, note };
 }
 
 /**
