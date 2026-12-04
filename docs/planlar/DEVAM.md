@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 12 (4 Aralık 2026): nakit planı komisyonu (dal ex1-pr12-nakit-komisyon)
+
+Plan `ex1-plan.md` §3 PR 12. `CashPlanInput.posRates` (şube|ay → oran, `fallback` Ayarlar'daki genel oran) `planInputFromModel`
+içinde `posRatesOf` ile kurulur; verilmezse (eski testler) eski formül. `basis.sales.commission` { bank, meal, share } notta yazılır.
+Yemek kartı: sahibin yanıtı gelene dek önerilen "hakedişten kesinti" (%6 = `MEAL_LIMIT`, testle bağlı). Kapalı ay etkisi yok (plan
+tahmin; Gelir-gider, dışa aktarım, paket değişmez). Testler `tests/nakit-plani.test.ts` (iki yeni test).
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,

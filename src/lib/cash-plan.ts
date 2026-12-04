@@ -200,11 +200,25 @@ export function salesDaily(
   return [...groups].map(([id, g]) => ({ id, name: g.name, days: g.dates.size, daily: g.dates.size ? g.z / g.dates.size : 0 }));
 }
 
+/**
+ * Yemek kartı hakedişinin kesintisi, nakit planında (EX1 PR 12): yasal üst sınır %6 (src/lib/commission/report.ts ›
+ * MEAL_LIMIT ile aynı; testle bağlı). Sahibin sorusu açık (ex1-plan §5 madde 4): komisyon faturayla ayrı ödeniyorsa bu 0
+ * olmalı (fatura Ödemeler'den zaten çıkar)
+ */
+export const MEAL_CARD_CUT = 0.06;
+
 export interface CashPlanInput {
   today: string;
   opening: { amount: number; date: string } | null;
   excluded: readonly string[];
   settings: { komisyon: number; kartOrani: number; acikGun: number };
+  /**
+   * Banka POS oranı şube ve ay başına (Gelir-gider'in kuralı: model.posRateAt; anahtar "şube|ay"), kütükte olmayan şube
+   * ve şubesiz rapor için `fallback` (Ayarlar'daki genel oran). Verilince kasa raporu yolunda komisyon Gelir-gider gibi
+   * hesaplanır (banka kartı × şubenin o ayki oranı; yemek kartı hakedişten kesinti olarak ayrı, EX1 PR 12); verilmezse
+   * eski formül (kartlı pay × Ayarlar'daki komisyon)
+   */
+  posRates?: { byBranchMonth: Readonly<Record<string, number>>; fallback: number };
   /** Vadesiz faturanın genel vade günü (bildirim ayarı) */
   invoiceTermDays: number;
   /**
@@ -340,6 +354,11 @@ export interface CashPlan {
           daily: number;
           cardShare: number;
           platformShare: number;
+          /**
+           * Satıştan düşülen komisyon (EX1 PR 12; `posRates` verilince): banka kartının POS komisyonu (Gelir-gider'in kuralı)
+           * ve yemek kartının hakediş kesintisi (en çok %6), son 28 günün toplamı ve cironun payı
+           */
+          commission?: { bank: number; meal: number; share: number };
           /** Birden çok kasa raporladıysa şube şube: raporlu gün ve günlük ortalama (günlük = bunların toplamı) */
           branches?: { id: string; name: string; days: number; daily: number }[];
         }
@@ -571,6 +590,18 @@ export function paidFixedRatesOf<T extends PaidFixedInput>(f: T, year: number): 
 }
 
 /**
+ * Banka POS oranları (EX1 PR 12): kütükteki her şubenin son üç aydaki oranı, Gelir-gider'in kuralıyla (`model.posRateAt`:
+ * Şubeler › POS oranı, "şu aydan itibaren" sürümleriyle). Kütükte olmayan şube ve şubesiz rapor Ayarlar'daki genel oranla
+ */
+export function posRatesOf(model: Pick<Model, "posRateAt" | "settings" | "ds">, cur: string): NonNullable<CashPlanInput["posRates"]> {
+  const byBranchMonth: Record<string, number> = {};
+  for (const b of model.ds.branchRates ?? []) {
+    for (let m = shiftMonth(cur, -2); m <= cur; m = shiftMonth(m, 1)) byBranchMonth[`${b.id}|${m}`] = model.posRateAt(b.id, m);
+  }
+  return { byBranchMonth, fallback: model.settings.komisyon };
+}
+
+/**
  * Modelden planın girdileri: oranlar, POS yedeği, online, bordro ve sabit giderler (önceki aylardan ufkun sonuna).
  * Bordro yasal bordrodur (src/lib/bordro/payroll.ts payrollFromModel): netten brüt, 2026 yasal SGK oranları, PEK sınırı;
  * Ayarlar'daki SGK oranları yalnız Gelir-gider'de kalır. `payroll` bordronun saklı ayarlarıdır (hesap dönemi, asgari
@@ -581,7 +612,7 @@ export function planInputFromModel(
   model: Model,
   today: string,
   payroll: Pick<PayrollSettings, "periodStart" | "minWageSupport" | "overrides"> = DEFAULT_PAYROLL_SETTINGS,
-): Pick<CashPlanInput, "settings" | "posMonth" | "online" | "months" | "fixedNames" | "closedDays" | "sgkRates"> {
+): Pick<CashPlanInput, "settings" | "posRates" | "posMonth" | "online" | "months" | "fixedNames" | "closedDays" | "sgkRates"> {
   // Bu ayın ayarı: plan bugünden ileriye (komisyon ve kartlı oran gelecek ayların tahmini; docs/AYARLAR.md §2)
   const st = model.settings;
   const cur = today.slice(0, 7);
@@ -650,6 +681,7 @@ export function planInputFromModel(
   const { rules } = rulesFor(Number(cur.slice(0, 4)), payroll.overrides);
   return {
     settings: { komisyon: st.komisyon, kartOrani: st.kartOrani, acikGun: st.acikGun },
+    posRates: posRatesOf(model, cur),
     posMonth: pos ? { month: pos.month, posRevenue: pos.posRevenue!, openDays: pos.openDays! } : null,
     online: onlineBasis(model, today),
     months,
@@ -771,6 +803,11 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     const platform = reports.reduce((a, r) => a + (r.online ?? 0), 0);
     const share = (v: number) => (revenue > 0 ? Math.min(1, Math.max(0, v / revenue)) : 0);
     const per = salesDaily(reports);
+    // Komisyon Gelir-gider'in kuralıyla (EX1 PR 12): banka kartı × şubenin o ayki POS oranı; yemek kartı banka POS'una
+    // girmez, hakedişten kesilir (en çok %6; sahibin sorusu ex1-plan §5 madde 4, önerilen "kesinti")
+    const pr = input.posRates;
+    const bank = pr ? reports.reduce((a, r) => a + r.card * (pr.byBranchMonth[`${r.branchId ?? ""}|${r.date.slice(0, 7)}`] ?? pr.fallback), 0) : 0;
+    const meal = pr ? reports.reduce((a, r) => a + r.mealCard, 0) * MEAL_CARD_CUT : 0;
     sales = {
       kind: "kasa",
       reports: reports.length,
@@ -778,14 +815,17 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       daily: per.reduce((a, b) => a + b.daily, 0),
       cardShare: share(card),
       platformShare: share(platform),
+      ...(pr ? { commission: { bank, meal, share: share(bank + meal) } } : {}),
       ...(per.length > 1 ? { branches: per } : {}),
     };
   } else if (input.posMonth && input.posMonth.openDays > 0 && input.posMonth.posRevenue > 0) {
     sales = { kind: "pos", month: input.posMonth.month, daily: input.posMonth.posRevenue / input.posMonth.openDays, openDays: input.posMonth.openDays, cardShare: st.kartOrani };
   }
   const openRatio = Math.min(1, st.acikGun / 30);
-  // Kartla ödenen pay için banka komisyonu düşülür; günlük ortalama açık gün oranıyla takvim gününe çevrilir
-  const salesPerDay = sales.kind === "none" ? 0 : sales.daily * (1 - st.komisyon * sales.cardShare) * openRatio;
+  // Komisyon düşülür (kasa raporu yolunda Gelir-gider'in kuralıyla, yoksa kartlı pay × Ayarlar'daki oran); günlük ortalama
+  // açık gün oranıyla takvim gününe çevrilir
+  const commissionShare = sales.kind === "none" ? 0 : sales.kind === "kasa" && sales.commission ? sales.commission.share : st.komisyon * sales.cardShare;
+  const salesPerDay = sales.kind === "none" ? 0 : sales.daily * (1 - commissionShare) * openRatio;
   // Kafe kapalı işaretli günde satış ve online girişi yok (Özel günler; E-41)
   const shut = new Set(input.closedDays ?? []);
   const closedAhead = dates.filter((d, i) => i >= 1 && shut.has(d));
@@ -1421,6 +1461,9 @@ export function planNotes(plan: CashPlan, opts: { komisyon: number; acikGun: num
   const out: { key: string; title: string; text: string }[] = [];
   const s = b.sales;
   const commission = (share: number) => `Kartla ödenen ${pct(share, 0)} için ${pct(opts.komisyon, 1)} komisyon düşüldü; ayda ${num(opts.acikGun)} açık gün (Ayarlar).`;
+  // Kasa raporu yolunda Gelir-gider'in kuralı (EX1 PR 12)
+  const kasaCommission = (c: { bank: number; meal: number; share: number }) =>
+    `Banka kartının POS komisyonu şubenin oranıyla (Gelir-gider'deki gibi, ${tl(c.bank)})${c.meal > 0.005 ? ` ve yemek kartının hakediş kesintisi (en çok ${pct(MEAL_CARD_CUT, 0)}, ${tl(c.meal)})` : ""} düşüldü: cironun ${pct(c.share, 1)}'i; ayda ${num(opts.acikGun)} açık gün (Ayarlar).`;
   const fromTomorrow = "Tahmin yarından başlar: bugünkü satış elinizdeki paraya dahil sayılır.";
   out.push({
     key: "sales",
@@ -1428,7 +1471,7 @@ export function planNotes(plan: CashPlan, opts: { komisyon: number; acikGun: num
     text: off("sales")
       ? "Satışlar tahmine katılmıyor (Tahmine katılanlar'dan açın)."
       : s.kind === "kasa"
-        ? `Son 28 günün ${num(s.reports)} kasa raporuna${salesDaysText(s)} göre günde ortalama ${tl(s.daily)} (Z toplamı, ödenmez / ikram hariç${s.platformShare >= 0.005 ? `; Z'deki online platform ödemeleri (Yemeksepeti, Getir…) ${pct(s.platformShare, 0)}, aynı gün ve kesintisiz sayıldı` : ""}). ${commission(s.cardShare)} ${fromTomorrow}`
+        ? `Son 28 günün ${num(s.reports)} kasa raporuna${salesDaysText(s)} göre günde ortalama ${tl(s.daily)} (Z toplamı, ödenmez / ikram hariç${s.platformShare >= 0.005 ? `; Z'deki online platform ödemeleri (Yemeksepeti, Getir…) ${pct(s.platformShare, 0)}, aynı gün ve kesintisiz sayıldı` : ""}). ${s.commission ? kasaCommission(s.commission) : commission(s.cardShare)} ${fromTomorrow}`
         : s.kind === "pos"
           ? `Son 28 günde yeterli kasa raporu yok; ${monthLabel(s.month)} POS cirosuna göre günde ${tl(s.daily)} (${num(s.openDays)} açık gün). ${commission(s.cardShare)} ${fromTomorrow}`
           : "Satış verisi yok: gelen para sayılmadı. Kasa raporu girildikçe tahmin oluşur.",

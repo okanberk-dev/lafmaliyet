@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 12: nakit planının kart komisyonu Gelir-gider'in kuralıyla** (4 Aralık; dal `ex1-pr12-nakit-komisyon`; sürüm 0.30.1; göç
+  yok): kasa raporu yolunda banka kartı × şubenin ayın POS oranı (`posRatesOf` → `model.posRateAt`), yemek kartı hakediş kesintisi
+  `MEAL_CARD_CUT` %6 ayrı; POS ayı yolu eski formülle. Sahibin sorusu (yemek kartı komisyonu faturayla mı, kesintiyle mi; KALANLAR §6.3)
+  önerilen "kesinti" ile yürüdü; "fatura" derse `MEAL_CARD_CUT` 0 yapılır.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).

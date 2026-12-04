@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.30.1 (4 Aralık 2026)
+
+**Nakit planı: kart komisyonu Gelir-gider'deki gibi**
+- Nakit planı satışlardan kart komisyonunu artık Gelir-gider'deki kuralla düşer: banka kartıyla ödenen kısım için şubenin POS oranı (Tuzla ve Marina %2), yemek kartı için hakedişten kesilen pay (en çok %6) ayrı. Önceden kart ve yemek kartının hepsi Ayarlar'daki tek oranla düşülüyordu. Tahmini gelen para biraz değişir; geçmiş aylar ve Gelir-gider değişmez. Satışlar notu hangi tutarın düşüldüğünü yazar.
+
 ## 0.30.0 (3 Aralık 2026)
 
 **Fiyatlar: Marina'nın fiyatlarını olduğu gibi sabitleme**
