@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gt, isNotNull, max } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
@@ -45,7 +45,7 @@ import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { siteLinkSecret } from "@/server/site-link";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { loadShiftPresets } from "@/server/vardiya/presets";
-import { loadShiftEntries, loadShiftWeek, shiftAccounts } from "@/server/vardiya/store";
+import { loadShiftEntries, loadShiftWeek, shiftCandidate } from "@/server/vardiya/store";
 
 import { chatReceipt, chatReceiptStale } from "./receipt";
 import { expenseBranch, physicalBranch, pickByName } from "./resolve";
@@ -1118,7 +1118,11 @@ const batchArgs = z.object({
     .min(1)
     .max(SHIFT_BATCH_MAX),
 });
-const batchBefore = z.object({ rows: z.array(z.object({ ref: z.string().min(3).max(62), cells: z.array(z.string().max(120)).length(7) })).min(1).max(SHIFT_BATCH_MAX) });
+const batchBefore = z.object({
+  rows: z.array(z.object({ ref: z.string().min(3).max(62), cells: z.array(z.string().max(120)).length(7) })).min(1).max(SHIFT_BATCH_MAX),
+  /** Gün boşaltma: o günün dolu hücreli kişileri (arada o güne yeni kişi yazıldıysa kart bayattır) */
+  gun: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), refs: z.array(z.string().min(3).max(62)).max(SHIFT_BATCH_MAX) }).optional(),
+});
 type BatchArgs = z.output<typeof batchArgs>;
 type BatchBefore = z.output<typeof batchBefore>;
 
@@ -1129,6 +1133,11 @@ async function batchStale(args: BatchArgs, before: BatchBefore): Promise<string 
   const now = await weekTexts(args.branchId, args.monday);
   const moved = before.rows.filter((r) => now(r.ref).some((c, i) => c !== r.cells[i]));
   if (moved.length) return `Vardiya bu arada değişti (${moved.length} kişi); Vardiya ekranında bakın.`;
+  if (before.gun) {
+    const i = weekDays(args.monday).indexOf(before.gun.date);
+    const dolu = [...(await weekCellsByRef(args.branchId, args.monday))].flatMap(([ref, row]) => (row.cells[i] ? [ref] : [])).sort();
+    if (dolu.join("|") !== [...before.gun.refs].sort().join("|")) return "O güne bu arada başka vardiya yazıldı ya da silindi; Vardiya ekranında bakın.";
+  }
   const seen = new Map(before.rows.map((r) => [r.ref, r.cells]));
   return closedMonthRefusal([...new Set(args.rows.flatMap((r) => changedDates(args.monday, seen.get(r.ref) ?? [], r.cells)))]);
 }
@@ -1197,8 +1206,11 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
     if (from === monday) throw new ToolInputError("Kaynak ve hedef aynı hafta; kopyalanacak bir şey yok.");
     const [source, target, people] = await Promise.all([weekCellsByRef(b.id, from), weekCellsByRef(b.id, monday), shiftPeople(b, monday)]);
     if (![...source.values()].some((r) => r.cells.some(Boolean))) throw new ToolInputError(`${weekLabel(from)} haftasının planı boş (${b.name}); kopyalanacak bir şey yok.`);
-    // Hesabı artık bu şubede vardiyaya yazılamayan kişi (pasif, başka şubeye kilitli) kopyalanmaz: kayıt reddederdi
-    const { allowed } = await shiftAccounts(db(), b.id, [...source.keys()]);
+    // Hesabı artık bu şubede vardiyaya yazılamayan kişi (pasif, başka şubeye kilitli, vardiya rolü değil) kopyalanmaz: geçen
+    // haftanın planı onu bugün çalışabilir kılmaz ("Kişi ekle" ve taslakla aynı kural, shiftCandidate)
+    const ids = [...source.keys()].flatMap((r) => refUserId(r) ?? []);
+    const accounts = ids.length ? await db().select({ id: s.users.id, role: s.users.role, branchId: s.users.branchId, active: s.users.active }).from(s.users).where(inArray(s.users.id, ids)) : [];
+    const allowed = new Set(accounts.filter((u) => u.active && shiftCandidate(u, b.id)).map((u) => u.id));
     const current = new Map(people.map((p) => [p.ref, p.name]));
     const skipped: string[] = [];
     const targets: ShiftTarget[] = [];
@@ -1213,7 +1225,7 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
       const next = row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
       targets.push({ ref, name: uid !== null ? (current.get(ref) ?? row.name) : row.name, old, next });
     }
-    const plan = await batchPlan(b.id, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now);
+    const plan = await batchPlan(b.id, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.");
     if (skipped.length) plan.warnings.unshift(`Kopyalanmayan (hesabı bu şubede vardiyaya yazılamıyor): ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ` ve ${skipped.length - 5} kişi daha` : ""}.`);
     if (!input.bosOlanlarBosaltilsin) plan.warnings.push("Kaynakta boş olan günler hedefte olduğu gibi kalır; kaynakta olmayan kişilere dokunulmaz.");
     const n = plan.diff.changed.length;
@@ -1248,6 +1260,7 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
     const fresh = await weekCellsByRef(b.id, monday);
     const targets: ShiftTarget[] = [...fresh].flatMap(([ref, row]) => (row.cells[i] ? [{ ref, name: row.name, old: row.cells, next: row.cells.map((c, k) => (k === i ? null : c)) }] : []));
     const plan = await batchPlan(b.id, monday, targets, `${dayLong(input.gun, i)} planda kimse yok`, ctx.now);
+    const gun = { date: input.gun, refs: plan.diff.changed.map((t) => t.ref) };
     const n = plan.diff.changed.length;
     return {
       card: {
@@ -1263,7 +1276,7 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
         money: plan.money,
       },
       args: plan.args,
-      before: plan.before,
+      before: { ...plan.before, gun },
       branch: b.id,
     };
   },

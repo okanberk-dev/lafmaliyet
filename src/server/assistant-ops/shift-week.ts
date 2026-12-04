@@ -173,10 +173,10 @@ export interface BatchPlan {
  * Toplu vardiya kartının ortak yarısı: fark, sınır (en çok SHIFT_BATCH_MAX hücre), kapalı ay, part-time farkı, uyarılar.
  * Değişiklik yoksa, sınır aşılırsa ya da kapalı aya düşen gün varsa kart açılmaz (ToolInputError)
  */
-export async function batchPlan(branchId: string, monday: string, targets: readonly ShiftTarget[], noChange: string, now: Date): Promise<BatchPlan> {
+export async function batchPlan(branchId: string, monday: string, targets: readonly ShiftTarget[], noChange: string, now: Date, limitHint = "İsteği bölün (ör. kişi kişi ya da gün gün)."): Promise<BatchPlan> {
   const diff = batchDiff(monday, targets);
   if (!diff.cells) throw new ToolInputError(`${noChange}; değişiklik yok, kart açılmadı.`);
-  if (diff.cells > SHIFT_BATCH_MAX) throw new ToolInputError(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. İsteği bölün (ör. kişi kişi ya da gün gün).`);
+  if (diff.cells > SHIFT_BATCH_MAX) throw new ToolInputError(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. ${limitHint}`);
   const closed = await closedMonthRefusal(diff.dates);
   if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
   const { money, note } = await partTimeMoney(branchId, monday, diff.changed);

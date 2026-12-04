@@ -233,6 +233,8 @@ Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.1–4.6. Bugünkü 13
   aracın çıktısında `paraEtkisi` olarak görür, kendi hesabıyla değiştirmez. Vardiya kartlarında (AS1-2) Vardiya'ya bağlı
   part-time maaş satırlarının ay ay ücret farkı: ayın bütün planıyla çağrıldığı gün (`calledDaysOf`, `planned`), o ayın
   maaş sürümü ve ayarlarıyla `staffCost` (günlük ücret ve yemek kartı); part-time etkilenmiyorsa kart bunu uyarıda söyler.
+  Bu tutar kişiye bağlıdır: **yalnız kartta** görünür; modele giden kart özetinde tutarsız tek satır ("Part-time ücret farkı
+  kartta gösterildi"; `OP_META.moneyPersonal`, [CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md): kişi başına maaş modele gitmez).
 - **Tek Geri al çekirdeği:** `plan-steps.ts` adımları sırayla uygular; biri düşerse uygulanmışları ters sırayla geri alır
   (telafi). Geri alması olmayan adım yalnız sonda olabilir; bir planda en çok 8 adım ve 50 kayıt. Beklenmeyen hata ya da
   yarım kalan telafi planı "sonucu belirsiz" yapar ve hâlâ uygulanmış adımları söyler. Planın tek Geri al'ı adımları ters

@@ -12,6 +12,7 @@ import {
   cellOf,
   cleanName,
   DAY_NAMES,
+  formatShiftCell,
   nameRef,
   parseShiftCell,
   refUserId,
@@ -20,6 +21,7 @@ import {
   SHIFT_NAME_MAX,
   staleText,
   userRef,
+  weekDays,
   weekLabel,
   weekSaveDiff,
   weekStart,
@@ -31,6 +33,7 @@ import {
 } from "@/lib/vardiya";
 import { shiftChanges, type ShiftChange } from "@/lib/vardiya-bildirim";
 import { currentBranchScope } from "@/server/branch-scope";
+import { assertMonthOpen } from "@/server/closed-period";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -159,6 +162,8 @@ export interface SaveWeekResult {
   summary: string;
   /** Kişilere bildirilecek değişiklikler (src/lib/vardiya-bildirim.ts shiftChanges) */
   changes: ShiftChange[];
+  /** Girdideki kişilerin kayıttan sonraki yedi hücresi (metin), aynı işlemden okunur: asistanın Geri al'ı bundan döner */
+  after: { ref: string; cells: string[] }[];
 }
 
 /**
@@ -222,6 +227,10 @@ export async function saveShiftWeek(db: DB, me: { name: string }, raw: SaveWeekI
     const { entries } = await loadShiftEntries(tx, branch.id, monday);
     const diff = weekSaveDiff(entries, next, saw, monday);
     if (diff.stale.length) throw new UserError(staleText(diff.stale));
+    // Kapalı ay (L7, docs/DONEM-KAPANISI.md › Kapalı aya yazım): değişen günler kapalı aydaysa kayıt bütünüyle reddedilir.
+    // Part-time ücreti Vardiya'dan sayılır: kapanmış ayın planı değişirse kapanıştaki rakamlar değişirdi. Kilit aynı işlemde
+    // (kapanış bu kayıt bitene dek bekler)
+    for (const month of [...new Set([...diff.upserts, ...diff.deletes].map((e) => e.date.slice(0, 7)))].sort()) await assertMonthOpen(tx, month);
     const now = new Date();
     if (diff.upserts.length) {
       await tx
@@ -265,7 +274,9 @@ export async function saveShiftWeek(db: DB, me: { name: string }, raw: SaveWeekI
     const after = await loadShiftEntries(tx, branch.id, monday);
     // Kişilere bildirilecek değişiklikler (docs/VARDIYA.md › Bildirimler): kayıttan önceki hâliyle karşılaştırılır
     const changes = shiftChanges({ before: entries, upserts: diff.upserts, deletes: diff.deletes, today: todayTR(now) });
-    return { written: diff.upserts.length, removed: diff.deletes.length, summary: weekSummary(buildRows(monday, [], after.entries)), changes };
+    const days = weekDays(monday);
+    const afterRows = next.map((r) => ({ ref: r.ref, cells: days.map((d) => formatShiftCell(after.entries.find((e) => e.ref === r.ref && e.date === d)?.cell ?? null)) }));
+    return { written: diff.upserts.length, removed: diff.deletes.length, summary: weekSummary(buildRows(monday, [], after.entries)), changes, after: afterRows };
   });
   return { ...result, branch: { id: branch.id, name: branch.name }, monday };
 }

@@ -19,7 +19,7 @@ import { eventReader, historyForRequest, replyText, RESTORED_RUNNING, restoreCar
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { handleAssistantPost, type AssistantDeps } from "../src/server/ai/assistant/handler";
 import { runAssistant, type AssistantClient } from "../src/server/ai/assistant/loop";
-import { CARDS_PER_REPLY, islemRehberi, opTools, type OpToolContext } from "../src/server/ai/assistant/op-tools";
+import { cardResult, CARDS_PER_REPLY, islemRehberi, opTools, type OpToolContext } from "../src/server/ai/assistant/op-tools";
 import { contextBlock, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
 import { toolParams } from "../src/server/ai/assistant/tool-adapter";
@@ -428,3 +428,15 @@ test("katalog belgesi: depoda, uygulanan araçlar 'uygula', eklenmeyenler 'henü
   assert.match(doc, /henüz yok/);
   assert.match(doc, /assistant_ops/);
 });
+
+test("gizlilik: vardiya kartının part-time ücret farkı modele gitmez (kişi başına ücret yalnız kartta); öbür kartlarda tutar gider", () => {
+  const money = [{ label: "Aralık 2026 part-time ücreti (ayın bütün planı)", delta: 1500, month: "2026-12" }];
+  for (const tool of ["vardiya_hucre_yaz", "vardiya_hafta_yaz", "vardiya_hafta_kopyala", "vardiya_gun_bosalt"]) {
+    const out = JSON.stringify(cardResult(card({ tool, title: "Zeynep için vardiya ayarlanacak", lines: [{ label: "Zeynep · Per 3", from: "Planlanmadı", to: "12:00–20:00" }], money })));
+    assert.doesNotMatch(out, /₺|1\.?500/, tool);
+    assert.match(out, /Part-time ücret farkı kartta gösterildi/, tool);
+  }
+  const fiyat = JSON.stringify(cardResult(card({ money: [{ label: "Satış fiyatı (adet başına)", delta: 5 }] })));
+  assert.match(fiyat, /\+5,00 ₺/);
+});
+

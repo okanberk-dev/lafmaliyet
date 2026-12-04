@@ -342,7 +342,9 @@ siliniyordu. Değiştirilen kutuyu arada başkası da değiştirdiyse (veritaban
 bütünüyle reddedilir: "Plan siz bakarken değişti (Ayşe, Salı), sayfayı yenileyin." Hiçbir kutu yazılmaz; ikisi aynı
 şeyi yazdıysa çakışma sayılmaz. `seen` göndermeyen eski sekmenin kaydı da aynı metinle reddedilir. Asistanın vardiya
 kartı da önizlemede gördüğü haftayı `seen` olarak gönderir (docs/ASISTAN-ISLEMLER.md). Kayıttan sonraki özet ("5 kişi ·
-28 vardiya") veritabanındaki plandan sayılır.
+28 vardiya") veritabanındaki plandan sayılır. **Kapalı ay (4 Aralık 2026, AS1-2):** değişen kutulardan biri kapanmış aya düşüyorsa kayıt
+bütünüyle reddedilir ("{Ay} dönemi kapalı …"; aynı işlemde `assertMonthOpen`, [DONEM-KAPANISI.md](DONEM-KAPANISI.md) § 2a): part-time
+ücreti bu plandan sayılır.
 
 ## Dosyalar
 
