@@ -35,6 +35,12 @@ export async function loadInsightSummary(scope: string, day: string, db: Reader 
   return summaryFor(row?.value, scope, day);
 }
 
+/** Ayarlar › Fotoğraftan okuma › İçgörü özeti açık mı (kapalıyken bugünkü kayıtlı özet de gösterilmez); okunamazsa kapalı */
+export async function insightSummaryOn(): Promise<boolean> {
+  const settings = await loadAiSettings().catch(() => null);
+  return !!settings?.enabled && !!settings.insightSummary;
+}
+
 export type EnsureOutcome = "var" | "yazildi" | "bos" | "kapali" | "anahtar-yok" | "sinir" | "deneme-bitti" | "mesgul" | "hata";
 
 /**

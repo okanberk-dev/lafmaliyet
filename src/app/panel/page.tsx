@@ -73,8 +73,7 @@ import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { tillRows } from "@/server/data/cash-reports";
 import { loadIcgoruler } from "@/server/data/icgoruler";
-import { loadAiSettings } from "@/server/ai/claude";
-import { ensureInsightSummary, loadInsightSummary } from "@/server/icgoru-ozeti";
+import { ensureInsightSummary, insightSummaryOn, loadInsightSummary } from "@/server/icgoru-ozeti";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { pendingHoldSummary } from "@/server/data/price-holds";
 import { loadStockAlert } from "@/server/data/stock-estimate";
@@ -1429,10 +1428,9 @@ async function IcgoruBolumu(props: NonNullable<Parameters<typeof loadIcgoruler>[
   if (!icgoruler) return null;
   // Günlük yapay zekâ özeti (AI1 Katman 2, docs/ICGORULER.md › Günlük özet): bugünkü kayıt varsa kartta; yoksa sayfa
   // gönderildikten sonra bir kez yazılır (ayar, anahtar ve aylık tutar sınırı izin verirse), sonraki açılışta görünür
-  const [me, scope, ai] = await Promise.all([requireAdmin(), currentBranchScope(), loadAiSettings().catch(() => null)]);
+  const [me, scope, on] = await Promise.all([requireAdmin(), currentBranchScope(), insightSummaryOn()]);
   const day = businessDate();
   // Ayar kapatılınca bugünkü kayıtlı özet de gizlenir (yalnız kurallı içgörüler)
-  const on = !!ai?.enabled && !!ai.insightSummary;
   const ozet = on ? await loadInsightSummary(scope, day).catch(() => null) : null;
   if (on && !ozet && icgoruler.items.length) {
     const scopeName = icgoruler.branchNames.length === 1 ? icgoruler.branchNames[0] : "Tümü";
