@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 11b (4 Aralık 2026): satış, AsilPOS, ModPOS, MCP yuvarlamaları money.ts'e (dal ex1-pr11b-satis-asilpos)
+
+11a'nın dalının üstünde (izin listesi aynı dosyada). Aynı betik; ek olarak yerel tamsayı kuruş yardımcıları `toKurus`'a geçti
+(`modpos-gunler`'de eksi değeri 0'a çeken `kurusOf` kaldı), `modpos/z.ts`'in −0 düzelten `round2`'si silindi (`kurus` −0'ı zaten
+0 yapar). Karakterizasyon `tests/ex1-pr11-karakterizasyon.test.ts` (11a ile ortak).
+
 ## EX1 PR 11a (4 Aralık 2026): kasa, cari, harcama yuvarlamaları money.ts'e (dal ex1-pr11a-kasa-cari)
 
 Plan `ex1-plan.md` §3 PR 11 (11a grubu). Dönüşüm betikle yapıldı (iç içe parantez sayılarak `Math.round(X * 100) / 100` →

@@ -8,6 +8,7 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { listDiscount, type AsilposListPart } from "@/lib/cash-month";
 import { money, monthLabel, num, pct } from "@/lib/format";
+import { kurus } from "@/lib/money";
 
 // ---------------------------------------------------------------- Açık gün
 
@@ -121,7 +122,7 @@ export function effectiveValue(f: MonthField, o: { mode: FieldMode; text: string
  */
 export function listVsPos(o: { list: number; discount: number; pos: number | null; asilpos: AsilposListPart | null }): { discount: number; diff: number | null } {
   const discount = listDiscount(o.discount, o.asilpos);
-  return { discount, diff: o.pos !== null && o.list ? Math.round((o.list - discount - o.pos) * 100) / 100 : null };
+  return { discount, diff: o.pos !== null && o.list ? kurus(o.list - discount - o.pos) : null };
 }
 
 /**
@@ -338,7 +339,7 @@ export function suggestNewProduct(row: { posName: string; qty: number; revenue: 
   const upper = raw === raw.toLocaleUpperCase("tr-TR");
   const name = upper ? titleCaseTR(raw) : raw;
   const total = row.gross != null && row.gross > 0 ? row.gross : row.revenue;
-  const price = row.qty > 0 && total > 0 ? Math.round((total / row.qty) * 100) / 100 : 0;
+  const price = row.qty > 0 && total > 0 ? kurus(total / row.qty) : 0;
   return { name, size, price };
 }
 
@@ -384,6 +385,5 @@ export function discountTotals(rows: readonly { asilposDays: number | null; reve
     before += c.before ?? r.revenue;
     after = after === null || c.after === null ? null : after + c.after;
   }
-  const r2 = (v: number) => Math.round(v * 100) / 100;
-  return { before: r2(before), after: after === null ? null : r2(after) };
+  return { before: kurus(before), after: after === null ? null : kurus(after) };
 }

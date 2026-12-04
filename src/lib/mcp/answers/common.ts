@@ -11,6 +11,7 @@ import { isUnpriced } from "../../count-item";
 import { money as moneyNb, monthLabel, num, pct as pctNb, tl as tlNb } from "../../format";
 import { productLabel } from "../../waste";
 import { cleanName } from "../oauth";
+import { kurus } from "../../money";
 
 export { cleanName };
 
@@ -18,7 +19,7 @@ export { cleanName };
 export class ToolInputError extends Error {}
 
 /** Tutar: 2 ondalık */
-export const r2 = (v: number) => Math.round(v * 100) / 100;
+export const r2 = kurus;
 export const r2n = (v: number | null | undefined): number | null => (v === null || v === undefined || !Number.isFinite(v) ? null : r2(v));
 /** Oran (0,342) → yüzde sayısı (34,2), 1 ondalık */
 export const pctNum = (ratio: number | null | undefined): number | null =>
