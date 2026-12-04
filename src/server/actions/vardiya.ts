@@ -23,6 +23,8 @@ export interface SaveShiftWeekResult {
   removed: number;
   summary: string;
   pdf: string;
+  /** Kaydedilen kişilerin kayıttan sonraki yedi hücresi (aynı işlemden; asistanın Geri al'ı ve doğrulaması) */
+  after: { ref: string; cells: string[] }[];
 }
 
 /**
@@ -43,7 +45,7 @@ export async function saveShiftWeekAction(input: SaveWeekInput): Promise<ActionR
       notifyShiftChanges(r.changes.filter((c) => c.userId !== me.id), r.branch);
       refresh();
     }
-    return { written: r.written, removed: r.removed, summary: r.summary, pdf: pdfHref(r.branch.id, r.monday) };
+    return { written: r.written, removed: r.removed, summary: r.summary, pdf: pdfHref(r.branch.id, r.monday), after: r.after };
   });
 }
 

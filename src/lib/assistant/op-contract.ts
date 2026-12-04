@@ -34,6 +34,11 @@ export interface OpMeta {
   undo: "kart" | "ekran";
   /** Kart para etkisini gösterir mi (tutar ya da fiyat değişikliği; vardiyada part-time ücretinin farkı, AS1-2) */
   money: boolean;
+  /**
+   * Para etkisi kişiye bağlı (vardiyada part-time ücreti; docs/CLAUDE-BAGLANTISI.md: kişi başına maaş modele gitmez): tutar
+   * yalnız kartta, modele giden kart özetinde tutarsız tek satır
+   */
+  moneyPersonal?: true;
 }
 
 const ADMIN = ["admin"] as const;
@@ -51,11 +56,11 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   kasadan_cikan_ekle: { risk: "orta", scope: "sube", roles: ADMIN, action: "cash-outs.ts:saveCashOut", undo: "ekran", money: true },
   harcama_ekle: { risk: "orta", scope: "sube", roles: ADMIN, action: "expenses.ts:saveExpenseEntry", undo: "ekran", money: true },
   zayi_ikram_ekle: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "waste.ts:addWasteEntry", undo: "ekran", money: false },
-  vardiya_hucre_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true },
+  vardiya_hucre_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
   // Toplu vardiya (AS1-2): tek kart, tam fark, tek Geri al; part-time ücretinin farkı kartta
-  vardiya_hafta_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true },
-  vardiya_hafta_kopyala: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true },
-  vardiya_gun_bosalt: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true },
+  vardiya_hafta_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
+  vardiya_hafta_kopyala: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
+  vardiya_gun_bosalt: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
 };
 
 /** Para etkisinin bir satırı: ne, ne kadar (₺; artı artış, eksi azalış), hangi ay (YYYY-AA, varsa) */

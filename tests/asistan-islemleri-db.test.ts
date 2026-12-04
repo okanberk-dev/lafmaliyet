@@ -735,11 +735,16 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.deepEqual(await cellsOf(ayse), [[day(0), "work", 540, 1080]]);
     assert.deepEqual(await cellsOf("n:zeynep"), [[day(1), "work", 600, 1080]]);
 
-    // Kopyala: bu hafta → sonraki hafta (kaynakta boş günler hedefte kalır), tek Geri al
+    // Kopyala: bu hafta → sonraki hafta (kaynakta boş günler hedefte kalır), tek Geri al. Pasif hesap kopyalanmaz
     const next = addDays(monday, 7);
+    const [burak] = await db.insert(s.users).values({ email: "burak@test.local", name: "Burak", passwordHash: "x", role: "staff", branchId: "tuzla" }).returning({ id: s.users.id });
+    await db.insert(s.shifts).values({ branchId: "tuzla", date: day(4), personRef: `u:${burak.id}`, userId: burak.id, personName: "Burak", kind: "work", startMin: 600, endMin: 1080, updatedByName: "Ali" });
+    await db.update(s.users).set({ active: false }).where(eq(s.users.id, burak.id));
     await db.insert(s.shifts).values({ branchId: "tuzla", date: addDays(next, 6), personRef: "n:zeynep", userId: null, personName: "Zeynep", kind: "off", updatedByName: "Ali" });
     const copy = await open("vardiya_hafta_kopyala", { sube: "Tuzla", kaynakHafta: day(3), hedefHafta: addDays(next, 2) });
     assert.match(copy.title, /kopyalanacak/);
+    assert.ok(copy.warnings.some((w) => /Kopyalanmayan.*Burak/.test(w)), "pasif hesap kartta söylenir");
+    assert.ok(!copy.lines.some((l) => l.label.startsWith("Burak")), "pasif hesap kopyalanmaz");
     assert.equal(copy.lines.filter((l) => l.from === "Planlanmadı").length, 3, "Ayşe Pzt, Zeynep Sal, Selin Çar");
     const copied = await confirm.confirmOp(users.ali, copy.id);
     assert.equal(copied.status, "done", copied.message);
@@ -751,6 +756,8 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal((await confirm.undoOp(users.ali, copy.id)).status, "undone");
     assert.deepEqual(await cellsOf("n:zeynep", next), [[addDays(next, 6), "off", null, null]]);
     assert.deepEqual(await cellsOf(ayse, next), []);
+    assert.deepEqual(await cellsOf(`u:${burak.id}`, next), []);
+    await db.delete(s.shifts).where(eq(s.shifts.personRef, `u:${burak.id}`));
 
     // Günü boşalt: o günün bütün hücreleri, tek Geri al
     await db.insert(s.shifts).values({ branchId: "tuzla", date: day(1), personRef: ayse, userId: users.ayse.id, personName: users.ayse.name, kind: "off", updatedByName: "Ali" });
@@ -761,6 +768,13 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal((await confirm.undoOp(users.ali, clear.id)).status, "undone");
     assert.equal((await tuzla()).filter((r) => r.date === day(1)).length, 2);
     await assert.rejects(open("vardiya_gun_bosalt", { sube: "Tuzla", gun: day(5) }), /kimse yok/);
+    // Gün boşaltma bayat: karttan sonra o güne yeni kişi yazıldıysa hiçbir şey boşaltılmaz
+    const staleClear = await open("vardiya_gun_bosalt", { sube: "Tuzla", gun: day(1) });
+    await db.insert(s.shifts).values({ branchId: "tuzla", date: day(1), personRef: "n:selin", userId: null, personName: "Selin", kind: "work", startMin: 600, endMin: 900, updatedByName: "Ali" });
+    const staleClearOut = await confirm.confirmOp(users.ali, staleClear.id);
+    assert.equal(staleClearOut.status, "failed", staleClearOut.message);
+    assert.equal((await tuzla()).filter((r) => r.date === day(1)).length, 3);
+    await db.delete(s.shifts).where(and(eq(s.shifts.personRef, "n:selin"), eq(s.shifts.date, day(1))));
 
     // Kapalı ay: kart açılmaz; açıkken kurulmuş kart onayda yazmaz
     const late = await open("vardiya_hafta_yaz", { sube: "Tuzla", kisiler: [{ kisi: "Selin", gunler: [{ gun: day(6), metin: "10-18" }] }] });
@@ -772,6 +786,12 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       const lateOut = await confirm.confirmOp(users.ali, late.id);
       assert.equal(lateOut.status, "failed", lateOut.message);
       assert.match(lateOut.message, /dönemi kapalı/);
+      assert.equal((await cellsOf("n:selin")).filter((r) => r[0] === day(6)).length, 0);
+      // Kilit eylemin kendi işleminde: Vardiya ekranının kaydı da kapalı aya yazmaz (L7)
+      const { saveShiftWeekAction } = await import("../src/server/actions/vardiya");
+      const screen = await saveShiftWeekAction({ branchId: "tuzla", week: monday, rows: [{ ref: "n:selin", name: "Selin", cells: ["", "", "11:00–18:00", "", "", "", "10-18"], seen: ["", "", "11:00–18:00", "", "", "", ""] }] });
+      assert.equal(screen.ok, false);
+      assert.match(screen.ok ? "" : screen.error, /dönemi kapalı/);
       assert.equal((await cellsOf("n:selin")).filter((r) => r[0] === day(6)).length, 0);
     } finally {
       await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
