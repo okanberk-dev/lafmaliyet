@@ -25,6 +25,25 @@ Testler: `tests/muhasebeci-kaldirildi.test.ts`, `tests/muhasebeci-kaldirildi-db.
 `muhasebeci-salt-okunur` ve `muhasebeci-ekran-db` silindi. Ekranlardaki `isReadOnly` / `readOnly` dalları yerinde (ölü ama
 zararsız; ayrı sadeleştirme işi). Kasa deposunda muhasebeci yok.
 
+## PS2-Getir panel payı (4 Aralık 2026; dal ps2-getir-panel, 0.45.0)
+
+#358'in (o1-kasa-guncelleme) dalından. Kasa önkoşulu kasa main'inde (`PANEL_PLATFORMLARI` ve `CLOUD_KEY_GROUPS`'ta getir; #286
+kapatıldı, içerik kasa #285 ile girdi). `src/lib/asilpos/paket-servis.ts` platform listesine `getir` (iki `secret` alan, adlar kasayla
+aynı; `GETIR_API_URL` bilerek yok); `PDURUM_OGESI` listeden türediği için `getir:<mod>:<sonuç>` tanınır; `kasaRaporuSatiri` Getir'i
+bildirmeyen kasada sarı "almıyor olabilir". Göç yok (`pos_platform_keys.platform` serbest metin). Testler `tests/paket-servis.test.ts`,
+`tests/paket-servis-db.test.ts` (bilinmeyen platform örneği artık `uber`). Canlı kasaların bağlantı özeti (`surum`) değişmez: Getir
+değeri girilmedikçe platform bölümü aynı.
+
+## O1 (4 Aralık 2026): Yönetim konsolundan kasa güncellemesi (dal o1-kasa-guncelleme, 0.44.0)
+
+#357'nin (as1-2-toplu-vardiya) dalından; kasa ucu kasa deposunun #284 (`api/_panel-kasa.ts`). Saf `src/lib/asilpos/kasa-guncelleme.ts`
+(yanıt okuma: bozuk satır atlanır; `kurulumSubesi` `sube` ile; `lisansAktif`, `geride`, metinler, hata kodları), istek
+`src/server/asilpos/kasa-guncelleme.ts` (`signedRequest` + `uzaktanPanelAnahtari` + `uzaktanKoku`; 8 sn; her çağrı yeni imza: kasada
+imza tek kullanımlık), eylemler `src/server/actions/kasa-guncelleme.ts` (`requireAnaAdmin("kasaGuncelleme")`, işlem geçmişi, refresh),
+ekran `src/app/yonetim/(konsol)/lisans/kasa-guncelleme.tsx` + sayfada ayrı Suspense. Asıl yönetici işi `kasaGuncelleme`
+(`src/lib/asil-yonetici.ts`, ROLLER.md tablosu). Test `tests/kasa-guncelleme.test.ts` (imza vektörü panelin doğrulayıcısıyla).
+Canlıda yoklanmadı: liste canlı Uzaktan'dan ilk kez konsol açılınca gelir.
+
 ## AS1-2 (4 Aralık 2026): asistanın toplu vardiya kartı (dal as1-2-toplu-vardiya, 0.43.0)
 
 #355'in (g2-guvenlik) dalından. Üç sözleşme `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt` (op-specs, op-contract:

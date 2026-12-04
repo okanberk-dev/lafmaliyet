@@ -35,6 +35,7 @@ export const ASIL_YONETICI_ISLERI = {
   ilkPersonel: "şubenin ilk personelini (patron, müdür, barista PIN'leri) ayarlamak",
   kasaAnahtari: "kasa anahtarını değiştirmek ya da silmek",
   gecisGunu: "AsilPOS'a geçiş gününü değiştirmek",
+  kasaGuncelleme: "kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek",
   hesapDuzenleme: "asıl yöneticinin e-postasını, parolasını, rolünü ya da erişimini değiştirmek",
   hesapErisimi: "asıl yöneticinin hesabını açıp kapatmak",
   hesapSilme: "asıl yöneticinin hesabını silmek",

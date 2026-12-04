@@ -489,6 +489,19 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["releaseBranchTill"],
   },
   {
+    id: "kasa-guncelleme",
+    kind: "haric",
+    topic: "Kasaya güncelleme göndermek ya da kasanın sürümünü sabitlemek",
+    keywords: ["kasayı güncelle", "kasa güncellemesi", "şimdi güncelle", "sürümü sabitle", "sabitlemeyi kaldır", "kasa sürümü"],
+    why: "Canlı kasaya yeni sürüm ya da sabit sürüm gönderir. Yalnız asıl yönetici, Yönetim konsolunda.",
+    path: "/panel/ayarlar",
+    steps: [
+      "Yönetim konsolu › Lisans ve güncelleme › Kasaların güncellemesi › kasanın satırı.",
+      "Şimdi güncelle: kasa yeni sürümü yalnız gün kapalıyken kurar. Sürümü sabitle: kasa seçilen sürümde kalır; Sabitlemeyi kaldır ile olağan güncellemeye döner.",
+    ],
+    actions: ["kasaSimdiGuncelle", "kasaSurumuSabitle", "kasaSabitlemeyiKaldir"],
+  },
+  {
     id: "ilk-personel",
     kind: "rehber",
     topic: "Şubenin ilk personelini (patron, müdür, barista PIN'leri) ayarlamak",

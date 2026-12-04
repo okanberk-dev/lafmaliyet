@@ -12,6 +12,18 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Muhasebeciye her ay giden muhasebe paketi e-postası ve muhasebeci alıcıları kaldırıldı; Muhasebe ekranı da kalktı.
 - Muhasebe paketini Ayarlar › Muhasebe paketi'nden kendiniz indirmeye devam edersiniz; Gelir-gider, Paraşüt ve dışa aktarım aynen.
 
+## 0.45.0 (4 Aralık 2026)
+
+**Getir Yemek anahtarları da panelden**
+- Şube ayarları › Paket servis bağlantıları'nda Trendyol ve Yemeksepeti'nin yanına Getir Yemek geldi: uygulama anahtarı ve restoran anahtarı buradan girilir.
+- Kasa anahtarları en geç 10 dakikada alır, Getir'e bağlanarak sınar ve sınama geçerse Getir'i kendiliğinden açar; sonuç kartta görünür. Kasa programı eskiyse kart bunu söyler.
+
+## 0.44.0 (4 Aralık 2026)
+
+**Kasaların güncellemesi Yönetim konsolunda**
+- Yönetim konsolu › Lisans ve güncelleme'de yeni "Kasaların güncellemesi" bölümü: her kasanın sürümü, günün açık mı kapalı mı olduğu, son görülme saati ve sabitlenmiş sürümü görünür.
+- "Şimdi güncelle" ile kasaya yeni sürüm istenir; kasa onu yalnız gün kapalıyken kurar. "Sürümü sabitle" ile kasa seçtiğiniz sürümde kalır, "Sabitlemeyi kaldır" ile olağan güncellemeye döner. Artık bunun için AsilPOS Merkez'e girmeniz gerekmez.
+
 ## 0.43.0 (4 Aralık 2026)
 
 **Asistan haftanın vardiyasını tek kartta ayarlıyor**

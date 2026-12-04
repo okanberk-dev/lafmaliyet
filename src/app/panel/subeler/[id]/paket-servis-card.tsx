@@ -47,7 +47,7 @@ function stateLine(f: PaketServisAlanGorunumu | undefined): string {
 
 /**
  * Şube ayarları › Paket servis bağlantıları (docs/ASILPOS.md › Şube kurulumu › Paket servis bağlantıları): şubenin
- * Trendyol ve Yemeksepeti bilgileri. Alanlar kasadaki adlarla (src/lib/asilpos/paket-servis.ts). Kayıtlı değer geri
+ * Trendyol, Yemeksepeti ve Getir bilgileri. Alanlar kasadaki adlarla (src/lib/asilpos/paket-servis.ts). Kayıtlı değer geri
  * gösterilmez; boş bırakılan alan değişmez; "Sil" platformun bütün bilgilerini onayla siler. Yalnız kasası AsilPOS olan
  * şubede çıkar (sunucu da denetler).
  *
@@ -61,7 +61,7 @@ export function PaketServisCard({ view }: { view: PaketServisGorunumu }) {
       <CardHeader
         icon={<Bike />}
         title="Paket servis bağlantıları"
-        description={`${view.branchName} kasasının Trendyol ve Yemeksepeti bilgileri. Kayıtlı gizli değerler gösterilmez; boş bıraktığınız alan değişmez. ${KASA_ALIR_METNI} ve platformla bağlantıyı sınar.`}
+        description={`${view.branchName} kasasının Trendyol, Yemeksepeti ve Getir bilgileri. Kayıtlı gizli değerler gösterilmez; boş bıraktığınız alan değişmez. ${KASA_ALIR_METNI} ve platformla bağlantıyı sınar.`}
       />
       <div className="space-y-4 px-5 pb-5">
         <OtomatikAc branchId={view.branchId} branchName={view.branchName} on={view.otomatik} />
