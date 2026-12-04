@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.32.2 (4 Aralık 2026)
+
+**Küçük iyileştirmeler: kasa açılışı, öneri onayı, ay başı gecesi, sitenin ret nedeni**
+- Kasada ya da Uzaktan'dan düzeltilen açılış nakdi artık panelde de görünüyor: Kasa raporunun notunda "Düzeltme (AsilPOS): Açılış ₺1.500,00 yazılmıştı, ₺150,00 olarak düzeltildi." yazıyor, gün sonu ayrıntısında ve e-postasında "Açılış düzeltmesi" satırı var.
+- Personelin yeni ürün önerisini onaylarken ürünün hangi şubede satılacağını seçiyorsunuz (Yeni ürün'deki gibi); ürün doğrudan o şubenin menüsüne giriyor. Önerinin öteki boyu, ilk boyun şubelerini alıyor.
+- Ayın ilk gecesi 00:00–05:00 arasında kasa hâlâ önceki ayın son gününde çalışırken, tedarikçi kayıtlarında o ayın kaydı "geçmiş ay" onayı istemiyor.
+- Site bir ürünü kendi kuralıyla reddettiğinde (ör. adında alkollü ürün geçen ürün menüye eklenemez) panel nedenini sitenin cümlesiyle gösteriyor.
+
 ## 0.32.1 (4 Aralık 2026)
 
 - Şube ayarları › Banka POS ve yazarkasa listesinde Tuzla'nın yazarkasası "Beko (Token kablolu)" olarak seçilebiliyor; seçilince akşam hatırlatması Beko'dan alınan Z raporunun fotoğrafını istiyor ve kasa raporu e-postasının yazarkasa başlığında Beko yazıyor. Hazır vardiya saatleri Şube ayarları'nda kayıtlıysa hep oradan okunuyor (Tuzla ve Marina aynı kural; kayıt yoksa bugünkü saatler).
