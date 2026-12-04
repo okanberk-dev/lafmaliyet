@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L5: Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda** (4 Aralık; dal l5-ozel-gunler-kaldir; sürüm
+  0.33.0; göç yok, veri silinmedi): menüden Özel günler kalktı, eski adres Kasa raporu'nun `#kapali-gunler` bölümüne yönlenir
+  (proxy ve sayfa); yönetici ve müdür "İleri tarihli kapalı günler" kartında ekler ve siler (`saveClosedDayAhead`,
+  `deleteClosedDayAhead`; formun kasası, müdür kendi şubesi); personelin "Kapalı gün bildirimlerim" Kasa raporu'nda; zil ve
+  asistan bağlantıları yeni yerde (KALANLAR §4.7).
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).

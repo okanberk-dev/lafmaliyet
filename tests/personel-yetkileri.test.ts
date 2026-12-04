@@ -38,7 +38,8 @@ test("yetki tablosu: personelin her ekranı personele açık bir satırda; satı
   assert.match(rowOf("/panel/siparisler"), /tükenen ürünü işaretleme/);
   assert.doesNotMatch(rowOf("/panel/karaoke"), /tükenen/);
   // Dalga 10: onaya giden işler ve yeni ekranlar (docs/ONAYLAR.md)
-  for (const word of ["yönetici onaylar", "Kasadaki fiyatlar", "son 7 gün", "Özel günler", "Yardım"]) {
+  // Özel günler 4 Aralık 2026'da kaldırıldı (L5): dünü "kafe kapalıydı" diye bildirme Kasa raporu satırında
+  for (const word of ["yönetici onaylar", "Kasadaki fiyatlar", "son 7 gün", "kafe kapalıydı", "Yardım"]) {
     assert.ok(`${staffText} | ${STAFF_ROLE_HINT}`.toLocaleLowerCase("tr-TR").includes(word.toLocaleLowerCase("tr-TR")), word);
   }
   assert.ok(ROLE_PERMISSIONS.some((p) => !p.staff && /Onaylar/.test(p.label)));

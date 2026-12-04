@@ -84,7 +84,7 @@ Geçiş günü boşken bunların hiçbiri yoktur: ekran, kayıt, Tutarlılık ve
   kaydını aynı pencerede siler. Yönetici her günü açar, her kaydı siler. Kilit şube başınadır (`wasteLock`; denetim
   21 Kasım #13, [SUBE.md](SUBE.md) › Kasa raporu "Tümü"de): raporlar yeni kayıtta kaydın ineceği şubenin, silmede
   kaydın kendi şubesinin kasasından; başka şubenin raporu günü açmaz ya da kapatmaz.
-- Kapalı işaretli güne (Satış tahmini › Özel günler, `kapali`; [KASA-RAPORU.md](KASA-RAPORU.md) › Kafe kapalıydı)
+- Kapalı işaretli güne (kapalı gün işareti, `special_days.kind = 'kapali'`; [KASA-RAPORU.md](KASA-RAPORU.md) › Kafe kapalıydı)
   personel kayıt giremez, istek de açamaz; yönetici girer.
 
 ## Geç kayıt ve silme isteği (dalga 10 §2.8)

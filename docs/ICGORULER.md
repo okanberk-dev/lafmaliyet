@@ -57,7 +57,7 @@ düşüşü maliyet oranının artışıdır): öbür içgörülerle aynı ölç
 ## Kaynaklar ve maliyet
 
 Yeni veritabanı yazısı, göç, dış servis ve ortam değişkeni yok. Yükleyici yalnız okur: kasa satırları (`tillRows`; Genel bakış zaten
-okuduğunu verir), kasa raporlarının fişi ve kasa farkı, kapalı günler (Özel günler), ve (Genel bakış'ta) hesap motoru ile zam etkisi
+okuduğunu verir), kasa raporlarının fişi ve kasa farkı, kapalı günler (Kasa raporu'nda işaretlenen), ve (Genel bakış'ta) hesap motoru ile zam etkisi
 (`loadPriceAlerts`; Genel bakış zaten okuduğunu verir). Tek şube seçiliyken Genel bakış'ın yüklü modeli kullanılır; **"Tümü"de her
 şubenin modeli ayrıca okunur** (istek başına bir kez) ve en çok 8 saniye beklenir: dolarsa ya da okunamazsa yalnız zayi, personel / ciro
 ve ürün maliyeti içgörüleri çıkmaz, kasa satırlarından çıkanlar ve sayfa etkilenmez. Bugün'ün kısa hâli hesap motorunu yüklemez

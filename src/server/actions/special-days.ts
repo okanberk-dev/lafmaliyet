@@ -1,15 +1,17 @@
 "use server";
 
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gt, gte, isNull, lte, or } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { businessDate } from "@/lib/cash-report";
 import { tillBranches } from "@/lib/branches";
+import { CLOSED_AHEAD_TEXT, CLOSED_REASON_MAX, closedSpecialTitle } from "@/lib/closed-days";
 import { foldTR, specialSummary } from "@/lib/ozel-gun";
 import { rangeTR } from "@/lib/takvim";
 import { addDays, daysBetween, isCalendarDate } from "@/lib/reminders";
-import { requireAdmin } from "@/server/auth/dal";
+import { requireAdmin, requireCan } from "@/server/auth/dal";
+import { formBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { lockSpecialDays, recheckClosedRequests, revokeClosedRequests } from "@/server/closed-days";
 import { getDb, schema as s } from "@/server/db";
@@ -20,6 +22,8 @@ import { attempt, UserError, type ActionResult } from "./util";
 
 // Özel günler (yalnız yönetici; docs/OZEL-GUNLER.md): derbi, AVM etkinliği, kampanya ve kafe kapalı günleri.
 // Satış tahmini 4 Kasım 2026'da kaldırıldı; bu eylemler oradan buraya taşındı ve tahmin işini tetiklemiyor.
+// Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): saveSpecialDay ve deleteSpecialDay'i artık hiçbir ekran
+// çağırmıyor (satırlar ve testleri kalır); ileri tarihli kapalı gün aşağıdaki iki eylemle Kasa raporu'ndan.
 // Personelin kendi girdileri ayrı dosyada (special-days-staff.ts).
 
 /** Özel gün en çok bu kadar gün sürer */
@@ -156,3 +160,107 @@ export async function deleteSpecialDay(id: number): Promise<ActionResult<Special
   });
 }
 
+
+// ---------------------------------------------------------------- İleri tarihli kapalı gün (Kasa raporu)
+
+/*
+ * Özel günler bölümü 4 Aralık 2026'da kaldırıldı (L5): ileri tarihli "kafe kapalı" günü Kasa raporu › İleri tarihli
+ * kapalı günler'den eklenir ve silinir. Kasa'daki "Kafe kapalıydı" işaretinin (markClosedDay) yetkisi ve şube kuralı:
+ * yönetici ve müdür (`isletme.yonet`); şube formun şubesi (`formBranch(…, "till")`, müdür ve şubesine kilitli hesap
+ * kendi şubesinde, "Tümü"de birden çok kasa açıkken şube gönderilmezse "Şubeyi seçin"). Kayıt aynı tablodadır
+ * (special_days, kind = 'kapali'); yeni satır hep şubenin (işletme geneli satırı yalnız yönetici siler).
+ */
+
+const aheadInput = z.object({
+  dateFrom: zDay("Kapalı olacağı günü seçin"),
+  dateTo: z.union([zDay("Son günü seçin"), z.literal(""), z.null()]).optional(),
+  note: z
+    .string()
+    .trim()
+    .max(CLOSED_REASON_MAX, `Not en çok ${CLOSED_REASON_MAX} karakter`)
+    .nullish()
+    .transform((v) => v || null),
+  branchId: z.string().max(24).nullish(),
+});
+
+/**
+ * Yönetici ve müdür: yarından itibaren bir ya da birkaç günü (en çok 14) şube için kapalı işaretler; ileriye en çok 1
+ * yıl. Günü kapsayan bu şubenin ya da bütün şubelerin kapalı satırı varsa ikinci satır yazılmaz. İşlem geçmişine
+ * "Kapalı gün eklendi" (kapalı gün kanıtına girmez).
+ */
+export async function saveClosedDayAhead(input: z.input<typeof aheadInput>): Promise<ActionResult<{ id: number }>> {
+  return attempt(async () => {
+    const me = await requireCan("isletme.yonet");
+    const d = aheadInput.parse(input);
+    const dateTo = d.dateTo || d.dateFrom;
+    const today = businessDate();
+    if (d.dateFrom <= today) throw new UserError(CLOSED_AHEAD_TEXT.notFuture);
+    if (dateTo < d.dateFrom) throw new UserError("Son gün ilk günden önce olamaz");
+    if (daysBetween(d.dateFrom, dateTo) + 1 > MAX_SPAN_DAYS) throw new UserError(`En çok ${MAX_SPAN_DAYS} gün seçilebilir`);
+    if (dateTo > addDays(today, SPECIAL_MAX_AHEAD_DAYS)) throw new UserError("En çok 1 yıl ileriye girilebilir");
+    // Formun kasası (başka sekmede seçici değişse de); müdür ve şubesine kilitli hesap yalnız kendi şubesine yazar
+    const branchId = await formBranch(d.branchId, "till", { requireExplicit: true });
+    const values = { kind: "kapali" as const, title: closedSpecialTitle(d.note), dateFrom: d.dateFrom, dateTo, effect: -1 };
+    const id = await getDb().transaction(async (tx) => {
+      await lockSpecialDays(tx);
+      const [have] = await tx
+        .select({ dateFrom: s.specialDays.dateFrom, dateTo: s.specialDays.dateTo })
+        .from(s.specialDays)
+        .where(
+          and(
+            eq(s.specialDays.kind, "kapali"),
+            lte(s.specialDays.dateFrom, dateTo),
+            gte(s.specialDays.dateTo, d.dateFrom),
+            or(eq(s.specialDays.branchId, branchId), isNull(s.specialDays.branchId)),
+          ),
+        )
+        .limit(1);
+      if (have) throw new UserError(CLOSED_AHEAD_TEXT.overlap(rangeTR(have.dateFrom, have.dateTo)));
+      const [row] = await tx
+        .insert(s.specialDays)
+        .values({ ...values, note: null, branchId, createdBy: me.id, createdByName: me.name })
+        .returning({ id: s.specialDays.id });
+      return row.id;
+    });
+    await logActivity(me, "Kapalı gün eklendi", specialSummary(values), { branchId });
+    refresh();
+    return { id };
+  });
+}
+
+/**
+ * Yönetici ve müdür: bugünden sonra süren kapalı günü siler (başlamış aralık da: kapalı aralığa rapor girildiyse zil
+ * buraya gönderir; aralığın geçmiş günleri yeniden açık gün sayılır, onaylanmış bildirim "geri alındı" olur). Şubenin satırını o şubeyi yöneten siler (müdür
+ * yalnız kendi şubesininkini); bütün şubelerin (işletme geneli) satırını yalnız yönetici. İşlem geçmişine "Kapalı gün
+ * silindi".
+ */
+export async function deleteClosedDayAhead(id: number): Promise<ActionResult<null>> {
+  return attempt(async () => {
+    const me = await requireCan("isletme.yonet");
+    const key = z.number().int().positive().parse(id);
+    const today = businessDate();
+    const [row] = await getDb().select().from(s.specialDays).where(eq(s.specialDays.id, key)).limit(1);
+    if (!row || row.kind !== "kapali") throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
+    if (row.dateTo <= today) throw new UserError(CLOSED_AHEAD_TEXT.ended);
+    if (row.branchId === null) {
+      if (me.role !== "admin") throw new UserError(CLOSED_AHEAD_TEXT.sharedAdminOnly);
+    } else {
+      const refusal = await staffBranchRefusal(me, row.branchId);
+      if (refusal) throw new UserError(refusal);
+    }
+    const gone = await getDb().transaction(async (tx) => {
+      await lockSpecialDays(tx);
+      const [g] = await tx
+        .delete(s.specialDays)
+        .where(and(eq(s.specialDays.id, key), eq(s.specialDays.kind, "kapali"), gt(s.specialDays.dateTo, today)))
+        .returning();
+      if (!g) throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
+      // Başlamış aralığın onaylanmış bildirimi "geri alındı" olur, eksik rapor uyarıları geri gelir
+      await revokeClosedRequests(tx, g.id, "Yönetici kapalı işaretini kaldırdı");
+      return g;
+    });
+    await logActivity(me, "Kapalı gün silindi", specialSummary(gone), { branchId: gone.branchId });
+    refresh();
+    return null;
+  });
+}

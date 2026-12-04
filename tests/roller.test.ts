@@ -41,6 +41,7 @@ import {
   opsLevel,
   ownerRowAmountOnly,
   realRoleOf,
+  retiredRedirect,
   ROLE_HINTS,
   ROLE_PERMISSIONS,
   rolePaths,
@@ -96,8 +97,11 @@ test("personel yalnız kendi ekranlarını açar; yol parçası sınırında eş
   // Kasadaki fiyatlar (dalga 10 §2.2): personel kasanın altında işaretler; Ürünler › Fiyatlar kapalı
   assert.ok(canOpen("staff", "/panel/kasa/fiyatlar"));
   assert.equal(canOpen("staff", "/panel/urunler/fiyatlar"), false);
-  // Özel günler ve personelin Yardım'ı; yöneticinin Yardım'ı ve Onaylar kapalı
-  assert.ok(canOpen("staff", "/panel/ozel-gunler"));
+  // Personelin Yardım'ı; yöneticinin Yardım'ı ve Onaylar kapalı. Özel günler 4 Aralık 2026'da kaldırıldı (L5): eski
+  // adres personelin yolu değil, proxy oturumdan önce Kasa raporu'nun kapalı günlerine yönlendirir
+  assert.equal(canOpen("staff", "/panel/ozel-gunler"), false);
+  assert.equal(retiredRedirect("/panel/ozel-gunler"), "/panel/kasa#kapali-gunler");
+  assert.ok(canOpen("staff", "/panel/kasa"));
   assert.ok(canOpen("staff", "/panel/yardim/personel"));
   assert.equal(canOpen("staff", "/panel/yardim"), false);
   assert.equal(canOpen("staff", "/panel/yardim/personelx"), false);

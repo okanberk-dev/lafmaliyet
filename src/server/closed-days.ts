@@ -416,7 +416,7 @@ export async function onReportSaved(
   await supersedeClosedRequests(tx, date, branchId, "Kasa raporu girildi", now);
   for (const row of await coveringRows(tx, date, branchId)) {
     if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, branchId, "kasa raporu girildi", now);
-    else await logIn(tx, null, "Kapalı aralığa rapor girildi", `Kapalı aralığın içindeki ${longDateTR(date)} gününe rapor girildi; Kafe › Özel günler'den aralığı düzeltin`, branchId);
+    else await logIn(tx, null, "Kapalı aralığa rapor girildi", `Kapalı aralığın içindeki ${longDateTR(date)} gününe rapor girildi; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, branchId);
   }
 }
 
@@ -448,7 +448,7 @@ export async function onAsilposDaySaved(
   for (const row of await coveringRows(tx, date, branchId)) {
     if (soldSince && row.createdAt >= soldSince) continue;
     if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, branchId, why, now);
-    else await logIn(tx, null, "Kapalı aralığa rapor girildi", `Kapalı aralığın içindeki ${longDateTR(date)} günü için ${why}; Kafe › Özel günler'den aralığı düzeltin`, branchId);
+    else await logIn(tx, null, "Kapalı aralığa rapor girildi", `Kapalı aralığın içindeki ${longDateTR(date)} günü için ${why}; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, branchId);
   }
 }
 
@@ -478,7 +478,7 @@ export async function onNextReport(tx: Tx, report: { date: string; branchId: str
   if (gap?.level === "red") {
     for (const row of rows) {
       if (row.dateFrom === row.dateTo) await clearClosedMark(tx, row, report.branchId, `Z no boşluğu: ${gap.text}`, now);
-      else await logIn(tx, null, "Kapalı aralığa rapor girildi", `${longDateTR(day)} kapalı işaretli ama ${gap.text}; Kafe › Özel günler'den aralığı düzeltin`, report.branchId);
+      else await logIn(tx, null, "Kapalı aralığa rapor girildi", `${longDateTR(day)} kapalı işaretli ama ${gap.text}; aralık sürüyorsa Kasa raporu › İleri tarihli kapalı günler'den düzeltin`, report.branchId);
     }
     return;
   }
@@ -578,7 +578,7 @@ export async function staffClosedState(date: string, me: { id: number }, now = n
   };
 }
 
-/** "Kapalı gün bildirimlerim" (/panel/ozel-gunler#bildirimlerim): kişinin son 30 günün bildirimleri; tarih, durum, not */
+/** "Kapalı gün bildirimlerim" (Kasa raporu, /panel/kasa#kapali-gunler; L5'ten önce Özel günler'de): kişinin son 30 günün bildirimleri; tarih, durum, not */
 export async function ownClosedRequests(me: { id: number }, now = new Date()) {
   const since = new Date(now.getTime() - 30 * 86_400_000);
   const rows = await getDb()

@@ -462,7 +462,8 @@ kategorisindeki satır (maaş, avans) kârı değiştirir. Bunlar yöneticinin o
 
 ## Kafe kapalıydı
 
-Tek kavram: özel günlerin `kapali` satırı ([OZEL-GUNLER.md](OZEL-GUNLER.md); Kafe › Özel günler). Satırı
+Tek kavram: özel günlerin `kapali` satırı ([OZEL-GUNLER.md](OZEL-GUNLER.md); Özel günler bölümü 4 Aralık 2026'da
+kaldırıldı, kapalı günler bu ekranda: geçmiş gün aşağıdaki akışla, ileri tarih [İleri tarihli kapalı günler](#ileri-tarihli-kapalı-günler)). Satırı
 yalnız yönetici yazar; satırın varlığı onaydır. Kapalı işaretli gün eksik rapor ve kontrol listesi uyarılarına girmez,
 ay bilgisinde ve komisyonda eksik sayılmaz ("2 gün kapalı işaretli: 3, 4 Kasım"), geç rapor listesine girmez ve
 personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayıt girilemez").
@@ -495,7 +496,8 @@ personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayı
   yazılır.
 - **Yönetici, Kasa › raporsuz gün (`?gun=`):** **Kafe kapalıydı**, onaysız; pencerede o günün izleri uyarı olarak.
   Aynı günün bekleyen bildirimi onaylanmış olur. Raporu olan gün işaretlenmez.
-- **Özel günler'de silmek ya da düzenlemek:** onaylanmış bildirimin kapalı satırı silinince bildirim "geri alındı" olur
+- **Kapalı satırı silmek ya da düzenlemek** (L5'ten önce Özel günler'de; bugün İleri tarihli kapalı günler'de silmek):
+  onaylanmış bildirimin kapalı satırı silinince bildirim "geri alındı" olur
   ("Yönetici kapalı işaretini kaldırdı"). Satır düzenlenip bildirimin gününü artık kapatmıyorsa (türü değişti, günü
   kaydı, başka şubeye geçti) da aynısı: "Yönetici kapalı işaretini değiştirdi" (denetim SB-04). O günü kapsayan başka
   bir kapalı satırı varsa bildirim ona geçer ve onaylı kalır; yalnız adı değişen satırda bildirim olduğu gibi kalır.
@@ -520,6 +522,34 @@ personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayı
 - Kod: saf kurallar `src/lib/closed-days.ts`, kanıt ve kancalar `src/server/closed-days.ts`, istek ve karar
   `src/server/closed-day-requests.ts`, uçlar `src/server/actions/closed-days.ts`. Testler `tests/kapali-gun.test.ts`,
   `tests/kapali-gun-db.test.ts`, `tests/kapali-gun-duzenleme-db.test.ts`.
+
+
+## İleri tarihli kapalı günler
+
+4 Aralık 2026'dan (L5) beri ileri tarihli kafe kapalı günler burada; Özel günler bölümü kaldırıldı, eski adresi
+(`/panel/ozel-gunler`) bu bölüme yönlenir (`#kapali-gunler`). Veriler silinmedi: aynı `special_days` satırı
+(`kind = 'kapali'`), göç yok.
+
+- **Kim:** yönetici ve müdür (`isletme.yonet`; Kasa'daki "Kafe kapalıydı" işaretinin yetkisi). Muhasebeci görmez.
+- **Nerede:** Kasa raporu'nun günden güne görünümü, sağ sütunda **İleri tarihli kapalı günler** kartı (gün açıkken yok).
+  "Tümü"de birden çok kasa açıkken her şubenin bölümünde kendi kartı (başlıkta şubenin adı); çapa ilk şubede
+  `kapali-gunler`, ötekilerde `kapali-gunler-<şube>`.
+- **Liste:** şubenin bugünden sonra süren kapalı günleri, en yakın başta (`loadClosedDaysAhead`): kendi satırları ve
+  bütün şubelerin (işletme geneli, eski) satırları "Bütün şubeler" etiketiyle. Başlamış aralık "başladı" yazar.
+  Maç, AVM, kampanya ve diğer türler gelmez (takvim notu; ekranı yok).
+- **Ekle** (`saveClosedDayAhead`): kapalı olacağı gün, isteğe bağlı son gün (en çok 14 gün), isteğe bağlı not (60
+  karakter; satırın adı olur, boşsa "Kafe kapalı"). Yarından itibaren, en çok 1 yıl ileriye; geçmiş gün için "Kasa
+  raporu'nda o günü açıp Kafe kapalıydı'ya basın". Şube formun şubesidir (`formBranch(…, "till", { requireExplicit })`):
+  müdür ve şubesine kilitli hesap yalnız kendi şubesine yazar, başka sekmede seçici değişse de formun kasasına iner.
+  Günleri kapsayan bu şubenin ya da bütün şubelerin kapalı satırı varsa reddedilir ("Bu günlerde zaten kapalı işaret
+  var"). Özel günlerin danışma kilidi altında. İşlem geçmişi: "Kapalı gün eklendi" (kapalı gün kanıtına girmez).
+- **Sil** (`deleteClosedDayAhead`, onay penceresiyle): bugünden sonra süren satır; başlamış aralık da silinir (kapalı
+  aralığa rapor girildiğinde zil buraya gönderir), o zaman geçmiş günleri yeniden açık sayılır, onaylanmış bildirim
+  "geri alındı" olur. Şubenin satırını o şubeyi yöneten siler (müdür yalnız kendi şubesininkini), bütün şubelerin
+  satırını yalnız yönetici. İşlem geçmişi: "Kapalı gün silindi".
+- **Personel:** "Kapalı gün bildirimlerim" (son 30 gün; tarih, durum, yöneticinin notu; `ownClosedRequests`) Kasa
+  raporu'nun altında, bildirimi varken (çapa `kapali-gunler`). L5'ten önce Özel günler'in altındaydı.
+- Tuzla ve Marina'da davranış aynı; site bağlantısı olmadan da çalışır.
 
 ## laffogato.net satırı (bilgi)
 

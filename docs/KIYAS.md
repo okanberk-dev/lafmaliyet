@@ -26,7 +26,7 @@ Ay bilgisinin okuduğu kasa satırları (`src/server/data/cash-reports.ts` `till
 kasa raporundan (rapor satırı), AsilPOS gün sonundan ya da föyden. Satış varken fiş sayısı 0 ise "bilinmiyor" sayılır
 (girilmemiştir): "Fiş 40 → 0" ve şişkin ortalama yazılmaz. Genel bakış zaten okuduğu satırları verir (yeniden
 okunmaz); Bugün'de yükleyici kendisi okur (`tillRows`'un tarih aralığı yok, geçmişin tamamı gelir) ve son 70 güne
-bakar. Kapalı günler Özel günler'in `kapali` satırlarından
+bakar. Kapalı günler özel günlerin `kapali` satırlarından (Kasa raporu'nda işaretlenir)
 (şubenin kendi ve işletme geneli işareti; `closedDaysBetween`).
 
 ## Durumlar

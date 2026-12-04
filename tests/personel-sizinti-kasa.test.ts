@@ -49,8 +49,9 @@ const STAFF_SOURCES = [
   "src/server/staff-special.ts",
   "src/lib/closed-days.ts",
   "src/app/panel/kasa/closed-day.tsx",
+  // Özel günler bölümü 4 Aralık 2026'da kaldırıldı (L5): eski adres yönlenir; "Kapalı gün bildirimlerim" Kasa raporu'nda
   "src/app/panel/ozel-gunler/page.tsx",
-  "src/app/panel/ozel-gunler/staff-special-days.tsx",
+  "src/app/panel/kasa/closed-requests.tsx",
   // AsilPOS'tan doldur (docs/ASILPOS.md): okuyucu ve formun alanlarına eşleme
   "src/server/data/asilpos-day.ts",
   "src/lib/asilpos/prefill.ts",
@@ -145,7 +146,7 @@ test("kapalı gün ve özel günler: personelin okuyucuları sabit sütunla, yal
   const loader = list.slice(list.indexOf("export async function staffSpecialList"));
   for (const t of loader.matchAll(/\.from\(s\.(\w+)\)/g)) assert.equal(t[1], "specialDays");
   // Yöneticinin kartları (kanıt) personel sayfasında çağrılmaz
-  for (const f of ["src/app/panel/kasa/page.tsx", "src/app/panel/ozel-gunler/page.tsx"]) assert.doesNotMatch(read(f), /closedDayCards|pendingClosedRows|closedInfoRows/);
+  for (const f of ["src/app/panel/kasa/page.tsx", "src/app/panel/kasa/closed-requests.tsx", "src/app/panel/ozel-gunler/page.tsx"]) assert.doesNotMatch(read(f), /closedDayCards|pendingClosedRows|closedInfoRows/);
   // Kasa sayfasında kanıt yalnız yönetici dalında okunur
   const page = read("src/app/panel/kasa/page.tsx");
   const bar = page.slice(page.indexOf("async function closedBarFor"));

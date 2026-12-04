@@ -463,6 +463,21 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         links: [{ href: "/panel/kasa", label: "Kasa raporu" }],
       },
       {
+        id: "kafe-kapali",
+        q: "Kafe kapalı günler (geçmiş ve ileri tarih)",
+        a: (
+          <>
+            Geçmiş gün: <Path href="/panel/kasa" /> ekranında raporu olmayan günü açın, Kafe kapalıydı&apos;ya basın; personelin dün için gönderdiği
+            bildirimi <Path href="/panel/onaylar" /> ekranında onaylarsınız. İleri tarih (bayram, tadilat): Kasa raporu&apos;nun günden güne görünümünde sağdaki
+            İleri tarihli kapalı günler kartından Kapalı gün ekle; yarından itibaren tek gün ya da en çok 14 gün, isteğe bağlı notla. Gün seçili şubenin
+            olur (müdür yalnız kendi şubesine yazar). Kapalı gün eksik rapor ve kontrol listesi uyarılarına girmez, ay sonu tahmininde ve ortalamalarda
+            sayılmaz. Özel günler bölümü 4 Aralık 2026&apos;da kaldırıldı: maç, AVM ve kampanya notlarının ekranı yok, kayıtlar silinmedi.
+          </>
+        ),
+        icon: CalendarCheck,
+        links: [{ href: "/panel/kasa#kapali-gunler", label: "İleri tarihli kapalı günler" }],
+      },
+      {
         id: "yazarkasa-z",
         q: "Kasanın Z'si ve banka POS Z raporu (yazarkasa)",
         a: (
@@ -654,7 +669,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           <>
             <Path href="/panel/kullanicilar" /> › Kullanıcı ekle: giriş e-postası, rol Personel; parolayı siz belirleyin ya da 72 saat geçerli davet bağlantısı
             gönderin. Personel Bugün, Siparişler, Karaoke, Kasa raporu, Kontrol listeleri, Vardiya, Zayi &amp; ikram, Reçete defteri (öneri ve satış fiyatı),
-            Stok sayımı (Listeye ekle), Özel günler, Hatırlatıcılarım, kendi Yardım&apos;ı ve Hesabım ekranlarını görür; maliyet, maaş, kâr ve karaoke tutarlarını
+            Stok sayımı (Listeye ekle), Hatırlatıcılarım, kendi Yardım&apos;ı ve Hesabım ekranlarını görür; maliyet, maaş, kâr ve karaoke tutarlarını
             görmez. Geçmiş kasa, silme ve geç kayıt gibi işler isteğe döner, kararı <Path href="/panel/onaylar" /> ekranında verirsiniz. Her kullanıcı
             Hesabım&apos;dan iki adımlı doğrulamayı açabilir. Yönetici hesaplarını yalnız asıl yönetici Yönetim konsolunda açar ve yönetir: Kullanıcılar&apos;da
             yönetici satırları salt okunurdur, rol seçiminde Yönetici kapalıdır.

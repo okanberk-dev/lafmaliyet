@@ -4,7 +4,6 @@ import {
   BellRing,
   BookOpen,
   CalendarClock,
-  CalendarHeart,
   CalendarX2,
   Camera,
   ClipboardCheck,
@@ -35,7 +34,6 @@ import { OKC_PREFILL_ENABLED } from "@/lib/okc-z";
 import { REQUEST_DAYS } from "@/lib/cash-out-requests";
 import { CASH_OUT_UNDO_TOAST_MS } from "@/lib/cash-outs";
 import { ANSWER_GRACE_MIN, STAFF_HISTORY_DAYS } from "@/lib/checklists";
-import { STAFF_SPECIAL_LIMITS } from "@/lib/closed-days";
 import { POS_UNDO_WINDOW_MS } from "@/lib/prices/pos";
 import { clockSuffixTR } from "@/lib/reminders";
 import { STAFF_SOLD_OUT_MAX } from "@/lib/site-menu/sold-out";
@@ -278,7 +276,8 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           <>
             <StaffPath href="/panel/kasa" /> ekranında dünün raporu yokken formun üstünde &quot;Dün kafe kapalı mıydı?&quot; ve <B>Kafe kapalıydı</B> çıkar. Yönetici
             onaylayınca dünün eksik rapor ve liste uyarıları kalkar. O gün panelde bir kayıt varsa (rapor, kasadan çıkan, zayi, açılan liste, karaoke; AsilPOS
-            kullanılıyorsa AsilPOS&apos;taki satış) bildirim açılmaz: kafe açıktıysa raporu girin.
+            kullanılıyorsa AsilPOS&apos;taki satış) bildirim açılmaz: kafe açıktıysa raporu girin. Bildirdiğiniz günlerin durumu (onay bekliyor,
+            onaylandı, reddedildi) ve yöneticinin notu Kasa raporu&apos;nun altında, <B>Kapalı gün bildirimlerim</B>&apos;de (son 30 gün).
           </>
         ),
         icon: CalendarX2,
@@ -517,7 +516,7 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
     ],
   },
   {
-    title: "Reçete ve özel günler",
+    title: "Reçete ve vardiya",
     items: [
       {
         id: "recete",
@@ -530,18 +529,6 @@ export const STAFF_FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           </>
         ),
         icon: BookOpen,
-      },
-      {
-        id: "ozel-gun",
-        q: "Maç, AVM etkinliği ya da kampanya günü",
-        a: (
-          <>
-            <StaffPath href="/panel/ozel-gunler" /> ekranında yarından itibaren en çok {STAFF_SPECIAL_LIMITS.aheadDays} gün sonrasına özel gün ekleyin: tür, ad ve
-            yoğunluğa etkisi. Bir özel gün en çok {STAFF_SPECIAL_LIMITS.maxSpan} gün sürer; ileriye girdiğiniz günler toplam {STAFF_SPECIAL_LIMITS.futureDays} günü
-            geçemez. Kendi girdiğiniz ve başlamamış günü düzeltir ya da silersiniz. Bugün&apos;deki yoğunluk ve tatlı sayısı bunlara göre ayarlanır.
-          </>
-        ),
-        icon: CalendarHeart,
       },
       {
         id: "vardiya",

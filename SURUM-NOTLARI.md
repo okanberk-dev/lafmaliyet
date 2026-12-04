@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.33.0 (4 Aralık 2026)
+
+**Özel günler bölümü kaldırıldı; kapalı günler Kasa raporu'nda**
+- Menüdeki "Özel günler" kalktı. Kafenin ileride kapalı olacağı günleri (bayram, tadilat) artık Kasa raporu'nda, sağdaki "İleri tarihli kapalı günler" kartından ekleyip siliyorsunuz: yarından itibaren tek gün ya da en çok 14 gün, isteğe bağlı notla. Müdür yalnız kendi şubesine ekler. Geçmiş bir gün için eskisi gibi Kasa raporu'nda o günü açıp "Kafe kapalıydı"ya basılır.
+- Personel, dünü "kafe kapalıydı" diye bildirdiği günlerin durumunu Kasa raporu'nun altında "Kapalı gün bildirimlerim"de görür.
+- Hiçbir kayıt silinmedi. Maç, AVM ve kampanya notlarının ekranı yok ama kayıtları duruyor. Eski bağlantılar ve yer imleri Kasa raporu'na gider.
+
 ## 0.32.3 (4 Aralık 2026)
 
 **Kapalı aydaki faturalar Paraşüt eşitlemesiyle silinmiyor**

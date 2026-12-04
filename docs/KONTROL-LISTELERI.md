@@ -264,7 +264,7 @@ Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme).
 - Her uyarı bir kez: anahtar `kontrol-eposta:{liste}:{gün}:{saat|liste}:{due|late}` gönderimden önce
   `notification_log`'a yazılır. Kimseye kesin olarak gidemezse anahtar silinir, sonraki saat yeniden dener.
 - Ayarlar'daki e-posta anahtarı kapalıysa ya da `RESEND_API_KEY` yoksa hiçbir şey gönderilmez.
-- **Kapalı işaretli gün** (Özel günler › Kafe kapalı; kapalı gün işletmenindir, bütün şubeler): o gün hiç açılmamış
+- **Kapalı işaretli gün** (kafe kapalı işareti, Kasa raporu; kapalı gün işletmenindir, bütün şubeler): o gün hiç açılmamış
   listeler için e-posta gitmez; o gün açılmış (kaydı olan) liste yine hatırlatılır (`remindableLists`; zilin dünkü
   listeler kuralı, 21 Kasım denetimi #25).
 - **Yedek tetikleyici:** Vercel Hobby'de cron günde bir kez çalıştığı için bildirim saatlerindeki çağrı GitHub Actions'tan gelir

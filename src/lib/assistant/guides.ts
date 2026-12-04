@@ -213,11 +213,14 @@ export const OP_GUIDES: readonly OpGuide[] = [
     id: "kapali-gun",
     kind: "rehber",
     topic: "Kapalı gün işaretlemek",
-    keywords: ["kapalı gün", "kafe kapalıydı", "tatil", "açmadık"],
+    keywords: ["kapalı gün", "kafe kapalıydı", "tatil", "açmadık", "ileri tarihli kapalı gün", "bayram", "tadilat"],
     why: "Açık gün sayısını ve ortalamaları değiştirir; personel isteklerini onaylar ya da geri alır.",
     path: "/panel/kasa",
-    steps: ["Kasa › raporsuz günü açın.", "“Kafe kapalıydı”ya basın, kısa not yazın › Kaydet.", "Özel günler için Özel günler ekranı."],
-    actions: ["saveSpecialDay(kapali)", "markClosedDay", "reviewClosedDay"],
+    steps: [
+      "Geçmiş gün: Kasa › raporsuz günü açın, “Kafe kapalıydı”ya basın, kısa not yazın › Kaydet.",
+      "İleri tarih: Kasa raporu › günden güne › İleri tarihli kapalı günler › Kapalı gün ekle (yarından itibaren, en çok 14 gün).",
+    ],
+    actions: ["saveSpecialDay(kapali)", "saveClosedDayAhead", "deleteClosedDayAhead", "markClosedDay", "reviewClosedDay"],
   },
   // ---------------------------------------------------------------- Menü, satış, reçete
   {
