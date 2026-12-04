@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## E5 (4 Aralık 2026): basılı gün sonu rehberi (dal e5-gun-sonu-rehberi)
+
+`scripts/gun-sonu-rehberi.ts` kasa deposunun `origin/main`'indeki `src/pages/cash/DayCloseGuide.tsx` › `DAY_CLOSE_STEPS`'i okur (kasa
+deposuna yazmaz) ve A4 HTML üretir: `docs/Gun-Sonu-Rehberi.html` ve `--kopya` ile `~/Downloads/`. 4 Aralık: 8 adım, kasa 0.24.0; metin 1
+Aralık'taki basılı sürümle aynı, eklenen şube/tarih/kapatan satırı ve güncel kaynak satırı. Test `tests/gun-sonu-rehberi.test.ts`.
+Adımlar kasada değişince betik yeniden çalıştırılır.
+
 ## L8 (4 Aralık 2026): taşıma paketi ve anahtarlar belgesi (dal l8-deploy-belgesi)
 
 Yalnız belge: [DEPLOY.md](../DEPLOY.md) § 9 (ad listesi, Vercel'de var/yok, zamanlanmış işler, Vercel'e özgü özelliklerin karşılığı,
