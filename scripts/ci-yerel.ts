@@ -1,5 +1,6 @@
 // Birleştirmeden önce yerel denetim: `npm run ci:yerel -- <PR no>`. CI veritabanı testlerini de koşar
-// (.github/workflows/ci.yml); burada ek olarak şema ve göç tutarlılığı denenir (CI'da bu adım henüz yok). Predeploy
+// (.github/workflows/ci.yml) ve şema ile göç tutarlılığını denetler ("Şema ve göç tutarlılığı" adımı, L6); burada ek olarak
+// göçler bu bilgisayarın boş veritabanında baştan uygulanır. Predeploy
 // göçleri canlı Neon'a uygular, yani göç yolu birleştirmeden önce burada denenir.
 //
 // 1. Bu bilgisayardaki Postgres'te boş `lm_pr<no>` veritabanını açar (varsa önce siler).

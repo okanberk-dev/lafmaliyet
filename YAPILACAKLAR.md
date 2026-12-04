@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L6: CI'da şema ve göç tutarlılığı** (4 Aralık; dal `l6-ci-saglik`; sürüm artmaz): CI'ın "Tip · Lint · Test · Derleme" işine testlerden önce
+  "Şema ve göç tutarlılığı" adımı (`drizzle-kit generate` göç üretirse düşer). Asistan bilgisinin güncelliği zaten `tests/panel-asistani.test.ts`'te
+  (derlemeden önce düşer); üretim derleme komutu dal bekçisiyle bağlı olduğu için değiştirilmedi. **Kalan L6-b:** personel sızıntı taramasının
+  (`scripts/personel-sizinti.ts`) CI'da çalışan sunucuya karşı koşması: geçici veritabanı + tohum + personel oturumu + `next start`; CI süresi
+  ~2–3 dk artar, ayrı iş.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).

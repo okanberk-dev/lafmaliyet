@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L6 (4 Aralık 2026): CI ve kod sağlığı (dal l6-ci-saglik)
+
+KALANLAR §4.7 L6'nın üç maddesinden: (1) şema/göç tutarlılığı CI'a girdi (`.github/workflows/ci.yml`, test `tests/ci-saglik.test.ts`;
+yereldeki karşılığı `scripts/ci-yerel.ts` ile aynı ölçüt `schemaUpToDate`); (2) asistan bilgisi derlemeden önce testle denetleniyor, derleme
+komutu (`tsx scripts/predeploy.ts && next build`, dal bekçisi ve DEPLOY.md §7 testleri) bilerek değişmedi; (3) personel sızıntı taraması CI'da
+çalışan sunucu ister, L6-b olarak YAPILACAKLAR'da.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,
