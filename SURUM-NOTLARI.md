@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.32.1 (4 Aralık 2026)
+
+- Şube ayarları › Banka POS ve yazarkasa listesinde Tuzla'nın yazarkasası "Beko (Token kablolu)" olarak seçilebiliyor; seçilince akşam hatırlatması Beko'dan alınan Z raporunun fotoğrafını istiyor ve kasa raporu e-postasının yazarkasa başlığında Beko yazıyor. Hazır vardiya saatleri Şube ayarları'nda kayıtlıysa hep oradan okunuyor (Tuzla ve Marina aynı kural; kayıt yoksa bugünkü saatler).
+
 ## 0.32.0 (4 Aralık 2026)
 
 **Ürünler: kasadaki ve sitedeki her ürün panelde**

@@ -248,10 +248,14 @@ export const CALENDAR_GROUP: BranchSettingGroup<CalendarSetting> = {
   summary: (v) => `ayda ${v.openDays} gün · rapor ${clockSuffixTR(`${String(v.eveningHour).padStart(2, "0")}:00`, "abl")} sonra`,
 };
 
-/** Banka POS'unun (yazarkasa) türü */
+/**
+ * Banka POS'unun (yazarkasa) türü. `tokenkablo`: Tuzla'nın Beko'su (kablolu Token yazarkasa; AsilPOS'un sağlayıcı adıyla
+ * aynı kimlik, TUT-1 PR-8): ayrı mali Z basar, banka gün sonunu AsilPOS'a vermez
+ */
 export const TILL_DEVICES = [
   { id: "pavo", label: "Pavo" },
   { id: "tokenx", label: "TokenX" },
+  { id: "tokenkablo", label: "Beko (Token kablolu)" },
   { id: "diger", label: "Başka bir cihaz" },
 ] as const;
 
@@ -276,7 +280,7 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
 export const TILL_DEVICE_GROUP: BranchSettingGroup<TillDeviceSetting> = {
   id: "kasa.cihaz",
   label: "Banka POS ve yazarkasa",
-  description: "Şubenin banka POS'u (Pavo, TokenX…), yazarkasanın sicil numarası ve bankası.",
+  description: "Şubenin banka POS'u (Pavo, TokenX, Beko…), yazarkasanın sicil numarası ve bankası.",
   linkable: false,
   legacy: "default",
   legacyKey: null,
@@ -300,6 +304,7 @@ export function tillDeviceLabel(device: TillDevice): string {
  */
 export function tillDeviceGenitive(device: TillDevice | null): string {
   if (device === "tokenx") return "TokenX'in";
+  if (device === "tokenkablo") return "Beko'nun";
   if (device === "diger") return "banka POS'unun";
   return "Pavo'nun";
 }
