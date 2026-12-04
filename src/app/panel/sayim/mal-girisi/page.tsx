@@ -98,7 +98,7 @@ async function StockEntryContent() {
                 size="sm"
                 className="mb-4"
                 title={`${branch.name}'nın faturaları panele geliyor`}
-                text="Faturası gelen malı burada yeniden yazmayın: fatura stoğa zaten girer, ikisi birden iki kez sayılır. Burası faturasız gelen mal içindir."
+                text="Faturası gelen malı burada yazmayın: fatura stoğa zaten girer, iki kez sayılır. Burası faturasız mal için."
               />
             ) : null}
             <StockEntryForm branchId={branch.id} branchName={branch.name} today={today} admin={admin} ingredients={ingredients} />
