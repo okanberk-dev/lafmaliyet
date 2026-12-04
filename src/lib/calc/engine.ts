@@ -98,14 +98,6 @@ export function normalizeSupplier(s: string): string {
   return s.replace(/\s*\(.*\)\s*$/, "").trim();
 }
 
-/**
- * Eski eşleştirme anahtarı (tr büyük harf, tek boşluk). Yalnızca eski kayıtlarla uyumluluk için duruyor: satış ekranları
- * ve eylemleri posMatchKey / createPosMappingIndex kullanır (src/lib/calc/pos-paste.ts), o da bu anahtarı tanır.
- */
-export function normalizePosName(s: string): string {
-  return s.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
-}
-
 // ============================================================================
 // Ürün ekonomisi (Ürünler listesi, reçete kartı, dışa aktarım)
 // ============================================================================
