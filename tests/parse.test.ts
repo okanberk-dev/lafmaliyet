@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { normalizePosName } from "../src/lib/calc/engine";
 import { formatPercentInput, parseNumberTR, parsePercentInput } from "../src/lib/calc/expr";
 import {
   createPosMappingIndex,
@@ -127,9 +126,14 @@ test("Eşleştirme anahtarı I / İ / ı / i ve büyük-küçük harf farkını 
   assert.equal(posMatchKey("ılık süt"), posMatchKey("ILIK SÜT"));
   assert.equal(posMatchKey("  Latte   medium "), "LATTE MEDIUM");
   assert.equal(posMatchKey("L’Affogato"), posMatchKey("L'AFFOGATO"));
-  // Eski kayıtlar (normalizePosName) da aynı anahtara düşer
-  for (const n of ["Latte Medium", "damla soda", "Protein Shake Medium", "SURPRİSE MEDİUM"]) {
-    assert.equal(posMatchKey(normalizePosName(n)), posMatchKey(n), n);
+  // Eski biçimle (tr-TR büyük harf, İ'li) saklanmış kayıtlar da aynı anahtara düşer
+  for (const [eski, yeni] of [
+    ["LATTE MEDİUM", "Latte Medium"],
+    ["DAMLA SODA", "damla soda"],
+    ["PROTEİN SHAKE MEDİUM", "Protein Shake Medium"],
+    ["SURPRİSE MEDİUM", "Surprise Medium"],
+  ]) {
+    assert.equal(posMatchKey(eski), posMatchKey(yeni), eski);
   }
   // Farklı ürünler ayrı kalır
   assert.equal(samePosName("Süt", "Sut"), false);

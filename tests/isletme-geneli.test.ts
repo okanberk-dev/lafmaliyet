@@ -7,8 +7,6 @@
 // Çalıştırma: npx tsx --test tests/isletme-geneli.test.ts
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { scenarioBreakEvenItems } from "../src/app/panel/analiz/breakdowns";
@@ -17,17 +15,15 @@ import { branchPnlEntry } from "../src/lib/branches";
 import { createModel, staffCost, stopajKey } from "../src/lib/calc/engine";
 import { breakEvenOf, dashboard, fixedCostsForMonth } from "../src/lib/calc/insights";
 import type { Dataset, ExpenseCategory, ExpenseEntry, FixedExpense, Invoice, Month, Staff } from "../src/lib/calc/types";
-import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { baslangicVeriKumesi } from "./fixtures/baslangic";
 
-const root = join(__dirname, "..");
-const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
-const excel: Dataset = datasetFromSeed(data);
+const baslangic: Dataset = baslangicVeriKumesi();
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 
-const kira = excel.fixedExpenses.find((f) => f.name === "Kira")!;
-/** Sabit giderler: Excel'in kalemleri işletme geneli; kira Tuzla'nın (şahsa, resmi 100.000), Marina'nın kirası Aralık'tan */
+const kira = baslangic.fixedExpenses.find((f) => f.name === "Kira")!;
+/** Sabit giderler: başlangıç verisinin kalemleri işletme geneli; kira Tuzla'nın (şahsa, resmi 100.000), Marina'nın kirası Aralık'tan */
 const fixed: FixedExpense[] = [
-  ...excel.fixedExpenses.map((f) => (f.id === kira.id ? { ...f, branchId: "tuzla", landlordType: "sahis" as const, officialAmount: 100_000, officialBasis: "brut" as const, prorate: false } : { ...f, branchId: null })),
+  ...baslangic.fixedExpenses.map((f) => (f.id === kira.id ? { ...f, branchId: "tuzla", landlordType: "sahis" as const, officialAmount: 100_000, officialBasis: "brut" as const, prorate: false } : { ...f, branchId: null })),
   { ...kira, id: 500, name: "Marina kira", branchId: "marina", landlordType: "sirket", officialAmount: null, startMonth: "2026-12", sortOrder: 50 },
   { ...kira, id: 501, name: "Marina güvenlik", section: "faturalar", amount: 2_500, branchId: "marina", officialAmount: null, prorate: true, sortOrder: 51 },
 ];
@@ -54,7 +50,7 @@ const marinaMonths = [m("2026-11", 100_000, 30), m("2026-12", 120_000, 31)];
 const allMonths = tuzlaMonths.map((t, i) => ({ ...t, posRevenue: t.posRevenue! + marinaMonths[i].posRevenue!, byBranch: { tuzla: t, marina: marinaMonths[i] } }));
 
 const common: Dataset = {
-  ...excel,
+  ...baslangic,
   currentMonth: "2027-01",
   salesLines: [],
   stockCounts: [],
@@ -210,34 +206,34 @@ test("Tümü'nün şube kırılımı: şubeler + 'İşletme geneli' sütunu = T�
   close(shared.expenses, all[0].shared.total + all[1].shared.total, "işletme geneli Tümü'nün toplamı");
 });
 
-test("şube seçiliyken 'Excel temeli' net kâr ve başabaş işletme genelini saymaz (kârın temeliyle aynı); Tümü değişmez", () => {
-  // İnceleme bulgusu 3: Marina görünümü, Excel'in sabit giderlerinin hepsi işletme geneli, Arda (35.000 net + yemek kartı).
+test("şube seçiliyken 'standart temel' net kâr ve başabaş işletme genelini saymaz (kârın temeliyle aynı); Tümü değişmez", () => {
+  // İnceleme bulgusu 3: Marina görünümü, başlangıç verisinin sabit giderlerinin hepsi işletme geneli, Arda (35.000 net + yemek kartı).
   // Şubenin sabit gideri yalnız Arda'in 57.065'i; işletme geneli (bilgi) Tümü'de bir kez sayılır
-  const sharedFixed = excel.fixedExpenses.map((f) => ({ ...f, branchId: null }));
+  const sharedFixed = baslangic.fixedExpenses.map((f) => ({ ...f, branchId: null }));
   const monthly: ExpenseCategory = { ...reklam, monthly: true };
   const ds = (id: "marina" | "tuzla", months: Month[]): Dataset => ({
     ...view(id, months),
-    salesLines: excel.salesLines,
+    salesLines: baslangic.salesLines,
     fixedExpenses: sharedFixed,
     expenseCategories: [monthly],
   });
   const marina = createModel(ds("marina", marinaMonths));
   const tuzla = createModel(ds("tuzla", tuzlaMonths));
-  const all = createModel({ ...ALL, salesLines: excel.salesLines, fixedExpenses: sharedFixed, expenseCategories: [monthly] });
+  const all = createModel({ ...ALL, salesLines: baslangic.salesLines, fixedExpenses: sharedFixed, expenseCategories: [monthly] });
   const arda = staffCost(staff[0], marina.settings).total;
   close(arda, 57_065.29, "Arda'in işveren maliyeti (§6)");
   close(fixedCostsForMonth(marina, "2026-11").standard, arda, "kârın temeli");
-  close(marina.fixedStandardTotalFor("2026-11"), arda, "Excel temeli: şubenin standart sabit gideri 57.065 (351.760 değil)");
+  close(marina.fixedStandardTotalFor("2026-11"), arda, "standart temel: şubenin standart sabit gideri 57.065 (351.760 değil)");
   // Başabaş: şubenin sabit gideri + şubenin kendi her ay girilen harcaması (3.000; işletme geneli 4.000 ve bağlı fatura yok)
   const be = breakEvenOf(marina, "2026-11");
   close(be.standard, arda, "başabaşın standart sabit gideri");
   close(be.expensesTotal, 3_000, "başabaşın aylık harcaması: şubenin kendi kaydı");
   close(be.fixed, arda + 3_000, "başabaşın sabit gideri");
-  // Genel bakış'ın "Excel temeli" net kârı aynı sabit giderle
+  // Genel bakış'ın "standart temel" net kârı aynı sabit giderle
   const d = dashboard(marina, "2026-09");
   close(d.fixedStandardTotal, arda, "Genel bakış: standart sabit gider");
   const t = d.theoretical!;
-  close(t.netProfitStandard, t.grossProfit - t.discountsNet - arda, "Excel temeli net kâr");
+  close(t.netProfitStandard, t.grossProfit - t.discountsNet - arda, "standart temel net kâr");
   // Analiz'in başabaş dökümü: işletme geneli kalem yok, toplam başabaşın sabit gideri ("Diğer" düzeltmesi yok)
   const items = scenarioBreakEvenItems(marina, "2026-11");
   assert.equal(items.some((r) => sharedFixed.some((f) => r.key === `fixed:${f.id}`)), false, "Analiz: işletme geneli kalem yok");

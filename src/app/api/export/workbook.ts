@@ -9,7 +9,7 @@
 
 import ExcelJS from "exceljs";
 
-import { fixedMonthly, inRange, isPartTime, monthOfDate, shiftMonth, yearMonths, type Model, type PnlMonthCalc } from "../../../lib/calc/engine";
+import { fixedMonthly, inRange, isPartTime, monthOfDate, pnlYearValue, shiftMonth, yearMonths, type Model, type PnlMonthCalc } from "../../../lib/calc/engine";
 import { layerText } from "../../../lib/calc/fifo";
 import { aySonuOf, type AySonu } from "../../../lib/calc/ay-sonu";
 import { AY_SONU_STAT_INFO, aySonuHeader, aySonuNotes, roundTl } from "../../../lib/calc/ay-sonu-text";
@@ -18,13 +18,14 @@ import { consistency, dashboard, missingRevenueText, openBalance, resolveCurrent
 import type { FixedPeriod, MonthField, MonthRange } from "../../../lib/calc/types";
 import { MONTH_FIELDS } from "../../../lib/cash-month";
 import { businessDate } from "../../../lib/cash-report";
+import { goodsPart } from "../../../lib/invoice-split";
 import { FIXED_PERIODS, FIXED_SECTIONS, GOODS_CATEGORIES, INVOICE_CATEGORIES, MONTH_NAMES, SEPARATE_CATEGORIES } from "../../../lib/constants";
 import { dateTimeTR, dateTR, monthLabel, num, pct, tl } from "../../../lib/format";
 import { purchaseVat, purchaseWithheld, roundedPurchaseVat } from "../../../lib/kdv";
 import { invoiceSourceLabel } from "../../../lib/import-labels";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "../../../lib/invoice-branch";
 import { monthKasa, salesMonthKasa, type MonthKasa } from "../../../lib/asilpos/kasa";
-import { ayKurus, aylarToplami, ayToplam, sumKurus } from "../../../lib/money";
+import { ayKurus, ayToplam, sumKurus } from "../../../lib/money";
 
 // ---------------------------------------------------------------------------- Biçimler
 
@@ -80,8 +81,6 @@ export const PNL_SECTION_LABELS: Record<string, string> = {
   oran: "ORANLAR",
 };
 
-/** Yıl toplamı olmayan satırlar: stok bir andaki değerdir, toplanmaz */
-const NO_YEAR_TOTAL = new Set(["stock:opening", "stock:closing"]);
 
 const STATUS_LABEL = { active: "Devam ediyor", ended: "Bitti", upcoming: "Başlamadı" } as const;
 
@@ -378,26 +377,8 @@ function historyText<T extends { fromMonth: string | null; versionId: number | n
   return entries.map((e, i) => (i === 0 || !e.fromMonth ? value(e) : `${monthLabel(e.fromMonth)} itibarıyla ${value(e)}`)).join(" → ");
 }
 
-/**
- * Gelir-gider satırının yıl toplamı ("2026 YILI" sütunu).
- * Tutar satırları aylar toplanarak (hiç değer yoksa boş); stok devirleri toplanmaz; oranlar yıllık toplam ÷
- * yıllık KDV hariç ciro (ör. maliyet oranı = yılın giderleri ÷ yılın cirosu). Gelir-gider ekranının yıl sütunuyla aynı kural.
- */
-export function pnlYearTotal(model: Pick<Model, "pnlValue" | "tekKurusAt">, calcs: PnlMonthCalc[], key: string): number | null {
-  if (key.startsWith("ratio:")) {
-    // Oranlar bütün cironun (ModPOS + laffogato.net online) payı; online satış yoksa ModPOS cirosu
-    const rn = aylarToplami(model.tekKurusAt, calcs.map((c) => ({ month: c.month, v: c.revenueTotalNet ?? 0 })));
-    if (!rn) return null;
-    const of = key.slice(6);
-    const numerator = pnlYearTotal(model, calcs, of === "expenses" ? "total:expenses" : of === "profit" ? "profit" : `total:${of}`);
-    return numerator === null ? null : numerator / rn;
-  }
-  if (NO_YEAR_TOTAL.has(key)) return null;
-  const vals = calcs.map((c) => model.pnlValue(c, key).value);
-  if (vals.every((v) => v === null)) return null;
-  // Yıl toplamı ayların hücrelerinden, ayın kuralıyla: tek kuruş ayları tamsayı kuruşta (EX1 PR 11c)
-  return aylarToplami(model.tekKurusAt, calcs.map((c, i) => ({ month: c.month, v: vals[i] ?? 0 })));
-}
+/** Gelir-gider satırının yıl toplamı: tek kaynak src/lib/calc/engine.ts › pnlYearValue (ekranın yıl sütunuyla aynı) */
+export const pnlYearTotal = pnlYearValue;
 
 // ---------------------------------------------------------------------------- Çalışma kitabı
 
@@ -1576,6 +1557,19 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       : model.goodsPurchases(m),
   );
   const shift = months.map((m, j) => ayHucresi(j, panelMal[j] - sum(GOODS_CATEGORIES.map((g) => byCat.get(g)?.[j] ?? 0))));
+  // İç denetim (EX1 PR 14): fark satırı yuvarlanmadan ÖNCE, ham tutarlarla. Ham fark = motorun mal alımı − mal
+  // kategorilerinin faturalardaki net toplamı; beklenen = aynı faturaların kalem kalem sınıflandırmasının farkı
+  // (invoice-split › goodsPart − mal kategorisindeki faturanın net tutarı). İkisi ayrılıyorsa motorla dosyanın fatura
+  // kümesi ya da ay ataması tutmuyordur: Mal maliyeti hücresine not düşülür (bugünkü düzende tetiklenmez)
+  const goodsSet = new Set<string>(GOODS_CATEGORIES);
+  const rawGap = months.map(
+    (m) =>
+      model.goodsPurchases(m) -
+      sum(invoices.filter((i) => goodsSet.has(i.category) && monthOfDate(i.date) === m).map(net)),
+  );
+  const expectedGap = months.map((m) =>
+    sum(invoices.filter((i) => monthOfDate(i.date) === m).map((i) => goodsPart(i) - (goodsSet.has(i.category) ? net(i) : 0))),
+  );
   if (shift.some((v) => Math.abs(v) >= 0.01)) {
     const r = al.rowCount + 1;
     rowOf.set("__kalem", r);
@@ -1587,6 +1581,10 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
     sr.font = { italic: true };
     sr.getCell("c").note =
       "Kategorisi mal alışı olmayan faturanın hammaddeye bağlı kalemleri mal alışı sayılır; mal faturasında Sarf / Demirbaş / Hizmet denmiş kalem kendi giderine geçer (eksi). Faturanın tutarı kalemlerine net tutarlarıyla orantılı bölünür.";
+    // Hücrenin notu ham (yuvarlanmamış) fark: denetimin dayanağı
+    months.forEach((m, j) => {
+      if (Math.abs(rawGap[j]) >= 0.005) sr.getCell(m).note = `Ham fark ${tl(rawGap[j], 2)} (panelin mal alımı − mal kategorilerinin faturaları; kalem kalem sınıflandırmadan beklenen ${tl(expectedGap[j], 2)}).`;
+    });
   }
   const goodsRows = [...GOODS_CATEGORIES.map((g) => rowOf.get(g)!), rowOf.get("__kalem")!].filter(Boolean);
   const goodsVal = (j: number) => sum(GOODS_CATEGORIES.map((g) => byCat.get(g)?.[j] ?? 0)) + (rowOf.has("__kalem") ? shift[j] : 0);
@@ -1597,9 +1595,10 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
   });
   gr.font = { bold: true, color: { argb: "FF3F6212" } };
   gr.getCell("c").note = "Gelir-gider sekmesindeki AYLIK MAL ALIMI TOPLAMI (elle girilen DİĞER market alımları hariç) ile aynıdır.";
-  // Panelin mal maliyeti hesabıyla aynı olduğunu iç denetim olarak doğrula (farklıysa formülde sorun var)
+  // İç denetim: ham fark kalem kalem sınıflandırmayla açıklanmıyorsa (motor ile dosyanın faturaları tutmuyor) not
   months.forEach((m, j) => {
-    if (Math.abs(panelMal[j] - goodsVal(j)) >= 0.01) gr.getCell(m).note = `Panel bu ay ${tl(panelMal[j])} hesaplıyor.`;
+    const off = rawGap[j] - expectedGap[j];
+    if (Math.abs(off) >= 0.01) gr.getCell(m).note = `İç denetim: panelin mal alımı ${tl(model.goodsPurchases(m), 2)}, faturalardan beklenen ${tl(model.goodsPurchases(m) - off, 2)}; ${tl(Math.abs(off), 2)} fark açıklanamıyor.`;
   });
   for (const cat of separateCats) {
     const row = addCategoryRow(cat, `${cat} (kafe dışı, TOPLAM'a girmez)`);
