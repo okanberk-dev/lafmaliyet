@@ -1,6 +1,7 @@
 import type { BreakdownGroup, BreakdownRow } from "@/lib/breakdown";
 import { dateTimeTR, dateTR, monthLabel, num } from "@/lib/format";
 import { PARASUT_SETTINGS, REQUIRED_SETTINGS, type ParasutSettingsView, type SettingSource } from "@/lib/parasut/settings";
+import { ESKI_AKTARIM_KAYNAGI, type InvoiceSource } from "@/lib/import-labels";
 
 /**
  * Paraşüt entegrasyonu sayfasındaki dört özet kartının dökümü (karta dokununca açılan pencere). Saf fonksiyonlar:
@@ -40,7 +41,7 @@ export interface InvoiceMix {
   /** YYYY-MM (faturanın tarihi) */
   month: string;
   /** Kaydı ilk kim açtı: Paraşüt eşitlemesi ya da panel (içe aktarılmış ya da elle); bağlanınca değişmez */
-  origin: "manual" | "excel" | "parasut";
+  origin: InvoiceSource;
   /** Paraşüt'teki gider faturasına bağlı (içeri alınmış ya da Paraşüt'e elle girilmiş) */
   bill: boolean;
   /** Gelen e-faturaya bağlı */
@@ -104,7 +105,7 @@ export function invoiceBreakdown(mix: InvoiceMix[]): BreakdownGroup[] {
           const n = sum(inMonth.map((r) => r.n));
           const reviewed = sum(inMonth.map((r) => r.review));
           const withEInvoice = kind === "bill" ? sum(inMonth.filter((r) => r.eInvoice).map((r) => r.n)) : 0;
-          const imported = kind === "matched" ? sum(inMonth.filter((r) => r.origin === "excel").map((r) => r.n)) : 0;
+          const imported = kind === "matched" ? sum(inMonth.filter((r) => r.origin === ESKI_AKTARIM_KAYNAGI).map((r) => r.n)) : 0;
           return {
             key: `${kind}:${m}`,
             label: monthLabel(m),

@@ -17,12 +17,11 @@ import type { Dataset, Settings, Staff } from "../src/lib/calc/types";
 import { DEFAULT_SETTINGS, settingsFromRows } from "../src/lib/constants";
 import { payrollFromModel } from "../src/lib/bordro/payroll";
 import { DEFAULT_PAYROLL_SETTINGS } from "../src/lib/bordro/settings";
-import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { baslangicVeriKumesi } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
-const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-const excel: Dataset = datasetFromSeed(data);
+const baslangic: Dataset = baslangicVeriKumesi();
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 
 const person = (p: Partial<Staff> & Pick<Staff, "id" | "name" | "netSalary">): Staff => ({ extras: 0, active: true, startMonth: null, endMonth: null, branchId: "marina", ...p });
@@ -33,7 +32,7 @@ const BURAK = person({ id: 104, name: "Burak", netSalary: 32_000, startMonth: "2
 
 /** Kasım 2026 biten ay: 30 açık gün (elle), kira ve personel tam ay */
 const nov = { month: "2026-11", openDays: 30, posRevenue: 300_000, discounts: 0, offRevenue: 0, note: null };
-const ds = (staff: Staff[], patch: Partial<Dataset> = {}): Dataset => ({ ...excel, currentMonth: "2026-12", months: [...excel.months, nov], staff, ...patch });
+const ds = (staff: Staff[], patch: Partial<Dataset> = {}): Dataset => ({ ...baslangic, currentMonth: "2026-12", months: [...baslangic.months, nov], staff, ...patch });
 
 test("§6: işveren maliyeti varsayılan ayarlarla: Arda 57.065, Cenk 52.909, Derya 49.059, Burak 44.329 (Kasım'dan)", () => {
   const st = DEFAULT_SETTINGS;
@@ -86,12 +85,12 @@ test("Gelir-gider: yemek kartı kendi alt satırında (PERSONEL YEMEK KARTI); ma
   // Kimsede yemek kartı yoksa satır yok (yemek kartı kullanmayan kurulumun görünümü değişmez)
   assert.equal(createModel(ds([DERYA])).pnlRowDefs(["2026-11"]).some((r) => r.key === "personnel:meal"), false);
   // Süren ayda maaş gibi gün oranıyla
-  const run = createModel(ds([ARDA], { currentMonth: "2026-11", months: [...excel.months, { ...nov, openDays: 10 }] })).pnlMonth("2026-11");
+  const run = createModel(ds([ARDA], { currentMonth: "2026-11", months: [...baslangic.months, { ...nov, openDays: 10 }] })).pnlMonth("2026-11");
   close(run.cells.get("personnel:meal")!.value!, (8_580 * 10) / 30, "süren ay 10/30");
 });
 
 test("çift sayım uyarısı: işaretli kişi + aynı ayda etkin işletme geneli 'Personel yemeği'; ekte yemek kartı gibi duran tutar", () => {
-  const yemek = excel.fixedExpenses.find((f) => f.name === "Personel yemeği")!;
+  const yemek = baslangic.fixedExpenses.find((f) => f.name === "Personel yemeği")!;
   assert.equal(yemek.branchId ?? null, null, "seed: işletme geneli");
   const m = createModel(ds([ARDA, DERYA]));
   const w = staffWarnings(m, "2026-11");
@@ -102,19 +101,19 @@ test("çift sayım uyarısı: işaretli kişi + aynı ayda etkin işletme geneli
   assert.match(dbl.detail, /Arda/);
   assert.ok(alerts(m, "2026-11").some((a) => a.title === dbl.title), "Genel bakış uyarısı");
   // Personel yemeği bitince (Ekim'de son) uyarı yok; işaretli kişi yoksa da yok
-  const ended = createModel(ds([ARDA], { fixedExpenses: excel.fixedExpenses.map((f) => (f.id === yemek.id ? { ...f, endMonth: "2026-10" } : f)) }));
+  const ended = createModel(ds([ARDA], { fixedExpenses: baslangic.fixedExpenses.map((f) => (f.id === yemek.id ? { ...f, endMonth: "2026-10" } : f)) }));
   assert.equal(staffWarnings(ended, "2026-11").some((x) => x.kind === "meal-double"), false);
   assert.equal(staffWarnings(createModel(ds([DERYA])), "2026-11").some((x) => x.kind === "meal-double"), false);
   // Başka şubenin Personel yemeği kalemi Marina'daki kişiyle çift sayılmaz
-  const tuzlaOnly = createModel(ds([ARDA], { fixedExpenses: excel.fixedExpenses.map((f) => (f.id === yemek.id ? { ...f, branchId: "tuzla" } : f)) }));
+  const tuzlaOnly = createModel(ds([ARDA], { fixedExpenses: baslangic.fixedExpenses.map((f) => (f.id === yemek.id ? { ...f, branchId: "tuzla" } : f)) }));
   assert.equal(staffWarnings(tuzlaOnly, "2026-11").some((x) => x.kind === "meal-double"), false);
   // Ekte 8.580 (330 × 26) yazılmış işaretli kişi: yalnız ipucu, veri değişmez
-  const extra = createModel(ds([{ ...ARDA, extras: 8_580 }], { fixedExpenses: excel.fixedExpenses.filter((f) => f.id !== yemek.id) }));
+  const extra = createModel(ds([{ ...ARDA, extras: 8_580 }], { fixedExpenses: baslangic.fixedExpenses.filter((f) => f.id !== yemek.id) }));
   const hint = staffWarnings(extra, "2026-11").find((x) => x.kind === "meal-extras")!;
   assert.ok(hint, "ek yemek kartı gibi: ipucu");
   assert.deepEqual(hint.staffIds, [ARDA.id]);
   close(extra.pnlMonth("2026-11").cells.get("personnel:meal")!.value!, 8_580, "tutar kendiliğinden değişmez");
-  assert.equal(staffWarnings(createModel(ds([{ ...ARDA, extras: 1_250 }], { fixedExpenses: excel.fixedExpenses.filter((f) => f.id !== yemek.id) })), "2026-11").length, 0);
+  assert.equal(staffWarnings(createModel(ds([{ ...ARDA, extras: 1_250 }], { fixedExpenses: baslangic.fixedExpenses.filter((f) => f.id !== yemek.id) })), "2026-11").length, 0);
 });
 
 test("yasal bordro ve nakit planı: yemek kartı ek ödeme gibi, brütleştirilmeden (yasal bordronun brütü değişmez)", () => {

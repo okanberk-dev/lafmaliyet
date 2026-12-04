@@ -1,5 +1,5 @@
 // Faturalar ekranının kuralları (src/app/panel/faturalar/rules.ts): Paraşüt kilidi, not / tahmin işareti,
-// tedarikçi varsayılanları, silinen Paraşüt faturaları listesi. Excel'deki Faturalar sayfasıyla karşılaştırmalar
+// tedarikçi varsayılanları, silinen Paraşüt faturaları listesi. başlangıç verisinin faturalarıyla karşılaştırmalar
 // seed verisinden (tests/fixtures/baslangic/veri.json) yapılır.
 // Çalıştırma: npx tsx --test tests/invoices.test.ts
 
@@ -38,7 +38,7 @@ const base = { date: "2026-10-14", invoiceNo: "SUT2026000123", amount: 7968, dis
 test("Paraşüt kilidi: eşitlemenin yeniden yazdığı alanlar (sync.ts applyDraft common) kilitli", () => {
   assert.deepEqual([...PARASUT_LOCKED_FIELDS], ["date", "invoiceNo", "amount", "discount", "payable"]);
   assert.equal(isParasutLinked({ source: "parasut", externalId: "9001" }), true);
-  // Elle/Excel'le girilmiş ama Paraşüt'e bağlanmış satır da kilitli (eşitleme kimlikle günceller)
+  // Elle/içe aktarmayla girilmiş ama Paraşüt'e bağlanmış satır da kilitli (eşitleme kimlikle günceller)
   assert.equal(isParasutLinked({ source: "excel", externalId: "9001" }), true);
   assert.equal(isParasutLinked({ source: "manual", externalId: null }), false);
   assert.equal(isParasutLinked({ source: "excel" }), false);
@@ -56,7 +56,7 @@ test("lockedChanges: yalnızca gerçekten değişen kilitli alanlar (kuruş alt�
   assert.equal(joinTR(["tarih", "tutar", "iskonto"]), "tarih, tutar ve iskonto");
 });
 
-test("visibleNote: Paraşüt'ün otomatik notu gizlenir, sonradan eklenen uyarı ve Excel notu görünür", () => {
+test("visibleNote: Paraşüt'ün otomatik notu gizlenir, sonradan eklenen uyarı ve içe aktarılmış kaydın notu görünür", () => {
   assert.equal(visibleNote(null), null);
   assert.equal(visibleNote("Paraşüt'ten alındı · kategori: tedarikçinin önceki faturaları"), null);
   assert.equal(visibleNote("Paraşüt'ten alındı · kategori: kural: tedarikçi “Süt · Peynir”"), null);
@@ -68,7 +68,7 @@ test("visibleNote: Paraşüt'ün otomatik notu gizlenir, sonradan eklenen uyarı
   assert.equal(notePreview("kısa not"), "kısa not");
 });
 
-test("Excel parity: hücre notlu 4 fatura (B12–B14 XND, B27 Kaldi) listede notlu, yalnızca sarı satır 27 (Kaldi 14.08) tahmini", () => {
+test("başlangıç faturaları: notlu 4 fatura (üç XND, bir Kaldi) listede notlu, yalnızca Kaldi 14.08 tahmini", () => {
   const noted = ds.invoices.filter((i) => visibleNote(i.note));
   assert.deepEqual(
     noted.map((i) => `${i.date} ${i.supplier}`),
@@ -83,7 +83,7 @@ test("Excel parity: hücre notlu 4 fatura (B12–B14 XND, B27 Kaldi) listede not
   assert.equal(isEstimate({ supplier: "Mipak", note: "Paraşüt'ten alındı · kategori: eşleşme yok" }), false);
 });
 
-test("Excel parity: ödenmemiş toplam I27 = 11.516,77 ₺ (kalan borç; kısmi ödemede Paraşüt'ün kalanı)", () => {
+test("başlangıç faturaları: ödenmemiş toplam 11.516,77 ₺ (kalan borç; kısmi ödemede Paraşüt'ün kalanı)", () => {
   const s = unpaidSummary(ds.invoices);
   assert.equal(s.count, 1);
   assert.ok(Math.abs(s.total - 11516.77) < 0.005, String(s.total));
@@ -92,7 +92,7 @@ test("Excel parity: ödenmemiş toplam I27 = 11.516,77 ₺ (kalan borç; kısmi 
   assert.deepEqual(partial, { count: 1, total: 6000, payableTotal: 10000, partialCount: 1 });
 });
 
-test("guessVat: Excel'deki oranlar (%0 Opera AVM, %1 Sütaş, %10 Sibel Akyol, %20 Opera kira)", () => {
+test("guessVat: başlangıç faturalarındaki oranlar (%0 Opera AVM, %1 Sütaş, %10 Sibel Akyol, %20 Opera kira)", () => {
   assert.equal(guessVat({ amount: 793.8, discount: 0, payable: 793.8 }), "0");
   assert.equal(guessVat({ amount: 7968, discount: 557.76, payable: 7484.34 }), "1");
   assert.equal(guessVat({ amount: 10000, discount: 0, payable: 11000 }), "10");

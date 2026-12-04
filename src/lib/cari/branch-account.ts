@@ -17,8 +17,8 @@
 import { invoiceInScope } from "../invoice-branch";
 
 import { accountOf, lastPaymentOf, paymentEvents, type AccountInvoice, type CariAccount, type CariAllocation, type CariPayment } from "./account";
+import { kurus } from "../money";
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** İşletme geneli satırı: firmanın faturasız borcu ve hesaptaki parası (şubenin bakiyesine girmez) */
 export interface SharedCari {
@@ -38,7 +38,7 @@ export interface SharedCari {
 
 /** Firmanın hesabından İşletme geneli satırı */
 export function sharedCariOf(full: Pick<CariAccount, "debtOpen" | "debtOpenCount" | "credit">): SharedCari {
-  return { debtOpen: full.debtOpen, debtOpenCount: full.debtOpenCount, credit: full.credit, balance: r2(full.debtOpen - full.credit) };
+  return { debtOpen: full.debtOpen, debtOpenCount: full.debtOpenCount, credit: full.credit, balance: kurus(full.debtOpen - full.credit) };
 }
 
 /**
@@ -60,7 +60,7 @@ export type BranchPayment = Pick<CariPayment, "id" | "date" | "amount" | "method
 export function branchPayments(payments: readonly BranchPayment[], allocations: readonly Pick<CariAllocation, "paymentId" | "invoiceId" | "amount">[], invoiceIds: ReadonlySet<number>, branch: string): BranchPayment[] {
   return payments.flatMap((p) => {
     if (p.cashOutBranchId === branch) return [p];
-    const counted = r2(allocations.filter((a) => a.paymentId === p.id && a.invoiceId !== null && invoiceIds.has(a.invoiceId)).reduce((x, a) => x + a.amount, 0));
+    const counted = kurus(allocations.filter((a) => a.paymentId === p.id && a.invoiceId !== null && invoiceIds.has(a.invoiceId)).reduce((x, a) => x + a.amount, 0));
     return counted > 0.005 ? [{ ...p, amount: counted }] : [];
   });
 }
@@ -92,7 +92,7 @@ export function hideSharedCariRecords<
   const allocations = cari.allocations.filter((a) => a.invoiceId !== null && visible.has(a.invoiceId));
   const payments = cari.payments.flatMap((p): P[] => {
     if (p.cashOutBranchId === branch) return [p];
-    const counted = r2(allocations.filter((a) => a.paymentId === p.id).reduce((x, a) => x + a.amount, 0));
+    const counted = kurus(allocations.filter((a) => a.paymentId === p.id).reduce((x, a) => x + a.amount, 0));
     return counted > 0.005 ? [{ ...p, amount: counted }] : [];
   });
   return {

@@ -17,6 +17,70 @@ Yeni: `src/lib/stok-defteri/mal-girisi.ts` (saf: satır şeması, `entryMoves`, 
 girişe son alış fiyatını yürüyüşten önce yazar; `loadLedgerView` ve `loadPeriodReport` girişleri birleştirir. Testler
 `tests/stok-defteri-mal-girisi.test.ts`, `tests/stok-defteri-mal-girisi-db.test.ts`. Göç `lm_yedek_prova`'da geri alınan işlemle
 denendi. Sırada ST1-4b.
+## AI1 Katman 2 (4 Aralık 2026): günlük özet (dal ai1-gunluk-ozet)
+
+Tanım `~/Downloads/lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md`; belge [docs/ICGORULER.md](../ICGORULER.md) › Günlük özet. Model seçimi:
+en küçük yeterli (Haiku 5.5, var olan `AI_INVOICE_MODEL`; efor modelin varsayılanı "medium", run.ts'in MODEL_REQUEST'i); ai_calls türü
+`ozet`, kendi günlük sınırı (`OWN_CAP` ayrı satırda: iki eski kaynak denetimi tek satır biçimini bekliyor). Sabah işine eklenmedi
+(55 sn'lik kuyruk dolu ve içgörüler yönetici oturumuyla okunuyor); Genel bakış'ın `after`'ı yeter. Testler `tests/icgoru-ozeti*.test.ts`.
+## L3 PR-3 ve PR-4 (4 Aralık 2026): hedef kâr, zil ve haftalık özet (dal l3-hedef-kar-zil)
+
+Plan [ay-sonu-tahmini.md](ay-sonu-tahmini.md) §9, §11, §19; kullanıcı belgesi [docs/AY-SONU-TAHMINI.md](../AY-SONU-TAHMINI.md);
+sürüm 0.31.0, göç yok. Yeni: `src/lib/ay-sonu-hedef.ts` (saf), `src/server/actions/ay-sonu.ts` › `saveProfitTarget` (yalnız
+yönetici), `src/app/panel/ay-sonu-hedef.tsx` (pencere; kart `actions` yuvasıyla alır), `loadProfitTarget` ve `aySonuScopeOf`
+(`src/server/data/ay-sonu.ts`); zil `modelNotifications`'ta, haftalık özet kaynağı `ay-sonu`. Testler
+`tests/ay-sonu-hedef.test.ts`, `tests/ay-sonu-db.test.ts` (hedefin kaydı, roller). Doğrulanmadı: canlıda pencerenin telefonda
+görünümü (390 px), ilk gerçek zarar uyarısı.
+## EX1 PR 12 (4 Aralık 2026): nakit planı komisyonu (dal ex1-pr12-nakit-komisyon)
+
+Plan `ex1-plan.md` §3 PR 12. `CashPlanInput.posRates` (şube|ay → oran, `fallback` Ayarlar'daki genel oran) `planInputFromModel`
+içinde `posRatesOf` ile kurulur; verilmezse (eski testler) eski formül. `basis.sales.commission` { bank, meal, share } notta yazılır.
+Yemek kartı: sahibin yanıtı gelene dek önerilen "hakedişten kesinti" (%6 = `MEAL_LIMIT`, testle bağlı). Kapalı ay etkisi yok (plan
+tahmin; Gelir-gider, dışa aktarım, paket değişmez). Testler `tests/nakit-plani.test.ts` (iki yeni test).
+## EX1 PR 11d (4 Aralık 2026): kapanış mührü (dal ex1-pr11d-kapanis-muhru)
+
+Plan `ex1-plan.md` §3 PR 11 (11d, en son). `periodCheckOf(db, ay, p, yuvarlama = 2)`; Ayarlar › Dönem kapanışı kartı eski mührü
+`sealRounding(check)` ile kendi kuralında okur, yani eski mühürlü kapalı ayların `checkDrift` sonucu önce ve sonra bit düzeyinde
+aynı (`surum1Kurus` = eski `Math.round(v × 100) / 100`). "Kapalı aya işle" kararı mührü yeniden yazarken yeni kurala geçer.
+## EX1 PR 13 (4 Aralık 2026): maliyet eksik bayrağı (dal ex1-pr13-maliyet-eksik)
+
+Plan `ex1-plan.md` §3 PR 13. Bayrak `!(matchedNet > 0)` ve maliyeti ortalama oranla tahmin edilen (birim maliyeti yok, hizmet
+değil, net > 0) satır varken; satışsız ayda yok. Metin tek yerde (`insights.ts › COST_INCOMPLETE_TITLE / TEXT`). Test
+`tests/ex1-maliyet-eksik.test.ts` (başlangıç verisinin Eylül'ü Ekim'e kopyalanır, Eylül ürünsüzleştirilir).
+## EX1 PR 11b (4 Aralık 2026): satış, AsilPOS, ModPOS, MCP yuvarlamaları money.ts'e (dal ex1-pr11b-satis-asilpos)
+
+11a'nın dalının üstünde (izin listesi aynı dosyada). Aynı betik; ek olarak yerel tamsayı kuruş yardımcıları `toKurus`'a geçti
+(`modpos-gunler`'de eksi değeri 0'a çeken `kurusOf` kaldı), `modpos/z.ts`'in −0 düzelten `round2`'si silindi (`kurus` −0'ı zaten
+0 yapar). Karakterizasyon `tests/ex1-pr11-karakterizasyon.test.ts` (11a ile ortak).
+
+## EX1 PR 11a (4 Aralık 2026): kasa, cari, harcama yuvarlamaları money.ts'e (dal ex1-pr11a-kasa-cari)
+
+Plan `ex1-plan.md` §3 PR 11 (11a grubu). Dönüşüm betikle yapıldı (iç içe parantez sayılarak `Math.round(X * 100) / 100` →
+`kurus(X)`; yerel `r2`/`round2` tanımları silinip çağrılar `kurus`'a); kaynak denetimi yapan dört test (asilpos-kasa, modpos-ay,
+odenmez-ciro) yeni biçime göre güncellendi. Kalan: 11b (satış, asilpos, modpos, mcp), 11d (kapanış mührü, en son).
+## EX1 PR 14 (4 Aralık 2026): Aylık Alımlar iç denetimi (dal ex1-pr14-alimlar-denetim)
+
+Plan `ex1-plan.md` §3 PR 14. Eski denetim (`|panel − goodsVal| ≥ 0,01`) cebirsel olarak hiç tetiklenmiyordu. Yeni: `rawGap` (motor −
+mal kategorilerinin faturaları, ham) ile `expectedGap` (aynı faturaların `goodsPart − mal kategorisindeki net`) karşılaştırılır.
+Negatif test motoru bilerek bozar (`tests/ex1-alimlar-denetim.test.ts`). Sırada EX1 PR 15, 16, en son 11d.
+## EX1 PR 6 (4 Aralık 2026): tek kaynak, bit düzeyinde aynı (dal ex1-pr6-tek-kaynak)
+
+Plan `~/Downloads/lafmaliyet-ekler/ex1-plan.md` §3 PR 6. Rakam değişmez: eski kopyaların formülleri
+`tests/ex1-tek-kaynak.test.ts`'te birebir saklanır ve yenisiyle `assert.equal` (Object.is) karşılaştırılır (1.000 rastgele
+girdi + başlangıç ürünleri; her Gelir-gider satırının yıl toplamı). Planın adı `LEGACY_IMPORT_SOURCE` yerine
+`ESKI_AKTARIM_KAYNAGI` (Paraşüt dosyalarında "legacy" sözcüğü testle yasak). `drizzle-kit generate` göç üretmedi. Sırada
+EX1 PR 11a.
+## EX1 PR 15 (4 Aralık 2026): tohum kodunun yeri (dal ex1-pr15-tohum-yeri)
+
+Plan `ex1-plan.md` §3 PR 15. `scripts/fire-defaults.ts` (git mv), `scripts/seed.ts` içe aktarma ve yorumu, `docs/DEPLOY.md`
+§ tohum, `tests/zayi-oranlari.test.ts` yolu; `tests/parse.test.ts` eski biçimi sabit örneklerle ("LATTE MEDİUM") gösterir.
+Disk notu: makinede disk doldu (4 Ara); bitmiş çalışma kopyalarının `node_modules`'ü silindi, `npm ci` ile geri gelir.
+## EX1 PR4 (4 Aralık 2026): test adları davranışı söyler (dal ex1-pr4-test-adlari)
+
+Plan: `ex1-plan.md` › PR 4. Yalnız `tests/` ve `docs/YEDEK.md`: test adları, assert mesajları ve yorumlar eski tablonun hücre adreslerini ve adını
+anmaz; yerel değişkenler `baslangic` / `malzemeler` / `model` / `kayit`; `tests/fixtures/baslangic`'e `baslangicVeriKumesi()` (her çağrıda yeni
+nesne); `docs/YEDEK.md` § 12'ye dışa aktarım sözleşmesi. `tests/eski-veri-adlari.test.ts`'in bekleyen-dosya listesi boşaldı: testlerin yorumunda
+artık hiç izin yok. Sürüm artmadı. Dokunulmadı: `golden.json`, veri değeri olan "Excel" dizgeleri, `assert.match` kalıpları.
 
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 

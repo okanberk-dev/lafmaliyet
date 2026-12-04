@@ -9,7 +9,7 @@ import type { StepResult } from "@/lib/job-health";
 import { addDays } from "@/lib/reminders";
 
 /** Maddelerin kaynağı (her kaynaktan en çok bir madde) */
-export type WeeklySource = "zam" | "nakit" | "kasa" | "komisyon" | "kasa-fiyat" | "zayi" | "stok" | "karaoke" | "kontrol";
+export type WeeklySource = "zam" | "nakit" | "ay-sonu" | "kasa" | "komisyon" | "kasa-fiyat" | "zayi" | "stok" | "karaoke" | "kontrol";
 
 export interface WeeklyItem {
   /** Kararlı kimlik, ad taşımaz: "zam:12:4", "kasa:eksik:2026-W44" (haftalik.gecmis'e yazılır) */
@@ -104,7 +104,7 @@ export const CLAIM_RETRY = "Yeniden denenecek:";
 export const CLAIM_UNCERTAIN = "Gönderim belirsiz:";
 
 /** Lira değeri eşit maddelerin sırası */
-export const VALUED_ORDER: WeeklySource[] = ["nakit", "zam", "kasa", "komisyon", "kasa-fiyat", "stok", "zayi"];
+export const VALUED_ORDER: WeeklySource[] = ["nakit", "ay-sonu", "zam", "kasa", "komisyon", "kasa-fiyat", "stok", "zayi"];
 /** Lira değeri olmayan maddelerin sırası */
 export const PLAIN_ORDER: WeeklySource[] = ["kasa", "karaoke", "kontrol", "zam", "kasa-fiyat", "komisyon"];
 

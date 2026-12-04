@@ -55,7 +55,7 @@ test("Büyük fark: kartın sayısı kadar malzeme; fark var ve tutarlı olanlar
   const bigCount = sev.filter((x) => x === "big").length;
   const diffCount = sev.filter((x) => x === "big" || x === "diff").length;
   const purchasedCount = c.rows.filter((r) => r.purchased !== null).length;
-  assert.ok(purchasedCount > 0 && bigCount > 0, "Excel verisinde Eylül alımları var");
+  assert.ok(purchasedCount > 0 && bigCount > 0, "başlangıç verisinde Eylül alımları var");
   assert.equal(totalOf(bd.severity), bigCount);
   assert.equal(group(bd.severity, "diff").rows.length, diffCount - bigCount);
   assert.equal(group(bd.severity, "ok").rows.length, purchasedCount - diffCount);

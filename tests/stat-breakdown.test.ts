@@ -147,7 +147,7 @@ function gridSections(model: ReturnType<typeof createModel>, months: string[]): 
   return out;
 }
 
-test("Gelir-gider: yıl dökümü giderler, kâr ve mal maliyeti kartlarını tutar (Excel verisi)", () => {
+test("Gelir-gider: yıl dökümü giderler, kâr ve mal maliyeti kartlarını tutar (başlangıç verisi)", () => {
   const model = createModel(base);
   const months = yearMonths(2026);
   const calcs = months.map((m) => model.pnlMonth(m));
@@ -183,7 +183,7 @@ test("Gelir-gider: tabloda satırı olmayan tutar 'Diğer' olur, döküm yine ka
 
 const href: ListHref = (f) => `/panel/faturalar?${new URLSearchParams(Object.entries(f).filter((e): e is [string, string] => Boolean(e[1])))}#fatura-listesi`;
 
-test("Faturalar: kategori dökümü; kafe dışı ayrı; ay kartları ve ödenmemiş kartın rakamını tutar (Excel verisi)", () => {
+test("Faturalar: kategori dökümü; kafe dışı ayrı; ay kartları ve ödenmemiş kartın rakamını tutar (başlangıç verisi)", () => {
   const model = createModel(base);
   const invoices: InvoiceRow[] = base.invoices.map((i) => ({ ...i, outstanding: i.outstanding ?? null }));
   const months = [...new Set(invoices.map((i) => monthOfDate(i.date)))].sort();

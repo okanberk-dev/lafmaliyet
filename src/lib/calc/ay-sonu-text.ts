@@ -407,8 +407,11 @@ export interface AySonuBell {
   group: "uyari";
 }
 
-/** Zilin kimliği: ay ve zararın 10.000 ₺'lik basamağı (okunan satır basamak değişmedikçe yeniden okunmamış olmaz) */
-export const aySonuBellId = (month: string, step: number) => `uyari-aysonu-${month}-${step}`;
+/**
+ * Zilin kimliği: ay ve zararın 10.000 ₺'lik basamağı (okunan satır basamak değişmedikçe yeniden okunmamış olmaz); şube
+ * seçiliyken şube de (Tuzla'da okunan satır Tümü'nün aynı basamaktaki satırını okunmuş göstermesin). Tümü'nün kimliği eskisi
+ */
+export const aySonuBellId = (month: string, step: number, branchId?: string) => `uyari-aysonu-${branchId ? `${branchId}-` : ""}${month}-${step}`;
 
 /** Zilin satırı (yalnız yönetici, seçili kapsam): ortak koşul (`alert`) yoksa null */
 export function aySonuBell(a: AySonu): AySonuBell | null {
@@ -422,7 +425,7 @@ export function aySonuBell(a: AySonu): AySonuBell | null {
         ? "Ayın günleri bitti; kalan raporlar girilince Gelir-gider kesinleşir."
         : `Zarar etmemek için kalan ${N} günde günde en az ${approx(al.perDay)} ciro gerekiyor${al.recentPerDay !== null ? ` (son 4 haftada bu günler ${approx(al.recentPerDay)})` : ""}.`;
   return {
-    id: aySonuBellId(a.month, al.step),
+    id: aySonuBellId(a.month, al.step, a.scope.kind === "sube" ? a.scope.id : undefined),
     kind: "warning",
     title: `${monthName(a.month)} böyle giderse zararla kapanır: ${approx(-al.loss)}`,
     body,

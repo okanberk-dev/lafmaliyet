@@ -1,3 +1,4 @@
+import { kurus } from "./money";
 /**
  * Fatura kalemlerinin ekrandaki hâli (fatura penceresi "Kalemler"): /api/faturalar/{id}/kalemler yanıtı ve
  * hesaplar. Saf modül; tests/invoice-lines.test.ts.
@@ -48,6 +49,6 @@ export function ingredientPriceOf(l: InvoiceLineView): { value: number; per: str
 
 /** Kalemlerin toplamı ve faturanın KDV hariç tutarını tutup tutmadığı (1 ₺ ya da binde 5 tolerans) */
 export function linesTotal(lines: Pick<InvoiceLineView, "netTotal">[], invoiceNet: number): { total: number; matches: boolean } {
-  const total = Math.round(lines.reduce((t, l) => t + l.netTotal, 0) * 100) / 100;
+  const total = kurus(lines.reduce((t, l) => t + l.netTotal, 0));
   return { total, matches: Math.abs(total - invoiceNet) <= Math.max(1, Math.abs(invoiceNet) * 0.005) };
 }

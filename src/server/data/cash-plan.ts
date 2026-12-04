@@ -18,6 +18,7 @@ import { cashReportsBetween, previousCarryOverByBranch } from "@/server/data/cas
 import { loadPaidOnDelivery, loadTermDays } from "@/server/data/suppliers";
 import { getDb, schema as s } from "@/server/db";
 import { loadUpcoming } from "@/server/notify/digest";
+import { kurus } from "@/lib/money";
 
 /**
  * Nakit planının ayarı (integration_state): girilen bakiye, tahminden çıkarılanlar (ve eski devreden KDV kaydı, okunur
@@ -96,7 +97,7 @@ async function tillsCarry(before: string, branches: readonly BranchRow[]): Promi
   if (!carries.length) return null;
   return {
     date: carries.reduce((a, c) => (c.date > a ? c.date : a), carries[0].date),
-    amount: Math.round(carries.reduce((a, c) => a + c.amount, 0) * 100) / 100,
+    amount: kurus(carries.reduce((a, c) => a + c.amount, 0)),
     tills: carries.length,
   };
 }

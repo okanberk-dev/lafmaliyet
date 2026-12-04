@@ -21,6 +21,7 @@ import {
 import type { AdoptPrev, LinkPrev } from "../../lib/cari/account";
 import { DEFAULT_BRANCH_ID, type BranchKind, type BranchPosSource } from "../../lib/branches";
 import { ESKI_KASA_KAYNAGI, KASA_YAZARI, OTOMATIK_YAZAR } from "../../lib/asilpos/eski-adlar";
+import { INVOICE_SOURCES } from "../../lib/import-labels";
 import type { PaketServisDurumlari } from "../../lib/asilpos/paket-servis";
 import type { CashRevisionData } from "../../lib/cash-report";
 import type { ChecklistAnswerVersion, ChecklistItemSnap } from "../../lib/checklists";
@@ -680,7 +681,7 @@ export const salesLines = pgTable(
 
 /** POS ürün adı → menü ürünü eşleştirme hafızası (her ay yeniden eşleştirmemek için) */
 export const posMappings = pgTable("pos_mappings", {
-  // Eşleştirme anahtarı: posMatchKey (tr büyük harf, tek boşluk, İ→I, ’‘`´→'). Eski kayıtlar normalizePosName ile
+  // Eşleştirme anahtarı: posMatchKey (tr büyük harf, tek boşluk, İ→I, ’‘`´→'). Eski kayıtlar tr-TR büyük harfle (İ'li)
   // yazıldı; createPosMappingIndex iki tarafa da posMatchKey uyguladığı için taşıma gerekmez (src/lib/calc/pos-paste.ts).
   posName: text("pos_name").primaryKey(),
   productId: integer("product_id").references(() => products.id, { onDelete: "cascade" }),
@@ -711,9 +712,9 @@ export const invoices = pgTable(
     unpaid: boolean("unpaid").notNull().default(false),
     note: text("note"),
     /** Faturanın nereden geldiği: elle, ilk kurulumdaki içe aktarım (`excel`; ekranda "İçe aktarılmış (eski)") ya da Paraşüt eşitlemesi */
-    source: text("source", { enum: ["manual", "excel", "parasut"] }).notNull().default("manual"),
+    source: text("source", { enum: INVOICE_SOURCES }).notNull().default("manual"),
     /** Kaydı ilk kim açtı; Paraşüt'e bağlanınca source "parasut" olur ama origin değişmez (iptalde silinip silinmeyeceğine bakılır) */
-    origin: text("origin", { enum: ["manual", "excel", "parasut"] }).notNull().default("manual"),
+    origin: text("origin", { enum: INVOICE_SOURCES }).notNull().default("manual"),
     /** Paraşüt'teki gider faturası (purchase_bill) kimliği */
     externalId: text("external_id"),
     vat: doublePrecision("vat").notNull().default(0),
