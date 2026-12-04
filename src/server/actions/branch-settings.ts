@@ -7,6 +7,10 @@ import { z } from "zod";
 import { BRANCH_FEATURE_IDS } from "@/lib/branch-features";
 import {
   BLIND_COUNT_GROUP,
+  BRANCH_IDENTITY_FIELDS,
+  BRANCH_IDENTITY_GROUP,
+  BRANCH_IDENTITY_MAX,
+  type BranchIdentitySetting,
   branchSettingGroup,
   CALENDAR_GROUP,
   EVENING_HOUR_MAX,
@@ -175,6 +179,45 @@ export async function saveTillDevice(input: z.input<typeof deviceInput>) {
     });
     refresh();
     return value;
+  });
+}
+
+const identityText = (label: string, max: number) => z.string().max(max, `${label} en çok ${max} karakter`).nullable();
+const identityInput = z.object({
+  branchId: zBranch,
+  isletme: identityText("İşletme adı", BRANCH_IDENTITY_MAX.isletme),
+  adres: identityText("Adres", BRANCH_IDENTITY_MAX.adres),
+  telefon: identityText("Telefon", BRANCH_IDENTITY_MAX.telefon),
+  fisUst: identityText("Fiş üstü", BRANCH_IDENTITY_MAX.fisUst),
+  fisAlt: identityText("Fiş altı", BRANCH_IDENTITY_MAX.fisAlt),
+});
+
+/** Kimlik alanlarının işlem geçmişindeki adı */
+const IDENTITY_LABEL: Record<keyof BranchIdentitySetting, string> = { isletme: "işletme adı", adres: "adres", telefon: "telefon", fisUst: "fiş üstü", fisAlt: "fiş altı" };
+
+/**
+ * Şubenin kasadaki kimliği (şube ayarı sube.kimlik; TUT-1 PR-4, docs/ASILPOS.md › Kimlik): işletme adı, adres, telefon, fiş
+ * üstü ve fiş altı. AsilPOS kasası bağlantı sorusunda (en geç 10 dakika) alır ve kendi ayarının üstüne bindirir; boş alan
+ * gitmez, kasa kendi değerini kullanır. Değer grubun okuyucusuyla temizlenir (kasanın sınırları). Yalnız yönetici; tek
+ * işlem, işlem geçmişine yalnız değişen alanların adı yazılır (adres ve telefon geçmişe yazılmaz)
+ */
+export async function saveBranchIdentity(input: z.input<typeof identityInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = identityInput.parse(input);
+    const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
+    const res = await getDb().transaction(async (tx) => {
+      await lockGroup(tx, BRANCH_IDENTITY_GROUP.id);
+      const prev = (await resolveBranchSetting(BRANCH_IDENTITY_GROUP, d.branchId, tx)).value;
+      const next = BRANCH_IDENTITY_GROUP.read({ isletme: d.isletme, adres: d.adres, telefon: d.telefon, fisUst: d.fisUst, fisAlt: d.fisAlt }, process.env);
+      const changed = BRANCH_IDENTITY_FIELDS.filter((k) => prev[k] !== next[k]);
+      if (!changed.length) return { value: prev, changed: 0 };
+      const value = await putBranchSetting(tx, BRANCH_IDENTITY_GROUP, d.branchId, next, me.name);
+      await logSetting(tx, me, "Şube ayarı", `${name} · ${BRANCH_IDENTITY_GROUP.label}: ${changed.map((k) => IDENTITY_LABEL[k]).join(", ")} değişti`, d.branchId);
+      return { value, changed: changed.length };
+    });
+    if (res.changed) refresh();
+    return res;
   });
 }
 
