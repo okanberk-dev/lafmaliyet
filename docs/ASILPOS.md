@@ -2938,7 +2938,8 @@ bu uçları çağırmaz; hiçbir eski alan ya da yol değişmedi.** Kasa tarafı
 
 Yanıt `{ version: 1, now, faturali, items: [{ id, name, category, units: [{ unit, factor }] }] }`: etkin malzemeler ada göre; `units`
 önce sayım birimi (KG, LT, ADET…; `factor` malzemenin kendi birimine çarpan, ör. KG → gr 1000), sonra malzemenin kendi birimi
-(`factor` 1). **Fiyat ya da tutar yok.** `faturali: true` şubeye son 62 günde fatura geldiğini söyler: kasa, panelin formu gibi
+(`factor` 1). **Fiyat ya da tutar yok.** `faturali: true` şubenin faturalı olduğunu söyler (şubenin stok kipi seçildiyse ondan,
+seçilmediyse şubeye son 62 günde fatura geldiyse; ST1-4c, alanın adı ve türü değişmedi): kasa, panelin formu gibi
 "faturayla gelen mal burada yeniden girilmez (iki kez sayılır)" uyarısını gösterir. 503 anahtar yok, 401 imza, 409 `wrong_branch` (sorgudaki şube anahtarınki değil).
 
 ### Giriş: `POST /api/panel/pos/stok/giris?sube=<şube>`

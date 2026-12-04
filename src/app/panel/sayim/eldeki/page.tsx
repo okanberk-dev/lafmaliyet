@@ -19,6 +19,7 @@ import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
 import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
+import { negativeBalanceBadge, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
 import { adminActor } from "@/lib/roles";
 import {
   invoiceIdOfRef,
@@ -254,7 +255,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
             ) : null}
             {focused ? <HistoryCard line={focused} invoices={new Map(Object.entries(view.invoiceInfo).map(([id, info]) => [Number(id), info]))} /> : null}
             {view.recipeless.length ? <RecipelessCard lines={view.recipeless} /> : null}
-            <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} />
+            <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} />
             {waiting > 0 || view.pending.length ? (
               <div id="bekleyenler" className="space-y-4">
                 {view.pending.length ? <PendingEntriesCard entries={view.pending} branchId={branch.id} lineAi={lineAi} /> : null}
@@ -268,13 +269,14 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   );
 }
 
-/** Kalem satırının durum rozetleri (eksi bakiye, yeniden sayılmalı) */
-function LineBadges({ line }: { line: OnHandLine }) {
+/** Kalem satırının durum rozetleri (eksi bakiye, yeniden sayılmalı). Eksinin rengi ve açıklaması şubenin stok kipine göre (§9.1) */
+function LineBadges({ line, kip }: { line: OnHandLine; kip: StockLedgerKip }) {
+  const minus = negativeBalanceBadge(kip);
   return (
     <>
       {line.qty < -1e-9 ? (
-        <Badge tone="red" dot>
-          Eksi
+        <Badge tone={minus.tone} dot title={minus.title}>
+          {minus.label}
         </Badge>
       ) : null}
       {line.recount ? (
@@ -309,7 +311,7 @@ const lastEntryTitle = (l: OnHandLine) => (l.lastEntry ? `${dayMonthTR(l.lastEnt
  * Malzemeler ve izlenmeyen kalemler; toplam açılış değeriyle (Stok sayımı tutarı, Yalnız şube görünümü) yan yana.
  * `viewNote`: kişinin Stok sayımı ekranı firma genelindeyse oradaki tutarın neden farklı olabileceği
  */
-function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLine[]; extras: OpeningExtra[]; openingValue: number; viewNote: string | null }) {
+function LinesCard({ lines, extras, openingValue, viewNote, kip }: { lines: OnHandLine[]; extras: OpeningExtra[]; openingValue: number; viewNote: string | null; kip: StockLedgerKip }) {
   const total = onHandValue(lines, { extras });
   const groups: { name: string; lines: OnHandLine[] }[] = [];
   for (const l of lines) {
@@ -363,7 +365,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
                     <TD>
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <LineName line={l} />
-                        <LineBadges line={l} />
+                        <LineBadges line={l} kip={kip} />
                       </span>
                     </TD>
                     <TD numeric className="text-ink-mute">{countText(l.openingCountQty, l)}</TD>
@@ -429,7 +431,7 @@ function LinesCard({ lines, extras, openingValue, viewNote }: { lines: OnHandLin
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <LineName line={l} className="text-ink" />
-                        <LineBadges line={l} />
+                        <LineBadges line={l} kip={kip} />
                       </span>
                       <span className="block text-[12px] text-ink-mute tabular">
                         Başlangıç {countText(l.openingCountQty, l)}
@@ -758,7 +760,7 @@ function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEnt
                 </span>
                 {action ? (
                   <span className="text-[12px]">
-                    <NoticeLink href={action.href}>{action.label}</NoticeLink>
+                    <NoticeLink href={e.kind === "elle" ? `${action.href}?fatura=${encodeURIComponent(e.key)}` : action.href}>{action.label}</NoticeLink>
                   </span>
                 ) : null}
                 {e.kind === "kabul" ? (

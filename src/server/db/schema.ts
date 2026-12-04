@@ -1465,11 +1465,12 @@ export const stockEntries = pgTable(
       .references(() => branches.id),
     /** İş günü (YYYY-MM-DD) */
     date: text("date").notNull(),
-    kind: text("kind").$type<"giris" | "duzeltme">().notNull(),
+    /** `transfer` (ST1-4c): şubeler arası, çift satır (çıkan şube eksi, giren artı), ortak `transfer_key` */
+    kind: text("kind").$type<"giris" | "duzeltme" | "transfer">().notNull(),
     ingredientId: integer("ingredient_id")
       .notNull()
       .references(() => ingredients.id),
-    /** İşaretli miktar, malzemenin kendi biriminde (gr, ml, adet, dilim); giriş artı, düzeltme ± */
+    /** İşaretli miktar, malzemenin kendi biriminde (gr, ml, adet, dilim); giriş artı, düzeltme ±, transfer çıkan eksi / giren artı */
     qty: doublePrecision("qty").notNull(),
     enteredQty: doublePrecision("entered_qty").notNull(),
     enteredUnit: text("entered_unit").notNull(),
@@ -1486,12 +1487,23 @@ export const stockEntries = pgTable(
     createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
     createdByName: text("created_by_name"),
     createdAt: createdAt(),
+    /** Transferin iki satırını bağlar (ST1-4c; yalnız `transfer` satırında dolu) */
+    transferKey: text("transfer_key"),
+    /**
+     * Mal girişinin bağlandığı elle girilmiş (kalemsiz) fatura (ST1-4c; tasarım §8.4): faturanın kalemleri sonradan gelirse
+     * kalemler esas olur, bu giriş deftere girmez (çift sayım yok). Fatura silinirse bağ düşer
+     */
+    invoiceId: integer("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
   },
   (t) => [
     index("stock_entries_branch_date_idx").on(t.branchId, t.date),
     uniqueIndex("stock_entries_client_key_uq").on(t.clientKey),
+    index("stock_entries_transfer_key_idx").on(t.transferKey),
+    index("stock_entries_invoice_idx").on(t.invoiceId),
     check("stock_entries_date_ck", sql`${t.date} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`),
-    check("stock_entries_kind_ck", sql`${t.kind} in ('giris','duzeltme')`),
+    check("stock_entries_kind_ck", sql`${t.kind} in ('giris','duzeltme','transfer')`),
+    check("stock_entries_transfer_ck", sql`(${t.kind} = 'transfer') = (${t.transferKey} is not null)`),
+    check("stock_entries_invoice_ck", sql`${t.invoiceId} is null or ${t.kind} = 'giris'`),
     check("stock_entries_qty_ck", sql`${t.qty} <> 0 and (${t.kind} <> 'giris' or ${t.qty} > 0)`),
     check("stock_entries_amount_ck", sql`${t.amount} is null or ${t.amount} >= 0`),
     check("stock_entries_source_ck", sql`${t.source} in ('panel','kasa','uzaktan','asistan')`),

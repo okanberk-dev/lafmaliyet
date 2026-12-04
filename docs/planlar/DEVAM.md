@@ -9,6 +9,16 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ST1-4c (4 Aralık 2026): transfer, elle faturaya bağlama, kip (dal st1-4c-transfer)
+
+#343'ün (l6b-sizinti-ci) dalından; sürüm 0.41.0; göç 0119 (`stock_entries.transfer_key`, `invoice_id`, kind'a `transfer`, iki kısıt,
+iki dizin; yalnız ekleme). Saf: `src/lib/stok-defteri/mal-girisi.ts` (`entryMoves` transfer ve §8.4 süzgeci, `transferCostsFrom`,
+`effectiveKip`, `negativeBalanceBadge`). Yazım: `src/server/stok-girisi.ts` (`writeStockTransfer`, `linkableInvoiceIssue`,
+`entryInvoiceWarning`). Okuma: `loadIncomingTransfers` + `loadLedgerView` (çıkan şubenin görünümü `transferCosts: false` ile bir kez),
+`loadLinkableInvoices`. Eylemler: `addStockTransfer` (yönetici), `addStockEntries.invoiceId` (yönetici), `voidStockEntry` çifti kapatır,
+`saveStockLedgerKip`. Ekranlar: Mal girişi (Transfer türü, fatura seçimi, `?fatura=`), Eldeki stok (kip rozeti, `elle` bağlantısı),
+Şubeler › Stok kipi. Testler `tests/stok-defteri-transfer.test.ts`, `tests/stok-defteri-transfer-db.test.ts`.
+
 ## L6-b (4 Aralık 2026): CI'da personel sızıntı taraması (dal l6b-sizinti-ci)
 
 #342'nin (l7-l5-kucukler) dalından; sürüm artmaz. CI'da `next build`'den sonra `npx tsx scripts/ci/personel-sizinti-ci.ts`

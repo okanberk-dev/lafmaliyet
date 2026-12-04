@@ -268,8 +268,8 @@ test("ayar grubu: şubenin kendisinin ('aynı' yok), şifresiz alan yok, bozuk k
   assert.deepEqual(STOCK_LEDGER_GROUP.read({}, {}).invoiceToStock, []);
   assert.deepEqual(STOCK_LEDGER_GROUP.read({ invoiceToStock: "bozuk" }, {}).invoiceToStock, []);
   assert.deepEqual(STOCK_LEDGER_GROUP.read({ invoiceToStock: [{ from: "2026-12-05", on: false }] }, {}).invoiceToStock, [{ from: "2026-12-05", on: false }]);
-  assert.equal(STOCK_LEDGER_GROUP.summary({ invoiceToStock: [] }), "açık (varsayılan)");
-  assert.equal(STOCK_LEDGER_GROUP.summary({ invoiceToStock: [{ from: "2026-12-05", on: false }] }), "kapalı");
+  assert.equal(STOCK_LEDGER_GROUP.summary({ invoiceToStock: [], kip: null }), "açık (varsayılan)");
+  assert.equal(STOCK_LEDGER_GROUP.summary({ invoiceToStock: [{ from: "2026-12-05", on: false }], kip: null }), "kapalı");
 });
 
 // ---------------------------------------------------------------- (6) Geçmiş dönem raporu: saf çekirdek

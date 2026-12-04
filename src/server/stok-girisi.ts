@@ -1,9 +1,16 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
+
+import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
+import { businessDate } from "@/lib/cash-report";
+import { GOODS_CATEGORIES } from "@/lib/constants";
+import { addDays } from "@/lib/reminders";
 import { dateTR, num } from "@/lib/format";
-import { baseQtyOf, entryUnits, type StockEntryKind } from "@/lib/stok-defteri/mal-girisi";
+import { baseQtyOf, entryUnits, type EntryFormKind } from "@/lib/stok-defteri/mal-girisi";
+import { resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
@@ -38,31 +45,23 @@ class PartialRepeat extends Error {}
 
 export type WriteEntriesResult =
   | { ok: true; count: number; repeated: boolean; names: string[] }
-  | { ok: false; field: "gun" | "malzeme" | "birim"; message: string };
+  | { ok: false; field: "gun" | "malzeme" | "birim" | "fatura" | "sube"; message: string };
 
-export async function writeStockEntries(a: {
-  branchId: string;
-  date: string;
-  kind: StockEntryKind;
-  lines: readonly EntryLineIn[];
-  supplier: string | null;
-  note: string | null;
-  clientKey: string | null;
-  source: "panel" | "kasa" | "uzaktan" | "asistan";
-  createdBy: number | null;
-  createdByName: string;
-  db?: DB;
-}): Promise<WriteEntriesResult> {
-  const db = a.db ?? getDb();
-  if (await stockEntryRepeated(db, a.clientKey)) return { ok: true, count: a.lines.length, repeated: true, names: [] };
-  // Açık stok dönemi varsa başından önceye yazılmaz (kayıt defterde görünmez, sayılmış dönemi sessizce değiştirirdi)
+type Ing = { id: number; name: string; unit: string; countUnit: string | null; active: boolean };
+
+/** Şubenin açık stok döneminin başından önceye yazılmaz; ihlal iletisi ya da null */
+async function periodIssue(db: DB, branchId: string, date: string, label?: string): Promise<string | null> {
   const [open] = await db
     .select({ startsOn: s.stockLedgerPeriods.startsOn })
     .from(s.stockLedgerPeriods)
-    .where(and(eq(s.stockLedgerPeriods.branchId, a.branchId), eq(s.stockLedgerPeriods.status, "acik")))
+    .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.status, "acik")))
     .limit(1);
-  if (open && a.date < open.startsOn) return { ok: false, field: "gun", message: `Sürekli stok ${dateTR(open.startsOn)} gününden açık; daha önceye yazılmaz` };
-  const ids = [...new Set(a.lines.map((l) => l.ingredientId))];
+  return open && date < open.startsOn ? `${label ? `${label}: s` : "S"}ürekli stok ${dateTR(open.startsOn)} gününden açık; daha önceye yazılmaz` : null;
+}
+
+/** Satırların malzemesi, etkinliği, birimi ve çarpanı (sunucuda malzemeden); sorun yoksa malzemeler */
+async function linesIssue(db: DB, lines: readonly EntryLineIn[]): Promise<{ ok: true; byId: Map<number, Ing> } | { ok: false; field: "malzeme" | "birim"; message: string }> {
+  const ids = [...new Set(lines.map((l) => l.ingredientId))];
   const known = await db
     .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, active: s.ingredients.active })
     .from(s.ingredients)
@@ -72,9 +71,64 @@ export async function writeStockEntries(a: {
   const passive = known.find((k) => !k.active);
   if (passive) return { ok: false, field: "malzeme", message: `${passive.name} kullanımdan kaldırılmış; sayfayı yenileyin` };
   // Birim ve çarpan sunucuda malzemeden: sayım birimi ya da malzemenin kendi birimi (çarpan 1)
-  for (const l of a.lines) {
+  for (const l of lines) {
     const ing = byId.get(l.ingredientId)!;
     if (!entryUnits(ing).some((u) => u.unit === l.unit && Math.abs(u.factor - l.factor) < 1e-9)) return { ok: false, field: "birim", message: `${ing.name}: birim değişmiş; sayfayı yenileyin` };
+  }
+  return { ok: true, byId };
+}
+
+/**
+ * Mal girişinin bağlanabileceği fatura (§8.4): şubenin elle girilmiş, mal alışı kategorisindeki, kalemi olmayan faturası.
+ * Sorun yoksa null
+ */
+export async function linkableInvoiceIssue(db: DB, branchId: string, invoiceId: number): Promise<string | null> {
+  const inv = s.invoices;
+  const [row] = await db
+    .select({
+      id: inv.id,
+      branchId: inv.branchId,
+      source: inv.source,
+      category: inv.category,
+      lines: sql<number>`(select count(*) from ${s.parasutBillLines} where ${s.parasutBillLines.invoiceId} = ${inv.id})`.mapWith(Number),
+    })
+    .from(inv)
+    .where(eq(inv.id, invoiceId))
+    .limit(1);
+  if (!row) return "Fatura bulunamadı; sayfayı yenileyin";
+  if (row.branchId !== branchId) return "Fatura bu şubenin değil";
+  if (row.source !== "manual" || !GOODS_CATEGORIES.includes(row.category)) return "Yalnız elle girilmiş mal alışı faturasına bağlanır";
+  if (row.lines > 0) return "Bu faturanın kalemleri zaten geldi: stoğa kalemleriyle girer, mal girişi gerekmez";
+  return null;
+}
+
+export async function writeStockEntries(a: {
+  branchId: string;
+  date: string;
+  kind: EntryFormKind;
+  lines: readonly EntryLineIn[];
+  supplier: string | null;
+  note: string | null;
+  clientKey: string | null;
+  source: "panel" | "kasa" | "uzaktan" | "asistan";
+  createdBy: number | null;
+  createdByName: string;
+  /** Elle girilmiş (kalemsiz) faturaya bağlama (yalnız mal girişi; §8.4) */
+  invoiceId?: number | null;
+  db?: DB;
+}): Promise<WriteEntriesResult> {
+  const db = a.db ?? getDb();
+  if (await stockEntryRepeated(db, a.clientKey)) return { ok: true, count: a.lines.length, repeated: true, names: [] };
+  // Açık stok dönemi varsa başından önceye yazılmaz (kayıt defterde görünmez, sayılmış dönemi sessizce değiştirirdi)
+  const early = await periodIssue(db, a.branchId, a.date);
+  if (early) return { ok: false, field: "gun", message: early };
+  const checked = await linesIssue(db, a.lines);
+  if (!checked.ok) return checked;
+  const { byId } = checked;
+  const invoiceId = a.kind === "giris" ? (a.invoiceId ?? null) : null;
+  if (invoiceId !== null) {
+    const issue = await linkableInvoiceIssue(db, a.branchId, invoiceId);
+    if (issue) return { ok: false, field: "fatura", message: issue };
   }
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
   const out = await db
@@ -104,6 +158,7 @@ export async function writeStockEntries(a: {
           clientKey: keyOf(i),
           createdBy: a.createdBy,
           createdByName: a.createdByName,
+          invoiceId,
         })),
       )
       .onConflictDoNothing({ target: s.stockEntries.clientKey })
@@ -123,4 +178,82 @@ export async function writeStockEntries(a: {
 /** İşlem geçmişinin satırı: "8 Aralık: Süt 2 LT, Kahve 1 KG ve 3 kalem daha · not" */
 export function entryLogText(date: string, names: readonly string[], note: string | null): string {
   return `${date}: ${names.slice(0, 6).join(", ")}${names.length > 6 ? ` ve ${names.length - 6} kalem daha` : ""}${note ? ` · ${note}` : ""}`;
+}
+
+/**
+ * Şubeler arası transfer (ST1-4c; tasarım §9.3): her satır için çift kayıt, çıkan şubede eksi, giren şubede artı, çiftin
+ * ortak `transfer_key`'i (transferin kimliği + satır sırası). Tutar yok: giren şubeye çıkan şubenin FIFO maliyetiyle girer (okuyucu). İki şubenin de açık döneminin
+ * başından önceye yazılmaz. Tekrar anahtarı mal girişindeki gibi (`anahtar:0` ilk satırın çıkışı). Yetki çağıranın işidir
+ * (yalnız yönetici).
+ */
+export async function writeStockTransfer(a: {
+  fromBranchId: string;
+  toBranchId: string;
+  date: string;
+  lines: readonly EntryLineIn[];
+  note: string | null;
+  clientKey: string | null;
+  createdBy: number | null;
+  createdByName: string;
+  db?: DB;
+}): Promise<WriteEntriesResult> {
+  const db = a.db ?? getDb();
+  if (a.fromBranchId === a.toBranchId) return { ok: false, field: "sube", message: "Çıkan ve giren şube aynı olamaz" };
+  if (await stockEntryRepeated(db, a.clientKey)) return { ok: true, count: a.lines.length, repeated: true, names: [] };
+  const branchNames = new Map((await db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches).where(inArray(s.branches.id, [a.fromBranchId, a.toBranchId]))).map((b) => [b.id, b.name]));
+  for (const b of [a.fromBranchId, a.toBranchId]) {
+    const early = await periodIssue(db, b, a.date, branchNames.get(b) ?? b);
+    if (early) return { ok: false, field: "gun", message: early };
+  }
+  const checked = await linesIssue(db, a.lines);
+  if (!checked.ok) return checked;
+  const { byId } = checked;
+  const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
+  const out = await db
+    .transaction(async (tx) => {
+      if (a.clientKey) {
+        const [hit] = await tx.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.clientKey, keyOf(0)!)).limit(1);
+        if (hit) return { repeated: true };
+      }
+      // Satır başına bir anahtar: çıkış ve girişi birebir eşler (aynı malzeme iki satırda olsa da), iptal ikisini kapatır
+      const transferId = randomUUID();
+      const base = { date: a.date, kind: "transfer" as const, note: a.note, source: "panel" as const, createdBy: a.createdBy, createdByName: a.createdByName };
+      const rows = await tx
+        .insert(s.stockEntries)
+        .values(
+          a.lines.flatMap((l, i) => {
+            const qty = baseQtyOf(l);
+            const line = { ...base, transferKey: `${transferId}:${i}`, ingredientId: l.ingredientId, enteredQty: l.qty, enteredUnit: l.unit, factor: l.factor, amount: null };
+            return [
+              { ...line, branchId: a.fromBranchId, qty: -qty, clientKey: keyOf(2 * i) },
+              { ...line, branchId: a.toBranchId, qty, clientKey: keyOf(2 * i + 1) },
+            ];
+          }),
+        )
+        .onConflictDoNothing({ target: s.stockEntries.clientKey })
+        .returning({ id: s.stockEntries.id });
+      if (rows.length > 0 && rows.length < a.lines.length * 2) throw new PartialRepeat();
+      return { repeated: rows.length === 0 };
+    })
+    .catch((e: unknown) => {
+      if (e instanceof PartialRepeat) return { repeated: true };
+      throw e;
+    });
+  const names = a.lines.map((l) => `${byId.get(l.ingredientId)!.name} ${num(l.qty)} ${l.unit}`);
+  return { ok: true, count: a.lines.length, repeated: out.repeated, names };
+}
+
+/**
+ * Mal girişi formunun (panel ve kasa) "faturalı mal burada yeniden girilmez" uyarısı gösterilsin mi: şubenin stok kipi
+ * seçildiyse ondan (faturalı: evet, faturasız: hayır; ST1-4c, §9.1), seçilmediyse şubeye son 62 günde fatura geldiyse
+ */
+export async function entryInvoiceWarning(db: DB, branchId: string, now: Date = new Date()): Promise<boolean> {
+  const { value } = await resolveBranchSetting(STOCK_LEDGER_GROUP, branchId, db);
+  if (value.kip) return value.kip === "faturali";
+  const [inv] = await db
+    .select({ id: s.invoices.id })
+    .from(s.invoices)
+    .where(and(eq(s.invoices.branchId, branchId), gte(s.invoices.date, addDays(businessDate(now), -62))))
+    .limit(1);
+  return !!inv;
 }

@@ -12,6 +12,7 @@ import { recipeQty } from "@/lib/stock-estimate";
 import {
   buildPeriodReport,
   consumptionMoves,
+  invoiceIdOfRef,
   invoiceMoves,
   mergeMoves,
   monthConsumption,
@@ -101,8 +102,15 @@ export async function loadPeriodReport(branchId: string, to: string | null = nul
     );
   }
 
-  // ST1-4: dönemde elle girilen mal girişleri ve düzeltmeler de deftere girer
-  const moves = mergeMoves(invoiceMoves(rows).moves, consumptionMoves(consumption, endsOn), await loadEntryMoves(branchId, startsOn, endsOn, db));
+  // ST1-4: dönemde elle girilen mal girişleri, düzeltmeler ve transferler de deftere girer. Kalemleri girmiş faturaya bağlı mal
+  // girişi yok sayılır (§8.4); gelen transfer bu raporda son alış fiyatıyla (tahmini) değerlenir, miktar aynıdır
+  const invoiced = invoiceMoves(rows);
+  const lineInvoices = new Set<number>();
+  for (const list of invoiced.moves.values()) for (const m of list) {
+    const id = invoiceIdOfRef(m.ref);
+    if (id !== null) lineInvoices.add(id);
+  }
+  const moves = mergeMoves(invoiced.moves, consumptionMoves(consumption, endsOn), await loadEntryMoves(branchId, startsOn, endsOn, db, { lineInvoices }));
   const units = new Map<number, Unit>(ds.ingredients.map((i) => [i.id, i.unit]));
   const report = buildPeriodReport({
     opening: periodOpening(model.stockSheet(pick.from), model.stockSheet(pick.to), startsOn),

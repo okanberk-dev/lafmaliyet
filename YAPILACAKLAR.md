@@ -11,6 +11,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-4c: transfer, elle faturaya bağlama, faturalı / faturasız kip** (4 Aralık; dal `st1-4c-transfer`, #343'ün üstünde; sürüm 0.41.0;
+  göç 0119 yalnız ekleme): Mal girişi'nde yöneticiye Transfer (çift satır, `transfer_key`; çıkan FIFO, giren çıkanın FIFO
+  maliyetiyle; iptal ikisini kapatır), mal girişinin kalemsiz elle faturaya bağlanması (`invoice_id`; kalemler gelince bağlı giriş
+  düşer, `elle` bekleyeninden çıkar), şube ayarı `stok.defter.kip` (eksi bakiyenin dili, mal girişi / kasa `faturali` uyarısı).
+  Gelir-gider değişmez ([docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §10b). Kalan küçük: formun "aynı gün + aynı malzemede fatura
+  kalemi var" uyarısı. Kasa payı: kasadaki `faturali` uyarısının gösterimi (alan aynı; değeri artık kipten).
 - **L6-b: CI'da personel sızıntı taraması** (4 Aralık; dal `l6b-sizinti-ci`, #342'nin üstünde; sürüm artmaz): "Tip · Lint · Test · Derleme"
   işine derlemeden sonra "Personel sızıntı taraması" adımı. `scripts/ci/personel-sizinti-ci.ts` aynı Postgres'te geçici `sizinti`
   veritabanını kurar (migration'lar, başlangıç verisi), personel hesabı ve imzalı oturum çerezi üretir, derlemeyi `next start` ile ayrı

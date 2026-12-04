@@ -156,7 +156,8 @@ export const PENDING_ENTRY_ACTION: Record<PendingEntryKind, { href: string; labe
   "sube-yok": { href: "/panel/faturalar?sube=hepsi#subesiz", label: "Faturanın şubesini seç" },
   carpan: { href: "/panel/parasut", label: "Paraşüt › fiyat onayı" },
   okunmadi: { href: "/panel/parasut", label: "Paraşüt › kalemleri oku" },
-  elle: { href: "/panel/faturalar#fatura-listesi", label: "Faturalar" },
+  // Kalemleri mal girişiyle girilir, giriş faturaya bağlanır (ST1-4c, §8.4; ekran `?fatura=<kimlik>` ile faturayı seçili açar)
+  elle: { href: "/panel/sayim/mal-girisi", label: "Mal girişiyle kalemlerini gir" },
   birim: { href: "/panel/parasut", label: "Paraşüt › bağlantılar" },
   gec: null,
 };

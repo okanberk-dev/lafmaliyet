@@ -7,6 +7,11 @@
  * - Düzeltme ± miktardır, nedeni zorunludur, yalnız yönetici. Eksi düzeltme FIFO ile düşer; artı düzeltme son alış
  *   fiyatıyla girer (tahmini). Düzeltme sayım değildir: dönemi kapatmaz.
  * - Silme yok, iptal var (yönetici, nedenle): iptal edilen satır deftere girmez.
+ * - Transfer (ST1-4c, §9.3; yalnız yönetici): şubeden şubeye, çift satır (çıkan eksi, giren artı, ortak `transfer_key`).
+ *   Çıkan şubeden FIFO ile düşer; giren şubeye çıkan şubenin o çıkıştaki FIFO birim maliyetiyle girer (bulunamazsa son alış
+ *   fiyatıyla, tahmini). İptal iki satırı birlikte kapatır.
+ * - Elle faturaya bağlama (ST1-4c, §8.4): mal girişi kalemsiz elle girilmiş bir faturaya bağlanabilir; faturanın kalemleri
+ *   sonradan deftere girerse (Paraşüt'e bağlandı) bağlı giriş yok sayılır, mal iki kez sayılmaz.
  * - Gelir-gider mal maliyeti değişmez: bu kayıtlar yalnız stok defterini besler.
  */
 import { z } from "zod";
@@ -16,10 +21,13 @@ import type { Unit } from "@/lib/calc/types";
 import { displayUnit, toBaseQty } from "./birim";
 import type { LedgerMoveInput } from "./turler";
 
-export const STOCK_ENTRY_KINDS = ["giris", "duzeltme"] as const;
+export const STOCK_ENTRY_KINDS = ["giris", "duzeltme", "transfer"] as const;
 export type StockEntryKind = (typeof STOCK_ENTRY_KINDS)[number];
+/** Mal girişi formunun türleri (transferin kendi eylemi var: iki şube) */
+export const ENTRY_FORM_KINDS = ["giris", "duzeltme"] as const;
+export type EntryFormKind = (typeof ENTRY_FORM_KINDS)[number];
 
-export const STOCK_ENTRY_LABEL: Record<StockEntryKind, string> = { giris: "Mal girişi", duzeltme: "Düzeltme" };
+export const STOCK_ENTRY_LABEL: Record<StockEntryKind, string> = { giris: "Mal girişi", duzeltme: "Düzeltme", transfer: "Transfer" };
 
 /** Ekran yolu: Stok sayımı › Mal girişi */
 export const STOCK_ENTRY_PATH = "/panel/sayim/mal-girisi";
@@ -47,11 +55,19 @@ export const stockEntryLineSchema = z.object({
 });
 export type StockEntryLineInput = z.input<typeof stockEntryLineSchema>;
 
-/** Satırın denetimi: mal girişi artı miktar, düzeltmede tutar yok (artı düzeltme son alış fiyatıyla) */
+/** Satırın denetimi: mal girişi ve transfer artı miktar; düzeltmede ve transferde tutar yok (son alış fiyatı ya da FIFO) */
 export function entryLineIssue(kind: StockEntryKind, line: { qty: number; amount?: number | null }): string | null {
   if (kind === "giris" && !(line.qty > 0)) return "Mal girişinde miktar sıfırdan büyük olmalı";
-  if (kind === "duzeltme" && line.amount !== null && line.amount !== undefined) return "Düzeltmeye tutar yazılmaz: artı düzeltme son alış fiyatıyla girer";
+  if (kind === "transfer" && !(line.qty > 0)) return "Transferde miktar sıfırdan büyük olmalı";
+  const amount = line.amount !== null && line.amount !== undefined;
+  if (kind === "duzeltme" && amount) return "Düzeltmeye tutar yazılmaz: artı düzeltme son alış fiyatıyla girer";
+  if (kind === "transfer" && amount) return "Transfere tutar yazılmaz: mal çıkan şubenin maliyetiyle geçer";
   return null;
+}
+
+/** Transferin denetimi: iki ayrı şube */
+export function transferIssue(from: string, to: string): string | null {
+  return from === to ? "Çıkan ve giren şube aynı olamaz" : null;
 }
 
 /**
@@ -73,6 +89,19 @@ export interface StockEntryRow {
   qty: number;
   amount: number | null;
   voidedAt: Date | string | null;
+  /** Bağlandığı elle girilmiş fatura (yalnız mal girişinde) */
+  invoiceId?: number | null;
+}
+
+/** Defter hareketlerinin ek girdileri */
+export interface EntryMoveOptions {
+  /**
+   * Gelen transfer satırının (kimliği) birim maliyeti: çıkan şubenin o çıkıştaki FIFO maliyeti (transferCostsFrom). Yoksa
+   * satır son alış fiyatıyla, tahmini girer
+   */
+  transferCosts?: ReadonlyMap<number, number>;
+  /** Kalemleri deftere girmiş faturalar: bunlara bağlı mal girişi yok sayılır (§8.4, supersedeManual) */
+  lineInvoices?: ReadonlySet<number>;
 }
 
 /** Girilen satırın saklanacak miktarı: malzemenin kendi biriminde (çarpanla) */
@@ -85,13 +114,23 @@ export function baseQtyOf(line: { qty: number; factor: number }): number {
  * maliyeti tutar ÷ miktar; tutarsız giriş ve artı düzeltme birim maliyetsiz ve tahmini (`withEntryCosts` son alış
  * fiyatını yürüyüşten önce yazar). Eksi düzeltme çıkıştır (FIFO).
  */
-export function entryMoves(rows: readonly StockEntryRow[], startsOn: string, to: string): Map<number, LedgerMoveInput[]> {
+export function entryMoves(rows: readonly StockEntryRow[], startsOn: string, to: string, opts: EntryMoveOptions = {}): Map<number, LedgerMoveInput[]> {
   const out = new Map<number, LedgerMoveInput[]>();
   for (const r of rows) {
     if (r.voidedAt || r.date < startsOn || r.date > to || !(Math.abs(r.qty) > 0)) continue;
     const ref = entryRef(r.id);
     let move: LedgerMoveInput;
-    if (r.kind === "giris") {
+    if (r.kind === "transfer") {
+      const cost = opts.transferCosts?.get(r.id);
+      move =
+        r.qty < 0
+          ? { date: r.date, kind: "transfer_cikis", qty: r.qty, ref }
+          : cost !== undefined && Number.isFinite(cost) && cost >= 0
+            ? { date: r.date, kind: "transfer_giris", qty: r.qty, unitCost: cost, ref }
+            : { date: r.date, kind: "transfer_giris", qty: r.qty, ref, estimated: true };
+    } else if (r.kind === "giris") {
+      // Faturasının kalemleri geldiyse kalemler esastır (§8.4)
+      if (r.invoiceId && opts.lineInvoices?.has(r.invoiceId)) continue;
       if (!(r.qty > 0)) continue;
       move = r.amount !== null && r.amount !== undefined ? { date: r.date, kind: "giris", qty: r.qty, unitCost: r.amount / r.qty, ref } : { date: r.date, kind: "giris", qty: r.qty, ref, estimated: true };
     } else {
@@ -119,4 +158,42 @@ export function withEntryCosts(moves: readonly LedgerMoveInput[], fallback: numb
     else last = m.unitCost;
   }
   return moves.map((m, i) => (filled.has(i) ? { ...m, unitCost: filled.get(i)! } : m));
+}
+
+/**
+ * Gelen transfer satırlarının birim maliyeti (§9.3): çıkan şubenin yürüyüşündeki eş çıkış hareketinin FIFO değeri ÷ miktarı.
+ * `pairs`: gelen satır kimliği → çıkan satır kimliği; `outMoves`: çıkan şubenin yürüyüşten çıkmış hareketleri (ref, qty,
+ * value). Bulunamayan (çıkan şubede açık dönem yok, malzeme izlenmiyor) satır listede olmaz: son alış fiyatıyla girer
+ */
+export function transferCostsFrom(pairs: ReadonlyMap<number, number>, outMoves: Iterable<{ ref?: string | null; qty: number; value: number }>): Map<number, number> {
+  const byRef = new Map<string, { qty: number; value: number }>();
+  for (const m of outMoves) if (m.ref && m.qty < 0) byRef.set(m.ref, m);
+  const out = new Map<number, number>();
+  for (const [inId, outId] of pairs) {
+    const m = byRef.get(entryRef(outId));
+    if (m && Math.abs(m.qty) > 0 && Number.isFinite(m.value)) out.set(inId, m.value / m.qty);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Şubenin stok kipi (§9.1)
+
+/**
+ * Şubenin sürekli stok kipi (şube ayarı `stok.defter.kip`): **faturalı** şubede girişler faturadan gelir, eksi bakiye "faturası
+ * gelmemiş olabilir" (kırmızı); **faturasız** şubede girişler mal girişi ve transferden, eksi bakiye "giriş kaydı yok" (gri).
+ * Kip yalnız uyarıların dilini değiştirir; hesap aynıdır. Seçilmemişse şubenin fatura bağlantısından: bağlıysa faturalı
+ */
+export const STOCK_LEDGER_KIPS = ["faturali", "faturasiz"] as const;
+export type StockLedgerKip = (typeof STOCK_LEDGER_KIPS)[number];
+export const STOCK_LEDGER_KIP_LABEL: Record<StockLedgerKip, string> = { faturali: "Faturalı", faturasiz: "Faturasız" };
+
+export function effectiveKip(kip: StockLedgerKip | null | undefined, invoicesLinked: boolean): StockLedgerKip {
+  return kip ?? (invoicesLinked ? "faturali" : "faturasiz");
+}
+
+/** Eksi bakiyenin rozeti ve açıklaması, kipe göre */
+export function negativeBalanceBadge(kip: StockLedgerKip): { tone: "red" | "gray"; label: string; title: string } {
+  return kip === "faturali"
+    ? { tone: "red", label: "Eksi", title: "Faturası gelmemiş olabilir: Bekleyen girişlere bakın" }
+    : { tone: "gray", label: "Eksi", title: "Giriş kaydı yok: gelen malı Mal girişi'nden ya da transferle yazın" };
 }
