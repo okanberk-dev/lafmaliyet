@@ -1,5 +1,7 @@
 # Critique of the second batch (kontrol, komisyon, fotograf, siparis, mcp, tahmin, doluluk, haftalik)
 
+> **Tarihçe (4 Aralık 2026):** bu belge Ekim 2026 (ikinci parti planları) durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+
 Base: `claude/kalan-isler` = main 099dc8a + `docs/planlar` (c23fe72). I read the eight plans in full, plus BRIEF2,
 KALAN-ISLER, DIGER-OTURUM, CRITIQUE (R1–R7 stay in force), ekle and the batch-1 plans they build on (today, ops,
 insight, kdv, kasa, menu, pricing, vkn), and checked their claims against the code, the ops-backup and vkn worktrees

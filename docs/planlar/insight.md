@@ -1,5 +1,7 @@
 # Öneri 8 + 9: Zam etkisi (TL/ay) ve 6 haftalık nakit planı
 
+> **Tarihçe (4 Aralık 2026):** bu belge 23 Ekim 2026 durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+
 Grup: **insight** · Depo: `/home/user/lafmaliyet` (dal `claude/oneriler` = main) · Şema değişikliği: **yok**
 
 Uygulamadan önce okunacaklar: `AGENTS.md` (bu Next.js farklı), `node_modules/next/dist/docs/01-app/03-api-reference/04-functions/refresh.md`

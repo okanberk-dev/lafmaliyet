@@ -20,6 +20,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   puanlama, sentez (var olan uyarlayıcı kataloğu → işlem sözleşmesi: resolve, dryRun, apply, verify, undo), para etkili fark, çok adımlı plan ve
   telafi, netleştirme, öneri modu, kalıcı izinler, hafıza, değerlendirme seti, 9 dalga. **Sahibe soru (önerilenle yürür):** "toplu işlem asla"
   kuralı tek kart + tam fark + tek Geri al koşuluyla açılsın mı (öneri: evet). İlk kod dalgası AS1-1 (sözleşme çekirdeği), sonra vardiya haftası.
+- **L9 küçükleri** (4 Aralık; dal `l9-kucukler`; sürüm artmaz, görünür değişiklik yok): dokuz bayat plan belgesine tarihçe notu
+  (SADELESTIRME B), Bugün kartında satış tahmininin ölü satır dalları kaldırıldı (A1'in ilk parçası). İlerleme ve kalanlar
+  [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
 - **AS1-1: Asistan 2 sözleşme çekirdeği** (4 Aralık; dal `as1-1-sozlesme`; 0.39.0; göç yok): işlem sözleşmesinin tek kaynaklı üst
   bilgisi (`src/lib/assistant/op-contract.ts`: risk, kapsam, roller, eylem, geri alma, para etkisi), kayıt (`src/server/assistant-ops/contract.ts`,
   yalnız onay tarafı), kartta "Para etkisi" (vardiya hariç), tek Geri al çekirdeği (`src/lib/assistant/plan-steps.ts`: telafi, ters sırayla geri al,

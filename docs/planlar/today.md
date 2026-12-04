@@ -1,5 +1,7 @@
 # Öneri 13 · "Bugün" ekranı ve telefonda alt menüde Kasa
 
+> **Tarihçe (4 Aralık 2026):** bu belge 23 Ekim 2026 durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+
 ## 1. Amaç
 
 Yönetici ve personel, panel açıldığında "bugün ne yapmam gerekiyor, ne bitti" sorusunun cevabını tek ekranda görür.
