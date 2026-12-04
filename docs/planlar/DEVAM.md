@@ -9,6 +9,16 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L7 (4 Aralık 2026): dönem kapanışı genişledi (dal l7-donem-kapanisi-genis)
+
+KALANLAR §4.7 L7. Kilit panel eylemlerinde (`src/server/actions/stock.ts`, `sales.ts`, `cash-report.ts`, `closed-days.ts`), çekirdekte değil:
+kasanın ucu (`/api/pos/gun`, `src/server/cash/report-store.ts`) kilide bağlı kalmasın diye. Satır eşleştirmesinin "aynı adlı
+satırlara da uygula"sı yalnız aynı ay ve şubedeki satırları günceller (`writeMatch`), kilit o ayı denetler. Test
+`tests/donem-kapanisi-genis-db.test.ts`.
+Bağımsız inceleme (DÜZELT) düzeltildi: kilit atlayan yollar kapandı (Onaylar › Kasa'nın üç önerisi ve onayı, personelin ek
+kalemleri, "kalanları 0 say" ve geri alması, Satışlar'dan ürün açma, Özel günler'in kapalı gün ekleme/silmesi); dönemi yeniden
+açma testi eklendi. Kalan küçük: kilit yazım işleminin dışında (kapanış tam yazım anında olursa arada geçebilir; olasılık düşük).
+
 ## ST1-4a (4 Aralık 2026): faturasız mal girişi ve düzeltme (dal st1-4-mal-girisi)
 
 Tasarım [surekli-stok.md](surekli-stok.md) §9.2, §9.4; kullanıcı belgesi [docs/STOK-DEFTERI.md](../STOK-DEFTERI.md) §10a; göç 0118.

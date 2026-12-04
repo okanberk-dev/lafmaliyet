@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L7: dönem kapanışı genişledi** (4 Aralık; dal `l7-donem-kapanisi-genis`; sürüm 0.33.0; göç yok): kapalı aya panelden stok sayımı, Satışlar ay
+  bilgisi ve satırları (eşleştirme dahil), kasa raporu (yazma, silme, sayım kilidi, banka POS'u, ÖKC) ve kapalı gün işareti / bildirimi / onayı
+  reddedilir (`assertMonthOpen`); kasanın imzalı gün paketi kabul edilir ([docs/DONEM-KAPANISI.md](docs/DONEM-KAPANISI.md) §2a).
 - **ST1-4b: kasadan mal girişinin panel uçları** (4 Aralık; dal `st1-4b-kasa-ucu`, #332'nin üstünde; sürüm artmaz: kasa tarafı gelene dek
   görünür değişiklik yok; göç yok): `GET /api/panel/pos/stok/malzemeler` (fiyatsız) ve `POST /api/panel/pos/stok/giris` (imzalı, şube denetimli,
   tutar alınmaz, `anahtar` tekrarı tek kayıt, dakikada 12); panelin eylemiyle ortak yazım çekirdeği `src/server/stok-girisi.ts`

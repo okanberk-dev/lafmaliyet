@@ -14,6 +14,7 @@ import { areaScope, formCountBranch, withBranchScope } from "@/server/branch-sco
 import { listBranches } from "@/server/branches";
 import { countItemSchema, createCountItem } from "@/server/data/count-item";
 import { lockExtras } from "@/server/data/stock-extras";
+import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 
 import { countLogDetail, planStaffExtras, staffCountIssue } from "./logic";
@@ -63,6 +64,7 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
     // Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (sayim/logic.ts staffCountIssue)
     const monthIssue = staffCountIssue(me.role, m);
     if (monthIssue) throw new UserError(monthIssue);
+    await assertMonthOpen(m);
     const data = z
       .array(z.object({ name: zText("Kalem adı", 120), unit: zText("Birim", 20), qty: z.number().finite().min(0, "Miktar negatif olamaz") }))
       .max(100)

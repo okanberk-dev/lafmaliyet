@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.36.0 (4 Aralık 2026)
+
+**Dönem kapanışı daha geniş**
+- Bir ayı Ayarlar › Dönem kapanışı'ndan kapattığınızda artık o aya stok sayımı, Satışlar'daki ay bilgisi ve satış satırları, kasa raporu ve "Kafe kapalıydı" işareti de panelden değiştirilemez (önceden yalnız faturalar ve harcamalar kilitliydi). Değiştirmek gerekirse dönemi aynı yerden açarsınız. Kasanın gönderdiği gün sonu raporları her zamanki gibi kabul edilir.
+
 ## 0.35.0 (4 Aralık 2026)
 
 **Stok: faturasız mal girişi**
