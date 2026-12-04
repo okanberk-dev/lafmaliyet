@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 6 (4 Aralık 2026): tek kaynak, bit düzeyinde aynı (dal ex1-pr6-tek-kaynak)
+
+Plan `~/Downloads/lafmaliyet-ekler/ex1-plan.md` §3 PR 6. Rakam değişmez: eski kopyaların formülleri
+`tests/ex1-tek-kaynak.test.ts`'te birebir saklanır ve yenisiyle `assert.equal` (Object.is) karşılaştırılır (1.000 rastgele
+girdi + başlangıç ürünleri; her Gelir-gider satırının yıl toplamı). Planın adı `LEGACY_IMPORT_SOURCE` yerine
+`ESKI_AKTARIM_KAYNAGI` (Paraşüt dosyalarında "legacy" sözcüğü testle yasak). `drizzle-kit generate` göç üretmedi. Sırada
+EX1 PR 11a.
 ## EX1 PR 15 (4 Aralık 2026): tohum kodunun yeri (dal ex1-pr15-tohum-yeri)
 
 Plan `ex1-plan.md` §3 PR 15. `scripts/fire-defaults.ts` (git mv), `scripts/seed.ts` içe aktarma ve yorumu, `docs/DEPLOY.md`

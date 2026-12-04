@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 6: tek kaynak, bit düzeyinde aynı** (4 Aralık; dal `ex1-pr6-tek-kaynak`; rakam değişmez, sürüm artmaz): birim ekonomi
+  `engine.ts › priceEconomics` (priceProduct, toplu fiyat, şube fiyatı ve asistanın fiyat önizlemesi bunu çağırır), Gelir-gider
+  yıl toplamı `pnlYearValue` + `NO_YEAR_TOTAL` (ekran ve çalışma kitabı aynı işlev), fatura kaynağı `INVOICE_SOURCES` /
+  `ESKI_AKTARIM_KAYNAGI` (şema ve doğrulama enum'ları; göç yok), `safeDiv` → `ratioOrZero`. Eşitlik `tests/ex1-tek-kaynak.test.ts`.
 - **EX1 PR 15: tohum ve uyumluluk kodunun yeri** (4 Aralık; dal `ex1-pr15-tohum-yeri`; sürüm artmaz): `fire-defaults.ts`
   `src/lib/`'ten `scripts/`'e (yalnız tohum ve testi kullanıyordu); kullanılmayan `normalizePosName` silindi, tohum eşleştirme
   anahtarını `posMatchKey` ile yazar (yalnız yeni tohumlanan boş veritabanında anahtar biçimi değişir; canlıya etkisi yok).

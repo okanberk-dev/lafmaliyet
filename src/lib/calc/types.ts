@@ -2,6 +2,7 @@
 // Veritabanı satırlarıyla aynı şekle sahiptir ama hiçbir sunucu bağımlılığı yoktur;
 // hem sunucuda hem tarayıcıda (canlı hesap) kullanılabilir.
 
+import type { InvoiceSource } from "../import-labels";
 import type { PayrollSettings } from "../bordro/settings";
 import type { SettingVersion } from "../month-settings";
 import type { SiteSalesMonth } from "../site-sales/schema";
@@ -328,7 +329,7 @@ export interface Invoice {
   unpaid: boolean;
   note: string | null;
   /** Nereden geldi (hesaplarda kullanılmaz) */
-  source?: "manual" | "excel" | "parasut";
+  source?: InvoiceSource;
   /** Paraşüt gider faturası kimliği */
   externalId?: string | null;
   /** Vade (son ödeme) tarihi */

@@ -212,7 +212,7 @@ test("İnceleme B02-D4: dışa aktarımın yıl sütunu, Gelir-gider tablosunun 
   assert.match(note, /Kasım 2026: ciro girilmedi;/);
   // Gelir-gider tablosu: yıl sütunu (totalOf) varsayılan olarak yıl kartlarının aylarından
   const gg = readFileSync(join(root, "src/app/panel/gelir-gider/page.tsx"), "utf8");
-  assert.ok(gg.includes("const totalOf = (key: string, idx: number[] = countedIdx): number | null => {"), "tablo yıl sütunu = yıl kartları");
+  assert.ok(gg.includes("const totalOf = (key: string, idx: number[] = countedIdx): number | null =>"), "tablo yıl sütunu = yıl kartları");
   assert.ok(/yearNote=\{\s+yt\.counted\.length < activeMonths\.length/.test(gg), "toplanmayan ay varsa başlıkta söylenir");
 });
 
