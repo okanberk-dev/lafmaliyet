@@ -1,4 +1,4 @@
-import { ExternalLink, KeyRound } from "lucide-react";
+import { ExternalLink, KeyRound, MonitorDown } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -6,12 +6,17 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { Notice } from "@/components/ui/notice";
+import { kurulumSubesi } from "@/lib/asilpos/kasa-guncelleme";
 import { kasaDurumMetni, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { LISANS_ACIKLAMA, merkezUrl } from "@/lib/yonetim-host";
+import { kasaListesi } from "@/server/asilpos/kasa-guncelleme";
 import { loadKasaDurumlari } from "@/server/asilpos/kasa-durumu";
 import { requireYonetim } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
+
+import { KasaGuncellemeListesi, type KasaSatiri } from "./kasa-guncelleme";
 
 export const metadata: Metadata = { title: "Lisans ve güncelleme" };
 
@@ -19,8 +24,9 @@ const DURUM_TONU: Record<KasaDurumu["durum"], "green" | "blue" | "gray"> = { kur
 
 /**
  * Konsol › Lisans ve güncelleme (docs/planlar/yonetim-konsolu.md › K-A): Merkez'e bağlantı ve kısa açıklama, şubelerin
- * kasa durumu özeti (salt okunur; değişiklikler Şubeler ve kasalar sekmesinde). Merkez'in ekranlarını konsola almak
- * sonraki iş
+ * kasa durumu özeti (salt okunur; değişiklikler Şubeler ve kasalar sekmesinde) ve kasaların güncellemesi (O1: Merkez'in
+ * kasa satırları, "Şimdi güncelle", sürüm sabitleme; AsilPOS Uzaktan'ın imzalı kasa ucuyla, ayrı Suspense: Uzaktan yavaşsa
+ * sayfanın kalanı bekletilmez)
  */
 export default function LisansPage() {
   return (
@@ -32,6 +38,11 @@ export default function LisansPage() {
       <Suspense fallback={<PageSkeleton rows={2} />}>
         <Icerik />
       </Suspense>
+      <div className="mt-5">
+        <Suspense fallback={<PageSkeleton rows={2} />}>
+          <KasaGuncellemeleri />
+        </Suspense>
+      </div>
     </>
   );
 }
@@ -85,5 +96,45 @@ async function Icerik() {
         )}
       </Card>
     </div>
+  );
+}
+
+/**
+ * Kasaların güncellemesi (O1): AsilPOS Merkez'deki kurulumlar, panel şubesiyle şube koduyla eşlenmiş (`sube`); eşleşmeyen
+ * kasa en sonda, düğmesiz. Uzaktan'a ulaşılamazsa yalnız bu kart nedenini söyler
+ */
+async function KasaGuncellemeleri() {
+  await requireYonetim();
+  const [r, subeler] = await Promise.all([kasaListesi(), listBranches(getDb())]);
+  const baslik = (
+    <CardHeader
+      icon={<MonitorDown />}
+      title="Kasaların güncellemesi"
+      description="AsilPOS Merkez'deki kasalar. Şimdi güncelle: kasa yeni sürümü yalnız gün kapalıyken kurar. Sürümü sabitle: kasa seçilen sürümde kalır."
+    />
+  );
+  if (!r.ok) {
+    return (
+      <Card>
+        {baslik}
+        <div className="px-5 pb-5">
+          <Notice tone="warn" size="sm" title="Kasaların listesi alınamadı" text={r.error} />
+        </div>
+      </Card>
+    );
+  }
+  const ad = new Map(subeler.map((b) => [b.id, b.name]));
+  const satirlar: KasaSatiri[] = r.liste.kurulumlar
+    .map((k) => {
+      const id = kurulumSubesi(k, subeler);
+      return { kurulum: k, sube: id ? (ad.get(id) ?? id) : null };
+    })
+    .sort((a, b) => Number(a.sube === null) - Number(b.sube === null) || (a.sube ?? "").localeCompare(b.sube ?? "", "tr") || (b.kurulum.lastSeen ?? 0) - (a.kurulum.lastSeen ?? 0));
+  return (
+    <Card>
+      {baslik}
+      {r.liste.enYeni ? <p className="px-5 pb-3 text-[13px] text-ink-mute">Kanalın son sürümü: {r.liste.enYeni.version}</p> : null}
+      {satirlar.length ? <KasaGuncellemeListesi satirlar={satirlar} enYeni={r.liste.enYeni} surumler={r.liste.surumler} /> : <EmptyState title="AsilPOS Merkez'de kayıtlı kasa yok" />}
+    </Card>
   );
 }

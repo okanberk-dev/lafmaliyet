@@ -1604,6 +1604,31 @@ kurmuyorsa Uzaktan › Merkez'de güncelleme modu "otomatik" ya da "Şimdi günc
 "geride" denmez; kanal okunamazsa uyarı yok. Tuzla ve Marina aynı kural. Saf kurallar `src/lib/asilpos/kasa-surum.ts`,
 sunucu `src/server/asilpos/kasa-surum.ts`; testler `tests/kasa-surum.test.ts`, `tests/kasa-surum-db.test.ts`.
 
+### Konsoldan kasa güncellemesi (O1, 4 Aralık 2026)
+
+Yönetim konsolu › Lisans ve güncelleme › **Kasaların güncellemesi**: AsilPOS Merkez'deki kasalar (Merkez'in satırıyla aynı
+bilgiler: sürüm, gün açık / kapalı, Otomatik / Ben gönderince, son görülme, sabit sürüm, menü kipi engeli) ve üç işlem:
+**Şimdi güncelle** (kasa bir sonraki bağlantısında alır, yeni sürümü yalnız gün kapalıyken kurar), **Sürümü sabitle…**
+(güncelleme kanalının son 10 sürümünden; kasa sürümü, menü kipini ve veritabanı uyumunu yeniden denetler) ve
+**Sabitlemeyi kaldır**. Yalnız asıl yönetici, yalnız konsol oturumuyla (`requireAnaAdmin("kasaGuncelleme")`); her işlem
+panelin işlem geçmişine ve Uzaktan › Geçmiş'e ("Asil yönetim paneli" adıyla) yazılır. Lisansı aktif olmayan kasada düğme
+yok (kasa ucu da reddeder).
+
+- **Uç:** AsilPOS Uzaktan'ın `POST /api/uzaktan/panel/kasa` `{ islem: liste | simdi-guncelle | sabitle | sabit-kaldir,
+  kurulum?, build?, at? }` (kasa deposu `api/_panel-kasa.ts`, kasa belgesi `docs/07-UZAKTAN-ERISIM.md` › "Panelin kasa
+  ucu"). Anahtar ve imza menü işaretiyle aynı (`ASILPOS_UZAKTAN_PANEL_SECRET`; `x-laf-timestamp`, `x-laf-signature`;
+  yöntem, yol, sorgu ve gövdenin özeti imzada). İşlem isteğinin imzası kasada tek kullanımlık: her çağrı yeni zaman
+  damgasıyla imzalanır, aynı istek yeniden gönderilmez. 8 saniye zaman aşımı.
+- **Eşleme:** satırdaki `sube` (Merkez'in şube kodunun küçük harflisi) panelin şube kimliğiyle; kodu boş ya da panelde
+  olmayan kasa "Eşleşmemiş kasa" diye düğmesiz listelenir (işlem Merkez'den). İstek her zaman kurulum kimliğiyle gider.
+- **Sabitlemeyi kaldır** ekranın gördüğü sabitlemenin anını (`at`) gönderir: arada yeni sabitleme konduysa kasa ucu
+  reddeder (409 `pin_changed`), liste yenilenir.
+- Uzaktan'a ulaşılamazsa yalnız bu kart nedenini söyler (sayfanın kalanı ayrı Suspense'te). Anahtar, imza ve yanıt
+  günlüğe yazılmaz; günlük satırı `[kasa-guncelleme] <işlem> <durum> <süre>`.
+- Dosyalar: saf `src/lib/asilpos/kasa-guncelleme.ts`, istek `src/server/asilpos/kasa-guncelleme.ts`, eylemler
+  `src/server/actions/kasa-guncelleme.ts`, ekran `src/app/yonetim/(konsol)/lisans/kasa-guncelleme.tsx`; test
+  `tests/kasa-guncelleme.test.ts`.
+
 ## Şube kurulumu (26 Kasım 2026)
 
 Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsun. Akış:

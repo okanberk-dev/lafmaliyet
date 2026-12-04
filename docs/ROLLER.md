@@ -186,6 +186,7 @@ gelirse "Bu iş Yönetim konsolunda yapılır" (`KONSOLDA_YAPILIR`), öteki yön
 | Şubenin ilk personelini (patron, müdür, barista PIN'leri) ayarlamak | `saveBranchStaff`, `createBranch` |
 | Kasa anahtarını değiştirmek ya da silmek | `saveAsilposSecret` |
 | AsilPOS'a geçiş gününü değiştirmek | `saveAsilposSwitchDay` |
+| Kasalara güncelleme göndermek ya da kasanın sürümünü sabitlemek (Konsol › Lisans ve güncelleme) | `kasaSimdiGuncelle`, `kasaSurumuSabitle`, `kasaSabitlemeyiKaldir` |
 | Kasayı gerçek açılışta şubeye bağlamak (kasada Asil yönetim paneli girişi) | `POST /api/asilpos/acilis/giris`, `.../bagla` |
 
 **Kasa açılışı** ([ASILPOS.md › Kasa açılışı](ASILPOS.md#kasa-açılışı-28-kasım-2026)): yeni kasa gerçek kullanıma

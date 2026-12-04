@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.44.0 (4 Aralık 2026)
+
+**Kasaların güncellemesi Yönetim konsolunda**
+- Yönetim konsolu › Lisans ve güncelleme'de yeni "Kasaların güncellemesi" bölümü: her kasanın sürümü, günün açık mı kapalı mı olduğu, son görülme saati ve sabitlenmiş sürümü görünür.
+- "Şimdi güncelle" ile kasaya yeni sürüm istenir; kasa onu yalnız gün kapalıyken kurar. "Sürümü sabitle" ile kasa seçtiğiniz sürümde kalır, "Sabitlemeyi kaldır" ile olağan güncellemeye döner. Artık bunun için AsilPOS Merkez'e girmeniz gerekmez.
+
 ## 0.43.0 (4 Aralık 2026)
 
 **Asistan haftanın vardiyasını tek kartta ayarlıyor**
