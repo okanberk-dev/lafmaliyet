@@ -6,6 +6,9 @@
 // - kasası ModPOS olan şubenin deneme günü hiçbir hesaba girmez;
 // - iki kasa farklı geçiş günleriyle: "Tümü"de satışlar, kasa satırları, komisyon ve ikram her kasanın kendi gününden,
 //   çift sayım yok;
+// - L12 aşama 1: eski adla (eski kasa), yeni adla ve iki kart alanı birden gelen gün sonu Tuzla'da ve Marina'da ayrı ayrı
+//   aynı sonucu verir (yazılan satırlar, Kasa raporu, kasa satırı, komisyon, Pavo kıyası); kütükte kasa kaynağı eski ya
+//   da yeni değerle dursun, aynı; yazılan gönderen ve kasa kaynağı yeni ad;
 // - kurulum kodu şubenin kendi anahtarını verir, başka şubeninkini hiçbir zaman.
 //
 // ASILPOS_SUBE_TEST_DATABASE_URL verilmezse atlanır (ör. postgres://postgres:postgres@localhost:5432/postgres). Test o
@@ -25,7 +28,8 @@ import postgres from "postgres";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders, SIGNATURE_HEADER, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
-import { DURUM_ANAHTARI, ESKI_KASA_KAYNAGI, GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU } from "../src/lib/asilpos/eski-adlar";
+import { DURUM_ANAHTARI, ESKI_KASA_KAYNAGI, GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU, TEL_KAYNAK, TEL_KART_ALANI } from "../src/lib/asilpos/eski-adlar";
+import { pavoDiff, pavoState, pavoView } from "../src/lib/asilpos/bank-pos";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -279,6 +283,112 @@ describe("Çok şubeli AsilPOS: veritabanında", { skip: !SERVER_URL && "ASILPOS
     const { withBranchScope } = await import("../src/server/branch-scope");
     const tuzlaOnly = await withBranchScope("tuzla", () => reports.asilposTillRows(db));
     assert.deepEqual(tuzlaOnly.map((x) => x.zTotal), [8000]);
+  });
+
+  test("L12 aşama 1: eski kasa (eski adlar), yeni adlar ve ikisi birden aynı gün sonunu verir; Tuzla ve Marina ayrı ayrı, kütükte eski ya da yeni değer", async () => {
+    await storeKey("tuzla", KEY_T);
+    await storeSwitch("tuzla", T_SWITCH);
+    const D3 = "2029-06-18";
+    const gun = await import("../src/server/asilpos/gun-sonu");
+    const asilposDay = await import("../src/server/data/asilpos-day");
+    const reports = await import("../src/server/data/cash-reports");
+    const { loadCommissionInput } = await import("../src/server/data/commission");
+    const KART = { [TEL_KART_ALANI]: 990 };
+    const YENI_KART = { asilposCard: 990 };
+    // Gövdenin adları: kaynak (eski kasa eski adı gönderir: Tuzla 0.26.2, Marina 0.33.0) ve Pavo kıyasının kasa kartı
+    const variants = [
+      { ad: "eski adlar (eski kasa)", source: TEL_KAYNAK, kart: KART },
+      { ad: "yeni adlar", source: "asilpos", kart: YENI_KART },
+      { ad: "iki kart alanı, eski kaynak", source: TEL_KAYNAK, kart: { ...KART, ...YENI_KART } },
+      { ad: "iki kart alanı, yeni kaynak", source: "asilpos", kart: { ...KART, ...YENI_KART } },
+    ] as const;
+    const govde = (v: (typeof variants)[number], total: number, moveId: string) => ({
+      ...body(D3, { total }),
+      source: v.source,
+      bankPos: { status: "ok", batchNo: "000278", at: "2029-06-18T21:05:00.000Z", pavoCard: 1000, ...v.kart, diff: null, acquirers: [{ name: "Garanti", count: 3, total: 1000 }], message: null },
+      cashMoves: [{ id: moveId, kind: "harcama", amount: 120, description: "Süt", at: "2029-06-18T10:00:00+03:00", categoryId: null }],
+    });
+    /** Kimlik ve zaman damgası gibi her yazımda değişen alanlar karşılaştırmadan çıkar */
+    const strip = (v: unknown): unknown =>
+      Array.isArray(v)
+        ? v.map(strip)
+        : v instanceof Date
+          ? v.toISOString()
+          : v && typeof v === "object"
+            ? Object.fromEntries(Object.entries(v).filter(([k]) => !["id", "reportId", "createdAt", "updatedAt"].includes(k)).map(([k, x]) => [k, strip(x)]))
+            : v;
+    const clean = async () => {
+      for (const t of ["pos_daily_sales", "pos_day_revisions", "pos_day_reports", "cash_outs", "asilpos_day_ends", "cash_reports", "integration_state"]) await db.execute(sql.raw(`DELETE FROM ${t}`));
+    };
+    const run = async (id: string, key: string, kutuk: string, v: (typeof variants)[number], total: number, moveId: string) => {
+      await clean();
+      await db.execute(sql`UPDATE branches SET pos_source = ${kutuk} WHERE id = ${id}`);
+      branch.forgetPosBranches();
+      const res = await push(key, govde(v, total, moveId));
+      const where = and(eq(s.posDayReports.date, D3), eq(s.posDayReports.branchId, id));
+      const [rep] = await db.select().from(s.posDayReports).where(where);
+      const [raw] = await db.execute<{ source: string; bank_pos: Record<string, unknown> }>(sql`SELECT source, bank_pos FROM pos_day_reports WHERE date = ${D3} AND branch_id = ${id}`);
+      const sales = await db
+        .select({ posName: s.posDailySales.posName, productId: s.posDailySales.productId, qty: s.posDailySales.qty, revenue: s.posDailySales.revenue, isService: s.posDailySales.isService, asilposService: s.posDailySales.asilposService })
+        .from(s.posDailySales)
+        .where(and(eq(s.posDailySales.date, D3), eq(s.posDailySales.branchId, id)));
+      const outs = await db.execute(sql`SELECT kind, amount, asilpos_id, created_by_name FROM cash_outs WHERE date = ${D3} AND branch_id = ${id} ORDER BY id`);
+      const kasa = await asilposDay.loadKasaAsilposDay(D3, db, id);
+      const till = (await all(() => reports.asilposTillRows(db))).filter((r) => r.branchId === id);
+      const commission = (await all(() => loadCommissionInput({ resolveNames: false, today: "2029-06-20" }))).asilpos?.days.filter((d) => d.branchId === id);
+      const kasaMi = (await tills.loadPosTillIds(db, NOW.getTime(), true)).ids.includes(id);
+      const auto = await gun.writeAutoReport(db, D3, id, NOW);
+      const [cashReport] = await db.select().from(s.cashReports).where(and(eq(s.cashReports.date, D3), eq(s.cashReports.branchId, id)));
+      const stored = (await db.execute<{ pos_source: string }>(sql`SELECT pos_source FROM branches WHERE id = ${id}`))[0].pos_source;
+      return {
+        snap: strip({ res, rep, raw, sales, outs: [...outs], kasa, till, commission, kasaMi, auto, cashReport, pavo: rep?.bankPos ? pavoView(rep.bankPos) : null }),
+        rep,
+        raw,
+        res,
+        kasaMi,
+        auto,
+        cashReport,
+        stored,
+      };
+    };
+    const results: Record<string, unknown> = {};
+    for (const [id, key, total, moveId] of [
+      ["tuzla", KEY_T, 8000, `01JD${"0".repeat(19)}T01`],
+      ["marina", KEY_M, 2000, `01JD${"0".repeat(19)}M01`],
+    ] as const) {
+      let first: unknown = undefined;
+      for (const kutuk of [ESKI_KASA_KAYNAGI, "asilpos"]) {
+        for (const v of variants) {
+          const r = await run(id, key, kutuk, v, total, moveId);
+          const at = `${id} · kütük ${kutuk === "asilpos" ? "yeni" : "eski"} · ${v.ad}`;
+          assert.equal(r.res.status, 200, `${at}: ${JSON.stringify(r.res.body)}`);
+          assert.equal(r.res.body.counted, true, `${at}: sayılan gün`);
+          assert.equal(r.kasaMi, true, `${at}: şube AsilPOS kasası`);
+          assert.equal(r.stored, kutuk, `${at}: gün sonu kütüğü yazmaz`);
+          // Yazılan: gönderen yeni adla; kasa kartı saklanan eski alanla (eski sürüm ve geri dönüş okur)
+          assert.equal(r.raw.source, "asilpos", `${at}: gönderen yeni adla`);
+          assert.equal(r.raw.bank_pos[TEL_KART_ALANI], 990, `${at}: kasa kartı`);
+          assert.ok(!("asilposCard" in r.raw.bank_pos), `${at}: yeni kart alanı saklanmaz`);
+          // Rakamlar: Z, Pavo farkı (1000 − 990), kasadan çıkan, otomatik Kasa raporu
+          assert.equal(r.rep?.z.zTotal, total, at);
+          assert.deepEqual([pavoState(r.rep!.bankPos!), pavoDiff(r.rep!.bankPos!)], ["fark", 10], `${at}: Pavo farkı`);
+          assert.equal(r.auto, "written", `${at}: otomatik Kasa raporu`);
+          assert.equal(r.cashReport?.zTotal, total, at);
+          assert.equal(r.cashReport?.cashOut, 120, `${at}: kasadan çıkan Kasa raporunda`);
+          const snap = r.snap as { kasa: unknown; till: unknown[]; commission: unknown[]; outs: unknown[]; sales: unknown[] };
+          assert.ok(snap.kasa !== null && snap.till.length === 1 && snap.commission.length === 1 && snap.outs.length === 1 && snap.sales.length === 1, `${at}: okuyucular günü görür`);
+          // Kasaya giden devir eski adla (kurulu kasa yenisini tanımaz)
+          const next = r.res.body.nextOpening as { source?: string } | null | undefined;
+          if (next) assert.equal(next.source, TEL_KAYNAK, `${at}: devrin kaynağı eski adla`);
+          if (first === undefined) first = r.snap;
+          else assert.deepEqual(r.snap, first, `${at}: ilk gönderimle aynı sonuç`);
+        }
+      }
+      results[id] = first;
+    }
+    // Tuzla ve Marina ayrı: biri öbürünün rakamını almaz
+    assert.notDeepEqual(results.tuzla, results.marina);
+    await clean();
   });
 
   test("iki kasa: süren ayın kasa raporu beklemesi kasa başına; \"Tümü\" şube görünümlerinin toplamı (inceleme 27 Kasım)", async () => {

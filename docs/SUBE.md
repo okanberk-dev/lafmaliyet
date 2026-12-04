@@ -22,7 +22,7 @@ Sahibin kararları (4 Kasım 2026):
 | `id` | Kısa kimlik (`tuzla`, `marina`, `online`); adreste, çerezde ve kayıtlarda geçer. **Eklendikten sonra değişmez** |
 | `name` | Ekranda görünen ad ("Marina", "laffogato.net") |
 | `kind` | `fiziksel` (şube) ya da `online` (kanal) |
-| `pos_source` | Gün sonu nereden gelir: `modpos`, `asilpos` ya da `yok` (online). AsilPOS kasaları buradan (kasa kaynağı AsilPOS olan fiziksel şubeler, birden çok olabilir; hiç yoksa Marina, [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026)). Veritabanında AsilPOS'un eski değeriyle yazılır |
+| `pos_source` | Gün sonu nereden gelir: `modpos`, `asilpos` ya da `yok` (online). AsilPOS kasaları buradan (kasa kaynağı AsilPOS olan fiziksel şubeler, birden çok olabilir; hiç yoksa Marina, [ASILPOS.md › Şubeler](ASILPOS.md#şubeler-çok-şube-27-kasım-2026)). Yeni değerle (`asilpos`) yazılır; eski kayıtta kalan eski değer de AsilPOS okunur |
 | `active` | Kapalı şube seçicide ve toplamlarda görünmez; kayıtları durur |
 | `opened_on` | Açılış günü; boşsa "başından beri" (Tuzla). Şube görünümünde açılış ayı "kasa raporları ay ortasında başladı" sayılmaz: ilk rapor açılış gününde ya da öncesindeyse ay tamdır; sonradan açılan şubede boşsa ilk raporu açılıştır ([KASA-RAPORU.md › Ay bilgisine aktarım](KASA-RAPORU.md#ay-bilgisine-aktarım)) |
 | `sort_order` | Seçicideki ve listedeki sıra |
