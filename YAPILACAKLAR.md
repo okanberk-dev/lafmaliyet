@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **AS1 tasarımı: Asistan 2** (4 Aralık; dal `as1-tasarim`; yalnız belge): [docs/planlar/asistan-2.md](docs/planlar/asistan-2.md) — üç yaklaşım ve
+  puanlama, sentez (var olan uyarlayıcı kataloğu → işlem sözleşmesi: resolve, dryRun, apply, verify, undo), para etkili fark, çok adımlı plan ve
+  telafi, netleştirme, öneri modu, kalıcı izinler, hafıza, değerlendirme seti, 9 dalga. **Sahibe soru (önerilenle yürür):** "toplu işlem asla"
+  kuralı tek kart + tam fark + tek Geri al koşuluyla açılsın mı (öneri: evet). İlk kod dalgası AS1-1 (sözleşme çekirdeği), sonra vardiya haftası.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).
