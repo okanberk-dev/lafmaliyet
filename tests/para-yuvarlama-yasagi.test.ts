@@ -86,7 +86,6 @@ const IZIN: Record<string, Giris> = {
   "src/lib/branch-day.ts": { sayi: 1, etiket: "PR 11" },
   "src/lib/calc/duplicate-expense.ts": { sayi: 1, etiket: "PR 11" },
   "src/lib/calc/engine.ts": { sayi: 2, etiket: "PR 11" },
-  "src/lib/closed-period.ts": { sayi: 1, etiket: "PR 11d" },
   "src/lib/commission/report.ts": { sayi: 1, etiket: "PR 11" },
   "src/lib/count-item.ts": { sayi: 2, etiket: "PR 11" },
   "src/lib/format.ts": { sayi: 1, etiket: "PR 11" },

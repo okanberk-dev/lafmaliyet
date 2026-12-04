@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 11d (4 Aralık 2026): kapanış mührü (dal ex1-pr11d-kapanis-muhru)
+
+Plan `ex1-plan.md` §3 PR 11 (11d, en son). `periodCheckOf(db, ay, p, yuvarlama = 2)`; Ayarlar › Dönem kapanışı kartı eski mührü
+`sealRounding(check)` ile kendi kuralında okur, yani eski mühürlü kapalı ayların `checkDrift` sonucu önce ve sonra bit düzeyinde
+aynı (`surum1Kurus` = eski `Math.round(v × 100) / 100`). "Kapalı aya işle" kararı mührü yeniden yazarken yeni kurala geçer.
 ## EX1 PR 13 (4 Aralık 2026): maliyet eksik bayrağı (dal ex1-pr13-maliyet-eksik)
 
 Plan `ex1-plan.md` §3 PR 13. Bayrak `!(matchedNet > 0)` ve maliyeti ortalama oranla tahmin edilen (birim maliyeti yok, hizmet

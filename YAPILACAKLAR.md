@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 11d: kapanış mührü sürümlü yuvarlamayla** (4 Aralık; dal `ex1-pr11d-kapanis-muhru`; sürüm artmaz): `PeriodCheck.yuvarlama: 2`
+  (yeni mühür `kurus`), alanı olmayan eski mühür `surum1Kurus` ile karşılaştırılır (`sealRounding`, `sealTotal`); `closed-period.ts`
+  yasak testinin izin listesinden çıktı. EX1'in kod adımları bitti (PR 16 isteğe bağlı, sahibe sorulmadan yapılmaz).
 - **EX1 PR 13: "maliyet eksik" bayrağı** (4 Aralık; dal `ex1-pr13-maliyet-eksik`; sürüm 0.30.1; göç yok): `MonthSales.costIncomplete`
   (reçeteli eşleşme yok, tahmini satır var); Satışlar'da uyarı, Genel bakış / zil uyarısı, çalışma kitabının Satış sayfasında not. Rakam
   değişmez; ölçümde etkilenen ay yok (ex1-olcum §5).
