@@ -5,15 +5,15 @@ yapar, hangisinde yol gösterir, hangisine hiç girmez, burada yazıyor. Sahibin
 her seferinde ne değişeceğini gösteren onay kartı çıkar, kullanıcı Onayla'ya basmadan hiçbir şey değişmez, işlem
 geçmişine kim adına yapıldığıyla (asistan aracılığıyla) yazılır. Riskli olanlarda yapmasın, "şuraya git, şunu şöyle
 yap" diye yol göstersin. Silme ve toplu işlem asla; şifre onayı isteyen işlemlerde ilgili ekranın bağlantısını
-versin.**
+versin.** Toplu işin tek istisnası vardiyadır (AS1-2, § 1.7): tek kartta tam farkla, tek Onayla ve tek Geri al'la.
 
 Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem kodda yeniden okundu, şüpheli olanlar
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 13 işlem aracı: `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 16 işlem aracı: `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
-`harcama_ekle`, `zayi_ikram_ekle`, `vardiya_hucre_yaz`. Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4) ve
+`harcama_ekle`, `zayi_ikram_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`. Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4) ve
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini`.
 
@@ -121,8 +121,13 @@ Doğrulanan dayanaklar:
 ### 1.7 Asla yapılmayanlar
 - **Silme hiçbir durumda yapılmaz** ("kaldır", "eşleşmeyi kaldır" gibi silme niteliğindeki dallar dahil). Silme ile geri
   alınabilen işlemlerde (yeni kasa satırı, gider, zayi, ödeme, yeni Paraşüt bağlantısı) kartın geri alma yolu ekrandır.
-- **Toplu işlem yapılmaz.** Dizi alan eylemler tek elemana sabittir (`setInvoicePayment([id])`, vardiyada tek kişi,
-  ödemede `lines: []`); bir yanıtta tek kart.
+- **Toplu işlem yapılmaz.** Dizi alan eylemler tek elemana sabittir (`setInvoicePayment([id])`, ödemede `lines: []`); bir
+  yanıtta tek kart. **Tek istisna vardiya (AS1-2, 4 Aralık 2026; tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 0 ve
+  § 4.3'teki önerilen biçim, sahibin kararına dek):** `vardiya_hafta_yaz`, `vardiya_hafta_kopyala` ve `vardiya_gun_bosalt` bir
+  haftada birden çok kişinin hücresini TEK kartta değiştirir. Koşullar: kart değişen her hücreyi eski → yeni gösterir (ilk 20
+  satır açık, kalanı "N değişiklik daha"), en çok 50 hücre ve 20 kişi, hepsi tek `saveShiftWeekAction` çağrısıyla tek
+  veritabanı işleminde yazılır (biri yazılamazsa hiçbiri), tek Geri al hepsini geri yazar, kapalı aya düşen gün kartı açmaz.
+  Silme yine yok: boşaltma hücre değişikliğidir, eski hâli Geri al'da.
 - **Şifre onayı isteyen işlemler yalnız rehberdir.** Asistan sohbette parola istemez, taşımaz, görmez.
 - **Sır döndüren eylemler** (TOTP, kurtarma kodu, davet ve yedek bağlantısı) ve **ayar, güvenlik, yedek, davet,
   entegrasyon ayarları** hariçtir (§ 4).
@@ -225,12 +230,14 @@ Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.1–4.6. Bugünkü 13
   kasadan çıkan (şube kasasındaki nakit −, Aylık harcamalar'a yazılıyorsa ay gideri +), tedarikçi ödemesi (bakiye −), fatura
   ödendi (ödenmemiş faturalar − faturanın kalanı, Ödemeler'deki toplamın kuralıyla; ödeme talebinde yok), hatırlatıcı ödendi (tutarı varsa bekleyen ödemeler −), hammadde
   (paket fiyatı farkı), ürün fiyatı (adet başına fiyat farkı ve reçetesi varsa `priceEconomics` ile net kâr farkı). Asistan
-  aracın çıktısında `paraEtkisi` olarak görür, kendi hesabıyla değiştirmez. Vardiyanın maliyet farkı AS1-2'de.
+  aracın çıktısında `paraEtkisi` olarak görür, kendi hesabıyla değiştirmez. Vardiya kartlarında (AS1-2) Vardiya'ya bağlı
+  part-time maaş satırlarının ay ay ücret farkı: ayın bütün planıyla çağrıldığı gün (`calledDaysOf`, `planned`), o ayın
+  maaş sürümü ve ayarlarıyla `staffCost` (günlük ücret ve yemek kartı); part-time etkilenmiyorsa kart bunu uyarıda söyler.
 - **Tek Geri al çekirdeği:** `plan-steps.ts` adımları sırayla uygular; biri düşerse uygulanmışları ters sırayla geri alır
   (telafi). Geri alması olmayan adım yalnız sonda olabilir; bir planda en çok 8 adım ve 50 kayıt. Beklenmeyen hata ya da
   yarım kalan telafi planı "sonucu belirsiz" yapar ve hâlâ uygulanmış adımları söyler. Planın tek Geri al'ı adımları ters
-  sırayla geri alır (sondaki geri alması olmayan adımı atlayıp "ekrandan geri alın" der), biri geri alınamazsa durur. Çekirdek bugün tek adımlı kartta kullanılmıyor; toplu vardiya (AS1-2) ve çok
-  adımlı plan (AS1-4) bunun üstüne kurulur.
+  sırayla geri alır (sondaki geri alması olmayan adımı atlayıp "ekrandan geri alın" der), biri geri alınamazsa durur. Çekirdek bugün tek adımlı kartta kullanılmıyor: toplu vardiya (AS1-2) tek adımdır (tek eylem çağrısı, tek işlem), telafiye gerek
+  yok; çok adımlı plan (AS1-4) bunun üstüne kurulur.
 
 ---
 
@@ -287,6 +294,9 @@ Bütün araçlarda geçerli olanlar: yönetici, tek kayıt, şifre onayı yok, s
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
 | `vardiya_hucre_yaz` (**var**) | vardiya.ts:saveShiftWeekAction | Plan **hücre işlemleri** olarak saklanır: {branchId, week, değişiklikler:[{ref 'u:<id>' ya da 'n:<ad>', gün, metin ya da boş}]}. Onayda hafta `loadShiftEntries` ile yeniden okunur. Yalnız değişen kişilerin satırları `buildRows`/`formatShiftCell` ile **taze** hücrelerden kurulur, istenen hücreler uygulanır. Kayıt kartın gördüğü haftayı `seen` olarak taşır: yalnız ondan farklı günler yazılır, o günü arada başkası değiştirdiyse reddedilir (`weekSaveDiff`, bulgu 46). Metin `parseShiftCell` ve `expandShiftAbbr` ile denetlenir. | Şube, hafta, kişi kişi gün gün eski → yeni, silinecek (boşaltılacak) hücreler ayrıca kırmızı, haftalık saat toplamı eski → yeni | Eski hücrelerle aynı eylem (`undo` = önceki hücreler) | Personel planı `/panel/vardiya`'da görür, PDF kayıttan çizilir. Push yok. |
+| `vardiya_hafta_yaz` (**var**) | vardiya.ts:saveShiftWeekAction | AS1-2 toplu: aynı haftada en çok 20 kişi × gün, en çok 50 hücre; ad → anahtar sunucuda (iki eşleşme sorar). Plan kişi başına yazılacak yedi hücreyi (`rows`) ve kartın gördüğü haftayı (`before.rows`) taşır; bütün kişiler TEK eylem çağrısında (`seen` ile; arada değişen gün bütün kaydı reddeder). Kapalı aya düşen gün kart açmaz, onayda ve Geri al'da yeniden denetlenir. Uygulamadan sonra kayıttan yeniden okunur (uyuşmazsa sonuç bunu söyler). | Şube, hafta, değişen her hücre eski → yeni (boşalan kırmızı), saati değişen kişinin haftalık toplamı, part-time ücret farkı (Para etkisi), geçmiş gün uyarısı | Tek Geri al: bütün kişilerin eski hücreleri tek çağrıda (bu arada değişmediyse) | Vardiyası değişen kişiye ekrandaki kayıttaki gibi bildirim. |
+| `vardiya_hafta_kopyala` (**var**) | vardiya.ts:saveShiftWeekAction | AS1-2: kaynak haftanın her kişisinin dolu hücreleri hedef haftanın aynı gününe; kaynakta boş gün hedefte kalır (`bosOlanlarBosaltilsin` yalnız açık istekte). Hesabı bu şubede artık yazılamayan kişi kopyalanmaz (`shiftAccounts`; kart adını söyler). Sınır ve yazım `vardiya_hafta_yaz` gibi. | Aynı | Aynı | Aynı |
+| `vardiya_gun_bosalt` (**var**) | vardiya.ts:saveShiftWeekAction | AS1-2: tek günün bütün hücreleri (çalışma ve izin) boşaltılır; yalnız kullanıcı açıkça isterse. Sınır ve yazım `vardiya_hafta_yaz` gibi. | Boşalacak her hücre kırmızı, kişi başı haftalık saat, part-time farkı | Aynı | Aynı |
 
 Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı açıkça "boşalt" ya da "izinli yap" demedikçe asistan boşaltma önermez.
 
@@ -461,7 +471,7 @@ verir (türü `haric`).
 | saveBranchHours | Şubenin açılış saatleri siteye yazılır (müşteri sitesi, uygulama, masa siparişi); entegrasyon ayarı. Şube sayfası › Açılış saatleri. |
 | saveCommissionSettings, saveStaffRates, saveKaraokeHours, updatePhotoReading | Sistem geneli oran, kural ve AI maliyet ayarları; geçmiş dahil bütün hesapları etkiler. |
 | savePushSubscription, deletePushSubscription, sendTestPush | Cihaz ve tarayıcı anahtarları; asistan bilemez. |
-| draftShiftWeekAction | AI içinde AI çağrısı (maliyet). Asistan taslağı kendisi hazırlar ve vardiya_hucre_yaz kartıyla önerir. |
+| draftShiftWeekAction | AI içinde AI çağrısı (maliyet). Asistan taslağı kendisi hazırlar ve vardiya_hucre_yaz ya da vardiya_hafta_yaz kartıyla önerir. |
 | requestCashOutChange, requestPhotoRemoval, requestCashCorrection, requestCashDelete, requestLateCashReport, requestClosedDay, requestLateWaste, requestWasteDelete, requestKaraokeTimerDelete, saveStaffSpecialDay, deleteStaffSpecialDay, withdrawStaffRequest | Yalnız personel çağırabiliyor (yöneticide adminDirect ya da "kendisinin değil" hatası). Asistan ileride personele açılırsa bu istekler en güvenli "uygula" adaylarıdır (hiçbir şey yazmaz, onaya gider); yeniden değerlendirilmeli. |
 | proposeNewProduct, addProposalIngredient | Personel akışı; yönetici için urun_ac ve hammadde_ac var (yinelenen yol). |
 

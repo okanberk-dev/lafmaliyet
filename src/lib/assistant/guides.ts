@@ -704,7 +704,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Yapay zekâ içinde yapay zekâ çağrısı (maliyet).",
     path: "/panel/vardiya",
     steps: ["Vardiya › haftayı seçin › Taslak hazırla.", "Taslağı kontrol edin › Kaydet."],
-    instead: "Tek kişinin günlerini asistan onay kartıyla yazabilir (vardiya_hucre_yaz).",
+    instead: "Asistan haftayı kendisi onay kartıyla yazabilir: tek kişi (vardiya_hucre_yaz), birden çok kişi (vardiya_hafta_yaz) ya da geçen haftadan kopya (vardiya_hafta_kopyala).",
     actions: ["draftShiftWeekAction"],
   },
   {

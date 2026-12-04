@@ -3,8 +3,9 @@
  * ve onay eylemi aynı şemayı kullanır: model girdisi onayda bu şemayla YENİDEN ayrıştırılır; tests/asistan-islemleri*).
  * Katalog ve kurallar docs/ASISTAN-ISLEMLER.md'de.
  *
- * Hiçbir araç yazmaz: çağrı yalnız bir onay kartı hazırlar. Silme, toplu işlem ve şifre onayı isteyen işlem bu listede
- * yoktur (kaynak taraması testte). Kimlik alanı yok: ürün, hammadde, tedarikçi, fatura ve kişi adla gelir, sunucu
+ * Hiçbir araç yazmaz: çağrı yalnız bir onay kartı hazırlar. Silme ve şifre onayı isteyen işlem bu listede yoktur (kaynak
+ * taraması testte). Toplu iş yalnız vardiyada ve tek kartta (AS1-2; docs/ASISTAN-ISLEMLER.md § 1.7): tam fark, en çok
+ * SHIFT_BATCH_MAX hücre, tek Geri al. Kimlik alanı yok: ürün, hammadde, tedarikçi, fatura ve kişi adla gelir, sunucu
  * okumayla çözer; bulamazsa ya da birden çok aday varsa kart açılmaz, adaylar asistana döner.
  */
 
@@ -38,6 +39,16 @@ const zReceiptPhoto = z
   .optional()
   .describe("Kullanıcının sohbete eklediği fiş fotoğrafının kimliği: yalnız mesajdaki <fis_fotografi fisFotografi=N> bloğundaki N; fotoğraf yoksa verme, uydurma");
 const zMoney = (what: string) => z.number({ message: `${what} sayı olmalı` }).finite().max(100_000_000, `${what} çok büyük`);
+
+/** Vardiya hücresinin metni (tek kişi ve toplu vardiya kartı aynı kural) */
+const zShiftText = z
+  .string()
+  .trim()
+  .max(60)
+  .describe("'10-18', '10:30-18:00 kasa', 'izin', şubenin kısaltması ('s', 'a'); boş metin hücreyi boşaltır (yalnız kullanıcı açıkça isterse)");
+
+/** Toplu vardiya kartının sınırı: bir kartta en çok bu kadar hücre değişir (src/lib/assistant/plan-steps.ts PLAN_MAX_RECORDS ile aynı) */
+export const SHIFT_BATCH_MAX = 50;
 
 export const OP_INPUTS = {
   urun_tukendi_yap: z.object({ urun: zName("Ürün adı").describe("Menüdeki ürünün adı (boysuz, ör. 'Ice Latte'); bir kalemin M ve L boyu birlikte kapanır"), not: zNote }).strict(),
@@ -158,12 +169,52 @@ export const OP_INPUTS = {
           z
             .object({
               gun: zDay,
-              metin: z.string().trim().max(60).describe("'10-18', '10:30-18:00 kasa', 'izin', şubenin kısaltması ('s', 'a'); boş metin hücreyi boşaltır (yalnız kullanıcı açıkça isterse)"),
+              metin: zShiftText,
             })
             .strict(),
         )
         .min(1, "En az bir gün")
         .max(7, "Tek kişinin bir haftası: en çok 7 gün"),
+      not: zNote,
+    })
+    .strict(),
+  vardiya_hafta_yaz: z
+    .object({
+      sube: zSube,
+      kisiler: z
+        .array(
+          z
+            .object({
+              kisi: zName("Kişinin adı").describe("Vardiya planındaki kişinin adı"),
+              gunler: z
+                .array(z.object({ gun: zDay, metin: zShiftText }).strict())
+                .min(1, "Kişi başına en az bir gün")
+                .max(7, "Kişi başına en çok 7 gün"),
+            })
+            .strict(),
+        )
+        .min(1, "En az bir kişi")
+        .max(20, "Bir kartta en çok 20 kişi"),
+      not: zNote,
+    })
+    .strict()
+    .refine((v) => v.kisiler.reduce((n, k) => n + k.gunler.length, 0) <= SHIFT_BATCH_MAX, `Bir kartta en çok ${SHIFT_BATCH_MAX} hücre; isteği bölün`),
+  vardiya_hafta_kopyala: z
+    .object({
+      sube: zSube,
+      kaynakHafta: zDay.describe("Kopyalanacak haftanın herhangi bir günü (YYYY-AA-GG; ör. geçen haftanın Pazartesi'si)"),
+      hedefHafta: zDay.describe("Yazılacak haftanın herhangi bir günü (YYYY-AA-GG)"),
+      bosOlanlarBosaltilsin: z
+        .boolean()
+        .optional()
+        .describe("Kaynakta boş olan günler hedefte de boşaltılsın mı (kopyalanan kişilerin hücreleri); kullanıcı açıkça 'aynısı olsun, fazlaları silinsin' demedikçe verme (varsayılan false: hedefteki fazla hücreler kalır)"),
+      not: zNote,
+    })
+    .strict(),
+  vardiya_gun_bosalt: z
+    .object({
+      sube: zSube,
+      gun: zDay.describe("Boşaltılacak gün (YYYY-AA-GG)"),
       not: zNote,
     })
     .strict(),
@@ -267,7 +318,28 @@ export const OP_SPECS: readonly OpSpec[] = [
     label: "Vardiya kartı",
     title: "Tek kişinin vardiyasını ayarla",
     description:
-      "Vardiya planında TEK bir kişinin, aynı haftadaki bir ya da birkaç gününü yazmak için onay kartı hazırlar (ör. Cuma 10-18, Pazar izin). Başka kişinin ve başka günün hücresine dokunmaz. Boş metin hücreyi boşaltır: yalnız kullanıcı açıkça 'boşalt' derse. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
+      "Vardiya planında TEK bir kişinin, aynı haftadaki bir ya da birkaç gününü yazmak için onay kartı hazırlar (ör. Cuma 10-18, Pazar izin). Başka kişinin ve başka günün hücresine dokunmaz. Boş metin hücreyi boşaltır: yalnız kullanıcı açıkça 'boşalt' derse. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor. Birden çok kişi aynı istekteyse vardiya_hafta_yaz.",
+  },
+  {
+    name: "vardiya_hafta_yaz",
+    label: "Toplu vardiya kartı",
+    title: "Haftanın vardiyasını toplu ayarla",
+    description:
+      "Vardiya planında AYNI haftada BİRDEN ÇOK kişinin günlerini tek kartta yazmak için onay kartı hazırlar (ör. 'Mehmet Cuma 10-18, Ayşe Cumartesi izin, Can Pazar 14-22'). Kart her hücrenin eskisini ve yenisini, kişi başı haftalık saati ve part-time ücretine etkisini gösterir; tek Onayla hepsini birden yazar, tek Geri al hepsini geri alır. Yalnız verilen hücrelere dokunur. En çok 20 kişi ve 50 hücre. Boş metin hücreyi boşaltır: yalnız kullanıcı açıkça isterse. Kapalı aya düşen gün yazılmaz. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
+  },
+  {
+    name: "vardiya_hafta_kopyala",
+    label: "Vardiya kopyalama kartı",
+    title: "Bir haftanın vardiyasını başka haftaya kopyala",
+    description:
+      "Bir haftanın vardiya planını (ör. geçen hafta) aynı şubede başka bir haftaya gün gün kopyalamak için onay kartı hazırlar: Pazartesi Pazartesi'ye, Salı Salı'ya. Hedefte değişecek her hücre kartta görünür; tek Onayla, tek Geri al. Varsayılan: kaynakta boş günler hedefte olduğu gibi kalır (bosOlanlarBosaltilsin yalnız kullanıcı açıkça isterse). Hesabı artık bu şubede çalışamayan kişi kopyalanmaz (kart söyler). En çok 50 hücre. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
+  },
+  {
+    name: "vardiya_gun_bosalt",
+    label: "Gün boşaltma kartı",
+    title: "Bir günün vardiyasını boşalt",
+    description:
+      "Vardiya planında TEK bir günün bütün hücrelerini (çalışma ve izin) boşaltmak için onay kartı hazırlar (ör. kafe o gün kapalı). Yalnız kullanıcı açıkça 'o günü boşalt / temizle' derse. Kart boşalacak her hücreyi kırmızı gösterir; tek Geri al hepsini geri yazar. Kapalı aya düşen gün boşaltılmaz. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
   },
 ];
 

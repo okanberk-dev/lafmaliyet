@@ -1,13 +1,13 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPENSE_SHARED } from "@/lib/branches";
 import { dateTR, tl } from "@/lib/format";
 import { priceReminder } from "@/lib/prices/pos";
 import type { OpName } from "@/lib/assistant/op-specs";
-import { formatShiftCell, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
+import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
 import { saveSupplierPayment } from "@/server/actions/cari";
 import { saveCashOut } from "@/server/actions/cash-outs";
 import { saveExpenseEntry } from "@/server/actions/expenses";
@@ -24,6 +24,7 @@ import { addWasteEntry } from "@/server/actions/waste";
 import { getDb, schema as s } from "@/server/db";
 
 import { createdReminderId, ingredientPrice, invoicePaymentState, personCells, productPrice, reminderState } from "./preview";
+import { changedDates, closedMonthRefusal, weekTexts } from "./shift-week";
 import type { ApplyResult, OpApplier, UndoResult } from "./types";
 
 /*
@@ -346,6 +347,9 @@ async function writeWeek(args: ShiftArgs, cells: string[], seen: string[]): Prom
   const [u] = uid ? await getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(eq(s.users.id, uid)).limit(1) : [];
   const name = u?.name ?? args.name;
   if (cells.some((t) => !parseShiftCell(t).ok)) return { ok: false, error: "Hücre okunamadı; Vardiya ekranından kaydedin." };
+  // Kapalı aya düşen gün yazılmaz (kart açılırken ve onayda da denetlendi; Geri al da aynı kurala bağlı)
+  const closed = await closedMonthRefusal(changedDates(args.monday, seen, cells));
+  if (closed) return { ok: false, error: closed };
   const r = await saveShiftWeekAction({ branchId: args.branchId, week: args.monday, rows: [{ ref: args.ref, name, cells, seen }] });
   return notOk(r) ? r : { ok: true, data: { written: r.data.written, removed: r.data.removed } };
 }
@@ -369,6 +373,69 @@ const shiftCells: OpApplier<ShiftArgs, { cells: string[] }> = {
   },
 };
 
+// ---------------------------------------------------------------- Toplu vardiya (AS1-2)
+
+type BatchArgs = { branchId: string; monday: string; rows: { ref: string; name: string; cells: string[] }[] };
+type BatchBefore = { rows: { ref: string; cells: string[] }[] };
+const batchUndo = z.object({ rows: z.array(z.object({ ref: z.string(), cells: z.array(z.string()).length(7) })).min(1) });
+const EMPTY_WEEK = Array<string>(7).fill("");
+
+/**
+ * Bütün kişilerin satırları TEK saveShiftWeekAction çağrısıyla (eylemin tek veritabanı işlemi: biri yazılamazsa hiçbiri;
+ * yetki, şube kilidi, işlem geçmişi ve bildirim eylemin kendisinde). `seen` kartın gördüğü hafta: kayıt yalnız ondan farklı
+ * günlere dokunur, o günü arada başkası değiştirdiyse bütün kayıt reddedilir (weekSaveDiff). Hesabın adı tazeden; hesabı
+ * olmayan kişinin anahtarı adından türediği için ad anahtarla uyuşmalı
+ */
+async function writeRows(branchId: string, monday: string, rows: { ref: string; name: string; cells: string[]; seen: string[] }[]): Promise<ActionResult<{ written: number; removed: number }>> {
+  if (rows.some((r) => r.cells.some((t) => !parseShiftCell(t).ok))) return { ok: false, error: "Hücre okunamadı; Vardiya ekranından kaydedin." };
+  if (rows.some((r) => refUserId(r.ref) === null && nameRef(r.name) !== r.ref)) return { ok: false, error: "Kişinin adı plandakiyle uyuşmuyor; Vardiya ekranından kaydedin." };
+  const closed = await closedMonthRefusal([...new Set(rows.flatMap((r) => changedDates(monday, r.seen, r.cells)))]);
+  if (closed) return { ok: false, error: closed };
+  const ids = rows.flatMap((r) => refUserId(r.ref) ?? []);
+  const users = ids.length ? await getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, ids)) : [];
+  const nameOf = new Map(users.map((u) => [u.id, u.name]));
+  const r = await saveShiftWeekAction({
+    branchId,
+    week: monday,
+    rows: rows.map((x) => ({ ref: x.ref, name: nameOf.get(refUserId(x.ref) ?? -1) ?? x.name, cells: x.cells, seen: x.seen })),
+  });
+  return notOk(r) ? r : { ok: true, data: { written: r.data.written, removed: r.data.removed } };
+}
+
+const shiftBatch: OpApplier<BatchArgs, BatchBefore> = {
+  async apply(args, before) {
+    const seen = new Map(before.rows.map((r) => [r.ref, r.cells]));
+    const r = await writeRows(args.branchId, args.monday, args.rows.map((x) => ({ ...x, seen: seen.get(x.ref) ?? EMPTY_WEEK })));
+    if (notOk(r)) return r;
+    if (!r.data.written && !r.data.removed) return fail("Değişiklik olmadı; hücreler zaten böyle.");
+    // Doğrulama (tasarım § 4.5): kayıttan yeniden okunur; Geri al kaydın bugünkü hâlinden döner
+    const now = await weekTexts(args.branchId, args.monday);
+    const off = args.rows.filter((x) => now(x.ref).some((c, i) => c !== x.cells[i]));
+    const counts = `${args.rows.length} kişi, ${r.data.written} hücre yazıldı${r.data.removed ? `, ${r.data.removed} boşaltıldı` : ""}`;
+    const message = off.length
+      ? `Vardiya kaydedildi (${counts}) ama ${off.length} kişinin hücreleri beklenenle uyuşmuyor; Vardiya ekranında bakın, gerekirse Geri al.`
+      : `Vardiya kaydedildi (${counts}).`;
+    return { ok: true, message, undo: { rows: args.rows.map((x) => ({ ref: x.ref, cells: now(x.ref) })) } };
+  },
+  async undo(args, before, data) {
+    const { rows } = batchUndo.parse(data);
+    const now = await weekTexts(args.branchId, args.monday);
+    if (rows.some((x) => now(x.ref).some((c, i) => c !== x.cells[i]))) return fail("Vardiya bu arada değişmiş; Vardiya ekranında bakın.");
+    const was = new Map(before.rows.map((r) => [r.ref, r.cells]));
+    const name = new Map(args.rows.map((r) => [r.ref, r.name]));
+    const r = await writeRows(args.branchId, args.monday, rows.map((x) => ({ ref: x.ref, name: name.get(x.ref) ?? "Kişi", cells: was.get(x.ref) ?? EMPTY_WEEK, seen: x.cells })));
+    if (notOk(r)) return r;
+    if (!r.data.written && !r.data.removed) return fail("Geri yazılacak değişiklik kalmamış; Vardiya ekranında bakın.");
+    // Geri almanın da doğrulaması: kartın gördüğü haftaya döndü mü
+    const back = await weekTexts(args.branchId, args.monday);
+    const off = rows.filter((x) => back(x.ref).some((c, i) => c !== (was.get(x.ref) ?? EMPTY_WEEK)[i]));
+    return {
+      ok: true,
+      message: off.length ? `Eski vardiya geri yazıldı ama ${off.length} kişinin hücreleri kartın gördüğüyle uyuşmuyor; Vardiya ekranında bakın.` : `Eski vardiya geri yazıldı (${rows.length} kişi).`,
+    };
+  },
+};
+
 // ---------------------------------------------------------------- Liste
 
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
@@ -385,6 +452,9 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   harcama_ekle: expenseAdd as OpApplier<never, never>,
   zayi_ikram_ekle: wasteAdd as OpApplier<never, never>,
   vardiya_hucre_yaz: shiftCells as OpApplier<never, never>,
+  vardiya_hafta_yaz: shiftBatch as OpApplier<never, never>,
+  vardiya_hafta_kopyala: shiftBatch as OpApplier<never, never>,
+  vardiya_gun_bosalt: shiftBatch as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

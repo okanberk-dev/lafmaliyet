@@ -669,6 +669,115 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     }
   });
 
+  test("toplu vardiya (AS1-2): tek kart birden çok kişi, tam fark, part-time farkı, tek işlem, tek Geri al; bayat kart ve kapalı ay yazmaz", async () => {
+    const monday = weekStart(addDays(todayTR(), 14));
+    const day = (i: number) => addDays(monday, i);
+    const ayse = `u:${users.ayse.id}`;
+    const tuzla = () => db.select().from(s.shifts).where(eq(s.shifts.branchId, "tuzla"));
+    const cellsOf = async (ref: string, from = monday) =>
+      (await tuzla())
+        .filter((r) => r.personRef === ref && r.date >= from && r.date <= addDays(from, 6))
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((r) => [r.date, r.kind, r.startMin, r.endMin]);
+    await db.insert(s.shifts).values([
+      { branchId: "tuzla", date: day(0), personRef: ayse, userId: users.ayse.id, personName: users.ayse.name, kind: "work", startMin: 540, endMin: 1080, updatedByName: "Ali" },
+      { branchId: "tuzla", date: day(1), personRef: "n:zeynep", userId: null, personName: "Zeynep", kind: "work", startMin: 600, endMin: 1080, updatedByName: "Ali" },
+      { branchId: "tuzla", date: day(2), personRef: "n:selin", userId: null, personName: "Selin", kind: "work", startMin: 600, endMin: 1080, updatedByName: "Ali" },
+    ]);
+    // Zeynep Vardiya'ya bağlı part-time (günlük 1.500 ₺): çağrıldığı gün artınca ücret artar
+    await db.insert(s.staff).values({ branchId: "tuzla", name: "Zeynep", kind: "part_time", dailyWage: 1500, personRef: "n:zeynep", startMonth: "2026-01" });
+    const input = {
+      sube: "Tuzla",
+      kisiler: [
+        { kisi: "ayşe", gunler: [{ gun: day(4), metin: "10-18" }, { gun: day(0), metin: "" }] },
+        { kisi: "Zeynep", gunler: [{ gun: day(3), metin: "12-20" }, { gun: day(5), metin: "izin" }] },
+      ],
+    };
+    await assert.rejects(open("vardiya_hafta_yaz", { kisiler: input.kisiler }, { scope: ALL_BRANCHES }), /hangi şube/);
+    await assert.rejects(open("vardiya_hafta_yaz", { sube: "Tuzla", kisiler: [{ kisi: "Ayşe", gunler: [{ gun: day(0), metin: "10-18" }] }, { kisi: "ayşe", gunler: [{ gun: day(1), metin: "10-18" }] }] }), /iki kez/);
+    await assert.rejects(open("vardiya_hafta_yaz", { sube: "Tuzla", kisiler: [{ kisi: "Ayşe", gunler: [{ gun: day(0), metin: "10-18" }, { gun: addDays(monday, 7), metin: "10-18" }] }] }), /aynı haftada/);
+    await assert.rejects(open("vardiya_hafta_yaz", { sube: "Tuzla", kisiler: [{ kisi: "Zeynep", gunler: [{ gun: day(1), metin: "10-18" }] }] }), /değişiklik yok/);
+
+    const card = await open("vardiya_hafta_yaz", input);
+    assert.match(card.title, /2 kişinin vardiyası/);
+    assert.equal(card.lines.filter((l) => / · (Pzt|Sal|Çar|Per|Cum|Cmt|Paz) \d+$/.test(l.label)).length, 4, "değişen dört hücre");
+    assert.ok(card.lines.some((l) => l.danger && l.to === "Boşaltılacak"), "boşalan hücre kırmızı");
+    assert.equal(card.undoable, true);
+    // Para etkisi: Zeynep'in bir çalışma günü eklendi (izin çalışma sayılmaz) → +1.500 ₺ (hafta iki aya bölünürse toplam)
+    assert.equal(Math.round((card.money ?? []).reduce((a, m) => a + m.delta, 0)), 1500);
+    assert.equal((await cellsOf(ayse)).length, 1, "kart yazmaz");
+
+    // Bayat kart: arada ekrandan değişen hücre bütün kaydı durdurur
+    const stale = await open("vardiya_hafta_yaz", { sube: "Tuzla", kisiler: [{ kisi: "Selin", gunler: [{ gun: day(6), metin: "10-18" }] }, { kisi: "Zeynep", gunler: [{ gun: day(6), metin: "10-18" }] }] });
+    await db.update(s.shifts).set({ startMin: 660 }).where(and(eq(s.shifts.personRef, "n:selin"), eq(s.shifts.date, day(2))));
+    const staleOut = await confirm.confirmOp(users.ali, stale.id);
+    assert.equal(staleOut.status, "failed", staleOut.message);
+    assert.match(staleOut.message, /değişti/);
+    assert.equal((await cellsOf("n:zeynep")).length, 1, "bayat kartta hiçbir kişi yazılmadı");
+
+    const out = await confirm.confirmOp(users.ali, card.id);
+    assert.equal(out.status, "done", out.message);
+    assert.match(out.message, /2 kişi/);
+    assert.deepEqual(await cellsOf(ayse), [[day(4), "work", 600, 1080]]);
+    assert.deepEqual(await cellsOf("n:zeynep"), [
+      [day(1), "work", 600, 1080],
+      [day(3), "work", 720, 1200],
+      [day(5), "off", null, null],
+    ]);
+    assert.equal((await cellsOf("n:selin")).length, 1, "karta girmeyen kişiye dokunulmadı");
+    const [log] = await db.select().from(s.activityLog).orderBy(sql`${s.activityLog.id} desc`).limit(1);
+    assert.equal(log.via, "asistan");
+    assert.match(log.action, /Vardiya planı/);
+
+    // Tek Geri al: iki kişi birden eski hâline
+    const undo = await confirm.undoOp(users.ali, card.id);
+    assert.equal(undo.status, "undone", undo.message);
+    assert.deepEqual(await cellsOf(ayse), [[day(0), "work", 540, 1080]]);
+    assert.deepEqual(await cellsOf("n:zeynep"), [[day(1), "work", 600, 1080]]);
+
+    // Kopyala: bu hafta → sonraki hafta (kaynakta boş günler hedefte kalır), tek Geri al
+    const next = addDays(monday, 7);
+    await db.insert(s.shifts).values({ branchId: "tuzla", date: addDays(next, 6), personRef: "n:zeynep", userId: null, personName: "Zeynep", kind: "off", updatedByName: "Ali" });
+    const copy = await open("vardiya_hafta_kopyala", { sube: "Tuzla", kaynakHafta: day(3), hedefHafta: addDays(next, 2) });
+    assert.match(copy.title, /kopyalanacak/);
+    assert.equal(copy.lines.filter((l) => l.from === "Planlanmadı").length, 3, "Ayşe Pzt, Zeynep Sal, Selin Çar");
+    const copied = await confirm.confirmOp(users.ali, copy.id);
+    assert.equal(copied.status, "done", copied.message);
+    assert.deepEqual(await cellsOf(ayse, next), [[next, "work", 540, 1080]]);
+    assert.deepEqual(await cellsOf("n:zeynep", next), [
+      [addDays(next, 1), "work", 600, 1080],
+      [addDays(next, 6), "off", null, null],
+    ]);
+    assert.equal((await confirm.undoOp(users.ali, copy.id)).status, "undone");
+    assert.deepEqual(await cellsOf("n:zeynep", next), [[addDays(next, 6), "off", null, null]]);
+    assert.deepEqual(await cellsOf(ayse, next), []);
+
+    // Günü boşalt: o günün bütün hücreleri, tek Geri al
+    await db.insert(s.shifts).values({ branchId: "tuzla", date: day(1), personRef: ayse, userId: users.ayse.id, personName: users.ayse.name, kind: "off", updatedByName: "Ali" });
+    const clear = await open("vardiya_gun_bosalt", { sube: "Tuzla", gun: day(1) });
+    assert.equal(clear.lines.filter((l) => l.danger).length, 2);
+    assert.equal((await confirm.confirmOp(users.ali, clear.id)).status, "done");
+    assert.equal((await tuzla()).filter((r) => r.date === day(1)).length, 0);
+    assert.equal((await confirm.undoOp(users.ali, clear.id)).status, "undone");
+    assert.equal((await tuzla()).filter((r) => r.date === day(1)).length, 2);
+    await assert.rejects(open("vardiya_gun_bosalt", { sube: "Tuzla", gun: day(5) }), /kimse yok/);
+
+    // Kapalı ay: kart açılmaz; açıkken kurulmuş kart onayda yazmaz
+    const late = await open("vardiya_hafta_yaz", { sube: "Tuzla", kisiler: [{ kisi: "Selin", gunler: [{ gun: day(6), metin: "10-18" }] }] });
+    const month = day(6).slice(0, 7);
+    await db.insert(s.integrationState).values({ key: "donem.kapali", value: { months: { [month]: { at: new Date().toISOString(), by: "Ali" } } } });
+    try {
+      await assert.rejects(open("vardiya_hafta_yaz", { sube: "Tuzla", kisiler: [{ kisi: "Selin", gunler: [{ gun: day(6), metin: "12-20" }] }] }), /dönemi kapalı/);
+      await assert.rejects(open("vardiya_hucre_yaz", { sube: "Tuzla", kisi: "Selin", gunler: [{ gun: day(6), metin: "12-20" }] }), /dönemi kapalı/);
+      const lateOut = await confirm.confirmOp(users.ali, late.id);
+      assert.equal(lateOut.status, "failed", lateOut.message);
+      assert.match(lateOut.message, /dönemi kapalı/);
+      assert.equal((await cellsOf("n:selin")).filter((r) => r[0] === day(6)).length, 0);
+    } finally {
+      await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    }
+  });
+
   test("işlem geçmişi: onaydan gelen her satır asistan aracılığıyla; ekrandan yapılan iş öyle işaretlenmez", async () => {
     const all = await logs();
     assert.ok(all.length >= 10, String(all.length));

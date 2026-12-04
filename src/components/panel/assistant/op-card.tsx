@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
 import { moneyLines, signedTL } from "@/lib/assistant/op-contract";
-import { cardExpired, isSettled, OP_EFFECTS, OP_STATUS_LABEL, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
+import { cardExpired, isSettled, OP_EFFECTS, OP_STATUS_LABEL, type OpCard, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
@@ -125,26 +125,16 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
         ) : null}
       </div>
 
-      <dl className="mt-3 space-y-1.5">
-        {card.lines.map((l, i) => (
-          // Dar telefonda (360–390 px) etiket üstte, değer altta: "eski → yeni" sıkışmasın
-          <div key={i} className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-2 max-sm:grid-cols-1 max-sm:gap-0 max-sm:border-b max-sm:border-line max-sm:pb-1.5 max-sm:last:border-b-0 max-sm:last:pb-0">
-            <dt className="text-ink-mute max-sm:text-[12.5px] max-sm:leading-[18px]">{l.label}</dt>
-            <dd className={cn("break-words", l.danger ? "font-medium text-bad-ink" : "text-ink")}>
-              {l.from === undefined || l.from === null ? (
-                l.to
-              ) : (
-                <>
-                  <span className="text-ink-mute line-through decoration-ink-quiet">{l.from}</span>
-                  <span aria-hidden="true"> → </span>
-                  <span className="sr-only"> yerine </span>
-                  <span className="font-medium">{l.to}</span>
-                </>
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <CardLines lines={card.lines.slice(0, CARD_LINES_SHOWN)} />
+      {card.lines.length > CARD_LINES_SHOWN ? (
+        // Toplu kart (AS1-2): ilk satırlar açık, kalanı tek dokunuşla; onaydan önce hepsi okunabilir
+        <details className="mt-1.5">
+          <summary className="cursor-pointer text-[12.5px] text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30 max-sm:text-[13.5px]">
+            {card.lines.length - CARD_LINES_SHOWN} değişiklik daha
+          </summary>
+          <CardLines lines={card.lines.slice(CARD_LINES_SHOWN)} />
+        </details>
+      ) : null}
 
       {money.length ? (
         <div className="mt-3 rounded-lg bg-panel px-2.5 py-1.5">
@@ -243,5 +233,33 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
         </p>
       ) : null}
     </section>
+  );
+}
+
+/** Kartta açık duran satır sayısı; fazlası "N değişiklik daha" altında (toplu vardiya kartı en çok 50 hücre) */
+const CARD_LINES_SHOWN = 20;
+
+function CardLines({ lines }: { lines: OpCard["lines"] }) {
+  return (
+    <dl className="mt-3 space-y-1.5">
+      {lines.map((l, i) => (
+        // Dar telefonda (360–390 px) etiket üstte, değer altta: "eski → yeni" sıkışmasın
+        <div key={i} className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-2 max-sm:grid-cols-1 max-sm:gap-0 max-sm:border-b max-sm:border-line max-sm:pb-1.5 max-sm:last:border-b-0 max-sm:last:pb-0">
+          <dt className="text-ink-mute max-sm:text-[12.5px] max-sm:leading-[18px]">{l.label}</dt>
+          <dd className={cn("break-words", l.danger ? "font-medium text-bad-ink" : "text-ink")}>
+            {l.from === undefined || l.from === null ? (
+              l.to
+            ) : (
+              <>
+                <span className="text-ink-mute line-through decoration-ink-quiet">{l.from}</span>
+                <span aria-hidden="true"> → </span>
+                <span className="sr-only"> yerine </span>
+                <span className="font-medium">{l.to}</span>
+              </>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

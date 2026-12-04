@@ -573,7 +573,7 @@ export function vardiya(deps: ReadToolDeps): AssistantTool<typeof vardiyaInput> 
     title: "Vardiya: kim çalışıyor",
     label: "Vardiya",
     description:
-      "Vardiya planı: bir gün kim hangi saatlerde çalışıyor (varsayılan bugün) ya da `hafta: true` ile o haftanın planı kişi kişi (gün gün saat, izin, haftalık saat). Notlar gösterilmez. Plan değişikliği için onay kartlı vardiya_hucre_yaz. Örnek: 'Bugün kim çalışıyor?', 'Yarın Marina'da kim var?', 'Bu haftanın vardiyası?'" +
+      "Vardiya planı: bir gün kim hangi saatlerde çalışıyor (varsayılan bugün) ya da `hafta: true` ile o haftanın planı kişi kişi (gün gün saat, izin, haftalık saat). Notlar gösterilmez. Plan değişikliği için onay kartlı vardiya_hucre_yaz (tek kişi), vardiya_hafta_yaz (birden çok kişi), vardiya_hafta_kopyala, vardiya_gun_bosalt. Örnek: 'Bugün kim çalışıyor?', 'Yarın Marina'da kim var?', 'Bu haftanın vardiyası?'" +
       TAIL,
     inputSchema: vardiyaInput,
     run: async (args, ctx) => {

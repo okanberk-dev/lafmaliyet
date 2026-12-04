@@ -3,6 +3,10 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **AS1-2: asistanın toplu vardiya kartı** (4 Aralık; dal `as1-2-toplu-vardiya`, #355'in üstünde; 0.43.0): `vardiya_hafta_yaz` (aynı
+  haftada birden çok kişi), `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`; tek kart (değişen her hücre, kişi başı saat, part-time ücret
+  farkı), tek eylem çağrısı ve tek işlem, tek Geri al, en çok 50 hücre / 20 kişi, kapalı ay korumalı. [docs/ASISTAN-ISLEMLER.md](docs/ASISTAN-ISLEMLER.md)
+  § 1.7 ve § 2.3. Sıradaki: AS1-3 netleştirme ve doğrulama genel.
 - **G2: güvenlik turunun kod payı** (4 Aralık; dal `g2-guvenlik`; 0.42.1): bağımsız denetim (yetki, imza, sır sızıntısı) iki bulgu verdi,
   ikisi düzeltildi: kasa açılışı bekleyen kurulum kodlarını iptal eder ve kurulumdan önce verilmiş kod başka kasaya anahtar vermez (410);
   Paraşüt dönüşü adresteki metni göstermez. Temiz bulunanlar ve doğrulanmamış iki ortam notu DEVAM.md'de. Depo görünürlüğü ve 2FA sahipte.
