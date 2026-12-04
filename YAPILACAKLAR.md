@@ -9,8 +9,11 @@ Etiketler:
 
 AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
-## Bitenler (25 Kasım – 3 Aralık 2026)
+## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
+  #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
+  hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).
 - **FİYAT-EKRAN: Fiyatlar'da seçili şube, Hemen varsayılanı, aramada ikinci ad** (3 Aralık; PR #311; sürüm 0.29.0; sahibin isteği
   "Fiyatlar › Şube fiyatı'nda Tuzla seçiliyken Marina görünüyor"): Şube fiyatı, Eski fiyattan satılanlar ve Geçmiş sekmeleri seçili
   şubeyi açar (Tuzla kendi adıyla listede); şube fiyatı penceresinde varsayılan "Hemen"; aramada sitenin ve kasanın adı da eşleşir
