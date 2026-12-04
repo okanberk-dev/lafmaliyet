@@ -115,6 +115,8 @@
     "yonetim-giris.ts:yonetimGirisAction",
     "yonetim-giris.ts:yonetimKodAction",
     "yonetim-giris.ts:yonetimKodVazgecAction",
-    "yonetim-giris.ts:yonetimCikisAction"
+    "yonetim-giris.ts:yonetimCikisAction",
+    "src/app/panel/sayim/actions.ts:addCountItem",
+    "src/app/panel/sayim/actions.ts:saveStaffStockExtras"
   ]
 }

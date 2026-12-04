@@ -74,7 +74,7 @@ describe("içgörü özeti: veritabanında", { skip: !SERVER_URL && "ICGORU_TEST
               return {
                 model: params.model,
                 stop_reason: "end_turn",
-                content: [{ type: "text", text: JSON.stringify({ ozet: "Tuzla'da ciro geçen haftadan %18 düşük; kasa raporlarına ve kampanyalara bakın." }) }],
+                content: [{ type: "text", text: JSON.stringify({ ozet: task.includes("Bozuk") ? "kısa" : "Tuzla'da ciro geçen haftadan %18 düşük; kasa raporlarına ve kampanyalara bakın." }) }],
                 usage: { input_tokens: 900, output_tokens: 120 },
               };
             },
@@ -109,6 +109,16 @@ describe("içgörü özeti: veritabanında", { skip: !SERVER_URL && "ICGORU_TEST
     assert.equal(rows.length, 2);
     assert.ok(rows.every((r) => r.model === "claude-haiku-5-5" && r.status === "ok" && r.costUsd > 0 && r.costUsd < 0.01), JSON.stringify(rows.map((r) => [r.model, r.status, r.costUsd])));
     assert.ok(rows.every((r) => !JSON.stringify(r).includes("Tuzla'da ciro")), "yanıt ai_calls'a yazılmaz");
+  });
+
+  test("bozuk yanıt kapsam başına günde en çok iki kez denenir; öbür kapsamın payı ayrı", async () => {
+    const before = calls.length;
+    const run = (scope: string, scopeName: string) => ozet.ensureInsightSummary({ scope, scopeName, day: DAY, items: [item()], userId: null });
+    assert.equal(await run("bozuk", "Bozuk"), "hata");
+    assert.equal(await run("bozuk", "Bozuk"), "hata");
+    assert.equal(await run("bozuk", "Bozuk"), "deneme-bitti");
+    assert.equal(calls.length, before + 2, "üçüncü açılışta model çağrılmadı");
+    assert.equal(await ozet.loadInsightSummary("bozuk", DAY), null);
   });
 
   test("içgörü yoksa, ayar kapalıysa ya da aylık sınır dolduysa çağrı yok", async () => {

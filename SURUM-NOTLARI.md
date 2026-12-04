@@ -10,6 +10,12 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Asistan bir harcama, kasadan çıkan, tedarikçi ödemesi, fatura ödendi, ödeme hatırlatıcısı, hammadde ya da ürün fiyatı kartı açtığında kartta "Para etkisi" bölümü var: ör. "Kasım 2026 gideri +1.250,00 ₺", "Tuzla kasasındaki nakit −85,00 ₺", ürün fiyatında adet başına fiyat ve net kâr farkı. Hesabı panel yapar, asistan tahmin etmez.
 - Asistanın işlemleri tek bir kurallar listesine bağlandı (hangi işlem ne kadar riskli, kim yapabilir, nasıl geri alınır). Toplu vardiya gibi çok adımlı işlerin "tek Geri al" altyapısı hazır; onlar sonraki sürümlerde gelecek. Bugünkü kartların davranışı değişmedi.
 
+## 0.37.1 (4 Aralık 2026)
+
+**İçgörülerin günlük özeti: küçük düzeltmeler**
+- İçgörü özeti Ayarlar'dan kapatılınca o günün özeti de hemen kaybolur.
+- Özet yazılamazsa her açılışta yeniden denenmez (günde en çok iki deneme); uzun yazılan özet atılmaz, kısaltılır.
+
 ## 0.37.0 (4 Aralık 2026)
 
 **Özel günler bölümü kaldırıldı; kapalı günler Kasa raporu'nda**

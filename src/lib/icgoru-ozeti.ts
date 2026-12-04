@@ -27,9 +27,32 @@ export const INSIGHT_SUMMARY_MAX_ITEMS = 8;
 /** Özetin üst sınırı (karakter) */
 export const INSIGHT_SUMMARY_MAX_CHARS = 600;
 
+/** Kapsam başına günde en çok bu kadar deneme: bozuk yanıt her açılışta yeniden denenmez, öbür kapsamların payını yemez */
+export const INSIGHT_SUMMARY_SCOPE_TRIES = 2;
+
+/** Denemelerin sayıldığı integration_state anahtarı: kapsam → { gün, sayı } */
+export const INSIGHT_SUMMARY_TRIES_KEY = "icgoru.ozet.deneme";
+
+/** Uzun özet reddedilmez, son tam cümlede kesilir (cümle yoksa sınırda) */
+export function clipSummary(text: string, max = INSIGHT_SUMMARY_MAX_CHARS): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end >= 20 ? cut.slice(0, end + 1) : cut.trimEnd();
+}
+
+/** Modelin yanıt şeması (yapılandırılmış çıktıya gider: dönüşüm yok); uzun metin kaydedilirken `clipSummary` ile kesilir */
 export const insightSummarySchema = z.object({
-  ozet: z.string().trim().min(20).max(INSIGHT_SUMMARY_MAX_CHARS),
+  ozet: z.string().trim().min(20).max(4000),
 });
+
+/** Kapsamın bugünkü deneme sayısı (kayıt başka günse 0) */
+export function triesFor(value: unknown, scope: string, day: string): number {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return 0;
+  const x = (value as Record<string, { day?: unknown; n?: unknown } | null>)[scope];
+  return x && x.day === day && typeof x.n === "number" && x.n > 0 ? x.n : 0;
+}
 
 /** Saklanan kayıt */
 export interface StoredSummary {

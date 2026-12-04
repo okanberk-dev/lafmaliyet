@@ -11,6 +11,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **AI1 günlük özetin küçükleri** (4 Aralık; dal `ai1-ozet-kucukler`; sürüm 0.37.1; #333'ün bağımsız incelemesinden): ayar
+  kapalıyken kayıtlı özet gizlenir, kapsam başına günde 2 deneme, uzun yanıt kesilir, "meşgul" hata sayılmaz, yanıt sınırı 3.000 token.
 - **L5: Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda** (4 Aralık; dal l5-ozel-gunler-kaldir; sürüm
   0.33.0; göç yok, veri silinmedi): menüden Özel günler kalktı, eski adres Kasa raporu'nun `#kapali-gunler` bölümüne yönlenir
   (proxy ve sayfa); yönetici ve müdür "İleri tarihli kapalı günler" kartında ekler ve siler (`saveClosedDayAhead`,

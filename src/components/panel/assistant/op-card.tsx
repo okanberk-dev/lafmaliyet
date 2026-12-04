@@ -153,7 +153,8 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
             {money.map((m, i) => (
               <div key={i} className="flex items-baseline justify-between gap-3">
                 <dt className="min-w-0 break-words text-ink-mute">{m.label}</dt>
-                <dd className={cn("shrink-0 font-medium tabular-nums", m.delta < 0 ? "text-bad-ink" : "text-ink")}>{signedTL(m.delta)}</dd>
+                {/* Renk yok: eksi her zaman kötü değil (borç azalır), artı her zaman iyi değil (gider artar) */}
+                <dd className="shrink-0 font-medium text-ink tabular-nums">{signedTL(m.delta)}</dd>
               </div>
             ))}
           </dl>

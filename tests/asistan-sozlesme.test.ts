@@ -23,16 +23,41 @@ function docTools(): Map<string, string> {
   return out;
 }
 
-/** "use server" dosyalarındaki dışa açık eylemler: `dosya.ts:işlev` */
+/** Dosyanın ilk deyimi "use server" mı (baştaki yorumlar ve boşluk atlanır) */
+const isServerFile = (src: string) => /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use server["']/.test(src);
+
+/**
+ * Bütün `src`'teki "use server" dosyalarının dışa açık eylemleri: src/server/actions altındakiler `dosya.ts:işlev`,
+ * başka yerdekiler (sayfanın yanındaki actions.ts) `src/...:işlev`. Ad Türkçe harfli de olabilir
+ */
 function serverActions(): string[] {
   const out: string[] = [];
-  for (const f of readdirSync(join(ROOT, "src/server/actions")).sort()) {
-    const src = read(`src/server/actions/${f}`);
-    if (!src.startsWith('"use server"')) continue;
-    for (const m of src.matchAll(/^export async function (\w+)/gm)) out.push(`${f}:${m[1]}`);
-  }
+  const walk = (dir: string) => {
+    for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(p);
+      else if (/\.tsx?$/.test(e.name)) {
+        const src = read(p);
+        if (!isServerFile(src)) continue;
+        const label = dir === "src/server/actions" ? e.name : p;
+        for (const m of src.matchAll(/^export\s+(?:async\s+)?function\s+([\p{L}\p{N}_$]+)/gmu)) out.push(`${label}:${m[1]}`);
+        for (const m of src.matchAll(/^export\s+const\s+([\p{L}\p{N}_$]+)\s*=\s*async\b/gmu)) out.push(`${label}:${m[1]}`);
+      }
+    }
+  };
+  walk("src");
   return out;
 }
+
+test("katalog: tarama 'use server' dosyasını yorumlu başta, sayfanın yanında ve Türkçe adla da bulur", () => {
+  assert.equal(isServerFile('// not\n/* blok */\n"use server";\nexport async function a() {}'), true);
+  assert.equal(isServerFile("'use server';"), true);
+  assert.equal(isServerFile('import x from "y";\n"use server";'), false);
+  const all = serverActions();
+  assert.ok(all.includes("src/app/panel/sayim/actions.ts:addCountItem"), "sayfanın yanındaki eylem");
+  assert.ok(all.includes("menu-status.ts:setSoldOut"));
+  assert.ok(all.length > 300, String(all.length));
+});
 
 test("sözleşme: her işlemin üst bilgisi var; belgedeki 'var' satırları ve Eylem sütunu sözleşmeyle aynı", () => {
   assert.deepEqual(Object.keys(OP_META).sort(), [...OP_NAMES].sort());
@@ -76,7 +101,8 @@ test("katalog: yeni sunucu eylemi asistan için sınıflandırılmadan eklenemez
   const base = JSON.parse(read("tests/fixtures/asistan-siniflanmamis.json")) as { eylemler: string[] };
   const known = new Set(base.eylemler);
   const all = serverActions();
-  const unclassified = all.filter((a) => !new RegExp(`\\b${a.split(":")[1]}\\b`).test(DOC));
+  // Adın belgede geçmesi (harf sınırı Türkçe harfleri de sayar)
+  const unclassified = all.filter((a) => !new RegExp(`(?<![\\p{L}\\p{N}_$])${a.slice(a.lastIndexOf(":") + 1)}(?![\\p{L}\\p{N}_$])`, "u").test(DOC));
   const fresh = unclassified.filter((a) => !known.has(a));
   assert.deepEqual(fresh, [], "Yeni eylem(ler) docs/ASISTAN-ISLEMLER.md'de yok: § 2 (uygula), § 3 (rehber) ya da § 4 (hariç) altına yazın");
   // Liste yalnız kısalır: sınıflandırılan ya da kaldırılan eylem listeden de çıkar
@@ -155,7 +181,7 @@ test("çekirdek: bütün adımlar sırayla; tek Geri al ters sırayla", async ()
   assert.deepEqual(log, ["+a", "+b", "+c"]);
   if (run.status !== "done") return;
   const back = await undoPlan(steps, run.applied, runner(log));
-  assert.deepEqual(back, { status: "undone", messages: ["c geri alındı", "b geri alındı", "a geri alındı"] });
+  assert.deepEqual(back, { status: "undone", messages: ["c geri alındı", "b geri alındı", "a geri alındı"], manual: [] });
   assert.deepEqual(log, ["+a", "+b", "+c", "-c", "-b", "-a"]);
 });
 
@@ -190,5 +216,21 @@ test("çekirdek: Geri al ortada düşerse durur ve kalanları söyler", async ()
   assert.equal(run.status, "done");
   if (run.status !== "done") return;
   const back = await undoPlan(steps, run.applied, runner(log));
-  assert.deepEqual(back, { status: "partial", error: "b geri alınamadı", stillApplied: [0, 1], messages: ["c geri alındı"] });
+  assert.deepEqual(back, { status: "partial", error: "b geri alınamadı", stillApplied: [0, 1], messages: ["c geri alındı"], manual: [] });
+});
+
+test("çekirdek: sondaki geri alması olmayan adım atlanır ('ekrandan'), öncekiler yine geri alınır", async () => {
+  const log: string[] = [];
+  const steps: Step[] = [{ id: "a" }, { id: "b" }, { id: "c", noUndo: true }];
+  assert.equal(checkPlan(steps, runner([])), null);
+  const run = await runPlan(steps, runner(log));
+  assert.equal(run.status, "done");
+  if (run.status !== "done") return;
+  const back = await undoPlan(steps, run.applied, runner(log));
+  assert.deepEqual(back, { status: "undone", messages: ["b geri alındı", "a geri alındı"], manual: [2] });
+  assert.deepEqual(log, ["+a", "+b", "+c", "-b", "-a"]);
+  // Biçim dışı plan (ortada geri alması olmayan adım): telafi onu atlar, sonuç belirsiz ve adım hâlâ uygulanmış
+  const log2: string[] = [];
+  const bad = await runPlan<Step>([{ id: "a" }, { id: "x", noUndo: true }, { id: "z", fail: "ok-false" }], runner(log2));
+  assert.deepEqual(bad, { status: "unknown", failedAt: 2, error: "z reddedildi", stillApplied: [1] });
 });
