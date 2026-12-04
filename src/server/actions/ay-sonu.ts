@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -30,6 +30,8 @@ export async function saveProfitTarget(input: z.input<typeof targetSchema>): Pro
     if (scope !== ALL_BRANCHES && !branches.some((b) => b.id === scope && b.kind === "fiziksel")) throw new UserError("Şube bulunamadı");
     const db = getDb();
     const before = await db.transaction(async (tx) => {
+      // İki yönetici aynı anda farklı kapsama yazarsa biri kaybolmasın: anahtar başına işlem kilidi
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${PROFIT_TARGET_KEY}))`);
       const raw = await readProfitTargets(tx);
       const prev = profitTargetOf(raw, scope);
       if (prev === amount) return { changed: false, prev };

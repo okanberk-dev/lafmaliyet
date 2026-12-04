@@ -15,6 +15,7 @@ import {
   withProfitTarget,
 } from "../src/lib/ay-sonu-hedef";
 import { ALL_BRANCHES } from "../src/lib/branches";
+import { aySonuBellId } from "../src/lib/calc/ay-sonu-text";
 import { DEFAULT_SETTINGS, settingsFromRows } from "../src/lib/constants";
 import { tl } from "../src/lib/format";
 import { selectItems, VALUED_ORDER, type WeeklyItem, type WeeklySource } from "../src/lib/weekly/core";
@@ -67,12 +68,21 @@ test("hedef eylemi: yalnız yönetici, kapsam şube kütüğüyle doğrulanır, 
   assert.match(body, /scope !== ALL_BRANCHES && !branches\.some\(\(b\) => b\.id === scope && b\.kind === "fiziksel"\)/);
   assert.match(body, /logActivity\(me, "Hedef kâr", profitTargetLog\(/);
   assert.match(body, /db\.transaction\(/);
+  // Eşzamanlı iki kayıt birbirini ezmesin: anahtar başına işlem kilidi
+  assert.match(body, /pg_advisory_xact_lock\(hashtext\(\$\{PROFIT_TARGET_KEY\}\)\)/);
   // Kart: hedef düğmesi sayfadan gelir; Genel bakış yalnız yöneticinin, Gelir-gider'de yalnız yöneticiye
   assert.match(read("src/app/panel/gelir-gider/page.tsx"), /actions=\{viewer\.role === "admin" \? <ProfitTargetButton/);
   assert.match(read("src/app/panel/page.tsx"), /actions=\{<ProfitTargetButton \{\.\.\.aySonuScopeOf\(model\)\}/);
   // Pencerenin metinleri (§9)
   const dialog = read("src/app/panel/ay-sonu-hedef.tsx");
   for (const t of ["Aylık hedef kâr", "Hedef kâr (KDV hariç)", "Ör. 50.000", "Hedefi kaldır", "Vazgeç", "Kaydet", "Hedef kâr kaydedildi", "Hedef kaldırıldı"]) assert.ok(dialog.includes(t), t);
+});
+
+test("zil kimliği: Tümü'nünki eskisi gibi, şube seçiliyken şube de kimlikte (biri okununca öbürü okunmuş görünmez)", () => {
+  assert.equal(aySonuBellId("2026-11", 1), "uyari-aysonu-2026-11-1");
+  assert.equal(aySonuBellId("2026-11", 1, "tuzla"), "uyari-aysonu-tuzla-2026-11-1");
+  assert.notEqual(aySonuBellId("2026-11", 1, "tuzla"), aySonuBellId("2026-11", 1, "marina"));
+  assert.match(read("src/lib/calc/ay-sonu-text.ts"), /id: aySonuBellId\(a\.month, al\.step, a\.scope\.kind === "sube" \? a\.scope\.id : undefined\)/);
 });
 
 test("zil: ay sonu tahmininin satırı yöneticinin uyarılarında, aynı modelden; hesaplanamazsa öbür uyarılar yine gelir", () => {
