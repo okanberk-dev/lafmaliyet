@@ -69,9 +69,10 @@
 > günün **bütün hareketlerinden sonra** yürür (`orderMoves`'ta en son; §10.2 "dönem sonundaki bakiye"; §5.1'in "giriş önce"
 > kuralı sabah gelen mal içindir); açık dönemde sayım farkı hiç üretilmediği için açık dönemin sırası değişmedi. (4) Fazlanın
 > "son alış fiyatı" ST1-4'ün tanımıdır (`withEntryCosts`: kendisinden önceki en yeni girişin birim maliyeti, yoksa ay sonu
-> fiyatı); dönem eksiyle kapanıyorsa artı fark önce eksiği kapatır ve eksik parça o fiyata döner (§5.3); özetteki fark değeri
-> = kapanış − beklenen (yeniden değerleme dahil). Özetin türleri ve saklanan hareket satırları **farksız** yürüyüşten
-> gelir (satış açık dönemde görünen değeriyle kalır), tek `sayim_farki` satırının değeri özetteki farktır; böylece her
+> fiyatı). Dönem eksiyle kapanıyorsa satış ve fire açık dönemde görünen değeriyle kalır; saklanan kayıtta sayım farkı önce
+> eksiği ay sonu fiyatıyla geri alır, kalan miktar son alış fiyatıyla girer (§5.3; örnek: beklenen 2000 gr eksi, ay sonu fiyatı
+> 0,05, sayılan 500 gr, son alış 0,06 → fark 130 ₺ = 2000 × 0,05 + 500 × 0,06); özetteki fark değeri = kapanış − beklenen. Özetin türleri ve saklanan
+> hareket satırları **farksız** yürüyüşten gelir, tek `sayim_farki` satırının değeri özetteki farktır; böylece her
 > malzemede açılış + türler = beklenen, beklenen + fark = kapanış ve saklanan satırlar = özet (bağımsız inceleme: eksiyle
 > kapanan kalemde yeniden değerleme iki kez sayılıyordu, düzeltildi). (5) Başlangıç sayımında olmayan malzemeye fark yazılmaz (ST1-2'nin "izlenmez"
 > kuralı), özette "izlenmeyen" listelenir; kapanış sayımında boş kalan kaleme fark yazılmaz, kapanış değeri "değerleme
@@ -79,8 +80,10 @@
 > dönemin açılışını (kapanış sayımının şube kipindeki FIFO katmanları) `opening_layers`'a yazar; ilk dönemin açılışı ayrıca 11
 > Aralık'ta `finalizeLedgerOpening` ile dondurulabilir (çağıran günlük iş dilim 2'de; o gelene dek açılış mühürde donar).
 > (7) Saklanan hareketler gün + malzeme + tür + kaynak başına bir satır; başlangıç katmanları da (`baslangic`) saklanır.
-> (8) Dilim 1 korumaları: gönderen şubenin o günü mühürlü olan gelen transfer varken mühür yazmaz ve sade sebep döner
-> (transferin maliyeti bugün gönderen şubenin AÇIK döneminden okunuyor; mühürlü günün çıkışı orada yok); açılış hesaptan
+> (8) Dilim 1 korumaları: gönderen şubenin o günü, okuyucunun maliyet okuduğu dönemde olmayan gelen transfer varken mühür
+> yazmaz ve sade sebep döner (transferin maliyeti bugün gönderen şubenin yalnız açık döneminden, açık dönem yoksa en yeni
+> döneminden okunuyor; o gün mühürlendiyse ya da şube durdurulup yeniden başlatıldıysa çıkış hiçbir yürüyüşte yok; yalnız
+> durdurulmuş dönemin çıkışı okunur, engellenmez); açılış hesaptan
 > sonra kilitten önce dondurulduysa yazmaz ("Dönem okunurken değişti"); mühür yazıldıktan sonra şube adı ya da işlem geçmişi
 > hata verirse kullanıcıya hata dönmez. (9) "Yeniden sayılmalı" kararı bugünkü birimle kalır: okuyucular hareketleri bugünkü
 > çarpanlarla (fatura bağlantısı, zayi) verir ve birim geçmişi saklanmıyor; dönem bittikten sonra birim ailesi değişen
@@ -760,7 +763,9 @@ ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen m
 bağımsız inceleme, 5 Aralık 2026):
 
 1. **Gelen transferin maliyeti karşı şubenin saklanan kaydından okunur** (§9.3): gönderen şubenin o günü mühürlüyse eş
-   çıkışın değeri `stock_ledger_moves`'tan; o zaman dilim 1'in koruması (bu durumda mühür `bekliyor` döner) kalkar.
+   çıkışın değeri `stock_ledger_moves`'tan; o zaman dilim 1'in koruması mühürlü gün için kalkar. Durdurulmuş dönemin
+   saklanan kaydı yoktur: gönderen şube durdurulup yeniden başlatıldıysa maliyeti kayıttan okumak orayı çözmez, dilim 1'in
+   koruması (mühür `bekliyor`) o durumda kalır; ya da durdurulan dönemin çıkışları da saklanır. Karar dilim 2'de.
 2. **Tarihi şubenin mühürlü dönemi içinde olan mal girişi, düzeltme, transfer ve iptal yazımı reddedilir.** Karar: mühürlü
    dönem donmuştur. Bugün ekran "kaydedildi" diyor ama kayıt hiçbir döneme girmiyor; düzeltme bugünün tarihiyle girilir.
 3. **Yönetici elle mühürlediyse personelin o aya sayım düzeltme penceresi kapanır** (kesinleşme "elle"; §10.1).

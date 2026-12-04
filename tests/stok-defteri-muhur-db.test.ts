@@ -15,8 +15,10 @@
 // - Özet kendi içinde ve saklanan satırlarla tutar (eksiyle kapanan şeker dahil): açılış + türler = beklenen, beklenen + fark
 //   = kapanış, saklanan satırlar türe göre = özet, saklanan sayım farkı = özetteki fark.
 // - `through` okuyucularda keser: Ocak'ın gün sonu, faturası ve mal girişi mühürlü döneme girmez, yeni dönemde görünür.
-// - Gönderen şubenin o günü mühürlü olan gelen transfer varken mühür yazmaz; hesaptan sonra açılış dondurulursa yazmaz.
-// - Mühür yazıldıktan sonra şube adı okunamazsa kullanıcıya hata dönmez.
+// - Gönderen şubenin o günü, okuyucunun maliyet okuduğu dönemde (açık dönem; yoksa en yenisi) olmayan gelen transfer varken
+//   mühür yazmaz: o gün mühürlüyse de, gönderen şube durdurulup yeniden başlatıldıysa da; yalnız durdurulmuşsa (maliyet
+//   okunur) engellemez; sınır günü kapsanır, yeni dönemin ilk günü kapsanmaz. Hesaptan sonra açılış dondurulursa yazmaz.
+// - Mühür yazıldıktan sonra şube adı okunamazsa ya da işlem geçmişine yazılamazsa kullanıcıya hata dönmez.
 //
 // Kendi geçici veritabanını açar (STOK_MUHUR_TEST_DATABASE_URL'in sunucusunda), sonunda siler. Değişken yoksa atlanır.
 // Çalıştırma: STOK_MUHUR_TEST_DATABASE_URL=postgres://localhost/postgres npx tsx --test tests/stok-defteri-muhur-db.test.ts
@@ -69,6 +71,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
   let dataset: typeof import("../src/server/data/dataset");
   let estimate: typeof import("../src/server/data/stock-estimate");
   const who: { role: "admin" | "staff" } = { role: "admin" };
+  const logFails = { on: false };
   let users: { admin: typeof s.users.$inferSelect; staff: typeof s.users.$inferSelect };
   let coffee = 0;
   let cups = 0;
@@ -104,6 +107,13 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     const [p] = await db.insert(s.users).values({ email: "ayse@laffogato.net", name: "Ayşe", passwordHash: "x", role: "staff" }).returning();
     users = { admin: a, staff: p };
     const me = async () => ({ ...users[who.role], role: who.role });
+    // İşlem geçmişi yazımı istenince hata atar (mühür sonrası kayıt hatası kullanıcıya dönmemeli)
+    const logPath = require.resolve("../src/server/actions/log");
+    const realLog = require(logPath) as typeof import("../src/server/actions/log");
+    stub(logPath, {
+      ...realLog,
+      logActivity: (...a: Parameters<typeof realLog.logActivity>) => (logFails.on ? Promise.reject(new Error("işlem geçmişi yazılamadı (deneme)")) : realLog.logActivity(...a)),
+    });
     stub(require.resolve("../src/server/auth/dal"), {
       requireUser: me,
       ...dalCapabilities(me),
@@ -527,7 +537,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     );
     // Transfer iptal edilince engel kalkar (sonraki test Marina'yı mühürler)
     await db.update(s.stockEntries).set({ voidedAt: new Date(), voidedBy: "test" }).where(inArray(s.stockEntries.id, rows.map((r) => r.id)));
-    assert.deepEqual(await core.sealedSourceTransfers("marina", "2026-12-01", "2026-12-31", new Date(), db), []);
+    assert.deepEqual(await core.unreadableSourceTransfers("marina", "2026-12-01", "2026-12-31", new Date(), db), []);
   });
 
   test("açılış yarışı: hesaptan sonra kilitten önce açılış dondurulursa mühür yazmaz ('Dönem okunurken değişti')", async () => {
@@ -587,5 +597,96 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     assert.equal(JSON.stringify(await estimate.loadStockEstimate("marina", db, new Date())), marinaEstimate, "Marina'nın Tahmini stok'u (K10) mühürle değişmez");
     assert.equal(await sealedJson(sealed.tuzla), sealed.tuzlaJson, "Tuzla'nın mühürlü dönemi aynı");
     sealed.marina = old.id;
+  });
+
+  test("gelen transfer: gönderen şube (Tuzla) yalnız durdurulduysa engellenmez; durdurulup yeniden başlatılınca Marina mühürlenmez (sınır: dönemin son günü kapsanır, yeni dönemin ilk günü kapsanmaz)", async () => {
+    // Ocak sayımları (iki şube, tam); Tuzla → Marina 0,5 KG çekirdek 15 Ocak, 31 Ocak ve 1 Şubat
+    at("2027-01-20T12:00:00+03:00");
+    await db.insert(s.months).values([
+      { month: "2027-01", branchId: "tuzla" },
+      { month: "2027-01", branchId: "marina" },
+    ]);
+    await db.insert(s.stockCounts).values([
+      { month: "2027-01", branchId: "tuzla", ingredientId: coffee, qty: 6, factor: 1000 },
+      { month: "2027-01", branchId: "tuzla", ingredientId: cups, qty: 120, factor: 1 },
+      { month: "2027-01", branchId: "tuzla", ingredientId: sugar, qty: 0.2, factor: 1000 },
+      { month: "2027-01", branchId: "marina", ingredientId: coffee, qty: 3, factor: 1000 },
+      { month: "2027-01", branchId: "marina", ingredientId: cups, qty: 50, factor: 1 },
+      { month: "2027-01", branchId: "marina", ingredientId: sugar, qty: 0.4, factor: 1000 },
+    ]);
+    const transfer = (date: string, key: string) => [
+      { branchId: "tuzla", date, kind: "transfer" as const, ingredientId: coffee, qty: -500, enteredQty: 0.5, enteredUnit: "KG", factor: 1000, transferKey: key },
+      { branchId: "marina", date, kind: "transfer" as const, ingredientId: coffee, qty: 500, enteredQty: 0.5, enteredUnit: "KG", factor: 1000, transferKey: key },
+    ];
+    const rows = await db
+      .insert(s.stockEntries)
+      .values([...transfer("2027-01-15", "durdur-1"), ...transfer("2027-01-31", "durdur-2"), ...transfer("2027-02-01", "durdur-3")])
+      .returning({ id: s.stockEntries.id });
+    const incoming = async () =>
+      new Map(
+        (await reader.loadLedgerView("marina")).lines
+          .find((l) => l.ingredientId === coffee)!
+          .moves.filter((m) => m.kind === "transfer_giris")
+          .map((m) => [m.date, Boolean(m.estimated)]),
+      );
+    const blocked = async () => (await core.unreadableSourceTransfers("marina", "2027-01-01", "2027-02-28", new Date(), db)).map((r) => [r.fromBranch, r.date]);
+
+    // Tuzla 31 Ocak'ta durdurulur, yeniden başlatılmaz: maliyet durdurulan dönemden okunur, engel yok
+    at("2027-01-31T12:00:00+03:00");
+    const st = await actions.stopStockLedger({ branchId: "tuzla" });
+    assert.equal(st.ok, true, !st.ok ? st.error : "");
+    at("2027-02-02T12:00:00+03:00");
+    const onlyStopped = await incoming();
+    assert.deepEqual([onlyStopped.get("2027-01-15"), onlyStopped.get("2027-01-31")], [false, false], "yalnız durdurulmuş: maliyet doğru okunur");
+    assert.equal(onlyStopped.get("2027-02-01"), true, "1 Şubat'ı kapsayan Tuzla dönemi yok: tahmini (bugünkü gibi)");
+    assert.deepEqual(await blocked(), [], "yalnız durdurulmuş gönderen engellemez; o günü kapsayan dönemi olmayan gün de engellemez");
+
+    // Tuzla 5 Şubat'ta Ocak sayımıyla yeniden başlatılır (yeni dönem 1 Şubat): 15 ve 31 Ocak çıkışları hiçbir yürüyüşte yok
+    at("2027-02-05T12:00:00+03:00");
+    const rs = await actions.startStockLedger({ branchId: "tuzla", month: "2027-01" });
+    assert.equal(rs.ok, true, !rs.ok ? rs.error : "");
+    const restarted = await incoming();
+    assert.deepEqual([restarted.get("2027-01-15"), restarted.get("2027-01-31"), restarted.get("2027-02-01")], [true, true, false], "yeniden başlatınca Ocak transferleri tahmini");
+    assert.deepEqual(
+      await blocked(),
+      [
+        ["tuzla", "2027-01-15"],
+        ["tuzla", "2027-01-31"],
+      ],
+      "durdurulan dönemin son günü (31 Ocak) kapsanır, yeni dönemin ilk günü (1 Şubat) kapsanmaz",
+    );
+
+    at("2027-02-11T05:30:00+03:00");
+    const n = await moveCount("marina");
+    const before = (await periods("marina")).map((p) => [p.id, p.status, p.openingLayers === null]);
+    const res = await core.sealLedgerPeriod("marina", { by: core.AUTO_SEALER });
+    assert.equal(res.status, "bekliyor");
+    assert.match(res.status === "bekliyor" ? res.reason : "", /Tuzla şubesinden gelen transfer var \(15\.01\.2027 ve 1 transfer daha\) ve gönderen şubenin o günü artık güncel döneminde değil/);
+    assert.equal(await moveCount("marina"), n, "hiçbir hareket yazılmadı");
+    assert.deepEqual(
+      (await periods("marina")).map((p) => [p.id, p.status, p.openingLayers === null]),
+      before,
+    );
+
+    // İptal edilince engel kalkar; mühür yazıldıktan sonra işlem geçmişine yazılamazsa kullanıcıya hata dönmez
+    await db.update(s.stockEntries).set({ voidedAt: new Date(), voidedBy: "test" }).where(inArray(s.stockEntries.id, rows.map((r) => r.id)));
+    assert.deepEqual(await blocked(), []);
+    const logsBefore = (await db.select({ id: s.activityLog.id }).from(s.activityLog).where(eq(s.activityLog.action, "Sürekli stok dönemi mühürlendi"))).length;
+    const errors = mock.method(console, "error", () => {});
+    logFails.on = true;
+    let sealedRes: Awaited<ReturnType<typeof actions.sealStockLedger>>;
+    try {
+      sealedRes = await actions.sealStockLedger({ branchId: "marina" });
+    } finally {
+      logFails.on = false;
+      errors.mock.restore();
+    }
+    assert.equal(sealedRes.ok, true, !sealedRes.ok ? sealedRes.error : "");
+    assert.ok(errors.mock.calls.some((c) => String(c.arguments[0]).includes("işlem geçmişine yazılamadı")), "yalnız console.error");
+    const [, jan, feb] = await periods("marina");
+    assert.deepEqual([jan.status, jan.closingCountMonth, feb.status, feb.startsOn], ["muhurlu", "2027-01", "acik", "2027-02-01"]);
+    assert.equal(sealedRes.ok && sealedRes.data.periodId, jan.id);
+    const logsAfter = (await db.select({ id: s.activityLog.id }).from(s.activityLog).where(eq(s.activityLog.action, "Sürekli stok dönemi mühürlendi"))).length;
+    assert.equal(logsAfter, logsBefore, "işlem geçmişine yazılamadı (deneme)");
   });
 });

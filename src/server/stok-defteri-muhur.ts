@@ -39,8 +39,9 @@ import { getDb, schema as s, type DB } from "@/server/db";
  * içinde yeniden okunur; dönem bu arada mühürlendiyse, durdurulduysa ya da açılışı hesaptan sonra dondurulduysa hiçbir şey
  * yazılmaz. İki kez çalışan mühür ikinci bir şey yazmaz.
  *
- * Dilim 1 koruması: gönderen şubenin o günü mühürlü olan gelen transfer varken mühür yazmaz (transferin maliyeti gönderen
- * şubenin açık döneminden okunur; saklanan kayıttan okunması dilim 2'nin işi, plan §18).
+ * Dilim 1 koruması: gönderen şubenin o günü, okuyucunun maliyet okuduğu dönemde (açık dönem; yoksa en yenisi) olmayan gelen
+ * transfer varken mühür yazmaz: o gün mühürlendiyse ya da şube durdurulup yeniden başlatıldıysa çıkış hiçbir yürüyüşte yoktur
+ * (saklanan kayıttan okunması dilim 2'nin işi, plan §18).
  */
 
 /** Açık bir veritabanı işlemi */
@@ -103,16 +104,17 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
   }
   /** Hesabın açılışı dondurulmuş muydu (kilidin içinde yeniden bakılır) */
   const frozenAtRead = view.current.openingLayers !== null;
-  // Gelen transferin maliyeti gönderen şubenin AÇIK döneminden okunur (§9.3): gönderen şubenin o günü mühürlendiyse çıkış
-  // orada artık yok ve transfer tahmini fiyatla girerdi. Maliyet saklanan kayıttan okunana kadar (sonraki dilim) böyle bir
-  // dönem mühürlenmez. Okumadan SONRA bakılır: bu arada gönderen şube mühürlendiyse burada görülür
-  const blocked = await sealedSourceTransfers(branchId, open.startsOn, endsOn, now, db);
+  // Gelen transferin maliyeti gönderen şubenin yalnız bir döneminden okunur (açık dönem; yoksa en yenisi, §9.3): gönderen
+  // şubenin o günü bu dönemde değilse (mühürlendi ya da şube durdurulup yeniden başlatıldı) çıkış hiçbir yürüyüşte yok ve
+  // transfer tahmini fiyatla girerdi. Maliyet saklanan kayıttan okunana kadar (sonraki dilim) böyle bir dönem mühürlenmez.
+  // Okumadan SONRA bakılır: bu arada gönderen şube mühürlendiyse ya da yeniden başlatıldıysa burada görülür
+  const blocked = await unreadableSourceTransfers(branchId, open.startsOn, endsOn, now, db);
   if (blocked.length) {
     const names = new Map((await listBranches(db)).map((b) => [b.id, b.name]));
     const first = blocked[0];
     return {
       status: "bekliyor",
-      reason: `Bu dönemde ${names.get(first.fromBranch) ?? first.fromBranch} şubesinden gelen transfer var (${dateTR(first.date)}${blocked.length > 1 ? ` ve ${blocked.length - 1} transfer daha` : ""}) ve gönderen şubenin o günü mühürlenmiş: transferin maliyeti henüz mühürlü kayıttan okunamıyor, bu dönem şimdilik mühürlenmez.`,
+      reason: `Bu dönemde ${names.get(first.fromBranch) ?? first.fromBranch} şubesinden gelen transfer var (${dateTR(first.date)}${blocked.length > 1 ? ` ve ${blocked.length - 1} transfer daha` : ""}) ve gönderen şubenin o günü artık güncel döneminde değil (o dönem mühürlendi ya da sürekli stok yeniden başlatıldı): transferin maliyeti okunamıyor, bu dönem şimdilik mühürlenmez.`,
     };
   }
   // Gün sonu gelmeyen günler: okuyucu son günü "bugün" sayıp dışarıda bırakır; dönemin son günü de gelmediyse eklenir
@@ -182,10 +184,13 @@ async function insertMoves(tx: Tx, period: Pick<LedgerPeriodRow, "id" | "branchI
 type LedgerPeriodMoveKind = (typeof s.stockLedgerMoves.$inferInsert)["kind"];
 
 /**
- * Şubeye `[startsOn, endsOn]` içinde gelen (iptal edilmemiş) transferlerden, gönderen şubenin o günü kapsayan dönemi MÜHÜRLÜ
- * olanlar (gönderen şube, gün), güne göre. Mühür bunlar varken yazmaz (ST1-6 dilim 1 koruması; tasarım §9.3, §18)
+ * Şubeye `[startsOn, endsOn]` içinde gelen (iptal edilmemiş) transferlerden maliyeti okunamayanlar (gönderen şube, gün), güne
+ * göre. Okuyucu gelen transferin maliyetini gönderen şubenin yalnız bir döneminden okur: açık dönemi, yoksa en yenisi
+ * (`open ?? periods[0]`, src/server/data/stok-defteri.ts loadLedger). Gönderen şubenin o günü kapsayan dönemi bu dönem
+ * DEĞİLSE (mühürlendi ya da şube durdurulup yeniden başlatıldı) transfer tahmini fiyatla girerdi; mühür bunlar varken yazmaz
+ * (ST1-6 dilim 1 koruması; tasarım §9.3, §18). Gönderen şubede o günü kapsayan dönem hiç yoksa engellenmez
  */
-export async function sealedSourceTransfers(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<{ fromBranch: string; date: string }[]> {
+export async function unreadableSourceTransfers(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<{ fromBranch: string; date: string }[]> {
   const inn = s.stockEntries;
   const out = alias(s.stockEntries, "cikan");
   const rows = await db
@@ -194,10 +199,16 @@ export async function sealedSourceTransfers(branchId: string, startsOn: string, 
     .innerJoin(out, and(eq(out.transferKey, inn.transferKey), ne(out.id, inn.id), lt(out.qty, 0)))
     .where(and(eq(inn.branchId, branchId), eq(inn.kind, "transfer"), gt(inn.qty, 0), gte(inn.date, startsOn), lte(inn.date, endsOn), isNull(inn.voidedAt)));
   if (!rows.length) return [];
-  const sealed = new Map<string, LedgerPeriodRow[]>();
-  for (const from of new Set(rows.map((r) => r.fromBranch))) sealed.set(from, (await loadLedgerPeriods(from, db)).filter((p) => p.status === "muhurlu"));
+  const sources = new Map<string, LedgerPeriodRow[]>();
+  for (const from of new Set(rows.map((r) => r.fromBranch))) sources.set(from, await loadLedgerPeriods(from, db));
   return rows
-    .filter((r) => sealed.get(r.fromBranch)!.some((p) => p.startsOn <= r.date && r.date <= periodEnd(p, now)))
+    .filter((r) => {
+      const periods = sources.get(r.fromBranch)!;
+      const covering = periods.find((p) => p.startsOn <= r.date && r.date <= periodEnd(p, now));
+      if (!covering) return false;
+      const read = periods.find((p) => p.status === "acik") ?? periods[0];
+      return covering.id !== read.id;
+    })
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
