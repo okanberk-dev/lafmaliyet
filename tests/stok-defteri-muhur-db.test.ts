@@ -320,6 +320,10 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
       assert.deepEqual([diff[0].date, diff[0].ref], ["2026-12-31", "sayim:2026-12"]);
       close(diff[0].qty, counted[id] - preLine.qty, `${line.name}: fark = sayılan − beklenen`);
     }
+    // Gün sonu yalnız 5 Aralık'ta geldi: dönemin son günü dahil gelmeyen günler uyarıda
+    assert.equal(summary.warnings.missingDays.includes("2026-12-05"), false);
+    assert.ok(summary.warnings.missingDays.includes("2026-12-31"), "dönemin son günü de sayılır");
+    assert.ok(summary.warnings.missingDays.includes("2026-12-30"));
     // Aralık faturası ve satışı saklandı
     assert.ok(stored.moves.some((m) => m.ingredientId === coffee && m.kind === "fatura" && m.date === "2026-12-10"));
     assert.ok(stored.moves.some((m) => m.ingredientId === coffee && m.kind === "satis" && m.date === "2026-12-05"));

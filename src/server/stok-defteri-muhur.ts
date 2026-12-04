@@ -19,6 +19,7 @@ import {
   type LedgerOpening,
   type LedgerSealSummary,
 } from "@/lib/stok-defteri";
+import { closedDaysBetween } from "@/server/closed-days";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { branchStockModel, loadLedger, loadLedgerPeriods, type LedgerPeriodRow } from "@/server/data/stok-defteri";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -95,6 +96,10 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
   if (!view.current || view.current.id !== open.id || !view.opening || view.through !== endsOn) {
     return { status: "bekliyor", reason: "Dönem okunurken değişti; yeniden deneyin." };
   }
+  // Gün sonu gelmeyen günler: okuyucu son günü "bugün" sayıp dışarıda bırakır; dönemin son günü de gelmediyse eklenir
+  const missingDays = (view.outflows?.missingDays ?? []).filter((d) => d <= endsOn);
+  const lastDay = view.outflows?.lastDay ?? null;
+  if ((!lastDay || lastDay < endsOn) && !(await closedDaysBetween(endsOn, endsOn, db, branchId)).includes(endsOn)) missingDays.push(endsOn);
   const units = new Map<number, Unit>(model.ds.ingredients.map((i) => [i.id, i.unit]));
   const water = new Set(model.ds.ingredients.filter((i) => i.priceSource === "water").map((i) => i.id));
   const seal = sealLedger({
@@ -104,7 +109,7 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
     currentUnit: (id) => units.get(id),
     ignore: water,
     warnings: {
-      missingDays: (view.outflows?.missingDays ?? []).filter((d) => d <= endsOn),
+      missingDays,
       pendingSales: view.outflows?.pending.length ?? 0,
       pendingEntries: view.pending.length,
     },
