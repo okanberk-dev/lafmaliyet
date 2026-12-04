@@ -1,5 +1,5 @@
 // Ayarlar önizlemesi (kaydetmeden önce etki), ayar alanlarının yüzde okuması, su mesajları ve hammadde formu
-// yardımcıları. Veri: Excel'in Eylül verisi (calc.test.ts ile aynı tohum).
+// yardımcıları. Veri: başlangıç verisinin Eylül ayı (calc.test.ts ile aynı tohum).
 // Çalıştırma: npx tsx --test tests/settings-impact.test.ts
 
 import assert from "node:assert/strict";
@@ -73,7 +73,7 @@ test("çift shot 18 → 17 gr: kahveli ürünlerin maliyeti düşer, ortalama or
   assert.ok(i.statusChanges.every((c) => !c.worse), "maliyet düşünce hiçbir ürün kötüleşmez");
 });
 
-test("'0,1' yazılan KDV binde bir okunur ve alan hatası verir (Excel'de %0,1); '%10' ve '10' %10 okunur", () => {
+test("'0,1' yazılan KDV binde bir okunur ve alan hatası verir; '%10' ve '10' %10 okunur", () => {
   assert.equal(parseField("%10", "pct"), 0.1);
   assert.equal(parseField("10%", "pct"), 0.1);
   assert.equal(parseField("10", "pct"), 0.1);
@@ -94,7 +94,7 @@ test("'0,1' yazılan KDV binde bir okunur ve alan hatası verir (Excel'de %0,1);
 });
 
 test("yuvarlanmış gösterim kayıtlı değeri bozmaz: dokunulmayan alan temiz sayılır", () => {
-  const precise = 367917 / 429698; // Excel B6 notundaki kartlı oran (0,856221…)
+  const precise = 367917 / 429698; // Kartlı oran (0,856221…)
   const text = toText(precise, "pct");
   assert.equal(text, "85,62");
   assert.equal(isClean(text, text, precise, "pct"), true);

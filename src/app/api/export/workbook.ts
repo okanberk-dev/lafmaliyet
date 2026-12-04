@@ -9,7 +9,7 @@
 
 import ExcelJS from "exceljs";
 
-import { fixedMonthly, inRange, isPartTime, monthOfDate, shiftMonth, yearMonths, type Model, type PnlMonthCalc } from "../../../lib/calc/engine";
+import { fixedMonthly, inRange, isPartTime, monthOfDate, pnlYearValue, shiftMonth, yearMonths, type Model, type PnlMonthCalc } from "../../../lib/calc/engine";
 import { layerText } from "../../../lib/calc/fifo";
 import { aySonuOf, type AySonu } from "../../../lib/calc/ay-sonu";
 import { AY_SONU_STAT_INFO, aySonuHeader, aySonuNotes, roundTl } from "../../../lib/calc/ay-sonu-text";
@@ -25,7 +25,7 @@ import { purchaseVat, purchaseWithheld, roundedPurchaseVat } from "../../../lib/
 import { invoiceSourceLabel } from "../../../lib/import-labels";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "../../../lib/invoice-branch";
 import { monthKasa, salesMonthKasa, type MonthKasa } from "../../../lib/asilpos/kasa";
-import { ayKurus, aylarToplami, ayToplam, sumKurus } from "../../../lib/money";
+import { ayKurus, ayToplam, sumKurus } from "../../../lib/money";
 
 // ---------------------------------------------------------------------------- Biçimler
 
@@ -81,8 +81,6 @@ export const PNL_SECTION_LABELS: Record<string, string> = {
   oran: "ORANLAR",
 };
 
-/** Yıl toplamı olmayan satırlar: stok bir andaki değerdir, toplanmaz */
-const NO_YEAR_TOTAL = new Set(["stock:opening", "stock:closing"]);
 
 const STATUS_LABEL = { active: "Devam ediyor", ended: "Bitti", upcoming: "Başlamadı" } as const;
 
@@ -379,26 +377,8 @@ function historyText<T extends { fromMonth: string | null; versionId: number | n
   return entries.map((e, i) => (i === 0 || !e.fromMonth ? value(e) : `${monthLabel(e.fromMonth)} itibarıyla ${value(e)}`)).join(" → ");
 }
 
-/**
- * Gelir-gider satırının yıl toplamı ("2026 YILI" sütunu).
- * Tutar satırları aylar toplanarak (hiç değer yoksa boş); stok devirleri toplanmaz; oranlar yıllık toplam ÷
- * yıllık KDV hariç ciro (ör. maliyet oranı = yılın giderleri ÷ yılın cirosu). Gelir-gider ekranının yıl sütunuyla aynı kural.
- */
-export function pnlYearTotal(model: Pick<Model, "pnlValue" | "tekKurusAt">, calcs: PnlMonthCalc[], key: string): number | null {
-  if (key.startsWith("ratio:")) {
-    // Oranlar bütün cironun (ModPOS + laffogato.net online) payı; online satış yoksa ModPOS cirosu
-    const rn = aylarToplami(model.tekKurusAt, calcs.map((c) => ({ month: c.month, v: c.revenueTotalNet ?? 0 })));
-    if (!rn) return null;
-    const of = key.slice(6);
-    const numerator = pnlYearTotal(model, calcs, of === "expenses" ? "total:expenses" : of === "profit" ? "profit" : `total:${of}`);
-    return numerator === null ? null : numerator / rn;
-  }
-  if (NO_YEAR_TOTAL.has(key)) return null;
-  const vals = calcs.map((c) => model.pnlValue(c, key).value);
-  if (vals.every((v) => v === null)) return null;
-  // Yıl toplamı ayların hücrelerinden, ayın kuralıyla: tek kuruş ayları tamsayı kuruşta (EX1 PR 11c)
-  return aylarToplami(model.tekKurusAt, calcs.map((c, i) => ({ month: c.month, v: vals[i] ?? 0 })));
-}
+/** Gelir-gider satırının yıl toplamı: tek kaynak src/lib/calc/engine.ts › pnlYearValue (ekranın yıl sütunuyla aynı) */
+export const pnlYearTotal = pnlYearValue;
 
 // ---------------------------------------------------------------------------- Çalışma kitabı
 

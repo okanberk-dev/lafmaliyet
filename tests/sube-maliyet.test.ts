@@ -17,16 +17,16 @@ import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 const root = join(__dirname, "..");
 const oku = (p: string) => readFileSync(join(root, p), "utf8");
 const data: SeedData = JSON.parse(oku("tests/fixtures/baslangic/veri.json"));
-const excel: Dataset = datasetFromSeed(data);
-const esp = excel.ingredients.find((i) => i.name === "Espresso çekirdeği")!;
+const baslangic: Dataset = datasetFromSeed(data);
+const esp = baslangic.ingredients.find((i) => i.name === "Espresso çekirdeği")!;
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 
 const ds: Dataset = {
-  ...excel,
+  ...baslangic,
   currentMonth: "2026-11",
   stockCounts: [{ month: "2026-10", ingredientId: esp.id, qty: 100, factor: 1000 }],
   pnlEntries: [
-    ...excel.pnlEntries,
+    ...baslangic.pnlEntries,
     { month: "2026-09", rowKey: "stock:closing", amount: 12_345, note: null },
     { month: "2026-09", rowKey: "personnel:net", amount: 99_000, note: null },
   ],

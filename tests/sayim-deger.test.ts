@@ -114,7 +114,7 @@ test("E-04 ekran: Hammaddeler'in sil penceresi ve 'Aktif' kutusu aktif ürünü 
 // ---------------------------------------------------------------- Yıl toplamı (E-16, NEW-02)
 
 const esp = base.ingredients.find((i) => i.name === "Espresso çekirdeği")!;
-/** Excel verisi + Ekim'de (bu ay) sayılmış 100 KG espresso: Kasım'ın açılışı dolu, Kasım henüz başlamadı */
+/** Başlangıç verisi + Ekim'de (bu ay) sayılmış 100 KG espresso: Kasım'ın açılışı dolu, Kasım henüz başlamadı */
 const octCounted: Dataset = { ...base, stockCounts: [{ month: "2026-10", ingredientId: esp.id, qty: 100, factor: 1000 }] };
 
 test("E-16: bu ay sayılınca sonraki ay aktif olmaz, yıl toplamına girmez", () => {
@@ -166,7 +166,7 @@ test("NEW-02: Gelir-gider kartı, Genel bakış ve Claude'un yıl toplamı aynı
   assert.ok(readFileSync(join(root, "src/app/panel/page.tsx"), "utf8").includes("<YearTotals totals={yearSum} />"));
 });
 
-/** Excel'in Gelir-Gider sayfasında bir satırın YILI hücresi (15. sütun) */
+/** Dışa aktarımın Gelir-Gider sayfasında bir satırın yıl sütunu hücresi (15. sütun) */
 function yearCell(ws: import("exceljs").Worksheet, label: string): number {
   let row: import("exceljs").Row | undefined;
   ws.eachRow((r) => {
@@ -176,7 +176,7 @@ function yearCell(ws: import("exceljs").Worksheet, label: string): number {
   return row!.getCell(15).value as number;
 }
 
-test("E-16: Excel'in yıl sütunu bu aya kadar; başlık notu toplanan ayları söyler", () => {
+test("E-16: dışa aktarımın yıl sütunu bu aya kadar; başlık notu toplanan ayları söyler", () => {
   const m = createModel({ ...octCounted, settings: { ...octCounted.settings, kdvHizmet: octCounted.settings.kdv } });
   const wb = buildWorkbook(m, "2026-10", { investments: [], findings: [], now: new Date("2026-10-26T10:00:00Z") });
   const ws = wb.getWorksheet("Gelir-Gider 2026")!;
@@ -185,7 +185,7 @@ test("E-16: Excel'in yıl sütunu bu aya kadar; başlık notu toplanan ayları s
   assert.match(String(ws.getCell("O1").note ?? ""), /^Ekim 2026 ve öncesi, POS cirosu girilmiş 4 ay \(panelin yıl kartları, Genel bakış ve Claude ile aynı\)\.\nSonraki aylar henüz başlamadı\./);
 });
 
-test("İnceleme B02-D4: Excel'in yıl sütunu, Gelir-gider tablosunun yıl sütunu ve yıl kartı aynı: cirosuz ay toplanmaz", () => {
+test("İnceleme B02-D4: dışa aktarımın yıl sütunu, Gelir-gider tablosunun yıl sütunu ve yıl kartı aynı: cirosuz ay toplanmaz", () => {
   // Kasım başladı (bu ay), ciro girilmedi; Haziran'da ve Kasım'da elle gider var, ciro yok
   const ds: Dataset = {
     ...octCounted,
@@ -205,14 +205,14 @@ test("İnceleme B02-D4: Excel'in yıl sütunu, Gelir-gider tablosunun yıl sütu
   );
   assert.ok(m.pnlMonth("2026-11").expenses > 0, "Kasım'ın gideri (tablonun ay sütunu)");
   const ws = buildWorkbook(m, "2026-11", { investments: [], findings: [], now: new Date("2026-11-01T10:00:00Z") }).getWorksheet("Gelir-Gider 2026")!;
-  close(yearCell(ws, "KÂR / ZARAR"), yt.profit, "Excel YILI kâr = yıl kartı");
-  close(yearCell(ws, "GİDERLER GENEL TOPLAMI"), yt.expenses, "Excel YILI gider = yıl kartı");
+  close(yearCell(ws, "KÂR / ZARAR"), yt.profit, "yıl sütunu kâr = yıl kartı");
+  close(yearCell(ws, "GİDERLER GENEL TOPLAMI"), yt.expenses, "yıl sütunu gider = yıl kartı");
   const note = String(ws.getCell("O1").note ?? "");
   assert.match(note, /Haziran 2026: ciro girilmedi; [\d.]+\s₺ gider kâra girmedi\./);
   assert.match(note, /Kasım 2026: ciro girilmedi;/);
   // Gelir-gider tablosu: yıl sütunu (totalOf) varsayılan olarak yıl kartlarının aylarından
   const gg = readFileSync(join(root, "src/app/panel/gelir-gider/page.tsx"), "utf8");
-  assert.ok(gg.includes("const totalOf = (key: string, idx: number[] = countedIdx): number | null => {"), "tablo yıl sütunu = yıl kartları");
+  assert.ok(gg.includes("const totalOf = (key: string, idx: number[] = countedIdx): number | null =>"), "tablo yıl sütunu = yıl kartları");
   assert.ok(/yearNote=\{\s+yt\.counted\.length < activeMonths\.length/.test(gg), "toplanmayan ay varsa başlıkta söylenir");
 });
 

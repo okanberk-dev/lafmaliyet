@@ -148,7 +148,7 @@ test("sade metin: geliştirici notu ve kalkmış özellik anlatılmaz", () => {
     /ücretsiz planın/,
     /sitenin ucuna/,
     /"Pasif" yerine/, // eski düğme adı
-    /bana söyleyin/, // Excel dönemi
+    /bana söyleyin/, // eski tablo dönemi
     /otomatik testlerle/,
     /Claude anahtarıyla canlı/,
     /açılan ay adreste durur/,
