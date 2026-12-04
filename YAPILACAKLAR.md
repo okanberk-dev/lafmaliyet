@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L6: CI'da şema ve göç tutarlılığı** (4 Aralık; dal `l6-ci-saglik`; sürüm artmaz): CI'ın "Tip · Lint · Test · Derleme" işine testlerden önce
+  "Şema ve göç tutarlılığı" adımı (`drizzle-kit generate` göç üretirse düşer). Asistan bilgisinin güncelliği zaten `tests/panel-asistani.test.ts`'te
+  (derlemeden önce düşer); üretim derleme komutu dal bekçisiyle bağlı olduğu için değiştirilmedi. **Kalan L6-b:** personel sızıntı taramasının
+  (`scripts/personel-sizinti.ts`) CI'da çalışan sunucuya karşı koşması: geçici veritabanı + tohum + personel oturumu + `next start`; CI süresi
+  ~2–3 dk artar, ayrı iş.
 - **L7: dönem kapanışı genişledi** (4 Aralık; dal `l7-donem-kapanisi-genis`; sürüm 0.33.0; göç yok): kapalı aya panelden stok sayımı, Satışlar ay
   bilgisi ve satırları (eşleştirme dahil), kasa raporu (yazma, silme, sayım kilidi, banka POS'u, ÖKC) ve kapalı gün işareti / bildirimi / onayı
   reddedilir (`assertMonthOpen`); kasanın imzalı gün paketi kabul edilir ([docs/DONEM-KAPANISI.md](docs/DONEM-KAPANISI.md) §2a).
