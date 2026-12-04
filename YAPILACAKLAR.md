@@ -3,6 +3,8 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **Şube açılış saatleri panelden** (4 Aralık; dal `sube-saatleri`; 0.42.0): şube sayfasında Açılış saatleri kartı (yalnız siteye bağlı
+  şubede), sitenin `GET/POST /api/panel/hours` ucu (site #339) ile; tek kaynak site, panelde kopya yok. [docs/SUBE.md](docs/SUBE.md) › Açılış saatleri.
 - **[Ladmin]**: yalnız panelde değişiklik.
 - **[İkisi]**: panelle birlikte AsilPOS'ta da değişiklik gerekir.
 - **[Sahip]**: kodla değil, ayarla ya da hesapla çözülür.

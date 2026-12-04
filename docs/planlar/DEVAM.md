@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## Şube açılış saatleri (4 Aralık 2026, dal sube-saatleri, 0.42.0)
+
+Sözleşme `lafmaliyet-ekler/site-saatler-sozlesmesi.md` (site #339). Yeni: `src/lib/site-hours.ts` (saf), `src/server/site-hours.ts`
+(imzalı okuma/yazım), `src/server/actions/branch-hours.ts` (`saveBranchHours`: requireAdmin, site özelliği, sunucuda denetim, işlem
+geçmişi), `src/app/panel/subeler/[id]/hours-card.tsx` ve `hours-section.tsx` (Suspense). Test `tests/site-saatler.test.ts` (sahte site).
+Asistan kataloğunda hariç.
+
 ## ST1-5b (4 Aralık 2026): azalan ve biten stok uyarısı (dal st1-5b-uyarilar)
 
 #348'in (st1-4c-transfer) dalından; sürüm 0.41.1 (özellik, ama 0.42.0 başka oturuma ayrıldığı için
