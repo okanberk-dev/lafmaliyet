@@ -73,7 +73,7 @@ async function UsersContent() {
   const branches = all.filter((b) => b.kind === "fiziksel" && (b.active || branchIds.has(b.id))).map((b) => ({ id: b.id, name: b.name }));
   const live = new Map(links.map((l) => [l.userId, { kind: l.kind, until: dateTimeTR(l.until) }]));
   const deviceLocked = new Set(deviceLocks.map((l) => l.userId));
-  // Yönetici, müdür ve muhasebeci hesaplarında iki adımlı zorunlu mu (docs/DEPLOY.md › 6a; varsayılan hayır, ADMIN_2FA_REQUIRED=1 açar)
+  // Yönetici ve müdür hesaplarında iki adımlı zorunlu mu (docs/DEPLOY.md › 6a; varsayılan hayır, ADMIN_2FA_REQUIRED=1 açar)
   const twoFactor = adminTwoFactorRequired();
   // Birden çok kasa açıkken şubesi seçilmemiş etkin personel (şube kapsamı C P2-10): bütün şubeleri görür, kasa ve sayım
   // formu "Tümü"de şubeyi sorar, akşam zili her kasa için ayrı satır verir
@@ -88,8 +88,8 @@ async function UsersContent() {
           title={`${scopeName} seçili: ${scopeName} şubesinin hesapları ve şubesiz hesaplar`}
           text={
             elsewhere
-              ? `Yönetici, muhasebeci ve şubesi seçilmemiş personel her şubede görünür. Öbür şubelerin ${num(elsewhere)} hesabı burada yok; Tümü'de hepsi.`
-              : "Yönetici, muhasebeci ve şubesi seçilmemiş personel her şubede görünür."
+              ? `Yönetici ve şubesi seçilmemiş personel her şubede görünür. Öbür şubelerin ${num(elsewhere)} hesabı burada yok; Tümü'de hepsi.`
+              : "Yönetici ve şubesi seçilmemiş personel her şubede görünür."
           }
           action={elsewhere ? <NoticeLink href="/panel/kullanicilar?sube=hepsi">Bütün hesaplar</NoticeLink> : undefined}
         />

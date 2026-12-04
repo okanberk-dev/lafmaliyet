@@ -40,7 +40,7 @@ const ARAC_GIZLI = "arac-gizli-degeri-en-az-otuz-iki-karakter-uzun-1";
 const OTURUM_ANAHTARI = "oturum-imza-anahtari-en-az-otuz-iki-karakter-uzun-2";
 const ENV = { AGENT_TOOL_SECRET: ARAC_GIZLI, AGENT_SESSION_SECRET: OTURUM_ANAHTARI, ELEVENLABS_API_KEY: "sahte-elevenlabs-anahtari" };
 const NOW = Date.parse("2026-12-02T10:00:00Z");
-const AYAR: AsistanSesAyari = { ...VARSAYILAN_ASISTAN_SES_AYARI, enabled: true, deneme: false, roller: ["admin", "manager", "accountant"] };
+const AYAR: AsistanSesAyari = { ...VARSAYILAN_ASISTAN_SES_AYARI, enabled: true, deneme: false, roller: ["admin", "manager"] };
 
 const YENI_OKUMA = ["gelir_gider", "faturalar", "receteler", "kacak_kayip", "hammadde_stok", "zayi", "onaylar_bekleyen", "hatirlaticilar", "ozel_gunler", "neden_dustu"] as const;
 const YENI = [...YENI_OKUMA, "fiyat_onerisi"] as const;
@@ -53,7 +53,8 @@ const SUBELER: BranchRow[] = [
 const KISILER: Record<number, SesKullanici> = {
   1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
   2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
-  3: { id: 3, name: "Muhasebeci Can", role: "accountant", active: true, sessionVersion: 1, branchId: null, branchActive: null },
+  // Muhasebeci 4 Aralık 2026'da kaldırıldı: muhasebe okuyan kişi yönetici
+  3: { id: 3, name: "Yönetici Can", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
   4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
 };
 const KIM: Record<Role, number> = { admin: 1, manager: 2, accountant: 3, staff: 4 };
@@ -330,14 +331,14 @@ test("yazma kanalı dar: listede olmayan araç `yazma` taşırsa ya da fiyat_one
 
 // ---------------------------------------------------------------- Rol
 
-test("rol: her yeni araç; personel 403, muhasebeci yalnız muhasebe ve kasa rakamı, reçete ve kaçak yalnız yönetici", async () => {
+test("rol: her yeni araç; personel ve kaldırılan muhasebeci 403, reçete ve kaçak yalnız yönetici", async () => {
   const izinli: Record<Role, readonly string[]> = {
     admin: YENI,
     manager: ["hammadde_stok", "zayi", "onaylar_bekleyen", "hatirlaticilar", "ozel_gunler", "neden_dustu", "fiyat_onerisi"],
-    accountant: ["gelir_gider", "faturalar", "neden_dustu"],
+    accountant: [],
     staff: [],
   };
-  for (const rol of ["admin", "manager", "accountant", "staff"] as const) {
+  for (const rol of ["admin", "manager", "staff"] as const) {
     for (const ad of YENI) {
       const k = kapi();
       const res = await aracIstegi(imzali(KIM[rol], GOVDE[ad] ?? {}), ad, k.deps);

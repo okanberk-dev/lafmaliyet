@@ -252,7 +252,7 @@ test("ayar yalnız yöneticiye görünür: Ayarlar sayfası requireAdmin ister, 
   const schema = action.slice(action.indexOf("const settingsSchema"), action.indexOf("/** İşlem geçmişinde okunur ad"));
   assert.doesNotMatch(schema, /hesapSurumu/);
   // Ayarlar'ı yalnız yönetici açabilir (rol tablosu)
-  assert.match(read("src/lib/roles.ts"), /Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false, accountant: false/);
+  assert.match(read("src/lib/roles.ts"), /Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false \}/);
   // Bölüm listesinde var ve Ayarlar kartı "Hesap kuralı sürümü" adını taşır
   assert.match(read("src/app/panel/ayarlar/sections.ts"), /id: "hesap-kurali", label: "Hesap kuralı sürümü"/);
   const card = read("src/app/panel/ayarlar/calc-version-card.tsx");

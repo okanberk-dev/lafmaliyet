@@ -29,11 +29,7 @@ const DESCRIPTION = "Her ay değişen ve faturasız giderler: reklam, influencer
 const MORE =
   "Her ay farklı olan (reklam, influencer) ve fatura dışı (nakit alım, bakım) giderler. Girdiğiniz tutar o ayın gelir-giderine ve Genel bakış'taki “Para nereye gitti”ye kendiliğinden yansır.";
 
-/**
- * `role` zorunlu (varsayılanı yok): yükleme iskeleti ekranı açan rollerin en darını (muhasebeci) verir, içerik kişinin
- * rolünü. Varsayılan "yönetici" iken iskelet Giderler'in yönetici sekmelerini (Sabit giderler, Maaşlar, Avanslar,
- * Belgeler) muhasebeciye de çiziyordu
- */
+/** `role`: kişinin rolü (ekranı bugün yalnız yönetici açar; muhasebeci 4 Aralık 2026'da kaldırıldı) */
 function Header({ actions, role }: { actions?: React.ReactNode; role: Role }) {
   return (
     <PageHeader
@@ -43,7 +39,6 @@ function Header({ actions, role }: { actions?: React.ReactNode; role: Role }) {
       // "Girdiğiniz tutar…" yazan kişiye söylenir: salt okunur hesapta yok
       more={isReadOnly(role) ? undefined : MORE}
       role={role}
-      // Muhasebecide sekme yok: Giderler & maaşlar'ın öteki sekmeleri (sabit giderler, maaşlar) ona kapalı
       tabs={<SectionTabs section="giderler" current="/panel/harcamalar" role={role} />}
       actions={actions}
     />
@@ -55,8 +50,8 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
     <Suspense
       fallback={
         <>
-          {/* Rol henüz bilinmiyor: iki rolün de gördüğü başlık; yöneticinin sekmeleri içerik gelince eklenir */}
-          <Header role="accountant" />
+          {/* Ekranı yalnız yönetici açar (docs/ROLLER.md) */}
+          <Header role="admin" />
           <PageSkeleton rows={8} />
         </>
       }
@@ -70,8 +65,8 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
 const MAPPABLE = INVOICE_CATEGORIES.filter((c) => !GOODS_CATEGORIES.includes(c) && c !== COMMISSION_CATEGORY && !SEPARATE_CATEGORIES.includes(c));
 
 async function Content({ searchParams }: { searchParams: PageProps<"/panel/harcamalar">["searchParams"] }) {
-  // Yönetici ve muhasebeci (docs/ROLLER.md). Muhasebeci salt okur: ekran ona ekleme formu, düzenleme ve kategori
-  // düğmesi, açamayacağı ekrana (Tedarikçiler) bağlantı çizmez (isReadOnly, openableHref); sunucu eylemleri ayrıca reddeder
+  // Yalnız yönetici (docs/ROLLER.md; muhasebeci 4 Aralık 2026'da kaldırıldı). Salt okunur rol olursa ekran ona ekleme
+  // formu ve düzenleme çizmez (isReadOnly, openableHref); sunucu eylemleri ayrıca reddeder
   const viewer = await requireCan("muhasebe.oku");
   const sp = await searchParams;
   const model = await loadModel();

@@ -293,7 +293,7 @@ test("kasa sayfasının satırı: karaoke ön ödemesi müdüre ve personele git
     assert.doesNotMatch(titles[r], /karaoke/i, r);
     assert.doesNotMatch(titles[r], /500/, r);
   }
-  for (const r of ["admin", "accountant"] as const) assert.match(titles[r], /karaoke ön ödeme 500 ₺/, r);
+  assert.match(titles.admin, /karaoke ön ödeme 500 ₺/);
   // Yöneticinin başlığı eskisiyle bayt bayt aynı; müdürün başlığı yalnız online toplamı
   assert.equal(titles.admin, "laffogato.net · 22 Ekim 2026: online 1.240 ₺ · karaoke ön ödeme 500 ₺, kasadan geçmez");
   assert.equal(titles.manager, "laffogato.net · 22 Ekim 2026: online 1.240 ₺, kasadan geçmez");

@@ -317,7 +317,7 @@ export async function sendCashTestEmail(branchId?: string | null) {
     if (!settings.recipients.length) throw new UserError("Önce bir adres girin");
     // Personel hesabının ya da pasif hesabın adresi (ayar kaydedildikten sonra değişen) deneme e-postasını da almaz
     const { to: recipients, dropped } = await sendableRecipients(getDb(), settings.recipients);
-    if (!recipients.length) throw new UserError(`${allDroppedSentence("Alıcıların", dropped)} Yöneticinin ya da muhasebecinin adresini girin.`);
+    if (!recipients.length) throw new UserError(`${allDroppedSentence("Alıcıların", dropped)} Yöneticinin adresini girin.`);
     if (!isEmailConfigured()) throw new UserError("E-posta kurulmamış: Vercel'de RESEND_API_KEY tanımlı değil");
     const [last] = await withBranchScope(till, () => cashReportsBetween("2000-01-01", businessDate()));
     const sample: CashReportFields = last ?? {

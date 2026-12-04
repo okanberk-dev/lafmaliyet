@@ -80,6 +80,22 @@ bekler; `/api/menu/ping` siteye giden çağrıyı bekler; `/yonetim/giris` parol
   Bu dört kart kendi sınırlarında (iki `CardSlot`); şube kipinde firmanın modeli ve ay listesi birlikte okunuyor. Kartların
   içeriği aynı. Hız: canlı sorgu (sunucu süresi değil, ilk görünüş öne gelir: Speed Insights'ın TTFB/FCP'si de bakılacak).
 
+### Sağlık ucu (A13, 4 Aralık 2026; dal `a13-health`)
+
+Akşam denetimi `/api/health`'i 1,9 sn ve `{"ms":1532,"cached":true}` gördü. Ölçüm (4 Aralık 17:4x, Frankfurt'tan dört
+ardışık istek): ısınmış ucun yanıtı 0,21–0,39 sn (TLS ve bağlantı dahil), `select 1` 31 ms. Neden:
+
+- **1,5 sn soğuk başlangıçtır, veritabanının gecikmesi değil:** yeni işlev örneğinin ilk bağlantısı ve beş dakika boşta
+  kalınca uyuyan Neon'un uyanması. Neon bilerek uyanık tutulmaz (ücretsiz planın kotası; [BILDIRIMLER.md](../BILDIRIMLER.md)
+  › İki iş birden durursa), bu bedel kalır. Yalnız ilk istek öder; sık yoklayan izleme onu hiç görmez ama kotayı yer.
+- **Yanıt yanıltıcıydı:** önbellek beş dakika boyunca o ilk (soğuk) ölçümü `ms` diye yineliyordu. Şimdi `ms` ikinci,
+  ısınmış `select 1`'in süresi; `ilkMs` ilk sorgununki (bağlantı ve uyanma dahil); önbellekten dönen yanıtta ölçümün yaşı
+  `yasSn`. Yanıtın `ok` / `db` / `cached` alanları ve durum kodları aynı (dış izleme etkilenmez).
+- **Soğuk başlangıcın modül payı:** düz yoklama günlük işlerin modülünü (`loadJobsOverview`: e-posta, alıcılar, yedek,
+  kota) de yüklüyordu; artık yalnız `?isler=1`'de (`await import`). Kazancı canlıda ölçülmedi (soğuk örnek isteyerek
+  üretilemiyor); sonraki G1 sorgusunda `/api/health`'in p95'i ve yanıttaki `ilkMs` bakılır.
+- Pahalı ve yapılmayan: Neon'u uyanık tutmak (kota), uçu Edge'e taşımak (Neon sürücüsü ve `connection()` değişir).
+
 ## Her iyileştirme PR'ının kanıtı
 
 - Önce/sonra aynı yerel ölçüm (canlı verinin kopyası `lm_yedek_prova` üzerinde `next build && next start`, sayfa başına 20

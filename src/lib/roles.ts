@@ -2,19 +2,20 @@
  * Rollerin erişebildiği ekranlar ve yapabildikleri: TEK KAYNAK (docs/ROLLER.md). proxy.ts (sayfa yönlendirmesi), giriş
  * sonrası yönlendirme, menü ve alt menü ekran listelerine (`canOpen`), sayfalar ve sunucu eylemleri yetenek tablosuna
  * (`can`; src/server/auth/dal.ts › requireCan) bakar. Testler (tests/roller.test.ts) menüdeki her öğenin rolüyle buradaki
- * kuralın aynı olduğunu, her sunucu eyleminin bir yetki kapısından geçtiğini ve muhasebeciye yazma izni veren eylem
- * olmadığını denetler. Asıl yetki yine her sayfada ve her sunucu eyleminde ayrıca denetlenir.
+ * kuralın aynı olduğunu ve her sunucu eyleminin bir yetki kapısından geçtiğini denetler. Asıl yetki yine her sayfada ve
+ * her sunucu eyleminde ayrıca denetlenir.
  *
- * Dört rol (src/lib/constants.ts › ROLES):
+ * Üç rol (src/lib/constants.ts › ROLES):
  * - Yönetici (admin): her şey.
  * - Müdür (manager): şubesinin günlük işletmesi; şubesine KİLİTLİ (hesabında şube zorunlu). Personelin her ekranı, kasa
  *   raporlarının rakamları ve onaysız düzeltme, Onaylar (şubesinin istekleri), vardiya yazma, Teslim defteri, şubesinin
  *   günü ve İşçilik / ciro. Maaş ve kişisel ücret, Paraşüt, ayarlar, kullanıcılar, yedek, anahtarlar ve öteki
  *   şubeler yok.
  * - Personel (staff): günün işleri (değişmedi).
- * - Muhasebeci (accountant): SALT OKUNUR; faturalar, gelir-gider, aylık harcamalar, kasa raporları (rakamlarıyla),
- *   muhasebeci paketi. Hiçbir kayıt değiştiremez (her sunucu eylemi reddeder), ayar görmez; kişi başı maaş (Maaşlar) ve
- *   personel belgeleri yok. Vergi bölümü 27 Kasım 2026'da kaldırıldı (vergiyi muhasebeci yürütüyor).
+ * Muhasebeci (accountant) rolü 4 Aralık 2026'da KALDIRILDI (sahibin kararı: "Sistemi muhasebeciye vermek istemiyorum").
+ * Değer veritabanında okunur kalır (eski hesaplar, İşlem geçmişi) ama hiçbir şey açmaz: yeni hesaba verilemez
+ * (`ASSIGNABLE_ROLES`), oturumu tanınmaz (`isRole`), giriş reddedilir; var olan hesaplar göçle pasif yapıldı
+ * (drizzle/0120_muhasebeci_kaldir.sql; silinmedi). docs/ROLLER.md › Muhasebeci rolü kaldırıldı.
  * Varsayılan KAPALI: tabloda olmayan her şey yalnız yöneticinin.
  */
 
@@ -36,32 +37,32 @@ export const CAPABILITIES = {
    */
   "isletme.yonet": ["admin", "manager"],
   /** Kasa raporlarının rakamları ve geçmişi (fark, devir, beklenen nakit, yazarkasa kümülatifi; kör kasa yok) */
-  "kasa.rakam": ["admin", "manager", "accountant"],
+  "kasa.rakam": ["admin", "manager"],
   /**
    * Karaoke tutarları (ön ödeme; Kasa raporunun site satırı): kasa e-postasının kitlesiyle aynı. Müdür ve personel
    * görmez, online toplamı herkes görür (docs/ROLLER.md › Müdür)
    */
-  "karaoke.tutar": ["admin", "accountant"],
+  "karaoke.tutar": ["admin"],
   /** Personelin isteklerini onaylamak ya da reddetmek (Onaylar; müdür yalnız şubesininkileri, reçete önerisi hariç) */
   onay: ["admin", "manager"],
   /** Vardiya planını yazmak (müdür şubesinin) */
   "vardiya.yaz": ["admin", "manager"],
   /** Şubenin işletme raporları: Bugün'ün şube günü (ciro, kasa farkı, geçen hafta), İşçilik / ciro */
   "rapor.sube": ["admin", "manager"],
-  /** Muhasebe ekranları (salt okunur): faturalar, gelir-gider, aylık harcamalar, muhasebeci paketi */
-  "muhasebe.oku": ["admin", "accountant"],
+  /** Muhasebe ekranları: faturalar, gelir-gider, aylık harcamalar, muhasebe paketinin indirmesi */
+  "muhasebe.oku": ["admin"],
   /**
    * Kasadan çıkanın bütün gider kategorileri (maaş, kira, reklam): seçmek ve satırda adını görmek. Müdür personelin
    * kategorilerini seçer (malzeme, bakım, temizlik); öbür satırın yalnız türünü ve tutarını görür, kategori adını ve
    * satırın metnini görmez (kasadan ödenen maaş ve avans kişisel ücrettir; `ownerRowAmountOnly`)
    */
-  "kategori.tum": ["admin", "accountant"],
+  "kategori.tum": ["admin"],
   /** Maaşlar ve kişisel ücretler: Maaşlar, avanslar, personel belgeleri */
   maas: ["admin"],
   /** Yönetim: ayarlar, kullanıcılar, Paraşüt, yedek, anahtarlar, şube ayarları, Claude bağlantısı, tam dışa aktarım */
   yonetim: ["admin"],
   /** Bütün şubeleri görmek ve seçmek (müdür ve şubesi seçilmiş personel şubesine kilitli) */
-  "sube.tumu": ["admin", "accountant"],
+  "sube.tumu": ["admin"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -72,17 +73,39 @@ export function can(role: Role | null | undefined, cap: Capability): boolean {
 }
 
 /**
- * Salt okunur hesap mı (muhasebeci): hiçbir iş kaydı yazamaz. Ekranlar yazma düğmesini, formunu ve satır içi düzenlemeyi
- * buna bakarak çizmez (sunucu eylemleri ayrıca reddeder); ekranın içindeki bağlantı için `openableHref`. Rol adıyla
- * karşılaştırma yerine tek soru: yeni bir salt okunur rol eklenince ekranlar kendiliğinden uyar
+ * Salt okunur hesap mı: hiçbir iş kaydı yazamaz (bugün oturum açabilen böyle bir rol yok; muhasebeci kaldırıldı).
+ * Ekranlar yazma düğmesini, formunu ve satır içi düzenlemeyi buna bakarak çizmez (sunucu eylemleri ayrıca reddeder);
+ * ekranın içindeki bağlantı için `openableHref`. Rol adıyla karşılaştırma yerine tek soru: yeni bir salt okunur rol
+ * eklenince ekranlar kendiliğinden uyar
  */
 export function isReadOnly(role: Role | null | undefined): boolean {
   return !can(role, "kayit.yaz");
 }
 
-/** Bilinen bir rol mü (oturum çerezi ve veritabanı satırı için) */
+/**
+ * Kaldırılan roller: değeri veritabanında okunur kalır (eski hesap, İşlem geçmişi), hiçbir şey açmaz. Muhasebeci
+ * (accountant) 4 Aralık 2026'da kaldırıldı; hesapları göçle pasif yapıldı (drizzle/0120_muhasebeci_kaldir.sql)
+ */
+export const RETIRED_ROLES: readonly Role[] = ["accountant"];
+
+/** Kaldırılan bir rol mü (oturumu tanınmaz, giriş reddedilir, hesap yeniden aktif yapılamaz) */
+export function isRetiredRole(role: string | null | undefined): boolean {
+  return !!role && (RETIRED_ROLES as readonly string[]).includes(role);
+}
+
+/** Kaldırılan rolün yeni hesaba, rol değişikliğine ya da eski hesabı yeniden aktif yapmaya yanıtı (sunucu eylemleri) */
+export const RETIRED_ROLE_REFUSAL = "Muhasebeci rolü kaldırıldı: yönetici, müdür ya da personel seçin";
+
+/** Yeni hesaba ve rol değişikliğine verilebilen roller (Kullanıcılar & roller, Yönetim konsolu, sunucu eylemleri) */
+export const ASSIGNABLE_ROLES = ["admin", "manager", "staff"] as const satisfies readonly Role[];
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+
+/**
+ * Oturum açabilen bilinen bir rol mü (oturum çerezi ve veritabanı satırı için). Kaldırılan rol (muhasebeci) değil: eski
+ * çerezi tanınmaz, kişi giriş ekranına döner
+ */
 export function isRole(v: unknown): v is Role {
-  return v === "admin" || v === "manager" || v === "staff" || v === "accountant";
+  return v === "admin" || v === "manager" || v === "staff";
 }
 
 /**
@@ -107,8 +130,7 @@ export const BRANCH_REQUIRED_ROLES: readonly Role[] = ["manager"];
 
 /**
  * Çekirdeklerin (kasa, zayi, kasadan çıkan, kapalı gün, istekler) iki düzeyi: "admin" doğrudan yazar, "staff" kurallara ve
- * onaya bağlı. Müdür çekirdeğe "admin" düzeyinde girer, şubesi oturumdan kilitli kalır. Muhasebeci hiçbir yazma eylemine
- * giremez (requireCan("kayit.yaz")); okuma düzeyi için `cashAudience`.
+ * onaya bağlı. Müdür çekirdeğe "admin" düzeyinde girer, şubesi oturumdan kilitli kalır. Okuma düzeyi için `cashAudience`.
  */
 export function opsLevel(role: Role): "admin" | "staff" {
   return can(role, "isletme.yonet") ? "admin" : "staff";
@@ -162,7 +184,7 @@ export function linksAnyPhoto(actor: { role: Role; realRole?: Role }, held = fal
  * Yöneticinin kategorisindeki (maaş, kira, avans) kasadan çıkan satırını yalnız türü ve tutarıyla mı görür: kasanın
  * rakamlarını okuyan ama bütün kategorileri görmeyen rol (müdür). Satırın yeri, açıklaması, fişin bilgileri ve
  * fotoğrafı gitmez: serbest metin kişinin adını ve ücretini taşır ("Ayşe · Kasım avansı"; docs/ROLLER.md › Kararlar).
- * Personel değişmedi: o satırın metnini düzeltme isteği açar (docs/KASA-RAPORU.md); yönetici ve muhasebeci tümünü görür
+ * Personel değişmedi: o satırın metnini düzeltme isteği açar (docs/KASA-RAPORU.md); yönetici tümünü görür
  */
 export function ownerRowAmountOnly(role: Role): boolean {
   return can(role, "kasa.rakam") && !can(role, "kategori.tum");
@@ -180,10 +202,10 @@ export function opsActor<T extends { role: Role }>(me: T): Actor<T> {
 
 /**
  * ADMIN_2FA_REQUIRED=1 iken iki adımlının zorunlu olduğu roller (src/lib/admin-security.ts; varsayılan herkeste isteğe
- * bağlı): rakam gören her rol (yönetici, müdür, muhasebeci). Yeni cihaz uyarısı da bunlarda (zorunluluktan bağımsız).
- * Personel ortak tablette sırayla girer; onda her zaman isteğe bağlı.
+ * bağlı): rakam gören her rol (yönetici, müdür). Yeni cihaz uyarısı da bunlarda (zorunluluktan bağımsız). Personel
+ * ortak tablette sırayla girer; onda her zaman isteğe bağlı.
  */
-export const TWO_FACTOR_ROLES: readonly Role[] = ["admin", "manager", "accountant"];
+export const TWO_FACTOR_ROLES: readonly Role[] = ["admin", "manager"];
 
 // ---------------------------------------------------------------- Ekranlar
 
@@ -233,27 +255,13 @@ export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"]
 export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzenle"] as const;
 
 /**
- * Muhasebecinin ekranları (salt okunur): kendi ana ekranı (muhasebe ekranlarının listesi ve muhasebeci paketi), faturalar,
- * gelir-gider, aylık harcamalar, kasa raporları, Hesabım. Ekranlardaki yazma düğmeleri gizlidir;
- * sunucu eylemlerinin hepsi muhasebeciyi reddeder (tests/roller.test.ts).
+ * Rolün açık yolları ve onların altında kapalı olanlar (kapalı olan önce gelir); yönetici her yere. Kaldırılan rol
+ * (muhasebeci) hiçbir panel adresini açamaz
  */
-export const ACCOUNTANT_PATHS = [
-  "/panel/muhasebe",
-  "/panel/faturalar",
-  "/panel/gelir-gider",
-  "/panel/harcamalar",
-  "/panel/kasa",
-  "/panel/hesap",
-] as const;
-
-/** Muhasebecinin ekranlarının altında ona kapalı olanlar: Kasadaki fiyatlar (işaretleme yazar), Teslim defteri */
-export const ACCOUNTANT_CLOSED_PATHS = ["/panel/kasa/fiyatlar", "/panel/kasa/teslim"] as const;
-
-/** Rolün açık yolları ve onların altında kapalı olanlar (kapalı olan önce gelir); yönetici her yere */
 const ROLE_PATHS: Record<Exclude<Role, "admin">, { open: readonly string[]; closed: readonly string[] }> = {
   staff: { open: STAFF_PATHS, closed: ADMIN_ONLY_PATHS },
   manager: { open: [...STAFF_PATHS, ...MANAGER_EXTRA_PATHS], closed: MANAGER_CLOSED_PATHS },
-  accountant: { open: ACCOUNTANT_PATHS, closed: ACCOUNTANT_CLOSED_PATHS },
+  accountant: { open: [], closed: [] },
 };
 
 /** Rolün açabildiği panel yolları (alt sayfaları dahil; `closed` hariç). Yönetici için null: her yer */
@@ -267,13 +275,13 @@ export function rolePaths(role: Role): { open: readonly string[]; closed: readon
  */
 export const STAFF_HOME = "/panel/bugun";
 
-/** Muhasebecinin ana ekranı: muhasebe ekranlarının listesi ve muhasebeci paketi */
-export const ACCOUNTANT_HOME = "/panel/muhasebe";
-
-/** Rolün girişte açılan ve izinsiz bir adrese gidince döndüğü ekran (müdür personel gibi Bugün'de açılır) */
+/**
+ * Rolün girişte açılan ve izinsiz bir adrese gidince döndüğü ekran (müdür personel gibi Bugün'de açılır). Kaldırılan
+ * rolün (muhasebeci) oturumu zaten tanınmaz; yine de buraya düşerse giriş ekranı
+ */
 export function homeFor(role: Role): string {
   if (role === "admin") return "/panel";
-  if (role === "accountant") return ACCOUNTANT_HOME;
+  if (isRetiredRole(role)) return "/giris";
   return STAFF_HOME;
 }
 
@@ -288,13 +296,14 @@ function under(pathname: string, base: string): boolean {
  * - Hızlı sayım ve Mal siparişi (26 Eki 2026, sahibin isteği: "Hızlı sayım ile mal siparişi kısmını kaldır, normal sayım
  *   olsun"): aylık Stok sayımı.
  * - Vergi, KDV, SGK bölümü ve alt sayfaları (27 Kasım 2026, sahibin kararı: vergiyi muhasebeci yürütüyor; kayıtlı
- *   veriler silinmedi): Genel bakış, kısa notla (`?kaldirildi=vergi`; REMOVED_NOTICES). Muhasebeci Genel bakış'ı
- *   açamaz: proxy notu onun ana ekranına (Muhasebe) taşır.
+ *   veriler silinmedi): Genel bakış, kısa notla (`?kaldirildi=vergi`; REMOVED_NOTICES).
  * - Kâr & ödemeler › Mutabakat (banka ve tedarikçi ekstresi, POS hakediş) ve sekmeleri (28 Kasım 2026, sahibin isteği;
  *   yüklenen ekstreler silinmedi): Kâr & ödemeler'in ana ekranı Gelir-gider, kısa notla (`?kaldirildi=mutabakat`).
  * - Kafe › Özel günler (4 Aralık 2026, L5; satırlar silinmedi): Kasa raporu'nun kapalı günler bölümü (`#kapali-gunler`:
  *   yönetici ve müdürde İleri tarihli kapalı günler, personelde Kapalı gün bildirimlerim). Her rol Kasa raporu'nu açar;
  *   sayfa da (src/app/panel/ozel-gunler/page.tsx) aynı yere yönlendirir.
+ * - Muhasebe (muhasebecinin ana ekranı; 4 Aralık 2026, muhasebeci rolü kaldırıldı): paketin indirmesi Ayarlar › Muhasebe
+ *   paketi'nde (yalnız yönetici; öteki rolü proxy kendi ana ekranına götürür).
  */
 export const RETIRED_PATHS: readonly { path: string; target: string }[] = [
   { path: "/panel/hizli-sayim", target: "/panel/sayim" },
@@ -302,6 +311,7 @@ export const RETIRED_PATHS: readonly { path: string; target: string }[] = [
   { path: "/panel/vergi", target: "/panel?kaldirildi=vergi" },
   { path: "/panel/mutabakat", target: "/panel/gelir-gider?kaldirildi=mutabakat" },
   { path: "/panel/ozel-gunler", target: "/panel/kasa#kapali-gunler" },
+  { path: "/panel/muhasebe", target: "/panel/ayarlar#muhasebe" },
 ];
 
 /** Kaldırılan bir ekranın (ya da alt sayfasının) adresiyse gidilecek ekran (sorgusuyla), değilse null */
@@ -364,76 +374,69 @@ export const STAFF_ROLE_HINT =
 export const MANAGER_ROLE_HINT =
   "Şubesinin günlük işletmesi: personelin her ekranı, kasa raporlarının rakamları ve onaysız düzeltme, personelin isteklerini onaylama, vardiya yazma, teslim defteri, şubesinin günü ve işçilik / ciro; şubesine kilitli (şube zorunlu); maaş, Paraşüt, ayarlar ve kullanıcılar yok";
 
-/** Muhasebecinin rolü tek cümlede (rol seçicinin açıklaması) */
-export const ACCOUNTANT_ROLE_HINT =
-  "Salt okunur: faturalar, gelir-gider, aylık harcamalar, kasa raporları ve muhasebeci paketi; hiçbir kaydı değiştiremez, ayar ve kişi başı maaş (Maaşlar, personel belgeleri) görmez";
-
 /** Yöneticinin rolü tek cümlede */
 export const ADMIN_ROLE_HINT = "Her şey (maliyet, kâr, ayarlar, reçete onayı dahil)";
 
 /** Rol seçicinin açıklamaları (Kullanıcılar & roller) */
-export const ROLE_HINTS: Record<Role, string> = {
+export const ROLE_HINTS: Record<AssignableRole, string> = {
   admin: ADMIN_ROLE_HINT,
   manager: MANAGER_ROLE_HINT,
   staff: STAFF_ROLE_HINT,
-  accountant: ACCOUNTANT_ROLE_HINT,
 };
 
 /**
  * Kullanıcılar & roller'deki yetki tablosu. `paths`: satırın anlattığı personel ekranları; personelin her ekranı
- * tabloda bir satırda geçer (tests/personel-yetkileri.test.ts), ekran eklenince tablo eskimesin. Müdür ve muhasebeci
- * sütunları ekran ve yetenek kuralıyla aynıdır (tests/roller.test.ts): müdür personelin her satırını yapar.
+ * tabloda bir satırda geçer (tests/personel-yetkileri.test.ts), ekran eklenince tablo eskimesin. Müdür sütunu ekran ve
+ * yetenek kuralıyla aynıdır (tests/roller.test.ts): müdür personelin her satırını yapar.
  */
-export const ROLE_PERMISSIONS: readonly { label: string; admin: boolean; manager: boolean; staff: boolean; accountant: boolean; paths?: readonly string[] }[] = [
-  { label: "Bugün: günün işleri (kasa raporu, açılış ve kapanış listeleri, zayi, ay sonu sayımı)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/bugun"] },
+export const ROLE_PERMISSIONS: readonly ({ label: string; paths?: readonly string[] } & Record<AssignableRole, boolean>)[] = [
+  { label: "Bugün: günün işleri (kasa raporu, açılış ve kapanış listeleri, zayi, ay sonu sayımı)", admin: true, manager: true, staff: true, paths: ["/panel/bugun"] },
   {
     label: "Siparişler: uygulama siparişlerinin aşaması (Hazırlanıyor, Hazır, Teslim edildi), masa çağrısında Gördüm, tükenen ürünü işaretleme; iade ve iptal sitenin panelinde",
     admin: true,
     manager: true,
     staff: true,
-    accountant: false,
     paths: ["/panel/siparisler"],
   },
-  { label: "Karaoke ve bar ekranı: oda sayacı, rezervasyonlar (personel tutarları görmez)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/karaoke"] },
+  { label: "Karaoke ve bar ekranı: oda sayacı, rezervasyonlar (personel tutarları görmez)", admin: true, manager: true, staff: true, paths: ["/panel/karaoke"] },
   {
     label:
       "Gün sonu kasa raporu; Z raporu ve fişler fotoğraftan, kasadan çıkanlar; eski kasada değişecek satış fiyatları; ertesi gün kasa düzeltmesi, kilitli ve eski güne ekleme, 14 güne kadar geç rapor, silme ve fotoğraf kaldırma isteği, dünü “kafe kapalıydı” diye bildirme (yönetici onaylar)",
     admin: true,
     manager: true,
     staff: true,
-    accountant: false,
     paths: ["/panel/kasa"],
   },
-  { label: "Açılış ve kapanış kontrol listeleri; son 7 günün geçmişi (salt okunur)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/kontrol"] },
-  { label: "Vardiya planı: haftanın vardiyalarını görme ve PDF'ini alma (planı yönetici ve müdür yazar)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/vardiya"] },
-  { label: "Zayi ve ikram kaydı; 14 güne kadar geç kayıt ve başkasının kaydını silme isteği (yönetici onaylar)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/zayi"] },
-  { label: "Reçete defteri; değişiklik ve yeni ürün önerisi, önerirken satış fiyatı (yönetici onaylar)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/receteler"] },
-  { label: "Stok sayımı; sayım listesine kalem ekleme (Listeye ekle)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/sayim"] },
-  { label: "Kendi hatırlatıcıları ve bildirimleri", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/hatirlaticilarim"] },
-  { label: "Kendi parolası ve iki adımlı doğrulama", admin: true, manager: true, staff: true, accountant: true, paths: ["/panel/hesap"] },
-  { label: "Yardım: kendi ekranlarının anlatımı (yönetici bölümleri gönderilmez)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/yardim/personel"] },
-  { label: "Kasa raporlarının rakamları ve geçmişi: fark, devir, beklenen nakit, yazarkasa Z'si (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: true },
-  { label: "Kasa raporunu onaysız düzeltme ve silme, kilitli ya da eski güne yazma, kafe kapalı günü işaretleme ve ileri tarihli kapalı günler (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: false },
-  { label: "Personelin isteklerini onaylama (Onaylar; müdür yalnız şubesininkileri)", admin: true, manager: true, staff: false, accountant: false },
-  { label: "Vardiya planını yazma (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: false },
-  { label: "Teslim defteri: ayın teslimleri ve kimin aldığı (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: false },
-  { label: "Şubenin günü (ciro, kasa farkı, geçen hafta) ve İşçilik / ciro (müdür yalnız şubesinin; kişi başı ücret yok)", admin: true, manager: true, staff: false, accountant: false },
-  { label: "Faturalar, gelir-gider, aylık harcamalar ve muhasebeci paketi (muhasebecide salt okunur)", admin: true, manager: false, staff: false, accountant: true },
-  { label: "Bütün şubeler (müdür şubesine kilitli)", admin: true, manager: false, staff: false, accountant: true },
-  { label: "Reçeteyi doğrudan düzenleme; reçete önerilerini onaylama", admin: true, manager: false, staff: false, accountant: false },
-  { label: "Genel bakış, şube karşılaştırma, kaçak ve kayıp önleme raporları", admin: true, manager: false, staff: false, accountant: false },
-  { label: "Ürün maliyeti, fiyat değiştirme ve kârlılık", admin: true, manager: false, staff: false, accountant: false },
-  { label: "Hammadde fiyatları", admin: true, manager: false, staff: false, accountant: false },
-  { label: "Satışlar, komisyon ve analiz", admin: true, manager: false, staff: false, accountant: false },
-  { label: "Maaşlar, kişisel ücretler, avanslar ve personel belgeleri; sabit giderleri düzenleme", admin: true, manager: false, staff: false, accountant: false },
-  { label: "Ödemeler, hatırlatıcılar, e-posta bildirimleri", admin: true, manager: false, staff: false, accountant: false },
-  { label: "Kontrol listelerini düzenleme, 7 günden eski geçmiş, karaoke doluluğu", admin: true, manager: false, staff: false, accountant: false },
-  { label: "Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false, accountant: false },
+  { label: "Açılış ve kapanış kontrol listeleri; son 7 günün geçmişi (salt okunur)", admin: true, manager: true, staff: true, paths: ["/panel/kontrol"] },
+  { label: "Vardiya planı: haftanın vardiyalarını görme ve PDF'ini alma (planı yönetici ve müdür yazar)", admin: true, manager: true, staff: true, paths: ["/panel/vardiya"] },
+  { label: "Zayi ve ikram kaydı; 14 güne kadar geç kayıt ve başkasının kaydını silme isteği (yönetici onaylar)", admin: true, manager: true, staff: true, paths: ["/panel/zayi"] },
+  { label: "Reçete defteri; değişiklik ve yeni ürün önerisi, önerirken satış fiyatı (yönetici onaylar)", admin: true, manager: true, staff: true, paths: ["/panel/receteler"] },
+  { label: "Stok sayımı; sayım listesine kalem ekleme (Listeye ekle)", admin: true, manager: true, staff: true, paths: ["/panel/sayim"] },
+  { label: "Kendi hatırlatıcıları ve bildirimleri", admin: true, manager: true, staff: true, paths: ["/panel/hatirlaticilarim"] },
+  { label: "Kendi parolası ve iki adımlı doğrulama", admin: true, manager: true, staff: true, paths: ["/panel/hesap"] },
+  { label: "Yardım: kendi ekranlarının anlatımı (yönetici bölümleri gönderilmez)", admin: true, manager: true, staff: true, paths: ["/panel/yardim/personel"] },
+  { label: "Kasa raporlarının rakamları ve geçmişi: fark, devir, beklenen nakit, yazarkasa Z'si (müdür şubesinin)", admin: true, manager: true, staff: false },
+  { label: "Kasa raporunu onaysız düzeltme ve silme, kilitli ya da eski güne yazma, kafe kapalı günü işaretleme ve ileri tarihli kapalı günler (müdür şubesinin)", admin: true, manager: true, staff: false },
+  { label: "Personelin isteklerini onaylama (Onaylar; müdür yalnız şubesininkileri)", admin: true, manager: true, staff: false },
+  { label: "Vardiya planını yazma (müdür şubesinin)", admin: true, manager: true, staff: false },
+  { label: "Teslim defteri: ayın teslimleri ve kimin aldığı (müdür şubesinin)", admin: true, manager: true, staff: false },
+  { label: "Şubenin günü (ciro, kasa farkı, geçen hafta) ve İşçilik / ciro (müdür yalnız şubesinin; kişi başı ücret yok)", admin: true, manager: true, staff: false },
+  { label: "Faturalar, gelir-gider, aylık harcamalar ve muhasebe paketinin indirmesi", admin: true, manager: false, staff: false },
+  { label: "Bütün şubeler (müdür şubesine kilitli)", admin: true, manager: false, staff: false },
+  { label: "Reçeteyi doğrudan düzenleme; reçete önerilerini onaylama", admin: true, manager: false, staff: false },
+  { label: "Genel bakış, şube karşılaştırma, kaçak ve kayıp önleme raporları", admin: true, manager: false, staff: false },
+  { label: "Ürün maliyeti, fiyat değiştirme ve kârlılık", admin: true, manager: false, staff: false },
+  { label: "Hammadde fiyatları", admin: true, manager: false, staff: false },
+  { label: "Satışlar, komisyon ve analiz", admin: true, manager: false, staff: false },
+  { label: "Maaşlar, kişisel ücretler, avanslar ve personel belgeleri; sabit giderleri düzenleme", admin: true, manager: false, staff: false },
+  { label: "Ödemeler, hatırlatıcılar, e-posta bildirimleri", admin: true, manager: false, staff: false },
+  { label: "Kontrol listelerini düzenleme, 7 günden eski geçmiş, karaoke doluluğu", admin: true, manager: false, staff: false },
+  { label: "Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false },
 ];
 
 /**
  * Vardiyada çalışan ve sahada uyarı alan roller (vardiya planının kişileri, kontrol listesi ve karaoke uyarısının
- * personel alıcıları): personel ve müdür. Muhasebeci sahada değil
+ * personel alıcıları): personel ve müdür
  */
 export const SHIFT_ROLES: readonly Role[] = ["manager", "staff"];
 

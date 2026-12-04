@@ -12,7 +12,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   Coffee,
-  FileArchive,
   FileBadge,
   FileText,
   Gift,
@@ -89,7 +88,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         roles: ["admin", "manager"],
         keywords: "onay bekleyen reçete değişikliği personel önerisi istek kasa düzeltme geç rapor zayi kapalı gün",
       },
-      { href: "/panel/kasa", label: "Kasa raporu", icon: Banknote, roles: ["admin", "manager", "staff", "accountant"], keywords: "kasa z raporu gün sonu modpos nakit sayım eksik fazla kapanış whatsapp kafe kapalı kapalı gün tatil bayram tadilat özel gün" },
+      { href: "/panel/kasa", label: "Kasa raporu", icon: Banknote, roles: ["admin", "manager", "staff"], keywords: "kasa z raporu gün sonu modpos nakit sayım eksik fazla kapanış whatsapp kafe kapalı kapalı gün tatil bayram tadilat özel gün" },
       // Kasa raporu'nun alt ekranı, yalnız yönetici (kenar çubuğunda ayrı öğesi yok; Kasa'nın ay görünümünden ve ⌘K'dan;
       // docs/KASA-RAPORU.md › Teslim defteri)
       {
@@ -213,7 +212,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Alış & gider",
     items: [
-      { href: "/panel/faturalar", label: "Faturalar", icon: FileText, roles: ["admin", "accountant"], keywords: "alış tedarikçi gider" },
+      { href: "/panel/faturalar", label: "Faturalar", icon: FileText, roles: ["admin"], keywords: "alış tedarikçi gider" },
       {
         href: "/panel/tedarikciler",
         label: "Tedarikçiler",
@@ -231,7 +230,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         keywords: "kira fatura maaş sgk yatırım reklam influencer harcama nakit fatura dışı aylık gider giderler & personel sabit gider kira aidat",
       },
       // Giderler & maaşlar'ın sekmeleri ve bölümü: kenar çubuğunda tek öğenin altında, burada adıyla
-      { href: "/panel/harcamalar", label: "Aylık harcamalar", icon: Wallet, roles: ["admin", "accountant"], keywords: "harcama reklam influencer nakit alım bakım fatura dışı" },
+      { href: "/panel/harcamalar", label: "Aylık harcamalar", icon: Wallet, roles: ["admin"], keywords: "harcama reklam influencer nakit alım bakım fatura dışı" },
       { href: "/panel/personel", label: "Maaşlar", icon: UserRound, roles: ["admin"], keywords: "personel maaş net brüt bordro çalışan işveren maliyeti" },
       { href: "/panel/personel#sgk-oranlari", label: "SGK oranı", icon: Percent, roles: ["admin"], keywords: "sgk oranı işveren payı işsizlik prim oranı" },
       // Maaşlar'ın yanındaki iki sekme (docs/PERSONEL-BELGE.md); kenar çubuğunda ayrı öğesi yok
@@ -249,7 +248,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     // Kâr ettim mi (Gelir-gider), ne ödeyeceğim (Ödemeler), param yeter mi (Nakit planı)
     title: "Kâr & ödemeler",
     items: [
-      { href: "/panel/gelir-gider", label: "Gelir-gider", icon: CalendarRange, roles: ["admin", "accountant"], keywords: "aylık tablo kâr zarar online satış laffogato.net site uygulama ciro" },
+      { href: "/panel/gelir-gider", label: "Gelir-gider", icon: CalendarRange, roles: ["admin"], keywords: "aylık tablo kâr zarar online satış laffogato.net site uygulama ciro" },
       { href: "/panel/gelir-gider#kar-zarar", label: "Kâr / zarar", icon: Scale, roles: ["admin"], keywords: "kâr zarar kar zarar net kâr yıl" },
       {
         href: "/panel/hatirlaticilar",
@@ -300,7 +299,7 @@ export const NAV_FOOTER: NavItem[] = [
   { href: "/panel/kullanicilar", label: "Kullanıcılar & roller", icon: Users, roles: ["admin"], keywords: "kullanıcı rol yetki personel yönetici parola iki adımlı 2fa güvenlik" },
   { href: "/panel/subeler", label: "Şubeler", icon: Building2, roles: ["admin"], keywords: "şube sube marina tuzla kanal laffogato.net online kasa kaynağı modpos asilpos" },
   { href: "/panel/yardim", label: "Yardım", icon: HelpCircle, roles: ["admin"], keywords: "nasıl kullanılır" },
-  { href: "/panel/hesap", label: "Hesabım", icon: UserRound, roles: ["admin", "manager", "staff", "accountant"], keywords: "parola şifre e-posta iki adımlı doğrulama 2fa authenticator" },
+  { href: "/panel/hesap", label: "Hesabım", icon: UserRound, roles: ["admin", "manager", "staff"], keywords: "parola şifre e-posta iki adımlı doğrulama 2fa authenticator" },
 ];
 
 export function isNavActive(item: Pick<NavItem, "href" | "match">, pathname: string) {
@@ -343,15 +342,13 @@ export const NAV_TREE: NavNode[] = [
   { id: "bugun", label: "Bugün", icon: ListTodo, href: "/panel/bugun", roles: ["admin", "manager", "staff"] },
   // Personelin istekleri ve reçete önerileri (docs/ONAYLAR.md); yalnız yönetici, Bugün'ün hemen altında
   { id: "onaylar", label: "Onaylar", icon: ClipboardCheck, href: "/panel/onaylar", roles: ["admin", "manager"] },
-  // Muhasebecinin ana ekranı (docs/ROLLER.md): muhasebe ekranlarının listesi ve muhasebeci paketi
-  { id: "muhasebe", label: "Muhasebe", icon: FileArchive, href: "/panel/muhasebe", roles: ["accountant"] },
   // Uygulama siparişleri ve masa çağrıları (6 Kas 2026): personelin üst düzey öğesi, Bugün'ün hemen altında; yönetici
   // Kafe altında görür. Satırda açık sipariş + çağrı sayısı
   { id: "siparisler", label: "Siparişler", icon: ShoppingBag, href: "/panel/siparisler", roles: ["manager", "staff"], badge: "orders" },
   // Personelin üst düzey öğesi; yönetici Kafe altında görür
   { id: "karaoke", label: "Karaoke", icon: MicVocal, href: "/panel/karaoke", roles: ["manager", "staff"] },
   // Gün sonu kasa raporu: iki rolde de üst düzeyde, tek tıkla
-  { id: "kasa", label: "Kasa raporu", icon: Banknote, href: "/panel/kasa", roles: ["admin", "manager", "staff", "accountant"] },
+  { id: "kasa", label: "Kasa raporu", icon: Banknote, href: "/panel/kasa", roles: ["admin", "manager", "staff"] },
   // Vardiya planı (22 Kas 2026, sahibin isteği: "vardiya ayarlama diye ayrı sekme"; docs/VARDIYA.md): iki rolde üst
   // düzeyde, tek tıkla. Yönetici planı yazar (adı "Vardiya ayarlama"), personel yalnız görür ("Vardiya")
   { id: "vardiya", label: "Vardiya", labelFor: { admin: "Vardiya ayarlama", manager: "Vardiya ayarlama" }, icon: CalendarClock, href: "/panel/vardiya", roles: ["admin", "manager", "staff"] },
@@ -412,11 +409,9 @@ export const NAV_TREE: NavNode[] = [
     id: "alis",
     label: "Alış & gider",
     icon: Truck,
-    roles: ["admin", "accountant"],
+    roles: ["admin"],
     children: [
-      { id: "faturalar", label: "Faturalar", href: "/panel/faturalar", roles: ["admin", "accountant"] },
-      // Muhasebeci Giderler & maaşlar'ı açmaz (maaşlar); aylık harcamaları kendi satırından
-      { id: "harcamalar-muhasebe", label: "Aylık harcamalar", href: "/panel/harcamalar", roles: ["accountant"] },
+      { id: "faturalar", label: "Faturalar", href: "/panel/faturalar", roles: ["admin"] },
       { id: "tedarikciler", label: "Tedarikçiler", href: "/panel/tedarikciler", roles: ["admin"] },
       // Sabit giderler, Aylık harcamalar ve Maaşlar tek satırın sekmeleri (SECTION_TABS.giderler)
       { id: "giderler", label: "Giderler & maaşlar", href: "/panel/giderler", roles: ["admin"], match: ["/panel/personel", "/panel/harcamalar"] },
@@ -427,9 +422,9 @@ export const NAV_TREE: NavNode[] = [
     id: "finans",
     label: "Kâr & ödemeler",
     icon: Scale,
-    roles: ["admin", "accountant"],
+    roles: ["admin"],
     children: [
-      { id: "gelir-gider", label: "Gelir-gider", href: "/panel/gelir-gider", roles: ["admin", "accountant"] },
+      { id: "gelir-gider", label: "Gelir-gider", href: "/panel/gelir-gider", roles: ["admin"] },
       { id: "hatirlaticilar", label: "Ödemeler", href: "/panel/hatirlaticilar", roles: ["admin"] },
       { id: "nakit", label: "Nakit planı", href: "/panel/hatirlaticilar/nakit", roles: ["admin"] },
     ],
@@ -560,7 +555,7 @@ export function activeGroupOf(items: NavNode[], pathname: string): string | unde
   return items.find((i) => i.children?.some((c) => pathMatches(pathname, c.href, c.match)))?.id;
 }
 
-/** Grubun etkin alt öğesi: adresle eşleşenlerden en uzun href (Fiyatlar'da Ürünler, Nakit planı'nda Ödemeler, Muhasebeci'de Özet yanmaz) */
+/** Grubun etkin alt öğesi: adresle eşleşenlerden en uzun href (Fiyatlar'da Ürünler, Nakit planı'nda Ödemeler yanmaz) */
 export function activeChildOf(children: NonNullable<NavNode["children"]>, pathname: string): string | undefined {
   return children.filter((c) => pathMatches(pathname, c.href, c.match)).sort((a, b) => b.href.length - a.href.length)[0]?.id;
 }
@@ -678,14 +673,8 @@ export const BOTTOM_NAV: Record<Role, BottomNavItem[]> = {
     { id: "kasa", label: "Kasa", icon: Banknote, href: "/panel/kasa" },
     { id: "zayi", label: "Zayi", icon: Gift, href: "/panel/zayi" },
   ],
-  // Muhasebeci: salt okunur muhasebe ekranları (docs/ROLLER.md)
-  accountant: [
-    { id: "muhasebe", label: "Muhasebe", icon: FileArchive, href: "/panel/muhasebe" },
-    { id: "faturalar", label: "Faturalar", icon: FileText, href: "/panel/faturalar" },
-    { id: "gelir-gider", label: "Gelir-gider", icon: CalendarRange, href: "/panel/gelir-gider" },
-    { id: "harcamalar", label: "Harcamalar", icon: Wallet, href: "/panel/harcamalar" },
-    { id: "kasa", label: "Kasa", icon: Banknote, href: "/panel/kasa" },
-  ],
+  // Muhasebeci 4 Aralık 2026'da kaldırıldı (docs/ROLLER.md): oturumu tanınmaz, menüsü yok
+  accountant: [],
 };
 
 /**
@@ -791,7 +780,6 @@ const SHORT_TITLES: Record<string, string> = {
   "/panel/kontrol/duzenle": "Listeleri düzenle",
   "/panel/karaoke/doluluk": "Doluluk",
   "/panel/komisyonlar": "Komisyonlar",
-  "/panel/muhasebe": "Muhasebe",
   // Eski adres: menüde yok, asıl yönetici Yönetim konsoluna yönlenir, öteki yönetici tek cümle görür (K-C)
   "/panel/sube-ekleme": "Şube ekleme",
 };

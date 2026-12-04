@@ -42,10 +42,7 @@ import { SiteSalesCard, type SiteSalesCardData } from "./site-sales-card";
 export const metadata: Metadata = { title: "Gelir-gider" };
 
 const DESCRIPTION = "Ay ay gelir, gider ve kâr / zarar (KDV hariç); su faturası gibi tutarları yazın.";
-/**
- * Salt okunur hesabın (muhasebeci; docs/ROLLER.md) ve yükleme iskeletinin açıklaması: tutar yazmayı önermez. Rol okunana
- * kadar iki rolün ortak cümlesi çizilir (Kasa raporu'ndaki gibi en dar olan)
- */
+/** Salt okunur hesabın açıklaması: tutar yazmayı önermez (bugün böyle bir rol yok; muhasebeci kaldırıldı) */
 const READ_ONLY_DESCRIPTION = "Ay ay gelir, gider ve kâr / zarar (KDV hariç).";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE = "Aylık gelir-gider tablosu (KDV hariç). Mal alışları faturalardan, sabit giderler ayın gün oranıyla otomatik gelir.";
@@ -72,8 +69,8 @@ export default function PnlPage({ searchParams }: PageProps<"/panel/gelir-gider"
     <Suspense
       fallback={
         <>
-          {/* Rol okunana kadar en dar başlık (iki rolün açtığı ekran): yazmayı önermeyen açıklama, muhasebecinin bağlamı */}
-          <PageHeader path="/panel/gelir-gider" role="accountant" title="Gelir-gider" description={READ_ONLY_DESCRIPTION} />
+          {/* Ekranı yalnız yönetici açar (docs/ROLLER.md) */}
+          <PageHeader path="/panel/gelir-gider" role="admin" title="Gelir-gider" description={DESCRIPTION} />
           <PageSkeleton rows={14} />
         </>
       }
@@ -84,13 +81,12 @@ export default function PnlPage({ searchParams }: PageProps<"/panel/gelir-gider"
 }
 
 async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/gelir-gider">["searchParams"] }) {
-  // Yönetici ve muhasebeci (docs/ROLLER.md). Muhasebeci salt okur: tablo ona girilebilir hücre, ay notu, "Siteden yenile"
-  // ve açamayacağı ekrana (Satışlar, Stok sayımı, Maaşlar, Sabit giderler, Tedarikçiler) bağlantı çizmez (isReadOnly,
-  // openableHref); sunucu eylemleri ayrıca reddeder
+  // Yalnız yönetici (docs/ROLLER.md; muhasebeci 4 Aralık 2026'da kaldırıldı). Salt okunur rol olursa tablo ona girilebilir
+  // hücre, ay notu, "Siteden yenile" ve açamayacağı ekrana bağlantı çizmez (isReadOnly, openableHref)
   const viewer = await requireCan("muhasebe.oku");
   const readOnly = isReadOnly(viewer.role);
   // Personel hücrelerinin kişi kişi metni (part-time'ın adı, günü, günlük ücreti; yemek kartının AsilPOS'lularının adı)
-  // yalnız maaşı görenin: muhasebeci personel giderlerini toplam olarak görür (docs/ROLLER.md › Muhasebeci). Hücreler
+  // yalnız maaşı görenin (`maas`; bugün yalnız yönetici). Hücreler
   // istemciye (PnlGrid, ay görünümü) ipucu ve uyarısıyla gider, metin motorda kişisiz kurulur
   const personal = can(viewer.role, "maas");
   const sp = await searchParams;
