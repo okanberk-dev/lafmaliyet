@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.48.0 (4 Aralık 2026)
+
+**Ürünü başka şubeye eklerken fiyatı o şubede sabit kalır**
+- Yalnız panelde olan bir ürünü başka bir şubenin menüsüne eklediğinizde, o şubedeki bugünkü fiyatı şubenin kendi fiyatı olur. Fiyat değişmez; yalnız ürünün satış fiyatını sonra değiştirdiğinizde eklenen şubenin fiyatı onunla birlikte değişmez.
+- Ekleme bildirimi ve işlem geçmişi bu fiyatı gösterir. Şubede zaten kendi fiyatı varsa ona dokunulmaz.
+
 ## 0.47.0 (4 Aralık 2026)
 
 **Kasaların güncellemesinde düzeltmeler**

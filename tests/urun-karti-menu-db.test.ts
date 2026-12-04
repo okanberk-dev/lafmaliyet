@@ -834,7 +834,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     const p = await panelProduct("Şube Kurabiyesi", ["kadikoy", "marina"]);
     const before = await marks();
     const r = await branchActions.setProductBranch({ productId: p.id, branchId: "kadikoy", onMenu: false });
-    assert.deepEqual(r, { ok: true, data: { changed: true, branch: "Satılan Şube" } });
+    assert.deepEqual(r, { ok: true, data: { changed: true, branch: "Satılan Şube", pinned: null } });
     assert.equal(posts.length, 0);
     assert.equal((await kasaItem("kadikoy", p.saleItemId))?.onMenu, false);
     assert.equal((await kasaItem("marina", p.saleItemId))?.onMenu, true);

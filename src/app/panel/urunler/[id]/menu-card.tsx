@@ -13,6 +13,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { KeyValue } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
+import type { SlotPrices } from "@/lib/prices/branch";
+import { pinnedOnAddText as pinnedText } from "@/lib/prices/pin";
 import {
   ARCHIVE_UNSUPPORTED,
   archiveConfirmText,
@@ -132,13 +134,15 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
     setBranchOff(null);
     if (!res.ok) return void toast.error(res.error);
     if (!res.data.changed) return void toast.info(selling ? `${info.displayName} zaten ${b.name}'da satılıyor` : `${info.displayName} zaten ${b.name}'da satılmıyor`);
+    // P5-Ş1: bağsız üründe şubeye eklerken bugünkü fiyat şubenin kendi fiyatı olur (sunucu söyler)
+    const pinned = "pinned" in res.data ? (res.data as { pinned: SlotPrices | null }).pinned : null;
     toast.success(selling ? `${info.displayName} ${b.name}'da yeniden satılıyor` : `${info.displayName} ${b.name}'da satılmayacak`, {
       description: info.bound
         ? selling
           ? `${b.name} kasasına, uygulamaya ve masa QR'ına birkaç dakika içinde gelir${b.home ? "; webde de görünür" : ""}.`
           : `${b.name} kasasından, uygulamadan ve masa QR'ından birkaç dakika içinde kalkar${b.home ? "; webden de" : ""}. Öbür şubeler etkilenmez.`
         : selling
-          ? `${b.name} kasasına bir sonraki menü güncellemesinde gelir.`
+          ? `${b.name} kasasına bir sonraki menü güncellemesinde gelir.${pinned ? ` ${pinnedText(b.name, pinned)}` : ""}`
           : `${b.name} kasasından bir sonraki menü güncellemesinde kalkar. Öbür şubeler etkilenmez.`,
     });
   }

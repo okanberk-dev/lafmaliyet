@@ -7,6 +7,7 @@ import { z } from "zod";
 import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
 import { money } from "@/lib/format";
 import { effectiveFromText, effectiveText, type SlotPrices } from "@/lib/prices/branch";
+import { fromMinor } from "@/lib/site-menu/slot";
 import { isStaleFailure } from "@/lib/site-menu/push";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
@@ -46,7 +47,8 @@ const branchInput = z.object({ productId: zId, branchId: zBranch, onMenu: z.bool
 
 /**
  * Ürünün (satış kaleminin) bir şubenin menüsünde olup olmadığı. `onMenu: true` şubenin menüsüne alır, `false`
- * çıkarır (satır kalır; kasa "kaldırıldı"yı okur). Bağlı kalemde reddedilir (şubeleri sitenin durumunu izler)
+ * çıkarır (satır kalır; kasa "kaldırıldı"yı okur). Bağlı kalemde reddedilir (şubeleri sitenin durumunu izler).
+ * P5-Ş1: başka şubede satılan ürünü bu şubeye alınca bugünkü fiyatı şubenin kendi fiyatı olur (`pinned`; fiyat değişmez)
  */
 export async function setProductBranch(input: z.input<typeof branchInput>) {
   return attempt(async () => {
@@ -61,11 +63,14 @@ export async function setProductBranch(input: z.input<typeof branchInput>) {
       return setSaleItemBranches(tx, { saleItemId: p.saleItemId, changes: [{ branchId: d.branchId, onMenu: d.onMenu }], by: me.name });
     });
     const name = await branchName(d.branchId);
+    const pin = r.pinned.find((p) => p.branchId === d.branchId);
+    const pinned: SlotPrices | null = pin ? { M: fromMinor(pin.priceMinor), L: fromMinor(pin.priceMinorL) } : null;
     if (r.changed.length) {
-      await logActivity(me, d.onMenu ? "Ürün şubenin menüsüne eklendi" : "Ürün şubenin menüsünden çıkarıldı", `${r.item.name} · ${name}`, { branchId: d.branchId });
+      const detail = `${r.item.name} · ${name}${pinned ? ` · fiyatı şubenin kendi fiyatı oldu: ${pair(pinned)} (değişmedi)` : ""}`;
+      await logActivity(me, d.onMenu ? "Ürün şubenin menüsüne eklendi" : "Ürün şubenin menüsünden çıkarıldı", detail, { branchId: d.branchId });
       refresh();
     }
-    return { changed: r.changed.length > 0, branch: name };
+    return { changed: r.changed.length > 0, branch: name, pinned };
   });
 }
 

@@ -3,6 +3,10 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **P5-Ş1: başka şubeye eklerken fiyat şube satırına** (4 Aralık; dal `p5-s1-sube-fiyati`, `kasa-guncelleme-kucukler`'in üstünde; 0.48.0):
+  bağsız ürün başka şubede satılırken bir şubeye eklenince o şubenin bugünkü fiyatı aynı işlemde kendi satırına (`sale_item_branch_prices`,
+  panel, Kim "(şubeye eklenirken)"; fiyat değişmez, taban değişince şube kalır). Bağlı üründe P10 kuralı + Sabitleme (siteye yazım
+  kendiliğinden değil). [docs/SUBE.md](docs/SUBE.md) › Hangi şubede satılacak.
 - **#358/#359 incelemesinin küçükleri** (4 Aralık; dal `kasa-guncelleme-kucukler`; 0.47.0): kasa güncellemesinin hedefi sunucuda
   Merkez'in listesinden denetlenir (yalnız fiziksel şubeyle eşleşen, şubenin en son görülen kurulumu); "Eski kurulum" rozeti, onayda kasa
   adı ve son görülme, sabitlemede eski sürüm yok ve "kasa bekleniyor", geçmiş başlığı sonuca göre, hatada liste yenilenir, kodsuz 404

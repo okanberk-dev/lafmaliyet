@@ -16,6 +16,7 @@ import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
 import type { BranchPriceSet, SlotPrices } from "@/lib/prices/branch";
+import { pinRow } from "@/lib/prices/pin";
 import { LAST_BRANCH_TEXT } from "@/lib/site-menu/listed";
 import { siteBranchPriceSchema, type SiteBranchPrice } from "@/lib/site-menu/schema";
 import { toMinor } from "@/lib/site-menu/slot";
@@ -799,12 +800,16 @@ async function sellingBranchIds(tx: Pick<Tx, "select">): Promise<string[]> {
  * menüsüne alır (satır yoksa açılır), `false` şubenin menüsünden çıkarır (satır silinmez: kasa "kaldırıldı"yı satırdan
  * okur; satırı olmayan şubede hiçbir şey yazılmaz). Değişen şubelerin sayacı artar; var olan satır değiştiyse onun
  * `rev`'i de (yeni açılan satır 0 ile doğar). Kalemi son açık şubesinden çıkarmak reddedilir (P10, LAST_BRANCH_TEXT).
- * Çağıranın işleminde, menü kilidi alındıktan sonra çağrılır. Döner: değişen şubeler (açılan ya da on_menu'su dönen)
+ * **P5-Ş1:** kalem başka bir açık şubede satılırken menüsüne alınan şube, tabanı izleyen boyları için bugünkü fiyatını
+ * kendi satırına alır (`pinRow`, an `at`; `source = 'panel'`, siteye gitmez): fiyat değişmez, yalnız ürünün satış fiyatı
+ * (taban) sonra değişince bu şubeninki onunla değişmez. Kendi fiyatı zaten olan şubeye ve ilk şubeye (yeni ürün) yazılmaz.
+ * Çağıranın işleminde, menü kilidi alındıktan sonra çağrılır. Döner: değişen şubeler (açılan ya da on_menu'su dönen) ve
+ * fiyatı sabitlenenler (kuruş)
  */
 export async function setSaleItemBranches(
   tx: Tx,
   input: { saleItemId: number; changes: readonly { branchId: string; onMenu: boolean }[]; by: string; at?: Date },
-): Promise<{ item: { id: number; name: string }; changed: string[]; added: string[] }> {
+): Promise<{ item: { id: number; name: string }; changed: string[]; added: string[]; pinned: { branchId: string; priceMinor: number; priceMinorL: number }[] }> {
   const at = input.at ?? new Date();
   const item = await itemForBranchWrite(tx, input.saleItemId);
   const allowed = await sellingBranchIds(tx);
@@ -837,10 +842,40 @@ export async function setSaleItemBranches(
       flipped.push(branchId);
     }
   }
-  // Var olan satır değişti: o şubenin kasasının gördüğü sürüm artar; açılan satır yeni kalem gibi gelir
+  const pinned = await pinOpenedBranches(tx, { saleItemId: item.id, opened: [...added, ...flipped.filter((b) => wanted.get(b))], onBefore, by: input.by, at });
+  // Var olan satır değişti: o şubenin kasasının gördüğü sürüm artar (fiyat satırı da onunla gider); açılan satır yeni kalem gibi gelir
   await bumpBranchRevs(tx, item.id, flipped, at);
   await touchBranchMenu(tx, added, at);
-  return { item: { id: item.id, name: item.name }, changed: [...added, ...flipped].sort(), added };
+  return { item: { id: item.id, name: item.name }, changed: [...added, ...flipped].sort(), added, pinned };
+}
+
+/** P5-Ş1 satırının "Kim"i: Fiyatlar › Geçmiş'te nereden geldiği görünür */
+export const pinOnAddActor = (by: string) => `${by} (şubeye eklenirken)`;
+
+/**
+ * P5-Ş1: başka şubede satılan kaleme açılan şubenin bugünkü fiyatı kendi satırına (setSaleItemBranches). `onBefore`:
+ * değişiklikten önce kalemin menüsünde olduğu açık şubeler. Satır şubenin `at` anındaki iki boyunu taşır (pinRow):
+ * fiyat değişmez. Aynı anda satır varsa (olmaz: an milisaniyeli) yazılmaz
+ */
+async function pinOpenedBranches(
+  tx: Tx,
+  input: { saleItemId: number; opened: readonly string[]; onBefore: readonly string[]; by: string; at: Date },
+): Promise<{ branchId: string; priceMinor: number; priceMinorL: number }[]> {
+  const targets = input.opened.filter((b) => input.onBefore.some((o) => o !== b));
+  if (!targets.length) return [];
+  const base = await itemBase(tx, input.saleItemId);
+  const out: { branchId: string; priceMinor: number; priceMinorL: number }[] = [];
+  for (const branchId of [...targets].sort()) {
+    const row = pinRow(base, await branchPriceRows(tx, input.saleItemId, branchId), input.at.getTime());
+    if (!row) continue;
+    const written = await tx
+      .insert(s.saleItemBranchPrices)
+      .values({ saleItemId: input.saleItemId, branchId, priceMinor: row.priceMinor, priceMinorL: row.priceMinorL, effectiveFrom: input.at, source: "panel", createdBy: pinOnAddActor(input.by), createdAt: input.at })
+      .onConflictDoNothing()
+      .returning({ branchId: s.saleItemBranchPrices.branchId });
+    if (written.length) out.push({ branchId, ...row });
+  }
+  return out;
 }
 
 /** Kalemin tabanı (kuruş): M ya da tek satırının fiyatı ve L satırınınki (yoksa 0) */
