@@ -82,6 +82,13 @@ anmaz; yerel değişkenler `baslangic` / `malzemeler` / `model` / `kayit`; `test
 nesne); `docs/YEDEK.md` § 12'ye dışa aktarım sözleşmesi. `tests/eski-veri-adlari.test.ts`'in bekleyen-dosya listesi boşaldı: testlerin yorumunda
 artık hiç izin yok. Sürüm artmadı. Dokunulmadı: `golden.json`, veri değeri olan "Excel" dizgeleri, `assert.match` kalıpları.
 
+## ST1-4b (4 Aralık 2026): kasadan mal girişinin panel uçları (dal st1-4b-kasa-ucu)
+
+#332 (ST1-4a) dalının üstünde. Sözleşme docs/ASILPOS.md › Kasadan mal girişi; çekirdek `writeStockEntries` (eylem ve uç aynı denetim:
+açık dönem, malzeme, birim/çarpan, tekrar anahtarı). Kasanın anahtarı `kasa:<şube>:<anahtar>` olarak saklanır; panel `kasa:` önekli form anahtarını
+reddeder. Bağımsız inceleme (DÜZELT) düzeltildi: tekrar her denetimden önce (eski günün yeniden denemesi 200 tekrar), pasif malzeme
+reddi, aynı anahtarla yarım yazım geri alınır, boş metin null, malzeme listesinde `faturali`, KVKK notu. Sürüm artmaz (makine ucu). `tests/sube-ayarlari-2.test.ts`'in imzalı uç taraması iç içe rotaları da kapsayacak biçimde genişledi. Kasa payı kasa hattına.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,
