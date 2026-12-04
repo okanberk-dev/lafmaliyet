@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L9 küçükleri (4 Aralık 2026, dal l9-kucukler)
+
+SADELESTIRME B (dokuz bayat belgeye tarihçe notu) ve A1'in ilk parçası (`today-cafe.tsx` / `CafeLine`'dan yoğunluk ve tatlı
+dalları). Sürüm artmaz (görünür değişiklik yok). E-postanın boş `forecast` yuvası ve `branchGroupExtras`'ın `staffDocs`
+eksiği SADELESTIRME › İlerleme'de not edildi (ayrı PR'lar).
+
 ## AS1-1 (4 Aralık 2026): Asistan 2 sözleşme çekirdeği (dal as1-1-sozlesme)
 
 Sürüm 0.39.0; göç yok. [asistan-2.md](asistan-2.md) §9 dalga 1. Bugünkü 13 işlemin davranışı aynı (var olan veritabanlı test

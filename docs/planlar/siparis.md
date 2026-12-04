@@ -1,5 +1,7 @@
 # Plan: Mal siparişi: sipariş önerisi, WhatsApp ile sipariş ve teslim kontrolü (group `siparis`)
 
+> **Tarihçe (4 Aralık 2026):** bu belge 26 Ekim 2026 durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+
 > **Kaldırıldı (26 Ekim 2026, denetimin B21 partisi).** Sahibin isteği: "Hızlı sayım ile mal siparişi kısmını kaldır,
 > gereksiz çünkü normal sayım olsun". Bu plan Dalga 8'de (#24) uygulanmıştı; ekranlar, eylemler ve işler panelden
 > kalktı, tablolar geçmiş için duruyor. Ne kalktı, ne kaldı: `docs/MAL-SIPARISI.md`. Bu dosya tarihçedir; yeni iş bu
