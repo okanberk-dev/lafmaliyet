@@ -121,6 +121,14 @@ anmaz; yerel değişkenler `baslangic` / `malzemeler` / `model` / `kayit`; `test
 nesne); `docs/YEDEK.md` § 12'ye dışa aktarım sözleşmesi. `tests/eski-veri-adlari.test.ts`'in bekleyen-dosya listesi boşaldı: testlerin yorumunda
 artık hiç izin yok. Sürüm artmadı. Dokunulmadı: `golden.json`, veri değeri olan "Excel" dizgeleri, `assert.match` kalıpları.
 
+## AI1 özet küçükleri (4 Aralık 2026; dal ai1-ozet-kucukler)
+
+#333'ün (ai1-gunluk-ozet) bağımsız incelemesinin küçük bulguları; dal #333'ün başından açıldı (main'de henüz yok), PR tabanı main:
+#333 birleşince fark yalnız bu değişikliğe iner. `page.tsx` IcgoruBolumu ayar kapalıysa özeti okumaz; `src/server/icgoru-ozeti.ts`
+`takeTry` (kapsam başına günde `INSIGHT_SUMMARY_SCOPE_TRIES` = 2, `icgoru.ozet.deneme`, meşgulde geri verilir); `clipSummary`
+(şema yapılandırılmış çıktıya gittiği için dönüşüm şemada değil, kayıtta); `maxTokens` 3000. Sürüm 0.37.1: yığın (#338, 0.37.0)
+birleşince main'i alıp sürüm çakışması çözülür.
+
 ## ST1-4b (4 Aralık 2026): kasadan mal girişinin panel uçları (dal st1-4b-kasa-ucu)
 
 #332 (ST1-4a) dalının üstünde. Sözleşme docs/ASILPOS.md › Kasadan mal girişi; çekirdek `writeStockEntries` (eylem ve uç aynı denetim:
