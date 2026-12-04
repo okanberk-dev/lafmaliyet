@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **AI1 Katman 2: içgörülerin günlük yapay zekâ özeti** (4 Aralık; dal `ai1-gunluk-ozet`; sürüm 0.33.0; göç yok): Genel bakış'ta gün ve kapsam
+  başına bir kez, sayfa gönderildikten sonra (`after`), Claude Haiku 5.5 ile 3-4 cümle; `integration_state` › `icgoru.ozet`'te saklanır,
+  aylık 1 $ ve günlük 8 çağrı sınırı, Ayarlar › Fotoğraftan okuma › İçgörü özeti ile kapanır; yalnız notların metni gider
+  ([docs/ICGORULER.md](docs/ICGORULER.md) › Günlük özet). Kalan AI1: Asistan'a "bugünün içgörüleri", nakit / tükenen / saatlik içgörüler.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).

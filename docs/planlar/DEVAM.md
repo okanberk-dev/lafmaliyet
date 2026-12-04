@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## AI1 Katman 2 (4 Aralık 2026): günlük özet (dal ai1-gunluk-ozet)
+
+Tanım `~/Downloads/lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md`; belge [docs/ICGORULER.md](../ICGORULER.md) › Günlük özet. Model seçimi:
+en küçük yeterli (Haiku 5.5, var olan `AI_INVOICE_MODEL`; efor modelin varsayılanı "medium", run.ts'in MODEL_REQUEST'i); ai_calls türü
+`ozet`, kendi günlük sınırı (`OWN_CAP` ayrı satırda: iki eski kaynak denetimi tek satır biçimini bekliyor). Sabah işine eklenmedi
+(55 sn'lik kuyruk dolu ve içgörüler yönetici oturumuyla okunuyor); Genel bakış'ın `after`'ı yeter. Testler `tests/icgoru-ozeti*.test.ts`.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,

@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+
+## 0.33.0 (4 Aralık 2026)
+
+**İçgörüler: günün kısa özeti**
+- Genel bakış'taki İçgörüler kartının üstünde artık günde bir kez yazılan 3-4 cümlelik bir sabah özeti görünür: en önemli konu ve ne yapılması gerektiği. Özeti yapay zekâ, yalnız karttaki notların metninden yazar; kişi adı ve maaş gönderilmez. Tümü, Tuzla ve Marina için ayrı yazılır.
+- Maliyeti çok düşüktür (en ucuz model; ayda yaklaşık bir lira) ve ayda en çok 1 dolarla sınırlıdır. İstemezseniz Ayarlar › Fotoğraftan okuma'daki "İçgörü özeti" ile kapatırsınız.
 ## 0.32.3 (4 Aralık 2026)
 
 **Kapalı aydaki faturalar Paraşüt eşitlemesiyle silinmiyor**
