@@ -81,7 +81,7 @@ test("plainDoc: belge göndermesi okunur adla, başka dosya ve uç adresi düşe
   const basliklar = new Map([["KASA-RAPORU.md", "Gün sonu kasa raporu"]]);
   assert.equal(plainDoc("Ayrıntı KASA-RAPORU.md › Yönetici bölümünde.", basliklar), 'Ayrıntı "Gün sonu kasa raporu" belgesi › Yönetici bölümünde.');
   assert.equal(plainDoc("Ayrıntı KASA-RAPORU.md bölümünde; kural planlar/ux-sade.md §10 ve docs/arsiv/MODPOS-API.md › Kurulum.", basliklar), 'Ayrıntı "Gün sonu kasa raporu" belgesi bölümünde.');
-  assert.equal(plainDoc("Gün sonu çağrısı POST /api/pos/gun ile gelir."), "Gün sonu çağrısı ile gelir.");
+  assert.equal(plainDoc("Gün sonu çağrısı POST /api/pos/gun ile gelir."), "Gün sonu çağrısı gelir.");
 });
 
 test("plainDoc: başlık yalnız koddan oluşsa da kalır; gövdede özü düşen satır (alan listesi) düşer", () => {
@@ -105,4 +105,46 @@ test("compileKnowledge: belgelerin birbirine göndermeleri belge başlığıyla 
   const alfa = out.find((s) => s.doc === "A.md");
   assert.ok(alfa?.text.includes('"Beta belgesi" belgesi › Giriş'), alfa?.text);
   assert.doesNotMatch(alfa?.text ?? "", /\.md|\.ts|/);
+});
+
+test("plainDoc: nesnesi düşen edat da düşer (\"ortamda X ile değişir\" → \"ortamda ile değişir\" yanlış okunur)", () => {
+  assert.equal(plainDoc("Şubeyi yalnız asıl yönetici açar (ortamda `ASIL_YONETICI_EPOSTA` ile değişir)."), "Şubeyi yalnız asıl yönetici açar (ortamda değişir).");
+  assert.equal(plainDoc("Değişimde önce eski değer `ONCEKI_ANAHTAR` olarak eklenir, sonra yenisi yazılır."), "Değişimde önce eski değer eklenir, sonra yenisi yazılır.");
+});
+
+test("plainDoc: öznesi düşen yan cümle düşer (önceki özneye bağlanıp yanlış okunmasın); durum ekli düşen özne değildir", () => {
+  assert.equal(plainDoc("Gün Tahmini stoğa girer; `asilpos_days` yazılmaz (gün yeniden okunur). Sonra biter."), "Gün Tahmini stoğa girer. Sonra biter.");
+  assert.equal(plainDoc("Kayıt aynı işlemde yazılır. `pos_day` günün son hâlidir; öncekiler burada kalır."), "Kayıt aynı işlemde yazılır. Öncekiler burada kalır.");
+  assert.equal(plainDoc("Ham yanıt saklanmaz; `ai_log`'a yalnız maliyet satırı yazılır (zaman, kişi, tutar)."), "Ham yanıt saklanmaz; yalnız maliyet satırı yazılır (zaman, kişi, tutar).");
+  // İki nokta ardında alan listesi: açıklama kendi başına okunur
+  assert.equal(plainDoc("- Okuma: `parasut_sync` sabah işinde çalışır ve sonucu günlüğe yazar."), "- Okuma: sabah işinde çalışır ve sonucu günlüğe yazar.");
+});
+
+test("plainDoc: düşenin ardında olumsuz yüklem varsa yan cümle düşer (olumsuzluk genişlemesin); sıralamanın sonundaki kalır", () => {
+  assert.equal(plainDoc("Yalnız banka kısmı karşılaştırılır, Z no'su `okc_z_no`'ya yazılmaz. Sonra biter."), "Yalnız banka kısmı karşılaştırılır. Sonra biter.");
+  assert.equal(plainDoc("Kural 9: `saveTool` kaydetmez, kişi Kaydet'e kendisi basar."), "Kural 9: kişi Kaydet'e kendisi basar.");
+  assert.equal(plainDoc("Personelde çerez `sube_secimi` yok sayılır, seçici çizilmez."), "Personelde çerez yok sayılır, seçici çizilmez.");
+});
+
+test("plainDoc: düşenin kısa açıklama ayracı onunla gider, madde başında okunur ad olarak kalır; bilgi taşıyan ayraç kalır", () => {
+  assert.equal(plainDoc("Uçlar: `POST /api/pos/gun` (gün sonu), `GET /api/x` (ürün maliyetleri)."), "");
+  assert.equal(plainDoc("- `zam_etkisi` (Hammadde zamlarının etkisi) · Yönetici · ayda kâr kaybı"), "- Hammadde zamlarının etkisi · Yönetici · ayda kâr kaybı");
+  assert.equal(plainDoc("Günlük sınır veritabanından sayılır (`asistan_oturumlari`, İstanbul günü); sayma kilitlidir."), "Günlük sınır veritabanından sayılır (İstanbul günü); sayma kilitlidir.");
+  assert.equal(plainDoc("Tam yedeğe girer (`BACKUP_SKIP` dışarıda bıraktıkları yalnız şifreli değerler; bu kayıt gizli değildir)."), "Tam yedeğe girer (bu kayıt gizli değildir).");
+});
+
+test("plainDoc: satır sonunda bölünen kod ve bağlantı birleşir (ortam değişkeni ve bağlantı adresi sızmaz); kullanıcı iletisi kalır", () => {
+  assert.equal(plainDoc("Kasa yanıtı `{ ok: true,\n  LAFMALIYET_SYNC_SECRET }` taşır ve biter."), "Kasa yanıtı taşır ve biter.");
+  assert.equal(plainDoc("Ayrıntı [KASA-RAPORU.md ›\n Yönetici](KASA-RAPORU.md#yönetici) bölümünde.", new Map([["KASA-RAPORU.md", "Gün sonu kasa raporu"]])), 'Ayrıntı "Gün sonu kasa raporu" belgesi › Yönetici bölümünde.');
+  assert.equal(plainDoc("E-postada `Geçen hafta kasa cirosu 68.900 ₺ · önceki 4 haftaya göre %12 az` satırı çıkar."), "E-postada Geçen hafta kasa cirosu 68.900 ₺ · önceki 4 haftaya göre %12 az satırı çıkar.");
+});
+
+test("compileKnowledge: gönderme belgenin kısa adıyla; yalnız numarası kalan başlık okunur; başlıktaki işlev adı düşer", () => {
+  const out = compileKnowledge([
+    { name: "A.md", text: "# Alfa\n\n## 1. `POST /api/a/giris`\n\nBu adımda kasa yeterince uzun bir açıklamayla girer, ayrıntı B.md › Giriş bölümünde.\n\n## Personel: `GET /api/p` ve `workedStaffRefs` (LM-4b, 24 Kasım 2026)\n\nBu bölümde de yeterince uzun bir açıklama metni var, hepsi bu kadar.\n" },
+    { name: "B.md", text: "# Beta belgesi (uzun alt başlık)\n\n## Giriş\n\nBu da yeterince uzun bir açıklama metni içeren başka bir bölümdür, hepsi bu kadar.\n" },
+  ]);
+  const alfa = out.filter((s) => s.doc === "A.md");
+  assert.deepEqual(alfa.map((s) => s.title), ["1. adım", "Personel (LM-4b, 24 Kasım 2026)"]);
+  assert.ok(alfa[0].text.includes('"Beta belgesi" belgesi › Giriş'), alfa[0].text);
 });
