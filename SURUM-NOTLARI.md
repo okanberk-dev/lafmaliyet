@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.48.1 (4 Aralık 2026)
+## 0.50.0 (4 Aralık 2026)
 
 **Sabah e-postasında küçük düzeltme**
 - Üç ve daha çok şubeyi gören alıcının sabah e-postasında personel belgeleri kutusu (bitecek ya da biten belgeler) artık düşmüyor. Bugün iki kasa olduğu için görünür bir fark yok; kullanılmayan eski tahmin kutusu da kaldırıldı.

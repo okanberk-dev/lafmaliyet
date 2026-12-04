@@ -3,7 +3,7 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
-- **L9 P9-temizlik-a** (4 Aralık; dal `l9-temizlik-a`; 0.48.1): sabah e-postasının boş `forecast` yuvası ve haftalık özetin ölü
+- **L9 P9-temizlik-a** (4 Aralık; dal `l9-temizlik-a`; 0.50.0): sabah e-postasının boş `forecast` yuvası ve haftalık özetin ölü
   `forecastLine`'ı kaldırıldı; çok şubeli alıcı grubunda personel belgeleri kutusu artık birleşir (`mergeGroupExtras`). S27-sade
   kullanım ölçümü ve sahibin onayını bekliyor. [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
 - **P5-Ş1: başka şubeye eklerken fiyat şube satırına** (4 Aralık; dal `p5-s1-sube-fiyati`, `kasa-guncelleme-kucukler`'in üstünde; 0.48.0):

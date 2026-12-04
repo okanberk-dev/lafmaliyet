@@ -79,7 +79,7 @@ işlem geçmişi ve sayfa günlüğü):
     kutuları birleştirirken `staffDocs`'u listeye almıyor (yalnız commission, kontrol, forecast, approvals); üç ve daha çok
     kasalı grupta personel belgesi kutusu düşüyor olabilir. Bugün iki kasa var; ayrı düzeltme PR'ı.
 
-- **4 Aralık, dal `l9-temizlik-a` (0.48.1):**
+- **4 Aralık, dal `l9-temizlik-a` (0.50.0):**
   - A1'in kalanı yapıldı: sabah e-postasının boş `forecast` yuvası kaldırıldı (şablonun türü, sıra, ton, metin ve düz metin
     satırı; "haber sayılmayan kutu" kuralı genel `news: false` ile sürüyor, testleri onay kutusu üzerinden). Haftalık
     özetin kullanılmayan `forecastLine`'ı ve testi silindi. `job-health.ts`'teki `forecast` adımı adı eski kayıtlar için
