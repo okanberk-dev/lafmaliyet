@@ -10,6 +10,13 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Muhasebeci rolü kaldırıldıktan sonra artık kimsenin görmediği salt okunur ekran parçaları silindi; Yardım ve panel asistanı muhasebeciyi hâlâ varmış gibi anlatmıyor.
 - Yönetici, müdür ve personelin gördüğü ekranlar ve yapabildikleri değişmedi.
 
+## 0.49.1 (4 Aralık 2026)
+
+**Sabah e-postasında küçük düzeltme**
+- Üç ve daha çok kasası olan işletmede kasaların yalnız birkaçını gören alıcının sabah e-postasında personel belgeleri kutusu (bitecek ya da biten belgeler) artık düşmüyor.
+- Bu alıcının e-postasında konu ve başlık, gördüğü bütün şubelerin toplamını söylüyor (personel belgeleri, kontrol listeleri, onay bekleyen istekler); aynı uyarı ya da istek iki kez yazılmıyor.
+- Bugün iki kasa olduğu için görünür bir fark yok. Kullanılmayan eski tahmin kutusu da kaldırıldı.
+
 ## 0.49.0 (4 Aralık 2026)
 
 **Muhasebeci erişimi kaldırıldı**

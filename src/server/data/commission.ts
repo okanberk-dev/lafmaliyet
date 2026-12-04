@@ -16,6 +16,7 @@ import {
   commissionAlerts,
   commissionScopeDays,
   commissionDigestBox,
+  groupCommissionDigestBox,
   commissionLogKey,
   freshAlerts,
   businessPayDays,
@@ -43,7 +44,7 @@ import { getDb, schema as s } from "@/server/db";
 import { scopeSwitchDays, type SwitchDays } from "@/lib/pos/tills";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { loadModposSheets } from "@/server/modpos/store";
-import type { DigestExtraCtx, DigestExtraLoad } from "@/server/notify/digest-template";
+import { regroupable, type DigestExtraCtx, type DigestExtraLoad } from "@/server/notify/digest-template";
 
 /**
  * Komisyon ve hakediş verisi (src/lib/commission/report.ts; docs/KOMISYON.md). İki yol, aynı 13 ay (`reportWindow`:
@@ -362,5 +363,6 @@ export async function loadCommissionDigest(today: string, ctx: DigestExtraCtx): 
   const sent = new Set((await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key));
   const fresh = freshAlerts(alerts, sent);
   const box = commissionDigestBox(fresh);
-  return box ? { box, logKeys: fresh.map(commissionLogKey) } : null;
+  // Birden çok şubeli grupta her şube aynı firma kutusunu yükler: uyarılar bir kez (groupCommissionDigestBox)
+  return box ? { box, logKeys: fresh.map(commissionLogKey), regroup: regroupable(fresh, groupCommissionDigestBox) } : null;
 }

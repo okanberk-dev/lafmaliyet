@@ -5,6 +5,8 @@
  * Reçete önerileri kendi tablosunda (recipe_change_requests) kalır. Testler: tests/onay-kuyrugu.test.ts.
  */
 
+import type { DigestBox } from "@/server/notify/digest-template";
+
 import { businessDate, DAY_TURN_HOUR } from "./cash-report";
 import { num } from "./format";
 import { daysAgo } from "./prices/pos";
@@ -217,6 +219,53 @@ export function approvalsDigestLines(rows: readonly { title: string; requestedBy
   const shown = sorted.slice(0, DIGEST_ROWS).map((r) => ({ text: `${r.title} (${r.requestedByName})` }));
   const more = sorted.length - shown.length;
   return [head, ...shown, ...(more > 0 ? [{ text: `ve ${num(more)} istek daha`, tone: "muted" as const }] : [])];
+}
+
+/** Onay bekleyenler kutusunun bir şubedeki verisi (src/server/staff-requests/digest.ts loadApprovalsDigest) */
+export interface ApprovalsDigestFacts {
+  /** Kapsamdaki bekleyen istekler */
+  rows: readonly { id: number; title: string; requestedByName: string; createdAt: Date }[];
+  /** Operasyonun bilgi satırları (ör. Tükendi); bütün şubelerin, her kapsamda aynı */
+  ops: DigestBox["lines"];
+  /** Geçen ayın yarım sayımı: kapsamın satırları ve sayım ekranının yolu */
+  count: { lines: DigestBox["lines"]; href: string | null };
+}
+
+/**
+ * Sabah e-postasının "Onay bekleyenler" kutusu (src/server/staff-requests/digest.ts): istek, operasyon ve sayım
+ * satırları; bir şey yoksa null. Bekleyen istek varsa konu ve başlık sayıyı söyler; yoksa başlık satırların kaynağını:
+ * yalnız personelin satırları "Personelden", yalnız sayım "Stok sayımı" (o ayın sayımına götürür), karışıksa "Operasyon"
+ */
+export function approvalsDigestBox({ rows, ops, count }: ApprovalsDigestFacts, now: Date): DigestBox | null {
+  const lines = [...approvalsDigestLines(rows, now), ...ops, ...count.lines];
+  if (!lines.length) return null;
+  const n = rows.length;
+  const onlyCount = !ops.length && count.lines.length > 0;
+  return n
+    ? {
+        title: "Onay bekleyenler",
+        lines,
+        href: "/panel/onaylar",
+        link: "Onaylar'da aç",
+        subjectPart: `${num(n)} istek onay bekliyor`,
+        headline: n === 1 ? "1 personel isteği onay bekliyor" : `${num(n)} personel isteği onay bekliyor`,
+      }
+    : onlyCount
+      ? { title: "Stok sayımı", lines, href: count.href ?? "/panel/sayim", link: "Sayımı aç", subjectPart: null, headline: null }
+      : { title: count.lines.length ? "Operasyon" : "Personelden", lines, href: "/panel/bugun", link: "Bugün'ü aç", subjectPart: null, headline: null };
+}
+
+/**
+ * Birden çok şubeli alıcı grubunun onay kutusu (src/server/notify/digest-template.ts mergeGroupExtras): şubelerin
+ * istekleri birleşir (şubesiz istek her kapsamda görünür: bir kez), operasyon satırları bir kez (bütün şubelerin),
+ * sayım satırları şube şube. Konu ve başlıktaki istek sayısı, 8 satır sınırı ve "ve N istek daha" toplamın
+ */
+export function groupApprovalsDigestBox(all: readonly ApprovalsDigestFacts[], now: Date): DigestBox | null {
+  if (!all.length) return null;
+  const byId = new Map<number, ApprovalsDigestFacts["rows"][number]>();
+  for (const r of all.flatMap((f) => f.rows)) if (!byId.has(r.id)) byId.set(r.id, r);
+  const count = { lines: all.flatMap((f) => f.count.lines), href: all.find((f) => f.count.href)?.count.href ?? null };
+  return approvalsDigestBox({ rows: [...byId.values()], ops: all[0].ops, count }, now);
 }
 
 /** Onay bildiriminin (push) içeriği: başlık, gövde, adres ve etiket */
