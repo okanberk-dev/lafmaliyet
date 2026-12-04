@@ -9,6 +9,24 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## AS1-2 (4 Aralık 2026): asistanın toplu vardiya kartı (dal as1-2-toplu-vardiya, 0.43.0)
+
+#355'in (g2-guvenlik) dalından. Üç sözleşme `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt` (op-specs, op-contract:
+orta risk, şube, kartla geri alma, para etkisi). Ortak salt okur yardımcı `src/server/assistant-ops/shift-week.ts` (`weekCellsByRef`,
+`batchDiff`, `closedMonthRefusal`, `partTimeMoney`: motorun `calledDaysOf({planned})` + `staffAtMonth` + `settingsAt` + `staffCost`,
+`batchPlan`: en çok `SHIFT_BATCH_MAX` = 50 hücre). Önizlemeler preview.ts'te (args: kişi başına yazılacak yedi hücre, before: kartın
+gördüğü hafta; `batchStale` haftayı ve kapalı ayı yeniden denetler). Uygulayıcı apply.ts `shiftBatch`: bütün kişiler TEK
+`saveShiftWeekAction` çağrısı (`seen` ile; tek işlem), sonra kayıttan doğrulama; Geri al aynı yolla, arada değişen hücre varsa hiç
+yazmaz. Kapalı ay preview, onay, uygulama ve Geri al'da (`assertPeriodOpen`; eylemin işlemi içinde değil: Vardiya ekranının kaydı
+zaten kapalı ay kilidine bağlı değil). `vardiya_hucre_yaz` da kapalı ay ve part-time farkı aldı; kartın "bildirim gitmez" uyarısı
+düzeltildi (eylem bildirim gönderiyor). Kart 20 satırdan sonrasını "N değişiklik daha" altında açar. **Bağımsız inceleme (DÜZELT) düzeltmeleri:** (1) part-time tutarı modele
+gitmez (`OP_META.moneyPersonal`, op-tools `cardResult`); (2) kapalı ay `saveShiftWeek`'in işleminde (`assertMonthOpen`, haftanın
+kilidinden sonra değişen günlerin ayları; Vardiya ekranını da kilitler, L7 ile tutarlı); (3) kopyalamada hesap etkin ve
+`shiftCandidate` olmalı (planlanmış ama pasif hesap kopyalanmaz, kartta yazılır); (4) 50 hücre sınırında kopyalama "Geçen haftayı
+kopyala"ya yönlendirir; (5) gün boşaltmanın bayatlığı o günün dolu kişi listesini de karşılaştırır (`before.gun`); (6) Geri al'ın
+anlık görüntüsü ve doğrulama kaydın işleminden (`SaveWeekResult.after`). Test: `tests/asistan-islemleri-db.test.ts`
+› "toplu vardiya (AS1-2)", şema `tests/asistan-islemleri.test.ts`.
+
 ## G2 (4 Aralık 2026): güvenlik turunun kod payı (dal g2-guvenlik, 0.42.1)
 
 Salt okur denetim (xhigh): bütün API uçları ve sunucu eylemleri rol/oturum denetimli (bilerek açık olanlar: sağlık, kurulum,

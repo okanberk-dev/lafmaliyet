@@ -210,6 +210,8 @@ eylemler hiçbir sözleşmede yok.
    testi `tests/asistan-sozlesme.test.ts` ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.14). `resolve`/`verify` ayrı
    işlev olarak AS1-3'te; toplu işlem kuralı sahibin kararına dek önerilen biçimde (tek kart + tam fark + tek Geri al).
 2. **AS1-2 vardiya haftası** (§5): toplu kart, fark, part-time maliyeti, tek Geri al. (Sahibin toplu işlem onayıyla.)
+   **Yapıldı (4 Aralık, 0.43.0):** üç sözleşme tek eylem çağrısıyla (tek işlem; telafi gerekmez), kapalı ay dört noktada, part-time
+   farkı motorla; toplu iş kuralı önerilen biçimde açıldı ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.7).
 3. **AS1-3 netleştirme ve doğrulama** genel: `Question`, `verify` bütün sözleşmelerde.
 4. **AS1-4 çok adımlı plan** ve telafi.
 5. **AS1-5 personel** (işe giriş/çıkış, ücret "şu aydan"; yüksek risk, çift onay) ve **ürün/reçete satırı**.

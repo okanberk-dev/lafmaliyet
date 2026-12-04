@@ -19,7 +19,7 @@ import { eventReader, historyForRequest, replyText, RESTORED_RUNNING, restoreCar
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { handleAssistantPost, type AssistantDeps } from "../src/server/ai/assistant/handler";
 import { runAssistant, type AssistantClient } from "../src/server/ai/assistant/loop";
-import { CARDS_PER_REPLY, islemRehberi, opTools, type OpToolContext } from "../src/server/ai/assistant/op-tools";
+import { cardResult, CARDS_PER_REPLY, islemRehberi, opTools, type OpToolContext } from "../src/server/ai/assistant/op-tools";
 import { contextBlock, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
 import { toolParams } from "../src/server/ai/assistant/tool-adapter";
@@ -54,7 +54,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 13);
+  assert.equal(OP_SPECS.length, 16);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -77,6 +77,19 @@ test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür
   assert.equal(OP_INPUTS.vardiya_hucre_yaz.safeParse({ kisi: "Ayşe", gunler: Array.from({ length: 8 }, (_, i) => day(i % 7)) }).success, false);
   assert.equal(OP_INPUTS.vardiya_hucre_yaz.safeParse({ kisi: "Ayşe", gunler: [] }).success, false);
   assert.equal(OP_INPUTS.vardiya_hucre_yaz.safeParse({ kisiler: ["Ayşe", "Ali"], gunler: [day(0)] }).success, false);
+  // Toplu vardiya (AS1-2): kişi başına 1–7 gün, en çok 20 kişi ve SHIFT_BATCH_MAX hücre; kopyala iki tarih; boşalt tek gün
+  const kisi = (ad: string, n: number) => ({ kisi: ad, gunler: Array.from({ length: n }, (_, i) => day(i)) });
+  assert.equal(OP_INPUTS.vardiya_hafta_yaz.safeParse({ kisiler: [kisi("Ayşe", 2), kisi("Ali", 1)] }).success, true);
+  assert.equal(OP_INPUTS.vardiya_hafta_yaz.safeParse({ kisiler: [] }).success, false);
+  assert.equal(OP_INPUTS.vardiya_hafta_yaz.safeParse({ kisiler: [kisi("Ayşe", 0)] }).success, false);
+  assert.equal(OP_INPUTS.vardiya_hafta_yaz.safeParse({ kisiler: Array.from({ length: 21 }, (_, i) => kisi(`Kişi ${i}`, 1)) }).success, false);
+  assert.equal(OP_INPUTS.vardiya_hafta_yaz.safeParse({ kisiler: Array.from({ length: 8 }, (_, i) => kisi(`Kişi ${i}`, 7)) }).success, false, "56 hücre");
+  assert.equal(OP_INPUTS.vardiya_hafta_yaz.safeParse({ kisiler: Array.from({ length: 7 }, (_, i) => kisi(`Kişi ${i}`, 7)) }).success, true, "49 hücre");
+  assert.equal(OP_INPUTS.vardiya_hafta_yaz.safeParse({ kisiler: [{ ...kisi("Ayşe", 1), id: 3 }] }).success, false);
+  assert.equal(OP_INPUTS.vardiya_hafta_kopyala.safeParse({ kaynakHafta: "2026-11-23", hedefHafta: "2026-11-30" }).success, true);
+  assert.equal(OP_INPUTS.vardiya_hafta_kopyala.safeParse({ kaynakHafta: "2026-11-23" }).success, false);
+  assert.equal(OP_INPUTS.vardiya_gun_bosalt.safeParse({ gun: "2026-11-23" }).success, true);
+  assert.equal(OP_INPUTS.vardiya_gun_bosalt.safeParse({ gun: "2026-11-23", kisi: "Ayşe" }).success, false);
 });
 
 // ---------------------------------------------------------------- Kaynak taraması: silme, toplu, şifre yok
@@ -415,3 +428,15 @@ test("katalog belgesi: depoda, uygulanan araçlar 'uygula', eklenmeyenler 'henü
   assert.match(doc, /henüz yok/);
   assert.match(doc, /assistant_ops/);
 });
+
+test("gizlilik: vardiya kartının part-time ücret farkı modele gitmez (kişi başına ücret yalnız kartta); öbür kartlarda tutar gider", () => {
+  const money = [{ label: "Aralık 2026 part-time ücreti (ayın bütün planı)", delta: 1500, month: "2026-12" }];
+  for (const tool of ["vardiya_hucre_yaz", "vardiya_hafta_yaz", "vardiya_hafta_kopyala", "vardiya_gun_bosalt"]) {
+    const out = JSON.stringify(cardResult(card({ tool, title: "Zeynep için vardiya ayarlanacak", lines: [{ label: "Zeynep · Per 3", from: "Planlanmadı", to: "12:00–20:00" }], money })));
+    assert.doesNotMatch(out, /₺|1\.?500/, tool);
+    assert.match(out, /Part-time ücret farkı kartta gösterildi/, tool);
+  }
+  const fiyat = JSON.stringify(cardResult(card({ money: [{ label: "Satış fiyatı (adet başına)", delta: 5 }] })));
+  assert.match(fiyat, /\+5,00 ₺/);
+});
+

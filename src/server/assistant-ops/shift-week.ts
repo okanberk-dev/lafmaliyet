@@ -1,0 +1,194 @@
+import "server-only";
+
+import { and, eq, inArray, or } from "drizzle-orm";
+
+import type { OpMoney } from "@/lib/assistant/op-contract";
+import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
+import type { OpCardLine } from "@/lib/assistant/ops";
+import { inRange, isPartTime, staffCost, staffShiftRef } from "@/lib/calc/engine";
+import { monthLabel } from "@/lib/format";
+import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
+import { todayTR } from "@/lib/reminders";
+import { DAY_SHORT, formatShiftCell, hoursLabel, refUserId, rowMinutes, type ShiftCell, weekDays } from "@/lib/vardiya";
+import { assertPeriodOpen } from "@/server/closed-period";
+import { loadModel } from "@/server/data/dataset";
+import { getDb, schema as s } from "@/server/db";
+import { UserError } from "@/server/user-error";
+import { loadShiftEntries } from "@/server/vardiya/store";
+
+/*
+ * Vardiya kartlarının ortak okuyucuları (SALT OKUR; docs/ASISTAN-ISLEMLER.md § 2, AS1-2): haftanın taze hücreleri, kart
+ * farkı (hücre hücre eski → yeni), kapalı ay denetimi ve part-time ücretinin farkı. Önizleme (preview.ts) ve uygulama
+ * (apply.ts) aynı okumayı kullanır; burada hiçbir eylem çağrılmaz ve içe aktarılmaz.
+ */
+
+/** Bir kişinin haftası: anahtar (u:<id> ya da n:<ad>), ad, kayıttaki ve yazılacak yedi hücre */
+export interface ShiftTarget {
+  ref: string;
+  name: string;
+  old: (ShiftCell | null)[];
+  next: (ShiftCell | null)[];
+}
+
+const empty7 = (): (ShiftCell | null)[] => Array<ShiftCell | null>(7).fill(null);
+
+/** Hücre değişti mi (metin ve tür; ekranın ve tek kişi kartının kuralı) */
+export const cellChanged = (a: ShiftCell | null, b: ShiftCell | null) => formatShiftCell(a) !== formatShiftCell(b) || (a?.kind ?? null) !== (b?.kind ?? null);
+
+/** Şubenin haftası kişi kişi, kayıttan (taze): anahtar → kayıttaki ad ve yedi hücre */
+export async function weekCellsByRef(branchId: string, monday: string): Promise<Map<string, { name: string; cells: (ShiftCell | null)[] }>> {
+  const { entries } = await loadShiftEntries(getDb(), branchId, monday);
+  const days = weekDays(monday);
+  const out = new Map<string, { name: string; cells: (ShiftCell | null)[] }>();
+  for (const e of entries) {
+    const i = days.indexOf(e.date);
+    if (i < 0) continue;
+    let row = out.get(e.ref);
+    if (!row) out.set(e.ref, (row = { name: e.name, cells: empty7() }));
+    row.cells[i] = e.cell;
+  }
+  return out;
+}
+
+/** Kişinin taze hücreleri metin olarak (kayıtta yoksa yedi boş) */
+export async function weekTexts(branchId: string, monday: string): Promise<(ref: string) => string[]> {
+  const fresh = await weekCellsByRef(branchId, monday);
+  return (ref) => (fresh.get(ref)?.cells ?? empty7()).map(formatShiftCell);
+}
+
+/** Kapalı aya düşen gün varsa reddin metni (docs/DONEM-KAPANISI.md › Kapalı aya yazım); yoksa null */
+export async function closedMonthRefusal(dates: readonly string[]): Promise<string | null> {
+  if (!dates.length) return null;
+  try {
+    await assertPeriodOpen(getDb(), null, dates);
+    return null;
+  } catch (e) {
+    if (e instanceof UserError) return e.message;
+    throw e;
+  }
+}
+
+/** İki metin haftasında farklı günler (yazımın dokunacağı günler) */
+export function changedDates(monday: string, from: readonly string[], to: readonly string[]): string[] {
+  const days = weekDays(monday);
+  return days.filter((_, i) => (from[i] ?? "") !== (to[i] ?? ""));
+}
+
+export interface BatchDiff {
+  /** Hücresi değişen kişiler (verilen sırayla) */
+  changed: ShiftTarget[];
+  /** Değişen hücre sayısı */
+  cells: number;
+  /** Değişen günler (sıralı) */
+  dates: string[];
+  lines: OpCardLine[];
+  /** Boşaltılacak hücre var mı */
+  clears: boolean;
+}
+
+/**
+ * Kartın tam farkı: değişen her hücre bir satır ("Ayşe · Cum 5": eski → yeni; boşalan kırmızı), saati değişen kişinin
+ * haftalık toplamı ayrı satır. Değişmeyen hücre ve kişi kartta yok
+ */
+export function batchDiff(monday: string, targets: readonly ShiftTarget[]): BatchDiff {
+  const days = weekDays(monday);
+  const changed: ShiftTarget[] = [];
+  const dates = new Set<string>();
+  const lines: OpCardLine[] = [];
+  let cells = 0;
+  let clears = false;
+  for (const t of targets) {
+    const idx = days.flatMap((_, i) => (cellChanged(t.old[i], t.next[i]) ? [i] : []));
+    if (!idx.length) continue;
+    changed.push(t);
+    cells += idx.length;
+    const who = cleanName(t.name);
+    for (const i of idx) {
+      dates.add(days[i]);
+      if (t.next[i] === null) clears = true;
+      lines.push({ label: `${who} · ${DAY_SHORT[i]} ${Number(days[i].slice(8, 10))}`, from: formatShiftCell(t.old[i]) || "Planlanmadı", to: t.next[i] ? formatShiftCell(t.next[i]) : "Boşaltılacak", danger: t.next[i] === null });
+    }
+    const before = rowMinutes({ cells: t.old });
+    const after = rowMinutes({ cells: t.next });
+    if (before !== after) lines.push({ label: `${who} · haftalık`, from: hoursLabel(before), to: hoursLabel(after) });
+  }
+  return { changed, cells, dates: [...dates].sort(), lines, clears };
+}
+
+/**
+ * Part-time ücretinin farkı (Para etkisi; docs/VARDIYA.md › Maaş satırının bağlantısı ve part-time): Vardiya'ya bağlı part-time
+ * maaş satırının ayı, o ayın bütün planıyla (vergi bordrosu ve nakit planının sayımı, `planned`), motorun kendi işlevleriyle
+ * (calledDaysOf, staffAtMonth, staffCost: günlük ücret ve yemek kartı). Tam zamanlının aylık maaşı vardiyayla değişmez.
+ * `note`: kartın uyarısı (etki yoksa neden)
+ */
+export async function partTimeMoney(branchId: string, monday: string, changed: readonly ShiftTarget[]): Promise<{ money: OpMoney[]; note: string | null }> {
+  const refs = changed.map((t) => t.ref);
+  const uids = refs.flatMap((r) => refUserId(r) ?? []);
+  const named = refs.filter((r) => r.startsWith("n:"));
+  const linked = await getDb()
+    .select({ id: s.staff.id })
+    .from(s.staff)
+    .where(
+      and(
+        eq(s.staff.branchId, branchId),
+        eq(s.staff.kind, "part_time"),
+        or(uids.length ? inArray(s.staff.userId, uids) : undefined, named.length ? inArray(s.staff.personRef, named) : undefined),
+      ),
+    );
+  if (!linked.length) return { money: [], note: "Değişen kişilerin hiçbiri Vardiya'ya bağlı part-time değil: maaşlar ve Gelir-gider değişmez." };
+  const ids = new Set(linked.map((r) => r.id));
+  const model = await loadModel({ scope: branchId });
+  const days = weekDays(monday);
+  const byRef = new Map(changed.map((t) => [t.ref, t]));
+  const work = (cells: readonly (ShiftCell | null)[], month: string) => days.filter((d, i) => d.startsWith(month) && cells[i]?.kind === "work").length;
+  const money: OpMoney[] = [];
+  for (const month of [...new Set(days.map((d) => d.slice(0, 7)))]) {
+    let delta = 0;
+    for (const x of model.ds.staff) {
+      if (!ids.has(x.id) || !inRange(x, month)) continue;
+      const at = model.staffAtMonth(x, month);
+      const ref = staffShiftRef(x);
+      const t = ref ? byRef.get(ref) : undefined;
+      if (!t || !isPartTime(at)) continue;
+      const st = model.settingsAt(month);
+      const before = model.calledDaysOf(x, month, { planned: true }) ?? 0;
+      const after = Math.max(0, before - work(t.old, month) + work(t.next, month));
+      delta += staffCost(at, st, { calledDays: after }).total - staffCost(at, st, { calledDays: before }).total;
+    }
+    if (Math.abs(delta) >= 0.005) money.push({ label: `${monthLabel(month)} part-time ücreti (ayın bütün planı)`, delta, month });
+  }
+  return { money, note: money.length ? null : "Part-time kişilerin çalışma günü sayısı aynı kalıyor: ücret değişmez." };
+}
+
+/** Kartın planı: sunucunun çözdüğü satırlar ve kartın gördüğü hafta (onayda kendi şemalarıyla yeniden ayrıştırılır) */
+export interface BatchPlan {
+  diff: BatchDiff;
+  money: OpMoney[];
+  warnings: string[];
+  args: { branchId: string; monday: string; rows: { ref: string; name: string; cells: string[] }[] };
+  before: { rows: { ref: string; cells: string[] }[] };
+}
+
+/**
+ * Toplu vardiya kartının ortak yarısı: fark, sınır (en çok SHIFT_BATCH_MAX hücre), kapalı ay, part-time farkı, uyarılar.
+ * Değişiklik yoksa, sınır aşılırsa ya da kapalı aya düşen gün varsa kart açılmaz (ToolInputError)
+ */
+export async function batchPlan(branchId: string, monday: string, targets: readonly ShiftTarget[], noChange: string, now: Date, limitHint = "İsteği bölün (ör. kişi kişi ya da gün gün)."): Promise<BatchPlan> {
+  const diff = batchDiff(monday, targets);
+  if (!diff.cells) throw new ToolInputError(`${noChange}; değişiklik yok, kart açılmadı.`);
+  if (diff.cells > SHIFT_BATCH_MAX) throw new ToolInputError(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. ${limitHint}`);
+  const closed = await closedMonthRefusal(diff.dates);
+  if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
+  const { money, note } = await partTimeMoney(branchId, monday, diff.changed);
+  const warnings = ["Tek Onayla bütün hücreleri birlikte yazar (biri yazılamazsa hiçbiri yazılmaz); tek Geri al hepsini geri alır.", "Personel planı Vardiya ekranında görür; vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider."];
+  if (note) warnings.push(note);
+  if (diff.dates.some((d) => d < todayTR(now))) warnings.unshift("Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.");
+  if (diff.clears) warnings.unshift("Kırmızı hücreler plandan çıkar (boşaltılır); Geri al geri yazar.");
+  return {
+    diff,
+    money,
+    warnings,
+    args: { branchId, monday, rows: diff.changed.map((t) => ({ ref: t.ref, name: t.name.slice(0, 80), cells: t.next.map(formatShiftCell) })) },
+    before: { rows: diff.changed.map((t) => ({ ref: t.ref, cells: t.old.map(formatShiftCell) })) },
+  };
+}

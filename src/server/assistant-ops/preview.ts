@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gt, isNotNull, max } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
@@ -13,6 +13,7 @@ import { branchPriceTargets, branchSlotFacts, effectiveFromText, OPTION_MENU_ITE
 import { genitive } from "@/lib/recipe-change";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
+import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
 import type { OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
@@ -26,6 +27,7 @@ import {
   hoursLabel,
   parseShiftCell,
   rowMinutes,
+  refUserId,
   type ShiftCell,
   userRef,
   weekDays,
@@ -43,10 +45,11 @@ import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { siteLinkSecret } from "@/server/site-link";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { loadShiftPresets } from "@/server/vardiya/presets";
-import { loadShiftEntries, loadShiftWeek } from "@/server/vardiya/store";
+import { loadShiftEntries, loadShiftWeek, shiftCandidate } from "@/server/vardiya/store";
 
 import { chatReceipt, chatReceiptStale } from "./receipt";
 import { expenseBranch, physicalBranch, pickByName } from "./resolve";
+import { batchPlan, changedDates, closedMonthRefusal, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import type { OpPreview, PreviewCtx } from "./types";
 
 /*
@@ -1060,6 +1063,9 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
     }
     const changed = days.flatMap((d, i) => (formatShiftCell(old[i]) !== formatShiftCell(next[i]) || old[i]?.kind !== next[i]?.kind ? [i] : []));
     if (!changed.length) throw NO_CHANGE(`${cleanName(person.name)} için bu günler zaten böyle`);
+    const closed = await closedMonthRefusal(changed.map((i) => days[i]));
+    if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
+    const { money, note } = await partTimeMoney(b.id, monday, [{ ref: person.ref, name: person.name, old, next }]);
     const lines: OpCardLine[] = changed.map((i) => ({
       label: dayLong(days[i], i),
       from: formatShiftCell(old[i]) || "Planlanmadı",
@@ -1067,7 +1073,8 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
       danger: next[i] === null,
     }));
     lines.push({ label: "Haftalık toplam", from: hoursLabel(rowMinutes({ cells: old })), to: hoursLabel(rowMinutes({ cells: next })) });
-    const warnings = ["Personel planı Vardiya ekranında görür; PDF kayıttan çizilir. Bildirim gitmez."];
+    const warnings = ["Personel planı Vardiya ekranında görür; PDF kayıttan çizilir. Vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider."];
+    if (note) warnings.push(note);
     if (changed.some((i) => next[i] === null)) warnings.unshift("Kırmızı günler plandan çıkar (hücre boşaltılır).");
     return {
       card: {
@@ -1080,6 +1087,7 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
         undo: "Sonuç kartındaki Geri al eski hücreleri geri yazar (bu arada değişmediyse).",
         undoable: true,
         warnings,
+        money,
       },
       args: { branchId: b.id, monday, ref: person.ref, name: person.name.slice(0, 80), changes: changes.filter((c) => changed.includes(days.indexOf(c.date))) },
       before: { cells: old.map(formatShiftCell) },
@@ -1088,8 +1096,191 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
   },
   async stale(args, before) {
     const now = (await personCells(args.branchId, args.monday, args.ref)).map(formatShiftCell);
-    return now.every((c, i) => c === before.cells[i]) ? null : "Bu kişinin o haftaki vardiyası bu arada değişti; Vardiya ekranında bakın.";
+    if (!now.every((c, i) => c === before.cells[i])) return "Bu kişinin o haftaki vardiyası bu arada değişti; Vardiya ekranında bakın.";
+    return closedMonthRefusal(args.changes.map((c) => c.date));
   },
+};
+
+// ---------------------------------------------------------------- Toplu vardiya (AS1-2)
+
+/*
+ * Tek kart, tam fark, tek Geri al (docs/planlar/asistan-2.md § 5; docs/ASISTAN-ISLEMLER.md § 1.7): birden çok kişinin hücreleri
+ * TEK saveShiftWeekAction çağrısıyla, tek veritabanı işleminde yazılır (biri yazılamazsa hiçbiri). Plan kişi başına yazılacak
+ * yedi hücreyi (`args.rows`) ve kartın gördüğü haftayı (`before.rows`) taşır; kayıt yalnız ondan farklı günlere dokunur, arada
+ * başkası değiştirdiyse reddedilir (weekSaveDiff). Kapalı aya düşen gün kartı açmaz; onayda ve Geri al'da yeniden denetlenir.
+ */
+
+const batchArgs = z.object({
+  branchId: z.string().min(1).max(24),
+  monday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  rows: z
+    .array(z.object({ ref: z.string().min(3).max(62), name: z.string().min(1).max(80), cells: z.array(z.string().max(120)).length(7) }))
+    .min(1)
+    .max(SHIFT_BATCH_MAX),
+});
+const batchBefore = z.object({
+  rows: z.array(z.object({ ref: z.string().min(3).max(62), cells: z.array(z.string().max(120)).length(7) })).min(1).max(SHIFT_BATCH_MAX),
+  /** Gün boşaltma: o günün dolu hücreli kişileri (arada o güne yeni kişi yazıldıysa kart bayattır) */
+  gun: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), refs: z.array(z.string().min(3).max(62)).max(SHIFT_BATCH_MAX) }).optional(),
+});
+type BatchArgs = z.output<typeof batchArgs>;
+type BatchBefore = z.output<typeof batchBefore>;
+
+const BATCH_UNDO = "Sonuç kartındaki tek Geri al bütün hücreleri eski hâline yazar (bu arada değişmediyse).";
+
+/** Onayda: kartın gördüğü hafta hâlâ aynı mı, kapalı aya düşen gün var mı */
+async function batchStale(args: BatchArgs, before: BatchBefore): Promise<string | null> {
+  const now = await weekTexts(args.branchId, args.monday);
+  const moved = before.rows.filter((r) => now(r.ref).some((c, i) => c !== r.cells[i]));
+  if (moved.length) return `Vardiya bu arada değişti (${moved.length} kişi); Vardiya ekranında bakın.`;
+  if (before.gun) {
+    const i = weekDays(args.monday).indexOf(before.gun.date);
+    const dolu = [...(await weekCellsByRef(args.branchId, args.monday))].flatMap(([ref, row]) => (row.cells[i] ? [ref] : [])).sort();
+    if (dolu.join("|") !== [...before.gun.refs].sort().join("|")) return "O güne bu arada başka vardiya yazıldı ya da silindi; Vardiya ekranında bakın.";
+  }
+  const seen = new Map(before.rows.map((r) => [r.ref, r.cells]));
+  return closedMonthRefusal([...new Set(args.rows.flatMap((r) => changedDates(args.monday, seen.get(r.ref) ?? [], r.cells)))]);
+}
+
+/** Şubenin vardiyaya yazılabilen kişileri: haftanın satırları ve "Kişi ekle" önerileri (ekranın listesi) */
+async function shiftPeople(b: { id: string; name: string }, monday: string) {
+  const week = await loadShiftWeek(db(), { id: b.id, name: b.name }, monday, { roster: true });
+  return [...week.rows.map((r) => ({ ref: r.ref, name: r.name })), ...week.others.map((o) => ({ ref: userRef(o.id), name: o.name }))];
+}
+
+const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
+  args: batchArgs,
+  before: batchBefore,
+  async preview(input, ctx) {
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const all = input.kisiler.flatMap((k) => k.gunler.map((g) => g.gun));
+    const monday = weekStart(all[0]);
+    if (all.some((d) => weekStart(d) !== monday)) throw new ToolInputError("Bütün günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
+    const [people, presets, fresh] = await Promise.all([shiftPeople(b, monday), loadShiftPresets(b.id, db()), weekCellsByRef(b.id, monday)]);
+    const days = weekDays(monday);
+    const targets: ShiftTarget[] = [];
+    for (const k of input.kisiler) {
+      const person = pickByName(people, k.kisi, (p) => p.name, "Kişi", "Kişinin adını Vardiya ekranındaki gibi yazın.");
+      if (targets.some((t) => t.ref === person.ref)) throw new ToolInputError(`${cleanName(person.name)} iki kez verildi; günlerini tek kişide birleştir.`);
+      if (new Set(k.gunler.map((g) => g.gun)).size !== k.gunler.length) throw new ToolInputError(`${cleanName(person.name)} için aynı gün iki kez verildi.`);
+      const old = fresh.get(person.ref)?.cells ?? Array<ShiftCell | null>(7).fill(null);
+      const next = [...old];
+      for (const g of k.gunler) {
+        const i = days.indexOf(g.gun);
+        const parsed = parseShiftCell(expandShiftAbbr(presets, g.metin));
+        if (!parsed.ok) throw new ToolInputError(`${cleanName(person.name)}, ${dayLong(g.gun, i)}: ${parsed.error}`);
+        next[i] = parsed.cell;
+      }
+      targets.push({ ref: person.ref, name: fresh.get(person.ref)?.name ?? person.name, old, next });
+    }
+    const plan = await batchPlan(b.id, monday, targets, "Bu kişilerin bu günleri zaten böyle", ctx.now);
+    const n = plan.diff.changed.length;
+    return {
+      card: {
+        title: `${n} kişinin vardiyası ayarlanacak (${b.name}, ${weekLabel(monday)})`,
+        subject: `${n} kişi · ${plan.diff.cells} hücre`,
+        branch: b.name,
+        day: weekLabel(monday),
+        lines: plan.diff.lines,
+        effects: ["personel"],
+        undo: BATCH_UNDO,
+        undoable: true,
+        warnings: plan.warnings,
+        money: plan.money,
+      },
+      args: plan.args,
+      before: plan.before,
+      branch: b.id,
+    };
+  },
+  stale: batchStale,
+};
+
+const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> = {
+  args: batchArgs,
+  before: batchBefore,
+  async preview(input, ctx) {
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const from = weekStart(input.kaynakHafta);
+    const monday = weekStart(input.hedefHafta);
+    if (from === monday) throw new ToolInputError("Kaynak ve hedef aynı hafta; kopyalanacak bir şey yok.");
+    const [source, target, people] = await Promise.all([weekCellsByRef(b.id, from), weekCellsByRef(b.id, monday), shiftPeople(b, monday)]);
+    if (![...source.values()].some((r) => r.cells.some(Boolean))) throw new ToolInputError(`${weekLabel(from)} haftasının planı boş (${b.name}); kopyalanacak bir şey yok.`);
+    // Hesabı artık bu şubede vardiyaya yazılamayan kişi (pasif, başka şubeye kilitli, vardiya rolü değil) kopyalanmaz: geçen
+    // haftanın planı onu bugün çalışabilir kılmaz ("Kişi ekle" ve taslakla aynı kural, shiftCandidate)
+    const ids = [...source.keys()].flatMap((r) => refUserId(r) ?? []);
+    const accounts = ids.length ? await db().select({ id: s.users.id, role: s.users.role, branchId: s.users.branchId, active: s.users.active }).from(s.users).where(inArray(s.users.id, ids)) : [];
+    const allowed = new Set(accounts.filter((u) => u.active && shiftCandidate(u, b.id)).map((u) => u.id));
+    const current = new Map(people.map((p) => [p.ref, p.name]));
+    const skipped: string[] = [];
+    const targets: ShiftTarget[] = [];
+    for (const [ref, row] of source) {
+      if (!row.cells.some(Boolean)) continue;
+      const uid = refUserId(ref);
+      if (uid !== null && !allowed.has(uid)) {
+        skipped.push(cleanName(row.name));
+        continue;
+      }
+      const old = target.get(ref)?.cells ?? Array<ShiftCell | null>(7).fill(null);
+      const next = row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
+      targets.push({ ref, name: uid !== null ? (current.get(ref) ?? row.name) : row.name, old, next });
+    }
+    const plan = await batchPlan(b.id, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.");
+    if (skipped.length) plan.warnings.unshift(`Kopyalanmayan (hesabı bu şubede vardiyaya yazılamıyor): ${skipped.slice(0, 5).join(", ")}${skipped.length > 5 ? ` ve ${skipped.length - 5} kişi daha` : ""}.`);
+    if (!input.bosOlanlarBosaltilsin) plan.warnings.push("Kaynakta boş olan günler hedefte olduğu gibi kalır; kaynakta olmayan kişilere dokunulmaz.");
+    const n = plan.diff.changed.length;
+    return {
+      card: {
+        title: `${weekLabel(from)} vardiyası ${weekLabel(monday)} haftasına kopyalanacak (${b.name})`,
+        subject: `${n} kişi · ${plan.diff.cells} hücre`,
+        branch: b.name,
+        day: weekLabel(monday),
+        lines: plan.diff.lines,
+        effects: ["personel"],
+        undo: BATCH_UNDO,
+        undoable: true,
+        warnings: plan.warnings,
+        money: plan.money,
+      },
+      args: plan.args,
+      before: plan.before,
+      branch: b.id,
+    };
+  },
+  stale: batchStale,
+};
+
+const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
+  args: batchArgs,
+  before: batchBefore,
+  async preview(input, ctx) {
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const monday = weekStart(input.gun);
+    const i = weekDays(monday).indexOf(input.gun);
+    const fresh = await weekCellsByRef(b.id, monday);
+    const targets: ShiftTarget[] = [...fresh].flatMap(([ref, row]) => (row.cells[i] ? [{ ref, name: row.name, old: row.cells, next: row.cells.map((c, k) => (k === i ? null : c)) }] : []));
+    const plan = await batchPlan(b.id, monday, targets, `${dayLong(input.gun, i)} planda kimse yok`, ctx.now);
+    const gun = { date: input.gun, refs: plan.diff.changed.map((t) => t.ref) };
+    const n = plan.diff.changed.length;
+    return {
+      card: {
+        title: `${dayLong(input.gun, i)} vardiyası boşaltılacak (${b.name}, ${n} kişi)`,
+        subject: `${n} kişi`,
+        branch: b.name,
+        day: dayLong(input.gun, i),
+        lines: plan.diff.lines,
+        effects: ["personel"],
+        undo: BATCH_UNDO,
+        undoable: true,
+        warnings: plan.warnings,
+        money: plan.money,
+      },
+      args: plan.args,
+      before: { ...plan.before, gun },
+      branch: b.id,
+    };
+  },
+  stale: batchStale,
 };
 
 // ---------------------------------------------------------------- Liste
@@ -1109,4 +1300,7 @@ export const PREVIEWS: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   harcama_ekle: expenseAdd as OpPreview<"harcama_ekle", unknown, unknown>,
   zayi_ikram_ekle: wasteAdd as OpPreview<"zayi_ikram_ekle", unknown, unknown>,
   vardiya_hucre_yaz: shiftCells as OpPreview<"vardiya_hucre_yaz", unknown, unknown>,
+  vardiya_hafta_yaz: shiftWeekWrite as OpPreview<"vardiya_hafta_yaz", unknown, unknown>,
+  vardiya_hafta_kopyala: shiftWeekCopy as OpPreview<"vardiya_hafta_kopyala", unknown, unknown>,
+  vardiya_gun_bosalt: shiftDayClear as OpPreview<"vardiya_gun_bosalt", unknown, unknown>,
 };
