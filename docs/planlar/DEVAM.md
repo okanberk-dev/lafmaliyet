@@ -10,6 +10,17 @@ Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: e
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
 
+
+## G2 (4 Aralık 2026): güvenlik turunun kod payı (dal g2-guvenlik, 0.42.1)
+
+Salt okur denetim (xhigh): bütün API uçları ve sunucu eylemleri rol/oturum denetimli (bilerek açık olanlar: sağlık, kurulum,
+giriş/parola, OAuth, CSP raporu, menü); kasa/site/Uzaktan/cron/ses/MCP imzalı, karşılaştırma sabit süreli, pencere 300 sn, anahtarsız
+uç kapalı; konsol ve panel oturumu ayrı; sır sızıntısı yok. Düzeltilen: (1) `acilisBagla` bekleyen kodları iptal eder,
+`redeemInstallCode` kurulumdan önce verilmiş kodu başka kasaya 410 `zaten_kurulu` ile reddeder (kurulumdan sonraki yerine geçirme
+kodu çalışır); (2) Paraşüt `baglan/geri` adrese metin yazmaz (sabit `neden`, ayrıntı işlem geçmişine). Doğrulanmadı (ortam):
+`ASILPOS_SITE_SECRET` ile `KARAOKE_SYNC_SECRET` aynı girilirse kasaya giden site anahtarı Paraşüt aracı ucundan belirteç alabilir
+(Vercel'de ikisinin farklı olduğu sahipte denetlenmeli); `YONETIM_URL` tanımsızsa konsol panel adresinden de açılır. Testler:
+`tests/guvenlik-turu.test.ts`, `tests/kasa-acilis-db.test.ts` › "kurulum kodu (G2)".
 ## Şube açılış saatleri (4 Aralık 2026, dal sube-saatleri, 0.42.0)
 
 Sözleşme `lafmaliyet-ekler/site-saatler-sozlesmesi.md` (site #339). Yeni: `src/lib/site-hours.ts` (saf), `src/server/site-hours.ts`

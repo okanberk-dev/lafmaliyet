@@ -110,14 +110,19 @@ describe("Hesabım'daki AsilPOS kurulumu kartı: veritabanında", { skip: !URL &
     const { BRANCH_IDENTITY_GROUP } = await import("../src/lib/branch-settings/groups");
     const yaz = (v: Record<string, string | null>) => db.transaction((tx) => putBranchSetting(tx, BRANCH_IDENTITY_GROUP, branchId, v, "test"));
     // Boşken: ne kimlik ne isletme (bugünkü yanıt)
+    // Şube önceki testlerde kodla kuruldu: aynı kasa (kayıttaki kimlikle) yeniden kurar; başka kasa kurulu şubede 410 (G2)
+    const kasaMod = await import("../src/server/asilpos/kasa-durumu");
+    const kimlik = "kasa-t-00000009";
+    await kasaMod.writeKasaKaydi(db, branchId, { ...(await kasaMod.readKasaKaydi(branchId, db))!, kimlik });
+    const ayniKasa = { kimlik, surum: "1.0.0", acikAnahtar: null };
     const bos = await kurulum.issueInstallCode(db, { branchId, email: users.yeni.email, by: null });
-    const r0 = await kurulum.redeemInstallCode(bos.raw, db);
+    const r0 = await kurulum.redeemInstallCode(bos.raw, db, new Date(), ayniKasa);
     assert.equal(r0.status, 200, JSON.stringify(r0.body));
     assert.ok(!("kimlik" in r0.body) && !("isletme" in r0.body), `boşken alan yok: ${JSON.stringify(Object.keys(r0.body))}`);
     // İşletme adı dolu, fiş üstü boş: kimlik gider, üst düzey isletme gitmez (fiş başlığı kasada değişmez)
     await yaz({ isletme: "Örnek İşletme", adres: "Adres (uydurma)", telefon: null, fisUst: null, fisAlt: null });
     const dolu = await kurulum.issueInstallCode(db, { branchId, email: users.yeni.email, by: null });
-    const r1 = await kurulum.redeemInstallCode(dolu.raw, db);
+    const r1 = await kurulum.redeemInstallCode(dolu.raw, db, new Date(), ayniKasa);
     assert.equal(r1.status, 200, JSON.stringify(r1.body));
     assert.ok(r1.status === 200);
     assert.deepEqual(r1.body.kimlik, { isletme: "Örnek İşletme", adres: "Adres (uydurma)" });

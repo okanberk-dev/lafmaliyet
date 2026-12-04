@@ -208,6 +208,13 @@ function oneOf<T extends string>(value: string, allowed: readonly T[], fallback:
   return (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
+/** "Paraşüt hesabını bağla" dönüşünün hatası: sabit cümleler (adresten metin okunmaz) */
+function connectFailText(reason: string | null): string {
+  if (reason === "red") return "Paraşüt'te onay verilmedi; hesap bağlanmadı.";
+  if (reason === "parasut") return "Paraşüt bağlantıyı reddetti; ayrıntı Ayarlar › İşlem geçmişi'nde.";
+  return "Paraşüt hesabı bağlanamadı; ayrıntı Ayarlar › İşlem geçmişi'nde.";
+}
+
 export function ParasutClient({
   configured,
   connection,
@@ -310,14 +317,15 @@ export function ParasutClient({
   // "Paraşüt hesabını bağla" dönüşü (baglan/geri rotası buraya yönlendirir): sonucu bir kez göster, adresi temizle
   const search = useSearchParams();
   const connectResult = search.get("baglanti");
-  const connectMessage = search.get("mesaj");
+  // Adresteki serbest metin gösterilmez (G2): yalnız sabit neden kodunun cümlesi; ayrıntı İşlem geçmişi'nde
+  const connectReason = search.get("neden");
   useEffect(() => {
     if (!connectResult) return;
     if (connectResult === "tamam") toast.success("Paraşüt hesabı bağlandı");
     // "onay": bağlantı "Aynı vergi numarası mı?" sorusunu bekliyor; pencere kendiliğinden açılır
-    else if (connectResult !== "onay") toast.error(connectMessage || "Paraşüt hesabı bağlanamadı");
-    clearQuery(["baglanti", "mesaj"]);
-  }, [connectResult, connectMessage]);
+    else if (connectResult !== "onay") toast.error(connectFailText(connectReason));
+    clearQuery(["baglanti", "neden", "mesaj"]);
+  }, [connectResult, connectReason]);
   // Tedarikçi sayfasındaki "Geçmiş faturaları al" listede görünür ama son eşitleme sayılmaz
   const syncRuns = runs.filter((r) => r.trigger !== "history");
   const lastRun = syncRuns[0];

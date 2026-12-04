@@ -28,9 +28,12 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   // Paraşüt onayı reddedildiğinde kod yerine hata döner (error=access_denied)
   const error = params.get("error");
+  // Adresteki metin ekranda gösterilmez (G2: dışarıdan hazırlanmış bağlantı panelin bildirimi gibi görünen bir metin
+  // yazdırabiliyordu): yalnız sabit neden kodu gider, ayrıntı işlem geçmişine
   if (error) {
     const desc = params.get("error_description")?.slice(0, 300);
-    return back({ baglanti: "hata", mesaj: desc || `Paraşüt bağlantıyı reddetti (${error.slice(0, 80)}).` });
+    await logActivity(user, "Paraşüt hesabı bağlanmadı", `Paraşüt reddetti: ${error.slice(0, 80)}${desc ? ` · ${desc}` : ""}`);
+    return back({ baglanti: "hata", neden: error === "access_denied" ? "red" : "parasut" });
   }
   try {
     // Hesap adresten değil, state'e bağlı tek kullanımlık bekleyen istekten; istek bu yöneticinin oturumunda başlamış olmalı
@@ -42,6 +45,7 @@ export async function GET(request: NextRequest) {
     await logActivity(user, "Paraşüt hesabı bağlandı", `${label}Authorization Code + PKCE ile yetkilendirildi`);
     return back({ baglanti: "tamam" });
   } catch (e) {
-    return back({ baglanti: "hata", mesaj: String((e as Error)?.message ?? e).slice(0, 300) });
+    await logActivity(user, "Paraşüt hesabı bağlanmadı", String((e as Error)?.message ?? e).slice(0, 300)).catch(() => {});
+    return back({ baglanti: "hata", neden: "hata" });
   }
 }

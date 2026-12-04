@@ -222,6 +222,8 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   // varsa aynen verilir, yoksa burada üretilir
   const { key, created } = await db.transaction(async (tx) => {
     const k = await ensurePosKey(tx, branch.id, "kasa açılışı");
+    // Bekleyen kurulum kodları geçersiz olur (G2): kasa artık bu yolla bağlı; eski kodla ikinci bir bilgisayar anahtarı almasın
+    await revokePendingInstalls(tx, branch.id, now);
     await writeKasaKaydi(tx, branch.id, { durum: "kurulu", kimlik: kasa.kimlik, surum: kasa.surum, at: yeni ? at : kayit!.at || at, by: user.name, yol: "acilis" });
     return k;
   });

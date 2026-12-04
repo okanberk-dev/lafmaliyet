@@ -17,7 +17,8 @@ import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resen
 import { loadNotifySettings } from "@/server/notify/settings";
 import { ensurePosKey, forgetPosKeys } from "@/server/asilpos/branch";
 import { personelForKasa, type KasaPersoneli } from "@/server/asilpos/ilk-personel";
-import { writeKasaKaydi } from "@/server/asilpos/kasa-durumu";
+import { buKasaMi, zatenKuruluMesaji } from "@/lib/asilpos/kasa-acilis";
+import { loadKasaDurumu, readKasaKaydi, writeKasaKaydi } from "@/server/asilpos/kasa-durumu";
 import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { baglantiMenu } from "@/server/asilpos/menu";
 import type { MenuKaynagi } from "@/lib/menu/pos-menu";
@@ -127,7 +128,13 @@ export async function installForDownload(raw: string, db: DB = getDb(), now = ne
 
 export type RedeemResult =
   | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli; kimlik?: BaglantiKimlik } & KurulumKipi }
-  | { status: 404 | 410; body: { ok: false; error: string } };
+  | { status: 404 | 410; body: { ok: false; error: string } }
+  /**
+   * Şubede kurulu kasa var (Kasa açılışının kuralı; G2): kod tüketilmez, anahtar verilmez. 410: kasa 404 ve 410'u kalıcı
+   * sayar, nedeni ekranda gösterip yeniden denemez (409'u "anlaşılmadı" diye yeniden denerdi); bilgisayar değişikliği
+   * "Kasayı serbest bırak" ister ve o bekleyen kodları iptal eder
+   */
+  | { status: 410; body: { ok: false; error: string; kod: "zaten_kurulu" } };
 
 /** Kapalı şubenin kodu (kasaya 410, "geçersiz / süresi geçmiş kod"la aynı biçim; kasa 404 ve 410'u kalıcı sayar) */
 export const KURULUM_SUBE_KAPALI = "Şube kapatıldı; bu kurulum bağlantısı geçersiz";
@@ -156,6 +163,24 @@ export async function redeemInstallCode(
   kasa: { kimlik: string | null; surum: string | null; acikAnahtar: string | null } = { kimlik: null, surum: null, acikAnahtar: null },
 ): Promise<RedeemResult> {
   const hash = hashOf(raw);
+  // Kasa kurulmadan ÖNCE verilmiş kod, kurulumdan sonra başka kasaya anahtar vermez (G2): kasa kasa açılışıyla bağlandıysa
+  // e-postada ya da şube hesabında kalan kodla koda erişen kişi çalışan kasanın anahtarını alıp kaydı kendi kimliğiyle
+  // değiştirirdi. Kurulumdan SONRA verilen kod yöneticinin bilerek gönderdiği yerine geçirmedir ("Yeni kurulum eski kasanın
+  // yerine geçer" onayı, confirmReplace): eskisi gibi çalışır. Aynı kasa (kimliği kayıttakiyle aynı) her zaman. Kod tüketilmez
+  const [pending] = await db
+    .select({ branchId: s.asilposInstalls.branchId, name: s.branches.name, createdAt: s.asilposInstalls.createdAt })
+    .from(s.asilposInstalls)
+    .innerJoin(s.branches, eq(s.branches.id, s.asilposInstalls.branchId))
+    .where(and(eq(s.asilposInstalls.tokenHash, hash), isNull(s.asilposInstalls.usedAt), isNull(s.asilposInstalls.revokedAt), gt(s.asilposInstalls.expiresAt, now)))
+    .limit(1);
+  if (pending && (await loadKasaDurumu(pending.branchId, db, now)).durum === "kurulu") {
+    const kayit = await readKasaKaydi(pending.branchId, db);
+    const kuruldu = kayit?.durum === "kurulu" ? Date.parse(kayit.at) : Number.NaN;
+    const oncedenVerilmis = Number.isFinite(kuruldu) && pending.createdAt.getTime() <= kuruldu;
+    if (oncedenVerilmis && (!kasa.kimlik || !buKasaMi({ kayit, kimlik: kasa.kimlik, imzaSubesi: null, subeId: pending.branchId }))) {
+      return { status: 410, body: { ok: false, error: zatenKuruluMesaji(pending.name), kod: "zaten_kurulu" } };
+    }
+  }
   const openBranches = db.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.active, true));
   const [row] = await db
     .update(s.asilposInstalls)

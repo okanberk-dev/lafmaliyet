@@ -23,7 +23,7 @@ import { constants, generateKeyPairSync, privateDecrypt } from "node:crypto";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq, like, sql } from "drizzle-orm";
+import { and, eq, isNull, like, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { NextRequest } from "next/server";
 import postgres from "postgres";
@@ -380,6 +380,37 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     assert.deepEqual([signed.status, (signed.body.baglanti as Record<string, string>).LAFMALIYET_SYNC_SECRET], [200, TUZLA_KEY]);
     keys.forgetPosKeys();
     assert.equal(await keys.posKeyOf("tuzla", db), TUZLA_KEY, "anahtar değişmedi");
+  });
+
+  test("kurulum kodu (G2): kurulu şubede başka kasa kodla anahtar alamaz (410, kod tüketilmez), aynı kasa alır; kasa açılışı bekleyen kodları iptal eder", async () => {
+    const kurulum = await import("../src/server/asilpos/kurulum");
+    // Tuzla bir önceki testte kasa açılışından kurulu (son bağlayan, şubenin anahtarıyla imzalı KASA_B); açılıştan önce
+    // verilmiş (ya da e-postada kalmış) bir kod. Yabancı kasa: KASA_C
+    const KASA_C = { kimlik: "kasa-c-00000003" };
+    assert.equal((await stateOf("asilpos.kasa:tuzla"))?.kimlik, KASA_B.kimlik);
+    const first = await kurulum.issueInstallCode(db, { branchId: "tuzla", email: "tuzla-kod@ornek.com", by: null });
+    // Kod kurulumdan önce verilmiş: oluşturulma anı kasa kaydının anından eski
+    const kuruldu = Date.parse((await stateOf("asilpos.kasa:tuzla"))!.at as string);
+    await db.update(s.asilposInstalls).set({ createdAt: new Date(kuruldu - 60_000) }).where(and(eq(s.asilposInstalls.branchId, "tuzla"), isNull(s.asilposInstalls.usedAt), isNull(s.asilposInstalls.revokedAt)));
+    const stolen = await redeem({ kod: first.raw, surum: "1.0.0", kimlik: KASA_C.kimlik });
+    assert.deepEqual([stolen.status, stolen.body.kod, JSON.stringify(stolen.body).includes(TUZLA_KEY)], [410, "zaten_kurulu", false]);
+    const old = await redeem({ kod: first.raw, surum: null });
+    assert.deepEqual([old.status, old.body.kod], [410, "zaten_kurulu"], "kimliksiz eski kasa da alamaz");
+    // Kod tüketilmedi: aynı kasa (kayıttaki kimlik) kendini yeniden bağlayabilir
+    const same = await redeem({ kod: first.raw, surum: "1.0.0", kimlik: KASA_B.kimlik });
+    assert.equal(same.status, 200, JSON.stringify(same.body));
+    assert.equal((same.body.baglanti as Record<string, string>).LAFMALIYET_SYNC_SECRET, TUZLA_KEY);
+    // Kurulumdan SONRA bilerek verilen kod (yerine geçirme, confirmReplace) başka kasaya da çalışır: bugünkü akış
+    const replace = await kurulum.issueInstallCode(db, { branchId: "tuzla", email: "tuzla-kod@ornek.com", by: null });
+    const yeniPc = await redeem({ kod: replace.raw, surum: "1.0.0", kimlik: KASA_C.kimlik });
+    assert.equal(yeniPc.status, 200, JSON.stringify(yeniPc.body));
+    assert.equal((await stateOf("asilpos.kasa:tuzla"))?.kimlik, KASA_C.kimlik);
+    // Kasa açılışı (aynı kasa yeniden bağlanır) bekleyen kodu iptal eder: sonra o kod hiçbir kasaya anahtar vermez
+    const second = await kurulum.issueInstallCode(db, { branchId: "tuzla", email: "tuzla-kod@ornek.com", by: null });
+    const g = await giris(KASA_C);
+    assert.equal((await call("bagla", { belirtec: g.body.belirtec, sube: "tuzla", kasa: KASA_C })).status, 200);
+    const after = await redeem({ kod: second.raw, surum: "1.0.0", kimlik: KASA_C.kimlik });
+    assert.deepEqual([after.status, after.body.error], [410, "Bu kurulum bağlantısı yenisiyle değiştirildi"]);
   });
 
   test("ilk personel: kurallar; kayıtta düz PIN yok; açık anahtarsız istekte gitmez; şifreli gider, kasa çözer; teslimle silinir; yedek dışı", async () => {
