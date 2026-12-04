@@ -27,7 +27,7 @@ hattının ayrı işi (kasa yeni adı gönderir, bütün kasalar o sürüme geç
 - Kalıcı olarak eski adla kalanlar (değişmez, göçe girmez): `notification_log` önekleri ve Resend yinelenme anahtarları
   (aynı e-posta ikinci kez gitmesin), danışma kilidi `lafpos-gun:`, kurulum kodunun şifreleme amacı (`lafpos-kurulum`),
   `branch_settings.grp` `pos.lafpos` ve `integration_state` `lafpos` anahtarı (kilit ve durum; taşımak ayrı, iki adı
-  okuyan bir ara sürüm ister), `settings` `lafposGecisGunu` (migration 0079 okur), yazar adları (`LafPOS`,
+  okuyan bir ara sürüm ister), `settings` `lafposGecisGunu` (migration 0079 okur), yazar adları ("LafPOS",
   `LafPOS (otomatik)`: geçmiş satırlar), eski uçlar (`/api/lafpos/kurulum`, `/lafpos/indir`), zil kimlikleri.
 - Test: `tests/asilpos-adi.test.ts`, gün sonu ve devir testleri; `-db` testlerinde yeni değer yazılır, eski değerli satır
   okunur.
