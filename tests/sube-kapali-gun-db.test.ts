@@ -318,15 +318,26 @@ describe("Kapalı gün şube şube (KP-05)", { skip: !SERVER_URL && "SUBE_TEST_D
     me = users.ayse;
     const staffSave = await special.saveClosedDayAhead({ dateFrom: addDays(today, 70), branchId: "tuzla" });
     assert.ok(!staffSave.ok && /yetki yok: isletme\.yonet/.test(staffSave.error));
-    // Yönetici bütün şubelerin satırını siler; bitmiş satır buradan silinmez; maç satırı kapalı gün değil
+    // Yönetici bütün şubelerin satırını siler. Bitmiş tek gün (Kasa raporu'ndan düzeltilir) ve 60 günden eski aralık buradan
+    // silinmez; son 60 günde bitmiş çok günlük aralık silinir (kafe arada açıldıysa düzeltilsin); maç satırı kapalı gün değil
     me = users.ali;
     assert.ok((await special.deleteClosedDayAhead(shared.id)).ok);
-    const [old] = await db
-      .insert(s.specialDays)
-      .values({ dateFrom: addDays(today, -5), dateTo: addDays(today, -4), kind: "kapali", title: "Eski", effect: -1, createdBy: users.ali.id, createdByName: "Ali", branchId: "tuzla" })
-      .returning({ id: s.specialDays.id });
-    const ended = await special.deleteClosedDayAhead(old.id);
+    const pastRow = (dateFrom: string, dateTo: string) =>
+      db
+        .insert(s.specialDays)
+        .values({ dateFrom, dateTo, kind: "kapali", title: "Eski", effect: -1, createdBy: users.ali.id, createdByName: "Ali", branchId: "tuzla" })
+        .returning({ id: s.specialDays.id })
+        .then((r) => r[0]);
+    const single = await pastRow(addDays(today, -5), addDays(today, -5));
+    const ended = await special.deleteClosedDayAhead(single.id);
     assert.ok(!ended.ok && ended.error === CLOSED_AHEAD_TEXT.ended);
+    const stale = await pastRow(addDays(today, -70), addDays(today, -65));
+    const tooOld = await special.deleteClosedDayAhead(stale.id);
+    assert.ok(!tooOld.ok && tooOld.error === CLOSED_AHEAD_TEXT.ended);
+    const recent = await pastRow(addDays(today, -6), addDays(today, -4));
+    assert.ok((await special_days.loadClosedDaysAhead("tuzla", today)).some((r) => r.id === recent.id && r.ended), "bitmiş aralık listede, \"bitti\"");
+    const gone = await special.deleteClosedDayAhead(recent.id);
+    assert.ok(gone.ok, gone.ok ? "" : gone.error);
     const [match] = await db
       .insert(s.specialDays)
       .values({ dateFrom: addDays(today, 5), dateTo: addDays(today, 5), kind: "derbi", title: "Derbi", effect: 0.15, createdBy: users.ali.id, createdByName: "Ali", branchId: "tuzla" })
@@ -334,7 +345,7 @@ describe("Kapalı gün şube şube (KP-05)", { skip: !SERVER_URL && "SUBE_TEST_D
     assert.ok(!(await special.deleteClosedDayAhead(match.id)).ok, "maç satırı silinmez");
     assert.ok(!(await special_days.loadClosedDaysAhead("tuzla", today)).some((r) => r.id === match.id), "maç listede yok");
     const actions = (await db.select({ action: s.activityLog.action }).from(s.activityLog)).map((r) => r.action);
-    assert.equal(actions.filter((a) => a === "Kapalı gün silindi").length, 2);
+    assert.equal(actions.filter((a) => a === "Kapalı gün silindi").length, 3, "iki ileri tarihli ve son 60 günde bitmiş aralık");
   });
 
   test("AsilPOS'un gün sonu kanıtı şube şube: şube verilmezse AsilPOS'un şubesininki; eski kasadaki şubenin eski satırı kanıt değil", async () => {
