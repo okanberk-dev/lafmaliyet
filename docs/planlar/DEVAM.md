@@ -18,6 +18,12 @@ girişe son alış fiyatını yürüyüşten önce yazar; `loadLedgerView` ve `l
 `tests/stok-defteri-mal-girisi.test.ts`, `tests/stok-defteri-mal-girisi-db.test.ts`. Göç `lm_yedek_prova`'da geri alınan işlemle
 denendi. Sırada ST1-4b.
 
+## ST1-4b (4 Aralık 2026): kasadan mal girişinin panel uçları (dal st1-4b-kasa-ucu)
+
+#332 (ST1-4a) dalının üstünde. Sözleşme docs/ASILPOS.md › Kasadan mal girişi; çekirdek `writeStockEntries` (eylem ve uç aynı denetim:
+açık dönem, malzeme, birim/çarpan, tekrar anahtarı). Kasanın anahtarı `kasa:<şube>:<anahtar>` olarak saklanır (panelin form anahtarıyla
+çakışmaz). `tests/sube-ayarlari-2.test.ts`'in imzalı uç taraması iç içe rotaları da kapsayacak biçimde genişledi. Kasa payı kasa hattına.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,

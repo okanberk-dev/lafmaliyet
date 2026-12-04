@@ -204,7 +204,11 @@ test("kaynak: geçiş günü, eski kasa ay yedeği ve komisyon süreleri eski ge
 });
 
 test("kaynak: AsilPOS'un imzalı uçları anahtarı şube ayarından okur (panelde saklanan önce, yoksa ortam)", () => {
-  const routes = ["src/app/api/pos/gun/route.ts", ...readdirSync("src/app/api/panel/pos").map((d) => `src/app/api/panel/pos/${d}/route.ts`)];
+  // Her imzalı uç (iç içe olanlar dahil: menu/rapor, stok/giris, stok/malzemeler)
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name === "route.ts" ? [`${dir}/${e.name}`] : []));
+  const routes = ["src/app/api/pos/gun/route.ts", ...walk("src/app/api/panel/pos")];
+  assert.ok(routes.includes("src/app/api/panel/pos/stok/giris/route.ts") && routes.includes("src/app/api/panel/pos/menu/rapor/route.ts"), "iç içe uçlar da taranır");
   for (const f of routes) {
     const src = read(f);
     // İsteğin kasası: anahtar şubeyi bulur; önbellek ön süzgeç, imza tutarsa veritabanından yeniden (döndürülen eski anahtar geçmez)
