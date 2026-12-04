@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 14 (4 Aralık 2026): Aylık Alımlar iç denetimi (dal ex1-pr14-alimlar-denetim)
+
+Plan `ex1-plan.md` §3 PR 14. Eski denetim (`|panel − goodsVal| ≥ 0,01`) cebirsel olarak hiç tetiklenmiyordu. Yeni: `rawGap` (motor −
+mal kategorilerinin faturaları, ham) ile `expectedGap` (aynı faturaların `goodsPart − mal kategorisindeki net`) karşılaştırılır.
+Negatif test motoru bilerek bozar (`tests/ex1-alimlar-denetim.test.ts`). Sırada EX1 PR 15, 16, en son 11d.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,

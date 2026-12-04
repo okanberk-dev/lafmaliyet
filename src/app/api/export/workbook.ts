@@ -18,6 +18,7 @@ import { consistency, dashboard, missingRevenueText, openBalance, resolveCurrent
 import type { FixedPeriod, MonthField, MonthRange } from "../../../lib/calc/types";
 import { MONTH_FIELDS } from "../../../lib/cash-month";
 import { businessDate } from "../../../lib/cash-report";
+import { goodsPart } from "../../../lib/invoice-split";
 import { FIXED_PERIODS, FIXED_SECTIONS, GOODS_CATEGORIES, INVOICE_CATEGORIES, MONTH_NAMES, SEPARATE_CATEGORIES } from "../../../lib/constants";
 import { dateTimeTR, dateTR, monthLabel, num, pct, tl } from "../../../lib/format";
 import { purchaseVat, purchaseWithheld, roundedPurchaseVat } from "../../../lib/kdv";
@@ -1576,6 +1577,19 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
       : model.goodsPurchases(m),
   );
   const shift = months.map((m, j) => ayHucresi(j, panelMal[j] - sum(GOODS_CATEGORIES.map((g) => byCat.get(g)?.[j] ?? 0))));
+  // İç denetim (EX1 PR 14): fark satırı yuvarlanmadan ÖNCE, ham tutarlarla. Ham fark = motorun mal alımı − mal
+  // kategorilerinin faturalardaki net toplamı; beklenen = aynı faturaların kalem kalem sınıflandırmasının farkı
+  // (invoice-split › goodsPart − mal kategorisindeki faturanın net tutarı). İkisi ayrılıyorsa motorla dosyanın fatura
+  // kümesi ya da ay ataması tutmuyordur: Mal maliyeti hücresine not düşülür (bugünkü düzende tetiklenmez)
+  const goodsSet = new Set<string>(GOODS_CATEGORIES);
+  const rawGap = months.map(
+    (m) =>
+      model.goodsPurchases(m) -
+      sum(invoices.filter((i) => goodsSet.has(i.category) && monthOfDate(i.date) === m).map(net)),
+  );
+  const expectedGap = months.map((m) =>
+    sum(invoices.filter((i) => monthOfDate(i.date) === m).map((i) => goodsPart(i) - (goodsSet.has(i.category) ? net(i) : 0))),
+  );
   if (shift.some((v) => Math.abs(v) >= 0.01)) {
     const r = al.rowCount + 1;
     rowOf.set("__kalem", r);
@@ -1587,6 +1601,10 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
     sr.font = { italic: true };
     sr.getCell("c").note =
       "Kategorisi mal alışı olmayan faturanın hammaddeye bağlı kalemleri mal alışı sayılır; mal faturasında Sarf / Demirbaş / Hizmet denmiş kalem kendi giderine geçer (eksi). Faturanın tutarı kalemlerine net tutarlarıyla orantılı bölünür.";
+    // Hücrenin notu ham (yuvarlanmamış) fark: denetimin dayanağı
+    months.forEach((m, j) => {
+      if (Math.abs(rawGap[j]) >= 0.005) sr.getCell(m).note = `Ham fark ${tl(rawGap[j], 2)} (panelin mal alımı − mal kategorilerinin faturaları; kalem kalem sınıflandırmadan beklenen ${tl(expectedGap[j], 2)}).`;
+    });
   }
   const goodsRows = [...GOODS_CATEGORIES.map((g) => rowOf.get(g)!), rowOf.get("__kalem")!].filter(Boolean);
   const goodsVal = (j: number) => sum(GOODS_CATEGORIES.map((g) => byCat.get(g)?.[j] ?? 0)) + (rowOf.has("__kalem") ? shift[j] : 0);
@@ -1597,9 +1615,10 @@ function addInvoices(wb: ExcelJS.Workbook, model: Model, outstanding?: Map<numbe
   });
   gr.font = { bold: true, color: { argb: "FF3F6212" } };
   gr.getCell("c").note = "Gelir-gider sekmesindeki AYLIK MAL ALIMI TOPLAMI (elle girilen DİĞER market alımları hariç) ile aynıdır.";
-  // Panelin mal maliyeti hesabıyla aynı olduğunu iç denetim olarak doğrula (farklıysa formülde sorun var)
+  // İç denetim: ham fark kalem kalem sınıflandırmayla açıklanmıyorsa (motor ile dosyanın faturaları tutmuyor) not
   months.forEach((m, j) => {
-    if (Math.abs(panelMal[j] - goodsVal(j)) >= 0.01) gr.getCell(m).note = `Panel bu ay ${tl(panelMal[j])} hesaplıyor.`;
+    const off = rawGap[j] - expectedGap[j];
+    if (Math.abs(off) >= 0.01) gr.getCell(m).note = `İç denetim: panelin mal alımı ${tl(model.goodsPurchases(m), 2)}, faturalardan beklenen ${tl(model.goodsPurchases(m) - off, 2)}; ${tl(Math.abs(off), 2)} fark açıklanamıyor.`;
   });
   for (const cat of separateCats) {
     const row = addCategoryRow(cat, `${cat} (kafe dışı, TOPLAM'a girmez)`);
