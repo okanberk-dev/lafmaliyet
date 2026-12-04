@@ -110,13 +110,19 @@ async function RecipeContent({
   await syncSiteMenuForPage(after);
   const { id } = await params;
   const sp = await searchParams;
+  // Şube listesi modele bağlı değil: modelle aynı anda okunur (G1-2; önceden ürünün okumalarından sonra sırayla bekleniyordu)
+  const branchListP = listBranches();
+  // Ürün bulunamazsa (404) beklenmeden kalır: işlenmemiş ret sayılmasın; hata aşağıdaki await'te yine fırlar
+  branchListP.catch(() => {});
   const [model, siteLinks, scope] = await Promise.all([loadModel(), loadSiteLinks(), currentBranchScope()]);
   const product = model.productById.get(Number(id));
   if (!product) notFound();
   const link = siteLinks.links.find((l) => l.productId === product.id) ?? null;
   // Şube seçiliyken şubenin kendi fiyatı (şube ayrımı parça 5): kartta kutudaki fiyat "Taban fiyat", şubenin fiyatı ve
-  // o fiyatla birim kâr ayrıca; okunamazsa yok
-  const branchPrices = link && scope !== ALL_BRANCHES ? await loadBranchPrices(scope).catch(() => null) : null;
+  // o fiyatla birim kâr ayrıca; okunamazsa yok. Menü kartının şube fiyatı satırları da (bağlı üründe) şimdi başlar
+  const branchPricesP = link && scope !== ALL_BRANCHES ? loadBranchPrices(scope).catch(() => null) : null;
+  const branchPriceRowsP = link ? readBranchPrices().catch(() => null) : null;
+  const branchPrices = await branchPricesP;
   const branchPriceValue = branchPrices?.branch?.id === scope ? productBranchPrice(link, branchPrices.items, product.price) : null;
   const siteItems = siteLinks.snapshot.at ? siteLinks.snapshot.items : [];
   const pc = model.computeProduct(product);
@@ -136,11 +142,11 @@ async function RecipeContent({
   const impact = prices?.impacts.find((i) => i.productId === product.id) ?? null;
   // Satıldığı şubeler (Ş-E4): satış kaleminin şubeleri ve şubedeki fiyat. Bağsız kalemde panelin şube satırları; bağlı
   // kalemde sitenin şube fiyatı kopyası (ana şubede taban). Okunamazsa kart görünmez
-  const branchList = await listBranches();
+  const branchList = await branchListP;
   // Ş-E9 (DS-1): sitesiz şube seçiliyken site kartı, "Sitede aç ve bağla", "Müşteri menüsünde de göster" ve site sözü
   // geçen bildirim cümleleri yok. Tuzla, Marina, "Tümü" ve online kanalda bugünkü gibi
   const siteVisible = siteScopeVisible(scope, branchList);
-  const branchesInfo = await productBranchesInfo(product.id, link?.siteMenuId ?? null, {
+  const branchesInfoP = productBranchesInfo(product.id, link?.siteMenuId ?? null, {
     branchList,
     siteVisible,
     // P5: "Müşteri menüsünde de göster" (ana şube dışındaki site şubesi) yalnız site şube şube yazımı duyurduysa
@@ -148,18 +154,21 @@ async function RecipeContent({
     homeBranch: siteLinks.state.homeBranch,
     siteItem: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
   }).catch(() => null);
+  const branchPriceRows = (await branchPriceRowsP)?.rows ?? [];
   // Menüde (P10): menüden kaldır / geri koy, müşteriye görünen ad, menü kategorisi. Bağlı üründe yalnız site öğeleri
   // görünürken (sitesiz kapsamda bağlı ürünün menüsü burada değişmez); bağsız üründe her kapsamda (site yokken de).
   // Okunamazsa kart görünmez
-  const menuInfo = await productMenuInfo(product, link, {
+  const menuInfoP = productMenuInfo(product, link, {
     siteVisible,
     configured: siteLinks.configured,
     state: siteLinks.state,
     branchList,
     siteItem: link ? (siteItems.find((i) => i.id === link.siteMenuId) ?? null) : null,
-    branchPriceRows: link ? (await readBranchPrices().catch(() => null))?.rows ?? [] : [],
+    branchPriceRows,
     categories: model.categories,
   }).catch(() => null);
+  // Satıldığı şubeler ve Menüde kartları aynı anda (ikisi de yalnız okur)
+  const [branchesInfo, menuInfo] = await Promise.all([branchesInfoP, menuInfoP]);
 
   // Satılan adet ModPOS + laffogato.net online: Ürünler, Genel bakış ve Claude aracının (panelAdresi) sayısıyla aynı
   const history = productSalesHistory(model, product.id).map((h) => ({ ...h, label: monthLabel(h.month) }));

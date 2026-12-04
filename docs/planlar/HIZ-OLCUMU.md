@@ -70,6 +70,11 @@ bekler; `/api/menu/ping` siteye giden çağrıyı bekler; `/yonetim/giris` parol
   başka şubenin modeli yok sayılır); hız: yayından bir hafta sonra bu belgedeki canlı sorgu (yerelde `next build` makine
   yükü yüzünden koşulmadı).
 
+- **2. Ürün kartı (0.39.2, dal `g1-urun-karti`):** sayfa altı sıralı beklemeyle açılıyordu (model → şubenin fiyatı → ürünün
+  okumaları → şube listesi → Satıldığı şubeler → sitenin şube fiyatları → Menüde). Şube listesi modelle, şubenin fiyatı ve
+  sitenin şube fiyatları model biter bitmez, Satıldığı şubeler ve Menüde kartları birlikte okunuyor: üç tur bekleme eksildi.
+  Okunan veri ve kartın içeriği aynı (yalnız sıra). Hız: canlı sorgu.
+
 ## Her iyileştirme PR'ının kanıtı
 
 - Önce/sonra aynı yerel ölçüm (canlı verinin kopyası `lm_yedek_prova` üzerinde `next build && next start`, sayfa başına 20
