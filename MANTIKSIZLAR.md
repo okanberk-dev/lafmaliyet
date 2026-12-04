@@ -16,6 +16,8 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Yanıtı belli ya da süresi geçmiş soruları sahibe yeniden sormak (kasaları eski bir sürüme güncellemek, Tuzla geçiş günü, asistanın toplu işlemi, kasaların açık kalması gibi) | İşler bitmiş ya da kararlar verilmişti | Sorular silindi | 4 Ara 2026 |
 | Eski iş sırası tablosuna göre ilerlemek | Yeni sırayla çelişiyordu, çoğu bitmişti | Silindi; tek sıra KALANLAR.md §4 | 4 Ara 2026 |
 | Reçetesiz ürün sayısını belgeye yazmak | Belgelerde dört ayrı sayı vardı (6, 7, 15, 16) | Sayılar silindi; Ürünler › Reçete yok süzgeci esas | 4 Ara 2026 |
+| Kasa #291'i bu gece, Marina'nın kendiliğinden uygulamasından önce birleştirmek | İki inceleme "etkilemez" dedi ama sonucu okunamayan (Uzaktan oturumu kapalı) bir gece işleminden hemen önce canlı bulutu ve güncelleme kanalını değiştirmek gereksiz risk | Sabaha bırakıldı; kasalar yeni sürümle açıldığı görülünce birleşir | 4 Ara 2026 |
+| Panel #370'i 22:00 kod yasağına yetiştirmek için düzeltmesi yeniden incelenmeden birleştirmek | Canlı fiyata yazan iş; aceleyle birleşmez | Yeniden inceleme sonrası, 03:00'ten sonra | 4 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 
@@ -31,6 +33,11 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Listede tanımı hiçbir yerde olmayan iş kodları vardı | Listeden çıkarıldı | 4 Ara 2026 |
 | Aynı işi dört ayrı defter tutuyordu | KALANLAR.md tek kalan-iş defteri oldu; öbürlerinin sadeleştirilmesi sırada | 4 Ara 2026 |
 | Durum e-postası kuralı Chrome bağlı değilken uygulanamıyordu | Kural kaldı; Chrome bağlı değilse e-posta atlanır ve günlüğe yazılır | 4 Ara 2026 |
+| Kasa #291'in ilk düzeltmesi kapalı düğmenin nedenine "önce onayı geri çekin" yazıyordu; eski kasada onay geri çekilince düğme yine açılmıyor, üstelik bu geceki otomatik uygulama iptal oluyordu | Metin değişti: onay beklerken yapılacak bir şey yok, kasa gün kapanınca kendisi uygular | 4 Ara 2026 |
+| Elle uygulamada ekranda görülen satır sayısı ile kasanın yazdığı küme ayrışabiliyordu | Komut artık görülen satırların kimliklerini taşıyor; kasa yalnız onları ve o an hâlâ uygun olanları yazıyor | 4 Ara 2026 |
+| Panel #370 incelemeden ONAY almıştı ama panelin fiyat kopyası bayatken Marina'nın kendi fiyatı ezilebiliyordu (nadir) | Sabitlemeden önce sitenin yanıtıyla karşılaştırma eklendi; uyuşmazsa hiçbir fiyat yazılmaz | 4 Ara 2026 |
+| Yarım saatte sayaç %56'dan %78'e çıktı; bütün ajanları sürdürmek %95 kuralını tetikleyecekti | Ağır ajanlar güvenli noktada duraklatıldı; bu gece birleşmeyecek işler sayacın yenilenmesine (23:10) ertelendi | 4 Ara 2026 |
+| Bağlamı çok büyümüş ajana "main'i al" gibi mekanik iş vermek | Kısa brifli taze ajan açıldı | 4 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 

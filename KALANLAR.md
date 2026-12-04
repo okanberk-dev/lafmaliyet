@@ -1,4 +1,4 @@
-# Kalanlar (4 Aralık 2026, 20:15)
+# Kalanlar (4 Aralık 2026, 20:55)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,10 +29,12 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (4 Aralık 2026, 20:15)
+## 1. Durum (4 Aralık 2026, 20:55)
 
-**Sürümler:** panel main **0.49.0** (muhasebeci erişimi kaldırıldı, #362; ardından #364 sağlık ucu ve #366 L12 planı birleşti;
-üçü de yayında, yoklama beklenen gibi). Kasa main ve güncelleme kanalı **0.33.0**. Site main **0.8.0**. lafmobil main #51.
+**Sürümler:** panel main **0.49.4**. Bugün birleşip yayına çıkanlar (yoklamalar temiz): #362 muhasebeci erişimi kaldırıldı (0.49.0),
+#364 sağlık ucu, #366 L12 planı, #363 çok şubeli sabah e-postası (0.49.1), #368 açılış saatleri kartı (0.49.2), #367 asistan bilgisi
+temizliği + CI'da tazelik adımı (0.49.3), #369 muhasebeci kalıntıları (0.49.4). Kasa main ve kanal **0.33.0**. Site main **0.8.1**
+(#340: saatin tek yazanı panel). lafmobil main #52 (API sözleşmesi kopyası).
 
 **Kasalar (ayrı ayrı):**
 
@@ -45,18 +47,13 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 
 | Depo | PR / dal | Ne | Durum |
 | --- | --- | --- | --- |
-| panel | #363 `l9-temizlik-a` | Sabah e-postasının boş tahmin yuvası, çok şubeli grupta personel belgeleri | İnceleme düzeltmesinde; sürüm 0.49.1 olacak |
+| panel | #370 `p5-s1-b` (0.50.0) | Bağlı üründe eklenen şubenin fiyatı şube satırına | Bağımsız inceleme ONAY; küçükleri düzeltildi (asıl olan: panelin fiyat kopyası bayatsa sabitleme yazılmaz, önce sitenin yanıtıyla karşılaştırılır). Düzeltme farkı yeniden incelenecek; kod yasağı yüzünden 03:00'ten sonra birleşir (03:06 görevi kurulu) |
 | panel | #365 `kalanlar-4-aralik-aksam` | Bu dosya ve MANTIKSIZLAR.md | En son, son durumla birleşir |
-| panel | dal `saat-tek-yazan` (bec9b995) | Saat kartı metni ("Tuzla buradan da değişir" yanlıştı) | PR site #340'tan sonra |
-| panel | dal `a12-asistan-bilgi` | Asistan bilgisindeki kırık cümleler + üretimin CI denetimi (L6 kalanı) | Ajan çalışıyor |
-| panel | dal `muhasebeci-kalinti` | Muhasebeci kalktıktan sonra ölü kalan salt okunur dallar ve metinler | Ajan çalışıyor |
-| panel | dal `p5-s1-b` | Bağlı üründe eklenen şubenin fiyatı kendiliğinden şube satırına | Yeni başladı |
-| kasa | #291 `ikiz-elle-koruma` (0.33.1) | İKİZ-OTO onayı beklerken elle "Uygula" kapalı; elle yalnız notsuz kesin satırlar | İnceleme düzeltmesinde (bulutta yetenek kapısı) |
-| site | #340 (0.8.1, taslak) | Saatin tek yazanı panel; statik saat metinleri; 24 saatten eski canlı durum boş | İnceleme ONAY; küçük notlar düzeltiliyor |
-| lafmobil | #52 (taslak) | API sözleşmesi kopyası | Site #340'tan SONRA |
+| kasa | #291 `ikiz-elle-koruma` (0.33.1), baş 732aa09f | İKİZ-OTO onayı beklerken elle "Uygula" kapalı; elle yalnız notsuz kesin satırlar | İki tur bağımsız inceleme, ikinci tur ONAY (eski kasalar yeni komutu imzadan geçirmiyor; kendiliğinden uygulama bölümü main ile birebir). Kalan iki küçük metin notu: "atlandı" sayısı iki ayrı durumu birlikte sayıyor; "kasa gün sonunda kendisi güncellenir" yalnız "Otomatik" kipte doğru. **Birleştirme 5 Aralık sabahı**, iki kasa da 0.33.x ile açıldığı Konsol'dan görülünce; sonra Konsol'dan Tuzla'ya ve Marina'ya ayrı ayrı "Şimdi güncelle" |
 
-**Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa güncellemesi
-oradan). Sayaç cron'u ve gece görevleri oturuma bağlı: oturum kapanırsa halef yeniden kurar.
+**Oturumlar:** AsilPOS Uzaktan oturumu hâlâ **kapalı** (parola sahipte; ajan girmez; bu geceki İKİZ-OTO sonucu sahibin girişi
+olmadan okunamaz). Yönetim konsolu oturumu açık (kasa güncellemesi oradan). Oturuma bağlı kurulu görevler: sayaç denetimi
+(:17/:47), 23:07 Marina sonucu okuma, 23:14 sayaç yenilenince devam, 03:06 #370 birleştirme. Oturum kapanırsa halef yeniden kurar.
 
 ## 2. Kurallar (sahibin)
 
@@ -117,7 +114,8 @@ oradan). Sayaç cron'u ve gece görevleri oturuma bağlı: oturum kapanırsa hal
 - **Ajanlar (sahip, 4 Ara 19:4x):** işi **Opus 5.5 alt ajanları** yapar, eforu ana oturum seçer. Ana oturum (Fable 5.2) iş
   yapmaz: yalnız denetler, farkı okur ve birleştirir. İstenildiği kadar alt oturum açılabilir; ama aynı depoda aynı dosyalara
   iki yazan düşmez. Effort: koordinasyon medium, canlıya/paraya/güvenliğe dokunan iş high, inceleme xhigh. Bağlamı %40'ı geçmiş
-  oturuma ileti yerine taze halef açılır; yoklama yerine bildirim beklenir.
+  oturuma ileti yerine taze halef açılır; yoklama yerine bildirim beklenir. Bağlamı büyümüş ajana da ileti yerine kısa brifli
+  taze ajan açılır (soğuk önbellekte büyük bağlamı yeniden okumak sayaçtan çok yer).
 - **Makine (8 GB, paylaşımlı):** yerelde yalnız ilgili testler ve tip denetimi; tam test, build ve e2e CI'da. Tarayıcıyı aynı anda
   iki ajan kullanmaz. `~/Downloads/asilpos-worktrees` silinmez. Her önemli adımda DURUM.md'ye saatli satır.
 
@@ -136,14 +134,15 @@ oradan). Sayaç cron'u ve gece görevleri oturuma bağlı: oturum kapanırsa hal
 
 Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur → CI yeşil → birleştir → yokla → günlük. Boy: S < 1 gün, M 1–3, L daha fazla.
 
-**Önce:** §1'deki açık PR'lar (#363 → site #340 → lafmobil #52 → `saat-tek-yazan`; `a12-asistan-bilgi`, `muhasebeci-kalinti`,
-kasa #291; #365 en son). #291 birleşince Konsol'dan iki şubeye "Şimdi güncelle".
+**Önce:** #370 (yeniden inceleme → 03:00 sonrası birleştirme) → kasa #291 (iki küçük not → sabah birleştirme → Tuzla'ya ve
+Marina'ya ayrı ayrı güncelleme) → #365.
 
 **Panel, hat A** (fiyat, şube, eski adlar):
 
 | İş | Boy | İnceleme | Not |
 | --- | --- | --- | --- |
-| P5-Ş1-b: bağlı üründe eklenen şubenin fiyatı şube satırına | S–M | Evet (canlı fiyat, siteye yazım) | Dal `p5-s1-b` başladı; GEÇİŞ Tuzla'dan önce şart |
+| P5-Ş1-b: bağlı üründe eklenen şubenin fiyatı şube satırına | S–M | Evet (canlı fiyat, siteye yazım) | PR #370, incelemede; GEÇİŞ Tuzla'dan önce şart |
+| P5-Ş1-c: yeni bağlı ürün Tuzla ve Marina birlikte seçilerek açılınca Marina'nın fiyatı sabitlenmiyor, Tuzla'yı izliyor | S | Evet (canlı fiyat) | |
 | L12 aşama 1: panel yeni adı yazar, iki adı da okur (göç yok) | M | Evet (gün sonu yazımı) | Plan `docs/planlar/L12-DARALTMA.md`. Aşama 2 (daraltma göçü) iki kasa 0.33.x olunca (§6) |
 | MK4-b2 → b3 → b4: ModPOS tablolarının kopyası (göç + çift yazma), okumalar, aday temizlik | M | Evet (göç, canlı veri) | Ön adım: taze tam yedek ve yerelde geri yükleme provası (ana oturum; MK3 için de şart). Göç önce `lm_yedek_prova`'da |
 
@@ -156,7 +155,9 @@ kasa #291; #365 en son). #291 birleşince Konsol'dan iki şubeye "Şimdi güncel
 | AS1-3: asistan işlem dalgası (netleştirme ve doğrulama) | L | Evet | `docs/planlar/asistan-2.md`; AS1-1 ve AS1-2 bitti |
 | PEL-3b: asistana dosya ekleme, yalnız yönetici | S–M | Evet (dosya üçüncü tarafa gider) | |
 
-**Panel, sonra:** L9-b (ölü yollar ve metinler, `docs/planlar/SADELESTIRME.md` §A; `muhasebeci-kalinti`'den sonra) → isteğe
+**Panel, sonra:** L9-b (ölü yollar ve metinler, `docs/planlar/SADELESTIRME.md` §A; ayrıca iki küçük iş: Kasa raporunda müdürün
+gördüğü ama sunucunun yalnız yöneticiye açtığı "Kümülatifi temizle" ve "Banka POS'a yaz" düğmeleri müdürden gizlensin (düzeltme,
+S); belgelerin düz metninde kalan ortam değişkeni adları ve PR numaraları asistan bilgisine giriyor, belgeler elden geçirilsin (S)) → isteğe
 bağlı: nakit planının eski Vergi ayarlarından okuduğu üç değeri Ayarlar › Personel'e taşımak (para, inceleme evet), ŞUBE-SABİTLE'nin
 siteye toplu yazımı → L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`; en sona, çakışma çok).
 
@@ -168,7 +169,7 @@ siteye toplu yazımı → L9-d büyük dosyaları bölme (`engine.ts`, `schema.t
 
 **Ana oturumun canlı okumaları (kod değil):** bu gece 23:00 sonrası Marina İKİZ-OTO sonucu (Uzaktan › Marina › Yerel ikizler;
 oturum gerekir), notlu satırlar ve
-KASA-TEMİZ ürün ürün. **Yarın:** Konsol'da Tuzla kasası ve Marina kasası ayrı ayrı 0.33.x'te mi (L12 aşama 2 ön koşulu); GEÇİŞ
+KASA-TEMİZ ürün ürün. **Yarın:** iki kasa 0.33.x ile açıldı mı (açıldıysa kasa #291 birleşir); Konsol'da Tuzla kasası ve Marina kasası ayrı ayrı 0.33.x'te mi (L12 aşama 2 ön koşulu); GEÇİŞ
 ölçütü (c) ürünsüz POS satırı ≈ 0 (hiç ölçülmedi); Vercel'de `ASILPOS_*` adları var mı (yalnız ad); Hata kaydı "güvenlik politikası
 uygulanabilir" diyor mu (öyleyse sahip `CSP_ENFORCE=1` girer); ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 
@@ -250,7 +251,7 @@ uygulanabilir" diyor mu (öyleyse sahip `CSP_ENFORCE=1` girer); ModPOS ürünler
 | Karar | Ne |
 | --- | --- |
 | Muhasebeci erişimi kaldırıldı (4 Ara, #362) | Rol verilemez, giriş yok; var olan hesaplar silinmedi, pasif. Muhasebe paketi Ayarlar › Muhasebe paketi'nden indirilir; paket e-postası yok |
-| İkiz eşleme (kasa #291 ile) | İKİZ-OTO onayı beklerken elle uygulama kapalı; sonra elle yalnız notsuz kesin satırlar; elle eşlenen çiftler, L'Af Chocolate gizleme ve test ürünleri ürün ürün |
+| İkiz eşleme (kasa #291 ile) | İKİZ-OTO onayı beklerken ve eski sürümlü kasada elle uygulama kapalı; açıkken yalnız ekranda görülen (seçilen) notsuz kesin satırlar yazılır, arada değişen satır atlanır; gerisi (elle eşlenen çiftler, L'Af Chocolate gizleme, test ürünleri) ürün ürün |
 | Şubeler ve site (29 Kas) | Her şubenin menüsü ve fiyatı kendi; web menüsü Tuzla'nın; uygulamada iki şube ayrı (konuma göre, elle de seçilir); online sipariş iki şubede, Marina'da yalnız uygulamadan; masa QR iki şubede; garson çağırma kapalı; kasa menüyü panelden alır; görsel deposu Cloudflare R2; ürün adları İngilizce, boysuz; "Cookie Aşkı (Dondurmalı)" adı kalır |
 | SGK işveren oranı | Teşvik yok, %19,75, Aralık 2026'dan; kapalı aylar değişmedi |
 | Hesap kuralı sürümü | Sürüm 2 (tek kuruş) ve sürüm 3 (personel yasal bordrodan) Aralık 2026'dan; kapalı aylar sürüm 1'de kalır; bundan sonrası değişmez |
