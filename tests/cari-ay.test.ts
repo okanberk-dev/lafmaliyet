@@ -110,3 +110,20 @@ test("Faturası geldi önizlemesi: tevkifatlı fatura ve giderde sayılmayan kat
     "Ekim gideri −600,00 ₺ (Nakit malzeme alımı), Ekim faturası 545,45 ₺ (KDV hariç) Gelir-gider'de hiçbir kalemde sayılmıyor; bağlarsanız bu alımın gideri düşer · fark faturada +0,00 ₺",
   );
 });
+
+test("geçmiş ay: 'bu ay' kasanın iş gününün ayı (TA1-a): ayın 1'i 00:00–05:00 önceki ayın son günü onay istemez", async () => {
+  const { businessDate } = await import("../src/lib/cash-report");
+  // 1 Aralık 02:30 (Türkiye): iş günü 30 Kasım; Kasım'ın kaydı geçmiş ay değil, Ekim'inki geçmiş ay
+  const night = businessDate(new Date("2026-12-01T02:30:00+03:00"));
+  assert.equal(night, "2026-11-30");
+  assert.deepEqual(pastMonthEffects([{ date: "2026-11-30", delta: -100 }], night), []);
+  assert.deepEqual(pastMonthEffects([{ date: "2026-10-31", delta: -100 }], night), [{ month: "2026-10", delta: -100 }]);
+  // 05:00'ten sonra yeni ay başlar: Kasım geçmiş ay
+  const morning = businessDate(new Date("2026-12-01T05:30:00+03:00"));
+  assert.deepEqual(pastMonthEffects([{ date: "2026-11-30", delta: -100 }], morning), [{ month: "2026-11", delta: -100 }]);
+  // Sunucunun denetimi iş gününe bakar (takvim günü todayTR değil)
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("src/server/cari/entries.ts", "utf8");
+  const at = src.indexOf("export function checkPast(");
+  assert.match(src.slice(at, at + 400), /pastMonthEffects\(changes, businessDate\(now\)\)/);
+});

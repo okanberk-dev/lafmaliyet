@@ -5,7 +5,7 @@ import { after as afterResponse } from "next/server";
 
 import { planMenuSync, targetValues, type SaleValues } from "@/lib/site-menu/plan";
 import { planPush, pushFailureMessage, siteStateMessage, staleMessage, withoutExpect, type PushBody, type PushFailure } from "@/lib/site-menu/push";
-import { errorCode, errorField, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
+import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, slotPriceMinor, visibilityFromSite, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
 import { getDb, schema as s } from "@/server/db";
@@ -176,7 +176,7 @@ export async function pushSaleChange(
     res = await post(body);
   }
   if (!res.ok) {
-    const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json) };
+    const failure: PushFailure = { kind: "http", status: res.status, field: errorField(res.json), error: errorCode(res.json), message: errorMessage(res.json) };
     if (res.status === 409 && failure.error === "stale") {
       // Alan sitede bu arada değişti: yazılmadı. Kalem yanıtta güncel hâliyle gelir; panel bütün menüyü yeniden okur
       const current = parseSiteMenuAnswer(res.json);
