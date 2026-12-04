@@ -203,7 +203,7 @@ test("9: su ve buz eski yöntemle (faturası olsa bile)", { skip: !water }, () =
   if (l) assert.equal(l.valuation, "son-fiyat");
 });
 
-test("10: başlangıçtan önceki aylar eski değerle; Excel verisinde (parti yok) golden SMM değişmez", () => {
+test("10: başlangıçtan önceki aylar eski değerle; başlangıç verisinde (parti yok) golden SMM değişmez", () => {
   const m = model({ lots: [lot("2026-09-10", 10, 250)], counts: [count("2026-09", 4)], perKg: 380 });
   const sept = lineOf(m, "2026-09");
   assert.equal(sept.valuation, "son-fiyat");
@@ -213,10 +213,10 @@ test("10: başlangıçtan önceki aylar eski değerle; Excel verisinde (parti yo
   assert.equal(valuationFor("2026-09", "2026-10"), "son-fiyat");
   assert.equal(valuationFor("2026-10", "2026-10"), "fifo");
   assert.equal(valuationFor("2026-12", null), "son-fiyat");
-  // Varsayılan ayarla (FIFO Ekim'den) Excel verisi: parti olmadığı için kâr-zarar golden'la aynı
-  const excel = createModel({ ...base, settings: { ...base.settings, kdvHizmet: base.settings.kdv } });
+  // Varsayılan ayarla (FIFO Ekim'den) başlangıç verisi: parti olmadığı için kâr-zarar golden'la aynı
+  const baslangicModeli = createModel({ ...base, settings: { ...base.settings, kdvHizmet: base.settings.kdv } });
   assert.equal(base.settings.stokFifoBaslangic, "2026-10");
-  for (const month of Object.keys(golden.pnl)) close(excel.pnlMonth(month).cogs, golden.pnl[month].cogs, `${month} SMM`, 1e-6);
+  for (const month of Object.keys(golden.pnl)) close(baslangicModeli.pnlMonth(month).cogs, golden.pnl[month].cogs, `${month} SMM`, 1e-6);
 });
 
 test("11: SMM = açılış + alış − FIFO kapanış; sonraki ayın açılışı bu kapanış", () => {

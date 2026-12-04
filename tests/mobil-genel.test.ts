@@ -1,5 +1,5 @@
 // Telefon görünümünün saf mantığı: Genel bakış "Bu ayın işleri" kısa listesi, Ayarlar akordeonunun özet satırları,
-// QR menü fiyat sütunları. Excel verisi (bugün = Ekim 2026) üzerinde.
+// QR menü fiyat sütunları. Başlangıç verisi (bugün = Ekim 2026) üzerinde.
 // Çalıştırma: npx tsx --test tests/mobil-genel.test.ts
 
 import assert from "node:assert/strict";

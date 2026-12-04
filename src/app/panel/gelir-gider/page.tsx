@@ -14,12 +14,11 @@ import { SegmentedLinks } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { branchBreakdown, type BranchBreakdown } from "@/lib/branch-breakdown";
 import { branchViewNote, monthWriteBranch, monthWriteLock, monthWriteNote } from "@/lib/branches";
-import { daysInMonth, uncountedCogsSummary, yearMonths, type PnlRowDef } from "@/lib/calc/engine";
+import { daysInMonth, pnlYearValue, uncountedCogsSummary, yearMonths, type PnlRowDef } from "@/lib/calc/engine";
 import { manualOf } from "@/lib/cash-month";
 import { missingRevenueText, yearTotals } from "@/lib/calc/insights";
 import { MONTH_NAMES } from "@/lib/constants";
 import { monthLabel, pct, tl } from "@/lib/format";
-import { aylarToplami } from "@/lib/money";
 import { periodKasa } from "@/lib/asilpos/kasa";
 import { can, isReadOnly, openableHref, removedNotice } from "@/lib/roles";
 import { periodSalesSource } from "@/lib/sales-source";
@@ -28,13 +27,14 @@ import { salesMonthsToPull, siteGross } from "@/lib/site-sales/calc";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { loadAySonu } from "@/server/data/ay-sonu";
+import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
 import { loadExpectedDebtsInYear } from "@/server/data/cari";
 import { loadModel } from "@/server/data/dataset";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 import { readSalesState, SITE_SALES_FIRST_MONTH } from "@/server/site-sales/sync";
 
 import { AySonuCard } from "../ay-sonu-card";
+import { ProfitTargetButton } from "../ay-sonu-hedef";
 import { pnlRowLabel, revenueBreakdown, yearBreakdowns } from "./breakdowns";
 import { CountUp, PnlGrid, YearPicker, type GridSection, type StripMonth } from "./pnl-grid";
 import { SiteSalesCard, type SiteSalesCardData } from "./site-sales-card";
@@ -64,8 +64,6 @@ const SECTION_LABELS: Record<string, string> = {
   sonuc: "Maliyet",
   oran: "Oranlar",
 };
-
-const NO_TOTAL = new Set(["stock:opening", "stock:closing"]);
 
 const MAX_YEAR_TABS = 5;
 
@@ -175,22 +173,13 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
   const defs = model.pnlRowDefs(months);
   const years = [...new Set([...known.map((k) => Number(k.slice(0, 4))), year])].sort();
 
-  const totalOf = (key: string, idx: number[] = countedIdx): number | null => {
-    const picked = idx.map((i) => calcs[i]);
-    if (key.startsWith("ratio:")) {
-      // Oranlar bütün cironun (ModPOS + laffogato.net online) payı
-      const rn = aylarToplami(model.tekKurusAt, picked.map((c) => ({ month: c.month, v: c.revenueTotalNet ?? 0 })));
-      if (!rn) return null;
-      const num =
-        key === "ratio:expenses" ? totalOf("total:expenses", idx) : key === "ratio:profit" ? totalOf("profit", idx) : totalOf(`total:${key.slice(6)}`, idx);
-      return num === null ? null : num / rn;
-    }
-    if (NO_TOTAL.has(key)) return null;
-    const vals = picked.map((c) => model.pnlValue(c, key).value);
-    if (vals.every((v) => v === null)) return null;
-    // Yıl sütunu çalışma kitabının "YILI" sütunuyla aynı yardımcıdan: sürüm 1 ayları ham, tek kuruş ayları tamsayı kuruşta
-    return aylarToplami(model.tekKurusAt, picked.map((c, i) => ({ month: c.month, v: vals[i] ?? 0 })));
-  };
+  // Yıl sütunu çalışma kitabının "YILI" sütunuyla tek kaynaktan (engine.ts › pnlYearValue); hangi ayların sayıldığı burada
+  const totalOf = (key: string, idx: number[] = countedIdx): number | null =>
+    pnlYearValue(
+      model,
+      idx.map((i) => calcs[i]),
+      key,
+    );
 
   // Satır adları: tedarikçi ve sabit gider adları girildiği gibi, diğerleri cümle düzeninde
   const fixedNames = new Map(model.ds.fixedExpenses.map((f) => [`fixed:${f.id}`, f.name]));
@@ -416,7 +405,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
         </StatBreakdown>
       </div>
       {/* Süren ayın ay sonu tahmini: "Bugüne kadar net" bu tablonun aynı ayki KÂR / ZARAR hücresidir (aynı model) */}
-      {aySonu ? <AySonuCard data={aySonu} role={viewer.role} place="gelir-gider" className="mb-6" /> : null}
+      {aySonu ? <AySonuCard data={aySonu} role={viewer.role} place="gelir-gider" actions={viewer.role === "admin" ? <ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} /> : null} className="mb-6" /> : null}
       {/* "Tümü": şube kırılımı, işletme geneli ayrı sütunda bir kez (Faz 5) */}
       {branchSplit ? <BranchSplitCard year={year} months={yt.counted.length} split={branchSplit} /> : null}
       {/* Şube seçili (soldaki seçici): neyin şubenin, neyin işletme genelinin olduğu (docs/SUBE.md) */}

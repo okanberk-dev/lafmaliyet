@@ -9,7 +9,7 @@ import {
   monthLastDay,
   parseClosedPeriods,
   periodStateOf,
-  round2,
+  sealTotal,
   type ClosedPeriods,
   type PeriodCheck,
   type PeriodRecord,
@@ -59,7 +59,7 @@ const monthRange = (month: string) => ({ from: `${month}-01`, to: monthLastDay(m
  * Ayın sağlaması: hesapta o aya düşen faturalar (ödenecek toplamı) ve harcamalar. Belgenin tarihi ya da yöneticinin
  * kararı o aydaysa okunur, sayıldığı ay accountDate ile süzülür. Kapanışta saklanır, Ayarlar bugünküyle karşılaştırır.
  */
-export async function periodCheckOf(db: Reader, month: string, p: ClosedPeriods): Promise<PeriodCheck> {
+export async function periodCheckOf(db: Reader, month: string, p: ClosedPeriods, yuvarlama: 1 | 2 = 2): Promise<PeriodCheck> {
   const { from, to } = monthRange(month);
   const inMonth = (date: AnyColumn, periodDate: AnyColumn) => or(and(gte(date, from), lte(date, to)), and(gte(periodDate, from), lte(periodDate, to)));
   const [invoices, expenses] = await Promise.all([
@@ -77,9 +77,10 @@ export async function periodCheckOf(db: Reader, month: string, p: ClosedPeriods)
   const exp = counted(expenses);
   return {
     invoices: inv.length,
-    invoiceTotal: round2(inv.reduce((a, r) => a + r.payable, 0)),
+    invoiceTotal: sealTotal(inv.reduce((a, r) => a + r.payable, 0), yuvarlama),
     expenses: exp.length,
-    expenseTotal: round2(exp.reduce((a, r) => a + r.amount, 0)),
+    expenseTotal: sealTotal(exp.reduce((a, r) => a + r.amount, 0), yuvarlama),
+    ...(yuvarlama === 2 ? { yuvarlama: 2 as const } : {}),
   };
 }
 

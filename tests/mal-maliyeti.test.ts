@@ -1,30 +1,26 @@
 // Gelir-gider'in mal maliyeti: sayım aralığına dağıtım ve sayımsız ayın reçeteye göre tahmini (sahibin kararı, 4 Kasım
-// 2026; engine.ts stockFlow / cogsConsumption). Excel verisi (Temmuz–Ekim faturaları, Eylül satış listesi) + Ekim'de
+// 2026; engine.ts stockFlow / cogsConsumption). Başlangıç verisi (Temmuz–Ekim faturaları, Eylül satış listesi) + Ekim'de
 // sayım; Kasım süren ay, Eylül listesinin bir kısmı Kasım'a kopyalanır.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import { COGS_METHOD_LABELS, createModel, uncountedCogsSummary, uncountedCogsText } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
-import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { baslangicVeriKumesi } from "./fixtures/baslangic";
 
-const root = join(__dirname, "..");
-const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
-const excel: Dataset = datasetFromSeed(data);
-const esp = excel.ingredients.find((i) => i.name === "Espresso çekirdeği")!;
+const baslangic: Dataset = baslangicVeriKumesi();
+const esp = baslangic.ingredients.find((i) => i.name === "Espresso çekirdeği")!;
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /** Ekim'de sayım (100 KG espresso), Kasım süren ay; Kasım'a Eylül listesinin her satırının onda biri */
-const sep = excel.salesLines.filter((l) => l.month === "2026-09");
+const sep = baslangic.salesLines.filter((l) => l.month === "2026-09");
 const ds: Dataset = {
-  ...excel,
+  ...baslangic,
   currentMonth: "2026-11",
   stockCounts: [{ month: "2026-10", ingredientId: esp.id, qty: 100, factor: 1000 }],
-  salesLines: [...excel.salesLines, ...sep.map((l, i) => ({ ...l, id: 900_000 + i, month: "2026-11", qty: l.qty / 10, revenue: l.revenue / 10 }))],
+  salesLines: [...baslangic.salesLines, ...sep.map((l, i) => ({ ...l, id: 900_000 + i, month: "2026-11", qty: l.qty / 10, revenue: l.revenue / 10 }))],
 };
 const model = createModel(ds);
 const JUL_OCT = ["2026-07", "2026-08", "2026-09", "2026-10"];
@@ -35,7 +31,7 @@ test("sayım aralığı: Temmuz–Ekim toplam mal maliyeti = açılış (0) + ar
   assert.ok(count > 0, "Ekim sayımı");
   const total = sum(pms.map((p) => p.purchases)) - count;
   close(sum(pms.map((p) => p.cogs)), total, "Temmuz–Ekim toplamı korunur");
-  // Dağıtım: her ayın payı tüketimi oranında (Excel'de yalnız Eylül'ün listesi var: öteki aylar ciroya göre)
+  // Dağıtım: her ayın payı tüketimi oranında (başlangıç verisinde yalnız Eylül'ün listesi var: öteki aylar ciroya göre)
   const w = JUL_OCT.map((m) => model.cogsConsumption(m).total);
   pms.forEach((p, i) => close(p.cogs, (total * w[i]) / sum(w), `${p.month} payı`, 0.05));
   // Devir zinciri: ara ayların kapanışı tahmini (açılış + alınan − dağıtılan), Ekim'in kapanışı sayım
@@ -100,8 +96,8 @@ test("Kasım'ın sayımı girilince gerçek hesaba döner; ardışık sayımlı 
   close(sum(["2026-07", "2026-08", "2026-09"].map((m) => both.pnlMonth(m).cogs)), sum(["2026-07", "2026-08", "2026-09"].map((m) => both.pnlMonth(m).purchases)) - both.closingStock("2026-09").value, "Temmuz–Eylül");
 });
 
-test("hiç sayım yokken eski kural (Excel'den aktarılan veri): kapanış 0, yöntem yok; vergi her zaman yalnız sayımla", () => {
-  const plain = createModel({ ...excel, currentMonth: "2026-11" });
+test("hiç sayım yokken eski kural (başlangıçtan aktarılan veri): kapanış 0, yöntem yok; vergi her zaman yalnız sayımla", () => {
+  const plain = createModel({ ...baslangic, currentMonth: "2026-11" });
   for (const m of JUL_OCT) {
     const p = plain.pnlMonth(m);
     assert.equal(p.cogsMethod, null, m);

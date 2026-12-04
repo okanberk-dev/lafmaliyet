@@ -25,6 +25,7 @@ import {
 export const SOURCE_LABELS: Record<WeeklySource, string> = {
   zam: "zam etkisi",
   nakit: "nakit planı",
+  "ay-sonu": "ay sonu tahmini",
   kasa: "kasa raporları",
   komisyon: "komisyon ve hakediş",
   "kasa-fiyat": "kasadaki fiyatlar",

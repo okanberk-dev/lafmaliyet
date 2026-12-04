@@ -240,7 +240,7 @@ test("G6: kapalı işaretli gün yalnız satışlı AsilPOS gün sonuyla 'rapor 
   // Yükleyici fiş sayısını yedek satıra taşır
   const loader = read("src/server/data/cash-reports.ts");
   assert.match(loader, /offRevenue: d\.offRevenue,\n\s+receipts: d\.receipts,/);
-  assert.match(loader, /payments: Math\.round\(\(d\.cash \+ d\.card \+ d\.mealCard \+ d\.online \+ d\.other\) \* 100\) \/ 100,\n\s+source: "asilpos" as const,/);
+  assert.match(loader, /payments: kurus\(d\.cash \+ d\.card \+ d\.mealCard \+ d\.online \+ d\.other\),\n\s+source: "asilpos" as const,/);
 });
 
 test("G8: fotoğraf kaldırma günün kanıtına göre: AsilPOS gününde eski kasa Z fotoğrafı kanıt değil; gün sonu gelmediyse tek yazarkasa Z'si kanıt", () => {

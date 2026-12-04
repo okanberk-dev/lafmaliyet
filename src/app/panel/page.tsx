@@ -67,7 +67,7 @@ import { businessDate } from "@/lib/cash-report";
 import { requireAdmin } from "@/server/auth/dal";
 import { areaScope, currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { loadAySonu } from "@/server/data/ay-sonu";
+import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
 import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/data/dataset";
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
@@ -84,6 +84,7 @@ import { parasutAccountForScope } from "@/server/parasut/accounts";
 import { isParasutConfigured } from "@/server/parasut/config";
 
 import { AySonuCard } from "./ay-sonu-card";
+import { ProfitTargetButton } from "./ay-sonu-hedef";
 import { DashboardAlerts } from "./dashboard-alerts";
 import { DashboardCashPlan } from "./dashboard-cash-plan";
 import { IcgoruKarti } from "./icgoruler-card";
@@ -672,7 +673,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
 
         {/* 1b. Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili ay ne olursa olsun bu ayın, tam genişlik; online
             kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
-        {aySonu ? <AySonuCard data={aySonu} role="admin" place="genel-bakis" /> : null}
+        {aySonu ? <AySonuCard data={aySonu} role="admin" place="genel-bakis" actions={<ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} />} /> : null}
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px
             kalır, 5/12'lik maliyet kartı 270 px'e iner ve "ürün “Düşük kâr”" kutuları sözcük sözcük kırılırdı */}

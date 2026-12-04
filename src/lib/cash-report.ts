@@ -10,6 +10,7 @@ import { BLIND_TEXT, blindNote } from "./asilpos/kor-kasa";
 import { photoDiffText, type PhotoDiff } from "./photo-read/kasa";
 import { addDays, dayMonthTR, daysBetween, longDateTR, todayTR } from "./reminders";
 import { handedOverLine } from "./teslim";
+import { kurus } from "./money";
 
 /**
  * Gün sonu kasa raporu (saf; testli: tests/kasa-raporu.test.ts). Personel her akşam ModPOS'un Z raporuna ve kasaya
@@ -97,7 +98,6 @@ export const CASH_TOLERANCE = 1;
 
 export type DiffKind = "short" | "over" | "even";
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export function diffKind(diff: number): DiffKind {
   if (Math.abs(diff) < CASH_TOLERANCE) return "even";
@@ -160,11 +160,11 @@ export function computeCash(
     offRevenue?: number | null;
   },
 ): CashResult {
-  const paymentsTotal = r2(f.cash + f.card + f.mealCard + f.online + f.other);
+  const paymentsTotal = kurus(f.cash + f.card + f.mealCard + f.online + f.other);
   // Ciro: Z toplamı ödenmez / ikramı içeriyorsa (ödeme dökümü bunu söylüyorsa) düşülür; ödemeler ciroyla karşılaştırılır
   const { revenue, offInZTotal } = dayRevenue({ zTotal: f.zTotal, offRevenue: f.offRevenue ?? null, payments: paymentsTotal });
-  const expectedCash = r2(f.openingCash + f.cash + (f.cashIn ?? 0) - f.cashOut);
-  const cashDiff = r2(f.countedCash - expectedCash);
+  const expectedCash = kurus(f.openingCash + f.cash + (f.cashIn ?? 0) - f.cashOut);
+  const cashDiff = kurus(f.countedCash - expectedCash);
   const okcCard = f.okcCard ?? null;
   const bankPos = f.bankPos ?? null;
   const useBank = f.cardBank ? bankPos !== null : okcCard === null && bankPos !== null;
@@ -173,14 +173,14 @@ export function computeCash(
   const extra = useBank || !(f.cardBank && okcFromDevice(okcCard, f.offDevice)) ? (f.cardExtra ?? 0) : 0;
   return {
     paymentsTotal,
-    paymentsDiff: r2(paymentsTotal - revenue),
+    paymentsDiff: kurus(paymentsTotal - revenue),
     revenue,
     offInZTotal,
     expectedCash,
     cashDiff,
     kind: diffKind(cashDiff),
-    carryOver: r2(f.countedCash - f.handedOver),
-    cardDiff: cardRef === null ? null : r2(cardRef - (f.card - (f.offDevice?.card ?? 0)) - extra),
+    carryOver: kurus(f.countedCash - f.handedOver),
+    cardDiff: cardRef === null ? null : kurus(cardRef - (f.card - (f.offDevice?.card ?? 0)) - extra),
     cardSource: cardRef === null ? null : useBank ? "bank" : "okc",
   };
 }
@@ -251,7 +251,7 @@ export interface CarryCheck {
  */
 export function carryCheck(date: string, openingCash: number, prev: { date: string; amount: number } | null): CarryCheck | null {
   if (!prev) return null;
-  const diff = r2(openingCash - prev.amount);
+  const diff = kurus(openingCash - prev.amount);
   if (Math.abs(diff) < CASH_TOLERANCE) return null;
   return { date, prevDate: prev.date, carry: prev.amount, opening: openingCash, diff, gapDays: Math.max(0, daysBetween(prev.date, date) - 1) };
 }
@@ -275,7 +275,7 @@ export function carryChecks(
   for (const r of [...reports].sort((a, b) => a.date.localeCompare(b.date))) {
     const c = carryCheck(r.date, r.openingCash, prev);
     if (c) out.set(r.date, c);
-    prev = { date: r.date, amount: r2(r.countedCash - r.handedOver) };
+    prev = { date: r.date, amount: kurus(r.countedCash - r.handedOver) };
   }
   return out;
 }
@@ -642,7 +642,7 @@ export function integrityOf(
   return {
     countedBy: r.countedByName,
     carry: carryCheck(r.date, r.openingCash, prev),
-    next: next ? carryCheck(next.date, next.openingCash, { date: r.date, amount: r2(r.countedCash - r.handedOver) }) : null,
+    next: next ? carryCheck(next.date, next.openingCash, { date: r.date, amount: kurus(r.countedCash - r.handedOver) }) : null,
     changes: lastRevision(r, revisions)?.changes ?? null,
   };
 }

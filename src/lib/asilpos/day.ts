@@ -7,6 +7,7 @@ import { SITE_MENU_ID } from "@/lib/site-menu/schema";
 
 import { TEL_KAYNAK, TEL_KART_ALANI } from "./eski-adlar";
 import { sortStaffRefs, STAFF_REF, STAFF_REFS_MAX } from "./personel";
+import { kurus } from "../money";
 
 /**
  * AsilPOS'un gün sonu (docs/ASILPOS.md; sözleşme AsilPOS deposunda docs/03-ENTEGRASYON.md §4). Kafedeki kasa internetten
@@ -25,10 +26,9 @@ export const ASILPOS_VERSION = 1;
 export const POS_DAY_MAX_BYTES = 256 * 1024;
 
 const MAX_TL = 100_000_000;
-const round2 = (v: number) => Math.round(v * 100) / 100;
 
-const tl = z.number().finite().min(0).max(MAX_TL).transform(round2);
-const signedTl = z.number().finite().min(-MAX_TL).max(MAX_TL).transform(round2);
+const tl = z.number().finite().min(0).max(MAX_TL).transform(kurus);
+const signedTl = z.number().finite().min(-MAX_TL).max(MAX_TL).transform(kurus);
 const count = z.number().int().min(0).max(10_000_000);
 const qty = z.number().finite().min(0).max(10_000_000);
 /** POS adı: sales_lines'taki gibi boşluklar sadeleşir (eşleştirme posMatchKey ile) */

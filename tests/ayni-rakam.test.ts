@@ -64,8 +64,8 @@ test("E-13: sabit gideri aynı tutarlı aylık girişe çevirmek başabaşı ve 
   const before = dashboard(createModel(base), "2026-10");
   const model = createModel(converted());
   const after = dashboard(model, "2026-10");
-  // Excel temeli (standart) çevrilen kalemi artık saymaz; başabaşın sabit gideri sayar
-  close(before.fixedStandardTotal - after.fixedStandardTotal, 50_000, "Excel temeli 50.000 düştü");
+  // Standart temel çevrilen kalemi artık saymaz; başabaşın sabit gideri sayar
+  close(before.fixedStandardTotal - after.fixedStandardTotal, 50_000, "standart temel 50.000 düştü");
   close(after.breakEven.fixed, before.breakEven.fixed, "başabaşın sabit gideri aynı", 1);
   close(after.breakEvenDaily, before.breakEvenDaily, "başabaş günlük ciro (±1 ₺)", 1);
   // Ay sonu tahmini kartının bu ayki başabaşı (aySonuOf; kasa geçmişi olmadan "henüz erken", başabaş yine var)
@@ -124,7 +124,7 @@ test("E-13: kural: biten ay kendi tutarı; süren ay geçen aydan azsa geçen ay
   assert.equal(expensePlanSub(model.monthlyExpensePlan("2026-09")[0]), "Eylül 2026 girişi");
   // Ağustos: kayıt yok
   assert.deepEqual(model.monthlyExpensePlan("2026-08"), []);
-  // Kategori yokken başabaşın sabit gideri Excel temeliyle aynı (Excel uyumu)
+  // Kategori yokken başabaşın sabit gideri standart temelle aynı (başlangıç rakamlarıyla uyum)
   const plain = createModel(base);
   close(plain.breakEvenFixedFor("2026-10"), plain.fixedStandardTotalFor("2026-10"), "kategori yok");
 });
@@ -295,7 +295,7 @@ test("E-12: aylık sabit gider değişimi net kâra tabanın dönemine düşen p
   const sep = scenarioBase(createModel(base), "2026-09");
   assert.equal(sep.fixedShare, 1);
   assert.equal(sep.period, null);
-  // Excel'den 16 açık günlü süren Ekim: oran 16 ÷ 31
+  // Başlangıç verisinden 16 açık günlü süren Ekim: oran 16 ÷ 31
   const oct = scenarioBase(createModel(base), "2026-10");
   close(oct.fixedShare, 16 / 31, "Ekim payı");
   assert.equal(oct.period, "Ekim 2026, 16 gün");

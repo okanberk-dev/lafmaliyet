@@ -15,6 +15,42 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   başına bir kez, sayfa gönderildikten sonra (`after`), Claude Haiku 5.5 ile 3-4 cümle; `integration_state` › `icgoru.ozet`'te saklanır,
   aylık 1 $ ve günlük 8 çağrı sınırı, Ayarlar › Fotoğraftan okuma › İçgörü özeti ile kapanır; yalnız notların metni gider
   ([docs/ICGORULER.md](docs/ICGORULER.md) › Günlük özet). Kalan AI1: Asistan'a "bugünün içgörüleri", nakit / tükenen / saatlik içgörüler.
+- **L3: ay sonu tahmininde hedef kâr, zil ve haftalık özet** (4 Aralık; dal `l3-hedef-kar-zil`; sürüm 0.31.0; göç yok): kartın
+  başlığında yöneticiye "Hedef kâr" (kapsam başına, KDV hariç, her ay aynı; `settings` › `aySonuHedef`; işlem geçmişine satır),
+  zarar beklenirken yöneticinin zilinde satır (10.000 ₺'lik basamakla) ve haftalık özette "ay sonu tahmini" maddesi
+  ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §19 PR-3 ve PR-4). L3 bitti.
+- **EX1 PR 12: nakit planının kart komisyonu Gelir-gider'in kuralıyla** (4 Aralık; dal `ex1-pr12-nakit-komisyon`; sürüm 0.30.1; göç
+  yok): kasa raporu yolunda banka kartı × şubenin ayın POS oranı (`posRatesOf` → `model.posRateAt`), yemek kartı hakediş kesintisi
+  `MEAL_CARD_CUT` %6 ayrı; POS ayı yolu eski formülle. Sahibin sorusu (yemek kartı komisyonu faturayla mı, kesintiyle mi; KALANLAR §6.3)
+  önerilen "kesinti" ile yürüdü; "fatura" derse `MEAL_CARD_CUT` 0 yapılır.
+- **EX1 PR 11d: kapanış mührü sürümlü yuvarlamayla** (4 Aralık; dal `ex1-pr11d-kapanis-muhru`; sürüm artmaz): `PeriodCheck.yuvarlama: 2`
+  (yeni mühür `kurus`), alanı olmayan eski mühür `surum1Kurus` ile karşılaştırılır (`sealRounding`, `sealTotal`); `closed-period.ts`
+  yasak testinin izin listesinden çıktı. EX1'in kod adımları bitti (PR 16 isteğe bağlı, sahibe sorulmadan yapılmaz).
+- **EX1 PR 13: "maliyet eksik" bayrağı** (4 Aralık; dal `ex1-pr13-maliyet-eksik`; sürüm 0.30.1; göç yok): `MonthSales.costIncomplete`
+  (reçeteli eşleşme yok, tahmini satır var); Satışlar'da uyarı, Genel bakış / zil uyarısı, çalışma kitabının Satış sayfasında not. Rakam
+  değişmez; ölçümde etkilenen ay yok (ex1-olcum §5).
+- **EX1 PR 11b: satış, AsilPOS, ModPOS ve MCP yuvarlamaları `money.ts`'e** (4 Aralık; dal `ex1-pr11b-satis-asilpos`, 11a'nın üstünde;
+  sürüm 0.30.2; göç yok): 18 dosyada düz `Math.round(x × 100) / 100` ve yerel `r2` / `round2` → `kurus`; yerel tamsayı kuruş yardımcıları
+  (`diffs`, `prefill`, `modpos/compare`, `modpos-gunler`) → `toKurus`; `mcp/answers/common.ts › r2` artık `kurus`'un adı. İzin listesinden
+  "PR 11b" satırları çıktı. Kalan EX1: 11d (kapanış mührü, en son), 12–16.
+- **EX1 PR 11a: kasa, cari ve harcamalarda düz yuvarlama kopyaları `money.ts › kurus`'a** (4 Aralık; dal `ex1-pr11a-kasa-cari`; sürüm
+  0.30.1; göç yok): 37 dosyadaki `Math.round(x × 100) / 100` ve yerel `r2` / `round2` kaldırıldı (`cari/balance.ts › round2` artık
+  `kurus`'un adı), yasak testinin izin listesinden "PR 11a" satırları çıktı. Fark yalnız yarım kuruş eşitliklerinde (karakterizasyon
+  `tests/ex1-pr11-karakterizasyon.test.ts`); ölçüm: canlı kopyanın 2.199 saklı para değerinin hiçbiri eşitlik değil, kapalı ay farkı 0.
+- **EX1 PR 14: Aylık Alımlar iç denetimi onarıldı** (4 Aralık; dal `ex1-pr14-alimlar-denetim`; rakam değişmez, sürüm artmaz): denetim
+  fark satırı yuvarlanmadan önce ham tutarla; motorun mal alımı − mal kategorilerinin faturaları, kalem kalem sınıflandırmanın
+  (`goodsPart`) beklenen farkıyla açıklanmıyorsa Mal maliyeti hücresine not; fark satırının notunda ham tutar.
+- **EX1 PR 6: tek kaynak, bit düzeyinde aynı** (4 Aralık; dal `ex1-pr6-tek-kaynak`; rakam değişmez, sürüm artmaz): birim ekonomi
+  `engine.ts › priceEconomics` (priceProduct, toplu fiyat, şube fiyatı ve asistanın fiyat önizlemesi bunu çağırır), Gelir-gider
+  yıl toplamı `pnlYearValue` + `NO_YEAR_TOTAL` (ekran ve çalışma kitabı aynı işlev), fatura kaynağı `INVOICE_SOURCES` /
+  `ESKI_AKTARIM_KAYNAGI` (şema ve doğrulama enum'ları; göç yok), `safeDiv` → `ratioOrZero`. Eşitlik `tests/ex1-tek-kaynak.test.ts`.
+- **EX1 PR 15: tohum ve uyumluluk kodunun yeri** (4 Aralık; dal `ex1-pr15-tohum-yeri`; sürüm artmaz): `fire-defaults.ts`
+  `src/lib/`'ten `scripts/`'e (yalnız tohum ve testi kullanıyordu); kullanılmayan `normalizePosName` silindi, tohum eşleştirme
+  anahtarını `posMatchKey` ile yazar (yalnız yeni tohumlanan boş veritabanında anahtar biçimi değişir; canlıya etkisi yok).
+- **EX1 PR4: test adları davranışı söyler** (4 Aralık; yalnız test ve belge, sürüm artmaz): test adları ve mesajları eski tablonun hücre
+  adreslerini değil davranışı söyler; başlangıç verisi değişkenleri `baslangic`, `malzemeler`, `model`, `kayit` olur; testlerin her seferinde
+  yeni veri kümesi alması için `baslangicVeriKumesi()` yardımcısı eklendi; `docs/YEDEK.md` § 12'ye "Dışa aktarım sözleşmesi" (sekme sırası,
+  dondurma, yıl sütunu, toplam blokları) yazıldı. Geçen test sayısı değişmedi.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).
@@ -928,9 +964,8 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
   depo, rapor ve okuma; göç yok. Kalan: kasa payı (AsilPOS deposu), yalnız
   [docs/ASILPOS.md › Kasanın gün sonu fotoğrafı](docs/ASILPOS.md#kasanın-gün-sonu-fotoğrafı-1-aralık-2026) ile; eski
   panelde 404 = düğme gizli, ipucu metni.
-- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR, sırayla. PR-1 motor ve saf modül bitti
-  (Bitenler'de); kalanlar PR-2 kart, PR-3 hedef kâr, PR-4 uyarılar
-  ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).
+- **[Ladmin] Ay sonu kâr tahmini ve başabaş, uygulama** (L3 adım 2): dört PR'ın hepsi bitti (PR-3 ve PR-4 4 Aralık'ta tek
+  PR'da; Bitenler'de) ([docs/planlar/ay-sonu-tahmini.md](docs/planlar/ay-sonu-tahmini.md) §16, §19).
 - **[İkisi] Menü ve fiyat yönetimi her yerden, uygulama** (sahibin 28 Kasım gece istekleri): 12 PR, üç depoda, sırayla
   ([docs/planlar/menu-yonetimi.md](docs/planlar/menu-yonetimi.md) §12). Panelin payı: A3 adı ve derin bağlantı, B2
   "Sitede de satılsın", C2 menüden kaldır / geri koy, D1 Uzaktan'ın menü ucu, E1 sitedeki ad. İlk adım kasada (A1).

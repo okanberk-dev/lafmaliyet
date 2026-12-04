@@ -2,6 +2,7 @@ import { dayRevenue } from "@/lib/cash-revenue";
 import { asilposChannel, type ChannelKey } from "@/lib/commission/channels";
 
 import type { FoyKasa, FoyOdeme, KasaFoyu } from "./foy";
+import { kurus } from "../money";
 
 /**
  * Kasa föyü → kasa raporunun ModPOS Z ve kasa alanları (saf; docs/arsiv/MODPOS-API.md › Eşleme; tests/modpos-foy.test.ts).
@@ -80,16 +81,12 @@ export function modposChannels(o: FoyOdeme): { channel: ChannelKey | null; amoun
   if (direct) return [{ channel: direct, amount: o.satis }];
   if (o.kod === "YEMEK_KARTI" && o.kirilim.length) {
     const parts = o.kirilim.map((k) => ({ channel: asilposChannel(k.ad), amount: k.tutar }));
-    const rest = round2(o.satis - parts.reduce((a, p) => a + p.amount, 0));
+    const rest = kurus(o.satis - parts.reduce((a, p) => a + p.amount, 0));
     return Math.abs(rest) >= 0.01 ? [...parts, { channel: null, amount: rest }] : parts;
   }
   return [{ channel: asilposChannel(o.yontem), amount: o.satis }];
 }
 
-const round2 = (v: number) => {
-  const r = Math.round(v * 100) / 100;
-  return r === 0 ? 0 : r;
-};
 
 /** Föyün formun diline çevrilmiş özeti: kasa raporunun ModPOS Z alanları ve kasa alanları (TL) */
 export interface ModposZ {
@@ -141,7 +138,7 @@ export interface ModposZ {
 }
 
 function sumKasa(list: FoyKasa[], f: (k: FoyKasa) => number): number {
-  return round2(list.reduce((a, k) => a + f(k), 0));
+  return kurus(list.reduce((a, k) => a + f(k), 0));
 }
 
 /**
@@ -151,7 +148,7 @@ function sumKasa(list: FoyKasa[], f: (k: FoyKasa) => number): number {
  */
 export function foyZ(foy: KasaFoyu): ModposZ | null {
   const ks = foy.kasalar;
-  const foysuzCiro = round2(foy.foysuzGunler.reduce((a, f) => a + f.ciro, 0));
+  const foysuzCiro = kurus(foy.foysuzGunler.reduce((a, f) => a + f.ciro, 0));
   if (!ks.length) return foysuzCiro !== 0 || foy.foysuzGunler.some((f) => (f.adisyonSayisi ?? 0) > 0) ? foysuzZ(foy, foysuzCiro) : null;
   const by = (b: ModposBucket) => sumKasa(ks, (k) => k.odemeler.filter((o) => modposBucket(o) === b).reduce((a, o) => a + o.satis, 0));
   const zTotal = sumKasa(ks, (k) => k.satis.ciro);
@@ -202,7 +199,7 @@ export function foyZ(foy: KasaFoyu): ModposZ | null {
  * docs/arsiv/MODPOS-API.md § 4) gün tutarlıdır, form ve kayıtlı rapor gibi (src/lib/cash-revenue.ts dayRevenue; KP-08)
  */
 function paymentsGap(payments: number, zTotal: number, offRevenue: number): number {
-  return round2(payments - dayRevenue({ zTotal, offRevenue, payments: round2(payments) }).revenue);
+  return kurus(payments - dayRevenue({ zTotal, offRevenue, payments: kurus(payments) }).revenue);
 }
 
 /**
@@ -216,7 +213,7 @@ export function foysuzBucket(o: { kod: string; ciroyaDahil?: boolean }): ModposB
 /** Kasasız gün: föysüz satışın ödemeleri kodlarına göre (ciroya dahil bilgisi yok: tanınmayan kod Diğer) */
 function foysuzZ(foy: KasaFoyu, zTotal: number): ModposZ {
   const pays = foy.foysuzGunler.flatMap((f) => f.odemeler);
-  const by = (b: ModposBucket) => round2(pays.filter((o) => foysuzBucket(o) === b).reduce((a, o) => a + o.tutar, 0));
+  const by = (b: ModposBucket) => kurus(pays.filter((o) => foysuzBucket(o) === b).reduce((a, o) => a + o.tutar, 0));
   const cash = by("cash");
   const card = by("card");
   const mealCard = by("mealCard");
@@ -268,7 +265,7 @@ export function foyWarnings(foy: KasaFoyu): { kod: string; mesaj: string; tutar:
   for (const k of foy.kasalar)
     for (const u of k.uyarilar) {
       const prev = seen.get(u.kod);
-      seen.set(u.kod, prev ? { ...prev, tutar: prev.tutar === null || u.tutar === null ? (prev.tutar ?? u.tutar) : round2(prev.tutar + u.tutar) } : { ...u });
+      seen.set(u.kod, prev ? { ...prev, tutar: prev.tutar === null || u.tutar === null ? (prev.tutar ?? u.tutar) : kurus(prev.tutar + u.tutar) } : { ...u });
     }
   return [...seen.values()];
 }
