@@ -9,6 +9,8 @@
  * sözleşmeye, ya rehbere ya da harice yazılır; yazılmazsa test düşer).
  */
 
+import { kurus } from "@/lib/money";
+
 import type { OpName } from "./op-specs";
 
 /**
@@ -61,7 +63,7 @@ export interface OpMoney {
 
 /** "+1.250,00 ₺" / "−80,00 ₺": işaret her zaman yazılır (sıfır işaretsiz) */
 export function signedTL(delta: number): string {
-  const r = Math.round(delta * 100) / 100;
+  const r = kurus(delta);
   const abs = Math.abs(r).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return r > 0 ? `+${abs} ₺` : r < 0 ? `−${abs} ₺` : `${abs} ₺`;
 }

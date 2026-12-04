@@ -23,8 +23,23 @@ function docTools(): Map<string, string> {
   return out;
 }
 
-/** Dosyanın ilk deyimi "use server" mı (baştaki yorumlar ve boşluk atlanır) */
-const isServerFile = (src: string) => /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']use server["']/.test(src);
+/** Dosyanın ilk deyimi "use server" mı (baştaki yorumlar ve boşluk atlanır; düz döngü, geri izlemeli düzenli ifade yok) */
+function isServerFile(src: string): boolean {
+  let i = 0;
+  for (;;) {
+    while (i < src.length && /\s/.test(src[i])) i++;
+    if (src.startsWith("//", i)) {
+      const nl = src.indexOf("\n", i);
+      if (nl < 0) return false;
+      i = nl + 1;
+    } else if (src.startsWith("/*", i)) {
+      const close = src.indexOf("*/", i + 2);
+      if (close < 0) return false;
+      i = close + 2;
+    } else break;
+  }
+  return src.startsWith('"use server"', i) || src.startsWith("'use server'", i);
+}
 
 /**
  * Bütün `src`'teki "use server" dosyalarının dışa açık eylemleri: src/server/actions altındakiler `dosya.ts:işlev`,
