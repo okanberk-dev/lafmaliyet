@@ -3,12 +3,22 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **A12 + L6 kalanı: asistan bilgisinin kalıntıları ve CI'da tazelik** (4 Aralık; dal `a12-asistan-bilgi`; 0.49.3): üretilen asistan bilgisinde ("( )", ",,", "ile değişir;,;" gibi)
+  kod alıntısı kalıntıları üreticide (`knowledge-build.ts` › `tidyDropped`) temizlendi, dosya yeniden üretildi, `tests/asistan-bilgi-temiz.test.ts` kilitledi. CI'a
+  "Asistan bilgisi güncel mi" adımı (yeniden üret + fark varsa düşer); derlemede üretmek yerine bu seçildi (derleme kırılmasın, yayın commit'tekiyle aynı kalsın).
+- **Açılış saatleri: saatin tek yazanı panel** (4 Aralık; dal `saat-tek-yazan`, `l9-temizlik-a`'nın üstünde; 0.49.2): site #340 sitenin
+  Ayarlar › Saatler'ini salt okunur yaptı; kartın Tuzla cümlesi buna göre (`hoursSourceText`), "Sitenin varsayılanına dön" kuralı
+  `canResetToSiteDefault`'ta (yalnız `panel`; Tuzla `settings`'te site 400 verir). [docs/SUBE.md](docs/SUBE.md) › Açılış saatleri.
+- **L9 P9-temizlik-a** (4 Aralık; dal `l9-temizlik-a`; 0.49.1): sabah e-postasının boş `forecast` yuvası ve haftalık özetin ölü
+  `forecastLine`'ı kaldırıldı; çok şubeli alıcı grubunda personel belgeleri kutusu artık birleşir ve birleşen kutular
+  bütün şubelerin verisinden yeniden kurulur (`mergeGroupExtras` + kaynağın `regroup`'u; konu ve başlık toplamın). S27-sade
+  kullanım ölçümü ve sahibin onayını bekliyor. [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
 - **Muhasebeci erişimi kaldırıldı** (4 Aralık; dal `muhasebeci-kaldir`; 0.49.0; göç 0120 yalnız veri): sahibin kararı "Sistemi
   muhasebeciye vermek istemiyorum". Rol verilemez, oturumu ve girişi yok, var olan hesaplar pasif (silinmedi); Muhasebe ekranı,
   menüsü, asistan seçeneği, muhasebe paketi e-postası (alıcılar, ay kapanınca gönderim, Şimdi gönder, günlük işin adımı) kalktı;
   paket indirmesi Ayarlar › Muhasebe paketi'nde. [docs/ROLLER.md](docs/ROLLER.md) › Muhasebeci rolü kaldırıldı. Kasada rol yok (kasa
-  PR'ı yok). Kalan küçük: ekranlardaki salt okunur dallar (`isReadOnly`, bileşenlerin `readOnly` özelliği) bugün hiçbir oturumda
-  açılmıyor; istenirse ayrı bir sadeleştirme PR'ında silinir.
+  PR'ı yok). Kalan küçük de bitti (4 Aralık; dal `muhasebeci-kalinti`; 0.49.4): ekranların ölü salt okunur dalları
+  (`isReadOnly`, `readOnly`), bayat yorumlar ve belgeler temizlendi; yetki tablosu aynı.
 - **P5-Ş1-b: bağlı ürünü başka şubeye eklerken fiyat sabitlenir** (4 Aralık; dal `p5-s1-b`; 0.50.0; göç yok): Tuzla satarken
   bağlı ürün Marina'ya (Tuzla dışı şubeye) eklenince bugünkü fiyatı Sabitleme'nin site yolundan şubenin kendi satırı (fiyat
   değişmez); önce sitenin üyelik yanıtıyla kopyanın tazeliği kanıtlanır (taban ve şubenin fiyatı aynı değilse yazılmaz, panel
@@ -1123,8 +1133,7 @@ Sıra, kurallar ve ayrıntı: [docs/planlar/DEVAM.md](docs/planlar/DEVAM.md). Ko
 - [ ] GitHub sırrı `ANTHROPIC_API_KEY`: sahip 27 Kasım'da anahtarı ekledi ama inceleme yine düşüyor; depo düzeyindeki sır 23 Ekim tarihli, yeni anahtarla güncellenmeli (kuruluş düzeyindeki sırrı gölgeler).
 - [ ] Vercel planı (Hobby ticari kullanıma izin vermiyor, günlük 1 saat): Pro kararı. Vercel'de `ADMIN_2FA_REQUIRED=1`;
   Ayarlar › Hata kaydı "Güvenlik politikası uygulanabilir" deyince `CSP_ENFORCE=1`.
-- [ ] Yayından sonra el kontrolü ve belge tarayıcının gerçek iPhone / Android'de denenmesi; muhasebecinin adresi (Ayarlar ›
-  Muhasebeci paketi); SGK işveren oranı: karar verildi (30 Kas, teşvik yok): %19,75; L10 birleşince
+- [ ] Yayından sonra el kontrolü ve belge tarayıcının gerçek iPhone / Android'de denenmesi; SGK işveren oranı: karar verildi (30 Kas, teşvik yok): %19,75; L10 birleşince
   veri adımı: Maaşlar › SGK oranları'nda açık en eski ay seçilip "şu aydan itibaren" %19,75 (docs/AYARLAR.md §3); yedekten geri yükleme provası; dış sağlık izleyicisi.
 - [ ] laffogato.net veritabanının (Neon) kotası 24 Kasım'da doldu. Online sipariş, karaoke ve menü eşitlemesi duruyor. Ücretli plana geçin ya da Coolify'a taşıyın.
 - [ ] Marina gün sonu e-postasının alıcılarına bakın: 25 Kasım'dan (#141) beri yalnız Kasa › Rapor alıcıları alır (sabah

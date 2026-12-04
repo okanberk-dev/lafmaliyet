@@ -80,7 +80,7 @@ export async function loadShiftEntries(db: Pick<DB, "select">, branchId: string,
  * hesapsız satır olabilir)
  */
 export function shiftCandidate(u: { role: string; branchId: string | null }, branchId: string): boolean {
-  // Muhasebeci vardiyada çalışmaz (docs/ROLLER.md)
+  // Kaldırılan rolün (muhasebeci) eski hesabı vardiyaya önerilmez (satırlar silinmedi; savunma)
   return u.role !== "accountant" && (u.role === "admin" || u.branchId === null || u.branchId === branchId);
 }
 
@@ -88,7 +88,7 @@ export function shiftCandidate(u: { role: string; branchId: string | null }, bra
  * İstemcinin gönderdiği hesap satırlarının ("u:<kimlik>") denetimi (kaydet ve yazarak doldur; docs/VARDIYA.md › Ekran,
  * docs/ROLLER.md › Müdür). Hesap ancak ekranın önerebileceği biriyse yazılır: etkin ve şubenin vardiyasına önerilebilir
  * (`shiftCandidate`, "Kişi ekle" ve taslakla aynı kural) ya da kişi bu şubenin planında zaten var (pasife alınan, başka
- * şubeye geçen, hesabı silinen; "Geçen haftayı kopyala"). Gerisi (öteki şubeye kilitli personel ve müdür, muhasebeci,
+ * şubeye geçen, hesabı silinen; "Geçen haftayı kopyala"). Gerisi (öteki şubeye kilitli personel ve müdür, kaldırılan rolün eski hesabı,
  * planda olmayan pasif ya da hiç olmayan hesap) reddedilir: yoksa müdür kimlik kimlik bütün hesapların adını kendi
  * planında okur ve öteki şubenin kişisine "Vardiyanız değişti" gönderirdi. `names`: kabul edilen hesapların güncel adı.
  */

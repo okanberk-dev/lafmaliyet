@@ -11,7 +11,6 @@ rakamı Gelir-gider'dedir; ay bitince kart kalkar.
   yok (kasa satışı yok; laffogato.net satışı "Tümü"nün cirosuna girer).
 
 **Kim görür:** yönetici (Genel bakış ve Gelir-gider). Müdür ve personel kâr ve maliyet görmez: iki ekran da onlara kapalı.
-Muhasebeci rolü 4 Aralık 2026'da kaldırıldı ([ROLLER.md](ROLLER.md)).
 
 Tasarım ve bütün kararlar: [planlar/ay-sonu-tahmini.md](planlar/ay-sonu-tahmini.md).
 

@@ -351,7 +351,7 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 "Nasıl yapılır" soruları panelin belgelerinden (`docs/*.md`) yanıtlanır. Belgeler bölümlere ayrılır, sadeleştirilir
 (kod, dosya yolu, işlev adı atılır) ve sunucunun koduna gömülür. Kurulum, tasarım dili ve API ayrıntısı belgeleri
 girmez; panelden kaldırılmış ekranlar da girmez (26 Ekim 2026'da kalkan sayım ve sipariş ekranları): onları anan
-satırlar düşer, asistan bu ekranlara bağlantı vermez. Belge değişince `npm run asistan:bilgi` ile yeniden yazılır; unutulursa test düşer.
+satırlar düşer, asistan bu ekranlara bağlantı vermez. Belge değişince `npm run asistan:bilgi` ile yeniden yazılır; unutulursa test ve CI'ın "Asistan bilgisi güncel mi" adımı düşer. Atılan kodun çevresindeki boş ayraç, art arda virgül ve yalnız etiketi kalan parçalar da temizlenir; başka belgeye gönderme belgenin adıyla yazılır (`tests/asistan-bilgi-temiz.test.ts`).
 
 **Terimler (TERİM-1, 2 Aralık 2026).** Panelde üzerine gelince açılan terim açıklamaları tek kaynaktan gelir
 (`src/lib/terimler.ts`); `npm run asistan:bilgi` bu sözlükten `docs/TERIMLER.md` belgesini de üretir ve belge bilgi tabanına

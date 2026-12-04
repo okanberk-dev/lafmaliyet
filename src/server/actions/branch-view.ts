@@ -20,7 +20,7 @@ const input = z.union([
  * Şube görünümü tercihini yazar (Hesabım › Şube görünümü ve ekranın çipi; docs/SUBE.md › Şube ayrımı). Yalnız kişinin
  * kendi satırı (`users.branch_view`): tek alan `{ area, mode }` ya da toplu `{ all }` ("Hepsi yalnız şube", "Hepsi firma
  * geneli", "Varsayılanlara dön"). Bütün şubeleri görmeyen hesap (müdür, personel) reddedilir: onda her ekran zaten
- * yalnız kendi şubesi. Muhasebeci yazar (kendi hesabının tercihi; tests/roller.test.ts › OWN_OR_READ). Oturum sürümü
+ * yalnız kendi şubesi. Oturum sürümü
  * değişmez; sayfa yeniden çizilir (`refresh`)
  */
 export async function saveBranchView(raw: unknown) {

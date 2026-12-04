@@ -37,7 +37,7 @@ export function reportChecks(i: {
   const f = withCardExtra(i.report, i.cardExtra, i.offDevice, kasa);
   const c = computeCash(f);
   const out: ReportCheck[] = [];
-  // Müdürün ve muhasebecinin sabit metni zaten tam cümle: "E-posta gitmedi:" yinelenmez (emailFailedLine; bulgu 9)
+  // Müdürün sabit metni zaten tam cümle: "E-posta gitmedi:" yinelenmez (emailFailedLine; bulgu 9)
   if (i.emailError) out.push({ key: "email", tone: "bad", text: emailFailedLine(i.emailError) });
   if (Math.abs(c.paymentsDiff) >= CASH_TOLERANCE) {
     out.push({

@@ -12,15 +12,16 @@ import {
   docFileProblem,
   docInputProblem,
   freshDocAlerts,
+  groupDocDigestBox,
   MAX_DOCS_PER_STAFF,
   staffDocFileName,
   supersededIds,
   type DocAlert,
-  type DocDigestBox,
   type DocInput,
 } from "@/lib/staff-docs";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
+import { regroupable, type DigestExtraLoad } from "@/server/notify/digest-template";
 import { storedKey } from "@/server/storage/drivers";
 import { storageDriver } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
@@ -127,14 +128,15 @@ export async function loadDocAlerts(db: DB, today: string, scope: BranchScope = 
  * Sabah e-postasının kutusu (src/server/notify/digest-extras.ts): yalnız daha önce bildirilmemiş aşamalar (bitişe 30
  * gün kala bir kez, bitince bir kez; anahtar notification_log'da). Yeni haber yoksa null.
  */
-export async function loadDocDigest(db: DB, today: string, scope: BranchScope = ALL_BRANCHES): Promise<{ box: DocDigestBox; logKeys: string[] } | null> {
+export async function loadDocDigest(db: DB, today: string, scope: BranchScope = ALL_BRANCHES): Promise<DigestExtraLoad | null> {
   const alerts = await loadDocAlerts(db, today, scope);
   if (!alerts.length) return null;
   const keys = alerts.map((a) => a.key);
   const sent = new Set((await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key));
   const fresh = freshDocAlerts(alerts, sent);
   const box = docDigestBox(fresh, today);
-  return box ? { box, logKeys: fresh.map((a) => a.key) } : null;
+  // Birden çok şubeli grupta kutu bütün şubelerin uyarılarından yeniden kurulur (sayılar toplamın)
+  return box ? { box, logKeys: fresh.map((a) => a.key), regroup: regroupable(fresh, (all) => groupDocDigestBox(all, today)) } : null;
 }
 
 export interface DocFile {

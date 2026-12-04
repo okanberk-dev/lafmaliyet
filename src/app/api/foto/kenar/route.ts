@@ -10,8 +10,8 @@ import { sameOrigin } from "@/server/same-origin";
  * Belge taramada yapay zekânın köşe ipucu (POST /api/foto/kenar, form: dosya = en çok 1024 px JPEG): belge mi, kâğıdın
  * dört köşesi (0–1000), üst kenar. Telefondaki kod emin değilken ve okuma açıkken sorulur; yanıt `{ ok: true, hint }`
  * ya da `{ ok: false }` (anahtar yok, okuma kapalı, sınır doldu, servis hatası: tarama kodun sonucuyla sürer, ekranda
- * hata çıkmaz). Görüntü saklanmaz. Muhasebeci salt okur: soramaz (403; ücretli istek, ortak günlük sınır). Ayrıntı:
- * src/server/photo-read/scan-hint.ts, docs/FOTOGRAF.md › Belge tarama, docs/ROLLER.md › Muhasebeci.
+ * hata çıkmaz). Görüntü saklanmaz. Yazamayan rol soramaz (403; ücretli istek, ortak günlük sınır). Ayrıntı:
+ * src/server/photo-read/scan-hint.ts, docs/FOTOGRAF.md › Belge tarama.
  */
 export const maxDuration = 30;
 
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return Response.json({ ok: false, error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
   if (!me) return Response.json({ ok: false, error: "Oturum kapanmış" }, { status: 401 });
-  // Muhasebeci salt okur (docs/ROLLER.md): fotoğraf yükleyemediği gibi köşe ipucu da soramaz
+  // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemediği gibi köşe ipucu da soramaz
   if (!can(me.role, "kayit.yaz")) return Response.json({ ok: false, error: READ_ONLY_TEXT }, { status: 403 });
   if (Number(request.headers.get("content-length") ?? 0) > HINT_MAX_BYTES + 16 * 1024) return Response.json({ ok: false, error: "Görüntü çok büyük." }, { status: 413 });
   let file: FormDataEntryValue | null;

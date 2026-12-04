@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { BLANK_WEEK, hoursResponseOf, hoursSourceText, sameWeek, siteFieldMessage, weeklyHoursError, type WeeklyHours } from "../src/lib/site-hours";
+import { BLANK_WEEK, canResetToSiteDefault, hoursResponseOf, hoursSourceText, sameWeek, siteFieldMessage, weeklyHoursError, type WeeklyHours } from "../src/lib/site-hours";
 
 const ROOT = join(__dirname, "..");
 const week = (patch: Partial<WeeklyHours> = {}): WeeklyHours => ({ ...BLANK_WEEK, ...patch });
@@ -42,6 +42,13 @@ test("form: kapalı gün denetlenmez; bozuk saat günün adıyla; aynı hafta", 
   assert.equal(siteFieldMessage("branch"), "Site bu şubeyi tanımıyor");
   assert.equal(siteFieldMessage(undefined), null);
   assert.match(hoursSourceText({ source: "site", label: "10:00 - 23:00" }), /varsayılan: 10:00 - 23:00/);
+  // Saatin tek yazanı panelin kartı (site #340): "son kaydeden geçer" denmez, yanlış da olmaz (site önce ya da sonra yayına girse de)
+  assert.equal(hoursSourceText({ source: "settings", label: "" }), "Sitenin Ayarlar › Saatler'inde girilmiş. Saatler buradan değişir; site ve uygulama buradan alır.");
+  assert.doesNotMatch(hoursSourceText({ source: "settings", label: "" }), /son kaydeden/);
+  // "Sitenin varsayılanına dön" yalnız panelden girilmiş saatte: Tuzla'nın haftasında (settings) site null'u 400 ile reddeder
+  assert.equal(canResetToSiteDefault({ source: "panel" }), true);
+  for (const source of ["settings", "site", "none"] as const) assert.equal(canResetToSiteDefault({ source }), false);
+  assert.equal(canResetToSiteDefault(null), false);
 });
 
 test("site: imzalı okuma ve yazım; changed:false; 400 alanı; 404 ve ağ hatası; anahtarsız kapalı", async () => {

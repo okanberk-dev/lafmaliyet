@@ -1,11 +1,10 @@
 import "server-only";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
-import { num } from "@/lib/format";
-import { approvalsDigestLines } from "@/lib/staff-requests";
+import { approvalsDigestBox, groupApprovalsDigestBox } from "@/lib/staff-requests";
 import { opsDigestLines, pastCountDigestLines } from "@/server/bell/ops";
 import { getDb } from "@/server/db";
-import type { DigestExtraLoad } from "@/server/notify/digest-template";
+import { regroupable, type DigestExtraLoad } from "@/server/notify/digest-template";
 
 import { requestsInScope } from "./branch";
 import { pendingRequests } from "./core";
@@ -25,24 +24,9 @@ export async function loadApprovalsDigest(now = new Date(), scope: BranchScope =
   const [all, ops, count] = await Promise.all([pendingRequests(getDb(), { now }), opsDigestLines(now), pastCountDigestLines(now, scope)]);
   // Şubenin istekleri: şube konudan ya da yükten okunur (src/server/staff-requests/branch.ts); satırın metni yine başlık ve ad
   const rows = scope === ALL_BRANCHES ? all : await requestsInScope(getDb(), all, scope);
-  const lines = [...approvalsDigestLines(rows, now), ...ops, ...count.lines];
-  if (!lines.length) return null;
-  const n = rows.length;
-  const onlyCount = !ops.length && count.lines.length > 0;
-  return {
-    box: n
-      ? {
-          title: "Onay bekleyenler",
-          lines,
-          href: "/panel/onaylar",
-          link: "Onaylar'da aç",
-          subjectPart: `${num(n)} istek onay bekliyor`,
-          headline: n === 1 ? "1 personel isteği onay bekliyor" : `${num(n)} personel isteği onay bekliyor`,
-        }
-      : onlyCount
-        ? { title: "Stok sayımı", lines, href: count.href ?? "/panel/sayim", link: "Sayımı aç", subjectPart: null, headline: null }
-        : { title: count.lines.length ? "Operasyon" : "Personelden", lines, href: "/panel/bugun", link: "Bugün'ü aç", subjectPart: null, headline: null },
-    logKeys: [],
-  };
+  const facts = { rows, ops, count };
+  const box = approvalsDigestBox(facts, now);
+  // Birden çok şubeli grupta kutu bütün şubelerin isteklerinden yeniden kurulur (sayılar toplamın, tekrarsız)
+  return box ? { box, logKeys: [], regroup: regroupable(facts, (all) => groupApprovalsDigestBox(all, now)) } : null;
 }
 

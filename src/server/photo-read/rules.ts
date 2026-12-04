@@ -59,7 +59,7 @@ export const cashPhotoRules: PhotoKindRules = {
       .limit(1);
     // Geç kasa raporunun tuttuğu Z ve POS fotoğrafı (rapor satırı onayda yazılır): karar veren görür
     if (!row) return heldForReview(me, photo, "kasa-gec");
-    // Rakam gören rol (müdür şubesinin, muhasebeci bütün şubelerin) raporun fotoğrafını her gün görür; kilit oturumdan
+    // Rakam gören rol (müdür şubesinin) raporun fotoğrafını her gün görür; kilit oturumdan
     if (can(me.role, "kasa.rakam")) return Boolean(row && !(await staffBranchRefusal(me, row.branchId)));
     return Boolean(row && !(await staffBranchRefusal(me, row.branchId)) && (await staffDayOpen(row.date, undefined, undefined, row.branchId)));
   },
@@ -106,7 +106,7 @@ export const receiptPhotoRules: PhotoKindRules = {
  * kasadan çıkan ekleme isteğinin fişi (`kasa-cikan`). Onaylar'ın kartı bu fotoğrafları gösterir, onay onları bağlar:
  * isteğe karar veren görür. Yönetici buraya gelmeden görür (photoViewDecision); müdür yalnız karar verebildiği isteğin
  * fotoğrafını (`reviewBranchRefusal`: şubesinin isteği; şubesi bilinmeyen istek kapalı). Önerilen kategori yöneticinin
- * (personelin seçemediği ya da kapatılmış) ise fiş müdüre gitmez (bağlı fişin kuralı). Muhasebeci ve personel karar
+ * (personelin seçemediği ya da kapatılmış) ise fiş müdüre gitmez (bağlı fişin kuralı). Personel karar
  * vermez (`onay` yok): personel yalnız kendi yüklediğini görür (photoViewDecision). İstek karara bağlanınca kural
  * kapanır: onayda fotoğraf kayda bağlanır (türün kuralı), retde bırakılır.
  */
@@ -164,7 +164,7 @@ export async function staffLateDayOpen(day: string, db: Db | Tx = getDb(), branc
  */
 export async function canUploadPhoto(me: CurrentUser, kind: PhotoKind, day: string | null): Promise<boolean> {
   if (kind === "kontrol") return false; // kontrol listelerinin kendi yolu var
-  // Muhasebeci salt okur: fotoğraf yükleyemez (docs/ROLLER.md)
+  // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez
   if (!can(me.role, "kayit.yaz")) return false;
   const rule = uploadRule(opsLevel(me.role), kind, day, businessDate());
   if (rule === "no" || !day) return false;

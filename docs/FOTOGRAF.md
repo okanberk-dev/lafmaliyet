@@ -69,7 +69,7 @@ oranla 0–1000, görünüm, yöntem — `kagit` / `kenar` / `yazi` / `tam-kare`
 emin değilken sorulur: kâğıt yok ya da kareyi dolduruyor sanıldı, güven 0,6'nın altında, iki aday, kâğıda benzemiyor).
 `ai_calls`'a `tarama` olarak düşer; fotoğraf okumasının günlük sınırına sayılmaz, kendi sınırı var (günde 150,
 kişi başına saatte 30). Görüntü saklanmaz. Yalnız yazabilen rol sorar (`kayit.yaz`): salt okuyan rolde uç ve
-çekirdek "salt okunur" döner (403; bugün oturum açabilen salt okunur rol yok, muhasebeci 4 Aralık 2026'da kaldırıldı). Kurallar `src/lib/photo-scan.ts`, istem
+çekirdek "salt okunur" döner (403). Kurallar `src/lib/photo-scan.ts`, istem
 `src/lib/photo-read/scan-hint.ts`.
 
 ### Canlı vizör

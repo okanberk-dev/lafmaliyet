@@ -113,8 +113,8 @@ export async function GET(request: NextRequest) {
   // Kapalıysa oturum, silme isteği, sipariş ve çağrı gitmez (misafir adı, alarm, zil). Üç işaret ETag'te: seçim, kişinin
   // şubesi ya da şubenin özelliği değişince eski yanıt 304 ile onaylanmaz
   const [scope, branchRows] = await Promise.all([currentBranchScope(), listBranches()]);
-  // Saha verisi yalnız ekranı açabilene (docs/ROLLER.md): muhasebeci sahada değil, karaoke ve Siparişler ona kapalı; canlı
-  // uç da ona oturum, silme isteği, sipariş ve çağrı vermez (yanıt 200, listeler boş: kabuk bağlantı hatası göstermez).
+  // Saha verisi yalnız ekranı açabilene (docs/ROLLER.md): Karaoke'yi ya da Siparişler'i açamayan role canlı
+  // uç da oturum, silme isteği, sipariş ve çağrı vermez (yanıt 200, listeler boş: kabuk bağlantı hatası göstermez).
   // Müdürde kapsam şubesine kilitli (seçici çerezi yok sayılır)
   const karaokeHere = canOpen(me.role, "/panel/karaoke") && featureInScope("karaoke", scope, branchRows);
   const ordersHere = canOpen(me.role, "/panel/siparisler") && featureInScope("siparis", scope, branchRows);

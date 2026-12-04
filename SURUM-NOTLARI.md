@@ -11,6 +11,29 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Fiyat o an Marina'nın kendi fiyatı yapılamazsa ürün yine Marina'ya eklenir; uyarı ne olduğunu ve ne yapacağınızı söyler, İşlem geçmişine de yazılır. Çoğu durumda birkaç dakika sonra Fiyatlar › Şube fiyatı'ndaki "Bugünkü fiyatları bu şubeye sabitle" ile sabitleyebilirsiniz.
 - Panel sitedeki fiyatı kendi bildiğiyle aynı görmezse (örneğin Tuzla'nın fiyatı sitede az önce değiştiyse ya da Marina'nın sitede kendi fiyatı varsa) hiçbir fiyat yazmaz ve siteyi yeniden okur. Böylece Marina'ya eski bir fiyat ya da Marina'nın kendi fiyatının üstüne yanlış fiyat yazılmaz.
 - "Bugünkü fiyatları bu şubeye sabitle" kartındaki "Geri al" artık ürünlerin sabitlemeden önceki hâline döndüğünü söyler.
+## 0.49.4 (4 Aralık 2026)
+
+**Muhasebeci rolünden kalanlar temizlendi**
+- Muhasebeci rolü kaldırıldıktan sonra artık kimsenin görmediği salt okunur ekran parçaları silindi; Yardım ve panel asistanı muhasebeciyi hâlâ varmış gibi anlatmıyor.
+- Yönetici, müdür ve personelin gördüğü ekranlar ve yapabildikleri değişmedi.
+
+## 0.49.3 (4 Aralık 2026)
+
+**Asistanın yanıtlarında bozuk noktalama düzeldi**
+- Asil yönetim paneli asistanı yardım belgelerini özetlerken yanıtlarda boş parantez, art arda virgül ve yarım kalmış cümle parçaları görünebiliyordu; bunlar temizlendi. Teknik dosya ve adres adları yine gösterilmez, başka belgeye gönderme artık dosya adıyla değil belgenin adıyla yazılır.
+
+## 0.49.2 (4 Aralık 2026)
+
+**Açılış saatleri yalnız panelden**
+- Şube sayfasındaki Açılış saatleri kartı artık saatin tek yeri olduğunu söylüyor: saatler buradan değişir, site ve uygulama buradan alır. Sitenin kendi ayarlarındaki saat ekranı yalnız gösterir.
+- "Sitenin varsayılanına dön" düğmesi yalnız panelden girilmiş saatte görünür; Tuzla'nın saatinde yoktur (0.42.0 notunun dediği gibi her şubede geri alınamaz). Tuzla'nın saatini değiştirmek için kartta yeni saati kaydedin.
+
+## 0.49.1 (4 Aralık 2026)
+
+**Sabah e-postasında küçük düzeltme**
+- Üç ve daha çok kasası olan işletmede kasaların yalnız birkaçını gören alıcının sabah e-postasında personel belgeleri kutusu (bitecek ya da biten belgeler) artık düşmüyor.
+- Bu alıcının e-postasında konu ve başlık, gördüğü bütün şubelerin toplamını söylüyor (personel belgeleri, kontrol listeleri, onay bekleyen istekler); aynı uyarı ya da istek iki kez yazılmıyor.
+- Bugün iki kasa olduğu için görünür bir fark yok. Kullanılmayan eski tahmin kutusu da kaldırıldı.
 
 ## 0.49.0 (4 Aralık 2026)
 

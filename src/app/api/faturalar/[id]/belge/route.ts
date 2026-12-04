@@ -24,7 +24,7 @@ async function admin() {
   return me && me.role === "admin" ? me : null;
 }
 
-/** Belgeyi okuyabilen: yönetici ve muhasebeci (salt okunur; docs/ROLLER.md). Yüklemek yalnız yöneticinin */
+/** Belgeyi okuyabilen: `muhasebe.oku` (yalnız yönetici; docs/ROLLER.md). Yüklemek de yalnız yöneticinin */
 async function reader() {
   const me = await getCurrentUser();
   return me && can(me.role, "muhasebe.oku") ? me : null;
