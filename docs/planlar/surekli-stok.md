@@ -59,6 +59,27 @@
 > TL farkı sayılan FIFO tutarı − beklenen FIFO değeri; (6) "Faturaları şimdi çek" mevcut Paraşüt eşitlemesini çağırır, 2 dakikalık
 > hız sınırı. Göç 0112, yalnız ekleme.
 
+> **ST1-6 dilim 1 (5 Aralık 2026, dal `st1-6-muhur`):** ST1-6 (L) altı dilime bölündü (§18'in altındaki tablo). Bu dilimde
+> kesinleşme ve mühürün saf çekirdeği (`src/lib/stok-defteri/muhur.ts`) ve sunucu işlemi (`src/server/stok-defteri-muhur.ts`:
+> `sealLedgerPeriod`, `finalizeLedgerOpening`, `loadSealedPeriod`) ile yöneticinin `sealStockLedger` eylemi yazıldı; ekran düğmesi ve
+> günlük iş adımı yok (dilim 2), kullanıcıya görünen bir şey değişmedi, göç yok (tablolar 0110'dan). Kararlar: (1) kesinleşme
+> günü `COUNT_GRACE_DAYS + 1` = ertesi ayın 11'i, iş günü kuralıyla (05:00); Dönem kapanışı ve yöneticinin mührü öne alır.
+> (2) Dönemi kapatan sayım açılıştan sonraki ilk TAM ay sonu sayımıdır ve **ayı bitmiş** olmalıdır (iş gününün ayından önce):
+> yöneticinin mührü de süren ayı kapatamaz (son günün satışı gelmeden dönem donmasın). (3) Sayım farkı dönemin son günü, o
+> günün **bütün hareketlerinden sonra** yürür (`orderMoves`'ta en son; §10.2 "dönem sonundaki bakiye"; §5.1'in "giriş önce"
+> kuralı sabah gelen mal içindir); açık dönemde sayım farkı hiç üretilmediği için açık dönemin sırası değişmedi. (4) Fazlanın
+> "son alış fiyatı" ST1-4'ün tanımıdır (`withEntryCosts`: kendisinden önceki en yeni girişin birim maliyeti, yoksa ay sonu
+> fiyatı); dönem eksiyle kapanıyorsa artı fark önce eksiği kapatır ve eksik parça o fiyata döner (§5.3); özetteki fark değeri
+> = kapanış − beklenen (yeniden değerleme dahil). (5) Başlangıç sayımında olmayan malzemeye fark yazılmaz (ST1-2'nin "izlenmez"
+> kuralı), özette "izlenmeyen" listelenir; kapanış sayımında boş kalan kaleme fark yazılmaz, kapanış değeri "değerleme
+> farkı"na düşer; yeniden sayılmalı kaleme fark yazılmaz. (6) Mühür dönemin açılışını (dondurulmadıysa o anki hâliyle) ve yeni
+> dönemin açılışını (kapanış sayımının şube kipindeki FIFO katmanları) `opening_layers`'a yazar; ilk dönemin açılışı ayrıca 11
+> Aralık'ta `finalizeLedgerOpening` ile dondurulabilir (çağıran günlük iş dilim 2'de; o gelene dek açılış mühürde donar).
+> (7) Saklanan hareketler gün + malzeme + tür + kaynak başına bir satır; başlangıç katmanları da (`baslangic`) saklanır.
+> Güvence testleri: `tests/stok-defteri-muhur.test.ts` (saf, §16 test 6–7) ve `tests/stok-defteri-muhur-db.test.ts` (mühürlü
+> rakam sonradan değişmez; öncesi değişmez; Tuzla ve Marina ayrı; tekrar ve eşzamanlı mühür tek yazar; Marina'nın Tahmini
+> stok'u değişmez).
+
 ## 0. Sahibe kısa özet
 
 - Her şube **kendi başlangıç sayımıyla** açılır: Aralık başında girilen **Kasım 2026 ay sonu sayımı** (iki şube de
@@ -710,6 +731,18 @@ ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen m
 | ST1-7 | **Asistan**: salt okur araçlar ("stok ne durumda", "X'ten ne kadar kaldı", bekleyenler); AS1 kataloğuna onaylı "mal girişi" işlemi | S–M | ST1-5; işlem kısmı AS1 altyapısı | Yetki kullanıcınınki; personele TL yok |
 | ST1-8 | (öneri) **Ara sayım**: tarihli, kısmi sayım (birkaç kritik kalem); dönemi kapatmaz, o kalemin farkını yazar ve yeni katman tabanı olur; ay içi başlangıç | M | ST1-6 | Ay sonu sayımı ve Stok sayımı tutarı değişmez |
 | ST1-9 | (seçenek) Şube görünümünde mal maliyeti defterden, hesap kuralı sürümüyle | M | EX1 PR 8, ölçüm, sahip onayı | §12.3 |
+
+**ST1-6'nın dilimleri (5 Aralık 2026).** Her biri ayrı PR, ayrı birleşebilir; hepsi Aralık 2026 sonu sayımının kesinleştiği
+11 Ocak 2027'den önce (dilim 2 tercihen 11 Aralık'tan önce: ilk dönemin açılışı o gün donar).
+
+| Dilim | Kapsam | Boyut | Bağımlılık | Göç | Bağımsız inceleme |
+| --- | --- | --- | --- | --- | --- |
+| 6-1 | Kesinleşme kuralı; mühür çekirdeği (sayım farkı, özet, yeni açılış); mühür ve açılış dondurma (tek işlem, tekrar güvenli); `sealStockLedger` eylemi (düğmesiz); testler | M | ST1-5 | Yok | Evet (stok değeri) |
+| 6-2 | Günlük işte kesinleşme adımı (açılışı dondur + mühür, şube başına, `otomatik`; iş sağlığı satırı); Eldeki stok'ta **Dönemi mühürle** düğmesi ve onay penceresi; mühürlü dönemin notu | S–M | 6-1 | Yok | Evet (kendiliğinden yazım) |
+| 6-3 | **Yeniden mühürle** ve "Sayım mühürden sonra değişti" (§10.1); mühürlü dönemi koruyan tetik (`stock_ledger_moves` yalnız ekleme, mühürlü satırın özeti ve açılışı yalnız yeniden mühürle yolundan); mal girişi ve transfer yazımının defter kilidini alması (mühürle yarış) | M | 6-1 | Evet (tetik, yalnız ekleme) | Evet (kapalı ay, stok değeri) |
+| 6-4 | Raporlar › **Stok farkı** (§10.3; mühürlü dönem özetten, açık dönem geçici) ve Stok sayımı'nda "Beklenenle karşılaştır" (§11.4); personel sızıntı taraması | M | 6-1 (6-2 ile paralel) | Yok | Evet (K9, roller) |
+| 6-5 | **Mutabakat kartı** (§12.2) ve mühürlü dönem seçicisi, kayıttan hareket geçmişi (§11.2) | M | 6-4 | Yok | Evet (Gelir-gider okunur) |
+| 6-6 | Geç faturanın mühürlü döneme göre bilgi satırı (§8.3); transferde karşı şubenin mühürlü dönemi: maliyet kayıttan, yazım reddi (§9.3) | S | 6-1 | Yok | Evet (transfer maliyeti) |
 
 Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal, YAPILACAKLAR.md ve
 docs/planlar/DEVAM.md'de kendi satırı; kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok
