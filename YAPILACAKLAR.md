@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 14: Aylık Alımlar iç denetimi onarıldı** (4 Aralık; dal `ex1-pr14-alimlar-denetim`; rakam değişmez, sürüm artmaz): denetim
+  fark satırı yuvarlanmadan önce ham tutarla; motorun mal alımı − mal kategorilerinin faturaları, kalem kalem sınıflandırmanın
+  (`goodsPart`) beklenen farkıyla açıklanmıyorsa Mal maliyeti hücresine not; fark satırının notunda ham tutar.
 - **EX1 PR 6: tek kaynak, bit düzeyinde aynı** (4 Aralık; dal `ex1-pr6-tek-kaynak`; rakam değişmez, sürüm artmaz): birim ekonomi
   `engine.ts › priceEconomics` (priceProduct, toplu fiyat, şube fiyatı ve asistanın fiyat önizlemesi bunu çağırır), Gelir-gider
   yıl toplamı `pnlYearValue` + `NO_YEAR_TOTAL` (ekran ve çalışma kitabı aynı işlev), fatura kaynağı `INVOICE_SOURCES` /

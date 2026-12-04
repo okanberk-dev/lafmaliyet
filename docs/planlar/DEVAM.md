@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 14 (4 Aralık 2026): Aylık Alımlar iç denetimi (dal ex1-pr14-alimlar-denetim)
+
+Plan `ex1-plan.md` §3 PR 14. Eski denetim (`|panel − goodsVal| ≥ 0,01`) cebirsel olarak hiç tetiklenmiyordu. Yeni: `rawGap` (motor −
+mal kategorilerinin faturaları, ham) ile `expectedGap` (aynı faturaların `goodsPart − mal kategorisindeki net`) karşılaştırılır.
+Negatif test motoru bilerek bozar (`tests/ex1-alimlar-denetim.test.ts`). Sırada EX1 PR 15, 16, en son 11d.
 ## EX1 PR 6 (4 Aralık 2026): tek kaynak, bit düzeyinde aynı (dal ex1-pr6-tek-kaynak)
 
 Plan `~/Downloads/lafmaliyet-ekler/ex1-plan.md` §3 PR 6. Rakam değişmez: eski kopyaların formülleri
