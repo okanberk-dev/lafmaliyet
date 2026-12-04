@@ -356,7 +356,8 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
   yazar (bağsız üründe taban sitenin fiyatı değildir). Ürün sonradan siteye bağlanırsa anı gelmemiş satırları silinir,
   yürürlüktekiler geçmişte kalır (Fiyatlar › Geçmiş; sitenin eşitlemesi onları hiçbir yolda ezmez ya da silmez) ve bağlı
   ürünün fiyatına karışmaz: sitenin aynı andaki şube fiyatı satırı bir milisaniye sonrasına yazılır, bağlı ürünün fiyatı
-  odur ([ASILPOS.md › Sitenin kopyasının aynası](ASILPOS.md#sitenin-kopyasının-aynası-geç-marina-b-ve-c-2-aralık-2026)). [SUBE.md](SUBE.md) › Hangi şubede satılacak.
+  odur. Başka şubede satılan bağsız ürün bir şubeye eklenince o şubenin bugünkü fiyatı kendiliğinden kendi satırına
+  yazılır (P5-Ş1; Kim "Ad (şubeye eklenirken)", fiyat değişmez; [SUBE.md](SUBE.md) › Hangi şubede satılacak) ([ASILPOS.md › Sitenin kopyasının aynası](ASILPOS.md#sitenin-kopyasının-aynası-geç-marina-b-ve-c-2-aralık-2026)). [SUBE.md](SUBE.md) › Hangi şubede satılacak.
 - **Eski fiyattan satılanlar** (`?sekme=eski`): şubenin fiyat değişiklikleri, boy boy (yalnız değişen boy), durumuyla;
   altında son 90 günde o gün geçerli fiyattan farklı liste fiyatıyla satılanlar (gün, kalem, satılan, olması gereken,
   adet, fark). Tuzla'da değişiklikler Tuzla satırları ve tabanın değişiklikleridir (Hemen, Toplu değiştir, siteden;

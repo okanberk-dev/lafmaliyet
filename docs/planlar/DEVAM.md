@@ -9,6 +9,17 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## P5-Ş1: başka şubeye eklerken fiyat şube satırına (4 Aralık 2026; dal p5-s1-sube-fiyati, 0.48.0)
+
+`kasa-guncelleme-kucukler`'in üstünde. #319 "P10 fiyat bağı kuralı bunu karşılıyor" demişti: bağlı üründe doğru (Tuzla satmazken
+ekleme öbür şubelerin kendi fiyatını ister), ama **bağsız üründe** kural yoktu: başka şubede satılan bağsız ürünü bir şubeye eklemek
+(`setSaleItemBranches`: Satıldığı şubeler, Menüde "Bu şubede satılsın", yeni boyun var olan kaleme girmesi) şubeyi tabana bağlıyordu;
+GEÇİŞ Tuzla'dan sonra Tuzla'nın panel ürünleri böyle çoğalacaktı. Şimdi `pinOpenedBranches` aynı işlemde açılan şubeye `pinRow` satırı
+yazar (an eklemenin anı, `source = 'panel'`, Kim `pinOnAddActor`); ilk şubeye ve kendi fiyatı olan şubeye yazmaz. Siteye istek yok,
+fiyat değişmez. Eylem `pinned` döner (bildirim, işlem geçmişi). Bağlı üründe Tuzla satarken eklenen şubenin kendiliğinden
+sabitlenmesi bilerek yapılmadı (siteye şube fiyatı yazımı olurdu); yolu Fiyatlar › Şube fiyatı › Sabitleme. Test
+`tests/hangi-subede-db.test.ts` (P5-Ş1), sonuç biçimi `urun-karti-menu-db`.
+
 ## #358/#359 incelemesinin küçükleri (4 Aralık 2026; dal kasa-guncelleme-kucukler, 0.47.0)
 
 main'den (0.46.0 başka oturumda). Saf `src/lib/asilpos/kasa-guncelleme.ts`: `kurulumlariEsle` (şube başına en son görülen güncel,

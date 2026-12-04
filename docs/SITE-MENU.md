@@ -274,6 +274,10 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
   - **Tuzla satmazken şube ekleme** (Tuzla'ya geri koyma, Marina'ya özel kaleme Tuzla, Marina'ya özel kaleme başka şube)
     satışta olan her öbür şubenin kendi geçerli fiyatı varken yapılır; yoksa aynı yönlendirme ("… sonra Tuzla menüsüne
     ekleyin"). Hiç satılmayan kaleme (şubesiz) ekleme serbest.
+  - **Bağsız üründe** (panelde) bu kural yok, gerek de yok: başka şubede satılan bağsız ürünü bir şubeye eklemek o
+    şubenin bugünkü fiyatını kendi satırına yazar (P5-Ş1, [SUBE.md](SUBE.md) › Hangi şubede satılacak); şubeler tabana
+    bağlanmaz. Bağlı üründe Tuzla satarken eklenen şubenin sabitlenmesi bilerek kendiliğinden değil (siteye yazım):
+    Fiyatlar › Şube fiyatı › Sabitleme.
   - **Şube fiyatı** (Fiyatlar › Şube fiyatı) yazımı hep o şubenin kendi satırına gider, tabanı değiştirmez; Marina'ya
     özel kalemde de Marina'nın kendi fiyatı yazılır (Tuzla'ya eklemenin ön koşulu; eski "yalnız Marina'da satılıyor:
     fiyatı taban" reddi kalktı). Reddedilen tek yazım: Tuzla satmazken bu şube tabana dönecek (Taban fiyata dön, L'si
