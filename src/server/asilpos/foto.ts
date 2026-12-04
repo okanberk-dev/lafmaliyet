@@ -449,7 +449,7 @@ export async function asilposPhotoState(db: DB, date: string, branchId: string, 
  * Banka POS'una yazar. Yalnız otomatik raporda ve alan boşken; önceki sürüm geçmişe, gönderen yönetici olur (elle düzeltilen
  * alan: sonraki otomatik değer ezmez). Sayan değişmez. Karşılaştırma ve eksikler yenilenir
  */
-export async function setAsilposBankPosCore(db: DB, me: CashActor, input: { date: string; branchId: string; amount: number }, now = new Date()): Promise<void> {
+export async function setAsilposBankPosCore(db: DB | CashTx, me: CashActor, input: { date: string; branchId: string; amount: number }, now = new Date()): Promise<void> {
   if (me.role !== "admin") throw new UserError("Banka POS'u yalnız yönetici yazar");
   const { date, branchId, amount } = input;
   await db.transaction(async (tx) => {

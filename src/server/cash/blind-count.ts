@@ -88,7 +88,7 @@ export interface LockInput {
  * sayım varsa ya da rapor zaten girilmişse neden zorunlu. Aynı tutar yeniden kilitlenmez (satır eklenmez). Raporun yazım
  * kilidiyle aynı gün kilidi (kasa-gec) altında. Döner: formun kilidi
  */
-export async function lockCashCountCore(db: DB, me: CountActor, input: LockInput, now = new Date()): Promise<BlindCountLock> {
+export async function lockCashCountCore(db: DB | Tx, me: CountActor, input: LockInput, now = new Date()): Promise<BlindCountLock> {
   const { date, branchId } = input;
   const amount = kurus(input.amount);
   return db.transaction(async (tx) => {

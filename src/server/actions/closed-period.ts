@@ -8,7 +8,7 @@ import { businessDate } from "@/lib/cash-report";
 import { closeRefusal, monthTitle, periodStateOf } from "@/lib/closed-period";
 import { dateTR } from "@/lib/format";
 import { requireAdmin } from "@/server/auth/dal";
-import { loadClosedPeriods, periodCheckOf, saveClosedPeriods } from "@/server/closed-period";
+import { loadClosedPeriods, lockClosedPeriodsForChange, periodCheckOf, saveClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 
 import { logActivity } from "./log";
@@ -24,6 +24,7 @@ export async function closePeriod(month: string) {
     const m = zMonth.parse(month);
     const db = getDb();
     const done = await db.transaction(async (tx) => {
+      await lockClosedPeriodsForChange(tx);
       const p = await loadClosedPeriods(tx);
       const refusal = closeRefusal(m, businessDate(), p);
       if (refusal) throw new UserError(refusal);
@@ -48,6 +49,7 @@ export async function reopenPeriod(month: string, reason: string) {
     const why = z.string().trim().min(3, "Neden açtığınızı kısaca yazın").max(300, "Gerekçe çok uzun").parse(reason);
     const db = getDb();
     await db.transaction(async (tx) => {
+      await lockClosedPeriodsForChange(tx);
       const p = await loadClosedPeriods(tx);
       if (!p.months[m]) throw new UserError(`${monthTitle(m)} zaten açık; sayfayı yenileyin`);
       const months = { ...p.months };
@@ -79,6 +81,7 @@ export async function decideHeldRecord(input: z.input<typeof decisionInput>) {
     const db = getDb();
     const today = businessDate();
     const out = await db.transaction(async (tx) => {
+      await lockClosedPeriodsForChange(tx);
       const p = await loadClosedPeriods(tx);
       const [row] =
         d.kind === "invoice"

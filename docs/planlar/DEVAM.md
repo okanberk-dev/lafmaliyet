@@ -9,6 +9,18 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L7 ve L5 küçükleri (4 Aralık 2026; dal l7-l5-kucukler)
+
+#340'ın (ai1-ozet-kucukler) dalından. `src/server/closed-period.ts`: `assertMonthOpen(tx, ay)` artık işlem ister; önce
+`pg_advisory_xact_lock_shared(hashtext('donem.kapali'))`, sonra kapalı ayları okur. `closePeriod`, `reopenPeriod`, `decideHeldRecord`
+`lockClosedPeriodsForChange` ile özel kilidi alır. Bütün panel yolları (sayım, ek kalemler, kalanları 0 say ve geri alma, Satışlar'ın
+ay bilgisi / satırları / eşleştirmeleri / ürün açma, kasa raporu yazma-silme-sayım-banka POS-ÖKC, kasa istekleri ve onayı, kapalı gün
+bildirimi / işareti / onayı, özel gün ve ileri tarihli kapalı gün) kilidi yazımla aynı işlemde alır; işlemsiz yazımlar işleme alındı
+(ay satırı açma dahil). Kasa çekirdekleri (`saveCashReport`, `lockCashCountCore`, `proposeCash*`, `proposeLateReport`,
+`reviewCashRequestCore`, `clearOkcCumulativeCore`, `setAsilposBankPosCore`, kapalı gün çekirdekleri) `DB | Tx` alır; kendi işlemleri
+savepoint olur. Kasanın imzalı gün paketi kilide bağlı değil (değişmedi). L5: personel dalında bildirim yokken `<span
+id="kapali-gunler">`. Sürüm 0.37.2.
+
 ## L5 (4 Aralık 2026): Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda (dal l5-ozel-gunler-kaldir)
 
 KALANLAR §4.7 L5; sürüm 0.33.0; göç yok, hiçbir satır silinmedi. Menüden (kenar çubuğu, palet, alt menü, yetki tablosu)

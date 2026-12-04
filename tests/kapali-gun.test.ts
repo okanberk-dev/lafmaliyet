@@ -391,7 +391,8 @@ test("kaynak: Kapalı gün bildirimlerim Kasa raporu'nda (personel), prop'larda 
   }
   // Liste personelin dalında, kendi bildirimleriyle (yönetici dalı okumaz); kart yalnız bildirim varken
   assert.match(page, /admin \? Promise\.resolve\(\[\]\) : ownClosedRequests\(user\),/);
-  assert.match(page, /\{closedMine\.length \? <ClosedRequestsCard closed=\{closedMine\} \/> : null\}/);
+  // Bildirim yokken de çapa (#kapali-gunler) personelin ekranında: eski adres ve bağlantılar boşa düşmez
+  assert.match(page, /\{closedMine\.length \? <ClosedRequestsCard closed=\{closedMine\} \/> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" \/>\}/);
   assert.match(client, /<Card id="kapali-gunler"/);
   assert.match(client, /title="Kapalı gün bildirimlerim"/);
   // Eski adres yönlenir (sayfa ve proxy); ekranın bileşenleri kalktı
@@ -418,7 +419,9 @@ test("kaynak: ileri tarihli kapalı günler (L5) Kasa raporu'nda; yetki markClos
   assert.match(save, /await logActivity\(me, "Kapalı gün eklendi"/);
   // Silme: bitmemiş satır; bütün şubelerin satırı yalnız yöneticinin, şubenin satırı kilitli hesapta yalnız kendi şubesi
   const del = body("deleteClosedDayAhead").slice(0, 2500);
-  assert.match(del, /if \(!closedRangeEditable\(row, today\)\) throw new UserError\(CLOSED_AHEAD_TEXT\.ended\);\s*\/\/[^\n]*\n\s*await assertMonthOpen\(row\.dateFrom\);/);
+  assert.match(del, /if \(!closedRangeEditable\(row, today\)\) throw new UserError\(CLOSED_AHEAD_TEXT\.ended\);/);
+  // Kapalı ay kilidi silmeyle aynı işlemde (silinen satırın ilk günüyle)
+  assert.match(del, /if \(!g\) throw new UserError\("Kapalı gün bulunamadı \(sayfayı yenileyin\)"\);\s*(\/\/[^\n]*\n\s*)+await assertMonthOpen\(tx, g\.dateFrom\);/);
   assert.match(del, /if \(me\.role !== "admin"\) throw new UserError\(CLOSED_AHEAD_TEXT\.sharedAdminOnly\);/);
   assert.match(del, /const refusal = await staffBranchRefusal\(me, row\.branchId\);/);
   assert.match(del, /await revokeClosedRequests\(tx, g\.id, "Yönetici kapalı işaretini kaldırdı"\);/);

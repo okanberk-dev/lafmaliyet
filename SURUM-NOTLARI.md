@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.37.2 (4 Aralık 2026)
+
+**Dönem kapanışı ve kapalı günler: küçük düzeltmeler**
+- Bir ay kapatılırken aynı anda o aya yapılan kayıt (sayım, satış, kasa raporu, kapalı gün) artık arada kalmaz: ya kapanıştan önce yazılır ve kapanışa girer, ya da kapanıştan sonra gelir ve "dönem kapalı" diye reddedilir.
+- Personel kapalı gün bildirmemiş olsa da eski "Özel günler" bağlantısı ve yardımdaki bağlantı Kasa raporu'nda doğru yere iner.
+
 ## 0.37.1 (4 Aralık 2026)
 
 **İçgörülerin günlük özeti: küçük düzeltmeler**

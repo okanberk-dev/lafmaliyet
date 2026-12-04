@@ -23,6 +23,9 @@ import { schema as s, type DB } from "@/server/db";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, type Actor, type StaffRequestRow } from "@/server/staff-requests/core";
 import { UserError } from "@/server/user-error";
 
+/** Açık bir veritabanı işlemi (panelin eylemi kapalı ay kilidini aynı işlemde alıp çekirdeği onunla çağırır) */
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
 /*
  * "Kafe kapalıydı" bildirimi ve kararı (plan docs/planlar/personel-yetki.md §2.9; docs/KASA-RAPORU.md › Kafe
  * kapalıydı). Personel yalnız dün için, panelde o güne ait hiçbir iz yokken bildirir; yönetici kanıtı yeniden saydırarak
@@ -46,7 +49,7 @@ const lockDay = lockClosedDay;
  * yok, kişinin son 30 günde 3'ten az bildirimi var ve panelde o güne ait iz yok (kasa raporu, kasadan çıkan, zayi,
  * kontrol listesi, karaoke, personelin işlem geçmişi, Z no boşluğu).
  */
-export async function proposeClosedDay(db: DB, me: Actor, input: { date: string; reason: string | null; clientKey: string | null }, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; payload: ClosedDayPayloadT }> {
+export async function proposeClosedDay(db: DB | Tx, me: Actor, input: { date: string; reason: string | null; clientKey: string | null }, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; payload: ClosedDayPayloadT }> {
   if (me.role === "admin") throw new UserError(CLOSED_TEXT.adminOnly);
   if (input.date !== addDays(businessDate(now), -1)) throw new UserError(CLOSED_TEXT.onlyYesterday);
   const reason = input.reason?.trim() || null;
@@ -87,7 +90,7 @@ export async function proposeClosedDay(db: DB, me: Actor, input: { date: string;
  * ret. Kapalı satırı onaylayan yöneticinin adıyla yazılır. Not bütün personele görünür.
  */
 export async function reviewClosedDayCore(
-  db: DB,
+  db: DB | Tx,
   me: Actor,
   input: { id: number; seenVersion: number; decision: "approve" | "reject"; note: string | null; site?: ClosedEvidence["site"] },
   now = new Date(),
@@ -116,7 +119,7 @@ export async function reviewClosedDayCore(
  * olmamalı, gün ileri olmamalı. Kanıt engellemez (pencerede uyarıdır). Şubenin aynı günkü bekleyen bildirimleri
  * onaylanmış olur. Öteki şubenin raporu engel değildir (o şube açıktı, bu şube kapalı olabilir).
  */
-export async function markClosedDayCore(db: DB, me: Actor, input: { date: string; note: string | null }, now = new Date()): Promise<{ id: number; created: boolean; approved: number[] }> {
+export async function markClosedDayCore(db: DB | Tx, me: Actor, input: { date: string; note: string | null }, now = new Date()): Promise<{ id: number; created: boolean; approved: number[] }> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   if (input.date > businessDate(now)) throw new UserError(CLOSED_TEXT.future);
   return db.transaction(async (tx) => {

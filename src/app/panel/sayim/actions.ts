@@ -64,7 +64,6 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
     // Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (sayim/logic.ts staffCountIssue)
     const monthIssue = staffCountIssue(me.role, m);
     if (monthIssue) throw new UserError(monthIssue);
-    await assertMonthOpen(m);
     const data = z
       .array(z.object({ name: zText("Kalem adı", 120), unit: zText("Birim", 20), qty: z.number().finite().min(0, "Miktar negatif olamaz") }))
       .max(100)
@@ -79,6 +78,8 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
       // şube-ayrımı: alan.stok_degeri
       const prefer = (await areaScope("stok_degeri")) === sube ? sube : null;
       const { saved, changed } = await db.transaction(async (tx) => {
+        // Kapalı aya yazılmaz (L7); kilit yazımla aynı işlemde
+        await assertMonthOpen(tx, m);
         // Aynı anda tek kayıt; formun gördüğü liste değiştiyse yazılmaz (yöneticinin kaydıyla aynı kapı)
         const existing = await lockExtras(tx, m, sube, b);
         // Fiyat geçmişi bütün şubelerden; şube kipinde şubenin kendi son fiyatı önce, yoksa öbür şubenin

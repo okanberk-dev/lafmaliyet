@@ -535,7 +535,7 @@ export async function okcServerColumns(tx: CashTx, row: CashReportRow): Promise<
  * bir önceki saklanan kümülatife bağlanır. Raporun sürümü ve gönderim anı değişmez (personelin yazdığı alan değil),
  * işlem geçmişine düşer (aynı işlemde). Yalnız yönetici
  */
-export async function clearOkcCumulativeCore(db: DB, me: CashActor, reportId: number): Promise<{ date: string; cumTotal: number | null; cumVat: number | null }> {
+export async function clearOkcCumulativeCore(db: DB | CashTx, me: CashActor, reportId: number): Promise<{ date: string; cumTotal: number | null; cumVat: number | null }> {
   if (me.role !== "admin") throw new UserError("Kümülatifi yalnız yönetici temizler");
   return db.transaction(async (tx) => {
     const [row] = await tx.select().from(s.cashReports).where(eq(s.cashReports.id, reportId)).for("update").limit(1);
@@ -569,7 +569,7 @@ export type SaveResult =
  * rapor olur: hiçbir şey yazılmaz, "needsApproval" (kasa-gec) döner, form geç rapora geçer (src/server/cash/late.ts).
  * Yeni rapor aynı günün bekleyen geç rapor isteklerini kapatır ("Yönetici günü kendisi girdi"; fotoğrafları 30 gün).
  */
-export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, now = new Date()): Promise<SaveResult> {
+export async function saveCashReport(db: DB | CashTx, me: CashActor, input: ReportInput, now = new Date()): Promise<SaveResult> {
   const { revision, photos, countedBy, handedTo, ...form } = input;
   // Raporun şubesi: formun gösterdiği kasa (docs/SUBE.md › Yazarken hangi şube). submitCashReport formun kasasını
   // doğrular ve bunu onun kapsamında çağırır (formTillBranch, withBranchScope): gönderim anındaki çerez başka sekmede

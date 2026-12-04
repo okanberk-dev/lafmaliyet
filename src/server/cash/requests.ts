@@ -69,7 +69,7 @@ export interface CorrectionInput {
  * (teslim ≤ sayılan, sayan, açılış devirle tutmuyorsa neden: not boşsa neden nota kopyalanır). Rapor satırı
  * kilitlenir: aynı anda verilen onayla sıraya girer.
  */
-export async function proposeCashCorrection(db: DB, me: CashActor, input: CorrectionInput, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; changes: FieldChange[] }> {
+export async function proposeCashCorrection(db: DB | CashTx, me: CashActor, input: CorrectionInput, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; changes: FieldChange[] }> {
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   const date = input.date;
   const data: CashReportFields = { ...input.fields, date };
@@ -123,7 +123,7 @@ export async function proposeCashCorrection(db: DB, me: CashActor, input: Correc
 
 /** Silme isteği açar (ya da kişinin bekleyen silme isteğini günceller): personelin açabildiği rapor (bugün ve dün) */
 export async function proposeCashDelete(
-  db: DB,
+  db: DB | CashTx,
   me: CashActor,
   input: { date: string; baseRevision: number; message: string; clientKey: string | null },
   now = new Date(),
@@ -250,7 +250,7 @@ async function lockSubject(tx: CashTx, row: StaffRequestRow): Promise<void> {
  * aynı günün öteki bekleyen düzeltmeleri kapanır; silme onayı raporu siler, aynı günün öteki istekleri kapanır. Ret
  * yalnız durum ve not yazar. "Kapat": öneri raporu artık değiştirmiyorsa. Geç rapor (kasa-gec) src/server/cash/late.ts.
  */
-export async function reviewCashRequestCore(db: DB, me: CashActor, input: ReviewInput, now = new Date()): Promise<ReviewOutcome> {
+export async function reviewCashRequestCore(db: DB | CashTx, me: CashActor, input: ReviewInput, now = new Date()): Promise<ReviewOutcome> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
     // Kilit sırası isteği açan yolla aynı: önce raporun satırı (düzeltme, silme) ya da günün kilidi (geç rapor), sonra istek

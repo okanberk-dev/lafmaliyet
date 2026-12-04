@@ -449,7 +449,7 @@ test("varsayılan alıcılar ortamdan: ayrıştırılır, yoksa boş", () => {
 
 test("yetki: personel bugünü ve dünü gönderir, silme ve ayarlar yöneticinin; varsayılan alıcılar", () => {
   const src = readFileSync(join(process.cwd(), "src/server/actions/cash-report.ts"), "utf8");
-  assert.match(src, /export async function submitCashReport[\s\S]*?requireCan\("kayit\.yaz"\)[\s\S]*?saveCashReport\(getDb\(\), asActor\(me, opsLevel\(me\.role\)\), data\)/);
+  assert.match(src, /export async function submitCashReport[\s\S]*?requireCan\("kayit\.yaz"\)[\s\S]*?saveCashReport\(tx, asActor\(me, opsLevel\(me\.role\)\), data\)/);
   // Yazım yolu ayrı (sunucu eylemi olmayan) modülde: personel kuralı ve sürüm denetimi orada
   const store = readFileSync(join(process.cwd(), "src/server/cash/report-store.ts"), "utf8");
   assert.match(store, /export async function saveCashReport[\s\S]*?me\.role !== "admin" && !staffCanReport\(data\.date, now\)/);

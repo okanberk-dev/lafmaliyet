@@ -90,12 +90,77 @@ describe("dönem kapanışı: kapalı aya panel yazımı", { skip: !SERVER_URL &
     assert.equal((await stock.saveStockCounts(CLOSED, [{ ingredientId, qty: 3 }], "tuzla")).ok, true);
   });
 
+  test("yarış: açık yazım bitmeden ay kapanmaz; kapanış sürerken başlayan yazım kapanmış ayı görür", async () => {
+    const period = await import("../src/server/closed-period");
+    const periodActions = await import("../src/server/actions/closed-period");
+    const tick = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // 1) Yazım kilidi aldı (ay açık), henüz yazmadı: kapanış bekler, yazım biter, sonra kapanır
+    const RACE = "2026-09";
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let checked!: () => void;
+    const passed = new Promise<void>((r) => (checked = r));
+    const writer = db.transaction(async (tx) => {
+      await period.assertMonthOpen(tx, RACE);
+      checked();
+      await gate;
+      await tx.insert(s.months).values({ month: RACE, branchId: "tuzla" }).onConflictDoNothing();
+    });
+    await passed;
+    let closedAt = 0;
+    const closing = periodActions.closePeriod(RACE).then((r) => ((closedAt = Date.now()), r));
+    await tick(300);
+    const waited = closedAt === 0;
+    const wroteAt = Date.now();
+    // Kilit yoksa da açık işlem bırakılır (test asılı kalmasın)
+    release();
+    await writer.catch(() => {});
+    assert.ok(waited, "kapanış açık yazımı bekler");
+    const closed = await closing;
+    assert.equal(closed.ok, true, JSON.stringify(closed));
+    assert.ok(closedAt >= wroteAt, "kapanış yazımdan sonra");
+    assert.equal((await db.select().from(s.months).where(eq(s.months.month, RACE))).length, 1, "yazım geçti");
+
+    // 2) Kapanış kilidi aldı, ayı kapattı, henüz bitmedi: o sırada başlayan sayım bekler ve kapanmış ayı görüp reddedilir
+    const RACE2 = "2026-08";
+    let release2!: () => void;
+    const gate2 = new Promise<void>((r) => (release2 = r));
+    let locked!: () => void;
+    const holding = new Promise<void>((r) => (locked = r));
+    const closer = db.transaction(async (tx) => {
+      await period.lockClosedPeriodsForChange(tx);
+      const p = await period.loadClosedPeriods(tx);
+      await period.saveClosedPeriods(tx, { months: { ...p.months, [RACE2]: { at: new Date().toISOString(), by: "Okan" } } });
+      locked();
+      await gate2;
+    });
+    await holding;
+    let doneAt = 0;
+    const counting = stock.saveStockCounts(RACE2, [{ ingredientId, qty: 7 }], "tuzla").then((r) => ((doneAt = Date.now()), r));
+    await tick(300);
+    const waited2 = doneAt === 0;
+    release2();
+    await closer;
+    assert.ok(waited2, "sayım süren kapanışı bekler");
+    const r = await counting;
+    assert.ok(!r.ok && /Ağustos 2026 dönemi kapalı/.test(r.error ?? ""), JSON.stringify(r));
+    assert.equal((await db.select().from(s.stockCounts).where(eq(s.stockCounts.month, RACE2))).length, 0, "kapanmış aya sayım yazılmadı");
+    assert.equal((await db.select().from(s.months).where(eq(s.months.month, RACE2))).length, 0, "ay satırı da açılmadı");
+  });
+
   test("kaynak: kilit panel eylemlerinde; kasanın imzalı gün paketi ucu kilide bağlı değil", () => {
     const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-    for (const f of ["src/server/actions/stock.ts", "src/server/actions/sales.ts", "src/server/actions/cash-report.ts", "src/server/actions/closed-days.ts", "src/server/actions/cash-requests.ts", "src/app/panel/sayim/actions.ts", "src/server/actions/stok-defteri.ts"]) assert.match(read(f), /await assertMonthOpen\(/, f);
+    // Kilit yazımın kendi işleminde (ilk argüman işlem; tip de bunu ister): okuma ile yazım arasında ay kapanamaz
+    for (const f of ["src/server/actions/stock.ts", "src/server/actions/sales.ts", "src/server/actions/cash-report.ts", "src/server/actions/closed-days.ts", "src/server/actions/cash-requests.ts", "src/app/panel/sayim/actions.ts", "src/server/actions/stok-defteri.ts", "src/server/actions/special-days.ts"]) {
+      const src = read(f);
+      assert.match(src, /await assertMonthOpen\(tx, /, f);
+      assert.doesNotMatch(src, /assertMonthOpen\((?!tx, )/, f);
+    }
+    // Ayı kapatan, açan ve kapalı aya karar yazan işlem özel kilidi alır
+    assert.equal(read("src/server/actions/closed-period.ts").match(/await lockClosedPeriodsForChange\(tx\);\n\s*const p = await loadClosedPeriods\(tx\);/g)?.length, 3);
     // Satışlar'dan ürün açma ve kasa isteklerinin her yolu kilitli (bağımsız inceleme, 4 Aralık)
     const salesSrc = read("src/server/actions/sales.ts");
-    for (const fn of ["createProductForSalesLine", "openSiteProductForSalesLine"]) assert.match(salesSrc.slice(salesSrc.indexOf(`function ${fn}`), salesSrc.indexOf(`function ${fn}`) + 600), /assertMonthOpen\(data\.month\)/, fn);
+    for (const fn of ["createProductForSalesLine", "openSiteProductForSalesLine"]) assert.match(salesSrc.slice(salesSrc.indexOf(`function ${fn}`), salesSrc.indexOf(`function ${fn}`) + 1500), /assertMonthOpen\(tx, data\.month\)/, fn);
     const reqSrc = read("src/server/actions/cash-requests.ts");
     assert.equal(reqSrc.match(/await assertMonthOpen\(/g)?.length, 4, "üç öneri ve onay");
     assert.doesNotMatch(read("src/app/api/pos/gun/route.ts"), /assertMonthOpen|assertPeriodOpen/);

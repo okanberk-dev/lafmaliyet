@@ -87,6 +87,13 @@ kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı
 kasa kapalı aya düşen günü yine gönderir ve panel kaydeder (eski sürüm kasalar da kopmaz). Kodda tek yardımcı:
 `src/server/closed-period.ts › assertMonthOpen`; test `tests/donem-kapanisi-genis-db.test.ts`.
 
+**Kilit yazımla aynı işlemde (4 Aralık 2026):** `assertMonthOpen(tx, ay)` yazımın kendi veritabanı işleminde çağrılır (ilk argümanı
+işlemdir; tip başka türlü çağrıya izin vermez). Önce `donem.kapali` anahtarında paylaşımlı danışma kilidi alır, kapalı ayları ondan
+sonra okur; ayı kapatan, yeniden açan ve kapalı aya karar yazan işlem aynı anahtarda özel kilidi alır (`lockClosedPeriodsForChange`).
+Böylece okuma ile yazım arasında ay kapanamaz: kapanış, açık yazımların bitmesini bekler; kapanış sürerken başlayan yazım onu bekler
+ve kapanmış ayı görüp reddedilir. Yazımlar birbirini beklemez. Kasa çekirdekleri (`saveCashReport`, istekler, kör sayım) panelin
+işlemiyle de çağrılabilir; kendi işlemleri o zaman iç işlem (savepoint) olur. Yarış testi aynı dosyada.
+
 ## 3. Hesaplar nerede okur
 
 `src/server/data/dataset.ts` faturaları ve harcamaları `countedRecords` ile okur (bekleyen çıkar, alınan karar gününe

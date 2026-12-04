@@ -48,7 +48,7 @@ export interface LateInput {
  * açılış notu; fotoğraflar kişinin kendisinin, Z ya da POS, bağlanmamış, başka bir istekte değil (önceki isteğinin
  * tuttukları serbest), en çok 6; kanıt günün kasasına göre (kasaEvidence: ModPOS Z, AsilPOS gün sonu ya da yazarkasa Z). Tutulanlar beklerken silinmez; düşürülenler 7 gün sonra silinir.
  */
-export async function proposeLateReport(db: DB, me: CashActor, input: LateInput, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; cashDiff: number }> {
+export async function proposeLateReport(db: DB | CashTx, me: CashActor, input: LateInput, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; cashDiff: number }> {
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   const { fields } = input;
   const date = fields.date;
