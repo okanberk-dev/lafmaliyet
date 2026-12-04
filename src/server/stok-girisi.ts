@@ -22,6 +22,20 @@ export interface EntryLineIn {
   amount?: number | null;
 }
 
+/**
+ * Bu anahtarla kayıt yazılmış mı (ilk satırın anahtarı). Tekrar, doğrulamalardan ÖNCE yanıtlanır: yolda kalan isteğin
+ * yeniden denemesi gün değiştikten, birim değiştikten ya da yeni dönem açıldıktan sonra gelse de "tekrar" alır, 400 değil
+ * (yoksa çağıran reddedildi sanıp yeniden girer ve mal iki kez sayılır)
+ */
+export async function stockEntryRepeated(db: DB, clientKey: string | null): Promise<boolean> {
+  if (!clientKey) return false;
+  const [hit] = await db.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.clientKey, `${clientKey}:0`)).limit(1);
+  return !!hit;
+}
+
+/** Aynı anahtarla farklı satır sayısında eşzamanlı istek: yarım yazım geri alınır */
+class PartialRepeat extends Error {}
+
 export type WriteEntriesResult =
   | { ok: true; count: number; repeated: boolean; names: string[] }
   | { ok: false; field: "gun" | "malzeme" | "birim"; message: string };
@@ -40,6 +54,7 @@ export async function writeStockEntries(a: {
   db?: DB;
 }): Promise<WriteEntriesResult> {
   const db = a.db ?? getDb();
+  if (await stockEntryRepeated(db, a.clientKey)) return { ok: true, count: a.lines.length, repeated: true, names: [] };
   // Açık stok dönemi varsa başından önceye yazılmaz (kayıt defterde görünmez, sayılmış dönemi sessizce değiştirirdi)
   const [open] = await db
     .select({ startsOn: s.stockLedgerPeriods.startsOn })
@@ -54,13 +69,16 @@ export async function writeStockEntries(a: {
     .where(inArray(s.ingredients.id, ids));
   const byId = new Map(known.map((k) => [k.id, k]));
   if (ids.some((id) => !byId.has(id))) return { ok: false, field: "malzeme", message: "Malzeme bulunamadı; sayfayı yenileyin" };
+  const passive = known.find((k) => !k.active);
+  if (passive) return { ok: false, field: "malzeme", message: `${passive.name} kullanımdan kaldırılmış; sayfayı yenileyin` };
   // Birim ve çarpan sunucuda malzemeden: sayım birimi ya da malzemenin kendi birimi (çarpan 1)
   for (const l of a.lines) {
     const ing = byId.get(l.ingredientId)!;
     if (!entryUnits(ing).some((u) => u.unit === l.unit && Math.abs(u.factor - l.factor) < 1e-9)) return { ok: false, field: "birim", message: `${ing.name}: birim değişmiş; sayfayı yenileyin` };
   }
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
-  const out = await db.transaction(async (tx) => {
+  const out = await db
+    .transaction(async (tx) => {
     // Aynı formun ikinci basışı ya da yolda kalan isteğin tekrarı: ilk satırın anahtarı varsa yeni kayıt açılmaz; aynı
     // anda gelen iki istekte ikincinin satırları benzersiz anahtara çarpar ve yazılmaz (onConflictDoNothing)
     if (a.clientKey) {
@@ -90,8 +108,14 @@ export async function writeStockEntries(a: {
       )
       .onConflictDoNothing({ target: s.stockEntries.clientKey })
       .returning({ id: s.stockEntries.id });
+    // Aynı anahtarla, farklı satır sayısıyla eşzamanlı ikinci istek: satırların bir kısmı çarpıştıysa yarım kayıt bırakılmaz
+    if (rows.length > 0 && rows.length < a.lines.length) throw new PartialRepeat();
     return { repeated: rows.length === 0 };
-  });
+  })
+    .catch((e: unknown) => {
+      if (e instanceof PartialRepeat) return { repeated: true };
+      throw e;
+    });
   const names = a.lines.map((l) => `${byId.get(l.ingredientId)!.name} ${num(l.qty)} ${l.unit}`);
   return { ok: true, count: a.lines.length, repeated: out.repeated, names };
 }

@@ -2936,9 +2936,10 @@ bu uçları çağırmaz; hiçbir eski alan ya da yol değişmedi.** Kasa tarafı
 
 ### Malzeme listesi: `GET /api/panel/pos/stok/malzemeler?sube=<şube>`
 
-Yanıt `{ version: 1, now, items: [{ id, name, category, units: [{ unit, factor }] }] }`: etkin malzemeler ada göre; `units`
+Yanıt `{ version: 1, now, faturali, items: [{ id, name, category, units: [{ unit, factor }] }] }`: etkin malzemeler ada göre; `units`
 önce sayım birimi (KG, LT, ADET…; `factor` malzemenin kendi birimine çarpan, ör. KG → gr 1000), sonra malzemenin kendi birimi
-(`factor` 1). **Fiyat ya da tutar yok.** 503 anahtar yok, 401 imza, 409 `wrong_branch` (sorgudaki şube anahtarınki değil).
+(`factor` 1). **Fiyat ya da tutar yok.** `faturali: true` şubeye son 62 günde fatura geldiğini söyler: kasa, panelin formu gibi
+"faturayla gelen mal burada yeniden girilmez (iki kez sayılır)" uyarısını gösterir. 503 anahtar yok, 401 imza, 409 `wrong_branch` (sorgudaki şube anahtarınki değil).
 
 ### Giriş: `POST /api/panel/pos/stok/giris?sube=<şube>`
 
@@ -2952,9 +2953,10 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
 - `gun` kasanın iş günü ya da bir önceki gün (gece yarısını geçen açık gün); başkası 400 `field: "gun"`. Şubenin sürekli stoğu
   açıksa açık dönemin başından önceki gün de 400.
 - `kalemler` 1–40; `birim` ve `carpan` malzeme listesindeki çiftlerden biri olmalı (değilse 400 `field: "birim"`; malzeme listesi
-  eskiyse kasa listeyi yeniler); bilinmeyen malzeme 400 `field: "malzeme"`. **Tutar alınmaz:** giriş son alış fiyatıyla değerlenir.
+  eskiyse kasa listeyi yeniler); bilinmeyen ya da kullanımdan kaldırılmış (pasif) malzeme 400 `field: "malzeme"`. **Tutar alınmaz:** giriş son alış fiyatıyla değerlenir.
 - `anahtar` tekrar güvencesidir: aynı kayıt yeniden gönderilirse 200 `{ ok: true, kayit, tekrar: true }` döner, ikinci kayıt açılmaz
-  (yolda kalan yanıt için kasa aynı anahtarla yeniden dener).
+  (yolda kalan yanıt için kasa aynı anahtarla yeniden dener). Tekrar **her denetimden önce** yanıtlanır: dünkü kabulün ertesi gün
+  ya da birim değiştikten sonra gelen yeniden denemesi de 200 `tekrar: true` alır, 400 değil. Boş `tedarikci`, `not`, `kisi` yok sayılır.
 - Sıra: 503 anahtar yok · 413 gövde büyük · 401 imza · 409 sorgudaki şube · 429 şube başına dakikada 12'den çok (`Retry-After: 60`) ·
   400 `{ error: "invalid", field }` · 409 gövdedeki `sube` anahtarınki değil · 200 `{ ok: true, kayit, tekrar }`.
 - Kabul edilen giriş `stock_entries`'e `source: "kasa"`, yazan "Kasa · <kişi>" ile düşer; işlem geçmişinde "Mal girişi" satırı
@@ -2991,6 +2993,9 @@ Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/
   (`gonderen`, isteğe bağlı, en çok 80 karakter) gelir ve fotoğrafın etiketine yazılır. Fişin görseli panelin öbür
   fotoğraflarıyla aynı özel depoda, aynı erişim ve saklama kurallarıyla durur ([FOTOGRAF.md](FOTOGRAF.md) › Gizlilik).
   Günlüğe görsel, ad ve istek kimliği yazılmaz.
+- Kasadan mal girişi ucu (ST1-4b) yalnız imzayla açılır, şube anahtardan; kişi olarak yalnız girişi yapan personelin görünen adı
+  (`kisi`, isteğe bağlı, en çok 60 karakter) gelir, kaydın yazanına ("Kasa · Ayşe") ve işlem geçmişine yazılır; günlüğe ad ve
+  kalem yazılmaz. Malzeme listesi fiyat ve tutar taşımaz.
 - Yedeğe üç tablo (`pos_daily_sales`, `pos_day_reports`, `pos_day_revisions`) kendiliğinden girer (gizli sütun yok). `db:reset` ürünleri baştan yüklediği için günlük satırlar da
   silinir (ürün kimliklerine bağlı); gün sonu özetleri kalır.
 
