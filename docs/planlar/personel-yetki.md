@@ -1732,7 +1732,7 @@ Yedek, tabloları `information_schema` üzerinden kendiliğinden alır. `migrati
   Her grubun personel yükleyicisi ve istemci bileşeni bu yardımcıyla taranır:
   - `tests/personel-sizinti-kasa.test.ts` (A)
   - `tests/personel-sizinti-ops.test.ts` (B)
-- **Çalışan sunucuya karşı betik** `scripts/personel-sizinti.ts` (B yazar, commit edilir, CI'da koşmaz):
+- **Çalışan sunucuya karşı betik** `scripts/personel-sizinti.ts` (B yazar, commit edilir; 4 Aralık 2026'dan, L6-b, CI her PR'da derlemeye karşı geçici veritabanıyla koşar: `scripts/ci/personel-sizinti-ci.ts`):
   - Yerel `next dev` ve bir personel hesabının çerezi verilir. Betik şu adreslerin hem HTML'ini hem `RSC: 1` yanıtını çeker: `/panel/bugun`, `/panel/karaoke`, `/panel/kasa`, `/panel/kasa?gun=<dün>`, `/panel/kasa?gun=<5 gün önce>`, `/panel/kasa/fiyatlar`, `/panel/kontrol/gecmis`, `/panel/zayi?gun=<5 gün önce>`, `/panel/hizli-sayim`, `/panel/hizli-sayim/siparis`, `/panel/ozel-gunler`, `/panel/yardim/personel`, `/panel/receteler`, `/panel/hatirlaticilarim`.
   - Her yanıtta yasak anahtarlar aranır.
   - **₺ yasağı** sayfaya göre uygulanır. Yasak olduğu yerler: karaoke, zayi, kontrol geçmişi, hızlı sayım ve taslak, özel günler, yardım.
