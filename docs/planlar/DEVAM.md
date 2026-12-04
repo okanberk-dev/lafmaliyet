@@ -9,7 +9,7 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
-## A12 + L6 kalanı: asistan bilgisinin kalıntıları ve CI'da tazelik (4 Aralık 2026; dal a12-asistan-bilgi, 0.50.2)
+## A12 + L6 kalanı: asistan bilgisinin kalıntıları ve CI'da tazelik (4 Aralık 2026; dal a12-asistan-bilgi, 0.49.3)
 
 **A12.** `src/lib/assistant/knowledge-data.ts` (üretilen asistan bilgisi) ~216 satırda kod alıntısı düşünce kalan kırıntı taşıyordu: "( )",
 "(,; ,)", ",,", "ile değişir;,;", yalnız etiketi kalan "sözleşme, sitedeki belge", "'ından" gibi öksüz ekler, düşmeyen `docs/…md` yolları ve
@@ -22,8 +22,13 @@ listeleri, durum kodu tabloları) düşer, başlık hiç düşmez. Belgeden belg
 belgenin başlığıyla yazılır (`"Gün sonu kasa raporu" belgesi › Yönetici`); bilgi tabanında olmayan belge ya da dizinli yol (`docs/arsiv/…`,
 `planlar/…`) düşer. **Sade ad bırakma değerlendirmesi:** işlev, alan, tablo ve ortam değişkeni adı (camelCase, snake_case, BÜYÜK_HARF) kullanıcıya
 anlamlı bir sade ada çevrilemez ve teknik ad göstermeme kuralıyla çelişir; bu yüzden kod silinmeye devam eder, ama artık çevresiyle birlikte
-temizlenir. Belge adı tek istisna (okunur başlığa çevrilir). Sınırı: kodun yerini tuttuğu özne ya da nesne cümleden eksik kalabilir ("ortamda ile
-değişir"); bu belge yazarının işi (geliştirici ayrıntısını ayrı cümleye almak). `knowledge-data.ts` yeniden üretildi (1099 → 1095 bölüm).
+temizlenir. Belge adı tek istisna (okunur başlığa çevrilir). İnceleme düzeltmeleri: özne kaybeden ayraçta
+yalnız ilk yan cümle düşer (ayracın geri kalan bilgisi kalır); iki sözcüklü bilgi ayracı ("(İstanbul günü)") kalır; düşen kodun ardından gelen ilgeç
+("ile", "olarak", "yerine"…) gider; düşen özneyle başlayan yan cümle ("…; yazılmaz") ve olumsuz yüklemli cümle parçası düşer (ekli kod nesnedir, düşürmez);
+satır aşan ters tırnak ve bağlantı birleştirilir (ortam değişkeni ve `](X.md#…)` sızıntısı kapandı); kullanıcıya görünen Türkçe ileti kodu kalır;
+belge başlığındaki kod düşer, yalnız sayı kalan başlık "N. adım" olur; gönderme başlığı kısaltılır (uzun bölüm 4 parça sınırını aşmasın).
+Sınırı: kodun yerini tuttuğu özne ya da nesne bazı cümlelerden eksik kalabilir; bu belge yazarının işi (geliştirici ayrıntısını ayrı cümleye almak).
+`knowledge-data.ts` yeniden üretildi (1099 → 1095 bölüm).
 Test: `tests/asistan-bilgi-temiz.test.ts` (üretilmiş KNOWLEDGE'da kalıntı kalıpları yok, üretici davranışı örneklerle).
 
 **L6 kalanı: "asistan bilgisi derlemede üretilsin" → CI'da tazelik denetimi (derlemede üretmek yerine).** Bulgu: tazelik denetimi zaten vardı
@@ -34,6 +39,12 @@ CI'a "Asistan bilgisi güncel mi" adımı (`npm run asistan:bilgi` yeniden üret
 üretmek (`predeploy`'a ya da `build`'e eklemek) derlemeyi kırabilir (derleme ortamında `docs/` ve `tsx` varlığı, kaynak ağacına yazma, `docs/TERIMLER.md`'nin
 de yazılması) ve yayına giren bilgi commit'tekinden farklı olabilir; CI denetimi yayın yoluna dokunmaz, bayat bilgiyi PR'da yakalar. Testler yerinde kalır
 (ikinci kat). Üretim derleme komutu dal bekçisiyle bağlı olduğu için değişmedi.
+
+## Açılış saatleri: saatin tek yazanı panel (4 Aralık 2026; dal saat-tek-yazan, 0.49.2)
+
+Site #340 sitenin Ayarlar › Saatler sekmesini salt okunur yaptı. Kartın Tuzla kaynak cümlesi (`hoursSourceText` "settings")
+artık saatin buradan değiştiğini söyler; "Sitenin varsayılanına dön" kuralı `canResetToSiteDefault` (yalnız `panel`), testi
+`tests/site-saatler.test.ts`. 0.42.0 notundaki "geri alabilirsiniz" Tuzla için geçmez; düzeltmesi 0.49.2 notunda.
 
 ## Muhasebeci kaldırıldı (4 Aralık 2026): dal muhasebeci-kaldir, 0.49.0, göç 0120
 

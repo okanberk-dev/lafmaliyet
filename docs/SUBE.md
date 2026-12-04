@@ -483,7 +483,8 @@ Kaydet `POST /api/panel/hours`'a yazar (imza ve anahtar karaoke/menü bağlantı
 masa siparişi bu saati kullanır (masa siparişi ve site hemen, uygulama birkaç dakikada).
 
 - Kaynak cümlesi: "Sitedeki varsayılan" (henüz yazılmamış; Marina'nın kodu 10:00 - 23:00), "Panelden girildi",
-  Tuzla'da "Sitenin Ayarlar › Saatler'inden" (iki yerden düzenlenir, son kaydeden geçer).
+  Tuzla'da "Sitenin Ayarlar › Saatler'inde girilmiş. Saatler buradan değişir; site ve uygulama buradan alır." Saatin tek
+  yazanı bu kart: sitenin Ayarlar › Saatler sekmesi salt okunur (site #340), saati gösterir, düzenlemez.
 - **Sitenin varsayılanına dön** yalnız panelden girilmiş saatte (`weeklyHours: null`); Tuzla'da site bunu kabul etmez.
 - Kart kendi Suspense'inde: site yavaşsa ya da yanıt vermezse yalnız kart gecikir, hata kartın içinde yazılır; site
   bağlantısı kurulu değilse kart yok. Sitenin 400 yanıtındaki alan günün adıyla söylenir.

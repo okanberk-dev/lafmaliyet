@@ -4,10 +4,23 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.50.2 (4 Aralık 2026)
+## 0.49.3 (4 Aralık 2026)
 
 **Asistanın yanıtlarında bozuk noktalama düzeldi**
 - Asil yönetim paneli asistanı yardım belgelerini özetlerken yanıtlarda boş parantez, art arda virgül ve yarım kalmış cümle parçaları görünebiliyordu; bunlar temizlendi. Teknik dosya ve adres adları yine gösterilmez, başka belgeye gönderme artık dosya adıyla değil belgenin adıyla yazılır.
+
+## 0.49.2 (4 Aralık 2026)
+
+**Açılış saatleri yalnız panelden**
+- Şube sayfasındaki Açılış saatleri kartı artık saatin tek yeri olduğunu söylüyor: saatler buradan değişir, site ve uygulama buradan alır. Sitenin kendi ayarlarındaki saat ekranı yalnız gösterir.
+- "Sitenin varsayılanına dön" düğmesi yalnız panelden girilmiş saatte görünür; Tuzla'nın saatinde yoktur (0.42.0 notunun dediği gibi her şubede geri alınamaz). Tuzla'nın saatini değiştirmek için kartta yeni saati kaydedin.
+
+## 0.49.1 (4 Aralık 2026)
+
+**Sabah e-postasında küçük düzeltme**
+- Üç ve daha çok kasası olan işletmede kasaların yalnız birkaçını gören alıcının sabah e-postasında personel belgeleri kutusu (bitecek ya da biten belgeler) artık düşmüyor.
+- Bu alıcının e-postasında konu ve başlık, gördüğü bütün şubelerin toplamını söylüyor (personel belgeleri, kontrol listeleri, onay bekleyen istekler); aynı uyarı ya da istek iki kez yazılmıyor.
+- Bugün iki kasa olduğu için görünür bir fark yok. Kullanılmayan eski tahmin kutusu da kaldırıldı.
 
 ## 0.49.0 (4 Aralık 2026)
 
