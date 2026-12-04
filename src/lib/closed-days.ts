@@ -384,7 +384,7 @@ export const CLOSED_TEXT = {
 export const CLOSED_AHEAD_TEXT = {
   notFuture: "İleri tarihli kapalı gün yarından başlar. Geçmiş gün için Kasa raporu'nda o günü açıp Kafe kapalıydı'ya basın",
   overlap: (range: string) => `Bu günlerde zaten kapalı işaret var (${range})`,
-  ended: "Bitmiş kapalı gün buradan silinmez",
+  ended: "Bu kapalı gün buradan silinmez: geçmiş tek gün Kasa raporu'nda o günden düzeltilir, 60 günden eski aralık silinmez",
   sharedAdminOnly: "Bütün şubelerin kapalı gününü yalnız yönetici siler",
 } as const;
 

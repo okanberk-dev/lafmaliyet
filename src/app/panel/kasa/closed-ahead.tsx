@@ -89,7 +89,7 @@ export function ClosedAheadCard({
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium break-words text-ink">{shortRangeTR(r.dateFrom, r.dateTo)}</span>
                     <span className="block text-[13px] break-words text-ink-mute">
-                      {[r.title, r.ahead ? null : "başladı"].filter(Boolean).join(" · ")}
+                      {[r.title, r.ahead ? null : r.ended ? "bitti" : "başladı"].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   {shared ? (
@@ -153,7 +153,7 @@ export function ClosedAheadCard({
           gone
             ? gone.ahead
               ? `${rangeTR(gone.dateFrom, gone.dateTo)} yeniden açık gün sayılır; raporu beklenir.`
-              : `${rangeTR(gone.dateFrom, gone.dateTo)} başladı: geçmiş günleri de açık sayılır, raporu girilmemiş günler için eksik rapor uyarıları geri gelir.`
+              : `${rangeTR(gone.dateFrom, gone.dateTo)} ${gone.ended ? "bitti" : "başladı"}: geçmiş günleri de açık sayılır, raporu girilmemiş günler için eksik rapor uyarıları geri gelir.`
             : undefined
         }
         pending={pending}

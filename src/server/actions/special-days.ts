@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, gt, gte, isNull, lte, or } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, or } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -16,7 +16,7 @@ import { listBranches } from "@/server/branches";
 import { assertMonthOpen } from "@/server/closed-period";
 import { lockSpecialDays, recheckClosedRequests, revokeClosedRequests } from "@/server/closed-days";
 import { getDb, schema as s } from "@/server/db";
-import { SPECIAL_MAX_AHEAD_DAYS, SPECIAL_MAX_SPAN_DAYS, SPECIAL_PAST_DAYS } from "@/server/special-days";
+import { closedRangeEditable, SPECIAL_MAX_AHEAD_DAYS, SPECIAL_MAX_SPAN_DAYS, SPECIAL_PAST_DAYS } from "@/server/special-days";
 
 import { logActivity } from "./log";
 import { attempt, UserError, type ActionResult } from "./util";
@@ -233,7 +233,7 @@ export async function saveClosedDayAhead(input: z.input<typeof aheadInput>): Pro
 }
 
 /**
- * Yönetici ve müdür: bugünden sonra süren kapalı günü siler (başlamış aralık da: kapalı aralığa rapor girildiyse zil
+ * Yönetici ve müdür: bugünden sonra süren ya da son 60 günde bitmiş çok günlük kapalı aralığı siler (başlamış aralık da: kapalı aralığa rapor girildiyse zil
  * buraya gönderir; aralığın geçmiş günleri yeniden açık gün sayılır, onaylanmış bildirim "geri alındı" olur). Şubenin satırını o şubeyi yöneten siler (müdür
  * yalnız kendi şubesininkini); bütün şubelerin (işletme geneli) satırını yalnız yönetici. İşlem geçmişine "Kapalı gün
  * silindi".
@@ -245,7 +245,9 @@ export async function deleteClosedDayAhead(id: number): Promise<ActionResult<nul
     const today = businessDate();
     const [row] = await getDb().select().from(s.specialDays).where(eq(s.specialDays.id, key)).limit(1);
     if (!row || row.kind !== "kapali") throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
-    if (row.dateTo <= today) throw new UserError(CLOSED_AHEAD_TEXT.ended);
+    if (!closedRangeEditable(row, today)) throw new UserError(CLOSED_AHEAD_TEXT.ended);
+    // Başlamış ya da bitmiş aralığın silinmesi geçmiş günleri yeniden açar: kapalı ayda yapılmaz (docs/DONEM-KAPANISI.md §2a)
+    await assertMonthOpen(row.dateFrom);
     if (row.branchId === null) {
       if (me.role !== "admin") throw new UserError(CLOSED_AHEAD_TEXT.sharedAdminOnly);
     } else {
@@ -256,7 +258,7 @@ export async function deleteClosedDayAhead(id: number): Promise<ActionResult<nul
       await lockSpecialDays(tx);
       const [g] = await tx
         .delete(s.specialDays)
-        .where(and(eq(s.specialDays.id, key), eq(s.specialDays.kind, "kapali"), gt(s.specialDays.dateTo, today)))
+        .where(and(eq(s.specialDays.id, key), eq(s.specialDays.kind, "kapali")))
         .returning();
       if (!g) throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
       // Başlamış aralığın onaylanmış bildirimi "geri alındı" olur, eksik rapor uyarıları geri gelir

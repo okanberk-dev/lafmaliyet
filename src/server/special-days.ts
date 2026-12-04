@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gt, gte, lte } from "drizzle-orm";
+import { and, eq, gte, lte } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 
@@ -63,6 +63,8 @@ export interface ClosedDayAhead {
   branchId: string | null;
   /** Yarından sonra başlıyor (başlamış aralıkta false: silinirse geçmiş günleri de açık sayılır) */
   ahead: boolean;
+  /** Bitmiş çok günlük aralık (son 60 gün): kafe arada açıldıysa yanlış kalmasın diye buradan silinebilir */
+  ended: boolean;
   createdByName: string | null;
 }
 
@@ -71,6 +73,14 @@ export interface ClosedDayAhead {
  * İleri tarihli kapalı günler okur (yönetici ve müdür; müdürde kasa kendi şubesi). Öteki türler (maç, AVM, kampanya)
  * gelmez: takvim notudur, ekranı kalktı.
  */
+/**
+ * Kapalı aralık kartta görünür ve silinebilir mi: bugünden sonra sürüyor ya da son 60 günde bitmiş çok günlük aralık
+ * (tek geçmiş gün Kasa raporu'nda o günden düzeltilir). Kapalı ayın kilidi ayrıca eylemde
+ */
+export function closedRangeEditable(row: { dateFrom: string; dateTo: string }, today: string): boolean {
+  return row.dateTo > today || (row.dateFrom < row.dateTo && row.dateTo >= addDays(today, -SPECIAL_PAST_DAYS));
+}
+
 export async function loadClosedDaysAhead(branchId: string, today = businessDate()): Promise<ClosedDayAhead[]> {
   const rows = await getDb()
     .select({
@@ -82,8 +92,8 @@ export async function loadClosedDaysAhead(branchId: string, today = businessDate
       createdByName: s.specialDays.createdByName,
     })
     .from(s.specialDays)
-    .where(and(eq(s.specialDays.kind, "kapali"), gt(s.specialDays.dateTo, today), branchWhereWithShared(s.specialDays.branchId, branchId)))
+    .where(and(eq(s.specialDays.kind, "kapali"), gte(s.specialDays.dateTo, addDays(today, -SPECIAL_PAST_DAYS)), branchWhereWithShared(s.specialDays.branchId, branchId)))
     .orderBy(s.specialDays.dateFrom, s.specialDays.id)
     .limit(100);
-  return rows.map((r) => ({ ...r, ahead: r.dateFrom > today }));
+  return rows.filter((r) => closedRangeEditable(r, today)).map((r) => ({ ...r, ahead: r.dateFrom > today, ended: r.dateTo <= today }));
 }

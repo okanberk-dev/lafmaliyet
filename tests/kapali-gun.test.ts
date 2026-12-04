@@ -418,7 +418,7 @@ test("kaynak: ileri tarihli kapalı günler (L5) Kasa raporu'nda; yetki markClos
   assert.match(save, /await logActivity\(me, "Kapalı gün eklendi"/);
   // Silme: bitmemiş satır; bütün şubelerin satırı yalnız yöneticinin, şubenin satırı kilitli hesapta yalnız kendi şubesi
   const del = body("deleteClosedDayAhead").slice(0, 2500);
-  assert.match(del, /if \(row\.dateTo <= today\) throw new UserError\(CLOSED_AHEAD_TEXT\.ended\);/);
+  assert.match(del, /if \(!closedRangeEditable\(row, today\)\) throw new UserError\(CLOSED_AHEAD_TEXT\.ended\);\s*\/\/[^\n]*\n\s*await assertMonthOpen\(row\.dateFrom\);/);
   assert.match(del, /if \(me\.role !== "admin"\) throw new UserError\(CLOSED_AHEAD_TEXT\.sharedAdminOnly\);/);
   assert.match(del, /const refusal = await staffBranchRefusal\(me, row\.branchId\);/);
   assert.match(del, /await revokeClosedRequests\(tx, g\.id, "Yönetici kapalı işaretini kaldırdı"\);/);
@@ -433,7 +433,8 @@ test("kaynak: ileri tarihli kapalı günler (L5) Kasa raporu'nda; yetki markClos
   assert.match(page, /canDeleteShared=\{owner\}/);
   const reader = read("src/server/special-days.ts");
   const ahead = reader.slice(reader.indexOf("export async function loadClosedDaysAhead"));
-  assert.match(ahead, /eq\(s\.specialDays\.kind, "kapali"\), gt\(s\.specialDays\.dateTo, today\), branchWhereWithShared\(s\.specialDays\.branchId, branchId\)/);
+  assert.match(ahead, /eq\(s\.specialDays\.kind, "kapali"\), gte\(s\.specialDays\.dateTo, addDays\(today, -SPECIAL_PAST_DAYS\)\), branchWhereWithShared\(s\.specialDays\.branchId, branchId\)/);
+  assert.match(ahead, /\.filter\(\(r\) => closedRangeEditable\(r, today\)\)/);
   const card = read("src/app/panel/kasa/closed-ahead.tsx");
   assert.match(card, /saveClosedDayAhead\(\{ dateFrom: from, dateTo: to \|\| null, note: note\.trim\(\) \|\| null, branchId: till\.id \}\)/);
   assert.match(card, /<Card id=\{anchor\}/);

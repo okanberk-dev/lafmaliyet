@@ -534,8 +534,9 @@ personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayı
 - **Nerede:** Kasa raporu'nun günden güne görünümü, sağ sütunda **İleri tarihli kapalı günler** kartı (gün açıkken yok).
   "Tümü"de birden çok kasa açıkken her şubenin bölümünde kendi kartı (başlıkta şubenin adı); çapa ilk şubede
   `kapali-gunler`, ötekilerde `kapali-gunler-<şube>`.
-- **Liste:** şubenin bugünden sonra süren kapalı günleri, en yakın başta (`loadClosedDaysAhead`): kendi satırları ve
-  bütün şubelerin (işletme geneli, eski) satırları "Bütün şubeler" etiketiyle. Başlamış aralık "başladı" yazar.
+- **Liste:** şubenin bugünden sonra süren kapalı günleri ve son 60 günde bitmiş çok günlük aralıkları, en yakın başta
+  (`loadClosedDaysAhead`): kendi satırları ve bütün şubelerin (işletme geneli, eski) satırları "Bütün şubeler" etiketiyle.
+  Başlamış aralık "başladı", bitmiş aralık "bitti" yazar (kafe arada açıldıysa aralık silinip doğru günler yeniden girilir).
   Maç, AVM, kampanya ve diğer türler gelmez (takvim notu; ekranı yok).
 - **Ekle** (`saveClosedDayAhead`): kapalı olacağı gün, isteğe bağlı son gün (en çok 14 gün), isteğe bağlı not (60
   karakter; satırın adı olur, boşsa "Kafe kapalı"). Yarından itibaren, en çok 1 yıl ileriye; geçmiş gün için "Kasa
@@ -543,9 +544,10 @@ personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayı
   müdür ve şubesine kilitli hesap yalnız kendi şubesine yazar, başka sekmede seçici değişse de formun kasasına iner.
   Günleri kapsayan bu şubenin ya da bütün şubelerin kapalı satırı varsa reddedilir ("Bu günlerde zaten kapalı işaret
   var"). Özel günlerin danışma kilidi altında. İşlem geçmişi: "Kapalı gün eklendi" (kapalı gün kanıtına girmez).
-- **Sil** (`deleteClosedDayAhead`, onay penceresiyle): bugünden sonra süren satır; başlamış aralık da silinir (kapalı
-  aralığa rapor girildiğinde zil buraya gönderir), o zaman geçmiş günleri yeniden açık sayılır, onaylanmış bildirim
-  "geri alındı" olur. Şubenin satırını o şubeyi yöneten siler (müdür yalnız kendi şubesininkini), bütün şubelerin
+- **Sil** (`deleteClosedDayAhead`, onay penceresiyle): bugünden sonra süren satır ya da son 60 günde bitmiş çok günlük
+  aralık; başlamış aralık da silinir (kapalı aralığa rapor girildiğinde zil buraya gönderir), o zaman geçmiş günleri yeniden
+  açık sayılır, onaylanmış bildirim "geri alındı" olur. Aralığın ilk günü kapalı dönemdeyse (Ayarlar › Dönem kapanışı)
+  silinmez. Şubenin satırını o şubeyi yöneten siler (müdür yalnız kendi şubesininkini), bütün şubelerin
   satırını yalnız yönetici. İşlem geçmişi: "Kapalı gün silindi".
 - **Personel:** "Kapalı gün bildirimlerim" (son 30 gün; tarih, durum, yöneticinin notu; `ownClosedRequests`) Kasa
   raporu'nun altında, bildirimi varken (çapa `kapali-gunler`). L5'ten önce Özel günler'in altındaydı.
