@@ -1,8 +1,8 @@
 // Sayfa yüklenirken (rol henüz okunmadan) çizilen iskelet, o ekranı açabilen HER rolün görebileceğinden fazlasını
 // göstermez (denetim, 28 Kasım 2026). Kusur: İşçilik / ciro'nun iskeleti Raporlar'ın bütün sekmelerini (Şube
 // karşılaştırma, Kaçak raporu, Kayıp önleme) çiziyordu; ekranı müdür de açar, o sekmeler yalnız yöneticinin. Aylık
-// harcamalar'ın iskeleti de Sabit giderler ve Maaşlar sekmelerini muhasebeciye gösteriyordu. İkisinde de başlık bileşeninin
-// rolü verilmeyince "yönetici" sayılıyordu.
+// harcamalar'ın iskeleti de Sabit giderler ve Maaşlar sekmelerini muhasebeciye gösteriyordu (muhasebeci 4 Aralık 2026'da
+// kaldırıldı; o ekranları bugün yalnız yönetici açar). İkisinde de başlık bileşeninin rolü verilmeyince "yönetici" sayılıyordu.
 //
 // Kural (docs/ROLLER.md): iskelet ekranı açabilen rollerin en darıyla çizilir; yöneticinin sekmeleri içerik gelince
 // eklenir (Stok sayımı, Zayi & ikram ve Kasa raporu baştan beri böyle).
@@ -116,7 +116,7 @@ before(async () => {
 test("tarama boş değil: yönetici dışında rollerin açtığı sayfaların iskeleti çizildi", () => {
   const routes = shells.map((s) => s.route);
   // Bilinen çok rollü ekranlar listede (liste roles.ts'ten türer; burası yalnız taramanın çalıştığını doğrular)
-  for (const r of ["/panel/bugun", "/panel/kasa", "/panel/sayim", "/panel/zayi", "/panel/raporlar/iscilik", "/panel/harcamalar", "/panel/faturalar", "/panel/gelir-gider", "/panel/onaylar", "/panel/vardiya"]) {
+  for (const r of ["/panel/bugun", "/panel/kasa", "/panel/sayim", "/panel/zayi", "/panel/raporlar/iscilik", "/panel/onaylar", "/panel/vardiya"]) {
     assert.ok(routes.includes(r), `${r} taranmalı (taranmayanlar: ${skipped.join(", ") || "yok"})`);
   }
   assert.deepEqual(skipped, [], "iskeletsiz (async) sayfa: kendi yükleme durumunu ayrıca sınayın");
@@ -141,21 +141,7 @@ test("İşçilik / ciro: yüklenirken Raporlar'ın yönetici sekmeleri yok (müd
   assert.ok(s.html.includes("İşçilik / ciro"), "başlık iskelette de yazar");
 });
 
-test("Aylık harcamalar: yüklenirken Giderler'in yönetici sekmeleri yok (muhasebeci de açar)", () => {
-  const s = shells.find((x) => x.route === "/panel/harcamalar");
-  assert.ok(s, "sayfa tarandı");
-  assert.deepEqual(s.roles, ["accountant"]);
-  for (const t of ["Sabit giderler", "Maaşlar"]) assert.ok(!s.html.includes(t), `iskelette “${t}” sekmesi`);
-  assert.ok(s.html.includes("Aylık harcamalar"), "başlık iskelette de yazar");
-});
-
-test("iskeletin bağlam satırı ve açıklaması da en dar rolün: yöneticinin menü grubu ve 'yazın / ekleyin' rol okunmadan yazılmaz", () => {
-  const pnl = shells.find((x) => x.route === "/panel/gelir-gider");
-  assert.ok(pnl, "sayfa tarandı");
-  assert.ok(!pnl.html.includes("Kâr & ödemeler"), "yöneticinin menü grubu Gelir-gider iskeletinde");
-  // Muhasebeci salt okur: yazmayı öneren açıklama rol okunmadan çizilmez
-  assert.ok(!pnl.html.includes("tutarları yazın"), "Gelir-gider iskeleti tutar yazmayı önermez");
-  const invoices = shells.find((x) => x.route === "/panel/faturalar");
-  assert.ok(invoices, "sayfa tarandı");
-  assert.ok(!invoices.html.includes("elle de ekleyebilirsiniz"), "Faturalar iskeleti fatura eklemeyi önermez");
+test("muhasebe ekranları (Faturalar, Gelir-gider, Aylık harcamalar) yalnız yöneticinin: iskeletleri taranmaz (muhasebeci 4 Aralık 2026'da kaldırıldı)", () => {
+  const routes = shells.map((s) => s.route);
+  for (const r of ["/panel/harcamalar", "/panel/faturalar", "/panel/gelir-gider"]) assert.equal(routes.includes(r), false, r);
 });

@@ -35,7 +35,7 @@ const OTURUM_ANAHTARI = "oturum-imza-anahtari-en-az-otuz-iki-karakter-uzun-2";
 const ENV = { AGENT_TOOL_SECRET: ARAC_GIZLI, AGENT_SESSION_SECRET: OTURUM_ANAHTARI, ELEVENLABS_API_KEY: "sahte-elevenlabs-anahtari" };
 const NOW = Date.parse("2026-12-02T10:00:00Z");
 /** PEL-1'in kapısını sınayan dünyanın ayarı: açık, deneme kapalı, üç rol (deneme modu ve ikinci kilit ayrı testte) */
-const ACIK_AYAR: AsistanSesAyari = { ...VARSAYILAN_ASISTAN_SES_AYARI, enabled: true, deneme: false, roller: ["admin", "manager", "accountant"] };
+const ACIK_AYAR: AsistanSesAyari = { ...VARSAYILAN_ASISTAN_SES_AYARI, enabled: true, deneme: false, roller: ["admin", "manager"] };
 const kapali = async (): Promise<AsistanSesAyari> => ({ ...ACIK_AYAR, enabled: false });
 
 // ---------------------------------------------------------------- Sahte dünya
@@ -49,7 +49,8 @@ const SUBELER: BranchRow[] = [
 const KISILER: Record<number, SesKullanici> = {
   1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
   2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
-  3: { id: 3, name: "Muhasebeci Can", role: "accountant", active: true, sessionVersion: 1, branchId: null, branchActive: null },
+  // Muhasebeci 4 Aralık 2026'da kaldırıldı (belirteci üretilemez): 3 numara yönetici
+  3: { id: 3, name: "Yönetici Can", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
   4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
   5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null },
   6: { id: 6, name: "Rolü Düşen", role: "staff", active: true, sessionVersion: 1, branchId: null, branchActive: null },
@@ -296,7 +297,8 @@ const BEKLENEN: Record<Role, readonly string[]> = {
     "neden_dustu",
     "fiyat_onerisi",
   ],
-  accountant: ["gunluk_satislar", "gun_sonu", "kasa_raporlari", "ay_ozeti", "ara", "gelir_gider", "faturalar", "neden_dustu"],
+  // Muhasebeci 4 Aralık 2026'da kaldırıldı: hiçbir araç
+  accountant: [],
   staff: [],
 };
 
@@ -305,16 +307,16 @@ test("rol matrisi (plan §5): her araç her rol için kilitli; personel hiçbir 
     const izinli = SES_ARAC_ADLARI.filter((a) => sesAraciIzinli(rol, a));
     assert.deepEqual([...izinli].sort(), [...BEKLENEN[rol]].sort(), rol);
   }
-  // Ürün kârlılığı, maliyet, zam etkisi yalnız yönetici; muhasebe yalnız yönetici ve muhasebeci
+  // Ürün kârlılığı, maliyet, zam etkisi yalnız yönetici; muhasebe yalnız yönetici (muhasebeci kaldırıldı)
   for (const a of ["urun_karliligi", "zam_etkisi", "asilpos_durumu"]) assert.deepEqual(["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a)), ["admin"], a);
-  for (const a of ["ay_ozeti", "ara"]) assert.deepEqual(["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a)), ["admin", "accountant"], a);
-  // PEL-4 (plan §5): reçete ve kaçak yalnız yönetici; gelir-gider ve faturalar yönetici + muhasebeci; stok, zayi, onaylar,
-  // hatırlatıcılar, özel günler ve fiyat önerisi yönetici + müdür; neden düştü kasa rakamı (muhasebeci de)
+  for (const a of ["ay_ozeti", "ara"]) assert.deepEqual(["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a)), ["admin"], a);
+  // PEL-4 (plan §5): reçete ve kaçak yalnız yönetici; gelir-gider ve faturalar yalnız yönetici; stok, zayi, onaylar,
+  // hatırlatıcılar, özel günler ve fiyat önerisi yönetici + müdür; neden düştü kasa rakamı
   const kim = (a: string) => ["admin", "manager", "accountant", "staff"].filter((r) => sesAraciIzinli(r as Role, a));
   for (const a of ["receteler", "kacak_kayip"]) assert.deepEqual(kim(a), ["admin"], a);
-  for (const a of ["gelir_gider", "faturalar"]) assert.deepEqual(kim(a), ["admin", "accountant"], a);
+  for (const a of ["gelir_gider", "faturalar"]) assert.deepEqual(kim(a), ["admin"], a);
   for (const a of ["hammadde_stok", "zayi", "onaylar_bekleyen", "hatirlaticilar", "ozel_gunler", "fiyat_onerisi"]) assert.deepEqual(kim(a), ["admin", "manager"], a);
-  assert.deepEqual(kim("neden_dustu"), ["admin", "manager", "accountant"]);
+  assert.deepEqual(kim("neden_dustu"), ["admin", "manager"]);
   assert.equal(sesAraciIzinli(null, "ara"), false);
   assert.equal(sesAraciIzinli("admin", "yok_boyle"), false);
 });
@@ -328,8 +330,8 @@ const GECERLI_GOVDE: Record<string, Record<string, unknown>> = {
 };
 
 test("rol matrisi uçta: her rol × her araç için izinli 200, izinsiz 403; personel her araçta 403", async () => {
-  const kim: Record<Role, number> = { admin: 1, manager: 2, accountant: 3, staff: 4 };
-  for (const rol of ["admin", "manager", "accountant", "staff"] as const) {
+  const kim: Record<Exclude<Role, "accountant">, number> = { admin: 1, manager: 2, staff: 4 };
+  for (const rol of ["admin", "manager", "staff"] as const) {
     for (const arac of SES_ARAC_ADLARI) {
       const w = dunya();
       const res = await aracIstegi(imzali(kim[rol]), arac, w.deps);

@@ -642,7 +642,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           <>
             Panelde vergi bölümü yok: KDV, muhtasar, geçici ve kurumlar vergisini muhasebeciniz yürütür, panel vergi tahmini yapmaz. Bir vergi ödemesinin gününü ve
             tutarını <Path href="/panel/hatirlaticilar" /> ekranına hatırlatıcı olarak yazarsanız Nakit planına girer. Ürün ve fatura KDV&apos;si (oranlar, KDV dahil
-            fiyatlar, faturaların KDV&apos;si) yerinde; aylık muhasebeci paketi faturaları KDV&apos;leriyle ve yazarkasa Z&apos;lerinin KDV dökümüyle gönderir.
+            fiyatlar, faturaların KDV&apos;si) yerinde; aylık muhasebe paketi (Ayarlar › Muhasebe paketi) faturaları KDV&apos;leriyle ve yazarkasa Z&apos;lerinin KDV dökümüyle indirilir.
           </>
         ),
         icon: Percent,
@@ -684,15 +684,15 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
       },
       {
         id: "roller",
-        q: "Müdür ve muhasebeci hesabı",
+        q: "Müdür hesabı",
         a: (
           <>
             <Path href="/panel/kullanicilar" /> › Kullanıcı ekle, rol <strong className="font-semibold text-ink">Müdür</strong>: şubesini seçmek zorunludur, hesap
             o şubeye kilitlidir. Personelin her ekranına ek olarak kasa raporlarını rakamlarıyla görür ve onaysız düzeltir, şubesinin isteklerini Onaylar&apos;da
-            karara bağlar, vardiyayı yazar, Teslim defterini ve İşçilik / ciro&apos;yu görür; maaş, Paraşüt, ayarlar ve öteki şubeler yok. Rol{" "}
-            <strong className="font-semibold text-ink">Muhasebeci</strong>: salt okunur; faturalar, gelir-gider, aylık harcamalar, kasa raporları ve
-            muhasebeci paketi; hiçbir kaydı değiştiremez, ayar ve kişi başı maaş görmez. İki adımlı doğrulama isteğe bağlıdır; zorunluluk açıksa
-            (ADMIN_2FA_REQUIRED=1) ikisi de yönetici gibi kurmadan paneli kullanamaz. Yeni bir cihazdan girişleri bildirilir.
+            karara bağlar, vardiyayı yazar, Teslim defterini ve İşçilik / ciro&apos;yu görür; maaş, Paraşüt, ayarlar ve öteki şubeler yok. İki adımlı
+            doğrulama isteğe bağlıdır; zorunluluk açıksa (ADMIN_2FA_REQUIRED=1) müdür de yönetici gibi kurmadan paneli kullanamaz. Yeni bir cihazdan
+            girişleri bildirilir. Muhasebeci rolü 4 Aralık 2026&apos;da kaldırıldı: panel muhasebeciye açılmaz, eski muhasebeci hesapları pasiftir;
+            muhasebe paketini Ayarlar › Muhasebe paketi&apos;nden siz indirirsiniz.
           </>
         ),
         icon: UserPlus,
@@ -746,7 +746,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             şubenin toplamına girmez. Online kanalın kasası ve stoğu yoktur. Tümü seçiliyken şubeye ait kayıtta ekran önce şubeyi sorar; şubeye
             kilitli personel yalnız kendi şubesini görür. Ödemeler, Nakit planı, Tutarlılık, Raporlar gibi ekranlarda üstteki düğme ya da{" "}
             <strong className="font-semibold text-ink">Hesabım › Şube görünümü</strong> yalnız şubeyi ya da firmanın tamamını seçer; işletme geneli
-            giderler varsayılan olarak yalnız notla yazılır. Dışa aktar ve muhasebeci paketi seçili şubenin dosyasını indirir. Vergi ve SGK şubeye
+            giderler varsayılan olarak yalnız notla yazılır. Dışa aktar ve muhasebe paketi seçili şubenin dosyasını indirir. Vergi ve SGK şubeye
             bölünmez, hep firmanındır; tam yedek de. Siparişler ve Tükendi &quot;Bütün şubeler&quot; yazar.
           </>
         ),
@@ -779,7 +779,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             ve yönetici hesapları asıl yöneticinin işidir ve yalnız Yönetim konsolunda (yonetim.laffogato.net, kendi girişiyle) yapılır: Şubeler ve
             kasalar, şubenin Şube işlemleri sayfası ve Yöneticiler. Asil yönetim panelinde bu alanlar salt okunurdur, yerlerinde &quot;Bu iş Yönetim
             konsolunda yapılır&quot; yazar. <Path href="/panel/subeler" /> ekranında her yönetici şubenin adını, açılış gününü, POS oranını ve
-            e-postasını düzenler; <Path href="/panel/kullanicilar" /> ekranında müdür, muhasebeci ve personel hesaplarını yönetir.
+            e-postasını düzenler; <Path href="/panel/kullanicilar" /> ekranında müdür ve personel hesaplarını yönetir.
           </>
         ),
         icon: MonitorDown,

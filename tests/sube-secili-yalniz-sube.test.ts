@@ -33,16 +33,16 @@ const read = (f: string) => readFileSync(join(root, f), "utf8");
 
 // ---------------------------------------------------------------- Varsayılanlar ve kip
 
-test("varsayılanlar: yönetici ve muhasebeci dahil bütün alanlar 'yalnız şube'; İşletme geneli kayıtlar 'Yalnız not'", () => {
+test("varsayılanlar: yöneticide bütün alanlar 'yalnız şube'; İşletme geneli kayıtlar 'Yalnız not'", () => {
   for (const a of VIEW_AREA_KEYS) {
-    assert.deepEqual(VIEW_AREAS[a].defaults, { admin: "sube", accountant: "sube" }, a);
-    for (const role of ["admin", "accountant"] as const) assert.equal(effectiveView(a, role, false, {}), "sube", `${role} ${a}`);
+    assert.deepEqual(VIEW_AREAS[a].defaults, { admin: "sube" }, a);
+    assert.equal(effectiveView(a, "admin", false, {}), "sube", a);
   }
   assert.equal(VIEW_AREAS.ortak_gider.label, "İşletme geneli kayıtlar");
   assert.deepEqual(VIEW_AREAS.ortak_gider.modes, { sube: "Yalnız not", firma: "Tutarla göster" });
-  assert.equal(defaultView("ortak_gider", "accountant"), "sube");
+  assert.equal(defaultView("ortak_gider"), "sube");
   // Tercihi yazılmış hesap değişmez
-  assert.equal(effectiveView("ortak_gider", "accountant", false, { ortak_gider: "firma" }), "firma");
+  assert.equal(effectiveView("ortak_gider", "admin", false, { ortak_gider: "firma" }), "firma");
 });
 
 test("işletme geneli kayıtlar görünür mü: Tümü'de her zaman, tek şubede yalnız Tutarla göster'de", () => {
@@ -257,9 +257,8 @@ test("seçicinin altındaki işaret: yalnız şube seçili ve bir alan firma kip
   assert.deepEqual(companyWideScreens({ ...base, locked: true, scope: "marina", prefs: firma("ortak_gider") }), []);
   assert.deepEqual(companyWideScreens({ ...base, role: "manager", locked: true, scope: "marina", prefs: firma("ortak_gider") }), []);
   assert.deepEqual(companyWideScreens({ ...base, role: "staff", scope: "marina", prefs: firma("ortak_gider") }), []);
-  // Muhasebeci yalnız açabildiği ekranların alanını görür
-  const acc = companyWideScreens({ ...base, role: "accountant", scope: "marina", prefs: firma("ortak_gider", "nakit") });
-  assert.ok(acc.includes("/panel/gelir-gider") && !acc.includes("/panel/hatirlaticilar/nakit"), JSON.stringify(acc));
+  // Kaldırılan muhasebecide yok (4 Aralık 2026)
+  assert.deepEqual(companyWideScreens({ ...base, role: "accountant", scope: "marina", prefs: firma("ortak_gider", "nakit") }), []);
 });
 
 test("kaynak: işaret seçicinin altında ve telefon üst çubuğunda; Hesabım'a bağlanır", () => {

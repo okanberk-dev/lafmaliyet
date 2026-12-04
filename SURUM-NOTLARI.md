@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.46.0 (4 Aralık 2026)
+
+**Muhasebeci erişimi kaldırıldı**
+- Muhasebeci erişimi kaldırıldı: panel artık muhasebeciye açılmıyor. Yeni hesaba "Muhasebeci" rolü verilemiyor, Kullanıcılar ve Yönetim konsolunda bu seçenek yok.
+- Var olan muhasebeci hesapları silinmedi: pasif yapıldı ve oturumları kapandı; listede "Muhasebeci (kaldırıldı)" yazar, geçmiş kayıtlar aynen okunur. Böyle bir hesabı kullanmak isterseniz önce yeni bir rol (müdür ya da personel) seçin.
+- Muhasebeciye her ay giden muhasebe paketi e-postası ve muhasebeci alıcıları kaldırıldı; Muhasebe ekranı da kalktı.
+- Muhasebe paketini Ayarlar › Muhasebe paketi'nden kendiniz indirmeye devam edersiniz; Gelir-gider, Paraşüt ve dışa aktarım aynen.
+
 ## 0.43.0 (4 Aralık 2026)
 
 **Asistan haftanın vardiyasını tek kartta ayarlıyor**

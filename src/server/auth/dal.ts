@@ -3,13 +3,13 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import { eq, lt, sql } from "drizzle-orm";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security";
 import type { Role } from "@/lib/constants";
 import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "@/lib/asil-yonetici";
-import { BRANCH_ROLES, can, homeFor, managerWithoutBranch, READ_ONLY_TEXT, type Capability } from "@/lib/roles";
+import { BRANCH_ROLES, can, homeFor, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
 import { getDb, schema as s } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -56,12 +56,12 @@ export interface CurrentUser {
   role: Role;
   /**
    * Personelin ve müdürün şubesi (doluysa panel bu şubede kilitli, src/server/branch-scope.ts); müdürde hep dolu ve
-   * etkin (değilse oturum açılmaz), yöneticide ve muhasebecide hep boş
+   * etkin (değilse oturum açılmaz), yöneticide hep boş
    */
   branchId?: string | null;
 }
 
-/** Oturumun kullanıcısı ve iki adımlıyı kurmadan panele giremeyen kişi mi (zorunluluk açıkken yönetici, müdür, muhasebeci; src/lib/admin-security.ts) */
+/** Oturumun kullanıcısı ve iki adımlıyı kurmadan panele giremeyen kişi mi (zorunluluk açıkken yönetici, müdür; src/lib/admin-security.ts) */
 type SessionUser = CurrentUser & { needsTwoFactor: boolean; totpEnabled: boolean };
 
 /** Oturumu doğrular ve kullanıcı veritabanında hâlâ aktif mi diye bakar (iki adımlı zorunluluğunu söyler, uygulamaz) */
@@ -92,6 +92,8 @@ async function readSessionUser(): Promise<SessionUser | null> {
   // oturumun çerezi de (kopyası alınmış olsa bile) geçmez. Rol değişince oturum sürümü artar (settings.ts › saveUser)
   if (!u || !u.active || (session.sv ?? 1) !== u.sessionVersion || u.revoked) return null;
   if (managerWithoutBranch(u)) return null;
+  // Kaldırılan rol (muhasebeci; src/lib/roles.ts › RETIRED_ROLES): çerezi zaten tanınmaz, veritabanındaki satır da geçmez
+  if (isRetiredRole(u.role)) return null;
   const branchId = (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null;
   return { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled };
 }
@@ -102,7 +104,7 @@ export { managerWithoutBranch };
 const toCurrent = ({ id, name, email, role, branchId }: SessionUser): CurrentUser => ({ id, name, email, role, branchId });
 
 /**
- * Oturumdaki kullanıcı. İki adımlıyı kurmamış yönetici, müdür ya da muhasebeci (zorunluluk açıkken; docs/DEPLOY.md › 6a) burada oturumsuz
+ * Oturumdaki kullanıcı. İki adımlıyı kurmamış yönetici ya da müdür (zorunluluk açıkken; docs/DEPLOY.md › 6a) burada oturumsuz
  * sayılır: veri uçları (canlı veri, dışa aktarma, fotoğraflar…) ona hiçbir şey vermez; sayfalar ve eylemler requireUser
  * ile kurulum ekranına gönderir.
  */
@@ -130,7 +132,7 @@ async function toLogin(): Promise<never> {
  * Sayfa ve eylemlerde: giriş yapmamışsa giriş sayfasına yönlendirir. Çerez duruyor ama geçersizse (parola değişti,
  * hesap pasif, çıkış yapıldı) "oturum bitti" ve çerezin özetiyle gider; proxy o zaman yalnız bu çerezi siler (yoksa
  * /giris ↔ /panel arasında döngü olurdu; özetsiz `?oturum=bitti` geçerli oturumu silemez). İki adımlıyı kurmamış
- * yönetici, müdür ya da muhasebeci (zorunluluk açıkken) panel yerine kurulum ekranına gider: kurmadan hiçbir ekranı ve eylemi kullanamaz.
+ * yönetici ya da müdür (zorunluluk açıkken) panel yerine kurulum ekranına gider: kurmadan hiçbir ekranı ve eylemi kullanamaz.
  */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await readSessionUser();
@@ -141,7 +143,7 @@ export async function requireUser(): Promise<CurrentUser> {
 
 /**
  * Yalnız iki adımlı kurulum ekranı ve kurulum eylemleri (başlat, onayla, vazgeç): giriş yapmış herkes geçer, iki
- * adımlıyı henüz kurmamış yönetici, müdür ya da muhasebeci de. Başka hiçbir yerde kullanılmaz (tests/yonetici-guvenlik.test.ts tutar).
+ * adımlıyı henüz kurmamış yönetici ya da müdür de. Başka hiçbir yerde kullanılmaz (tests/yonetici-guvenlik.test.ts tutar).
  */
 export async function requireSignedIn(): Promise<SessionUser> {
   const user = await readSessionUser();
@@ -149,13 +151,8 @@ export async function requireSignedIn(): Promise<SessionUser> {
   return user;
 }
 
-/**
- * Yetkisiz istek: kişi kendi ana ekranına yönlendirilir (homeFor). Salt okunur muhasebeci bir sunucu eyleminde (istekte
- * `Next-Action` başlığı) yönlendirilmez: eylem "salt okunur" hatasıyla döner (attempt onu kullanıcıya gösterir), ekranda
- * kalan bir düğmeye bastığında başka sayfaya atılmaz
- */
+/** Yetkisiz istek: kişi kendi ana ekranına yönlendirilir (homeFor) */
 async function refuse(user: CurrentUser): Promise<never> {
-  if (user.role === "accountant" && (await headers()).has("next-action")) throw new UserError(READ_ONLY_TEXT);
   redirect(homeFor(user.role));
 }
 
@@ -178,8 +175,7 @@ export async function requireRole(...roles: readonly Role[]): Promise<CurrentUse
 
 /**
  * Yetenek kapısı (src/lib/roles.ts › CAPABILITIES): rol bu yeteneğe sahip değilse kendi ana ekranına yönlendirilir.
- * Her yazan sunucu eylemi en az `requireCan("kayit.yaz")` (ya da requireAdmin) ister: muhasebeci hiçbir kaydı
- * değiştiremez (tests/roller.test.ts eylemleri tarar).
+ * Her yazan sunucu eylemi en az `requireCan("kayit.yaz")` (ya da requireAdmin) ister (tests/roller.test.ts eylemleri tarar).
  */
 export async function requireCan(cap: Capability): Promise<CurrentUser> {
   const user = await requireUser();
@@ -190,8 +186,8 @@ export async function requireCan(cap: Capability): Promise<CurrentUser> {
 /**
  * Asıl yöneticinin işleri (docs/ROLLER.md › Asıl yönetici; src/lib/asil-yonetici.ts) YALNIZ Yönetim konsolunun geçerli
  * oturumuyla (getYonetimUser: asıl yönetici, hesap etkin, oturum sürümü aynı; docs/planlar/yonetim-konsolu.md › K-C).
- * Panel (ladmin) oturumu hiçbir zaman geçmez: önce yönetici kapısı (oturumsuz istek girişe, başka rol kendi ana ekranına,
- * muhasebeci "salt okunur"); asıl yönetici ladmin'den gelirse "Bu iş Yönetim konsolunda yapılır", öteki yönetici "Bu
+ * Panel (ladmin) oturumu hiçbir zaman geçmez: önce yönetici kapısı (oturumsuz istek girişe, başka rol kendi ana ekranına);
+ * asıl yönetici ladmin'den gelirse "Bu iş Yönetim konsolunda yapılır", öteki yönetici "Bu
  * işlemi yalnız asıl yönetici yapar: …" (`is`: hangi işlem). Eylemler bunu ilk yazımdan ve parola sorusundan önce çağırır
  */
 export async function requireAnaAdmin(is: AsilYoneticiIsi = "subeAcma"): Promise<CurrentUser> {

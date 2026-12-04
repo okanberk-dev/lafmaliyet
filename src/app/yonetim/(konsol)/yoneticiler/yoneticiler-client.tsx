@@ -26,6 +26,7 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { twoFactorRequiredFor } from "@/lib/admin-security";
 import { ASIL_YONETICI } from "@/lib/asil-yonetici";
 import { ROLES, type Role } from "@/lib/constants";
+import type { AssignableRole } from "@/lib/roles";
 import { passwordProblem } from "@/lib/password-rules";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
 import { createAccessLink } from "@/server/actions/invites";
@@ -41,6 +42,8 @@ import { createUser, deleteUser, resetUserTwoFactor, saveUser, setUserActive, si
  */
 
 type AltRol = Exclude<Role, "admin">;
+/** Yöneticiliği alınan hesaba verilebilen rol (kaldırılan muhasebeci değil) */
+type YeniAltRol = Exclude<AssignableRole, "admin">;
 
 /** Yöneticiliği verilebilecek hesap: müdür, muhasebeci ya da personel ("Yöneticilik ver" e-postasıyla bulur) */
 export interface AdayHesap {
@@ -51,7 +54,8 @@ export interface AdayHesap {
   active: boolean;
   branchId: string | null;
 }
-const ALT_ROLLER: readonly AltRol[] = ["manager", "accountant", "staff"];
+/** Yöneticiliği alınan hesabın yeni rolü: müdür ya da personel (muhasebeci 4 Aralık 2026'da kaldırıldı) */
+const ALT_ROLLER: readonly YeniAltRol[] = ["manager", "staff"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TAP = "h-11 pointer-coarse:h-11";
 
@@ -61,7 +65,7 @@ type Soru =
   | { tur: "baglanti"; u: UserRow }
   | { tur: "ikiAdim"; u: UserRow }
   | { tur: "sil"; u: UserRow }
-  | { tur: "al"; u: UserRow; role: AltRol; branchId: string | null }
+  | { tur: "al"; u: UserRow; role: YeniAltRol; branchId: string | null }
   | { tur: "ver"; a: AdayHesap }
   /** Giriş e-postası değişiyor (adı da değişebilir); yalnız ad değişikliği parola istemez, doğrudan kaydedilir */
   | { tur: "duzenle"; u: UserRow; name: string; email: string }
@@ -434,7 +438,7 @@ function YoneticiPenceresi({
   onKilit: () => void;
   onCikis: () => void;
 }) {
-  const [rol, setRol] = useState<AltRol | null>(null);
+  const [rol, setRol] = useState<YeniAltRol | null>(null);
   const [sube, setSube] = useState("");
   const [ad, setAd] = useState(u.name);
   const [eposta, setEposta] = useState(u.email);
@@ -456,7 +460,7 @@ function YoneticiPenceresi({
     e.preventDefault();
     if (!rol) return;
     if (subeGerekli && !sube) return void toast.error("Müdürün şubesini seçin");
-    onSoru({ tur: "al", u, role: rol, branchId: rol === "accountant" ? null : sube || null });
+    onSoru({ tur: "al", u, role: rol, branchId: sube || null });
   }
 
   return (
@@ -531,7 +535,7 @@ function YoneticiPenceresi({
             <UserMinus size={15} aria-hidden /> Yöneticiliği al
           </p>
           <Field label="Yeni rolü" htmlFor="yk-rol">
-            <Select id="yk-rol" value={rol ?? ""} onChange={(e) => setRol((e.target.value || null) as AltRol | null)}>
+            <Select id="yk-rol" value={rol ?? ""} onChange={(e) => setRol((e.target.value || null) as YeniAltRol | null)}>
               <option value="">Rol seçin</option>
               {ALT_ROLLER.map((r) => (
                 <option key={r} value={r}>
@@ -646,7 +650,7 @@ function YoneticiEkle({ onClose, onSoru }: { onClose: () => void; onSoru: (q: So
   );
 }
 
-/** Var olan bir hesaba (müdür, muhasebeci, personel) yöneticilik vermek: hesap e-postasıyla bulunur */
+/** Var olan bir hesaba (müdür, personel) yöneticilik vermek: hesap e-postasıyla bulunur */
 function YoneticilikVer({
   adaylar,
   yoneticiler,
@@ -706,7 +710,7 @@ function YoneticilikVer({
           ) : zaten ? (
             <Notice tone="neutral" size="sm" title="Bu hesap zaten yönetici." />
           ) : aranan && EMAIL_RE.test(aranan) ? (
-            <Notice tone="warn" size="sm" title="Bu e-postayla müdür, muhasebeci ya da personel hesabı yok." text="Yeni bir hesap için Yönetici ekle'yi kullanın." />
+            <Notice tone="warn" size="sm" title="Bu e-postayla müdür ya da personel hesabı yok." text="Yeni bir hesap için Yönetici ekle'yi kullanın." />
           ) : null}
         </div>
       </div>

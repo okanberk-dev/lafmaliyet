@@ -1,5 +1,5 @@
-// Gelir-gider'in personel hücreleri muhasebeciye kişi kişi ücret vermez (docs/ROLLER.md › Muhasebeci: "kişi başı maaş yok;
-// gelir-gider ve vergide personel giderleri toplam olarak durur"), gerçek Postgres'te ve gerçek sayfayla. Sayfa
+// Gelir-gider'in personel hücreleri kişi kişi ücreti yalnız maaşı görene verir (`can(rol, "maas")`), gerçek Postgres'te ve
+// gerçek sayfayla. Muhasebeci rolü 4 Aralık 2026'da kaldırıldı: oturumu yok, sayfa ona hiçbir şey vermez. Sayfa
 // (src/app/panel/gelir-gider/page.tsx) oturumla çağrılır; döndürdüğü ağacın bütün prop'ları istemciye giden veridir (PnlGrid
 // ve ay görünümü "use client": hücrelerin ipucu `info` ve uyarısı `warn` RSC yüküne yazılır). Part-time'ın Vardiya'ya bağlı
 // satırı "<ad>: <gün> gün × <günlük ücret> + ek <ek ödeme>" ipucunu, bağlantısız kişinin adı uyarıyı taşırdı. Yöneticide
@@ -176,28 +176,9 @@ describe("Gelir-gider: muhasebeciye personel hücreleri kişisiz", { skip: !SERV
     assert.equal(cells.get("personnel:parttime")?.[monthIdx].value, DEFNE.dailyWage * DEFNE.days + DEFNE.extras);
   });
 
-  test("muhasebeci: sayfanın hiçbir prop'unda kişinin adı, günlük ücreti ve eki yok; tutarlar yöneticininkiyle aynı", async () => {
-    await signIn("ali");
-    const adminCells = personnelCells(await render());
+  test("muhasebeci (4 Aralık 2026'da kaldırıldı): oturumu yok, sayfa ona hiçbir şey vermez", async () => {
     await signIn("zeynep");
-    const me = await dal.getCurrentUser();
-    assert.equal(me?.role, "accountant");
-    const tree = await render();
-    const { strings, numbers } = payload(tree);
-    const text = strings.join("\n");
-    for (const name of ["Defne", "Yıldırım", "Bora", "Kaya"]) assert.ok(!text.includes(name), `${name} sayfada`);
-    for (const v of ["1.737", "2.113", "1.919", "7 gün ×"]) assert.ok(!text.includes(v), `${v} sayfada`);
-    for (const v of [DEFNE.dailyWage, DEFNE.extras, BORA.dailyWage]) assert.ok(!numbers.includes(v), `${v} sayfada`);
-    // Satır ve tutar yerinde (toplam olarak durur), metin kişi sayısıyla
-    const cells = personnelCells(tree);
-    const part = cells.get("personnel:parttime")?.[monthIdx];
-    assert.equal(part?.value, DEFNE.dailyWage * DEFNE.days + DEFNE.extras);
-    assert.match(part?.info ?? "", /^1 part-time kişi:/);
-    assert.match(part?.warn ?? "", /^1 part-time kişinin Vardiya kişisi bağlı değil/);
-    assert.deepEqual(
-      [...cells].map(([k, list]) => [k, list.map((c) => c.value)]),
-      [...adminCells].map(([k, list]) => [k, list.map((c) => c.value)]),
-      "personel satırlarının tutarları aynı",
-    );
+    assert.equal(await dal.getCurrentUser(), null, "kaldırılan rolün oturumu tanınmaz");
+    await assert.rejects(render(), "sayfa açılmaz (giriş ekranına)");
   });
 });

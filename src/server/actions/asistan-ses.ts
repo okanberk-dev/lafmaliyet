@@ -18,7 +18,7 @@ import { attempt, UserError } from "./util";
  * deneme şubesi panelin etkin bir şubesi olmalı; her kayıt İşlem geçmişi'ne kısa bir satır yazar.
  */
 
-const ROL_ADI: Record<(typeof ASISTAN_ROLLERI)[number], string> = { admin: "yönetici", manager: "müdür", accountant: "muhasebeci" };
+const ROL_ADI: Record<(typeof ASISTAN_ROLLERI)[number], string> = { admin: "yönetici", manager: "müdür" };
 
 const ayarSemasi = z
   .object({

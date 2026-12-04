@@ -50,10 +50,8 @@ const FOOTER_LINKS: Record<Role, { href: string; label: string }[]> = {
     { href: "/panel/kasa", label: "Kasa raporu" },
     { href: "/panel/onaylar", label: "Onaylar" },
   ],
-  accountant: [
-    { href: "/panel/muhasebe", label: "Muhasebe" },
-    { href: "/panel/kasa", label: "Kasa raporları" },
-  ],
+  // Muhasebeci 4 Aralık 2026'da kaldırıldı: oturumu tanınmaz
+  accountant: [],
 };
 
 export function NotificationMenu({

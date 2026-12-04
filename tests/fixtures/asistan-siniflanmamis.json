@@ -53,8 +53,6 @@
     "kasada-var.ts:takeLocalProduct",
     "kasada-var.ts:bindLocalProduct",
     "menu-kaynagi.ts:setMenuKaynagi",
-    "muhasebe.ts:savePackageOptions",
-    "muhasebe.ts:sendPackageNow",
     "paket-servis.ts:savePaketServisBaglantisi",
     "paket-servis.ts:deletePaketServisBaglantisi",
     "paket-servis.ts:savePaketServisOtomatik",

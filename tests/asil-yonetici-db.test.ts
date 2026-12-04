@@ -28,7 +28,6 @@ import postgres from "postgres";
 import { ASIL_ADRES_ALINAMAZ, ASIL_EPOSTA_SABIT, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "../src/lib/asil-yonetici";
 import { YENI_KURULUM_ONEKI } from "../src/lib/asilpos/kasa-durumu";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
-import { READ_ONLY_TEXT } from "../src/lib/roles";
 import { STEP_UP_REQUIRED } from "../src/lib/step-up";
 import * as s from "../src/server/db/schema";
 
@@ -159,7 +158,7 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
   const refused = (is: AsilYoneticiIsi) => ({ ok: false, error: yalnizAsilYonetici(is) });
   /**
    * Korunan eylemin kapısı: asıl yönetici ladmin'in oturumuyla "Bu iş Yönetim konsolunda yapılır" alır, öteki yönetici
-   * okunur hata alır, müdür ve personel kendi ana ekranına yönlenir, muhasebeci "salt okunur" alır. `call` her rolde
+   * okunur hata alır, müdür ve personel kendi ana ekranına yönlenir, kaldırılan muhasebeci girişe döner. `call` her rolde
    * yeniden çağrılır
    */
   async function onlyAna(call: () => Promise<unknown>, is: AsilYoneticiIsi, what: string) {
@@ -171,8 +170,9 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
       await signIn(k);
       await assert.rejects(call(), (e: { to?: string }) => e.to === "/panel/bugun", `${what}: ${BASE[k].role}`);
     }
+    // Kaldırılan rol (muhasebeci, 4 Aralık 2026): oturumu yok, giriş ekranına
     await signIn("zeynep");
-    assert.deepEqual(await call(), { ok: false, error: READ_ONLY_TEXT }, `${what}: muhasebeci`);
+    await assert.rejects(call(), (e: { to?: string }) => !!e.to?.startsWith("/giris"), `${what}: muhasebeci`);
   }
   const branchRow = async (id: string) => (await db.select().from(s.branches).where(eq(s.branches.id, id)))[0];
   const installsOf = (id: string) => db.select().from(s.asilposInstalls).where(eq(s.asilposInstalls.branchId, id));
@@ -364,7 +364,7 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
     process.env.LADMIN_ANA_ADMIN = BOS;
     try {
       await signIn("ali");
-      for (const role of ["staff", "accountant"] as const) {
+      for (const role of ["staff"] as const) {
         assert.deepEqual(await settings.createUser({ mode: "invite", name: "Yeni Asıl", email: BOS, role, active: true, branchId: null }), { ok: false, error: ASIL_ADRES_ALINAMAZ }, role);
       }
       // Yönetici rolüyle: o adreste asıl yönetici yok, kimse asıl yönetici değil; yönetici açmak reddedilir

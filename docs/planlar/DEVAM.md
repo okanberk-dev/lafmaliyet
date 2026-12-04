@@ -9,6 +9,22 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## Muhasebeci kaldırıldı (4 Aralık 2026): dal muhasebeci-kaldir, 0.46.0, göç 0120
+
+Sahibin kararı: "Sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır." Rol değeri (`accountant`) veritabanında ve
+`users_role_ck`'de kalır; `src/lib/roles.ts` › `RETIRED_ROLES` / `isRetiredRole` / `ASSIGNABLE_ROLES` / `RETIRED_ROLE_REFUSAL`.
+`isRole("accountant")` hayır (çerez geçmez), `dal.ts` satırı reddeder, `loginAction` kayıtsız e-posta gibi reddeder; hiçbir
+yetenek ve ekran yok, `homeFor` `/giris`. `zRole` = `ASSIGNABLE_ROLES` (pencere hâli `zSeenRole` dört rol), `setUserActive`
+eski hesabı yeniden aktif yapmaz. Göç `drizzle/0120_muhasebeci_kaldir.sql`: `active=false`, `session_version+1`, bekleyen
+`user_tokens` süresi doldu; DELETE / DDL yok, tekrar çalışınca değişmez (lm_yedek_prova'da BEGIN…ROLLBACK ile denendi; yedekte
+muhasebeci hesabı 0). Silinenler: `/panel/muhasebe` (RETIRED_PATHS → Ayarlar #muhasebe), `src/server/actions/muhasebe.ts`,
+`src/server/notify/muhasebe-template.ts`, `src/lib/muhasebe/paket-ayar.ts`, Ayarlar'daki paket alıcıları ve "Şimdi gönder",
+günlük işin `muhasebe` adımı (adı `job-health.ts`'te eski çalışmalar için kalır), alıcı listesi türü "package". Asistan:
+`ASISTAN_ROLLERI` yalnız yönetici + müdür, `asistanRoluIzinli` kaldırılan rolü reddeder, belirteç şeması rolü almaz.
+Testler: `tests/muhasebeci-kaldirildi.test.ts`, `tests/muhasebeci-kaldirildi-db.test.ts` (`MUHASEBECI_TEST_DATABASE_URL`);
+`muhasebeci-salt-okunur` ve `muhasebeci-ekran-db` silindi. Ekranlardaki `isReadOnly` / `readOnly` dalları yerinde (ölü ama
+zararsız; ayrı sadeleştirme işi). Kasa deposunda muhasebeci yok.
+
 ## AS1-2 (4 Aralık 2026): asistanın toplu vardiya kartı (dal as1-2-toplu-vardiya, 0.43.0)
 
 #355'in (g2-guvenlik) dalından. Üç sözleşme `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt` (op-specs, op-contract:

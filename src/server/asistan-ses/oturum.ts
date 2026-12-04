@@ -23,7 +23,7 @@ import { OTURUM_KIMLIGI_DEGISKENI } from "./webhook";
  * 4. Kişi veritabanından yeniden okunur (etkin, müdürün şubesi etkin).
  * 5. Rol: personel HİÇBİR koşulda; deneme modunda yalnız yönetici; deneme kapalıyken ayardaki roller (403).
  * 6. Kapsam: deneme modunda yalnız ayardaki deneme şubesi (seçilmemiş ya da kapalıysa açık Türkçe hata, 409); deneme
- *    kapalıyken müdür kendi şubesi, yönetici ve muhasebeci bütün şubeler.
+ *    kapalıyken müdür kendi şubesi, yönetici bütün şubeler.
  * 7. Kişi başı günlük görüşme sınırı (veritabanından sayılır; 429).
  * 8. ElevenLabs'ten imzalı adres (signed URL; API anahtarı yalnız sunucuda). Hata anlaşılır Türkçe metinle 502; anahtar
  *    ve ElevenLabs'in yanıtı sızmaz.

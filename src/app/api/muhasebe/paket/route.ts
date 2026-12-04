@@ -10,14 +10,14 @@ import { listBranches } from "@/server/branches";
 import { packageFile } from "@/server/muhasebe/paket";
 
 /**
- * Muhasebeci paketi (docs/MUHASEBE-PAKETI.md): ayın faturaları, harcamaları, kasa raporları, yazarkasa Z KDV dökümü ve
- * sabit giderleri tek .xlsx'te. Yönetici ve muhasebeci. `?ay=YYYY-MM`; verilmezse geçen ay (iş gününe göre). `?sube=`
- * verilirse (şube seçiliyken ekranın indirme bağlantısı) o şubenin paketi (şube ayrımı parça 6), verilmezse bütün şubeler.
- * Aylık e-posta hep bütün şubelerdir (src/server/muhasebe/paket.ts › sendAccountingPackage).
+ * Muhasebe paketi (docs/MUHASEBE-PAKETI.md): ayın faturaları, harcamaları, kasa raporları, yazarkasa Z KDV dökümü ve
+ * sabit giderleri tek .xlsx'te. Yalnız yönetici (muhasebeci rolü 4 Aralık 2026'da kaldırıldı). `?ay=YYYY-MM`; verilmezse
+ * geçen ay (iş gününe göre). `?sube=` verilirse (şube seçiliyken ekranın indirme bağlantısı) o şubenin paketi (şube
+ * ayrımı parça 6), verilmezse bütün şubeler.
  */
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
-  // Yönetici ve muhasebeci (docs/ROLLER.md): paket salt okunur, muhasebecinin işi
+  // Yalnız yönetici (docs/ROLLER.md › "muhasebe.oku")
   if (!user || !can(user.role, "muhasebe.oku")) return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
   const raw = request.nextUrl.searchParams.get("ay");
   const month = raw && isMonthKey(raw) ? raw : prevMonth(businessDate().slice(0, 7));

@@ -50,10 +50,7 @@ import { DELETED_BILLS_KEY, ignoredBills, UNPAID_VS_PAYMENTS, type InvoiceRow } 
 export const metadata: Metadata = { title: "Faturalar" };
 
 const DESCRIPTION = "Alış faturaları Paraşüt'ten her sabah gelir; elle de ekleyebilirsiniz.";
-/**
- * Salt okunur hesabın (muhasebeci; docs/ROLLER.md) ve yükleme iskeletinin açıklaması: fatura eklemeyi önermez. Rol
- * okunana kadar iki rolün ortak cümlesi çizilir (Kasa raporu'ndaki gibi en dar olan)
- */
+/** Salt okunur hesabın açıklaması: fatura eklemeyi önermez (bugün böyle bir rol yok; muhasebeci kaldırıldı) */
 const READ_ONLY_DESCRIPTION = "Alış faturaları Paraşüt'ten her sabah gelir.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
@@ -86,8 +83,8 @@ export default function InvoicesPage() {
     <Suspense
       fallback={
         <>
-          {/* Rol okunana kadar en dar başlık (iki rolün açtığı ekran): ekleme önermeyen açıklama, muhasebecinin bağlam satırı */}
-          <PageHeader path="/panel/faturalar" role="accountant" title="Faturalar" description={READ_ONLY_DESCRIPTION} />
+          {/* Ekranı yalnız yönetici açar (docs/ROLLER.md) */}
+          <PageHeader path="/panel/faturalar" role="admin" title="Faturalar" description={DESCRIPTION} />
           <PageSkeleton rows={10} />
         </>
       }
@@ -98,8 +95,8 @@ export default function InvoicesPage() {
 }
 
 async function InvoicesContent() {
-  // Yönetici ve muhasebeci (docs/ROLLER.md). Muhasebeci salt okur: ekran ona yazma düğmesi ve açamayacağı ekrana bağlantı
-  // çizmez (isReadOnly, openableHref); sunucu eylemleri ayrıca reddeder
+  // Yalnız yönetici (docs/ROLLER.md; muhasebeci 4 Aralık 2026'da kaldırıldı). Salt okunur rol olursa ekran ona yazma
+  // düğmesi ve açamayacağı ekrana bağlantı çizmez (isReadOnly, openableHref); sunucu eylemleri ayrıca reddeder
   const viewer = await requireCan("muhasebe.oku");
   const readOnly = isReadOnly(viewer.role);
   const db = getDb();

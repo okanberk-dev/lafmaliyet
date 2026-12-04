@@ -306,7 +306,7 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
 ## 6a. Kullanıcılar ve iki adımlı doğrulama
 
 - **Ayarlar › Kullanıcılar & roller** (`/panel/kullanicilar`; Ayarlar sayfasının en üstündeki kart da oraya gider):
-  **Kullanıcı ekle** → ad, giriş e-postası, rol (Personel, Müdür, Muhasebeci; Yönetici burada kapalı, aşağıda
+  **Kullanıcı ekle** → ad, giriş e-postası, rol (Personel, Müdür; Yönetici burada kapalı, aşağıda; Muhasebeci 4 Aralık 2026'da kaldırıldı,
   **Yönetici hesapları**) ve parola adımı:
   - **Parolayı ben belirleyeyim:** hazır gelen okunur güçlü parola (12 karakter, karışan harf yok; "Güçlü parola
     oluştur" ile yenisi), göster/gizle ve kopyala.
@@ -352,7 +352,7 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
   hesabına dokunan işi (yönetici açmak, yöneticilik vermek ve almak, yöneticinin e-postası, parolası ve erişimi, silmek,
   iki adımlıyı sıfırlamak, kilidi açmak, oturumları kapatmak, giriş bağlantısı) yalnız asıl yönetici yapar, Yönetim
   konsolu › **Yöneticiler**'de (`/yonetim/yoneticiler`). Kullanıcılar'da yönetici satırları herkese salt okunurdur,
-  rol seçiminde Yönetici kapalıdır. Öteki yöneticiler müdür, muhasebeci ve personel hesaplarını aşağıdaki gibi yönetir,
+  rol seçiminde Yönetici kapalıdır. Öteki yöneticiler müdür ve personel hesaplarını aşağıdaki gibi yönetir,
   başka bir yöneticinin yalnız adını değiştirebilir; kendi hesabı Hesabım'da. Ret parola sorusundan önce gelir.
 - **Parolayla onay (yönetici işlemleri):** yönetici gücü veren ya da bir yönetici hesabına dokunan işlemler, işlemi
   yapan yöneticinin **kendi parolasını** ister: yönetici ekleme (parolalı ya da davetli, aktif ya da pasif),
@@ -411,11 +411,11 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
   bilgisayarında ya da kaybolan telefonda açık kalan oturumları parolayı değiştirmeden kapatır. Hesabım'daki parola
   onayları kişi başına 15 dakikada 5 hatayla sınırlıdır (Kullanıcılar'daki yönetici onaylarıyla aynı pay;
   `src/server/auth/step-up.ts`); hatalar işlem geçmişine yazılır.
-- **Yönetici, müdür ve muhasebeci hesaplarında zorunlu iki adımlı doğrulama: varsayılan kapalı** (Dalga 2, 26 Kasım
+- **Yönetici ve müdür hesaplarında zorunlu iki adımlı doğrulama: varsayılan kapalı** (Dalga 2, 26 Kasım
   2026; sahibin isteği "Yönetici hesaplarında iki adımlı doğrulama zorunlu olsun; yeni cihazdan girişte uyarı"; aynı gün
   sahip zorunlulukla panele giremedi ve "2FA isteğe bağlı olsun" dedi, PR #154). İki adımlı herkeste isteğe bağlıdır
   (Hesabım'dan açılır; açık hesabın girişinde kod adımı her zaman vardır). Vercel'de `ADMIN_2FA_REQUIRED=1` (yeniden
-  yayın gerekir) zorunluluğu açar: iki adımlısı kapalı yönetici, müdür ya da muhasebeci (`TWO_FACTOR_ROLES`) girişten
+  yayın gerekir) zorunluluğu açar: iki adımlısı kapalı yönetici ya da müdür (`TWO_FACTOR_ROLES`) girişten
   sonra panel yerine **İki adımlı doğrulamayı kurun** ekranına (`/giris/iki-adim`) gider: parola → QR'ı okut, kodu gir → kurtarma kodlarını sakla (indir / kopyala, "kaydettim"
   işaretlenmeden geçilmez) → **Panele geç** (giriş adresindeki hedefe, Claude bağlantısının onay ekranı dahil). Kurulum Hesabım'dakiyle aynı eylemler ve
   sınırlardır (15 dakika, 5 hatalı kod; `src/lib/two-factor-setup.ts`); ekranda **Çıkış yap** da vardır. Kurana kadar
@@ -424,7 +424,7 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
   eylemi `requireSignedIn`'den geçer (`tests/yonetici-guvenlik.test.ts` tutar). Personelde iki adımlı her zaman isteğe
   bağlı kalır.
   - **Kilitlenme olmasın:** kurulum hemen, aynı ekranda yapılır (telefona doğrulama uygulaması yeter). Telefonunu
-    kaybeden kişi (yönetici, müdür, muhasebeci) kurtarma koduyla girer; kodu da yoksa bir yönetici Kullanıcılar ›
+    kaybeden kişi (yönetici, müdür) kurtarma koduyla girer; kodu da yoksa bir yönetici Kullanıcılar ›
     Güvenlik › **İki adımlıyı sıfırla** der (hedef yöneticiyse yalnız asıl yönetici, Yönetim konsolu › Yöneticiler'de,
     kendi parolasıyla; asıl yöneticinin kendisi için aşağıda **Asıl yönetici kilitlenirse**): kişi parolasıyla girer,
     kurulum ekranı açılır, yeni telefonuyla kurar. Hesabım'da kapatmak da serbesttir (telefon değiştirirken), pencere kurulum
@@ -436,7 +436,7 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
   - Zorunluluk açılınca iki adımlısı olmayan bu üç roldeki hesaplar ilk sayfa açılışında kurulum ekranına düşer (açık
     oturumları kapanmaz; kurulum öteki cihazlardaki oturumları, iki adımlıyı açmak gibi, kapatır). Önceden kurulmuş bir Claude
     bağlantısı salt okunurdur ve kurulumla (oturum sürümü artınca) kapanır; kurulumdan önce yenisi kurulamaz.
-- **Yeni cihazdan giriş uyarısı** (yönetici, müdür ve muhasebeci hesapları, iki adımlı zorunluluğundan bağımsız;
+- **Yeni cihazdan giriş uyarısı** (yönetici ve müdür hesapları, iki adımlı zorunluluğundan bağımsız;
   personel ortak tablette sırayla girer, her biri ilk girişinde uyarı alırdı): bu tarayıcıdan bu hesapla daha önce hiç giriş
   yapılmadıysa (bilinen cihaz çerezi `__Host-laf_cihaz`; oturum sürümü fark etmez, parola değişince aynı tarayıcı
   yeniden "yeni" sayılmaz) başarılı girişte (iki adımlı kodla ya da kurtarma koduyla girişte de):
@@ -450,7 +450,7 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
   - **KVKK:** saklanan yalnız tarayıcı ve işletim sisteminin adı ile kısaltılmış IP (IPv4'te son hane "x", IPv6'da ilk
     üç blok "/48"); tam IP ve tarayıcı kimliği (user-agent) hiçbir yere yazılmaz. Kod `src/server/auth/new-device.ts`,
     e-posta `src/server/auth/new-device-notice.ts`, kurallar `src/lib/admin-security.ts`; testler
-    `tests/yonetici-guvenlik.test.ts`, `tests/hesap-yetki-db.test.ts` ve (müdür, muhasebeci) `tests/roller-db.test.ts`.
+    `tests/yonetici-guvenlik.test.ts`, `tests/hesap-yetki-db.test.ts` ve (müdür) `tests/roller-db.test.ts`.
 - Kurtarma kodları kişiye özel tuzlu, yavaş bir özetle (scrypt) saklanır; veritabanı sızsa bile kodlar denenerek
   bulunamaz. Önceki biçimde saklanmış kodlar yenilenene kadar çalışır. Yönetim konsolu › Yöneticiler asıl yöneticinin
   kalan kurtarma kodu sayısını gösterir (iki adımlı kapalıysa açmasını önerir).

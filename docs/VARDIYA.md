@@ -33,12 +33,12 @@ Sahibin isteği (22 Kasım 2026): "Asil yönetim paneline de vardiya ayarlama di
 - **Satırlar (yönetici):** şubenin etkin personel hesapları (şubesi bu şube olan ya da şubesi boş olan), planı boş
   olsa da; o hafta planı olan herkes (hesabı olmayan, pasife alınan, başka şubeden gelen kişi de). **Kişi ekle:**
   yazılan ad önerilebilir bir hesabın adıysa (yönetici, şubesiz personel, bu şubenin personeli; başka şubeye kilitli
-  personel ve müdür, muhasebeci önerilmez: `shiftCandidate`, şube kapsamı C P2-11) o hesabın satırı açılır; değilse
+  personel ve müdür önerilmez: `shiftCandidate`, şube kapsamı C P2-11) o hesabın satırı açılır; değilse
   çalışan yalnız adıyla yazılır ("hesabı yok"; part-time gibi). Bir haftada en çok 60 kişi.
 - **Sunucu da aynı kuralla (27 Kasım 2026; müdür planı yazdığından):** Kaydet ve Yazarak doldur, istemcinin gönderdiği
   hesap satırını (`u:<kimlik>`) yalnız ekranın önerebileceği kişininkiyse alır: etkin ve önerilebilir hesap ya da bu
   şubenin planında (herhangi bir haftada) zaten olan kişi (pasife alınan, başka şubeye geçen, hesabı silinen; "Geçen
-  haftayı kopyala"). Gerisi (öteki şubeye kilitli personel ve müdür, muhasebeci, planda olmayan pasif ya da olmayan
+  haftayı kopyala"). Gerisi (öteki şubeye kilitli personel ve müdür, planda olmayan pasif ya da olmayan
   hesap) hücresi varsa kaydı bütünüyle reddeder ("… bu şubenin vardiyasına hesabıyla eklenemez; sayfayı yenileyin."),
   boş satırı yok sayılır. Hesabın adı okunmaz, hata metni her nedende aynı (hesabın var olup olmadığını söylemez):
   önceden müdür kimlik kimlik satır gönderip bütün hesapların adını kendi planında okur, sonra o kişilere "Vardiyanız
@@ -254,8 +254,7 @@ staffCost); testleri `tests/personel-part-time.test.ts`, `tests/personel-baglant
   bilgisi yoksa 0 (`calledDaysCutoff`). "Tümü"de kişinin şubesinin raporları. Vergi bordrosu ve nakit planı ayın bütün planı.
   Gelir-gider'de "PART-TIME (GÜNLÜK ÜCRET)" satırı (ücret + ek; gün oranı yok), yemek kartı "PERSONEL YEMEK KARTI"
   satırında. **Bağlantısız part-time** tahmin edilmez: ücreti 0, hücre, Maaşlar ve Genel bakış uyarır. Hücrenin ipucu
-  kişi kişi ("Ayşe: 10 gün × 1.500 ₺ + ek 2.000 ₺") ve uyarısı adıyla yalnız maaşı görende (yönetici); muhasebecide kişi
-  sayısıyla ([ROLLER.md](ROLLER.md) › Muhasebeci; `ModelOptions.personal`).
+  kişi kişi ("Ayşe: 10 gün × 1.500 ₺ + ek 2.000 ₺") ve uyarısı adıyla yalnız maaşı görende (yönetici; `ModelOptions.personal`).
 - **Haftalık "Part-time çalışan" sabit gideri** Kasım 2026 için kalır (sahibin veri işi: son ayı 2026-11). Aynı ayda
   hem bu kalem (işletme geneli ya da kişinin şubesinin) hem de çağrıldığı günü olan günlük part-time satırı sayılıyorsa
   Genel bakış ve Maaşlar uyarır ("Part-time iki kez sayılabilir"); tutarlar kendiliğinden değişmez.
@@ -280,8 +279,7 @@ planı o şubede açılır (`/panel/vardiya?hafta=…&sube=…`).
   kişinin o haftada zaten kayıtlı vardiyası varken yeni bir gün eklenince ("… (yeni)").
 - **Ne sayılmaz:** haftanın ilk yazımı (kişinin o haftada hiç kaydı yokken yazılan günler; plan parça parça
   yazılırken herkese ileti gitmesin), yalnız adın değişmesi, bugünden önceki günler, hesabı olmayan çalışan (adıyla
-  yazılan kişiye gidecek adres yok), kaydı yapan yöneticinin kendi satırı. Pasif hesaba ve muhasebeciye (vardiyada
-  çalışmaz) gitmez; plana yazılabilen kişiler zaten kaydın denetiminden geçer (Ekran › Sunucu da aynı kuralla).
+  yazılan kişiye gidecek adres yok), kaydı yapan yöneticinin kendi satırı. Pasif hesaba gitmez; plana yazılabilen kişiler zaten kaydın denetiminden geçer (Ekran › Sunucu da aynı kuralla).
 - **Nasıl:** önce kişinin bildirimi açık cihazlarına push (Bu cihazda uyarılar; cihaz başına ayrı bir anahtar yok).
   Hiçbir cihaza gidemezse (bildirim açık cihazı yoksa) hesabın e-posta adresine "Vardiyanız değişti" e-postası: gün gün
   eski → yeni ve **Vardiyayı aç** düğmesi. E-posta, Ödemeler › E-posta bildirimleri'ndeki **Hatırlatma e-postaları**

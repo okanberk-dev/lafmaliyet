@@ -3,6 +3,12 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **Muhasebeci erişimi kaldırıldı** (4 Aralık; dal `muhasebeci-kaldir`; 0.46.0; göç 0120 yalnız veri): sahibin kararı "Sistemi
+  muhasebeciye vermek istemiyorum". Rol verilemez, oturumu ve girişi yok, var olan hesaplar pasif (silinmedi); Muhasebe ekranı,
+  menüsü, asistan seçeneği, muhasebe paketi e-postası (alıcılar, ay kapanınca gönderim, Şimdi gönder, günlük işin adımı) kalktı;
+  paket indirmesi Ayarlar › Muhasebe paketi'nde. [docs/ROLLER.md](docs/ROLLER.md) › Muhasebeci rolü kaldırıldı. Kasada rol yok (kasa
+  PR'ı yok). Kalan küçük: ekranlardaki salt okunur dallar (`isReadOnly`, bileşenlerin `readOnly` özelliği) bugün hiçbir oturumda
+  açılmıyor; istenirse ayrı bir sadeleştirme PR'ında silinir.
 - **AS1-2: asistanın toplu vardiya kartı** (4 Aralık; dal `as1-2-toplu-vardiya`, #355'in üstünde; 0.43.0): `vardiya_hafta_yaz` (aynı
   haftada birden çok kişi), `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`; tek kart (değişen her hücre, kişi başı saat, part-time ücret
   farkı), tek eylem çağrısı ve tek işlem, tek Geri al, en çok 50 hücre / 20 kişi, kapalı ay korumalı. [docs/ASISTAN-ISLEMLER.md](docs/ASISTAN-ISLEMLER.md)

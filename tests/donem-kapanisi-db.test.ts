@@ -177,7 +177,7 @@ describe("dönem kapanışı: veritabanında", { skip: !SERVER_URL && "DONEM_TES
     assert.equal(del2.ok, true, `açık ayın harcaması silinebilmeli: ${JSON.stringify(del2)}`);
   });
 
-  test("muhasebeci paketi: ayın faturaları hesap gününe göre, notlarıyla; dosya iner", async () => {
+  test("muhasebe paketi: ayın faturaları hesap gününe göre, notlarıyla; dosya iner", async () => {
     // Önceki testin kayıtları: erken fatura, bu aya alınan (başka ayda sayılır), kapalı aya işlenen, açılınca giren
     const file = await pkg.packageFile(CLOSED);
     const { packageSummary } = await import("../src/lib/muhasebe/paket");
@@ -189,11 +189,8 @@ describe("dönem kapanışı: veritabanında", { skip: !SERVER_URL && "DONEM_TES
     assert.match(file.data.invoices.find((i) => i.supplier === "İkinci Geç")?.status ?? "", /Kapalı aya sonradan işlendi/, "kapalı aya işlenen notlu");
     assert.ok(file.bytes.byteLength > 1000, "xlsx yazılmalı");
     assert.equal(file.filename, `laffogato-muhasebe-${CLOSED}.xlsx`, "dosya adı");
-    // Alıcı yokken elle gönderim hata söyler, kendiliğinden gönderim sessizce atlar
-    const manual = await pkg.sendAccountingPackage({ trigger: "manual", month: CLOSED, by: me });
-    assert.equal(manual.status, "error", "alıcı yokken elle gönderim hata vermeli");
-    const auto = await pkg.sendAccountingPackage({ trigger: "cron", today: `${CUR}-01` });
-    assert.deepEqual(auto, { status: "skip", reason: "norecipient" }, "alıcı yokken kendiliğinden gönderim atlanmalı");
+    // Muhasebeciye e-postayla gönderim 4 Aralık 2026'da kaldırıldı
+    assert.equal("sendAccountingPackage" in pkg, false, "paket e-postayla gönderilmez");
   });
 
   test("reçete geçmişi: değişen reçete sürüm yazar, değişmeyen yazmaz", async () => {

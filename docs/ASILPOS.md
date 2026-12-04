@@ -1618,8 +1618,8 @@ Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsu
 2. Yönetim konsolu › **Şubeler ve kasalar**'da ([SUBE.md › Şube ekleme](SUBE.md#şube-ekleme); Asil yönetim panelindeki eski adres
    `/panel/sube-ekleme` asıl yöneticiyi oraya yönlendirir) yeni fiziksel şubeye **e-posta** yazılırsa (`branches.email`):
    - şubenin panel hesabı açılır (personel, şubede kilitli, ad "<Şube> şubesi"; davetle, 72 saat; adres zaten şubesiz
-     ya da aynı şubedeki bir personel hesabındaysa hesap yeniden açılmaz; başka şubedeki personelde, yöneticide,
-     müdürde ya da muhasebecide ise eklenmez, `branchEmailTaken`: kurulum bağlantısı kasanın eşitleme anahtarını verir);
+     ya da aynı şubedeki bir personel hesabındaysa hesap yeniden açılmaz; başka şubedeki personelde, yöneticide
+     ya da müdürde ise eklenmez, `branchEmailTaken`: kurulum bağlantısı kasanın eşitleme anahtarını verir);
    - şubeye özel **AsilPOS kurulum bağlantısı** üretilir (`asilpos_installs`, 32 bayt kod, 14 gün; yeni bağlantı eskisini
      iptal eder);
    - ikisi tek e-postayla gider (`kurulumMail`; Resend kurulu değilse gitmez, bağlantı ekranda gösterilir, elle iletilir).
@@ -1639,8 +1639,8 @@ Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsu
    geçer" onayı) ve aynı kasanın (kayıttaki kimlik) yeniden kurulumu eskisi gibi çalışır.
 3. Şube hesabı girince **Hesabım › AsilPOS kurulumu** kartında bağlantı ve durum (Kurulum bekliyor / Kasa kuruldu).
    Kartı **yalnız şubenin kendi hesabı** görür: bağlantının gittiği adresteki, o şubeye kilitli personel hesabı
-   (`isBranchAccount`, `installForAccount`). Şubenin öbür personeli (ortak tablette sırayla giren baristalar), müdürü,
-   muhasebeci ve yöneticiler görmez; ham kod sayfaya da gitmez: bağlantıdaki kod tek kullanımlıktır ve kasanın
+   (`isBranchAccount`, `installForAccount`). Şubenin öbür personeli (ortak tablette sırayla giren baristalar), müdürü
+   ve yöneticiler görmez; ham kod sayfaya da gitmez: bağlantıdaki kod tek kullanımlıktır ve kasanın
    eşitleme anahtarını verir. Bağlantı yeni bir adrese gönderilince kart eski hesaptan kalkar.
 4. Bağlantı (`GET /asilpos/indir/<kod>`, oturumsuz; gönderilmiş e-postalardaki eski `/lafpos/indir/<kod>` de aynı
    işleyici) kanaldaki genel kurucuyu (`https://lafpos.laffogato.net/guncelleme/AsilPOS-Kur.cmd`; kanal onu yayımlamıyorsa

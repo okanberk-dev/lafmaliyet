@@ -1,5 +1,6 @@
 import { BRANCH_ID_PATTERN } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
+import { isRetiredRole } from "@/lib/roles";
 
 import { anahtarHazir } from "./belirtec";
 
@@ -20,7 +21,7 @@ import { anahtarHazir } from "./belirtec";
 export const ASISTAN_SES_AYAR_ANAHTARI = "asistan.settings";
 
 /** Deneme kapalıyken asistanı kullanabilecek roller: personel (staff) HİÇBİR koşulda yok */
-export const ASISTAN_ROLLERI = ["admin", "manager", "accountant"] as const;
+export const ASISTAN_ROLLERI = ["admin", "manager"] as const;
 export type AsistanRolu = (typeof ASISTAN_ROLLERI)[number];
 
 /** Kişi başı günlük görüşme sınırının aralığı */
@@ -89,7 +90,8 @@ export function asistanSesAyariOf(v: unknown): AsistanSesAyari {
  * yalnız yönetici; deneme kapalıyken ayardaki roller
  */
 export function asistanRoluIzinli(ayar: AsistanSesAyari, rol: Role | null | undefined): boolean {
-  if (!rol || rol === "staff") return false;
+  // Personel hiçbir koşulda; kaldırılan rol (muhasebeci, 4 Aralık 2026) de, kayıtlı ayarda kalmış olsa bile
+  if (!rol || rol === "staff" || isRetiredRole(rol)) return false;
   if (ayar.deneme) return rol === "admin";
   return (ayar.roller as readonly string[]).includes(rol);
 }

@@ -92,8 +92,8 @@ async function systemNotifications(): Promise<PanelNotification[]> {
 }
 
 /**
- * Bildirim alıcıları (E-52, E-53): kasa raporu alıcılarında, sabah e-postasının etkin bildirim adreslerinde ya da
- * muhasebeci paketinin alıcılarında duran ama personel, müdür ya da pasif hesabın olduğu için gönderimde düşen adresler.
+ * Bildirim alıcıları (E-52, E-53): kasa raporu alıcılarında ya da sabah e-postasının etkin bildirim adreslerinde duran
+ * ama personel, müdür ya da pasif hesabın olduğu için gönderimde düşen adresler.
  * Durumdan türer (ayar ve hesaplar; birkaç küçük sorgu): adres listeden çıkınca ya da hesap yeniden yönetici olunca
  * satır kalkar. Kimlik adreslerden: yeni bir adres düşünce yeniden okunmamış olur.
  */
@@ -571,8 +571,8 @@ async function staffDocNotifications(): Promise<PanelNotification[]> {
  * da çağrılır: kasa (src/server/bell/kasa.ts) ve operasyon (src/server/bell/ops.ts). Personel kendi hatırlatıcılarını,
  * önerilerinin ve isteklerinin sonucunu ("İsteklerim"), akşam bekleyen kasa raporunu ve bekleyen kontrol listesini
  * görür; maliyet, ödeme, fatura ve sistem bilgisi ona gitmez. Okunamayan bölüm kendi grubunda "… yüklenemedi" satırı
- * bırakır (failedBellRows; bulgu 88). Yeni cihazdan giriş satırları iki adımlısı zorunlu üç rolün (yönetici, müdür,
- * muhasebeci) zilinde, her birinde yalnız kendi hesabınınki; muhasebecinin zilinde başka satır yok (docs/ROLLER.md).
+ * bırakır (failedBellRows; bulgu 88). Yeni cihazdan giriş satırları iki adımlısı zorunlu iki rolün (yönetici, müdür)
+ * zilinde, her birinde yalnız kendi hesabınınki (docs/ROLLER.md).
  */
 export async function loadPanelNotifications(): Promise<PanelNotification[]> {
   const user = await getCurrentUser();
@@ -585,12 +585,6 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
     failed.push(part);
   };
   const safe = (part: BellPart, p: Promise<PanelNotification[]>) => p.catch((e: unknown) => (onFailed(part, e), [] as PanelNotification[]));
-  // Muhasebeci salt okur: günlük işlerin, onayların ve personelin zili ona gitmez; yalnız kendi hesabının yeni cihaz
-  // uyarısı (docs/ROLLER.md)
-  if (user.role === "accountant") {
-    const devices = await safe("guvenlik", newDeviceBellRows(user));
-    return [...failedBellRows(failed, user.role, todayTR()), ...devices];
-  }
   // Kişinin kendi hesabına yeni cihazdan giriş (son 7 gün; docs/DEPLOY.md › 6a): yönetici ve müdürde (personele
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında
   const [mine, recipes, cash, kontrol, ops, devices] = await Promise.all([
