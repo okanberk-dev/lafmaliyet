@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.45.0 (4 Aralık 2026)
+
+**Getir Yemek anahtarları da panelden**
+- Şube ayarları › Paket servis bağlantıları'nda Trendyol ve Yemeksepeti'nin yanına Getir Yemek geldi: uygulama anahtarı ve restoran anahtarı buradan girilir.
+- Kasa anahtarları en geç 10 dakikada alır, Getir'e bağlanarak sınar ve sınama geçerse Getir'i kendiliğinden açar; sonuç kartta görünür. Kasa programı eskiyse kart bunu söyler.
+
 ## 0.44.0 (4 Aralık 2026)
 
 **Kasaların güncellemesi Yönetim konsolunda**

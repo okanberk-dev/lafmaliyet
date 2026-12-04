@@ -44,6 +44,7 @@ test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (AsilP
     [
       ["trendyol", "Trendyol", ["TRENDYOL_SUPPLIER_ID", "TRENDYOL_API_KEY", "TRENDYOL_API_SECRET", "TRENDYOL_EXECUTOR_EMAIL"]],
       ["yemeksepeti", "Yemeksepeti", ["YEMEKSEPETI_REMOTE_ID", "YEMEKSEPETI_RESTORAN_KODU"]],
+      ["getir", "Getir Yemek", ["GETIR_APP_SECRET_KEY", "GETIR_RESTAURANT_SECRET_KEY"]],
     ],
   );
   const labels = Object.fromEntries(PAKET_SERVIS_PLATFORMLARI.flatMap((p) => p.fields.map((f) => [f.key, f.label])));
@@ -54,8 +55,10 @@ test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (AsilP
     TRENDYOL_EXECUTOR_EMAIL: "İşlemi yapan e-posta",
     YEMEKSEPETI_REMOTE_ID: "POS kimliği",
     YEMEKSEPETI_RESTORAN_KODU: "Yemeksepeti restoran kodu",
+    GETIR_APP_SECRET_KEY: "Uygulama anahtarı",
+    GETIR_RESTAURANT_SECRET_KEY: "Restoran anahtarı",
   });
-  assert.equal(PAKET_SERVIS_ANAHTARLARI.length, 6);
+  assert.equal(PAKET_SERVIS_ANAHTARLARI.length, 8);
   // Çok restoranlı yapı: Yemeksepeti'nin kullanıcı adı, parolası ve Secret'ı entegratörün, şubede alanı yok
   const ys = paketServisPlatformu("yemeksepeti")!;
   assert.ok(ys.fields.every((f) => f.kind !== "secret" && "gorunur" in f && f.gorunur));
@@ -67,7 +70,11 @@ test("alanlar kasanın CLOUD_KEY_GROUPS'u ile aynı ad, sıra ve etiketle (AsilP
     ["Satıcı no (Satıcı ID (Cari ID))", "API anahtarı (API Key)", "Gizli anahtar (API Secret)", "İşlemi yapan e-posta"],
   );
   assert.match(t.note ?? "", /Entegrasyon Referans Kodu ve Token gerekmez/);
-  assert.equal(paketServisPlatformu("getir"), null);
+  // Getir (PS2-Getir): iki sır, API adresi yok (kasa sırları başka adrese göndermesin)
+  const g = paketServisPlatformu("getir")!;
+  assert.ok(g.fields.every((f) => f.kind === "secret"));
+  assert.ok(!PAKET_SERVIS_ANAHTARLARI.includes("GETIR_API_URL"));
+  assert.equal(paketServisPlatformu("uber"), null);
   // Sahibin "Uber" dediği Trendyol Go Yemek; doğrulanmamış "Uber Eats siparişleri de buradan" cümlesi ekranda yok
   assert.equal(t.desc, "Trendyol Go Yemek satıcı panelinden");
   assert.doesNotMatch(JSON.stringify(PAKET_SERVIS_PLATFORMLARI), /Uber/);
@@ -145,7 +152,7 @@ test("uç: kasanın raporu katı desenle çözülür, yanıttan sonra ve yalnız
 
 test("sözleşme: psurum ve pdurum desenleri (kasanın PR'ı aynı adlarla)", () => {
   assert.equal(PSURUM_DESENI.source, "^[0-9a-f]{16}$");
-  assert.equal(PDURUM_OGESI.source, "^(trendyol|yemeksepeti):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|merkez|kayit|elle)$");
+  assert.equal(PDURUM_OGESI.source, "^(trendyol|yemeksepeti|getir):(kapali|deneme|canli):(ok|bekliyor|yetki|ag|eksik|hata|merkez|kayit|elle)$");
   assert.equal(PDURUM_MAX, 200);
   assert.equal(OTOMATIK_AC_BASLIGI, "Anahtar gelince platformu kendiliğinden aç");
 });
@@ -166,7 +173,9 @@ test("pdurum: desene uyan öğeler alınır; bozuk ve bilinmeyen öğe yok sayı
     }
   }
   // Bozuk öğe atılır, yanındaki geçerli öğe kalır
-  assert.deepEqual(pdurumCoz("trendyol:canli:ok,getir:canli:ok,yemeksepeti:acik:ok,yemeksepeti:kapali:bilinmiyor,,x"), { trendyol: { mod: "canli", sonuc: "ok" } });
+  assert.deepEqual(pdurumCoz("trendyol:canli:ok,uber:canli:ok,yemeksepeti:acik:ok,yemeksepeti:kapali:bilinmiyor,,x"), { trendyol: { mod: "canli", sonuc: "ok" } });
+  // Getir (PS2-Getir, kasa 0.28): tanınır
+  assert.deepEqual(pdurumCoz("getir:kapali:yetki"), { getir: { mod: "kapali", sonuc: "yetki" } });
   // Aynı platform iki kez: ilki
   assert.deepEqual(pdurumCoz("trendyol:kapali:ag,trendyol:canli:ok"), { trendyol: { mod: "kapali", sonuc: "ag" } });
   // Serbest metin, değer, boşluk, büyük harf, fazladan parça: hiçbiri geçmez
@@ -179,10 +188,10 @@ test("pdurum: desene uyan öğeler alınır; bozuk ve bilinmeyen öğe yok sayı
   assert.deepEqual(pdurumCoz(uzun), {});
   assert.deepEqual(pdurumCoz(`trendyol:canli:ok,${"x".repeat(PDURUM_MAX - 18)}`), { trendyol: { mod: "canli", sonuc: "ok" } }, "tam 200 karakter okunur");
   // Yazım: platform sırasıyla, yalnız sabit kodlar
-  assert.equal(pdurumYaz(pdurumCoz("yemeksepeti:kapali:yetki,trendyol:canli:ok,getir:canli:ok")), "trendyol:canli:ok,yemeksepeti:kapali:yetki");
+  assert.equal(pdurumYaz(pdurumCoz("yemeksepeti:kapali:yetki,trendyol:canli:ok,getir:canli:ok")), "trendyol:canli:ok,yemeksepeti:kapali:yetki,getir:canli:ok");
   assert.equal(pdurumYaz({}), "");
   // Saklanan kaydın okunuşu da aynı süzgeçten geçer
-  assert.deepEqual(durumlariOku({ trendyol: { mod: "canli", sonuc: "ok" }, getir: { mod: "canli", sonuc: "ok" }, yemeksepeti: { mod: "x", sonuc: "ok" } }), { trendyol: { mod: "canli", sonuc: "ok" } });
+  assert.deepEqual(durumlariOku({ trendyol: { mod: "canli", sonuc: "ok" }, uber: { mod: "canli", sonuc: "ok" }, yemeksepeti: { mod: "x", sonuc: "ok" } }), { trendyol: { mod: "canli", sonuc: "ok" } });
   for (const bad of [null, undefined, "trendyol:canli:ok", 7, [], [{ mod: "canli", sonuc: "ok" }], { trendyol: null }, { trendyol: "canli:ok" }]) assert.deepEqual(durumlariOku(bad), {}, JSON.stringify(bad));
 });
 
@@ -219,6 +228,11 @@ test("kartın satırı: kasa aldı mı, mod ve sınama sonucu, zamanı; sade Tü
   assert.equal(satir({ mod: "deneme", sonuc: "ag" })?.metin, "Kasa aldı · platforma ulaşılamadı; kasa 10 dakikada bir yeniden dener; platform deneme modunda (15:42)");
   // Kasa değerleri aldı ama bu platformu listelemedi
   assert.deepEqual(satir(null), { metin: "Kasa aldı · bu platformun durumunu henüz bildirmedi (15:42)", ton: "gray" });
+  // Getir'i bildirmeyen kasa (0.28'den önce): panelden almıyor olabilir (kasa değerleri süzgeçte atar)
+  assert.deepEqual(kasaRaporuSatiri({ platform: "getir", kayitli: true, rapor: { at, guncel: true, durum: null }, otomatik: true, now }), {
+    metin: "Kasa aldı · Getir durumunu bildirmedi: kasa programı Getir'i panelden almıyor olabilir, güncellenince sınar (15:42)",
+    ton: "amber",
+  });
   // Zaman: bugünse saat, değilse günüyle (İstanbul saati; gece yarısından sonraki rapor ertesi günün)
   assert.equal(raporZamani(at, now), "15:42");
   assert.equal(raporZamani(new Date("2026-11-28T20:10:00Z"), now), "28.11.2026 23:10");

@@ -112,7 +112,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   ]);
   const tillHere = tillIds.includes(branch.id);
   const asilposHere = tillHere || Boolean(installed);
-  // Paket servis bağlantıları (Trendyol, Yemeksepeti) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
+  // Paket servis bağlantıları (Trendyol, Yemeksepeti, Getir) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
   // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
   const paketServisHere = tillHere && branch.posSource === "asilpos";
   const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity, kasaSurum] = await Promise.all([

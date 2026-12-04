@@ -1761,8 +1761,16 @@ yalnız kasası AsilPOS olan fiziksel şubede, eski kasalı şubede kart yok, ey
 Yemeksepeti bilgilerini alır; kasa onları var olan 10 dakikalık bağlantı sorusuyla alır, bağlantıyı sınar ve sınama geçerse
 platformu kendiliğinden açar. Alanlar kasanın `shared/baglanti.ts` › `CLOUD_KEY_GROUPS` adları ve etiketleriyle
 (`src/lib/asilpos/paket-servis.ts`; Trendyol'un kendi ekranındaki etiket parantez içinde); Trendyol ekranındaki Entegrasyon
-Referans Kodu ve Token kasada kullanılmaz, formda yok. Getir bugün kasanın bulut listesinde yok, Migros'un sürücüsü yok
-(PS2, ayrı iş).
+Referans Kodu ve Token kasada kullanılmaz, formda yok. Migros'un sürücüsü yok (PS2, ayrı iş).
+
+**Getir Yemek (PS2-Getir, 4 Aralık 2026).** Kasa 0.28 ve sonrası Getir'i de panelden alır (kasa deposu `shared/platform-panel.ts`
+`PANEL_PLATFORMLARI`, `CLOUD_KEY_GROUPS`). Kartta üçüncü bölüm: **Uygulama anahtarı** (`GETIR_APP_SECRET_KEY`) ve **Restoran
+anahtarı** (`GETIR_RESTAURANT_SECRET_KEY`), ikisi de gizli. API adresi (`GETIR_API_URL`) bilerek yok: kasa sırları yalnız kendi
+`.env`'indeki ya da Getir'in canlı adresine gönderir. Restoran kimliği (`GETIR_<ŞUBE>_RESTAURANT_ID`) ve webhook anahtarı AsilPOS
+Uzaktan'ın ortamında (sistemi kuranın işi). Kasa anahtarları alınca Getir'e yalnız giriş yaparak sınar (sipariş okumaz),
+geçerse panelin işaretiyle platformu açar; rapor `getir:<mod>:<sonuç>`. Getir'i bildirmeyen eski kasada (0.28'den önce:
+değerleri süzgeçte atar, Getir'i `.env`'den okumayı sürdürür) kart "kasa programı Getir'i panelden almıyor olabilir,
+güncellenince sınar" der (sarı). Komisyon kanalı ve Paraşüt tedarikçisi olarak Getir zaten vardı.
 
 **Yemeksepeti: çok restoranlı yapı (29 Kasım 2026).** Delivery Hero kullanıcı adını, parolayı ve plugin anahtarını (Secret)
 restorana değil entegratöre (NextGen Yazılım) verir; sistem başka restoranlara da satılacak. Bu yüzden üçü (ve middleware
