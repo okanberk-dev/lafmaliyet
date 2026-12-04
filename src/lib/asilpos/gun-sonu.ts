@@ -277,7 +277,24 @@ export function autoValuesOf(date: string, z: PosDayZ, outs: DayOuts, prevCarry:
  * büyükse) ve nedeni: "Açılış AsilPOS'ta beklenenden 20,50 ₺ fazla (beklenen 1.279,50 ₺); neden: …". Alanları
  * göndermeyen eski AsilPOS'ta ve farksız, nedensiz açılışta null
  */
-export function asilposOpeningNote(z: Pick<PosDayZ, "expectedOpening" | "openingDiff" | "openingReason">, carryNoted: boolean): string | null {
+export function asilposOpeningNote(z: Pick<PosDayZ, "expectedOpening" | "openingDiff" | "openingReason" | "openingCorrection">, carryNoted: boolean): string | null {
+  const note = openingNoteBody(z, carryNoted);
+  const fix = openingCorrectionNote(z.openingCorrection);
+  return note && fix ? `${note} ${fix}` : (note ?? fix);
+}
+
+/**
+ * Açılış nakdi düzeltmesi (kasa KASA-24S; kasa #255): gün içinde yanlış yazılan açılış kasada ya da Uzaktan'dan
+ * düzeltildiyse kasanın metni raporun notuna ("Düzeltme (AsilPOS): Açılış ₺1.500,00 yazılmıştı, ₺150,00 olarak
+ * düzeltildi."). Raporun açılışı zaten düzeltilmiş tutardır; not yalnız neyin değiştiğini söyler. Düzeltilmemiş günde ve
+ * alanı göndermeyen eski kasada null
+ */
+export function openingCorrectionNote(text: string | null | undefined): string | null {
+  const t = text?.trim().replace(/[.\s]+$/, "");
+  return t ? `Düzeltme (AsilPOS): ${t}.` : null;
+}
+
+function openingNoteBody(z: Pick<PosDayZ, "expectedOpening" | "openingDiff" | "openingReason">, carryNoted: boolean): string | null {
   const reason = z.openingReason ?? null;
   if (carryNoted) return reason ? `Neden (AsilPOS): ${reason}.` : null;
   const diff = z.openingDiff ?? null;
@@ -364,6 +381,8 @@ const FAZ2_Z_KEYS: ReadonlySet<string> = new Set([
   "expectedOpening",
   "openingDiff",
   "openingReason",
+  // Açılış nakdi düzeltmesi (kasa KASA-24S): metin; düzeltilen tutar zaten openingCash'te
+  "openingCorrection",
   // Gün sonu tam (24 Kasım 2026): nakit bahşiş (cashIn'in içinde), kapanış notu, föyde sayılan
   "cashTips",
   "closeNote",
