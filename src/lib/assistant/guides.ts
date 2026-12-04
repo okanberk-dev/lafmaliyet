@@ -339,6 +339,16 @@ export const OP_GUIDES: readonly OpGuide[] = [
     steps: ["Sayım › Listede olmayanlar › satırları düzenleyin › Kaydet.", "Karaoke geçmişi için Karaoke › Doluluk."],
     actions: ["saveStockExtras", "importKaraokeHistory"],
   },
+  {
+    id: "stok-transfer-kip",
+    kind: "rehber",
+    topic: "Şubeler arası stok transferi ve şubenin stok kipi (faturalı / faturasız)",
+    keywords: ["transfer", "şubeler arası", "stok kipi", "faturasız", "faturalı"],
+    why: "Transfer iki şubenin stok defterini birden değiştirir (her satır iki kayıt; iptali iki şubedeki satırı birlikte kapatır); kip eksi stok uyarısının dilini ve mal girişi formunun faturalı uyarısını değiştirir.",
+    path: "/panel/sayim/mal-girisi",
+    steps: ["Mal girişi › tür Transfer › giren şube › malzeme ve miktar › Kaydet.", "Stok kipi için Şubeler › şube › Stok kipi › Faturalı, Faturasız ya da Varsayılan."],
+    actions: ["addStockTransfer", "saveStockLedgerKip"],
+  },
   // ---------------------------------------------------------------- Personel, muhasebe
   {
     id: "personel-kategori",
