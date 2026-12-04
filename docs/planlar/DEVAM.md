@@ -9,6 +9,15 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ST1-4a (4 Aralık 2026): faturasız mal girişi ve düzeltme (dal st1-4-mal-girisi)
+
+Tasarım [surekli-stok.md](surekli-stok.md) §9.2, §9.4; kullanıcı belgesi [docs/STOK-DEFTERI.md](../STOK-DEFTERI.md) §10a; göç 0118.
+Yeni: `src/lib/stok-defteri/mal-girisi.ts` (saf: satır şeması, `entryMoves`, `withEntryCosts`), `src/server/data/stok-girisleri.ts`,
+`src/server/actions/stok-girisi.ts` (`addStockEntries`, `voidStockEntry`), `src/app/panel/sayim/mal-girisi/`. `onHand` tutarsız
+girişe son alış fiyatını yürüyüşten önce yazar; `loadLedgerView` ve `loadPeriodReport` girişleri birleştirir. Testler
+`tests/stok-defteri-mal-girisi.test.ts`, `tests/stok-defteri-mal-girisi-db.test.ts`. Göç `lm_yedek_prova`'da geri alınan işlemle
+denendi. Sırada ST1-4b.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,

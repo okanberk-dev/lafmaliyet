@@ -1448,6 +1448,56 @@ export const stockLedgerMoves = pgTable(
 );
 
 /**
+ * Elle stok hareketi (ST1-4; tasarım docs/planlar/surekli-stok.md §4.2, §9): faturasız şubenin **mal girişi** ve yöneticinin
+ * **düzeltmesi**. Miktar malzemenin kendi biriminde (`qty`), girildiği birim ve çarpan korunur (`entered_qty`, `entered_unit`,
+ * `factor`; zayi kaydıyla aynı). Tutar isteğe bağlı, KDV hariç; yoksa son alış fiyatıyla "tahmini maliyet". Silinmez, iptal
+ * edilir. `client_key` ikinci basışı ya da yolda kalan isteğin tekrarını tek kayıtta tutar. Transfer ve faturaya bağlama
+ * (`kind` 'transfer', `transfer_key`, `invoice_id`) ST1-4b'de bu tabloya eklenir. Yeni tablo, yalnız ekleme: rakam üreten
+ * hiçbir tabloya yazmaz; Gelir-gider mal maliyeti değişmez.
+ */
+export const stockEntries = pgTable(
+  "stock_entries",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** İş günü (YYYY-MM-DD) */
+    date: text("date").notNull(),
+    kind: text("kind").$type<"giris" | "duzeltme">().notNull(),
+    ingredientId: integer("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id),
+    /** İşaretli miktar, malzemenin kendi biriminde (gr, ml, adet, dilim); giriş artı, düzeltme ± */
+    qty: doublePrecision("qty").notNull(),
+    enteredQty: doublePrecision("entered_qty").notNull(),
+    enteredUnit: text("entered_unit").notNull(),
+    factor: doublePrecision("factor").notNull().default(1),
+    /** Satırın tutarı, KDV hariç (isteğe bağlı; yalnız yönetici görür ve yazar) */
+    amount: doublePrecision("amount"),
+    supplier: text("supplier"),
+    note: text("note"),
+    source: text("source").$type<"panel" | "kasa" | "uzaktan" | "asistan">().notNull().default("panel"),
+    clientKey: text("client_key"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: text("voided_by"),
+    voidReason: text("void_reason"),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdByName: text("created_by_name"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("stock_entries_branch_date_idx").on(t.branchId, t.date),
+    uniqueIndex("stock_entries_client_key_uq").on(t.clientKey),
+    check("stock_entries_date_ck", sql`${t.date} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`),
+    check("stock_entries_kind_ck", sql`${t.kind} in ('giris','duzeltme')`),
+    check("stock_entries_qty_ck", sql`${t.qty} <> 0 and (${t.kind} <> 'giris' or ${t.qty} > 0)`),
+    check("stock_entries_amount_ck", sql`${t.amount} is null or ${t.amount} >= 0`),
+    check("stock_entries_source_ck", sql`${t.source} in ('panel','kasa','uzaktan','asistan')`),
+  ],
+);
+
+/**
  * Faturanın "Stoğa ekle" kabulü (ST1-5a; docs/STOK-DEFTERI.md › Faturayla stok girişi): şubenin "Faturayla stok girişi"
  * ayarı faturanın gününde kapalıyken fatura "Stoğa ekle bekliyor" durur; yönetici kabul edince fatura (şube için) kabul
  * gününden deftere girer. Yalnız ekleme: satır silinmez ya da değişmez (bir faturanın kabulü geri alınmaz, defter

@@ -27,6 +27,7 @@ import { siteLinkSecret } from "@/server/site-link";
 
 import { branchStockModel } from "./stok-defteri";
 import { queryLotRows } from "./purchase-lots-query";
+import { loadEntryMoves } from "./stok-girisleri";
 
 /**
  * Geçmiş dönem defter raporunun okuyucusu (docs/STOK-DEFTERI.md › Geçmiş dönem raporu; saf kural
@@ -100,7 +101,8 @@ export async function loadPeriodReport(branchId: string, to: string | null = nul
     );
   }
 
-  const moves = mergeMoves(invoiceMoves(rows).moves, consumptionMoves(consumption, endsOn));
+  // ST1-4: dönemde elle girilen mal girişleri ve düzeltmeler de deftere girer
+  const moves = mergeMoves(invoiceMoves(rows).moves, consumptionMoves(consumption, endsOn), await loadEntryMoves(branchId, startsOn, endsOn, db));
   const units = new Map<number, Unit>(ds.ingredients.map((i) => [i.id, i.unit]));
   const report = buildPeriodReport({
     opening: periodOpening(model.stockSheet(pick.from), model.stockSheet(pick.to), startsOn),

@@ -183,8 +183,8 @@ export function buildPeriodReport(a: {
     const c = counted.get(l.ingredientId) ?? null;
     const base = c ? c.qty * c.factor : null;
     const countedQty = base === null ? null : fromBaseQty(base, l.factor);
-    // Faturayla giren, iade düşülmüş (iade eksi miktarlı hareket)
-    const inflow = l.moves.reduce((s, m) => (m.kind === "fatura" || m.kind === "iade" ? s + m.qty : s), 0);
+    // Faturayla ve mal girişiyle giren, iade düşülmüş (iade eksi miktarlı hareket; ST1-4 mal girişi `giris`)
+    const inflow = l.moves.reduce((s, m) => (m.kind === "fatura" || m.kind === "iade" || m.kind === "giris" ? s + m.qty : s), 0);
     const sold = sumKinds(l.moves, ["satis", "fire", "online"]);
     const wasted = sumKinds(l.moves, ["zayi", "ikram", "iptal"]);
     const usable = c !== null && !l.recount;

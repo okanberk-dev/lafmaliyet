@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-4a: faturasız mal girişi ve düzeltme** (4 Aralık; dal `st1-4-mal-girisi`; sürüm 0.33.0; göç 0118 `stock_entries`, yalnız ekleme):
+  Stok › Mal girişi (personel bugüne, tutarsız; yönetici geçmiş gün, tutar, düzeltme, iptal), Eldeki stok ve Geçmiş dönem girişleri sayar,
+  `client_key` tekrarı tek kayıt. Gelir-gider mal maliyeti değişmez ([docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §10a). Kalan **ST1-4b**:
+  transfer, kasa/Uzaktan uçları (`POST /api/panel/pos/stok/giris`), elle faturaya bağlama, faturalı/faturasız kip.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).
