@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 13 (4 Aralık 2026): maliyet eksik bayrağı (dal ex1-pr13-maliyet-eksik)
+
+Plan `ex1-plan.md` §3 PR 13. Bayrak `!(matchedNet > 0)` ve maliyeti ortalama oranla tahmin edilen (birim maliyeti yok, hizmet
+değil, net > 0) satır varken; satışsız ayda yok. Metin tek yerde (`insights.ts › COST_INCOMPLETE_TITLE / TEXT`). Test
+`tests/ex1-maliyet-eksik.test.ts` (başlangıç verisinin Eylül'ü Ekim'e kopyalanır, Eylül ürünsüzleştirilir).
 ## EX1 PR 11b (4 Aralık 2026): satış, AsilPOS, ModPOS, MCP yuvarlamaları money.ts'e (dal ex1-pr11b-satis-asilpos)
 
 11a'nın dalının üstünde (izin listesi aynı dosyada). Aynı betik; ek olarak yerel tamsayı kuruş yardımcıları `toKurus`'a geçti

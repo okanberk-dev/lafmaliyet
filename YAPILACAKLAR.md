@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 13: "maliyet eksik" bayrağı** (4 Aralık; dal `ex1-pr13-maliyet-eksik`; sürüm 0.30.1; göç yok): `MonthSales.costIncomplete`
+  (reçeteli eşleşme yok, tahmini satır var); Satışlar'da uyarı, Genel bakış / zil uyarısı, çalışma kitabının Satış sayfasında not. Rakam
+  değişmez; ölçümde etkilenen ay yok (ex1-olcum §5).
 - **EX1 PR 11b: satış, AsilPOS, ModPOS ve MCP yuvarlamaları `money.ts`'e** (4 Aralık; dal `ex1-pr11b-satis-asilpos`, 11a'nın üstünde;
   sürüm 0.30.2; göç yok): 18 dosyada düz `Math.round(x × 100) / 100` ve yerel `r2` / `round2` → `kurus`; yerel tamsayı kuruş yardımcıları
   (`diffs`, `prefill`, `modpos/compare`, `modpos-gunler`) → `toKurus`; `mcp/answers/common.ts › r2` artık `kurus`'un adı. İzin listesinden

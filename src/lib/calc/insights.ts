@@ -969,6 +969,11 @@ export function listDaysText(lp: Pick<ListPeriod, "from" | "through">): string {
   return `${d(lp.from)}–${d(lp.through)} ${monthLabel(lp.through.slice(0, 7)).split(" ")[0]}`;
 }
 
+/** Ayın satış maliyeti eksik (MonthSales.costIncomplete; EX1 PR 13): uyarının başlığı ve metni (Genel bakış, Satışlar, dışa aktarım) */
+export const COST_INCOMPLETE_TITLE = "Satış maliyeti eksik: reçeteli ürüne bağlı satış yok";
+export const COST_INCOMPLETE_TEXT =
+  "Bu ay hiçbir satış satırı reçetesi olan bir ürüne bağlı değil; eşleşmeyen ve reçetesi boş satırların maliyeti ortalama oranla tahmin edilemedi ve 0 sayıldı. Brüt kâr olduğundan yüksek görünür. Satırları ürünlere bağlayın ya da ürünlere reçete girin."
+
 /** Uyarı metnindeki ad listesi: ilk `max` ad, kalanı sayıyla ("A, B, C ve 3 ürün daha") */
 export function nameList(names: string[], max: number, noun: string): string {
   const head = names.slice(0, max).join(", ");
@@ -990,6 +995,15 @@ export function alerts(model: Model, month: string): Alert[] {
         .slice(0, 3)
         .map((l) => `“${l.line.posName}” ${Math.round(l.line.revenue).toLocaleString("tr-TR")} ₺`)
         .join(", ")} ürün gibi sayılıyor, ciro ve kâr şişiyor. Satışlar sayfasından bu satırı silin.`,
+      href: `/panel/satislar${ay}`,
+    });
+  }
+  // Reçeteli eşleşme yok: ortalama oran 0, tahmini satırların maliyeti 0 sayıldı (EX1 PR 13; rakam değişmez)
+  if (sales.costIncomplete) {
+    out.push({
+      level: "warning",
+      title: COST_INCOMPLETE_TITLE,
+      detail: COST_INCOMPLETE_TEXT,
       href: `/panel/satislar${ay}`,
     });
   }
