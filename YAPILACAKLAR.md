@@ -3,6 +3,9 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **Açılış saatleri: saatin tek yazanı panel** (4 Aralık; dal `saat-tek-yazan`, `l9-temizlik-a`'nın üstünde; 0.49.2): site #340 sitenin
+  Ayarlar › Saatler'ini salt okunur yaptı; kartın Tuzla cümlesi buna göre (`hoursSourceText`), "Sitenin varsayılanına dön" kuralı
+  `canResetToSiteDefault`'ta (yalnız `panel`; Tuzla `settings`'te site 400 verir). [docs/SUBE.md](docs/SUBE.md) › Açılış saatleri.
 - **L9 P9-temizlik-a** (4 Aralık; dal `l9-temizlik-a`; 0.49.1): sabah e-postasının boş `forecast` yuvası ve haftalık özetin ölü
   `forecastLine`'ı kaldırıldı; çok şubeli alıcı grubunda personel belgeleri kutusu artık birleşir ve birleşen kutular
   bütün şubelerin verisinden yeniden kurulur (`mergeGroupExtras` + kaynağın `regroup`'u; konu ve başlık toplamın). S27-sade

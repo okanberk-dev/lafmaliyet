@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## Açılış saatleri: saatin tek yazanı panel (4 Aralık 2026; dal saat-tek-yazan, 0.49.2)
+
+Site #340 sitenin Ayarlar › Saatler sekmesini salt okunur yaptı. Kartın Tuzla kaynak cümlesi (`hoursSourceText` "settings")
+artık saatin buradan değiştiğini söyler; "Sitenin varsayılanına dön" kuralı `canResetToSiteDefault` (yalnız `panel`), testi
+`tests/site-saatler.test.ts`. 0.42.0 notundaki "geri alabilirsiniz" Tuzla için geçmez; düzeltmesi 0.49.2 notunda.
+
 ## Muhasebeci kaldırıldı (4 Aralık 2026): dal muhasebeci-kaldir, 0.49.0, göç 0120
 
 Sahibin kararı: "Sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır." Rol değeri (`accountant`) veritabanında ve
