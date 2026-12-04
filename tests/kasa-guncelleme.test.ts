@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { geride, kasaListesiOku, kasaUcuHatasi, kurulumSubesi, lisansAktif, PANEL_KASA_YOLU, simdiGuncelleMetni } from "../src/lib/asilpos/kasa-guncelleme";
+import { geride, islemHedefi, kasaListesiOku, kasaUcuHatasi, kurulumlariEsle, kurulumSubesi, lisansAktif, PANEL_KASA_YOLU, sabitlenebilirSurumler, simdiGuncelleMetni, UC_YOK_METNI, yenilemeli, type KasaKurulumu } from "../src/lib/asilpos/kasa-guncelleme";
 import { verifySignature } from "../src/lib/karaoke/signature";
 
 const require = createRequire(import.meta.url);
@@ -73,7 +73,7 @@ test("eşleme, lisans, geride", () => {
 });
 
 test("metinler: Şimdi güncelle sonucu ve ucun hata kodları", () => {
-  assert.deepEqual(simdiGuncelleMetni({ sonuc: "guncel" }), { ok: true, metin: "Kasa zaten en güncel sürümde." });
+  assert.deepEqual(simdiGuncelleMetni({ sonuc: "guncel" }), { ok: true, baslik: "Kasa zaten güncel (konsol)", metin: "Kasa zaten en güncel sürümde." });
   assert.match(simdiGuncelleMetni({ sonuc: "istendi", surum: "0.28.0" }).metin, /0\.28\.0.*gün kapalıyken/);
   assert.equal(simdiGuncelleMetni({ sonuc: "sabit", not: "Kasanın sürümü sabit (0.26.0)" }).ok, false);
   assert.equal(simdiGuncelleMetni({ sonuc: "kip" }).ok, false);
@@ -82,6 +82,64 @@ test("metinler: Şimdi güncelle sonucu ve ucun hata kodları", () => {
   assert.match(kasaUcuHatasi(409, { error: "x", code: "replay" }), /zaten işlendi/);
   assert.equal(kasaUcuHatasi(400, { error: "Sürüm anlaşılamadı", code: "bad_body" }), "Sürüm anlaşılamadı");
   assert.match(kasaUcuHatasi(502, null), /502/);
+  // Başlık sonuca göre: "istendi" yalnız başarıda
+  assert.equal(simdiGuncelleMetni({ sonuc: "istendi" }).baslik, "Kasaya güncelleme istendi (konsol)");
+  assert.equal(simdiGuncelleMetni({ sonuc: "guncel" }).baslik, "Kasa zaten güncel (konsol)");
+  for (const sonuc of ["kip", "sabit", undefined]) assert.equal(simdiGuncelleMetni({ sonuc }).baslik, "Kasaya güncelleme gönderilmedi (konsol)");
+  // 404: ucun kendi not_found'u ile ucun hiç olmaması ayrı
+  assert.equal(kasaUcuHatasi(404, null), UC_YOK_METNI);
+  assert.equal(kasaUcuHatasi(404, { error: "Not Found" }), UC_YOK_METNI);
+  assert.match(kasaUcuHatasi(404, { error: "Kurulum bulunamadı", code: "not_found" }), /bulunamadı/);
+  assert.equal(yenilemeli(409), true);
+  assert.equal(yenilemeli(404), true);
+  assert.equal(yenilemeli(0, true), true);
+  assert.equal(yenilemeli(401), false);
+  assert.equal(yenilemeli(0), false);
+});
+
+const kurulumOku = (o: Record<string, unknown>) => kasaListesiOku({ ok: true, kurulumlar: [satir(o)] })!.kurulumlar[0] as KasaKurulumu;
+
+test("eşleme: şube başına en son görülen güncel, öbürleri eski; eşleşmeyen eski sayılmaz", () => {
+  const subeler = [{ id: "tuzla" }, { id: "marina" }];
+  const yeni = kurulumOku({ id: "y".repeat(24), sube: "marina", lastSeen: 2000 });
+  const eski = kurulumOku({ id: "e".repeat(24), sube: "marina", lastSeen: 1000 });
+  const hic = kurulumOku({ id: "h".repeat(24), sube: "marina", lastSeen: null });
+  const tuzla = kurulumOku({ id: "t".repeat(24), sube: "tuzla", lastSeen: 10 });
+  const yabanci = kurulumOku({ id: "x".repeat(24), sube: "kadikoy" });
+  const e = kurulumlariEsle([eski, hic, yeni, tuzla, yabanci], subeler);
+  assert.deepEqual(
+    e.map((s) => [s.kurulum.id[0], s.subeId, s.eski]),
+    [["e", "marina", true], ["h", "marina", true], ["y", "marina", false], ["t", "tuzla", false], ["x", null, false]],
+  );
+  // Eşit son görülmede kimliği küçük olan güncel (sıra değişse de aynı sonuç)
+  const a = kurulumOku({ id: "a".repeat(24), sube: "tuzla", lastSeen: 5 });
+  const b = kurulumOku({ id: "b".repeat(24), sube: "tuzla", lastSeen: 5 });
+  assert.deepEqual(kurulumlariEsle([b, a], subeler).map((s) => s.eski), [true, false]);
+  assert.deepEqual(kurulumlariEsle([a, b], subeler).map((s) => s.eski), [false, true]);
+});
+
+test("eylemin hedefi: listede, şubeyle eşleşmiş ve şubenin güncel kurulumu olmalı", () => {
+  const subeler = [{ id: "marina" }];
+  const yeni = kurulumOku({ id: "y".repeat(24), sube: "marina", lastSeen: 2000 });
+  const eski = kurulumOku({ id: "e".repeat(24), sube: "marina", lastSeen: 1000 });
+  const yabanci = kurulumOku({ id: "x".repeat(24), sube: "baska-isletme" });
+  const liste = { kurulumlar: [yeni, eski, yabanci], enYeni: null, surumler: [] };
+  const ok = islemHedefi(liste, yeni.id, subeler);
+  assert.ok(ok.ok && ok.satir.subeId === "marina");
+  const r1 = islemHedefi(liste, eski.id, subeler);
+  assert.ok(!r1.ok && /eski kurulumu/.test(r1.error));
+  const r2 = islemHedefi(liste, yabanci.id, subeler);
+  assert.ok(!r2.ok && /eşleşmiyor/.test(r2.error), "başka işletmenin kasası reddedilir");
+  const r3 = islemHedefi(liste, "z".repeat(24), subeler);
+  assert.ok(!r3.ok && /listesinde yok/.test(r3.error));
+});
+
+test("sabitleme: kasadakinden eski sürüm listelenmez", () => {
+  const v = (build: number) => ({ build, surum: `0.${build}.0`, tarih: null, not: null });
+  const surumler = [v(30), v(29), v(28), v(27)];
+  assert.deepEqual(sabitlenebilirSurumler({ build: 29 }, surumler).map((x) => x.build), [30, 29]);
+  assert.deepEqual(sabitlenebilirSurumler({ build: null }, surumler).map((x) => x.build), [30, 29, 28, 27], "kasanın sürümü bilinmiyorsa hepsi (kasa denetler)");
+  assert.deepEqual(sabitlenebilirSurumler({ build: 31 }, surumler), []);
 });
 
 test("istek: panelin anahtarıyla imzalı, Uzaktan'ın kökünde, her çağrıda yeni imza; anahtar yoksa gitmez", async () => {
@@ -116,9 +174,14 @@ test("istek: panelin anahtarıyla imzalı, Uzaktan'ın kökünde, her çağrıda
   assert.equal(seen.length, before);
   // Ucun hatası cümleye; ağ hatası fırlatmaz
   const r409 = await kasaUcunaGonder("sabit-kaldir", { kurulum: ID, at: 5 }, { env, fetchImpl: (async () => new Response(JSON.stringify({ error: "x", code: "pin_changed" }), { status: 409 })) as typeof fetch });
-  assert.deepEqual(r409, { ok: false, status: 409, error: "Sabitleme bu arada değişti; listeyi yenileyip yeniden deneyin." });
+  assert.deepEqual(r409, { ok: false, status: 409, error: "Sabitleme bu arada değişti; liste yenilendi, yeniden bakıp deneyin.", yenile: true });
+  const r404 = await kasaUcunaGonder("liste", {}, { env, fetchImpl: (async () => new Response("<html>yok</html>", { status: 404 })) as typeof fetch });
+  assert.deepEqual(r404, { ok: false, status: 404, error: UC_YOK_METNI, yenile: true });
   const down = await kasaUcunaGonder("liste", {}, { env, fetchImpl: (async () => { throw new TypeError("fetch failed"); }) as typeof fetch });
   assert.equal(down.ok, false);
+  assert.equal(!down.ok && down.yenile, false, "bağlantı yoksa yenilemek bir şey değiştirmez");
+  const zaman = await kasaUcunaGonder("sabitle", { kurulum: ID, build: 5 }, { env, fetchImpl: (async () => { throw Object.assign(new Error("t"), { name: "TimeoutError" }); }) as typeof fetch });
+  assert.equal(!zaman.ok && zaman.yenile, true, "zaman aşımında işlem yapılmış olabilir: liste yenilenir");
 });
 
 test("kaynak: eylemler yalnız asıl yönetici (konsol oturumu), imza ve anahtar günlüğe yazılmaz", () => {
@@ -126,7 +189,13 @@ test("kaynak: eylemler yalnız asıl yönetici (konsol oturumu), imza ve anahtar
   for (const fn of ["kasaSimdiGuncelle", "kasaSurumuSabitle", "kasaSabitlemeyiKaldir"]) {
     const body = src.slice(src.indexOf(`export async function ${fn}(`));
     assert.match(body.slice(0, 400), /const me = await requireAnaAdmin\("kasaGuncelleme"\);/, fn);
+    // Hedef, kasa ucuna gitmeden önce sunucuda Merkez'in listesinden denetlenir; günlükteki ad istemciden alınmaz
+    const govde = body.slice(0, body.indexOf("\n}\n"));
+    assert.ok(govde.indexOf("await hedefKasa(d.kurulum)") > 0 && govde.indexOf("await hedefKasa(d.kurulum)") < govde.indexOf("kasaUcunaGonder("), `${fn}: hedef önce denetlenir`);
+    assert.doesNotMatch(govde, /d\.ad\b|d\.surum\b/, `${fn}: ad ve sürüm adı sunucudan`);
   }
+  assert.match(src, /const h = islemHedefi\(r\.liste, kurulumId, subeler\);/);
+  assert.match(src, /const subeler = tum\.filter\(\(b\) => b\.kind === "fiziksel"\);/, "yalnız fiziksel şube eşleşir");
   const server = read("src/server/asilpos/kasa-guncelleme.ts");
   for (const line of server.split("\n").filter((l) => /console\./.test(l))) assert.doesNotMatch(line, /anahtar|signature|headers|body|json/i, line);
 });

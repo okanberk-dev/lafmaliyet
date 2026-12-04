@@ -3,8 +3,12 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **#358/#359 incelemesinin küçükleri** (4 Aralık; dal `kasa-guncelleme-kucukler`; 0.47.0): kasa güncellemesinin hedefi sunucuda
+  Merkez'in listesinden denetlenir (yalnız fiziksel şubeyle eşleşen, şubenin en son görülen kurulumu); "Eski kurulum" rozeti, onayda kasa
+  adı ve son görülme, sabitlemede eski sürüm yok ve "kasa bekleniyor", geçmiş başlığı sonuca göre, hatada liste yenilenir, kodsuz 404
+  "Uzaktan bu ucu tanımıyor". Getir: kasa 0.29, kartta "kasadaki değerin yerine geçer", belgeye ayrı panel notu.
 - **PS2-Getir panel payı** (4 Aralık; dal `ps2-getir-panel`, #358'in üstünde; 0.45.0): Şube › Paket servis bağlantıları'nda Getir
-  (iki gizli anahtar; kasa 0.28 ve sonrası alır, sınar, açar). Restoran kimliği Uzaktan'da. [docs/ASILPOS.md](docs/ASILPOS.md) › Getir Yemek.
+  (iki gizli anahtar; kasa 0.29 ve sonrası alır, sınar, açar). Restoran kimliği Uzaktan'da. [docs/ASILPOS.md](docs/ASILPOS.md) › Getir Yemek.
 - **O1: konsoldan kasa güncellemesi** (4 Aralık; dal `o1-kasa-guncelleme`, #357'nin üstünde; 0.44.0): Konsol › Lisans ve güncelleme ›
   Kasaların güncellemesi (Merkez'in satırları, Şimdi güncelle, sürüm sabitle / kaldır), Uzaktan'ın imzalı kasa ucuyla (kasa deposunun #284).
   Yalnız asıl yönetici. [docs/ASILPOS.md](docs/ASILPOS.md) › Konsoldan kasa güncellemesi. Canlıda denetim: konsolda liste geliyor mu
