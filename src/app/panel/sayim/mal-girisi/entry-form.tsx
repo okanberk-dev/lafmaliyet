@@ -47,6 +47,8 @@ export function StockEntryForm({ branchId, branchName, today, admin, ingredients
   const [supplier, setSupplier] = useState("");
   const [note, setNote] = useState("");
   const [reason, setReason] = useState<string>(ADJUST_REASONS[0]);
+  // Düzeltmenin yönü: iPhone'un sayı klavyesinde eksi tuşu yok, miktar hep artı yazılır
+  const [dir, setDir] = useState<"dus" | "ekle">("dus");
   const [error, setError] = useState<string | null>(null);
   const [clientKey, setClientKey] = useState(() => crypto.randomUUID());
   const [pending, run] = useActionTransition();
@@ -64,12 +66,11 @@ export function StockEntryForm({ branchId, branchName, today, admin, ingredients
       const ing = byId.get(l.ingredientId);
       const qty = parseNumberTR(l.qty);
       if (!ing) return setError("Her satırda malzeme seçin");
-      if (qty === null || qty === 0) return setError(`${ing.name}: miktar girin`);
-      if (kind === "giris" && qty < 0) return setError(`${ing.name}: mal girişinde miktar artı olmalı`);
+      if (qty === null || !(qty > 0)) return setError(`${ing.name}: miktarı sıfırdan büyük yazın`);
       const u = ing.units.find((x) => x.unit === (l.unit || ing.units[0].unit)) ?? ing.units[0];
       const amount = admin && kind === "giris" && l.amount.trim() ? parseNumberTR(l.amount) : null;
       if (admin && kind === "giris" && l.amount.trim() && (amount === null || amount < 0)) return setError(`${ing.name}: tutar geçersiz`);
-      parsed.push({ ingredientId: ing.id, qty, unit: u.unit, factor: u.factor, amount });
+      parsed.push({ ingredientId: ing.id, qty: kind === "duzeltme" && dir === "dus" ? -qty : qty, unit: u.unit, factor: u.factor, amount });
     }
     if (!parsed.length) return setError("En az bir satır girin");
     const why = kind === "duzeltme" ? [reason === "Başka" ? "" : reason, note.trim()].filter(Boolean).join(" · ") : note.trim();
@@ -97,7 +98,21 @@ export function StockEntryForm({ branchId, branchName, today, admin, ingredients
         </div>
       ) : null}
       {kind === "duzeltme" ? (
-        <Notice tone="neutral" size="sm" title="Düzeltme sayım değildir" text="Eksi miktar stoktan düşer (FIFO), artı miktar son alış fiyatıyla girer. Nedeni zorunlu." />
+        <>
+          <Notice tone="neutral" size="sm" title="Düzeltme sayım değildir" text="Düşülen miktar stoktan en eski partiden çıkar, eklenen miktar son alış fiyatıyla girer. Nedeni zorunlu." />
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Düzeltmenin yönü">
+            {(
+              [
+                ["dus", "Stoktan düş"],
+                ["ekle", "Stoğa ekle"],
+              ] as const
+            ).map(([k, label]) => (
+              <Button key={k} type="button" size="sm" variant={dir === k ? "primary" : "outline"} aria-pressed={dir === k} onClick={() => setDir(k)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+        </>
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Gün" htmlFor="giris-gun" hint={admin ? `${branchName} · geçmiş gün seçilebilir` : `${branchName} · bugün`}>
@@ -128,7 +143,7 @@ export function StockEntryForm({ branchId, branchName, today, admin, ingredients
               <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                 <IngredientCombobox value={l.ingredientId} onChange={(id) => update(l.key, { ingredientId: id, unit: "" })} groups={groups} unitLabel={unitLabel} label={`${i + 1}. satırın malzemesi`} />
                 <Field label="Miktar" htmlFor={`giris-miktar-${l.key}`}>
-                  <NumberInput id={`giris-miktar-${l.key}`} value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} className="text-base sm:text-sm" placeholder={kind === "duzeltme" ? "Ör. -2" : "Ör. 5"} />
+                  <NumberInput id={`giris-miktar-${l.key}`} value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} className="text-base sm:text-sm" placeholder="Ör. 2" />
                 </Field>
                 <Field label="Birim" htmlFor={`giris-birim-${l.key}`}>
                   <Select id={`giris-birim-${l.key}`} value={l.unit || ing?.units[0]?.unit || ""} disabled={!ing} onChange={(e) => update(l.key, { unit: e.target.value })}>

@@ -12,12 +12,13 @@ import { tillBranches } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { dateTR, num, tl } from "@/lib/format";
 import { adminActor } from "@/lib/roles";
-import { displayUnit } from "@/lib/stok-defteri/birim";
-import { STOCK_ENTRY_LABEL, STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
+import { entryUnits, STOCK_ENTRY_LABEL, STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { and, eq, gte } from "drizzle-orm";
+import { addDays } from "@/lib/reminders";
 import { loadRecentEntries } from "@/server/data/stok-girisleri";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
@@ -64,21 +65,26 @@ async function StockEntryContent() {
     );
   }
   const db = getDb();
-  const [rows, recent] = await Promise.all([
+  const today = businessDate();
+  const [rows, recent, invoiced] = await Promise.all([
     db
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, category: s.ingredients.category, active: s.ingredients.active })
       .from(s.ingredients),
     loadRecentEntries(branch.id, { withAmount: admin, limit: 40 }),
+    // Şubeye fatura geliyor mu (son 62 gün): faturalı malı burada yeniden yazmak iki kez sayar (§8.4; bağlama ST1-4b)
+    db
+      .select({ id: s.invoices.id })
+      .from(s.invoices)
+      .where(and(eq(s.invoices.branchId, branch.id), gte(s.invoices.date, addDays(today, -62))))
+      .limit(1)
+      .then((r) => r.length > 0),
   ]);
   const ingredients: EntryIngredient[] = rows
     .filter((r) => r.active)
     .sort((a, b) => a.name.localeCompare(b.name, "tr"))
     .map((r) => {
-      const shown = displayUnit({ unit: r.unit as never, countUnit: r.countUnit });
-      const units = [shown, ...(shown.factor !== 1 ? [{ unit: r.unit, factor: 1 }] : [])];
-      return { id: r.id, name: r.name, unit: r.unit, category: r.category ?? "", units };
+      return { id: r.id, name: r.name, unit: r.unit, category: r.category ?? "", units: entryUnits(r) };
     });
-  const today = businessDate();
   return (
     <>
       <Header role={user.role} />
@@ -86,6 +92,15 @@ async function StockEntryContent() {
         <Card>
           <CardHeader title={`${branch.name}: yeni kayıt`} description={admin ? "Tutar isteğe bağlı (KDV hariç); boşsa son alış fiyatıyla tahmini." : "Bugün teslim alınan malı yazın."} />
           <CardContent>
+            {invoiced ? (
+              <Notice
+                tone="warn"
+                size="sm"
+                className="mb-4"
+                title={`${branch.name}'nın faturaları panele geliyor`}
+                text="Faturası gelen malı burada yeniden yazmayın: fatura stoğa zaten girer, ikisi birden iki kez sayılır. Burası faturasız gelen mal içindir."
+              />
+            ) : null}
             <StockEntryForm branchId={branch.id} branchName={branch.name} today={today} admin={admin} ingredients={ingredients} />
           </CardContent>
         </Card>

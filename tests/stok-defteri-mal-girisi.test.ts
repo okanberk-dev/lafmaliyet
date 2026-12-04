@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { moveSourceText, onHand, type LedgerOpening } from "../src/lib/stok-defteri";
-import { baseQtyOf, entryLineIssue, entryMoves, entryRef, stockEntryLineSchema, withEntryCosts, type StockEntryRow } from "../src/lib/stok-defteri/mal-girisi";
+import { buildPeriodReport, type StockSheet } from "../src/lib/stok-defteri";
+import { baseQtyOf, entryLineIssue, entryMoves, entryRef, entryUnits, stockEntryLineSchema, withEntryCosts, type StockEntryRow } from "../src/lib/stok-defteri/mal-girisi";
 
 const row = (o: Partial<StockEntryRow> & Pick<StockEntryRow, "id" | "qty">): StockEntryRow => ({ date: "2026-12-03", kind: "giris", ingredientId: 1, amount: null, voidedAt: null, ...o });
 
@@ -74,4 +75,29 @@ test("son alış fiyatı: önceki en yeni girişin birim maliyeti; yoksa ay sonu
   assert.ok(Math.abs(l.value - 1000) < 1e-9, `değer ${l.value}`);
   assert.equal(l.inCountQty, 1);
   assert.equal(l.outCountQty, 0.5);
+});
+
+test("birimler: sayım birimi önce, kendi birimi çarpan 1 ile; sayım birimi çarpanı 1 ise tek seçenek", () => {
+  assert.deepEqual(entryUnits({ unit: "gr", countUnit: "KG" }), [{ unit: "KG", factor: 1000 }, { unit: "gr", factor: 1 }]);
+  assert.deepEqual(entryUnits({ unit: "ml", countUnit: null }), [{ unit: "LT", factor: 1000 }, { unit: "ml", factor: 1 }]);
+  assert.equal(entryUnits({ unit: "adet", countUnit: "ADET" }).length, 1);
+});
+
+test("geçmiş dönem raporu: düzeltme ayrı sütunda, işaretli; beklenen = açılış + giren − düşen ± düzeltme", () => {
+  const opening = {
+    startsOn: "2026-12-01",
+    value: 1000,
+    extras: [],
+    lines: [{ ingredientId: 1, name: "Kahve", group: "KAHVE", unit: "gr", factor: 1000, countUnit: "KG", qty: 2000, value: 1000, fallbackUnit: 0.5, layers: [{ qty: 2000, unitCost: 0.5, date: "2026-12-01", kind: "baslangic", ref: null, estimated: false }] }],
+  } as unknown as LedgerOpening;
+  const after = { groups: [{ lines: [{ ingredient: { id: 1 }, qty: 1.5, factor: 1000, amount: 750 }] }] } as unknown as StockSheet;
+  const moves = entryMoves([row({ id: 1, kind: "duzeltme", qty: -500, date: "2026-12-05" })], "2026-12-01", "2026-12-31");
+  const r = buildPeriodReport({ opening, after, moves, to: "2026-12-31" });
+  const [l] = r.lines;
+  assert.equal(l.opening, 2);
+  assert.equal(l.inflow, 0);
+  assert.equal(l.adjusted, -0.5);
+  assert.equal(l.expected, 1.5);
+  assert.equal(l.opening + l.inflow - l.sold - l.wasted + l.adjusted, l.expected, "sütunlar beklenene toplanır");
+  assert.equal(l.diff, 0);
 });

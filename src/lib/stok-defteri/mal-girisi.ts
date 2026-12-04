@@ -11,7 +11,9 @@
  */
 import { z } from "zod";
 
-import { toBaseQty } from "./birim";
+import type { Unit } from "@/lib/calc/types";
+
+import { displayUnit, toBaseQty } from "./birim";
 import type { LedgerMoveInput } from "./turler";
 
 export const STOCK_ENTRY_KINDS = ["giris", "duzeltme"] as const;
@@ -50,6 +52,15 @@ export function entryLineIssue(kind: StockEntryKind, line: { qty: number; amount
   if (kind === "giris" && !(line.qty > 0)) return "Mal girişinde miktar sıfırdan büyük olmalı";
   if (kind === "duzeltme" && line.amount !== null && line.amount !== undefined) return "Düzeltmeye tutar yazılmaz: artı düzeltme son alış fiyatıyla girer";
   return null;
+}
+
+/**
+ * Malzemenin girilebilen birimleri: önce sayım birimi (KG, LT, ADET…; `displayUnit`), sonra malzemenin kendi birimi (çarpan
+ * 1) farklıysa. Form bunları önerir, sunucu yalnız bunları kabul eder
+ */
+export function entryUnits(ing: { unit: string; countUnit: string | null }): { unit: string; factor: number }[] {
+  const shown = displayUnit({ unit: ing.unit as Unit, countUnit: ing.countUnit });
+  return shown.factor !== 1 ? [shown, { unit: ing.unit, factor: 1 }] : [shown];
 }
 
 /** Saklanan satır (stock_entries) */

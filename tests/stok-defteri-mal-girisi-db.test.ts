@@ -101,13 +101,19 @@ describe("mal girişi ve düzeltme", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_D
     assert.deepEqual(await add({ lines: [line(1)] }), { ok: true, data: { count: 1, repeated: false } });
     const cases: [Parameters<typeof add>[0], RegExp][] = [
       [{ lines: [line(1, 300)] }, /Tutarı yalnız yönetici girer/],
-      [{ lines: [line(1)], date: "2026-12-07" }, /Geçmiş güne girişi yönetici yazar/],
       [{ kind: "duzeltme", lines: [line(-1)], note: "Bozuldu" }, /Düzeltmeyi yalnız yönetici yapar/],
+      [{ lines: [{ ingredientId: coffee, qty: 1, unit: "KG", factor: 1, amount: null }] }, /birim değişmiş/],
     ];
     for (const [o, msg] of cases) {
       const r = await add(o);
       assert.ok(!r.ok && msg.test(r.error), JSON.stringify(r));
     }
+    // Gece açık kalan sekme dünkü günü gönderse de personelin kaydı bugünün iş gününe yazılır
+    const stale = await add({ lines: [line(0.5)], date: "2026-12-07" });
+    assert.equal(stale.ok, true);
+    const [late] = await db.select().from(s.stockEntries).where(eq(s.stockEntries.qty, 500));
+    assert.equal(late.date, TODAY);
+    await db.delete(s.stockEntries).where(eq(s.stockEntries.id, late.id));
     role = "accountant";
     const denied = await add({ lines: [line(1)] }).catch((e: unknown) => ({ ok: false as const, error: String(e) }));
     assert.equal(denied.ok, false, "muhasebeci yazamaz");
@@ -129,6 +135,17 @@ describe("mal girişi ve düzeltme", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_D
     assert.deepEqual(await add({ date: "2026-12-03", lines: [line(2, 600)], clientKey: key }), { ok: true, data: { count: 1, repeated: false } });
     assert.deepEqual(await add({ date: "2026-12-03", lines: [line(2, 600)], clientKey: key }), { ok: true, data: { count: 1, repeated: true } }, "aynı formun tekrarı");
     assert.equal((await db.select().from(s.stockEntries).where(eq(s.stockEntries.date, "2026-12-03"))).length, 1);
+    // Aynı anahtarla aynı anda iki istek: biri yazar, öbürü "zaten yazılmıştı" der (hata vermez)
+    const both = crypto.randomUUID();
+    const pair = await Promise.all([add({ date: "2026-12-02", lines: [line(0.1, 30)], clientKey: both }), add({ date: "2026-12-02", lines: [line(0.1, 30)], clientKey: both })]);
+    assert.ok(pair.every((r) => r.ok), JSON.stringify(pair));
+    assert.deepEqual(pair.map((r) => (r.ok ? r.data.repeated : null)).sort(), [false, true]);
+    const twice = await db.select().from(s.stockEntries).where(eq(s.stockEntries.date, "2026-12-02"));
+    assert.equal(twice.length, 1);
+    await db.delete(s.stockEntries).where(eq(s.stockEntries.id, twice[0].id));
+    // Açık dönemin başından önceye yazılmaz
+    const early = await add({ date: "2026-11-30", lines: [line(1, 300)] });
+    assert.ok(!early.ok && /daha önceye yazılmaz/.test(early.error), JSON.stringify(early));
     let k = await kahve();
     assert.equal(k.qty, 5000);
     assert.ok(Math.abs(k.value - 1900) < 1e-6, `2 KG × 0,5 + 2 KG × 0,3 + personelin 1 KG'ı (8 Aralık, son alış 0,3) = ${k.value}`);
