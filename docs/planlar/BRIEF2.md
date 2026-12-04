@@ -1,5 +1,7 @@
 # Brief for the second batch of features (planning)
 
+> **Tarihçe (4 Aralık 2026):** bu belge 23 Ekim 2026 durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+
 You are planning ONE feature group for the L'Affogato panel. Write a complete, implementation-ready plan in the same
 spirit as the existing plans in this folder (read at least `today.md` and `kasa.md` to see the expected depth and
 format: goal, decisions already made, user-facing behaviour per screen with exact Turkish texts, data model and

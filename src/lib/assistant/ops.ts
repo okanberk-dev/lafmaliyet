@@ -11,6 +11,8 @@
 /** Kartın geçerlilik süresi: bundan sonra Onayla hiçbir şey yazmaz ("süresi doldu") */
 import { ESKI_ETKI } from "@/lib/asilpos/eski-adlar";
 
+import type { OpMoney } from "./op-contract";
+
 export const OP_TTL_MS = 10 * 60_000;
 /** Sonuç kartındaki "Geri al" bu kadar süre durur (katalogda geri alması tanımlı işlemlerde) */
 export const OP_UNDO_MS = 60 * 60_000;
@@ -64,6 +66,11 @@ export interface OpCard {
   undoable: boolean;
   /** Dikkat edilecekler (sunucunun) */
   warnings: string[];
+  /**
+   * Para etkisi (kuru çalıştırmanın sonucu, sunucu hesaplar; src/lib/assistant/op-contract.ts): "Kasım gideri +1.250 ₺".
+   * Eski kartlarda ve parasal etkisi olmayan işlemde yok.
+   */
+  money?: OpMoney[];
   /** Asistanın notu (modelin açıklaması; sunucunun yazdıklarından ayrı) */
   note: string | null;
   /** Son geçerlilik (ISO) */

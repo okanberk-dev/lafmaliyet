@@ -66,6 +66,19 @@ işlem geçmişi ve sayfa günlüğü):
 | Genel bakış | Ay sonu tahmini, içgörüler, kıyas, nakit planı kartları | Kart sırası ve gizleme kullanıcı tercihi (hesap başına) |
 | Site bağlı alanlar | Zaten `siteBagli(şube)` ile gizli | Satılan işletmede denetim: site izi kalan yer listesi (DS-1'in devamı) |
 
+## İlerleme
+
+- **4 Aralık, dal `l9-kucukler` (yalnız belge ve ölü kod; görünür değişiklik yok, sürüm artmaz):**
+  - B yapıldı: dokuz bayat plan belgesinin başlığının altına "Tarihçe" notu (içerik silinmedi; testlerin okuduğu cümleler aynı).
+  - A1'in ilk parçası yapıldı: Bugün › "Bugün kafede" kartında satış tahmininin yoğunluk ve tatlı satırlarının dalları ve tür
+    adları kaldırıldı (bu satırları üreten kod 4 Kasım'dan beri yok; `tests/bugun.test.ts` artık yokluğunu denetler).
+  - A1'in kalanı ertelendi: sabah e-postasındaki boş `forecast` kutu yuvası (onu dolduran kaynak yok) kaldırılabilir ama
+    `tests/hatirlaticilar-digest.test.ts`'teki on kadar test kutu sırasını ve "haber sayılmayan kutu" kuralını bu yuva
+    üzerinden sınıyor; kaldırmak o testleri haber sayılmayan başka bir kutuya taşımayı gerektirir (ayrı PR).
+  - Not (davranış, bu PR'da değil): `src/server/notify/digest.ts` `branchGroupExtras` birden çok şubeli alıcı grubunda
+    kutuları birleştirirken `staffDocs`'u listeye almıyor (yalnız commission, kontrol, forecast, approvals); üç ve daha çok
+    kasalı grupta personel belgesi kutusu düşüyor olabilir. Bugün iki kasa var; ayrı düzeltme PR'ı.
+
 ## Sıra önerisi
 
 1. B (belge notları; yalnız belge, risksiz) → 2. A1 ve A5 (yorum/metin) → 3. A2 (ölü kod) → 4. D'den en büyük iki dosya

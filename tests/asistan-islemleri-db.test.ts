@@ -162,6 +162,8 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.deepEqual(card.lines[0], { label: "Paket fiyatı", from: "40,00 ₺", to: "48,00 ₺" });
     assert.equal(card.note, "Faturadaki yeni fiyat");
     assert.equal(card.undoable, true);
+    // Para etkisi (kuru çalıştırma, AS1-1): paket fiyatının farkı
+    assert.deepEqual(card.money, [{ label: "Paket fiyatı", delta: 8 }]);
     assert.ok(Date.parse(card.expiresAt) - Date.now() > 9 * 60_000);
     // Kart açıldı: hiçbir şey değişmedi, işlem geçmişi boş
     assert.equal((await db.select().from(s.ingredients).where(eq(s.ingredients.id, ing.id)))[0].packagePrice, 40);
@@ -360,12 +362,20 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     await assert.rejects(open("fatura_odendi", { tedarikci: "kahveci ltd", durum: "odendi" }), /2 ödenmemiş faturası var/);
     const { card } = await ok("fatura_odendi", { tedarikci: "Kahveci Ltd", faturaNo: "KAH2026001", durum: "odendi", odemeSekli: "havale" });
     assert.ok(card.lines.some((l) => l.label === "Durum" && l.from === "Ödenmedi" && l.to === "Ödendi"));
+    // Para etkisi: faturanın kalanı (Ödemeler'in toplamıyla aynı kural)
+    assert.deepEqual(card.money, [{ label: "Ödenmemiş faturalar", delta: -1200 }]);
     const [paid] = await db.select().from(s.invoices).where(eq(s.invoices.id, a.id));
     assert.equal(paid.unpaid, false);
     assert.equal(paid.paidAt, businessDate()); // asistanın "bugün"ü iş günü (05:00 kuralı): gece yarısından sonra takvim günü değil
     assert.equal(paid.paidVia, "havale");
     assert.equal((await confirm.undoOp(users.ali, card.id)).status, "undone");
     assert.equal((await db.select().from(s.invoices).where(eq(s.invoices.id, a.id)))[0].unpaid, true);
+    // Kısmen ödenmiş fatura: para etkisi Ödenecek değil kalan (Paraşüt'ün gösterdiği kalan 400 ₺)
+    await db.insert(s.invoices).values({ date: "2026-11-06", supplier: "Kısmi Gıda", invoiceNo: "KSM1", category: GOODS_CATEGORIES[0], amount: 1000, payable: 1000, outstanding: 400, unpaid: true });
+    const part = await open("fatura_odendi", { tedarikci: "Kısmi Gıda", durum: "odendi" });
+    assert.deepEqual(part.money, [{ label: "Ödenmemiş faturalar", delta: -400 }]);
+    // Ödeme talebi parayı değiştirmez
+    assert.deepEqual((await open("fatura_odendi", { tedarikci: "Kısmi Gıda", durum: "odeme_talep_edildi" })).money, []);
     // İleri tarih reddedilir
     await assert.rejects(open("fatura_odendi", { tedarikci: "Kahveci Ltd", faturaNo: "KAH2026002", durum: "odendi", odemeGunu: addDays(todayTR(), 3) }), /ileri/);
   });
@@ -461,6 +471,8 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       assert.match(m.warnings.join(" "), /Marina'da .*210,00\s₺ planlı \(şube fiyatı\)/);
       // Açık ekran Tuzla: uyarı sonda, yine söylenir
       const t = await open("urun_fiyati_degistir", { urun: "Şube Latte", boy: "M", yeniFiyat: 195 }, { scope: "tuzla" });
+      // Para etkisi: adet başına fiyat farkı (reçetesiz üründe net kâr satırı yok)
+      assert.deepEqual(t.money, [{ label: "Satış fiyatı (adet başına)", delta: 5 }]);
       assert.doesNotMatch(t.warnings[0], /Açık ekranda/);
       assert.match(t.warnings.join(" "), /Marina kendi fiyatıyla kalır/);
       // L tabanı izliyor: Marina'da da değişir, şube satırı yok

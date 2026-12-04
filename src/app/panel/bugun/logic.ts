@@ -1101,18 +1101,17 @@ export interface OrdersLite {
 export const ORDERS_FRESH_MS = 30 * 60_000;
 
 export interface CafeLine {
-  key: "yogunluk" | "tatli" | "oda" | "karaoke" | "siradaki" | "siparis" | "tukendi" | "vardiya";
+  key: "oda" | "karaoke" | "siradaki" | "siparis" | "tukendi" | "vardiya";
   text: string;
   tone: "info" | "warn";
-  /** Satırın götürdüğü adres; verilmezse bar ekranı (tahmin satırları bağlantısız) */
+  /** Satırın götürdüğü adres; verilmezse bar ekranı */
   href?: string;
 }
 
 /**
  * "Bugün kafede" kartının satırları. laffogato.net bağlantısı kurulu değilse ve bugün oturum yoksa karaoke satırı
- * yazılmaz; liste boşsa kart çizilmez. Tutar hiçbir rolde yazılmaz. `busy`: personelin satış tahmini görünümü
- * `extra`: operasyonun satırları (Tükendi; rows-ops.ts soldOutLine), sonda. Satış tahmininin yoğunluk ve
- * tatlı satırları 4 Kasım 2026'da kaldırıldı (tahmin tamamen kalktı).
+ * yazılmaz; liste boşsa kart çizilmez. Tutar hiçbir rolde yazılmaz. `extra`: operasyonun satırları (Tükendi; rows-ops.ts
+ * soldOutLine), sonda. Satış tahmininin yoğunluk ve tatlı satırları 4 Kasım 2026'da kaldırıldı (tahmin tamamen kalktı).
  */
 export function cafeLines(
   i: { karaoke: KaraokeToday | null; orders: OrdersLite | null; configured: boolean },

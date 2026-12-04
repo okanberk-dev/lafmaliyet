@@ -1,5 +1,7 @@
 # Paralel çalışan diğer oturumla eşgüdüm (22 Ekim 2026)
 
+> **Tarihçe (4 Aralık 2026):** bu belge 22 Ekim 2026 durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+
 Bu depoda bizim dışımızda bir oturum daha çalışıyor: **"Admin panel tasarım ve UX"**. Aynı anda laffogato (site,
 laffogato.net), lafmaliyet (bu panel), lafmobil ve shipping depolarında iş yapıyor; dalı `claude/brave-cannon-ctlv3a`.
 Panele girdiği işler hep "site ile panel birlikte çalışsın" isteğinden geliyor ve sürecek.

@@ -28,7 +28,56 @@ bildirimi / işareti / onayı, özel gün ve ileri tarihli kapalı gün) kilidi 
 (`beforeWrite(tx)`) alır, kilit kendi işlemlerinin başında. İnceleme düzeltmesi: kapatma kilidi `lock_timeout` 5 sn (55P03 →
 UserError), `rematchPosSalesBy*` kapalı ayları dışarıda bırakır (`closedMonthsLocked`), `markClosedDayCore` şubeyi işlemden önce çözer,
 `openSiteProductForSalesLine` ara kapanışta "ürün açıldı; satır bağlanmadı". Kasanın imzalı gün paketi kilide bağlı değil (değişmedi). L5: personel dalında bildirim yokken `<span
-id="kapali-gunler">`. Sürüm 0.37.2.
+id="kapali-gunler">`. Sürüm 0.40.0.
+
+## G1-3 (4 Aralık 2026): Ayarlar hızı (dal g1-ayarlar, 0.39.3)
+
+`src/app/panel/ayarlar/page.tsx`: `CardSlot` (Suspense + kart iskeleti) JobsCard+ErrorLogCard ve DatabaseCard+BackupCard çevresinde;
+`company` ve `loadEffectiveMonths` `Promise.all`'da (`tests/sube-su-maliyeti.test.ts` kalıbı güncellendi). Davranış aynı.
+
+## G1-2 (4 Aralık 2026): ürün kartı hızı (dal g1-urun-karti, 0.39.2)
+
+`src/app/panel/urunler/[id]/page.tsx`: `listBranches` modelle birlikte (404'te işlenmemiş ret olmasın diye `.catch`), `loadBranchPrices`
+ve `readBranchPrices` model biter bitmez, `productBranchesInfo` ve `productMenuInfo` `Promise.all`'da. Davranış aynı.
+
+## G1-1 (4 Aralık 2026): Genel bakış hızı (dal g1-genel-bakis, 0.39.1)
+
+`src/app/panel/page.tsx`: `loadStockAlert` ve `pendingHoldSummary` baştan başlar; nakit planına `own: { scope, model, upcoming }`
+(yalnız alan seçili şubeyse; ödemeler yalnız Ödemeler alanı da aynıysa). `loadAreaCashPlan` `own.scope === area` ise yeniden
+okumaz. Testler: `nakit-plani`, `sube-rapor` kaynak kalıpları, `sube-ayrimi-db` eşitlik. Sıradaki: ürün kartı, Ayarlar.
+
+## G1 (4 Aralık 2026): hız ölçümü (dal g1-hiz-olcumu)
+
+Yalnız belge: [HIZ-OLCUMU.md](HIZ-OLCUMU.md). Vercel Observability'den (27 Kas – 4 Ara) rota başına p50/p95 ve sayı; soğuk başlangıç
+p95'te, rotaya özgü yavaşlık p50'de. Sıra: Genel bakış → ürün kartı → Ayarlar (Fiyatlar'ın p95'i dördüncü aday).
+
+## E5 (4 Aralık 2026): basılı gün sonu rehberi (dal e5-gun-sonu-rehberi)
+
+`scripts/gun-sonu-rehberi.ts` kasa deposunun `origin/main`'indeki `src/pages/cash/DayCloseGuide.tsx` › `DAY_CLOSE_STEPS`'i okur (kasa
+deposuna yazmaz) ve A4 HTML üretir: `docs/Gun-Sonu-Rehberi.html` ve `--kopya` ile `~/Downloads/`. 4 Aralık: 8 adım, kasa 0.24.0; metin 1
+Aralık'taki basılı sürümle aynı, eklenen şube/tarih/kapatan satırı ve güncel kaynak satırı. Test `tests/gun-sonu-rehberi.test.ts`.
+Adımlar kasada değişince betik yeniden çalıştırılır.
+
+## L8 (4 Aralık 2026): taşıma paketi ve anahtarlar belgesi (dal l8-deploy-belgesi)
+
+Yalnız belge: [DEPLOY.md](../DEPLOY.md) § 9 (ad listesi, Vercel'de var/yok, zamanlanmış işler, Vercel'e özgü özelliklerin karşılığı,
+taşıma adımları). Değer yazılmadı, Vercel'e anahtar girilmedi. Sahibe: sensitive girilmiş değişkenlerin okunabilir türde yeniden
+girilmesi ve şifreli taşıma paketi (§ 9.4); `resend_api_key` büyük harfli adla; `ASILPOS_*` yeni adları (L12 öncesi).
+
+## L9 küçükleri (4 Aralık 2026, dal l9-kucukler)
+
+SADELESTIRME B (dokuz bayat belgeye tarihçe notu) ve A1'in ilk parçası (`today-cafe.tsx` / `CafeLine`'dan yoğunluk ve tatlı
+dalları). Sürüm artmaz (görünür değişiklik yok). E-postanın boş `forecast` yuvası ve `branchGroupExtras`'ın `staffDocs`
+eksiği SADELESTIRME › İlerleme'de not edildi (ayrı PR'lar).
+
+## AS1-1 (4 Aralık 2026): Asistan 2 sözleşme çekirdeği (dal as1-1-sozlesme)
+
+Sürüm 0.39.0; göç yok. [asistan-2.md](asistan-2.md) §9 dalga 1. Bugünkü 13 işlemin davranışı aynı (var olan veritabanlı test
+değişmeden geçer); eklenenler: `OP_META` (risk, kapsam, roller, eylem, geri alma, para etkisi; ASISTAN-ISLEMLER.md § 2 ile eşleşir),
+`CONTRACTS` (onay tarafı; sohbet ucu uzanmaz, kaynak testi), kartın `money` alanı ve "Para etkisi" bölümü (aracın çıktısında
+`paraEtkisi`), `plan-steps.ts` (runPlan/undoPlan/checkPlan), `tests/asistan-sozlesme.test.ts` ve sınıflandırılmamış eylem tabanı
+`tests/fixtures/asistan-siniflanmamis.json` (117; yalnız kısalır). Toplu işlem kuralı sahibin kararına dek önerilen biçimde. Sıradaki:
+AS1-2 vardiya haftası (`vardiya_hafta_yaz`, `payrollFromModel` ile maliyet farkı, `runPlan` üstünde tek Geri al).
 
 ## L5 (4 Aralık 2026): Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda (dal l5-ozel-gunler-kaldir)
 
