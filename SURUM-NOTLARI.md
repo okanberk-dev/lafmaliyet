@@ -4,19 +4,28 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.34.0 (4 Aralık 2026)
+
+**İçgörüler: günün kısa özeti**
+- Genel bakış'taki İçgörüler kartının üstünde artık günde bir kez yazılan 3-4 cümlelik bir sabah özeti görünür: en önemli konu ve ne yapılması gerektiği. Özeti yapay zekâ, yalnız karttaki notların metninden yazar; kişi adı ve maaş gönderilmez. Tümü, Tuzla ve Marina için ayrı yazılır.
+- Maliyeti çok düşüktür (en ucuz model; ayda yaklaşık bir lira) ve ayda en çok 1 dolarla sınırlıdır. İstemezseniz Ayarlar › Fotoğraftan okuma'daki "İçgörü özeti" ile kapatırsınız.
+
 ## 0.33.0 (4 Aralık 2026)
 
 **Ay sonu tahmini: hedef kâr, zil ve haftalık özet**
 - Ay sonu tahmini kartının başlığında yöneticiye "Hedef kâr" düğmesi var. Aylık kâr hedefinizi (KDV hariç) yazınca kart "Hedef kâr için kalan günlerde günde en az" ne kadar ciro gerektiğini gösterir; tempo yetiyorsa "Bu tempoyla hedefe ulaşılıyor" der. Tümü, Tuzla ve Marina'nın hedefi ayrı yazılır; her ay için aynıdır. "Hedefi kaldır" ile silinir. Muhasebeci hedef satırını görür, değiştiremez.
 - Ay böyle giderse zararla kapanacak gibiyse (ayın 7'sinden sonra) yöneticinin zilinde bir uyarı çıkar ve pazartesi gelen haftalık özete bir madde girer: ne kadar zarar beklendiği ve kalan günlerde günde en az ne kadar ciro gerektiği yazar.
+
 ## 0.32.7 (4 Aralık 2026)
 
 **Nakit planı: kart komisyonu Gelir-gider'deki gibi**
 - Nakit planı satışlardan kart komisyonunu artık Gelir-gider'deki kuralla düşer: banka kartıyla ödenen kısım için şubenin POS oranı (Tuzla ve Marina %2), yemek kartı için hakedişten kesilen pay (en çok %6) ayrı. Önceden kart ve yemek kartının hepsi Ayarlar'daki tek oranla düşülüyordu. Tahmini gelen para biraz değişir; geçmiş aylar ve Gelir-gider değişmez. Satışlar notu hangi tutarın düşüldüğünü yazar.
+
 ## 0.32.6 (4 Aralık 2026)
 
 **Satışlar: "maliyet eksik" uyarısı**
 - Bir ayda hiçbir satış satırı reçetesi olan bir ürüne bağlı değilse, eşleşmeyen satırların maliyeti tahmin edilemez ve 0 sayılır; brüt kâr olduğundan yüksek görünür. Artık bu durumda Satışlar ekranında, Genel bakış'ın uyarılarında ve Excel dosyasında "Satış maliyeti eksik" yazar. Rakamlar değişmez; bugüne kadarki aylarda bu durum yok.
+
 ## 0.32.5 (4 Aralık 2026)
 
 **Satışlar, AsilPOS gün sonu ve ModPOS'ta kuruş yuvarlaması tek kurala bağlandı**
@@ -314,6 +323,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
   panele alınabilir; kasası kurulu şube eskisi gibi.
 - Kasa kurulurken panel kasaya şubenin siteli olup olmadığını ve menünün kaynağını da söyler (bugünkü kasalar bu bilgiyi
   dikkate almaz; kasanın yeni sürümü kullanacak).
+
 ## 0.2.1 (1 Aralık 2026)
 
 **Muhasebe**

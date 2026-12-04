@@ -101,7 +101,7 @@ export const MATCH_REQUEST = { model: AI_MATCH_MODEL, effort: MATCH_EFFORT, maxT
  * asistanı, src/server/ai/assistant), "tarama" (belge taramada köşe ipucu, src/lib/photo-read/scan-hint.ts) ve "kalem"
  * (fatura kalemine öneri, src/lib/invoice-line-ai.ts); son dördü okuma sınırına sayılmaz, kendi günlük sınırları var
  */
-export type AiFeature = "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem";
+export type AiFeature = "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem" | "ozet";
 export type AiErrorCode =
   | "nokey"
   | "off"
@@ -202,7 +202,7 @@ const LINE_TEXT: Partial<Record<AiErrorCode, string>> = {
 };
 
 /** "tarama": köşe ipucu; metni ekrana çıkmaz (yapay zekâ yoksa tarama sessizce kodun sonucuyla sürer) */
-export type AiSubject = "foto" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem";
+export type AiSubject = "foto" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem" | "ozet";
 
 /**
  * Personelin göreceği metinler (ayrıntı günlüğe gider, ekrana değil); fatura okumasında, vardiyada ve ürün önerisinde

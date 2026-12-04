@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **AI1 Katman 2: içgörülerin günlük yapay zekâ özeti** (4 Aralık; dal `ai1-gunluk-ozet`; sürüm 0.33.0; göç yok): Genel bakış'ta gün ve kapsam
+  başına bir kez, sayfa gönderildikten sonra (`after`), Claude Haiku 5.5 ile 3-4 cümle; `integration_state` › `icgoru.ozet`'te saklanır,
+  aylık 1 $ ve günlük 8 çağrı sınırı, Ayarlar › Fotoğraftan okuma › İçgörü özeti ile kapanır; yalnız notların metni gider
+  ([docs/ICGORULER.md](docs/ICGORULER.md) › Günlük özet). Kalan AI1: Asistan'a "bugünün içgörüleri", nakit / tükenen / saatlik içgörüler.
 - **L3: ay sonu tahmininde hedef kâr, zil ve haftalık özet** (4 Aralık; dal `l3-hedef-kar-zil`; sürüm 0.31.0; göç yok): kartın
   başlığında yöneticiye "Hedef kâr" (kapsam başına, KDV hariç, her ay aynı; `settings` › `aySonuHedef`; işlem geçmişine satır),
   zarar beklenirken yöneticinin zilinde satır (10.000 ₺'lik basamakla) ve haftalık özette "ay sonu tahmini" maddesi

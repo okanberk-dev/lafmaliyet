@@ -11,6 +11,7 @@ import { MAX_READS_PER_PHOTO, type ReadingState } from "@/lib/photo-rules";
 import { SCAN_HINT_DAILY_CAP } from "@/lib/photo-scan";
 import { MATCH_DAILY_CAP } from "@/lib/product-match-ai";
 import { todayTR } from "@/lib/reminders";
+import { INSIGHT_SUMMARY_DAILY_CAP } from "@/lib/icgoru-ozeti";
 import { SHIFT_DRAFT_DAILY_CAP } from "@/lib/vardiya-taslak";
 import { getDb, schema as s, type DB } from "@/server/db";
 
@@ -61,9 +62,14 @@ export interface AiSettings {
    * (ya da okuma kapalıyken) hiçbir kalem modele gitmez, ekran addaki paket kanıtıyla yetinir. Kayıtta yoksa açık
    */
   invoiceLineAi: boolean;
+  /**
+   * İçgörülerin günlük özeti (AI1 Katman 2; docs/ICGORULER.md › Günlük özet). Varsayılan açık; kapalıyken özet yazılmaz,
+   * kurallı içgörüler sürer. Kayıtta yoksa açık
+   */
+  insightSummary: boolean;
 }
 
-export const DEFAULT_AI_SETTINGS: AiSettings = { enabled: true, dailyCap: 40, photoModels: photoModelsOf(undefined), invoiceLineAi: true };
+export const DEFAULT_AI_SETTINGS: AiSettings = { enabled: true, dailyCap: 40, photoModels: photoModelsOf(undefined), invoiceLineAi: true, insightSummary: true };
 const SETTINGS_KEY = "ai.settings";
 
 async function storedAiSettings(): Promise<Record<string, unknown>> {
@@ -79,6 +85,7 @@ export async function loadAiSettings(): Promise<AiSettings> {
     dailyCap: typeof v.dailyCap === "number" && Number.isInteger(v.dailyCap) && v.dailyCap >= 0 ? v.dailyCap : DEFAULT_AI_SETTINGS.dailyCap,
     photoModels: photoModelsOf(v),
     invoiceLineAi: typeof v.invoiceLineAi === "boolean" ? v.invoiceLineAi : DEFAULT_AI_SETTINGS.invoiceLineAi,
+    insightSummary: typeof v.insightSummary === "boolean" ? v.insightSummary : DEFAULT_AI_SETTINGS.insightSummary,
   };
 }
 
@@ -123,7 +130,13 @@ const SCAN_FEATURE = "tarama" satisfies AiFeature;
 /** Fatura kalemine öneri (Bekleyen girişler, Paraşüt): okuma sınırına sayılmaz, kendi sınırı vardır (LINE_AI_DAILY_CAP; ucuz ve güçlü çağrı ayrı sayılır) */
 const LINE_FEATURE = "kalem" satisfies AiFeature;
 /** Kendi günlük sınırı olan türler: fotoğraf ve fatura okumasının sınırına sayılmaz (kasadaki okumayı kesmesin) */
+/**
+ * İçgörülerin günlük özeti (AI1 Katman 2, docs/ICGORULER.md › Günlük özet): okuma sınırına sayılmaz, kendi günlük sınırı
+ * (INSIGHT_SUMMARY_DAILY_CAP) ve aylık tutar sınırı vardır (src/server/icgoru-ozeti.ts)
+ */
+const SUMMARY_FEATURE = "ozet" satisfies AiFeature;
 const OWN_CAP: Partial<Record<AiFeature, number>> = { [SHIFT_FEATURE]: SHIFT_DRAFT_DAILY_CAP, [MATCH_FEATURE]: MATCH_DAILY_CAP, [SCAN_FEATURE]: SCAN_HINT_DAILY_CAP, [LINE_FEATURE]: LINE_AI_DAILY_CAP };
+OWN_CAP[SUMMARY_FEATURE] = INSIGHT_SUMMARY_DAILY_CAP;
 const OWN_CAP_FEATURES = Object.keys(OWN_CAP);
 /** Panel asistanı (docs/ASISTAN.md): okuma sınırına sayılmaz, yönetici başına kendi sınırı vardır (ASSISTANT_DAILY_CAP) */
 const ASSISTANT_FEATURE = "asistan" satisfies AiFeature;
@@ -425,12 +438,31 @@ export async function extractLine<T>(req: Omit<ExtractCall<T>, "feature" | "phot
   return extract({ ...req, feature: LINE_FEATURE, photoId: null, keepResult: false });
 }
 
+/**
+ * İçgörülerin günlük özeti (AI1 Katman 2): yalnız metin, en küçük yeterli model (Claude Haiku 5.5; çağrı başı ≈ 0,001 $),
+ * kendi günlük sınırı. Kapılar okumayla aynı (anahtar, Ayarlar › Fotoğraftan okuma açık); aylık tutar sınırını ve
+ * "İçgörü özeti" anahtarını çağıran denetler (src/server/icgoru-ozeti.ts). İstem ve yanıt ai_calls'a yazılmaz
+ */
+export async function extractSummary<T>(req: Omit<ExtractCall<T>, "feature" | "photoId">): Promise<AiResult<T>> {
+  return extract({ ...req, feature: SUMMARY_FEATURE, photoId: null, model: AI_INVOICE_MODEL, keepResult: false, exclusiveMs: 60_000 });
+}
+
+/** Bu ay özetlere harcanan (ABD doları) */
+export async function summaryUsdThisMonth(now = new Date()): Promise<number> {
+  const [row] = await getDb()
+    .select({ usd: sql<number>`coalesce(sum(${s.aiCalls.costUsd}), 0)`.mapWith(Number) })
+    .from(s.aiCalls)
+    .where(and(eq(s.aiCalls.feature, SUMMARY_FEATURE), gte(s.aiCalls.at, monthStart(now))));
+  return row?.usd ?? 0;
+}
+
 const SUBJECT: Partial<Record<AiFeature, AiSubject>> = {
   fatura: "fatura",
   [SHIFT_FEATURE]: "vardiya",
   [MATCH_FEATURE]: "eslestirme",
   [SCAN_FEATURE]: "tarama",
   [LINE_FEATURE]: "kalem",
+  [SUMMARY_FEATURE]: "ozet",
 };
 const TAG: Record<AiSubject, string> = {
   foto: "[foto] okuma",
@@ -440,6 +472,7 @@ const TAG: Record<AiSubject, string> = {
   asistan: "[asistan] soru",
   tarama: "[tarama] köşe",
   kalem: "[kalem] öneri",
+  ozet: "[ozet] içgörü özeti",
 };
 
 async function extract<T>(req: ExtractCall<T> & AiInput & { model: AiModel; totalMs?: number; keepResult: boolean }): Promise<AiResult<T>> {
