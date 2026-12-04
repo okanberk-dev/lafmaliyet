@@ -10,6 +10,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Muhasebeci rolü kaldırıldıktan sonra artık kimsenin görmediği salt okunur ekran parçaları silindi; Yardım ve panel asistanı muhasebeciyi hâlâ varmış gibi anlatmıyor.
 - Yönetici, müdür ve personelin gördüğü ekranlar ve yapabildikleri değişmedi.
 
+## 0.49.3 (4 Aralık 2026)
+
+**Asistanın yanıtlarında bozuk noktalama düzeldi**
+- Asil yönetim paneli asistanı yardım belgelerini özetlerken yanıtlarda boş parantez, art arda virgül ve yarım kalmış cümle parçaları görünebiliyordu; bunlar temizlendi. Teknik dosya ve adres adları yine gösterilmez, başka belgeye gönderme artık dosya adıyla değil belgenin adıyla yazılır.
+
 ## 0.49.2 (4 Aralık 2026)
 
 **Açılış saatleri yalnız panelden**
