@@ -971,7 +971,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
       assert.equal(r.data.pinned, null, c.mode);
       assert.equal(
         r.data.pinError,
-        `Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${c.core}); fiyat değişmedi. Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyin.`,
+        `Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${c.core}); fiyat değişmedi. Sabitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir: Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyin.`,
         c.mode,
       );
       assert.equal(posts.length, 2, `${c.mode}: üyelik ve sabitleme ${JSON.stringify(posts)}`);
@@ -1006,7 +1006,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     assert.equal(r.data.pinned, null);
     assert.equal(
       r.data.pinError,
-      'Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi. Site şube fiyatını kabul edince Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" bu ürünü de listeler; oradan sabitleyin.',
+      'Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi; sabitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir. Site şube fiyatını kabul edince Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" bu ürünü de listeler; oradan sabitleyin.',
     );
     assert.doesNotMatch(r.data.pinError ?? "", /ile yeniden deneyin/, "kartın listelemediği kalem için yeniden deneme önerilmez");
     assert.deepEqual(posts.map((x) => Object.keys(x.body).includes("listed")), [true], "yalnız üyelik");
@@ -1276,7 +1276,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     assert.deepEqual(failed.r.pinned, []);
     assert.equal(
       failed.r.pinError,
-      'Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi (Siteye ulaşılamadı (HTTP 500)); fiyat değişmedi. Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyin.',
+      'Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi (Siteye ulaşılamadı (HTTP 500)); fiyat değişmedi. Sabitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir: Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyin.',
     );
     assert.deepEqual(siteRows(failed.siteMenuId), []);
     assert.equal(listedAt(site.get(failed.siteMenuId)!, "marina"), true, "ürün Yan Şube'de açık");
@@ -1295,7 +1295,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     assert.deepEqual(pinPosts(), [], "şube fiyatını kabul etmeyen siteye yazılmaz");
     assert.equal(
       old.r.pinError,
-      'Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi. Site şube fiyatını kabul edince Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" bu ürünü de listeler; oradan sabitleyin.',
+      'Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi; sabitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir. Site şube fiyatını kabul edince Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" bu ürünü de listeler; oradan sabitleyin.',
     );
     assert.equal((await kasaItem("marina", old.saleItemId))?.priceMinor, 21_000);
   });

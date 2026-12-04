@@ -4,8 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { cleanName } from "@/lib/count-item";
-import type { SlotPrices } from "@/lib/prices/branch";
-import { pinFailedOnAddText, pinOnAddLogText, pinPriceText } from "@/lib/prices/pin";
+import { reportCreatedPins } from "@/lib/prices/pin";
 import { SITE_ITEM_NAME_MAX, SITE_TAX_CHOICES, validSitePrice } from "@/lib/site-menu/create";
 import { unlinkedSuggestions } from "@/lib/site-menu/names";
 import { BULK_NEW_FROM_SITE_CHUNK, bulkSiteIssue } from "@/lib/site-menu/new-product";
@@ -239,19 +238,14 @@ export async function createProductOnSite(input: z.input<typeof zSiteProduct>) {
     const r = await createSiteProduct(me, data);
     if (r.status !== "created") return r;
     // P5-Ş1-c: Tuzla ile birlikte açılan şubenin fiyatı kendi satırı oldu ya da olamadı: bildirim ve İşlem geçmişi
-    // (şubeye eklerken P5-Ş1-b'nin diliyle; ürün her durumda açıldı)
-    const names = new Map((await listBranches()).map((b) => [b.id, b.name]));
-    const pinned: { branch: string; price: SlotPrices }[] = [];
-    const errors: string[] = [];
-    for (const { branch, result } of r.pins) {
-      const branchName = names.get(branch) ?? branch;
-      if (result.kind === "pinned") pinned.push({ branch: branchName, price: result.price });
-      else errors.push(pinFailedOnAddText(branchName, result));
-      const note = result.kind === "pinned" ? `fiyatı şubenin kendi fiyatı oldu: ${pinPriceText(result.price)} (değişmedi)` : pinOnAddLogText(result);
-      await logActivity(me, "Yeni ürünün şube fiyatı", `${data.name} · ${branchName} · ${note}`, { branchId: branch });
-    }
+    // (şubeye eklerken P5-Ş1-b'nin diliyle). Ürün her durumda açıldı: bu kayıt işi hata atarsa yalnız günlüğe düşer
+    // (yoksa pencere açık kalır, "Tekrar dene" "aynı adla ürün var" derdi)
+    const { pinned, pinError } = await reportCreatedPins(data.name, r.pins, {
+      branchNames: async () => new Map((await listBranches()).map((b) => [b.id, b.name])),
+      log: (branchId, detail) => logActivity(me, "Yeni ürünün şube fiyatı", detail, { branchId }),
+    });
     refresh();
-    return { ...r, pinned, pinError: errors.length ? errors.join(" ") : null };
+    return { ...r, pinned, pinError };
   });
 }
 

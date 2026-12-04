@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  type CreatedPin,
   listBranchView,
   PIN_ON_ADD_CONSEQUENCE,
   PIN_STALE_REASON,
@@ -19,6 +20,7 @@ import {
   pinOnAddLogText,
   pinRow,
   pinsOnAdd,
+  reportCreatedPins,
 } from "../src/lib/prices/pin";
 import { parseBranchView } from "../src/lib/site-menu/schema";
 
@@ -117,7 +119,7 @@ test("bildirim: başarı P5-Ş1'inkiyle aynı; sabitlenemezse metin nedene göre
   const error = pinFailedOnAddText("Marina", { why: "error", reason: `Siteye ulaşılamadı (HTTP 500); ${PIN_ON_ADD_CONSEQUENCE}. Tekrar dene.` });
   assert.equal(
     error,
-    `Marina fiyatı şubenin kendi fiyatı olarak sabitlenemedi (Siteye ulaşılamadı (HTTP 500)); fiyat değişmedi. ${card} ile yeniden deneyin.`,
+    `Marina fiyatı şubenin kendi fiyatı olarak sabitlenemedi (Siteye ulaşılamadı (HTTP 500)); fiyat değişmedi. Sabitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir: ${card} ile yeniden deneyin.`,
   );
   // Kopya sitedekiyle aynı değil (tazelik, 409 stale, Tuzla'nın panele gelmemiş zamanlı fiyatı): yazılmadı, şubenin ne
   // fiyatla sattığı söylenmez (bilinmiyor), eşitlenince karta bakılır
@@ -143,7 +145,45 @@ test("bildirim: başarı P5-Ş1'inkiyle aynı; sabitlenemezse metin nedene göre
   for (const text of [error, unsupported]) {
     assert.doesNotMatch(text, /satış fiyatıyla|o değişince/, text);
     assert.match(text, /Fiyat değişmedi|fiyat değişmedi/, "fiyatın yazılmadığı söylenir");
+    assert.match(text, /[Ss]abitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir/, "neden harekete geçmeli");
   }
+});
+
+test("yeni ürün (P5-Ş1-c): ürün açıldıktan sonra şube adı ya da İşlem geçmişi hata atarsa sonuç yine döner, hata günlüğe düşer", async (t) => {
+  const pins: CreatedPin[] = [
+    { branch: "marina", result: { kind: "pinned", price: { M: 185, L: 0 } } },
+    { branch: "yan", result: { kind: "failed", why: "unsupported" } },
+  ];
+  const logged: unknown[][] = [];
+  t.mock.method(console, "error", (...a: unknown[]) => void logged.push(a));
+  // Şube adları okunamadı, kayıt yazılamadı: şubenin kimliğine düşer, sonuç döner
+  const broken = await reportCreatedPins("Kek", pins, {
+    branchNames: async () => {
+      throw new Error("veritabanı yok");
+    },
+    log: async () => {
+      throw new Error("kayıt yazılamadı");
+    },
+  });
+  assert.deepEqual(broken.pinned, [{ branch: "marina", price: { M: 185, L: 0 } }]);
+  assert.equal(broken.pinError, pinFailedOnAddText("yan", { why: "unsupported" }));
+  assert.equal(logged.length, 3, "şube adları + iki kayıt");
+  // Her şey yolundaysa: şube adı ve şube başına kayıt
+  const lines: [string, string][] = [];
+  const ok = await reportCreatedPins("Kek", pins, {
+    branchNames: async () => new Map([["marina", "Marina"], ["yan", "Yan Şube"]]),
+    log: async (branchId, detail) => void lines.push([branchId, detail]),
+  });
+  assert.deepEqual(ok.pinned, [{ branch: "Marina", price: { M: 185, L: 0 } }]);
+  assert.equal(ok.pinError, pinFailedOnAddText("Yan Şube", { why: "unsupported" }));
+  assert.deepEqual(
+    lines.map(([b, d]) => [b, d.replace(/\u00a0/g, " ")]),
+    [
+      ["marina", "Kek · Marina · fiyatı şubenin kendi fiyatı oldu: 185 ₺ (değişmedi)"],
+      ["yan", `Kek · Yan Şube · ${pinOnAddLogText({ why: "unsupported" })}`],
+    ],
+  );
+  assert.deepEqual(await reportCreatedPins("Kek", [], { branchNames: async () => new Map(), log: async () => {} }), { pinned: [], pinError: null });
 });
 
 test("işlem geçmişi: yapılacak iş başta, neden sonda (kayıt 500 karakterde kesilir)", () => {

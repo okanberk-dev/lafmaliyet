@@ -1070,41 +1070,7 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   kartının "Sitede aç ve bağla"sı kapalı ve nedeni yazılı; aynı adlı bağsız kalemi karma şubesinde olan yeni ürün de
   sitede açılmaz. İkisi de siteye istek gitmeden reddeder (önce açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz
   bırakır, site eşitlemesi onu karma kasasına da getirirdi).
-- **Başka şubeye eklerken fiyat şubenin kendi satırına (P5-Ş1, 4 Aralık 2026):** bağsız ürün başka bir açık şubede
-  satılırken bir şubenin menüsüne alınınca (Satıldığı şubeler'in anahtarı, Menüde'nin "Bu şubede satılsın", yeni boyun
-  var olan kaleme girmesi) o şubenin bugünkü fiyatı aynı işlemde **kendi fiyat satırına** yazılır
-  (`sale_item_branch_prices`, `source = 'panel'`, an eklemenin anı, Kim "Ad (şubeye eklenirken)"; siteye gitmez). Fiyat
-  değişmez (tabanın değeri, `pinRow`); yalnız ürünün satış fiyatı (taban) sonra değişince bu şubeninki onunla değişmez,
-  şubeler aynı taban üzerinden birbirine bağlanmaz. Kendi geçerli fiyatı olan şubeye (çıkarılıp yeniden eklenen) ve
-  ürünün ilk şubesine (yeni ürün, şubesiz ürünün ilk şubesi) yazılmaz; "tabana dön" satırlı şube yeniden eklenince
-  bugünkü taban kendi satırına geçer. Bildirim ve İşlem geçmişi fiyatı söyler ("… · fiyatı şubenin kendi fiyatı oldu:
-  200 ₺ (değişmedi)"). **Bağlı** üründe şube eklemek P10'un fiyat bağı kuralıyla ([SITE-MENU.md](SITE-MENU.md) › Fiyat
-  bağı kuralı): Tuzla satmazken öbür şubelerin kendi fiyatı şart. Tuzla satarken eklenen şubenin sabitlenmesi P5-Ş1-b'de
-  (aşağıda).
-- **Bağlı üründe de (P5-Ş1-b, 4 Aralık 2026):** siteye bağlı ürün başka bir şubede satılırken bir site şubesinin
-  menüsüne eklenince (Satıldığı şubeler › "Müşteri menüsünde de göster", Menüde › "Bu şubede satılsın") site üyeliği
-  kabul ettikten sonra o şubenin bugünkü fiyatı **Sabitleme'nin site yolundan** kendi satırı olur (`pinAddedBranch`:
-  `writeBranchRow`, `pinRow`, `homeAhead`; imzalı `POST /api/panel/menu` `branchPrice`, yeni uç yok; an "Hemen", Kim "Ad
-  (şubeye eklenirken)"). Fiyat değişmez; Tuzla'nın (tabanın) fiyatı sonra değişince eklenen şube değişmez. Ana şubeye
-  (Tuzla; fiyatı tabanın kendisi, sitenin `homeBranch`'i), ilk şubeye ve kendi geçerli fiyatı olan şubeye yazılmaz;
-  Sabitleme'nin kaydına girmez (Fiyatlar'daki "Geri al" bu satırı geri almaz). Bildirim ve İşlem geçmişi P5-Ş1'in
-  diliyle. **Tazelik:** satır panelin kopyasından kurulur; kopya bir eşitlemeyi kaçırmış olabilir. Sitenin üyelik yanıtı
-  kalemi şubenin gördüğü gibi döndürür (`priceMinor`, `basePriceMinor`, `priceFrom`; sitenin docs/PANEL-MENU.md'si):
-  taban ya da şubenin fiyatı ve kendi satırının anı kopyadakinden farklıysa (Tuzla'nın fiyatı sitede değişmiş, şubenin
-  sitede panelin bilmediği kendi fiyatı var, Tuzla'nın zamanlı fiyatı panele gelmemiş) ya da site 409 `stale` derse
-  hiçbir fiyat yazılmaz, panel siteyi yeniden okur, uyarı "eşitlenince Sabitleme listesine bakın" der (`pinFreshness`).
-  **Sabitlenemezse** şube eklenmiş kalır, fiyat değişmez; uyarı nedene göre: sitenin ya da ağın hatası ("fiyat değişmedi"; "… ile
-  yeniden deneyin"; şubenin ne fiyatla sattığı söylenmez: iki boyda M kendi fiyatında olabilir), zaman aşımı ("doğrulanamadı", panel siteyi yeniden okur), şube fiyatını duyurmayan
-  site (kart o zamana dek listelemez: "site kabul edince"). İşlem geçmişine önce yapılacak iş, sonra neden girer ("… ·
-  fiyatı sabitlenemedi; Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli (neden)"). Üyelik geri alınmaz (ikinci
-  bir site yazımı da aynı nedenle düşerdi). **Yeni bağlı ürün** Tuzla ve Marina birlikte seçilerek
-  açılınca da (P5-Ş1-c, 5 Aralık 2026) kalem açılıp bağlandıktan sonra Marina'nın bugünkü fiyatı aynı yoldan kendi satırı
-  olur (`pinCreatedBranches` → `pinAddedBranch`): kalem açmanın yanıtında şubenin görünümü yok, tazelik kanıtı bağlamanın
-  okuyup kopyaya yazdığı sitenin listesidir (taban ve şubenin satırları, `listBranchView`; liste şube satırlarını
-  göndermezse yazılmaz). Sitede kendi fiyatı olan şubeye yazılmaz; yalnız Tuzla ya da yalnız Marina seçilince yazılmaz
-  (ilk şube). Sabitlenemezse ürün açılmış kalır, bildirim uyarıya döner, İşlem geçmişine "Yeni ürünün şube fiyatı" girer. Siteye bağlı olmayan şubede ve sitesiz işletmede site öğesi yok: bağlı ürün oraya
-  eklenmez, bağsız ürünün yolu (P5-Ş1) siteye gitmez. Sitenin kendi ekranından eklenen şube sabitlenmez (panelin yazımı
-  değil; Sabitleme'den). Test `tests/sube-ekle-sabitle.test.ts`, `tests/urun-karti-menu-db.test.ts` (P5-Ş1-b, P5-Ş1-c).
+- **Şubeye eklerken fiyat** (P5-Ş1, P5-Ş1-b, P5-Ş1-c): aşağıda, "Hangi şubede satılacak: şubeye eklerken fiyat".
 - **Ürün kartı › Satıldığı şubeler:** şube şube menüde mi, müşteri menüsünde mi, şubedeki fiyat. **Bağsız** üründe
   şubenin menüsüne alma ya da çıkarma (satır silinmez, `on_menu = false`: kasa "kaldırıldı"yı okur) ve **şube fiyatı**
   buradan, yalnız panelde (`sale_item_branch_prices`, `source = 'panel'`; Tuzla dahil her şube). **Bağlı** üründe salt
@@ -1150,6 +1116,46 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   ucu (`GET /api/panel/pos/urunler`) değişmedi: bağsız ürünün satırı `siteMenuId`siz olurdu ve kurulu kasaların
   ayrıştırıcısı listeyi bütünüyle reddederdi (kasanın yeni sözleşmesiyle).
 - **Geri alma:** kip `site`; ekran PR'ı geri alınır (göç yalnız ekleme, eski sürüm sütunu okumaz).
+
+### Hangi şubede satılacak: şubeye eklerken fiyat (P5-Ş1, 4 Aralık 2026)
+
+- **Başka şubeye eklerken fiyat şubenin kendi satırına (P5-Ş1, 4 Aralık 2026):** bağsız ürün başka bir açık şubede
+  satılırken bir şubenin menüsüne alınınca (Satıldığı şubeler'in anahtarı, Menüde'nin "Bu şubede satılsın", yeni boyun
+  var olan kaleme girmesi) o şubenin bugünkü fiyatı aynı işlemde **kendi fiyat satırına** yazılır
+  (`sale_item_branch_prices`, `source = 'panel'`, an eklemenin anı, Kim "Ad (şubeye eklenirken)"; siteye gitmez). Fiyat
+  değişmez (tabanın değeri, `pinRow`); yalnız ürünün satış fiyatı (taban) sonra değişince bu şubeninki onunla değişmez,
+  şubeler aynı taban üzerinden birbirine bağlanmaz. Kendi geçerli fiyatı olan şubeye (çıkarılıp yeniden eklenen) ve
+  ürünün ilk şubesine (yeni ürün, şubesiz ürünün ilk şubesi) yazılmaz; "tabana dön" satırlı şube yeniden eklenince
+  bugünkü taban kendi satırına geçer. Bildirim ve İşlem geçmişi fiyatı söyler ("… · fiyatı şubenin kendi fiyatı oldu:
+  200 ₺ (değişmedi)"). **Bağlı** üründe şube eklemek P10'un fiyat bağı kuralıyla ([SITE-MENU.md](SITE-MENU.md) › Fiyat
+  bağı kuralı): Tuzla satmazken öbür şubelerin kendi fiyatı şart. Tuzla satarken eklenen şubenin sabitlenmesi P5-Ş1-b'de
+  (aşağıda).
+- **Bağlı üründe de (P5-Ş1-b, 4 Aralık 2026):** siteye bağlı ürün başka bir şubede satılırken bir site şubesinin
+  menüsüne eklenince (Satıldığı şubeler › "Müşteri menüsünde de göster", Menüde › "Bu şubede satılsın") site üyeliği
+  kabul ettikten sonra o şubenin bugünkü fiyatı **Sabitleme'nin site yolundan** kendi satırı olur (`pinAddedBranch`:
+  `writeBranchRow`, `pinRow`, `homeAhead`; imzalı `POST /api/panel/menu` `branchPrice`, yeni uç yok; an "Hemen", Kim "Ad
+  (şubeye eklenirken)"). Fiyat değişmez; Tuzla'nın (tabanın) fiyatı sonra değişince eklenen şube değişmez. Ana şubeye
+  (Tuzla; fiyatı tabanın kendisi, sitenin `homeBranch`'i), ilk şubeye ve kendi geçerli fiyatı olan şubeye yazılmaz;
+  Sabitleme'nin kaydına girmez (Fiyatlar'daki "Geri al" bu satırı geri almaz). Bildirim ve İşlem geçmişi P5-Ş1'in
+  diliyle. **Tazelik:** satır panelin kopyasından kurulur; kopya bir eşitlemeyi kaçırmış olabilir. Sitenin üyelik yanıtı
+  kalemi şubenin gördüğü gibi döndürür (`priceMinor`, `basePriceMinor`, `priceFrom`; sitenin docs/PANEL-MENU.md'si):
+  taban ya da şubenin fiyatı ve kendi satırının anı kopyadakinden farklıysa (Tuzla'nın fiyatı sitede değişmiş, şubenin
+  sitede panelin bilmediği kendi fiyatı var, Tuzla'nın zamanlı fiyatı panele gelmemiş) ya da site 409 `stale` derse
+  hiçbir fiyat yazılmaz, panel siteyi yeniden okur, uyarı "eşitlenince Sabitleme listesine bakın" der (`pinFreshness`).
+  **Sabitlenemezse** şube eklenmiş kalır, fiyat değişmez; uyarı nedene göre: sitenin ya da ağın hatası ("fiyat değişmedi"; "Sabitlenene dek ürünün
+  fiyatı değişirse bu şubedeki fiyat da değişebilir"; "… ile yeniden deneyin"; şubenin ne fiyatla sattığı söylenmez: iki boyda M kendi fiyatında olabilir), zaman aşımı ("doğrulanamadı", panel siteyi yeniden okur), şube fiyatını duyurmayan
+  site (kart o zamana dek listelemez: "site kabul edince"; aynı yan cümleyle). İşlem geçmişine önce yapılacak iş, sonra neden girer ("… ·
+  fiyatı sabitlenemedi; Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli (neden)"). Üyelik geri alınmaz (ikinci
+  bir site yazımı da aynı nedenle düşerdi). **Yeni bağlı ürün** Tuzla ve Marina birlikte seçilerek
+  açılınca da (P5-Ş1-c, 5 Aralık 2026) kalem açılıp bağlandıktan sonra Marina'nın bugünkü fiyatı aynı yoldan kendi satırı
+  olur (`pinCreatedBranches` → `pinAddedBranch`): kalem açmanın yanıtında şubenin görünümü yok, tazelik kanıtı bağlamanın
+  okuyup kopyaya yazdığı sitenin listesidir (taban ve şubenin satırları, `listBranchView`; liste şube satırlarını
+  göndermezse yazılmaz). Sitede kendi fiyatı olan şubeye yazılmaz; yalnız Tuzla ya da yalnız Marina seçilince yazılmaz
+  (ilk şube). Sabitlenemezse ürün açılmış kalır, bildirim uyarıya döner, İşlem geçmişine "Yeni ürünün şube fiyatı" girer.
+  Ürün açıldıktan sonra şube adı ya da bu kayıt yazılamazsa yalnız sunucu günlüğüne düşer (şube adı yerine kimliği); ürün
+  açıldı sonucu yine döner (pencere "Tekrar dene"de "aynı adla ürün var" demez). Siteye bağlı olmayan şubede ve sitesiz işletmede site öğesi yok: bağlı ürün oraya
+  eklenmez, bağsız ürünün yolu (P5-Ş1) siteye gitmez. Sitenin kendi ekranından eklenen şube sabitlenmez (panelin yazımı
+  değil; Sabitleme'den). Test `tests/sube-ekle-sabitle.test.ts`, `tests/urun-karti-menu-db.test.ts` (P5-Ş1-b, P5-Ş1-c).
 
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 
