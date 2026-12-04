@@ -4,7 +4,7 @@
  * burada yazılmaz: adımlar değişince bu betik yeniden çalıştırılır. Kasa deposuna dokunmaz (yalnız okur).
  *
  * Çalıştırma:
- *   npx tsx scripts/gun-sonu-rehberi.ts [--kasa ~/Downloads/lafpos] [--cikti docs/Gun-Sonu-Rehberi.html] [--kopya ~/Downloads/Gun-Sonu-Rehberi.html]
+ *   npx tsx scripts/gun-sonu-rehberi.ts --kasa <kasa deposunun klasörü> [--cikti docs/Gun-Sonu-Rehberi.html] [--kopya ~/Downloads/Gun-Sonu-Rehberi.html]
  * Kasa deposunun git'teki `origin/main`'i okunur (çalışma kopyasındaki yarım iş değil); git yoksa dosyanın kendisi.
  */
 
@@ -78,7 +78,9 @@ function readKasa(repo: string): { src: string; version: string | null } {
 }
 
 function main() {
-  const repo = resolve(home(arg("--kasa") ?? "~/Downloads/lafpos"));
+  const kasa = arg("--kasa");
+  if (!kasa) throw new Error("--kasa ile kasa (AsilPOS) deposunun klasörünü verin");
+  const repo = resolve(home(kasa));
   const out = resolve(arg("--cikti") ?? "docs/Gun-Sonu-Rehberi.html");
   const copy = arg("--kopya");
   const { src, version } = readKasa(repo);
