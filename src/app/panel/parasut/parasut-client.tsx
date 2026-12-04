@@ -211,6 +211,7 @@ function oneOf<T extends string>(value: string, allowed: readonly T[], fallback:
 /** "Paraşüt hesabını bağla" dönüşünün hatası: sabit cümleler (adresten metin okunmaz) */
 function connectFailText(reason: string | null): string {
   if (reason === "red") return "Paraşüt'te onay verilmedi; hesap bağlanmadı.";
+  if (reason === "hesap") return "Paraşüt hesabı bulunamadı; sayfayı yenileyip yeniden deneyin.";
   if (reason === "parasut") return "Paraşüt bağlantıyı reddetti; ayrıntı Ayarlar › İşlem geçmişi'nde.";
   return "Paraşüt hesabı bağlanamadı; ayrıntı Ayarlar › İşlem geçmişi'nde.";
 }

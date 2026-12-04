@@ -20,7 +20,13 @@ uç kapalı; konsol ve panel oturumu ayrı; sır sızıntısı yok. Düzeltilen:
 kodu çalışır); (2) Paraşüt `baglan/geri` adrese metin yazmaz (sabit `neden`, ayrıntı işlem geçmişine). Doğrulanmadı (ortam):
 `ASILPOS_SITE_SECRET` ile `KARAOKE_SYNC_SECRET` aynı girilirse kasaya giden site anahtarı Paraşüt aracı ucundan belirteç alabilir
 (Vercel'de ikisinin farklı olduğu sahipte denetlenmeli); `YONETIM_URL` tanımsızsa konsol panel adresinden de açılır. Testler:
-`tests/guvenlik-turu.test.ts`, `tests/kasa-acilis-db.test.ts` › "kurulum kodu (G2)".
+`tests/guvenlik-turu.test.ts`, `tests/kasa-acilis-db.test.ts` › "kurulum kodu (G2)". Bağımsız inceleme (DÜZELT) düzeltildi: bağlanma ucu da `mesaj`
+yerine `neden` + işlem geçmişi; açılışla iptal edilen kod "kurulu kasa var" der (sonunda nokta yok, kasa kendi cümlesini ekler);
+`createdAt` uygulamanın saatiyle yazılır; doğrulanmamış Paraşüt açıklaması işlem geçmişine yazılmaz. **Kalan (canlı veri, sahip/ana
+oturum kararı):** bu düzeltmeden ÖNCE kasası açılışla kurulmuş ve sonra yerine geçirme kodu gönderilip aynı kasa açılışla yeniden
+bağlanmış şubede o kod hâlâ geçerli olabilir (`kayit.at` aynı kasada güncellenmiyor). Tek seferlik çözüm: kaydı `yol: "acilis"` ve
+`durum: "kurulu"` olan şubelerin bekleyen (`used_at`, `revoked_at` boş) kurulum kodlarını iptal etmek (`revokePendingInstalls`);
+kodlar 14 günde kendiliğinden de düşer.
 ## Şube açılış saatleri (4 Aralık 2026, dal sube-saatleri, 0.42.0)
 
 Sözleşme `lafmaliyet-ekler/site-saatler-sozlesmesi.md` (site #339). Yeni: `src/lib/site-hours.ts` (saf), `src/server/site-hours.ts`

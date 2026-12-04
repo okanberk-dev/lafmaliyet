@@ -30,9 +30,10 @@ export async function GET(request: NextRequest) {
   const error = params.get("error");
   // Adresteki metin ekranda gösterilmez (G2: dışarıdan hazırlanmış bağlantı panelin bildirimi gibi görünen bir metin
   // yazdırabiliyordu): yalnız sabit neden kodu gider, ayrıntı işlem geçmişine
+  // Paraşüt'ün açıklama alanı yazılmaz: dönüş adresi doğrulanmadan (state) gelir; yalnız biçimi tutan hata kodu
   if (error) {
-    const desc = params.get("error_description")?.slice(0, 300);
-    await logActivity(user, "Paraşüt hesabı bağlanmadı", `Paraşüt reddetti: ${error.slice(0, 80)}${desc ? ` · ${desc}` : ""}`);
+    const code = /^[a-z_]{1,40}$/.test(error) ? error : "bilinmeyen";
+    await logActivity(user, "Paraşüt hesabı bağlanmadı", `Paraşüt onay ekranından hata döndü: ${code}`);
     return back({ baglanti: "hata", neden: error === "access_denied" ? "red" : "parasut" });
   }
   try {

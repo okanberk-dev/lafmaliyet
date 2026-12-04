@@ -410,7 +410,9 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     const g = await giris(KASA_C);
     assert.equal((await call("bagla", { belirtec: g.body.belirtec, sube: "tuzla", kasa: KASA_C })).status, 200);
     const after = await redeem({ kod: second.raw, surum: "1.0.0", kimlik: KASA_C.kimlik });
-    assert.deepEqual([after.status, after.body.error], [410, "Bu kurulum bağlantısı yenisiyle değiştirildi"]);
+    // Neden doğru söylenir: kurulu kasa var (yeni bağlantı aranmaz); sonda nokta yok (kasa kendi cümlesini ekler)
+    assert.deepEqual([after.status, after.body.kod], [410, "zaten_kurulu"]);
+    assert.match(String(after.body.error), /Tuzla şubesinde kurulu bir kasa var[\s\S]*serbest bırak$/);
   });
 
   test("ilk personel: kurallar; kayıtta düz PIN yok; açık anahtarsız istekte gitmez; şifreli gider, kasa çözer; teslimle silinir; yedek dışı", async () => {
