@@ -99,11 +99,12 @@ describe("mal girişi ve düzeltme", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_D
     assert.equal(before.qty, 2000, "başlangıç 2 KG");
     role = "staff";
     assert.deepEqual(await add({ lines: [line(1)] }), { ok: true, data: { count: 1, repeated: false } });
-    for (const [o, msg] of [
+    const cases: [Parameters<typeof add>[0], RegExp][] = [
       [{ lines: [line(1, 300)] }, /Tutarı yalnız yönetici girer/],
       [{ lines: [line(1)], date: "2026-12-07" }, /Geçmiş güne girişi yönetici yazar/],
-      [{ kind: "duzeltme" as const, lines: [line(-1)], note: "Bozuldu" }, /Düzeltmeyi yalnız yönetici yapar/],
-    ] as const) {
+      [{ kind: "duzeltme", lines: [line(-1)], note: "Bozuldu" }, /Düzeltmeyi yalnız yönetici yapar/],
+    ];
+    for (const [o, msg] of cases) {
       const r = await add(o);
       assert.ok(!r.ok && msg.test(r.error), JSON.stringify(r));
     }
