@@ -17,6 +17,7 @@ import { stockVatSummary } from "@/lib/calc/insights";
 import { countGroupOptions } from "@/lib/count-item";
 import { monthLabel, monthShort } from "@/lib/format";
 import { STOCK_ESTIMATE_PATH } from "@/lib/stock-estimate";
+import { STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
 import { STOCK_LEDGER_PATH } from "@/lib/stok-defteri/turler";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
@@ -226,6 +227,10 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
                 Eldeki stok
               </ButtonLink>
             ) : null}
+            {/* Mal girişi (ST1-4): faturasız gelen mal; personel bugüne yazar, tutarı yalnız yönetici */}
+            <ButtonLink href={STOCK_ENTRY_PATH} variant="secondary">
+              Mal girişi
+            </ButtonLink>
             <CountMonthPicker months={[...new Set([...(isAdmin ? [...availableMonths(model), model.currentMonth] : staffMonths), month])].sort()} value={month} />
           </>
         }

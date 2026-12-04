@@ -8,6 +8,7 @@ import { monthLabel } from "@/lib/format";
 
 import { fromBaseQty, needsRecount } from "./birim";
 import { openingMoves, walkFifo } from "./fifo";
+import { withEntryCosts } from "./mal-girisi";
 import type { LedgerLayer, LedgerMove, LedgerMoveInput, LedgerMoveKind, LedgerOpening } from "./turler";
 
 const EPS = 1e-9;
@@ -100,7 +101,8 @@ export function onHand(
     const now = currentUnit(l.ingredientId) ?? l.unit;
     const recount = needsRecount(l.unit, now);
     const own = moves.get(l.ingredientId) ?? [];
-    const walk = walkFifo([...openingMoves(l.layers, opening.startsOn), ...(recount ? [] : own)], l.fallbackUnit);
+    // Tutarsız mal girişi ve artı düzeltme son alış fiyatıyla (ST1-4; yoksa ay sonu fiyatı)
+    const walk = walkFifo(withEntryCosts([...openingMoves(l.layers, opening.startsOn), ...(recount ? [] : own)], l.fallbackUnit), l.fallbackUnit);
     const last = walk.moves.at(-1);
     const out = walk.moves.reduce((a, m) => (m.qty < 0 ? a - m.qty : a), 0);
     const into = walk.moves.reduce((a, m) => (m.qty > 0 && m.kind !== "baslangic" ? a + m.qty : a), 0);
@@ -220,5 +222,6 @@ export function moveSourceText(ref: string | null, invoices?: ReadonlyMap<number
     return info ? `Fatura · ${info.supplier}${info.invoiceNo ? ` · No ${info.invoiceNo}` : ""}` : "Fatura";
   }
   if (kind === "sayim") return `Sayım (${key})`;
+  if (kind === "giris") return `Mal girişi / düzeltme #${key}`;
   return ref;
 }

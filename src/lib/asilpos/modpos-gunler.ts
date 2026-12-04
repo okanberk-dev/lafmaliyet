@@ -5,6 +5,7 @@ import { addDays, shiftMonth } from "@/lib/reminders";
 
 import { checkAsilposRequest } from "./request";
 import { modposThroughOf } from "./sales";
+import { toKurus } from "../money";
 
 /**
  * AsilPOS'un ModPOS dönemi (docs/ASILPOS.md › ModPOS dönemi: `GET /api/panel/pos/modpos-gunler`; saf, testleri
@@ -189,7 +190,7 @@ export interface ModposListLine {
 }
 
 /** TL → kuruş, sıfırdan küçük değil (+0) */
-const kurus = (v: number | null | undefined) => Math.max(0, Math.round((v ?? 0) * 100));
+const kurusOf = (v: number | null | undefined) => Math.max(0, toKurus(v ?? 0));
 const tl = (k: number) => k / 100;
 
 /** Geçiş gününden önceki pencere: [geçiş − 400, geçiş − 1], iki uç dahil */
@@ -225,13 +226,13 @@ export function checkModposDaysRequest(input: { secret: string | null; url: URL;
 
 /** Saklanan dökümün geçerli satırları (ciro kuruşla); döküm ciroyu tutmuyorsa ya da bozuksa null */
 function storedKdv(ciro: number, vat: readonly OkcVatLine[] | null | undefined): ModposKdv[] | null {
-  const lines = (vat ?? []).filter((l) => kurus(l.total) > 0);
+  const lines = (vat ?? []).filter((l) => kurusOf(l.total) > 0);
   const valid =
     lines.length > 0 &&
-    lines.every((l) => Number.isInteger(l.rate) && l.rate >= 0 && l.rate <= 100 && kurus(l.vat) <= kurus(l.total)) &&
+    lines.every((l) => Number.isInteger(l.rate) && l.rate >= 0 && l.rate <= 100 && kurusOf(l.vat) <= kurusOf(l.total)) &&
     new Set(lines.map((l) => l.rate)).size === lines.length &&
-    lines.reduce((a, l) => a + kurus(l.total), 0) === ciro;
-  return valid ? [...lines].sort((a, b) => a.rate - b.rate).map((l) => ({ rate: l.rate, base: tl(kurus(l.total) - kurus(l.vat)), vat: tl(kurus(l.vat)) })) : null;
+    lines.reduce((a, l) => a + kurusOf(l.total), 0) === ciro;
+  return valid ? [...lines].sort((a, b) => a.rate - b.rate).map((l) => ({ rate: l.rate, base: tl(kurusOf(l.total) - kurusOf(l.vat)), vat: tl(kurusOf(l.vat)) })) : null;
 }
 
 /**
@@ -242,9 +243,9 @@ function storedKdv(ciro: number, vat: readonly OkcVatLine[] | null | undefined):
 export type ModposKdvVarsayim = "yok" | "tutmuyor" | null;
 
 export function modposKdvVarsayim(ciro: number, vat: readonly OkcVatLine[] | null | undefined): ModposKdvVarsayim {
-  const k = kurus(ciro);
+  const k = kurusOf(ciro);
   if (k === 0 || storedKdv(k, vat)) return null;
-  return (vat ?? []).some((l) => kurus(l.total) > 0) ? "tutmuyor" : "yok";
+  return (vat ?? []).some((l) => kurusOf(l.total) > 0) ? "tutmuyor" : "yok";
 }
 
 /** KDV satırları, ciro kuruşla: döküm ciroyu tutuyorsa o, yoksa tek satır %10 (%20 hiç varsayılmaz) */
@@ -259,20 +260,20 @@ function kdvOf(ciro: number, vat: readonly OkcVatLine[] | null | undefined): Mod
 
 /** Günün KDV satırları (ciro TL): döküm ciroyu tutuyorsa o, yoksa %10 */
 export function modposKdv(ciro: number, vat?: readonly OkcVatLine[] | null): ModposKdv[] {
-  return kdvOf(kurus(ciro), vat);
+  return kdvOf(kurusOf(ciro), vat);
 }
 
 /** Bir günün yanıttaki hâli; boş gün (satış, indirim, ödenmez, fiş yok) null */
 export function modposDay(r: ModposDayInput): ModposDay | null {
-  const kart = kurus(r.card);
-  const nakit = kurus(r.cash);
-  const yemek = kurus(r.mealCard);
-  const online = kurus(r.online);
-  const diger = kurus(r.other);
+  const kart = kurusOf(r.card);
+  const nakit = kurusOf(r.cash);
+  const yemek = kurusOf(r.mealCard);
+  const online = kurusOf(r.online);
+  const diger = kurusOf(r.other);
   const ciro = kart + nakit + yemek + online + diger;
   // Föyde indirim yok, raporda yazılmamış olabilir: bilinmeyen indirim null (0 "indirim yok" demek olurdu)
-  const indirim = r.kaynak === "foy" || r.discounts === null ? null : kurus(r.discounts);
-  const odenmez = kurus(r.offRevenue);
+  const indirim = r.kaynak === "foy" || r.discounts === null ? null : kurusOf(r.discounts);
+  const odenmez = kurusOf(r.offRevenue);
   const fis = Math.max(0, Math.round(r.receipts ?? 0));
   if (ciro === 0 && !indirim && odenmez === 0 && fis === 0) return null;
   const zNo = r.zNo?.trim().slice(0, ZNO_MAX) || null;
@@ -376,7 +377,7 @@ function productKey(l: ModposListLine): { ad: string; boy: "M" | "L" | null } {
 
 /** Pencerenin içinde başlayan aylardaki boş olmayan liste satırları (ürün bloğunun ve ay ay listelerin girdisi) */
 function listedLines(lines: readonly ModposListLine[], window: { from: string; to: string }): ModposListLine[] {
-  return lines.filter((l) => `${l.month}-01` >= window.from && `${l.month}-01` <= window.to && (kurus(Math.abs(l.qty)) > 0 || kurus(Math.abs(l.revenue)) > 0));
+  return lines.filter((l) => `${l.month}-01` >= window.from && `${l.month}-01` <= window.to && (kurusOf(Math.abs(l.qty)) > 0 || kurusOf(Math.abs(l.revenue)) > 0));
 }
 
 /** Ayın listesinin son günü: şubenin kapsam kaydı (yoksa ayın sonu), pencerenin sonunu (geçiş gününden önceki gün) geçmez */

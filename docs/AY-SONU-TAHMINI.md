@@ -90,6 +90,17 @@ Z'deki gibi). **Günde en az** = kalan ÷ kalan gün. Örnek: kalan 133.900 ₺,
   ettirir; kart fiyatlara ve reçete maliyetlerine bakmayı söyler.
 - Katkı payı %10'un altındaysa başabaş yazılır, yanında "Katkı payı çok düşük" uyarısı.
 
+### Hedef kâr
+
+Yönetici kartın başlığındaki **Hedef kâr** düğmesiyle aylık bir kâr hedefi yazar (KDV hariç, Gelir-gider'deki kâr gibi).
+Hedef her ay için aynıdır ve kapsama aittir: "Tümü"nün, Tuzla'nın ve Marina'nın hedefi ayrı yazılır; "Tümü"nün hedefi
+şubelerin toplamı değildir (işletme geneli giderler yalnız Tümü'de). Hedef varsa "Zarar etmemek için" bloğunun altında
+"Hedef kâr {tutar} için günde en az ≈ …" satırı çıkar; orta tahmin hedefe ulaşıyorsa altında "Bu tempoyla hedefe
+ulaşılıyor". Katkı payı sıfır ya da eksiyken satır yoktur. Pencerede "Hedefi kaldır" ya da alanı boş bırakıp kaydetmek
+hedefi kaldırır. Muhasebeci hedef satırını görür, düğmeyi görmez; müdür kartı görmez. Her değişiklik İşlem geçmişine
+"Hedef kâr · Tümü: 50.000 ₺ → 60.000 ₺" diye düşer. Hedef `settings` tablosunda `aySonuHedef` anahtarındadır (göç yok);
+Ayarlar'ın genel kaydı ona dokunmaz.
+
 ## Henüz erken
 
 - Şubenin **14 kasa gününden** az verisi varsa (açılış günü hariç) kart tahmin rakamı vermez: "Henüz erken: {n} günlük
@@ -116,6 +127,16 @@ Z'deki gibi). **Günde en az** = kalan ÷ kalan gün. Örnek: kalan 133.900 ₺,
 | "{Şube} yeni: kalan günleri kaba tahmin", "{Şube} için kasa verisi yok" | "Tümü"de |
 | "Vardiya'da ayın kalanı planlanmamış" | Part-time'ın kesimden sonra planı yok |
 | "İşletme geneli giderler bu şubenin hesabına girmez" | Şube seçili |
+
+**Zil ve haftalık özet.** Ayın en az 7'sinde, orta tahmin zarar ve zarar en az 1.000 ₺ (ve ay sonu cironun en az %1'i)
+ise:
+
+- Yöneticinin zilinde, **Uyarılar** başlığında seçili kapsam için tek satır: "Kasım böyle giderse zararla kapanır:
+  ≈ −18.000 ₺", altında kalan günlerde günde en az gereken ciro ve son 4 haftada aynı günlerin ortası. Satır ay sonu
+  tahminine götürür (`/panel#ay-sonu-tahmini`). Okunan satır, zarar bir sonraki 10.000 ₺'lik basamağa geçmedikçe yeniden
+  okunmamış olmaz; tahmin kâra dönünce kalkar.
+- Pazartesi **Haftalık özet**'te "Tümü" için bir madde ("Kasım böyle giderse ≈ 18.000 ₺ zararla kapanır"); lira değerli
+  olduğu için zarar sürdükçe her hafta gelir. Kişi ve şube adı yok. Sabah e-postasına girmez (tahmin her gün değişir).
 
 ## Şube ve Tümü
 
@@ -150,10 +171,9 @@ Z'deki gibi). **Günde en az** = kalan ÷ kalan gün. Örnek: kalan 133.900 ₺,
 |---|---|
 | Hesap (saf) | `src/lib/calc/ay-sonu.ts` (`aySonu`, `aySonuOf`, `revenueOutlook`), motorun ay sonu görünümü `src/lib/calc/engine.ts` › `pnlMonth(ay, { monthEnd })` |
 | Metinler (saf) | `src/lib/calc/ay-sonu-text.ts`; başabaş KPI'ının adı `src/lib/calc/break-even-label.ts` |
-| Sunucu | `src/server/data/ay-sonu.ts` › `loadAySonu` (sayfanın modelinden, ek sorgu yok) |
+| Sunucu | `src/server/data/ay-sonu.ts` › `loadAySonu` (sayfanın modelinden; hedef kâr için tek küçük okuma), `loadProfitTarget` |
+| Hedef kâr | Saf kurallar `src/lib/ay-sonu-hedef.ts`, eylem `src/server/actions/ay-sonu.ts` › `saveProfitTarget` (yalnız yönetici), pencere `src/app/panel/ay-sonu-hedef.tsx` |
+| Zil, haftalık özet | `src/server/actions/notifications.ts` › `modelNotifications` (`aySonuBell`), `src/server/weekly/collect.ts` › kaynak `ay-sonu` (`aySonuWeekly`) |
 | Kart | `src/app/panel/ay-sonu-card.tsx` (sunucu bileşeni) |
 | Dışa aktarım, Claude | `src/app/api/export/workbook.ts` › `aySonuLines`; `src/lib/mcp/answers/month.ts` |
-| Testler | `tests/ay-sonu.test.ts` (altın örnekler), `tests/ay-sonu-motor.test.ts`, `tests/ay-sonu-kart.test.ts`, `tests/ay-sonu-db.test.ts` (gerçek veritabanı ve sayfalar, roller) |
-
-Sırada: aylık **hedef kâr** ve onun için günde en az (PR-3), tahmin zarar gösterirken yöneticinin zili ve Haftalık özette
-bir madde (PR-4).
+| Testler | `tests/ay-sonu.test.ts` (altın örnekler), `tests/ay-sonu-motor.test.ts`, `tests/ay-sonu-kart.test.ts`, `tests/ay-sonu-hedef.test.ts` (hedef, zil, haftalık özet), `tests/ay-sonu-db.test.ts` (gerçek veritabanı ve sayfalar, roller, hedef kârın kaydı) |

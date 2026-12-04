@@ -343,6 +343,24 @@ Yedekten ayrı, okunabilir kopyalar. Panele geri yüklenmez; rakamlar paneldeki 
 - Testler: rakamlar `tests/export-workbook.test.ts`, biçim `tests/export-bicim.test.ts`, eski adların kalmadığı
   `tests/eski-veri-adlari.test.ts`.
 
+**Dışa aktarım sözleşmesi** (`tests/export-workbook.test.ts` korur; düzen kullanıcı alışkın olduğu için sabittir ve
+yalnız sahibin kararıyla değişir):
+
+- **Sekme sırası:** Nasıl Okunur, Özet, Gelir-Gider (yıl), Sayım (ay), Tutarlılık (ay), Ürün Kârlılık, Reçete Kartları,
+  Satış (ay), Hammaddeler, Faturalar, Aylık Alımlar, Personel, Sabit Giderler, Ayarlar; ardından gri yedek sekmeleri:
+  Satış Kayıtları, Ay Bilgileri, Gelir-Gider Kayıtları, Sayım Kayıtları, Alım Miktarları. Seçili ay ve yıl sekme
+  adlarında yazar ("Sayım Eylül 2026", "Gelir-Gider 2026").
+- **Dondurma:** liste sekmelerinde başlık satırı donar. Gelir-Gider'de ayrıca ilk iki sütun (bölüm ve satır adı) donar,
+  yani kaydırırken satır adları yerinde kalır; Ürün Kârlılık'ta ilk üç sütun, Hammaddeler, Satış ve Aylık Alımlar'da
+  ilk sütun da donar.
+- **Yıl sütunu:** Gelir-Gider'in son sütunu "2026 YILI" (seçili yılın adıyla) aylık sütunların sağındadır. Tutarlar
+  ayların toplamı, stok devirleri boş, oranlar yılın giderleri ÷ yılın KDV hariç cirosudur (`pnlYearTotal`); Gelir-gider
+  ekranının yıl sütunu ve yıl kartıyla aynı kuraldır.
+- **Toplam blokları:** Gelir-Gider'de TOPLAMLAR, MALİYET ve ORANLAR bölümleri; Satış'ta üstte özet bloğu (POS ciro,
+  ödenmez, indirim, ortalama maliyet oranı) ve altta TOPLAM; Personel ve Sabit Giderler'de TOPLAM satırı (Personel'de
+  SGK oranları ayrı blokta); Tutarlılık'ta satış kaynakları bloğu ve TOPLAM fark; Aylık Alımlar'da kategori × ay
+  tablosunun TOPLAM ve mal maliyeti satırları.
+
 **CSV** (Ürünler ve Hammaddeler › CSV; `src/lib/csv.ts`, `src/app/panel/urunler/csv.ts`,
 `src/app/panel/hammaddeler/csv.ts`): görünen satırlar, birimi adında Türkçe sütun adlarıyla ("Satış fiyatı (KDV dahil,
 ₺)", "Kâr marjı (%)", "Alış KDV (%)"). Noktalı virgül ayraç, UTF-8 BOM (Türkçe harfler bozulmaz), satır sonu CRLF. Sayılar

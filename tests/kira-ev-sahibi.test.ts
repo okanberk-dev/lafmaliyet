@@ -24,20 +24,20 @@ import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-const excel: Dataset = datasetFromSeed(data);
+const baslangic: Dataset = datasetFromSeed(data);
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
-const kira = excel.fixedExpenses.find((f) => f.name === "Kira")!;
+const kira = baslangic.fixedExpenses.find((f) => f.name === "Kira")!;
 const months = [
-  ...excel.months,
+  ...baslangic.months,
   { month: "2026-11", openDays: 30, posRevenue: 300_000, discounts: 0, offRevenue: 0, note: null },
   { month: "2026-12", openDays: 31, posRevenue: 300_000, discounts: 0, offRevenue: 0, note: null },
 ];
 /** Kira satırı yamasıyla veri kümesi (KDV oranına dokunulmaz: bölümün varsayılanı %20) */
 const withKira = (patch: Partial<FixedExpense>, extra: FixedExpense[] = []): Dataset => ({
-  ...excel,
+  ...baslangic,
   currentMonth: "2027-01",
   months,
-  fixedExpenses: [...excel.fixedExpenses.map((f) => (f.id === kira.id ? { ...f, ...patch } : f)), ...extra],
+  fixedExpenses: [...baslangic.fixedExpenses.map((f) => (f.id === kira.id ? { ...f, ...patch } : f)), ...extra],
 });
 /** Nakit planının bu kalem için bankadan çıkardığı aylık tutar (KDV dahil, stopaj düşülmüş) */
 const paidMonthly = (ds: Dataset, month: string) => {

@@ -14,6 +14,7 @@
 
 import type { Model } from "./calc/engine";
 import type { Dataset, Invoice } from "./calc/types";
+import { kurus } from "./money";
 
 /** Eski kuralın faturası: kalem yok, işletme geneli ayrımı yok, harcama payı şubeye yazılmaz */
 function oldInvoice(i: Invoice): Invoice {
@@ -40,7 +41,6 @@ export function oldRuleDataset(ds: Dataset, o: { all: readonly Invoice[]; scope:
 /** Bir ayın karşılaştırılan rakamları: anahtar → tutar (TL, KDV hariç) */
 export type MonthNumbers = Map<string, number>;
 
-const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /**
  * Ayın rakamları: mal alışı, Gelir-gider'in mal / gider satırları ve toplamları, işletme geneli payı, Tümü'nün şube
@@ -50,7 +50,7 @@ export function monthNumbers(model: Model, month: string, labels?: Map<string, s
   const out: MonthNumbers = new Map();
   const put = (key: string, label: string, v: number | null | undefined) => {
     if (v === null || v === undefined || !Number.isFinite(v)) return;
-    out.set(key, r2(v));
+    out.set(key, kurus(v));
     labels?.set(key, label);
   };
   put("mal-alisi", "Mal alışı (faturalar)", model.goodsPurchases(month));
@@ -90,7 +90,7 @@ export function numberChanges(scope: string, month: string, before: MonthNumbers
     const b = before.get(key) ?? 0;
     const a = after.get(key) ?? 0;
     if (Math.abs(a - b) < 0.005) continue;
-    out.push({ scope, month, key, label: labels.get(key) ?? key, before: b, after: a, delta: r2(a - b) });
+    out.push({ scope, month, key, label: labels.get(key) ?? key, before: b, after: a, delta: kurus(a - b) });
   }
   return out.sort((x, y) => x.key.localeCompare(y.key, "tr"));
 }

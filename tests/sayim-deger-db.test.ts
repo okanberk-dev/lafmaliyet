@@ -379,7 +379,7 @@ describe("sayım listesi, pasif malzeme ve silme: veritabanında", { skip: !SERV
   });
 });
 
-// Taze ortam (E-29): db:seed Excel'i yükledikten sonra sayıma sonradan eklenen sekiz kalemi de ekler (migration boş
+// Taze ortam (E-29): db:seed başlangıç verisini yükledikten sonra sayıma sonradan eklenen sekiz kalemi de ekler (migration boş
 // veritabanında atlar); reçeteler değişmez. Kendi geçici veritabanını açar, sonunda siler.
 describe("taze db:seed: sayım listesinin sekiz kalemi", { skip: !SERVER_URL && "SAYIM_TEST_DATABASE_URL yok" }, () => {
   const NAME = `laffogato_seed_deger_${process.pid}`;

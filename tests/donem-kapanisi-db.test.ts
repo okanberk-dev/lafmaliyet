@@ -89,7 +89,7 @@ describe("dönem kapanışı: veritabanında", { skip: !SERVER_URL && "DONEM_TES
 
     const closed = await period.closePeriod(CLOSED);
     assert.equal(closed.ok, true, JSON.stringify(closed));
-    assert.deepEqual(closed.ok && closed.data, { invoices: 1, invoiceTotal: 1_000, expenses: 1, expenseTotal: 200 }, "kapanış sağlaması ayın kayıtlarını saymalı");
+    assert.deepEqual(closed.ok && closed.data, { invoices: 1, invoiceTotal: 1_000, expenses: 1, expenseTotal: 200, yuvarlama: 2 }, "kapanış sağlaması ayın kayıtlarını saymalı (yeni mühür kurus kuralıyla)");
     const again = await period.closePeriod(CLOSED);
     assert.equal(again.ok, false, "kapalı ay ikinci kez kapanmamalı");
     const current = await period.closePeriod(CUR);
