@@ -275,8 +275,9 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 - **Güvenlik:** aynı formun ikinci basışı ya da yolda kalan isteğin tekrarı ikinci kayıt açmaz (`client_key`). Her kayıt ve iptal
   işlem geçmişine şubesiyle düşer.
 - **Tablo:** `stock_entries` (göç 0118, yalnız ekleme; geri almak için tablo düşürülür, yalnız elle girişler kaybolur). Gelir-gider'in
-  mal maliyeti, faturalar ve sayım değişmez. Transfer, kasadan ve Uzaktan'dan giriş, elle girilmiş faturaya bağlama ve şubenin
-  "faturalı / faturasız" kipi sonraki adımdır (ST1-4b).
+  mal maliyeti, faturalar ve sayım değişmez. Kasadan giriş ST1-4b'de geldi ([ASILPOS.md](ASILPOS.md) › Kasadan
+  mal girişi; panelle aynı yazım çekirdeği, tutarsız). Transfer, Uzaktan'dan giriş, elle girilmiş faturaya bağlama ve şubenin
+  "faturalı / faturasız" kipi sonraki adımdır.
 
 ## 11. Değişmeyenler
 
@@ -289,10 +290,11 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   Gelir-gider tablolarına hiçbir şey yazmaz; Gelir-gider'in mal maliyeti bugünkü yöntemle kalır.
 - Tahmini stok ve Kaçak raporu (şube başına) aynen çalışır; aynı girdilerde defterin miktarı Tahmini stok'unkine eşittir (fark
   yalnız reçete geçmişi, ürüne özel fire ve ayın fire oranından).
-- Kasa (AsilPOS), AsilPOS Uzaktan ve sitenin hiçbir sözleşmesi değişmedi. Site bağlantısı olmayan işletmede de aynı çalışır.
+- Kasa (AsilPOS), AsilPOS Uzaktan ve sitenin eski sözleşmelerinin hiçbiri değişmedi; kasaya yalnız iki yeni imzalı uç eklendi
+  (malzeme listesi ve mal girişi, ST1-4b; eski kasa çağırmaz). Site bağlantısı olmayan işletmede de aynı çalışır.
 - Defteri açılmış şube silinemez (Şubeler › sil, kayıt sayısına girer).
 
 ## 12. Sonraki adımlar
 
-Faturasız şube için transfer ve kasadan mal girişi (ST1-4b), eldeki stoğun tam listesi ve asgari seviye uyarısı, sayım farkı raporu ve dönem mührü sırayla
+Faturasız şube için transfer (kasadan mal girişi ST1-4b'de geldi), eldeki stoğun tam listesi ve asgari seviye uyarısı, sayım farkı raporu ve dönem mührü sırayla
 gelir ([planlar/surekli-stok.md](planlar/surekli-stok.md) §18).
