@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L8 (4 Aralık 2026): taşıma paketi ve anahtarlar belgesi (dal l8-deploy-belgesi)
+
+Yalnız belge: [DEPLOY.md](../DEPLOY.md) § 9 (ad listesi, Vercel'de var/yok, zamanlanmış işler, Vercel'e özgü özelliklerin karşılığı,
+taşıma adımları). Değer yazılmadı, Vercel'e anahtar girilmedi. Sahibe: sensitive girilmiş değişkenlerin okunabilir türde yeniden
+girilmesi ve şifreli taşıma paketi (§ 9.4); `resend_api_key` büyük harfli adla; `ASILPOS_*` yeni adları (L12 öncesi).
+
 ## L9 küçükleri (4 Aralık 2026, dal l9-kucukler)
 
 SADELESTIRME B (dokuz bayat belgeye tarihçe notu) ve A1'in ilk parçası (`today-cafe.tsx` / `CafeLine`'dan yoğunluk ve tatlı

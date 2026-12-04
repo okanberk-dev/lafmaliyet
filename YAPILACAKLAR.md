@@ -22,6 +22,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   puanlama, sentez (var olan uyarlayıcı kataloğu → işlem sözleşmesi: resolve, dryRun, apply, verify, undo), para etkili fark, çok adımlı plan ve
   telafi, netleştirme, öneri modu, kalıcı izinler, hafıza, değerlendirme seti, 9 dalga. **Sahibe soru (önerilenle yürür):** "toplu işlem asla"
   kuralı tek kart + tam fark + tek Geri al koşuluyla açılsın mı (öneri: evet). İlk kod dalgası AS1-1 (sözleşme çekirdeği), sonra vardiya haftası.
+- **L8: taşıma paketi ve anahtarlar belgesi** (4 Aralık; dal `l8-deploy-belgesi`; yalnız belge): [docs/DEPLOY.md](docs/DEPLOY.md) § 9 — bütün
+  ortam değişkenlerinin adları ve kodda nerede kullanıldıkları, Vercel'de var/yok (değer yok), zamanlanmış işler (iki Vercel Cron, bir
+  GitHub Actions), Vercel'e özgü özelliklerin taşınabilir karşılığı, sahibin taşıma adımları. Bulgu: e-posta anahtarı Vercel'de küçük
+  harfle (`resend_api_key`); AsilPOS anahtarları hâlâ eski `LAFPOS_*` adlarıyla (L12'den önce yeni adlar eklenmeli).
 - **L9 küçükleri** (4 Aralık; dal `l9-kucukler`; sürüm artmaz, görünür değişiklik yok): dokuz bayat plan belgesine tarihçe notu
   (SADELESTIRME B), Bugün kartında satış tahmininin ölü satır dalları kaldırıldı (A1'in ilk parçası). İlerleme ve kalanlar
   [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
