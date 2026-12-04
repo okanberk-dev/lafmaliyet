@@ -1,5 +1,6 @@
 import { money, numPossessive } from "@/lib/format";
 import { branchPriceAt, OPTION_MENU_ITEM_IDS, type BranchPriceRule, type SlotPrices } from "@/lib/prices/branch";
+import type { SiteBranchView } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
 
 /**
@@ -277,19 +278,78 @@ function pinFailureCore(reason: string): string {
   return core || trim(reason);
 }
 
-/** Şubeye eklendi ama site sabitlemeyi yazmadı: neden, şubenin şimdilik tabanla sattığı ve yeniden deneme yolu */
-export function pinFailedOnAddText(branchName: string, reason: string): string {
-  return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${pinFailureCore(reason)}). ${branchName} bu ürünü şimdilik ürünün satış fiyatıyla satıyor (fiyat değişmedi), o değişince bu şubeninki de değişir. Fiyatlar › Şube fiyatı › ${branchName} › "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyin.`;
+/**
+ * Şubeye eklerken sabitlenecek fiyat panelin kopyasından gelir (taban ve şubenin satırları); kopya bir eşitlemeyi kaçırmış
+ * olabilir (sitenin haberi gelmedi). Site, üyelik yazımının yanıtında kalemi şubenin gördüğü gibi döndürür
+ * (SiteBranchView): kopya ancak onunla aynıysa sabitlenir. Taban aynı olmalı (değilse şubeye eski taban yazılırdı);
+ * şubenin `t` anındaki fiyatı ve geçerli kendi satırının anı da aynı olmalı (değilse şubenin sitede panelin bilmediği
+ * kendi fiyatının üstüne bugünkü taban yazılırdı). `unknown`: yanıtta şubenin görünümü yok (kanıt yok, yazılmaz)
+ */
+export function pinFreshness(
+  copy: { base: { priceMinor: number; priceMinorL: number }; rows: readonly BranchPriceRule[]; t: number },
+  site: SiteBranchView | null,
+): "fresh" | "stale" | "unknown" {
+  if (!site) return "unknown";
+  const baseL = copy.base.priceMinorL > 0 ? copy.base.priceMinorL : 0;
+  if (site.basePriceMinor !== copy.base.priceMinor || site.basePriceMinorL !== baseL) return "stale";
+  const p = branchPriceAt(copy.base, copy.rows, copy.t);
+  const sameFrom = p.from === null || site.priceFrom === null ? p.from === site.priceFrom : Date.parse(p.from) === Date.parse(site.priceFrom);
+  return sameFrom && p.priceMinor === site.priceMinor && p.priceMinorL === site.priceMinorL ? "fresh" : "stale";
 }
 
-/** Site 8 saniyede yanıt vermedi: sabitleme sitede yapılmış olabilir (panel siteyi yeniden okur) */
-export function pinUnsureOnAddText(branchName: string): string {
-  return `${branchName} fiyatının sabitlenmesi doğrulanamadı: site 8 saniyede yanıt vermedi, sabitleme sitede yapılmış olabilir. Panel siteyi yeniden okuyor; birkaç dakika sonra Fiyatlar › Şube fiyatı › ${branchName} › "Bugünkü fiyatları bu şubeye sabitle" listesine bakın: ürün oradaysa sabitlenmemiştir, oradan sabitleyin.`;
+/** Kopya sitedekiyle aynı olmadığı için yazılmayan sabitlemenin nedeni (bildirimde "…sabitlenmedi: <neden>.") */
+export const PIN_STALE_REASON = {
+  /** pinFreshness `stale` */
+  different: "site ile panelin bildiği fiyat aynı değil",
+  /** pinFreshness `unknown` */
+  unknown: "sitenin yanıtı şubenin fiyatını doğrulamadı",
+  /** homeAhead */
+  homeAhead: "Tuzla'nın yürürlüğe giren zamanlı fiyatı panele henüz gelmedi",
+  /** Sitenin 409 `stale`'i: aynı anda başka fiyatlı satır */
+  row: "sitede bu şubeye aynı anda başka bir fiyat yazıldı",
+} as const;
+
+/** Şubeye eklerken sabitlemenin yazılamama nedeni (src/server/prices/pin.ts › pinAddedBranch); metni duruma göre seçer */
+export type AddPinFailure =
+  /** Panelin kopyası sitedekiyle aynı değil ya da doğrulanamadı: fiyat yazılmadı, panel siteyi yeniden okur (PIN_STALE_REASON) */
+  | { why: "stale"; reason: string }
+  /** Site 8 saniyede yanıt vermedi: sabitleme sitede yapılmış olabilir, panel siteyi yeniden okur */
+  | { why: "unsure" }
+  /** Site şube fiyatını kabul etmiyor: Sabitleme kartı da siteye bağlı kalemi listelemez, şimdi yeniden deneme yolu yok */
+  | { why: "unsupported" }
+  /** Sitenin ya da ağın hatası (`reason` yazımın hata metni); kopya taze bulunmuştu: Sabitleme'den yeniden denenir */
+  | { why: "error"; reason: string };
+
+const pinCardPath = (branchName: string) => `Fiyatlar › Şube fiyatı › ${branchName} › "Bugünkü fiyatları bu şubeye sabitle"`;
+
+/** Şubeye eklendi ama fiyatı sabitlenmedi: ne olduğu, fiyatın durumu ve (varsa) yeniden deneme yolu, nedene göre */
+export function pinFailedOnAddText(branchName: string, f: AddPinFailure): string {
+  const card = pinCardPath(branchName);
+  switch (f.why) {
+    case "stale":
+      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenmedi: ${f.reason}. Fiyat yazılmadı; panel siteyi yeniden okuyor. Birkaç dakika sonra ${card} listesine bakın: ürün oradaysa oradan sabitleyin, yoksa şubenin kendi fiyatı zaten var.`;
+    case "unsure":
+      return `${branchName} fiyatının sabitlenmesi doğrulanamadı: site 8 saniyede yanıt vermedi, sabitleme sitede yapılmış olabilir. Panel siteyi yeniden okuyor; birkaç dakika sonra ${card} listesine bakın: ürün oradaysa sabitlenmemiştir, oradan sabitleyin.`;
+    case "unsupported":
+      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi; şube şimdilik ürünün satış fiyatıyla satar, o değişince bu şubeninki de değişir. Site şube fiyatını kabul edince ${card} bu ürünü de listeler; oradan sabitleyin.`;
+    case "error":
+      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${pinFailureCore(f.reason)}). ${branchName} bu ürünü şimdilik ürünün satış fiyatıyla satıyor (fiyat değişmedi), o değişince bu şubeninki de değişir. ${card} ile yeniden deneyin.`;
+  }
 }
 
-/** İşlem geçmişindeki ek ("… · fiyatı sabitlenemedi (Siteye ulaşılamadı); Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli") */
-export function pinOnAddLogText(failure: { reason: string; unsure: boolean }): string {
-  return failure.unsure
-    ? "fiyatın sabitlenmesi doğrulanamadı (site 8 saniyede yanıt vermedi; sitede yapılmış olabilir)"
-    : `fiyatı sabitlenemedi (${pinFailureCore(failure.reason)}); Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli`;
+/**
+ * İşlem geçmişindeki ek ("… · fiyatı sabitlenemedi; Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli (neden)"):
+ * yapılacak iş başta, neden sonda (kayıt 500 karakterde kesilir)
+ */
+export function pinOnAddLogText(f: AddPinFailure): string {
+  switch (f.why) {
+    case "stale":
+      return `fiyatı sabitlenmedi; eşitlenince Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli (${f.reason})`;
+    case "unsure":
+      return "fiyatın sabitlenmesi doğrulanamadı; Fiyatlar › Şube fiyatı › Sabitleme listesine bakılmalı (site 8 saniyede yanıt vermedi; sitede yapılmış olabilir)";
+    case "unsupported":
+      return "fiyatı sabitlenemedi; site şube fiyatını kabul edince Fiyatlar › Şube fiyatı › Sabitleme'den sabitlenmeli (site şube fiyatını henüz kabul etmiyor)";
+    case "error":
+      return `fiyatı sabitlenemedi; Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli (${pinFailureCore(f.reason)})`;
+  }
 }

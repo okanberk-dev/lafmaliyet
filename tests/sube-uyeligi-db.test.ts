@@ -96,6 +96,8 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
     allergens: [],
     tags: [],
     ...(p5 ? { listed: listedAt(i, branch), branches: BRANCHES.filter((b) => listedAt(i, b)) } : {}),
+    // Tuzla dışındaki şubenin görünümü (withBranchPrice): bu sahte site şube satırı tutmaz, şube tabanla satar
+    ...(branch !== "tuzla" ? { basePriceMinor: i.priceMinor, basePriceMinorL: i.priceMinorL > 0 ? i.priceMinorL : 0, priceFrom: null } : {}),
   });
   const fake = (id: string, name: string, o: Partial<FakeItem> = {}): FakeItem => ({
     id,

@@ -330,6 +330,29 @@ export function parseSiteMenuAnswer(json: unknown): SiteMenuItem | null {
 }
 
 /**
+ * Tuzla dışındaki bir şube adına yazımın yanıtındaki kalemin fiyatı (sitenin docs/PANEL-MENU.md › Şube fiyatı: "yanıttaki
+ * `item` o şubenin görünümüdür"; withBranchPrice, 23 Kasım 2026): şubede şu an geçerli fiyat, yürürlükteki taban (anı
+ * gelmiş, tabana henüz işlenmemiş Tuzla satırı dahil; L 0 = tek boy) ve şubenin geçerli kendi satırının anı (`priceFrom`;
+ * şube tabanla satıyorsa null). Panelin taban kopyasına yazılmaz; şubeye eklerken sabitlemenin kopyanın taze olduğunu
+ * kanıtlamasıdır (src/lib/prices/pin.ts › pinFreshness)
+ */
+export interface SiteBranchView {
+  priceMinor: number;
+  priceMinorL: number;
+  basePriceMinor: number;
+  basePriceMinorL: number;
+  priceFrom: string | null;
+}
+
+/** Yazma ucunun yanıtındaki kalemin şube görünümü; alanlar yoksa (Tuzla'nın görünümü, eski site) ya da bozuksa null */
+export function parseBranchView(json: unknown): SiteBranchView | null {
+  const parsed = z
+    .object({ item: z.object({ priceMinor: minor, priceMinorL: minor, basePriceMinor: minor, basePriceMinorL: minor, priceFrom: isoTime.nullable() }) })
+    .safeParse(json);
+  return parsed.success ? parsed.data.item : null;
+}
+
+/**
  * Şube fiyatı yazımının yanıtı (200 ya da 409 `stale`): kalemin o şubedeki satırları (`branchPrices`). Yanıttaki `item`
  * şubenin görünümüdür (şubenin şu anki fiyatı): panelin taban kopyasına yazılmaz (sitenin docs/PANEL-MENU.md'si).
  */

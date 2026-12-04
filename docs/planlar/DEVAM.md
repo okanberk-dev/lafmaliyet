@@ -30,10 +30,14 @@ zararsız; ayrı sadeleştirme işi). Kasa deposunda muhasebeci yok.
 P5-Ş1'in açık notu ("bağlı üründe Tuzla satarken eklenen şubenin kendiliğinden sabitlenmesi yapılmadı"). `setProductCustomerMenu`
 site üyeliği kabul ettikten sonra (`writeSiteListed`, artık `siteMenuId` döner) `pinAddedBranch`'i çağırır (`src/server/prices/pin.ts`):
 `pinsOnAdd` (ana şube değil, başka şubede satılıyor; `homeBranch` sitenin), `siteBagli`, sonra Sabitleme'nin `writeBranchRow` +
-`pinRow` + `homeAhead` yolu (Kim `pinOnAddActor`, kayda girmez). Hata atmaz: `pinned` ya da `pinError` (`pinFailedOnAddText`,
-zaman aşımında `pinUnsureOnAddText` + `pullSoon`); İşlem geçmişi `pinOnAddLogText`. Üyelik geri alınmaz (ikinci site yazımı aynı
-nedenle düşerdi); yol Fiyatlar › Şube fiyatı › Sabitleme. Test `tests/sube-ekle-sabitle.test.ts`, `urun-karti-menu-db` (P5-Ş1-b;
-sahte sitede `priceMode`/`priceWrites`), `sube-uyeligi-db` ikinci POST.
+`sitePinRow` (`pinRow` + `homeAhead`; `pinBranchPrices` ile ortak) yolu (Kim `pinOnAddActor`, kayda girmez). İnceleme (K1): satır
+kopyadan kurulur; `writeSiteListed` sitenin üyelik yanıtındaki şube görünümünü (`parseBranchView`: `basePriceMinor(L)`,
+`priceMinor(L)`, `priceFrom`; sitenin `withBranchPrice`'ı) döndürür, `pinFreshness` kopyayla karşılaştırır: farklıysa ya da yoksa,
+`homeAhead`'de ve 409 `stale`'de yazılmaz, `pullSoon`. Hata atmaz: `pinned` ya da `pinError` (`pinFailedOnAddText`, nedene göre:
+`stale`, `unsure`, `unsupported`, `error`); İşlem geçmişi `pinOnAddLogText` (yol başta). Üyelik geri alınmaz (ikinci site yazımı
+aynı nedenle düşerdi). Sabitleme'nin "Geri al" metni "sabitlemeden önceki hâline döndü". Test `tests/sube-ekle-sabitle.test.ts`
+(saf), `urun-karti-menu-db` (sahte site sitenin görünümüyle yanıtlar; 500/ağ/uzun ret, eski site, zaman aşımı, iki tazelik, homeAhead,
+409, iki boy, seçenek), `sube-uyeligi-db` ikinci POST. Açık: P5-Ş1-c (yeni ürün Tuzla + Marina birlikte).
 
 ## P5-Ş1: başka şubeye eklerken fiyat şube satırına (4 Aralık 2026; dal p5-s1-sube-fiyati, 0.48.0)
 

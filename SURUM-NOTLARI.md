@@ -7,8 +7,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.50.0 (4 Aralık 2026)
 
 **Siteye bağlı ürünü başka şubeye eklerken fiyatı o şubede sabit kalır**
-- Tuzla'da satılan ve laffogato.net'e bağlı bir ürünü Marina'nın menüsüne eklediğinizde, Marina'daki bugünkü fiyatı Marina'nın kendi fiyatı olur. Fiyat değişmez; yalnız Tuzla'nın fiyatını sonra değiştirdiğinizde Marina'nın fiyatı onunla birlikte değişmez.
-- Site bu fiyatı o an kaydedemezse ürün yine de Marina'ya eklenir ve şimdilik eski gibi Tuzla'nın fiyatıyla satılır; uyarı nedenini söyler ve İşlem geçmişine yazılır. Fiyatlar › Şube fiyatı'ndaki "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyebilirsiniz.
+- Tuzla'da satılan ve laffogato.net'e bağlı bir ürünü Marina'nın menüsüne eklediğinizde ürün Marina'da o günkü fiyatıyla (Tuzla'daki fiyatıyla) satışa başlar ve bu fiyat Marina'nın kendi fiyatı olur: Tuzla'nın fiyatını sonra değiştirdiğinizde Marina'daki fiyat değişmez.
+- Fiyat o an Marina'nın kendi fiyatı yapılamazsa ürün yine Marina'ya eklenir; uyarı ne olduğunu ve ne yapacağınızı söyler, İşlem geçmişine de yazılır. Çoğu durumda birkaç dakika sonra Fiyatlar › Şube fiyatı'ndaki "Bugünkü fiyatları bu şubeye sabitle" ile sabitleyebilirsiniz.
+- Panel sitedeki fiyatı kendi bildiğiyle aynı görmezse (örneğin Tuzla'nın fiyatı sitede az önce değiştiyse ya da Marina'nın sitede kendi fiyatı varsa) hiçbir fiyat yazmaz ve siteyi yeniden okur. Böylece Marina'ya eski bir fiyat ya da Marina'nın kendi fiyatının üstüne yanlış fiyat yazılmaz.
+- "Bugünkü fiyatları bu şubeye sabitle" kartındaki "Geri al" artık ürünlerin sabitlemeden önceki hâline döndüğünü söyler.
 
 ## 0.49.0 (4 Aralık 2026)
 

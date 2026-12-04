@@ -338,7 +338,7 @@ export async function pinBranch(input: z.input<typeof pinSchema>) {
   });
 }
 
-/** Şubenin son sabitlemesini geri alır: kalemler yeniden Tuzla'yı izler (arada fiyatı değişen kaleme dokunulmaz) */
+/** Şubenin son sabitlemesini geri alır: kalemler sabitlemeden önceki hâline döner (arada fiyatı değişen kaleme dokunulmaz) */
 export async function undoBranchPin(input: { branch: string }) {
   return attempt(async () => {
     const me = await requireAdmin();
