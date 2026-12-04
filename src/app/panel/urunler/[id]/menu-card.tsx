@@ -134,12 +134,16 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
     setBranchOff(null);
     if (!res.ok) return void toast.error(res.error);
     if (!res.data.changed) return void toast.info(selling ? `${info.displayName} zaten ${b.name}'da satılıyor` : `${info.displayName} zaten ${b.name}'da satılmıyor`);
-    // P5-Ş1: bağsız üründe şubeye eklerken bugünkü fiyat şubenin kendi fiyatı olur (sunucu söyler)
-    const pinned = "pinned" in res.data ? (res.data as { pinned: SlotPrices | null }).pinned : null;
-    toast.success(selling ? `${info.displayName} ${b.name}'da yeniden satılıyor` : `${info.displayName} ${b.name}'da satılmayacak`, {
+    // P5-Ş1 (bağsız, panelde) ve P5-Ş1-b (bağlı, siteye): şubeye eklerken bugünkü fiyat şubenin kendi fiyatı olur (sunucu
+    // söyler); bağlı üründe site yazamadıysa şube eklenmiştir, uyarı nedeni ve Sabitleme yolunu söyler
+    const pinned: SlotPrices | null = res.data.pinned;
+    const pinError = "pinError" in res.data && typeof res.data.pinError === "string" ? res.data.pinError : null;
+    const title = selling ? `${info.displayName} ${b.name}'da yeniden satılıyor` : `${info.displayName} ${b.name}'da satılmayacak`;
+    if (selling && pinError) return void toast.warning(title, { description: pinError, duration: 15_000 });
+    toast.success(title, {
       description: info.bound
         ? selling
-          ? `${b.name} kasasına, uygulamaya ve masa QR'ına birkaç dakika içinde gelir${b.home ? "; webde de görünür" : ""}.`
+          ? `${b.name} kasasına, uygulamaya ve masa QR'ına birkaç dakika içinde gelir${b.home ? "; webde de görünür" : ""}.${pinned ? ` ${pinnedText(b.name, pinned)}` : ""}`
           : `${b.name} kasasından, uygulamadan ve masa QR'ından birkaç dakika içinde kalkar${b.home ? "; webden de" : ""}. Öbür şubeler etkilenmez.`
         : selling
           ? `${b.name} kasasına bir sonraki menü güncellemesinde gelir.${pinned ? ` ${pinnedText(b.name, pinned)}` : ""}`

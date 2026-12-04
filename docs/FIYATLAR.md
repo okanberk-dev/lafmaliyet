@@ -406,6 +406,10 @@ sekmesinde Tuzla dışındaki şubenin üstünde **"Bugünkü fiyatları bu şub
   Geri alma geri alınmaz.
 - **Tuzla'da yok:** Tuzla'nın fiyatı tabanın kendisidir; sekme Tuzla'da bunu söyler ve öteki şubeyi seçmeyi önerir.
   Sunucu da Tuzla'yı reddeder.
+- **Şubeye eklerken kendiliğinden (P5-Ş1-b, 4 Aralık 2026):** siteye bağlı ürün başka şubede satılırken bir şubeye
+  eklenince o şubenin bugünkü fiyatı aynı site yolundan kendi satırı olur (`pinAddedBranch`; Kim "Ad (şubeye
+  eklenirken)", kayda girmez, "Geri al" onu geri almaz). Site yazamazsa ürün bu kartın listesinde kalır: buradan sabitlenir
+  ([SUBE.md](SUBE.md) › Hangi şubede satılacak).
 
 ### Durum ve eski fiyat (`src/lib/prices/branch.ts`)
 

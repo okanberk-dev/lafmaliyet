@@ -25,6 +25,16 @@ Testler: `tests/muhasebeci-kaldirildi.test.ts`, `tests/muhasebeci-kaldirildi-db.
 `muhasebeci-salt-okunur` ve `muhasebeci-ekran-db` silindi. Ekranlardaki `isReadOnly` / `readOnly` dalları yerinde (ölü ama
 zararsız; ayrı sadeleştirme işi). Kasa deposunda muhasebeci yok.
 
+## P5-Ş1-b: bağlı ürünü başka şubeye eklerken fiyat sabitlenir (4 Aralık 2026; dal p5-s1-b, 0.50.0, göç yok)
+
+P5-Ş1'in açık notu ("bağlı üründe Tuzla satarken eklenen şubenin kendiliğinden sabitlenmesi yapılmadı"). `setProductCustomerMenu`
+site üyeliği kabul ettikten sonra (`writeSiteListed`, artık `siteMenuId` döner) `pinAddedBranch`'i çağırır (`src/server/prices/pin.ts`):
+`pinsOnAdd` (ana şube değil, başka şubede satılıyor; `homeBranch` sitenin), `siteBagli`, sonra Sabitleme'nin `writeBranchRow` +
+`pinRow` + `homeAhead` yolu (Kim `pinOnAddActor`, kayda girmez). Hata atmaz: `pinned` ya da `pinError` (`pinFailedOnAddText`,
+zaman aşımında `pinUnsureOnAddText` + `pullSoon`); İşlem geçmişi `pinOnAddLogText`. Üyelik geri alınmaz (ikinci site yazımı aynı
+nedenle düşerdi); yol Fiyatlar › Şube fiyatı › Sabitleme. Test `tests/sube-ekle-sabitle.test.ts`, `urun-karti-menu-db` (P5-Ş1-b;
+sahte sitede `priceMode`/`priceWrites`), `sube-uyeligi-db` ikinci POST.
+
 ## P5-Ş1: başka şubeye eklerken fiyat şube satırına (4 Aralık 2026; dal p5-s1-sube-fiyati, 0.48.0)
 
 `kasa-guncelleme-kucukler`'in üstünde. #319 "P10 fiyat bağı kuralı bunu karşılıyor" demişti: bağlı üründe doğru (Tuzla satmazken

@@ -8,6 +8,10 @@
 //   panelde hiçbir şey yazılmaz, neden söylenir. Sitede silme yok (yalnız archived).
 // - Bağsız ürün ve sitesiz şube: siteye istek gitmez, panelin kendi kaydı; yalnız üyesi olduğu şubelerin işareti.
 // - Tuzla ve Marina ayrı; menüden kaldırılmış kalemde şube şube müşteri menüsü değişmez; karma ikiz engeli sürer.
+// - P5-Ş1-b: Tuzla satarken bağlı ürün Marina'ya eklenince Marina'nın bugünkü fiyatı Sabitleme'nin site yolundan
+//   (`{id, branch, actor: "Ad (şubeye eklenirken)", branchPrice}`) kendi satırı olur; fiyat değişmez, taban değişince
+//   Marina değişmez; kendi fiyatı olan şubeye ve ana şubeye (Tuzla) yazılmaz. Site şube fiyatını yazamazsa (500, ağ,
+//   zaman aşımı, eski site) şube eklenmiş kalır, fiyat değişmez, bildirim ve işlem geçmişi söyler; Sabitleme'den sabitlenir.
 //
 // URUN_KARTI_TEST_DATABASE_URL verilmezse atlanır (CI'da npm run test:db verir). Bir Postgres sunucusunun adresi
 // (veritabanı oluşturabilen kullanıcı): test kendi geçici veritabanını açar, migration'ları uygular, sonunda siler.
@@ -70,6 +74,10 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
   let modern = true;
   /** Yazımın davranışı */
   let writeMode: "ok" | "500" | "network" | "duplicate" | "option" = "ok";
+  /** P5-Ş1-b: yalnız şube fiyatı yazımının davranışı (üyelik yazımı etkilenmez) */
+  let priceMode: "ok" | "500" | "network" | "timeout" = "ok";
+  /** Site okumada `writes.branchPrice` duyuruyor (false: eski site) */
+  let priceWrites = true;
   const posts: { path: string; body: Record<string, unknown> }[] = [];
   /** Sitenin şube fiyatı satırları (menu_item_branch_prices) */
   const branchPrices: { id: string; branch: string; priceMinor: number | null; priceMinorL: number; effectiveFrom: string; createdAt: string }[] = [];
@@ -124,7 +132,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
         branchPrices,
         writes: {
           expect: true,
-          branchPrice: true,
+          branchPrice: priceWrites,
           create: true,
           name: true,
           listed: true,
@@ -142,6 +150,9 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
       if (!i) return json(404, { error: "not_found" });
       // Şube fiyatı: satır eklenir (aynı anın satırı yerine), yanıt kalemin o şubedeki satırları
       if (b.branchPrice !== undefined) {
+        if (priceMode === "500") return json(500, { error: "unavailable" });
+        if (priceMode === "network") throw new TypeError("fetch failed");
+        if (priceMode === "timeout") throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
         const bp = b.branchPrice as { priceMinor: number | null; priceMinorL: number; effectiveFrom: string };
         const branch = String(b.branch);
         const effectiveFrom = new Date(bp.effectiveFrom).toISOString();
@@ -307,6 +318,8 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
   beforeEach(async () => {
     modern = true;
     writeMode = "ok";
+    priceMode = "ok";
+    priceWrites = true;
     me.role = "admin";
     const r = await siteActions.syncSiteMenuNow();
     assert.equal(r.ok, true, JSON.stringify(r));
@@ -742,7 +755,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     posts.length = 0;
     const before = await marks();
     const off = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "tuzla", listed: false });
-    assert.deepEqual(off, { ok: true, data: { changed: true, branch: "Ana Köşk" } });
+    assert.deepEqual(off, { ok: true, data: { changed: true, branch: "Ana Köşk", pinned: null, pinError: null } });
     assert.deepEqual(
       posts.map((x) => x.body),
       [{ id: p.siteMenuId, branch: "tuzla", listed: false, actor: me.name, expect: { listed: true } }],
@@ -770,7 +783,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     assert.deepEqual(await marks(), mid);
     posts.length = 0;
     const on = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "tuzla", listed: true });
-    assert.deepEqual(on, { ok: true, data: { changed: true, branch: "Ana Köşk" } });
+    assert.deepEqual(on, { ok: true, data: { changed: true, branch: "Ana Köşk", pinned: null, pinError: null } });
     assert.deepEqual(posts.map((x) => x.body), [{ id: p.siteMenuId, branch: "tuzla", listed: true, actor: me.name, expect: { listed: false } }]);
     assert.equal((await kasaItem("tuzla", p.saleItemId))?.onMenu, true);
     // Fiyatlar ayrı: Tuzla tabanla, Marina kendi satırıyla
@@ -795,11 +808,120 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     assert.equal(base.price, 185, "taban değişmez");
     posts.length = 0;
     const r2 = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "tuzla", listed: true });
-    assert.deepEqual(r2, { ok: true, data: { changed: true, branch: "Ana Köşk" } });
+    assert.deepEqual(r2, { ok: true, data: { changed: true, branch: "Ana Köşk", pinned: null, pinError: null } });
     assert.deepEqual(posts.map((x) => x.body), [{ id: p.siteMenuId, branch: "tuzla", listed: true, actor: me.name, expect: { listed: false } }]);
     assert.equal((await kasaItem("tuzla", p.saleItemId))?.onMenu, true);
     assert.equal((await kasaItem("tuzla", p.saleItemId))?.priceMinor, 18_500, "Tuzla tabanla");
     assert.equal((await kasaItem("marina", p.saleItemId))?.priceMinor, 21_000, "Marina kendi fiyatıyla");
+  });
+
+  /** Kalemin sitedeki şube fiyatı satırları: [şube, M kuruş] */
+  const siteRows = (siteMenuId: string) => branchPrices.filter((r) => r.id === siteMenuId).map((r) => [r.branch, r.priceMinor]);
+
+  test("P5-Ş1-b: Tuzla satarken bağlı ürün Yan Şube'ye eklenince bugünkü fiyatı Sabitleme yolundan siteye, şubenin kendi satırı olur (fiyat değişmez); taban değişince Yan Şube değişmez; kendi fiyatı olana yazılmaz", async () => {
+    const p = await boundProduct("Eklenen Latte", ["marina"]);
+    const before = await marks();
+    const t0 = Date.now();
+    const on = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "marina", listed: true });
+    assert.deepEqual(on, { ok: true, data: { changed: true, branch: "Yan Şube", pinned: { M: 185, L: 0 }, pinError: null } });
+    assert.equal(posts.length, 2, JSON.stringify(posts));
+    assert.deepEqual(posts[0].body, { id: p.siteMenuId, branch: "marina", listed: true, actor: me.name, expect: { listed: false } }, "önce üyelik");
+    const pin = posts[1].body as { id: string; branch: string; actor: string; branchPrice: { priceMinor: number; priceMinorL: number; effectiveFrom: string } };
+    assert.deepEqual(
+      { id: pin.id, branch: pin.branch, actor: pin.actor, priceMinor: pin.branchPrice.priceMinor, priceMinorL: pin.branchPrice.priceMinorL },
+      { id: p.siteMenuId, branch: "marina", actor: `${me.name} (şubeye eklenirken)`, priceMinor: 18_500, priceMinorL: 0 },
+      "sonra Sabitleme'nin satırı: bugünkü fiyat, Kim P5-Ş1'inki",
+    );
+    const at = Date.parse(pin.branchPrice.effectiveFrom);
+    assert.ok(at <= Date.now() && at >= t0 - 1_000, "an: Hemen (sunucunun saati)");
+    assert.deepEqual(siteRows(p.siteMenuId), [["marina", 18_500]], "sitede Yan Şube'nin kendi satırı; Tuzla'ya yazılmaz");
+    // Fiyat değişmez: Yan Şube kasası yine 185 ₺, artık kendi satırından
+    assert.equal((await kasaItem("marina", p.saleItemId))?.priceMinor, 18_500);
+    assert.equal((await kasaItem("marina", p.saleItemId))?.onMenu, true);
+    const [base] = await db.select({ price: s.products.price }).from(s.products).where(eq(s.products.id, p.id));
+    assert.equal(base.price, 185, "taban (ürünün satış fiyatı) değişmez");
+    const m = await marks();
+    assert.ok(m.marina > (before.marina ?? 0), "Yan Şube'nin işareti");
+    assert.equal(m.tuzla, before.tuzla, "Tuzla'nın işareti oynamaz");
+    const log = await lastLog();
+    assert.equal(log.action, "Ürün şubenin müşteri menüsüne eklendi");
+    assert.equal(log.branchId, "marina");
+    assert.match(log.detail ?? "", /^Eklenen Latte · Yan Şube \(laffogato\.net: uygulama, masa QR'ı ve kasa\) · fiyatı şubenin kendi fiyatı oldu: 185\s₺ \(değişmedi\)$/);
+    // Taban sonra değişir (Tuzla'nın fiyatı sitede 200 ₺): Tuzla değişir, Yan Şube 185 ₺'de kalır
+    const it = site.get(p.siteMenuId)!;
+    it.priceMinor = 20_000;
+    it.updatedAt = new Date().toISOString();
+    assert.equal((await siteActions.syncSiteMenuNow()).ok, true);
+    assert.equal((await kasaItem("tuzla", p.saleItemId))?.priceMinor, 20_000);
+    assert.equal((await kasaItem("marina", p.saleItemId))?.priceMinor, 18_500, "eklenen şube tabanı izlemez");
+    // Çıkarılıp yeniden eklenen şubenin kendi fiyatı var: yeniden yazılmaz, fiyatı korunur
+    const off = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "marina", listed: false });
+    assert.equal(off.ok && off.data.changed, true, JSON.stringify(off));
+    assert.equal(off.ok ? off.data.pinned : "?", null, "çıkarmada sabitleme yok");
+    posts.length = 0;
+    const again = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "marina", listed: true });
+    assert.deepEqual(again, { ok: true, data: { changed: true, branch: "Yan Şube", pinned: null, pinError: null } });
+    assert.deepEqual(posts.map((x) => Object.keys(x.body).includes("listed")), [true], "yalnız üyelik; şube fiyatı yazılmaz");
+    assert.equal((await kasaItem("marina", p.saleItemId))?.priceMinor, 18_500);
+    assert.doesNotMatch((await lastLog()).detail ?? "", /fiyat/);
+  });
+
+  test("P5-Ş1-b: site şube fiyatını yazamazsa (500, ağ hatası, eski site) şube eklenmiş kalır, fiyatı değişmez; bildirim ve işlem geçmişi nedenini ve Sabitleme yolunu söyler; Sabitleme'den sabitlenir", async () => {
+    const cases = [
+      { mode: "500", reason: /\(Siteye ulaşılamadı \(HTTP 500\)\)\./, posts: 2 },
+      { mode: "network", reason: /\(Siteye ulaşılamadı\)\./, posts: 2 },
+      { mode: "old", reason: /\(Site şube fiyatını henüz kabul etmiyor \(laffogato\.net güncel değil ya da menü çekilmedi\)\)\./, posts: 1 },
+    ] as const;
+    const pinApi = await import("../src/server/prices/pin");
+    for (const c of cases) {
+      const p = await boundProduct(`Sabitlenemeyen Latte ${c.mode}`, ["marina"]);
+      if (c.mode === "old") {
+        priceWrites = false;
+        assert.equal((await siteActions.syncSiteMenuNow()).ok, true);
+        posts.length = 0;
+      } else priceMode = c.mode;
+      const r = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "marina", listed: true });
+      assert.equal(r.ok, true, `${c.mode}: eylem başarılı (şube eklendi) ${JSON.stringify(r)}`);
+      if (!r.ok) continue;
+      assert.equal(r.data.changed, true, c.mode);
+      assert.equal(r.data.pinned, null, c.mode);
+      assert.match(r.data.pinError ?? "", /^Yan Şube fiyatı şubenin kendi fiyatı olarak sabitlenemedi /, c.mode);
+      assert.match(r.data.pinError ?? "", c.reason, c.mode);
+      assert.match(r.data.pinError ?? "", /Yan Şube bu ürünü şimdilik ürünün satış fiyatıyla satıyor \(fiyat değişmedi\)/, c.mode);
+      assert.match(r.data.pinError ?? "", /Fiyatlar › Şube fiyatı › Yan Şube › "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyin\.$/, c.mode);
+      assert.equal(posts.length, c.posts, `${c.mode}: ${JSON.stringify(posts)}`);
+      // Yarım durum sessiz değil ama şube eklenmiş: sitede listeli, kasada satışta, tabanla (fiyat değişmedi)
+      assert.equal(listedAt(site.get(p.siteMenuId)!, "marina"), true, c.mode);
+      assert.equal((await kasaItem("marina", p.saleItemId))?.onMenu, true, c.mode);
+      assert.equal((await kasaItem("marina", p.saleItemId))?.priceMinor, 18_500, c.mode);
+      assert.deepEqual(siteRows(p.siteMenuId), [], `${c.mode}: satır yazılmadı`);
+      const log = await lastLog();
+      assert.equal(log.action, "Ürün şubenin müşteri menüsüne eklendi", c.mode);
+      assert.match(log.detail ?? "", / · fiyatı sabitlenemedi \(.+\); Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli$/, c.mode);
+      // Sabitleme'den yeniden: site düzelince aynı kalem bugünkü fiyatıyla sabitlenir (fiyat değişmez)
+      priceMode = "ok";
+      if (!priceWrites) {
+        priceWrites = true;
+        assert.equal((await siteActions.syncSiteMenuNow()).ok, true);
+      }
+      const retry = await pinApi.pinBranchPrices(me, "marina", { site: [{ id: p.siteMenuId, M: 185, L: 0 }], panel: [] });
+      assert.equal(retry.applied.length, 1, `${c.mode}: ${JSON.stringify(retry)}`);
+      assert.deepEqual(siteRows(p.siteMenuId), [["marina", 18_500]], c.mode);
+      assert.equal((await kasaItem("marina", p.saleItemId))?.priceMinor, 18_500, c.mode);
+    }
+  });
+
+  test("P5-Ş1-b: şube fiyatı yazımı zaman aşımına uğrarsa şube eklenmiş kalır; bildirim sabitlemenin doğrulanamadığını ve nereye bakılacağını söyler", async () => {
+    const p = await boundProduct("Yavaş Latte", ["marina"]);
+    priceMode = "timeout";
+    const r = await branchActions.setProductCustomerMenu({ productId: p.id, branchId: "marina", listed: true });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    if (!r.ok) return;
+    assert.equal(r.data.pinned, null);
+    assert.match(r.data.pinError ?? "", /^Yan Şube fiyatının sabitlenmesi doğrulanamadı: site 8 saniyede yanıt vermedi/);
+    assert.equal(listedAt(site.get(p.siteMenuId)!, "marina"), true);
+    assert.equal((await kasaItem("marina", p.saleItemId))?.priceMinor, 18_500, "fiyat değişmedi");
+    assert.match((await lastLog()).detail ?? "", / · fiyatın sabitlenmesi doğrulanamadı \(site 8 saniyede yanıt vermedi; sitede yapılmış olabilir\)$/);
   });
 
   test("tek şubeden kaldır, retler siteye gitmez: son şube (Tuzla, Marina, bağsız tek şubeli); site reddi hiçbir şey yazmaz", async () => {
@@ -842,6 +964,11 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     assert.equal(after.kadikoy, (before.kadikoy ?? 0) + 1);
     assert.equal(after.marina, before.marina);
     assert.equal((await lastLog()).branchId, "kadikoy");
+    // Geri eklenince (Yan Şube'de satılırken) fiyatı panelde şubenin kendi satırına (P5-Ş1): siteye yine istek yok
+    const back = await branchActions.setProductBranch({ productId: p.id, branchId: "kadikoy", onMenu: true });
+    assert.deepEqual(back, { ok: true, data: { changed: true, branch: "Satılan Şube", pinned: { M: 90, L: 0 } } });
+    assert.equal(posts.length, 0, "sitesiz şube ve bağsız ürün: siteye istek yok");
+    assert.equal((await kasaItem("kadikoy", p.saleItemId))?.priceMinor, 9_000);
   });
 
   test("müşteriye görünen ad: kaydın şubesi kalemin şubesi (seçili kapsam değil); iki şubede işletme geneli", async () => {

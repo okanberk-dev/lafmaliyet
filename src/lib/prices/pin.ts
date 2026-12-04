@@ -243,8 +243,53 @@ export function mergePinRecord(
 
 /**
  * P5-Ş1 (src/server/menu/sale-items.ts › setSaleItemBranches): başka şubede satılan bağsız ürün bir şubeye alınınca o
- * şubenin bugünkü fiyatı kendi satırına yazılır. Eklemenin bildirimindeki cümle
+ * şubenin bugünkü fiyatı kendi satırına yazılır; P5-Ş1-b'den beri siteye bağlı üründe de (pinAddedBranch). Eklemenin
+ * bildirimindeki cümle
  */
 export function pinnedOnAddText(branchName: string, p: SlotPrices): string {
   return `${branchName} fiyatı ${pinPriceText(p)} olarak şubenin kendi fiyatı oldu (fiyat değişmedi): ürünün satış fiyatı sonra değişince bu şubenin fiyatı onunla değişmez.`;
+}
+
+// ---------------------------------------------------------------- Siteye bağlı ürünü şubeye eklerken (P5-Ş1-b)
+
+/**
+ * P5-Ş1-b (src/server/prices/pin.ts › pinAddedBranch): siteye bağlı kalem bir şubenin menüsüne eklenince (site üyeliği
+ * kabul ettikten sonra) o şubenin bugünkü fiyatı Sabitleme'nin site yolundan kendi satırı olur mu. Kalem başka bir şubede
+ * de satılıyorsa evet (yoksa ilk şubedir: P5-Ş1'in kuralı). Ana şubede hayır: fiyatı tabanın kendisidir (sitenin
+ * `homeBranch`'i; şube adına bakılmaz). `sellingAfter`: eklemeden sonra kalemi listeleyen şubeler (sitenin yanıtı)
+ */
+export function pinsOnAdd(input: { branch: string; homeBranch: string | null; sellingAfter: readonly string[] }): boolean {
+  if (!input.homeBranch || input.branch === input.homeBranch) return false;
+  return input.sellingAfter.some((b) => b !== input.branch);
+}
+
+/** Şubeye eklerken sabitlemenin site yazımının sonucu (yazımın hata metnine girer, buradaki metinlerde ayıklanır) */
+export const PIN_ON_ADD_CONSEQUENCE = "sabitlenmedi";
+
+/**
+ * Yazımın hatasının özü: sondaki "Tekrar dene" cümlesi (yerine Sabitleme'nin yolu söylenir) ve "; sabitlenmedi" sonucu
+ * çıkar ("Siteye ulaşılamadı (HTTP 500); sabitlenmedi. Tekrar dene." → "Siteye ulaşılamadı (HTTP 500)")
+ */
+function pinFailureCore(reason: string): string {
+  const trim = (v: string) => v.replace(/[.;\s]+$/, "");
+  const noRetry = trim(reason.replace(/[;.]\s*[^;.]*tekrar dene[^;.]*[.;]?\s*$/i, ""));
+  const core = trim(noRetry.replace(new RegExp(`;\\s*${PIN_ON_ADD_CONSEQUENCE}$`, "i"), ""));
+  return core || trim(reason);
+}
+
+/** Şubeye eklendi ama site sabitlemeyi yazmadı: neden, şubenin şimdilik tabanla sattığı ve yeniden deneme yolu */
+export function pinFailedOnAddText(branchName: string, reason: string): string {
+  return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${pinFailureCore(reason)}). ${branchName} bu ürünü şimdilik ürünün satış fiyatıyla satıyor (fiyat değişmedi), o değişince bu şubeninki de değişir. Fiyatlar › Şube fiyatı › ${branchName} › "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyin.`;
+}
+
+/** Site 8 saniyede yanıt vermedi: sabitleme sitede yapılmış olabilir (panel siteyi yeniden okur) */
+export function pinUnsureOnAddText(branchName: string): string {
+  return `${branchName} fiyatının sabitlenmesi doğrulanamadı: site 8 saniyede yanıt vermedi, sabitleme sitede yapılmış olabilir. Panel siteyi yeniden okuyor; birkaç dakika sonra Fiyatlar › Şube fiyatı › ${branchName} › "Bugünkü fiyatları bu şubeye sabitle" listesine bakın: ürün oradaysa sabitlenmemiştir, oradan sabitleyin.`;
+}
+
+/** İşlem geçmişindeki ek ("… · fiyatı sabitlenemedi (Siteye ulaşılamadı); Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli") */
+export function pinOnAddLogText(failure: { reason: string; unsure: boolean }): string {
+  return failure.unsure
+    ? "fiyatın sabitlenmesi doğrulanamadı (site 8 saniyede yanıt vermedi; sitede yapılmış olabilir)"
+    : `fiyatı sabitlenemedi (${pinFailureCore(failure.reason)}); Fiyatlar › Şube fiyatı › Sabitleme'den yeniden denenmeli`;
 }

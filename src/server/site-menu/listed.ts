@@ -49,6 +49,8 @@ export interface ListedWriteResult {
   changed: boolean;
   /** Ürünün (kalemin) paneldeki adı */
   name: string;
+  /** Ürünün bağlı olduğu site kalemi */
+  siteMenuId: string;
   branchName: string;
   /** Yazımdan sonra kalemi listeleyen şubeler */
   branches: string[];
@@ -86,7 +88,7 @@ export async function writeSiteListed(user: { name: string }, input: { productId
   if (plan.kind === "none") {
     // Sitede zaten öyle: panelin satırı ayrışmışsa yine sitenin dediğine çekilir (kopya zaten sitenin)
     if (item?.branches) await storeSiteBranches(item.id, item.branches);
-    return { changed: false, name: product.name, branchName, branches: item?.branches ?? [] };
+    return { changed: false, name: product.name, siteMenuId: product.siteMenuId, branchName, branches: item?.branches ?? [] };
   }
   const siteMenuId = item!.id;
   const body = buildListedBody({ id: siteMenuId, branch: input.branch, listed: input.listed, actor: user.name, expect: plan.current });
@@ -100,7 +102,7 @@ export async function writeSiteListed(user: { name: string }, input: { productId
   }
   const after = answer?.branches ?? branchesAfter(item!.branches ?? [], input.branch, input.listed);
   await storeSiteBranches(siteMenuId, after);
-  return { changed: true, name: product.name, branchName, branches: after };
+  return { changed: true, name: product.name, siteMenuId, branchName, branches: after };
 }
 
 /**

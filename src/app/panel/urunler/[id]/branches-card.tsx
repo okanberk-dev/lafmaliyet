@@ -89,18 +89,22 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
     });
   }
 
-  /** Müşteri menüsü (P5): önce sitede, site kabul edince panelde; siteye ulaşılamazsa hiçbir şey değişmez */
+  /**
+   * Müşteri menüsü (P5): önce sitede, site kabul edince panelde; siteye ulaşılamazsa hiçbir şey değişmez. P5-Ş1-b:
+   * eklenen şubenin bugünkü fiyatı kendi fiyatı olur; site yazamadıysa şube eklenmiştir, uyarı nedeni ve yolu söyler
+   */
   function toggleCustomer(b: ProductBranchesInfo["branches"][number], listed: boolean) {
     start(async () => {
       const res = await setProductCustomerMenu({ productId: info.productId, branchId: b.id, listed });
       if (!res.ok) return void toast.error(res.error);
-      if (res.data.changed) {
-        toast.success(listed ? `${info.name} ${b.name} müşteri menüsüne eklendi` : `${info.name} ${b.name} müşteri menüsünden çıkarıldı`, {
-          description: listed
-            ? `Uygulamada (şube ${b.name}) ve ${b.name} masa QR'ında birkaç dakika içinde görünür; ${b.name} kasasına da gelir.`
-            : `Uygulamadan ve ${b.name} masa QR'ından birkaç dakika içinde kalkar; ${b.name} kasasında satılmaz.`,
-        });
-      }
+      if (!res.data.changed) return;
+      const title = listed ? `${info.name} ${b.name} müşteri menüsüne eklendi` : `${info.name} ${b.name} müşteri menüsünden çıkarıldı`;
+      if (res.data.pinError) return void toast.warning(title, { description: res.data.pinError, duration: 15_000 });
+      toast.success(title, {
+        description: listed
+          ? `Uygulamada (şube ${b.name}) ve ${b.name} masa QR'ında birkaç dakika içinde görünür; ${b.name} kasasına da gelir.${res.data.pinned ? ` ${pinnedText(b.name, res.data.pinned)}` : ""}`
+          : `Uygulamadan ve ${b.name} masa QR'ından birkaç dakika içinde kalkar; ${b.name} kasasında satılmaz.`,
+      });
     });
   }
 

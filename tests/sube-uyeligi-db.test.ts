@@ -8,8 +8,9 @@
 // - `otherBranchesClosed: false`: aynı requestId'yle yeniden denenir; düzelmezse fazla şubeye `listed: false`; o da
 //   olmazsa panelde ürün açılmaz (yarım kayıt yok) ve Tekrar dene aynı isteği gönderir.
 // - Ürün kartı "Müşteri menüsünde de göster" (Marina): siteye `{id, branch: "marina", listed, actor, expect}`; site
-//   kabul edince panelin satırı ve yalnız Marina'nın kasaya giden işareti; kapatınca `listed: false`. 409 `stale`, ağ
-//   hatası, 500 ve zaman aşımında panelde hiçbir şey değişmez. Tuzla (ana şube) reddedilir. Yönetici değilse düşer.
+//   kabul edince panelin satırı ve yalnız Marina'nın kasaya giden işareti; Tuzla satarken eklenen Marina'nın bugünkü
+//   fiyatı Sabitleme'nin yolundan kendi satırı olur (P5-Ş1-b); kapatınca `listed: false`. 409 `stale`, ağ hatası, 500
+//   ve zaman aşımında panelde hiçbir şey değişmez. Tuzla (ana şube) reddedilir. Yönetici değilse düşer.
 // - Eski site (bayrak yok): bugünkü davranış (seçenek Marina için kapalı, bağlı kalem iki site şubesinde, yazım reddedilir).
 // - Tek şubeli bağlı kalemde şube fiyatı yazılmaz (fiyat tabanda).
 //
@@ -411,11 +412,18 @@ describe("Siteyle şube üyeliği (P5): sahte siteyle", { skip: !SERVER_URL && "
     const before = await marks();
     const on = await branchActions.setProductCustomerMenu({ productId: b.id, branchId: "marina", listed: true });
     assert.equal(on.ok, true, JSON.stringify(on));
-    assert.deepEqual(posts.map((p) => p.body), [{ id: b.siteMenuId, branch: "marina", listed: true, actor: "Deneme Yönetici", expect: { listed: false } }]);
+    assert.deepEqual(posts[0].body, { id: b.siteMenuId, branch: "marina", listed: true, actor: "Deneme Yönetici", expect: { listed: false } });
     assert.equal(posts[0].signed, true);
+    // P5-Ş1-b: Tuzla satarken eklenen Marina'nın bugünkü fiyatı (taban) Sabitleme'nin yolundan kendi satırı olur
+    assert.equal(posts.length, 2, JSON.stringify(posts));
+    assert.deepEqual(
+      { branch: posts[1].body.branch, actor: posts[1].body.actor, priceMinor: (posts[1].body.branchPrice as { priceMinor: number }).priceMinor },
+      { branch: "marina", actor: "Deneme Yönetici (şubeye eklenirken)", priceMinor: 18_500 },
+    );
+    assert.deepEqual(on.ok ? on.data.pinned : null, { M: 185, L: 0 });
     assert.deepEqual(await memberRows(b.saleItemId), { tuzla: true, marina: true });
     const mid = await marks();
-    assert.equal(mid["pos_menu:marina"], (before["pos_menu:marina"] ?? 0) + 1, "Marina'nın işareti oynar");
+    assert.ok(mid["pos_menu:marina"] > (before["pos_menu:marina"] ?? 0), "Marina'nın işareti oynar (üyelik ve kendi fiyat satırı)");
     assert.equal(mid["pos_menu:tuzla"], before["pos_menu:tuzla"], "Tuzla'nın işareti oynamaz");
     assert.equal(listedAt(site.get(b.siteMenuId)!, "tuzla"), true, "Tuzla değişmez");
     const log = await db.select({ detail: s.activityLog.detail }).from(s.activityLog).where(eq(s.activityLog.action, "Ürün şubenin müşteri menüsüne eklendi"));

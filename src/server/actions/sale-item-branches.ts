@@ -7,12 +7,14 @@ import { z } from "zod";
 import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
 import { money } from "@/lib/format";
 import { effectiveFromText, effectiveText, type SlotPrices } from "@/lib/prices/branch";
+import { pinFailedOnAddText, pinOnAddLogText, pinUnsureOnAddText } from "@/lib/prices/pin";
 import { fromMinor } from "@/lib/site-menu/slot";
 import { isStaleFailure } from "@/lib/site-menu/push";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { cancelPanelBranchPrice, setSaleItemBranches, writePanelBranchPrice } from "@/server/menu/sale-items";
+import { pinAddedBranch } from "@/server/prices/pin";
 import { writeSiteListed } from "@/server/site-menu/listed";
 import { lockMenu } from "@/server/site-menu/sync";
 
@@ -77,10 +79,13 @@ export async function setProductBranch(input: z.input<typeof branchInput>) {
 const customerInput = z.object({ productId: zId, branchId: zBranch, listed: z.boolean() });
 
 /**
- * "Müşteri menüsünde de göster" (P5; tasarım §8.1): bağlı ürünün kalemi ana şube dışındaki site şubesinin (Marina)
- * menüsüne konur ya da çıkarılır. Önce sitede (`{id, branch, listed}`); site kabul edince panelde kopya ve şube satırı,
- * yalnız o şubenin kasaya giden işareti. Siteye ulaşılamazsa ya da site reddederse panelde hiçbir şey yazılmaz.
- * Yalnız yönetici; İşlem geçmişine şubesiyle
+ * "Müşteri menüsünde de göster" (P5; tasarım §8.1) ve Menüde › "Bu şubede satılsın / satılmasın" (P10): bağlı ürünün
+ * kalemi bir site şubesinin menüsüne konur ya da çıkarılır. Önce sitede (`{id, branch, listed}`); site kabul edince
+ * panelde kopya ve şube satırı, yalnız o şubenin kasaya giden işareti. Siteye ulaşılamazsa ya da site reddederse panelde
+ * hiçbir şey yazılmaz. **P5-Ş1-b:** kalem başka şubede satılırken eklenen şubenin (ana şube değil) bugünkü fiyatı
+ * Sabitleme'nin site yolundan kendi satırı olur (`pinned`; fiyat değişmez). Site o satırı yazamazsa şube eklenmiş kalır
+ * (tabanla satar, fiyat değişmedi): `pinError` nedeni ve Sabitleme'den yeniden deneme yolunu söyler, İşlem geçmişine de
+ * girer. Yalnız yönetici; İşlem geçmişine şubesiyle
  */
 export async function setProductCustomerMenu(input: z.input<typeof customerInput>) {
   return attempt(async () => {
@@ -91,16 +96,21 @@ export async function setProductCustomerMenu(input: z.input<typeof customerInput
       if (isStaleFailure(e)) refresh();
       throw e;
     });
+    // P5-Ş1-b: şube eklendi; başka şubede satılıyorsa bugünkü fiyatı kendi satırına (siteye; hata atmaz, sonucu söyler)
+    const pin = r.changed && d.listed ? await pinAddedBranch(me, { siteMenuId: r.siteMenuId, branch: d.branchId, branches: r.branches }) : null;
+    const pinned: SlotPrices | null = pin?.kind === "pinned" ? pin.price : null;
+    const pinError = pin?.kind === "failed" ? (pin.unsure ? pinUnsureOnAddText(r.branchName) : pinFailedOnAddText(r.branchName, pin.reason)) : null;
     if (r.changed) {
+      const note = pinned ? ` · fiyatı şubenin kendi fiyatı oldu: ${pair(pinned)} (değişmedi)` : pin?.kind === "failed" ? ` · ${pinOnAddLogText(pin)}` : "";
       await logActivity(
         me,
         d.listed ? "Ürün şubenin müşteri menüsüne eklendi" : "Ürün şubenin müşteri menüsünden çıkarıldı",
-        `${r.name} · ${r.branchName} (laffogato.net: uygulama, masa QR'ı ve kasa)`,
+        `${r.name} · ${r.branchName} (laffogato.net: uygulama, masa QR'ı ve kasa)${note}`,
         { branchId: d.branchId },
       );
     }
     refresh();
-    return { changed: r.changed, branch: r.branchName };
+    return { changed: r.changed, branch: r.branchName, pinned, pinError };
   });
 }
 

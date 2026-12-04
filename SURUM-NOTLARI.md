@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.50.0 (4 Aralık 2026)
+
+**Siteye bağlı ürünü başka şubeye eklerken fiyatı o şubede sabit kalır**
+- Tuzla'da satılan ve laffogato.net'e bağlı bir ürünü Marina'nın menüsüne eklediğinizde, Marina'daki bugünkü fiyatı Marina'nın kendi fiyatı olur. Fiyat değişmez; yalnız Tuzla'nın fiyatını sonra değiştirdiğinizde Marina'nın fiyatı onunla birlikte değişmez.
+- Site bu fiyatı o an kaydedemezse ürün yine de Marina'ya eklenir ve şimdilik eski gibi Tuzla'nın fiyatıyla satılır; uyarı nedenini söyler ve İşlem geçmişine yazılır. Fiyatlar › Şube fiyatı'ndaki "Bugünkü fiyatları bu şubeye sabitle" ile yeniden deneyebilirsiniz.
+
 ## 0.49.0 (4 Aralık 2026)
 
 **Muhasebeci erişimi kaldırıldı**

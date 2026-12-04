@@ -9,6 +9,10 @@ Etiketler:
   paket indirmesi Ayarlar › Muhasebe paketi'nde. [docs/ROLLER.md](docs/ROLLER.md) › Muhasebeci rolü kaldırıldı. Kasada rol yok (kasa
   PR'ı yok). Kalan küçük: ekranlardaki salt okunur dallar (`isReadOnly`, bileşenlerin `readOnly` özelliği) bugün hiçbir oturumda
   açılmıyor; istenirse ayrı bir sadeleştirme PR'ında silinir.
+- **P5-Ş1-b: bağlı ürünü başka şubeye eklerken fiyat sabitlenir** (4 Aralık; dal `p5-s1-b`; 0.50.0; göç yok): Tuzla satarken
+  bağlı ürün Marina'ya (Tuzla dışı şubeye) eklenince bugünkü fiyatı Sabitleme'nin site yolundan şubenin kendi satırı (fiyat
+  değişmez); site yazamazsa şube eklenmiş kalır, uyarı + İşlem geçmişi, Sabitleme'den yeniden. GEÇİŞ Tuzla'nın ön koşulu kapandı.
+  [docs/SUBE.md](docs/SUBE.md) › Hangi şubede satılacak.
 - **P5-Ş1: başka şubeye eklerken fiyat şube satırına** (4 Aralık; dal `p5-s1-sube-fiyati`, `kasa-guncelleme-kucukler`'in üstünde; 0.48.0):
   bağsız ürün başka şubede satılırken bir şubeye eklenince o şubenin bugünkü fiyatı aynı işlemde kendi satırına (`sale_item_branch_prices`,
   panel, Kim "(şubeye eklenirken)"; fiyat değişmez, taban değişince şube kalır). Bağlı üründe P10 kuralı + Sabitleme (siteye yazım
