@@ -43,6 +43,7 @@ import { sendableRecipients } from "@/server/notify/recipients";
 import { getPhoto, keepPhoto, linkable, releasePhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
 import { currentVia } from "@/server/activity-via";
+import { kurus } from "@/lib/money";
 
 /*
  * Kasa raporunun yazım yolu (docs/KASA-RAPORU.md): formun şeması, raporun kaydı (yeni ya da yeni sürüm) ve silinmesi.
@@ -262,7 +263,7 @@ export async function carryBefore(tx: CashTx, date: string, branchId: string): P
     .where(and(lt(s.cashReports.date, date), eq(s.cashReports.branchId, branchId)))
     .orderBy(desc(s.cashReports.date))
     .limit(1);
-  return before ? { date: before.date, amount: Math.round((before.counted - before.handed) * 100) / 100 } : null;
+  return before ? { date: before.date, amount: kurus(before.counted - before.handed) } : null;
 }
 
 /** Ekranda görülen sürüm hâlâ raporun sürümü mü (arada başkası gönderdiyse üzerine yazılmaz) */
@@ -460,7 +461,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
     row,
     prev,
     changes: prev ? revisionChanges(revisionDataOf(prev), revisionDataOf(row)) : [],
-    prevCarry: prev ? Math.round((prev.countedCash - prev.handedOver) * 100) / 100 : null,
+    prevCarry: prev ? kurus(prev.countedCash - prev.handedOver) : null,
   };
 }
 

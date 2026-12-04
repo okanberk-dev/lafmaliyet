@@ -1,5 +1,5 @@
 // Satışlar özet kartlarının dökümü (karta dokununca açılan pencere): ciro, brüt kâr, satılan ürün ve eşleşmeyen
-// ürün. Döküm her zaman kartın rakamını tutmalı (Excel Eylül 2026 satış raporu ve küçük örnek ay).
+// ürün. Döküm her zaman kartın rakamını tutmalı (Eylül 2026 başlangıç satış raporu ve küçük örnek ay).
 // Çalıştırma: npx tsx --test tests/satislar-dokum.test.ts
 
 import assert from "node:assert/strict";
@@ -26,14 +26,14 @@ const group = (gs: BreakdownGroup[], key: string) => {
   return g;
 };
 
-// ---------------------------------------------------------------- Excel Eylül 2026
+// ---------------------------------------------------------------- Başlangıç Eylül 2026
 
 const SEP = "2026-09";
 const sales = model.monthSales(SEP);
 const b = salesBreakdowns(sales, model.settings, SEP);
 
 test("Ciro dökümü kartın cirosunu tutar: kategori kategori ürün ürün, eşleşmeyen ve HİZMET ayrı bölümde", () => {
-  assert.ok(sales.lines.length > 100, "Excel Eylül satış raporu yüklü");
+  assert.ok(sales.lines.length > 100, "Eylül başlangıç satış raporu yüklü");
   close(groupsSum(b.revenue), sales.revenue);
   close(prepareBreakdown(b.revenue, { total: sales.revenue }).base, sales.revenue);
   // Her reçeteli ürünün kategorisi bir bölüm; eşleşmeyen ve HİZMET satırları satır satır

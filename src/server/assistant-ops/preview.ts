@@ -4,6 +4,7 @@ import { and, desc, eq, gt, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
+import { priceEconomics } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import { tillBranches, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -654,10 +655,11 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
     const model = await loadModel();
     const calc = model.products.find((x) => x.product.id === p.id);
     const st = model.settings;
+    // Birim ekonominin tek kaynağı (engine.ts › priceEconomics); maliyet yoksa ya da net ≤ 0 ise "–"
     const marginAt = (price: number) => {
       if (!calc || !calc.cost) return null;
-      const net = price / (1 + st.kdv);
-      return net > 0 ? (net - calc.cost - price * st.komisyon * st.kartOrani) / net : null;
+      const e = priceEconomics(price, calc.cost, st);
+      return e.net > 0 ? e.margin : null;
     };
     const change = p.price > 0 ? (input.yeniFiyat - p.price) / p.price : null;
     const linked = p.siteMenuId !== null;

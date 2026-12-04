@@ -227,7 +227,7 @@ test("kalemler faturanın KDV hariç tutarına ölçeklenir; tek 'diğer' kalem 
   const bare = invoiceView(inv("Pluxee", "2026-09-30", 26.78), "meal");
   assert.equal(bare.lineless, true);
   assert.deepEqual(bare.lines, []);
-  // Excel'den gelenlerde KDV sütunu 0: KDV = ödenecek − net
+  // İçe aktarılmışlarda KDV sütunu 0: KDV = ödenecek − net
   assert.equal(bare.vat, Math.round((bare.payable - 26.78) * 100) / 100);
 });
 
@@ -855,9 +855,9 @@ test("sabah e-postasının kutusu: başlık, satırlar, konu parçası (tek geci
   assert.equal(renderDigest([], "2026-12-02", null, null, null, { commission: warnings }).subject, "Sabah özeti: komisyon uyarısı");
 });
 
-test("tohum verisi (Excel'den 10 komisyon faturası; kalem yok, kasa raporu yok): satış bilinmiyor, uyarı yok", () => {
+test("tohum verisi (başlangıç verisinden 10 komisyon faturası; kalem yok, kasa raporu yok): satış bilinmiyor, uyarı yok", () => {
   nextId = 100;
-  const excel = [
+  const komisyonFaturalari = [
     inv("Trendyol Go", "2026-09-14", 379.2),
     inv("Trendyol Go", "2026-09-21", 100.8),
     inv("Trendyol Go", "2026-09-28", 272),
@@ -869,7 +869,7 @@ test("tohum verisi (Excel'den 10 komisyon faturası; kalem yok, kasa raporu yok)
     inv("Trendyol Go", "2026-10-14", 283.2),
     inv("Yemek Sepeti", "2026-10-14", 157.3),
   ];
-  const r = buildCommissionReport({ today: "2026-10-22", through: "2026-10-21", since: "2026-10-22", fromMonth: "2025-10", invoices: excel, till: [], firstReport: null, marks: [], settings: {} });
+  const r = buildCommissionReport({ today: "2026-10-22", through: "2026-10-21", since: "2026-10-22", fromMonth: "2025-10", invoices: komisyonFaturalari, till: [], firstReport: null, marks: [], settings: {} });
   assert.deepEqual(
     r.rows.map((x) => `${x.channel}:${x.month}`),
     ["pluxee:2026-09", "setcard:2026-09", "trendyol:2026-09", "yemeksepeti:2026-10", "trendyol:2026-10"],

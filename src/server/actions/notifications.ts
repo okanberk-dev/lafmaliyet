@@ -6,6 +6,8 @@ import { failedBellRows, logBellFailed, type BellFailed, type BellPart } from "@
 import { paymentBellRows } from "@/lib/bell-payments";
 import { featureInScope } from "@/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
+import { aySonuOf } from "@/lib/calc/ay-sonu";
+import { aySonuBell } from "@/lib/calc/ay-sonu-text";
 import { alerts, latestSalesMonth } from "@/lib/calc/insights";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
@@ -516,6 +518,16 @@ async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; w
         group: "uyari" as const,
       }))
     : [];
+  // Ay sonu tahmini (docs/planlar/ay-sonu-tahmini.md §11.1): süren ay seçili kapsamda zararla kapanacak gibiyse tek satır;
+  // kimlik ay ve zararın 10.000 ₺'lik basamağı (okunan satır basamak değişmedikçe yeniden okunmamış olmaz). Hesaplanamazsa
+  // satır yok, öbür uyarılar yine gelir
+  try {
+    const a = aySonuOf(model, { today: businessDate(new Date()), target: null });
+    const bell = a ? aySonuBell(a) : null;
+    if (bell) warnings.unshift(bell);
+  } catch (e) {
+    console.error("[ay-sonu] zil", e);
+  }
   // Hammadde zammı: kimlik ürün sayısı ve son zam tarihinden (İstanbul günü, E-70); yeni zam ya da yeni ürün gelince
   // yeniden okunmamış olur
   const prices = await loadPriceAlerts(model).catch(() => null);

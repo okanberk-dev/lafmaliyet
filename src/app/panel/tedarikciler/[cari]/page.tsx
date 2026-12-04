@@ -31,6 +31,7 @@ import { aliasCandidates, isHiddenSupplier, sharedTaxNotes, supplierHref, suppli
 import { SharedCariNotice } from "../shared-cari";
 import { CountUp } from "../suppliers-client";
 import { SupplierClient } from "./supplier-client";
+import { kurus } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Tedarikçi" };
 /** "Geçmiş faturaları al" Paraşüt'ü yarım dakikaya kadar okur (eşitlemeyle aynı süre) */
@@ -200,7 +201,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
     const inv = invoiceById.get(c.invoiceId);
     if (!inv) return [];
     const total = c.debtIds.reduce((x, id) => x + (debtById.get(id)?.amount ?? 0), 0);
-    return [{ invoiceId: c.invoiceId, debtIds: c.debtIds, date: inv.date, label: invoiceLabel(inv), payable: inv.payable, debtTotal: Math.round(total * 100) / 100, strong: c.strong }];
+    return [{ invoiceId: c.invoiceId, debtIds: c.debtIds, date: inv.date, label: invoiceLabel(inv), payable: inv.payable, debtTotal: kurus(total), strong: c.strong }];
   });
   const cariData = {
     target: g.card ? { cardId: g.card.id } : { key: g.key },

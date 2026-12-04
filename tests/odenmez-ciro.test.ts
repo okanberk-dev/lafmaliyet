@@ -192,18 +192,18 @@ test("Satışlar'da cironun açıklaması düşülen ödenmezi söyler, öteki a
 test("ay cirosu tek yerden: tillMonths cirosunu dayRevenue ile kurar", () => {
   const src = read("src/lib/cash-month.ts");
   assert.match(src, /import \{ dayRevenue \} from "\.\/cash-revenue";/);
-  assert.match(src, /const posRevenue = r2\(zTotalSum - offInPos\);/);
+  assert.match(src, /const posRevenue = kurus\(zTotalSum - offInPos\);/);
   // Çıplak Z toplamı artık doğrudan ciro değil
   assert.doesNotMatch(src, /const posRevenue = sum\(list, \(r\) => r\.zTotal\);/);
 });
 
 test("günün hesabı tek yerden: computeCash ödemeleri ciroyla karşılaştırır", () => {
   const src = read("src/lib/cash-report.ts");
-  assert.match(src, /paymentsDiff: r2\(paymentsTotal - revenue\),/);
+  assert.match(src, /paymentsDiff: kurus\(paymentsTotal - revenue\),/);
   assert.match(src, /const \{ revenue, offInZTotal \} = dayRevenue\(\{ zTotal: f\.zTotal, offRevenue: f\.offRevenue \?\? null, payments: paymentsTotal \}\);/);
 });
 
 test("üç kaynağın hepsi ödeme dökümünü taşır: kasa raporu, AsilPOS gün sonu, eski kasa kaydı", () => {
   const loader = read("src/server/data/cash-reports.ts");
-  assert.equal(loader.match(/payments: Math\.round\(/g)?.length, 3);
+  assert.equal(loader.match(/payments: kurus\(/g)?.length, 3);
 });

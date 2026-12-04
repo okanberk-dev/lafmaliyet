@@ -1,5 +1,5 @@
 // Nakit planı (docs/NAKIT-PLANI.md): 6 haftalık dilimler, satış ve online tahmini, faturalar ve hatırlatıcılar,
-// maaş / SGK / sabit gider / mal alımı tahminleri ve hatırlatıcı eşleşmesi, bakiye ve "gereken en az para", Excel
+// maaş / SGK / sabit gider / mal alımı tahminleri ve hatırlatıcı eşleşmesi, bakiye ve "gereken en az para", başlangıç
 // verisinden girdiler, metinler ve ekranın kuralları. Vergi ve KDV tahmini yok (Vergi bölümü 27 Kasım 2026'da kaldırıldı):
 // vergi hatırlatıcıları düz hatırlatıcıdır; bordro (SGK) ve stopaj src/lib/bordro'dan.
 // Çalıştırma: npx tsx --test tests/nakit-plani.test.ts
@@ -16,11 +16,13 @@ import {
   fixedReminderDrifts,
   goodsRows,
   lineLabel,
+  MEAL_CARD_CUT,
   parseCashPlanState,
   PLAN_DAYS,
   planCashReports,
   planInputFromModel,
   planNotes,
+  posRatesOf,
   rangeText,
   reminderOccurrences,
   salesDaily,
@@ -30,6 +32,7 @@ import {
   type PlanLine,
 } from "../src/lib/cash-plan";
 import { DEFAULT_PAYROLL_SETTINGS } from "../src/lib/bordro/settings";
+import { MEAL_LIMIT } from "../src/lib/commission/report";
 import { paidFixedRates } from "../src/lib/bordro/stopaj";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
@@ -134,6 +137,49 @@ test("dilimler: 6 × 7 gün, ilki bugün; başlık ve aralık metni; ufuk Ödeme
 });
 
 // ---------------------------------------------------------------- Satışlar
+
+test("satışlar (EX1 PR 12): kasa raporu yolunda komisyon Gelir-gider'in kuralıyla; banka kartı × şubenin ayın POS oranı, yemek kartı %6 kesinti", () => {
+  // Tuzla Ekim'de %2, Eylül'de %2,5; Marina %1,8; şubesiz rapor Ayarlar'daki genel oranla (fallback)
+  const posRates = { byBranchMonth: { "tuzla|2026-10": 0.02, "tuzla|2026-09": 0.025, "marina|2026-10": 0.018 }, fallback: 0.03 };
+  const reports = [
+    ...Array.from({ length: 6 }, (_, i) => ({ date: addDays(TODAY, -1 - i), zTotal: 10_000, card: 6_000, mealCard: 1_500, branchId: "tuzla", branchName: "Tuzla" })),
+    ...Array.from({ length: 4 }, (_, i) => ({ date: addDays(TODAY, -1 - i), zTotal: 5_000, card: 3_000, mealCard: 0, branchId: "marina", branchName: "Marina" })),
+    { date: "2026-09-30", zTotal: 8_000, card: 4_000, mealCard: 1_000, branchId: "tuzla", branchName: "Tuzla" },
+    { date: addDays(TODAY, -8), zTotal: 2_000, card: 1_000, mealCard: 0 },
+  ];
+  const settings = { komisyon: 0.025, kartOrani: 0.5, acikGun: 30 };
+  const p = buildCashPlan(input({ cashReports: reports, settings, posRates }));
+  assert.equal(MEAL_CARD_CUT, MEAL_LIMIT, "yemek kartı kesintisi yasal üst sınırla aynı");
+  const bank = 6 * 6_000 * 0.02 + 4 * 3_000 * 0.018 + 4_000 * 0.025 + 1_000 * 0.03;
+  const meal = (6 * 1_500 + 1_000) * MEAL_CARD_CUT;
+  const revenue = 6 * 10_000 + 4 * 5_000 + 8_000 + 2_000;
+  assert.equal(p.basis.sales.kind, "kasa");
+  const s = p.basis.sales.kind === "kasa" ? p.basis.sales : null;
+  close(s!.commission!.bank, bank, "banka POS komisyonu");
+  close(s!.commission!.meal, meal, "yemek kartı kesintisi");
+  close(s!.commission!.share, (bank + meal) / revenue, "cironun payı");
+  close(byKey(p, "sales")[0].amount, 6 * s!.daily * (1 - (bank + meal) / revenue), "bu hafta 6 gün");
+  // Eski formülden (kartlı pay × Ayarlar'daki oran) daha az düşer: banka %2 ve yemek kartı ayrı
+  const old = buildCashPlan(input({ cashReports: reports, settings }));
+  assert.ok(old.basis.sales.kind === "kasa" && !old.basis.sales.commission, "posRates yoksa eski formül");
+  // Not: kuralı söyler
+  const note = planNotes(p, { komisyon: 0.025, acikGun: 30, invoiceTermDays: 30 }).find((n) => n.key === "sales")!.text;
+  assert.match(note, /Banka kartının POS komisyonu şubenin oranıyla \(Gelir-gider'deki gibi, /);
+  assert.match(note, /yemek kartının hakediş kesintisi \(en çok %6, /);
+});
+
+test("posRatesOf: kütükteki şubelerin son üç ayı model.posRateAt'tan (Gelir-gider'in oranı); planInputFromModel verir", () => {
+  const m = createModel({ ...ds, branchRates: [{ id: "tuzla", name: "Tuzla", posRate: 0.02 }, { id: "marina", name: "Marina", posRate: 0.018 }] });
+  const r = posRatesOf(m, "2026-10");
+  assert.deepEqual(Object.keys(r.byBranchMonth).sort(), ["|2026-08", "|2026-09", "|2026-10", "marina|2026-08", "marina|2026-09", "marina|2026-10", "tuzla|2026-08", "tuzla|2026-09", "tuzla|2026-10"].sort());
+  for (const [k, v] of Object.entries(r.byBranchMonth)) {
+    const [b, month] = k.split("|");
+    // Şubesiz anahtar: ayın genel oranı (motorun kütükte olmayan şube kuralı)
+    assert.equal(v, b ? m.posRateAt(b, month) : m.settingsAt(month).komisyon, k);
+  }
+  assert.equal(r.fallback, m.settings.komisyon);
+  assert.deepEqual(planInputFromModel(m, "2026-10-22").posRates, r);
+});
 
 test("satışlar: kasa raporlarının ortalaması, kart payıyla komisyon, açık gün oranı; yarından; yetmezse POS ayı; ikisi de yoksa yok", () => {
   const reports = Array.from({ length: 10 }, (_, i) => ({ date: addDays(TODAY, -1 - i), zTotal: 10_000, card: 6_000, mealCard: 2_000 }));
@@ -664,9 +710,9 @@ test("muhtasar ve kira stopajı aynı ayda: stopaj muhtasarın satırından dü�
   assert.deepEqual(lineAt(r, `reminder:${other.id}@`).map((l) => l.amount), [2_000]);
 });
 
-// ---------------------------------------------------------------- Excel verisinden girdiler ve metinler
+// ---------------------------------------------------------------- Başlangıç verisinden girdiler ve metinler
 
-test("girdiler (Excel, bugün 2026-10-22): POS yedeği Ekim, 2 kişi, sabit giderler", () => {
+test("girdiler (başlangıç verisi, bugün 2026-10-22): POS yedeği Ekim, 2 kişi, sabit giderler", () => {
   const base = planInputFromModel(model, TODAY);
   assert.deepEqual(base.posMonth, { month: "2026-10", posRevenue: 293_909, openDays: 16 });
   const oct = base.months["2026-10"];

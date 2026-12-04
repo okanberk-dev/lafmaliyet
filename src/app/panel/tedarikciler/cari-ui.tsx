@@ -8,6 +8,7 @@ import { PhotoViewer } from "@/components/panel/photo-viewer";
 import { Checkbox } from "@/components/ui/form";
 import { pastMonthConfirmText, pastMonthText, type MonthEffect } from "@/lib/cari/months";
 import { cn } from "@/lib/utils";
+import { kurus } from "@/lib/money";
 
 /*
  * Cari pencerelerinin ortak parçaları (Borç ekle, Ödeme ekle, Faturası geldi, Neye sayıldı, silme onayı). Yazım
@@ -18,7 +19,7 @@ import { cn } from "@/lib/utils";
 export const CARI_UNDO_MS = 10_000;
 
 /** Tutarın alandaki yazılışı: 1250.5 → "1250,5" (panelin sayı girişi binlik ayırıcıyı da okur) */
-export const amountText = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(Math.round(v * 100) / 100).replace(".", ","));
+export const amountText = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(kurus(v)).replace(".", ","));
 
 /**
  * Geçmiş ay onayı (K18): işlem kapanmış bir ayın giderini değiştiriyorsa ay ay ne olacağı yazılır ve onay kutusu
