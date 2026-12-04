@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L7 (4 Aralık 2026): dönem kapanışı genişledi (dal l7-donem-kapanisi-genis)
+
+KALANLAR §4.7 L7. Kilit panel eylemlerinde (`src/server/actions/stock.ts`, `sales.ts`, `cash-report.ts`, `closed-days.ts`), çekirdekte değil:
+kasanın ucu (`/api/pos/gun`, `src/server/cash/report-store.ts`) kilide bağlı kalmasın diye. Satır eşleştirmesinin "aynı adlı
+satırlara da uygula"sı yalnız aynı ay ve şubedeki satırları günceller (`writeMatch`), kilit o ayı denetler. Test
+`tests/donem-kapanisi-genis-db.test.ts`.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,

@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L7: dönem kapanışı genişledi** (4 Aralık; dal `l7-donem-kapanisi-genis`; sürüm 0.33.0; göç yok): kapalı aya panelden stok sayımı, Satışlar ay
+  bilgisi ve satırları (eşleştirme dahil), kasa raporu (yazma, silme, sayım kilidi, banka POS'u, ÖKC) ve kapalı gün işareti / bildirimi / onayı
+  reddedilir (`assertMonthOpen`); kasanın imzalı gün paketi kabul edilir ([docs/DONEM-KAPANISI.md](docs/DONEM-KAPANISI.md) §2a).
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).
