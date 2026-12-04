@@ -587,7 +587,7 @@ test("öneri: tek boy kalemin tek fiyatı fiyatı tutan satıra; bağlı yuva ö
   );
 });
 
-test("öneri: Excel'in 129 ürünü sitenin tohum menüsüne; yanlış eşleşme yok, her yuva bir kez", () => {
+test("öneri: başlangıç verisinin 129 ürünü sitenin tohum menüsüne; yanlış eşleşme yok, her yuva bir kez", () => {
   const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
   const products = data.products.map((p, i) => ({ id: i + 1, name: p.name, size: p.size, price: p.price }));
   const s = suggestLinks(products, SITE_ITEMS);

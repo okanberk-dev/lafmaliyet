@@ -27,6 +27,7 @@ import {
   type ReminderRow,
   vatStampReminder,
 } from "./reminders";
+import { kurus } from "./money";
 
 /** İşletme geneli kalemleri tanımak için: işletme geneli hatırlatıcıların ve faturaların kimlikleri */
 export interface SharedPlanIds {
@@ -123,7 +124,6 @@ export interface BranchCashFlow {
   sharedCount: number;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Şubenin akışının İşletme geneli satırları: firmanın planının haftaları şubeninkiyle aynı (aynı bugün, aynı ufuk);
@@ -134,7 +134,7 @@ export function branchCashFlow(company: Pick<CashPlan, "weeks" | "opening">, ids
     const lines = w.lines.filter((l) => isSharedPlanLine(l, ids));
     return {
       index: w.index,
-      amount: r2(lines.reduce((a, l) => a + l.amount, 0)),
+      amount: kurus(lines.reduce((a, l) => a + l.amount, 0)),
       top: [...lines]
         .sort((a, b) => b.amount - a.amount)
         .slice(0, 3)
@@ -145,7 +145,7 @@ export function branchCashFlow(company: Pick<CashPlan, "weeks" | "opening">, ids
   return {
     name,
     shared,
-    sharedTotal: r2(shared.reduce((a, w) => a + w.amount, 0)),
+    sharedTotal: kurus(shared.reduce((a, w) => a + w.amount, 0)),
     firmOpening: company.opening ? { amount: company.opening.amount, date: company.opening.date } : null,
     sharedCount: shared.reduce((a, w) => a + w.count, 0),
   };

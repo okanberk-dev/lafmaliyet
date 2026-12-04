@@ -147,9 +147,9 @@ test("listenin dönemi: kasa raporlarından kısaysa o dönemin açık günü, Z
   // Liste kasayla aynı dönemi kapsıyor (dün yüklendi) ya da kapsam yok: dönem yok
   assert.equal(createModel(november({ through: "2026-11-22" })).listPeriod("2026-11"), null);
   assert.equal(createModel(november({ through: null })).listPeriod("2026-11"), null);
-  // Açık gün elle yazıldı (Excel'deki gibi listeye göre yazılmış sayılır): dönem yok
+  // Açık gün elle yazıldı (listeye göre yazılmış sayılır): dönem yok
   assert.equal(createModel(november({ typedOpenDays: 15 })).listPeriod("2026-11"), null);
-  // Excel ayları değişmez
+  // Başlangıç ayları değişmez
   assert.equal(model.listPeriod("2026-09"), null);
 });
 

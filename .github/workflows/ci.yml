@@ -74,6 +74,19 @@ jobs:
       - name: ESLint
         run: npm run lint
 
+      # Şema ve göç tutarlılığı (L6, 4 Aralık 2026): src/server/db/schema.ts drizzle/ günlüğü ve son snapshot'la aynı mı.
+      # Değilse göç üretilmemiş ya da elle düzenlenmiştir; yerelde `npx drizzle-kit generate --name <ad>` ile üretilir.
+      # Komut veritabanına bağlanmaz (DATABASE_URL yalnız yapılandırma için okunur); bir şey üretirse adım düşer
+      - name: Şema ve göç tutarlılığı
+        run: |
+          out=$(npx drizzle-kit generate --name ci-denetim 2>&1) || { echo "$out"; exit 1; }
+          echo "$out"
+          if ! echo "$out" | grep -q "No schema changes"; then
+            echo "::error::src/server/db/schema.ts göçlerle tutarsız: yerelde npx drizzle-kit generate --name <ad> ile göç üretip commit'leyin"
+            git status --porcelain drizzle
+            exit 1
+          fi
+
       - name: Testler
         run: npm test
 

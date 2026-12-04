@@ -4,6 +4,7 @@
  */
 import { normalizeSupplier } from "../../../lib/calc/engine";
 import type { Invoice } from "../../../lib/calc/types";
+import { kurus } from "@/lib/money";
 
 /**
  * Kalan borç alanıyla fatura (çekirdek Invoice tipine `outstanding` eklenene kadar sayfa bunu doldurur). Tedarikçinin
@@ -234,7 +235,6 @@ export interface CashOutDuplicateSource extends CashOutInvoiceSource {
   adopted: boolean;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Fatura penceresinin kasa satırından ön dolumu ("Faturalar'a ekle"): tarih fişin günü (yoksa kasanın), tedarikçi
@@ -244,8 +244,8 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
  */
 export function cashOutInvoiceDraft(o: CashOutInvoiceSource, known?: Pick<SupplierDefault, "category" | "vatRate"> | null) {
   const vat = o.vat !== null && o.vat > 0 && o.vat < o.amount ? o.vat : null;
-  const vatRate = vat !== null ? guessVat({ amount: r2(o.amount - vat), discount: 0, payable: o.amount }) : (known?.vatRate ?? "1");
-  const net = vat !== null ? r2(o.amount - vat) : r2(o.amount / (1 + Number(vatRate) / 100));
+  const vatRate = vat !== null ? guessVat({ amount: kurus(o.amount - vat), discount: 0, payable: o.amount }) : (known?.vatRate ?? "1");
+  const net = vat !== null ? kurus(o.amount - vat) : kurus(o.amount / (1 + Number(vatRate) / 100));
   return {
     date: o.receiptDate ?? o.date,
     supplier: o.store?.trim() ?? "",

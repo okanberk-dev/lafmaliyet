@@ -1,4 +1,4 @@
-// Satışlar ekranı: açık gün sınırı, kâr marjı renk ölçeği (Excel Satış Raporu J sütunu), içe aktarma
+// Satışlar ekranı: açık gün sınırı, kâr marjı renk ölçeği (satış raporunun kâr marjı sütunu), içe aktarma
 // önizlemesindeki hafıza eşleşmesi (I/İ ve büyük/küçük harf), toplam satırı ve eşleştirme önerileri.
 // Çalıştırma: npx tsx --test tests/satislar.test.ts
 
@@ -54,7 +54,7 @@ test("Açık gün açıklaması: devam eden ayda tahmin günü, kapanmış ayda 
   assert.equal(monthPhase("2026-10", "2026-10"), "running");
   assert.equal(monthPhase("2026-07", "2026-10"), "closed");
   assert.equal(monthPhase("2030-01", "2026-10"), "future");
-  // Excel: Ekim 1-16 (Panel B18 = 16 gün), Temmuz açılış ayı 23 gün ve tahmin yok
+  // Başlangıç verisi: Ekim 1-16 (16 gün), Temmuz açılış ayı 23 gün ve tahmin yok
   assert.equal(openDaysHint("16", "2026-10", "2026-10"), "Ay sürüyor: 16/31 gün (tahmin bu sayıyla)");
   assert.equal(openDaysHint("30", "2026-09", "2026-10"), "Tüm ay açık (30/30 gün)");
   assert.equal(openDaysHint("23", "2026-07", "2026-10"), "23/31 gün · sabit gider oranı %74,2");
@@ -64,7 +64,7 @@ test("Açık gün açıklaması: devam eden ayda tahmin günü, kapanmış ayda 
 
 // ---------------------------------------------------------------- Kâr marjı renk ölçeği
 
-test("Yüzdebirlik Excel PERCENTILE (dahil) gibi ara değer alır", () => {
+test("Yüzdebirlik dahil yöntemle ara değer alır", () => {
   assert.equal(percentileInc([1, 2, 3, 4], 0.5), 2.5);
   assert.equal(percentileInc([1, 2, 3], 0.5), 2);
   assert.equal(percentileInc([5], 0.5), 5);
@@ -89,7 +89,7 @@ test("Renk ölçeği: en düşük kırmızı, ortanca sarı, en yüksek yeşil; 
   assert.equal(marginLevelLabel(0.7, s), null);
 });
 
-test("Eylül: ölçeğin en düşüğü Excel'deki gibi Kruvasan Hindi Füme (%19,7); HİZMET ölçeğe girmez", () => {
+test("Eylül: ölçeğin en düşüğü Kruvasan Hindi Füme (%19,7); HİZMET ölçeğe girmez", () => {
   const sales = model.monthSales("2026-09");
   const rows = sales.lines.map((l) => ({ name: l.line.posName, margin: l.margin, matched: l.matched, isService: l.line.isService, net: l.net }));
   const scaled = rows.filter(inMarginScale);
@@ -97,7 +97,7 @@ test("Eylül: ölçeğin en düşüğü Excel'deki gibi Kruvasan Hindi Füme (%1
   assert.ok(scaled.every((r) => !r.isService && r.matched));
   const s = marginScale(scaled.map((r) => r.margin))!;
   const byMargin = [...scaled].sort((a, b) => a.margin - b.margin);
-  // Excel J sütununun en düşük üç değeri: 19,7 · 35,5 · 36,6
+  // Kâr marjı sütununun en düşük üç değeri: 19,7 · 35,5 · 36,6
   assert.deepEqual(
     byMargin.slice(0, 3).map((r) => [r.name, Math.round(r.margin * 1000) / 10]),
     [
@@ -107,7 +107,7 @@ test("Eylül: ölçeğin en düşüğü Excel'deki gibi Kruvasan Hindi Füme (%1
     ],
   );
   assert.ok(Math.abs(s.min - 0.19699458796) < 1e-9);
-  // Karaoke (HİZMET, %97,6) Excel'de en yeşil; panelde ölçek reçeteli en yüksek ürüne göre kurulur
+  // Karaoke (HİZMET, %97,6) en yeşil olurdu; panelde ölçek reçeteli en yüksek ürüne göre kurulur
   assert.ok(s.max < 0.95 && s.max > 0.9);
   assert.equal(marginColor(byMargin[0].margin, s), "rgb(253 205 205)");
 });

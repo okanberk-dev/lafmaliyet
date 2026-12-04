@@ -71,6 +71,21 @@ export async function updateInvoiceLineAi(enabled: boolean) {
   });
 }
 
+/**
+ * Ayarlar › Fotoğraftan okuma › İçgörü özeti (AI1 Katman 2): aç / kapat. Kapalıyken Genel bakış'ta günlük yapay zekâ özeti
+ * yazılmaz; kurallı içgörüler sürer
+ */
+export async function updateInsightSummary(enabled: boolean) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const value = z.boolean().parse(enabled);
+    await saveAiSettings({ insightSummary: value });
+    await logActivity(me, "İçgörü özeti", value ? "açık" : "kapalı");
+    refresh();
+    return value;
+  });
+}
+
 /** Ayarlar › Fotoğraftan okuma: aç / kapat ve günlük sınır */
 export async function updatePhotoReading(input: z.input<typeof readingSchema>) {
   return attempt(async () => {

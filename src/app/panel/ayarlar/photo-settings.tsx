@@ -7,7 +7,7 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Field, NumberInput } from "@/components/ui/form";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { updateInvoiceLineAi, updatePhotoReading } from "@/server/actions/photos";
+import { updateInsightSummary, updateInvoiceLineAi, updatePhotoReading } from "@/server/actions/photos";
 
 /**
  * Fotoğraftan (ve faturadan) okumayı aç / kapat (dokununca kaydedilir) ve günlük sınır (Kaydet ile). Yalnız yönetici.
@@ -89,6 +89,33 @@ export function InvoiceLineAiToggle({ enabled: initial, disabled }: { enabled: b
       title="Fatura kalemi önerisi"
       description="Bekleyen girişler'de ve Paraşüt'te bağlanmamış kaleme hammadde, paket çarpanı ve birim fiyat önerir (önce Claude Haiku, emin değilse Claude Opus). Siz Uygula demedikçe hiçbir şey yazılmaz."
       label="Fatura kalemi önerisi"
+      checked={enabled}
+      onChange={toggle}
+      disabled={pending || disabled}
+    />
+  );
+}
+
+/** İçgörü özeti (AI1 Katman 2): aç / kapat; kapalıyken Genel bakış'ta günlük yapay zekâ özeti yazılmaz */
+export function InsightSummaryToggle({ enabled: initial, disabled }: { enabled: boolean; disabled?: boolean }) {
+  const [enabled, setEnabled] = useState(initial);
+  const [pending, start] = useActionTransition();
+  function toggle(v: boolean) {
+    setEnabled(v);
+    start(async () => {
+      const res = await updateInsightSummary(v);
+      if (!res.ok) {
+        setEnabled(!v);
+        return void toast.error(res.error);
+      }
+      toast.success(`İçgörü özeti ${res.data ? "açık" : "kapalı"}`);
+    });
+  }
+  return (
+    <ToggleRow
+      title="İçgörü özeti"
+      description="Genel bakış'taki içgörülerden günde bir kez 3-4 cümlelik sabah özeti yazar (Claude Haiku; ayda en çok 1 $). Yalnız notların metni gider; kişi adı ve maaş gitmez."
+      label="İçgörü özeti"
       checked={enabled}
       onChange={toggle}
       disabled={pending || disabled}

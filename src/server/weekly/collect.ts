@@ -3,6 +3,8 @@ import "server-only";
 import { and, eq, gte, inArray } from "drizzle-orm";
 
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { aySonuOf } from "@/lib/calc/ay-sonu";
+import { aySonuWeekly } from "@/lib/calc/ay-sonu-text";
 import type { Model } from "@/lib/calc/engine";
 import { consistency, latestSalesMonth } from "@/lib/calc/insights";
 import { priceAlert } from "@/lib/calc/price-impact";
@@ -105,6 +107,21 @@ const nakit: Collector = {
         firstNegative: n ? { date: n.date, balance: n.balance, top: n.top.map((l) => ({ title: lineLabel(l), amount: l.amount })) } : null,
       }),
     );
+  },
+};
+
+/**
+ * Ay sonu tahmini (docs/planlar/ay-sonu-tahmini.md §11.2): süren ay "Tümü" için zararla kapanacak gibiyse (ortak koşul:
+ * ayın en az 7'si, orta tahmin eksi, zarar ≥ max(1.000 ₺, cironun %1'i)). Öteki model okuyucularıyla aynı modeli
+ * paylaşır; hedef kâr özete girmez. Zarar sürdükçe her hafta gelir (lira değerli), ay dönünce anahtar değişir
+ */
+const aySonu: Collector = {
+  source: "ay-sonu",
+  timeoutMs: 4_000,
+  async run(ctx) {
+    const a = aySonuOf(await ctx.model(), { today: ctx.today, target: null });
+    const w = a ? aySonuWeekly(a) : null;
+    return one(w ? { ...w, source: "ay-sonu" } : null);
   },
 };
 
@@ -323,7 +340,7 @@ const kontrol: Collector = {
 };
 
 /** Sıra: bağlam satırları bu sırayla (satış tahmini 4 Kasım 2026'da kaldırıldı) */
-export const COLLECTORS: Collector[] = [zam, nakit, kasa, komisyon, kasaFiyat, zayi, stok, karaoke, kontrol];
+export const COLLECTORS: Collector[] = [zam, nakit, aySonu, kasa, komisyon, kasaFiyat, zayi, stok, karaoke, kontrol];
 
 // ---------------------------------------------------------------- Toplama ve seçim
 

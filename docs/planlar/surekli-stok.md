@@ -30,6 +30,13 @@
 > olarak hazır ve testli, elle faturanın Paraşüt'e bağlanınca bir kez girmesi veritabanı testinde. (6) Göç yok.
 > (7) Birimi değişen malzemenin fatura girişi de bakiyeye katılmaz (§5.5) ve `birim` bekleyeni olur.
 
+> **ST1-4a (4 Aralık 2026, dal `st1-4-mal-girisi`):** mal girişi ve düzeltme yazıldı ([STOK-DEFTERI.md](../STOK-DEFTERI.md) §10a). Kararlar:
+> (1) ST1-4 ikiye bölündü: 4a `stock_entries` (yalnız `giris`, `duzeltme`), panel formu, iptal, defter ve geçmiş dönem raporu; 4b
+> transfer (`transfer_key`), kasa ve Uzaktan uçları, `invoice_id` ile elle faturaya bağlama (§8.4) ve kip ayarı (§9.1). (2) Tutarsız
+> giriş ve artı düzeltmenin fiyatı yürüyüşten önce `withEntryCosts` ile kendisinden önceki en yeni girişin birim maliyeti (yoksa ay
+> sonu fiyatı). (3) Personel yalnız bugüne, yönetici son 62 güne yazar; tutar ve düzeltme yalnız yönetici. (4) Satır başına
+> `client_key` = formun anahtarı + satır sırası. (5) Göç 0118 yalnız ekleme.
+
 > **ST1-5a (2 Aralık 2026, dal `st1-5a-stok-paketi`):** stok paketi 1 yazıldı ([STOK-DEFTERI.md](../STOK-DEFTERI.md) §8–§10; keşif
 > `stok-sayim-kasim-kesif.md` §3.3, §4.2, §6). Tasarıma ekler ve kararlar: (1) ortalama birim maliyet eldeki katmanların miktar
 > ağırlıklı ortalaması, **yalnız gösterim** (çıkış FIFO, §5); (2) eksik sayımda başlatma iletisi kalem sayısını söyler ve yönetici

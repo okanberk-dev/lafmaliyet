@@ -26,6 +26,7 @@ import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
+import { kurus } from "@/lib/money";
 
 /*
  * Geç kasa raporunun okuyucuları (docs/KASA-RAPORU.md › Geç rapor; plan docs/planlar/personel-yetki.md §2.6). Personelin
@@ -328,7 +329,7 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
     const read = okcReadFigures(photos.readings);
     const sameRead = read !== null && zNoNumber(read.zNo) !== null && zNoNumber(read.zNo) === zNoNumber(fields.okcZNo) && read.total !== null && fields.okcTotal != null && Math.abs(read.total - fields.okcTotal) <= 0.01;
     const okcChain = okcLateChain({ zNo: fields.okcZNo, total: fields.okcTotal, cumTotal: sameRead ? read.cumTotal : null }, okcPrev, okcNext);
-    const carry = Math.round((fields.countedCash - fields.handedOver) * 100) / 100;
+    const carry = kurus(fields.countedCash - fields.handedOver);
     const prevCheck = chain.prev ? carryCheck(date, fields.openingCash, { date: chain.prev.date, amount: chain.prev.carry }) : null;
     const nextCheck = chain.next ? carryCheck(chain.next.date, chain.next.openingCash, { date, amount: carry }) : null;
     // Aynı aralıkta (önceki kayıtlı rapordan bu yana; önceki halka bekleyen geç rapor olsa da) daha eski bekleyen gün:

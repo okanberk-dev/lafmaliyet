@@ -1,5 +1,5 @@
 // Sayfa başlığı ve bir ekran bir ad (docs/planlar/ux-sade.md §3.6-§3.8): bağlam satırı ağaçtan türer ve telefonda gizli,
-// başlıkta "Excel: …" yok, her başlık adresini verir; kenar çubuğu, H1, sekme başlığı ve paletin adı aynı; paletin kare
+// başlıkta eski tablo adı yok, her başlık adresini verir; kenar çubuğu, H1, sekme başlığı ve paletin adı aynı; paletin kare
 // adresli kayıtları var olan bir çapaya iner; §8'in yeni açıklamaları tek cümle, en çok 100 harf (Bölüm 3), eski uzun
 // metin "Nasıl çalışır?" ⓘ'sinde (`more`).
 // Çalıştırma: npx tsx --test tests/sayfa-basligi.test.ts
@@ -28,7 +28,7 @@ function panelFiles(): string[] {
   return out;
 }
 
-test("başlıkta elle bağlam ve Excel yok: eyebrow ve excel prop'ları kalktı, bağlam satırı ağaçtan ve telefonda gizli", () => {
+test("başlıkta elle bağlam ve eski tablo adı yok: eyebrow ve excel prop'ları kalktı, bağlam satırı ağaçtan ve telefonda gizli", () => {
   for (const f of panelFiles()) {
     const src = read(f);
     assert.doesNotMatch(src, /\beyebrow=/, f);

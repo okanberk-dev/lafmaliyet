@@ -1,5 +1,4 @@
-// Ay sonu tahmini kartı gerçek Postgres'te ve gerçek sayfalarla (docs/planlar/ay-sonu-tahmini.md §15.3 zil ve hedef hariç,
-// §15.4; kullanıcı belgesi docs/AY-SONU-TAHMINI.md). Saat süren ayın 21'ine sabitlenir (mock.timers, yalnız Date). Tohum:
+// Ay sonu tahmini kartı gerçek Postgres'te ve gerçek sayfalarla (docs/planlar/ay-sonu-tahmini.md §15.3, §15.4, §9 hedef kâr; kullanıcı belgesi docs/AY-SONU-TAHMINI.md). Saat süren ayın 21'ine sabitlenir (mock.timers, yalnız Date). Tohum:
 // iki fiziksel şube (Tuzla eski, Marina yeni açılmış), son 8 haftanın kasa raporları, kapalı günler (special_days'e
 // doğrudan; biri geçmiş, biri ileri tarihli), sabit giderler (biri işletme geneli), bir çalışan, bir "her ay girilir"
 // kategori. Denetlenen:
@@ -10,6 +9,8 @@
 // - Kapalı gün okuması Özel günler ekranından değil tablodan; online kanalda iki ekranda da kart yok.
 // - Roller: muhasebeci Gelir-gider'de kartı görür (kişi adı, kişisel ücret ve "Hedef kâr" yok), Genel bakış'a giremez; müdür
 //   iki ekrana da giremez.
+// - Hedef kâr (§9): yönetici kapsam başına kaydeder ve kaldırır (işlem geçmişine satır), kart kapsamın hedefini okur;
+//   muhasebeci ve müdür reddedilir, bilinmeyen şube ve geçersiz tutar reddedilir; Ayarlar'ın genel kaydı anahtara dokunmaz.
 // Bütün tutarlar ve adlar uydurmadır.
 //
 // AY_SONU_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test kendi geçici
@@ -101,6 +102,7 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
   let PnlPage: typeof import("../src/app/panel/gelir-gider/page").default;
   let DashboardPage: typeof import("../src/app/panel/page").default;
   let AySonuCard: typeof import("../src/app/panel/ay-sonu-card").AySonuCard;
+  let saveProfitTarget: typeof import("../src/server/actions/ay-sonu").saveProfitTarget;
   let jar = new Jar();
   const ids = { ali: 0, zeynep: 0, mert: 0 };
 
@@ -189,6 +191,7 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
     PnlPage = (await import("../src/app/panel/gelir-gider/page")).default;
     DashboardPage = (await import("../src/app/panel/page")).default;
     AySonuCard = (await import("../src/app/panel/ay-sonu-card")).AySonuCard;
+    saveProfitTarget = (await import("../src/server/actions/ay-sonu")).saveProfitTarget;
   });
 
   after(async () => {
@@ -302,7 +305,55 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
     const payload = JSON.stringify(card.data) + html;
     for (const v of ["Nevra", "Uydurmaca", "33.333", "33333"]) assert.ok(!payload.includes(v), `${v} kartta`);
     assert.doesNotMatch(html, /Hedef kâr/);
+    assert.equal(findProps<{ actions?: unknown }>(tree, isCard)?.actions ?? null, null, "muhasebeciye Hedef kâr düğmesi yok");
     await assert.rejects(genelBakis(ALL_BRANCHES), /NEXT_REDIRECT/);
+  });
+
+  test("hedef kâr: yönetici kapsam başına kaydeder ve kaldırır; kart kapsamın hedefini okur; öbür roller ve geçersiz girdi reddedilir", async () => {
+    const stored = async () => (await db.select().from(s.settings).where(eq(s.settings.key, "aySonuHedef")))[0]?.value ?? null;
+    const denied = async (input: { scope: string; amount: number | null }) => {
+      const r = await saveProfitTarget(input).catch((e: unknown) => e);
+      assert.ok(!(r && typeof r === "object" && "ok" in r && r.ok === true), `reddedilmeli: ${JSON.stringify(input)}`);
+    };
+    await signIn("ali");
+    // Genel bakış'ta yöneticiye düğme var, hedef yokken satır yok
+    const before = findProps<{ data: AySonu; actions?: { props: { id: string; name: string; amount: number | null } } }>(await genelBakis("tuzla"), isCard)!;
+    assert.deepEqual(before.actions?.props, { id: "tuzla", name: "Tuzla", amount: null });
+    assert.equal(before.data.target, null);
+
+    assert.deepEqual(await saveProfitTarget({ scope: "tuzla", amount: 40_000 }), { ok: true, data: null });
+    assert.deepEqual(await saveProfitTarget({ scope: ALL_BRANCHES, amount: 60_000 }), { ok: true, data: null });
+    assert.deepEqual(await stored(), { tuzla: 40_000, [ALL_BRANCHES]: 60_000 });
+    const tuzla = findProps<{ data: AySonu; actions?: { props: { amount: number | null } } }>(await gelirGider("tuzla"), isCard)!;
+    assert.equal(tuzla.data.target?.amount, 40_000, "şubenin kendi hedefi");
+    assert.equal(tuzla.actions?.props.amount, 40_000);
+    assert.equal(findProps<{ data: AySonu }>(await gelirGider(ALL_BRANCHES), isCard)!.data.target?.amount, 60_000, "Tümü'nün hedefi şubelerin toplamı değil");
+    assert.equal(findProps<{ data: AySonu }>(await gelirGider("marina"), isCard)!.data.target, null, "Marina'nın hedefi yok");
+    const html = renderToStaticMarkup(createElement(AySonuCard, { data: tuzla.data, role: "admin", place: "gelir-gider" })).replace(/ /g, " ");
+    assert.ok(html.includes(`Hedef kâr ${tl(40_000).replace(/ /g, " ")} için günde en az`), "kartın hedef satırı");
+    const log = await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Hedef kâr"));
+    assert.deepEqual(log.map((l) => l.detail?.replace(/ /g, " ")).sort(), [`Tuzla: yok → ${tl(40_000)}`, `Tümü: yok → ${tl(60_000)}`].map((x) => x.replace(/ /g, " ")).sort());
+    assert.equal(log.find((l) => l.detail?.startsWith("Tuzla"))?.branchId, "tuzla");
+
+    // Geçersiz girdi: tutar sıfır ya da eksi, bilinmeyen şube, online kanal
+    await denied({ scope: "tuzla", amount: 0 });
+    await denied({ scope: "tuzla", amount: -5 });
+    await denied({ scope: "yok-boyle-sube", amount: 10_000 });
+    await denied({ scope: "online", amount: 10_000 });
+    // Muhasebeci ve müdür: yazamaz, değer değişmez
+    await signIn("zeynep");
+    await denied({ scope: ALL_BRANCHES, amount: 1 });
+    await signIn("mert");
+    await denied({ scope: "tuzla", amount: 1 });
+    assert.deepEqual(await stored(), { tuzla: 40_000, [ALL_BRANCHES]: 60_000 });
+
+    // Kaldırma: yalnız o kapsam; son kapsam kalkınca satır silinir
+    await signIn("ali");
+    assert.deepEqual(await saveProfitTarget({ scope: "tuzla", amount: null }), { ok: true, data: null });
+    assert.deepEqual(await stored(), { [ALL_BRANCHES]: 60_000 });
+    assert.deepEqual(await saveProfitTarget({ scope: ALL_BRANCHES, amount: null }), { ok: true, data: null });
+    assert.equal(await stored(), null);
+    assert.equal(findProps<{ data: AySonu }>(await gelirGider("tuzla"), isCard)!.data.target, null);
   });
 
   test("müdür: Gelir-gider'e ve Genel bakış'a giremez (kart hiçbir yoldan gitmez)", async () => {

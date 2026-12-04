@@ -156,13 +156,13 @@ test("Faturalar süzgeci: 'Şubesi seçilmemiş' durumu ve sayacı", () => {
 
 // ---------------------------------------------------------------- Gelir-gider: şubenin faturası şubenin giderinde
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-const excel: Dataset = datasetFromSeed(data);
+const baslangic: Dataset = datasetFromSeed(data);
 const sarf: ExpenseCategory = { id: 1, name: "Sarf malzemesi", section: "genel", panelGroup: "diger", invoiceCategory: "Hizmet", monthly: false, active: true, sortOrder: 1 };
 const invoice = (id: number, amount: number, branch: string | null, companyWide = false): Invoice =>
   ({ id, date: "2026-11-15", supplier: `T${id}`, description: null, invoiceNo: null, category: "Hizmet", amount, discount: 0, payable: amount * 1.2, vat: amount * 0.2, unpaid: false, note: null, branchId: branch, companyWide }) as Invoice;
 const invoices = [invoice(1, 1_000, "tuzla"), invoice(2, 3_000, "marina"), invoice(3, 500, null, true)];
 const m = (month: string, posRevenue: number): Month => ({ month, openDays: 30, posRevenue, discounts: 0, offRevenue: 0, note: null });
-const common: Dataset = { ...excel, currentMonth: "2027-01", salesLines: [], stockCounts: [], expenseCategories: [sarf], expenseEntries: [], pnlEntries: [], staff: [], fixedExpenses: [], months: [] };
+const common: Dataset = { ...baslangic, currentMonth: "2027-01", salesLines: [], stockCounts: [], expenseCategories: [sarf], expenseEntries: [], pnlEntries: [], staff: [], fixedExpenses: [], months: [] };
 
 test("Gelir-gider: şubenin faturası şubenin giderinde, işletme geneli bilgi satırında; Tümü kırılımı şube sütununa yazar, toplam aynı", () => {
   const allMonths = [{ ...m("2026-11", 300_000), byBranch: { tuzla: m("2026-11", 200_000), marina: m("2026-11", 100_000) } }];
@@ -183,7 +183,7 @@ test("Gelir-gider: şubenin faturası şubenin giderinde, işletme geneli bilgi 
   // Marina: kendi faturası kârında, işletme geneli bilgi satırında
   assert.equal(marina.cells.get("expense:1")!.value, 3_000);
   close(marina.shared.parts.find((p) => p.key === "expense:1")!.amount, 500, "Marina'nın bilgi satırı");
-  // Şube kayıtları olmayan veri (Excel, eski testler): fatura işletme geneli kalır (önceki kural)
+  // Şube kayıtları olmayan veri (başlangıç verisi, eski testler): fatura işletme geneli kalır (önceki kural)
   const legacy = createModel({ ...common, invoices: invoices.map((i) => ({ ...i, branchId: undefined, companyWide: undefined })), months: allMonths }).pnlMonth("2026-11");
   assert.equal(legacy.cells.get("expense:1")!.value, 4_500);
   assert.equal(legacy.byBranch.tuzla ?? 0, 0);

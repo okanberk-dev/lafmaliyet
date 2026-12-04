@@ -1,3 +1,4 @@
+import { kurus } from "./money";
 /**
  * Günün cirosu: Z toplamından ödenmez / ikramı ayırma kuralı (saf; tests/odenmez-ciro.test.ts).
  *
@@ -48,10 +49,9 @@ export interface DayRevenue {
   included: boolean;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Ödemelerin toplamı hedefi tutuyor mu (1 TL'den küçük fark) */
-const fits = (payments: number, target: number) => Math.abs(r2(payments - target)) < REVENUE_TOLERANCE;
+const fits = (payments: number, target: number) => Math.abs(kurus(payments - target)) < REVENUE_TOLERANCE;
 
 /**
  * Günün cirosu ve Z toplamından düşülen ödenmez. Ödenmez girilmemiş (null) ya da 1 TL'den küçükse, ödeme dökümü
@@ -59,9 +59,9 @@ const fits = (payments: number, target: number) => Math.abs(r2(payments - target
  */
 export function dayRevenue(r: DayRevenueInput): DayRevenue {
   const off = r.offRevenue === null ? 0 : Math.max(0, r.offRevenue);
-  const none = { revenue: r2(r.zTotal), offInZTotal: 0, included: false };
+  const none = { revenue: kurus(r.zTotal), offInZTotal: 0, included: false };
   if (off < REVENUE_TOLERANCE || r.payments === null) return none;
   // Döküm Z toplamını tutuyorsa ödenmez dışarıdadır; yalnız "Z toplamı − ödenmez"i tutuyorsa içindedir
   if (fits(r.payments, r.zTotal) || !fits(r.payments, r.zTotal - off)) return none;
-  return { revenue: r2(r.zTotal - off), offInZTotal: r2(off), included: true };
+  return { revenue: kurus(r.zTotal - off), offInZTotal: kurus(off), included: true };
 }

@@ -1,5 +1,5 @@
 // Aylık harcamalar (reklam, influencer, fatura dışı): gelir-gider, mal maliyeti, "Para nereye gitti" ve Bu ayın
-// işleri. Excel verisinin (Temmuz–Ekim 2026) üzerine kategori ve kayıt eklenir; Excel'in kendi rakamları değişmez.
+// işleri. Başlangıç verisinin (Temmuz–Ekim 2026) üzerine kategori ve kayıt eklenir; başlangıç rakamları değişmez.
 // Çalıştırma: npx tsx --test tests/aylik-harcamalar.test.ts
 
 import assert from "node:assert/strict";
@@ -38,7 +38,7 @@ const CATS = [
 const ENTRIES = [entry(1, 1, "2026-09-05", 40_000), entry(2, 1, "2026-09-20", 25_000), entry(3, 2, "2026-09-12", 1_500), entry(4, 1, "2026-10-02", 10_000)];
 const withExpenses = (extra: Partial<Dataset> = {}) => createModel({ ...base, expenseCategories: CATS, expenseEntries: ENTRIES, ...extra });
 
-test("harcamalar: kategori satırı kendi bölümünde, mal kategorisi mal alımında; Excel rakamları değişmez", () => {
+test("harcamalar: kategori satırı kendi bölümünde, mal kategorisi mal alımında; başlangıç rakamları değişmez", () => {
   const before = createModel(base).pnlMonth(M);
   const model = withExpenses();
   const pm = model.pnlMonth(M);
@@ -48,7 +48,7 @@ test("harcamalar: kategori satırı kendi bölümünde, mal kategorisi mal alım
   assert.ok(Math.abs(pm.purchases - before.purchases - 1_500) < 1e-6);
   assert.ok(Math.abs(pm.cogs - before.cogs - 1_500) < 1e-6);
   assert.ok(Math.abs(before.profit - pm.profit - (pm.expenses - before.expenses)) < 1e-6);
-  // Kategori yokken sonuç tıpatıp aynı (Excel uyumu)
+  // Kategori yokken sonuç tıpatıp aynı (başlangıç rakamlarıyla uyum)
   assert.equal(createModel({ ...base, expenseCategories: [], expenseEntries: [] }).pnlMonth(M).profit, before.profit);
   // Satırlar: etkin kategoriler bölümlerinde; boş pasif kategori yok
   const rows = model.pnlRowDefs([M]);

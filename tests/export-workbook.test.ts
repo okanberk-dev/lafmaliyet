@@ -1,5 +1,5 @@
-// "Excel'e aktar" dosyası: Excel çalışma kitabının sekmeleri, düzeni ve Eylül 2026 rakamlarıyla aynı mı?
-// Beklenen değerler Excel'in kendi hücrelerinden (golden.json ve "L'Affogato – Maliyet & Kârlılık.xlsx").
+// Dışa aktarılan çalışma kitabı (.xlsx): sekmeleri, düzeni ve Eylül 2026 rakamları altın değerlerle aynı mı?
+// Beklenen değerler tests/golden.json'dan (düzen sözleşmesi: docs/YEDEK.md § 12).
 // Çalıştırma: npm test (ya da npx tsx --test tests/export-workbook.test.ts)
 
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslan
 const golden = JSON.parse(readFileSync(join(root, "tests/golden.json"), "utf8"));
 const NOW = new Date("2026-10-20T10:00:00Z");
 
-/** Excel'in verisi ve varsayımı: bütün satışa tek KDV oranı (karaoke dahil %10; panelin hizmet ayrımı calc.test.ts'te) */
+/** Başlangıç verisi ve eski tablonun varsayımı: bütün satışa tek KDV oranı (karaoke dahil %10; panelin hizmet ayrımı calc.test.ts'te) */
 function dataset(): Dataset {
   const ds = datasetFromSeed(data);
   ds.currentMonth = "2026-10";
@@ -66,7 +66,7 @@ const sheet = (name: string) => {
   return ws!;
 };
 
-test("Sekmeler Excel çalışma kitabının sırasında; seçili ay adlarda", () => {
+test("Sekmeler sözleşmedeki sırada; seçili ay adlarda", () => {
   assert.deepEqual(
     wb.worksheets.map((w) => w.name),
     [
@@ -91,7 +91,7 @@ test("Sekmeler Excel çalışma kitabının sırasında; seçili ay adlarda", ()
       "Alım Miktarları",
     ],
   );
-  for (const w of wb.worksheets) assert.ok(w.name.length <= 31, `Excel sekme adı 31 karakteri geçemez: ${w.name}`);
+  for (const w of wb.worksheets) assert.ok(w.name.length <= 31, `sekme adı 31 karakteri geçemez: ${w.name}`);
   // Dosya Özet'te açılır; yedek sekmeleri gri
   assert.equal(wb.views[0].activeTab, 1);
   assert.equal((sheet("Özet").views[0] as { tabSelected?: boolean }).tabSelected, true);
@@ -101,7 +101,7 @@ test("Sekmeler Excel çalışma kitabının sırasında; seçili ay adlarda", ()
   assert.equal(sheet("Özet").properties.tabColor, undefined);
 });
 
-test("Nasıl Okunur (Excel 'Nasıl Kullanılır'): her sekmeye bağlantı ve bir satırlık açıklama", () => {
+test("Nasıl Okunur: her sekmeye bağlantı ve bir satırlık açıklama", () => {
   const ws = sheet(GUIDE_SHEET);
   const links = new Map<string, string>();
   ws.eachRow((r) => {
@@ -122,30 +122,30 @@ test("Nasıl Okunur (Excel 'Nasıl Kullanılır'): her sekmeye bağlantı ve bir
   assert.match(String(rowOf(ws, "KDV").getCell(2).value), /%10/);
 });
 
-test("Özet = Excel Panel: para nereye gitti, Kira/Personel/Reklam/Diğer, net kâr, en kârlı ürün, kategoriler", () => {
+test("Özet: para nereye gitti, Kira/Personel/Reklam/Diğer, net kâr, en kârlı ürün, kategoriler", () => {
   const ws = sheet("Özet");
   const g = golden.panel;
   closePara(val(rowOf(ws, "Satışlar (net ciro)").getCell(2)), g.netSales, "net satış");
   closePara(val(rowOf(ws, "– İndirimler").getCell(2)), g.discounts, "indirim");
   closePara(val(rowOf(ws, "– Malzeme + ambalaj").getCell(2)), g.material, "malzeme");
   closePara(val(rowOf(ws, "– Kart / POS komisyonu").getCell(2)), g.commission, "komisyon");
-  closePara(val(rowOf(ws, "– Kira").getCell(2)), g.rent, "kira (B9)");
-  closePara(val(rowOf(ws, "– Personel").getCell(2)), g.personnel, "personel (B10)");
-  closePara(val(rowOf(ws, "– Reklam").getCell(2)), g.advertising, "reklam (B11)");
-  closePara(val(rowOf(ws, "– Diğer sabit giderler").getCell(2)), g.otherFixed, "diğer (B12)");
-  closePara(val(rowOf(ws, "EYLÜL NET KÂR / ZARAR").getCell(2)), g.netProfit, "net kâr (B13)");
-  closePara(val(rowOf(ws, "Olağan bir ayda günlük başabaş").getCell(2)), g.breakEvenDaily, "başabaş (B16)");
-  closePara(val(rowOf(ws, "Eylül günlük ortalama ciro").getCell(2)), g.dailyAvg, "günlük ortalama (B17)");
-  closeGoreli(val(rowOf(ws, "Reçeteye göre maliyet oranı").getCell(2)), g.recipeCostRatio, "reçete oranı (B22)");
-  closeGoreli(val(rowOf(ws, "Faturaya göre maliyet oranı").getCell(2)), g.invoiceCostRatio, "fatura oranı (B23)");
+  closePara(val(rowOf(ws, "– Kira").getCell(2)), g.rent, "kira");
+  closePara(val(rowOf(ws, "– Personel").getCell(2)), g.personnel, "personel");
+  closePara(val(rowOf(ws, "– Reklam").getCell(2)), g.advertising, "reklam");
+  closePara(val(rowOf(ws, "– Diğer sabit giderler").getCell(2)), g.otherFixed, "diğer sabit giderler");
+  closePara(val(rowOf(ws, "EYLÜL NET KÂR / ZARAR").getCell(2)), g.netProfit, "net kâr");
+  closePara(val(rowOf(ws, "Olağan bir ayda günlük başabaş").getCell(2)), g.breakEvenDaily, "başabaş");
+  closePara(val(rowOf(ws, "Eylül günlük ortalama ciro").getCell(2)), g.dailyAvg, "günlük ortalama");
+  closeGoreli(val(rowOf(ws, "Reçeteye göre maliyet oranı").getCell(2)), g.recipeCostRatio, "reçete oranı");
+  closeGoreli(val(rowOf(ws, "Faturaya göre maliyet oranı").getCell(2)), g.invoiceCostRatio, "fatura oranı");
   assert.equal(val(rowOf(ws, "Eylül ayında en çok kâr getiren ürün").getCell(2)), "L'Affogato (L)");
   assert.equal(val(rowOf(ws, "Fiyatı gözden geçirilmesi").getCell(2)), g.lowProfitCount);
-  // Excel B18: süren ayın (Ekim, 16 gün) günlük ortalaması, Eylül dosyasında da. Excel B19'un "ciro ÷ gün × ayın günü ×
+  // Süren ayın (Ekim, 16 gün) günlük ortalaması, Eylül dosyasında da. "ciro ÷ gün × ayın günü ×
   // brüt kâr oranı − standart sabit gider" tahmini kaldırıldı: süren ayın tahmini Ay sonu tahmini kartıyla aynı hesaptan
   // (aySonuLines; tests/ay-sonu-kart.test.ts)
   closePara(val(rowOf(ws, "Ekim günlük ortalama ciro (1–16 Ekim").getCell(2)), 293909 / 16, "Ekim günlük ortalama");
   assert.throws(() => rowOf(ws, "Ekim tahmini net kâr / zarar"), "eski tahmin satırı yok");
-  // Excel D4:H17 kategori tablosu sağda
+  // Kategori tablosu sağda
   const cats = Object.entries(golden.categories as Record<string, { count: number; avgMargin: number; avgUnitProfit: number; avgCostRatio: number }>);
   assert.equal(ws.getCell("D1").value, "Kategori");
   for (const [name, gc] of cats) {
@@ -158,10 +158,10 @@ test("Özet = Excel Panel: para nereye gitti, Kira/Personel/Reklam/Diğer, net k
   assert.match(String(ws.getCell("I1").value), /Satış \(adet\) · Eylül 2026/);
 });
 
-test("Gelir-Gider: Excel bölüm başlıkları, C2'de dondurma ve '2026 YILI' sütunu (Excel P sütunu)", () => {
+test("Gelir-Gider: bölüm başlıkları, C2'de dondurma ve '2026 YILI' sütunu", () => {
   const ws = sheet("Gelir-Gider 2026");
   const view = ws.views[0] as { state: string; xSplit: number; ySplit: number };
-  assert.deepEqual([view.state, view.xSplit, view.ySplit], ["frozen", 2, 1], "Excel gibi C2'de dondurulur");
+  assert.deepEqual([view.state, view.xSplit, view.ySplit], ["frozen", 2, 1], "C2'de dondurulur");
   assert.equal(ws.getCell("O1").value, "2026 YILI");
   const sections: string[] = [];
   ws.eachRow((r) => {
@@ -170,25 +170,25 @@ test("Gelir-Gider: Excel bölüm başlıkları, C2'de dondurma ve '2026 YILI' s�
   });
   assert.deepEqual(sections, ["MAL ALIŞLARI", "DEVİRLER", "PERSONEL GİDERLERİ", "FATURALAR", "KİRA", "İŞLETME GENEL GİDERLERİ", "KOMİSYON GİDERLERİ", "TOPLAMLAR", "MALİYET", "ORANLAR"]);
   const yearOf = (label: string) => val(rowOf(ws, label, 2).getCell(15));
-  // Excel Genel Maliyet P sütunu (=SUM(D:O) ve yıllık oranlar)
-  closePara(yearOf("AYLIK MAL ALIMI TOPLAMI"), 492983.18, "P17");
-  closePara(yearOf("PERSONEL MAAŞ (net)"), 195483.871, "P24");
-  closePara(yearOf("PERSONEL GİDERLERİ TOPLAMI"), 378738.1404, "P30");
-  closePara(yearOf("FATURA GİDERLERİ TOPLAMI"), 57016.12903, "P38");
-  closePara(yearOf("KİRA GİDERLERİ TOPLAMI"), 522378.5161, "P43");
-  closePara(yearOf("İŞLETME GENEL GİDERLERİ TOPLAMI"), 273550.8978, "P52");
-  closePara(yearOf("KOMİSYON GİDERLERİ TOPLAMI"), 31877.6916, "P58");
-  closePara(yearOf("GİDERLER GENEL TOPLAMI"), 1756544.555, "P66");
-  closePara(yearOf("AYLIK CİRO (KDV dahil"), 1397194, "P68");
-  closePara(yearOf("AYLIK CİRO (KDV hariç)"), 1270176.364, "P69");
-  closePara(yearOf("KÂR / ZARAR"), -486368.1914, "P71");
-  closeGoreli(yearOf("MALİYET ORANI (tüm giderler"), 1.382913905, "P72");
-  closeGoreli(yearOf("MAL MALİYETİ"), 0.3881218342, "P74");
-  closeGoreli(yearOf("KÂR"), -0.382913905, "P81");
-  // Stok devirleri bir andaki değerdir: yıl toplamı boş (Excel P19 / P21)
+  // Yıl sütunu (aylık sütunların toplamı ve yıllık oranlar)
+  closePara(yearOf("AYLIK MAL ALIMI TOPLAMI"), 492983.18, "aylık mal alımı toplamı (yıl)");
+  closePara(yearOf("PERSONEL MAAŞ (net)"), 195483.871, "personel maaş (yıl)");
+  closePara(yearOf("PERSONEL GİDERLERİ TOPLAMI"), 378738.1404, "personel giderleri toplamı (yıl)");
+  closePara(yearOf("FATURA GİDERLERİ TOPLAMI"), 57016.12903, "fatura giderleri toplamı (yıl)");
+  closePara(yearOf("KİRA GİDERLERİ TOPLAMI"), 522378.5161, "kira giderleri toplamı (yıl)");
+  closePara(yearOf("İŞLETME GENEL GİDERLERİ TOPLAMI"), 273550.8978, "işletme genel giderleri toplamı (yıl)");
+  closePara(yearOf("KOMİSYON GİDERLERİ TOPLAMI"), 31877.6916, "komisyon giderleri toplamı (yıl)");
+  closePara(yearOf("GİDERLER GENEL TOPLAMI"), 1756544.555, "giderler genel toplamı (yıl)");
+  closePara(yearOf("AYLIK CİRO (KDV dahil"), 1397194, "aylık ciro KDV dahil (yıl)");
+  closePara(yearOf("AYLIK CİRO (KDV hariç)"), 1270176.364, "aylık ciro KDV hariç (yıl)");
+  closePara(yearOf("KÂR / ZARAR"), -486368.1914, "kâr / zarar (yıl)");
+  closeGoreli(yearOf("MALİYET ORANI (tüm giderler"), 1.382913905, "maliyet oranı (yıl)");
+  closeGoreli(yearOf("MAL MALİYETİ"), 0.3881218342, "mal maliyeti oranı (yıl)");
+  closeGoreli(yearOf("KÂR"), -0.382913905, "kâr oranı (yıl)");
+  // Stok devirleri bir andaki değerdir: yıl toplamı boş
   assert.equal(yearOf("ÖNCEKİ AYDAN DEVİR"), null);
   assert.equal(yearOf("SONRAKİ AYA DEVREDEN MAL"), null);
-  // Eylül sütunu (K) Excel L sütunu
+  // Eylül sütunu (K)
   closePara(val(rowOf(ws, "KÂR / ZARAR", 2).getCell(11)), golden.pnl["2026-09"].profit, "Eylül kâr/zarar");
   // Tedarikçi satırı ne sattığını taşır: "KALDİ (kahve, …)"
   assert.match(String(rowOf(ws, "KALDİ", 2).getCell(2).value), /^KALDİ \(.+\)$/);
@@ -209,13 +209,13 @@ test("pnlYearTotal: tutarlar toplanır, devirler toplanmaz, oran = yıllık pay 
   assert.equal(pnlYearTotal(model, empty, "ratio:profit"), null);
 });
 
-test("Satış: Excel C4:C8 özet bloğu, Durum ve Not sütunları, TOPLAM", () => {
+test("Satış: üstte özet bloğu, Durum ve Not sütunları, TOPLAM", () => {
   const ws = sheet("Satış Eylül 2026");
-  closePara(val(rowOf(ws, "POS toplam ciro").getCell(3)), 429698, "POS ciro (C4)");
-  closePara(val(rowOf(ws, "Ciro dışı").getCell(3)), 18815, "ödenmez (C5)");
-  closePara(val(rowOf(ws, "Yönetici indirimleri").getCell(3)), 11997, "indirim (C8)");
+  closePara(val(rowOf(ws, "POS toplam ciro").getCell(3)), 429698, "POS ciro");
+  closePara(val(rowOf(ws, "Ciro dışı").getCell(3)), 18815, "ödenmez");
+  closePara(val(rowOf(ws, "Yönetici indirimleri").getCell(3)), 11997, "yönetici indirimi");
   closeGoreli(val(rowOf(ws, "Açık gün").getCell(3)), 30, "açık gün");
-  closeGoreli(val(rowOf(ws, "Eşleşen ürünlerin ortalama maliyet oranı").getCell(3)), golden.salesTotals.avgCostRatio, "ortalama maliyet oranı (C7)");
+  closeGoreli(val(rowOf(ws, "Eşleşen ürünlerin ortalama maliyet oranı").getCell(3)), golden.salesTotals.avgCostRatio, "ortalama maliyet oranı");
   closePara(val(rowOf(ws, "Liste – indirim – POS").getCell(3)), golden.consistency.salesDiff, "liste − indirim − POS");
   const head = rowOf(ws, "POS ürün adı");
   assert.equal(head.getCell(11).value, "Durum");
@@ -232,7 +232,7 @@ test("Satış: Excel C4:C8 özet bloğu, Durum ve Not sütunları, TOPLAM", () =
   closePara(val(tot.getCell(9)), golden.salesTotals.grossProfit, "brüt kâr");
 });
 
-test("Faturalar: Tarih gerçek tarih (UTC gece yarısı), Ay sütunu, Net/KDV formülleri; Aylık Alımlar = Excel L:Q bloğu", () => {
+test("Faturalar: Tarih gerçek tarih (UTC gece yarısı), Ay sütunu, Net/KDV formülleri; Aylık Alımlar ay sütunları", () => {
   const ws = sheet("Faturalar");
   const head = ws.getRow(1);
   const colOf = (name: string) => {
@@ -271,7 +271,7 @@ test("Faturalar: Tarih gerçek tarih (UTC gece yarısı), Ay sütunu, Net/KDV fo
   months.forEach((m, j) =>
     closePara(Number(val(rowOf(al, "Diğer").getCell(2 + j))) + Number(val(rowOf(al, "Komisyon").getCell(2 + j))), golden.invoiceSummary["Diğer"][m], `Diğer + Komisyon ${m}`),
   );
-  // Excel gibi boş kategoriler de listelenir; listede olmayan eski kategori sona eklenir
+  // Boş kategoriler de listelenir; listede olmayan eski kategori sona eklenir
   assert.deepEqual(invoiceCategories([{ category: "Eski kategori" }]).slice(-2), ["Diğer", "Eski kategori"]);
 });
 
@@ -282,7 +282,7 @@ test("excelDate: Türkiye saatinde de seri sayı tam gün (kesirsiz)", () => {
   assert.equal(excelDate("2026-09").getTime(), Date.UTC(2026, 8, 1));
 });
 
-test("Personel: TOPLAM satırı ve Oranlar bloğu (Excel Personel B4:B7, satır 12)", () => {
+test("Personel: TOPLAM satırı ve SGK oranları bloğu", () => {
   const ws = sheet("Personel");
   const t = rowOf(ws, "TOPLAM");
   closePara(val(t.getCell(2)), 60000, "net");
@@ -291,14 +291,14 @@ test("Personel: TOPLAM satırı ve Oranlar bloğu (Excel Personel B4:B7, satır 
   closePara(val(t.getCell(5)), 11117.64706, "işveren SGK");
   closePara(val(t.getCell(6)), 1411.764706, "işveren işsizlik");
   closePara(val(t.getCell(7)), 0, "yemek / yol");
-  // Yemek kartı ve part-time ücreti sütunları (Faz 5): Excel'in verisinde ikisi de yok
+  // Yemek kartı ve part-time ücreti sütunları (Faz 5): başlangıç verisinde ikisi de yok
   closePara(val(t.getCell(8)), 0, "yemek kartı");
   closePara(val(t.getCell(9)), 0, "part-time ücreti");
   closePara(val(t.getCell(10)), 83117.64706, "toplam işveren maliyeti");
-  closeGoreli(val(rowOf(ws, "İşçi SGK primi payı").getCell(2)), 0.14, "B4");
-  closeGoreli(val(rowOf(ws, "İşçi işsizlik sigortası payı").getCell(2)), 0.01, "B5");
-  closeGoreli(val(rowOf(ws, "İşveren SGK primi").getCell(2)), 0.1575, "B6");
-  closeGoreli(val(rowOf(ws, "İşveren işsizlik sigortası payı").getCell(2)), 0.02, "B7");
+  closeGoreli(val(rowOf(ws, "İşçi SGK primi payı").getCell(2)), 0.14, "işçi SGK primi payı");
+  closeGoreli(val(rowOf(ws, "İşçi işsizlik sigortası payı").getCell(2)), 0.01, "işçi işsizlik sigortası payı");
+  closeGoreli(val(rowOf(ws, "İşveren SGK primi").getCell(2)), 0.1575, "işveren SGK primi");
+  closeGoreli(val(rowOf(ws, "İşveren işsizlik sigortası payı").getCell(2)), 0.02, "işveren işsizlik sigortası payı");
   const ay = sheet("Ayarlar");
   for (const k of ["İşçi SGK primi payı", "İşçi işsizlik sigortası payı", "İşveren SGK primi", "İşveren işsizlik sigortası payı"]) {
     assert.equal(rowOf(ay, k).getCell(2).numFmt, "0.00%", `Ayarlar: ${k}`);
@@ -307,23 +307,23 @@ test("Personel: TOPLAM satırı ve Oranlar bloğu (Excel Personel B4:B7, satır 
 
 test("Sabit Giderler: TOPLAM = SabitGiderToplam, tek seferlik yatırımlar ayrı blokta", () => {
   const ws = sheet("Sabit Giderler");
-  closePara(val(rowOf(ws, "TOPLAM").getCell(5)), golden.fixedTotal, "SabitGiderToplam (B22)");
+  closePara(val(rowOf(ws, "TOPLAM").getCell(5)), golden.fixedTotal, "sabit gider toplamı");
   rowOf(ws, "Tek seferlik yatırımlar (bilgi amaçlı, aylık gidere dahil değil)");
   closePara(val(rowOf(ws, "Dekorasyon & ekipman").getCell(3)), 948680, "XND yatırımı");
   closePara(val(rowOf(ws, "YATIRIM TOPLAMI").getCell(3)), 1036607, "yatırım toplamı");
 });
 
-test("Tutarlılık: satış kaynakları (B5:B11), reçete ↔ fatura toplam farkı (F45) ve bulgular", () => {
+test("Tutarlılık: satış kaynakları, reçete ↔ fatura toplam farkı ve bulgular", () => {
   const ws = sheet("Tutarlılık Eylül 2026");
-  closePara(val(rowOf(ws, "Ürün listesi toplamı").getCell(2)), 441955, "B5");
-  closePara(val(rowOf(ws, "– Yönetici indirimleri").getCell(2)), -11997, "B6");
-  closePara(val(rowOf(ws, "Hesaplanan ciro").getCell(2)), 429958, "B7");
-  closePara(val(rowOf(ws, "POS ciro raporu").getCell(2)), 429698, "B8");
+  closePara(val(rowOf(ws, "Ürün listesi toplamı").getCell(2)), 441955, "ürün listesi toplamı");
+  closePara(val(rowOf(ws, "– Yönetici indirimleri").getCell(2)), -11997, "yönetici indirimleri");
+  closePara(val(rowOf(ws, "Hesaplanan ciro").getCell(2)), 429958, "hesaplanan ciro");
+  closePara(val(rowOf(ws, "POS ciro raporu").getCell(2)), 429698, "POS ciro raporu");
   const fark = rowOf(ws, "Fark");
-  closePara(val(fark.getCell(2)), 260, "B9");
+  closePara(val(fark.getCell(2)), 260, "fark");
   assert.equal(fark.getCell(3).value, "✓ TUTARLI (fark %0,1)");
-  closePara(val(rowOf(ws, "Ödenmezlerin tahmini malzeme maliyeti").getCell(2)), golden.consistency.offRevenueCost, "B11");
-  closePara(val(rowOf(ws, "TOPLAM fark").getCell(6)), golden.consistency.totalDiff, "F45");
+  closePara(val(rowOf(ws, "Ödenmezlerin tahmini malzeme maliyeti").getCell(2)), golden.consistency.offRevenueCost, "ödenmezlerin tahmini malzeme maliyeti");
+  closePara(val(rowOf(ws, "TOPLAM fark").getCell(6)), golden.consistency.totalDiff, "toplam fark");
   for (const [name, usage] of Object.entries(golden.consistency.usage as Record<string, number>)) closeGoreli(val(rowOf(ws, name).getCell(2)), usage, `${name} kullanım`);
   rowOf(ws, "3) BULGULAR");
   for (const f of data.findings) rowOf(ws, f.title);
@@ -468,7 +468,7 @@ test("Yedek: bütün ayların satış satırları, ay bilgileri ve Gelir-gider'd
   assert.equal(rowOf(sl, "Karaoke Kişi başı", 2).getCell(5).value, "HİZMET");
   assert.equal(w.getWorksheet("Satış Eylül 2026")!.getColumn(1).values.includes("TEST EKİM SATIRI"), false, "seçili ayın sekmesinde yok");
 
-  // Ay bilgileri (Excel Satış Raporu C4:C8'in her ay için karşılığı)
+  // Ay bilgileri (Satış sekmesindeki özet bloğunun her ay için karşılığı)
   const ai = w.getWorksheet("Ay Bilgileri")!;
   let sep: ExcelJS.Row | undefined;
   ai.eachRow((r, n) => {

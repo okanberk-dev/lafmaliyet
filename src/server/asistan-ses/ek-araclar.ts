@@ -12,6 +12,7 @@ import { WASTE_KIND_LABEL, type WasteKind } from "@/lib/waste";
 
 import { temizMetin } from "./bicim";
 import type { SesAracBaglami, SesAraci } from "./kapi";
+import type { InvoiceSource } from "@/lib/import-labels";
 
 /*
  * Asistanın (ElevenLabs ajanı) PEL-4 araçları (docs/ASISTAN-SES.md › Araçlar; EL1 planı §3.4): plan listesinde eksik
@@ -51,7 +52,7 @@ export interface FaturaOku {
   tutar: number;
   odenmedi: boolean;
   vade: string | null;
-  kaynak: "parasut" | "manual" | "excel";
+  kaynak: InvoiceSource;
 }
 
 /** Ürün ve reçetesi (bugünkü fiyatlarla; not yok) */

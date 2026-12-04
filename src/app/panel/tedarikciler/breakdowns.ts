@@ -9,6 +9,7 @@ import { dateTR, monthLabel, num } from "@/lib/format";
 import { daysBetween } from "@/lib/reminders";
 
 import { dueOf, dueWhen, SOON_DAYS, supplierHref, type LedgerInvoice, type SupplierSummary } from "./logic";
+import { kurus } from "@/lib/money";
 
 const count = (n: number) => `${num(n)} fatura`;
 
@@ -199,7 +200,7 @@ export function paidInMonth(invoices: readonly LedgerInvoice[], month: string): 
     amount += i.payable;
     n++;
   }
-  return { amount: Math.round(amount * 100) / 100, count: n };
+  return { amount: kurus(amount), count: n };
 }
 
 /** "7 gün içinde" kartının açıklaması (gün sayısı tek yerden) */

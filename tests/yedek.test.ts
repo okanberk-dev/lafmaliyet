@@ -154,6 +154,7 @@ const NOT_SECRET: Record<string, string> = {
   "integration_state.key": "durum anahtarının adı (gizli değerli anahtarlar EXCLUDED_STATE_KEYS'te)",
   "suppliers.key": "tedarikçi adının eşleşme anahtarı",
   "notification_log.key": "aynı bildirimin iki kez gitmemesi için anahtar",
+  "stock_entries.client_key": "mal girişi formunun tekrar anahtarı (aynı form iki kez yazılmasın; gizli değer değil)",
   "asilpos_day_ends.day_hash": "AsilPOS gün sonunun içerik özeti (aynı içerik e-postası yinelenmesin; gizli değer değil)",
   "asilpos_day_ends.emailed_hash": "e-postası giden gün sonunun içerik özeti (gizli değer değil)",
   "asilpos_day_ends.pavo_emailed_hash": "e-postası giden Pavo karşılaştırmasının içerik özeti (gizli değer değil)",

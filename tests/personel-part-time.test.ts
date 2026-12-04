@@ -28,7 +28,7 @@ import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-const excel: Dataset = datasetFromSeed(data);
+const baslangic: Dataset = datasetFromSeed(data);
 const close = (a: number, b: number, msg: string, eps = 0.01) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
 
 /** Aralık 2026 part-time: günlük 1.500 ₺, yemek kartı, aylık 2.000 ₺ ek; Vardiya'da hesabıyla (u:7) */
@@ -65,9 +65,9 @@ const SHIFTS = [
 const dec = { month: "2026-12", openDays: 31, posRevenue: 300_000, discounts: 0, offRevenue: 0, note: null };
 const nov = { month: "2026-11", openDays: 30, posRevenue: 300_000, discounts: 0, offRevenue: 0, note: null };
 const ds = (staff: Staff[], patch: Partial<Dataset> = {}): Dataset => ({
-  ...excel,
+  ...baslangic,
   currentMonth: "2027-01",
-  months: [...excel.months, nov, dec],
+  months: [...baslangic.months, nov, dec],
   staff,
   shifts: SHIFTS,
   ...patch,
@@ -143,10 +143,10 @@ test("Gelir-gider varsayılan kişisiz (muhasebeci; docs/ROLLER.md): tutarlar ay
 });
 
 test("uyarılar: bağlantısız part-time; aynı ayda haftalık 'Part-time çalışan' kalemi ve günlük part-time satırı (çift sayım)", () => {
-  const weekly = excel.fixedExpenses.find((f) => f.name === "Part-time çalışan")!;
+  const weekly = baslangic.fixedExpenses.find((f) => f.name === "Part-time çalışan")!;
   assert.equal(weekly.period, "haftalik");
   // Haftalık kalem Kasım'da biter (sahibin veri işi): Aralık'ta çift sayım yok
-  const ended = excel.fixedExpenses.map((f) => (f.id === weekly.id ? { ...f, endMonth: "2026-11" } : f));
+  const ended = baslangic.fixedExpenses.map((f) => (f.id === weekly.id ? { ...f, endMonth: "2026-11" } : f));
   const ok = createModel(ds([AYSE], { fixedExpenses: ended }));
   // (Ayşe'nin Tuzla'daki 2 günü ayrı uyarı: parttime-other-branch, aşağıdaki testte)
   assert.deepEqual(staffWarnings(ok, "2026-12").map((w) => w.kind).filter((k) => k.startsWith("parttime") && k !== "parttime-other-branch"), []);
@@ -169,7 +169,7 @@ test("uyarılar: bağlantısız part-time; aynı ayda haftalık 'Part-time çal�
 test("süren ay: Gelir-gider yalnız kasa raporlarının son gününe kadarki vardiyaları sayar (ileri günlerin planı değil)", () => {
   const till = { month: "2026-12", from: "2026-12-01", to: "2026-12-10", reported: 10, openDays: 10, posRevenue: 100_000, discounts: null, discountDays: 0, offRevenue: null, offDays: 0, cardShare: null, missing: [] };
   const running = { ...dec, openDays: 10, kasa: { values: { openDays: 10, posRevenue: 100_000, discounts: null, offRevenue: null, cardShare: null }, till } } as unknown as Dataset["months"][number];
-  const m = createModel(ds([AYSE], { currentMonth: "2026-12", months: [...excel.months, nov, running] }));
+  const m = createModel(ds([AYSE], { currentMonth: "2026-12", months: [...baslangic.months, nov, running] }));
   // 1, 2, 3, 5, 8, 9 Aralık: 6 gün (12, 15, 19, 22 ileri tarihli plan)
   assert.equal(m.personnelFor("2026-12").rows[0].calledDays, 6);
 });
@@ -177,10 +177,10 @@ test("süren ay: Gelir-gider yalnız kasa raporlarının son gününe kadarki va
 test("süren ay kasa raporu yokken: maaş satırının gün oranıyla aynı kaynak (ay bilgisi yok → 0, elle açık gün → o güne kadar); Tümü'de kişinin şubesinin raporları", () => {
   // İnceleme bulgusu (LM-4, 2. tur, 2): kesme yalnız kasa raporu olan ayda uygulanıyordu; ay bilgisi yokken ya da yalnız
   // elle açık gün varken ayın bütün planı (ileri günler dahil) sayılırken tam zamanlı maaş 0 ya da 3/31 oranlanıyordu
-  const none = createModel(ds([AYSE], { currentMonth: "2026-12", months: [...excel.months, nov] }));
+  const none = createModel(ds([AYSE], { currentMonth: "2026-12", months: [...baslangic.months, nov] }));
   assert.equal(none.personnelFor("2026-12").rows[0].calledDays, 0, "Aralık bilgisi yok: tam zamanlı maaş gibi 0");
   assert.equal(none.pnlMonth("2026-12").cells.get("personnel:parttime")!.value, 2_000, "yalnız ek ödeme");
-  const manual = createModel(ds([AYSE], { currentMonth: "2026-12", months: [...excel.months, nov, { ...dec, openDays: 3 }] }));
+  const manual = createModel(ds([AYSE], { currentMonth: "2026-12", months: [...baslangic.months, nov, { ...dec, openDays: 3 }] }));
   assert.equal(manual.personnelFor("2026-12").rows[0].calledDays, 3, "elle 3 açık gün: 1, 2, 3 Aralık");
   // Yasal bordro (nakit planı) ayın bütün planını sayar
   close(payrollFromModel(none, 2026, DEFAULT_PAYROLL_SETTINGS).get("2026-12")!.people[0].cost, 20_300, "bordro bütün plan");
@@ -189,7 +189,7 @@ test("süren ay kasa raporu yokken: maaş satırının gün oranıyla aynı kayn
   const kasa = (to: string, n: number) =>
     ({ ...dec, openDays: n, posRevenue: 10_000 * n, sources: { openDays: "kasa" }, kasa: { values: { openDays: n, posRevenue: 10_000 * n, discounts: null, offRevenue: null, cardShare: null }, till: till(to, n) } }) as unknown as Dataset["months"][number];
   const all = { ...kasa("2026-12-10", 10), byBranch: { marina: kasa("2026-12-03", 3), tuzla: kasa("2026-12-10", 10) } } as Dataset["months"][number];
-  const tumu = createModel(ds([AYSE], { currentMonth: "2026-12", months: [...excel.months, nov, all] }));
+  const tumu = createModel(ds([AYSE], { currentMonth: "2026-12", months: [...baslangic.months, nov, all] }));
   assert.equal(tumu.personnelFor("2026-12").rows[0].calledDays, 3, "Tümü: Marina'nın raporları 3 Aralık'a kadar");
 });
 
@@ -241,7 +241,7 @@ test("Maaşlar ve eylem: tür, günlük ücret, Vardiya bağlantısı (hesap ya 
   assert.match(editor, /useState<string>\(row \? linkValue\(row\) : ""\)/);
 });
 
-test("Excel 'Personel' sekmesi tutar: satırın sütunları (yemek kartı ve part-time ücreti dahil) toplam işveren maliyetini verir, TOPLAM herkesi kapsar", () => {
+test("'Personel' sekmesi tutar: satırın sütunları (yemek kartı ve part-time ücreti dahil) toplam işveren maliyetini verir, TOPLAM herkesi kapsar", () => {
   // İnceleme bulgusu 4: Arda (35.000 net + yemek kartı) 57.065; Ayşe part-time 10 gün × 1.500 + yemek kartı + 2.000 ek
   const ARDA: Staff = { id: 301, name: "Arda", netSalary: 35_000, extras: 0, active: true, startMonth: null, endMonth: null, branchId: "marina", mealCard: true };
   const model = createModel(ds([ARDA, AYSE]));

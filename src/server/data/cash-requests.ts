@@ -34,6 +34,7 @@ import { nextReportAfter } from "@/server/data/cash-reports";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
 import { ownRequests } from "@/server/staff-requests/core";
+import { kurus } from "@/lib/money";
 
 /*
  * Kasa isteklerinin okuyucuları (docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; docs/ONAYLAR.md). Personelin
@@ -391,7 +392,7 @@ async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard
       const u = unreceiptedCashOut(after.cashOut, outs, asilpos.day?.till ?? null, r.day);
       receipts = { count: outs.length, total: u.total, unreceipted: u.unreceipted || null, asilposHanded: u.asilposHanded };
     }
-    const carryAfter = Math.round((after.countedCash - after.handedOver) * 100) / 100;
+    const carryAfter = kurus(after.countedCash - after.handedOver);
     cards.push({
       ...base,
       kind: "kasa-duzeltme",
