@@ -667,6 +667,16 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["saveCommissionSettings", "saveStaffRates", "saveKaraokeHours", "updatePhotoReading"],
   },
   {
+    id: "sube-saatleri",
+    kind: "haric",
+    topic: "Şubenin açılış saatlerini değiştirmek",
+    keywords: ["açılış saati", "kapanış saati", "çalışma saatleri", "saatler", "kaçta açılıyor"],
+    why: "Saat siteye yazılır (müşteri sitesi, uygulama, masa siparişi); entegrasyon ayarı.",
+    path: "/panel/subeler",
+    steps: ["Şubeler › şube › Açılış saatleri: her gün açık ya da kapalı, açılış ve kapanış saati, Kaydet.", "Kapanış açılıştan önceyse gece yarısını geçer (10:00 - 02:00)."],
+    actions: ["saveBranchHours"],
+  },
+  {
     id: "cihaz-anahtari",
     kind: "haric",
     topic: "Bu cihazda anlık bildirimi açmak ya da kapatmak",
