@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { moveSourceText, onHand, type LedgerOpening } from "../src/lib/stok-defteri";
-import { buildPeriodReport, type StockSheet } from "../src/lib/stok-defteri";
+import type { StockSheet } from "../src/lib/calc/engine";
+import { buildPeriodReport } from "../src/lib/stok-defteri";
 import { baseQtyOf, entryLineIssue, entryMoves, entryRef, entryUnits, stockEntryLineSchema, withEntryCosts, type StockEntryRow } from "../src/lib/stok-defteri/mal-girisi";
 
 const row = (o: Partial<StockEntryRow> & Pick<StockEntryRow, "id" | "qty">): StockEntryRow => ({ date: "2026-12-03", kind: "giris", ingredientId: 1, amount: null, voidedAt: null, ...o });
