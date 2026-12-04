@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## G1-3 (4 Aralık 2026): Ayarlar hızı (dal g1-ayarlar, 0.39.3)
+
+`src/app/panel/ayarlar/page.tsx`: `CardSlot` (Suspense + kart iskeleti) JobsCard+ErrorLogCard ve DatabaseCard+BackupCard çevresinde;
+`company` ve `loadEffectiveMonths` `Promise.all`'da (`tests/sube-su-maliyeti.test.ts` kalıbı güncellendi). Davranış aynı.
+
 ## G1-2 (4 Aralık 2026): ürün kartı hızı (dal g1-urun-karti, 0.39.2)
 
 `src/app/panel/urunler/[id]/page.tsx`: `listBranches` modelle birlikte (404'te işlenmemiş ret olmasın diye `.catch`), `loadBranchPrices`
