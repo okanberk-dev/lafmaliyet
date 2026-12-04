@@ -72,13 +72,13 @@ test("Sayım formu: değişiklik yokken canlı toplam engine.stockSheet ile ayn�
   close(m8.stockSheet("2026-09").total, sheet.total, "KDV hariç değişmez");
 });
 
-test("Sayım formu: Excel'in Eylül verisinde sayım yok, toplam 0 (Excel Sayım boş)", () => {
+test("Sayım formu: başlangıç verisinin Eylül ayında sayım yok, toplam 0", () => {
   const model = createModel(ds);
   const sheet = model.stockSheet("2026-09");
   const live = liveTotals(formGroups(model, "2026-09"), saved, []);
   assert.equal(sheet.total, 0);
   assert.equal(live.total, 0);
-  // Excel'in kâr-zararı sayımdan etkilenmez: Eylül SMM golden ile aynı
+  // Başlangıç kâr-zararı sayımdan etkilenmez: Eylül SMM golden ile aynı
   close(model.pnlMonth("2026-09").cogs, golden.pnl["2026-09"].cogs, "Eylül SMM", 1e-6);
 });
 
@@ -128,12 +128,12 @@ test("Sayım ay sonunda geçerli fiyatla değerlenir: sonraki zam kapanmış ay�
     { month: "2026-09", ingredientId: milk, qty: 60, factor: 1000 },
     { month: "2026-10", ingredientId: coffee, qty: 30, factor: 1000 },
   ];
-  // Excel aktarımı 17 Ekim'de (Eylül'den sonra) fiyat geçmişine yazıldı: Eylül bilinen ilk fiyatla değerlenir
-  const excelRows = [coffee, milk].map((id) => {
+  // İlk veri aktarımı 17 Ekim'de (Eylül'den sonra) fiyat geçmişine yazıldı: Eylül bilinen ilk fiyatla değerlenir
+  const baslangicFiyatlari = [coffee, milk].map((id) => {
     const i = ds.ingredients.find((x) => x.id === id)!;
     return { ingredientId: id, packagePrice: i.packagePrice, packageSize: i.packageSize, changedAt: "2026-10-17T09:00:00.000Z" };
   });
-  const before = createModel({ ...ds, stockCounts: counts, ingredientPrices: excelRows });
+  const before = createModel({ ...ds, stockCounts: counts, ingredientPrices: baslangicFiyatlari });
   const sepBefore = before.pnlMonth("2026-09");
   // 20 Ekim'de iki fiyat da %25 arttı (Paraşüt faturası): bugünkü fiyat ve geçmiş satırı
   const raised = [base, milkBase].map((i) => ({ ingredientId: i.id, packagePrice: i.packagePrice * 1.25, packageSize: i.packageSize, changedAt: "2026-10-20T05:00:00.000Z" }));
@@ -141,7 +141,7 @@ test("Sayım ay sonunda geçerli fiyatla değerlenir: sonraki zam kapanmış ay�
     ...ds,
     ingredients: ds.ingredients.map((i) => (i.id === coffee || i.id === milk ? { ...i, packagePrice: i.packagePrice * 1.25 } : i)),
     stockCounts: counts,
-    ingredientPrices: [...excelRows, ...raised],
+    ingredientPrices: [...baslangicFiyatlari, ...raised],
   });
   const sepAfter = after.pnlMonth("2026-09");
   close(sepAfter.closing, sepBefore.closing, "Eylül devreden mal aynı");
@@ -288,7 +288,7 @@ test("Tutarlılık tablosu: varsayılan kapsam alımı girilen + iki ayı sayıl
   const t = scopeTotals(scope);
   close(t.variance, c.totalVariance, "sapma");
   close(t.diff, c.totalDiff, "fark");
-  close(c.totalDiff, golden.consistency.totalDiff, "Excel toplam fark");
+  close(c.totalDiff, golden.consistency.totalDiff, "toplam fark (altın değer)");
   // Alım girilmemiş satır sapmaya girmez, 0 alım girilince girer
   const cup = c.rows.find((r) => r.ingredient.name === "Plastik bardak 12oz")!;
   assert.equal(cup.stock, "needsPurchase");
@@ -359,7 +359,7 @@ test("Tutarlılık (E-27): faturası olmayan bağlı malzemeye 0 yazılınca sap
   assert.deepEqual([onlyHeld.stock, onlyHeld.purchased, onlyHeld.held], ["noCount", null, { invoices: 1 }]);
   assert.ok(tableScope([onlyHeld], false).focus.length === 1, "varsayılan kapsamda");
 
-  // Elle yazılan alım (ör. Excel'den gelen, notu sahibin) ayın alımıdır: bekleyen onay sapmayı bekletmez (denetim B03)
+  // Elle yazılan alım (ör. içe aktarılmış, notu sahibin) ayın alımıdır: bekleyen onay sapmayı bekletmez (denetim B03)
   const manualHeld = consistency(createModel({ ...heldDs, purchaseQuantities: base.purchaseQuantities }), "2026-09");
   const km = manualHeld.rows.find((r) => r.ingredient.id === coffee)!;
   assert.deepEqual([km.stock, km.held, km.rejected], ["complete", null, null]);
@@ -403,7 +403,7 @@ test("Tutarlılık (denetim B03): fiyatı reddedilen fatura onaya götürmez, al
   assert.deepEqual([b.stock, both.heldCount, both.rejectedCount], ["held", 1, 0]);
 });
 
-test("Tutarlılık rehberi: Excel E14 notundaki iki cümle", () => {
+test("Tutarlılık rehberi: iki cümle", () => {
   assert.match(RATIO_GUIDE.below1, /1×'in altı/);
   assert.match(RATIO_GUIDE.fastMovers, /espresso, süt, dondurma, tatlılar, şişe su/);
 });

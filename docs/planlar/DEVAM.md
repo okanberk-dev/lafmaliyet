@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR4 (4 Aralık 2026): test adları davranışı söyler (dal ex1-pr4-test-adlari)
+
+Plan: `ex1-plan.md` › PR 4. Yalnız `tests/` ve `docs/YEDEK.md`: test adları, assert mesajları ve yorumlar eski tablonun hücre adreslerini ve adını
+anmaz; yerel değişkenler `baslangic` / `malzemeler` / `model` / `kayit`; `tests/fixtures/baslangic`'e `baslangicVeriKumesi()` (her çağrıda yeni
+nesne); `docs/YEDEK.md` § 12'ye dışa aktarım sözleşmesi. `tests/eski-veri-adlari.test.ts`'in bekleyen-dosya listesi boşaldı: testlerin yorumunda
+artık hiç izin yok. Sürüm artmadı. Dokunulmadı: `golden.json`, veri değeri olan "Excel" dizgeleri, `assert.match` kalıpları.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,

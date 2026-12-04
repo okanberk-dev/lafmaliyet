@@ -504,7 +504,7 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.deepEqual([r.payable, r.source], [1000, "manual"]);
   });
 
-  test("FC-02: tek seferlik onarım (0064) yalnız hiçbir Paraşüt belgesine bağlı olmayan elle / Excel kaydının kaynağını geri döndürür", async () => {
+  test("FC-02: tek seferlik onarım (0064) yalnız hiçbir Paraşüt belgesine bağlı olmayan elle / içe aktarılmış kaydın kaynağını geri döndürür", async () => {
     const broken = await manual({ invoiceNo: "A1", payable: 100, source: "parasut" });
     const excel = await manual({ invoiceNo: "A2", payable: 200, source: "parasut", origin: "excel" });
     const linked = await manual({ invoiceNo: "A3", payable: 300, source: "parasut", eInvoiceId: "77" });

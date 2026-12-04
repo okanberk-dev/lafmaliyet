@@ -72,12 +72,12 @@ test("kalemin hedefi: bağlı → mal; nedenli hammadde değil → nedeninin yer
 
 // ---------------------------------------------------------------- Gelir-gider ve mal maliyeti
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-const excel: Dataset = datasetFromSeed(data);
+const baslangic: Dataset = datasetFromSeed(data);
 const sarf: ExpenseCategory = { id: 90, name: "Temizlik & sarf malzemesi", section: "genel", panelGroup: "diger", invoiceCategory: SUPPLIES_CATEGORY, monthly: false, active: true, sortOrder: 90 };
 const MONTH = "2026-11";
 const inv = (id: number, supplier: string, category: string, amount: number, discount: number, lines?: Invoice["lines"]): Invoice =>
   ({ id: 900_000 + id, date: `${MONTH}-15`, supplier, description: null, invoiceNo: null, category, amount, discount, payable: (amount - discount) * 1.2, vat: (amount - discount) * 0.2, unpaid: false, note: null, ...(lines ? { lines } : {}) }) as Invoice;
-const ds = (invoices: Invoice[]): Dataset => ({ ...excel, currentMonth: "2027-01", invoices: [...excel.invoices.filter((i) => !i.date.startsWith(MONTH)), ...invoices], expenseCategories: [sarf] });
+const ds = (invoices: Invoice[]): Dataset => ({ ...baslangic, currentMonth: "2027-01", invoices: [...baslangic.invoices.filter((i) => !i.date.startsWith(MONTH)), ...invoices], expenseCategories: [sarf] });
 
 test("Gelir-gider: karışık faturanın bağlı kalemi mal alışında, kalanı sarf giderinde; toplam gider değişmez", () => {
   const plain = [inv(1, "Sütaş", "Hammadde & İçecek", 2000, 0)];
@@ -98,7 +98,7 @@ test("Gelir-gider: karışık faturanın bağlı kalemi mal alışında, kalanı
   // Kalemsiz / ayrılmayan faturalarda rakamlar birebir aynı (geçmiş aylar)
   const old = createModel(ds(plain));
   close(old.goodsPurchases(MONTH), 2000, "kalemsiz mal");
-  for (const m of ["2026-07", "2026-08", "2026-09"]) close(createModel(excel).goodsPurchases(m), createModel({ ...excel, expenseCategories: [sarf] }).goodsPurchases(m), `${m} değişmedi`);
+  for (const m of ["2026-07", "2026-08", "2026-09"]) close(createModel(baslangic).goodsPurchases(m), createModel({ ...baslangic, expenseCategories: [sarf] }).goodsPurchases(m), `${m} değişmedi`);
 });
 
 test("Gelir-gider: mal faturasında 'Sarf' denmiş kalem sarfa, 'Demirbaş' denmiş kalem mal alışından çıkar", () => {

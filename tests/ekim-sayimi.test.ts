@@ -5,7 +5,7 @@
 // (kayıt ve sahibine sorulanlar: docs/sayimlar/2026-10.md). Saf denetimler her zaman çalışır: kâğıttaki her satır
 // bilinen bir kaleme o kalemin sayım birimiyle gider, ek kalem listedeki bir adla çakışmaz, korumalar ve ad anahtarı
 // yerinde, belge migration'la aynı rakamları söyler. Veritabanı denemesi SAYIM_TEST_DATABASE_URL (yoksa
-// EKLE_TEST_DATABASE_URL) verilince çalışır: kendi geçici veritabanını açar, Excel verisini yükler, migration'ı geri
+// EKLE_TEST_DATABASE_URL) verilince çalışır: kendi geçici veritabanını açar, başlangıç verisini yükler, migration'ı geri
 // alınan işlemlerde dener (59 kalem + 23 ek kalem, "Cooler base"in adı "Smoothie powder" olur; ikinci çalıştırma bir şey
 // eklemez; panelden girilmiş sayımın ve ek kalemin üzerine yazmaz; adı değişmiş kalem ek kaleme, sayım listesinden
 // çıkmış kalem "elle girilecek"e düşer). 0047–0049 şube kırılımından (0056) önce çalıştı: denemeler bugünkü şemada,
@@ -36,7 +36,7 @@ const LOOSE_TO = "cgiiosuiaiuaiucgosu";
 const UNNAMED = "Callei sos (adı okunamadı)";
 const DOC = "docs/sayimlar/2026-10.md";
 
-/** Sekiz kalem migration'ının (0023) adları ve sayım birimleri: Excel'de yok, canlıda var */
+/** Sekiz kalem migration'ının (0023) adları ve sayım birimleri: başlangıç verisinde yok, canlıda var */
 const EIGHT: Record<string, string> = {
   "Çilek şurubu": "LT",
   "Cookie şurubu": "LT",
@@ -92,8 +92,8 @@ function docNumber(text: string): number {
 /** Migration'ın önce yeniden adlandırdığı kalem (sahibinin isteği): sayım yeni adla eşlenir */
 const RENAMED: Record<string, string> = { "Smoothie powder": "Cooler base" };
 
-const excel = datasetFromSeed(JSON.parse(read("tests/fixtures/baslangic/veri.json")) as SeedData).ingredients;
-const known = new Map<string, string | null>([...excel.map((i) => [i.name, i.countUnit] as const), ...Object.entries(EIGHT)]);
+const malzemeler = datasetFromSeed(JSON.parse(read("tests/fixtures/baslangic/veri.json")) as SeedData).ingredients;
+const known = new Map<string, string | null>([...malzemeler.map((i) => [i.name, i.countUnit] as const), ...Object.entries(EIGHT)]);
 for (const [now, before] of Object.entries(RENAMED)) known.set(now, known.get(before) ?? null);
 
 /** İki ifade: önce yeniden adlandırma, sonra sayım (drizzle'ın kırılma noktasıyla) */
@@ -131,7 +131,7 @@ test("migration: sayım satırı bilinen kaleme o kalemin sayım birimiyle gider
       const twin = [...known.keys()].find((n) => looseKey(n) === looseKey(r.name));
       assert.equal(twin, undefined, `${r.name}: listede "${twin}" var, ek kalem olmaz`);
     } else {
-      assert.ok(known.has(r.name), `${r.name}: Excel'de ve sekiz kalemde yok`);
+      assert.ok(known.has(r.name), `${r.name}: başlangıç verisinde ve sekiz kalemde yok`);
       assert.equal(known.get(r.name), r.unit, `${r.name}: sayım birimi`);
     }
   }
@@ -140,7 +140,7 @@ test("migration: sayım satırı bilinen kaleme o kalemin sayım birimiyle gider
     rows.filter((r) => r.kind === "koli").map((r) => [r.name, r.qty]),
     [["Peçete", 18]],
   );
-  assert.match(excel.find((i) => i.name === "Peçete")!.packageDesc ?? "", /koli/);
+  assert.match(malzemeler.find((i) => i.name === "Peçete")!.packageDesc ?? "", /koli/);
   const t = totals(rows);
   assert.equal([...t.values()].filter((x) => x.kind !== "ek").length, 59);
   assert.equal([...t.values()].filter((x) => x.kind === "ek").length, 23);
@@ -148,7 +148,7 @@ test("migration: sayım satırı bilinen kaleme o kalemin sayım birimiyle gider
 
 test("migration: korumalar ve ad anahtarı (drizzle/0023 ile aynı)", () => {
   const sql = read(`drizzle/${migrationFile}`);
-  assert.match(sql, /WHERE EXISTS \(SELECT 1 FROM "ingredients"\)/, "boş veritabanına yazmaz (db:seed Excel'i yükler)");
+  assert.match(sql, /WHERE EXISTS \(SELECT 1 FROM "ingredients"\)/, "boş veritabanına yazmaz (db:seed başlangıç verisini yükler)");
   assert.match(sql, /ON CONFLICT \("month", "ingredient_id"\) DO NOTHING/, "panelden girilen sayımın üzerine yazmaz");
   assert.match(sql, /NOT EXISTS \(\s*SELECT 1 FROM "stock_extras" x\s*WHERE x\."month" = '2026-10'/, "aynı adlı ek kalemi yinelemez");
   assert.match(sql, /coalesce\(e\."package_desc", ''\) ILIKE '%koli%'/, "koli satırı yalnız koliyle satılan pakette çarpılır (paket boşsa yazılmaz, raporlanır)");
@@ -265,8 +265,8 @@ test("ek kalemler listeye: Listeye ekle kuralı (birim, grubun kategorisi ve KDV
   for (const i of newItems(read(`drizzle/${listFile}`))) {
     assert.equal(BASE_UNIT[i.countUnit as CountUnit], i.unit, `${i.name}: birim`);
     assert.ok(countUnitsFor(i.unit as Unit).includes(i.countUnit as CountUnit), `${i.name}: sayım birimi`);
-    assert.ok(excel.some((x) => x.countGroup === i.group), `${i.name}: ${i.group} grubu yok`);
-    assert.deepEqual({ category: i.category, vatRate: i.vat }, groupDefaults(excel, i.group), `${i.name}: grubun kategorisi ve KDV'si`);
+    assert.ok(malzemeler.some((x) => x.countGroup === i.group), `${i.name}: ${i.group} grubu yok`);
+    assert.deepEqual({ category: i.category, vatRate: i.vat }, groupDefaults(malzemeler, i.group), `${i.name}: grubun kategorisi ve KDV'si`);
     assert.ok(i.packageSize > 0, `${i.name}: paket içeriği`);
     if (i.countUnit === "ADET" || i.countUnit === "DİLİM") assert.equal(i.packageSize, 1, `${i.name}: tek adet / dilim`);
     for (const n of [i.name, i.extraName]) {
@@ -410,7 +410,7 @@ describe("Ekim sayımı migration'ı veritabanında", { skip: !SERVER_URL && "SA
     await admin.unsafe(`CREATE DATABASE ${NAME}`);
     const url = new URL(SERVER_URL!);
     url.pathname = `/${NAME}`;
-    // Boş veritabanında migration bir şey yazmaz (önce migration'lar, sonra Excel: taze kurulumun sırası)
+    // Boş veritabanında migration bir şey yazmaz (önce migration'lar, sonra başlangıç verisi: taze kurulumun sırası)
     const { createDb } = await import("../src/server/db");
     const mdb = createDb(url.href, 1);
     await migrate(mdb, { migrationsFolder: "drizzle" });
@@ -444,7 +444,7 @@ describe("Ekim sayımı migration'ı veritabanında", { skip: !SERVER_URL && "SA
     await admin?.end();
   });
 
-  test("Excel verisinde: Cooler base → Smoothie powder; 59 kalem kendi çarpanıyla, 23 ek kalem fiyatsız ve kâğıt sırasıyla", async () => {
+  test("başlangıç verisinde: Cooler base → Smoothie powder; 59 kalem kendi çarpanıyla, 23 ek kalem fiyatsız ve kâğıt sırasıyla", async () => {
     const t = totals(lines(sql()));
     const r = await trial();
     assert.ok(r.names.includes("Smoothie powder") && !r.names.includes("Cooler base"), "ad değişti");

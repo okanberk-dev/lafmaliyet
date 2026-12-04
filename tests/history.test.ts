@@ -28,9 +28,9 @@ import { cleanInvoiceDescription, datasetFromSeed, investmentSeed, type SeedData
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
 const golden = JSON.parse(readFileSync(join(root, "tests/golden.json"), "utf8"));
-// Excel bütün satışa tek KDV oranı uyguluyordu (karaoke dahil %10): Excel'le karşılaştırma onun varsayımıyla (calc.test.ts)
-const excel = datasetFromSeed(data);
-const base: Dataset = { ...excel, settings: { ...excel.settings, kdvHizmet: excel.settings.kdv }, currentMonth: "2026-10" };
+// Eski tablo bütün satışa tek KDV oranı uyguluyordu (karaoke dahil %10): altın değerle karşılaştırma onun varsayımıyla (calc.test.ts)
+const baslangic = datasetFromSeed(data);
+const base: Dataset = { ...baslangic, settings: { ...baslangic.settings, kdvHizmet: baslangic.settings.kdv }, currentMonth: "2026-10" };
 const MONTHS = ["2026-07", "2026-08", "2026-09", "2026-10"];
 
 function close(actual: number | null | undefined, expected: number, label: string, tol = 1e-6) {
@@ -39,7 +39,7 @@ function close(actual: number | null | undefined, expected: number, label: strin
   assert.ok(diff <= tol * Math.max(1, Math.abs(expected)), `${label}: beklenen ${expected}, bulunan ${actual} (fark ${diff})`);
 }
 
-/** Excel'in Temmuz–Ekim kâr/zararı değişmedi mi */
+/** Altın değerlerdeki Temmuz–Ekim kâr/zararı değişmedi mi */
 function assertPastUnchanged(model: ReturnType<typeof createModel>, months = MONTHS) {
   for (const m of months) {
     const g = golden.pnl[m];
@@ -171,7 +171,7 @@ test("personnelSummary ay verilince aralık ve sürümle, verilmeyince eski davr
 
 // ---------------------------------------------------------------- Sabit giderler
 
-test("Kira Kasım'dan itibaren 175.000: Temmuz–Ekim Excel'deki gibi kalır, Kasım yeni tutarla", () => {
+test("Kira Kasım'dan itibaren 175.000: Temmuz–Ekim başlangıç değerleriyle aynı kalır, Kasım yeni tutarla", () => {
   const ds = withMonth(
     { ...base, fixedExpenseVersions: [{ id: 1, fixedExpenseId: kira.id, fromMonth: "2026-11", period: "aylik", amount: 175000 }] },
     "2026-11",
@@ -246,7 +246,7 @@ test("Aralık dışındaki ya da silinmiş kalemin elle girilen tutarı her zama
   const model = createModel(ds);
   const sep = model.pnlMonth("2026-09");
   const g = golden.pnl["2026-09"];
-  // Excel Eylül genel gideri 50.000 influencer içeriyor; burada 45.000 elle + 1.234 silinmiş kalem
+  // Başlangıç verisinde Eylül genel gideri 50.000 influencer içeriyor; burada 45.000 elle + 1.234 silinmiş kalem
   close(sep.sections.genel, g.general - 50000 + 45000 + 1234, "Eylül genel");
   const cell = sep.cells.get(`fixed:${influencer.id}`)!;
   assert.equal(cell.overridden, true);
@@ -295,7 +295,7 @@ test("Pasif kalemler 2026-06'da bitmiş sayılır: rakamlar aynı, 2026 tablosun
 
 // ---------------------------------------------------------------- Personel
 
-test("Üçüncü kişi Kasım'da başlar, zam Kasım'dan: Temmuz–Ekim personel gideri Excel'deki gibi", () => {
+test("Üçüncü kişi Kasım'da başlar, zam Kasım'dan: Temmuz–Ekim personel gideri başlangıç değerleriyle aynı", () => {
   const third: Staff = { id: 3, name: "TEST Personel 3", netSalary: 30000, extras: 0, active: true, startMonth: "2026-11", endMonth: null };
   const ds = withMonth(
     {
@@ -413,7 +413,7 @@ test("Sayım birimi malzeme birimine uymalı", () => {
   assert.deepEqual(countUnitsFor("ml"), ["LT"]);
   assert.deepEqual(countUnitsFor("adet"), ["ADET"]);
   assert.deepEqual(countUnitsFor("dilim"), ["DİLİM", "ADET"]);
-  // Excel'deki bütün malzemeler uyumlu
+  // Başlangıç verisindeki bütün malzemeler uyumlu
   for (const i of base.ingredients) {
     if (i.countUnit) assert.ok(countUnitsFor(i.unit).includes(i.countUnit), `${i.name}: ${i.unit} / ${i.countUnit}`);
   }
@@ -434,7 +434,7 @@ test("Su ve buz maliyetsiz: SU GİDERİ ya da eski elle ₺/L ayarı birim maliy
   for (const i of water) assert.equal(old.unitCost.get(i.id), 0, i.name);
 });
 
-// ---------------------------------------------------------------- Excel aktarımı düzeltmeleri
+// ---------------------------------------------------------------- İlk veri aktarımı düzeltmeleri
 
 test("Fatura açıklamasındaki ödeme durumu atılır", () => {
   assert.equal(cleanInvoiceDescription("Gider listesi, ödenmedi"), "Gider listesi");

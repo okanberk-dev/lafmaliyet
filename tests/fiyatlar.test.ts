@@ -131,7 +131,7 @@ test("değişiklik alanı: %10, 10%, +10, -5, 7,5 okunur; harf ve tek % okunmaz;
 
 // ---------------------------------------------------------------- Ekonomi
 
-test("ekonomi: priceProduct'ın formülleri, Excel'in bütün ürünlerinde bugünkü fiyatla ve %10 zamla", () => {
+test("ekonomi: priceProduct'ın formülleri, başlangıç verisinin bütün ürünlerinde bugünkü fiyatla ve %10 zamla", () => {
   assert.ok(model.products.length >= 120);
   for (const p of model.products) {
     for (const price of [p.price, p.price * 1.1]) {

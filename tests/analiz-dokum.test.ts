@@ -54,7 +54,7 @@ function sides(input: { price?: number; cost?: number; volume?: number; extra?: 
   return { b: r.base, s: r.scenario, dirty, extraFixed };
 }
 
-test("Excel verisinde senaryonun çıkış noktası dolu", () => {
+test("başlangıç verisinde senaryonun çıkış noktası dolu", () => {
   assert.ok(base.net > 0 && base.fixed > 0, "satış ve sabit gider var");
   assert.ok(fixedItems.length > 1);
 });
@@ -64,14 +64,14 @@ test("Sabit gider kalemleri senaryonun sabit giderini tutar; personel ve kalemle
   close(sum(fixedItems.map((r) => r.amount)), base.fixed, 0.5);
   assert.equal(fixedItems[0].key, "personel");
   assert.equal(fixedItems[0].href, "/panel/personel");
-  assert.ok(!fixedItems.some((r) => r.key === "fixed:other"), "Excel verisinde fark kalmaz");
+  assert.ok(!fixedItems.some((r) => r.key === "fixed:other"), "başlangıç verisinde fark kalmaz");
   // Başabaş kartı: standart ay + her ay girilen harcamalar (breakEvenOf, E-59)
   close(sum(breakEvenItems.map((r) => r.amount)), base.breakEvenFixed, 0.5);
   close(base.breakEvenFixed, model.breakEvenFixedFor(month), 1e-6);
   assert.equal(breakEvenItems[0].key, "personel");
   close(breakEvenItems[0].amount, model.personnelFor(month).total);
   assert.ok(breakEvenItems.slice(1).every((r) => r.href === "/panel/giderler" || r.key === "fixed:other"));
-  assert.ok(!breakEvenItems.some((r) => r.key === "fixed:other"), "Excel verisinde fark kalmaz");
+  assert.ok(!breakEvenItems.some((r) => r.key === "fixed:other"), "başlangıç verisinde fark kalmaz");
 });
 
 test("Net kâr / zarar: döküm kartın rakamını tutar, şu an ve kaydırıcılarla", () => {

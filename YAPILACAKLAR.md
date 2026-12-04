@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR4: test adları davranışı söyler** (4 Aralık; yalnız test ve belge, sürüm artmaz): test adları ve mesajları eski tablonun hücre
+  adreslerini değil davranışı söyler; başlangıç verisi değişkenleri `baslangic`, `malzemeler`, `model`, `kayit` olur; testlerin her seferinde
+  yeni veri kümesi alması için `baslangicVeriKumesi()` yardımcısı eklendi; `docs/YEDEK.md` § 12'ye "Dışa aktarım sözleşmesi" (sekme sırası,
+  dondurma, yıl sütunu, toplam blokları) yazıldı. Geçen test sayısı değişmedi.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).
