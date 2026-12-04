@@ -59,8 +59,7 @@ export function rowLink(key: string, month: string, o: { value?: number | null; 
 
 /**
  * Bağlantı, bakanın rolü hedef ekranı açabiliyorsa kendisi; açamıyorsa null (src/lib/roles.ts › openableHref). Tablo ve
- * ay görünümü `rowLink`'i bundan geçirir: muhasebeciye Faturalar ve Aylık harcamalar kalır; Satışlar, Stok sayımı,
- * Maaşlar ve Sabit giderler ona kapalıdır (tıklasa ana ekranına dönerdi).
+ * ay görünümü `rowLink`'i bundan geçirir (açamadığı ekrana tıklayan ana ekranına dönerdi).
  */
 export function rowLinkFor(role: Role, link: RowLink | null): RowLink | null {
   return link && openableHref(role, link.href) ? link : null;

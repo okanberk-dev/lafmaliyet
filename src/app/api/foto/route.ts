@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return Response.json({ error: "Geçersiz istek" }, { status: 403 });
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın." }, { status: 401 });
-  // Muhasebeci salt okur (docs/ROLLER.md): fotoğraf yükleyemez
+  // Yazamayan rol (`kayit.yaz` yok) fotoğraf yükleyemez
   if (!can(me.role, "kayit.yaz")) return Response.json({ error: READ_ONLY_TEXT }, { status: 403 });
   // Gövde okunmadan: taranmış hâl ve asıl fotoğraf (ikisi de en çok 2 MB) için çok büyük istek belleğe alınmasın
   // (form alanlarına pay bırakılır)

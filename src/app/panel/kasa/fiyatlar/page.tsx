@@ -41,7 +41,7 @@ export default function StaffPosPage() {
 }
 
 async function StaffPosContent() {
-  // Muhasebeci giremez (işaretleme yazar; proxy de döndürür)
+  // Yalnız yazabilen rol (işaretleme yazar; proxy de döndürür)
   const me = await requireCan("kayit.yaz");
   if (me.role === "admin") redirect("/panel/urunler/fiyatlar?sekme=kasa");
   const now = new Date();

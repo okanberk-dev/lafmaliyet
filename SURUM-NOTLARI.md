@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.49.4 (4 Aralık 2026)
+
+**Muhasebeci rolünden kalanlar temizlendi**
+- Muhasebeci rolü kaldırıldıktan sonra artık kimsenin görmediği salt okunur ekran parçaları silindi; Yardım ve panel asistanı muhasebeciyi hâlâ varmış gibi anlatmıyor.
+- Yönetici, müdür ve personelin gördüğü ekranlar ve yapabildikleri değişmedi.
+
 ## 0.49.3 (4 Aralık 2026)
 
 **Asistanın yanıtlarında bozuk noktalama düzeldi**

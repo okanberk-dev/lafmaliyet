@@ -3,7 +3,7 @@
 // değiştirmek, kasasını kurmak ve serbest bırakmak, ilk personelini ayarlamak, kasa anahtarını ve AsilPOS'a geçiş gününü
 // değiştirmek ve kasayı açılışta şubeye bağlamak (docs/ASILPOS.md › Kasa açılışı) yalnız onundur; hesabı öteki
 // yöneticilere karşı korunur. Yönetici hesaplarını da yalnız o yönetir (yonetici* işleri; Yönetim konsolu › Yöneticiler):
-// öteki yöneticiler müdür, muhasebeci ve personel hesaplarını bugünkü gibi yönetir, başka bir yöneticinin yalnız adını
+// öteki yöneticiler müdür ve personel hesaplarını bugünkü gibi yönetir, başka bir yöneticinin yalnız adını
 // değiştirebilir. Tek tanım burada: sunucu eylemleri `requireAnaAdmin` (src/server/auth/dal.ts) ve buradaki ret
 // metinleriyle, arayüz aynı `isAnaAdmin` ile karar verir. Bu işler yalnız Yönetim konsolunun oturumuyla yapılır (K-C):
 // asıl yönetici ladmin'den gelirse KONSOLDA_YAPILIR alır. Bu dosya saf (tests/asil-yonetici.test.ts).
@@ -112,7 +112,7 @@ export function yoneticiHesabi(...roller: (string | null | undefined)[]): boolea
 
 /**
  * Düzenlemede hangi iş: rol yöneticiye çıkıyorsa yöneticilik vermek, yöneticiden iniyorsa yöneticiliği almak, ikisi de
- * yöneticiyse yöneticinin e-postası, parolası ya da erişimi. Hiçbiri yönetici değilse null (müdür, muhasebeci, personel)
+ * yöneticiyse yöneticinin e-postası, parolası ya da erişimi. Hiçbiri yönetici değilse null (müdür, personel)
  */
 export function yoneticiDuzenlemeIsi(once: string, sonra: string): AsilYoneticiIsi | null {
   if (once !== "admin" && sonra === "admin") return "yoneticilikVerme";

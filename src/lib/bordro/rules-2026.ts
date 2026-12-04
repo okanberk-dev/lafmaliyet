@@ -167,7 +167,7 @@ export const RULES_2026: PayrollYearRules = {
       sources: [S.sgkTesvik2026, S.sgkGenelge2026_8, S.kpmgDestek],
       confidence: "muhtemel",
       appliesFrom: D,
-      note: "Yalnız saklı bordro ayarında (eski Vergi › Muhasebeci) \"Asgari ücret desteği SGK'dan düşülsün\" açıksa düşülür; emekli çalışanda yok.",
+      note: "Yalnız saklı bordro ayarında (eski Vergi ayarları) \"Asgari ücret desteği SGK'dan düşülsün\" açıksa düşülür; emekli çalışanda yok.",
     },
   },
   stopaj: {

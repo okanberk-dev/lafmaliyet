@@ -18,8 +18,8 @@ import { getDb, schema as s } from "@/server/db";
  * efor "low", en çok 1024 px JPEG (~1.000 girdi tokenı, kısa yanıt). Kapılar okumayla aynı (anahtar, Ayarlar anahtarı),
  * günlük sınır ayrı (SCAN_HINT_DAILY_CAP; "tarama" okuma sınırına sayılmaz); kişi başına saatte en çok 30. Görüntü
  * saklanmaz; ai_calls'a maliyet satırı ve doğrulanmış ipucu düşer. Hiçbir hata ekrana çıkmaz: tarama kodun sonucuyla
- * sürer (docs/FOTOGRAF.md › Belge tarama). Soran yazabilen rol olmalı (`kayit.yaz`): salt okuyan muhasebeci ücretli
- * istek açamaz, ortak günlük sınırı tüketemez (docs/ROLLER.md › Muhasebeci).
+ * sürer (docs/FOTOGRAF.md › Belge tarama). Soran yazabilen rol olmalı (`kayit.yaz`): yazamayan ücretli
+ * istek açamaz, ortak günlük sınırı tüketemez.
  */
 
 /** Kısa yanıt: tek deneme 15 sn, hızlı dönen hata bir kez yeniden denenir; en çok 20 sn (yol 30 sn'de kesilir) */

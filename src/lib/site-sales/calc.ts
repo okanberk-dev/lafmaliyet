@@ -214,7 +214,7 @@ export const TILL_ROW_NOTE = "kasadan geçmez";
 
 /**
  * Kasa sayfasındaki site satırının başlığı: online toplamı herkese; karaoke ön ödemesi yalnız `karaoke` açıkken
- * (src/lib/roles.ts › "karaoke.tutar": yönetici ve muhasebeci; müdür ve personel görmez). Başlık sunucuda kurulur,
+ * (src/lib/roles.ts › "karaoke.tutar": yalnız yönetici; müdür ve personel görmez). Başlık sunucuda kurulur,
  * kapalıyken tutar tarayıcıya hiç gitmez. Bilgi satırıdır: kasa hesabına girmez.
  */
 export function siteDayTitle(row: Pick<TillOnlineRow, "online" | "karaoke">, dateLabel: string, karaoke: boolean): string {

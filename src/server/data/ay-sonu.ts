@@ -38,7 +38,7 @@ export async function loadProfitTarget(scope: string, db: DB = getDb()): Promise
  * Online kanal seçiliyken ya da kapsamda açık fiziksel şube yokken null (kart çizilmez).
  *
  * Erişim çağıranın kapısındadır: Genel bakış `requireAdmin()`, Gelir-gider `requireCan("muhasebe.oku")`; model rolün
- * `personal` seçeneğiyle kurulur (muhasebeciye kişisiz). Hedef kâr (§9) kapsamın kendi hedefidir; okunamazsa hedefsiz
+ * `personal` seçeneğiyle kurulur (maaşı görmeyen role kişisiz). Hedef kâr (§9) kapsamın kendi hedefidir; okunamazsa hedefsiz
  * hesaplanır (kart yine çizilir)
  */
 export async function loadAySonu(model: Model, opts: { now?: Date } = {}): Promise<AySonu | null> {

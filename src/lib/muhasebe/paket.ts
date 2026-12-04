@@ -243,7 +243,7 @@ function finish(ws: ExcelJS.Worksheet, cols: Col[], rows: number, total: Record<
 export const BRANCH_PACKAGE_VAT_NOTE = "KDV beyanı firma geneli: beyan için bütün şubelerin paketi";
 
 /**
- * Muhasebeci paketi: Özet, Faturalar, Harcamalar, Kasa raporları, Z KDV dökümü, Sabit giderler. Tarihler Excel tarihi,
+ * Muhasebe paketi: Özet, Faturalar, Harcamalar, Kasa raporları, Z KDV dökümü, Sabit giderler. Tarihler Excel tarihi,
  * tutarlar ₺ biçimli sayı; her tablonun başlığı donuk ve süzgeçli, sonunda TOPLAM. Şubenin paketinde (`branchFile`)
  * sekmeler ve sütunlar aynı; Özet'in, Faturalar'ın ve Z KDV dökümünün altında `BRANCH_PACKAGE_VAT_NOTE`
  */

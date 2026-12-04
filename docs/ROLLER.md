@@ -26,12 +26,9 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
   ekranına dönerdi).
 - **Yükleme iskeleti en dar rolle** (28 Kasım 2026): sayfa yüklenirken rol henüz okunmamıştır; iskelet (Suspense
   `fallback`'i) ekranı açabilen rollerin en darıyla çizilir, yöneticinin sekmeleri ve açıklaması içerik gelince eklenir.
-  Başlık bileşenlerinde rol zorunludur (varsayılan "yönetici" değil): İşçilik / ciro yüklenirken müdür Raporlar'ın,
-  Aylık harcamalar yüklenirken muhasebeci Giderler'in yönetici sekmelerini görüyordu (muhasebeci 4 Aralık 2026'da
-  kaldırıldı; Faturalar, Gelir-gider ve Aylık harcamalar'ı bugün yalnız yönetici açar).
+  Başlık bileşenlerinde rol zorunludur (varsayılan "yönetici" değil): İşçilik / ciro yüklenirken müdür Raporlar'ın
+  yönetici sekmelerini görüyordu.
 - **Yetenekler** (`CAPABILITIES`, `can(rol, yetenek)`): eylem düzeyi. Tabloda olmayan rol için her yetenek KAPALI.
-  Salt okunur hesap tek soruyla sorulur: `isReadOnly(rol)` (`kayit.yaz` yok). Ekranlar yazma düğmesini, formunu ve satır
-  içi düzenlemeyi buna bakarak çizmez; rol adıyla karşılaştırılmaz.
 
 | Yetenek | Ne | Roller |
 | --- | --- | --- |
@@ -59,7 +56,7 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
   yöneticinin olanlara (bütün kategoriler, başkasının fotoğrafı, tedarikçi ödemesine bağlı satır) çekirdek gerçek role
   bakar.
 - **Varsayılan kapalı.** Emin olunmayan her eylem ve ekran yalnız yöneticinin. `requireAdmin` çağrıları tek tek gözden
-  geçirildi; yalnız müdüre ya da muhasebeciye açılan okuma ve işletme yolları `requireCan`'a geçti, gerisi aynen kaldı.
+  geçirildi; yalnız müdüre açılan okuma ve işletme yolları `requireCan`'a geçti, gerisi aynen kaldı.
 
 ## Müdür
 
@@ -83,7 +80,7 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
   kapalı (`reviewBranchRefusal`, `loadCashRequestQueue(…, strict)`). Kartın gösterdiği, isteğin tuttuğu fotoğrafı
   (geç kasa raporunun Z'si, kasadan çıkan isteğinin fişi; onaya kadar bağlanmaz, yükleyeni personel) /api/foto ona
   verir: karar veren görür, yalnız şubesinin isteğininki ve önerilen kategori yöneticinin değilse
-  (`src/server/photo-read/rules.ts` › `heldForReview`). Muhasebeci ve personel isteğe karar vermez, tutulan fotoğrafı
+  (`src/server/photo-read/rules.ts` › `heldForReview`). Personel isteğe karar vermez, tutulan fotoğrafı
   görmez (personel yalnız kendi yüklediğini). Karardan sonra türün kuralı: onayda fotoğraf kayda bağlıdır, retde bırakılır.
 - Zayi ve ikramın malzeme maliyeti yöneticinin: müdür zayiyi "admin" düzeyinde yazsa da Zayi & ikram'ın ay özeti
   (malzeme maliyeti, en çok giden kalemler, Tutarlılık bağlantısı) ona çizilmez, sekmelerde Tutarlılık yok; Onaylar'ın
@@ -93,10 +90,10 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
   sayılır); karaoke tutarı gitmez.
 - Vardiya planına yalnız ekranın önerebileceği hesabı yazar ("Kişi ekle" ve taslakla aynı kural: yönetici, şubesiz
   personel, şubesinin personeli; ya da şubesinin planında zaten olan kişi): sunucu istemcinin gönderdiği öteki şubeye
-  kilitli personelin, müdürün, muhasebecinin ya da planda olmayan pasif hesabın satırını reddeder, hesabın adını okumaz
+  kilitli personelin, müdürün ya da planda olmayan pasif hesabın satırını reddeder, hesabın adını okumaz
   (Kaydet ve Yazarak doldur; `src/server/vardiya/store.ts` › `shiftAccounts`, [VARDIYA.md](VARDIYA.md) › Ekran). Yoksa
   kimlik kimlik satır gönderip bütün hesapların adını planında okur, öteki şubenin kişisine "Vardiyanız değişti"
-  gönderirdi. Vardiya bildirimi muhasebeciye hiç gitmez.
+  gönderirdi.
 - Yönetici ekranlarına bağlantı ona çizilmez (`openableHref`): Vardiya'da planı yazar ama hazır vardiyaların saatleri
   (Şube ayarları) ve yazarak doldurmanın anahtarı (Ayarlar) yöneticinin; bağlantıların yerinde "Saatleri yönetici
   değiştirir.", "Yönetici Ayarlar'dan açınca kullanılır." yazar, anahtarın teknik notu yok (`src/lib/vardiya.ts` ›
@@ -142,8 +139,8 @@ açılmaz:
   paketi'nden kendisi indirir; Gelir-gider, Paraşüt ve tam dışa aktarım aynen.
 - **Öteki roller değişmedi.** Yönetici, müdür ve personelin ekranları ve yetenekleri aynen
   (`tests/muhasebeci-kaldirildi.test.ts` tabloyu sabitler).
-- Ekranlardaki salt okunur dallar (`isReadOnly`, `readOnly` bileşen özellikleri) yerinde durur; bugün oturum açabilen salt
-  okunur rol yok.
+- Ekranların salt okunur dalları (`isReadOnly`) aynı gün silindi: oturum açabilen her rol yazar. Yazan uçların ve
+  eylemlerin `kayit.yaz` kapısı (`READ_ONLY_TEXT`) güvenlik ağı olarak durur.
 
 ## Asıl yönetici
 
@@ -386,8 +383,7 @@ oturumları kapanır (oturum sürümü).
   rol için birkaç yol); yetki tablosu; iki adımlı ve e-posta kuralları; **kaynak taraması**: her `"use server"`
   dosyasının dışa verdiği her eylem bir kapı çağırır (`tests/helpers/action-gates.ts`).
 - `tests/gelir-gider-kisi-db.test.ts` (gerçek Postgres, `GELIR_GIDER_KISI_TEST_DATABASE_URL`; sayfanın kendisi oturumla):
-  muhasebecinin Gelir-gider sayfasının hiçbir prop'unda part-time'ın adı, günlük ücreti ve eki ve bağlantısız kişinin
-  adı yok, personel satırlarının tutarları yöneticininkiyle aynı; yöneticide aynı hücre kişi kişi. Motorun iki metni
+  yöneticide personel hücreleri kişi kişi; kaldırılan muhasebecinin oturumu yok, sayfa ona hiçbir şey vermez. Motorun iki metni
   `tests/personel-part-time.test.ts` ve `tests/personel-asilpos.test.ts`'te.
 - `tests/foto-tarama-db.test.ts` (gerçek Postgres, `FOTO_TARAMA_TEST_DATABASE_URL`): muhasebecinin köşe ipucu isteği
   uçta ve çekirdekte "salt okunur" döner; yapay zekâya istek gitmez, `ai_calls`'a satır düşmez.
@@ -400,8 +396,8 @@ oturumları kapanır (oturum sürümü).
   hesabı yazamaz (Kaydet ve Yazarak doldur; hata hesabın adını taşımaz, Vardiya ekranında o adlar yok; şubesinin
   planındaki kişiyi yazar), Onaylar kartının gösterdiği, isteğin tuttuğu fotoğrafı (geç raporun Z'si, kasadan çıkan
   isteğinin fişi) açar, öteki şubeninkini, kapatılmış kategorideki önerinin fişini açamaz (personel ve muhasebeci de
-  açamaz; karardan sonra türün kuralı), şubesi pasifken oturumu yok; muhasebecide **bütün** sunucu eylemleri
-  "salt okunur" döner ve veritabanının hiçbir tablosu değişmez; şube kurulumu e-postası müdür, muhasebeci, yönetici ya
+  açamaz; karardan sonra türün kuralı), şubesi pasifken oturumu yok; kaldırılan muhasebecinin oturumu yok, **bütün**
+  sunucu eylemleri girişe döner ve veritabanının hiçbir tablosu değişmez; şube kurulumu e-postası müdür, muhasebeci, yönetici ya
   da öteki şubenin personeli olamaz (şube kaydı, şubenin e-postası ve kurulum bağlantısı yazılmaz).
 - `tests/bildirim-alicilari-db.test.ts` (gerçek Postgres, `BILDIRIM_TEST_DATABASE_URL`): kasa ve sabah e-postasının
   alıcılarına müdür, personel ya da pasif hesabın adresi kaydedilmez; listedeyken müdüre indirilen hesap için

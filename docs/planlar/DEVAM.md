@@ -59,8 +59,8 @@ muhasebeci hesabı 0). Silinenler: `/panel/muhasebe` (RETIRED_PATHS → Ayarlar 
 günlük işin `muhasebe` adımı (adı `job-health.ts`'te eski çalışmalar için kalır), alıcı listesi türü "package". Asistan:
 `ASISTAN_ROLLERI` yalnız yönetici + müdür, `asistanRoluIzinli` kaldırılan rolü reddeder, belirteç şeması rolü almaz.
 Testler: `tests/muhasebeci-kaldirildi.test.ts`, `tests/muhasebeci-kaldirildi-db.test.ts` (`MUHASEBECI_TEST_DATABASE_URL`);
-`muhasebeci-salt-okunur` ve `muhasebeci-ekran-db` silindi. Ekranlardaki `isReadOnly` / `readOnly` dalları yerinde (ölü ama
-zararsız; ayrı sadeleştirme işi). Kasa deposunda muhasebeci yok.
+`muhasebeci-salt-okunur` ve `muhasebeci-ekran-db` silindi. Ekranlardaki `isReadOnly` / `readOnly` dalları 0.49.4'te silindi
+(dal `muhasebeci-kalinti`; yetki tablosu aynı). Kasa deposunda muhasebeci yok.
 
 ## P5-Ş1: başka şubeye eklerken fiyat şube satırına (4 Aralık 2026; dal p5-s1-sube-fiyati, 0.48.0)
 

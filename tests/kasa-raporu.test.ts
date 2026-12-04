@@ -717,7 +717,7 @@ test("kilit her yerde aynı kural: rapor eylemi, kasa sayfası, kasadan çıkanl
   assert.match(read("src/server/cash-outs/guard.ts"), /staffDayOpen\(date, tx, now, /);
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /staffDayEditable\(date, \{ hasReport: Boolean\(report\), laterReport: next !== null \}\)/);
-  assert.match(page, /const canEdit = !readOnly && \(admin \|\| staffOpen\);/);
+  assert.match(page, /const canEdit = admin \|\| staffOpen;/);
 });
 
 test("kapanmış gün: personel fotoğrafları görmez (küçük resim ve büyütme yok, /api/foto 403 vermesin); WhatsApp satırları kalır", () => {

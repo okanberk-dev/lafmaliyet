@@ -50,8 +50,8 @@ export interface ShiftNoticeRun {
 }
 
 /**
- * Değişiklikleri kişi kişi gönderir (kişi başına tek bildirim; etkin olmayan hesaba, şubesi kapalı müdüre ve muhasebeciye
- * gitmez: muhasebeci vardiyada çalışmaz, docs/ROLLER.md › Saha kitleleri; kapalı şubenin müdürü panele giremez,
+ * Değişiklikleri kişi kişi gönderir (kişi başına tek bildirim; etkin olmayan hesaba, şubesi kapalı müdüre ve kaldırılan rolün
+ * eski hesabına gitmez: kapalı şubenin müdürü panele giremez,
  * src/server/notify/reachable.ts). Kişiler kaydın denetiminden geçmiştir (store.ts › shiftAccounts)
  */
 export async function sendShiftChangeNotices(db: DB, changes: readonly ShiftChange[], branch: { id: string; name: string }): Promise<ShiftNoticeRun> {
