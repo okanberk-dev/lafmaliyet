@@ -10,7 +10,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { ToggleRow } from "@/components/ui/toggle-row";
-import { BLANK_WEEK, HOUR_DAY_LABEL, HOUR_DAYS, hoursSourceText, sameWeek, weeklyHoursError, type BranchHours, type DayHours, type HourDay, type WeeklyHours } from "@/lib/site-hours";
+import { BLANK_WEEK, canResetToSiteDefault, HOUR_DAY_LABEL, HOUR_DAYS, hoursSourceText, sameWeek, weeklyHoursError, type BranchHours, type DayHours, type HourDay, type WeeklyHours } from "@/lib/site-hours";
 import { saveBranchHours } from "@/server/actions/branch-hours";
 
 /**
@@ -74,7 +74,7 @@ export function BranchHoursCard({ branchId, branchName, hours, error }: { branch
               <Button onClick={() => send(week)} disabled={pending || !dirty || Boolean(bad)} className="max-sm:w-full">
                 {pending ? "Kaydediliyor…" : "Kaydet"}
               </Button>
-              {hours?.source === "panel" ? (
+              {canResetToSiteDefault(hours) ? (
                 <Button variant="secondary" onClick={() => send(null)} disabled={pending} className="max-sm:w-full">
                   Sitenin varsayılanına dön
                 </Button>

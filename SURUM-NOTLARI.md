@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.49.2 (4 Aralık 2026)
+
+**Açılış saatleri yalnız panelden**
+- Şube sayfasındaki Açılış saatleri kartı artık saatin tek yeri olduğunu söylüyor: saatler buradan değişir, site ve uygulama buradan alır. Sitenin kendi ayarlarındaki saat ekranı yalnız gösterir.
+- "Sitenin varsayılanına dön" düğmesi yalnız panelden girilmiş saatte görünür; Tuzla'nın saatinde yoktur (0.42.0 notunun dediği gibi her şubede geri alınamaz). Tuzla'nın saatini değiştirmek için kartta yeni saati kaydedin.
+
 ## 0.49.1 (4 Aralık 2026)
 
 **Sabah e-postasında küçük düzeltme**
