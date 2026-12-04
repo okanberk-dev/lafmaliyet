@@ -148,6 +148,57 @@ describe("dönem kapanışı: kapalı aya panel yazımı", { skip: !SERVER_URL &
     assert.equal((await db.select().from(s.months).where(eq(s.months.month, RACE2))).length, 0, "ay satırı da açılmadı");
   });
 
+  test("kapanış sınırsız beklemez: açık yazım kilidi tutarken \"Ayı kapat\" kısa sürede anlaşılır iletiyle düşer, yazımlar durmaz", async () => {
+    const period = await import("../src/server/closed-period");
+    const periodActions = await import("../src/server/actions/closed-period");
+    const RACE = "2026-07";
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let checked!: () => void;
+    const passed = new Promise<void>((r) => (checked = r));
+    const writer = db.transaction(async (tx) => {
+      await period.assertMonthOpen(tx, RACE);
+      checked();
+      await gate;
+    });
+    await passed;
+    try {
+      const t0 = Date.now();
+      const closing = periodActions.closePeriod(RACE);
+      // Kapanış beklerken başka bir yazım da kilidi alabilir (en çok kilit süresi kadar sıraya girer, sonsuza dek değil)
+      const other = await db.transaction((tx) => period.assertMonthOpen(tx, "2026-06")).then(() => Date.now() - t0);
+      const r = await closing;
+      const took = Date.now() - t0;
+      assert.ok(!r.ok && r.error === period.PERIOD_BUSY_TEXT, JSON.stringify(r));
+      assert.ok(took < 9000, `kapanış ${took} ms'de düştü`);
+      assert.ok(other < 9000, `öbür yazım ${other} ms bekledi`);
+    } finally {
+      release();
+      await writer.catch(() => {});
+    }
+    const closed = Object.keys((await period.loadClosedPeriods(db)).months);
+    assert.ok(!closed.includes(RACE), "ay kapanmadı");
+  });
+
+  test("ürünsüz AsilPOS satırlarının sonradan bağlanması kapalı ayın satırına dokunmaz", async () => {
+    const { rematchPosSalesByName } = await import("../src/server/asilpos/rematch");
+    // Ekim yeniden kapalı (önceki test dönemi açmıştı)
+    await db.update(s.integrationState).set({ value: { months: { [CLOSED]: { at: "2026-11-20T09:00:00Z", by: "Okan" } } } }).where(eq(s.integrationState.key, "donem.kapali"));
+    const [c] = await db.insert(s.categories).values({ name: "Kahveler (dönem testi)", sortOrder: 1 }).returning({ id: s.categories.id });
+    const [p] = await db.insert(s.products).values({ name: "Filtre kahve", size: "M", categoryId: c.id }).returning({ id: s.products.id });
+    await db.insert(s.posDailySales).values([
+      { date: `${CLOSED}-12`, branchId: "tuzla", posName: "FILTRE KAHVE", qty: 1, revenue: 90 },
+      { date: `${OPEN}-12`, branchId: "tuzla", posName: "FILTRE KAHVE", qty: 2, revenue: 180 },
+    ]);
+    const n = await db.transaction((tx) => rematchPosSalesByName(tx, "Filtre Kahve", { productId: p.id, isService: false }));
+    assert.equal(n, 1, "yalnız açık ayın satırı");
+    const rows = await db.select({ date: s.posDailySales.date, productId: s.posDailySales.productId }).from(s.posDailySales).where(eq(s.posDailySales.posName, "FILTRE KAHVE"));
+    assert.deepEqual(rows.map((r) => [r.date.slice(0, 7), r.productId]).sort(), [
+      [CLOSED, null],
+      [OPEN, p.id],
+    ]);
+  });
+
   test("kaynak: kilit panel eylemlerinde; kasanın imzalı gün paketi ucu kilide bağlı değil", () => {
     const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
     // Kilit yazımın kendi işleminde (ilk argüman işlem; tip de bunu ister): okuma ile yazım arasında ay kapanamaz
@@ -156,13 +207,18 @@ describe("dönem kapanışı: kapalı aya panel yazımı", { skip: !SERVER_URL &
       assert.match(src, /await assertMonthOpen\(tx, /, f);
       assert.doesNotMatch(src, /assertMonthOpen\((?!tx, )/, f);
     }
-    // Ayı kapatan, açan ve kapalı aya karar yazan işlem özel kilidi alır
-    assert.equal(read("src/server/actions/closed-period.ts").match(/await lockClosedPeriodsForChange\(tx\);\n\s*const p = await loadClosedPeriods\(tx\);/g)?.length, 3);
+    // Ayı kapatan, açan ve kapalı aya karar yazan işlem özel kilidi alır; kilit süresi dolarsa anlaşılır ileti
+    const closer = read("src/server/actions/closed-period.ts");
+    assert.equal(closer.match(/await lockClosedPeriodsForChange\(tx\);\n\s*const p = await loadClosedPeriods\(tx\);/g)?.length, 3);
+    assert.equal(closer.match(/\}\)\.catch\(busy\);/g)?.length, 3);
+    assert.match(read("src/server/closed-period.ts"), /set local lock_timeout/);
+    // Kasa çekirdekleri kilidi kendi işleminde çağıranın kancasıyla alır (dış işlem yok: işlem içinde havuzdan ikinci bağlantı istenmez)
+    for (const f of ["src/server/actions/cash-report.ts", "src/server/actions/cash-requests.ts", "src/server/actions/closed-days.ts"]) assert.doesNotMatch(read(f), /getDb\(\)\.transaction\(async \(tx\) => \{\s*await assertMonthOpen/, f);
     // Satışlar'dan ürün açma ve kasa isteklerinin her yolu kilitli (bağımsız inceleme, 4 Aralık)
     const salesSrc = read("src/server/actions/sales.ts");
     for (const fn of ["createProductForSalesLine", "openSiteProductForSalesLine"]) assert.match(salesSrc.slice(salesSrc.indexOf(`function ${fn}`), salesSrc.indexOf(`function ${fn}`) + 1500), /assertMonthOpen\(tx, data\.month\)/, fn);
     const reqSrc = read("src/server/actions/cash-requests.ts");
-    assert.equal(reqSrc.match(/await assertMonthOpen\(/g)?.length, 4, "üç öneri ve onay");
+    assert.equal(reqSrc.match(/assertMonthOpen\(tx, /g)?.length, 4, "üç öneri ve onay");
     assert.doesNotMatch(read("src/app/api/pos/gun/route.ts"), /assertMonthOpen|assertPeriodOpen/);
     assert.doesNotMatch(read("src/server/cash/report-store.ts"), /assertMonthOpen/);
   });

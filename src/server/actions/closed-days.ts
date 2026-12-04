@@ -45,12 +45,7 @@ export async function requestClosedDay(input: z.input<typeof requestInput>) {
     // Bildirim formun kasasına (başka sekmede seçici değiştiyse de): kanıt ve işaret o şubenin
     const till = await formTillBranch(branchId);
     // Kapalı aya kapalı gün bildirilmez ve işaretlenmez (L7); kilit yazımla aynı işlemde
-    const out = await withBranchScope(till, () =>
-      getDb().transaction(async (tx) => {
-        await assertMonthOpen(tx, d.date);
-        return proposeClosedDay(tx, asActor(me, "staff"), d);
-      }),
-    );
+    const out = await withBranchScope(till, () => proposeClosedDay(getDb(), asActor(me, "staff"), d, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, d.date) }));
     pushNewRequest(out);
     if (out.created) await logActivity(me, "Kapalı gün bildirildi", [longDateTR(d.date), d.reason].filter(Boolean).join(" · "));
     refresh();
@@ -77,13 +72,13 @@ export async function reviewClosedDay(input: z.input<typeof reviewInput>) {
     const branchRefusal = await reviewBranchRefusal(getDb(), me, d.id);
     if (branchRefusal) throw new UserError(branchRefusal);
     const site = d.decision === "approve" ? await fetchSiteDayCountsFor(d.id) : null;
-    const out = await getDb().transaction(async (tx) => {
-      // Onay kapalı aya işaret yazar: istek açıldıktan sonra kapanan ayda onay reddedilir (L7; kilit onayla aynı işlemde)
-      if (d.decision === "approve") {
+    // Onay kapalı aya işaret yazar: istek açıldıktan sonra kapanan ayda onay reddedilir (L7; kilit onayla aynı işlemde)
+    const out = await reviewClosedDayCore(getDb(), asActor(me, opsLevel(me.role)), { ...d, site }, undefined, {
+      beforeWrite: async (tx) => {
+        if (d.decision !== "approve") return;
         const [req] = await tx.select({ day: s.staffRequests.day }).from(s.staffRequests).where(eq(s.staffRequests.id, d.id)).limit(1);
         await assertMonthOpen(tx, req?.day);
-      }
-      return reviewClosedDayCore(tx, asActor(me, opsLevel(me.role)), { ...d, site });
+      },
     });
     const note = out.request.reviewNote ? ` · not: ${out.request.reviewNote}` : "";
     await logActivity(
@@ -117,12 +112,7 @@ export async function markClosedDay(input: z.input<typeof markInput>) {
     const me = await requireCan("isletme.yonet");
     const { branchId, ...d } = markInput.parse(input);
     const till = await formTillBranch(branchId);
-    const out = await withBranchScope(till, () =>
-      getDb().transaction(async (tx) => {
-        await assertMonthOpen(tx, d.date);
-        return markClosedDayCore(tx, asActor(me, opsLevel(me.role)), d);
-      }),
-    );
+    const out = await withBranchScope(till, () => markClosedDayCore(getDb(), asActor(me, opsLevel(me.role)), d, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, d.date) }));
     if (out.created) await logActivity(me, "Kapalı gün işaretlendi", [longDateTR(d.date), d.note].filter(Boolean).join(" · "));
     refresh();
     return { created: out.created };

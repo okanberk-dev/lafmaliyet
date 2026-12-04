@@ -22,6 +22,7 @@ import { ASILPOS_STAFF_WRITE_TEXT } from "@/lib/asilpos/foto";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
 import { currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import type { WriteHooks } from "@/server/closed-period";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { UserError } from "@/server/user-error";
 
@@ -69,7 +70,7 @@ export interface CorrectionInput {
  * (teslim ≤ sayılan, sayan, açılış devirle tutmuyorsa neden: not boşsa neden nota kopyalanır). Rapor satırı
  * kilitlenir: aynı anda verilen onayla sıraya girer.
  */
-export async function proposeCashCorrection(db: DB | CashTx, me: CashActor, input: CorrectionInput, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; changes: FieldChange[] }> {
+export async function proposeCashCorrection(db: DB, me: CashActor, input: CorrectionInput, now = new Date(), hooks: WriteHooks = {}): Promise<{ row: StaffRequestRow; created: boolean; changes: FieldChange[] }> {
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   const date = input.date;
   const data: CashReportFields = { ...input.fields, date };
@@ -78,6 +79,8 @@ export async function proposeCashCorrection(db: DB | CashTx, me: CashActor, inpu
   // Formun kasası: eylem formun gönderdiği kasayı doğrulayıp kapsamı ona çevirir (formTillBranch)
   const branchId = await currentTillBranch();
   return db.transaction(async (tx) => {
+    // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
+    await hooks.beforeWrite?.(tx);
     const report = await lockCashReport(tx, date, branchId);
     if (!report) throw new UserError(CASH_REQUEST_TEXT.noReport);
     // Kör kasa (bulgu 0): AsilPOS gününün raporunu yalnız yönetici düzeltir; öneri sayılanı ve farkı ele verirdi
@@ -123,15 +126,18 @@ export async function proposeCashCorrection(db: DB | CashTx, me: CashActor, inpu
 
 /** Silme isteği açar (ya da kişinin bekleyen silme isteğini günceller): personelin açabildiği rapor (bugün ve dün) */
 export async function proposeCashDelete(
-  db: DB | CashTx,
+  db: DB,
   me: CashActor,
   input: { date: string; baseRevision: number; message: string; clientKey: string | null },
   now = new Date(),
+  hooks: WriteHooks = {},
 ): Promise<{ row: StaffRequestRow; created: boolean }> {
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   if (!staffCanReport(input.date, now)) throw new UserError(CASH_REQUEST_TEXT.closed);
   const branchId = await currentTillBranch();
   return db.transaction(async (tx) => {
+    // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
+    await hooks.beforeWrite?.(tx);
     const report = await lockCashReport(tx, input.date, branchId);
     if (!report) throw new UserError(CASH_REQUEST_TEXT.noReport);
     if (report.revision !== input.baseRevision) throw new UserError(CASH_REQUEST_TEXT.stale);
@@ -250,9 +256,11 @@ async function lockSubject(tx: CashTx, row: StaffRequestRow): Promise<void> {
  * aynı günün öteki bekleyen düzeltmeleri kapanır; silme onayı raporu siler, aynı günün öteki istekleri kapanır. Ret
  * yalnız durum ve not yazar. "Kapat": öneri raporu artık değiştirmiyorsa. Geç rapor (kasa-gec) src/server/cash/late.ts.
  */
-export async function reviewCashRequestCore(db: DB | CashTx, me: CashActor, input: ReviewInput, now = new Date()): Promise<ReviewOutcome> {
+export async function reviewCashRequestCore(db: DB, me: CashActor, input: ReviewInput, now = new Date(), hooks: WriteHooks = {}): Promise<ReviewOutcome> {
   if (me.role !== "admin") throw new UserError(REQUEST_TEXT.adminOnly);
   return db.transaction(async (tx) => {
+    // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
+    await hooks.beforeWrite?.(tx);
     // Kilit sırası isteği açan yolla aynı: önce raporun satırı (düzeltme, silme) ya da günün kilidi (geç rapor), sonra istek
     const peeked = await peekForReview(tx, me, input.id);
     if (input.decision !== "reject") await lockSubject(tx, peeked);

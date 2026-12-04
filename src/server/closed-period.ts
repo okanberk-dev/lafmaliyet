@@ -40,9 +40,50 @@ type Reader = DB | Tx;
  */
 const periodLockKey = () => sql`hashtext(${CLOSED_PERIODS_KEY})`;
 
-/** Kapalı ay listesini değiştirecek işlemin başında (closePeriod, reopenPeriod, decideHeldRecord) */
+/**
+ * Yazım çekirdeğinin işlemine çağıranın eklediği denetim (kasa çekirdekleri: saveCashReport, istekler, kör sayım…): çekirdek
+ * kendi işlemini açınca ilk iş bunu çağırır. Panelin eylemi kapalı ay kilidini böyle verir; kasanın imzalı yolu vermez
+ */
+export interface WriteHooks {
+  beforeWrite?: (tx: Tx) => Promise<void>;
+}
+
+/** Ayı kapatan / açan işlemin kilit için en çok beklediği süre */
+export const PERIOD_LOCK_TIMEOUT = "5s";
+export const PERIOD_BUSY_TEXT = "Şu an panelde kayıt yazılıyor; birkaç saniye sonra yeniden deneyin";
+
+/** Postgres'in kilit süresi doldu hatası (55P03), sürücü sarmalasa da */
+export function isLockTimeout(e: unknown): boolean {
+  for (let cur: unknown = e, i = 0; cur && i < 4; cur = (cur as { cause?: unknown }).cause, i++) {
+    if ((cur as { code?: unknown }).code === "55P03") return true;
+  }
+  return false;
+}
+
+/**
+ * Kapalı ay listesini değiştirecek işlemin başında (closePeriod, reopenPeriod, decideHeldRecord). Sınırsız beklemez: Postgres'te
+ * sırada bekleyen özel kilidin arkasına bütün paylaşımlı istekler (iki şubenin panel yazımları) dizilir; uzun bir yazım varken
+ * "Ayı kapat" herkesi durdurmasın diye işlemin kilit bekleme süresi PERIOD_LOCK_TIMEOUT (işlemin sonraki satır kilitleri de).
+ * Süre dolarsa işlem geri alınır, UserError (PERIOD_BUSY_TEXT)
+ */
 export async function lockClosedPeriodsForChange(tx: Tx): Promise<void> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${periodLockKey()})`);
+  await tx.execute(sql.raw(`set local lock_timeout = '${PERIOD_LOCK_TIMEOUT}'`));
+  try {
+    await tx.execute(sql`select pg_advisory_xact_lock(${periodLockKey()})`);
+  } catch (e) {
+    if (isLockTimeout(e)) throw new UserError(PERIOD_BUSY_TEXT);
+    throw e;
+  }
+}
+
+/**
+ * Kapalı aylar, kapanışla sıraya girerek (paylaşımlı kilit; assertMonthOpen gibi): yazımın kendi işleminde okunur, okuma ile
+ * yazım arasında ay kapanamaz. Birden çok aya dokunan yazımlar (ürünsüz AsilPOS satırlarının bağlanması) kapalı ayları dışarıda
+ * bırakmak için
+ */
+export async function closedMonthsLocked(tx: Reader): Promise<string[]> {
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(${periodLockKey()})`);
+  return Object.keys((await loadClosedPeriods(tx)).months).sort();
 }
 
 export async function loadClosedPeriods(db: Reader = getDb()): Promise<ClosedPeriods> {
