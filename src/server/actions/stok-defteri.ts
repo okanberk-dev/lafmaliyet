@@ -11,6 +11,7 @@ import { dayAblativeTR } from "@/lib/reminders";
 import { sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
 import { requireAdmin } from "@/server/auth/dal";
 import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
+import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { invoiceSourceOf } from "@/server/parasut/accounts";
 
@@ -117,6 +118,8 @@ export async function zeroRemainingCounts(input: { branchId: string; month: stri
     const month = zMonth.parse(input.month);
     const now = new Date();
     assertCountMonth(month, now);
+    // Sayım satırı yazar: kapalı ayda yapılmaz (docs/DONEM-KAPANISI.md §2a)
+    await assertMonthOpen(month);
     const model = await branchStockModel(branchId);
     const counts = sheetCounts(model.stockSheet(month));
     if (!counts.total) throw new UserError("Bu ayın sayım listesi boş.");
@@ -174,6 +177,7 @@ export async function undoZeroFill(input: { branchId: string; fillId: number }) 
         .where(and(eq(s.stockCountZeroFills.id, fillId), eq(s.stockCountZeroFills.branchId, branchId), isNull(s.stockCountZeroFills.undoneAt)))
         .for("update");
       if (!fill) throw new UserError("Geri alınacak kayıt bulunamadı (zaten geri alınmış olabilir).");
+      await assertMonthOpen(fill.month, tx);
       const [opened] = await tx
         .select({ id: s.stockLedgerPeriods.id })
         .from(s.stockLedgerPeriods)
