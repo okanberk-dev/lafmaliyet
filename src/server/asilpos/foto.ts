@@ -17,6 +17,7 @@ import { linksAnyPhoto } from "@/lib/roles";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { lockCashReport, lockLateDay, okcServerColumns, type CashActor, type CashReportRow, type CashTx } from "@/server/cash/report-store";
 import { schema as s, type DB } from "@/server/db";
+import type { WriteHooks } from "@/server/closed-period";
 import { switchDayOf } from "@/server/pos/tills";
 import type { EmailAttachment } from "@/server/notify/resend";
 import { assertNotHeld } from "@/server/staff-requests/core";
@@ -449,10 +450,12 @@ export async function asilposPhotoState(db: DB, date: string, branchId: string, 
  * Banka POS'una yazar. Yalnız otomatik raporda ve alan boşken; önceki sürüm geçmişe, gönderen yönetici olur (elle düzeltilen
  * alan: sonraki otomatik değer ezmez). Sayan değişmez. Karşılaştırma ve eksikler yenilenir
  */
-export async function setAsilposBankPosCore(db: DB | CashTx, me: CashActor, input: { date: string; branchId: string; amount: number }, now = new Date()): Promise<void> {
+export async function setAsilposBankPosCore(db: DB, me: CashActor, input: { date: string; branchId: string; amount: number }, now = new Date(), hooks: WriteHooks = {}): Promise<void> {
   if (me.role !== "admin") throw new UserError("Banka POS'u yalnız yönetici yazar");
   const { date, branchId, amount } = input;
   await db.transaction(async (tx) => {
+    // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
+    await hooks.beforeWrite?.(tx);
     await lockLateDay(tx, date, branchId);
     const device = await asilposDayDevice(tx, date, branchId);
     const report = await lockCashReport(tx, date, branchId);
