@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DEFAULT_BRANCH_ID } from "./branches";
 import { money } from "./format";
 import { addDays, dayMonthTR, daysBetween, isCalendarDate, longDateTR } from "./reminders";
+import { kurus } from "./money";
 
 /**
  * Kapalı gün ve personelin özel günleri (saf; plan docs/planlar/personel-yetki.md §2.9; docs/OZEL-GUNLER.md ›
@@ -238,7 +239,7 @@ export function zGapOf(
 /** Açılış sürekliliği: "25 Eki açılışı 23 Eki devriyle tutuyor" ya da "… 600 ₺ az" */
 export function openingText(prev: { date: string; carry: number } | null, next: { date: string; opening: number } | null): ClosedEvidence["opening"] {
   if (!prev || !next) return null;
-  const diff = Math.round((next.opening - prev.carry) * 100) / 100;
+  const diff = kurus(next.opening - prev.carry);
   const head = `${dayMonthTR(next.date)} açılışı ${dayMonthTR(prev.date)} devriyle`;
   if (Math.abs(diff) < 1) return { ok: true, text: `${head} tutuyor` };
   return { ok: false, text: `${head} tutmuyor: ${money(Math.abs(diff))} ${diff < 0 ? "az" : "fazla"}` };

@@ -9,7 +9,7 @@ import {
   monthLastDay,
   parseClosedPeriods,
   periodStateOf,
-  round2,
+  sealTotal,
   type ClosedPeriods,
   type PeriodCheck,
   type PeriodRecord,
@@ -53,13 +53,23 @@ export async function assertPeriodOpen(db: Reader, rec: PeriodRecord | readonly 
   if (refusal) throw new UserError(refusal);
 }
 
+/**
+ * Ayın panel yazımı kilidi (L7, docs/DONEM-KAPANISI.md › Kapalı aya yazım): ay (YYYY-MM) ya da gün (YYYY-MM-DD) kapalı
+ * aydaysa UserError. Stok sayımı, satış ay bilgisi ve satırları, kasa raporu ve kapalı gün işaretleri panelden kapalı aya
+ * yazılmaz; kasanın (AsilPOS) imzalı gün paketi bu kilide bağlı değildir, kabul edilir
+ */
+export async function assertMonthOpen(monthOrDay: string | null | undefined, db: Reader = getDb()): Promise<void> {
+  if (!monthOrDay) return;
+  await assertPeriodOpen(db, null, [monthOrDay.length === 7 ? `${monthOrDay}-01` : monthOrDay]);
+}
+
 const monthRange = (month: string) => ({ from: `${month}-01`, to: monthLastDay(month) });
 
 /**
  * Ayın sağlaması: hesapta o aya düşen faturalar (ödenecek toplamı) ve harcamalar. Belgenin tarihi ya da yöneticinin
  * kararı o aydaysa okunur, sayıldığı ay accountDate ile süzülür. Kapanışta saklanır, Ayarlar bugünküyle karşılaştırır.
  */
-export async function periodCheckOf(db: Reader, month: string, p: ClosedPeriods): Promise<PeriodCheck> {
+export async function periodCheckOf(db: Reader, month: string, p: ClosedPeriods, yuvarlama: 1 | 2 = 2): Promise<PeriodCheck> {
   const { from, to } = monthRange(month);
   const inMonth = (date: AnyColumn, periodDate: AnyColumn) => or(and(gte(date, from), lte(date, to)), and(gte(periodDate, from), lte(periodDate, to)));
   const [invoices, expenses] = await Promise.all([
@@ -77,9 +87,10 @@ export async function periodCheckOf(db: Reader, month: string, p: ClosedPeriods)
   const exp = counted(expenses);
   return {
     invoices: inv.length,
-    invoiceTotal: round2(inv.reduce((a, r) => a + r.payable, 0)),
+    invoiceTotal: sealTotal(inv.reduce((a, r) => a + r.payable, 0), yuvarlama),
     expenses: exp.length,
-    expenseTotal: round2(exp.reduce((a, r) => a + r.amount, 0)),
+    expenseTotal: sealTotal(exp.reduce((a, r) => a + r.amount, 0), yuvarlama),
+    ...(yuvarlama === 2 ? { yuvarlama: 2 as const } : {}),
   };
 }
 

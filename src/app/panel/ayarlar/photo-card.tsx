@@ -9,7 +9,7 @@ import { lineUsageText } from "@/lib/invoice-line-ai";
 import { aiConfigured, aiUsageSummary, invoiceLineAiStatus, loadAiSettings } from "@/server/ai/claude";
 import { photoStorage, photoStorageStats } from "@/server/storage/photos";
 
-import { InvoiceLineAiToggle, PhotoReadingForm } from "./photo-settings";
+import { InsightSummaryToggle, InvoiceLineAiToggle, PhotoReadingForm } from "./photo-settings";
 import { SectionCard } from "./section-card";
 import { photoReadingSummary, usdText } from "./summaries";
 
@@ -66,6 +66,7 @@ export async function PhotoReadingCard() {
               </p>
             </div>
             <InvoiceLineAiToggle enabled={settings.invoiceLineAi} disabled={!settings.enabled} />
+            <InsightSummaryToggle enabled={settings.insightSummary} disabled={!settings.enabled} />
           </>
         ) : (
           <Notice

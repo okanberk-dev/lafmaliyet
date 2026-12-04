@@ -21,6 +21,7 @@ import {
 import type { AdoptPrev, LinkPrev } from "../../lib/cari/account";
 import { DEFAULT_BRANCH_ID, type BranchKind, type BranchPosSource } from "../../lib/branches";
 import { ESKI_KASA_KAYNAGI, KASA_YAZARI, OTOMATIK_YAZAR } from "../../lib/asilpos/eski-adlar";
+import { INVOICE_SOURCES } from "../../lib/import-labels";
 import type { PaketServisDurumlari } from "../../lib/asilpos/paket-servis";
 import type { CashRevisionData } from "../../lib/cash-report";
 import type { ChecklistAnswerVersion, ChecklistItemSnap } from "../../lib/checklists";
@@ -680,7 +681,7 @@ export const salesLines = pgTable(
 
 /** POS ürün adı → menü ürünü eşleştirme hafızası (her ay yeniden eşleştirmemek için) */
 export const posMappings = pgTable("pos_mappings", {
-  // Eşleştirme anahtarı: posMatchKey (tr büyük harf, tek boşluk, İ→I, ’‘`´→'). Eski kayıtlar normalizePosName ile
+  // Eşleştirme anahtarı: posMatchKey (tr büyük harf, tek boşluk, İ→I, ’‘`´→'). Eski kayıtlar tr-TR büyük harfle (İ'li)
   // yazıldı; createPosMappingIndex iki tarafa da posMatchKey uyguladığı için taşıma gerekmez (src/lib/calc/pos-paste.ts).
   posName: text("pos_name").primaryKey(),
   productId: integer("product_id").references(() => products.id, { onDelete: "cascade" }),
@@ -711,9 +712,9 @@ export const invoices = pgTable(
     unpaid: boolean("unpaid").notNull().default(false),
     note: text("note"),
     /** Faturanın nereden geldiği: elle, ilk kurulumdaki içe aktarım (`excel`; ekranda "İçe aktarılmış (eski)") ya da Paraşüt eşitlemesi */
-    source: text("source", { enum: ["manual", "excel", "parasut"] }).notNull().default("manual"),
+    source: text("source", { enum: INVOICE_SOURCES }).notNull().default("manual"),
     /** Kaydı ilk kim açtı; Paraşüt'e bağlanınca source "parasut" olur ama origin değişmez (iptalde silinip silinmeyeceğine bakılır) */
-    origin: text("origin", { enum: ["manual", "excel", "parasut"] }).notNull().default("manual"),
+    origin: text("origin", { enum: INVOICE_SOURCES }).notNull().default("manual"),
     /** Paraşüt'teki gider faturası (purchase_bill) kimliği */
     externalId: text("external_id"),
     vat: doublePrecision("vat").notNull().default(0),
@@ -1444,6 +1445,56 @@ export const stockLedgerMoves = pgTable(
       "stock_ledger_moves_kind_ck",
       sql`${t.kind} in ('baslangic','fatura','iade','giris','transfer_giris','transfer_cikis','satis','fire','online','zayi','ikram','iptal','duzeltme','sayim_farki')`,
     ),
+  ],
+);
+
+/**
+ * Elle stok hareketi (ST1-4; tasarım docs/planlar/surekli-stok.md §4.2, §9): faturasız şubenin **mal girişi** ve yöneticinin
+ * **düzeltmesi**. Miktar malzemenin kendi biriminde (`qty`), girildiği birim ve çarpan korunur (`entered_qty`, `entered_unit`,
+ * `factor`; zayi kaydıyla aynı). Tutar isteğe bağlı, KDV hariç; yoksa son alış fiyatıyla "tahmini maliyet". Silinmez, iptal
+ * edilir. `client_key` ikinci basışı ya da yolda kalan isteğin tekrarını tek kayıtta tutar. Transfer ve faturaya bağlama
+ * (`kind` 'transfer', `transfer_key`, `invoice_id`) ST1-4b'de bu tabloya eklenir. Yeni tablo, yalnız ekleme: rakam üreten
+ * hiçbir tabloya yazmaz; Gelir-gider mal maliyeti değişmez.
+ */
+export const stockEntries = pgTable(
+  "stock_entries",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** İş günü (YYYY-MM-DD) */
+    date: text("date").notNull(),
+    kind: text("kind").$type<"giris" | "duzeltme">().notNull(),
+    ingredientId: integer("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id),
+    /** İşaretli miktar, malzemenin kendi biriminde (gr, ml, adet, dilim); giriş artı, düzeltme ± */
+    qty: doublePrecision("qty").notNull(),
+    enteredQty: doublePrecision("entered_qty").notNull(),
+    enteredUnit: text("entered_unit").notNull(),
+    factor: doublePrecision("factor").notNull().default(1),
+    /** Satırın tutarı, KDV hariç (isteğe bağlı; yalnız yönetici görür ve yazar) */
+    amount: doublePrecision("amount"),
+    supplier: text("supplier"),
+    note: text("note"),
+    source: text("source").$type<"panel" | "kasa" | "uzaktan" | "asistan">().notNull().default("panel"),
+    clientKey: text("client_key"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: text("voided_by"),
+    voidReason: text("void_reason"),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdByName: text("created_by_name"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("stock_entries_branch_date_idx").on(t.branchId, t.date),
+    uniqueIndex("stock_entries_client_key_uq").on(t.clientKey),
+    check("stock_entries_date_ck", sql`${t.date} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`),
+    check("stock_entries_kind_ck", sql`${t.kind} in ('giris','duzeltme')`),
+    check("stock_entries_qty_ck", sql`${t.qty} <> 0 and (${t.kind} <> 'giris' or ${t.qty} > 0)`),
+    check("stock_entries_amount_ck", sql`${t.amount} is null or ${t.amount} >= 0`),
+    check("stock_entries_source_ck", sql`${t.source} in ('panel','kasa','uzaktan','asistan')`),
   ],
 );
 

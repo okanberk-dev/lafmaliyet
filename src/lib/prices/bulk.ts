@@ -6,7 +6,7 @@
  * durum) priceProduct'ın formülleriyle; testler eşitliği sınar.
  */
 
-import { statusFor, type ProductStatus } from "../calc/engine";
+import { priceEconomics, type ProductStatus } from "../calc/engine";
 import { parseNumberTR } from "../calc/expr";
 import type { Settings } from "../calc/types";
 import { SIZE_LABELS } from "../constants";
@@ -104,25 +104,14 @@ export interface Econ {
   status: ProductStatus;
 }
 
-const safeDiv = (a: number, b: number) => (b ? a / b : 0);
-
 /**
- * Bir fiyatta ürünün ekonomisi; priceProduct'ın (src/lib/calc/engine.ts) formülleri birebir: net = fiyat ÷ (1 + KDV),
- * komisyon = fiyat × komisyon × kartlı oran, birim kâr = net − maliyet − komisyon, fiyatı 0 reçeteli ürün "Düşük kâr".
+ * Bir fiyatta ürünün ekonomisi: tek kaynak src/lib/calc/engine.ts › priceEconomics (priceProduct'ın fiyata bağlı kısmı;
+ * net = fiyat ÷ (1 + KDV), komisyon = fiyat × komisyon × kartlı oran, birim kâr = net − maliyet − komisyon, fiyatı 0
+ * reçeteli ürün "Düşük kâr"). İnce sarmalayıcı: toplam maliyet alanı dönmez
  */
 export function economicsAt(price: number, cost: number, st: PriceSettings): Econ {
-  const net = price / (1 + st.kdv);
-  const commission = price * st.komisyon * st.kartOrani;
-  const unitProfit = net - cost - commission;
-  const costRatio = safeDiv(cost, net);
-  return {
-    net,
-    commission,
-    unitProfit,
-    margin: safeDiv(unitProfit, net),
-    costRatio,
-    status: cost > 0 && !(net > 0) ? "Düşük kâr" : statusFor(cost, costRatio, st.hedefMaliyet),
-  };
+  const { net, commission, unitProfit, margin, costRatio, status } = priceEconomics(price, cost, st);
+  return { net, commission, unitProfit, margin, costRatio, status };
 }
 
 // ---------------------------------------------------------------- Önizleme

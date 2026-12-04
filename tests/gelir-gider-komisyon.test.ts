@@ -210,7 +210,7 @@ test("E-44: personel satırı maliyet − net: çalışan kesintisi, işveren pa
 
 test("E-44: bileşim metni gün oranıyla ve parçalarının toplamı hücreyi tutar", () => {
   const model = createModel(base);
-  // Ekim: ayın bir kısmı açık (Excel verisi, 16 gün): parçalar gün oranıyla
+  // Ekim: ayın bir kısmı açık (başlangıç verisi, 16 gün): parçalar gün oranıyla
   const pm = model.pnlMonth("2026-10");
   const cell = pm.cells.get("personnel:employer")!;
   assert.ok(pm.ratio < 1);

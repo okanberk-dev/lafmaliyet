@@ -25,7 +25,7 @@ const root = join(__dirname, "..");
 const read = (f: string) => readFileSync(join(root, f), "utf8");
 
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-const excel: Dataset = datasetFromSeed(data);
+const baslangic: Dataset = datasetFromSeed(data);
 
 // ---------------------------------------------------------------- Vergi: şubeye bölünmez
 
@@ -84,7 +84,7 @@ test("Ürünün şube fiyatı: şubenin kendi satırı varsa o fiyat, kâr ve or
   assert.equal(productBranchPrice({ siteMenuId: "mnu-1", slot: "L" }, items, 120), null, "tabanla aynı");
   assert.equal(productBranchPrice({ siteMenuId: "mnu-2", slot: "M" }, items, 90), null, "şubenin satırı yok");
   assert.equal(productBranchPrice(null, items, 100), null, "siteye bağlı değil");
-  const st = excel.settings;
+  const st = baslangic.settings;
   const lines = [{ qty: 1, unitCost: 20, vatRate: 0.1, isPackaging: false }];
   const at110 = priceProduct({ price: 110, fireOverride: null }, lines, st);
   const re = economicsAtPrice(priceProduct({ price: 100, fireOverride: null }, lines, st), 110, st);

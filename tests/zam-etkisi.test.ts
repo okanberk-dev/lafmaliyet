@@ -1,6 +1,6 @@
 // Zam etkisi (ayda TL kâr kaybı): satış dayanağı (referans ay, standart aya ölçek, online ve eşleşmeyen adet), ürün ve
 // hammadde başına aylık kayıp, uyarı metninin eki, sabah e-postasının zam bölümü ve yükleyicinin tek hesap yolu.
-// Excel verisinin üzerine küçük fiyat değişiklikleri (kalıp tests/price-impact.test.ts).
+// Başlangıç verisinin üzerine küçük fiyat değişiklikleri (kalıp tests/price-impact.test.ts).
 // Çalıştırma: npx tsx --test tests/zam-etkisi.test.ts
 
 import assert from "node:assert/strict";

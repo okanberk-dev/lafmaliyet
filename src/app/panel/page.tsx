@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { after } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
 import { DailyRevenueBars, YearLineChart } from "@/components/panel/arc-charts";
@@ -62,15 +63,17 @@ import { salesSourceOf } from "@/lib/sales-source";
 import { holdAlert } from "@/lib/price-hold";
 import { removedNotice } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { businessDate } from "@/lib/cash-report";
 import { requireAdmin } from "@/server/auth/dal";
 import { areaScope, currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { loadAySonu } from "@/server/data/ay-sonu";
+import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
 import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/data/dataset";
 import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { tillRows } from "@/server/data/cash-reports";
 import { loadIcgoruler } from "@/server/data/icgoruler";
+import { ensureInsightSummary, loadInsightSummary } from "@/server/icgoru-ozeti";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { pendingHoldSummary } from "@/server/data/price-holds";
 import { loadStockAlert } from "@/server/data/stock-estimate";
@@ -81,6 +84,7 @@ import { parasutAccountForScope } from "@/server/parasut/accounts";
 import { isParasutConfigured } from "@/server/parasut/config";
 
 import { AySonuCard } from "./ay-sonu-card";
+import { ProfitTargetButton } from "./ay-sonu-hedef";
 import { DashboardAlerts } from "./dashboard-alerts";
 import { DashboardCashPlan } from "./dashboard-cash-plan";
 import { IcgoruKarti } from "./icgoruler-card";
@@ -669,7 +673,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
 
         {/* 1b. Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili ay ne olursa olsun bu ayın, tam genişlik; online
             kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
-        {aySonu ? <AySonuCard data={aySonu} role="admin" place="genel-bakis" /> : null}
+        {aySonu ? <AySonuCard data={aySonu} role="admin" place="genel-bakis" actions={<ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} />} /> : null}
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px
             kalır, 5/12'lik maliyet kartı 270 px'e iner ve "ürün “Düşük kâr”" kutuları sözcük sözcük kırılırdı */}
@@ -1421,5 +1425,22 @@ async function IcgoruBolumu(props: NonNullable<Parameters<typeof loadIcgoruler>[
     console.error("[icgoruler]", e);
     return null;
   });
-  return icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} /> : null;
+  if (!icgoruler) return null;
+  // Günlük yapay zekâ özeti (AI1 Katman 2, docs/ICGORULER.md › Günlük özet): bugünkü kayıt varsa kartta; yoksa sayfa
+  // gönderildikten sonra bir kez yazılır (ayar, anahtar ve aylık tutar sınırı izin verirse), sonraki açılışta görünür
+  const [me, scope] = await Promise.all([requireAdmin(), currentBranchScope()]);
+  const day = businessDate();
+  const ozet = await loadInsightSummary(scope, day).catch(() => null);
+  if (!ozet && icgoruler.items.length) {
+    const scopeName = icgoruler.branchNames.length === 1 ? icgoruler.branchNames[0] : "Tümü";
+    const items = icgoruler.items;
+    after(() =>
+      ensureInsightSummary({ scope, scopeName, day, items, userId: me.id ?? null })
+        .then((r) => {
+          if (r === "hata") console.error("[icgoru-ozeti] yazılamadı");
+        })
+        .catch((e: unknown) => console.error("[icgoru-ozeti]", e)),
+    );
+  }
+  return <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} ozet={ozet?.text ?? null} />;
 }

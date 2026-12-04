@@ -9,6 +9,8 @@
  * kayıtlar kendiliğinden o aya girer.
  */
 
+import { kurus, surum1Kurus } from "./money";
+
 /** integration_state anahtarı */
 export const CLOSED_PERIODS_KEY = "donem.kapali";
 
@@ -21,7 +23,19 @@ export interface PeriodCheck {
   invoiceTotal: number;
   expenses: number;
   expenseTotal: number;
+  /**
+   * Toplamların yuvarlama kuralı (EX1 PR 11d): 2 = money.ts › kurus (yarım kuruş sıfırdan uzağa). Alanı olmayan eski
+   * mühür düz Math.round ile mühürlendi; bugünkü sağlama onunla aynı kuralla hesaplanıp karşılaştırılır (yalancı
+   * "Kapanıştan sonra değişti" çıkmasın)
+   */
+  yuvarlama?: 2;
 }
+
+/** Mührün yuvarlama kuralı: alanı olmayan eski mühür 1 */
+export const sealRounding = (c: PeriodCheck | undefined): 1 | 2 => (c?.yuvarlama === 2 ? 2 : 1);
+
+/** Sağlamanın toplamı mührün kuralıyla: 2 → kurus, 1 → eski düz yuvarlama (money.ts › surum1Kurus) */
+export const sealTotal = (v: number, yuvarlama: 1 | 2): number => (yuvarlama === 2 ? kurus(v) : surum1Kurus(v));
 
 export interface ClosedPeriod {
   /** Kapanış anı (ISO) */
@@ -55,7 +69,17 @@ export function parseClosedPeriods(v: unknown): ClosedPeriods {
     months[month] = {
       at: x.at,
       by: typeof x.by === "string" && x.by.trim() ? x.by : "Yönetici",
-      ...(c && typeof c === "object" ? { check: { invoices: num(c.invoices), invoiceTotal: num(c.invoiceTotal), expenses: num(c.expenses), expenseTotal: num(c.expenseTotal) } } : {}),
+      ...(c && typeof c === "object"
+        ? {
+            check: {
+              invoices: num(c.invoices),
+              invoiceTotal: num(c.invoiceTotal),
+              expenses: num(c.expenses),
+              expenseTotal: num(c.expenseTotal),
+              ...(c.yuvarlama === 2 ? { yuvarlama: 2 as const } : {}),
+            },
+          }
+        : {}),
     };
   }
   return { months };
@@ -158,7 +182,6 @@ export function lockRefusal(dates: readonly (string | null | undefined)[], p: Cl
 }
 
 const tl = (v: number) => `${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
-export const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Kapanıştaki sağlama bugünküyle tutmuyorsa ne değişti (tek cümle); tutuyorsa null. Kilidin yakalayamadığı yolları

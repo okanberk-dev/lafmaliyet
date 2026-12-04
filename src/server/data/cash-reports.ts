@@ -30,6 +30,7 @@ import { getDb, schema as s } from "@/server/db";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { modposFallbackBranches } from "@/server/modpos/fallback";
 import { loadModposSheets, type ModposSheet } from "@/server/modpos/store";
+import { kurus } from "@/lib/money";
 
 /**
  * Kasa raporunun gideceği adresler, WhatsApp ve çalışanların kısa gün sonu e-postası: şube başına (docs/SUBE.md › Şube
@@ -238,7 +239,7 @@ export async function previousCarryOver(date: string, branchId?: string): Promis
     .where(and(lt(s.cashReports.date, date), await kasaSubesi(branchId)))
     .orderBy(desc(s.cashReports.date))
     .limit(1);
-  return row ? { date: row.date, amount: Math.round((row.counted - row.handed) * 100) / 100 } : null;
+  return row ? { date: row.date, amount: kurus(row.counted - row.handed) } : null;
 }
 
 /**
@@ -392,7 +393,7 @@ export async function tillRows(db: Db | Tx = getDb()): Promise<TillRow[]> {
       .where(await subeKosulu())
       .orderBy(asc(s.cashReports.date))
       .then((rows) =>
-        rows.map(({ cash, online, other, ...r }): TillRow => ({ ...r, payments: Math.round((cash + r.card + r.mealCard + online + other) * 100) / 100 })),
+        rows.map(({ cash, online, other, ...r }): TillRow => ({ ...r, payments: kurus(cash + r.card + r.mealCard + online + other) })),
       ),
     asilposTillRows(db),
     modposTillRows(db),
@@ -455,7 +456,7 @@ export async function asilposTillRows(db: Db | Tx = getDb(), from?: string, to?:
         discounts: d.discounts,
         offRevenue: d.offRevenue,
         receipts: d.receipts,
-        payments: Math.round((d.cash + d.card + d.mealCard + d.online + d.other) * 100) / 100,
+        payments: kurus(d.cash + d.card + d.mealCard + d.online + d.other),
         source: "asilpos" as const,
         // Faz 2: günün KDV dökümü (yoksa günün oranıyla; engine.ts posNet)
         ...(d.vat?.length ? { vat: d.vat } : {}),
@@ -505,7 +506,7 @@ export function modposTillRow(sheet: Pick<ModposSheet, "day" | "branchId" | "sta
     offRevenue: z.offRevenue,
     receipts: z.receipts,
     // Föyün ciroya dahil ödemeleri: Z toplamı (satis.ciro) ödenmezi içeriyorsa aya girmesin (cash-revenue.ts)
-    payments: Math.round((z.cash + z.card + z.mealCard + z.online + z.other) * 100) / 100,
+    payments: kurus(z.cash + z.card + z.mealCard + z.online + z.other),
     source: "modpos",
   };
 }

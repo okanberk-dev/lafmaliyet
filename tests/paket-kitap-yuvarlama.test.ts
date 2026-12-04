@@ -609,9 +609,13 @@ test("bulgu 2: Gelir-gider yıl sütunu ekran ve çalışma kitabında aynı yar
   assert.ok(Object.is(aylarToplami(() => false, parts), xs.reduce((a, b) => a + b, 0)));
   assert.equal(aylarToplami(() => true, parts), sumKurus(xs));
   assert.ok(Object.is(aylarToplami((m) => m >= "2026-03", parts), 0.1 + 0.2 + sumKurus(xs.slice(2))));
-  // Ekran yardımcıyı kullanır (sayfa sunucu bileşeni: kaynak denetimi)
+  // Ekran ve çalışma kitabı tek kaynaktan (EX1 PR 6: engine.ts › pnlYearValue), o da yardımcıyı kullanır (kaynak denetimi)
   const sayfa = readFileSync(join(root, "src/app/panel/gelir-gider/page.tsx"), "utf8");
   const totalOf = sayfa.slice(sayfa.indexOf("const totalOf ="), sayfa.indexOf("const fixedNames"));
-  assert.equal((totalOf.match(/aylarToplami\(model\.tekKurusAt,/g) ?? []).length, 2, "totalOf: ciro ve satır toplamı aylarToplami ile");
+  assert.match(totalOf, /pnlYearValue\(/, "totalOf: tek kaynak");
   assert.doesNotMatch(totalOf, /\.reduce\(/, "totalOf: ham reduce kaldı");
+  const motor = readFileSync(join(root, "src/lib/calc/engine.ts"), "utf8");
+  const yil = motor.slice(motor.indexOf("export function pnlYearValue("), motor.indexOf("\n}\n", motor.indexOf("export function pnlYearValue(")));
+  assert.equal((yil.match(/aylarToplami\(model\.tekKurusAt,/g) ?? []).length, 2, "pnlYearValue: ciro ve satır toplamı aylarToplami ile");
+  assert.doesNotMatch(yil, /\.reduce\(/, "pnlYearValue: ham reduce kaldı");
 });

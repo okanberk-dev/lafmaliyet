@@ -2,7 +2,7 @@
 // #4 su + buz: su fiyatı hesabı 29 Kasım 2026'da kaldırıldı (docs/planlar/modpos-kaldirma.md › Su fiyatı hesabı): su ve
 //    buz maliyetsiz, ürün ve reçete maliyeti seçili şubeye göre değişmez; SU GİDERİ sabit gider olarak kalır.
 // #32 Ayarlar › Stok değerleme önizlemesi "Tümü"nün sayımlarıyla: ayar işletme genelinin kâr-zararını değiştirir.
-// Veri: Excel'in Eylül verisi (calc.test.ts ile aynı tohum), satışlar iki şubeye bölünmüş.
+// Veri: başlangıç verisinin Eylül ayı (calc.test.ts ile aynı tohum), satışlar iki şubeye bölünmüş.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,12 +12,11 @@ import { test } from "node:test";
 import { createModel, type Model } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import type { SiteSalesLine, SiteSalesMonth } from "../src/lib/site-sales/schema";
-import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { baslangicVeriKumesi } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
 const oku = (p: string) => readFileSync(join(root, p), "utf8");
-const data: SeedData = JSON.parse(oku("tests/fixtures/baslangic/veri.json"));
-const excel = datasetFromSeed(data);
+const baslangic = baslangicVeriKumesi();
 
 const M = "2026-09";
 const none = { orders: 0, grossMinor: 0, discountMinor: 0, deliveryMinor: 0, refundedMinor: 0, netMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 };
@@ -37,13 +36,13 @@ function siteMonth(month: string, lines: SiteSalesLine[]): SiteSalesMonth {
 }
 
 // "Tümü": Eylül'e 3.000 ₺ SU GİDERİ; Americano M siteye bağlı, 100 adet online satılmış (180 ml su = 18 L)
-const americano = excel.products.find((p) => p.name === "Americano" && p.size === "M")!;
+const americano = baslangic.products.find((p) => p.name === "Americano" && p.size === "M")!;
 const tum: Dataset = {
-  ...excel,
+  ...baslangic,
   currentMonth: "2026-10",
   wasteEntries: [],
-  products: excel.products.map((p) => (p.id === americano.id ? { ...p, siteMenuId: "mnu-0010", siteMenuSlot: "M" as const } : p)),
-  pnlEntries: [...excel.pnlEntries, { month: M, rowKey: "manual:su", amount: 3000, note: null }],
+  products: baslangic.products.map((p) => (p.id === americano.id ? { ...p, siteMenuId: "mnu-0010", siteMenuSlot: "M" as const } : p)),
+  pnlEntries: [...baslangic.pnlEntries, { month: M, rowKey: "manual:su", amount: 3000, note: null }],
   siteSales: [siteMonth(M, [{ menuItemId: "mnu-0010", size: "M", name: "Americano", qty: 100, listMinor: 100 * 15_000 }])],
 };
 
@@ -68,7 +67,7 @@ test("#4: su ve buz maliyetsiz; şube seçiliyken ürün maliyetleri Tümü'yle 
   assert.deepEqual(costs(tuzla), costs(tumModel));
   assert.deepEqual(costs(marina), costs(tumModel));
   // SU GİDERİ girilmiş Tümü ile girilmemiş veri kümesi aynı ürün maliyetini verir
-  assert.deepEqual(costs(createModel({ ...tum, pnlEntries: excel.pnlEntries })), costs(tumModel));
+  assert.deepEqual(costs(createModel({ ...tum, pnlEntries: baslangic.pnlEntries })), costs(tumModel));
   assert.equal("water" in tumModel, false, "motor su hesabı döndürmez");
 });
 
@@ -86,7 +85,7 @@ test("#32 kaynak: Ayarlar › Stok değerleme önizlemesi şube seçiliyken Stok
 
 test("#32: şube modeli sayımı ve elle girilmiş devri görmez; önizleme bu yüzden Tümü'yle (motor)", () => {
   // Aynı ay iki şubede sayıldı, Eylül'ün kapanışı Gelir-giderde elle girildi (stock:* yalnız Tümü'de; branchPnlEntry)
-  const esp = excel.ingredients.find((i) => i.name === "Espresso çekirdeği")!;
+  const esp = baslangic.ingredients.find((i) => i.name === "Espresso çekirdeği")!;
   const counts = [
     { month: M, ingredientId: esp.id, qty: 2, factor: 1000, branchId: "tuzla" },
     { month: M, ingredientId: esp.id, qty: 1, factor: 1000, branchId: "marina" },

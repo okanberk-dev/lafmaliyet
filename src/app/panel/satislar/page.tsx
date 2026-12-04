@@ -12,7 +12,7 @@ import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { ALL_BRANCHES, DEFAULT_BRANCH_ID, tillBranches } from "@/lib/branches";
-import { listDaysText } from "@/lib/calc/insights";
+import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
 import { asilposListPart, manualOf } from "@/lib/cash-month";
 import { RECIPE_COST_NOTE } from "@/lib/constants";
 import { monthLabel, num, pct, tl } from "@/lib/format";
@@ -234,6 +234,8 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
       {notes ? <AsilposBand notes={notes} source={asilpos!.source} /> : null}
       {/* "Tümü"nün dönemi şubelerin en kısa listesiyle (bulgu 62): kısaltan şube adıyla */}
       {common ? <Notice tone="neutral" size="sm" title="Tümü'de satışlar şubelerin ortak döneminden" text={commonListText(month, common.branch, common.through)} /> : null}
+      {/* Reçeteli eşleşme yok: tahmini satırların maliyeti 0 sayıldı (EX1 PR 13; rakam değişmez) */}
+      {sales.costIncomplete ? <Notice tone="warn" risk="para" size="sm" title={COST_INCOMPLETE_TITLE} text={COST_INCOMPLETE_TEXT} /> : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatBreakdown
