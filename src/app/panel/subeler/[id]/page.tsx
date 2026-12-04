@@ -38,6 +38,7 @@ import { parasutLinkCardData } from "@/server/parasut/link-card";
 import { CashSettingsCard } from "../../kasa/cash-settings";
 import { ChannelSettingsCard } from "../../komisyonlar/channel-settings";
 import { BlindCountCard } from "./blind-count-card";
+import { StockKipCard } from "./stock-kip-card";
 import { StockInvoiceCard } from "./stock-invoice-card";
 import { CalendarCard } from "./calendar-card";
 import { BranchIdentityCard } from "./kimlik-card";
@@ -191,6 +192,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
           asilpos={tillHere}
         />
         {invoiceSource.linked ? <StockInvoiceCard branchId={branch.id} branchName={branch.name} changes={stockLedger.value.invoiceToStock} today={businessDate(new Date())} /> : null}
+        <StockKipCard branchId={branch.id} branchName={branch.name} kip={stockLedger.value.kip} invoicesLinked={invoiceSource.linked} />
         {/* Yemek kartı ve platformlar bu şubede kullanılıyorsa (şube özelliği yemek_karti) ya da başka şube bu şubenin
             sürelerini kullanıyorsa (oradaki "X şubesinde düzenle" buraya gelir) */}
         {hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length ? (

@@ -37,6 +37,15 @@
 > sonu fiyatı). (3) Personel yalnız bugüne, yönetici son 62 güne yazar; tutar ve düzeltme yalnız yönetici. (4) Satır başına
 > `client_key` = formun anahtarı + satır sırası. (5) Göç 0118 yalnız ekleme.
 
+> **ST1-4c (4 Aralık 2026, dal `st1-4c-transfer`):** transfer, elle faturaya bağlama ve kip yazıldı ([STOK-DEFTERI.md](../STOK-DEFTERI.md) §10b).
+> Kararlar: (1) `transfer_key` satır başına (transferin kimliği + sıra): çıkış ve giriş birebir eşleşir, iptal ikisini kapatır. (2) Gelen
+> transferin maliyeti okumada çıkan şubenin yürüyüşünden (eş çıkışın FIFO değeri ÷ miktar); çıkan şubenin kendi gelen transferleri o
+> yürüyüşte tahmini (karşılıklı transferde döngü yok); Geçmiş dönem raporunda gelen transfer tahmini. (3) §8.4: "kalemleri deftere girmiş
+> fatura" = dönemin fatura girişlerindeki fatura kimlikleri (`supersedeManual`'ın kuralı okuyucuda); bağlı girişi olan elle fatura
+> `elle` bekleyeninden çıkar. (4) Kip `stok.defter` grubunda `kip` alanı (null = fatura bağlantısından); kasanın `faturali` alanı da
+> kipten (alan aynı). Kasada uyarının gösterimi kasa işi. (5) Göç 0119 yalnız ekleme (iki sütun, kısıt gevşetme + iki kısıt, iki dizin).
+> (6) Mal girişi formunun "aynı gün + aynı malzemede fatura kalemi var" uyarısı yapılmadı (sonraki küçük iş).
+
 > **ST1-5a (2 Aralık 2026, dal `st1-5a-stok-paketi`):** stok paketi 1 yazıldı ([STOK-DEFTERI.md](../STOK-DEFTERI.md) §8–§10; keşif
 > `stok-sayim-kasim-kesif.md` §3.3, §4.2, §6). Tasarıma ekler ve kararlar: (1) ortalama birim maliyet eldeki katmanların miktar
 > ağırlıklı ortalaması, **yalnız gösterim** (çıkış FIFO, §5); (2) eksik sayımda başlatma iletisi kalem sayısını söyler ve yönetici

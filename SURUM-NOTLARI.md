@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.38.0 (4 Aralık 2026)
+
+**Stok: şubeler arası transfer, faturaya bağlama, faturalı / faturasız şube**
+- Mal girişi ekranında yönetici için yeni "Transfer": Tuzla'dan Marina'ya (ya da tersi) götürülen malı yazarsınız. Mal çıkan şubenin stoğundan düşer, giren şubeye aynı maliyetle girer; yanlış kaydı iptal edince iki şubede birden geri alınır.
+- Elle girdiğiniz, kalemi olmayan bir faturanın malını Mal girişi'nde o faturaya bağlayarak yazabilirsiniz; Eldeki stok'taki bekleyen satırdan doğrudan açılır. Faturanın kalemleri sonradan Paraşüt'ten gelirse mal iki kez sayılmaz.
+- Şube ayarlarında yeni "Stok kipi": faturalı ya da faturasız. Faturasız şubede eksi stok gri "giriş kaydı yok" diye, faturalıda kırmızı "faturası gelmemiş olabilir" diye görünür; faturasız şubede mal girişi formu fatura uyarısı göstermez. Gelir-gider değişmez.
+
 ## 0.37.2 (4 Aralık 2026)
 
 **Dönem kapanışı ve kapalı günler: küçük düzeltmeler**

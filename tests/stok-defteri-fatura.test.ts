@@ -303,7 +303,8 @@ test("Bekleyenler: yedi türün her biri nedeniyle ve çözümüyle gelir (sekiz
     assert.ok(PENDING_ENTRY_LABEL[k].length > 3, `${k}: ad`);
     const a = PENDING_ENTRY_ACTION[k];
     if (k === "gec" || k === "kabul") assert.equal(a, null, `${k}: başka ekrana gitmez (bilgi satırı ya da ekrandaki "Stoğa ekle" düğmesi)`);
-    else assert.match(a!.href, /^\/panel\/(parasut|faturalar)/, `${k}: bağlantı`);
+    // Elle girilmiş kalemsiz faturanın kalemleri mal girişiyle girilir, giriş faturaya bağlanır (ST1-4c, §8.4)
+    else assert.match(a!.href, k === "elle" ? /^\/panel\/sayim\/mal-girisi$/ : /^\/panel\/(parasut|faturalar)/, `${k}: bağlantı`);
   }
   // Elle girilmiş kalemsiz fatura "kontrol bekleyen" değildir: o süzgeç bağlantıda olmaz (faturayı bulamazdı)
   assert.doesNotMatch(PENDING_ENTRY_ACTION.elle!.href, /durum=kontrol/);

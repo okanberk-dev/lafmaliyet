@@ -166,11 +166,20 @@ async function loadPendingInflows(db: DB, branchId: string, startsOn: string, to
       .select({ id: inv.id, supplier: inv.supplier, invoiceNo: inv.invoiceNo, companyWide: inv.companyWide, date: inv.date })
       .from(inv)
       .where(and(own, inArray(inv.category, LINKABLE_CATEGORIES), isNotNull(inv.eInvoiceId), isNull(inv.externalId), isNull(inv.ublReadAt))),
-    // 5. Elle girilmiş mal alışı faturası: kalemi yok (kalemi gelen fatura kendiliğinden listeden çıkar ve girer)
+    // 5. Elle girilmiş mal alışı faturası: kalemi yok (kalemi gelen fatura kendiliğinden listeden çıkar ve girer). Mal girişiyle
+    // kalemleri girilmiş (bağlı, iptal edilmemiş giriş satırı olan) fatura da çıkar (ST1-4c, §8.4)
     db
       .select({ id: inv.id, supplier: inv.supplier, invoiceNo: inv.invoiceNo, companyWide: inv.companyWide, date: inv.date })
       .from(inv)
-      .where(and(own, eq(inv.source, "manual"), inArray(inv.category, GOODS_CATEGORIES), sql`not exists (select 1 from ${bl} where ${bl.invoiceId} = ${inv.id})`)),
+      .where(
+        and(
+          own,
+          eq(inv.source, "manual"),
+          inArray(inv.category, GOODS_CATEGORIES),
+          sql`not exists (select 1 from ${bl} where ${bl.invoiceId} = ${inv.id})`,
+          sql`not exists (select 1 from ${s.stockEntries} where ${s.stockEntries.invoiceId} = ${inv.id} and ${s.stockEntries.voidedAt} is null)`,
+        ),
+      ),
     // 6. Geç gelen fatura (§8.3): başlangıçtan önceki tarihli, başlangıçtan sonra panele düşmüş; kalemi stoğa girebilecek
     db
       .select({ id: inv.id, supplier: inv.supplier, invoiceNo: inv.invoiceNo, companyWide: inv.companyWide, date: inv.date, createdAt: inv.createdAt, lines: count() })
