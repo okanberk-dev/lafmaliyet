@@ -75,6 +75,7 @@ import {
   SUPPLIER_IGNORE_KEY,
   RETURNS_KEY,
 } from "./keys";
+import type { InvoiceSource } from "@/lib/import-labels";
 
 const PLACEHOLDER_SUPPLIER = "Paraşüt tedarikçisi";
 /** Önceki eşitlemeden sonra değişmiş olabilecek faturalar için geriye bakış */
@@ -176,8 +177,8 @@ type Existing = ExistingInvoice & {
   unpaid: boolean;
   syncedAt: Date | null;
   dueDate: string | null;
-  origin: "manual" | "excel" | "parasut";
-  source: "manual" | "excel" | "parasut";
+  origin: InvoiceSource;
+  source: InvoiceSource;
   note: string | null;
   parasutUnpaid: boolean | null;
   outstanding: number | null;

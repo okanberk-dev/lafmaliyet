@@ -3,8 +3,14 @@
 // kalır; ekran, asistan ve dışa aktarım bu adları gösterir (yeni kurulumda scripts/seed.ts doğrudan bu adları yazar).
 // Saf modül; testleri tests/eski-veri-adlari.test.ts.
 
-/** Faturanın kaynağı (invoices.source / origin; şema enum'u) */
-export type InvoiceSource = "manual" | "excel" | "parasut";
+/** Faturanın kaynakları (invoices.source / origin; şema ve doğrulama enum'larının tek kaynağı, EX1 PR 6) */
+export const INVOICE_SOURCES = ["manual", "excel", "parasut"] as const;
+
+/** Faturanın kaynağı */
+export type InvoiceSource = (typeof INVOICE_SOURCES)[number];
+
+/** İlk kurulumda içe aktarılan kayıtların kayıtlı kaynak değeri (veri değeri; değişmez, göç yok) */
+export const ESKI_AKTARIM_KAYNAGI = "excel" satisfies InvoiceSource;
 
 /** Eski kayıtların adı: ilk kurulumda içe aktarılan veri */
 export const IMPORTED_LABEL = "İçe aktarılmış (eski)";
