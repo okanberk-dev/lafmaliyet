@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 11b: satış, AsilPOS, ModPOS ve MCP yuvarlamaları `money.ts`'e** (4 Aralık; dal `ex1-pr11b-satis-asilpos`, 11a'nın üstünde;
+  sürüm 0.30.2; göç yok): 18 dosyada düz `Math.round(x × 100) / 100` ve yerel `r2` / `round2` → `kurus`; yerel tamsayı kuruş yardımcıları
+  (`diffs`, `prefill`, `modpos/compare`, `modpos-gunler`) → `toKurus`; `mcp/answers/common.ts › r2` artık `kurus`'un adı. İzin listesinden
+  "PR 11b" satırları çıktı. Kalan EX1: 11d (kapanış mührü, en son), 12–16.
 - **EX1 PR 11a: kasa, cari ve harcamalarda düz yuvarlama kopyaları `money.ts › kurus`'a** (4 Aralık; dal `ex1-pr11a-kasa-cari`; sürüm
   0.30.1; göç yok): 37 dosyadaki `Math.round(x × 100) / 100` ve yerel `r2` / `round2` kaldırıldı (`cari/balance.ts › round2` artık
   `kurus`'un adı), yasak testinin izin listesinden "PR 11a" satırları çıktı. Fark yalnız yarım kuruş eşitliklerinde (karakterizasyon

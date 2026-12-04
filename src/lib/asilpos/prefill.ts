@@ -4,6 +4,7 @@ import { money } from "@/lib/format";
 import type { CashPrefill, PrefillField, PrefillPlan, ReadCheck, ReadValue } from "@/lib/photo-read/kasa";
 
 import type { PosDayZ, PosOffDevice, PosOkc } from "./day";
+import { kurus, toKurus } from "../money";
 
 /**
  * Kasa raporunun "AsilPOS'tan doldur"u (saf; docs/ASILPOS.md › Kasa raporu): AsilPOS'un gün sonu Z özeti formun ModPOS Z
@@ -45,8 +46,6 @@ export interface AsilposDay {
  */
 export const ASILPOS_NO_COUNT_TEXT = "AsilPOS'ta gün sonu sayımı yok: çekmeceyi AsilPOS'ta Kasa › Geçmiş günler › Kasa föyü'nden sayın; AsilPOS günü yeniden gönderir.";
 
-const round2 = (v: number) => Math.round(v * 100) / 100;
-const kurus = (v: number) => Math.round(v * 100);
 
 /**
  * AsilPOS'un kasa hareketleri → panelin kasa alanları (docs/ASILPOS.md › Kasa raporu). AsilPOS'ta teslim gün açıkken,
@@ -63,12 +62,12 @@ const kurus = (v: number) => Math.round(v * 100);
  * bilgi satırı AsilPOS'un rakamını gösterir.
  */
 function asilposTill(z: PosDayZ): { cashOut: number; cashIn: number; checks: ReadCheck[] } {
-  const cashOut = round2(z.cashOut + z.handedOver);
+  const cashOut = kurus(z.cashOut + z.handedOver);
   const cashIn = z.cashIn ?? 0;
   const checks: ReadCheck[] = [];
   if (z.expectedCash !== null && z.expectedCash !== undefined) {
     const panel = computeCash({ ...z, cashIn, cashOut, countedCash: z.countedCash ?? 0, handedOver: 0, bankPos: null }).expectedCash;
-    const gap = kurus(panel) - kurus(z.expectedCash);
+    const gap = toKurus(panel) - toKurus(z.expectedCash);
     if (Math.abs(gap) > 1) {
       checks.push({
         fields: [],
@@ -112,7 +111,7 @@ export function asilposPrefill(z: PosDayZ): CashPrefill {
  * cardBasis'iyle aynı; yoksa Banka POS dolunca her kart satırı yanlış bir bahşiş farkı gösterirdi)
  */
 export function asilposCardExtra(z: PosDayZ, offDevice?: Pick<PosOffDevice, "cardTips"> | null): number {
-  return round2(Math.max(0, (z.cardTips ?? 0) + (z.cardCollections ?? 0) - (offDevice?.cardTips ?? 0)));
+  return kurus(Math.max(0, (z.cardTips ?? 0) + (z.cardCollections ?? 0) - (offDevice?.cardTips ?? 0)));
 }
 
 /**
@@ -122,8 +121,8 @@ export function asilposCardExtra(z: PosDayZ, offDevice?: Pick<PosOffDevice, "car
 export function asilposDayOf(z: PosDayZ, receivedAt: Date | string, offDevice?: PosOffDevice | null, okc?: Pick<PosOkc, "voided"> & Partial<Pick<PosOkc, "card">> | null): AsilposDay {
   // Gün sonu tam: cihazda iptal edilen belgenin ödemesi Z'de kalır, yazarkasanın ve Pavo'nun toplamında yoktur
   // (okc.cash = z.cash − offDevice.cash − voided.cash): karşılaştırmalar onu da düşer
-  const card = round2((offDevice?.card ?? 0) + (okc?.voided.card ?? 0));
-  const cash = round2((offDevice?.cash ?? 0) + (okc?.voided.cash ?? 0));
+  const card = kurus((offDevice?.card ?? 0) + (okc?.voided.card ?? 0));
+  const cash = kurus((offDevice?.cash ?? 0) + (okc?.voided.cash ?? 0));
   return {
     receivedAt: typeof receivedAt === "string" ? receivedAt : receivedAt.toISOString(),
     prefill: asilposPrefill(z),
@@ -144,14 +143,14 @@ export function asilposDayOf(z: PosDayZ, receivedAt: Date | string, offDevice?: 
  * çıkan kendiliğinden toplamı alır (fişsiz çıkış ya da sahte eksik olmaz). Tutuyorsa null.
  */
 export function asilposOutsCheck(till: AsilposDay["till"], outsTotal: number): ReadCheck | null {
-  const asilpos = round2(till.spent + till.handed);
-  const panel = round2(outsTotal);
-  if (Math.abs(kurus(asilpos) - kurus(panel)) <= 1) return null;
+  const asilpos = kurus(till.spent + till.handed);
+  const panel = kurus(outsTotal);
+  if (Math.abs(toKurus(asilpos) - toKurus(panel)) <= 1) return null;
   const parts = [`harcama ${money(till.spent)}`, ...(till.handed > 0 ? [`teslim ${money(till.handed)}`] : [])].join(" + ");
   const head = `AsilPOS'ta ${parts}; ${panel > 0 ? `Kasadan çıkanlar'da ${money(panel)}` : "Kasadan çıkanlar'a bir şey girilmedi"}.`;
-  const gap = round2(asilpos - panel);
+  const gap = kurus(asilpos - panel);
   const tail =
-    till.handed > 0 && Math.abs(kurus(gap) - kurus(till.handed)) <= 1
+    till.handed > 0 && Math.abs(toKurus(gap) - toKurus(till.handed)) <= 1
       ? ` Teslimi Kasadan çıkanlar'a "Teslim" olarak ekleyin; Gün içinde çıkan kendiliğinden ${money(asilpos)} olur.`
       : gap > 0
         ? ` ${money(gap)} AsilPOS'ta var, panelde yok: fişi ya da teslimi Kasadan çıkanlar'a ekleyin.`
@@ -168,11 +167,11 @@ export function asilposOutsCheck(till: AsilposDay["till"], outsTotal: number): R
  */
 export function asilposHandedGap(cashOut: number, outsTotal: number, till: AsilposDay["till"] | null, teslimTotal = 0): { handed: number; rest: number } | null {
   if (!till || till.handed <= 0) return null;
-  const pending = round2(Math.max(0, till.handed - teslimTotal));
+  const pending = kurus(Math.max(0, till.handed - teslimTotal));
   if (pending < 1) return null;
-  const gap = round2(cashOut - outsTotal);
-  if (kurus(gap) < kurus(pending) - 100) return null;
-  const rest = round2(gap - pending);
+  const gap = kurus(cashOut - outsTotal);
+  if (toKurus(gap) < toKurus(pending) - 100) return null;
+  const rest = kurus(gap - pending);
   return { handed: pending, rest: rest < 1 ? 0 : rest };
 }
 
@@ -199,11 +198,11 @@ export interface UnreceiptedOut {
  */
 export function unreceiptedCashOut(cashOut: number, outs: readonly { kind: CashOutKind; amount: number }[], till: AsilposDay["till"] | null, date?: string): UnreceiptedOut {
   const total = cashOutsTotal([...outs]);
-  const gap = round2(cashOut - total);
+  const gap = kurus(cashOut - total);
   if (date !== undefined && date < UNRECEIPTED_SINCE) return { total, gap, asilposHanded: null, unreceipted: 0 };
   const split = gap >= 1 ? asilposHandedGap(cashOut, total, till, teslimTotalOf([...outs])) : null;
   const rest = split ? split.rest : gap;
-  return { total, gap, asilposHanded: split?.handed ?? null, unreceipted: rest >= 1 ? round2(rest) : 0 };
+  return { total, gap, asilposHanded: split?.handed ?? null, unreceipted: rest >= 1 ? kurus(rest) : 0 };
 }
 
 /**

@@ -22,6 +22,7 @@ import type { EmailAttachment } from "@/server/notify/resend";
 import { assertNotHeld } from "@/server/staff-requests/core";
 import { getPhoto, keepPhoto, linkable, readPhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
+import { kurus } from "@/lib/money";
 
 /*
  * AsilPOS gününün gün sonu fotoğrafı (sahibin isteği, 24 Kasım 2026: "sadece gün sonu ladmine personel foto atsın";
@@ -474,7 +475,7 @@ export async function setAsilposBankPosCore(db: DB, me: CashActor, input: { date
     });
     const [row] = await tx
       .update(s.cashReports)
-      .set({ bankPos: Math.round(amount * 100) / 100, revision: report.revision + 1, submittedBy: me.id, submittedByName: me.name, updatedAt: now })
+      .set({ bankPos: kurus(amount), revision: report.revision + 1, submittedBy: me.id, submittedByName: me.name, updatedAt: now })
       .where(eq(s.cashReports.id, report.id))
       .returning();
     const check = await photoCheckOf(tx, row, device, now);
