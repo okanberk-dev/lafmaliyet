@@ -149,7 +149,12 @@ export function docAlerts(docs: readonly DocFact[], today: string): DocAlert[] {
       daysLeft: daysBetween(today, validUntil),
     });
   }
-  return out.sort((a, b) => (a.stage === b.stage ? a.validUntil.localeCompare(b.validUntil) || a.staffName.localeCompare(b.staffName, "tr") : a.stage === "expired" ? -1 : 1));
+  return out.sort(byDocAlert);
+}
+
+/** docAlerts'in sırası: önce bitenler (en eski bitiş başta), sonra yaklaşanlar (en yakın başta); eşitlikte kişinin adı */
+function byDocAlert(a: DocAlert, b: DocAlert): number {
+  return a.stage === b.stage ? a.validUntil.localeCompare(b.validUntil) || a.staffName.localeCompare(b.staffName, "tr") : a.stage === "expired" ? -1 : 1;
 }
 
 /** "Ayşe · Sağlık raporu (5 gün önce bitti)" */
@@ -243,6 +248,17 @@ export function docDigestBox(alerts: readonly DocAlert[], today: string): DocDig
     subjectPart: subject,
     headline: subject.charAt(0).toLocaleUpperCase("tr-TR") + subject.slice(1),
   };
+}
+
+/**
+ * Birden çok şubeli alıcı grubunun kutusu (src/server/notify/digest-template.ts mergeGroupExtras): şubelerin uyarıları
+ * birleşir (aynı anahtar bir kez), docAlerts sırasıyla dizilir ve kutu toplamdan kurulur. Konu, başlık, 8 satır sınırı ve
+ * "ve N belge daha" satırı toplamı söyler; şube şube kurulan kutular yan yana konsaydı ilk şubenin sayısı kalırdı
+ */
+export function groupDocDigestBox(perBranch: readonly (readonly DocAlert[])[], today: string): DocDigestBox | null {
+  const byKey = new Map<string, DocAlert>();
+  for (const a of perBranch.flat()) if (!byKey.has(a.key)) byKey.set(a.key, a);
+  return docDigestBox([...byKey.values()].sort(byDocAlert), today);
 }
 
 /** İndirilen dosyanın adı: "Ayse-Yilmaz_Saglik-raporu_2027-03-12.pdf" (kişi, belge, bitiş) */

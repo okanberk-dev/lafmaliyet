@@ -1,8 +1,8 @@
-// Müdür ve Muhasebeci rolleri, gerçek Postgres'te (docs/ROLLER.md): veritabanı kısıtları (bilinmeyen rol, şubesiz
-// müdür), müdürün şube kilidi (seçici, işletme geneli okuma, öteki şubenin isteğine karar, öteki şubeye yazım; şubesi
-// pasife alınınca oturumu yok), muhasebecinin salt okunurluğu (sunucu eylemlerinin HEPSİ "salt okunur" diye reddeder ve
-// veritabanında hiçbir satır değişmez; eylem dışında ana ekranına yönlenir), canlı uç (/api/canli; muhasebeciye saha
-// verisi gitmez, müdüre yalnız şubesininki), şube kurulumu (e-posta müdür ya da muhasebeci hesabına gitmez). Oturum gerçek
+// Müdür rolü ve kaldırılan Muhasebeci rolü, gerçek Postgres'te (docs/ROLLER.md): veritabanı kısıtları (bilinmeyen rol,
+// şubesiz müdür), müdürün şube kilidi (seçici, işletme geneli okuma, öteki şubenin isteğine karar, öteki şubeye yazım;
+// şubesi pasife alınınca oturumu yok), muhasebeci (4 Aralık 2026'da kaldırıldı: oturumu yok, sunucu eylemlerinin hiçbiri
+// geçmez ve veritabanında hiçbir satır değişmez), canlı uç (/api/canli; muhasebeciye hiçbir şey gitmez, müdüre yalnız
+// şubesininki), şube kurulumu (e-posta müdür ya da eski muhasebeci hesabına gitmez). Oturum gerçek
 // src/server/auth/dal.ts'le, çerezler ve istek başlıkları taklit edilerek.
 //
 // ROLLER_TEST_DATABASE_URL verilmezse atlanır. Bir Postgres sunucusunun adresi (veritabanı oluşturabilen kullanıcı):
@@ -23,7 +23,7 @@ import { BRANCH_COOKIE, BRANCH_EMAIL_TAKEN, DEFAULT_BRANCHES } from "../src/lib/
 import type { CashReportFields } from "../src/lib/cash-report";
 import type { LiveResponse } from "../src/lib/live";
 import { addDays, todayTR } from "../src/lib/reminders";
-import { cashAudience, READ_ONLY_TEXT } from "../src/lib/roles";
+import { cashAudience } from "../src/lib/roles";
 import { STAFF_EMAIL_ERROR } from "../src/lib/staff-errors";
 import * as s from "../src/server/db/schema";
 import { allActionGates } from "./helpers/action-gates";
@@ -184,15 +184,6 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
   };
   /** Veritabanı kısıtının adı (drizzle hatayı sarar; asıl hata cause'ta) */
   const violates = (name: string) => (e: unknown) => (e as { cause?: { constraint_name?: string } })?.cause?.constraint_name === name;
-  /** Eylem "salt okunur" diye döndü ya da fırlattı */
-  const readOnly = async (p: Promise<unknown>) => {
-    try {
-      assert.deepEqual(await p, { ok: false, error: READ_ONLY_TEXT });
-    } catch (e) {
-      if (e instanceof assert.AssertionError) throw e;
-      assert.equal((e as Error)?.message, READ_ONLY_TEXT);
-    }
-  };
   const status = async (id: number) => (await db.select({ st: s.staffRequests.status }).from(s.staffRequests).where(eq(s.staffRequests.id, id)))[0].st;
 
   /** Veritabanının bütün tablolarının içeriğinin özeti (salt okunur hesap hiçbir satırı değiştirmemeli) */
@@ -210,11 +201,9 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
     await assert.rejects(db.insert(s.users).values({ name: "X", email: "x1@ornek.com", passwordHash: "x", role: "patron" as never }), violates("users_role_ck"));
     await assert.rejects(db.insert(s.users).values({ name: "X", email: "x2@ornek.com", passwordHash: "x", role: "manager", branchId: null }), violates("users_manager_branch_ck"));
     await assert.rejects(db.update(s.users).set({ branchId: null }).where(eq(s.users.id, ids.mehmet)), violates("users_manager_branch_ck"));
-    // Muhasebeciye şube yazılsa da oturumda şubesi yok (kilitlenmez, bütün şubeleri görür)
-    await db.update(s.users).set({ branchId: "tuzla" }).where(eq(s.users.id, ids.zeynep));
+    // Kaldırılan rol (muhasebeci, 4 Aralık 2026): değer yazılabilir (eski hesaplar), oturumu yok
     await signIn("zeynep");
-    assert.equal((await dal.getCurrentUser())?.branchId, null);
-    await db.update(s.users).set({ branchId: null }).where(eq(s.users.id, ids.zeynep));
+    assert.equal(await dal.getCurrentUser(), null);
   });
 
   describe("müdür öteki şubeyi göremez", () => {
@@ -517,8 +506,6 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
         assert.equal(await canViewPhoto(mehmet, p2), true, "müdür şubesinin personel satırının fişini görür");
         const ali = await userOf("ali");
         assert.equal(await canViewPhoto(ali, p1), true, "yönetici görür");
-        const zeynep = await userOf("zeynep");
-        assert.equal(await canViewPhoto(zeynep, p1), true, "muhasebeci görür (muhasebe kaydı)");
       } finally {
         await db.delete(s.expenseEntries).where(inArray(s.expenseEntries.cashOutId, [salary, plain]));
         await db.delete(s.cashOuts).where(inArray(s.cashOuts.id, [salary, plain]));
@@ -713,10 +700,9 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
         // Öteki şubenin isteğininkini açamaz (kartı da ona gelmez)
         assert.equal(await sees(ids.mehmet, marina.z), false, "öteki şubenin geç raporunun Z'si");
         assert.equal(await sees(ids.mehmet, marina.out.photo), false, "öteki şubenin kasadan çıkan fişi");
-        // Karar vermeyen roller: aynı şubenin öteki personeli ve muhasebeci açamaz; yükleyen ve yönetici açar
+        // Karar vermeyen roller: aynı şubenin öteki personeli açamaz; yükleyen ve yönetici açar
         for (const id of [tuzla.z, tuzla.out.photo]) {
           assert.equal(await sees(eceId, id), false, "aynı şubenin öteki personeli");
-          assert.equal(await sees(ids.zeynep, id), false, "muhasebeci (onay yok)");
           assert.equal(await sees(canId, id), true, "yükleyen");
           assert.equal(await sees(ids.ali, id), true, "yönetici");
         }
@@ -737,11 +723,10 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
         assert.ok(outNo.ok, outNo.ok ? "" : outNo.error);
         assert.notEqual((await getPhoto(tuzla.z))!.linkedAt, null, "Z rapora bağlandı");
         assert.notEqual((await getPhoto(tuzla.out.photo))!.linkedAt, null, "fiş satıra bağlandı");
-        // Bağlı fotoğraf türün kuralıyla: müdür şubesinin raporunu ve satırını, muhasebeci raporu (rakam) görür;
+        // Bağlı fotoğraf türün kuralıyla: müdür şubesinin raporunu ve satırını görür;
         // personel eski günü görmez. Reddedilen isteğin fişi bırakıldı: kimse karar vermiyor, müdür açamaz
         assert.equal(await sees(ids.mehmet, tuzla.z), true, "onaydan sonra: raporun Z'si");
         assert.equal(await sees(ids.mehmet, tuzla.out.photo), true, "onaydan sonra: satırın fişi");
-        assert.equal(await sees(ids.zeynep, tuzla.z), true, "muhasebeci bağlı raporun Z'sini görür");
         assert.equal(await sees(eceId, tuzla.z), false, "personel kapanmış günün Z'sini görmez");
         assert.equal(await sees(ids.mehmet, tuzla.out2.photo), false, "reddedilen isteğin fişi");
         assert.equal(await sees(canId, tuzla.out2.photo), true, "yükleyen bırakılan fişini görür");
@@ -936,22 +921,10 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
     });
   });
 
-  describe("muhasebeci yazamaz", () => {
-    test("seçili eylemler 'salt okunur' diye döner, kayıt değişmez", async () => {
+  describe("muhasebeci kaldırıldı (4 Aralık 2026): oturumu yok, hiçbir eylem geçmez", () => {
+    test("bütün sunucu eylemleri: hiçbiri başarılı dönmez, veritabanında hiçbir satır değişmez", async () => {
       await signIn("zeynep");
-      asAction();
-      const before = await fingerprint();
-      await readOnly(closed.reviewClosedDay({ id: req.marina, seenVersion: 1, decision: "approve", note: null }));
-      await readOnly(closed.markClosedDay({ date: DAY, note: null, branchId: "tuzla" }));
-      await readOnly(waste.addWasteEntry({ date: DAY, kind: "zayi", productId: null, ingredientId: 1, qty: 1, reason: null, note: null, clientKey: "roller-zayi-0002", branchId: "tuzla" }));
-      // Kendini yönetici yapamaz
-      await readOnly(settings.saveUser({ id: ids.zeynep, name: "Zeynep", email: "zeynep@ornek.com", role: "admin", active: true, branchId: null, seen: { ...BASE.zeynep, active: true } }));
-      assert.deepEqual(await fingerprint(), before);
-      assert.equal(await status(req.marina), "pending");
-    });
-
-    test("bütün sunucu eylemleri: her biri reddeder, veritabanında hiçbir satır değişmez", async () => {
-      await signIn("zeynep");
+      assert.equal(await dal.getCurrentUser(), null, "kaldırılan rolün oturumu tanınmaz");
       const before = await fingerprint();
       const gates = allActionGates(process.cwd()).filter((a) => !SKIP.has(a.name));
       assert.ok(gates.length > 250, `${gates.length} eylem`);
@@ -967,23 +940,23 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
         try {
           // Girdi önemsiz: kapı girdiden önce
           const r = (await fn({}, {})) as { ok?: boolean; error?: string } | undefined;
-          if (!(r && r.ok === false && r.error === READ_ONLY_TEXT)) leaks.push(`${a.file} › ${a.name}: ${JSON.stringify(r)?.slice(0, 120)}`);
-        } catch (e) {
-          if ((e as Error)?.message !== READ_ONLY_TEXT) leaks.push(`${a.file} › ${a.name}: ${(e as Error)?.message?.slice(0, 120)}`);
+          if (r && r.ok === true) leaks.push(`${a.file} › ${a.name}: ${JSON.stringify(r)?.slice(0, 120)}`);
+        } catch {
+          // Oturumsuz: giriş ekranına yönlendirme ya da hata; ikisi de ret
         }
       }
       assert.deepEqual(leaks, []);
       const after = await fingerprint();
       const changed = [...after].filter(([t, h]) => before.get(t) !== h).map(([t]) => t);
-      assert.deepEqual(changed, [], "salt okunur hesap hiçbir tabloyu değiştirmedi");
+      assert.deepEqual(changed, [], "kaldırılan rol hiçbir tabloyu değiştirmedi");
     });
 
-    test("eylem dışında (sayfa) yazma kapısı ana ekranına yönlendirir; okuma kapısı açık", async () => {
+    test("kapılar: muhasebeci her kapıda girişe döner (okuma dahil); müdür muhasebeye giremez", async () => {
       await signIn("zeynep");
-      await assert.rejects(dal.requireCan("kayit.yaz"), (e: { to?: string }) => e.to === "/panel/muhasebe");
-      await assert.rejects(dal.requireAdmin(), (e: { to?: string }) => e.to === "/panel/muhasebe");
-      assert.equal((await dal.requireCan("muhasebe.oku")).role, "accountant");
-      assert.equal((await dal.requireCan("kasa.rakam")).role, "accountant");
+      for (const cap of ["kayit.yaz", "muhasebe.oku", "kasa.rakam"] as const) {
+        await assert.rejects(dal.requireCan(cap), (e: { to?: string }) => !!e.to?.startsWith("/giris"), cap);
+      }
+      await assert.rejects(dal.requireAdmin(), (e: { to?: string }) => !!e.to?.startsWith("/giris"));
       // Müdür muhasebeye giremez, yönlendirmesi Bugün
       await signIn("mehmet");
       await assert.rejects(dal.requireCan("muhasebe.oku"), (e: { to?: string }) => e.to === "/panel/bugun");
@@ -1068,14 +1041,14 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
       assert.equal(a.orders.list.length, 1, "yönetici siparişi alır");
       assert.equal(a.orders.calls?.length, 1, "yönetici çağrıyı alır");
 
+      // Kaldırılan rol (muhasebeci, 4 Aralık 2026): oturumu yok, uç hiçbir veri vermez
       await signIn("zeynep");
       for (const cookie of [undefined, "hepsi", "tuzla", "marina"]) {
-        const b = await live(cookie);
-        assert.equal(b.me.role, "accountant");
-        nothing(b, `muhasebeci, çerez ${cookie ?? "yok"}`);
-        // Bildirim anahtarı (push.publicKey) her koşuda rastgele base64url: içinde "K7" çıkabilir (1 Ara 2026 main CI'ı
-        // böyle düştü); saha verisi aranırken anahtar dışarıda bırakılır, masa da tırnaklı aranır
-        assert.doesNotMatch(JSON.stringify({ ...b, push: undefined }), /Deniz|Ayşe|"K7"|"o-1"|"c-1"/, "misafir adı, isteyen, masa ve sipariş gitmez");
+        if (cookie === undefined) jar.values.delete(BRANCH_COOKIE);
+        else jar.values.set(BRANCH_COOKIE, cookie);
+        const res = await route.GET(new NextRequestCtor("http://panel.test/api/canli"));
+        assert.notEqual(res.status, 200, `muhasebeci, çerez ${cookie ?? "yok"}`);
+        assert.doesNotMatch(await res.text(), /Deniz|Ayşe|"K7"|"o-1"|"c-1"/, "misafir adı, isteyen, masa ve sipariş gitmez");
       }
     });
 
@@ -1168,7 +1141,7 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
         });
 
         // Yükleyiciler: rakamları gören rol "admin" DTO'sunu alır ama ham metni yalnız gerçek yönetici
-        for (const k of ["mehmet", "zeynep"] as const) {
+        for (const k of ["mehmet"] as const) {
           await signIn(k);
           const role = BASE[k].role;
           assert.equal(cashAudience(role), "admin", `${role} rakamları görür`);
@@ -1223,8 +1196,8 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
     });
   });
 
-  describe("zil: yeni cihaz uyarısı üç rolde (bulgu 11)", () => {
-    test("zil: yeni cihaz uyarısı müdürde ve muhasebecide de, yalnız kendi hesabının; muhasebecinin zilinde başka satır yok", async () => {
+  describe("zil: yeni cihaz uyarısı iki rolde (bulgu 11; muhasebeci 4 Aralık 2026'da kaldırıldı)", () => {
+    test("zil: yeni cihaz uyarısı müdürde de, yalnız kendi hesabının; kaldırılan muhasebeciye yazılmaz, zili yok", async () => {
       const newDevice = await import("../src/server/auth/new-device");
       const bell = await import("../src/server/actions/notifications");
       const ACTION = "Yeni cihazdan giriş";
@@ -1240,24 +1213,20 @@ describe("Müdür ve Muhasebeci: veritabanında", { skip: !SERVER_URL && "ROLLER
         for (const k of Object.keys(BASE) as Key[]) {
           await newDevice.noteNewDevice({ id: ids[k], ...BASE[k] }, new Headers({ "user-agent": UA[k], "x-forwarded-for": "85.105.12.34" }));
         }
-        // Yazım: iki adımlısı zorunlu üç rolde satır var, personelde yok
+        // Yazım: iki adımlısı zorunlu iki rolde satır var; personelde ve kaldırılan muhasebecide yok
         const logged = await db.select({ userId: s.activityLog.userId, detail: s.activityLog.detail }).from(s.activityLog).where(eq(s.activityLog.action, ACTION));
         const byUser = new Map(logged.map((r) => [r.userId, r.detail]));
         assert.equal(byUser.get(ids.ali), "Chrome · Windows · IP 85.105.12.x");
         assert.equal(byUser.get(ids.mehmet), "Safari · iPhone · IP 85.105.12.x");
-        assert.equal(byUser.get(ids.zeynep), "Firefox · Mac · IP 85.105.12.x");
+        assert.equal(byUser.has(ids.zeynep), false, "kaldırılan muhasebeciye uyarı yazılmaz");
         assert.equal(byUser.has(ids.ayse), false, "personele uyarı yazılmaz");
-        assert.equal(logged.length, 3, JSON.stringify(logged));
+        assert.equal(logged.length, 2, JSON.stringify(logged));
 
-        // Muhasebeci: zilinde yalnız kendi hesabının uyarısı, başka satır yok
+        // Muhasebeci: oturumu yok, zili boş
         await signIn("zeynep");
-        const mine = await bell.loadPanelNotifications();
-        assert.equal(mine.length, 1, JSON.stringify(mine));
-        assert.equal(mine[0].title, "Yeni cihazdan giriş: Firefox · Mac · IP 85.105.12.x");
-        assert.deepEqual([mine[0].href, mine[0].group, mine[0].kind], ["/panel/hesap#oturumlar", "sistem", "warning"]);
-        assert.ok(mine[0].id.startsWith("yeni-cihaz-"), mine[0].id);
+        assert.deepEqual(await bell.loadPanelNotifications(), []);
 
-        // Müdür: kendi hesabının uyarısı (yöneticininki ve muhasebecininki değil)
+        // Müdür: kendi hesabının uyarısı (yöneticininki değil)
         await signIn("mehmet");
         const manager = devices(await bell.loadPanelNotifications());
         assert.deepEqual(

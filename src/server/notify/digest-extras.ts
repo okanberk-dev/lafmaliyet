@@ -21,7 +21,7 @@ import { collectDigestExtras, type DigestExtrasResult, type DigestExtraSource } 
  *   bildirilmiş olanı (notification_log'da anahtarı olan) kaynağın kendisi eler: haber yoksa null.
  * - Her kaynak en çok 4 sn (DIGEST_EXTRA_MS); hata ya da süre aşımı kutuyu düşürür, e-postayı asla bozmaz.
  * - `news: true` kutu e-postayı tek başına gönderir; `news: false` kutu yalnız zaten giden e-postaya eklenir (bugün
- *   böyle bir kaynak yok; satış tahmini 4 Kasım 2026'da kalktı, şablondaki `forecast` yuvası haber sayılmayan genel kutu).
+ *   böyle bir kaynak yok; satış tahmininin `forecast` yuvası L9'da kaldırıldı).
  * - `logKeys` ("komisyon:<uyarı>", "kontrol:<gün>") tekil anahtarın tohumuna girer ve yalnız başarılı gönderimden sonra
  *   notification_log'a yazılır.
  *

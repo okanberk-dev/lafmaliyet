@@ -7,7 +7,7 @@
 // - Genel bakış (yönetici): kart ve "Ay sonu tahmini kâr/zarar" KPI'ı aynı orta tahmini taşır; eski "gidişatı" kartı yok;
 //   başabaş KPI'ının adı "Olağan bir ayda günlük başabaş".
 // - Kapalı gün okuması Özel günler ekranından değil tablodan; online kanalda iki ekranda da kart yok.
-// - Roller: muhasebeci Gelir-gider'de kartı görür (kişi adı, kişisel ücret ve "Hedef kâr" yok), Genel bakış'a giremez; müdür
+// - Roller: kaldırılan muhasebecinin (4 Aralık 2026) oturumu yok, iki ekran da açılmaz; müdür
 //   iki ekrana da giremez.
 // - Hedef kâr (§9): yönetici kapsam başına kaydeder ve kaldırır (işlem geçmişine satır), kart kapsamın hedefini okur;
 //   muhasebeci ve müdür reddedilir, bilinmeyen şube ve geçersiz tutar reddedilir; Ayarlar'ın genel kaydı anahtara dokunmaz.
@@ -288,24 +288,10 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
     assert.equal(findProps(await genelBakis("online"), isCard), null);
   });
 
-  test("muhasebeci: Gelir-gider'de kartı görür; kişi adı, kişisel ücret ve 'Hedef kâr' yok; Genel bakış'a giremez", async () => {
-    await signIn("ali");
-    const adminCard = findProps<{ data: AySonu }>(await gelirGider(ALL_BRANCHES), isCard)!.data;
+  test("muhasebeci (4 Aralık 2026'da kaldırıldı): oturumu yok, Gelir-gider ve Genel bakış açılmaz", async () => {
     await signIn("zeynep");
-    const me = await dal.getCurrentUser();
-    assert.equal(me?.role, "accountant");
-    const tree = await gelirGider(ALL_BRANCHES);
-    const card = findProps<{ data: AySonu; role: string }>(tree, isCard);
-    assert.ok(card, "muhasebeci kartı görür");
-    assert.equal(card.role, "accountant");
-    // Aynı rakamlar (kart yeni bir rakam açmaz; personel toplamın içinde)
-    assert.equal(card.data.todate.profit, adminCard.todate.profit);
-    assert.deepEqual(card.data.profit, adminCard.profit);
-    const html = renderToStaticMarkup(createElement(AySonuCard, { data: card.data, role: "accountant", place: "gelir-gider" }));
-    const payload = JSON.stringify(card.data) + html;
-    for (const v of ["Nevra", "Uydurmaca", "33.333", "33333"]) assert.ok(!payload.includes(v), `${v} kartta`);
-    assert.doesNotMatch(html, /Hedef kâr/);
-    assert.equal(findProps<{ actions?: unknown }>(tree, isCard)?.actions ?? null, null, "muhasebeciye Hedef kâr düğmesi yok");
+    assert.equal(await dal.getCurrentUser(), null);
+    await assert.rejects(gelirGider(ALL_BRANCHES), /NEXT_REDIRECT/);
     await assert.rejects(genelBakis(ALL_BRANCHES), /NEXT_REDIRECT/);
   });
 
@@ -340,7 +326,7 @@ describe("Ay sonu tahmini kartı: veritabanında, iki ekran ve roller", { skip: 
     await denied({ scope: "tuzla", amount: -5 });
     await denied({ scope: "yok-boyle-sube", amount: 10_000 });
     await denied({ scope: "online", amount: 10_000 });
-    // Muhasebeci ve müdür: yazamaz, değer değişmez
+    // Kaldırılan muhasebeci ve müdür: yazamaz, değer değişmez
     await signIn("zeynep");
     await denied({ scope: ALL_BRANCHES, amount: 1 });
     await signIn("mert");

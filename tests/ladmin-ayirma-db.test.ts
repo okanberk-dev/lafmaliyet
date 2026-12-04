@@ -177,7 +177,7 @@ describe("ladmin'den ayırma: veritabanında", { skip: !SERVER_URL && "LADMIN_AY
   const logs = async () => db.select({ userId: s.activityLog.userId, action: s.activityLog.action }).from(s.activityLog).orderBy(asc(s.activityLog.id));
   const save = async (k: Key, o: Partial<{ name: string; email: string; role: Role; active: boolean; branchId: string | null; password: string }>, confirm?: { password: string }) => {
     const u = await row(k);
-    return settings.saveUser({ id: u.id, name: u.name, email: u.email, role: u.role, active: u.active, branchId: u.branchId ?? null, seen: seenOf(u), ...o }, confirm);
+    return settings.saveUser({ id: u.id, name: u.name, email: u.email, role: u.role as "admin" | "manager" | "staff", active: u.active, branchId: u.branchId ?? null, seen: seenOf(u), ...o } as Parameters<typeof settings.saveUser>[0], confirm);
   };
   /** Şubelerin, hesapların, bağlantıların, kurulumların, şube ayarlarının ve işlem geçmişinin izi: ret bunu değiştirmemeli */
   const fingerprint = async () =>

@@ -112,6 +112,7 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
   // PEL-2: deneme modu varsayılan açık (yalnız yönetici); bu dosya PEL-1'in rol matrisini sınar: deneme kapalı, üç rol
   // (deneme modu ve ikinci kilit tests/asistan-ses-pel2.test.ts'te)
   const ayar = (enabled: boolean) => {
+    // Kayıtlı ayarda kalan muhasebeci (rol 4 Aralık 2026'da kaldırıldı) okunurken düşer
     const value = { enabled, deneme: false, roller: ["admin", "manager", "accountant"] };
     return db.insert(s.integrationState).values({ key: "asistan.settings", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
   };
@@ -164,7 +165,8 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       await yasak(await cagir("ara", ids.accountant, "admin", { metin: "süt" }), "rolü belirteçtekinden farklı");
       await yasak(await cagir("ara", ids.admin, "admin", { metin: "süt" }, { sv: 2 }), "oturum sürümü");
       for (const ad of ["ara", "vardiya", "kasa_raporlari", "bugun_ozeti", "menu_durumu"]) await yasak(await cagir(ad, ids.staff, "staff", {}), `personel ${ad}`);
-      await yasak(await cagir("bugun_ozeti", ids.accountant, "accountant"), "muhasebeci Bugün");
+      // Kaldırılan rol (muhasebeci): belirteci hiç üretilemez
+      assert.throws(() => cagir("bugun_ozeti", ids.accountant, "accountant"), /Belirteç yükü geçersiz/);
       await yasak(await cagir("urun_karliligi", ids.manager, "manager"), "müdür kârlılık");
       // Rol sonradan değişti: belirteç müdür, kişi artık personel
       await db.update(s.users).set({ role: "staff" }).where(eq(s.users.id, ids.manager));
@@ -219,7 +221,7 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     await ayar(true);
     const count = async () => (await db.execute(sql`select (select count(*) from shifts) + (select count(*) from users) + (select count(*) from cash_reports) + (select count(*) from assistant_ops) as n`)) as unknown as { n: string }[];
     const before = (await count())[0].n;
-    assert.equal((await cagir("kasa_raporlari", ids.accountant, "accountant", { baslangic: today, bitis: today })).status, 200);
+    assert.equal((await cagir("kasa_raporlari", ids.admin, "admin", { baslangic: today, bitis: today })).status, 200);
     assert.equal((await cagir("menu_durumu", ids.admin, "admin")).status, 200);
     assert.equal((await count())[0].n, before);
   });
@@ -227,7 +229,6 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
   test("dar sürüm: odemeler ve tedarikci_ozeti her rolde 404 (nakit planı dahil); Bugün'ün Ödemeler satırı yalnız sayı", async () => {
     await ayar(true);
     for (const [uid, rol] of [
-      [ids.accountant, "accountant"],
       [ids.admin, "admin"],
       [ids.manager, "manager"],
     ] as const) {
@@ -337,7 +338,7 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       const yBugun = JSON.parse(await (await cagir("bugun_ozeti", ids.admin, "admin")).text()) as { veri: { siradakiIs: unknown; simdi: unknown[] } };
       assert.match(JSON.stringify(yBugun.veri), /kasadan faturalı alım Faturalar'da yok \(ayrıntı panelde\)/, "kasa çıkışı satırı açıklamasız");
       for (const [uid, rol] of [
-        [ids.accountant, "accountant"],
+        [ids.admin, "admin"],
         [ids.manager, "manager"],
       ] as const) {
         const kasa = await (await cagir("kasa_raporlari", uid, rol, { baslangic: yesterday, bitis: yesterday })).text();
@@ -347,13 +348,13 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       const bekleyen = await (await cagir("bekleyen_isler", ids.admin, "admin")).text();
       assert.doesNotMatch(bekleyen, /Mehmet|3\.000|avans/, "kişinin hatırlatıcısı");
       assert.ok((JSON.parse(bekleyen) as { veri: { hatirlaticilarim: { adet: number } } }).veri.hatirlaticilarim.adet >= 1);
-      const ay = await (await cagir("ay_ozeti", ids.accountant, "accountant", { sube: branch() })).text();
+      const ay = await (await cagir("ay_ozeti", ids.admin, "admin", { sube: branch() })).text();
       assert.doesNotMatch(ay, /31111|31\.111|personel|"kira"|"genel"|Giderler =/i, "ay özeti kırılımı");
       const ayV = (JSON.parse(ay) as { veri: Record<string, unknown> }).veri;
       for (const k of ["ciroKdvHaric", "malMaliyeti", "toplamGider", "kar", "karMarjiYuzde"]) assert.ok(k in ayV, `ay özeti ${k}`);
       // Yıl kipi: ay ay yalnız ciro, toplam gider ve kâr (hesap ve kaynak metinleri yok)
       const yil = Number(today.slice(0, 4));
-      const yilV = (JSON.parse(await (await cagir("ay_ozeti", ids.accountant, "accountant", { sube: branch(), yil })).text()) as { veri: Record<string, unknown> & { aylar: Record<string, unknown>[] } }).veri;
+      const yilV = (JSON.parse(await (await cagir("ay_ozeti", ids.admin, "admin", { sube: branch(), yil })).text()) as { veri: Record<string, unknown> & { aylar: Record<string, unknown>[] } }).veri;
       assert.deepEqual(Object.keys(yilV).sort(), ["aylar", "kapsam", "not", "panelAdresi", "toplam", "yil"], "yıl özeti alanları (kapsam: scoped)");
       assert.equal(yilV.aylar.length, 12);
       for (const a of yilV.aylar) assert.deepEqual(Object.keys(a).filter((k) => !k.endsWith("Okunur")).sort(), ["ay", "ayAdi", "ciroKdvHaric", "kar", "toplamGider"]);

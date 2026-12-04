@@ -197,8 +197,8 @@ işletme genelidir (Marina'nın masa siparişi de dahil); fiziksel şube seçili
 > gece yarısında biter.
 
 - Tutarlar KDV dahil, iadeler düşülmüş (`netMinor`): online = kafe + mağaza. Personel ve müdür karaoke tutarını
-  görmez: başlık sunucuda kurulur (`siteDayTitle`), karaoke ön ödemesi yalnız `karaoke.tutar` yeteneğinde (yönetici,
-  muhasebeci; [ROLLER.md](ROLLER.md)), öbürlerinin tarayıcısına tutar gitmez; online toplamı herkes görür. Kasa
+  görmez: başlık sunucuda kurulur (`siteDayTitle`), karaoke ön ödemesi yalnız `karaoke.tutar` yeteneğinde (yönetici;
+  [ROLLER.md](ROLLER.md)), öbürlerinin tarayıcısına tutar gitmez; online toplamı herkes görür. Kasa
   e-postasında ikisi de var ("laffogato.net (kasadan geçmez)" bölümü; düz metinde son satır; e-posta personel ve müdür
   hesabına gitmez). WhatsApp metnine girmez.
 - **Hiçbir kasa rakamını değiştirmez**: kasa farkı, Z kontrolü, devir aynen.

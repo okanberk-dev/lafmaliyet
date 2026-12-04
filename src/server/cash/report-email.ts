@@ -34,7 +34,7 @@ export type CashEmailOutcome = { status: "sent" | "failed" | "off"; error: strin
  * "E-posta gitmedi: " ile başlar (emailFailedLine); burada yinelenmez
  */
 export function allDroppedText(dropped: readonly DroppedRecipient[]): string {
-  return `${allDroppedSentence("Alıcıların", dropped)} Kasa › Rapor alıcıları'na yöneticinin ya da muhasebecinin adresini yazın.`;
+  return `${allDroppedSentence("Alıcıların", dropped)} Kasa › Rapor alıcıları'na yöneticinin adresini yazın.`;
 }
 
 /**

@@ -1588,3 +1588,14 @@ export function commissionDigestBox(alerts: readonly CommissionAlert[]): DigestB
     headline: alerts.length === 1 ? alerts[0].title : late.length > 1 ? `${late.length} hakediş gecikti` : late.length === 1 ? late[0].title : "Komisyon uyarıları",
   };
 }
+
+/**
+ * Birden çok şubeli alıcı grubunun komisyon kutusu (src/server/notify/digest-template.ts mergeGroupExtras): kutu firmanın
+ * (her şube aynı uyarıları yükler); aynı uyarı bir kez. Şube şube kutular yan yana konsaydı satırlar şube sayısı kadar
+ * yinelenirdi
+ */
+export function groupCommissionDigestBox(perBranch: readonly (readonly CommissionAlert[])[]): DigestBox | null {
+  const byKey = new Map<string, CommissionAlert>();
+  for (const a of perBranch.flat()) if (!byKey.has(a.key)) byKey.set(a.key, a);
+  return commissionDigestBox([...byKey.values()]);
+}

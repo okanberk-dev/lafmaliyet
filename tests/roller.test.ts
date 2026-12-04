@@ -20,9 +20,6 @@ import { ROLE_ORDER, ROLES, type Role } from "../src/lib/constants";
 import { karaokeAudience } from "../src/lib/karaoke/staff-mail";
 import { blockReasonOf } from "../src/lib/notify-recipients";
 import {
-  ACCOUNTANT_CLOSED_PATHS,
-  ACCOUNTANT_HOME,
-  ACCOUNTANT_PATHS,
   ADMIN_ONLY_PATHS,
   adminLevel,
   asActor,
@@ -351,46 +348,22 @@ test("müdür başkasının fotoğrafını bağlayamaz ('admin' düzeyi değil g
   }
 });
 
-describe("muhasebeci: salt okunur", () => {
-  test("yalnız muhasebe ekranları ve kasa raporları; yazan ve kişisel ekranlar kapalı", () => {
-    for (const p of ACCOUNTANT_PATHS) assert.ok(canOpen("accountant", p), p);
-    // Vergi bölümü 27 Kasım 2026'da kaldırıldı: muhasebecinin ekranlarında yok
-    for (const p of ["/panel/vergi", "/panel/vergi/demirbas"]) assert.equal(canOpen("accountant", p), false, p);
-    for (const p of ACCOUNTANT_CLOSED_PATHS) assert.equal(canOpen("accountant", p), false, p);
-    for (const p of [
-      "/panel",
-      "/panel/bugun",
-      "/panel/zayi",
-      "/panel/sayim",
-      "/panel/kontrol",
-      "/panel/vardiya",
-      "/panel/onaylar",
-      "/panel/personel",
-      "/panel/personel/belgeler",
-      "/panel/giderler",
-      "/panel/ayarlar",
-      "/panel/kullanicilar",
-      "/panel/parasut",
-      "/panel/hatirlaticilarim",
-      "/panel/yardim/personel",
-      "/panel/receteler",
-    ]) {
+describe("muhasebeci: rol kaldırıldı (4 Aralık 2026)", () => {
+  test("hiçbir panel ekranını açmaz, hiçbir yeteneği yok, ana ekranı giriş", () => {
+    for (const p of ["/panel", "/panel/muhasebe", "/panel/faturalar", "/panel/gelir-gider", "/panel/harcamalar", "/panel/kasa", "/panel/hesap", "/panel/bugun", "/panel/ayarlar"]) {
       assert.equal(canOpen("accountant", p), false, p);
     }
-    assert.equal(homeFor("accountant"), ACCOUNTANT_HOME);
-    assert.ok(canOpen("accountant", ACCOUNTANT_HOME));
-  });
-
-  test("yetenekleri: okur, hiçbir şey yazmaz", () => {
-    for (const cap of ["kasa.rakam", "muhasebe.oku", "sube.tumu"] as const) assert.ok(can("accountant", cap), cap);
-    for (const cap of ["kayit.yaz", "isletme.yonet", "onay", "vardiya.yaz", "rapor.sube", "maas", "yonetim"] as const) assert.equal(can("accountant", cap), false, cap);
-    assert.equal(cashAudience("accountant"), "admin");
+    for (const cap of Object.keys(CAPABILITIES) as Capability[]) assert.equal(can("accountant", cap), false, cap);
+    assert.equal(homeFor("accountant"), "/giris");
+    assert.equal(cashAudience("accountant"), "staff");
     assert.equal(opsLevel("accountant"), "staff");
     assert.equal(canEditShifts("accountant"), false);
   });
 
-  test("fatura belgesi ve paket muhasebeciye açık, yükleme kapalı (kişi kişi bordro dökümü Vergi bölümüyle kalktı)", () => {
+  test("fatura belgesi ve paket yalnız yöneticinin (muhasebe.oku); yükleme kapalı", () => {
     assert.equal(existsSync(join(process.cwd(), "src/app/panel/vergi")), false);
+    assert.equal(existsSync(join(process.cwd(), "src/app/panel/muhasebe")), false, "muhasebecinin ana ekranı kalktı");
+    assert.deepEqual([...CAPABILITIES["muhasebe.oku"]], ["admin"]);
     const belge = read("src/app/api/faturalar/[id]/belge/route.ts");
     assert.match(belge, /if \(!\(await reader\(\)\)\) return Response\.json/);
     assert.match(belge, /const me = await admin\(\);/, "yükleme yalnız yöneticinin");
@@ -401,8 +374,6 @@ describe("muhasebeci: salt okunur", () => {
     for (const f of ["src/app/api/foto/route.ts", "src/app/api/foto/kenar/route.ts", "src/app/api/kontrol/foto/route.ts", "src/app/api/siparisler/route.ts"]) {
       assert.match(read(f), /if \(!can\(me\.role, "kayit\.yaz"\)\) return Response\.json\(\{ (ok: false, )?error: READ_ONLY_TEXT \}/, f);
     }
-    // Eylemde reddedilen muhasebeci yönlendirilmez, "salt okunur" hatası alır
-    assert.match(read("src/server/auth/dal.ts"), /if \(user\.role === "accountant" && \(await headers\(\)\)\.has\("next-action"\)\) throw new UserError\(READ_ONLY_TEXT\);/);
   });
 });
 
@@ -422,11 +393,8 @@ test("yetenek tablosu varsayılan kapalı: her yetenekte yönetici var, rol list
     assert.ok(roles.includes("admin"), `${cap}: yönetici`);
     for (const r of roles) assert.ok(isRole(r), `${cap}: ${r}`);
   }
-  // Muhasebecinin yazdığı tek bir yetenek bile yok
-  assert.equal(
-    (Object.entries(CAPABILITIES) as [Capability, readonly Role[]][]).filter(([cap, roles]) => roles.includes("accountant") && ["kayit.yaz", "isletme.yonet", "onay", "vardiya.yaz", "yonetim", "maas"].includes(cap)).length,
-    0,
-  );
+  // Kaldırılan rol (muhasebeci) hiçbir yetenekte yok
+  assert.equal((Object.values(CAPABILITIES) as readonly (readonly string[])[]).filter((roles) => roles.includes("accountant")).length, 0);
 });
 
 test("menüdeki her öğenin rolü erişim kuralıyla aynı (her rol menüde gördüğü her ekrana girebilir, başkasını görmez)", () => {
@@ -454,45 +422,46 @@ test("menüdeki her öğenin rolü erişim kuralıyla aynı (her rol menüde gö
   const staffTree = navTreeFor("staff").flatMap((n) => (n.children ? n.children.map((c) => c.href) : [n.href!]));
   // Personel menüsünde her ekran (Hesabım profil menüsünde)
   for (const p of STAFF_PATHS.filter((x) => x !== "/panel/hesap")) assert.ok(staffTree.includes(p), `${p} personel menüsünde yok`);
-  // Müdür menüsünde personelin her ekranı ve Onaylar, İşçilik; muhasebecininkinde Muhasebe ve Kasa
+  // Müdür menüsünde personelin her ekranı ve Onaylar, İşçilik; kaldırılan muhasebecinin menüsü boş
   const managerTree = navTreeFor("manager").flatMap((n) => (n.children ? n.children.map((c) => c.href) : [n.href!]));
   for (const p of [...STAFF_PATHS.filter((x) => x !== "/panel/hesap"), ...MANAGER_EXTRA_PATHS]) assert.ok(managerTree.includes(p), `${p} müdür menüsünde yok`);
-  const accountantTree = navTreeFor("accountant").flatMap((n) => (n.children ? n.children.map((c) => c.href) : [n.href!]));
-  for (const p of ACCOUNTANT_PATHS.filter((x) => x !== "/panel/hesap")) assert.ok(accountantTree.includes(p), `${p} muhasebeci menüsünde yok`);
-  // Vergi'nin yerinde Aylık harcamalar (27 Kasım 2026; Vergi bölümü kaldırıldı)
-  assert.deepEqual(BOTTOM_NAV.accountant.map((i) => i.href), ["/panel/muhasebe", "/panel/faturalar", "/panel/gelir-gider", "/panel/harcamalar", "/panel/kasa"]);
+  assert.deepEqual(navTreeFor("accountant"), [], "muhasebecinin menüsü yok");
+  assert.deepEqual(BOTTOM_NAV.accountant, []);
   // Personelin ağacı aynı kaldı (müdürün öğeleri ona eklenmez)
   assert.equal(staffTree.includes("/panel/onaylar"), false);
 });
 
-test("yetki tablosu (Kullanıcılar & roller) ekran ve yetenek kuralıyla aynı; rol seçicinin açıklamaları dört rolde", () => {
+test("yetki tablosu (Kullanıcılar & roller) ekran ve yetenek kuralıyla aynı; rol seçicinin açıklamaları üç rolde", () => {
   for (const p of ROLE_PERMISSIONS) {
-    // Müdür personelin her satırını yapar; ekranı yazan satırların müdür ve muhasebeci sütunu ekran kuralıyla aynı
+    // Müdür personelin her satırını yapar; ekranı yazan satırların müdür sütunu ekran kuralıyla aynı
     if (p.staff) assert.ok(p.manager, `${p.label}: müdür personelin işini yapar`);
     for (const path of p.paths ?? []) {
       assert.equal(p.manager, canOpen("manager", path), `${p.label}: müdür`);
-      if (p.accountant) assert.ok(canOpen("accountant", path), `${p.label}: muhasebeci`);
     }
   }
   const row = (re: RegExp) => ROLE_PERMISSIONS.find((p) => re.test(p.label))!;
-  assert.ok(row(/^Maaşlar, kişisel ücretler/).admin && !row(/^Maaşlar, kişisel ücretler/).manager && !row(/^Maaşlar, kişisel ücretler/).accountant);
-  assert.ok(row(/^Paraşüt, ayarlar/).admin && !row(/^Paraşüt, ayarlar/).manager && !row(/^Paraşüt, ayarlar/).accountant);
-  assert.ok(row(/^Kasa raporlarının rakamları/).accountant && row(/^Kasa raporlarının rakamları/).manager);
-  assert.ok(!row(/^Kasa raporunu onaysız düzeltme/).accountant && row(/^Kasa raporunu onaysız düzeltme/).manager);
+  assert.ok(row(/^Maaşlar, kişisel ücretler/).admin && !row(/^Maaşlar, kişisel ücretler/).manager);
+  assert.ok(row(/^Paraşüt, ayarlar/).admin && !row(/^Paraşüt, ayarlar/).manager);
+  assert.ok(row(/^Kasa raporlarının rakamları/).manager && !row(/^Kasa raporlarının rakamları/).staff);
+  assert.ok(row(/^Kasa raporunu onaysız düzeltme/).manager);
+  // Muhasebeci sütunu kalktı (rol 4 Aralık 2026'da kaldırıldı)
+  for (const p of ROLE_PERMISSIONS) assert.equal("accountant" in p, false, p.label);
   assert.equal(ROLE_PERMISSIONS.find((p) => /^Vergi, KDV, SGK/.test(p.label)), undefined, "Vergi satırı kaldırıldı");
   for (const r of ROLE_ORDER) assert.ok(ROLE_HINTS[r].length > 20, r);
-  assert.deepEqual(Object.keys(ROLES).sort(), [...ROLE_ORDER].sort());
+  // Rol adları: verilebilen üç rol ve eski hesapların okunması için kaldırılan muhasebeci
+  assert.deepEqual([...ROLE_ORDER], ["admin", "manager", "staff"]);
+  assert.deepEqual(Object.keys(ROLES).sort(), [...ROLE_ORDER, "accountant"].sort());
   const users = read("src/app/panel/kullanicilar/users-client.tsx");
   assert.match(users, /\{ value: "manager", label: ROLES\.manager, hint: MANAGER_ROLE_HINT \}/);
-  assert.match(users, /\{ value: "accountant", label: ROLES\.accountant, hint: ACCOUNTANT_ROLE_HINT \}/);
+  assert.doesNotMatch(users, /value: "accountant"/, "muhasebeci seçeneği yok");
   // Müdürde şube zorunlu: form ve sunucu
   assert.match(users, /required=\{branchRequired\(role\)\}/);
   assert.match(read("src/server/actions/settings.ts"), /if \(required\) throw new UserError\(MANAGER_BRANCH_REQUIRED\);/);
 });
 
 test("iki adımlı: ADMIN_2FA_REQUIRED=1 iken rakam gören her rolde zorunlu, yoksa isteğe bağlı; yeni cihaz uyarısı her durumda", () => {
-  assert.deepEqual([...TWO_FACTOR_ROLES].sort(), ["accountant", "admin", "manager"]);
-  for (const r of ["admin", "manager", "accountant"] as const) {
+  assert.deepEqual([...TWO_FACTOR_ROLES].sort(), ["admin", "manager"]);
+  for (const r of ["admin", "manager"] as const) {
     assert.ok(twoFactorRequiredFor(r, true), r);
     assert.ok(needsTwoFactorSetup({ role: r, totpEnabled: false }, true), r);
     assert.equal(needsTwoFactorSetup({ role: r, totpEnabled: true }, true), false, r);
@@ -506,10 +475,10 @@ test("iki adımlı: ADMIN_2FA_REQUIRED=1 iken rakam gören her rolde zorunlu, yo
   assert.equal(twoFactorRequiredFor("manager", false), false, "ADMIN_2FA_OPTIONAL=1 hepsini kapatır");
 });
 
-test("e-posta alıcıları: personel ve müdür hesabına kasa ve sabah e-postası gitmez; muhasebeci alır", () => {
+test("e-posta alıcıları: personel, müdür ve kaldırılan muhasebeci hesabına kasa ve sabah e-postası gitmez", () => {
   assert.equal(blockReasonOf({ role: "staff", active: true }), "staff");
   assert.equal(blockReasonOf({ role: "manager", active: true }), "manager");
-  assert.equal(blockReasonOf({ role: "accountant", active: true }), null);
+  assert.equal(blockReasonOf({ role: "accountant", active: true }), "inactive", "kaldırılan rol: hesap pasif sayılır");
   assert.equal(blockReasonOf({ role: "accountant", active: false }), "inactive");
   assert.equal(blockReasonOf({ role: "admin", active: true }), null);
   assert.equal(blockReasonOf({ role: "patron" as unknown as Role, active: true }), "staff", "tanınmayan rol de almaz");
@@ -519,7 +488,7 @@ test("karaoke tutarı: kasa e-postasının kitlesiyle aynı (müdür ve personel
   for (const r of ROLE_ORDER) assert.equal(can(r, "karaoke.tutar"), blockReasonOf({ role: r, active: true }) === null, r);
   assert.equal(can("manager", "karaoke.tutar"), false);
   assert.equal(can("staff", "karaoke.tutar"), false);
-  assert.equal(can("accountant", "karaoke.tutar"), true);
+  assert.equal(can("accountant", "karaoke.tutar"), false, "kaldırılan rol");
   // Müdür kasa rakamlarını görür ("admin" kitlesi) ama karaoke tutarını değil: iki kapı ayrı
   assert.ok(can("manager", "kasa.rakam") && cashAudience("manager") === "admin");
 });
@@ -561,12 +530,11 @@ describe("proxy yönlendirmesi: her rol izinsiz adresten kendi ana ekranına", (
     ["manager", "/panel/personel", "/panel/bugun"],
     ["manager", "/panel/raporlar", "/panel/bugun"],
     ["manager", "/panel/kontrol/duzenle", "/panel/bugun"],
-    ["accountant", "/panel/faturalar", null],
-    ["accountant", "/panel/kasa", null],
-    ["accountant", "/panel/kasa/fiyatlar", "/panel/muhasebe"],
-    ["accountant", "/panel/bugun", "/panel/muhasebe"],
-    ["accountant", "/panel/personel", "/panel/muhasebe"],
-    ["accountant", "/panel", "/panel/muhasebe"],
+    // Kaldırılan rol (muhasebeci): eski çerezi oturum sayılmaz, her panel adresi giriş ekranına
+    ["accountant", "/panel/faturalar", "/giris"],
+    ["accountant", "/panel/kasa", "/giris"],
+    ["accountant", "/panel", "/giris"],
+    ["admin", "/panel/muhasebe", "/panel/ayarlar"],
     ["staff", "/panel/onaylar", "/panel/bugun"],
     ["admin", "/panel/kullanicilar", null],
   ];
@@ -577,14 +545,13 @@ describe("proxy yönlendirmesi: her rol izinsiz adresten kendi ana ekranına", (
       else assert.equal(new URL(where(res)!).pathname, to, `${role} ${path}`);
     });
   }
-  test("kaldırılan Vergi'nin eski adresi: oturumdan önce Genel bakış'a notla; muhasebecide not Muhasebe'ye taşınır", async () => {
+  test("kaldırılan Vergi'nin eski adresi: oturumdan önce Genel bakış'a notla; personelde not Bugün'e taşınır", async () => {
     for (const r of ROLE_ORDER) assert.equal(where(await req(r, "/panel/vergi/demirbas")), "http://localhost:3000/panel?kaldirildi=vergi", r);
     assert.equal(where(await proxy(new NextRequest("http://localhost:3000/panel/vergi/kurallar"))), "http://localhost:3000/panel?kaldirildi=vergi", "oturumsuz da");
     assert.equal(where(await req("admin", "/panel?kaldirildi=vergi")), null, "yönetici Genel bakış'ta notu görür");
-    assert.equal(where(await req("accountant", "/panel?kaldirildi=vergi")), "http://localhost:3000/panel/muhasebe?kaldirildi=vergi");
     assert.equal(where(await req("staff", "/panel?kaldirildi=vergi")), "http://localhost:3000/panel/bugun?kaldirildi=vergi");
     // Not yalnız kaldırılan ekranın parametresiyle taşınır; öteki sorgular düşer
-    assert.equal(where(await req("accountant", "/panel?ay=2026-10")), "http://localhost:3000/panel/muhasebe");
+    assert.equal(where(await req("staff", "/panel?ay=2026-10")), "http://localhost:3000/panel/bugun");
   });
   test("giriş sayfası oturumlu rolü ana ekranına gönderir", async () => {
     for (const r of ROLE_ORDER) assert.equal(new URL(where(await req(r, "/giris"))!).pathname, homeFor(r), r);
@@ -619,9 +586,8 @@ describe("sunucu eylemleri: her biri bir yetki kapısından geçer; muhasebeciye
     yonetimCikisAction: null,
     approveConnection: /if \(me\.role !== "admin"\) throw new UserError/,
     denyConnection: /if \(me\.role !== "admin"\) throw new UserError/,
-    // Zil: yalnız okur; muhasebeciye yalnız kendi hesabının yeni cihaz uyarısı
-    loadPanelNotifications:
-      /if \(user\.role === "accountant"\) \{\n\s+const devices = await safe\("guvenlik", newDeviceBellRows\(user\)\);\n\s+return \[\.\.\.failedBellRows\(failed, user\.role, todayTR\(\)\), \.\.\.devices\];/,
+    // Zil: yalnız okur, oturumlu kişinin kendi satırları
+    loadPanelNotifications: /const user = await getCurrentUser\(\);\n\s+if \(!user\) return \[\];/,
   };
   /**
    * Muhasebecinin de geçtiği kapılar (requireUser, requireSignedIn): yalnız kendi hesabı (parola, iki adımlı, oturumlar,
@@ -724,6 +690,6 @@ test("müdürün Yardım'ı: her bağlantı müdüre açık; personelin Yardım'
   assert.ok(MANAGER_HELP.length >= 5);
   for (const m of MANAGER_HELP) assert.ok(canOpen("manager", m.href), m.href);
   assert.ok(canOpen("manager", "/panel/yardim/personel"));
-  assert.equal(canOpen("accountant", "/panel/yardim/personel"), false, "muhasebecinin anlatımı Muhasebe ekranında");
+  assert.equal(canOpen("accountant", "/panel/yardim/personel"), false, "kaldırılan rol");
   assert.match(read("src/app/panel/yardim/personel/page.tsx"), /me\.role === "manager" \? \(/);
 });

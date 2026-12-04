@@ -1,5 +1,5 @@
-// Muhasebeci paketi (docs/MUHASEBE-PAKETI.md): ayarlar, gönderim günü, özet (karar bekleyen toplama girmez), çalışma
-// kitabının sekmeleri ve toplamları, e-postanın metni. Veritabanı yok.
+// Muhasebe paketi (docs/MUHASEBE-PAKETI.md): özet (karar bekleyen toplama girmez), çalışma kitabının sekmeleri ve
+// toplamları; muhasebeciye e-postayla gönderim 4 Aralık 2026'da kaldırıldı. Veritabanı yok.
 // Çalıştırma: npx tsx --test tests/muhasebe-paketi.test.ts
 
 import assert from "node:assert/strict";
@@ -7,45 +7,13 @@ import { test } from "node:test";
 
 import ExcelJS from "exceljs";
 
-import {
-  autoSendMonth,
-  BRANCH_PACKAGE_VAT_NOTE,
-  buildPackageWorkbook,
-  packageFileName,
-  packageSummary,
-  parsePackageSettings,
-  readRecipients,
-  type PackageData,
-} from "../src/lib/muhasebe/paket";
-import { renderPackageMail } from "../src/server/notify/muhasebe-template";
+import * as paket from "../src/lib/muhasebe/paket";
+import { BRANCH_PACKAGE_VAT_NOTE, buildPackageWorkbook, packageFileName, packageSummary, type PackageData } from "../src/lib/muhasebe/paket";
 
-const base = { recipients: ["muhasebe@ornek.com"], auto: true, last: null, autoMonth: null };
-
-test("ayarlar: bozuk alan varsayılana döner, geçersiz adres atlanır, adresler küçük harf ve tekil", () => {
-  assert.deepEqual(parsePackageSettings(null), { recipients: [], auto: true, last: null, autoMonth: null }, "boş değer varsayılan olmalı");
-  const p = parsePackageSettings({ recipients: ["A@Ornek.com", "a@ornek.com", "bozuk", 5], auto: false, last: { month: "2026-13", at: "x", to: [] }, autoMonth: "2026-10" });
-  assert.deepEqual(p.recipients, ["a@ornek.com"], "geçersiz adres atlanmalı, aynı adres bir kez");
-  assert.equal(p.auto, false, "kapalı ayar korunmalı");
-  assert.equal(p.last, null, "bozuk son gönderim atlanmalı");
-  assert.equal(p.autoMonth, "2026-10", "kendiliğinden gönderilen ay okunmalı");
-});
-
-test("alıcı metni: virgül, boşluk ya da satırla ayrılır; geçersiz adres ve fazlası reddedilir", () => {
-  assert.deepEqual(readRecipients(" a@x.com,\nB@x.com ; a@x.com "), { ok: true, emails: ["a@x.com", "b@x.com"] }, "ayraçlar ve tekrar");
-  assert.deepEqual(readRecipients(""), { ok: true, emails: [] }, "boş metin geçerli (e-posta gitmez)");
-  const bad = readRecipients("a@x.com muhasebe");
-  assert.ok(!bad.ok && /"muhasebe" geçerli bir e-posta adresi değil/.test(bad.error), "geçersiz adres söylenmeli");
-  const many = readRecipients("1@x.com 2@x.com 3@x.com 4@x.com 5@x.com 6@x.com");
-  assert.ok(!many.ok && /En çok 5/.test(many.error), "beşten fazla adres reddedilmeli");
-});
-
-test("gönderim günü: ayın 1'i (2'si, 3'ü yedek), geçen ay için, bir kez", () => {
-  assert.deepEqual(autoSendMonth("2026-12-01", base), { month: "2026-11" }, "ayın 1'inde geçen ay");
-  assert.deepEqual(autoSendMonth("2027-01-03", base), { month: "2026-12" }, "3'ünde de (sabah işi kaçtıysa), yıl dönümünde aralık");
-  assert.deepEqual(autoSendMonth("2026-12-04", base), { skip: "day" }, "4'ünde gitmez");
-  assert.deepEqual(autoSendMonth("2026-12-01", { ...base, auto: false }), { skip: "off" }, "ayar kapalıysa gitmez");
-  assert.deepEqual(autoSendMonth("2026-12-01", { ...base, recipients: [] }), { skip: "norecipient" }, "alıcı yoksa gitmez");
-  assert.deepEqual(autoSendMonth("2026-12-02", { ...base, autoMonth: "2026-11" }), { skip: "sent" }, "aynı ay ikinci kez gitmez");
+test("muhasebeciye e-postayla gönderim kaldırıldı (4 Aralık 2026): ayar, alıcı ve gönderim günü yok", () => {
+  for (const name of ["autoSendMonth", "parsePackageSettings", "readRecipients", "packageSubject", "packageMailLines", "PACKAGE_SEND_DAYS"]) {
+    assert.equal(name in paket, false, name);
+  }
 });
 
 const DATA: PackageData = {
@@ -147,16 +115,3 @@ test("şubenin paketi: KDV sütunları, toplamları ve Z KDV dökümü bütün �
   assert.deepEqual(noteRows(empty.getWorksheet("Z KDV dökümü")!), []);
 });
 
-test("e-posta: konu, özet satırları, kaçış ve ek adı", () => {
-  const m = renderPackageMail(DATA, packageSummary(DATA), { auto: true });
-  assert.equal(m.subject, "Muhasebe paketi · Ekim 2026", "konu");
-  assert.match(m.text, /Ekim 2026 kapandı\. Ayın paketi ekte\./, "kendiliğinden gönderimin girişi");
-  assert.match(m.text, /1 fatura · ödenecek 1\.100,00\s₺/, "fatura özeti");
-  assert.match(m.text, /1 fatura kapalı döneme düştü, karar bekliyor/, "bekleyen söylenmeli");
-  assert.match(m.text, /Yazarkasa KDV %10: 400,00\s₺/, "KDV satırı");
-  assert.match(m.text, /Ek: laffogato-muhasebe-2026-10\.xlsx/, "ek adı");
-  assert.ok(!m.html.includes("<script"), "kullanıcı metni kaçışlı olmalı");
-  const manual = renderPackageMail({ ...DATA, closed: null }, packageSummary(DATA), { auto: false });
-  assert.match(manual.text, /Ekim 2026 paketi ekte\./, "elle gönderimin girişi");
-  assert.match(manual.text, /Dönem panelde henüz kapatılmadı/, "kapanmamış dönem söylenmeli");
-});

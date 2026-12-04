@@ -10,52 +10,25 @@ import { dateTR } from "@/lib/format";
 import { invoiceSourceLabel } from "@/lib/import-labels";
 import { roundedPurchaseVat } from "@/lib/kdv";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
-import {
-  autoSendMonth,
-  buildPackageWorkbook,
-  PACKAGE_SETTINGS_KEY,
-  packageFileName,
-  packageSummary,
-  parsePackageSettings,
-  type PackageData,
-  type PackageSettings,
-} from "@/lib/muhasebe/paket";
-import { logActivity } from "@/server/actions/log";
-import { branchWhere, branchWhereWithShared, withBranchScope } from "@/server/branch-scope";
+import { buildPackageWorkbook, packageFileName, type PackageData } from "@/lib/muhasebe/paket";
+import { branchWhere, branchWhereWithShared } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { loadModel } from "@/server/data/dataset";
-import { getDb, schema as s, type DB } from "@/server/db";
-import { sendableRecipients } from "@/server/notify/recipients";
-import { renderPackageMail } from "@/server/notify/muhasebe-template";
-import { isEmailConfigured, resolveFrom, sendEmail, sendFailureText, type SendOptions } from "@/server/notify/resend";
-import { loadNotifySettings } from "@/server/notify/settings";
+import { getDb, schema as s } from "@/server/db";
 
 /*
- * Muhasebeci paketi (docs/MUHASEBE-PAKETI.md): ayın verisini toplar, .xlsx'i kurar (src/lib/muhasebe/paket.ts) ve
- * muhasebeci alıcılarına ekli e-postayla gönderir. Ayarlar integration_state'te ("muhasebe.paket").
+ * Muhasebe paketi (docs/MUHASEBE-PAKETI.md): ayın verisini toplar ve .xlsx'i kurar (src/lib/muhasebe/paket.ts); yönetici
+ * Ayarlar › Muhasebe paketi'nden indirir. Muhasebeciye e-postayla gönderim 4 Aralık 2026'da kaldırıldı (sahibin kararı);
+ * eski ayar satırı (integration_state "muhasebe.paket") okunmaz, silinmedi.
  */
-
-type Reader = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
-
-export async function loadPackageSettings(db: Reader = getDb()): Promise<PackageSettings> {
-  const [row] = await db.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, PACKAGE_SETTINGS_KEY)).limit(1);
-  return parsePackageSettings(row?.value);
-}
-
-export async function savePackageSettings(db: Reader, value: PackageSettings): Promise<void> {
-  await db
-    .insert(s.integrationState)
-    .values({ key: PACKAGE_SETTINGS_KEY, value })
-    .onConflictDoUpdate({ target: s.integrationState.key, set: { value, updatedAt: new Date() } });
-}
 
 const PAYMENT: Record<string, string> = { nakit: "Nakit", kart: "Kart", havale: "Havale", diger: "Diğer", cek: "Çek" };
 const DOCUMENT: Record<string, string> = { fis: "Fiş", e_arsiv: "e-Arşiv", fatura: "Fatura", yok: "Belgesiz" };
 
 /**
- * Ayın paketi: `scope` verilmezse bütün şubeler (muhasebe şirketindir; aylık e-posta hep böyle). Elle indirmede şube
+ * Ayın paketi: `scope` verilmezse bütün şubeler (muhasebe şirketindir). Elle indirmede şube
  * seçiliyken o şubenin paketi (şube ayrımı parça 6; `?sube=`): şubenin kasa raporları ve yazarkasa KDV dökümü, şubeye
  * seçilmiş faturalar, şubenin harcamaları ve sabit giderleri; işletme geneli fatura, harcama ve sabit gider İşletme
  * geneli giderler alanının kipiyle ("Tutarla göster"de "İşletme geneli" şube sütunuyla, "Yalnız not"ta yok). KDV
@@ -195,65 +168,9 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
   };
 }
 
-/** Ayın paketi .xlsx olarak (indirme ve e-postanın eki); `scope` şubenin paketi (elle indirme), verilmezse bütün şubeler */
+/** Ayın paketi .xlsx olarak (indirme); `scope` şubenin paketi (elle indirme), verilmezse bütün şubeler */
 export async function packageFile(month: string, now = new Date(), scope: BranchScope = ALL_BRANCHES): Promise<{ data: PackageData; bytes: Uint8Array; filename: string }> {
   const data = await loadPackageData(month, now, scope);
   const buffer = await buildPackageWorkbook(data).xlsx.writeBuffer();
   return { data, bytes: new Uint8Array(buffer as ArrayBuffer), filename: packageFileName(month, scope === ALL_BRANCHES ? null : scope) };
-}
-
-export type PackageSendResult =
-  | { status: "sent"; month: string; to: string[]; dropped: string[] }
-  | { status: "skip"; reason: "day" | "off" | "norecipient" | "sent" | "nokey" }
-  | { status: "error"; error: string };
-
-/**
- * Paketi muhasebeci alıcılarına ekli e-postayla gönderir. `trigger` "cron": yalnız gönderim günüyse (autoSendMonth) ve
- * o ay kendiliğinden gönderilmediyse; aynı ayın anahtarıyla (Resend ikinci gönderimi yutar). "manual": istenen ay, her
- * basışta yeniden. Personel, müdür ya da pasif hesabın adresi düşer (sabah e-postasıyla aynı kural). Son gönderim ayara
- * yazılır.
- */
-export async function sendAccountingPackage(
-  o: { trigger: "cron"; today: string; opts?: SendOptions } | { trigger: "manual"; month: string; by: { id?: number; name: string }; opts?: SendOptions },
-): Promise<PackageSendResult> {
-  const db = getDb();
-  const settings = await loadPackageSettings(db);
-  let month: string;
-  if (o.trigger === "cron") {
-    const plan = autoSendMonth(o.today, settings);
-    if ("skip" in plan) return { status: "skip", reason: plan.skip };
-    month = plan.month;
-  } else {
-    month = o.month;
-    if (!settings.recipients.length) return { status: "error", error: "Muhasebeci adresi yok; önce Ayarlar › Muhasebeci paketi'nde adres yazın" };
-  }
-  if (!isEmailConfigured()) return o.trigger === "cron" ? { status: "skip", reason: "nokey" } : { status: "error", error: "E-posta kurulmadı (RESEND_API_KEY)" };
-  const { to, dropped } = await sendableRecipients(db, settings.recipients);
-  if (!to.length) return { status: "error", error: "Muhasebeci adreslerinin hepsi personel, müdür ya da pasif hesaba ait; e-posta gitmedi" };
-  const now = new Date();
-  // Aylık e-posta firmanın (alıcı muhasebe şirketi): seçiciden ve kişinin şube görünümünden bağımsız, bütün şubeler
-  // şube-ayrımı: muhasebe.paket-eposta
-  const [file, notify] = await Promise.all([withBranchScope(ALL_BRANCHES, () => packageFile(month, now)), loadNotifySettings()]);
-  const msg = renderPackageMail(file.data, packageSummary(file.data), { auto: o.trigger === "cron" });
-  const res = await sendEmail(
-    {
-      from: resolveFrom(notify.from),
-      to,
-      ...msg,
-      attachments: [{ filename: file.filename, content: file.bytes, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }],
-      ...(o.trigger === "cron" ? { idempotencyKey: `muhasebe-paket-${month}` } : {}),
-    },
-    o.opts,
-  );
-  if (!res.ok) {
-    const error = sendFailureText(res);
-    await logActivity(o.trigger === "cron" ? null : o.by, "Muhasebe paketi gönderilemedi", `${monthTitle(month)} · ${error}`);
-    return { status: "error", error };
-  }
-  const by = o.trigger === "cron" ? "Günlük iş" : o.by.name;
-  // Ayar okunduktan sonra değişmiş olabilir (alıcılar): yalnız gönderim alanları yeniden okunan kayda yazılır
-  const latest = await loadPackageSettings(db);
-  await savePackageSettings(db, { ...latest, last: { month, at: now.toISOString(), to, by }, ...(o.trigger === "cron" ? { autoMonth: month } : {}) });
-  await logActivity(o.trigger === "cron" ? null : o.by, "Muhasebe paketi gönderildi", `${monthTitle(month)} → ${to.join(", ")}${dropped.length ? ` (gitmeyen: ${dropped.map((d) => d.email).join(", ")})` : ""}`);
-  return { status: "sent", month, to, dropped: dropped.map((d) => d.email) };
 }

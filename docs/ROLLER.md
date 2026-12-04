@@ -1,15 +1,15 @@
-# Roller: Yönetici, Müdür, Personel, Muhasebeci
+# Roller: Yönetici, Müdür, Personel
 
-Panelde dört rol var (`users.role`; `src/lib/constants.ts` › `ROLES`). Kim hangi ekranı açar ve ne yapar **tek
-kaynaktan** okunur: `src/lib/roles.ts`. Dalga 3 maddesi (YAPILACAKLAR.md): "Müdür" ve salt okunur "Muhasebeci" rolleri;
-büyük plan [planlar/personel-yetki.md](planlar/personel-yetki.md).
+Panelde üç rol var (`users.role`; `src/lib/constants.ts` › `ROLES`). Kim hangi ekranı açar ve ne yapar **tek
+kaynaktan** okunur: `src/lib/roles.ts`. Dalga 3 maddesi (YAPILACAKLAR.md): "Müdür" rolü; büyük plan
+[planlar/personel-yetki.md](planlar/personel-yetki.md). Salt okunur **Muhasebeci** rolü 4 Aralık 2026'da kaldırıldı
+([aşağıda](#muhasebeci-rolü-kaldırıldı)).
 
 | Rol | Kısaca |
 | --- | --- |
 | **Yönetici** (`admin`) | Her şey. |
 | **Müdür** (`manager`) | Şubesinin günlük işletmesi; şubesine kilitli (şube zorunlu). |
 | **Personel** (`staff`) | Günün işleri (değişmedi; [planlar/personel-yetki.md](planlar/personel-yetki.md)). |
-| **Muhasebeci** (`accountant`) | Salt okunur: faturalar, gelir-gider, harcamalar, kasa raporları, muhasebeci paketi. |
 
 Yöneticilerden biri **asıl yönetici**dir: şube açma, kapatma ve kasa kurma yalnız onda; yönetici hesaplarını da yalnız
 o yönetir ([Yönetici hesapları](#yönetici-hesapları)). Bu işleri yalnız **Yönetim konsolunda** yapar, Asil yönetim panelinde değil
@@ -18,16 +18,17 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
 
 ## Tek kaynak: `src/lib/roles.ts`
 
-- **Ekranlar** (`canOpen(rol, yol)`): `STAFF_PATHS`, `MANAGER_EXTRA_PATHS`, `ACCOUNTANT_PATHS` ve her rolün altında kapalı
-  olanlar (`ADMIN_ONLY_PATHS`, `MANAGER_CLOSED_PATHS`, `ACCOUNTANT_CLOSED_PATHS`). `src/proxy.ts` izinsiz adresi rolün
-  ana ekranına (`homeFor`: yönetici `/panel`, müdür ve personel `/panel/bugun`, muhasebeci `/panel/muhasebe`)
+- **Ekranlar** (`canOpen(rol, yol)`): `STAFF_PATHS`, `MANAGER_EXTRA_PATHS` ve her rolün altında kapalı olanlar
+  (`ADMIN_ONLY_PATHS`, `MANAGER_CLOSED_PATHS`). `src/proxy.ts` izinsiz adresi rolün
+  ana ekranına (`homeFor`: yönetici `/panel`, müdür ve personel `/panel/bugun`)
   döndürür; menü, alt menü, sekme ve arama aynı kurala bakar (`src/components/panel/nav.ts`). Ekranın içindeki
   bağlantı da: rolün açamadığı ekrana bağlantı çizilmez (`openableHref(rol, adres)`, açamıyorsa null; tıklayan ana
   ekranına dönerdi).
 - **Yükleme iskeleti en dar rolle** (28 Kasım 2026): sayfa yüklenirken rol henüz okunmamıştır; iskelet (Suspense
   `fallback`'i) ekranı açabilen rollerin en darıyla çizilir, yöneticinin sekmeleri ve açıklaması içerik gelince eklenir.
   Başlık bileşenlerinde rol zorunludur (varsayılan "yönetici" değil): İşçilik / ciro yüklenirken müdür Raporlar'ın,
-  Aylık harcamalar yüklenirken muhasebeci Giderler'in yönetici sekmelerini görüyordu.
+  Aylık harcamalar yüklenirken muhasebeci Giderler'in yönetici sekmelerini görüyordu (muhasebeci 4 Aralık 2026'da
+  kaldırıldı; Faturalar, Gelir-gider ve Aylık harcamalar'ı bugün yalnız yönetici açar).
 - **Yetenekler** (`CAPABILITIES`, `can(rol, yetenek)`): eylem düzeyi. Tabloda olmayan rol için her yetenek KAPALI.
   Salt okunur hesap tek soruyla sorulur: `isReadOnly(rol)` (`kayit.yaz` yok). Ekranlar yazma düğmesini, formunu ve satır
   içi düzenlemeyi buna bakarak çizmez; rol adıyla karşılaştırılmaz.
@@ -36,22 +37,20 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
 | --- | --- | --- |
 | `kayit.yaz` | Her yazan eylemin tabanı (kasa raporu, zayi, sayım, kontrol listesi, sipariş …) | yönetici, müdür, personel |
 | `isletme.yonet` | Kasa raporunu onaysız düzeltmek ve silmek, kilitli / eski güne yazmak, kasadan çıkanı ve zayiyi doğrudan, kafe kapalı günü işaretlemek | yönetici, müdür |
-| `kasa.rakam` | Kasa raporlarının rakamları ve geçmişi (fark, devir, beklenen nakit, yazarkasa; kör kasa yok) | yönetici, müdür, muhasebeci |
-| `karaoke.tutar` | Karaoke ön ödemesi ve tutarları (Kasa raporunun site satırı; kasa e-postasının kitlesi) | yönetici, muhasebeci |
-| `kategori.tum` | Kasadan çıkanın bütün gider kategorileri (maaş, kira, reklam): seçmek, adını ve o kategorideki satırın metnini (yer, açıklama, fiş) görmek | yönetici, muhasebeci |
+| `kasa.rakam` | Kasa raporlarının rakamları ve geçmişi (fark, devir, beklenen nakit, yazarkasa; kör kasa yok) | yönetici, müdür |
+| `karaoke.tutar` | Karaoke ön ödemesi ve tutarları (Kasa raporunun site satırı; kasa e-postasının kitlesi) | yönetici |
+| `kategori.tum` | Kasadan çıkanın bütün gider kategorileri (maaş, kira, reklam): seçmek, adını ve o kategorideki satırın metnini (yer, açıklama, fiş) görmek | yönetici |
 | `onay` | Personelin isteklerine karar (Onaylar) | yönetici, müdür |
 | `vardiya.yaz` | Vardiya planını yazmak | yönetici, müdür |
 | `rapor.sube` | Bugün'ün şube günü, İşçilik / ciro | yönetici, müdür |
-| `muhasebe.oku` | Faturalar, gelir-gider, aylık harcamalar, muhasebeci paketi | yönetici, muhasebeci |
+| `muhasebe.oku` | Faturalar, gelir-gider, aylık harcamalar, muhasebe paketinin indirmesi | yönetici |
 | `maas` | Maaşlar, kişisel ücretler, avanslar, personel belgeleri | yönetici |
 | `yonetim` | Ayarlar, kullanıcılar, Paraşüt, yedek, anahtarlar, şube ayarları, Claude bağlantısı, tam dışa aktarım | yönetici |
-| `sube.tumu` | Bütün şubeleri görmek ve seçmek | yönetici, muhasebeci |
+| `sube.tumu` | Bütün şubeleri görmek ve seçmek | yönetici |
 
 - **Kapılar** (`src/server/auth/dal.ts`): `requireAdmin()` (yalnız yönetici), `requireCan(yetenek)`,
   `requireRole(...roller)`, `requireUser()` (yalnız kendi hesabı ve salt okuma), `requireSignedIn()` (iki adımlı
-  kurulum). Yetkisiz kişi kendi ana ekranına yönlenir; muhasebeci bir **sunucu eyleminde** (istekte `Next-Action`)
-  yönlenmez, eylem "Hesabınız salt okunur: bu işlemi yapamazsınız." hatasıyla döner (ekranda kalan bir düğmeye bastıysa
-  sayfadan atılmaz).
+  kurulum). Yetkisiz kişi kendi ana ekranına yönlenir.
 - **Çekirdeklerin iki düzeyi.** Kasa, zayi, kasadan çıkan, kapalı gün ve istek çekirdekleri `"admin" | "staff"` bekler.
   Müdür işletme çekirdeklerine "admin" düzeyinde girer (`opsLevel`, `opsActor`), personelin ekranlarının çekirdeklerine
   (karaoke, kontrol listesi, sayım, reçete önerisi, sipariş, özel gün, kasadaki fiyatlar) "staff" düzeyinde
@@ -120,46 +119,31 @@ Paraşüt, ayarlar, kullanıcı yönetimi, yedek, anahtarlar, şube ayarları, G
 karaoke doluluğu (tutar) ve Kasa raporunun site satırındaki karaoke ön ödemesi (online toplamı görür; `karaoke.tutar`),
 kontrol listelerini düzenleme, panel asistanı (yalnız yönetici), öteki şubeler.
 
-## Muhasebeci
+## Muhasebeci rolü kaldırıldı
 
-**Salt okunur.** Ekranları: **Muhasebe** (ana ekranı: ekranların listesi ve muhasebeci paketi), **Faturalar** (belge
-ve kalemleriyle), **Gelir-gider**, **Aylık harcamalar**, **Kasa raporu** (rakamlarıyla, bütün şubeler) ve **Hesabım**.
-Her ekranın başında "Salt okunur hesap" şeridi; yazma düğmeleri gizli (aşağıda "Ekranlarda ne çizilmez"). Alt menüsü:
-Muhasebe, Faturalar, Gelir-gider, Harcamalar, Kasa. **Vergi** 27 Kasım 2026'da ekranlarından çıktı (sahibin kararı: Vergi bölümü kaldırıldı, vergiyi
-muhasebeci yürütüyor); eski adresler Muhasebe'ye kısa notla döner (`?kaldirildi=vergi`).
+**4 Aralık 2026, sahibin kararı:** "Sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır." Panel muhasebeciye
+açılmaz:
 
-- **Ekranlarda ne çizilmez** (28 Kasım 2026; `isReadOnly`, `openableHref`; sayfa rolü istemci bileşenine verir).
-  Faturalar: ekleme, düzenleme, silme, ödendi işareti, kategori ve şube seçimi, onay, toplu seçim, şube atama kutusu,
-  silinen faturaları geri alma; satır faturayı salt okunur pencerede açar (belge açılır ve indirilir, eklenmez,
-  silinmez), kalemlerde Hammaddeler ve Paraşüt bağlantısı yok. Gelir-gider: hücreler düğme değil (rakam, uyarı, açıklama
-  ve not okunur), ay notu ve "Siteden yenile" yok; tutarların kaynak bağlantısı yalnız Faturalar ve Aylık harcamalar'a
-  (Satışlar, Stok sayımı, Maaşlar, Sabit giderler ve Tedarikçiler ona kapalı), "Sayım gir" yok. Aylık harcamalar: ekleme
-  formu, kategori düğmeleri, sabit gideri aylığa çevirme yok; kayıt salt okunur pencerede açılır. Kasa raporu: zayi
-  "Ekle", raporu olmayan günün formu, gün sonu fotoğrafı seçicisi, "Banka POS'a yaz", "Kümülatifi temizle", e-postayı
-  yeniden gönderme, ay listesinde "Gir" ve "İncele" yok. Rakamlar, belgeler ve fotoğraflar okunur.
-- Hiçbir kayıt değiştiremez: her sunucu eylemi reddeder. Geçenler yalnız kendi hesabının eylemleri (parola, iki
-  adımlı, oturumlar, bu cihazın bildirim aboneliği, şube görünümü tercihi) ve salt okumalar (şube seçimi çerezi, kasa raporunun WhatsApp
-  metni). Veri uçları da: fotoğraf yükleyemez, sipariş eşitleyemez, vardiya PDF'ini alamaz, belge taramada yapay
-  zekâya köşe ipucu soramaz (`/api/foto/kenar` ve çekirdeği `scanHintFor`: ücretli istek, `ai_calls` satırı ve
-  işletmenin ortak günlük sınırı; [FOTOGRAF.md](FOTOGRAF.md) › Belge tarama).
-- Ayar görmez; zilinde yalnız kendi hesabının güvenlik uyarısı (yeni cihazdan giriş) durur; canlı uç (`/api/canli`)
-  ona karaoke oturumu, silme isteği, uygulama siparişi ve masa çağrısı vermez (saha ekranları kapalı, `canOpen`; hiçbir
-  şube seçiminde); panel asistanı yok.
-- Kişi verisi: kişi başı maaş (Maaşlar), avanslar ve personel belgeleri yok; gelir-gider'de personel giderleri toplam
-  olarak durur. Gelir-gider'in personel hücrelerinin ipucu ve uyarısı da (tablonun hücresi ve ay
-  görünümü; istemciye giden veri) kişisiz: part-time satırında "1 part-time kişi: günlük ücret × Vardiya'daki çalışma günü
-  + ek ödeme" (yöneticide "Ayşe: 10 gün × 1.500 ₺ + ek 2.000 ₺"), bağlantısız part-time uyarısı adsız kişi sayısıyla, yemek
-  kartını AsilPOS gününe göre alanlar adsız ve günsüz ("2 kişi = 12.540 ₺"); tutarlar aynı. Metin motorda kurulur:
-  `src/lib/calc/engine.ts` › `ModelOptions.personal` (varsayılan kapalı; `loadModel`, `createModel`), Gelir-gider
-  `personal: can(rol, "maas")` ile açar. Kasa raporunda kasadan çıkan satırları kategorileriyle görür (muhasebe kaydı);
-  e-postanın neden gitmediğini görmez, sabit metni görür (ham hata yalnız yöneticinin; `emailErrorFor`).
-- **Şube görünümü** (Hesabım; [SUBE.md › Şube ayrımı](SUBE.md#şube-ayrımı-27-kasım-2026)): yönetici ve muhasebeci şube
-  seçiliyken ekran ekran "yalnız şube" ya da "firma geneli" seçer;
-  müdür ve şubesine kilitli personelde ayar yok, her ekran yalnız kendi şubesi (`saveBranchView` reddeder).
-- Tam dışa aktarım (`/api/export`) ve yedek yöneticinin; muhasebecinin dışa aktarımı aylık **muhasebeci paketi**
-  (`/api/muhasebe/paket`, [MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md)). Şube seçiliyken paketin elle indirmesi o şubenin
-  (`?sube=`, işletme geneli kalemler muhasebecinin İşletme geneli giderler kipiyle: varsayılanı "Tutarla göster"); aylık
-  e-posta bütün şubeler (şube ayrımı parça 6).
+- **Rol verilemez.** Kullanıcılar & roller'de ve Yönetim konsolunda (Yöneticiliği al) seçenek yok; sunucu eylemleri
+  (`createUser`, `saveUser`) rolü reddeder: "Muhasebeci rolü kaldırıldı: yönetici, müdür ya da personel seçin"
+  (`ASSIGNABLE_ROLES`, `RETIRED_ROLE_REFUSAL`).
+- **Var olan hesaplar silinmedi.** Göç `drizzle/0120_muhasebeci_kaldir.sql` hepsini pasif yaptı, açık oturumlarını kapattı
+  (`session_version` + 1) ve bekleyen davet / sıfırlama bağlantılarını geçersiz kıldı. Rol değeri (`accountant`) satırda
+  ve `users_role_ck`'de kalır: eski kayıtlar ve İşlem geçmişi okunur; listede "Muhasebeci (kaldırıldı)" yazar. Hesap
+  Kullanıcılar'dan yeniden aktif yapılamaz; sahip isterse Düzenle'de yeni bir rol seçip (müdür, personel) açar. Geri
+  almak (yalnız veri): `UPDATE users SET active = true WHERE role = 'accountant'` — kod rolü yine tanımaz.
+- **Oturum ve giriş yok.** Rol hiçbir yetenekte ve ekranda yok (`RETIRED_ROLES`, `isRetiredRole`); `isRole("accountant")`
+  hayır: eski çerezi oturum sayılmaz (`src/server/auth/session.ts`), veritabanındaki satır da geçmez (`dal.ts`); parolası
+  doğru olsa da giriş kayıtsız e-posta gibi reddedilir (`loginAction`), iki adımlı adımı da. Ana ekranı `/giris`.
+- **Ekran, menü ve e-posta kalktı.** Muhasebecinin ana ekranı (`/panel/muhasebe`) silindi; eski adres Ayarlar › Muhasebe
+  paketi'ne yönlenir (`RETIRED_PATHS`). Menüsü, alt menüsü, zil kısayolları, asistan seçeneği yok. Muhasebe paketinin
+  e-postası (alıcılar, ay kapanınca kendiliğinden gönderim, "Şimdi gönder", günlük işin `muhasebe` adımı) kalktı; hesabın
+  adresine kasa ve sabah e-postası da gitmez (pasif sayılır, `blockReasonOf`). Yönetici paketi Ayarlar › Muhasebe
+  paketi'nden kendisi indirir; Gelir-gider, Paraşüt ve tam dışa aktarım aynen.
+- **Öteki roller değişmedi.** Yönetici, müdür ve personelin ekranları ve yetenekleri aynen
+  (`tests/muhasebeci-kaldirildi.test.ts` tabloyu sabitler).
+- Ekranlardaki salt okunur dallar (`isReadOnly`, `readOnly` bileşen özellikleri) yerinde durur; bugün oturum açabilen salt
+  okunur rol yok.
 
 ## Asıl yönetici
 
@@ -257,7 +241,7 @@ yapılır"; parola hiç sorulmaz ve denenmez.
 | --- | --- | --- | --- |
 | Yönetici hesabı açmak (parolalı ya da davetli) | `createUser` (rol yönetici) | ✓ (parolayla) | ✗ |
 | Var olan hesaba yöneticilik vermek | `saveUser` (rol yöneticiye çıkar) | ✓ (parolayla) | ✗ |
-| Yöneticiliği almak (müdür, muhasebeci ya da personel olur; şube kuralı aynı) | `saveUser` (rol yöneticiden iner) | ✓ (parolayla) | ✗ |
+| Yöneticiliği almak (müdür ya da personel olur; şube kuralı aynı) | `saveUser` (rol yöneticiden iner) | ✓ (parolayla) | ✗ |
 | Yöneticinin e-postası, parolası, erişimi | `saveUser` | ✓ (konsolda, parolayla) | ✗ |
 | Yöneticinin **yalnız adı** | `saveUser` | ✓ | ✓ |
 | Yöneticiyi pasif ya da yeniden aktif yapmak | `setUserActive` | ✓ (parolayla) | ✗ |
@@ -265,7 +249,7 @@ yapılır"; parola hiç sorulmaz ve denenmez.
 | Yöneticinin iki adımlısını sıfırlamak | `resetUserTwoFactor` | ✓ (parolayla) | ✗ |
 | Yöneticinin kilidini açmak, oturumlarını kapatmak | `unlockUser`, `signOutUserEverywhere` | ✓ | ✗ |
 | Yöneticiye giriş ya da parola sıfırlama bağlantısı (daveti yenilemek de) | `createAccessLink` | ✓ (parolayla) | ✗ |
-| Müdür, muhasebeci, personel hesaplarının bütün işleri | aynı eylemler | ✓ | ✓ (bugünkü gibi, parolasız) |
+| Müdür ve personel hesaplarının bütün işleri | aynı eylemler | ✓ | ✓ (bugünkü gibi, parolasız) |
 | Kendi hesabı: ad, e-posta, parola, iki adımlı, oturumlar | Hesabım (`src/server/actions/auth.ts`) | ✓ (e-postası sabit) | ✓ |
 
 Değişmeyenler: kendi hesabını pasif yapmak, yöneticiliğini almak, silmek, kendi parolasını ve e-postasını Kullanıcılar'dan
@@ -282,7 +266,7 @@ Sekmenin üstünde kendi hesabının durumu: iki adımlı kapalıysa açması ö
 kurtarma kodu sayısı. **Asil yönetim paneli › Kullanıcılar:** yönetici satırları herkese (asıl yönetici dahil) salt okunur; satırda
 ve pencerede "Yönetici hesapları Yönetim konsolunda yönetilir" (asıl yöneticiye konsol bağlantısıyla:
 `YONETIM_URL` tanımlıysa konsolun adresi, değilse aynı adresteki `/yonetim/yoneticiler`); Kullanıcı ekle ve düzenlemede
-"Yönetici" rolü kapalı, nedeni yazılı. Müdür, muhasebeci ve personel satırları bugünkü gibi.
+"Yönetici" rolü kapalı, nedeni yazılı. Müdür ve personel satırları bugünkü gibi.
 
 Testler: `tests/asil-yonetici.test.ts` (saf kurallar ve kaynak taraması), `tests/asil-yonetici-db.test.ts` (gerçek
 Postgres, `ASIL_YONETICI_TEST_DATABASE_URL`): her korunan eylemde asıl yönetici geçer, öteki yönetici okunur hata alır,
@@ -304,7 +288,7 @@ uçları e-posta ve parolayla değişmeden çalışır; `/panel/sube-ekleme` yö
 **Kullanıcılar & roller**'de rol seçicisi dört rol (açıklamaları `ROLE_HINTS`; "Yönetici" seçeneği kapalı, yönetici
 hesapları Yönetim konsolunda: [Yönetici hesapları](#yönetici-hesapları)); yetki tablosu dört sütun
 (`ROLE_PERMISSIONS`, testle ekran ve yetenek kuralıyla aynı). Müdür seçilince **Şube** zorunlu ("Müdürün şubesini
-seçin: müdür yalnız kendi şubesini yönetir"); yönetici ve muhasebeci şubeye bağlanmaz. Davet (Kullanıcı ekle › davet
+seçin: müdür yalnız kendi şubesini yönetir"); yönetici şubeye bağlanmaz. Davet (Kullanıcı ekle › davet
 bağlantısı) aynı formdan, aynı kurallarla (`src/server/actions/settings.ts` › `createUser`). Rol değişince kişinin açık
 oturumları kapanır (oturum sürümü).
 
@@ -353,57 +337,54 @@ oturumları kapanır (oturum sürümü).
   `src/server/data/iscilik.ts` › `loadLaborReport` (`wages`), `src/lib/iscilik.ts` › `withoutDayWages`.
 - **Genel bakış, Şube karşılaştırma, Kaçak ve Kayıp önleme müdüre açılmadı:** işletme geneli kâr, kira ve maaşı ve
   öteki şubeleri bir arada gösteriyorlar. Müdürün şube raporları: Bugün'deki şube günü ve İşçilik / ciro.
-- **Muhasebeci kişi başı maaş görmez**; personel giderleri Gelir-gider'de toplam olarak durur. Personel belgeleri ona
-  kapalı.
 - **İki adımlı doğrulama** isteğe bağlıdır (Hesabım'dan açılır; sahibin kararı, PR #154). `ADMIN_2FA_REQUIRED=1`
-  iken rakam gören her rolde (yönetici, müdür, muhasebeci; `TWO_FACTOR_ROLES`) zorunlu: kurmamış kişi girişten sonra
+  iken rakam gören her rolde (yönetici, müdür; `TWO_FACTOR_ROLES`) zorunlu: kurmamış kişi girişten sonra
   kurulum ekranına gider, kurana kadar paneli kullanamaz; `ADMIN_2FA_OPTIONAL=1` acil durumda zorunluluğu kapatır
   (`src/lib/admin-security.ts` › `twoFactorRequiredFor`, metni `TWO_FACTOR_RULE_TEXT`). Personel ortak tablette
-  sırayla girer; onda her zaman isteğe bağlı. Yeni cihaz uyarısı bu üç rolde, zorunluluktan bağımsız: işlem geçmişi,
+  sırayla girer; onda her zaman isteğe bağlı. Yeni cihaz uyarısı bu iki rolde, zorunluluktan bağımsız: işlem geçmişi,
   kişinin kendi adresine e-posta ve zilinin Sistem başlığı, her birinde yalnız kendi hesabının girişleri
   (`src/server/actions/notifications.ts` › `loadPanelNotifications`).
-- **E-posta alıcıları** ([BILDIRIMLER.md](BILDIRIMLER.md) › Alıcılar ve hesaplar): kasa raporu, sabah e-postası ve
-  muhasebeci paketi personel ve **müdür** hesabının adresine gitmez (listeler şubeler arasında ortak olabilir; kasa
-  e-postası karaoke ön ödemesini, sabah e-postası işletmenin ödemelerini ve maliyetini, paket bütün şubelerin
-  faturalarını, alış fiyatlarını, maaş ve kira harcamalarını taşır); **muhasebeci** hesabı alır (hesabı olmayan
-  muhasebeci adresi gibi). Üç listenin üçü de aynı kapılardan geçer (`src/lib/notify-recipients.ts` ›
+- **E-posta alıcıları** ([BILDIRIMLER.md](BILDIRIMLER.md) › Alıcılar ve hesaplar): kasa raporu ve sabah e-postası
+  personel, **müdür** ve kaldırılan muhasebecinin hesabının adresine gitmez (listeler şubeler arasında ortak olabilir;
+  kasa e-postası karaoke ön ödemesini, sabah e-postası işletmenin ödemelerini ve maliyetini taşır). İki liste de aynı
+  kapılardan geçer (`src/lib/notify-recipients.ts` ›
   `RECIPIENT_LISTS`): kaydederken müdürün adresi reddedilir, gönderimde düşer, yönetici zilde ve kartta görür; adresi
   bir listede kalan müdür (kayıttan sonra müdüre indirilen yönetici) Hesabım'da giriş e-postasını değiştiremez. Yoksa
-  eski kutusu hiçbir hesabın olmaz, gönderim onu hesabı olmayan muhasebeci adresi sayıp yeniden gönderirdi
+  eski kutusu hiçbir hesabın olmaz, gönderim onu hesabı olmayan adres sayıp yeniden gönderirdi
   (`src/server/notify/recipients.ts` › `listsWithEmail`; `src/server/actions/auth.ts` › `updateProfile`).
-- **Şube kurulumu e-postası** müdür ya da muhasebeci hesabının adresi olamaz (yöneticininki ve öteki şubenin
+- **Şube kurulumu e-postası** müdür hesabının adresi olamaz (yöneticininki ve öteki şubenin
   personelininki de; `src/lib/branches.ts` › `branchEmailTaken`, `createBranch` ve `sendBranchInstall`): kurulum
   bağlantısı o adrese gider ve kasanın eşitleme anahtarını verir. Yalnız şubesiz ya da aynı şubedeki personel hesabı
   şubenin panel hesabı sayılır ([ASILPOS.md](ASILPOS.md) › Şube kurulumu). **Hesabım › AsilPOS kurulumu** kartını ve
   içindeki indirme bağlantısını da yalnız o hesap görür (bağlantının gittiği adres, şubeye kilitli personel;
   `src/lib/asilpos/kurulum.ts` › `isBranchAccount`, `src/server/asilpos/kurulum.ts` › `installForAccount`): şubenin öbür
-  personeli, müdürü, muhasebeci ve yönetici görmez.
+  personeli, müdürü ve yönetici görmez.
 - **Saha kitleleri:** vardiya planının kişileri, kontrol listesi ve karaoke uyarılarının personel alıcıları müdür ve
-  personel (`SHIFT_ROLES`); muhasebeci sahada değil.
-- **Panel asistanı** yalnız yöneticinin (müdür ve muhasebeci "staff" düzeyinde reddedilir).
+  personel (`SHIFT_ROLES`).
+- **Panel asistanı** yalnız yöneticinin (müdür "staff" düzeyinde reddedilir).
 
 ## Veritabanı
 
 `users.role` text; göç `drizzle/0097_roller.sql`:
 
-- `users_role_ck`: `role in ('admin','manager','staff','accountant')`;
+- `users_role_ck`: `role in ('admin','manager','staff','accountant')` (muhasebeci kaldırıldı ama değer eski hesaplar için
+  kalır; `drizzle/0120_muhasebeci_kaldir.sql` hesapları pasif yaptı);
 - `users_manager_branch_ck`: müdürde `branch_id` boş olamaz.
 
 ## Testler
 
-- `tests/muhasebeci-salt-okunur.test.ts`: muhasebecinin ekranlarının istemci bileşenleri iki rolle çizilir (HTML);
-  muhasebecide yazma düğmesi ve açamayacağı ekrana bağlantı yok, yöneticide aynı düğmeler duruyor.
-  `tests/muhasebeci-ekran-db.test.ts` (gerçek Postgres, `MUHASEBECI_EKRAN_TEST_DATABASE_URL`): Faturalar, Gelir-gider,
-  Aylık harcamalar ve Kasa raporu muhasebecinin oturumuyla çağrılır; ağaçta kapalı ekrana bağlantı, şube atama kutusu
-  ve raporu olmayan günün formu yok.
+- `tests/muhasebeci-kaldirildi.test.ts`: muhasebeci verilemez, hiçbir ekranı ve yeteneği yok, oturumu tanınmaz; öteki
+  rollerin yetenek tablosu sabit; ekran, menü, e-posta ve asistan seçeneği kalktı; göç hesabı silmez.
+  `tests/muhasebeci-kaldirildi-db.test.ts` (gerçek Postgres, `MUHASEBECI_TEST_DATABASE_URL`): göç muhasebeciyi pasif
+  yapar, oturumunu ve bekleyen bağlantısını kapatır, öteki hesaplara dokunmaz, ikinci kez değişmez; muhasebeci
+  giremez (yeniden aktif yapılsa da), eski çerezi geçmez; rol verilemez, eski hesap yeniden aktif yapılamaz.
 - `tests/yukleme-iskeleti-rol.test.ts`: yönetici dışında bir rolün açabildiği her sayfanın yükleme iskeletindeki her
   bağlantıyı o roller açabilir (bütün sayfalar taranır).
 - `tests/kapali-sube-mudur-bildirim-db.test.ts` (gerçek Postgres, `KAPALI_SUBE_TEST_DATABASE_URL`): şubesi kapanan
   müdüre Web Push (bütün konular), hatırlatıcı özeti ve vardiya bildirimi gitmez; personeli ve öbür müdür alır.
 - `tests/roller.test.ts`: her rolün ekranları ve yetenekleri; menüdeki her öğe ↔ rol kuralı; proxy yönlendirmesi (her
   rol için birkaç yol); yetki tablosu; iki adımlı ve e-posta kuralları; **kaynak taraması**: her `"use server"`
-  dosyasının dışa verdiği her eylem bir kapı çağırır (`tests/helpers/action-gates.ts`) ve hiçbiri muhasebeciye yazma
-  izni vermez.
+  dosyasının dışa verdiği her eylem bir kapı çağırır (`tests/helpers/action-gates.ts`).
 - `tests/gelir-gider-kisi-db.test.ts` (gerçek Postgres, `GELIR_GIDER_KISI_TEST_DATABASE_URL`; sayfanın kendisi oturumla):
   muhasebecinin Gelir-gider sayfasının hiçbir prop'unda part-time'ın adı, günlük ücreti ve eki ve bağlantısız kişinin
   adı yok, personel satırlarının tutarları yöneticininkiyle aynı; yöneticide aynı hücre kişi kişi. Motorun iki metni
@@ -422,10 +403,9 @@ oturumları kapanır (oturum sürümü).
   açamaz; karardan sonra türün kuralı), şubesi pasifken oturumu yok; muhasebecide **bütün** sunucu eylemleri
   "salt okunur" döner ve veritabanının hiçbir tablosu değişmez; şube kurulumu e-postası müdür, muhasebeci, yönetici ya
   da öteki şubenin personeli olamaz (şube kaydı, şubenin e-postası ve kurulum bağlantısı yazılmaz).
-- `tests/bildirim-alicilari-db.test.ts` (gerçek Postgres, `BILDIRIM_TEST_DATABASE_URL`): muhasebeci paketinin
-  alıcılarına müdür, personel ya da pasif hesabın adresi kaydedilmez; alıcıyken müdüre indirilen hesap için Kullanıcılar
-  uyarır, zil söyler, müdür giriş e-postasını değiştiremez, personel giriş e-postasını paketteki adrese çeviremez,
-  "Şimdi gönder" yalnız muhasebeciye gider.
+- `tests/bildirim-alicilari-db.test.ts` (gerçek Postgres, `BILDIRIM_TEST_DATABASE_URL`): kasa ve sabah e-postasının
+  alıcılarına müdür, personel ya da pasif hesabın adresi kaydedilmez; listedeyken müdüre indirilen hesap için
+  Kullanıcılar uyarır, zil söyler, giriş e-postası listedeki adrese çevrilemez.
 - `tests/iscilik-mudur-db.test.ts` (gerçek Postgres, `ISCILIK_TEST_DATABASE_URL`): müdürün İşçilik raporunda tutar ve
   günlük satır yok; dün için Vardiya'ya yazdığı ve sildiği part-time hücresinden önce ve sonra raporu birebir aynı
   (yöneticininkinde aynı hücre tam günlük ücret).

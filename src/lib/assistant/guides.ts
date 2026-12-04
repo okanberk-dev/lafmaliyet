@@ -540,7 +540,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Yetki ve erişim; kimi şifre onayı ister, kimi gizli bağlantı döndürür. Yönetici hesaplarını yalnız asıl yönetici Yönetim konsolunda yönetir.",
     path: "/panel/kullanicilar",
     steps: [
-      "Kullanıcılar › kişiyi açın (müdür, muhasebeci, personel).",
+      "Kullanıcılar › kişiyi açın (müdür, personel).",
       "Düzenle / Aktif anahtarı / Kilidi aç (önce İşlem geçmişine bakın).",
       "Parola istenirse ekranda girin.",
       "Yönetici satırları salt okunur: yönetici hesaplarını asıl yönetici Yönetim konsolu › Yöneticiler'de yönetir.",

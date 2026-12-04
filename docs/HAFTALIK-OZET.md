@@ -20,7 +20,7 @@ yapıcıları), `text.ts` (metinler); e-posta `src/server/notify/weekly-template
 - Pazartesi gönderilemezse (süre yetmedi, Resend reddetti, iş çalışmadı) **salı**, sonra **çarşamba** yeniden denenir;
   perşembeden sonra o haftanın özeti atlanır.
 - **Alıcılar:** etkin yönetici hesaplarının giriş e-postaları (daveti kabul edilmemiş hesap hariç). Bildirim adresleri
-  (muhasebeci olabilir) almaz: e-posta kâr ve kasa rakamları taşır, personel maliyet görmez. İki yönetici varsa tek
+  almaz: e-posta kâr ve kasa rakamları taşır, personel maliyet görmez. İki yönetici varsa tek
   e-posta ikisine gider. Gönderen sabah e-postasınınki (Gönderim ayarları › Gönderen).
 - **Yalnız canlıda** (`VERCEL_ENV=production`): önizlemeler aynı veritabanını kullanır, haftayı kapatmasın.
 - Sessiz hafta da gider: "Bu hafta dikkat isteyen bir şey yok · Paneldeki kontrollerde bu hafta öne çıkan bir şey

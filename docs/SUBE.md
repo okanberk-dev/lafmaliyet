@@ -188,7 +188,7 @@ satışı "Tümü"de ve online kanal seçiliyken okunur, fiziksel şubede yoktur
 
 **İşletme geneli okumalar** seçiciden bağımsız, hep "Tümü"yle okur (`withBranchScope(ALL_BRANCHES, …)` ya da
 `loadModel({ scope: ALL_BRANCHES })`): Ayarlar'daki geri yüklenebilir tam yedek, nakit açılış bakiyesi, firmaya giden
-sabah ve haftalık e-postası, aylık muhasebeci paketi e-postası. Para ve
+sabah ve haftalık e-postası (aylık muhasebeci paketi e-postası 4 Aralık 2026'da kaldırıldı). Para ve
 beyan işletmenindir ([Her zaman firma geneli](#her-zaman-firma-geneli-ayarı-yok)). Şube kapsamı C'de bilerek firma geneli
 kalan ekranlar başlığın altında "Marina seçili: bu ekran firma geneli" notunu gösteriyordu (`CompanyWideNotice`); 27
 Kasım'dan beri (şube ayrımı) hepsi kişinin şube görünümüyle okur: şube kipinde yalnız şubenin ve işletme genelinin
@@ -811,7 +811,7 @@ Yönetici şubeye bağlanmaz; bütün şubeleri görür ve seçiciyle süzer.
 - **Müdür** ([ROLLER.md](ROLLER.md)) de şubesine kilitlidir, şube onda ZORUNLUDUR (veritabanı kısıtı
   `users_manager_branch_ck`). Personelin kilidine ek olarak `withBranchScope` ile açılan işletme geneli ya da başka
   şubenin okumaları da şubesine daralır; şubesi pasife alınırsa kilit kalkmaz, oturumu yok sayılır (giriş de
-  reddedilir). Muhasebeci şubeye bağlanmaz, bütün şubeleri salt okur.
+  reddedilir). (Muhasebeci rolü 4 Aralık 2026'da kaldırıldı; [ROLLER.md](ROLLER.md).)
 - Kullanıcı listesinde personelin şubesi rozetle görünür. Şubeye bağlı hesap varken şube silinmez
   (`branchUsageCount`).
 
@@ -879,8 +879,9 @@ okunur **Her zaman firma geneli** listesi (gerekçeleriyle). Seçim hemen kayded
 | Şubeleri yan yana (`karsilastirma`) | Kipler **Yalnız seçili şube \| Yan yana** | — | Yalnız şube (ekran kapalı) |
 | İşletme geneli kayıtlar (`ortak_gider`; önceki adı "İşletme geneli giderler") | Kipler **Yalnız not \| Tutarla göster**; "Yalnız not": işletme geneli ödeme, fatura, harcama, sabit gider ve yatırım listede, toplamda ve sayıda yok, tek satır not; tutar yok | — | Yalnız şube (varsayılan "Yalnız not") |
 
-- **Yönetici**: her alanda varsayılan "Yalnız şube" (kart ve çip). **Muhasebeci**: kart ve çip, varsayılanı yönetici gibi
-  (2 Aralık 2026'dan beri her alan "Yalnız şube"; önceden dört alan firma geneliydi, tercihi yazılmış hesap değişmez); kartında yalnız açabildiği ekranların alanları (İşletme geneli kayıtlar; Vergi'nin alanı yok). **Müdür ve şubesine kilitli
+- **Yönetici**: her alanda varsayılan "Yalnız şube" (kart ve çip; 2 Aralık 2026'dan beri, önceden dört alan firma geneliydi,
+  tercihi yazılmış hesap değişmez). **Muhasebeci** rolü 4 Aralık 2026'da kaldırıldı: kartı, çipi ve varsayılanı yok
+  (`VIEW_AREAS` varsayılanları yalnız yöneticinin). **Müdür ve şubesine kilitli
   personel**: kart yerine tek satır ("Hesabınız Marina şubesine bağlı: her ekran yalnız Marina'yı gösterir."), çip yok, her
   alan "Yalnız şube"; eylem reddeder ("Hesabınız şubenize bağlı"). **Şubesiz personel**: kart yok (para ekranı yok),
   varsayılan geçer. Tek şube açıkken kart yok (seçici de çizilmez).
@@ -918,7 +919,7 @@ hatırlatıcıları ve SGK, nakit planında ("Vergi beyanı firmanın tek vergi 
 yürütür)"; ürünün ve faturanın KDV'si bu listede değil: şubenin kayıtlarıyla şube ekranlarında); nakit açılış bakiyesi
 (firmanın hesabı ve parası; banka ve cari ekstresi Mutabakat bölümüyle 28 Kasım 2026'da listeden çıktı); Paraşüt eşitlemesi (hesap başına, ortak hesap "hesap
 geneli"); hammadde fiyatı, menü, reçete, tedarikçi kütüğü (ortak veri); silme engelleri (bütünlük, veri olarak görünmez); Tükendi, uygulama siparişleri, masa çağrıları (site şubeyi
-göndermiyor: "Bütün şubeler"); firmaya giden sabah ve haftalık e-postası, aylık muhasebeci paketi e-postası (alıcı firma);
+göndermiyor: "Bütün şubeler"); firmaya giden sabah ve haftalık e-postası (alıcı firma);
 Tutarlılık bulguları (şube sütunu yok). Kaçak raporu ve tahmini stok şube başına (3 Aralık 2026, TUT-1 PR-7; geçiş günü
 olmayan şubede "Bu şube için tahmini stok yok"). Hesabım'daki liste `ALWAYS_COMPANY_WIDE`. Ekranda nasıl söylendiği (parça 6): Siparişler'in kartları
 (Uygulama siparişleri, Masa çağrıları, Tükenenler) tek şube seçili ve birden çok şube açıkken **Bütün şubeler** rozetiyle

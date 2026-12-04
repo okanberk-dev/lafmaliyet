@@ -1,45 +1,14 @@
-// Muhasebeciye aylık paket (docs/MUHASEBE-PAKETI.md): ayın faturaları, harcamaları, kasa raporlarının özeti, yazarkasa
-// Z'lerinin KDV dökümü ve sabit giderleri tek .xlsx'te; ayarlar, gönderim günü ve e-postanın özeti. Saf: veritabanına
-// dokunmaz, tests/muhasebe-paketi.test.ts sınar. Veriyi src/server/muhasebe/paket.ts toplar.
+// Aylık muhasebe paketi (docs/MUHASEBE-PAKETI.md): ayın faturaları, harcamaları, kasa raporlarının özeti, yazarkasa
+// Z'lerinin KDV dökümü ve sabit giderleri tek .xlsx'te; yönetici indirir (muhasebeciye e-postayla gönderim 4 Aralık
+// 2026'da kaldırıldı). Saf: veritabanına dokunmaz, tests/muhasebe-paketi.test.ts sınar. Veriyi src/server/muhasebe/paket.ts
+// toplar.
 
 import ExcelJS from "exceljs";
 
 import { cellWidth, excelDate, HEADER_ARGB, TOTAL_ARGB } from "../../app/api/export/workbook";
-import { monthTitle, prevMonth } from "../closed-period";
-import { dateTimeTR, dateTR, tl } from "../format";
+import { monthTitle } from "../closed-period";
+import { dateTimeTR, tl } from "../format";
 import { ayToplam } from "../money";
-
-import type { PackageSettings } from "./paket-ayar";
-
-// Ayarlar hafif dosyada (bildirim alıcılarının kapıları da okur); buradan da dışa verilir
-export {
-  DEFAULT_PACKAGE_SETTINGS,
-  PACKAGE_HREF,
-  PACKAGE_MAX_RECIPIENTS,
-  PACKAGE_SETTINGS_KEY,
-  parsePackageSettings,
-  readRecipients,
-  type PackageSent,
-  type PackageSettings,
-} from "./paket-ayar";
-
-/** Ay kapanış e-postasının kendiliğinden gittiği günler: ayın 1'i, gidemezse 2'si ve 3'ü (sabah işi kaçarsa) */
-export const PACKAGE_SEND_DAYS = [1, 2, 3] as const;
-
-/**
- * Bugün (iş günü, YYYY-MM-DD) ay kapanış e-postası kendiliğinden gidecek mi; gidecekse hangi ayın paketi. Ayın 1'inde
- * (sabah işi kaçtıysa 2'si ya da 3'ünde) geçen ay için, ayar açık, alıcı varsa ve o ay kendiliğinden gönderilmediyse.
- * Gitmeyecekse nedeni (adım yazılmaz; yalnız gönderim ya da hata yazılır)
- */
-export function autoSendMonth(today: string, s: PackageSettings): { month: string } | { skip: "day" | "off" | "norecipient" | "sent" } {
-  const day = Number(today.slice(8, 10));
-  if (!(PACKAGE_SEND_DAYS as readonly number[]).includes(day)) return { skip: "day" };
-  if (!s.auto) return { skip: "off" };
-  if (!s.recipients.length) return { skip: "norecipient" };
-  const month = prevMonth(today.slice(0, 7));
-  if (s.autoMonth === month) return { skip: "sent" };
-  return { month };
-}
 
 // ---------------------------------------------------------------------------- Paketin verisi
 
@@ -462,20 +431,4 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
     ws.headerFooter.oddFooter = `&LOluşturulma: ${dateTimeTR(d.createdAt)}&RSayfa &P / &N`;
   }
   return wb;
-}
-
-/** E-postanın konusu: "Muhasebe paketi · Ekim 2026" */
-export const packageSubject = (month: string) => `Muhasebe paketi · ${monthTitle(month)}`;
-
-/** E-postanın özet satırları (HTML ve düz metin aynı satırları yazar) */
-export function packageMailLines(d: Pick<PackageData, "month" | "closed">, s: PackageSummary): string[] {
-  return [
-    `${s.invoices} fatura · ödenecek ${tl(s.invoicePayable, 2)} (KDV ${tl(s.invoiceVat, 2)})`,
-    ...(s.heldInvoices ? [`${s.heldInvoices} fatura kapalı döneme düştü, karar bekliyor; toplama girmedi`] : []),
-    `${s.expenses} harcama · ${tl(s.expenseTotal, 2)}`,
-    `${s.cashDays} günlük kasa raporu · kasa Z ${tl(s.zTotal, 2)} · yazarkasa Z ${tl(s.okcTotal, 2)}`,
-    ...s.vatByRate.map((v) => `Yazarkasa KDV %${v.rate}: ${tl(v.vat, 2)} (satış ${tl(v.total, 2)})`),
-    `Sabit giderlerin aylık karşılığı ${tl(s.fixedMonthly, 2)}`,
-    d.closed ? `Dönem panelde ${dateTR(d.closed.at.slice(0, 10))} tarihinde kapatıldı.` : "Dönem panelde henüz kapatılmadı.",
-  ];
 }

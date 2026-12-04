@@ -82,9 +82,9 @@ test("kurulum gereken hesap: iki adımlısı kapalı yönetici, zorunluluk açı
   assert.equal(twoFactorRequiredFor("admin", false), false);
 });
 
-test("kural: iki adımlı yalnız ADMIN_2FA_REQUIRED=1 iken ve yalnız yönetici/müdür/muhasebecide zorunlu; personelde hiç; yeni cihaz uyarısı zorunluluktan bağımsız", () => {
+test("kural: iki adımlı yalnız ADMIN_2FA_REQUIRED=1 iken ve yalnız yönetici/müdürde zorunlu; personelde hiç; yeni cihaz uyarısı zorunluluktan bağımsız", () => {
   const envs: Record<string, string>[] = [{}, { ADMIN_2FA_REQUIRED: "1" }, { ADMIN_2FA_REQUIRED: "0" }, { ADMIN_2FA_REQUIRED: "1", ADMIN_2FA_OPTIONAL: "1" }];
-  assert.deepEqual([...ROLE_ORDER].sort(), ["accountant", "admin", "manager", "staff"], "dört rolün hepsi denenir");
+  assert.deepEqual([...ROLE_ORDER].sort(), ["admin", "manager", "staff"], "üç rolün hepsi denenir (muhasebeci 4 Aralık 2026'da kaldırıldı)");
   for (const env of envs) {
     const on = env.ADMIN_2FA_REQUIRED === "1" && env.ADMIN_2FA_OPTIONAL !== "1";
     const required = adminTwoFactorRequired(env);
@@ -114,25 +114,25 @@ test("metinler: sıfırlama penceresi hedefin rolünde zorunluyken kurulum ekran
   assert.match(twoFactorResetText(true), /kurulum ekranı açılır/);
   assert.match(twoFactorResetText(true), /kurana kadar paneli kullanamaz/);
   assert.equal(twoFactorResetText(false), "Telefonunu kaybeden kullanıcı için. Girişte yalnızca parola istenir; kişi Hesabım'dan yeniden kurabilir.");
-  // Parola istemeyen sıfırlama müdür ve muhasebecide de: zorunluluk açıkken onlar da kurulum ekranına gider
-  for (const role of ["admin", "manager", "accountant"]) assert.match(twoFactorResetTextFor(role, true), /kurulum ekranı açılır/, role);
+  // Parola istemeyen sıfırlama müdürde de: zorunluluk açıkken o da kurulum ekranına gider
+  for (const role of ["admin", "manager"]) assert.match(twoFactorResetTextFor(role, true), /kurulum ekranı açılır/, role);
   assert.equal(twoFactorResetTextFor("staff", true), twoFactorResetText(false), "personelde hiç zorunlu değil");
   for (const role of ROLE_ORDER) assert.equal(twoFactorResetTextFor(role, false), twoFactorResetText(false), `${role}: zorunluluk kapalı`);
-  // Hesabım kartı rolün zorunluluğunu söyler ("Yönetici hesaplarında" demez: müdür ve muhasebeci de görür)
+  // Hesabım kartı rolün zorunluluğunu söyler ("Yönetici hesaplarında" demez: müdür de görür)
   assert.equal(twoFactorCardNote(true), "Bu hesapta zorunlu");
   assert.equal(twoFactorCardNote(false), "İsteğe bağlı");
   assert.match(TWO_FACTOR_RULE_TEXT, /isteğe bağlı/);
   assert.match(TWO_FACTOR_RULE_TEXT, /ADMIN_2FA_REQUIRED=1/);
-  assert.match(TWO_FACTOR_RULE_TEXT, /yönetici, müdür ve muhasebeci/);
+  assert.match(TWO_FACTOR_RULE_TEXT, /yönetici ve müdür/);
   assert.match(TWO_FACTOR_RULE_TEXT, /personelde her zaman isteğe bağlı/);
 });
 
 // ---------------------------------------------------------------- Yeni cihaz
 
-test("yeni cihaz uyarısı rakam gören rollere (yönetici, müdür, muhasebeci), zorunluluktan bağımsız; personele yok (ortak tablette sırayla girer)", () => {
+test("yeni cihaz uyarısı rakam gören rollere (yönetici, müdür), zorunluluktan bağımsız; personele yok (ortak tablette sırayla girer)", () => {
   assert.equal(alertsNewDevice({ role: "admin" }), true);
   assert.equal(alertsNewDevice({ role: "manager" }), true);
-  assert.equal(alertsNewDevice({ role: "accountant" }), true);
+  assert.equal(alertsNewDevice({ role: "accountant" }), false, "kaldırılan rol");
   assert.equal(alertsNewDevice({ role: "staff" }), false);
 });
 
@@ -278,7 +278,6 @@ test("belgeler ve ekran metinleri kuralla aynı: iki adımlı isteğe bağlı, z
     ".env.example",
     "src/app/panel/yardim/page.tsx",
     "src/app/panel/yardim/personel/mudur.tsx",
-    "src/app/panel/muhasebe/page.tsx",
     "src/app/panel/kullanicilar/page.tsx",
     "src/app/panel/kullanicilar/users-client.tsx",
     "src/app/panel/hesap/two-factor.tsx",
@@ -290,13 +289,13 @@ test("belgeler ve ekran metinleri kuralla aynı: iki adımlı isteğe bağlı, z
     assert.match(text, /isteğe bağlı/, `${f}: isteğe bağlı`);
     assert.match(text, /ADMIN_2FA_REQUIRED=1/, `${f}: zorunluluğun değişkeni`);
   }
-  assert.match(read("docs/ROLLER.md").replace(/\s+/g, " "), /Yeni cihaz uyarısı bu üç rolde, zorunluluktan bağımsız/);
-  for (const f of ["src/app/panel/yardim/personel/mudur.tsx", "src/app/panel/muhasebe/page.tsx"]) {
+  assert.match(read("docs/ROLLER.md").replace(/\s+/g, " "), /Yeni cihaz uyarısı bu iki rolde, zorunluluktan bağımsız/);
+  for (const f of ["src/app/panel/yardim/personel/mudur.tsx"]) {
     assert.match(read(f).replace(/\s+/g, " "), /isteğe bağlıdır, zorunluluk açıksa/, f);
   }
   // Kullanıcılar sayfası kuralı tek kaynaktan yazar
   assert.match(read("src/app/panel/kullanicilar/page.tsx"), /davet bağlantısı gönderebilirsiniz\. \$\{TWO_FACTOR_RULE_TEXT\}`\}/);
-  // Kullanıcılar istemci bileşeni: parolasız sıfırlama penceresi de hedefin rolüne bakar (müdür, muhasebeci kurulum ekranına gider)
+  // Kullanıcılar istemci bileşeni: parolasız sıfırlama penceresi de hedefin rolüne bakar (müdür kurulum ekranına gider)
   const users = read("src/app/panel/kullanicilar/users-client.tsx");
   assert.match(users, /description: twoFactorResetTextFor\(user\.role, twoFactorRequired\)/);
   assert.match(users, /required: twoFactorRequiredFor\(user\.role, twoFactorRequired\)/);

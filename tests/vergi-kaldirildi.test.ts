@@ -1,6 +1,6 @@
 // Vergi bölümü kaldırıldı (sahibin kararı 27 Kasım 2026: vergiyi muhasebeci yürütüyor; "veriler silinmesin"). Menüde
 // (kenar çubuğu, sekmeler, komut paleti, alt menü, başlıklar) Vergi yok; eski adresler (/panel/vergi ve alt sayfaları)
-// 404 yerine Genel bakış'a kısa notla yönlenir, muhasebeci notu Muhasebe'de görür; ekranlar ve vergi modülü silindi;
+// 404 yerine Genel bakış'a kısa notla yönlenir; ekranlar ve vergi modülü silindi;
 // tablolar ve sütunlar şemada kalır (DROP yok). Bordro ve stopaj src/lib/bordro'da (tests/bordro.test.ts).
 // Çalıştırma: npx tsx --test tests/vergi-kaldirildi.test.ts
 
@@ -12,8 +12,6 @@ import { test } from "node:test";
 import { BOTTOM_NAV, bottomNavFor, mobileTitleFor, NAV_FOOTER, NAV_GROUPS, NAV_TREE, navTreeFor, SECTION_TABS } from "../src/components/panel/nav";
 import { ROLES as ROLE_NAMES, type Role } from "../src/lib/constants";
 import {
-  ACCOUNTANT_PATHS,
-  ACCOUNTANT_ROLE_HINT,
   canOpen,
   homeFor,
   REMOVED_NOTICES,
@@ -38,10 +36,11 @@ test("eski adresler: /panel/vergi ve alt sayfaları Genel bakış'a notla; yol p
   }
   for (const p of ["/panel/vergiler", "/panel", "/panel/gelir-gider", "/vergi"]) assert.equal(retiredRedirect(p), null, p);
   assert.equal(REMOVED_PARAM, "kaldirildi");
-  // Yönetici Genel bakış'ta görür; muhasebeci Genel bakış'ı açamaz: proxy notu ana ekranına (Muhasebe) taşır
+  // Yönetici Genel bakış'ta görür; Genel bakış'ı açamayan rolde proxy notu ana ekranına taşır (muhasebeci 4 Aralık
+  // 2026'da kaldırıldı)
   assert.equal(canOpen("admin", "/panel"), true);
-  assert.equal(canOpen("accountant", "/panel"), false);
-  assert.equal(homeFor("accountant"), "/panel/muhasebe");
+  assert.equal(canOpen("staff", "/panel"), false);
+  assert.equal(homeFor("staff"), "/panel/bugun");
   const proxy = read("src/proxy.ts");
   const body = proxy.slice(proxy.indexOf("export async function proxy"));
   assert.ok(body.indexOf("retiredRedirect(pathname)") < body.indexOf("verifySession("), "oturum okunmadan önce");
@@ -50,7 +49,7 @@ test("eski adresler: /panel/vergi ve alt sayfaları Genel bakış'a notla; yol p
   assert.doesNotMatch(proxy, /\b308\b|permanent/);
 });
 
-test("not: Genel bakış ve Muhasebe kısa notu çizer; bilinmeyen değerde not yok", () => {
+test("not: Genel bakış kısa notu çizer; bilinmeyen değerde not yok", () => {
   const note = removedNotice("vergi")!;
   assert.equal(note.title, "Vergi bölümü kaldırıldı");
   assert.match(note.text, /muhasebeciniz yürütüyor/);
@@ -62,9 +61,6 @@ test("not: Genel bakış ve Muhasebe kısa notu çizer; bilinmeyen değerde not 
   const dash = read("src/app/panel/page.tsx");
   assert.match(dash, /const removed = removedNotice\(sp\.kaldirildi\);/);
   assert.match(dash, /\{removed \? <Notice tone="neutral" size="sm" live="polite" title=\{removed\.title\} text=\{removed\.text\} \/> : null\}/);
-  const muhasebe = read("src/app/panel/muhasebe/page.tsx");
-  assert.match(muhasebe, /const removed = removedNotice\(\(await searchParams\)\.kaldirildi\);/);
-  assert.match(muhasebe, /\{removed \? <Notice tone="neutral" size="sm" live="polite" className="mb-4" title=\{removed\.title\} text=\{removed\.text\} \/> : null\}/);
 });
 
 test("menü: kenar çubuğu, sekmeler, komut paleti, alt menü ve başlıklar Vergi'yi göstermez (her rolde)", () => {
@@ -88,21 +84,13 @@ test("menü: kenar çubuğu, sekmeler, komut paleti, alt menü ve başlıklar Ve
   assert.ok(!NAV_GROUPS.some((g) => /vergi/i.test(g.title)));
   assert.equal(mobileTitleFor("/panel/vergi"), "L'Affogato");
   assert.equal(mobileTitleFor("/panel/vergi/kurallar"), "L'Affogato");
-  // Muhasebecinin alt menüsü beş hücre: Vergi'nin yerinde Aylık harcamalar (rolün açabildiği ekran)
-  assert.deepEqual(
-    BOTTOM_NAV.accountant.map((i) => i.href),
-    ["/panel/muhasebe", "/panel/faturalar", "/panel/gelir-gider", "/panel/harcamalar", "/panel/kasa"],
-  );
-  for (const i of BOTTOM_NAV.accountant) assert.ok(canOpen("accountant", i.href!), i.href);
+  // Muhasebecinin alt menüsü rolle birlikte kalktı (4 Aralık 2026)
+  assert.deepEqual(BOTTOM_NAV.accountant, []);
 });
 
-test("roller: muhasebecinin ekranlarında Vergi yok; yetki tablosu ve rol açıklaması vergiyi anmaz", () => {
-  assert.ok(!(ACCOUNTANT_PATHS as readonly string[]).includes("/panel/vergi"));
+test("roller: hiçbir rolün ekranlarında Vergi yok; yetki tablosu vergiyi anmaz", () => {
   for (const role of ROLES) if (role !== "admin") assert.equal(canOpen(role, "/panel/vergi"), false, role);
-  assert.doesNotMatch(ACCOUNTANT_ROLE_HINT, /vergi/i);
   assert.ok(!ROLE_PERMISSIONS.some((p) => /^Vergi, KDV, SGK/.test(p.label)));
-  const muhasebe = read("src/app/panel/muhasebe/page.tsx");
-  assert.doesNotMatch(code(muhasebe), /\/panel\/vergi|Landmark/);
   assert.doesNotMatch(read("docs/ROLLER.md"), /\*\*Vergi\*\* \(alt sayfaları/);
 });
 

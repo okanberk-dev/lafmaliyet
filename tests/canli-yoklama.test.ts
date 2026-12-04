@@ -206,6 +206,11 @@ test("sağlık ucu: yanıt veren veritabanı 5, işlerin durumu 10 dakika önbel
   assert.ok(src.indexOf("jobsCheck.get()") < src.indexOf("getDb().execute(sql`select 1`)"));
   assert.match(src, /catch \{\s*dbCheck\.clear\(\);\s*return Response\.json\(\{ ok: false, db: "down" \}, \{ status: 503 \}\);/);
   assert.match(src, /cached: true/);
+  // A13: ms ısınmış sorgunun süresi, ilkMs bağlantı ve uyanma dahil; önbellekteki ölçüm yaşını söyler; işlerin modülü yalnız isler=1'de
+  assert.ok(src.indexOf("ilkMs = t1 - t0;") > 0 && src.indexOf("took = Date.now() - t1;") > 0);
+  assert.match(src, /yasSn: Math\.round\(\(Date\.now\(\) - seen\.at\) \/ 1000\)/);
+  assert.doesNotMatch(src, /^import .*@\/server\/jobs\/alerts/m, "düz yoklama işlerin modülünü yüklemez");
+  assert.match(src, /await import\("@\/server\/jobs\/alerts"\)/);
   // Belgeler sık yoklamayı önermez
   const doc = read("docs/BILDIRIMLER.md");
   assert.match(doc, /\*\*6 saatte bir\*\*/);

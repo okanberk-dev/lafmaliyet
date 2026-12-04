@@ -40,7 +40,6 @@ import {
   checklistItem,
   commissionItem,
   commissionItems,
-  forecastLine,
   karaokeItem,
   kasaItem,
   posPriceItem,
@@ -553,16 +552,6 @@ test("kontrol listeleri: yapılmayan liste ve sorunlar; kasa raporu olmayan gün
   // Yalnız kasa raporu olmayan günler: madde yok
   assert.equal(checklistItem({ week: W44, days: [checklistDayOf("2026-10-24", false, [list("Kapanış", null)])] }), null);
   assert.equal(checklistItem({ week: W44, days: [checklistDayOf("2026-10-24", true, [list("Kapanış", run(true))])] }), null);
-});
-
-test("satış tahmini satırı: kendi verisi varsa; kapalı gün toplamaz", () => {
-  const amounts = [8_000, 8_500, 9_000, 10_000, 12_000, 14_500, 10_000];
-  const dates = ["2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01"];
-  const days = amounts.map((amount, i) => ({ date: dates[i], amount, closed: false }));
-  assert.equal(forecastLine({ quality: "tam", days }), `Önümüzdeki 7 gün beklenen satış ≈ 72.000${NB}₺ · en yoğun gün Cumartesi`);
-  assert.equal(forecastLine({ quality: "karma", days: days.map((d, i) => (i === 5 ? { ...d, closed: true } : d)) }), `Önümüzdeki 7 gün beklenen satış ≈ 57.500${NB}₺ · en yoğun gün Cuma`);
-  assert.equal(forecastLine({ quality: "ay", days }), null);
-  assert.equal(forecastLine({ quality: "yok", days }), null);
 });
 
 // ---------------------------------------------------------------- E-posta ve metinler

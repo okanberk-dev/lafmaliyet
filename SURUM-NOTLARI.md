@@ -4,10 +4,26 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.50.1 (4 Aralık 2026)
+## 0.49.2 (4 Aralık 2026)
 
 **Açılış saatleri yalnız panelden**
 - Şube sayfasındaki Açılış saatleri kartı artık saatin tek yeri olduğunu söylüyor: saatler buradan değişir, site ve uygulama buradan alır. Sitenin kendi ayarlarındaki saat ekranı yalnız gösterir.
+- "Sitenin varsayılanına dön" düğmesi yalnız panelden girilmiş saatte görünür; Tuzla'nın saatinde yoktur (0.42.0 notunun dediği gibi her şubede geri alınamaz). Tuzla'nın saatini değiştirmek için kartta yeni saati kaydedin.
+
+## 0.49.1 (4 Aralık 2026)
+
+**Sabah e-postasında küçük düzeltme**
+- Üç ve daha çok kasası olan işletmede kasaların yalnız birkaçını gören alıcının sabah e-postasında personel belgeleri kutusu (bitecek ya da biten belgeler) artık düşmüyor.
+- Bu alıcının e-postasında konu ve başlık, gördüğü bütün şubelerin toplamını söylüyor (personel belgeleri, kontrol listeleri, onay bekleyen istekler); aynı uyarı ya da istek iki kez yazılmıyor.
+- Bugün iki kasa olduğu için görünür bir fark yok. Kullanılmayan eski tahmin kutusu da kaldırıldı.
+
+## 0.49.0 (4 Aralık 2026)
+
+**Muhasebeci erişimi kaldırıldı**
+- Muhasebeci erişimi kaldırıldı: panel artık muhasebeciye açılmıyor. Yeni hesaba "Muhasebeci" rolü verilemiyor, Kullanıcılar ve Yönetim konsolunda bu seçenek yok.
+- Var olan muhasebeci hesapları silinmedi: pasif yapıldı ve oturumları kapandı; listede "Muhasebeci (kaldırıldı)" yazar, geçmiş kayıtlar aynen okunur. Böyle bir hesabı kullanmak isterseniz önce yeni bir rol (müdür ya da personel) seçin.
+- Muhasebeciye her ay giden muhasebe paketi e-postası ve muhasebeci alıcıları kaldırıldı; Muhasebe ekranı da kalktı.
+- Muhasebe paketini Ayarlar › Muhasebe paketi'nden kendiniz indirmeye devam edersiniz; Gelir-gider, Paraşüt ve dışa aktarım aynen.
 
 ## 0.48.0 (4 Aralık 2026)
 

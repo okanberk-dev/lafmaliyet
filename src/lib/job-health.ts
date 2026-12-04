@@ -230,8 +230,8 @@ export type CoreStep = "sync" | "digest" | "reminders" | "karaoke" | "menu" | "s
 /**
  * Yalnız çalıştığı gün yazılan adımlar (yoksa hiçbir şey yazılmaz): satış tahmini, ModPOS kasa föyü (29 Kasım 2026'da
  * kaldırıldı; adı ve metinleri eski çalışmalar okunsun diye kalır), fotoğraf temizliği, ay sonu sayım bildirimi, haftalık özet, süresi dolan personel istekleri, AsilPOS gün sonu,
- * otomatik haftalık yedek (alındığı ya da alınamadığı gün), veritabanı kotası (eşik geçildiği gün), muhasebeci paketi
- * (gönderildiği ya da gönderilemediği gün)
+ * otomatik haftalık yedek (alındığı ya da alınamadığı gün), veritabanı kotası (eşik geçildiği gün), muhasebe paketi
+ * e-postası (4 Aralık 2026'da kaldırıldı, muhasebeciye gönderim yok; adı ve metinleri eski çalışmalar okunsun diye kalır)
  */
 export type OptionalStep = "forecast" | "modpos" | "photos" | "count" | "weekly" | "requests" | "gunSonu" | "vardiya" | "backup" | "quota" | "muhasebe";
 export type DailyStep = CoreStep | OptionalStep;
@@ -367,17 +367,6 @@ export function backupStep(r: { status: "ok" | "skip" | "off" | "error"; error?:
 export function quotaStep(r: { status: "ok"; notified: 70 | 90 | null } | { status: "error"; error: string }): StepResult | undefined {
   if (r.status === "error") return { code: "error", error: r.error };
   return r.notified ? { code: `warn${r.notified}` } : undefined;
-}
-
-/**
- * Muhasebeci paketinin adımı (src/server/muhasebe/paket.ts sendAccountingPackage; docs/MUHASEBE-PAKETI.md): yalnız
- * gönderildiyse ya da hata verdiyse yazılır. Gönderim günü değilse, ayar kapalıysa, alıcı yoksa, ay zaten gittiyse ya da
- * Resend kurulmadıysa adım yok
- */
-export function packageStep(r: { status: "sent" } | { status: "skip" } | { status: "error"; error: string } | { error: string }): StepResult | undefined {
-  if (!("status" in r)) return { code: "error", error: r.error };
-  if (r.status === "error") return { code: "error", error: (r as { error: string }).error };
-  return r.status === "sent" ? { code: "sent" } : undefined;
 }
 
 /** Fotoğraf temizliğinin adımı (src/server/storage/photos.ts cleanupPhotos) */

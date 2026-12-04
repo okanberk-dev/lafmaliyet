@@ -23,7 +23,7 @@ import { sessionsNote } from "./session-note";
 type Setup = { qr: string; secret: string; uri: string };
 
 /**
- * İki adımlı doğrulama (isteğe bağlı; ADMIN_2FA_REQUIRED=1 iken yönetici, müdür, muhasebecide zorunlu, `required`:
+ * İki adımlı doğrulama (isteğe bağlı; ADMIN_2FA_REQUIRED=1 iken yönetici, müdürde zorunlu, `required`:
  * src/lib/admin-security.ts › twoFactorRequiredFor): açıkken girişte parolanın ardından telefondaki uygulamanın 6 haneli kodu
  * istenir. Kurulum: parola → QR'ı okut → kodu gir → kurtarma kodlarını sakla. Açmak, kapatmak ve yeni kurtarma kodu
  * parola ister: açık kalmış bir oturumla başkası kendi telefonunu bağlayamasın. Açmak ve kapatmak diğer cihazlardaki
