@@ -120,8 +120,8 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
             ))}
           </nav>
         ) : null}
-        <Notice tone="neutral" size="sm" title="Nasıl hesaplandı" text="Beklenen = açılış + giren − düşen; fark = sayılan − beklenen.">
-          Açılış {monthLabel(pick.from)} sayımı; giren şubenin faturalarından (iade düşülmüş); satış fire payıyla. Satış
+        <Notice tone="neutral" size="sm" title="Nasıl hesaplandı" text="Beklenen = açılış + giren − düşen ± düzeltme; fark = sayılan − beklenen.">
+          Açılış {monthLabel(pick.from)} sayımı; giren şubenin faturalarından (iade düşülmüş) ve Mal girişi&apos;nden; düzeltme yöneticinin Mal girişi › Düzeltme kaydı; satış fire payıyla. Satış
           gün gün değil ay ay gelir: eski kasa ayında ay satış listesinden, AsilPOS günlerinde o günlerin ay toplamından; her ayın tüketimi ayın son günü düşer, bu
           yüzden TL farkı ay ortalaması kadar kabadır. Sayılan {monthLabel(pick.to)} sayımıdır. Bu ekran hiçbir şeyi değiştirmez: Gelir-gider ve kapalı aylar aynı kalır.
         </Notice>
@@ -144,6 +144,8 @@ const qty = (v: number, l: Pick<PeriodLine, "countUnit">) => `${num(v, 3)} ${l.c
 const diffClass = (v: number | null) => (v === null || Math.abs(v) < 1e-9 ? "text-ink-mute" : v < 0 ? "text-bad-ink" : "text-warn-ink");
 
 function LinesCard({ report }: { report: NonNullable<Awaited<ReturnType<typeof loadPeriodReport>>["report"]> }) {
+  // Düzeltme sütunu yalnız dönemde düzeltme varsa (ST1-4)
+  const adjustedAny = report.lines.some((l) => Math.abs(l.adjusted) > 1e-9);
   const groups: { name: string; lines: PeriodLine[] }[] = [];
   for (const l of report.lines) {
     const g = groups.at(-1);
@@ -175,6 +177,7 @@ function LinesCard({ report }: { report: NonNullable<Awaited<ReturnType<typeof l
                 <TH numeric>Giren</TH>
                 <TH numeric>Satışla düşen</TH>
                 <TH numeric>Zayi, ikram</TH>
+                {adjustedAny ? <TH numeric>Düzeltme</TH> : null}
                 <TH numeric>Beklenen</TH>
                 <TH numeric>Sayılan</TH>
                 <TH numeric>Fark</TH>
@@ -204,6 +207,7 @@ function LinesCard({ report }: { report: NonNullable<Awaited<ReturnType<typeof l
                     <TD numeric className="text-ink-mute">{Math.abs(l.inflow) > 1e-9 ? qty(l.inflow, l) : "–"}</TD>
                     <TD numeric className="text-ink-mute">{l.sold > 1e-9 ? qty(-l.sold, l) : "–"}</TD>
                     <TD numeric className="text-ink-mute">{l.wasted > 1e-9 ? qty(-l.wasted, l) : "–"}</TD>
+                    {adjustedAny ? <TD numeric className="text-ink-mute">{Math.abs(l.adjusted) > 1e-9 ? `${sign(l.adjusted)} ${l.countUnit}` : "–"}</TD> : null}
                     <TD numeric>{qty(l.expected, l)}</TD>
                     <TD numeric>{l.counted === null ? <span className="text-ink-mute">sayılmadı</span> : qty(l.counted, l)}</TD>
                     <TD numeric className={diffClass(l.diff)}>{l.diff === null ? "–" : `${sign(l.diff)} ${l.countUnit}`}</TD>
@@ -218,6 +222,7 @@ function LinesCard({ report }: { report: NonNullable<Awaited<ReturnType<typeof l
                 <TD />
                 <TD />
                 <TD />
+                {adjustedAny ? <TD /> : null}
                 <TD className="text-ink-mute">Açılış {tl(t.openingValue, 2)}</TD>
                 <TD numeric>{tl(t.expectedValue, 2)}</TD>
                 <TD numeric>{tl(t.countedValue, 2)}</TD>
@@ -241,6 +246,7 @@ function LinesCard({ report }: { report: NonNullable<Awaited<ReturnType<typeof l
                         {Math.abs(l.inflow) > 1e-9 ? ` · giren ${qty(l.inflow, l)}` : ""}
                         {l.sold > 1e-9 ? ` · satış ${qty(-l.sold, l)}` : ""}
                         {l.wasted > 1e-9 ? ` · zayi ${qty(-l.wasted, l)}` : ""}
+                        {Math.abs(l.adjusted) > 1e-9 ? ` · düzeltme ${sign(l.adjusted)} ${l.countUnit}` : ""}
                       </span>
                       <span className="block text-[12px] text-ink-mute tabular">
                         Beklenen {qty(l.expected, l)} · sayılan {l.counted === null ? "sayılmadı" : qty(l.counted, l)}

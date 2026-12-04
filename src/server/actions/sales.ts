@@ -31,6 +31,7 @@ import { writeCoverage } from "@/server/sales-coverage";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMoney, zMonth, zOptText, zText } from "./util";
+import { assertMonthOpen } from "@/server/closed-period";
 
 type Db = ReturnType<typeof getDb>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -97,6 +98,8 @@ export async function saveMonthInfo(input: z.input<typeof monthInfoSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const { branchId, ...data } = monthInfoSchema.parse(input);
+    // Kapalı ayın cirosu panelden değişmez (L7)
+    await assertMonthOpen(data.month);
     // Formun şubesinin ay satırı; kasa raporu okumaları (hasTillRowsIn) da o şubenin
     const sube = await salesBranch(branchId);
     return withBranchScope(sube, async () => {
@@ -180,6 +183,7 @@ export async function setLineMatch(lineId: number, productId: number | null, isS
     const db = getDb();
     const [line] = await db.select().from(s.salesLines).where(eq(s.salesLines.id, z.number().int().parse(lineId)));
     if (!line) throw new UserError("Satır bulunamadı");
+    await assertMonthOpen(line.month);
     const pid = isService ? null : productId === null ? null : z.number().int().parse(productId);
     if (pid) {
       const [p] = await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.id, pid));
@@ -205,6 +209,7 @@ export async function applyLineMatches(month: string, items: { lineId: number; p
   return attempt(async () => {
     const me = await requireAdmin();
     const m = zMonth.parse(month);
+    await assertMonthOpen(m);
     const list = z
       .array(z.object({ lineId: z.number().int(), productId: z.number().int() }))
       .min(1, "Uygulanacak öneri yok")
@@ -358,6 +363,7 @@ export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>
   return attempt(async () => {
     const me = await requireAdmin();
     const data = asilposMatchSchema.parse(input);
+    await assertMonthOpen(data.month);
     const posName = data.posName.replace(/\s+/g, " ");
     const pid = data.isService ? null : data.productId;
     const clearing = pid === null && !data.isService;
@@ -390,6 +396,7 @@ export async function applyAsilposMatches(month: string, items: { posName: strin
   return attempt(async () => {
     const me = await requireAdmin();
     const m = zMonth.parse(month);
+    await assertMonthOpen(m);
     const list = z
       .array(z.object({ posName: zText("Ürün adı", 160), productId: z.number().int().positive() }))
       .min(1, "Uygulanacak öneri yok")
@@ -464,6 +471,7 @@ export async function setLegacyMatch(input: z.input<typeof legacySchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const data = legacySchema.parse(input);
+    await assertMonthOpen(data.month);
     const posName = data.posName.replace(/\s+/g, " ");
     const db = getDb();
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
@@ -631,6 +639,7 @@ export async function saveLine(input: { id: number | null; month: string; posNam
     const me = await requireAdmin();
     const data = lineSchema.parse(input);
     const month = zMonth.parse(input.month);
+    await assertMonthOpen(month);
     // Ayın tamamı AsilPOS'tansa elle ModPOS satırı sayılmaz (docs/ASILPOS.md › Günlük satış). Satırın şubesine göre
     // (düzeltilen satırın kendi şubesi, yeni satırda formun şubesi): ModPOS'ta kalan şubenin satırı her ay yazılır
     const lineBranch = input.id
@@ -696,7 +705,10 @@ export async function saveLine(input: { id: number | null; month: string; posNam
 export async function deleteLine(id: number) {
   return attempt(async () => {
     const me = await requireAdmin();
-    const [l] = await getDb().delete(s.salesLines).where(eq(s.salesLines.id, z.number().int().parse(id))).returning();
+    const lineId = z.number().int().parse(id);
+    const [cur] = await getDb().select({ month: s.salesLines.month }).from(s.salesLines).where(eq(s.salesLines.id, lineId));
+    await assertMonthOpen(cur?.month);
+    const [l] = await getDb().delete(s.salesLines).where(eq(s.salesLines.id, lineId)).returning();
     if (l) await logActivity(me, "Satış satırı silindi", `${l.posName} (${monthLabel(l.month)})`);
     refresh();
     return null;

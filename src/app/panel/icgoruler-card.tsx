@@ -59,7 +59,7 @@ function Satir({ x, kisa }: { x: Icgoru; kisa: boolean }) {
  * rakamı, neden ve bağlantı satırı olmadan, altında Genel bakış'a bağlantı. Veri yoksa kart boş durum metniyle çizilir
  * (`veri`: kasa satırı var mı); hiçbir durumda hata vermez.
  */
-export function IcgoruKarti({ items, veri, kisa = false, className }: { items: Icgoru[]; veri: boolean; kisa?: boolean; className?: string }) {
+export function IcgoruKarti({ items, veri, kisa = false, ozet = null, className }: { items: Icgoru[]; veri: boolean; kisa?: boolean; ozet?: string | null; className?: string }) {
   const [open, setOpen] = useState(false);
   const first = kisa ? ICGORU_ESIK.bugun : ICGORU_ESIK.kartta;
   const visible = open && !kisa ? items : items.slice(0, first);
@@ -87,6 +87,13 @@ export function IcgoruKarti({ items, veri, kisa = false, className }: { items: I
         }
       />
       <CardContent className="pb-3">
+        {/* Günlük yapay zekâ özeti (AI1 Katman 2): yalnız aşağıdaki notlardan, günde bir kez */}
+        {ozet && !kisa ? (
+          <div className="mb-3 rounded-xl bg-panel px-3.5 py-3">
+            <p className="text-[13px] leading-5 text-ink">{ozet}</p>
+            <p className="mt-1 text-[11px] text-ink-quiet">Günün özeti · yapay zekâ, yalnız aşağıdaki notlardan yazdı</p>
+          </div>
+        ) : null}
         {visible.length ? (
           <ActivityList>
             {visible.map((x) => (

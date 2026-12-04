@@ -1,7 +1,7 @@
 // Ay bazlı ayarlar ekranlarda (docs/AYARLAR.md §2): KDV, fire, komisyon, alış KDV'si, SGK oranı ve yemek kartı "bu aydan
 // itibaren" değişince geçen ayın HİÇBİR rakamı ve metni değişmez. Gelir-gider motorunun dışındaki okuyucular: Genel bakış
 // (dashboard, kırılımlar), Tutarlılık, Satışlar maliyeti ve brüt kârı, online satış maliyeti, Sayım'ın KDV özeti, asistanın
-// ay özeti, Gelir-gider ipuçları ve Excel dosyasının sayfaları. Bu ay yeni oranla.
+// ay özeti, Gelir-gider ipuçları ve dışa aktarılan dosyanın sayfaları. Bu ay yeni oranla.
 // Çalıştırma: npx tsx --test tests/ay-ayarlari-ekranlar.test.ts
 
 import assert from "node:assert/strict";
@@ -135,7 +135,7 @@ test("Gelir-gider ipucu: gösterilen aylarda KDV farklıysa ay ay yazılır", ()
   assert.match(hint(before), /AYLIK CİRO'dan %10 KDV düşülür/);
 });
 
-test("Excel: geçen ayın dosyasında Personel, Sayım ve Ayarlar sayfaları aynı (oranlar ayın değeri)", () => {
+test("Dışa aktarım: geçen ayın dosyasında Personel, Sayım ve Ayarlar sayfaları aynı (oranlar ayın değeri)", () => {
   const extras = { investments: [], findings: [], now: new Date("2026-10-20T10:00:00Z") };
   const wa = buildWorkbook(after, PREV, extras);
   const wb = buildWorkbook(before, PREV, extras);

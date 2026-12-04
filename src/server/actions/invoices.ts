@@ -57,6 +57,7 @@ import { readPhoto } from "@/server/storage/photos";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zClientKey, zDate, zOptText, zSignedAmount, zText } from "./util";
+import { INVOICE_SOURCES, type InvoiceSource } from "@/lib/import-labels";
 
 const zId = z.number().int().positive();
 const zCategory = z.enum(INVOICE_CATEGORIES as [string, ...string[]], { message: "Kategori seçin" });
@@ -101,7 +102,7 @@ const invoiceSchema = z.object({
 const CASH_OUT_GONE = "Bu kasa satırı artık beklemiyor (faturası geldi, Aylık harcamalar'a yazıldı ya da listeden çıkarıldı); fatura eklenmedi. Sayfayı yenileyin.";
 
 /** Yeni elle faturayla aynı tedarikçi ve numarayı taşıyan kayıt (pencere "Yine de ekle" diye sorar) */
-export type SameNumberInvoice = { id: number; supplier: string; date: string; invoiceNo: string | null; payable: number; source: "manual" | "excel" | "parasut" };
+export type SameNumberInvoice = { id: number; supplier: string; date: string; invoiceNo: string | null; payable: number; source: InvoiceSource };
 
 /**
  * Aynı tedarikçinin aynı numaralı faturası (UI-02; mapping.ts findSameInvoiceNo): numara ayraçsız ve büyük harfle,
@@ -971,8 +972,8 @@ const snapshotSchema = z.object({
   payable: z.number().finite(),
   unpaid: z.boolean(),
   note: z.string().max(10000).nullable(),
-  source: z.enum(["manual", "excel", "parasut"]),
-  origin: z.enum(["manual", "excel", "parasut"]),
+  source: z.enum(INVOICE_SOURCES),
+  origin: z.enum(INVOICE_SOURCES),
   externalId: z.string().nullable(),
   vat: z.number().finite(),
   dueDate: zDate.nullable(),

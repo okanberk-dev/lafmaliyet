@@ -1016,3 +1016,20 @@ Uygulama notları (belgenin açık bıraktığı ya da iki türlü okunabilen ye
 - **Gözlem (değiştirilmedi):** "Kalan {N} günün cirosu" raporu eksik geçmiş günlerin tahminini de içerir (§4.2: `K` = kalan
   ∪ eksik, `N` yalnız kalan); eksik gün varken gün gün listede N'den fazla satır görünür. İleride etiket "Kalan {N} gün ve
   raporu eksik {M} günün cirosu" yapılabilir.
+
+### PR-3 ve PR-4 · Hedef kâr, zil ve haftalık özet (4 Aralık 2026, dal `l3-hedef-kar-zil`)
+
+İki adım tek PR'da (ikisi de küçük ve aynı dosyalara dokunuyor). Uygulama notları:
+
+- **Hedef kâr:** saf kurallar `src/lib/ay-sonu-hedef.ts` (okuma bozuk kapsamı tek tek düşürür; yazma yalnız o kapsamı
+  değiştirir, son kapsam kalkınca satır silinir). `loadAySonu` kapsamı modelden alır (`aySonuScopeOf`: şube görünümü ya da
+  "hepsi") ve hedefi tek küçük sorguyla okur; okunamazsa hedefsiz hesaplar (kart yine çizilir). Eylem `saveProfitTarget`
+  tek işlemde okur-yazar; kapsam "hepsi" ya da fiziksel bir şube olmalı (online kanal reddedilir). İşlem geçmişinin
+  şubesi kapsamın şubesi (Tümü'de işletme geneli).
+- **Düğme:** kart sunucu bileşeni olarak kalır; "Hedef kâr" düğmesi (`ay-sonu-hedef.tsx`, istemci) sayfadan `actions`
+  yuvasıyla gelir: Genel bakış (yalnız yönetici) her zaman, Gelir-gider'de yalnız yöneticiye. Kart testleri sunucu
+  eylemini yüklemeden çizer.
+- **Zil:** `modelNotifications` aynı modelle `aySonuOf(…, target: null)`; satır uyarıların başına girer; hesap hata
+  verirse günlüğe yazılır, öbür uyarılar gelir. Hedef kâr zile ve özete girmez (hedefin altında kalmak zarar değildir).
+- **Haftalık özet:** kaynak `ay-sonu` (`SOURCE_LABELS` "ay sonu tahmini", `VALUED_ORDER`'da nakitten sonra), toplayıcı
+  öteki model okuyucularıyla aynı `ctx.model()`'i paylaşır, 4 sn sınırı.

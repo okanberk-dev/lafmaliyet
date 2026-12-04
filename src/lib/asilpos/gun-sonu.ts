@@ -10,6 +10,7 @@ import { KASA_BANKA_GUN_SONU } from "./kasa-yollari";
 import { isBekoOkc, type BankPos, type OkcProvider, type PosDayZ, type PosIkram, type PosOffDevice, type PosOkc, type PosPayment } from "./day";
 import { asilposPhotoDone, asilposPhotoNeed, photoCheckText, photoSourceText, photoUnsureText, type AsilposPhotoCheck, type AsilposPhotoNeed, type AsilposPhotoReport } from "./foto";
 import type { AsilposDayDetail } from "./gun-ayrinti";
+import { kurus } from "../money";
 
 /**
  * AsilPOS gün sonunun otomasyonu (saf; docs/ASILPOS.md › Gün sonu otomasyonu; sunucu tarafı src/server/asilpos/gun-sonu.ts):
@@ -160,7 +161,7 @@ export function bankPosAuto(b: BankPos | null | undefined, provider?: OkcProvide
   if (b.batches && b.batches.length) {
     if (b.batches.some((x) => x.total === null)) return { value: null, gap: GAP_TEXT.bankNoTotal };
     if (!b.batches.some((x) => x.dayClosed)) return { value: null, gap: GAP_TEXT.bankNotClosed };
-    return { value: round2(b.batches.reduce((a, x) => a + (x.total ?? 0), 0)), gap: null };
+    return { value: kurus(b.batches.reduce((a, x) => a + (x.total ?? 0), 0)), gap: null };
   }
   return b.pavoCard === null ? { value: null, gap: GAP_TEXT.bankNoTotal } : { value: b.pavoCard, gap: null };
 }
@@ -177,7 +178,7 @@ export function okcAuto(okc: PosOkc | null | undefined): Pick<AutoValues, "okcRe
     okcMealCard: okc.mealCard,
     okcOther: okc.other,
     okcVat: vat && vat.length ? vat : null,
-    okcVatTotal: vat === null ? null : round2(vat.reduce((a, l) => a + l.vat, 0)),
+    okcVatTotal: vat === null ? null : kurus(vat.reduce((a, l) => a + l.vat, 0)),
   };
 }
 
@@ -195,7 +196,6 @@ export function autoGaps(z: Pick<PosDayZ, "countedCash" | "okcZNo">, device: Aut
   return out;
 }
 
-const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Panelin Kasadan çıkanlar'ı (o gün, o şube) */
 export interface DayOuts {
@@ -259,7 +259,7 @@ export function autoValuesOf(date: string, z: PosDayZ, outs: DayOuts, prevCarry:
     discounts: z.discounts,
     openingCash: z.openingCash,
     cashIn: z.cashIn ?? 0,
-    cashOut: outs.count ? outs.total : round2(z.cashOut + z.handedOver),
+    cashOut: outs.count ? outs.total : kurus(z.cashOut + z.handedOver),
     cashOutNote: outs.count ? outs.note : null,
     countedCash: z.countedCash,
     handedOver: 0,
@@ -548,13 +548,13 @@ export function dayEndSections(m: DayEndMail): { title: string; rows: [string, s
   const detail: [string, string][] = m.payments
     .filter((p) => p.amount > 0)
     .map((p) => [`· ${p.name}${p.count ? ` (${p.count})` : ""}`, money(p.amount)]);
-  const ikramValue = round2(m.ikram.reduce((a, l) => a + l.menuValue, 0));
-  const ikramQty = round2(m.ikram.reduce((a, l) => a + l.qty, 0));
+  const ikramValue = kurus(m.ikram.reduce((a, l) => a + l.menuValue, 0));
+  const ikramQty = kurus(m.ikram.reduce((a, l) => a + l.qty, 0));
   const v = m.values;
   const cash = v && typeof v.countedCash === "number" ? computeCash(cashFieldsOf(v)) : null;
   const kasa: [string, string][] = [
     ["Açılış", money(z.openingCash)],
-    ["Olması gereken nakit", money(cash ? cash.expectedCash : (z.expectedCash ?? round2(z.openingCash + z.cash + (z.cashIn ?? 0) - z.cashOut - z.handedOver)))],
+    ["Olması gereken nakit", money(cash ? cash.expectedCash : (z.expectedCash ?? kurus(z.openingCash + z.cash + (z.cashIn ?? 0) - z.cashOut - z.handedOver)))],
     ["Sayılan nakit", z.countedCash === null ? "sayım yok" : money(v && typeof v.countedCash === "number" ? v.countedCash : z.countedCash)],
     ["Kasa farkı", cash ? diffWord(cash.cashDiff) : z.cashDiff === null ? "sayım yok" : diffWord(z.cashDiff)],
   ];

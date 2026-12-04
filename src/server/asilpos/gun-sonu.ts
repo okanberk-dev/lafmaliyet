@@ -52,6 +52,7 @@ import { fetchTillOnlineRow } from "@/server/site-sales/sync";
 import { supersede } from "@/server/staff-requests/core";
 
 import { applyPhotoZNo, dayPhotoIds, linkPendingPhotos, pendingPhotoCheck, photoCheckOf, photoMailParts, refreshDayPhotoCheck } from "./foto";
+import { kurus } from "@/lib/money";
 
 /*
  * AsilPOS gün sonunun otomasyonu (docs/ASILPOS.md › Gün sonu otomasyonu): her AsilPOS kasasının (şubenin; çok şube)
@@ -269,7 +270,7 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
       .where(and(lt(s.cashReports.date, date), eq(s.cashReports.branchId, branchId)))
       .orderBy(desc(s.cashReports.date))
       .limit(1);
-    const carry = before ? { date: before.date, amount: Math.round((before.counted - before.handed) * 100) / 100 } : null;
+    const carry = before ? { date: before.date, amount: kurus(before.counted - before.handed) } : null;
     const next = autoValuesOf(date, day.z, { count: lines.length, total: cashOutsTotal(lines), note: cashOutNoteOf(lines) }, carry, device);
     // Eksikler: cihaz boşlukları ve (otomatik rapor varken) gün sonu fotoğrafı; rapor yokken fotoğraf beklemede sayılır
     const missingFor = (attached: number | null, check: typeof state.photoCheck = null) =>

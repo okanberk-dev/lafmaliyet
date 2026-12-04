@@ -1,4 +1,5 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
+import { kurus } from "../money";
 
 /**
  * ModPOS (Gafdigi) Kasa Föyü API'sinin yanıtı (saf; sunucu, betik ve testler paylaşır; tests/modpos-foy.test.ts).
@@ -194,7 +195,6 @@ export type FoyParse = { ok: true; foy: KasaFoyu } | { ok: false; hata: FoyHata 
 export const FOY_MAX_BYTES = 2 * 1024 * 1024;
 
 const MAX_TL = 100_000_000;
-const round2 = (v: number) => Math.round(v * 100) / 100;
 /**
  * Tutar: ondalık ayırıcı nokta, isteğe bağlı üs. Sunucu kayan nokta toplamını kısaltmadan yazabilir
  * ("17620.500000000004", "-1.1368683772161603e-13"): kabul edilir, iki ondalığa yuvarlanır. Virgül ("1.234,50") reddedilir
@@ -282,7 +282,7 @@ function amount(v: unknown, path: string): number | null {
   if (typeof v !== "string" || !AMOUNT.test(v.trim())) throw new Bozuk(path);
   const n = Number(v.trim());
   if (!Number.isFinite(n) || Math.abs(n) > MAX_TL) throw new Bozuk(path);
-  return round2(n) === 0 ? 0 : round2(n);
+  return kurus(n) === 0 ? 0 : kurus(n);
 }
 
 /** Eksi olabilen tutar (fark): boşsa 0 değil null */

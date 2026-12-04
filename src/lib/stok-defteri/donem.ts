@@ -131,7 +131,9 @@ export interface PeriodLine {
   sold: number;
   /** Zayi, ikram ve hazırlanıp iptalle düşen */
   wasted: number;
-  /** Beklenen = açılış + giren − düşen (eksi olabilir) */
+  /** Yöneticinin düzeltmesi (ST1-4), işaretli: artı eklenen, eksi düşülen; yoksa 0 */
+  adjusted: number;
+  /** Beklenen = açılış + giren − düşen ± düzeltme (eksi olabilir) */
   expected: number;
   /** Sonraki sayım; sayılmadıysa null */
   counted: number | null;
@@ -183,10 +185,12 @@ export function buildPeriodReport(a: {
     const c = counted.get(l.ingredientId) ?? null;
     const base = c ? c.qty * c.factor : null;
     const countedQty = base === null ? null : fromBaseQty(base, l.factor);
-    // Faturayla giren, iade düşülmüş (iade eksi miktarlı hareket)
-    const inflow = l.moves.reduce((s, m) => (m.kind === "fatura" || m.kind === "iade" ? s + m.qty : s), 0);
+    // Faturayla ve mal girişiyle giren, iade düşülmüş (iade eksi miktarlı hareket; ST1-4 mal girişi `giris`)
+    const inflow = l.moves.reduce((s, m) => (m.kind === "fatura" || m.kind === "iade" || m.kind === "giris" ? s + m.qty : s), 0);
     const sold = sumKinds(l.moves, ["satis", "fire", "online"]);
     const wasted = sumKinds(l.moves, ["zayi", "ikram", "iptal"]);
+    // Düzeltme işaretli toplanır (sumKinds çıkışları artı verir; düzeltme iki yönlü)
+    const adjusted = l.moves.reduce((s, m) => (m.kind === "duzeltme" ? s + m.qty : s), 0);
     const usable = c !== null && !l.recount;
     return {
       ingredientId: l.ingredientId,
@@ -197,6 +201,7 @@ export function buildPeriodReport(a: {
       inflow: fromBaseQty(inflow, l.factor),
       sold: fromBaseQty(sold, l.factor),
       wasted: fromBaseQty(wasted, l.factor),
+      adjusted: fromBaseQty(adjusted, l.factor),
       expected: l.countQty,
       counted: countedQty,
       diff: usable && countedQty !== null ? countedQty - l.countQty : null,

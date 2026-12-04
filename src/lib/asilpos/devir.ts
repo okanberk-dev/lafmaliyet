@@ -1,6 +1,7 @@
 import type { AutoValues } from "./gun-sonu";
 import type { PosDayZ } from "./day";
 import { TEL_KAYNAK } from "./eski-adlar";
+import { kurus } from "../money";
 
 /**
  * Kasa zinciri (Faz 3, 23 Kasım 2026; docs/ASILPOS.md › Kasa zinciri): AsilPOS günü açarken çekmecedeki nakdi önceki gerçek
@@ -19,7 +20,6 @@ export interface NextOpening {
   source: "kasa_raporu" | typeof TEL_KAYNAK;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 const same = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" ? Math.round(a * 100) === Math.round(b * 100) : (a ?? null) === (b ?? null));
 
 /**
@@ -57,7 +57,7 @@ export function nextOpeningOf(o: {
     // Teslim sayılandan büyükse rapor tutarsız (ör. kişinin yazdığı teslim, birleştirmenin gövdeden aldığı yeni sayım):
     // eksi devir gönderilmez (AsilPOS'ta tutar ≥ 0; eksi değer yanıtı ve devir ucunun gövdesini okunamaz yapar). Null:
     // lafmaliyet bilmiyor, AsilPOS kendi sayımına döner; rapor düzeltilince doğru devir gelir
-    const amount = r2(counted - handed);
+    const amount = kurus(counted - handed);
     return amount < 0 ? null : { amount, source: "kasa_raporu" };
   }
   if (z?.countedCash != null) return { amount: z.countedCash, source: TEL_KAYNAK };

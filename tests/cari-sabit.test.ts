@@ -3,7 +3,7 @@
 // faturalarıyla (tests/fixtures/baslangic/veri.json) ve onlardan türetilen rastgele ödeme durumlarıyla (tohumlu): tedarikçinin Kalan
 // borç, Vadesi geçen ve 7 gün içinde kartları (summarize → accountOf), Ödemeler'in tutarları ve sırası
 // (upcomingItems, laterInvoiceItems), nakit planının toplamları (buildCashPlan), Bu ay ödenen (paidInMonth →
-// paymentEvents), Son ödeme, Excel'in Kalan borç sütunu, ödenmemiş fatura özeti ve Genel bakış uyarısı.
+// paymentEvents), Son ödeme, faturaların Kalan borç sütunu, ödenmemiş fatura özeti ve Genel bakış uyarısı.
 // Çalıştırma: npx tsx --test tests/cari-sabit.test.ts
 
 import assert from "node:assert/strict";
@@ -308,7 +308,7 @@ test("ödenmemiş fatura özeti ve Genel bakış uyarısı aynı", () => {
   }
 });
 
-test("Excel: Faturalar sekmesinin Kalan borç sütunu aynı", () => {
+test("Dışa aktarım: Faturalar sekmesinin Kalan borç sütunu aynı", () => {
   for (const list of variants().slice(0, 4)) {
     const ds: Dataset = { ...datasetFromSeed(data), invoices: list, currentMonth: "2026-10" };
     const model = createModel(ds);

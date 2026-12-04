@@ -2,7 +2,7 @@ import { LockKeyhole } from "lucide-react";
 
 import { CardContent } from "@/components/ui/card";
 import { businessDate } from "@/lib/cash-report";
-import { checkDrift, closableMonths, closedMonths, heldSummary, monthTitle } from "@/lib/closed-period";
+import { checkDrift, closableMonths, closedMonths, heldSummary, monthTitle, sealRounding } from "@/lib/closed-period";
 import { dateTimeTR, tl } from "@/lib/format";
 import { loadClosedPeriods, loadHeldRecords, periodCheckOf } from "@/server/closed-period";
 import { getDb } from "@/server/db";
@@ -23,7 +23,7 @@ export async function ClosedPeriodCard() {
   const months = closedMonths(p);
   const [held, checks] = await Promise.all([
     loadHeldRecords(db, p),
-    Promise.all(months.slice(0, CHECKED_MONTHS).map(async (m) => [m, await periodCheckOf(db, m, p)] as const)),
+    Promise.all(months.slice(0, CHECKED_MONTHS).map(async (m) => [m, await periodCheckOf(db, m, p, sealRounding(p.months[m]?.check))] as const)),
   ]);
   const now = new Map(checks);
   const heldText = heldSummary({ invoices: held.filter((h) => h.kind === "invoice").length, expenses: held.filter((h) => h.kind === "expense").length });
