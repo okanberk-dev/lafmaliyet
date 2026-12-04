@@ -17,7 +17,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Eski iş sırası tablosuna göre ilerlemek | Yeni sırayla çelişiyordu, çoğu bitmişti | Silindi; tek sıra KALANLAR.md §4 | 4 Ara 2026 |
 | Reçetesiz ürün sayısını belgeye yazmak | Belgelerde dört ayrı sayı vardı (6, 7, 15, 16) | Sayılar silindi; Ürünler › Reçete yok süzgeci esas | 4 Ara 2026 |
 | Kasa #291'i bu gece, Marina'nın kendiliğinden uygulamasından önce birleştirmek | İki inceleme "etkilemez" dedi ama sonucu okunamayan (Uzaktan oturumu kapalı) bir gece işleminden hemen önce canlı bulutu ve güncelleme kanalını değiştirmek gereksiz risk | Sabaha bırakıldı; kasalar yeni sürümle açıldığı görülünce birleşir | 4 Ara 2026 |
-| Panel #370'i 22:00 kod yasağına yetiştirmek için düzeltmesi yeniden incelenmeden birleştirmek | Canlı fiyata yazan iş; aceleyle birleşmez | Yeniden inceleme sonrası, 03:00'ten sonra | 4 Ara 2026 |
+| Panel #370'i 22:00 kod yasağına yetiştirmek için düzeltmesi yeniden incelenmeden birleştirmek | Canlı fiyata yazan iş; aceleyle birleşmez | Dar kapsamlı taze bağımsız inceleme 21:13'te ONAY verdi; pencere içinde 21:15'te birleşti (03:06 görevi iptal) | 4 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 
@@ -38,6 +38,8 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Panel #370 incelemeden ONAY almıştı ama panelin fiyat kopyası bayatken Marina'nın kendi fiyatı ezilebiliyordu (nadir) | Sabitlemeden önce sitenin yanıtıyla karşılaştırma eklendi; uyuşmazsa hiçbir fiyat yazılmaz | 4 Ara 2026 |
 | Yarım saatte sayaç %56'dan %78'e çıktı; bütün ajanları sürdürmek %95 kuralını tetikleyecekti | Ağır ajanlar güvenli noktada duraklatıldı; bu gece birleşmeyecek işler sayacın yenilenmesine (23:10) ertelendi | 4 Ara 2026 |
 | Bağlamı çok büyümüş ajana "main'i al" gibi mekanik iş vermek | Kısa brifli taze ajan açıldı | 4 Ara 2026 |
+| Birleştirme betiği yalnız belge değişen PR'da da CI'ın bitmesini bekliyor; belge PR'ı ~20 dakika bekledi | Kural değişmedi (CI yeşil olmadan birleşmez); belge PR'ı itilir itilmez arka planda bekletilip CI bitince birleştirildi | 4 Ara 2026 |
+| 23:07 görevi Marina sonucunu Uzaktan'dan okuyacaktı; oturum kapalıydı | Yönetim konsolundan yalnız kasa sürümü ve gün durumu okundu; sonuç sahibin girişine bırakıldı, parola girilmedi | 4 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 
