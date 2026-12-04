@@ -1,6 +1,7 @@
 import { connection, type NextRequest } from "next/server";
 
 import { DEFAULT_PARASUT_ACCOUNT } from "@/lib/parasut/accounts";
+import { logActivity } from "@/server/actions/log";
 import { getCurrentUser } from "@/server/auth/dal";
 import { isParasutAccount } from "@/server/parasut/accounts";
 import { startParasutConnect } from "@/server/parasut/connect";
@@ -44,9 +45,11 @@ export async function POST(request: NextRequest) {
   }
   const account = (typeof raw === "string" && raw.trim()) || DEFAULT_PARASUT_ACCOUNT;
   try {
-    if (!(await isParasutAccount(account))) return back({ baglanti: "hata", mesaj: "Paraşüt hesabı bulunamadı; sayfayı yenileyip yeniden deneyin." });
+    if (!(await isParasutAccount(account))) return back({ baglanti: "hata", neden: "hesap" });
     return redirect(await startParasutConnect(account, user.name, user.id));
   } catch (e) {
-    return back({ baglanti: "hata", mesaj: String((e as Error)?.message ?? e).slice(0, 300) });
+    // Adrese metin yazılmaz (G2): sabit neden kodu, ayrıntı işlem geçmişine
+    await logActivity(user, "Paraşüt hesabı bağlanmadı", String((e as Error)?.message ?? e).slice(0, 300));
+    return back({ baglanti: "hata", neden: "hata" });
   }
 }

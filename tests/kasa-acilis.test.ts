@@ -222,7 +222,9 @@ test("kaynak: bağla kurulu şubede anahtara dokunmadan 409 döner; devral okunm
   assert.ok(bagla.includes("kurulumBaglantilari({ panelUrl: appUrl(), syncSecret: key, site: siteBagli(branch) })"), "yanıt kurulum koduyla aynı yardımcıdan");
   // Var olan uçlar: kurulum kodu aynı işleyici, yanıt türü aynı (ek alan yalnız isteğe bağlı personel)
   const kurulum = read("src/server/asilpos/kurulum.ts");
-  assert.match(kurulum, /\| \{ status: 404 \| 410; body: \{ ok: false; error: string \} \};/);
+  assert.match(kurulum, /\| \{ status: 404 \| 410; body: \{ ok: false; error: string \} \}/);
+  // G2: kurulu şubede kod 410 zaten_kurulu (Kasa açılışının kuralı; kasa 410'u kalıcı sayar, yeniden denemez)
+  assert.match(kurulum, /\| \{ status: 410; body: \{ ok: false; error: string; kod: "zaten_kurulu" \} \};/);
   assert.match(kurulum, /\.\.\.\(personel \? \{ personel \} : \{\}\)/);
   const branch = read("src/server/asilpos/branch.ts");
   for (const s of ["acilis", "kasa-durumu", "ilk-personel"]) assert.ok(!branch.includes(s), `branch.ts ${s}'e bakmaz`);

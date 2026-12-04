@@ -3,6 +3,9 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **G2: güvenlik turunun kod payı** (4 Aralık; dal `g2-guvenlik`; 0.42.1): bağımsız denetim (yetki, imza, sır sızıntısı) iki bulgu verdi,
+  ikisi düzeltildi: kasa açılışı bekleyen kurulum kodlarını iptal eder ve kurulumdan önce verilmiş kod başka kasaya anahtar vermez (410);
+  Paraşüt dönüşü adresteki metni göstermez. Temiz bulunanlar ve doğrulanmamış iki ortam notu DEVAM.md'de. Depo görünürlüğü ve 2FA sahipte.
 - **Şube açılış saatleri panelden** (4 Aralık; dal `sube-saatleri`; 0.42.0): şube sayfasında Açılış saatleri kartı (yalnız siteye bağlı
   şubede), sitenin `GET/POST /api/panel/hours` ucu (site #339) ile; tek kaynak site, panelde kopya yok. [docs/SUBE.md](docs/SUBE.md) › Açılış saatleri.
 - **[Ladmin]**: yalnız panelde değişiklik.

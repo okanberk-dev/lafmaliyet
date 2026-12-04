@@ -1633,7 +1633,10 @@ Sahibin isteği: yeni şube panelden eklenince kasası da kendiliğinden kurulsu
    yöneticinin e-postası), bağlantı ve son geçerliliği, dört adım ve e-postanın gidip gitmediğini gösterir. Eskiden
    Şubeler'in üstündeki "AsilPOS kasası kur" kartı ve düzenleme penceresindeki düğme vardı; ikisi de kalktı (28 Kasım
    2026). **Şube kapatılınca** bekleyen kurulum kodları aynı işlemde iptal olur (`revokePendingInstalls`); kurulu
-   kasanın anahtarı değişmez.
+   kasanın anahtarı değişmez. **Kasa açılışıyla bağlanınca** da (G2, 4 Aralık 2026) bekleyen kodlar iptal olur; kasa
+   **kurulmadan önce verilmiş** bir kod kurulumdan sonra başka bir kasaya anahtar vermez (410 `zaten_kurulu`, kod
+   tüketilmez; kasa 410'u kalıcı sayar ve nedeni gösterir). Kurulumdan sonra bilerek gönderilen kod (yukarıdaki "yerine
+   geçer" onayı) ve aynı kasanın (kayıttaki kimlik) yeniden kurulumu eskisi gibi çalışır.
 3. Şube hesabı girince **Hesabım › AsilPOS kurulumu** kartında bağlantı ve durum (Kurulum bekliyor / Kasa kuruldu).
    Kartı **yalnız şubenin kendi hesabı** görür: bağlantının gittiği adresteki, o şubeye kilitli personel hesabı
    (`isBranchAccount`, `installForAccount`). Şubenin öbür personeli (ortak tablette sırayla giren baristalar), müdürü,

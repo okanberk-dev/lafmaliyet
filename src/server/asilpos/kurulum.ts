@@ -17,7 +17,8 @@ import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resen
 import { loadNotifySettings } from "@/server/notify/settings";
 import { ensurePosKey, forgetPosKeys } from "@/server/asilpos/branch";
 import { personelForKasa, type KasaPersoneli } from "@/server/asilpos/ilk-personel";
-import { writeKasaKaydi } from "@/server/asilpos/kasa-durumu";
+import { buKasaMi, zatenKuruluMesaji } from "@/lib/asilpos/kasa-acilis";
+import { loadKasaDurumu, readKasaKaydi, writeKasaKaydi } from "@/server/asilpos/kasa-durumu";
 import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { baglantiMenu } from "@/server/asilpos/menu";
 import type { MenuKaynagi } from "@/lib/menu/pos-menu";
@@ -53,7 +54,7 @@ export async function issueInstallCode(db: DB, o: { branchId: string; email: str
       .update(s.asilposInstalls)
       .set({ revokedAt: now })
       .where(and(eq(s.asilposInstalls.branchId, o.branchId), isNull(s.asilposInstalls.usedAt), isNull(s.asilposInstalls.revokedAt)));
-    await tx.insert(s.asilposInstalls).values({ branchId: o.branchId, email: o.email, tokenHash: hashOf(raw), tokenSealed: seal(raw, KURULUM_SIFRE_AMACI), expiresAt, createdBy: o.by });
+    await tx.insert(s.asilposInstalls).values({ branchId: o.branchId, email: o.email, tokenHash: hashOf(raw), tokenSealed: seal(raw, KURULUM_SIFRE_AMACI), expiresAt, createdBy: o.by, createdAt: now });
     await ensurePosKey(tx, o.branchId, "kurulum kodu");
   });
   forgetPosKeys();
@@ -125,9 +126,18 @@ export async function installForDownload(raw: string, db: DB = getDb(), now = ne
   return row ?? null;
 }
 
+/** Kasa kendi cümlesini ekler ("…. Asil yönetim paneli › Şubeler'den …"): sondaki nokta atılır */
+const kuruluHatasi = (ad: string) => zatenKuruluMesaji(ad).replace(/\.$/, "");
+
 export type RedeemResult =
   | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli; kimlik?: BaglantiKimlik } & KurulumKipi }
-  | { status: 404 | 410; body: { ok: false; error: string } };
+  | { status: 404 | 410; body: { ok: false; error: string } }
+  /**
+   * Şubede kurulu kasa var (Kasa açılışının kuralı; G2): kod tüketilmez, anahtar verilmez. 410: kasa 404 ve 410'u kalıcı
+   * sayar, nedeni ekranda gösterip yeniden denemez (409'u "anlaşılmadı" diye yeniden denerdi); bilgisayar değişikliği
+   * "Kasayı serbest bırak" ister ve o bekleyen kodları iptal eder
+   */
+  | { status: 410; body: { ok: false; error: string; kod: "zaten_kurulu" } };
 
 /** Kapalı şubenin kodu (kasaya 410, "geçersiz / süresi geçmiş kod"la aynı biçim; kasa 404 ve 410'u kalıcı sayar) */
 export const KURULUM_SUBE_KAPALI = "Şube kapatıldı; bu kurulum bağlantısı geçersiz";
@@ -156,6 +166,24 @@ export async function redeemInstallCode(
   kasa: { kimlik: string | null; surum: string | null; acikAnahtar: string | null } = { kimlik: null, surum: null, acikAnahtar: null },
 ): Promise<RedeemResult> {
   const hash = hashOf(raw);
+  // Kasa kurulmadan ÖNCE verilmiş kod, kurulumdan sonra başka kasaya anahtar vermez (G2): kasa kasa açılışıyla bağlandıysa
+  // e-postada ya da şube hesabında kalan kodla koda erişen kişi çalışan kasanın anahtarını alıp kaydı kendi kimliğiyle
+  // değiştirirdi. Kurulumdan SONRA verilen kod yöneticinin bilerek gönderdiği yerine geçirmedir ("Yeni kurulum eski kasanın
+  // yerine geçer" onayı, confirmReplace): eskisi gibi çalışır. Aynı kasa (kimliği kayıttakiyle aynı) her zaman. Kod tüketilmez
+  const [pending] = await db
+    .select({ branchId: s.asilposInstalls.branchId, name: s.branches.name, createdAt: s.asilposInstalls.createdAt })
+    .from(s.asilposInstalls)
+    .innerJoin(s.branches, eq(s.branches.id, s.asilposInstalls.branchId))
+    .where(and(eq(s.asilposInstalls.tokenHash, hash), isNull(s.asilposInstalls.usedAt), isNull(s.asilposInstalls.revokedAt), gt(s.asilposInstalls.expiresAt, now)))
+    .limit(1);
+  if (pending && (await loadKasaDurumu(pending.branchId, db, now)).durum === "kurulu") {
+    const kayit = await readKasaKaydi(pending.branchId, db);
+    const kuruldu = kayit?.durum === "kurulu" ? Date.parse(kayit.at) : Number.NaN;
+    const oncedenVerilmis = Number.isFinite(kuruldu) && pending.createdAt.getTime() <= kuruldu;
+    if (oncedenVerilmis && (!kasa.kimlik || !buKasaMi({ kayit, kimlik: kasa.kimlik, imzaSubesi: null, subeId: pending.branchId }))) {
+      return { status: 410, body: { ok: false, error: kuruluHatasi(pending.name), kod: "zaten_kurulu" } };
+    }
+  }
   const openBranches = db.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.active, true));
   const [row] = await db
     .update(s.asilposInstalls)
@@ -172,12 +200,26 @@ export async function redeemInstallCode(
     .returning({ branchId: s.asilposInstalls.branchId });
   if (!row) {
     const [known] = await db
-      .select({ usedAt: s.asilposInstalls.usedAt, revokedAt: s.asilposInstalls.revokedAt, expiresAt: s.asilposInstalls.expiresAt, active: s.branches.active })
+      .select({
+        usedAt: s.asilposInstalls.usedAt,
+        revokedAt: s.asilposInstalls.revokedAt,
+        expiresAt: s.asilposInstalls.expiresAt,
+        active: s.branches.active,
+        branchId: s.asilposInstalls.branchId,
+        branchName: s.branches.name,
+      })
       .from(s.asilposInstalls)
       .leftJoin(s.branches, eq(s.branches.id, s.asilposInstalls.branchId))
       .where(eq(s.asilposInstalls.tokenHash, hash))
       .limit(1);
     if (!known) return { status: 404, body: { ok: false, error: "Kurulum kodu bulunamadı" } };
+    // Kasa açılışıyla iptal edilen kod (G2): asıl neden "şubede kurulu kasa var", yeni bir bağlantı değil
+    if (known.revokedAt && !known.usedAt && known.branchId) {
+      const kayit = await readKasaKaydi(known.branchId, db);
+      if (kayit?.durum === "kurulu" && kayit.yol === "acilis" && known.revokedAt.getTime() >= Date.parse(kayit.at)) {
+        return { status: 410, body: { ok: false, error: kuruluHatasi(known.branchName ?? known.branchId), kod: "zaten_kurulu" } };
+      }
+    }
     const d = kurulumDurumu(known, now);
     if (d !== "kuruldu" && known.active !== true) return { status: 410, body: { ok: false, error: KURULUM_SUBE_KAPALI } };
     return { status: 410, body: { ok: false, error: d === "kuruldu" ? "Bu kurulum bağlantısı kullanılmış" : d === "iptal" ? "Bu kurulum bağlantısı yenisiyle değiştirildi" : "Kurulum bağlantısının süresi dolmuş" } };
