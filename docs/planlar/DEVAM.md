@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 15 (4 Aralık 2026): tohum kodunun yeri (dal ex1-pr15-tohum-yeri)
+
+Plan `ex1-plan.md` §3 PR 15. `scripts/fire-defaults.ts` (git mv), `scripts/seed.ts` içe aktarma ve yorumu, `docs/DEPLOY.md`
+§ tohum, `tests/zayi-oranlari.test.ts` yolu; `tests/parse.test.ts` eski biçimi sabit örneklerle ("LATTE MEDİUM") gösterir.
+Disk notu: makinede disk doldu (4 Ara); bitmiş çalışma kopyalarının `node_modules`'ü silindi, `npm ci` ile geri gelir.
 ## EX1 PR4 (4 Aralık 2026): test adları davranışı söyler (dal ex1-pr4-test-adlari)
 
 Plan: `ex1-plan.md` › PR 4. Yalnız `tests/` ve `docs/YEDEK.md`: test adları, assert mesajları ve yorumlar eski tablonun hücre adreslerini ve adını

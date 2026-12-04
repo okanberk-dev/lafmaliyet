@@ -10,7 +10,7 @@ import { test } from "node:test";
 
 import { resetCheck } from "../scripts/seed";
 import { databaseTarget } from "../src/lib/backup/format";
-import { defaultFireRate, FIRE_DEFAULTS, withFireDefaults } from "../src/lib/fire-defaults";
+import { defaultFireRate, FIRE_DEFAULTS, withFireDefaults } from "../scripts/fire-defaults";
 import { relinkWaste } from "../src/lib/waste";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 

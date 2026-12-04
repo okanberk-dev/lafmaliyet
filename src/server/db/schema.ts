@@ -680,7 +680,7 @@ export const salesLines = pgTable(
 
 /** POS ürün adı → menü ürünü eşleştirme hafızası (her ay yeniden eşleştirmemek için) */
 export const posMappings = pgTable("pos_mappings", {
-  // Eşleştirme anahtarı: posMatchKey (tr büyük harf, tek boşluk, İ→I, ’‘`´→'). Eski kayıtlar normalizePosName ile
+  // Eşleştirme anahtarı: posMatchKey (tr büyük harf, tek boşluk, İ→I, ’‘`´→'). Eski kayıtlar tr-TR büyük harfle (İ'li)
   // yazıldı; createPosMappingIndex iki tarafa da posMatchKey uyguladığı için taşıma gerekmez (src/lib/calc/pos-paste.ts).
   posName: text("pos_name").primaryKey(),
   productId: integer("product_id").references(() => products.id, { onDelete: "cascade" }),

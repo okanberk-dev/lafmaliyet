@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 15: tohum ve uyumluluk kodunun yeri** (4 Aralık; dal `ex1-pr15-tohum-yeri`; sürüm artmaz): `fire-defaults.ts`
+  `src/lib/`'ten `scripts/`'e (yalnız tohum ve testi kullanıyordu); kullanılmayan `normalizePosName` silindi, tohum eşleştirme
+  anahtarını `posMatchKey` ile yazar (yalnız yeni tohumlanan boş veritabanında anahtar biçimi değişir; canlıya etkisi yok).
 - **EX1 PR4: test adları davranışı söyler** (4 Aralık; yalnız test ve belge, sürüm artmaz): test adları ve mesajları eski tablonun hücre
   adreslerini değil davranışı söyler; başlangıç verisi değişkenleri `baslangic`, `malzemeler`, `model`, `kayit` olur; testlerin her seferinde
   yeni veri kümesi alması için `baslangicVeriKumesi()` yardımcısı eklendi; `docs/YEDEK.md` § 12'ye "Dışa aktarım sözleşmesi" (sekme sırası,
