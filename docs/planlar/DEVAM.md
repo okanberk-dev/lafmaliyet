@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 11a (4 Aralık 2026): kasa, cari, harcama yuvarlamaları money.ts'e (dal ex1-pr11a-kasa-cari)
+
+Plan `ex1-plan.md` §3 PR 11 (11a grubu). Dönüşüm betikle yapıldı (iç içe parantez sayılarak `Math.round(X * 100) / 100` →
+`kurus(X)`; yerel `r2`/`round2` tanımları silinip çağrılar `kurus`'a); kaynak denetimi yapan dört test (asilpos-kasa, modpos-ay,
+odenmez-ciro) yeni biçime göre güncellendi. Kalan: 11b (satış, asilpos, modpos, mcp), 11d (kapanış mührü, en son).
 ## EX1 PR 14 (4 Aralık 2026): Aylık Alımlar iç denetimi (dal ex1-pr14-alimlar-denetim)
 
 Plan `ex1-plan.md` §3 PR 14. Eski denetim (`|panel − goodsVal| ≥ 0,01`) cebirsel olarak hiç tetiklenmiyordu. Yeni: `rawGap` (motor −

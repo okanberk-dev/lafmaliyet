@@ -1,5 +1,6 @@
 import { carryCheck, carryDiffText, CASH_TOLERANCE, changesText, computeCash, diffKind, diffText, lastRevision, stampTR, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
 import { money, num, pct } from "@/lib/format";
+import { kurus } from "./money";
 
 /**
  * Yöneticinin Kasa gün görünümündeki "ladmin" bölümü (saf; docs/arsiv/MODPOS-API.md › Nerede görünür; tests/modpos-kasa.test.ts):
@@ -49,7 +50,6 @@ export interface LadminCashOut {
   createdByName: string | null;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 const share = (v: number, total: number) => (total > 0.004 && Math.abs(v) >= 0.01 ? pct(v / total, 0) : null);
 
 /** Ödeme satırları (tutar ve ciroya göre payı); boş kanal yazılmaz, nakit ve kart her zaman */
@@ -69,7 +69,7 @@ export function paymentLines(p: { cash: number; card: number; mealCard: number; 
  * (`words.from`: "Z toplamından 120 ₺ eksik")
  */
 export function paymentsTotalLine(paymentsTotal: number, total: number, words: { same: string; from: string }, tolerance = 0.01): DayLine {
-  const gap = r2(paymentsTotal - total);
+  const gap = kurus(paymentsTotal - total);
   const even = Math.abs(gap) < tolerance;
   return {
     label: "Ödemelerin toplamı",
@@ -82,7 +82,7 @@ export function paymentsTotalLine(paymentsTotal: number, total: number, words: {
 
 /** Ortalama: toplam / adet (adet yoksa ya da 0'sa null) */
 export function perUnit(total: number, count: number | null): string | null {
-  return count && count > 0 ? money(r2(total / count)) : null;
+  return count && count > 0 ? money(kurus(total / count)) : null;
 }
 
 /** Üstteki karolar: Z toplamı, fiş sayısı (ortalamasıyla), ödenmez / ikram, indirim, kasa farkı, ertesi güne devreden */
@@ -188,7 +188,7 @@ export function ladminOuts(outs: readonly LadminCashOut[]): DayLine[] {
     value: money(o.amount),
     sub: [o.kind === "teslim" ? "teslim" : (o.categoryName ?? "kategorisiz"), o.description ? o.store : null, o.createdByName].filter(Boolean).join(" · ") || null,
   }));
-  lines.push({ label: `Toplam (${outs.length} satır)`, value: money(r2(outs.reduce((a, o) => a + o.amount, 0))), strong: true });
+  lines.push({ label: `Toplam (${outs.length} satır)`, value: money(kurus(outs.reduce((a, o) => a + o.amount, 0))), strong: true });
   return lines;
 }
 

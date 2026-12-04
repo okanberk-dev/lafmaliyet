@@ -36,6 +36,7 @@ import { karaokeBranchId } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { loadSwitchDays, switchDayOf } from "@/server/pos/tills";
 import { currentVia } from "@/server/activity-via";
+import { kurus } from "@/lib/money";
 
 /*
  * Kapalı gün (plan docs/planlar/personel-yetki.md §2.9; docs/KASA-RAPORU.md › Kafe kapalıydı): Dalga 9'un özel
@@ -172,7 +173,7 @@ async function branchContinuity(
   for (let d = addDays(prev.date, 1); d < next.date; d = addDays(d, 1)) if (d !== date && !shut.has(d)) others++;
   return {
     zGap: zGapOf(date, prev, next, others),
-    opening: openingText({ date: prev.date, carry: Math.round((prev.counted - prev.handed) * 100) / 100 }, { date: next.date, opening: next.opening }),
+    opening: openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: next.date, opening: next.opening }),
   };
 }
 
@@ -482,7 +483,7 @@ export async function onNextReport(tx: Tx, report: { date: string; branchId: str
     }
     return;
   }
-  const opening = openingText({ date: prev.date, carry: Math.round((prev.counted - prev.handed) * 100) / 100 }, { date: report.date, opening: report.openingCash });
+  const opening = openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: report.date, opening: report.openingCash });
   if (opening && !opening.ok) await logIn(tx, null, "Kapalı gün: açılış devirle tutmuyor", `${longDateTR(day)} kapalı işaretli; ${opening.text}`, report.branchId);
 }
 

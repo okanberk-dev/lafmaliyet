@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 11a: kasa, cari ve harcamalarda düz yuvarlama kopyaları `money.ts › kurus`'a** (4 Aralık; dal `ex1-pr11a-kasa-cari`; sürüm
+  0.30.1; göç yok): 37 dosyadaki `Math.round(x × 100) / 100` ve yerel `r2` / `round2` kaldırıldı (`cari/balance.ts › round2` artık
+  `kurus`'un adı), yasak testinin izin listesinden "PR 11a" satırları çıktı. Fark yalnız yarım kuruş eşitliklerinde (karakterizasyon
+  `tests/ex1-pr11-karakterizasyon.test.ts`); ölçüm: canlı kopyanın 2.199 saklı para değerinin hiçbiri eşitlik değil, kapalı ay farkı 0.
 - **EX1 PR 14: Aylık Alımlar iç denetimi onarıldı** (4 Aralık; dal `ex1-pr14-alimlar-denetim`; rakam değişmez, sürüm artmaz): denetim
   fark satırı yuvarlanmadan önce ham tutarla; motorun mal alımı − mal kategorilerinin faturaları, kalem kalem sınıflandırmanın
   (`goodsPart`) beklenen farkıyla açıklanmıyorsa Mal maliyeti hücresine not; fark satırının notunda ham tutar.

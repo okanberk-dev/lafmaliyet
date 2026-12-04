@@ -7,6 +7,7 @@
 import { parseNumberTR } from "@/lib/calc/expr";
 import type { CashReportFields } from "@/lib/cash-report";
 import { normalizeVat, okcFormError, type OkcFormValues, type OkcVatInput, type OkcVatLine } from "@/lib/okc-z";
+import { kurus } from "@/lib/money";
 
 /** Yazarkasa tutar alanları (formdaki sırayla); döküm `okcT*` / `okcV*` olarak iki sütunda yazılır */
 export const OKC_MONEY_KEYS = ["okcTotal", "okcCash", "okcCard", "okcMealCard", "okcOther", "okcVatTotal", "okcT1", "okcV1", "okcT10", "okcV10", "okcT20", "okcV20"] as const;
@@ -20,7 +21,7 @@ export const OKC_RATES_SHOWN = [1, 10, 20] as const;
 export const okcTKey = (rate: number) => `okcT${rate}` as OkcMoneyKey;
 export const okcVKey = (rate: number) => `okcV${rate}` as OkcMoneyKey;
 
-const text = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(Math.round(v * 100) / 100).replace(".", ","));
+const text = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(kurus(v)).replace(".", ","));
 
 /** Kayıtlı raporun (ya da bekleyen isteğin) yazarkasa alanları formun metnine */
 export function okcValuesOf(r: Partial<CashReportFields> | null): OkcValues {
@@ -41,7 +42,7 @@ export const amountOf = (s: string): number | null => {
   const t = s.trim();
   if (!t) return null;
   const n = parseNumberTR(t);
-  return n === null || n < 0 ? null : Math.round(n * 100) / 100;
+  return n === null || n < 0 ? null : kurus(n);
 };
 
 /** Formun yazarkasa metinleri sayıya (okunamayan tutar boş sayılır; canlı denetim için) */

@@ -13,6 +13,7 @@ import { resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadPosTills } from "@/server/pos/tills";
 import { UserError } from "@/server/user-error";
+import { kurus } from "@/lib/money";
 
 /*
  * Kör sayımın sunucu yolu (docs/KASA-RAPORU.md › Kör sayım; kurallar src/lib/kor-sayim.ts). Personel önce sayımı
@@ -89,7 +90,7 @@ export interface LockInput {
  */
 export async function lockCashCountCore(db: DB, me: CountActor, input: LockInput, now = new Date()): Promise<BlindCountLock> {
   const { date, branchId } = input;
-  const amount = Math.round(input.amount * 100) / 100;
+  const amount = kurus(input.amount);
   return db.transaction(async (tx) => {
     // Raporun yazımıyla aynı gün kilidi (src/server/cash/report-store.ts lockLateDay): sayım ile rapor sıraya girer
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kasa-gec:${branchId}:${date}`}))`);
