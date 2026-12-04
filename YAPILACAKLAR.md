@@ -27,11 +27,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   (692 ms); her biri ayrı PR, önce/sonra ölçümüyle.
 - **E5: basılı gün sonu rehberi** (4 Aralık; dal `e5-gun-sonu-rehberi`; belge ve betik): [docs/Gun-Sonu-Rehberi.html](docs/Gun-Sonu-Rehberi.html)
   (kopyası `~/Downloads/Gun-Sonu-Rehberi.html`, sahip basacak) kasanın son gün sonu adımlarından (`DAY_CLOSE_STEPS`, kasa 0.24.0; 8 adım,
-  şube/tarih/kapatan satırı, işaret kutuları). Yeniden üretmek: `npx tsx scripts/gun-sonu-rehberi.ts --kopya ~/Downloads/Gun-Sonu-Rehberi.html`.
+  şube/tarih/kapatan satırı, işaret kutuları). Yeniden üretmek: `npx tsx scripts/gun-sonu-rehberi.ts --kasa <kasa deposu> --kopya ~/Downloads/Gun-Sonu-Rehberi.html`.
 - **L8: taşıma paketi ve anahtarlar belgesi** (4 Aralık; dal `l8-deploy-belgesi`; yalnız belge): [docs/DEPLOY.md](docs/DEPLOY.md) § 9 — bütün
   ortam değişkenlerinin adları ve kodda nerede kullanıldıkları, Vercel'de var/yok (değer yok), zamanlanmış işler (iki Vercel Cron, bir
   GitHub Actions), Vercel'e özgü özelliklerin taşınabilir karşılığı, sahibin taşıma adımları. Bulgu: e-posta anahtarı Vercel'de küçük
-  harfle (`resend_api_key`); AsilPOS anahtarları hâlâ eski `LAFPOS_*` adlarıyla (L12'den önce yeni adlar eklenmeli).
+  harfle (`resend_api_key`); AsilPOS anahtarları hâlâ eski `LAFPOS_*` adlarıyla (L12'den önce yeni `ASILPOS_*` adları eklenmeli).
 - **L9 küçükleri** (4 Aralık; dal `l9-kucukler`; sürüm artmaz, görünür değişiklik yok): dokuz bayat plan belgesine tarihçe notu
   (SADELESTIRME B), Bugün kartında satış tahmininin ölü satır dalları kaldırıldı (A1'in ilk parçası). İlerleme ve kalanlar
   [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
