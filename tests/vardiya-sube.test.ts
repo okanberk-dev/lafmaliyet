@@ -115,6 +115,30 @@ test("çözüm: ayarı olmayan şube bugünkü sabit saatler (Tuzla, Marina; öb
   assert.equal(expandShiftAbbr(shiftPresetsOf("marina", []), "s"), "s");
 });
 
+test("tohum (TUT-1 PR-8): şube ayarı kaydedilmişse sabit tablo hiç okunmaz; tohumun saatleri değişmez", () => {
+  // Tohum: ayarı olmayan şubenin saatleri (Tuzla 09:00 / 16:00, Marina 09:30 / 13:00)
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(SHIFT_PRESETS).map(([id, ps]) => [id, ps.map((p) => [p.key, p.startMin, p.endMin])])),
+    { tuzla: [["morning", 540, 1080], ["evening", 960, 1500]], marina: [["morning", 570, 1110], ["evening", 780, 1320]] },
+  );
+  // Tablo okunursa hata fırlatan şube: kayıtlı ayarla (dolu ya da boş) çözüm tabloya hiç gitmez
+  const own = Object.getOwnPropertyDescriptor(SHIFT_PRESETS, "tuzla")!;
+  Object.defineProperty(SHIFT_PRESETS, "tuzla", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      throw new Error("tablo okundu");
+    },
+  });
+  try {
+    assert.deepEqual(text(shiftPresetsOf("tuzla", [{ key: "morning", startMin: 600, endMin: 1140 }])), ["Sabahçı 10:00–19:00"]);
+    assert.deepEqual(shiftPresetsOf("tuzla", []), []);
+    assert.throws(() => shiftPresetsOf("tuzla", null), /tablo okundu/, "ayar yokken tohum okunur");
+  } finally {
+    Object.defineProperty(SHIFT_PRESETS, "tuzla", own);
+  }
+});
+
 test("girilen saatler kutunun okuyucusuyla okunur: gece yarısını geçen bitiş ertesi gün; aynı saat, 16 saat, 06:00 reddedilir", () => {
   assert.deepEqual(presetHours("09:00", "18:00"), { startMin: 540, endMin: 1080 });
   assert.deepEqual(presetHours("16:00", "01:00"), { startMin: 960, endMin: 1500 });

@@ -488,7 +488,7 @@ yazma `src/server/branch-settings.ts`.
 | `pos.lafpos` AsilPOS bağlantısı ve geçiş günü | geçiş günü; AsilPOS'un imza anahtarı (**şifreli**, isteğe bağlı; yoksa `ASILPOS_SYNC_SECRET`) | hayır: geçiş günü şubenin kendi kasasının, AsilPOS en çok bir şubenin kasası | Marina (`settings` › `lafposGecisGunu`; değeri yalnız AsilPOS'un şubesininki okunur) |
 | `modpos` eski kasa ay yedeği | ay rakamına yedek ([MODPOS-API.md](arsiv/MODPOS-API.md) › Ay rakamına yedek); anahtar şube başına ortamda kalır | evet | Tuzla (`settings` › `modposAyYedegi`) |
 | `isletme.takvim` Çalışma takvimi | ayda açık gün (başabaş, günlük giderler); kasa raporunun beklendiği saat (zil ve Bugün; 12:00–23:00, varsayılan 20:00) | evet | Tuzla (`settings` › `acikGun`; saat bugün sabitti) |
-| `kasa.cihaz` Banka POS ve yazarkasa | cihaz (Pavo, TokenX, başka), yazarkasa sicil no, bankası | hayır: cihaz şubenin kendisinin | yok (boşken her şey bugünkü gibi) |
+| `kasa.cihaz` Banka POS ve yazarkasa | cihaz (Pavo, TokenX, Beko, başka), yazarkasa sicil no, bankası | hayır: cihaz şubenin kendisinin | yok (boşken her şey bugünkü gibi) |
 | `kasa.kor` Kör sayım | açık / kapalı ([KASA-RAPORU.md](KASA-RAPORU.md#kör-sayım)): personel önce sayılan nakdi kilitler, fark sonra görünür | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan: eski kasa kullanan şubede açık, AsilPOS'un şubesinde kapalı |
 | `vardiya.hazir` Hazır vardiyalar | sabahçı ve akşamcı: kullanılıyor mu, başlangıç ve bitiş ([VARDIYA.md](VARDIYA.md#şube-ayarı-26-kasım-2026)); Vardiya ekranının S / A düğmeleri, "s" / "a" kısaltması, yazarak doldurma, PDF ve asistanın vardiya kartı | hayır: saatler şubenin açılışına bağlı (Tuzla ile Marina'nınki bugün de ayrı) | yok; seçilmemişken bugünkü sabit saatler (`SHIFT_PRESETS`: Tuzla 09:00–18:00 / 16:00–01:00, Marina 09:30–18:30 / 13:00–22:00, öbür şubede hazır vardiya yok) |
 | `pos.menu` Menünün kaynağı | kip: kasa ürünü ve fiyatı nereden alır (`site`, `karma`, `panel`; [ASILPOS.md](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)). Şube ayarları › AsilPOS › "Menünün kaynağı" kartında yalnız yönetici değiştirir: `site` ↔ `karma` serbest, `panel` kasanın engelsiz ve taze geçiş raporuyla ([ASILPOS.md › Kasanın geçiş raporu](ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026)) | hayır: bir şubenin kipi öbürünü izlemez | yok; satırı olmayan şube `site` (bugünkü davranış) |
@@ -571,8 +571,11 @@ yazma `src/server/branch-settings.ts`.
     kendini yeniler). Personel Yardım'ı varsayılan saati yazar, şubeye göre değişebildiğini söyler.
   - **Banka POS ve yazarkasa**: kasa raporu e-postasının yazarkasa başlığı ("Pavo · sicil AB123 · Z no 12"), akşam
     hatırlatmasının fişi ("TokenX'in gün sonu fişi"; belirtilmediyse Pavo, bugünkü metin) ve AsilPOS cihazı henüz
-    göndermediyse gün sonu fotoğrafının okunması (TokenX ayrı mali Z basar, Pavo basmaz). Eski kasa şubesinde cihaz yalnız
-    e-postanın başlığına girer; "Başka bir cihaz" başlığa yazılmaz, yalnız sicil no.
+    göndermediyse gün sonu fotoğrafının okunması (TokenX ve Beko ayrı mali Z basar, Pavo basmaz). Eski kasa şubesinde cihaz
+    yalnız e-postanın başlığına girer; "Başka bir cihaz" başlığa yazılmaz, yalnız sicil no. **Beko (Token kablolu)**
+    (TUT-1 PR-8, 3 Aralık 2026): Tuzla'nın yazarkasası listede; kimliği AsilPOS'un sağlayıcı adıyla aynı (`tokenkablo`).
+    AsilPOS'un gönderdiği cihaz her zaman önce gelir, ayar yalnız onun yedeği; akşam hatırlatması Beko'da "Beko
+    yazarkasadan alınan Z raporu"nu ister.
   - **Tek kasa açıkken** (ör. kapalı şubenin sayfası) şube başka şubeye bağlıysa "aynı" anahtarı yine çizilir: form
     düzenlenebilir görünüp kayıt reddedilmesin.
 - **Hazır vardiyalar (26 Kasım 2026)**: Şube ayarları ekranında **Hazır vardiyalar** kartı
@@ -1037,6 +1040,10 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   (tek şubede kaydın şubesi o, birden çokta işletme geneli). Alanı göndermeyen eski sekme seçili şubeyle açar ("Tümü"de
   şubesiz, bugünkü gibi). Ürün kartının **"Ürünü kopyala"**sı şube göstermez: kopya var olan kaleme (aynı adın öbür boyu)
   girerse kalemin şubelerini devralır, hiçbir şube eklenmez; yeni adda seçili şube (bugünkü kural).
+- **Öneri onayı** (Onaylar › personelin yeni ürün önerisi; P3-kalan-b, 3 Aralık 2026): kartta aynı "Hangi şubede
+  satılacak" seçimi (aynı varsayılan, en az biri). Önerinin öteki boyu önce onaylandıysa yeni boy onun kalemine girer ve
+  kalemin şubelerini devralır (kartta seçim yok). Alanı göndermeyen eski sekme ürünü bugünkü gibi şubesiz açar. İşlem
+  geçmişi "Yeni ürün (öneriden) · … · satıldığı şube: Marina".
 - **"Müşteri menüsünde de göster"** (eski adı "Sitede de satılsın"; [SITE-MENU.md](SITE-MENU.md)): yalnız `site`
   özelliği açık bir şube seçiliyken görünür, sitenin ana şubesi (Tuzla) seçiliyken açılır. Davranış bugünkü gibi: siteye,
   uygulamaya ve Tuzla kasasına gider; siteye bağlı ürünün şubeleri sitenin kuralıyla yazılır (öbür seçilen şubeler

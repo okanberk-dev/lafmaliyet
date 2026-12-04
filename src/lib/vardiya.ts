@@ -117,8 +117,9 @@ export const PRESET_KEYS = ["morning", "evening"] as const satisfies readonly Sh
 export const PRESET_LABELS: Record<ShiftPreset["key"], string> = { morning: "Sabahçı", evening: "Akşamcı" };
 
 /**
- * Şube ayarı seçilmemiş şubenin hazır vardiyaları: şube başına ayardan önceki sabit saatler (ayarı olmayan şubenin
- * davranışı değişmez). Tuzla 09:00'da açılır, vardiya 9 saat: sabahçı 09:00–18:00, akşamcı 16:00'da gelir (16:00–01:00).
+ * Tohum (TUT-1 PR-8): şube ayarı (Şube ayarları › Hazır vardiyalar) hiç kaydedilmemiş şubenin hazır vardiyaları, şube
+ * başına ayardan önceki sabit saatler (ayarı olmayan şubenin davranışı değişmez). Ayar kaydedilmişse bu tablo hiç okunmaz
+ * (shiftPresetsOf); saatler kodda değil şube ayarında değişir. Tuzla ile Marina'nın farkı gerçek (açılış saatleri). Tuzla 09:00'da açılır, vardiya 9 saat: sabahçı 09:00–18:00, akşamcı 16:00'da gelir (16:00–01:00).
  * Marina 09:30'da açılır: sabahçı 09:30–18:30, akşamcı 13:00'te gelir ve 22:00'deki kapanışa kadar kalır. Öbür şubelerde
  * hazır vardiya yok (ızgara elle yazmayla açılır), Şube ayarları'ndan girilene kadar.
  */

@@ -430,6 +430,11 @@ yazımı toplu değişikliğin `writeSalePrice`'ından geçer) ve `saveRecipe` (
      (`after()`) siteyi okur; site yazdıysa fiyat panele de gelir. Ağ hatası (istek gitmedi) eskisi gibi "Tekrar dene".
    - **404:** sitenin JSON `not_found`'u kalem yok demek; gövdesi JSON olmayan 404 uç yok demek ("Sitede panel menü
      ucu yok (laffogato.net güncel değil)").
+   - **400 ve `message`** (site kendi kuralıyla reddetti ve nedenini yazdı; ilk örnek LM-S4 alkol kuralı, laffogato
+     #327: adında ya da açıklamasında alkollü ürün geçen kalem açılmaz, adı değişmez): panel metni olduğu gibi gösterir,
+     ne olmadığını ekler: "Site kabul etmedi: Alkollü ürün menüye eklenemez: uygulama App Store'da 4+ yaş derecesinde.
+     ("rakı"); ürün eklenmedi." Bütün yazımlar aynı yolla (fiyat, kalem açma, ad, şube listesi, menüden kaldırma,
+     kategori, şube fiyatı; `src/lib/site-menu/push.ts` › `siteRefusalText`). `message`'sız 400 bugünkü alan metniyle.
 6. Başarılı fiyat yazımından sonra bildirim hatırlatır: _"Fiyat sitede de değişti. Fiyat listesinin tarihini sitede
    (Ayarlar → Vergi) güncellemeyi unutma; kasadaki (eski kasa) fiyat Fiyatlar › Kasaya işle listesinde."_ Fiyat listesi
    tarihini bağlantı değiştirmez (sitenin kararı); kasanın fiyatı üçüncü bir kopyadır, iki depo da ona ulaşamaz: panel

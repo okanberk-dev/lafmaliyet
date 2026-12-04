@@ -767,7 +767,7 @@ test("panel → site yazımı: önce site, sonra tek işlemde yazım ve geçmiş
   const push = read("src/server/site-menu/push.ts");
   assert.match(push, /\{ cause: \{ kind: "off" \} \}/);
   assert.match(push, /\{ cause: e\.failure \}/);
-  assert.match(push, /const failure: PushFailure = \{ kind: "http", status: res\.status, field: errorField\(res\.json\), error: errorCode\(res\.json\) \};/);
+  assert.match(push, /const failure: PushFailure = \{ kind: "http", status: res\.status, field: errorField\(res\.json\), error: errorCode\(res\.json\), message: errorMessage\(res\.json\) \};/);
   assert.match(push, /throw new UserError\(pushFailureMessage\(failure, consequence\), \{ cause: failure \}\);/);
   // Panelde yazım da koşullu: okumadan sonra fiyat değiştiyse ya da ürün siteye bağlandıysa yazılmaz (denetim E-11)
   const local = write.slice(write.indexOf("} else {"), write.indexOf("recordPriceChange("));
