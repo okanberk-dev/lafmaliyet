@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.35.0 (4 Aralık 2026)
+
+**Stok: faturasız mal girişi**
+- Stok sayımı ekranında yeni "Mal girişi" düğmesi var. Faturası panele gelmeyen malı (örneğin Marina'ya gelen) buradan stoğa yazarsınız: malzeme, miktar ve birim; birden çok satır tek kayıtta. Personel bugünün girişini yazar, tutarı görmez. Yönetici geçmiş güne yazabilir, isteğe bağlı tutar girer, "Düzeltme" ile bozulan ya da yanlış sayılan malı düşer veya ekler ve yanlış kaydı nedenini yazarak iptal eder.
+- Girişler Eldeki stok'ta ve Geçmiş dönem raporunda sayılır; tutarı girilmeyen giriş son alış fiyatıyla değerlenir. Gelir-gider ve sayım değişmez.
+
 ## 0.34.0 (4 Aralık 2026)
 
 **İçgörüler: günün kısa özeti**

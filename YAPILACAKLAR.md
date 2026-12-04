@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-4a: faturasız mal girişi ve düzeltme** (4 Aralık; dal `st1-4-mal-girisi`; sürüm 0.33.0; göç 0118 `stock_entries`, yalnız ekleme):
+  Stok › Mal girişi (personel bugüne, tutarsız; yönetici geçmiş gün, tutar, düzeltme, iptal), Eldeki stok ve Geçmiş dönem girişleri sayar,
+  `client_key` tekrarı tek kayıt. Gelir-gider mal maliyeti değişmez ([docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §10a). Kalan **ST1-4b**:
+  transfer, kasa/Uzaktan uçları (`POST /api/panel/pos/stok/giris`), elle faturaya bağlama, faturalı/faturasız kip.
 - **AI1 Katman 2: içgörülerin günlük yapay zekâ özeti** (4 Aralık; dal `ai1-gunluk-ozet`; sürüm 0.33.0; göç yok): Genel bakış'ta gün ve kapsam
   başına bir kez, sayfa gönderildikten sonra (`after`), Claude Haiku 5.5 ile 3-4 cümle; `integration_state` › `icgoru.ozet`'te saklanır,
   aylık 1 $ ve günlük 8 çağrı sınırı, Ayarlar › Fotoğraftan okuma › İçgörü özeti ile kapanır; yalnız notların metni gider
