@@ -60,6 +60,16 @@ Ayrı not (kullanıcı ekranı değil, sırada değil): `/api/pos/gun` p50 937 m
 bekler; `/api/menu/ping` siteye giden çağrıyı bekler; `/yonetim/giris` parola özeti bilerek yavaştır. Fiyatlar'ın p95'i
 (4,3 sn) site okumasından olabilir: Fiyatlar sayfası dördüncü aday.
 
+## İlerleme
+
+- **1. Genel bakış (0.39.1, dal `g1-genel-bakis`):** (a) şube seçiliyken nakit planı kartı şubenin modelini ve ödemelerini
+  sayfanın okuduğunun üstüne bir kez daha okuyordu; `loadAreaCashPlan` artık sayfanın okuduğunu alır (`own`, yalnız kapsam aynıysa);
+  şube kipinde bir tam veri okuması (`loadDataset`: bütün tablolar) eksildi. (b) Kritik stok ve onay bekleyen fiyatlar
+  modelden önce başlar (önceden modelden sonra, ikincisi en sonda tek başına bekleniyordu). Firma kipinde ve "Tümü"de (a)
+  zaten yoktu, (b) geçerli. Kanıt: aynı sonuç (`tests/sube-ayrimi-db.test.ts`: yeniden kullanılan model aynı planı verir,
+  başka şubenin modeli yok sayılır); hız: yayından bir hafta sonra bu belgedeki canlı sorgu (yerelde `next build` makine
+  yükü yüzünden koşulmadı).
+
 ## Her iyileştirme PR'ının kanıtı
 
 - Önce/sonra aynı yerel ölçüm (canlı verinin kopyası `lm_yedek_prova` üzerinde `next build && next start`, sayfa başına 20

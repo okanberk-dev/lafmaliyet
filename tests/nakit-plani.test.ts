@@ -827,7 +827,9 @@ test("ekran: yalnız yönetici; menüde (⌘K) Para grubunda, telefonda başlı�
   const dash = read("src/app/panel/page.tsx");
   // Nakit planı alanı (şube ayrımı parça 4, docs/SUBE.md › Şube ayrımı): Genel bakış'ın kartı ve ekran aynı yükleyiciyle;
   // firma kipinde ve "Tümü"de firmanın planı (şube seçiliyken model "Tümü" ile yeniden okunur), şube kipinde şubenin akışı
-  assert.match(dash, /areaScope\("nakit"\),\s*model\.ds\.branchView \? null : model,\s*\]\)\s*\.then\(\(\[area, firmModel\]\) => loadAreaCashPlan\(area, \{ model: firmModel \?\? undefined, upcoming \}\)\)\s*\.catch\(\(\) => null\)/);
+  assert.match(dash, /areaScope\("nakit"\),\s*model\.ds\.branchView \? null : model,\s*\]\)[\s\S]*?\.then\(\(\[area, firmModel\]\) =>\s*loadAreaCashPlan\(area, \{\s*model: firmModel \?\? undefined,\s*upcoming,\s*own: scope !== ALL_BRANCHES && area === scope \? \{ scope, model, upcoming: paymentsArea === area \? \(branchPayments \?\? undefined\) : undefined \} : undefined,\s*\}\),\s*\)\s*\.catch\(\(\) => null\)/);
+  // Şubenin modeli ve ödemeleri yalnız aynı kapsamdaysa yeniden kullanılır (G1)
+  assert.match(read("src/server/data/cash-plan.ts"), /const reuse = company\.own\?\.scope === area \? company\.own : undefined;/);
   assert.match(page, /const area = await areaScope\("nakit"\);\s*const \{ model, view, flow \} = await loadAreaCashPlan\(area\);/);
   // Firmanın planı (bakiye ve İşletme geneli satırları) "Tümü" kapsamında okunur
   assert.match(read("src/server/data/cash-plan.ts"), /const firm = await withBranchScope\(ALL_BRANCHES, async \(\) => \{/);
