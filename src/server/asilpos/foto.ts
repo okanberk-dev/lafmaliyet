@@ -53,8 +53,8 @@ export async function asilposDayDevice(db: Reader, date: string, branchId: strin
 /**
  * Şubenin yazarkasa cihazı (AsilPOS'un son gönderdiği `okc`'den: sağlayıcı ve ayrı mali Z basıyor mu); gün sonu henüz
  * gelmediyse fotoğrafın metni için (Pavo ayrı mali Z basmaz; Tuzla'nın Beko'su `tokenkablo` basar, personel elle alır).
- * AsilPOS hiç göndermediyse Şube ayarları › Banka POS ve yazarkasa'daki cihaz (şube ayarı kasa.cihaz; TokenX ayrı mali Z
- * basar, Pavo basmaz); o da yoksa ya da "başka bir cihaz"sa null
+ * AsilPOS hiç göndermediyse Şube ayarları › Banka POS ve yazarkasa'daki cihaz (şube ayarı kasa.cihaz; TokenX ve Beko ayrı
+ * mali Z basar, Pavo basmaz); o da yoksa ya da "başka bir cihaz"sa null
  */
 export async function asilposOkcDeviceOf(db: Reader, branchId: string): Promise<{ provider: OkcProvider; zReport: boolean } | null> {
   const [rows, setting] = await Promise.all([
@@ -69,7 +69,7 @@ export async function asilposOkcDeviceOf(db: Reader, branchId: string): Promise<
   const okc = rows[0]?.okc ? okcSchema.safeParse(rows[0].okc) : null;
   if (okc?.success) return { provider: okc.data.provider, zReport: okc.data.zReport };
   const device = setting.value.device;
-  return device === "pavo" || device === "tokenx" ? { provider: device, zReport: device === "tokenx" } : null;
+  return device === "pavo" || device === "tokenx" || device === "tokenkablo" ? { provider: device, zReport: device !== "pavo" } : null;
 }
 
 /** Şubenin yazarkasası Tuzla'nın Beko'su mu (tokenkablo; gün sonundan önceki metinler için, asilposOkcDeviceOf'tan) */

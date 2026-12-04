@@ -249,7 +249,9 @@ yeni ödemeler 30 gün Son ödenenler'de durur (Ödemeye çevir'le açılan öde
 gider kaydı yerine döner). Geçmiş bir ayın giderini değiştiren işlem (gider yazan borç, kip
 değişimi, silme ve silinen kaydın geri alınması, bağlama, Ödemeye çevir ve geri alınması) o ayı adıyla sorar; onaysız
 yazılmaz, işlem geçmişine "geçmiş ay değişti" düşer. Bildirimdeki Geri al işlemin kendi onayıyla geri alır (aynı kayıt
-aynı aya döner; başka bir geçmiş ay değişecekse geri almaz); Son ödenenler ayı yeniden sorar.
+aynı aya döner; başka bir geçmiş ay değişecekse geri almaz); Son ödenenler ayı yeniden sorar. "Bu ay" kasanın iş gününün
+ayıdır (TA1-a; gün 05:00'te döner): ayın 1'i gece 00:00–05:00 arasında kasa hâlâ önceki ayın son gününde çalışırken o
+ayın kaydı geçmiş ay sayılmaz, onay istemez.
 
 **Kasa bağı** ([KASA-RAPORU.md](KASA-RAPORU.md)): ödemeye bağlı Kasa satırını personel düzeltemez ve silemez
 ("Bu satır yöneticinin kaydına bağlı…"; tutar söylenmez). Yönetici satırın tutarını ve gününü düzeltince ödeme de

@@ -21,7 +21,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { NextRequest } from "next/server";
 import postgres from "postgres";
 
-import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
+import { ASILPOS_GROUP, BRANCH_IDENTITY_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import type { DB } from "../src/server/db";
@@ -42,7 +42,7 @@ const BASLANGIC: Record<string, string[]> = {
   kadikoy: ["yemek_karti"],
 };
 
-type Body = Record<string, unknown> & { ozellikler?: { garson: boolean }; baglanti?: Record<string, unknown> };
+type Body = Record<string, unknown> & { ozellikler?: { garson: boolean }; baglanti?: Record<string, unknown>; kimlik?: Record<string, string> };
 
 describe("kasa bağlantı yanıtı: şube özellikleri, veritabanında", { skip: !SERVER_URL && "KASA_BAGLANTI_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
@@ -156,6 +156,35 @@ describe("kasa bağlantı yanıtı: şube özellikleri, veritabanında", { skip:
       assert.equal(new Set(sonuc.map((b) => b.surum)).size, 1, `${id}: surum özeti değişmedi`);
       assert.equal(new Set(sonuc.map((b) => JSON.stringify(b.baglanti))).size, 1, `${id}: bağlantı değerleri değişmedi`);
     }
+  });
+
+  test("kimlik (TUT-1 PR-4): şube ayarından yalnız dolu alanlar; boşken alan yok; özet ve günlük değişmez; başka şubeye sızmaz", async () => {
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const yaz = (id: string, v: Record<string, string | null>) => db.transaction((tx) => putBranchSetting(tx, BRANCH_IDENTITY_GROUP, id, v, "test"));
+    const { dagitilanBaglantilar } = await import("../src/lib/asilpos/baglanti-dagitim");
+    const beklenen = dagitilanBaglantilar(process.env, { site: true });
+    // Boşken alan gitmez (bugünkü yanıt)
+    assert.equal((await ask(KEY_M, { sube: "marina" })).body!.kimlik, undefined, "boşken kimlik yok");
+    await yaz("marina", { isletme: "L'Affogato", adres: "Marina adresi (uydurma)", telefon: null, fisUst: "Üst\nİkinci satır", fisAlt: "  " });
+    infos.length = 0;
+    const m = await ask(KEY_M, { sube: "marina", uygulanan: beklenen.surum });
+    assert.equal(m.status, 200);
+    assert.deepEqual(m.body!.kimlik, { isletme: "L'Affogato", adres: "Marina adresi (uydurma)", fisUst: "Üst\nİkinci satır" });
+    assert.deepEqual([m.body!.ok, m.body!.surum, m.body!.baglanti], [true, beklenen.surum, beklenen.baglanti], "eski alanlar ve özet aynı");
+    assert.deepEqual(Object.keys(m.body!).sort(), ["baglanti", "kimlik", "menu", "ok", "ozellikler", "surum"]);
+    assert.equal(infos.length, 1);
+    assert.doesNotMatch(infos[0], /kimlik|Marina adresi/);
+    // Tuzla'nın kaydı yok: alan yok; sorgudaki sube Marina dese de Tuzla'nın anahtarı Marina'nın kimliğini almaz
+    assert.equal((await ask(KEY_T, { sube: "marina" })).body!.kimlik, undefined);
+    await yaz("tuzla", { isletme: "L'Affogato", adres: "Tuzla adresi (uydurma)", telefon: "0216 000 00 00", fisUst: null, fisAlt: null });
+    const t = await ask(KEY_T, { sube: "tuzla" });
+    assert.deepEqual(t.body!.kimlik, { isletme: "L'Affogato", adres: "Tuzla adresi (uydurma)", telefon: "0216 000 00 00" });
+    assert.deepEqual((await ask(KEY_M, { sube: "tuzla" })).body!.kimlik!.adres, "Marina adresi (uydurma)");
+    // Bütün alanlar boşaltılınca alan yine gitmez (kasa kendi ayarına döner)
+    await yaz("marina", { isletme: null, adres: null, telefon: null, fisUst: null, fisAlt: null });
+    await yaz("tuzla", { isletme: null, adres: null, telefon: null, fisUst: null, fisAlt: null });
+    assert.equal((await ask(KEY_M, { sube: "marina" })).body!.kimlik, undefined);
+    assert.equal((await ask(KEY_T, { sube: "tuzla" })).body!.kimlik, undefined);
   });
 
   test("anahtarın şubesi esas: sorgudaki sube başka şubenin özelliğini sızdırmaz", async () => {

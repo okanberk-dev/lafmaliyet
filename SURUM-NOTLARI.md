@@ -4,15 +4,50 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.30.2 (4 Aralık 2026)
+## 0.32.5 (4 Aralık 2026)
 
 **Satışlar, AsilPOS gün sonu ve ModPOS'ta kuruş yuvarlaması tek kurala bağlandı**
 - Satışlar ekranı, AsilPOS'tan gelen gün sonu ve ikram hesapları, ModPOS föyü ve karşılaştırması ve Claude bağlantısının cevaplarındaki tutarlar panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır. Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
 
-## 0.30.1 (4 Aralık 2026)
+## 0.32.4 (4 Aralık 2026)
 
 **Kasa, tedarikçi hesabı ve harcamalarda kuruş yuvarlaması tek kurala bağlandı**
 - Kasa raporu, devir, kasadan çıkanlar, tedarikçi hesabı, faturalar ve nakit planındaki tutarlar artık panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır (yarım kuruş sıfırdan uzağa). Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
+
+## 0.32.4 (4 Aralık 2026)
+
+**Kasa, tedarikçi hesabı ve harcamalarda kuruş yuvarlaması tek kurala bağlandı**
+- Kasa raporu, devir, kasadan çıkanlar, tedarikçi hesabı, faturalar ve nakit planındaki tutarlar artık panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır (yarım kuruş sıfırdan uzağa). Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
+
+## 0.32.3 (4 Aralık 2026)
+
+**Kapalı aydaki faturalar Paraşüt eşitlemesiyle silinmiyor**
+- Ayarlar › Dönem kapanışı'ndan kapattığınız bir ayın faturası Paraşüt'te iptal edilir, silinir ya da sonradan satış iadesi olduğu anlaşılırsa panel artık ona kendiliğinden dokunmuyor; kapalı ayın rakamı değişmiyor. Faturanın notuna ne olduğu yazılıyor. Panelde silinecek bir faturaysa not "dönemi kapalı olduğu için panelde silinmedi" der, fatura kontrol bekleyenlere düşer; gerçekten kaldırmak isterseniz önce ayı açın, sonra faturayı silin. Ödenmemiş görünüyorsa ödeme listesinde kalır, not ödenmemesini söyler.
+- E-faturası duran ya da elle girdiğiniz bir faturada not silmenizi istemez: e-faturalı fatura geçerli borç olarak kalır, elle girdiğiniz faturada yalnız "kontrol edin" yazar.
+
+## 0.32.2 (4 Aralık 2026)
+
+**Küçük iyileştirmeler: kasa açılışı, öneri onayı, ay başı gecesi, sitenin ret nedeni**
+- Kasada ya da Uzaktan'dan düzeltilen açılış nakdi artık panelde de görünüyor: Kasa raporunun notunda "Düzeltme (AsilPOS): Açılış ₺1.500,00 yazılmıştı, ₺150,00 olarak düzeltildi." yazıyor, gün sonu ayrıntısında ve e-postasında "Açılış düzeltmesi" satırı var.
+- Personelin yeni ürün önerisini onaylarken ürünün hangi şubede satılacağını seçiyorsunuz (Yeni ürün'deki gibi); ürün doğrudan o şubenin menüsüne giriyor. Önerinin öteki boyu, ilk boyun şubelerini alıyor.
+- Ayın ilk gecesi 00:00–05:00 arasında kasa hâlâ önceki ayın son gününde çalışırken, tedarikçi kayıtlarında o ayın kaydı "geçmiş ay" onayı istemiyor.
+- Site bir ürünü kendi kuralıyla reddettiğinde (ör. adında alkollü ürün geçen ürün menüye eklenemez) panel nedenini sitenin cümlesiyle gösteriyor.
+
+## 0.32.1 (4 Aralık 2026)
+
+- Şube ayarları › Banka POS ve yazarkasa listesinde Tuzla'nın yazarkasası "Beko (Token kablolu)" olarak seçilebiliyor; seçilince akşam hatırlatması Beko'dan alınan Z raporunun fotoğrafını istiyor ve kasa raporu e-postasının yazarkasa başlığında Beko yazıyor. Hazır vardiya saatleri Şube ayarları'nda kayıtlıysa hep oradan okunuyor (Tuzla ve Marina aynı kural; kayıt yoksa bugünkü saatler).
+
+## 0.32.0 (4 Aralık 2026)
+
+**Ürünler: kasadaki ve sitedeki her ürün panelde**
+- Ürünler › Site menüsü › "Yalnız sitede"de "Hepsini panelde aç ve bağla" düğmesi var: listedeki ürünler sitenin adı ve fiyatıyla tek seferde panelde açılır ve bağlanır, fiyat hiçbir yerde değişmez. Kategorisi tahmin edilemeyen, panelde aynı adla ya da başka adla (Öneriler'de) karşılığı olan, sitede menüden kaldırılmış ürün atlanır ve nedeni yazılır; onları tek tek açar ya da bağlarsınız.
+- Kasada elle açılmış, panelde karşılığı olmayan ürünler (bitki çayları gibi) artık Ürünler'deki "Kasada var" düğmesiyle görünüyor. Kasa bu listeyi her gün sonunda gönderir (kasanın yeni sürümüyle). "Panele al" ürünü kasanın adı ve fiyatıyla panelde açar ve satışlarını ona bağlar, geçmişte eşleşmeden kalan satışlar da bağlanır. Panelde aynı adla varsa "Bağla" yeterli. Kasada kopyası (ikizi) olan ya da satışı zaten başka bir ürüne bağlı olan ürün buradan alınmaz; kasada tükendi ya da gizli olan ürün müşteri menüsünde gösterilmeden açılır.
+- Ürünler'deki "Şubesiz" sayısı artık listede gördüğünüz kadar: pasif ürünler yalnız "Pasifleri göster" açıkken sayılır.
+
+## 0.31.0 (4 Aralık 2026)
+
+**Şubeler ve kasa**
+- Şube ayarlarında yeni "İşletme adı ve fiş" kartı: kasanın fişinde ve başlığında görünen işletme adı, adres, telefon, fiş üstü ve fiş altı artık her şube için buradan yazılıyor. Kaydedince kasa (AsilPOS 0.14.0 ve üstü) en geç 10 dakikada alır ve o alanı kendi ayarında kilitli gösterir; boş bırakılan alan kasanın kendi ayarında kalır, alan boşaltılınca kasa kendi değerine döner. Kasa daha eski bir sürümdeyse kart bunu söyler; o kasanın fişi güncellenene kadar değişmez. Tuzla ve Marina'da aynı kart, değerler şubenin kendisinin.
 
 ## 0.30.0 (3 Aralık 2026)
 

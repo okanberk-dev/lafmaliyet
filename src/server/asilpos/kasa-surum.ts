@@ -54,6 +54,18 @@ export async function readKasaSurumleri(db: DB = getDb()): Promise<KasaSurumRapo
   });
 }
 
+/** Bir şubenin kasasının son bildirdiği sürüm (Şube ayarları › İşletme adı ve fiş); yoksa ya da okunamazsa null */
+export async function readKasaSurumu(branchId: string, db: Pick<DB, "execute"> = getDb()): Promise<string | null> {
+  try {
+    const rows = (await db.execute(sql`select value from integration_state where key = ${kasaSurumKey(branchId)}`)) as unknown as { value: unknown }[];
+    const v = rows[0]?.value as { surum?: unknown } | null | undefined;
+    return v && typeof v.surum === "string" ? v.surum : null;
+  } catch (e) {
+    console.error("[asilpos] kasa sürümü okunamadı:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
 export const GUNCELLEME_KANALI_VARSAYILAN = `https://${KANAL_ALANI}/guncelleme/surum.json`;
 const KANAL_ONBELLEK_MS = 15 * 60_000;
 let kanalOnbellek: { at: number; kanal: KanalSurumu | null } | null = null;

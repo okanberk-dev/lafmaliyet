@@ -145,6 +145,12 @@ export const posZSchema = z.object({
   openingDiff: soft(signedTl.nullable()),
   openingReason: soft(reasonText),
   /**
+   * Açılış nakdi düzeltmesi (kasa KASA-24S, 2 Aralık 2026; AsilPOS docs/03-ENTEGRASYON.md §4.6; isteğe bağlı, bozuksa yok
+   * sayılır): gün içinde yanlış yazılan açılış düzeltildiyse kasanın metni ("Açılış ₺1.500,00 yazılmıştı, ₺150,00 olarak
+   * düzeltildi"; en çok 200). Yalnız düzeltilmiş günde gelir; `openingCash` zaten düzeltilmiş tutardır
+   */
+  openingCorrection: soft(reasonText),
+  /**
    * Gün sonu tam (24 Kasım 2026; docs/ASILPOS.md › Gün sonu otomasyonu; isteğe bağlı, bozuksa yok sayılır): iade edilmemiş
    * nakit satış ödemelerinin bahşişi (z.cashIn'in içinde), kapanış / föy notu (en çok 200) ve föyde ödeme türü başına
    * sayılan (personelin yazdığı banka POS slibi, yemek kartı raporu; yalnız bilgi, Banka POS'u doldurmaz)
@@ -584,6 +590,7 @@ const Z_SOFT = [
   "expectedOpening",
   "openingDiff",
   "openingReason",
+  "openingCorrection",
   "cashTips",
   "closeNote",
   "methodCounts",
