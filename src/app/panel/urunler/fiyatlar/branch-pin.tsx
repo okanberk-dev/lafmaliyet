@@ -99,7 +99,7 @@ export function BranchPin({
     start(async () => {
       const res = await undoBranchPin({ branch: branch.id });
       if (!res.ok) return void toast.error(res.error);
-      const text = resultText("yeniden Tuzla'yı izliyor", res.data);
+      const text = resultText("sabitlemeden önceki hâline döndü", res.data);
       if (res.data.failed.length) toast.warning(`${text}. "Geri al"ı yeniden deneyin.`, { duration: 15_000 });
       else toast.success(text);
       setConfirmUndo(false);
@@ -209,7 +209,7 @@ export function BranchPin({
         title="Sabitleme geri alınsın mı?"
         description={
           open
-            ? `${openCount} sabitlemeden önceki gibi yeniden Tuzla'nın fiyatını izler: Tuzla'nın fiyatı bu arada değiştiyse bu şubede de o fiyat geçerli olur. Sabitlemeden sonra fiyatı değiştirilen kaleme dokunulmaz.`
+            ? `${openCount} sabitlemeden önceki hâline döner: o zaman Tuzla'nın fiyatını izleyen kalem yeniden izler (Tuzla'nın fiyatı bu arada değiştiyse bu şubede de o fiyat geçerli olur), kendi fiyatı olan kalem o fiyata döner. Sabitlemeden sonra fiyatı değiştirilen kaleme dokunulmaz.`
             : undefined
         }
       />

@@ -2,13 +2,35 @@ import "server-only";
 
 import { eq, inArray } from "drizzle-orm";
 
+import { siteBagli } from "@/lib/branch-features";
 import { runSiteGroups, pushFailureOf, type SiteWriteOutcome } from "@/lib/prices/bulk";
-import { siteSellsAt, type SlotPrices } from "@/lib/prices/branch";
-import { HOME_AHEAD_TEXT, homeAhead, mergePinRecord, pinRecordKey, pinRow, parsePinRecord, samePin, unpinPlan, type PinRecord } from "@/lib/prices/pin";
+import { OPTION_MENU_ITEM_IDS, siteSellsAt, type SlotPrices } from "@/lib/prices/branch";
+import {
+  HOME_AHEAD_TEXT,
+  homeAhead,
+  mergePinRecord,
+  PIN_ON_ADD_CONSEQUENCE,
+  PIN_STALE_REASON,
+  pinFreshness,
+  pinRecordKey,
+  pinRow,
+  pinsOnAdd,
+  parsePinRecord,
+  samePin,
+  unpinPlan,
+  type AddPinFailure,
+  type PinRecord,
+  type PinRow,
+} from "@/lib/prices/pin";
+import type { PushFailure } from "@/lib/site-menu/push";
+import type { SiteBranchPrice, SiteBranchView, SiteMenuItem } from "@/lib/site-menu/schema";
+import { fromMinor } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
-import { BRANCH_ROW_BUSY, writePanelBranchRow } from "@/server/menu/sale-items";
-import { lockMenu, syncSiteMenu } from "@/server/site-menu/sync";
+import { BRANCH_ROW_BUSY, pinOnAddActor, writePanelBranchRow } from "@/server/menu/sale-items";
+import { pullSoon } from "@/server/site-menu/push";
+import { lockMenu, readMenuSyncState, syncSiteMenu } from "@/server/site-menu/sync";
 import { GoneError } from "@/server/user-error";
 
 import { CHANGED_ERROR } from "./batch";
@@ -40,6 +62,12 @@ export interface PinResult {
 /** Kalem artık sabitlenecek durumda değil (kendi fiyatı yazılmış) ya da geri alınmayacak: atlanır, hata sayılmaz */
 class Skip extends UserError {}
 
+/** Tuzla'nın zamanlı fiyatı panele henüz gelmedi (homeAhead): Sabitleme'de kalemin hatası, şubeye eklerken eşitleme beklenir */
+class HomeAheadError extends UserError {}
+
+/** Şubeye eklerken panelin kopyası sitenin yanıtıyla aynı değil (pinFreshness): yazılmaz, metni PIN_STALE_REASON'dan */
+class StaleCopy extends UserError {}
+
 /**
  * Site aşamasında yeni kalem bu süreden sonra başlamaz (işin başından; yoldaki son istek en çok 8 sn sürer): panel
  * aşaması ve geri almanın eşitlemesiyle birlikte sayfanın 60 saniyelik süresinde biter
@@ -64,6 +92,25 @@ async function savePinRecord(branchId: string, value: PinRecord): Promise<void> 
 
 /** Sitenin zaman aşımı: yazım sitede yapılmış olabilir (yanıt gelmedi) */
 const timedOut = (e: unknown) => pushFailureOf(e)?.kind === "timeout";
+
+/** Sitenin 409 `stale`'i (aynı anda başka fiyatlı satır): hiçbir şey yazılmadı, kalemin satırları kopyaya yazıldı */
+function staleRefusal(e: unknown): boolean {
+  const c = e instanceof UserError ? (e.cause as Partial<Extract<PushFailure, { kind: "http" }>> | undefined) : undefined;
+  return c?.kind === "http" && c.status === 409 && c.error === "stale";
+}
+
+/**
+ * Siteye bağlı kalemin sabitleme satırı, kalemin kopyadaki son satırlarından: Sabitleme'nin site aşaması ve şubeye eklerken
+ * aynı denetim. Kalem şubede satılmıyorsa ya da şubenin kendi fiyatı varsa atlanır (Skip); Tuzla'nın zamanlı fiyatı panele
+ * gelmemişse yazılmaz (homeAhead: şubeye eski taban yazılırdı). Satır şubenin `t` anındaki fiyatıdır (pinRow: fiyat değişmez)
+ */
+function sitePinRow(branch: string, t: number, siteItem: SiteMenuItem, rows: readonly SiteBranchPrice[], homeRows: readonly SiteBranchPrice[]): PinRow {
+  if (!siteSellsAt(siteItem, branch)) throw new Skip("Kalem bu şubede satılmıyor");
+  const row = pinRow(siteItem, rows, t);
+  if (!row) throw new Skip("Şubenin kendi fiyatı zaten var");
+  if (homeAhead(siteItem, homeRows, t)) throw new HomeAheadError(HOME_AHEAD_TEXT);
+  return row;
+}
 
 /**
  * Siteye bağlı kalemlerin yazımı: her kalem tek istek, sıra ve devre kesici toplu değişikliğinkiyle aynı (runSiteGroups).
@@ -221,10 +268,7 @@ export async function pinBranchPrices(user: { name: string }, branchId: string, 
             effectiveFrom: at,
             make: (siteItem, rows, homeRows) => {
               names.set(item.id, siteItem.name);
-              if (!siteSellsAt(siteItem, branchId)) throw new Skip("Kalem bu şubede satılmıyor");
-              const row = pinRow(siteItem, rows, t);
-              if (!row) throw new Skip("Şubenin kendi fiyatı zaten var");
-              if (homeAhead(siteItem, homeRows, t)) throw new UserError(HOME_AHEAD_TEXT);
+              const row = sitePinRow(branchId, t, siteItem, rows, homeRows);
               if (!samePin(item, row)) throw new UserError(CHANGED_ERROR);
               return row;
             },
@@ -248,6 +292,77 @@ export async function pinBranchPrices(user: { name: string }, branchId: string, 
     await save(siteDone, []);
   }
   return out;
+}
+
+/** Şubeye eklerken sabitlemenin sonucu (pinAddedBranch) */
+export type AddPinResult =
+  /** Gerek yok: ana şube, ilk şube, siteye bağlı olmayan şube, seçenek kalemi, şubenin kendi fiyatı var ya da kalem orada satılmıyor */
+  | { kind: "none" }
+  /** Şubenin bugünkü fiyatı (TL) kendi satırı oldu; fiyat değişmedi */
+  | { kind: "pinned"; price: SlotPrices }
+  /** Yazılmadı ya da yazıldığı doğrulanamadı; neden ve metin AddPinFailure'da (src/lib/prices/pin.ts) */
+  | ({ kind: "failed" } & AddPinFailure);
+
+/**
+ * P5-Ş1-b: siteye bağlı kalem bir şubenin menüsüne eklendikten sonra (site üyeliği kabul etti, src/server/site-menu/listed.ts
+ * › writeSiteListed) kalem başka bir şubede de satılıyorsa eklenen şubenin bugünkü fiyatı kendi satırı olur (pinsOnAdd;
+ * P5-Ş1'in bağlı ürün karşılığı, src/server/menu/sale-items.ts › setSaleItemBranches). Sabitleme'nin site yolu: satır
+ * sitePinRow'la (pinRow, homeAhead; fiyat değişmez), imzalı yazım ve kopya writeBranchRow'dan (fiyat bağı kuralı dahil; yeni
+ * uç yok). Satır kopyadan kurulduğu için önce kopyanın taze olduğu kanıtlanır: sitenin üyelik yanıtındaki şube görünümü
+ * (`view`) kopyanın tabanı ve şubenin fiyatıyla aynı olmalı (pinFreshness). Değilse, Tuzla'nın zamanlı fiyatı panele
+ * gelmemişse ya da site 409 `stale` derse yazılmaz, panel siteyi yeniden okur (pullSoon) ve kullanıcı eşitlenince
+ * Sabitleme'den yeniden dener. Kim "Ad (şubeye eklenirken)", an "Hemen". Sabitleme'nin kaydına girmez: Fiyatlar'daki
+ * "Geri al" bu satırı geri almaz (P5-Ş1 gibi). Yalnız siteye bağlı şubede (siteBagli). Hata atmaz: şube zaten eklenmiştir;
+ * yazılamazsa nedeni döner (eylem söyler ve İşlem geçmişine yazar). `branches`: eklemeden sonra kalemi listeleyen şubeler
+ */
+export async function pinAddedBranch(
+  user: { name: string },
+  input: { siteMenuId: string; branch: string; branches: readonly string[]; view: SiteBranchView | null },
+): Promise<AddPinResult> {
+  try {
+    const [state, branches] = await Promise.all([readMenuSyncState(), listBranches()]);
+    const target = branches.find((b) => b.id === input.branch);
+    if (!target || !siteBagli(target)) return { kind: "none" };
+    if (!pinsOnAdd({ branch: input.branch, homeBranch: state.homeBranch, sellingAfter: input.branches })) return { kind: "none" };
+    // Seçenek kaleminin fiyatı şubeye göre değişmez (Sabitleme'nin listesine de girmez)
+    if (OPTION_MENU_ITEM_IDS.includes(input.siteMenuId)) return { kind: "none" };
+    // Site şube fiyatını kabul etmiyor: Sabitleme kartı da siteye bağlı kalemi listelemez (metin o yolu önermez)
+    if (!state.writesBranchPrice) return { kind: "failed", why: "unsupported" };
+    const at = serverNow();
+    const t = Date.parse(at);
+    const seen: { price?: SlotPrices } = {};
+    await writeBranchRow(
+      pinOnAddActor(user.name),
+      {
+        siteMenuId: input.siteMenuId,
+        branch: input.branch,
+        effectiveFrom: at,
+        make: (siteItem, rows, homeRows) => {
+          // Önce tazelik: kopya bir değişikliği kaçırmışsa (taban ya da şubenin sitedeki kendi satırı) yazılmaz. Neden, biliniyorsa
+          // Tuzla'nın panele gelmemiş zamanlı fiyatı (homeAhead)
+          const fresh = pinFreshness({ base: siteItem, rows, t }, input.view);
+          if (fresh !== "fresh") {
+            throw new StaleCopy(homeAhead(siteItem, homeRows, t) ? PIN_STALE_REASON.homeAhead : fresh === "unknown" ? PIN_STALE_REASON.unknown : PIN_STALE_REASON.different);
+          }
+          const row = sitePinRow(input.branch, t, siteItem, rows, homeRows);
+          seen.price = { M: fromMinor(row.priceMinor), L: fromMinor(row.priceMinorL) };
+          return row;
+        },
+      },
+      PIN_ON_ADD_CONSEQUENCE,
+    );
+    return seen.price ? { kind: "pinned", price: seen.price } : { kind: "none" };
+  } catch (e) {
+    if (e instanceof Skip) return { kind: "none" };
+    const stale = e instanceof StaleCopy ? e.message : e instanceof HomeAheadError ? PIN_STALE_REASON.homeAhead : staleRefusal(e) ? PIN_STALE_REASON.row : null;
+    if (stale !== null || timedOut(e)) {
+      await pullSoon(false);
+      return stale !== null ? { kind: "failed", why: "stale", reason: stale } : { kind: "failed", why: "unsure" };
+    }
+    if (e instanceof UserError) return { kind: "failed", why: "error", reason: e.message };
+    console.error("[sube-ekle-sabitle] site yazımı", e);
+    return { kind: "failed", why: "error", reason: "İşlem tamamlanamadı" };
+  }
 }
 
 /**

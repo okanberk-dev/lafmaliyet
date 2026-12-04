@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { siteBagli } from "@/lib/branch-features";
 import { branchesAfter, buildListedBody, listedFailureMessage, ownPricedBranches, planListed, SITE_LISTED_PATH, type ListedBody } from "@/lib/site-menu/listed";
 import type { PushFailure } from "@/lib/site-menu/push";
-import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
+import { errorCode, errorField, errorMessage, parseBranchView, parseSiteMenuAnswer, type SiteBranchView, type SiteMenuItem } from "@/lib/site-menu/schema";
 import { UserError } from "@/server/actions/util";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -49,9 +49,16 @@ export interface ListedWriteResult {
   changed: boolean;
   /** Ürünün (kalemin) paneldeki adı */
   name: string;
+  /** Ürünün bağlı olduğu site kalemi */
+  siteMenuId: string;
   branchName: string;
   /** Yazımdan sonra kalemi listeleyen şubeler */
   branches: string[];
+  /**
+   * Sitenin yanıtındaki kalemin o şubedeki fiyatı (Tuzla dışında; parseBranchView): şubeye eklerken sabitleme kopyanın
+   * taze olduğunu bununla kanıtlar. Site bir şey yazmadıysa (`changed: false`) ya da yanıtta yoksa null
+   */
+  view: SiteBranchView | null;
 }
 
 /**
@@ -86,7 +93,7 @@ export async function writeSiteListed(user: { name: string }, input: { productId
   if (plan.kind === "none") {
     // Sitede zaten öyle: panelin satırı ayrışmışsa yine sitenin dediğine çekilir (kopya zaten sitenin)
     if (item?.branches) await storeSiteBranches(item.id, item.branches);
-    return { changed: false, name: product.name, branchName, branches: item?.branches ?? [] };
+    return { changed: false, name: product.name, siteMenuId: product.siteMenuId, branchName, branches: item?.branches ?? [], view: null };
   }
   const siteMenuId = item!.id;
   const body = buildListedBody({ id: siteMenuId, branch: input.branch, listed: input.listed, actor: user.name, expect: plan.current });
@@ -100,7 +107,7 @@ export async function writeSiteListed(user: { name: string }, input: { productId
   }
   const after = answer?.branches ?? branchesAfter(item!.branches ?? [], input.branch, input.listed);
   await storeSiteBranches(siteMenuId, after);
-  return { changed: true, name: product.name, branchName, branches: after };
+  return { changed: true, name: product.name, siteMenuId, branchName, branches: after, view: parseBranchView(res.json) };
 }
 
 /**

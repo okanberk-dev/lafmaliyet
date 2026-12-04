@@ -398,7 +398,9 @@ sekmesinde Tuzla dışındaki şubenin üstünde **"Bugünkü fiyatları bu şub
   "Süre doldu" kalan kalemleri ya da site kapalıyken kalan siteye bağlı kalemleri sonra sabitlemek öncekilerin geri
   almasını silmez. Kart sabitlenen kalem sayısını, son anı ve kimi gösterir.
 - **Geri al:** onaylanınca her kalemin sabitlemeden önceki satırı şimdi yeniden yazılır (`unpinPlan`; satır yoksa "tabana
-  dön"): kalem sabitlemeden önceki gibi Tuzla'yı izler (Tuzla bu arada değiştiyse o fiyatı alır). Aynı kalem iki kez
+  dön"): kalem sabitlemeden önceki hâline döner; o zaman Tuzla'yı izliyorduysa yeniden izler (Tuzla bu arada değiştiyse o
+  fiyatı alır), kendi satırı varsa (ör. şubeye eklerken sabitlenmiş) ona döner. Bildirim ve onay da bunu söyler ("… kalem
+  sabitlemeden önceki hâline döndü"). Aynı kalem iki kez
   sabitlendiyse (ör. ilk yazım zaman aşımına uğradı ama sitede yapılmıştı) iki sabitleme satırı da atlanır. Kayıtta
   belirsiz kalem varsa önce siteyle eşitlenir. Yürürlükteki satır silinmez (sitenin kuralı). Sabitlemeden sonra fiyatı
   yazılan kaleme dokunulmaz. Yeniden denenebilir hatayla yazılamayan kalem (site kapalı, zaman aşımı) kayıtta kalır,
@@ -406,6 +408,14 @@ sekmesinde Tuzla dışındaki şubenin üstünde **"Bugünkü fiyatları bu şub
   Geri alma geri alınmaz.
 - **Tuzla'da yok:** Tuzla'nın fiyatı tabanın kendisidir; sekme Tuzla'da bunu söyler ve öteki şubeyi seçmeyi önerir.
   Sunucu da Tuzla'yı reddeder.
+- **Şubeye eklerken kendiliğinden (P5-Ş1-b, 4 Aralık 2026):** siteye bağlı ürün başka şubede satılırken bir şubeye
+  eklenince o şubenin bugünkü fiyatı aynı site yolundan kendi satırı olur (`pinAddedBranch`; Kim "Ad (şubeye
+  eklenirken)", kayda girmez, "Geri al" onu geri almaz). Satır kopyadan kurulduğu için önce sitenin üyelik yanıtıyla kopyanın
+  taze olduğu kanıtlanır (`pinFreshness`); değilse yazılmaz, panel siteyi yeniden okur. Sabitlenemezse ürün (şube tabanla
+  satıyorsa) eşitlenince bu kartın listesindedir: buradan sabitlenir. Şube fiyatını duyurmayan sitede kart siteye bağlı kalemi
+  listelemez; uyarı bu yolu ancak site kabul edince önerir. Zaman aşımından sonra kart eşitlemeden önce açılırsa aynı fiyatla
+  ikinci bir satır yazılabilir (fiyat değişmez; "Geri al" o kalemi şubeye eklerken sabitlenmiş satırına döndürür)
+  ([SUBE.md](SUBE.md) › Hangi şubede satılacak).
 
 ### Durum ve eski fiyat (`src/lib/prices/branch.ts`)
 
