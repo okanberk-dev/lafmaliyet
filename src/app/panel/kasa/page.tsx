@@ -725,8 +725,9 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           </ul>
         </Card>
         <MyCashRequests requests={myRequests} />
-        {/* Kapalı gün bildirimlerim: yalnız bildirim varken (boş kart günlük ekranı kalabalıklaştırmasın) */}
-        {closedMine.length ? <ClosedRequestsCard closed={closedMine} /> : null}
+        {/* Kapalı gün bildirimlerim: yalnız bildirim varken (boş kart günlük ekranı kalabalıklaştırmasın). Bildirim yokken de
+            çapa yerinde: eski Özel günler adresi, yardım ve asistan /panel/kasa#kapali-gunler'e gönderir */}
+        {closedMine.length ? <ClosedRequestsCard closed={closedMine} /> : <span id="kapali-gunler" aria-hidden className="block scroll-mt-24" />}
       </div>
     );
   }

@@ -550,7 +550,8 @@ personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayı
   silinmez. Şubenin satırını o şubeyi yöneten siler (müdür yalnız kendi şubesininkini), bütün şubelerin
   satırını yalnız yönetici. İşlem geçmişi: "Kapalı gün silindi".
 - **Personel:** "Kapalı gün bildirimlerim" (son 30 gün; tarih, durum, yöneticinin notu; `ownClosedRequests`) Kasa
-  raporu'nun altında, bildirimi varken (çapa `kapali-gunler`). L5'ten önce Özel günler'in altındaydı.
+  raporu'nun altında, bildirimi varken. Çapa (`kapali-gunler`) bildirim yokken de yerinde: eski Özel günler adresi, yardım
+  ve asistan bağlantısı personelde de o yere iner. L5'ten önce Özel günler'in altındaydı.
 - Tuzla ve Marina'da davranış aynı; site bağlantısı olmadan da çalışır.
 
 ## laffogato.net satırı (bilgi)

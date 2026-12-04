@@ -9,6 +9,20 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L7 ve L5 küçükleri (4 Aralık 2026; dal l7-l5-kucukler)
+
+#340'ın (ai1-ozet-kucukler) dalından. `src/server/closed-period.ts`: `assertMonthOpen(tx, ay)` artık işlem ister; önce
+`pg_advisory_xact_lock_shared(hashtext('donem.kapali'))`, sonra kapalı ayları okur. `closePeriod`, `reopenPeriod`, `decideHeldRecord`
+`lockClosedPeriodsForChange` ile özel kilidi alır. Bütün panel yolları (sayım, ek kalemler, kalanları 0 say ve geri alma, Satışlar'ın
+ay bilgisi / satırları / eşleştirmeleri / ürün açma, kasa raporu yazma-silme-sayım-banka POS-ÖKC, kasa istekleri ve onayı, kapalı gün
+bildirimi / işareti / onayı, özel gün ve ileri tarihli kapalı gün) kilidi yazımla aynı işlemde alır; işlemsiz yazımlar işleme alındı
+(ay satırı açma dahil). Kasa çekirdekleri (`saveCashReport`, `lockCashCountCore`, `proposeCash*`, `proposeLateReport`,
+`reviewCashRequestCore`, `clearOkcCumulativeCore`, `setAsilposBankPosCore`, kapalı gün çekirdekleri) son argüman `WriteHooks`
+(`beforeWrite(tx)`) alır, kilit kendi işlemlerinin başında. İnceleme düzeltmesi: kapatma kilidi `lock_timeout` 5 sn (55P03 →
+UserError), `rematchPosSalesBy*` kapalı ayları dışarıda bırakır (`closedMonthsLocked`), `markClosedDayCore` şubeyi işlemden önce çözer,
+`openSiteProductForSalesLine` ara kapanışta "ürün açıldı; satır bağlanmadı". Kasanın imzalı gün paketi kilide bağlı değil (değişmedi). L5: personel dalında bildirim yokken `<span
+id="kapali-gunler">`. Sürüm 0.40.0.
+
 ## G1-3 (4 Aralık 2026): Ayarlar hızı (dal g1-ayarlar, 0.39.3)
 
 `src/app/panel/ayarlar/page.tsx`: `CardSlot` (Suspense + kart iskeleti) JobsCard+ErrorLogCard ve DatabaseCard+BackupCard çevresinde;

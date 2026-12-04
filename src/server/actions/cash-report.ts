@@ -62,14 +62,14 @@ export async function submitCashReport(input: z.input<typeof submitSchema>) {
   return attempt(async () => {
     const me = await requireCan("kayit.yaz");
     const { branchId, ...data } = submitSchema.parse(input);
-    // Kapalı aya panelden kasa raporu yazılmaz (L7); kasanın gün paketi bu yoldan geçmez, kabul edilir
-    await assertMonthOpen(data.date);
     const till = await formTillBranch(branchId);
     // laffogato.net'in o günkü online satışı e-postaya bilgi satırı olarak girer: istek kayıtla aynı anda başlar, site
     // yavaşsa e-posta en çok 8 saniye bekler, ulaşılamazsa satırsız gider (kasa rakamlarına hiç girmez)
     const site = fetchTillOnlineRow(data.date, till);
     // Kayıt formun kasasının kapsamında: başka sekmede seçici değiştiyse de Tuzla'nın formu Tuzla'ya yazar
-    const out = await withBranchScope(till, () => saveCashReport(getDb(), asActor(me, opsLevel(me.role)), data));
+    // Kapalı aya panelden kasa raporu yazılmaz (L7; kilit çekirdeğin yazım işleminde, beforeWrite); kasanın gün paketi bu yoldan
+    // geçmez, kabul edilir
+    const out = await withBranchScope(till, () => saveCashReport(getDb(), asActor(me, opsLevel(me.role)), data, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, data.date) }));
     if (out.kind === "needsApproval") return { needsApproval: true as const, request: out.request, gate: out.gate };
     const { row: saved, changes, prevCarry } = out;
     const cashDiff = saved.cashDiff;
@@ -120,10 +120,9 @@ export async function lockCashCount(input: z.input<typeof countSchema>) {
   return attempt(async () => {
     const me = await requireCan("kayit.yaz");
     const { branchId, ...data } = countSchema.parse(input);
-    await assertMonthOpen(data.date);
     const till = await formTillBranch(branchId);
-    // İşlem geçmişi sayımla aynı işlemde (lockCashCountCore)
-    const lock = await lockCashCountCore(getDb(), asActor(me, opsLevel(me.role)), { ...data, branchId: till });
+    // İşlem geçmişi sayımla aynı işlemde (lockCashCountCore); kapalı ay kilidi de (L7)
+    const lock = await lockCashCountCore(getDb(), asActor(me, opsLevel(me.role)), { ...data, branchId: till }, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, data.date) });
     refresh();
     return lock;
   });
@@ -152,12 +151,16 @@ export async function deleteCashReport(id: number) {
   return attempt(async () => {
     const me = await requireCan("isletme.yonet");
     const reportId = z.number().int().positive().parse(id);
-    const [own] = await getDb().select({ branchId: s.cashReports.branchId, date: s.cashReports.date }).from(s.cashReports).where(eq(s.cashReports.id, reportId)).limit(1);
-    await assertMonthOpen(own?.date);
+    const [own] = await getDb().select({ branchId: s.cashReports.branchId }).from(s.cashReports).where(eq(s.cashReports.id, reportId)).limit(1);
     const otherBranch = own ? await staffBranchRefusal(me, own.branchId) : null;
     if (otherBranch) throw new UserError(otherBranch);
-    // Yanlışlıkla silinen raporun fotoğrafları 30 gün daha saklanır (bağları raporla birlikte silinir)
-    const { row, photos } = await getDb().transaction((tx) => removeCashReport(tx, reportId));
+    // Yanlışlıkla silinen raporun fotoğrafları 30 gün daha saklanır (bağları raporla birlikte silinir). Kapalı ayın raporu
+    // silinmez (L7; kilit silmeyle aynı işlemde)
+    const { row, photos } = await getDb().transaction(async (tx) => {
+      const [cur] = await tx.select({ date: s.cashReports.date }).from(s.cashReports).where(eq(s.cashReports.id, reportId)).for("update").limit(1);
+      await assertMonthOpen(tx, cur?.date);
+      return removeCashReport(tx, reportId);
+    });
     // Birden çok kasa açıkken kaydın kasası adıyla (şube kapsamı C P2-4): "24 Kasım Pazartesi · Marina · Z …"
     const till = namedTill(await listBranches(), row.branchId)?.name ?? null;
     await logActivity(
@@ -181,9 +184,12 @@ export async function clearOkcCumulative(id: number) {
   return attempt(async () => {
     const me = adminActor(await requireAdmin());
     const reportId = z.number().int().positive().parse(id);
-    const [cur] = await getDb().select({ date: s.cashReports.date }).from(s.cashReports).where(eq(s.cashReports.id, reportId)).limit(1);
-    await assertMonthOpen(cur?.date);
-    await clearOkcCumulativeCore(getDb(), me, reportId);
+    await clearOkcCumulativeCore(getDb(), me, reportId, {
+      beforeWrite: async (tx) => {
+        const [cur] = await tx.select({ date: s.cashReports.date }).from(s.cashReports).where(eq(s.cashReports.id, reportId)).limit(1);
+        await assertMonthOpen(tx, cur?.date);
+      },
+    });
     refresh();
     return null;
   });
@@ -227,8 +233,7 @@ export async function setAsilposBankPos(input: z.input<typeof asilposBankSchema>
   return attempt(async () => {
     const me = adminActor(await requireAdmin());
     const data = asilposBankSchema.parse(input);
-    await assertMonthOpen(data.date);
-    await setAsilposBankPosCore(getDb(), me, data);
+    await setAsilposBankPosCore(getDb(), me, data, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, data.date) });
     refresh();
     return null;
   });

@@ -124,12 +124,12 @@ test("#12 formTillBranch: kimlik yoksa seçili kasa, varsa doğrulanır (kilit d
 test("#12 yazımlar formun kasasının kapsamında: rapor, istekler, geç rapor ve kasadan çıkan", () => {
   const report = read("src/server/actions/cash-report.ts");
   assert.match(report, /const till = await formTillBranch\(branchId\);/);
-  assert.match(report, /withBranchScope\(till, \(\) => saveCashReport\(getDb\(\), asActor\(me, opsLevel\(me\.role\)\), data\)\)/);
+  assert.match(report, /withBranchScope\(till, \(\) => saveCashReport\(getDb\(\), asActor\(me, opsLevel\(me\.role\)\), data/);
   const requests = read("src/server/actions/cash-requests.ts");
   assert.match(requests, /withBranchScope\(await formTillBranch\(raw\), fn\)/);
   assert.match(requests, /inFormTill\(parsed\.branchId, \(\) => proposeCashCorrection\(/);
   assert.match(requests, /inFormTill\(data\.branchId, \(\) => proposeCashDelete\(/);
-  assert.match(requests, /inFormTill\(branchId, \(\) => proposeLateReport\(/);
+  assert.match(requests, /inFormTill\(branchId, \(\) =>\s*proposeLateReport\(/);
   const outs = read("src/server/actions/cash-outs.ts");
   assert.match(outs, /const till = await formTillBranch\(branchId\);\n\s*return withBranchScope\(till, \(\) => persist\(asActor\(me, opsLevel\(me\.role\)\), d\)\);/);
   assert.match(read("src/server/actions/cash-out-requests.ts"), /withBranchScope\(await formTillBranch\(data\.branchId\), \(\) => proposeCashOutChange\(/);

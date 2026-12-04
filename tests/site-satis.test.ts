@@ -377,7 +377,7 @@ test("sunucu: ay başına tek kayıt (üzerine yazılır, eski yanıt yazılmaz)
   assert.doesNotMatch(kasa, /SiteDayRow[^>]*admin=/);
   // Gönderim: site isteği kayıtla aynı anda başlar, e-posta en çok 8 saniye bekler
   const actions = read("src/server/actions/cash-report.ts");
-  // (kayıt formun kasasının kapsamında: withBranchScope(till, () => saveCashReport(…)))
+  // (kayıt formun kasasının kapsamında: withBranchScope(till, () => saveCashReport(…)); kapalı ay kilidi çekirdeğin işleminde)
   assert.ok(actions.indexOf("const site = fetchTillOnlineRow(data.date, till)") < actions.indexOf("() => saveCashReport("));
   assert.ok(actions.indexOf("() => saveCashReport(") > 0);
   assert.match(actions, /await emailReport\(saved\.id, \{ site \}\)/);

@@ -11,6 +11,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L7 ve L5 küçükleri** (4 Aralık; dal `l7-l5-kucukler`, #340'ın üstünde; sürüm 0.40.0; göç yok): kapalı ay kilidi
+  (`assertMonthOpen(tx, …)`) yazımın kendi işleminde, `donem.kapali` danışma kilidiyle (yazım paylaşımlı, kapatma/açma/karar özel;
+  yarış testi `tests/donem-kapanisi-genis-db.test.ts`; kapatma kilidi en çok 5 sn bekler); kasa çekirdekleri kilidi `beforeWrite`
+  kancasıyla kendi işleminde alır; ürünsüz AsilPOS satırlarının sonradan bağlanması kapalı aya dokunmaz. Personelin Kasa
+  raporu'nda bildirim yokken de `#kapali-gunler` çapası. AI1'den kalan küçük yok (#340 hepsini kapsadı).
 - **AI1 günlük özetin küçükleri** (4 Aralık; dal `ai1-ozet-kucukler`; sürüm 0.37.1; #333'ün bağımsız incelemesinden): ayar
   kapalıyken kayıtlı özet gizlenir, kapsam başına günde 2 deneme, uzun yanıt kesilir, "meşgul" hata sayılmaz, yanıt sınırı 3.000 token.
 - **L5: Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda** (4 Aralık; dal l5-ozel-gunler-kaldir; sürüm
