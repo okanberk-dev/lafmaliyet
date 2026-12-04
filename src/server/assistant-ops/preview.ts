@@ -484,8 +484,9 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         day: dayText(status === "paid" ? date : today(ctx)),
         lines,
         effects: ["nakit"],
-        // Ödendi: fatura ödenmemişlerden çıkar. Ödeme talebi parayı değiştirmez
-        money: status === "paid" ? [{ label: "Ödenmemiş faturalar", delta: -inv.payable }] : [],
+        // Ödendi: faturanın KALANI ödenmemişlerden çıkar (Ödemeler'in toplamıyla aynı kural: openBalance; kısmen ödenmiş
+        // ya da dağıtımla karşılanmış kısım zaten sayılmıyor). Ödeme talebi parayı değiştirmez
+        money: status === "paid" && round2(openBalance(inv)) > 0 ? [{ label: "Ödenmemiş faturalar", delta: -round2(openBalance(inv)) }] : [],
         undo: "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
         undoable: true,
         warnings,

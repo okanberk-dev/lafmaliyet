@@ -219,16 +219,17 @@ Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.1–4.6. Bugünkü 13
   ekran) ve para etkisi gösterip göstermediği `op-contract.ts`'te. Kart açarken ve onayda rol sözleşmeden denetlenir.
 - **Katalog testi:** § 2'nin "var" satırları, Eylem sütunu ve uygulayıcının geri alması sözleşmeyle eşleşir. `src/server/actions`'a
   yeni eylem eklenince bu belgede adı geçmeli (§ 2 uygula, § 3 rehber ya da § 4 hariç); geçmezse test düşer. 4 Aralık'ta
-  belgede adı geçmeyen 115 eski eylem tabanda (yalnız kısalır).
+  belgede adı geçmeyen 117 eski eylem tabanda (yalnız kısalır). Tarama bütün `src`'teki "use server" dosyalarını görür
+  (sayfanın yanındaki `actions.ts` dahil).
 - **Para etkisi (kuru çalıştırma):** kartta "Para etkisi" bölümü, sunucu hesaplar: harcama ("Kasım 2026 gideri +1.250 ₺"),
   kasadan çıkan (şube kasasındaki nakit −, Aylık harcamalar'a yazılıyorsa ay gideri +), tedarikçi ödemesi (bakiye −), fatura
-  ödendi (ödenmemiş faturalar −; ödeme talebinde yok), hatırlatıcı ödendi (tutarı varsa bekleyen ödemeler −), hammadde
+  ödendi (ödenmemiş faturalar − faturanın kalanı, Ödemeler'deki toplamın kuralıyla; ödeme talebinde yok), hatırlatıcı ödendi (tutarı varsa bekleyen ödemeler −), hammadde
   (paket fiyatı farkı), ürün fiyatı (adet başına fiyat farkı ve reçetesi varsa `priceEconomics` ile net kâr farkı). Asistan
   aracın çıktısında `paraEtkisi` olarak görür, kendi hesabıyla değiştirmez. Vardiyanın maliyet farkı AS1-2'de.
 - **Tek Geri al çekirdeği:** `plan-steps.ts` adımları sırayla uygular; biri düşerse uygulanmışları ters sırayla geri alır
   (telafi). Geri alması olmayan adım yalnız sonda olabilir; bir planda en çok 8 adım ve 50 kayıt. Beklenmeyen hata ya da
   yarım kalan telafi planı "sonucu belirsiz" yapar ve hâlâ uygulanmış adımları söyler. Planın tek Geri al'ı adımları ters
-  sırayla geri alır, biri geri alınamazsa durur. Çekirdek bugün tek adımlı kartta kullanılmıyor; toplu vardiya (AS1-2) ve çok
+  sırayla geri alır (sondaki geri alması olmayan adımı atlayıp "ekrandan geri alın" der), biri geri alınamazsa durur. Çekirdek bugün tek adımlı kartta kullanılmıyor; toplu vardiya (AS1-2) ve çok
   adımlı plan (AS1-4) bunun üstüne kurulur.
 
 ---

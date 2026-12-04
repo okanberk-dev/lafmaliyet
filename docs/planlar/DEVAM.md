@@ -15,7 +15,7 @@ Sürüm 0.39.0; göç yok. [asistan-2.md](asistan-2.md) §9 dalga 1. Bugünkü 1
 değişmeden geçer); eklenenler: `OP_META` (risk, kapsam, roller, eylem, geri alma, para etkisi; ASISTAN-ISLEMLER.md § 2 ile eşleşir),
 `CONTRACTS` (onay tarafı; sohbet ucu uzanmaz, kaynak testi), kartın `money` alanı ve "Para etkisi" bölümü (aracın çıktısında
 `paraEtkisi`), `plan-steps.ts` (runPlan/undoPlan/checkPlan), `tests/asistan-sozlesme.test.ts` ve sınıflandırılmamış eylem tabanı
-`tests/fixtures/asistan-siniflanmamis.json` (115; yalnız kısalır). Toplu işlem kuralı sahibin kararına dek önerilen biçimde. Sıradaki:
+`tests/fixtures/asistan-siniflanmamis.json` (117; yalnız kısalır). Toplu işlem kuralı sahibin kararına dek önerilen biçimde. Sıradaki:
 AS1-2 vardiya haftası (`vardiya_hafta_yaz`, `payrollFromModel` ile maliyet farkı, `runPlan` üstünde tek Geri al).
 
 ## L5 (4 Aralık 2026): Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda (dal l5-ozel-gunler-kaldir)
