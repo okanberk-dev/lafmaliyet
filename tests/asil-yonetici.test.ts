@@ -149,6 +149,10 @@ const KORUNAN: [file: string, name: string, is: keyof typeof ASIL_YONETICI_ISLER
   // Kasa açılışı (docs/ASILPOS.md › Kasa açılışı)
   ["src/server/actions/branches.ts", "saveBranchStaff", "ilkPersonel"],
   ["src/server/actions/branches.ts", "releaseBranchTill", "kasaSerbest"],
+  // Konsoldan kasa güncellemesi (O1)
+  ["src/server/actions/kasa-guncelleme.ts", "kasaSimdiGuncelle", "kasaGuncelleme"],
+  ["src/server/actions/kasa-guncelleme.ts", "kasaSurumuSabitle", "kasaGuncelleme"],
+  ["src/server/actions/kasa-guncelleme.ts", "kasaSabitlemeyiKaldir", "kasaGuncelleme"],
 ];
 
 test("korunan eylemler requireAnaAdmin(iş) ile; updateBranch yalnız açık / kapalı ve kasa programı değişince; kapı yalnız konsol oturumu", () => {

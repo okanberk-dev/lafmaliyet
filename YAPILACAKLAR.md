@@ -3,6 +3,10 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **O1: konsoldan kasa güncellemesi** (4 Aralık; dal `o1-kasa-guncelleme`, #357'nin üstünde; 0.44.0): Konsol › Lisans ve güncelleme ›
+  Kasaların güncellemesi (Merkez'in satırları, Şimdi güncelle, sürüm sabitle / kaldır), Uzaktan'ın imzalı kasa ucuyla (kasa deposunun #284).
+  Yalnız asıl yönetici. [docs/ASILPOS.md](docs/ASILPOS.md) › Konsoldan kasa güncellemesi. Canlıda denetim: konsolda liste geliyor mu
+  (iki projede `ASILPOS_UZAKTAN_PANEL_SECRET` aynı olmalı).
 - **AS1-2: asistanın toplu vardiya kartı** (4 Aralık; dal `as1-2-toplu-vardiya`, #355'in üstünde; 0.43.0): `vardiya_hafta_yaz` (aynı
   haftada birden çok kişi), `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`; tek kart (değişen her hücre, kişi başı saat, part-time ücret
   farkı), tek eylem çağrısı ve tek işlem, tek Geri al, en çok 50 hücre / 20 kişi, kapalı ay korumalı. [docs/ASISTAN-ISLEMLER.md](docs/ASISTAN-ISLEMLER.md)
