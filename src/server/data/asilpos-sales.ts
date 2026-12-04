@@ -19,6 +19,7 @@ import { earliestSwitchDay, tillDayKey, type PosFroms, type SwitchDays } from "@
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { currentBranchWhere } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import { kurus } from "@/lib/money";
 
 /**
  * Süren ayın kasa raporu gelmemiş AsilPOS günleri: `month` ayında `after` gününden sonraki günler sayılmaz, kasa raporu
@@ -120,7 +121,6 @@ export async function loadAsilposMonthSales(
   const dates = [...new Set(reports.map((x) => x.date))];
   const countedDates = [...new Set(reports.filter((x) => !isHeld(x.branchId, x.date)).map((x) => x.date))];
   const byDay = new Map(perDay.map((x) => [tillDayKey(x.branchId, x.date), x.revenue ?? 0]));
-  const r2 = (v: number) => Math.round(v * 100) / 100;
   // Kasa başına bekleyen günler: kasanın bekleme gününden sonraki ilk günden, o kasanın gelen son gününe
   const held: AsilposHeldDays[] = [];
   for (const [branchId, h] of Object.entries(holds)) {
@@ -128,7 +128,7 @@ export async function loadAsilposMonthSales(
     if (last) held.push({ branchId, month: h.month, from: addDays(h.after, 1), to: last });
   }
   return {
-    lines: lines.map((l) => ({ ...l, qty: l.qty ?? 0, revenue: l.revenue ?? 0, gross: l.gross === null || l.gross === undefined ? null : r2(Number(l.gross)), isAddon: Boolean(l.isAddon) })),
+    lines: lines.map((l) => ({ ...l, qty: l.qty ?? 0, revenue: l.revenue ?? 0, gross: l.gross === null || l.gross === undefined ? null : kurus(Number(l.gross)), isAddon: Boolean(l.isAddon) })),
     days: daysByMonth(countedDates),
     received: daysByMonth(dates),
     dates,
@@ -136,7 +136,7 @@ export async function loadAsilposMonthSales(
       .filter((x) => !isHeld(x.branchId, x.date))
       .flatMap((x) => {
         const z = (x.z as { zTotal?: unknown } | null)?.zTotal;
-        return typeof z === "number" ? [{ date: x.date, branchId: x.branchId, lines: r2(byDay.get(tillDayKey(x.branchId, x.date)) ?? 0), z }] : [];
+        return typeof z === "number" ? [{ date: x.date, branchId: x.branchId, lines: kurus(byDay.get(tillDayKey(x.branchId, x.date)) ?? 0), z }] : [];
       }),
     held,
   };

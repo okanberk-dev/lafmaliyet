@@ -7,7 +7,7 @@
  * Saf modül; testleri tests/sube-ayrimi-alanlar-5.test.ts.
  */
 
-import { type ProductEconomics, statusFor } from "../calc/engine";
+import { priceEconomics, type ProductEconomics } from "../calc/engine";
 import type { Settings } from "../calc/types";
 import type { SiteMenuSlot } from "../site-menu/slot";
 
@@ -36,27 +36,13 @@ export function productBranchPrice(link: { siteMenuId: string; slot: SiteMenuSlo
 }
 
 /**
- * Aynı ürünün başka bir satış fiyatıyla ekonomisi (engine.ts priceProduct'ın fiyata bağlı kısmı): maliyet ve önerilen
- * fiyat aynı, net, komisyon, birim kâr, marj, maliyet oranı ve durum yeni fiyatla
+ * Aynı ürünün başka bir satış fiyatıyla ekonomisi (tek kaynak engine.ts › priceEconomics): maliyet ve önerilen fiyat aynı,
+ * net, komisyon, birim kâr, marj, maliyet oranı ve durum yeni fiyatla
  */
 export function economicsAtPrice<T extends Pick<ProductEconomics, "cost">>(
   e: T,
   price: number,
   st: Pick<Settings, "kdv" | "komisyon" | "kartOrani" | "hedefMaliyet">,
 ): T & Pick<ProductEconomics, "price" | "net" | "commission" | "totalCost" | "unitProfit" | "margin" | "costRatio" | "status"> {
-  const net = price / (1 + st.kdv);
-  const commission = price * st.komisyon * st.kartOrani;
-  const unitProfit = net - e.cost - commission;
-  const costRatio = net ? e.cost / net : 0;
-  return {
-    ...e,
-    price,
-    net,
-    commission,
-    totalCost: e.cost + commission,
-    unitProfit,
-    margin: net ? unitProfit / net : 0,
-    costRatio,
-    status: e.cost > 0 && !(net > 0) ? "Düşük kâr" : statusFor(e.cost, costRatio, st.hedefMaliyet),
-  };
+  return { ...e, price, ...priceEconomics(price, e.cost, st) };
 }

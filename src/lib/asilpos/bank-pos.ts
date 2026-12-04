@@ -5,6 +5,7 @@ import { longDateTR } from "@/lib/reminders";
 
 import type { BankPos } from "./day";
 import { TEL_KART_ALANI } from "./eski-adlar";
+import { kurus } from "../money";
 
 /**
  * Pavo – AsilPOS kart karşılaştırması (saf; şema src/lib/asilpos/day.ts bankPosSchema): gün sonu e-postası, kısa Pavo
@@ -32,14 +33,13 @@ export interface PavoView {
   acquirers: [string, string][];
 }
 
-const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Fark: AsilPOS'un gönderdiği, yoksa iki tutardan (Pavo − AsilPOS); biri eksikse null */
 export function pavoDiff(b: BankPos): number | null {
   if (b.diff !== null) return b.diff;
   const kart = b[TEL_KART_ALANI];
   if (b.pavoCard === null || kart === null) return null;
-  return round2(b.pavoCard - kart);
+  return kurus(b.pavoCard - kart);
 }
 
 /**
@@ -50,8 +50,8 @@ export function pavoDiff(b: BankPos): number | null {
  */
 export function pavoDay(b: BankPos): { count: number; sum: number; dayCard: number; diff: number } | null {
   if (!b.batches?.length || b.dayCard === undefined || b.dayCard === null || b.batches.some((x) => x.total === null)) return null;
-  const sum = round2(b.batches.reduce((a, x) => a + (x.total ?? 0), 0));
-  return { count: b.batches.length, sum, dayCard: b.dayCard, diff: round2(sum - b.dayCard) };
+  const sum = kurus(b.batches.reduce((a, x) => a + (x.total ?? 0), 0));
+  return { count: b.batches.length, sum, dayCard: b.dayCard, diff: kurus(sum - b.dayCard) };
 }
 
 export function pavoState(b: BankPos): PavoState {

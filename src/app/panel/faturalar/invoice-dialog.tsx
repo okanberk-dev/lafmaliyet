@@ -48,6 +48,7 @@ import {
   type InvoiceRow,
   type SupplierDefault,
 } from "./rules";
+import { kurus } from "@/lib/money";
 
 /** Boş değil ama sayı olarak okunamayan tutar */
 const badNumber = (t: string) => t.trim() !== "" && parseNumberTR(t) === null;
@@ -201,7 +202,7 @@ export function InvoiceDialog({
   const discount = parseNumberTR(f.discount) ?? 0;
   const net = amount - discount;
   const payable = parseNumberTR(f.payable);
-  const withVat = Math.round(net * (1 + Number(f.vatRate) / 100) * 100) / 100;
+  const withVat = kurus(net * (1 + Number(f.vatRate) / 100));
   /** Ödenecek boş bırakılırsa: net + seçili KDV (oran yanında görünür) */
   const payableToSave = payable ?? withVat;
   const bad = { amount: badNumber(f.amount), discount: badNumber(f.discount), payable: badNumber(f.payable) };

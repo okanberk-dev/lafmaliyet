@@ -19,6 +19,7 @@ import { money } from "./format";
 import { OKC_KNOWN_RATES, sameVat, type OkcVatLine } from "./okc-z";
 import { MAX_REPORT_PHOTOS } from "./photo-rules";
 import { dayLocativeTR, dayMonthTR, daysBetween, longDateTR, monthShortTR, todayTR } from "./reminders";
+import { kurus } from "./money";
 
 /**
  * Personelin kasa raporu istekleri (saf; docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; plan
@@ -278,7 +279,7 @@ export function proposalChanges(base: CashRevisionData, proposed: ProposedFields
 }
 
 /** Ertesi güne devir */
-const carryOf = (f: Pick<CashReportFields, "countedCash" | "handedOver">) => Math.round((f.countedCash - f.handedOver) * 100) / 100;
+const carryOf = (f: Pick<CashReportFields, "countedCash" | "handedOver">) => kurus(f.countedCash - f.handedOver);
 
 /**
  * Önerinin özeti (personelin bekleyen şeridi ve yöneticinin kartı): değişen satırlar ("Teslim edilen: 2.400 ₺ → 2.040 ₺"),

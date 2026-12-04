@@ -9,6 +9,23 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Ay sonu tahmini: hedef kâr, zil ve haftalık özet**
 - Ay sonu tahmini kartının başlığında yöneticiye "Hedef kâr" düğmesi var. Aylık kâr hedefinizi (KDV hariç) yazınca kart "Hedef kâr için kalan günlerde günde en az" ne kadar ciro gerektiğini gösterir; tempo yetiyorsa "Bu tempoyla hedefe ulaşılıyor" der. Tümü, Tuzla ve Marina'nın hedefi ayrı yazılır; her ay için aynıdır. "Hedefi kaldır" ile silinir. Muhasebeci hedef satırını görür, değiştiremez.
 - Ay böyle giderse zararla kapanacak gibiyse (ayın 7'sinden sonra) yöneticinin zilinde bir uyarı çıkar ve pazartesi gelen haftalık özete bir madde girer: ne kadar zarar beklendiği ve kalan günlerde günde en az ne kadar ciro gerektiği yazar.
+## 0.32.7 (4 Aralık 2026)
+
+**Nakit planı: kart komisyonu Gelir-gider'deki gibi**
+- Nakit planı satışlardan kart komisyonunu artık Gelir-gider'deki kuralla düşer: banka kartıyla ödenen kısım için şubenin POS oranı (Tuzla ve Marina %2), yemek kartı için hakedişten kesilen pay (en çok %6) ayrı. Önceden kart ve yemek kartının hepsi Ayarlar'daki tek oranla düşülüyordu. Tahmini gelen para biraz değişir; geçmiş aylar ve Gelir-gider değişmez. Satışlar notu hangi tutarın düşüldüğünü yazar.
+## 0.32.6 (4 Aralık 2026)
+
+**Satışlar: "maliyet eksik" uyarısı**
+- Bir ayda hiçbir satış satırı reçetesi olan bir ürüne bağlı değilse, eşleşmeyen satırların maliyeti tahmin edilemez ve 0 sayılır; brüt kâr olduğundan yüksek görünür. Artık bu durumda Satışlar ekranında, Genel bakış'ın uyarılarında ve Excel dosyasında "Satış maliyeti eksik" yazar. Rakamlar değişmez; bugüne kadarki aylarda bu durum yok.
+## 0.32.5 (4 Aralık 2026)
+
+**Satışlar, AsilPOS gün sonu ve ModPOS'ta kuruş yuvarlaması tek kurala bağlandı**
+- Satışlar ekranı, AsilPOS'tan gelen gün sonu ve ikram hesapları, ModPOS föyü ve karşılaştırması ve Claude bağlantısının cevaplarındaki tutarlar panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır. Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
+
+## 0.32.4 (4 Aralık 2026)
+
+**Kasa, tedarikçi hesabı ve harcamalarda kuruş yuvarlaması tek kurala bağlandı**
+- Kasa raporu, devir, kasadan çıkanlar, tedarikçi hesabı, faturalar ve nakit planındaki tutarlar artık panelin geri kalanıyla aynı kuralla kuruşa yuvarlanır (yarım kuruş sıfırdan uzağa). Kayıtlı hiçbir tutar değişmez; yalnız tam yarım kuruşa denk gelen nadir bir hesapta sonuç 1 kuruş farklı çıkabilir.
 
 ## 0.32.3 (4 Aralık 2026)
 

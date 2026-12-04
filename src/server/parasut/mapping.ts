@@ -11,7 +11,7 @@
 
 import { cleanTaxNumber, PLACEHOLDER_SUPPLIER_NAME, taxKey } from "@/app/panel/tedarikciler/logic";
 import { dateTR } from "@/lib/format";
-import { INVOICE_SOURCE_PHRASE } from "@/lib/import-labels";
+import { INVOICE_SOURCE_PHRASE, ESKI_AKTARIM_KAYNAGI } from "@/lib/import-labels";
 
 import { dec, indexIncluded, relMany, relOne, str, type Resource } from "./jsonapi";
 
@@ -627,7 +627,7 @@ export function gibNoClash<T extends ExistingInvoice>(d: Pick<BillDraft, "invoic
 
 /** gibNoClash'ın yeni kayda düşen notu */
 export function gibNoClashNote(e: Pick<ExistingInvoice, "supplier" | "date"> & { origin?: string }): string {
-  const kind = e.origin === "manual" || e.origin === "excel" ? INVOICE_SOURCE_PHRASE[e.origin] : "başka bir";
+  const kind = e.origin === "manual" || e.origin === ESKI_AKTARIM_KAYNAGI ? INVOICE_SOURCE_PHRASE[e.origin] : "başka bir";
   return `aynı numaralı ${kind} fatura var (${e.supplier}, ${dateTR(e.date)}); aynı faturaysa birini silin`;
 }
 
