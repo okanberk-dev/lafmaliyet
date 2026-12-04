@@ -1,0 +1,41 @@
+# Mantıksızlar
+
+Bu dosya, yapılması mantıksız ya da daha önce yapılanla çelişen işleri ve onların yerine ne yapıldığını tutar.
+Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir karşılığı varsa o yapılır ve 2. bölüme yazılır.
+
+## 1. Yapılmayanlar
+
+| İş | Neden mantıksız | Ne oldu | Tarih |
+| --- | --- | --- | --- |
+| Uzaktan'daki ikiz ekranında elle "Uygula"ya basmak | Notlu satırları da uygular ve bu gecenin otomatik onayını siler | Talimat bütün belgelerden silindi; otomatik uygulama beklenir, kalanlar ürün ürün düzeltilir | 4 Ara 2026 |
+| Bitmiş işleri yeniden yapmak (TK1, FA-2, çok şubeli dalga işi ve eski istekler tablosundaki işler) | Hepsi bitmişti ama listede "yapılacak" görünüyordu | Listeden silindi | 4 Ara 2026 |
+| Muhasebe paketi e-postasının gidip gitmediğini yoklamak | O e-posta muhasebeci erişimiyle birlikte kalktı | Silindi; paket panelden indirilir | 4 Ara 2026 |
+| Kasa sürümünü Vercel günlüğünden aramak | Panelin Yönetim konsolu kasa sürümünü artık doğrudan gösteriyor | Silindi; Konsol'dan bakılır | 4 Ara 2026 |
+| "Sitesi olmayan şube kurulmaz" kuralına uymak | O kuralın beklediği işler bitti | Kural silindi; sitesiz şube kurulabilir | 4 Ara 2026 |
+| Kaldırılmış bir aracı ("ModPOS adlarını geri al") kullanmak | Araç artık yok | Silindi | 4 Ara 2026 |
+| Yanıtı belli ya da süresi geçmiş soruları sahibe yeniden sormak (kasaları eski bir sürüme güncellemek, Tuzla geçiş günü, asistanın toplu işlemi, kasaların açık kalması gibi) | İşler bitmiş ya da kararlar verilmişti | Sorular silindi | 4 Ara 2026 |
+| Eski iş sırası tablosuna göre ilerlemek | Yeni sırayla çelişiyordu, çoğu bitmişti | Silindi; tek sıra KALANLAR.md §4 | 4 Ara 2026 |
+| Reçetesiz ürün sayısını belgeye yazmak | Belgelerde dört ayrı sayı vardı (6, 7, 15, 16) | Sayılar silindi; Ürünler › Reçete yok süzgeci esas | 4 Ara 2026 |
+
+## 2. Mantıksızdı, şöyle yapıldı
+
+| Ne mantıksızdı | Ne yapıldı | Tarih |
+| --- | --- | --- |
+| #363 bir düzeltmeydi ama sürümü özellik gibi artırıyordu (0.50.0) | Kurala göre 0.49.1 olacak; sonraki PR'lar özelliğe ya da düzeltmeye göre numaralanır | 4 Ara 2026 |
+| Devir sırası #362 → #363 → #364 → #366 idi; #363 inceleme düzeltmesine girdi | Ondan bağımsız olan #364 ve #366 önce birleştirildi | 4 Ara 2026 |
+| Kasa #291 "CI yeşil, birleşmeye hazır" görünüyordu | İnceleme, eski sürümlü kasalarda yanlış bir söz verdiğini buldu; olduğu gibi birleştirilmedi, önce düzeltiliyor | 4 Ara 2026 |
+| Sayaç eşiği belgelerde üç farklı değerdeydi | Tek eşik kaldı: sahibin son sözü, %95 | 4 Ara 2026 |
+| "Aynı anda en çok iki ajan" kuralı sahibin sonraki sözüyle çelişiyordu | Kural kaldırıldı; yerine "aynı dosyalara iki yazan düşmez" | 4 Ara 2026 |
+| Eski adları kaldıracak iş (L12) "en erken 4 Aralık" tarihine bağlıydı; asıl ön koşul kasaların sürümüydü | İş ikiye bölündü: birinci aşama şimdi, ikinci aşama iki kasa da yeni sürüme geçince | 4 Ara 2026 |
+| Muhasebeciye ait işler ve sorular listede duruyordu; erişim kaldırılmıştı | Silindi; kesinti sorusu sahibe taşındı, asistana dosya ekleme yalnız yöneticiye | 4 Ara 2026 |
+| Listede tanımı hiçbir yerde olmayan iş kodları vardı | Listeden çıkarıldı | 4 Ara 2026 |
+| Aynı işi dört ayrı defter tutuyordu | KALANLAR.md tek kalan-iş defteri oldu; öbürlerinin sadeleştirilmesi sırada | 4 Ara 2026 |
+| Durum e-postası kuralı Chrome bağlı değilken uygulanamıyordu | Kural kaldı; Chrome bağlı değilse e-posta atlanır ve günlüğe yazılır | 4 Ara 2026 |
+
+## 3. Aday (karar bekliyor)
+
+| Ne | Neden şüpheli | Öneri |
+| --- | --- | --- |
+| Her PR'ın YAPILACAKLAR.md ve DEVAM.md'ye de satır eklemesi | Aynı bilgi dört yerde tutuluyor, üst üste PR'larda çakışma çıkarıyor; kuralın kimden geldiği belli değil | PR'da yalnız sürüm notu ve ilgili belge; YAPILACAKLAR ve DEVAM arşive. Şimdilik kural sürüyor |
+| Vercel planı | Bir belge "ücretsiz plan, karar bekliyor", öbürü "ücretli plan" diyor | Ana oturum plan adına bakar, tek satır kalır |
+| Sitedeki e-Arşiv belgesinde muhasebeciye yöneltilmiş sorular | Muhasebeci erişimi kalktı ama bu sorular gerçek muhasebeciyle ilgili | Sahip isterse silinir; şimdilik kaldı |

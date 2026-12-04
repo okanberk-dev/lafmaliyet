@@ -24,7 +24,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Kalanlardan devam
 
 Kullanıcı "kalanlardan devam et" derse [KALANLAR.md](KALANLAR.md)'yi oku: güncel durum, açık PR'lar, sıradaki işler ve
-sahibin kuralları orada. Oturum bitmeden o dosyayı güncel duruma getir.
+sahibin kuralları orada. Oturum bitmeden o dosyayı güncel duruma getir. Mantıksız ya da yapılanla çelişen iş yapılmaz;
+[MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır.
 
 Commit iletisinde ve PR açıklamasında yapay zekâ izi olmaz (KALANLAR.md §2). "iz denetimi" işi bu kuralı CI'da denetler;
 kırmızıysa commit'i RiosenBeq kimliğiyle yeniden yazın ve PR açıklamasından satırı silin.
