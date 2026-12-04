@@ -1,6 +1,6 @@
 // Şube görünümü, gerçek Postgres'te (şube ayrımı D; docs/SUBE.md › Şube ayrımı): kişinin tercihi `users.branch_view`'a
 // yalnız kendi satırına anahtar anahtar yazılır, istekte okunur ve alanın okuma kapsamını (`areaScope`) belirler.
-// Yönetici ve muhasebeci yazar; müdür, şubesine kilitli ve şubesiz personel reddedilir. Müdürün ve kilitli personelin
+// Yönetici yazar (muhasebeci 4 Aralık 2026'da kaldırıldı, oturumu yok); müdür, şubesine kilitli ve şubesiz personel reddedilir. Müdürün ve kilitli personelin
 // her alanı veritabanında "firma" yazsa da yalnız şubesidir; müdürün kilidi okumada da durur. Oturum gerçek
 // src/server/auth/dal.ts'le, çerezler ve istek başlıkları taklit edilerek (tests/roller-db.test.ts gibi). Vergi'nin alanı
 // yok (sahibin kararı 27 Kasım 2026: vergi şubeye bölünmez): eski sürümün yazdığı `vergi` anahtarı okunmaz, yazılamaz.
@@ -190,22 +190,11 @@ describe("şube görünümü: veritabanında", { skip: !SERVER_URL && "SUBE_GORU
     assert.deepEqual(await stored("ali"), {});
   });
 
-  test("muhasebeci: kendi ekranlarının alanını yazar, varsayılanı tasarımdaki gibi; açamadığı ekranın alanı reddedilir", async () => {
+  test("muhasebeci (4 Aralık 2026'da kaldırıldı): oturumu yok, tercih yazamaz; satırı değişmez", async () => {
     await signIn("zeynep");
     asAction();
-    assert.equal(await scope.currentBranchView("odemeler"), "sube");
-    // Şube ayrımı 2 (2 Aralık 2026): muhasebecinin varsayılanı da "Yalnız not"
-    assert.equal(await scope.currentBranchView("ortak_gider"), "sube", "Yalnız not");
-    assert.deepEqual(await action.saveBranchView({ area: "ortak_gider", mode: "firma" }), { ok: true, data: { prefs: { ortak_gider: "firma" } } });
-    assert.equal(await scope.currentBranchView("ortak_gider"), "firma", "Tutarla göster");
-    assert.deepEqual(await action.saveBranchView({ area: "ortak_gider", mode: "sube" }), { ok: true, data: { prefs: { ortak_gider: "sube" } } });
-    assert.equal(await scope.currentBranchView("ortak_gider"), "sube");
-    assert.deepEqual(await action.saveBranchView({ area: "tutarlilik", mode: "sube" }), { ok: false, error: "Bu ekran hesabınızda yok" });
-    // Vergi'nin alanı yok: muhasebeci de yazamaz (vergi her kipte firmanın)
-    assert.equal((await action.saveBranchView({ area: "vergi", mode: "sube" })).ok, false);
-    // Toplu düğme yalnız kartındaki alanları yazar
-    await action.saveBranchView({ all: "firma" });
-    assert.deepEqual(await stored("zeynep"), { ortak_gider: "firma" });
+    await assert.rejects(action.saveBranchView({ area: "ortak_gider", mode: "firma" }), (e: { to?: string }) => !!e.to?.startsWith("/giris"));
+    assert.deepEqual(await stored("zeynep"), {});
   });
 
   test("müdür: eylem reddeder; veritabanında firma yazsa da her alan şubesi, okuma da şubesine daralır", async () => {

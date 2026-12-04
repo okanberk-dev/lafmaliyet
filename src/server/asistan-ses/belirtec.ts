@@ -51,7 +51,7 @@ const yukSemasi = z
   .object({
     v: z.literal(BELIRTEC_SURUMU),
     uid: z.number().int().positive(),
-    rol: z.enum(["admin", "manager", "staff", "accountant"]),
+    rol: z.enum(["admin", "manager", "staff"]),
     sv: z.number().int().min(0),
     kapsam: z.union([z.literal(ALL_BRANCHES), z.array(z.string().min(1).max(64)).min(1).max(50)]),
     kanal: z.enum(["sesli", "yazili"]),

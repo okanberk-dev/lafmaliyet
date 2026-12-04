@@ -49,8 +49,8 @@ export interface ViewAreaDef {
   modes: Record<ViewMode, string>;
   /** Şube kipinde de firmanın kalan (çipte ve kartta ayrı satır); yoksa null */
   firmOnly: string | null;
-  /** Varsayılan kip: yönetici (müdür ve personelde de bu, ama onlar kilitli) ve muhasebeci */
-  defaults: { admin: ViewMode; accountant: ViewMode };
+  /** Varsayılan kip: yönetici (müdür ve personelde de bu, ama onlar kilitli) */
+  defaults: { admin: ViewMode };
   /** Alanın ekranları (çipin çizildiği sayfalar). Rol bunlardan birini açabiliyorsa Hesabım'daki kartında satırı çıkar */
   screens: readonly string[];
 }
@@ -63,7 +63,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     help: "Yalnız şube: şubenin ödemeleri ve şubeye seçilmiş faturaları; Bugün, zil, Genel bakış ve e-posta da. İşletme geneli ödemeler ve faturalar İşletme geneli kayıtlar alanına göre (varsayılan: yalnız not).",
     modes: SUBE_FIRMA,
     firmOnly: "Faturasız cari borç ve dağıtılmamış ödeme her görünümde firmanın (İşletme geneli bölümünde)",
-    defaults: { admin: "sube", accountant: "sube" },
+    defaults: { admin: "sube" },
     screens: ["/panel/hatirlaticilar"],
   },
   nakit: {
@@ -71,7 +71,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     help: "Yalnız şube: şubenin nakit akışı (satış tahmini, kasa devri, ödemeleri, faturaları, maaşları, sabit giderleri); işletme geneli ödemeler İşletme geneli kayıtlar alanına göre (varsayılan: tek satır not, tutar ve ad yok). Vergi ve SGK ödemeleri firma geneli: Tümü'de görünür.",
     modes: SUBE_FIRMA,
     firmOnly: "Açılış bakiyesi, vergi ve SGK ödemeleri her görünümde firmanın",
-    defaults: { admin: "sube", accountant: "sube" },
+    defaults: { admin: "sube" },
     screens: ["/panel/hatirlaticilar/nakit"],
   },
   tutarlilik: {
@@ -79,7 +79,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     help: "Yalnız şube: şubenin satışı ve Z'si, reçete kullanımı, sayımı ve zayisi; alım yalnız şubeye seçilmiş faturalardan.",
     modes: SUBE_FIRMA,
     firmOnly: "Bulgular firmanın (şube sütunu yok): şube görünümünde yalnız sayısı, liste Tümü'de",
-    defaults: { admin: "sube", accountant: "sube" },
+    defaults: { admin: "sube" },
     screens: ["/panel/tutarlilik"],
   },
   tedarikciler: {
@@ -87,7 +87,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     help: "Yalnız şube: şubenin faturaları, onlara yapılan ödemeler ve şubenin kasasından ödemeler; işletme geneli faturalar ve faturasız borç İşletme geneli kayıtlar alanına göre (varsayılan: yalnız sayı).",
     modes: SUBE_FIRMA,
     firmOnly: null,
-    defaults: { admin: "sube", accountant: "sube" },
+    defaults: { admin: "sube" },
     screens: ["/panel/tedarikciler", "/panel/tedarikciler/[cari]"],
   },
   stok_degeri: {
@@ -95,7 +95,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     help: "Yalnız şube: şubeye seçilmiş faturalardaki partilerle (işletme geneli faturalar İşletme geneli kayıtlar alanına göre); sayım tutarı, Ayarlar önizlemesi ve dışa aktarımın Stok sayfası.",
     modes: SUBE_FIRMA,
     firmOnly: null,
-    defaults: { admin: "sube", accountant: "sube" },
+    defaults: { admin: "sube" },
     screens: ["/panel/sayim"],
   },
   komisyon: {
@@ -103,7 +103,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     help: "Yalnız şube: şubenin payı ana görünüm; firmanın raporu İşletme geneli kayıtlar alanına göre (varsayılan: yalnız not); Bugün'ün Hakedişler satırı da.",
     modes: SUBE_FIRMA,
     firmOnly: null,
-    defaults: { admin: "sube", accountant: "sube" },
+    defaults: { admin: "sube" },
     screens: ["/panel/komisyonlar"],
   },
   karsilastirma: {
@@ -111,7 +111,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     help: "Şube karşılaştırma, İşçilik / ciro ve Bugün'ün Şubelerde gün kartı: yalnız seçili şube ya da bütün şubeler yan yana.",
     modes: { sube: "Yalnız seçili şube", firma: "Yan yana" },
     firmOnly: null,
-    defaults: { admin: "sube", accountant: "sube" },
+    defaults: { admin: "sube" },
     screens: ["/panel/raporlar", "/panel/raporlar/iscilik"],
   },
   ortak_gider: {
@@ -119,7 +119,7 @@ export const VIEW_AREAS: Record<ViewArea, ViewAreaDef> = {
     help: "Yalnız not: işletme geneli kayıtlar (şubesi boş ödeme, fatura, harcama, sabit gider ve yatırım) bu şubenin listesine, toplamına ve sayısına girmez, Ödemeler, Faturalar, Tedarikçiler, Nakit planı, Gelir-gider ve Genel bakış'ta tek satır not olur (Tümü'de görünür; tutar ve ad yazılmaz). Tutarla göster: işletme geneli kayıtlar şubenin ekranında kendi satırında, İşletme geneli payı (bilgi) satırı ve tutarlarıyla. Şubenin kârı iki kipte aynı.",
     modes: { sube: "Yalnız not", firma: "Tutarla göster" },
     firmOnly: null,
-    defaults: { admin: "sube", accountant: "sube" },
+    defaults: { admin: "sube" },
     screens: ["/panel/gelir-gider", "/panel/harcamalar", "/panel/giderler", "/panel/faturalar"],
   },
 };
@@ -147,10 +147,9 @@ export function parseBranchView(raw: unknown): BranchViewPrefs {
   return out;
 }
 
-/** Rolün varsayılan kipi (müdür ve personel yöneticininkini alır; onlar zaten kilitli ya da para ekranı görmez) */
-export function defaultView(area: ViewArea, role: Role): ViewMode {
-  const d = VIEW_AREAS[area].defaults;
-  return role === "accountant" ? d.accountant : d.admin;
+/** Alanın varsayılan kipi (yöneticinin; müdür ve personel de bunu alır, onlar zaten kilitli ya da para ekranı görmez) */
+export function defaultView(area: ViewArea): ViewMode {
+  return VIEW_AREAS[area].defaults.admin;
 }
 
 /**
@@ -160,8 +159,8 @@ export function defaultView(area: ViewArea, role: Role): ViewMode {
  */
 export function effectiveView(area: ViewArea, role: Role, locked: boolean, prefs: BranchViewPrefs): ViewMode {
   if (locked) return "sube";
-  if (!can(role, "sube.tumu")) return defaultView(area, role);
-  return prefs[area] ?? defaultView(area, role);
+  if (!can(role, "sube.tumu")) return defaultView(area);
+  return prefs[area] ?? defaultView(area);
 }
 
 /** Okumanın kapsamı: firma kipinde "Tümü", şube kipinde seçim (src/server/branch-scope.ts › areaScope) */
@@ -170,8 +169,8 @@ export function viewScope(scope: BranchScope, mode: ViewMode): BranchScope {
 }
 
 /**
- * Hesabım'daki kartta rolün satırları: bütün şubeleri gören rolde, açabildiği ekranları olan alanlar (muhasebeci:
- * İşletme geneli giderler). Öteki roller boş
+ * Hesabım'daki kartta rolün satırları: bütün şubeleri gören rolde (yönetici), açabildiği ekranları olan alanlar. Öteki
+ * roller boş
  */
 export function viewAreasFor(role: Role): ViewArea[] {
   if (!can(role, "sube.tumu")) return [];
@@ -363,8 +362,8 @@ export const ALWAYS_COMPANY_WIDE: readonly { title: string; reason: string }[] =
   { title: "Silme engelleri", reason: "Bütünlük denetimidir, hiçbir ekranda veri olarak görünmez." },
   { title: "Tükendi, uygulama siparişleri, masa çağrıları", reason: "Site şubeyi göndermiyor; site değişene kadar “Bütün şubeler” yazar." },
   {
-    title: "Firmaya giden sabah ve haftalık e-postası, aylık muhasebeci paketi e-postası",
-    reason: "Alıcı firmanın kendisi; şubeye bağlı alıcı kendi şubesinin e-postasını alır, paketin elle indirmesi seçili şubenin.",
+    title: "Firmaya giden sabah ve haftalık e-postası",
+    reason: "Alıcı firmanın kendisi; şubeye bağlı alıcı kendi şubesinin e-postasını alır. Muhasebe paketinin indirmesi seçili şubenin.",
   },
   { title: "Tutarlılık bulguları ve elle yazılan alım miktarları", reason: "Henüz şubeleri yok; şube seçiliyken yalnız sayısı yazılır (“N bulgu · Tümü'de”), liste Tümü'de." },
 ];
@@ -413,12 +412,6 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
       "src/server/notify/digest.ts#runReminderDigest; src/server/actions/reminders.ts#previewDigest; src/server/weekly/collect.ts#collectWeekly; src/server/data/commission.ts#loadCommissionDigest",
     kind: "yalniz-firma",
     reason: "Sabah ve haftalık e-postası işletmenin tamamı için kurulur; şubeye bağlı alıcı kendi şubesinin grubunu alır",
-  },
-  {
-    id: "muhasebe.paket-eposta",
-    where: "src/server/muhasebe/paket.ts#sendAccountingPackage",
-    kind: "yalniz-firma",
-    reason: "Aylık muhasebeci paketi e-postası firmanın (alıcı muhasebe şirketi); elle indirme şube seçiliyken şubenin paketi",
   },
   // Bütünlük ve ortak veri
   { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },

@@ -11,7 +11,7 @@ import { ASIL_EPOSTA_SABIT, asilAdresRet, isAnaAdminEmail } from "@/lib/asil-yon
 import { needsTwoFactorSetup, twoFactorSetupHref } from "@/lib/admin-security";
 import { PROFILE_LIST_REFUSAL, PROFILE_OWN_LIST_REFUSAL } from "@/lib/notify-recipients";
 import type { Role } from "@/lib/constants";
-import { canOpen, homeFor } from "@/lib/roles";
+import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
 import { WRONG_PASSWORD } from "@/lib/step-up";
 import { openPendingSecret, pendingSecret, SETUP_EXPIRED, SETUP_MAX, SETUP_STOPPED } from "@/lib/two-factor-setup";
 import { hashPassword, passwordProblem, verifyPassword } from "@/server/auth/password";
@@ -76,7 +76,7 @@ async function completeLogin(user: typeof s.users.$inferSelect, next: string | u
   // Uyarı girişi bozmaz (noteNewDevice hata fırlatmamaya çalışır; yine de)
   if (fresh) await noteNewDevice(user, await headers()).catch((e: unknown) => console.error("[giriş] yeni cihaz uyarısı", e));
   const target = safeNext(next, user.role);
-  // İki adımlısı kapalı yönetici, müdür ya da muhasebeci panel yerine kurulum ekranına (yalnız ADMIN_2FA_REQUIRED=1 iken zorunlu)
+  // İki adımlısı kapalı yönetici ya da müdür panel yerine kurulum ekranına (yalnız ADMIN_2FA_REQUIRED=1 iken zorunlu)
   redirect(needsTwoFactorSetup(user) ? twoFactorSetupHref(target) : target);
 }
 
@@ -115,8 +115,9 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   // Her deneme IP'nin payından düşer (bilinen cihazınki de); doğru parola geri verir
   if (!loginIp.hit(ip)) return fail(TOO_MANY);
 
-  // Kayıtsız ya da pasif: parola yine bir özetle denenir, kilit bellekte tutulur (kayıtlı hesapla aynı kural)
-  if (!user || !user.active) {
+  // Kayıtsız, pasif ya da rolü kaldırılmış (muhasebeci; src/lib/roles.ts › RETIRED_ROLES): parola yine bir özetle denenir,
+  // kilit bellekte tutulur (kayıtlı hesapla aynı kural); yanıt kayıtsız e-postanınkiyle aynı
+  if (!user || !user.active || isRetiredRole(user.role)) {
     const g = await ghostAttempt(email, password);
     if (g.undoIp) loginIp.undo(ip);
     return fail(g.error);
@@ -164,7 +165,7 @@ export async function verifyLoginCodeAction(_prev: TotpState, formData: FormData
 
   const db = getDb();
   const [user] = await db.select().from(s.users).where(eq(s.users.id, Number(pending.sub))).limit(1);
-  if (!user || !user.active || !user.totpEnabled || !user.totpSecret || user.sessionVersion !== pending.sv) {
+  if (!user || !user.active || isRetiredRole(user.role) || !user.totpEnabled || !user.totpSecret || user.sessionVersion !== pending.sv) {
     await clearPending();
     return { error: "Oturum açılamadı, yeniden giriş yapın.", expired: true };
   }
@@ -282,11 +283,10 @@ export async function updateProfile(input: z.input<typeof profileSchema>) {
       .where(and(eq(s.users.email, data.email), ne(s.users.id, me.id)));
     // Personele "listede" ile "başka hesapta" aynı metin (PROFILE_LIST_REFUSAL): adres deneyerek liste öğrenilmesin
     if (n > 0) throw new UserError(me.role === "admin" ? "Bu e-posta başka bir kullanıcıda kayıtlı" : PROFILE_LIST_REFUSAL);
-    // Personel ve müdür giriş e-postasını kasa raporu alıcılarındaki, sabah e-postasının bildirim adreslerindeki ya da
-    // muhasebeci paketinin alıcılarındaki bir adrese çeviremez (E-52): gönderim bu hesabın adresini düşürür, e-posta
-    // sahibine uyarısız gitmezdi. Kendi adresi bir listedeyken de değiştiremez (E-53): gönderim adresi hesaba bakarak
-    // düşürür, hesabı kalmayan eski adres yeniden kasa ve sabah e-postasını ya da bütün şubelerin paketini alır, zil
-    // susardı. Yönetici listeyi düzeltir
+    // Personel ve müdür giriş e-postasını kasa raporu alıcılarındaki ya da sabah e-postasının bildirim adreslerindeki
+    // bir adrese çeviremez (E-52): gönderim bu hesabın adresini düşürür, e-posta sahibine uyarısız gitmezdi. Kendi adresi
+    // bir listedeyken de değiştiremez (E-53): gönderim adresi hesaba bakarak düşürür, hesabı kalmayan eski adres yeniden
+    // kasa ve sabah e-postasını alır, zil susardı. Yönetici listeyi düzeltir
     if (me.role !== "admin" && data.email !== u.email) {
       if ((await listsWithEmail(u.email)).length) throw new UserError(PROFILE_OWN_LIST_REFUSAL);
       if ((await listsWithEmail(data.email)).length) throw new UserError(PROFILE_LIST_REFUSAL);
@@ -340,7 +340,7 @@ async function dropPendingSecret(userId: number, sealed?: string) {
  */
 export async function beginTotpSetup(password: string) {
   return attempt(async () => {
-    // Kurulum ekranından da (iki adımlısı olmayan yönetici, müdür ya da muhasebeci; src/lib/admin-security.ts) çağrılır
+    // Kurulum ekranından da (iki adımlısı olmayan yönetici ya da müdür; src/lib/admin-security.ts) çağrılır
     const me = await requireSignedIn();
     const u = await requirePassword(me, password, "Hesabım");
     if (u.totpEnabled) throw new UserError("İki adımlı doğrulama zaten açık");

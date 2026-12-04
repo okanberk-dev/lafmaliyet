@@ -841,6 +841,13 @@
       "when": 1796361462734,
       "tag": "0119_stok_transfer_fatura",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796393003301,
+      "tag": "0120_muhasebeci_kaldir",
+      "breakpoints": true
     }
   ]
 }

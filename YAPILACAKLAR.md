@@ -6,6 +6,12 @@ Etiketler:
 - **L9 P9-temizlik-a** (4 Aralık; dal `l9-temizlik-a`; 0.50.0): sabah e-postasının boş `forecast` yuvası ve haftalık özetin ölü
   `forecastLine`'ı kaldırıldı; çok şubeli alıcı grubunda personel belgeleri kutusu artık birleşir (`mergeGroupExtras`). S27-sade
   kullanım ölçümü ve sahibin onayını bekliyor. [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
+- **Muhasebeci erişimi kaldırıldı** (4 Aralık; dal `muhasebeci-kaldir`; 0.49.0; göç 0120 yalnız veri): sahibin kararı "Sistemi
+  muhasebeciye vermek istemiyorum". Rol verilemez, oturumu ve girişi yok, var olan hesaplar pasif (silinmedi); Muhasebe ekranı,
+  menüsü, asistan seçeneği, muhasebe paketi e-postası (alıcılar, ay kapanınca gönderim, Şimdi gönder, günlük işin adımı) kalktı;
+  paket indirmesi Ayarlar › Muhasebe paketi'nde. [docs/ROLLER.md](docs/ROLLER.md) › Muhasebeci rolü kaldırıldı. Kasada rol yok (kasa
+  PR'ı yok). Kalan küçük: ekranlardaki salt okunur dallar (`isReadOnly`, bileşenlerin `readOnly` özelliği) bugün hiçbir oturumda
+  açılmıyor; istenirse ayrı bir sadeleştirme PR'ında silinir.
 - **P5-Ş1: başka şubeye eklerken fiyat şube satırına** (4 Aralık; dal `p5-s1-sube-fiyati`, `kasa-guncelleme-kucukler`'in üstünde; 0.48.0):
   bağsız ürün başka şubede satılırken bir şubeye eklenince o şubenin bugünkü fiyatı aynı işlemde kendi satırına (`sale_item_branch_prices`,
   panel, Kim "(şubeye eklenirken)"; fiyat değişmez, taban değişince şube kalır). Bağlı üründe P10 kuralı + Sabitleme (siteye yazım

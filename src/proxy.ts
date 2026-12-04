@@ -48,8 +48,8 @@ export async function proxy(request: NextRequest) {
 
   if (!canOpen(session.role, pathname)) {
     const home = new URL(homeFor(session.role), request.url);
-    // Kaldırılan ekranın notu (?kaldirildi=vergi) rolün ana ekranına taşınır: muhasebeci Genel bakış'ı açamaz, not
-    // Muhasebe'de çıkar
+    // Kaldırılan ekranın notu (?kaldirildi=vergi) rolün ana ekranına taşınır: Genel bakış'ı açamayan rolde not ana
+    // ekranında çıkar
     const removed = request.nextUrl.searchParams.get(REMOVED_PARAM);
     if (removed) home.searchParams.set(REMOVED_PARAM, removed);
     return NextResponse.redirect(home);

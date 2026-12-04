@@ -6,7 +6,7 @@
  * src/server/auth/dal.ts (requireUser / requireSignedIn), giriş src/server/actions/auth.ts, uyarının gönderimi
  * src/server/auth/new-device.ts. Testler: tests/yonetici-guvenlik.test.ts.
  *
- * - Zorunluluk (varsayılan kapalı; ADMIN_2FA_REQUIRED=1 açar): iki adımlısı kapalı yönetici, müdür ya da muhasebeci
+ * - Zorunluluk (varsayılan kapalı; ADMIN_2FA_REQUIRED=1 açar): iki adımlısı kapalı yönetici ya da müdür
  *   (TWO_FACTOR_ROLES) girişten sonra panel yerine kurulum ekranına (TWO_FACTOR_SETUP_PATH) gider; kurana kadar panelin
  *   hiçbir ekranı, eylemi ve veri ucu açılmaz. Personelde her zaman isteğe bağlı. Kilitlenme olmasın: kurulum o ekranda
  *   hemen yapılır; zorunluluk açıkken acil durumda ADMIN_2FA_OPTIONAL=1 onu kapatır.
@@ -20,7 +20,7 @@ import { TWO_FACTOR_ROLES } from "./roles";
 /** İki adımlı kurulum ekranı (panelin dışında: kabuk, zil ve canlı veri yüklenmez) */
 export const TWO_FACTOR_SETUP_PATH = "/giris/iki-adim";
 
-/** Yönetici, müdür ve muhasebeci hesaplarında iki adımlıyı zorunlu yapan ortam değişkeni (yoksa herkeste isteğe bağlı) */
+/** Yönetici ve müdür hesaplarında iki adımlıyı zorunlu yapan ortam değişkeni (yoksa herkeste isteğe bağlı) */
 export const ADMIN_2FA_REQUIRED_ENV = "ADMIN_2FA_REQUIRED";
 
 /** Zorunluluğu kapatan ortam değişkeni (acil durum: telefon kayboldu, kurtarma kodu yok, başka yönetici yok) */
@@ -35,7 +35,7 @@ export function adminTwoFactorRequired(env: Readonly<Record<string, string | und
 }
 
 /**
- * Bu rolde iki adımlı zorunlu mu (rakam gören rol: yönetici, müdür, muhasebeci; src/lib/roles.ts › TWO_FACTOR_ROLES; ve
+ * Bu rolde iki adımlı zorunlu mu (rakam gören rol: yönetici, müdür; src/lib/roles.ts › TWO_FACTOR_ROLES; ve
  * zorunluluk açık); Hesabım ve Kullanıcılar metinleri buna göre. Personel ortak tablette sırayla girer: isteğe bağlı.
  */
 export function twoFactorRequiredFor(role: string, required: boolean = adminTwoFactorRequired()): boolean {
@@ -52,13 +52,13 @@ export function needsTwoFactorSetup(u: { role: string; totpEnabled: boolean }, r
  * üç rolde kurmadan panel yok, personelde hiç zorunlu değil
  */
 export const TWO_FACTOR_RULE_TEXT =
-  "İki adımlı doğrulama isteğe bağlıdır (Hesabım'dan açılır). Zorunluluk açıksa (ADMIN_2FA_REQUIRED=1) yönetici, müdür ve muhasebeci kurmadan paneli kullanamaz; personelde her zaman isteğe bağlıdır.";
+  "İki adımlı doğrulama isteğe bağlıdır (Hesabım'dan açılır). Zorunluluk açıksa (ADMIN_2FA_REQUIRED=1) yönetici ve müdür kurmadan paneli kullanamaz; personelde her zaman isteğe bağlıdır.";
 
 /** Hesabım › İki adımlı doğrulama kartının ilk sözcükleri (`required`: bu hesabın rolünde zorunlu, twoFactorRequiredFor) */
 export const twoFactorCardNote = (required: boolean) => (required ? "Bu hesapta zorunlu" : "İsteğe bağlı");
 
 /** Kurulum ekranının açıklaması (yalnız zorunluluk açıkken görünür) */
-export const ADMIN_2FA_REQUIRED_TEXT = "Yönetici, müdür ve muhasebeci hesaplarında iki adımlı doğrulama zorunludur. Kurulum bitince panel açılır.";
+export const ADMIN_2FA_REQUIRED_TEXT = "Yönetici ve müdür hesaplarında iki adımlı doğrulama zorunludur. Kurulum bitince panel açılır.";
 
 /**
  * Kullanıcılar › Güvenlik › İki adımlıyı sıfırla (telefonunu kaybeden kişi): `required` hedefin rolünde zorunluysa kişi
@@ -67,19 +67,19 @@ export const ADMIN_2FA_REQUIRED_TEXT = "Yönetici, müdür ve muhasebeci hesapla
  */
 export function twoFactorResetText(required: boolean): string {
   return required
-    ? "Telefonunu kaybeden yönetici, müdür ya da muhasebeci için. Girişte parolanın ardından kurulum ekranı açılır: yeni telefonuyla hemen yeniden kurar, kurana kadar paneli kullanamaz."
+    ? "Telefonunu kaybeden yönetici ya da müdür için. Girişte parolanın ardından kurulum ekranı açılır: yeni telefonuyla hemen yeniden kurar, kurana kadar paneli kullanamaz."
     : "Telefonunu kaybeden kullanıcı için. Girişte yalnızca parola istenir; kişi Hesabım'dan yeniden kurabilir.";
 }
 
 /**
- * Sıfırlama penceresinin metni hedefin rolüne göre: zorunluluk açıkken yönetici, müdür ve muhasebeci kurulum ekranına
+ * Sıfırlama penceresinin metni hedefin rolüne göre: zorunluluk açıkken yönetici ve müdür kurulum ekranına
  * gider; personel (ya da zorunluluk kapalıyken herkes) yalnız parolayla girer
  */
 export const twoFactorResetTextFor = (role: string, required: boolean) => twoFactorResetText(twoFactorRequiredFor(role, required));
 
-/** Hesabım'da kapatma penceresinin uyarısı (bu hesabın rolünde zorunluyken: yönetici, müdür, muhasebeci) */
+/** Hesabım'da kapatma penceresinin uyarısı (bu hesabın rolünde zorunluyken: yönetici, müdür) */
 export const ADMIN_2FA_DISABLE_NOTE =
-  "Yönetici, müdür ve muhasebeci hesaplarında iki adımlı doğrulama zorunludur: kapatınca panel yerine kurulum ekranı açılır, yeniden kurana kadar paneli kullanamazsınız (telefon değiştirirken böyle yapılır).";
+  "Yönetici ve müdür hesaplarında iki adımlı doğrulama zorunludur: kapatınca panel yerine kurulum ekranı açılır, yeniden kurana kadar paneli kullanamazsınız (telefon değiştirirken böyle yapılır).";
 
 /**
  * Kurulumdan sonra gidilecek adres: yalnız panel içi ya da Claude bağlantısının onay ekranı (girişin `safeNext`'inden
@@ -102,7 +102,7 @@ export const NEW_DEVICE_ACTION = "Yeni cihazdan giriş";
 export const NEW_DEVICE_BELL_DAYS = 7;
 
 /**
- * Yeni cihaz uyarısı bu hesaba gider mi: rakam gören üç rol (yönetici, müdür, muhasebeci; TWO_FACTOR_ROLES), iki adımlı
+ * Yeni cihaz uyarısı bu hesaba gider mi: rakam gören iki rol (yönetici, müdür; TWO_FACTOR_ROLES), iki adımlı
  * zorunluluğundan bağımsız (ADMIN_2FA_REQUIRED olsun olmasın). İstek yönetici hesapları içindi; personel ortak tablette
  * sırayla giriş yapar, her biri o tablette ilk girişinde uyarı alırdı.
  */

@@ -6,11 +6,10 @@ import { can, type Capability } from "@/lib/roles";
  * testler doğrudan okur. İzin ayrı bir tabloda değil, panelin yetenek tablosundadır (src/lib/roles.ts › can): her araç
  * bir yeteneğe bağlanır, rolün o yeteneği yoksa araç 403. Tabloda olmayan araç yoktur (uç 404 döner).
  *
- * - Kasa rakamları (bugünün dışında): "kasa.rakam" (yönetici, müdür kendi şubesi, muhasebeci).
- * - Bugün ekranı ve zil: "rapor.sube" / "onay" (yönetici, müdür kendi şubesi). Muhasebeci Bugün ekranını açamaz
- *   (src/lib/roles.ts ekran tablosu), bu yüzden planın "Bugün" satırından ayrılır.
+ * - Kasa rakamları (bugünün dışında): "kasa.rakam" (yönetici, müdür kendi şubesi).
+ * - Bugün ekranı ve zil: "rapor.sube" / "onay" (yönetici, müdür kendi şubesi).
  * - Stok, menü, vardiya: "isletme.yonet" (yönetici, müdür kendi şubesi).
- * - Gelir-gider özeti ve arama: "muhasebe.oku" (yönetici, muhasebeci).
+ * - Gelir-gider özeti ve arama: "muhasebe.oku" (yalnız yönetici).
  * - Ürün kârlılığı, zam etkisi (maliyet), AsilPOS bağlantısı (Ayarlar kartı): "yonetim" (yalnız yönetici).
  * - Personel (staff): hiçbir yetenek burada personele açık değil; asistan personelde kapalı.
  * - Maaş, kişisel ücret, PIN ve fiyat yazma aracı listede yok (ASLA_VERILMEYEN; testle kilitli). Tek yazma aracı

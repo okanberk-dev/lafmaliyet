@@ -107,11 +107,12 @@ test("ayar: PEL-1'in eski { enabled } kaydı okunur; eksik, bilinmeyen ve bozuk 
   });
   assert.deepEqual(bozuk, { ...VARSAYILAN_ASISTAN_SES_AYARI, roller: ["manager"] }, "personel ve tanınmayan rol düşer; bilinmeyen alan alınmaz");
   assert.deepEqual(asistanSesAyariOf({ roller: ["staff"] }).roller, ["admin"], "yalnız personel seçilmişse varsayılan");
+  // Kayıtlı ayarda kalan muhasebeci (rol 4 Aralık 2026'da kaldırıldı) okunurken düşer
   assert.deepEqual(asistanSesAyariOf({ enabled: true, deneme: false, denemeSubesi: "dogu", roller: ["admin", "accountant"], gunlukSinir: 25, mikrofon: true, binKrediUsd: 0.22, isletmeAdi: "  Örnek   Kafe " }), {
     enabled: true,
     deneme: false,
     denemeSubesi: "dogu",
-    roller: ["admin", "accountant"],
+    roller: ["admin"],
     gunlukSinir: 25,
     mikrofon: true,
     binKrediUsd: 0.22,
@@ -123,7 +124,7 @@ test("ayar: rol izni ve deneme kapsamı (oturum ucu ve kapı aynı kural); perso
   for (const rol of ["admin", "manager", "accountant", "staff"] as Role[]) {
     assert.equal(asistanRoluIzinli(DENEME, rol), rol === "admin", `deneme ${rol}`);
     assert.equal(asistanRoluIzinli(ROLLU, rol), rol === "admin" || rol === "manager", `rollü ${rol}`);
-    assert.equal(asistanRoluIzinli({ ...ROLLU, roller: ["admin", "manager", "accountant", "staff" as "admin"] }, rol), rol !== "staff", `personel listeye girse de ${rol}`);
+    assert.equal(asistanRoluIzinli({ ...ROLLU, roller: ["admin", "manager", "accountant" as "admin", "staff" as "admin"] }, rol), rol === "admin" || rol === "manager", `personel ya da kaldırılan muhasebeci listeye girse de ${rol}`);
   }
   assert.equal(asistanRoluIzinli(DENEME, null), false);
   assert.equal(denemeKapsamindaMi(DENEME, ["dogu"]), true);
@@ -222,7 +223,7 @@ test("oturum ucu: başka köken 403, panel oturumu yok 401, pasif kişi 403", as
 });
 
 test("oturum ucu: personel hiçbir koşulda oturum alamaz (deneme açık ya da kapalı, listede olsa bile)", async () => {
-  const ayarlar: AsistanSesAyari[] = [DENEME, ROLLU, { ...ROLLU, roller: ["admin", "manager", "accountant", "staff" as "admin"] }];
+  const ayarlar: AsistanSesAyari[] = [DENEME, ROLLU, { ...ROLLU, roller: ["admin", "manager", "staff" as "admin"] }];
   for (const ayar of ayarlar) {
     const w = oturumDunyasi({}, 4, ayar);
     await hataMetni(await oturumIstegi(oturumIstek(), w.deps), 403, OTURUM_METINLERI.personel);
@@ -280,8 +281,8 @@ test("oturum ucu: deneme kapalıyken ayardaki roller; müdür kendi şubesi, yö
   const yonetici = (await (await oturumIstegi(oturumIstek(), oturumDunyasi({}, 1, ROLLU).deps)).json()) as OturumYaniti;
   assert.equal(belirtecDogrula(yonetici.belirtec, OTURUM_ANAHTARI, NOW)?.kapsam, "hepsi");
   await hataMetni(await oturumIstegi(oturumIstek(), oturumDunyasi({}, 3, ROLLU).deps), 403, OTURUM_METINLERI.rol);
-  const muhasebeci = (await (await oturumIstegi(oturumIstek(), oturumDunyasi({}, 3, { ...ROLLU, roller: ["accountant"] }).deps)).json()) as OturumYaniti;
-  assert.equal(belirtecDogrula(muhasebeci.belirtec, OTURUM_ANAHTARI, NOW)?.rol, "accountant");
+  // Kaldırılan rol (muhasebeci): ayarda kalmış olsa bile oturum yok
+  await hataMetni(await oturumIstegi(oturumIstek(), oturumDunyasi({}, 3, { ...ROLLU, roller: ["accountant" as "admin"] }).deps), 403, OTURUM_METINLERI.rol);
 });
 
 test("oturum ucu: kişi başı günlük görüşme sınırı (veritabanından sayılır; ön sayım ve tek işlemdeki yazma)", async () => {
@@ -392,19 +393,20 @@ test("kapı ikinci kilidi: deneme modunda araç çağrısında da yalnız yönet
   // Deneme şubesi kaldırıldı: hiçbir belirteç geçmez
   w = kapiDunyasi({ ...DENEME, denemeSubesi: null });
   assert.equal((await aracIstegi(aracIstek(1, ["dogu"]), "ara", w.deps)).status, 403);
-  // Deneme modunda müdür ve muhasebeci (deneme kapalıyken alınmış belirteçle) 403
+  // Deneme modunda müdür (deneme kapalıyken alınmış belirteçle) 403
   w = kapiDunyasi(DENEME);
   assert.equal((await aracIstegi(aracIstek(2, ["bati"], {}), "vardiya", w.deps)).status, 403, "müdür");
-  assert.equal((await aracIstegi(aracIstek(3, "hepsi"), "ara", w.deps)).status, 403, "muhasebeci");
-  assert.deepEqual(w.uyarilar, ["ayar-rol", "ayar-rol"]);
+  assert.deepEqual(w.uyarilar, ["ayar-rol"]);
+  // Kaldırılan rol (muhasebeci, 4 Aralık 2026): belirteci hiç üretilemez
+  assert.throws(() => aracIstek(3, "hepsi"), /Belirteç yükü geçersiz/);
   // Deneme kapalı ve rol listede: aynı müdür belirteci 200
   w = kapiDunyasi(ROLLU);
   assert.equal((await aracIstegi(aracIstek(2, ["bati"], {}), "vardiya", w.deps)).status, 200, "müdür rollü");
   // Deneme kapalı: rol listeden çıkınca eski belirteç 403; listedeyse 200
   w = kapiDunyasi({ ...ROLLU, roller: ["admin"] });
-  assert.equal((await aracIstegi(aracIstek(3, "hepsi"), "ara", w.deps)).status, 403);
-  w = kapiDunyasi({ ...ROLLU, roller: ["admin", "accountant"] });
-  assert.equal((await aracIstegi(aracIstek(3, "hepsi"), "ara", w.deps)).status, 200);
+  assert.equal((await aracIstegi(aracIstek(2, ["bati"], {}), "vardiya", w.deps)).status, 403);
+  w = kapiDunyasi({ ...ROLLU, roller: ["admin", "manager"] });
+  assert.equal((await aracIstegi(aracIstek(2, ["bati"], {}), "vardiya", w.deps)).status, 200);
   assert.equal(w.calisan, 1);
   const kapi = read("src/server/asistan-ses/kapi.ts");
   assert.match(kapi, /asistanRoluIzinli\(ayar, k\.role\)/);

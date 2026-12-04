@@ -1,8 +1,9 @@
 import "server-only";
 
-import { and, eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, notInArray, sql, type SQL } from "drizzle-orm";
 
 import type { Role } from "@/lib/constants";
+import { RETIRED_ROLES } from "@/lib/roles";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /*
@@ -21,12 +22,15 @@ import { getDb, schema as s, type DB } from "@/server/db";
 type Reader = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
- * Sorgu koşulu (`s.users` sorgudaysa): hesap etkin ve şubesi kapalı (ya da şubesiz) müdür değil. `managerWithoutBranch`
- * ile aynı kural, SQL'de: müdürün şubesi kütükte ve açık olmalı
+ * Sorgu koşulu (`s.users` sorgudaysa): hesap etkin, rolü kaldırılmış (muhasebeci; src/lib/roles.ts › RETIRED_ROLES) değil
+ * ve şubesi kapalı (ya da şubesiz) müdür değil. `managerWithoutBranch` ile aynı kural, SQL'de: müdürün şubesi kütükte ve
+ * açık olmalı. Kaldırılan rol oturumla aynı kuralla düşer: göçün geri alma SQL'i hesabı yeniden etkin yapsa da bildirim
+ * ve e-posta ona ulaşmaz
  */
 export function reachableUser(): SQL {
   return and(
     eq(s.users.active, true),
+    notInArray(s.users.role, [...RETIRED_ROLES]),
     sql`not (${s.users.role} = 'manager' and not exists (select 1 from ${s.branches} where ${s.branches.id} = ${s.users.branchId} and ${s.branches.active} = true))`,
   )!;
 }

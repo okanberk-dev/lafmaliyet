@@ -9,6 +9,14 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 **Sabah e-postasında küçük düzeltme**
 - Üç ve daha çok şubeyi gören alıcının sabah e-postasında personel belgeleri kutusu (bitecek ya da biten belgeler) artık düşmüyor. Bugün iki kasa olduğu için görünür bir fark yok; kullanılmayan eski tahmin kutusu da kaldırıldı.
 
+## 0.49.0 (4 Aralık 2026)
+
+**Muhasebeci erişimi kaldırıldı**
+- Muhasebeci erişimi kaldırıldı: panel artık muhasebeciye açılmıyor. Yeni hesaba "Muhasebeci" rolü verilemiyor, Kullanıcılar ve Yönetim konsolunda bu seçenek yok.
+- Var olan muhasebeci hesapları silinmedi: pasif yapıldı ve oturumları kapandı; listede "Muhasebeci (kaldırıldı)" yazar, geçmiş kayıtlar aynen okunur. Böyle bir hesabı kullanmak isterseniz önce yeni bir rol (müdür ya da personel) seçin.
+- Muhasebeciye her ay giden muhasebe paketi e-postası ve muhasebeci alıcıları kaldırıldı; Muhasebe ekranı da kalktı.
+- Muhasebe paketini Ayarlar › Muhasebe paketi'nden kendiniz indirmeye devam edersiniz; Gelir-gider, Paraşüt ve dışa aktarım aynen.
+
 ## 0.48.0 (4 Aralık 2026)
 
 **Ürünü başka şubeye eklerken fiyatı o şubede sabit kalır**

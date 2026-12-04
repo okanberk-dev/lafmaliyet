@@ -62,11 +62,10 @@ test("alanlar: sekiz alan (Vergi'nin alanı yok: vergi şubeye bölünmez; Mutab
   }
 });
 
-test("varsayılanlar: yönetici ve muhasebeci her alanda yalnız şube (şube ayrımı 2, 2 Aralık 2026)", () => {
+test("varsayılanlar: yönetici her alanda yalnız şube (şube ayrımı 2, 2 Aralık 2026; muhasebeci 4 Aralık 2026'da kaldırıldı)", () => {
   for (const a of VIEW_AREA_KEYS) {
-    assert.equal(defaultView(a, "admin"), "sube", a);
-    assert.equal(defaultView(a, "accountant"), "sube", a);
-    assert.deepEqual(VIEW_AREAS[a].defaults, { admin: "sube", accountant: "sube" }, a);
+    assert.equal(defaultView(a), "sube", a);
+    assert.deepEqual(VIEW_AREAS[a].defaults, { admin: "sube" }, a);
   }
 });
 
@@ -77,16 +76,15 @@ test("geçerli kip: kilitli hesap hep şube; tercih varsayılanı ezer; şubesiz
     assert.equal(effectiveView(a, "manager", true, firma), "sube", `müdür ${a}`);
     assert.equal(effectiveView(a, "staff", true, firma), "sube", `kilitli personel ${a}`);
     assert.equal(effectiveView(a, "admin", true, firma), "sube", `kilitli ${a}`);
-    // Yönetici ve muhasebeci tercihini görür
+    // Yönetici tercihini görür; kaldırılan muhasebecinin tercihi okunmaz
     assert.equal(effectiveView(a, "admin", false, firma), "firma", a);
-    assert.equal(effectiveView(a, "accountant", false, { [a]: "sube" }), "sube", a);
+    assert.equal(effectiveView(a, "accountant", false, firma), "sube", `muhasebeci ${a}`);
     // Şubesiz personel bütün şubeleri görmez: tercih yazamaz, yazılmış olsa da okunmaz
     assert.equal(effectiveView(a, "staff", false, firma), "sube", `şubesiz personel ${a}`);
   }
   assert.equal(effectiveView("ortak_gider", "admin", false, {}), "sube");
-  assert.equal(effectiveView("ortak_gider", "accountant", false, {}), "sube");
-  assert.equal(effectiveView("ortak_gider", "accountant", false, { nakit: "firma" }), "sube", "başka alanın tercihi bu alanı değiştirmez");
-  assert.equal(effectiveView("ortak_gider", "accountant", false, { ortak_gider: "firma" }), "firma", "yazılmış tercih korunur");
+  assert.equal(effectiveView("ortak_gider", "admin", false, { nakit: "firma" }), "sube", "başka alanın tercihi bu alanı değiştirmez");
+  assert.equal(effectiveView("ortak_gider", "admin", false, { ortak_gider: "firma" }), "firma", "yazılmış tercih korunur");
 });
 
 test("okuma kapsamı: firma kipinde Tümü, şube kipinde seçim", () => {
@@ -107,10 +105,10 @@ test("tercihin okunması: bilinmeyen anahtar ve değer düşer, nesne olmayan bo
   assert.deepEqual(parseBranchView(JSON.parse('{"__proto__":{"vergi":"firma"},"nakit":"firma"}')), { nakit: "firma" });
 });
 
-test("kartın satırları: yönetici sekiz alan, muhasebeci açabildiği ekranların alanları (işletme geneli giderler; Vergi hep firma geneli)", () => {
+test("kartın satırları: yönetici sekiz alan; öteki rollerde (kaldırılan muhasebeci de) yok", () => {
   assert.deepEqual(viewAreasFor("admin"), [...VIEW_AREA_KEYS]);
-  assert.deepEqual(viewAreasFor("accountant"), ["ortak_gider"]);
-  for (const a of viewAreasFor("accountant")) assert.ok(VIEW_AREAS[a].screens.some((p) => canOpen("accountant", p)), a);
+  for (const a of viewAreasFor("admin")) assert.ok(VIEW_AREAS[a].screens.some((p) => canOpen("admin", p)), a);
+  assert.deepEqual(viewAreasFor("accountant"), [], "muhasebeci kaldırıldı");
   assert.deepEqual(viewAreasFor("manager"), [], "müdür kilitli");
   assert.deepEqual(viewAreasFor("staff"), [], "personelin para ekranı yok");
 });
@@ -118,7 +116,7 @@ test("kartın satırları: yönetici sekiz alan, muhasebeci açabildiği ekranla
 test("kartın hâli: tek şubede yok, kilitli hesapta tek satır, şubesiz personelde yok", () => {
   assert.equal(branchViewCardState({ role: "admin", locked: false, activeBranches: 1 }), "yok", "seçici de çizilmez");
   assert.equal(branchViewCardState({ role: "admin", locked: false, activeBranches: 3 }), "kart");
-  assert.equal(branchViewCardState({ role: "accountant", locked: false, activeBranches: 2 }), "kart");
+  assert.equal(branchViewCardState({ role: "accountant", locked: false, activeBranches: 2 }), "yok", "muhasebeci kaldırıldı");
   assert.equal(branchViewCardState({ role: "manager", locked: true, activeBranches: 2 }), "kilitli");
   assert.equal(branchViewCardState({ role: "staff", locked: true, activeBranches: 2 }), "kilitli");
   assert.equal(branchViewCardState({ role: "staff", locked: false, activeBranches: 2 }), "yok");
@@ -130,7 +128,7 @@ test("kartın hâli: tek şubede yok, kilitli hesapta tek satır, şubesiz perso
 test("çip: yalnız tek şube seçiliyken, birden çok şube açıkken, bütün şubeleri gören ve kilitsiz hesapta", () => {
   const base = { scope: "marina", activeBranches: 3, role: "admin" as const, locked: false };
   assert.equal(showViewChip(base), true);
-  assert.equal(showViewChip({ ...base, role: "accountant" }), true);
+  assert.equal(showViewChip({ ...base, role: "accountant" }), false, "muhasebeci kaldırıldı");
   assert.equal(showViewChip({ ...base, scope: ALL_BRANCHES }), false, "Tümü");
   assert.equal(showViewChip({ ...base, activeBranches: 1 }), false, "tek şube");
   assert.equal(showViewChip({ ...base, role: "manager", locked: true }), false, "müdür");
@@ -164,7 +162,7 @@ test("çipin metni: şube kipinde firmanın kalanı, firma kipinde geri dönüş
 });
 
 test("toplu düğmeler: rolün kartındaki alanlar; Varsayılanlara dön tercihi boşaltır", () => {
-  assert.deepEqual(bulkViewPatch("firma", "accountant"), { ortak_gider: "firma" });
+  assert.deepEqual(bulkViewPatch("firma", "accountant"), {}, "muhasebeci kaldırıldı");
   assert.deepEqual(Object.keys(bulkViewPatch("sube", "admin") ?? {}), [...VIEW_AREA_KEYS]);
   assert.equal(bulkViewPatch("varsayilan", "admin"), null);
   assert.deepEqual(bulkViewPatch("firma", "manager"), {});

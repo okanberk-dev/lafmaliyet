@@ -66,17 +66,17 @@ imzalı ya da süresi geçmiş belirteç reddedilir. Belirteci üreten uç `/api
 
 ## Rol matrisi
 
-| Araç | Yetenek | Yönetici | Müdür | Muhasebeci | Personel |
-|---|---|---|---|---|---|
-| `bugun_ozeti` | rapor.sube | evet | kendi şubesi | hayır | hayır |
-| `bekleyen_isler`, `onaylar_bekleyen`, `hatirlaticilar`, `ozel_gunler` | onay | evet | kendi şubesi | hayır | hayır |
-| `gunluk_satislar`, `gun_sonu`, `kasa_raporlari`, `neden_dustu` | kasa.rakam | evet | kendi şubesi | evet | hayır |
-| `menu_durumu`, `vardiya`, `stok_tahmini`, `hammadde_stok`, `zayi` | isletme.yonet | evet | kendi şubesi | hayır | hayır |
-| `ay_ozeti`, `ara`, `gelir_gider`, `faturalar` | muhasebe.oku | evet | hayır | evet | hayır |
-| `urun_karliligi`, `zam_etkisi`, `asilpos_durumu`, `receteler`, `kacak_kayip` | yonetim | evet | hayır | hayır | hayır |
-| `fiyat_onerisi` (tek yazma aracı: yalnız Onaylar'a öneri) | onay | evet | kendi şubesi | hayır | hayır |
-| `odemeler`, `tedarikci_ozeti`, `nakit_plani` | — | araç yok | araç yok | araç yok | araç yok |
-| Maaş, kişisel ücret, PIN, fiyat yazma (`urun_fiyati_degistir`, `hammadde_fiyati_degistir`), başka her yazma aracı | — | araç yok | araç yok | araç yok | araç yok |
+| Araç | Yetenek | Yönetici | Müdür | Personel |
+|---|---|---|---|---|
+| `bugun_ozeti` | rapor.sube | evet | kendi şubesi | hayır |
+| `bekleyen_isler`, `onaylar_bekleyen`, `hatirlaticilar`, `ozel_gunler` | onay | evet | kendi şubesi | hayır |
+| `gunluk_satislar`, `gun_sonu`, `kasa_raporlari`, `neden_dustu` | kasa.rakam | evet | kendi şubesi | hayır |
+| `menu_durumu`, `vardiya`, `stok_tahmini`, `hammadde_stok`, `zayi` | isletme.yonet | evet | kendi şubesi | hayır |
+| `ay_ozeti`, `ara`, `gelir_gider`, `faturalar` | muhasebe.oku | evet | hayır | hayır |
+| `urun_karliligi`, `zam_etkisi`, `asilpos_durumu`, `receteler`, `kacak_kayip` | yonetim | evet | hayır | hayır |
+| `fiyat_onerisi` (tek yazma aracı: yalnız Onaylar'a öneri) | onay | evet | kendi şubesi | hayır |
+| `odemeler`, `tedarikci_ozeti`, `nakit_plani` | — | araç yok | araç yok | araç yok |
+| Maaş, kişisel ücret, PIN, fiyat yazma (`urun_fiyati_degistir`, `hammadde_fiyati_degistir`), başka her yazma aracı | — | araç yok | araç yok | araç yok |
 
 **İlk sürüm dar** (plan §3.6; sahibin "ilk sürümde az araç" kararı 4), PEL-4 ile genişledi (plan §3.4): bu kanalda 24 araç
 var: 13'ü PEL-1'den (`bugun_ozeti`, `gunluk_satislar`, `gun_sonu`, `kasa_raporlari`, `asilpos_durumu`, `menu_durumu`,
@@ -90,8 +90,8 @@ listesinde değildir. Bu kanalın araçlarında görünüm (şube / firma) girdi
 
 PEL-4'ün araçları bu kanala özeldir (`src/server/asistan-ses/ek-araclar.ts`, saf; okuyucuları `ek-okuyucular.ts`, panelin
 mevcut okuma işlevleri): panel asistanı ve Claude bağlantısı değişmedi. Kaçak raporu ve reçete yalnız yöneticiye (Kaçak ve
-Kayıp önleme ekranları müdüre kapalı; kişi bazında **kayıp önleme bu kanalda hiç yoktur**). "Tümü" kapsamında (yönetici,
-muhasebeci) verilen şube aracın içinde çözülür; müdürde kapı adı şubenin kimliğine çevirir.
+Kayıp önleme ekranları müdüre kapalı; kişi bazında **kayıp önleme bu kanalda hiç yoktur**). "Tümü" kapsamında (yönetici)
+verilen şube aracın içinde çözülür; müdürde kapı adı şubenin kimliğine çevirir.
 
 | Araç | Ne okur (mevcut işlev) | Bu kanalda |
 | --- | --- | --- |
@@ -248,7 +248,7 @@ köken; mevcut desen). Gövde isteğe bağlı `{ "kanal": "sesli" | "yazili" }`.
 3. Kişi veritabanından yeniden okunur (etkin; müdürün şubesi etkin).
 4. Rol: **personel hiçbir koşulda** (403). Deneme modunda yalnız yönetici; deneme kapalıyken Ayarlar'daki roller.
 5. Kapsam: deneme modunda yalnız ayardaki deneme şubesi (seçilmemiş ya da kapalıysa 409 ve açık Türkçe hata; şube adı
-   koda gömülmez); deneme kapalıyken müdür kendi şubesi, yönetici ve muhasebeci bütün şubeler.
+   koda gömülmez); deneme kapalıyken müdür kendi şubesi, yönetici bütün şubeler.
 6. Kişi başı günlük görüşme sınırı: veritabanından sayılır (`asistan_oturumlari`, İstanbul günü); sayma ve yazma kişiye
    özel danışma kilidiyle tek işlemde, aynı anda gelen istekler sınırı aşamaz (429).
 7. ElevenLabs'ten imzalı adres (`conversations.getSignedUrl`, sunucu SDK'sı; API anahtarı yalnız sunucuda). Hata 502 ve
@@ -300,7 +300,7 @@ Ayarlar sayfasında "Asistan" bölümü (yalnız yönetici; `src/app/panel/ayarl
 | Asistan aç / kapat | kapalı | Kapalıyken uçlar 404 |
 | Deneme modu | açık | Yalnız yönetici, yalnız deneme şubesi; açıkken deneme şubesi seçilmeden asistan açılamaz |
 | Deneme şubesi | seçilmedi | Panelin etkin şubelerinden |
-| Deneme kapalıyken roller | yönetici | Yönetici, müdür (kendi şubesi), muhasebeci; **personel seçeneği yok** |
+| Deneme kapalıyken roller | yönetici | Yönetici, müdür (kendi şubesi); **personel seçeneği yok** (muhasebeci 4 Aralık 2026'da kaldırıldı; kayıtlı ayarda kalsa da düşer) |
 | Kişi başı günlük görüşme | 10 | 1–100 |
 | Mikrofon | kapalı | Kapalıyken yalnız yazılı |
 | İşletmenin adı | boş | Asistanın söylediği ad (dinamik değişken `isletme`) |
@@ -504,7 +504,7 @@ ucunun kurallarıyla aynı yardımcılardan (`oturum.ts` › `oturumIzni`, bayra
 `asistanRoluIzinli`, `oturumKapsami`): ortam değişkenleri ve ajan kimliği tam, Ayarlar'da asistan açık, kişi etkin,
 **personel hiçbir koşulda**, rol ayarda izinli (deneme modunda yalnız yönetici) ve kapsam kurulabiliyor (deneme modunda deneme
 şubesi seçili ve etkin). Değilse sekme hiç çizilmez. Sağ pano bugün yalnız yöneticide (alt menünün ve masaüstünün asistan
-düğmesi yöneticiye özel; `ASISTAN_KAPALI=1` ikisini de gizler): deneme kapalıyken izin verilen müdür ve muhasebeci için sekme
+düğmesi yöneticiye özel; `ASISTAN_KAPALI=1` ikisini de gizler): deneme kapalıyken izin verilen müdür için sekme
 ayrı bir adımda (PEL-3b) gelir; oturum ucu onlara zaten açıktır. Deneme modunda sekmenin karşılamasında "Yalnız <deneme
 şubesi> şubesinin verisine bakar" yazar.
 

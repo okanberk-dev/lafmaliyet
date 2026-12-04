@@ -311,9 +311,11 @@ export const MONTH_NAMES = [
 
 /**
  * Hesap rolleri (docs/ROLLER.md). Yönetici her şey; Müdür şubesinin günlük işletmesi (şubesine kilitli); Personel
- * günün işleri; Muhasebeci salt okunur muhasebe ekranları. Hangi rolün neyi açtığı TEK KAYNAKTA: src/lib/roles.ts.
+ * günün işleri. Hangi rolün neyi açtığı TEK KAYNAKTA: src/lib/roles.ts. Muhasebeci (accountant) 4 Aralık 2026'da
+ * kaldırıldı: adı eski hesapların ve İşlem geçmişinin okunması için burada kalır, verilemez ve hiçbir şey açmaz
+ * (src/lib/roles.ts › RETIRED_ROLES, ASSIGNABLE_ROLES).
  */
 export const ROLES = { admin: "Yönetici", manager: "Müdür", staff: "Personel", accountant: "Muhasebeci" } as const;
 export type Role = keyof typeof ROLES;
-/** Rollerin sırası (seçici, süzgeç, tablo): yetkisi geniş olandan dara */
-export const ROLE_ORDER: readonly Role[] = ["admin", "manager", "staff", "accountant"];
+/** Verilebilen rollerin sırası (seçici, süzgeç, tablo): yetkisi geniş olandan dara; kaldırılan muhasebeci yok */
+export const ROLE_ORDER = ["admin", "manager", "staff"] as const satisfies readonly Role[];

@@ -74,7 +74,7 @@ async function loadBranchView(user: CurrentUser): Promise<{ kind: "kilitli"; lin
   }
   const rows = viewAreasFor(user.role).map((area): BranchViewRow => {
     const { label, help, modes, firmOnly } = VIEW_AREAS[area];
-    return { area, label, help, modes, firmOnly, fallback: defaultView(area, user.role) };
+    return { area, label, help, modes, firmOnly, fallback: defaultView(area) };
   });
   return { kind: "kart", rows, prefs };
 }
@@ -92,7 +92,7 @@ async function Account() {
       : null,
   ]);
   // AsilPOS kurulumu (docs/ASILPOS.md › Şube kurulumu): şubenin son bağlantısı yalnız şubenin kendi hesabına (bağlantının
-  // gittiği adres, şubeye kilitli personel). Şubenin öbür personeli, müdür, muhasebeci ve yönetici görmez: bağlantıdaki
+  // gittiği adres, şubeye kilitli personel). Şubenin öbür personeli, müdür ve yönetici görmez: bağlantıdaki
   // kod kasanın eşitleme anahtarını verir (installForAccount)
   const install = await installForAccount(getDb(), user).catch(() => null);
   // Şube görünümü okunamazsa kart çizilmez; sayfanın geri kalanı açılır
