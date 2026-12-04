@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.32.3 (4 Aralık 2026)
+
+**Kapalı aydaki faturalar Paraşüt eşitlemesiyle silinmiyor**
+- Ayarlar › Dönem kapanışı'ndan kapattığınız bir ayın faturası Paraşüt'te iptal edilir, silinir ya da sonradan satış iadesi olduğu anlaşılırsa panel artık ona kendiliğinden dokunmuyor; kapalı ayın rakamı değişmiyor. Faturanın notuna ne olduğu yazılıyor. Panelde silinecek bir faturaysa not "dönemi kapalı olduğu için panelde silinmedi" der, fatura kontrol bekleyenlere düşer; gerçekten kaldırmak isterseniz önce ayı açın, sonra faturayı silin. Ödenmemiş görünüyorsa ödeme listesinde kalır, not ödenmemesini söyler.
+- E-faturası duran ya da elle girdiğiniz bir faturada not silmenizi istemez: e-faturalı fatura geçerli borç olarak kalır, elle girdiğiniz faturada yalnız "kontrol edin" yazar.
+
 ## 0.32.2 (4 Aralık 2026)
 
 **Küçük iyileştirmeler: kasa açılışı, öneri onayı, ay başı gecesi, sitenin ret nedeni**
