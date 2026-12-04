@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L9: sadeleştirme envanteri** (4 Aralık; dal `l9-sadelestirme-envanter`; yalnız belge): [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md)
+  (kaldırılan özelliklerin kalıntıları, bayat plan belgeleri, 224 birleşmiş uzak dal, 1.750+ satırlık dosyalar, sade ekran adayları ve sıra).
+  Sonraki küçük PR'lar oradaki sırayla; dal silme ve mal siparişi kararı sahipte.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).

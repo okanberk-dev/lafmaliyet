@@ -9,6 +9,11 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L9 (4 Aralık 2026): sadeleştirme envanteri (dal l9-sadelestirme-envanter)
+
+Yalnız belge: [SADELESTIRME.md](SADELESTIRME.md). Sıra: B (bayat belgelere tarihçe notu) → A1/A5 (metin) → A2 (ölü kod) → D (`engine.ts`,
+`schema.ts` bölme) → E (sade ekranlar, sahibe görsel öneri) → C ve A3 sahibin onayıyla.
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,
