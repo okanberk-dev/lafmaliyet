@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.37.1 (4 Aralık 2026)
+
+**İçgörülerin günlük özeti: küçük düzeltmeler**
+- İçgörü özeti Ayarlar'dan kapatılınca o günün özeti de hemen kaybolur.
+- Özet yazılamazsa her açılışta yeniden denenmez (günde en çok iki deneme); uzun yazılan özet atılmaz, kısaltılır.
+
 ## 0.34.0 (4 Aralık 2026)
 
 **İçgörüler: günün kısa özeti**

@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **AI1 günlük özetin küçükleri** (4 Aralık; dal `ai1-ozet-kucukler`; sürüm 0.37.1; #333'ün bağımsız incelemesinden): ayar
+  kapalıyken kayıtlı özet gizlenir, kapsam başına günde 2 deneme, uzun yanıt kesilir, "meşgul" hata sayılmaz, yanıt sınırı 3.000 token.
+
 - **AI1 Katman 2: içgörülerin günlük yapay zekâ özeti** (4 Aralık; dal `ai1-gunluk-ozet`; sürüm 0.33.0; göç yok): Genel bakış'ta gün ve kapsam
   başına bir kez, sayfa gönderildikten sonra (`after`), Claude Haiku 5.5 ile 3-4 cümle; `integration_state` › `icgoru.ozet`'te saklanır,
   aylık 1 $ ve günlük 8 çağrı sınırı, Ayarlar › Fotoğraftan okuma › İçgörü özeti ile kapanır; yalnız notların metni gider

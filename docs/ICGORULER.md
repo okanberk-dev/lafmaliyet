@@ -73,12 +73,15 @@ personel / ciro Genel bakış'ta.
   yazılmaz; ertesi gün yenisi yazılır. Sayfa beklemez, hata sayfayı etkilemez (sunucu günlüğü `[icgoru-ozeti]`).
 - **Model ve maliyet:** en küçük yeterli model, **Claude Haiku 5.5** (`claude-haiku-5-5`; girdi 0,10 $, çıktı 0,50 $ / milyon token).
   Bir özet ≈ 1.000 girdi + 150 çıktı token ≈ 0,0002 $; üç kapsam × 30 gün ≈ 0,02 $ / ay. **Aylık sınır 1 $** (`INSIGHT_SUMMARY_MONTHLY_USD`):
-  dolunca o ay özet yazılmaz, kurallı içgörüler sürer. Günlük çağrı sınırı 8 (kapsamlar ve hatalı denemeler için). Her çağrı
+  dolunca o ay özet yazılmaz, kurallı içgörüler sürer. Günlük çağrı sınırı 8; ayrıca kapsam başına günde en çok **2 deneme**
+  (`integration_state` › `icgoru.ozet.deneme`): bozuk yanıt her açılışta yeniden denenmez, "Tümü"nün hatası Tuzla'nın ve Marina'nın
+  payını yemez. Başka sekmenin çağrısı sürerken gelen istek "meşgul" sayılır, denemesi geri verilir, günlüğe hata yazılmaz.
+  600 karakterden uzun yanıt reddedilmez, son tam cümlede kesilir. Yanıt sınırı 3.000 token (düşünme ve yanıt birlikte). Her çağrı
   `ai_calls`'a `ozet` türüyle maliyet satırı olarak düşer (istem ve yanıt yazılmaz).
 - **Giden veri:** yalnız içgörülerin başlığı, rakamı, nedeni ve önemi (en çok 8 not) ve kapsamın adı; bağlantı, kimlik, kişi adı,
   maaş ya da ham kasa satırı gitmez. İstem modeli yalnız verilen rakamları kullanmaya bağlar. ElevenLabs kullanılmaz.
 - **Kapatmak:** Ayarlar › Fotoğraftan okuma › **İçgörü özeti** (varsayılan açık; okuma kapalıyken de yazılmaz). Anahtar
-  (`ANTHROPIC_API_KEY`) yoksa yazılmaz.
+  (`ANTHROPIC_API_KEY`) yoksa yazılmaz. Kapatınca o günün kayıtlı özeti de kartta görünmez.
 - **Kod:** saf kurallar `src/lib/icgoru-ozeti.ts`, okuma/yazma `src/server/icgoru-ozeti.ts`, çağrı `src/server/ai/claude.ts ›
   extractSummary`; testler `tests/icgoru-ozeti.test.ts`, `tests/icgoru-ozeti-db.test.ts` (sahte istemci, ağ yok).
 
