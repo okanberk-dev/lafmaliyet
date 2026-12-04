@@ -534,6 +534,8 @@ export async function createProductForSalesLine(input: z.input<typeof newForLine
   return attempt(async () => {
     const me = await requireAdmin();
     const data = newForLineSchema.parse(input);
+    // Ayın satırına ürün bağlar: kapalı ayın maliyeti değişmesin (öteki eşleştirme yolları gibi)
+    await assertMonthOpen(data.month);
     const name = cleanName(data.name);
     if (name.length < 2) throw new UserError("Ürün adı en az 2 harf olmalı");
     const posName = data.posName.replace(/\s+/g, " ");
@@ -600,6 +602,7 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
   return attempt(async () => {
     const me = await requireAdmin();
     const data = openSiteForLineSchema.parse(input);
+    await assertMonthOpen(data.month);
     const posName = data.posName.replace(/\s+/g, " ");
     // Satır hâlâ eşleşmemiş mi (başka sekmede eşleştirilmişse ürün açılmaz, ad hafızası da ezilmez)
     await getDb().transaction((tx) => assertOpenRow(tx, { month: data.month, posName, lineId: null }));
