@@ -4,18 +4,39 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.38.0 (4 Aralık 2026)
+## 0.41.0 (4 Aralık 2026)
 
 **Stok: şubeler arası transfer, faturaya bağlama, faturalı / faturasız şube**
 - Mal girişi ekranında yönetici için yeni "Transfer": Tuzla'dan Marina'ya (ya da tersi) götürülen malı yazarsınız. Mal çıkan şubenin stoğundan düşer, giren şubeye aynı maliyetle girer; yanlış kaydı iptal edince iki şubede birden geri alınır.
 - Elle girdiğiniz, kalemi olmayan bir faturanın malını Mal girişi'nde o faturaya bağlayarak yazabilirsiniz; Eldeki stok'taki bekleyen satırdan doğrudan açılır. Faturanın kalemleri sonradan Paraşüt'ten gelirse mal iki kez sayılmaz.
 - Şube ayarlarında yeni "Stok kipi": faturalı ya da faturasız. Faturasız şubede eksi stok gri "giriş kaydı yok" diye, faturalıda kırmızı "faturası gelmemiş olabilir" diye görünür; faturasız şubede mal girişi formu fatura uyarısı göstermez. Gelir-gider değişmez.
 
-## 0.37.2 (4 Aralık 2026)
+## 0.40.0 (4 Aralık 2026)
 
 **Dönem kapanışı ve kapalı günler: küçük düzeltmeler**
 - Bir ay kapatılırken aynı anda o aya yapılan kayıt (sayım, satış, kasa raporu, kapalı gün) artık arada kalmaz: ya kapanıştan önce yazılır ve kapanışa girer, ya da kapanıştan sonra gelir ve "dönem kapalı" diye reddedilir.
 - Personel kapalı gün bildirmemiş olsa da eski "Özel günler" bağlantısı ve yardımdaki bağlantı Kasa raporu'nda doğru yere iner.
+
+## 0.39.3 (4 Aralık 2026)
+
+**Ayarlar daha hızlı açılır**
+- Ayarlar sayfası, alttaki Günlük işler, Hata kaydı, Veritabanı ve Yedek kartlarının bilgisini beklemeden açılıyor; o kartlar birkaç an sonra yerine geliyor. İçerikleri aynı.
+
+## 0.39.2 (4 Aralık 2026)
+
+**Ürün kartı daha hızlı açılır**
+- Ürün kartının birbirinden bağımsız bilgileri (şubeler, şube fiyatları, Menüde ve Satıldığı şubeler kartları) artık sırayla değil aynı anda okunuyor. Kartın içeriği aynı.
+
+## 0.39.1 (4 Aralık 2026)
+
+**Genel bakış daha hızlı açılır**
+- Genel bakış, bir şube seçiliyken nakit planı için o şubenin bütün verisini ikinci kez okumuyor; kritik stok ve onay bekleyen fiyatlar da sayfanın geri kalanıyla aynı anda okunuyor. Rakamlar aynı.
+
+## 0.39.0 (4 Aralık 2026)
+
+**Asistanın onay kartı para etkisini gösteriyor**
+- Asistan bir harcama, kasadan çıkan, tedarikçi ödemesi, fatura ödendi, ödeme hatırlatıcısı, hammadde ya da ürün fiyatı kartı açtığında kartta "Para etkisi" bölümü var: ör. "Kasım 2026 gideri +1.250,00 ₺", "Tuzla kasasındaki nakit −85,00 ₺", ürün fiyatında adet başına fiyat ve net kâr farkı. Hesabı panel yapar, asistan tahmin etmez.
+- Asistanın işlemleri tek bir kurallar listesine bağlandı (hangi işlem ne kadar riskli, kim yapabilir, nasıl geri alınır). Toplu vardiya gibi çok adımlı işlerin "tek Geri al" altyapısı hazır; onlar sonraki sürümlerde gelecek. Bugünkü kartların davranışı değişmedi.
 
 ## 0.37.1 (4 Aralık 2026)
 

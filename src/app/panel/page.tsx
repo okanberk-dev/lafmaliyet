@@ -214,6 +214,13 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // ödemeleri ve faturaları, firma kipinde ve "Tümü"de bütün şubelerin
   // şube-ayrımı: alan.odemeler
   const paymentsArea = scope === ALL_BRANCHES ? ALL_BRANCHES : await areaScope("odemeler");
+  // Modele bağlı olmayan okumalar baştan başlar (G1: önceden modelden sonra sırayla bekleniyordu): kritik stok ve onay
+  // bekleyen fiyatlar
+  const stockAlertP = loadStockAlert().catch((e: unknown) => {
+    console.error("[tahmini-stok]", e);
+    return null;
+  });
+  const holdP = pendingHoldSummary(scope).catch(() => null);
   const [model, upcoming, branchPayments, parasut, cashOutState, till, branchRows] = await Promise.all([
     loadModel(),
     loadPayments(),
@@ -250,15 +257,20 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           areaScope("nakit"),
           model.ds.branchView ? null : model,
         ])
-          .then(([area, firmModel]) => loadAreaCashPlan(area, { model: firmModel ?? undefined, upcoming }))
+          // Şube kipinde alan seçili şubeyse sayfanın şube modeli ve ödemeleri yeniden okunmaz (G1); ödemeler yalnız
+          // Ödemeler alanının kapsamı da aynıysa
+          .then(([area, firmModel]) =>
+            loadAreaCashPlan(area, {
+              model: firmModel ?? undefined,
+              upcoming,
+              own: scope !== ALL_BRANCHES && area === scope ? { scope, model, upcoming: paymentsArea === area ? (branchPayments ?? undefined) : undefined } : undefined,
+            }),
+          )
           .catch(() => null)
       : null,
     // Kıyas kartı: son kapanmış günün cirosu ve dün / geçen hafta / geçen ay kıyası (seçili şubeyle; okunamazsa çizilmez)
     // Kritik stok (Marina, tahmini; docs/STOK-TAHMINI.md): yalnız Marina ya da "Tümü" seçiliyken okunur, okunamazsa çizilmez
-    loadStockAlert().catch((e: unknown) => {
-      console.error("[tahmini-stok]", e);
-      return null;
-    }),
+    stockAlertP,
     // Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili ay ne olursa olsun bu ayın; online kanalda yok.
     // Hesaplanamazsa kart çizilmez, sayfa açılır
     loadAySonu(model).catch((e: unknown) => {
@@ -268,7 +280,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   ]);
   const zam = priceAlerts ? priceAlert(priceAlerts.changes, priceAlerts.actionable, priceAlerts.loss.totalLoss) : null;
   // Paraşüt faturasında %40'tan fazla farklı gelen, onay bekleyen fiyatlar (Hammaddeler › Onay bekleyen fiyatlar)
-  const hold = holdAlert((await pendingHoldSummary(scope).catch(() => null))?.items ?? []);
+  const hold = holdAlert((await holdP)?.items ?? []);
   // Cari hesap: faturası 45 gündür gelmeyen alımlar ve faturası gelmiş olabilecek faturasız alımlar (§6.7). Faturasız
   // borç firmanın ("İşletme geneli"): Ödemeler alanının şube kipinde uyarı yok, firma kipinde ve "Tümü"de var
   const cari = upcoming && paymentsArea === ALL_BRANCHES ? cariAlerts(upcoming.cari) : [];

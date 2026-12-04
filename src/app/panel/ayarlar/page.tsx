@@ -96,6 +96,11 @@ function SettingsLayout({ nav, children }: { nav: ReactNode; children: ReactNode
   );
 }
 
+/** Kendi okumasını bekleyen kart(lar)ın yükleme sınırı: yerinde kart yüksekliğinde iskelet */
+function CardSlot({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Skeleton className="h-40 rounded-3xl max-sm:h-20" aria-hidden="true" />}>{children}</Suspense>;
+}
+
 function SettingsSkeleton() {
   return (
     <SettingsLayout
@@ -494,11 +499,14 @@ async function SettingsContent() {
   // (sayım ekranının tutarı; ayar yine firmanın)
   // şube-ayrımı: alan.stok_degeri
   const valuationScope = model.ds.branchView ? await areaScope("stok_degeri") : ALL_BRANCHES;
-  const company = model.ds.branchView && valuationScope === ALL_BRANCHES ? await loadModel({ scope: valuationScope }) : model;
+  // Firmanın modeli (şube kipinde, alan firmanınsa) ve ay listesi birbirini beklemez (G1-3)
+  const [company, effectiveMonths] = await Promise.all([
+    model.ds.branchView && valuationScope === ALL_BRANCHES ? loadModel({ scope: valuationScope }) : model,
+    loadEffectiveMonths(model.firstDataMonth ?? null),
+  ]);
   const valuationBranch = valuationScope === ALL_BRANCHES ? null : (model.ds.branchView?.name ?? null);
   // Ay bazlı ayarların seçicisi ve bordro kurallarının uyarısı (docs/AYARLAR.md, src/lib/bordro/rules.ts)
   const nowMonth = model.ds.currentMonth ?? currentMonthTR();
-  const effectiveMonths = await loadEffectiveMonths(model.firstDataMonth ?? null);
   const legalSgk = rulesFor(Number(nowMonth.slice(0, 4))).rules.sgk.isverenOran;
   const fifoOptions = fifoMonthOptions(company.countedMonths, company.fifoStart, company.ds.currentMonth ?? currentMonthTR());
 
@@ -569,8 +577,12 @@ async function SettingsContent() {
         {noBranchLogs?.n ? <p className="px-1 text-xs text-ink-mute">{noBranchLogs.n} şubesiz kayıt · Tümü&apos;de; bu şubenin geçmişinde değil.</p> : null}
         </div>
       </div>
-      <JobsCard />
-      <ErrorLogCard />
+      {/* Alttaki kartlar kendi yükleme sınırında (G1-3): sayfa onların okumasını (günlük işler, hata kaydı, veritabanı
+          boyutu, Blob'daki otomatik yedeklerin listesi) beklemeden açılır */}
+      <CardSlot>
+        <JobsCard />
+        <ErrorLogCard />
+      </CardSlot>
       <SiteLinksCard />
       <AsilposCard
         // Geçiş günü burada salt okunur, Yönetim konsolunda değişir: asıl yöneticiye konsola bağlantı (saveAsilposSwitchDay
@@ -590,8 +602,10 @@ async function SettingsContent() {
       />
       <PhotoReadingCard />
       <AsistanCard />
-      <DatabaseCard />
-      <BackupCard />
+      <CardSlot>
+        <DatabaseCard />
+        <BackupCard />
+      </CardSlot>
       {/* Yayındaki sürüm ve commit'i (package.json, SURUM-NOTLARI.md): yalnız bu yönetici ekranında, hiçbir kasa ya da site yanıtında değil */}
       <p data-testid="panel-surumu" className="text-center text-xs text-ink-mute">
         {formatPanelVersion(PANEL_VERSION, panelCommit())}
