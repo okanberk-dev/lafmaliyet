@@ -84,8 +84,6 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
     const today = businessDate();
     if (dateTo < addDays(today, -SPECIAL_PAST_DAYS)) throw new UserError(`En çok ${SPECIAL_PAST_DAYS} gün geriye işaretlenebilir`);
     if (dateTo > addDays(today, SPECIAL_MAX_AHEAD_DAYS)) throw new UserError("En çok 1 yıl ileriye girilebilir");
-    // Kapalı gün kapalı ayın açık günlerini değiştirir (docs/DONEM-KAPANISI.md §2a)
-    if (d.kind === "kapali") await assertMonthOpen(d.dateFrom);
     const effect = d.kind === "kapali" ? -1 : d.effect;
     const values = { kind: d.kind, title: d.title, dateFrom: d.dateFrom, dateTo, effect, note: d.note };
     // Günün şubesi kasası olan (etkin, fiziksel) bir şube olmalı; boş = işletme geneli (bütün şubeler)
@@ -94,6 +92,8 @@ export async function saveSpecialDay(input: SpecialDayInput): Promise<ActionResu
     // Personelin yazımlarıyla aynı danışma kilidi (src/server/closed-days.ts lockSpecialDays): çakışma ve sınırlar yarışmaz
     const { id, branchId: dayBranch } = await getDb().transaction(async (tx) => {
       await lockSpecialDays(tx);
+      // Kapalı gün kapalı ayın açık günlerini değiştirir (docs/DONEM-KAPANISI.md §2a); kilit yazımla aynı işlemde
+      if (d.kind === "kapali") await assertMonthOpen(tx, d.dateFrom);
       // Aynı adla üst üste binen ikinci kayıt etkiyi iki kez çarpar (aynı maç yanlışlıkla iki kez girilmiş)
       const overlapping = await tx
         .select({ id: s.specialDays.id, kind: s.specialDays.kind, title: s.specialDays.title, dateFrom: s.specialDays.dateFrom, dateTo: s.specialDays.dateTo, branchId: s.specialDays.branchId })
@@ -142,7 +142,7 @@ export async function deleteSpecialDay(id: number): Promise<ActionResult<Special
       await lockSpecialDays(tx);
       const [gone] = await tx.delete(s.specialDays).where(eq(s.specialDays.id, key)).returning();
       if (!gone) throw new UserError("Özel gün bulunamadı (sayfayı yenileyin)");
-      if (gone.kind === "kapali") await assertMonthOpen(gone.dateFrom, tx);
+      if (gone.kind === "kapali") await assertMonthOpen(tx, gone.dateFrom);
       // Onaylanmış kapalı gün bildiriminin satırı: istek "geri alındı" olur, eksik rapor uyarıları geri gelir
       if (gone.kind === "kapali") await revokeClosedRequests(tx, gone.id, "Yönetici kapalı işaretini kaldırdı");
       return gone;
@@ -246,8 +246,6 @@ export async function deleteClosedDayAhead(id: number): Promise<ActionResult<nul
     const [row] = await getDb().select().from(s.specialDays).where(eq(s.specialDays.id, key)).limit(1);
     if (!row || row.kind !== "kapali") throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
     if (!closedRangeEditable(row, today)) throw new UserError(CLOSED_AHEAD_TEXT.ended);
-    // Başlamış ya da bitmiş aralığın silinmesi geçmiş günleri yeniden açar: kapalı ayda yapılmaz (docs/DONEM-KAPANISI.md §2a)
-    await assertMonthOpen(row.dateFrom);
     if (row.branchId === null) {
       if (me.role !== "admin") throw new UserError(CLOSED_AHEAD_TEXT.sharedAdminOnly);
     } else {
@@ -261,6 +259,9 @@ export async function deleteClosedDayAhead(id: number): Promise<ActionResult<nul
         .where(and(eq(s.specialDays.id, key), eq(s.specialDays.kind, "kapali")))
         .returning();
       if (!g) throw new UserError("Kapalı gün bulunamadı (sayfayı yenileyin)");
+      // Başlamış ya da bitmiş aralığın silinmesi geçmiş günleri yeniden açar: kapalı ayda yapılmaz (docs/DONEM-KAPANISI.md
+      // §2a); kilit silmeyle aynı işlemde
+      await assertMonthOpen(tx, g.dateFrom);
       // Başlamış aralığın onaylanmış bildirimi "geri alındı" olur, eksik rapor uyarıları geri gelir
       await revokeClosedRequests(tx, g.id, "Yönetici kapalı işaretini kaldırdı");
       return g;

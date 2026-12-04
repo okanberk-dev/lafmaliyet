@@ -354,7 +354,7 @@ describe("sürekli stok paketi 1", { skip: !SERVER_URL && "STOK_DEFTERI_TEST_DAT
     assert.equal(off.ok, true, !off.ok ? off.error : "");
     assert.equal((await settingActions.saveInvoiceToStock({ branchId: "tuzla", on: false })).ok, false, "zaten kapalı");
     const [row] = await db.select().from(s.branchSettings).where(and(eq(s.branchSettings.branchId, "tuzla"), eq(s.branchSettings.grp, "stok.defter")));
-    assert.deepEqual(row.value, { invoiceToStock: [{ from: "2026-12-05", on: false }] });
+    assert.deepEqual(row.value, { invoiceToStock: [{ from: "2026-12-05", on: false }], kip: null }, "stok kipi (ST1-4c) seçilmemiş kalır");
     const [log] = await db.select().from(s.activityLog).where(sql`${s.activityLog.action} = 'Şube ayarı' and ${s.activityLog.detail} like '%Faturayla stok girişi%'`);
     assert.match(log.detail ?? "", /Faturayla stok girişi: kapalı \(5\sAralık.tan\sitibaren\)/);
     assert.equal(log.branchId, "tuzla");

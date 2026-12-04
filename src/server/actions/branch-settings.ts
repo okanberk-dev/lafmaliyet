@@ -27,6 +27,7 @@ import { BRANCH_ID_MAX } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { addDays, dayAblativeTR } from "@/lib/reminders";
 import { invoiceToStockText, planInvoiceToStock } from "@/lib/stok-defteri/kabul";
+import { effectiveKip, STOCK_LEDGER_KIP_LABEL, STOCK_LEDGER_KIPS } from "@/lib/stok-defteri/mal-girisi";
 import { ASILPOS_SECRET_MIN } from "@/lib/asilpos/request";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import type { StepUpConfirm } from "@/lib/step-up";
@@ -273,6 +274,31 @@ export async function saveInvoiceToStock(input: z.input<typeof invoiceToStockInp
       if ("error" in plan) throw new UserError(plan.error);
       const v = await putBranchSetting(tx, STOCK_LEDGER_GROUP, d.branchId, { invoiceToStock: plan.changes }, me.name);
       await logSetting(tx, me, "Şube ayarı", `${name} · ${STOCK_LEDGER_GROUP.label}: ${invoiceToStockText(d.on, from, (day) => dayAblativeTR(day))}`, d.branchId);
+      return v;
+    });
+    refresh();
+    return value;
+  });
+}
+
+const kipInput = z.object({ branchId: zBranch, kip: z.enum(STOCK_LEDGER_KIPS).nullable() });
+
+/**
+ * Şubenin stok kipi (şube ayarı stok.defter.kip; ST1-4c, tasarım §9.1): faturalı ya da faturasız; null "varsayılan"
+ * (fatura bağlantısı varsa faturalı). Yalnız uyarıların dilini değiştirir, hesap aynıdır. Yalnız yönetici; tek işlem,
+ * işlem geçmişine yazılır. Faturayla stok girişi değişiklikleri korunur (putBranchSetting yalnız verilen alanı yazar)
+ */
+export async function saveStockLedgerKip(input: z.input<typeof kipInput>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = kipInput.parse(input);
+    const branch = (await listBranches()).find((b) => b.id === d.branchId);
+    if (!branch) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
+    const source = await invoiceSourceOf(d.branchId);
+    const value = await getDb().transaction(async (tx) => {
+      const v = await putBranchSetting(tx, STOCK_LEDGER_GROUP, d.branchId, { kip: d.kip }, me.name);
+      const shown = STOCK_LEDGER_KIP_LABEL[effectiveKip(d.kip, source.linked)];
+      await logSetting(tx, me, "Şube ayarı", `${branch.name} · Stok kipi: ${d.kip ? shown : `varsayılan (${shown.toLocaleLowerCase("tr")})`}`, d.branchId);
       return v;
     });
     refresh();

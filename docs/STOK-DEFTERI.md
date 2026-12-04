@@ -148,7 +148,7 @@ ekrana bağlantıyı yazar; çözülünce kalem hiçbir şey yazmadan kendi gün
 | Faturanın şubesi seçilmedi | Kalemi hammaddeye bağlı fatura şubesiz ya da "İşletme geneli"; hangi şubeye gireceği bilinmediği için iki şubede de görünür | Faturalar › şubesini seç |
 | Çarpan onayı bekliyor | Bağlantının çarpanı fiyat onayı bekliyor ya da fiyatı reddedildi: kalem stoğa girmedi | Paraşüt › fiyat onayı |
 | Kalemler okunmadı | E-faturanın kalemleri henüz okunmadı | Paraşüt › kalemleri oku |
-| Elle girilmiş fatura | Mal alışı kategorisinde kalemi olmayan elle girilmiş fatura | Paraşüt'ten kalemleri gelince girer; mal girişi sonraki adımda |
+| Elle girilmiş fatura | Mal alışı kategorisinde kalemi olmayan elle girilmiş fatura (mal girişiyle kalemleri girilmiş, bağlı girişi olan fatura listeden çıkar) | "Mal girişiyle kalemlerini gir": Mal girişi faturayı seçili açar (§10b); Paraşüt'ten kalemleri gelirse kalemler esas olur |
 | Birimi çevrilemedi | Bağlantının çarpanı geçersiz (sıfır ya da eksi) ya da malzemenin birimi sayımdan sonra başka aileye çevrildi (fatura girişi bakiyeye katılmaz, yeniden sayılınca başlar) | Paraşüt › bağlantılar; yeniden sayım |
 | Geç gelen fatura (bilgi) | Başlangıçtan önceki tarihli fatura başlangıçtan sonra panele düştü: mal sayımda zaten sayıldı, girmez | Gerekmez |
 
@@ -264,8 +264,9 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   listede "iptal" rozetiyle kalır, deftere girmez). Düzeltmede miktar hep artı yazılır, yönü "Stoktan düş" / "Stoğa ekle" ile
   seçilir (telefonun sayı klavyesinde eksi tuşu yok).
 - **Birim:** sayım birimi (KG, LT, ADET…) ya da malzemenin kendi birimi (gr, ml…); sunucu yalnız bu ikisini kabul eder.
-- **Faturalı şube:** son 62 günde şubeye fatura geldiyse formun üstünde uyarı durur: faturası gelen mal burada yeniden yazılmaz
-  (fatura stoğa zaten girer; iki kez sayılır). Faturaya bağlama ST1-4b'de.
+- **Faturalı şube:** şubenin stok kipi faturalıysa (seçilmediyse son 62 günde şubeye fatura geldiyse) formun üstünde uyarı durur:
+  faturası gelen mal burada yeniden yazılmaz (fatura stoğa zaten girer; iki kez sayılır). Kalemsiz elle girilmiş faturanın malı
+  faturaya bağlanarak yazılır (§10b).
 - **Geçmiş dönem raporu:** düzeltme varsa ayrı "Düzeltme" sütunu (işaretli); beklenen = açılış + giren − düşen ± düzeltme.
 - **Deftere etkisi:** mal girişi `giris` hareketidir; tutar varsa birim maliyeti tutar ÷ miktar, yoksa **son alış fiyatı** (kendisinden
   önceki en yeni girişin birim maliyeti: fatura, tutarlı mal girişi ya da başlangıç katmanı; hiç yoksa ay sonu fiyatı) ve "tahmini".
@@ -276,8 +277,50 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   işlem geçmişine şubesiyle düşer.
 - **Tablo:** `stock_entries` (göç 0118, yalnız ekleme; geri almak için tablo düşürülür, yalnız elle girişler kaybolur). Gelir-gider'in
   mal maliyeti, faturalar ve sayım değişmez. Kasadan giriş ST1-4b'de geldi ([ASILPOS.md](ASILPOS.md) › Kasadan
-  mal girişi; panelle aynı yazım çekirdeği, tutarsız). Transfer, Uzaktan'dan giriş, elle girilmiş faturaya bağlama ve şubenin
-  "faturalı / faturasız" kipi sonraki adımdır.
+  mal girişi; panelle aynı yazım çekirdeği, tutarsız). Transfer, elle girilmiş faturaya bağlama ve şubenin "faturalı / faturasız"
+  kipi ST1-4c'de geldi (§10b); Uzaktan'dan giriş sonraki adımdır.
+
+## 10b. Transfer, faturaya bağlama ve stok kipi (ST1-4c, 4 Aralık 2026)
+
+- **Transfer** (yalnız yönetici): Mal girişi ekranında "Transfer" türü; çıkan şube formun şubesidir, giren şube seçilir (kasası olan
+  öbür şubeler). Satır satır malzeme ve miktar; tutar yazılmaz. Her satır iki kayıt olur: çıkan şubede eksi, giren şubede artı
+  (ortak `transfer_key`). Çıkan şubenin defterinden **FIFO** ile en eski katmandan düşer (`transfer_cikis`); giren şubeye çıkan
+  şubenin **o çıkıştaki FIFO birim maliyetiyle** girer (`transfer_giris`; toplam değer değişmez). Çıkan şubenin açık dönemi yoksa ya
+  da malzeme orada izlenmiyorsa giren satır son alış fiyatıyla, "tahmini" girer. Geçmiş dönem raporunda gelen transfer son alış
+  fiyatıyla değerlenir (miktar aynı). Gün mal girişiyle aynı sınırda (son 62 gün, ileri gün yok) ve iki şubenin de açık döneminin
+  başından önceye yazılmaz. **İptal** (yönetici, nedenle) iki şubedeki satırı birlikte kapatır. İşlem geçmişine iki şubenin
+  kaydı da "Transfer: Tuzla → Marina · …" diye düşer. Son kayıtlarda "Transfer → Marina" / "Transfer ← Tuzla" rozeti.
+- **Elle girilmiş faturaya bağlama** (yalnız yönetici, yalnız mal girişi; tasarım §8.4): formda "Elle girilmiş faturaya bağla"
+  seçimi şubenin son 62 gündeki elle girilmiş, mal alışı kategorisindeki, **kalemi olmayan** faturalarını listeler; Bekleyen
+  girişler'deki "Mal girişiyle kalemlerini gir" bağlantısı faturayı seçili açar. Bağlı (iptal edilmemiş) girişi olan fatura
+  Bekleyenler'den çıkar. Faturanın kalemleri sonradan Paraşüt'ten gelir ve deftere girerse **kalemler esas olur**: bağlı mal girişi
+  deftere girmez (iki kez sayılmaz). Başka şubenin faturasına, Paraşüt faturasına ya da kalemi gelmiş faturaya bağlanmaz.
+- **Stok kipi** (şube ayarı `stok.defter.kip`; Şubeler › şube › "Stok kipi"; yalnız yönetici): **Faturalı** şubede girişler
+  faturadan gelir, Eldeki stok'ta eksi bakiye kırmızı "Faturası gelmemiş olabilir"; **Faturasız** şubede girişler mal girişi ve
+  transferden, eksi bakiye gri "Giriş kaydı yok". **Varsayılan:** şubenin fatura bağlantısı varsa faturalı. Kip hesabı değiştirmez,
+  yalnız uyarının dilini; ayrıca mal girişi formunun (panel ve kasa) "faturalı mal burada yeniden girilmez" uyarısı kip seçildiyse
+  ondan gelir (faturasız şubede çıkmaz). Faturayla stok girişi ayarı (§9) aynı grupta, değişmeden kalır.
+- **Tablo:** göç 0119 `stock_entries`'e yalnız ekleme: `transfer_key`, `invoice_id` (fatura silinirse bağ düşer) sütunları,
+  `kind`'a `transfer`, iki kısıt (transfer ⇔ `transfer_key`; `invoice_id` yalnız mal girişinde) ve iki dizin. Eski satırlar
+  değişmez. Geri almak için iki sütun ve kısıtlar düşürülür (transfer satırları önce silinir). Gelir-gider'in mal maliyeti,
+  faturalar ve sayım değişmez.
+
+## 10c. Asgari seviye ve azalan stok (ST1-5b, 4 Aralık 2026)
+
+- **Asgari seviye:** şube ve malzeme başına, Tahmini stok'taki **kritik eşikle aynı kayıt** (`stock_thresholds`; Stok sayımı › Tahmini
+  stok'tan sayım biriminde girilir). Yeni tablo yok.
+- **Durum:** eldeki sıfır ya da eksi **Bitti**; eldeki asgari seviyeye eşit ya da altında **Azaldı**. Eksi bakiyenin kendi rozeti
+  kalır (kipe göre, §10b). Yeniden sayılması gereken kalem uyarı vermez. Asgari seviyesi girilmemiş, dönemde girişi olmayan ve sıfır
+  sayılmış kalem "Bitti" diye gürültü yapmaz.
+- **Faturasız şube:** giriş kaydı tutulmayan kalemde miktar yalnız düşer; uyarı yalnız dönemde girişi kaydedilmiş (fatura, mal girişi,
+  transfer, artı düzeltme) ya da başlangıç sayımı asgari seviyenin üstünde olan kalemde çıkar.
+- **Eldeki stok (yönetici):** satırlarda "Azaldı" / "Bitti" rozeti (üstüne gelince asgari seviye), listenin üstünde biten ve azalan
+  kalemlerin özeti (ilk 8, miktar ve asgariyle).
+- **Eldeki stok (personel, K9):** yalnız biten ve azalan malzemelerin **adı ve durumu**; miktar, asgari seviye, değer ve "kaç gün"
+  personelin yanıtına hiç gitmez (sunucuda süzülür). Sürekli stok açık değilse "Ay sonu sayımını Stok sayımı'ndan girin".
+- **Kritik stok kartı (Genel bakış, Bugün):** sürekli stoğu açık şubenin satırları defterden ("Azaldı · 1,5 KG · asgari 2 KG";
+  personelde yalnız "Azaldı" / "Bitti"), kart Eldeki stok'a bağlanır; öbür şubeler eskisi gibi Tahmini stok'tan.
+- Zil ve sabah e-postasına satır ile "kaç gün yeter" sütunu sonraki adımdır.
 
 ## 11. Değişmeyenler
 
@@ -296,5 +339,5 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 
 ## 12. Sonraki adımlar
 
-Faturasız şube için transfer (kasadan mal girişi ST1-4b'de geldi), eldeki stoğun tam listesi ve asgari seviye uyarısı, sayım farkı raporu ve dönem mührü sırayla
+Eldeki stoğun tam listesi ve asgari seviye uyarısı (transfer, faturaya bağlama ve kip ST1-4c'de geldi), sayım farkı raporu ve dönem mührü sırayla
 gelir ([planlar/surekli-stok.md](planlar/surekli-stok.md) §18).

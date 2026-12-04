@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, isNotNull, isNull, lte, or, type AnyColumn } from "drizzle-orm";
+import { and, eq, gte, isNotNull, isNull, lte, or, sql, type AnyColumn } from "drizzle-orm";
 
 import {
   accountDate,
@@ -26,8 +26,65 @@ import { UserError } from "@/server/user-error";
  * accountDate ile okur (src/server/data/dataset.ts); bekleyen kayıt hiçbir hesaba girmez.
  */
 
+/** Açık bir veritabanı işlemi */
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Okuma yapan her şey: veritabanı ya da açık bir işlem */
-type Reader = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
+type Reader = DB | Tx;
+
+/*
+ * Kapalı ayların işlem kilidi (L7): ayı kapatan, yeniden açan ya da kapalı aya karar yazan işlem özel kilidi alır
+ * (lockClosedPeriodsForChange); panelin kapalı aya yazım kilidi (assertMonthOpen) aynı anahtarda paylaşımlı kilidi alır ve
+ * listeyi ondan sonra okur. Böylece okuma ile yazım arasında ay kapanamaz: kapanış, açık yazımların bitmesini bekler; yazım
+ * da süren kapanışın bitmesini bekler ve kapanmış ayı görür. Yazımlar birbirini beklemez (paylaşımlı). İşlem bitince
+ * kendiliğinden bırakılır
+ */
+const periodLockKey = () => sql`hashtext(${CLOSED_PERIODS_KEY})`;
+
+/**
+ * Yazım çekirdeğinin işlemine çağıranın eklediği denetim (kasa çekirdekleri: saveCashReport, istekler, kör sayım…): çekirdek
+ * kendi işlemini açınca ilk iş bunu çağırır. Panelin eylemi kapalı ay kilidini böyle verir; kasanın imzalı yolu vermez
+ */
+export interface WriteHooks {
+  beforeWrite?: (tx: Tx) => Promise<void>;
+}
+
+/** Ayı kapatan / açan işlemin kilit için en çok beklediği süre */
+export const PERIOD_LOCK_TIMEOUT = "5s";
+export const PERIOD_BUSY_TEXT = "Şu an panelde kayıt yazılıyor; birkaç saniye sonra yeniden deneyin";
+
+/** Postgres'in kilit süresi doldu hatası (55P03), sürücü sarmalasa da */
+export function isLockTimeout(e: unknown): boolean {
+  for (let cur: unknown = e, i = 0; cur && i < 4; cur = (cur as { cause?: unknown }).cause, i++) {
+    if ((cur as { code?: unknown }).code === "55P03") return true;
+  }
+  return false;
+}
+
+/**
+ * Kapalı ay listesini değiştirecek işlemin başında (closePeriod, reopenPeriod, decideHeldRecord). Sınırsız beklemez: Postgres'te
+ * sırada bekleyen özel kilidin arkasına bütün paylaşımlı istekler (iki şubenin panel yazımları) dizilir; uzun bir yazım varken
+ * "Ayı kapat" herkesi durdurmasın diye işlemin kilit bekleme süresi PERIOD_LOCK_TIMEOUT (işlemin sonraki satır kilitleri de).
+ * Süre dolarsa işlem geri alınır, UserError (PERIOD_BUSY_TEXT)
+ */
+export async function lockClosedPeriodsForChange(tx: Tx): Promise<void> {
+  await tx.execute(sql.raw(`set local lock_timeout = '${PERIOD_LOCK_TIMEOUT}'`));
+  try {
+    await tx.execute(sql`select pg_advisory_xact_lock(${periodLockKey()})`);
+  } catch (e) {
+    if (isLockTimeout(e)) throw new UserError(PERIOD_BUSY_TEXT);
+    throw e;
+  }
+}
+
+/**
+ * Kapalı aylar, kapanışla sıraya girerek (paylaşımlı kilit; assertMonthOpen gibi): yazımın kendi işleminde okunur, okuma ile
+ * yazım arasında ay kapanamaz. Birden çok aya dokunan yazımlar (ürünsüz AsilPOS satırlarının bağlanması) kapalı ayları dışarıda
+ * bırakmak için
+ */
+export async function closedMonthsLocked(tx: Reader): Promise<string[]> {
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(${periodLockKey()})`);
+  return Object.keys((await loadClosedPeriods(tx)).months).sort();
+}
 
 export async function loadClosedPeriods(db: Reader = getDb()): Promise<ClosedPeriods> {
   const [row] = await db.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, CLOSED_PERIODS_KEY)).limit(1);
@@ -56,11 +113,14 @@ export async function assertPeriodOpen(db: Reader, rec: PeriodRecord | readonly 
 /**
  * Ayın panel yazımı kilidi (L7, docs/DONEM-KAPANISI.md › Kapalı aya yazım): ay (YYYY-MM) ya da gün (YYYY-MM-DD) kapalı
  * aydaysa UserError. Stok sayımı, satış ay bilgisi ve satırları, kasa raporu ve kapalı gün işaretleri panelden kapalı aya
- * yazılmaz; kasanın (AsilPOS) imzalı gün paketi bu kilide bağlı değildir, kabul edilir
+ * yazılmaz; kasanın (AsilPOS) imzalı gün paketi bu kilide bağlı değildir, kabul edilir. Yazımın kendi işleminde çağrılır
+ * (okuma ile yazım arasında ay kapanırsa yazım reddedilsin; dosyanın başındaki kilit notu)
  */
-export async function assertMonthOpen(monthOrDay: string | null | undefined, db: Reader = getDb()): Promise<void> {
+export async function assertMonthOpen(tx: Tx, monthOrDay: string | null | undefined): Promise<void> {
   if (!monthOrDay) return;
-  await assertPeriodOpen(db, null, [monthOrDay.length === 7 ? `${monthOrDay}-01` : monthOrDay]);
+  // Yazımla aynı işlemde: kapanış bu işlem bitene dek bekler (lockClosedPeriodsForChange)
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(${periodLockKey()})`);
+  await assertPeriodOpen(tx, null, [monthOrDay.length === 7 ? `${monthOrDay}-01` : monthOrDay]);
 }
 
 const monthRange = (month: string) => ({ from: `${month}-01`, to: monthLastDay(month) });

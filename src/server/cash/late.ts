@@ -8,6 +8,7 @@ import { DELETED_REPORT_DAYS, MAX_OKC_PHOTOS, MAX_REPORT_PHOTOS, OKC_PHOTOS_TEXT
 import { REQUEST_TEXT } from "@/lib/staff-requests";
 import { currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import type { WriteHooks } from "@/server/closed-period";
 import { isClosedDay } from "@/server/closed-days";
 import { kasaEvidence } from "@/server/data/asilpos-day";
 import { staffBlindOn } from "@/server/asilpos/branch";
@@ -48,7 +49,7 @@ export interface LateInput {
  * açılış notu; fotoğraflar kişinin kendisinin, Z ya da POS, bağlanmamış, başka bir istekte değil (önceki isteğinin
  * tuttukları serbest), en çok 6; kanıt günün kasasına göre (kasaEvidence: ModPOS Z, AsilPOS gün sonu ya da yazarkasa Z). Tutulanlar beklerken silinmez; düşürülenler 7 gün sonra silinir.
  */
-export async function proposeLateReport(db: DB, me: CashActor, input: LateInput, now = new Date()): Promise<{ row: StaffRequestRow; created: boolean; cashDiff: number }> {
+export async function proposeLateReport(db: DB, me: CashActor, input: LateInput, now = new Date(), hooks: WriteHooks = {}): Promise<{ row: StaffRequestRow; created: boolean; cashDiff: number }> {
   if (me.role === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
   const { fields } = input;
   const date = fields.date;
@@ -61,6 +62,8 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
   // Formun kasası: requestLateCashReport formun gönderdiği kasayı doğrulayıp kapsamı ona çevirir (formTillBranch)
   const branchId = await currentTillBranch();
   return db.transaction(async (tx) => {
+    // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
+    await hooks.beforeWrite?.(tx);
     await lockLateDay(tx, date, branchId);
     // Şubenin günü: geç rapor isteyenin kasasınındır (onayda da bu şubeye yazılır)
     const subject = cashDaySubject(date, branchId);

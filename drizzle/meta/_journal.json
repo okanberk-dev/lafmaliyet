@@ -834,6 +834,13 @@
       "when": 1796346988160,
       "tag": "0118_stok_mal_girisi",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796361462734,
+      "tag": "0119_stok_transfer_fatura",
+      "breakpoints": true
     }
   ]
 }
