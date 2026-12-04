@@ -409,7 +409,7 @@ sekmesinde Tuzla dışındaki şubenin üstünde **"Bugünkü fiyatları bu şub
 - **Tuzla'da yok:** Tuzla'nın fiyatı tabanın kendisidir; sekme Tuzla'da bunu söyler ve öteki şubeyi seçmeyi önerir.
   Sunucu da Tuzla'yı reddeder.
 - **Şubeye eklerken kendiliğinden (P5-Ş1-b, 4 Aralık 2026):** siteye bağlı ürün başka şubede satılırken bir şubeye
-  eklenince o şubenin bugünkü fiyatı aynı site yolundan kendi satırı olur (`pinAddedBranch`; Kim "Ad (şubeye
+  eklenince (P5-Ş1-c'den beri yeni bağlı ürün Tuzla ve Marina birlikte açılınca da) o şubenin bugünkü fiyatı aynı site yolundan kendi satırı olur (`pinAddedBranch`; Kim "Ad (şubeye
   eklenirken)", kayda girmez, "Geri al" onu geri almaz). Satır kopyadan kurulduğu için önce sitenin üyelik yanıtıyla kopyanın
   taze olduğu kanıtlanır (`pinFreshness`); değilse yazılmaz, panel siteyi yeniden okur. Sabitlenemezse ürün (şube tabanla
   satıyorsa) eşitlenince bu kartın listesindedir: buradan sabitlenir. Şube fiyatını duyurmayan sitede kart siteye bağlı kalemi

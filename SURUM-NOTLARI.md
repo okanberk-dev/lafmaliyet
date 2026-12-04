@@ -4,10 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.50.1 (5 Aralık 2026)
+
+**Yeni ürün Tuzla ve Marina'da birlikte açılınca Marina'nın fiyatı ayrı kalır**
+- Siteye bağlı yeni bir ürünü Tuzla ve Marina'yı birlikte seçerek açtığınızda Marina'daki fiyat artık Marina'nın kendi fiyatı olur: Tuzla'nın fiyatını sonra değiştirdiğinizde Marina'daki fiyat değişmez; bu yapılamazsa uyarı ne yapacağınızı söyler.
+
 ## 0.50.0 (4 Aralık 2026)
 
 **Siteye bağlı ürünü başka şubeye eklerken fiyatı o şubede sabit kalır**
-- Tuzla'da satılan ve laffogato.net'e bağlı bir ürünü Marina'nın menüsüne eklediğinizde ürün Marina'da o günkü fiyatıyla (Tuzla'daki fiyatıyla) satışa başlar ve bu fiyat Marina'nın kendi fiyatı olur: Tuzla'nın fiyatını sonra değiştirdiğinizde Marina'daki fiyat değişmez.
+- Tuzla'da satılan ve laffogato.net'e bağlı bir ürünü Marina'nın menüsüne eklediğinizde ürün Marina'da o günkü fiyatıyla (kendi fiyatı yoksa Tuzla'daki fiyatıyla) satışa başlar ve bu fiyat Marina'nın kendi fiyatı olur: Tuzla'nın fiyatını sonra değiştirdiğinizde Marina'daki fiyat değişmez.
 - Fiyat o an Marina'nın kendi fiyatı yapılamazsa ürün yine Marina'ya eklenir; uyarı ne olduğunu ve ne yapacağınızı söyler, İşlem geçmişine de yazılır. Çoğu durumda birkaç dakika sonra Fiyatlar › Şube fiyatı'ndaki "Bugünkü fiyatları bu şubeye sabitle" ile sabitleyebilirsiniz.
 - Panel sitedeki fiyatı kendi bildiğiyle aynı görmezse (örneğin Tuzla'nın fiyatı sitede az önce değiştiyse ya da Marina'nın sitede kendi fiyatı varsa) hiçbir fiyat yazmaz ve siteyi yeniden okur. Böylece Marina'ya eski bir fiyat ya da Marina'nın kendi fiyatının üstüne yanlış fiyat yazılmaz.
 - "Bugünkü fiyatları bu şubeye sabitle" kartındaki "Geri al" artık ürünlerin sabitlemeden önceki hâline döndüğünü söyler.

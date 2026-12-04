@@ -297,6 +297,17 @@ export function pinFreshness(
   return sameFrom && p.priceMinor === site.priceMinor && p.priceMinorL === site.priceMinorL ? "fresh" : "stale";
 }
 
+/**
+ * P5-Ş1-c: yeni açılan kalemde (src/server/site-menu/create.ts › createSiteProduct) şubenin görünümü yazımın yanıtında yok;
+ * kalem açıldıktan sonra okunan sitenin listesinden kurulur (taban ve kalemin o şubedeki satırları; rowsOf). Liste şube
+ * satırlarını göndermediyse null: kanıt yok, pinFreshness `unknown` der, yazılmaz
+ */
+export function listBranchView(base: { priceMinor: number; priceMinorL: number }, rows: readonly BranchPriceRule[] | null, t: number): SiteBranchView | null {
+  if (!rows) return null;
+  const p = branchPriceAt(base, rows, t);
+  return { priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, basePriceMinor: base.priceMinor, basePriceMinorL: base.priceMinorL > 0 ? base.priceMinorL : 0, priceFrom: p.from };
+}
+
 /** Kopya sitedekiyle aynı olmadığı için yazılmayan sabitlemenin nedeni (bildirimde "…sabitlenmedi: <neden>.") */
 export const PIN_STALE_REASON = {
   /** pinFreshness `stale` */
@@ -331,9 +342,9 @@ export function pinFailedOnAddText(branchName: string, f: AddPinFailure): string
     case "unsure":
       return `${branchName} fiyatının sabitlenmesi doğrulanamadı: site 8 saniyede yanıt vermedi, sabitleme sitede yapılmış olabilir. Panel siteyi yeniden okuyor; birkaç dakika sonra ${card} listesine bakın: ürün oradaysa sabitlenmemiştir, oradan sabitleyin.`;
     case "unsupported":
-      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi; şube şimdilik ürünün satış fiyatıyla satar, o değişince bu şubeninki de değişir. Site şube fiyatını kabul edince ${card} bu ürünü de listeler; oradan sabitleyin.`;
+      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi. Site şube fiyatını kabul edince ${card} bu ürünü de listeler; oradan sabitleyin.`;
     case "error":
-      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${pinFailureCore(f.reason)}). ${branchName} bu ürünü şimdilik ürünün satış fiyatıyla satıyor (fiyat değişmedi), o değişince bu şubeninki de değişir. ${card} ile yeniden deneyin.`;
+      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${pinFailureCore(f.reason)}); fiyat değişmedi. ${card} ile yeniden deneyin.`;
   }
 }
 
