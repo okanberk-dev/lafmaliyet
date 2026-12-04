@@ -11,6 +11,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-5b: azalan ve biten stok uyarısı** (4 Aralık; dal `st1-5b-uyarilar`, #348'in üstünde; sürüm 0.41.1 (özellik; 0.42.0 başka oturuma ayrıldı); göç yok): `src/lib/stok-defteri/uyari.ts`
+  (durum, faturasız kural, sıralama, K9 metni), `LedgerView.alerts/thresholds`, Eldeki stok rozetleri ve özet, personelin durum listesi,
+  Kritik stok kartı defterden (`loadStockAlert({ amounts })`). Kalan: zil ve sabah e-postası satırı, "kaç gün yeter", süzgeçler.
 - **ST1-4c: transfer, elle faturaya bağlama, faturalı / faturasız kip** (4 Aralık; dal `st1-4c-transfer`, #343'ün üstünde; sürüm 0.41.0;
   göç 0119 yalnız ekleme): Mal girişi'nde yöneticiye Transfer (çift satır, `transfer_key`; çıkan FIFO, giren çıkanın FIFO
   maliyetiyle; iptal ikisini kapatır), mal girişinin kalemsiz elle faturaya bağlanması (`invoice_id`; kalemler gelince bağlı giriş

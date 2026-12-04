@@ -69,7 +69,8 @@ async function TodayContent() {
   const [data, branchDay, stockAlert, shifts, icgoruler] = await Promise.all([
     loadToday(user),
     can(user.role, "rapor.sube") ? safe(loadBranchDay()) : Promise.resolve(null),
-    safe(loadStockAlert()),
+    // Sürekli stoktan gelen satırda personele miktar yok (K9; ST1-5b)
+    safe(loadStockAlert({ amounts: user.role === "admin" })),
     safe(todayShifts()),
     user.role === "admin" ? safe(loadIcgoruler()) : Promise.resolve(null),
   ]);

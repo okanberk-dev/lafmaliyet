@@ -305,6 +305,23 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   değişmez. Geri almak için iki sütun ve kısıtlar düşürülür (transfer satırları önce silinir). Gelir-gider'in mal maliyeti,
   faturalar ve sayım değişmez.
 
+## 10c. Asgari seviye ve azalan stok (ST1-5b, 4 Aralık 2026)
+
+- **Asgari seviye:** şube ve malzeme başına, Tahmini stok'taki **kritik eşikle aynı kayıt** (`stock_thresholds`; Stok sayımı › Tahmini
+  stok'tan sayım biriminde girilir). Yeni tablo yok.
+- **Durum:** eldeki sıfır ya da eksi **Bitti**; eldeki asgari seviyeye eşit ya da altında **Azaldı**. Eksi bakiyenin kendi rozeti
+  kalır (kipe göre, §10b). Yeniden sayılması gereken kalem uyarı vermez. Asgari seviyesi girilmemiş, dönemde girişi olmayan ve sıfır
+  sayılmış kalem "Bitti" diye gürültü yapmaz.
+- **Faturasız şube:** giriş kaydı tutulmayan kalemde miktar yalnız düşer; uyarı yalnız dönemde girişi kaydedilmiş (fatura, mal girişi,
+  transfer, artı düzeltme) ya da başlangıç sayımı asgari seviyenin üstünde olan kalemde çıkar.
+- **Eldeki stok (yönetici):** satırlarda "Azaldı" / "Bitti" rozeti (üstüne gelince asgari seviye), listenin üstünde biten ve azalan
+  kalemlerin özeti (ilk 8, miktar ve asgariyle).
+- **Eldeki stok (personel, K9):** yalnız biten ve azalan malzemelerin **adı ve durumu**; miktar, asgari seviye, değer ve "kaç gün"
+  personelin yanıtına hiç gitmez (sunucuda süzülür). Sürekli stok açık değilse "Ay sonu sayımını Stok sayımı'ndan girin".
+- **Kritik stok kartı (Genel bakış, Bugün):** sürekli stoğu açık şubenin satırları defterden ("Azaldı · 1,5 KG · asgari 2 KG";
+  personelde yalnız "Azaldı" / "Bitti"), kart Eldeki stok'a bağlanır; öbür şubeler eskisi gibi Tahmini stok'tan.
+- Zil ve sabah e-postasına satır ile "kaç gün yeter" sütunu sonraki adımdır.
+
 ## 11. Değişmeyenler
 
 - Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, sonraki adım) ve

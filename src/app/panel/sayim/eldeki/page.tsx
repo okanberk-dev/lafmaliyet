@@ -20,6 +20,7 @@ import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
 import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
 import { negativeBalanceBadge, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
+import { LEDGER_ALERT_LABEL, ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "@/lib/stok-defteri/uyari";
 import { adminActor } from "@/lib/roles";
 import {
   invoiceIdOfRef,
@@ -106,11 +107,15 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   const raw = (await searchParams).malzeme;
   const focus = Number(Array.isArray(raw) ? raw[0] : raw);
   if (user.role !== "admin") {
-    // Personelin görünümü (yalnız durum rozeti, miktarsız; K9) ST1-5 ile gelir: bugün hiçbir rakam gönderilmez
+    // Personelin görünümü (ST1-5b, K9): yalnız biten ve azalan malzemelerin adı ve durumu; miktar, asgari seviye, değer ve
+    // "kaç gün" sunucuda süzülür, personelin yanıtına hiç gitmez
+    const branch = await currentPhysicalBranch();
+    const view = await loadLedgerView(branch.id);
+    const rows = staffAlertRows(view);
     return (
       <>
         <Header role={user.role} />
-        <Notice tone="neutral" title="Eldeki stok şimdilik yalnız yöneticide" text="Ay sonu sayımını Stok sayımı ekranından girin." />
+        <StaffAlerts branchName={branch.name} rows={rows} open={view.periods.some((p) => p.status === "acik")} />
       </>
     );
   }
@@ -255,7 +260,8 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
             ) : null}
             {focused ? <HistoryCard line={focused} invoices={new Map(Object.entries(view.invoiceInfo).map(([id, info]) => [Number(id), info]))} /> : null}
             {view.recipeless.length ? <RecipelessCard lines={view.recipeless} /> : null}
-            <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} />
+            {view.alerts.length ? <AlertsNotice alerts={view.alerts} /> : null}
+            <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} thresholds={view.thresholds} />
             {waiting > 0 || view.pending.length ? (
               <div id="bekleyenler" className="space-y-4">
                 {view.pending.length ? <PendingEntriesCard entries={view.pending} branchId={branch.id} lineAi={lineAi} /> : null}
@@ -270,13 +276,24 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
 }
 
 /** Kalem satırının durum rozetleri (eksi bakiye, yeniden sayılmalı). Eksinin rengi ve açıklaması şubenin stok kipine göre (§9.1) */
-function LineBadges({ line, kip }: { line: OnHandLine; kip: StockLedgerKip }) {
+function LineBadges({ line, kip, threshold }: { line: OnHandLine; kip: StockLedgerKip; threshold: number | null }) {
   const minus = negativeBalanceBadge(kip);
+  // Asgari seviye (ST1-5b, §11.3): eldeki ≤ asgari "Azaldı", sıfır "Bitti" (eksi bakiyenin kendi rozeti var)
+  const status = line.recount ? "yeterli" : ledgerAlertStatus(line.qty, threshold);
+  const asgari = threshold !== null ? `${num(threshold / line.factor, line.factor >= 1000 ? 2 : 1)} ${line.countUnit}` : null;
   return (
     <>
       {line.qty < -1e-9 ? (
         <Badge tone={minus.tone} dot title={minus.title}>
           {minus.label}
+        </Badge>
+      ) : status === "bitti" ? (
+        <Badge tone="red" dot title={asgari ? `Asgari seviye ${asgari}` : "Eldeki sıfır"}>
+          {LEDGER_ALERT_LABEL.bitti}
+        </Badge>
+      ) : status === "azaldi" ? (
+        <Badge tone="amber" dot title={`Asgari seviye ${asgari}`}>
+          {LEDGER_ALERT_LABEL.azaldi}
         </Badge>
       ) : null}
       {line.recount ? (
@@ -311,7 +328,21 @@ const lastEntryTitle = (l: OnHandLine) => (l.lastEntry ? `${dayMonthTR(l.lastEnt
  * Malzemeler ve izlenmeyen kalemler; toplam açılış değeriyle (Stok sayımı tutarı, Yalnız şube görünümü) yan yana.
  * `viewNote`: kişinin Stok sayımı ekranı firma genelindeyse oradaki tutarın neden farklı olabileceği
  */
-function LinesCard({ lines, extras, openingValue, viewNote, kip }: { lines: OnHandLine[]; extras: OpeningExtra[]; openingValue: number; viewNote: string | null; kip: StockLedgerKip }) {
+function LinesCard({
+  lines,
+  extras,
+  openingValue,
+  viewNote,
+  kip,
+  thresholds,
+}: {
+  lines: OnHandLine[];
+  extras: OpeningExtra[];
+  openingValue: number;
+  viewNote: string | null;
+  kip: StockLedgerKip;
+  thresholds: Record<number, number>;
+}) {
   const total = onHandValue(lines, { extras });
   const groups: { name: string; lines: OnHandLine[] }[] = [];
   for (const l of lines) {
@@ -365,7 +396,7 @@ function LinesCard({ lines, extras, openingValue, viewNote, kip }: { lines: OnHa
                     <TD>
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <LineName line={l} />
-                        <LineBadges line={l} kip={kip} />
+                        <LineBadges line={l} kip={kip} threshold={thresholds[l.ingredientId] ?? null} />
                       </span>
                     </TD>
                     <TD numeric className="text-ink-mute">{countText(l.openingCountQty, l)}</TD>
@@ -431,7 +462,7 @@ function LinesCard({ lines, extras, openingValue, viewNote, kip }: { lines: OnHa
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <LineName line={l} className="text-ink" />
-                        <LineBadges line={l} kip={kip} />
+                        <LineBadges line={l} kip={kip} threshold={thresholds[l.ingredientId] ?? null} />
                       </span>
                       <span className="block text-[12px] text-ink-mute tabular">
                         Başlangıç {countText(l.openingCountQty, l)}
@@ -776,6 +807,56 @@ function PendingEntriesCard({ entries, branchId, lineAi }: { entries: PendingEnt
           })}
         </ul>
         {entries.length > shown.length ? <p className="text-[12px] text-ink-mute">{num(entries.length - shown.length)} satır daha.</p> : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Azalan ve biten kalemler (ST1-5b, §11.3): eldeki miktar asgari seviyede ya da altında, ya da bitti. Asgari seviye Tahmini
+ * stok'taki kritik eşikle aynı kayıttır (şube ve malzeme başına; Stok sayımı › Tahmini stok'tan girilir). Faturasız şubede
+ * giriş kaydı olmayan kalem uyarı vermez (§9.1)
+ */
+function AlertsNotice({ alerts }: { alerts: LedgerAlert[] }) {
+  const done = alerts.filter((a) => a.status === "bitti").length;
+  const low = alerts.length - done;
+  const shown = alerts.slice(0, 8);
+  return (
+    <Notice
+      tone="warn"
+      size="sm"
+      title={[done ? `${num(done)} malzeme bitti` : null, low ? `${num(low)} malzeme azaldı` : null].filter(Boolean).join(" · ")}
+      text={`${shown.map((a) => `${a.name} (${ledgerAlertText(a, true).toLocaleLowerCase("tr")})`).join(", ")}${alerts.length > shown.length ? ` ve ${num(alerts.length - shown.length)} malzeme daha` : ""}. Asgari seviye Tahmini stok'taki kritik eşiktir.`}
+    />
+  );
+}
+
+/** Personelin satırı: yalnız ad, grup ve durum (K9) */
+type StaffAlertRow = { name: string; status: "bitti" | "azaldi" };
+
+/** Görünümden personelin satırları: miktarsız (rakam alanı yok) */
+function staffAlertRows(view: LedgerView): StaffAlertRow[] {
+  return view.alerts.map((a) => ({ name: a.name, status: a.status }));
+}
+
+/** Personelin Eldeki stok'u (ST1-5b): biten ve azalan malzemeler; rakam yok */
+function StaffAlerts({ branchName, rows, open }: { branchName: string; rows: StaffAlertRow[]; open: boolean }) {
+  if (!open) return <Notice tone="neutral" title={`${branchName}: sürekli stok açık değil`} text="Ay sonu sayımını Stok sayımı ekranından girin." />;
+  if (!rows.length) return <Notice tone="good" title={`${branchName}: azalan malzeme yok`} text="Biten ya da asgari seviyeye inen malzeme olunca burada görünür." />;
+  return (
+    <Card>
+      <CardHeader icon={<PackageOpen />} title={`${branchName}: azalan malzemeler`} description="Biten ve asgari seviyeye inen malzemeler. Yöneticinize haber verin." />
+      <CardContent>
+        <ul className="divide-y divide-line">
+          {rows.map((r) => (
+            <li key={r.name} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span className="text-ink">{r.name}</span>
+              <Badge tone={r.status === "bitti" ? "red" : "amber"} dot>
+                {LEDGER_ALERT_LABEL[r.status]}
+              </Badge>
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   );

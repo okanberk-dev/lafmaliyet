@@ -116,6 +116,12 @@ describe("transfer, faturaya bağlama ve stok kipi", { skip: !SERVER_URL && "STO
     // Tuzla: 3000 gr çıktı (2000 × 0,5 + 1000 × 1 = 2000 ₺); Marina: 2000 × 0,5 + 3000 × (2000 / 3000) = 3000 ₺
     const tz = await kahve("tuzla");
     assert.equal(tz.qty, 0);
+    // ST1-5b: biten kalem uyarıda (asgari seviye girilmemiş olsa da; dönemde girişi var)
+    const tzView = await reader.loadLedgerView("tuzla");
+    assert.deepEqual(tzView.alerts.map((x) => [x.ingredientId, x.status]), [[coffee, "bitti"]]);
+    await db.insert(s.stockThresholds).values({ branchId: "marina", ingredientId: coffee, qty: 6000, updatedByName: "test" });
+    assert.deepEqual((await reader.loadLedgerView("marina")).alerts.map((x) => x.status), ["azaldi"], "Marina 5 KG ≤ asgari 6 KG");
+    await db.delete(s.stockThresholds);
     assert.ok(Math.abs(tz.value) < 1e-6, String(tz.value));
     const mr = await kahve("marina");
     assert.equal(mr.qty, 5000);
