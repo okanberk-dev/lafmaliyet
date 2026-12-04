@@ -3,6 +3,9 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **A12 + L6 kalanı: asistan bilgisinin kalıntıları ve CI'da tazelik** (4 Aralık; dal `a12-asistan-bilgi`; 0.49.3): üretilen asistan bilgisinde ("( )", ",,", "ile değişir;,;" gibi)
+  kod alıntısı kalıntıları üreticide (`knowledge-build.ts` › `tidyDropped`) temizlendi, dosya yeniden üretildi, `tests/asistan-bilgi-temiz.test.ts` kilitledi. CI'a
+  "Asistan bilgisi güncel mi" adımı (yeniden üret + fark varsa düşer); derlemede üretmek yerine bu seçildi (derleme kırılmasın, yayın commit'tekiyle aynı kalsın).
 - **Açılış saatleri: saatin tek yazanı panel** (4 Aralık; dal `saat-tek-yazan`, `l9-temizlik-a`'nın üstünde; 0.49.2): site #340 sitenin
   Ayarlar › Saatler'ini salt okunur yaptı; kartın Tuzla cümlesi buna göre (`hoursSourceText`), "Sitenin varsayılanına dön" kuralı
   `canResetToSiteDefault`'ta (yalnız `panel`; Tuzla `settings`'te site 400 verir). [docs/SUBE.md](docs/SUBE.md) › Açılış saatleri.
