@@ -456,8 +456,8 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
       });
     }
     // Bilgi: kapalı işaret kanıtla kalktı, kapalı aralığa rapor girildi; personel özel gün ekledi / düzeltti / sildi.
-    // Özel günler Kafe › Özel günler'de (/panel/ozel-gunler; /panel/tahmin satış tahminiyle 4 Kasım 2026'da kalktı,
-    // eski adres 404 veriyordu: denetim 21 Kasım #23)
+    // Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): satır Kasa raporu'nun kapalı günler bölümüne gider
+    // (/panel/kasa#kapali-gunler; eski /panel/ozel-gunler de oraya yönlenir, /panel/tahmin 4 Kasım 2026'da kalkmıştı)
     for (const r of info) {
       const verb = r.action === "Özel gün" ? "ekledi" : r.action === "Özel gün güncellendi" ? "düzeltti" : r.action === "Özel gün silindi" ? "sildi" : null;
       out.push({
@@ -467,7 +467,7 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
         body: r.detail ?? "",
         timeLabel: todayTR(r.at) === todayTR(now) ? "Bugün" : dateTR(todayTR(r.at)),
         unread: true,
-        href: verb ? "/panel/ozel-gunler#ozel-gunler" : "/panel/kasa",
+        href: verb ? "/panel/kasa#kapali-gunler" : "/panel/kasa",
         group: "uyari",
       });
     }

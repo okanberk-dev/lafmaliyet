@@ -359,7 +359,7 @@ export function closedDayDigestLists<T extends { branchId?: string | null; run: 
 
 /** İsteğin başlığı (tutarsız): "23 Ekim kapalı gün" */
 export const closedTitle = (date: string) => `${dayMonthTR(date)} kapalı gün`;
-/** Kapalı satırının adı (Kafe › Özel günler) */
+/** Kapalı satırının adı (Kasa raporu; ileri tarihli kapalı günler listesinde de görünür) */
 export const closedSpecialTitle = (reason: string | null) => (reason?.trim() ? reason.trim().slice(0, 60) : "Kafe kapalı");
 
 export const CLOSED_TEXT = {
@@ -375,6 +375,17 @@ export const CLOSED_TEXT = {
   reportExists: "Bu günün kasa raporu var; kafe açık",
   refusal: "Bu gün kafe kapalı işaretli; kayıt girilemez. Kapalı değilse yöneticiye söyleyin",
   future: "Bugün ya da ileri bir gün kapalı işaretlenemez",
+} as const;
+
+/**
+ * Kasa raporu › İleri tarihli kapalı günler (Özel günler bölümü 4 Aralık 2026'da kaldırıldı, L5): yönetici ve müdür
+ * yarından itibaren kapalı gün ekler, başlamamış olanı siler (src/server/actions/special-days.ts › saveClosedDayAhead)
+ */
+export const CLOSED_AHEAD_TEXT = {
+  notFuture: "İleri tarihli kapalı gün yarından başlar. Geçmiş gün için Kasa raporu'nda o günü açıp Kafe kapalıydı'ya basın",
+  overlap: (range: string) => `Bu günlerde zaten kapalı işaret var (${range})`,
+  ended: "Bu kapalı gün buradan silinmez: geçmiş tek gün Kasa raporu'nda o günden düzeltilir, 60 günden eski aralık silinmez",
+  sharedAdminOnly: "Bütün şubelerin kapalı gününü yalnız yönetici siler",
 } as const;
 
 /** Personelin kasa sayfasındaki pencere metni */
@@ -427,7 +438,7 @@ export const STAFF_SPECIAL_TEXT = {
   kind: "Bu türü yönetici girer",
   effect: "Etkiyi listeden seçin",
   date: "Geçersiz tarih",
-  adminDirect: "Yönetici özel günleri Satış tahmini'nde düzenler",
+  adminDirect: "Yönetici kapalı günleri Kasa raporu'nda düzenler",
 } as const;
 
 export interface StaffSpecialInput {

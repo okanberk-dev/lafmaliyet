@@ -10,6 +10,24 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - İçgörü özeti Ayarlar'dan kapatılınca o günün özeti de hemen kaybolur.
 - Özet yazılamazsa her açılışta yeniden denenmez (günde en çok iki deneme); uzun yazılan özet atılmaz, kısaltılır.
 
+## 0.37.0 (4 Aralık 2026)
+
+**Özel günler bölümü kaldırıldı; kapalı günler Kasa raporu'nda**
+- Menüdeki "Özel günler" kalktı. Kafenin ileride kapalı olacağı günleri (bayram, tadilat) artık Kasa raporu'nda, sağdaki "İleri tarihli kapalı günler" kartından ekleyip siliyorsunuz: yarından itibaren tek gün ya da en çok 14 gün, isteğe bağlı notla. Müdür yalnız kendi şubesine ekler. Geçmiş bir gün için eskisi gibi Kasa raporu'nda o günü açıp "Kafe kapalıydı"ya basılır.
+- Personel, dünü "kafe kapalıydı" diye bildirdiği günlerin durumunu Kasa raporu'nun altında "Kapalı gün bildirimlerim"de görür.
+- Hiçbir kayıt silinmedi. Maç, AVM ve kampanya notlarının ekranı yok ama kayıtları duruyor. Eski bağlantılar ve yer imleri Kasa raporu'na gider.
+
+## 0.36.0 (4 Aralık 2026)
+
+**Dönem kapanışı daha geniş**
+- Bir ayı Ayarlar › Dönem kapanışı'ndan kapattığınızda artık o aya stok sayımı, Satışlar'daki ay bilgisi ve satış satırları, kasa raporu ve "Kafe kapalıydı" işareti de panelden değiştirilemez (önceden yalnız faturalar ve harcamalar kilitliydi). Değiştirmek gerekirse dönemi aynı yerden açarsınız. Kasanın gönderdiği gün sonu raporları her zamanki gibi kabul edilir.
+
+## 0.35.0 (4 Aralık 2026)
+
+**Stok: faturasız mal girişi**
+- Stok sayımı ekranında yeni "Mal girişi" düğmesi var. Faturası panele gelmeyen malı (örneğin Marina'ya gelen) buradan stoğa yazarsınız: malzeme, miktar ve birim; birden çok satır tek kayıtta. Personel bugünün girişini yazar, tutarı görmez. Yönetici geçmiş güne yazabilir, isteğe bağlı tutar girer, "Düzeltme" ile bozulan ya da yanlış sayılan malı düşer veya ekler ve yanlış kaydı nedenini yazarak iptal eder.
+- Girişler Eldeki stok'ta ve Geçmiş dönem raporunda sayılır; tutarı girilmeyen giriş son alış fiyatıyla değerlenir. Gelir-gider ve sayım değişmez.
+
 ## 0.34.0 (4 Aralık 2026)
 
 **İçgörüler: günün kısa özeti**

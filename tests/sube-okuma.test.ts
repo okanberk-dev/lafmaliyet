@@ -147,5 +147,6 @@ test("personelin özel günleri: liste ve çakışma kişinin şubesinin günler
   assert.match(src, /or\(isNull\(s\.specialDays\.branchId\), eq\(s\.specialDays\.branchId, scope\)\)/);
   assert.equal((src.match(/specialScopeWhere\(scope\)/g) ?? []).length, 2, "liste ve çakışma");
   assert.match(read("src/server/actions/special-days-staff.ts"), /await currentBranchScope\(\),/);
-  assert.match(read("src/app/panel/ozel-gunler/page.tsx"), /staffSpecialList\(getDb\(\), user, undefined, scope\)/);
+  // Personelin Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): liste çekirdekte kalır, sayfa yalnız yönlenir
+  assert.doesNotMatch(read("src/app/panel/ozel-gunler/page.tsx"), /staffSpecialList/);
 });

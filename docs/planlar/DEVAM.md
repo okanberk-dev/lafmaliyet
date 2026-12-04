@@ -9,6 +9,53 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L5 (4 Aralık 2026): Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda (dal l5-ozel-gunler-kaldir)
+
+KALANLAR §4.7 L5; sürüm 0.33.0; göç yok, hiçbir satır silinmedi. Menüden (kenar çubuğu, palet, alt menü, yetki tablosu)
+Özel günler kalktı; ⌘K'da "kafe kapalı" Kasa raporu'nu bulur. `/panel/ozel-gunler` proxy'de `RETIRED_PATHS` ile, sayfa da
+`redirect` ile `/panel/kasa#kapali-gunler`'e gider. Yeni: `src/app/panel/kasa/closed-ahead.tsx` (yönetici ve müdür, günden
+güne görünümü), `closed-requests.tsx` (personelin Kapalı gün bildirimlerim), `loadClosedDaysAhead`, eylemler
+`saveClosedDayAhead` ve `deleteClosedDayAhead` (`isletme.yonet`, `formBranch(…, "till", { requireExplicit })`, işlem
+geçmişi "Kapalı gün eklendi" / "silindi"). Belge [KASA-RAPORU.md](../KASA-RAPORU.md) › İleri tarihli kapalı günler; test
+`tests/ozel-gunler-kaldirildi.test.ts`. Bağımsız inceleme (DÜZELT) düzeltildi: başlamış ya da bitmiş aralığın silinmesi kapalı
+ayda reddedilir (`assertMonthOpen(row.dateFrom)`); son 60 günde bitmiş çok günlük aralık kartta "bitti" ile görünür ve silinebilir
+(`closedRangeEditable`; önce bitmiş aralık hiçbir yerden düzeltilemiyordu). Özel günler'in eski eylemleri (`saveSpecialDay`,
+`deleteSpecialDay`) ekransız kaldı, kapalı gün için L7'nin kilidi onlarda da var. Kalan küçük: personelde `#kapali-gunler` çapası
+bildirim yoksa bölüme kaydırmaz.
+
+## AS1 (4 Aralık 2026): Asistan 2 tasarımı (dal as1-tasarim)
+
+Yalnız belge: [asistan-2.md](asistan-2.md). Sıra §9: AS1-1 sözleşme çekirdeği (bugünkü 13 işlem davranış değişmeden `OpContract`'a) →
+AS1-2 vardiya haftası (sahibin toplu işlem onayıyla) → netleştirme/doğrulama → çok adımlı plan → personel/ürün → stok/ay ayarı/müdür →
+öneri modu → kalıcı izinler/hafıza → değerlendirme seti CI'da.
+## L9 (4 Aralık 2026): sadeleştirme envanteri (dal l9-sadelestirme-envanter)
+
+Yalnız belge: [SADELESTIRME.md](SADELESTIRME.md). Sıra: B (bayat belgelere tarihçe notu) → A1/A5 (metin) → A2 (ölü kod) → D (`engine.ts`,
+`schema.ts` bölme) → E (sade ekranlar, sahibe görsel öneri) → C ve A3 sahibin onayıyla.
+## L6 (4 Aralık 2026): CI ve kod sağlığı (dal l6-ci-saglik)
+
+KALANLAR §4.7 L6'nın üç maddesinden: (1) şema/göç tutarlılığı CI'a girdi (`.github/workflows/ci.yml`, test `tests/ci-saglik.test.ts`;
+yereldeki karşılığı `scripts/ci-yerel.ts` ile aynı ölçüt `schemaUpToDate`); (2) asistan bilgisi derlemeden önce testle denetleniyor, derleme
+komutu (`tsx scripts/predeploy.ts && next build`, dal bekçisi ve DEPLOY.md §7 testleri) bilerek değişmedi; (3) personel sızıntı taraması CI'da
+çalışan sunucu ister, L6-b olarak YAPILACAKLAR'da.
+## L7 (4 Aralık 2026): dönem kapanışı genişledi (dal l7-donem-kapanisi-genis)
+
+KALANLAR §4.7 L7. Kilit panel eylemlerinde (`src/server/actions/stock.ts`, `sales.ts`, `cash-report.ts`, `closed-days.ts`), çekirdekte değil:
+kasanın ucu (`/api/pos/gun`, `src/server/cash/report-store.ts`) kilide bağlı kalmasın diye. Satır eşleştirmesinin "aynı adlı
+satırlara da uygula"sı yalnız aynı ay ve şubedeki satırları günceller (`writeMatch`), kilit o ayı denetler. Test
+`tests/donem-kapanisi-genis-db.test.ts`.
+Bağımsız inceleme (DÜZELT) düzeltildi: kilit atlayan yollar kapandı (Onaylar › Kasa'nın üç önerisi ve onayı, personelin ek
+kalemleri, "kalanları 0 say" ve geri alması, Satışlar'dan ürün açma, Özel günler'in kapalı gün ekleme/silmesi); dönemi yeniden
+açma testi eklendi. Kalan küçük: kilit yazım işleminin dışında (kapanış tam yazım anında olursa arada geçebilir; olasılık düşük).
+
+## ST1-4a (4 Aralık 2026): faturasız mal girişi ve düzeltme (dal st1-4-mal-girisi)
+
+Tasarım [surekli-stok.md](surekli-stok.md) §9.2, §9.4; kullanıcı belgesi [docs/STOK-DEFTERI.md](../STOK-DEFTERI.md) §10a; göç 0118.
+Yeni: `src/lib/stok-defteri/mal-girisi.ts` (saf: satır şeması, `entryMoves`, `withEntryCosts`), `src/server/data/stok-girisleri.ts`,
+`src/server/actions/stok-girisi.ts` (`addStockEntries`, `voidStockEntry`), `src/app/panel/sayim/mal-girisi/`. `onHand` tutarsız
+girişe son alış fiyatını yürüyüşten önce yazar; `loadLedgerView` ve `loadPeriodReport` girişleri birleştirir. Testler
+`tests/stok-defteri-mal-girisi.test.ts`, `tests/stok-defteri-mal-girisi-db.test.ts`. Göç `lm_yedek_prova`'da geri alınan işlemle
+denendi. Sırada ST1-4b.
 ## AI1 Katman 2 (4 Aralık 2026): günlük özet (dal ai1-gunluk-ozet)
 
 Tanım `~/Downloads/lafmaliyet-ekler/is-tanimi-ai1-icgoruler.md`; belge [docs/ICGORULER.md](../ICGORULER.md) › Günlük özet. Model seçimi:
@@ -81,6 +128,13 @@ artık hiç izin yok. Sürüm artmadı. Dokunulmadı: `golden.json`, veri değer
 `takeTry` (kapsam başına günde `INSIGHT_SUMMARY_SCOPE_TRIES` = 2, `icgoru.ozet.deneme`, meşgulde geri verilir); `clipSummary`
 (şema yapılandırılmış çıktıya gittiği için dönüşüm şemada değil, kayıtta); `maxTokens` 3000. Sürüm 0.37.1: yığın (#338, 0.37.0)
 birleşince main'i alıp sürüm çakışması çözülür.
+
+## ST1-4b (4 Aralık 2026): kasadan mal girişinin panel uçları (dal st1-4b-kasa-ucu)
+
+#332 (ST1-4a) dalının üstünde. Sözleşme docs/ASILPOS.md › Kasadan mal girişi; çekirdek `writeStockEntries` (eylem ve uç aynı denetim:
+açık dönem, malzeme, birim/çarpan, tekrar anahtarı). Kasanın anahtarı `kasa:<şube>:<anahtar>` olarak saklanır; panel `kasa:` önekli form anahtarını
+reddeder. Bağımsız inceleme (DÜZELT) düzeltildi: tekrar her denetimden önce (eski günün yeniden denemesi 200 tekrar), pasif malzeme
+reddi, aynı anahtarla yarım yazım geri alınır, boş metin null, malzeme listesinde `faturali`, KVKK notu. Sürüm artmaz (makine ucu). `tests/sube-ayarlari-2.test.ts`'in imzalı uç taraması iç içe rotaları da kapsayacak biçimde genişledi. Kasa payı kasa hattına.
 
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 

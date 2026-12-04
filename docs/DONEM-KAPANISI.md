@@ -68,6 +68,25 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   bağlı elle kaydın boş KDV'sinin doldurulması, kapalı ay faturasının kalemlerinin (FIFO partileri) belgeden yeniden
   okunması, bekleyen kaydın alış miktarlarında belgenin tarihiyle sayılması.
 
+### 2a. Kapalı aya yazım (L7, 4 Aralık 2026)
+
+Faturaların ve harcamaların kilidine ek olarak kapalı aya **panelden** şu yazımlar reddedilir (ileti: "{Ay} dönemi kapalı; bu ayın
+kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı'ndan dönemi açın."):
+
+- **Stok sayımı:** sayım satırları ve ek kalemler (Stok sayımı ekranı, `saveStockCounts`, `saveStockExtras`; personelin ek kalemleri
+  `saveStaffStockExtras`), sürekli stoğun "kalanları 0 say" işlemi ve geri alınması.
+- **Ciro:** Satışlar'ın ay bilgisi (açık gün, POS cirosu, indirim, ödenmez), satış satırı ekleme / düzeltme / silme, satırın ve AsilPOS
+  adının ürün eşleştirmesi, satırdan yeni ürün açma (panelde ya da siteden), eski ürün işareti (o ayın satırında).
+- **Kasa raporu:** raporun yazılması ve silinmesi, kasa sayımının kilitlenmesi, AsilPOS gününün banka POS'u, ÖKC kümülatifinin
+  temizlenmesi. Onaylar › Kasa: personelin düzeltme, silme ve geç rapor isteği kapalı ay için açılmaz; istek açıldıktan sonra ay
+  kapandıysa onay reddedilir (ret ve kapatma serbest).
+- **Kapalı gün:** "Kafe kapalıydı" işareti, personelin bildirimi ve bildirimin onayı; Özel günler'den kapalı gün ekleme ve silme
+  (aralığın ilk günü kapalı aydaysa).
+
+**Kasanın gün paketi kabul edilir:** AsilPOS'un imzalı gün sonu ucu (`/api/pos/gun`) ve eski kasa döneminin çekimi bu kilide bağlı değildir;
+kasa kapalı aya düşen günü yine gönderir ve panel kaydeder (eski sürüm kasalar da kopmaz). Kodda tek yardımcı:
+`src/server/closed-period.ts › assertMonthOpen`; test `tests/donem-kapanisi-genis-db.test.ts`.
+
 ## 3. Hesaplar nerede okur
 
 `src/server/data/dataset.ts` faturaları ve harcamaları `countedRecords` ile okur (bekleyen çıkar, alınan karar gününe

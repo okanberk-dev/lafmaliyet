@@ -53,6 +53,16 @@ export async function assertPeriodOpen(db: Reader, rec: PeriodRecord | readonly 
   if (refusal) throw new UserError(refusal);
 }
 
+/**
+ * Ayın panel yazımı kilidi (L7, docs/DONEM-KAPANISI.md › Kapalı aya yazım): ay (YYYY-MM) ya da gün (YYYY-MM-DD) kapalı
+ * aydaysa UserError. Stok sayımı, satış ay bilgisi ve satırları, kasa raporu ve kapalı gün işaretleri panelden kapalı aya
+ * yazılmaz; kasanın (AsilPOS) imzalı gün paketi bu kilide bağlı değildir, kabul edilir
+ */
+export async function assertMonthOpen(monthOrDay: string | null | undefined, db: Reader = getDb()): Promise<void> {
+  if (!monthOrDay) return;
+  await assertPeriodOpen(db, null, [monthOrDay.length === 7 ? `${monthOrDay}-01` : monthOrDay]);
+}
+
 const monthRange = (month: string) => ({ from: `${month}-01`, to: monthLastDay(month) });
 
 /**

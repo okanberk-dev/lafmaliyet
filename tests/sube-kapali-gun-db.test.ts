@@ -12,14 +12,15 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { businessDate, type CashReportFields } from "../src/lib/cash-report";
-import { CLOSED_TEXT, closedEvidenceText, hasPanelEvidence } from "../src/lib/closed-days";
+import { CLOSED_AHEAD_TEXT, CLOSED_TEXT, closedEvidenceText, hasPanelEvidence } from "../src/lib/closed-days";
 import { addDays } from "../src/lib/reminders";
+import { can, type Capability } from "../src/lib/roles";
 import * as s from "../src/server/db/schema";
 import { UserError } from "../src/server/user-error";
 
@@ -37,16 +38,19 @@ describe("Kapalı gün şube şube (KP-05)", { skip: !SERVER_URL && "SUBE_TEST_D
   let reqs: typeof import("../src/server/closed-day-requests");
   let bell: typeof import("../src/server/bell/kasa");
   let special: typeof import("../src/server/actions/special-days");
+  let special_days: typeof import("../src/server/special-days");
   let checklists: typeof import("../src/server/data/checklists");
   let panelBell: typeof import("../src/server/actions/notifications");
   type Who = { id: number; name: string; email: string; role: "admin" | "staff" };
+  /** Oturumun kişisi: müdür de olabilir (şubesine kilitli; İleri tarihli kapalı günler, L5) */
+  type Session = Omit<Who, "role"> & { role: Who["role"] | "manager"; branchId?: string | null };
   const users: Record<"ali" | "ayse" | "deniz", Who> = {
     ali: { id: 0, name: "Ali", email: "ali@laffogato.net", role: "admin" },
     ayse: { id: 0, name: "Ayşe", email: "ayse@laffogato.net", role: "staff" },
     deniz: { id: 0, name: "Deniz", email: "deniz@laffogato.net", role: "staff" },
   };
   /** Oturumdaki kullanıcı (src/server/auth/dal taklidi) */
-  let me: Who = users.ali;
+  let me: Session = users.ali;
 
   const fields = (date: string, branch: "tuzla" | "marina"): CashReportFields & { discounts: number | null } => ({
     date,
@@ -93,12 +97,17 @@ describe("Kapalı gün şube şube (KP-05)", { skip: !SERVER_URL && "SUBE_TEST_D
     };
     stub("server-only", {});
     stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
-    const session = async () => ({ id: me.id, name: me.name, email: me.email, role: me.role });
+    const session = async () => ({ id: me.id, name: me.name, email: me.email, role: me.role, branchId: me.branchId ?? null });
     stub(require.resolve("../src/server/auth/dal"), {
       getCurrentUser: session,
       requireUser: session,
       requireAdmin: async () => {
         if (me.role !== "admin") throw new Error("yönetici değil");
+        return session();
+      },
+      // Yetenek kapısı (İleri tarihli kapalı günler, L5): rol yeteneğe sahip değilse reddedilir
+      requireCan: async (cap: Capability) => {
+        if (!can(me.role, cap)) throw new UserError(`yetki yok: ${cap}`);
         return session();
       },
     });
@@ -122,6 +131,7 @@ describe("Kapalı gün şube şube (KP-05)", { skip: !SERVER_URL && "SUBE_TEST_D
     reqs = await import("../src/server/closed-day-requests");
     bell = await import("../src/server/bell/kasa");
     special = await import("../src/server/actions/special-days");
+    special_days = await import("../src/server/special-days");
     checklists = await import("../src/server/data/checklists");
     panelBell = await import("../src/server/actions/notifications");
   });
@@ -257,6 +267,85 @@ describe("Kapalı gün şube şube (KP-05)", { skip: !SERVER_URL && "SUBE_TEST_D
     assert.equal(await closed.isClosedDay(addDays(businessDate(), 21), db, "marina"), false);
     const unknown = await special.saveSpecialDay({ ...input, title: "Başka", branchId: "yok" });
     assert.ok(!unknown.ok);
+  });
+
+  test("İleri tarihli kapalı günler (L5): formun şubesine yazılır, müdür yalnız kendi şubesine; geçmiş gün ve çakışma reddedilir; bütün şubelerin satırını yalnız yönetici siler", async () => {
+    const today = businessDate();
+    const T1 = addDays(today, 10);
+    // Yönetici Marina'ya iki günlük kapalı ekler: satır Marina'nın, işlem geçmişinde "Kapalı gün eklendi"
+    const m = await special.saveClosedDayAhead({ dateFrom: T1, dateTo: addDays(T1, 1), note: "Tadilat", branchId: "marina" });
+    assert.ok(m.ok, m.ok ? "" : m.error);
+    const [row] = await db.select().from(s.specialDays).where(eq(s.specialDays.id, m.ok ? m.data.id : 0));
+    assert.deepEqual([row.kind, row.branchId, row.title, row.dateFrom, row.dateTo, row.effect], ["kapali", "marina", "Tadilat", T1, addDays(T1, 1), -1]);
+    assert.equal(await closed.isClosedDay(addDays(T1, 1), db, "marina"), true);
+    assert.equal(await closed.isClosedDay(T1, db, "tuzla"), false, "Marina'nın kapalı günü Tuzla'nın değil");
+    const log = await db.select({ action: s.activityLog.action, branchId: s.activityLog.branchId }).from(s.activityLog);
+    assert.deepEqual(log, [{ action: "Kapalı gün eklendi", branchId: "marina" }]);
+    // Aynı şubede çakışma reddedilir, öteki şubede serbest
+    const dup = await special.saveClosedDayAhead({ dateFrom: addDays(T1, 1), branchId: "marina" });
+    assert.ok(!dup.ok && dup.error.startsWith("Bu günlerde zaten kapalı işaret var"), dup.ok ? "" : dup.error);
+    assert.ok((await special.saveClosedDayAhead({ dateFrom: T1, branchId: "tuzla" })).ok);
+    // Bugün ve geçmiş gün buradan girilmez; 14 günden uzun aralık reddedilir
+    for (const d of [today, addDays(today, -2)]) {
+      const r = await special.saveClosedDayAhead({ dateFrom: d, branchId: "tuzla" });
+      assert.ok(!r.ok && r.error === CLOSED_AHEAD_TEXT.notFuture, d);
+    }
+    assert.ok(!(await special.saveClosedDayAhead({ dateFrom: addDays(today, 30), dateTo: addDays(today, 44), branchId: "tuzla" })).ok);
+    // "Tümü"de birden çok kasa açıkken şubesiz yazım varsayılan şubeye inmez
+    assert.ok(!(await special.saveClosedDayAhead({ dateFrom: addDays(today, 50), branchId: null })).ok);
+    // Bütün şubelerin (işletme geneli) satırı her iki şubenin listesinde; çakışma onunla da
+    const T2 = addDays(today, 20);
+    const [shared] = await db
+      .insert(s.specialDays)
+      .values({ dateFrom: T2, dateTo: T2, kind: "kapali", title: "Bayram", effect: -1, createdBy: users.ali.id, createdByName: "Ali", branchId: null })
+      .returning({ id: s.specialDays.id });
+    const listOf = async (b: string) => (await special_days.loadClosedDaysAhead(b, today)).map((r) => [r.dateFrom, r.branchId]);
+    assert.deepEqual(await listOf("marina"), [[T1, "marina"], [T2, null]]);
+    assert.deepEqual(await listOf("tuzla"), [[T1, "tuzla"], [T2, null]]);
+    assert.ok(!(await special.saveClosedDayAhead({ dateFrom: T2, branchId: "tuzla" })).ok);
+
+    // Müdür (Tuzla): Marina'ya yazamaz, Marina'nın satırını ve bütün şubelerin satırını silemez; kendi şubesininkini siler
+    me = { ...users.ali, name: "Müdür", role: "manager", branchId: "tuzla" };
+    assert.ok(!(await special.saveClosedDayAhead({ dateFrom: addDays(today, 60), branchId: "marina" })).ok, "müdür öteki şubeye yazamaz");
+    assert.ok((await special.saveClosedDayAhead({ dateFrom: addDays(today, 60), branchId: "tuzla" })).ok);
+    const del = await special.deleteClosedDayAhead(m.ok ? m.data.id : 0);
+    assert.ok(!del.ok, "Marina'nın satırı");
+    const sharedDel = await special.deleteClosedDayAhead(shared.id);
+    assert.ok(!sharedDel.ok && sharedDel.error === CLOSED_AHEAD_TEXT.sharedAdminOnly);
+    const [tuzlaRow] = await db.select().from(s.specialDays).where(and(eq(s.specialDays.branchId, "tuzla"), eq(s.specialDays.dateFrom, T1)));
+    assert.ok((await special.deleteClosedDayAhead(tuzlaRow.id)).ok);
+    // Personel ekleyemez de silemez de
+    me = users.ayse;
+    const staffSave = await special.saveClosedDayAhead({ dateFrom: addDays(today, 70), branchId: "tuzla" });
+    assert.ok(!staffSave.ok && /yetki yok: isletme\.yonet/.test(staffSave.error));
+    // Yönetici bütün şubelerin satırını siler. Bitmiş tek gün (Kasa raporu'ndan düzeltilir) ve 60 günden eski aralık buradan
+    // silinmez; son 60 günde bitmiş çok günlük aralık silinir (kafe arada açıldıysa düzeltilsin); maç satırı kapalı gün değil
+    me = users.ali;
+    assert.ok((await special.deleteClosedDayAhead(shared.id)).ok);
+    const pastRow = (dateFrom: string, dateTo: string) =>
+      db
+        .insert(s.specialDays)
+        .values({ dateFrom, dateTo, kind: "kapali", title: "Eski", effect: -1, createdBy: users.ali.id, createdByName: "Ali", branchId: "tuzla" })
+        .returning({ id: s.specialDays.id })
+        .then((r) => r[0]);
+    const single = await pastRow(addDays(today, -5), addDays(today, -5));
+    const ended = await special.deleteClosedDayAhead(single.id);
+    assert.ok(!ended.ok && ended.error === CLOSED_AHEAD_TEXT.ended);
+    const stale = await pastRow(addDays(today, -70), addDays(today, -65));
+    const tooOld = await special.deleteClosedDayAhead(stale.id);
+    assert.ok(!tooOld.ok && tooOld.error === CLOSED_AHEAD_TEXT.ended);
+    const recent = await pastRow(addDays(today, -6), addDays(today, -4));
+    assert.ok((await special_days.loadClosedDaysAhead("tuzla", today)).some((r) => r.id === recent.id && r.ended), "bitmiş aralık listede, \"bitti\"");
+    const gone = await special.deleteClosedDayAhead(recent.id);
+    assert.ok(gone.ok, gone.ok ? "" : gone.error);
+    const [match] = await db
+      .insert(s.specialDays)
+      .values({ dateFrom: addDays(today, 5), dateTo: addDays(today, 5), kind: "derbi", title: "Derbi", effect: 0.15, createdBy: users.ali.id, createdByName: "Ali", branchId: "tuzla" })
+      .returning({ id: s.specialDays.id });
+    assert.ok(!(await special.deleteClosedDayAhead(match.id)).ok, "maç satırı silinmez");
+    assert.ok(!(await special_days.loadClosedDaysAhead("tuzla", today)).some((r) => r.id === match.id), "maç listede yok");
+    const actions = (await db.select({ action: s.activityLog.action }).from(s.activityLog)).map((r) => r.action);
+    assert.equal(actions.filter((a) => a === "Kapalı gün silindi").length, 3, "iki ileri tarihli ve son 60 günde bitmiş aralık");
   });
 
   test("AsilPOS'un gün sonu kanıtı şube şube: şube verilmezse AsilPOS'un şubesininki; eski kasadaki şubenin eski satırı kanıt değil", async () => {

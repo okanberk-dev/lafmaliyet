@@ -145,6 +145,8 @@ test("sızıntı betiği: ekranlar sayfa dosyalarından ve roles.ts'ten; kaldır
   for (const p of ADMIN_ONLY_PATHS) assert.ok(admin.includes(p), `yönetici ekranı denenmiyor: ${p}`);
   assert.ok(admin.includes("/panel/kontrol/duzenle/1"));
   assert.ok(!admin.includes("/panel/tahmin") && !staff.includes("/panel/tahmin"), "kaldırılan ekran listede kalmaz");
+  // Özel günler (L5): yönlendirme sayfası durur ama Bugün'e değil Kasa raporu'na gider (kaldırılan ekranlar döngüsü)
+  assert.ok(!admin.includes("/panel/ozel-gunler") && !staff.includes("/panel/ozel-gunler"));
   assert.ok(!staff.some((p) => admin.includes(p)));
   // ₺: kasa, Bugün, reçete defteri ve hatırlatıcılarım gösterebilir; Stok sayımı ve karaoke gösteremez
   const lira = Object.fromEntries(staffPages(routes, "2026-11-14").map((p) => [p.path, p.lira]));

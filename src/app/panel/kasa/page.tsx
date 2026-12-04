@@ -72,7 +72,7 @@ import { chainNeighbours } from "@/server/cash/late-chain";
 import { blindCountState } from "@/server/cash/blind-count";
 import { cashEmailRecipients } from "@/server/cash/report-store";
 import { cashSettingsCardData } from "@/server/cash/settings-card";
-import { closedDayEvidence, isClosedDay, staffClosedState } from "@/server/closed-days";
+import { closedDayEvidence, isClosedDay, ownClosedRequests, staffClosedState } from "@/server/closed-days";
 import { loadKasaCariHints, loadLinkedCashOuts, loadSupplierNames } from "@/server/data/cari";
 import { lateRequestFor, lateRequestsByReport, pendingLateByDay, staffLateDays } from "@/server/data/cash-late";
 import { photoRemovalStates, staffCashOutRequests, staffOldCashOutDays } from "@/server/data/cash-out-requests";
@@ -110,10 +110,13 @@ import { getDb } from "@/server/db";
 import { isEmailConfigured } from "@/server/notify/resend";
 import { staffLateDayOpen } from "@/server/photo-read/rules";
 import { fetchTillOnlineRow } from "@/server/site-sales/sync";
+import { loadClosedDaysAhead, SPECIAL_MAX_AHEAD_DAYS, SPECIAL_MAX_SPAN_DAYS } from "@/server/special-days";
 import { photoStorage } from "@/server/storage/photos";
 
 import { CashForm } from "./cash-form";
+import { ClosedAheadCard } from "./closed-ahead";
 import { ClosedDayBar } from "./closed-day";
+import { ClosedRequestsCard } from "./closed-requests";
 import { CashHistory, type CashHistoryPhotos } from "./cash-history";
 import { CashOutsCard } from "./cash-outs";
 import { MyCashRequests } from "./cash-requests";
@@ -359,7 +362,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       .then((t) => t.ids)
       .catch(() => null),
   ]);
-  const [revisions, proposedMap, dayRequests, adminRequests, myRequests, lateDays, outRequests, oldDays] = await Promise.all([
+  const [revisions, proposedMap, dayRequests, adminRequests, myRequests, lateDays, outRequests, oldDays, closedMine] = await Promise.all([
     report && report.revision > 1 ? cashRevisionsFor([report.id]) : Promise.resolve([]),
     report && report.revision > 1 ? proposedByForReports([report.id]) : Promise.resolve(new Map<number, Map<number, string>>()),
     // Personel: bu raporun bekleyen istekleri (kendisininki tam, başkalarınınki yalnız adı); yönetici: formdaki bant
@@ -371,6 +374,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     // Personel: bu günün kasadan çıkan istekleri (kendisininki satırın kendisi, başkalarınınki yalnız ad) ve eski günler
     admin ? Promise.resolve(null) : staffCashOutRequests(date, user),
     admin ? Promise.resolve([]) : staffOldCashOutDays(),
+    // Personel: "Kapalı gün bildirimlerim" (son 30 gün; Özel günler bölümü 4 Aralık 2026'da kaldırıldı, liste buraya geldi)
+    admin ? Promise.resolve([]) : ownClosedRequests(user),
   ]);
   const proposedBy = report ? Object.fromEntries(proposedMap.get(report.id) ?? []) : undefined;
   // Kör kasa (bulgu 0; src/lib/asilpos/kor-kasa.ts): AsilPOS'un şubesinin AsilPOS gününde personel sayımı görmez. Rapor
@@ -720,6 +725,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           </ul>
         </Card>
         <MyCashRequests requests={myRequests} />
+        {/* Kapalı gün bildirimlerim: yalnız bildirim varken (boş kart günlük ekranı kalabalıklaştırmasın) */}
+        {closedMine.length ? <ClosedRequestsCard closed={closedMine} /> : null}
       </div>
     );
   }
@@ -777,7 +784,10 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // raporsuz günün kapanmış ModPOS föyü de (docs/arsiv/MODPOS-API.md › Ay rakamına yedek; kapalıyken föy okunmaz): Gelir-gider'deki
   // ay rakamıyla aynı. Ay ortasında başlayan ilk ay ilk satırla (rapor ya da föy), eksik gün ilk kasa raporundan.
   // Sonradan açılan şubenin açılış ayı yarım sayılmaz (tillOpenedOn; Gelir-gider'deki şube görünümüyle aynı)
-  const [monthModpos, firstModpos, tillScope, branchList, monthImported, firstDay] = await Promise.all([
+  // İleri tarihli kapalı günler (L5, 4 Aralık 2026; eskiden Özel günler'de): kapalı günü işaretleyen rol (yönetici, müdür
+  // şubesinde), günden güne görünümünde; muhasebeci salt okunur, görmez
+  const closedAhead = !showForm && !readOnly && can(user.role, "isletme.yonet");
+  const [monthModpos, firstModpos, tillScope, branchList, monthImported, firstDay, aheadRows] = await Promise.all([
     modposTillRows(getDb(), `${month}-01`, monthEnd),
     firstModposTillDay(getDb()),
     currentBranchScope(),
@@ -790,6 +800,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     // Ay seçicinin başı: şubenin en eski verisi (kasa raporu, föy, içe aktarılan gün). Okunamazsa undefined (veri yok
     // demek değil): seçici gizlenir, önceki ay oku eskisi gibi sınırsız kalır (kasaPrevMonth)
     showForm ? Promise.resolve(null) : loadKasaFirstDay(getDb(), view.till).catch(() => undefined),
+    closedAhead ? loadClosedDaysAhead(view.till, today) : Promise.resolve([]),
   ]);
   const firstRow = firstModpos !== null && (firstEver === null || firstModpos < firstEver) ? firstModpos : firstEver;
   const opened = tillOpenedOn(branchList.find((b) => b.id === tillScope));
@@ -948,6 +959,18 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
                 </ButtonLink>
               </div>
             </Card>
+          ) : null}
+          {closedAhead ? (
+            <ClosedAheadCard
+              // /panel/ozel-gunler buraya yönlenir; "Tümü"de ilk şubenin kartı (çapa benzersiz)
+              anchor={view.settings === "rapor-alicilari" ? "kapali-gunler" : `kapali-gunler-${view.till}`}
+              till={{ id: view.till, name: view.branch?.name ?? null }}
+              rows={aheadRows}
+              minDate={addDays(today, 1)}
+              maxDate={addDays(today, SPECIAL_MAX_AHEAD_DAYS)}
+              maxSpan={SPECIAL_MAX_SPAN_DAYS}
+              canDeleteShared={owner}
+            />
           ) : null}
           {settingsCard ? <CashSettingsCard {...settingsCard} anchor={view.settings} emailConfigured={isEmailConfigured()} /> : null}
         </div>

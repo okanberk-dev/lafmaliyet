@@ -13,7 +13,35 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 - **AI1 günlük özetin küçükleri** (4 Aralık; dal `ai1-ozet-kucukler`; sürüm 0.37.1; #333'ün bağımsız incelemesinden): ayar
   kapalıyken kayıtlı özet gizlenir, kapsam başına günde 2 deneme, uzun yanıt kesilir, "meşgul" hata sayılmaz, yanıt sınırı 3.000 token.
-
+- **L5: Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda** (4 Aralık; dal l5-ozel-gunler-kaldir; sürüm
+  0.33.0; göç yok, veri silinmedi): menüden Özel günler kalktı, eski adres Kasa raporu'nun `#kapali-gunler` bölümüne yönlenir
+  (proxy ve sayfa); yönetici ve müdür "İleri tarihli kapalı günler" kartında ekler ve siler (`saveClosedDayAhead`,
+  `deleteClosedDayAhead`; formun kasası, müdür kendi şubesi); personelin "Kapalı gün bildirimlerim" Kasa raporu'nda; zil ve
+  asistan bağlantıları yeni yerde (KALANLAR §4.7).
+- **AS1 tasarımı: Asistan 2** (4 Aralık; dal `as1-tasarim`; yalnız belge): [docs/planlar/asistan-2.md](docs/planlar/asistan-2.md) — üç yaklaşım ve
+  puanlama, sentez (var olan uyarlayıcı kataloğu → işlem sözleşmesi: resolve, dryRun, apply, verify, undo), para etkili fark, çok adımlı plan ve
+  telafi, netleştirme, öneri modu, kalıcı izinler, hafıza, değerlendirme seti, 9 dalga. **Sahibe soru (önerilenle yürür):** "toplu işlem asla"
+  kuralı tek kart + tam fark + tek Geri al koşuluyla açılsın mı (öneri: evet). İlk kod dalgası AS1-1 (sözleşme çekirdeği), sonra vardiya haftası.
+- **L9: sadeleştirme envanteri** (4 Aralık; dal `l9-sadelestirme-envanter`; yalnız belge): [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md)
+  (kaldırılan özelliklerin kalıntıları, bayat plan belgeleri, 224 birleşmiş uzak dal, 1.750+ satırlık dosyalar, sade ekran adayları ve sıra).
+  Sonraki küçük PR'lar oradaki sırayla; dal silme ve mal siparişi kararı sahipte.
+- **L6: CI'da şema ve göç tutarlılığı** (4 Aralık; dal `l6-ci-saglik`; sürüm artmaz): CI'ın "Tip · Lint · Test · Derleme" işine testlerden önce
+  "Şema ve göç tutarlılığı" adımı (`drizzle-kit generate` göç üretirse düşer). Asistan bilgisinin güncelliği zaten `tests/panel-asistani.test.ts`'te
+  (derlemeden önce düşer); üretim derleme komutu dal bekçisiyle bağlı olduğu için değiştirilmedi. **Kalan L6-b:** personel sızıntı taramasının
+  (`scripts/personel-sizinti.ts`) CI'da çalışan sunucuya karşı koşması: geçici veritabanı + tohum + personel oturumu + `next start`; CI süresi
+  ~2–3 dk artar, ayrı iş.
+- **L7: dönem kapanışı genişledi** (4 Aralık; dal `l7-donem-kapanisi-genis`; sürüm 0.33.0; göç yok): kapalı aya panelden stok sayımı, Satışlar ay
+  bilgisi ve satırları (eşleştirme dahil), kasa raporu (yazma, silme, sayım kilidi, banka POS'u, ÖKC) ve kapalı gün işareti / bildirimi / onayı
+  reddedilir (`assertMonthOpen`); kasanın imzalı gün paketi kabul edilir ([docs/DONEM-KAPANISI.md](docs/DONEM-KAPANISI.md) §2a).
+- **ST1-4b: kasadan mal girişinin panel uçları** (4 Aralık; dal `st1-4b-kasa-ucu`, #332'nin üstünde; sürüm artmaz: kasa tarafı gelene dek
+  görünür değişiklik yok; göç yok): `GET /api/panel/pos/stok/malzemeler` (fiyatsız) ve `POST /api/panel/pos/stok/giris` (imzalı, şube denetimli,
+  tutar alınmaz, `anahtar` tekrarı tek kayıt, dakikada 12); panelin eylemiyle ortak yazım çekirdeği `src/server/stok-girisi.ts`
+  ([docs/ASILPOS.md › Kasadan mal girişi](docs/ASILPOS.md#kasadan-mal-girişi-st1-4b)). **Kasa payı** (pencere, kuyruk) kasa hattına; kalan panel
+  ST1-4c: transfer, elle faturaya bağlama, faturalı/faturasız kip.
+- **ST1-4a: faturasız mal girişi ve düzeltme** (4 Aralık; dal `st1-4-mal-girisi`; sürüm 0.33.0; göç 0118 `stock_entries`, yalnız ekleme):
+  Stok › Mal girişi (personel bugüne, tutarsız; yönetici geçmiş gün, tutar, düzeltme, iptal), Eldeki stok ve Geçmiş dönem girişleri sayar,
+  `client_key` tekrarı tek kayıt. Gelir-gider mal maliyeti değişmez ([docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §10a). Kalan **ST1-4b**:
+  transfer, kasa/Uzaktan uçları (`POST /api/panel/pos/stok/giris`), elle faturaya bağlama, faturalı/faturasız kip.
 - **AI1 Katman 2: içgörülerin günlük yapay zekâ özeti** (4 Aralık; dal `ai1-gunluk-ozet`; sürüm 0.33.0; göç yok): Genel bakış'ta gün ve kapsam
   başına bir kez, sayfa gönderildikten sonra (`after`), Claude Haiku 5.5 ile 3-4 cümle; `integration_state` › `icgoru.ozet`'te saklanır,
   aylık 1 $ ve günlük 8 çağrı sınırı, Ayarlar › Fotoğraftan okuma › İçgörü özeti ile kapanır; yalnız notların metni gider

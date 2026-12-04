@@ -718,9 +718,9 @@ Kasa raporu şube başınadır: günün raporu, devir zinciri, yazarkasa Z sıra
   raporları Marina'nın unutulan dününü kapatıyordu.
 - **Kapalı gün** şubenindir (denetim 13 Kasım KP-05; `special_days.branch_id`, göç 0063). Kasa'nın "Kafe kapalıydı"sı
   ve personelin bildirimi formun kasasını yazar; bildirimin onayı bildirimin şubesine (yöneticinin seçimine değil; konu
-  Tuzla'da `gun:G`, ötekinde `gun:G:şube`). Şubesi boş satır işletme genelidir (Özel günler'de "Bütün şubeler", eski
-  satırlar) ve her şubede kapalı sayılır; Özel günler'de kapalı günün şubesi seçilir, ikiz denetimi şube içinde, "Geri
-  al" aynı şubeye döner. Kanıt (rapor, AsilPOS gün sonu, kasadan çıkan, zayi) o şubenin kayıtlarıdır: Marina'nın raporu
+  Tuzla'da `gun:G`, ötekinde `gun:G:şube`). Şubesi boş satır işletme genelidir ("Bütün şubeler", eski
+  satırlar) ve her şubede kapalı sayılır. İleri tarihli kapalı gün (Kasa raporu, 4 Aralık 2026'dan beri; Özel günler
+  bölümü kaldırıldı) formun kasasına yazılır, müdür yalnız kendi şubesine; bütün şubelerin satırını yalnız yönetici siler. Kanıt (rapor, AsilPOS gün sonu, kasadan çıkan, zayi) o şubenin kayıtlarıdır: Marina'nın raporu
   Tuzla'nın işaretini kaldırmaz, Tuzla'nın bildirimini engellemez. Bir şubenin kanıtı işletme geneli tek günlük işareti
   yalnız o şube için kaldırır: satır o gün raporu olmayan öteki etkin fiziksel şubelere şubeli kalır, onaylı
   bildirimleri oraya geçer (`clearClosedMark`). Bugün, zil ve AsilPOS durumu her kasanın eksiğini kendi şubesinin
@@ -816,7 +816,7 @@ geneli**: vergi, SGK, muhasebe gibi). Sabit giderdeki kuralın aynısı:
 
 Var olan hatırlatıcılar işletme geneli kaldı; şubeye ait olanı yönetici formdan taşır.
 
-**Özel günler** şube başınadır, her tür (`special_days.branch_id`; boş = bütün şubeler; şube kapsamı C): tek şube
+**Özel günler** (ekranı 4 Aralık 2026'da kaldırıldı; satırlar duruyor) şube başınadır, her tür (`special_days.branch_id`; boş = bütün şubeler; şube kapsamı C): tek şube
 seçiliyken liste (yöneticinin ve personelin) o şubenin ve bütün şubelerin günlerini gösterir (kilitli personelde kendi
 şubesi, değilse seçici): Tuzla'nın kapalı günü ya da kampanyası Marina'nın listesine girmez, Marina'nın personelinin
 maçını "Bu günlerde zaten bir özel gün var" diye reddetmez. "Tümü"de birden çok kasa açıkken satır şubesini yazar

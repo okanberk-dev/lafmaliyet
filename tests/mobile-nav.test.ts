@@ -36,11 +36,12 @@ test("personel alt menüsü günün işleri; hepsi personelin açabildiği ekran
   for (const item of BOTTOM_NAV.staff) assert.ok(canOpen("staff", item.href!), item.href);
   // Alt menüde olmayanlar: Hatırlatıcılarım (çekmece menü ve zil), Hesabım (profil menüsü), Sayım (çekmece; ay sonunda
   // Bugün'de satır ve telefon bildirimi), Kontrol listeleri (çekmece; açılış ve kapanış Bugün'de satır, zilde
-  // "bekliyor"), Özel günler (çekmece; Bugün'ün yoğunluk satırı), Yardım (çekmecenin en altı ve profil menüsü), Zayi
+  // "bekliyor"), Yardım (çekmecenin en altı ve profil menüsü), Zayi
   // (çekmecenin Stok grubu; Bugün'de satır), Vardiya (çekmece; Bugün'ün "Vardiyada: …" satırı, docs/VARDIYA.md)
   assert.deepEqual(
     STAFF_PATHS.filter((p) => !BOTTOM_NAV.staff.some((i) => i.href === p)).sort(),
-    ["/panel/hatirlaticilarim", "/panel/hesap", "/panel/kontrol", "/panel/ozel-gunler", "/panel/sayim", "/panel/vardiya", "/panel/yardim/personel", "/panel/zayi"],
+    // Özel günler 4 Aralık 2026'da kaldırıldı (L5): personelin yolu değil, eski adres Kasa raporu'na yönlenir
+    ["/panel/hatirlaticilarim", "/panel/hesap", "/panel/kontrol", "/panel/sayim", "/panel/vardiya", "/panel/yardim/personel", "/panel/zayi"],
   );
   // Beş öğe: 390 px'te hücre başına 78 px
   assert.equal(BOTTOM_NAV.staff.length, 5);
@@ -187,7 +188,9 @@ test("üst çubuk başlığı: kısa adlar, alt sayfalar, bilinmeyen ekran", () 
   assert.equal(mobileTitleFor("/panel/karaoke"), "Karaoke");
   assert.equal(mobileTitleFor("/panel/hatirlaticilarim"), "Hatırlatıcılarım");
   assert.equal(mobileTitleFor("/panel/onaylar"), "Onaylar");
-  assert.equal(mobileTitleFor("/panel/ozel-gunler"), "Özel günler");
+  // Özel günler kaldırıldı (L5): menüde yok, başlığı da yok (adres Kasa raporu'na yönlenir)
+  assert.equal(mobileTitleFor("/panel/ozel-gunler"), "L'Affogato");
+  assert.equal(mobileTitleFor("/panel/kasa"), "Kasa raporu");
   assert.equal(mobileTitleFor("/panel/yardim/personel"), "Yardım");
   assert.equal(mobileTitleFor("/panel/bugun"), "Bugün");
   // Kontrol listeleri: liste sayfası menünün adını alır, yönetici alt sayfaları kısa adını
@@ -199,7 +202,7 @@ test("üst çubuk başlığı: kısa adlar, alt sayfalar, bilinmeyen ekran", () 
   assert.equal(mobileTitleFor("/panel/bilinmeyen"), "L'Affogato");
 });
 
-test("Onaylar yöneticide üst düzeyde, Bugün'ün hemen altında; personelin Özel günler ve Yardım'ı çekmecede, Yardım en altta", () => {
+test("Onaylar yöneticide üst düzeyde, Bugün'ün hemen altında; personelin Yardım'ı çekmecede, en altta; Özel günler hiçbir ağaçta yok", () => {
   const adminIds = navTreeFor("admin").map((n) => n.id);
   assert.equal(adminIds.indexOf("onaylar"), adminIds.indexOf("bugun") + 1);
   // Menü grubunda artık yok (tek yerde)
@@ -207,7 +210,9 @@ test("Onaylar yöneticide üst düzeyde, Bugün'ün hemen altında; personelin �
   const staffTree = navTreeFor("staff");
   assert.ok(!staffTree.some((n) => n.href === "/panel/onaylar"));
   assert.equal(staffTree.at(-1)?.href, "/panel/yardim/personel");
-  assert.ok(staffTree.some((n) => n.href === "/panel/ozel-gunler"));
-  // Yöneticinin ağacında personelin Yardım'ı ve Özel günler yok (yönetici Satış tahmini'nde görür)
-  assert.ok(!navTreeFor("admin").some((n) => n.href === "/panel/yardim/personel" || n.href === "/panel/ozel-gunler"));
+  // Özel günler 4 Aralık 2026'da kaldırıldı (L5): hiçbir rolün ağacında (alt öğe dahil) yok
+  const hrefs = (role: "admin" | "manager" | "staff") => navTreeFor(role).flatMap((n) => [n.href, ...(n.children ?? []).map((c) => c.href)]);
+  for (const role of ["admin", "manager", "staff"] as const) assert.ok(!hrefs(role).includes("/panel/ozel-gunler"), role);
+  // Yöneticinin ağacında personelin Yardım'ı yok
+  assert.ok(!navTreeFor("admin").some((n) => n.href === "/panel/yardim/personel"));
 });

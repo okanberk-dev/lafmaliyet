@@ -7,7 +7,6 @@ import {
   Boxes,
   Building2,
   CalendarClock,
-  CalendarHeart,
   CalendarRange,
   ChartNoAxesColumn,
   ClipboardCheck,
@@ -90,7 +89,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         roles: ["admin", "manager"],
         keywords: "onay bekleyen reçete değişikliği personel önerisi istek kasa düzeltme geç rapor zayi kapalı gün",
       },
-      { href: "/panel/kasa", label: "Kasa raporu", icon: Banknote, roles: ["admin", "manager", "staff", "accountant"], keywords: "kasa z raporu gün sonu modpos nakit sayım eksik fazla kapanış whatsapp" },
+      { href: "/panel/kasa", label: "Kasa raporu", icon: Banknote, roles: ["admin", "manager", "staff", "accountant"], keywords: "kasa z raporu gün sonu modpos nakit sayım eksik fazla kapanış whatsapp kafe kapalı kapalı gün tatil bayram tadilat özel gün" },
       // Kasa raporu'nun alt ekranı, yalnız yönetici (kenar çubuğunda ayrı öğesi yok; Kasa'nın ay görünümünden ve ⌘K'dan;
       // docs/KASA-RAPORU.md › Teslim defteri)
       {
@@ -138,8 +137,6 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         roles: ["admin", "manager", "staff"],
         keywords: "vardiya ayarlama vardiya planı çizelge shift nöbet izin haftalık program çalışma saatleri kim çalışıyor pdf yazdır",
       },
-      // Özel günler (maç, AVM etkinliği, kampanya; docs/OZEL-GUNLER.md): takvim notu
-      { href: "/panel/ozel-gunler", label: "Özel günler", icon: CalendarHeart, roles: ["admin", "manager", "staff"], keywords: "özel gün derbi maç avm etkinlik kampanya kafe kapalı yoğun gün" },
       { href: "/panel/hatirlaticilarim", label: "Hatırlatıcılarım", icon: AlarmClock, roles: ["admin", "manager", "staff"], keywords: "hatırlatma not yapılacak kişisel alarm" },
     ],
   },
@@ -360,10 +357,9 @@ export const NAV_TREE: NavNode[] = [
   { id: "vardiya", label: "Vardiya", labelFor: { admin: "Vardiya ayarlama", manager: "Vardiya ayarlama" }, icon: CalendarClock, href: "/panel/vardiya", roles: ["admin", "manager", "staff"] },
   // Açılış ve kapanış listeleri (docs/KONTROL-LISTELERI.md); personelde üst düzeyde, yönetici Kafe altında görür
   { id: "kontrol", label: "Kontrol listeleri", icon: ListChecks, href: "/panel/kontrol", roles: ["manager", "staff"] },
-  // Özel günler (takvim notu; docs/OZEL-GUNLER.md): personelde üst düzeyde, yönetici Kafe altında görür
-  { id: "ozel-gunler", label: "Özel günler", icon: CalendarHeart, href: "/panel/ozel-gunler", roles: ["manager", "staff"] },
   {
-    // Kafenin günlük işleyişi: uygulama siparişleri, karaoke odası, açılış / kapanış, özel günler, kişisel hatırlatıcılar
+    // Kafenin günlük işleyişi: uygulama siparişleri, karaoke odası, açılış / kapanış, kişisel hatırlatıcılar. Özel günler
+    // 4 Aralık 2026'da kaldırıldı (L5): kafe kapalı günler Kasa raporu'nda, eski adres oraya yönlenir
     id: "kafe",
     label: "Kafe",
     icon: Store,
@@ -372,7 +368,6 @@ export const NAV_TREE: NavNode[] = [
       { id: "siparisler-yonetici", label: "Siparişler", href: "/panel/siparisler", roles: ["admin", "manager", "staff"], badge: "orders" },
       { id: "karaoke-yonetici", label: "Karaoke", href: "/panel/karaoke", roles: ["admin", "manager", "staff"] },
       { id: "kontrol-listeleri", label: "Kontrol listeleri", href: "/panel/kontrol", roles: ["admin", "manager", "staff"] },
-      { id: "ozel-gunler-yonetici", label: "Özel günler", href: "/panel/ozel-gunler", roles: ["admin", "manager", "staff"] },
       { id: "hatirlaticilarim-yonetici", label: "Hatırlatıcılarım", href: "/panel/hatirlaticilarim", roles: ["admin", "manager", "staff"] },
     ],
   },

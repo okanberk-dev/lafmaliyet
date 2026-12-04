@@ -634,7 +634,8 @@ function ozelGunler(d: EkOkuyucular): SesAraci {
         .filter((g) => g.bitis >= bugun && g.baslangic <= ufuk)
         .sort((a, b) => a.baslangic.localeCompare(b.baslangic) || a.tur.localeCompare(b.tur))
         .map((g) => ({ baslangic: g.baslangic, bitis: g.bitis, tur: SPECIAL_KIND_LABEL[g.tur], etkiYuzde: g.tur === "kapali" ? null : r2(g.etki * 100), sube: g.sube ? ad(g.sube) : "Bütün şubeler" }));
-      return { gunSayisi: args.gun, adet: gunler.length, gunler, panelAdresi: "/panel/ozel-gunler" };
+      // Özel günler ekranı 4 Aralık 2026'da kaldırıldı (L5): kapalı günler Kasa raporu'nda; öteki türler yalnız burada okunur
+      return { gunSayisi: args.gun, adet: gunler.length, gunler, panelAdresi: "/panel/kasa#kapali-gunler" };
     },
   };
 }

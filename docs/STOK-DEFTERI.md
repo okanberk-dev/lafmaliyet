@@ -251,6 +251,34 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   yalnız okur, hesap kuralı sürümü değişmedi). Yalnız yönetici (personele miktar ve tutar gitmez). Şubenin iki tam sayımı yoksa rapor
   "karşılaştırılacak iki tam sayım yok" der.
 
+## 10a. Mal girişi ve düzeltme (ST1-4, 4 Aralık 2026)
+
+- **Ekran:** `/panel/sayim/mal-girisi` ("Mal girişi"; Stok sayımı başlığındaki Mal girişi düğmesiyle açılır). Faturasız gelen malı
+  (Marina; dışarıya satılan işletmeler) şubenin stoğuna yazar. "Tümü" seçiliyken ve birden çok şube açıkken önce şube sorulur.
+  Telefona uygun tek form: satır satır malzeme (aranabilir), miktar ve birim (sayım birimi önce, malzemenin kendi birimi de
+  seçilebilir), isteğe bağlı tedarikçi ve not; bir kayıtta en çok 40 satır.
+- **Personel ve müdür:** yalnız bugünün iş gününe **mal girişi** yazar (gün sunucudan alınır: gece açık kalan sekme dünkü günü
+  gönderse de kayıt bugüne yazılır); tutar alanı yoktur, son kayıtlarda tutar görünmez.
+- **Yönetici:** son 62 güne, şubenin sürekli stoğu açıksa yalnız açık dönemin başından sonrasına yazar; satıra isteğe bağlı **tutar** (KDV hariç, satırın toplamı) girer; **Düzeltme** (eksi ya da artı
+  miktar, neden zorunlu: Bozuldu, Kayıt hatası, Sayım düzeltmesi, Başka) yapar; kaydı **iptal eder** (nedenle; satır silinmez,
+  listede "iptal" rozetiyle kalır, deftere girmez). Düzeltmede miktar hep artı yazılır, yönü "Stoktan düş" / "Stoğa ekle" ile
+  seçilir (telefonun sayı klavyesinde eksi tuşu yok).
+- **Birim:** sayım birimi (KG, LT, ADET…) ya da malzemenin kendi birimi (gr, ml…); sunucu yalnız bu ikisini kabul eder.
+- **Faturalı şube:** son 62 günde şubeye fatura geldiyse formun üstünde uyarı durur: faturası gelen mal burada yeniden yazılmaz
+  (fatura stoğa zaten girer; iki kez sayılır). Faturaya bağlama ST1-4b'de.
+- **Geçmiş dönem raporu:** düzeltme varsa ayrı "Düzeltme" sütunu (işaretli); beklenen = açılış + giren − düşen ± düzeltme.
+- **Deftere etkisi:** mal girişi `giris` hareketidir; tutar varsa birim maliyeti tutar ÷ miktar, yoksa **son alış fiyatı** (kendisinden
+  önceki en yeni girişin birim maliyeti: fatura, tutarlı mal girişi ya da başlangıç katmanı; hiç yoksa ay sonu fiyatı) ve "tahmini".
+  Eksi düzeltme FIFO ile en eski katmandan düşer; artı düzeltme son alış fiyatıyla girer. Düzeltme sayım değildir: dönemi kapatmaz.
+  Eldeki stok'un "Giren" sütunu ve Geçmiş dönem raporunun girişleri mal girişini de sayar; hareket geçmişinde kaynak "Mal girişi /
+  düzeltme #N".
+- **Güvenlik:** aynı formun ikinci basışı ya da yolda kalan isteğin tekrarı ikinci kayıt açmaz (`client_key`). Her kayıt ve iptal
+  işlem geçmişine şubesiyle düşer.
+- **Tablo:** `stock_entries` (göç 0118, yalnız ekleme; geri almak için tablo düşürülür, yalnız elle girişler kaybolur). Gelir-gider'in
+  mal maliyeti, faturalar ve sayım değişmez. Kasadan giriş ST1-4b'de geldi ([ASILPOS.md](ASILPOS.md) › Kasadan
+  mal girişi; panelle aynı yazım çekirdeği, tutarsız). Transfer, Uzaktan'dan giriş, elle girilmiş faturaya bağlama ve şubenin
+  "faturalı / faturasız" kipi sonraki adımdır.
+
 ## 11. Değişmeyenler
 
 - Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, sonraki adım) ve
@@ -262,10 +290,11 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   Gelir-gider tablolarına hiçbir şey yazmaz; Gelir-gider'in mal maliyeti bugünkü yöntemle kalır.
 - Tahmini stok ve Kaçak raporu (şube başına) aynen çalışır; aynı girdilerde defterin miktarı Tahmini stok'unkine eşittir (fark
   yalnız reçete geçmişi, ürüne özel fire ve ayın fire oranından).
-- Kasa (AsilPOS), AsilPOS Uzaktan ve sitenin hiçbir sözleşmesi değişmedi. Site bağlantısı olmayan işletmede de aynı çalışır.
+- Kasa (AsilPOS), AsilPOS Uzaktan ve sitenin eski sözleşmelerinin hiçbiri değişmedi; kasaya yalnız iki yeni imzalı uç eklendi
+  (malzeme listesi ve mal girişi, ST1-4b; eski kasa çağırmaz). Site bağlantısı olmayan işletmede de aynı çalışır.
 - Defteri açılmış şube silinemez (Şubeler › sil, kayıt sayısına girer).
 
 ## 12. Sonraki adımlar
 
-Faturasız şube için mal girişi ve transfer, eldeki stoğun tam listesi ve asgari seviye uyarısı, sayım farkı raporu ve dönem mührü sırayla
+Faturasız şube için transfer (kasadan mal girişi ST1-4b'de geldi), eldeki stoğun tam listesi ve asgari seviye uyarısı, sayım farkı raporu ve dönem mührü sırayla
 gelir ([planlar/surekli-stok.md](planlar/surekli-stok.md) §18).

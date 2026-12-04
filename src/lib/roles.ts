@@ -192,7 +192,7 @@ export const TWO_FACTOR_ROLES: readonly Role[] = ["admin", "manager", "accountan
  * işlerini (Bugün; yönetici bilgisi yüklenmez) görür, reçete defterinde değişiklik önerir (yönetici onaylar), uygulama
  * siparişlerini ve masa çağrılarını (Siparişler; tükenen ürün dahil), karaoke sayacını ve bar ekranını, gün sonu kasa raporunu ve ModPOS'ta değişecek satış fiyatlarını
  * (Kasadaki fiyatlar), açılış / kapanış kontrol listelerini ve son 7 günün geçmişini, zayi / ikram kaydını, stok
- * sayımını, özel günleri, kendi Yardım'ını ve kendi hatırlatıcılarını kullanır; vardiya planını görür (yazamaz). Önemli
+ * sayımını, kendi Yardım'ını ve kendi hatırlatıcılarını kullanır; vardiya planını görür (yazamaz). Önemli
  * düzeltmeler isteğe döner, yönetici Onaylar'da karar verir (docs/ONAYLAR.md). Personel yolunun altındaki yönetici
  * ekranları (Karaoke doluluğu, Kontrol listelerini düzenleme) ADMIN_ONLY_PATHS'te; sayfa ve eylemler ayrıca
  * requireAdmin ile denetlenir.
@@ -208,7 +208,6 @@ export const STAFF_PATHS = [
   "/panel/receteler",
   "/panel/hatirlaticilarim",
   "/panel/sayim",
-  "/panel/ozel-gunler",
   "/panel/yardim/personel",
   "/panel/hesap",
 ] as const;
@@ -293,12 +292,16 @@ function under(pathname: string, base: string): boolean {
  *   açamaz: proxy notu onun ana ekranına (Muhasebe) taşır.
  * - Kâr & ödemeler › Mutabakat (banka ve tedarikçi ekstresi, POS hakediş) ve sekmeleri (28 Kasım 2026, sahibin isteği;
  *   yüklenen ekstreler silinmedi): Kâr & ödemeler'in ana ekranı Gelir-gider, kısa notla (`?kaldirildi=mutabakat`).
+ * - Kafe › Özel günler (4 Aralık 2026, L5; satırlar silinmedi): Kasa raporu'nun kapalı günler bölümü (`#kapali-gunler`:
+ *   yönetici ve müdürde İleri tarihli kapalı günler, personelde Kapalı gün bildirimlerim). Her rol Kasa raporu'nu açar;
+ *   sayfa da (src/app/panel/ozel-gunler/page.tsx) aynı yere yönlendirir.
  */
 export const RETIRED_PATHS: readonly { path: string; target: string }[] = [
   { path: "/panel/hizli-sayim", target: "/panel/sayim" },
   { path: "/panel/mal-siparisi", target: "/panel/sayim" },
   { path: "/panel/vergi", target: "/panel?kaldirildi=vergi" },
   { path: "/panel/mutabakat", target: "/panel/gelir-gider?kaldirildi=mutabakat" },
+  { path: "/panel/ozel-gunler", target: "/panel/kasa#kapali-gunler" },
 ];
 
 /** Kaldırılan bir ekranın (ya da alt sayfasının) adresiyse gidilecek ekran (sorgusuyla), değilse null */
@@ -354,7 +357,7 @@ export function openableHref(role: Role, href: string): string | null {
  * açmak" da aynı ekranları sayar; ikisi STAFF_PATHS'le birlikte güncellenir (tests/personel-yetkileri.test.ts).
  */
 export const STAFF_ROLE_HINT =
-  "Bugün, kasa raporu ve kasadaki fiyatlar, açılış / kapanış listeleri ve son 7 günü, zayi ve ikram, stok sayımı, reçete defteri (öneri), uygulama siparişleri, masa çağrıları ve tükenen ürün, karaoke ve bar ekranı, özel günler, vardiya planı, yardım; önemli düzeltmeler yöneticinin onayıyla; maliyet, maaş ve kâr görmez";
+  "Bugün, kasa raporu ve kasadaki fiyatlar, açılış / kapanış listeleri ve son 7 günü, zayi ve ikram, stok sayımı, reçete defteri (öneri), uygulama siparişleri, masa çağrıları ve tükenen ürün, karaoke ve bar ekranı, vardiya planı, yardım; önemli düzeltmeler yöneticinin onayıyla; maliyet, maaş ve kâr görmez";
 
 
 /** Müdürün rolü tek cümlede (rol seçicinin açıklaması) */
@@ -394,7 +397,7 @@ export const ROLE_PERMISSIONS: readonly { label: string; admin: boolean; manager
   { label: "Karaoke ve bar ekranı: oda sayacı, rezervasyonlar (personel tutarları görmez)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/karaoke"] },
   {
     label:
-      "Gün sonu kasa raporu; Z raporu ve fişler fotoğraftan, kasadan çıkanlar; eski kasada değişecek satış fiyatları; ertesi gün kasa düzeltmesi, kilitli ve eski güne ekleme, 14 güne kadar geç rapor, silme ve fotoğraf kaldırma isteği (yönetici onaylar)",
+      "Gün sonu kasa raporu; Z raporu ve fişler fotoğraftan, kasadan çıkanlar; eski kasada değişecek satış fiyatları; ertesi gün kasa düzeltmesi, kilitli ve eski güne ekleme, 14 güne kadar geç rapor, silme ve fotoğraf kaldırma isteği, dünü “kafe kapalıydı” diye bildirme (yönetici onaylar)",
     admin: true,
     manager: true,
     staff: true,
@@ -406,12 +409,11 @@ export const ROLE_PERMISSIONS: readonly { label: string; admin: boolean; manager
   { label: "Zayi ve ikram kaydı; 14 güne kadar geç kayıt ve başkasının kaydını silme isteği (yönetici onaylar)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/zayi"] },
   { label: "Reçete defteri; değişiklik ve yeni ürün önerisi, önerirken satış fiyatı (yönetici onaylar)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/receteler"] },
   { label: "Stok sayımı; sayım listesine kalem ekleme (Listeye ekle)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/sayim"] },
-  { label: "Özel günler: maç, AVM etkinliği, kampanya; dünü “kafe kapalıydı” diye bildirme (yönetici onaylar)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/ozel-gunler"] },
   { label: "Kendi hatırlatıcıları ve bildirimleri", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/hatirlaticilarim"] },
   { label: "Kendi parolası ve iki adımlı doğrulama", admin: true, manager: true, staff: true, accountant: true, paths: ["/panel/hesap"] },
   { label: "Yardım: kendi ekranlarının anlatımı (yönetici bölümleri gönderilmez)", admin: true, manager: true, staff: true, accountant: false, paths: ["/panel/yardim/personel"] },
   { label: "Kasa raporlarının rakamları ve geçmişi: fark, devir, beklenen nakit, yazarkasa Z'si (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: true },
-  { label: "Kasa raporunu onaysız düzeltme ve silme, kilitli ya da eski güne yazma, kafe kapalı günü işaretleme (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: false },
+  { label: "Kasa raporunu onaysız düzeltme ve silme, kilitli ya da eski güne yazma, kafe kapalı günü işaretleme ve ileri tarihli kapalı günler (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: false },
   { label: "Personelin isteklerini onaylama (Onaylar; müdür yalnız şubesininkileri)", admin: true, manager: true, staff: false, accountant: false },
   { label: "Vardiya planını yazma (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: false },
   { label: "Teslim defteri: ayın teslimleri ve kimin aldığı (müdür şubesinin)", admin: true, manager: true, staff: false, accountant: false },

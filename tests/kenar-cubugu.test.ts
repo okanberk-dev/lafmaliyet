@@ -181,8 +181,9 @@ test("yönetici: en sık dört ekran üst düzeyde, gerisi konu başlıkları al
     "Kasa raporu (/panel/kasa)",
     // 22 Kas 2026 (docs/VARDIYA.md): vardiya planı iki rolde üst düzeyde; yöneticide adı "Vardiya ayarlama"
     "Vardiya ayarlama (/panel/vardiya)",
-    // Siparişler (uygulama siparişleri ve masa çağrıları) 6 Kas 2026'da Karaoke'den kendi ekranına, Kafe'nin başına
-    "Kafe › Siparişler, Karaoke, Kontrol listeleri, Özel günler, Hatırlatıcılarım",
+    // Siparişler (uygulama siparişleri ve masa çağrıları) 6 Kas 2026'da Karaoke'den kendi ekranına, Kafe'nin başına;
+    // Özel günler 4 Ara 2026'da kaldırıldı (L5; kafe kapalı günler Kasa raporu'nda)
+    "Kafe › Siparişler, Karaoke, Kontrol listeleri, Hatırlatıcılarım",
     // 29 Eki 2026 (docs/planlar/ux-sade.md §3.1): Ürünler'in adı başlığıyla aynı; Fiyatlar kendi satırında
     "Menü › Ürünler & kârlılık, Fiyatlar, Hammaddeler, Reçete defteri",
     // Hızlı sayım ve Mal siparişi 26 Eki 2026'da kaldırıldı (sahibin isteği: "normal sayım olsun")
@@ -219,7 +220,7 @@ test("personelin ağacı değişmedi (içerik ve sıra; yalnız Hızlı sayım k
     // 22 Kas 2026: personel planı yalnız görür, adı "Vardiya" (aynı düğüm, role göre ad: labelFor)
     "Vardiya (/panel/vardiya)",
     "Kontrol listeleri (/panel/kontrol)",
-    "Özel günler (/panel/ozel-gunler)",
+    // 4 Ara 2026 (L5): Özel günler kaldırıldı; kafe kapalı günler Kasa raporu'nda
     "Reçete defteri (/panel/receteler)",
     "Stok › Stok sayımı, Zayi & ikram",
     "Hatırlatıcılarım (/panel/hatirlaticilarim)",
@@ -253,9 +254,10 @@ test("hiçbir ekran menüden düşmedi: adresler aynı, ağaç, komut paleti ve 
   // tests/vergi-kaldirildi.test.ts); 29 Eki 2026'da Fiyatlar ve Nakit planı kendi satırlarında;
   // Şubeler 4 Kas 2026'da Ayarlar altına (docs/SUBE.md); Siparişler 6 Kas 2026'da Kafe altına (docs/SITE-SIPARIS.md)
   // Vardiya 22 Kas 2026'da üst düzeye (docs/VARDIYA.md); Mutabakat 26 Kas 2026'da Kâr & ödemeler altına geldi, 28 Kas
-  // 2026'da kaldırıldı (eski adresleri Gelir-gider'e yönlenir: tests/mutabakat-kaldirildi.test.ts)
+  // 2026'da kaldırıldı (eski adresleri Gelir-gider'e yönlenir: tests/mutabakat-kaldirildi.test.ts); Özel günler 4 Ara
+  // 2026'da kaldırıldı (L5; eski adresi Kasa raporu'nun kapalı günlerine yönlenir)
   const ADMIN_PAGES = [
-    "/panel", "/panel/bugun", "/panel/onaylar", "/panel/kontrol", "/panel/hatirlaticilarim", "/panel/kasa", "/panel/siparisler", "/panel/karaoke", "/panel/ozel-gunler", "/panel/vardiya",
+    "/panel", "/panel/bugun", "/panel/onaylar", "/panel/kontrol", "/panel/hatirlaticilarim", "/panel/kasa", "/panel/siparisler", "/panel/karaoke", "/panel/vardiya",
     "/panel/urunler", "/panel/hammaddeler", "/panel/receteler", "/panel/satislar", "/panel/komisyonlar", "/panel/analiz", "/panel/faturalar",
     "/panel/tedarikciler", "/panel/giderler", "/panel/gelir-gider", "/panel/hatirlaticilar", "/panel/sayim",
     "/panel/zayi", "/panel/tutarlilik", "/panel/ayarlar", "/panel/kullanicilar", "/panel/subeler", "/panel/parasut", "/panel/yardim",
@@ -285,7 +287,7 @@ test("komut paletinin her ekranı, rolünün kenar çubuğunda da bir satırdan 
   // Paletin rol kümeleri değişmedi (yalnız Hızlı sayım kalktı): personel aynı ekranları arar
   const staffPalette = NAV_GROUPS.flatMap((g) => g.items).filter((i) => i.roles.includes("staff")).map((i) => i.href);
   assert.deepEqual([...staffPalette].sort(), [
-    "/panel/bugun", "/panel/hatirlaticilarim", "/panel/karaoke", "/panel/kasa", "/panel/kontrol", "/panel/ozel-gunler",
+    "/panel/bugun", "/panel/hatirlaticilarim", "/panel/karaoke", "/panel/kasa", "/panel/kontrol",
     "/panel/receteler", "/panel/sayim", "/panel/siparisler", "/panel/vardiya", "/panel/zayi",
   ]);
   // Paletin başlıkları ağacın başlıklarıyla aynı sırada (Genel = üst düzeydeki dört ekran; Ayarlar alttaki NAV_FOOTER'da)
@@ -304,8 +306,9 @@ test("src/app/panel altındaki her ekran menüden ya da bir menü öğesinin alt
   walk(join(process.cwd(), "src/app/panel"), "/panel");
   assert.ok(routes.length > 40, `${routes.length} ekran`);
   // Eski adresler: menüde yok, yalnız eski bağlantılar kırılmasın diye duran sayfalar (Şube ekleme Yönetim konsoluna
-  // taşındı; asıl yönetici oraya yönlenir, öteki yönetici tek cümle görür)
-  const ESKI_ADRESLER = new Set(["/panel/sube-ekleme"]);
+  // taşındı; asıl yönetici oraya yönlenir, öteki yönetici tek cümle görür). Özel günler 4 Ara 2026'da kaldırıldı (L5):
+  // sayfa Kasa raporu'nun kapalı günlerine yönlendirir
+  const ESKI_ADRESLER = new Set(["/panel/sube-ekleme", "/panel/ozel-gunler"]);
   for (const route of routes.filter((r) => !ESKI_ADRESLER.has(r))) {
     // Dört rolün ağacı (docs/ROLLER.md): muhasebecinin ana ekranı (/panel/muhasebe) yalnız onun ağacında
     const ok = ROLE_ORDER.some((r) => reaches(navTreeFor(r), route)) || NAV_FOOTER.some((i) => pathMatches(route, i.href, i.match));

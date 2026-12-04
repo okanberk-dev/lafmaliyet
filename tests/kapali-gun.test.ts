@@ -372,31 +372,72 @@ test("kaynak: eylemler kendi oturumunu ve rolünü denetler; yardımcı dışa v
   // Personelin özel gün dönüşü yalnız kimlik; tutar ve tahmin yok
   assert.match(body(special, "saveStaffSpecialDay"), /return \{ id: out\.id \};/);
   assertNoCostKeys(special, "special-days-staff.ts");
-  // Dalga 9'un eylemleri personelinkiyle aynı danışma kilidini alır, yöneticinin düzenlemesi updated_by yazar
+  // Dalga 9'un eylemleri personelinkiyle aynı danışma kilidini alır, yöneticinin düzenlemesi updated_by yazar; L5'in
+  // ileri tarihli kapalı gün eylemleri (ekle, sil) de aynı kilidi alır: 2 + 2
   const forecast = read("src/server/actions/special-days.ts");
-  assert.equal([...forecast.matchAll(/await lockSpecialDays\(tx\);/g)].length, 2);
+  assert.equal([...forecast.matchAll(/await lockSpecialDays\(tx\);/g)].length, 4);
   assert.match(forecast, /updatedBy: me\.id, updatedByName: me\.name/);
   assert.match(read("src/server/closed-days.ts"), /pg_advisory_xact_lock\(hashtext\('ozel-gun'\)\)/);
 });
 
-test("kaynak: /panel/ozel-gunler prop'larında kindHistory, tutar ve gerçekleşen etki yok; okuyucu sabit sütunlu", () => {
-  const page = read("src/app/panel/ozel-gunler/page.tsx");
-  const client = read("src/app/panel/ozel-gunler/staff-special-days.tsx");
-  for (const src of [page, client]) {
+// Özel günler bölümü 4 Aralık 2026'da kaldırıldı (L5): eski adres Kasa raporu'nun kapalı günler bölümüne yönlenir;
+// personelin "Kapalı gün bildirimlerim"i Kasa raporu'nda, ileri tarihli kapalı gün yönetici ve müdürün kartında
+test("kaynak: Kapalı gün bildirimlerim Kasa raporu'nda (personel), prop'larda kindHistory, tutar ve gerçekleşen etki yok; okuyucu sabit sütunlu", () => {
+  const page = read("src/app/panel/kasa/page.tsx");
+  const client = read("src/app/panel/kasa/closed-requests.tsx");
+  for (const src of [read("src/app/panel/ozel-gunler/page.tsx"), client]) {
     assert.doesNotMatch(src, /kindHistory|amount|realised|realized|actual/);
-    assertNoCostKeys(src, "ozel-gunler");
+    assertNoCostKeys(src, "kapali-gun-bildirimlerim");
   }
-  // Yönetici de aynı ekranda (satış tahmini kalkınca listesi buraya taşındı). Rol Suspense'in İÇİNDE okunur:
-  // sayfanın gövdesinde okunursa ön üretim düşer (next build "uncached or runtime data during prerendering").
-  assert.match(page, /user\.role === "admin" \? <AdminContent \/> : <StaffContent \/>/);
-  assert.match(page, /export default function SpecialDaysPage\(\)/, "sayfa eşzamanlı olmalı: rolü Suspense içindeki bileşen okur");
-  assert.match(page, /<StaffSpecialDays\s+rows=\{rows\}\s+closed=\{closed\}\s+today=\{today\}\s+minDate=\{[^}]+\}\s+maxDate=\{[^}]+\}\s+saveAction=\{saveStaffSpecialDay\}\s+deleteAction=\{deleteStaffSpecialDay\}\s+\/>/);
+  // Liste personelin dalında, kendi bildirimleriyle (yönetici dalı okumaz); kart yalnız bildirim varken
+  assert.match(page, /admin \? Promise\.resolve\(\[\]\) : ownClosedRequests\(user\),/);
+  assert.match(page, /\{closedMine\.length \? <ClosedRequestsCard closed=\{closedMine\} \/> : null\}/);
+  assert.match(client, /<Card id="kapali-gunler"/);
+  assert.match(client, /title="Kapalı gün bildirimlerim"/);
+  // Eski adres yönlenir (sayfa ve proxy); ekranın bileşenleri kalktı
+  assert.match(read("src/app/panel/ozel-gunler/page.tsx"), /redirect\("\/panel\/kasa#kapali-gunler"\);/);
+  for (const f of ["special-days.tsx", "staff-special-days.tsx"]) assert.ok(!existsSync(join(process.cwd(), "src/app/panel/ozel-gunler", f)), f);
   const loader = read("src/server/staff-special.ts");
   const list = loader.slice(loader.indexOf("export async function staffSpecialList"));
   assert.doesNotMatch(list, /\.select\(\)/);
   // Başkasının notu gitmez
   assert.match(list, /note: own \? r\.note : null/);
-  assert.match(read("src/app/panel/ozel-gunler/special-days.tsx"), /<Card id="ozel-gunler"/);
+});
+
+test("kaynak: ileri tarihli kapalı günler (L5) Kasa raporu'nda; yetki markClosedDay'inki, şube formun kasası", () => {
+  const actions = read("src/server/actions/special-days.ts");
+  const body = (name: string) => actions.slice(actions.indexOf(`export async function ${name}`));
+  for (const n of ["saveClosedDayAhead", "deleteClosedDayAhead"]) {
+    assert.match(body(n).slice(0, 400), /^export async function \w+\([^)]*\): Promise<ActionResult<[^\n]*>> \{\s*return attempt\(async \(\) => \{\s*const me = await requireCan\("isletme\.yonet"\);/, n);
+  }
+  // Ekleme: yarından itibaren, formun kasası (müdür kendi şubesine kilitli; "Tümü"de şubesiz yazım reddedilir), yalnız kapali
+  const save = body("saveClosedDayAhead").slice(0, 3000);
+  assert.match(save, /if \(d\.dateFrom <= today\) throw new UserError\(CLOSED_AHEAD_TEXT\.notFuture\);/);
+  assert.match(save, /const branchId = await formBranch\(d\.branchId, "till", \{ requireExplicit: true \}\);/);
+  assert.match(save, /kind: "kapali" as const/);
+  assert.match(save, /await logActivity\(me, "Kapalı gün eklendi"/);
+  // Silme: bitmemiş satır; bütün şubelerin satırı yalnız yöneticinin, şubenin satırı kilitli hesapta yalnız kendi şubesi
+  const del = body("deleteClosedDayAhead").slice(0, 2500);
+  assert.match(del, /if \(!closedRangeEditable\(row, today\)\) throw new UserError\(CLOSED_AHEAD_TEXT\.ended\);\s*\/\/[^\n]*\n\s*await assertMonthOpen\(row\.dateFrom\);/);
+  assert.match(del, /if \(me\.role !== "admin"\) throw new UserError\(CLOSED_AHEAD_TEXT\.sharedAdminOnly\);/);
+  assert.match(del, /const refusal = await staffBranchRefusal\(me, row\.branchId\);/);
+  assert.match(del, /await revokeClosedRequests\(tx, g\.id, "Yönetici kapalı işaretini kaldırdı"\);/);
+  assert.match(del, /await logActivity\(me, "Kapalı gün silindi"/);
+  // İşlem geçmişinin adları kapalı gün kanıtına girmez
+  for (const a of ["Kapalı gün eklendi", "Kapalı gün silindi"]) assert.equal(isEvidenceAction(a), false, a);
+  // Kasa sayfası: kart günden güne görünümünde, kapalı günü işaretleyen rolde, muhasebecide yok; okuma şubenin
+  const page = read("src/app/panel/kasa/page.tsx");
+  assert.match(page, /const closedAhead = !showForm && !readOnly && can\(user\.role, "isletme\.yonet"\);/);
+  assert.match(page, /closedAhead \? loadClosedDaysAhead\(view\.till, today\) : Promise\.resolve\(\[\]\),/);
+  assert.match(page, /anchor=\{view\.settings === "rapor-alicilari" \? "kapali-gunler" : `kapali-gunler-\$\{view\.till\}`\}/);
+  assert.match(page, /canDeleteShared=\{owner\}/);
+  const reader = read("src/server/special-days.ts");
+  const ahead = reader.slice(reader.indexOf("export async function loadClosedDaysAhead"));
+  assert.match(ahead, /eq\(s\.specialDays\.kind, "kapali"\), gte\(s\.specialDays\.dateTo, addDays\(today, -SPECIAL_PAST_DAYS\)\), branchWhereWithShared\(s\.specialDays\.branchId, branchId\)/);
+  assert.match(ahead, /\.filter\(\(r\) => closedRangeEditable\(r, today\)\)/);
+  const card = read("src/app/panel/kasa/closed-ahead.tsx");
+  assert.match(card, /saveClosedDayAhead\(\{ dateFrom: from, dateTo: to \|\| null, note: note\.trim\(\) \|\| null, branchId: till\.id \}\)/);
+  assert.match(card, /<Card id=\{anchor\}/);
 });
 
 test("zil: reddedilen ya da geri alınan kapalı gün bildirimi; gün personelde, geç rapor penceresinde ya da yalnız yöneticide", () => {
@@ -419,11 +460,13 @@ test("zil: reddedilen ya da geri alınan kapalı gün bildirimi; gün personelde
   assert.match(bell, /href: follow === "late" \|\| staffCanReport\(r\.day!, now\) \? `\/panel\/kasa\?gun=\$\{r\.day\}` : "\/panel\/kasa#isteklerim",/);
 });
 
-// Denetim 21 Kasım #23: satış tahmini (/panel/tahmin) 4 Kasım 2026'da kalktı; özel günler /panel/ozel-gunler'de
-test("zil: personelin özel gün satırı Özel günler ekranına götürür (kaldırılan /panel/tahmin'e değil)", () => {
+// Denetim 21 Kasım #23: satış tahmini (/panel/tahmin) 4 Kasım 2026'da kalktı; Özel günler de 4 Aralık 2026'da (L5):
+// personelin özel gün satırı Kasa raporu'nun kapalı günler bölümüne götürür
+test("zil: personelin özel gün satırı Kasa raporu'nun kapalı günlerine götürür (kaldırılan /panel/tahmin ve /panel/ozel-gunler'e değil)", () => {
   const bell = read("src/server/bell/kasa.ts");
-  assert.match(bell, /href: verb \? "\/panel\/ozel-gunler#ozel-gunler" : "\/panel\/kasa",/);
-  assert.match(read("src/app/panel/ozel-gunler/special-days.tsx"), /<Card id="ozel-gunler"/);
+  assert.match(bell, /href: verb \? "\/panel\/kasa#kapali-gunler" : "\/panel\/kasa",/);
+  assert.doesNotMatch(bell.replace(/^\s*\/\/.*$/gm, ""), /\/panel\/ozel-gunler/);
+  assert.match(read("src/app/panel/kasa/closed-ahead.tsx"), /<Card id=\{anchor\}/);
   assert.ok(!existsSync(join(process.cwd(), "src/app/panel/tahmin")), "ekran kalktı");
   // Kapalı gün ve özel gün metinlerinde kaldırılan ekranın yolu ya da adı kalmadı
   assert.doesNotMatch(bell.replace(/^\s*\/\/.*$/gm, ""), /\/panel\/tahmin/);
