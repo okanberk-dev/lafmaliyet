@@ -457,6 +457,7 @@ verir (türü `haric`).
 | disconnectParasut, saveParasutSettings | Gizli anahtar ve entegrasyon ayarı. |
 | updateCashSettings, sendCashTestEmail | Kasa e-posta alıcıları kimin göreceğini belirler (e-postada karaoke ön ödeme bilgisi var); deneme e-postası. |
 | addRecipient, setRecipientActive, deleteRecipient, saveNotificationSettings, sendTestNotification, saveWeeklyEnabled, sendWeeklySample, previewWeekly, previewDigest | Bildirim ayarları ve testleri. Alıcı eklemek veri sızdırma yolu olur. Önizlemeler büyük HTML; okuma araçları zaten daha uygun. |
+| saveBranchHours | Şubenin açılış saatleri siteye yazılır (müşteri sitesi, uygulama, masa siparişi); entegrasyon ayarı. Şube sayfası › Açılış saatleri. |
 | saveCommissionSettings, saveStaffRates, saveKaraokeHours, updatePhotoReading | Sistem geneli oran, kural ve AI maliyet ayarları; geçmiş dahil bütün hesapları etkiler. |
 | savePushSubscription, deletePushSubscription, sendTestPush | Cihaz ve tarayıcı anahtarları; asistan bilemez. |
 | draftShiftWeekAction | AI içinde AI çağrısı (maliyet). Asistan taslağı kendisi hazırlar ve vardiya_hucre_yaz kartıyla önerir. |

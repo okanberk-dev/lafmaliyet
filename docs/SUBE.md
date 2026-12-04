@@ -473,6 +473,22 @@ veri). Kurallar saf dosyada (`src/lib/branch-features.ts`), okuma `src/server/br
   verisiyle tahmin eder. Komisyon kanallarının ödeme süreleri 25 Kasım 2026'dan beri şube başına (aşağıda,
   Şube başına ayarlar; varsayılan "Tuzla ile aynı").
 
+## Açılış saatleri (4 Aralık 2026)
+
+Şube sayfasında (yalnız yönetici, yalnız **siteye bağlı** şubede: şube özelliği `site`) **Açılış saatleri** kartı: yedi gün,
+her gün açık/kapalı, açılış ve kapanış (kapanış açılıştan önceyse gece yarısını geçer, "10:00 - 02:00"). Saatin **tek
+kaynağı sitedir** (laffogato.net): panel kopya tutmaz; kart her açılışta sitenin `GET /api/panel/hours` ucundan okur,
+Kaydet `POST /api/panel/hours`'a yazar (imza ve anahtar karaoke/menü bağlantısınınki, `KARAOKE_SYNC_SECRET`;
+`src/server/site-hours.ts`, sözleşme `src/lib/site-hours.ts`, sitedeki belge `docs/PANEL-HOURS.md`). Site, uygulama ve
+masa siparişi bu saati kullanır (masa siparişi ve site hemen, uygulama birkaç dakikada).
+
+- Kaynak cümlesi: "Sitedeki varsayılan" (henüz yazılmamış; Marina'nın kodu 10:00 - 23:00), "Panelden girildi",
+  Tuzla'da "Sitenin Ayarlar › Saatler'inden" (iki yerden düzenlenir, son kaydeden geçer).
+- **Sitenin varsayılanına dön** yalnız panelden girilmiş saatte (`weeklyHours: null`); Tuzla'da site bunu kabul etmez.
+- Kart kendi Suspense'inde: site yavaşsa ya da yanıt vermezse yalnız kart gecikir, hata kartın içinde yazılır; site
+  bağlantısı kurulu değilse kart yok. Sitenin 400 yanıtındaki alan günün adıyla söylenir.
+- Değişiklik işlem geçmişine "Açılış saatleri" satırı (şubenin). Asistan bu işi yapmaz (hariç; ASISTAN-ISLEMLER.md § 4).
+
 ## Şube başına ayarlar (25 Kasım 2026)
 
 Şubeye göre değişebilen ayarlar şube başına tutulur (tablo `branch_settings`, migration 0081; grup başına şube başına

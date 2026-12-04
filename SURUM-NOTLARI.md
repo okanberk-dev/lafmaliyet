@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.42.0 (4 Aralık 2026)
+
+**Şubenin açılış saatleri panelden**
+- Şube ayarlarında yeni "Açılış saatleri" kartı: her gün için açılış ve kapanış saati ya da "kapalı". Kaydedince sitede, uygulamada ve masa siparişinde hemen geçerli olur (uygulama birkaç dakikada). Marina'nın saatleri artık sürüm beklemeden buradan değişir; Tuzla'nınki hem buradan hem sitenin ayarlarından.
+- Panelden girilen saati "Sitenin varsayılanına dön" ile geri alabilirsiniz.
+
 ## 0.39.3 (4 Aralık 2026)
 
 **Ayarlar daha hızlı açılır**

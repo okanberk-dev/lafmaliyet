@@ -40,6 +40,7 @@ import { ChannelSettingsCard } from "../../komisyonlar/channel-settings";
 import { BlindCountCard } from "./blind-count-card";
 import { StockInvoiceCard } from "./stock-invoice-card";
 import { CalendarCard } from "./calendar-card";
+import { BranchHoursSection } from "./hours-section";
 import { BranchIdentityCard } from "./kimlik-card";
 import { BranchFeaturesCard } from "./features-card";
 import { MenuKaynagiCard } from "./menu-kaynagi-card";
@@ -182,6 +183,12 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         {menuGecis ? <MenuKaynagiCard view={menuGecis} branchName={branch.name} site={hasFeature(branch, "site")} /> : null}
         {paketServis ? <PaketServisCard view={paketServis} /> : null}
         <BranchIdentityCard branchId={branch.id} branchName={branch.name} value={identity.value} asilpos={asilposHere} kasaSurum={kasaSurum} />
+        {/* Açılış saatleri (site ↔ panel; docs/SUBE.md › Açılış saatleri): yalnız siteye bağlı şubede, kendi Suspense'inde */}
+        {hasFeature(branch, "site") ? (
+          <Suspense fallback={null}>
+            <BranchHoursSection branchId={branch.id} branchName={branch.name} />
+          </Suspense>
+        ) : null}
         <TillDeviceCard view={device} asilpos={tillHere} />
         <BlindCountCard
           branchId={branch.id}
