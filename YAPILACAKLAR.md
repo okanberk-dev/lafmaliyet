@@ -3,6 +3,9 @@
 Son güncelleme: 3 Aralık 2026. Kaynak: 25 Kasım yönetim paneli denetimi ve sahibin istekleri.
 
 Etiketler:
+- **A12 + L6 kalanı: asistan bilgisinin kalıntıları ve CI'da tazelik** (4 Aralık; dal `a12-asistan-bilgi`; 0.50.2): üretilen asistan bilgisinde ("( )", ",,", "ile değişir;,;" gibi)
+  kod alıntısı kalıntıları üreticide (`knowledge-build.ts` › `tidyDropped`) temizlendi, dosya yeniden üretildi, `tests/asistan-bilgi-temiz.test.ts` kilitledi. CI'a
+  "Asistan bilgisi güncel mi" adımı (yeniden üret + fark varsa düşer); derlemede üretmek yerine bu seçildi (derleme kırılmasın, yayın commit'tekiyle aynı kalsın).
 - **Muhasebeci erişimi kaldırıldı** (4 Aralık; dal `muhasebeci-kaldir`; 0.49.0; göç 0120 yalnız veri): sahibin kararı "Sistemi
   muhasebeciye vermek istemiyorum". Rol verilemez, oturumu ve girişi yok, var olan hesaplar pasif (silinmedi); Muhasebe ekranı,
   menüsü, asistan seçeneği, muhasebe paketi e-postası (alıcılar, ay kapanınca gönderim, Şimdi gönder, günlük işin adımı) kalktı;

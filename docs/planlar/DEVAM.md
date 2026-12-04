@@ -9,6 +9,32 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## A12 + L6 kalanı: asistan bilgisinin kalıntıları ve CI'da tazelik (4 Aralık 2026; dal a12-asistan-bilgi, 0.50.2)
+
+**A12.** `src/lib/assistant/knowledge-data.ts` (üretilen asistan bilgisi) ~216 satırda kod alıntısı düşünce kalan kırıntı taşıyordu: "( )",
+"(,; ,)", ",,", "ile değişir;,;", yalnız etiketi kalan "sözleşme, sitedeki belge", "'ından" gibi öksüz ekler, düşmeyen `docs/…md` yolları ve
+`POST /api/…` adresleri. Neden: `plainDoc` kodu satır satır siliyor, ayraç ve virgül paragraf birleşince bölünüyor, temizlik yalnız boş ayraca bakıyordu.
+Çözüm (`src/lib/assistant/knowledge-build.ts`): düşen parçanın yerine geçici işaret (DROP, `\uE000`) konur; paragraf birleştikten sonra
+`devDetail` (dosya, belge yolu, uç adresi) ve `tidyDropped` çalışır: art arda düşenler tek olur; yalnız koddan ya da etiket + koddan oluşan ayraç,
+düşenle başlayıp onu anlatan ayraç ("(X = bu, 25 sn)": özneyi kaybeden parça yanıltır) bütünüyle düşer; ayraç içinde kod ve gerçek metin birlikteyse
+yalnız kod gider; "; etiket X" parçaları ve öksüz ekler gider; özü düşen satır (üç sözcükten az ya da düşen parça başına 5 sözcükten az: alan
+listeleri, durum kodu tabloları) düşer, başlık hiç düşmez. Belgeden belgeye gönderme ("KASA-RAPORU.md › Yönetici") dosya adıyla değil
+belgenin başlığıyla yazılır (`"Gün sonu kasa raporu" belgesi › Yönetici`); bilgi tabanında olmayan belge ya da dizinli yol (`docs/arsiv/…`,
+`planlar/…`) düşer. **Sade ad bırakma değerlendirmesi:** işlev, alan, tablo ve ortam değişkeni adı (camelCase, snake_case, BÜYÜK_HARF) kullanıcıya
+anlamlı bir sade ada çevrilemez ve teknik ad göstermeme kuralıyla çelişir; bu yüzden kod silinmeye devam eder, ama artık çevresiyle birlikte
+temizlenir. Belge adı tek istisna (okunur başlığa çevrilir). Sınırı: kodun yerini tuttuğu özne ya da nesne cümleden eksik kalabilir ("ortamda ile
+değişir"); bu belge yazarının işi (geliştirici ayrıntısını ayrı cümleye almak). `knowledge-data.ts` yeniden üretildi (1099 → 1095 bölüm).
+Test: `tests/asistan-bilgi-temiz.test.ts` (üretilmiş KNOWLEDGE'da kalıntı kalıpları yok, üretici davranışı örneklerle).
+
+**L6 kalanı: "asistan bilgisi derlemede üretilsin" → CI'da tazelik denetimi (derlemede üretmek yerine).** Bulgu: tazelik denetimi zaten vardı
+(`tests/panel-asistani.test.ts` "bilgi tabanı: docs/*.md'den güncel": `compileKnowledge(docs)` == `KNOWLEDGE`) ve `npm test` ile CI'da koşuyor; yalnız
+geç düşüyor (uzun testlerin içinde), hata iletisi dolaylı ve `docs/TERIMLER.md`'nin tazeliği ayrıca `tests/terimler.test.ts`'e bağlı. Seçim:
+CI'a "Asistan bilgisi güncel mi" adımı (`npm run asistan:bilgi` yeniden üretir, `git status --porcelain` ile `knowledge-data.ts` ve
+`docs/TERIMLER.md` farkı varsa düşer; "Şema ve göç tutarlılığı"nın yanında, testlerden önce, birkaç saniye). Gerekçe: Vercel derlemesinde
+üretmek (`predeploy`'a ya da `build`'e eklemek) derlemeyi kırabilir (derleme ortamında `docs/` ve `tsx` varlığı, kaynak ağacına yazma, `docs/TERIMLER.md`'nin
+de yazılması) ve yayına giren bilgi commit'tekinden farklı olabilir; CI denetimi yayın yoluna dokunmaz, bayat bilgiyi PR'da yakalar. Testler yerinde kalır
+(ikinci kat). Üretim derleme komutu dal bekçisiyle bağlı olduğu için değişmedi.
+
 ## Muhasebeci kaldırıldı (4 Aralık 2026): dal muhasebeci-kaldir, 0.49.0, göç 0120
 
 Sahibin kararı: "Sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır." Rol değeri (`accountant`) veritabanında ve

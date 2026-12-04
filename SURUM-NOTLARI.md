@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.50.2 (4 Aralık 2026)
+
+**Asistanın yanıtlarında bozuk noktalama düzeldi**
+- Asil yönetim paneli asistanı yardım belgelerini özetlerken yanıtlarda boş parantez, art arda virgül ve yarım kalmış cümle parçaları görünebiliyordu; bunlar temizlendi. Teknik dosya ve adres adları yine gösterilmez, başka belgeye gönderme artık dosya adıyla değil belgenin adıyla yazılır.
+
 ## 0.49.0 (4 Aralık 2026)
 
 **Muhasebeci erişimi kaldırıldı**

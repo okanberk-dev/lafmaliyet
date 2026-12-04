@@ -65,11 +65,92 @@ export const SECTION_MAX = 1500;
 /** Bölüm başına en çok parça (uzun teknik bölümlerin sonu düşer) */
 export const SECTION_CHUNKS = 4;
 
-/** Satır içi kod: panel yolu ve düz sözcük kalır; işlev, tablo, dosya, ortam değişkeni adı düşer */
+/**
+ * Satır içi kod: panel yolu ve düz sözcük kalır; işlev, tablo, dosya, ortam değişkeni adı düşer. Düşen parçanın yerine
+ * DROP işareti konur (aşağıda): çevresindeki ayraç ve noktalama, düşen parça bilinerek temizlenir (tidyDropped)
+ */
 function inlineCode(code: string): string {
   if (/^\/panel[\w/#?=&-]*$/.test(code)) return code;
   if (/^[\p{Ll}\d çğıöşü'’ .,:%-]+$/u.test(code) && !/[._]\w/.test(code) && code.length <= 40) return code;
-  return "";
+  return DROP;
+}
+
+/**
+ * Düşen geliştirici ayrıntısının (kod alıntısı, dosya yolu, uç adresi) yerinde geçici işaret (özel kullanım karakteri,
+ * belgelerde geçmez). Kod önce işaretle değiştirilir, sonra tidyDropped çevresini toparlar; böylece "( )", "(,; ,)",
+ * ",,", "ile değişir;,;" gibi kalıntılar ve yalnız etiketi kalan parçalar ("sözleşme", "sitedeki belge") metne sızmaz.
+ */
+const DROP = "\uE000";
+const D = DROP;
+
+/** Belge adı (docs/ kökünde, dizinsiz): bilgi tabanında varsa belgenin başlığıyla anılır, yoksa düşer */
+type DocTitles = ReadonlyMap<string, string>;
+
+/** Harf içeren sözcük sayısı (DROP ve noktalama sayılmaz) */
+const wordCount = (s: string) => (s.match(/[\p{L}\d][\p{L}\d'’-]*/gu) ?? []).length;
+
+/** Bir ayraç içi parça bu kadar sözcükten azsa ayraç bütünüyle düşer ("(sözleşme, sitedeki belge)") */
+const THIN_PAREN_WORDS = 3;
+/** Satırda düşen parçadan sonra bu kadar sözcük kalmazsa (ya da düşen parça başına 5 sözcükten az: alan listesi) satır düşer */
+const THIN_LINE_WORDS = 3;
+
+/**
+ * Düşen parçaların (DROP) çevresini toparlar: art arda düşenler tek olur; yalnız düşen ya da düşenle etiketten oluşan ayraç
+ * ("(; ,)", "(sözleşme X, sitedeki belge Y)") bütünüyle, yoksa yalnız düşen parça ve bağlı ayraç/virgül/noktalı virgül
+ * kalkar. `thinLine` açıksa geriye anlamlı bir şey kalmayan satır ("" döner) düşer.
+ */
+export function tidyDropped(line: string, thinLine = true): string {
+  if (!line.includes(DROP)) return line;
+  const endsColon = /:\s*$/.test(line);
+  let s = line;
+  // Art arda düşen parçalar ("`a`, `b` ve `c`", "`a` › `b`") tek parça
+  const run = new RegExp(`${D}(?:\\s*[,;·/›→+]\\s*|\\s+(?:ve|ile|veya|ya da)\\s+|\\s+)${D}`, "g");
+  for (let prev = ""; prev !== s; ) {
+    prev = s;
+    s = s.replace(run, D);
+  }
+  // Ayraçlar (içten dışa): düşenden başka bir şey taşımayan ayraç, etiketten başka bir şey kalmayan ayraç ve düşenle
+  // başlayıp onu anlatan ayraç ("(X = bu, 25 sn)", "(X raporu gösteriyor)": özneyi kaybeden parça yanıltır) düşer
+  const subject = new RegExp(`^\\s*${D}\\s*(?:[=→]|\\p{L})`, "u");
+  for (let prev = ""; prev !== s; ) {
+    prev = s;
+    s = s.replace(/\s*\(([^()]*)\)/g, (all, inner: string) => {
+      if (!inner.includes(DROP)) return all;
+      if (subject.test(inner)) return "";
+      return wordCount(inner.split(DROP).join(" ")) < THIN_PAREN_WORDS ? "" : all;
+    });
+  }
+  // "; sözleşme X", "(ayrıntı Y)", ", sitedeki belge Z": ";", "," ya da "(" sonrası en çok üç sözcüklük etiket + düşen parça; etiket yalnız kalmasın
+  s = s.replace(new RegExp(`([;,(]\\s*)(?:\\p{L}[\\p{L}'’]*\\s+){0,2}\\p{L}[\\p{L}'’]*\\s+${D}(?=\\s*[;,.)]|$)`, "gu"), "$1");
+  // Satırda gerçekten delik bırakan düşenler (ayraçla ve etiketle gidenler sayılmaz)
+  const dropped = s.split(DROP).length - 1;
+  s = s.split(DROP).join("");
+  // Geride kalan noktalama kalıntıları (biri ötekini açığa çıkarabilir: değişmeyene dek)
+  for (let prev = ""; prev !== s; ) {
+    prev = s;
+    s = s
+      .replace(/(^|[\s(])['’]\p{Ll}{1,4}(?=[\s.,;:)]|$)/gu, "$1")
+      .replace(/[›→]\s*(?=[,;.)]|$)/g, "")
+      .replace(/\(\s*[,;:·›→]*\s*\)/g, "")
+      .replace(/\(\s*(?:…\s*)?[,;:·]+\s*/g, "(")
+      .replace(/\(\s+/g, "(")
+      .replace(/\s*[,;:·›→]+\s*\)/g, ")")
+      .replace(/([,;])(?:\s*[,;])+/g, "$1")
+      .replace(/:\s*([,;])/g, "$1")
+      .replace(/\s*·(?:\s*·)+/g, " ·")
+      .replace(/^(-\s)?(?:[·,;:]\s*)+/, "$1")
+      .replace(/;\s*:/g, ":")
+      .replace(/\s+(?:·|[,;])\s*$/, "")
+      .replace(/\s+([.,;:)!?])/g, "$1")
+      .replace(/([,;:])\s*\./g, ".")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+  // Düşen parçanın önündeki "Etiket:" yalnız kalmışsa iki nokta da gider (satır kendisi ":" ile bitmiyordu)
+  if (!endsColon) s = s.replace(/:$/, "");
+  // Satırın özü düşen ayrıntıysa (alan listesi gibi) geriye kalan kırıntı yanıltır: satır bütünüyle düşer
+  if (thinLine && (wordCount(s) < THIN_LINE_WORDS || (dropped >= 3 && wordCount(s) <= 5 * dropped))) return "";
+  return s;
 }
 
 /**
@@ -101,18 +182,24 @@ export function stripHtmlComments(text: string): string {
 
 /**
  * Markdown → düz metin. Belgeler ~120 karakterde satır kırar: paragrafın satırları birleşir; madde, tablo satırı (" · "
- * ile hücreler, başında "- ") ve ara başlık ayrı satırda kalır, paragraflar boş satırla ayrılır.
+ * ile hücreler, başında "- ") ve ara başlık ayrı satırda kalır, paragraflar boş satırla ayrılır. Düşen geliştirici
+ * ayrıntısının (kod, dosya adı, uç adresi) kalıntısı tidyDropped ile temizlenir; `titles` verilirse ("X.md" → belgenin
+ * başlığı) başka belgeye gönderme okunur adla kalır; `title` bir başlık metnidir (anlamlı bir şey kalmasa da satır düşmez).
  */
-export function plainDoc(md: string): string {
+export function plainDoc(md: string, titles?: DocTitles, title = false): string {
   let s = md.replace(/\r\n?/g, "\n");
   s = stripHtmlComments(s);
   s = s.replace(/^\s*```[\s\S]*?^\s*```\s*$/gm, "");
   s = s.replace(/\*\*/g, "");
   const out: string[] = [];
+  const headings: boolean[] = [];
   let joinable = false;
   for (let line of s.split("\n")) {
     if (!line.trim()) {
-      if (out.length && out[out.length - 1] !== "") out.push("");
+      if (out.length && out[out.length - 1] !== "") {
+        out.push("");
+        headings.push(false);
+      }
       joinable = false;
       continue;
     }
@@ -136,27 +223,51 @@ export function plainDoc(md: string): string {
     // Düşen kod adının eki de düşer ("`x`'in")
     line = line.replace(/`([^`]+)`(['’]\p{Ll}+)?/gu, (_, code: string, suffix?: string) => {
       const kept = inlineCode(code);
-      return kept ? kept + (suffix ?? "") : "";
+      return kept === DROP ? DROP : kept + (suffix ?? "");
     });
     line = line.replace(/__([^_]+)__/g, "$1");
     line = line.replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1$2").replace(/(^|[\s(])_([^_\s][^_]*)_(?=[\s).,;:]|$)/g, "$1$2");
     line = line.replace(/^\s*>\s?/, "");
     line = line.replace(/^\s{0,3}#{1,6}\s+(.*)$/, "$1:");
     line = line.replace(/^\s{0,3}[*•]\s+/, "- ");
-    // Kaynak dosyası adı geçen ayraç ("(engine.ts)", "(src/lib/x.ts; …)") ve tek başına dosya adı düşer
-    line = line.replace(/\s*\([^()]*\b[\w./-]+\.(?:tsx?|mjs|sql|json)\b[^()]*\)/g, "").replace(/\b[\w./-]+\.(?:tsx?|mjs|sql)\b/g, "");
-    // Kod adı düşünce kalan boş ayraçlar ve tekrarlanan ayırıcılar
-    line = line.replace(/\(\s*(?:[;,·]\s*)*\)/g, "").replace(/\(\s*[;,]\s*/g, "(").replace(/\s*[;,]\s*\)/g, ")");
     line = line.replace(/[ \t]+/g, " ").replace(/\s+([.,;:])/g, "$1").trim();
     if (!line) continue;
     if (joinable && (continuation || (!heading && !item))) out[out.length - 1] += ` ${line}`;
-    else out.push(line);
+    else {
+      out.push(line);
+      headings.push(heading);
+    }
     joinable = !heading && !table;
   }
-  return out
+  // Paragraf birleştikten sonra (ayraç ve virgül satır sonunda bölünmüş olabilir): geliştirici ayrıntısı düşer, kalıntısı
+  // toparlanır. Çevresinde anlamlı bir şey kalmayan satır (yalnız alan listesi gibi) bütünüyle düşer; başlık düşmez
+  const kept: string[] = [];
+  out.forEach((l, i) => {
+    if (!l) return void (kept.length && kept[kept.length - 1] !== "" && kept.push(""));
+    const tidy = tidyDropped(devDetail(l, titles), !headings[i] && !title);
+    if (tidy) kept.push(tidy);
+  });
+  return kept
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** Geliştirici ayrıntısı: kaynak dosyası, belge yolu, uç adresi; yerine DROP (çevresini tidyDropped toparlar) */
+function devDetail(line: string, titles?: DocTitles): string {
+  // Düşen dosyanın bağlı eki ("x.ts'nin"), bölüm göndermesi ("§10", "› Kurulum") da düşer
+  const tail = String.raw`(?:['’]\p{Ll}+)?(?:\s*§\s*\d+(?:\.\d+)?)?`;
+  const ref = new RegExp(String.raw`(?:[\w.-]+/)*[\w.-]+\.md\b${tail}(?:\s*›\s*[^,;:()]{1,40}?(?=\s*(?:[,;)]|$)))?`, "gu");
+  const pathTail = (m: string) => m.replace(/^.*?\.md\b/, "");
+  return line
+    .replace(/\s*\([^()]*\b[\w./-]+\.(?:tsx?|mjs|sql|json)\b[^()]*\)/g, DROP)
+    .replace(ref, (m) => {
+      const name = /^[\w.-]+\.md\b/.exec(m)?.[0];
+      if (name && titles?.has(name)) return `"${titles.get(name)}" belgesi${pathTail(m)}`;
+      return m.endsWith(".") ? `${DROP}.` : DROP;
+    })
+    .replace(new RegExp(String.raw`\b(?:[\w.-]+/)*[\w.-]+\.(?:tsx?|mjs|sql|json)\b${tail}`, "gu"), DROP)
+    .replace(new RegExp(String.raw`(?:\b(?:GET|POST|PUT|PATCH|DELETE)\s+)?/api/[\w/.:{}?=&-]*${tail}`, "gu"), DROP);
 }
 
 /** Metni en çok `max` karaktere, cümle ya da satır sonunda keser */
@@ -206,7 +317,7 @@ const withoutRemoved = (plain: string) =>
     .trim();
 
 /** Tek belgenin bölümleri */
-export function sectionsOf(doc: string, md: string): KnowledgeSection[] {
+export function sectionsOf(doc: string, md: string, titles?: DocTitles): KnowledgeSection[] {
   const lines = md.replace(/\r\n?/g, "\n").split("\n");
   const docTitle = (/^#\s+(.+)$/m.exec(md)?.[1] ?? doc.replace(/\.md$/, "")).trim();
   const parts: { title: string; body: string[] }[] = [{ title: docTitle, body: [] }];
@@ -228,11 +339,11 @@ export function sectionsOf(doc: string, md: string): KnowledgeSection[] {
   for (const p of parts) {
     if (DEV_SECTION.test(p.title) || REMOVED_SECTION.test(fold(p.title))) continue;
     const raw = p.body.join("\n");
-    const plain = withoutRemoved(plainDoc(raw));
+    const plain = withoutRemoved(plainDoc(raw, titles));
     if (plain.length < 40) continue;
-    const title = plainDoc(p.title);
+    const title = plainDoc(p.title, titles, true);
     chunkText(plain).forEach((text, i) =>
-      out.push({ doc, docTitle: plainDoc(docTitle), title: i ? `${title} (devam ${i + 1})` : title, path: firstPanelPath(raw) ?? docPath, text }),
+      out.push({ doc, docTitle: plainDoc(docTitle, titles, true), title: i ? `${title} (devam ${i + 1})` : title, path: firstPanelPath(raw) ?? docPath, text }),
     );
   }
   return out;
@@ -241,10 +352,10 @@ export function sectionsOf(doc: string, md: string): KnowledgeSection[] {
 /** Bütün belgelerin bölümleri (dosya adına göre sıralı; dışarıda bırakılanlar hariç) */
 export function compileKnowledge(files: readonly { name: string; text: string }[]): KnowledgeSection[] {
   const skip = new Set<string>(EXCLUDED_DOCS);
-  return [...files]
-    .filter((f) => f.name.endsWith(".md") && !skip.has(f.name))
-    .sort((a, b) => a.name.localeCompare(b.name, "en"))
-    .flatMap((f) => sectionsOf(f.name, f.text));
+  const included = [...files].filter((f) => f.name.endsWith(".md") && !skip.has(f.name)).sort((a, b) => a.name.localeCompare(b.name, "en"));
+  // Belgeden belgeye göndermeler ("KASA-RAPORU.md › Yönetici") dosya adıyla değil belgenin başlığıyla okunur
+  const titles = new Map(included.map((f) => [f.name, plainDoc((/^#\s+(.+)$/m.exec(f.text)?.[1] ?? f.name.replace(/\.md$/, "")).trim(), undefined, true)]));
+  return included.flatMap((f) => sectionsOf(f.name, f.text, titles));
 }
 
 /** Gömülen modülün kaynağı (scripts/asistan-bilgi.ts yazar) */
