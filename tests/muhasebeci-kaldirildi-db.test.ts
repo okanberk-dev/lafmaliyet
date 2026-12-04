@@ -162,6 +162,11 @@ describe("muhasebeci rolü kaldırıldı: veritabanında", { skip: !SERVER_URL &
     jar.set(session.SESSION_COOKIE, await session.signSession({ sub: String(z.id), name: z.name, role: "accountant", sv: z.sessionVersion }));
     assert.equal(await dal.getCurrentUser(), null, "eski muhasebeci çerezi oturum değil");
     await assert.rejects(dal.requireCan("muhasebe.oku"));
+    // Bildirim ve e-posta kitlesi (reachableUser): geri alma SQL'i koşsa da (active = true) muhasebeciye ulaşmaz
+    const { reachableUsers } = await import("../src/server/notify/reachable");
+    const reach = (await reachableUsers()).map((u) => u.id);
+    assert.equal(reach.includes(ids.zeynep), false, "aktif muhasebeci bildirim almaz");
+    for (const k of ["ali", "veli", "ayse"] as const) assert.ok(reach.includes(ids[k]), `${k} bildirim alır`);
     await db.update(s.users).set({ active: false }).where(eq(s.users.id, ids.zeynep));
     // Personel ve yönetici aynen girer
     jar = new Jar();

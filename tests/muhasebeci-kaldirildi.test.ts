@@ -81,6 +81,8 @@ test("Kullanıcılar ve Yönetim konsolu: muhasebeci seçeneği yok; sunucu rol�
   // Giriş ve oturum
   assert.match(read("src/server/actions/auth.ts"), /if \(!user \|\| !user\.active \|\| isRetiredRole\(user\.role\)\) \{/);
   assert.match(read("src/server/auth/dal.ts"), /if \(isRetiredRole\(u\.role\)\) return null;/);
+  // Bildirim ve e-posta kitlesi de (göçün geri alma SQL'i hesabı etkin yapsa bile)
+  assert.match(read("src/server/notify/reachable.ts"), /eq\(s\.users\.active, true\),\n\s+notInArray\(s\.users\.role, \[\.\.\.RETIRED_ROLES\]\),/);
 });
 
 test("e-posta: muhasebeciye aylık paket gitmez (alıcılar, ay kapanınca gönderim, Şimdi gönder, günlük işin adımı yok); indirme kalır", () => {
