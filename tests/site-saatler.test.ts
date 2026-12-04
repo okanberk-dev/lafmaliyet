@@ -42,6 +42,9 @@ test("form: kapalı gün denetlenmez; bozuk saat günün adıyla; aynı hafta", 
   assert.equal(siteFieldMessage("branch"), "Site bu şubeyi tanımıyor");
   assert.equal(siteFieldMessage(undefined), null);
   assert.match(hoursSourceText({ source: "site", label: "10:00 - 23:00" }), /varsayılan: 10:00 - 23:00/);
+  // Saatin tek yazanı panelin kartı (site #340): "son kaydeden geçer" denmez, yanlış da olmaz (site önce ya da sonra yayına girse de)
+  assert.equal(hoursSourceText({ source: "settings", label: "" }), "Sitenin Ayarlar › Saatler'inde girilmiş. Saatler buradan değişir; site ve uygulama buradan alır.");
+  assert.doesNotMatch(hoursSourceText({ source: "settings", label: "" }), /son kaydeden/);
 });
 
 test("site: imzalı okuma ve yazım; changed:false; 400 alanı; 404 ve ağ hatası; anahtarsız kapalı", async () => {

@@ -97,7 +97,8 @@ export function hoursSourceText(h: Pick<BranchHours, "source" | "label">): strin
     case "panel":
       return "Panelden girildi.";
     case "settings":
-      return "Sitenin Ayarlar › Saatler'inden (buradan da değişir; son kaydeden geçer).";
+      // Sitenin Ayarlar › Saatler sekmesi salt okunur oldu (site #340): saatin tek yazanı bu kart
+      return "Sitenin Ayarlar › Saatler'inde girilmiş. Saatler buradan değişir; site ve uygulama buradan alır.";
     case "site":
       return `Sitedeki varsayılan${h.label ? `: ${h.label}` : ""}. Kaydedince bu şubenin saati olur.`;
     case "none":
