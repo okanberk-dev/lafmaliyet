@@ -22,6 +22,8 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   puanlama, sentez (var olan uyarlayıcı kataloğu → işlem sözleşmesi: resolve, dryRun, apply, verify, undo), para etkili fark, çok adımlı plan ve
   telafi, netleştirme, öneri modu, kalıcı izinler, hafıza, değerlendirme seti, 9 dalga. **Sahibe soru (önerilenle yürür):** "toplu işlem asla"
   kuralı tek kart + tam fark + tek Geri al koşuluyla açılsın mı (öneri: evet). İlk kod dalgası AS1-1 (sözleşme çekirdeği), sonra vardiya haftası.
+- **G1-3: Ayarlar hızı** (4 Aralık; dal `g1-ayarlar`; 0.39.3): Günlük işler, Hata kaydı, Veritabanı ve Yedek kartları kendi yükleme
+  sınırında (sayfa onları beklemez); şube kipinde firmanın modeli ve ay listesi birlikte. G1'in üç yeri tamam; Fiyatlar dördüncü aday.
 - **G1-2: ürün kartı hızı** (4 Aralık; dal `g1-urun-karti`; 0.39.2): bağımsız okumalar sıra yerine aynı anda (şube listesi, şube
   fiyatları, Satıldığı şubeler ve Menüde kartları). İçerik aynı.
 - **G1-1: Genel bakış hızı** (4 Aralık; dal `g1-genel-bakis`; 0.39.1): şube seçiliyken nakit planı kartı şubenin bütün verisini

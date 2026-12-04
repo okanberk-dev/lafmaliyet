@@ -75,6 +75,11 @@ bekler; `/api/menu/ping` siteye giden çağrıyı bekler; `/yonetim/giris` parol
   sitenin şube fiyatları model biter bitmez, Satıldığı şubeler ve Menüde kartları birlikte okunuyor: üç tur bekleme eksildi.
   Okunan veri ve kartın içeriği aynı (yalnız sıra). Hız: canlı sorgu.
 
+- **3. Ayarlar (0.39.3, dal `g1-ayarlar`):** sayfa tek yükleme sınırındaydı: en yavaş kart (Yedek: Blob'daki otomatik
+  yedeklerin listesi, dış istek; Veritabanı: boyut sorgusu; Günlük işler; Hata kaydı) bitmeden hiçbir şey görünmüyordu.
+  Bu dört kart kendi sınırlarında (iki `CardSlot`); şube kipinde firmanın modeli ve ay listesi birlikte okunuyor. Kartların
+  içeriği aynı. Hız: canlı sorgu (sunucu süresi değil, ilk görünüş öne gelir: Speed Insights'ın TTFB/FCP'si de bakılacak).
+
 ## Her iyileştirme PR'ının kanıtı
 
 - Önce/sonra aynı yerel ölçüm (canlı verinin kopyası `lm_yedek_prova` üzerinde `next build && next start`, sayfa başına 20
