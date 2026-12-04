@@ -2,6 +2,7 @@ import type { ModposDay, ModposKdvVarsayim } from "@/lib/asilpos/modpos-gunler";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { money } from "@/lib/format";
 import { addDays, shiftMonth } from "@/lib/reminders";
+import { kurus } from "./money";
 
 /**
  * Yöneticinin Kasa raporu › Günden güne kartının ay kuralları (saf; docs/KASA-RAPORU.md › Yönetici;
@@ -46,7 +47,7 @@ export function monthDays<R extends { date: string }>(month: string, today: stri
 /** Ay özeti: yalnız günlerin kasa raporları (içe aktarılan ModPOS günü buraya hiç gelmez) */
 export function monthTotals(days: readonly { report: TotalsFields | null }[]): CashMonthTotals {
   const reports = days.flatMap((d) => (d.report ? [d.report] : []));
-  const sum = (f: (r: TotalsFields) => number) => Math.round(reports.reduce((a, r) => a + f(r), 0) * 100) / 100;
+  const sum = (f: (r: TotalsFields) => number) => kurus(reports.reduce((a, r) => a + f(r), 0));
   return {
     zTotal: sum((r) => r.zTotal),
     cash: sum((r) => r.cash),

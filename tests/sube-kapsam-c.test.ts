@@ -1,6 +1,6 @@
 // Şube kapsamı C (P1/P2; 24 Kasım 2026, docs/SUBE.md): Onaylar ve zil şubenin istekleriyle, sayım uyarıları şubenin
 // sayımıyla, Aylık harcamalar'ın toplamı şubenin kendi kayıtlarıyla (Gelir-gider'in hücresiyle aynı), Tükendi'nin
-// "bütün şubelerde" metni, kasa ve sayım "Tümü"de şubeyi sorar, Excel dosyası ekranın kapsamıyla. Saf kurallar ve kaynak
+// "bütün şubelerde" metni, kasa ve sayım "Tümü"de şubeyi sorar, dışa aktarılan dosya ekranın kapsamıyla. Saf kurallar ve kaynak
 // denetimleri; veritabanı yolları tests/sube-kapsam-c-db.test.ts'te.
 // Çalıştırma: npx tsx --test tests/sube-kapsam-c.test.ts
 
@@ -16,7 +16,7 @@ import { createModel } from "../src/lib/calc/engine";
 import type { Dataset, ExpenseCategory, ExpenseEntry, Invoice } from "../src/lib/calc/types";
 import { branchesClosed, digestGroups, digestItemInGroup } from "../src/lib/notify-recipients";
 import { soldOutAllBranchesText } from "../src/lib/site-menu/sold-out";
-import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { baslangicVeriKumesi } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -44,13 +44,12 @@ test("sayım kaydının şubesi: ayrıntının sonunda adıyla; eski kayıt ve t
 });
 
 test("Aylık harcamalar: şubenin toplamı Gelir-gider'in harcama hücresiyle aynı; işletme geneli ve faturalar ayrı", () => {
-  const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-  const excel = datasetFromSeed(data);
+  const baslangic = baslangicVeriKumesi();
   const reklam: ExpenseCategory = { id: 1, name: "Reklam", section: "genel", panelGroup: "reklam", invoiceCategory: "Reklam & Tabela", monthly: false, active: true, sortOrder: 1 };
   const entry = (id: number, amount: number, branchId: string | null): ExpenseEntry => ({ id, date: "2026-11-10", categoryId: 1, description: null, amount, paymentMethod: null, note: null, branchId });
   const entries = [entry(1, 3_000, "marina"), entry(2, 4_000, null), entry(3, 5_000, "tuzla")];
   const invoices = [{ id: 2, date: "2026-11-15", supplier: "Tabelacı", description: null, invoiceNo: null, category: "Reklam & Tabela", amount: 6_000, discount: 0, payable: 7_200, vat: 1_200, unpaid: false, note: null } as Invoice];
-  const base: Dataset = { ...excel, currentMonth: "2027-01", salesLines: [], stockCounts: [], invoices, expenseCategories: [reklam], pnlEntries: [], staff: [], fixedExpenses: [], months: [] };
+  const base: Dataset = { ...baslangic, currentMonth: "2027-01", salesLines: [], stockCounts: [], invoices, expenseCategories: [reklam], pnlEntries: [], staff: [], fixedExpenses: [], months: [] };
   // Marina'nın görünümü: dataset.ts gibi şubenin ve işletme genelinin kayıtları
   const marinaEntries = entries.filter((e) => e.branchId === null || e.branchId === "marina");
   const marina = createModel({ ...base, branchView: { id: "marina", name: "Marina", kind: "fiziksel" }, expenseEntries: marinaEntries });

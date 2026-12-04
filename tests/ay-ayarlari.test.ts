@@ -1,5 +1,5 @@
 // Ay bazlı ayarlar (docs/AYARLAR.md, src/lib/month-settings.ts): bir oran "şu aydan itibaren" değişince yalnız o ay ve
-// sonrası değişir; sürümsüz ya da başlangıç sürümüyle her ay bugünkü (Excel'le aynı) rakam kalır.
+// sonrası değişir; sürümsüz ya da başlangıç sürümüyle her ay bugünkü (altın değerle aynı) rakam kalır.
 // Çalıştırma: npx tsx --test tests/ay-ayarlari.test.ts
 
 import assert from "node:assert/strict";
@@ -38,7 +38,7 @@ const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
 const golden = JSON.parse(readFileSync(join(root, "tests/golden.json"), "utf8"));
 const seed = datasetFromSeed(data);
-// calc.test.ts gibi: Excel karaoke dahil bütün satışa tek KDV uyguluyordu
+// calc.test.ts gibi: eski tablo karaoke dahil bütün satışa tek KDV uyguluyordu
 const base: Dataset = { ...seed, settings: { ...seed.settings, kdvHizmet: seed.settings.kdv }, currentMonth: "2026-11" };
 const MONTHS = ["2026-07", "2026-08", "2026-09", "2026-10"];
 
@@ -49,7 +49,7 @@ function close(actual: number | null | undefined, expected: number, label: strin
   assert.ok(Math.abs(actual - expected) <= tol * Math.max(1, Math.abs(expected)), `${label}: beklenen ${expected}, bulunan ${actual}`);
 }
 
-/** Excel'le karşılaştırılan ay rakamları */
+/** Altın değerlerle (golden.json) karşılaştırılan ay rakamları */
 function monthFigures(ds: Dataset, month: string) {
   const m = createModel(ds);
   const pm = m.pnlMonth(month);
@@ -180,7 +180,7 @@ test("metinler: ayrılma eki yılın okunuşuna göre; işlem geçmişi satırı
 
 // ---------------------------------------------------------------- motor: değişiklik yalnız ayından itibaren
 
-test("sürümsüz ve başlangıç sürümlü veri kümesi Excel'in Temmuz–Ekim rakamlarını verir", () => {
+test("sürümsüz ve başlangıç sürümlü veri kümesi altın Temmuz–Ekim rakamlarını verir", () => {
   const seeded: Dataset = {
     ...base,
     settingsBase: base.settings,
@@ -218,7 +218,7 @@ for (const [key, value, field] of [
       const f = monthFigures(ds, m);
       if (m < "2026-09") {
         assert.deepEqual(f, before[m], `${m} değişmemeli`);
-        if (b === base) close(f.profit, golden.pnl[m].profit, `${m} kâr Excel'le aynı`);
+        if (b === base) close(f.profit, golden.pnl[m].profit, `${m} kâr altın değerle aynı`);
       } else {
         assert.notEqual(f[field], before[m][field], `${m} ${field} değişmeli`);
       }
@@ -322,7 +322,7 @@ test("kapalı ayların rakamı değişmez: Aralık'tan itibaren giriş Tem–Kas
   const after = [...sorted, ...plan.upserts.map((u) => v("isverenSgk", u.fromMonth, u.value))];
   for (const m of closed) assert.equal(valueAt(versionsOf(after, "isverenSgk"), 0.1575, m), 0.1575, `${m} eski oranla kalır`);
   assert.equal(valueAt(versionsOf(after, "isverenSgk"), 0.1575, "2026-12"), 0.1975);
-  // Motorda da: kapalı ayların Excel'le aynı personel rakamı değişmez
+  // Motorda da: kapalı ayların altın değerle aynı personel rakamı değişmez
   const ds: Dataset = { ...base, settingsBase: base.settings, settingVersions: [v("isverenSgk", "2026-12", 0.1975)] };
   for (const m of ["2026-07", "2026-08", "2026-09", "2026-10"]) close(monthFigures(ds, m).personel, golden.pnl[m].personnel, `${m} personel`);
 });

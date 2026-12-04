@@ -94,7 +94,7 @@ describe("ay bazlı ayarlar: veritabanında", { skip: !SERVER_URL && "AY_AYARLAR
     await db.execute(sql`TRUNCATE setting_versions, settings, staff, staff_versions, months, activity_log RESTART IDENTITY CASCADE`);
     await db.execute(sql`DELETE FROM integration_state WHERE key = ${CLOSED_PERIODS_KEY}`);
     await db.update(s.branches).set({ posRate: 0.02 });
-    // Bugünkü değerler (Excel'den): işveren SGK %15,75, yemek kartı 330 ₺; Marina'nın POS oranı %2,5
+    // Bugünkü değerler (başlangıç verisinden): işveren SGK %15,75, yemek kartı 330 ₺; Marina'nın POS oranı %2,5
     await db.insert(s.settings).values([
       { key: "isverenSgk", value: 0.1575 },
       { key: "mealCardDaily", value: 330 },

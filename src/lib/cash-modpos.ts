@@ -5,6 +5,7 @@ import { modposCompare, modposDiffs, type ModposCompareRow, type ModposDiff, typ
 import { MODPOS_UYARI, type FoyAraKasa, type FoyGider, type FoyKasa, type FoyOdeme, type FoyTahsilat, type KasaFoyu } from "@/lib/modpos/foy";
 import { timeText } from "@/lib/modpos/gecmis";
 import { foysuzBucket, foyWarnings, modposBucket, type ModposSheetPrevious, type ModposZ } from "@/lib/modpos/z";
+import { kurus } from "./money";
 
 /**
  * Yöneticinin Kasa ekranındaki ModPOS kasa föyünün metinleri ve kuralları (saf; docs/arsiv/MODPOS-API.md › Nerede görünür;
@@ -113,7 +114,7 @@ export function modposHeadline(sheet: Pick<ModposSheetView, "state" | "final" | 
 
 /** İşaretli tutar: "+120 ₺", "−20 ₺", "0 ₺" */
 export function signedMoney(v: number): string {
-  const r = Math.round(v * 100) / 100;
+  const r = kurus(v);
   return r > 0 ? `+${money(r)}` : r < 0 ? `−${money(-r)}` : money(0);
 }
 
@@ -267,7 +268,6 @@ export function modposPreviousLine(sheet: Pick<ModposSheetView, "revision" | "pr
 
 // ---------------------------------------------------------------- Gün görünümünün bölümleri (ModPOS · ladmin · Karşılaştırma)
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** ModPOS bölümünün karoları: ciro, adisyon (ortalamasıyla), kişi (kişi başı), ciro dışı, bahşiş, kasa farkı */
 export function modposFacts(z: ModposZ): DayFact[] {
@@ -301,7 +301,7 @@ const noOpening = (z: ModposZ) => !z.foysuz && Math.abs(z.openingCash) < 0.005;
 
 /** ModPOS'un ödeme kanalları (ciroya göre payı) ve toplamı (föy kendi içinde tutuyor mu) */
 export function modposPayments(z: ModposZ): DayLine[] {
-  const total = r2(z.cash + z.card + z.mealCard + z.online + z.other);
+  const total = kurus(z.cash + z.card + z.mealCard + z.online + z.other);
   return [...paymentLines(z, z.zTotal), paymentsTotalLine(total, z.zTotal, { same: "ciroyla aynı", from: "cirodan" })];
 }
 
@@ -317,7 +317,7 @@ export function modposCash(z: ModposZ, foy: KasaFoyu): DayLine[] {
   // Denklemin her satırı aynı kaynaktan: nakit mutabakatının nakit satışı (Z anındaki); yoksa nakit ödemenin satışı.
   // Kapanıştan sonra nakit ödeme değiştiyse (KAPANISTAN_SONRA_CIRO_DEGISTI) şu anki tutar altta yazılır
   // Kasa kasa (açılış, cari tahsilat ve gider de foyZ'de böyle): mutabakatın nakit satışı, yoksa o kasanın nakit ödemeleri
-  const zSales = r2(foy.kasalar.reduce((a, k) => a + (k.nakitKasa?.nakitSatis ?? k.odemeler.filter((o) => modposBucket(o) === "cash").reduce((s, o) => s + o.satis, 0)), 0));
+  const zSales = kurus(foy.kasalar.reduce((a, k) => a + (k.nakitKasa?.nakitSatis ?? k.odemeler.filter((o) => modposBucket(o) === "cash").reduce((s, o) => s + o.satis, 0)), 0));
   const moved = Math.abs(zSales - z.cash) >= 0.01;
   const lines: DayLine[] = [
     // Kafede başlangıç nakdi ModPOS'a girilmez (sahibin kararı, 4 Kasım 2026): açılış önceki günün devridir
@@ -374,11 +374,11 @@ export function modposSheetMeta(sheet: Pick<ModposSheetView, "final" | "fetchedA
 export function modposCompareRows(report: ModposReportFields | null, z: ModposZ): ModposCompareRow[] {
   const rows = modposTableRows(report, z);
   const info = (key: string, label: string, a: number | null, b: number): ModposCompareRow => {
-    const diff = a === null ? null : r2(b - a);
+    const diff = a === null ? null : kurus(b - a);
     return { key, label, report: a, modpos: b, diff: diff === 0 ? 0 : diff, tone: a === null ? "none" : diff !== null && Math.abs(diff) >= 0.01 ? "info" : "same", money: true };
   };
-  rows.push(info("payments", "Ödemelerin toplamı", report ? computeCash(report).paymentsTotal : null, r2(z.cash + z.card + z.mealCard + z.online + z.other)));
-  if (report && report.bankPos !== null && !z.foysuz) rows.push(info("bankPos", "Banka POS ↔ eski kasa kaydı kartı (kartla cari tahsilat dahil)", report.bankPos, r2(z.card + z.cardCollections)));
+  rows.push(info("payments", "Ödemelerin toplamı", report ? computeCash(report).paymentsTotal : null, kurus(z.cash + z.card + z.mealCard + z.online + z.other)));
+  if (report && report.bankPos !== null && !z.foysuz) rows.push(info("bankPos", "Banka POS ↔ eski kasa kaydı kartı (kartla cari tahsilat dahil)", report.bankPos, kurus(z.card + z.cardCollections)));
   return rows;
 }
 
@@ -410,8 +410,8 @@ export function modposOffLines(foy: KasaFoyu, z: ModposZ | null): DayLine[] {
   const by = new Map<string, Entry>();
   const add = (key: string, label: string, tutar: number, parts: { ad: string; tutar: number }[], counted: boolean, note: string | null) => {
     const e = by.get(key) ?? { label, tutar: 0, parts: new Map<string, number>(), counted, note };
-    e.tutar = r2(e.tutar + tutar);
-    for (const p of parts) e.parts.set(p.ad, r2((e.parts.get(p.ad) ?? 0) + p.tutar));
+    e.tutar = kurus(e.tutar + tutar);
+    for (const p of parts) e.parts.set(p.ad, kurus((e.parts.get(p.ad) ?? 0) + p.tutar));
     by.set(key, e);
   };
   const kasali = foy.kasalar.length > 0;
@@ -434,9 +434,9 @@ export function modposOffLines(foy: KasaFoyu, z: ModposZ | null): DayLine[] {
     value: money(e.tutar),
     sub: [...[...e.parts].map(([ad, t]) => `${ad} ${money(t)}`), e.note].filter(Boolean).join(" · ") || null,
   }));
-  const sum = r2([...by.values()].filter((e) => e.counted).reduce((a, e) => a + e.tutar, 0));
+  const sum = kurus([...by.values()].filter((e) => e.counted).reduce((a, e) => a + e.tutar, 0));
   if (z) {
-    const gap = r2(sum - z.offRevenue);
+    const gap = kurus(sum - z.offRevenue);
     // Başka şubenin kasasız satırı denetime girmez: metin hangi satırların toplandığını söyler
     const of = [...by.values()].some((e) => !e.counted) ? "kasaların satırlarının" : "satırların";
     lines.push({

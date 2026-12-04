@@ -275,7 +275,7 @@ export function describeSkipped(skipped: Record<SkipReason, number>): string | n
  * "Caramel Latte Medium", "CARAMEL LATTE MEDİUM" ve "CARAMEL LATTE MEDIUM" aynı anahtarı verir.
  * Diğer Türkçe harfler (Ç, Ş, Ğ, Ö, Ü) korunur.
  *
- * Eski kayıtlar normalizePosName (tr-TR büyük harf) ile saklandığı için iki tarafa da uygulanmalıdır:
+ * Eski kayıtlar tr-TR büyük harfle (İ'li) saklandığı için iki tarafa da uygulanmalıdır:
  * `posMatchKey(kayıtlıAd) === posMatchKey(yeniAd)`. Bu sayede veri taşımadan eski kayıtlar eşleşmeye devam eder.
  */
 export function posMatchKey(name: string): string {

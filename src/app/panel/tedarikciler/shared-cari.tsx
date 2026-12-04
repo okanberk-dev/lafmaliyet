@@ -2,6 +2,7 @@ import { Notice } from "@/components/ui/notice";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import { branchCariNote, type SharedCari } from "@/lib/cari/branch-account";
 import { num, tl } from "@/lib/format";
+import { kurus } from "@/lib/money";
 
 /** Şube kipinde tedarikçilerin İşletme geneli satırlarının toplamı (Tedarikçiler listesi) */
 export interface SharedTotals {
@@ -12,15 +13,14 @@ export interface SharedTotals {
   suppliers: number;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Tedarikçilerin İşletme geneli satırları toplanır (şube kipi; "Tümü"de satırlar null) */
 export function sharedTotals(rows: readonly (SharedCari | null)[]): SharedTotals {
   const list = rows.filter((r): r is SharedCari => r !== null && (r.debtOpen > 0.005 || r.credit > 0.005));
   return {
-    debt: r2(list.reduce((a, r) => a + r.debtOpen, 0)),
+    debt: kurus(list.reduce((a, r) => a + r.debtOpen, 0)),
     debtCount: list.reduce((a, r) => a + r.debtOpenCount, 0),
-    credit: r2(list.reduce((a, r) => a + r.credit, 0)),
+    credit: kurus(list.reduce((a, r) => a + r.credit, 0)),
     suppliers: list.length,
   };
 }

@@ -5,6 +5,7 @@ import { and, asc, desc, eq, gt, lt } from "drizzle-orm";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { cashSubjectBranch, LatePayload } from "@/lib/cash-requests";
 import { schema as s, type DB } from "@/server/db";
+import { kurus } from "@/lib/money";
 
 /*
  * Geç kasa raporunun devir zinciri (docs/KASA-RAPORU.md › Geç rapor): bir günün zincirdeki komşuları, kayıtlı rapor ya
@@ -29,7 +30,6 @@ export interface ChainLink {
   requestedByName: string | null;
 }
 
-const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * En yakın önceki ve sonraki halka. Aynı günde birden çok bekleyen geç rapor varsa `prefer` (isteyen kişi) önce, yoksa
@@ -62,7 +62,7 @@ export async function chainNeighbours(
       .orderBy(asc(s.staffRequests.createdAt), asc(s.staffRequests.id)),
   ]);
   const report = (r: typeof before): ChainLink | null =>
-    r ? { kind: "rapor", date: r.date, zNo: r.zNo, openingCash: r.openingCash, carry: r2(r.counted - r.handed), requestId: null, requestedByName: null } : null;
+    r ? { kind: "rapor", date: r.date, zNo: r.zNo, openingCash: r.openingCash, carry: kurus(r.counted - r.handed), requestId: null, requestedByName: null } : null;
   const links = new Map<string, ChainLink>();
   for (const p of pending) {
     if (!p.day || p.day === date || p.id === o.exceptRequestId || cashSubjectBranch(p.subject) !== branchId) continue;
@@ -76,7 +76,7 @@ export async function chainNeighbours(
       date: p.day,
       zNo: parsed.data.zNo,
       openingCash: parsed.data.openingCash,
-      carry: r2(parsed.data.countedCash - parsed.data.handedOver),
+      carry: kurus(parsed.data.countedCash - parsed.data.handedOver),
       requestId: p.id,
       requestedByName: p.requestedByName,
     });
