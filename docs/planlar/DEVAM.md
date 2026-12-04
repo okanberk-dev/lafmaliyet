@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 12 (4 Aralık 2026): nakit planı komisyonu (dal ex1-pr12-nakit-komisyon)
+
+Plan `ex1-plan.md` §3 PR 12. `CashPlanInput.posRates` (şube|ay → oran, `fallback` Ayarlar'daki genel oran) `planInputFromModel`
+içinde `posRatesOf` ile kurulur; verilmezse (eski testler) eski formül. `basis.sales.commission` { bank, meal, share } notta yazılır.
+Yemek kartı: sahibin yanıtı gelene dek önerilen "hakedişten kesinti" (%6 = `MEAL_LIMIT`, testle bağlı). Kapalı ay etkisi yok (plan
+tahmin; Gelir-gider, dışa aktarım, paket değişmez). Testler `tests/nakit-plani.test.ts` (iki yeni test).
 ## EX1 PR 11d (4 Aralık 2026): kapanış mührü (dal ex1-pr11d-kapanis-muhru)
 
 Plan `ex1-plan.md` §3 PR 11 (11d, en son). `periodCheckOf(db, ay, p, yuvarlama = 2)`; Ayarlar › Dönem kapanışı kartı eski mührü

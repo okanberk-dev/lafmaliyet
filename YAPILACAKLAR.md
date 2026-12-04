@@ -11,6 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **EX1 PR 12: nakit planının kart komisyonu Gelir-gider'in kuralıyla** (4 Aralık; dal `ex1-pr12-nakit-komisyon`; sürüm 0.30.1; göç
+  yok): kasa raporu yolunda banka kartı × şubenin ayın POS oranı (`posRatesOf` → `model.posRateAt`), yemek kartı hakediş kesintisi
+  `MEAL_CARD_CUT` %6 ayrı; POS ayı yolu eski formülle. Sahibin sorusu (yemek kartı komisyonu faturayla mı, kesintiyle mi; KALANLAR §6.3)
+  önerilen "kesinti" ile yürüdü; "fatura" derse `MEAL_CARD_CUT` 0 yapılır.
 - **EX1 PR 11d: kapanış mührü sürümlü yuvarlamayla** (4 Aralık; dal `ex1-pr11d-kapanis-muhru`; sürüm artmaz): `PeriodCheck.yuvarlama: 2`
   (yeni mühür `kurus`), alanı olmayan eski mühür `surum1Kurus` ile karşılaştırılır (`sealRounding`, `sealTotal`); `closed-period.ts`
   yasak testinin izin listesinden çıktı. EX1'in kod adımları bitti (PR 16 isteğe bağlı, sahibe sorulmadan yapılmaz).
