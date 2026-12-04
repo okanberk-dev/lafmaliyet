@@ -180,7 +180,7 @@ test("kâr-zarar: online satış ayrı gelir satırları (KDV hariç); eski kasa
   close(yearTrend(model, 2026).find((x) => x.month === "2026-10")!.revenueNet, pm.revenueTotalNet!, "yıl grafiğinin cirosu");
 });
 
-test("kâr-zarar satırları: yalnız çekilmiş bir ay varsa, AYLIK CİRO'dan sonra; Excel'deki gibi Türkçe büyük harf", () => {
+test("kâr-zarar satırları: yalnız çekilmiş bir ay varsa, AYLIK CİRO'dan sonra; Türkçe büyük harf", () => {
   const model = createModel(linked().ds);
   const defs = model.pnlRowDefs(["2026-09", "2026-10"]);
   const keys = defs.filter((d) => d.section === "sonuc").map((d) => d.key);

@@ -84,19 +84,19 @@ test("tedarikçinin vergi nosu: belgedeki numara saklanır; örnek numara eşle�
   assert.equal(eInvoiceToDraft({ ...base, attributes: { ...base.attributes, from_vkn: null } }).supplierTaxNo, null);
 });
 
-test("tevkifatlı e-faturaya bağlı Excel kaydının boş KDV'si belgedeki tam KDV'yle dolar (Eylül 2026 reklam faturası)", () => {
-  // Liste tevkifat düşülmüş ödenecek tutarı (34.200) ve tam KDV'yi (6.000) verir; Excel kaydında KDV yok
+test("tevkifatlı e-faturaya bağlı içe aktarılmış kaydın boş KDV'si belgedeki tam KDV'yle dolar (Eylül 2026 reklam faturası)", () => {
+  // Liste tevkifat düşülmüş ödenecek tutarı (34.200) ve tam KDV'yi (6.000) verir; içe aktarılmış kayıtta KDV yok
   const d = eInvoiceToDraft({ ...base, attributes: { ...base.attributes, invoice_type_code: "TEVKIFAT", net_total: "34200", total_vat: "6000" } });
-  const excel = { amount: 30_000, discount: 0, payable: 34_200, vat: 0 };
-  assert.equal(purchaseVat(excel), 4_200);
-  const vat = withholdingVatFill(excel, d);
+  const kayit = { amount: 30_000, discount: 0, payable: 34_200, vat: 0 };
+  assert.equal(purchaseVat(kayit), 4_200);
+  const vat = withholdingVatFill(kayit, d);
   assert.equal(vat, 6_000);
   // KDV tahmini artık tamamını indirir, farkı KDV-2'ye yazar
-  assert.equal(purchaseVat({ ...excel, vat: vat! }), 6_000);
-  assert.equal(purchaseWithheld({ ...excel, vat: vat! }), 1_800);
+  assert.equal(purchaseVat({ ...kayit, vat: vat! }), 6_000);
+  assert.equal(purchaseWithheld({ ...kayit, vat: vat! }), 1_800);
   // Kayıttaki KDV'ye, elle değişmiş ödenecek tutara, tevkifatsız faturaya ve iadeye dokunulmaz
-  assert.equal(withholdingVatFill({ ...excel, vat: 4_200 }, d), null);
-  assert.equal(withholdingVatFill({ ...excel, payable: 36_000 }, d), null);
-  assert.equal(withholdingVatFill(excel, { ...d, withholding: false }), null);
-  assert.equal(withholdingVatFill(excel, { ...d, refund: true }), null);
+  assert.equal(withholdingVatFill({ ...kayit, vat: 4_200 }, d), null);
+  assert.equal(withholdingVatFill({ ...kayit, payable: 36_000 }, d), null);
+  assert.equal(withholdingVatFill(kayit, { ...d, withholding: false }), null);
+  assert.equal(withholdingVatFill(kayit, { ...d, refund: true }), null);
 });

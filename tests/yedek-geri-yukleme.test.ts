@@ -108,7 +108,7 @@ describe("geri yükleme provası (gerçek veritabanı)", { skip: ADMIN_URL ? fal
     sqlB = dbs.b!.$client;
     dir = mkdtempSync(join(tmpdir(), "laf-yedek-"));
 
-    // A: bugünkü şema ve Excel verisi, üstüne uç durumlar
+    // A: bugünkü şema ve başlangıç verisi, üstüne uç durumlar
     await migrate(dbs.a!, { migrationsFolder: "drizzle" });
     const env = { url: process.env.DATABASE_URL_UNPOOLED, email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD };
     process.env.DATABASE_URL_UNPOOLED = urlFor(NAMES.a);
@@ -207,7 +207,7 @@ describe("geri yükleme provası (gerçek veritabanı)", { skip: ADMIN_URL ? fal
       compared++;
     }
     assert.ok(compared >= 38);
-    assert.ok(backup.end.tables.invoices > 50 && backup.end.tables.sales_lines > 100 && backup.end.tables.products > 100, "Excel verisi yedekte");
+    assert.ok(backup.end.tables.invoices > 50 && backup.end.tables.sales_lines > 100 && backup.end.tables.products > 100, "başlangıç verisi yedekte");
 
     // Örnek değerler: satır sonu, tırnak, ters bölü, Türkçe, emoji, U+2028; mikro saniye; bayt; JSON null; NaN, sonsuz
     const [log] = await sqlB.unsafe<{ detail: string; at: string }[]>(`SELECT detail, at::text AS at FROM activity_log WHERE action = 'Deneme'`);

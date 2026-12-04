@@ -50,11 +50,11 @@ const categories = model.categories.map((c) => ({ id: c.id, name: c.name }));
 const month = model.salesMonths.at(-1)!;
 const target = model.settings.hedefMaliyet;
 
-test("Excel verisi: dört kartın dökümü kartın rakamını tutar", () => {
+test("Başlangıç verisi: dört kartın dökümü kartın rakamını tutar", () => {
   const rows = pageRows(month);
   const active = rows.filter((r) => r.active);
   const soldRows = active.filter((r) => r.soldQty > 0);
-  assert.ok(soldRows.length > 0, "Excel'in satış ayında eşleşen ürün olmalı");
+  assert.ok(soldRows.length > 0, "başlangıç verisinin satış ayında eşleşen ürün olmalı");
   const bd = productBreakdowns(rows, categories, month, target);
 
   // Menüdeki ürün: kategori kategori adet, toplam menüdeki ürün; dökümdeki kategoriler kartın kategori sayısı

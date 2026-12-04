@@ -1,5 +1,5 @@
 // Kira: resmi (sözleşme) kira, Gelir-gider'in otomatik "Kira stopajı" maliyeti ve "açık güne göre oranla" (sahibin
-// kararı, 4 Kasım 2026). Vergi kârı ve muhtasar Vergi bölümüyle birlikte 27 Kasım 2026'da kaldırıldı. Excel verisi: Kira 160.000 ₺/ay (KDV yok), Temmuz 23 açık gün.
+// kararı, 4 Kasım 2026). Vergi kârı ve muhtasar Vergi bölümüyle birlikte 27 Kasım 2026'da kaldırıldı. Başlangıç verisi: Kira 160.000 ₺/ay (KDV yok), Temmuz 23 açık gün.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

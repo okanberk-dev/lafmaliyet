@@ -58,7 +58,7 @@ test("ratesChanged: biçim farkı değişiklik sayılmaz", () => {
   assert.equal(ratesChanged(texts({ isverenSgk: "" }), SAVED), true);
 });
 
-test("Excel Personel: 30.000 net, oranlar alanlardan okunduğunda işveren maliyeti 41.558,82", () => {
+test("Personel: 30.000 net, oranlar alanlardan okunduğunda işveren maliyeti 41.558,82", () => {
   const c = checkRates(texts({ isverenSgk: "%15,75" }));
   const st: Settings = { ...DEFAULT_SETTINGS, ...(c.values as Record<string, number>) } as Settings;
   const cost = staffCost({ id: 1, name: "P", netSalary: 30000, extras: 0, active: true }, st);

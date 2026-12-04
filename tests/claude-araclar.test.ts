@@ -1,4 +1,4 @@
-// Claude bağlantısının araç yanıtları (src/lib/mcp/answers/*): Excel seed verisiyle ekranlarla aynı rakamlar (ikinci
+// Claude bağlantısının araç yanıtları (src/lib/mcp/answers/*): başlangıç verisiyle ekranlarla aynı rakamlar (ikinci
 // hesap yolu yok), hesap / kaynak / uyarı satırları, aralık kuralları, çıktının boyu ve sızıntı taraması: IBAN, vergi
 // no, telefon, e-posta, not, personel ya da müşteri adı hiçbir yanıta girmez (CRITIQUE2 §5).
 // Çalıştırma: npx tsx --test tests/claude-araclar.test.ts
@@ -113,7 +113,7 @@ test("ay özeti, Ekim 2026: Gelir-gider ve Genel bakış'la aynı rakamlar; hesa
   const d = dashboard(model, "2026-10");
   assert.equal(m.durum, "suruyor");
   close(m.gerceklesen?.kar, pm.profit, "kâr = pnlMonth");
-  close(m.gerceklesen?.kar, -39003.92, "Excel seed kârı");
+  close(m.gerceklesen?.kar, -39003.92, "başlangıç verisinin kârı");
   assert.equal(m.gerceklesen?.toplamCiroKdvHaric, 267190);
   close(m.gerceklesen?.toplamGider, pm.expenses, "gider = pnlMonth");
   assert.equal(m.teorik, null);
