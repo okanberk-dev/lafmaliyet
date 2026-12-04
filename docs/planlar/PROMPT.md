@@ -1,3 +1,5 @@
+> **Tarihçe (4 Aralık 2026):** bu belge 23 Ekim 2026 durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+
 L'Affogato maliyet paneli (GitHub: RiosenBeq/lafmaliyet; canlı: ladmin.laffogato.net; Next.js 16 + Drizzle/Postgres
 + Vercel) üzerinde kalan işleri tamamlamanı istiyorum. İş başka bir hesapta başladı; tüm planlar ve durum depoda.
 

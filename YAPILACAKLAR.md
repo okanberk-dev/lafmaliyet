@@ -11,10 +11,10 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
-- **ST1-5b: azalan ve biten stok uyarısı** (4 Aralık; dal `st1-5b-uyarilar`, #348'in üstünde; sürüm 0.39.0; göç yok): `src/lib/stok-defteri/uyari.ts`
+- **ST1-5b: azalan ve biten stok uyarısı** (4 Aralık; dal `st1-5b-uyarilar`, #348'in üstünde; sürüm 0.41.1 (özellik; 0.42.0 başka oturuma ayrıldı); göç yok): `src/lib/stok-defteri/uyari.ts`
   (durum, faturasız kural, sıralama, K9 metni), `LedgerView.alerts/thresholds`, Eldeki stok rozetleri ve özet, personelin durum listesi,
   Kritik stok kartı defterden (`loadStockAlert({ amounts })`). Kalan: zil ve sabah e-postası satırı, "kaç gün yeter", süzgeçler.
-- **ST1-4c: transfer, elle faturaya bağlama, faturalı / faturasız kip** (4 Aralık; dal `st1-4c-transfer`, #343'ün üstünde; sürüm 0.38.0;
+- **ST1-4c: transfer, elle faturaya bağlama, faturalı / faturasız kip** (4 Aralık; dal `st1-4c-transfer`, #343'ün üstünde; sürüm 0.41.0;
   göç 0119 yalnız ekleme): Mal girişi'nde yöneticiye Transfer (çift satır, `transfer_key`; çıkan FIFO, giren çıkanın FIFO
   maliyetiyle; iptal ikisini kapatır), mal girişinin kalemsiz elle faturaya bağlanması (`invoice_id`; kalemler gelince bağlı giriş
   düşer, `elle` bekleyeninden çıkar), şube ayarı `stok.defter.kip` (eksi bakiyenin dili, mal girişi / kasa `faturali` uyarısı).
@@ -26,7 +26,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   kapıda açar ve `scripts/personel-sizinti.ts › scanStaffLeaks` ile tarar (personel ekranlarının HTML ve RSC yükü, yönetici ekranlarının
   Bugün'e dönmesi, kaldırılan ekranlar, `/api/canli`). Kaynak testi `tests/ci-saglik.test.ts`. Başlangıç verisinde kasa raporu, istek ve
   zayi yok: o ekranların dolu hâli için elle tarama (canlı / önizleme) yine anlamlı.
-- **L7 ve L5 küçükleri** (4 Aralık; dal `l7-l5-kucukler`, #340'ın üstünde; sürüm 0.37.2; göç yok): kapalı ay kilidi
+- **L7 ve L5 küçükleri** (4 Aralık; dal `l7-l5-kucukler`, #340'ın üstünde; sürüm 0.40.0; göç yok): kapalı ay kilidi
   (`assertMonthOpen(tx, …)`) yazımın kendi işleminde, `donem.kapali` danışma kilidiyle (yazım paylaşımlı, kapatma/açma/karar özel;
   yarış testi `tests/donem-kapanisi-genis-db.test.ts`; kapatma kilidi en çok 5 sn bekler); kasa çekirdekleri kilidi `beforeWrite`
   kancasıyla kendi işleminde alır; ürünsüz AsilPOS satırlarının sonradan bağlanması kapalı aya dokunmaz. Personelin Kasa
@@ -42,6 +42,29 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   puanlama, sentez (var olan uyarlayıcı kataloğu → işlem sözleşmesi: resolve, dryRun, apply, verify, undo), para etkili fark, çok adımlı plan ve
   telafi, netleştirme, öneri modu, kalıcı izinler, hafıza, değerlendirme seti, 9 dalga. **Sahibe soru (önerilenle yürür):** "toplu işlem asla"
   kuralı tek kart + tam fark + tek Geri al koşuluyla açılsın mı (öneri: evet). İlk kod dalgası AS1-1 (sözleşme çekirdeği), sonra vardiya haftası.
+- **G1-3: Ayarlar hızı** (4 Aralık; dal `g1-ayarlar`; 0.39.3): Günlük işler, Hata kaydı, Veritabanı ve Yedek kartları kendi yükleme
+  sınırında (sayfa onları beklemez); şube kipinde firmanın modeli ve ay listesi birlikte. G1'in üç yeri tamam; Fiyatlar dördüncü aday.
+- **G1-2: ürün kartı hızı** (4 Aralık; dal `g1-urun-karti`; 0.39.2): bağımsız okumalar sıra yerine aynı anda (şube listesi, şube
+  fiyatları, Satıldığı şubeler ve Menüde kartları). İçerik aynı.
+- **G1-1: Genel bakış hızı** (4 Aralık; dal `g1-genel-bakis`; 0.39.1): şube seçiliyken nakit planı kartı şubenin bütün verisini
+  ikinci kez okumuyor (`loadAreaCashPlan` `own`); kritik stok ve onay bekleyen fiyatlar modelle aynı anda. Rakam aynı (DB testi).
+- **G1: hız ölçümü** (4 Aralık; dal `g1-hiz-olcumu`; yalnız belge): [docs/planlar/HIZ-OLCUMU.md](docs/planlar/HIZ-OLCUMU.md) — canlıdan
+  son 7 günün rota başına sunucu süreleri (p50, p95, sayı). En yavaş üç yer: Genel bakış (p50 477 ms), ürün kartı (446 ms), Ayarlar
+  (692 ms); her biri ayrı PR, önce/sonra ölçümüyle.
+- **E5: basılı gün sonu rehberi** (4 Aralık; dal `e5-gun-sonu-rehberi`; belge ve betik): [docs/Gun-Sonu-Rehberi.html](docs/Gun-Sonu-Rehberi.html)
+  (kopyası `~/Downloads/Gun-Sonu-Rehberi.html`, sahip basacak) kasanın son gün sonu adımlarından (`DAY_CLOSE_STEPS`, kasa 0.24.0; 8 adım,
+  şube/tarih/kapatan satırı, işaret kutuları). Yeniden üretmek: `npx tsx scripts/gun-sonu-rehberi.ts --kasa <kasa deposu> --kopya ~/Downloads/Gun-Sonu-Rehberi.html`.
+- **L8: taşıma paketi ve anahtarlar belgesi** (4 Aralık; dal `l8-deploy-belgesi`; yalnız belge): [docs/DEPLOY.md](docs/DEPLOY.md) § 9 — bütün
+  ortam değişkenlerinin adları ve kodda nerede kullanıldıkları, Vercel'de var/yok (değer yok), zamanlanmış işler (iki Vercel Cron, bir
+  GitHub Actions), Vercel'e özgü özelliklerin taşınabilir karşılığı, sahibin taşıma adımları. Bulgu: e-posta anahtarı Vercel'de küçük
+  harfle (`resend_api_key`); AsilPOS anahtarları hâlâ eski `LAFPOS_*` adlarıyla (L12'den önce yeni `ASILPOS_*` adları eklenmeli).
+- **L9 küçükleri** (4 Aralık; dal `l9-kucukler`; sürüm artmaz, görünür değişiklik yok): dokuz bayat plan belgesine tarihçe notu
+  (SADELESTIRME B), Bugün kartında satış tahmininin ölü satır dalları kaldırıldı (A1'in ilk parçası). İlerleme ve kalanlar
+  [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md) › İlerleme.
+- **AS1-1: Asistan 2 sözleşme çekirdeği** (4 Aralık; dal `as1-1-sozlesme`; 0.39.0; göç yok): işlem sözleşmesinin tek kaynaklı üst
+  bilgisi (`src/lib/assistant/op-contract.ts`: risk, kapsam, roller, eylem, geri alma, para etkisi), kayıt (`src/server/assistant-ops/contract.ts`,
+  yalnız onay tarafı), kartta "Para etkisi" (vardiya hariç), tek Geri al çekirdeği (`src/lib/assistant/plan-steps.ts`: telafi, ters sırayla geri al,
+  8 adım / 50 kayıt), katalog testi (yeni sunucu eylemi ASISTAN-ISLEMLER.md'de sınıflandırılmadan eklenemez). Sıradaki AS1-2 vardiya haftası.
 - **L9: sadeleştirme envanteri** (4 Aralık; dal `l9-sadelestirme-envanter`; yalnız belge): [docs/planlar/SADELESTIRME.md](docs/planlar/SADELESTIRME.md)
   (kaldırılan özelliklerin kalıntıları, bayat plan belgeleri, 224 birleşmiş uzak dal, 1.750+ satırlık dosyalar, sade ekran adayları ve sıra).
   Sonraki küçük PR'lar oradaki sırayla; dal silme ve mal siparişi kararı sahipte.

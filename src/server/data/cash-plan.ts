@@ -181,9 +181,17 @@ export interface AreaCashPlan {
  * Nakit planı alanının okuması (şube ayrımı parça 4; Nakit planı ekranı, Genel bakış'ın kartı, bağlantının `odemeler`
  * aracı): `area` "Tümü"yse (firma kipi ya da "Tümü" seçili) bugünkü firmanın planı; tek şubeyse şubenin akışı ve
  * firmanın planından İşletme geneli satırları (src/lib/cash-plan-branch.ts). `company` önceden okunmuş firmanın modeli ve
- * ödemeleri (Genel bakış ikinci kez okumaz)
+ * ödemeleri (Genel bakış ikinci kez okumaz). `own`: önceden okunmuş şubenin modeli ve ödemeleri; yalnız `own.scope` alanın
+ * şubesiyle aynıysa kullanılır (Genel bakış şube seçiliyken şubenin bütün verisini ikinci kez okumaz; G1)
  */
-export async function loadAreaCashPlan(area: BranchScope, company: { model?: Model; upcoming?: Awaited<ReturnType<typeof loadUpcoming>> } = {}): Promise<AreaCashPlan> {
+export async function loadAreaCashPlan(
+  area: BranchScope,
+  company: {
+    model?: Model;
+    upcoming?: Awaited<ReturnType<typeof loadUpcoming>>;
+    own?: { scope: BranchScope; model?: Model; upcoming?: Awaited<ReturnType<typeof loadUpcoming>> };
+  } = {},
+): Promise<AreaCashPlan> {
   // Firmanın planı: firma kipinde ekranın kendisi; şube kipinde yalnız açılış bakiyesi ve İşletme geneli satırları
   // şube-ayrımı: nakit.bakiye
   const firm = await withBranchScope(ALL_BRANCHES, async () => {
@@ -191,9 +199,10 @@ export async function loadAreaCashPlan(area: BranchScope, company: { model?: Mod
     return { model, upcoming, view: await loadCashPlan(model, upcoming) };
   });
   if (area === ALL_BRANCHES) return { model: firm.model, view: firm.view, flow: null };
+  const reuse = company.own?.scope === area ? company.own : undefined;
   const [own, branches] = await Promise.all([
     withBranchScope(area, async () => {
-      const [model, upcoming] = await Promise.all([loadModel(), loadUpcoming(undefined, { branch: area })]);
+      const [model, upcoming] = await Promise.all([reuse?.model ?? loadModel(), reuse?.upcoming ?? loadUpcoming(undefined, { branch: area })]);
       return { model, view: await loadCashPlan(model, upcoming, { branch: area }) };
     }),
     listBranches(),

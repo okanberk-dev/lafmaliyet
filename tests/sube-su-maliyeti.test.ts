@@ -75,7 +75,7 @@ test("#32 kaynak: Ayarlar › Stok değerleme önizlemesi şube seçiliyken Stok
   const p = oku("src/app/panel/ayarlar/page.tsx");
   // Şube ayrımı parça 5: firma kipinde "Tümü"nün modeli (#32), şube kipinde şubenin modeli (şubenin havuzu)
   assert.match(p, /const valuationScope = model\.ds\.branchView \? await areaScope\("stok_degeri"\) : ALL_BRANCHES;/);
-  assert.match(p, /const company = model\.ds\.branchView && valuationScope === ALL_BRANCHES \? await loadModel\(\{ scope: valuationScope \}\) : model;/);
+  assert.match(p, /const \[company, effectiveMonths\] = await Promise\.all\(\[\s*model\.ds\.branchView && valuationScope === ALL_BRANCHES \? loadModel\(\{ scope: valuationScope \}\) : model,/);
   assert.match(p, /fifoMonthOptions\(company\.countedMonths, company\.fifoStart, company\.ds\.currentMonth \?\? currentMonthTR\(\)\)/);
   assert.match(p, /start=\{company\.fifoStart\}/);
   assert.match(p, /rows=\{valuationRows\(company, fifoOptions\)\}/);

@@ -1,5 +1,7 @@
 # Critique of the 8 plans (suggestions 1–13) and the integration order
 
+> **Tarihçe (4 Aralık 2026):** bu belge 23 Ekim 2026 durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+
 Base: `claude/oneriler` = main @ 981692e. I read every plan in full and checked the claims they depend on against the code
 and the local DB. Verified: `drizzle-orm/pg-core/dialect.js` skips migrations older than the newest applied one; the
 journal `when` values are strictly increasing today (0000…0019); `scripts/predeploy.ts` migrates and seeds on every

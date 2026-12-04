@@ -31,6 +31,9 @@ Doğrulanan dayanaklar:
 | Ne | Nerede |
 |---|---|
 | Araçların adı, açıklaması, girdi şeması (zod) | `src/lib/assistant/op-specs.ts` |
+| İşlem sözleşmesinin üst bilgisi (risk, kapsam, roller, eylem, geri alma, para etkisi) ve para etkisinin yazımı (§ 1.14) | `src/lib/assistant/op-contract.ts` |
+| Tek Geri al çekirdeği: çok adımlı planın sırası, telafisi ve ters sırayla geri alınması (§ 1.14) | `src/lib/assistant/plan-steps.ts` |
+| Sözleşme kaydı (kuru çalıştırma + uygulama + üst bilgi; yalnız onay tarafı) | `src/server/assistant-ops/contract.ts` |
 | Onay kartının biçimi, durumlar, süreler, rozetler | `src/lib/assistant/ops.ts` |
 | Rehber konuları (`islem_rehberi`): yapılandırılmış girdiler (konu, tür, neden, yol, adımlar, eylemler) | `src/lib/assistant/guides.ts` |
 | AsilPOS ve operasyon okuma araçları (saf) | `src/server/ai/assistant/read-tools.ts` |
@@ -46,7 +49,7 @@ Doğrulanan dayanaklar:
 | Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`) |
 | Sohbete eklenen fiş fotoğrafı (§ 1.13): veri bloğu, kart uyarıları (saf) | `src/lib/assistant/receipt.ts` |
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
-| Testler | `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts` |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts` |
 
 ---
 
@@ -208,6 +211,26 @@ Sahibin isteği (Dalga 3): "telefonda çekince kart hazırlanır".
   Testler: `tests/asistan-fis.test.ts` (veri bloğu, kart uyarıları, istek ve araç şemaları, uç, kaynak taraması),
   `tests/asistan-islemleri-db.test.ts` › fiş fotoğrafı (okunan fişten kasadan çıkan ve harcama, başkasının ve bağlı
   fotoğraf, bayatlık, okunmamış fiş).
+
+### 1.14 İşlem sözleşmesi, para etkisi ve tek Geri al (Asistan 2, AS1-1)
+Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.1–4.6. Bugünkü 13 işlemin davranışı değişmedi; üstüne:
+- **Sözleşme tek yerde:** her işlemin risk sınıfı (`dusuk`, `orta`, `yuksek`: para hareketi), kapsamı (şube, işletme, menü),
+  rolleri (bugün yalnız yönetici), çağırdığı sunucu eylemi (§ 2'nin Eylem sütunuyla aynı), geri almanın yeri (kart ya da
+  ekran) ve para etkisi gösterip göstermediği `op-contract.ts`'te. Kart açarken ve onayda rol sözleşmeden denetlenir.
+- **Katalog testi:** § 2'nin "var" satırları, Eylem sütunu ve uygulayıcının geri alması sözleşmeyle eşleşir. `src/server/actions`'a
+  yeni eylem eklenince bu belgede adı geçmeli (§ 2 uygula, § 3 rehber ya da § 4 hariç); geçmezse test düşer. 4 Aralık'ta
+  belgede adı geçmeyen 117 eski eylem tabanda (yalnız kısalır). Tarama bütün `src`'teki "use server" dosyalarını görür
+  (sayfanın yanındaki `actions.ts` dahil).
+- **Para etkisi (kuru çalıştırma):** kartta "Para etkisi" bölümü, sunucu hesaplar: harcama ("Kasım 2026 gideri +1.250 ₺"),
+  kasadan çıkan (şube kasasındaki nakit −, Aylık harcamalar'a yazılıyorsa ay gideri +), tedarikçi ödemesi (bakiye −), fatura
+  ödendi (ödenmemiş faturalar − faturanın kalanı, Ödemeler'deki toplamın kuralıyla; ödeme talebinde yok), hatırlatıcı ödendi (tutarı varsa bekleyen ödemeler −), hammadde
+  (paket fiyatı farkı), ürün fiyatı (adet başına fiyat farkı ve reçetesi varsa `priceEconomics` ile net kâr farkı). Asistan
+  aracın çıktısında `paraEtkisi` olarak görür, kendi hesabıyla değiştirmez. Vardiyanın maliyet farkı AS1-2'de.
+- **Tek Geri al çekirdeği:** `plan-steps.ts` adımları sırayla uygular; biri düşerse uygulanmışları ters sırayla geri alır
+  (telafi). Geri alması olmayan adım yalnız sonda olabilir; bir planda en çok 8 adım ve 50 kayıt. Beklenmeyen hata ya da
+  yarım kalan telafi planı "sonucu belirsiz" yapar ve hâlâ uygulanmış adımları söyler. Planın tek Geri al'ı adımları ters
+  sırayla geri alır (sondaki geri alması olmayan adımı atlayıp "ekrandan geri alın" der), biri geri alınamazsa durur. Çekirdek bugün tek adımlı kartta kullanılmıyor; toplu vardiya (AS1-2) ve çok
+  adımlı plan (AS1-4) bunun üstüne kurulur.
 
 ---
 
@@ -405,6 +428,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Site menüsünü eşitle, toplu bağla, bağlantıyı kaldır, bağlantıları sına (syncSiteMenuNow, linkSuggestedProducts, unlinkProductFromSite, testSiteLinks) | Çok ürünü birden değiştirir. Bağlantıyı koparmak Tükendi'yi ve AsilPOS eşleşmesini koparır. | /panel/urunler/site; /panel/ayarlar#site | Site menüsü › Siteyle eşitle / Öneriler / Bağlı ürünler. |
 | Online sipariş aşaması, masa çağrısı (advanceSiteOrder, ackTableCall) | Müşteriye dönük ve geri alınamaz. Yanlış siparişe dokunma riski var. | /panel/siparisler | Sipariş kartı › aşama düğmesi; Masa çağrıları › Gördüm. |
 | Karaoke rezervasyonu ve köşk bloğu (addDeskKaraoke, removeDeskKaraoke), karaoke silme isteği kararı | Halka açık site takvimine yazar, misafirin kişisel verisi, misafire e-posta gider, zaman aşımında çift kayıt riski. | /panel/karaoke; /panel/onaylar › Karaoke | Karaoke › Elle ekle › bilgileri girin. |
+| Şubeler arası stok transferi, şubenin stok kipi (addStockTransfer, saveStockLedgerKip; ST1-4c, 4 Aralık 2026) | Transfer iki şubenin stok defterini birden değiştirir (her satır iki kayıt; iptali iki şubedeki satırı birlikte kapatır); kip şubenin eksi stok uyarısının dilini ve mal girişi formunun "faturalı mal" uyarısını değiştirir. | /panel/sayim/mal-girisi; /panel/subeler/[id] | Mal girişi › tür Transfer › giren şube › satırlar › Kaydet. Şubeler › şube › Stok kipi › Faturalı / Faturasız / Varsayılan. |
 | Stok "Listede olmayanlar" (saveStockExtras), karaoke geçmişini al | Bütün listeyi yazar ve silme içerir; toplu içe aktarma. | /panel/sayim; /panel/karaoke/doluluk | Sayım › Listede olmayanlar › Kaydet. |
 | Sabah e-postasını şimdi gönder (runDigestNow) | Birden çok alıcıya, geri alınamaz. | /panel/hatirlaticilar › E-posta bildirimleri | Şimdi gönder. |
 | Bu cihazın bildirim konuları (setPushTopics) | Cihaza özgü, endpoint tarayıcıda. | /panel/hatirlaticilarim › cihaz bildirim kartı | Anahtarları açın ya da kapatın. |

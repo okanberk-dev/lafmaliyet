@@ -1253,8 +1253,9 @@ test("kafe satırları: ek satırlar (tükendi) sonda, bağlantılı satır kend
   // Ek satır yokken eskisinin aynısı
   assert.deepEqual(cafeLines({ karaoke: null, orders: null, configured: false }, now), []);
   const cafe = read("src/app/panel/bugun/today-cafe.tsx");
-  // Satırın kendi adresi önce (yoğunluk satırının Özel günler'i de); tahmin satırı adressizse bağlantısız
-  assert.match(cafe, /href=\{l\.href \?\? \(forecast \? undefined : barHref\)\}/);
+  // Satırın kendi adresi önce, yoksa bar ekranı; satış tahmininin satırları (yoğunluk, tatlı) kalktı (L9-A1)
+  assert.match(cafe, /href=\{l\.href \?\? barHref\}/);
+  assert.doesNotMatch(cafe, /yogunluk|tatli|forecast/);
   // Karaoke seçili şubede kullanılmıyorsa (şube özelliği) bar ekranı Siparişler
   assert.match(read("src/app/panel/bugun/page.tsx"), /barHref=\{data\.cafe\.karaokeHere \? "\/panel\/karaoke" : "\/panel\/siparisler"\}/);
 });
