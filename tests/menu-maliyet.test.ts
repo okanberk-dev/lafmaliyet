@@ -1,5 +1,5 @@
 // Menü maliyeti (denetim 26 Eki 2026, parti B13): reçetesi boş satılan ürün sıfır maliyet sayılmaz (E-47); su + buz
-// maliyetsiz (E-57'nin litre hesabı su fiyatı hesabıyla birlikte kaldırıldı). Excel verisi (Eylül 2026 satış listesi) üzerinde.
+// maliyetsiz (E-57'nin litre hesabı su fiyatı hesabıyla birlikte kaldırıldı). Başlangıç verisi (Eylül 2026 satış listesi) üzerinde.
 // Çalıştırma: npx tsx --test tests/menu-maliyet.test.ts
 
 import assert from "node:assert/strict";
@@ -291,7 +291,7 @@ test("E-47: Ürünler'in brüt kâr kartı ve dökümü reçetesiz ürünü kâr
   assert.equal(productBreakdowns(rowsOf(onlyPumpkin), cats, M, onlyPumpkin.settings.hedefMaliyet).profit.find((g) => g.key === "pasif")!.noSubtotal, true);
 });
 
-test("E-47: Excel'e aktar: reçetesiz ürünün aylık brüt kârı boş, satış satırı 'reçete boş' der", () => {
+test("E-47: dışa aktarım: reçetesiz ürünün aylık brüt kârı boş, satış satırı 'reçete boş' der", () => {
   const model = createModel(withPumpkin());
   const wb = buildWorkbook(model, M, { investments: data.investments.map(investmentSeed), findings: data.findings, now: new Date("2026-10-20T10:00:00Z") });
   const uk = wb.getWorksheet("Ürün Kârlılık")!;

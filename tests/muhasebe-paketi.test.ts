@@ -91,7 +91,7 @@ test("çalışma kitabı: altı sekme, toplamlar, tarih ve dosya adı; yazılıp
   const inv = back.getWorksheet("Faturalar")!;
   assert.equal(inv.getCell("A3").value, "Belge tarihi", "üçüncü satır başlık");
   assert.equal(inv.getCell("B4").value, "Sütçü & Oğulları", "ilk fatura satırı");
-  assert.ok(inv.getCell("A4").value instanceof Date, "belge tarihi Excel tarihi olmalı");
+  assert.ok(inv.getCell("A4").value instanceof Date, "belge tarihi tarih hücresi olmalı");
   const total = inv.getRow(7);
   assert.equal(total.getCell(1).value, "TOPLAM", "üç faturadan sonra toplam satırı");
   assert.equal(total.getCell(9).value, 1100, "toplam yalnız sayılan faturanın ödeneceği");

@@ -1,5 +1,5 @@
 // Ürün listesi ve reçete kartının saf hesapları: miktar ve fire alanının okunması, kaydedilmemiş değişiklik
-// imzası, Excel'in ORTALAMA satırı, sıralama ve kopyalama metinleri.
+// imzası, ORTALAMA satırı, sıralama ve kopyalama metinleri.
 // Çalıştırma: npx tsx --test tests/urunler.test.ts
 
 import assert from "node:assert/strict";
@@ -93,7 +93,7 @@ test("Miktar metni kayıttan sonra aynı değere döner (qtyText ↔ resolveQty)
 
 // ---------------------------------------------------------------- Zayi / fire alanı
 
-test("Fire alanı: 8, %8, 8% ve '% 8' hepsi %8 (Excel G16 'örn. %8')", () => {
+test("Fire alanı: 8, %8, 8% ve '% 8' hepsi %8", () => {
   for (const t of ["8", "%8", "8%", "% 8", " 8 "]) {
     const r = parseFireInput(t);
     near(r.rate, 0.08, 1e-12, t);
@@ -116,7 +116,7 @@ test("Fire alanı: boş = genel oran, okunamayan metin hata (artık sessizce %0 
 });
 
 test("Fire alanı: %1'in altı uyarır ve 'mi demek istediniz' önerisi verir; %50 üstü uyarır", () => {
-  // Excel alışkanlığı: 0,08 yazıp %8 kastetmek. Panel puan okur (%0,08) ama uyarır ve tek tıkla düzeltir.
+  // Tablo alışkanlığı: 0,08 yazıp %8 kastetmek. Panel puan okur (%0,08) ama uyarır ve tek tıkla düzeltir.
   const r = parseFireInput("0,08");
   near(r.rate, 0.0008, 1e-12);
   assert.equal(r.error, null);
@@ -139,10 +139,10 @@ test("Fire metni ve karşılaştırma: kayıtlı oran alana aynı yazılır, kay
   assert.ok(!sameRate(0.05, 0.08));
 });
 
-test("Fire %8 maliyeti Excel H16 = H15 × G16 gibi değiştirir (Kruvasanlı Hindi Füme Sandviç)", () => {
+test("Fire %8 maliyeti ham maliyet × fire oranı kadar değiştirir (Kruvasanlı Hindi Füme Sandviç)", () => {
   const p = model.products.find((x) => x.key === "Kruvasanlı Hindi Füme Sandviç|Tek");
   assert.ok(p);
-  // Excel'in kendi değeri (genel fire %5) motorla aynı
+  // Altın değer (genel fire %5) motorla aynı
   near(p.cost, golden.products[p.key].cost, 1e-6, "genel fire");
   const lines = p.lines.map((l) => ({ qty: l.qty, unitCost: l.unitCost, vatRate: l.vatRate, isPackaging: l.isPackaging }));
   const typed = priceProduct({ price: p.price, fireOverride: parseFireInput("%8").rate }, lines, model.settings);
@@ -181,12 +181,12 @@ function pick(r: { qty: number; expr: string | null }) {
 
 // ---------------------------------------------------------------- Liste: ortalamalar ve sıralama
 
-test("Liste alt satırı: ORTALAMA kâr marjı ve maliyet oranı Excel K134 / L134 ile aynı", () => {
+test("Liste alt satırı: ORTALAMA kâr marjı ve maliyet oranı altın değerle aynı", () => {
   const avg = menuAverages(model.products);
   assert.equal(avg.count, 129);
-  near(avg.margin, 0.68755, 1e-5, "K134");
-  near(avg.costRatio, 0.28891, 1e-5, "L134");
-  // Excel'in kendi hücre değerlerinin ortalamasıyla da aynı
+  near(avg.margin, 0.68755, 1e-5, "ortalama kâr marjı");
+  near(avg.costRatio, 0.28891, 1e-5, "ortalama maliyet oranı");
+  // Ürünlerin altın değerlerinin ortalamasıyla da aynı
   const g = Object.values(golden.products) as { margin: number; costRatio: number }[];
   near(avg.margin, g.reduce((a, x) => a + x.margin, 0) / g.length, 1e-9, "golden marj");
   near(avg.costRatio, g.reduce((a, x) => a + x.costRatio, 0) / g.length, 1e-9, "golden maliyet oranı");
