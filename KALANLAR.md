@@ -1,4 +1,4 @@
-# Kalanlar ve devam (4 Aralık 2026, 10:30)
+# Kalanlar ve devam (4 Aralık 2026, 18:00)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım sayaçları §2'deki eşiğe varmadan) bu dosyayı güncel duruma getir: biten iş §4'ten çıkar ve PR numarasıyla
@@ -21,7 +21,7 @@ Sahibe yazarken sade Türkçe: ne değişti, ne yapması gerekiyor.
 sona oku, önce §1'deki **açık PR'ları** sırasıyla birleştir (yığın düzeni ve inceleme durumu orada; kasa squash ve `--subject`,
 panel `bash ~/Downloads/lafmaliyet-ekler/panel-birlestir.sh <N> <tam SHA>`, panel yalnız 03:00–22:00, CI yeşil ve incelenmişken),
 sonra §4.1 listesini sırayla sürdür. Kurallar §2: commit kimliği RiosenBeq, commit ve PR'da yapay zekâ izi yok, sır yazdırma, her
-kullanıcıya dönük PR sürümü artırır, 5 saatlik ya da haftalık sayaç **%90**'da her şey main'e + şubelere güncelleme + bu dosya.
+kullanıcıya dönük PR sürümü artırır, 5 saatlik ya da haftalık sayaç **%95**'te her şey durur, main'e + şubelere güncelleme + bu dosya, yenilenince kendiliğinden devam.
 İstediğin kadar alt oturum açabilirsin (depo başına tek yazan, makine 8 GB). Bana sade Türkçe yaz."
 
 **Oturum durumu (4 Ara 08:15):** Ana oturum "asilpos" (sahibin 03:0x "kalanlardan devam et"i ve 08:0x "tüm geri kalanları alt
@@ -124,7 +124,44 @@ yeşil ve incelenmiş olanı birleştir, yarım işi "ARA KAYIT (yarım)" diye c
 eksiksiz güncelle, limit yenilenince devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne yapmam gerekiyor.
 ```
 
-## 1. Güncel durum (4 Aralık 2026, 10:30 — 5 saatlik sayaç %95 duruşu; 12:47'de otomatik devam)
+## 1. Güncel durum (4 Aralık 2026, 18:00)
+
+**Sahibin son istekleri (4 Ara öğleden sonra):** "alt oturumlara da iş vererek bütün kalan işleri kontrol ederek ilerle, main'e
+göndermeyi unutma; hata ya da mantıksızlık bulursan düzelt; sistemi muhasebeciye vermek istemiyorum, o tarz şeyleri kaldır";
+"daha hızlı gidebilirsin". Sayaç kuralı aynı (%95'te dur, yenilenince devam; §2).
+
+**Sürümler:** panel **0.48.0** (main; bugün ~45 PR, son üçü #359 Getir paneli 0.45.0, #360 kasa güncellemesi hedef denetimi 0.47.0,
+#361 P5-Ş1 şubeye eklerken fiyat şube satırına 0.48.0), kasa **0.33.0** (main ve güncelleme kanalı; #269–#290), site 0.8.x.
+
+**Kasalar (17:45):** ikisi çevrimiçi, gün açık; Tuzla 0.26.2, Marina 0.26.0. Merkez'den ikisine 0.33.0 gönderildi: gün sonunda
+kendiliğinden kurulur (KAPANIŞTA-GÜNCELLE).
+
+**MARINA-İKİZ:** Marina'da İKİZ-OTO onayı verildi (27 satır: 26 ad site adına döner, 11'inde Büyük boy kapalı; dikkat notlu
+satırlar dışarıda). Kasa bu gece gün kapandıktan sonraki ilk anda kendisi uygular. **Uzaktan › Yerel ikizler'de elle "Uygula"ya
+BASILMAZ.** 23:00'ten sonra sonuç Uzaktan › Marina › Kasa › Yerel ikizler'den okunur ve DURUM.md'ye yazılır; notlu satırlar
+`~/Downloads/lafmaliyet-ekler/marina-ikiz-secenek-onerisi.md`'ye göre ürün ürün elle düzeltilir (toplu Uygula yok).
+
+**Uçtan uca fiyat testi geçti** (17:4x; §4.1 madde 3). GEÇİŞ Marina'da kalan ölçütler: (c) ürünsüz POS satırı ≈ 0 ve (d) ikiz engeli
+yok. Şube sayfası (Şubeler › Marina › Menü kaynağı) bugün "99 engel" diyor: çoğu İKİZ-OTO'nun bu gece kapatacağı site ikizleri,
+16'sı aşağıdaki Kenya ikizleri.
+
+**Marina'da Kenya ürünleri iki kez:** sabah Uzaktan'dan kasaya eklenen 16 yerel Kenya/Java House ürünü ile panelden gelen aynı 16
+ürün ikisi de satışta (kasiyer iki kez görür). Java House Cinnamon'ın panel Marina fiyatı kasadaki gerçek fiyata eşitlendi (150 → 169,
+Marina'nın kendi satırı). 16 yerel kopyanın Uzaktan'dan "satıştan kaldır"ı (geri alınır: Kasada gizli › Geri koy) **sahip onayı
+bekliyor**; İKİZ-OTO onayı bunları kapsamıyor.
+
+**Açık PR'lar:** panel #362 muhasebeci erişiminin kaldırılması (0.49.0'a çekiliyor; göç 0120 yalnız veri: muhasebeci hesapları
+silinmez, pasif olur; bağımsız inceleme), kasa #291 elle ikiz "Uygula" koruması (0.33.1; birleşince Merkez'den iki şubeye
+"Güncellemeyi şimdi gönder"). Arka plan ajanları: panel-ajan-4 (L9 küçükleri → A13 /api/health yavaşlığı → L6 kalanı + A12 asistan
+bilgisi kırık cümleler → L12 ön koşul denetimi; 0.50.0'dan), site-ajan (denetim A8–A10: statik saat metinleri, Tuzla saatinin tek
+yazanı, live-status). Denetim raporu `~/Downloads/lafmaliyet-ekler/denetim-4-aralik-aksam.md` (13 bulgu, 40 iş; [MUH] işler düştü).
+
+**Sahibin kararını bekleyenler:** G2 bekleyen kurulum kodlarının iptali (`scripts/g2-kurulum-kodu-iptal.ts`; öneri evet; onaysız
+koşmaz), Marina'daki 16 yerel Kenya kopyasının kaldırılması (öneri evet), Java House Cinnamon 150 mi 169 mu (şimdilik 169), Kenya
+ürünleri QR menü ve uygulamada olsun mu, yemek kartı komisyonu nakit planında kesinti mi ayrı fatura mı (%6 kesinti sayılıyor), 15
+Kenya + 7 HER-ÜRÜN ürününün reçetesi.
+
+### Önceki durum (4 Aralık 2026, 10:30 — 5 saatlik sayaç %95 duruşu; 12:47'de otomatik devam)
 
 **Sahibin son kuralı (09:2x):** 5 saatlik ya da haftalık sayaç %95'te bütün oturum ve ajanlar güvenli noktada durur; yenilenince
 ana oturum hepsine devam iletir (oturuma bağlı tek seferlik görev, 12:47). Sahip uzaktayken ana oturum yeni alt oturum AÇAMAZ;
@@ -176,9 +213,8 @@ sitede 0; Ürünler › Şubesiz 0.
 olanlar §4.1 öncelik listesinin 1. maddesinde (numara, dal, hedef sürüm, baş SHA). Panel kodu 03:00'ten önce birleşmez.
 
 **MARINA-İKİZ Marina'da HENÜZ UYGULANMADI** (oturum yeniden başladığı için 22:37 gece adımı koşmadı). Merkez'de iki kasa
-"Otomatik"; kasalar gün kapalıyken son sürümü kurar. Uygulama: Uzaktan › Kasa (Marina) › Yerel ikizler › Kuru çalıştır →
-"Elle bakılmalı", KDV, istasyon ve happy hour notlu satırlar ile HİNDİ FÜME BAGEL ve Limon Melisa hariç → Uygula, yalnız gün
-kapalıyken. Sahip onayı (3 Ara 19:2x): adlar Tuzla/panel adına döner, fiyatlar aynı kalır, Büyük boy açılmaz. Ardından Fiyatlar ›
+"Otomatik"; kasalar gün kapalıyken son sürümü kurar. (GEÇERSİZ YOL, 4 Ara 18:00: Uzaktan'da elle
+"Uygula"ya basılmaz; notlu satırları da uygular ve İKİZ-OTO onayını siler. Güncel yol §1.) Sahip onayı (3 Ara 19:2x): adlar Tuzla/panel adına döner, fiyatlar aynı kalır, Büyük boy açılmaz. Ardından Fiyatlar ›
 Şube fiyatı › Marina › "Bugünkü fiyatları bu şubeye sabitle" (panel #316, birleşti), sonra uçtan uca fiyat testi; **BAĞ-DÜZ**
 (Apple Frozen yanlış bağı vb.) HER-ÜRÜN toplu açmadan ÖNCE; GEÇİŞ Marina ölçütleri (§4.5).
 
@@ -511,14 +547,13 @@ başına tek yazan; aynı anda en çok iki yazan görev); bir hat beklerken sır
    bağımlılık yükseltmesini siler).
 2. **MARINA-İKİZ uygulaması:** Marina kasası 4 Ara 08:0x'te **0.13.0'da ve çevrimdışı** (gün sonu 3 Ara 21:41, bilgisayar 21:45'te
    kapatılmış: güncelleme gün kapalıyken kurulduğu için kurmaya fırsat kalmıyor). Merkez'de iki şubeye "Güncellemeyi şimdi gönder"
-   yapıldı (08:05): kasa açılınca gün kapalıysa hemen kurar. Elle yol: Uzaktan › Kasa (Marina) › Yerel ikizler › Kuru çalıştır →
-   notlu satırlar, HİNDİ FÜME BAGEL ve Limon Melisa hariç → Uygula (yalnız gün kapalıyken, kasa ≥ 0.16.0). Kalıcı çözüm iki kasa
-   işinde: **İKİZ-OTO** (kasa-hatti-5: Uzaktan'daki bir kerelik onayla kasa gün kapalı olduğu ilk anda kendisi uygular) ve
+   yapıldı (08:05): kasa açılınca gün kapalıysa hemen kurar. **Elle "Uygula"ya BASILMAZ** (notlu satırları da uygular ve İKİZ-OTO
+   onayını siler; kasa #291 engeller). Kalıcı çözüm iki kasa işinde (ikisi de birleşti): **İKİZ-OTO** (kasa-hatti-5: Uzaktan'daki bir kerelik onayla kasa gün kapalı olduğu ilk anda kendisi uygular) ve
    **KAPANIŞTA-GÜNCELLE** (ana oturumun kasa ajanı: gün sonunda bekleyen güncelleme hemen kurulur, "kapatmayın" der; açılışta
    beklemeden denetler). Sahibe öneri: Marina'da gün sonundan sonra bilgisayar 10 dakika açık kalsın. Kabul: adlar Tuzla/panel adına
    döndü, fiyatlar aynı, Büyük boy kapalı, geçiş raporunda ikiz engeli yok. Sahip onayı 3 Ara 19:2x verildi.
-3. **Uçtan uca fiyat testi** (Uzaktan oturumu açık; iki kasa çevrimiçiyken): panelden değişen fiyat ≤ 5 dk'da iki kasada görünür; Marina'da
-   gizli/satılmayan bir üründe değiştir, ölç, geri al.
+3. ~~**Uçtan uca fiyat testi**~~ **GEÇTİ (4 Ara 17:4x):** L'Af Banana'da Marina şube fiyatı < 1 dk, Tuzla taban ~20 sn'de kasada;
+   geri alındı (Fiyatlar › Geçmiş'te 4 test satırı). GEÇİŞ ölçütü (e) ✓.
 4. **GEÇİŞ Marina:** beş ölçütten (a) "Yalnız sitede" = 0 ✓ ve (b) "Şubesiz" = 0 ✓ (4 Ara sabah); kalan (c) ürünsüz POS satırı
    ≈ 0, (d) ikiz engeli yok (madde 2), (e) iki kasada fiyat ≤ 5 dk (madde 3). Sağlanınca panelde **"Menüyü tamamen panelden al"**
    (yalnız Marina; geri alma "Menüyü yine siteden al"); 1–2 gün sorunsuzsa GEÇİŞ Tuzla. Kasaların 0.19+ (K7) sürümü kurması
