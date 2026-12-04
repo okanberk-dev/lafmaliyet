@@ -1,4 +1,4 @@
-# Kalanlar ve devam (3 Aralık 2026, 20:30)
+# Kalanlar ve devam (4 Aralık 2026, 02:50)
 
 Kullanıcı **"kalanlardan devam et"** derse bu dosyayı baştan sona oku ve §4'teki sıradan devam et. Her oturum bitmeden
 (ya da kullanım sayaçları §2'deki eşiğe varmadan) bu dosyayı güncel duruma getir: biten iş §4'ten çıkar ve PR numarasıyla
@@ -15,6 +15,17 @@ Arayüz, belge, commit ve PR metinleri Türkçe (sitede commit iletisi İngilizc
 Sahibe yazarken sade Türkçe: ne değişti, ne yapması gerekiyor.
 
 ## 0. Yeni oturumda devam (başka Claude hesabında da)
+
+**4 Aralık 02:50 başlangıç metni (yeni oturuma yapıştırılır; uzun hali aşağıda):** "okanberk-dev/lafmaliyet (panel), kasa
+(AsilPOS) ve site depolarında kaldığımız yerden devam et. ~/Downloads/lafmaliyet'te main'e geç, `git pull`; KALANLAR.md'yi baştan
+sona oku, önce §4.1'deki **numaralı öncelik listesinin 1. maddesindeki açık PR'ları** (`gh pr list`) birleştir (kasa squash,
+panel `bash ~/Downloads/lafmaliyet-ekler/panel-birlestir.sh <N> <tam SHA>`, panel yalnız 03:00–22:00 arası, CI yeşilken), sonra
+listeyi sırayla sürdür. Kurallar §2: commit kimliği RiosenBeq, commit ve PR'da yapay zekâ izi yok, sır yazdırma, her kullanıcıya
+dönük PR sürümü artırır, 5 saatlik sayaç %97'de dur, haftalık %98'de KAPANIŞ. Bana sade Türkçe yaz."
+
+**Oturum durumu (4 Ara 02:50):** Önceki ana oturum yeniden başlatıldı; **oturuma bağlı zamanlanmış işler (sayaç, 22:37 MARINA-İKİZ
+denetimi, 03:12 toplu birleştirme) silindi, koşmadı.** Eski iş akışı koşuları ve alt oturumlar kapalı sayılır. Haftalık sayaç %97:
+kalan işler başka hesapta ya da yenilenince (4 Ara 22:00 UTC) sürer.
 
 **Hesap:** sahip 3 Ara ~09:20'de yeni Claude hesabına geçti; iş yeni hesapta sürer. **Eski hesapta oturum açılmaz; iki hesap
 aynı anda aynı depoda çalışmaz.**
@@ -73,7 +84,7 @@ okanberk-dev/lafmaliyet (panel, "ladmin"), okanberk-dev/lafpos (kasa "AsilPOS" v
 okanberk-dev/laffogato (site ve mobil uygulamanın arka ucu) depolarında kaldığımız yerden devam et.
 
 Önce ~/Downloads altındaki lafmaliyet ve `lafpos` klasörlerinde main'e geç ve `git pull` yap; KALANLAR.md'nin
-başlığındaki tarih 3 Aralık 2026 20:30'dan eskiyse dur ve bana yaz. Sen bu hesaptaki ana oturumsun: KALANLAR.md §0'daki
+başlığındaki tarih 4 Aralık 2026 02:50'den eskiyse dur ve bana yaz. Sen bu hesaptaki ana oturumsun: KALANLAR.md §0'daki
 oturum durumuna bak (DURUM.md'deki iş akışı koşu kimliklerini sürdür; halef oturumları tablodaki effort'la başlat, depo
 başına tek yazan). Sonra oku ve işe başla:
 1. ~/Downloads/lafmaliyet/KALANLAR.md (kurallar, durum, sıralı görev listesi; baştan sona)
@@ -100,7 +111,20 @@ yeşil ve incelenmiş olanı birleştir, yarım işi "ARA KAYIT (yarım)" diye c
 eksiksiz güncelle, limit yenilenince devam edecek zamanlanmış görevi kur. Bana sade Türkçe yaz: ne değişti, ne yapmam gerekiyor.
 ```
 
-## 1. Güncel durum (3 Aralık 2026, 20:30)
+## 1. Güncel durum (4 Aralık 2026, 02:50)
+
+**4 Aralık gece (sahip: "her şeyi main'e gönder"):** kasa **#269 K7 (0.19.0) main'e birleşti** (squash 93775a8). Kasa
+#270…#273 ve panel #314, #315, #318, #319, #320 main'e uydurulup sürümleri çekildi, CI bekleniyor; hazır ve birleştirilecek
+olanlar §4.1 öncelik listesinin 1. maddesinde (numara, dal, hedef sürüm, baş SHA). Panel kodu 03:00'ten önce birleşmez.
+
+**MARINA-İKİZ Marina'da HENÜZ UYGULANMADI** (oturum yeniden başladığı için 22:37 gece adımı koşmadı). Merkez'de iki kasa
+"Otomatik"; kasalar gün kapalıyken son sürümü kurar. Uygulama: Uzaktan › Kasa (Marina) › Yerel ikizler › Kuru çalıştır →
+"Elle bakılmalı", KDV, istasyon ve happy hour notlu satırlar ile HİNDİ FÜME BAGEL ve Limon Melisa hariç → Uygula, yalnız gün
+kapalıyken. Sahip onayı (3 Ara 19:2x): adlar Tuzla/panel adına döner, fiyatlar aynı kalır, Büyük boy açılmaz. Ardından Fiyatlar ›
+Şube fiyatı › Marina › "Bugünkü fiyatları bu şubeye sabitle" (panel #316, birleşti), sonra uçtan uca fiyat testi; **BAĞ-DÜZ**
+(Apple Frozen yanlış bağı vb.) HER-ÜRÜN toplu açmadan ÖNCE; GEÇİŞ Marina ölçütleri (§4.5).
+
+### Önceki durum (3 Aralık 2026, 20:30)
 
 **Sürümler:** panel (Asil yönetim paneli) **0.29.0** (main 914eea76), kasa (AsilPOS) **0.18.0** güncelleme kanalında: Tuzla kasası
 0.11.0 ve Marina kasası 0.12.0 (ikisi de çevrimiçi, gün açık), Merkez'de ikisinin güncelleme kipi **"Otomatik"** (Marina 20:2x'te
@@ -412,7 +436,49 @@ Her iş: uygula → bağımsız inceleme → düzelt → fark okunur → CI yeş
 başına tek yazan; aynı anda en çok iki yazan görev); bir hat beklerken sıradaki "boş hat işi" koşar. Panel PR'ları
 22:00–03:00 arası birleşmez. Boy: S bir günden az, M 1–3 gün, L daha fazla.
 
-### 4.1 Sıra (3 Aralık 20:30)
+### 4.1 Sıra (4 Aralık 02:50; numaralı öncelik listesi, bu sırayla)
+
+1. **Yarım kalan birleştirmeler** (önce bunlar; `gh pr list` ile yeniden bak, birleşenleri çıkar). Dallar birbirinin üstüne
+   hazırlandı (her biri öncekini içerir); CI yeşil + "iz denetimi" yeşil olunca sırayla birleştirilir.
+   - **Kasa** (okanberk-dev/lafpos, SQUASH, `gh pr merge N -R okanberk-dev/lafpos --squash --match-head-commit <SHA>`; "denetim",
+     "windows", "iz denetimi" yeşil): **birleştirilecek:** kasa #270 `tut1-pr3-whatsapp-kopya` → 0.19.1 (SHA 1202aeb9) ·
+     kasa #271 `ug1-uzaktan-toplu-kapatma` → 0.20.0 (a3211702) · kasa #272 `gs1-deneme-gunu-sil` → 0.21.0 (1adb8a78) · kasa #273
+     `u2-uzaktan-sube-kalanlari` → 0.21.1 (5c438bfc). Sürüm ve `api/_kontrol.ts` `DEMO_SURUM` hazır. Sonraki PR'lar öncekinin
+     dalını içerdiğinden, öncekiler squash olunca sıradakinin "BEHIND" kalması normaldir; gerekirse origin/main'i merge edip CI'ı
+     yeniden bekle.
+   - **Panel** (okanberk-dev/lafmaliyet, `bash ~/Downloads/lafmaliyet-ekler/panel-birlestir.sh <N> <tam SHA>`; yalnız 03:00–22:00;
+     "Tip · Lint · Test · Derleme" ve "iz denetimi" yeşil): **birleştirilecek:** panel #314 `sube-kimlik-kasaya` → 0.31.0 (a52d2135) ·
+     panel #315 `her-urun-panel` → 0.32.0 (871ca96d) · panel #318 `tut1-pr8-kucuk-sabitler` → 0.32.1 (da646ad2) · panel #319
+     `p41-kucukler` → 0.32.2 (703bad3e) · panel #320 `parasut-kapali-ay` → 0.32.3 (4ff63419). Göç yok. Bu SHA'lar sonradan
+     değişmiş olabilir: betik SHA'yı doğrular; değişmişse yeni SHA'yı `gh pr view N --json headRefOid`'den al.
+   - Kabul: hepsi main'de; panel canlı yoklaması betikte (health 200, pos/gun 405, baglanti 401, kurulum 400, giris 200…).
+   - Sahip onayı: gerekmez.
+2. **MARINA-İKİZ uygulaması** (Marina'da, gün kapalıyken): Uzaktan (lafpos.laffogato.net; oturum yerleşik tarayıcıda) › Kasa
+   (Marina) › Yerel ikizler › Kuru çalıştır → notlu satırlar, HİNDİ FÜME BAGEL ve Limon Melisa hariç → Uygula. Kabul: Marina'da
+   adlar Tuzla/panel adına döndü, fiyatlar aynı, Büyük boy kapalı, geçiş raporunda ikiz engeli yok. Sahip onayı 3 Ara 19:2x verildi.
+3. **Marina fiyat sabitleme** (panel #316 aracı): panel › Fiyatlar › Şube fiyatı › Marina › "Bugünkü fiyatları bu şubeye sabitle".
+   Kabul: kendi fiyatı olmayan ürünler listelenip sabitlendi, hiçbir fiyat değişmedi, "Geri al" çalışır. Sahip onayı gerekmez.
+4. **Uçtan uca fiyat testi:** panelden değişen fiyat ≤ 5 dk'da iki kasada görünür; Marina'da gizli/satılmayan bir üründe değiştir,
+   ölç, geri al. Kabul: iki kasada ≤ 5 dk, geri alındı. Sahip onayı gerekmez (satılmayan üründe).
+5. **BAĞ-DÜZ veri adımı** (panel › Ürünler › Site menüsü; `~/Downloads/lafmaliyet-ekler/baglanti-ve-sube-plani-3ara.md`): Apple
+   Frozen #54/#55 → mnu-0088 (yanlış bağ), Apple Smoothie #165/#166 → mnu-0049, Surprise #140/#141 → mnu-0032, Limonata #97 →
+   mnu-0034, Su (cam) #99 → mnu-0036, Donostia #147 → mnu-0057, #119 "Tiramusu" → "Tiramisu"; fiyat değişmez, her adım geri
+   alınır. **Ancak bundan sonra HER-ÜRÜN toplu açma** ("Hepsini panelde aç ve bağla"; BAĞ-DÜZ bitmeden basılmaz). Kabul: "Yalnız
+   sitede" yalnız gerçekten sitede olanlar. Sahip onayı: gerekmez.
+6. **ŞUBESİZ-40:** kasada satılan 9 ürün şubesine atanır, satılmayan 13 pasifleşir (silinmez). Kabul: "Şubesiz" = 0.
+7. **GEÇİŞ Marina:** planın 5 ölçütü sağlanınca ((a) "Yalnız sitede" = 0, (b) "Şubesiz" = 0, (c) ürünsüz POS satırı ≈ 0, (d)
+   geçiş raporunda ikiz engeli yok, (e) iki kasada fiyat ≤ 5 dk) panelde **"Menüyü tamamen panelden al"** (yalnız Marina; geri
+   alma "Menüyü yine siteden al"); 1–2 gün sorunsuzsa **GEÇİŞ Tuzla**. Sahip onayı: yalnız canlı kesinti riski varsa sor.
+8. **Kasa:** DS-2 kalanları; **KEL-1…3** (kasa asistanı; kasa deposunda `ELEVENLABS_API_KEY` sahibin girişini bekler, §5); kasa
+   `docs/KALANLAR.md` belge PR'ı (3 Ara gecesi ağ hatasıyla yapılamadı; kasa #269…#273 sürümleriyle güncel duruma getir).
+9. **Panel:** L3 (hedef kâr, zil ve haftalık özet), MK4-b2 (taze tam yedek; göç `lm_yedek_prova`'da), ST1-4…, EX1 kalanları, AI1
+   günlük özet, AS1.
+10. **§4.7 sırasızlar** ve **takvim** (§4.8): L12 ≥ 4 Ara, 10 Ara PARASUT_* silme, L10 Aralık ortası, yılbaşı CI.
+
+Sahipte bekleyenler §5'te ayrı (ACİL depolar gizli, sızmış anahtarlar, kasa `ELEVENLABS_API_KEY`, ElevenLabs sözlük izni, Tuzla
+çalışan ayı, reçeteler). Aşağıdaki 3 Ara 20:30 sırası arka plan bilgisidir; çelişkide yukarıdaki liste geçerli.
+
+### 4.1b Önceki sıra (3 Aralık 20:30; arka plan)
 
 **Menü ve fiyat bağlantısı (sahibin 3 Ara istekleri; birleşik plan `baglanti-ve-sube-plani-3ara.md`), bu sırayla:**
 1. **MARINA-İKİZ uygulaması (bu gece) ve uçtan uca fiyat testi.** Marina kasası 0.18.0'ı gün sonunda kendiliğinden kurar; gün
