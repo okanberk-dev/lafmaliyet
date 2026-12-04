@@ -18,6 +18,7 @@ import { buildSiteLinkIndex, siteBranchOf } from "@/lib/site-sales/calc";
 import {
   buildPendingEntries,
   incompleteCountOf,
+  invoiceIdOfRef,
   invoiceToStockState,
   latestCompleteCount,
   ledgerOutflows,
@@ -42,6 +43,8 @@ import {
 } from "@/lib/stok-defteri";
 import { estimateOnlineMonth } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
+import { effectiveKip, transferCostsFrom, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
+import { ledgerAlerts, type LedgerAlert } from "@/lib/stok-defteri/uyari";
 import { withBranchView } from "@/server/branch-scope";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -56,7 +59,7 @@ import { loadBranchSiteSales } from "@/server/site-sales/sync";
 import { loadAsilposIkram } from "./asilpos-ikram";
 import { loadBranchDailySales, loadBranchDayReports, loadBranchPanelWaste } from "./stock-sources";
 import { loadLedgerInflows } from "./stok-defteri-giris";
-import { loadEntryMoves } from "./stok-girisleri";
+import { loadEntryMoves, loadIncomingTransfers } from "./stok-girisleri";
 
 /**
  * Sürekli stok defterinin okuyucusu (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md). Defter yalnız kendi
@@ -135,6 +138,14 @@ export interface LedgerView {
    * Faturayla stok girişi (ST1-5a): şubeye fatura geliyor mu (kart ve "Faturaları şimdi çek" düğmesi yalnız o zaman), ayarın
    * tarihli değişiklikleri ve bugünkü durumu, Paraşüt'ün son başarılı çekimi, kabul bekleyen fatura sayısı
    */
+  /** Şubenin stok kipi (ST1-4c, §9.1): seçilen ya da fatura bağlantısından; yalnız uyarıların dili */
+  kip: StockLedgerKip;
+  /** Ayarda seçilmiş mi (null: varsayılan) */
+  kipSet: StockLedgerKip | null;
+  /** Asgari seviye (malzeme → kendi biriminde; `stock_thresholds`, Tahmini stok'un eşiğiyle aynı kayıt) */
+  thresholds: Record<number, number>;
+  /** Azalan ve biten kalemler (ST1-5b, §11.3): yalnız açık dönemde; önce bitenler */
+  alerts: LedgerAlert[];
   invoiceFlow: {
     linked: boolean;
     changes: InvoiceToStockChange[];
@@ -164,7 +175,7 @@ export interface LedgerView {
  * iş gününü (05:00) verir: en son tam sayım bu aydan ileri gitmez. `moves: false` çıkışları ve girişleri okumaz (başlatma eylemi
  * yalnız başlatma şartlarına bakar).
  */
-export async function loadLedgerView(branchId: string, now: Date = new Date(), opts: { moves?: boolean } = {}): Promise<LedgerView> {
+export async function loadLedgerView(branchId: string, now: Date = new Date(), opts: { moves?: boolean; transferCosts?: boolean } = {}): Promise<LedgerView> {
   const [branches, periods, switchDay, model, setting] = await Promise.all([
     listBranches(),
     loadLedgerPeriods(branchId),
@@ -192,14 +203,29 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
   const through = current ? periodEnd(current, now) : null;
   const run = current && opening && through && opts.moves !== false && through >= current.startsOn ? { current, through } : null;
   const branchRow = branch ?? branches.find((b) => b.id === branchId) ?? null;
-  const [flows, inflows, entries] = run
+  const [flows, inflows, incoming] = run
     ? await Promise.all([
         loadLedgerOutflows({ branch: branchRow, branchId, startsOn: run.current.startsOn, to: run.through, switchDay, model }),
         loadLedgerInflows({ branchId, startsOn: run.current.startsOn, to: run.through, open: run.current.status === "acik", setting: setting.value.invoiceToStock }),
-        // ST1-4: elle mal girişi ve düzeltme (iptal edilmemiş)
-        loadEntryMoves(branchId, run.current.startsOn, run.through),
+        // ST1-4c: gelen transferlerin eşleri (maliyet çıkan şubenin yürüyüşünden)
+        opts.transferCosts === false ? Promise.resolve(new Map<string, Map<number, number>>()) : loadIncomingTransfers(branchId, run.current.startsOn, run.through),
       ])
     : [null, null, null];
+  // ST1-4c: gelen transfer çıkan şubenin o çıkıştaki FIFO maliyetiyle girer; çıkan şubenin defteri bir kez, kendi gelen
+  // transferleri tahmini (son alış fiyatı) yürütülür (karşılıklı transferde döngü olmasın). Bulunamazsa son alış fiyatı
+  const transferCosts = new Map<number, number>();
+  for (const [from, pairs] of incoming ?? []) {
+    const other = await loadLedgerView(from, now, { transferCosts: false });
+    for (const [k, v] of transferCostsFrom(pairs, other.lines.flatMap((l) => l.moves))) transferCosts.set(k, v);
+  }
+  // ST1-4: elle mal girişi, düzeltme ve transfer (iptal edilmemiş). Kalemleri deftere girmiş faturaya bağlı mal girişi yok
+  // sayılır (§8.4: kalemler esastır)
+  const lineInvoices = new Set<number>();
+  for (const list of inflows?.moves.values() ?? []) for (const m of list) {
+    const id = invoiceIdOfRef(m.ref);
+    if (id !== null) lineInvoices.add(id);
+  }
+  const entries = run ? await loadEntryMoves(branchId, run.current.startsOn, run.through, undefined, { transferCosts, lineInvoices }) : null;
   // Çıkışlar ve girişler tek hareket kümesi: FIFO yürüyüşü hepsini tarih sırasıyla (aynı gün girişler önce) yürür
   const moves = flows && inflows ? mergeMoves(flows.moves, inflows.moves, entries ?? new Map()) : new Map<number, LedgerMoveInput[]>();
   const units = new Map<number, Unit>(model.ds.ingredients.map((i) => [i.id, i.unit]));
@@ -240,7 +266,13 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
   }
   // ST1-5a: eksik sayımın boş kalemleri, geri alınabilir sıfırlama kaydı, fatura kaynağı
   const incompleteView = incomplete ? { ...incomplete, ...missingOf(model.stockSheet(incomplete.month)) } : null;
-  const [zero, source] = await Promise.all([loadZeroFill(branchId, latest, periods), invoiceSourceOf(branchId)]);
+  const [zero, source, thresholdRows] = await Promise.all([
+    loadZeroFill(branchId, latest, periods),
+    invoiceSourceOf(branchId),
+    getDb().select({ ingredientId: s.stockThresholds.ingredientId, qty: s.stockThresholds.qty }).from(s.stockThresholds).where(eq(s.stockThresholds.branchId, branchId)),
+  ]);
+  const thresholds = new Map(thresholdRows.map((r) => [r.ingredientId, r.qty]));
+  const kip = effectiveKip(setting.value.kip, source.linked);
   const lastPull = source.linked ? await loadLastPull(source.account) : null;
   const pendingList = rawPending ? buildPendingEntries(rawPending) : [];
   const recipeIds = new Set(model.ds.recipeItems.map((r) => r.ingredientId));
@@ -254,6 +286,10 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
     outflows,
     untracked,
     recipeless: opening ? recipelessCounted(lines, recipeIds) : [],
+    kip,
+    kipSet: setting.value.kip,
+    thresholds: Object.fromEntries(thresholds),
+    alerts: open && run ? ledgerAlerts(lines, thresholds, kip) : [],
     invoiceFlow: {
       linked: source.linked,
       changes: setting.value.invoiceToStock,

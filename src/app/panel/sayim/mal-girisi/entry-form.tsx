@@ -11,7 +11,7 @@ import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/for
 import { Notice } from "@/components/ui/notice";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { ADJUST_REASONS, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, type StockEntryKind } from "@/lib/stok-defteri/mal-girisi";
-import { addStockEntries, voidStockEntry } from "@/server/actions/stok-girisi";
+import { addStockEntries, addStockTransfer, voidStockEntry } from "@/server/actions/stok-girisi";
 
 import { groupIngredients, IngredientCombobox } from "../../parasut/ingredient-combobox";
 
@@ -38,10 +38,32 @@ const blank = (): Line => ({ key: ++seq, ingredientId: "", qty: "", unit: "", am
 /**
  * Mal girişi ve düzeltme formu (ST1-4; docs/STOK-DEFTERI.md › Mal girişi): telefona uygun, satır satır malzeme, miktar ve
  * birim (sayım birimi önerilir), yöneticiye isteğe bağlı tutar (KDV hariç). Personel yalnız bugüne mal girişi yazar.
- * Düzeltme yalnız yöneticide: eksi ya da artı miktar ve neden
+ * Düzeltme yalnız yöneticide: eksi ya da artı miktar ve neden. ST1-4c (yalnız yönetici): mal girişi elle girilmiş kalemsiz
+ * faturaya bağlanır (`invoices`; Bekleyen girişler'den `presetInvoice` seçili gelir) ve bu şubeden başka şubeye transfer
+ * yazılır (`transferTargets`; tutar yok, mal çıkan şubenin maliyetiyle geçer)
  */
-export function StockEntryForm({ branchId, branchName, today, admin, ingredients }: { branchId: string; branchName: string; today: string; admin: boolean; ingredients: EntryIngredient[] }) {
+export function StockEntryForm({
+  branchId,
+  branchName,
+  today,
+  admin,
+  ingredients,
+  invoices = [],
+  presetInvoice = null,
+  transferTargets = [],
+}: {
+  branchId: string;
+  branchName: string;
+  today: string;
+  admin: boolean;
+  ingredients: EntryIngredient[];
+  invoices?: { id: number; label: string }[];
+  presetInvoice?: number | null;
+  transferTargets?: { id: string; name: string }[];
+}) {
   const [kind, setKind] = useState<StockEntryKind>("giris");
+  const [invoiceId, setInvoiceId] = useState<string>(presetInvoice ? String(presetInvoice) : "");
+  const [toBranch, setToBranch] = useState<string>(transferTargets[0]?.id ?? "");
   const [date, setDate] = useState(today);
   const [lines, setLines] = useState<Line[]>(() => [blank()]);
   const [supplier, setSupplier] = useState("");
@@ -69,16 +91,22 @@ export function StockEntryForm({ branchId, branchName, today, admin, ingredients
       if (qty === null || !(qty > 0)) return setError(`${ing.name}: miktarı sıfırdan büyük yazın`);
       const u = ing.units.find((x) => x.unit === (l.unit || ing.units[0].unit)) ?? ing.units[0];
       const amount = admin && kind === "giris" && l.amount.trim() ? parseNumberTR(l.amount) : null;
+      // Transferde tutar yok: mal çıkan şubenin maliyetiyle geçer
       if (admin && kind === "giris" && l.amount.trim() && (amount === null || amount < 0)) return setError(`${ing.name}: tutar geçersiz`);
       parsed.push({ ingredientId: ing.id, qty: kind === "duzeltme" && dir === "dus" ? -qty : qty, unit: u.unit, factor: u.factor, amount });
     }
     if (!parsed.length) return setError("En az bir satır girin");
     const why = kind === "duzeltme" ? [reason === "Başka" ? "" : reason, note.trim()].filter(Boolean).join(" · ") : note.trim();
     if (kind === "duzeltme" && !why) return setError("Düzeltmenin nedenini yazın");
+    if (kind === "transfer" && !toBranch) return setError("Giren şubeyi seçin");
     run(async () => {
-      const r = await addStockEntries({ kind, date, lines: parsed, supplier: supplier.trim() || null, note: why || null, clientKey, branchId });
+      const r =
+        kind === "transfer"
+          ? await addStockTransfer({ fromBranchId: branchId, toBranchId: toBranch, date, lines: parsed, note: why || null, clientKey })
+          : await addStockEntries({ kind, date, lines: parsed, supplier: supplier.trim() || null, note: why || null, clientKey, branchId, invoiceId: kind === "giris" && invoiceId ? Number(invoiceId) : null });
       if (!r.ok) return void setError(r.error);
       toast.success(r.data.repeated ? "Bu kayıt zaten yazılmıştı" : `${STOCK_ENTRY_LABEL[kind]} kaydedildi · ${r.data.count} kalem`);
+      setInvoiceId("");
       setLines([blank()]);
       setSupplier("");
       setNote("");
@@ -90,7 +118,7 @@ export function StockEntryForm({ branchId, branchName, today, admin, ingredients
     <div className="space-y-4">
       {admin ? (
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kayıt türü">
-          {(["giris", "duzeltme"] as const).map((k) => (
+          {(transferTargets.length ? (["giris", "duzeltme", "transfer"] as const) : (["giris", "duzeltme"] as const)).map((k) => (
             <Button key={k} type="button" size="sm" variant={kind === k ? "primary" : "outline"} aria-pressed={kind === k} onClick={() => setKind(k)}>
               {STOCK_ENTRY_LABEL[k]}
             </Button>
@@ -114,11 +142,24 @@ export function StockEntryForm({ branchId, branchName, today, admin, ingredients
           </div>
         </>
       ) : null}
+      {kind === "transfer" ? (
+        <Notice tone="neutral" size="sm" title={`${branchName}'dan başka şubeye`} text="Mal bu şubenin en eski partisinden düşer, giren şubeye aynı maliyetle girer. İptal iki şubede birden geri alır." />
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Gün" htmlFor="giris-gun" hint={admin ? `${branchName} · geçmiş gün seçilebilir` : `${branchName} · bugün`}>
           <Input id="giris-gun" type="date" value={date} max={today} disabled={!admin} onChange={(e) => setDate(e.target.value)} className="text-base sm:text-sm" />
         </Field>
-        {kind === "giris" ? (
+        {kind === "transfer" ? (
+          <Field label="Giren şube" htmlFor="giris-giren-sube">
+            <Select id="giris-giren-sube" value={toBranch} onChange={(e) => setToBranch(e.target.value)}>
+              {transferTargets.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : kind === "giris" ? (
           <Field label="Tedarikçi (isteğe bağlı)" htmlFor="giris-tedarikci">
             <Input id="giris-tedarikci" value={supplier} maxLength={120} onChange={(e) => setSupplier(e.target.value)} className="text-base sm:text-sm" />
           </Field>
@@ -135,6 +176,18 @@ export function StockEntryForm({ branchId, branchName, today, admin, ingredients
         )}
       </div>
 
+      {admin && kind === "giris" && invoices.length ? (
+        <Field label="Elle girilmiş faturaya bağla (isteğe bağlı)" htmlFor="giris-fatura" hint="Faturanın kalemleri sonradan Paraşüt'ten gelirse bu giriş kendiliğinden düşer: mal iki kez sayılmaz">
+          <Select id="giris-fatura" value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}>
+            <option value="">Bağlama</option>
+            {invoices.map((inv) => (
+              <option key={inv.id} value={inv.id}>
+                {inv.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
       <ul className="space-y-3">
         {lines.map((l, i) => {
           const ing = byId.get(l.ingredientId);

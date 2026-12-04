@@ -118,8 +118,6 @@ export async function zeroRemainingCounts(input: { branchId: string; month: stri
     const month = zMonth.parse(input.month);
     const now = new Date();
     assertCountMonth(month, now);
-    // Sayım satırı yazar: kapalı ayda yapılmaz (docs/DONEM-KAPANISI.md §2a)
-    await assertMonthOpen(month);
     const model = await branchStockModel(branchId);
     const counts = sheetCounts(model.stockSheet(month));
     if (!counts.total) throw new UserError("Bu ayın sayım listesi boş.");
@@ -129,6 +127,8 @@ export async function zeroRemainingCounts(input: { branchId: string; month: stri
     const filledAt = new Date();
     const done = await db.transaction(async (tx) => {
       await tx.execute(branchLock(branchId));
+      // Sayım satırı yazar: kapalı ayda yapılmaz (docs/DONEM-KAPANISI.md §2a); kilit yazımla aynı işlemde
+      await assertMonthOpen(tx, month);
       const [opened] = await tx
         .select({ id: s.stockLedgerPeriods.id })
         .from(s.stockLedgerPeriods)
@@ -177,7 +177,7 @@ export async function undoZeroFill(input: { branchId: string; fillId: number }) 
         .where(and(eq(s.stockCountZeroFills.id, fillId), eq(s.stockCountZeroFills.branchId, branchId), isNull(s.stockCountZeroFills.undoneAt)))
         .for("update");
       if (!fill) throw new UserError("Geri alınacak kayıt bulunamadı (zaten geri alınmış olabilir).");
-      await assertMonthOpen(fill.month, tx);
+      await assertMonthOpen(tx, fill.month);
       const [opened] = await tx
         .select({ id: s.stockLedgerPeriods.id })
         .from(s.stockLedgerPeriods)

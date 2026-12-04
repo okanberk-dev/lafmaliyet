@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
@@ -11,7 +11,7 @@ import { entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
 import { logActivity } from "@/server/actions/log";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { entryLogText, stockEntryRepeated, writeStockEntries } from "@/server/stok-girisi";
+import { entryInvoiceWarning, entryLogText, stockEntryRepeated, writeStockEntries } from "@/server/stok-girisi";
 
 import type { EndpointResult } from "./ingest";
 
@@ -42,13 +42,10 @@ export async function servePosStockIngredients(
     .where(eq(s.ingredients.active, true))
     .orderBy(asc(s.ingredients.name));
   const items = rows.map((r) => ({ id: r.id, name: r.name, category: r.category ?? "", units: entryUnits(r) }));
-  // Şubeye son 62 günde fatura geldiyse kasa, panelin formu gibi "faturalı mal burada yeniden girilmez" uyarısını gösterir
-  const [inv] = await db
-    .select({ id: s.invoices.id })
-    .from(s.invoices)
-    .where(and(eq(s.invoices.branchId, input.branchId), gte(s.invoices.date, addDays(businessDate(now), -62))))
-    .limit(1);
-  return { status: 200, body: { version: ASILPOS_VERSION, now: now.toISOString(), faturali: !!inv, items } };
+  // Şube faturalıysa kasa, panelin formu gibi "faturalı mal burada yeniden girilmez" uyarısını gösterir: stok kipi seçildiyse
+  // ondan (ST1-4c), seçilmediyse şubeye son 62 günde fatura geldiyse. Alanın adı ve türü değişmedi (eski kasa da okur)
+  const faturali = await entryInvoiceWarning(db, input.branchId, now);
+  return { status: 200, body: { version: ASILPOS_VERSION, now: now.toISOString(), faturali, items } };
 }
 
 export interface StokGirisResult extends EndpointResult {

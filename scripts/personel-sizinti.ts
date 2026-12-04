@@ -1,5 +1,6 @@
-// Personel sızıntı denetimi, çalışan sunucuya karşı (plan docs/planlar/personel-yetki.md §6.2). CI'da koşmaz; dalga
-// birleşmeden önce elle çalıştırılır.
+// Personel sızıntı denetimi, çalışan sunucuya karşı (plan docs/planlar/personel-yetki.md §6.2). CI her PR'da bunu
+// derlemeye karşı geçici veritabanı ve personel hesabıyla koşar (scripts/ci/personel-sizinti-ci.ts, L6-b); elle de
+// çalıştırılabilir (canlıya ya da önizlemeye, gerçek verili ekranlarla).
 //
 // Panelin üretim derlemesi (`next build && next start`) ya da bir önizleme ve bir personel hesabının oturum çerezi
 // verilir. Ekran listesi elle tutulmaz: src/app/panel altındaki her sayfa src/lib/roles.ts'in kuralıyla (canOpen)

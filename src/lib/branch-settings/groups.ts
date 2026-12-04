@@ -23,6 +23,7 @@ import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU } from "@/lib/asilpos/eski-adlar";
 import { clockSuffixTR } from "@/lib/reminders";
 import { invoiceToStockOn, readInvoiceToStock, type InvoiceToStockChange } from "@/lib/stok-defteri/kabul";
+import { STOCK_LEDGER_KIP_LABEL, STOCK_LEDGER_KIPS, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
 import { PRESET_KEYS, PRESET_LABELS, presetText, shiftPresetsError, validPresetMinutes, type SavedShiftPreset } from "@/lib/vardiya";
 
 type Env = Record<string, string | undefined>;
@@ -342,6 +343,11 @@ export interface StockLedgerSetting extends Record<string, unknown> {
    * eşlenmiş fatura kalemleri kendi gününde stoğa girer (kural src/lib/stok-defteri/kabul.ts)
    */
   invoiceToStock: InvoiceToStockChange[];
+  /**
+   * Şubenin stok kipi (ST1-4c, tasarım §9.1): faturalı ya da faturasız; yalnız uyarıların dilini değiştirir. null: seçilmedi,
+   * şubenin fatura bağlantısından (src/lib/stok-defteri/mal-girisi.ts › effectiveKip)
+   */
+  kip: StockLedgerKip | null;
 }
 
 /**
@@ -358,8 +364,8 @@ export const STOCK_LEDGER_GROUP: BranchSettingGroup<StockLedgerSetting> = {
   legacy: "default",
   legacyKey: null,
   secretFields: [],
-  read: (raw) => ({ invoiceToStock: readInvoiceToStock(raw.invoiceToStock) }),
-  summary: (v) => (v.invoiceToStock.length ? (v.invoiceToStock.at(-1)!.on ? "açık" : "kapalı") : "açık (varsayılan)"),
+  read: (raw) => ({ invoiceToStock: readInvoiceToStock(raw.invoiceToStock), kip: (STOCK_LEDGER_KIPS as readonly unknown[]).includes(raw.kip) ? (raw.kip as StockLedgerKip) : null }),
+  summary: (v) => `${v.invoiceToStock.length ? (v.invoiceToStock.at(-1)!.on ? "açık" : "kapalı") : "açık (varsayılan)"}${v.kip ? ` · ${STOCK_LEDGER_KIP_LABEL[v.kip].toLocaleLowerCase("tr")}` : ""}`,
 };
 
 /** Ayarın o günkü durumu (kısayol; kural kabul.ts) */

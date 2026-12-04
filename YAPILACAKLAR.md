@@ -16,6 +16,26 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-5b: azalan ve biten stok uyarısı** (4 Aralık; dal `st1-5b-uyarilar`, #348'in üstünde; sürüm 0.41.1 (özellik; 0.42.0 başka oturuma ayrıldı); göç yok): `src/lib/stok-defteri/uyari.ts`
+  (durum, faturasız kural, sıralama, K9 metni), `LedgerView.alerts/thresholds`, Eldeki stok rozetleri ve özet, personelin durum listesi,
+  Kritik stok kartı defterden (`loadStockAlert({ amounts })`). Kalan: zil ve sabah e-postası satırı, "kaç gün yeter", süzgeçler.
+- **ST1-4c: transfer, elle faturaya bağlama, faturalı / faturasız kip** (4 Aralık; dal `st1-4c-transfer`, #343'ün üstünde; sürüm 0.41.0;
+  göç 0119 yalnız ekleme): Mal girişi'nde yöneticiye Transfer (çift satır, `transfer_key`; çıkan FIFO, giren çıkanın FIFO
+  maliyetiyle; iptal ikisini kapatır), mal girişinin kalemsiz elle faturaya bağlanması (`invoice_id`; kalemler gelince bağlı giriş
+  düşer, `elle` bekleyeninden çıkar), şube ayarı `stok.defter.kip` (eksi bakiyenin dili, mal girişi / kasa `faturali` uyarısı).
+  Gelir-gider değişmez ([docs/STOK-DEFTERI.md](docs/STOK-DEFTERI.md) §10b). Kalan küçük: formun "aynı gün + aynı malzemede fatura
+  kalemi var" uyarısı. Kasa payı: kasadaki `faturali` uyarısının gösterimi (alan aynı; değeri artık kipten).
+- **L6-b: CI'da personel sızıntı taraması** (4 Aralık; dal `l6b-sizinti-ci`, #342'nin üstünde; sürüm artmaz): "Tip · Lint · Test · Derleme"
+  işine derlemeden sonra "Personel sızıntı taraması" adımı. `scripts/ci/personel-sizinti-ci.ts` aynı Postgres'te geçici `sizinti`
+  veritabanını kurar (migration'lar, başlangıç verisi), personel hesabı ve imzalı oturum çerezi üretir, derlemeyi `next start` ile ayrı
+  kapıda açar ve `scripts/personel-sizinti.ts › scanStaffLeaks` ile tarar (personel ekranlarının HTML ve RSC yükü, yönetici ekranlarının
+  Bugün'e dönmesi, kaldırılan ekranlar, `/api/canli`). Kaynak testi `tests/ci-saglik.test.ts`. Başlangıç verisinde kasa raporu, istek ve
+  zayi yok: o ekranların dolu hâli için elle tarama (canlı / önizleme) yine anlamlı.
+- **L7 ve L5 küçükleri** (4 Aralık; dal `l7-l5-kucukler`, #340'ın üstünde; sürüm 0.40.0; göç yok): kapalı ay kilidi
+  (`assertMonthOpen(tx, …)`) yazımın kendi işleminde, `donem.kapali` danışma kilidiyle (yazım paylaşımlı, kapatma/açma/karar özel;
+  yarış testi `tests/donem-kapanisi-genis-db.test.ts`; kapatma kilidi en çok 5 sn bekler); kasa çekirdekleri kilidi `beforeWrite`
+  kancasıyla kendi işleminde alır; ürünsüz AsilPOS satırlarının sonradan bağlanması kapalı aya dokunmaz. Personelin Kasa
+  raporu'nda bildirim yokken de `#kapali-gunler` çapası. AI1'den kalan küçük yok (#340 hepsini kapsadı).
 - **AI1 günlük özetin küçükleri** (4 Aralık; dal `ai1-ozet-kucukler`; sürüm 0.37.1; #333'ün bağımsız incelemesinden): ayar
   kapalıyken kayıtlı özet gizlenir, kapsam başına günde 2 deneme, uzun yanıt kesilir, "meşgul" hata sayılmaz, yanıt sınırı 3.000 token.
 - **L5: Özel günler bölümü kaldırıldı, ileri tarihli kapalı günler Kasa raporu'nda** (4 Aralık; dal l5-ozel-gunler-kaldir; sürüm

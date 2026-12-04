@@ -38,8 +38,6 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
     const m = zMonth.parse(month);
-    // Kapalı aya sayım yazılmaz (L7; dönem Ayarlar › Dönem kapanışı'ndan açılır)
-    await assertMonthOpen(m);
     // Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (sayim/logic.ts staffCountIssue)
     const monthIssue = staffCountIssue(me.role, m);
     if (monthIssue) throw new UserError(monthIssue);
@@ -62,9 +60,11 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
       const db = getDb();
       const buSube = eq(s.stockCounts.branchId, sube);
       const filled = data.filter((x) => x.qty !== null);
-      // Ay satırı yalnızca gerçekten sayım yazılınca açılır: yalnızca silen bir kayıt boş ay bırakmasın
-      if (filled.length) await db.insert(s.months).values({ month: m, branchId: sube }).onConflictDoNothing();
       const removed = await db.transaction(async (tx) => {
+        // Kapalı aya sayım yazılmaz (L7; dönem Ayarlar › Dönem kapanışı'ndan açılır); kilit yazımla aynı işlemde
+        await assertMonthOpen(tx, m);
+        // Ay satırı yalnızca gerçekten sayım yazılınca açılır: yalnızca silen bir kayıt boş ay bırakmasın
+        if (filled.length) await tx.insert(s.months).values({ month: m, branchId: sube }).onConflictDoNothing();
         const checked = data.filter((e) => e.base !== undefined);
         if (checked.length) {
           const current = new Map(
@@ -201,7 +201,6 @@ export async function saveStockExtras(
   return attempt(async () => {
     const me = await requireAdmin();
     const m = zMonth.parse(month);
-    await assertMonthOpen(m);
     const data = z
       .array(z.object({ name: zText("Ad", 120), unit: zText("Birim", 20), qty: z.number().finite().min(0), unitPrice: z.number().finite().min(0) }))
       .max(100)
@@ -213,6 +212,7 @@ export async function saveStockExtras(
       const db = getDb();
       const buSube = and(eq(s.stockExtras.month, m), eq(s.stockExtras.branchId, sube));
       const changed = await db.transaction(async (tx) => {
+        await assertMonthOpen(tx, m);
         const existing = await lockExtras(tx, m, sube, b);
         const res = planAdminExtras(existing, data);
         if (!res.ok) throw new UserError(res.error);

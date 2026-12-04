@@ -16,6 +16,26 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Şube ayarlarında yeni "Açılış saatleri" kartı: her gün için açılış ve kapanış saati ya da "kapalı". Kaydedince sitede, uygulamada ve masa siparişinde hemen geçerli olur (uygulama birkaç dakikada). Marina'nın saatleri artık sürüm beklemeden buradan değişir; Tuzla'nınki hem buradan hem sitenin ayarlarından.
 - Panelden girilen saati "Sitenin varsayılanına dön" ile geri alabilirsiniz.
 
+## 0.41.1 (4 Aralık 2026)
+
+**Stok: azalan ve biten malzeme uyarısı**
+- Sürekli stoğu açık şubede Eldeki stok, asgari seviyeye inen malzemeyi "Azaldı", biteni "Bitti" diye işaretler ve üstte listeler. Asgari seviye Tahmini stok'taki kritik eşiktir.
+- Genel bakış ve Bugün'deki "Kritik stok" kartı bu şubelerde sürekli stoktan gelir. Personel yalnız malzemenin adını ve durumunu görür, miktar görmez.
+- Personel Eldeki stok'u açınca artık biten ve azalan malzemelerin listesini görür.
+
+## 0.41.0 (4 Aralık 2026)
+
+**Stok: şubeler arası transfer, faturaya bağlama, faturalı / faturasız şube**
+- Mal girişi ekranında yönetici için yeni "Transfer": Tuzla'dan Marina'ya (ya da tersi) götürülen malı yazarsınız. Mal çıkan şubenin stoğundan düşer, giren şubeye aynı maliyetle girer; yanlış kaydı iptal edince iki şubede birden geri alınır.
+- Elle girdiğiniz, kalemi olmayan bir faturanın malını Mal girişi'nde o faturaya bağlayarak yazabilirsiniz; Eldeki stok'taki bekleyen satırdan doğrudan açılır. Faturanın kalemleri sonradan Paraşüt'ten gelirse mal iki kez sayılmaz.
+- Şube ayarlarında yeni "Stok kipi": faturalı ya da faturasız. Faturasız şubede eksi stok gri "giriş kaydı yok" diye, faturalıda kırmızı "faturası gelmemiş olabilir" diye görünür; faturasız şubede mal girişi formu fatura uyarısı göstermez. Gelir-gider değişmez.
+
+## 0.40.0 (4 Aralık 2026)
+
+**Dönem kapanışı ve kapalı günler: küçük düzeltmeler**
+- Bir ay kapatılırken aynı anda o aya yapılan kayıt (sayım, satış, kasa raporu, kapalı gün) artık arada kalmaz: ya kapanıştan önce yazılır ve kapanışa girer, ya da kapanıştan sonra gelir ve "dönem kapalı" diye reddedilir.
+- Personel kapalı gün bildirmemiş olsa da eski "Özel günler" bağlantısı ve yardımdaki bağlantı Kasa raporu'nda doğru yere iner.
+
 ## 0.39.3 (4 Aralık 2026)
 
 **Ayarlar daha hızlı açılır**

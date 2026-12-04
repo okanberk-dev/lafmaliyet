@@ -17,9 +17,9 @@ import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
-import { and, eq, gte } from "drizzle-orm";
 import { addDays } from "@/lib/reminders";
-import { loadRecentEntries } from "@/server/data/stok-girisleri";
+import { loadLinkableInvoices, loadRecentEntries } from "@/server/data/stok-girisleri";
+import { entryInvoiceWarning } from "@/server/stok-girisi";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
 
@@ -35,8 +35,10 @@ function Header({ role }: { role: "admin" | "staff" }) {
  * Mal girişi (ST1-4; docs/STOK-DEFTERI.md › Mal girişi; tasarım docs/planlar/surekli-stok.md §9.2, §9.4): faturasız şubenin
  * (Marina) teslim aldığı mal ve yöneticinin düzeltmesi. Personel ve müdür bugüne mal girişi yazar, tutarı görmez; yönetici
  * geçmiş güne yazar, tutar girer, düzeltir ve iptal eder. Kayıt şubenin stok defterine girer (Eldeki stok, Geçmiş dönem).
+ * ST1-4c: yönetici mal girişini elle girilmiş kalemsiz faturaya bağlar (`?fatura=<kimlik>` Bekleyen girişler'den seçili açar)
+ * ve şubeler arası transfer yazar.
  */
-export default function StockEntryPage() {
+export default function StockEntryPage({ searchParams }: PageProps<"/panel/sayim/mal-girisi">) {
   return (
     <Suspense
       fallback={
@@ -46,12 +48,14 @@ export default function StockEntryPage() {
         </>
       }
     >
-      <StockEntryContent />
+      <StockEntryContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function StockEntryContent() {
+async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/mal-girisi">["searchParams"] }) {
+  const sp = await searchParams;
+  const rawInvoice = Array.isArray(sp.fatura) ? sp.fatura[0] : sp.fatura;
   const user = adminActor(await requireCan("kayit.yaz"));
   const admin = user.role === "admin";
   const [branch, branches, scope] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope()]);
@@ -66,19 +70,19 @@ async function StockEntryContent() {
   }
   const db = getDb();
   const today = businessDate();
-  const [rows, recent, invoiced] = await Promise.all([
+  const [rows, recent, invoiced, linkable] = await Promise.all([
     db
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit, category: s.ingredients.category, active: s.ingredients.active })
       .from(s.ingredients),
     loadRecentEntries(branch.id, { withAmount: admin, limit: 40 }),
-    // Şubeye fatura geliyor mu (son 62 gün): faturalı malı burada yeniden yazmak iki kez sayar (§8.4; bağlama ST1-4b)
-    db
-      .select({ id: s.invoices.id })
-      .from(s.invoices)
-      .where(and(eq(s.invoices.branchId, branch.id), gte(s.invoices.date, addDays(today, -62))))
-      .limit(1)
-      .then((r) => r.length > 0),
+    // Şube faturalı mı (stok kipi; seçilmediyse son 62 günde fatura geldi mi): faturalı malı burada yeniden yazmak iki kez sayar (§8.4)
+    entryInvoiceWarning(db, branch.id),
+    // Yönetici: mal girişinin bağlanabileceği elle girilmiş kalemsiz faturalar (§8.4)
+    admin ? loadLinkableInvoices(branch.id, addDays(today, -62)) : Promise.resolve([]),
   ]);
+  const presetInvoice = rawInvoice && /^\d+$/.test(rawInvoice) && linkable.some((i) => i.id === Number(rawInvoice)) ? Number(rawInvoice) : null;
+  const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+  const transferTargets = admin ? tills.filter((b) => b.id !== branch.id).map((b) => ({ id: b.id, name: b.name })) : [];
   const ingredients: EntryIngredient[] = rows
     .filter((r) => r.active)
     .sort((a, b) => a.name.localeCompare(b.name, "tr"))
@@ -98,10 +102,19 @@ async function StockEntryContent() {
                 size="sm"
                 className="mb-4"
                 title={`${branch.name}'nın faturaları panele geliyor`}
-                text="Faturası gelen malı burada yazmayın: fatura stoğa zaten girer, iki kez sayılır. Burası faturasız mal için."
+                text={`Faturası gelen malı burada yazmayın: fatura stoğa zaten girer, iki kez sayılır. Burası faturasız mal için.${admin ? " Elle girilmiş, kalemi olmayan faturanın malını yazıyorsanız formda o faturaya bağlayın: kalemleri sonradan gelirse bu giriş kendiliğinden düşer." : ""}`}
               />
             ) : null}
-            <StockEntryForm branchId={branch.id} branchName={branch.name} today={today} admin={admin} ingredients={ingredients} />
+            <StockEntryForm
+              branchId={branch.id}
+              branchName={branch.name}
+              today={today}
+              admin={admin}
+              ingredients={ingredients}
+              invoices={linkable.map((i) => ({ id: i.id, label: `${dateTR(i.date)} · ${i.supplier}${i.invoiceNo ? ` · ${i.invoiceNo}` : ""}${i.linked ? ` · ${i.linked} kalem girildi` : ""}` }))}
+              presetInvoice={presetInvoice}
+              transferTargets={transferTargets}
+            />
           </CardContent>
         </Card>
         <Card>
@@ -115,17 +128,22 @@ async function StockEntryContent() {
                       <p className="text-sm text-ink">
                         {r.ingredientName} · <span className="tabular">{num(r.enteredQty)}</span> {r.enteredUnit}
                         {r.amount !== null ? <span className="text-ink-mute"> · {tl(r.amount, 2)}</span> : null}{" "}
-                        {r.kind === "duzeltme" ? <Badge tone="gray">{STOCK_ENTRY_LABEL.duzeltme}</Badge> : null} {r.voided ? <Badge tone="gray">iptal</Badge> : null}
+                        {r.kind === "duzeltme" ? <Badge tone="gray">{STOCK_ENTRY_LABEL.duzeltme}</Badge> : null}
+                        {r.transfer ? <Badge tone="gray">{r.transfer.dir === "cikis" ? `Transfer → ${branchName(r.transfer.otherBranchId)}` : `Transfer ← ${branchName(r.transfer.otherBranchId)}`}</Badge> : null}{" "}
+                        {r.voided ? <Badge tone="gray">iptal</Badge> : null}
                       </p>
                       <p className="text-xs text-ink-mute">
                         {dateTR(r.date)}
                         {r.supplier ? ` · ${r.supplier}` : ""}
+                        {r.invoice ? ` · fatura: ${r.invoice.supplier} (${dateTR(r.invoice.date)})` : ""}
                         {r.note ? ` · ${r.note}` : ""}
                         {r.createdByName ? ` · ${r.createdByName}` : ""}
                         {r.voided ? ` · iptal: ${r.voided.reason ?? ""}` : ""}
                       </p>
                     </div>
-                    {admin && !r.voided ? <VoidEntryButton id={r.id} label={`${r.ingredientName} ${num(r.enteredQty)} ${r.enteredUnit} (${dateTR(r.date)})`} /> : null}
+                    {admin && !r.voided ? (
+                      <VoidEntryButton id={r.id} label={`${r.ingredientName} ${num(r.enteredQty)} ${r.enteredUnit} (${dateTR(r.date)})${r.transfer ? " · transferin iki şubedeki satırı birlikte iptal edilir" : ""}`} />
+                    ) : null}
                   </li>
                 ))}
               </ul>

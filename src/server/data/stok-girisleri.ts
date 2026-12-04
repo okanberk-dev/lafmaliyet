@@ -1,9 +1,11 @@
 import "server-only";
 
-import { and, desc, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
+import { GOODS_CATEGORIES } from "@/lib/constants";
 import type { LedgerMoveInput } from "@/lib/stok-defteri";
-import { entryMoves, type StockEntryKind, type StockEntryRow } from "@/lib/stok-defteri/mal-girisi";
+import { entryMoves, type EntryMoveOptions, type StockEntryKind, type StockEntryRow } from "@/lib/stok-defteri/mal-girisi";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
@@ -13,15 +15,72 @@ import { getDb, schema as s, type DB } from "@/server/db";
 
 type Reader = Pick<DB, "select">;
 
-/** Dönemin `[startsOn, to]` aralığındaki iptal edilmemiş satırlardan malzeme başına hareketler */
-export async function loadEntryMoves(branchId: string, startsOn: string, to: string, db: Reader = getDb()): Promise<Map<number, LedgerMoveInput[]>> {
+/**
+ * Dönemin `[startsOn, to]` aralığındaki iptal edilmemiş satırlardan malzeme başına hareketler. `opts`: gelen transferlerin
+ * birim maliyeti ve kalemleri gelmiş faturalar (bağlı mal girişi yok sayılır)
+ */
+export async function loadEntryMoves(branchId: string, startsOn: string, to: string, db: Reader = getDb(), opts: EntryMoveOptions = {}): Promise<Map<number, LedgerMoveInput[]>> {
   const e = s.stockEntries;
   const rows = await db
-    .select({ id: e.id, date: e.date, kind: e.kind, ingredientId: e.ingredientId, qty: e.qty, amount: e.amount, voidedAt: e.voidedAt })
+    .select({ id: e.id, date: e.date, kind: e.kind, ingredientId: e.ingredientId, qty: e.qty, amount: e.amount, voidedAt: e.voidedAt, invoiceId: e.invoiceId })
     .from(e)
     .where(and(eq(e.branchId, branchId), gte(e.date, startsOn), lte(e.date, to), isNull(e.voidedAt)))
     .orderBy(e.date, e.id);
-  return entryMoves(rows as StockEntryRow[], startsOn, to);
+  return entryMoves(rows as StockEntryRow[], startsOn, to, opts);
+}
+
+/**
+ * Şubeye gelen transferlerin eşleri (§9.3): çıkan şube → (gelen satır kimliği → çıkan satır kimliği), `[startsOn, to]`
+ * aralığında, iptal edilmemiş. Gelen satırın maliyeti çıkan şubenin yürüyüşünden okunur (transferCostsFrom)
+ */
+export async function loadIncomingTransfers(branchId: string, startsOn: string, to: string, db: Reader = getDb()): Promise<Map<string, Map<number, number>>> {
+  const inn = s.stockEntries;
+  const out = alias(s.stockEntries, "cikan");
+  const rows = await db
+    .select({ inId: inn.id, outId: out.id, fromBranch: out.branchId })
+    .from(inn)
+    .innerJoin(out, and(eq(out.transferKey, inn.transferKey), ne(out.id, inn.id), lt(out.qty, 0)))
+    .where(and(eq(inn.branchId, branchId), eq(inn.kind, "transfer"), gt(inn.qty, 0), gte(inn.date, startsOn), lte(inn.date, to), isNull(inn.voidedAt)));
+  const byBranch = new Map<string, Map<number, number>>();
+  for (const r of rows) {
+    const m = byBranch.get(r.fromBranch) ?? new Map<number, number>();
+    m.set(r.inId, r.outId);
+    byBranch.set(r.fromBranch, m);
+  }
+  return byBranch;
+}
+
+/** Transfer çiftinin iki satırı (iptal ikisini birlikte kapatır) */
+export async function transferRowIds(transferKey: string, db: Reader = getDb()): Promise<number[]> {
+  return (await db.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.transferKey, transferKey))).map((r) => r.id);
+}
+
+/**
+ * Mal girişinin bağlanabileceği faturalar (§8.4): şubenin son 62 gündeki elle girilmiş, mal alışı kategorisindeki, kalemi
+ * olmayan faturaları (en yeniden) ve her birine bağlı (iptal edilmemiş) giriş satırı sayısı
+ */
+export async function loadLinkableInvoices(branchId: string, since: string, db: Reader = getDb()): Promise<{ id: number; date: string; supplier: string; invoiceNo: string | null; linked: number }[]> {
+  const inv = s.invoices;
+  const rows = await db
+    .select({ id: inv.id, date: inv.date, supplier: inv.supplier, invoiceNo: inv.invoiceNo, category: inv.category })
+    .from(inv)
+    .where(and(eq(inv.branchId, branchId), eq(inv.source, "manual"), gte(inv.date, since)))
+    .orderBy(desc(inv.date), desc(inv.id))
+    .limit(80);
+  const goods = rows.filter((r) => GOODS_CATEGORIES.includes(r.category));
+  if (!goods.length) return [];
+  const ids = goods.map((r) => r.id);
+  const [withLines, linked] = await Promise.all([
+    db.select({ id: s.parasutBillLines.invoiceId }).from(s.parasutBillLines).where(inArray(s.parasutBillLines.invoiceId, ids)),
+    db
+      .select({ id: s.stockEntries.invoiceId })
+      .from(s.stockEntries)
+      .where(and(inArray(s.stockEntries.invoiceId, ids), isNull(s.stockEntries.voidedAt))),
+  ]);
+  const hasLines = new Set(withLines.map((r) => r.id));
+  const count = new Map<number, number>();
+  for (const l of linked) if (l.id !== null) count.set(l.id, (count.get(l.id) ?? 0) + 1);
+  return goods.filter((r) => !hasLines.has(r.id)).map((r) => ({ id: r.id, date: r.date, supplier: r.supplier, invoiceNo: r.invoiceNo, linked: count.get(r.id) ?? 0 }));
 }
 
 /** Ekranın listesindeki satır */
@@ -41,6 +100,10 @@ export interface StockEntryListRow {
   createdByName: string | null;
   createdAt: Date;
   voided: { at: Date; by: string | null; reason: string | null } | null;
+  /** Transferde öbür şube ve yön ("cikis": bu şubeden çıktı) */
+  transfer: { otherBranchId: string; dir: "cikis" | "giris" } | null;
+  /** Bağlı elle girilmiş fatura */
+  invoice: { id: number; supplier: string; date: string } | null;
 }
 
 /** Şubenin son kayıtları (en yeniden), en çok `limit` satır */
@@ -64,15 +127,32 @@ export async function loadRecentEntries(branchId: string, opts: { withAmount: bo
       voidedAt: e.voidedAt,
       voidedBy: e.voidedBy,
       voidReason: e.voidReason,
+      qty: e.qty,
+      transferKey: e.transferKey,
+      invoiceId: e.invoiceId,
+      invoiceSupplier: s.invoices.supplier,
+      invoiceDate: s.invoices.date,
     })
     .from(e)
     .innerJoin(s.ingredients, eq(s.ingredients.id, e.ingredientId))
+    .leftJoin(s.invoices, eq(s.invoices.id, e.invoiceId))
     .where(eq(e.branchId, branchId))
     .orderBy(desc(e.date), desc(e.id))
     .limit(opts.limit ?? 60);
-  return rows.map(({ voidedAt, voidedBy, voidReason, amount, ...r }) => ({
+  // Transferin öbür şubesi: eş satırın şubesi
+  const keys = [...new Set(rows.map((r) => r.transferKey).filter((k): k is string => !!k))];
+  const peers = keys.length
+    ? await db
+        .select({ key: e.transferKey, branchId: e.branchId })
+        .from(e)
+        .where(and(inArray(e.transferKey, keys), ne(e.branchId, branchId)))
+    : [];
+  const peerOf = new Map(peers.map((p) => [p.key, p.branchId]));
+  return rows.map(({ voidedAt, voidedBy, voidReason, amount, qty, transferKey, invoiceId, invoiceSupplier, invoiceDate, ...r }) => ({
     ...r,
     amount: opts.withAmount ? amount : null,
     voided: voidedAt ? { at: voidedAt, by: voidedBy, reason: voidReason } : null,
+    transfer: transferKey ? { otherBranchId: peerOf.get(transferKey) ?? "?", dir: qty < 0 ? ("cikis" as const) : ("giris" as const) } : null,
+    invoice: invoiceId && invoiceSupplier && invoiceDate ? { id: invoiceId, supplier: invoiceSupplier, date: invoiceDate } : null,
   }));
 }

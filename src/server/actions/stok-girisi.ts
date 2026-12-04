@@ -1,31 +1,33 @@
 "use server";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { zFormBranch } from "@/lib/branches";
+import { BRANCH_ID_MAX, tillBranches, zFormBranch } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { num } from "@/lib/format";
 import { addDays } from "@/lib/reminders";
-import { entryLineIssue, STOCK_ENTRY_KINDS, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, stockEntryLineSchema } from "@/lib/stok-defteri/mal-girisi";
+import { ENTRY_FORM_KINDS, entryLineIssue, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, stockEntryLineSchema, transferIssue } from "@/lib/stok-defteri/mal-girisi";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { formBranch } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
-import { entryLogText, writeStockEntries } from "@/server/stok-girisi";
+import { entryLogText, writeStockEntries, writeStockTransfer } from "@/server/stok-girisi";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zClientKey, zDate, zOptText } from "./util";
 
 // Elle stok hareketi (ST1-4; docs/STOK-DEFTERI.md › Mal girişi): faturasız şubenin mal girişi ve yöneticinin düzeltmesi.
 // Personel ve müdür mal girişini bugünün iş gününe yazar, tutar yazamaz; yönetici son 62 güne yazar, tutar girer, düzeltir
-// ve iptal eder. Kayıt şubenin stok defterini besler; Gelir-gider mal maliyeti değişmez. Silme yok, iptal var.
+// ve iptal eder. Kayıt şubenin stok defterini besler; Gelir-gider mal maliyeti değişmez. Silme yok, iptal var. ST1-4c:
+// yönetici mal girişini elle girilmiş (kalemsiz) faturaya bağlar ve şubeler arası transfer yazar.
 
 /** Yöneticinin geçmişe yazabileceği en çok gün */
 const ADMIN_BACK_DAYS = 62;
 
 const entrySchema = z.object({
-  kind: z.enum(STOCK_ENTRY_KINDS),
+  kind: z.enum(ENTRY_FORM_KINDS),
   date: zDate,
   lines: z.array(stockEntryLineSchema).min(1, "En az bir satır girin").max(STOCK_ENTRY_MAX_LINES, `Bir kayıtta en çok ${STOCK_ENTRY_MAX_LINES} satır`),
   supplier: zOptText(120),
@@ -34,6 +36,8 @@ const entrySchema = z.object({
   clientKey: zClientKey,
   /** Formun şubesi (stok sayımıyla aynı kural: etkin fiziksel şube, kilitli personelde kendi şubesi) */
   branchId: zFormBranch,
+  /** Elle girilmiş kalemsiz faturaya bağlama (yalnız yönetici, yalnız mal girişi; §8.4) */
+  invoiceId: z.number().int().positive().nullish(),
 });
 
 export async function addStockEntries(input: z.input<typeof entrySchema>) {
@@ -44,6 +48,8 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
     if (d.kind === "duzeltme" && !admin) throw new UserError("Düzeltmeyi yalnız yönetici yapar");
     if (d.kind === "duzeltme" && !d.note) throw new UserError("Düzeltmenin nedenini yazın");
     if (!admin && d.lines.some((l) => l.amount !== null && l.amount !== undefined)) throw new UserError("Tutarı yalnız yönetici girer");
+    if (d.invoiceId && !admin) throw new UserError("Faturaya bağlamayı yalnız yönetici yapar");
+    if (d.invoiceId && d.kind !== "giris") throw new UserError("Yalnız mal girişi faturaya bağlanır");
     for (const l of d.lines) {
       const issue = entryLineIssue(d.kind, l);
       if (issue) throw new UserError(issue);
@@ -67,9 +73,10 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
       source: "panel",
       createdBy: typeof me.id === "number" ? me.id : null,
       createdByName: me.name,
+      invoiceId: d.invoiceId ?? null,
     });
     if (!out.ok) throw new UserError(out.message);
-    if (!out.repeated) await logActivity(me, STOCK_ENTRY_LABEL[d.kind], entryLogText(date, out.names, d.note), { branchId });
+    if (!out.repeated) await logActivity(me, STOCK_ENTRY_LABEL[d.kind], `${entryLogText(date, out.names, d.note)}${d.invoiceId ? ` · fatura #${d.invoiceId}` : ""}`, { branchId });
     refresh();
     return { count: d.lines.length, repeated: out.repeated };
   });
@@ -80,21 +87,84 @@ const voidSchema = z.object({
   reason: z.string().trim().min(3, "İptalin nedenini yazın").max(300),
 });
 
-/** İptal (yönetici, nedenle): satır kalır, deftere girmez; işlem geçmişine düşer */
+/**
+ * İptal (yönetici, nedenle): satır kalır, deftere girmez; işlem geçmişine düşer. Transfer satırı eşiyle birlikte iptal edilir
+ * (iki şubenin defteri birlikte düzelir)
+ */
 export async function voidStockEntry(input: z.input<typeof voidSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const { id, reason } = voidSchema.parse(input);
     const db = getDb();
-    const [row] = await db
-      .update(s.stockEntries)
-      .set({ voidedAt: new Date(), voidedBy: me.name, voidReason: reason })
-      .where(and(eq(s.stockEntries.id, id), isNull(s.stockEntries.voidedAt)))
-      .returning({ id: s.stockEntries.id, kind: s.stockEntries.kind, date: s.stockEntries.date, branchId: s.stockEntries.branchId, ingredientId: s.stockEntries.ingredientId, enteredQty: s.stockEntries.enteredQty, enteredUnit: s.stockEntries.enteredUnit });
+    const row = await db.transaction(async (tx) => {
+      const [cur] = await tx.select({ transferKey: s.stockEntries.transferKey }).from(s.stockEntries).where(eq(s.stockEntries.id, id)).for("update");
+      const ids = cur?.transferKey ? (await tx.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.transferKey, cur.transferKey))).map((r) => r.id) : [id];
+      const done = await tx
+        .update(s.stockEntries)
+        .set({ voidedAt: new Date(), voidedBy: me.name, voidReason: reason })
+        .where(and(inArray(s.stockEntries.id, ids), isNull(s.stockEntries.voidedAt)))
+        .returning({ id: s.stockEntries.id, kind: s.stockEntries.kind, date: s.stockEntries.date, branchId: s.stockEntries.branchId, ingredientId: s.stockEntries.ingredientId, enteredQty: s.stockEntries.enteredQty, enteredUnit: s.stockEntries.enteredUnit });
+      return done.find((r) => r.id === id) ?? null;
+    });
     if (!row) throw new UserError("Kayıt bulunamadı ya da zaten iptal edilmiş");
     const [ing] = await db.select({ name: s.ingredients.name }).from(s.ingredients).where(eq(s.ingredients.id, row.ingredientId));
     await logActivity(me, `${STOCK_ENTRY_LABEL[row.kind]} iptal edildi`, `${row.date}: ${ing?.name ?? `#${row.ingredientId}`} ${num(row.enteredQty)} ${row.enteredUnit} · ${reason}`, { branchId: row.branchId });
     refresh();
     return null;
+  });
+}
+
+const zBranch = z.string().trim().min(1, "Şube seçin").max(BRANCH_ID_MAX);
+
+const transferSchema = z.object({
+  /** Çıkan ve giren şube (etkin fiziksel şubeler; kasası olan) */
+  fromBranchId: zBranch,
+  toBranchId: zBranch,
+  date: zDate,
+  lines: z.array(stockEntryLineSchema).min(1, "En az bir satır girin").max(STOCK_ENTRY_MAX_LINES, `Bir kayıtta en çok ${STOCK_ENTRY_MAX_LINES} satır`),
+  note: zOptText(300),
+  clientKey: zClientKey,
+});
+
+/**
+ * Şubeler arası transfer (ST1-4c; tasarım §9.3; yalnız yönetici): malzeme çıkan şubeden FIFO ile düşer, giren şubeye aynı
+ * maliyetle girer. Gün mal girişiyle aynı sınırda (son 62 gün, ileri gün yok); iki şubenin de açık döneminin başından önceye
+ * yazılmaz. İşlem geçmişine iki şubenin adıyla
+ */
+export async function addStockTransfer(input: z.input<typeof transferSchema>) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const d = transferSchema.parse(input);
+    const same = transferIssue(d.fromBranchId, d.toBranchId);
+    if (same) throw new UserError(same);
+    for (const l of d.lines) {
+      const issue = entryLineIssue("transfer", l);
+      if (issue) throw new UserError(issue);
+    }
+    const today = businessDate();
+    if (d.date > today) throw new UserError("İleri tarihe transfer yazılmaz");
+    if (d.date < addDays(today, -ADMIN_BACK_DAYS)) throw new UserError(`En çok ${ADMIN_BACK_DAYS} gün geriye yazılır`);
+    if (d.clientKey?.startsWith("kasa:")) throw new UserError("Geçersiz form anahtarı; sayfayı yenileyin");
+    const tills = tillBranches(await listBranches());
+    const name = (id: string) => tills.find((b) => b.id === id)?.name;
+    if (!name(d.fromBranchId) || !name(d.toBranchId)) throw new UserError("Şube bulunamadı (kasası olan etkin şube olmalı); sayfayı yenileyin");
+    const out = await writeStockTransfer({
+      fromBranchId: d.fromBranchId,
+      toBranchId: d.toBranchId,
+      date: d.date,
+      lines: d.lines.map((l) => ({ ...l, amount: null })),
+      note: d.note,
+      clientKey: d.clientKey,
+      createdBy: typeof me.id === "number" ? me.id : null,
+      createdByName: me.name,
+    });
+    if (!out.ok) throw new UserError(out.message);
+    if (!out.repeated) {
+      const detail = `${name(d.fromBranchId)} → ${name(d.toBranchId)} · ${entryLogText(d.date, out.names, d.note)}`;
+      await logActivity(me, STOCK_ENTRY_LABEL.transfer, detail, { branchId: d.fromBranchId });
+      await logActivity(me, STOCK_ENTRY_LABEL.transfer, detail, { branchId: d.toBranchId });
+    }
+    refresh();
+    return { count: d.lines.length, repeated: out.repeated };
   });
 }

@@ -37,9 +37,6 @@ type Db = ReturnType<typeof getDb>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Şubenin ay satırını açar; alanları boş (indirim ve ödenmez dahil): boş alan kasa raporlarından dolar (src/lib/cash-month.ts) */
-async function ensureMonth(month: string, branchId: string) {
-  await getDb().insert(s.months).values({ month, branchId }).onConflictDoNothing();
-}
 
 /**
  * Satışlar'ın yazımının şubesi (docs/SUBE.md › Yazarken hangi şube): formun gösterdiği şube (`formBranch(raw, "sales")`).
@@ -98,31 +95,32 @@ export async function saveMonthInfo(input: z.input<typeof monthInfoSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const { branchId, ...data } = monthInfoSchema.parse(input);
-    // Kapalı ayın cirosu panelden değişmez (L7)
-    await assertMonthOpen(data.month);
     // Formun şubesinin ay satırı; kasa raporu okumaları (hasTillRowsIn) da o şubenin
     const sube = await salesBranch(branchId);
     return withBranchScope(sube, async () => {
-      const db = getDb();
-      await db
-        .insert(s.months)
-        .values({ ...data, branchId: sube, updatedAt: new Date() })
-        .onConflictDoUpdate({
-          target: [s.months.month, s.months.branchId],
-          set: {
-            openDays: data.openDays,
-            posRevenue: data.posRevenue,
-            discounts: data.discounts,
-            offRevenue: data.offRevenue,
-            cardShare: data.cardShare,
-            note: data.note,
-            updatedAt: new Date(),
-          },
-        });
-      // Bütün alanlar boşaltıldıysa ve ayda başka kayıt yoksa boş ay satırı kalmasın
-      const removed = await dropEmptyMonth(db, data.month, sube);
-      // Boş alan, ayın kasa raporu varsa oradan gelir: işlem geçmişi ve ekrandaki bildirim bunu söyler ("boşaltıldı" değil)
-      const kasa = await hasTillRowsIn(data.month, db);
+      const { removed, kasa } = await getDb().transaction(async (tx) => {
+        // Kapalı ayın cirosu panelden değişmez (L7); kilit yazımla aynı işlemde
+        await assertMonthOpen(tx, data.month);
+        await tx
+          .insert(s.months)
+          .values({ ...data, branchId: sube, updatedAt: new Date() })
+          .onConflictDoUpdate({
+            target: [s.months.month, s.months.branchId],
+            set: {
+              openDays: data.openDays,
+              posRevenue: data.posRevenue,
+              discounts: data.discounts,
+              offRevenue: data.offRevenue,
+              cardShare: data.cardShare,
+              note: data.note,
+              updatedAt: new Date(),
+            },
+          });
+        // Bütün alanlar boşaltıldıysa ve ayda başka kayıt yoksa boş ay satırı kalmasın
+        const removed = await dropEmptyMonth(tx, data.month, sube);
+        // Boş alan, ayın kasa raporu varsa oradan gelir: işlem geçmişi ve ekrandaki bildirim bunu söyler ("boşaltıldı" değil)
+        return { removed, kasa: await hasTillRowsIn(data.month, tx) };
+      });
       const empty = kasa ? "kasadan" : "boş";
       await logActivity(
         me,
@@ -183,14 +181,17 @@ export async function setLineMatch(lineId: number, productId: number | null, isS
     const db = getDb();
     const [line] = await db.select().from(s.salesLines).where(eq(s.salesLines.id, z.number().int().parse(lineId)));
     if (!line) throw new UserError("Satır bulunamadı");
-    await assertMonthOpen(line.month);
     const pid = isService ? null : productId === null ? null : z.number().int().parse(productId);
     if (pid) {
       const [p] = await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.id, pid));
       if (!p) throw new UserError("Ürün bulunamadı");
     }
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
-    const others = await db.transaction((tx) => writeMatch(tx, line, pid, isService, applyToSameName, index.storedNames(line.posName)));
+    const others = await db.transaction(async (tx) => {
+      // Kapalı ayın satırı eşleştirilmez (L7; maliyeti değişirdi); kilit yazımla aynı işlemde
+      await assertMonthOpen(tx, line.month);
+      return writeMatch(tx, line, pid, isService, applyToSameName, index.storedNames(line.posName));
+    });
     await logActivity(
       me,
       "POS eşleştirmesi",
@@ -209,7 +210,6 @@ export async function applyLineMatches(month: string, items: { lineId: number; p
   return attempt(async () => {
     const me = await requireAdmin();
     const m = zMonth.parse(month);
-    await assertMonthOpen(m);
     const list = z
       .array(z.object({ lineId: z.number().int(), productId: z.number().int() }))
       .min(1, "Uygulanacak öneri yok")
@@ -228,6 +228,7 @@ export async function applyLineMatches(month: string, items: { lineId: number; p
     let applied = 0;
     let others = 0;
     await db.transaction(async (tx) => {
+      await assertMonthOpen(tx, m);
       for (const it of list) {
         const line = byId.get(it.lineId);
         // Bu arada eşleştirilmiş ya da silinmiş satır atlanır (başka sekmede değişmiş olabilir)
@@ -363,7 +364,6 @@ export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>
   return attempt(async () => {
     const me = await requireAdmin();
     const data = asilposMatchSchema.parse(input);
-    await assertMonthOpen(data.month);
     const posName = data.posName.replace(/\s+/g, " ");
     const pid = data.isService ? null : data.productId;
     const clearing = pid === null && !data.isService;
@@ -375,7 +375,10 @@ export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>
       if (!p) throw new UserError("Ürün bulunamadı");
     }
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
-    const r = await db.transaction((tx) => matchAsilposRows(tx, { month: data.month, current: data.current ?? null, posName, pid, isService: data.isService, clearing, index }));
+    const r = await db.transaction(async (tx) => {
+      await assertMonthOpen(tx, data.month);
+      return matchAsilposRows(tx, { month: data.month, current: data.current ?? null, posName, pid, isService: data.isService, clearing, index });
+    });
     const target = data.isService ? "HİZMET" : pid ? `ürün #${pid}` : "eşleşmedi (hafızadan silindi)";
     await logActivity(
       me,
@@ -396,7 +399,6 @@ export async function applyAsilposMatches(month: string, items: { posName: strin
   return attempt(async () => {
     const me = await requireAdmin();
     const m = zMonth.parse(month);
-    await assertMonthOpen(m);
     const list = z
       .array(z.object({ posName: zText("Ürün adı", 160), productId: z.number().int().positive() }))
       .min(1, "Uygulanacak öneri yok")
@@ -410,6 +412,7 @@ export async function applyAsilposMatches(month: string, items: { posName: strin
     let applied = 0;
     let others = 0;
     await db.transaction(async (tx) => {
+      await assertMonthOpen(tx, m);
       for (const it of list) {
         if (!known.has(it.productId)) continue;
         const posName = it.posName.replace(/\s+/g, " ");
@@ -471,11 +474,11 @@ export async function setLegacyMatch(input: z.input<typeof legacySchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const data = legacySchema.parse(input);
-    await assertMonthOpen(data.month);
     const posName = data.posName.replace(/\s+/g, " ");
     const db = getDb();
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
     await db.transaction(async (tx) => {
+      await assertMonthOpen(tx, data.month);
       await assertOpenRow(tx, { month: data.month, posName, lineId: data.lineId });
       await writeMapping(tx, posName, null, false, index.storedNames(posName), true);
     });
@@ -534,8 +537,6 @@ export async function createProductForSalesLine(input: z.input<typeof newForLine
   return attempt(async () => {
     const me = await requireAdmin();
     const data = newForLineSchema.parse(input);
-    // Ayın satırına ürün bağlar: kapalı ayın maliyeti değişmesin (öteki eşleştirme yolları gibi)
-    await assertMonthOpen(data.month);
     const name = cleanName(data.name);
     if (name.length < 2) throw new UserError("Ürün adı en az 2 harf olmalı");
     const posName = data.posName.replace(/\s+/g, " ");
@@ -544,6 +545,8 @@ export async function createProductForSalesLine(input: z.input<typeof newForLine
     const db = getDb();
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
     const result = await db.transaction(async (tx) => {
+      // Ayın satırına ürün bağlar: kapalı ayın maliyeti değişmesin (öteki eşleştirme yolları gibi); ürün de açılmaz
+      await assertMonthOpen(tx, data.month);
       // Kilit sırası (src/server/menu/sale-items.ts): önce menü kilidi, sonra yeni ürün önerisinin kilidi
       await lockMenu(tx);
       await lockNewProducts(tx);
@@ -602,10 +605,13 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
   return attempt(async () => {
     const me = await requireAdmin();
     const data = openSiteForLineSchema.parse(input);
-    await assertMonthOpen(data.month);
     const posName = data.posName.replace(/\s+/g, " ");
-    // Satır hâlâ eşleşmemiş mi (başka sekmede eşleştirilmişse ürün açılmaz, ad hafızası da ezilmez)
-    await getDb().transaction((tx) => assertOpenRow(tx, { month: data.month, posName, lineId: null }));
+    // Ay açık ve satır hâlâ eşleşmemiş mi (kapalı ayda ya da başka sekmede eşleştirilmişse ürün açılmaz, ad hafızası da
+    // ezilmez). Ürün kendi işleminde açılır (createLinkedProducts); satırı bağlayan işlem ay kilidini yeniden alır
+    await getDb().transaction(async (tx) => {
+      await assertMonthOpen(tx, data.month);
+      await assertOpenRow(tx, { month: data.month, posName, lineId: null });
+    });
     const scope = await currentBranchScope();
     const r = await createLinkedProducts(me, { siteMenuId: data.siteMenuId, name: data.name, categoryId: data.categoryId, rows: data.rows });
     const mine = data.slot ? r.created.find((c) => c.slot === data.slot) : r.created.length === 1 ? r.created[0] : undefined;
@@ -613,18 +619,25 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
     if (mine) {
       const db = getDb();
       const index = createPosMappingIndex(await db.select().from(s.posMappings));
-      await db.transaction(async (tx) => {
-        await writeMapping(tx, posName, mine.productId, false, index.storedNames(posName));
-        await rematchPosSalesByName(tx, posName, { productId: mine.productId, isService: false });
-        // Ad hatırlanırken aynı ayın aynı adlı ürünsüz ModPOS satırları da bağlanır (writeMatch ile aynı sınır: ay ve şube; başka
-        // aylar ModPOS içe aktarmasında hafızadan bağlanır)
-        const open = await tx
-          .select({ id: s.salesLines.id, posName: s.salesLines.posName })
-          .from(s.salesLines)
-          .where(andWhere(eq(s.salesLines.month, data.month), isNull(s.salesLines.productId), eq(s.salesLines.isService, false), branchWhere(s.salesLines.branchId, scope)));
-        const ids = open.filter((l) => samePosName(l.posName, posName)).map((l) => l.id);
-        if (ids.length) await tx.update(s.salesLines).set({ productId: mine.productId }).where(inArray(s.salesLines.id, ids));
-      });
+      await db
+        .transaction(async (tx) => {
+          await assertMonthOpen(tx, data.month);
+          await writeMapping(tx, posName, mine.productId, false, index.storedNames(posName));
+          await rematchPosSalesByName(tx, posName, { productId: mine.productId, isService: false });
+          // Ad hatırlanırken aynı ayın aynı adlı ürünsüz ModPOS satırları da bağlanır (writeMatch ile aynı sınır: ay ve şube; başka
+          // aylar ModPOS içe aktarmasında hafızadan bağlanır)
+          const open = await tx
+            .select({ id: s.salesLines.id, posName: s.salesLines.posName })
+            .from(s.salesLines)
+            .where(andWhere(eq(s.salesLines.month, data.month), isNull(s.salesLines.productId), eq(s.salesLines.isService, false), branchWhere(s.salesLines.branchId, scope)));
+          const ids = open.filter((l) => samePosName(l.posName, posName)).map((l) => l.id);
+          if (ids.length) await tx.update(s.salesLines).set({ productId: mine.productId }).where(inArray(s.salesLines.id, ids));
+        })
+        .catch((e: unknown) => {
+          // Ay bu arada kapandıysa ürün açılmış kalır (kendi işleminde), satır bağlanmaz: kişi neyin olduğunu bilsin
+          if (e instanceof UserError) throw new UserError(`${data.name} panelde açıldı; satır bağlanmadı: ${e.message}`);
+          throw e;
+        });
       productId = mine.productId;
     }
     await logActivity(me, "POS eşleştirmesi", `${posName} → ${data.name} (siteden açıldı)${productId ? "" : " · satır bu boya bağlanmadı"} · ${monthLabel(data.month)}`);
@@ -642,7 +655,6 @@ export async function saveLine(input: { id: number | null; month: string; posNam
     const me = await requireAdmin();
     const data = lineSchema.parse(input);
     const month = zMonth.parse(input.month);
-    await assertMonthOpen(month);
     // Ayın tamamı AsilPOS'tansa elle ModPOS satırı sayılmaz (docs/ASILPOS.md › Günlük satış). Satırın şubesine göre
     // (düzeltilen satırın kendi şubesi, yeni satırda formun şubesi): ModPOS'ta kalan şubenin satırı her ay yazılır
     const lineBranch = input.id
@@ -667,15 +679,20 @@ export async function saveLine(input: { id: number | null; month: string; posNam
       // Eşleşmemiş satırın adı düzeltilince hafızadaki eşleşme uygulanır; eşleşmiş satırın seçimi korunur
       const relink = !old.productId && !old.isService && mp && (mp.productId || mp.isService);
       linked = !!relink;
-      await db
-        .update(s.salesLines)
-        .set({ ...data, posName, note, ...(relink ? { productId: mp.productId, isService: mp.isService } : {}) })
-        .where(eq(s.salesLines.id, old.id));
+      await db.transaction(async (tx) => {
+        // Kapalı aya satır yazılmaz (L7); kilit yazımla aynı işlemde. Satır ayını değiştirmez (yalnız kendi ayında düzeltilir)
+        await assertMonthOpen(tx, old.month);
+        await tx
+          .update(s.salesLines)
+          .set({ ...data, posName, note, ...(relink ? { productId: mp.productId, isService: mp.isService } : {}) })
+          .where(eq(s.salesLines.id, old.id));
+      });
     } else {
       const sube = lineBranch!;
-      await ensureMonth(month, sube);
       linked = !!(mp && (mp.productId || mp.isService));
       await db.transaction(async (tx) => {
+        await assertMonthOpen(tx, month);
+        await tx.insert(s.months).values({ month, branchId: sube }).onConflictDoNothing();
         const [{ m, n }] = await tx
           .select({ m: max(s.salesLines.sortOrder), n: sql<number>`count(*)::int` })
           .from(s.salesLines)
@@ -709,9 +726,11 @@ export async function deleteLine(id: number) {
   return attempt(async () => {
     const me = await requireAdmin();
     const lineId = z.number().int().parse(id);
-    const [cur] = await getDb().select({ month: s.salesLines.month }).from(s.salesLines).where(eq(s.salesLines.id, lineId));
-    await assertMonthOpen(cur?.month);
-    const [l] = await getDb().delete(s.salesLines).where(eq(s.salesLines.id, lineId)).returning();
+    const l = await getDb().transaction(async (tx) => {
+      const [cur] = await tx.select({ month: s.salesLines.month }).from(s.salesLines).where(eq(s.salesLines.id, lineId)).for("update");
+      await assertMonthOpen(tx, cur?.month);
+      return (await tx.delete(s.salesLines).where(eq(s.salesLines.id, lineId)).returning())[0];
+    });
     if (l) await logActivity(me, "Satış satırı silindi", `${l.posName} (${monthLabel(l.month)})`);
     refresh();
     return null;
