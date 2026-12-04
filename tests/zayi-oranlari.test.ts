@@ -10,7 +10,7 @@ import { test } from "node:test";
 
 import { resetCheck } from "../scripts/seed";
 import { databaseTarget } from "../src/lib/backup/format";
-import { defaultFireRate, FIRE_DEFAULTS, withFireDefaults } from "../src/lib/fire-defaults";
+import { defaultFireRate, FIRE_DEFAULTS, withFireDefaults } from "../scripts/fire-defaults";
 import { relinkWaste } from "../src/lib/waste";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
@@ -34,7 +34,7 @@ test("kurallar 0012_zayi_oranlari.sql ile aynı: oranlar, kategoriler, sıra", (
   });
 });
 
-test("Excel'in 129 ürününün hepsi oran alır; tatlı %20, çay %40, sandviç %15, öteki atıştırmalık %3", () => {
+test("başlangıç verisinin 129 ürününün hepsi oran alır; tatlı %20, çay %40, sandviç %15, öteki atıştırmalık %3", () => {
   const ds = datasetFromSeed(data);
   const seeded = withFireDefaults(ds.products, ds.categories);
   assert.equal(seeded.length, 129);
@@ -46,7 +46,7 @@ test("Excel'in 129 ürününün hepsi oran alır; tatlı %20, çay %40, sandviç
   assert.equal(rate("Rosbeef Sandviç"), 0.15);
   assert.equal(rate("Koska Fındık"), 0.03);
   for (const p of seeded) assert.equal(p.fireOverride, defaultFireRate(p, cat.get(p.categoryId)), p.name);
-  // Excel'de yazılı oran kalır; kural yoksa genel ayar (null)
+  // Başlangıç verisinde yazılı oran kalır; kural yoksa genel ayar (null)
   assert.equal(withFireDefaults([{ name: "X", categoryId: 1, fireOverride: 0.07 }], [{ id: 1, name: "Tatlılar" }])[0].fireOverride, 0.07);
   assert.equal(defaultFireRate({ name: "Yeni" }, "Bilinmeyen kategori"), null);
 });

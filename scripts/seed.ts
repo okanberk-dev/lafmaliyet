@@ -4,7 +4,7 @@
 //   npm run db:seed                        -> veritabanı boşsa yükler
 //   npm run db:reset [-- --onay=<sunucu>]  -> kullanıcılar hariç verinin çoğunu silip yeniden yükler (README › db:reset)
 // İkisi de hazır kontrol listelerini (Açılış, Kapanış) bir kez ekler; dolu veritabanında da (canlıya ilk çıkış). Ürünler
-// eski tablonun boş bıraktığı zayi oranlarını kategorilerinden alır (src/lib/fire-defaults.ts).
+// eski tablonun boş bıraktığı zayi oranlarını kategorilerinden alır (scripts/fire-defaults.ts).
 //
 // Derleme öncesi hazırlık (scripts/predeploy.ts) da runSeed'i çağırır, ama canlıda, önizlemede ve uzak veritabanında boş
 // veritabanına başlangıç verisini yüklemez (`emptySkip`; scripts/predeploy-guard.ts › emptySeedSkipReason, docs/DEPLOY.md
@@ -23,8 +23,8 @@ import { loadEnvConfig } from "@next/env";
 import { and, count, eq, sql } from "drizzle-orm";
 
 import { backupFileName, backupSummaryText, databaseTarget, databaseUrl } from "../src/lib/backup/format";
-import { normalizePosName } from "../src/lib/calc/engine";
 import { BRANCH_SEED_KEY, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { posMatchKey } from "../src/lib/calc/pos-paste";
 import {
   CHECKLIST_SEED_KEY,
   DEFAULT_CHECKLISTS,
@@ -42,7 +42,7 @@ import {
   type SeedItem,
   type SeedTemplate,
 } from "../src/lib/checklist-seed";
-import { withFireDefaults } from "../src/lib/fire-defaults";
+import { withFireDefaults } from "./fire-defaults";
 import { IMPORT_ACTIVITY_LABEL, IMPORTED_LABEL, IMPORT_AUTHOR_LABEL } from "../src/lib/import-labels";
 import { relinkWaste } from "../src/lib/waste";
 import { hashPassword } from "../src/server/auth/password";
@@ -464,7 +464,7 @@ export async function runSeed({
       const mappings = new Map<string, { productId: number | null; isService: boolean }>();
       for (const l of ds.salesLines) {
         if (l.productId || l.isService) {
-          mappings.set(normalizePosName(l.posName), { productId: l.productId, isService: l.isService });
+          mappings.set(posMatchKey(l.posName), { productId: l.productId, isService: l.isService });
         }
       }
       await tx

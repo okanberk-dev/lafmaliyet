@@ -1,5 +1,5 @@
 // Genel bakış özet kartlarının dökümü (karta dokununca açılan pencere): her döküm kartın rakamını, aynı ay ve aynı
-// hesapla tutar. Excel verisi (bugün = Ekim 2026): Eylül satış raporlu bitmiş ay, Ağustos raporsuz bitmiş ay, Ekim süren ay.
+// hesapla tutar. Başlangıç verisi (bugün = Ekim 2026): Eylül satış raporlu bitmiş ay, Ağustos raporsuz bitmiş ay, Ekim süren ay.
 // Çalıştırma: npx tsx --test tests/genel-bakis-dokum.test.ts
 
 import assert from "node:assert/strict";

@@ -1,6 +1,6 @@
-// Hesaplama motorunun Excel ile birebir aynı sonucu verdiğini doğrular.
-// golden.json, ilk kurulumda Excel'in hesapladığı değerlerden bir kez üretildi (donmuş; çıkarma betiği 26 Kasım 2026'da
-// kaldırıldı). Girdisi başlangıç verisi: tests/fixtures/baslangic/veri.json.
+// Hesaplama motorunun altın değerlerle (tests/golden.json) birebir aynı sonucu verdiğini doğrular.
+// golden.json ilk kurulumda eski tablonun hesapladığı değerlerden bir kez üretildi. Girdisi başlangıç verisi:
+// tests/fixtures/baslangic/veri.json.
 // Çalıştırma: npm test
 
 import assert from "node:assert/strict";
@@ -17,9 +17,9 @@ import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
 const golden = JSON.parse(readFileSync(join(root, "tests/golden.json"), "utf8"));
-// Excel bütün satışa tek KDV oranı uyguluyordu (karaoke dahil %10). Panel hizmet satışını (Satışlar'da HİZMET işaretli
-// satırlar: karaoke odası) kendi oranıyla ayırır (Ayarlar › Hizmet satışı KDV, varsayılan %20). Excel'le birebir
-// karşılaştırma Excel'in varsayımıyla yapılır; ayrımın kendisi en alttaki testte.
+// Eski tablo bütün satışa tek KDV oranı uyguluyordu (karaoke dahil %10). Panel hizmet satışını (Satışlar'da HİZMET işaretli
+// satırlar: karaoke odası) kendi oranıyla ayırır (Ayarlar › Hizmet satışı KDV, varsayılan %20). Altın değerlerle birebir
+// karşılaştırma tek oranlı varsayımla yapılır; ayrımın kendisi en alttaki testte.
 const ds = datasetFromSeed(data);
 const model = createModel({ ...ds, settings: { ...ds.settings, kdvHizmet: ds.settings.kdv } });
 
@@ -42,12 +42,12 @@ function closeGoreli(actual: number | null | undefined, expected: number | null 
   assert.ok(diff <= tol * Math.max(1, Math.abs(e)), `${label}: beklenen ${e}, bulunan ${actual} (fark ${diff})`);
 }
 
-test("129 ürün kartının maliyet, fiyat ve kârı Excel ile aynı", () => {
+test("129 ürün kartının maliyet, fiyat ve kârı altın değerle aynı", () => {
   assert.equal(model.products.length, Object.keys(golden.products).length);
   const sold = model.soldByProduct("2026-09");
   for (const p of model.products) {
     const g = golden.products[p.key];
-    assert.ok(g, `Excel'de yok: ${p.key}`);
+    assert.ok(g, `altın değerde yok: ${p.key}`);
     closePara(p.price, g.price, `${p.key} fiyat`);
     closePara(p.net, g.net, `${p.key} net`);
     closePara(p.commission, g.commission, `${p.key} komisyon`);
@@ -191,7 +191,7 @@ test("Fire ambalaj hariç seçeneği maliyeti düşürür", () => {
   assert.ok(a.cost < b.cost);
 });
 
-test("Hizmet satışı (karaoke) kendi KDV oranıyla: satış raporu ve gelir-gider ayrılır, diğer aylar Excel'le aynı", () => {
+test("Hizmet satışı (karaoke) kendi KDV oranıyla: satış raporu ve gelir-gider ayrılır, diğer aylar altın değerle aynı", () => {
   assert.equal(ds.settings.kdvHizmet, 0.2, "varsayılan %20");
   const split = createModel(ds);
   // Satış raporu: yalnız HİZMET satırlarının neti değişir, malzeme ve komisyon aynı
@@ -200,10 +200,10 @@ test("Hizmet satışı (karaoke) kendi KDV oranıyla: satış raporu ve gelir-gi
   assert.equal(a.services.length, 2);
   closePara(a.serviceRevenue, 1050 + 1000, "Eylül karaoke cirosu (KDV dahil)");
   a.lines.forEach((l, i) => {
-    const excel = b.lines[i];
-    closePara(l.net, l.line.isService ? l.line.revenue / 1.2 : excel.net, `${l.line.posName} net`);
-    closePara(l.cost, excel.cost, `${l.line.posName} maliyet`);
-    closePara(l.commission, excel.commission, `${l.line.posName} komisyon`);
+    const altin = b.lines[i];
+    closePara(l.net, l.line.isService ? l.line.revenue / 1.2 : altin.net, `${l.line.posName} net`);
+    closePara(l.cost, altin.cost, `${l.line.posName} maliyet`);
+    closePara(l.commission, altin.commission, `${l.line.posName} komisyon`);
   });
   closePara(a.net, b.net - 2050 / 1.1 + 2050 / 1.2, "net ciro");
   closePara(a.revenue, b.revenue, "ciro (KDV dahil) değişmez");
@@ -216,14 +216,14 @@ test("Hizmet satışı (karaoke) kendi KDV oranıyla: satış raporu ve gelir-gi
   closePara(pm.profit, model.pnlMonth("2026-09").profit - (2050 / 1.1 - 2050 / 1.2), "kâr karaoke KDV farkı kadar düşer");
   closePara(split.pnlValue(pm, "revenueNet").value, pm.revenueNet, "tablodaki AYLIK CİRO (KDV hariç)");
   assert.match(split.pnlRowDefs(["2026-09"]).find((r) => r.key === "revenueNet")?.hint ?? "", /HİZMET .*%20/);
-  // Satış listesi olmayan aylar (Temmuz, Ağustos, Ekim): bütün ciro %10, Excel'le aynı
+  // Satış listesi olmayan aylar (Temmuz, Ağustos, Ekim): bütün ciro %10, altın değerle aynı
   for (const month of ["2026-07", "2026-08", "2026-10"]) {
     const p = split.pnlMonth(month);
     assert.equal(p.serviceRevenue, 0, month);
     closePara(p.revenueNet, golden.pnl[month].revenueNet, `${month} ciro (KDV hariç)`);
     closePara(p.profit, golden.pnl[month].profit, `${month} kâr/zarar`);
   }
-  // Hizmet oranı satış oranına eşitse Excel'in tek oranlı hesabı
+  // Hizmet oranı satış oranına eşitse eski tablonun tek oranlı hesabı
   const same = createModel({ ...ds, settings: { ...ds.settings, kdvHizmet: 0.1 } });
   closePara(same.pnlMonth("2026-09").revenueNet, golden.pnl["2026-09"].revenueNet, "tek oran");
   // Hizmet payı ay cirosundan büyük olamaz (ciro yanlış girildiyse eksi KDV hariç ciro çıkmasın)

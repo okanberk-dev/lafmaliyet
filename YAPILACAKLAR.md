@@ -15,6 +15,20 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   0.30.1; göç yok): 37 dosyadaki `Math.round(x × 100) / 100` ve yerel `r2` / `round2` kaldırıldı (`cari/balance.ts › round2` artık
   `kurus`'un adı), yasak testinin izin listesinden "PR 11a" satırları çıktı. Fark yalnız yarım kuruş eşitliklerinde (karakterizasyon
   `tests/ex1-pr11-karakterizasyon.test.ts`); ölçüm: canlı kopyanın 2.199 saklı para değerinin hiçbiri eşitlik değil, kapalı ay farkı 0.
+- **EX1 PR 14: Aylık Alımlar iç denetimi onarıldı** (4 Aralık; dal `ex1-pr14-alimlar-denetim`; rakam değişmez, sürüm artmaz): denetim
+  fark satırı yuvarlanmadan önce ham tutarla; motorun mal alımı − mal kategorilerinin faturaları, kalem kalem sınıflandırmanın
+  (`goodsPart`) beklenen farkıyla açıklanmıyorsa Mal maliyeti hücresine not; fark satırının notunda ham tutar.
+- **EX1 PR 6: tek kaynak, bit düzeyinde aynı** (4 Aralık; dal `ex1-pr6-tek-kaynak`; rakam değişmez, sürüm artmaz): birim ekonomi
+  `engine.ts › priceEconomics` (priceProduct, toplu fiyat, şube fiyatı ve asistanın fiyat önizlemesi bunu çağırır), Gelir-gider
+  yıl toplamı `pnlYearValue` + `NO_YEAR_TOTAL` (ekran ve çalışma kitabı aynı işlev), fatura kaynağı `INVOICE_SOURCES` /
+  `ESKI_AKTARIM_KAYNAGI` (şema ve doğrulama enum'ları; göç yok), `safeDiv` → `ratioOrZero`. Eşitlik `tests/ex1-tek-kaynak.test.ts`.
+- **EX1 PR 15: tohum ve uyumluluk kodunun yeri** (4 Aralık; dal `ex1-pr15-tohum-yeri`; sürüm artmaz): `fire-defaults.ts`
+  `src/lib/`'ten `scripts/`'e (yalnız tohum ve testi kullanıyordu); kullanılmayan `normalizePosName` silindi, tohum eşleştirme
+  anahtarını `posMatchKey` ile yazar (yalnız yeni tohumlanan boş veritabanında anahtar biçimi değişir; canlıya etkisi yok).
+- **EX1 PR4: test adları davranışı söyler** (4 Aralık; yalnız test ve belge, sürüm artmaz): test adları ve mesajları eski tablonun hücre
+  adreslerini değil davranışı söyler; başlangıç verisi değişkenleri `baslangic`, `malzemeler`, `model`, `kayit` olur; testlerin her seferinde
+  yeni veri kümesi alması için `baslangicVeriKumesi()` yardımcısı eklendi; `docs/YEDEK.md` § 12'ye "Dışa aktarım sözleşmesi" (sekme sırası,
+  dondurma, yıl sütunu, toplam blokları) yazıldı. Geçen test sayısı değişmedi.
 - **4 Aralık gece birleştirmesi** (sahip: "her şeyi main'e gönder"): kasa #269 K7 (0.19.0) birleşti; kasa #270 (0.19.1), #271 (0.20.0),
   #272 (0.21.0), #273 (0.21.1) ve panel #314 (0.31.0), #315 (0.32.0), #318 (0.32.1), #319 (0.32.2), #320 (0.32.3) main'e uydurulup
   hazırlandı, CI sonrası birleşir (KALANLAR §4.1 madde 1).

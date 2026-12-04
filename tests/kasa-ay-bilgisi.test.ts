@@ -198,7 +198,7 @@ test("resolveMonths: yalnız kasa raporu olan ay da gelir, sıralı", () => {
   assert.equal(months[2].note, null);
 });
 
-test("manualOf: kaynak varsa yalnız elle yazılan; yoksa (Excel verisi) boş olmayan, indirim ve ödenmezde 0 olmayan", () => {
+test("manualOf: kaynak varsa yalnız elle yazılan; yoksa (başlangıç verisi) boş olmayan, indirim ve ödenmezde 0 olmayan", () => {
   const [nov] = tillMonths(november(), "2026-12-01");
   const m = resolveMonth("2026-11", entry("2026-11", { posRevenue: 310_000 }), nov);
   assert.equal(manualOf(m, "posRevenue"), 310_000);
@@ -302,7 +302,7 @@ test("motor: Gelir-gider ciro hücresi kasadan gelen ciroyu hesaplanan gibi taş
   assert.deepEqual(following.pnlValue(following.pnlMonth("2026-11"), "revenue"), { value: 300_000, computed: 300_000, overridden: false });
   const typed = createModel({ ...ds, months: [...ds.months, resolveMonth("2026-11", entry("2026-11", { posRevenue: 310_000 }), till)] });
   assert.deepEqual(typed.pnlValue(typed.pnlMonth("2026-11"), "revenue"), { value: 310_000, computed: 300_000, overridden: true });
-  // Kasa raporu olmayan ay (Excel verisi) bugünkü gibi
+  // Kasa raporu olmayan ay (başlangıç verisi) bugünkü gibi
   const plainModel = createModel(ds);
   assert.deepEqual(plainModel.pnlValue(plainModel.pnlMonth("2026-09"), "revenue"), { value: 429_698, computed: null, overridden: true });
   // Ciro satırının açıklaması kasayı söyler
@@ -312,7 +312,7 @@ test("motor: Gelir-gider ciro hücresi kasadan gelen ciroyu hesaplanan gibi taş
   assert.equal(following.pnlMonth("2026-11").openDays, 30);
 });
 
-test("motor: kasadan gelen ayda kapalı gün kira ve maaşı düşürmez (takvim günü); elle girilen açık gün Excel'deki gibi", () => {
+test("motor: kasadan gelen ayda kapalı gün kira ve maaşı düşürmez (takvim günü); elle girilen açık gün ayın gününe oranla", () => {
   // Kasım'da her gün rapor ama 15 Kasım kapalı (bayram) ve 20 Kasım'ın raporu hiç girilmedi
   const rows = november(["2026-11-20"]).map((r) => (r.date === "2026-11-15" ? { ...r, zTotal: 0, card: 0, mealCard: 0 } : r));
   const [till] = tillMonths(rows, "2026-12-01");
@@ -334,11 +334,11 @@ test("motor: kasadan gelen ayda kapalı gün kira ve maaşı düşürmez (takvim
   assert.equal(mid.openDays, 15);
   assert.equal(mid.prorationDays, 16);
   close(mid.cells.get(`fixed:${rent.id}`)!.value!, (rent.amount * 16) / 30, "kira bugüne kadar");
-  // Açık gün elle yazıldıysa Excel'deki gibi açık gün ÷ ayın günü
+  // Açık gün elle yazıldıysa açık gün ÷ ayın günü
   const typed = createModel({ ...ds, months: [...ds.months, resolveMonth("2026-11", entry("2026-11", { openDays: 25 }), till)] }).pnlMonth("2026-11");
   assert.equal(typed.prorationDays, 25);
   close(typed.cells.get(`fixed:${rent.id}`)!.value!, (rent.amount * 25) / 30, "elle açık gün");
-  // Excel ayları (kasa yok) değişmez
+  // Başlangıç ayları (kasa yok) değişmez
   assert.equal(createModel(ds).pnlMonth("2026-07").prorationDays, createModel(ds).pnlMonth("2026-07").openDays);
 });
 

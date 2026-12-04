@@ -19,7 +19,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const groupsSum = (gs: BreakdownGroup[]) => sum(gs.filter((g) => !g.apart).flatMap((g) => g.rows.map((r) => r.amount)));
 const close = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`);
 
-test("Gelir-gider ciro dökümü: ay ay, kartın rakamını tutar, ay Satışlar'da açılır (Excel verisi)", () => {
+test("Gelir-gider ciro dökümü: ay ay, kartın rakamını tutar, ay Satışlar'da açılır (başlangıç verisi)", () => {
   const model = createModel(base);
   for (const year of [2025, 2026]) {
     const months = yearMonths(year);

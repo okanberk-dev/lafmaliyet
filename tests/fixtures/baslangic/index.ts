@@ -30,6 +30,11 @@ export function readSeedData(root = process.cwd()): SeedData {
   return JSON.parse(readFileSync(join(root, SEED_DATA_FILE), "utf8")) as SeedData;
 }
 
+/** Başlangıç verisinin Dataset'i; her çağrıda YENİ nesne döner (testler veri kümesini değiştirir, paylaşılmaz) */
+export function baslangicVeriKumesi(root = process.cwd()): Dataset {
+  return datasetFromSeed(readSeedData(root));
+}
+
 export interface SeedData {
   meta: { source: string; extractedAt: string; preparedNote: string };
   settings: Record<string, number>;

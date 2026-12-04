@@ -193,7 +193,7 @@ test("sınıflama: sayılan = şubenin o ay aralıktaki satırı; başka şubeni
 // ---------------------------------------------------------------- yemek kartının günü
 
 const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
-const excel: Dataset = datasetFromSeed(data);
+const baslangic: Dataset = datasetFromSeed(data);
 const person = (p: Partial<Staff> & Pick<Staff, "id" | "name" | "netSalary">): Staff => ({ extras: 0, active: true, startMonth: null, endMonth: null, branchId: "marina", ...p });
 const ARDA = person({ id: 7, name: "Arda", netSalary: 35_000, mealCard: true });
 const CENK = person({ id: 12, name: "Cenk", netSalary: 32_000, mealCard: true });
@@ -212,7 +212,7 @@ const decWorked = (patch: (date: string, refs: string[]) => string[] | null = (_
 });
 const nov = { month: "2026-11", openDays: 30, posRevenue: 300_000, discounts: 0, offRevenue: 0, note: null };
 const dec = { month: "2026-12", openDays: 31, posRevenue: 300_000, discounts: 0, offRevenue: 0, note: null };
-const ds = (staff: Staff[], patch: Partial<Dataset> = {}): Dataset => ({ ...excel, currentMonth: "2027-01", months: [...excel.months, nov, dec], staff, ...patch });
+const ds = (staff: Staff[], patch: Partial<Dataset> = {}): Dataset => ({ ...baslangic, currentMonth: "2027-01", months: [...baslangic.months, nov, dec], staff, ...patch });
 
 test("çalışılan gün: ayın her sayılan AsilPOS günü liste taşıyorsa kişinin listede geçtiği gün; değilse null (Ayarlar'daki gün)", () => {
   const w = decWorked();
@@ -293,12 +293,12 @@ test("Gelir-gider: biten ayda AsilPOS günüyle yemek kartı gün oranıyla bir 
   // Süren ay (Aralık'ın 10'u, 10 açık gün): ay bitmedi, yemek kartı Ayarlar'daki günle ve maaş gibi 10/31 oranlanır
   const upTo10 = decWorked();
   upTo10.days = upTo10.days.filter((d) => d.date <= decDay(10));
-  const run = createModel(ds([ARDA], { currentMonth: "2026-12", months: [...excel.months, nov, { ...dec, openDays: 10 }], asilposWorked: upTo10 })).pnlMonth("2026-12");
+  const run = createModel(ds([ARDA], { currentMonth: "2026-12", months: [...baslangic.months, nov, { ...dec, openDays: 10 }], asilposWorked: upTo10 })).pnlMonth("2026-12");
   close(run.cells.get("personnel:meal")!.value!, (8_580 * 10) / 31, "süren ay 330 × 26 × 10/31");
   close(run.cells.get("personnel:net")!.value!, (35_000 * 10) / 31, "maaş gün oranıyla");
   assert.doesNotMatch(run.cells.get("personnel:meal")!.info!, /AsilPOS/);
   // Biten ayda kapalı günler (28 açık gün): AsilPOS'lu kişi oranlanmaz, varsayılanlı kişi oranlanır
-  const mixed = createModel(ds([ARDA, TUZLA], { months: [...excel.months, nov, { ...dec, openDays: 28 }], asilposWorked: decWorked() })).pnlMonth("2026-12");
+  const mixed = createModel(ds([ARDA, TUZLA], { months: [...baslangic.months, nov, { ...dec, openDays: 28 }], asilposWorked: decWorked() })).pnlMonth("2026-12");
   close(mixed.cells.get("personnel:meal")!.value!, 330 * 20 + (8_580 * 28) / 31, "AsilPOS'lu kişi oranlanmaz, varsayılanlı oranlanır");
 });
 
@@ -320,7 +320,7 @@ test("yemek kartı hücresinin notu: AsilPOS'lu ve varsayılanlı kişiler karı
 test("süren ay: aylık / standart rakamlar bugüne kadar gelen AsilPOS günüyle küçülmez (yemek kartı ay bitene dek 330 × 26)", () => {
   const two = decWorked();
   two.days = two.days.filter((d) => d.date <= decDay(2)).map((d) => ({ ...d, refs: ["s:7", "s:12"] }));
-  const base = { currentMonth: "2026-12", months: [...excel.months, nov, { ...dec, openDays: 2 }] };
+  const base = { currentMonth: "2026-12", months: [...baslangic.months, nov, { ...dec, openDays: 2 }] };
   const without = createModel(ds([ARDA, CENK], base));
   const withDays = createModel(ds([ARDA, CENK], { ...base, asilposWorked: two }));
   close(withDays.fixedStandardTotal, without.fixedStandardTotal, "standart sabit gider aynı");
