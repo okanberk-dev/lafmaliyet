@@ -1,6 +1,6 @@
 import "server-only";
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
@@ -11,7 +11,7 @@ import { entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
 import { logActivity } from "@/server/actions/log";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { entryLogText, writeStockEntries } from "@/server/stok-girisi";
+import { entryLogText, stockEntryRepeated, writeStockEntries } from "@/server/stok-girisi";
 
 import type { EndpointResult } from "./ingest";
 
@@ -24,7 +24,7 @@ export const stokGirisLimiter = createLimiter(POS_STOK_GIRIS_RATE);
 
 /**
  * GET /api/panel/pos/stok/malzemeler: şubenin seçebileceği etkin malzemeler `{ version, now, items: [{ id, name, category,
- * units: [{ unit, factor }] }] }` (fiyat ve tutar yok). Anahtar yok 503, imza 401, şube anahtarınki değilse 409
+ * units: [{ unit, factor }] }], faturali }` (fiyat ve tutar yok; `faturali`: şubeye son 62 günde fatura geldi). Anahtar yok 503, imza 401, şube anahtarınki değilse 409
  */
 export async function servePosStockIngredients(
   db: DB,
@@ -42,7 +42,13 @@ export async function servePosStockIngredients(
     .where(eq(s.ingredients.active, true))
     .orderBy(asc(s.ingredients.name));
   const items = rows.map((r) => ({ id: r.id, name: r.name, category: r.category ?? "", units: entryUnits(r) }));
-  return { status: 200, body: { version: ASILPOS_VERSION, now: now.toISOString(), items } };
+  // Şubeye son 62 günde fatura geldiyse kasa, panelin formu gibi "faturalı mal burada yeniden girilmez" uyarısını gösterir
+  const [inv] = await db
+    .select({ id: s.invoices.id })
+    .from(s.invoices)
+    .where(and(eq(s.invoices.branchId, input.branchId), gte(s.invoices.date, addDays(businessDate(now), -62))))
+    .limit(1);
+  return { status: 200, body: { version: ASILPOS_VERSION, now: now.toISOString(), faturali: !!inv, items } };
 }
 
 export interface StokGirisResult extends EndpointResult {
@@ -76,6 +82,10 @@ export async function receivePosStockEntry(
     return fail(400, { error: "invalid", field: parsed.field }, branchId);
   }
   const d = parsed.data;
+  const db = deps.db ?? getDb();
+  const clientKey = `kasa:${branchId}:${d.anahtar}`;
+  // Tekrar her denetimden önce: dünkü isteğin bugünkü yeniden denemesi de "tekrar" alır, gün kuralına takılmaz
+  if (await stockEntryRepeated(db, clientKey)) return { status: 200, body: { ok: true, kayit: d.kalemler.length, tekrar: true }, headers: {}, branchId };
   const today = businessDate(now);
   if (!posDayAccepted(d.gun, today, addDays(today, -1))) return fail(400, { error: "invalid", field: "gun" }, branchId);
   const who = d.kisi ? `Kasa · ${d.kisi}` : "Kasa";
@@ -86,11 +96,11 @@ export async function receivePosStockEntry(
     lines: d.kalemler.map((k) => ({ ingredientId: k.malzeme, qty: k.miktar, unit: k.birim, factor: k.carpan, amount: null })),
     supplier: d.tedarikci ?? null,
     note: d.not ?? null,
-    clientKey: `kasa:${branchId}:${d.anahtar}`,
+    clientKey,
     source: "kasa",
     createdBy: null,
     createdByName: who,
-    db: deps.db ?? getDb(),
+    db,
   });
   if (!out.ok) return fail(400, { error: "invalid", field: out.field }, branchId);
   if (!out.repeated) await logActivity({ name: who }, STOCK_ENTRY_LABEL.giris, entryLogText(d.gun, out.names, d.not ?? null), { branchId });

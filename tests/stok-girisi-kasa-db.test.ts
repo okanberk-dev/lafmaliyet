@@ -27,6 +27,7 @@ describe("kasadan mal girişi: imzalı uçlar", { skip: !SERVER_URL && "STOK_DEF
   let db: DB;
   let ep: typeof import("../src/server/asilpos/stok-girisi");
   let coffee = 0;
+  let syrup = 0;
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -53,7 +54,7 @@ describe("kasadan mal girişi: imzalı uçlar", { skip: !SERVER_URL && "STOK_DEF
       .insert(s.ingredients)
       .values({ name: "Espresso çekirdeği", category: "Kahve", unit: "gr", packagePrice: 500, packageSize: 1000, priceSource: "manual", countUnit: "KG" })
       .returning({ id: s.ingredients.id });
-    await db.insert(s.ingredients).values({ name: "Eski şurup", category: "Şurup", unit: "ml", packagePrice: 100, packageSize: 700, active: false });
+    [{ id: syrup }] = await db.insert(s.ingredients).values({ name: "Eski şurup", category: "Şurup", unit: "ml", packagePrice: 100, packageSize: 700, active: false }).returning({ id: s.ingredients.id });
     await db.insert(s.stockLedgerPeriods).values({ branchId: "marina", openingCountMonth: "2026-11", startsOn: "2026-12-01", status: "acik", createdBy: "test" });
     ep = await import("../src/server/asilpos/stok-girisi");
   });
@@ -83,6 +84,7 @@ describe("kasadan mal girişi: imzalı uçlar", { skip: !SERVER_URL && "STOK_DEF
     const items = (r.body as { items: Record<string, unknown>[] }).items;
     assert.deepEqual(items, [{ id: coffee, name: "Espresso çekirdeği", category: "Kahve", units: [{ unit: "KG", factor: 1000 }, { unit: "gr", factor: 1 }] }]);
     assert.ok(!JSON.stringify(r.body).match(/price|fiyat|amount|tutar/i), "fiyat yok");
+    assert.equal((r.body as { faturali: boolean }).faturali, false, "şubeye fatura gelmedi");
     assert.equal((await ep.servePosStockIngredients(db, call("GET", url, "", { sign: false }))).status, 401);
     const other = new URL(`${BASE}/malzemeler?sube=tuzla`);
     assert.equal((await ep.servePosStockIngredients(db, call("GET", other))).status, 409);
@@ -111,5 +113,15 @@ describe("kasadan mal girişi: imzalı uçlar", { skip: !SERVER_URL && "STOK_DEF
       { action: "Mal girişi", user: "Kasa · Ayşe", branchId: "marina" },
       { action: "Mal girişi", user: "Kasa · Ayşe", branchId: "marina" },
     ]);
+  });
+
+  test("tekrar her denetimden önce: dünkü kabulün sonraki gün yeniden denemesi 200 tekrar; pasif malzeme ve boş metin", async () => {
+    // kasa-kayit-0001 8 Aralık'ta yazıldı; aynı anahtar artık kabul edilmeyen bir günle gelse de "tekrar" (400 değil)
+    const retry = await post(entry({ gun: "2026-12-06", kalemler: [{ malzeme: coffee, miktar: 2, birim: "gr", carpan: 1 }, { malzeme: syrup, miktar: 1, birim: "ml", carpan: 1 }] }));
+    assert.deepEqual([retry.status, retry.body], [200, { ok: true, kayit: 2, tekrar: true }]);
+    assert.deepEqual((await post(entry({ anahtar: "kasa-kayit-0010", kalemler: [{ malzeme: syrup, miktar: 1, birim: "ml", carpan: 1 }] }))).body, { error: "invalid", field: "malzeme" }, "pasif malzeme");
+    assert.equal((await post(entry({ anahtar: "kasa-kayit-0011", tedarikci: "  ", not: "", kisi: "" }))).status, 200);
+    const [row] = await db.select().from(s.stockEntries).where(eq(s.stockEntries.clientKey, "kasa:marina:kasa-kayit-0011:0"));
+    assert.deepEqual([row.supplier, row.note, row.createdByName], [null, null, "Kasa"]);
   });
 });

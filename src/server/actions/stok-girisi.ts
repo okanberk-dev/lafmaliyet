@@ -53,6 +53,8 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
     const date = admin ? d.date : today;
     if (date > today) throw new UserError("İleri tarihe giriş yazılmaz");
     if (date < addDays(today, -ADMIN_BACK_DAYS)) throw new UserError(`En çok ${ADMIN_BACK_DAYS} gün geriye yazılır`);
+    // "kasa:" öneki kasanın anahtarlarına ayrılmıştır (kasa:<şube>:<anahtar>): panel onu taklit edemez
+    if (d.clientKey?.startsWith("kasa:")) throw new UserError("Geçersiz form anahtarı; sayfayı yenileyin");
     const branchId = await formBranch(raw, "count");
     const out = await writeStockEntries({
       branchId,

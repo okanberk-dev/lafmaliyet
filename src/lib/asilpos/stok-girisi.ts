@@ -30,12 +30,12 @@ export const posStokGirisSchema = z
     sube: z.string().min(1).max(40),
     gun: z.string().regex(DAY),
     kalemler: z.array(lineSchema).min(1).max(STOCK_ENTRY_MAX_LINES),
-    tedarikci: z.string().trim().max(120).nullish(),
-    not: z.string().trim().max(300).nullish(),
+    tedarikci: z.string().trim().max(120).nullish().transform((v) => v || null),
+    not: z.string().trim().max(300).nullish().transform((v) => v || null),
     /** Kasanın kaydının kimliği: aynı kaydın ikinci gönderimi ikinci kayıt açmaz */
     anahtar: z.string().min(8).max(80),
     /** Girişi yapan personelin görünen adı (işlem geçmişi için); isteğe bağlı */
-    kisi: z.string().trim().max(60).nullish(),
+    kisi: z.string().trim().max(60).nullish().transform((v) => v || null),
   })
   .strict();
 
