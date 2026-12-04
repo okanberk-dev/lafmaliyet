@@ -11,6 +11,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **L6-b: CI'da personel sızıntı taraması** (4 Aralık; dal `l6b-sizinti-ci`, #342'nin üstünde; sürüm artmaz): "Tip · Lint · Test · Derleme"
+  işine derlemeden sonra "Personel sızıntı taraması" adımı. `scripts/ci/personel-sizinti-ci.ts` aynı Postgres'te geçici `sizinti`
+  veritabanını kurar (migration'lar, başlangıç verisi), personel hesabı ve imzalı oturum çerezi üretir, derlemeyi `next start` ile ayrı
+  kapıda açar ve `scripts/personel-sizinti.ts › scanStaffLeaks` ile tarar (personel ekranlarının HTML ve RSC yükü, yönetici ekranlarının
+  Bugün'e dönmesi, kaldırılan ekranlar, `/api/canli`). Kaynak testi `tests/ci-saglik.test.ts`. Başlangıç verisinde kasa raporu, istek ve
+  zayi yok: o ekranların dolu hâli için elle tarama (canlı / önizleme) yine anlamlı.
 - **L7 ve L5 küçükleri** (4 Aralık; dal `l7-l5-kucukler`, #340'ın üstünde; sürüm 0.37.2; göç yok): kapalı ay kilidi
   (`assertMonthOpen(tx, …)`) yazımın kendi işleminde, `donem.kapali` danışma kilidiyle (yazım paylaşımlı, kapatma/açma/karar özel;
   yarış testi `tests/donem-kapanisi-genis-db.test.ts`); kasa çekirdekleri panel işlemiyle de çağrılabilir (iç işlem). Personelin Kasa

@@ -9,6 +9,13 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## L6-b (4 Aralık 2026): CI'da personel sızıntı taraması (dal l6b-sizinti-ci)
+
+#342'nin (l7-l5-kucukler) dalından; sürüm artmaz. CI'da `next build`'den sonra `npx tsx scripts/ci/personel-sizinti-ci.ts`
+(`SIZINTI_DATABASE_URL=postgres://ci:ci@localhost:5432/sizinti`): veritabanı silinip açılır (yalnız localhost), `runMigrations` +
+`runSeed`, `users`'a personel, `signSession` ile `__Host-laf_session` (ve öneksiz) çerez, `next start -p 3199` (NODE_ENV production,
+yalnız geçici veritabanı), `/api/health` beklenir (90 sn), `scanStaffLeaks`; sorun varsa 1. Elle tarama betiği değişmedi.
+
 ## L7 ve L5 küçükleri (4 Aralık 2026; dal l7-l5-kucukler)
 
 #340'ın (ai1-ozet-kucukler) dalından. `src/server/closed-period.ts`: `assertMonthOpen(tx, ay)` artık işlem ister; önce
