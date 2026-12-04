@@ -78,7 +78,7 @@ kayıtları değiştirilemez. Değiştirmek için Ayarlar › Dönem kapanışı
   temizlenmesi.
 - **Kapalı gün:** "Kafe kapalıydı" işareti, personelin bildirimi ve bildirimin onayı.
 
-**Kasanın gün paketi kabul edilir:** AsilPOS'un imzalı gün sonu ucu (`/api/pos/gun`) ve ModPOS çekimi bu kilide bağlı değildir;
+**Kasanın gün paketi kabul edilir:** AsilPOS'un imzalı gün sonu ucu (`/api/pos/gun`) ve eski kasa döneminin çekimi bu kilide bağlı değildir;
 kasa kapalı aya düşen günü yine gönderir ve panel kaydeder (eski sürüm kasalar da kopmaz). Kodda tek yardımcı:
 `src/server/closed-period.ts › assertMonthOpen`; test `tests/donem-kapanisi-genis-db.test.ts`.
 
