@@ -14,7 +14,7 @@ import { layerText } from "../../../lib/calc/fifo";
 import { aySonuOf, type AySonu } from "../../../lib/calc/ay-sonu";
 import { AY_SONU_STAT_INFO, aySonuHeader, aySonuNotes, roundTl } from "../../../lib/calc/ay-sonu-text";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "../../../lib/calc/break-even-label";
-import { consistency, dashboard, missingRevenueText, openBalance, resolveCurrentMonth, soldWithOnline, stockVatSummary, yearTotals } from "../../../lib/calc/insights";
+import { consistency, COST_INCOMPLETE_TEXT, dashboard, missingRevenueText, openBalance, resolveCurrentMonth, soldWithOnline, stockVatSummary, yearTotals } from "../../../lib/calc/insights";
 import type { FixedPeriod, MonthField, MonthRange } from "../../../lib/calc/types";
 import { MONTH_FIELDS } from "../../../lib/cash-month";
 import { businessDate } from "../../../lib/cash-report";
@@ -1278,7 +1278,7 @@ function addSales(wb: ExcelJS.Workbook, model: Model, month: string) {
     ["Ciro dışı (ödenmez / ikram)", info?.offRevenue ?? null, MONEY0, "Malzemesi harcanan ama geliri olmayan siparişler."],
     ["Yönetici indirimleri", info?.discounts ?? null, MONEY0, "Ürün listesi indirim öncesi fiyatlardır; Özet bu tutarı cirodan düşer."],
     ["Açık gün", info?.openDays ?? null, "0"],
-    ["Eşleşen ürünlerin ortalama maliyet oranı", sales.lines.length ? sales.avgCostRatio : null, PCT, "Reçetesi olan ürünlerin toplam maliyeti ÷ net cirosu. Eşleşmeyen satırlara ve reçetesi boş ürünlere bu oran uygulanır."],
+    ["Eşleşen ürünlerin ortalama maliyet oranı", sales.lines.length ? sales.avgCostRatio : null, PCT, sales.costIncomplete ? `MALİYET EKSİK. ${COST_INCOMPLETE_TEXT}` : "Reçetesi olan ürünlerin toplam maliyeti ÷ net cirosu. Eşleşmeyen satırlara ve reçetesi boş ürünlere bu oran uygulanır."],
     ["Liste – indirim – POS cirosu (fark)", c.sales.diff, MONEY0, "Satış listesi toplamı − yönetici indirimleri − POS cirosu. 1.000 ₺'nin altı tutarlı sayılır."],
   ];
   for (const [k, v, fmt, note] of summary) {

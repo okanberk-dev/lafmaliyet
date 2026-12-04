@@ -736,6 +736,12 @@ export interface MonthSales {
   matchedCost: number;
   /** matchedCost ÷ matchedNet: eşleşmeyen, reçetesi boş ve online tahmini satırlara uygulanır */
   avgCostRatio: number;
+  /**
+   * Maliyet eksik (EX1 PR 13): ayda reçeteli ürüne bağlı satış yok (`matchedNet` 0) ama maliyeti ortalama oranla tahmin
+   * edilen satır var (eşleşmeyen, eski ürün, reçetesi boş): oran 0 olduğu için o satırların maliyeti 0 sayıldı. Rakam
+   * değişmez (başka aydan oran tahmini yapılmaz); Satışlar, Genel bakış uyarısı ve dışa aktarım bunu söyler
+   */
+  costIncomplete: boolean;
   /** Ürüne ve HİZMET'e bağlı olmayan satırlar; "eski ürün" bırakılanlar (legacy) burada yok */
   unmatched: SalesLineCalc[];
   /** "Eski ürün" bırakılan satırlar (SalesLineCalc.legacy); eşleşmeyen sayısına girmez, maliyetleri ortalama oranla tahmini */
@@ -2007,6 +2013,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
       matchedNet,
       matchedCost,
       avgCostRatio,
+      costIncomplete: !(matchedNet > 0) && lines.some((l) => !l.line.isService && l.unitCost === null && l.net > 0),
       unmatched: lines.filter((l) => !l.matched && !l.line.isService && !l.legacy),
       legacy: lines.filter((l) => l.legacy),
       noRecipe: lines.filter((l) => l.noRecipe),

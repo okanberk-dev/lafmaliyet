@@ -9,6 +9,12 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## EX1 PR 13 (4 Aralık 2026): maliyet eksik bayrağı (dal ex1-pr13-maliyet-eksik)
+
+Plan `ex1-plan.md` §3 PR 13. Bayrak `!(matchedNet > 0)` ve maliyeti ortalama oranla tahmin edilen (birim maliyeti yok, hizmet
+değil, net > 0) satır varken; satışsız ayda yok. Metin tek yerde (`insights.ts › COST_INCOMPLETE_TITLE / TEXT`). Test
+`tests/ex1-maliyet-eksik.test.ts` (başlangıç verisinin Eylül'ü Ekim'e kopyalanır, Eylül ürünsüzleştirilir).
+
 ## EL1 PEL-5 (3 Aralık 2026): telaffuz sözlüğü, maliyet ayrıntısı, saklama, aydınlatma metni, kurulum betiği (dal el1-pel5-telaffuz)
 
 Plan §7, §8, §10 madde 5; sözleşme [docs/ASISTAN-SES.md](../ASISTAN-SES.md) › Telaffuz sözlüğü, Saklama, Aydınlatma metni,
