@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
+import { moneyLines, signedTL } from "@/lib/assistant/op-contract";
 import { cardExpired, isSettled, OP_EFFECTS, OP_STATUS_LABEL, type OpCardState, type OpOutcome, type OpStatus } from "@/lib/assistant/ops";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ const TONE: Partial<Record<OpStatus, NoticeTone>> = { done: "good", failed: "bad
 
 export function OpCardView({ state, onChange }: { state: OpCardState; onChange: (next: OpCardState) => void }) {
   const { card, status } = state;
+  const money = moneyLines(card.money);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<"confirm" | "cancel" | "undo" | null>(null);
 
@@ -143,6 +145,21 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
           </div>
         ))}
       </dl>
+
+      {money.length ? (
+        <div className="mt-3 rounded-lg bg-panel px-2.5 py-1.5">
+          <p className="text-[12.5px] font-medium leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">Para etkisi</p>
+          <dl className="mt-1 space-y-1">
+            {money.map((m, i) => (
+              <div key={i} className="flex items-baseline justify-between gap-3">
+                <dt className="min-w-0 break-words text-ink-mute">{m.label}</dt>
+                {/* Renk yok: eksi her zaman kötü değil (borç azalır), artı her zaman iyi değil (gider artar) */}
+                <dd className="shrink-0 font-medium text-ink tabular-nums">{signedTL(m.delta)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
 
       {card.effects.length ? (
         <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Dış etkiler">

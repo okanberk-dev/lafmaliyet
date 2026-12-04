@@ -10,6 +10,7 @@
 import { z } from "zod";
 
 import { guideLink, guidesFor, searchGuides } from "@/lib/assistant/guides";
+import { moneyLines, signedTL } from "@/lib/assistant/op-contract";
 import type { OpCard } from "@/lib/assistant/ops";
 import { OP_INPUTS, OP_SPECS, OP_TAIL, type OpName } from "@/lib/assistant/op-specs";
 import { lineText } from "@/lib/assistant/ops";
@@ -47,6 +48,8 @@ function cardResult(card: OpCard): Record<string, unknown> {
     durum: "onay bekliyor; henüz hiçbir şey değişmedi",
     ozet: card.title,
     satirlar: card.lines.map((l) => `${l.label}: ${lineText(l)}`),
+    // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
+    ...(moneyLines(card.money).length ? { paraEtkisi: moneyLines(card.money).map((m) => `${m.label}: ${signedTL(m.delta)}`) } : {}),
     sube: card.branch,
     gecerlilik: "10 dakika",
   };
