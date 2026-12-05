@@ -4,9 +4,18 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.53.1 (5 Aralık 2026)
+## 0.54.1 (5 Aralık 2026)
 
-- Panelde yalnız açılmış bir ürün sitedeki ürüne bağlanırken Marina'nın o üründeki kendi fiyatı artık korunuyor; önceden bağlanınca Marina Tuzla'nın fiyatına düşüyordu. Marina'nın fiyatı sitede yazılamazsa ürün bağlanmaz, ileti nedenini ve ne yapılacağını söyler; hiçbir fiyat değişmez. Tuzla'nın fiyatı bu işlemle değişmez.
+- Panelde yalnız açılmış bir ürün sitedeki ürüne bağlanırken Marina'nın o üründeki kendi fiyatı artık korunuyor; önceden bağlanınca Marina Tuzla'nın fiyatına düşüyordu. Ürün Marina'nın menüsünden çıkarılmış olsa da (ya da bağlantısı daha önce kaldırılmış olsa da) sitedeki ürün Marina'da satılıyorsa Marina menüye kendi fiyatıyla döner. Marina'nın fiyatı sitede yazılamazsa ürün bağlanmaz, ileti hangi ürün olduğunu, nedenini ve ne yapılacağını söyler; hiçbir fiyat değişmez. Tuzla'da ise eskisi gibi bağlanınca sitedeki fiyat geçerli olur.
+
+## 0.54.0 (5 Aralık 2026)
+
+**Mühürlenmiş stok dönemi korunur**
+- Yönetici, sayımı bir şubenin mühürlenmiş stok dönemini kapatan ayı Stok sayımı'nda açınca bunu söyleyen bir uyarı görür: orada yapılan düzeltme stok defterine kendiliğinden geçmez.
+- Bir ayın sayımı herhangi bir şubede mühürlendiyse personel o aya sayım listesine yeni kalem ekleyemez, sonraki bir aydan listede olan kalemi de o aya alamaz; mal "Listede olmayanlar"a yazılır. Listede zaten olan bir adı yazan "zaten sayım listesinde" iletisini görür. Yönetici ekleyebilir; eklenen kalemin mühürlü döneme kendiliğinden geçmediği ve kalem sayılana dek o şubenin o ayki sayımının eksik görüneceği uyarısı çıkar.
+- Stok defteri başka bir kayıt yazarken (ör. dönem mühürlenirken ya da mal girişi kaydedilirken) sayım kaydı birkaç saniye bekler; olmazsa yarım bir şey yazılmaz ve birkaç saniye sonra yeniden kaydetmeniz istenir. Dönem mühürlenirken sayım kaydedilirse dönem mühürlenmez, yeniden denemeniz istenir: mühür eski sayımla yazılmaz.
+- Mühürlenmiş dönemin hareketleri, özeti ve kesinleşmiş açılışı veritabanında da korunur; değiştirilemez, silinemez, boşaltılamaz.
+- Mühür veritabanında yazılamazsa "Dönemi mühürle" ve sabah işinin uyarısı (zil ve e-posta) kısa bir satırla "Stok mührü yazılamadı" der; ayrıntı yalnız sunucu kaydındadır.
 
 ## 0.53.0 (5 Aralık 2026)
 

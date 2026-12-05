@@ -2,8 +2,20 @@ import "server-only";
 
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 
-import { sealedPeriodOn, sealedTransferIssue, sealedWriteIssue, STAFF_SEALED_COUNT_MESSAGE } from "@/lib/stok-defteri/muhur";
+import {
+  adminSealedListNote,
+  COUNT_LEDGER_BUSY_TEXT,
+  sealedPeriodOn,
+  sealEndsOn,
+  sealedTransferIssue,
+  sealedWriteIssue,
+  STAFF_SEALED_COUNT_MESSAGE,
+  staffSealedListIssue,
+  type SealedSpan,
+} from "@/lib/stok-defteri/muhur";
+import { isLockTimeout } from "@/server/closed-period";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { UserError } from "@/server/user-error";
 
 /**
  * Sürekli stok defterinin kilidi ve mühürlü dönemin kapısı (ST1-6 dilim 2a; tasarım docs/planlar/surekli-stok.md §9.3,
@@ -17,6 +29,10 @@ import { getDb, schema as s, type DB } from "@/server/db";
  *   reddedilir: mühürlü dönem donmuştur. Denetim yazımla aynı işlemde ve kilidin içinde yeniden yapılır.
  * - **Personelin sayımı:** şubenin mühürlü bir dönemini kapatan ayın sayımını personel değiştiremez (§10.1; yönetici değiştirir,
  *   "Sayım mühürden sonra değişti" dilim 6-3).
+ * - **Sayım yazımı (dilim 6-3a):** sayım, ek kalem ve listeye ekleme aynı anahtarın PAYLAŞIMLI biçimini alır
+ *   (`lockLedgerForCount`): iki kişinin aynı şubedeki sayımı birbirini beklemez, mühür (özel biçim) ise açık sayım yazımlarının
+ *   bitmesini bekler; mührün yazım kısmı sürerken gelen sayım kaydı en çok COUNT_LOCK_WAIT_MS bekler, süre dolarsa hiçbir şey
+ *   yazmadan "yeniden kaydedin" der. Mühür hesaptan önce ve kilidin içinde sayımın damgasına (`countStamp`) bakar.
  */
 
 /** Şubenin defter kilidi (işlem bitince bırakılır) */
@@ -31,7 +47,45 @@ export async function lockLedgerBranches(tx: Pick<DB, "execute">, branchIds: rea
   for (const id of [...new Set(branchIds)].sort()) await tx.execute(ledgerBranchLock(id));
 }
 
+/**
+ * Sayım yazımının defter kilidi beklemesi (ms). Kilidi özel biçimde tutanlar kısa yazımlardır (mührün yalnız yazım kısmı, mal
+ * girişi, transfer); mühürle aynı süre (src/server/stok-defteri-muhur.ts LEDGER_LOCK_WAIT_MS, Dönem kapanışı 5 sn)
+ */
+export const COUNT_LOCK_WAIT_MS = 5_000;
+
+/** Şubenin defter kilidinin paylaşımlı biçimi (sayım yazımı; işlem bitince bırakılır) */
+export const ledgerBranchSharedLock = (branchId: string) => sql`select pg_advisory_xact_lock_shared(hashtext(${`stok-defteri:${branchId}`}))`;
+
+/**
+ * Sayım yazımının başında (işlemin İLK ifadesi; sonra kapalı ay ve mühür denetimi): şubelerin defter kilitlerinin paylaşımlı
+ * biçimi, kimlik sırasıyla. Bekleme en çok `waitMs`; süre dolarsa işlem geri alınır (henüz hiçbir şey yazılmadı) ve
+ * UserError(COUNT_LEDGER_BUSY_TEXT). Kilit alınınca işlemin bekleme sınırı varsayılana döner: sayım yazımının sonraki satır
+ * kilitleri (aynı kalemi aynı anda kaydeden iki kişi) bugünkü gibi davranır.
+ *
+ * Neden paylaşımlı: ay sonu sayımı iki şubede telefondan, aynı şubede birkaç kişiyle yapılır; özel kilit onları sıraya
+ * dizerdi. Paylaşımlı kilit yalnız özel tutanla (mühür, mal girişi, transfer, başlat / durdur) çakışır. Postgres'te sırada
+ * bekleyen özel istek yeni paylaşımlı istekleri de arkasına alır: mühür beklerken gelen sayım kaydı mühürden sonra yazılır
+ */
+export async function lockLedgerForCount(tx: Pick<DB, "execute">, branchIds: readonly string[], waitMs: number = COUNT_LOCK_WAIT_MS): Promise<void> {
+  const ids = [...new Set(branchIds)].sort();
+  if (!ids.length) return;
+  await tx.execute(sql.raw(`set local lock_timeout = '${Math.max(1, Math.round(waitMs))}ms'`));
+  try {
+    for (const id of ids) await tx.execute(ledgerBranchSharedLock(id));
+  } catch (e) {
+    if (isLockTimeout(e)) throw new UserError(COUNT_LEDGER_BUSY_TEXT);
+    throw e;
+  }
+  await tx.execute(sql`set local lock_timeout to default`);
+}
+
 type Reader = Pick<DB, "select">;
+
+/** Defteri açılmış (en az bir dönemi olan) şubeler, kimlik sırasıyla: listeye ekleme hepsinin sayım kilidini alır (liste ortak) */
+export async function ledgerBranchIds(db: Reader): Promise<string[]> {
+  const rows = await db.select({ id: s.stockLedgerPeriods.branchId }).from(s.stockLedgerPeriods).groupBy(s.stockLedgerPeriods.branchId);
+  return rows.map((r) => r.id).sort();
+}
 
 /**
  * Tarihlerden biri şubesinin mühürlü döneminde mi: ilkinin ret iletisi (şubenin adıyla), yoksa null. `action`: yazım ya da
@@ -80,6 +134,34 @@ export async function sealedCountMonths(branchId: string, db: Reader = getDb()):
   return rows.map((r) => r.month).filter((m): m is string => m !== null);
 }
 
+/** Ayın sayımı hangi şubelerin mühürlü bir dönemini kapatıyor: şube, adı ve dönemin günleri (şube kimliği sırasıyla) */
+export async function sealedClosingsOf(db: Reader, month: string): Promise<{ branchId: string; name: string; span: SealedSpan }[]> {
+  const p = s.stockLedgerPeriods;
+  const rows = await db
+    .select({ branchId: p.branchId, name: s.branches.name, startsOn: p.startsOn })
+    .from(p)
+    .innerJoin(s.branches, eq(s.branches.id, p.branchId))
+    .where(and(eq(p.status, "muhurlu"), eq(p.closingCountMonth, month)));
+  return rows
+    .map((r) => ({ branchId: r.branchId, name: r.name, span: { startsOn: r.startsOn, endsOn: sealEndsOn(month) } }))
+    .sort((a, b) => (a.branchId < b.branchId ? -1 : a.branchId > b.branchId ? 1 : 0));
+}
+
+/**
+ * Listeye ekleme (sayım listesi şubelerde ortak; açık soru 1, karar b): ay HERHANGİ bir şubenin mühürlü dönemini kapatıyorsa
+ * personel ekleyemez (`issue`; kendi şubesi mühürlüyse STAFF_SEALED_COUNT_MESSAGE, başka şube mühürlüyse
+ * staffSealedListIssue), yönetici ekler ve yanıtta uyarı görür (`note`). İkisi de yoksa null'lar. Sayım kilidinin içinde
+ * çağrılır (createCountItem)
+ */
+export async function sealedListCheck(db: Reader, role: string, month: string, branchId: string): Promise<{ issue: string | null; note: string | null }> {
+  const sealed = await sealedClosingsOf(db, month);
+  if (!sealed.length) return { issue: null, note: null };
+  const names = sealed.map((x) => x.name);
+  if (role === "admin") return { issue: null, note: adminSealedListNote(month, names) };
+  if (sealed.some((x) => x.branchId === branchId)) return { issue: STAFF_SEALED_COUNT_MESSAGE, note: null };
+  return { issue: staffSealedListIssue(month, names), note: null };
+}
+
 /**
  * Personel bu şubenin bu ayının sayımını (sayım, ek kalemler, listeye ekleme) değiştirebilir mi: ay şubenin mühürlü bir
  * dönemini kapatıyorsa hayır (yönetici elle mühürlediyse pencere 10'una dek açık olsa da kapanır; §10.1). Yöneticiye her zaman
@@ -88,6 +170,27 @@ export async function sealedCountMonths(branchId: string, db: Reader = getDb()):
 export async function staffSealedCountIssue(db: Reader, role: string, month: string, branchId: string): Promise<string | null> {
   if (role === "admin") return null;
   return (await sealedCountMonths(branchId, db)).includes(month) ? STAFF_SEALED_COUNT_MESSAGE : null;
+}
+
+/**
+ * Şubenin sayımının damgası, `through` ayına kadar (dahil) bütün aylar: sayım satırları (malzeme, miktar, çarpan), Listede
+ * olmayanlar (ad, birim, miktar, fiyat) ve listeyi belirleyen `count_from` (liste işletmede ortak; listeye ekleme geçmiş aya
+ * kalem açar). Ay sonu tablosunun FIFO katmanları önceki sayımlara dayandığı için yalnız kapatan ay değil, öncekiler de
+ * girer. Aynı değeri yeniden kaydetmek (kişi, zaman) damgayı değiştirmez. Mühür (ve açılış dondurma) hesaptan önce ve
+ * kilidin içinde bakar; değiştiyse yazmaz (hesap eski sayımla yapıldı, geçici)
+ */
+export async function countStamp(db: Pick<DB, "execute">, branchId: string, through: string): Promise<string> {
+  const rows = (await db.execute(sql`
+    select
+      (select md5(coalesce(string_agg(c.month || '|' || c.ingredient_id || '|' || c.qty::text || '|' || coalesce(c.factor::text, ''), ',' order by c.month, c.ingredient_id), ''))
+         from ${s.stockCounts} c where c.branch_id = ${branchId} and c.month <= ${through}) as counts,
+      (select md5(coalesce(string_agg(e.month || '|' || e.id || '|' || e.name || '|' || e.unit || '|' || e.qty::text || '|' || e.unit_price::text, ',' order by e.month, e.id), ''))
+         from ${s.stockExtras} e where e.branch_id = ${branchId} and e.month <= ${through}) as extras,
+      (select md5(coalesce(string_agg(i.id || '|' || i.count_from, ',' order by i.id), ''))
+         from ${s.ingredients} i where i.count_from is not null and i.count_from <= ${through}) as listing
+  `)) as unknown as { counts: string; extras: string; listing: string }[];
+  const r = rows[0];
+  return `${r.counts}:${r.extras}:${r.listing}`;
 }
 
 /**

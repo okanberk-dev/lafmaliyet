@@ -42,6 +42,12 @@ güncellemesinde silinir. Önceki kayıtlar git geçmişinde ve `SURUM-NOTLARI.m
 Sıra KALANLAR.md §4'teki gibidir. Yeni madde etiketle ve iş koduyla tek satır eklenir; ayrıntı bir plan belgesindeyse
 bağlantı verilir, değilse DEVAM.md'ye yazılır.
 
+- **[Ladmin] ST1-6 dilim 6-3a: mühür koruması** (5 Aralık; dal `st1-6-3a`; 0.54.0; göç 0121, para hesabı yok): mühürlü dönemi
+  koruyan tetikler ve yeniden mühür geçişi, boş `stock_ledger_reseals`, sayım yazımının paylaşımlı defter kilidi ve mührün sayım
+  damgası, açılışın değer denetimi, açık soru 1 (personel herhangi bir şubede mühürlü aya kalem eklemez), Stok sayımı'nda yöneticiye
+  mühürlü ay uyarısı. Sonra **6-3b**: Yeniden mühürle ve "Sayım mühürden sonra değişti" kartı (ilk mühürden, en erken 1 Ocak 2027,
+  önce). [plan §18](docs/planlar/surekli-stok.md), [docs/STOK-DEFTERI.md › 10d](docs/STOK-DEFTERI.md).
+
 - **[Ladmin] L10 (P5'in kalanı): 2027 bordro değerleri.** Asgari ücret, gelir vergisi tarifesi, istisna, PEK sınırları ve
   asgari ücret desteği açıklanınca `src/lib/bordro/rules-2027.ts` › `ACIKLANAN_2027`'ye girilir; o güne dek 2026 değerleri
   panelde uyarıyla ([docs/AYARLAR.md](docs/AYARLAR.md)). Şubeler › POS oranı formunda ay seçicisi yok: bu aydan itibaren

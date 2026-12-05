@@ -1548,8 +1548,18 @@ export function StockCountForm({
     el.focus({ preventScroll: true });
   }, [groups, group, q]);
 
-  function onItemAdded(item: { id: number; name: string; group: string; existed: boolean; priced: boolean; extraTwin?: { name: string; qty: number; unit: string } | null }) {
+  function onItemAdded(item: {
+    id: number;
+    name: string;
+    group: string;
+    existed: boolean;
+    priced: boolean;
+    extraTwin?: { name: string; qty: number; unit: string } | null;
+    sealedNote?: string | null;
+  }) {
     setAdding(null);
+    // Yönetici herhangi bir şubede mühürlü olan aya ekledi (izinli): kalem o şubenin mühürlü dönemine kendiliğinden geçmez
+    if (item.sealedNote) toast.warning(item.sealedNote, { duration: 20_000 });
     // Aynı adlı ek kalem bu ay "Listede olmayanlar"da: ikisi de sayılırsa stok iki kez sayılır
     if (item.extraTwin)
       toast.warning(`${item.extraTwin.name} Listede olmayanlar'da da var (${countText(item.extraTwin.qty)} ${item.extraTwin.unit})`, {

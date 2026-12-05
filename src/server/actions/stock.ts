@@ -21,7 +21,7 @@ import { getDb, schema as s } from "@/server/db";
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zText } from "./util";
 import { assertMonthOpen } from "@/server/closed-period";
-import { staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
+import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
 /**
  * Sayım sonuçlarını kaydeder. Personel de kullanabilir (bu ay; geçen ay yalnız ayın ilk 10 gününde: staffCountIssue; şubenin
@@ -63,10 +63,15 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
       const buSube = eq(s.stockCounts.branchId, sube);
       const filled = data.filter((x) => x.qty !== null);
       const removed = await db.transaction(async (tx) => {
+        // Şubenin defter kilidi, paylaşımlı (ST1-6 dilim 6-3a): aynı şubede iki kişinin sayımı birbirini beklemez, mühür
+        // açık sayım yazımını bekler. İşlemin ilk ifadesi; mühür yazılırken en çok birkaç saniye bekler, dolarsa hiçbir şey
+        // yazmadan "yeniden kaydedin" (src/server/stok-defteri-muhurlu.ts lockLedgerForCount)
+        await lockLedgerForCount(tx, [sube]);
         // Kapalı aya sayım yazılmaz (L7; dönem Ayarlar › Dönem kapanışı'ndan açılır); kilit yazımla aynı işlemde
         await assertMonthOpen(tx, m);
         // Personel, şubenin mühürlü stok dönemini kapatan ayın sayımını değiştiremez (yönetici elle mühürlediyse 10'una dek açık
-        // pencere de kapanır; ST1-6 dilim 2a, plan §10.1); denetim yazımla aynı işlemde
+        // pencere de kapanır; ST1-6 dilim 2a, plan §10.1); denetim yazımla aynı işlemde ve defter kilidinden SONRA (mühür bu
+        // arada yazıldıysa burada görülür)
         const sealedIssue = await staffSealedCountIssue(tx, me.role, m, sube);
         if (sealedIssue) throw new UserError(sealedIssue);
         // Ay satırı yalnızca gerçekten sayım yazılınca açılır: yalnızca silen bir kayıt boş ay bırakmasın
@@ -218,6 +223,8 @@ export async function saveStockExtras(
       const db = getDb();
       const buSube = and(eq(s.stockExtras.month, m), eq(s.stockExtras.branchId, sube));
       const changed = await db.transaction(async (tx) => {
+        // Listede olmayanlar da sayımdır (mührün açılışına girer): şubenin defter kilidi, paylaşımlı (saveStockCounts gibi)
+        await lockLedgerForCount(tx, [sube]);
         await assertMonthOpen(tx, m);
         const existing = await lockExtras(tx, m, sube, b);
         const res = planAdminExtras(existing, data);

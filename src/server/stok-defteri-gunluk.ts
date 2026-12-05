@@ -5,7 +5,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { BRANCH_PARAM } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
-import { ledgerWorkByDate, sealBlockedShort, STOCK_LEDGER_PATH } from "@/lib/stok-defteri";
+import { ledgerWorkByDate, OPENING_WRITE_FAILED_TEXT, SEAL_WRITE_FAILED_TEXT, sealBlockedShort, STOCK_LEDGER_PATH } from "@/lib/stok-defteri";
 import { logActivity } from "@/server/actions/log";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
@@ -96,6 +96,7 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
     const name = names.get(branchId) ?? branchId;
     const out: LedgerDailyBranch = { branchId, branch: name, frozen: null, sealed: null, next: null, waiting: null, blocked: null, blockedShort: null, late: false, busy: null, error: null };
     run.branches.push(out);
+    let stage: "acilis" | "muhur" = "acilis";
     try {
       if (work.freeze) {
         if (!timeLeft()) {
@@ -126,6 +127,7 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
         continue;
       }
       out.busy = "muhur";
+      stage = "muhur";
       const res = await sealLedgerPeriod(branchId, { by: AUTO_SEALER, now: now(), db }).finally(() => {
         out.busy = null;
       });
@@ -148,11 +150,22 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
       }
       // `kesinlesmedi` ve `yok`: olağan, yazılmaz
     } catch (e) {
-      out.error = (e as Error).message || "bilinmeyen hata";
-      console.error("[stok-defteri] günlük iş", { branchId, error: out.error });
+      // Veritabanı hatası (okuma ya da yazım): iletisi SQL'i ve parametreleri (özet, açılış JSON'u) taşır; zile ve e-postaya
+      // kısa sade satır gider, tam hata yalnız sunucu günlüğüne. Mührün yazımı zaten sade iletiyle döner (sealLedgerPeriod)
+      out.error = isDbError(e) ? (stage === "muhur" ? SEAL_WRITE_FAILED_TEXT : OPENING_WRITE_FAILED_TEXT) : (e as Error).message || "bilinmeyen hata";
+      console.error("[stok-defteri] günlük iş", { branchId, stage, error: e });
     }
   }
   return run;
+}
+
+/** Postgres'in ya da drizzle'ın sorgu hatası (zincirde: sarmalayıcı → drizzle → postgres) */
+function isDbError(e: unknown): boolean {
+  for (let cur: unknown = e, i = 0; cur && typeof cur === "object" && i < 4; cur = (cur as { cause?: unknown }).cause, i++) {
+    const o = cur as { query?: unknown; name?: unknown };
+    if (typeof o.query === "string" || o.name === "PostgresError") return true;
+  }
+  return false;
 }
 
 /**
