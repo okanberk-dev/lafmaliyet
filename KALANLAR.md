@@ -1,4 +1,4 @@
-# Kalanlar (5 Aralık 2026, 03:16)
+# Kalanlar (5 Aralık 2026, 03:35)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,28 +29,29 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (5 Aralık 2026, 03:16)
+## 1. Durum (5 Aralık 2026, 03:35)
 
-**Sürümler:** panel main **0.50.1**; kasa main ve kanal **0.33.0**; site **0.8.1**; lafmobil #52. 4 Aralık'tan bu sabaha dek
-birleşen panel işleri (#362–#373) yayında ve yoklamaları temiz; ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde.
+**Sürümler:** panel main **0.50.2**; kasa main ve kanal **0.33.0**; site **0.8.1**; lafmobil #52. 4 Aralık'tan bu sabaha dek
+birleşen panel işleri (#362–#374) yayında ve yoklamaları temiz; ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde.
 
-**Kasalar (ayrı ayrı; Yönetim konsolundan son okuma 4 Ara 23:07):**
+**Kasalar (ayrı ayrı; Yönetim konsolundan son okuma 5 Ara 03:16; kanalın son sürümü 0.33.0):**
 
 | Kasa | Sürüm | Güncelleme | Not |
 | --- | --- | --- | --- |
-| Tuzla | 0.26.2 | "Otomatik"; 0.33.0 gün sonunda kurulacak | Gün açık · çevrimiçi |
-| Marina | **0.33.0 kuruldu** | "Otomatik" | Gün kapalı · çevrimdışı. İKİZ-OTO gün kapanınca çalışmış olmalı; **sonucu okunamadı** (Uzaktan oturumu kapalı) |
+| Tuzla | **0.33.0** (gece kendiliğinden kurdu) | "Otomatik" · "Güncel" | Gün kapalı · çevrimdışı. Yeni sürümle ilk günü henüz açılmadı |
+| Marina | **0.33.0** | "Otomatik" · "Güncel" | Gün kapalı · çevrimdışı. İKİZ-OTO gün kapanınca çalışmış olmalı; **sonucu okunamadı** (Uzaktan oturumu kapalı) |
 
 **Açık PR'lar** (bu belge PR'ı dışında):
 
 | Depo | PR / dal | Ne | Durum |
 | --- | --- | --- | --- |
-| panel | #374 `l12-asama-1` (0.50.2) | L12 aşama 1: kasa kaynağı ve gün sonunun göndereni yeni adla yazılır, eski ad okunur (göç yok) | Açık, CI yeşil olunca ana oturum birleştirir; birleşince panel 0.50.2 |
-| kasa | #291 `ikiz-elle-koruma` (0.33.1), baş `64c37a3eeeb40d36c26cb219199c44a7f54e4e87` | İKİZ-OTO onayı beklerken elle "Uygula" kapalı; elle yalnız ekranda görülen notsuz kesin satırlar | CI yeşil, fark okundu, **birleşmedi**. Koşul: Konsol'da (salt okur) Tuzla kasası ve Marina kasası ikisi de 0.33.x görünürse squash; kanal 0.33.1 gösterince Konsol'dan Tuzla'ya ve Marina'ya **ayrı ayrı** "Şimdi güncelle" |
+| panel | #376 `st1-6-2a` | ST1-6 dilim 2a: mührün üç ön koşulu (sürüm artmaz) | Bağımsız inceleme bekliyor |
+| kasa | #291 `ikiz-elle-koruma` (0.33.1), baş `64c37a3eeeb40d36c26cb219199c44a7f54e4e87` | İKİZ-OTO onayı beklerken elle "Uygula" kapalı; elle yalnız ekranda görülen notsuz kesin satırlar | CI yeşil, fark okundu, **birleşmedi**. Koşul: Konsol'da (salt okur) Tuzla kasası ve Marina kasası ikisi de 0.33.x ile 5 Aralık sabahı gün açmış (ya da sabah çevrimiçi) görünürse squash; baş aynı olmalı. 03:16'da ikisi 0.33.0 ama gün kapalıydı, beklendi. Kanal 0.33.1 gösterince Konsol'dan Tuzla'ya ve Marina'ya **ayrı ayrı** "Şimdi güncelle" (kasa yalnız gün kapalıyken kurar) |
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Marina İKİZ-OTO sonucu sahip girince Marina ›
 Kasa › Yerel ikizler'den salt okur okunur. Yönetim konsolu oturumu açık (kasa güncellemesi oradan). Durum e-postası
-gönderilmedi (Chrome'da Gmail bağlı değil).
+gönderilmedi (Chrome'da Gmail bağlı değil). Oturuma bağlı kurulu görevler: sayaç denetimi (:17/:47) ve 5 Ara 08:37 tek seferlik
+"sabah kasa adımı"; oturum kapanırsa görevler ölür, halef yeniden kurar.
 
 ## 2. Kurallar (sahibin)
 
@@ -132,7 +133,7 @@ gönderilmedi (Chrome'da Gmail bağlı değil).
 Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur → CI yeşil → birleştir → yokla → günlük. Boy: S < 1 gün, M 1–3, L daha fazla.
 Ajan CI'ı beklemez, tek rapor verir; CI'ı ana oturum izler.
 
-**Önce:** kasa #291 (§1'deki koşulla birleşir → Tuzla'ya ve Marina'ya ayrı ayrı güncelleme) → Marina İKİZ-OTO sonucunu oku,
+**Önce:** kasa #291 (iki kasa 0.33.x ile 5 Aralık sabahı gün açınca birleşir, §1 → Tuzla'ya ve Marina'ya ayrı ayrı "Şimdi güncelle") → Marina İKİZ-OTO sonucunu oku,
 notlu satırları ürün ürün düzelt.
 
 **Panel, hat A** (fiyat, şube, eski adlar):
@@ -140,13 +141,13 @@ notlu satırları ürün ürün düzelt.
 | İş | Boy | İnceleme | Not |
 | --- | --- | --- | --- |
 | MK4-b2 → b3 → b4: ModPOS tablolarının kopyası (göç + çift yazma), okumalar, aday temizlik | M | Evet (göç, canlı veri) | Ön adım: ana oturumun taze tam yedeği ve yerelde geri yükleme provası (MK3 için de şart). Göç önce `lm_yedek_prova`'da |
-| L12 aşama 2: daraltma göçü; sonra telin daraltılması ve kasada `pos-env` yeni ada | M | Evet (göç, gün sonu) | Koşullar: iki kasa 0.33.x, Vercel'de `ASILPOS_*` adları var, aşama 1 (0.50.2) yayında. Karar gerek: banka POS'taki ve fotoğraf karşılaştırmasındaki eski adlı alanlar planda yok. Aşama 2'ye dek `pos_source` üzerinde SQL süzmesi yazılmaz (test bekçisi var). Plan `docs/planlar/L12-DARALTMA.md` |
+| L12 aşama 2: daraltma göçü; sonra telin daraltılması ve kasada `pos-env` yeni ada | M | Evet (göç, gün sonu) | Koşullar: iki kasa 0.33.x ✓ (5 Ara 03:16 okuması), aşama 1 (0.50.2) yayında ✓. Kalan: Vercel'de `ASILPOS_*` adları (yalnız ad bakılır), göçten önce taze tam yedek, iki eski adlı alanın kararı (banka POS'taki ve fotoğraf karşılaştırmasındaki alanlar planda yok). Aşama 2'ye dek `pos_source` üzerinde SQL süzmesi yazılmaz (test bekçisi var). Plan `docs/planlar/L12-DARALTMA.md` |
 
 **Panel, hat B** (stok ve asistan):
 
 | İş | Boy | İnceleme | Not |
 | --- | --- | --- | --- |
-| ST1-6 mühür, dilim 2–6 (dilim 1 bitti) | L | Evet (stok değeri, kapalı ay) | Dilimler `docs/planlar/surekli-stok.md` §18'de. Dilim 2'nin kendiliğinden mührü ve "Dönemi mühürle" düğmesi şu üçü olmadan yayına girmez: (i) gelen transferin maliyeti gönderenin saklı kaydından okunur, (ii) mühürlü döneme tarihli mal girişi, düzeltme, transfer ve iptal yazımı reddedilir, (iii) elle mühürlenen ayda personelin sayım düzeltme penceresi kapanır. Hepsi 11 Ocak 2027'den önce; dilim 2 tercihen 11 Aralık'tan önce |
+| ST1-6 mühür, dilim 2–6 (dilim 1 bitti) | L | Evet (stok değeri, kapalı ay) | Dilimler `docs/planlar/surekli-stok.md` §18'de. Dilim 2 ikiye bölündü: **2a** üç ön koşul (düğme ve kendiliğinden mühür yok, sürüm artmaz; PR #376), **2b** günlük kendiliğinden mühür + "Dönemi mühürle" düğmesi (0.51.0). Dilim 2'nin kendiliğinden mührü ve "Dönemi mühürle" düğmesi şu üçü olmadan yayına girmez: (i) gelen transferin maliyeti gönderenin saklı kaydından okunur, (ii) mühürlü döneme tarihli mal girişi, düzeltme, transfer ve iptal yazımı reddedilir, (iii) elle mühürlenen ayda personelin sayım düzeltme penceresi kapanır. Hepsi 11 Ocak 2027'den önce; dilim 2 tercihen 11 Aralık'tan önce |
 | ST1-7: asistanın stok araçları (salt okur + onaylı mal girişi) | S–M | Okumada hayır, işlemde evet | AS1 altyapısıyla |
 | AS1-3: asistan işlem dalgası (netleştirme ve doğrulama) | L | Evet | `docs/planlar/asistan-2.md`; AS1-1 ve AS1-2 bitti |
 | PEL-3b: asistana dosya ekleme, yalnız yönetici | S–M | Evet (dosya üçüncü tarafa gider) | |
@@ -168,8 +169,8 @@ yeni adla (düşük öncelik). **Site ve mobil:** #340 ve lafmobil #52'den sonra
 **Belge:** YAPILACAKLAR.md ve `docs/planlar/DEVAM.md` sadeleştirmesi (uçuştaki kod PR'ları birleşince ayrı PR); kasa
 `docs/KALANLAR.md` sadeleştirmesi; KS1 (yeni şube kurulum sihirbazı) tasarım belgesi.
 
-**Ana oturumun canlı okumaları (kod değil, salt okur):** Konsol'da Tuzla kasası ve Marina kasası ayrı ayrı 0.33.x'te mi (kasa
-#291 ve L12 aşama 2 koşulu); Marina İKİZ-OTO sonucu (sahip Uzaktan'a girince), notlu satırlar ve KASA-TEMİZ ürün ürün; GEÇİŞ
+**Ana oturumun canlı okumaları (kod değil, salt okur):** 5 Aralık akşamı Tuzla'nın ve Marina'nın gün sonu ayrı ayrı panele
+düştü mü (L12 aşama 1'in ilk canlı gün sonu; Tuzla'nın 0.33.0 ile ilk günü); Marina İKİZ-OTO sonucu (sahip Uzaktan'a girince), notlu satırlar ve KASA-TEMİZ ürün ürün; GEÇİŞ
 ölçütü (c) ürünsüz POS satırı ≈ 0 (hiç ölçülmedi); Vercel'de `ASILPOS_*` adları var mı (yalnız ad); Hata kaydı "güvenlik politikası
 uygulanabilir" diyor mu (öyleyse sahip `CSP_ENFORCE=1` girer); ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 
