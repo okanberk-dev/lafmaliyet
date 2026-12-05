@@ -631,7 +631,7 @@ async function resealStateOf(periods: readonly LedgerPeriodRow[], model: Pick<Mo
   if (!next?.openingLayers) return null;
   const sheet = model.stockSheet(month);
   const summary = last.summary as LedgerSealSummary;
-  const diff = resealChanges({ summary, opening: last.openingLayers, nextOpening: next.openingLayers, closing: sheet });
+  const diff = resealChanges({ summary, opening: last.openingLayers, nextOpening: next.openingLayers, closing: sheet, inputs: last.sealInputs });
   if (!diff.changes.length && !diff.extrasChanged) return null;
   const monthClosed = month in (await loadClosedPeriods()).months;
   const issue = resealIssue({ hasInputs: !!last.sealInputs, nextOpen: next.status === "acik", closingMonth: month, monthClosed, count: sheetCounts(sheet) });

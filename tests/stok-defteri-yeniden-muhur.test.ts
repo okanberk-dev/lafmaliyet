@@ -9,6 +9,7 @@
 //    kalem için, kaynak "sayim:<ay>#n"; saklı satırlar + Δ satırları = yeni kapanış; açılışın değişmeyen satırları aynen.
 // 3. Farkın uygulanması (`applyCountDiff`) yürüyüşün aynı adımıdır: rastgele hareketlerde walkFifo ile bit bit aynı.
 // 4. Değişiklik tespiti (izlenen, izlenmeyen, Listede olmayanlar, birim ailesi), anahtar; ret nedenleri ve metinler.
+// 5. Su ve buz mühürden sonra değişirse esas fotoğraftaki hâldir (`SealInputs.water`); alan yoksa özetten, fotoğraf yoksa bugünkü.
 // Çalıştırma: npx tsx --test tests/stok-defteri-yeniden-muhur.test.ts
 
 import assert from "node:assert/strict";
@@ -286,6 +287,31 @@ test("değişiklik tespiti: miktarlar (değerleme değil), birim ailesi değişe
   assert.deepEqual(fam.changes.map((c) => [c.ingredientId, c.before, c.after]), [[COFFEE.id, 12000, null]]);
   // Aynı sayım aynı anahtar (ekran ile sunucu)
   assert.equal(resealChanges({ summary: a.summary, opening: OPENING, nextOpening: a.nextOpening, closing: dec(12, 24) }).key, resealChanges({ summary: a.summary, opening: OPENING, nextOpening: a.nextOpening, closing: dec(12, 24) }).key);
+});
+
+test("su ve buz mühürden sonra değişir: fotoğraftaki hâl esas (kart ve yeniden mühür değişiklik görmez); eski fotoğrafta özetten; fotoğrafsız bugünkü gibi", () => {
+  const a = seal(dec(12, 0));
+  assert.deepEqual(a.inputs.water, [WATER.id], "fotoğraf mühür anının su ve buzunu tutar");
+  // Sayım aynı; çekirdek su ve buz yapıldı, su su ve buz olmaktan çıktı
+  const swapped = dec(12, 0);
+  const g = swapped.groups[0];
+  g.lines = g.lines.map((l) =>
+    l.ingredient.id === COFFEE.id ? { ...l, ingredient: { ...l.ingredient, priceSource: "water" } } : l.ingredient.id === WATER.id ? { ...l, ingredient: { ...l.ingredient, priceSource: "manual" } } : l,
+  );
+  const base = { summary: a.summary, opening: OPENING, nextOpening: a.nextOpening, closing: swapped };
+  for (const inputs of [a.inputs, roundTrip(a.inputs)]) {
+    const d = resealChanges({ ...base, inputs });
+    assert.deepEqual([d.changes, d.extrasChanged], [[], false], "fotoğrafla: değişiklik yok");
+    assert.equal(resealLedger({ ...base, inputs, sealNo: 2 }), null, "yeniden mühür bir şey yazmaz");
+  }
+  // Su ve buz alanı olmayan (önceki sürümün) fotoğrafı: özette sayılmış çekirdek su ve buz değildi; su için bilgi yok, bugünkü
+  const { water: _w, ...older } = a.inputs;
+  void _w;
+  const old = resealChanges({ ...base, inputs: older });
+  assert.deepEqual(old.changes.map((c) => [c.ingredientId, c.before, c.after, c.tracked]), [[WATER.id, null, 18000, false]]);
+  // Fotoğrafsız: bugünkü davranış (kart çekirdeği sayılmadı diye gösterir)
+  const none = resealChanges(base);
+  assert.deepEqual(none.changes.map((c) => [c.ingredientId, c.before, c.after]), [[COFFEE.id, 12000, null], [WATER.id, null, 18000]]);
 });
 
 test("ret nedenleri sırayla: fotoğrafsız mühür, son dönem değil ya da sonraki dönem açık değil, ay kapalı, sayım eksik", () => {
