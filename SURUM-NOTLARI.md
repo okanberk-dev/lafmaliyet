@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.55.3 (5 Aralık 2026)
+
+- Stok dönemi mühürlenirken aynı anda bir malzemenin birimi (gram ↔ adet) ya da fiyat kaynağı (su ve buz) değiştirilirse mühür artık yazılmıyor ve "yeniden deneyin" diyor; önceden dönemin açılışı ile kapanışı malzemenin eski ve yeni hâlinden karışık yazılabiliyordu (örneğin açılıştaki kahve sıfır değerli görünüyordu).
+
 ## 0.55.2 (5 Aralık 2026)
 
 - Ayarlar › Personel yemek kartı'ndaki SGK açıklaması, personel maliyetinin yasal bordrodan hesaplandığı aylarda artık bordro kuralını anlatıyor; o aylarda Maaşlar'da girilemeyen SGK oranının girilmesini isteyen yanlış uyarı da kalktı (Maaşlar'daki uyarıyla aynı kural). Hesaplanan rakamlar değişmedi.

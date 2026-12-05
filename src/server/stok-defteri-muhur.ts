@@ -157,8 +157,8 @@ export type SealResult =
 
 /** Okunurken değişen dönem (yarış; geçici) */
 const CHANGED_TEXT = "Dönem okunurken değişti; yeniden deneyin.";
-/** Hesaptan sonra sayım kaydedildi (yarış; geçici) */
-export const COUNT_CHANGED_TEXT = "Dönem okunurken değişti (bu arada sayım kaydedildi); yeniden deneyin.";
+/** Hesaptan sonra sayım kaydedildi ya da bir malzemenin birimi / fiyat kaynağı değişti (sayımın damgası; yarış; geçici) */
+export const COUNT_CHANGED_TEXT = "Dönem okunurken değişti (bu arada sayım kaydedildi ya da bir malzemenin birimi veya fiyat kaynağı değişti); yeniden deneyin.";
 /** Hesaptan sonra bir faturanın stok girişi değişti (Paraşüt eşitlemesi, şube, ürün bağlantısı ya da çarpan; yarış; geçici) */
 export const INVOICES_CHANGED_TEXT = "Dönem okunurken değişti (bu arada bir faturanın stok girişi değişti); yeniden deneyin.";
 
