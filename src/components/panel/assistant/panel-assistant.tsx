@@ -751,6 +751,7 @@ export function PanelAssistant({ userId, branch, sesli = null }: { userId: numbe
               <SesliAsistan
                 sesli={sesli}
                 sheet={sheet}
+                branch={branch}
                 onGezinme={(yol) => {
                   sesliGezinme.current = gezinmeHedefi(yol, window.location.pathname);
                 }}

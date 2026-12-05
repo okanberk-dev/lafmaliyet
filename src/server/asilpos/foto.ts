@@ -231,6 +231,7 @@ async function linkToReport(tx: CashTx, report: CashReportRow, photoId: number, 
   if (linked.some((l) => l.id === photoId)) return;
   if (linked.length >= MAX_REPORT_PHOTOS) throw new UserError(`Bir rapora en çok ${MAX_REPORT_PHOTOS} fotoğraf eklenir`);
   if (linked.filter((l) => l.kind === "kasa-okc" || l.kind === "kasa-pos").length >= MAX_OKC_PHOTOS) throw new UserError(OKC_PHOTOS_TEXT);
+  // Eski kayıt: `kasa-pos` yalnız eski bir fotoğrafın kendi türü bağlanırken korunur; yeni fotoğraf `kasa-okc` yüklenir
   await tx.insert(s.cashReportPhotos).values({ reportId: report.id, photoId, kind: kind === "kasa-pos" ? "kasa-pos" : "kasa-okc" });
   await keepPhoto(photoId, linkedUntil("kasa-okc", report.date, todayTR(now)), tx);
 }

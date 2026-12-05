@@ -28,10 +28,6 @@ bağlantı verilir, değilse DEVAM.md'ye yazılır.
   asgari ücret desteği açıklanınca `src/lib/bordro/rules-2027.ts` › `ACIKLANAN_2027`'ye girilir; o güne dek 2026 değerleri
   panelde uyarıyla ([docs/AYARLAR.md](docs/AYARLAR.md)). Şubeler › POS oranı formunda ay seçicisi yok: bu aydan itibaren
   yazar, yanlış ay Ayarlar › Ay bazlı değişiklikler'den kaldırılır.
-- **[Ladmin] Nakit planının üç eski Vergi ayarı.** Nakit planının bordrosu eski Vergi ayarlarından üç değeri okur (hesap
-  döneminin başı, asgari ücret desteği, SGK işveren payının elle değeri; `integration_state` › `tax.settings`); Vergi bölümü
-  kalkınca ekranları da gitti, değerler son girildiği gibi. Değiştirmek gerekirse Ayarlar › Personel'e taşınır
-  (`src/lib/bordro/settings.ts`). Para; bağımsız inceleme gerekir.
 - **[Ladmin] P6: Excel'den kalan sabit listeler ekrandan düzenlenebilsin** (orta; ayrıntı DEVAM.md › P6).
 - **[Ladmin] P8: fotoğraf okuma doğruluğu** (orta; ayrıntı DEVAM.md › P8). Regresyon seti sahibin gerçek (adları gizlenmiş)
   Z ve fiş fotoğraflarını bekler (KALANLAR P8-foto).

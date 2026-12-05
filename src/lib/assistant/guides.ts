@@ -433,12 +433,12 @@ export const OP_GUIDES: readonly OpGuide[] = [
   {
     id: "ayarlar",
     kind: "rehber",
-    topic: "Ayarlar (oranlar, FIFO başlangıcı)",
-    keywords: ["ayar", "oran", "fifo", "yemek kartı günlüğü"],
+    topic: "Ayarlar (oranlar, FIFO başlangıcı, personel bordrosu)",
+    keywords: ["ayar", "oran", "fifo", "yemek kartı günlüğü", "bordro", "sgk işveren payı", "hesap dönemi", "asgari ücret desteği"],
     why: "Geçmiş aylar dahil bütün hesapları değiştirir.",
     path: "/panel/ayarlar#oranlar",
-    steps: ["Ayarlar › ilgili bölüm (Oranlar, Stok değerleme).", "Alanı değiştirin › Kaydet."],
-    actions: ["saveSettings", "saveStockValuationStart"],
+    steps: ["Ayarlar › ilgili bölüm (Oranlar, Stok değerleme, Personel bordrosu (#bordro)).", "Alanı değiştirin › Kaydet."],
+    actions: ["saveSettings", "saveStockValuationStart", "savePayrollSettings"],
   },
   {
     id: "asilpos-gunu-sil",

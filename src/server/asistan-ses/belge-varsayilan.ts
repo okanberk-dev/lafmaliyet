@@ -1,0 +1,66 @@
+import "server-only";
+
+import { eq } from "drizzle-orm";
+
+import { screenBranch } from "@/lib/assistant/page-context";
+import { ToolInputError } from "@/lib/mcp/answers/common";
+import { planOp } from "@/server/assistant-ops/plan";
+import { chatReceipt } from "@/server/assistant-ops/receipt";
+import { getCurrentUser } from "@/server/auth/dal";
+import { createLimiter } from "@/server/auth/rate-limit";
+import { branchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
+import { getDb, schema as s } from "@/server/db";
+import { sameOrigin } from "@/server/same-origin";
+
+import { loadAsistanSesAyari } from "./ayar";
+import { BELGE_SINIRI, type BelgeDeps } from "./belge";
+import { kullanici } from "./kisi";
+
+/*
+ * Dosya ekleme ucunun gerçek bağımlılıkları (kurallar belge.ts; docs/ASISTAN-SES.md › Dosya ekleme). ElevenLabs araç
+ * ucunun bağımlılıklarından (varsayilan.ts) AYRI dosya: ajanın araçları onay kartına (planOp) uzanmaz (test kilitler).
+ * Fişin okuması ve denetimi Panel asistanının fiş fotoğrafıyla aynı (chatReceipt: fiş türünde, yükleyeni bu kişi,
+ * bağlanmamış, süresi işliyor; son okuması ai_calls'tan yöneticinin kurallarıyla). Kart planOp'la, verilen şubeyle.
+ */
+
+const metin = (e: unknown): string | null => (e instanceof ToolInputError ? e.message : null);
+
+export const belgeDeps: BelgeDeps = {
+  env: process.env,
+  ayar: loadAsistanSesAyari,
+  sameOrigin,
+  oturum: async () => {
+    const u = await getCurrentUser();
+    return u ? { id: u.id } : null;
+  },
+  kullanici,
+  subeler: () => listBranches(),
+  ekranSubesi: async (raw) => {
+    const cerez = await branchScope();
+    return screenBranch(raw, cerez.branches) ?? cerez.scope;
+  },
+  fis: async (userId, fotoId) => {
+    try {
+      const r = await chatReceipt(userId, fotoId);
+      return { ok: true, reading: r.reading, categoryName: r.categoryName, itemCount: r.itemCount, cashDay: r.cashDay };
+    } catch (e) {
+      const m = metin(e);
+      if (m) return { ok: false, hata: m };
+      throw e;
+    }
+  },
+  kategoriler: async () =>
+    (await getDb().select({ name: s.expenseCategories.name }).from(s.expenseCategories).where(eq(s.expenseCategories.active, true)).orderBy(s.expenseCategories.name)).map((c) => c.name),
+  planla: async (userId, islem, girdi, scope) => {
+    try {
+      return { ok: true, kart: await planOp({ id: userId, role: "admin" }, islem, girdi, { scope }) };
+    } catch (e) {
+      const m = metin(e);
+      if (m) return { ok: false, hata: m };
+      throw e;
+    }
+  },
+  sinir: createLimiter(BELGE_SINIRI),
+  now: () => Date.now(),
+};

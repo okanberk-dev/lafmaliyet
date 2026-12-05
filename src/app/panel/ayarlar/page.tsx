@@ -17,6 +17,8 @@ import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
 import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
+import { payrollEffectText, sgkEmployerOverride, sgkEmployerRule } from "@/lib/bordro/settings";
+import { todayTR } from "@/lib/reminders";
 import { currentMonthTR, shiftMonth, type Model } from "@/lib/calc/engine";
 import { dateTimeTR } from "@/lib/format";
 import { missedPingShown } from "@/lib/site-orders/follow";
@@ -29,6 +31,7 @@ import { areaScope, branchWhere, branchWhereWithShared, currentBranchScope, sele
 import { listBranches } from "@/server/branches";
 import { loadAutoBackupInfo, type AutoBackupInfo } from "@/server/backup/auto";
 import { loadBackupInfo } from "@/server/backup/state";
+import { loadPayrollSettings } from "@/server/data/bordro";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
 import { CALC_VERSION_KEY, versionsOf } from "@/lib/month-settings";
@@ -52,6 +55,7 @@ import { impactData } from "./impact";
 import { JobsCard } from "./jobs-card";
 import { AsilposCard } from "./asilpos-card";
 import { PackageCard } from "./package-card";
+import { PayrollSettingsCard } from "./payroll-settings-card";
 import { ClosedPeriodCard } from "./period-card";
 import { PhotoReadingCard } from "./photo-card";
 import { SectionCard } from "./section-card";
@@ -470,7 +474,7 @@ async function SettingsContent() {
   // İşlem geçmişi şube seçiliyken yalnız o şubenin kayıtları; şubesiz (işletme geneli, 0101'den önceki) kayıtlar şubenin
   // listesinde değil, Tümü'de ("N kayıt Tümü'de" notu; şube ayrımı 3, 2 Aralık 2026)
   const scope = await currentBranchScope();
-  const [model, log, accounts, branches, [noBranchLogs]] = await Promise.all([
+  const [model, log, accounts, branches, [noBranchLogs], payrollSettings] = await Promise.all([
     loadModel(),
     db.select().from(s.activityLog).where(branchWhere(s.activityLog.branchId, scope)).orderBy(desc(s.activityLog.at), desc(s.activityLog.id)).limit(60),
     // Kaydın hesabı: ad tek başına yanıltabiliyorsa (sonradan değişti ya da başka hesap aynı adı taşıyor) e-postası da
@@ -480,6 +484,8 @@ async function SettingsContent() {
       .select({ n: sql<number>`count(*) filter (where ${s.activityLog.branchId} is null)`.mapWith(Number) })
       .from(s.activityLog)
       .where(scope === ALL_BRANCHES ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
+    // Bordronun saklı ayarları (işletme geneli; Personel bordrosu kartı): asgari ücret desteği modelde yok, kayıttan okunur
+    loadPayrollSettings(),
   ]);
   // Birden çok şube açıkken kaydın şubesi satırda ("Tümü"de şube adı; şube seçiliyken yalnız işletme geneli kayıtlarda)
   const branchNames = new Map(branches.map((b) => [b.id, b.name]));
@@ -508,6 +514,12 @@ async function SettingsContent() {
   // Ay bazlı ayarların seçicisi ve bordro kurallarının uyarısı (docs/AYARLAR.md, src/lib/bordro/rules.ts)
   const nowMonth = model.ds.currentMonth ?? currentMonthTR();
   const legalSgk = rulesFor(Number(nowMonth.slice(0, 4))).rules.sgk.isverenOran;
+  // Personel bordrosu kartı: kural tablosunun SGK işveren payı ve "nereden itibaren etkili" (sürüm 3'teki ilk açık ay,
+  // kapanmış sürüm 3 ayları; motorun yasalBordroAt'ı)
+  const sgkRule = sgkEmployerRule();
+  const closedSet = new Set(effectiveMonths.closed);
+  const openLegalFrom = effectiveMonths.months.find((m) => !closedSet.has(m) && model.yasalBordroAt(m)) ?? null;
+  const closedLegal = effectiveMonths.closed.filter((m) => model.yasalBordroAt(m));
   const fifoOptions = fifoMonthOptions(company.countedMonths, company.fifoStart, company.ds.currentMonth ?? currentMonthTR());
 
   return (
@@ -533,6 +545,13 @@ async function SettingsContent() {
           legalMonths: Object.fromEntries(effectiveMonths.months.map((m) => [m, model.yasalBordroAt(m)])),
           nowLegal: model.yasalBordroAt(nowMonth),
         }}
+      />
+      <PayrollSettingsCard
+        saved={{ periodStart: payrollSettings.periodStart, minWageSupport: payrollSettings.minWageSupport, sgkEmployer: sgkEmployerOverride(payrollSettings) }}
+        tableRate={typeof sgkRule?.value === "number" ? sgkRule.value : legalSgk.value}
+        maxRate={sgkRule?.overrideMax ?? legalSgk.overrideMax ?? legalSgk.value}
+        today={todayTR()}
+        effect={payrollEffectText(openLegalFrom, closedLegal)}
       />
       <MonthChangesCard
         rows={monthChangeRows(model.ds.settingVersions, model.ds.settingsBase ?? model.settings, branchNames, effectiveMonths.closed)}

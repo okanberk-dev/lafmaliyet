@@ -1,4 +1,4 @@
-import { ArrowRightLeft, AudioLines, Bug, Building2, CalendarRange, Database, FileArchive, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, AudioLines, Bug, Building2, Calculator, CalendarRange, Database, FileArchive, Globe, HardDriveDownload, History, Layers, LockKeyhole, Percent, QrCode, Ruler, Scale, ScanText, Store, SunMoon, Tags, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
 
 /**
  * Ayarlar sayfasının bölümleri: kenardaki gezinme bu sırayla listelenir, her kart `id` olarak bunu taşır.
@@ -18,6 +18,9 @@ export const SETTINGS_SECTIONS = [
   // Personel yemek kartı: günlük tutar ve ayda gün (Maaşlar'da işaretli kişi; Faz 5)
   { id: "personel", label: "Personel yemek kartı", icon: Utensils },
   { id: "qr-menu", label: "QR menü", icon: QrCode },
+  // Bordronun saklı ayarları (hesap döneminin başı, asgari ücret desteği, SGK işveren payının elle değeri; eski Vergi
+  // ayarları, src/lib/bordro/settings.ts): nakit planı ve hesap kuralı sürümü 3 ayları okur. Genel ayar formunun (yukarıdaki dört bölüm) hemen altında, kendi Kaydet'iyle
+  { id: "bordro", label: "Personel bordrosu", icon: Calculator },
   // Ay bazlı ayarların kayıtlı değişiklikleri ve kaldırma (docs/AYARLAR.md)
   { id: "ay-degisiklikleri", label: "Ay bazlı değişiklikler", icon: CalendarRange },
   // Hesap kuralı sürümü: ay bazlı, yalnız "şu aydan itibaren" (EX1 PR 8; docs/AYARLAR.md §7)

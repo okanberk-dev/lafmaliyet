@@ -41,10 +41,12 @@ export interface ChatReceipt {
   facts: ReceiptFacts;
   categoryName: string | null;
   cashDay: string;
+  /** Okunan kalem sayısı (fişin satırları; okunamadıysa 0): sesli asistanın özet metni yalnız bu sayıyı taşır */
+  itemCount: number;
 }
 
 /** Fotoğrafın son başarılı fiş okuması (yoksa null), kasanın kurallarıyla (yönetici) */
-async function readingOf(photoId: number, day: string): Promise<{ reading: ReceiptReading | null; categoryName: string | null }> {
+async function readingOf(photoId: number, day: string): Promise<{ reading: ReceiptReading | null; categoryName: string | null; itemCount: number }> {
   const [call] = await getDb()
     .select({ result: s.aiCalls.result })
     .from(s.aiCalls)
@@ -52,11 +54,11 @@ async function readingOf(photoId: number, day: string): Promise<{ reading: Recei
     .orderBy(desc(s.aiCalls.at), desc(s.aiCalls.id))
     .limit(1);
   const raw = call ? ReceiptRaw.safeParse(call.result) : null;
-  if (!raw?.success) return { reading: null, categoryName: null };
+  if (!raw?.success) return { reading: null, categoryName: null, itemCount: 0 };
   const [categories, recent] = await Promise.all([cashOutCategories("admin"), recentReceipts(day, false)]);
   const reading = normalizeReceipt(raw.data, { day, categories, recent, staff: false });
   const categoryName = reading.ok && reading.values.categoryId !== null ? (categories.find((c) => c.id === reading.values.categoryId)?.name ?? null) : null;
-  return { reading, categoryName };
+  return { reading, categoryName, itemCount: reading.ok ? raw.data.items.length : 0 };
 }
 
 /** Sohbete eklenen fiş: denetler ve okumasını kurar; eklenemiyorsa ToolInputError (metni kullanıcıya ya da asistana) */
@@ -64,8 +66,8 @@ export async function chatReceipt(userId: number, photoId: number, now = new Dat
   const problem = chatPhotoProblem(await getPhoto(photoId), userId, now);
   if (problem) throw new ToolInputError(problem);
   const cashDay = businessDate(now);
-  const { reading, categoryName } = await readingOf(photoId, cashDay);
-  return { photoId, reading, facts: receiptFacts(reading), categoryName, cashDay };
+  const { reading, categoryName, itemCount } = await readingOf(photoId, cashDay);
+  return { photoId, reading, facts: receiptFacts(reading), categoryName, cashDay, itemCount };
 }
 
 /** Sohbet ucu için: fotoğrafın veri bloğu (modelin mesajına eklenir) ya da eklenemezse kullanıcıya gösterilecek metin */
