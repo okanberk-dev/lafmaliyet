@@ -7,9 +7,9 @@
 //   mühürlenir: kesim seçimi Tuzla'yı bugüne kadar okur, giriş yok, yetmeyen parça ay sonu fiyatıyla (400 TL). Tuzla'ya sonra
 //   20 Aralık tarihli geç fatura (2 KG @ 3 TL/gr) gelir: Tuzla'nın FIFO değeri 2480 TL. Tuzla mühürlenince çıkış 400'e sabit, fark
 //   −2080 TL satırda.
-// - S2 (Marina → Tuzla; kapanış ayları aynı, Şubat): 10 Şubat 1,5 KG (Marina'da 1 KG). Tuzla 1 Mart'ta mühürlenir: kesim seçimi
-//   Marina'yı Tuzla'nın kesimiyle okur (600 TL). Marina'ya sonra geç mal girişi (20 Şubat, 1 KG @ 2 TL/gr) ve geç düzeltme
-//   (5 Şubat, −0,2 KG) girer: Marina'nın FIFO değeri 1720 TL. Marina mühürlenince çıkış 600'e sabit, fark −1120 TL satırda.
+// - S2 (Marina → Tuzla; kapanış ayları aynı, Şubat): 10 Şubat 2 KG (Marina'da 1,5 KG). Tuzla 1 Mart'ta mühürlenir: kesim seçimi
+//   Marina'yı Tuzla'nın kesimiyle okur (800 TL). Marina'ya sonra geç mal girişi (20 Şubat, 1 KG @ 2 TL/gr) ve geç düzeltme
+//   (5 Şubat, −0,2 KG) girer: Marina'nın FIFO değeri 1920 TL. Marina mühürlenince çıkış 800'e sabit, fark −1120 TL satırda.
 // - S3: iki şube aynı anda mühürlenir (iki yönde transfer): kilitler ve kilidin içindeki karşı şube denetimi; bekleyen yeniden
 //   denenir; sonunda iki yönde de toplam 0.
 // Her mühür sırasında iki şubenin transfer toplamı 0; iki şubenin özdeşlikleri (açılış + Σ türler = beklenen, beklenen + fark =
@@ -262,7 +262,7 @@ describe("sürekli stok: transfer değerleme farkı (dördüncü ön koşul)", {
 
   // ------------------------------------------------------------------ S2: Marina → Tuzla, aynı kapanış ayı, geç giriş ve düzeltme
 
-  test("S2 (Marina gönderen, faturasız): kapanış ayları aynı, Tuzla önce mühürlenir (kesim, 600 TL); Marina'ya iki mühür arasında geç mal girişi ve düzeltme; Marina çıkışını 600'e sabitler, −1120 TL fark; toplam 0", async () => {
+  test("S2 (Marina gönderen, faturasız): kapanış ayları aynı, Tuzla önce mühürlenir (kesim, 800 TL); Marina'ya iki mühür arasında geç mal girişi ve düzeltme; Marina çıkışını 800'e sabitler, −1120 TL fark; toplam 0", async () => {
     const opening = (await reader.loadLedger("marina", new Date())).view.lines.find((l) => l.ingredientId === coffee)!;
     close(opening.qty, 1500, "Marina'nın Şubat açılışı 1,5 KG (Ocak sayımı)");
     close(opening.value, 600, "0,4 TL/gr");
