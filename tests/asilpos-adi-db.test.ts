@@ -1,5 +1,6 @@
 // Ad değişikliğinin uyumu gerçek Postgres'te (26 Kasım 2026; plan A1, migration 0098): saklanan değerler eski adla
-// yazılır, okunurken yenisi döner; eski adlı tablo görünümleri canlıdaki eski sürümün yazdığı biçimlerle çalışır;
+// yazılır, okunurken yenisi döner (kasa kaynağı L12 aşama 1'den beri yeni değerle yazılır, eskisi okunur); eski adlı
+// tablo görünümleri canlıdaki eski sürümün yazdığı biçimlerle çalışır;
 // tetikleyiciler eski ve yeni sütunu eşit tutar; okuyanlar yeni adlı kaydı (temizlik PR'ından sonra) önce okur, yazım
 // o kayıt varsa ona da gider; gün sonu fotoğrafının karşılaştırması eski alan adıyla saklanır.
 //
@@ -53,16 +54,25 @@ describe("AsilPOS ad değişikliği: veritabanında", { skip: !URL && "ASILPOS_A
     await getDb().$client.end();
   });
 
-  test("kasa kaynağı: eski değer yazılır, yeni değer okunur; karşılaştırma da çevrilir; CHECK iki değeri kabul eder", async () => {
-    const [{ pos_source }] = await raw<{ pos_source: string }>(sql`select pos_source from branches where id = ${branchId}`);
-    assert.equal(pos_source, ESKI_KASA_KAYNAGI, "veritabanında eski değer");
-    const [row] = await db.select({ posSource: s.branches.posSource }).from(s.branches).where(eq(s.branches.id, branchId));
-    assert.equal(row.posSource, "asilpos");
+  test("kasa kaynağı (L12 aşama 1): yeni değer yazılır; eski değerli satır da AsilPOS okunur; CHECK iki değeri kabul eder", async () => {
+    const stored = async () => (await raw<{ pos_source: string }>(sql`select pos_source from branches where id = ${branchId}`))[0].pos_source;
+    const read = async () => (await db.select({ posSource: s.branches.posSource }).from(s.branches).where(eq(s.branches.id, branchId)))[0].posSource;
+    assert.equal(await stored(), "asilpos", "ekleme yeni değeri yazar");
+    assert.equal(await read(), "asilpos");
+    // Aşama 1'den önce yazılmış satır (canlıdaki Tuzla ve Marina kaydı): okunurken AsilPOS
+    await db.execute(sql`update branches set pos_source = ${ESKI_KASA_KAYNAGI} where id = ${branchId}`);
+    assert.equal(await read(), "asilpos", "eski değerli satır yeni değerle okunur");
+    // Kasaların okuyucusu (gün sonunun sayılması buna bağlı): eski değerli satır da AsilPOS kasası
+    const tills = await import("../src/server/pos/tills");
+    assert.ok((await tills.loadPosTillIds(db, Date.now(), true)).ids.includes(branchId), "eski değerli şube AsilPOS kasası");
+    // Karşılaştırma yalnız yazılan değere çevrilir: eski değerli satırı SQL'de bulmaz (kaynağa göre süzme JS'te;
+    // tests/asilpos-adi.test.ts kodda böyle bir süzme olmadığını denetler)
     const found = await db.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.posSource, "asilpos"));
-    assert.ok(found.some((b) => b.id === branchId), "eq yeni değerle bulur");
-    // Temizlik PR'ından (ya da yeni bir yazandan) gelen yeni değer de okunur
-    await db.execute(sql`update branches set pos_source = 'asilpos' where id = ${branchId}`);
-    assert.equal((await db.select({ posSource: s.branches.posSource }).from(s.branches).where(eq(s.branches.id, branchId)))[0].posSource, "asilpos");
+    assert.ok(!found.some((b) => b.id === branchId), "eq eski değerli satırı bulmaz");
+    // Yazan her yol (güncelleme) yeni değeri yazar
+    await db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, branchId));
+    assert.equal(await stored(), "asilpos", "güncelleme yeni değeri yazar");
+    assert.ok((await tills.loadPosTillIds(db, Date.now(), true)).ids.includes(branchId), "yeni değerli şube AsilPOS kasası");
     await assert.rejects(db.execute(sql`update branches set pos_source = 'baska' where id = ${branchId}`), (e: unknown) =>
       /branches_pos_source_ck/.test(String((e as { cause?: { message?: string } }).cause?.message ?? e)),
     );

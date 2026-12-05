@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 
 import { createPosMappingIndex } from "@/lib/calc/pos-paste";
-import { ESKI_KASA_KAYNAGI, GUN_KILIDI_ONEKI } from "@/lib/asilpos/eski-adlar";
+import { GUN_KILIDI_ONEKI } from "@/lib/asilpos/eski-adlar";
 import { buildSaleItemIndex, lineSaleItemId, parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, siteSlotKey, type PosDayPush } from "@/lib/asilpos/day";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -124,8 +124,9 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
       shiftCounts: day.shiftCounts ?? null,
       discountLines: day.discountLines ?? null,
       revision: day.revision ?? null,
-      // Gönderenin adı eski adla saklanır (yeni kasa yeni adı gönderse de; geri dönüş güvenli, plan A1)
-      source: ESKI_KASA_KAYNAGI,
+      // Gönderen yeni adla saklanır, kasa hangi adı gönderirse göndersin (L12 aşama 1; eski satırlarda eski ad durur).
+      // Bu sütunu okuyan yok: rakamlar gövdenin öbür alanlarından, tel adı sonucu değiştirmez
+      source: "asilpos",
       receivedAt: now,
       ...(day.bankPos !== undefined ? { bankPos: day.bankPos } : {}),
       ...(day.correction !== undefined ? { correction: day.correction } : {}),

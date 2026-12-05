@@ -4,7 +4,8 @@
  * kilitler, gönderim kayıtları), Vercel'in ortam değişkenlerinde, Resend'in yinelenme anahtarlarında ya da kâğıt
  * fotoğraflarında yazılıdır: biri değişirse kurulu kasa, canlıdaki eski sürüm, geri dönüş ya da geçmiş kayıtlar bozulur.
  * Kural (plan A1): eski ve yeni ad birlikte okunur, yazılan eski addır; yeni ada yazmak sonraki temizlik PR'ının (A3)
- * işi.
+ * işi. L12 aşama 1'den beri (docs/planlar/L12-DARALTMA.md) kasa kaynağı ve gün sonunun göndereni yeni adla yazılır
+ * (ESKI_KASA_KAYNAGI yalnız okunur).
  *
  * Eski ad TypeScript dosyalarında yalnız burada yazılır; öbürleri değeri buradan alır. Belgeler eski adı yalnız
  * `ESKI_AD_METINLERI` ve `BELGE_ALINTILARI`'ndaki metinlerle yazar. tests/asilpos-adi.test.ts bunu denetler; ad
@@ -71,7 +72,10 @@ export const SITE_KASA_ONCEKI_ENV = `${SITE_KASA_ANAHTAR_ENV}_ONCEKI`;
 
 // ─── Veritabanında duran değerler ────────────────────────────────────────────
 
-/** branches.pos_source ve pos_day_reports.source: yazılan eski değer, okunurken yenisine çevrilir */
+/**
+ * branches.pos_source ve pos_day_reports.source'un eski değeri: L12 aşama 1'den beri yazılmaz (yazılan "asilpos"), eski
+ * satırlarda okunurken yenisine çevrilir. Aşama 2'nin göçü satırları yeni değere taşır, CHECK'ten çıkarır
+ */
 export const ESKI_KASA_KAYNAGI = "lafpos" as const;
 /** integration_state anahtarı (bağlantının durumu) */
 export const DURUM_ANAHTARI = "lafpos";

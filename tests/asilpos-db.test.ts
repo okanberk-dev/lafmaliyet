@@ -19,7 +19,6 @@ import { asc, eq, inArray } from "drizzle-orm";
 
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import { parsePosDay } from "../src/lib/asilpos/day";
-import { ESKI_KASA_KAYNAGI } from "../src/lib/asilpos/eski-adlar";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -177,8 +176,8 @@ describe("AsilPOS bağlantısı: veritabanında", { skip: !URL_ && "ASILPOS_TEST
     assert.deepEqual([rows.get(`ASILPOS ODA ${tag}`)?.productId, rows.get(`ASILPOS ODA ${tag}`)?.isService], [null, true], "AsilPOS'un hizmet satırı");
     assert.deepEqual([rows.get(`YENİ ÜRÜN ${tag}`)?.productId, rows.get(`YENİ ÜRÜN ${tag}`)?.isService], [null, false]);
     const [rep] = await db.select().from(s.posDayReports).where(eq(s.posDayReports.date, D1));
-    // Gönderen eski adla saklanır (yeni kasa yeni adı gönderse de; plan A1)
-    assert.equal(rep.source, ESKI_KASA_KAYNAGI);
+    // Gönderen yeni adla saklanır, kasa hangi adı gönderirse göndersin (L12 aşama 1)
+    assert.equal(rep.source, "asilpos");
     // Gün sonu ve satırları AsilPOS'un şubesine (Marina) yazılır (docs/ASILPOS.md › Şubeler)
     assert.equal(rep.branchId, ASILPOS_SUBE);
     assert.deepEqual([...new Set([...raw.values()].map((x) => x.branchId))], [ASILPOS_SUBE]);
