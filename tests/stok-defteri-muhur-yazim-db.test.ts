@@ -398,15 +398,19 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     // Reçete önerisinin "Yeni malzeme"si aynı çekirdekten (createCountItem) geçer ve şubeyi şube kapsamından alır
     // (`currentPhysicalBranch`). Kapsam testte `withBranchScope` ile kurulur; Tuzla varsayılan şube olduğundan yalnız Tuzla'yı
     // denemek kapsamın okunduğunu kanıtlamazdı. Sayım listesi şubelerde ortak (açık soru 1, karar b; dilim 6-3a): Marina
-    // kapsamında da personel Tuzla'da mühürlü aya kalem ekleyemez, ama iletisi başkadır (liste ortak, Listede olmayanlar
-    // Marina'da açık); Tuzla kapsamında kendi şubesinin mühür iletisi
+    // kapsamında da personel Tuzla'da mühürlü aya yeni kalem ekleyemez, ama iletisi başkadır (liste ortak, Listede olmayanlar
+    // Marina'da açık); Tuzla kapsamında kendi şubesinin mühür iletisi. Mühür denetimi yalnız yazan dallarda: var olan malzemenin
+    // adı ("Karton bardak") iki kapsamda da yazmadan "var olan" döner (sonraki testlerin sayım listesi değişmez)
     const proposal = (name: string) => recipes.addProposalIngredient({ month: "2026-12", name, group: "ŞURUP", countUnit: "ADET", packageSize: 1, packagePrice: null });
+    for (const branchId of ["marina", "tuzla"]) {
+      const existing = await scope.withBranchScope(branchId, () => proposal("Karton bardak"));
+      assert.equal(existing.ok && existing.data.existing, true, `${branchId} kapsamı: var olan malzeme (${JSON.stringify(existing)})`);
+    }
     assert.deepEqual(
-      await scope.withBranchScope("marina", () => proposal("Karton bardak")),
+      await scope.withBranchScope("marina", () => proposal("Kapı şurubu")),
       { ok: false, error: staffSealedListIssue("2026-12", ["Tuzla"]) },
-      "Marina kapsamı: liste ortak, Tuzla'da mühürlü aya eklenmez",
+      "Marina kapsamı: liste ortak, Tuzla'da mühürlü aya yeni kalem eklenmez",
     );
-    assert.deepEqual(await scope.withBranchScope("tuzla", () => proposal("Karton bardak")), { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "Tuzla kapsamı: aynı istek reddedilir");
     assert.deepEqual(await scope.withBranchScope("tuzla", () => proposal("Kapı şurubu")), { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "reçete önerisinin Yeni malzemesi (Tuzla)");
     assert.equal((await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Kapı şurubu"))).length, 0, "kalem açılmadı (öneri yolu)");
     // Marina mühürlenmedi: 1 Ocak'ta geçen ayın penceresi açık (aynı miktar: rakam değişmez)

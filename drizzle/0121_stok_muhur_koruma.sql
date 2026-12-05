@@ -27,7 +27,8 @@ CREATE TRIGGER "stock_ledger_moves_yalniz_ekleme" BEFORE UPDATE OR DELETE ON "st
 -- Mühürlü dönem silinmez; özeti dışında hiçbir alanı değişmez. Özeti ve sonraki açık dönemin kesinleşmiş açılışı yalnız
 -- yeniden mühürde değişir: işlem içinde set_config('stok_defteri.yeniden_muhur', '<mühürlü dönemin id'si>', true) verilir
 -- ve tetik yalnız o dönemin özetine ve o dönemin kapanış sayımından açılan dönemin açılışına izin verir. Aynı değeri
--- yeniden yazmak (IS DISTINCT FROM) tetiği düşürmez. Kesinleşmiş açılış izinsiz değişmez (boştan dolu olmak serbest).
+-- yeniden yazmak (IS DISTINCT FROM) tetiği düşürmez. Kesinleşmiş açılış izinsiz değişmez (boştan dolu olmak serbest); özet ve
+-- kesinleşmiş açılış izinle de boşaltılamaz.
 CREATE OR REPLACE FUNCTION "stock_ledger_periods_muhur"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   izin text := nullif(current_setting('stok_defteri.yeniden_muhur', true), '');
@@ -46,12 +47,22 @@ BEGIN
       OR NEW."created_by" IS DISTINCT FROM OLD."created_by" THEN
       RAISE EXCEPTION 'stock_ledger_periods: mühürlü dönem değişmez' USING ERRCODE = 'check_violation';
     END IF;
-    IF NEW."summary" IS DISTINCT FROM OLD."summary" AND izin IS DISTINCT FROM OLD."id"::text THEN
-      RAISE EXCEPTION 'stock_ledger_periods: mühürlü dönemin özeti yalnız yeniden mühürde değişir' USING ERRCODE = 'check_violation';
+    IF NEW."summary" IS DISTINCT FROM OLD."summary" THEN
+      -- İzinle de boşaltılamaz (SQL NULL ya da JSON null)
+      IF NEW."summary" IS NULL OR jsonb_typeof(NEW."summary") = 'null' THEN
+        RAISE EXCEPTION 'stock_ledger_periods: mühürlü dönemin özeti boşaltılamaz' USING ERRCODE = 'check_violation';
+      END IF;
+      IF izin IS DISTINCT FROM OLD."id"::text THEN
+        RAISE EXCEPTION 'stock_ledger_periods: mühürlü dönemin özeti yalnız yeniden mühürde değişir' USING ERRCODE = 'check_violation';
+      END IF;
     END IF;
     RETURN NEW;
   END IF;
   IF OLD."opening_layers" IS NOT NULL AND NEW."opening_layers" IS DISTINCT FROM OLD."opening_layers" THEN
+    -- İzinle de boşaltılamaz: boşaltılan açılış izinsiz yeniden yazılabilirdi (boştan dolu serbest)
+    IF NEW."opening_layers" IS NULL OR jsonb_typeof(NEW."opening_layers") = 'null' THEN
+      RAISE EXCEPTION 'stock_ledger_periods: kesinleşmiş açılış boşaltılamaz' USING ERRCODE = 'check_violation';
+    END IF;
     IF NOT (OLD."status" = 'acik' AND NEW."status" = 'acik' AND izin IS NOT NULL AND EXISTS (
       SELECT 1 FROM "stock_ledger_periods" p
        WHERE p."branch_id" = OLD."branch_id" AND p."status" = 'muhurlu'

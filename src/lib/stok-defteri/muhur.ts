@@ -332,10 +332,19 @@ export const STAFF_SEALED_COUNT_MESSAGE = "Bu ayın sayımı yönetici tarafınd
 // ---------------------------------------------------------------- Mühürden sonra sayım (ST1-6 dilim 6-3a, docs/STOK-DEFTERI.md §10d)
 
 /**
- * Sayım yazımı şubenin defter kilidini paylaşımlı biçimde bekler (mühür özel biçimini tutar); süre dolarsa hiçbir şey
- * yazılmaz, kişi yeniden kaydeder
+ * Sayım yazımı şubenin defter kilidini paylaşımlı biçimde bekler; özel biçimini yalnız mühür değil mal girişi, transfer,
+ * iptal, başlatma ve durdurma, "Kalanları 0 say" ve karşı şubenin mührü de tutar. Süre dolarsa hiçbir şey yazılmaz, kişi
+ * yeniden kaydeder
  */
-export const COUNT_LEDGER_BUSY_TEXT = "Stok defteri şu an mühürleniyor; birkaç saniye sonra yeniden kaydedin.";
+export const COUNT_LEDGER_BUSY_TEXT = "Stok defteri şu an başka bir kayıt yazıyor; birkaç saniye sonra yeniden kaydedin.";
+
+/**
+ * Veritabanı mührü geri çevirdi (tetik, kısıt) ya da yazım düştü: işlem geri alındı. Sabah işinin zil ve e-posta satırı ve
+ * düğmenin iletisi; tam hata yalnız sunucu günlüğünde (sorgu iletisi SQL'i ve özet JSON'unu taşır)
+ */
+export const SEAL_WRITE_FAILED_TEXT = "Stok mührü yazılamadı; ayrıntı sunucu kaydında.";
+/** Açılış dondurma veritabanında düştü (sabah işinin satırı; tam hata sunucu günlüğünde) */
+export const OPENING_WRITE_FAILED_TEXT = "Stok açılışı yazılamadı; ayrıntı sunucu kaydında.";
 
 /** Şube adları: "Marina", "Tuzla ve Marina" */
 const branchList = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ve ${names[names.length - 1]}`);
@@ -350,10 +359,14 @@ export function staffSealedListIssue(month: string, branches: readonly string[])
   return `${monthLabel(month)} sayımı ${locativeTR(branchList(branches))} mühürlendi; liste şubelerde ortak olduğu için bu aya kalem eklenmez. Malı Listede olmayanlar'a yazın; kalem içinde bulunduğumuz aydan eklenebilir.`;
 }
 
-/** Yönetici mühürlü aya kalem ekledi (izinli): eklemenin yanıtında görünen uyarı */
+/**
+ * Yönetici mühürlü aya kalem ekledi (izinli): eklemenin yanıtında görünen uyarı. Liste ortak: kalem mühürlü şubenin o ayki
+ * listesine de girer, sayılana dek o şubenin sayımı eksik görünür
+ */
 export function adminSealedListNote(month: string, branches: readonly string[]): string {
   const many = branches.length > 1;
-  return `${monthLabel(month)} sayımı ${branchList(branches)} ${many ? "şubelerinde" : "şubesinde"} mühürlü. Eklenen kalem ${many ? "bu şubelerin" : "o şubenin"} mühürlü stok dönemine kendiliğinden geçmez.`;
+  const where = many ? "bu şubelerin" : "o şubenin";
+  return `${monthLabel(month)} sayımı ${branchList(branches)} ${many ? "şubelerinde" : "şubesinde"} mühürlü. Eklenen kalem ${where} mühürlü stok dönemine kendiliğinden geçmez; kalem sayılana dek ${where} ${monthLabel(month)} sayımı eksik görünür.`;
 }
 
 /**

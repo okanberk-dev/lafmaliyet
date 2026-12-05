@@ -382,7 +382,7 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 - **Son mühürlü dönem:** kartta hangi aylar, hangi günler, ne zaman ve elle mi (yöneticinin adıyla) kendiliğinden mi. Personel ve
   müdür kartı görmez. Her mühür ve açılış dondurma işlem geçmişine yazılır (kendiliğinden olanlar "Sistem" adıyla).
 
-### Mühürden sonra sayım (koruma, 0.51.1)
+### Mühürden sonra sayım (koruma, 0.54.0)
 
 - **Stok sayımı'nda yönetici:** gösterilen ay şubenin mühürlü bir stok dönemini kapatıyorsa sayfanın üstünde uyarı: "Bu ayın
   sayımı Tuzla şubesinin mühürlenmiş stok dönemini (01.12.2026 – 31.12.2026) kapatıyor. Burada yaptığınız düzeltme stok defterine
@@ -391,17 +391,25 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 - **Listeye ekle:** sayım listesi şubelerde ortaktır. Personel, herhangi bir şubede mühürlü olan aya kalem ekleyemez: kendi
   şubesi mühürlüyse "yönetici tarafından mühürlendi" iletisi, başka şube mühürlüyse "Aralık 2026 sayımı Tuzla'da mühürlendi; liste
   şubelerde ortak olduğu için bu aya kalem eklenmez. Malı Listede olmayanlar'a yazın; kalem içinde bulunduğumuz aydan
-  eklenebilir." Yönetici ekleyebilir; eklenince "o şubenin mühürlü stok dönemine kendiliğinden geçmez" uyarısını görür.
+  eklenebilir." Kalemi o aya öne çekmek de (sonraki bir aydan listede olan kalem) aynı denetimden geçer. Listede zaten olan adı
+  yazan bu iletiyi görmez, "zaten sayım listesinde" der (malı Listede olmayanlar'a yazıp iki kez saymasın). Yönetici ekleyebilir;
+  eklenince "o şubenin mühürlü stok dönemine kendiliğinden geçmez; kalem sayılana dek o şubenin Aralık 2026 sayımı eksik
+  görünür" uyarısını görür.
 - **Sayım kaydı mühürle aynı anda:** sayım, Listede olmayanlar ve listeye ekleme şubenin stok defterini mühürle sıraya sokar.
   Aynı şubede iki kişinin kaydı birbirini beklemez (ay sonu sayımı bugünkü gibi). Mühür yazılırken gelen kayıt en çok birkaç saniye
-  bekler; olmazsa hiçbir şey yazılmaz ve "Stok defteri şu an mühürleniyor; birkaç saniye sonra yeniden kaydedin." yazar. Mühür
+  bekler; olmazsa hiçbir şey yazılmaz ve "Stok defteri şu an başka bir kayıt yazıyor; birkaç saniye sonra yeniden kaydedin."
+  yazar (aynı kilidi mühür dışında mal girişi, transfer, iptal, başlatma ve durdurma, "Kalanları 0 say" ve karşı şubenin mührü
+  de kısa süre tutar). Mühür sayımın damgasını hesaptan, sayım tablosunu okumadan ÖNCE alır (geçen aya kadar; kapatan ay
+  içinde) ve kilidin içinde yeniden bakar. Mühür
   hesaplanırken sayım kaydedilirse mühür yazılmaz ("Dönem okunurken değişti (bu arada sayım kaydedildi); yeniden deneyin.";
   sabah işi ertesi sabah yeniden bakar). Personelin "mühürlendi" denetimi bu sıradan sonra yapılır: mühür yazılırken gelen
   personel kaydı reddedilir. Mühür, dondurulmuş açılışı da değeriyle denetler: arada değiştiyse yazmaz.
 - **Veritabanı koruması (göç 0121):** mühürlü dönemin hareketleri değişmez ve silinmez; mühürlü dönem silinmez, özeti dışında
   hiçbir alanı değişmez; kesinleşmiş açılış değişmez (boştan dolu olmak serbest, aynı değeri yeniden yazmak serbest). Özet ve
-  sonraki açık dönemin açılışı yalnız yeniden mühürde, o işlemin içinde verilen izinle değişir. Eski rakamları saklayacak yeniden
+  sonraki açık dönemin açılışı yalnız yeniden mühürde, o işlemin içinde verilen izinle değişir; izinle de boşaltılamaz. Eski rakamları saklayacak yeniden
   mühür tablosu (`stock_ledger_reseals`, yalnız ekleme) boş kurulur. Geri yükleme etkilenmez (tabloları boşaltıp satır ekler).
+- **Veritabanı mührü geri çevirirse** (tetik, kısıt): hiçbir şey yazılmaz; Dönemi mühürle ve sabah işinin zil ve e-posta satırı
+  "Stok mührü yazılamadı; ayrıntı sunucu kaydında." der, tam hata yalnız sunucu günlüğündedir (sorgu ve özet zile gitmez).
 - **Geri dönüş:** uygulamayı önceki sürüme almak tetikleri kaldırmayı gerektirmez (önceki sürüm tetiklere takılmaz). Tetikleri
   kaldırmak yeni bir göçtür: üç tetiğin `DROP TRIGGER`'ı ve işlevlerinin `DROP FUNCTION`'ı; boş tablo düşürülürse veri kaybı yok.
 

@@ -140,10 +140,15 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     // kilidi, paylaşımlı (sayım kaydıyla aynı; mühür açık eklemeyi bekler, ekleme süren mührü en çok birkaç saniye bekler)
     await lockLedgerForCount(tx, await ledgerBranchIds(tx));
     // Ay HERHANGİ bir şubenin mühürlü dönemini kapatıyorsa personel eklemez (açık soru 1, karar b; kendi şubesi mühürlüyse
-    // bugünkü ileti), yönetici ekler ve uyarı görür. Denetim kilidin içinde: arada yazılan mühür burada görülür. Çekirdekte:
-    // Listeye ekle (şube kapsamıyla) ve reçete önerisinin Yeni malzemesi aynı denetimden geçer
-    const sealed = await sealedListCheck(tx, me.role, m, sube);
-    if (sealed.issue) throw new UserError(sealed.issue);
+    // bugünkü ileti), yönetici ekler ve uyarı görür. Yalnız gerçekten yazan dallarda (yeni kalem, kalemi o aya öne çekmek):
+    // listede zaten olan adı yazan "zaten sayım listesinde" iletisini görür, "Listede olmayanlar'a yazın" değil (çift sayım).
+    // Denetim kilidin içinde: arada yazılan mühür burada görülür. Çekirdekte: Listeye ekle (şube kapsamıyla) ve reçete
+    // önerisinin Yeni malzemesi aynı denetimden geçer
+    const checkSealed = async () => {
+      const sealed = await sealedListCheck(tx, me.role, m, sube);
+      if (sealed.issue) throw new UserError(sealed.issue);
+      return sealed.note;
+    };
     const rows = await tx
       .select({
         id: s.ingredients.id,
@@ -161,8 +166,9 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
       .orderBy(asc(s.ingredients.sortOrder), asc(s.ingredients.id));
     const later = laterCountItem(data.name, rows, from);
     if (later) {
+      const sealed = await checkSealed();
       await tx.update(s.ingredients).set({ countFrom: from }).where(eq(s.ingredients.id, later.id));
-      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: later.countGroup ?? "DİĞER", existed: true, from, packagePrice: null, sealedNote: sealed.note };
+      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: later.countGroup ?? "DİĞER", existed: true, from, packagePrice: null, sealedNote: sealed };
     }
     const dup = findDuplicate(data.name, rows);
     if (dup) {
@@ -177,6 +183,8 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
         kind: dup.kind,
       });
     }
+    // Yeni kalem yazımdır: mühür denetimi grup denetiminden önce (mühürlü ay bayat sayfadan önce söylenir)
+    const sealed = await checkSealed();
     if (!rows.some((r) => r.countGroup === data.group)) throw new UserError("Bu sayım grubu bulunamadı; sayfayı yenileyin");
     const note = countItemNote(me.name, dateTR(todayTR()), { pricedBy: data.packagePrice !== null ? adminLevel(me.role) : null, source });
     // Personelin yazdığı fiş fiyatı KDV dahil: hammaddeye KDV hariç yazılır (netPackagePrice)
@@ -188,7 +196,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     // Başlangıç satırı hammaddeye yazılan (KDV hariç) fiyatla
     const start = countItemPriceRow(row.id, values, me.name);
     if (start) await tx.insert(s.ingredientPrices).values(start);
-    return { ...row, group: data.group, existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed.note };
+    return { ...row, group: data.group, existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed };
   });
   // Aynı ayda aynı adlı ek kalem var mı (yalnız ad: birim farklı yazılmış olabilir). Ek kalemler şube başına: sayım
   // sayfasının şubesinin listesine bakılır, öbür şubenin kalemi bu sayımda iki kez sayılmaz (21 Kasım denetimi #19/#24)

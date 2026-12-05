@@ -1,20 +1,25 @@
 // Sürekli stok defteri: mühür koruması gerçek Postgres'te (ST1-6 dilim 6-3a; docs/STOK-DEFTERI.md §10d, migration 0121).
 //
 // Kanıtlananlar (Tuzla ve Marina ayrı ayrı):
-// 1. Tetik: kesinleşmiş açılış izinsiz değişmez, boşaltılamaz; aynı değeri yeniden yazmak serbest (IS DISTINCT FROM). Mühürlü
-//    dönemin hareketleri hiç değişmez ve silinmez; mühürlü dönem silinmez, özeti dışında hiçbir alanı değişmez. Durdurma
-//    (açık → durduruldu) ve açılış dondurma (boş → dolu) takılmaz. Yeniden mühür kaydı yalnız eklenir.
+// 1. Tetik: kesinleşmiş açılış izinsiz değişmez; özet ve kesinleşmiş açılış izinle de boşaltılamaz (SQL ya da JSON null); aynı
+//    değeri yeniden yazmak serbest (IS DISTINCT FROM). Mühürlü dönemin hareketleri hiç değişmez ve silinmez; mühürlü dönem
+//    silinmez, özeti dışında hiçbir alanı değişmez. Durdurma (açık → durduruldu) ve açılış dondurma (boş → dolu) takılmaz.
+//    Yeniden mühür kaydı yalnız eklenir.
 // 2. Geçiş (6-3b kullanacak): işlem içinde set_config('stok_defteri.yeniden_muhur', <mühürlü dönem>, true) yalnız o dönemin
 //    özetine ve o dönemin kapanış sayımından açılan AÇIK dönemin açılışına izin verir; başka kimlik (kendi kimliği, öbür
 //    şubenin mühürlü dönemi) geçmez; durdurulmuş dönemde geçmez; işlem bitince (geri alınsa da yazılsa da) aynı bağlantıda kalmaz.
 // 3. Sayım kilidi (paylaşımlı): aynı şubede açık bir sayım yazımı varken sayım kaydı beklemez; özel kilit tutulurken (mührün
 //    yazımı) sayım, ek kalem ve listeye ekleme en çok 5 sn bekler, "yeniden kaydedin" der ve hiçbir şey yazmaz; öbür şubenin
 //    sayımı beklemez.
-// 4. Yarış: hesaptan sonra kilitten önce kaydedilen sayım mührü durdurur (geçici, hiçbir satır yazılmaz); aynı değeri yeniden
-//    kaydetmek durdurmaz. Gerçek eşzamanlılıkta mühür açık sayım yazımını bekler, bitince değişikliği görür. Mührün yazımı
-//    sürerken gelen personel kaydı mührü bekler ve kilitten sonra dönemi mühürlü bulur.
-// 5. Açık soru 1 (karar b): personel herhangi bir şubede mühürlü olan aya listeye kalem ekleyemez; yönetici ekler, uyarı görür.
-// 6. Açılışın değeri kilidin içinde: hesaptan sonra sonraki dönemin açılışı (geçişle) değiştiyse mühür yazmaz.
+// 4. Yarış: damga okunduktan sonra ya da hesaptan sonra kilitten önce kaydedilen sayım mührü durdurur (geçici, hiçbir satır
+//    yazılmaz); damgadan önce kaydedilen sayım mühre girer (mühürdeki sayım veritabanındakidir); aynı değeri yeniden kaydetmek
+//    durdurmaz. Açılış dondurma da damgadan sonra kaydedilen sayımla dondurmaz. Gerçek eşzamanlılıkta mühür açık sayım yazımını
+//    bekler, bitince değişikliği görür. Mührün yazımı sürerken gelen personel kaydı mührü bekler ve kilitten sonra dönemi
+//    mühürlü bulur.
+// 5. Açık soru 1 (karar b): personel herhangi bir şubede mühürlü olan aya listeye kalem ekleyemez ve kalemi o aya öne çekemez;
+//    listede olan adı yazan "zaten sayım listesinde" iletisini görür; yönetici ekler, uyarı görür.
+// 6. Açılışın değeri kilidin içinde: hesaptan sonra sonraki dönemin açılışı (geçişle) değiştiyse mühür yazmaz. Veritabanı mührü
+//    geri çevirirse düğme ve sabah işi kısa sade satır verir; tam hata yalnız sunucu günlüğünde.
 // 7. Geri yükleme: mühürlü dönemli yedek boş veritabanına (migration'lar + TRUNCATE + INSERT) ve dolu veritabanına (--sil)
 //    yüklenir; satırlar aynı, tetikler hedefte çalışır.
 //
@@ -30,11 +35,21 @@ import { performance } from "node:perf_hooks";
 import { after, afterEach, before, describe, mock, test } from "node:test";
 
 import { and, asc, eq, isNotNull, sql, type SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
-import { adminSealedListNote, COUNT_LEDGER_BUSY_TEXT, STAFF_SEALED_COUNT_MESSAGE, staffSealedListIssue, type LedgerOpening } from "../src/lib/stok-defteri";
+import { stokDefteriStep } from "../src/lib/job-health";
+import {
+  adminSealedListNote,
+  COUNT_LEDGER_BUSY_TEXT,
+  SEAL_WRITE_FAILED_TEXT,
+  STAFF_SEALED_COUNT_MESSAGE,
+  staffSealedListIssue,
+  type LedgerOpening,
+  type LedgerSealSummary,
+} from "../src/lib/stok-defteri";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
@@ -58,6 +73,9 @@ const SEALED_ROW = /mühürlü dönem değişmez/;
 const SEALED_SUMMARY = /mühürlü dönemin özeti yalnız yeniden mühürde değişir/;
 const FROZEN_OPENING = /kesinleşmiş açılış yalnız yeniden mühürde değişir/;
 const MOVES = /mühürlü dönemin hareketleri değişmez ve silinmez/;
+const EMPTIED_SUMMARY = /mühürlü dönemin özeti boşaltılamaz/;
+const EMPTIED_OPENING = /kesinleşmiş açılış boşaltılamaz/;
+const dialect = new PgDialect();
 
 describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL && "STOK_MUHUR_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
@@ -223,6 +241,35 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
       },
     });
 
+  /**
+   * Mührün (ya da açılış dondurmanın) okumasının içine sayım yazımı sokar: `beforeStamp`/`afterStamp` sayımın damgasını okuyan
+   * sorgudan (stock_counts) hemen önce ya da hemen sonra, `beforeTx` işlem açılmadan hemen önce; her biri bir kez
+   */
+  function racing(hooks: { beforeStamp?: () => Promise<void>; afterStamp?: () => Promise<void>; beforeTx?: () => Promise<void> }) {
+    let stampSeen = false;
+    return new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === "execute") {
+          return async (q: SQL) => {
+            const hit = !stampSeen && dialect.sqlToQuery(q).sql.includes('"stock_counts"');
+            if (hit) stampSeen = true;
+            if (hit) await hooks.beforeStamp?.();
+            const out = await target.execute(q);
+            if (hit) await hooks.afterStamp?.();
+            return out;
+          };
+        }
+        if (prop === "transaction" && hooks.beforeTx) {
+          return async (fn: Parameters<DB["transaction"]>[0]) => {
+            await hooks.beforeTx?.();
+            return db.transaction(fn);
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+  }
+
   const ROLLBACK = new Error("geri al (deneme)");
   type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
   /** `fn`'i bir işlemde çalıştırır ve geri alır (kalıcı değişiklik yok); `fn`'in hatası fırlar */
@@ -257,7 +304,8 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     await db.update(P).set({ openingLayers: frozen }).where(eq(P.id, tp.id));
     const changed = { ...frozen, value: frozen.value + 1 };
     await assert.rejects(db.update(P).set({ openingLayers: changed }).where(eq(P.id, tp.id)), dbError(FROZEN_OPENING));
-    await assert.rejects(db.update(P).set({ openingLayers: null }).where(eq(P.id, tp.id)), dbError(FROZEN_OPENING), "boşaltılamaz");
+    await assert.rejects(db.update(P).set({ openingLayers: null }).where(eq(P.id, tp.id)), dbError(EMPTIED_OPENING), "boşaltılamaz");
+    await assert.rejects(db.execute(sql`update stock_ledger_periods set opening_layers = 'null'::jsonb where id = ${tp.id}`), dbError(EMPTIED_OPENING), "JSON null da");
     // Geçiş yalnız bu dönemi açan MÜHÜRLÜ dönemin kimliğiyle: dönemin kendi kimliği geçmez (Kasım'ı kapatan mühürlü dönem yok)
     await assert.rejects(
       withBypass(tp.id, (tx) => tx.update(P).set({ openingLayers: changed }).where(eq(P.id, tp.id))),
@@ -266,6 +314,22 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     assert.deepEqual((await periods("tuzla"))[0].openingLayers, frozen, "açılış aynen duruyor");
     // Marina'nın açılışı dondurulmadı (mühür kendisi yazacak)
     assert.equal((await periods("marina"))[0].openingLayers, null);
+  });
+
+  test("açılış dondurma: damgadan sonra kaydedilen açılış sayımı Marina'nın açılışını dondurmaz (geçici, açılış boş kalır)", async () => {
+    at("2026-12-11T05:01:00+03:00");
+    const changing = racing({
+      afterStamp: async () => {
+        const r = await counts.saveStockCounts("2026-11", [{ ingredientId: coffee, qty: 3.1, base: 3 }], "marina");
+        assert.equal(r.ok, true, !r.ok ? r.error : "");
+      },
+    });
+    const res = await core.finalizeLedgerOpening("marina", { db: changing });
+    assert.deepEqual(res, { status: "bekliyor", reason: core.COUNT_CHANGED_TEXT, wait: "gecici" });
+    assert.equal((await periods("marina"))[0].openingLayers, null, "açılış boş");
+    assert.equal(await countOf("2026-11", "marina", coffee), 3.1, "sayım yazıldı");
+    // Sonraki testler Kasım sayımını 3 KG bekler (Marina'nın açılışını mühür yazar)
+    await setCount("2026-11", "marina", coffee, 3, 1000);
   });
 
   // ------------------------------------------------------------------ 3. Sayım kilidi
@@ -308,6 +372,8 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     ] as const) {
       assert.deepEqual(r, { ok: false, error: COUNT_LEDGER_BUSY_TEXT }, name);
     }
+    // Özel kilidi mühür dışında mal girişi, transfer, iptal, başlatma ve durdurma da tutar: ileti nedeni mühür diye söylemez
+    assert.equal(COUNT_LEDGER_BUSY_TEXT, "Stok defteri şu an başka bir kayıt yazıyor; birkaç saniye sonra yeniden kaydedin.");
     await seal.release();
     // Hiçbir şey yazılmadı: sayım, ek kalem ve kalem yok
     assert.equal(await countOf("2026-12", "tuzla", coffee), 4, "sayım yarım yazılmadı");
@@ -320,7 +386,7 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
 
   // ------------------------------------------------------------------ 4. Yarış
 
-  test("yarış: hesaptan sonra kilitten önce kaydedilen sayım Tuzla'nın mührünü durdurur (geçici, hiçbir satır yok); aynı değeri yeniden kaydetmek durdurmaz; dolu açılış yeniden yazılmaz", async () => {
+  test("yarış: okuma sırasında ya da hesaptan sonra kilitten önce kaydedilen sayım Tuzla'nın mührünü durdurur (geçici, hiçbir satır yok); damgadan önce kaydedilen sayım mühre girer; aynı değeri yeniden kaydetmek durdurmaz; dolu açılış yeniden yazılmaz", async () => {
     // Aralık sayımı (iki şube, tam)
     await setCount("2026-12", "tuzla", coffee, 7.5, 1000);
     await setCount("2026-12", "tuzla", cups, 180, 1);
@@ -328,30 +394,41 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     await setCount("2026-12", "marina", cups, 70, 1);
     at("2027-01-05T12:00:00+03:00");
     const [tp] = await periods("tuzla");
-    const changing = raceBefore(async () => {
-      const r = await counts.saveStockCounts("2026-12", [{ ingredientId: coffee, qty: 7.4, base: 7.5 }], "tuzla");
+    const save = (qty: number, base: number) => async () => {
+      const r = await counts.saveStockCounts("2026-12", [{ ingredientId: coffee, qty, base }], "tuzla");
       assert.equal(r.ok, true, !r.ok ? r.error : "");
-    });
-    const res = await core.sealLedgerPeriod("tuzla", { by: "Yönetici", manual: true, db: changing });
-    assert.deepEqual(res, { status: "bekliyor", reason: core.COUNT_CHANGED_TEXT, wait: "gecici" });
-    assert.equal(await moveCount(tp.id), 0, "hiçbir hareket yazılmadı");
-    assert.deepEqual(
-      (await periods("tuzla")).map((p) => [p.id, p.status]),
-      [[tp.id, "acik"]],
-    );
+    };
+    const nothingWritten = async (label: string) => {
+      assert.equal(await moveCount(tp.id), 0, `${label}: hiçbir hareket yazılmadı`);
+      assert.deepEqual(
+        (await periods("tuzla")).map((p) => [p.id, p.status]),
+        [[tp.id, "acik"]],
+        label,
+      );
+    };
+    const sealWith = (d: DB) => core.sealLedgerPeriod("tuzla", { by: "Yönetici", manual: true, db: d });
 
-    // Aynı değeri yeniden kaydetmek (kişi ve zaman değişir, miktar aynı) damgayı değiştirmez: mühür yazılır
-    const same = raceBefore(async () => {
-      const r = await counts.saveStockCounts("2026-12", [{ ingredientId: coffee, qty: 7.4, base: 7.4 }], "tuzla");
-      assert.equal(r.ok, true, !r.ok ? r.error : "");
-    });
-    const ok = await core.sealLedgerPeriod("tuzla", { by: "Yönetici", manual: true, db: same });
+    // (a) Damga okunduktan hemen sonra, model yüklenmeden: model yeni sayımı okur, kilidin içinde damga değişmiş bulunur
+    assert.deepEqual(await sealWith(racing({ afterStamp: save(7.4, 7.5) })), { status: "bekliyor", reason: core.COUNT_CHANGED_TEXT, wait: "gecici" });
+    await nothingWritten("damgadan sonra");
+    // (b) Hesaptan sonra, kilitten önce
+    assert.deepEqual(await sealWith(raceBefore(save(7.3, 7.4))), { status: "bekliyor", reason: core.COUNT_CHANGED_TEXT, wait: "gecici" });
+    await nothingWritten("kilitten önce");
+
+    // (c) Damgadan hemen önce kaydedilen sayım mühre girer (inceleme: damga modelden SONRA okunuyordu; model eski sayımı, damga
+    // yeniyi görüyor, mühür eski sayımla yazılıyordu). İşlemden hemen önce aynı değeri yeniden kaydetmek (kişi ve zaman değişir,
+    // miktar aynı) damgayı değiştirmez: mühür yazılır
+    const ok = await sealWith(racing({ beforeStamp: save(7.2, 7.3), beforeTx: save(7.2, 7.2) }));
     assert.equal(ok.status, "muhurlendi", JSON.stringify(ok));
     const [dec, jan] = await periods("tuzla");
     assert.deepEqual([dec.status, dec.closingCountMonth, jan.status, jan.openingCountMonth], ["muhurlu", "2026-12", "acik", "2026-12"]);
+    assert.equal(await countOf("2026-12", "tuzla", coffee), 7.2);
+    const line = (dec.summary as LedgerSealSummary).lines.find((l) => l.ingredientId === coffee)!;
+    assert.ok(Math.abs((line.counted ?? 0) - 7200) < 1e-6, `mühürdeki sayım veritabanındaki sayım (${line.counted})`);
+    const next = (jan.openingLayers as LedgerOpening).lines.find((l) => l.ingredientId === coffee)!;
+    assert.ok(Math.abs(next.qty - 7200) < 1e-6, `yeni açılış veritabanındaki sayımdan (${next.qty})`);
     // Dondurulmuş açılış yeniden yazılmadı (aynen); yeni dönemin açılışı mühürde yazıldı
     assert.deepEqual(dec.openingLayers, tuzlaFrozen);
-    assert.ok(jan.openingLayers, "yeni dönemin açılışı");
     assert.ok((await moveCount(dec.id)) > 0);
     ids.tuzlaDec = dec.id;
     ids.tuzlaJan = jan.id;
@@ -397,15 +474,31 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     assert.equal((await db.select().from(s.ingredients).where(eq(s.ingredients.name, "Badem sütü"))).length, 0, "kalem açılmadı");
     // Personelin Marina'daki Listede olmayanlar'ı açık (yalnız Tuzla mühürlü)
     assert.equal((await countPage.saveStaffStockExtras("2026-12", [{ name: "Peçete", unit: "PAKET", qty: 1 }], undefined, "marina")).ok, true);
+    // Listede zaten olan adı yazan personel "zaten sayım listesinde" iletisini görür, "Listede olmayanlar'a yazın" değil (çift
+    // sayıma iterdi): mühür denetimi yalnız yazan dallarda
+    assert.deepEqual(await add("2026-12", "Espresso çekirdeği", "marina"), { ok: false, error: "“Espresso çekirdeği” zaten sayım listesinde." });
     // Bu ay (Ocak) mühürlü değil: eklenir, uyarı yok
     const jan = await add("2027-01", "Yulaf sütü", "marina");
     assert.equal(jan.ok && jan.data.sealedNote, null, JSON.stringify(jan));
+    // Ocak'tan listede olan kalemi mühürlü Aralık'a öne çekmek yazımdır: personel yapamaz, kalem Ocak'tan kalır
+    assert.deepEqual(await add("2026-12", "Yulaf sütü", "marina"), { ok: false, error: staffSealedListIssue("2026-12", ["Tuzla"]) });
+    const [yulaf] = await db.select({ countFrom: s.ingredients.countFrom }).from(s.ingredients).where(eq(s.ingredients.name, "Yulaf sütü"));
+    assert.equal(yulaf.countFrom, "2027-01");
 
     who.role = "admin";
     const adm = await add("2026-12", "Badem sütü", "marina");
     assert.ok(adm.ok, JSON.stringify(adm));
     assert.equal(adm.ok && adm.data.sealedNote, adminSealedListNote("2026-12", ["Tuzla"]));
-    assert.equal(adminSealedListNote("2026-12", ["Tuzla"]), "Aralık 2026 sayımı Tuzla şubesinde mühürlü. Eklenen kalem o şubenin mühürlü stok dönemine kendiliğinden geçmez.");
+    assert.equal(
+      adminSealedListNote("2026-12", ["Tuzla"]),
+      "Aralık 2026 sayımı Tuzla şubesinde mühürlü. Eklenen kalem o şubenin mühürlü stok dönemine kendiliğinden geçmez; kalem sayılana dek o şubenin Aralık 2026 sayımı eksik görünür.",
+    );
+    assert.equal(
+      adminSealedListNote("2026-12", ["Tuzla", "Marina"]),
+      "Aralık 2026 sayımı Tuzla ve Marina şubelerinde mühürlü. Eklenen kalem bu şubelerin mühürlü stok dönemine kendiliğinden geçmez; kalem sayılana dek bu şubelerin Aralık 2026 sayımı eksik görünür.",
+    );
+    // Yönetici listede zaten olan adı yazınca da yalnız "zaten listede" (mühür uyarısı yok)
+    assert.deepEqual(await add("2026-12", "Badem sütü", "marina"), { ok: false, error: "“Badem sütü” zaten sayım listesinde." });
     assert.equal(await sealedJson(ids.tuzlaDec), tuzlaSealedJson, "Tuzla'nın mühürlü dönemi aynı");
   });
 
@@ -481,6 +574,10 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     await assert.rejects(withBypass(ids.marinaDec, (tx) => tx.update(P).set({ summary }).where(eq(P.id, dec.id))), dbError(SEALED_SUMMARY), "öbür şubenin mühürlü dönemi");
     await assert.rejects(withBypass(ids.tuzlaJan, (tx) => tx.update(P).set({ summary }).where(eq(P.id, dec.id))), dbError(SEALED_SUMMARY), "sonraki dönemin kimliği");
     await withBypass(dec.id, (tx) => tx.update(P).set({ summary }).where(eq(P.id, dec.id)));
+    // Özet izinle de boşaltılamaz (SQL NULL ya da JSON null); izinsiz de
+    await assert.rejects(withBypass(dec.id, (tx) => tx.update(P).set({ summary: null }).where(eq(P.id, dec.id))), dbError(EMPTIED_SUMMARY), "geçişle NULL");
+    await assert.rejects(withBypass(dec.id, (tx) => tx.execute(sql`update stock_ledger_periods set summary = 'null'::jsonb where id = ${dec.id}`)), dbError(EMPTIED_SUMMARY), "geçişle JSON null");
+    await assert.rejects(db.update(P).set({ summary: null }).where(eq(P.id, dec.id)), dbError(EMPTIED_SUMMARY), "geçişsiz NULL");
     // Aynı değeri yazmak (IS DISTINCT FROM): geçişsiz serbest
     await db
       .update(P)
@@ -500,6 +597,13 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     await assert.rejects(withBypass("abc", setJan), dbError(FROZEN_OPENING), "bozuk değer");
     await withBypass(ids.tuzlaDec, setJan);
     assert.deepEqual((await periods("tuzla"))[1].openingLayers, opening, "geri alındı");
+    // Doğru izinle de boşaltılamaz: boşaltılan açılış izinsiz yeniden yazılabilirdi (boştan dolu serbest)
+    await assert.rejects(withBypass(ids.tuzlaDec, (tx) => tx.update(P).set({ openingLayers: null }).where(eq(P.id, jan.id))), dbError(EMPTIED_OPENING), "geçişle NULL");
+    await assert.rejects(
+      withBypass(ids.tuzlaDec, (tx) => tx.execute(sql`update stock_ledger_periods set opening_layers = 'null'::jsonb where id = ${jan.id}`)),
+      dbError(EMPTIED_OPENING),
+      "geçişle JSON null",
+    );
 
     // Geçiş işlemle sınırlı: tek bağlantıda yazılan işlemden sonra da, geri alınan işlemden sonra da değer kalmaz
     const one = postgres(testUrl, { max: 1, onnotice: () => {} });
@@ -520,7 +624,9 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
       );
       const [{ v: afterRollback }] = await one`select current_setting('stok_defteri.yeniden_muhur', true) as v`;
       assert.ok(afterRollback === "" || afterRollback === null, `geri alınan işlemden sonra boş (${afterRollback})`);
-      await assert.rejects(one`update stock_ledger_periods set opening_layers = ${one.json(changed)} where id = ${jan.id}`, dbError(FROZEN_OPENING), "sonraki ifade geçişsiz");
+      // postgres.js'in json'u düz JSON değeri ister (LedgerOpening arayüzü dizin imzası taşımaz)
+      const changedJson = JSON.parse(JSON.stringify(changed)) as postgres.JSONValue;
+      await assert.rejects(one`update stock_ledger_periods set opening_layers = ${one.json(changedJson)} where id = ${jan.id}`, dbError(FROZEN_OPENING), "sonraki ifade geçişsiz");
     } finally {
       await one.end();
     }
@@ -581,6 +687,45 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     const [, after] = await periods("tuzla");
     assert.equal(after.status, "acik");
     assert.deepEqual(after.openingLayers, changed, "açılış geçişle değişti (mühür onu yazmadı)");
+  });
+
+  test("veritabanı mührü geri çevirirse düğme ve sabah işi kısa sade satır verir (SQL ve özet yok); tam hata sunucu günlüğünde, hiçbir şey yazılmaz", async () => {
+    at("2027-02-05T12:00:00+03:00");
+    const [, jan] = await periods("tuzla");
+    // Deneme tetiği: açık dönemi mühürlü yapan yazımı reddeder (0121'in tetiği ya da bir kısıt gibi)
+    await db.execute(sql.raw(`CREATE FUNCTION deneme_muhur_red() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF OLD.status = 'acik' AND NEW.status = 'muhurlu' THEN RAISE EXCEPTION 'deneme: mühür reddedildi' USING ERRCODE = 'check_violation'; END IF;
+      RETURN NEW; END $$`));
+    await db.execute(sql.raw(`CREATE TRIGGER deneme_muhur_red BEFORE UPDATE ON stock_ledger_periods FOR EACH ROW EXECUTE FUNCTION deneme_muhur_red()`));
+    const logged: unknown[][] = [];
+    const errors = mock.method(console, "error", (...a: unknown[]) => void logged.push(a));
+    try {
+      // Düğme
+      const button = await ledger.sealStockLedger({ branchId: "tuzla", periodId: jan.id, closingMonth: "2027-01" });
+      assert.deepEqual(button, { ok: false, error: SEAL_WRITE_FAILED_TEXT });
+      // Sabah işi (11 Şubat: Ocak sayımı kesinleşti)
+      at("2027-02-11T08:30:00+03:00");
+      const { runLedgerDailyStep } = await import("../src/server/stok-defteri-gunluk");
+      const run = await runLedgerDailyStep();
+      assert.deepEqual(
+        run.branches.map((b) => [b.branchId, b.sealed, b.error]),
+        [["tuzla", null, SEAL_WRITE_FAILED_TEXT]],
+      );
+      const step = stokDefteriStep(run)!;
+      assert.deepEqual([step.code, step.error], ["error", `Tuzla: hata: ${SEAL_WRITE_FAILED_TEXT}`]);
+      assert.doesNotMatch(JSON.stringify(step), /Failed query|params|"lines"|deneme: mühür/, "zile ve e-postaya SQL, parametre ya da özet gitmez");
+    } finally {
+      errors.mock.restore();
+      await db.execute(sql.raw(`DROP TRIGGER deneme_muhur_red ON stock_ledger_periods; DROP FUNCTION deneme_muhur_red()`));
+    }
+    // Tam hata yalnız sunucu günlüğünde (düğme ve sabah işi: iki kez)
+    const full = logged.filter((a) => /mühür yazılamadı/.test(String(a[0])) && /deneme: mühür reddedildi/.test(JSON.stringify(a[1], (_k, v) => (v instanceof Error ? `${v.message} ${(v.cause as Error | undefined)?.message ?? ""}` : v))));
+    assert.equal(full.length, 2, "tam hata günlükte");
+    assert.equal(await moveCount(jan.id), 0, "hiçbir hareket yazılmadı");
+    assert.deepEqual(
+      (await periods("tuzla")).map((p) => p.status),
+      ["muhurlu", "acik"],
+    );
   });
 
   // ------------------------------------------------------------------ 7. Geri yükleme

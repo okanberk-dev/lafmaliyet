@@ -789,7 +789,7 @@ ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen m
 | --- | --- | --- | --- | --- | --- |
 | 6-1 | Kesinleşme kuralı; mühür çekirdeği (sayım farkı, özet, yeni açılış); mühür ve açılış dondurma (tek işlem, tekrar güvenli); `sealStockLedger` eylemi (düğmesiz); testler | M | ST1-5 | Yok | Evet (stok değeri) |
 | 6-2 | **Yapıldı (0.51.0; aşağıda).** Günlük işte kesinleşme adımı (açılışı dondur + mühür, şube başına, `otomatik`; iş sağlığı satırı); Eldeki stok'ta **Dönemi mühürle** düğmesi ve onay penceresi; mühürlü dönemin notu | S–M | 6-1 | Yok | Evet (kendiliğinden yazım) |
-| 6-3a | **Yapıldı (0.51.1; aşağıda).** Koruma: mühürlü dönemi koruyan tetik (`stock_ledger_moves` yalnız ekleme, mühürlü satırın özeti ve sonraki dönemin açılışı yalnız yeniden mühür geçişiyle), boş `stock_ledger_reseals`; sayım yazımının mühürle yarışı (paylaşımlı kilit, mührün sayım damgası); açılışın değer denetimi; açık soru 1; Stok sayımı uyarısı. Para hesabı yok | S–M | 6-1 | Evet (tetik, yalnız ekleme) | Evet (kilit, göç) |
+| 6-3a | **Yapıldı (0.54.0; aşağıda).** Koruma: mühürlü dönemi koruyan tetik (`stock_ledger_moves` yalnız ekleme, mühürlü satırın özeti ve sonraki dönemin açılışı yalnız yeniden mühür geçişiyle), boş `stock_ledger_reseals`; sayım yazımının mühürle yarışı (paylaşımlı kilit, mührün sayım damgası); açılışın değer denetimi; açık soru 1; Stok sayımı uyarısı. Para hesabı yok | S–M | 6-1 | Evet (tetik, yalnız ekleme) | Evet (kilit, göç) |
 | 6-3b | **Yeniden mühürle** ve "Sayım mühürden sonra değişti" kartı (§10.1); kararlar aşağıda | M | 6-3a | Yok | Evet (stok değeri) |
 | 6-4 | Raporlar › **Stok farkı** (§10.3; mühürlü dönem özetten, açık dönem geçici) ve Stok sayımı'nda "Beklenenle karşılaştır" (§11.4); personel sızıntı taraması | M | 6-1 (6-2 ile paralel) | Yok | Evet (K9, roller) |
 | 6-5 | **Mutabakat kartı** (§12.2) ve mühürlü dönem seçicisi, kayıttan hareket geçmişi (§11.2) | M | 6-4 | Yok | Evet (Gelir-gider okunur) |
@@ -957,25 +957,34 @@ kasasında kurulu ve bağımsız inceleme.
   testleri 6-3b'de.
 - "Eksik sayımda dönem sessizce uzar" 6-3'ün işi değil.
 
-**Dilim 6-3a yapıldı (5 Aralık 2026, sürüm 0.51.1; göç 0121).**
+**Dilim 6-3a yapıldı (5 Aralık 2026, sürüm 0.54.0; göç 0121).**
 - **Tetikler** (`drizzle/0121_stok_muhur_koruma.sql`): `stock_ledger_moves` ve `stock_ledger_reseals` güncelleme ve silmeyi her
   zaman reddeder. `stock_ledger_periods`: mühürlü satır silinmez; özeti dışındaki alanları değişmez; özet yalnız
   `current_setting('stok_defteri.yeniden_muhur')` o satırın kimliğiyken değişir. Dolu açılış yalnız dönem `acik` ve izin, bu
   dönemin açılış ayını kapatan aynı şubedeki mühürlü dönemin kimliğiyken değişir. Karşılaştırmalar `IS DISTINCT FROM`: aynı değeri
-  yazmak serbest. İzin işlem içi (`set_config(..., true)`); havuzlu bağlantıda sızmaz. INSERT ve TRUNCATE serbest (geri yükleme).
+  yazmak serbest. Özet ve kesinleşmiş açılış izinle de boşaltılamaz (SQL ya da JSON null; boşaltılan açılış izinsiz yeniden
+  yazılabilirdi). İzin işlem içi (`set_config(..., true)`); havuzlu bağlantıda sızmaz. INSERT ve TRUNCATE serbest (geri yükleme).
 - **Güncelleme ve silme yerleri** (hepsi tarandı): mühür (açık → mühürlü; dolu açılışı artık yazmaz), açılış dondurma (boş → dolu),
   durdurma (açık → durduruldu): tetiğe takılmaz. Şube silme kullanım sayısıyla önce reddedilir (`branchUsageCount`, yeni tablo da
   sayılır; Tuzla ve Marina sabit). Malzeme silme sayım varken reddedilir, yabancı anahtar `no action`. Test yardımcısı
   `deleteBranchRows` defter satırı olmayan tohumda çalışır; mühür testinin açılışı boşaltan satırı işlem içinde geri alınır.
 - **Sayım kilidi** (`lockLedgerForCount`): `saveStockCounts`, `saveStockExtras`, `saveStaffStockExtras` şubenin defter kilidinin
   paylaşımlı biçimini, `createCountItem` defteri olan bütün şubelerinkini işlemin ilk ifadesi olarak alır; bekleme 5 sn, sonra
-  bekleme sınırı varsayılana döner. Süre dolunca `COUNT_LEDGER_BUSY_TEXT`, hiçbir şey yazılmaz. Personelin mühür denetimi kilitten
-  sonra. Mühür hesaptan önce ve kilidin içinde `countStamp`'e (kapatan aya kadar sayım, ek kalem ve liste) bakar; açılış dondurma da.
-  Mühür dondurulmuş açılışı değeriyle karşılaştırır (`sameJson`).
+  bekleme sınırı varsayılana döner. Süre dolunca `COUNT_LEDGER_BUSY_TEXT` ("başka bir kayıt yazıyor": özel kilidi mühürden başka
+  yazımlar da tutar), hiçbir şey yazılmaz. Personelin mühür denetimi kilitten sonra. Mühür `countStamp`'i (sayım, ek kalem ve
+  liste) modeli yüklemeden ÖNCE geçen aya kadar alır (kapatan ay model okunmadan bilinmez; ayı bitmiş olduğu için içindedir) ve
+  kilidin içinde aynı ayla yeniden bakar; açılış dondurma açılış ayıyla aynı sırada. Mühür dondurulmuş açılışı değeriyle
+  karşılaştırır (`sameJson`). Mührün yazımı veritabanında düşerse (tetik, kısıt) `SEAL_WRITE_FAILED_TEXT`; sabah işi veritabanı
+  hatasında da kısa satır yazar, tam hata yalnız sunucu günlüğüne.
 - **Ekran:** Stok sayımı'nda yöneticiye mühürlü ay uyarısı (`sealedCountNotice`); listeye eklemenin yanıtında yöneticiye uyarı
-  (`adminSealedListNote`), personele `staffSealedListIssue`.
-- Testler: `tests/stok-defteri-muhur-koruma-db.test.ts` (tetikler, geçiş, kilit ve süre, iki sırada yarış, soru 1, açılışın değeri,
-  boş ve dolu hedefe geri yükleme; Tuzla ve Marina ayrı).
+  (`adminSealedListNote`; kalem sayılana dek o şubenin sayımı eksik görünür), personele `staffSealedListIssue`. Denetim yalnız yazan
+  dallarda (yeni kalem, kalemi o aya öne çekmek): listede olan adı yazan "zaten sayım listesinde" iletisini görür.
+- Testler: `tests/stok-defteri-muhur-koruma-db.test.ts` (tetikler, boşaltma, geçiş, kilit ve süre, üç sırada yarış ve damgadan
+  önceki pencere, açılış dondurmanın yarışı, soru 1 ve listede olan ad, açılışın değeri, veritabanı reddinde sade ileti, boş ve
+  dolu hedefe geri yükleme; Tuzla ve Marina ayrı).
+- **6-3b'ye bırakılanlar** (bağımsız inceleme): mühürlü döneme izinsiz hareket eklemenin tetikte kısıtlanması; iznin aynı işlemde
+  eklenen yeniden mühür kaydına bağlanması (oturum düzeyi izne karşı); durduruldu → açık ve durduruldu → mühürlü geçişlerinin
+  tetikte sınırlanması.
 
 Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal, YAPILACAKLAR.md ve
 docs/planlar/DEVAM.md'de kendi satırı; kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok

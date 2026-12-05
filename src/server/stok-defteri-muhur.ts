@@ -5,12 +5,14 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { businessDate } from "@/lib/cash-report";
 import type { Unit } from "@/lib/calc/types";
+import { prevMonth } from "@/lib/closed-period";
 import { dateTR } from "@/lib/format";
 import {
   countFinalDay,
   countFinality,
   LEDGER_AUTO_SEALER,
   openingFromSheet,
+  SEAL_WRITE_FAILED_TEXT,
   sealBlockedText,
   sealEndsOn,
   sealIssue,
@@ -29,6 +31,7 @@ import { branchStockModel, loadLedger, loadLedgerPeriods, periodClosingCount, se
 import { loadSealedTransferIns, loadSealedTransferRows } from "@/server/data/stok-girisleri";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { countStamp, ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
+import { UserError } from "@/server/user-error";
 
 /**
  * Sayımın kesinleşmesi ve dönem mührü: sunucu tarafı (tasarım docs/planlar/surekli-stok.md §10.1, §10.2, §4.4; ST1-6
@@ -195,6 +198,12 @@ export async function sealLedgerPeriod(
   // Ekrandaki dönem ve ay: ağır hesaptan önce (kilidin içindeki yeniden denetim dönemin açık kaldığına bakar: aynı satır)
   if (opts.expect && open.id !== opts.expect.periodId) return { status: "yok", reason: PERIOD_GONE_TEXT };
 
+  // Sayımın damgası modelden ÖNCE (kilidin içinde yeniden bakılır): model yüklendikten sonra kaydedilen sayım damgada görünür
+  // ama hesaba girmezdi. Kapatan ay modelden çıkar; damga onu kesin kapsayan ayla alınır: kapatan ay ayı bitmiş bir aydır
+  // (closingCountOf), en geç geçen ay. Açılış dondurulmamışsa açılış sayımı da içinde. Sayım yazımı paylaşımlı kilitle
+  // beklediği için kilitten sonra değişemez
+  const countsThrough = prevMonth(today.slice(0, 7));
+  const countsAtRead = await countStamp(db, branchId, countsThrough);
   const model = await branchStockModel(branchId);
   const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, today);
   if (opts.expect && closingMonth !== opts.expect.closingMonth) return { status: "yok", reason: SCREEN_CHANGED_TEXT };
@@ -206,9 +215,6 @@ export async function sealLedgerPeriod(
   const endsOn = sealEndsOn(closingMonth);
   // Elle stok hareketlerinin damgası hesaptan ÖNCE: kilidin içinde yeniden bakılır (yarış, yukarıda)
   const stampAtRead = await ledgerEntriesStamp(db, branchId, open.startsOn, endsOn);
-  // Sayımın damgası da hesaptan ÖNCE (kapatan aya kadar; açılış dondurulmamışsa açılış sayımı da içinde): kilidin içinde
-  // yeniden bakılır. Sayım yazımı paylaşımlı kilitle beklediği için kilitten sonra değişemez
-  const countsAtRead = await countStamp(db, branchId, closingMonth);
   // Karşı şubelerin mühürde saklı transfer satırları da hesaptan ÖNCE (kilidin içinde yeniden bakılır): alıcının saklı girişi
   // olan çıkış o değere sabitlenir (transfer değerleme farkı, §18 dördüncü ön koşul); gelen transfer gönderenin saklı çıkışından
   const counterAtRead = await transferCounterparts(db, branchId, open.startsOn, endsOn);
@@ -274,9 +280,9 @@ export async function sealLedgerPeriod(
       if (frozenAtRead && !sameJson(row.openingLayers, openingAtRead)) {
         return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (dönemin açılışı bu arada düzeltildi); yeniden deneyin.", wait: "gecici" as const };
       }
-      // Hesaptan sonra bu şubenin sayımı (kapatan aya kadar) değiştiyse hesap eski sayımla yapıldı: yazılmaz. Kilit alındı:
-      // bundan sonra gelen sayım kaydı mührü bekler
-      if ((await countStamp(tx, branchId, closingMonth)) !== countsAtRead) {
+      // Modelden sonra bu şubenin sayımı (geçen aya kadar; kapatan ay içinde) değiştiyse hesap eski sayımla yapıldı: yazılmaz.
+      // Kilit alındı: bundan sonra gelen sayım kaydı mührü bekler
+      if ((await countStamp(tx, branchId, countsThrough)) !== countsAtRead) {
         return { status: "bekliyor" as const, reason: COUNT_CHANGED_TEXT, wait: "gecici" as const };
       }
       // Hesaptan sonra bu döneme mal girişi, düzeltme, transfer yazıldıysa ya da biri iptal edildiyse hesap eksik: yazılmaz.
@@ -324,7 +330,10 @@ export async function sealLedgerPeriod(
   } catch (e) {
     // Kilit süre sınırında alınamadı: işlem geri alındı, hiçbir şey yazılmadı (geçici)
     if (isLockTimeout(e)) return { status: "bekliyor", reason: LEDGER_BUSY_TEXT, wait: "gecici" };
-    throw e;
+    // Veritabanı mührü geri çevirdi (migration 0121'in tetiği, kısıt) ya da yazım düştü: işlem geri alındı. Sorgu iletisi SQL'i
+    // ve parametreleri (özet JSON'u) taşır: zile, e-postaya ve düğmeye kısa sade satır, tam hata yalnız sunucu günlüğüne
+    console.error("[stok-defteri] mühür yazılamadı", { branchId, periodId: open.id, error: e });
+    throw new UserError(SEAL_WRITE_FAILED_TEXT);
   }
 }
 
