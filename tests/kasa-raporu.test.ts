@@ -45,6 +45,7 @@ import {
   type CashReportFields,
   type CashRevisionData,
 } from "../src/lib/cash-report";
+import { TONE } from "../src/lib/email-kit";
 import { okcReconcile } from "../src/lib/okc-z";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
@@ -363,9 +364,13 @@ test("e-posta: banka POS Z bölümü yöneticinin bütün satırlarıyla; metin 
   assert.match(html, />KDV dökümü<\/td>\s*<td[^>]*>%10 11\.540 ₺ \(KDV 1\.049,09 ₺\)</);
   assert.match(html, />Kredi kartı<\/td>\s*<td[^>]*>8\.915 ₺</);
   assert.match(html, />Banka gün sonu<\/td>\s*<td[^>]*>8\.915 ₺</);
-  // Yöneticinin satırları (okcReconcile "admin") e-postada; kart satırı WhatsApp'taki kısa hâliyle; eski "Kart" bölümü yok
+  // Yöneticinin bütün satırları (okcReconcile "admin", kart satırı dahil) e-postanın HTML'inde ve düz metninde; üstte
+  // WhatsApp'taki kısa kart satırı; eski "Kart" bölümü yok
   assert.match(html, /✅ Kart eski kasa ile aynı</);
-  for (const l of okcReconcile(okcDay, "admin").filter((x) => x.key !== "okc-card")) assert.ok(html.includes(plain(l.text).replace(/'/g, "&#39;")), `e-posta: ${l.key}`);
+  for (const l of okcReconcile(okcDay, "admin")) {
+    assert.ok(html.includes(plain(l.text).replace(/'/g, "&#39;")), `e-posta HTML: ${l.key}`);
+    assert.ok(plain(m.text).includes(plain(l.text)), `e-posta metni: ${l.key}`);
+  }
   assert.deepEqual(
     okcReconcile(okcDay, "admin").map((l) => l.key),
     ["okc-card", "okc-cash", "okc-total", "okc-bank"],
@@ -373,7 +378,7 @@ test("e-posta: banka POS Z bölümü yöneticinin bütün satırlarıyla; metin 
   assert.doesNotMatch(html, /eski kasa kart/);
   const text = plain(m.text);
   assert.match(text, /Banka POS Z raporu\nZ no: 0188\nGünlük toplam: 11\.540 ₺ \(KDV 1\.049,09 ₺\) · 143 fiş\nKDV dökümü: %10 11\.540 ₺ \(KDV 1\.049,09 ₺\)\n• Nakit: 2\.625 ₺\n• Kredi kartı: 8\.915 ₺\n✅ Kart eski kasa ile aynı\nBanka gün sonu: 8\.915 ₺\n/);
-  assert.match(text, /ℹ️ Yazarkasa nakdi, eski kasadaki nakitten 120 ₺ az\.\nℹ️ Eski kasa toplamı yazarkasadan 1\.555,50 ₺ fazla\.\n✅ Banka gün sonu yazarkasa kartıyla aynı\./);
+  assert.match(text, /✅ Kart: yazarkasa ile eski kasa aynı\.\nℹ️ Yazarkasa nakdi, eski kasadaki nakitten 120 ₺ az\.\nℹ️ Eski kasa toplamı yazarkasadan 1\.555,50 ₺ fazla\.\n✅ Banka gün sonu yazarkasa kartıyla aynı\./);
   assert.match(text, /📷 Eski kasa Z ve banka POS Z fotoğrafı panelde/);
   assert.doesNotMatch(m.text, /\*/);
   // Online ve diğer satış kadar fark: açıklamalı; yemek kartı ve diğer (sıfır değilse) e-postada; kendi içinde ayrıntılı
@@ -386,7 +391,8 @@ test("e-posta: banka POS Z bölümü yöneticinin bütün satırlarıyla; metin 
   // Eski rapor (yazarkasa alanı yok): bugünkü "Kart" bölümü, etiket "Banka POS"; banka POS Z bölümü yok
   const old = renderCashReport({ ...day, bankPos: 8_050 }, { by: "Zeynep", revision: 1, submittedAt: new Date() });
   assert.match(plain(old.html), />Kart<\/span><\/td>/);
-  assert.match(plain(old.html), />Banka POS:<\/span> 8\.050 ₺ ⚠️ eski kasadan 100 ₺ az</);
+  // Satırın ortasındaki ⚠️ da satırı turuncu yazar (uyarı rengi kaybolmaz)
+  assert.match(plain(old.html), new RegExp(`color:${TONE.warn.fg};[^>]*>Banka POS: 8\\.050 ₺ ⚠️ eski kasadan 100 ₺ az<`));
   assert.doesNotMatch(old.html, /Banka POS Z raporu|Günlük toplam|Banka gün sonu/);
   assert.match(plain(old.text), /Kart\nBanka POS: 8\.050 ₺ ⚠️ eski kasadan 100 ₺ az/);
 });

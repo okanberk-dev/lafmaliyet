@@ -36,12 +36,17 @@ export function sectionNames(sections: readonly CashTextSection[]): string[] {
 /** Kaçışlı metinde WhatsApp'ın `*kalın*`ı kalın yazı */
 const boldHtml = (line: string) => esc(line).replace(/\*([^*]+)\*/g, `<strong style="font-weight:700">$1</strong>`);
 
-/** Satırın başındaki işarete göre tonu: ⚠️ turuncu, 🔴 kırmızı, 🟠 turuncu, ✅ yeşil, ℹ️ gri */
+/**
+ * Satırın tonu: baştaki işarete göre ⚠️ turuncu, 🔴 kırmızı, 🟠 turuncu, ✅ yeşil, ℹ️ gri; satırın ortasındaki ⚠️ ya da 🔴
+ * de ("Banka POS: 9.100 ₺ ⚠️ eski kasadan 100 ₺ fazla") satırı turuncu ya da kırmızı yapar (uyarı rengi kaybolmasın)
+ */
 function lineTone(line: string): Tone | null {
   if (line.startsWith("🔴")) return "bad";
   if (line.startsWith("⚠️") || line.startsWith("🟠")) return "warn";
   if (line.startsWith("✅")) return "good";
   if (line.startsWith("ℹ️")) return "neutral";
+  if (line.includes("🔴")) return "bad";
+  if (line.includes("⚠️")) return "warn";
   return null;
 }
 

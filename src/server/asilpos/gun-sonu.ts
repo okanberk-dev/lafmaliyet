@@ -690,6 +690,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       photo,
       detail: day.detail,
       sections,
+      by: rep[0]?.submittedByName ?? null,
     });
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: resolveFrom(notify.from), to, ...msg, ...(parts?.attachments.length ? { attachments: parts.attachments } : {}), idempotencyKey: `${RESEND_ONEKI.gun}${branchId}-${date}-${day.hash}` }, opts);

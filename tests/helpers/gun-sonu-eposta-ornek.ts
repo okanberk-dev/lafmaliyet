@@ -3,7 +3,8 @@
 // yazarkasadan geçmeyen kart, laffogato.net satırı, fotoğraf okundu ve tutuyor, yöneticinin onayı. Tuzla: Beko yazarkasa
 // (tokenkablo; AsilPOS'a banka gün sonu gelmez), yemek kartı, kör sayımın uyarısı, panelde kayıtlı ikram, fişsiz çıkış,
 // açılış ↔ devir uyarısı, fotoğraftan farklı yazılan. Tutarlar birbirinden ayırt edilir (test hiçbir rakamın
-// kaybolmadığını tutarın metniyle arar).
+// kaybolmadığını tutarın metniyle arar). VARIANTS: incelemenin bulduğu durumlar (kart farkı, kuruş farkı, fiş sayısı,
+// neye çıktığı yazılmayan fişsiz çıkış), iki şubede ayrı.
 
 import type { CashReportFields, CashTextFields, CarryCheck, DayWaste } from "../../src/lib/cash-report";
 import type { AsilposDiff } from "../../src/lib/asilpos/diffs";
@@ -330,6 +331,42 @@ const tuzlaDayEnd: DayEndMail = {
 export const MARINA: BranchSample = { branch: { id: "marina", name: "Marina" }, report: marinaReport, cashMeta: marinaCashMeta, dayEnd: marinaDayEnd };
 export const TUZLA: BranchSample = { branch: { id: "tuzla", name: "Tuzla" }, report: tuzlaReport, cashMeta: tuzlaCashMeta, dayEnd: tuzlaDayEnd };
 export const SAMPLES = { tuzla: TUZLA, marina: MARINA } as const;
+
+// ---------------------------------------------------------------- Durum örnekleri (inceleme, 5 Aralık 2026)
+
+/** Örneğin bir durumu: rapor, e-posta meta'sı ve AsilPOS'un Z'si değişir; gün sonu e-postasının değerleri rapordan */
+function variant(base: BranchSample, p: { report?: Partial<BranchSample["report"]>; cashMeta?: Partial<CashMeta>; z?: Partial<PosDayZ> }): BranchSample {
+  const report = { ...base.report, ...p.report };
+  return { ...base, report, cashMeta: { ...base.cashMeta, ...p.cashMeta }, dayEnd: { ...base.dayEnd, z: { ...base.dayEnd.z, ...p.z }, values: autoValuesOfReport(report) } };
+}
+
+/**
+ * Eski e-postada görünüp ilk düzende kaybolan durumlar, Tuzla ve Marina ayrı:
+ * - `kart-175`: yazarkasa kartı AsilPOS kartından 175 ₺ az. Marina'da banka (Pavo) tutuyor: kısa kart satırı "✅" der,
+ *   uyarıyı yalnız yazarkasa ↔ AsilPOS satırı söyler. Tuzla'da (banka yok) kısa satır da uyarır; öneri cümlesi kalmalı
+ * - `kurus`: sayılan olması gerekenden 0,50 ₺ az (WhatsApp satırı "Kasa tutuyor", konu "0,50 ₺ eksik")
+ * - `fis`: yazarkasanın günlük toplamı boş, fiş sayısı dolu
+ * - `neye`: fişsiz çıkış var, "Neye çıktı" boş
+ */
+export const VARIANTS: Record<string, BranchSample> = {
+  "marina-kart-175": variant(MARINA, { report: { card: 8_925, zTotal: 14_435, bankPos: 8_890 }, z: { card: 8_925, zTotal: 14_435 } }),
+  "tuzla-kart-175": variant(TUZLA, {
+    report: { okcCard: 5_155, okcTotal: 9_245, okcVatTotal: 840.45, okcVat: [{ rate: 10, total: 9_245, vat: 840.45 }] },
+    cashMeta: { photoDiffs: [{ ...tuzlaPhotoDiffs[0], saved: 5_155 }] },
+  }),
+  "marina-kurus": variant(MARINA, {
+    report: { countedCash: 5_319.5, cashDiff: -0.5 },
+    cashMeta: {
+      asilposDiffs: [{ field: "countedCash", label: "Sayılan nakit", saved: 5_319.5, asilpos: 5_290 }],
+      changes: [{ key: "countedCash", label: "Sayılan nakit", from: "5.290 ₺", to: "5.319,50 ₺", sensitive: true }],
+    },
+  }),
+  "tuzla-kurus": variant(TUZLA, { report: { countedCash: 3_764.5, cashDiff: -0.5 }, z: { countedCash: 3_764.5, cashDiff: -0.5 } }),
+  "marina-fis": variant(MARINA, { report: { okcTotal: null, okcVatTotal: null, okcVat: null } }),
+  "tuzla-fis": variant(TUZLA, { report: { okcTotal: null, okcVatTotal: null, okcVat: null } }),
+  "marina-neye": variant(MARINA, { report: { cashOutNote: null }, cashMeta: { unreceipted: 40 } }),
+  "tuzla-neye": variant(TUZLA, { report: { cashOutNote: null } }),
+};
 
 /** Örneklerin rapor alanları CashReportFields'a uyar (okcOutside yalnız yöneticinin metninde) */
 export const asFields = (r: BranchSample["report"]): CashReportFields => r;

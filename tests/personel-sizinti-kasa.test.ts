@@ -245,13 +245,15 @@ test("yazarkasa Z'si: WhatsApp metni (personel de gönderir) yöneticinin satır
   for (const l of admin) assert.ok(!t.includes(l.text), `WhatsApp: ${l.key}`);
   // Yazarkasanın günlük toplamı ve KDV'si WhatsApp'ta yok (ModPOS toplamıyla farkı çıkarılamasın)
   assert.ok(!/11\.540|1\.049|Günlük toplam|KDV/.test(t.replace(/ /g, " ")));
-  // Yöneticinin metni (cashReportText / cashReportSections "admin") yalnız iki gün sonu e-postasında (kasa raporu
-  // şablonu ve AsilPOS gün sonu e-postasının rapor bölümleri); personelin yolları whatsappText'i çağırır
+  // Yöneticinin metni (cashReportText / cashReportSections "admin" / cashEmailSections) yalnız iki gün sonu
+  // e-postasında (kasa raporu şablonu ve AsilPOS gün sonu e-postasının rapor bölümleri); personelin yolları
+  // whatsappText'i çağırır
   for (const file of ["src/server/actions/cash-report.ts", "src/app/panel/kasa/page.tsx", "src/app/panel/kasa/cash-history.tsx", "src/server/cash/whatsapp.ts"]) {
-    assert.doesNotMatch(read(file), /cashReportText|cashReportSections/, file);
+    assert.doesNotMatch(read(file), /cashReportText|cashReportSections|cashEmailSections/, file);
   }
-  assert.match(read("src/server/notify/cash-report-template.ts"), /cashReportSections\(f, \{ \.\.\.meta, branchName \}, "admin"\)/);
-  assert.match(read("src/server/cash/report-email.ts"), /cashReportSections\([^;]*"admin"\)/);
+  assert.match(read("src/server/notify/cash-report-template.ts"), /cashEmailSections\(f, \{ \.\.\.meta, branchName \}\)/);
+  assert.match(read("src/server/cash/report-email.ts"), /cashEmailSections\(/);
+  assert.match(read("src/lib/cash-report.ts"), /const sections = cashReportSections\(f, meta, "admin"\);/);
   assert.match(read("src/lib/cash-report.ts"), /return cashReportText\(f, meta, "staff", opts\);/);
 
   // Düzeltilen rapor (sürüm 2): "Değişen" satırında yazarkasanın toplamı, KDV'si, fiş sayısı, yemek kartı ve diğeri

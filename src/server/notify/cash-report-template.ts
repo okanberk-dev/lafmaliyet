@@ -3,7 +3,7 @@
  * tasarımıyla (src/lib/email-kit.ts). Gövde WhatsApp gün sonu metninin düzeninde ve sırasında (sahibin isteği, 5 Aralık
  * 2026; docs/KASA-RAPORU.md › Gün sonu e-postaları): başlık (rapor numarası, şube), tarih ve kişi, Z no, fotoğraf, farklı
  * yazılanlar, Z, kasa (nakit), kart ya da yazarkasa Z, zayi ve ikram, not. Satırlar WhatsApp metniyle aynı kaynaktan
- * (cashReportSections, yöneticinin satırlarıyla), biçim e-postanın (src/lib/cash-text-email.ts). WhatsApp'ta olmayan bilgi
+ * (cashEmailSections: yöneticinin satırlarıyla), biçim e-postanın (src/lib/cash-text-email.ts). WhatsApp'ta olmayan bilgi
  * sonra gelir: onay, kayıt saati, fotoğraf okundu, kör sayımın uyarısı, ikramın menü değeri ve denetimi, yazarkasa cihazı,
  * laffogato.net; en altta "Panelde aç". Alıcıları yönetici seçer (personelin adresi düşer, report-store.ts
  * cashEmailRecipients): yazarkasanın toplamı, KDV'si ve kasayla karşılaştırmalar yalnız burada (docs/planlar/okc-z.md
@@ -13,7 +13,7 @@
 import {
   branchPart,
   CASH_TOLERANCE,
-  cashReportSections,
+  cashEmailSections,
   computeCash,
   PHOTO_OK_TEXT,
   reportNo,
@@ -114,7 +114,7 @@ export function renderCashReport(
   // Günün kasası (geçiş gününden itibaren AsilPOS; denetim E-39): ikram denetiminin cümlesi onun adıyla
   const kasa = meta.kasa ?? "Eski kasa";
   // WhatsApp metninin bölümleri, yöneticinin satırlarıyla (metin sürümüyle aynı kaynak)
-  const sections = cashReportSections(f, { ...meta, branchName }, "admin");
+  const sections = cashEmailSections(f, { ...meta, branchName });
 
   // İkramın menü değeri ve denetimi (WhatsApp'ta yok): AsilPOS gününde AsilPOS'un ikram, zayi ve iptal satırları, yoksa
   // panelde kayıtlı ikram
@@ -132,7 +132,12 @@ export function renderCashReport(
       : [];
   // AsilPOS gününde ikram AsilPOS'ta işaretlenir: personel paneli atlar, uyarı AsilPOS'un Z'si ile ikram listesini
   // karşılaştırır (ikisi de AsilPOS'un; fark varsa bilgi), panele girilen ürün ikramı sayılmadığı söylenir
-  const ikramWarning = laf
+  // Ödeme türlerinin toplamı tutmuyorsa (Z bölümünün uyarısı) ikram uyarısı yazılmaz: eski e-postada da ikisinden biri
+  // (paymentsWarning ?? ikramWarning)
+  const paymentsOff = Math.abs(c.paymentsDiff) >= CASH_TOLERANCE;
+  const ikramWarning = paymentsOff
+    ? []
+    : laf
     ? [
         laf.offRevenue !== null ? asilposIkramCheck(laf.offRevenue, laf.listValue ?? laf.ikramValue + (laf.zayiValue ?? 0), laf.byKind) : null,
         laf.notCounted ? `Panele bu güne girilen ${laf.notCounted} ürün ikramı sayılmadı: ikram AsilPOS'tan geliyor.` : null,
@@ -140,8 +145,14 @@ export function renderCashReport(
     : f.offRevenue !== null && meta.ikramValue != null && Math.abs(f.offRevenue - meta.ikramValue) >= CASH_TOLERANCE
       ? [`${kasaHal(kasa, "un", true)} ödenmez tutarı panelde kayıtlı ikramdan ${money(Math.abs(f.offRevenue - meta.ikramValue))} ${f.offRevenue > meta.ikramValue ? "fazla" : "az"}: kaydı eksik ikram olabilir.`]
       : [];
-  // Şubenin banka POS'u ve yazarkasanın sicil numarası (WhatsApp'ta yok): yazarkasa bölümü varsa
-  const deviceText = okcHasFigures(f) ? [meta.device?.label ?? null, meta.device?.registerNo ? `sicil ${meta.device.registerNo}` : null].filter(Boolean).join(" · ") : "";
+  // Şubenin banka POS'u ve yazarkasanın sicil numarası (WhatsApp'ta yok): yazarkasa bölümü varsa. Yazarkasanın fiş sayısı
+  // yöneticinin metninde günlük toplamın satırında; günlük toplam boşsa burada (eski e-postanın başlığındaki gibi)
+  const okc = okcHasFigures(f);
+  const deviceText = okc ? [meta.device?.label ?? null, meta.device?.registerNo ? `sicil ${meta.device.registerNo}` : null].filter(Boolean).join(" · ") : "";
+  const okcRows: Row[] = [
+    ...(deviceText ? [{ label: "Banka POS ve yazarkasa", value: deviceText }] : []),
+    ...(okc && f.okcTotal == null && f.okcReceipts ? [{ label: "Yazarkasa fiş sayısı", value: `${f.okcReceipts} fiş` }] : []),
+  ];
   // Fotoğraf okundu ve yazılanlarla tutuyor: yöneticiye olumlu satır (fark varsa başlıktaki uyarı)
   const photoOk = meta.photoRead && !(meta.photoDiffs ?? []).length ? PHOTO_OK_TEXT : null;
   // Raporun şubesi bağlantıda: seçici o şubeyi seçer, form o kasayı gösterir (yoksa çerezdeki şubenin raporu açılırdı)
@@ -162,7 +173,7 @@ export function renderCashReport(
     }`,
     warnBox([meta.blindCount ?? null], 14),
     ikramRows.length || ikramWarning.length ? section("İkram ve ödenmez", ikramRows, { after: warnBox(ikramWarning) }) : "",
-    deviceText ? section("Yazarkasa cihazı", [{ label: "Banka POS ve yazarkasa", value: deviceText }]) : "",
+    okcRows.length ? section("Yazarkasa cihazı", okcRows) : "",
     onlineRows.length ? section("laffogato.net (kasadan geçmez)", onlineRows, { after: callout("neutral", ["Bilgi için: kasa farkına ve Z raporuna girmez."], { top: 12 }) }) : "",
   ].filter(Boolean);
 

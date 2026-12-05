@@ -1121,6 +1121,41 @@ export function cashReportSections(
 }
 
 /**
+ * İki gün sonu e-postasının bölümleri (docs/KASA-RAPORU.md › Gün sonu e-postaları): yöneticinin metninin bölümleri
+ * (`cashReportSections(…, "admin")`; o metin ve WhatsApp metni değişmez, altın metinler tests/whatsapp-kor.test.ts) ve
+ * eski e-postada görünüp metinde olmayan iki satır (inceleme, 5 Aralık 2026):
+ * - Yazarkasa bölümünde yazarkasa kartı ↔ kasa kartı satırı (okcReconcile `okc-card`, fark varsa öneri cümlesiyle),
+ *   öteki karşılaştırma satırlarından önce (eski e-postanın sırası). Kısa kart satırı AsilPOS gününde bankayla (Pavo)
+ *   karşılaştırır: yazarkasa kartının farkını yalnız bu satır söyler
+ * - Fişsiz çıkışın satırında "Neye çıktı" boşsa "; neye çıktığı yazılmadı"
+ */
+export function cashEmailSections(
+  f: CashTextFields,
+  meta: { by: string; revision?: number; waste?: DayWaste | null } & CashReportExtras & CashReportIntegrity & CashTextBranch,
+): CashTextSection[] {
+  const sections = cashReportSections(f, meta, "admin");
+  const fx = withCardExtra(f, meta.cardExtra, meta.offDevice, meta.kasa);
+  const k = meta.kasa ?? "Eski kasa";
+  const unreceipted = meta.unreceipted ? `⚠️ ${unreceiptedText(meta.unreceipted)}` : null;
+  return sections.map((sec) => {
+    if (sec.key === "kasa" && unreceipted && !f.cashOutNote?.trim()) {
+      return { ...sec, lines: sec.lines.map((l) => (l === unreceipted ? `${l}; neye çıktığı yazılmadı` : l)) };
+    }
+    if (sec.key === "kart" && okcHasFigures(fx)) {
+      const lines = okcReconcile(fx, "admin", k);
+      const card = lines.find((l) => l.key === "okc-card");
+      if (!card) return sec;
+      const rest = new Set(lines.filter((l) => l.key !== "okc-card").map((l) => `${TONE_MARK[l.tone]} ${l.text}`));
+      const at = sec.lines.findIndex((l) => rest.has(l));
+      const out = [...sec.lines];
+      out.splice(at < 0 ? out.length : at, 0, `${TONE_MARK[card.tone]} ${card.text}`);
+      return { ...sec, lines: out };
+    }
+    return sec;
+  });
+}
+
+/**
  * Kasa e-postasının Resend anahtarı (Idempotency-Key; denetim E-40): rapor satırına ve sürümüne özgü, `cash-{id}-r{sürüm}`.
  * Aynı sürüm iki kez gitmez ("Yeniden dene" aynı anahtarla); silinip aynı gün yeniden girilen rapor yeni satırdır, sürümü
  * yine 1'den başlar ama anahtarı silinenden farklıdır. Resend anahtarı 24 saat tutar: güne göre anahtar

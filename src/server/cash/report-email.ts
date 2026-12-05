@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 
 import { TILL_DEVICE_GROUP, tillDeviceLabel } from "@/lib/branch-settings/groups";
 import { namedTill } from "@/lib/branches";
-import { cashEmailKey, cashLogKey, cashReportSections, type CashTextSection } from "@/lib/cash-report";
+import { cashEmailKey, cashEmailSections, cashLogKey, type CashTextSection } from "@/lib/cash-report";
 import { countAttention } from "@/lib/kor-sayim";
 import { allDroppedSentence, type DroppedRecipient } from "@/lib/notify-recipients";
 import type { TillOnlineRow } from "@/lib/site-sales/calc";
@@ -46,7 +46,7 @@ export function allDroppedText(dropped: readonly DroppedRecipient[]): string {
 export async function reportTextSections(row: typeof s.cashReports.$inferSelect, branchName: string | null): Promise<CashTextSection[]> {
   const dto = toCashDTO(row);
   const [extras, integrity, waste] = await Promise.all([cashReportExtras(dto), cashReportIntegrity(dto), dayWaste(row.date, row.branchId)]);
-  return cashReportSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, ...extras, ...integrity }, "admin");
+  return cashEmailSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, ...extras, ...integrity });
 }
 
 /**

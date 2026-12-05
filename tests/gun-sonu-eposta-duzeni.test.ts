@@ -11,12 +11,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { SAMPLES, type BranchSample } from "./helpers/gun-sonu-eposta-ornek";
+import { SAMPLES, VARIANTS, type BranchSample } from "./helpers/gun-sonu-eposta-ornek";
 import { htmlText } from "./helpers/html-metin";
 
-import { cashEmailKey, cashReportSections, cashReportText, whatsappText, type CashTextSection } from "../src/lib/cash-report";
+import { cashEmailKey, cashEmailSections, cashReportSections, cashReportText, whatsappText, type CashTextSection } from "../src/lib/cash-report";
 import { cashSectionsText, sectionNames } from "../src/lib/cash-text-email";
 import { renderDayEnd } from "../src/lib/asilpos/gun-sonu";
+import { TONE } from "../src/lib/email-kit";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
 const sp = (s: string) => s.replace(/[  ⁠]/g, " ");
@@ -38,20 +39,56 @@ const waTitles = (text: string) =>
     .map((b) => /^\*([^*\n]+)\*$/.exec(b.split("\n")[0])?.[1])
     .filter((t): t is string => Boolean(t))
     .map(sp);
-/** Metindeki tutarlar ("1.234,50 ₺") */
-const amounts = (text: string) => [...new Set(sp(text).match(/\d{1,3}(?:\.\d{3})*(?:,\d+)? ₺/g) ?? [])];
+/** Metindeki tutarlar ("1.234,50 ₺") ve sayılar ("46 fiş", "2 adet", "58 belge", "2 kalem") */
+const amounts = (text: string) => [...new Set(sp(text).match(/\d{1,3}(?:\.\d{3})*(?:,\d+)? ₺|\b\d+ (?:fiş|adet|belge|kalem)\b/g) ?? [])];
 
-type Old = Record<"tuzla" | "marina", Record<"cash" | "dayEnd", { subject: string; html: string; text: string }>>;
+type OldMail = { subject: string; html: string; text: string };
+/** Değişiklikten önceki kodun aynı örneklerle ürettiği e-postalar, WhatsApp metni ve yöneticinin metni */
+type OldSample = Record<"cash" | "dayEnd", OldMail> & { texts: { staff: string; admin: string } };
+type Old = Record<"tuzla" | "marina", OldSample> & { variants: Record<string, OldSample> };
 const OLD = JSON.parse(readFileSync(join(process.cwd(), "tests/fixtures/gun-sonu-eposta-eski.golden.json"), "utf8")) as Old;
 
 /** Sunucunun AsilPOS gün sonu e-postasına verdiği rapor bölümleri (src/server/cash/report-email.ts reportTextSections) */
 const reportSections = (s: BranchSample): CashTextSection[] =>
-  cashReportSections(s.report, { waste: s.cashMeta.waste, branchName: s.branch.name, ...s.cashMeta, approval: undefined } as Parameters<typeof cashReportSections>[1], "admin");
+  cashEmailSections(s.report, { waste: s.cashMeta.waste, branchName: s.branch.name, ...s.cashMeta, approval: undefined } as Parameters<typeof cashEmailSections>[1]);
 
 const mails = (s: BranchSample) => {
   const sections = reportSections(s);
   return { sections, cash: renderCashReport(s.report, s.cashMeta), dayEnd: renderDayEnd({ ...s.dayEnd, sections }) };
 };
+
+/**
+ * Eski gövdede (HTML ve düz metin) geçen her tutar ve sayı yeni gövdede de geçer; yeni gövdenin (HTML ve düz metin)
+ * tutarı eski gövdelerde ya da yöneticinin metninde var (yeni rakam uydurulmadı). WhatsApp metni ve yöneticinin metni
+ * bayt bayt aynı
+ */
+function sameAmounts(label: string, s: BranchSample, old: OldSample) {
+  const now = mails(s);
+  const meta = { ...s.cashMeta, branchName: s.branch.name };
+  assert.equal(whatsappText(s.report, meta), old.texts.staff, `${label}: WhatsApp metni değişmedi`);
+  assert.equal(cashReportText(s.report, meta, "admin"), old.texts.admin, `${label}: yöneticinin metni değişmedi`);
+  for (const kind of ["cash", "dayEnd"] as const) {
+    const m = now[kind];
+    const before = old[kind];
+    assert.equal(m.subject, before.subject, `${label} ${kind}: konu`);
+    const html = seen(m.html);
+    for (const [part, was, is] of [
+      ["HTML", before.html, html],
+      ["düz metin", before.text, sp(m.text)],
+    ] as const) {
+      const lost = amounts(was).filter((a) => !is.includes(a));
+      assert.deepEqual(lost, [], `${label} ${kind} ${part}: kaybolan tutar`);
+    }
+    const known = sp([old.cash.text, old.cash.html, before.text, before.html, old.texts.admin].join("\n"));
+    for (const [part, is] of [
+      ["HTML", html],
+      ["düz metin", m.text],
+    ] as const) {
+      const fresh = amounts(is).filter((a) => !known.includes(a));
+      assert.deepEqual(fresh, [], `${label} ${kind} ${part}: yeni tutar`);
+    }
+  }
+}
 
 for (const [name, s] of Object.entries(SAMPLES) as ["tuzla" | "marina", BranchSample][]) {
   const label = s.branch.name;
@@ -91,24 +128,8 @@ for (const [name, s] of Object.entries(SAMPLES) as ["tuzla" | "marina", BranchSa
     assert.match(t, /\nCihazlar ve fotoğraf\nBanka POS: /);
   });
 
-  test(`${label}: eski gövdede geçen her tutar yeni gövdede de geçiyor (HTML ve düz metin)`, () => {
-    const now = mails(s);
-    for (const kind of ["cash", "dayEnd"] as const) {
-      const m = now[kind];
-      const old = OLD[name][kind];
-      for (const [part, before, after] of [
-        ["HTML", old.html, seen(m.html)],
-        ["düz metin", old.text, sp(m.text)],
-      ] as const) {
-        const lost = amounts(before).filter((a) => !after.includes(a));
-        assert.deepEqual(lost, [], `${label} ${kind} ${part}: kaybolan tutar`);
-      }
-      // Yeni gövdenin tutarı eski gövdelerde ya da raporun yönetici metninde var: yeni rakam uydurulmadı (yalnız
-      // WhatsApp metninin yöneticinin satırları geldi)
-      const known = sp([OLD[name].cash.text, OLD[name].cash.html, old.text, old.html, cashReportText(s.report, { ...s.cashMeta, branchName: s.branch.name }, "admin")].join("\n"));
-      const fresh = amounts(sp(m.text)).filter((a) => !known.includes(a));
-      assert.deepEqual(fresh, [], `${label} ${kind}: yeni tutar`);
-    }
+  test(`${label}: eski gövdede geçen her tutar yeni gövdede de geçiyor; yeni tutar yok (HTML ve düz metin)`, () => {
+    sameAmounts(label, s, OLD[name]);
   });
 
   test(`${label}: konu ve tekillik anahtarı aynı; aynı bilgi iki kez yazılmaz`, () => {
@@ -159,7 +180,9 @@ test("rapor yokken (sayım yok) AsilPOS gün sonu e-postası da aynı düzende: 
   for (const s of [SAMPLES.tuzla, SAMPLES.marina]) {
     const m = renderDayEnd({ ...s.dayEnd, values: null, report: "no-count", corrected: false, z: { ...s.dayEnd.z, countedCash: null, cashDiff: null } });
     const t = sp(m.text);
-    assert.match(t, new RegExp(`^L'Affogato · Gün sonu kasa raporu KR-\\d{8} · ${s.branch.name}\\n`));
+    // Kayıtlı rapor yok: başlık rapor varmış gibi okunmaz (rapor numarası ve kişi yok)
+    assert.match(t, new RegExp(`^L'Affogato · AsilPOS gün sonu · ${s.branch.name}\\n\\d+ \\S+ \\S+ · kasa raporu kaydedilmedi\\n`));
+    assert.doesNotMatch(t, /KR-\d{8} · |AsilPOS \(otomatik\)/);
     assert.deepEqual(htmlTitles(m.html).slice(0, 2), ["AsilPOS gün sonu (Z)", "Kasa (nakit)"]);
     assert.match(t, /Sayılan: sayım yok\n⚠️ Sayım yok\n/);
     assert.doesNotMatch(t, /Sayılan: 0 ₺|EKSİK|Kasa tutuyor/);
@@ -181,4 +204,77 @@ test("WhatsApp metni bölümlerden ve değişmedi; tekillik anahtarları aynı y
   const server = readFileSync("src/server/asilpos/gun-sonu.ts", "utf8");
   assert.match(server, /idempotencyKey: `\$\{RESEND_ONEKI\.gun\}\$\{branchId\}-\$\{date\}-\$\{day\.hash\}`/);
   assert.match(readFileSync("src/server/cash/report-email.ts", "utf8"), /idempotencyKey: o\.idempotencyKey \?\? cashEmailKey\(row\)/);
+});
+
+for (const [key, s] of Object.entries(VARIANTS)) {
+  test(`durum ${key}: eski gövdenin her tutarı ve sayısı yeni gövdede; yeni tutar yok; WhatsApp metni aynı`, () => {
+    sameAmounts(key, s, OLD.variants[key]);
+  });
+}
+
+test("yazarkasa kartı AsilPOS kartından farklıysa uyarı ve öneri cümlesi iki e-postada (Marina: banka tutuyor; Tuzla: banka yok)", () => {
+  const warn = "Yazarkasa kartı, AsilPOS'taki karttan 175 ₺ az. Kartla alınan bir ödeme AsilPOS'ta başka ödeme türüyle girilmiş olabilir.";
+  for (const key of ["marina-kart-175", "tuzla-kart-175"]) {
+    const { cash, dayEnd } = mails(VARIANTS[key]);
+    for (const [kind, m] of [
+      ["kasa raporu", cash],
+      ["AsilPOS gün sonu", dayEnd],
+    ] as const) {
+      assert.ok(seen(m.html).includes(warn), `${key} ${kind} HTML`);
+      assert.ok(sp(m.text).includes(`⚠️ ${warn}`), `${key} ${kind} düz metin`);
+    }
+  }
+  // Marina: kısa kart satırı bankayla karşılaştırır ("✅"), uyarıyı yalnız yazarkasa ↔ AsilPOS satırı söyler; turuncu
+  const mc = mails(VARIANTS["marina-kart-175"]).cash;
+  assert.match(sp(mc.text), /✅ Kart AsilPOS ile aynı[^\n]*\nBanka gün sonu: 8\.890 ₺\n⚠️ Yazarkasa kartı, AsilPOS'taki karttan 175 ₺ az\./);
+  assert.match(mc.html, new RegExp(`color:${TONE.warn.fg};[^>]*>⚠️ Yazarkasa kartı, AsilPOS&#39;taki karttan 175.₺ az`));
+  // WhatsApp metni bu satırı taşımaz (personelin metni değişmedi)
+  assert.ok(!whatsappText(VARIANTS["marina-kart-175"].report, { ...VARIANTS["marina-kart-175"].cashMeta, branchName: "Marina" }).includes("Kartla alınan"));
+});
+
+test("1 ₺'nin altındaki kasa farkı: konu ile gövde çelişmez, tutar gövdede (Tuzla ve Marina; rapor varken ve yokken)", () => {
+  for (const key of ["tuzla-kurus", "marina-kurus"]) {
+    const s = VARIANTS[key];
+    const m = mails(s).dayEnd;
+    assert.match(sp(m.subject), / · 0,50 ₺ eksik/);
+    // WhatsApp'ın kasa satırı "Kasa tutuyor" (1 ₺ toleransı); fark kuruşuyla ek bölümde
+    assert.match(sp(m.text), /\nKasa \(raporun rakamı, kuruşuyla\)\nKasa farkı: 0,50 ₺ eksik\n/);
+    assert.match(seen(m.html), /Kasa farkı\n0,50 ₺ eksik/);
+  }
+  // Rapor yokken (AsilPOS'un sayımı): kasa satırı kuruşuyla, ayrıca yazılmaz
+  const t = VARIANTS["tuzla-kurus"];
+  const none = renderDayEnd({ ...t.dayEnd, values: null, report: "none" });
+  assert.match(sp(none.subject), / · 0,50 ₺ eksik/);
+  assert.match(sp(none.text), /Sayılan: 3\.764,50 ₺\n🔴 0,50 ₺ EKSİK\n/);
+  assert.doesNotMatch(none.text, /Kasa tutuyor|Kasa farkı:/);
+});
+
+test("yazarkasanın fiş sayısı (günlük toplam boşken) ve neye çıktığı yazılmayan fişsiz çıkış e-postada (Tuzla ve Marina)", () => {
+  for (const [key, receipts] of [
+    ["tuzla-fis", 46],
+    ["marina-fis", 58],
+  ] as const) {
+    const v = seen(mails(VARIANTS[key]).cash.html);
+    assert.match(v, new RegExp(`Yazarkasa cihazı\\n[\\s\\S]*Yazarkasa fiş sayısı\\n${receipts} fiş`));
+  }
+  for (const [key, amount] of [
+    ["tuzla-neye", "100 ₺"],
+    ["marina-neye", "40 ₺"],
+  ] as const) {
+    const { cash, dayEnd } = mails(VARIANTS[key]);
+    const line = `⚠️ Fişsiz çıkış: ${amount} (kasadan çıkan satırlarından fazla); neye çıktığı yazılmadı`;
+    for (const m of [cash, dayEnd]) {
+      assert.ok(seen(m.html).includes(line), `${key} HTML`);
+      assert.ok(sp(m.text).includes(line), `${key} düz metin`);
+    }
+  }
+  // Ödeme türleri tutmuyorsa ikram uyarısı yazılmaz (eskisi gibi ikisinden biri): Tuzla örneğinde ödemeler 450 ₺ az
+  assert.doesNotMatch(seen(mails(SAMPLES.tuzla).cash.html), /panelde kayıtlı ikramdan/);
+});
+
+test("bölümler okunamazsa yedek başlıkta gönderenin adı; ad yoksa eskisi gibi", () => {
+  const s = SAMPLES.marina;
+  const named = renderDayEnd({ ...s.dayEnd, sections: null, by: "Ayşe" });
+  assert.match(sp(named.text), /^L'Affogato · Gün sonu kasa raporu KR-20261203 · Marina\n3 Aralık Perşembe · Ayşe\n/);
+  assert.match(sp(renderDayEnd({ ...s.dayEnd, sections: null }).text), /\n3 Aralık Perşembe · personel\n/);
 });

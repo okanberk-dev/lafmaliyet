@@ -1232,8 +1232,9 @@ fotoğraf e-postası da aynı başla başlar, gelen kutusunda günün e-postalar
 metninin düzeninde ve sırasında (sahibin isteği, 5 Aralık 2026; [KASA-RAPORU.md](KASA-RAPORU.md) › Gün sonu e-postaları):
 kayıtlı raporun WhatsApp bölümleri yöneticinin satırlarıyla (başlık, tarih ve kişi, Z no, fotoğraf, farklı yazılanlar,
 Z, kasa, kart ya da yazarkasa Z, zayi ve ikram, not; sunucu `reportTextSections` ile kurar), rapor yoksa başlık, Z ve
-kasa AsilPOS'un gün sonundan ("Sayılan: sayım yok"). Sonra WhatsApp'ta olmayanlar: raporun durumu ve eksikler,
-AsilPOS'un rapordan farklı satış ve kasa rakamı (varsa), AsilPOS'un ödeme dökümü, ikram edilenlerin adedi ve menü
+kasa AsilPOS'un gün sonundan ("Sayılan: sayım yok"; başlık "AsilPOS gün sonu · Marina", "kasa raporu kaydedilmedi").
+Sonra WhatsApp'ta olmayanlar: raporun durumu ve eksikler, AsilPOS'un rapordan farklı satış, Z no ve açılış rakamı
+(varsa), raporun 1 ₺'nin altındaki kasa farkı kuruşuyla (varsa), AsilPOS'un ödeme dökümü, ikram edilenlerin adedi ve menü
 değeri, dün ve geçen haftanın aynı günüyle kıyas (satış; AsilPOS günü yoksa o günün kasa raporu),
 Marina'nın laffogato.net online satışı (`&branch=marina`), **Cihazlar ve fotoğraf** (Banka
 POS: Σ batch, batch numaralarıyla, ya da boşsa tam neden; yazarkasa: "AsilPOS cihaz belgeleri · N belge · tutar"; gün sonu
