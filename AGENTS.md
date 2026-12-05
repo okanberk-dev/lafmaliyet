@@ -18,8 +18,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   ve PR numarası yazılmaz; "lafmaliyet" ve "ladmin" yerine "Asil yönetim paneli"). Ana dal sizden önce aynı sürüme çıktıysa
   sürümü yeniden artırın ve satırı yeni başlığa taşıyın; bir sürüm başlığına yalnız o sürümü artıran PR satır yazar.
   Başlığın tarihi sürümün çıktığı gündür.
-- CI'ın "sürüm uyarısı" işi (zorunlu değil, iş düşmez): `src/` değişip sürüm ana daldakinden büyük değilse, ya da
-  `SURUM-NOTLARI.md` değişmediyse PR'a uyarı yazar. Yalnız belge, test ya da betik değişen PR sürümü artırmaz.
+- Yalnız belge, test ya da betik değişen PR sürümü artırmaz. Ekranda ya da davranışta hiçbir şey değiştirmeyen PR (iç
+  düzenleme, yorum, yeniden adlandırma) da artırmaz.
+- CI'ın "sürüm uyarısı" işi (zorunlu değil, iş düşmez) yalnız `src/` altında bir dosya değişince bakar ve iki durumda PR'a
+  uyarı yazar: sürüm ana daldakinden büyük değilse ya da `SURUM-NOTLARI.md` değişmediyse. `src/` değişmeyen PR'da iki
+  denetim de yapılmaz. Davranışı değiştirmeyen `src/` PR'ında bu uyarı beklenir ve göz ardı edilir.
 
 ## Kalanlardan devam
 

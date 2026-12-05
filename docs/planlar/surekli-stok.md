@@ -1002,8 +1002,8 @@ kasasında kurulu ve bağımsız inceleme.
   eklenen yeniden mühür kaydına bağlanması (oturum düzeyi izne karşı); durduruldu → açık ve durduruldu → mühürlü geçişlerinin
   tetikte sınırlanması.
 
-Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal, YAPILACAKLAR.md ve
-docs/planlar/DEVAM.md'de kendi satırı; kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok
+Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal; açık iş yalnız tek defterde,
+KALANLAR.md'de durur (teknik not DEVAM.md'de, iş ana dala girince silinir); kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok
 ve Stok değerleme belgelerine bağlantı), `npm run asistan:bilgi`.
 
 Göç ve kod içeren PR'lar gün sonu saatlerinde (22:00–03:00) birleşmez; göç canlı kopyada denenir.
