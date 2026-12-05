@@ -152,7 +152,7 @@ silebilirdi; her ekranda ayrı ihlal üretip günlük sınırı da doldururdu. K
 
 ## 7. Sentry (isteğe bağlı; yapılmadı)
 
-Sentry bu PR'da eklenmedi: `@sentry/nextjs` yeni bağımlılık, `next.config.ts` sarmalayıcısı, kaynak haritası yüklemesi
+Sentry bu değişiklikte eklenmedi: `@sentry/nextjs` yeni bağımlılık, `next.config.ts` sarmalayıcısı, kaynak haritası yüklemesi
 ve CSP'de dış köken (`connect-src`) ister; "DSN verilirse açılır" kadar küçük değil. Sahip Sentry hesabı açarsa ayrı bir
 iş: `SENTRY_DSN` ortam değişkeniyle, yalnız DSN varken yüklenen istemci ve sunucu kurulumu, CSP'ye Sentry'nin alım
 kökeni, kişisel veri için aynı temizlik (`beforeSend` içinde `redactText`). Panelin kendi kaydı Sentry'den bağımsız

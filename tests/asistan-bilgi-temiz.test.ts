@@ -4,11 +4,11 @@
 // Bilginin docs/ ile güncel olduğunu tests/panel-asistani.test.ts "bilgi tabanı" testi ve CI'ın "Asistan bilgisi güncel mi" adımı denetler.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { compileKnowledge, plainDoc, sectionsOf, tidyDropped } from "../src/lib/assistant/knowledge-build";
+import { compileKnowledge, EXCLUDED_DOCS, plainDoc, sectionsOf, tidyDropped } from "../src/lib/assistant/knowledge-build";
 import { KNOWLEDGE } from "../src/lib/assistant/knowledge-data";
 
 /** Kalıntı kalıpları: boş/yalnız ayırıcılı ayraç, çift/yalnız virgül ve noktalı virgül, ayraç kenarında ayırıcı, kaçak işaret */
@@ -188,11 +188,33 @@ test("plainDoc: PR, iş ve denetim numarası düşer; sipariş numarası ve pane
   assert.equal(plainDoc('Bildirim: "#10234 hazır" yazar; bağlantı `/panel/ayarlar#kasa` açar.'), 'Bildirim: "#10234 hazır" yazar; bağlantı /panel/ayarlar#kasa açar.');
 });
 
-test("SUBE.md: hiçbir bölüm parça sınırını (SECTION_CHUNKS) aşmaz, belgenin tamamı bilgiye girer", () => {
-  const md = readFileSync(join(process.cwd(), "docs", "SUBE.md"), "utf8");
-  const sinirli = sectionsOf("SUBE.md", md);
-  const sinirsiz = sectionsOf("SUBE.md", md, undefined, Number.POSITIVE_INFINITY);
-  const fazla = sinirsiz.filter((s) => !sinirli.some((k) => k.title === s.title)).map((s) => s.title);
+// Parça sınırı (SECTION_CHUNKS) bütün belgeler için: daha uzun bölümün sonu bilgiye girmez. Uzun bölüm anlamlı ###
+// alt başlıklara bölünür (içerik kısalmaz). Yeni belge kendiliğinden kapsanır; bilgiye hiç girmeyenler (EXCLUDED_DOCS)
+// sayılmaz. Bölünmeyen belge yalnız aşağıdaki listede, adı ve nedeniyle durur.
+const SINIR_ISTISNA: Record<string, string> = {
+  // Kasa ile panelin teknik sözleşmesi (uçlar, alanlar, gün sonu akışı): bölümleri sözleşmenin birimidir, bölünmez
+  // (karar: 5 Aralık 2026). Kullanıcıya dönük özeti KASA-RAPORU.md ve SUBE.md'de.
+  "ASILPOS.md": "teknik sözleşme",
+};
+
+test("docs/*.md: hiçbir bölüm parça sınırını (SECTION_CHUNKS) aşmaz, belgenin tamamı bilgiye girer (istisnalar listede)", () => {
+  const dir = join(process.cwd(), "docs");
+  const skip = new Set<string>(EXCLUDED_DOCS);
+  const names = readdirSync(dir).filter((f) => f.endsWith(".md") && !skip.has(f)).sort();
+  for (const name of Object.keys(SINIR_ISTISNA)) assert.ok(names.includes(name), `istisna listesindeki ${name} yok; listeden çıkarın`);
+  const texts = new Map(names.map((f) => [f, readFileSync(join(dir, f), "utf8")]));
+  // Derlemedeki gibi belge göndermeleri başlıkla da okunur (compileKnowledge'ın kısa başlığı): iki biçimde de sınır aşılmaz
+  const short = (t: string) => t.replace(/\s*\([^()]*\)$/, "").replace(/:\s.*$/, "").trim() || t;
+  const titles = new Map(names.map((f) => [f, short(plainDoc((/^#\s+(.+)$/m.exec(texts.get(f) ?? "")?.[1] ?? f.replace(/\.md$/, "")).trim(), undefined, true))]));
+  const fazla: string[] = [];
+  for (const name of names) {
+    if (name in SINIR_ISTISNA) continue;
+    const md = texts.get(name) ?? "";
+    for (const t of [undefined, titles]) {
+      const sinirli = sectionsOf(name, md, t);
+      const sinirsiz = sectionsOf(name, md, t, Number.POSITIVE_INFINITY);
+      for (const s of sinirsiz) if (!sinirli.some((k) => k.title === s.title) && !fazla.includes(`${name} › ${s.title}`)) fazla.push(`${name} › ${s.title}`);
+    }
+  }
   assert.deepEqual(fazla, [], "uzun bölümü anlamlı ### alt başlıklara bölün (içerik kısalmaz)");
-  assert.equal(sinirli.length, sinirsiz.length);
 });

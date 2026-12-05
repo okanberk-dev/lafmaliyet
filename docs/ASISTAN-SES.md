@@ -414,7 +414,7 @@ alanlar karşılaştırılır ve **fark yoksa hiçbir yazma çağrısı yapılma
   da Panel asistanına (Paraşüt faturaları `faturalar`, kira ve fatura hatırlatıcıları `hatirlaticilar` ile okunur);
   yalnız fiyat önerisi yazar (Onaylar'a; fiyat değişmez), başka hiçbir şey yazamaz.
 - 24 araç (23 okuma, 1 yazma: `fiyat_onerisi`; PEL-1'in üreticisiyle, tek kaynak). PEL-4'ün araçlarının hepsi en az bir
-  girdi alanı (`sube`) taşır, gövde şemaları boş değildir; girdisiz araçlara boş gövde şeması düzeltmesi ayrı PR'da (#301). `X-Agent-Secret` başlığı ElevenLabs çalışma alanı gizli değeriyle
+  girdi alanı (`sube`) taşır, gövde şemaları boş değildir; girdisiz araçlara boş gövde şeması düzeltmesi ayrı değişiklikte (#301). `X-Agent-Secret` başlığı ElevenLabs çalışma alanı gizli değeriyle
   (`secret_id`): betik `AGENT_TOOL_SECRET`'ı ortamdan okur, `panel_asistani_arac_gizli` adlı convai gizli değeri yoksa
   oluşturur; varsa değeri okunamadığı için yalnız `--gizli-yenile` ile günceller (yoksa ikinci çalıştırma her seferinde
   yazardı). Araç yalnız bu ajanınsa güncellenir; başka ajanla paylaşılan araçta betik durur.

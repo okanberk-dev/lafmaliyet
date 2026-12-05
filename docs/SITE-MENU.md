@@ -73,6 +73,8 @@ yeniden göndermeden ([ASILPOS.md](ASILPOS.md) › Gün sonu, "Sonradan bağlama
 Kartta kaydedilmemiş değişiklik varken bağlantı değiştirilmez. **Bağlantıyı kaldırmak** fiyatı ve durumu olduğu gibi
 bırakır; ürün bundan sonra yalnız panelde değişir. Bağlantı ürün açmaz, adı ya da kategoriyi değiştirmez.
 
+### Yalnız sitede olan kalemi panelde açmak
+
 **Panelde aç ve bağla** (denetim E-48, 28 Eki 2026): "Yalnız sitede" sekmesindeki her kalemin satırında. Pencere
 sitenin adıyla (kalemin öteki fiyatı panelde bir ürüne bağlıysa onun adıyla: M/L tek ürün olarak eşleşsin), kategori
 tahminiyle (sırayla: öteki boyun kategorisi; sitede aynı kategorideki kalemlere bağlı ürünlerin çoğunun kategorisi;
@@ -123,7 +125,7 @@ Sahibin sözü (29 Kasım 2026): _"Asil yönetim panelinden ürün ekleyince yan
 olmadan."_ Kasa menüyü siteden aldığı için yalnız panelde açılan ürün kasaya gitmez. **Ürünler › Yeni ürün**'deki
 **"Sitede de satılsın (uygulama, web ve AsilPOS kasaları)"** anahtarı ürünü sitede de açar ve panel ürününe bağlar;
 kalem uygulamaya, webe ve AsilPOS kasalarına kendiliğinden gider. Tasarım:
-[planlar/menu-yonetimi.md](planlar/menu-yonetimi.md) §4.3 (bu PR'da yalnız panel tarafı).
+[planlar/menu-yonetimi.md](planlar/menu-yonetimi.md) §4.3 (bu değişiklikte yalnız panel tarafı).
 
 - **Ne zaman görünür:** site bağı kuruluysa (anahtar var) ve site son çekmede kalem açma ucunu (`writes.create:
   true`), kategorilerini (`categories`) ve ana şubesini (`homeBranch`; panelin şube listesinde de olmalı) duyurduysa;
@@ -263,6 +265,9 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
   gösterir), "… menüsündeki yeri sitede bu arada değişti; güncel durum panele yüklendi" denir. Zaman aşımı: "değişiklik sitede yapılmış olabilir", panel yanıttan sonra siteyi
   yeniden okur (`pullSoon`). Ağ hatası, 4xx ve 5xx: "Marina müşteri menüsü değişmedi". Kopyaya göre zaten öyleyse istek
   gitmez. Tek kalemlik yazım olduğundan toplu değişikliğin devre kesicisi burada yok.
+
+### Marina menüsüne eklerken ve çıkarırken fiyat bağı kuralı
+
 - **Fiyat bağı kuralı** (P10, 2 Ara 2026; `src/lib/site-menu/listed.ts` › `planListed`, `branchPriceLinkRefusal`):
   bağlı kalemde ana şube (Tuzla) dışındaki bir şube, kendi geçerli şube fiyatı satırı yoksa tabanla (ürünün satış
   fiyatı) satar. Taban Tuzla'nındır: Tuzla satarken öbür şubeler onu izleyebilir; Tuzla satmazken iki şube asla aynı
@@ -287,6 +292,9 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
     özel kalemde de Marina'nın kendi fiyatı yazılır (Tuzla'ya eklemenin ön koşulu; eski "yalnız Marina'da satılıyor:
     fiyatı taban" reddi kalktı). Reddedilen tek yazım: Tuzla satmazken bu şube tabana dönecek (Taban fiyata dön, L'si
     tabanı izleyen satır) ve başka bir şube de tabanla satıyorsa.
+
+### Yeni ürünü Marina menüsünde açmak, geri alma ve testler
+
 - **Yeni ürün › "Müşteri menüsünde de göster":** site `writes.createBranches` duyurduysa seçilen her site şubesi için
   açılır; yalnız Marina seçiliyse gövde `"branches":["marina"]` taşır (etiket "Marina: uygulama ve masa QR'ı; web
   menüsünde görünmez"), Tuzla ve Marina birlikte `["tuzla","marina"]`, yalnız Tuzla seçiliyse gövde bugünkü gibi
@@ -336,6 +344,9 @@ kasada ve uygulamada birkaç dakikada görünsün. Tasarım [planlar/kasa-menu-p
   panelde (`setSaleItemMenuRemoved`), yalnız üyesi olduğu şubelerin işareti. Site yokken de çalışır. Panelin kendi QR
   menüsü (`/menu`, `loadPublicMenu`) de menüden kaldırılmış kalemi göstermez. Zaten kaldırılmışsa (başka yönetici az önce
   yaptı) kart yenilenir ve "zaten menüden kaldırılmış" der.
+
+### Menüde kartı: hangi şubede satılsın, müşteriye görünen ad ve menü kategorisi
+
 - **Hangi şubede satılsın: "Bu şubede satılmasın" / "Bu şubede satılsın"** (tek şubeden kaldır; onay penceresi hangi
   yüzlerden kalktığını, öbür şubelerin etkilenmediğini ve geri alınabildiğini söyler). Bağlı üründe sitenin şubeleri,
   **Tuzla dahil**: önce `POST /api/panel/menu {"id","branch","listed":false,"actor","expect":{"listed":true}}` (P5'in

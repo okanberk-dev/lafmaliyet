@@ -156,6 +156,8 @@ altındaki **Son ödenenler** bölümünden (kapalı açılır kutu; `#son-odene
 sabah e-postası, sistem uyarısı e-postası ve personelin kontrol listesi ve karaoke e-postaları (ekranda anahtarın altında
 yazar). Kasa e-postaları (iki şubenin de) Kasa › Rapor alıcıları'ndan, haftalık özet kendi anahtarından açılıp kapanır.
 
+### Sabah e-postasında ödemeler, faturalar ve kontrol listeleri
+
 Her sabah 08:00–09:00 arasında (Vercel Cron, `/api/cron/gunluk`; Hobby planında saat esnek) tek bir **sabah
 e-postası**, bildirim adreslerine gider. İçinde:
 
@@ -179,6 +181,9 @@ e-postası**, bildirim adreslerine gider. İçinde:
   "hiç açılmadı"), aralık dışı değerler ve "Sorun var" notları (en çok 5), o gün kasa raporu da yoksa "kafe kapalıysa
   önemsemeyin"; her gün için bir kez (`kontrol:{gün}`), Kontrol listeleri › Geçmiş bağlantısıyla
   ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6);
+
+### Sabah e-postasında zamlar, onay bekleyenler ve sistem uyarıları
+
 - **hammadde zamları**: son zam bölümlü e-postadan bu yana fiyatı %5'ten fazla artan hammaddeler (eski → yeni
   ₺/kg, ₺/L, ₺/adet) ve fiyatı hedef maliyet oranının altında kalan ürünler, önerilen fiyatlarıyla (en çok 6);
   bağlantı Ürünler › Hammadde zamları'na gider (`docs/PARASUT.md` 5a). Her zammın fiyatlarının altında ayda kaç
@@ -199,6 +204,8 @@ e-postası**, bildirim adreslerine gider. İçinde:
 - en üstte **Sistem uyarıları**: dünkü sabah işi çalışmadıysa ya da hata verdiyse, bu sabahki Paraşüt işi
   çalışmadıysa (aşağıda "Sistem uyarıları"; yalnız canlıda).
 
+### E-postanın konusu ve ödeme hatırlatmasının aşamaları
+
 Ödeme, yeni fatura, eşitleme hatası, yeni fiyat onayı, yeni zam, sistem uyarısı, yeni komisyon uyarısı, dünkü kontrol listelerinin kutusu onay bekleyen personel isteği, personelin tükendi yaptığı ürün, eski kasa föyü satırı ya da (ilk 10 günde) geçen ayın yarım sayımı yoksa e-posta gitmez. Konu öncelik
 sırasıyla: ödeme varsa "Ödeme hatırlatması: …" (sonuna " · sistem uyarısı", yeni fatura, yeni fiyat onayı, zam eklenir);
 yoksa sistem uyarısı varsa "Sistem uyarısı: <ilk sorun>"; yoksa yeni faturasız eşitleme hatası "Paraşüt eşitlemesi
@@ -216,6 +223,8 @@ verilir:
 Tekrar eden bir hatırlatıcının bir dönemi "ödendi" işaretlenmeden geçerse, sonraki dönem de listede ve e-postada
 görünür (ör. Ekim KDV gecikti, Kasım KDV 4 gün kaldı); sonraki dönemde "Ödendi", o güne kadarki dönemleri kapatır.
 Kapatılıp yeniden açılan tekrarlı hatırlatıcı bugünden sonraki ilk döneme geçer.
+
+### Aynı e-postanın iki kez gitmemesi ve yeniden deneme
 
 Aynı hatırlatmanın ikinci kez gitmemesi `notification_log` tablosundaki tekil anahtarla sağlanır
 (`kaynak:kimlik:vade:aşama`, ör. `reminder:4:2026-10-28:before`, `invoice:23:2026-10-31:due`, faturasız borçta
@@ -239,6 +248,8 @@ işler'de "Resend yanıt vermedi; e-posta yine de gitmiş olabilir." diye görü
 yalnız Vercel günlüğündedir. Aynı gün **Bugünküleri şimdi gönder** aynı tekil anahtarla gider: ilk ileti ulaştıysa
 Resend ikinci kez göndermez.
 
+### Personel belgeleri ve ek kutular
+
 **Personel belgeleri** (yalnız yönetici; [PERSONEL-BELGE.md](PERSONEL-BELGE.md)): zilin **Uyarılar** başlığında süresi
 dolan belgeler tek satır ("2 personel belgesinin süresi doldu"), 30 gün içinde bitecekler tek satır; sabah e-postasında
 "Personel belgeleri" kutusu, her belge her aşamada bir kez (`belge:<id>:<bitiş>:30`, `belge:<id>:<bitiş>:bitti`).
@@ -260,6 +271,8 @@ Konu parçası ya da başlığı olmayan kutu e-postanın tek içeriğiyse konu 
 yazar ("bugün yeni bir şey yok" yazılmaz).
 Kutunun bağlantısı yalnız panelin bir yolu olabilir (fotoğraf ya da depo adresi yazılmaz). Önizleme kutuları yazmadan
 gösterir; liste boşken e-posta öncekinin aynısıdır. Ayrıntı: `docs/planlar/CRITIQUE2.md` R11.
+
+### Ekrandaki E-posta bildirimleri kutusu
 
 Ekrandan (sağdaki **E-posta bildirimleri** kutusu; kapalıyken tek satır özet):
 
@@ -339,6 +352,8 @@ alıcı listesi (muhasebeciye aylık e-posta) 4 Aralık 2026'da kaldırıldı ([
   ([KASA-RAPORU.md](KASA-RAPORU.md)).
 
 Haftalık özet zaten yalnız etkin yöneticilerin giriş e-postalarına gider.
+
+### Adresin şubesi: şubeye bağlı alıcılar
 
 **Adresin şubesi** (şube kapsamı C, 24 Kasım 2026; [SUBE.md](SUBE.md)): birden çok kasa açıkken bildirim adresinin
 satırında "Bütün şubeler" ya da "Yalnız Marina" seçilir (`notification_recipients.branch_ids`, migration 0080; bütün
@@ -420,6 +435,8 @@ Pencere sonundan 30 dakika sonra (Hobby planında saat esnek) o günün çalış
 | Veritabanı kotasının %70'i / %90'ı doldu (işlerden bağımsız; sabah işinin ölçümü) | turuncu, Ayarlar › Veritabanı'na götürür; seviye düşene kadar durur | %90'da kırmızı şerit ("Veritabanı") | eşiğin ilk geçildiği sabah ayrı sistem uyarısı e-postası, eşik başına bir kez ([YEDEK.md](YEDEK.md) § 14) |
 | Panelde sunucu hatası: sayfa, API yolu ya da işlemin beklenmeyen hatası (işlerden bağımsız; [HATA-KAYDI.md](HATA-KAYDI.md)) | — (Ayarlar › Hata kaydı'nda, telefonda kapalı satırı kırmızı) | — | günün ilk hatasında ayrı sistem uyarısı e-postası ("L'Affogato · Panelde hata: …"), günde en çok bir (`notification_log` anahtarı `hata-kaydi:<gün>`, önce "gönderiliyor" diye alınır: başka sunucu örneği de göndermez; gidince "gönderildi", takılırsa 5 dakika sonra sonraki hata yeniden alır); tarayıcı ve CSP satırları e-posta göndermez |
 
+### Uyarıların görünmesi, kalkması ve adım sözcükleri
+
 - **Bugün ekranı** ([BUGUN.md](BUGUN.md)): kırmızı uyarılar yöneticiye listenin ilk satırında ("Günlük işler", sorun
   var) görünür ve Ayarlar › Günlük işler'e götürür. Bugün'de ayrı bir "Paraşüt eşitlemesi başarısız" satırı olmadığı
   için Paraşüt işinin hatası, eşitlemenin kendi hatası olsa da orada yazılır; sonradan başarılı bir eşitleme olunca
@@ -454,6 +471,8 @@ Pencere sonundan 30 dakika sonra (Hobby planında saat esnek) o günün çalış
 - Vardiya hatırlatmasının adımı (`vardiya`, [VARDIYA.md](VARDIYA.md) › Bildirimler) yalnız Cuma–Pazar sabahı gelecek
   haftanın planı yazılmamış bir şube için yöneticilere bildirim denendiğinde yazılır: "… yöneticilere bildirim gitti",
   bildirim açık yönetici cihazı yoksa bilgi; hiçbir cihaza gidemediyse "Vardiya hatırlatması hata" (iş "Kısmen").
+
+### Panel kapalıyken dış izleme ve veritabanı kotası
 
 **İki iş birden durursa** (Vercel Cron hiç tetiklemiyor) e-posta da gidemez; panel zil ve Genel bakış'ta yine söyler
 ama panel açılmazsa kimse görmez. Bunun için isteğe bağlı dış izleme: ücretsiz bir uptime servisine (ör. UptimeRobot,
