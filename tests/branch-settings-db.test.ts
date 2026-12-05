@@ -208,8 +208,8 @@ describe("şube başına ayarlar: veritabanında", { skip: !SERVER_URL && "BRANC
   test("bağlı şube varken hedef kapatılamaz ve silinemez; ayrılınca kapatılır", async () => {
     const link = await import("../src/server/actions/branch-settings");
     const branchActions = await import("../src/server/actions/branches");
-    // Bodrum kendi ayarına ayrılır, Marina Bodrum'a bağlanır
-    assert.ok((await link.setBranchSettingLink({ branchId: "bodrum", group: "kasa.rapor", sameAs: null })).ok);
+    // Bodrum (geçişten sonra açılan şube) kendi ayarıyla başlar, Marina Bodrum'a bağlanır
+    assert.deepEqual((await (await import("../src/server/data/cash-reports")).loadCashSettingsView("bodrum")).mode, { kind: "own" });
     const l = await link.setBranchSettingLink({ branchId: "marina", group: "kasa.rapor", sameAs: "bodrum" });
     assert.ok(l.ok, l.ok ? "" : l.error);
     // Zincir yok: Bodrum artık Tuzla'ya bağlanamaz (Marina ona bağlı)
@@ -305,6 +305,45 @@ describe("şube başına ayarlar: veritabanında", { skip: !SERVER_URL && "BRANC
       assert.deepEqual((await core.resolveBranchSetting(SECRET_GROUP, "tuzla")).secrets, { secret: "unreadable" });
     } finally {
       process.env.AUTH_SECRET = saved;
+    }
+  });
+
+  test("yeni şubenin alıcı listesi yoksa kasa raporu e-postası gitmez: Tuzla'nın ve ortamın alıcıları kullanılmaz", async () => {
+    const realFetch = globalThis.fetch;
+    const sent: string[][] = [];
+    delete process.env.KARAOKE_SYNC_SECRET;
+    process.env.RESEND_API_KEY = "re_test_sube_ayarlari";
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (!String(input).startsWith("https://api.resend.com/")) throw new TypeError("testte ağ yok");
+      sent.push((JSON.parse(String(init?.body)) as { to: string[] }).to);
+      return new Response(JSON.stringify({ id: `em_${sent.length}` }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as typeof fetch;
+    try {
+      const { emailReport } = await import("../src/server/cash/report-email");
+      const { loadCashSettingsView } = await import("../src/server/data/cash-reports");
+      await db.insert(s.branches).values({ id: "izmir", name: "İzmir", kind: "fiziksel", posSource: "modpos", active: true, sortOrder: 5 });
+      const izmir = await loadCashSettingsView("izmir");
+      assert.deepEqual(izmir.mode, { kind: "own" }, "yeni şube Tuzla'ya örtük bağlanmaz");
+      assert.deepEqual(izmir.settings.recipients, [], "Tuzla'nın ya da ortamın alıcıları yeni şubeye geçmez");
+      const rows = await db
+        .insert(s.cashReports)
+        .values([
+          { date: "2026-11-21", branchId: "izmir", zTotal: 700, cash: 300, card: 400, submittedByName: "Ali" },
+          { date: "2026-11-21", branchId: "tuzla", zTotal: 1000, cash: 500, card: 500, submittedByName: "Ali" },
+          { date: "2026-11-21", branchId: "marina", zTotal: 2000, cash: 900, card: 1100, submittedByName: "Ayşe" },
+        ])
+        .returning({ id: s.cashReports.id, branchId: s.cashReports.branchId });
+      const id = (b: string) => rows.find((r) => r.branchId === b)!.id;
+      assert.equal((await emailReport(id("izmir"), { idempotencyKey: "izmir" })).status, "off");
+      assert.equal(sent.length, 0, "İzmir'in raporu kimseye gitmedi");
+      // Tuzla ve Marina ("Tuzla ile aynı") bugünkü gibi Tuzla'nın alıcılarına
+      assert.equal((await emailReport(id("tuzla"), { idempotencyKey: "tuzla" })).status, "sent");
+      assert.deepEqual(sent.at(-1), ["yeni@ornek.com"]);
+      assert.equal((await emailReport(id("marina"), { idempotencyKey: "marina" })).status, "sent");
+      assert.deepEqual(sent.at(-1), ["yeni@ornek.com"]);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.RESEND_API_KEY;
     }
   });
 });

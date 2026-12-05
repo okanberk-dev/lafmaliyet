@@ -103,6 +103,14 @@ export function CashSettingsCard({
             tech="Vercel'de RESEND_API_KEY tanımlı değil. Raporlar yine kaydedilir."
           />
         ) : null}
+        {link?.mode.kind !== "linked" && settings.emailEnabled && !settings.recipients.length ? (
+          <Notice
+            tone="warn"
+            size="sm"
+            title="Bu şubenin alıcısı yok: kasa raporu e-postası gönderilmez"
+            text="Rapor başka şubenin alıcılarına gitmez. E-posta için aşağıya adres yazın."
+          />
+        ) : null}
         {blocked.length ? (
           <Notice
             tone="bad"

@@ -13,7 +13,7 @@
  * sürer. Kayıt yoksa ortam değişkeni (CASH_REPORT_RECIPIENTS) ya da grubun varsayılanı.
  */
 
-import { DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { DEFAULT_BRANCH_ID, DEFAULT_BRANCHES } from "@/lib/branches";
 import { CASH_EVENING_HOUR, defaultCashRecipients } from "@/lib/cash-report";
 import type { ChannelKey } from "@/lib/commission/channels";
 import { effectiveSettings, parseCommissionSettings, type ChannelSettings } from "@/lib/commission/report";
@@ -39,6 +39,11 @@ export interface BranchSettingGroup<T extends Record<string, unknown> = Record<s
   description: string;
   /** "Diğer şubeyle aynı" sunulur mu (liste doğası gereği şubenin olan grupta hayır) */
   linkable: boolean;
+  /**
+   * Satırı olmayan şubenin varsayılan şubeye örtük bağı yalnız bu şubelerde; verilmezse her şubede. Verilen grupta
+   * listede olmayan şube satırı yokken kendi (boş) ayarındadır
+   */
+  implicitLinkFor?: readonly string[];
   /** Eski genel kaydın sahibi şube: satırı yokken yalnız o şube eski kayıttan okur */
   legacy: LegacyOwner;
   /** Eski genel kaydın anahtarı (integration_state); yoksa null */
@@ -85,6 +90,9 @@ export const CASH_REPORT_GROUP: BranchSettingGroup<CashReportSetting> = {
   label: "Kasa raporu alıcıları",
   description: "Personel raporu gönderince bu adreslere e-posta gider; WhatsApp numarası da burada.",
   linkable: true,
+  // Gizlilik: alıcı listesi girilmemiş yeni şubenin raporu Tuzla'nın alıcılarına gitmez (e-posta gönderilmez). Örtük
+  // "Tuzla ile aynı" yalnız geçişte var olan şubelerde (Marina) sürer, bugünkü tek liste bozulmasın
+  implicitLinkFor: DEFAULT_BRANCHES.filter((b) => b.kind === "fiziksel").map((b) => b.id),
   legacy: "default",
   legacyKey: "cash.settings",
   secretFields: [],

@@ -20,7 +20,7 @@ export interface SettingLink {
  */
 export type SettingMode = { kind: "own" } | { kind: "linked"; to: string; implicit: boolean };
 
-type Group = Pick<BranchSettingGroup, "linkable">;
+type Group = Pick<BranchSettingGroup, "linkable" | "implicitLinkFor">;
 type Branch = Pick<BranchRow, "id" | "name" | "kind" | "active">;
 
 /** Şube bu grupta kendi ayarını mı tutuyor, yoksa başka şubeninkini mi kullanıyor */
@@ -29,6 +29,8 @@ export function settingMode(group: Group, branchId: string, rows: readonly Setti
   // Varsayılan şube öbürlerinin örtük hedefidir: hiçbir zaman bağlı sayılmaz (bozuk bir satır da okumayı döngüye sokmasın)
   if (branchId === defaultBranchId || !group.linkable) return { kind: "own" };
   if (row) return row.sameAs && row.sameAs !== branchId ? { kind: "linked", to: row.sameAs, implicit: false } : { kind: "own" };
+  // Örtük bağ yalnız grubun izin verdiği şubelerde (kasa raporu alıcıları: yeni şube başka şubenin alıcılarını almaz)
+  if (group.implicitLinkFor && !group.implicitLinkFor.includes(branchId)) return { kind: "own" };
   return { kind: "linked", to: defaultBranchId, implicit: true };
 }
 
