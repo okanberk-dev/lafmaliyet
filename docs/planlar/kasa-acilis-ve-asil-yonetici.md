@@ -85,7 +85,8 @@ Kural: **şubeyi açmak, kapatmak, silmek ve kasasını kurmak asıl yöneticini
 - "Kurulum bağlantısı gönder": şubede kullanılan bir kasa varsa (aşağıdaki `kasaDurumu`) önce onay ister: "Bu şubede
   kurulu bir kasa var (son gün …). Yeni kurulum eski kasanın yerine geçer."
 - Kullanıcılar & roller ekranında asıl yönetici satırı etiketli ("Asıl yönetici").
-- Belgeler: docs/ROLLER.md (yeni bölüm "Asıl yönetici"), docs/SUBE.md, docs/ASILPOS.md; YAPILACAKLAR.md, DEVAM.md;
+- Belgeler: docs/ROLLER.md (yeni bölüm "Asıl yönetici"), docs/SUBE.md, docs/ASILPOS.md; YAPILACAKLAR.md ve DEVAM.md
+  yalnız açık işi tutar (iş ana dala girince satırı silinir);
   `npm run asistan:bilgi`. Testler: her işlem için "asıl yönetici geçer, öteki yönetici reddedilir, müdür/muhasebeci/
   personel reddedilir"; hesap koruması; kod iptali.
 

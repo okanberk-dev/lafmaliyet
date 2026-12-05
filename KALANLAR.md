@@ -1,9 +1,9 @@
-# Kalanlar (5 Aralık 2026, 06:10)
+# Kalanlar (5 Aralık 2026, 08:45)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
-YAPILACAKLAR.md › Bitenler, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir (çelişkide
-günlüğün en yeni satırı geçerli).
+git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir (çelişkide günlüğün en yeni
+satırı geçerli).
 
 ## 0. Nasıl devam edilir
 
@@ -29,29 +29,32 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (5 Aralık 2026, 06:10)
+## 1. Durum (5 Aralık 2026, 08:45)
 
-**Sürümler:** panel main **0.50.4**; kasa main ve kanal **0.33.0**; site **0.8.1**; lafmobil #52. 4 Aralık'tan bu sabaha dek
-birleşen panel işleri (#362–#381) yayında ve yoklamaları temiz; ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde.
+**Sürümler:** panel main **0.50.5**; kasa main ve kanal **0.33.0**; site **0.8.1**; lafmobil #52. Birleşen panel işleri
+yayında; ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde.
 
-**Kasalar (ayrı ayrı; Yönetim konsolundan son okuma 5 Ara 03:16; kanalın son sürümü 0.33.0):**
+**Kasalar (ayrı ayrı; Yönetim konsolundan son okuma 5 Ara 08:37; kanalın son sürümü 0.33.0):**
 
 | Kasa | Sürüm | Güncelleme | Not |
 | --- | --- | --- | --- |
-| Tuzla | **0.33.0** (gece kendiliğinden kurdu) | "Otomatik" · "Güncel" | Gün kapalı · çevrimdışı. Yeni sürümle ilk günü henüz açılmadı |
-| Marina | **0.33.0** | "Otomatik" · "Güncel" | Gün kapalı · çevrimdışı. İKİZ-OTO gün kapanınca çalışmış olmalı; **sonucu okunamadı** (Uzaktan oturumu kapalı) |
+| Tuzla | **0.33.0** | "Otomatik" · "Güncel" | Gün kapalı · çevrimdışı; son görülme 5 Ara 00:59. Bu sabah henüz görülmedi. 4 Aralık gün sonu panele ulaştı |
+| Marina | **0.33.0** | "Otomatik" · "Güncel" | Gün kapalı · çevrimdışı; son görülme 4 Ara 21:58. Bu sabah henüz görülmedi. 4 Aralık gün sonu panele ulaştı. Gece kendiliğinden uygulanan ikiz düzeltmesinin **sonucu hâlâ okunamadı** (Uzaktan oturumu kapalı) |
 
-**Açık PR'lar** (bu belge PR'ı dışında):
+**Açık PR'lar** (bu belge PR'ı dışında; devralan `gh pr view` ile doğrular):
 
 | Depo | PR / dal | Ne | Durum |
 | --- | --- | --- | --- |
-| panel | (numara yok) | ST1-6 stok mührü dilim 2b (0.51.0) | Ajan yazıyor; PR açılınca bağımsız inceleme; birleştirme kasa 0.33.2 iki şubede kurulduktan sonra |
-| kasa | #291 `ikiz-elle-koruma` (0.33.1), baş `64c37a3eeeb40d36c26cb219199c44a7f54e4e87` | İKİZ-OTO onayı beklerken elle "Uygula" kapalı; elle yalnız ekranda görülen notsuz kesin satırlar | CI yeşil, fark okundu, bilerek gece **birleşmedi**. Koşul: Konsol'da (salt okur) Tuzla kasası ve Marina kasası ikisi de 0.33.x ile 5 Aralık sabahı gün açmış (ya da sabah çevrimiçi) görünürse squash; baş aynı olmalı. Kanal 0.33.1 gösterince Konsol'dan Tuzla'ya ve Marina'ya **ayrı ayrı** "Şimdi güncelle" (kasa yalnız gün kapalıyken kurar) |
+| kasa | #291 `ikiz-elle-koruma` (0.33.1), baş `64c37a3eeeb40d36c26cb219199c44a7f54e4e87` | İKİZ-OTO onayı beklerken elle "Uygula" kapalı; elle yalnız ekranda görülen notsuz kesin satırlar | CI yeşil, fark okundu. İki kasa bu sabah Konsol'da (salt okur) 0.33.x ile görülünce squash; baş aynı olmalı |
+| kasa | #292 `stok-donem-metni` (0.33.2), baş `187eb80f278f85d6c7cb497c9dad37f76e87ee74`, #291'in üstünde | Panelin 400 `field: "donem"` reddine kasada okunur metin (kuyruk davranışı aynı: kalıcı ret); ikiz "Uygula" denetim kaydına "artık uygun" sayısı; kasa `docs/KALANLAR.md` cümlesi | CI yeşil, farkı ana oturum okudu. #291 squash olunca dal ana dalın üstüne alınır (sürüm satırlarında dalın tarafı; ağaç karması 187eb80f ile aynı kalmalı), CI, squash. Kanal 0.33.2 gösterince Konsol'dan Tuzla'ya ve Marina'ya **ayrı ayrı** "Şimdi güncelle" (0.33.1 ayrıca gönderilmez) |
+| panel | #383 ST1-6 dilim 2b (0.51.0), baş `d0fa5ef278f0d2c1cd058cc007bc381a59a825b4` | Günlük kendiliğinden mühür + "Dönemi mühürle" düğmesi | İki bağımsız inceleme ("engel yok"), üç düzeltme turu, CI yeşil: **birleştirmeye hazır**. Kasa 0.33.2 güncelleme kanalına girince birleşir; kasalarda kurulması beklenmez (MANTIKSIZLAR §1) |
+
+**Sıra:** kasa #291 → kasa #292 → kanal 0.33.2 → panel #383 → akşam/yarın iki kasanın 0.33.2'yi kurduğu Konsol'dan okunur.
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Marina İKİZ-OTO sonucu sahip girince Marina ›
-Kasa › Yerel ikizler'den salt okur okunur. Yönetim konsolu oturumu açık (kasa güncellemesi oradan). Durum e-postası
-gönderilmedi (Chrome'da Gmail bağlı değil). Oturuma bağlı kurulu görevler: sayaç denetimi (:17/:47) ve 5 Ara 08:37 tek seferlik
-"sabah kasa adımı"; oturum kapanırsa görevler ölür, halef yeniden kurar.
+Kasa › Yerel ikizler'den salt okur okunur. Yönetim konsolu oturumu açık (kasa güncellemesi oradan; konsol hesabının panele
+girişi yok). Durum e-postası gönderilemedi (Chrome'da Gmail bağlı değil); sayaç %95'e varmadı. Oturuma bağlı kurulu görevler
+oturum kapanınca ölür, halef yeniden kurar.
 
 ## 2. Kurallar (sahibin)
 
@@ -60,7 +63,8 @@ gönderilmedi (Chrome'da Gmail bağlı değil). Oturuma bağlı kurulu görevler
 - Panelde **merge commit**: `bash ~/Downloads/lafmaliyet-ekler/panel-birlestir.sh <PR> <incelenmiş tam SHA> [belge]` (hedef dal,
   CI ve baş denetlenir; yayını bekler, yoklar, günlüğe yazar).
 - Kasada ve sitede **squash**: `gh pr merge N --squash --match-head-commit <SHA> --subject "<PR başlığı> (#N)"` (kasanın
-  güncelleme notu başlıktan gelir). Üst üste kasa PR'ında sürüm satırı çakışırsa dalın tarafı alınır, CHANGELOG'da iki bölüm tutulur.
+  güncelleme notu başlıktan gelir). Üst üste kasa PR'ında sürüm satırı çakışırsa dalın tarafı alınır, CHANGELOG'da iki bölüm tutulur. Kasada sürüm artıran
+  her PR `api/_kontrol.ts` `DEMO_SURUM`'u da artırır (yoksa `tests/kontrol-bulut.test.ts` düşer).
 - Kod PR'ı yalnız CI yeşilse birleşir (panel "Tip · Lint · Test · Derleme", kasa "denetim" + "windows", site "typecheck + lint +
   build", üçünde "iz denetimi"). Yalnız belge değişen panel PR'ı yerel belge testleri geçince: `npx tsx --test
   tests/belgeler.test.ts tests/panel-asistani*.test.ts tests/eski-veri-adlari*.test.ts tests/asilpos-adi*.test.ts`.
@@ -75,7 +79,11 @@ gönderilmedi (Chrome'da Gmail bağlı değil). Oturuma bağlı kurulu görevler
   Main önce aynı sürüme çıktıysa yeniden artırılır. Yalnız belge, test ya da betik değişen PR sürüm artırmaz.
 - Testte "kasa günü + N gün" vadesi takvim haftası ya da ayı süzgeciyle birlikte kullanılmaz (5 Ara Cumartesi 05:00'te bütün
   PR'ların CI'ını kilitledi; düzeltme #381).
-- `docs/*.md` değişince `npm run asistan:bilgi`. YAPILACAKLAR.md ve DEVAM.md'ye her PR kendi satırını ekler (şimdilik; §4 belge işi).
+- `docs/*.md` değişince `npm run asistan:bilgi`. `src/lib/assistant/guides.ts`'e dokunan ajan `tests/asistan-okuma.test.ts`'i
+  yerelde koşar (adım 10–220 karakter, en çok 5 adım).
+- **YAPILACAKLAR.md ve `docs/planlar/DEVAM.md` yalnız AÇIK işi tutar:** yeni açık iş YAPILACAKLAR.md › Açık işler'e tek satır,
+  teknik notu DEVAM'a; iş ana dala girince satırı bir sonraki belge güncellemesinde silinir. Tarihçe git'te ve `SURUM-NOTLARI.md`'de
+  (eski içerik: `git show b162e3ca:YAPILACAKLAR.md`, `git show b162e3ca:docs/planlar/DEVAM.md`).
 
 **Ne zaman sorulur, mantıksız iş, kalabalık**
 - "Önerilerinle devam et, her zaman bana sorma" (1 Ara). Önerilen uygulanır, gerekçesiyle günlüğe yazılır. **Yalnız şunda sor:**
@@ -102,7 +110,9 @@ gönderilmedi (Chrome'da Gmail bağlı değil). Oturuma bağlı kurulu görevler
 - **Site:** göçte `npm run db:bundle`; `/api/mobile/v1` sözleşmesi kırılmaz, her değişiklikte lafmobil'e `docs/API-MOBILE.md`
   kopyası; birleşince `vercel ls laffogato` ile yayın beklenir ve yoklanır.
 - **Kasanın güncellemesi:** kanal `lafpos.laffogato.net/guncelleme/surum.json`; kasa YALNIZ gün kapalıyken kurar (açılmazsa eski
-  sürüme döner). Hemen kurmak: Konsol ya da Uzaktan › Merkez › "Şimdi güncelle". Kasa sürümü Konsol › Kasaların güncellemesi'nde.
+  sürüme döner): sabah gönderilen sürüm o gece kurulur. Hemen kurmak: Konsol ya da Uzaktan › Merkez › "Şimdi güncelle". Kasa
+  sürümü Konsol › Kasaların güncellemesi'nde. "Kasa sürümü şubelerde kurulduktan sonra" koşulu işi bir gün bekletir; yazmadan
+  önce gerçekten bir şeyi koruyor mu diye bakılır.
 
 **Sayaç, ajanlar, makine**
 - **Sayaç eşiği (sahip, 4 Ara 09:2x): 5 saatlik ya da haftalık sayaç %95** olunca: (1) bütün ajanlar güvenli noktada durur, yarım
@@ -117,6 +127,7 @@ gönderilmedi (Chrome'da Gmail bağlı değil). Oturuma bağlı kurulu görevler
   oturuma ileti yerine taze halef açılır; yoklama yerine bildirim beklenir. Bağlamı büyümüş ajana da ileti yerine kısa brifli
   taze ajan açılır (soğuk önbellekte büyük bağlamı yeniden okumak sayaçtan çok yer). Dalı ana dalla güncellemek gibi mekanik
   iş ajan açılmadan GitHub'ın "update branch"iyle yapılır.
+- **CI izleme:** `gh pr checks --watch --interval 45`; aynı anda en çok 2–3 izleme (GitHub istek sınırı uyarısı çıktı).
 - **Makine (8 GB, paylaşımlı):** yerelde yalnız ilgili testler ve tip denetimi; tam test, build ve e2e CI'da. Tarayıcıyı aynı anda
   iki ajan kullanmaz. `~/Downloads/asilpos-worktrees` silinmez. Her önemli adımda DURUM.md'ye saatli satır.
 
@@ -136,8 +147,8 @@ gönderilmedi (Chrome'da Gmail bağlı değil). Oturuma bağlı kurulu görevler
 Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur → CI yeşil → birleştir → yokla → günlük. Boy: S < 1 gün, M 1–3, L daha fazla.
 Ajan CI'ı beklemez, tek rapor verir; CI'ı ana oturum izler.
 
-**Önce:** kasa #291 (iki kasa 0.33.x ile 5 Aralık sabahı gün açınca birleşir, §1 → Tuzla'ya ve Marina'ya ayrı ayrı "Şimdi güncelle") → Marina İKİZ-OTO sonucunu oku,
-notlu satırları ürün ürün düzelt.
+**Önce:** §1'deki sıra (kasa #291 → kasa #292 → kanal 0.33.2 → panel #383) → ST1-6 dilim 6-3 (aşağıda) → Marina İKİZ-OTO
+sonucunu oku, notlu satırları ürün ürün düzelt.
 
 **Panel, hat A** (fiyat, şube, eski adlar):
 
@@ -150,14 +161,12 @@ notlu satırları ürün ürün düzelt.
 
 | İş | Boy | İnceleme | Not |
 | --- | --- | --- | --- |
-| ST1-6 mühür: dilim 2b, sonra 6-3 … 6-6 (6-1, 2a ve dördüncü ön koşul bitti) | L | Evet (stok değeri, kapalı ay) | **2b**: günlük kendiliğinden mühür + "Dönemi mühürle" düğmesi (0.51.0). 2b'den önce kalan tek ön koşul: kasanın `donem` iletisi (kasa 0.33.2, kasa #291 birleşince). Ayrıntı ve 6-3'ün iki açık sorusu `docs/planlar/surekli-stok.md` §18'de. Hepsi 11 Ocak 2027'den önce; 2b tercihen 11 Aralık'tan önce |
+| ST1-6 mühür: 2b (#383, §1), sonra **6-3 "Yeniden mühürle"** (#383'ten sonraki ilk panel işi), sonra 6-4 … 6-6 | L | Evet (stok değeri, kapalı ay) | 2b yayına girdiği sabah hiçbir şey yazılmaz (istisna: Kasım, Dönem kapanışı'ndan kapatılırsa ertesi sabah iki şubenin açılışı donar); açılış 11 Aralık 05:00'te donar. **İlk mühür en erken 1 Ocak 2027** (yönetici Aralık sayımı tamamken "Dönemi mühürle"ye basarsa ya da Aralık'ı Dönem kapanışı'ndan kapatırsa ertesi sabah), kimse dokunmazsa 11 Ocak 2027 sabahı. Bu yüzden **6-3 ilk mühürden önce, 1 Ocak 2027'den önce yayında olmalı**. 6-3'ün iki açık sorusu `docs/planlar/surekli-stok.md` §18'de. #383 birleşince küçük temizlik: DEVAM'ın başındaki eski paragraf + ST1-6 bölümü ve YAPILACAKLAR › Bitenler satırı silinir; `surekli-stok.md`'deki "her PR kendi satırı" cümlesi yeni kurala çevrilir (§2) |
 | ST1-7: asistanın stok araçları (salt okur + onaylı mal girişi) | S–M | Okumada hayır, işlemde evet | AS1 altyapısıyla |
 | AS1-3: asistan işlem dalgası (netleştirme ve doğrulama) | L | Evet | `docs/planlar/asistan-2.md`; AS1-1 ve AS1-2 bitti |
 | PEL-3b: asistana dosya ekleme, yalnız yönetici | S–M | Evet (dosya üçüncü tarafa gider) | |
 
-**Panel, sonra:** L9-b (ölü yollar ve metinler, `docs/planlar/SADELESTIRME.md` §A; ayrıca küçük iş: asistan bilgisinin parça
-sınırını aşan kullanıcı belgeleri (KASA-RAPORU, PARASUT, FOTOGRAF, BILDIRIMLER vb.) şube belgesindeki gibi alt başlıklara
-bölünür, ASILPOS.md bölünmez (MANTIKSIZLAR §1); numarasız "PR" sözcüğü ~15 yerde; plan ve iş kodları ayrı karar (S)) → isteğe bağlı: nakit planının eski Vergi
+**Panel, sonra:** L9-b (ölü yollar ve metinler, `docs/planlar/SADELESTIRME.md` §A) → isteğe bağlı: nakit planının eski Vergi
 ayarlarından okuduğu üç değeri Ayarlar › Personel'e taşımak (para, inceleme evet), ŞUBE-SABİTLE'nin siteye toplu yazımı → L9-d
 büyük dosyaları bölme (`engine.ts`, `schema.ts`; en sona, çakışma çok).
 
@@ -165,16 +174,19 @@ büyük dosyaları bölme (`engine.ts`, `schema.ts`; en sona, çakışma çok).
 (doğrulanmadı) · bağsız yeni ürün iki şubeyle açılınca ikisi de ürünün fiyatını izliyor (kasıt mı, bakılacak) · tarama
 birleştirme testi ara sıra düşüyor (kök neden bilinmiyor); düşerse #379'un tanı çıktısı okunur.
 
-**Kasa:** #291'den sonra 0.33.2 (mühürlü döneme reddedilen stok girişinin okunur metni, `donem` alanı; ST1-6 2b'nin ön koşulu ·
-"Kısmen ödendi" tonu, tasarım turu küçükleri; denetim kaydına "artık uygun" sayısı; kasa
-`docs/KALANLAR.md`'deki "gün sonunda kendisi" cümlesi güncelleme kipine bağlı yazılsın) · `docs/hesap-sozlesmesi.md` iki depoda
-yeni adla (düşük öncelik). **Site ve mobil:** #340 ve lafmobil #52'den sonra şimdilik iş yok.
+**ST1-6 incelemesinden sonraya kalanlar (2b):** kapatan ayın sayımı eksik kalırsa dönem sessizce uzar (kart söyler, bildirim
+yok) · iki şube aynı sabah engellenirse kısa satırlar birlikte 200 karakteri aşar · yazım tamamlanıp yanıt yolda koparsa mühür
+yazılmış ama adım "hata" görünür ve bildirim gitmez (nadir) · sayım okuma ile yazım arasındaki çok kısa anda değişirse mühür
+eski sayımla yazılır (6-1'den beri; 6-3 düzeltir) · boşta süre sınırı depoda testle değil deneyle doğrulandı · canlıdaki dönem
+durumu okunamadı (konsol hesabının panele girişi yok).
 
-**Belge:** YAPILACAKLAR.md ve `docs/planlar/DEVAM.md` sadeleştirmesi (ayrı PR); kasa
-`docs/KALANLAR.md` sadeleştirmesi; KS1 (yeni şube kurulum sihirbazı) tasarım belgesi.
+**Kasa:** #291 ve #292 (§1) · sonra "Kısmen ödendi" tonu ve tasarım turu küçükleri (0.33.2'ye bilerek alınmadı) ·
+`docs/hesap-sozlesmesi.md` iki depoda yeni adla (düşük öncelik). **Site ve mobil:** #340 ve lafmobil #52'den sonra şimdilik iş yok.
+
+**Belge:** kasa `docs/KALANLAR.md` sadeleştirmesi; KS1 (yeni şube kurulum sihirbazı) tasarım belgesi.
 
 **Ana oturumun canlı okumaları (kod değil, salt okur):** 5 Aralık akşamı Tuzla'nın ve Marina'nın gün sonu ayrı ayrı panele
-düştü mü (L12 aşama 1'in ilk canlı gün sonu; Tuzla'nın 0.33.0 ile ilk günü); Marina İKİZ-OTO sonucu (sahip Uzaktan'a girince), notlu satırlar ve KASA-TEMİZ ürün ürün; GEÇİŞ
+düştü mü, iki kasa 0.33.2'yi kurdu mu (ayrı ayrı); Marina İKİZ-OTO sonucu (sahip Uzaktan'a girince), notlu satırlar ve KASA-TEMİZ ürün ürün; GEÇİŞ
 ölçütü (c) ürünsüz POS satırı ≈ 0 (hiç ölçülmedi); Vercel'de `ASILPOS_*` adları var mı (yalnız ad); Hata kaydı "güvenlik politikası
 uygulanabilir" diyor mu (öyleyse sahip `CSP_ENFORCE=1` girer); ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 
@@ -245,8 +257,9 @@ uygulanabilir" diyor mu (öyleyse sahip `CSP_ENFORCE=1` girer); ModPOS ürünler
 | 10 Aralık'tan sonra | Vercel `laffogato` projesinden `PARASUT_USERNAME` ve `PARASUT_PASSWORD` silinir: önce Paraşüt "bağlantıyı sına" yeşil mi; e-Arşiv durmaz; sahibe önce/sonra notu |
 | Aralık ortası (Ocak'tan önce) | L10: 2027 asgari ücret, gelir vergisi tarifesi, PEK sınırları, asgari ücret desteği açıklanınca `ACIKLANAN_2027`'ye |
 | 22–29 Aralık | SK-08 Vercel ve Upstash kullanım kontrolü |
-| 11 Aralık'tan önce (tercihen) | ST1-6 dilim 2b (ilk dönemin açılışı o gün donar) |
-| 11 Ocak 2027'den önce / Aralık sonu sayımından sonra | ST1-6 bütün dilimler / ST1-6b ve ST1-8 |
+| 11 Aralık 05:00 | ST1-6: ilk dönemin açılışı donar (2b tercihen bundan önce yayında) |
+| 1 Ocak 2027'den önce | ST1-6 dilim 6-3 "Yeniden mühürle" (ilk mühür en erken 1 Ocak sabahı) |
+| Aralık sonu sayımından sonra | ST1-6 kalan dilimler; ST1-6b ve ST1-8 |
 | 31 Aralık gecesi – 1 Ocak | Yılbaşı gecesi CI izlenir (ay ve yıl sınırı testleri, 00:00–05:00) |
 | İlk kurumsal sipariş | EF1: faturanın panelde e-Fatura görünmesi yoklanır (deneme faturası kesilmez) |
 | Marina panelde 1–2 gün sorunsuz | GEÇİŞ Tuzla |
@@ -264,6 +277,7 @@ uygulanabilir" diyor mu (öyleyse sahip `CSP_ENFORCE=1` girer); ModPOS ürünler
 | Dışarıya satış modeli | A: bağımsız işletmeye ayrı panel ve veritabanı (sitesiz); B: franchise L'Affogato panelinde şube. Sitesiz şubede açık/kapalı = kasanın günü |
 | Sürekli stok (ST1) | Kasım ay sonu sayımından başlar; öncesi değişmez; Gelir-gider mal maliyeti değişmez |
 | Stok mührü (5 Ara, sahip adına; itirazın varsa söyle) | Mühürlü döneme tarihli yazım reddedilir. Ret metni: "o dönemin sayımı o günkü hareketi zaten içerir, yeniden girmeyin; hareket sayımdan sonra olduysa bugünün tarihiyle girin"; transfer ve iptal için ayrı metin. Kasaya ret 400 `field: "donem"` ile döner (kasadaki okunur metin kasa 0.33.2'de). Gönderen alıcıdan sonra mühürlenirse çıkışını alıcının saklı girişine sabitler, farkı ayrı "transfer değerleme farkı" satırına yazar; alıcı her zaman kendi kesimiyle okur (MANTIKSIZLAR §2). Stok farkı raporu sayım farkını ve değerleme farkını ayrı gösterir |
+| Mühürleme işleyişi (5 Ara, sahip adına; itirazın varsa söyle) | Günlük iş bir sabahta şube başına en çok bir dönem mühürler (birikmiş dönem sonraki sabahlara). Mühür üç nedenle bekler: sayım kesinleşmedi (olağan, sessiz); geçici (yarış ya da kilit; not, ertesi sabah yeniden); engel (maliyeti okunamayan gelen transfer; kendiliğinden çözülmez). Engel günlük işi "kısmen" yapar, yöneticiye zilde ve sabah e-postasında ne yapılacağını söyleyen kısa satır gider; engel varken kart ve pencere "kendiliğinden mühürlenir" demez, düğme kapalıdır. Kendiliğinden açılış dondurma ve mühür yöneticilere telefon bildirimi ve Son gönderimler kaydı düşer (zilde görünmez; elle mühür bildirim göndermez). Düğme ekrandaki dönemi ve ayı gönderir, uyuşmazsa yazılmaz. Onay penceresi dönemde bekleyen giriş, satış ve gelmeyen gün sonu sayılarını söyler; "Ayı kapat" penceresi ertesi sabah stok açılışının/döneminin kesinleşeceğini söyler |
 | Asistan (EL1) | Ses kanalına yalnız izin listesi gider (tedarikçi faturaları ve kira/fatura/abonelik/sigorta hatırlatıcıları ad ve tutarla, gerisi sayı); fiyat yalnız öneri (Onaylar'a); yazı dökümü 90 gün, ses saklanmaz, görüşme 10 dk, 100 USD uyarısı. İçgörüler (AI1) ElevenLabs kullanmaz |
 | Panelde girilen şube fiyatı ezilmez | Site aynası elle girilmiş yürürlükteki şube fiyatını hiçbir yolda ezmez |
 | Diğer | GERİ1 önceki sürüme dönüş kasadan ve Uzaktan'dan; sitenin e-Arşiv OAuth geçişi (O2) iptal (PT1); mobil paket tavanı yükseltilmez; Marina'nın ModPOS geçmişi aktarılmadı (MP4); şube başına elle Açık/Kapalı (site #324) |
