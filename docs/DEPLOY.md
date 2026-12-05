@@ -688,27 +688,26 @@ DATABASE_URL="<neon bağlantı adresi>" npm run db:reset -- --onay=<sunucu adı>
   ya da hammaddeye bağlı kalır, gerisi yalnız adıyla). Sonraki eşitleme
   Paraşüt faturalarını baştan alır: son 30 günün faturaları "ödenmedi", daha eskileri Paraşüt'teki durumuyla gelir.
 
-## 8. Plan ve günlükler (Vercel Hobby)
+## 8. Plan ve günlükler (Vercel Pro)
 
-Panel Vercel'in ücretsiz **Hobby** planında çalışıyor (26 Eki 2026 denetimi, E-67). Planın panele dokunan sınırları:
+Ekip Vercel'in ücretli **Pro** planında (5 Aralık 2026'da Vercel'in faturalama kaydından okundu; 26 Ekim 2026 denetiminde
+(E-67) plan Hobby'ydi, ticari kullanım şartı sorunu Pro ile kalktı). Aşağıdaki sınırlar Hobby döneminde yazıldı ve panel
+bunlara göre kuruldu; Pro'da hangisinin gevşediği tek tek doğrulanmadı. Panelin davranışı plana bağlı değil: sınır
+gevşese de aynı çalışır.
 
-- **Kullanım şartı.** Hobby, Vercel'in adil kullanım kurallarında kişisel ve ticari olmayan kullanım içindir; bu panel
-  bir kafenin ticari arka ofisi. Vercel şartı uygularsa proje durdurulabilir: panel ve günlük işler (Paraşüt
-  eşitlemesi, sabah e-postası) çalışmaz, veri Neon'da kalır. **Öneri: Pro plan.** Karar sahibindir (açık soru,
-  `docs/planlar/KALAN-ISLER.md` › sahibe sorular, 10); karar verilene kadar plan Hobby kalır, risk bu notla bilinir.
 - **Çalışma günlüğü bir saat.** Vercel › Logs (sunucunun `console.error` / `console.warn` satırları dahil) Hobby'de
-  yalnız son bir saati tutar; daha eskisi istenince Vercel "Hobby retains 1 hour" der. "Dün akşam kasa raporu
-  kaydedilmedi" gibi bir sorunun satırı ertesi gün yoktur: sorun bildirilince günlüğe hemen bakın. Uzun ömürlü olanlar:
+  yalnız son bir saati tutuyordu (Vercel "Hobby retains 1 hour" diyordu; Pro'daki süre doğrulanmadı). "Dün akşam kasa raporu
+  kaydedilmedi" gibi bir sorunun satırı ertesi gün olmayabilir: sorun bildirilince günlüğe hemen bakın. Uzun ömürlü olanlar:
   - Vercel › Observability'deki hata kümeleri (son 7 gün; aynı hatanın sayısı, ilk ve son görülüşü, yolu);
   - panelin kendi kayıtları: **Ayarlar › Hata kaydı** (sunucu, işlem, tarayıcı hataları ve CSP raporları, 30 gün;
     [HATA-KAYDI.md](HATA-KAYDI.md)), Ayarlar › Günlük işler (her cron çalışması ve adımları), işlem geçmişi, Paraşüt
     eşitleme geçmişi, AsilPOS ve site bağlantılarının durumu.
-- **Log drain yok.** Günlükleri dışarıya (bir günlük servisine) akıtmak Hobby'de yok; Pro'da açılır.
+- **Log drain kurulu değil.** Günlükleri dışarıya (bir günlük servisine) akıtmak Hobby'de yoktu; Pro'da açılabilir, kurulmadı.
 - **Hata kancası var (27 Kasım 2026).** `src/instrumentation.ts` (Next'in `onRequestError` kancası), `attempt()`'in
   beklenmeyen hataları, tarayıcı hataları (`/api/hata`) ve CSP raporları panelin veritabanına (`error_log`) yazılır:
   kişisel veri taşımayan satır (hatanın adı, temizlenmiş iletisi, yığının ilk satırları, Next'in hata kodu, yol; istek
   gövdesi, çerez, başlık ve sorgu dizgesi yok), aynı hata tek satırda sayısıyla, 30 gün. Sunucudaki hata yöneticilere
-  günde en çok bir e-posta gönderir. Pro'ya geçilmezse günlüklerin tek kalıcı kaydı budur ([HATA-KAYDI.md](HATA-KAYDI.md)).
+  günde en çok bir e-posta gönderir. Log drain kurulmadıkça günlüklerin tek kalıcı kaydı budur ([HATA-KAYDI.md](HATA-KAYDI.md)).
 - **Cron günde bir ve saat esnek.** Hobby'de her cron günde en çok bir kez ve planlanan saatin içinde herhangi bir
   dakikada çalışır: `/api/cron/parasut` 07:00–08:00, `/api/cron/gunluk` 08:00–09:00 (Türkiye; § 4). Panel buna göre
   yazıldı: "çalışmadı" uyarısı pencerenin sonundan 30 dakika sonra (`src/lib/job-health.ts` › `GRACE_MIN`), sabah işi
