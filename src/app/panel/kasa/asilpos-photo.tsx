@@ -17,8 +17,8 @@ import { attachAsilposDayPhoto, setAsilposBankPos } from "@/server/actions/cash-
  * AsilPOS gününün gün sonu fotoğrafı (sahibin isteği, 24 Kasım 2026; docs/ASILPOS.md › Gün sonu otomasyonu): kasa raporu
  * AsilPOS'tan ve Pavo'dan kendiliğinden yazıldı, personelin tek işi Pavo'nun gün sonu fişinin (istenince basılan detaylı Z;
  * ayrı mali Z basan cihazda yazarkasa Z'sinin de) fotoğrafı. Fotoğraf hiçbir rakamı yazmaz (kayıt, sürüm, onay yok): rapora bağlanır, okunuşu
- * AsilPOS'un rakamlarıyla karşılaştırılır. Personel yalnız "Fotoğraf alındı" ya da "yeniden çekin" görür; fark ve "Banka
- * POS'a yaz" yalnız yöneticinin (`admin`).
+ * AsilPOS'un rakamlarıyla karşılaştırılır. Personel yalnız "Fotoğraf alındı" ya da "yeniden çekin" görür; fark rakam
+ * gören rolün (`admin`: yönetici ve müdür), "Banka POS'a yaz" yalnız yöneticinin (`admin.canWrite`; sunucu `requireAdmin`).
  */
 export function AsilposPhotoCard({
   date,
@@ -33,8 +33,11 @@ export function AsilposPhotoCard({
   state: { need: AsilposPhotoNeed; attached: number; pending: number; line: string; done: boolean; auto: boolean };
   storage: boolean;
   reading: ReadingState;
-  /** Yalnız yönetici: fotoğraf ↔ AsilPOS karşılaştırması ve raporun Banka POS'u */
-  admin?: { check: AsilposPhotoCheck | null; bankPos: number | null } | null;
+  /**
+   * Rakam gören rol (yönetici, müdür): fotoğraf ↔ AsilPOS karşılaştırması ve raporun Banka POS'u. `canWrite`: "Banka POS'a
+   * yaz" düğmesi, yalnız yönetici (sayfa `isAdmin` ile verir; sunucu eylemi `requireAdmin`)
+   */
+  admin?: { check: AsilposPhotoCheck | null; bankPos: number | null; canWrite: boolean } | null;
 }) {
   const up = usePhotoUpload();
   const [pending, start] = useActionTransition();
@@ -90,14 +93,17 @@ export function AsilposPhotoCard({
         ) : !storage ? (
           <p className="text-[13px] text-ink-mute">Fotoğraf deposu bu ortamda kapalı.</p>
         ) : null}
-        {admin ? <AdminCheck check={check} bankPos={admin.bankPos} onWrite={writeBank} busy={pending} /> : null}
+        {admin ? <AdminCheck check={check} bankPos={admin.bankPos} onWrite={admin.canWrite ? writeBank : null} busy={pending} /> : null}
       </div>
     </Card>
   );
 }
 
-/** Yöneticinin fiş ↔ AsilPOS satırları (düz Türkçe: "Fiş AsilPOS'la aynı"); Banka POS boşken okunan toplam ve "Banka POS'a yaz" */
-function AdminCheck({ check, bankPos, onWrite, busy }: { check: AsilposPhotoCheck | null; bankPos: number | null; onWrite: (amount: number) => void; busy: boolean }) {
+/**
+ * Rakam gören rolün fiş ↔ AsilPOS satırları (düz Türkçe: "Fiş AsilPOS'la aynı"); Banka POS boşken okunan toplam ve (yalnız
+ * yöneticide, `onWrite`) "Banka POS'a yaz"
+ */
+function AdminCheck({ check, bankPos, onWrite, busy }: { check: AsilposPhotoCheck | null; bankPos: number | null; onWrite: ((amount: number) => void) | null; busy: boolean }) {
   if (!check) return <p className="text-[13px] text-ink-mute">Fiş fotoğrafı yok.</p>;
   const head =
     check.state === "uyumlu"
@@ -128,9 +134,11 @@ function AdminCheck({ check, bankPos, onWrite, busy }: { check: AsilposPhotoChec
       {bankPos === null && check.readBankPos !== null ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-ink">Fotoğrafta {money(check.readBankPos)}</span>
-          <Button size="sm" variant="secondary" onClick={() => onWrite(check.readBankPos!)} disabled={busy}>
-            Banka POS&apos;a yaz
-          </Button>
+          {onWrite ? (
+            <Button size="sm" variant="secondary" onClick={() => onWrite(check.readBankPos!)} disabled={busy}>
+              Banka POS&apos;a yaz
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </section>

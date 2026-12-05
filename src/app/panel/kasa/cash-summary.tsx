@@ -70,6 +70,11 @@ export interface OkcAdminView {
   outside: number | null;
   /** Kümülatif okundu ama saklanmadı ya da temizlendi (metin) */
   note: string | null;
+  /**
+   * "Kümülatifi temizle" düğmesi: yalnız yönetici (sunucu eylemi `requireAdmin`; sayfa `isAdmin` ile verir). Müdür
+   * kümülatifi okur (kasa.rakam), temizleyemez
+   */
+  canClear: boolean;
 }
 
 /** Kasa farkının rengi: eksik kırmızı, fazla turuncu, tutuyor yeşil */
@@ -325,7 +330,7 @@ function OkcBreakdown({
   );
 }
 
-/** Yönetici: cihazın kümülatif sayacı (yalnız inandırıcıysa saklıdır, §6.1) ve temizleme; yazarkasa dışı tahsilat */
+/** Rakam gören rol: cihazın kümülatif sayacı (yalnız inandırıcıysa saklıdır, §6.1) ve yazarkasa dışı tahsilat; temizleme yalnız yöneticide */
 function OkcCumulative({ view }: { view: OkcAdminView }) {
   const [confirm, setConfirm] = useState(false);
   const [pending, start] = useActionTransition();
@@ -351,15 +356,17 @@ function OkcCumulative({ view }: { view: OkcAdminView }) {
               </>
             ) : null}
           </span>
-          <Button size="xs" variant="ghost" onClick={() => setConfirm(true)} disabled={pending}>
-            <Eraser size={13} aria-hidden="true" /> Kümülatifi temizle
-          </Button>
+          {view.canClear ? (
+            <Button size="xs" variant="ghost" onClick={() => setConfirm(true)} disabled={pending}>
+              <Eraser size={13} aria-hidden="true" /> Kümülatifi temizle
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {view.note ? <p className="text-ink-mute">{view.note}</p> : null}
       {view.outside !== null ? <p className="text-ink-soft">Z&apos;de toplam dışında {money(view.outside)} tahsilat var (faturalı satış, bilgi fişi…); toplama eklenmedi.</p> : null}
       <ConfirmDialog
-        open={confirm}
+        open={confirm && view.canClear}
         onClose={() => setConfirm(false)}
         onConfirm={clear}
         pending={pending}
