@@ -911,8 +911,8 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
         [
           "stock_ledger_moves_muhurlu_ekleme",
           "stock_ledger_moves_yalniz_ekleme",
-          "stock_ledger_periods_eklendi",
           "stock_ledger_periods_ileri",
+          "stock_ledger_periods_islem",
           "stock_ledger_periods_muhur",
           "stock_ledger_reseals_islem",
           "stock_ledger_reseals_yalniz_ekleme",
