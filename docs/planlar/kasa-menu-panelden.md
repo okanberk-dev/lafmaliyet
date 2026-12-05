@@ -932,8 +932,8 @@ Uygulama (`RiosenBeq/lafmobil`) S6'dan sonra ayrı iştir (§9.2); mağaza onay�
   dışarıda bırakılanları sayar); satır eklenmez; yedek testleri (`tests/yedek*.test.ts`) yeni tablolarla yeşil kalmalı.
 - Testler: `tests/satis-kalemi.test.ts` (saf), `tests/satis-kalemi-db.test.ts` (göç ve geri doldurma tohum veriyle;
   bağlı M ve L tek kalem; `Tek` + `M` aynı adda; bağsız kalem şubesiz), `tests/sube-ayrimi-kolonlar.test.ts` güncellenir.
-- Belgeler: `docs/FIYATLAR.md` › Veri, `docs/SUBE.md`, `YAPILACAKLAR.md`, `docs/planlar/DEVAM.md`; `npm run
-  asistan:bilgi`.
+- Belgeler: `docs/FIYATLAR.md` › Veri, `docs/SUBE.md`; `YAPILACAKLAR.md` ve `docs/planlar/DEVAM.md` yalnız açık
+  işi tutar (iş ana dala girince satırı silinir); `npm run asistan:bilgi`.
 - Değişmeyen: hiçbir ekran, hiçbir uç. Göç önce `lm_yedek_prova`'da.
 
 **K1, kasa: `site_menu_id` sütunu (davranış aynı).**

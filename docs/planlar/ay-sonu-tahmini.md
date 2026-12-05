@@ -858,8 +858,8 @@ girilir" kategori.
 
 ## 16. Uygulama adımları (küçük PR'lar, sırayla)
 
-Her biri ayrı dal ve PR; kod içeren PR gün sonu saatlerinde (22:00–03:00) birleşmez; her PR'da YAPILACAKLAR.md,
-docs/planlar/DEVAM.md ve `npm run asistan:bilgi`.
+Her biri ayrı dal ve PR; kod içeren PR gün sonu saatlerinde (22:00–03:00) birleşmez; açık iş YAPILACAKLAR.md ›
+Açık işler'de tek satır (teknik notu docs/planlar/DEVAM.md'de), ana dala girince silinir; `npm run asistan:bilgi`.
 
 1. **PR-1 · Motor ve saf modül** (dal `ay-sonu-motor`). `pnlMonth(…, { monthEnd })`, `Dataset`'in üç alanı ve
    `readDataset`, `src/lib/calc/ay-sonu.ts` ve `ay-sonu-text.ts`, testler §15.1 ve §15.2. Arayüz değişmez.

@@ -21,7 +21,10 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Gece tek satırlık bir not için üçüncü bir belge PR'ı açmak | Her belge PR'ı CI ve birleştirme bekletir; bilgi bir sonraki belge PR'ına sığar | Not günlüğe (DURUM.md) yazıldı, 5 Aralık sabahı belge PR'ında toplu işlendi | 5 Ara 2026 |
 | Veritabanı testlerinin yerel sonucuna güvenmek | Yerel deneme veritabanı geride (121 göçün 114'ü); sonuç yanıltıcı | İnceleme taze geçici veritabanıyla ya da CI'da yapılır | 5 Ara 2026 |
 | Kararsız tarama birleştirme testine yeniden deneme eklemek | Kök neden bilinmiyor (CI'da 400 koşuda 2 düşüş, ikisi de Node 24'te; yerelde üretilemedi); yeniden deneme gerçek bir hatayı da gizler | Yalnız düşüşte tanı çıktısı eklendi (#379) | 5 Ara 2026 |
-| ASILPOS.md'yi asistan bilgisi için alt başlıklara bölmek (76 parça sınırı aşıyor) | Teknik sözleşme belgesi; kullanıcı sorusuna yanıt değil, bölmek yalnız belgeyi bozar | Bölünmez; kullanıcı belgeleri bölünür (KALANLAR §4) | 5 Ara 2026 |
+| ASILPOS.md'yi asistan bilgisi için alt başlıklara bölmek (76 parça sınırı aşıyor) | Teknik sözleşme belgesi; kullanıcı sorusuna yanıt değil, bölmek yalnız belgeyi bozar | Bölünmez; kullanıcı belgeleri alt başlıklara bölündü (#384) | 5 Ara 2026 |
+| Stok mührü 2b'yi kasa 0.33.2 iki şubede **kurulduktan** sonra birleştirmek | Kasa güncellemeyi yalnız gün kapalıyken kurar: kurulum bu geceye, 2b yarına kalırdı. Koşulun koruduğu bir şey yok: canlıda açılış sayımı Kasım, kapatan sayım Aralık; Aralık bitmeden (1 Ocak 2027) ne düğme ne günlük iş mühürleyebilir, arada kasaya `donem` reddi dönemez | Kasa 0.33.2 ana dala ve güncelleme kanalına girince 2b birleşir; iki kasa "Otomatik", gece kendisi kurar; kurulum akşam/yarın Konsol'dan doğrulanır | 5 Ara 2026 |
+| Kasa #292'ye ve #383'ün son küçük turuna (metin, bildirim kaydının bayrağı, mühür durumunun yalnız isteyene hesaplanması) ayrı bağımsız inceleme | Kural "canlı veriye, paraya dokunan her iş bağımsız incelemeden geçer" diyor ama #292'nin kod farkı üç satır (yanıt alanına bir dal, denetim kaydına bir sayı, bir metin), kuyruk davranışı aynı ve yeni uçtan uca testle kanıtlı; #383 iki bağımsız incelemeden geçmişti | İkisinde de farkın tamamını ana oturum okudu; üçüncü inceleme yapılmadı | 5 Ara 2026 |
+| Kasa 0.33.2'ye "Kısmen ödendi" tonunu ve tasarım turu küçüklerini almak | PR dar kalsın, stok mührünün ön koşulu hızlı girsin | Bilerek alınmadı; kasa kuyruğunda kalır (KALANLAR §4) | 5 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 
@@ -35,7 +38,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Eski adları kaldıracak iş (L12) "en erken 4 Aralık" tarihine bağlıydı; asıl ön koşul kasaların sürümüydü | İş ikiye bölündü: birinci aşama şimdi, ikinci aşama iki kasa da yeni sürüme geçince | 4 Ara 2026 |
 | Muhasebeciye ait işler ve sorular listede duruyordu; erişim kaldırılmıştı | Silindi; kesinti sorusu sahibe taşındı, asistana dosya ekleme yalnız yöneticiye | 4 Ara 2026 |
 | Listede tanımı hiçbir yerde olmayan iş kodları vardı | Listeden çıkarıldı | 4 Ara 2026 |
-| Aynı işi dört ayrı defter tutuyordu | KALANLAR.md tek kalan-iş defteri oldu; öbürlerinin sadeleştirilmesi sırada | 4 Ara 2026 |
+| Aynı işi dört ayrı defter tutuyordu | KALANLAR.md tek kalan-iş defteri oldu; YAPILACAKLAR.md ve DEVAM.md yalnız açık işi tutar (#385); kasa `docs/KALANLAR.md` sırada | 4 Ara 2026 |
 | Durum e-postası kuralı Chrome bağlı değilken uygulanamıyordu | Kural kaldı; Chrome bağlı değilse e-posta atlanır ve günlüğe yazılır | 4 Ara 2026 |
 | Kasa #291'in ilk düzeltmesi kapalı düğmenin nedenine "önce onayı geri çekin" yazıyordu; eski kasada onay geri çekilince düğme yine açılmıyor, üstelik bu geceki otomatik uygulama iptal oluyordu | Metin değişti: onay beklerken yapılacak bir şey yok, kasa gün kapanınca kendisi uygular | 4 Ara 2026 |
 | Elle uygulamada ekranda görülen satır sayısı ile kasanın yazdığı küme ayrışabiliyordu | Komut artık görülen satırların kimliklerini taşıyor; kasa yalnız onları ve o an hâlâ uygun olanları yazıyor | 4 Ara 2026 |
@@ -53,7 +56,6 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 
 | Ne | Neden şüpheli | Öneri |
 | --- | --- | --- |
-| Her PR'ın YAPILACAKLAR.md ve DEVAM.md'ye de satır eklemesi | Aynı bilgi dört yerde tutuluyor, üst üste PR'larda çakışma çıkarıyor; kuralın kimden geldiği belli değil | PR'da yalnız sürüm notu ve ilgili belge; YAPILACAKLAR ve DEVAM arşive. Şimdilik kural sürüyor |
 | Sürüm kuralı: `src/` değişen ama kullanıcının göreceği hiçbir şey değişmeyen PR | #373, #376 ve #380 sürüm artırmadı (CI uyarısı zorunlu değil); #374 planı "sürüm artar" dediği için 0.50.2 aldı | AGENTS.md'deki kurala "ekranda ya da davranışta değişiklik yoksa artmaz" cümlesi (sahibin kararı) |
 | Vercel planı | Bir belge "ücretsiz plan, karar bekliyor", öbürü "ücretli plan" diyor | Ana oturum plan adına bakar, tek satır kalır |
 | Sitedeki e-Arşiv belgesinde muhasebeciye yöneltilmiş sorular | Muhasebeci erişimi kalktı ama bu sorular gerçek muhasebeciyle ilgili | Sahip isterse silinir; şimdilik kaldı |
