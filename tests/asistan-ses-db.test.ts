@@ -251,7 +251,6 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
 
   test("sızıntılar: önceki turların kalemleri, kasa raporu notu ve kasa çıkışı asistan kanalında görünmez; MCP ve panel asistanı aynen", async () => {
     await ayar(true);
-    const soon = addDays(today, 2);
     const KIRAZLI = "kirazli";
     await db.insert(s.branches).values({ ...DEFAULT_BRANCHES[1], id: KIRAZLI, name: "Kirazlı", sortOrder: 9 });
     const personeller = await db
@@ -290,19 +289,22 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
       .insert(s.suppliers)
       .values(["Avansas", "Ali Yıldız", "Süt Çiftliği"].map((name) => ({ name, key: supplierMatchKey(name) })))
       .returning({ id: s.suppliers.id, name: s.suppliers.name });
+    // Faturaların ve faturasız borcun vadesi de takvim günü: MCP'nin "bu hafta"sı (odemeler, aralik: "hafta") takvim gününden
+    // o haftanın pazarına kadardır. Haftanın her günü ve gece 00:00–05:00 arası da içinde kalan tek vade budur (kasa günü + 2
+    // cumartesi 05:00'ten pazar gece yarısına kadar gelecek haftaya düşüyordu)
     const faturalar = await db
       .insert(s.invoices)
       .values(
         [
           { supplier: "Avansas", payable: 1_111 },
           { supplier: "Ali Yıldız", payable: 17_171 },
-        ].map((f) => ({ ...f, source: "parasut" as const, amount: f.payable, date: today, dueDate: soon, category: "Mal alışı", unpaid: true })),
+        ].map((f) => ({ ...f, source: "parasut" as const, amount: f.payable, date: today, dueDate: takvim, category: "Mal alışı", unpaid: true })),
       )
       .returning({ id: s.invoices.id });
     const sut = kartlar.find((k) => k.name === "Süt Çiftliği")!;
     const [borc] = await db
       .insert(s.supplierEntries)
-      .values({ supplierId: sut.id, kind: "borc", date: today, dueDate: soon, amount: 4_321, description: "Kasım maaşı", costMode: "devir", createdByName: "Test" })
+      .values({ supplierId: sut.id, kind: "borc", date: today, dueDate: takvim, amount: 4_321, description: "Kasım maaşı", costMode: "devir", createdByName: "Test" })
       .returning({ id: s.supplierEntries.id });
     const [kisisel] = await db
       .insert(s.userReminders)
