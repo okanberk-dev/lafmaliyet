@@ -11,11 +11,12 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 16 işlem aracı: `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 17 işlem aracı: `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
-`harcama_ekle`, `zayi_ikram_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`. Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4) ve
+`harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`. Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
-`bugun_ozeti`, `bekleyen_isler`, `stok_tahmini`.
+`bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
+`stok_donemi`, `stok_hareketleri`.
 
 Doğrulanan dayanaklar:
 - **Next sürümü ve refresh():** Next 16.4.6. `refresh()` Route Handler'da ya da Server Action dışında hata fırlatıyor
@@ -355,6 +356,7 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
 | `zayi_ikram_ekle` (**var**) | waste.ts:addWasteEntry | clientKey=opId. Şube `withBranchScope(fiziksel şube)` ile verilir. | **Şube, gün, tür (zayi ya da ikram), ürün veya hammadde, miktar ve birim, neden** | Zayi › kayıt › Sil (kullanıcı) | Zayi maliyeti, Marina tahmini stoğu. AsilPOS gününde ikram reddedilebilir (refuseAsilposIkram); ret metni aktarılır. |
+| `mal_girisi_ekle` (**var**) | stok-girisi.ts:addStockEntries | ST1-7. [1] tek malzeme, tür yalnız `giris`, tutar yok (`amount: null`: son alış fiyatıyla değerlenir), faturaya bağlama yok, clientKey=opId. Birim formun önerdikleri (`entryUnits`). Önizleme eylemin reddedeceği güne kart açmaz, eylemin sorduğu işlevlerle: gün kuralı `entryDayIssue` (ileri gün, 62 günden eski) ve dönem `periodsIssue` (mühürlü dönem, açık dönemin başından önce; salt okur modül `src/server/stok-girisi-denetim.ts`); yanlış birimde birimleri sayar; onayda eylem yetkiyi, günü, açık dönemin başını ve mührü kilidin içinde yeniden denetler. Kayıt `source = 'asistan'`. | **Şube, gün, malzeme, miktar ve birim, tedarikçi; "tutar girilmez"; faturalı şubede "faturası gelen malı yazmayın" uyarısı** | Mal girişi › Son kayıtlar › kayıt › İptal (yönetici, nedenle; ekran) | Şubenin Eldeki stok'u ve FIFO değeri. Gelir-gider ve mal maliyeti değişmez. |
 | `sayim_miktari` (henüz yok) | stock.ts:saveStockCounts | (month, [1] {ingredientId, qty ≥ 0, base=önizlemedeki miktar}, branchId açıkça). qty=null yasak. | Şube, ay, kalem, eski → yeni miktar ve sayım birimi | Eski miktarla aynı eylem (ilk sayım ancak silinerek geri alınır, kullanıcı yapar) | Yok |
 | `kritik_stok_esigi` (henüz yok) | stock-estimate.ts:saveStockThreshold | Boş değer yasak | Kalem, eşik eski → yeni ve birimi | Eski değerle aynı eylem | Yok |
 | `faturanin_geldigi_sube` (henüz yok) | stock-estimate.ts:setStockReceipt | branchId ≠ null | Fatura (tedarikçi, tarih), şube eski → yeni | Önceki şubeyle aynı eylem | Tahmini stok |
@@ -441,6 +443,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Online sipariş aşaması, masa çağrısı (advanceSiteOrder, ackTableCall) | Müşteriye dönük ve geri alınamaz. Yanlış siparişe dokunma riski var. | /panel/siparisler | Sipariş kartı › aşama düğmesi; Masa çağrıları › Gördüm. |
 | Karaoke rezervasyonu ve köşk bloğu (addDeskKaraoke, removeDeskKaraoke), karaoke silme isteği kararı | Halka açık site takvimine yazar, misafirin kişisel verisi, misafire e-posta gider, zaman aşımında çift kayıt riski. | /panel/karaoke; /panel/onaylar › Karaoke | Karaoke › Elle ekle › bilgileri girin. |
 | Şubeler arası stok transferi, şubenin stok kipi (addStockTransfer, saveStockLedgerKip; ST1-4c, 4 Aralık 2026) | Transfer iki şubenin stok defterini birden değiştirir (her satır iki kayıt; iptali iki şubedeki satırı birlikte kapatır); kip şubenin eksi stok uyarısının dilini ve mal girişi formunun "faturalı mal" uyarısını değiştirir. | /panel/sayim/mal-girisi; /panel/subeler/[id] | Mal girişi › tür Transfer › giren şube › satırlar › Kaydet. Şubeler › şube › Stok kipi › Faturalı / Faturasız / Varsayılan. |
+| Tutarlı mal girişi, düzeltme, birden çok malzeme, stok kaydı iptali (voidStockEntry; ST1-7, 5 Aralık 2026) | Tutar FIFO değerini, düzeltme eldeki miktarı değiştirir; iptal nedenle yapılır, mühürlü dönemde yapılamaz. Asistanın kartı yalnız tek malzemenin tutarsız girişini yazar (`mal_girisi_ekle`). | /panel/sayim/mal-girisi | Mal girişi › tür › gün › satırlar › Kaydet. Son kayıtlar › kayıt › İptal › neden (yönetici). |
 | Stok "Listede olmayanlar" (saveStockExtras), karaoke geçmişini al | Bütün listeyi yazar ve silme içerir; toplu içe aktarma. | /panel/sayim; /panel/karaoke/doluluk | Sayım › Listede olmayanlar › Kaydet. |
 | Sabah e-postasını şimdi gönder (runDigestNow) | Birden çok alıcıya, geri alınamaz. | /panel/hatirlaticilar › E-posta bildirimleri | Şimdi gönder. |
 | Bu cihazın bildirim konuları (setPushTopics) | Cihaza özgü, endpoint tarayıcıda. | /panel/hatirlaticilarim › cihaz bildirim kartı | Anahtarları açın ya da kapatın. |
@@ -542,6 +545,24 @@ Panelde bu araçlar çerez yüzünden **seçili şubeye göre** okur; MCP'de "T�
 | `cash-report.ts`: cashReportWhatsapp | Günün WhatsApp metni (withBranchScope ile) |
 | `notifications.ts`: loadPanelNotifications | bekleyen_isler |
 | `karaoke.ts`: syncKaraokeNow | Kopya tazeleme. Log yazmaz, uyarlayıcı "Asistan: karaoke eşitlendi" yazar. Kart istemez, ama `refresh()` çağırdığı için **Server Action içinde** çalışmalı (sohbet rotasında değil). |
+
+### 5.4 Sürekli stok defterinin okuma araçları (var; ST1-7, 5 Aralık 2026)
+
+Saf araçlar `src/server/ai/assistant/stok-tools.ts`, okuyucular `src/server/assistant-reads/index.ts`
+(`stockAccess`, `ledger`, `recentEntries`). Veri sayfaların **aynı** okuyucusundan gelir (Eldeki stok: `loadLedgerView`;
+Mal girişi: `loadRecentEntries`); araçta yeni hesap yok, yalnız alan seçimi. Kim neyi görür sayfaların da sorduğu tek
+işlevden (`stockLedgerAudience`, `staffAlertRows`: `src/lib/stok-defteri/gorunum.ts`) ve oturumdaki gerçek rolden.
+
+| Araç | Ne verir | Kim | Not |
+|---|---|---|---|
+| stok_durumu (var) | Yönetici: dönem, malzeme sayısı, toplam değer (KDV hariç, FIFO), biten / azalan sayısı ve ilk 20'si (eldeki ve asgari), bekleyen giriş ve satış sayısı; `malzeme` ile tek kalem, `hepsi` ile en çok 60 satır (eldeki, değer, durum, asgari, dönemde başlangıç / giren / düşen, son hareket). Müdür ve personel: yalnız biten ve azalan malzemenin adı ve durumu. | Herkes (kendi düzeyinde) | Varsayılan yalnız azalanlar ve özet (modele gereğinden fazlası gitmez). Defter açık değilse "açık değil" ve başlatmanın engeli. |
+| stok_donemi (var) | Dönem (açık / durduruldu / mühürlü), dönemi kapatacak sayım, kesinleşme günü, mührü bekleten engel, mühürlenecek dönemde bekleyenler, son mühürlü dönem (elle mi kendiliğinden mi), son tam sayım ve eksik sayım | Yalnız yönetici | Okuyucuyu `seal: true` ile çağırır (Eldeki stok'un yönetici sayfası gibi). Mühürleyenin adı gönderilmez. Mühürlemez (§ 4 sealStockLedger). |
+| stok_hareketleri (var) | Mal girişi ekranının Son kayıtlar listesi: gün, tür (mal girişi, düzeltme, transfer giriş / çıkış), malzeme, miktar ve birim, tedarikçi, iptal edildi mi | Herkes; tutar, transferin karşı şubesi ve bağlı fatura yalnız yönetici | Kayıt notu, iptal nedeni ve kişi adları gönderilmez. En çok 40 satır. |
+
+Şube kuralı: her yanıt **tek şubenin**, Tuzla ve Marina birleştirilmez. Müdür ve personel yalnız kendi şubesi (kilit;
+kilitsiz personelde ekranda seçili şube); başka şube adı verirse ret. Yönetici `sube` ya da ekrandaki şube; "Tümü" ya da
+online kanal seçiliyse şube sorulur. Panel asistanının ucu bugün yalnız yöneticiye açık (§ 1.1); müdür ve personel
+kuralları araçta yine uygulanır ve sınanır (`tests/asistan-stok.test.ts`), uç açıldığında ayrı bir yol gerekmez.
 
 ---
 

@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.53.0 (5 Aralık 2026)
+
+**Panel asistanına stok sorulabilir, faturasız gelen mal kartla yazılır**
+- Asistana "Stok ne durumda?", "Marina'da sütten ne kadar kaldı?", "Stok dönemi ne zaman kapanır?" ya da "Son mal girişleri neler?" diye sorabilirsiniz. Yanıt Eldeki stok ve Mal girişi ekranlarındaki rakamların aynısıdır ve her zaman tek şubenindir; Tuzla ile Marina karışmaz, "Tümü" seçiliyse asistan hangi şubeyi sorduğunuzu sorar. Panel asistanı şimdilik yalnız yöneticiye açık; ileride müdür ve personele açıldığında Eldeki stok ekranındaki gibi yalnız biten ve azalan malzemenin adını görecekler, miktar ve tutar görmeyecekler.
+- Yönetici "Marina'ya 2 kg espresso geldi" derse asistan bir onay kartı hazırlar; Onayla'ya basmadan hiçbir şey yazılmaz. Kart tek malzeme içindir, tutar girilmez ve kapanmış stok dönemine yazılmaz; kayıt Mal girişi ekranının Son kayıtlar listesinde görünür.
+
 ## 0.52.0 (5 Aralık 2026)
 
 **Gün sonu e-postaları WhatsApp gün sonu metninin düzeninde**

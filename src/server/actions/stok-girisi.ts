@@ -7,8 +7,8 @@ import { z } from "zod";
 import { BRANCH_ID_MAX, tillBranches, zFormBranch } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { num } from "@/lib/format";
-import { addDays } from "@/lib/reminders";
-import { ENTRY_FORM_KINDS, entryLineIssue, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, stockEntryLineSchema, transferIssue } from "@/lib/stok-defteri/mal-girisi";
+import { ENTRY_FORM_KINDS, entryDayIssue, entryLineIssue, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, stockEntryLineSchema, transferIssue } from "@/lib/stok-defteri/mal-girisi";
+import { currentVia } from "@/server/activity-via";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -23,9 +23,6 @@ import { attempt, UserError, zClientKey, zDate, zOptText } from "./util";
 // Personel ve müdür mal girişini bugünün iş gününe yazar, tutar yazamaz; yönetici son 62 güne yazar, tutar girer, düzeltir
 // ve iptal eder. Kayıt şubenin stok defterini besler; Gelir-gider mal maliyeti değişmez. Silme yok, iptal var. ST1-4c:
 // yönetici mal girişini elle girilmiş (kalemsiz) faturaya bağlar ve şubeler arası transfer yazar.
-
-/** Yöneticinin geçmişe yazabileceği en çok gün */
-const ADMIN_BACK_DAYS = 62;
 
 const entrySchema = z.object({
   kind: z.enum(ENTRY_FORM_KINDS),
@@ -58,8 +55,8 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
     const today = businessDate();
     // Personel ve müdür her zaman bugünün iş gününe yazar: gece açık kalan sekmenin dünkü günü yok sayılır
     const date = admin ? d.date : today;
-    if (date > today) throw new UserError("İleri tarihe giriş yazılmaz");
-    if (date < addDays(today, -ADMIN_BACK_DAYS)) throw new UserError(`En çok ${ADMIN_BACK_DAYS} gün geriye yazılır`);
+    const dayIssue = entryDayIssue(date, today);
+    if (dayIssue) throw new UserError(dayIssue);
     // "kasa:" öneki kasanın anahtarlarına ayrılmıştır (kasa:<şube>:<anahtar>): panel onu taklit edemez
     if (d.clientKey?.startsWith("kasa:")) throw new UserError("Geçersiz form anahtarı; sayfayı yenileyin");
     const branchId = await formBranch(raw, "count");
@@ -71,7 +68,8 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
       supplier: d.supplier,
       note: d.note,
       clientKey: d.clientKey,
-      source: "panel",
+      // Panel asistanının onay kartından gelen çağrı (ST1-7) kaydı "asistan" kaynağıyla yazar; geri kalan her şey aynı
+      source: currentVia() === "asistan" ? "asistan" : "panel",
       createdBy: typeof me.id === "number" ? me.id : null,
       createdByName: me.name,
       invoiceId: d.invoiceId ?? null,
@@ -161,8 +159,8 @@ export async function addStockTransfer(input: z.input<typeof transferSchema>) {
       if (issue) throw new UserError(issue);
     }
     const today = businessDate();
-    if (d.date > today) throw new UserError("İleri tarihe transfer yazılmaz");
-    if (d.date < addDays(today, -ADMIN_BACK_DAYS)) throw new UserError(`En çok ${ADMIN_BACK_DAYS} gün geriye yazılır`);
+    const dayIssue = entryDayIssue(d.date, today, "transfer");
+    if (dayIssue) throw new UserError(dayIssue);
     if (d.clientKey?.startsWith("kasa:")) throw new UserError("Geçersiz form anahtarı; sayfayı yenileyin");
     const tills = tillBranches(await listBranches());
     const name = (id: string) => tills.find((b) => b.id === id)?.name;

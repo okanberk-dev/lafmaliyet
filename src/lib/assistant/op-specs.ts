@@ -160,6 +160,23 @@ export const OP_INPUTS = {
     })
     .strict()
     .refine((v) => Boolean(v.urun) !== Boolean(v.hammadde), "Ya bir ürün ya bir hammadde verin"),
+  mal_girisi_ekle: z
+    .object({
+      sube: zSube,
+      hammadde: zName("Malzeme adı").describe("Gelen malzemenin paneldeki adı (sayım listesindeki gibi, ör. 'Süt', 'Espresso çekirdeği')"),
+      miktar: z.number({ message: "Miktar sayı olmalı" }).positive("Miktar sıfırdan büyük olmalı").max(1_000_000, "Miktar çok büyük"),
+      birim: z
+        .string()
+        .trim()
+        .min(1)
+        .max(12)
+        .optional()
+        .describe("Miktarın birimi: malzemenin sayım birimi (KG, LT, ADET…) ya da kendi birimi (gr, ml); verilmezse sayım birimi"),
+      tarih: zDay.optional().describe("Malın geldiği gün (varsayılan bugünün iş günü; ileri tarih olmaz)"),
+      tedarikci: z.string().trim().min(2).max(120).optional().describe("Malı getiren; yalnız kullanıcı söylerse"),
+      not: zNote,
+    })
+    .strict(),
   vardiya_hucre_yaz: z
     .object({
       sube: zSube,
@@ -312,6 +329,13 @@ export const OP_SPECS: readonly OpSpec[] = [
     label: "Zayi / ikram kartı",
     title: "Zayi ya da ikram kaydı gir",
     description: "Bir ürün (adet) ya da hammadde için zayi veya ikram kaydı girmek için onay kartı hazırlar. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
+  },
+  {
+    name: "mal_girisi_ekle",
+    label: "Mal girişi kartı",
+    title: "Faturasız gelen malı stoğa yaz (mal girişi)",
+    description:
+      "Faturasız gelen TEK bir malzemenin mal girişini (Stok sayımı › Mal girişi) yazmak için onay kartı hazırlar; kayıt şubenin sürekli stoğuna girer, Gelir-gider değişmez. Faturası panele gelen malı yazma: fatura stoğa zaten girer, iki kez sayılır (kart uyarır). Mühürlü döneme yazılmaz. Tutar, düzeltme, transfer, faturaya bağlama ve iptal bu araçla olmaz (islem_rehberi); tutarsız giriş son alış fiyatıyla değerlenir. Birden çok malzeme geldiyse her biri ayrı kart. Şube zorunlu: panelde 'Tümü' seçiliyse kullanıcıya sor.",
   },
   {
     name: "vardiya_hucre_yaz",

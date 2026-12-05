@@ -349,6 +349,20 @@ export const OP_GUIDES: readonly OpGuide[] = [
     steps: ["Mal girişi › tür Transfer › giren şube › malzeme ve miktar › Kaydet.", "Stok kipi için Şubeler › şube › Stok kipi › Faturalı, Faturasız ya da Varsayılan."],
     actions: ["addStockTransfer", "saveStockLedgerKip"],
   },
+  {
+    id: "stok-duzeltme-iptal",
+    kind: "rehber",
+    topic: "Tutarlı mal girişi, stok düzeltmesi ve stok kaydını iptal etmek",
+    keywords: ["stok düzeltme", "mal girişi iptal", "stok kaydı iptal", "tutarlı giriş", "birden çok malzeme", "fire düzeltme"],
+    why: "Tutar FIFO değerini, düzeltme eldeki miktarı değiştirir; iptal nedenle yapılır ve mühürlü dönemde yapılamaz. Asistan yalnız tek malzemenin tutarsız girişini kartla yazar.",
+    path: "/panel/sayim/mal-girisi",
+    steps: [
+      "Mal girişi › tür Mal girişi ya da Düzeltme › gün › malzemeler, miktar ve (yönetici) tutar › Kaydet.",
+      "İptal için Son kayıtlar › kayıt › İptal › nedeni yazın (yalnız yönetici; mühürlü dönemdeki kayıt iptal edilmez).",
+    ],
+    actions: ["voidStockEntry"],
+    instead: "Faturasız gelen tek malzemeyi asistan onay kartıyla yazabilir (mal_girisi_ekle); tutar girilmez, son alış fiyatıyla değerlenir.",
+  },
   // ---------------------------------------------------------------- Personel, muhasebe
   {
     id: "personel-kategori",

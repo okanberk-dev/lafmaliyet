@@ -56,6 +56,8 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   kasadan_cikan_ekle: { risk: "orta", scope: "sube", roles: ADMIN, action: "cash-outs.ts:saveCashOut", undo: "ekran", money: true },
   harcama_ekle: { risk: "orta", scope: "sube", roles: ADMIN, action: "expenses.ts:saveExpenseEntry", undo: "ekran", money: true },
   zayi_ikram_ekle: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "waste.ts:addWasteEntry", undo: "ekran", money: false },
+  // Sürekli stok (ST1-7): faturasız malın girişi; tutarsız (son alış fiyatıyla), tek malzeme; iptal yalnız ekrandan
+  mal_girisi_ekle: { risk: "orta", scope: "sube", roles: ADMIN, action: "stok-girisi.ts:addStockEntries", undo: "ekran", money: false },
   vardiya_hucre_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
   // Toplu vardiya (AS1-2): tek kart, tam fark, tek Geri al; part-time ücretinin farkı kartta
   vardiya_hafta_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "vardiya.ts:saveShiftWeekAction", undo: "kart", money: true, moneyPersonal: true },
