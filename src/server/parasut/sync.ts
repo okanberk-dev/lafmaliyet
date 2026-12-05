@@ -8,6 +8,7 @@ import { takesCreditOnArrival } from "@/lib/cari/balance";
 import { COMMISSION_CATEGORY, INVOICE_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
 import { dateTR, num, tl2 } from "@/lib/format";
 import { LINKABLE_CATEGORIES } from "@/lib/invoice-linking";
+import { purchaseVat } from "@/lib/kdv";
 import { ayniTutar } from "@/lib/money";
 import { appliedKeyOf, firstPriceCertain, holdLogText, livePct, previousInvoicePrice, priceStep, reopenApplied, repeatCount, staleHolds } from "@/lib/price-hold";
 import { packEvidence } from "@/lib/product-match";
@@ -177,7 +178,7 @@ type ContactCache = Record<string, { name: string; taxNo: string | null; type?: 
 type BillState = "gone" | "present" | "unknown";
 
 type Existing = ExistingInvoice & {
-  /** KDV hariç, iskonto öncesi ve iskonto (kapalı ayda Paraşüt'teki değişikliği görmek için: closedMonthChange) */
+  /** KDV hariç, iskonto öncesi ve iskonto (kapalı ayda Paraşüt'teki değişikliği görmek için: amountChanges) */
   amount: number;
   discount: number;
   vat: number | null;
@@ -259,6 +260,12 @@ interface Ctx {
   pesinTracked: { id: number; cardId: number }[];
   /** Kapalı aylar (docs/DONEM-KAPANISI.md): kapalı ayda sayılan kayıt eşitlemeyle silinmez (closedMonthOf) */
   closed: ClosedPeriods;
+  /**
+   * Bu çalışmanın fatura listesi ürün bilgisi olmadan geldi (INCLUDES'un son seçeneği): kalemlerin ürün anahtarı ada
+   * dayanır, birimi yok. Kapalı ayda kalemler karşılaştırılmaz, yazılmaz (yoksa her kapalı ay faturası hayalî bir kalem
+   * değişikliğiyle bekletilirdi)
+   */
+  noProducts: boolean;
 }
 
 /**
@@ -457,12 +464,25 @@ async function keepInClosedMonth(match: Existing, what: string, month: string, c
   await noteInClosedMonth(match, marker, add, month, ctx, true);
 }
 
-/** Kapalı ayda bekleyen Paraşüt değişikliğinin notundaki sabit söz (closedMonthChange); kayıt hâlâ bekliyor mu buna bakılır */
+/** Kapalı ayda bekleyen Paraşüt değişikliğinin notundaki sabit söz (changeWaitsNote); kayıt hâlâ bekliyor mu buna bakılır */
 const CHANGE_WAITS = "Paraşüt'teki değişiklik bekliyor";
+/**
+ * Bekleyen değişikliğin notunun sonu (ne yapılacağı). Değişiklik sonuçlanınca nottan çıkarılır (settleNote); yeni bir
+ * bekleyen değişiklik geldiğinde öncekinin yerini bulmak için de buna bakılır (putChange)
+ */
+const CHANGE_TAIL =
+  ", kayıt ve ayın rakamı değişmedi; yazılması için ayı Ayarlar › Dönem kapanışı'ndan açın, sonraki eşitleme yazar (eski faturada Paraşüt › Tarihten eşitle)";
 /** Bekleyen değişiklik ay açılınca yazıldığında nota eklenen söz */
 const CHANGE_APPLIED = "Paraşüt'te bekleyen değişiklik yazıldı";
 /** Bekleyen değişiklik yazılmadan ortadan kalktığında (Paraşüt'te geri alındı) nota eklenen söz */
 const CHANGE_SETTLED = "kayıt Paraşüt'teki ile aynı, bekleyen değişiklik kalmadı";
+/** Bekleyen değişikliğin nereden geldiği (notun başı): gider faturası yolu (applyDraft) ve e-fatura yolu (applyEInvoice) */
+const CHANGE_LEADS = {
+  changed: "Paraşüt'te değişti",
+  relinked: "Paraşüt'te yeniden içeri alınan faturası kayıttan farklı",
+  linked: "Paraşüt'teki faturasına bağlandı, kayıttan farklı",
+  eInvoice: "Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı",
+} as const;
 
 /** Notta sonuçlanmamış (son "yazıldı" ya da "kalmadı"dan sonra gelen) bekleyen Paraşüt değişikliği var mı */
 const changeWaits = (note: string | null): boolean =>
@@ -481,15 +501,50 @@ function sameChangeWaits(note: string | null, core: string): boolean {
 /** Nota ekler (appendNote'tan farkı: aynı söz notta daha önce geçse de ekler; bekleyen değişiklik yeniden gelebilir) */
 const joinNote = (note: string | null, add: string) => (note ? `${note} · ${add}` : add);
 
+/** Notun son bekleyen değişikliğinin yeri (başından sonuna, CHANGE_TAIL dahil); elle değiştirilmişse ya da yoksa null */
+function pendingSpan(note: string | null): { start: number; tailAt: number; end: number } | null {
+  if (!note || !changeWaits(note)) return null;
+  const waitsAt = note.lastIndexOf(CHANGE_WAITS);
+  if (!note.startsWith(CHANGE_TAIL, waitsAt + CHANGE_WAITS.length)) return null;
+  const start = Math.max(...Object.values(CHANGE_LEADS).map((l) => note.lastIndexOf(l, waitsAt)));
+  if (start < 0) return null;
+  const tailAt = waitsAt + CHANGE_WAITS.length;
+  return { start, tailAt, end: tailAt + CHANGE_TAIL.length };
+}
+
+/**
+ * Yeni bekleyen değişikliği nota yazar: önceki bekleyen değişiklik (sonuçlanmamışsa) yerinden çıkar, not büyümez (fatura
+ * penceresinin not sınırı 1000 karakter); önceki değerler işlem geçmişinde durur
+ */
+function putChange(note: string | null, add: string): string {
+  const span = pendingSpan(note);
+  if (!note || !span) return joinNote(note, add);
+  const before = note.slice(0, span.start).replace(/ · $/, "");
+  const after = note.slice(span.end).replace(/^ · /, "");
+  return joinNote([before, after].filter(Boolean).join(" · ") || null, add);
+}
+
+/** Bekleyen değişikliği sonuçlandırır: notun sonuna `word` ("yazıldı" / "kalmadı") eklenir, bekleyenin "ne yapılacağı" kısmı çıkar */
+function settleNote(note: string | null, word: string): string {
+  const span = pendingSpan(note);
+  const kept = note && span ? note.slice(0, span.tailAt) + note.slice(span.end) : note;
+  return joinNote(kept, word);
+}
+
 type LineFigures = Pick<LineDraft, "productKey" | "productName" | "unit" | "quantity" | "unitPrice" | "discount" | "vatRate" | "netTotal">;
 
 /** Kalemin hesaba giren yanı (ürün, birim, miktar, fiyat, iskonto, KDV oranı, tutar) */
 const lineKey = (l: LineFigures) => [l.productKey, l.unit ?? "", ...[l.quantity, l.unitPrice, l.discount, l.vatRate, l.netTotal].map((n) => Number(n.toFixed(6)))].join("|");
-const lineText = (l: LineFigures) =>
-  `${l.productName} ${num(l.quantity, 3)}${l.unit ? ` ${l.unit}` : ""} × ${tl2(l.unitPrice)}${l.discount ? ` −${num(l.discount, 2)} iskonto` : ""} %${num(l.vatRate, 2)} KDV`;
+/** Kalemin yazısı; notta (`short`) ürün adı kısaltılır */
+const lineText = (l: LineFigures, short = false) =>
+  `${short && l.productName.length > 40 ? `${l.productName.slice(0, 39)}…` : l.productName} ${num(l.quantity, 3)}${l.unit ? ` ${l.unit}` : ""} × ${tl2(l.unitPrice)}${l.discount ? ` −${num(l.discount, 2)} iskonto` : ""} %${num(l.vatRate, 2)} KDV`;
 
-/** Kalemlerin farkı, değerleriyle ("kalemler: çıkan …, giren …"; sırası önemsiz); aynıysa null */
-function lineChange(stored: readonly LineFigures[], next: readonly LineFigures[]): string | null {
+/**
+ * Kalemlerin farkı, değerleriyle ("kalemler: çıkan …, giren …"; sırası önemsiz); aynıysa null. `short`: not için ilk çıkan
+ * ve ilk giren kalem ("ve N kalem daha"); `full`: işlem geçmişi için ilk üçer kalem. Yazısı aynı kalan (yalnız ürün kartı
+ * ya da kalem tutarı değişmiş) kalemde neyin değiştiği ayrıca yazılır
+ */
+function lineChange(stored: readonly LineFigures[], next: readonly LineFigures[]): { short: string; full: string } | null {
   const pool = new Map<string, LineFigures[]>();
   for (const l of stored) pool.set(lineKey(l), [...(pool.get(lineKey(l)) ?? []), l]);
   const added: LineFigures[] = [];
@@ -500,25 +555,50 @@ function lineChange(stored: readonly LineFigures[], next: readonly LineFigures[]
   }
   const removed = [...pool.values()].flat();
   if (!added.length && !removed.length) return null;
-  const list = (ls: LineFigures[]) => `${ls.slice(0, 3).map(lineText).join("; ")}${ls.length > 3 ? ` ve ${ls.length - 3} kalem daha` : ""}`;
-  return `kalemler: ${[removed.length ? `çıkan ${list(removed)}` : "", added.length ? `giren ${list(added)}` : ""].filter(Boolean).join(", ")}`;
+  const twin = (l: LineFigures, others: LineFigures[]) => others.find((o) => lineText(o) === lineText(l));
+  const text = (l: LineFigures, others: LineFigures[], short: boolean) => {
+    const o = twin(l, others);
+    if (!o) return lineText(l, short);
+    return `${lineText(l, short)} (${l.productKey !== o.productKey ? "başka ürün kartı" : `kalem tutarı ${tl2(l.netTotal)}`})`;
+  };
+  const list = (ls: LineFigures[], others: LineFigures[], n: number, short: boolean) =>
+    `${ls.slice(0, n).map((l) => text(l, others, short)).join("; ")}${ls.length > n ? ` ve ${ls.length - n} kalem daha` : ""}`;
+  const build = (n: number, short: boolean) =>
+    `kalemler: ${[removed.length ? `çıkan ${list(removed, added, n, short)}` : "", added.length ? `giren ${list(added, removed, n, short)}` : ""].filter(Boolean).join(", ")}`;
+  return { short: build(1, true), full: build(3, false) };
 }
 
+type Figures = { date: string; amount: number; discount: number; vat: number | null; payable: number };
+
 /**
- * Kayıtla Paraşüt'teki faturanın ayın rakamına giren farkları, değerleriyle: tarih, tutar (ödenecek), KDV, iskonto, kalemler
- * (KDV hariç tutar yalnız ödenecek ve KDV aynıyken ayrıca söylenir). Kalemleri e-fatura belgesinden okunmuş kayıtta
- * (`ublLines`) kalemler eşitlemeyle zaten değişmez, karşılaştırılmaz. Fark yoksa boş liste
+ * Tarih ve tutarların ayın rakamına giren farkları, değerleriyle: tarih, tutar (ödenecek), KDV, iskonto (KDV hariç tutar
+ * yalnız ödenecek ve KDV aynıyken ayrıca söylenir). KDV iki yanda da faturanın KDV'si olarak okunur (purchaseVat: `vat`
+ * yoksa ödenecek − net; elle girilmiş ve içe aktarılmış kayıtta `vat` 0'dır), ham sütun karşılaştırılmaz
  */
-async function figureChanges(tx: Tx, match: Existing, d: BillDraft, ublLines: boolean): Promise<string[]> {
-  const was = { vat: match.vat ?? 0 };
-  const parts = [
-    match.date !== d.date ? `tarih ${dateTR(match.date)} → ${dateTR(d.date)}` : "",
-    !ayniTutar(match.payable, d.payable) ? `tutar ${tl2(match.payable)} → ${tl2(d.payable)}` : "",
-    !ayniTutar(was.vat, d.vat) ? `KDV ${tl2(was.vat)} → ${tl2(d.vat)}` : "",
-    ayniTutar(match.payable, d.payable) && ayniTutar(was.vat, d.vat) && !ayniTutar(match.amount, d.amount) ? `KDV hariç ${tl2(match.amount)} → ${tl2(d.amount)}` : "",
-    !ayniTutar(match.discount, d.discount) ? `iskonto ${tl2(match.discount)} → ${tl2(d.discount)}` : "",
-  ];
-  if (!ublLines) {
+function amountChanges(was: Figures, next: Figures): string[] {
+  const vatWas = purchaseVat(was);
+  const vatNext = purchaseVat(next);
+  return [
+    was.date !== next.date ? `tarih ${dateTR(was.date)} → ${dateTR(next.date)}` : "",
+    !ayniTutar(was.payable, next.payable) ? `tutar ${tl2(was.payable)} → ${tl2(next.payable)}` : "",
+    !ayniTutar(vatWas, vatNext) ? `KDV ${tl2(vatWas)} → ${tl2(vatNext)}` : "",
+    ayniTutar(was.payable, next.payable) && ayniTutar(vatWas, vatNext) && !ayniTutar(was.amount, next.amount) ? `KDV hariç ${tl2(was.amount)} → ${tl2(next.amount)}` : "",
+    !ayniTutar(was.discount, next.discount) ? `iskonto ${tl2(was.discount)} → ${tl2(next.discount)}` : "",
+  ].filter(Boolean);
+}
+
+/** Ayın rakamına giren farklar: `parts` notta (kısa), `detail` işlem geçmişinde (kalemler daha ayrıntılı) */
+type FigureChange = { parts: string[]; detail: string[] };
+
+/**
+ * Kayıtla Paraşüt'teki faturanın ayın rakamına giren farkları (amountChanges ve kalemler). `lines` false ise kalemler
+ * karşılaştırılmaz: kalemleri e-fatura belgesinden okunmuş kayıtta kalemler eşitlemeyle zaten değişmez; ürün bilgisi
+ * gelmeyen çalışmada (Ctx.noProducts) kalemlerin ürün anahtarı ve birimi eksiktir. Fark yoksa iki liste de boş
+ */
+async function figureChanges(tx: Tx, match: Existing, d: BillDraft, lines: boolean): Promise<FigureChange> {
+  const parts = amountChanges(match, d);
+  const detail = [...parts];
+  if (lines) {
     const stored = await tx
       .select({
         productKey: s.parasutBillLines.productKey,
@@ -533,9 +613,13 @@ async function figureChanges(tx: Tx, match: Existing, d: BillDraft, ublLines: bo
       .from(s.parasutBillLines)
       .where(eq(s.parasutBillLines.invoiceId, match.id))
       .orderBy(s.parasutBillLines.id);
-    parts.push(lineChange(stored, d.lines) ?? "");
+    const change = lineChange(stored, d.lines);
+    if (change) {
+      parts.push(change.short);
+      detail.push(change.full);
+    }
   }
-  return parts.filter(Boolean);
+  return { parts, detail };
 }
 
 /**
@@ -549,31 +633,18 @@ function closedMonthsTouched(match: Existing, nextDate: string, closed: ClosedPe
   return [...new Set([now, next])].filter((m): m is string => Boolean(m && closed.months[m])).sort();
 }
 
-/**
- * Paraşüt'te değişen faturanın kapalı ayın rakamına dokunup dokunmadığı (docs/DONEM-KAPANISI.md §2, sahibin kararı:
- * "kilitlenir, onaya düşer"). Kaydın sayıldığı ay ya da yeni tarihle sayılacağı ay kapalıysa ve ayın rakamına giren bir şey
- * değiştiyse (figureChanges) değişenler ve kapalı aylar döner; kapalı aya dokunmayan değişiklikte null. `closed`
- * güncellemenin işleminde kapanışla sıraya girerek okunur (closedPeriodsLocked)
- */
-async function closedMonthChange(tx: Tx, match: Existing, d: BillDraft, closed: ClosedPeriods, ublLines: boolean): Promise<{ parts: string[]; months: string[] } | null> {
-  const months = closedMonthsTouched(match, d.date, closed);
-  if (!months.length) return null;
-  const parts = await figureChanges(tx, match, d, ublLines);
-  return parts.length ? { parts, months } : null;
-}
+type ClosedChange = FigureChange & { months: string[] };
 
 /**
  * Kapalı ayda bekleyen değişikliğin notu. `core`: değişenler (değerleriyle) ve kapalı dönem; aynı değişiklik her eşitlemede
- * yeniden yazılmasın diye buna bakılır (sameChangeWaits). `lead`: değişikliğin nereden geldiği ("Paraşüt'te değişti",
- * elle girilmiş kaydın Paraşüt faturasına ilk bağlanışı …)
+ * yeniden yazılmasın diye buna bakılır (sameChangeWaits). `lead`: değişikliğin nereden geldiği (CHANGE_LEADS). `add` nota
+ * yazılır (putChange), `log` işlem geçmişine (kalemler daha ayrıntılı)
  */
-function changeWaitsNote(lead: string, change: { parts: string[]; months: string[] }): { core: string; marker: string; add: string } {
+function changeWaitsNote(lead: string, change: ClosedChange): { core: string; add: string; log: string } {
   const titles = change.months.map(monthTitle);
-  const period = titles.length > 1 ? `${titles.join(" ve ")} dönemleri` : `${titles[0]} dönemi`;
-  const core = `(${change.parts.join(", ")}); ${period} kapalı olduğu için ${CHANGE_WAITS}`;
-  const marker = `${lead} ${core}`;
-  const add = `${marker}, kayıt ve ayın rakamı değişmedi. Yazılması için Ayarlar › Dönem kapanışı'ndan ayı açın; sonraki eşitleme yazar (eski faturada Paraşüt sayfasındaki Tarihten eşitle)`;
-  return { core, marker, add };
+  const period = `${titles.length > 1 ? `${titles.join(" ve ")} dönemleri` : `${titles[0]} dönemi`} kapalı olduğu için ${CHANGE_WAITS}`;
+  const core = `(${change.parts.join(", ")}); ${period}`;
+  return { core, add: `${lead} ${core}${CHANGE_TAIL}`, log: `${lead} (${change.detail.join(", ")}); ${period}, kayıt ve ayın rakamı değişmedi` };
 }
 
 /**
@@ -600,6 +671,12 @@ async function refreshForUpdate(tx: Tx, match: Existing): Promise<boolean> {
   if (!row) return false;
   Object.assign(match, row);
   return true;
+}
+
+/** Eşitleme sürerken silinmiş kaydı bu çalışmanın listesinden çıkarır (refreshForUpdate false döndü) */
+function forget(ctx: Ctx, match: Existing) {
+  const at = ctx.existing.indexOf(match);
+  if (at >= 0) ctx.existing.splice(at, 1);
 }
 
 /**
@@ -720,7 +797,7 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     return;
   }
   const taxFrom = d.eDocumentTaxNo ? ("einvoice" as const) : ("bill" as const);
-  // Ayın rakamına giren alanlar (kapalı ayda bekler: closedMonthChange) ve bağ, numara, Paraşüt'ün ödeme ipucu
+  // Ayın rakamına giren alanlar (kapalı ayda bekler: figureChanges) ve bağ, numara, Paraşüt'ün ödeme ipucu
   const figures = { date: d.date, amount: d.amount, discount: d.discount, vat: d.vat, payable: d.payable };
   const links = {
     invoiceNo: d.invoiceNo,
@@ -769,35 +846,35 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     const rateNote = d.missingRate ? missingRateNote(d.missingRate) : null;
     // Değişikliğin nereden geldiği (kapalı ayda bekleyen değişikliğin notunda): elle girilmiş kayıt Paraşüt faturasına ilk
     // kez bağlanıyorsa Paraşüt'te bir şey değişmedi
-    const lead =
-      match.externalId === d.externalId
-        ? "Paraşüt'te değişti"
-        : relinkFrom
-          ? "Paraşüt'te yeniden içeri alınan faturası kayıttan farklı"
-          : "Paraşüt'teki faturasına bağlandı, kayıttan farklı";
+    const lead = match.externalId === d.externalId ? CHANGE_LEADS.changed : relinkFrom ? CHANGE_LEADS.relinked : CHANGE_LEADS.linked;
     // Kapalı ay (docs/DONEM-KAPANISI.md §2; sahibin kararı: "kilitlenir, onaya düşer"): kaydın sayıldığı ay ya da yeni
     // tarihle sayılacağı ay kapalıysa Paraşüt'te değişen tarih, tutarlar ve kalemler yazılmaz. Bağ, numara, vade ve
     // Paraşüt'ün ödeme ipucu her zamanki gibi yazılır (kapalı ayda da serbest). Kayda not düşülür, kontrol bekler, işlem
-    // geçmişine yazılır; aynı değişiklik yeniden yazılmaz, Paraşüt'te başka bir değere geçerse yeniden düşülür. Ay yeniden
-    // açılınca sonraki eşitleme değişikliği yazar, not bunu söyler. Kapalı aylar ve kayıt bu işlemde, kapanışla sıraya
-    // girerek okunur: okuma ile yazım arasında ay kapanamaz, kayda kapalı ay kararı verilemez
-    const { held, waitsMarker, noteFix, payableMoved } = await db.transaction(async (tx) => {
+    // geçmişine yazılır; aynı değişiklik yeniden yazılmaz, Paraşüt'te başka bir değere geçerse yeniden düşülür (notta
+    // öncekinin yerine). Ay yeniden açılınca sonraki eşitleme değişikliği yazar, not bunu söyler. Kapalı aylar ve kayıt bu
+    // işlemde, kapanışla sıraya girerek okunur: okuma ile yazım arasında ay kapanamaz, kayda kapalı ay kararı verilemez
+    const outcome = await db.transaction(async (tx) => {
       ctx.closed = await closedPeriodsLocked(tx);
-      await refreshForUpdate(tx, match);
+      // Kayıt eşitleme sürerken silindi: yazılacak bir şey yok (Paraşüt faturası sonraki eşitlemede yeni kayıt olur)
+      if (!(await refreshForUpdate(tx, match))) return null;
       const rateFlag: { needsReview?: boolean; note?: string } = rateNote && !match.note?.includes(rateNote) ? { needsReview: true, note: appendNote(match.note, rateNote) } : {};
       const baseNote = rateFlag.note ?? match.note;
       const moved = !ayniTutar(match.payable, d.payable);
       const ubl = ctx.ublLines.has(match.id);
-      const change = await closedMonthChange(tx, match, d, ctx.closed, ubl);
+      const months = closedMonthsTouched(match, d.date, ctx.closed);
+      // Ürün bilgisi gelmeyen çalışmada kapalı ayın kalemleri karşılaştırılmaz ve yazılmaz (Ctx.noProducts)
+      const blindLines = months.length > 0 && ctx.noProducts;
+      const figs = months.length ? await figureChanges(tx, match, d, !ubl && !blindLines) : null;
+      const change: ClosedChange | null = figs?.parts.length ? { ...figs, months } : null;
       const waits = change ? changeWaitsNote(lead, change) : null;
       // Aynı bekleyen değişiklik (notun son bekleyen değişikliği bu): yeniden not, kontrol, işlem geçmişi yok
       const fresh = waits !== null && !sameChangeWaits(baseNote, waits.core);
       let fix = rateFlag;
-      if (fresh) fix = { needsReview: true, note: joinNote(baseNote, waits.add) };
-      else if (!change && changeWaits(baseNote)) {
+      if (fresh) fix = { needsReview: true, note: putChange(baseNote, waits.add) };
+      else if (!change && !blindLines && changeWaits(baseNote)) {
         // Bekleyen değişiklik sonuçlandı: ay açıldı ve şimdi yazılıyor ya da Paraşüt'te geri alındı (kayıtla aynı)
-        const written = (await figureChanges(tx, match, d, ubl)).length > 0;
-        fix = { ...rateFlag, note: joinNote(baseNote, written ? CHANGE_APPLIED : CHANGE_SETTLED) };
+        const written = (await figureChanges(tx, match, d, !ubl)).parts.length > 0;
+        fix = { ...rateFlag, note: settleNote(baseNote, written ? CHANGE_APPLIED : CHANGE_SETTLED) };
       }
       // Bekleyen kayıtta Paraşüt'ün kalanı yeni tutara göredir: tutar değişmediyse yazılır
       const outstanding = keepOutstanding || (change && moved) ? {} : { outstanding: d.outstanding };
@@ -805,9 +882,14 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
         .update(s.invoices)
         .set({ ...(change ? {} : figures), ...links, ...outstanding, ...supplierFix, ...settle, dueDate, ...fix })
         .where(eq(s.invoices.id, match.id));
-      if (!change) await writeLines(tx, match.id);
-      return { held: change !== null, waitsMarker: fresh ? waits.marker : null, noteFix: fix, payableMoved: moved };
+      if (!change && !blindLines) await writeLines(tx, match.id);
+      return { held: change !== null, kept: change !== null || blindLines, log: fresh ? waits.log : null, noteFix: fix, payableMoved: moved };
     });
+    if (!outcome) {
+      forget(ctx, match);
+      return;
+    }
+    const { held, kept, log, noteFix, payableMoved } = outcome;
     // Bellekteki durum yazım tamamlanınca güncellenir (işlem geri dönerse veritabanıyla ayrışmasın)
     if (relinkFrom) rememberDue(ctx, relinkFrom, null, false);
     if (!held) {
@@ -824,15 +906,13 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
       ...(keepOutstanding || (held && payableMoved) ? {} : { outstanding: d.outstanding }),
       ...(card ? { unpaid: false, paidAt: match.date } : {}),
     });
-    if (waitsMarker) {
-      await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", `${match.supplier} · ${match.invoiceNo ?? match.date} · ${waitsMarker}, kayıt ve ayın rakamı değişmedi`);
-    }
+    if (log) await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", `${match.supplier} · ${match.invoiceNo ?? match.date} · ${log}`);
     // E-fatura bağı yukarıda kayda yazıldı: kişi kartındaki numara e-faturalı kaydın numarasını ezmez
     await fillTaxNumber(ctx, match, taxRaw, taxFrom);
     rememberDue(ctx, d.externalId, d.dueDate, match.unpaid);
     ctx.counts.updated++;
-    // Bekleyen değişiklikte kaydın ayı yerinde: kalemler ve fiyat bağları yazılmadı
-    if (held) return;
+    // Bekleyen değişiklikte (ya da ürün bilgisi gelmeyen çalışmada kapalı ayda) kaydın ayı yerinde: kalemler yazılmadı
+    if (kept) return;
   } else {
     const supplier = ctx.alias(d.supplier);
     const { category, reason } =
@@ -1040,6 +1120,7 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     payableChanged: [],
     pesinTracked: [],
     closed,
+    noProducts: false,
   };
 }
 
@@ -1173,6 +1254,8 @@ export async function syncParasut(
       drafts.map((d) => d.externalId),
       client,
     );
+    const listNoProducts = !include.includes("details.product");
+    ctx.noProducts = listNoProducts;
 
     let maxDate = resume?.maxDate ?? "";
     let processedUntilPage = startPage - 1;
@@ -1212,6 +1295,8 @@ export async function syncParasut(
           const res = await client.show<Record<string, unknown>>(`purchase_bills/${encodeURIComponent(externalId)}`, { include: SHOW_INCLUDE });
           const d = billToDraft(res.data, (res as ShowResponse).included, ctx.ns);
           applyContacts([d], contacts);
+          // Tek fatura okuması ürün bilgisiyle gelir
+          ctx.noProducts = false;
           await applyDraft(d, ctx);
         } catch (err) {
           if (err instanceof ParasutDeadlineError) break;
@@ -1233,6 +1318,7 @@ export async function syncParasut(
     // ---- geç girilen eski tarihli faturalar (kimlik sırasıyla; tam turdan sonra, e-faturalara süre kalacak kadar)
     let late: { created: number; done: boolean } | null = null;
     if (reachedEnd && !partial && Date.now() - started < deadline - 14_000) {
+      ctx.noProducts = listNoProducts;
       try {
         late = await catchLateBills(client, ctx, { include, contacts, until: started + deadline * CONTACTS_SHARE });
       } catch (err) {
@@ -1563,6 +1649,7 @@ export async function syncSupplierHistory(target: SupplierHistoryTarget, opts: {
       drafts.map((d) => d.externalId),
       client,
     );
+    ctx.noProducts = !include.includes("details.product");
     // Yazılamayan fatura (yeniden içeri alınan e-faturanın eski faturası Paraşüt'e sorulamadı): kalınan yer o faturanın
     // sayfasına geri alınır, yeniden basınca oradan denenir. Yalnız bu basışın başladığı sayfadan sonrasına: kalınan
     // yer her basışta ilerler, okuma hep biter. Başladığı sayfada yine yazılamayan fatura geçilir, sonraki tam okumada
@@ -1870,23 +1957,20 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     // işlem geçmişine yazılır; ay açılınca sonraki eşitleme yine bu kayda denk gelir, bağlar ve yazar. Kapalı aylar ve kayıt
     // yazımın işleminde, kapanışla sıraya girerek okunur
     const relinkDiffers = !fromThis && differs;
-    const outcome = await db.transaction(async (tx): Promise<{ held: true; marker: string | null } | { held: false; set: Partial<typeof s.invoices.$inferInsert> }> => {
+    const outcome = await db.transaction(async (tx): Promise<{ held: true; log: string | null } | { held: false; set: Partial<typeof s.invoices.$inferInsert> } | null> => {
       if (relinkDiffers) {
         ctx.closed = await closedPeriodsLocked(tx);
-        await refreshForUpdate(tx, match);
+        // Kayıt eşitleme sürerken silindi: bağlanacak bir şey yok
+        if (!(await refreshForUpdate(tx, match))) return null;
         const months = closedMonthsTouched(match, d.date, ctx.closed);
-        const parts = [
-          match.date !== d.date ? `tarih ${dateTR(match.date)} → ${dateTR(d.date)}` : "",
-          !ayniTutar(match.payable, d.payable) ? `tutar ${tl2(match.payable)} → ${tl2(d.payable)}` : "",
-          !ayniTutar(match.vat ?? 0, d.vat) ? `KDV ${tl2(match.vat ?? 0)} → ${tl2(d.vat)}` : "",
-        ].filter(Boolean);
-        if (months.length && parts.length) {
-          const waits = changeWaitsNote("Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı", { parts, months });
-          if (sameChangeWaits(match.note, waits.core)) return { held: true, marker: null };
-          const note = joinNote(match.note, waits.add);
+        const parts = months.length ? amountChanges(match, values) : [];
+        if (parts.length) {
+          const waits = changeWaitsNote(CHANGE_LEADS.eInvoice, { parts, detail: parts, months });
+          if (sameChangeWaits(match.note, waits.core)) return { held: true, log: null };
+          const note = putChange(match.note, waits.add);
           await tx.update(s.invoices).set({ note, needsReview: true, syncedAt: now }).where(eq(s.invoices.id, match.id));
           match.note = note;
-          return { held: true, marker: waits.marker };
+          return { held: true, log: waits.log };
         }
       }
       const set: Partial<typeof s.invoices.$inferInsert> = { eInvoiceId: d.eInvoiceId, eInvoiceUuid: d.uuid, parasutAccount: ctx.account, source: "parasut", syncedAt: now };
@@ -1897,15 +1981,19 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
         // Not değişen alanı söyler (FC-X1: tarihi kayan fatura başka aya geçebilir); kapalı ayda bekleyen değişiklik
         // şimdi yazılıyorsa bunu da
         const note = appendNote(match.note, eInvoiceUpdateNote(match, d));
-        Object.assign(set, values, { needsReview: true, note: changeWaits(match.note) ? joinNote(note, CHANGE_APPLIED) : note });
-      } else if (changeWaits(match.note)) set.note = joinNote(match.note, CHANGE_SETTLED);
+        Object.assign(set, values, { needsReview: true, note: changeWaits(match.note) ? settleNote(note, CHANGE_APPLIED) : note });
+      } else if (changeWaits(match.note)) set.note = settleNote(match.note, CHANGE_SETTLED);
       await tx.update(s.invoices).set(set).where(eq(s.invoices.id, match.id));
       return { held: false, set };
     });
+    if (!outcome) {
+      forget(ctx, match);
+      return "skipped";
+    }
     if (outcome.held) {
-      if (outcome.marker) {
+      if (outcome.log) {
         ctx.counts.updated++;
-        await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", `${match.supplier} · ${match.invoiceNo ?? match.date} · ${outcome.marker}, kayıt ve ayın rakamı değişmedi`);
+        await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", `${match.supplier} · ${match.invoiceNo ?? match.date} · ${outcome.log}`);
       }
       return "skipped";
     }

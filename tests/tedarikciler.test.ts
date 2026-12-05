@@ -439,9 +439,10 @@ test("eşitleme kaynağı: ödeme durumunu kullanıcı işaretler, eşitleme var
   assert.match(sync, /parasutUnpaid: null, commission:/, "e-fatura");
   // Var olan faturada yalnız Paraşüt'ün ipucu (parasutUnpaid) yazılır, "ödenmedi" yazılmaz; Paraşüt faturayı kapatınca
   // panelde ödenmedi duranın bilinen kalanı korunur; yer tutucu adla açılmış fatura peşin kartına düşerse ödendi olur
-  // (en sonda yalnız kuru okunamayan döviz faturasının kontrol işareti ve notu: rateFlag, FC-05; davranışı
-  // parasut-esitleme-db sınar)
-  assert.match(sync, /\.set\(\{ \.\.\.common, \.\.\.\(keepOutstanding \? \{ outstanding: match\.outstanding \} : \{\}\), \.\.\.supplierFix, \.\.\.settle, dueDate, \.\.\.rateFlag \}\)/);
+  // (en sonda yalnız kontrol işareti ve not: kuru okunamayan döviz faturası, FC-05, ya da kapalı ayda bekleyen Paraşüt
+  // değişikliği; kapalı ayda tarih ve tutarlar da yazılmaz; davranışı parasut-esitleme-db sınar)
+  assert.match(sync, /\.set\(\{ \.\.\.\(change \? \{\} : figures\), \.\.\.links, \.\.\.outstanding, \.\.\.supplierFix, \.\.\.settle, dueDate, \.\.\.fix \}\)/);
+  assert.match(sync, /const outstanding = keepOutstanding \|\| \(change && moved\) \? \{\} : \{ outstanding: d\.outstanding \};/);
   assert.match(sync, /const keepOutstanding = match\.unpaid && !d\.unpaid;/);
   assert.match(
     sync,
@@ -450,7 +451,7 @@ test("eşitleme kaynağı: ödeme durumunu kullanıcı işaretler, eşitleme var
   // Başlangıç verisini yeniden yükleme ödeme takibinin başlangıcını da siler (eski tarih kalsa faturalar "ödenmedi" yığılırdı)
   const seed = readFileSync(join(root, "scripts/seed.ts"), "utf8");
   assert.match(seed, /key IN \('payments\.recent', 'payments\.since'\)/);
-  const common = sync.slice(sync.indexOf("const common = {"), sync.indexOf("const writeLines = async"));
+  const common = sync.slice(sync.indexOf("const figures = {"), sync.indexOf("const writeLines = async"));
   assert.match(common, /parasutUnpaid: d\.unpaid/);
   assert.doesNotMatch(common, /\bunpaid:/);
   assert.doesNotMatch(sync, /unpaid: false,\s*source: "parasut"/, "e-fatura kaydı sabit 'ödendi' açılmaz");
