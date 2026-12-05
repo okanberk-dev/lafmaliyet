@@ -16,7 +16,7 @@ import { addDays, syncedDueDate, todayTR } from "@/lib/reminders";
 import { bulkPrice } from "@/lib/supplier-prices";
 import { accountDate, monthTitle, type ClosedPeriods } from "@/lib/closed-period";
 import { logActivity } from "@/server/actions/log";
-import { loadClosedPeriods } from "@/server/closed-period";
+import { closedPeriodsLocked, loadClosedPeriods } from "@/server/closed-period";
 import { supersedeHolds } from "@/server/data/price-holds";
 import { suspectFactorLine } from "@/server/data/purchase-lots-query";
 import { flagStockOnlyInvoices } from "@/server/data/stock-only-invoices";
@@ -59,6 +59,7 @@ import {
   type BillDraft,
   type CardOf,
   type ExistingInvoice,
+  type LineDraft,
 } from "./mapping";
 import { mergeReturns, parseReturnLog, preferBillSender, RETURN_KEEP_DAYS, salesReturnEntry, type ReturnEntry, type ReturnLog } from "./returns";
 import { backfillSupplierTaxNumbers } from "./tax-backfill";
@@ -174,6 +175,9 @@ type ContactCache = Record<string, { name: string; taxNo: string | null; type?: 
 type BillState = "gone" | "present" | "unknown";
 
 type Existing = ExistingInvoice & {
+  /** KDV hariç, iskonto öncesi ve iskonto (kapalı ayda Paraşüt'teki değişikliği görmek için: closedMonthChange) */
+  amount: number;
+  discount: number;
   vat: number | null;
   eInvoiceId: string | null;
   unpaid: boolean;
@@ -451,6 +455,72 @@ async function keepInClosedMonth(match: Existing, what: string, month: string, c
   await noteInClosedMonth(match, marker, add, month, ctx, true);
 }
 
+/** Kapalı ayda bekleyen Paraşüt değişikliğinin notundaki sabit söz (closedMonthChange); kayıt hâlâ bekliyor mu buna bakılır */
+const CHANGE_WAITS = "Paraşüt'teki değişiklik bekliyor";
+/** Bekleyen değişiklik ay açılınca yazıldığında nota eklenen söz */
+const CHANGE_APPLIED = "Paraşüt'te bekleyen değişiklik yazıldı";
+
+/** Notta yazılmamış (son "yazıldı"dan sonra gelen) bekleyen Paraşüt değişikliği var mı */
+const changeWaits = (note: string | null) => Boolean(note) && note!.lastIndexOf(CHANGE_WAITS) > note!.lastIndexOf(CHANGE_APPLIED);
+
+const tlText = (v: number) => `${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`;
+const dayText = (d: string) => d.split("-").reverse().join(".");
+
+/** Kalemlerin hesaba giren yanı (ürün, birim, miktar, fiyat, iskonto, KDV oranı, tutar); sırası önemsiz */
+const lineFigures = (lines: readonly Pick<LineDraft, "productKey" | "unit" | "quantity" | "unitPrice" | "discount" | "vatRate" | "netTotal">[]) =>
+  lines
+    .map((l) => [l.productKey, l.unit ?? "", ...[l.quantity, l.unitPrice, l.discount, l.vatRate, l.netTotal].map((n) => Number(n.toFixed(6)))].join("|"))
+    .sort()
+    .join("\n");
+
+/**
+ * Paraşüt'te değişen faturanın kapalı ayın rakamına dokunup dokunmadığı (docs/DONEM-KAPANISI.md §2, sahibin kararı:
+ * "kilitlenir, onaya düşer"). Kaydın bugün sayıldığı ay ya da yeni tarihle sayılacağı ay (accountDate: kapanıştan sonra
+ * düşmüş, karar bekleyen kayıt hiçbir ayda sayılmaz, kilitli değildir) kapalıysa ve tarih, tutarlar (ödenecek, KDV, matrah,
+ * iskonto) ya da kalemler değiştiyse değişenlerin sade adları ve kapalı aylar döner; kapalı aya dokunmayan değişiklikte null.
+ * `closed` güncellemenin işleminde kapanışla sıraya girerek okunur (closedPeriodsLocked). Kalemleri e-fatura belgesinden
+ * okunmuş kayıtta kalemler eşitlemeyle zaten değişmez
+ */
+async function closedMonthChange(tx: Tx, match: Existing, d: BillDraft, closed: ClosedPeriods, ublLines: boolean): Promise<{ parts: string[]; months: string[] } | null> {
+  if (!Object.keys(closed.months).length) return null;
+  const now = accountDate(match, closed)?.slice(0, 7);
+  const next = accountDate({ date: d.date, createdAt: match.createdAt, periodDate: match.periodDate }, closed)?.slice(0, 7);
+  const months = [...new Set([now, next])].filter((m): m is string => Boolean(m && closed.months[m])).sort();
+  if (!months.length) return null;
+  const moved = (a: number | null, b: number) => Math.abs((a ?? 0) - b) >= 0.005;
+  const parts = [
+    match.date !== d.date ? `tarih ${dayText(match.date)} → ${dayText(d.date)}` : "",
+    moved(match.payable, d.payable) ? `tutar ${tlText(match.payable)} → ${tlText(d.payable)}` : "",
+    !moved(match.payable, d.payable) && (moved(match.vat, d.vat) || moved(match.amount, d.amount) || moved(match.discount, d.discount)) ? "KDV ve matrah" : "",
+  ];
+  if (!ublLines) {
+    const stored = await tx
+      .select({
+        productKey: s.parasutBillLines.productKey,
+        unit: s.parasutBillLines.unit,
+        quantity: s.parasutBillLines.quantity,
+        unitPrice: s.parasutBillLines.unitPrice,
+        discount: s.parasutBillLines.discount,
+        vatRate: s.parasutBillLines.vatRate,
+        netTotal: s.parasutBillLines.netTotal,
+      })
+      .from(s.parasutBillLines)
+      .where(eq(s.parasutBillLines.invoiceId, match.id));
+    if (lineFigures(stored) !== lineFigures(d.lines)) parts.push("kalemler");
+  }
+  const changed = parts.filter(Boolean);
+  return changed.length ? { parts: changed, months } : null;
+}
+
+/** Kapalı ayda bekleyen değişikliğin notu: sabit kısmı (aynı değişiklik her eşitlemede yeniden yazılmasın) ve tamamı */
+function changeWaitsNote(change: { parts: string[]; months: string[] }): { marker: string; add: string } {
+  const titles = change.months.map(monthTitle);
+  const period = titles.length > 1 ? `${titles.join(" ve ")} dönemleri` : `${titles[0]} dönemi`;
+  const marker = `Paraşüt'te değişti (${change.parts.join(", ")}); ${period} kapalı olduğu için ${CHANGE_WAITS}`;
+  const add = `${marker}, kayıt ve ayın rakamı değişmedi. Yazılması için Ayarlar › Dönem kapanışı'ndan ayı açın; sonraki eşitleme yazar (eski faturada Paraşüt sayfasındaki Tarihten eşitle)`;
+  return { marker, add };
+}
+
 /**
  * Paraşüt'te kaldırılmış (iptal, silinmiş) ya da gider sayılmayan (satış iadesi) bir faturanın panel karşılığı.
  *
@@ -569,14 +639,10 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     return;
   }
   const taxFrom = d.eDocumentTaxNo ? ("einvoice" as const) : ("bill" as const);
-  const common = {
-    date: d.date,
+  // Ayın rakamına giren alanlar (kapalı ayda bekler: closedMonthChange) ve bağ, numara, Paraşüt'ün ödeme ipucu
+  const figures = { date: d.date, amount: d.amount, discount: d.discount, vat: d.vat, payable: d.payable };
+  const links = {
     invoiceNo: d.invoiceNo,
-    amount: d.amount,
-    discount: d.discount,
-    vat: d.vat,
-    payable: d.payable,
-    outstanding: d.outstanding,
     parasutUnpaid: d.unpaid,
     externalId: d.externalId,
     // Kayıt bu hesabındır (eşleşen elle girilmiş kayıt da bağlanınca bu hesaba geçer)
@@ -585,6 +651,7 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     syncedAt: new Date(),
     ...(eInvoiceFree ? { eInvoiceId: eInvoiceFree } : {}),
   };
+  const common = { ...figures, outstanding: d.outstanding, ...links };
   // Fatura satırı ve kalemleri tek işlemde yazılır: stok defteri (mühür, eldeki stok) fatura girişlerini kalemlerden türetir;
   // kalemlerin silinip yeniden yazıldığı ara hâl (kalemsiz fatura) başka bir okuyucuya görünmesin. Hata olursa fatura ve
   // kalemleri birlikte eski hâlinde kalır. İşlemde yalnız bu faturanın yazımları var (Paraşüt'e istek yok)
@@ -620,37 +687,61 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     // Kuru okunamayan döviz faturası (FC-05) bir kez kontrole düşer: not düşülür (onaylanınca her eşitlemede yeniden düşmez)
     const rateNote = d.missingRate ? missingRateNote(d.missingRate) : null;
     const rateFlag = rateNote && !match.note?.includes(rateNote) ? { needsReview: true, note: appendNote(match.note, rateNote) } : {};
-    await db.transaction(async (tx) => {
+    const baseNote: string | null = "note" in rateFlag ? (rateFlag.note ?? null) : match.note;
+    // Kapalı ay (docs/DONEM-KAPANISI.md §2; sahibin kararı: "kilitlenir, onaya düşer"): kaydın sayıldığı ay ya da yeni
+    // tarihle sayılacağı ay kapalıysa Paraşüt'te değişen tarih, tutarlar ve kalemler yazılmaz. Bağ, numara, vade ve
+    // Paraşüt'ün ödeme ipucu her zamanki gibi yazılır (kapalı ayda da serbest). Kayda bir kez not düşülür, kontrol bekler,
+    // işlem geçmişine bir kez yazılır; ay yeniden açılınca sonraki eşitleme değişikliği yazar. Kapalı aylar bu işlemde,
+    // kapanışla sıraya girerek okunur: okuma ile yazım arasında ay kapanamaz
+    const payableMoved = Math.abs(match.payable - d.payable) >= 0.005;
+    const { held, waitsMarker, noteFix } = await db.transaction(async (tx) => {
+      ctx.closed = await closedPeriodsLocked(tx);
+      const change = await closedMonthChange(tx, match, d, ctx.closed, ctx.ublLines.has(match.id));
+      const waits = change ? changeWaitsNote(change) : null;
+      // Aynı bekleyen değişiklik (not zaten söylüyor): yeniden not, kontrol, işlem geçmişi yok
+      const fresh = waits !== null && !baseNote?.includes(waits.marker);
+      const fix: { needsReview?: boolean; note?: string } = waits
+        ? fresh
+          ? { needsReview: true, note: appendNote(baseNote, waits.add) }
+          : rateFlag
+        : // Ay açıldı, bekleyen değişiklik şimdi yazılıyor (tutar ya da tarih değişti): not bunu söyler
+          changeWaits(baseNote) && (match.date !== d.date || payableMoved)
+          ? { ...rateFlag, note: `${baseNote} · ${CHANGE_APPLIED}` }
+          : rateFlag;
+      // Bekleyen kayıtta Paraşüt'ün kalanı yeni tutara göredir: tutar değişmediyse yazılır
+      const outstanding = keepOutstanding || (change && payableMoved) ? {} : { outstanding: d.outstanding };
       await tx
         .update(s.invoices)
-        .set({ ...common, ...(keepOutstanding ? { outstanding: match.outstanding } : {}), ...supplierFix, ...settle, dueDate, ...rateFlag })
+        .set({ ...(change ? {} : figures), ...links, ...outstanding, ...supplierFix, ...settle, dueDate, ...fix })
         .where(eq(s.invoices.id, match.id));
-      await writeLines(tx, match.id);
+      if (!change) await writeLines(tx, match.id);
+      return { held: change !== null, waitsMarker: fresh ? waits.marker : null, noteFix: fix };
     });
     // Bellekteki durum yazım tamamlanınca güncellenir (işlem geri dönerse veritabanıyla ayrışmasın)
     if (relinkFrom) rememberDue(ctx, relinkFrom, null, false);
-    // Cari: tutarı değişen faturanın dağıtımı çalışmanın sonunda yeniden dengelenir (K20)
-    if (match.payable !== d.payable) ctx.payableChanged.push({ id: match.id, from: match.payable, to: d.payable });
-    if (match.date !== d.date) ctx.touchedMonths.add(match.date.slice(0, 7));
+    if (!held) {
+      // Cari: tutarı değişen faturanın dağıtımı çalışmanın sonunda yeniden dengelenir (K20)
+      if (match.payable !== d.payable) ctx.payableChanged.push({ id: match.id, from: match.payable, to: d.payable });
+      if (match.date !== d.date) ctx.touchedMonths.add(match.date.slice(0, 7));
+    }
     Object.assign(match, {
       ...supplierFix,
-      ...("note" in rateFlag ? { note: rateFlag.note } : {}),
-      ...(eInvoiceFree ? { eInvoiceId: eInvoiceFree } : {}),
-      externalId: d.externalId,
-      invoiceNo: d.invoiceNo,
-      source: "parasut",
-      date: d.date,
-      payable: d.payable,
+      ...(noteFix.note !== undefined ? { note: noteFix.note } : {}),
+      ...links,
+      ...(held ? {} : figures),
       dueDate,
-      parasutUnpaid: d.unpaid,
-      syncedAt: common.syncedAt,
-      ...(keepOutstanding ? {} : { outstanding: d.outstanding }),
+      ...(keepOutstanding || (held && payableMoved) ? {} : { outstanding: d.outstanding }),
       ...(card ? { unpaid: false, paidAt: match.date } : {}),
     });
+    if (waitsMarker) {
+      await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", `${match.supplier} · ${match.invoiceNo ?? match.date} · ${waitsMarker}, kayıt ve ayın rakamı değişmedi`);
+    }
     // E-fatura bağı yukarıda kayda yazıldı: kişi kartındaki numara e-faturalı kaydın numarasını ezmez
     await fillTaxNumber(ctx, match, taxRaw, taxFrom);
     rememberDue(ctx, d.externalId, d.dueDate, match.unpaid);
     ctx.counts.updated++;
+    // Bekleyen değişiklikte kaydın ayı yerinde: kalemler ve fiyat bağları yazılmadı
+    if (held) return;
   } else {
     const supplier = ctx.alias(d.supplier);
     const { category, reason } =
@@ -707,6 +798,8 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     if (supplierTaxNumber) ctx.taxFilled++;
     ctx.existing.push({
       id: row.id,
+      amount: common.amount,
+      discount: common.discount,
       vat: common.vat,
       eInvoiceId: eInvoiceFree,
       externalId: d.externalId,
@@ -781,6 +874,8 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
         supplier: s.invoices.supplier,
         date: s.invoices.date,
         payable: s.invoices.payable,
+        amount: s.invoices.amount,
+        discount: s.invoices.discount,
         vat: s.invoices.vat,
         unpaid: s.invoices.unpaid,
         dueDate: s.invoices.dueDate,
@@ -1748,6 +1843,8 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
   if (supplierTaxNumber) ctx.taxFilled++;
   ctx.existing.push({
     id: row.id,
+    amount: values.amount,
+    discount: values.discount,
     vat: d.vat,
     eInvoiceId: d.eInvoiceId,
     externalId: null,

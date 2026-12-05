@@ -798,6 +798,108 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.equal((await keptLogs()).length, 1);
   });
 
+  // Sahibin kararı: kapalı ayda sayılan faturanın Paraşüt'teki değişikliği kilitlenir, onaya düşer
+  const WAITS = /dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor, kayıt ve ayın rakamı değişmedi/;
+  const APPLIED = "Paraşüt'te bekleyen değişiklik yazıldı";
+  const count = (text: string | null, part: string) => (text ?? "").split(part).length - 1;
+  const linesOf = async (invoiceId: number) =>
+    (await db.select().from(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, invoiceId))).map((l) => [l.productKey, l.quantity, l.unitPrice, l.netTotal]);
+  const trDay = (d: string) => d.split("-").reverse().join(".");
+
+  test("kapalı ay: Paraşüt'te tutarı ve kalemleri değişen fatura yazılmaz, bekler; tekrar eşitleme çoğaltmaz; ay açılınca yazılır", async () => {
+    const day = daysAgo(3);
+    fake.bills.set("301", bill("301", { date: day }));
+    await run();
+    const [before] = await rows();
+    const linesBefore = await linesOf(before.id);
+    assert.equal(before.payable, 1100);
+    await closeMonth(day.slice(0, 7), new Date(Date.now() + 3_600_000));
+    // Paraşüt'te tutar ve kalem değişti, fatura da ödendi
+    Object.assign(fake.bills.get("301")!, { amount: 1200, vat: 120, unpaid: false, lines: [{ ...milk("301"), qty: 12 }] });
+    await run();
+    let [r] = await rows();
+    assert.deepEqual([r.id, r.date, r.amount, r.vat, r.payable], [before.id, before.date, before.amount, before.vat, before.payable], "tarih ve tutarlar yerinde");
+    assert.deepEqual(await linesOf(r.id), linesBefore, "kalemler yerinde");
+    assert.equal(r.parasutUnpaid, false, "Paraşüt'ün ödeme ipucu kapalı ayda da yazılır");
+    assert.equal(r.externalId, "301");
+    assert.match(r.note ?? "", WAITS);
+    assert.match(r.note ?? "", /Paraşüt'te değişti \(tutar 1\.100,00 ₺ → 1\.320,00 ₺, kalemler\)/);
+    assert.equal(r.needsReview, true, "kontrol bekler");
+    assert.equal((await keptLogs()).length, 1, "işlem geçmişine yazıldı");
+    // Kontrol edildi (onaylandı); sonraki eşitlemeler notu, kontrolü ve işlem geçmişini çoğaltmaz
+    await db.update(s.invoices).set({ needsReview: false }).where(eq(s.invoices.id, r.id));
+    await run();
+    await run();
+    [r] = await rows();
+    assert.equal(count(r.note, "değişiklik bekliyor"), 1, "not bir kez");
+    assert.equal(r.needsReview, false, "aynı değişiklik yeniden kontrole düşmez");
+    assert.equal((await keptLogs()).length, 1);
+    assert.equal(r.payable, 1100);
+    // Ay yeniden açılınca sonraki eşitleme değişikliği yazar; not yazıldığını söyler (bir kez)
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    await run();
+    await run();
+    [r] = await rows();
+    assert.deepEqual([r.amount, r.vat, r.payable], [1200, 120, 1320]);
+    assert.deepEqual(
+      (await linesOf(r.id)).map((l) => l[1]),
+      [12],
+    );
+    assert.equal(count(r.note, APPLIED), 1);
+  });
+
+  test("kapalı ay: Paraşüt'te kapalı aya giren de kapalı aydan çıkan da tarih bekler; ay açılınca yazılır", async () => {
+    const open = daysAgo(3);
+    const closed = daysAgo(40);
+    fake.bills.set("302", bill("302", { date: open }));
+    fake.bills.set("303", bill("303", { date: closed, invoiceNo: "SUT2026000000303" }));
+    await run();
+    await closeMonth(closed.slice(0, 7), new Date(Date.now() + 3_600_000));
+    // 302 açık aydan kapalı aya, 303 kapalı aydan açık aya taşındı
+    fake.bills.get("302")!.date = closed;
+    fake.bills.get("303")!.date = open;
+    await run();
+    const byExt = async (id: string) => (await rows()).find((x) => x.externalId === id)!;
+    let into = await byExt("302");
+    let out = await byExt("303");
+    assert.equal(into.date, open, "kapalı aya giren tarih yazılmadı");
+    assert.equal(out.date, closed, "kapalı aydan çıkan tarih yazılmadı");
+    assert.match(into.note ?? "", WAITS);
+    assert.match(out.note ?? "", WAITS);
+    assert.match(into.note ?? "", new RegExp(`tarih ${trDay(open).replace(/\./g, "\\.")} → ${trDay(closed).replace(/\./g, "\\.")}`));
+    assert.match(out.note ?? "", new RegExp(`tarih ${trDay(closed).replace(/\./g, "\\.")} → ${trDay(open).replace(/\./g, "\\.")}`));
+    assert.equal((await keptLogs()).length, 2);
+    await run();
+    assert.equal((await keptLogs()).length, 2, "tekrar eşitleme çoğaltmaz");
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    await run();
+    into = await byExt("302");
+    out = await byExt("303");
+    assert.deepEqual([into.date, out.date], [closed, open], "ay açılınca tarihler yazıldı");
+  });
+
+  test("kapalı ay: açık aydaki fatura ve kapanıştan sonra düşmüş bekleyen kayıt her zamanki gibi güncellenir", async () => {
+    const open = daysAgo(3);
+    const closed = daysAgo(40);
+    fake.bills.set("304", bill("304", { date: open }));
+    await run();
+    // Kapalı ay başka bir ay; 305 o aya kapanıştan sonra düştü (karar bekliyor, hiçbir hesapta değil)
+    await closeMonth(closed.slice(0, 7), new Date(Date.now() - 3_600_000));
+    fake.bills.set("305", bill("305", { date: closed, invoiceNo: "SUT2026000000305" }));
+    await run();
+    const before = await rows();
+    fake.bills.get("304")!.amount = 1500;
+    fake.bills.get("305")!.amount = 1500;
+    await run();
+    const after = await rows();
+    assert.deepEqual(
+      after.map((x) => [x.externalId, x.payable, x.note, x.needsReview]),
+      before.map((x) => [x.externalId, 1600, x.note, x.needsReview]),
+      "tutar yazıldı, not ve kontrol değişmedi",
+    );
+    assert.equal((await keptLogs()).length, 0);
+  });
+
   test("EA-9.4: Tedarikçiler'de kartı olandan gelen İADE e-faturası gider sayılmaz, elle incelensin diye ayrı listelenir", async () => {
     const [card] = await db.insert(s.suppliers).values({ name: "Sütaş", key: "sütaş", taxNumber: SUTAS.taxNumber }).returning();
     try {

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.57.2 (6 Aralık 2026)
+
+- Kapatılmış bir aydaki fatura Paraşüt'te sonradan değişirse (tutar, tarih ya da kalemler) Asil yönetim paneli o ayın rakamını artık kendiliğinden değiştirmiyor: fatura "dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşüyor; ayı Ayarlar › Dönem kapanışı'ndan yeniden açınca değişiklik sonraki eşitlemede yazılıyor.
+
 ## 0.55.4 (5 Aralık 2026)
 
 - Stok dönemi mühürlendikten sonra bir malzeme su ve buz yapılırsa (ya da su ve buz olmaktan çıkarılırsa) Eldeki stok'taki "Yeniden mühürle" kartı artık o malzemeyi "sayılmadı" diye göstermiyor; sayım değişmediği için yeniden mühür de o malzemenin sayım farkını geri almıyor ve açılışını değiştirmiyor.

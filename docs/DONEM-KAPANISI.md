@@ -1,6 +1,6 @@
 # Dönem kapanışı ve reçete geçmişi
 
-Son güncelleme: 3 Aralık 2026. Yapılacaklar › Dalga 3: "Dönem kapanışı: beyan edilmiş aya sonradan fatura girmesin.
+Son güncelleme: 5 Aralık 2026. Yapılacaklar › Dalga 3: "Dönem kapanışı: beyan edilmiş aya sonradan fatura girmesin.
 Reçete geçmişi tutulsun."
 
 ## 1. Ne işe yarar
@@ -38,9 +38,25 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   defterinin açılışını dondurur ya da dönemi mühürler. Ay yeniden açılsa da bu geri alınmaz. "Ayı kapat" penceresi bunu söyler
   ([STOK-DEFTERI.md](STOK-DEFTERI.md) › Dönem mührü).
 - **Sağlama:** Ayarlar kapalı ayın bugünkü sayısını ve toplamını kapanıştakiyle karşılaştırır; tutmuyorsa "Kapanıştan
-  sonra değişti: …" uyarısı. Kilidin yakalayamadığı yollar bununla görünür: Paraşüt'te sonradan değişen, yeniden
-  tarihlenen ya da iptal edilen fatura (eşitleme Paraşüt'ü izler, beyanın kaynağı oradadır), kasadan çıkan fişin
-  kasada düzeltilmesi, tedarikçi borcunun gideri.
+  sonra değişti: …" uyarısı. Kilidin yakalayamadığı yollar bununla görünür: e-fatura eşitlemesinin kapalı aydaki kayda
+  yazdıkları (aşağıda), kasadan çıkan fişin kasada düzeltilmesi, tedarikçi borcunun gideri.
+
+### Paraşüt eşitlemesi ve kapalı ay
+
+- **Paraşüt'te değişen fatura** (sahibin kararı, Aralık 2026: "kilitlenir, onaya düşer"; kod `src/server/parasut/sync.ts ›
+  applyDraft`, `closedMonthChange`): kaydın sayıldığı ay **ya da** Paraşüt'teki yeni tarihle sayılacağı ay kapalıysa
+  (kapalı aya giren de kapalı aydan çıkan da) eşitleme Paraşüt'te değişen **tarihi, tutarları** (ödenecek, KDV, matrah,
+  iskonto) **ve kalemleri yazmaz**; ayın rakamı ve stok partileri değişmez. Paraşüt bağı, fatura numarası, vade ve
+  Paraşüt'ün ödeme ipucu ("Paraşüt'te ödendi") her zamanki gibi yazılır (kapalı ayda da serbest alanlar). Kayda bir kez not
+  düşülür, kayıt kontrol bekler ve işlem geçmişine bir kez "Kapalı aydaki fatura korundu" yazılır: "Paraşüt'te değişti
+  (tutar 1.100,00 ₺ → 1.320,00 ₺, kalemler); Ekim 2026 dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor, kayıt ve
+  ayın rakamı değişmedi. Yazılması için Ayarlar › Dönem kapanışı'ndan ayı açın; sonraki eşitleme yazar (eski faturada
+  Paraşüt sayfasındaki Tarihten eşitle)". Aynı değişiklik sonraki eşitlemelerde yeniden not, kontrol ya da işlem geçmişi
+  satırı açmaz; Paraşüt'te yine değişirse yeni değişiklik için bir not daha düşülür. **Onay ayı yeniden açmaktır:** ay
+  açılınca eşitleme faturayı yeniden gördüğünde (son 75 gün, ödenmemiş eski fatura ya da "Tarihten eşitle") değişikliği
+  yazar, nota "Paraşüt'te bekleyen değişiklik yazıldı" eklenir. Kapanıştan sonra düşmüş, karar bekleyen kayıt hiçbir
+  hesapta olmadığı için kilitli değildir: Paraşüt'teki değişiklik her zamanki gibi yazılır, karar kutusunda güncel hâli
+  görünür. Kapalı aylar güncellemenin kendi işleminde, kapanışla sıraya girerek okunur (`closedPeriodsLocked`).
 - **Paraşüt'te kalkan fatura** (iptal edilen, silinen, sonradan satış iadesi olduğu anlaşılan, iade e-faturası
   reddedilen): kayıt kapalı ayda sayılıyorsa eşitleme ona **hiç dokunmaz**: silmez, Paraşüt bağını çözmez, kalemlerine
   ve ödeme durumuna dokunmaz; ayın rakamı değişmez. Kayda bir kez not düşülür, işlem geçmişine bir kez "Kapalı aydaki
@@ -64,10 +80,9 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   Kapanıştan sonra düşmüş, karar bekleyen kayıt ve "Bu aya al" kararıyla açık aya alınmış kayıt kapalı ayın hesabında
   olmadığı için her zamanki gibi kalkar; "Kapalı aya işle" kararı verilmiş kayıt korunur. Kapalı aylar her kalkışta
   yeniden okunur: eşitleme sürerken kapatılan ay da korunur.
-- **Eşitlemenin kapalı ayın rakamına hâlâ dokunabildiği yollar** (bilerek ya da henüz kilitlenmedi; sağlama uyarısıyla
-  görünür, ayrı iş): Paraşüt'te tutarı ya da tarihi değişen faturanın güncellenmesi ve yeniden tarihlenmesi (kapalı aya
-  giren de çıkan da), e-faturası değişen kaydın güncellenmesi, yeniden içeri alınan e-faturanın yeni gider faturasına
-  bağlanırken tutarının yazılması. Sağlamanın göremedikleri (yalnız ödenecek toplamına bakar): tevkifatlı e-faturaya
+- **Eşitlemenin kapalı ayın rakamına hâlâ dokunabildiği yollar** (henüz kilitlenmedi; sağlama uyarısıyla görünür, ayrı
+  iş): e-fatura eşitlemesinin (gider faturası olmadan açılmış kayıtta) e-faturası değişen kaydı güncellemesi. Yeniden içeri
+  alınan e-faturanın yeni gider faturasına bağlanması artık bağı yazar, tutarı kapalı ayda bekletir (yukarıdaki kural). Sağlamanın göremedikleri (yalnız ödenecek toplamına bakar): tevkifatlı e-faturaya
   bağlı elle kaydın boş KDV'sinin doldurulması, kapalı ay faturasının kalemlerinin (FIFO partileri) belgeden yeniden
   okunması, bekleyen kaydın alış miktarlarında belgenin tarihiyle sayılması.
 
@@ -141,7 +156,9 @@ eski değişiklikler yalnız işlem geçmişinde (Ayarlar › İşlem geçmişi)
 - Bekleyen kayıt hiçbir hesaba girmez (kapalı ayın rakamı değişmez, açık ayın rakamı da karar verilmeden şişmez).
 - Faturanın şube seçimi kilitli değil: şirketin toplamı ve vergi değişmez; eski faturaların şubesini seçme işi sürüyor.
   Harcamanın şubesi kapalı ayda kilitli (seçme işi yok; tutucu olan).
-- Paraşüt'te değişen eski fatura kilitlenmez, sağlama uyarısıyla görünür (Paraşüt muhasebecinin kaynağıdır). Paraşüt'te
-  kalkan fatura ise kapalı ayda silinmez, notla kontrole düşer (kaydı kaldırmak yöneticinin kararı); ödenmemişse
-  ödenecekler listesinde kalır, not ödenmemesini söyler.
+- Paraşüt'te değişen eski fatura kapalı ayda **kilitlenir, onaya düşer** (sahibin kararı, Aralık 2026; önceden yalnız
+  sağlama uyarısı çıkardı): tarih, tutar ve kalemler yazılmaz, notla kontrole düşer; onay ayı yeniden açmaktır, sonraki
+  eşitleme yazar. İkinci bir onay kutusu açılmadı (kapalı ay kararları tek yerde: Ayarlar › Dönem kapanışı). Paraşüt'te
+  kalkan fatura kapalı ayda silinmez, notla kontrole düşer (kaydı kaldırmak yöneticinin kararı); ödenmemişse ödenecekler
+  listesinde kalır, not ödenmemesini söyler.
 - Kapanış geri alınabilir (yeniden aç); kararlar işlem geçmişinde.

@@ -225,6 +225,11 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   sayfa başına 25 kayıt (Paraşüt'ün üst sınırı). Paraşüt "değişme tarihine göre" süzmeye izin vermediği için her
   eşitleme son faturanın tarihinden **75 gün geriye** bakar; bu pencerede ödenen, düzeltilen ya da iptal edilen
   faturalar güncellenir.
+- **Kapalı ay:** beyan edilmiş (kapatılmış) ayda sayılan faturanın Paraşüt'te sonradan değişen tarihi, tutarları ve
+  kalemleri panele yazılmaz; kapalı aya taşınan ya da kapalı aydan çıkan tarih de öyle. Kayıt "… dönemi kapalı olduğu için
+  Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşer; ay Ayarlar › Dönem kapanışı'ndan yeniden açılınca sonraki
+  eşitleme değişikliği yazar. Paraşüt bağı, numara, vade ve ödeme ipucu yazılmaya devam eder. Paraşüt'te kalkan fatura
+  kapalı ayda silinmez. Ayrıntı: [DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2.
 - **Hız sınırı:** Paraşüt 10 saniyede 10 istek kabul ediyor; istemci istekler arasında ~1 sn bekler, 429'da
   `Retry-After`'a uyar, 5xx'te yeniden dener. Bir eşitleme (okuma + yazma) en fazla ~45 sn sürer; süre dolarsa
   kaldığı sayfa kaydedilir ve sonraki çalışma oradan sürer. "Son fatura tarihi" imleci yalnızca tur tamamlanınca
