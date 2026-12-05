@@ -14,11 +14,16 @@ Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: e
 Sürüm artmaz (canlıda mühürlü dönem yok), göç yok; dilim 2b'nin düğmesi ve günlük işi ayrı PR. Gönderen alıcıdan sonra
 mühürlenirken `loadSealedTransferIns` alıcının saklı girişlerini okur, `sealLedger` `transferPins` / `pinTransferOuts` çıkışı o
 değere sabitler; fark aynı türde (`transfer_cikis`), miktarsız, `transfer-farki:giris:<kimlik>` kaynaklı satır, özette `transferDiff`
-(sürüm 2; türler ve özdeşlikler aynen). Kesim seçimi `senderReadsAtCut` (mührün tanımı `periodClosingCount`): gönderenin dönemi de
-o ayda kapanacaksa alıcının kesimi, değilse bugün. Mühür karşı şubelerin kilitlerini kimlik sırasıyla alır, kilidin içinde
-`transferCounterparts` damgasına bakar. Testler: `tests/stok-defteri-muhur-transfer-db.test.ts` (E1, E4),
-`tests/stok-defteri-muhur-transfer-farki-db.test.ts` (geç fatura, geç mal girişi ve düzeltme, eşzamanlı mühür),
-`tests/stok-defteri-muhur-transfer-farki.test.ts` (saf, 400 senaryoluk tarama). Plan §9.3 ve §18 madde 4.
+(sürüm 2; türler ve özdeşlikler aynen; fark eksi ya da artı). Kesim seçimi YOK (bağımsız inceleme kaldırdı): alıcının mührü açık
+gönderenin yürüyüşünü her zaman kendi kesimiyle okur, ana daldaki gibi. Fark satırı: zincir, iki mühür arasında gönderenin dönemine
+geç kayıt, gönderenin dönemi daha uzun ya da sayımı sonradan silindi, tahmini fiyatla dondurulan giriş. Miktarı tutmayan eş
+sabitlenmez, mühür `unpinnedTransferPeers` ile `console.warn` yazar. Fark satırının adı `moveSourceText`'te "Transfer değerleme
+farkı". Mühür karşı şubelerin kilitlerini kimlik sırasıyla alır, kilidin içinde `transferCounterparts` damgasına bakar. Testler:
+`tests/stok-defteri-muhur-transfer-db.test.ts` (E1, E4, E5), `tests/stok-defteri-muhur-transfer-farki-db.test.ts` (S1 geç fatura,
+S2 geç mal girişi ve düzeltme, S3 eşzamanlı mühür, S4 sayım sonradan silinir, S5 artı fark), `tests/stok-defteri-muhur-transfer-farki.test.ts`
+(saf, uyarı, okunur ad, 400 senaryoluk tarama). Sonrakilere: 2b'nin günlük işi okunamayan transferin `bekliyor`'unu döngüde
+denemez; 6-4/6-5 "Transfer (giden)" = `kinds.transfer_cikis − transferDiff`, fark ayrı; 6-3: "Yeniden mühürle" alıcının saklı
+girişini değiştirirse gönderenin sabitlediği değer eskide kalır (açık soru). Plan §9.3 ve §18 madde 4.
 
 ## ST1-6 dilim 2a (5 Aralık 2026): dilim 2'nin üç ön koşulu, dördüncüsünün kararı (dal st1-6-2a)
 
