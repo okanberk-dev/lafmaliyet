@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.50.3 (5 Aralık 2026)
 
 **Kasa raporunda yalnız yöneticinin yapabildiği düğmeler müdüre görünmüyor**
-- Kasa raporundaki "Kümülatifi temizle" ve "Banka POS'a yaz" düğmeleri artık yalnız yöneticiye görünüyor; müdür bunları daha önce görüp basınca hata alıyordu. Müdür kümülatifi ve fotoğrafta okunan tutarı görmeye devam ediyor.
+- Kasa raporundaki "Kümülatifi temizle", "Banka POS'a yaz" ve "Fotoğrafı sil" düğmeleri artık yalnız yöneticiye görünüyor; müdür bunları daha önce görüp basınca hata alıyordu. Müdür kümülatifi, fotoğrafta okunan tutarı ve raporun fotoğraflarını görmeye devam ediyor.
 
 ## 0.50.2 (5 Aralık 2026)
 

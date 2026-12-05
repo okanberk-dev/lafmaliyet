@@ -108,20 +108,22 @@ export function CardPhotos({
 
 /**
  * Gönderilmiş raporun fotoğrafları (görebilene): "Z raporu · 23:52 · Ayşe". Yönetici bir fotoğrafı silebilir; rapor
- * kalır. Personel yanlış Z / POS fotoğrafının kaldırılmasını isteyebilir (`removal`; yöneticinin onayıyla, fotoğraf 30
+ * kalır (`canDelete`: yalnız yönetici, sayfa `isAdmin` ile verir; sunucu eylemi `requireAdmin`; müdür fotoğrafları görür,
+ * silemez). Personel yanlış Z / POS fotoğrafının kaldırılmasını isteyebilir (`removal`; yöneticinin onayıyla, fotoğraf 30
  * gün saklanır): raporun tek Z fotoğrafında ve fotoğraftan farklı yazılan alanda düğme yok, bekleyende "Kaldırma
  * istendi". Kayıtlı değerler net okunmuş bir değerden farklıysa uyarı kutusu.
  */
 export function SavedPhotos({
   photos,
   diffs,
-  admin,
+  canDelete,
   removal,
   dayEndLabel,
 }: {
   photos: CashPhotoDTO[];
   diffs: PhotoDiff[];
-  admin: boolean;
+  /** "Fotoğrafı sil" düğmesi: yalnız yönetici (`isAdmin`, sunucunun `requireAdmin`iyle aynı kural) */
+  canDelete: boolean;
   removal?: Record<number, "ok" | "pending" | "blocked">;
   /** AsilPOS gününde yazarkasa bölümünün fotoğrafının adı ("Pavo gün sonu fişi"; "Banka POS Z" yerine) */
   dayEndLabel?: string;
@@ -169,7 +171,7 @@ export function SavedPhotos({
                   <PhotoThumb id={p.id} caption={caption} onOpen={() => setViewer({ id: p.id, caption })} className="flex-1">
                     {state === "pending" ? <Badge tone="amber">Kaldırma istendi</Badge> : null}
                   </PhotoThumb>
-                  {admin ? (
+                  {canDelete ? (
                     <IconButton label="Fotoğrafı sil" tone="danger" onClick={() => setConfirm(p)} disabled={pending}>
                       <Trash2 size={15} />
                     </IconButton>
@@ -189,7 +191,7 @@ export function SavedPhotos({
       ) : null}
       <PhotoViewer photo={viewer} onClose={() => setViewer(null)} />
       <ConfirmDialog
-        open={confirm !== null}
+        open={confirm !== null && canDelete}
         onClose={() => setConfirm(null)}
         onConfirm={remove}
         pending={pending}

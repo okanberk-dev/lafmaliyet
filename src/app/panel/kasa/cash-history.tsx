@@ -83,6 +83,7 @@ export function CashHistory({
   latePending = {},
   monthLine = null,
   okcAdmin = {},
+  canDeletePhoto = false,
   modposDays = {},
   okcFirst = null,
   okcLine = null,
@@ -127,6 +128,8 @@ export function CashHistory({
   monthLine?: ReactNode;
   /** Raporların yazarkasa kümülatifi ve "Kümülatifi temizle" (rapor kimliğine göre; docs/planlar/okc-z.md §3.7) */
   okcAdmin?: Record<number, OkcAdminView>;
+  /** Penceredeki "Fotoğrafı sil": yalnız yönetici (sayfa `isAdmin` ile verir; sunucu eylemi `requireAdmin`) */
+  canDeletePhoto?: boolean;
   /**
    * ModPOS kasa föyü olan günler (tarihe göre; docs/arsiv/MODPOS-API.md › Nerede görünür): "ModPOS'tan farklı" rozeti,
    * raporu girilmemiş günün föy cirosu ve gün ayrıntısındaki farklı yazılanlar. Yalnız yöneticinin sayfası verir
@@ -419,6 +422,7 @@ export function CashHistory({
             photoDiffs={openPhotos?.diffs ?? []}
             emailError={open.emailStatus === "failed" ? (open.emailError ?? "bilinmeyen hata") : null}
             okcAdmin={okcAdmin[open.id] ?? null}
+            canDeletePhoto={canDeletePhoto}
             revisions={revisions[open.id] ?? []}
             proposedBy={proposedBy[open.id]}
           />

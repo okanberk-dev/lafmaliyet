@@ -554,6 +554,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       requests={blind ? null : dayRequests}
       proposedBy={blind ? undefined : proposedBy}
       photoRemoval={removal}
+      canDeletePhoto={isAdmin(user.role)}
       prevOkcZ={prevOkc.z}
       // Kartla bahşiş ve cari tahsilatı personelde de düşer: form, kayıtlı görünüm ve WhatsApp aynı kuralla (G11)
       asilpos={blind && asilposState.day ? blindAsilposDay(asilposState.day) : asilposState.day}
@@ -895,6 +896,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             lateApproved={Object.fromEntries(lateApproved)}
             latePending={latePending}
             okcAdmin={okcAdmin}
+            canDeletePhoto={isAdmin(user.role)}
             modposDays={modposDays}
             okcFirst={okcFirst}
             branch={view.branch}

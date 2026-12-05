@@ -1,5 +1,5 @@
-// Kasa raporunda yalnız yöneticinin iki işlemi (5 Aralık 2026): "Kümülatifi temizle" ve "Banka POS'a yaz". Müdür kasanın
-// rakamlarını yöneticinin düzeyinde okur (kasa.rakam), ama bu iki eylem `requireAdmin` ister: müdür düğmeyi görüp basınca
+// Kasa raporunda yalnız yöneticinin üç işlemi (5 Aralık 2026): "Kümülatifi temizle", "Banka POS'a yaz" ve "Fotoğrafı sil". Müdür kasanın
+// rakamlarını yöneticinin düzeyinde okur (kasa.rakam), ama bu eylemler `requireAdmin` ister: müdür düğmeyi görüp basınca
 // reddediliyordu. Ekran artık sunucuyla AYNI kurala (`isAdmin`, requireAdmin'in kuralı) bakar; sunucunun kapısı değişmedi.
 
 import assert from "node:assert/strict";
@@ -101,4 +101,38 @@ test("Banka POS'a yaz: müdür okunan tutarı görür, düğmeyi görmez; yönet
   assert.match(manager, /Fotoğrafta 995/, "müdür okunan tutarı görür");
   assert.ok(!manager.includes("Banka POS&#x27;a yaz") && !manager.includes("Banka POS'a yaz"), "müdürde düğme var");
   assert.match(html(true), /Banka POS(&#x27;|')a yaz/, "yöneticide düğme yok");
+});
+
+// Üçüncü düğme: kayıtlı raporun "Fotoğrafı sil"i (formda ve ay geçmişinin penceresinde). deleteStoredPhoto requireAdmin
+// ister; ekran eskiden rakam gören rolün bayrağına (form: photoUi.admin, pencere: sabit `admin`) bakıyordu
+test("sunucu: Fotoğrafı sil hâlâ requireAdmin ister", () => {
+  const gate = allActionGates(root).find((a) => a.name === "deleteStoredPhoto")?.gates.map((g) => `${g.kind}(${g.args.join(",")})`).join(" ");
+  assert.equal(gate, "requireAdmin()");
+});
+
+test("ekran: Fotoğrafı sil formda ve ay geçmişinde aynı kuraldan (isAdmin(user.role)) gelir; Onaylar'da hiç yok", () => {
+  const page = read("src/app/panel/kasa/page.tsx");
+  assert.equal([...page.matchAll(/canDeletePhoto=\{isAdmin\(user\.role\)\}/g)].length, 2, "form ve ay geçmişi");
+  assert.match(read("src/app/panel/kasa/cash-form.tsx"), /<SavedPhotos [^>]*canDelete=\{canDeletePhoto\}/);
+  assert.match(read("src/app/panel/kasa/cash-history.tsx"), /<ReportSheet[\s\S]*?canDeletePhoto=\{canDeletePhoto\}/);
+  assert.match(read("src/app/panel/kasa/report-sheet.tsx"), /<SavedPhotos photos=\{photos\} diffs=\{\[\]\} canDelete=\{canDeletePhoto\} \/>/);
+  assert.match(read("src/app/panel/onaylar/kasa-cards.tsx"), /<SavedPhotos [^>]*canDelete=\{false\}/);
+  // SavedPhotos'u başka yer kullanmıyor (yeni kullanım bu testi de güncellemeli)
+  const users = ["src/app/panel/kasa/cash-form.tsx", "src/app/panel/kasa/report-sheet.tsx", "src/app/panel/onaylar/kasa-cards.tsx"];
+  for (const f of users) assert.equal([...read(f).matchAll(/<SavedPhotos\b/g)].length, 1, f);
+});
+
+test("Fotoğrafı sil: müdür fotoğrafları görür, düğmeyi görmez; yönetici ikisini de görür", async () => {
+  const require = createRequire(import.meta.url);
+  const marker = require.resolve("server-only");
+  require.cache[marker] = { id: marker, filename: marker, loaded: true, exports: {} } as unknown as NodeJS.Module;
+  const { SavedPhotos } = await import("../src/app/panel/kasa/cash-photos");
+  const photos = [{ id: 41, kind: "kasa-okc", createdAt: "2026-12-04T21:05:00.000Z", byName: "Ayşe", from: null }] as unknown as Parameters<typeof SavedPhotos>[0]["photos"];
+  const html = (canDelete: boolean) => renderToStaticMarkup(createElement(SavedPhotos, { photos, diffs: [], canDelete }));
+  const manager = html(false);
+  assert.match(manager, /Fotoğraflar/, "müdür fotoğrafları görür");
+  assert.match(manager, /Ayşe/);
+  assert.ok(!manager.includes("Fotoğrafı sil"), "müdürde düğme var");
+  assert.ok(!manager.includes("Kaldırılmasını iste"), "müdüre personelin isteği düğmesi de çıkmaz");
+  assert.ok(html(true).includes("Fotoğrafı sil"), "yöneticide düğme yok");
 });
