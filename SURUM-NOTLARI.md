@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.54.3 (5 Aralık 2026)
+
+- Paraşüt eşitlemesi bir faturayı yeniden yazarken aynı anda stok dönemi mühürlenirse o faturanın stok girişi artık mühürden düşmüyor; mühür hesaplanırken bir faturanın stok girişi değişirse mühür yazılmıyor ve "yeniden deneyin" diyor. Eşitleme bir faturada hata alırsa fatura ve kalemleri birlikte eski hâlinde kalıyor.
+
 ## 0.54.2 (5 Aralık 2026)
 
 - Yeni açılan bir şubeye kasa raporu alıcısı girilmezse o şubenin kasa raporu e-postası artık hiç gönderilmiyor; önceden Tuzla'nın alıcılarına gidiyordu. Bu durumda şubenin Rapor alıcıları kartı "Bu şubenin alıcısı yok" uyarısını gösterir; isterseniz alıcı yazabilir ya da "Tuzla ile aynı"yı kendiniz seçebilirsiniz. Tuzla ve Marina'da hiçbir şey değişmedi.

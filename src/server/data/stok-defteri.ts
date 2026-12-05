@@ -67,7 +67,7 @@ import { loadBranchSiteSales } from "@/server/site-sales/sync";
 
 import { loadAsilposIkram } from "./asilpos-ikram";
 import { loadBranchDailySales, loadBranchDayReports, loadBranchPanelWaste } from "./stock-sources";
-import { loadLedgerInflows } from "./stok-defteri-giris";
+import { loadLedgerInflows, type LedgerInflows } from "./stok-defteri-giris";
 import { loadEntryMoves, loadIncomingTransfers, loadSealedTransferOuts } from "./stok-girisleri";
 
 /**
@@ -293,9 +293,14 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
 /**
  * Defter ve yürüyüşün girdisi: malzeme başına dönemin bütün hareketleri (çıkışlar, fatura girişleri, mal girişi, transfer,
  * düzeltme; başlangıç ve sayım farkı hariç), tarih süzülmüş. Mühür (src/server/stok-defteri-muhur.ts) aynı girdiyi sayım
- * farkıyla yeniden yürütür; ekrana yalnız `view` gider
+ * farkıyla yeniden yürütür; ekrana yalnız `view` gider. `inflows`: hesaba giren fatura girişleri (mühür kilidin içinde yeniden
+ * okuyup karşılaştırır)
  */
-export async function loadLedger(branchId: string, now: Date = new Date(), opts: LedgerViewOptions = {}): Promise<{ view: LedgerView; moves: Map<number, LedgerMoveInput[]> }> {
+export async function loadLedger(
+  branchId: string,
+  now: Date = new Date(),
+  opts: LedgerViewOptions = {},
+): Promise<{ view: LedgerView; moves: Map<number, LedgerMoveInput[]>; inflows: LedgerInflows | null }> {
   const [branches, periods, switchDay, model, setting] = await Promise.all([
     listBranches(),
     loadLedgerPeriods(branchId),
@@ -469,7 +474,7 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
       zeroFill: zero,
     },
   };
-  return { view, moves };
+  return { view, moves, inflows };
 }
 
 /** İş günü (05:00 kuralı) */

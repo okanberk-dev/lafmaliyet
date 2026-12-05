@@ -28,6 +28,7 @@ import {
 import { closedDaysBetween } from "@/server/closed-days";
 import { isLockTimeout, loadClosedPeriods } from "@/server/closed-period";
 import { branchStockModel, loadLedger, loadLedgerPeriods, periodClosingCount, sealBlocker, unreadableSourceTransfers, type LedgerPeriodRow } from "@/server/data/stok-defteri";
+import { loadLedgerInflows, type LedgerInflows } from "@/server/data/stok-defteri-giris";
 import { loadSealedTransferIns, loadSealedTransferRows } from "@/server/data/stok-girisleri";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { reportActionError } from "@/server/errors/action";
@@ -144,6 +145,11 @@ export type SealResult =
 const CHANGED_TEXT = "Dönem okunurken değişti; yeniden deneyin.";
 /** Hesaptan sonra sayım kaydedildi (yarış; geçici) */
 export const COUNT_CHANGED_TEXT = "Dönem okunurken değişti (bu arada sayım kaydedildi); yeniden deneyin.";
+/** Hesaptan sonra bir faturanın stok girişi değişti (Paraşüt eşitlemesi, şube, ürün bağlantısı ya da çarpan; yarış; geçici) */
+export const INVOICES_CHANGED_TEXT = "Dönem okunurken değişti (bu arada bir faturanın stok girişi değişti); yeniden deneyin.";
+
+/** Fatura girişlerinin damgası: malzeme başına hareketler (tarih, tür, miktar, maliyet, fatura), malzeme sırasıyla */
+const inflowStamp = (inflows: LedgerInflows | null): string => JSON.stringify([...(inflows?.moves ?? new Map<number, unknown[]>())].sort(([a], [b]) => a - b));
 
 /**
  * İki JSON değeri aynı mı (anahtar sırasından bağımsız). Dönem satırının jsonb alanları iki ayrı okunuşta karşılaştırılır
@@ -220,10 +226,12 @@ export async function sealLedgerPeriod(
   // olan çıkış o değere sabitlenir (transfer değerleme farkı, §18 dördüncü ön koşul); gelen transfer gönderenin saklı çıkışından
   const counterAtRead = await transferCounterparts(db, branchId, open.startsOn, endsOn);
   const transferPins = await loadSealedTransferIns(branchId, open.startsOn, endsOn, db);
-  const { view, moves } = await loadLedger(branchId, now, { through: endsOn });
+  const { view, moves, inflows } = await loadLedger(branchId, now, { through: endsOn });
   if (!view.current || view.current.id !== open.id || !view.opening || view.through !== endsOn) {
     return { status: "bekliyor", reason: CHANGED_TEXT, wait: "gecici" };
   }
+  /** Hesabın okuduğu fatura girişleri (kilidin içinde aynı dönem ve şubeyle yeniden okunup karşılaştırılır) */
+  const inflowsAtRead = inflowStamp(inflows);
   /** Hesabın açılışı dondurulmuş muydu (kilidin içinde yeniden bakılır) */
   const frozenAtRead = view.current.openingLayers !== null;
   /** Hesabın okuduğu dondurulmuş açılış (kilidin içinde değeriyle karşılaştırılır) */
@@ -290,6 +298,14 @@ export async function sealLedgerPeriod(
       // Kilit alındı: bundan sonra gelen yazım dönemi mühürlü bulur
       if ((await ledgerEntriesStamp(tx, branchId, open.startsOn, endsOn)) !== stampAtRead) {
         return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (bu arada stok hareketi girildi ya da iptal edildi); yeniden deneyin.", wait: "gecici" as const };
+      }
+      // Faturalar damgada değil, her okunuşta kalemlerinden türetilir: hesaptan sonra bu dönemin bir faturası eşitlendiyse,
+      // şubesi, tarihi, ürün bağlantısı ya da çarpanı değiştiyse hesap eski girişlerle yapıldı: yazılmaz. Paraşüt eşitlemesi defter
+      // kilidini beklemez; faturayı ve kalemlerini tek işlemde yazar, burada yarım hâli görülmez. Bekleyenler hareket değildir
+      // (`open: false`)
+      const inflowsNow = await loadLedgerInflows({ branchId, startsOn: open.startsOn, to: endsOn, open: false, db: tx });
+      if (inflowStamp(inflowsNow) !== inflowsAtRead) {
+        return { status: "bekliyor" as const, reason: INVOICES_CHANGED_TEXT, wait: "gecici" as const };
       }
       // Hesaptan sonra karşı şube mühürlendiyse (saklı transfer satırı eklendi) hesap eski okumayla yapıldı: yazılmaz. Gönderen
       // önce mühürlendiyse gelen transfer onun saklı çıkışından, alıcı önce mühürlendiyse çıkış onun saklı girişine sabitlenerek

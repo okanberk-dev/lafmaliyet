@@ -82,7 +82,7 @@ test("fatura silinmeden önce cari bağları aynı işlemde çözülür: elle si
   assert.ok(helper.indexOf("releaseInvoiceLinks(tx") < helper.indexOf("tx.delete(s.invoices)"));
   assert.equal([...sync.matchAll(/await deleteWithLinks\(match\)/g)].length, 2, "retire ve e-fatura yolu");
   // Eşitleme yeni satırın takip tabanını yazar, var olan satırın cari sütunlarına dokunmaz
-  const common = sync.slice(sync.indexOf("const common = {"), sync.indexOf("let invoiceId: number;"));
+  const common = sync.slice(sync.indexOf("const common = {"), sync.indexOf("const writeLines = async"));
   assert.doesNotMatch(common, /allocated|ledgerBase|paidByLedger/);
   assert.match(sync, /const cari = await cariFinalSteps\(ctx\);[\s\S]*cari,\n\s+partial \|\| \(eStats/);
 });
