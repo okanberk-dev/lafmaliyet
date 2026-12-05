@@ -7,14 +7,12 @@ import { businessDate } from "@/lib/cash-report";
 import type { Unit } from "@/lib/calc/types";
 import { dateTR } from "@/lib/format";
 import {
-  closingCountOf,
   countFinalDay,
   countFinality,
   openingFromSheet,
   sealEndsOn,
   sealIssue,
   sealLedger,
-  sheetComplete,
   startsOnFor,
   type CountFinalReason,
   type LedgerOpening,
@@ -24,10 +22,10 @@ import { entryRef } from "@/lib/stok-defteri/mal-girisi";
 import { closedDaysBetween } from "@/server/closed-days";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { listBranches } from "@/server/branches";
-import { branchStockModel, loadLedger, loadLedgerPeriods, periodEnd, type LedgerPeriodRow } from "@/server/data/stok-defteri";
-import { loadSealedTransferOuts } from "@/server/data/stok-girisleri";
+import { branchStockModel, loadLedger, loadLedgerPeriods, periodClosingCount, periodEnd, type LedgerPeriodRow } from "@/server/data/stok-defteri";
+import { loadSealedTransferIns, loadSealedTransferOuts, loadSealedTransferRows } from "@/server/data/stok-girisleri";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { ledgerBranchLock, ledgerEntriesStamp } from "@/server/stok-defteri-muhurlu";
+import { ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
 
 /**
  * Sayımın kesinleşmesi ve dönem mührü: sunucu tarafı (tasarım docs/planlar/surekli-stok.md §10.1, §10.2, §4.4; ST1-6
@@ -46,6 +44,12 @@ import { ledgerBranchLock, ledgerEntriesStamp } from "@/server/stok-defteri-muhu
  * ve mühür aynı yoldan, loadLedger). Dilim 1 koruması yalnız şu durumda kalır: gönderen şubenin o günü ne güncel döneminde ne
  * mühürlü bir dönemde (şube durdurulup yeniden başlatıldı, durdurulan dönemin saklanan kaydı yok): çıkış hiçbir yürüyüşte
  * yoktur, mühür yazmaz (`bekliyor`).
+ *
+ * Transfer değerleme farkı (§9.3, §18 dördüncü ön koşul): gönderen alıcıdan SONRA mühürlenirken döneminde çıkan transferin
+ * alıcı tarafında saklı girişi varsa çıkış o donmuş değere sabitlenir, kendi FIFO değeriyle farkı ayrı satıra yazılır
+ * (loadSealedTransferIns → sealLedger `transferPins`); iki şubede çıkış + giriş = 0, mühürlü dönem değişmez. Mühür şubenin ve
+ * transfer ettiği şubelerin kilitlerini kimlik sırasıyla alır ve kilidin içinde karşı şubelerin saklı transfer satırlarının
+ * damgasına bakar (transferCounterparts): iki şube aynı anda mühürlenirse sonraki öbürünün saklı satırlarıyla yeniden hesaplar.
  *
  * Elle stok hareketiyle yarış (ST1-6 dilim 2a): mal girişi, düzeltme, transfer ve iptal aynı kilidi alır ve kilidin içinde
  * mühürlü döneme yazmaz (src/server/stok-defteri-muhurlu.ts). Mühür hesaptan önce ve kilidin içinde dönemin elle hareketlerinin
@@ -99,8 +103,7 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
   if (!open) return { status: "yok", reason: sealIssue({ open: false, closing: null, finality: null })! };
 
   const model = await branchStockModel(branchId);
-  const months = model.ds.stockCounts.filter((c) => c.branchId === branchId).map((c) => c.month);
-  const closingMonth = closingCountOf({ openingMonth: open.openingCountMonth, months, isComplete: (m) => sheetComplete(model.stockSheet(m)), today });
+  const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, today);
   if (!closingMonth) return { status: "bekliyor", reason: sealIssue({ open: true, closing: null, finality: null })! };
   const closed = Object.keys((await loadClosedPeriods(db)).months);
   const finality = countFinality({ month: closingMonth, today, closedMonths: closed, manual: opts.manual });
@@ -109,6 +112,10 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
   const endsOn = sealEndsOn(closingMonth);
   // Elle stok hareketlerinin damgası hesaptan ÖNCE: kilidin içinde yeniden bakılır (yarış, yukarıda)
   const stampAtRead = await ledgerEntriesStamp(db, branchId, open.startsOn, endsOn);
+  // Karşı şubelerin mühürde saklı transfer satırları da hesaptan ÖNCE (kilidin içinde yeniden bakılır): alıcının saklı girişi
+  // olan çıkış o değere sabitlenir (transfer değerleme farkı, §18 dördüncü ön koşul); gelen transfer gönderenin saklı çıkışından
+  const counterAtRead = await transferCounterparts(db, branchId, open.startsOn, endsOn);
+  const transferPins = await loadSealedTransferIns(branchId, open.startsOn, endsOn, db);
   const { view, moves } = await loadLedger(branchId, now, { through: endsOn });
   if (!view.current || view.current.id !== open.id || !view.opening || view.through !== endsOn) {
     return { status: "bekliyor", reason: "Dönem okunurken değişti; yeniden deneyin." };
@@ -145,10 +152,13 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
       pendingSales: view.outflows?.pending.length ?? 0,
       pendingEntries: view.pending.length,
     },
+    transferPins,
   });
 
   return db.transaction(async (tx) => {
-    await tx.execute(ledgerBranchLock(branchId));
+    // Şubenin ve transfer ettiği şubelerin kilitleri, kimlik sırasıyla (transfer yazımıyla aynı sıra: kilitlenme yok). Karşı şube
+    // aynı anda mühürlenirken birimiz öbürünü bekler ve aşağıdaki yeniden denetimde öbürünün saklı satırlarını görür
+    await lockLedgerBranches(tx, [branchId, ...counterAtRead.branches]);
     // Kilidin içinde yeniden: başka bir mühür (ya da durdurma) bu arada dönemi kapattıysa ikinci bir şey yazılmaz
     const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, open.id)).for("update");
     if (!row || row.status !== "acik" || row.branchId !== branchId) {
@@ -163,6 +173,12 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
     // Kilit alındı: bundan sonra gelen yazım dönemi mühürlü bulur
     if ((await ledgerEntriesStamp(tx, branchId, open.startsOn, endsOn)) !== stampAtRead) {
       return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (bu arada stok hareketi girildi ya da iptal edildi); yeniden deneyin." };
+    }
+    // Hesaptan sonra karşı şube mühürlendiyse (saklı transfer satırı eklendi) hesap eski okumayla yapıldı: yazılmaz. Gönderen
+    // önce mühürlendiyse gelen transfer onun saklı çıkışından, alıcı önce mühürlendiyse çıkış onun saklı girişine sabitlenerek
+    // yeniden hesaplanır (iki şubede çıkış + giriş = 0)
+    if ((await transferCounterparts(tx, branchId, open.startsOn, endsOn)).stamp !== counterAtRead.stamp) {
+      return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (transfer yapılan şube bu arada mühürlendi); yeniden deneyin." };
     }
     const sealedAt = new Date();
     await insertMoves(tx, row, seal.moves);
@@ -198,6 +214,34 @@ async function insertMoves(tx: Tx, period: Pick<LedgerPeriodRow, "id" | "branchI
 }
 
 type LedgerPeriodMoveKind = (typeof s.stockLedgerMoves.$inferInsert)["kind"];
+
+/**
+ * Şubenin `[from, to]` günlerindeki (iptal edilmemiş) transferlerinin karşı şubeleri ve karşı tarafta MÜHÜRDE saklı eş
+ * satırların damgası (kaynakları, sıralı). Saklı satırlar yalnız eklenir: karşı şube mühürlenince damga değişir. Mühür hesaptan
+ * önce ve kilidin içinde bakar; değiştiyse yazmaz (§18 dördüncü ön koşul: çıkışın sabitlenmesi ve gelen transferin saklı
+ * çıkıştan okunması hesabın okuduğu duruma bağlı)
+ */
+export async function transferCounterparts(db: Pick<DB, "select">, branchId: string, from: string, to: string): Promise<{ branches: string[]; stamp: string }> {
+  const e = s.stockEntries;
+  const peer = alias(s.stockEntries, "es");
+  const rows = await db
+    .select({ id: peer.id, branchId: peer.branchId, ingredientId: peer.ingredientId, date: peer.date, qty: peer.qty })
+    .from(e)
+    .innerJoin(peer, and(eq(peer.transferKey, e.transferKey), ne(peer.id, e.id)))
+    .where(and(eq(e.branchId, branchId), eq(e.kind, "transfer"), gte(e.date, from), lte(e.date, to), isNull(e.voidedAt)));
+  const branches = [...new Set(rows.map((r) => r.branchId))].filter((b) => b !== branchId).sort();
+  const refs: string[] = [];
+  for (const b of branches) {
+    const mine = rows.filter((r) => r.branchId === b);
+    for (const [kind, list] of [
+      ["transfer_cikis", mine.filter((r) => r.qty < 0)],
+      ["transfer_giris", mine.filter((r) => r.qty > 0)],
+    ] as const) {
+      for (const r of await loadSealedTransferRows(b, kind, list, db)) refs.push(`${b}|${kind}|${r.ref}`);
+    }
+  }
+  return { branches, stamp: refs.sort().join(",") };
+}
 
 /**
  * Şubeye `[startsOn, endsOn]` içinde gelen (iptal edilmemiş) transferlerden maliyeti okunamayanlar (gönderen şube, gün), güne

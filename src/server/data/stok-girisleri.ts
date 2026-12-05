@@ -61,11 +61,21 @@ export async function loadIncomingTransfers(branchId: string, startsOn: string, 
  * Gönderen şubenin MÜHÜRLÜ dönemlerinde saklanan transfer çıkışları (§9.3; ST1-6 dilim 2a): `outs` çıkan satırlar; dönen
  * satırlar `ref` (giris:<kimlik>), işaretli miktar ve FIFO değeri, mühür anındaki yürüyüşten (`stock_ledger_moves`). Gelen
  * transferin maliyeti, gönderenin o günü mühürlüyse buradan okunur (transferCostsFrom): mühürlü gün gönderenin güncel
- * yürüyüşünde yoktur, saklanan değer de bir daha değişmez. Çıkan satırların malzemesi ve günü de süzülür: arama şubenin
- * dizininden (`stock_ledger_moves_branch_idx`: şube, malzeme, gün) gider, şubenin bütün saklı satırları taranmaz
+ * yürüyüşünde yoktur, saklanan değer de bir daha değişmez. Gönderen alıcıdan sonra mühürlendiyse saklı çıkış alıcının saklı
+ * girişine sabitlenmiştir (§18 dördüncü ön koşul); transfer değerleme farkı satırı kaynağı ayrı (`transfer-farki:…`) ve miktarsız
+ * olduğundan burada okunmaz. Çıkan satırların malzemesi ve günü de süzülür: arama şubenin dizininden
+ * (`stock_ledger_moves_branch_idx`: şube, malzeme, gün) gider, şubenin bütün saklı satırları taranmaz
  */
 export async function loadSealedTransferOuts(branchId: string, outs: Iterable<TransferOut>, db: Reader = getDb()): Promise<{ ref: string | null; qty: number; value: number }[]> {
-  const list = [...outs];
+  return loadSealedTransferRows(branchId, "transfer_cikis", outs, db);
+}
+
+/**
+ * Şubenin mühürlü dönemlerinde saklanan, verilen transfer satırlarına (kaynak tam `giris:<kimlik>`) ait `kind` türündeki
+ * satırlar (transfer değerleme farkı satırının kaynağı ayrıdır, dönmez)
+ */
+export async function loadSealedTransferRows(branchId: string, kind: "transfer_cikis" | "transfer_giris", rows: Iterable<TransferOut>, db: Reader): Promise<{ ref: string | null; qty: number; value: number }[]> {
+  const list = [...rows];
   if (!list.length) return [];
   const m = s.stockLedgerMoves;
   const p = s.stockLedgerPeriods;
@@ -78,11 +88,42 @@ export async function loadSealedTransferOuts(branchId: string, outs: Iterable<Tr
         eq(m.branchId, branchId),
         inArray(m.ingredientId, [...new Set(list.map((o) => o.ingredientId))]),
         inArray(m.date, [...new Set(list.map((o) => o.date))]),
-        eq(m.kind, "transfer_cikis"),
+        eq(m.kind, kind),
         inArray(m.ref, [...new Set(list.map((o) => entryRef(o.id)))]),
         eq(p.status, "muhurlu"),
       ),
     );
+}
+
+/**
+ * Gönderen şubeden `[startsOn, to]` günlerinde çıkan (iptal edilmemiş) transferlerin alıcı tarafında MÜHÜRDE saklı girişleri
+ * (§9.3, §18 dördüncü ön koşul): çıkan satırın kaynağı (`giris:<kimlik>`) → alıcının saklı `transfer_giris` satırının miktarı
+ * ve değeri. Alıcı gönderenden önce mühürlendiyse girişini o anki okumayla dondurmuştur; gönderen mühürlenirken çıkışını bu
+ * değere sabitler (sealLedger `transferPins`), farkı transfer değerleme farkı satırına yazar. Alıcının girişi saklı değilse
+ * (alıcı mühürlenmedi; malzeme alıcıda izlenmiyor ya da yeniden sayılmalı) çıkış sabitlenmez
+ */
+export async function loadSealedTransferIns(branchId: string, startsOn: string, to: string, db: Reader = getDb()): Promise<Map<string, { qty: number; value: number }>> {
+  const out = s.stockEntries;
+  const inn = alias(s.stockEntries, "giren");
+  const rows = await db
+    .select({ outId: out.id, inId: inn.id, toBranch: inn.branchId, ingredientId: inn.ingredientId, date: inn.date })
+    .from(out)
+    .innerJoin(inn, and(eq(inn.transferKey, out.transferKey), ne(inn.id, out.id), gt(inn.qty, 0)))
+    .where(and(eq(out.branchId, branchId), eq(out.kind, "transfer"), lt(out.qty, 0), gte(out.date, startsOn), lte(out.date, to), isNull(out.voidedAt)));
+  const pins = new Map<string, { qty: number; value: number }>();
+  if (!rows.length) return pins;
+  for (const toBranch of new Set(rows.map((r) => r.toBranch))) {
+    const mine = rows.filter((r) => r.toBranch === toBranch);
+    const outOf = new Map(mine.map((r) => [entryRef(r.inId), entryRef(r.outId)]));
+    const stored = await loadSealedTransferRows(toBranch, "transfer_giris", mine.map((r) => ({ id: r.inId, ingredientId: r.ingredientId, date: r.date })), db);
+    for (const row of stored) {
+      const outRef = row.ref ? outOf.get(row.ref) : undefined;
+      if (!outRef) continue;
+      const prev = pins.get(outRef);
+      pins.set(outRef, prev ? { qty: prev.qty + row.qty, value: prev.value + row.value } : { qty: row.qty, value: row.value });
+    }
+  }
+  return pins;
 }
 
 /** Transfer çiftinin iki satırı (iptal ikisini birlikte kapatır) */
