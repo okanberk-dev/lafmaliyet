@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.52.0 (5 Aralık 2026)
+
+**Gün sonu e-postaları WhatsApp gün sonu metninin düzeninde**
+- Kasa raporu kaydedilince ve AsilPOS gün sonu gelince giden e-postalar artık WhatsApp'a gönderilen gün sonu metniyle aynı sırada ve aynı başlıklarla geliyor: rapor numarası ve şube, tarih ve kişi, Z no, fotoğraf, farklı yazılanlar, Z, kasa (nakit), kart ya da yazarkasa Z, zayi ve ikram, not. Tuzla ve Marina için aynı.
+- WhatsApp metninde olmayan bilgiler silinmedi, bu bölümlerden sonra geliyor: raporun durumu ve onayı, ödeme dökümü, ikram edilenin değeri, düne ve geçen haftaya göre satış, laffogato.net, cihazlar ve fotoğraf, Pavo karşılaştırması. Eski e-postadaki uyarılar da yerinde: yazarkasa kartı kasanın kartından farklıysa uyarı ve öneri, 1 ₺'nin altındaki kasa farkı kuruşuyla, yazarkasanın fiş sayısı, neye çıktığı yazılmayan fişsiz çıkış.
+- AsilPOS gün sonu e-postası artık kasa raporunun satırlarını da gösteriyor (kasadan çıkanlar, teslim, yazarkasanın KDV'si gibi); her tutar eski iki e-postadan birinde zaten vardı, yeni hesaplanan tutar yok. Hesap, alıcı ya da gönderim kuralı değişmedi; konu satırı aynı; WhatsApp'a gönderilen metin hiç değişmedi.
+- Marina'da kart satırı neyle karşılaştırdığını yazıyor: "Kart (banka gün sonu) AsilPOS ile aynı".
+
 ## 0.51.0 (5 Aralık 2026)
 
 **Stok dönemi kendiliğinden ya da "Dönemi mühürle" düğmesiyle kapanır**

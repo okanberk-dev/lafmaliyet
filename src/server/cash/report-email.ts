@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 
 import { TILL_DEVICE_GROUP, tillDeviceLabel } from "@/lib/branch-settings/groups";
 import { namedTill } from "@/lib/branches";
-import { cashEmailKey, cashLogKey } from "@/lib/cash-report";
+import { cashEmailKey, cashEmailSections, cashLogKey, type CashTextSection } from "@/lib/cash-report";
 import { countAttention } from "@/lib/kor-sayim";
 import { allDroppedSentence, type DroppedRecipient } from "@/lib/notify-recipients";
 import type { TillOnlineRow } from "@/lib/site-sales/calc";
@@ -23,7 +23,7 @@ import { fetchTillOnlineRow } from "@/server/site-sales/sync";
 import { UserError } from "@/server/user-error";
 
 /*
- * Kasa raporunun e-postası (docs/KASA-RAPORU.md › Gönderince): rapor her kaydedildiğinde (gönderim, düzeltme,
+ * Kasa raporunun e-postası (docs/KASA-RAPORU.md › Gün sonu e-postaları): rapor her kaydedildiğinde (gönderim, düzeltme,
  * yöneticinin onayı) alıcılara gider. Sunucu eylemi değil: rapor eylemleri ve onay eylemleri çağırır.
  */
 
@@ -35,6 +35,18 @@ export type CashEmailOutcome = { status: "sent" | "failed" | "off"; error: strin
  */
 export function allDroppedText(dropped: readonly DroppedRecipient[]): string {
   return `${allDroppedSentence("Alıcıların", dropped)} Kasa › Rapor alıcıları'na yöneticinin adresini yazın.`;
+}
+
+/**
+ * Kayıtlı raporun WhatsApp metni bölümleri, yöneticinin satırlarıyla (AsilPOS gün sonu e-postasının gövdesi; sahibin
+ * isteği, 5 Aralık 2026: gün sonu e-postaları WhatsApp metninin düzeninde). Girdiler kasa raporu e-postasınınkiyle aynı
+ * (emailReport): zayi ve ikram, fotoğraflar, kasadan çıkanlar, AsilPOS'tan farklı yazılanlar, açılış ↔ devir, değişen.
+ * `branchName`: gün sonu e-postası şubeyi her zaman yazar
+ */
+export async function reportTextSections(row: typeof s.cashReports.$inferSelect, branchName: string | null): Promise<CashTextSection[]> {
+  const dto = toCashDTO(row);
+  const [extras, integrity, waste] = await Promise.all([cashReportExtras(dto), cashReportIntegrity(dto), dayWaste(row.date, row.branchId)]);
+  return cashEmailSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, ...extras, ...integrity });
 }
 
 /**

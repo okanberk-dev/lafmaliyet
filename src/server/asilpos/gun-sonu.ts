@@ -38,6 +38,7 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import { emailKey } from "@/lib/notify-recipients";
 import { DELETED_REPORT_DAYS } from "@/lib/photo-rules";
 import { addDays, longDateTR } from "@/lib/reminders";
+import { reportTextSections } from "@/server/cash/report-email";
 import { adoptPendingDayPhotos, lockCashReport, lockLateDay, okcServerColumns, type CashTx } from "@/server/cash/report-store";
 import { onNextReport, onReportSaved } from "@/server/closed-days";
 import { loadCashSettings } from "@/server/data/cash-reports";
@@ -660,6 +661,14 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
     // Fotoğrafta okunan ve fotoğrafın kendisi (ek): yönetici gün sonu e-postasında da görür
     const parts = photoIds.length ? await photoMailParts(db, date, photoIds) : null;
     const photo = auto || !rep[0] ? { need: asilposPhotoNeed(day), attached: photoIds.length, check: photoCheck, reads: parts?.reads ?? [] } : null;
+    // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle başlar (sahibin isteği, 5 Aralık 2026). Okunamazsa e-posta yine
+    // gider: başlık, Z ve kasa AsilPOS'un gün sonundan (renderDayEnd)
+    const sections = rep[0]
+      ? await reportTextSections(rep[0], branch?.name ?? branchId).catch((e) => {
+          console.error("[asilpos] gün sonu e-postasının rapor bölümleri okunamadı:", date, e instanceof Error ? e.message : e);
+          return null;
+        })
+      : null;
     const msg = renderDayEnd({
       branchName: branch?.name ?? branchId,
       date,
@@ -680,6 +689,8 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       okc: day.okc,
       photo,
       detail: day.detail,
+      sections,
+      by: rep[0]?.submittedByName ?? null,
     });
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: resolveFrom(notify.from), to, ...msg, ...(parts?.attachments.length ? { attachments: parts.attachments } : {}), idempotencyKey: `${RESEND_ONEKI.gun}${branchId}-${date}-${day.hash}` }, opts);

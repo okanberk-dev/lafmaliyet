@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { htmlText } from "./helpers/html-metin";
+
 import { dayTasks, eveningCashText, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
 import type { AsilposSalesMonth } from "../src/lib/calc/types";
 import { cashReportText, whatsappText, type CashReportFields } from "../src/lib/cash-report";
@@ -272,13 +274,12 @@ test("WhatsApp ve e-posta: AsilPOS gününde eski kasa hiç geçmez; günün kas
   // E-posta: Kart bölümünün satırı, uyarısı ve ikram denetimi
   const at = new Date("2026-11-11T20:00:00Z");
   const modposMail = renderCashReport({ ...f, offRevenue: 300 }, { by: "Ayşe", revision: 1, submittedAt: at, ikramValue: 100 });
-  assert.match(html(modposMail.html), /Eski kasa kart/);
-  assert.match(html(modposMail.html), /Banka POS eski kasadaki karttan 100 ₺ fazla/);
+  // Kart bölümü WhatsApp metninin satırıyla (gün sonu e-postası WhatsApp düzeninde; 5 Aralık 2026)
+  assert.match(html(htmlText(modposMail.html)), /Kart\s+Banka POS: 8\.100 ₺ ⚠️ eski kasadan 100 ₺ fazla/);
   assert.match(html(modposMail.html), /Eski kasanın ödenmez tutarı panelde kayıtlı ikramdan 200 ₺ fazla/);
   const mail = renderCashReport({ ...f, offRevenue: 300 }, { by: "Ayşe", revision: 1, submittedAt: at, ikramValue: 100, kasa: "AsilPOS" });
   for (const part of [mail.html, mail.text]) assert.doesNotMatch(part, /eski kasa/i);
-  assert.match(html(mail.html), /AsilPOS kart/);
-  assert.match(html(mail.html), /Banka POS AsilPOS'taki karttan 100 ₺ fazla/);
+  assert.match(html(htmlText(mail.html)), /Banka POS: 8\.100 ₺ ⚠️ AsilPOS'tan 100 ₺ fazla/);
   assert.match(html(mail.html), /AsilPOS'un ödenmez tutarı panelde kayıtlı ikramdan 200 ₺ fazla/);
   const okcMail = renderCashReport(okc, { by: "Ayşe", revision: 1, submittedAt: at, kasa: "AsilPOS" });
   assert.doesNotMatch(okcMail.html, /eski kasa/i);
