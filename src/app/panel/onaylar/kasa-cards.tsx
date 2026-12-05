@@ -351,7 +351,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
         </p>
         {card.message ? <p className="text-sm break-words text-ink-soft">Neden geç: {card.message}</p> : null}
       </div>
-      {card.photos.length ? <SavedPhotos photos={card.photos} diffs={card.diffs} admin={false} /> : null}
+      {card.photos.length ? <SavedPhotos photos={card.photos} diffs={card.diffs} canDelete={false} /> : null}
       {/* AsilPOS gününde kanıt AsilPOS'un gün sonu (G8); personelin ondan farklı yazdıkları (E-09) */}
       {card.asilpos.day ? (
         <Notice tone="neutral" size="sm" className="tabular" title={asilposZLine(card.asilpos.day)} />
