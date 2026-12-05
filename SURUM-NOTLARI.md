@@ -7,7 +7,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.50.5 (5 Aralık 2026)
 
 **Asistan uzun konuların sonunu da biliyor**
-- Kasa raporu, Paraşüt, fotoğraftan okuma, bildirimler, Bugün, komisyon, tedarikçiler ve öteki rehber konularında asistan artık uzun bölümlerin sonunu atlamıyor; sorduğunuz ayrıntı bölümün sonunda olsa da yanıtlayabiliyor. Asistanın yanıtlarında geliştirme sürecine ait "PR" sözcüğü de artık geçmiyor.
+- Kasa raporu, Paraşüt, fotoğraftan okuma, bildirimler, Bugün, komisyon, tedarikçiler ve öteki rehber konularında asistan artık uzun bölümlerin sonunu atlamıyor; sorduğunuz ayrıntı bölümün sonunda olsa da yanıtlayabiliyor. Asistanın yanıtlarında geliştirme sürecine ait kısaltmalar da artık geçmiyor.
 
 ## 0.50.4 (5 Aralık 2026)
 
