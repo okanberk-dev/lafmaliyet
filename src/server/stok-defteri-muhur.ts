@@ -5,12 +5,14 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { businessDate } from "@/lib/cash-report";
 import type { Unit } from "@/lib/calc/types";
+import { prevMonth } from "@/lib/closed-period";
 import { dateTR } from "@/lib/format";
 import {
   countFinalDay,
   countFinality,
   LEDGER_AUTO_SEALER,
   openingFromSheet,
+  SEAL_WRITE_FAILED_TEXT,
   sealBlockedText,
   sealEndsOn,
   sealIssue,
@@ -28,7 +30,9 @@ import { isLockTimeout, loadClosedPeriods } from "@/server/closed-period";
 import { branchStockModel, loadLedger, loadLedgerPeriods, periodClosingCount, sealBlocker, unreadableSourceTransfers, type LedgerPeriodRow } from "@/server/data/stok-defteri";
 import { loadSealedTransferIns, loadSealedTransferRows } from "@/server/data/stok-girisleri";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
+import { reportActionError } from "@/server/errors/action";
+import { countStamp, ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
+import { UserError } from "@/server/user-error";
 
 /**
  * Sayımın kesinleşmesi ve dönem mührü: sunucu tarafı (tasarım docs/planlar/surekli-stok.md §10.1, §10.2, §4.4; ST1-6
@@ -64,6 +68,14 @@ import { ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/serv
  * mühürlü döneme yazmaz (src/server/stok-defteri-muhurlu.ts). Mühür hesaptan önce ve kilidin içinde dönemin elle hareketlerinin
  * damgasına bakar: arada yazılan ya da iptal edilen kayıt varsa yazmaz (hesap eski kayıtlarla yapıldı, `bekliyor`); kilitten
  * sonra gelen yazım dönemi mühürlü bulur ve reddedilir. Böylece mühürlü döneme girmeyen kayıt kalmaz.
+ *
+ * Sayım yazımıyla yarış (ST1-6 dilim 6-3a): sayım, ek kalem ve listeye ekleme aynı kilidin paylaşımlı biçimini alır
+ * (src/server/stok-defteri-muhurlu.ts lockLedgerForCount). Mühür hesaptan önce ve kilidin içinde sayımın damgasına bakar
+ * (`countStamp`, kapatan aya kadar): arada kaydedilen sayım varsa yazmaz (`bekliyor`, geçici); kilitten sonra gelen sayım
+ * kaydı mührü bekler, sonra dönemi mühürlü bulur (personel reddedilir, yöneticinin düzeltmesi mühre kendiliğinden geçmez).
+ * Kesinleşmiş açılış kilidin içinde değeriyle de karşılaştırılır: hesap okunduğundan farklıysa (yeniden mühür sonraki dönemin
+ * açılışını değiştirir, dilim 6-3b) yazılmaz. Mühür dolu açılışı yeniden yazmaz (yalnız boşsa yazar; migration 0121'deki
+ * tetik kesinleşmiş açılışın izinsiz değişmesini reddeder).
  */
 
 /** Açık bir veritabanı işlemi */
@@ -130,6 +142,27 @@ export type SealResult =
 
 /** Okunurken değişen dönem (yarış; geçici) */
 const CHANGED_TEXT = "Dönem okunurken değişti; yeniden deneyin.";
+/** Hesaptan sonra sayım kaydedildi (yarış; geçici) */
+export const COUNT_CHANGED_TEXT = "Dönem okunurken değişti (bu arada sayım kaydedildi); yeniden deneyin.";
+
+/**
+ * İki JSON değeri aynı mı (anahtar sırasından bağımsız). Dönem satırının jsonb alanları iki ayrı okunuşta karşılaştırılır
+ * (dondurulmuş açılış: hesaptaki ve kilidin içindeki)
+ */
+export function sameJson(a: unknown, b: unknown): boolean {
+  return canonicalJson(a) === canonicalJson(b);
+}
+
+function canonicalJson(v: unknown): string {
+  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(",")}]`;
+  const o = v as Record<string, unknown>;
+  return `{${Object.keys(o)
+    .filter((k) => o[k] !== undefined)
+    .sort()
+    .map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`)
+    .join(",")}}`;
+}
 /** Ekrandaki dönem artık açık değil (çift tıklama, bayat sayfa) */
 const PERIOD_GONE_TEXT = "Bu dönem zaten mühürlendi ya da kapandı; sayfayı yenileyin.";
 /** Ekrandaki kapatan sayımın ayı sunucunun mühürleyeceği aydan farklı */
@@ -166,6 +199,12 @@ export async function sealLedgerPeriod(
   // Ekrandaki dönem ve ay: ağır hesaptan önce (kilidin içindeki yeniden denetim dönemin açık kaldığına bakar: aynı satır)
   if (opts.expect && open.id !== opts.expect.periodId) return { status: "yok", reason: PERIOD_GONE_TEXT };
 
+  // Sayımın damgası modelden ÖNCE (kilidin içinde yeniden bakılır): model yüklendikten sonra kaydedilen sayım damgada görünür
+  // ama hesaba girmezdi. Kapatan ay modelden çıkar; damga onu kesin kapsayan ayla alınır: kapatan ay ayı bitmiş bir aydır
+  // (closingCountOf), en geç geçen ay. Açılış dondurulmamışsa açılış sayımı da içinde. Sayım yazımı paylaşımlı kilitle
+  // beklediği için kilitten sonra değişemez
+  const countsThrough = prevMonth(today.slice(0, 7));
+  const countsAtRead = await countStamp(db, branchId, countsThrough);
   const model = await branchStockModel(branchId);
   const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, today);
   if (opts.expect && closingMonth !== opts.expect.closingMonth) return { status: "yok", reason: SCREEN_CHANGED_TEXT };
@@ -187,6 +226,8 @@ export async function sealLedgerPeriod(
   }
   /** Hesabın açılışı dondurulmuş muydu (kilidin içinde yeniden bakılır) */
   const frozenAtRead = view.current.openingLayers !== null;
+  /** Hesabın okuduğu dondurulmuş açılış (kilidin içinde değeriyle karşılaştırılır) */
+  const openingAtRead = view.current.openingLayers;
   // Gelen transferin maliyeti gönderen şubenin güncel döneminin yürüyüşünden ya da (o gün mühürlüyse) saklanan kaydından
   // okunur (§9.3): gönderen şubenin o günü ikisinde de değilse (şube durdurulup yeniden başlatıldı) çıkış hiçbir yürüyüşte yok
   // ve transfer tahmini fiyatla girerdi; böyle bir dönem mühürlenmez. Okumadan SONRA bakılır: bu arada gönderen şube yeniden
@@ -235,6 +276,16 @@ export async function sealLedgerPeriod(
       if ((row.openingLayers !== null) !== frozenAtRead) {
         return { status: "bekliyor" as const, reason: CHANGED_TEXT, wait: "gecici" as const };
       }
+      // Dondurulmuş açılışın DEĞERİ de hesabınkiyle aynı olmalı: yeniden mühür (dilim 6-3b) sonraki dönemin açılışını aynı
+      // satırda değiştirir; arada değiştiyse hesap eski açılışla yapıldı, yazılmaz
+      if (frozenAtRead && !sameJson(row.openingLayers, openingAtRead)) {
+        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (dönemin açılışı bu arada düzeltildi); yeniden deneyin.", wait: "gecici" as const };
+      }
+      // Modelden sonra bu şubenin sayımı (geçen aya kadar; kapatan ay içinde) değiştiyse hesap eski sayımla yapıldı: yazılmaz.
+      // Kilit alındı: bundan sonra gelen sayım kaydı mührü bekler
+      if ((await countStamp(tx, branchId, countsThrough)) !== countsAtRead) {
+        return { status: "bekliyor" as const, reason: COUNT_CHANGED_TEXT, wait: "gecici" as const };
+      }
       // Hesaptan sonra bu döneme mal girişi, düzeltme, transfer yazıldıysa ya da biri iptal edildiyse hesap eksik: yazılmaz.
       // Kilit alındı: bundan sonra gelen yazım dönemi mühürlü bulur
       if ((await ledgerEntriesStamp(tx, branchId, open.startsOn, endsOn)) !== stampAtRead) {
@@ -248,10 +299,12 @@ export async function sealLedgerPeriod(
       }
       const sealedAt = new Date();
       await insertMoves(tx, row, seal.moves);
-      const opening: LedgerOpening = row.openingLayers ?? view.opening!;
+      // Açılış yalnız boşsa yazılır (dondurulmamış açılış hesaptakidir); dolu açılış yeniden yazılmaz (migration 0121'deki
+      // tetik kesinleşmiş açılışın değişmesini reddeder; aynı değer reddedilmezdi ama yazmaya gerek yok)
+      const opening: { openingLayers?: LedgerOpening } = row.openingLayers === null ? { openingLayers: view.opening! } : {};
       await tx
         .update(s.stockLedgerPeriods)
-        .set({ status: "muhurlu", closingCountMonth: closingMonth, summary: seal.summary, openingLayers: opening, sealedAt, sealedBy: opts.by })
+        .set({ status: "muhurlu", closingCountMonth: closingMonth, summary: seal.summary, ...opening, sealedAt, sealedBy: opts.by })
         .where(and(eq(s.stockLedgerPeriods.id, row.id), eq(s.stockLedgerPeriods.status, "acik")));
       const [next] = await tx
         .insert(s.stockLedgerPeriods)
@@ -278,7 +331,13 @@ export async function sealLedgerPeriod(
   } catch (e) {
     // Kilit süre sınırında alınamadı: işlem geri alındı, hiçbir şey yazılmadı (geçici)
     if (isLockTimeout(e)) return { status: "bekliyor", reason: LEDGER_BUSY_TEXT, wait: "gecici" };
-    throw e;
+    // Veritabanı mührü geri çevirdi (migration 0121'in tetiği, kısıt) ya da yazım düştü: işlem geri alındı. Sorgu iletisi SQL'i
+    // ve parametreleri (özet JSON'u) taşır: zile, e-postaya ve düğmeye kısa sade satır, tam hata yalnız sunucu günlüğüne
+    console.error("[stok-defteri] mühür yazılamadı", { branchId, periodId: open.id, error: e });
+    // Düğme (UserError'ı attempt() hata kaydına yazmaz): beklenmeyen hata uygulamanın hata kaydına da düşer (kayıt sorgunun
+    // parametrelerini almaz, src/lib/error-log.ts describeError). Sabah işinin hatası zile ve e-postaya kısa satırla gider
+    if (opts.manual) reportActionError(e);
+    throw new UserError(SEAL_WRITE_FAILED_TEXT);
   }
 }
 
@@ -348,12 +407,17 @@ export async function finalizeLedgerOpening(branchId: string, opts: { now?: Date
   const month = open.openingCountMonth;
   const finality = countFinality({ month, today: businessDate(now), closedMonths: Object.keys((await loadClosedPeriods(db)).months) });
   if (!finality) return { status: "bekliyor", reason: `Açılış sayımı ${finalDayText(month)} 05:00'te kesinleşir.`, wait: "kesinlesmedi" };
+  // Sayımın damgası hesaptan ÖNCE (açılış ayına kadar), kilidin içinde yeniden bakılır: arada kaydedilen sayım açılışa girmezdi
+  const countsAtRead = await countStamp(db, branchId, month);
   const model = await branchStockModel(branchId);
   const opening = openingFromSheet(model.stockSheet(month), open.startsOn);
   try {
     return await db.transaction(async (tx) => {
       await txLimits(tx, opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS);
       await tx.execute(ledgerBranchLock(branchId));
+      if ((await countStamp(tx, branchId, month)) !== countsAtRead) {
+        return { status: "bekliyor" as const, reason: COUNT_CHANGED_TEXT, wait: "gecici" as const };
+      }
       const done = await tx
         .update(s.stockLedgerPeriods)
         .set({ openingLayers: opening })

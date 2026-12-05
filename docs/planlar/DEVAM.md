@@ -24,6 +24,19 @@ varsa basılamaz; mühür durumu yalnız `{ seal: true }` ile), saf `sealConfirm
 `tests/stok-defteri-muhur-gunluk-db.test.ts`, `tests/stok-defteri-muhur-dugme.test.ts`. Birleştirme koşulu: kasanın `donem`
 metni (kasa 0.33.2) iki şubede kurulu ve bağımsız inceleme. Sonrakiler: 6-3 (yeniden mühürle), 6-4, 6-5.
 
+## ST1-6 dilim 6-3a (5 Aralık 2026): mühür koruması (dal st1-6-3a)
+
+Sürüm 0.54.0, göç `drizzle/0121_stok_muhur_koruma.sql` (tetikler + boş `stock_ledger_reseals`). Geçiş:
+`set_config('stok_defteri.yeniden_muhur', '<mühürlü dönem>', true)` işlem içinde; tetik yalnız o dönemin özetine ve onun kapanış
+ayından açılan `acik` dönemin açılışına izin verir (6-3b kullanacak; DB testi var). Sayım yazımı `lockLedgerForCount`
+(`src/server/stok-defteri-muhurlu.ts`; paylaşımlı, 5 sn, `COUNT_LEDGER_BUSY_TEXT`), mühür ve açılış dondurma `countStamp`'e bakar
+(mühürde modelden ÖNCE, geçen aya kadar; `COUNT_CHANGED_TEXT`), mühür dolu açılışı yazmaz ve değeriyle karşılaştırır
+(`sameJson`). Özet ve açılış izinle de boşaltılamaz. Listeye ekleme `sealedListCheck` (bütün şubeler; yalnız yazan dallarda;
+personel ret, yönetici `sealedNote`). Mührün yazımı veritabanında düşerse `SEAL_WRITE_FAILED_TEXT` (düğme ve sabah işi; tam hata
+sunucu günlüğünde). Testler: `tests/stok-defteri-muhur-koruma-db.test.ts`. 6-3b'ye: yeniden mühür bu kilidi (özel) ve damgayı
+kullanır; transfer satırlarına dokunmaz (açık soru 2 doğmaz). İncelemeden 6-3b'ye kalanlar: mühürlü döneme izinsiz hareket
+ekleme, iznin yeniden mühür kaydına bağlanması, durduruldu → açık/mühürlü geçişleri (plan §18).
+
 ## ST1-6 dördüncü ön koşul (5 Aralık 2026): transfer değerleme farkı (dal st1-6-transfer-farki)
 
 Sürüm artmaz (canlıda mühürlü dönem yok), göç yok; dilim 2b'nin düğmesi ve günlük işi ayrı PR. Gönderen alıcıdan sonra
