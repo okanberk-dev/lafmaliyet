@@ -30,6 +30,7 @@ import { isLockTimeout, loadClosedPeriods } from "@/server/closed-period";
 import { branchStockModel, loadLedger, loadLedgerPeriods, periodClosingCount, sealBlocker, unreadableSourceTransfers, type LedgerPeriodRow } from "@/server/data/stok-defteri";
 import { loadSealedTransferIns, loadSealedTransferRows } from "@/server/data/stok-girisleri";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { reportActionError } from "@/server/errors/action";
 import { countStamp, ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
 import { UserError } from "@/server/user-error";
 
@@ -333,6 +334,9 @@ export async function sealLedgerPeriod(
     // Veritabanı mührü geri çevirdi (migration 0121'in tetiği, kısıt) ya da yazım düştü: işlem geri alındı. Sorgu iletisi SQL'i
     // ve parametreleri (özet JSON'u) taşır: zile, e-postaya ve düğmeye kısa sade satır, tam hata yalnız sunucu günlüğüne
     console.error("[stok-defteri] mühür yazılamadı", { branchId, periodId: open.id, error: e });
+    // Düğme (UserError'ı attempt() hata kaydına yazmaz): beklenmeyen hata uygulamanın hata kaydına da düşer (kayıt sorgunun
+    // parametrelerini almaz, src/lib/error-log.ts describeError). Sabah işinin hatası zile ve e-postaya kısa satırla gider
+    if (opts.manual) reportActionError(e);
     throw new UserError(SEAL_WRITE_FAILED_TEXT);
   }
 }

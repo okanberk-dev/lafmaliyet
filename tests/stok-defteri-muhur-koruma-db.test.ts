@@ -703,6 +703,14 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
       // Düğme
       const button = await ledger.sealStockLedger({ branchId: "tuzla", periodId: jan.id, closingMonth: "2027-01" });
       assert.deepEqual(button, { ok: false, error: SEAL_WRITE_FAILED_TEXT });
+      // Düğmenin hatası uygulamanın hata kaydına da düşer (kayıt arka planda yazılır); sorgunun parametreleri (özet JSON'u) yok
+      let logRow: typeof s.errorLog.$inferSelect | undefined;
+      for (let i = 0; i < 200 && !logRow; i++) {
+        [logRow] = await db.select().from(s.errorLog).where(and(eq(s.errorLog.source, "action"), sql`${s.errorLog.message} like '%deneme: mühür reddedildi%'`));
+        if (!logRow) await new Promise((r) => setTimeout(r, 10));
+      }
+      assert.ok(logRow, "hata kaydında");
+      assert.doesNotMatch(`${logRow.message} ${logRow.stack ?? ""}`, /params|"lines"/, "kayıtta parametre ve özet yok");
       // Sabah işi (11 Şubat: Ocak sayımı kesinleşti)
       at("2027-02-11T08:30:00+03:00");
       const { runLedgerDailyStep } = await import("../src/server/stok-defteri-gunluk");
