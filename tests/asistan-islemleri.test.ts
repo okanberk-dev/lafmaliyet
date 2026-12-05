@@ -54,7 +54,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 16);
+  assert.equal(OP_SPECS.length, 17);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -90,6 +90,13 @@ test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür
   assert.equal(OP_INPUTS.vardiya_hafta_kopyala.safeParse({ kaynakHafta: "2026-11-23" }).success, false);
   assert.equal(OP_INPUTS.vardiya_gun_bosalt.safeParse({ gun: "2026-11-23" }).success, true);
   assert.equal(OP_INPUTS.vardiya_gun_bosalt.safeParse({ gun: "2026-11-23", kisi: "Ayşe" }).success, false);
+  // Mal girişi (ST1-7): tek malzeme, tutar ve tür alanı yok (tutarlı giriş, düzeltme, transfer ekrandan)
+  assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", hammadde: "Süt", miktar: 12, birim: "lt" }).success, true);
+  assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", hammadde: "Süt", miktar: 0 }).success, false);
+  assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", hammadde: "Süt", miktar: 12, tutar: 500 }).success, false);
+  assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", hammadde: "Süt", miktar: 12, tur: "duzeltme" }).success, false);
+  assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", hammadde: ["Süt", "Un"], miktar: 12 }).success, false);
+  assert.equal(OP_INPUTS.mal_girisi_ekle.safeParse({ sube: "Marina", miktar: 12 }).success, false);
 });
 
 // ---------------------------------------------------------------- Kaynak taraması: silme, toplu, şifre yok
@@ -123,6 +130,7 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     parasut: ["saveProductLink"],
     products: ["updateProductPrice"],
     reminders: ["markReminderDone", "restoreReminder", "saveReminder", "setReminderActive"],
+    "stok-girisi": ["addStockEntries"],
     vardiya: ["saveShiftWeekAction"],
     waste: ["addWasteEntry"],
   });
@@ -138,6 +146,7 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   assert.match(apply, /setInvoicePayment\(\[args\.invoiceId\]/);
   assert.match(apply, /rows: \[\{ ref: args\.ref, name, cells, seen \}\]/);
   assert.match(apply, /allocation: \{ mode: args\.mode, lines: \[\] \}/);
+  assert.match(apply, /lines: \[\{ ingredientId: args\.ingredientId, qty: args\.qty, unit: args\.unit, factor: args\.factor, amount: null \}\]/);
   // Hatırlatıcı: tek dönem (through yok); geri al hiçbir kaydı silmez (removeId yok)
   assert.match(apply, /markReminderDone\(args\.reminderId\);/);
   assert.match(apply, /restoreReminder\(args\.reminderId, prev as Parameters<typeof restoreReminder>\[1\]\)/);

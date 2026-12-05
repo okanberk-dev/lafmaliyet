@@ -9,6 +9,7 @@ import { businessDate } from "@/lib/cash-report";
 import { num } from "@/lib/format";
 import { addDays } from "@/lib/reminders";
 import { ENTRY_FORM_KINDS, entryLineIssue, STOCK_ENTRY_LABEL, STOCK_ENTRY_MAX_LINES, stockEntryLineSchema, transferIssue } from "@/lib/stok-defteri/mal-girisi";
+import { currentVia } from "@/server/activity-via";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -71,7 +72,8 @@ export async function addStockEntries(input: z.input<typeof entrySchema>) {
       supplier: d.supplier,
       note: d.note,
       clientKey: d.clientKey,
-      source: "panel",
+      // Panel asistanının onay kartından gelen çağrı (ST1-7) kaydı "asistan" kaynağıyla yazar; geri kalan her şey aynı
+      source: currentVia() === "asistan" ? "asistan" : "panel",
       createdBy: typeof me.id === "number" ? me.id : null,
       createdByName: me.name,
       invoiceId: d.invoiceId ?? null,

@@ -275,8 +275,9 @@ export interface LedgerViewOptions {
   through?: string;
   /**
    * true: açık dönemin mühür durumu da hesaplanır (`seal`: kapatan sayım, kesinleşme, engelin ön denetimi, bekleyen kayıtlar).
-   * Yalnız Eldeki stok'un yönetici sayfası ister (ve sınamalar); öbür okuyucular (kartlar, Tahmini stok, asistan, eylemler) mühür
-   * durumuna bakmaz, ek sorgu (kapalı aylar, engelin transfer taraması) yapılmaz, `seal` null
+   * Yalnız Eldeki stok'un yönetici sayfası ve asistanın yöneticiye `stok_donemi` aracı ister (ve sınamalar); öbür okuyucular
+   * (kartlar, Tahmini stok, asistanın öbür araçları, eylemler) mühür durumuna bakmaz, ek sorgu (kapalı aylar, engelin transfer
+   * taraması) yapılmaz, `seal` null
    */
   seal?: boolean;
 }

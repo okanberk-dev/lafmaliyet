@@ -21,6 +21,7 @@ import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
 import { negativeBalanceBadge, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
 import { LEDGER_ALERT_LABEL, ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "@/lib/stok-defteri/uyari";
+import { staffAlertRows, stockLedgerAudience, type StaffAlertRow } from "@/lib/stok-defteri/gorunum";
 import { adminActor } from "@/lib/roles";
 import {
   invoiceIdOfRef,
@@ -112,7 +113,8 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   const user = adminActor(await requireCan("kayit.yaz"));
   const raw = (await searchParams).malzeme;
   const focus = Number(Array.isArray(raw) ? raw[0] : raw);
-  if (user.role !== "admin") {
+  // Görünüm kuralı tek yerde (src/lib/stok-defteri/gorunum.ts): asistanın stok araçları da aynı işleve sorar
+  if (stockLedgerAudience(user.realRole) !== "admin") {
     // Personelin görünümü (ST1-5b, K9): yalnız biten ve azalan malzemelerin adı ve durumu; miktar, asgari seviye, değer ve
     // "kaç gün" sunucuda süzülür, personelin yanıtına hiç gitmez
     const branch = await currentPhysicalBranch();
@@ -883,14 +885,6 @@ function AlertsNotice({ alerts }: { alerts: LedgerAlert[] }) {
       text={`${shown.map((a) => `${a.name} (${ledgerAlertText(a, true).toLocaleLowerCase("tr")})`).join(", ")}${alerts.length > shown.length ? ` ve ${num(alerts.length - shown.length)} malzeme daha` : ""}. Asgari seviye Tahmini stok'taki kritik eşiktir.`}
     />
   );
-}
-
-/** Personelin satırı: yalnız ad, grup ve durum (K9) */
-type StaffAlertRow = { name: string; status: "bitti" | "azaldi" };
-
-/** Görünümden personelin satırları: miktarsız (rakam alanı yok) */
-function staffAlertRows(view: LedgerView): StaffAlertRow[] {
-  return view.alerts.map((a) => ({ name: a.name, status: a.status }));
 }
 
 /** Personelin Eldeki stok'u (ST1-5b): biten ve azalan malzemeler; rakam yok */

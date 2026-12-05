@@ -382,6 +382,22 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 - **Son mühürlü dönem:** kartta hangi aylar, hangi günler, ne zaman ve elle mi (yöneticinin adıyla) kendiliğinden mi. Personel ve
   müdür kartı görmez. Her mühür ve açılış dondurma işlem geçmişine yazılır (kendiliğinden olanlar "Sistem" adıyla).
 
+## 10e. Panel asistanında stok (5 Aralık 2026)
+
+Panel asistanına stok sorulabilir: "Stok ne durumda?", "Marina'da sütten ne kadar kaldı?", "Mühür neden bekliyor?", "Son mal
+girişleri neler?". Asistan Eldeki stok ve Mal girişi ekranlarının **aynı hesabını** okur; ayrı bir hesap yoktur.
+
+- **Kim neyi görür:** ekrandaki kuralın aynısı. Yönetici eldeki miktarı, değeri, asgari seviyeyi, bekleyenleri, dönemi ve mührü
+  görür; mal girişlerinde tutarı da. Müdür ve personel yalnız biten ve azalan malzemenin adını ve durumunu görür (miktar, asgari
+  seviye ve TL yok); mal girişi listesinde tutar ve karşı şube yok; dönem ve mühür bilgisi yok. Panel asistanı bugün yalnız
+  yöneticiye açık; kural müdür ve personel için de asistanın içinde hazır.
+- **Şube:** her yanıt tek şubenin; Tuzla ve Marina birleştirilmez. "Tümü" seçiliyse asistan hangi şubeyi sorduğunuzu sorar. Müdür
+  ve personel başka şubenin stoğunu soramaz.
+- **Mal girişi kartı:** yönetici "Marina'ya 2 kg espresso geldi" derse asistan onay kartı hazırlar; **Onayla**'ya basılmadan hiçbir
+  şey yazılmaz. Kart tek malzeme içindir, tutar girilmez (son alış fiyatıyla değerlenir), mühürlü güne açılmaz; kayıt Mal girişi
+  ekranındakiyle aynı eylemle ve aynı denetimlerle yazılır, Son kayıtlar'da görünür. Faturası panele gelen şubede kart "faturası gelen
+  malı yazmayın" uyarısını gösterir. Tutarlı giriş, düzeltme, transfer ve iptal ekrandan yapılır (asistan yolu gösterir).
+
 ## 11. Değişmeyenler
 
 - Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, §10d) ve

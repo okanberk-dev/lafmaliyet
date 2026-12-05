@@ -162,7 +162,6 @@ sonucunu oku, notlu satırları ürün ürün düzelt.
 | İş | Boy | İnceleme | Not |
 | --- | --- | --- | --- |
 | ST1-6 mühür: 2b (#383, §1), sonra **6-3 "Yeniden mühürle"** (#383'ten sonraki ilk panel işi), sonra 6-4 … 6-6 | L | Evet (stok değeri, kapalı ay) | 2b yayına girdiği sabah hiçbir şey yazılmaz (istisna: Kasım, Dönem kapanışı'ndan kapatılırsa ertesi sabah iki şubenin açılışı donar); açılış 11 Aralık 05:00'te donar. **İlk mühür en erken 1 Ocak 2027** (yönetici Aralık sayımı tamamken "Dönemi mühürle"ye basarsa ya da Aralık'ı Dönem kapanışı'ndan kapatırsa ertesi sabah), kimse dokunmazsa 11 Ocak 2027 sabahı. Bu yüzden **6-3 ilk mühürden önce, 1 Ocak 2027'den önce yayında olmalı**. 6-3'ün iki açık sorusu `docs/planlar/surekli-stok.md` §18'de. #383 birleşince küçük temizlik: DEVAM'ın başındaki eski paragraf + ST1-6 bölümü ve YAPILACAKLAR › Bitenler satırı silinir; `surekli-stok.md`'deki "her PR kendi satırı" cümlesi yeni kurala çevrilir (§2) |
-| ST1-7: asistanın stok araçları (salt okur + onaylı mal girişi) | S–M | Okumada hayır, işlemde evet | AS1 altyapısıyla |
 | AS1-3: asistan işlem dalgası (netleştirme ve doğrulama) | L | Evet | `docs/planlar/asistan-2.md`; AS1-1 ve AS1-2 bitti |
 | PEL-3b: asistana dosya ekleme, yalnız yönetici | S–M | Evet (dosya üçüncü tarafa gider) | |
 

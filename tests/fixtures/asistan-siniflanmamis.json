@@ -102,8 +102,6 @@
     "stok-defteri.ts:undoZeroFill",
     "stok-defteri.ts:acceptInvoicesToStock",
     "stok-defteri.ts:pullInvoicesNow",
-    "stok-girisi.ts:addStockEntries",
-    "stok-girisi.ts:voidStockEntry",
     "suppliers.ts:removeSupplier",
     "suppliers.ts:unhideSupplier",
     "urun-menusu.ts:setProductMenuRemoved",
