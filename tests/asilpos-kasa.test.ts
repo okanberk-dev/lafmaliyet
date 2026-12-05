@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { htmlText } from "./helpers/html-metin";
+
 import { missingSentence, tillMonths, type TillRow } from "../src/lib/cash-month";
 import { photoKindRefusal } from "../src/lib/cash-out-requests";
 import { cashEmailKey, cashLogKey, cashReportText, computeCash, whatsappText, withCardExtra, type CashReportFields } from "../src/lib/cash-report";
@@ -345,8 +347,8 @@ test("G11: personelin formdaki kart sonucu WhatsApp'taki sonuçla aynı (yalnız
   // Yöneticinin e-postası: satır tutarıyla, fark yok; metin sürümü de söyler
   const mail = renderCashReport(f, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-11T20:00:00Z"), kasa: "AsilPOS", cardExtra: day.cardExtra });
   const html = plain(mail.html);
-  assert.match(html, /− AsilPOS kartla bahşiş \+ cari tahsilatı[\s\S]{0,400}150 ₺/);
-  assert.match(html, /Fark[\s\S]{0,400}Yok/);
+  // HTML WhatsApp metninin kart satırıyla (gün sonu e-postası WhatsApp düzeninde; 5 Aralık 2026)
+  assert.match(htmlText(html), /Banka POS: 8\.150 ₺ ✅ AsilPOS ile aynı \(AsilPOS kartla bahşiş \+ cari tahsilatı 150 ₺ düşüldü\)/);
   assert.match(plain(mail.text), /Banka POS: 8\.150 ₺ ✅ AsilPOS ile aynı \(AsilPOS kartla bahşiş \+ cari tahsilatı 150 ₺ düşüldü\)/);
   // Kayıtlı görünümün satırı: yöneticiye tutar, personele "düşüldü"
   const summary = read("src/app/panel/kasa/cash-summary.tsx");

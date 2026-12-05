@@ -1015,8 +1015,24 @@ export function unreceiptedText(amount: number): string {
 export const unreceiptedLabel = (amount: number) => `Fişsiz çıkış: ${money(amount)}`;
 
 /**
+ * Rapor metninin bölümünün anahtarı, WhatsApp metnindeki sırayla: başlık (rapor numarası, tarih ve kişi, Z no, fotoğraf,
+ * farklı yazılanlar, değişen), Z, kasa (nakit; kasadan çıkan satırlar "Gün içinde çıkan"ın altında), kart ya da yazarkasa
+ * Z, zayi ve ikram, not
+ */
+export type CashTextSectionKey = "head" | "z" | "kasa" | "kart" | "waste" | "note";
+
+/**
+ * Rapor metninin bir bölümü: satırları WhatsApp'ın biçimiyle (`*kalın*`; başlıklı bölümün ilk satırı `*Başlık*`). Boş
+ * bölüm listede yok
+ */
+export interface CashTextSection {
+  key: CashTextSectionKey;
+  lines: string[];
+}
+
+/**
  * Rapor metni: WhatsApp (`"staff"`) ya da e-postanın metin sürümü (`"admin"`; yıldızları şablon siler). Kör kasa
- * (`opts.blind`, CashTextOptions) yalnız personelin metnidir
+ * (`opts.blind`, CashTextOptions) yalnız personelin metnidir. Bölümleri `cashReportSections`'tan, aralarında boş satırla
  */
 export function cashReportText(
   f: CashTextFields,
@@ -1024,6 +1040,22 @@ export function cashReportText(
   audience: CashTextAudience,
   opts: CashTextOptions = {},
 ): string {
+  return cashReportSections(f, meta, audience, opts)
+    .map((b) => b.lines.join("\n"))
+    .join("\n\n");
+}
+
+/**
+ * Rapor metninin bölümleri (WhatsApp metni ve iki gün sonu e-postası aynı bölümlerden; docs/KASA-RAPORU.md › WhatsApp
+ * metni, Gün sonu e-postaları): sıra, başlıklar ve satırlar tek yerde. WhatsApp metni bunları birleştirir (`cashReportText`),
+ * e-postalar kendi HTML biçimiyle yazar (src/lib/cash-text-email.ts)
+ */
+export function cashReportSections(
+  f: CashTextFields,
+  meta: { by: string; revision?: number; waste?: DayWaste | null } & CashReportExtras & CashReportIntegrity & CashTextBranch,
+  audience: CashTextAudience,
+  opts: CashTextOptions = {},
+): CashTextSection[] {
   const blind = opts.blind === true;
   if (blind) {
     // Kör kasa: sayımın rakamları ve onlardan çıkanlar hiçbir satıra girmesin (çağıran sıfırlamamış olsa da)
@@ -1077,8 +1109,59 @@ export function cashReportText(
       ];
   const kart = okcTextBlock(f, audience, meta.kasa);
   const waste = meta.waste?.ikram || meta.waste?.zayi ? ["*Zayi & ikram*", ...(meta.waste.ikram ? [`İkram: ${meta.waste.ikram}`] : []), ...(meta.waste.zayi ? [`Zayi: ${meta.waste.zayi}`] : [])] : [];
-  const blocks = [head, z, kasa, kart, waste, f.note ? [`Not: ${f.note}`] : []].filter((b) => b.length);
-  return blocks.map((b) => b.join("\n")).join("\n\n");
+  const blocks: CashTextSection[] = [
+    { key: "head", lines: head },
+    { key: "z", lines: z },
+    { key: "kasa", lines: kasa },
+    { key: "kart", lines: kart },
+    { key: "waste", lines: waste },
+    { key: "note", lines: f.note ? [`Not: ${f.note}`] : [] },
+  ];
+  return blocks.filter((b) => b.lines.length);
+}
+
+/**
+ * İki gün sonu e-postasının bölümleri (docs/KASA-RAPORU.md › Gün sonu e-postaları): yöneticinin metninin bölümleri
+ * (`cashReportSections(…, "admin")`; o metin ve WhatsApp metni değişmez, altın metinler tests/whatsapp-kor.test.ts) ve
+ * eski e-postada görünüp metinde olmayan iki satır (inceleme, 5 Aralık 2026):
+ * - Yazarkasa bölümünde yazarkasa kartı ↔ kasa kartı satırı (okcReconcile `okc-card`, fark varsa öneri cümlesiyle),
+ *   öteki karşılaştırma satırlarından önce (eski e-postanın sırası). Kısa kart satırı AsilPOS gününde bankayla (Pavo)
+ *   karşılaştırır: yazarkasa kartının farkını yalnız bu satır söyler
+ * - Fişsiz çıkışın satırında "Neye çıktı" boşsa "; neye çıktığı yazılmadı"
+ * Kısa kart satırı bankayla karşılaştırdıysa (AsilPOS gününde Pavo) neyle karşılaştırdığını söyler: "✅ Kart (banka gün
+ * sonu) AsilPOS ile aynı", farkta "⚠️ Kart (banka gün sonu) AsilPOS'tan 120 ₺ fazla"; altındaki yazarkasa satırıyla
+ * çelişki gibi okunmasın (inceleme, 5 Aralık 2026)
+ */
+export function cashEmailSections(
+  f: CashTextFields,
+  meta: { by: string; revision?: number; waste?: DayWaste | null } & CashReportExtras & CashReportIntegrity & CashTextBranch,
+): CashTextSection[] {
+  const sections = cashReportSections(f, meta, "admin");
+  const fx = withCardExtra(f, meta.cardExtra, meta.offDevice, meta.kasa);
+  const k = meta.kasa ?? "Eski kasa";
+  const unreceipted = meta.unreceipted ? `⚠️ ${unreceiptedText(meta.unreceipted)}` : null;
+  return sections.map((sec) => {
+    if (sec.key === "kasa" && unreceipted && !f.cashOutNote?.trim()) {
+      return { ...sec, lines: sec.lines.map((l) => (l === unreceipted ? `${l}; neye çıktığı yazılmadı` : l)) };
+    }
+    if (sec.key === "kart" && okcHasFigures(fx)) {
+      const out = [...sec.lines];
+      if (computeCash(fx).cardSource === "bank") {
+        const same = `✅ Kart ${kasaIc(k)} ile aynı`;
+        const diff = `⚠️ Banka gün sonu ${kasaHal(k, "tan")} `;
+        const i = out.findIndex((l) => l.startsWith(same) || l.startsWith(diff));
+        if (i >= 0) out[i] = out[i].startsWith(same) ? `✅ Kart (banka gün sonu) ${out[i].slice("✅ Kart ".length)}` : `⚠️ Kart (banka gün sonu) ${out[i].slice("⚠️ Banka gün sonu ".length)}`;
+      }
+      const lines = okcReconcile(fx, "admin", k);
+      const card = lines.find((l) => l.key === "okc-card");
+      if (!card) return { ...sec, lines: out };
+      const rest = new Set(lines.filter((l) => l.key !== "okc-card").map((l) => `${TONE_MARK[l.tone]} ${l.text}`));
+      const at = out.findIndex((l) => rest.has(l));
+      out.splice(at < 0 ? out.length : at, 0, `${TONE_MARK[card.tone]} ${card.text}`);
+      return { ...sec, lines: out };
+    }
+    return sec;
+  });
 }
 
 /**

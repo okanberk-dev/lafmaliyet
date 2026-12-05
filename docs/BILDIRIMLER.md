@@ -373,8 +373,10 @@ gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç
 
 AsilPOS'un şubesinin (Marina) gün sonu geçiş gününden itibaren geldiğinde o şubenin kasa raporu alıcılarına (şube başına;
 "Tuzla ile aynı"ysa Tuzla'nınkine; personel ve pasif hesap düşer) "Kasa raporu KR-20261122 · Marina · 22 Kasım Pazar ·
-120 ₺ eksik" gider: satış, ödemeler, ikram / ödenmez, kasa farkı, Z no, dün ve geçen haftayla kıyas, Pavo
-karşılaştırması, panele bağlantı; maliyet ve kâr yok. Rapor alıcıları boş ya da kapalıysa e-posta susmasın diye o şubeye
+120 ₺ eksik" gider. Gövde WhatsApp gün sonu metninin düzeninde ve sırasında (5 Aralık 2026; kasa raporu e-postası da
+öyle, [KASA-RAPORU.md › Gün sonu e-postaları](KASA-RAPORU.md#gün-sonu-e-postaları)): başlık, Z, kasa, kart ya da
+yazarkasa Z, zayi ve ikram, not; sonra ödeme dökümü, ikram edilen, dün ve geçen haftayla kıyas, laffogato.net, cihazlar
+ve fotoğraf, Pavo karşılaştırması, panele bağlantı; maliyet ve kâr yok. Rapor alıcıları boş ya da kapalıysa e-posta susmasın diye o şubeye
 açık etkin bildirim adreslerine gider ("Bütün şubeler" ya da "Yalnız Marina"; "Yalnız Tuzla" adresi almaz). Pavo'nun
 sonucu birkaç dakika içinde bekleniyorsa onu bekler (tek e-posta). İçerik başına bir kez; AsilPOS düzeltip yeniden
 gönderirse "· düzeltildi", sayımsız giden gün sayılınca "· kasa sayıldı" ile bir kez daha. Pavo ya da fotoğraf sonradan

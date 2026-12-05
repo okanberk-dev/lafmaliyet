@@ -7,8 +7,16 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.53.0 (5 Aralık 2026)
 
 **Panel asistanına stok sorulabilir, faturasız gelen mal kartla yazılır**
-- Asistana "Stok ne durumda?", "Marina'da sütten ne kadar kaldı?", "Stok dönemi ne zaman kapanır?" ya da "Son mal girişleri neler?" diye sorabilirsiniz. Yanıt Eldeki stok ve Mal girişi ekranlarındaki rakamların aynısıdır ve her zaman tek şubenindir; Tuzla ile Marina karışmaz, "Tümü" seçiliyse asistan hangi şubeyi sorduğunuzu sorar. Ekranda kim neyi görüyorsa asistanda da onu görür: müdür ve personel yalnız biten ve azalan malzemenin adını görür, miktar ve tutar görmez.
+- Asistana "Stok ne durumda?", "Marina'da sütten ne kadar kaldı?", "Stok dönemi ne zaman kapanır?" ya da "Son mal girişleri neler?" diye sorabilirsiniz. Yanıt Eldeki stok ve Mal girişi ekranlarındaki rakamların aynısıdır ve her zaman tek şubenindir; Tuzla ile Marina karışmaz, "Tümü" seçiliyse asistan hangi şubeyi sorduğunuzu sorar. Panel asistanı şimdilik yalnız yöneticiye açık; ileride müdür ve personele açıldığında Eldeki stok ekranındaki gibi yalnız biten ve azalan malzemenin adını görecekler, miktar ve tutar görmeyecekler.
 - Yönetici "Marina'ya 2 kg espresso geldi" derse asistan bir onay kartı hazırlar; Onayla'ya basmadan hiçbir şey yazılmaz. Kart tek malzeme içindir, tutar girilmez ve kapanmış stok dönemine yazılmaz; kayıt Mal girişi ekranının Son kayıtlar listesinde görünür.
+
+## 0.52.0 (5 Aralık 2026)
+
+**Gün sonu e-postaları WhatsApp gün sonu metninin düzeninde**
+- Kasa raporu kaydedilince ve AsilPOS gün sonu gelince giden e-postalar artık WhatsApp'a gönderilen gün sonu metniyle aynı sırada ve aynı başlıklarla geliyor: rapor numarası ve şube, tarih ve kişi, Z no, fotoğraf, farklı yazılanlar, Z, kasa (nakit), kart ya da yazarkasa Z, zayi ve ikram, not. Tuzla ve Marina için aynı.
+- WhatsApp metninde olmayan bilgiler silinmedi, bu bölümlerden sonra geliyor: raporun durumu ve onayı, ödeme dökümü, ikram edilenin değeri, düne ve geçen haftaya göre satış, laffogato.net, cihazlar ve fotoğraf, Pavo karşılaştırması. Eski e-postadaki uyarılar da yerinde: yazarkasa kartı kasanın kartından farklıysa uyarı ve öneri, 1 ₺'nin altındaki kasa farkı kuruşuyla, yazarkasanın fiş sayısı, neye çıktığı yazılmayan fişsiz çıkış.
+- AsilPOS gün sonu e-postası artık kasa raporunun satırlarını da gösteriyor (kasadan çıkanlar, teslim, yazarkasanın KDV'si gibi); her tutar eski iki e-postadan birinde zaten vardı, yeni hesaplanan tutar yok. Hesap, alıcı ya da gönderim kuralı değişmedi; konu satırı aynı; WhatsApp'a gönderilen metin hiç değişmedi.
+- Marina'da kart satırı neyle karşılaştırdığını yazıyor: "Kart (banka gün sonu) AsilPOS ile aynı".
 
 ## 0.51.0 (5 Aralık 2026)
 

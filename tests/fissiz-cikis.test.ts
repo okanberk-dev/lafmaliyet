@@ -84,7 +84,8 @@ test("e-posta: yöneticinin metninde ve HTML'inde fişsiz çıkış; personelin 
   assert.match(plain(cashReportText(day, meta, "admin")), /− Gün içinde çıkan: 650 ₺ \(süt, buz\)\n⚠️ Fişsiz çıkış: 500 ₺ \(kasadan çıkan satırlarından fazla\)\n= Olması gereken/);
   assert.doesNotMatch(plain(whatsappText(day, meta)), /Fişsiz/);
   const m = renderCashReport(day, { ...meta, revision: 1, submittedAt: new Date("2026-11-24T20:00:00Z") });
-  assert.match(plain(m.html), /Fişsiz çıkış: 500 ₺ \(kasadan çıkan satırlarından fazla\); neye çıktı: süt, buz\./);
+  // HTML WhatsApp metninin satırlarıyla (5 Aralık 2026): neye çıktığı "Gün içinde çıkan"ın yanında, fişsiz çıkış altında
+  assert.match(plain(m.html), /− Gün içinde çıkan[\s\S]{0,600}650 ₺ \(süt, buz\)[\s\S]{0,600}⚠️ Fişsiz çıkış: 500 ₺ \(kasadan çıkan satırlarından fazla\)[\s\S]{0,600}= Olması gereken/);
   assert.match(plain(m.text), /⚠️ Fişsiz çıkış: 500 ₺/);
   assert.doesNotMatch(renderCashReport(day, { by: "Ayşe", revision: 1, submittedAt: new Date() }).html, /Fişsiz/);
 });

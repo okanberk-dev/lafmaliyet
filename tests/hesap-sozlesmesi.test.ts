@@ -1,4 +1,4 @@
-// Hesap sözleşmesi (docs/hesap-sozlesmesi.md): AsilPOS ile ladmin'in ortak hesap belgesi iki depoda bayt bayt aynıdır.
+// Hesap sözleşmesi (docs/hesap-sozlesmesi.md): AsilPOS ile Asil yönetim panelinin ortak hesap belgesi iki depoda bayt bayt aynıdır.
 // Bu test belgenin SHA-256 özetini sabitler; AsilPOS'taki tests/hesap-sozlesmesi.test.ts aynı sabiti taşır. Belge
 // değişince iki kopya ve iki test aynı PR serisinde güncellenir.
 // Çalıştırma: npx tsx --test tests/hesap-sozlesmesi.test.ts
@@ -14,7 +14,7 @@ import { test } from "node:test";
  * 5ea44107…, önceki d447b402…); EX1 PR 9 §12'yi sürüm 2'nin (tek kuruş politikası) kuralıyla güncelledi: kasa deposundaki
  * kopya ve testin sabiti eş kasa PR'ıyla bu belgeye eşitlenir.
  */
-const HESAP_SOZLESMESI_SHA256 = "7e08ebe9b6c10eba3f9659f64850b93f0564e61df4ed226dd53154233f4ce903";
+const HESAP_SOZLESMESI_SHA256 = "17dca0a9b37dcc85e76f0749791b2c3b7f6ee56b2a979e20ff331f1c383d0917";
 
 const root = join(__dirname, "..");
 
