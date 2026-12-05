@@ -190,17 +190,35 @@ export async function writeBranchRow(
   consequence: string,
 ): Promise<{ name: string }> {
   if (input.branch === HOME_BRANCH_ID) throw new UserError("Tuzla'nın fiyatı tabanın kendisidir; sabitlenmez");
-  const secret = await requireBranchWrites(consequence, input.branch);
+  await requireBranchWrites(consequence, input.branch);
   const [snapshot, prices] = await Promise.all([readSiteSnapshot(), readBranchPrices()]);
   const item = snapshot.items.find((i) => i.id === input.siteMenuId);
   if (!item) throw new GoneError(`Kalem sitenin son listesinde yok; ${consequence}.`);
   if (OPTION_MENU_ITEM_IDS.includes(item.id)) throw new UserError("Seçenek fiyatı şubeye göre değişmez (her şubede sitenin tabanı)");
-  const rows = rowsOf(prices.rows, item.id, input.branch);
-  const row = input.make(item, rows, rowsOf(prices.rows, item.id, HOME_BRANCH_ID));
+  const row = input.make(item, rowsOf(prices.rows, item.id, input.branch), rowsOf(prices.rows, item.id, HOME_BRANCH_ID));
+  await writeBranchRowOf(actor, { item, allRows: prices.rows, branch: input.branch, effectiveFrom: input.effectiveFrom, row }, consequence);
+  return { name: item.name };
+}
+
+/**
+ * Hazır satırı, çağıranın verdiği kalem ve satırlarla (panelin kopyası yerine) siteye yazar: bağlanan ürünün şube fiyatı
+ * (src/server/site-menu/link-prices.ts) bağlamadan önce yazılır, kalem o an kopyada olmayabilir (az önce sitede açıldı);
+ * kalem ve satırlar bağlamanın imzalı okuduğu sitenin listesinden. Kurallar writeBranchRow'unkiyle aynı (ana şubeye ve
+ * seçenek kalemine yazılmaz, fiyat bağı kuralı, imzalı POST, yanıtın satırları kopyaya). Hata UserError
+ */
+export async function writeBranchRowOf(
+  actor: string,
+  input: { item: SiteMenuItem; allRows: SiteBranchPrice[]; branch: string; effectiveFrom: string; row: { priceMinor: number | null; priceMinorL: number } },
+  consequence: string,
+): Promise<void> {
+  const { item, row } = input;
+  if (input.branch === HOME_BRANCH_ID) throw new UserError("Tuzla'nın fiyatı tabanın kendisidir; sabitlenmez");
+  const secret = await requireBranchWrites(consequence, input.branch);
+  if (OPTION_MENU_ITEM_IDS.includes(item.id)) throw new UserError("Seçenek fiyatı şubeye göre değişmez (her şubede sitenin tabanı)");
+  const rows = rowsOf(input.allRows, item.id, input.branch);
   const sent = { priceMinor: row.priceMinor, priceMinorL: row.priceMinor !== null && item.priceMinorL > 0 ? row.priceMinorL : 0, effectiveFrom: input.effectiveFrom };
   const body: BranchPriceBody = { id: item.id, branch: input.branch, actor: pushActor(actor), branchPrice: sent };
-  await pushRow(secret, { item, rows, allRows: prices.rows, branch: input.branch, body, sent, consequence });
-  return { name: item.name };
+  await pushRow(secret, { item, rows, allRows: input.allRows, branch: input.branch, body, sent, consequence });
 }
 
 /** Anı gelmemiş bir şube fiyatı satırını geri alır (iptal); yürürlükteki satır geri alınmaz, yerine yeni satır yazılır */

@@ -133,10 +133,16 @@ test("çekirdek: ürünler menü kilidi altında, sitenin fiyatıyla açılır v
   const order = ["await lockMenu(tx);", "newFromSiteTaken(", "insertProduct(tx, { name, size: r.size, categoryId: input.categoryId, price: r.price }", "linkUnderLock(", "if (linked.skipped.length || !linked.applied) throw new UserError("];
   for (let i = 1; i < order.length; i++) assert.ok(tx.indexOf(order[i - 1]) >= 0 && tx.indexOf(order[i - 1]) < tx.indexOf(order[i]), `${order[i - 1]} → ${order[i]}`);
   assert.match(create, /return \{ \.\.\.r, price: fromMinor\(minor\) \};/);
-  // Bağlama da aynı çekirdek: liste uygulanır, ürünsüz AsilPOS satırları bağlanır
+  // Bağlama da aynı çekirdek: liste uygulanır, ürünsüz AsilPOS satırları bağlanır. Var olan ürünü bağlayan yollar
+  // (Siteye bağla, Öneriler, Sitede aç ve bağla) önce şube fiyatını sitede yazar, sonra kilit altında denetler ve bağlar;
+  // işlem geri dönerse yazılan satır geri alınır
   const linkProducts = link.slice(link.indexOf("export async function linkProducts"), link.indexOf("export interface NewFromSiteInput"));
-  assert.match(linkProducts, /await lockMenu\(tx\);\s+return linkUnderLock\(tx, list, requests, at\);/);
-  const core = link.slice(link.indexOf("async function linkUnderLock"), link.indexOf("async function logLinked"));
+  assert.match(linkProducts, /await linkKeepingBranchPrices\(user, requests\);/);
+  const keeping = link.slice(link.indexOf("async function linkKeepingBranchPrices"), link.indexOf("async function logLinked"));
+  const steps = ["writeBranchCarries(", "getDb().transaction(", "await lockMenu(tx);", "assertBranchCarries(", "writeLinks(tx, list, now, at)"];
+  for (let i = 1; i < steps.length; i++) assert.ok(keeping.indexOf(steps[i - 1]) >= 0 && keeping.indexOf(steps[i - 1]) < keeping.indexOf(steps[i]), `${steps[i - 1]} → ${steps[i]}`);
+  assert.match(keeping, /catch \(e\) \{\s+const left = await undoBranchCarries\(user, written\);/);
+  const core = link.slice(link.indexOf("async function writeLinks"), link.indexOf("async function linkUnderLock"));
   assert.match(core, /const applied = await applySiteList\(tx, list, at\);/);
   assert.match(core, /await rematchPosSalesBySite\(/);
   // İşlem geçmişi

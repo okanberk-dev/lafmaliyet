@@ -1193,6 +1193,30 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   açıldı sonucu yine döner (pencere "Tekrar dene"de "aynı adla ürün var" demez). Siteye bağlı olmayan şubede ve sitesiz işletmede site öğesi yok: bağlı ürün oraya
   eklenmez, bağsız ürünün yolu (P5-Ş1) siteye gitmez. Sitenin kendi ekranından eklenen şube sabitlenmez (panelin yazımı
   değil; Sabitleme'den). Test `tests/sube-ekle-sabitle.test.ts`, `tests/urun-karti-menu-db.test.ts` (P5-Ş1-b, P5-Ş1-c).
+- **Bağlanırken (5 Aralık 2026):** bağsız ürün sitedeki bir kaleme bağlanınca ("Sitede aç ve bağla", "Siteye bağla",
+  Öneriler) şube fiyatı artık sitenin satırıdır; panelin satırı bağlı üründe okunmaz. Bu yüzden ana şube (sitenin
+  `homeBranch`'i) dışındaki üye şubenin panelde **kendi fiyatı** varsa (geçerli satır "tabana dön" değil) o şubenin
+  bugünkü fiyatı **bağlamadan önce** sitede kendi satırı olur (Şube fiyatı'nın yazım yolu, `writeBranchRowOf`; an
+  "Hemen", Kim "Ad (siteye bağlanırken)"; taşınan boy tabanı izlemez, taşınmayan boy sitenin bugünkü değerinde kalır).
+  Sahibin kuralı: "Marina fiyatları şimdiki gibi kalsın". Önceden şube bağlanınca tabana düşüyordu (ör. taban 95 ₺,
+  Marina 120 ₺ → bağlandıktan sonra Marina 95 ₺). Kendi fiyatı olmayan (tabanı izleyen) şubeye hiçbir şey yazılmaz:
+  davranış eskisi gibi. Ana şubenin fiyatına hiç dokunulmaz. Sitenin listelemediği site şubesi bağlanınca o kalemin
+  menüsünden çıkar (sitenin kuralı): fiyatı taşınmaz. **Yazılamazsa bağlanmaz:** sitenin ya da ağın hatası, eski site,
+  site şube satırlarını göndermiyor, şube siteye bağlı değil (sitesiz şubenin satırı siteye yazılamaz) ya da ana şube
+  bilinmiyorsa o kaleme bağlanacak ürünler bağlanmaz (Öneriler'de yalnız o kalemin ürünleri atlanır, nedeniyle; "Sitede
+  aç ve bağla"da kalem sitede kalır, Tekrar dene yazıp bağlar). İleti şubeyi ve fiyatını söyler ("Bağlantı kurulmadı:
+  ürünün şubedeki kendi fiyatı (Marina: 120 ₺) siteye yazılamadı (…)"). **Ya hepsi ya hiç:** site işleme katılamaz,
+  telafiyle. Satırlar yazıldıktan sonra liste yeniden çekilir ve menü kilidi altında, bağlamayla aynı işlemde plan
+  yeniden kurulur: her şubenin sitedeki fiyatı paneldekiyle aynı olmalı (P5-Ş1-b'nin tazelik ilkesi: panelin bildiği sitenin
+  yanıtıyla doğrulanır). Tutmazsa (bu arada fiyat panelde ya da sitede değişti) ya da işlem başka bir nedenle geri
+  dönerse yazılan satırlar geri alınır: sitenin önceki kuralı yeni satır olarak (önceki kendi fiyatı ya da "tabana
+  dön"), Kim "Ad (siteye bağlanırken, geri alındı)". Zaman aşımına uğrayan yazım da geri alınır (sitede yapılmış
+  olabilir). Geri alma da yazılamazsa ileti sitede kalan fiyatı ve Fiyatlar › Şube fiyatı'nı söyler, İşlem geçmişine
+  "Bağlanmayan ürünün şube fiyatı sitede geri alınamadı" girer. Başarılı bağlamada İşlem geçmişine "Bağlanan ürünün şube
+  fiyatı siteye yazıldı" girer. Çekirdek `src/server/site-menu/link.ts` › `linkKeepingBranchPrices`, kurallar
+  `src/server/site-menu/link-prices.ts` ve `src/lib/site-menu/link-prices.ts`. **Açık karar (sahibe sorulacak):** yeni,
+  bağlı olmayan ürün iki şubeye birlikte açılınca ikisi de tabanı izler (ilk şube sabitlenmez, `pinOpenedBranches`);
+  bu davranış değişmedi. Test `tests/marina-bagla-fiyat-db.test.ts`, `tests/marina-bagla-fiyat.test.ts`.
 
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 

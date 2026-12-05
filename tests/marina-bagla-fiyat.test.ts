@@ -1,0 +1,64 @@
+// Bağlanan ürünün şube fiyatı, saf kurallar (src/lib/site-menu/link-prices.ts; docs/SUBE.md › Bağlanırken): şubenin
+// paneldeki kendi fiyatı ne zaman taşınır, sitedeki satır nasıl kurulur (taşınan boy kendi satırı, taşınmayan boy sitenin
+// bugünkü değerinde), ne zaman yazım gerekmez ve geri almanın satırı. Davranış (üç yol, ret, geri alma) sahte siteyle:
+// tests/marina-bagla-fiyat-db.test.ts.
+// Çalıştırma: npx tsx --test tests/marina-bagla-fiyat.test.ts
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { carryFailedText, carryPriceText, panelOwnPrice, planCarry } from "../src/lib/site-menu/link-prices";
+
+const T = Date.parse("2026-12-05T12:00:00+03:00");
+const before = (min: number) => new Date(T - min * 60_000).toISOString();
+const after = (min: number) => new Date(T + min * 60_000).toISOString();
+
+test("panelin kendi fiyatı: satır yoksa, 'tabana dön'se ya da anı gelmemişse yok; varsa şubenin bugünkü fiyatı (L'si tabanı izliyorsa tabanın L'si)", () => {
+  const base = { priceMinor: 9_500, priceMinorL: 11_000 };
+  assert.equal(panelOwnPrice(base, [], T), null);
+  assert.equal(panelOwnPrice(base, [{ priceMinor: 12_000, priceMinorL: 0, effectiveFrom: before(10) }, { priceMinor: null, priceMinorL: 0, effectiveFrom: before(1) }], T), null, "tabana dönmüş");
+  assert.equal(panelOwnPrice(base, [{ priceMinor: 12_000, priceMinorL: 0, effectiveFrom: after(5) }], T), null, "anı gelmemiş satır bugün kendi fiyatı değil");
+  assert.deepEqual(panelOwnPrice(base, [{ priceMinor: 12_000, priceMinorL: 0, effectiveFrom: before(1) }], T), { priceMinor: 12_000, priceMinorL: 11_000 });
+  assert.deepEqual(panelOwnPrice(base, [{ priceMinor: 12_000, priceMinorL: 14_000, effectiveFrom: before(1) }], T), { priceMinor: 12_000, priceMinorL: 14_000 });
+  assert.deepEqual(panelOwnPrice({ priceMinor: 9_500, priceMinorL: 0 }, [{ priceMinor: 12_000, priceMinorL: 0, effectiveFrom: before(1) }], T), { priceMinor: 12_000, priceMinorL: 0 });
+});
+
+test("sitede satır yok: taşınan fiyat kendi satırı olarak yazılır, geri alma 'tabana dön'", () => {
+  const p = planCarry({ priceMinor: 9_500, priceMinorL: 0 }, [], { M: 12_000 }, T);
+  assert.deepEqual(p, { want: { priceMinor: 12_000, priceMinorL: 0 }, row: { priceMinor: 12_000, priceMinorL: 0 }, undo: { priceMinor: null, priceMinorL: 0 } });
+});
+
+test("site şubede zaten aynı fiyatı kendi satırıyla gösteriyor: yazım gerekmez; tabanla aynı fiyat ama tabanı izliyorsa yazılır (Tuzla değişince değişirdi)", () => {
+  assert.equal(planCarry({ priceMinor: 9_500, priceMinorL: 0 }, [{ priceMinor: 12_000, priceMinorL: 0, effectiveFrom: before(5) }], { M: 12_000 }, T).row, null);
+  assert.deepEqual(planCarry({ priceMinor: 12_000, priceMinorL: 0 }, [], { M: 12_000 }, T).row, { priceMinor: 12_000, priceMinorL: 0 });
+});
+
+test("site şubede başka kendi fiyatıyla: panelinki yazılır, geri alma sitenin önceki satırını yeniden yazar", () => {
+  const p = planCarry({ priceMinor: 9_500, priceMinorL: 11_000 }, [{ priceMinor: 10_000, priceMinorL: 13_000, effectiveFrom: before(5) }], { M: 12_000, L: 14_000 }, T);
+  assert.deepEqual(p.row, { priceMinor: 12_000, priceMinorL: 14_000 });
+  assert.deepEqual(p.undo, { priceMinor: 10_000, priceMinorL: 13_000 });
+});
+
+test("iki boylu kalemde yalnız M taşınırsa L sitenin bugünkü değerinde kalır: tabanı izliyorsa izlemeye devam eder, kendi fiyatıysa o", () => {
+  const follows = planCarry({ priceMinor: 9_500, priceMinorL: 11_000 }, [], { M: 12_000 }, T);
+  assert.deepEqual(follows.want, { priceMinor: 12_000, priceMinorL: 11_000 });
+  assert.deepEqual(follows.row, { priceMinor: 12_000, priceMinorL: 0 }, "L 0: tabanı izler");
+  const own = planCarry({ priceMinor: 9_500, priceMinorL: 11_000 }, [{ priceMinor: 10_000, priceMinorL: 15_000, effectiveFrom: before(5) }], { M: 12_000 }, T);
+  assert.deepEqual(own.row, { priceMinor: 12_000, priceMinorL: 15_000 });
+});
+
+test("yalnız L taşınırsa ve M tabanı izliyorsa M bugünkü değerinde sabitlenir (sitenin satırı M'siz yazılamaz; fiyat değişmez)", () => {
+  const p = planCarry({ priceMinor: 9_500, priceMinorL: 11_000 }, [], { L: 14_000 }, T);
+  assert.deepEqual(p.row, { priceMinor: 9_500, priceMinorL: 14_000 });
+  assert.deepEqual(p.want, { priceMinor: 9_500, priceMinorL: 14_000 });
+});
+
+test("metinler: şube ve fiyat (iki boyda M ve L); yazılamazsa ne olduğu ve ne yapılacağı, geri alınamadıysa sitede kalan fiyat", () => {
+  assert.match(carryPriceText("Marina", { priceMinor: 12_000, priceMinorL: 0 }), /^Marina: 120\s₺$/);
+  assert.match(carryPriceText("Marina", { priceMinor: 12_000, priceMinorL: 14_000 }), /^Marina: M 120\s₺, L 140\s₺$/);
+  const ok = carryFailedText("Marina: 120 ₺", "Site yanıt vermedi (500); fiyat yazılmadı.");
+  assert.equal(ok, "Bağlantı kurulmadı: ürünün şubedeki kendi fiyatı (Marina: 120 ₺) siteye yazılamadı (Site yanıt vermedi (500); fiyat yazılmadı). Bağlansaydı şube taban fiyattan satardı. Hiçbir fiyat değişmedi; biraz sonra tekrar deneyin.");
+  const left = carryFailedText("Marina: 120 ₺", "site 8 saniyede yanıt vermedi", ["Marina: 120 ₺"]);
+  assert.match(left, /geri alınamadı \(Marina: 120 ₺ kaldı\); Fiyatlar › Şube fiyatı'ndan düzeltin\.$/);
+  assert.doesNotMatch(left, /Hiçbir fiyat değişmedi/);
+});
