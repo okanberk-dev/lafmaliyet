@@ -1,30 +1,37 @@
 import "server-only";
 
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, inArray, isNull } from "drizzle-orm";
 
 import { siteBagli } from "@/lib/branch-features";
 import { slotRows } from "@/lib/menu/sale-items";
-import { pushFailureOf } from "@/lib/prices/bulk";
-import { rowsOf } from "@/lib/prices/branch";
+import { isSiteDown, NOT_TRIED_DOWN, NOT_TRIED_LATE, pushFailureOf } from "@/lib/prices/bulk";
+import { branchPriceAt, rowsOf } from "@/lib/prices/branch";
 import {
+  carryAbortText,
   carryActor,
   carryChangedText,
   carryFailedText,
+  carryGoneText,
   carryNoSiteText,
   carryPriceText,
   carryUndoActor,
   carryUnknownText,
   panelOwnPrice,
   planCarry,
+  undoRow,
   type CarryPlan,
   type SlotMinor,
+  type UndoLeft,
 } from "@/lib/site-menu/link-prices";
-import type { SiteBranchPrice, SiteMenuItem, SiteMenuList } from "@/lib/site-menu/schema";
+import type { SiteMenuItem, SiteMenuList } from "@/lib/site-menu/schema";
 import { toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { logActivity } from "@/server/actions/log";
 import { UserError } from "@/server/actions/util";
 import { getDb, schema as s } from "@/server/db";
 import { writeBranchRowOf } from "@/server/prices/branch-write";
+import { siteLinkSecret } from "@/server/site-link";
+
+import { fetchSiteMenu } from "./sync";
 
 /**
  * Bağlanan ürünün şube fiyatı (docs/SUBE.md › Hangi şubede satılacak: bağlanırken fiyat; saf kurallar
@@ -38,13 +45,18 @@ import { writeBranchRowOf } from "@/server/prices/branch-write";
  *    bağlı değil, liste şube satırlarını göndermedi) o kalemi reddeder, siteye istek gitmez.
  * 2. `writeBranchCarries`: satırlar siteye (Şube fiyatı'nın yazım yolu, writeBranchRowOf). Bir kalemin bir satırı
  *    yazılamazsa o kalemin yazılmış satırları geri alınır (`undoBranchCarries`) ve kaleme bağlanacak ürünler bağlanmaz.
+ *    Site kapalı görünürse (isSiteDown) ya da süre dolarsa sıradaki kalemler denenmez (toplu fiyatın devre kesicisi).
+ *    Yazılanlar bağlamadan önce İşlem geçmişine yazılır (`logBranchCarries`): sunucu arada düşse de iz kalır.
  * 3. `assertBranchCarries`: menü kilidi altında, bağlamanın uygulayacağı (yazımdan sonra yeniden okunan) listeyle plan
  *    yeniden kurulur: her şubenin sitedeki fiyatı paneldekiyle aynı olmalı (P5-Ş1-b'nin tazelik ilkesi: panelin bildiği
  *    sitenin yanıtıyla doğrulanır, tutmazsa bağlanmaz). Tutmazsa ya da işlem başka bir nedenle geri dönerse çağıran
- *    yazılan satırları geri alır (`undoBranchCarries`). Site dış sistemdir, işleme katılamaz: "ya hepsi ya hiç" telafiyle.
+ *    yazılan satırları geri alır (`undoBranchCarries`; site yeniden okunur, satır bu arada başkasınınkiyle örtüldüyse
+ *    geri alınmaz). Site dış sistemdir, işleme katılamaz: "ya hepsi ya hiç" telafiyle.
  *
- * Kendi fiyatı olmayan (tabanı izleyen) şube için hiçbir şey yazılmaz: davranış eskisi gibi. Sitenin listelemediği site
- * şubesi bağlanınca menüden çıkar (sitenin kuralı, tasarım §8.1): fiyatı taşınmaz. Ana şubenin satırı hiç yazılmaz.
+ * Kendi fiyatı olmayan (tabanı izleyen) şube için hiçbir şey yazılmaz: davranış eskisi gibi. Bağlı kalemin üyeliği
+ * sitenin listesini izler (tasarım §8.1, sale-items.ts › addSiteBranches): sitenin listelemediği site şubesi bağlanınca
+ * menüden çıkar, fiyatı taşınmaz; listelediği site şubesi panelde menüde olmasa da (çıkarılmış, bağı çözülmüş kalem)
+ * bağlanınca menüye döner, fiyatı taşınır. Ana şubenin satırı hiç yazılmaz.
  */
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
@@ -78,8 +90,8 @@ export interface WrittenCarry {
   target: CarryTarget;
   /** Satırın anı (ISO) */
   at: string;
-  /** Yazımın gördüğü satırlar (geri almanın fiyat bağı kuralı için) */
-  allRows: SiteBranchPrice[];
+  /** Siteye giden değerler (tek boylu kalemde L 0): geri alma sitedeki satırın bizimki olduğunu bununla tanır */
+  sent: { priceMinor: number; priceMinorL: number };
 }
 
 const key = (t: { siteMenuId: string; branch: string }) => `${t.siteMenuId}\u0000${t.branch}`;
@@ -88,8 +100,10 @@ const priceOf = (t: CarryTarget) => carryPriceText(t.branchName, t.plan.want);
 
 /**
  * İsteklerin şubelere taşınacak fiyatları, `t` anında. Yalnız bağsız kalemin (satış kalemi siteye bağlı değil) satırları
- * taşınır; şube kalemin menüsünde (`on_menu`), açık, fiziksel ve ana şube değil; panelde kendi fiyatı var (panelOwnPrice).
- * Satırın yuvası (M, L) panelin kalemindeki yeriyle (slotRows), sitenin yuvası isteğinkiyle eşlenir
+ * taşınır; şube kalemin üyesi, açık, fiziksel ve ana şube değil; panelde kendi fiyatı var (panelOwnPrice); site kalemi
+ * şubeyi listeliyor (bağlanınca şube o kalemin menüsünde olacak). Menüde olan sitesiz şubenin kendi fiyatı kalemi reddeder
+ * (bağlanınca o şube taban fiyattan satardı); menüde olmayan sitesiz şube bağlanınca da menüye girmez, atlanır. Satırın
+ * yuvası (M, L) panelin kalemindeki yeriyle (slotRows), sitenin yuvası isteğinkiyle eşlenir
  */
 export async function planBranchCarries(db: Reader, list: SiteMenuList, requests: readonly CarryRequest[], t: number): Promise<CarrySet> {
   const out: CarrySet = { targets: [], refused: new Map() };
@@ -112,9 +126,9 @@ export async function planBranchCarries(db: Reader, list: SiteMenuList, requests
     .from(s.products)
     .where(inArray(s.products.saleItemId, free));
   const members = await db
-    .select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId })
+    .select({ saleItemId: s.saleItemBranches.saleItemId, branchId: s.saleItemBranches.branchId, onMenu: s.saleItemBranches.onMenu })
     .from(s.saleItemBranches)
-    .where(and(inArray(s.saleItemBranches.saleItemId, free), eq(s.saleItemBranches.onMenu, true)));
+    .where(inArray(s.saleItemBranches.saleItemId, free));
   const prices = await db
     .select({
       saleItemId: s.saleItemBranchPrices.saleItemId,
@@ -127,7 +141,10 @@ export async function planBranchCarries(db: Reader, list: SiteMenuList, requests
     .where(inArray(s.saleItemBranchPrices.saleItemId, free));
   const branches = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features }).from(s.branches);
   const home = list.homeBranch;
-  const carried = new Map<string, { siteMenuId: string; branch: string; branchName: string; own: SlotMinor; slots: Partial<Record<SiteMenuSlot, number>>; panelAts: number[] }>();
+  const carried = new Map<
+    string,
+    { siteMenuId: string; branch: string; branchName: string; own: SlotMinor; slots: Partial<Record<SiteMenuSlot, number>>; panelAts: number[]; unknown: boolean }
+  >();
   for (const itemId of free) {
     const slots = slotRows(rows.filter((r) => r.saleItemId === itemId));
     if (!slots.M) continue;
@@ -136,6 +153,8 @@ export async function planBranchCarries(db: Reader, list: SiteMenuList, requests
     for (const m of members.filter((x) => x.saleItemId === itemId)) {
       const b = branches.find((x) => x.id === m.branchId);
       if (!b || !b.active || b.kind !== "fiziksel" || b.id === home) continue;
+      // Menüde olmayan sitesiz şube bağlanınca da menüye girmez (addSiteBranches yalnız site şubelerini açar)
+      if (!m.onMenu && !siteBagli(b)) continue;
       // Bağsız kalem şubenin bütün satırlarını okur (loadBranchMenu): panelin ve bağı kalkmış kalemin sitedeki geçmişi
       const bRows = prices
         .filter((p) => p.saleItemId === itemId && p.branchId === b.id)
@@ -145,12 +164,15 @@ export async function planBranchCarries(db: Reader, list: SiteMenuList, requests
       for (const r of mine) {
         const panelSlot = slots.M.id === r.productId ? "M" : slots.L?.id === r.productId ? "L" : null;
         if (!panelSlot) continue;
-        // Ana şube bilinmiyorsa hangi şubenin taban olduğu da bilinmez: taşınmaz, bağlanmaz
-        if (home === null) out.refused.set(r.siteMenuId, carryUnknownText(carryPriceText(b.name, own)));
-        else if (!siteBagli(b)) out.refused.set(r.siteMenuId, carryNoSiteText(carryPriceText(b.name, own)));
-        if (home === null || !siteBagli(b)) continue;
+        // Menüdeki şube: ana şube bilinmiyorsa hangi şubenin taban olduğu da bilinmez, sitesizse satırı yazılamaz;
+        // taşınmaz, bağlanmaz. Menüde olmayan şubenin reddi aşağıda, yalnız site kalemi onu listeliyorsa
+        if (m.onMenu) {
+          if (home === null) out.refused.set(r.siteMenuId, carryUnknownText(carryPriceText(b.name, own)));
+          else if (!siteBagli(b)) out.refused.set(r.siteMenuId, carryNoSiteText(carryPriceText(b.name, own)));
+          if (home === null || !siteBagli(b)) continue;
+        }
         const k = key({ siteMenuId: r.siteMenuId, branch: b.id });
-        const c = carried.get(k) ?? { siteMenuId: r.siteMenuId, branch: b.id, branchName: b.name, own, slots: {}, panelAts: [] };
+        const c = carried.get(k) ?? { siteMenuId: r.siteMenuId, branch: b.id, branchName: b.name, own, slots: {}, panelAts: [], unknown: home === null };
         c.slots[r.slot] ??= panelSlot === "M" ? own.priceMinor : own.priceMinorL;
         c.panelAts.push(...bRows.map((x) => Date.parse(x.effectiveFrom)));
         carried.set(k, c);
@@ -162,7 +184,7 @@ export async function planBranchCarries(db: Reader, list: SiteMenuList, requests
     if (!item || out.refused.has(c.siteMenuId)) continue;
     // Sitenin listelemediği şube bağlanınca bu kalemin menüsünden çıkar (eski site `branches` göndermez: bütün site şubeleri)
     if (item.archived === true || (item.branches && !item.branches.includes(c.branch))) continue;
-    if (!list.branchPrices) {
+    if (c.unknown || !list.branchPrices) {
       out.refused.set(c.siteMenuId, carryUnknownText(carryPriceText(c.branchName, c.own)));
       continue;
     }
@@ -173,19 +195,36 @@ export async function planBranchCarries(db: Reader, list: SiteMenuList, requests
   return out;
 }
 
-/** "Hemen" (saniyeye yuvarlı): panelin satırlarından biri aynı andaysa bir sonraki saniye */
-async function freeInstant(taken: readonly number[]): Promise<string> {
+/**
+ * "Hemen" (saniyeye yuvarlı), `notBefore`'dan (ms) önce değil: anı alınmış (panelin şube satırı ya da sitenin o kalem ve
+ * şubedeki satırı) saniyeyse bir sonraki saniye. Aynı anda başka değerli satır sitenin 409'u olurdu; panelin satırıyla
+ * aynı anda ayna panelin satırını ezmez. Bekler, ileri tarihli an yazmaz: denetim şubenin bugünkü fiyatına bakar
+ */
+async function freeInstant(taken: readonly number[], notBefore = 0): Promise<string> {
   for (;;) {
     const t = Math.floor(Date.now() / 1000) * 1000;
-    if (!taken.includes(t)) return new Date(t).toISOString();
-    await new Promise((r) => setTimeout(r, t + 1_005 - Date.now()));
+    if (t >= notBefore && !taken.includes(t)) return new Date(t).toISOString();
+    const next = t < notBefore ? notBefore : t + 1_000;
+    await new Promise((r) => setTimeout(r, Math.max(0, next + 5 - Date.now())));
   }
 }
 
+const instants = (rows: readonly { effectiveFrom: string }[]) => rows.map((r) => Date.parse(r.effectiveFrom));
+
+/**
+ * Kalem kalem yazımın süresi: bundan sonra yeni kaleme başlanmaz. Sayfaların `maxDuration`'ı 60 sn; her site isteği en çok
+ * 8 sn, yazımdan sonra liste yeniden okunur ve gerekirse geri alınır (docs/SUBE.md › Hangi şubede satılacak: bağlanırken fiyat, ya hepsi ya hiç)
+ */
+const WRITE_BUDGET_MS = 12_000;
+
+const failureReason = (e: unknown) =>
+  pushFailureOf(e)?.kind === "timeout" ? "site 8 saniyede yanıt vermedi" : e instanceof UserError ? e.message : "panelde beklenmeyen bir hata oluştu";
+
 /**
  * Planın satırlarını siteye yazar, kalem kalem. Bir kalemin bir satırı yazılamazsa o kalemin yazılmış (ya da zaman aşımıyla
- * yazılmış olabilecek) satırları geri alınır ve kalem reddedilir (nedeniyle); öbür kalemler sürer. Döner: yazılanlar ve
- * reddedilen kalemler (planın retleri dahil)
+ * yazılmış olabilecek) satırları geri alınır ve kalem reddedilir (nedeniyle); öbür kalemler sürer. Site kapalı görünürse
+ * (ağ, zaman aşımı, 401, 5xx) ya da süre dolduysa sıradaki kalemler denenmez (reddedilir, siteye gitmez). Döner: yazılanlar
+ * ve reddedilen kalemler (planın retleri dahil)
  */
 export async function writeBranchCarries(user: { name: string }, list: SiteMenuList, set: CarrySet): Promise<{ written: WrittenCarry[]; refused: Map<string, string> }> {
   const written: WrittenCarry[] = [];
@@ -193,20 +232,31 @@ export async function writeBranchCarries(user: { name: string }, list: SiteMenuL
   const allRows = list.branchPrices ?? [];
   const groups = new Map<string, CarryTarget[]>();
   for (const t of set.targets) if (t.plan.row) groups.set(t.siteMenuId, [...(groups.get(t.siteMenuId) ?? []), t]);
+  const started = Date.now();
+  let notTried: string | null = null;
   for (const [siteMenuId, targets] of groups) {
+    if (!notTried && Date.now() - started > WRITE_BUDGET_MS) notTried = NOT_TRIED_LATE;
+    if (notTried) {
+      refused.set(siteMenuId, carryFailedText(priceOf(targets[0]), notTried));
+      continue;
+    }
     const done: WrittenCarry[] = [];
     let failed: { target: CarryTarget; reason: string } | null = null;
     for (const target of targets) {
-      const at = await freeInstant(target.panelAts);
+      const row = target.plan.row!;
+      const sent = { priceMinor: row.priceMinor, priceMinorL: target.item.priceMinorL > 0 ? row.priceMinorL : 0 };
+      const at = await freeInstant([...target.panelAts, ...instants(rowsOf(allRows, target.item.id, target.branch))]);
       try {
-        await writeBranchRowOf(carryActor(user.name), { item: target.item, allRows, branch: target.branch, effectiveFrom: at, row: target.plan.row! }, "fiyat yazılmadı");
-        done.push({ target, at, allRows });
+        await writeBranchRowOf(carryActor(user.name), { item: target.item, allRows, branch: target.branch, effectiveFrom: at, row }, "fiyat yazılmadı");
+        done.push({ target, at, sent });
       } catch (e) {
         if (!(e instanceof UserError)) console.error("[menu] bağlanan ürünün şube fiyatı", e);
-        // Zaman aşımı ya da beklenmeyen hata: satır sitede yazılmış olabilir, geri alınır (yazılmadıysa geri alma zararsız)
-        const unsure = !(e instanceof UserError) || pushFailureOf(e)?.kind === "timeout";
-        if (unsure) done.push({ target, at, allRows });
-        failed = { target, reason: pushFailureOf(e)?.kind === "timeout" ? "site 8 saniyede yanıt vermedi" : e instanceof UserError ? e.message : "panelde beklenmeyen bir hata oluştu" };
+        // Zaman aşımı ya da beklenmeyen hata: satır sitede yazılmış olabilir, geri alınır (geri alma siteyi yeniden okur:
+        // satır sitede yoksa bir şey yazmaz)
+        const failure = pushFailureOf(e);
+        if (!(e instanceof UserError) || failure?.kind === "timeout") done.push({ target, at, sent });
+        if (failure && isSiteDown(failure)) notTried = NOT_TRIED_DOWN;
+        failed = { target, reason: failureReason(e) };
         break;
       }
     }
@@ -220,47 +270,105 @@ export async function writeBranchCarries(user: { name: string }, list: SiteMenuL
   return { written, refused };
 }
 
+/** Sitenin taze listesi (geri almadan önce); okunamazsa null */
+async function freshList(): Promise<SiteMenuList | null> {
+  const secret = siteLinkSecret();
+  if (!secret) return null;
+  try {
+    return await fetchSiteMenu(secret);
+  } catch (e) {
+    console.error("[menu] geri almadan önce site okunamadı", e);
+    return null;
+  }
+}
+
 /**
- * Yazılan satırları geri alır: her şubeye sitenin önceki kuralı yeni satır olarak (önceki kendi fiyatı ya da "tabana
- * dön"), yazılan satırdan en az bir saniye sonra. Döner: geri alınamayanların fiyat metni (sitede kalan); varsa İşlem
- * geçmişine de yazılır (Fiyatlar › Şube fiyatı'ndan düzeltilir)
+ * Yazılan satırları geri alır. Önce site yeniden okunur; her satır için:
+ * - satır sitede yoksa (zaman aşımında yazılmamış) bir şey yazılmaz;
+ * - sitede ondan sonra başka bir satır yazıldıysa (başka yönetici, başka sekme) geri alınmaz: geri alma onu ezerdi;
+ *   iletide sitenin şimdiki fiyatı;
+ * - yoksa sitenin ondan önceki kuralı yeni satır olarak yazılır (önceki kendi fiyatı ya da "tabana dön", undoRow).
+ * Site okunamazsa hiçbiri yazılmaz (sitede ne olduğu bilinmeden yazılmaz). Site geri almada kapalı görünürse sıradakiler
+ * denenmez. Döner: geri alınmayanlar (iletinin sonuna); geri alınanlar ve alınmayanlar İşlem geçmişine yazılır
  */
-export async function undoBranchCarries(user: { name: string }, written: readonly WrittenCarry[]): Promise<string[]> {
-  const left: string[] = [];
+export async function undoBranchCarries(user: { name: string }, written: readonly WrittenCarry[]): Promise<UndoLeft[]> {
+  if (!written.length) return [];
+  const left: UndoLeft[] = [];
+  const undone: string[] = [];
+  const fresh = await freshList();
+  let down = false;
   for (const w of written) {
     const t = w.target;
-    const at = new Date(Math.max(Math.floor(Date.now() / 1000) * 1000, Date.parse(w.at) + 1_000)).toISOString();
-    const row = t.plan.row!;
-    const allRows = [...w.allRows, { id: t.item.id, branch: t.branch, priceMinor: row.priceMinor, priceMinorL: row.priceMinorL, effectiveFrom: w.at, createdAt: w.at }];
+    if (!fresh?.branchPrices || down) {
+      left.push({ kind: down ? "failed" : "unread", price: priceOf(t) });
+      continue;
+    }
+    const item = fresh.items.find((i) => i.id === t.item.id) ?? t.item;
+    const rows = rowsOf(fresh.branchPrices, t.item.id, t.branch);
+    const mine = Date.parse(w.at);
+    const ours = rows.some((r) => Date.parse(r.effectiveFrom) === mine && r.priceMinor === w.sent.priceMinor && r.priceMinorL === w.sent.priceMinorL);
+    if (!ours) continue;
+    if (rows.some((r) => Date.parse(r.effectiveFrom) > mine)) {
+      const now = branchPriceAt({ priceMinor: item.priceMinor, priceMinorL: item.priceMinorL > 0 ? item.priceMinorL : 0 }, rows, Date.now());
+      left.push({ kind: "stale", price: carryPriceText(t.branchName, now) });
+      continue;
+    }
+    const at = await freeInstant([...t.panelAts, ...instants(rows)], mine + 1_000);
     try {
-      await writeBranchRowOf(carryUndoActor(user.name), { item: t.item, allRows, branch: t.branch, effectiveFrom: at, row: t.plan.undo }, "geri alınmadı");
+      await writeBranchRowOf(carryUndoActor(user.name), { item, allRows: fresh.branchPrices, branch: t.branch, effectiveFrom: at, row: undoRow(rows, mine) }, "geri alınmadı");
+      undone.push(`${t.item.name} · ${priceOf(t)}`);
     } catch (e) {
       console.error("[menu] bağlanan ürünün şube fiyatı geri alınamadı", e);
-      left.push(priceOf(t));
+      const failure = pushFailureOf(e);
+      if (failure && isSiteDown(failure)) down = true;
+      left.push({ kind: "failed", price: priceOf(t) });
     }
   }
-  if (left.length) await logActivity(user, "Bağlanmayan ürünün şube fiyatı sitede geri alınamadı", `${left.join("; ")} · Fiyatlar › Şube fiyatı'ndan düzeltilmeli`);
+  if (undone.length) await logActivity(user, "Bağlanmayan ürünün sitede yazılan şube fiyatı geri alındı", undone.join("; "));
+  if (left.length) {
+    await logActivity(user, "Bağlanmayan ürünün şube fiyatı sitede geri alınamadı", `${left.map((x) => `${x.price} (${UNDO_LEFT_NOTE[x.kind]})`).join("; ")} · Fiyatlar › Şube fiyatı'ndan bakılmalı`);
+  }
   return left;
+}
+
+const UNDO_LEFT_NOTE: Record<UndoLeft["kind"], string> = {
+  failed: "geri alma yazılamadı, sitede kaldı",
+  stale: "sitede bu arada başka fiyat yazıldı, sitenin şimdiki fiyatı",
+  unread: "site okunamadı, kalmış olabilir",
+};
+
+/** Bağlama isteklerinin etiketleri ve kilit altındaki süzgecin atlama nedenleri, site kalemine göre (iletiler için) */
+export interface CarryContext {
+  label: (siteMenuId: string) => string;
+  skipped: (siteMenuId: string) => string | null;
 }
 
 /**
  * Menü kilidi altında, bağlamanın uygulayacağı listeyle: plan yeniden kurulur ve her satır sitede yazılmış görünmeli
  * (şubenin sitedeki fiyatı paneldekiyle aynı ve kendi satırı). Yazılan ama artık gerekmeyen satır da (istek bu arada
- * bağlanamaz oldu) bağlamayı durdurur: çağıran geri alır. Tutmazsa UserError (işlem geri döner)
+ * bağlanamaz oldu) bağlamayı durdurur: çağıran geri alır. Tutmazsa UserError (işlem geri döner, istekteki hiçbir ürün
+ * bağlanmaz); ileti hangi ürün olduğunu ve nedenini söyler
  */
-export async function assertBranchCarries(tx: Reader, list: SiteMenuList, requests: readonly CarryRequest[], written: readonly WrittenCarry[], t: number): Promise<void> {
+export async function assertBranchCarries(tx: Reader, list: SiteMenuList, requests: readonly CarryRequest[], written: readonly WrittenCarry[], t: number, ctx: CarryContext): Promise<void> {
   const set = await planBranchCarries(tx, list, requests, t);
-  const [refusal] = set.refused.values();
-  if (refusal) throw new UserError(refusal);
+  const [refusal] = set.refused.entries();
+  if (refusal) throw new UserError(carryAbortText(ctx.label(refusal[0]), refusal[1]));
   const open = set.targets.find((x) => x.plan.row !== null);
-  if (open) throw new UserError(carryChangedText(priceOf(open)));
+  if (open) throw new UserError(carryChangedText(ctx.label(open.siteMenuId), priceOf(open), carryPriceText(open.branchName, open.plan.site)));
   const needed = new Set(set.targets.map(key));
   const orphan = written.find((w) => !needed.has(key(w.target)));
-  if (orphan) throw new UserError(carryChangedText(priceOf(orphan.target)));
+  if (orphan) throw new UserError(carryGoneText(ctx.label(orphan.target.siteMenuId), ctx.skipped(orphan.target.siteMenuId)));
 }
 
-/** Bağlama kurulunca İşlem geçmişine: hangi kalemin hangi şubesine hangi fiyat yazıldı */
+/**
+ * Siteye yazılan satırlar, bağlamadan önce İşlem geçmişine (sunucu arada düşse de sitedeki satırın izi kalır). Bağlama
+ * kurulmazsa geri alma ayrıca yazılır (undoBranchCarries); kurulursa ikinci kayıt yok
+ */
 export async function logBranchCarries(user: { name: string }, written: readonly WrittenCarry[]): Promise<void> {
   if (!written.length) return;
-  await logActivity(user, "Bağlanan ürünün şube fiyatı siteye yazıldı", written.map((w) => `${w.target.item.name} · ${priceOf(w.target)} (değişmedi)`).join("; "));
+  await logActivity(
+    user,
+    "Bağlanan ürünün şube fiyatı siteye yazıldı",
+    `${written.map((w) => `${w.target.item.name} · ${priceOf(w.target)}`).join("; ")} · şubenin fiyatı değişmedi; bağlanmazsa geri alınır`,
+  );
 }

@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { carryFailedText, carryPriceText, panelOwnPrice, planCarry } from "../src/lib/site-menu/link-prices";
+import { carryChangedText, carryFailedText, carryGoneText, carryPriceText, carryUndoFailedText, panelOwnPrice, planCarry, undoRow } from "../src/lib/site-menu/link-prices";
 
 const T = Date.parse("2026-12-05T12:00:00+03:00");
 const before = (min: number) => new Date(T - min * 60_000).toISOString();
@@ -25,7 +25,7 @@ test("panelin kendi fiyatı: satır yoksa, 'tabana dön'se ya da anı gelmemişs
 
 test("sitede satır yok: taşınan fiyat kendi satırı olarak yazılır, geri alma 'tabana dön'", () => {
   const p = planCarry({ priceMinor: 9_500, priceMinorL: 0 }, [], { M: 12_000 }, T);
-  assert.deepEqual(p, { want: { priceMinor: 12_000, priceMinorL: 0 }, row: { priceMinor: 12_000, priceMinorL: 0 }, undo: { priceMinor: null, priceMinorL: 0 } });
+  assert.deepEqual(p, { want: { priceMinor: 12_000, priceMinorL: 0 }, site: { priceMinor: 9_500, priceMinorL: 0 }, row: { priceMinor: 12_000, priceMinorL: 0 }, undo: { priceMinor: null, priceMinorL: 0 } });
 });
 
 test("site şubede zaten aynı fiyatı kendi satırıyla gösteriyor: yazım gerekmez; tabanla aynı fiyat ama tabanı izliyorsa yazılır (Tuzla değişince değişirdi)", () => {
@@ -58,7 +58,30 @@ test("metinler: şube ve fiyat (iki boyda M ve L); yazılamazsa ne olduğu ve ne
   assert.match(carryPriceText("Marina", { priceMinor: 12_000, priceMinorL: 14_000 }), /^Marina: M 120\s₺, L 140\s₺$/);
   const ok = carryFailedText("Marina: 120 ₺", "Site yanıt vermedi (500); fiyat yazılmadı.");
   assert.equal(ok, "Bağlantı kurulmadı: ürünün şubedeki kendi fiyatı (Marina: 120 ₺) siteye yazılamadı (Site yanıt vermedi (500); fiyat yazılmadı). Bağlansaydı şube taban fiyattan satardı. Hiçbir fiyat değişmedi; biraz sonra tekrar deneyin.");
-  const left = carryFailedText("Marina: 120 ₺", "site 8 saniyede yanıt vermedi", ["Marina: 120 ₺"]);
+  const left = carryFailedText("Marina: 120 ₺", "site 8 saniyede yanıt vermedi", [{ kind: "failed", price: "Marina: 120 ₺" }]);
   assert.match(left, /geri alınamadı \(Marina: 120 ₺ kaldı\); Fiyatlar › Şube fiyatı'ndan düzeltin\.$/);
   assert.doesNotMatch(left, /Hiçbir fiyat değişmedi/);
+});
+
+test("geri almanın satırı sitenin taze satırlarından: yazılan satırdan önceki son kural (kendi fiyatı ya da tabana dön)", () => {
+  const at = T;
+  assert.deepEqual(undoRow([], at), { priceMinor: null, priceMinorL: 0 }, "önce satır yok: tabana dön");
+  assert.deepEqual(undoRow([{ priceMinor: 10_000, priceMinorL: 13_000, effectiveFrom: before(60) }, { priceMinor: 12_000, priceMinorL: 0, effectiveFrom: new Date(at).toISOString() }], at), { priceMinor: 10_000, priceMinorL: 13_000 });
+  assert.deepEqual(undoRow([{ priceMinor: 10_000, priceMinorL: 0, effectiveFrom: before(60) }, { priceMinor: null, priceMinorL: 0, effectiveFrom: before(30) }], at), { priceMinor: null, priceMinorL: 0 }, "önceki kural tabana dön");
+});
+
+test("metinler: denetim tutmazsa hangi ürün, panelin ve sitenin fiyatı ve hiçbir ürünün bağlanmadığı; yuva bu arada dolduysa 'fiyat değişti' denmez", () => {
+  const changed = carryChangedText("Latte M", "Marina: 130 ₺", "Marina: 120 ₺");
+  assert.match(changed, /^Bağlantı kurulmadı: Latte M ürününün şube fiyatı bu sırada değişti \(panelde Marina: 130 ₺; sitede Marina: 120 ₺\); hiçbir ürün bağlanmadı\./);
+  const gone = carryGoneText("Latte M", "Latte (Tek) zaten Mocha ürününe bağlı");
+  assert.match(gone, /Latte M bu sırada bağlanamaz oldu \(Latte \(Tek\) zaten Mocha ürününe bağlı\); hiçbir ürün bağlanmadı/);
+  assert.doesNotMatch(gone, /fiyat/);
+});
+
+test("metinler: geri alınmayan satır türüne göre (yazılamadı, sitede bu arada değişti: şimdiki fiyat, site okunamadı)", () => {
+  assert.match(carryUndoFailedText([{ kind: "failed", price: "Marina: 120 ₺" }]), /geri alınamadı \(Marina: 120 ₺ kaldı\)/);
+  const stale = carryUndoFailedText([{ kind: "stale", price: "Marina: 110 ₺" }]);
+  assert.match(stale, /başka bir fiyat yazıldı \(şimdi Marina: 110 ₺\)/);
+  assert.doesNotMatch(stale, /kaldı/);
+  assert.match(carryUndoFailedText([{ kind: "unread", price: "Marina: 120 ₺" }]), /site okunamadı \(Marina: 120 ₺ kalmış olabilir\)/);
 });

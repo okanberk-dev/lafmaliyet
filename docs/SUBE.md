@@ -1203,23 +1203,47 @@ bugünkü fiyatı **bağlamadan önce** sitede kendi satırı olur (Şube fiyat�
 "Hemen", Kim "Ad (siteye bağlanırken)"; taşınan boy tabanı izlemez, taşınmayan boy sitenin bugünkü değerinde kalır).
 Sahibin kuralı: "Marina fiyatları şimdiki gibi kalsın". Önceden şube bağlanınca tabana düşüyordu (ör. taban 95 ₺,
 Marina 120 ₺ → bağlandıktan sonra Marina 95 ₺). Kendi fiyatı olmayan (tabanı izleyen) şubeye hiçbir şey yazılmaz:
-davranış eskisi gibi. Ana şubenin fiyatına hiç dokunulmaz. Sitenin listelemediği site şubesi bağlanınca o kalemin
-menüsünden çıkar (sitenin kuralı): fiyatı taşınmaz. **Yazılamazsa bağlanmaz:** sitenin ya da ağın hatası, eski site,
-site şube satırlarını göndermiyor, şube siteye bağlı değil (sitesiz şubenin satırı siteye yazılamaz) ya da ana şube
-bilinmiyorsa o kaleme bağlanacak ürünler bağlanmaz (Öneriler'de yalnız o kalemin ürünleri atlanır, nedeniyle; "Sitede
-aç ve bağla"da kalem sitede kalır, Tekrar dene yazıp bağlar). İleti şubeyi ve fiyatını söyler ("Bağlantı kurulmadı:
-ürünün şubedeki kendi fiyatı (Marina: 120 ₺) siteye yazılamadı (…)"). **Ya hepsi ya hiç:** site işleme katılamaz,
-telafiyle. Satırlar yazıldıktan sonra liste yeniden çekilir ve menü kilidi altında, bağlamayla aynı işlemde plan
-yeniden kurulur: her şubenin sitedeki fiyatı paneldekiyle aynı olmalı (P5-Ş1-b'nin tazelik ilkesi: panelin bildiği sitenin
-yanıtıyla doğrulanır). Tutmazsa (bu arada fiyat panelde ya da sitede değişti) ya da işlem başka bir nedenle geri
-dönerse yazılan satırlar geri alınır: sitenin önceki kuralı yeni satır olarak (önceki kendi fiyatı ya da "tabana
-dön"), Kim "Ad (siteye bağlanırken, geri alındı)". Zaman aşımına uğrayan yazım da geri alınır (sitede yapılmış
-olabilir). Geri alma da yazılamazsa ileti sitede kalan fiyatı ve Fiyatlar › Şube fiyatı'nı söyler, İşlem geçmişine
-"Bağlanmayan ürünün şube fiyatı sitede geri alınamadı" girer. Başarılı bağlamada İşlem geçmişine "Bağlanan ürünün şube
-fiyatı siteye yazıldı" girer. Çekirdek `src/server/site-menu/link.ts` › `linkKeepingBranchPrices`, kurallar
-`src/server/site-menu/link-prices.ts` ve `src/lib/site-menu/link-prices.ts`. **Açık karar (sahibe sorulacak):** yeni,
-bağlı olmayan ürün iki şubeye birlikte açılınca ikisi de tabanı izler (ilk şube sabitlenmez, `pinOpenedBranches`);
-bu davranış değişmedi. Test `tests/marina-bagla-fiyat-db.test.ts`, `tests/marina-bagla-fiyat.test.ts`.
+davranış eskisi gibi. Ana şubeye satır yazılmaz; ana şube bağlanınca eskisi gibi sitenin fiyatını alır.
+
+**Hangi şube:** bağlı kalemin üyeliği sitenin listesini izler (`addSiteBranches`). Site kalemi şubeyi listeliyorsa şube
+bağlanınca o kalemin menüsünde olur, panelde menüden çıkarılmış olsa da (ör. bağı çözülmüş kalemde bütün şubeler
+menüden çıkar; başka kaleme bağlanınca döner): fiyatı taşınır. Listelemiyorsa şube menüden çıkar, fiyatı taşınmaz.
+Menüdeki sitesiz şubenin kendi fiyatı bağlamayı durdurur (satırı siteye yazılamaz, şube taban fiyattan satardı);
+menüde olmayan sitesiz şube atlanır. Yeni satır panelin ve sitenin o şubedeki satırlarıyla aynı saniyeye düşmez (aynı
+anda başka değerli satır sitenin 409'u olurdu).
+
+**Yazılamazsa bağlanmaz:** sitenin ya da ağın hatası, eski site, site şube satırlarını göndermiyor, şube siteye bağlı
+değil ya da ana şube bilinmiyorsa o kaleme bağlanacak ürünler bağlanmaz (Öneriler'de yalnız o kalemin ürünleri
+atlanır, nedeniyle; "Sitede aç ve bağla"da kalem sitede kalır, Tekrar dene yazıp bağlar). İleti şubeyi ve fiyatını
+söyler ("Bağlantı kurulmadı: ürünün şubedeki kendi fiyatı (Marina: 120 ₺) siteye yazılamadı (…)"). Site kapalı
+görünürse (ağ, zaman aşımı, 401, 5xx) ya da 12 saniye dolduysa Öneriler'in sıradaki kalemleri denenmez.
+
+### Hangi şubede satılacak: bağlanırken fiyat, ya hepsi ya hiç (5 Aralık 2026)
+
+Site işleme katılamaz: "ya hepsi ya hiç" telafiyle. Yazılan satırlar bağlamadan önce İşlem geçmişine girer ("Bağlanan
+ürünün şube fiyatı siteye yazıldı"; bağlama kurulursa ikinci kayıt yok): sunucu arada düşse de iz kalır. Sonra liste
+yeniden çekilir ve menü kilidi altında, bağlamayla aynı işlemde plan yeniden kurulur: her şubenin sitedeki fiyatı
+paneldekiyle aynı olmalı (P5-Ş1-b'nin tazelik ilkesi: panelin bildiği sitenin yanıtıyla doğrulanır). Tutmazsa istekteki
+hiçbir ürün bağlanmaz (Öneriler'de de); ileti hangi ürün olduğunu, panelin ve sitenin fiyatını söyler. Yuva bu arada
+başka ürüne bağlandıysa ileti o nedeni söyler ("bu sırada bağlanamaz oldu (… zaten … ürününe bağlı)").
+
+**Geri alma:** bağlama kurulmazsa yazılan satırlar geri alınır. Önce site yeniden okunur: satır sitede yoksa (zaman
+aşımında yazılmamış) bir şey yazılmaz; sitede ondan sonra başka bir satır yazıldıysa (başka yönetici) geri alınmaz,
+ileti sitenin şimdiki fiyatını söyler; yoksa sitenin ondan önceki kuralı yeni satır olarak yazılır (önceki kendi fiyatı
+ya da "tabana dön"), Kim "Ad (siteye bağlanırken, geri alındı)", İşlem geçmişine "Bağlanmayan ürünün sitede yazılan şube
+fiyatı geri alındı". Geri alma yazılamazsa ya da site okunamazsa ileti sitede kalan fiyatı ve Fiyatlar › Şube fiyatı'nı
+söyler, İşlem geçmişine "Bağlanmayan ürünün şube fiyatı sitede geri alınamadı" girer.
+
+**Süre:** her site isteği en çok 8 saniye. Tek ürünlü yolun en kötü durumu (kalem açma, liste, yazım, yeniden okuma,
+geri alma) ~50 saniye; ürün kartı ve Site menüsü sayfalarının `maxDuration`'ı 60 (sunucu eylemleri sayfanınkini
+kullanır).
+
+Çekirdek `src/server/site-menu/link.ts` › `linkKeepingBranchPrices`, kurallar `src/server/site-menu/link-prices.ts` ve
+`src/lib/site-menu/link-prices.ts`. **Ana dalda da böyle, ayrı iş:** ana şubenin panelde kendi satırı varsa bağlanınca
+sitenin tabanını alır; iki boylu üründen yalnız M bağlanırsa L ayrı kaleme düşer ve şubede M'nin fiyatını gösterir;
+panelin ileri tarihli şube satırları bağlanınca silinir. **Açık karar (sahibe sorulacak):** yeni, bağlı olmayan ürün iki
+şubeye birlikte açılınca ikisi de tabanı izler (ilk şube sabitlenmez, `pinOpenedBranches`); bu davranış değişmedi. Test
+`tests/marina-bagla-fiyat-db.test.ts`, `tests/marina-bagla-fiyat.test.ts`.
 
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 

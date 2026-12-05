@@ -188,7 +188,8 @@ async function linkUnderLock(tx: Tx, list: SiteList, requests: readonly LinkRequ
  * fiyatları şimdiki gibi kalsın"): ana şube dışındaki üye şubenin panelde kendi fiyatı varsa bağlamadan önce sitede o
  * şubenin kendi satırı olur (src/server/site-menu/link-prices.ts); bağlı kalemin şube fiyatı sitenin, panelin satırı
  * bağlanınca okunmaz. Sıra: liste imzalı çekilir → süzgeç ve fiyat planı (kilitsiz) → satırlar siteye; yazılamayan
- * kalemin istekleri atlanır (nedeniyle), satırı geri alınır → yazım olduysa liste yeniden çekilir (site saati yazımla
+ * kalemin istekleri atlanır (nedeniyle), satırı geri alınır → yazılanlar İşlem geçmişine (bağlamadan önce: iz kalsın)
+ * → yazım olduysa liste yeniden çekilir (site saati yazımla
  * ilerledi; eski liste uygulanmazdı) → menü kilidi altında `guard`, süzgeç, şube fiyatlarının sitede yazılmış olduğu
  * denetimi ve bağlama tek işlemde. İşlem herhangi bir nedenle geri dönerse sitede yazılan satırlar geri alınır: site
  * işleme katılamadığı için "ya hepsi ya hiç" telafiyle. `allOrNothing`: bir istek bile atlanırsa hiçbiri bağlanmaz
@@ -208,7 +209,10 @@ async function linkKeepingBranchPrices(
   );
   const { written, refused } = await writeBranchCarries(user, list, plan);
   try {
+    await logBranchCarries(user, written);
     const labels = new Map(screened.accepted.map((a) => [a.req.productId, rowLabel(a.p)]));
+    const labelOf = (siteMenuId: string) =>
+      [...new Set(screened.accepted.filter((a) => a.req.siteMenuId === siteMenuId).map((a) => rowLabel(a.p)))].join(" ve ") || siteMenuId;
     const early = requests.filter((r) => refused.has(r.siteMenuId)).map((r) => ({ productId: r.productId, label: labels.get(r.productId) ?? null, reason: refused.get(r.siteMenuId)! }));
     if (opts.allOrNothing && early.length) throw new UserError(early[0].reason);
     const go = requests.filter((r) => !refused.has(r.siteMenuId));
@@ -224,12 +228,18 @@ async function linkKeepingBranchPrices(
         now.accepted.map((a) => a.req),
         written,
         Date.now(),
+        {
+          label: labelOf,
+          skipped: (siteMenuId) => {
+            const ids = new Set(go.filter((r) => r.siteMenuId === siteMenuId).map((r) => r.productId));
+            return now.skipped.find((x) => ids.has(x.productId))?.reason ?? null;
+          },
+        },
       );
       const r = await writeLinks(tx, list, now, at);
       if (opts.allOrNothing && (r.skipped.length || !r.applied || r.linked.length !== requests.length)) throw new UserError(r.skipped[0]?.reason ?? "Bağlantı kurulamadı");
       return r;
     });
-    await logBranchCarries(user, written);
     return { ...result, skipped: [...early, ...result.skipped] };
   } catch (e) {
     const left = await undoBranchCarries(user, written);

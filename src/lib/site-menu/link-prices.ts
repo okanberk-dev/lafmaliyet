@@ -29,6 +29,8 @@ export function panelOwnPrice(base: SlotMinor, rows: readonly BranchPriceRule[],
 export interface CarryPlan {
   /** Bağlandıktan sonra şubenin fiyatı (kuruş): taşınan boylarda panelin, öbür boylarda sitenin bugünkü fiyatı */
   want: SlotMinor;
+  /** Sitenin şubede `t` anındaki fiyatı (kuruş): denetim tutmazsa iletide panelinkiyle yan yana */
+  site: SlotMinor;
   /** Siteye yazılacak satır; site şubede zaten bu fiyatı kendi satırıyla gösteriyorsa null (yazım gerekmez) */
   row: SlotMinor | null;
   /** Yazım geri alınırsa yazılacak satır: sitenin `t` anındaki kuralı (priceMinor null: "tabana dön") */
@@ -44,12 +46,23 @@ export function planCarry(siteBase: SlotMinor, siteRows: readonly BranchPriceRul
   const hasL = siteBase.priceMinorL > 0;
   const m = branchSlotFacts(siteBase, siteRows, t, "M");
   const l = hasL ? branchSlotFacts(siteBase, siteRows, t, "L") : null;
+  const site = { priceMinor: m.priceMinor, priceMinorL: l ? l.priceMinor : 0 };
   const want = { priceMinor: carried.M ?? m.priceMinor, priceMinorL: l ? (carried.L ?? l.priceMinor) : 0 };
   const okM = m.priceMinor === want.priceMinor && (carried.M === undefined || m.own);
   const okL = !l || (l.priceMinor === want.priceMinorL && (carried.L === undefined || l.own));
   const undo = m.own ? { priceMinor: m.priceMinor, priceMinorL: l?.own ? l.priceMinor : 0 } : { priceMinor: null, priceMinorL: 0 };
-  if (okM && okL) return { want, row: null, undo };
-  return { want, row: { priceMinor: want.priceMinor, priceMinorL: l ? (carried.L !== undefined || l.own ? want.priceMinorL : 0) : 0 }, undo };
+  if (okM && okL) return { want, site, row: null, undo };
+  return { want, site, row: { priceMinor: want.priceMinor, priceMinorL: l ? (carried.L !== undefined || l.own ? want.priceMinorL : 0) : 0 }, undo };
+}
+
+/**
+ * Geri almanın satırı, sitenin taze satırlarından: yazılan satırdan (`at`, ms) önceki son kural yeniden yazılır (kendi
+ * fiyatıysa o, yoksa ya da "tabana dön"se "tabana dön"; L 0 tabanı izler). Plan anındaki kural yerine taze satırlar:
+ * arada geriye tarihli bir satır yazıldıysa geri alma onu ezmez
+ */
+export function undoRow(siteRows: readonly BranchPriceRule[], at: number): { priceMinor: number | null; priceMinorL: number } {
+  const prev = siteRows.filter((r) => Date.parse(r.effectiveFrom) < at).sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom)).at(-1);
+  return prev && prev.priceMinor !== null ? { priceMinor: prev.priceMinor, priceMinorL: prev.priceMinorL } : { priceMinor: null, priceMinorL: 0 };
 }
 
 /** Sitedeki satırın "Kim"i: Fiyatlar › Geçmiş'te nereden geldiği görünür */
@@ -67,10 +80,20 @@ export function carryPriceText(branchName: string, price: SlotMinor): string {
 const tail = (s: string) => s.trim().replace(/[.;\s]+$/, "");
 
 /**
- * Şubenin satırı siteye yazılamadı (`reason`: yazımın hata metni); bağlantı kurulmadı. `left`: aynı kalemin önceden
- * yazılan satırı geri alınamadıysa sitede kalan fiyatlar
+ * Geri alınmayan satır: `failed` geri alma yazılamadı (`price` sitede kalan); `stale` sitede bu arada başka bir satır
+ * yazıldı, geri alma onu ezmesin diye yazılmadı (`price` sitenin şimdiki fiyatı); `unread` site yeniden okunamadı, satırın
+ * sitede olup olmadığı bilinmiyor (`price` yazılan)
  */
-export function carryFailedText(price: string, reason: string, left: readonly string[] = []): string {
+export interface UndoLeft {
+  kind: "failed" | "stale" | "unread";
+  price: string;
+}
+
+/**
+ * Şubenin satırı siteye yazılamadı (`reason`: yazımın hata metni); bağlantı kurulmadı. `left`: aynı kalemin önceden
+ * yazılan satırı geri alınmadıysa ne kaldığı
+ */
+export function carryFailedText(price: string, reason: string, left: readonly UndoLeft[] = []): string {
   const head = `Bağlantı kurulmadı: ürünün şubedeki kendi fiyatı (${price}) siteye yazılamadı (${tail(reason)}). Bağlansaydı şube taban fiyattan satardı.`;
   return left.length ? `${head} ${carryUndoFailedText(left)}` : `${head} Hiçbir fiyat değişmedi; biraz sonra tekrar deneyin.`;
 }
@@ -85,12 +108,37 @@ export function carryUnknownText(price: string): string {
   return `Bağlantı kurulmadı: sitenin şube fiyatları okunamadı, ürünün şubedeki kendi fiyatı (${price}) siteye taşınamaz. Siteyle eşitleyip tekrar deneyin.`;
 }
 
-/** Yazımdan sonra kilit altındaki denetim tutmadı: şubenin fiyatı panelde ya da sitede bu sırada değişti */
-export function carryChangedText(price: string): string {
-  return `Bağlantı kurulmadı: ürünün şube fiyatı bu sırada değişti (${price}). Sayfayı yenileyip tekrar deneyin.`;
+/**
+ * Yazımdan sonra kilit altındaki denetim tutmadı: şubenin fiyatı panelde ya da sitede bu sırada değişti. Bağlama tek
+ * işlem olduğundan istekteki hiçbir ürün bağlanmaz (Öneriler'de de); `label` hangi ürün
+ */
+export function carryChangedText(label: string, panel: string, site: string): string {
+  return `Bağlantı kurulmadı: ${label} ürününün şube fiyatı bu sırada değişti (panelde ${panel}; sitede ${site}); hiçbir ürün bağlanmadı. Sayfayı yenileyip tekrar deneyin.`;
 }
 
-/** Yazılan satır geri alınamadı: sitede kalan fiyat ve yapılacak iş (iletinin sonuna) */
-export function carryUndoFailedText(prices: readonly string[]): string {
-  return `Sitede yazılan şube fiyatı geri alınamadı (${prices.join("; ")} kaldı); Fiyatlar › Şube fiyatı'ndan düzeltin.`;
+/**
+ * Şube fiyatı siteye yazılan istek kilit altında artık bağlanamıyor: `reason` süzgecin nedeni (ör. yuva bu arada başka
+ * ürüne bağlandı); yoksa ürünün şubeleri ya da şubedeki kendi fiyatı bu sırada değişti (satır artık gerekmiyor)
+ */
+export function carryGoneText(label: string, reason: string | null): string {
+  const why = reason ? `${label} bu sırada bağlanamaz oldu (${tail(reason)})` : `${label} ürününün şubeleri ya da şubedeki kendi fiyatı bu sırada değişti`;
+  return `Bağlantı kurulmadı: ${why}; hiçbir ürün bağlanmadı. Sayfayı yenileyip tekrar deneyin.`;
+}
+
+/** Kilit altındaki yeniden planın reddi (ör. şube bu arada siteden ayrıldı): hangi ürün ve hiçbir ürünün bağlanmadığı */
+export function carryAbortText(label: string, refusal: string): string {
+  return `${refusal.replace(/^Bağlantı kurulmadı:/, `Bağlantı kurulmadı (${label}):`)} Hiçbir ürün bağlanmadı.`;
+}
+
+/** Yazılan satır geri alınmadı: ne kaldığı ve yapılacak iş (iletinin sonuna) */
+export function carryUndoFailedText(left: readonly UndoLeft[]): string {
+  const of = (kind: UndoLeft["kind"]) => left.filter((x) => x.kind === kind).map((x) => x.price);
+  const parts: string[] = [];
+  const failed = of("failed");
+  const stale = of("stale");
+  const unread = of("unread");
+  if (failed.length) parts.push(`Sitede yazılan şube fiyatı geri alınamadı (${failed.join("; ")} kaldı); Fiyatlar › Şube fiyatı'ndan düzeltin.`);
+  if (stale.length) parts.push(`Sitede yazılan şube fiyatı geri alınmadı: sitede bu arada başka bir fiyat yazıldı (şimdi ${stale.join("; ")}); doğru değilse Fiyatlar › Şube fiyatı'ndan düzeltin.`);
+  if (unread.length) parts.push(`Sitede yazılan şube fiyatı geri alınmadı: site okunamadı (${unread.join("; ")} kalmış olabilir); Fiyatlar › Şube fiyatı'ndan bakın.`);
+  return parts.join(" ");
 }
