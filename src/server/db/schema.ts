@@ -208,13 +208,16 @@ export const settingVersions = pgTable(
  * değişmez, kayıtlar ona bağlanır. Kurallar ve etiketler src/lib/branches.ts'te (saf, testli).
  */
 /**
- * Kasa kaynağı sütunu (ad değişikliği, AsilPOS; plan A1): veritabanına AsilPOS'un eski değeri yazılır (ESKI_KASA_KAYNAGI;
- * canlıdaki eski sürüm ve geri dönüş onu okur), okunurken yenisine ("asilpos") çevrilir. Karşılaştırmalar (eq, inArray)
- * da çevrilir. CHECK iki değeri de kabul eder (migration 0098)
+ * Kasa kaynağı sütunu (ad değişikliği, AsilPOS; L12 aşama 1, docs/planlar/L12-DARALTMA.md): yeni değer ("asilpos")
+ * yazılır; okunurken eski değer de (ESKI_KASA_KAYNAGI: aşama 1'den önce yazılmış satırlar, eski yedekler) yenisine
+ * çevrilir. Aşama 1'den önceki sürüm de yeni değeri okur (onun okuyucusu da "asilpos"u olduğu gibi bırakır): geri dönüş
+ * güvenli. Karşılaştırma (eq, inArray) yalnız yazılan değere çevrilir, eski değerli satırı BULMAZ: kaynağa göre süzme
+ * okunduktan sonra JS'te yapılır (tests/asilpos-adi.test.ts denetler). CHECK iki değeri de kabul eder (migration 0098);
+ * eski değer aşama 2'nin göçüyle kalkar
  */
 const posSourceText = customType<{ data: BranchPosSource; driverData: string }>({
   dataType: () => "text",
-  toDriver: (v) => (v === "asilpos" ? ESKI_KASA_KAYNAGI : v),
+  toDriver: (v) => v,
   fromDriver: (v) => (v === ESKI_KASA_KAYNAGI ? "asilpos" : v) as BranchPosSource,
 });
 /**
@@ -3329,7 +3332,7 @@ export const posDayReports = pgTable(
      * günle; src/lib/asilpos/personel.ts asilposWorkedDays)
      */
     workedStaff: jsonb("worked_staff").$type<string[]>(),
-    /** Gönderen sistem ("asilpos") */
+    /** Gönderen sistem: "asilpos" (L12 aşama 1'den önce yazılan satırlarda eski adı, ESKI_KASA_KAYNAGI; okuyan yok) */
     source: text("source").notNull(),
     /** Son gönderimin geldiği an (düzeltme yeniden gönderince değişir) */
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
