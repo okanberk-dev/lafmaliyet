@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.57.2 (6 Aralık 2026)
 
-- Kapatılmış bir aydaki fatura Paraşüt'te sonradan değişirse (tutar, tarih ya da kalemler) Asil yönetim paneli o ayın rakamını artık kendiliğinden değiştirmiyor: fatura "dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşüyor; ayı Ayarlar › Dönem kapanışı'ndan yeniden açınca değişiklik sonraki eşitlemede yazılıyor.
+- Kapatılmış bir aydaki fatura Paraşüt'te sonradan değişirse (tutar, KDV, tarih ya da kalemler) Asil yönetim paneli o ayın rakamını artık kendiliğinden değiştirmiyor: fatura neyin neye değiştiğini söyleyen "dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşüyor (aynı değişiklik her eşitlemede yeniden düşmüyor, yeni bir değişiklik yine düşüyor); ayı Ayarlar › Dönem kapanışı'ndan yeniden açınca değişiklik sonraki eşitlemede yazılıyor ve not yazıldığını söylüyor. Elle girilmiş faturanın kapalı ayda Paraşüt faturasına ya da e-faturaya farklı tutarla bağlanması da aynı şekilde bekliyor.
 
 ## 0.55.4 (5 Aralık 2026)
 

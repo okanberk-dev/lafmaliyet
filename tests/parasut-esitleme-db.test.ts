@@ -823,7 +823,7 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.equal(r.parasutUnpaid, false, "Paraşüt'ün ödeme ipucu kapalı ayda da yazılır");
     assert.equal(r.externalId, "301");
     assert.match(r.note ?? "", WAITS);
-    assert.match(r.note ?? "", /Paraşüt'te değişti \(tutar 1\.100,00 ₺ → 1\.320,00 ₺, kalemler\)/);
+    assert.match(r.note ?? "", /Paraşüt'te değişti \(tutar 1\.100,00\s₺ → 1\.320,00\s₺, KDV 100,00\s₺ → 120,00\s₺, kalemler: çıkan Süt 1 L 10 Adet × 100,00\s₺ %10 KDV, giren Süt 1 L 12 Adet × 100,00\s₺ %10 KDV\)/);
     assert.equal(r.needsReview, true, "kontrol bekler");
     assert.equal((await keptLogs()).length, 1, "işlem geçmişine yazıldı");
     // Kontrol edildi (onaylandı); sonraki eşitlemeler notu, kontrolü ve işlem geçmişini çoğaltmaz
@@ -898,6 +898,198 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
       "tutar yazıldı, not ve kontrol değişmedi",
     );
     assert.equal((await keptLogs()).length, 0);
+  });
+
+  const SETTLED = "kayıt Paraşüt'teki ile aynı, bekleyen değişiklik kalmadı";
+  const reopen = () => db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+  const later = () => new Date(Date.now() + 3_600_000);
+  /** Notun son sözü bekleyen değişiklik mi (sonrasında "yazıldı" ya da "kalmadı" yok) */
+  const changeOpen = (note: string | null) => {
+    const n = note ?? "";
+    return n.lastIndexOf("değişiklik bekliyor") > Math.max(n.lastIndexOf(APPLIED), n.lastIndexOf(SETTLED));
+  };
+
+  test("kapalı ay: yalnız kalemleri değişen fatura bekler; ay açılınca yazılır, not yazıldığını söyler; yeniden kapanınca yeni değişiklik yine onaya düşer", async () => {
+    const day = daysAgo(3);
+    fake.bills.set("311", bill("311", { date: day }));
+    await run();
+    await closeMonth(day.slice(0, 7), later());
+    fake.bills.get("311")!.lines = [{ ...milk("311"), qty: 20, price: 50 }];
+    await run();
+    let [r] = await rows();
+    assert.deepEqual((await linesOf(r.id)).map((l) => [l[1], l[2]]), [[10, 100]], "kalemler yerinde");
+    assert.match(r.note ?? "", /Paraşüt'te değişti \(kalemler: çıkan Süt 1 L 10 Adet × 100,00\s₺ %10 KDV, giren Süt 1 L 20 Adet × 50,00\s₺ %10 KDV\)/);
+    assert.equal(r.needsReview, true);
+    assert.equal((await keptLogs()).length, 1);
+    await db.update(s.invoices).set({ needsReview: false }).where(eq(s.invoices.id, r.id));
+    await run();
+    assert.equal((await keptLogs()).length, 1, "aynı değişiklik çoğalmaz");
+    // Ay açıldı: kalemler yazılır, not "yazıldı" der (yalnız kalem değişikliğinde de)
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.deepEqual((await linesOf(r.id)).map((l) => [l[1], l[2]]), [[20, 50]]);
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+    // Ay yeniden kapandı, Paraşüt'te kalemler yine değişti: yazılmaz, yeniden onaya düşer
+    await closeMonth(day.slice(0, 7), later());
+    fake.bills.get("311")!.lines = [{ ...milk("311"), qty: 25, price: 40 }];
+    await run();
+    [r] = await rows();
+    assert.deepEqual((await linesOf(r.id)).map((l) => [l[1], l[2]]), [[20, 50]], "kalemler yerinde");
+    assert.equal(r.needsReview, true, "yeni değişiklik kontrole düştü");
+    assert.equal((await keptLogs()).length, 2, "işlem geçmişine yazıldı");
+    assert.equal(count(r.note, "değişiklik bekliyor"), 2);
+    assert.match(r.note ?? "", /çıkan Süt 1 L 20 Adet × 50,00\s₺ %10 KDV, giren Süt 1 L 25 Adet × 40,00\s₺ %10 KDV\)/);
+    assert.ok(changeOpen(r.note));
+  });
+
+  test("kapalı ay: tutar gidip gelince her bekleyen değişiklik onaya düşer; kalan borç eski tutara göre kalır", async () => {
+    const day = daysAgo(3);
+    fake.bills.set("312", bill("312", { date: day }));
+    await run();
+    const amounts = async () => (await rows()).map((x) => [x.payable, x.outstanding, x.needsReview])[0];
+    const steps: [number, number, number, number][] = [
+      [1200, 120, 1100, 1320],
+      [1000, 100, 1320, 1100],
+      [1200, 120, 1100, 1320],
+    ];
+    for (const [i, [net, vat, from, to]] of steps.entries()) {
+      await closeMonth(day.slice(0, 7), later());
+      Object.assign(fake.bills.get("312")!, { amount: net, vat });
+      await run();
+      assert.deepEqual(await amounts(), [from, from, true], `${i + 1}. değişiklik bekliyor, kalan borç eski tutarın`);
+      assert.equal((await keptLogs()).length, i + 1, `${i + 1}. değişiklik işlem geçmişinde`);
+      const [r] = await rows();
+      assert.ok(changeOpen(r.note), `${i + 1}. değişiklik notta bekliyor`);
+      await db.update(s.invoices).set({ needsReview: false }).where(eq(s.invoices.id, r.id));
+      await reopen();
+      await run();
+      assert.deepEqual(await amounts(), [to, to, false], `${i + 1}. değişiklik ay açılınca yazıldı`);
+      assert.equal(changeOpen((await rows())[0].note), false, `${i + 1}. değişiklik notta yazıldı`);
+    }
+  });
+
+  test("kapalı ay: bekleyen değişiklik Paraşüt'te başka değere geçerse yeniden onaya düşer; geri alınırsa not bekleyen kalmadığını söyler", async () => {
+    const day = daysAgo(3);
+    fake.bills.set("313", bill("313", { date: day }));
+    await run();
+    await closeMonth(day.slice(0, 7), later());
+    const to = async (net: number, vat: number) => {
+      Object.assign(fake.bills.get("313")!, { amount: net, vat });
+      await run();
+      const [r] = await rows();
+      await db.update(s.invoices).set({ needsReview: false }).where(eq(s.invoices.id, r.id));
+      return r;
+    };
+    let r = await to(1200, 120);
+    assert.equal(r.needsReview, true);
+    r = await to(1300, 130);
+    assert.equal(r.needsReview, true, "başka bir değer: yeniden kontrole düştü");
+    assert.match(r.note ?? "", /tutar 1\.100,00\s₺ → 1\.430,00\s₺/);
+    r = await to(1200, 120);
+    assert.equal(r.needsReview, true, "önceki değere dönüş de yeni değişiklik (notun son bekleyeni 1.430 diyordu)");
+    assert.equal((await keptLogs()).length, 3);
+    r = await to(1200, 120);
+    assert.equal(r.needsReview, false, "aynı değişiklik çoğalmaz");
+    assert.equal((await keptLogs()).length, 3);
+    // Paraşüt'te geri alındı: kayıt zaten aynı, not bekleyen değişiklik kalmadığını söyler
+    r = await to(1000, 100);
+    assert.equal(r.payable, 1100);
+    assert.ok((r.note ?? "").endsWith(SETTLED), r.note ?? "");
+    assert.equal(changeOpen(r.note), false);
+    assert.equal((await keptLogs()).length, 3);
+  });
+
+  test("kapalı ay: yalnız KDV ve matrahı değişen fatura bekler; ay açılınca yazılır, not yazıldığını söyler", async () => {
+    const day = daysAgo(3);
+    fake.bills.set("314", bill("314", { date: day }));
+    await run();
+    await closeMonth(day.slice(0, 7), later());
+    // Ödenecek aynı (1.100), KDV 100 → 120
+    Object.assign(fake.bills.get("314")!, { amount: 980, vat: 120 });
+    await run();
+    let [r] = await rows();
+    assert.deepEqual([r.payable, r.vat, r.amount], [1100, 100, 1000]);
+    assert.match(r.note ?? "", /Paraşüt'te değişti \(KDV 100,00\s₺ → 120,00\s₺\)/);
+    assert.equal(r.needsReview, true);
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.deepEqual([r.payable, r.vat, r.amount], [1100, 120, 980]);
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+  });
+
+  test("kapalı ay: elle girilmiş kayıt Paraşüt faturasına bağlanır; kalemleri bekler, not bağlandığını söyler", async () => {
+    const day = daysAgo(5);
+    const m = await manual({ invoiceNo: "SUT2026000000315", payable: 1100, amount: 1000, vat: 100, date: day });
+    await closeMonth(day.slice(0, 7), later());
+    fake.bills.set("315", bill("315", { date: day }));
+    await run();
+    await run();
+    let [r] = await rows();
+    assert.deepEqual([r.id, r.externalId, r.payable], [m.id, "315", 1100], "bağ yazıldı, tutar aynı");
+    assert.deepEqual(await linesOf(r.id), [], "kalemler bekliyor");
+    assert.match(r.note ?? "", /Paraşüt'teki faturasına bağlandı, kayıttan farklı \(kalemler: giren Süt 1 L 10 Adet × 100,00\s₺ %10 KDV\)/);
+    assert.doesNotMatch(r.note ?? "", /Paraşüt'te değişti/);
+    assert.equal(count(r.note, "değişiklik bekliyor"), 1, "sonraki eşitleme çoğaltmaz");
+    assert.equal((await keptLogs()).length, 1);
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.equal((await linesOf(r.id)).length, 1);
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+  });
+
+  test("kapalı ay: elle kaydın tutarı farklı e-faturaya ilk bağlanışı bekler (bağ da); ay açılınca bağlanır, yazılır", async () => {
+    const day = daysAgo(5);
+    const m = await manual({ invoiceNo: "SUT2026000000816", payable: 1000, date: day });
+    await closeMonth(day.slice(0, 7), later());
+    fake.eInvoices.set("816", eInvoice("816", { date: day, net: 1100, vat: 100 }));
+    await run();
+    await run();
+    let [r] = await rows();
+    assert.deepEqual([r.id, r.eInvoiceId, r.payable, r.needsReview], [m.id, null, 1000, true], "bağ ve tutar bekliyor, kontrolde");
+    assert.match(r.note ?? "", /Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı \(tutar 1\.000,00\s₺ → 1\.100,00\s₺/);
+    assert.equal(count(r.note, "değişiklik bekliyor"), 1, "sonraki eşitleme çoğaltmaz");
+    assert.equal((await keptLogs()).length, 1);
+    assert.equal((await rows()).length, 1, "e-faturadan yeni kayıt açılmadı");
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.deepEqual([r.id, r.eInvoiceId, r.payable], [m.id, "816", 1100]);
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+  });
+
+  test("kapalı ay: eşitleme sürerken kayda \"Kapalı aya işle\" kararı verilirse Paraşüt'teki değişiklik yine bekler", async () => {
+    const day = daysAgo(3);
+    // Kapanıştan sonra düşmüş, karar bekleyen kayıt (hiçbir ayda sayılmıyor)
+    await closeMonth(day.slice(0, 7), new Date(Date.now() - 3_600_000));
+    fake.bills.set("316", bill("316", { date: day }));
+    await run();
+    const [before] = await rows();
+    assert.equal(before.periodDate, null);
+    Object.assign(fake.bills.get("316")!, { amount: 1200, vat: 120 });
+    // Eşitleme kayıtları okuduktan sonra, yazımdan önce yönetici kaydı kapalı aya işler (decideHeldRecord)
+    const tx = db.transaction.bind(db);
+    let decided = false;
+    Object.assign(db, {
+      transaction: async (...args: Parameters<typeof db.transaction>) => {
+        if (!decided && new Error().stack?.includes("applyDraft")) {
+          decided = true;
+          await db.update(s.invoices).set({ periodDate: day }).where(eq(s.invoices.id, before.id));
+        }
+        return tx(...args);
+      },
+    });
+    try {
+      await run();
+    } finally {
+      delete (db as { transaction?: unknown }).transaction;
+    }
+    assert.ok(decided);
+    const [r] = await rows();
+    assert.deepEqual([r.periodDate, r.payable, r.needsReview], [day, 1100, true], "kapalı aya işlenen kaydın tutarı yazılmadı, kontrolde");
+    assert.match(r.note ?? "", WAITS);
   });
 
   test("EA-9.4: Tedarikçiler'de kartı olandan gelen İADE e-faturası gider sayılmaz, elle incelensin diye ayrı listelenir", async () => {
