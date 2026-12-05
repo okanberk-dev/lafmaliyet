@@ -491,7 +491,9 @@ Kalemler iki yerden gelir ve aynı tabloda (`parasut_bill_lines`) durur:
   okununca tevkifat geri eklenir (ödenecek + tevkifat − KDV), notta eski tutar görünür. ÖİV/ÖTV (telekom, içecek)
   gider faturası yolundaki gibi maliyette kalır; tevkifatsız faturanın tutarına dokunulmaz. Elle değiştirilmiş tutara
   dokunulmaz.
-- **İçeri alınmış gider faturaları:** Paraşüt'teki kalemler (`purchase_bill_details`).
+- **İçeri alınmış gider faturaları:** Paraşüt'teki kalemler (`purchase_bill_details`). Eşitleme bir faturanın satırını ve
+  kalemlerini (eskiler silinip yenileri yazılır) tek veritabanı işleminde yazar (`applyDraft`): stok defteri ve mühür kalemsiz
+  ara hâli hiç görmez, hata olursa fatura ve kalemleri birlikte eski hâlinde kalır.
 
 Kalemler Faturalar'da faturayı açınca **Kalemler** bölümünde görünür (`GET /api/faturalar/{id}/kalemler`):
 miktar, net birim fiyat, KDV, bağlı hammadde ve bu faturadaki fiyatı (₺/kg, ₺/L, ₺/adet).

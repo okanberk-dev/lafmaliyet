@@ -70,7 +70,7 @@ export async function loadInvoiceAccepts(db: Reader, branchId: string): Promise<
  * "Stoğa ekle bekliyor" durur (src/lib/stok-defteri/kabul.ts). Hiç kapanmamış ayarda satırlar AYNEN geçer: sonuç bit düzeyinde
  * ayardan önceki okuyucunun sonucudur.
  */
-export async function loadLedgerInflows(a: { branchId: string; startsOn: string; to: string; open: boolean; setting?: readonly InvoiceToStockChange[]; db?: DB }): Promise<LedgerInflows> {
+export async function loadLedgerInflows(a: { branchId: string; startsOn: string; to: string; open: boolean; setting?: readonly InvoiceToStockChange[]; db?: Reader }): Promise<LedgerInflows> {
   const db = a.db ?? getDb();
   const { branchId, startsOn, to } = a;
   const inv = s.invoices;
@@ -107,7 +107,7 @@ function waitingLines(waiting: readonly WaitingInvoice[], info: ReadonlyMap<numb
  * (PENDING_ENTRY_KINDS) ve her biri kendi sorgusu; kapsam şubenin faturaları, yalnız şubesi seçilmemiş faturalar bütün
  * şubelerde görünür (hangi şubeye gireceği bilinmiyor).
  */
-async function loadPendingInflows(db: DB, branchId: string, startsOn: string, to: string): Promise<PendingRaw> {
+async function loadPendingInflows(db: Reader, branchId: string, startsOn: string, to: string): Promise<PendingRaw> {
   const bl = s.parasutBillLines;
   const inv = s.invoices;
   const ln = s.parasutProductLinks;

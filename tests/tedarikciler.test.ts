@@ -450,7 +450,7 @@ test("eşitleme kaynağı: ödeme durumunu kullanıcı işaretler, eşitleme var
   // Başlangıç verisini yeniden yükleme ödeme takibinin başlangıcını da siler (eski tarih kalsa faturalar "ödenmedi" yığılırdı)
   const seed = readFileSync(join(root, "scripts/seed.ts"), "utf8");
   assert.match(seed, /key IN \('payments\.recent', 'payments\.since'\)/);
-  const common = sync.slice(sync.indexOf("const common = {"), sync.indexOf("let invoiceId: number;"));
+  const common = sync.slice(sync.indexOf("const common = {"), sync.indexOf("const writeLines = async"));
   assert.match(common, /parasutUnpaid: d\.unpaid/);
   assert.doesNotMatch(common, /\bunpaid:/);
   assert.doesNotMatch(sync, /unpaid: false,\s*source: "parasut"/, "e-fatura kaydı sabit 'ödendi' açılmaz");

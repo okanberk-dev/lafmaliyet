@@ -20,7 +20,7 @@ import { loadClosedPeriods } from "@/server/closed-period";
 import { supersedeHolds } from "@/server/data/price-holds";
 import { suspectFactorLine } from "@/server/data/purchase-lots-query";
 import { flagStockOnlyInvoices } from "@/server/data/stock-only-invoices";
-import { applyCreditOnArrival, arrivalLedgerBase, cardResolver, releaseInvoiceLinks, resettleAfterSync, trackedCardResolver, type TrackedCard } from "@/server/cari/settle";
+import { applyCreditOnArrival, arrivalLedgerBase, cardResolver, releaseInvoiceLinks, resettleAfterSync, trackedCardResolver, type TrackedCard, type Tx } from "@/server/cari/settle";
 import { loadPaidOnDelivery, loadPaymentsSince, type PaidOnDelivery } from "@/server/data/suppliers";
 import { sharedShownFor } from "@/server/branch-scope";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
@@ -585,7 +585,20 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     syncedAt: new Date(),
     ...(eInvoiceFree ? { eInvoiceId: eInvoiceFree } : {}),
   };
-  let invoiceId: number;
+  // Fatura satırı ve kalemleri tek işlemde yazılır: stok defteri (mühür, eldeki stok) fatura girişlerini kalemlerden türetir;
+  // kalemlerin silinip yeniden yazıldığı ara hâl (kalemsiz fatura) başka bir okuyucuya görünmesin. Hata olursa fatura ve
+  // kalemleri birlikte eski hâlinde kalır. İşlemde yalnız bu faturanın yazımları var (Paraşüt'e istek yok)
+  const writeLines = async (tx: Tx, id: number) => {
+    // Kalemleri e-fatura belgesinden (UBL) okunmuş kayıt: fatura sonradan Paraşüt'te içeri alınınca kalemler korunur;
+    // gider faturasının kalemleriyle değişseydi ürün anahtarları (e:… → p:…) değişir, hammadde bağlantıları düşerdi
+    if (ctx.ublLines.has(id)) return;
+    // Kalemler her seferinde baştan yazılır (aynı kalem başka bir satıra bağlı kalmışsa o da silinir)
+    await tx.delete(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, id));
+    if (d.lines.length) {
+      await tx.delete(s.parasutBillLines).where(inArray(s.parasutBillLines.externalId, d.lines.map((l) => l.externalId)));
+      await tx.insert(s.parasutBillLines).values(d.lines.map((l) => ({ ...l, invoiceId: id })));
+    }
+  };
   if (match) {
     // Kategori, tedarikçi adı ve "ödendi/ödenmedi" panelde kalır: ödeme durumunu kullanıcı işaretler, Paraşüt'ünki
     // yalnız ipucu olarak yazılır (parasutUnpaid; Tedarikçiler'de "Paraşüt'te ödendi"). Vade: panelde ertelenen vade,
@@ -604,17 +617,20 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     const dueKey = match.externalId === d.externalId ? d.externalId : relinkFrom;
     const seenDue = dueKey && Object.hasOwn(ctx.dueSeen, dueKey) ? ctx.dueSeen[dueKey] : undefined;
     const dueDate = syncedDueDate(match.dueDate, d.dueDate, seenDue);
-    if (relinkFrom) rememberDue(ctx, relinkFrom, null, false);
-    // Cari: tutarı değişen faturanın dağıtımı çalışmanın sonunda yeniden dengelenir (K20)
-    if (match.payable !== d.payable) ctx.payableChanged.push({ id: match.id, from: match.payable, to: d.payable });
     // Kuru okunamayan döviz faturası (FC-05) bir kez kontrole düşer: not düşülür (onaylanınca her eşitlemede yeniden düşmez)
     const rateNote = d.missingRate ? missingRateNote(d.missingRate) : null;
     const rateFlag = rateNote && !match.note?.includes(rateNote) ? { needsReview: true, note: appendNote(match.note, rateNote) } : {};
-    await db
-      .update(s.invoices)
-      .set({ ...common, ...(keepOutstanding ? { outstanding: match.outstanding } : {}), ...supplierFix, ...settle, dueDate, ...rateFlag })
-      .where(eq(s.invoices.id, match.id));
-    invoiceId = match.id;
+    await db.transaction(async (tx) => {
+      await tx
+        .update(s.invoices)
+        .set({ ...common, ...(keepOutstanding ? { outstanding: match.outstanding } : {}), ...supplierFix, ...settle, dueDate, ...rateFlag })
+        .where(eq(s.invoices.id, match.id));
+      await writeLines(tx, match.id);
+    });
+    // Bellekteki durum yazım tamamlanınca güncellenir (işlem geri dönerse veritabanıyla ayrışmasın)
+    if (relinkFrom) rememberDue(ctx, relinkFrom, null, false);
+    // Cari: tutarı değişen faturanın dağıtımı çalışmanın sonunda yeniden dengelenir (K20)
+    if (match.payable !== d.payable) ctx.payableChanged.push({ id: match.id, from: match.payable, to: d.payable });
     if (match.date !== d.date) ctx.touchedMonths.add(match.date.slice(0, 7));
     Object.assign(match, {
       ...supplierFix,
@@ -660,31 +676,34 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
       customerContactBill(d) ? CUSTOMER_CONTACT_NOTE : "",
       d.missingRate ? missingRateNote(d.missingRate) : "",
     ].filter(Boolean);
-    const [row] = await db
-      .insert(s.invoices)
-      .values({
-        ...common,
-        ...pay,
-        // Ayrı Paraşüt hesabının faturası o şubenin; yoksa tedarikçinin varsayılanı, o da yoksa şubesi seçilmemiş
-        ...newInvoiceBranch({ accountBranch: ctx.invoiceBranch, supplierDefault: ctx.supplierBranch(supplier, taxRaw) }),
-        dueDate: d.dueDate,
-        origin: "parasut",
-        supplier,
-        supplierTaxNumber,
-        category,
-        description: d.description,
-        needsReview: categoryNeedsReview(reason) || doubt.length > 0,
-        note: [`Paraşüt'ten alındı · kategori: ${reason}`, ...doubt].join(" · "),
-        ledgerBase: arrivalLedgerBase(trackedCard, { date: d.date, payable: d.payable, unpaid: pay.unpaid, outstanding: d.outstanding }),
-      })
-      .returning({ id: s.invoices.id, createdAt: s.invoices.createdAt });
+    const row = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(s.invoices)
+        .values({
+          ...common,
+          ...pay,
+          // Ayrı Paraşüt hesabının faturası o şubenin; yoksa tedarikçinin varsayılanı, o da yoksa şubesi seçilmemiş
+          ...newInvoiceBranch({ accountBranch: ctx.invoiceBranch, supplierDefault: ctx.supplierBranch(supplier, taxRaw) }),
+          dueDate: d.dueDate,
+          origin: "parasut",
+          supplier,
+          supplierTaxNumber,
+          category,
+          description: d.description,
+          needsReview: categoryNeedsReview(reason) || doubt.length > 0,
+          note: [`Paraşüt'ten alındı · kategori: ${reason}`, ...doubt].join(" · "),
+          ledgerBase: arrivalLedgerBase(trackedCard, { date: d.date, payable: d.payable, unpaid: pay.unpaid, outstanding: d.outstanding }),
+        })
+        .returning({ id: s.invoices.id, createdAt: s.invoices.createdAt });
+      await writeLines(tx, created.id);
+      return created;
+    });
     // Peşin çalışılan takipli kart: hesaptaki para çalışmanın sonunda faturaya sayılır (K21); takipten önceki tarihli
     // fatura (Geçmiş faturaları al) kapıda ödenmişti, avans almaz (E-14)
     if (trackedCard !== null && takesCreditOnArrival({ date: d.date, unpaid: pay.unpaid }, trackedCard.since) && ctx.paidOnDelivery(supplier, taxRaw)) {
       ctx.pesinTracked.push({ id: row.id, cardId: trackedCard.id });
     }
     if (twin) console.warn("Paraşüt: aynı e-fatura iki gider faturasında", { eInvoiceId, bills: [twin.externalId, d.externalId] });
-    invoiceId = row.id;
     if (supplierTaxNumber) ctx.taxFilled++;
     ctx.existing.push({
       id: row.id,
@@ -713,15 +732,6 @@ async function applyDraft(d: BillDraft, ctx: Ctx): Promise<"deferred" | undefine
     ctx.counts.created++;
   }
   ctx.touchedMonths.add(d.date.slice(0, 7));
-  // Kalemleri e-fatura belgesinden (UBL) okunmuş kayıt: fatura sonradan Paraşüt'te içeri alınınca kalemler korunur;
-  // gider faturasının kalemleriyle değişseydi ürün anahtarları (e:… → p:…) değişir, hammadde bağlantıları düşerdi
-  if (ctx.ublLines.has(invoiceId)) return;
-  // Kalemler her seferinde baştan yazılır (aynı kalem başka bir satıra bağlı kalmışsa o da silinir)
-  await db.delete(s.parasutBillLines).where(eq(s.parasutBillLines.invoiceId, invoiceId));
-  if (d.lines.length) {
-    await db.delete(s.parasutBillLines).where(inArray(s.parasutBillLines.externalId, d.lines.map((l) => l.externalId)));
-    await db.insert(s.parasutBillLines).values(d.lines.map((l) => ({ ...l, invoiceId })));
-  }
 }
 
 /** Şu an süren bir eşitleme var mı ("Kalemleri şimdi oku" aynı kalemleri eşitlemeyle birlikte yazmasın) */

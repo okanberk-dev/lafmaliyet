@@ -403,7 +403,10 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   içinde) ve kilidin içinde yeniden bakar. Mühür
   hesaplanırken sayım kaydedilirse mühür yazılmaz ("Dönem okunurken değişti (bu arada sayım kaydedildi); yeniden deneyin.";
   sabah işi ertesi sabah yeniden bakar). Personelin "mühürlendi" denetimi bu sıradan sonra yapılır: mühür yazılırken gelen
-  personel kaydı reddedilir. Mühür, dondurulmuş açılışı da değeriyle denetler: arada değiştiyse yazmaz.
+  personel kaydı reddedilir. Mühür, dondurulmuş açılışı da değeriyle denetler: arada değiştiyse yazmaz. Faturalar damgada
+  değildir (girişleri her okunuşta kalemlerden türetilir): mühür fatura girişlerini kilidin içinde aynı dönem ve şubeyle yeniden
+  okur, hesaptakinden farklıysa (Paraşüt eşitlemesi, faturanın şubesi ya da tarihi, ürün bağlantısı ya da çarpan değişti) yazmaz:
+  "Dönem okunurken değişti (bu arada bir faturanın stok girişi değişti); yeniden deneyin."
 - **Veritabanı koruması (göç 0121):** mühürlü dönemin hareketleri değişmez ve silinmez; mühürlü dönem silinmez, özeti dışında
   hiçbir alanı değişmez; kesinleşmiş açılış değişmez (boştan dolu olmak serbest, aynı değeri yeniden yazmak serbest). Özet ve
   sonraki açık dönemin açılışı yalnız yeniden mühürde, o işlemin içinde verilen izinle değişir; izinle de boşaltılamaz. Eski rakamları saklayacak yeniden
