@@ -6,11 +6,15 @@
 //   türünde, miktarsız, `transfer-farki:` kaynaklı ayrı satırdır; yürüyüş (beklenen, kapanış, sayım farkı) ve türlerin toplamı
 //   değişmez; özette satır ve toplam `transferDiff`, sürüm 2. Yuvarlama düzeyindeki farka ve miktarı tutmayan eşe satır yazılmaz.
 // - Rastgele (tohumlu) tarama: iki şube, iki yönde transfer, alıcı önce mühürlenir (gönderenin yürüyüşü o anki bilgisiyle ve
-//   kesimle okunur; gönderenin kendi gelen transferi tahmini; sonradan gönderenin dönemine geç giriş, düzeltme ve satış girer;
-//   gönderenin dönemi aynı ay ya da bir ay uzun), sonra gönderen. Her senaryoda: iki mühür sırasında da her transferin saklı
-//   çıkışı + saklı girişi = 0; iki şubenin özdeşlikleri (açılış + Σ türler = beklenen, beklenen + fark = kapanış, saklanan
+//   HER ZAMAN alıcının kesimiyle okunur, kesim seçimi yok; gönderenin kendi gelen transferi tahmini; sonradan gönderenin dönemine
+//   geç giriş, düzeltme ve satış girer; gönderenin dönemi aynı ay ya da bir ay uzun), sonra gönderen. Her senaryoda: iki mühür
+//   sırasında da her transferin saklı çıkışı + saklı girişi = 0, beklenen değer bağımsız yoldan (alıcının saklı girişi, alıcının
+//   mühründe okuduğu gönderen yürüyüşünden; gönderen önce mühürlendiyse saklı çıkışı kendi FIFO yürüyüşünden); sabitleme
+//   girdisi alıcının kendi mühür çıktısının saklı satırlarından, sunucudaki gibi (loadSealedTransferIns); saklı çıkış + fark
+//   satırı = gönderenin FIFO değeri; iki şubenin özdeşlikleri (açılış + Σ türler = beklenen, beklenen + fark = kapanış, saklanan
 //   satırların türe göre toplamı = özet, saklanan sayım farkı = özetteki fark, fark satırları = `transferDiff`); gönderenin
 //   yürüyüşü sabitlemesiz mühürle aynı.
+// - Uyarı: miktarı tutmayan eş `unpinnedTransferPeers`'ta görünür; fark satırının okunur adı (`moveSourceText`).
 // Çalıştırma: npx tsx --test tests/stok-defteri-muhur-transfer-farki.test.ts
 
 import assert from "node:assert/strict";
@@ -21,15 +25,18 @@ import type { StockLayer } from "../src/lib/calc/fifo";
 import type { Ingredient } from "../src/lib/calc/types";
 import {
   isTransferDiffRef,
+  moveSourceText,
   onHand,
   openingFromSheet,
   pinTransferOuts,
   sealLedger,
   transferDiffRef,
+  unpinnedTransferPeers,
   type LedgerMove,
   type LedgerMoveInput,
   type LedgerOpening,
   type LedgerSeal,
+  type SealMoveRow,
   type TransferPins,
 } from "../src/lib/stok-defteri";
 
@@ -150,6 +157,30 @@ test("sabitleme: yuvarlama düzeyindeki farka ve miktarı tutmayan eşe satır y
   // Transfer çıkışı olmayan aynı kaynaklı hareket sabitlenmez
   const sale = [{ ...out("giris:7", -800, -680), kind: "satis" as const }];
   assert.deepEqual(pinTransferOuts(sale, new Map([["giris:7", { qty: 800, value: 320 }]])), sale);
+});
+
+test("uyarı: miktarı alıcının saklı girişini tutmayan saklı çıkış unpinnedTransferPeers'ta; tutan, sabitlenmeyen yuvarlama ve saklanmayan çıkış yok", () => {
+  const row = (ref: string, qty: number, value: number, kind: SealMoveRow["kind"] = "transfer_cikis"): SealMoveRow => ({ ingredientId: 1, date: "2026-12-05", kind, qty, value, ref });
+  const rows = [row("giris:7", -800, -320), row(transferDiffRef("giris:7"), 0, -360), row("giris:8", -100, -40), row("giris:9", -50, -20, "satis")];
+  const pins: TransferPins = new Map([
+    ["giris:7", { qty: 800, value: 320 }],
+    ["giris:8", { qty: 70, value: 30 }],
+    ["giris:9", { qty: 50, value: 20 }],
+    // Gönderende saklanmayan çıkış (malzeme izlenmiyor ya da yeniden sayılmalı): beklenen istisna, uyarı yok
+    ["giris:10", { qty: 10, value: 4 }],
+  ]);
+  assert.deepEqual(unpinnedTransferPeers(rows, pins), [{ ref: "giris:8", outQty: -100, pinQty: 70 }]);
+  assert.deepEqual(unpinnedTransferPeers(rows, new Map()), []);
+  // Uyarının konusu pinTransferOuts'un atladığıyla aynı: giris:8 sabitlenmedi, FIFO değeriyle kaldı
+  assert.deepEqual(
+    pinTransferOuts([out("giris:8", -100, -40)], pins).map((m) => m.value),
+    [-40],
+  );
+});
+
+test("fark satırının okunur adı: Transfer değerleme farkı (bugün gösteren ekran yok)", () => {
+  assert.equal(moveSourceText(transferDiffRef("giris:12")), "Transfer değerleme farkı");
+  assert.equal(moveSourceText("giris:12"), "Mal girişi / düzeltme #12", "çıkan satırın kendisi aynen");
 });
 
 test("mühür sabitlemeyle: yürüyüş, beklenen, kapanış, türler ve sayım farkı aynı; saklı çıkış = alıcının girişi; özet sürüm 2 ve transferDiff", () => {
@@ -292,13 +323,13 @@ test("rastgele tarama: alıcı önce, gönderen sonra mühürlenir; her mühür 
       return sheet(b.closingMonth, kg, kg > 0 ? [layer(kg * 1000, Math.round(pick(0.2, 3) * 100) / 100)] : [], b.fallback);
     };
 
-    // 1) F mühürlenir (2 Ocak). S'nin yürüyüşü o anki bilgisiyle (geçler yok), S'nin gelen transferi tahmini; kesim seçimi:
-    //    S'nin dönemi de Aralık'ta kapanacaksa F'nin kesimine (31 Aralık), değilse bugüne (2 Ocak) kadar
-    const firstDay = "2027-01-02";
-    const sCut = S.closingMonth === F.closingMonth ? "2026-12-31" : firstDay;
-    const sAtFirst = onHand(S.opening, through(movesOf("S", S, false, () => undefined), sCut))[0].moves;
+    // 1) F mühürlenir (2 Ocak). S'nin yürüyüşü o anki bilgisiyle (geçler yok), S'nin gelen transferi tahmini; S'nin dönemi
+    //    hangi ayda kapanırsa kapansın F'nin kesimine (31 Aralık) kadar okunur
+    const sAtFirst = onHand(S.opening, through(movesOf("S", S, false, () => undefined), "2026-12-31"))[0].moves;
     const fMoves = movesOf("F", F, true, (t) => outCost(sAtFirst, t));
     const fSeal = sealLedger({ opening: F.opening, moves: fMoves, closing: countOf(F, onHand(F.opening, through(fMoves, "2026-12-31"))) });
+    // F'nin kendi FIFO yürüyüşü (bağımsız yol: F'nin saklı çıkışı bundan beklenir)
+    const fWalk = onHand(F.opening, through(fMoves, "2026-12-31"))[0].moves;
     assertIdentities(fSeal, `#${seed} ilk mühür`);
     const fRow = (r0: string) => fSeal.moves.find((m) => m.ref === r0 && !isTransferDiffRef(m.ref));
     assert.equal(
@@ -313,10 +344,15 @@ test("rastgele tarama: alıcı önce, gönderen sonra mühürlenir; her mühür 
       const m = fRow(t.outRef);
       return m ? m.value / m.qty : undefined;
     });
+    // Sabitleme girdisi sunucudaki gibi (loadSealedTransferIns): alıcının (F) mühür çıktısının saklı `transfer_giris` satırları,
+    //    giriş kaynağından çıkış kaynağına eşlenip toplanır
+    const outOfIn = new Map(transfers.filter((x) => x.from === "S").map((x) => [x.inRef, x.outRef]));
     const pins = new Map<string, { qty: number; value: number }>();
-    for (const t of transfers.filter((x) => x.from === "S")) {
-      const m = fRow(t.inRef);
-      if (m) pins.set(t.outRef, { qty: m.qty, value: m.value });
+    for (const m of fSeal.moves) {
+      const outRef = m.kind === "transfer_giris" && m.ref ? outOfIn.get(m.ref) : undefined;
+      if (!outRef) continue;
+      const prev = pins.get(outRef) ?? { qty: 0, value: 0 };
+      pins.set(outRef, { qty: prev.qty + m.qty, value: prev.value + m.value });
     }
     const sEnd = S.closingMonth === "2027-01" ? "2027-01-31" : "2026-12-31";
     const sClosing = countOf(S, onHand(S.opening, through(sMoves, sEnd)));
@@ -332,13 +368,24 @@ test("rastgele tarama: alıcı önce, gönderen sonra mühürlenir; her mühür 
     sameKinds(a.kinds, b.kinds, `#${seed}`);
     assert.deepEqual(sSeal.nextOpening, sPlain.nextOpening, `#${seed}: yeni açılış aynı`);
 
-    // Her transfer: saklı çıkış + saklı giriş = 0 (iki mühür sırasında da)
+    // Her transfer: saklı çıkış + saklı giriş = 0 (iki mühür sırasında da). Beklenen değer karşılaştırılan satırlardan değil,
+    // bağımsız yoldan: S gönderdiyse F'nin mühründe okuduğu S yürüyüşünden (miktar × okunan birim maliyet), F gönderdiyse F'nin
+    // kendi FIFO yürüyüşünden. Saklı çıkış + fark satırı = S'nin sabitlemesiz FIFO değeri
     const sRow = (r0: string) => sSeal.moves.find((m) => m.ref === r0);
+    const plainRow = (r0: string) => sPlain.moves.find((m) => m.ref === r0);
     for (const t of transfers) {
       const [o, i] = t.from === "S" ? [sRow(t.outRef), fRow(t.inRef)] : [fRow(t.outRef), sRow(t.inRef)];
       assert.ok(o && i, `#${seed}: iki satır da saklandı`);
-      close(o.value + i.value, 0, `#${seed}: ${t.from === "S" ? "sonra" : "önce"} mühürlenen gönderen, ${t.outRef}: çıkış + giriş = 0`, 1e-7);
+      const label = `#${seed}: ${t.from === "S" ? "sonra" : "önce"} mühürlenen gönderen, ${t.outRef}`;
+      const frozen = t.from === "S" ? t.qty * outCost(sAtFirst, t)! : -fWalk.find((m) => m.ref === t.outRef && m.qty < 0)!.value;
+      close(i.value, frozen, `${label}: saklı giriş = alıcının mühründe okunan değer`, 1e-7);
+      close(o.value, -frozen, `${label}: saklı çıkış = −(alıcının okuduğu değer)`, 1e-7);
+      close(o.value + i.value, 0, `${label}: çıkış + giriş = 0`, 1e-7);
       close(o.qty + i.qty, 0, `#${seed}: miktar`, 1e-9);
+      if (t.from === "S") {
+        const diff = sSeal.moves.find((m) => m.ref === transferDiffRef(t.outRef))?.value ?? 0;
+        close(o.value + diff, plainRow(t.outRef)!.value, `${label}: saklı çıkış + fark satırı = gönderenin FIFO değeri`, 1e-7);
+      }
     }
   }
   ctx.diagnostic(`senaryo ${SCENARIOS}, sabitlenen ${pinnedSeen}, fark satırı ${diffRowsSeen}, gönderenin dönemi uzun ${longerSeen}`);

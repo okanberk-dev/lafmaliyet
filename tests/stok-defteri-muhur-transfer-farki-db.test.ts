@@ -1,17 +1,21 @@
 // Sürekli stok defteri: transfer değerleme farkı, gerçek Postgres'te (ST1-6, plan docs/planlar/surekli-stok.md §9.3, §18
-// dördüncü ön koşul). Alıcı gönderenden ÖNCE mühürlenir, kesim seçiminin çözemediği ayrılık iki mühür arasında gönderenin
-// dönemine giren geç kayıttan gelir; gönderen mühürlenirken çıkışını alıcının saklı girişine sabitler, farkı "transfer değerleme
-// farkı" satırına yazar. Tuzla faturalı, Marina faturasız (kip ayarı); iki yön, şubeler ayrı ayrı mühürlenir.
+// dördüncü ön koşul). Alıcı gönderenden ÖNCE mühürlenir; alıcının mührü gönderenin açık yürüyüşünü her zaman kendi kesimiyle
+// okur (kesim seçimi yok). Gönderen mühürlenirken çıkışını alıcının saklı girişine sabitler, kendi FIFO değeriyle farkı
+// "transfer değerleme farkı" satırına yazar. Tuzla faturalı, Marina faturasız (kip ayarı); iki yön, şubeler ayrı ayrı mühürlenir.
+// Marina'nın faturası yok: açılışları ve ay sonu fiyatı 0,4 TL/gr (S4, S5'in elle hesabı buna dayanır).
 //
 // - S1 (Tuzla → Marina; Tuzla'nın sayımı eksik, dönemi Aralık–Ocak): 15 Aralık 1 KG (Tuzla'da 0,2 KG). Marina 2 Ocak'ta
-//   mühürlenir: kesim seçimi Tuzla'yı bugüne kadar okur, giriş yok, yetmeyen parça ay sonu fiyatıyla (400 TL). Tuzla'ya sonra
-//   20 Aralık tarihli geç fatura (2 KG @ 3 TL/gr) gelir: Tuzla'nın FIFO değeri 2480 TL. Tuzla mühürlenince çıkış 400'e sabit, fark
-//   −2080 TL satırda.
-// - S2 (Marina → Tuzla; kapanış ayları aynı, Şubat): 10 Şubat 2 KG (Marina'da 1,5 KG). Tuzla 1 Mart'ta mühürlenir: kesim seçimi
-//   Marina'yı Tuzla'nın kesimiyle okur (800 TL). Marina'ya sonra geç mal girişi (20 Şubat, 1 KG @ 2 TL/gr) ve geç düzeltme
+//   mühürlenir: Tuzla'yı Marina'nın kesimiyle okur, yetmeyen parça ay sonu fiyatıyla (400 TL). Tuzla'ya sonra 20 Aralık tarihli
+//   geç fatura (2 KG @ 3 TL/gr) gelir: Tuzla'nın FIFO değeri 2480 TL. Tuzla mühürlenince çıkış 400'e sabit, fark −2080 TL satırda.
+// - S2 (Marina → Tuzla; kapanış ayları aynı, Şubat): 10 Şubat 2 KG (Marina'da 1,5 KG). Tuzla 1 Mart'ta mühürlenir: Marina'yı
+//   Tuzla'nın kesimiyle okur (800 TL). Marina'ya sonra geç mal girişi (20 Şubat, 1 KG @ 2 TL/gr) ve geç düzeltme
 //   (5 Şubat, −0,2 KG) girer: Marina'nın FIFO değeri 1920 TL. Marina mühürlenince çıkış 800'e sabit, fark −1120 TL satırda.
 // - S3: iki şube aynı anda mühürlenir (iki yönde transfer): kilitler ve kilidin içindeki karşı şube denetimi; bekleyen yeniden
 //   denenir; sonunda iki yönde de toplam 0.
+// - S4 (Marina → Tuzla; gönderenin sayımı alıcının mühründen SONRA silinir, dönemi uzar): Tuzla 2400 TL dondurur, Marina'nın
+//   dönemi Nisan–Mayıs olur, 2 Mayıs girişi yetmeyen parçayı değerler (2820 TL): −420 TL fark.
+// - S5 (Marina → Tuzla; ARTI fark): Tuzla yetmeyen parçayı ay sonu fiyatıyla (tahmini) 400 TL dondurur; Marina'ya sonra dönemin
+//   içine tarihli daha ucuz giriş girer (190 TL): +210 TL fark; transfer maliyeti = transfer_cikis − transferDiff.
 // Her mühür sırasında iki şubenin transfer toplamı 0; iki şubenin özdeşlikleri (açılış + Σ türler = beklenen, beklenen + fark =
 // kapanış, saklanan satırların türe göre toplamı = özet, saklanan sayım farkı = özetteki fark, fark satırları = transferDiff).
 //
@@ -226,7 +230,7 @@ describe("sürekli stok: transfer değerleme farkı (dördüncü ön koşul)", {
     await counts("2026-12", { tuzla: 0, marina: 1.5 }, ["marina"]);
 
     at("2027-01-02T12:00:00+03:00");
-    // Kesim seçimi: Tuzla'nın açık dönemini kapatacak sayım Aralık değil, Marina'nın mührü Tuzla'yı bugüne kadar okur
+    // Marina'nın mührü Tuzla'yı Marina'nın kesimiyle okur (Tuzla'nın Aralık sayımı eksik olsa da): giriş yok, ay sonu fiyatı
     close(await viewValue("marina", "transfer_giris", "2026-12-15", "2026-12-31"), 0.2 * 400 + 0.8 * 400, "Marina'nın mühür okuması (400)");
     await seal("marina");
     const marinaIn = await stored("marina", "transfer_giris", "2026-12-15");
@@ -332,5 +336,90 @@ describe("sürekli stok: transfer değerleme farkı (dördüncü ön koşul)", {
     }
     await assertIdentities("tuzla", "Tuzla Mart");
     await assertIdentities("marina", "Marina Mart");
+  });
+  // ------------------------------------------------------------------ S4: gönderenin sayımı alıcının mühründen sonra silinir
+
+  // Elle hesap (Marina'nın faturası yok, her şey 0,4 TL/gr): Marina'nın Nisan açılışı Mart sayımı 5,3 KG = 2120 TL. 10 Nisan
+  // Marina → Tuzla 6 KG: 0,7 KG yetmez.
+  // - Tuzla 1 Mayıs'ta mühürlenir, Marina'yı Tuzla'nın kesimiyle (30 Nisan) okur: 2120 + 700 gr × 0,4 = 2400 TL (saklı giriş).
+  // - Marina'nın Nisan sayımı sonra silinir: dönemi Mayıs sayımıyla kapanır (Nisan–Mayıs). 2 Mayıs girişi 1 KG @ 1 TL/gr
+  //   yetmeyen parçayı değerler: FIFO 2120 + 700 × 1 = 2820 TL.
+  // - Marina'nın saklı çıkışı −2400 (sabit), fark −2820 − (−2400) = −420 TL; toplam 2400 − 2400 = 0.
+  test("S4 (Marina gönderen): Tuzla önce mühürlenir (2400 TL); Marina'nın Nisan sayımı sonra silinir, dönemi uzar, 2 Mayıs girişi yetmeyen parçayı değerler; çıkış 2400'e sabit, −420 TL fark; toplam 0", async () => {
+    await db.insert(s.months).values(["tuzla", "marina"].flatMap((branchId) => ["2027-04", "2027-05", "2027-06", "2027-07"].map((month) => ({ month, branchId }))));
+    const opening = (await reader.loadLedger("marina", new Date())).view.lines.find((l) => l.ingredientId === coffee)!;
+    close(opening.qty, 5300, "Marina'nın Nisan açılışı 5,3 KG (Mart sayımı)");
+    close(opening.value, 2120, "5300 gr × 0,4");
+    at("2027-04-11T12:00:00+03:00");
+    assert.equal((await transfer("marina", "tuzla", "2027-04-10", 6)).ok, true, "Marina → Tuzla 10 Nisan 6 KG (0,7 KG yetmez)");
+    await counts("2027-04", { tuzla: 6.2, marina: 0 });
+
+    at("2027-05-01T12:00:00+03:00");
+    close(await viewValue("tuzla", "transfer_giris", "2027-04-10", "2027-04-30"), 2400, "Tuzla'nın mühür okuması: 2120 + 700 × 0,4");
+    await seal("tuzla");
+    const tuzlaIn = await stored("tuzla", "transfer_giris", "2027-04-10");
+    close(tuzlaIn.value, 2400, "Tuzla'nın saklı girişi");
+
+    // Marina'nın Nisan sayımı silinir (dönemi uzar), Marina'ya 2 Mayıs girişi
+    await db.delete(s.stockCounts).where(and(eq(s.stockCounts.branchId, "marina"), eq(s.stockCounts.month, "2027-04")));
+    at("2027-05-03T12:00:00+03:00");
+    assert.equal((await entry("giris", "marina", "2027-05-02", 1, 1000)).ok, true, "Marina 2 Mayıs 1 KG @ 1 TL/gr");
+    close(await viewValue("marina", "transfer_cikis", "2027-04-10"), -2820, "Marina'nın canlı FIFO çıkışı: −(2120 + 700 × 1)");
+    await counts("2027-05", { tuzla: 6.2, marina: 0.3 });
+
+    at("2027-06-01T12:00:00+03:00");
+    await seal("marina");
+    const [mAprMay] = (await db.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.branchId, "marina")).orderBy(asc(s.stockLedgerPeriods.id))).slice(-2);
+    assert.deepEqual([mAprMay.status, mAprMay.startsOn, mAprMay.closingCountMonth], ["muhurlu", "2027-04-01", "2027-05"], "Marina'nın Nisan–Mayıs dönemi");
+    const marinaOut = await stored("marina", "transfer_cikis", "2027-04-10");
+    close(marinaOut.value, -2400, "Marina'nın saklı çıkışı Tuzla'nın saklı girişine sabit");
+    close(marinaOut.value + tuzlaIn.value, 0, "iki şubenin transfer toplamı 0");
+    close(marinaOut.diff!, -420, "transfer değerleme farkı: −2820 − (−2400)");
+    close(marinaOut.value + marinaOut.diff!, -2820, "çıkış + fark = Marina'nın FIFO değeri");
+    const line = await assertIdentities("marina", "Marina Nisan–Mayıs");
+    close(line.transferDiff!, -420, "özette");
+    close(line.kinds.transfer_cikis!.value, -2820, "özetin transfer_cikis'i FIFO değeri");
+    close(line.kinds.transfer_cikis!.value - line.transferDiff!, -2400, "transfer maliyeti = transfer_cikis − transferDiff");
+    // Tuzla'nın Mayıs'ı (transfersiz) kapanır: iki şube de 1 Haziran'dan açık
+    await seal("tuzla");
+  });
+
+  // ------------------------------------------------------------------ S5: artı yönlü fark
+
+  // Elle hesap: Marina'nın Haziran açılışı Mayıs sayımı 0,3 KG × 0,4 = 120 TL. 10 Haziran Marina → Tuzla 1 KG: 0,7 KG yetmez.
+  // - Tuzla 1 Temmuz'da mühürlenir, Marina'yı kesimle okur: yetmeyen parça ay sonu fiyatıyla (tahmini): 120 + 700 × 0,4 = 400 TL.
+  // - Marina'ya sonra 20 Haziran tarihli 1 KG @ 0,1 TL/gr (100 TL) giriş girer: yetmeyen parça 0,1 ile değerlenir, FIFO
+  //   120 + 700 × 0,1 = 190 TL (alıcının dondurduğundan KÜÇÜK).
+  // - Marina'nın saklı çıkışı −400 (sabit), fark −190 − (−400) = +210 TL; transfer maliyeti −190 − 210 = −400.
+  test("S5 (Marina gönderen): ARTI fark; Tuzla yetmeyen parçayı tahmini fiyatla 400 TL dondurur, Marina'ya sonra dönemin içine daha ucuz giriş (FIFO 190 TL); çıkış 400'e sabit, +210 TL fark; toplam 0", async () => {
+    const opening = (await reader.loadLedger("marina", new Date())).view.lines.find((l) => l.ingredientId === coffee)!;
+    close(opening.qty, 300, "Marina'nın Haziran açılışı 0,3 KG (Mayıs sayımı)");
+    close(opening.value, 120, "300 gr × 0,4");
+    at("2027-06-11T12:00:00+03:00");
+    assert.equal((await transfer("marina", "tuzla", "2027-06-10", 1)).ok, true, "Marina → Tuzla 10 Haziran 1 KG (0,7 KG yetmez)");
+    await counts("2027-06", { tuzla: 7.2, marina: 0 });
+
+    at("2027-07-01T12:00:00+03:00");
+    await seal("tuzla");
+    const tuzlaIn = await stored("tuzla", "transfer_giris", "2027-06-10");
+    close(tuzlaIn.value, 400, "Tuzla'nın saklı girişi: 120 + 700 × 0,4");
+
+    at("2027-07-02T12:00:00+03:00");
+    assert.equal((await entry("giris", "marina", "2027-06-20", 1, 100)).ok, true, "Marina 20 Haziran 1 KG @ 0,1 TL/gr (geç, ucuz)");
+    close(await viewValue("marina", "transfer_cikis", "2027-06-10"), -190, "Marina'nın canlı FIFO çıkışı: −(120 + 700 × 0,1)");
+
+    at("2027-07-03T12:00:00+03:00");
+    await seal("marina");
+    const marinaOut = await stored("marina", "transfer_cikis", "2027-06-10");
+    close(marinaOut.value, -400, "Marina'nın saklı çıkışı Tuzla'nın saklı girişine sabit");
+    close(marinaOut.value + tuzlaIn.value, 0, "iki şubenin transfer toplamı 0");
+    close(marinaOut.diff!, 210, "transfer değerleme farkı ARTI: −190 − (−400)");
+    close(marinaOut.value + marinaOut.diff!, -190, "çıkış + fark = Marina'nın FIFO değeri");
+    const line = await assertIdentities("marina", "Marina Haziran");
+    assert.ok(line.transferDiff! > 0, "özetin transferDiff'i artı");
+    close(line.transferDiff!, 210, "özette");
+    close((await lastSealed("marina")).summary!.totals.transferDiff!, 210, "toplamda");
+    close(line.kinds.transfer_cikis!.value, -190, "özetin transfer_cikis'i FIFO değeri");
+    close(line.kinds.transfer_cikis!.value - line.transferDiff!, -400, "transfer maliyeti = transfer_cikis − transferDiff = −(Tuzla'nın girişi)");
   });
 });
