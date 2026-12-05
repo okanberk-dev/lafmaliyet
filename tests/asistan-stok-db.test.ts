@@ -267,7 +267,25 @@ describe("asistanın stok araçları: veritabanında", { skip: !SERVER_URL && "A
     // Tuzla mühürlenmedi: aynı gün Tuzla'ya kart açılır
     const tuzla = await plan.planOp(opUser(users.yonetici), "mal_girisi_ekle", { sube: "Tuzla", hammadde: "espresso", miktar: 1, tarih: "2026-11-25" }, { scope: "tuzla" });
     assert.equal(tuzla.branch, "Tuzla");
-    // İleri güne kart açılmaz
-    await assert.rejects(plan.planOp(opUser(users.yonetici), "mal_girisi_ekle", { sube: "Tuzla", hammadde: "espresso", miktar: 1, tarih: "2026-12-09" }, { scope: "tuzla" }), /İleri bir güne/);
+  });
+
+  test("önizleme eylemin reddedeceği karta açılmaz: ileri gün, 62 günden eski gün, açık dönemin başından önce, yanlış birim", async () => {
+    const card = (input: Record<string, unknown>) =>
+      plan.planOp(opUser(users.yonetici), "mal_girisi_ekle", { sube: "Tuzla", hammadde: "espresso", miktar: 1, ...input }, { scope: "tuzla" });
+    const before = (await db.select().from(s.assistantOps)).length;
+    await assert.rejects(card({ tarih: "2026-12-09" }), /İleri tarihe giriş yazılmaz\. Kart açılmadı/);
+    // 8 Aralık'tan 62 gün öncesi 7 Ekim: 6 Ekim reddedilir (eylemin aynı işlevi)
+    await assert.rejects(card({ tarih: "2026-10-06" }), /En çok 62 gün geriye yazılır\. Kart açılmadı/);
+    // Tuzla'nın defteri 1 Kasım'dan açık: 20 Ekim 62 günün içinde ama dönemin başından önce
+    await assert.rejects(card({ tarih: "2026-10-20" }), /Sürekli stok 01\.11\.2026 gününden açık; daha önceye yazılmaz\. Kart açılmadı/);
+    // Malzemenin birimleri KG ve gr; "lt" reddedilir, birimler sayılır
+    await assert.rejects(card({ birim: "lt" }), /Espresso çekirdeği şu birimlerle girilir: KG, gr\. Kullanıcıya hangisi olduğunu sor/);
+    assert.equal((await db.select().from(s.assistantOps)).length, before, "hiçbir plan satırı açılmadı");
+    // Sınırın içi açılır: 1 Kasım (dönemin ilk günü), gr birimi
+    const ok = await card({ tarih: "2026-11-01", birim: "gr", miktar: 250 });
+    assert.deepEqual(
+      ok.lines.filter((l) => l.label === "Miktar").map((l) => l.to),
+      ["250 gr"],
+    );
   });
 });

@@ -20,7 +20,7 @@ import type { OpCardLine } from "@/lib/assistant/ops";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
-import { entryUnits } from "@/lib/stok-defteri/mal-girisi";
+import { entryDayIssue, entryUnits } from "@/lib/stok-defteri/mal-girisi";
 import {
   dayLong,
   expandShiftAbbr,
@@ -47,9 +47,8 @@ import { siteLinkSecret } from "@/server/site-link";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftCandidate } from "@/server/vardiya/store";
-import { sealedWriteCheck } from "@/server/stok-defteri-muhurlu";
-// Yalnız okuma işlevi (formun faturalı şube uyarısı); yazım çekirdeği burada çağrılmaz
-import { entryInvoiceWarning } from "@/server/stok-girisi";
+// Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
+import { entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
 
 import { chatReceipt, chatReceiptStale } from "./receipt";
 import { expenseBranch, physicalBranch, pickByName } from "./resolve";
@@ -1036,10 +1035,14 @@ const stockEntryArgs = z.object({
   supplier: z.string().max(120).nullable(),
 });
 
+/** Eylemin iletisi cümle olarak (sonunda nokta yoksa eklenir) */
+const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
+
 /**
  * Faturasız malın girişi (Stok sayımı › Mal girişi): tek malzeme, tutarsız (son alış fiyatıyla değerlenir). Birim formun
- * önerdikleri (`entryUnits`: sayım birimi ya da malzemenin kendi birimi). Mühürlü güne kart açılmaz: yazımın kendi denetimi
- * (`sealedWriteCheck`, salt okur); onayda eylem (`addStockEntries`) yetkiyi, günü, dönemi ve mührü kilidin içinde yeniden denetler.
+ * önerdikleri (`entryUnits`: sayım birimi ya da malzemenin kendi birimi). Eylemin reddedeceği güne kart açılmaz: gün kuralı
+ * (`entryDayIssue`: ileri gün, 62 günden eski) ve dönem (`periodsIssue`: mühürlü dönem, açık dönemin başından önce) eylemin ve
+ * yazım çekirdeğinin sorduğu işlevlerden (salt okur); onayda eylem (`addStockEntries`) yetkiyi, günü, dönemi ve mührü kilidin içinde yeniden denetler.
  * Formun "faturası gelen malı yazmayın" uyarısı kartta da (`entryInvoiceWarning`, okuma)
  */
 const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs>, z.output<typeof emptyBefore>> = {
@@ -1048,7 +1051,9 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
   async preview(input, ctx) {
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
     const date = input.tarih ?? businessDate(ctx.now);
-    if (date > businessDate(ctx.now)) throw new ToolInputError("İleri bir güne mal girişi yazılmaz.");
+    // Gün kuralı eylemle aynı işlevden (ileri gün, 62 günden eski); kart yalnız yöneticiye açıldığı için yöneticinin kuralı
+    const dayIssue = entryDayIssue(date, businessDate(ctx.now));
+    if (dayIssue) throw new ToolInputError(`${sentence(dayIssue)} Kart açılmadı.`);
     const rows = await db()
       .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
       .from(s.ingredients)
@@ -1057,8 +1062,9 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
     const units = entryUnits(ing);
     const unit = input.birim ? units.find((u) => foldName(u.unit) === foldName(input.birim!)) : units[0];
     if (!unit) throw new ToolInputError(`${cleanName(ing.name)} şu birimlerle girilir: ${units.map((u) => u.unit).join(", ")}. Kullanıcıya hangisi olduğunu sor.`);
-    const sealed = await sealedWriteCheck(db(), [{ branchId: b.id, date }], "yazim");
-    if (sealed) throw new ToolInputError(`${sealed} Kart açılmadı.`);
+    // Dönem: mühürlü dönem ve açık dönemin başından önce (yazım çekirdeğinin kendi ön denetimi, salt okur)
+    const period = await periodsIssue(db(), date, [{ id: b.id }]);
+    if (period) throw new ToolInputError(`${sentence(period.message)} Kart açılmadı.`);
     const invoiced = await entryInvoiceWarning(db(), b.id, ctx.now);
     const supplier = plainText(input.tedarikci);
     const qtyText = `${num(input.miktar, 3)} ${unit.unit}`;

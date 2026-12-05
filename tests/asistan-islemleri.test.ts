@@ -166,7 +166,11 @@ test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın 
     const src = read(`src/server/assistant-ops/${f}`);
     assert.doesNotMatch(src, /from "@\/server\/actions\/(?!util")/, f);
     assert.doesNotMatch(src, /from "\.\/(apply|confirm)"/, f);
+    // Elle stok hareketinin yazım çekirdeği de yok: önizleme yalnız salt okur denetim modülünü sorar (ST1-7)
+    assert.doesNotMatch(src, /from "@\/server\/stok-girisi"/, f);
   }
+  // Salt okur denetim modülü yazmaz
+  assert.doesNotMatch(code("src/server/stok-girisi-denetim.ts"), /\.(insert|update|delete)\(|lockLedgerBranches|transaction\(/);
   // Asistanın klasörü uygulayıcıya ve onaya uzanmaz
   for (const f of readdirSync(join(ROOT, "src/server/ai/assistant"))) {
     const src = read(`src/server/ai/assistant/${f}`);

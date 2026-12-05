@@ -1,0 +1,67 @@
+import "server-only";
+
+import { and, eq, gte } from "drizzle-orm";
+
+import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
+import { businessDate } from "@/lib/cash-report";
+import { dateTR } from "@/lib/format";
+import { addDays } from "@/lib/reminders";
+import { resolveBranchSetting } from "@/server/branch-settings";
+import { schema as s, type DB } from "@/server/db";
+import { sealedWriteCheck } from "@/server/stok-defteri-muhurlu";
+
+/**
+ * Elle stok hareketinin SALT OKUR denetimleri (ST1-4, ST1-7): yazım çekirdeği (src/server/stok-girisi.ts) yazımdan önce ve
+ * kilidin içinde bunları sorar; asistanın mal girişi kartının önizlemesi (src/server/assistant-ops/preview.ts) kartı açmadan
+ * önce aynılarını sorar. Burada yazım yok (yalnız select).
+ */
+
+/**
+ * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem (`donem`: o döneme yazılmaz; o dönemin sayımı o günkü hareketi zaten
+ * içerir, yeniden girilmez), sonra açık dönemin başı (`gun`). İhlal ya da null; dönemi açık, durdurulmuş ya da hiç dönemi
+ * olmayan şubede yalnız ikincisi (bugünkü gibi). `transfer`: şubeler [çıkan, giren] (yalnız ret iletisinin metni için)
+ */
+export async function periodsIssue(
+  db: Pick<DB, "select">,
+  date: string,
+  branches: readonly { id: string; label?: string }[],
+  opts: { transfer?: boolean } = {},
+): Promise<{ field: "gun" | "donem"; message: string } | null> {
+  const sealed = await sealedWriteCheck(
+    db,
+    branches.map((b) => ({ branchId: b.id, date })),
+    "yazim",
+    opts,
+  );
+  if (sealed) return { field: "donem", message: sealed };
+  for (const b of branches) {
+    const early = await periodIssue(db, b.id, date, b.label);
+    if (early) return { field: "gun", message: early };
+  }
+  return null;
+}
+
+/** Şubenin açık stok döneminin başından önceye yazılmaz; ihlal iletisi ya da null */
+async function periodIssue(db: Pick<DB, "select">, branchId: string, date: string, label?: string): Promise<string | null> {
+  const [open] = await db
+    .select({ startsOn: s.stockLedgerPeriods.startsOn })
+    .from(s.stockLedgerPeriods)
+    .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.status, "acik")))
+    .limit(1);
+  return open && date < open.startsOn ? `${label ? `${label}: s` : "S"}ürekli stok ${dateTR(open.startsOn)} gününden açık; daha önceye yazılmaz` : null;
+}
+
+/**
+ * Mal girişi formunun (panel ve kasa) "faturalı mal burada yeniden girilmez" uyarısı gösterilsin mi: şubenin stok kipi
+ * seçildiyse ondan (faturalı: evet, faturasız: hayır; ST1-4c, §9.1), seçilmediyse şubeye son 62 günde fatura geldiyse
+ */
+export async function entryInvoiceWarning(db: DB, branchId: string, now: Date = new Date()): Promise<boolean> {
+  const { value } = await resolveBranchSetting(STOCK_LEDGER_GROUP, branchId, db);
+  if (value.kip) return value.kip === "faturali";
+  const [inv] = await db
+    .select({ id: s.invoices.id })
+    .from(s.invoices)
+    .where(and(eq(s.invoices.branchId, branchId), gte(s.invoices.date, addDays(businessDate(now), -62))))
+    .limit(1);
+  return !!inv;
+}

@@ -91,15 +91,17 @@ export function stockBranch(access: StockAccess, raw: string | undefined): Branc
     if (raw && find(raw)?.id !== own.id) throw new ToolInputError(`Yalnız kendi şubenizin (${own.name}) stoğunu görebilirsiniz.`);
     return own;
   }
-  if (raw) {
+  // "Tümü" ya da "hepsi" bir şube değil: birleştirilmez, şube sorulur
+  const all = raw !== undefined && ["tumu", "hepsi", "tum subeler", "butun subeler", "ikisi", ALL_BRANCHES].includes(foldName(raw));
+  if (raw && !all) {
     const hit = find(raw);
     if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Stok tutulan şubeler: ${tills.map((b) => b.name).join(", ")}.`);
     return hit;
   }
-  const chosen = tills.find((b) => b.id === access.scope);
+  const chosen = all ? undefined : tills.find((b) => b.id === access.scope);
   if (chosen) return chosen;
   if (tills.length === 1) return tills[0];
-  const channel = access.scope !== ALL_BRANCHES ? selectedChannel(access.scope, access.branches) : null;
+  const channel = !all && access.scope !== ALL_BRANCHES ? selectedChannel(access.scope, access.branches) : null;
   throw new ToolInputError(
     `Stok şube başına tutulur; panelde ${channel ? `${channel.name} (online kanal)` : "Tümü"} seçili. Kullanıcıya hangi şubeyi sorduğunu sor (${tills.map((b) => b.name).join(" ya da ")}); şubeleri birleştirme.`,
   );

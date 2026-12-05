@@ -2,17 +2,17 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
-import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
-import { businessDate } from "@/lib/cash-report";
 import { GOODS_CATEGORIES } from "@/lib/constants";
-import { addDays } from "@/lib/reminders";
-import { dateTR, num } from "@/lib/format";
+import { num } from "@/lib/format";
 import { baseQtyOf, entryUnits, type EntryFormKind } from "@/lib/stok-defteri/mal-girisi";
-import { resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
-import { lockLedgerBranches, sealedWriteCheck } from "@/server/stok-defteri-muhurlu";
+import { lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
+import { periodsIssue } from "@/server/stok-girisi-denetim";
+
+// Salt okur denetimler ayrı modülde (asistanın önizlemesi yazım çekirdeğini içe aktarmasın); eski içe aktarmalar bozulmasın
+export { entryInvoiceWarning } from "@/server/stok-girisi-denetim";
 
 /**
  * Elle stok hareketinin yazım çekirdeği (ST1-4; docs/STOK-DEFTERI.md § Mal girişi): panelin eylemi
@@ -54,41 +54,6 @@ export type WriteEntriesResult =
   | { ok: false; field: "gun" | "donem" | "malzeme" | "birim" | "fatura" | "sube"; message: string };
 
 type Ing = { id: number; name: string; unit: string; countUnit: string | null; active: boolean };
-
-/**
- * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem (`donem`: o döneme yazılmaz; o dönemin sayımı o günkü hareketi zaten
- * içerir, yeniden girilmez), sonra açık dönemin başı (`gun`). İhlal ya da null; dönemi açık, durdurulmuş ya da hiç dönemi
- * olmayan şubede yalnız ikincisi (bugünkü gibi). `transfer`: şubeler [çıkan, giren] (yalnız ret iletisinin metni için)
- */
-async function periodsIssue(
-  db: Pick<DB, "select">,
-  date: string,
-  branches: readonly { id: string; label?: string }[],
-  opts: { transfer?: boolean } = {},
-): Promise<{ field: "gun" | "donem"; message: string } | null> {
-  const sealed = await sealedWriteCheck(
-    db,
-    branches.map((b) => ({ branchId: b.id, date })),
-    "yazim",
-    opts,
-  );
-  if (sealed) return { field: "donem", message: sealed };
-  for (const b of branches) {
-    const early = await periodIssue(db, b.id, date, b.label);
-    if (early) return { field: "gun", message: early };
-  }
-  return null;
-}
-
-/** Şubenin açık stok döneminin başından önceye yazılmaz; ihlal iletisi ya da null */
-async function periodIssue(db: Pick<DB, "select">, branchId: string, date: string, label?: string): Promise<string | null> {
-  const [open] = await db
-    .select({ startsOn: s.stockLedgerPeriods.startsOn })
-    .from(s.stockLedgerPeriods)
-    .where(and(eq(s.stockLedgerPeriods.branchId, branchId), eq(s.stockLedgerPeriods.status, "acik")))
-    .limit(1);
-  return open && date < open.startsOn ? `${label ? `${label}: s` : "S"}ürekli stok ${dateTR(open.startsOn)} gününden açık; daha önceye yazılmaz` : null;
-}
 
 /** Satırların malzemesi, etkinliği, birimi ve çarpanı (sunucuda malzemeden); sorun yoksa malzemeler */
 async function linesIssue(db: DB, lines: readonly EntryLineIn[]): Promise<{ ok: true; byId: Map<number, Ing> } | { ok: false; field: "malzeme" | "birim"; message: string }> {
@@ -285,19 +250,4 @@ export async function writeStockTransfer(a: {
   if ("issue" in out) return { ok: false, ...out.issue };
   const names = a.lines.map((l) => `${byId.get(l.ingredientId)!.name} ${num(l.qty)} ${l.unit}`);
   return { ok: true, count: a.lines.length, repeated: out.repeated, names };
-}
-
-/**
- * Mal girişi formunun (panel ve kasa) "faturalı mal burada yeniden girilmez" uyarısı gösterilsin mi: şubenin stok kipi
- * seçildiyse ondan (faturalı: evet, faturasız: hayır; ST1-4c, §9.1), seçilmediyse şubeye son 62 günde fatura geldiyse
- */
-export async function entryInvoiceWarning(db: DB, branchId: string, now: Date = new Date()): Promise<boolean> {
-  const { value } = await resolveBranchSetting(STOCK_LEDGER_GROUP, branchId, db);
-  if (value.kip) return value.kip === "faturali";
-  const [inv] = await db
-    .select({ id: s.invoices.id })
-    .from(s.invoices)
-    .where(and(eq(s.invoices.branchId, branchId), gte(s.invoices.date, addDays(businessDate(now), -62))))
-    .limit(1);
-  return !!inv;
 }

@@ -17,6 +17,7 @@
 import { z } from "zod";
 
 import type { Unit } from "@/lib/calc/types";
+import { addDays } from "@/lib/reminders";
 
 import { displayUnit, toBaseQty } from "./birim";
 import type { LedgerMoveInput } from "./turler";
@@ -196,4 +197,17 @@ export function negativeBalanceBadge(kip: StockLedgerKip): { tone: "red" | "gray
   return kip === "faturali"
     ? { tone: "red", label: "Eksi", title: "Faturası gelmemiş olabilir: Bekleyen girişlere bakın" }
     : { tone: "gray", label: "Eksi", title: "Giriş kaydı yok: gelen malı Mal girişi'nden ya da transferle yazın" };
+}
+
+/** Yöneticinin elle stok hareketini (mal girişi, düzeltme, transfer) geçmişe yazabileceği en çok gün */
+export const STOCK_ENTRY_BACK_DAYS = 62;
+
+/**
+ * Elle stok hareketinin gün kuralı (eylem ve asistanın mal girişi kartı aynı işlevi sorar): ileri güne yazılmaz, bugünün iş
+ * gününden `STOCK_ENTRY_BACK_DAYS` günden eskiye yazılmaz. İhlal iletisi ya da null. `what`: iletideki hareketin adı
+ */
+export function entryDayIssue(date: string, today: string, what: "giriş" | "transfer" = "giriş"): string | null {
+  if (date > today) return `İleri tarihe ${what} yazılmaz`;
+  if (date < addDays(today, -STOCK_ENTRY_BACK_DAYS)) return `En çok ${STOCK_ENTRY_BACK_DAYS} gün geriye yazılır`;
+  return null;
 }
