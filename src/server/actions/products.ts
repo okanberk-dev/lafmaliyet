@@ -31,7 +31,7 @@ import { getDb, schema as s } from "@/server/db";
 import { recordPriceChange } from "@/server/prices/record";
 import { PriceChangedError, writeSalePrice } from "@/server/prices/write";
 import { applyPushed, pushSaleChange } from "@/server/site-menu/push";
-import { retireEmptySaleItems, syncSaleItems, touchCategoryMenus, touchSaleItems } from "@/server/menu/sale-items";
+import { keepLoneLPrices, retireEmptySaleItems, syncSaleItems, touchCategoryMenus, touchSaleItems } from "@/server/menu/sale-items";
 import { lockMenu, SITE_ACTOR } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
@@ -410,6 +410,8 @@ export async function deleteProduct(id: number) {
       // Önce menü kilidi: silme kalemi ve şubelerin menü işaretini kilitler (src/server/menu/sale-items.ts › Kilit sırası)
       await lockMenu(tx);
       await tx.delete(s.products).where(eq(s.products.id, p.id));
+      // İki boylu bağsız kalemin M'si gitti: kalan L'nin şube fiyatları L'nin değerine çevrilir (M'ninki L'ye geçmez)
+      if (p.saleItemId !== null && p.size !== "L") await keepLoneLPrices(tx, [p.saleItemId]);
       // Satırı kalmayan satış kalemi arşivlenir (kimliği bir daha verilmez)
       await retireEmptySaleItems(tx, [p.saleItemId]);
       // Kasanın menü işareti: kalem arşivlendi ya da bir boyu gitti (L'siz kaldı)

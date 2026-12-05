@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.57.1 (6 Aralık 2026)
 
-- Ürünü siteye bağlarken fiyatlar artık sessizce değişmiyor: iki boylu üründe yalnız bir boy bağlanınca panelde kalan boy şubelerde eski fiyatından satmaya devam ediyor, bağlantı sonra kalkarsa iki boy da eski fiyatlarına dönüyor; Tuzla'da elle girilmiş fiyat sitedeki fiyattan farklıysa ürün bağlanmıyor ve ekran ne yapılacağını söylüyor; bağlanınca kalkan ileri tarihli şube fiyatları bağlamadan önce (Site menüsündeki toplu bağlamada da) gösteriliyor, sonuç bildiriminde ve işlem geçmişinde yazıyor.
+- Ürünü siteye bağlarken fiyatlar artık sessizce değişmiyor: iki boylu üründe yalnız bir boy bağlanınca (ya da küçük boy silinince veya adı değişince) kalan boy şubelerde eski fiyatından satmaya devam ediyor, bağlantı sonra kalkarsa iki boy da eski fiyatlarına dönüyor; Tuzla'da elle girilmiş fiyat sitedeki fiyattan farklıysa ürün bağlanmıyor ve ekran ne yapılacağını söylüyor; bağlanınca kalkan ya da uygulanmayacak ileri tarihli şube fiyatları bağlamadan önce (Site menüsündeki toplu bağlamada da) gösteriliyor, sonuç bildiriminde ve işlem geçmişinde yazıyor.
 
 ## 0.57.0 (6 Aralık 2026)
 

@@ -70,7 +70,7 @@ function adoptionText(p: Pick<MatchProduct, "price" | "active" | "showOnMenu">, 
 function dialogPlans(groups: readonly PlanGroup[], p: MatchProduct): LinkPricePreview | null {
   if (p.link) return null;
   const g = groups.find((x) => x.rowIds.includes(p.id));
-  return g ? { home: null, plans: g.plans, alone: g.rowIds.length === 1 } : null;
+  return g ? { home: null, plans: g.plans, split: g.split.find((x) => x.productId === p.id)?.plans ?? [], alone: g.rowIds.length === 1 } : null;
 }
 
 /**

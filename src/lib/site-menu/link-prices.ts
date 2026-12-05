@@ -72,10 +72,47 @@ export interface DroppedPlan {
   effectiveFrom: string;
   priceMinor: number | null;
   priceMinorL: number;
+  /**
+   * Bölünmede yalnız bu boyun planı uygulanmaz (slotLostPlans): satır kalan boyla yerinde kalır; `priceMinor` boyun o
+   * andan sonraki fiyatı (null: taban). Yoksa satırın kendisi kalkar
+   */
+  slot?: SiteMenuSlot;
 }
 
 const planPrice = (p: DroppedPlan) =>
-  p.priceMinor === null ? "taban fiyata dönüş" : p.priceMinorL > 0 ? `M ${money(fromMinor(p.priceMinor))}, L ${money(fromMinor(p.priceMinorL))}` : money(fromMinor(p.priceMinor));
+  p.slot
+    ? `${p.slot} ${p.priceMinor === null ? "taban fiyata dönüş" : money(fromMinor(p.priceMinor))}`
+    : p.priceMinor === null
+      ? "taban fiyata dönüş"
+      : p.priceMinorL > 0
+        ? `M ${money(fromMinor(p.priceMinor))}, L ${money(fromMinor(p.priceMinorL))}`
+        : money(fromMinor(p.priceMinor));
+
+/**
+ * Bölünmede (iki boylu bağsız kalemin yalnız bir boyu bağlanır) bağlanan boyun uygulanmayacak ileri tarihli şube
+ * fiyatları (KALANLAR §4 #11 c): satırlar kalan boyla kalemde kalır (src/server/menu/sale-items.ts › keepLoneLPrices), bağlı
+ * boyun şube fiyatı sitenindir. Yalnız o boyu değiştiren planlar (branchSlotFacts › planned; L'si tabanı izlemeye devam
+ * eden satır L için değişiklik değildir). `rows`: kalemin bütün satırları (şube adıyla), `t` an (ms)
+ */
+export function slotLostPlans(
+  base: { priceMinor: number; priceMinorL: number },
+  rows: readonly (BranchPriceRule & { branchName: string })[],
+  t: number,
+  slot: SiteMenuSlot,
+): DroppedPlan[] {
+  return [...new Set(rows.map((r) => r.branchName))].flatMap((branchName) =>
+    branchSlotFacts(
+      base,
+      rows.filter((r) => r.branchName === branchName),
+      t,
+      slot,
+    ).planned.map((x) => ({ branchName, effectiveFrom: x.effectiveFrom, priceMinor: x.priceMinor, priceMinorL: 0, slot })),
+  );
+}
+
+/** Bölünmede bağlanan boyun planlarının cümlesi (slotLostPlans); `when`: "uygulanmaz" (önizleme) ya da "uygulanmayacak" (sonuç) */
+const splitSentence = (plans: readonly DroppedPlan[], when: string) =>
+  `Bağlanan boyun ${plans.length} ileri tarihli şube fiyatı ${when} (${plansList(plans)}): bağlı boyun şube fiyatı sitenindir; panelde kalan boyun planı yerinde kalır.`;
 
 /**
  * Bağlanınca kalkan ileri tarihli panel şube fiyatları (KALANLAR §4 #11 c): bağlı kalemin şube fiyatı sitenindir, panelin
@@ -84,7 +121,15 @@ const planPrice = (p: DroppedPlan) =>
  */
 export function droppedPlansText(plans: readonly DroppedPlan[]): string | null {
   if (!plans.length) return null;
-  return `${plans.length} ileri tarihli şube fiyatı kalktı (${plansList(plans)}): bağlı ürünün şube fiyatı sitenindir, panelde planlanan fiyat uygulanmazdı. Gerekirse Fiyatlar'dan yeniden planlayın.`;
+  const whole = plans.filter((p) => !p.slot);
+  const part = plans.filter((p) => p.slot);
+  return [
+    whole.length ? `${whole.length} ileri tarihli şube fiyatı kalktı (${plansList(whole)}): bağlı ürünün şube fiyatı sitenindir, panelde planlanan fiyat uygulanmazdı.` : null,
+    part.length ? splitSentence(part, "uygulanmayacak") : null,
+    "Gerekirse Fiyatlar'dan yeniden planlayın.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** "Marina: 7 Aralık 05:00 130 ₺; Tuzla: …" (şube adına, sonra ana göre) */
@@ -104,6 +149,8 @@ export interface LinkPricePreview {
   home: { name: string; own: { productId: number; minor: number }[] } | null;
   /** Kalemin ileri tarihli panel şube fiyatları */
   plans: DroppedPlan[];
+  /** Kalem bölünürse (yalnız bu ürün bağlanır) bu boyun uygulanmayacak ileri tarihli şube fiyatları (slotLostPlans) */
+  split: DroppedPlan[];
   /** Kalemde başka satır yok: bağlanınca kalem bağ alır, ileri tarihli satırlar kalkar */
   alone: boolean;
 }
@@ -133,6 +180,8 @@ export function linkPreviewNotes(p: LinkPricePreview, links: readonly { productI
   }
   if (p.plans.length && (whole || p.alone)) {
     out.push({ tone: "warn", title: "İleri tarihli şube fiyatları kalkar", text: `Bağlanınca ${p.plans.length} ileri tarihli şube fiyatı kalkar (${plansList(p.plans)}): bağlı ürünün şube fiyatı sitenindir.` });
+  } else if (p.split.length && !whole && !p.alone) {
+    out.push({ tone: "warn", title: "Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz", text: splitSentence(p.split, "uygulanmaz") });
   }
   return out;
 }
@@ -141,28 +190,40 @@ export function linkPreviewNotes(p: LinkPricePreview, links: readonly { productI
 export interface PlanGroup {
   rowIds: number[];
   plans: DroppedPlan[];
+  /** Kalem bölünürse (yalnız o satır bağlanır) satırın boyunun uygulanmayacak ileri tarihli şube fiyatları (slotLostPlans) */
+  split: { productId: number; plans: DroppedPlan[] }[];
 }
 
 /**
  * Seçili öneriler bağlanınca kalkacak ileri tarihli şube fiyatları (KALANLAR §4 #11 c; bağlamanın kendi hesabı
- * src/server/site-menu/link.ts › droppedPlans): kalemin bütün satırları aynı site kalemine bağlanıyorsa kalem bağ alır,
- * satırları kalkar; yalnız bir kısmı bağlanıyorsa kalem bölünür, satırlar kalan boyla kalır
+ * src/server/site-menu/link.ts › droppedPlans): kalemin bütün satırları bağlanıyorsa (aynı ya da ayrı site kalemlerine:
+ * ikinci satır eski kalemi kendi site kalemine bağlar) kalem bağ alır, satırları kalkar; yalnız bir kısmı bağlanıyorsa
+ * kalem bölünür, satırlar kalan boyla kalır ve bağlanan boyun planları uygulanmaz (`slot`'lu satırlar)
  */
 export function bulkDroppedPlans(groups: readonly PlanGroup[], links: readonly { productId: number; siteMenuId: string }[]): DroppedPlan[] {
-  const to = new Map(links.map((l) => [l.productId, l.siteMenuId]));
+  const to = new Set(links.map((l) => l.productId));
   return groups.flatMap((g) => {
-    const ids = new Set(g.rowIds.map((id) => to.get(id)));
-    return ids.size === 1 && !ids.has(undefined) ? g.plans : [];
+    if (!g.rowIds.length) return [];
+    if (g.rowIds.every((id) => to.has(id))) return g.plans;
+    return g.split.filter((x) => to.has(x.productId)).flatMap((x) => x.plans);
   });
 }
 
 /** Toplu bağlamadan önce söylenecek uyarı (bulkDroppedPlans); kalkacak satır yoksa null */
 export function bulkPlansNote(plans: readonly DroppedPlan[]): LinkPreviewNote | null {
   if (!plans.length) return null;
+  const whole = plans.filter((p) => !p.slot);
+  const part = plans.filter((p) => p.slot);
   return {
     tone: "warn",
-    title: "İleri tarihli şube fiyatları kalkar",
-    text: `Seçilenler bağlanırsa ${plans.length} ileri tarihli şube fiyatı kalkar (${plansList(plans)}): bağlı ürünün şube fiyatı sitenindir. Gerekirse bağladıktan sonra Fiyatlar'dan yeniden planlayın.`,
+    title: whole.length ? "İleri tarihli şube fiyatları kalkar" : "Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz",
+    text: [
+      whole.length ? `Seçilenler bağlanırsa ${whole.length} ileri tarihli şube fiyatı kalkar (${plansList(whole)}): bağlı ürünün şube fiyatı sitenindir.` : null,
+      part.length ? splitSentence(part, "uygulanmaz") : null,
+      "Gerekirse bağladıktan sonra Fiyatlar'dan yeniden planlayın.",
+    ]
+      .filter(Boolean)
+      .join(" "),
   };
 }
 
