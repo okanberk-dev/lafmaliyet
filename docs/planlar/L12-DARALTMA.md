@@ -10,7 +10,7 @@ Ad değişikliğinin genişletme yarısı migration 0098'dir ([ASILPOS.md › Ad
 | --- | --- | --- |
 | Bütün kasalar yeni sürümde | **Tutmuyor.** AsilPOS Merkez'de iki kasa da 0.26.x; 0.33.0 bu gece gün kapanınca kurulur (ana oturumun okuması) | Konsol › Lisans ve güncelleme › Kasaların güncellemesi: her satırda 0.33.0 ve üstü |
 | `ASILPOS_*` adları Vercel'de (panel ve Uzaktan) | **Doğrulanmadı** (bu oturumda Vercel bağlı değil; değer okunmaz, yalnız ad bakılır) | Ayarlar › AsilPOS kartı hangi adın tanımlı olduğunu söyler; Vercel › Settings › Environment Variables'ta ad listesi |
-| Panel yeni değerleri yazıyor (aşama 1 yayında) | **Tutmuyor:** bugün yazılan değer eski ad (`ESKI_KASA_KAYNAGI`, eski sütunlar tetikleyiciyle). 5 Aralık: aşama 1'in kodu PR'da (`l12-asama-1`) | Aşama 1 PR'ı birleşip bir yayın geçmiş olmalı (Ayarlar'ın altındaki commit) |
+| Panel yeni değerleri yazıyor (aşama 1 yayında) | **Tutmuyor:** bugün yazılan değer eski ad (`ESKI_KASA_KAYNAGI`, eski sütunlar tetikleyiciyle). 5 Aralık: aşama 1'in kodu PR'da (`l12-asama-1`) | Ayarlar sayfasının altında görünen sürüm 0.50.2 ve üstü (aşama 1 bu sürümle yayına girer) |
 
 Not: kasa deposunun main'i de telde hâlâ eski değerleri gönderiyor (`shared/eski-adlar.ts`: `TEL_KAYNAK = 'lafpos'`,
 `lafposCard`, `TUKENDI_KASA`, `PAVO_TABAN_KASA`, `ACILIS_KASA`). Bu yüzden **tel daraltılmaz**: panel `source: "lafpos"` ve
@@ -34,7 +34,7 @@ hattının ayrı işi (kasa yeni adı gönderir, bütün kasalar o sürüme geç
 
 ## Aşama 2 (göç, daraltma): aşama 1 yayında ve bütün kasalar yeni sürümdeyken
 
-Tek işlem, production'da derleme sırasında çalışır (o an hizmet veren sürüm aşama 1'dir: eski adları okumaz, yazmaz).
+Tek işlem, production'da derleme sırasında çalışır (o an hizmet veren sürüm aşama 1'dir: eski adları okur, yazmaz).
 
 ```sql
 UPDATE branches SET pos_source = 'asilpos' WHERE pos_source = 'lafpos';
@@ -68,6 +68,8 @@ Göçten önce taze tam yedek (Ayarlar › Yedek). Geri alma göçü: iki sütun
 ve görünümü 0098'deki gibi yeniden kurar, CHECK'i genişletir; değerler `asilpos` kalır (aşama 1 ikisini de okur). Aşama 1
 sürümüne geri dönmek göçsüz güvenlidir; aşama 1'den önceki sürüme dönmek geri alma göçünü ister (o sürüm eski sütunu
 okur).
+Aşama 1 yayına girdikten sonra 0098 göçünden eski bir yayına dönülmez: o kod yeni değeri tanımaz, şube AsilPOS kasası
+sayılmaz ve gün sonu sayılmaz; bugünkü ve sonraki yayınlara dönmek güvenlidir.
 
 ## Sıra
 

@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.50.2 (5 Aralık 2026)
+
+**Kasadan gelen kayıtlar yeni adla saklanır**
+- Kasadan gelen gün sonu kayıtları ve şubenin kasa türü artık yeni adla ("AsilPOS") saklanıyor; ekranlarda ve rakamlarda bir değişiklik yok, eski sürümdeki kasalar da bundan etkilenmez.
+
 ## 0.50.1 (5 Aralık 2026)
 
 **Yeni ürün Tuzla ve Marina'da birlikte açılınca Marina'nın fiyatı ayrı kalır**
