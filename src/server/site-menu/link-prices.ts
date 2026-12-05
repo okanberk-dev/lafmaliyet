@@ -92,6 +92,11 @@ export interface WrittenCarry {
   at: string;
   /** Siteye giden değerler (tek boylu kalemde L 0): geri alma sitedeki satırın bizimki olduğunu bununla tanır */
   sent: { priceMinor: number; priceMinorL: number };
+  /**
+   * Yazımdan önce sitede olan satırlar (o kalem ve şube; rowSig): geri alma yalnız bunların dışındaki, yazımdan sonra
+   * eklenmiş satırı "bu arada yazılan" sayar (önceden planlanmış ileri tarihli satır sayılmaz)
+   */
+  known: string[];
 }
 
 const key = (t: { siteMenuId: string; branch: string }) => `${t.siteMenuId}\u0000${t.branch}`;
@@ -210,6 +215,8 @@ async function freeInstant(taken: readonly number[], notBefore = 0): Promise<str
 }
 
 const instants = (rows: readonly { effectiveFrom: string }[]) => rows.map((r) => Date.parse(r.effectiveFrom));
+/** Satırın imzası (an ve değerler): sitenin `createdAt`'i bozuksa boş gelir (şema), satırın kimliği yok */
+const rowSig = (r: { effectiveFrom: string; priceMinor: number | null; priceMinorL: number }) => `${Date.parse(r.effectiveFrom)}:${r.priceMinor}:${r.priceMinorL}`;
 
 /**
  * Kalem kalem yazımın süresi: bundan sonra yeni kaleme başlanmaz. Sayfaların `maxDuration`'ı 60 sn; her site isteği en çok
@@ -245,16 +252,18 @@ export async function writeBranchCarries(user: { name: string }, list: SiteMenuL
     for (const target of targets) {
       const row = target.plan.row!;
       const sent = { priceMinor: row.priceMinor, priceMinorL: target.item.priceMinorL > 0 ? row.priceMinorL : 0 };
-      const at = await freeInstant([...target.panelAts, ...instants(rowsOf(allRows, target.item.id, target.branch))]);
+      const seen = rowsOf(allRows, target.item.id, target.branch);
+      const known = seen.map(rowSig);
+      const at = await freeInstant([...target.panelAts, ...instants(seen)]);
       try {
         await writeBranchRowOf(carryActor(user.name), { item: target.item, allRows, branch: target.branch, effectiveFrom: at, row }, "fiyat yazılmadı");
-        done.push({ target, at, sent });
+        done.push({ target, at, sent, known });
       } catch (e) {
         if (!(e instanceof UserError)) console.error("[menu] bağlanan ürünün şube fiyatı", e);
         // Zaman aşımı ya da beklenmeyen hata: satır sitede yazılmış olabilir, geri alınır (geri alma siteyi yeniden okur:
         // satır sitede yoksa bir şey yazmaz)
         const failure = pushFailureOf(e);
-        if (!(e instanceof UserError) || failure?.kind === "timeout") done.push({ target, at, sent });
+        if (!(e instanceof UserError) || failure?.kind === "timeout") done.push({ target, at, sent, known });
         if (failure && isSiteDown(failure)) notTried = NOT_TRIED_DOWN;
         failed = { target, reason: failureReason(e) };
         break;
@@ -285,8 +294,9 @@ async function freshList(): Promise<SiteMenuList | null> {
 /**
  * Yazılan satırları geri alır. Önce site yeniden okunur; her satır için:
  * - satır sitede yoksa (zaman aşımında yazılmamış) bir şey yazılmaz;
- * - sitede ondan sonra başka bir satır yazıldıysa (başka yönetici, başka sekme) geri alınmaz: geri alma onu ezerdi;
- *   iletide sitenin şimdiki fiyatı;
+ * - yazımdan sonra sitede başka bir satır eklendiyse (başka yönetici, başka sekme; anı bizimkinden sonra) geri alınmaz:
+ *   geri alma onu ezerdi; iletide sitenin şimdiki fiyatı. Yazımdan önce sitede olan satır (ör. önceden planlanmış ileri
+ *   tarihli satır) bu sayılmaz: geri alma onu ezmez (bugüne yazılır), planlı satır yerinde kalır;
  * - yoksa sitenin ondan önceki kuralı yeni satır olarak yazılır (önceki kendi fiyatı ya da "tabana dön", undoRow).
  * Site okunamazsa hiçbiri yazılmaz (sitede ne olduğu bilinmeden yazılmaz). Site geri almada kapalı görünürse sıradakiler
  * denenmez. Döner: geri alınmayanlar (iletinin sonuna); geri alınanlar ve alınmayanlar İşlem geçmişine yazılır
@@ -308,7 +318,8 @@ export async function undoBranchCarries(user: { name: string }, written: readonl
     const mine = Date.parse(w.at);
     const ours = rows.some((r) => Date.parse(r.effectiveFrom) === mine && r.priceMinor === w.sent.priceMinor && r.priceMinorL === w.sent.priceMinorL);
     if (!ours) continue;
-    if (rows.some((r) => Date.parse(r.effectiveFrom) > mine)) {
+    const known = new Set(w.known);
+    if (rows.some((r) => Date.parse(r.effectiveFrom) > mine && !known.has(rowSig(r)))) {
       const now = branchPriceAt({ priceMinor: item.priceMinor, priceMinorL: item.priceMinorL > 0 ? item.priceMinorL : 0 }, rows, Date.now());
       left.push({ kind: "stale", price: carryPriceText(t.branchName, now) });
       continue;
