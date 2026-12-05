@@ -5,7 +5,7 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { GOODS_CATEGORIES } from "@/lib/constants";
 import type { LedgerMoveInput } from "@/lib/stok-defteri";
-import { entryMoves, type EntryMoveOptions, type StockEntryKind, type StockEntryRow } from "@/lib/stok-defteri/mal-girisi";
+import { entryMoves, entryRef, type EntryMoveOptions, type StockEntryKind, type StockEntryRow } from "@/lib/stok-defteri/mal-girisi";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
@@ -48,6 +48,24 @@ export async function loadIncomingTransfers(branchId: string, startsOn: string, 
     byBranch.set(r.fromBranch, m);
   }
   return byBranch;
+}
+
+/**
+ * Gönderen şubenin MÜHÜRLÜ dönemlerinde saklanan transfer çıkışları (§9.3; ST1-6 dilim 2a): `outIds` çıkan satırların
+ * kimlikleri; dönen satırlar `ref` (giris:<kimlik>), işaretli miktar ve FIFO değeri, mühür anındaki yürüyüşten
+ * (`stock_ledger_moves`). Gelen transferin maliyeti, gönderenin o günü mühürlüyse buradan okunur (transferCostsFrom): mühürlü
+ * gün gönderenin güncel yürüyüşünde yoktur, saklanan değer de bir daha değişmez
+ */
+export async function loadSealedTransferOuts(branchId: string, outIds: Iterable<number>, db: Reader = getDb()): Promise<{ ref: string | null; qty: number; value: number }[]> {
+  const refs = [...new Set(outIds)].map(entryRef);
+  if (!refs.length) return [];
+  const m = s.stockLedgerMoves;
+  const p = s.stockLedgerPeriods;
+  return db
+    .select({ ref: m.ref, qty: m.qty, value: m.value })
+    .from(m)
+    .innerJoin(p, eq(p.id, m.periodId))
+    .where(and(eq(m.branchId, branchId), eq(p.status, "muhurlu"), eq(m.kind, "transfer_cikis"), inArray(m.ref, refs)));
 }
 
 /** Transfer çiftinin iki satırı (iptal ikisini birlikte kapatır) */

@@ -59,6 +59,12 @@ export interface StokGirisResult extends EndpointResult {
  * "invalid", field }`, gövdedeki şube anahtarınki değilse 409, gün iş günü ya da dünkü değilse 400 `field: "gun"`, açık
  * dönemden önce / bilinmeyen malzeme / birim tutmuyorsa 400 (alanıyla). Kabul: 200 `{ ok: true, kayit, tekrar }`; aynı
  * `anahtar`ın tekrarı `tekrar: true` ve ikinci kayıt yok. İşlem geçmişine "Mal girişi" satırı (kasa · kişi)
+ *
+ * Mühürlü dönem (ST1-6 dilim 2a): gün şubenin mühürlenmiş stok dönemindeyse (dünkü gün, yönetici dönemi bugün mühürlediyse)
+ * yeni kayıt 400 `{ error: "invalid", field: "gun" }` alır: açık dönemden önceki günle aynı yanıt. Kasa (lafpos
+ * server/sync/stok-girisi.ts stokYaniti) 400'ü kalıcı ret sayar, kendiliğinden yeniden denemez ve "giriş günü geçti, panelden
+ * girin" der; panelde giriş bugünün tarihiyle yazılır. Mühürden ÖNCE kabul edilmiş kaydın yeniden gönderimi tekrar
+ * denetimiyle her şeyden önce yanıtlanır: 200 `tekrar: true` (hata değil)
  */
 export async function receivePosStockEntry(
   input: { secret: string | null; branchId: string | null; url: URL; body: string; timestamp: string | null; signature: string | null; now?: Date },

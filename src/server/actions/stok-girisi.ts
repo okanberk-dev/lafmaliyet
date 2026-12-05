@@ -14,6 +14,7 @@ import { formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { entryLogText, writeStockEntries, writeStockTransfer } from "@/server/stok-girisi";
+import { lockLedgerBranches, sealedWriteCheck } from "@/server/stok-defteri-muhurlu";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zClientKey, zDate, zOptText } from "./util";
@@ -89,7 +90,9 @@ const voidSchema = z.object({
 
 /**
  * İptal (yönetici, nedenle): satır kalır, deftere girmez; işlem geçmişine düşer. Transfer satırı eşiyle birlikte iptal edilir
- * (iki şubenin defteri birlikte düzelir)
+ * (iki şubenin defteri birlikte düzelir). Kaydın tarihi şubesinin mühürlü dönemindeyse (transferde iki şubeden birininkinde)
+ * iptal edilmez (ST1-6 dilim 2a): mühürlü dönem donmuştur, düzeltme bugünün tarihiyle girilir. Denetim iptalle aynı işlemde,
+ * satırların şubelerinin defter kilidi (kimlik sırasıyla) alındıktan sonra
  */
 export async function voidStockEntry(input: z.input<typeof voidSchema>) {
   return attempt(async () => {
@@ -97,8 +100,24 @@ export async function voidStockEntry(input: z.input<typeof voidSchema>) {
     const { id, reason } = voidSchema.parse(input);
     const db = getDb();
     const row = await db.transaction(async (tx) => {
+      // Satırın (transferde eşinin de) şubesi ve günü değişmez: önce okunur, şubelerin kilidi alınır, sonra satır kilitlenir
+      const [head] = await tx.select({ transferKey: s.stockEntries.transferKey }).from(s.stockEntries).where(eq(s.stockEntries.id, id));
+      const pair = head?.transferKey
+        ? await tx.select({ id: s.stockEntries.id, branchId: s.stockEntries.branchId, date: s.stockEntries.date }).from(s.stockEntries).where(eq(s.stockEntries.transferKey, head.transferKey))
+        : await tx.select({ id: s.stockEntries.id, branchId: s.stockEntries.branchId, date: s.stockEntries.date }).from(s.stockEntries).where(eq(s.stockEntries.id, id));
+      await lockLedgerBranches(
+        tx,
+        pair.map((r) => r.branchId),
+      );
       const [cur] = await tx.select({ transferKey: s.stockEntries.transferKey }).from(s.stockEntries).where(eq(s.stockEntries.id, id)).for("update");
       const ids = cur?.transferKey ? (await tx.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.transferKey, cur.transferKey))).map((r) => r.id) : [id];
+      // Mühürlü döneme ait kayıt iptal edilmez (iptal edilen satır mühürlü rakamdan düşmezdi)
+      const sealed = await sealedWriteCheck(
+        tx,
+        pair.map((r) => ({ branchId: r.branchId, date: r.date })),
+        "iptal",
+      );
+      if (sealed) throw new UserError(sealed);
       const done = await tx
         .update(s.stockEntries)
         .set({ voidedAt: new Date(), voidedBy: me.name, voidReason: reason })

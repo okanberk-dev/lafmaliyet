@@ -12,13 +12,19 @@ import { dateTR, num } from "@/lib/format";
 import { baseQtyOf, entryUnits, type EntryFormKind } from "@/lib/stok-defteri/mal-girisi";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { lockLedgerBranches, sealedWriteCheck } from "@/server/stok-defteri-muhurlu";
 
 /**
  * Elle stok hareketinin yazım çekirdeği (ST1-4; docs/STOK-DEFTERI.md § Mal girişi): panelin eylemi
  * (src/server/actions/stok-girisi.ts) ve kasanın imzalı ucu (src/server/asilpos/stok-girisi.ts) aynı denetimlerle yazar.
- * Yetki, rol ve gün kuralı çağıranın işidir; burada: açık dönemin başından önceye yazmama, malzemenin varlığı, birim ve
- * çarpanın malzemeden doğrulanması, satır başına tekrar anahtarı (`client_key` = anahtar + ":" + sıra; aynı anda gelen iki
- * istekte ikincisi yazılmaz). Gelir-gider ve sayım tablolarına yazmaz.
+ * Yetki, rol ve gün kuralı çağıranın işidir; burada: açık dönemin başından önceye yazmama, mühürlü döneme yazmama (ST1-6
+ * dilim 2a), malzemenin varlığı, birim ve çarpanın malzemeden doğrulanması, satır başına tekrar anahtarı (`client_key` =
+ * anahtar + ":" + sıra; aynı anda gelen iki istekte ikincisi yazılmaz). Gelir-gider ve sayım tablolarına yazmaz.
+ *
+ * Dönem denetimleri (mühürlü dönem, açık dönemin başı) önce bir kez (yanıtın sırası bugünkü gibi: gün, malzeme, birim,
+ * fatura), sonra yazımla AYNI işlemde şubenin defter kilidinin içinde yeniden yapılır: mühür aynı kilidi alır, kilitten sonra
+ * gelen yazım dönemi mühürlü bulur ve reddedilir (src/server/stok-defteri-muhurlu.ts). Tekrar her denetimden önce yanıtlanır:
+ * mühürden önce kabul edilmiş kaydın yeniden gönderimi yine "tekrar" alır.
  */
 
 export interface EntryLineIn {
@@ -49,8 +55,26 @@ export type WriteEntriesResult =
 
 type Ing = { id: number; name: string; unit: string; countUnit: string | null; active: boolean };
 
+/**
+ * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem (o döneme yazılmaz, bugünün tarihiyle düzeltilir), sonra açık
+ * dönemin başı. İhlal iletisi ya da null; dönemi açık, durdurulmuş ya da hiç dönemi olmayan şubede yalnız ikincisi (bugünkü gibi)
+ */
+async function periodsIssue(db: Pick<DB, "select">, date: string, branches: readonly { id: string; label?: string }[]): Promise<string | null> {
+  const sealed = await sealedWriteCheck(
+    db,
+    branches.map((b) => ({ branchId: b.id, date })),
+    "yazim",
+  );
+  if (sealed) return sealed;
+  for (const b of branches) {
+    const early = await periodIssue(db, b.id, date, b.label);
+    if (early) return early;
+  }
+  return null;
+}
+
 /** Şubenin açık stok döneminin başından önceye yazılmaz; ihlal iletisi ya da null */
-async function periodIssue(db: DB, branchId: string, date: string, label?: string): Promise<string | null> {
+async function periodIssue(db: Pick<DB, "select">, branchId: string, date: string, label?: string): Promise<string | null> {
   const [open] = await db
     .select({ startsOn: s.stockLedgerPeriods.startsOn })
     .from(s.stockLedgerPeriods)
@@ -119,8 +143,9 @@ export async function writeStockEntries(a: {
 }): Promise<WriteEntriesResult> {
   const db = a.db ?? getDb();
   if (await stockEntryRepeated(db, a.clientKey)) return { ok: true, count: a.lines.length, repeated: true, names: [] };
-  // Açık stok dönemi varsa başından önceye yazılmaz (kayıt defterde görünmez, sayılmış dönemi sessizce değiştirirdi)
-  const early = await periodIssue(db, a.branchId, a.date);
+  // Mühürlü döneme ve açık stok döneminin başından önceye yazılmaz (kayıt hiçbir döneme girmez, sayılmış ya da mühürlenmiş
+  // dönemi sessizce değiştirirdi); yazımın işleminde kilidin içinde yeniden bakılır
+  const early = await periodsIssue(db, a.date, [{ id: a.branchId }]);
   if (early) return { ok: false, field: "gun", message: early };
   const checked = await linesIssue(db, a.lines);
   if (!checked.ok) return checked;
@@ -132,13 +157,18 @@ export async function writeStockEntries(a: {
   }
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
   const out = await db
-    .transaction(async (tx) => {
+    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: string }> => {
+    // Şubenin defter kilidi: mühürle aynı anda yazılmaz (mühür aynı kilidi alır)
+    await lockLedgerBranches(tx, [a.branchId]);
     // Aynı formun ikinci basışı ya da yolda kalan isteğin tekrarı: ilk satırın anahtarı varsa yeni kayıt açılmaz; aynı
     // anda gelen iki istekte ikincinin satırları benzersiz anahtara çarpar ve yazılmaz (onConflictDoNothing)
     if (a.clientKey) {
       const [hit] = await tx.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.clientKey, keyOf(0)!)).limit(1);
       if (hit) return { repeated: true };
     }
+    // Kilidin içinde yeniden: bu arada şube mühürlendiyse (ya da yeni dönem açıldıysa) yazılmaz
+    const late = await periodsIssue(tx, a.date, [{ id: a.branchId }]);
+    if (late) return { issue: late };
     const rows = await tx
       .insert(s.stockEntries)
       .values(
@@ -171,6 +201,7 @@ export async function writeStockEntries(a: {
       if (e instanceof PartialRepeat) return { repeated: true };
       throw e;
     });
+  if ("issue" in out) return { ok: false, field: "gun", message: out.issue };
   const names = a.lines.map((l) => `${byId.get(l.ingredientId)!.name} ${num(l.qty)} ${l.unit}`);
   return { ok: true, count: a.lines.length, repeated: out.repeated, names };
 }
@@ -183,8 +214,9 @@ export function entryLogText(date: string, names: readonly string[], note: strin
 /**
  * Şubeler arası transfer (ST1-4c; tasarım §9.3): her satır için çift kayıt, çıkan şubede eksi, giren şubede artı, çiftin
  * ortak `transfer_key`'i (transferin kimliği + satır sırası). Tutar yok: giren şubeye çıkan şubenin FIFO maliyetiyle girer (okuyucu). İki şubenin de açık döneminin
- * başından önceye yazılmaz. Tekrar anahtarı mal girişindeki gibi (`anahtar:0` ilk satırın çıkışı). Yetki çağıranın işidir
- * (yalnız yönetici).
+ * başından önceye ve iki şubeden birinin mühürlü dönemine yazılmaz (ST1-6 dilim 2a); yazım iki şubenin defter kilidini kimlik
+ * sırasıyla alır ve denetimi kilidin içinde yeniden yapar. Tekrar anahtarı mal girişindeki gibi (`anahtar:0` ilk satırın
+ * çıkışı). Yetki çağıranın işidir (yalnız yönetici).
  */
 export async function writeStockTransfer(a: {
   fromBranchId: string;
@@ -201,20 +233,23 @@ export async function writeStockTransfer(a: {
   if (a.fromBranchId === a.toBranchId) return { ok: false, field: "sube", message: "Çıkan ve giren şube aynı olamaz" };
   if (await stockEntryRepeated(db, a.clientKey)) return { ok: true, count: a.lines.length, repeated: true, names: [] };
   const branchNames = new Map((await db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches).where(inArray(s.branches.id, [a.fromBranchId, a.toBranchId]))).map((b) => [b.id, b.name]));
-  for (const b of [a.fromBranchId, a.toBranchId]) {
-    const early = await periodIssue(db, b, a.date, branchNames.get(b) ?? b);
-    if (early) return { ok: false, field: "gun", message: early };
-  }
+  const sides = [a.fromBranchId, a.toBranchId].map((id) => ({ id, label: branchNames.get(id) ?? id }));
+  const early = await periodsIssue(db, a.date, sides);
+  if (early) return { ok: false, field: "gun", message: early };
   const checked = await linesIssue(db, a.lines);
   if (!checked.ok) return checked;
   const { byId } = checked;
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
   const out = await db
-    .transaction(async (tx) => {
+    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: string }> => {
+      // İki şubenin defter kilidi, kimlik sırasıyla (ters yöndeki transferle kilitlenmez; mühür tek şube kilitler)
+      await lockLedgerBranches(tx, [a.fromBranchId, a.toBranchId]);
       if (a.clientKey) {
         const [hit] = await tx.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.clientKey, keyOf(0)!)).limit(1);
         if (hit) return { repeated: true };
       }
+      const late = await periodsIssue(tx, a.date, sides);
+      if (late) return { issue: late };
       // Satır başına bir anahtar: çıkış ve girişi birebir eşler (aynı malzeme iki satırda olsa da), iptal ikisini kapatır
       const transferId = randomUUID();
       const base = { date: a.date, kind: "transfer" as const, note: a.note, source: "panel" as const, createdBy: a.createdBy, createdByName: a.createdByName };
@@ -239,6 +274,7 @@ export async function writeStockTransfer(a: {
       if (e instanceof PartialRepeat) return { repeated: true };
       throw e;
     });
+  if ("issue" in out) return { ok: false, field: "gun", message: out.issue };
   const names = a.lines.map((l) => `${byId.get(l.ingredientId)!.name} ${num(l.qty)} ${l.unit}`);
   return { ok: true, count: a.lines.length, repeated: out.repeated, names };
 }

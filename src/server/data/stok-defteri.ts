@@ -59,7 +59,7 @@ import { loadBranchSiteSales } from "@/server/site-sales/sync";
 import { loadAsilposIkram } from "./asilpos-ikram";
 import { loadBranchDailySales, loadBranchDayReports, loadBranchPanelWaste } from "./stock-sources";
 import { loadLedgerInflows } from "./stok-defteri-giris";
-import { loadEntryMoves, loadIncomingTransfers } from "./stok-girisleri";
+import { loadEntryMoves, loadIncomingTransfers, loadSealedTransferOuts } from "./stok-girisleri";
 
 /**
  * Sürekli stok defterinin okuyucusu (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md). Defter yalnız kendi
@@ -234,11 +234,17 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
       ])
     : [null, null, null];
   // ST1-4c: gelen transfer çıkan şubenin o çıkıştaki FIFO maliyetiyle girer; çıkan şubenin defteri bir kez, kendi gelen
-  // transferleri tahmini (son alış fiyatı) yürütülür (karşılıklı transferde döngü olmasın). Bulunamazsa son alış fiyatı
+  // transferleri tahmini (son alış fiyatı) yürütülür (karşılıklı transferde döngü olmasın). Bulunamazsa son alış fiyatı.
+  // ST1-6 dilim 2a (§9.3): çıkan şubenin o günü mühürlüyse maliyet mühürde saklanan çıkıştan okunur (o gün çıkan şubenin
+  // güncel yürüyüşünde yok); kalanlar çıkan şubenin güncel döneminin yürüyüşünden. Durdurulup yeniden başlatılan şubenin eski
+  // döneminin saklanan kaydı yoktur: o transfer tahmini kalır, alıcı şubenin mührü bekler (unreadableSourceTransfers)
   const transferCosts = new Map<number, number>();
   for (const [from, pairs] of incoming ?? []) {
+    for (const [k, v] of transferCostsFrom(pairs, await loadSealedTransferOuts(from, pairs.values()))) transferCosts.set(k, v);
+    const rest = new Map([...pairs].filter(([inId]) => !transferCosts.has(inId)));
+    if (!rest.size) continue;
     const other = await loadLedgerView(from, now, { transferCosts: false });
-    for (const [k, v] of transferCostsFrom(pairs, other.lines.flatMap((l) => l.moves))) transferCosts.set(k, v);
+    for (const [k, v] of transferCostsFrom(rest, other.lines.flatMap((l) => l.moves))) transferCosts.set(k, v);
   }
   // ST1-4: elle mal girişi, düzeltme ve transfer (iptal edilmemiş). Kalemleri deftere girmiş faturaya bağlı mal girişi yok
   // sayılır (§8.4: kalemler esastır)

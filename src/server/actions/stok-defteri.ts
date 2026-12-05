@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -13,6 +13,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
 import { assertMonthOpen } from "@/server/closed-period";
 import { sealLedgerPeriod } from "@/server/stok-defteri-muhur";
+import { ledgerBranchLock } from "@/server/stok-defteri-muhurlu";
 import { getDb, schema as s } from "@/server/db";
 import { invoiceSourceOf } from "@/server/parasut/accounts";
 
@@ -28,8 +29,8 @@ import { attempt, UserError, zMonth } from "./util";
 
 const zBranch = z.string().trim().min(1, "Şube seçin").max(40);
 
-/** Aynı şubenin iki başlatma / durdurma isteği aynı anda işlenmesin (işlem bitince bırakılır) */
-const branchLock = (branchId: string) => sql`select pg_advisory_xact_lock(hashtext(${`stok-defteri:${branchId}`}))`;
+/** Aynı şubenin iki başlatma / durdurma isteği aynı anda işlenmesin (işlem bitince bırakılır; tek tanım, mühür ve elle stok hareketiyle aynı anahtar) */
+const branchLock = ledgerBranchLock;
 
 /**
  * Sürekli stoğu başlat: şubenin EN SON TAM sayımından yeni bir dönem açar (`starts_on` = sayım ayının ertesi ayının 1'i).

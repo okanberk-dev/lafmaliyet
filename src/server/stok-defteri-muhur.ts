@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gt, gte, isNull, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, lt, lte, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { businessDate } from "@/lib/cash-report";
@@ -20,11 +20,14 @@ import {
   type LedgerOpening,
   type LedgerSealSummary,
 } from "@/lib/stok-defteri";
+import { entryRef } from "@/lib/stok-defteri/mal-girisi";
 import { closedDaysBetween } from "@/server/closed-days";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { listBranches } from "@/server/branches";
 import { branchStockModel, loadLedger, loadLedgerPeriods, periodEnd, type LedgerPeriodRow } from "@/server/data/stok-defteri";
+import { loadSealedTransferOuts } from "@/server/data/stok-girisleri";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { ledgerBranchLock, ledgerEntriesStamp } from "@/server/stok-defteri-muhurlu";
 
 /**
  * Sayımın kesinleşmesi ve dönem mührü: sunucu tarafı (tasarım docs/planlar/surekli-stok.md §10.1, §10.2, §4.4; ST1-6
@@ -39,16 +42,22 @@ import { getDb, schema as s, type DB } from "@/server/db";
  * içinde yeniden okunur; dönem bu arada mühürlendiyse, durdurulduysa ya da açılışı hesaptan sonra dondurulduysa hiçbir şey
  * yazılmaz. İki kez çalışan mühür ikinci bir şey yazmaz.
  *
- * Dilim 1 koruması: gönderen şubenin o günü, okuyucunun maliyet okuduğu dönemde (açık dönem; yoksa en yenisi) olmayan gelen
- * transfer varken mühür yazmaz: o gün mühürlendiyse ya da şube durdurulup yeniden başlatıldıysa çıkış hiçbir yürüyüşte yoktur
- * (saklanan kayıttan okunması dilim 2'nin işi, plan §18).
+ * Gelen transfer (§9.3): gönderen şubenin o günü mühürlüyse maliyet mühürde saklanan çıkıştan okunur (ST1-6 dilim 2a; okuyucu
+ * ve mühür aynı yoldan, loadLedger). Dilim 1 koruması yalnız şu durumda kalır: gönderen şubenin o günü ne güncel döneminde ne
+ * mühürlü bir dönemde (şube durdurulup yeniden başlatıldı, durdurulan dönemin saklanan kaydı yok): çıkış hiçbir yürüyüşte
+ * yoktur, mühür yazmaz (`bekliyor`).
+ *
+ * Elle stok hareketiyle yarış (ST1-6 dilim 2a): mal girişi, düzeltme, transfer ve iptal aynı kilidi alır ve kilidin içinde
+ * mühürlü döneme yazmaz (src/server/stok-defteri-muhurlu.ts). Mühür hesaptan önce ve kilidin içinde dönemin elle hareketlerinin
+ * damgasına bakar: arada yazılan ya da iptal edilen kayıt varsa yazmaz (hesap eski kayıtlarla yapıldı, `bekliyor`); kilitten
+ * sonra gelen yazım dönemi mühürlü bulur ve reddedilir. Böylece mühürlü döneme girmeyen kayıt kalmaz.
  */
 
 /** Açık bir veritabanı işlemi */
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
-/** Şubenin defter kilidi: başlat, durdur ve mühür aynı şubede aynı anda işlenmesin (işlem bitince bırakılır) */
-export const ledgerBranchLock = (branchId: string) => sql`select pg_advisory_xact_lock(hashtext(${`stok-defteri:${branchId}`}))`;
+/** Şubenin defter kilidi (tek tanım src/server/stok-defteri-muhurlu.ts; elle stok hareketi de alır, ST1-6 dilim 2a) */
+export { ledgerBranchLock };
 
 /** Günlük işin mühür ve kesinleşmede `sealed_by` / `created_by` olarak yazdığı ad (§4.2) */
 export const AUTO_SEALER = "otomatik";
@@ -98,23 +107,25 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
   if (!finality) return { status: "bekliyor", reason: sealIssue({ open: true, closing: closingMonth, finality: null, finalDay: finalDayText(closingMonth) })! };
 
   const endsOn = sealEndsOn(closingMonth);
+  // Elle stok hareketlerinin damgası hesaptan ÖNCE: kilidin içinde yeniden bakılır (yarış, yukarıda)
+  const stampAtRead = await ledgerEntriesStamp(db, branchId, open.startsOn, endsOn);
   const { view, moves } = await loadLedger(branchId, now, { through: endsOn });
   if (!view.current || view.current.id !== open.id || !view.opening || view.through !== endsOn) {
     return { status: "bekliyor", reason: "Dönem okunurken değişti; yeniden deneyin." };
   }
   /** Hesabın açılışı dondurulmuş muydu (kilidin içinde yeniden bakılır) */
   const frozenAtRead = view.current.openingLayers !== null;
-  // Gelen transferin maliyeti gönderen şubenin yalnız bir döneminden okunur (açık dönem; yoksa en yenisi, §9.3): gönderen
-  // şubenin o günü bu dönemde değilse (mühürlendi ya da şube durdurulup yeniden başlatıldı) çıkış hiçbir yürüyüşte yok ve
-  // transfer tahmini fiyatla girerdi. Maliyet saklanan kayıttan okunana kadar (sonraki dilim) böyle bir dönem mühürlenmez.
-  // Okumadan SONRA bakılır: bu arada gönderen şube mühürlendiyse ya da yeniden başlatıldıysa burada görülür
+  // Gelen transferin maliyeti gönderen şubenin güncel döneminin yürüyüşünden ya da (o gün mühürlüyse) saklanan kaydından
+  // okunur (§9.3): gönderen şubenin o günü ikisinde de değilse (şube durdurulup yeniden başlatıldı) çıkış hiçbir yürüyüşte yok
+  // ve transfer tahmini fiyatla girerdi; böyle bir dönem mühürlenmez. Okumadan SONRA bakılır: bu arada gönderen şube yeniden
+  // başlatıldıysa burada görülür
   const blocked = await unreadableSourceTransfers(branchId, open.startsOn, endsOn, now, db);
   if (blocked.length) {
     const names = new Map((await listBranches(db)).map((b) => [b.id, b.name]));
     const first = blocked[0];
     return {
       status: "bekliyor",
-      reason: `Bu dönemde ${names.get(first.fromBranch) ?? first.fromBranch} şubesinden gelen transfer var (${dateTR(first.date)}${blocked.length > 1 ? ` ve ${blocked.length - 1} transfer daha` : ""}) ve gönderen şubenin o günü artık güncel döneminde değil (o dönem mühürlendi ya da sürekli stok yeniden başlatıldı): transferin maliyeti okunamıyor, bu dönem şimdilik mühürlenmez.`,
+      reason: `Bu dönemde ${names.get(first.fromBranch) ?? first.fromBranch} şubesinden gelen transfer var (${dateTR(first.date)}${blocked.length > 1 ? ` ve ${blocked.length - 1} transfer daha` : ""}) ve gönderen şubenin o günü artık güncel döneminde değil (sürekli stok durdurulup yeniden başlatıldı ya da çıkış o günün mühürlü kaydında yok): transferin maliyeti okunamıyor, bu dönem şimdilik mühürlenmez.`,
     };
   }
   // Gün sonu gelmeyen günler: okuyucu son günü "bugün" sayıp dışarıda bırakır; dönemin son günü de gelmediyse eklenir
@@ -147,6 +158,11 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
     // saklanacak açılış hesaplanandan farklı olabilir; yazılmaz. Dondurulmuş açılış bir daha değişmez (yalnız boşken yazılır)
     if ((row.openingLayers !== null) !== frozenAtRead) {
       return { status: "bekliyor" as const, reason: "Dönem okunurken değişti; yeniden deneyin." };
+    }
+    // Hesaptan sonra bu döneme mal girişi, düzeltme, transfer yazıldıysa ya da biri iptal edildiyse hesap eksik: yazılmaz.
+    // Kilit alındı: bundan sonra gelen yazım dönemi mühürlü bulur
+    if ((await ledgerEntriesStamp(tx, branchId, open.startsOn, endsOn)) !== stampAtRead) {
+      return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (bu arada stok hareketi girildi ya da iptal edildi); yeniden deneyin." };
     }
     const sealedAt = new Date();
     await insertMoves(tx, row, seal.moves);
@@ -185,30 +201,50 @@ type LedgerPeriodMoveKind = (typeof s.stockLedgerMoves.$inferInsert)["kind"];
 
 /**
  * Şubeye `[startsOn, endsOn]` içinde gelen (iptal edilmemiş) transferlerden maliyeti okunamayanlar (gönderen şube, gün), güne
- * göre. Okuyucu gelen transferin maliyetini gönderen şubenin yalnız bir döneminden okur: açık dönemi, yoksa en yenisi
- * (`open ?? periods[0]`, src/server/data/stok-defteri.ts loadLedger). Gönderen şubenin o günü kapsayan dönemi bu dönem
- * DEĞİLSE (mühürlendi ya da şube durdurulup yeniden başlatıldı) transfer tahmini fiyatla girerdi; mühür bunlar varken yazmaz
- * (ST1-6 dilim 1 koruması; tasarım §9.3, §18). Gönderen şubede o günü kapsayan dönem hiç yoksa engellenmez
+ * göre. Okuyucu gelen transferin maliyetini gönderen şubenin güncel döneminin yürüyüşünden (açık dönemi, yoksa en yenisi:
+ * `open ?? periods[0]`) ya da o günü kapsayan dönem MÜHÜRLÜYSE mühürde saklanan çıkıştan okur (src/server/data/stok-defteri.ts
+ * loadLedger; ST1-6 dilim 2a). Kapsayan dönem ikisi de DEĞİLSE (şube durdurulup yeniden başlatıldı: durdurulan dönemin
+ * saklanan kaydı yok) transfer tahmini fiyatla girerdi; mühür bunlar varken yazmaz (dilim 1 koruması; tasarım §9.3, §18).
+ * Kapsayan dönem mühürlü ama çıkış saklanan kayıtta yoksa ve malzeme o dönemde izleniyorduysa (çıkış mühürden sonra yazılmış:
+ * yazım yolları reddeder) yine engellenir. Gönderen şubede o günü kapsayan dönem hiç yoksa engellenmez
  */
 export async function unreadableSourceTransfers(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<{ fromBranch: string; date: string }[]> {
   const inn = s.stockEntries;
   const out = alias(s.stockEntries, "cikan");
   const rows = await db
-    .select({ date: inn.date, fromBranch: out.branchId })
+    .select({ date: inn.date, fromBranch: out.branchId, outId: out.id, ingredientId: out.ingredientId })
     .from(inn)
     .innerJoin(out, and(eq(out.transferKey, inn.transferKey), ne(out.id, inn.id), lt(out.qty, 0)))
     .where(and(eq(inn.branchId, branchId), eq(inn.kind, "transfer"), gt(inn.qty, 0), gte(inn.date, startsOn), lte(inn.date, endsOn), isNull(inn.voidedAt)));
   if (!rows.length) return [];
   const sources = new Map<string, LedgerPeriodRow[]>();
-  for (const from of new Set(rows.map((r) => r.fromBranch))) sources.set(from, await loadLedgerPeriods(from, db));
+  const stored = new Set<string>();
+  for (const from of new Set(rows.map((r) => r.fromBranch))) {
+    sources.set(from, await loadLedgerPeriods(from, db));
+    const outs = await loadSealedTransferOuts(
+      from,
+      rows.filter((r) => r.fromBranch === from).map((r) => r.outId),
+      db,
+    );
+    for (const o of outs) if (o.ref) stored.add(o.ref);
+  }
   return rows
     .filter((r) => {
       const periods = sources.get(r.fromBranch)!;
       const covering = periods.find((p) => p.startsOn <= r.date && r.date <= periodEnd(p, now));
       if (!covering) return false;
+      if (covering.status === "muhurlu") {
+        // Okuyucu saklanan çıkışı okur. Saklanan çıkış yoksa: malzeme o dönemde izlenmiyorduysa ya da yeniden sayılmalıysa
+        // (çıkış yürüyüşte de yoktu) güncel dönemdeki gibi tahmini, engellenmez; izleniyorduysa çıkış mühürden sonra yazılmış
+        // demektir (yazım yolları bunu reddeder; eski ya da elle yazılmış satır), maliyet okunamaz, engellenir
+        if (stored.has(entryRef(r.outId))) return false;
+        const line = (covering.summary as LedgerSealSummary | null)?.lines.find((l) => l.ingredientId === r.ingredientId);
+        return !!line && !line.recount;
+      }
       const read = periods.find((p) => p.status === "acik") ?? periods[0];
       return covering.id !== read.id;
     })
+    .map(({ date, fromBranch }) => ({ fromBranch, date }))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
