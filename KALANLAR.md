@@ -1,4 +1,4 @@
-# Kalanlar (5 Aralık 2026, 06:08)
+# Kalanlar (5 Aralık 2026, 06:10)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,10 +29,10 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (5 Aralık 2026, 06:08)
+## 1. Durum (5 Aralık 2026, 06:10)
 
 **Sürümler:** panel main **0.50.4**; kasa main ve kanal **0.33.0**; site **0.8.1**; lafmobil #52. 4 Aralık'tan bu sabaha dek
-birleşen panel işleri (#362–#378, #380, #381) yayında ve yoklamaları temiz; ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde.
+birleşen panel işleri (#362–#381) yayında ve yoklamaları temiz; ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde.
 
 **Kasalar (ayrı ayrı; Yönetim konsolundan son okuma 5 Ara 03:16; kanalın son sürümü 0.33.0):**
 
@@ -45,7 +45,7 @@ birleşen panel işleri (#362–#378, #380, #381) yayında ve yoklamaları temiz
 
 | Depo | PR / dal | Ne | Durum |
 | --- | --- | --- | --- |
-| panel | #379 `tarama-testi-kararsiz` | Kararsız tarama testine düşüşte tanı çıktısı (yalnız test) | Fark okundu; açık, CI yeşil olunca birleşecek |
+| panel | (numara yok) | ST1-6 stok mührü dilim 2b (0.51.0) | Ajan yazıyor; PR açılınca bağımsız inceleme; birleştirme kasa 0.33.2 iki şubede kurulduktan sonra |
 | kasa | #291 `ikiz-elle-koruma` (0.33.1), baş `64c37a3eeeb40d36c26cb219199c44a7f54e4e87` | İKİZ-OTO onayı beklerken elle "Uygula" kapalı; elle yalnız ekranda görülen notsuz kesin satırlar | CI yeşil, fark okundu, bilerek gece **birleşmedi**. Koşul: Konsol'da (salt okur) Tuzla kasası ve Marina kasası ikisi de 0.33.x ile 5 Aralık sabahı gün açmış (ya da sabah çevrimiçi) görünürse squash; baş aynı olmalı. Kanal 0.33.1 gösterince Konsol'dan Tuzla'ya ve Marina'ya **ayrı ayrı** "Şimdi güncelle" (kasa yalnız gün kapalıyken kurar) |
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Marina İKİZ-OTO sonucu sahip girince Marina ›
@@ -170,7 +170,7 @@ birleştirme testi ara sıra düşüyor (kök neden bilinmiyor); düşerse #379'
 `docs/KALANLAR.md`'deki "gün sonunda kendisi" cümlesi güncelleme kipine bağlı yazılsın) · `docs/hesap-sozlesmesi.md` iki depoda
 yeni adla (düşük öncelik). **Site ve mobil:** #340 ve lafmobil #52'den sonra şimdilik iş yok.
 
-**Belge:** YAPILACAKLAR.md ve `docs/planlar/DEVAM.md` sadeleştirmesi (#379 birleşince ayrı PR); kasa
+**Belge:** YAPILACAKLAR.md ve `docs/planlar/DEVAM.md` sadeleştirmesi (ayrı PR); kasa
 `docs/KALANLAR.md` sadeleştirmesi; KS1 (yeni şube kurulum sihirbazı) tasarım belgesi.
 
 **Ana oturumun canlı okumaları (kod değil, salt okur):** 5 Aralık akşamı Tuzla'nın ve Marina'nın gün sonu ayrı ayrı panele
